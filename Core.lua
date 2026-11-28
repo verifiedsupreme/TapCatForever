@@ -653,20 +653,22 @@ function TCF:TapsLastSecond(now)
 end
 
 -- (1.6.8) Tapping faces: the cat looks keener the longer and faster you tap, in ten steps (Cat.lua
--- shows face_tap1 .. face_tap10). Two things decide the face, and the lower one wins:
---   heat:  taps made while tapping at a fair pace (at least TAP_FACE_MIN a second) add up; it cools
---          after a pause, so the top faces take a long run of tapping, never a quick burst
---   speed: taps in the last second, so slowing down brings the face back down
--- The face then moves one step at a time, up or down, so it never jumps.
-TCF.TAP_FACE_HEAT = { 10, 30, 60, 100, 160, 240, 340, 460, 620, 800 }   -- heat for each face
+-- shows face_tap1 .. face_tap10). Two things decide how high it can climb, and the lower one wins:
+--   heat:  taps made while tapping at a fair pace (at least TAP_FACE_MIN a second) add up, so the top
+--          faces take a run of tapping, never a quick burst
+--   speed: taps in the last second
+-- The face climbs one step at a time. (1.7.11) It never steps back down while you tap: it holds, and
+-- a few seconds after the last tap (TAP_FACE_RESET) it goes straight back to the cat's calm face.
+TCF.TAP_FACE_HEAT = { 6, 18, 36, 60, 95, 140, 195, 260, 340, 430 }    -- heat for each face
 TCF.TAP_FACE_TPS = { 1, 2, 3, 3, 4, 5, 6, 7, 8, 9 }                    -- taps in the last second for each face
 TCF.TAP_FACE_MIN = 2            -- taps a second that count toward heat
-TCF.TAP_FACE_COOL = 12          -- seconds: how fast heat cools after a pause (and 3x slower while tapping slowly)
-TCF.TAP_FACE_UP, TCF.TAP_FACE_DOWN = 0.3, 0.45   -- seconds per step up, per step down
+TCF.TAP_FACE_COOL = 36          -- seconds: how fast heat cools while tapping slowly
+TCF.TAP_FACE_UP = 0.15          -- seconds per step up
+TCF.TAP_FACE_RESET = 3          -- seconds after the last tap: back to the calm face
 local face = { level = 0, stepAt = 0, heat = 0, at = 0, lastTap = 0 }
 -- a counted tap (TCF:Tap)
 function TCF:TapFaceHeat(now, tps)
-  self:TapFaceLevel(now)          -- cool first, up to now
+  self:TapFaceLevel(now)          -- catch up to now first
   face.lastTap = now
   if tps >= TCF.TAP_FACE_MIN then face.heat = min(face.heat + 1, TCF.TAP_FACE_HEAT[#TCF.TAP_FACE_HEAT] * 1.25) end
 end
@@ -682,19 +684,23 @@ function TCF:TapFaceLevel(now)
   now = now or GetTime()
   local dt = now - face.at
   face.at = now
+  -- a few seconds without a tap: straight back to calm
+  if face.level > 0 or face.heat > 0 then
+    if now - face.lastTap >= TCF.TAP_FACE_RESET then
+      face.level, face.heat = 0, 0
+      return 0, 0
+    end
+  end
   local target, tps = self:TapFaceTarget(now)
-  if dt > 0 and dt < 3600 and face.heat > 0 then
-    -- cools after a second without taps, three times slower while tapping slowly
-    if now - face.lastTap > 1 then face.heat = face.heat * math.exp(-dt / TCF.TAP_FACE_COOL)
-    elseif tps < TCF.TAP_FACE_MIN then face.heat = face.heat * math.exp(-dt / (TCF.TAP_FACE_COOL * 3)) end
+  -- tapping slowly cools the heat a little (so slow tapping never climbs high)
+  if dt > 0 and dt < 3600 and face.heat > 0 and tps < TCF.TAP_FACE_MIN then
+    face.heat = face.heat * math.exp(-dt / TCF.TAP_FACE_COOL)
     if face.heat < 0.5 then face.heat = 0 end
   end
   if target > face.level and now - face.stepAt >= TCF.TAP_FACE_UP then
     face.level, face.stepAt = face.level + 1, now
     local st = self.db and self.db.stats
     if st and face.level > (st.peakFace or 0) then st.peakFace = face.level end
-  elseif target < face.level and now - face.stepAt >= TCF.TAP_FACE_DOWN then
-    face.level, face.stepAt = face.level - 1, now
   end
   return face.level, face.heat
 end

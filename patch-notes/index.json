@@ -1,8 +1,15 @@
 {
-  "latest": "1.7.10",
+  "latest": "1.7.11",
   "message_break": "<!-- message break -->",
   "image_line": "<!-- image: <file> -->",
   "versions": [
+    {
+      "version": "1.7.11",
+      "file": "1.7.11.md",
+      "headline": "Join the TapCat Discord: find the link at the top of Settings, and claim 3 Heroic Caches as a thank you for joining.",
+      "messages": 1,
+      "images": []
+    },
     {
       "version": "1.7.10",
       "file": "1.7.10.md",

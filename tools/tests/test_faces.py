@@ -1,6 +1,6 @@
 # 1.6.8 Tapping and petting faces: the cat's face climbs through ten tapping faces the longer and faster
-# you tap (heat from a long run of taps AND the speed right now, the lower one wins, one step at a time),
-# cools down after a pause, and shows ten petting faces as a petting run heads toward Happy Purrs
+# you tap (heat from a run of taps AND the speed right now, the lower one wins, one step at a time up),
+# holds while you keep tapping and (1.7.11) resets straight to calm a few seconds after the last tap, and shows ten petting faces as a petting run heads toward Happy Purrs
 # (the last one when the purring starts). The setting turns both off. Every face has its art.
 import os
 
@@ -37,29 +37,38 @@ def check(seed, load_addon):
         tapFor(1, 10)
         if T:TapFaceLevel(_clock) >= 10 then reached = k * 10; break end
       end
-      ck(reached and reached >= 700, "Legendary after a long run of fast taps (" .. tostring(reached) .. " taps)")
+      ck(reached and reached >= 350 and reached <= 550, "Legendary after a run of fast taps, quicker than before (" .. tostring(reached) .. " taps)")
       -- the cat on screen shows it
       cat:OnUpdate(0.05)
       ck(cat.faceKind == "tap10", "the cat shows face_tap10: " .. tostring(cat.faceKind))
-      -- slowing down brings it down step by step (the speed decides)
+      -- (1.7.11) slowing down doesn't bring it down a step at a time: it holds while you tap
       local seen = {}
       for i = 1, 40 do _clock = _clock + 1 / 4; T:Tap("L"); seen[#seen + 1] = T:TapFaceLevel(_clock) end
-      ck(seen[#seen] <= 6 and seen[#seen] >= 4, "4 taps a second: face 4 to 6 (" .. seen[#seen] .. ")")
-      local jumps = true
-      for i = 2, #seen do if math.abs(seen[i] - seen[i - 1]) > 1 then jumps = false end end
-      ck(jumps, "one step at a time")
+      local held = true
+      for i = 1, #seen do if seen[i] ~= 10 then held = false end end
+      ck(held, "4 taps a second after Legendary: it holds (" .. table.concat(seen, ",") .. ")")
+      -- and a few seconds after the last tap it goes straight back to calm
+      idle(2)
+      ck(T:TapFaceLevel(_clock) == 10, "2 seconds after the last tap: still Legendary")
+      local after = {}
+      for i = 1, 15 do _clock = _clock + 0.1; after[#after + 1] = T:TapFaceLevel(_clock) end
+      ck(after[#after] == 0, "3 seconds after the last tap: calm again")
+      local jump = true
+      for i = 2, #after do if after[i] ~= after[i - 1] and not (after[i - 1] == 10 and after[i] == 0) then jump = false end end
+      ck(jump, "it resets in one go, not step by step (" .. table.concat(after, ",") .. ")")
       -- slow tapping for a long time never climbs high (needs speed)
       T.TapFaceTest.reset()
       local slow = tapFor(300, 2.5)
       ck(slow <= 4, "slow steady tapping for 5 minutes: face 4 at most (" .. slow .. ")")
-      -- a short pause keeps some heat: getting back up is quicker than from nothing
+      -- a short pause keeps the face and the heat; a longer one resets both
       T.TapFaceTest.reset()
       tapFor(60, 10)
-      idle(3)
-      local heat3 = select(2, T:TapFaceLevel(_clock))
-      ck(heat3 > 300, "a 3 second pause keeps most of the heat (" .. math.floor(heat3) .. ")")
-      idle(120)
-      ck(select(2, T:TapFaceLevel(_clock)) == 0, "two minutes later it has cooled")
+      local before = T:TapFaceLevel(_clock)
+      idle(2)
+      local lv2, heat2 = T:TapFaceLevel(_clock)
+      ck(lv2 == before and heat2 > 300, "a 2 second pause keeps the face and the heat (" .. lv2 .. ", " .. math.floor(heat2) .. ")")
+      idle(2)
+      ck(select(2, T:TapFaceLevel(_clock)) == 0 and T:TapFaceLevel(_clock) == 0, "4 seconds: reset")
       -- petting faces: they follow the run toward Happy Purrs
       T.TapFaceTest.reset()
       for i = 1, 34 do _clock = _clock + 0.3; T:PurrPet() end
@@ -93,5 +102,5 @@ def check(seed, load_addon):
     missing = [n for n in ["c_face_tap%d" % i for i in range(1, 11)] + ["c_face_pet%d" % i for i in range(1, 11)]
                if not os.path.exists(os.path.join(root, "Art", "v", n + ".tga"))]
     if missing: raise AssertionError("faces: missing art %r" % missing)
-    print("tapping and petting faces section (a quick burst stays low, Legendary takes hundreds of fast taps, the speed caps it, one step at a time, "
-          "slow tapping stays low, a pause cools it, petting faces follow the run to Happy Purrs, the setting, 20 faces drawn): all checks passed")
+    print("tapping and petting faces section (a quick burst stays low, Legendary takes a few hundred fast taps, it holds while tapping, "
+          "resets in one go 3 seconds after the last tap, slow tapping stays low, petting faces follow the run to Happy Purrs, the setting, 20 faces drawn): all checks passed")

@@ -12,6 +12,10 @@
 - In the Companion Cats window, the Compendium and the character panel, small cats showed huge and big cats tiny, often off to one side. Every cat now fits its box the same way, turned toward you.
 - The companion walking beside your cat is sized the same way now too.
 
+**Tapping faces**
+- Your cat's face climbs to the top faces faster now, Legendary takes a little over half the taps it used to.
+- It no longer drops back one face at a time. It holds while you keep tapping, then a few seconds after your last tap it goes straight back to its normal face.
+
 ## 1.7.10
 
 **The Compendium has everything**
