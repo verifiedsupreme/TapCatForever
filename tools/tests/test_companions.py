@@ -234,6 +234,7 @@ def check(seed, load_addon):
     S = load_addon()
     r = S.execute(r'''
       local T = TapCatForever
+      T.COMPANION_WALKER_SCENE = true   -- (the 3D scene fit, off in the game since 1.7.11, still tested here)
       local fails = {}
       local function ck(c, m) if not c and #fails < 12 then fails[#fails + 1] = m end end
       local FIT = T.UI.ModelFit.FIT
@@ -336,29 +337,28 @@ def check(seed, load_addon):
           end
         end
       end
-      -- (1.7.6) the previews: every companion in a Companion Cats window cell and in the panel slot,
-      -- its whole body inside its box at every point of its sway, never turned away
+      -- (1.7.11) the previews: every companion in a Companion Cats window cell and in the panel slot, in the
+      -- game's own model frame (it sizes the cat to the box itself), filling the box with a little room, the
+      -- camera set again once the model loads, turned three-quarters toward you and never further
       es = 1
       T:ToggleCompanions()
       local f = T.companionWin
       local P = T.COMPANION_PREVIEW
       local np = 0
       local function checkPreview(pv, tag)
-        for _ = 1, 30 do if pv.fit or not pv.cal then pv.scripts.OnUpdate(pv, 0.05) end end
-        ck(pv.mode == "scene" and not pv.fit and pv.cal, tag .. ": fitted in its box")
-        if pv.fit or not pv.cal then return end
-        local sc, a = pv.scene, pv.actor
-        local side = pv.cal.side
-        for _, sw in ipairs({ -P.sway, 0, P.sway }) do
-          local yaw = math.pi - (P.turn + sw) * side
-          local u1, u2, v1, v2 = drawn(sc, a, yaw)
-          ck(u1 >= 0 and u2 <= sc.W and v1 >= 0 and v2 <= sc.H, string.format("%s: inside its %dx%d box (%.0f..%.0f x %.0f..%.0f)",
-            tag, sc.W, sc.H, u1, u2, v1, v2))
-          -- big enough to see: in the middle of its sway it fills most of the box one way or the other
-          if sw == 0 then ck((u2 - u1) >= sc.W * 0.6 or (v2 - v1) >= sc.H * 0.6, tag .. ": fills its box") end
-          -- three-quarters toward you: never turned more than a quarter turn from the front
-          ck(math.abs(P.turn + sw) < math.pi / 2 - 0.3, tag .. ": faces you")
+        local m = pv.model
+        ck(pv.mode == "classic" and m, tag .. ": the game's model frame")
+        if not m then return end
+        ck(m.comp and m.comp == pv.comp, tag .. ": shows its cat")
+        ck(m.camScale == P.room and P.room > 1 and P.room < 1.4, tag .. ": a little room round it")
+        ck(m.scripts and m.scripts.OnModelLoaded, tag .. ": the camera is set again when the model loads")
+        m.GetModelFileID = function() return 123456 end   -- (the game loads the model; the mock would say it didn't)
+        local maxTurn = 0
+        for _ = 1, 40 do
+          pv.scripts.OnUpdate(pv, 0.25)
+          maxTurn = math.max(maxTurn, math.abs(m.camFacing or 0))
         end
+        ck(maxTurn > 0.2 and maxTurn <= P.turn + P.sway + 0.01 and maxTurn < math.pi / 2 - 0.3, tag .. ": faces you: " .. maxTurn)
         np = np + 1
       end
       for page = 1, math.ceil(#T.COMPANIONS / 8) do

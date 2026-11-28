@@ -97,7 +97,7 @@ TCF.CompanionCheckModel = checkModel
 -- PlayerModel framing let big cats hang out of the box and swung them round to look away). Without the
 -- 3D scene API it falls back to a PlayerModel with a small sway.
 local PREVIEW_TURN, PREVIEW_SWAY = 0.55, 0.22
-TCF.COMPANION_PREVIEW = { turn = 0.55, sway = 0.22 }   -- the three-quarter turn and the sway, in radians
+TCF.COMPANION_PREVIEW = { turn = 0.55, sway = 0.22, room = 1.15 }   -- the three-quarter turn and the sway, in radians
 local PREVIEW_FILL_H, PREVIEW_FILL_W = 0.82, 0.92
 
 local function previewFit(p, e)
@@ -167,9 +167,11 @@ function TCF.CompanionPreview(parent, w, h, onMissing)
   local p = CreateFrame("Frame", nil, parent)
   p:SetSize(w, h)
   p.spin = random() * 6
+  -- (1.7.11) the game's own model frame: it sizes every cat to the box itself. The 3D scene fit (1.7.6)
+  -- got WoW: Forever's model scales wrong in the game (small cats huge, sabers tiny, off centre).
   local M = TCF.UI and TCF.UI.ModelFit
   local sc, a = nil, nil
-  if M then sc, a = M.newScene(p) end
+  if M and TCF.COMPANION_PREVIEW_SCENE then sc, a = M.newScene(p) end
   if sc then
     sc:SetSize(w, h); sc:SetAllPoints(p)
     M.call(sc, "SetIgnoreParentAlpha", false); sc.ownAlpha = nil
@@ -178,6 +180,7 @@ function TCF.CompanionPreview(parent, w, h, onMissing)
     p.mode = "classic"
     p.model = CreateFrame("PlayerModel", nil, p)
     p.model:SetAllPoints(p)
+    p.model.camScale = TCF.COMPANION_PREVIEW.room   -- a little room round it (set again once the model loads)
   end
   local function missing()
     local c = p.comp
@@ -528,9 +531,11 @@ local function createWalker()
   f:SetSize(SPAN + 2 * HALF_GUESS + GAP, VIS)
   f.x = SPAN / 2
   walker = f
+  -- (1.7.11) the game's own model frame, which sizes every cat the same way; the 3D scene fit (1.7.6) got
+  -- WoW: Forever's model scales wrong (small cats huge, sabers small). TCF.COMPANION_WALKER_SCENE turns it back on.
   local M = MF()
   local sc, a, why
-  if M then sc, a, why = M.newScene(f) else why = "no 3D fit" end
+  if M and TCF.COMPANION_WALKER_SCENE then sc, a, why = M.newScene(f) else why = "the game's model frame" end
   if sc then
     sc:SetSize(SCENE_W, SCENE_H)
     -- it follows your cat's transparency (Settings), like the PlayerModel did

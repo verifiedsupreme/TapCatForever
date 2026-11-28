@@ -8,6 +8,10 @@
 - You can find it any time with the Join our Discord button at the top of Settings, at the end of the welcome tour, and in Send feedback.
 - Addons can't open web pages, so click the link, press Ctrl+C to copy it, and paste it into your browser.
 
+**Companion cats the right size**
+- In the Companion Cats window, the Compendium and the character panel, small cats showed huge and big cats tiny, often off to one side. Every cat now fits its box the same way, turned toward you.
+- The companion walking beside your cat is sized the same way now too.
+
 ## 1.7.10
 
 **The Compendium has everything**
