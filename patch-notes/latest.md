@@ -1,8 +1,5 @@
-# TapCatForever 1.7.9
-A sixth one of a kind Legendary: Iverson's Legendary Mullet, a big pink mullet for cloth wearers, with hearts and party confetti.
+# TapCatForever 1.7.10
 
-**A sixth Legendary: Iverson's Legendary Mullet**
-- A big pink mullet for your cat's head, for Mages, Priests and Warlocks. Business in the front, party in the back.
-- Like the other one of a kind Legendaries, it's level 60 and comes from a Heroic Cache or Raider's Hoard opened by a level 60 cat.
-- It has its own look and effects: pink hearts floating off it and party confetti spilling off the back.
-<!-- image: media/1.7.9_mullet.png -->
+**The Compendium has everything**
+- Companion cats are in the Compendium now, in their own Companions category. Every one is there as its real model, with whether you own it, its price, or the dungeon that earns it. Click one you own to choose it for your cat.
+- A new Legendaries list sits at the top of the Gear category, with the one of a kind Legendaries first and the classic ones after.
