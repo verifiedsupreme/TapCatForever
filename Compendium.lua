@@ -366,7 +366,8 @@ local W, H = 800, 600
 local CATS = {
   { key = "skin", name = "Skins" }, { key = "cos", name = "Cosmetics" }, { key = "tap", name = "Tap Effects" },
   { key = "effect", name = "Effects" }, { key = "gear", name = "Gear" }, { key = "sets", name = "Item Sets" },
-  { key = "mats", name = "Materials" },   -- (1.7.3) MatLibrary.lua: every material and where it comes from
+  { key = "mats", name = "Materials" },
+  { key = "comp", name = "Companions" },  -- (1.7.10) every companion cat (UI_Companions.lua)   -- (1.7.3) MatLibrary.lua: every material and where it comes from
 }
 local COS_SLOTS = { "head", "shoulder", "chest", "back", "main", "off", "acc", "race", "pattern", "pet" }   -- (1.7.4) furs are skins
 local FILTERS = { { "all", "All" }, { "owned", "Owned" }, { "missing", "Missing" } }
@@ -374,8 +375,9 @@ local FILTERS = { { "all", "All" }, { "owned", "Owned" }, { "missing", "Missing"
 local COLS, ROWS, CELL, GAP = 12, 7, 58, 5
 local GCOLS, GROWS, GCELL, GGAP = 9, 10, 40, 4
 -- zone list: 28 Adventure zones, World drops, Crafted (30 rows of 14.5 = 435, the grid's height)
-local LIST_ROWS, LIST_H, LIST_W = 30, 14.5, 176
+local LIST_ROWS, LIST_H, LIST_W = 31, 14, 176
 local CRAFTED = -1  -- gearZone index of the "Crafted" row (0 is World drops)
+local LEGENDS = -2  -- (1.7.10) the "Legendaries" row, at the top: every Legendary, the one of a kind ones first
 local TOP = -108  -- where the grids and lists start
 
 -- class filter choices for cosmetics and effects
@@ -491,8 +493,20 @@ end
 
 -- the lists of gear for one Adventure zone (bosses with loot, then other zone loot),
 -- for world drops (index 0): level bands, or for crafted gear (CRAFTED): one list per craft
+local function legendSections()
+  local mine, classic = {}, {}
+  for _, it in ipairs(TCF:Legendaries()) do
+    if it.custom then mine[#mine + 1] = it else classic[#classic + 1] = it end
+  end
+  local out = {}
+  if #mine > 0 then out[#out + 1] = { label = "|cffff8000One of a kind|r", list = mine } end
+  if #classic > 0 then out[#out + 1] = { label = "|cffff8000Classic|r", list = classic } end
+  return out
+end
+
 local function gearSections(zone)
   local out = {}
+  if zone == LEGENDS then return legendSections() end
   if zone == CRAFTED then return craftedSections() end
   if zone == 0 then return worldSections() end
   local t = TCF.TIERS[zone]
@@ -536,10 +550,10 @@ function TCF:CreateCompendium()
   -- categories
   local catBtns = {}
   for i, c in ipairs(CATS) do
-    local b = Button(f, c.name, 104, 24, function()
+    local b = Button(f, c.name, 91, 24, function()
       f.cat = c.key; f.page = 1; f:Refresh(); TCF:PlaySound("click")
     end)
-    b:SetPoint("TOPLEFT", 18 + (i - 1) * 108, -44)
+    b:SetPoint("TOPLEFT", 18 + (i - 1) * 95, -44)
     b.key = c.key
     catBtns[i] = b
   end
@@ -775,12 +789,12 @@ function TCF:CreateCompendium()
     end
     local tiers = TCF.TIERS or {}
     -- zone rows: every Adventure zone, then world drops (index 0), then crafted gear
-    local zones = {}
+    local zones = { LEGENDS }
     for ti in ipairs(tiers) do zones[#zones + 1] = ti end
     zones[#zones + 1] = 0
     local hasCrafted = #craftedSections() > 0
     if hasCrafted then zones[#zones + 1] = CRAFTED end
-    if self.gearZone ~= 0 and not (self.gearZone == CRAFTED and hasCrafted) and not tiers[self.gearZone] then
+    if self.gearZone ~= 0 and self.gearZone ~= LEGENDS and not (self.gearZone == CRAFTED and hasCrafted) and not tiers[self.gearZone] then
       self.gearZone = tiers[1] and 1 or 0
     end
     for i, r in ipairs(zoneRows) do
@@ -790,7 +804,7 @@ function TCF:CreateCompendium()
         local n, tot = 0, 0
         for _, s in ipairs(secs) do n = n + countList(s.list); tot = tot + #s.list end
         r.index = z
-        r.name:SetText(z == 0 and "|cffccccccWorld drops|r" or z == CRAFTED and "|cff9fd8ffCrafted|r"
+        r.name:SetText(z == 0 and "|cffccccccWorld drops|r" or z == CRAFTED and "|cff9fd8ffCrafted|r" or z == LEGENDS and "|cffff8000Legendaries|r"
           or (tiers[z].raid and ("|cffffb060" .. tiers[z].name .. "|r") or tiers[z].name))
         r.num:SetText(n .. "/" .. tot)
         r.bg:SetShown(z == self.gearZone)
@@ -844,6 +858,7 @@ function TCF:CreateCompendium()
     for _, b in ipairs(catBtns) do if b.key == cat then b:LockHighlight() else b:UnlockHighlight() end end
     for _, b in ipairs(filterBtns) do if b.key == self.filter then b:LockHighlight() else b:UnlockHighlight() end end
     local isCos, isGear, isSets, isMats = cat == "cos", cat == "gear", cat == "sets", cat == "mats"
+    local isComp = cat == "comp"
     for _, b in ipairs(slotBtns) do b:SetShown(isCos); b.sel:SetShown(b.key == self.slot) end
     slotName:SetShown(isCos); slotName:SetText(TCF.SLOT_BY_KEY[self.slot].name)
     local useClass = isCos or cat == "effect" or isSets
@@ -855,14 +870,21 @@ function TCF:CreateCompendium()
       or cat == "effect" and "Click an effect you own to wear it."
       or isSets and "Cosmetic sets first, then real gear sets. Hover for where to get one, click for its pieces."
       or isMats and "Every material and where it comes from. Hover for what it's used in."
-      or "Pick a zone, then a boss. World drops are listed by level, crafted gear by profession.")
+      or isComp and "Every companion cat. Hover for how to get one, click one you own to choose it."
+      or "Pick a zone, then a boss. Legendaries are at the top, world drops by level, crafted gear by profession.")
     -- overall progress on cosmetics and skins
     local n, total = TCF:CountOwned()  -- the same numbers as the main window
     overall:SetText(string.format("All cosmetics and skins: %s / %s", commas(n), commas(total)))
-    grid:SetShown(not isGear and not isSets and not isMats); gearView:SetShown(isGear)
+    grid:SetShown(not isGear and not isSets and not isMats and not isComp); gearView:SetShown(isGear)
+    if self.compView then self.compView:SetShown(isComp) end
     if self.setsView then self.setsView:SetShown(isSets) end
     if self.matsView then self.matsView:SetShown(isMats) end
-    if isMats and TCF.RefreshCompendiumMats then
+    if isComp and TCF.RefreshCompendiumCompanions then
+      local n = TCF:RefreshCompendiumCompanions(self, { top = TOP, width = W - 36, passes = passes, collected = collectedText, setPages = setPages })
+      empty:SetText("|cff888888No companion cats here.|r")
+      empty:ClearAllPoints(); empty:SetPoint("CENTER", self.compView, "CENTER")
+      empty:SetShown(n == 0)
+    elseif isMats and TCF.RefreshCompendiumMats then
       local n = TCF:RefreshCompendiumMats(self, { top = TOP, width = W - 36, passes = passes, collected = collectedText, setPages = setPages })
       empty:SetText("|cff888888No material matches.|r")
       empty:ClearAllPoints(); empty:SetPoint("CENTER", self.matsView, "CENTER")

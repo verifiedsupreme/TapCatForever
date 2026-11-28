@@ -717,3 +717,83 @@ function TCF:ToggleCompanions()
   self.companionWin = f
   if f:IsShown() then f:Hide() else f:Show() end
 end
+
+---------------------------------------------------------------- Compendium: Companions (1.7.10)
+-- Every companion cat in the Compendium, as its real model (TCF.CompanionPreview): owned or not, its price
+-- or the dungeon that earns it. Hover for how to get it; click one you own to choose it for your cat.
+local CC_COLS, CC_ROWS, CC_W, CC_H = 5, 2, 148, 214
+
+function TCF:RefreshCompendiumCompanions(f, ctx)
+  local view = f.compView
+  if not view then
+    local UI = TCF.UI
+    view = CreateFrame("Frame", nil, f)
+    view:SetPoint("TOPLEFT", 18, ctx.top); view:SetSize(ctx.width, CC_ROWS * CC_H)
+    view.cells = {}
+    local colW = floor(ctx.width / CC_COLS)
+    for i = 1, CC_COLS * CC_ROWS do
+      local col, row = (i - 1) % CC_COLS, floor((i - 1) / CC_COLS)
+      local c = UI.Panel(view, CC_W, CC_H - 8, 0.85)
+      c:SetPoint("TOPLEFT", col * colW + floor((colW - CC_W) / 2), -row * CC_H)
+      c.model = TCF.CompanionPreview(c, CC_W - 8, 128, function(comp) TCF:CompanionModelMissing(comp.key); f:Refresh() end)
+      c.model:SetPoint("TOP", 0, -4)
+      c.name = UI.Text(c, "GameFontNormalSmall", nil, "CENTER"); c.name:SetPoint("TOP", c.model, "BOTTOM", 0, -4)
+      c.name:SetWidth(CC_W - 8)
+      c.info = UI.Text(c, "GameFontHighlightSmall", nil, "CENTER"); c.info:SetPoint("TOP", c.name, "BOTTOM", 0, -4)
+      c.info:SetWidth(CC_W - 8)
+      for _, fs in ipairs({ c.name, c.info }) do if fs.SetWordWrap then fs:SetWordWrap(true) end end
+      c.hit = CreateFrame("Button", nil, c)
+      c.hit:SetAllPoints(c)
+      c.hit:SetScript("OnEnter", function(s)
+        if not c.comp then return end
+        GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
+        TCF:CompanionTooltip(GameTooltip, c.comp)
+        if TCF:CompanionOwned(c.comp.key) then GameTooltip:AddLine("Click: choose it for your cat (click again to unchoose)", 0, 1, 0, true) end
+        GameTooltip:Show()
+      end)
+      c.hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      c.hit:SetScript("OnClick", function()
+        local comp = c.comp
+        if not (comp and TCF:CompanionOwned(comp.key)) then return end
+        if TCF:Companion() == comp then TCF:SetCompanion(nil) else TCF:SetCompanion(comp.key) end
+        TCF:PlaySound("click")
+        f:Refresh()
+      end)
+      c:Hide()
+      view.cells[i] = c
+    end
+    f.compView = view
+  end
+  view:Show()
+  local mine = self:Companion()
+  local all, have, list = self:CompanionList(), 0, {}
+  for _, comp in ipairs(all) do
+    local owned = self:CompanionOwned(comp.key)
+    if owned then have = have + 1 end
+    if ctx.passes(owned) then list[#list + 1] = comp end
+  end
+  ctx.collected(have, #all)
+  local first = ctx.setPages(#list, CC_COLS * CC_ROWS)
+  for i, c in ipairs(view.cells) do
+    local comp = list[first + i]
+    if comp then
+      c:Show()
+      c.comp = comp
+      local missing = self:CompanionMissing(comp.key)
+      if missing then c.model:Hide() else c.model:Show(); c.model:SetComp(comp) end
+      local col = TCF.RARITY and TCF.RARITY[comp.rarity] and TCF.RARITY[comp.rarity].color or { 1, 1, 1 }
+      c.name:SetText(comp.name); c.name:SetTextColor(col[1], col[2], col[3])
+      if self:CompanionOwned(comp.key) then
+        c.info:SetText(mine == comp and "|cff66ff66With your cat|r" or "|cff66ff66Owned|r")
+      elseif comp.price > 0 then
+        c.info:SetText(string.format("|cffffa040%s TapCoins|r", TCF.Commas(comp.price)))
+      else
+        local _, t = TCF.CompanionTier(comp)
+        c.info:SetText("|cffffd100Clear " .. (t and t.name or "a dungeon") .. "|r")
+      end
+    else
+      c.comp = nil; c.model:SetComp(nil); c:Hide()
+    end
+  end
+  return #list
+end
