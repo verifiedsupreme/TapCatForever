@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.11
+
+**Join the TapCat Discord**
+- TapCatForever has a Discord now: https://discord.gg/8xnAanZbvT
+- The first time you open the TapCat window after this update, it shows the link once, with a thank you for joining: 3 Heroic Caches, once per account.
+- You can find it any time with the Join our Discord button at the top of Settings, at the end of the welcome tour, and in Send feedback.
+- Addons can't open web pages, so click the link, press Ctrl+C to copy it, and paste it into your browser.
+
 ## 1.7.10
 
 **The Compendium has everything**

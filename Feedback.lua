@@ -4,6 +4,7 @@
 local ADDON, TCF = ...
 
 TCF.FEEDBACK_LINKS = {
+  { "Chat with us on the TapCat Discord", "https://discord.gg/8xnAanZbvT" },
   { "Report a bug or suggest an idea (GitHub)", "https://github.com/verifiedsupreme/TapCatForever/issues/new/choose" },
   { "Comment on CurseForge", "https://www.curseforge.com/projects/1820339" },
 }
@@ -45,7 +46,7 @@ function TCF:ShowFeedback()
   if not f then
     local U = TCF.UI
     f = CreateFrame("Frame", "TapCatForeverFeedback", UIParent, U.BT)
-    f:SetSize(520, 300); f:SetPoint("CENTER")
+    f:SetSize(520, 350); f:SetPoint("CENTER")
     f:SetFrameStrata("DIALOG"); f:SetToplevel(true)
     f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)

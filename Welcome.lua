@@ -1,5 +1,6 @@
 -- TapCatForever: a short welcome, shown once on first login (and from Settings or /tcf welcome).
--- Two pages: the logo with your tapping cat, then a picture grid of what there is to do.
+-- Three pages: the logo with your tapping cat, a picture grid of what there is to do, and (1.7.11) the
+-- TapCat Discord with its link and the thank you for joining (Discord.lua).
 local ADDON, TCF = ...
 
 local TILES = {
@@ -51,11 +52,44 @@ function TCF:ShowWelcome()
     -- sits between the tiles and the buttons so nothing overlaps it
     tip:SetPoint("BOTTOM", 0, 58); tip:SetWidth(540)
     local back = U.Button(p2, "Back", 80, 26, function() f:Page(1) end); back:SetPoint("BOTTOMRIGHT", -154, 20)
-    local go2 = U.Button(p2, "Let's tap", 120, 26, function() f:Hide() end); go2:SetPoint("BOTTOMRIGHT", -24, 20)
+    local go2 = U.Button(p2, "Next", 120, 26, function() f:Page(3) end); go2:SetPoint("BOTTOMRIGHT", -24, 20)
+
+    -- page 3: the TapCat Discord, its link to copy and the thank you for joining
+    local p3 = CreateFrame("Frame", nil, f); p3:SetAllPoints(); p3:Hide()
+    local dIcon = p3:CreateTexture(nil, "ARTWORK"); dIcon:SetSize(84, 84); dIcon:SetPoint("TOP", 0, -26)
+    dIcon:SetTexture(TCF.DISCORD_ICON or (TCF.ART_PATH .. "ic_discord"))
+    local t3 = U.Text(p3, "GameFontNormalHuge", "Join the TapCat Discord"); t3:SetPoint("TOP", dIcon, "BOTTOM", 0, -10)
+    local l3 = U.Text(p3, "GameFontHighlight", "Chat with other players, share your cats, and see what's coming next. Click the link, press Ctrl+C to copy it, then paste it into your browser.")
+    l3:SetPoint("TOP", t3, "BOTTOM", 0, -8); l3:SetWidth(520)
+    local box = CreateFrame("EditBox", nil, p3, "InputBoxTemplate")
+    box:SetSize(360, 24); box:SetAutoFocus(false); box:SetPoint("TOP", l3, "BOTTOM", 0, -12)
+    box.fixed = TCF.DISCORD_URL or ""; box:SetText(box.fixed); box:SetCursorPosition(0)
+    box:SetScript("OnEscapePressed", function(s) s:ClearFocus() end)
+    box:SetScript("OnTextChanged", function(s, user) if user then s:SetText(s.fixed); s:HighlightText() end end)
+    box:SetScript("OnEditFocusGained", function(s) s:HighlightText() end)
+    box:SetScript("OnMouseUp", function(s) s:SetFocus(); s:HighlightText() end)
+    f.discordBox = box
+    f.discordReward = U.Text(p3, "GameFontNormal", nil); f.discordReward:SetPoint("TOP", box, "BOTTOM", 0, -12); f.discordReward:SetWidth(520)
+    f.discordClaim = U.Button(p3, "", 250, 26, function()
+      if TCF.ClaimDiscordReward and TCF:ClaimDiscordReward() then f:Page(3) end
+    end)
+    f.discordClaim:SetPoint("BOTTOMLEFT", 24, 20)
+    local back3 = U.Button(p3, "Back", 80, 26, function() f:Page(2) end); back3:SetPoint("BOTTOMRIGHT", -154, 20)
+    local go3 = U.Button(p3, "Let's tap", 120, 26, function() f:Hide() end); go3:SetPoint("BOTTOMRIGHT", -24, 20)
 
     function f:Page(n)
-      p1:SetShown(n == 1); p2:SetShown(n == 2)
+      p1:SetShown(n == 1); p2:SetShown(n == 2); p3:SetShown(n == 3)
       if n == 1 then self.cat:SetFaceFor("happy", 1.5) end
+      if n == 3 then
+        local claimed = TCF.DiscordClaimed and TCF:DiscordClaimed()
+        local nCaches = TCF.DISCORD_REWARD or 3
+        self.discordReward:SetText(claimed and ("|cff66ff66Thanks for joining. Your " .. nCaches .. " Heroic Caches are in your Treasure Bag.|r")
+          or string.format("A thank you for joining: |cffff8000%d Heroic Caches|r, once.", nCaches))
+        self.discordClaim:SetText(string.format("I joined: claim %d Heroic Caches", nCaches))
+        self.discordClaim:SetShown(not claimed)
+        -- seen here: the one-time Discord popup isn't needed as well (Discord.lua)
+        if TCF.db then TCF.db.discord = type(TCF.db.discord) == "table" and TCF.db.discord or {}; TCF.db.discord.shown = TCF.db.discord.shown or true end
+      end
     end
     -- the cat taps on its own while the welcome is open
     local acc, side = 0, "L"

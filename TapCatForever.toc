@@ -110,3 +110,4 @@ AdventureSources.lua
 Feedback.lua
 NewsData.lua
 News.lua
+Discord.lua

@@ -1258,6 +1258,18 @@ function TCF:CreateWindow()
     end
     local stTitle = Text(st, "GameFontNormalLarge", "Settings", "LEFT")
     Place(stTitle, 16, 14, 200, 16, "title", "Settings")
+    -- (1.7.11) the TapCat Discord: its link to copy, and the thank you for joining (Discord.lua)
+    do
+      local db = Button(st, "     Join our Discord", 180, 24, function() TCF:ShowDiscord(); TCF:PlaySound("click") end)
+      Place(db, 364, 8, 180, 24, "button", "Join our Discord")
+      local ic = db:CreateTexture(nil, "OVERLAY"); ic:SetSize(18, 18); ic:SetPoint("LEFT", 10, 0)
+      ic:SetTexture("Interface\\AddOns\\TapCatForever\\Art\\v\\ic_discord")
+      Tip(db, function(tt)
+        tt:AddLine("Join our Discord", 1, 0.82, 0)
+        tt:AddLine("Chat with other players, share your cats and see what's coming next. Shows the link to copy, and a thank you for joining: 3 Heroic Caches, once.", 1, 1, 1, true)
+      end)
+      win.discordButton = db
+    end
 
     local checks = {}
     win.settingsChecks = checks
