@@ -291,7 +291,9 @@ local function SlotsView(box, cv)
     tt:AddDoubleLine("One cat", string.format("%dx   (1 in %d)", TCF.SLOT_PAY_ONE_CAT, floor(n / max(1, count.onecat or 1) + 0.5)), 1, 1, 1, 1, 0.82, 0)
     tt:AddLine(" ")
     tt:AddLine(string.format("On the house's usual odds the machine pays back about %.1f%% of what is bet.", rtp * 100), 0.8, 0.8, 0.8, true)
-    tt:AddLine("On lucky odds a spin that pays nothing sometimes spins again, and every win pays 10% more.", 0.4, 1, 0.4, true)
+    tt:AddLine("On lucky odds every win pays 10% more.", 0.4, 1, 0.4, true)
+    tt:AddLine(string.format("Lucky Respin (%s TapCoins, once): while lucky odds last, a spin that pays nothing spins again on its own %d%% of the time.",
+      TCF.Commas(TCF.SLOTS_RESPIN_PRICE), floor(TCF.CASINO_LUCKY.slots_respin * 100 + 0.5)), 0.4, 1, 0.4, true)
     tt:AddLine(TCF:CasinoLuckyText(), 0.4, 1, 0.4, true)
     tt:AddLine("The pays include your bet: 2x on a bet of 50 hands back 100, so you win 50.", 0.8, 0.8, 0.8, true)
   end)
@@ -326,6 +328,21 @@ local function SlotsView(box, cv)
   S.bet = bet
   local spin = U.Button(box, "Spin", 140, 34, function() S:Spin() end); at(spin, box, RX + 248, 378, "TOPLEFT")
   S.spinBtn = spin
+  -- (1.7.12) the Lucky Respin upgrade: a button until it's bought, then a small note
+  local respin = U.Button(box, "", 180, 22, function()
+    local ok, why = TCF:BuySlotsRespin()
+    if not ok and why then TCF:Print(why, true) end
+    cv:Refresh(true)
+  end)
+  at(respin, box, 640, 330, "TOPLEFT")
+  S.respinBtn = respin
+  local respinNote = U.Text(box, "GameFontHighlightSmall", "", "LEFT"); at(respinNote, box, 640, 334, "TOPLEFT"); respinNote:SetWidth(200)
+  S.respinNote = respinNote
+  U.Tip(respin, function(tt)
+    tt:AddLine("Lucky Respin", 1, 0.82, 0)
+    tt:AddLine(string.format("While lucky odds last, a spin that pays nothing spins again on its own %d%% of the time. Bought once, for good.",
+      floor(TCF.CASINO_LUCKY.slots_respin * 100 + 0.5)), 1, 1, 1, true)
+  end)
 
   ------------------------------------------------ drawing the reels
   local function drawReel(r)
@@ -501,6 +518,14 @@ local function SlotsView(box, cv)
     self.bet:Refresh()
     if hi >= lo then spin:Enable() else spin:Disable() end
     spin:SetText(self.spinning and "Stop" or "Spin")
+    local has = TCF:HasSlotsRespin()
+    respin:SetShown(not has); respinNote:SetShown(has)
+    if has then
+      respinNote:SetText(TCF:CasinoLucky() and "|cff40ff40Lucky Respin is on|r" or "|cffaaaaaaLucky Respin: back with lucky odds tomorrow|r")
+    else
+      respin:SetText("Lucky Respin: " .. TCF.Commas(TCF.SLOTS_RESPIN_PRICE))
+      respin:SetEnabled((tonumber(TCF.db.coins) or 0) >= TCF.SLOTS_RESPIN_PRICE and not self.spinning)
+    end
     if not light then cat:ApplyAppearance(TCF:GetAppearance()) end
   end
   return S

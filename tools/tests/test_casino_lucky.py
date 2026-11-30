@@ -66,10 +66,17 @@ def check(seed, load_addon):
     rw, rn = ev("_rw"), ev("_rn")
     ck(rn == 20000 and abs(rw / rn - 0.55) < 4 * (0.25 / rn) ** 0.5, "rock paper scissors: you win about 55%% (%s of %s)" % (rw, rn))
     ck(ev("C.rps.won") == rw * 210, "rock paper scissors: a win pays 2.1x (%s)" % ev("C.rps.won"))
-    # slots
+    # slots: lucky odds pay 10% more; Lucky Respin (bought) spins a losing spin again 15% of the time
+    rtp0, hit0 = ev("{_slots(40000, 10)}").values()
+    ck(1.0 < rtp0 < 1.16 and 0.28 < hit0 < 0.30, "slots on lucky odds without the upgrade: wins pay 10%% more (%.4f, hits %.4f)" % (rtp0, hit0))
+    ex("T.db.coins = 99999")
+    ck(not ev("(T:BuySlotsRespin())") and not ev("T:HasSlotsRespin()"), "Lucky Respin needs 100,000 TapCoins")
+    ex("T.db.coins = 100000")
+    ck(ev("(T:BuySlotsRespin())") and ev("T:HasSlotsRespin()") and ev("T.db.coins") == 0, "Lucky Respin bought for 100,000")
+    ck(not ev("(T:BuySlotsRespin())"), "bought once")
     rtp, hit = ev("{_slots(40000, 10)}").values()
-    ck(1.08 < rtp < 1.25, "slots: about 116%% back on lucky odds (%.4f)" % rtp)
-    ck(0.31 < hit < 0.335, "slots: a line pays more often (%.4f, 29%% on house odds)" % hit)
+    ck(1.08 < rtp < 1.25, "slots with Lucky Respin: about 116%% back (%.4f)" % rtp)
+    ck(0.31 < hit < 0.335, "slots with Lucky Respin: a line pays more often (%.4f, 29%% without)" % hit)
     # blackjack: cards are (suit - 1) * 13 + rank; deal order: player, dealer, player, dealer
     def deal(cards, bet=100):
         ex("T:CasinoCollect(); T.db.coins = 10000; C.bj = nil; C.shoe = nil")
@@ -90,6 +97,10 @@ def check(seed, load_addon):
     ck("back tomorrow" in ev("T:CasinoStatsLine()"), "the stats line says lucky odds are back tomorrow")
     st = deal([1, 9, 13, 7])
     ck(st.pay == 250, "house odds: blackjack pays 3 to 2 again (%s)" % st.pay)
+    ex("C.slots.wagered, C.slots.won = 0, 0")
+    rtpH, hitH = ev("{_slots(30000, 10)}").values()
+    ck(0.28 < hitH < 0.302 and ev("(T:SlotsExactRTP())") < 1, "house odds: Lucky Respin is off, lines pay as often as without it (%.4f, hits %.4f)" % (rtpH, hitH))
+    ex("C.luck.net = 50000")
     ex("T.db.coins = 1e6; assert(T:DeathRollSoloStart(100, 1000))")
     ck(not ev("T:DeathRollSolo().lucky"), "house odds: the death roll isn't lucky")
     ex("while true do local cur, running = T:DeathRollSolo(); if not running then break end; if cur.turn == 'me' then T:DeathRollSoloRoll() else _clock = _clock + 2; T.DR.Tick() end end")
@@ -100,5 +111,5 @@ def check(seed, load_addon):
     ck(ev("T:CasinoLuckyLeft()") == 50000, "a duel win doesn't count toward the cap")
     if fails:
         raise AssertionError("lucky odds: " + "; ".join(fails))
-    print("lucky odds section (death roll and rock paper scissors 55%% won at 2.1x, slots %.1f%% back with more lines paying, "
+    print("lucky odds section (death roll and rock paper scissors 55%% won at 2.1x, slots with Lucky Respin %.1f%% back (bought for 100,000, lucky odds only), "
           "blackjack ties go to you and pays 2 to 1, 50,000 a day then house odds, a new day, duels don't count): all checks passed" % (rtp * 100))

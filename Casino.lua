@@ -89,7 +89,7 @@ TCF.CASINO_LUCKY = {
   rps_win = 0.55,        -- rock paper scissors: of the rounds that aren't a tie, you win this many
   pay_num = 21,          -- death roll and rock paper scissors: a win pays 2.1x (1.9x on house odds)
   slots_pay = 1.1,       -- slots: wins pay 10% more
-  slots_respin = 0.15,   -- slots: a spin that pays nothing spins again this often
+  slots_respin = 0.15,   -- slots, with the Lucky Respin upgrade: a spin that pays nothing spins again this often
   bj_pay_num = 2,        -- blackjack: a blackjack pays 2 to 1 (3 to 2 on house odds)
 }
 local function today() return (date and date("%Y-%m-%d")) or "day" end
@@ -104,6 +104,23 @@ end
 function TCF:CasinoLucky() return self:CasinoLuck().net < TCF.CASINO_LUCKY_CAP end
 -- how much more you can win today on lucky odds (0: house odds until tomorrow)
 function TCF:CasinoLuckyLeft() return max(0, TCF.CASINO_LUCKY_CAP - self:CasinoLuck().net) end
+
+-- (1.7.12) Lucky Respin: an upgrade for the slots, bought once per account. While lucky odds last, a
+-- spin that pays nothing spins again on its own TCF.CASINO_LUCKY.slots_respin of the time.
+TCF.SLOTS_RESPIN_PRICE = 100000
+function TCF:HasSlotsRespin() return self:CasinoData().respin and true or false end
+function TCF:BuySlotsRespin()
+  local c = self:CasinoData()
+  if c.respin then return false, "You already have Lucky Respin." end
+  if not self:SpendCoins(TCF.SLOTS_RESPIN_PRICE) then
+    return false, string.format("Lucky Respin costs %s TapCoins.", TCF.Commas(TCF.SLOTS_RESPIN_PRICE))
+  end
+  c.respin = time and time() or true
+  self:Print("Lucky Respin is yours: while lucky odds last, a losing spin sometimes spins again on its own.", true)
+  if self.PlaySound then self:PlaySound("buy") end
+  self:MarkDirty()
+  return true
+end
 
 -- the odds as players read them: how many times the bet a death roll or rock paper scissors win pays now
 function TCF:CasinoHousePayText()
@@ -320,16 +337,18 @@ function TCF:SlotsSpin(bet, stops)
   end
   local s, a, b, cc = roll()
   local mult, kind = TCF.SlotsPay(a, b, cc)
-  -- (1.7.12) lucky odds: a spin that pays nothing sometimes spins again, and wins pay more
-  if lucky and mult == 0 and not stops and random() < TCF.CASINO_LUCKY.slots_respin then
+  -- (1.7.12) lucky odds: wins pay more, and with Lucky Respin a spin that pays nothing sometimes spins again
+  local respun = false
+  if lucky and c.respin and mult == 0 and not stops and random() < TCF.CASINO_LUCKY.slots_respin then
     s, a, b, cc = roll()
     mult, kind = TCF.SlotsPay(a, b, cc)
+    respun = true
   end
   local last = c.slotsLast
   local win = mult * bet
   if lucky and win > 0 then win = floor(win * TCF.CASINO_LUCKY.slots_pay + 0.5) end
   local res = { id = ((type(last) == "table" and num(last.id)) or 0) + 1, stops = s, symbols = { a, b, cc },
-                bet = bet, mult = mult, kind = kind, win = win, lucky = lucky }
+                bet = bet, mult = mult, kind = kind, win = win, lucky = lucky, respun = respun }
   c.slotsLast = res
   if res.win > 0 then
     self:CasinoHold(res.win, "slots", (kind == "three" and a == "cat") and "casinoCats" or nil, bet)
