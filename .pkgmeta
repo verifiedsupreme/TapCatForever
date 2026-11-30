@@ -11,3 +11,9 @@ ignore:
   - CURSEFORGE.html
   - CURSEFORGE.txt
   - .github
+
+# the release changelog (GitHub and CurseForge): the player-facing notes for this version,
+# not the commit messages (tools/make_patch_notes.py writes it)
+manual-changelog:
+  filename: patch-notes/latest.md
+  markup-type: markdown
