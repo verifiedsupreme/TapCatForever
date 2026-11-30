@@ -1,8 +1,21 @@
 {
-  "latest": "1.7.11",
+  "latest": "1.7.12",
   "message_break": "<!-- message break -->",
   "image_line": "<!-- image: <file> -->",
   "versions": [
+    {
+      "version": "1.7.12",
+      "file": "1.7.12.md",
+      "headline": "Real dungeons now give looks: finish one in WoW for its whole cosmetic set and companion. Gear comes from Adventure, and the Casino has lucky odds.",
+      "messages": 2,
+      "images": [
+        {
+          "file": "media/1.7.12_chest_sets.png",
+          "caption": "The new chest sets: Lucky Prospector, Corsair's Plunder, Dragon's Hoard and Vaultkeeper",
+          "message": 1
+        }
+      ]
+    },
     {
       "version": "1.7.11",
       "file": "1.7.11.md",

@@ -1,28 +1,37 @@
-# TapCatForever 1.7.11
-Join the TapCat Discord: find the link at the top of Settings, and claim 3 Heroic Caches as a thank you for joining.
+# TapCatForever 1.7.12
+Real dungeons now give looks: finish one in WoW for its whole cosmetic set and companion. Gear comes from Adventure, and the Casino has lucky odds.
 
-**Join the TapCat Discord**
-- TapCatForever has a Discord now: https://discord.gg/8xnAanZbvT
-- The first time you open the TapCat window after this update, it shows the link once, with a thank you for joining: 3 Heroic Caches, once per account.
-- You can find it any time with the Join our Discord button at the top of Settings, at the end of the welcome tour, and in Send feedback.
-- Addons can't open web pages, so click the link, press Ctrl+C to copy it, and paste it into your browser.
+**Gear from TapCat, looks from real dungeons**
+- Gear that makes your cat stronger is earned inside TapCat now: farm the bosses in Adventure. Finishing a real dungeon no longer gives a Dungeon Chest.
+- Real dungeons give looks instead. Finish one in WoW with TapCatForever on and a box pops up: "You completed Scarlet Monastery. Here's your reward", with that dungeon's whole cosmetic set at once and its companion cat. A Wear the set button puts it on.
+- Ten dungeons have a set: Scarlet Monastery, Uldaman, Zul'Farrak, Maraudon, Sunken Temple, Blackrock Depths, Blackrock Spire, Dire Maul, Scholomance and Stratholme. Each cat gets the set from its own run.
+- Companion cats from dungeons (Deadmines, Shadowfang Keep, Scarlet Monastery, Sunken Temple, Blackrock Depths, Scholomance) come from finishing the real dungeon too. Raid companions and the Molten Core set still come from Adventure raids, since WoW: Forever has no raids yet.
+- The dungeon bosses' rare skins (Scarlet Crusader, Wind-Up Clockwork, Maraudon Crystal, Skeletal) drop from the real bosses now, like the Defias and Ragefire skins.
+- Everything you already have stays yours.
 
-**Companion cats the right size**
-- In the Companion Cats window, the Compendium and the character panel, small cats showed huge and big cats tiny, often off to one side. Every cat now fits its box the same way, turned toward you.
-- The companion walking beside your cat is sized the same way now too.
-
-**Call your cats back from expeditions**
-- Changed your mind? While a party is away, its button in the Expeditions tab says Call back. It asks first, then your cats come home right away.
-- They bring back half the XP for the time they were away, but no TapCoins or chests.
-- It works for party expeditions too. Only your cats come home, and the rest of the party keeps going.
-
-**Materials sell by tier**
-- Ore, leather and cloth used to sell for 1 gold each, whatever the tier. Now each tier sells for more than the one below: Copper Ore 1, Tin 10, Iron 45, Mithril 180, Thorium 1,080, Arcane Crystal 3,240, up to about 8,000 for Large Obsidian Shards. Leather and cloth of the same tier sell the same.
-- Bandages are worth the cloth they took, and crafted gear sells for more because its materials are worth more.
-- Masterwork crafted gear sold for just 1 gold. It now sells for the same as the plain copy.
+**New chest sets**
+- Four new cosmetic sets that only chests drop, one for each rarity: Lucky Prospector (Uncommon), Corsair's Plunder (Rare), Dragon's Hoard (Epic) and Vaultkeeper (Legendary).
+- When a Cat Treat Pouch, Adventurer's Strongbox or Heroic Cache gives a cosmetic, it's often a piece you're missing from the set of that rarity. Chests never give dungeon set pieces.
+<!-- image: media/1.7.12_chest_sets.png -->
 
 <!-- message break -->
 
-**Tapping faces**
-- Your cat's face climbs to the top faces much sooner now, at speeds people really tap. A steady 5 taps a second reaches Legendary in under a minute, and 3 a second gets you the middle faces.
-- It no longer drops back one face at a time. It holds while you keep tapping, then a few seconds after your last tap it goes straight back to its normal face.
+**Compendium**
+- A new Real Dungeons page lists every real dungeon and everything it gives: its set, its companion and its bosses' drops, with what you have.
+- Everywhere else, anything from real dungeons has a small WoW tag, comes after the things you earn inside TapCat, and its tooltip says where it's earned.
+- Item Sets marks each cosmetic set as a real dungeon set, a crafted set or a chest set.
+
+**Lucky odds in the Casino**
+- Games against the house now lean your way. You win more often, and wins pay more:
+  - Death roll and rock paper scissors: you win about 55% of games, and a win pays 2.1 times your bet (it was 1.9).
+  - Slots: every win pays 10% more.
+  - Blackjack: a tie goes to you, and a blackjack pays 2 to 1.
+- Lucky odds last until you're 50,000 TapCoins ahead of the house in a day. After that the house plays its usual odds until the next day. The stats line in the Casino shows how much is left today.
+- New for the slots: Lucky Respin, 100,000 TapCoins, bought once. While lucky odds last, a spin that pays nothing spins again on its own 15% of the time.
+- Games with friends are unchanged.
+
+**Selling gear**
+- Selling your only copy of a blue or better item only asks first when it would make your cat stronger. Worse items sell right away.
+
+**Companion cats**
+- Big companion cats are no longer cut off at the top or sides by a box, even when you make your cat bigger.

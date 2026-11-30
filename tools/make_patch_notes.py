@@ -25,6 +25,9 @@ IMAGES = {
         ("media/1.7.0_sets_smithing_leather.png", "Blacksmithing and Leatherworking sets", "Legendary profession sets"),
         ("media/1.7.0_sets_gathering.png", "Herbalism, Fishing, Cooking and First Aid sets", "Legendary profession sets"),
     ],
+    "1.7.12": [
+        ("media/1.7.12_chest_sets.png", "The new chest sets: Lucky Prospector, Corsair's Plunder, Dragon's Hoard and Vaultkeeper", None),
+    ],
     "1.7.9": [
         ("media/1.7.9_mullet.png", "Iverson's Legendary Mullet", None),
     ],
