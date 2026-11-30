@@ -33,11 +33,35 @@ TCF.UI.Builders.expeditions = function(page, win)
     local bg = r.bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.6)
     r.barText = Text(r.bar, "GameFontHighlightSmall"); r.barText:SetPoint("CENTER")
     r.chance = Text(r, "GameFontHighlightSmall", nil, "RIGHT"); r.chance:SetPoint("RIGHT", -96, 0)
-    r.claim = Button(r, "Claim", 80, 22, function() if r.index then TCF:ClaimExpedition(r.index) end end)
+    -- Claim once they're home; until then (1.7.11) Call back
+    r.claim = Button(r, "Claim", 80, 22, function()
+      local st = TCF.db.expeditions
+      local ex = r.index and st and st.active[r.index]
+      if not ex then return end
+      if time() >= ex.finish then TCF:ClaimExpedition(r.index); return end
+      local e = TCF.EXPEDITION_BY_KEY[ex.key]
+      TCF.UI.ConfirmRecall(e and e.name or "the expedition", TCF.RecallXP(time() - ex.start), false, function()
+        local ok, why = TCF:RecallExpedition(ex)
+        if not ok and why then TCF:Print(why, true) end
+        win:Refresh()
+      end)
+    end)
     r.claim:SetPoint("RIGHT", -8, 0)
+    Tip(r.claim, function(tt)
+      local st = TCF.db.expeditions
+      local ex = r.index and st and st.active[r.index]
+      if not ex then return end
+      if time() >= ex.finish then
+        tt:AddLine("Claim", 1, 0.82, 0); tt:AddLine("Your party is home. Collect what they brought back.", 1, 1, 1, true)
+      else
+        tt:AddLine("Call back", 1, 0.82, 0)
+        tt:AddLine("Your cats come home now with half the XP for the time they were away, but no TapCoins or chests.", 1, 1, 1, true)
+      end
+    end)
     r.empty = Text(r, "GameFontDisable", "Free expedition slot", "LEFT"); r.empty:SetPoint("LEFT", 16, 0)
     act[i] = r
   end
+  win.expRows = act
 
   -- party picker
   win.party = win.party or {}
@@ -147,7 +171,8 @@ TCF.UI.Builders.expeditions = function(page, win)
         r.bar:SetMinMaxValues(0, total); r.bar:SetValue(min(total, now - ex.start))
         r.barText:SetText(left > 0 and (TCF.FormatDuration(left) .. " left") or "Back home")
         r.chance:SetText(string.format("%d%% success", floor(ex.chance * 100 + 0.5)))
-        r.claim:SetEnabled(left <= 0)
+        r.claim:SetText(left > 0 and "Call back" or "Claim")
+        r.claim:SetEnabled(true)
       end
     end
     local members, n = {}, 0

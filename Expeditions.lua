@@ -138,6 +138,40 @@ function TCF:ClaimExpedition(index)
   return true
 end
 
+-- (1.7.11) Call a party back before it's home: the cats come home now with half the XP for the
+-- time they were away (like a failed trip), and no TapCoins, chests or skins. A trip that is already
+-- back is claimed instead. ex: the expedition itself (rows move as trips are claimed), or its index.
+TCF.RECALL_XP = 0.5
+function TCF.RecallXP(seconds)
+  return floor(max(0, seconds) / 60 * 5 * TCF.RECALL_XP)
+end
+function TCF:RecallExpedition(ex)
+  local st = state(self)
+  local index
+  for i, a in ipairs(st.active) do if a == ex or i == ex then index = i; break end end
+  ex = index and st.active[index]
+  if not ex then return false end
+  local now = time()
+  if now >= ex.finish then return false, "They're already home. Claim your rewards instead." end
+  table.remove(st.active, index)
+  local e = TCF.EXPEDITION_BY_KEY[ex.key]
+  local name = e and e.name or "the expedition"
+  local xp = TCF.RecallXP(now - (ex.start or now))
+  local canLevel = false
+  for _, c in ipairs(ex.members) do
+    if not (self.IsMaxLevel and self:IsMaxLevel(c)) then canLevel = true end
+    if xp > 0 then self:AddClassXP(c, xp) end
+  end
+  self.db.stats.expeditionsRecalled = (self.db.stats.expeditionsRecalled or 0) + 1
+  if xp > 0 and canLevel then
+    self:Print(string.format("You called your party back from |cffffd100%s|r. Your cats came home with %d XP each.", name, xp), true)
+  else
+    self:Print(string.format("You called your party back from |cffffd100%s|r. Your cats are home.", name), true)
+  end
+  self:MarkDirty(); self:RefreshAll()
+  return true
+end
+
 function TCF:ExpeditionsReady()
   local n, now = 0, time()
   for _, ex in ipairs(state(self).active) do if now >= ex.finish then n = n + 1 end end

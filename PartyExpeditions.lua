@@ -742,6 +742,38 @@ function TCF:GroupExpClaim()
   return true
 end
 
+-- (1.7.11) Call your cats back from a party expedition before it's home. Only your side ends: the others
+-- keep going and get their result as before (nothing is sent). Your cats come home now with half the XP
+-- for the time they were away, and no TapCoins or chests.
+function TCF:GroupExpRecall()
+  local st = store(self)
+  local g = st.group
+  if not g then return false end
+  local t = serverNow()
+  if t >= g.finish then return false, "They're already home. Claim your rewards instead." end
+  st.group = nil
+  if type(st.groupQueue) == "table" and #st.groupQueue > 0 then
+    st.group = table.remove(st.groupQueue, 1)
+    if #st.groupQueue == 0 then st.groupQueue = nil end
+  end
+  local p = TCF.GroupExpPlace(g.place)
+  local name = p and p.name or "a dungeon"
+  local xp = TCF.RecallXP and TCF.RecallXP(t - (g.start or t)) or 0
+  local canLevel = false
+  for _, c in ipairs(g.mine or {}) do
+    if TCF.CLASS_BY_KEY[c] then
+      if not (self.IsMaxLevel and self:IsMaxLevel(c)) then canLevel = true end
+      if xp > 0 then self:AddClassXP(c, xp) end
+    end
+  end
+  self.db.stats.groupExpeditionsRecalled = (self.db.stats.groupExpeditionsRecalled or 0) + 1
+  local extra = (xp > 0 and canLevel) and string.format(" with %d XP each", xp) or ""
+  self:Print(string.format("You called your cats back from the party expedition to |cffffd100%s|r. They came home%s. The rest of the party keeps going.", name, extra), true)
+  notify()
+  self:MarkDirty(); self:RefreshAll()
+  return true
+end
+
 ---------------------------------------------------------------- the invite above your cat
 -- the one allowed pop-up for this: a small Accept / Decline box just above the screen cat. It never
 -- takes the keyboard, shrinks to a smaller box during combat (so the 60 seconds never run out

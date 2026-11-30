@@ -30,14 +30,20 @@ def check(seed, load_addon):
       ck(burst <= 3, "3 seconds of fast tapping: at most face 3 (" .. burst .. ")")
       idle(60)
       ck(T:TapFaceLevel(_clock) == 0, "after a minute's pause: the calm face again")
-      -- a long run of fast tapping reaches Legendary, and takes a lot of taps
+      -- (1.7.11) a steady 5 taps a second reaches Legendary in under a minute, not in a few seconds
       T.TapFaceTest.reset()
       local reached
-      for k = 1, 200 do
-        tapFor(1, 10)
-        if T:TapFaceLevel(_clock) >= 10 then reached = k * 10; break end
+      for k = 1, 120 do
+        tapFor(1, 5)
+        if T:TapFaceLevel(_clock) >= 10 then reached = k; break end
       end
-      ck(reached and reached >= 350 and reached <= 550, "Legendary after a run of fast taps, quicker than before (" .. tostring(reached) .. " taps)")
+      ck(reached and reached >= 30 and reached <= 60, "Legendary after 30 to 60 seconds at 5 taps a second (" .. tostring(reached) .. " s)")
+      -- 3 taps a second gets the middle faces, never the top
+      T.TapFaceTest.reset()
+      local mid = tapFor(120, 3)
+      ck(mid >= 5 and mid <= 7, "3 taps a second for 2 minutes: a middle face (" .. mid .. ")")
+      T.TapFaceTest.reset()
+      for k = 1, 60 do tapFor(1, 5) end
       -- the cat on screen shows it
       cat:OnUpdate(0.05)
       ck(cat.faceKind == "tap10", "the cat shows face_tap10: " .. tostring(cat.faceKind))
@@ -58,7 +64,7 @@ def check(seed, load_addon):
       ck(jump, "it resets in one go, not step by step (" .. table.concat(after, ",") .. ")")
       -- slow tapping for a long time never climbs high (needs speed)
       T.TapFaceTest.reset()
-      local slow = tapFor(300, 2.5)
+      local slow = tapFor(300, 2)
       ck(slow <= 4, "slow steady tapping for 5 minutes: face 4 at most (" .. slow .. ")")
       -- a short pause keeps the face and the heat; a longer one resets both
       T.TapFaceTest.reset()
@@ -66,7 +72,7 @@ def check(seed, load_addon):
       local before = T:TapFaceLevel(_clock)
       idle(2)
       local lv2, heat2 = T:TapFaceLevel(_clock)
-      ck(lv2 == before and heat2 > 300, "a 2 second pause keeps the face and the heat (" .. lv2 .. ", " .. math.floor(heat2) .. ")")
+      ck(lv2 == before and heat2 > 200, "a 2 second pause keeps the face and the heat (" .. lv2 .. ", " .. math.floor(heat2) .. ")")
       idle(2)
       ck(select(2, T:TapFaceLevel(_clock)) == 0 and T:TapFaceLevel(_clock) == 0, "4 seconds: reset")
       -- petting faces: they follow the run toward Happy Purrs
@@ -102,5 +108,5 @@ def check(seed, load_addon):
     missing = [n for n in ["c_face_tap%d" % i for i in range(1, 11)] + ["c_face_pet%d" % i for i in range(1, 11)]
                if not os.path.exists(os.path.join(root, "Art", "v", n + ".tga"))]
     if missing: raise AssertionError("faces: missing art %r" % missing)
-    print("tapping and petting faces section (a quick burst stays low, Legendary takes a few hundred fast taps, it holds while tapping, "
+    print("tapping and petting faces section (a quick burst stays low, Legendary in under a minute at 5 taps a second, 3 a second gets the middle faces, it holds while tapping, "
           "resets in one go 3 seconds after the last tap, slow tapping stays low, petting faces follow the run to Happy Purrs, the setting, 20 faces drawn): all checks passed")

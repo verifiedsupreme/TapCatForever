@@ -324,6 +324,22 @@ end
 -- shared with the page files (UI_*.lua)
 TCF.UI = TCF.UI or {}
 TCF.UI.Panel, TCF.UI.Text, TCF.UI.Button, TCF.UI.Tip = Panel, Text, Button, Tip
+
+-- (1.7.11) Call back a party before it's home (Expeditions tab, Solo and Party): asks first.
+-- name: where they went; xp: what each cat brings home; onAccept: does it
+function TCF.UI.ConfirmRecall(name, xp, party, onAccept)
+  local text = string.format("Call your cats back from %s?\n\nThey come home now%s, but bring no TapCoins or chests.%s", name,
+    xp > 0 and string.format(" with %d XP each for the time they were away", xp) or "",
+    party and "\n\nThe rest of the party keeps going." or "")
+  if not StaticPopup_Show then onAccept(); return end
+  StaticPopupDialogs.TAPCATFOREVER_RECALL = {
+    text = "%s", button1 = "Call back", button2 = CANCEL or "Cancel",
+    OnAccept = function(_, data) if data and data.go then data.go() end end,
+    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+  }
+  StaticPopup_Show("TAPCATFOREVER_RECALL", text, nil, { go = onAccept })
+end
+
 TCF.UI.ItemCell, TCF.UI.ItemPicture, TCF.UI.coinStr = ItemCell, ItemPicture, coinStr
 TCF.UI.BACKDROP_PANEL, TCF.UI.BACKDROP_DIALOG, TCF.UI.BT = BACKDROP_PANEL, BACKDROP_DIALOG, BT
 TCF.UI.Builders = TCF.UI.Builders or {}

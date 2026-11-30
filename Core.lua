@@ -656,11 +656,12 @@ end
 -- shows face_tap1 .. face_tap10). Two things decide how high it can climb, and the lower one wins:
 --   heat:  taps made while tapping at a fair pace (at least TAP_FACE_MIN a second) add up, so the top
 --          faces take a run of tapping, never a quick burst
---   speed: taps in the last second
+--   speed: taps in the last 2 seconds
 -- The face climbs one step at a time. (1.7.11) It never steps back down while you tap: it holds, and
 -- a few seconds after the last tap (TAP_FACE_RESET) it goes straight back to the cat's calm face.
-TCF.TAP_FACE_HEAT = { 6, 18, 36, 60, 95, 140, 195, 260, 340, 430 }    -- heat for each face
-TCF.TAP_FACE_TPS = { 1, 2, 3, 3, 4, 5, 6, 7, 8, 9 }                    -- taps in the last second for each face
+-- (1.7.11) tuned for real tapping: Legendary at a steady 5 taps a second, in under a minute
+TCF.TAP_FACE_HEAT = { 5, 14, 28, 46, 68, 95, 125, 160, 200, 245 }     -- heat for each face
+TCF.TAP_FACE_TPS = { 2, 3, 4, 5, 6, 7, 7, 8, 9, 10 }                  -- taps in the last 2 seconds (a steady 5 a second is 10)
 TCF.TAP_FACE_MIN = 2            -- taps a second that count toward heat
 TCF.TAP_FACE_COOL = 36          -- seconds: how fast heat cools while tapping slowly
 TCF.TAP_FACE_UP = 0.15          -- seconds per step up
@@ -674,9 +675,12 @@ function TCF:TapFaceHeat(now, tps)
 end
 function TCF:TapFaceTarget(now)
   local tps = self:TapsLastSecond(now)
+  -- the speed over the last 2 seconds (steadier than one second)
+  local n2 = 0
+  for i = 1, 32 do if now - recent[i] < 2 then n2 = n2 + 1 end end
   local byHeat, bySpeed = 0, 0
   for i, need in ipairs(TCF.TAP_FACE_HEAT) do if face.heat >= need then byHeat = i end end
-  for i, need in ipairs(TCF.TAP_FACE_TPS) do if tps >= need then bySpeed = i end end
+  for i, need in ipairs(TCF.TAP_FACE_TPS) do if n2 >= need then bySpeed = i end end
   return min(byHeat, bySpeed), tps
 end
 -- the face level now (0: the cat's own calm face). Called every frame by the cat.

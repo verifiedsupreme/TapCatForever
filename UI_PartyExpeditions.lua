@@ -27,11 +27,33 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
   local sbg = slot.bar:CreateTexture(nil, "BACKGROUND"); sbg:SetAllPoints(); sbg:SetColorTexture(0, 0, 0, 0.6)
   slot.barText = Text(slot.bar, "GameFontHighlightSmall"); slot.barText:SetPoint("CENTER")
   slot.chance = Text(slot, "GameFontHighlightSmall", nil, "RIGHT"); slot.chance:SetPoint("RIGHT", -96, 0)
+  -- Claim once they're home; until then (1.7.11) Call back (only your cats come home)
   slot.claim = Button(slot, "Claim", 80, 22, function()
-    TCF:GroupExpClaim(); TCF:PlaySound("click"); win:Refresh()
+    local g = TCF:GroupExp()
+    if not g then return end
+    local t = GX.ServerNow()
+    if t >= g.finish then TCF:GroupExpClaim(); TCF:PlaySound("click"); win:Refresh(); return end
+    local p = TCF.GroupExpPlace(g.place)
+    TCF.UI.ConfirmRecall("the party expedition to " .. (p and p.name or "a dungeon"), TCF.RecallXP(t - g.start), true, function()
+      if TCF:GroupExp() ~= g then return end
+      local ok, why = TCF:GroupExpRecall()
+      if not ok and why then TCF:Print(why, true) end
+      win:Refresh()
+    end)
   end)
   slot.claim:SetPoint("RIGHT", -8, 0)
+  Tip(slot.claim, function(tt)
+    local g = TCF:GroupExp()
+    if not g then return end
+    if GX.ServerNow() >= g.finish then
+      tt:AddLine("Claim", 1, 0.82, 0); tt:AddLine("Your cats are home. Collect your rewards.", 1, 1, 1, true)
+    else
+      tt:AddLine("Call back", 1, 0.82, 0)
+      tt:AddLine("Your cats come home now with half the XP for the time they were away, but no TapCoins or chests. The rest of the party keeps going.", 1, 1, 1, true)
+    end
+  end)
   slot.empty = Text(slot, "GameFontDisable", "Free party expedition slot", "LEFT"); slot.empty:SetPoint("LEFT", 16, 0)
+  win.expPartySlot = slot
   Tip(slot, function(tt)
     local g = TCF:GroupExp()
     if not g then
@@ -182,7 +204,8 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
       slot.bar:SetMinMaxValues(0, total); slot.bar:SetValue(min(total, max(0, t - g.start)))
       slot.barText:SetText(left > 0 and (TCF.FormatDuration(left) .. " left") or "Back home")
       slot.chance:SetText(string.format("%d%% success", floor(g.chance / 10 + 0.5)))
-      slot.claim:SetEnabled(left <= 0)
+      slot.claim:SetText(left > 0 and "Call back" or "Claim")
+      slot.claim:SetEnabled(true)
     end
     -- the invite
     local x, out = GX.inv, GX.out
