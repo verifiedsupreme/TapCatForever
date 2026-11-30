@@ -509,7 +509,9 @@ end
 local TIER_ORE = { "copper", "tin", "iron", "mithril", "thorium", "arcane" }
 local function craftMatValue(it)
   local v = 0
-  for k, n in pairs(it.craftMats or {}) do
+  -- (1.7.11) a Masterwork copy (ProfDepth.lua) took its plain item's materials
+  local mats = it.craftMats or (it.base and TCF.GEAR[it.base] and TCF.GEAR[it.base].craftMats) or {}
+  for k, n in pairs(mats) do
     local tier = TCF.CRAFT_MAT_TIER and TCF.CRAFT_MAT_TIER[k]
     local m = tier and TCF.MAT_BY_KEY and TCF.MAT_BY_KEY[TIER_ORE[tier]]
     v = v + n * (m and m.value or 1)
@@ -534,7 +536,8 @@ end
 -- pays for sold gear; returns what was actually added
 local function payFor(self, it, n)
   local v, cur = self:GearSellValue(it)
-  if cur == "gold" then return 0, self.EarnGold and self:EarnGold(v * n) or 0 end
+  -- (1.7.11) crafted gear sells for its materials without the Renown bonus (Renown gave more materials)
+  if cur == "gold" then return 0, self.EarnGold and self:EarnGold(v * n, true) or 0 end
   self:AddCoins(v * n)
   return v * n, 0
 end

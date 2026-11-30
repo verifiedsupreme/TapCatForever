@@ -20,6 +20,7 @@
 **Materials sell by tier**
 - Ore, leather and cloth used to sell for 1 gold each, whatever the tier. Now each tier sells for more than the one below: Copper Ore 1, Tin 10, Iron 45, Mithril 180, Thorium 1,080, Arcane Crystal 3,240, up to about 8,000 for Large Obsidian Shards. Leather and cloth of the same tier sell the same.
 - Bandages are worth the cloth they took, and crafted gear sells for more because its materials are worth more.
+- Masterwork crafted gear sold for just 1 gold. It now sells for the same as the plain copy.
 
 **Tapping faces**
 - Your cat's face climbs to the top faces much sooner now, at speeds people really tap. A steady 5 taps a second reaches Legendary in under a minute, and 3 a second gets you the middle faces.

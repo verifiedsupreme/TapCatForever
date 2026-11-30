@@ -698,10 +698,11 @@ function TCF.GoldStr(n, size)
   return TCF.FormatBig(n) .. "|TInterface\\MoneyFrame\\UI-GoldIcon:" .. size .. ":" .. size .. ":2:0|t"
 end
 
--- Add Trade Gold (all professions earn through this)
-function TCF:EarnGold(n)
+-- Add Trade Gold (all professions earn through this). plain: no Renown bonus (selling gathered
+-- materials, bandages and crafted gear: Renown already gave you more of those goods)
+function TCF:EarnGold(n, plain)
   local s = S(self)
-  n = n * (1 + 0.02 * s.renown)
+  if not plain then n = n * (1 + 0.02 * s.renown) end
   s.gold = s.gold + n
   s.lifetime = s.lifetime + n
   if s.runEarned == nil then s.runEarned = s.lifetime - n end
@@ -1574,13 +1575,17 @@ function TCF:Craft(r)
   return true
 end
 
+-- (1.7.11) gathered ore, leather and cloth, and bandages, sell without the Renown bonus: Renown already
+-- gives more of them (TCF:OpMatsPerCycle), so it would count twice
+local PLAIN_SALE = { mining = true, skinning = true, cloth = true, firstaid = true }
+function TCF.MatSellsPlain(m) return m ~= nil and PLAIN_SALE[m.prof] == true end
 function TCF:SellMat(key, n)
   local s = S(self)
   local m = TCF.MAT_BY_KEY[key]
   n = min(n or 1, s.mats[key] or 0)
   if not m or n <= 0 then return 0 end
   s.mats[key] = s.mats[key] - n
-  local g = self:EarnGold(m.value * n)
+  local g = self:EarnGold(m.value * n, TCF.MatSellsPlain(m))
   self:MarkDirty()
   return g
 end
