@@ -34,7 +34,9 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
     local t = GX.ServerNow()
     if t >= g.finish then TCF:GroupExpClaim(); TCF:PlaySound("click"); win:Refresh(); return end
     local p = TCF.GroupExpPlace(g.place)
-    TCF.UI.ConfirmRecall("the party expedition to " .. (p and p.name or "a dungeon"), TCF.RecallXP(t - g.start), true, function()
+    local xp = TCF.GroupExpRecallXP(g, t)
+    if not TCF:AnyCanLevel(g.mine) then xp = 0 end
+    TCF.UI.ConfirmRecall("the party expedition to " .. (p and p.name or "a dungeon"), xp, true, function()
       if TCF:GroupExp() ~= g then return end
       local ok, why = TCF:GroupExpRecall()
       if not ok and why then TCF:Print(why, true) end

@@ -652,7 +652,9 @@ local function onAsk(sender, id)
   -- someone who accepted missed the start: send it again (at most a few times for each player)
   local g = store(TCF).group
   local r = GX.resend
-  if not g or g.id ~= id or not g.starter or not r or r.id ~= id then return end
+  if not r or r.id ~= id then return end
+  -- (1.7.11) a starter who called their own cats back still answers, so nobody is left out
+  if not r.recalled and (not g or g.id ~= id or not g.starter) then return end
   local b = base(sender)
   if not b then return end
   r.asked[b] = (r.asked[b] or 0) + 1
@@ -745,12 +747,21 @@ end
 -- (1.7.11) Call your cats back from a party expedition before it's home. Only your side ends: the others
 -- keep going and get their result as before (nothing is sent). Your cats come home now with half the XP
 -- for the time they were away, and no TapCoins or chests.
+-- XP for each cat called back at t: half the trip's own XP (its difficulty and group bonus), for the time away
+function TCF.GroupExpRecallXP(g, t)
+  if not g or not g.start or not g.finish or g.finish <= g.start then return 0 end
+  local xp = TCF.GroupExpRewards(g.place, g.len, g.diff, #(g.players or {}))
+  local away = max(0, min(g.finish - g.start, t - g.start))
+  return floor((xp or 0) * away / (g.finish - g.start) * (TCF.RECALL_XP or 0.5))
+end
 function TCF:GroupExpRecall()
   local st = store(self)
   local g = st.group
   if not g then return false end
   local t = serverNow()
   if t >= g.finish then return false, "They're already home. Claim your rewards instead." end
+  -- the starter keeps sending the start to anyone who missed it (tick, onAsk)
+  if g.starter and GX.resend and GX.resend.id == g.id then GX.resend.recalled = true end
   st.group = nil
   if type(st.groupQueue) == "table" and #st.groupQueue > 0 then
     st.group = table.remove(st.groupQueue, 1)
@@ -758,7 +769,7 @@ function TCF:GroupExpRecall()
   end
   local p = TCF.GroupExpPlace(g.place)
   local name = p and p.name or "a dungeon"
-  local xp = TCF.RecallXP and TCF.RecallXP(t - (g.start or t)) or 0
+  local xp = TCF.GroupExpRecallXP(g, t)
   local canLevel = false
   for _, c in ipairs(g.mine or {}) do
     if TCF.CLASS_BY_KEY[c] then
@@ -953,8 +964,11 @@ local function tick()
   local r = GX.resend
   if r then
     local g = TCF.db and store(TCF).group
-    if not g or g.id ~= r.id then GX.resend = nil
-    elseif r.n < #RESEND_AT and t - r.at >= RESEND_AT[r.n + 1] then
+    if r.recalled then
+      -- the starter called their cats back: keep sending the start for the others a while longer
+      if t - r.at > LATE_KEEP + 30 then GX.resend = nil end
+    elseif not g or g.id ~= r.id then GX.resend = nil end
+    if GX.resend and r.n < #RESEND_AT and t - r.at >= RESEND_AT[r.n + 1] then
       r.n = r.n + 1
       local x = r.text
       send("G3", r.id, x[1], x[2], x[3], x[4], x[5], x[6])

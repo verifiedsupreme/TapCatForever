@@ -145,6 +145,13 @@ TCF.RECALL_XP = 0.5
 function TCF.RecallXP(seconds)
   return floor(max(0, seconds) / 60 * 5 * TCF.RECALL_XP)
 end
+-- any of these cats below the highest level (so XP means something)
+function TCF:AnyCanLevel(cats)
+  for _, c in ipairs(cats or {}) do
+    if TCF.CLASS_BY_KEY[c] and not (self.IsMaxLevel and self:IsMaxLevel(c)) then return true end
+  end
+  return false
+end
 function TCF:RecallExpedition(ex)
   local st = state(self)
   local index

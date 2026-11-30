@@ -61,6 +61,19 @@ def check(seed, load_addon):
       ck(#st.active == 1, "nothing happens until you answer")
       accept()
       ck(#st.active == 0, "Call back answered: home")
+      -- cats at the highest level: the question doesn't promise XP
+      for _, c in ipairs({ "MAGE", "ROGUE", "PRIEST" }) do T:CD(c).level = T.MAX_LEVEL or 60 end
+      ck(not T:AnyCanLevel({ "MAGE", "ROGUE", "PRIEST" }), "all at the top")
+      assert(T:StartExpedition("bwl", { "MAGE", "ROGUE", "PRIEST" }))
+      _t = _t + 600
+      if not T.window then T:CreateWindow() end
+      T.window:Show(); T.window:SelectTab(4); T.window:Refresh()
+      local row = T.window.expRows and T.window.expRows[1]
+      if row then row.claim:GetScript("OnClick")(row.claim) end
+      ck(shown and not shown.text:find("XP", 1, true), "max level: no XP in the question (" .. tostring(shown and shown.text) .. ")")
+      if shown then accept() end
+      ck(#st.active == 0, "max level: home")
+      for _, c in ipairs({ "MAGE", "ROGUE", "PRIEST" }) do T:CD(c).level = 30 end
       -- the row's button on the Expeditions page
       -- the button on the first row (or the party slot) when it says txt
       local function click(b) b:GetScript("OnClick")(b) end

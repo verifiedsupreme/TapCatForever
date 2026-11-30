@@ -105,6 +105,7 @@ def check(seed, load_addon):
     _edges(seed, load_addon)
     _five(seed, load_addon)
     _ui(seed, load_addon)
+    _recall(seed, load_addon)
     print("party expeditions section (%s; 3 clients: invite prompt, accept, decline, start, same result after the group broke up and a reload, own slot, claim once; timeouts, combat, casino invite, mute, lost start asked again, spoofed and odd messages, refused sends, withdraw, fake cats; %s; the Party view): all checks passed"
           % (_numbers.summary, _five.summary))
 
@@ -255,6 +256,30 @@ def _chat_ok(net):
         for i in range(1, net.ev(n, "#_chat") + 1):
             line = net.ev(n, "_chat[%d]" % i)
             ck("!" not in line, "chat line: " + line)
+
+# ------------------------------------------------------------------ (1.7.11) the starter calls back early
+def _recall(seed, load_addon):
+    net = Net(load_addon, seed + 7)
+    for n, c in (("Alice", "MAGE"), ("Bob", "WARRIOR"), ("Carol", "PRIEST")): net.add(n, cls=c, level=30)
+    net.group(["Alice", "Bob", "Carol"])
+    # Bob misses the start, and Alice calls her cats back straight away: Bob still gets it when he asks
+    net.drop = {"G3"}
+    net.ex("Alice", 'TapCatForever:GroupExpInvite("sm", 4, 3)'); net.pump(1)
+    net.ex("Bob", "TapCatForever:GroupExpAnswer(true)"); net.ex("Carol", "TapCatForever:GroupExpAnswer(false)")
+    net.pump(8)
+    gid = net.ev("Alice", "_g('id')")
+    ck(gid is not None and net.ev("Bob", "_g('id')") is None, "recall: Bob missed the start")
+    xp = net.ev("Alice", "TapCatForever.GroupExpRecallXP(TapCatForever:GroupExp(), TapCatForever:GroupExp().start + 600)")
+    full = net.ev("Alice", "(TapCatForever.GroupExpRewards('sm', 4, 3, 2))")
+    ck(xp == int(full * 600 / (2 * 3600) * 0.5), "recall: half the trip's own XP for the time away (%s of %s)" % (xp, full))
+    ck(xp > net.ev("Alice", "TapCatForever.RecallXP(600)"), "recall: Heroic pays more than the solo rate")
+    ck(net.ev("Alice", "TapCatForever:GroupExpRecall()") is True and net.ev("Alice", "_g('id')") is None, "recall: Alice's cats are home")
+    net.drop = None
+    net.pump(70)
+    ck(net.ev("Bob", "_g('id')") == gid, "recall: Bob still got the start after Alice called back")
+    ck(net.ev("Alice", "_g('id')") is None, "recall: Alice stays home")
+    net.pump(400)
+    ck(net.ev("Alice", "TapCatForever.GX.resend == nil"), "recall: the resend stops in the end")
 
 # ------------------------------------------------------------------ timeouts, combat, lost and odd messages
 def _edges(seed, load_addon):

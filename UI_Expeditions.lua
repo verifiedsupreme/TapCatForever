@@ -40,7 +40,8 @@ TCF.UI.Builders.expeditions = function(page, win)
       if not ex then return end
       if time() >= ex.finish then TCF:ClaimExpedition(r.index); return end
       local e = TCF.EXPEDITION_BY_KEY[ex.key]
-      TCF.UI.ConfirmRecall(e and e.name or "the expedition", TCF.RecallXP(time() - ex.start), false, function()
+      local xp = TCF:AnyCanLevel(ex.members) and TCF.RecallXP(time() - ex.start) or 0
+      TCF.UI.ConfirmRecall(e and e.name or "the expedition", xp, false, function()
         local ok, why = TCF:RecallExpedition(ex)
         if not ok and why then TCF:Print(why, true) end
         win:Refresh()
