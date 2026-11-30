@@ -89,7 +89,11 @@ local function randomLoot(ch, seen, raidPool, legends, dungeonPool, level, place
     local c = TCF.ITEM_LIST[random(#TCF.ITEM_LIST)]
     if c.source == "loot" and (c.class == nil or c.class == class) then return c, c.rarity end
   end
-  local c = TCF.ITEM_LIST[random(#TCF.ITEM_LIST)]
+  -- (1.7.12) only cosmetics chests can really give: never a dungeon set piece or a shop skin
+  for _, c in ipairs(TCF.ITEM_LIST) do
+    if c.source == "loot" and (c.class == nil or c.class == class) then return c, c.rarity end
+  end
+  local c = TCF.ITEM_LIST[1]
   return c, c.rarity
 end
 
@@ -261,7 +265,11 @@ local function randomDeck(ch, prize, prizeRarity, level)
       local r, rr = randomLoot(ch, seen, raidPool, legends, dungeonPool, level, placed, i, prize)
       placed[i] = r; deck[i] = { it = r, rarity = rr, kind = "random" }
     else
-      local r = TCF.ITEM_LIST[random(#TCF.ITEM_LIST)]
+      local r
+      for _ = 1, 50 do
+        r = TCF.ITEM_LIST[random(#TCF.ITEM_LIST)]
+        if r.source == "loot" then break end
+      end
       deck[i] = { it = r, rarity = r.rarity, kind = "random" }
     end
   end
