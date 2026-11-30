@@ -1872,15 +1872,15 @@ end
 -- lists CHEST_SOURCES).
 TCF.CHEST_BAG_TEXT = {
   pouch = "Daily quests, Adventure bosses", strong = "Weekly quest, levels, zone clears",
-  heroic = "Every 20 levels, raid expeditions", dungeon = "Finishing dungeons, expeditions",
-  raid = "Adventure raids, real raids",
+  heroic = "Every 20 levels, raid expeditions", dungeon = "Adventure dungeons, expeditions",
+  raid = "Adventure raids, raid expeditions",
 }
 TCF.CHEST_SOURCES = {
   "Cat Treat Pouch: each daily quest, Adventure bosses.",
   "Adventurer's Strongbox: weekly quest, every 5 class levels, first clears of open-world zones in Adventure, dungeon expeditions.",
   "Heroic Cache: every 20 class levels, raid expeditions.",
-  "Dungeon Chest: finishing a dungeon in Adventure (always the first time, then a chance on later clears that grows with dungeon fighting), finishing a real dungeon, dungeon expeditions. Never sold.",
-  "Raider's Hoard: raid bosses and first raid clears in Adventure, finishing a real raid, raid expeditions. Never sold.",
+  "Dungeon Chest: finishing a dungeon in Adventure (always the first time, then a chance on later clears that grows with dungeon fighting), dungeon expeditions. Never sold.",
+  "Raider's Hoard: raid bosses and first raid clears in Adventure, raid expeditions. Never sold.",
 }
 
 -- A chest's odds per opening (TCF:ChestOdds), for the Shop and Treasure Bag tooltips.

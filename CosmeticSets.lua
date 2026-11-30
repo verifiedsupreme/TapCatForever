@@ -58,12 +58,19 @@ function TCF.AddCosmeticSet(def)
     for i = #TCF.COSMETIC_SETS, 1, -1 do if TCF.COSMETIC_SETS[i] == old then table.remove(TCF.COSMETIC_SETS, i) end end
   end
   for k, e in pairs(def.vec or {}) do TCF.VEC[k] = e end
+  -- (1.7.12) a dungeon's set comes from finishing that real dungeon in WoW (RealDungeons.lua), all at
+  -- once; only a raid's set (Molten Core) still drops from its Adventure bosses
+  local tier
+  for _, t in ipairs(TCF.TIERS or {}) do if t.key == def.zone then tier = t end end
+  def.realDungeon = (tier and not tier.raid) and def.zone or nil
   def.items = {}
   for _, p in ipairs(def.pieces) do
     assert(not TCF.ITEMS[p.id], "duplicate item " .. p.id)
     local it = { id = p.id, slot = p.slot, art = p.art, name = p.name, rarity = p.rarity, c1 = { 1, 1, 1 }, c2 = { 1, 1, 1 },
       icon = p.icon, source = "set", set = def.key, bossName = p.boss, word = p.word or PIECE_WORD[p.slot],
-      craftSet = def.prof }   -- (1.7.0) a crafted set's piece: made by that profession (ProfSets.lua)
+      craftSet = def.prof,    -- (1.7.0) a crafted set's piece: made by that profession (ProfSets.lua)
+      chestSet = def.chest,   -- (1.7.12) a chest set's piece: chests drop it (Core.lua TCF:RollItem)
+      realDungeon = def.realDungeon }   -- (1.7.12) given for finishing that real dungeon
     -- bossName, not boss: gear items use it.boss as a number (an index into a tier's bosses)
     it.price = TCF.RARITY[it.rarity].price
     if p.slot == "effect" then
@@ -73,7 +80,7 @@ function TCF.AddCosmeticSet(def)
     TCF.ITEMS[it.id] = it
     TCF.ITEM_LIST[#TCF.ITEM_LIST + 1] = it
     if p.anim then TCF.VEC_ANIM[p.art] = p.anim end
-    if p.boss then
+    if p.boss and not def.realDungeon then
       local list = TCF.BOSS_COSMETICS[p.boss] or {}
       TCF.BOSS_COSMETICS[p.boss] = list
       list[#list + 1] = it.id
@@ -105,6 +112,28 @@ function TCF:CosmeticSetLines(it)
   local zone
   for _, t in ipairs(TCF.TIERS or {}) do if t.key == def.zone then zone = t.name end end
   local out = {}
+  if def.realDungeon then
+    -- (1.7.12) the whole set at once, for finishing the real dungeon (RealDungeons.lua)
+    local have, total = self:CosmeticSetProgress(def.key)
+    out[1] = string.format("In WoW: finish %s with TapCatForever on to get the whole set at once", zone or def.name)
+    local words = {}
+    for _, p in ipairs(def.items) do
+      words[#words + 1] = (self.db and self.db.owned[p.id] and "|cff40ff40" or "") .. p.word .. (self.db and self.db.owned[p.id] and "|r" or "")
+    end
+    out[2] = string.format("%s set (%d/%d), cosmetic only: %s", def.name, have, total, table.concat(words, ", "))
+    return out
+  end
+  if def.chest then
+    -- (1.7.12) a chest set: chests of its rarity drop its pieces
+    local have, total = self:CosmeticSetProgress(def.key)
+    out[1] = "Found in chests: Cat Treat Pouches, Adventurer's Strongboxes and Heroic Caches can drop it"
+    local words = {}
+    for _, p in ipairs(def.items) do
+      words[#words + 1] = (self.db and self.db.owned[p.id] and "|cff40ff40" or "") .. p.word .. (self.db and self.db.owned[p.id] and "|r" or "")
+    end
+    out[2] = string.format("%s set (%d/%d), cosmetic only: %s", def.name, have, total, table.concat(words, ", "))
+    return out
+  end
   if it.bossName and not self.BossCosmeticSources then
     out[1] = string.format("Adventure: %s%s always drops it until you own it", it.bossName, zone and (" in " .. zone) or "")
   end

@@ -16,15 +16,17 @@ def check(seed, load_addon):
         for _, rw in ipairs(b.rewards) do ck(T.ITEMS[rw.id] or rw.id:find("^fx_boss_"), "reward item exists: " .. rw.id) end
       end
       -- the moved skins: no longer Adventure drops, now "In WoW:"
-      for _, id in ipairs({ "skin_defias", "skin_ragefire", "skin_stonewatcher" }) do
+      for _, id in ipairs({ "skin_defias", "skin_ragefire", "skin_stonewatcher", "skin_scarlet", "skin_clockwork", "skin_maraudon", "skin_skeletal" }) do
         local how = table.concat(T:HowToGet(T.ITEMS[id]), " / ")
         ck(how:find("In WoW: kill ", 1, true) and not how:find("Adventure: dropped by", 1, true), id .. ": " .. how)
         ck(T.SkinSourceTag(T.ITEMS[id]) == "WoW", id .. " cell tag")
       end
-      local how = table.concat(T:HowToGet(T.ITEMS.skin_scarlet), " / ")
-      ck(how:find("Adventure: dropped by High Inquisitor Whitemane", 1, true), "Adventure keeps its own boss skins: " .. how)
-      for _, boss in ipairs({ "Edwin VanCleef", "Taragaman the Hungerer", "Archaedas" }) do ck(not T.SKIN_DROPS[boss], boss .. " no longer drops its skin in Adventure") end
-      ck(T.SKIN_DROPS["High Inquisitor Whitemane"], "Whitemane still drops the Scarlet skin in Adventure")
+      -- (1.7.12) dungeon bosses' skins are real boss drops now; raid bosses keep theirs in Adventure
+      local how = table.concat(T:HowToGet(T.ITEMS.skin_emberheart), " / ")
+      ck(how:find("Adventure: dropped by Ragnaros", 1, true), "Adventure keeps its raid boss skins: " .. how)
+      for _, boss in ipairs({ "Edwin VanCleef", "Taragaman the Hungerer", "Archaedas", "High Inquisitor Whitemane", "Mekgineer Thermaplugg",
+        "Princess Theradras", "Baron Rivendare" }) do ck(not T.SKIN_DROPS[boss], boss .. " no longer drops its skin in Adventure") end
+      ck(T.SKIN_DROPS["Ragnaros"], "Ragnaros still drops the Emberheart skin in Adventure")
       -- dungeon bosses: ENCOUNTER_END inside the instance
       _inInstance = "party"
       _fire("PLAYER_ENTERING_WORLD")

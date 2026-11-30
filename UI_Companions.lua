@@ -698,8 +698,9 @@ function TCF:CreateCompanionWindow()
           if missing or (TCF.db.coins or 0) < c.price then cell.btn:Disable() else cell.btn:Enable() end
         else
           local _, t = TCF.CompanionTier(c)
-          cell.info:SetText("|cffffd100Clear " .. (t and t.name or "a dungeon") .. "|r")
-          cell.btn:SetText("Earned in Adventure"); cell.btn:Disable()
+          local real = t and not t.raid
+          cell.info:SetText("|cffffd100" .. (real and "Finish " or "Clear ") .. (t and t.name or "a dungeon") .. "|r")
+          cell.btn:SetText(real and "Real dungeon" or "Earned in Adventure"); cell.btn:Disable()
         end
       else
         cell.comp = nil; cell:Hide()
@@ -796,7 +797,7 @@ function TCF:RefreshCompendiumCompanions(f, ctx)
         c.info:SetText(string.format("|cffffa040%s TapCoins|r", TCF.Commas(comp.price)))
       else
         local _, t = TCF.CompanionTier(comp)
-        c.info:SetText("|cffffd100Clear " .. (t and t.name or "a dungeon") .. "|r")
+        c.info:SetText("|cffffd100" .. ((t and not t.raid) and "Finish " or "Clear ") .. (t and t.name or "a dungeon") .. (t and not t.raid and " in WoW" or "") .. "|r")
       end
     else
       c.comp = nil; c.model:SetComp(nil); c:Hide()

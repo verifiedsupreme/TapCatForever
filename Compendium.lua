@@ -244,7 +244,7 @@ local function gearLines(it, add)
     end
     add((it.friend and ("A one of a kind Legendary, named for " .. it.friend .. ", never a world drop.") or "A real Legendary, never a world drop.") .. " Only " .. (#parts > 0 and table.concat(parts, " and ") or "special chests") .. " hold one")
     add("The chest picks a Legendary your cat's class can use, preferring one made for that class")
-    add("Raider's Hoards come from raids: raid bosses and first clears in Adventure, real raids and raid expeditions")
+    add("Raider's Hoards come from raids: raid bosses and first clears in Adventure, and raid expeditions")
     return
   end
   if it.suffix and TCF.GEAR_SUFFIXES then
@@ -368,6 +368,7 @@ local CATS = {
   { key = "effect", name = "Effects" }, { key = "gear", name = "Gear" }, { key = "sets", name = "Item Sets" },
   { key = "mats", name = "Materials" },
   { key = "comp", name = "Companions" },  -- (1.7.10) every companion cat (UI_Companions.lua)   -- (1.7.3) MatLibrary.lua: every material and where it comes from
+  { key = "real", name = "Real Dungeons", w = 104 },  -- (1.7.12) what each real WoW dungeon gives (RealDungeons.lua)
 }
 local COS_SLOTS = { "head", "shoulder", "chest", "back", "main", "off", "acc", "race", "pattern", "pet" }   -- (1.7.4) furs are skins
 local FILTERS = { { "all", "All" }, { "owned", "Owned" }, { "missing", "Missing" } }
@@ -394,9 +395,16 @@ local function itemOrder(cat)
     if g then return SKIN_GROUP[g.kind] or 9 end
     return 8
   end
+  -- (1.7.12) earned inside TapCat first, then what real WoW dungeons give (marked "WoW")
+  local realCache = {}
+  local function real(it)
+    if realCache[it] == nil then realCache[it] = (TCF.ItemFromRealDungeon and TCF:ItemFromRealDungeon(it)) and 1 or 0 end
+    return realCache[it]
+  end
   if cat == "skin" then
     local cache = {}
     return function(a, b)
+      if real(a) ~= real(b) then return real(a) < real(b) end
       cache[a] = cache[a] or group(a); cache[b] = cache[b] or group(b)
       if cache[a] ~= cache[b] then return cache[a] < cache[b] end
       if (a.skinPrice or 0) ~= (b.skinPrice or 0) then return (a.skinPrice or 0) < (b.skinPrice or 0) end
@@ -405,6 +413,7 @@ local function itemOrder(cat)
     end
   end
   return function(a, b)
+    if real(a) ~= real(b) then return real(a) < real(b) end
     local ca = a.class and TCF.CLASS_BY_KEY[a.class].index or 0
     local cb = b.class and TCF.CLASS_BY_KEY[b.class].index or 0
     if ca ~= cb then return ca < cb end
@@ -522,6 +531,12 @@ end
 
 local function addHowSection(tt, it)
   tt:AddLine(" ")
+  -- (1.7.12) where it's earned: inside TapCat, or in real WoW dungeons
+  if TCF.ItemFromRealDungeon and TCF:ItemFromRealDungeon(it) then
+    tt:AddLine("Earned in real WoW dungeons", 0.45, 0.75, 1)
+  else
+    tt:AddLine("Earned inside TapCat", 0.4, 1, 0.4)
+  end
   tt:AddLine("How to get", 1, 0.82, 0)
   for _, line in ipairs(TCF:HowToGet(it)) do tt:AddLine("- " .. line, 1, 1, 1, true) end
 end
@@ -549,11 +564,13 @@ function TCF:CreateCompendium()
 
   -- categories
   local catBtns = {}
+  local bx = 18
   for i, c in ipairs(CATS) do
-    local b = Button(f, c.name, 91, 24, function()
+    local b = Button(f, c.name, c.w or 79, 24, function()
       f.cat = c.key; f.page = 1; f:Refresh(); TCF:PlaySound("click")
     end)
-    b:SetPoint("TOPLEFT", 18 + (i - 1) * 95, -44)
+    b:SetPoint("TOPLEFT", bx, -44)
+    bx = bx + (c.w or 79) + 3
     b.key = c.key
     catBtns[i] = b
   end
@@ -763,12 +780,19 @@ function TCF:CreateCompendium()
       if it then
         local got = owned[it.id] and true or false
         c:SetItem(it, got, got)
+        -- (1.7.12) a small "WoW" tag on what real dungeons give
+        if not c.realTag then
+          c.realTag = c:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+          c.realTag:SetPoint("TOPLEFT", 3, -2); c.realTag:SetText("WoW"); c.realTag:SetTextColor(0.45, 0.75, 1)
+        end
+        c.realTag:SetShown(TCF.ItemFromRealDungeon and TCF:ItemFromRealDungeon(it) or false)
         -- the check: green = collected, gold = your cat is wearing it
         if TCF:IsEquipped(it) then c.check:SetVertexColor(1, 1, 1) else c.check:SetVertexColor(0.35, 1, 0.35) end
         if not got and it.slot == "skin" then
           c.count:SetText(it.skinPrice and ("|cffffd100" .. commas(it.skinPrice) .. "|r") or ("|cffff8000" .. TCF.SkinSourceTag(it) .. "|r"))
         end
       else
+        if c.realTag then c.realTag:Hide() end
         c:Hide()
       end
     end
@@ -859,6 +883,7 @@ function TCF:CreateCompendium()
     for _, b in ipairs(filterBtns) do if b.key == self.filter then b:LockHighlight() else b:UnlockHighlight() end end
     local isCos, isGear, isSets, isMats = cat == "cos", cat == "gear", cat == "sets", cat == "mats"
     local isComp = cat == "comp"
+    local isReal = cat == "real"
     for _, b in ipairs(slotBtns) do b:SetShown(isCos); b.sel:SetShown(b.key == self.slot) end
     slotName:SetShown(isCos); slotName:SetText(TCF.SLOT_BY_KEY[self.slot].name)
     local useClass = isCos or cat == "effect" or isSets
@@ -871,15 +896,22 @@ function TCF:CreateCompendium()
       or isSets and "Cosmetic sets first, then real gear sets. Hover for where to get one, click for its pieces."
       or isMats and "Every material and where it comes from. Hover for what it's used in."
       or isComp and "Every companion cat. Hover for how to get one, click one you own to choose it."
-      or "Pick a zone, then a boss. Legendaries are at the top, world drops by level, crafted gear by profession.")
+      or isReal and "What finishing each real WoW dungeon gives: its set and companion, and its bosses' drops."
+      or "All gear is earned inside TapCat: farm the bosses in Adventure. Pick a zone, then a boss.")
     -- overall progress on cosmetics and skins
     local n, total = TCF:CountOwned()  -- the same numbers as the main window
     overall:SetText(string.format("All cosmetics and skins: %s / %s", commas(n), commas(total)))
-    grid:SetShown(not isGear and not isSets and not isMats and not isComp); gearView:SetShown(isGear)
+    grid:SetShown(not isGear and not isSets and not isMats and not isComp and not isReal); gearView:SetShown(isGear)
     if self.compView then self.compView:SetShown(isComp) end
+    if self.realView then self.realView:SetShown(isReal) end
     if self.setsView then self.setsView:SetShown(isSets) end
     if self.matsView then self.matsView:SetShown(isMats) end
-    if isComp and TCF.RefreshCompendiumCompanions then
+    if isReal and TCF.RefreshCompendiumReal then
+      local n = TCF:RefreshCompendiumReal(self, { top = TOP, width = W - 36, passes = passes, collected = collectedText, setPages = setPages })
+      empty:SetText(f.filter == "owned" and "|cff888888No dungeon finished in full yet.|r" or "|cff20ff20You have everything real dungeons give.|r")
+      empty:ClearAllPoints(); empty:SetPoint("CENTER", self.realView, "CENTER")
+      empty:SetShown(n == 0)
+    elseif isComp and TCF.RefreshCompendiumCompanions then
       local n = TCF:RefreshCompendiumCompanions(self, { top = TOP, width = W - 36, passes = passes, collected = collectedText, setPages = setPages })
       empty:SetText("|cff888888No companion cats here.|r")
       empty:ClearAllPoints(); empty:SetPoint("CENTER", self.compView, "CENTER")

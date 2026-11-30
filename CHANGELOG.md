@@ -2,6 +2,19 @@
 
 ## 1.7.12
 
+**Gear from TapCat, looks from real dungeons**
+- Gear that makes your cat stronger is earned inside TapCat now: farm the bosses in Adventure. Finishing a real dungeon no longer gives a Dungeon Chest.
+- Real dungeons give looks instead. Finish one in WoW with TapCatForever on and a box pops up: "You completed Scarlet Monastery. Here's your reward", with that dungeon's whole cosmetic set at once and its companion cat. A Wear the set button puts it on.
+- Ten dungeons have a set: Scarlet Monastery, Uldaman, Zul'Farrak, Maraudon, Sunken Temple, Blackrock Depths, Blackrock Spire, Dire Maul, Scholomance and Stratholme. Each cat gets the set from its own run.
+- Companion cats from dungeons (Deadmines, Shadowfang Keep, Scarlet Monastery, Sunken Temple, Blackrock Depths, Scholomance) come from finishing the real dungeon too. Raid companions and the Molten Core set still come from Adventure raids, since WoW: Forever has no raids yet.
+- The dungeon bosses' rare skins (Scarlet Crusader, Wind-Up Clockwork, Maraudon Crystal, Skeletal) drop from the real bosses now, like the Defias and Ragefire skins.
+- Everything you already have stays yours.
+
+**Compendium**
+- A new Real Dungeons page lists every real dungeon and everything it gives: its set, its companion and its bosses' drops, with what you have.
+- Everywhere else, anything from real dungeons has a small WoW tag, comes after the things you earn inside TapCat, and its tooltip says where it's earned.
+- Item Sets marks each cosmetic set as a real dungeon set, a crafted set or a chest set.
+
 **Lucky odds in the Casino**
 - Games against the house now lean your way. You win more often, and wins pay more:
   - Death roll and rock paper scissors: you win about 55% of games, and a win pays 2.1 times your bet (it was 1.9).

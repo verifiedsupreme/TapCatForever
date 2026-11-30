@@ -253,7 +253,10 @@ function TCF.CosmeticSetTag(def)
     local p = TCF.PROF_BY_KEY and TCF.PROF_BY_KEY[def.prof]
     return p and p.name or def.prof
   end
-  return TCF.TIER_SHORT and TCF.TIER_SHORT[def.zone] or def.zone or ""
+  if def.chest then return "Chests" end   -- (1.7.12)
+  local z = TCF.TIER_SHORT and TCF.TIER_SHORT[def.zone] or def.zone or ""
+  if def.realDungeon then return "WoW: " .. z end   -- (1.7.12) earned in the real dungeon
+  return z
 end
 function TCF:CosmeticSetTooltip(tt, def)
   local have, total = self:CosmeticSetProgress(def.key)
@@ -268,6 +271,12 @@ function TCF:CosmeticSetTooltip(tt, def)
   if def.prof then
     for _, l in ipairs(self.ProfSetLines and self:ProfSetLines(def.items[1]) or {}) do tt:AddLine(l, 0.6, 0.8, 1, true) end
     if def.title then tt:AddLine("The whole set gives the title " .. def.title .. ".", 0.6, 0.8, 1, true) end
+  elseif def.chest then
+    tt:AddLine("Found in chests: Cat Treat Pouches, Adventurer's Strongboxes and Heroic Caches can drop its pieces.", 0.6, 0.8, 1, true)
+  elseif def.realDungeon then
+    local zone
+    for _, t in ipairs(TCF.TIERS or {}) do if t.key == def.zone then zone = t.name end end
+    tt:AddLine(string.format("In WoW: finish %s with TapCatForever on and the whole set is yours at once.", zone or def.name), 0.45, 0.75, 1, true)
   else
     local zone
     for _, t in ipairs(TCF.TIERS or {}) do if t.key == def.zone then zone = t.name end end
@@ -502,7 +511,7 @@ function TCF:RefreshCompendiumSets(f, ctx)
       local def, q = e.set, 1
       for _, it in ipairs(def.items) do q = max(q, it.rarity or 1) end
       r.set, r.cos = def, true
-      r.name:SetText(string.format("|c%s%s|r  |cff999999%s|r", TCF.RARITY[q].hex, def.name, def.prof and "Crafted" or "Cosmetic"))
+      r.name:SetText(string.format("|c%s%s|r  |cff999999%s|r", TCF.RARITY[q].hex, def.name, def.prof and "Crafted" or def.realDungeon and "Real dungeon" or "Cosmetic"))
       r.tag:SetText(TCF.CosmeticSetTag(def))
       r.num:SetText(string.format("%s%d / %d|r", e.have >= e.total and "|cff20ff20" or "|cffffffff", e.have, e.total))
       r:Show()

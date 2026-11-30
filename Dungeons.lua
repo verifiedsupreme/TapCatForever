@@ -3,10 +3,11 @@
 -- A run starts when you enter a dungeon/raid instance. Every boss kill
 -- (ENCOUNTER_END with success) pays a few TapCoins. The run counts as finished
 -- when the group finder reports completion (LFG_COMPLETION_REWARD), or when
--- you leave after killing enough bosses: then you get a free chest.
--- Each dungeon pays its chest once a day and each raid once a week (per
--- character), and at most DUNGEON_CHESTS_PER_DAY dungeon chests a day, so
--- walking out and back in or resetting old dungeons can't farm chests.
+-- you leave after killing enough bosses.
+-- (1.7.12) Finishing gives looks, not gear (gear is farmed in Adventure): the dungeon's cosmetic set
+-- and companion cat, in a reward box (RealDungeons.lua), the first time each cat finishes it. Each
+-- dungeon also rolls the rare run skins once a day and each raid once a week (per character), and
+-- at most DUNGEON_CHESTS_PER_DAY dungeons a day roll them, so repeat runs can't farm skins.
 local ADDON, TCF = ...
 
 local MIN_BOSSES = { party = 2, raid = 3 }
@@ -34,15 +35,11 @@ local function currentInstance()
   return { id = instanceID, name = name, type = itype }
 end
 
--- Finishing a real dungeon always gives a Dungeon Chest (its gear follows the cat's Adventure
--- dungeons and level, not the character's level); a raid always gives a Raider's Hoard.
-function TCF.DungeonChestFor(kind)
-  if kind == "raid" then return "raid" end
-  return "dungeon"
-end
+-- (1.5.3-1.7.11) Finishing a real dungeon gave a Dungeon Chest and a raid a Raider's Hoard. (1.7.12)
+-- Real runs give looks now (RealDungeons.lua); those chests come from Adventure and expeditions.
 -- How often a real dungeon run rolls the Heroic Cache's skins (below level 50 / from level 50).
 TCF.DUNGEON_HEROIC_SKIN_LOW, TCF.DUNGEON_HEROIC_SKIN_HIGH = 0.10, 0.25
-TCF.DUNGEON_CHEST_TEXT = "Finish a real dungeon in WoW for a Dungeon Chest, or a raid for a Raider's Hoard. Each dungeon gives a chest once a day and each raid once a week, and up to " .. DUNGEON_CHESTS_PER_DAY .. " dungeon chests a day across all your characters."
+TCF.DUNGEON_CHEST_TEXT = "Finish a real dungeon in WoW with TapCatForever on for its cosmetic set and companion cat, the first time with each cat. Each dungeon also has a chance at rare skins once a day, up to " .. DUNGEON_CHESTS_PER_DAY .. " dungeons a day across all your characters."
 
 -- When the current weekly reset started (raids pay once per reset).
 local function lastWeeklyReset(now)
@@ -53,7 +50,7 @@ local function lastWeeklyReset(now)
   return now - WEEK
 end
 
--- Per-character record of which instances already paid a chest. Lockouts are per
+-- Per-character record of which instances already rolled their rare skins today. Lockouts are per
 -- character, so this lives in the character's own saved table (Core.lua bindCharacter).
 local function paidLog(db)
   local holder = TCF.charData or db
@@ -64,20 +61,20 @@ local function paidLog(db)
   return log
 end
 
--- Why this run can't pay a chest right now, or nil if it can.
+-- Why this run can't roll its rare skins right now, or nil if it can.
 local function chestBlocked(db, run)
   local now = time()
   if run.id ~= -1 then
     local paidAt = paidLog(db)[run.type .. ":" .. run.id]
     if paidAt then
-      if run.type == "raid" and paidAt >= lastWeeklyReset(now) then return "You already got this week's chest from " .. (run.name or "this raid") .. "." end
-      if run.type ~= "raid" and now - paidAt < DUNGEON_REPEAT then return "You already got today's chest from " .. (run.name or "this dungeon") .. "." end
+      if run.type == "raid" and paidAt >= lastWeeklyReset(now) then return "You already finished " .. (run.name or "this raid") .. " this week: its rare skins can drop again after the weekly reset." end
+      if run.type ~= "raid" and now - paidAt < DUNGEON_REPEAT then return "You already finished " .. (run.name or "this dungeon") .. " today: its rare skins can drop again tomorrow." end
     end
   end
   if run.type == "party" then
     local day = db.dungeonDay
     if day and day.day == date("%Y%m%d") and day.n >= DUNGEON_CHESTS_PER_DAY then
-      return "Your characters already got " .. DUNGEON_CHESTS_PER_DAY .. " dungeon chests today. Come back tomorrow for more."
+      return "Your characters already finished " .. DUNGEON_CHESTS_PER_DAY .. " dungeons today: rare skins can drop again tomorrow."
     end
   end
 end
@@ -91,10 +88,12 @@ function TCF:DungeonComplete(run, how)
   if run.rewarded then return end
   run.rewarded = true
   local db = self.db
+  -- (1.7.12) the dungeon's set and companion, the first time each cat finishes it (no daily limit)
+  local gave = self.GrantRealDungeonReward and self:GrantRealDungeonReward(run)
   local blocked = chestBlocked(db, run)
   if blocked then
     -- boss TapCoins were already paid; repeats don't count as new runs
-    self:Print(blocked .. " Bosses still give TapCoins.", true)
+    if not gave then self:Print(blocked .. " Bosses still give TapCoins.", true) end
     return
   end
   if run.id ~= -1 then paidLog(db)[run.type .. ":" .. run.id] = time() end
@@ -103,17 +102,14 @@ function TCF:DungeonComplete(run, how)
     if not db.dungeonDay or db.dungeonDay.day ~= today then db.dungeonDay = { day = today, n = 0 } end
     db.dungeonDay.n = db.dungeonDay.n + 1
   end
-  -- dungeons always give a Dungeon Chest, raids a Raider's Hoard
-  local chestKey = TCF.DungeonChestFor(run.type)
   local stat = run.type == "raid" and "raids" or "dungeons"
   db.stats[stat] = (db.stats[stat] or 0) + 1
   if self.cat then self.cat:Celebrate((run.name or "Dungeon"), 0.2, 1, 0.2, (run.type == "raid" and "Raid" or "Dungeon") .. " complete") end
-  self:AwardChest(chestKey, (run.name or "Dungeon") .. " complete")
-  -- a few skins are only found in real dungeon or raid runs (only when the run pays a chest)
+  -- a few skins are only found in real dungeon or raid runs (once a day per dungeon)
   local won = self:RollSkinSource("realdungeon", function(g) return g.run == run.type or g.run == "any" end,
     "Found after " .. (run.name or (run.type == "raid" and "a raid" or "a dungeon")))
   -- Dungeons used to give a Heroic Cache now and then (10% of runs from level 20, 25% from 50).
-  -- They give a Dungeon Chest now, so the Heroic Cache's own skins (the Golden Treasure Cat; the
+  -- They don't any more, so the Heroic Cache's own skins (the Golden Treasure Cat; the
   -- Diamond Cat left it in 1.6.0) roll here at those old odds instead, without the extra chest.
   -- At most one skin a run.
   if not won and run.type == "party" then

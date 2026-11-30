@@ -13,7 +13,8 @@ TCF.COMPANION_WALK_PRICE = 250000   -- (1.7.8) a quarter million (500,000 in 1.7
 -- 1.7.4's list took 37 from the current retail game, which the Forever client doesn't have (they showed
 -- an empty box). tools/tests/test_companions.py checks the ids against tools/forever_cat_displays.txt.
 -- (1.7.5) No companion comes free: it's bought, or (the dungeon ones) earned by clearing that dungeon or
--- raid in Adventure, on the clear itself. Progress made before doesn't hand them out.
+-- raid in Adventure, on the clear itself. Progress made before doesn't hand them out. (1.7.12) A dungeon's
+-- companion comes from finishing that real dungeon in WoW now (RealDungeons.lua); raid ones from Adventure.
 local C = {
   -- house cats
   { "orange",      "Orange Tabby",            5554,    50000, 1, nil, "A classic Elwynn house cat." },
@@ -70,7 +71,7 @@ local C = {
   -- the rarest
   { "spectralcat", "Spectral Cat",            138740, 800000, 5, nil, "A ghostly cat that shimmers in and out." },
   { "spectral",    "Armored Spectral Tiger",  124765, 1000000, 5, nil, "The legend everyone wants." },
-  -- earned by clearing the dungeon or raid in Adventure
+  -- earned by finishing the real dungeon in WoW (1.7.12), or clearing the raid in Adventure
   { "alleycat",    "Alley Cat",               9209,        0, 2, "dm",     "Snuck out of the Deadmines." },
   { "hallowcat",   "Shadowfang Prowler",      892,         0, 3, "sfk",    "Eyes glowing in Shadowfang Keep's halls." },
   { "crusaderlion","Lioness of Lordaeron",    1933,        0, 3, "sm",     "A proud lioness of the Scarlet Crusade." },
@@ -187,7 +188,8 @@ function TCF:CompanionBuyProblem(key)
   if self:CompanionOwned(key) then return "You already have " .. c.name .. "." end
   if c.price <= 0 then
     local _, t = TCF.CompanionTier(c)
-    return string.format("Earned by clearing %s in Adventure.", t and t.name or "a dungeon")
+    if t and not t.raid then return string.format("Earned by finishing %s in WoW with TapCatForever on.", t.name) end
+    return string.format("Earned by clearing %s in Adventure.", t and t.name or "a raid")
   end
   if self:CompanionMissing(key) then return "This cat's model isn't in your game version." end
   if (self.db.coins or 0) < c.price then return string.format("%s costs %s TapCoins.", c.name, TCF.Commas(c.price)) end
@@ -237,21 +239,32 @@ end
 
 -- (1.7.5) a clear in Adventure (the last stage of a dungeon or raid, a first clear, a re-clear or a farm
 -- run): the companion of that dungeon joins you. This is the only way they're given (AdvPackCleared).
-function TCF:CompanionEarnFromClear(tierIdx)
-  local t = TCF.TIERS and TCF.TIERS[tierIdx]
-  if not (self.db and t) then return end
+-- real: finishing the real dungeon in WoW (RealDungeons.lua). (1.7.12) A dungeon's companion comes only
+-- from the real dungeon; a raid's still comes from clearing it in Adventure (WoW: Forever has no raids).
+-- quiet: no chat line (the real dungeon's reward box shows it). Returns the companions given.
+function TCF:CompanionEarnFromClear(tierIdx, real, quiet)
+  local t = TCF.TIERS and (TCF.TIERS[tierIdx] or (type(tierIdx) == "string" and TCF.TIER_BY_KEY and TCF.TIER_BY_KEY[tierIdx]))
+  if not t and type(tierIdx) == "string" then for _, x in ipairs(TCF.TIERS or {}) do if x.key == tierIdx then t = x end end end
+  if not (self.db and t) then return {} end
+  if not t.raid and not real then return {} end
   local s = self:CompanionState()
+  local got = {}
   for _, c in ipairs(TCF.COMPANIONS) do
     if c.tier == t.key and not s.owned[c.key] then
       s.owned[c.key] = time and time() or true
       -- like buying one: the cat you're playing takes it when it has none
       local cd = self:CD()
       if cd and not (cd.companion and s.owned[cd.companion]) then cd.companion = c.key end
-      self:Print(string.format("You cleared %s: |cffffd100%s|r joins you as a companion. Every one of your cats can choose it.", t.name, c.name), true)
-      if self.PlaySound then self:PlaySound("ach") end
+      if not quiet then
+        self:Print(string.format("You %s %s: |cffffd100%s|r joins you as a companion. Every one of your cats can choose it.",
+          real and "completed" or "cleared", t.name, c.name), true)
+        if self.PlaySound then self:PlaySound("ach") end
+      end
+      got[#got + 1] = c
       self:CompanionNotify()
     end
   end
+  return got
 end
 
 -- (1.7.4 gave dungeon companions for past progress here; 1.7.5 gives them only on a clear, above)
@@ -290,7 +303,11 @@ function TCF:CompanionTooltip(tt, c)
     tt:AddLine(string.format("%s TapCoins", TCF.Commas(c.price)), 1, 0.65, 0.2)
   else
     local _, t = TCF.CompanionTier(c)
-    tt:AddLine(string.format("Clear %s in Adventure to earn it.", t and t.name or "a dungeon"), 1, 0.82, 0, true)
+    if t and not t.raid then
+      tt:AddLine(string.format("In WoW: finish %s with TapCatForever on to earn it.", t.name), 1, 0.82, 0, true)
+    else
+      tt:AddLine(string.format("Clear %s in Adventure to earn it.", t and t.name or "a raid"), 1, 0.82, 0, true)
+    end
   end
   if self:CompanionMissing(c.key) then tt:AddLine("This cat's model isn't in your game version.", 1, 0.3, 0.3, true) end
 end

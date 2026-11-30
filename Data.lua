@@ -484,7 +484,7 @@ TCF.RACE_ITEM = {
 --   { kind = "chest", chest = "pouch"|"strong"|"heroic"|"dungeon"|"raid", chance }   rolled each time that chest is opened
 --   { kind = "quest", quest = "daily"|"weekly", chance }            rolled when a quest of that type is done
 --   { kind = "expedition", expedition = key or "any", chance }      rolled on a successful expedition
---   { kind = "realdungeon", run = "party"|"raid", chance }          rolled when a real dungeon/raid chest is awarded
+--   { kind = "realdungeon", run = "party"|"raid", chance }          rolled when a real dungeon/raid is finished (once a day per dungeon)
 --   { kind = "craft", prof, mats = { [mat] = n }, skill }           a profession recipe
 -- overlay art "pat_<name>" draws fur pattern <name> from tools/make_vector.py (PAT).
 -- { id, name, rarity, fur, alpha, overlay {art, c1, c2}, eyes, mane, price, icon, drop, display3d, ach, get }

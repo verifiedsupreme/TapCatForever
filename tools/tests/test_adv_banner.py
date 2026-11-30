@@ -15,7 +15,8 @@ def check(seed, load_addon):
       local b = T.dungeonBanner
       ck(b and b.shown, "the banner shows inside a dungeon while the window is open")
       local txt = b and b.text:GetText() or ""
-      ck(txt:find("You're in The Deadmines.", 1, true) and txt:find("Finish it for a Dungeon Chest; 5 TapCoins a boss.", 1, true)
+      -- (1.7.12) finishing gives looks: the Deadmines' companion cat (it has no set)
+      ck(txt:find("You're in The Deadmines.", 1, true) and txt:find("Finish it for Alley Cat, a companion cat.", 1, true)
         and txt:find("Bosses this run: 0.", 1, true), "banner text: " .. txt)
       ck(txt:find("Real boss rewards: hover.", 1, true), "it says there are real boss rewards here: " .. txt)
       ck(not txt:find("!", 1, true), "no exclamation marks: " .. txt)
@@ -37,17 +38,23 @@ def check(seed, load_addon):
       _fire("ENCOUNTER_END", 1, "Miner Johnson", 1, 5, 1)
       txt = b.text:GetText()
       ck(txt:find("Bosses this run: 1.", 1, true), "live boss count: " .. txt)
-      -- the daily limit is reached
-      T.db.dungeonDay = { day = date("%Y%m%d"), n = T.DUNGEON_CHESTS_PER_DAY }
-      T:RefreshDungeonBanner()
-      txt = b.text:GetText()
-      ck(txt:find("No chest this time", 1, true) and select(2, shortLines(txt)) <= 52, "daily limit shown: " .. txt)
+      -- (1.7.12) the tooltip says what real dungeons give and the daily rare skin limit
       local tip0 = {}
       local G0 = GameTooltip
       GameTooltip = { AddLine = function(_, l) tip0[#tip0 + 1] = l end, SetOwner = function() end, Show = function() end }
       b.scripts.OnEnter(b)
       GameTooltip = G0
-      ck(table.concat(tip0, " / "):find("dungeon chests today", 1, true), "the reason is in the tooltip: " .. table.concat(tip0, " / "))
+      local t0 = table.concat(tip0, " / ")
+      ck(t0:find("cosmetic set and companion cat", 1, true) and t0:find("Each boss gives 5 TapCoins", 1, true) and not t0:find("Dungeon Chest", 1, true),
+        "the tooltip explains real dungeon rewards: " .. t0)
+      -- a dungeon with a set says so
+      do
+        local CI = T.CurrentInstance
+        T.CurrentInstance = function() local h = CI(); if h then h.name = "Scarlet Monastery"; h.id = 189 end; return h end
+        T:RefreshDungeonBanner()
+        ck(b.text:GetText():find("Finish it for the Scarlet Monastery set.", 1, true), "Scarlet Monastery gives its set: " .. b.text:GetText())
+        T.CurrentInstance = CI
+      end
       -- every place and state stays short
       for _, nm in ipairs({ "Scarlet Monastery", "Blackrock Depths", "Ruins of Ahn'Qiraj" }) do
         local CI = T.CurrentInstance
@@ -67,11 +74,14 @@ def check(seed, load_addon):
       GameTooltip = G
       local all = table.concat(tip, " / ")
       ck(all:find("Edwin VanCleef (Defias Bandit Cat, 15% each kill)", 1, true), "tooltip lists real boss rewards: " .. all)
-      -- a raid says Raider's Hoard
+      -- a raid: no set or companion from real raids yet, the boss TapCoins
       _inInstance = "raid"
+      local CIr = T.CurrentInstance
+      T.CurrentInstance = function() local h = CIr(); if h then h.name = "Molten Core"; h.id = 409 end; return h end
       _fire("ZONE_CHANGED_NEW_AREA")
       txt = b.text:GetText()
-      ck(txt:find("Finish it for a Raider's Hoard; 10 TapCoins a boss.", 1, true), "raid banner: " .. txt)
+      ck(txt:find("10 TapCoins a boss.", 1, true) and not txt:find("Hoard", 1, true), "raid banner: " .. txt)
+      T.CurrentInstance = CIr
       -- the window closed: hidden; leaving: hidden
       T.window:Hide()
       T:RefreshDungeonBanner()
@@ -84,4 +94,4 @@ def check(seed, load_addon):
     ''')
     if r:
         raise AssertionError("adventure banner: " + r)
-    print("adventure dungeon banner section (inside the window only in dungeons and raids, live boss count, chest limits, real boss rewards in its tooltip): all checks passed")
+    print("adventure dungeon banner section (inside the window only in dungeons and raids, live boss count, what finishing gives (set, companion), real boss rewards in its tooltip): all checks passed")

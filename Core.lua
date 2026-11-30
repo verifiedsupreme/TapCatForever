@@ -866,6 +866,22 @@ end
 
 -- Pick an item of a rarity that the current class can wear: its own class sets (65%)
 -- or universal cosmetics; favours unowned items.
+-- (1.7.12) a missing piece of the chest set of this rarity, 60% of the time (nil otherwise, or when
+-- the cat has the whole set)
+TCF.CHEST_SET_CHANCE = 0.6
+function TCF:RollChestSetPiece(rarity)
+  local missing = {}
+  for _, def in ipairs(TCF.COSMETIC_SETS or {}) do
+    if def.chest == rarity then
+      for _, it in ipairs(def.items) do
+        if not self.db.owned[it.id] and (it.class == nil or it.class == self.db.class) then missing[#missing + 1] = it end
+      end
+    end
+  end
+  if #missing == 0 or random() >= TCF.CHEST_SET_CHANCE then return nil end
+  return missing[random(#missing)]
+end
+
 function TCF:RollItem(rarity, preferUnowned)
   local class = self.db.class
   local wantClass = random() < 0.65
@@ -1608,8 +1624,10 @@ function TCF:OpenChestContents(ch, key)
     self.lastChest = { gear = gear, isNew = isNew }
     return gear, isNew
   end
-  -- a gear-only chest with nothing to give (should not happen): a cosmetic of its best rarity
-  local it = self:RollItem(rarity, true)
+  -- a gear-only chest with nothing to give (should not happen): a cosmetic of its best rarity.
+  -- (1.7.12) A chest's cosmetic is often a piece of the chest set of its rarity (CosmeticSets.lua,
+  -- tools/sets: Lucky Prospector, Corsair's Plunder, Dragon's Hoard, Vaultkeeper), never a dungeon set.
+  local it = self:RollChestSetPiece(rarity) or self:RollItem(rarity, true)
   local isNew, salvage = self:GrantItem(it, ch.name, true, key)
   self.lastChest = { item = it, isNew = isNew, salvage = salvage }
   return it, isNew, salvage

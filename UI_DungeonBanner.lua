@@ -1,35 +1,44 @@
 -- TapCatForever: a slim banner inside the main window while you are in a real WoW dungeon or
 -- raid. It is part of the window (not a pop-up): a child of the character column at its bottom,
 -- under the stats, so it never covers the tabs, the page or the What's new strip. Three short
--- lines: where you are, what finishing gives (or that this run gives no chest), the bosses
+-- lines: where you are, what finishing gives (1.7.12: the dungeon's set and companion), the bosses
 -- killed this run and a hint when real bosses there have rewards; the details are in its
 -- tooltip. It updates while the window is open and hides outside instances.
 local ADDON, TCF = ...
+
+-- (1.7.12) what finishing this place gives: its cosmetic set and companion cat (RealDungeons.lua)
+function TCF:DungeonBannerGives(here)
+  local t = TCF.RealDungeonTier and TCF.RealDungeonTier(here)
+  local r = t and self.RealDungeonRewards and self:RealDungeonRewards(t.key)
+  local gives = {}
+  if r and r.set then
+    local have, total = self:CosmeticSetProgress(r.set.key)
+    gives[#gives + 1] = "the " .. r.set.name .. " set" .. (have >= total and " (you have it)" or "")
+  end
+  for _, c in ipairs(r and r.companions or {}) do
+    gives[#gives + 1] = c.name .. ((self.CompanionOwned and self:CompanionOwned(c.key)) and " (you have it)" or ", a companion cat")
+  end
+  return gives
+end
 
 -- The banner's lines: { headline, line, ... } or nil outside a dungeon or raid.
 function TCF:DungeonBannerLines()
   local here = TCF.CurrentInstance and TCF.CurrentInstance()
   if not here or not self.db then return nil end
   local raid = here.type == "raid"
-  local chest = raid and "a Raider's Hoard" or "a Dungeon Chest"
   local coins = TCF.DUNGEON_BOSS_COINS and TCF.DUNGEON_BOSS_COINS[here.type] or (raid and 10 or 5)
   local name = here.name or (raid and "a raid" or "a dungeon")
+  local gives = self:DungeonBannerGives(here)
   local lines = {
     string.format("You're in %s.", name),
-    string.format("Finish it for %s; each boss gives %d TapCoins.", chest, coins),
+    #gives > 0 and string.format("Finish it for %s. Each boss gives %d TapCoins.", table.concat(gives, " and "), coins)
+      or string.format("Each boss gives %d TapCoins.", coins),
   }
   local run = self.db.dungeonRun
   local progress
   if run and run.id == here.id and not run.leftAt then
     progress = string.format("Bosses this run: %d.", run.bosses or 0)
-    if run.rewarded then
-      progress = progress .. " Your chest for this run is in the Treasure Bag."
-    else
-      local why = self.DungeonChestBlockedReason and self:DungeonChestBlockedReason(run)
-      if why then
-        progress = progress .. " |cffff8060No chest this time:|r " .. why
-      end
-    end
+    if run.rewarded then progress = progress .. " Finished." end
   end
   if progress then lines[#lines + 1] = progress end
   -- real boss rewards here that this character doesn't have yet
@@ -48,7 +57,7 @@ function TCF:DungeonBannerLines()
 end
 
 -- The three short lines shown in the banner itself (the full lines are in its tooltip):
--- where you are; the chest (or why not) and the coins; bosses this run and the real boss
+-- where you are; what finishing gives (or the coins); bosses this run and the real boss
 -- rewards hint. Each stays under about 50 characters so it fits the character column.
 function TCF:DungeonBannerShort()
   local here = TCF.CurrentInstance and TCF.CurrentInstance()
@@ -57,15 +66,12 @@ function TCF:DungeonBannerShort()
   local coins = TCF.DUNGEON_BOSS_COINS and TCF.DUNGEON_BOSS_COINS[here.type] or (raid and 10 or 5)
   local name = here.name or (raid and "a raid" or "a dungeon")
   local l1 = "|cffffd100" .. string.format("You're in %s.", name) .. "|r"
-  local l2 = string.format("Finish it for %s; %d TapCoins a boss.", raid and "a Raider's Hoard" or "a Dungeon Chest", coins)
+  local gives = self:DungeonBannerGives(here)
+  local l2 = #gives > 0 and string.format("Finish it for %s.", gives[1]) or string.format("%d TapCoins a boss.", coins)
   local l3
   local run = self.db.dungeonRun
   if run and run.id == here.id and not run.leftAt then
-    if run.rewarded then
-      l2 = "This run's chest is in your Treasure Bag."
-    elseif self.DungeonChestBlockedReason and self:DungeonChestBlockedReason(run) then
-      l2 = "|cffff8060No chest this time|r (hover to see why)."
-    end
+    if run.rewarded then l2 = "Finished. Well done." end
     l3 = string.format("Bosses this run: %d.", run.bosses or 0)
   end
   local _, nRewards = self:DungeonBannerLines()

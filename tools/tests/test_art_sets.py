@@ -62,18 +62,27 @@ def check(seed, load_addon):
             ck(it.source == "set" and it.set == key, key .. ": " .. it.id .. " is a set piece")
             ck(not bossesSeen[it.bossName], "a boss gives one set piece: " .. tostring(it.bossName)); bossesSeen[it.bossName or "?"] = true
             if it.slot == "head" then ck(it.bossName == finalBoss, key .. ": the helm comes from the final boss") end
-            -- the hook Adventure reads: the exact boss display name lists this piece
+            -- the hook Adventure reads: the exact boss display name lists this piece (1.7.12: only the
+            -- raid's set; a dungeon's set comes all at once from finishing the real dungeon)
             local hit = false
             for _, id in ipairs(T.BOSS_COSMETICS[it.bossName] or {}) do if id == it.id then hit = true end end
-            ck(hit, key .. ": TCF.BOSS_COSMETICS[" .. tostring(it.bossName) .. "] lists " .. it.id)
+            if t and t.raid then
+              ck(hit, key .. ": TCF.BOSS_COSMETICS[" .. tostring(it.bossName) .. "] lists " .. it.id)
+            else
+              ck(not hit and it.realDungeon == key, key .. ": " .. it.id .. " is a real dungeon reward, not an Adventure drop")
+            end
             local inZone = false
             for _, b in ipairs(t and t.bosses or {}) do if b[1] == it.bossName then inZone = true end end
             ck(inZone, key .. ": " .. tostring(it.bossName) .. " is a boss of " .. key)
             -- Compendium and tooltips: where it drops, set progress, cosmetic only, plain English
             local how = table.concat(T:HowToGet(it), " | ")
-            local bossLine = "Adventure: " .. it.bossName .. " in " .. t.name
-            local _, nBoss = how:gsub((bossLine:gsub("%p", "%%%0")), "")
-            ck(nBoss == 1, "how to get " .. it.id .. " names its boss once: " .. how)
+            if t and t.raid then
+              local bossLine = "Adventure: " .. it.bossName .. " in " .. t.name
+              local _, nBoss = how:gsub((bossLine:gsub("%p", "%%%0")), "")
+              ck(nBoss == 1, "how to get " .. it.id .. " names its boss once: " .. how)
+            else
+              ck(how:find("In WoW: finish " .. t.name, 1, true) and not how:find("Adventure:", 1, true), "how to get " .. it.id .. " says finish the real dungeon: " .. how)
+            end
             ck(how:find(def.name .. " set (", 1, true) and how:find("cosmetic only", 1, true), "set line for " .. it.id .. ": " .. how)
             ck(not how:find("!", 1, true) and not it.name:find("!", 1, true), "no exclamation marks: " .. it.id)
             ck(T.SLOT_BY_KEY[it.slot], key .. ": real slot " .. it.slot)
@@ -83,11 +92,11 @@ def check(seed, load_addon):
         end
       end
       local nDungeon = 0
-      for _, d in ipairs(T.COSMETIC_SETS) do if not d.prof then nDungeon = nDungeon + 1 end end
+      for _, d in ipairs(T.COSMETIC_SETS) do if not d.prof and not d.chest then nDungeon = nDungeon + 1 end end
       ck(nSets == 11 and nDungeon == 11, "11 dungeon sets: " .. nSets .. " / " .. nDungeon)
       local nBoss = 0
       for b, list in pairs(T.BOSS_COSMETICS) do nBoss = nBoss + 1; ck(#list >= 1, "boss list not empty: " .. b) end
-      ck(nBoss == 66, "66 bosses give a set piece: " .. nBoss)
+      ck(nBoss == 6, "6 Molten Core bosses give a set piece in Adventure: " .. nBoss)
 
       -- 2. progress counts owned pieces, and the line marks them
       local mc = T.COSMETIC_SET_BY_KEY.mc
@@ -178,5 +187,5 @@ def check(seed, load_addon):
     if r:
         raise AssertionError("art sets section:\n" + r)
     g = lua.globals()
-    print("art sets section (11 sets x 6 pieces, 66 bosses in BOSS_COSMETICS, Compendium set lines, budget, most textures: %s; %d shoulder icons with drawings for %d items, Gear page cat): all checks passed"
+    print("art sets section (11 sets x 6 pieces, 10 from real dungeons and Molten Core's 6 bosses in BOSS_COSMETICS, Compendium set lines, budget, most textures: %s; %d shoulder icons with drawings for %d items, Gear page cat): all checks passed"
           % (g.__worst, g.__nShoulderIcons, g.__nShoulderItems))

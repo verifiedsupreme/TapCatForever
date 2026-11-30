@@ -63,13 +63,13 @@ TCF.REAL_BOSSES = {
   { key = "arugal",      name = "Archmage Arugal",          place = "Shadowfang Keep", npc = 4275, aliases = { "Arugal" },
     rewards = { { id = "rb_arugal_hood", chance = 0.2 } } },
   { key = "thermaplugg", name = "Mekgineer Thermaplugg",    place = "Gnomeregan", npc = 7800,
-    rewards = { { id = "fx_boss_storm", chance = 1 } } },
+    rewards = { { id = "fx_boss_storm", chance = 1 }, { id = "skin_clockwork", chance = 0.1 } } },
   { key = "whitemane",   name = "High Inquisitor Whitemane", place = "Scarlet Monastery", npc = 3977,
-    rewards = { { id = "fx_boss_holy", chance = 1 } } },
+    rewards = { { id = "fx_boss_holy", chance = 1 }, { id = "skin_scarlet", chance = 0.1 } } },
   { key = "archaedas",   name = "Archaedas",                place = "Uldaman", npc = 2748,
     rewards = { { id = "skin_stonewatcher", chance = 0.1 } } },
   { key = "theradras",   name = "Princess Theradras",       place = "Maraudon", npc = 12201,
-    rewards = { { id = "fx_boss_nature", chance = 1 } } },
+    rewards = { { id = "fx_boss_nature", chance = 1 }, { id = "skin_maraudon", chance = 0.1 } } },
   { key = "thaurissan",  name = "Emperor Dagran Thaurissan", place = "Blackrock Depths", npc = 9019,
     rewards = { { id = "fx_boss_fire", chance = 1 } } },
   { key = "drakkisath",  name = "General Drakkisath",       place = "Blackrock Spire", npc = 10363,
@@ -77,7 +77,7 @@ TCF.REAL_BOSSES = {
   { key = "frostwhisper", name = "Ras Frostwhisper",        place = "Scholomance", npc = 10508,
     rewards = { { id = "fx_boss_frost", chance = 1 } } },
   { key = "rivendare",   name = "Baron Rivendare",          place = "Stratholme", npc = 10440,
-    rewards = { { id = "fx_boss_shadow", chance = 1 } } },
+    rewards = { { id = "fx_boss_shadow", chance = 1 }, { id = "skin_skeletal", chance = 0.1 } } },
 }
 
 local function norm(s) return (tostring(s):lower():gsub("[^%w]", "")) end
@@ -97,10 +97,13 @@ function TCF.NpcIdFromGUID(guid)
   if kind == "Creature" or kind == "Vehicle" then return tonumber(id) end
 end
 
--- the skins that moved from Adventure drops to the real bosses
-for _, boss in ipairs({ "Edwin VanCleef", "Taragaman the Hungerer", "Archaedas" }) do
+-- the skins that moved from Adventure drops to the real bosses (1.7.12: the dungeon bosses' skins too;
+-- only raid bosses' skins still drop in Adventure, until WoW: Forever has raids)
+for _, boss in ipairs({ "Edwin VanCleef", "Taragaman the Hungerer", "Archaedas", "Mekgineer Thermaplugg",
+  "High Inquisitor Whitemane", "Princess Theradras", "Baron Rivendare" }) do
   local d = TCF.SKIN_DROPS and TCF.SKIN_DROPS[boss]
-  local moved = { skin_defias = true, skin_ragefire = true, skin_stonewatcher = true }
+  local moved = { skin_defias = true, skin_ragefire = true, skin_stonewatcher = true,
+    skin_clockwork = true, skin_scarlet = true, skin_maraudon = true, skin_skeletal = true }
   if d and d.id and moved[d.id] then TCF.SKIN_DROPS[boss] = nil end
 end
 
