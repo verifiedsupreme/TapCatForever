@@ -80,6 +80,45 @@ function TCF:CasinoClampBet(amount)
   return max(lo, min(hi, amount))
 end
 
+-- (1.7.12) Lucky odds: games against the house lean toward you (you win more often and wins pay more)
+-- until you are TCF.CASINO_LUCKY_CAP TapCoins ahead of the house today; then the usual house odds
+-- until tomorrow. Today's net (paid back minus bet, house games only) is in TCF.db.casino.luck.
+TCF.CASINO_LUCKY_CAP = 50000
+TCF.CASINO_LUCKY = {
+  dr_roll = 0.27,        -- death roll: a lucky roll (the higher of two) this often: you win about 55%
+  rps_win = 0.55,        -- rock paper scissors: of the rounds that aren't a tie, you win this many
+  pay_num = 21,          -- death roll and rock paper scissors: a win pays 2.1x (1.9x on house odds)
+  slots_pay = 1.1,       -- slots: wins pay 10% more
+  slots_respin = 0.15,   -- slots: a spin that pays nothing spins again this often
+  bj_pay_num = 2,        -- blackjack: a blackjack pays 2 to 1 (3 to 2 on house odds)
+}
+local function today() return (date and date("%Y-%m-%d")) or "day" end
+function TCF:CasinoLuck()
+  local c = self:CasinoData()
+  local l = c.luck
+  local d = today()
+  if type(l) ~= "table" or l.day ~= d then l = { day = d, net = 0 }; c.luck = l end
+  l.net = num(l.net) or 0
+  return l
+end
+function TCF:CasinoLucky() return self:CasinoLuck().net < TCF.CASINO_LUCKY_CAP end
+-- how much more you can win today on lucky odds (0: house odds until tomorrow)
+function TCF:CasinoLuckyLeft() return max(0, TCF.CASINO_LUCKY_CAP - self:CasinoLuck().net) end
+
+-- the odds as players read them: how many times the bet a death roll or rock paper scissors win pays now
+function TCF:CasinoHousePayText()
+  return self:CasinoLucky() and "2.1" or "1.9"
+end
+-- one plain line about lucky odds today
+function TCF:CasinoLuckyText()
+  local C = TCF.Commas
+  if self:CasinoLucky() then
+    return string.format("Lucky odds today: you win more often than the house, and wins pay more. They last until you're %s TapCoins ahead of the house today (%s to go).",
+      C(TCF.CASINO_LUCKY_CAP), C(self:CasinoLuckyLeft()))
+  end
+  return string.format("You're %s TapCoins ahead of the house today, so the house plays its usual odds until tomorrow.", C(TCF.CASINO_LUCKY_CAP))
+end
+
 local function addStat(c, game, field, n)
   local s = c[game]
   if s then s[field] = (s[field] or 0) + n end
@@ -100,6 +139,7 @@ function TCF:CasinoBet(amount, game, extra)
   end
   if (num(self.db.coins) or 0) < amount then return false end
   self.db.coins = self.db.coins - amount
+  local l = self:CasinoLuck(); l.net = l.net - amount
   addStat(c, game, "wagered", amount)
   if not extra then addStat(c, game, "played", 1) end
   self:MarkDirty()
@@ -115,6 +155,7 @@ function TCF:CasinoPay(amount, game, stake)
   if not GAME_KEY[game] then game = nil end
   self.db.coins = self.db.coins + amount
   local profit = amount - max(0, floor(num(stake) or 0))
+  if game then local l = self:CasinoLuck(); l.net = l.net + amount end
   if game then
     addStat(c, game, "won", amount)
     if profit > 0 then c[game].biggest = max(c[game].biggest, profit) end
@@ -202,8 +243,10 @@ function TCF:CasinoStatsLine(game)
   local s = (game and c[game]) or c.total
   local C = TCF.Commas
   local net = s.won - s.wagered
-  return string.format("Played %s   Total bet %s   Paid back %s   Net %s%s|r   Biggest win %s",
-    C(s.played), C(s.wagered), C(s.won), net >= 0 and "|cff40ff40+" or "|cffff6060-", C(math.abs(net)), C(s.biggest))
+  local left = self:CasinoLuckyLeft()
+  local luck = left > 0 and string.format("   |cff40ff40Lucky odds: %s left today|r", C(left)) or "   |cffaaaaaaLucky odds back tomorrow|r"
+  return string.format("Played %s   Total bet %s   Paid back %s   Net %s%s|r   Biggest win %s%s",
+    C(s.played), C(s.wagered), C(s.won), net >= 0 and "|cff40ff40+" or "|cffff6060-", C(math.abs(net)), C(s.biggest), luck)
 end
 
 ---------------------------------------------------------------- slots
@@ -263,19 +306,30 @@ end
 -- Spin: takes the bet, picks the stops and holds the win for the reels to land.
 -- Returns the result table (also TCF.db.casino.slotsLast) or nil when the bet can't be taken.
 function TCF:SlotsSpin(bet, stops)
+  local lucky = self:CasinoLucky()
   if not self:CasinoBet(bet, "slots") then return nil end
   local c = self:CasinoData()
   -- stops: tests pass them in; play rolls them
-  local s = {}
-  for i = 1, 3 do
-    local n = #TCF.SLOT_REELS[i]
-    s[i] = (stops and stops[i]) and ((floor(stops[i]) - 1) % n + 1) or random(n)
+  local function roll()
+    local s = {}
+    for i = 1, 3 do
+      local n = #TCF.SLOT_REELS[i]
+      s[i] = (stops and stops[i]) and ((floor(stops[i]) - 1) % n + 1) or random(n)
+    end
+    return s, TCF.SlotSymbol(1, s[1]), TCF.SlotSymbol(2, s[2]), TCF.SlotSymbol(3, s[3])
   end
-  local a, b, cc = TCF.SlotSymbol(1, s[1]), TCF.SlotSymbol(2, s[2]), TCF.SlotSymbol(3, s[3])
+  local s, a, b, cc = roll()
   local mult, kind = TCF.SlotsPay(a, b, cc)
+  -- (1.7.12) lucky odds: a spin that pays nothing sometimes spins again, and wins pay more
+  if lucky and mult == 0 and not stops and random() < TCF.CASINO_LUCKY.slots_respin then
+    s, a, b, cc = roll()
+    mult, kind = TCF.SlotsPay(a, b, cc)
+  end
   local last = c.slotsLast
+  local win = mult * bet
+  if lucky and win > 0 then win = floor(win * TCF.CASINO_LUCKY.slots_pay + 0.5) end
   local res = { id = ((type(last) == "table" and num(last.id)) or 0) + 1, stops = s, symbols = { a, b, cc },
-                bet = bet, mult = mult, kind = kind, win = mult * bet }
+                bet = bet, mult = mult, kind = kind, win = win, lucky = lucky }
   c.slotsLast = res
   if res.win > 0 then
     self:CasinoHold(res.win, "slots", (kind == "three" and a == "cat") and "casinoCats" or nil, bet)
@@ -410,6 +464,7 @@ local function finish(self, st, c)
     if h.result ~= "bust" then
       local p = TCF.BJTotal(h.cards)
       if dealerBust or p > d then h.result, h.pay = "win", h.bet * 2
+      elseif p == d and st.lucky then h.result, h.pay, h.tieWin = "win", h.bet * 2, true   -- (1.7.12) lucky: ties go to you
       elseif p == d then h.result, h.pay = "push", h.bet
       else h.result, h.pay = "lose", 0 end
     else
@@ -437,6 +492,9 @@ function TCF.BJResultText(st)
     for i, h in ipairs(st.hands) do hs[i] = "hand " .. i .. ": " .. (RESULT_TEXT[h.result] or "?"):lower() end
     parts[#parts + 1] = (table.concat(hs, ", "):gsub("^h", "H"))
   end
+  local tie = false
+  for _, h in ipairs(st.hands or {}) do if h.tieWin then tie = true end end
+  if tie then parts[#parts + 1] = "Lucky odds: the tie goes to you" end
   if net > 0 then parts[#parts + 1] = "You win " .. TCF.Commas(net) .. " TapCoins"
   elseif net < 0 then parts[#parts + 1] = "You lose " .. TCF.Commas(-net) .. " TapCoins"
   elseif #parts == 0 then parts[1] = "Push"
@@ -463,6 +521,7 @@ end
 function TCF:BJDeal(bet, cards)
   if self:BJInPlay() then return nil end
   self:CasinoCollect("blackjack")
+  local lucky = self:CasinoLucky()
   if not self:CasinoBet(bet, "blackjack") then return nil end
   local c = self:CasinoData()
   local shuffled = false
@@ -478,7 +537,7 @@ function TCF:BJDeal(bet, cards)
   local p1, d1, p2, d2 = card(1), card(2), card(3), card(4)
   local old = self:BJState()
   local st = { id = ((old and num(old.id)) or 0) + 1, phase = "player", bet = bet, active = 1, shuffled = shuffled,
-               hands = { { cards = { p1, p2 }, bet = bet } }, dealer = { d1, d2 }, holeShown = false }
+               hands = { { cards = { p1, p2 }, bet = bet } }, dealer = { d1, d2 }, holeShown = false, lucky = lucky }
   c.bj = st
   local h = st.hands[1]
   local pBJ = TCF.BJTotal(h.cards) == 21
@@ -486,7 +545,9 @@ function TCF:BJDeal(bet, cards)
   local dBJ = (cardValue(d1) >= 10) and TCF.BJTotal(st.dealer) == 21
   if pBJ or dBJ then
     st.phase, st.holeShown, h.done = "done", true, true
-    if pBJ and dBJ then h.result, h.pay, st.natural = "push", bet, "both"
+    if pBJ and dBJ and lucky then h.result, h.pay, h.tieWin, st.natural = "win", bet * 2, true, "both"
+    elseif pBJ and dBJ then h.result, h.pay, st.natural = "push", bet, "both"
+    elseif pBJ and lucky then h.result, h.pay, st.natural = "bj", bet + bet * TCF.CASINO_LUCKY.bj_pay_num, "player"   -- (1.7.12) 2 to 1
     elseif pBJ then h.result, h.pay, st.natural = "bj", bet + floor(bet * 3 / 2), "player"   -- 3 to 2, half a TapCoin rounded down
     else h.result, h.pay, st.natural = "lose", 0, "dealer" end
     st.pay, st.staked = h.pay, bet

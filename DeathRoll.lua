@@ -96,7 +96,10 @@ local function validRange(r)
   return false
 end
 
-function DR.Payout(bet) return floor(bet * DR.PAY_NUM / DR.PAY_DEN + 0.5) end
+function DR.Payout(bet, lucky)
+  local n = lucky and TCF.CASINO_LUCKY and TCF.CASINO_LUCKY.pay_num or DR.PAY_NUM
+  return floor(bet * n / DR.PAY_DEN + 0.5)
+end
 -- what the winner of a duel gets: the loser's bet less the table's fee (none while DR.DUEL_FEE is 0)
 function DR.DuelWin(bet)
   if (DR.DUEL_FEE or 0) <= 0 then return bet end
@@ -391,7 +394,7 @@ local function soloRoll(who, v)
     g.over, g.loser = true, who
     local paid = 0
     if who == "house" then
-      paid = DR.Payout(g.bet)
+      paid = DR.Payout(g.bet, g.lucky)
       if TCF.CasinoPay then TCF:CasinoPay(paid, GAME, g.bet) else TCF:AddCoins(paid) end
     end
     g.paid = paid
@@ -423,10 +426,11 @@ function TCF:DeathRollSoloStart(bet, range)
     if hi < lo then return false, string.format("You need at least %d TapCoins to play.", lo * 2) end
     return false, string.format("Bets go from %s to %s TapCoins right now.", TCF.Commas(lo), TCF.Commas(hi))
   end
+  local lucky = self.CasinoLucky and self:CasinoLucky() or false
   local ok = self.CasinoBet and self:CasinoBet(bet, GAME) or (not self.CasinoBet and self:SpendCoins(bet))
   if not ok then return false, "That bet can't be placed right now." end
   solo = { bet = bet, range = range, cur = range, rolls = {}, n = 0, house = pickHouse(),
-           turn = random(2) == 1 and "me" or "house" }
+           turn = random(2) == 1 and "me" or "house", lucky = lucky }
   if solo.turn == "house" then solo.houseAt = now() + DR.HOUSE_DELAY end
   lastSolo = nil
   soloSave()
@@ -437,7 +441,10 @@ end
 function TCF:DeathRollSoloRoll()
   local g = solo
   if not g or g.over or g.turn ~= "me" then return false end
-  soloRoll("me", random(1, g.cur))
+  local v = random(1, g.cur)
+  -- (1.7.12) lucky odds: sometimes your roll is the higher of two, so you roll a 1 less often
+  if g.lucky and random() < TCF.CASINO_LUCKY.dr_roll then v = max(v, random(1, g.cur)) end
+  soloRoll("me", v)
   return true
 end
 

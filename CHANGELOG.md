@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.7.12
+
+**Lucky odds in the Casino**
+- Games against the house now lean your way. You win more often, and wins pay more:
+  - Death roll and rock paper scissors: you win about 55% of games, and a win pays 2.1 times your bet (it was 1.9).
+  - Slots: a spin that pays nothing sometimes spins again, and every win pays 10% more.
+  - Blackjack: a tie goes to you, and a blackjack pays 2 to 1.
+- Lucky odds last until you're 50,000 TapCoins ahead of the house in a day. After that the house plays its usual odds until the next day. The stats line in the Casino shows how much is left today.
+- Games with friends are unchanged.
+
+**Companion cats**
+- Big companion cats are no longer cut off at the top or sides by a box, even when you make your cat bigger.
+
 ## 1.7.11
 
 **Join the TapCat Discord**

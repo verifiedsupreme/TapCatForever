@@ -290,7 +290,9 @@ local function SlotsView(box, cv)
     tt:AddDoubleLine("Two cats", string.format("%dx   (1 in %d)", TCF.SLOT_PAY_TWO_CATS, floor(n / max(1, count.twocats or 1) + 0.5)), 1, 1, 1, 1, 0.82, 0)
     tt:AddDoubleLine("One cat", string.format("%dx   (1 in %d)", TCF.SLOT_PAY_ONE_CAT, floor(n / max(1, count.onecat or 1) + 0.5)), 1, 1, 1, 1, 0.82, 0)
     tt:AddLine(" ")
-    tt:AddLine(string.format("Over many spins the machine pays back about %.1f%% of what is bet: the house keeps %.1f%%.", rtp * 100, 100 - rtp * 100), 0.8, 0.8, 0.8, true)
+    tt:AddLine(string.format("On the house's usual odds the machine pays back about %.1f%% of what is bet.", rtp * 100), 0.8, 0.8, 0.8, true)
+    tt:AddLine("On lucky odds a spin that pays nothing sometimes spins again, and every win pays 10% more.", 0.4, 1, 0.4, true)
+    tt:AddLine(TCF:CasinoLuckyText(), 0.4, 1, 0.4, true)
     tt:AddLine("The pays include your bet: 2x on a bet of 50 hands back 100, so you win 50.", 0.8, 0.8, 0.8, true)
   end)
   -- the pay table
@@ -554,7 +556,7 @@ local function BlackjackView(box, cv)
   local shoe = tex(box, "shoe", 96, 96, "BORDER"); at(shoe, box, SHOE_X, SHOE_Y)
   local table_ = CreateFrame("Frame", nil, box); table_:SetAllPoints(); level(table_, box, 2)
   B.table = table_
-  local rules = U.Text(box, "GameFontNormal", "Blackjack pays 3 to 2      Dealer stands on soft 17")
+  local rules = U.Text(box, "GameFontNormal", "Blackjack pays 3 to 2 (2 to 1 on lucky odds)      Dealer stands on soft 17")
   at(rules, box, CW / 2, 178); rules:SetTextColor(0.75, 0.95, 0.82); rules:SetAlpha(0.8)
   local dealerLabel = U.Text(box, "GameFontHighlight", "Dealer"); at(dealerLabel, box, 396, 22)
   local resultFrame = CreateFrame("Frame", nil, box); resultFrame:SetAllPoints(); level(resultFrame, box, 30)
@@ -592,14 +594,15 @@ local function BlackjackView(box, cv)
     for _, l in ipairs({
       "Get closer to 21 than the dealer without going over. Picture cards count 10, aces 1 or 11.",
       "A win pays 1 to 1. A blackjack (an ace and a 10 card as your first two cards) pays 3 to 2 (half a TapCoin is rounded down).",
-      "A tie is a push: you get your bet back.",
+      "A tie is a push: you get your bet back. On lucky odds a tie goes to you, and a blackjack pays 2 to 1.",
       "The dealer draws to 17 and stands on every 17, soft 17 too. The dealer checks for blackjack first.",
       "Double: double your bet on your first two cards and take one more card.",
       "Split: split a pair into two hands once. Split aces get one card each.",
       "No insurance. Six decks, shuffled again when a quarter of the shoe is left.",
-      "With perfect play the house keeps about half a percent.",
+      "On the house's usual odds, with perfect play the house keeps about half a percent.",
       "A hand in play waits for you if you close the window.",
     }) do tt:AddLine(l, 1, 1, 1, true) end
+    tt:AddLine(TCF:CasinoLuckyText(), 0.4, 1, 0.4, true)
   end)
 
   ------------------------------------------------ card positions

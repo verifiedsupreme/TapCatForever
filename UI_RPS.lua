@@ -132,9 +132,10 @@ function Scene:HowToRPS()
              "4. A tie plays again. Best of 3 or 5: first to 2 or 3 round wins. The winner gets the bet." }
   end
   return { "1. Choose your bet and pick rock, paper or scissors.",
-           "2. The house cat picks at random.",
+           "2. The house cat picks too.",
            "3. Rock beats scissors, scissors beat paper, paper beats rock.",
-           "4. A tie plays again for free. Best of 3 or 5: first to 2 or 3 round wins. Win and you get 1.9 times your bet back." }
+           "4. A tie plays again for free. Best of 3 or 5: first to 2 or 3 round wins. Win and you get " .. TCF:CasinoHousePayText() .. " times your bet back.",
+           TCF:CasinoLuckyText() }
 end
 
 function Scene:Pick(sign)
@@ -431,8 +432,8 @@ function Scene:RefreshRPS(kind, g, fm, friends, lo, hi)
     self.note:SetText("Both picks are locked in before either is shown, so nobody can peek.")
     self.note2:SetText("Each pick has 60 seconds. A reload or leaving the group calls the game off, and no TapCoins move.")
   else
-    self.note:SetText("The house cat picks at random. A tie plays again for free.")
-    self.note2:SetText("TapCoins are scarce: the house keeps a little of every bet on average.")
+    self.note:SetText("A tie plays again for free. Win and you get " .. TCF:CasinoHousePayText() .. " times your bet back.")
+    self.note2:SetText(TCF:CasinoLuckyText())
   end
 end
 

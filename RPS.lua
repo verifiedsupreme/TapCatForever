@@ -59,7 +59,10 @@ local function now() return GetTime and GetTime() or 0 end
 local function send(kind, ...) return DR.Send(kind, ...) end
 local base, isMe, inGroup = DR.Base, DR.IsMe, DR.InGroup
 
-function R.Payout(bet) return floor(bet * R.PAY_NUM / R.PAY_DEN + 0.5) end
+function R.Payout(bet, lucky)
+  local n = lucky and TCF.CASINO_LUCKY and TCF.CASINO_LUCKY.pay_num or R.PAY_NUM
+  return floor(bet * n / R.PAY_DEN + 0.5)
+end
 -- (1.6.7) best of 1, 3 or 5: the first to win 1, 2 or 3 rounds takes the game (ties don't count)
 R.BEST = { 1, 3, 5 }
 function R.ValidBest(n) n = tonumber(n); return n == 1 or n == 3 or n == 5 end
@@ -158,13 +161,21 @@ function TCF:RPSSoloPlay(sign, bet, bo)
       if hi < lo then return false, string.format("You need at least %d TapCoins to play.", lo * 2) end
       return false, string.format("Bets go from %s to %s TapCoins right now.", TCF.Commas(lo), TCF.Commas(hi))
     end
+    local lucky = self.CasinoLucky and self:CasinoLucky() or false
     local ok = self.CasinoBet and self:CasinoBet(bet, GAME) or (not self.CasinoBet and self:SpendCoins(bet))
     if not ok then return false, "That bet can't be placed right now." end
     bo = R.ValidBest(bo) and tonumber(bo) or 1
-    g = { bet = bet, house = DR.PickHouse(), round = 1, rounds = {}, bo = bo, wins = { me = 0, opp = 0 } }
+    g = { bet = bet, house = DR.PickHouse(), round = 1, rounds = {}, bo = bo, wins = { me = 0, opp = 0 }, lucky = lucky }
     solo, lastSolo = g, nil
   end
   local house = R.SIGNS[random(3)]
+  -- (1.7.12) lucky odds: a tie a third of the time as usual, and of the rest you win 55%
+  if g.lucky then
+    local want
+    local r = random()
+    if r < 1 / 3 then want = "tie" elseif r < 1 / 3 + (2 / 3) * TCF.CASINO_LUCKY.rps_win then want = "win" else want = "lose" end
+    for _, x in ipairs(R.SIGNS) do if R.Outcome(sign, x) == want then house = x end end
+  end
   local res = R.Outcome(sign, house)
   g.rounds[#g.rounds + 1] = { me = sign, opp = house, res = res }
   while #g.rounds > 20 do table.remove(g.rounds, 1) end
@@ -188,7 +199,7 @@ function TCF:RPSSoloPlay(sign, bet, bo)
   g.over, g.result = true, res
   local paid = 0
   if res == "win" then
-    paid = R.Payout(g.bet)
+    paid = R.Payout(g.bet, g.lucky)
     if self.CasinoHold then self:CasinoHold(paid, GAME, nil, g.bet) else self:AddCoins(paid) end
   end
   g.paid = paid

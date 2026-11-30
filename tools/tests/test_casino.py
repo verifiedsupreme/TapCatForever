@@ -100,6 +100,7 @@ def exact_rtp(lua):
 
 def check(seed, load_addon):
     lua = load_addon()
+    lua.execute("TapCatForever.CASINO_LUCKY_CAP = -1e18")  # 1.7.12: these check the house odds (lucky odds: test_casino_lucky.py)
     lua.execute("math.randomseed(%d)" % seed)
     lua.execute(STRATEGY)
     fails = []
@@ -338,6 +339,7 @@ def check(seed, load_addon):
     # a reload: the saved table goes to a fresh copy of the addon
     import copy
     lua2 = load_addon(login=False)
+    lua2.execute("TapCatForever.CASINO_LUCKY_CAP = -1e18")  # 1.7.12: these check the house odds (lucky odds: test_casino_lucky.py)
     saved = lua.eval("TapCatForeverDB")
     # copy the saved variables table across Lua states through a serializer
     ser = lua.execute(r'''
@@ -484,6 +486,7 @@ def simulate():
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     import test_harness, time
     lua = test_harness.load_addon()
+    lua.execute("TapCatForever.CASINO_LUCKY_CAP = -1e18")  # 1.7.12: these check the house odds (lucky odds: test_casino_lucky.py)
     seed = int(time.time())
     lua.execute("math.randomseed(%d)" % seed)
     lua.execute(STRATEGY)

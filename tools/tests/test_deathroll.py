@@ -65,6 +65,7 @@ def ck(c, m):
 
 def _client(load_addon, name, seed, db=None, extra=""):
     lua = load_addon(login=False)
+    lua.execute("TapCatForever.CASINO_LUCKY_CAP = -1e18")  # 1.7.12: these check the house odds (lucky odds: test_casino_lucky.py)
     lua.execute(CLIENT)
     lua.execute('_charName = "%s"; math.randomseed(%d)' % (name, (seed + sum(map(ord, name)) * 7919) % 2147483647))
     if extra: lua.execute(extra)
@@ -170,6 +171,7 @@ def _solo(seed, load_addon, rnd):
 # ---------------------------------------------------------------------------- roll text
 def _pattern(load_addon):
     lua = load_addon()
+    lua.execute("TapCatForever.CASINO_LUCKY_CAP = -1e18")  # 1.7.12: these check the house odds (lucky odds: test_casino_lucky.py)
     P = "TapCatForever.DR.ParseRoll"
     def parse(fmt, text):
         lua.execute("RANDOM_ROLL_RESULT = %r" % fmt)

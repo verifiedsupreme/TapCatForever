@@ -27,10 +27,12 @@ local SCENE_W, SCENE_H = VIS * 9, VIS * 5    -- the scene, centred on the ground
 local MAX_LEN = VIS * 3.2                    -- a very long model is drawn smaller to stay this long at most
 local HALF_GUESS = VIS * 1.35                -- half its side-on length until the model is measured
 -- the PlayerModel fallback: ROOM times taller than the cat, the camera ROOM times further back (set
--- again once the model has loaded), wide enough for a long cat side-on
-local ROOM = 1.6
+-- again once the model has loaded), wide enough for a long cat side-on. (1.7.12) 1.6 wasn't enough: some
+-- of WoW: Forever's models draw bigger than their size says and were cut off at the top and sides, so
+-- there's far more room now. The cat looks the same size; the frame's edges are just further away.
+local ROOM = 3.5
 local MODEL_H = floor(VIS * ROOM + 0.5)
-local MODEL_W = floor(VIS * 3.4 + 0.5)
+local MODEL_W = floor(VIS * 8 + 0.5)
 local BASE_Y = FEET - (MODEL_H - VIS) / 2    -- the model frame's bottom: the cat in it stands at FEET
 TCF.COMPANION_SPAN, TCF.COMPANION_VIS, TCF.COMPANION_ROOM = SPAN, VIS, ROOM
 TCF.COMPANION_GEOM = { feet = FEET, inset = INSET, gap = GAP, miniInset = MINI_INSET, sceneW = SCENE_W, sceneH = SCENE_H,

@@ -36,6 +36,7 @@ def check(seed, load_addon):
 # ---------------------------------------------------------------------------- the hash
 def _hash(load_addon, rnd):
     lua = load_addon()
+    lua.execute("TapCatForever.CASINO_LUCKY_CAP = -1e18")  # 1.7.12: these check the house odds (lucky odds: test_casino_lucky.py)
     ck(lua.eval('%s.RPS.Hash("a")' % T) == "e40c292c", "FNV-1a of 'a'")
     ck(lua.eval('%s.RPS.Hash("")' % T) == "811c9dc5", "FNV-1a of ''")
     for _ in range(200):
@@ -603,7 +604,7 @@ def _scene(seed, load_addon):
     ck(any("didn't match" in t for t in texts) and any("never came through" in t for t in texts), "the reasons say why")
     ck(any("Rock beats scissors" in t for t in texts) and any("Paper beats rock" in t for t in texts), "who beats whom")
     ck(not any("ArgentDawn" in t for t in texts), "names without their realm")
-    ck(any("The house cat picks at random" in t for t in texts) and any("Each picks rock, paper or scissors in secret" in t for t in texts), "How to play for both opponents")
+    ck(any("The house cat picks too" in t for t in texts) and any("Each picks rock, paper or scissors in secret" in t for t in texts), "How to play for both opponents")
     ck(texts[-1] == "tavern", "back to the tavern for the death roll")
     ck(any("rock paper scissors, best of 3 for" in t for t in texts), "the invite says best of 3")
     ck(any(t == "Best of 3 / You 1 - 0 Bob" for t in texts) and any(t == "Best of 5 / You 1 - 1 Bob" for t in texts), "the score in the top bar")

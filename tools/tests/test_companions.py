@@ -90,7 +90,7 @@ def check(seed, load_addon):
       -- camera set again once the model has loaded, its feet level with your cat's
       local G = T.COMPANION_GEOM
       ck(w.mode == "classic" and w.model, "this mock has no ModelScene: the PlayerModel fallback (" .. tostring(w.classicWhy) .. ")")
-      ck(G.modelH >= T.COMPANION_VIS * 1.5 and G.modelW >= T.COMPANION_VIS * 3.2 and w.model.camScale == T.COMPANION_ROOM,
+      ck(G.modelH >= T.COMPANION_VIS * 3.4 and G.modelW >= T.COMPANION_VIS * 7.5 and w.model.camScale == T.COMPANION_ROOM,
          "the model frame has room all round, camera further back: " .. G.modelW .. "x" .. G.modelH)
       ck(math.abs(G.modelH / T.COMPANION_ROOM - T.COMPANION_VIS) < 1, "so the cat still looks its size")
       local feet = G.baseY + (G.modelH - T.COMPANION_VIS) / 2
