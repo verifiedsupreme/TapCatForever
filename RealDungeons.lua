@@ -169,7 +169,10 @@ function TCF:ShowDungeonReward(t, set, items, comps)
     f.ok:SetPoint("BOTTOMRIGHT", -24, 18)
     self.dungeonRewardWin = f
   end
-  f.items = items
+  -- wear and preview the whole set the cat owns now (not only the pieces just given)
+  local wear = {}
+  if set then for _, it in ipairs(set.items) do if self.db.owned[it.id] and self:CanEquip(it) then wear[#wear + 1] = it end end end
+  f.items = wear
   f.title:SetText("You completed " .. t.name)
   local list = {}
   for _, it in ipairs(items or {}) do
@@ -185,9 +188,9 @@ function TCF:ShowDungeonReward(t, set, items, comps)
   end
   -- the cat wearing what was just given
   local look = self:GetAppearance()
-  for _, it in ipairs(items or {}) do if self:CanEquip(it) then look[it.slot] = it end end
+  for _, it in ipairs(wear) do look[it.slot] = it end
   f.cat:ApplyAppearance(look)
-  f.wear:SetShown(items and #items > 0)
+  f.wear:SetShown(#wear > 0)
   f.note:SetText(set and string.format("The %s set is cosmetic only. Finish %s with another cat to give that cat the set too.", set.name, t.name)
     or "Companion cats are shared by all your cats. Choose one in the Companion Cats window.")
   f:Show()

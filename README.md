@@ -18,7 +18,7 @@ Every key press earns XP and TapCoins. Level the cat up, collect class-themed ge
 - **Professions.** A main profession by class (Mining, Skinning or Tailoring: an idle tycoon with a hand tool, crafting real gear), then Herbalism (garden), First Aid (bandages for Adventure), Fishing (bobber mini-game) and Cooking (recipe discovery and buffs), each with an idle helper, unlocked with Renown. Every class's cat has its own Trade Gold, Renown and professions.
 - **Racial heritage.** Each character's cat gets an accessory for its race.
 - **Quests.** Daily and weekly quests for TapCoins and free chests.
-- **Real dungeon and raid rewards.** Finish a dungeon or raid in WoW and your cat gets a chest.
+- **Real dungeon rewards.** Finish a dungeon in WoW and your cat gets that dungeon's cosmetic set and its companion cat, the first time each cat finishes it. Real dungeon bosses can drop rare skins. Gear is earned inside TapCat: Adventure, chests and crafting.
 - **Daily shop.** Three items a day, with a re-roll option.
 - **43 achievements**, with TapCoin rewards and exclusive cosmetics such as the Crown of the Tapmaster.
 - **Shared progression.** Every character on the account shares the same level, coins, collection and achievements.

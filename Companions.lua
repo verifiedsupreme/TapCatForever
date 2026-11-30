@@ -118,7 +118,7 @@ function TCF:CompanionState()
   local s = db.companions
   if type(s) ~= "table" then s = {}; db.companions = s end
   s.owned = type(s.owned) == "table" and s.owned or {}
-  local refund, took = 0, 0
+  local refund, took, tookRaid = 0, 0, 0
   -- (1.7.5) no companion without buying or really earning it. 1.7.4 handed the dungeon ones out for
   -- progress made before (at login), so those go back: clearing the dungeon again earns them. Ones
   -- this game can't show are taken away and refunded.
@@ -126,7 +126,11 @@ function TCF:CompanionState()
     s.v175 = true
     for key in pairs(s.owned) do
       local c = TCF.COMPANION_BY_KEY[key]
-      if c and c.tier then s.owned[key] = nil; took = took + 1 end
+      if c and c.tier then
+        s.owned[key] = nil; took = took + 1
+        local _, t = TCF.CompanionTier(c)
+        if t and t.raid then tookRaid = tookRaid + 1 end
+      end
     end
   end
   -- (1.7.6) at every login: a companion that's gone from the list is taken away and refunded (taking it
@@ -144,7 +148,9 @@ function TCF:CompanionState()
       if type(cd) == "table" and cd.companion and not s.owned[cd.companion] then cd.companion = nil end
     end
     local msg = {}
-    if took > 0 then msg[#msg + 1] = "dungeon companions now join you only when you clear their dungeon in Adventure, so clear it again to get yours back" end
+    -- (1.7.12) a dungeon's companion comes from finishing the real dungeon, a raid's from Adventure
+    if took > tookRaid then msg[#msg + 1] = "a dungeon's companion now joins you when you finish that dungeon in WoW with TapCatForever on, so finish it again to get yours back" end
+    if tookRaid > 0 then msg[#msg + 1] = "a raid's companion joins you when you clear that raid in Adventure, so clear it again to get yours back" end
     if refund > 0 then msg[#msg + 1] = string.format("some companions were replaced or removed, and you got your %s TapCoins back", TCF.Commas(refund)) end
     local text = "Companion cats: " .. table.concat(msg, "; ") .. "."
     if C_Timer and C_Timer.After then C_Timer.After(6, function() TCF:Print(text, true) end) else TCF:Print(text, true) end

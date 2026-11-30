@@ -10,6 +10,10 @@
 - The dungeon bosses' rare skins (Scarlet Crusader, Wind-Up Clockwork, Maraudon Crystal, Skeletal) drop from the real bosses now, like the Defias and Ragefire skins.
 - Everything you already have stays yours.
 
+**New chest sets**
+- Four new cosmetic sets that only chests drop, one for each rarity: Lucky Prospector (Uncommon), Corsair's Plunder (Rare), Dragon's Hoard (Epic) and Vaultkeeper (Legendary).
+- When a Cat Treat Pouch, Adventurer's Strongbox or Heroic Cache gives a cosmetic, it's often a piece you're missing from the set of that rarity. Chests never give dungeon set pieces.
+
 **Compendium**
 - A new Real Dungeons page lists every real dungeon and everything it gives: its set, its companion and its bosses' drops, with what you have.
 - Everywhere else, anything from real dungeons has a small WoW tag, comes after the things you earn inside TapCat, and its tooltip says where it's earned.

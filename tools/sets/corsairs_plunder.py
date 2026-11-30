@@ -245,10 +245,22 @@ def chest():
     inner = ""
     # the shirt with its ruffled jabot
     inner += P("M 102 116 Q 128 124 154 116 L 138 214 L 118 214 Z", SHIRT, 3.5)
-    for i, y in enumerate((140, 152, 164, 176)):
-        w = 13 - i * 1.6
-        inner += P("M %.1f %.1f Q %.1f %.1f 128 %.1f Q %.1f %.1f %.1f %.1f Q 128 %.1f %.1f %.1f Z" % (128 - w, y, 128 - w * 0.8, y + 10, y + 12, 128 + w * 0.8, y + 10, 128 + w, y, y + 4, 128 - w, y), SHIRT, 2.4)
-        inner += LN("M %.1f %.1f Q 128 %.1f %.1f %.1f" % (128 - w * 0.5, y + 6, y + 9, 128 + w * 0.5, y + 6), SHIRT2, 1.4)
+    jab = "M 116 136 L 140 136"
+    for i in range(6):
+        y = 140 + i * 7.5
+        w = 13 - i * 1.7
+        jab += " L %.1f %.1f Q %.1f %.1f %.1f %.1f" % (128 + w + 2, y, 128 + w + 4, y + 4, 128 + w - 1, y + 6)
+    jab += " L 128 188"
+    for i in range(5, -1, -1):
+        y = 140 + i * 7.5
+        w = 13 - i * 1.7
+        jab += " L %.1f %.1f Q %.1f %.1f %.1f %.1f" % (128 - w + 1, y + 6, 128 - w - 4, y + 4, 128 - w - 2, y)
+    inner += P(jab + " Z", SHIRT, 2.6)
+    for i in range(5):
+        y = 146 + i * 7.5
+        w = 10 - i * 1.7
+        inner += LN("M %.1f %.1f Q 128 %.1f %.1f %.1f" % (128 - w, y, y + 3, 128 + w, y), SHIRT2, 1.4)
+    inner += LN("M 128 140 L 128 184", SHIRT2, 1.2, .8)
     # navy lapels with gold edges and buttons
     for sx in (-1, 1):
         lap = "M %d 118 L %d 116 L %d 204 L %d 210 Q %d 168 %d 118 Z" % (128 + sx * 48, 128 + sx * 26, 128 + sx * 10, 128 + sx * 20, 128 + sx * 40, 128 + sx * 48)
@@ -471,7 +483,7 @@ SET = {
              dict(GLINT, n=2, spots=[[330, 120, 370, 160], [300, 360, 350, 400]], size=[14, 22], gap=[0.5, 1.3], color=[1.0, 1.0, 0.9]),
          ]},
         {"id": "set_thcors_aura", "slot": "effect", "kind": "effect", "art": A("aura"), "name": "Spray of the Plundered Seas", "rarity": 3,
-         "icon": "Spell_Frost_SummonWaterElemental_2", "word": "aura", "glow": (0.35, 0.9, 0.85),
+         "icon": "INV_Misc_Gem_Variety_02", "word": "aura", "glow": (0.2, 0.85, 0.8),
          "fx": {"layer": "back", "anim": "pulse"},
          "layers": dict(frames(4, wave), gem=gem_sprite()),
          "anim": [

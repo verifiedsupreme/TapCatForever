@@ -16,7 +16,7 @@ def check(seed, load_addon):
       ck(b and b.shown, "the banner shows inside a dungeon while the window is open")
       local txt = b and b.text:GetText() or ""
       -- (1.7.12) finishing gives looks: the Deadmines' companion cat (it has no set)
-      ck(txt:find("You're in The Deadmines.", 1, true) and txt:find("Finish it for Alley Cat, a companion cat.", 1, true)
+      ck(txt:find("You're in The Deadmines.", 1, true) and txt:find("Finish it for Alley Cat.", 1, true)
         and txt:find("Bosses this run: 0.", 1, true), "banner text: " .. txt)
       ck(txt:find("Real boss rewards: hover.", 1, true), "it says there are real boss rewards here: " .. txt)
       ck(not txt:find("!", 1, true), "no exclamation marks: " .. txt)

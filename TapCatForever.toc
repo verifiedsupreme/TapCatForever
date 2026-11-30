@@ -48,6 +48,10 @@ Sets\LotusBloom.lua
 Sets\PinchysWish.lua
 Sets\FeastOfTheAges.lua
 Sets\FieldMedic.lua
+Sets\LuckyProspector.lua
+Sets\CorsairsPlunder.lua
+Sets\DragonsHoard.lua
+Sets\Vaultkeeper.lua
 Abilities.lua
 SpellKitData.lua
 CustomGear.lua

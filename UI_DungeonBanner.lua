@@ -10,15 +10,19 @@ local ADDON, TCF = ...
 function TCF:DungeonBannerGives(here)
   local t = TCF.RealDungeonTier and TCF.RealDungeonTier(here)
   local r = t and self.RealDungeonRewards and self:RealDungeonRewards(t.key)
-  local gives = {}
+  local gives, new = {}, {}
   if r and r.set then
     local have, total = self:CosmeticSetProgress(r.set.key)
-    gives[#gives + 1] = "the " .. r.set.name .. " set" .. (have >= total and " (you have it)" or "")
+    local s = "the " .. r.set.name .. " set"
+    gives[#gives + 1] = s .. (have >= total and " (you have it)" or "")
+    if have < total then new[#new + 1] = s end
   end
   for _, c in ipairs(r and r.companions or {}) do
-    gives[#gives + 1] = c.name .. ((self.CompanionOwned and self:CompanionOwned(c.key)) and " (you have it)" or ", a companion cat")
+    local owned = self.CompanionOwned and self:CompanionOwned(c.key)
+    gives[#gives + 1] = c.name .. (owned and " (you have it)" or ", a companion cat")
+    if not owned then new[#new + 1] = c.name end
   end
-  return gives
+  return gives, new
 end
 
 -- The banner's lines: { headline, line, ... } or nil outside a dungeon or raid.
@@ -66,8 +70,10 @@ function TCF:DungeonBannerShort()
   local coins = TCF.DUNGEON_BOSS_COINS and TCF.DUNGEON_BOSS_COINS[here.type] or (raid and 10 or 5)
   local name = here.name or (raid and "a raid" or "a dungeon")
   local l1 = "|cffffd100" .. string.format("You're in %s.", name) .. "|r"
-  local gives = self:DungeonBannerGives(here)
-  local l2 = #gives > 0 and string.format("Finish it for %s.", gives[1]) or string.format("%d TapCoins a boss.", coins)
+  -- the first thing still to earn here (short: the full list is in the tooltip)
+  local _, new = self:DungeonBannerGives(here)
+  local l2 = #new > 0 and string.format("Finish it for %s.", new[1]) or string.format("%d TapCoins a boss.", coins)
+  if #l2 > 52 then l2 = #new > 0 and "Finish it for its set and companion." or l2 end
   local l3
   local run = self.db.dungeonRun
   if run and run.id == here.id and not run.leftAt then

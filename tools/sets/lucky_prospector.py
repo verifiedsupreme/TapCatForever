@@ -238,8 +238,8 @@ def chest_mask():
 
 # ---------------------------------------------------------------- patched treasure-map cape (side drapes)
 TRAIL_L = "M 84 120 Q 50 138 46 160 Q 42 180 58 196"
-TRAIL_R = "M 172 120 Q 206 130 204 152 Q 202 170 214 186"
-XMARK = (214, 186)
+TRAIL_R = "M 172 120 Q 206 128 206 146 Q 206 160 218 168"
+XMARK = (218, 168)   # high and far out, so the satchel and the dust never hide it
 
 def mountain(x, y, w):
     return P("M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (x - w, y, x, y - w * 1.2, x + w, y), PARCH2, 1.6) + LN("M %.1f %.1f L %.1f %.1f L %.1f %.1f" % (x - w * 0.35, y - w * 0.8, x, y - w * 0.6, x + w * 0.3, y - w * 0.85), MAPINK, 1.2)
@@ -266,7 +266,7 @@ def cape():
     # map details: mountains, a river, a wood, a compass rose
     m += mountain(40, 186, 7) + mountain(52, 190, 5) + mountain(208, 146, 6)
     m += LN("M 70 128 Q 58 140 64 150 Q 70 162 56 172", MAPBLUE, 2.4, .85)
-    m += LN("M 222 156 Q 212 166 220 176 Q 226 186 218 198", MAPBLUE, 2.4, .85)
+    m += LN("M 222 180 Q 212 190 220 198 Q 224 204 218 210", MAPBLUE, 2.4, .85)
     for x, y in ((214, 204), (206, 200)):
         m += CI(x, y, 3.6, "#7c9a52", 1.4) + LN("M %d %d L %d %d" % (x, y + 3, x, y + 6), MAPINK, 1.2)
     m += compass_rose(48, 142, 9)
@@ -299,7 +299,8 @@ def cape_x_glow():
     return blur(CI(x, y, 11, "#ffd070", 0), 5) + LN("M %d %d L %d %d M %d %d L %d %d" % (x - 5, y - 5, x + 5, y + 5, x + 5, y - 5, x - 5, y + 5), "#ffe6a0", 2)
 
 # ---------------------------------------------------------------- trusty prospecting pick with a lucky horseshoe (right paw)
-PICK = "M -52 -96 Q -30 -134 0 -138 Q 30 -134 54 -98 Q 30 -118 0 -120 Q -30 -118 -52 -96 Z"
+# a long pick spike swept outward (away from the face) and a short square hammer poll on the inside
+PICK = "M -30 -140 L -8 -142 Q 34 -139 60 -96 Q 32 -121 -8 -118 L -30 -120 Q -33 -130 -30 -140 Z"
 
 def pick():
     s = RC(-6, -124, 12, 156, WOOD, 4, 4) + LN("M -2 -118 L -2 28", WOOD2, 2.2)
@@ -310,8 +311,8 @@ def pick():
     s += CI(0, 32, 5, BRASS, 2.6)
     # the pick head
     s += P(PICK, STEEL, 4.5)
-    s += P("M -44 -104 Q -24 -129 0 -132 Q 24 -129 46 -106 Q 24 -124 0 -127 Q -24 -124 -44 -104 Z", STEEL2, 0)
-    s += LN("M -40 -102 Q -20 -118 0 -121 Q 20 -118 42 -104", STEELD, 1.6, .7)
+    s += P("M -27 -136 L -8 -137 Q 28 -134 52 -106 Q 28 -126 -8 -128 L -27 -128 Z", STEEL2, 0)
+    s += LN("M -6 -122 Q 24 -119 48 -104", STEELD, 1.6, .7) + LN("M -24 -137 L -24 -123", STEELD, 1.4, .6)
     s += P(PICK, "none", 4.5)
     # copper collar and a green lucky ribbon
     s += RC(-10, -142, 20, 26, COPPER, 3, 3.5) + LN("M -6 -138 L -6 -120", COPPER2, 2) + CI(0, -129, 2.6, COPPERD, 0)
@@ -402,7 +403,7 @@ SET = {
          "anim": [
              {"kind": "scroll", "sprite": "a_shine", "mask": K(A("weapon"), "mask"), "scale": 60, "vx": 50, "vy": -12, "color": [1.0, 0.97, 0.85], "blend": "ADD", "alpha": 0.7},
              {"kind": "flip", "keys": [K(A("weapon"), "fl%d" % i) for i in range(1, 5)], "fps": 3},
-             dict(GLINT, n=1, spots=[box(R(-50, -98), 8)], size=[14, 20], gap=[1.2, 2.4]),
+             dict(GLINT, n=1, spots=[box(R(56, -100), 8)], size=[14, 20], gap=[1.2, 2.4]),
          ]},
         {"id": "set_thpros_aura", "slot": "effect", "kind": "effect", "art": A("aura"), "name": "Lucky Strike Dust", "rarity": RARITY,
          "icon": "INV_Misc_Coin_04", "word": "aura", "glow": (0.85, 0.72, 0.45),
@@ -411,8 +412,11 @@ SET = {
          "anim": [
              {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [0.9, 0.8, 0.5], "a": [0.04, 0.13], "speed": 1.2, "blend": "ADD", "at": "behind"},
              {"kind": "flip", "keys": [K(A("aura"), "fl%d" % i) for i in range(1, 5)], "fps": 3, "at": "front"},
-             {"kind": "particles", "sprite": "k_thpros_aura_coin", "n": 5, "box": [20, -10, 492, 120], "vx": [-12, 12], "vy": [55, 80],
-              "life": [3.0, 4.2], "size": [38, 46], "sway": 12, "spin": [-4, 4], "at": "front"},
+             # coins tumble down the two side bands only, drifting outward, so they never cross the face
+             {"kind": "particles", "sprite": "k_thpros_aura_coin", "n": 3, "box": [10, -10, 104, 120], "vx": [-10, -2], "vy": [55, 80],
+              "life": [3.0, 4.2], "size": [34, 40], "sway": 8, "spin": [-4, 4], "at": "front"},
+             {"kind": "particles", "sprite": "k_thpros_aura_coin", "n": 3, "box": [408, -10, 502, 120], "vx": [2, 10], "vy": [55, 80],
+              "life": [3.0, 4.2], "size": [34, 40], "sway": 8, "spin": [-4, 4], "at": "front"},
              dict(GLINT, n=2, spots=[[40, 120, 472, 440]], size=[12, 18], gap=[0.8, 1.8]),
          ]},
     ],

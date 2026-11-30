@@ -272,7 +272,7 @@ function TCF:CosmeticSetTooltip(tt, def)
     for _, l in ipairs(self.ProfSetLines and self:ProfSetLines(def.items[1]) or {}) do tt:AddLine(l, 0.6, 0.8, 1, true) end
     if def.title then tt:AddLine("The whole set gives the title " .. def.title .. ".", 0.6, 0.8, 1, true) end
   elseif def.chest then
-    tt:AddLine("Found in chests: Cat Treat Pouches, Adventurer's Strongboxes and Heroic Caches can drop its pieces.", 0.6, 0.8, 1, true)
+    tt:AddLine("Found in chests: " .. self:ChestSetSources(def.chest) .. " can drop its pieces.", 0.6, 0.8, 1, true)
   elseif def.realDungeon then
     local zone
     for _, t in ipairs(TCF.TIERS or {}) do if t.key == def.zone then zone = t.name end end

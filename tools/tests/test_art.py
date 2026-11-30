@@ -152,15 +152,19 @@ def check(seed, load_addon):
 
       -- every set (tools/sets/*.py): pieces from different bosses of its own zone, drawings and animations present
       for _, def in ipairs(T.COSMETIC_SETS) do
-       if def.prof then
-        -- (1.7.0) a crafted set: every piece has a recipe in its profession, a drawing and a cheap animation
+       if def.prof or def.chest then
+        -- (1.7.0) a crafted set: every piece has a recipe in its profession, a drawing and a cheap animation.
+        -- (1.7.12) a chest set: no zone, bosses or recipes; every piece is the set's rarity and chests can drop it
         for _, it in ipairs(def.items) do
+          if def.chest then ck(it.rarity == def.chest and it.chestSet == def.chest and not it.bossName, def.key .. ": chest set piece " .. it.id) end
           ck(it.id:find("^set_" .. def.key .. "_"), def.key .. ": item ids start with set_" .. def.key .. "_")
           ck(it.slot == "effect" or T.VEC["cos:" .. it.art .. ":f"], def.key .. ": drawing for " .. it.id)
           ck(not it.name:find("!", 1, true), def.key .. ": plain name " .. it.name)
-          local rec
-          for _, r in ipairs(T.RECIPES[def.prof] or {}) do if r.item == it.id then rec = r end end
-          ck(rec, def.key .. ": a recipe for " .. it.id .. " in " .. def.prof)
+          if def.prof then
+            local rec
+            for _, r in ipairs(T.RECIPES[def.prof] or {}) do if r.item == it.id then rec = r end end
+            ck(rec, def.key .. ": a recipe for " .. it.id .. " in " .. def.prof)
+          end
           local layers = T.AnimOf(it) or {}
           ck(#layers <= 6, def.key .. ": at most 6 animated layers on " .. it.id)
           for _, L in ipairs(layers) do

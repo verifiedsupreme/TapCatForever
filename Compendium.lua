@@ -782,7 +782,7 @@ function TCF:CreateCompendium()
         c:SetItem(it, got, got)
         -- (1.7.12) a small "WoW" tag on what real dungeons give
         if not c.realTag then
-          c.realTag = c:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+          c.realTag = (c.over or c):CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
           c.realTag:SetPoint("TOPLEFT", 3, -2); c.realTag:SetText("WoW"); c.realTag:SetTextColor(0.45, 0.75, 1)
         end
         c.realTag:SetShown(TCF.ItemFromRealDungeon and TCF:ItemFromRealDungeon(it) or false)

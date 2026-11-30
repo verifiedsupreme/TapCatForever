@@ -92,6 +92,17 @@ function TCF.AddCosmeticSet(def)
   return def
 end
 
+-- (1.7.12) the chests that can drop a chest set of this rarity: "Cat Treat Pouches, Adventurer's Strongboxes and Heroic Caches"
+function TCF:ChestSetSources(rarity)
+  local names = {}
+  for _, ch in ipairs(TCF.CHESTS or {}) do
+    if not ch.gearOnly and ((ch.weights or {})[rarity] or 0) > 0 then names[#names + 1] = ch.plural or ch.name end
+  end
+  if #names == 0 then return "chests" end
+  if #names == 1 then return names[1] end
+  return table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names]
+end
+
 -- owned pieces and the size of a set
 function TCF:CosmeticSetProgress(key)
   local def = TCF.COSMETIC_SET_BY_KEY[key]
@@ -126,7 +137,7 @@ function TCF:CosmeticSetLines(it)
   if def.chest then
     -- (1.7.12) a chest set: chests of its rarity drop its pieces
     local have, total = self:CosmeticSetProgress(def.key)
-    out[1] = "Found in chests: Cat Treat Pouches, Adventurer's Strongboxes and Heroic Caches can drop it"
+    out[1] = "Found in chests: " .. self:ChestSetSources(def.chest) .. " can drop it"
     local words = {}
     for _, p in ipairs(def.items) do
       words[#words + 1] = (self.db and self.db.owned[p.id] and "|cff40ff40" or "") .. p.word .. (self.db and self.db.owned[p.id] and "|r" or "")

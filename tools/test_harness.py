@@ -335,11 +335,12 @@ TEST = r'''
     _fire("ENCOUNTER_END", 2, "Boss", 1, 5, _SECRET)   -- secret success value must not error
     TCF.db.dungeonRun.start = TCF.db.dungeonRun.start - 400
     _inInstance = false; _fire("ZONE_CHANGED_NEW_AREA")
-    assert((TCF.db.keys.dungeon or 0) == dungeonBefore + 1, "finishing a real dungeon gives a Dungeon Chest")
+    -- (1.7.12) real runs give looks (RealDungeons.lua), not gear chests
+    assert((TCF.db.keys.dungeon or 0) == dungeonBefore, "finishing a real dungeon no longer gives a Dungeon Chest")
     -- group-finder completion while inside a raid
     local raidBefore = TCF.db.keys.raid or 0
     _inInstance = "raid"; _fire("PLAYER_ENTERING_WORLD"); _fire("LFG_COMPLETION_REWARD"); _fire("LFG_COMPLETION_REWARD")
-    assert((TCF.db.keys.raid or 0) == raidBefore + 1, "raid completion once, a Raider's Hoard")
+    assert((TCF.db.keys.raid or 0) == raidBefore, "a real raid gives no Raider's Hoard (1.7.12)")
     _inInstance = false; _fire("PLAYER_ENTERING_WORLD")
     -- real gear: equip the best usable item in every slot, tooltips, selling
     TCF:SetClass("WARRIOR")
@@ -2548,7 +2549,8 @@ TEST = r'''
       local inSources = false
       for _, line in ipairs(TCF.CHEST_SOURCES) do if line:find("^Dungeon Chest:") then inSources = line end end
       check(inSources and inSources:find("Never sold", 1, true) and TCF.CHEST_BAG_TEXT.dungeon, "Treasure Bag texts list the Dungeon Chest")
-      check(TCF.DUNGEON_CHEST_TEXT:find("Dungeon Chest", 1, true) and not TCF.DUNGEON_CHEST_TEXT:find("Strongbox", 1, true), "the Shop's free chest text: " .. TCF.DUNGEON_CHEST_TEXT)
+      check(TCF.DUNGEON_CHEST_TEXT:find("cosmetic set", 1, true) and not TCF.DUNGEON_CHEST_TEXT:find("Dungeon Chest", 1, true)
+        and not TCF.DUNGEON_CHEST_TEXT:find("!", 1, true), "the real dungeon text (1.7.12: looks, not chests): " .. TCF.DUNGEON_CHEST_TEXT)
       -- achievements count Dungeon Chests
       local nAch = 0
       for _, a in ipairs(TCF.ACHIEVEMENTS) do
@@ -2711,7 +2713,7 @@ TEST = r'''
       adv.active = saved[7]
 
       -- 13e. real WoW dungeons and expeditions
-      check(TCF.DungeonChestFor("party") == "dungeon" and TCF.DungeonChestFor("raid") == "raid", "real dungeons give a Dungeon Chest, raids a Raider's Hoard")
+      check(TCF.DungeonChestFor == nil, "real dungeons give no chests (1.7.12)")
       local nTrips = 0
       for _, e in ipairs(TCF.EXPEDITIONS) do
         if e.dchest then

@@ -664,7 +664,7 @@ TCF.UI.Builders.shop = function(page, win)
   end
   local gearPct = floor((TCF.CHEST_GEAR_CHANCE or 0.9) * 100 + 0.5)  -- same odds as TCF:OpenChest
   local freeText = Text(cv, "GameFontHighlightSmall", nil, "LEFT"); freeText:SetPoint("TOPLEFT", 16, -298); freeText:SetWidth(528)
-  freeText:SetText("|cffffd100Free chests:|r " .. TCF.DUNGEON_CHEST_TEXT .. " Quests, levels, zone clears and expeditions give chests too. Chests hold gear (" .. gearPct .. "%) or a cosmetic (" .. (100 - gearPct) .. "%); Dungeon Chests and Raider's Hoards only gear.")
+  freeText:SetText("|cffffd100Free chests:|r Adventure bosses, quests, levels, zone clears and expeditions give chests. Chests hold gear (" .. gearPct .. "%) or a cosmetic (" .. (100 - gearPct) .. "%); Dungeon Chests and Raider's Hoards only gear. Real WoW dungeons give looks instead: their cosmetic set and companion cat.")
   local bagRow = Panel(cv, 532, 56, 0.92); bagRow:SetPoint("TOPLEFT", 14, -368)
   Tint(bagRow, 0.85, 0.65, 0.3, 0.06)
   local bagIcon = bagRow:CreateTexture(nil, "ARTWORK"); bagIcon:SetSize(36, 36); bagIcon:SetPoint("LEFT", 12, 0)
