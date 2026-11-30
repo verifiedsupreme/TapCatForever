@@ -178,6 +178,18 @@ TCF.FAMILIES = {
     },
   },
 }
+-- (1.7.11) What one material from spot i sells for: about 2 seconds of what one of those spots earns
+-- (copper 1, tin 10, iron 45 ... obsidian about 8,000), the same for ore, leather and cloth of a tier.
+-- It goes by the spot's earnings per second, not per cycle: hand clicks find materials at the same rate
+-- on every spot, so a slow, rich spot's materials must not be worth more than clicking it earns.
+-- (It was 1 for every material before, which made the top tiers look worthless.)
+function TCF.MatTierValue(i)
+  local o = OPS[i]
+  if not o then return 1 end
+  local v = 2 * o.rev / o.time
+  if v >= 1000 then return floor(v / 10 + 0.5) * 10 end
+  return max(1, floor(v + 0.5))
+end
 TCF.FAMILY_KEYS = { "mining", "skinning", "cloth" }
 local FAM_KEYS = TCF.FAMILY_KEYS
 TCF.CRAFT_FAMILY = {}
@@ -186,9 +198,9 @@ for _, k in ipairs(FAM_KEYS) do
   local f = TCF.FAMILIES[k]
   TCF.CRAFT_FAMILY[f.craft] = k
   for _, cl in ipairs(f.classes) do CLASS_FAMILY[cl] = k end
-  -- every spot's material sells for the same small amount (cloth from the merchant keeps its buy price)
-  for _, o in ipairs(f.ops) do
-    if not TCF.MAT_BY_KEY[o[2]] then TCF.AddMat(o[2], o[3], o[4], 1, k) end
+  -- (1.7.11) each spot's material sells by its tier (TCF.MatTierValue); cloth from the merchant keeps its buy price
+  for i, o in ipairs(f.ops) do
+    if not TCF.MAT_BY_KEY[o[2]] then TCF.AddMat(o[2], o[3], o[4], TCF.MatTierValue(i), k) end
   end
 end
 TCF.MINING_OPS = TCF.FAMILIES.mining.ops

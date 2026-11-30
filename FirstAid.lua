@@ -7,8 +7,8 @@ local ADDON, TCF = ...
 local floor, min, max, random = math.floor, math.min, math.max, math.random
 
 -- cloth: key, name, icon, price at the cloth merchant, enemy level it drops from.
--- Tailoring cats farm cloth by the hundred (Professions.lua cloth spots), so cloth and
--- bandages sell for the same small amount as ore and leather; the merchant's prices stay.
+-- Cloth sells like the ore and leather of its tier (Professions.lua TCF.MatTierValue: the cloth spots
+-- come first and set it), far below the merchant's prices, which stay.
 TCF.CLOTH = {
   { "linen",     "Linen Cloth",     "INV_Fabric_Linen_01",     2e3,   1 },
   { "wool",      "Wool Cloth",      "INV_Fabric_Wool_01",      1e4,   18 },
@@ -16,7 +16,9 @@ TCF.CLOTH = {
   { "mageweave", "Mageweave Cloth", "INV_Fabric_Mageweave_01", 2.5e5, 42 },
   { "runecloth", "Runecloth",       "INV_Fabric_PurpleFire_01", 1.2e6, 52 },
 }
-for _, c in ipairs(TCF.CLOTH) do TCF.AddMat(c[1], c[2], c[3], 1, "cloth") end
+for i, c in ipairs(TCF.CLOTH) do
+  if not TCF.MAT_BY_KEY[c[1]] then TCF.AddMat(c[1], c[2], c[3], TCF.MatTierValue and TCF.MatTierValue(i) or 1, "cloth") end
+end
 
 -- bandages: key, name, icon, cloth, amount, seconds, skill, heal (% of max health)
 TCF.BANDAGES = {
@@ -34,7 +36,8 @@ TCF.BANDAGES = {
 TCF.BANDAGE_BY_KEY = {}
 for _, b in ipairs(TCF.BANDAGES) do
   TCF.BANDAGE_BY_KEY[b[1]] = b
-  TCF.AddMat(b[1], b[2], b[3], b[5], "firstaid")  -- worth the cloth it took
+  local cloth = TCF.MAT_BY_KEY[b[4]]
+  TCF.AddMat(b[1], b[2], b[3], b[5] * (cloth and cloth.value or 1), "firstaid")  -- worth the cloth it took
 end
 -- 1.6: skill-ups use each bandage's teach level (Professions.lua TCF.SetTeachLevels)
 TCF.SetTeachLevels(TCF.BANDAGES, function(b) return b[7] end, function(b, t) b.teach = t end)

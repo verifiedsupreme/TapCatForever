@@ -505,7 +505,7 @@ function TCF.GearLink(it)
 end
 
 -- Material tier -> its value; ore is the base value of every family's material of that tier
--- (cloth's own sale value may differ, crafted gear doesn't depend on it)
+-- (every family's material of a tier sells the same since 1.7.11)
 local TIER_ORE = { "copper", "tin", "iron", "mithril", "thorium", "arcane" }
 local function craftMatValue(it)
   local v = 0
