@@ -11,6 +11,9 @@
 - New for the slots: Lucky Respin, 100,000 TapCoins, bought once. While lucky odds last, a spin that pays nothing spins again on its own 15% of the time.
 - Games with friends are unchanged.
 
+**Selling gear**
+- Selling your only copy of a blue or better item only asks first when it would make your cat stronger. Worse items sell right away.
+
 **Companion cats**
 - Big companion cats are no longer cut off at the top or sides by a box, even when you make your cat bigger.
 

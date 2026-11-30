@@ -244,8 +244,10 @@ TCF.UI.Builders.gear = function(page, win)
     r.sell = Button(r, "Sell", 76, 20, function()
       local it = r.item
       if not it then return end
-      -- gear is scarce: ask before selling the only copy of a rare or better item
-      if it.q >= 3 and (TCF:Bag()[it.id] or 0) <= 1 then
+      -- gear is scarce: ask before selling the only copy of a rare or better item, but only when it
+      -- would make this cat stronger (1.7.12: never for an item that is worse than what it wears)
+      local d = TCF:GearUpgrade(it)
+      if it.q >= 3 and (TCF:Bag()[it.id] or 0) <= 1 and d and d > 0 then
         StaticPopupDialogs.TAPCATFOREVER_SELL_LAST = {
           text = "Sell your only %s for %s?\n\nThis can't be undone.",
           button1 = "Sell", button2 = CANCEL or "Cancel",
