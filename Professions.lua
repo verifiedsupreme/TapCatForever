@@ -76,6 +76,15 @@ local ADDON, TCF = ...
 local floor, min, max, random = math.floor, math.min, math.max, math.random
 
 TCF.PROF_OFFLINE_CAP = 24 * 3600
+-- (1.7.13) the clock professions count time by: the realm's (players can't move it), else the computer's.
+-- Moving the computer's clock back and forward again gave every cat another 24 hours of offline work.
+function TCF.ProfNow()
+  if GetServerTime then
+    local ok, t = pcall(GetServerTime)
+    if ok and type(t) == "number" and not (TCF.IsSecret and TCF.IsSecret(t)) and t > 0 then return t end
+  end
+  return time()
+end
 
 -- every material and product, by key (filled by each profession file)
 TCF.MAT_BY_KEY = TCF.MAT_BY_KEY or {}
@@ -295,7 +304,7 @@ TCF.PICK_SECONDS, TCF.PICK_ORE_CHANCE = 0.5, 0.25
 local function freshOp() return { n = 0, p = 0, run = false, mgr = false } end
 local function freshTrade()
   return { gold = 0, lifetime = 0, renown = 0, prestiges = 0, ops = {}, upgrades = {}, milestones = {},
-    mats = {}, skill = {}, tools = {}, last = time(), buy = 1, famMoved = true, gatherCut170 = true, runEarned = 0, soldSince170 = true }
+    mats = {}, skill = {}, tools = {}, last = TCF.ProfNow and TCF.ProfNow() or time(), buy = 1, famMoved = true, gatherCut170 = true, runEarned = 0, soldSince170 = true }
 end
 
 -- Once per save (1.4 and older): the old single Mining progress moves to the family of the
@@ -816,7 +825,10 @@ function TCF:OpMaxBuy(prof, i)
   if not self:SpotUnlocked(prof, i) then return 0 end
   local n = opState(self, prof, i).n
   local base = o.cost * o.mult ^ n
-  return max(0, floor(math.log(S(self).gold * (o.mult - 1) / base + 1) / math.log(o.mult)))
+  local g = fin(S(self).gold)
+  if base ~= base or base <= 0 or base > HUGE then return 0 end
+  -- (1.7.13) never an endless count, however much Trade Gold
+  return min(1e6, max(0, floor(math.log(g * (o.mult - 1) / base + 1) / math.log(o.mult))))
 end
 
 function TCF:OpSpeedMult(prof, i)
@@ -948,19 +960,23 @@ function TCF:GatherClick(prof, i)
   if i > 1 and s.ops[f][i].n < 1 then return false end
   if self:ToolReadyIn(f) > 0 then return false end
   self.toolNext[f] = GetTime() + self:ToolCooldown(f)
-  local gold = self:EarnGold(self:ToolGold(f, i))
+  -- (1.7.13) base: the click's gold before Renown. The extras below are worked out from it, so Renown
+  -- counts once (it counted twice on boosted clicks before: income grew with Renown squared)
+  local base = self:ToolGold(f, i)
+  local gold = self:EarnGold(base)
   local got = 0
   for _ = 1, self:ToolRolls(f) do if random() < TCF.PICK_ORE_CHANCE then got = got + 1 end end
   s.mats[op[2]] = (s.mats[op[2]] or 0) + got
   self:ProfSkillUp(f, TCF.SpotDifficulty(i))
+  local clickGot = got
   -- 1.6 patch secret (TCF:GlitchClick below): a glitched spot pays far too much for a minute
   if self.GlitchClick then
     local g2, m2 = self:GlitchClick(f, i)
     gold, got = gold + g2, got + m2
   end
-  -- (1.7.0) glints, rich spots, Sharp Tools and rare finds (Workshop.lua)
+  -- (1.7.0) glints, rich spots, Sharp Tools and rare finds (Workshop.lua), on the click itself only
   if self.WorkshopClick then
-    local g2, m2 = self:WorkshopClick(f, i, gold, got)
+    local g2, m2 = self:WorkshopClick(f, i, base, clickGot)
     gold, got = gold + g2, got + m2
   end
   self.lastMineOre, self.lastMineMat, self.lastMineGold, self.lastMineFamily = got, op[2], gold, f
@@ -1211,7 +1227,9 @@ function TCF:ProfAdvance(dt, offline)
   if self.MatBagTrim then self:MatBagTrim() end
   -- last is how far this cat has been counted: a fraction of a second ahead of time() while you
   -- play (time() is whole seconds), so a catch-up never counts the same moment twice
-  local now = time()
+  local now = TCF.ProfNow()
+  -- (1.7.13) a clock that went back never moves last back: time already counted is never paid twice
+  if (s.last or 0) > now + 1 then return end
   if offline then s.last = now
   else s.last = min(now + 1, max(now - 1, (s.last or now) + dt)) end
 end
@@ -1224,13 +1242,13 @@ function TCF:ProfCatchUp()
   local db = self.db
   if not db then return end
   S(self)
-  local now = time()
+  local now = TCF.ProfNow()
   for _, cl in ipairs(tradeClasses(self)) do
     if cl ~= db.class then
       local s = S(self, cl)
+      -- (a clock that went back: nothing until it passes the time already counted, 1.7.13)
       local dt = min(TCF.PROF_OFFLINE_CAP, max(0, now - (s.last or now)))
-      if dt > 0 then self:WithTradeClass(cl, self.ProfAdvance, dt, true)
-      elseif (s.last or 0) > now + 1 then s.last = now end   -- the clock went back
+      if dt > 0 then self:WithTradeClass(cl, self.ProfAdvance, dt, true) end
     end
   end
 end
@@ -1240,7 +1258,7 @@ function TCF:ProfessionsTick(login, dt)
   local cur = S(self)
   if login then
     -- offline time for every cat on this character, each from its own last update
-    local now = time()
+    local now = TCF.ProfNow()
     local away = min(TCF.PROF_OFFLINE_CAP, max(0, now - (cur.last or now)))
     if away > 60 then
       local before = cur.gold
@@ -1256,7 +1274,7 @@ function TCF:ProfessionsTick(login, dt)
       self.tradeQuiet = quiet
       if not ok then error(err, 0) end
     end
-    if not cur.last or cur.last > now + 1 then cur.last = now end
+    if not cur.last then cur.last = now end
     self:ProfCatchUp()   -- every other cat, quietly, from its own last update
     self.profCatchT = 0
     -- anything this cat unlocked but was never told about (offline, or while you played another cat)
@@ -1275,7 +1293,8 @@ end
 ---------------------------------------------------------------- renown (prestige)
 function TCF:RenownOnReset()
   local s = S(self)
-  return max(0, floor(math.sqrt(s.lifetime / 1e8)) - s.renown)
+  local life = fin(s.lifetime)
+  return max(0, floor(math.sqrt(life / 1e8)) - s.renown)
 end
 
 -- Sells everything this cat bought with Trade Gold for permanent Renown (for this cat only;
@@ -1307,8 +1326,8 @@ function TCF:PrestigeTrade()
   local coins = min(1000, gain * 3)
   self:AddCoins(coins)
   local cl = TCF.CLASS_BY_KEY and TCF.CLASS_BY_KEY[self.db.class]
-  self:Print(string.format("Your %s sold its business for |cffffd100%d Renown|r (+%d%% profits forever) and %d TapCoins.",
-    cl and (cl.name .. " cat") or "cat", gain, gain * 2, coins), true)
+  self:Print(string.format("Your %s sold its business for |cffffd100%s Renown|r (+%s%% profits forever) and %d TapCoins.",
+    cl and (cl.name .. " cat") or "cat", TCF.BigInt(gain), TCF.BigInt(gain * 2), coins), true)
   self:CheckProfUnlocks()   -- (the old Renown rule can still unlock something)
   self:PlaySound("ach")
   self:MarkDirty(); self:RefreshAll()

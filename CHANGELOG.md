@@ -5,6 +5,11 @@
 **Professions page fixes**
 - A cat whose business numbers had gone wrong (for example after reaching a huge Renown) could get its Professions page stuck showing another cat, with none of the buttons working. Broken numbers are now repaired when the game loads them, big numbers are written safely, and if the page ever hits a problem it keeps working and tells you in chat what went wrong.
 
+**Renown fixes**
+- Clicks by hand boosted by Sharp Tools, a glint or a rich spot counted Renown twice, so a cat's income could snowball to millions of Renown in about a week. Renown now counts once on every click.
+- Moving your computer's clock back and forward again no longer gives your other cats another day of offline work. Professions now count time by the realm's clock.
+- Hiding from a patrol speeds up only the cat that hid, not every cat with the same profession.
+
 **Companion cats**
 - The walking companion is back where it was before 1.7.12, standing beside your cat instead of lower and cut off at the bottom.
 

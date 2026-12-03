@@ -165,7 +165,7 @@ function TCF:WorkshopTick(visible, t)
     if event.kind == "stash" then self:Print("The stash got away this time.")
     elseif event.kind == "patrol" then
       local fam = TCF.FAMILIES[f]
-      buffUntil[f] = t + TCF.HIDE_BUFF
+      buffUntil[f .. ":" .. (self.db.class or "")] = t + TCF.HIDE_BUFF   -- (1.7.13) the cat you played, not every cat of the family
       self:Print(string.format("You stayed hidden. Your %s work twice as fast for a minute.", fam.hirePlural:lower()), true)
       self:PlaySound("click")
     end
@@ -236,6 +236,7 @@ end
 
 -- a successful click by hand (Professions.lua TCF:GatherClick): glint, rich spot, Sharp Tools perk,
 -- and the rare find roll. Adds the extra itself; returns the extra gold and material for the line.
+-- gold: the click's gold BEFORE Renown (1.7.13; EarnGold below adds Renown once)
 function TCF:WorkshopClick(f, i, gold, got)
   if not live(self, f) then return 0, 0 end
   local t = now()
@@ -324,11 +325,16 @@ function TCF:HelperGoodsMult(f, i)
 end
 
 -- speed of a spot: twice as fast for a minute after hiding from a patrol
+local function buffKey(self, f) return f .. ":" .. ((self.tradeClass or (self.db and self.db.class)) or "") end
 function TCF:WorkshopSpeedMult(f, i)
-  if buffUntil[f] and now() < buffUntil[f] then return 2 end
+  local b = buffUntil[buffKey(self, f)]
+  if b and now() < b then return 2 end
   return 1
 end
-function TCF:WorkshopBuffLeft(f) return buffUntil[f] and max(0, buffUntil[f] - now()) or 0 end
+function TCF:WorkshopBuffLeft(f)
+  local b = buffUntil[buffKey(self, f)]
+  return b and max(0, b - now()) or 0
+end
 
 -- (1.7.1) where each profession's rare drops come from, for its Help guide and the guild view
 local function oneIn(p) return p > 0 and ("1 in " .. TCF.Commas(math.floor(1 / p + 0.5))) or "never" end
