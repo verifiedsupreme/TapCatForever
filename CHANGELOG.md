@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.13
+
+**Professions page fixes**
+- A cat whose business numbers had gone wrong (for example after reaching a huge Renown) could get its Professions page stuck showing another cat, with none of the buttons working. Broken numbers are now repaired when the game loads them, big numbers are written safely, and if the page ever hits a problem it keeps working and tells you in chat what went wrong.
+
+**Companion cats**
+- The walking companion is back where it was before 1.7.12, standing beside your cat instead of lower and cut off at the bottom.
+
 ## 1.7.12
 
 **Gear from TapCat, looks from real dungeons**

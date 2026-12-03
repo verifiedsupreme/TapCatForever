@@ -334,10 +334,33 @@ end
 
 -- fills in missing fields of a trade table (older saves) for a cat of this class
 local checked = setmetatable({}, { __mode = "k" })  -- trade tables already repaired this session
+-- (1.7.13) a number a save can hold that the game can't use (NaN, infinity, a fraction where a whole
+-- number belongs) broke the Professions page for good (WoW's string.format %d errors on them)
+local HUGE = 1e300
+local function fin(v, lo)
+  v = tonumber(v)
+  if not v or v ~= v then return lo or 0 end
+  if v > HUGE then return HUGE end
+  if v < (lo or 0) then return lo or 0 end
+  return v
+end
+TCF.FiniteNumber = fin
+local function whole(v) return floor(fin(v)) end
 local function repair(s, class)
-  s.renownEver = max(s.renownEver or 0, s.renown or 0)
-  if checked[s] then return s end
-  s.gold, s.lifetime, s.renown, s.prestiges = s.gold or 0, s.lifetime or 0, s.renown or 0, s.prestiges or 0
+  if checked[s] then
+    -- cheap checks every time (a number can break during play, not only in an old save)
+    local g, l, r = s.gold, s.lifetime, s.renown
+    if g ~= g or g > HUGE or g < 0 then s.gold = fin(g) end
+    if l ~= l or l > HUGE then s.lifetime = fin(l) end
+    if r ~= r or r > HUGE or r < 0 then s.renown = whole(r) end
+    if s.runEarned and (s.runEarned ~= s.runEarned or s.runEarned > HUGE) then s.runEarned = fin(s.runEarned) end
+    s.renownEver = max(s.renownEver or 0, s.renown or 0)
+    return s
+  end
+  s.gold, s.lifetime, s.prestiges = fin(s.gold), fin(s.lifetime), whole(s.prestiges)
+  if s.runEarned ~= nil then s.runEarned = fin(s.runEarned) end
+  s.renown, s.renownEver = whole(s.renown), whole(s.renownEver)
+  s.renownEver = max(s.renownEver, s.renown)
   -- professions whose unlock this cat was told about. A save from 1.5.2 or older was already
   -- told about the ones its Renown unlocked ("You can now learn ..." when it sold the business).
   if type(s.announced) ~= "table" then
@@ -374,7 +397,7 @@ local function repair(s, class)
     for i = 1, #OPS do
       local st = s.ops[k][i]
       if type(st) ~= "table" then s.ops[k][i] = freshOp()
-      else st.n, st.p = st.n or 0, st.p or 0 end
+      else st.n, st.p = whole(st.n), fin(st.p) end
     end
   end
   checked[s] = true
@@ -689,9 +712,17 @@ end
 ---------------------------------------------------------------- numbers
 local SUFFIX = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" }
 function TCF.FormatBig(n)
+  n = tonumber(n) or 0
+  if n ~= n then n = 0 end
   if n < 1000 then return (n == floor(n)) and tostring(floor(n)) or string.format("%.1f", n) end
   local e = min(#SUFFIX - 1, floor(math.log10(n) / 3))
   return string.format("%.2f%s", n / 10 ^ (e * 3), SUFFIX[e + 1])
+end
+-- (1.7.13) a whole number for text: "3,078,897", or "3.08Qa" once it's too big to write out
+function TCF.BigInt(n)
+  n = fin(n)
+  if n < 1e15 then return TCF.Commas(floor(n)) end
+  return TCF.FormatBig(n)
 end
 function TCF.GoldStr(n, size)
   size = size or 12
@@ -702,7 +733,10 @@ end
 -- materials, bandages and crafted gear: Renown already gave you more of those goods)
 function TCF:EarnGold(n, plain)
   local s = S(self)
+  n = tonumber(n) or 0
+  if n ~= n or n < 0 then return 0 end   -- (1.7.13) never NaN or a negative into Trade Gold
   if not plain then n = n * (1 + 0.02 * s.renown) end
+  if n > HUGE then n = HUGE end
   s.gold = s.gold + n
   s.lifetime = s.lifetime + n
   if s.runEarned == nil then s.runEarned = s.lifetime - n end
@@ -717,6 +751,8 @@ function TCF:EarnGold(n, plain)
 end
 function TCF:SpendGold(n)
   local s = S(self)
+  n = tonumber(n)
+  if not n or n ~= n or n < 0 or n == math.huge then return false end   -- (1.7.13) a broken price buys nothing
   if s.gold < n then return false end
   s.gold = s.gold - n
   return true

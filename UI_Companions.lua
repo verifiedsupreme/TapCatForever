@@ -27,13 +27,29 @@ local SCENE_W, SCENE_H = VIS * 9, VIS * 5    -- the scene, centred on the ground
 local MAX_LEN = VIS * 3.2                    -- a very long model is drawn smaller to stay this long at most
 local HALF_GUESS = VIS * 1.35                -- half its side-on length until the model is measured
 -- the PlayerModel fallback: ROOM times taller than the cat, the camera ROOM times further back (set
--- again once the model has loaded), wide enough for a long cat side-on. (1.7.12) 1.6 wasn't enough: some
--- of WoW: Forever's models draw bigger than their size says and were cut off at the top and sides, so
--- there's far more room now. The cat looks the same size; the frame's edges are just further away.
-local ROOM = 3.5
+-- again once the model has loaded), wide enough for a long cat side-on. (1.7.13) Back to 1.6 after
+-- 1.7.12's 3.5 put the cat lower and cut it at the bottom; TCF:CompanionRoom(r) tries others live.
+local ROOM = 1.6
 local MODEL_H = floor(VIS * ROOM + 0.5)
-local MODEL_W = floor(VIS * 8 + 0.5)
+local MODEL_W = floor(VIS * 3.4 + 0.5)
 local BASE_Y = FEET - (MODEL_H - VIS) / 2    -- the model frame's bottom: the cat in it stands at FEET
+-- (1.7.13) try another room around the walking companion without a reload:
+--   /run TapCatForever:CompanionRoom(2)          height and camera distance (1.6 by default)
+--   /run TapCatForever:CompanionRoom(2, 5, -4)   also the width (times its height) and a nudge up or down
+function TCF:CompanionRoom(room, width, nudge)
+  room = tonumber(room) or 1.6
+  local w = TCF.companionWalker
+  local m = w and w.model
+  if not m then self:Print("No walking companion right now.", true); return end
+  MODEL_H = floor(VIS * room + 0.5)
+  MODEL_W = floor(VIS * (tonumber(width) or 3.4) + 0.5)
+  BASE_Y = FEET - (MODEL_H - VIS) / 2 + (tonumber(nudge) or 0)
+  m:SetSize(MODEL_W, MODEL_H)
+  m.camScale = room
+  pcall(m.SetCamDistanceScale, m, room)
+  if w.comp and TCF.CompanionSetModel then TCF.CompanionSetModel(m, w.comp) end
+  self:Print(string.format("Companion room %.2f, width %.1f, nudge %d.", room, tonumber(width) or 3.4, tonumber(nudge) or 0), true)
+end
 TCF.COMPANION_SPAN, TCF.COMPANION_VIS, TCF.COMPANION_ROOM = SPAN, VIS, ROOM
 TCF.COMPANION_GEOM = { feet = FEET, inset = INSET, gap = GAP, miniInset = MINI_INSET, sceneW = SCENE_W, sceneH = SCENE_H,
   maxLen = MAX_LEN, modelW = MODEL_W, modelH = MODEL_H, baseY = BASE_Y }
@@ -533,6 +549,7 @@ local function createWalker()
   f:SetSize(SPAN + 2 * HALF_GUESS + GAP, VIS)
   f.x = SPAN / 2
   walker = f
+  TCF.companionWalker = f
   -- (1.7.11) the game's own model frame, which sizes every cat the same way; the 3D scene fit (1.7.6) got
   -- WoW: Forever's model scales wrong (small cats huge, sabers small). TCF.COMPANION_WALKER_SCENE turns it back on.
   local M = MF()

@@ -71,6 +71,19 @@ TCF.UI.AddTeachLine = addTeachLine
 -- (Art/v/k_wpn_fishpole_f, main hand, resting paw lifted by 44 units)
 local POLE_TIP_X, POLE_TIP_Y, PAW_LIFT = 470, 108, 44
 
+-- (1.7.13) an error while drawing must never freeze the page (and with it every button): it is caught,
+-- reported once in chat so it can be fixed, and the rest of the window keeps working
+function TCF.UI.GuardedRefresh(draw)
+  local reported = false
+  return function(...)
+    local ok, err = pcall(draw, ...)
+    if not ok and not reported then
+      reported = true
+      TCF:Print("The Professions page hit a problem: " .. tostring(err) .. ". Please send this line to the developer (/tcf feedback).", true)
+    end
+  end
+end
+
 TCF.UI.Builders.professions = function(page, win)
   local U = TCF.UI
   local Text, Button, Tip, Panel = U.Text, U.Button, U.Tip, U.Panel
@@ -104,7 +117,7 @@ TCF.UI.Builders.professions = function(page, win)
         if done then tt:AddLine("Learned", 1, 1, 1)
         else
           tt:AddLine(string.format("Opens when this cat has earned %s Trade Gold since its last sale.", TCF.GoldStr(need)), 1, 1, 1, true)
-          tt:AddLine(string.format("This run: %s (%d%%)", TCF.GoldStr(have), min(99, floor(100 * have / need))), 0.8, 0.8, 0.8)
+          tt:AddLine(string.format("This run: %s (%s%%)", TCF.GoldStr(have), TCF.BigInt(min(99, floor(100 * have / need)))), 0.8, 0.8, 0.8)
         end
       end
       tt:AddLine(PER_CLASS, 0.7, 0.7, 0.7, true)
@@ -121,7 +134,7 @@ TCF.UI.Builders.professions = function(page, win)
   Tip(goldHover, function(tt)
     local s = TCF:ProfState()
     tt:AddLine(string.format("Your %s cat's Trade Gold", className()), 1, 0.82, 0)
-    tt:AddLine(string.format("%s Trade Gold, Renown %d (+%d%% Trade Gold and goods).", TCF.GoldStr(s.gold), s.renown, s.renown * 2), 1, 1, 1, true)
+    tt:AddLine(string.format("%s Trade Gold, Renown %s (+%s%% Trade Gold and goods).", TCF.GoldStr(s.gold), TCF.BigInt(s.renown), TCF.BigInt(s.renown * 2)), 1, 1, 1, true)
     tt:AddLine(string.format("Trade Gold earned since your last sale: %s. Professions open as this grows (and close again when you sell).", TCF.GoldStr(s.runEarned or s.lifetime)), 1, 1, 1, true)
     tt:AddLine(PER_CLASS .. " Your other cats' helpers keep working while you play this one, and what they earn stays with them.", 0.7, 0.7, 0.7, true)
   end)
@@ -1599,13 +1612,13 @@ TCF.UI.Builders.professions = function(page, win)
     renInfo:SetText(string.format(
       "%s Your %s cat's business:\n\n" ..
       "|cffffd100Renown|r is permanent: each point adds 2%% to this cat's Trade Gold and to the goods its spots gather.\n\n" ..
-      "Renown now: |cffffffff%d|r, so you earn |cffffffff+%d%%|r.\n" ..
-      "Sell now: |cff20ff20+%d Renown|r (and %d TapCoins), and you'd earn |cff20ff20+%d%%|r: |cff20ff20%d%% more money|r than today.\n" ..
+      "Renown now: |cffffffff%s|r, so you earn |cffffffff+%s%%|r.\n" ..
+      "Sell now: |cff20ff20+%s Renown|r (and %s TapCoins), and you'd earn |cff20ff20+%s%%|r: |cff20ff20%s%% more money|r than today.\n" ..
       "Trade Gold earned since your last sale: |cffffffff%s|r\n\n" ..
       "Professions open as this run's Trade Gold grows: %s. Selling closes them again until you earn it back, which goes faster with more Renown.\n\n" ..
       "Selling resets this cat's Trade Gold, %s, %s, gathering skill, garden plots, %s, helpers and upgrades. " ..
       "You keep crafting skills, recipes, materials, crafted gear, potions, bandages, dishes, perks and guild ranks.",
-      PER_CLASS, className(), s.renown, nowPct, gain, min(1000, gain * 3), afterPct, more, TCF.GoldStr(s.runEarned or s.lifetime, 12), table.concat(unlocks, ", "),
+      PER_CLASS, className(), TCF.BigInt(s.renown), TCF.BigInt(nowPct), TCF.BigInt(gain), TCF.BigInt(min(1000, gain * 3)), TCF.BigInt(afterPct), TCF.BigInt(more), TCF.GoldStr(s.runEarned or s.lifetime, 12), table.concat(unlocks, ", "),
       FT().spotsTitle:lower(), FT().toolNoun:lower(), FT().hirePlural:lower()))
     renBtn:SetEnabled(gain >= 5)
   end
@@ -1626,19 +1639,19 @@ TCF.UI.Builders.professions = function(page, win)
       tt:AddLine(string.format("%s (rank %d of %d)", p.name, rank, #p.costs), 1, 0.82, 0)
       tt:AddLine(p.text, 1, 1, 1, true)
       local cost = p.costs[rank + 1]
-      if cost then tt:AddLine(string.format("Next rank: %d Renown points (you have %d).", cost, TCF:RenownPoints()), 0.4, 1, 0.4) end
+      if cost then tt:AddLine(string.format("Next rank: %s Renown points (you have %s).", TCF.BigInt(cost), TCF.BigInt(TCF:RenownPoints())), 0.4, 1, 0.4) end
       tt:AddLine("Perks stay when you sell the business.", 0.7, 0.7, 0.7, true)
     end)
     b.perk = p
     perkBtns[k] = b
   end
   local function refreshPerks()
-    perkHead:SetText(string.format("Renown shop  |cffffffff%d points|r  |cff999999(each sale gives points too; perks stay forever)|r", TCF:RenownPoints()))
+    perkHead:SetText(string.format("Renown shop  |cffffffff%s points|r  |cff999999(each sale gives points too; perks stay forever)|r", TCF.BigInt(TCF:RenownPoints())))
     for _, b in ipairs(perkBtns) do
       local p = b.perk
       local rank = TCF:RenownPerk(p.key)
       local cost = p.costs[rank + 1]
-      if cost then b:SetText(string.format("%s %d/%d  |cffffd100%d|r", p.name, rank, #p.costs, cost)); b:SetEnabled(TCF:RenownPoints() >= cost)
+      if cost then b:SetText(string.format("%s %d/%d  |cffffd100%s|r", p.name, rank, #p.costs, TCF.BigInt(cost))); b:SetEnabled(TCF:RenownPoints() >= cost)
       else b:SetText(string.format("|cff20ff20%s %d/%d|r", p.name, rank, #p.costs)); b:SetEnabled(false) end
       fitText(b)
     end
@@ -2050,7 +2063,7 @@ TCF.UI.Builders.professions = function(page, win)
     local skill = TCF:ProfSkill(skillKey)
     skillBar:SetMinMaxValues(0, 300); skillBar:SetValue(skill); skillBar.text:SetText(skillName .. " " .. skill .. " / 300")
     goldText:SetText(TCF.GoldStr(s.gold, 16))
-    renownText:SetText(string.format("%s: Renown %d (+%d%%)", className(), s.renown, s.renown * 2))
+    renownText:SetText(string.format("%s: Renown %s (+%s%%)", className(), TCF.BigInt(s.renown), TCF.BigInt(s.renown * 2)))
     buyMode:SetText(s.buy == "max" and "Buy Max" or ("Buy x" .. s.buy))
     vis(buyMode, fam and view == "main" and unlocked)
     vbtns[1]:SetText(fam and fam.spotsTitle or MAIN[prof][3])
@@ -2092,5 +2105,5 @@ TCF.UI.Builders.professions = function(page, win)
     elseif target == guildView then refreshGuild()
     else MAIN[prof][2]() end
   end
-  return refresh
+  return TCF.UI.GuardedRefresh(refresh)
 end
