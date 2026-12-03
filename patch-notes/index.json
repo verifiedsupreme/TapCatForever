@@ -1,8 +1,15 @@
 {
-  "latest": "1.7.12",
+  "latest": "1.7.13",
   "message_break": "<!-- message break -->",
   "image_line": "<!-- image: <file> -->",
   "versions": [
+    {
+      "version": "1.7.13",
+      "file": "1.7.13.md",
+      "headline": "Renown fixes: boosted clicks no longer count Renown twice, the Professions page can't get stuck, and changing your computer's clock no longer pays out.",
+      "messages": 1,
+      "images": []
+    },
     {
       "version": "1.7.12",
       "file": "1.7.12.md",

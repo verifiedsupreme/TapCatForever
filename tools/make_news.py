@@ -12,6 +12,7 @@ import os, re
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
 HIGHLIGHTS = {
+    "1.7.13": "Renown fixes: boosted clicks no longer count Renown twice, the Professions page can't get stuck, and changing your computer's clock no longer pays out.",
     "1.7.12": "Real dungeons now give looks: finish one in WoW for its whole cosmetic set and companion. Gear comes from Adventure, and the Casino has lucky odds.",
     "1.7.11": "Join the TapCat Discord: find the link at the top of Settings, and claim 3 Heroic Caches as a thank you for joining.",
     "1.7.9": "A sixth one of a kind Legendary: Iverson's Legendary Mullet, a big pink mullet for cloth wearers, with hearts and party confetti.",
