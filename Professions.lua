@@ -355,6 +355,33 @@ local function fin(v, lo)
 end
 TCF.FiniteNumber = fin
 local function whole(v) return floor(fin(v)) end
+
+-- (1.7.13) One time per cat: before 1.7.13 a click boosted by Sharp Tools, a glint or a rich spot counted
+-- Renown twice, and a cat could reach millions of Renown in a week. Any cat above TCF.RENOWN_FIX_CAP
+-- (more than an honest player can have yet) is brought down to it, with its Trade Gold earned, Trade
+-- Gold and Renown points lowered to match, so selling doesn't hand the Renown straight back. Below the
+-- cap nothing changes, and Renown grows normally past it afterwards.
+TCF.RENOWN_FIX_CAP = 25000
+TCF.renownFixNotes = TCF.renownFixNotes or {}
+local function renownFix(s, class)
+  if s.renownFix1713 then return end
+  s.renownFix1713 = true
+  local cap = TCF.RENOWN_FIX_CAP
+  if (tonumber(s.renown) or 0) <= cap then return end
+  local was = s.renown
+  local life = cap * cap * 1e8   -- the Trade Gold earned that gives exactly this Renown
+  s.renown, s.renownEver = cap, cap
+  s.lifetime = min(fin(s.lifetime), life)
+  if s.runEarned then s.runEarned = min(fin(s.runEarned), life) end
+  s.gold = min(fin(s.gold), life)
+  if s.lifetimeMerged then s.lifetimeMerged = min(fin(s.lifetimeMerged), life) end
+  if type(s.depth) == "table" and s.depth.rp then s.depth.rp = min(fin(s.depth.rp), cap) end
+  s.renownFixedFrom = was
+  local cl = TCF.CLASS_BY_KEY and TCF.CLASS_BY_KEY[class]
+  TCF.renownFixNotes[#TCF.renownFixNotes + 1] = string.format(
+    "Your %s's Renown was %s because of a bug that counted Renown twice on boosted clicks. It's now %s, the most anyone could have yet, and everything else it has stays.",
+    cl and (cl.name .. " cat") or "cat", TCF.BigInt and TCF.BigInt(was) or tostring(was), TCF.Commas(cap))
+end
 local function repair(s, class)
   if checked[s] then
     -- cheap checks every time (a number can break during play, not only in an old save)
@@ -370,6 +397,7 @@ local function repair(s, class)
   if s.runEarned ~= nil then s.runEarned = fin(s.runEarned) end
   s.renown, s.renownEver = whole(s.renown), whole(s.renownEver)
   s.renownEver = max(s.renownEver, s.renown)
+  renownFix(s, class)
   -- professions whose unlock this cat was told about. A save from 1.5.2 or older was already
   -- told about the ones its Renown unlocked ("You can now learn ..." when it sold the business).
   if type(s.announced) ~= "table" then
@@ -1276,6 +1304,14 @@ function TCF:ProfessionsTick(login, dt)
     end
     if not cur.last then cur.last = now end
     self:ProfCatchUp()   -- every other cat, quietly, from its own last update
+    -- (1.7.13) the one-time Renown correction: every cat is checked, and told about once in chat
+    for _, cl in ipairs(tradeClasses(self)) do S(self, cl) end
+    if #TCF.renownFixNotes > 0 then
+      local notes = TCF.renownFixNotes
+      TCF.renownFixNotes = {}
+      local function tell() for _, n in ipairs(notes) do self:Print(n, true) end end
+      if C_Timer and C_Timer.After then C_Timer.After(8, tell) else tell() end
+    end
     self.profCatchT = 0
     -- anything this cat unlocked but was never told about (offline, or while you played another cat)
     self:CheckProfUnlocks()
