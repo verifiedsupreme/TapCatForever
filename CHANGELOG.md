@@ -11,9 +11,6 @@
 - Hiding from a patrol speeds up only the cat that hid, not every cat with the same profession.
 - A one-time correction: any cat above 25,000 Renown, which only this bug could reach, is brought down to 25,000, with its Trade Gold to match. Everyone else is untouched, and Renown grows normally past 25,000 from here on. You'll see a chat line if one of your cats was corrected.
 
-**Companion cats**
-- The walking companion is back where it was before 1.7.12, standing beside your cat instead of lower and cut off at the bottom.
-
 ## 1.7.12
 
 **Gear from TapCat, looks from real dungeons**
