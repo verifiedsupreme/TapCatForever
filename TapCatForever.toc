@@ -76,6 +76,7 @@ Dyes.lua
 Companions.lua
 HallOfRenown.lua
 HallOfRenownArt.lua
+CompanionTreats.lua
 Purr.lua
 Quests.lua
 TradeQuests.lua
@@ -98,6 +99,7 @@ LootToast.lua
 Party.lua
 PartyExpeditions.lua
 UI_Companions.lua
+UI_CompanionTreats.lua
 TestTools.lua
 DevView.lua
 Leaderboard.lua
