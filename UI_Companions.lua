@@ -730,6 +730,9 @@ function TCF:CreateCompanionWindow()
         elseif c.seals then   -- (1.7.17) the Weekly Commissions board's Seal shop
           cell.info:SetText(string.format("|cffffd100%d Commission Seals|r", c.seals))
           cell.btn:SetText("Seal shop"); cell.btn:Disable()
+        elseif c.guild then   -- (1.7.17) a guild's companion (GuildMarks.lua)
+          cell.info:SetText("|cffffd100" .. ((TCF.GUILDS[c.guild] or {}).name or "Guild") .. "|r")
+          cell.btn:SetText("Guild Quartermaster"); cell.btn:Disable()
         else
           local _, t = TCF.CompanionTier(c)
           local real = t and not t.raid
@@ -831,6 +834,8 @@ function TCF:RefreshCompendiumCompanions(f, ctx)
         c.info:SetText(string.format("|cffffa040%s TapCoins|r", TCF.Commas(comp.price)))
       elseif comp.seals then
         c.info:SetText(string.format("|cffffd100%d Commission Seals|r", comp.seals))
+      elseif comp.guild then
+        c.info:SetText("|cffffd100" .. ((TCF.GUILDS[comp.guild] or {}).name or "Guild") .. " Quartermaster|r")
       else
         local _, t = TCF.CompanionTier(comp)
         c.info:SetText("|cffffd100" .. ((t and not t.raid) and "Finish " or "Clear ") .. (t and t.name or "a dungeon") .. (t and not t.raid and " in WoW" or "") .. "|r")

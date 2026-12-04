@@ -340,6 +340,8 @@ function TCF:HowToGet(it)
     for _, line in ipairs(self:CosmeticSetLines(it)) do add(line) end
   elseif src == "purr" and self.PurrUnlockLine then
     add(self:PurrUnlockLine(it))
+  elseif src == "guild" and self.GuildSourceLines then   -- (1.7.17) GuildMarks.lua
+    for _, line in ipairs(self:GuildSourceLines(it)) do add(line) end
   elseif src == "retired" then
     add("No longer available. Players who have it keep it.")
   end

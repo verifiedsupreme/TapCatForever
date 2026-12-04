@@ -83,6 +83,10 @@ local C = {
   { "onyx",        "Onyx War Saber",          14330,       0, 5, "ony",    "Black armor and violet eyes, from Onyxia's lair." },
   { "chromatic",   "Chromatic War Saber",     14333,       0, 5, "bwl",    "Purple armor from Blackwing Lair." },
   { "bigglesworth","Mr. Bigglesworth",        9989,        0, 5, "naxx",   "Kel'Thuzad's beloved cat." },
+  -- (1.7.17) bought with Guild Marks from a crafting guild's quartermaster at Grand Master (GuildMarks.lua)
+  { "forgecoat",   "Forgecoat Prowler",       145260,      0, 5, nil, "A red-coated prowler of the Thorium Brotherhood's forges.", "blacksmithing" },
+  { "moonweave",   "Moonweave Prowler",       145261,      0, 5, nil, "Pale as moonlit silk, from The Silken Thread.", "tailoring" },
+  { "lodgestalker","Lodge Stalker",           8571,        0, 5, nil, "The Hide and Hunt Lodge's own tracker.", "leatherworking" },
 }
 -- companions that are gone, and what they cost: 1.7.4's that WoW: Forever can't show and the White Kitten
 -- (it looks like Mr. Bigglesworth), gone in 1.7.5; the Flamecat, gone in 1.7.6. An owned one is taken
@@ -99,7 +103,7 @@ TCF.COMPANION_REFUNDS = {
 
 TCF.COMPANIONS, TCF.COMPANION_BY_KEY = {}, {}
 for i, c in ipairs(C) do
-  local e = { key = c[1], name = c[2], display = c[3], price = c[4], rarity = c[5], tier = c[6], desc = c[7], index = i }
+  local e = { key = c[1], name = c[2], display = c[3], price = c[4], rarity = c[5], tier = c[6], desc = c[7], index = i, guild = c[8] }
   TCF.COMPANIONS[i] = e
   TCF.COMPANION_BY_KEY[e.key] = e
 end
@@ -161,6 +165,16 @@ function TCF:CompanionState()
   return s
 end
 
+-- (1.7.17) how a guild's companion is had: from its quartermaster at Grand Master (GuildMarks.lua)
+function TCF.CompanionGuildText(c)
+  local g = TCF.GUILDS and TCF.GUILDS[c.guild]
+  local p = TCF.QM_PRICES
+  -- "The Silken Thread Quartermaster", "The Thorium Brotherhood Quartermaster": one article, at the start
+  local who = g and (g.name:gsub("^The ", "")) or "guild's"
+  return string.format("The %s Quartermaster sells it to Grand Masters%s.", who,
+    p and string.format(" for %s Guild Marks and %s TapCoins", TCF.Commas(p.companion), TCF.Commas(p.companionCoins)) or "")
+end
+
 function TCF:CompanionOwned(key) return self:CompanionState().owned[key] and true or false end
 function TCF:CompanionMissing(key) return TCF.companionMissing and TCF.companionMissing[key] and true or false end
 
@@ -195,6 +209,7 @@ function TCF:CompanionBuyProblem(key)
   -- (1.7.17) bought with Commission Seals on the Weekly Commissions board (Commissions.lua)
   if c.seals then return string.format("Bought with %d Commission Seals on the Weekly Commissions board (Quests tab).", c.seals) end
   if c.price <= 0 then
+    if c.guild then return TCF.CompanionGuildText(c) end
     local _, t = TCF.CompanionTier(c)
     if t and not t.raid then return string.format("Earned by finishing %s in WoW with TapCatForever on.", t.name) end
     return string.format("Earned by clearing %s in Adventure.", t and t.name or "a raid")
@@ -311,6 +326,8 @@ function TCF:CompanionTooltip(tt, c)
     tt:AddLine(string.format("%s TapCoins", TCF.Commas(c.price)), 1, 0.65, 0.2)
   elseif c.seals then
     tt:AddLine(string.format("%d Commission Seals. Finish Weekly Commissions (Quests tab) to earn Seals.", c.seals), 1, 0.82, 0, true)
+  elseif c.guild then
+    tt:AddLine(TCF.CompanionGuildText(c), 1, 0.82, 0, true)
   else
     local _, t = TCF.CompanionTier(c)
     if t and not t.raid then
