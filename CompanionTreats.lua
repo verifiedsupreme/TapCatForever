@@ -493,9 +493,9 @@ local function fondAll(self, f)
 end
 if TCF.RegisterTestBoost then
   local R = TCF.RegisterTestBoost
-  R("Companion Treats", "ctfondmax", "Fondness max (owned)", function(self) return fondAll(self, TCF.FONDNESS_MAX) end, { all = true })
+  R("Companion Treats", "ctfondmax", "Fondness max", function(self) return fondAll(self, TCF.FONDNESS_MAX) end, { all = true })
   -- presents open at 8 hearts, with room left to feed treats to the last heart
-  R("Companion Treats", "ctfond8", "Fondness 8 hearts (owned)", function(self) return fondAll(self, TCF.FONDNESS_HEARTS[8]) end)
+  R("Companion Treats", "ctfond8", "Fondness 8 hearts", function(self) return fondAll(self, TCF.FONDNESS_HEARTS[8]) end)
   R("Companion Treats", "cttreats", "+20 of every treat", function(self)
     local mats = self:ProfState().mats
     for _, t in ipairs(TCF.TREATS) do mats[t.key] = (mats[t.key] or 0) + 20 end
@@ -505,8 +505,8 @@ if TCF.RegisterTestBoost then
     local mats = self:ProfState().mats
     mats.p_catnip = (mats.p_catnip or 0) + 5
   end, { all = true })
-  R("Companion Treats", "ctgifts", "Presents: reset today's", function(self) giftsReset(self) end, { all = true })
-  R("Companion Treats", "ctbeds", "Every companion bed", function(self)
+  R("Companion Treats", "ctgifts", "Presents again", function(self) giftsReset(self) end, { all = true })
+  R("Companion Treats", "ctbeds", "Companion beds", function(self)
     local st = FS(self)
     for _, b in ipairs(TCF.COMPANION_BEDS) do st.beds[b.key] = st.beds[b.key] or time() end
     st.bed = st.bed or TCF.COMPANION_BEDS[1].key

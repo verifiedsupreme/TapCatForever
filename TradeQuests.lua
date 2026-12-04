@@ -97,7 +97,7 @@ if TCF.RegisterTestBoost then
   local R = TCF.RegisterTestBoost
   -- today's daily quests become trade quests (up to three your cats can do), and this week's weekly
   -- quest becomes Master Artisan, so each one can be tried straight away
-  R("Trade Quests", "tqboard", "Trade quests on the board", function(self)
+  R("Trade Quests", "tqboard", "Trade quests up", function(self)
     if not self.EnsureQuests then return false end
     self:EnsureQuests()
     local q = self.db.quests
@@ -113,7 +113,7 @@ if TCF.RegisterTestBoost then
     return true
   end)
   -- every open trade quest (daily and weekly) is done and ready to claim
-  R("Trade Quests", "tqdone", "Finish trade quests", function(self)
+  R("Trade Quests", "tqdone", "Trade quests done", function(self)
     if not self.EnsureQuests then return false end
     self:EnsureQuests()
     local q, n = self.db.quests, 0

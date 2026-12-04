@@ -214,6 +214,24 @@ def check_features(seed, load_addon):
       T.Print = realPrint
       for _, m in ipairs(printed) do ck(not m:find("failed", 1, true), m) end
 
+      -- a day or week reset that breaks says so, and the rest still run
+      printed = {}
+      T.Print = function(self, m, ...) printed[#printed + 1] = tostring(m); return realPrint(self, m, ...) end
+      local days, weeks = 0, 0
+      for _ in pairs(T.TEST_DAY_RESETS) do days = days + 1 end
+      for _ in pairs(T.TEST_WEEK_RESETS) do weeks = weeks + 1 end
+      T.RegisterTestDayReset("zzbroken", function() error("broken day") end)
+      T.RegisterTestWeekReset("zzbroken", function() error("broken week") end)
+      ck(T:TestNewDay() == days and T:TestNewWeek() == weeks, "a broken reset doesn't stop the others")
+      T.TEST_DAY_RESETS.zzbroken = nil; T.TEST_WEEK_RESETS.zzbroken = nil
+      T.Print = realPrint
+      local saidDay, saidWeek = false, false
+      for _, m in ipairs(printed) do
+        if m:find("day reset zzbroken failed", 1, true) then saidDay = true end
+        if m:find("week reset zzbroken failed", 1, true) then saidWeek = true end
+      end
+      ck(saidDay and saidWeek, "a broken day or week reset prints that it failed")
+
       -- the window lists every group as it scrolls, and says where the list is
       ck(T:ToggleTestBoosts(), "opens")
       local f = T.testBoosts

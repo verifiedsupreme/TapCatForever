@@ -491,12 +491,12 @@ end
 ---------------------------------------------------------------- test boosts (TestTools.lua, test mode only)
 if TCF.RegisterTestBoost then
   local R = TCF.RegisterTestBoost
-  R("Guild Marks", "gmmarks", "+10,000 marks every guild", function(self)
+  R("Guild Marks", "gmmarks", "+10k marks each", function(self)
     for _, craft in ipairs(TCF.GUILD_ORDER) do self:AddGuildMarks(craft, 10000) end
   end, { all = true })
   -- this cat is Grand Master in every guild, with the marks (and TapCoins) for every good each
   -- quartermaster sells that it doesn't have yet
-  R("Guild Marks", "gmafford", "Every good affordable", function(self)
+  R("Guild Marks", "gmafford", "Goods affordable", function(self)
     local d = TCF.DepthState(self)
     local top = TCF.GUILD_RANKS[#TCF.GUILD_RANKS].rep
     local coins = 0

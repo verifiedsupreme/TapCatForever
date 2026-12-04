@@ -388,13 +388,13 @@ function TCF:TestBoostAll(group)
   return n
 end
 
--- daily limits start over, as if a new day had begun
+-- daily limits start over, as if a new day had begun: one reset fails, the rest still run
 function TCF:TestNewDay()
   if not self:TestModeOn() then return 0 end
   local n = 0
-  for _, fn in pairs(TCF.TEST_DAY_RESETS) do
-    local ok = pcall(fn, self)
-    if ok then n = n + 1 end
+  for key, fn in pairs(TCF.TEST_DAY_RESETS) do
+    local ok, err = pcall(fn, self)
+    if ok then n = n + 1 else self:Print("Test: day reset " .. tostring(key) .. " failed: " .. tostring(err), true) end
   end
   self:Print("Test: a new day. Daily limits start over.", true)
   self:MarkDirty(); self:RefreshAll()
@@ -424,8 +424,8 @@ end
 ---------------------------------------------------------------- boosts for the systems already here
 local R = TCF.RegisterTestBoost
 
-R("Time", "newday", "New day (daily limits)", function(self) self:TestNewDay() end)
-R("Time", "newweek", "New week (weekly limits)", function(self) self:TestNewWeek() end)
+R("Time", "newday", "New day", function(self) self:TestNewDay() end)
+R("Time", "newweek", "New week", function(self) self:TestNewWeek() end)
 R("Time", "hour1", "Skip 1 hour", function(self) return self:TestSkipHours(1) end)
 R("Time", "hour8", "Skip 8 hours", function(self) return self:TestSkipHours(8) end)
 R("Time", "hour24", "Skip 24 hours", function(self) return self:TestSkipHours(24) end)
@@ -445,7 +445,7 @@ R("Professions", "gold1t", "+1T Trade Gold", function(self)
 end, { all = true })
 R("Professions", "profsopen", "Unlock professions", function(self) self:TestCheat("renown") end, { all = true })
 R("Professions", "skills300", "Skills to 300", function(self) return self:TestSet("skillmax") end, { all = true })
-R("Professions", "mats1k", "+1,000 every material", function(self)
+R("Professions", "mats1k", "+1k every material", function(self)
   local s = self:ProfState()
   for key in pairs(TCF.MAT_BY_KEY or {}) do s.mats[key] = (s.mats[key] or 0) + 1000 end
 end, { all = true })
@@ -482,6 +482,22 @@ end)
 ---------------------------------------------------------------- the Boosts window
 -- one line per group heading, then its buttons four to a row; the wheel scrolls
 local LINES, BW_COLS = 13, 4
+-- a label wider than its button switches to the small font (measured in the normal font each time)
+local function fitLabel(btn)
+  if not (btn.GetFontString and btn.SetNormalFontObject) then return end
+  if btn.fitSmall then
+    btn:SetNormalFontObject("GameFontNormal"); btn:SetHighlightFontObject("GameFontHighlight")
+    btn.fitSmall = nil
+  end
+  local fs = btn:GetFontString()
+  local w = fs and fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()
+  if type(w) ~= "number" then w = fs and fs.GetStringWidth and fs:GetStringWidth() end
+  local room = btn.GetWidth and btn:GetWidth()
+  if type(w) == "number" and type(room) == "number" and room > 0 and w > room - 14 then
+    btn:SetNormalFontObject("GameFontNormalSmall"); btn:SetHighlightFontObject("GameFontHighlightSmall")
+    btn.fitSmall = true
+  end
+end
 function TCF:CreateTestBoosts()
   local U = TCF.UI
   local Text, Button = U.Text, U.Button
@@ -558,6 +574,7 @@ function TCF:CreateTestBoosts()
         local btn, b = self.btns[i][c], l and l.row and l.row[c]
         btn.key = b and b.key or nil
         btn:SetText(b and b.label or "")
+        fitLabel(btn)
         btn:SetShown(b and true or false)
       end
     end

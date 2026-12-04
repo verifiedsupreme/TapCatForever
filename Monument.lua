@@ -348,7 +348,7 @@ if TCF.RegisterTestBoost then
   local R = TCF.RegisterTestBoost
   R("Monument", "montier", "Monument +1 tier", function(self) return testTiers(self, 1) end, { all = true })
   R("Monument", "montier5", "Monument +5 tiers", function(self) return testTiers(self, 5) end)
-  R("Monument", "montier10", "Monument to tier 10", function(self)
+  R("Monument", "montier10", "Monument tier 10", function(self)
     local t = self:MonumentTier()
     if t >= 10 then return false end
     return testTiers(self, 10 - t)

@@ -451,7 +451,7 @@ end
 ---------------------------------------------------------------- test boosts (TestTools.lua, test mode only)
 if TCF.RegisterTestBoost then
   local R = TCF.RegisterTestBoost
-  R("Hall of Renown", "hallrp", "+10,000 Renown points", function(self)
+  R("Hall of Renown", "hallrp", "+10k Renown points", function(self)
     local d = D(self); d.rp = (d.rp or 0) + 10000
   end, { all = true })
   -- every Renown shop perk at its top rank, so the Legacy perks open
@@ -460,7 +460,7 @@ if TCF.RegisterTestBoost then
     for _, p in ipairs(TCF.RENOWN_PERKS or {}) do d.perks[p.key] = #p.costs end
   end, { all = true })
   -- this cat's highest Renown ever reaches the last milestone: titles, the skin and the companion
-  R("Hall of Renown", "hallmiles", "Every Renown milestone", function(self)
+  R("Hall of Renown", "hallmiles", "Every milestone", function(self)
     local s = S(self)
     local top = TCF.HALL_MILESTONES[#TCF.HALL_MILESTONES].goal
     s.renownEver = max(tonumber(s.renownEver) or 0, top)
@@ -476,7 +476,7 @@ if TCF.RegisterTestBoost then
     h.tool = true
     self:HallToolRefresh()
   end, { all = true })
-  R("Hall of Renown", "halllegacy", "Legacy perks +5 ranks", function(self)
+  R("Hall of Renown", "halllegacy", "Legacy perks +5", function(self)
     local h = hall(self)
     for _, p in ipairs(TCF.HALL_LEGACY) do
       local r = self:HallLegacyRank(p.key) + 5

@@ -625,8 +625,8 @@ TCF.COMMISSION_TEST_BOOSTS = {
       self:CommissionState().week = nil
       return #(self:CommissionBoard()) > 0
     end },
-  { "commparts", "Commission parts in", function(self) return partsIn(self) > 0 end },
-  { "commprov", "Commission provisions in", function(self) return provIn(self) > 0 end },
+  { "commparts", "Parts in", function(self) return partsIn(self) > 0 end },
+  { "commprov", "Provisions in", function(self) return provIn(self) > 0 end },
   -- every part and crate in, then every commission on the board claimed (TapCoins, chests and Seals)
   { "commclaim", "Complete the board", function(self)
       partsIn(self); provIn(self)
@@ -637,7 +637,7 @@ TCF.COMMISSION_TEST_BOOSTS = {
       return n > 0
     end },
   -- enough Seals for everything in the Seal shop not bought yet
-  { "commshop", "Seal shop affordable", function(self)
+  { "commshop", "Seals for the shop", function(self)
       local st, need = self:CommissionState(), 0
       for _, e in ipairs(TCF.COMMISSION_SHOP) do
         if not self:CommissionShopOwned(e.key) then need = need + e.seals end

@@ -448,7 +448,7 @@ if TCF.RegisterTestBoost then
     for _, p in ipairs(TCF.SATCHEL_POCKETS) do acc[p.key] = true end
   end, { all = true })
   -- 20 of every dish, potion and supply in this cat's bag, and the best of each packed
-  R("Satchel", "satstock", "+20 dishes, potions, supplies", function(self)
+  R("Satchel", "satstock", "+20 satchel goods", function(self)
     local s = self:ProfState()
     local dishes, potions, supplies = {}, {}, {}
     for _, r in ipairs(TCF.COOK_RECIPES or {}) do dishes[#dishes + 1] = r[1] end
@@ -463,12 +463,12 @@ if TCF.RegisterTestBoost then
     b.supply = b.supply or best(s, supplies)
   end, { all = true })
   -- every supply loaded with a full set of charges
-  R("Satchel", "satcharges", "Supply charges full", function(self)
+  R("Satchel", "satcharges", "Charges full", function(self)
     local b = self:SatchelState()
     for _, sp in ipairs(TCF.SUPPLIES) do b.charges[sp.key] = TCF.SATCHEL_CHARGES end
     b.warned = nil
   end, { all = true })
-  R("Satchel", "satrefill", "Quartermaster refill on", function(self) self:SatchelSetRefill(true) end)
+  R("Satchel", "satrefill", "Auto refill on", function(self) self:SatchelSetRefill(true) end)
   -- back to a satchel with no pockets, nothing packed and no charges (to try opening them again)
   R("Satchel", "satempty", "Empty the satchel", function(self)
     self.db.satchelPockets = {}
