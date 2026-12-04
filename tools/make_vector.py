@@ -545,6 +545,24 @@ PAT["soot"] = {"body": body_clip(blob(70, 170, 20, 14, 151, 9, .35, ".7") + blob
                                  + blob(186, 140, 14, 9, 154, 9, .3, ".7") + blob(70, 96, 10, 7, 155, 8, .3, ".6")),
                "head2": head_clip('<circle cx="128" cy="66" r="10" fill="%s" stroke="%s" stroke-width="2"/><circle cx="124.5" cy="62.5" r="3" fill="#ffffff"/>' % (PT, INK))}
 PAT["soot"].update(paws(lambda: blob(90, 208, 12, 7, 156, 8, .3, ".7")))
+# ledger (1.7.17, the Gilded Tycoon Cat of the Hall of Renown): a tycoon's waistcoat with an open V,
+# pinstripes, coin buttons, a bow tie and a pocket watch on a chain, a gold monocle and suit cuffs
+VEST_L = "M 30 100 L 112 100 L 128 176 L 128 230 L 30 230 Z"
+PAT["ledger"] = {
+    "body": body_clip(both('<path d="%s" fill="%s"/>' % (VEST_L, PT)) + both(inkline("M 112 112 L 128 176", 3))),
+    "body2": body_clip(
+        '<g clip-path="url(#vestL)">%s</g>' % "".join(ptline("M %d 104 L %d 230" % (x, x), 2.6, ".55") for x in (70, 86, 102))
+        + '<g clip-path="url(#vestR)">%s</g>' % "".join(ptline("M %d 104 L %d 230" % (x, x), 2.6, ".55") for x in (154, 170, 186))
+        + '<path d="M 92 170 Q 108 184 124 186" fill="none" stroke="%s" stroke-width="3" stroke-dasharray="4 3" stroke-linecap="round"/>' % PT
+        + coin(90, 166, 8) + coin(128, 188, 5.5) + coin(128, 204, 5.5)
+        + poly([(128, 134), (110, 124), (106, 132), (110, 142)], PT, 2.4) + poly([(128, 134), (146, 124), (150, 132), (146, 142)], PT, 2.4)
+        + '<circle cx="128" cy="134" r="5" fill="%s" stroke="%s" stroke-width="2.4"/>' % (PT, INK)),
+    "head2": head_clip('<circle cx="158" cy="112" r="16" fill="none" stroke="%s" stroke-width="8"/>' % INK
+                       + '<circle cx="158" cy="112" r="16" fill="none" stroke="%s" stroke-width="4.5"/>' % PT
+                       + '<path d="M 172 122 Q 186 140 198 168" fill="none" stroke="%s" stroke-width="3" stroke-dasharray="4 3" stroke-linecap="round"/>' % PT),
+}
+PAT["ledger"].update(paws(lambda: '<rect x="60" y="197" width="60" height="9" rx="3" fill="%s"/>' % PT + inkline("M 62 206 L 118 206", 2.4)))
+CLIPS = CLIPS.replace("</defs>", '<clipPath id="vestL"><path d="%s"/></clipPath><clipPath id="vestR"><path d="%s" transform="translate(256,0) scale(-1,1)"/></clipPath></defs>' % (VEST_L, VEST_L))
 
 for name, parts in PAT.items():
     for part, body in parts.items():

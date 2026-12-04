@@ -418,6 +418,7 @@ TCF.UI.Builders.professions = function(page, win)
         vis(r, true)
         r.spot, r.spotFam = i, fam
         setSpotPicture(r, f.ops[i]); r.pick.tex:SetTexture(TCF.Icon(toolIcon(fam)))
+        if TCF.HallToolLook then TCF:HallToolLook(r.pick.tex) end   -- (1.7.17) the Gilded Tool
         r.popT = nil; r.pop:Hide()
       end
     end
@@ -551,7 +552,8 @@ TCF.UI.Builders.professions = function(page, win)
       r.info:SetText(string.format("|cffcccccc%s %s|r   %s", have < 1e7 and TCF.Commas(have) or TCF.FormatBig(have), o[3],
         nextMs and string.format("Next speed boost at %d", nextMs) or "Max speed"))
       local canPick = i == 1 or st.n > 0
-      r.pick:SetEnabled(canPick); r.pick.tex:SetDesaturated(not canPick)
+      r.pick:SetEnabled(canPick)
+      if TCF.HallToolLook then TCF:HallToolLook(r.pick.tex, not canPick) else r.pick.tex:SetDesaturated(not canPick) end   -- (1.7.17) the Gilded Tool, grey when locked
       r.pick.count:SetText("")   -- (1.7.0) the tool's level shows on Upgrade, not on every button
       local count = s.buy == "max" and max(1, TCF:OpMaxBuy(fam, i)) or s.buy
       local bcost = TCF:OpCost(fam, i, count)
@@ -1604,6 +1606,7 @@ TCF.UI.Builders.professions = function(page, win)
     if IsShiftKeyDown() then TCF:PrestigeTrade() else TCF:Print("Shift-click to sell everything you bought with Trade Gold for Renown.", true) end
   end)
   renBtn:SetPoint("TOPLEFT", 16, -234)
+  if TCF.HallAttach then TCF:HallAttach(renView, renBtn, win) end   -- (1.7.17) the Hall of Renown button (UI_HallOfRenown.lua)
   local function refreshRenown()
     local s = TCF:ProfState()
     local gain = TCF:RenownOnReset()
@@ -2109,7 +2112,7 @@ TCF.UI.Builders.professions = function(page, win)
     elseif target == upgView then refreshUpgrades(prof)
     elseif target == gardenerView then refreshGardener()
     elseif target == craftView then refreshCraft(fam and fam.craft or prof)
-    elseif target == renView then refreshRenown(); refreshPerks()
+    elseif target == renView then refreshRenown(); refreshPerks(); if TCF.HallRefreshButton then TCF:HallRefreshButton() end
     elseif target == guildView then refreshGuild()
     else MAIN[prof][2]() end
   end

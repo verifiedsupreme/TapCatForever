@@ -36,6 +36,8 @@
 --   <levels>  the cat level of each class, in LB_CLASSES order, "." between them (0 = no cat)
 --   <gold>    Trade Gold earned in total by all the player's cats: digits, or <digits>e<exponent>
 --   <skills>  the best skill of any of the player's cats, in LB_SKILLS order, "." between them
+--   (1.7.17) then ;<renown>: the best Renown of any of the player's cats (HallOfRenown.lua), digits;
+--   left out when the message would get too long, and older versions skip it
 -- A later version may add more numbers to a list or more fields at the end; they are skipped.
 local ADDON, TCF = ...
 local floor, min, max, random = math.floor, math.min, math.max, math.random
@@ -212,9 +214,11 @@ local function validList(l, n, hi)
   end
   return true
 end
+local MAX_RENOWN = 1e10   -- (1.7.17) x.r, the best Renown of one cat (optional)
 local function validExtra(x)
   return type(x) == "table" and validList(x.lv, #LB_CLASSES, 200) and validList(x.sk, #LB_SKILLS, 999)
     and type(x.g) == "number" and x.g >= 0 and x.g < MAX_GOLD and x.g == x.g
+    and (x.r == nil or (type(x.r) == "number" and x.r >= 0 and x.r < MAX_RENOWN and x.r == floor(x.r)))
 end
 TCF.LeaderboardValidExtra = validExtra
 
@@ -323,6 +327,7 @@ local function extraText(e)
   for i = 1, #LB_CLASSES do lv[i] = numStr(x.lv[i]) end
   for i = 1, #LB_SKILLS do sk[i] = numStr(x.sk[i]) end
   local text = "L2;" .. e.n .. ";" .. numStr(e.xts) .. ";" .. table.concat(lv, ".") .. ";" .. bigText(x.g) .. ";" .. table.concat(sk, ".")
+  if x.r and #text + 1 + #numStr(x.r) <= 250 then text = text .. ";" .. numStr(x.r) end   -- (1.7.17) best Renown
   return #text <= 250 and text or nil
 end
 TCF.LeaderboardExtraText = extraText
@@ -351,6 +356,11 @@ local function parseExtra(text)
   local rest = text:sub(#("L2;" .. n .. ";" .. ts .. ";" .. lv .. ";" .. g .. ";" .. sk) + 1)
   if rest ~= "" and rest:sub(1, 1) ~= ";" then return nil end
   local x = { lv = numList(lv, #LB_CLASSES, 200), g = parseBig(g), sk = numList(sk, #LB_SKILLS, 999) }
+  -- (1.7.17) the best Renown, when the next field is one (anything else from a later version is skipped)
+  local r = rest:match("^;(%d+)")
+  local after = r and rest:sub(#r + 2, #r + 2)
+  if r and #r <= 10 and (after == "" or after == ";") then x.r = tonumber(r) end
+  if x.r and x.r >= MAX_RENOWN then x.r = nil end
   ts = tonumber(ts)
   if not ts or ts <= 0 or not validExtra(x) then return nil end
   return n, ts, x
@@ -516,7 +526,8 @@ function TCF:LeaderboardOwnExtra()
       end
     end
   end
-  return { lv = lv, g = min(g, MAX_GOLD * 0.99), sk = sk }
+  local r = self.HallBestRenown and floor(self:HallBestRenown()) or nil   -- (1.7.17)
+  return { lv = lv, g = min(g, MAX_GOLD * 0.99), sk = sk, r = r and max(0, min(r, MAX_RENOWN - 1)) or nil }
 end
 
 ---------------------------------------------------------------- sending
@@ -1084,6 +1095,8 @@ local PROF_BOARDS = {
   { "firstaid", "First Aid", "Best First Aid skill", "Spell_Holy_SealOfSacrifice" },
   { "fishing", "Fishing", "Best Fishing skill", "Trade_Fishing" },
   { "cooking", "Cooking", "Best Cooking skill", "INV_Misc_Food_15" },
+  -- (1.7.17) the Hall of Renown: the highest Renown any one of a player's cats ever had
+  { "renown", "Renown", "Best Renown of one cat", "INV_Crown_01", "The highest Renown any one of a player's cats has reached. Renown comes from selling a cat's business in Professions." },
 }
 TCF.LB_PROF_BOARDS = PROF_BOARDS
 
@@ -1100,9 +1113,11 @@ local function sectionValue(e, section, sub)
   elseif section == "prof" then
     local v
     if sub == "gold" then v = e.x and e.x.g
+    elseif sub == "renown" then v = e.x and e.x.r   -- (1.7.17)
     else local i = SKILL_INDEX[sub]; v = i and e.x and e.x.sk[i] end
-    if v and (v > (sub == "gold" and 0 or 1) or e.self) then return v end
-    return e.self and (sub == "gold" and 0 or 1) or nil
+    local zero = (sub == "gold" or sub == "renown") and 0 or 1
+    if v and (v > zero or e.self) then return v end
+    return e.self and zero or nil
   end
   return e[(SORTS[sub] or SORTS.taps)[1]]
 end
@@ -1119,7 +1134,7 @@ function TCF:LeaderboardSection(section, sub)
   if section ~= "class" and section ~= "prof" then section = "taps" end
   if section == "taps" and not SORTS[sub] then sub = "taps" end
   if section == "class" and not CLASS_INDEX[sub] then sub = self.db.class end
-  if section == "prof" and sub ~= "gold" and not SKILL_INDEX[sub] then sub = "gold" end
+  if section == "prof" and sub ~= "gold" and sub ~= "renown" and not SKILL_INDEX[sub] then sub = "gold" end
   local mine, st = myKey(), serverNow()
   local function add(e, isSelf)
     local r = { n = e.n, c = e.c, l = e.l, t = e.t, a = e.a, z = e.z, v = e.v, ts = e.ts, x = e.x, self = isSelf }

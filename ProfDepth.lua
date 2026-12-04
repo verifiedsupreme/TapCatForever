@@ -364,7 +364,7 @@ function TCF:FillOrder(id, craft)
       table.remove(list, k)
       local d = depth(self)
       d.orderAt = d.orderAt or {}
-      d.orderAt[craft] = time() + TCF.ORDER_REFILL
+      d.orderAt[craft] = time() + (self.OrderRefill and self:OrderRefill() or TCF.ORDER_REFILL)   -- (1.7.17) Swift Orders, HallOfRenown.lua
       d.filled = (d.filled or 0) + 1
       self:Print(string.format("Order filled: %s, +%d reputation%s.", TCF.GoldStr(gold), o.rep,
         (o.coins or 0) > 0 and string.format(", %d TapCoins", o.coins) or ""), true)
@@ -460,12 +460,14 @@ end
 
 ---------------------------------------------------------------- titles
 -- earned titles are kept for the whole account (db.titles); db.titleSel is the one shown, if any
-function TCF:EarnTitle(title)
+-- quiet: no chat line (the Hall of Renown's login credit prints one summary instead)
+function TCF:EarnTitle(title, quiet)
   local db = self.db
   if not db or not title then return end
   db.titles = type(db.titles) == "table" and db.titles or {}
   if db.titles[title] then return end
   db.titles[title] = true
+  if quiet then return end
   self:Print(string.format("New title: |cffffd100%s|r. Click your cat's title in the window to show it.", title), true)
 end
 function TCF:EarnedTitles()

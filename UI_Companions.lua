@@ -733,6 +733,8 @@ function TCF:CreateCompanionWindow()
         elseif c.guild then   -- (1.7.17) a guild's companion (GuildMarks.lua)
           cell.info:SetText("|cffffd100" .. ((TCF.GUILDS[c.guild] or {}).name or "Guild") .. "|r")
           cell.btn:SetText("Guild Quartermaster"); cell.btn:Disable()
+        elseif c.earnInfo then   -- (1.7.17) earned another way (the Hall of Renown)
+          cell.info:SetText(c.earnInfo); cell.btn:SetText(c.earnBtn or "Earned"); cell.btn:Disable()
         else
           local _, t = TCF.CompanionTier(c)
           local real = t and not t.raid
@@ -836,6 +838,8 @@ function TCF:RefreshCompendiumCompanions(f, ctx)
         c.info:SetText(string.format("|cffffd100%d Commission Seals|r", comp.seals))
       elseif comp.guild then
         c.info:SetText("|cffffd100" .. ((TCF.GUILDS[comp.guild] or {}).name or "Guild") .. " Quartermaster|r")
+      elseif comp.earnInfo then
+        c.info:SetText(comp.earnInfo)
       else
         local _, t = TCF.CompanionTier(comp)
         c.info:SetText("|cffffd100" .. ((t and not t.raid) and "Finish " or "Clear ") .. (t and t.name or "a dungeon") .. (t and not t.raid and " in WoW" or "") .. "|r")

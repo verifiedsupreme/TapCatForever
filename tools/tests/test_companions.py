@@ -18,8 +18,8 @@ def check(seed, load_addon):
         if c.price > 0 then cheapest = math.min(cheapest, c.price); dearest = math.max(dearest, c.price)
         else
           nEarned = nEarned + 1
-          -- (1.7.17) or the Weekly Commissions board's Seal shop, or a crafting guild's quartermaster (GuildMarks.lua)
-          ck(T.CompanionTier(c) or (c.seals and T.COMMISSION_SHOP_BY_KEY[c.key]) or (c.guild and T.GUILDS[c.guild]), "an earned companion names a real Adventure tier, the Seal shop or a guild: " .. c.key)
+          -- (1.7.17) or the Weekly Commissions board's Seal shop, a crafting guild's quartermaster (GuildMarks.lua) or a Renown milestone (the Hall of Renown)
+          ck(T.CompanionTier(c) or (c.seals and T.COMMISSION_SHOP_BY_KEY[c.key]) or (c.guild and T.GUILDS[c.guild]) or (c.renown and c.earnText), "an earned companion names a real Adventure tier, the Seal shop, a guild or a Renown milestone: " .. c.key)
         end
       end
       ck(#T.COMPANIONS >= 40, "lots of companions: " .. #T.COMPANIONS)

@@ -154,7 +154,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
     local b = IconButton(i, function(t) t:SetTexture(TCF.Icon(pb[4])); t:SetTexCoord(0.07, 0.93, 0.07, 0.93) end,
       function() win.lbProf = pb[1] end, function(tt)
         tt:AddLine(pb[2], 1, 0.82, 0)
-        tt:AddLine(pb[1] == "gold" and "Trade Gold earned in total by all of a player's cats." or
+        tt:AddLine(pb[5] or pb[1] == "gold" and "Trade Gold earned in total by all of a player's cats." or
           ("The best " .. pb[2] .. " skill of any of a player's cats."), 1, 1, 1, true)
       end)
     b.board = pb[1]
@@ -230,6 +230,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
     elseif field == "t" then return TCF.Commas(e.t)
     elseif field == "val" then
       if sec == "prof" and sub == "gold" then return TCF.FormatBig(e.val) end
+      if sec == "prof" and sub == "renown" then return TCF.Commas(e.val) end
       return e.val
     elseif field == "playing" then
       local cl = TCF.CLASS_BY_KEY[e.c]
@@ -245,7 +246,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
   local SECTION_NOTE = {
     taps = " Taps count all of a player's characters. Click a heading to sort.",
     class = " Ties go to the player with more taps. Players on an older version of the addon only show under the class they play.",
-    prof = " Trade Gold counts all of a player's cats, and a skill is the best of any of their cats. Players on an older version of the addon only show under Total taps.",
+    prof = " Trade Gold counts all of a player's cats, and a skill or Renown is the best of any of their cats. Players on an older version of the addon only show under Total taps, and players before 1.7.17 don't show under Renown.",
   }
 
   -- 1.5.3.3: any error while drawing shows on the page (and once in chat) instead of an empty board
@@ -354,7 +355,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
       if sec == "class" then
         page.empty:SetText("No other players with a " .. TCF.CLASS_BY_KEY[win.lbClass].name .. " cat above level 1 yet.")
       elseif sec == "prof" then
-        page.empty:SetText(win.lbProf == "gold" and "No other players with Trade Gold yet." or
+        page.empty:SetText(win.lbProf == "gold" and "No other players with Trade Gold yet." or win.lbProf == "renown" and "No other players with Renown yet." or
           ("No other players with " .. (pbName or "this") .. " skill yet."))
       else
         page.empty:SetText("No other players yet. Group up or be in a guild with friends who joined, " ..

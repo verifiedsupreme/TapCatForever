@@ -210,6 +210,7 @@ function TCF:CompanionBuyProblem(key)
   if c.seals then return string.format("Bought with %d Commission Seals on the Weekly Commissions board (Quests tab).", c.seals) end
   if c.price <= 0 then
     if c.guild then return TCF.CompanionGuildText(c) end
+    if c.earnText then return c.earnText end   -- (1.7.17) earned another way (the Hall of Renown)
     local _, t = TCF.CompanionTier(c)
     if t and not t.raid then return string.format("Earned by finishing %s in WoW with TapCatForever on.", t.name) end
     return string.format("Earned by clearing %s in Adventure.", t and t.name or "a raid")
@@ -328,6 +329,8 @@ function TCF:CompanionTooltip(tt, c)
     tt:AddLine(string.format("%d Commission Seals. Finish Weekly Commissions (Quests tab) to earn Seals.", c.seals), 1, 0.82, 0, true)
   elseif c.guild then
     tt:AddLine(TCF.CompanionGuildText(c), 1, 0.82, 0, true)
+  elseif c.earnText then
+    tt:AddLine(c.earnText, 1, 0.82, 0, true)
   else
     local _, t = TCF.CompanionTier(c)
     if t and not t.raid then
