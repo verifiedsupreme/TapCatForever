@@ -5,7 +5,7 @@
 local ADDON, TCF = ...
 local floor, max, min = math.floor, math.max, math.min
 
-local W, H = 560, 486
+local W, H = 560, 556
 local ROWS = 6
 local CONFIRM_SECONDS = 4
 local PAGES = { { key = "enchant", label = "Enchant" }, { key = "reforge", label = "Reforge" }, { key = "disenchant", label = "Disenchant" } }
@@ -105,7 +105,7 @@ function TCF:CreateForge()
   end
   -- the chosen slot: what's on it now, and every enchant it can take
   ev.head = Text(ev, "GameFontNormal", nil, "LEFT"); ev.head:SetPoint("TOPLEFT", 260, -2); ev.head:SetWidth(200)
-  ev.cur = Text(ev, "GameFontHighlightSmall", nil, "LEFT"); ev.cur:SetPoint("TOPLEFT", 260, -20); ev.cur:SetWidth(200)
+  ev.cur = Text(ev, "GameFontHighlightSmall", nil, "LEFT"); ev.cur:SetPoint("TOPLEFT", 260, -24); ev.cur:SetWidth(284)
   if ev.cur.SetWordWrap then ev.cur:SetWordWrap(true) end
   ev.remove = Button(ev, "Remove", 74, 20, function()
     local b = ev.remove
@@ -119,9 +119,11 @@ function TCF:CreateForge()
     tt:AddLine("Remove", 1, 0.82, 0)
     tt:AddLine("Takes the enchant off this slot, for free. Its materials don't come back. You only need this to clear a slot: a new enchant replaces the old one on its own.", 1, 1, 1, true)
   end)
+  -- three option panels below the "Now:" line (room for 3 lines), each with room for a 3 line price
+  -- above its button; the last ends clear of the footer
   ev.opts = {}
   for k = 1, 3 do
-    local o = Panel(ev, 284, 104, 0.9); o:SetPoint("TOPRIGHT", -16, -52 - (k - 1) * 110)
+    local o = Panel(ev, 284, 112, 0.9); o:SetPoint("TOPRIGHT", -16, -66 - (k - 1) * 116)
     o:EnableMouse(true)
     o.icon = o:CreateTexture(nil, "ARTWORK"); o.icon:SetSize(30, 30); o.icon:SetPoint("TOPLEFT", 6, -6)
     o.name = Text(o, "GameFontNormal", nil, "LEFT"); o.name:SetPoint("TOPLEFT", o.icon, "TOPRIGHT", 6, -1); o.name:SetWidth(236)
@@ -144,7 +146,8 @@ function TCF:CreateForge()
   end
 
   ---------------------------------------------------------------- the list pages (Reforge, Disenchant)
-  local lv = CreateFrame("Frame", nil, f); lv:SetPoint("TOPLEFT", 0, -112); lv:SetSize(W, H - 150)
+  -- the list starts below the subtitle (room for 4 lines: the Disenchant page's materials are on their own lines)
+  local lv = CreateFrame("Frame", nil, f); lv:SetPoint("TOPLEFT", 0, -136); lv:SetSize(W, H - 174)
   f.listView = lv
   lv.rows = {}
   for i = 1, ROWS do
@@ -304,7 +307,7 @@ function TCF:CreateForge()
         if a.ilvl ~= b.ilvl then return a.ilvl > b.ilvl end
         return a.name < b.name
       end)
-      f.sub:SetText("Turn spare Uncommon, Rare and Epic finds into enchanting materials: dust, essences, shards and Nexus Crystals. Better and higher level items give better materials. You have: " .. TCF:EnchantMatsText())
+      f.sub:SetText("Turn spare Uncommon, Rare and Epic finds into enchanting materials. Better finds give better materials.\nYou have: " .. TCF:EnchantMatsText())
       f.foot:SetText("Crafted gear and gear your cat wears can't be disenchanted.")
       lv.empty:SetText("|cff888888No spare Uncommon, Rare or Epic finds to disenchant. Adventure, chests and expeditions drop them.|r")
     end
@@ -384,7 +387,7 @@ function TCF.DisenchantPreview(it)
   local function name(k) local m = TCF.MAT_BY_KEY[k]; return m and m.name or k end
   if (it.q or 0) >= 4 then
     if (it.ilvl or 0) >= TCF.NEXUS_ILVL then return "1 or 2 Nexus Crystals" end
-    return "2 to 4 " .. name(t.shard)
+    return "2 to 4 " .. TCF.MatPluralName(t.shard, 2)
   elseif (it.q or 0) == 3 then
     if (it.ilvl or 0) >= TCF.NEXUS_ILVL then return "1 " .. name(t.shard) .. " (now and then a Nexus Crystal)" end
     return "1 " .. name(t.shard)

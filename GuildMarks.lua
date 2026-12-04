@@ -94,8 +94,10 @@ end
 TCF.QM_GOODS, TCF.QM_GOOD_BY_KEY = {}, {}
 local KIND_ORDER = { supply = 1, chest = 2, perk = 3, recipe = 4, cosmetic = 5, companion = 6 }
 
-local function sortGoods()
-  table.sort(TCF.QM_GOODS, function(a, b)
+-- a good's rank and price can change as it's bought (the Enchanting formulas teach one rank at a
+-- time), so the shop sorts its list each time it's asked as well
+local function sortGoods(list)
+  table.sort(list or TCF.QM_GOODS, function(a, b)
     if a.rank ~= b.rank then return a.rank < b.rank end
     local ka, kb = KIND_ORDER[a.kind] or 4, KIND_ORDER[b.kind] or 4
     if ka ~= kb then return ka < kb end
@@ -147,6 +149,7 @@ function TCF:QuartermasterGoods(craft)
   for _, g in ipairs(TCF.QM_GOODS) do
     if g.craft == nil or g.craft == craft then out[#out + 1] = g end
   end
+  sortGoods(out)
   return out
 end
 

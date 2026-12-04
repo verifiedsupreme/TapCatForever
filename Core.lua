@@ -1884,7 +1884,12 @@ function TCF:GetStat(stat)
     local q, n = stat == "epicGear" and 4 or 5, 0
     local seen = {}
     for key in pairs(db.classData) do
-      for id in pairs(self:Bag(key)) do local it = TCF.GEAR[id]; if it and it.q == q and not seen[id] then seen[id] = true; n = n + 1 end end
+      -- a reforged item (Enchanting.lua) is its plain item here, so it isn't a second distinct piece
+      for id in pairs(self:Bag(key)) do
+        local it = TCF.GEAR[id]
+        local base = it and (it.reforged and it.base or id)
+        if it and it.q == q and not seen[base] then seen[base] = true; n = n + 1 end
+      end
     end
     return n
   elseif stat == "advTier" or stat == "bossKills" then

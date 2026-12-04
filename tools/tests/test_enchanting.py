@@ -217,6 +217,11 @@ def _enchant(seed, load_addon):
       local look = T:GearAppearance(c)
       local holy = T.KeywordTint("holy")
       ck(look.main and look.main.c2 == holy and look.main.enchanted == "Crusader", "Crusader glows holy")
+      -- a party friend's cat with the same weapon doesn't take this cat's glow (enchants aren't sent)
+      local _, _, _, flook = T.PartyParse("U1;" .. T:PartyPayloadParts())
+      ck(flook and flook.main and flook.main.id == look.main.id, "the party message has the weapon")
+      ck(flook and flook.main and not flook.main.enchanted and flook.main.c2 ~= holy, "a party friend's weapon doesn't glow with this cat's enchant")
+      ck(T:GearAppearance(c).main.enchanted == "Crusader", "and this cat still glows after")
       cd.gearEnchant.MAINHAND = { key = "striking", rank = 2 }
       look = T:GearAppearance(c)
       ck(look.main and look.main.c2 ~= holy and not look.main.enchanted, "Lesser Striking has no glow")
@@ -282,6 +287,7 @@ def _disenchant(seed, load_addon):
       local bag, eq = T:Bag(), T:GearEquipped()
       for k in pairs(bag) do bag[k] = nil end
       for k in pairs(eq) do eq[k] = nil end
+      local coins0 = T.db.coins
       local function find(q, lo, hi, extra)
         for _, it in ipairs(T.GEAR_LIST) do
           if it.q == q and it.ilvl >= lo and it.ilvl <= hi and not it.crafted and not it.retired and (not extra or extra(it)) then return it end
@@ -331,7 +337,7 @@ def _disenchant(seed, load_addon):
         local done = T:DisenchantJunk()
         ck(done == n and not bag[bad.id] and bag[good.id] == 1, "junk disenchanted, the worn piece kept")
       end
-      ck(T.db.coins == T.db.coins, "")
+      ck(T.db.coins == coins0, "disenchanting pays no TapCoins: " .. tostring(T.db.coins) .. " vs " .. tostring(coins0))
     ''', "disenchant")
 
 

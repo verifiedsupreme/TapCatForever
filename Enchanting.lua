@@ -63,6 +63,18 @@ for _, m in ipairs(TCF.ENCHANT_MATS) do
   TCF.AddMat(m.key, m.name, m.icon, 0, "enchanting")
 end
 
+-- a material's name for n of it: shards, essences and crystals take an s (dust, ore, leather and cloth don't)
+function TCF.MatPluralName(key, n)
+  local m = TCF.MAT_BY_KEY[key]
+  local name = m and m.name or tostring(key)
+  if n ~= 1 and (name:find("Shard$") or name:find("Essence$") or name:find("Crystal$")) then name = name .. "s" end
+  return name
+end
+-- "2 Large Glowing Shards", "1 Nexus Crystal", "30 Mithril Ore"
+function TCF.MatCountText(key, n)
+  return TCF.Commas(n) .. " " .. TCF.MatPluralName(key, n)
+end
+
 -- what disenchanting gives, by item level (Classic's table, a little simplified)
 TCF.DISENCHANT_TIERS = {
   { ilvl = 20,  dust = "strangedust",  ess = "magicess",   shard = "glimmershard" },
@@ -430,9 +442,8 @@ function TCF:EnchantCostText(cost, colour)
   local s = self:ProfState()
   local parts = {}
   for _, m in ipairs(cost.mats) do
-    local mat = TCF.MAT_BY_KEY[m[1]]
     local short = colour and (s.mats[m[1]] or 0) < m[2]
-    parts[#parts + 1] = (short and "|cffff5050" or "") .. TCF.Commas(m[2]) .. " " .. (mat and mat.name or m[1]) .. (short and "|r" or "")
+    parts[#parts + 1] = (short and "|cffff5050" or "") .. TCF.MatCountText(m[1], m[2]) .. (short and "|r" or "")
   end
   local shortGold = colour and (s.gold or 0) < cost.gold
   parts[#parts + 1] = (shortGold and "|cffff5050" or "") .. TCF.FormatBig(cost.gold) .. " Trade Gold" .. (shortGold and "|r" or "")
@@ -470,8 +481,7 @@ function TCF:EnchantProblem(slot, key, r)
   local s = self:ProfState()
   for _, m in ipairs(cost.mats) do
     if (s.mats[m[1]] or 0) < m[2] then
-      local mat = TCF.MAT_BY_KEY[m[1]]
-      return string.format("You need %s %s (you have %s).", TCF.Commas(m[2]), mat and mat.name or m[1], TCF.Commas(floor(s.mats[m[1]] or 0)))
+      return string.format("You need %s (you have %s).", TCF.MatCountText(m[1], m[2]), TCF.Commas(floor(s.mats[m[1]] or 0)))
     end
   end
   if (s.gold or 0) < cost.gold then return string.format("You need %s Trade Gold.", TCF.FormatBig(cost.gold)) end
@@ -527,6 +537,9 @@ do
   if appearance then
     function TCF:GearAppearance(class, override, ...)
       local out = appearance(self, class, override, ...)
+      -- a party friend's cat (Party.lua draws it through a proxy with the friend's own gear): enchants
+      -- aren't sent over the party protocol, so it must not take this cat's glow
+      if self.GearEquipped ~= TCF.GearEquipped then return out end
       class = class or self.db.class
       local m = out and out.main
       local eq = self:GearEquipped(class)
@@ -590,8 +603,7 @@ end
 local function gotText(list)
   local parts = {}
   for _, g in ipairs(list) do
-    local m = TCF.MAT_BY_KEY[g[1]]
-    parts[#parts + 1] = g[2] .. " " .. (m and m.name or g[1])
+    parts[#parts + 1] = TCF.MatCountText(g[1], g[2])
   end
   return table.concat(parts, ", ")
 end
