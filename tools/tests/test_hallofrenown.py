@@ -219,26 +219,28 @@ def check(seed, load_addon):
       ck(db.titles.Magnate and T:CompanionOwned("skyledger"), "titles and the companion credited")
       ck(#_chat == chat0, "nothing in chat: " .. tostring(_chat[chat0 + 1]))
 
-      -- leaderboard: the best Renown of any cat, as an optional last L2 field
+      -- leaderboard: the best Renown of any cat travels in the Tycoon numbers (x.y[2], the optional last L2 field)
       local x = T:LeaderboardOwnExtra()
-      ck(x.r == math.max(s.renownEver, 21000), "own extra: best Renown " .. tostring(x.r))
+      local rn = x.y and x.y[2]
+      ck(rn == math.max(s.renownEver, 21000), "own extra: best Renown " .. tostring(rn))
       ck(T.LeaderboardValidExtra(x), "a valid extra")
       local e = { n = "Alpha-Forever", xts = 1700000000, x = x }
       local txt = T.LeaderboardExtraText(e)
-      ck(txt and txt:sub(-#tostring(x.r) - 1) == ";" .. x.r, "L2 ends with the Renown: " .. tostring(txt))
       local _, _, px = T.LeaderboardParseExtra(txt)
-      ck(px and px.r == x.r, "and reads back")
-      local old = txt:gsub(";%d+$", "")
+      ck(px and px.y and px.y[2] == rn, "and reads back: " .. tostring(txt))
+      local old = txt:gsub(";[%d%.]+$", "")
       _, _, px = T.LeaderboardParseExtra(old)
-      ck(px and px.r == nil, "an older client's L2 has none")
+      ck(px and px.y == nil, "an older client's L2 has none")
       _, _, px = T.LeaderboardParseExtra(old .. ";and more;5")
-      ck(px and px.r == nil, "a later field that isn't a number is skipped")
-      _, _, px = T.LeaderboardParseExtra(old .. ";12x")
-      ck(px and px.r == nil, "half a number isn't one")
-      ck(T.LeaderboardParseExtra(old .. ";12345678901") and select(3, T.LeaderboardParseExtra(old .. ";12345678901")).r == nil, "too big: skipped")
+      ck(px and px.y == nil, "a later field that isn't ours is skipped")
       local big = T.LeaderboardExtraText({ n = string.rep("A", 40) .. "-" .. string.rep("B", 39), xts = 99999999999,
-        x = { lv = { 200, 200, 200, 200, 200, 200, 200, 200, 200 }, g = 9.9e99, sk = { 999, 999, 999, 999, 999, 999, 999 }, r = 9999999999 } })
-      ck(big and #big <= 250, "the longest L2 still fits (the Renown left out when it wouldn't)")
+        x = { lv = { 200, 200, 200, 200, 200, 200, 200, 200, 200 }, g = 9.9e99, sk = { 999, 999, 999, 999, 999, 999, 999 }, y = { 9999, 999999999, 999999999, 99, 999 } } })
+      ck(big and #big <= 250, "the longest L2 still fits (the Tycoon numbers left out when they wouldn't)")
+      -- the Renown board ranks by it
+      local list = T:LeaderboardSection("prof", "renown")
+      local me
+      for _, r in ipairs(list) do if r.self then me = r end end
+      ck(not T.LeaderboardOptedIn() or (me and me.val == rn), "the Renown board shows our best Renown")
       local boards = {}
       for _, pb in ipairs(T.LB_PROF_BOARDS) do boards[pb[1]] = pb end
       ck(boards.renown and boards.renown[5], "a Renown board with its own tooltip")

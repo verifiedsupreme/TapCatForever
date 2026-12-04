@@ -71,6 +71,7 @@ ProfDepth.lua
 GuildMarks.lua
 ProfSets.lua
 Bag.lua
+Monument.lua
 Companions.lua
 HallOfRenown.lua
 HallOfRenownArt.lua
@@ -117,6 +118,7 @@ UI_Professions.lua
 UI_Commissions.lua
 UI_Quartermaster.lua
 UI_HallOfRenown.lua
+UI_Monument.lua
 UI_Leaderboard.lua
 UI_Casino.lua
 UI_Window.lua

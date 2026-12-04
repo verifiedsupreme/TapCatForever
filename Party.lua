@@ -15,6 +15,7 @@
 -- don't get through on every client. Every slot entry comes before them, so 1.6.0, which reads the
 -- first MAX_SLOTS entries and skips codes it doesn't know, still sees all the gear. When a long look
 -- leaves no room, u=, d= and v= are left out of the message (t=, l= and the tag always go).
+-- (1.7.17) q=<Monument tier> (Monument.lua), only when it is above 0 and only while it fits.
 local ADDON, TCF = ...
 local floor, min, max = math.floor, math.min, math.max
 
@@ -32,7 +33,7 @@ local SLOT_CODES = { "h", "c", "m", "o", "b", "a", "e", "n", "w", "r", "s", "x" 
 local CODE_SLOT = { h = "head", c = "chest", m = "main", o = "off", b = "back", a = "acc", e = "effect",
   n = "neck", w = "belt", r = "ring", s = "shoulder", x = "race" }  -- 1.6: s (shoulders), x (racial accessory); older versions skip codes they don't know
 -- (1.6.1) the stats entries: code -> member field (z, the session tag, is read by isOwnEcho only)
-local STAT_CODES = { t = "taps", u = "ach", d = "zones", l = "joined", v = "version", k = "title" }   -- (1.8.0) k: your title
+local STAT_CODES = { t = "taps", u = "ach", d = "zones", l = "joined", v = "version", k = "title", q = "monument" }   -- (1.8.0) k: your title; (1.7.17) q: Monument tier
 local MAX_TAPS = 999999999999999   -- 15 digits, what the leaderboard takes
 -- look slot -> gear slot, so a friend's real gear is drawn the same way Gear.lua draws yours
 local GEAR_SLOT = { head = "HEAD", chest = "CHEST", back = "BACK", main = "MAINHAND", off = "OFFHAND",
@@ -251,6 +252,13 @@ local function statsPart()
   local okT, title = pcall(function() return TCF.GetTitle and TCF:GetTitle() end)
   title = okT and type(title) == "string" and title:gsub("[^%w]+", "_"):gsub("^_+", ""):gsub("_+$", ""):sub(1, 40) or ""
   if title ~= "" then s.title = title:gsub("_", " "); entries = entries .. ",k=" .. title end
+  -- (1.7.17) the Monument tier, after the version (an older reader skips a code it doesn't know)
+  local okM, tier = pcall(function() return TCF.MonumentTier and TCF:MonumentTier() or 0 end)
+  tier = okM and tonumber(tier) or 0
+  if tier and tier > 0 then
+    s.monument = min(9999, floor(tier))
+    entries = entries .. string.format(",q=%d", s.monument)
+  end
   return s, entries
 end
 
@@ -362,7 +370,7 @@ TCF.PartyParse = parse
 -- (1.6.1) worth an update of its own: the taps grew by TAPS_STEP, or anything else in the stats changed
 local function statsChanged(old, new)
   if type(old) ~= "table" or type(new) ~= "table" then return false end
-  if new.ach ~= old.ach or new.zones ~= old.zones or new.joined ~= old.joined or new.version ~= old.version then return true end
+  if new.ach ~= old.ach or new.zones ~= old.zones or new.joined ~= old.joined or new.version ~= old.version or new.monument ~= old.monument then return true end
   return math.abs((new.taps or 0) - (old.taps or 0)) >= TAPS_STEP
 end
 
@@ -467,6 +475,7 @@ local function onMessage(prefix, text, channel, sender)
   if stats then
     -- (1.6.1) the friend's stats, for the profile window; a friend on the leaderboard goes on ours
     m.taps, m.ach, m.zones, m.joined, m.version, m.title = stats.taps, stats.ach, stats.zones, stats.joined, stats.version, stats.title
+    m.monument = stats.monument
     if m.joined == true and TCF.LeaderboardFromParty then pcall(TCF.LeaderboardFromParty, m)
     elseif m.joined == false and TCF.LeaderboardLeftFromParty then pcall(TCF.LeaderboardLeftFromParty, m) end
   end
@@ -695,6 +704,8 @@ function TCF:ShowPartyProfile(m)
   if type(m.ach) == "number" then lines[#lines + 1] = string.format("Achievements: %d", m.ach) end
   if type(m.zones) == "number" then lines[#lines + 1] = string.format("Zones cleared: %d", m.zones) end
   if m.joined ~= nil then lines[#lines + 1] = m.joined and "On the leaderboard" or "Not on the leaderboard yet" end
+  local monLine = TCF.MonumentProfileLine and TCF.MonumentProfileLine(m.monument)   -- (1.7.17)
+  if monLine then lines[#lines + 1] = monLine end
   lines[#lines + 1] = string.format("Gear worn: %d pieces", n)
   if n > 0 then lines[#lines + 1] = string.format("Average item level: %d", math.floor(power / n + 0.5)) end
   if look.skin then lines[#lines + 1] = "Skin: " .. look.skin.name end
