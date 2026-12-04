@@ -1529,6 +1529,7 @@ end
 function TCF:RecipeItem(r)
   if r.gear then return TCF.GEAR and TCF.GEAR[r.gear] end
   if r.potion then return TCF.POTION_BY_KEY and TCF.POTION_BY_KEY[r.potion] end
+  if r.supply then return TCF.SUPPLY_BY_KEY and TCF.SUPPLY_BY_KEY[r.supply] end   -- (1.7.17) Satchel.lua
   return TCF.ITEMS[r.item]
 end
 
@@ -1556,7 +1557,7 @@ end
 function TCF:CraftBlocked(r)
   if r.gear and not self:RecipeItem(r) then return "This item is not available." end
   local fam = TCF.CRAFT_FAMILY[r.prof]
-  if r.gear and fam and fam ~= self:MainProf() then
+  if (r.gear or r.supply) and fam and fam ~= self:MainProf() then
     return string.format("Switch to a %s cat to make this.", classNames(fam))
   end
   if r.skill and r.prof and self:ProfSkill(r.prof) < r.skill then
@@ -1620,8 +1621,8 @@ function TCF:CraftAll(r)
     local it = self:RecipeItem(r)
     local name = it and it.name or "items"
     local gained = r.prof and (self:ProfSkill(r.prof) - skill0) or 0
-    local where = r.gear and "your Gear bag" or (r.potion and "your potions" or "your collection")
-    self:Print(string.format("Crafted %d x %s (in %s)%s.", made, name, where,
+    local where = r.gear and "your Gear bag" or (r.potion and "your potions" or (r.supply and "your Profession Bag" or "your collection"))
+    self:Print(string.format("Crafted %d x %s (in %s)%s.", made * (r.n or 1), name, where,
       gained > 0 and string.format(", skill +%d", gained) or ""), true)
     self:MarkDirty(); self:RefreshAll()
   end
@@ -1633,8 +1634,9 @@ function TCF:Craft(r)
   local s = S(self)
   for m, n in pairs(r.mats) do s.mats[m] = s.mats[m] - n end
   self.db.stats.crafted = (self.db.stats.crafted or 0) + 1
-  -- crafting skills (Blacksmithing, Leatherworking, Tailoring) improve WoW style
-  if TCF.CRAFT_FAMILY[r.prof] then self:ProfSkillUp(r.prof, r.skill or 1) end
+  -- crafting skills (Blacksmithing, Leatherworking, Tailoring) improve WoW style; (1.7.17) satchel
+  -- supplies are small consumables and teach nothing, so they are never a cheap way to level a craft
+  if TCF.CRAFT_FAMILY[r.prof] and not r.supply then self:ProfSkillUp(r.prof, r.skill or 1) end
   if r.starter then
     s.starterMade = type(s.starterMade) == "table" and s.starterMade or {}
     s.starterMade[r.gear] = true
@@ -1645,6 +1647,8 @@ function TCF:Craft(r)
     self:ProfSkillUp("herbalism", r.teach or r.skill or 1)
     local it = self:RecipeItem(r)
     self:Print(string.format("Brewed %s (you have %d). Drink it from Crafting.", it and it.name or "a potion", s.mats[r.potion]))
+  elseif r.supply then
+    if self.SupplyCrafted then self:SupplyCrafted(r, s) end   -- (1.7.17) a satchel supply (Satchel.lua)
   elseif r.gear then
     local it = self:RecipeItem(r)
     -- (1.7.0) sometimes a Masterwork version (ProfDepth.lua)
@@ -1669,8 +1673,9 @@ function TCF:Craft(r)
 end
 
 -- (1.7.11) gathered ore, leather and cloth, and bandages, sell without the Renown bonus: Renown already
--- gives more of them (TCF:OpMatsPerCycle), so it would count twice
-local PLAIN_SALE = { mining = true, skinning = true, cloth = true, firstaid = true }
+-- gives more of them (TCF:OpMatsPerCycle), so it would count twice. (1.7.17) Satchel supplies too:
+-- they are made from those materials, so crafting and selling them never doubles Renown
+local PLAIN_SALE = { mining = true, skinning = true, cloth = true, firstaid = true, supply = true }
 function TCF.MatSellsPlain(m) return m ~= nil and PLAIN_SALE[m.prof] == true end
 function TCF:SellMat(key, n)
   local s = S(self)
