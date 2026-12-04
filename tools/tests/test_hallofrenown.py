@@ -122,6 +122,14 @@ def check(seed, load_addon):
       ck(#T.ITEM_ANIM[T.HallCrestId(12)] > #T.ITEM_ANIM[T.HallCrestId(2)], "grander with every rank")
       ok, why = T:BuyHallCrest()
       ck(not ok and why and why:find("top rank", 1, true), "no rank 13")
+      -- Hall data lost (an old character's trade won a merge) while the crests stay owned:
+      -- buying a rank again pays no duplicate salvage
+      s.hall.crest = 8
+      d.rp = T.HALL_CREST_COSTS[9]
+      local coinsC, chatC = db.coins, #_chat
+      ck(T:BuyHallCrest() and T:HallCrestRank() == 9, "rank 9 again")
+      ck(db.coins == coinsC and not chatHas("salvaged", chatC + 1), "no duplicate salvage: " .. (db.coins - coinsC))
+      s.hall.crest = 12
       ck(T.ITEMS[T.HallCrestId(1)].source ~= "loot", "never in chests or the Daily Wares")
 
       -- Golden Paws and the Gilded Tool: once each, cosmetic only
@@ -132,8 +140,18 @@ def check(seed, load_addon):
       ck(T:BuyHallTool() and d.rp == 0 and T:HallToolOn(), "the Gilded Tool 5,000")
       ck(T:ToolName(f) == "Gilded " .. name0, "the tool's name: " .. T:ToolName(f))
       local tex = CreateFrame("Frame"):CreateTexture()
+      function tex:SetDesaturated(v) self.desaturated = v end
+      function tex:SetVertexColor(r, g, b) self.vc = { r, g, b } end
       T:HallToolLook(tex)
+      ck(tex.desaturated and tex.vc and tex.vc[3] < 0.5, "a usable tool looks gold")
+      T:HallToolLook(tex, true)
+      ck(tex.desaturated and tex.vc and tex.vc[3] == 1, "a locked spot's tool stays grey, no gold")
+      T:HallToolLook(tex)
+      ck(tex.vc[3] == 1, "and keeps its locked look")
+      T:HallToolLook(tex, false)
+      ck(tex.desaturated and tex.vc[3] < 0.5, "gold again once it opens")
       T:SetHallTool(false)
+      ck(not tex.desaturated and tex.vc[3] == 1, "the plain icon with the tool off")
       ck(not T:HallToolOn() and T:ToolName(f) == name0, "turned off")
       T:SetHallTool(true)
       ck(T:HallToolOn(), "and on")
@@ -191,10 +209,19 @@ def check(seed, load_addon):
       ck(T:Owned(other).skin_tycoon, "its skin goes to that cat")
       ck(not chatHas("Hall of Renown: your", chat0 + 1), "quiet at login")
       ck(T:HallCheckAll(true) == 0, "never twice")
+      -- titles and the companion are credited quietly too (the login prints one summary line)
+      local third = (me ~= "ROGUE" and other ~= "ROGUE") and "ROGUE" or "PRIEST"
+      T:ProfState(third).renownEver = 21000
+      db.titles.Tradesman, db.titles.Tycoon, db.titles.Magnate = nil, nil, nil
+      T:CompanionState().owned.skyledger = nil
+      chat0 = #_chat
+      ck(T:HallCheckAll(true) == 5, "five milestones for a third cat")
+      ck(db.titles.Magnate and T:CompanionOwned("skyledger"), "titles and the companion credited")
+      ck(#_chat == chat0, "nothing in chat: " .. tostring(_chat[chat0 + 1]))
 
       -- leaderboard: the best Renown of any cat, as an optional last L2 field
       local x = T:LeaderboardOwnExtra()
-      ck(x.r == math.max(s.renownEver, 12000), "own extra: best Renown " .. tostring(x.r))
+      ck(x.r == math.max(s.renownEver, 21000), "own extra: best Renown " .. tostring(x.r))
       ck(T.LeaderboardValidExtra(x), "a valid extra")
       local e = { n = "Alpha-Forever", xts = 1700000000, x = x }
       local txt = T.LeaderboardExtraText(e)

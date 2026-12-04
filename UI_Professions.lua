@@ -552,7 +552,8 @@ TCF.UI.Builders.professions = function(page, win)
       r.info:SetText(string.format("|cffcccccc%s %s|r   %s", have < 1e7 and TCF.Commas(have) or TCF.FormatBig(have), o[3],
         nextMs and string.format("Next speed boost at %d", nextMs) or "Max speed"))
       local canPick = i == 1 or st.n > 0
-      r.pick:SetEnabled(canPick); r.pick.tex:SetDesaturated(not canPick)
+      r.pick:SetEnabled(canPick)
+      if TCF.HallToolLook then TCF:HallToolLook(r.pick.tex, not canPick) else r.pick.tex:SetDesaturated(not canPick) end   -- (1.7.17) the Gilded Tool, grey when locked
       r.pick.count:SetText("")   -- (1.7.0) the tool's level shows on Upgrade, not on every button
       local count = s.buy == "max" and max(1, TCF:OpMaxBuy(fam, i)) or s.buy
       local bcost = TCF:OpCost(fam, i, count)

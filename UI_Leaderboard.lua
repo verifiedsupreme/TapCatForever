@@ -246,7 +246,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
   local SECTION_NOTE = {
     taps = " Taps count all of a player's characters. Click a heading to sort.",
     class = " Ties go to the player with more taps. Players on an older version of the addon only show under the class they play.",
-    prof = " Trade Gold counts all of a player's cats, and a skill is the best of any of their cats. Players on an older version of the addon only show under Total taps.",
+    prof = " Trade Gold counts all of a player's cats, and a skill or Renown is the best of any of their cats. Players on an older version of the addon only show under Total taps, and players before 1.7.17 don't show under Renown.",
   }
 
   -- 1.5.3.3: any error while drawing shows on the page (and once in chat) instead of an empty board

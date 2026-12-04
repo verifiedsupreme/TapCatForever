@@ -460,12 +460,14 @@ end
 
 ---------------------------------------------------------------- titles
 -- earned titles are kept for the whole account (db.titles); db.titleSel is the one shown, if any
-function TCF:EarnTitle(title)
+-- quiet: no chat line (the Hall of Renown's login credit prints one summary instead)
+function TCF:EarnTitle(title, quiet)
   local db = self.db
   if not db or not title then return end
   db.titles = type(db.titles) == "table" and db.titles or {}
   if db.titles[title] then return end
   db.titles[title] = true
+  if quiet then return end
   self:Print(string.format("New title: |cffffd100%s|r. Click your cat's title in the window to show it.", title), true)
 end
 function TCF:EarnedTitles()

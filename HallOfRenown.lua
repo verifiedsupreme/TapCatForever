@@ -6,7 +6,9 @@
 --       Prosperity   +1% Trade Gold per rank (on top of Renown)
 --       Deep Veins   +1% goods from the spots per rank
 --       Lucky Paw    rare finds likelier, with diminishing returns (never more than +50%)
---       Swift Orders new work orders come 2% sooner per rank, never faster than one every 10 minutes
+--       Swift Orders the order board refills 2% sooner per rank after an order is filled, never
+--                    sooner than 10 minutes (more orders an hour, so more order TapCoins: on purpose,
+--                    it is the one Legacy perk that pays a little TapCoin income for active players)
 --   * Regalia (cosmetic only): the Tycoon's Crest effect in 12 ranks (bronze, silver, gold, emerald,
 --     amethyst, then a rainbow crest), each rank grander than the last; Golden Paws (a tap effect)
 --     and the Gilded Tool (the hand tool on the spots page turns gold).
@@ -46,7 +48,7 @@ TCF.HALL_LEGACY = {
   { key = "luckypaw",   name = "Lucky Paw",    icon = "INV_Misc_Gem_Pearl_02",
     text = "Rare finds are a little likelier with each rank. Each rank adds a bit less than the last, up to 50% likelier." },
   { key = "swift",      name = "Swift Orders", icon = "INV_Misc_Note_01",
-    text = "New work orders arrive 2% sooner per rank, down to one every 10 minutes." },
+    text = "After you fill a work order, the order board refills 2% sooner per rank, down to 10 minutes." },
 }
 TCF.HALL_LEGACY_BY_KEY = {}
 for _, p in ipairs(TCF.HALL_LEGACY) do TCF.HALL_LEGACY_BY_KEY[p.key] = p end
@@ -114,7 +116,7 @@ function TCF:HallLegacyEffect(key, rank)
   if key == "prosperity" then return string.format("+%d%% Trade Gold", rank)
   elseif key == "veins" then return string.format("+%d%% goods", rank)
   elseif key == "luckypaw" then return string.format("rare finds +%.1f%% likelier", self:HallLuckBonus(rank) * 100)
-  elseif key == "swift" then return string.format("a new order every %s", mmss(self:OrderRefill(rank))) end
+  elseif key == "swift" then return string.format("the board refills after %s", mmss(self:OrderRefill(rank))) end
   return ""
 end
 
@@ -195,9 +197,10 @@ local function spend(self, cost)
   d.rp = d.rp - cost
   return true
 end
--- gives a Hall cosmetic to this cat; it wears a new crest straight away when it wore an older one or none
+-- gives a Hall cosmetic to this cat; it wears a new crest straight away when it wore an older one or none.
+-- A cat that already has the item (its Hall data lost in a merge) keeps it as it is: no duplicate salvage.
 local function give(self, it)
-  self:GrantItem(it, "Hall of Renown")
+  if not self:Owned()[it.id] then self:GrantItem(it, "Hall of Renown") end
   if it.slot == "effect" then
     local cur = self:GetLoadout() and self:GetLoadout().effect
     local curIt = cur and TCF.ITEMS[cur]
@@ -245,14 +248,16 @@ function TCF:SetHallTool(on)
   self:MarkDirty()
   return true
 end
--- the spots page's tool buttons (UI_Professions.lua) call this with their icon texture
+-- the spots page's tool buttons (UI_Professions.lua) call this with their icon texture. locked: the
+-- spot can't be picked yet, so the button stays grey with no gold (nil keeps the last state)
 local toolTex = setmetatable({}, { __mode = "k" })
-function TCF:HallToolLook(tex)
+function TCF:HallToolLook(tex, locked)
   if not tex then return end
   toolTex[tex] = true
-  local on = self:HallToolOn()
-  if tex.SetDesaturated then tex:SetDesaturated(on and true or false) end
-  if on then tex:SetVertexColor(1, 0.84, 0.36) else tex:SetVertexColor(1, 1, 1) end
+  if locked ~= nil then tex.hallLocked = locked and true or nil end
+  local gold = self:HallToolOn() and not tex.hallLocked
+  if tex.SetDesaturated then tex:SetDesaturated((gold or tex.hallLocked) and true or false) end
+  if gold then tex:SetVertexColor(1, 0.84, 0.36) else tex:SetVertexColor(1, 1, 1) end
 end
 function TCF:HallToolRefresh() for tex in pairs(toolTex) do self:HallToolLook(tex) end end
 local baseToolName = TCF.ToolName
@@ -334,8 +339,8 @@ function TCF:HallRenownEver(class)
   return s and renownEver(s) or 0
 end
 
--- gives class's cat every milestone its Renown has reached and it doesn't have yet. quiet: one
--- summary line at most (login). Returns how many were given.
+-- gives class's cat every milestone its Renown has reached and it doesn't have yet. quiet (login):
+-- nothing in chat here, the caller prints one summary line. Returns how many were given.
 function TCF:HallCheckMilestones(class, quiet)
   local db = self.db
   class = class or db.class
@@ -351,7 +356,7 @@ function TCF:HallCheckMilestones(class, quiet)
     if ever >= m.goal and not h.miles[m.goal] then
       h.miles[m.goal] = time()
       n = n + 1
-      if m.title then self:EarnTitle(m.title) end
+      if m.title then self:EarnTitle(m.title, quiet) end
       if m.skin then
         local it = TCF.ITEMS[m.skin]
         local mine = self:Owned(class)
@@ -371,8 +376,10 @@ function TCF:HallCheckMilestones(class, quiet)
           cs.owned[c.key] = time()
           local cur = self:CD()
           if cur and not (cur.companion and cs.owned[cur.companion]) then cur.companion = c.key end
-          self:Print(string.format("Your %s cat reached %s Renown: |cffffd100%s|r joins you as a companion. Every one of your cats can choose it.",
-            cl and cl.name or "", TCF.Commas(m.goal), c.name), true)
+          if not quiet then
+            self:Print(string.format("Your %s cat reached %s Renown: |cffffd100%s|r joins you as a companion. Every one of your cats can choose it.",
+              cl and cl.name or "", TCF.Commas(m.goal), c.name), true)
+          end
           if self.CompanionNotify then self:CompanionNotify() end
         end
       end
@@ -422,7 +429,7 @@ ev:SetScript("OnEvent", function()
   TCF.hallReady = true
   local n = self:HallCheckAll(true)
   if n > 0 then
-    self:Print(string.format("Hall of Renown: your cats reached %d Renown milestone%s already. See them in Professions, Renown, Hall of Renown.", n, n == 1 and "" or "s"))
+    self:Print(string.format("Hall of Renown: your cats reached %d Renown milestone%s already. See them in Professions, Renown, Hall of Renown.", n, n == 1 and "" or "s"), true)
   end
 end)
 

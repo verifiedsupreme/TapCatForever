@@ -153,7 +153,7 @@ function TCF:CreateHallWindow()
     f.miles[i] = c
   end
 
-  f.foot = Text(f, "GameFontDisableSmall", "Renown points come from selling the business. Everything here belongs to the cat you play.", "CENTER")
+  f.foot = Text(f, "GameFontDisableSmall", "Renown points come from selling the business. Perks and regalia belong to the cat you play; titles and companions are your account's.", "CENTER")
   f.foot:SetPoint("BOTTOM", 0, 14); f.foot:SetWidth(W - 60)
 
   function f:Refresh()
