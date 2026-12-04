@@ -82,6 +82,7 @@ Purr.lua
 Quests.lua
 TradeQuests.lua
 Commissions.lua
+PatternStitchArt.lua
 PatternStitchData.lua
 PatternStitch.lua
 Dungeons.lua
