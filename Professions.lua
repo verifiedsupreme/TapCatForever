@@ -1527,6 +1527,7 @@ end
 function TCF:RecipeItem(r)
   if r.gear then return TCF.GEAR and TCF.GEAR[r.gear] end
   if r.potion then return TCF.POTION_BY_KEY and TCF.POTION_BY_KEY[r.potion] end
+  if r.supply then return TCF.SUPPLY_BY_KEY and TCF.SUPPLY_BY_KEY[r.supply] end   -- (1.7.17) Satchel.lua
   return TCF.ITEMS[r.item]
 end
 
@@ -1554,7 +1555,7 @@ end
 function TCF:CraftBlocked(r)
   if r.gear and not self:RecipeItem(r) then return "This item is not available." end
   local fam = TCF.CRAFT_FAMILY[r.prof]
-  if r.gear and fam and fam ~= self:MainProf() then
+  if (r.gear or r.supply) and fam and fam ~= self:MainProf() then
     return string.format("Switch to a %s cat to make this.", classNames(fam))
   end
   if r.skill and r.prof and self:ProfSkill(r.prof) < r.skill then
@@ -1618,8 +1619,8 @@ function TCF:CraftAll(r)
     local it = self:RecipeItem(r)
     local name = it and it.name or "items"
     local gained = r.prof and (self:ProfSkill(r.prof) - skill0) or 0
-    local where = r.gear and "your Gear bag" or (r.potion and "your potions" or "your collection")
-    self:Print(string.format("Crafted %d x %s (in %s)%s.", made, name, where,
+    local where = r.gear and "your Gear bag" or (r.potion and "your potions" or (r.supply and "your Profession Bag" or "your collection"))
+    self:Print(string.format("Crafted %d x %s (in %s)%s.", made * (r.n or 1), name, where,
       gained > 0 and string.format(", skill +%d", gained) or ""), true)
     self:MarkDirty(); self:RefreshAll()
   end
@@ -1643,6 +1644,8 @@ function TCF:Craft(r)
     self:ProfSkillUp("herbalism", r.teach or r.skill or 1)
     local it = self:RecipeItem(r)
     self:Print(string.format("Brewed %s (you have %d). Drink it from Crafting.", it and it.name or "a potion", s.mats[r.potion]))
+  elseif r.supply then
+    if self.SupplyCrafted then self:SupplyCrafted(r, s) end   -- (1.7.17) a satchel supply (Satchel.lua)
   elseif r.gear then
     local it = self:RecipeItem(r)
     -- (1.7.0) sometimes a Masterwork version (ProfDepth.lua)

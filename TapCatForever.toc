@@ -84,6 +84,7 @@ TreasureBag.lua
 CarePackage.lua
 ItemSets.lua
 MatLibrary.lua
+Satchel.lua
 ItemSources.lua
 LootToast.lua
 Party.lua
@@ -102,6 +103,7 @@ UI_Gear.lua
 AdventureFX.lua
 UI_Adventure.lua
 UI_AdventureInfo.lua
+UI_Satchel.lua
 UI_DungeonBanner.lua
 UI_Abilities.lua
 UI_Expeditions.lua

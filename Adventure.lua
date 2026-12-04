@@ -143,6 +143,7 @@ function TCF:AdvSpawn()
   -- run.t keeps counting across packs: buffs, cooldowns and bandages all use it,
   -- so resetting it here would leave buffs up forever and refresh every cooldown
   run.stunUntil = run.t
+  if self.SatchelSpawn then self:SatchelSpawn(run) end   -- (1.7.17) one charge of the satchel's supply
   self:AdvEvent("spawn")
 end
 
@@ -216,6 +217,7 @@ local function dmgMult(self, run)
     if a.kind == "passive" and self:AbilityKnown(run.class, a.key) then m = m + a.value end
   end
   for _, b in pairs(run.buffs) do if b.kind == "buff" and b["until"] > run.t then m = m + b.value end end
+  if run.supplyDmg then m = m + run.supplyDmg end   -- (1.7.17) the satchel's supply (Satchel.lua)
   return m
 end
 
@@ -227,6 +229,7 @@ local function takenMult(self, run, D)
     if a.kind == "ward" and self:AbilityKnown(run.class, a.key) then m = m * (1 - a.value) end
   end
   for _, b in pairs(run.buffs) do if b.kind == "defense" and b["until"] > run.t then m = m * (1 - b.value) end end
+  if run.supplyTaken then m = m * (1 - run.supplyTaken) end   -- (1.7.17) the satchel's supply (Satchel.lua)
   return m
 end
 
@@ -557,6 +560,7 @@ function TCF:AdvTick(dt)
   if not run.pack then return end
   if alive(run) == 0 then self:AdvPackCleared(); return end
   if self.UseBandage then self:UseBandage(run) end
+  if self.SatchelTick then self:SatchelTick(run) end   -- (1.7.17) eat and drink from the satchel
   if run.stunUntil > run.t then return end
   local mult = takenMult(self, run, run.level)
   for i, m in ipairs(run.pack) do
