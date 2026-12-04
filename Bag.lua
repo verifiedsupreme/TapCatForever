@@ -123,6 +123,8 @@ function TCF:MatUses(key)
   for _, r in ipairs(TCF.COOK_RECIPES or {}) do for _, ing in ipairs(r[4]) do if ing == key then add(r[2]) end end end
   for _, b in ipairs(TCF.BANDAGES or {}) do if b[4] == key then add(b[2]) end end
   if TCF.SEED_BY_KEY and TCF.SEED_BY_KEY[key] then add("selling and cooking") end
+  -- (1.7.17) expedition supply crates (Provisions.lua)
+  if TCF.ProvisionUseOf then add(TCF.ProvisionUseOf(key)) end
   if self.WorkOrders and self.CraftProf then
     local ok, orders = pcall(self.WorkOrders, self)
     if ok then for _, o in ipairs(orders or {}) do if o.kind == "mat" and o.key == key then add("a work order") end end end

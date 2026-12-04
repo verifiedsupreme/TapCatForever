@@ -14,7 +14,7 @@ TCF.UI.Builders.expeditions = function(page, win)
   -- (1.6.0) trips your other characters had under way when the cats became shared all keep going;
   -- the two rows show the ones back first, this says how many more there are
   local more = Text(page, "GameFontDisableSmall", nil, "LEFT"); more:SetPoint("LEFT", title, "RIGHT", 12, -1)
-  local sub = Text(page, "GameFontDisableSmall", "Send three of your class cats away. They return with TapCoins, XP and chests, even while you're offline.", "LEFT")
+  local sub = Text(page, "GameFontDisableSmall", "Send three of your class cats away. They return with TapCoins, XP, chests and materials from the place they went, even while you're offline.", "LEFT")
   sub:SetPoint("TOPLEFT", 16, -30); sub:SetWidth(530)
 
   -- active expeditions
@@ -33,6 +33,8 @@ TCF.UI.Builders.expeditions = function(page, win)
     local bg = r.bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.6)
     r.barText = Text(r.bar, "GameFontHighlightSmall"); r.barText:SetPoint("CENTER")
     r.chance = Text(r, "GameFontHighlightSmall", nil, "RIGHT"); r.chance:SetPoint("RIGHT", -96, 0)
+    -- (1.7.17) the supply crate packed for it (UI_Provisions.lua)
+    r.crate = TCF.UI.ProvisionBadge(r); r.crate:SetPoint("LEFT", r.bar, "RIGHT", 6, 0)
     -- Claim once they're home; until then (1.7.11) Call back
     r.claim = Button(r, "Claim", 80, 22, function()
       local st = TCF.db.expeditions
@@ -68,6 +70,15 @@ TCF.UI.Builders.expeditions = function(page, win)
   win.party = win.party or {}
   local pickLabel = Text(page, "GameFontNormal", "Choose 3 cats:", "LEFT"); pickLabel:SetPoint("TOPLEFT", 16, -162)
   local partyPower = Text(page, "GameFontHighlight", nil, "RIGHT"); partyPower:SetPoint("TOPRIGHT", -16, -162)
+  -- (1.7.17) the supply crate for the next trip (UI_Provisions.lua)
+  local function chosen()
+    local m = {}
+    for _, cl in ipairs(TCF.CLASSES) do if win.party[cl.key] then m[#m + 1] = cl.key end end
+    return m
+  end
+  local prov = TCF.UI.ProvisionPicker(page, win, "solo", function() return chosen() end)
+  prov:SetPoint("TOPLEFT", 150, -159)
+  win.expProvisions = prov
   local picks = {}
   for i, cl in ipairs(TCF.CLASSES) do
     local b = CreateFrame("Button", nil, page)
@@ -110,7 +121,7 @@ TCF.UI.Builders.expeditions = function(page, win)
     r.go = Button(r, "Send", 64, 19, function()
       local members = {}
       for _, cl in ipairs(TCF.CLASSES) do if win.party[cl.key] then members[#members + 1] = cl.key end end
-      local ok, why = TCF:StartExpedition(e.key, members)
+      local ok, why = TCF:StartExpedition(e.key, members, TCF:ProvisionPick("solo"))
       if ok then win.party = {} elseif why then TCF:Print(why, true) end
       win:Refresh()
     end)
@@ -137,6 +148,10 @@ TCF.UI.Builders.expeditions = function(page, win)
       end
       tt:AddLine(rewards, 0.8, 0.8, 0.8, true)
       tt:AddLine("A failed expedition brings back half the XP and only a few TapCoins.", 0.7, 0.7, 0.7, true)
+      -- (1.7.17) the field haul and the supply crate (UI_Provisions.lua)
+      local m = chosen()
+      TCF.UI.FieldHaulTip(tt, e.key, m)
+      TCF.UI.ProvisionTripTip(tt, TCF:ProvisionPick("solo"), m, e.dur, e.rec, #m == 3 and TCF:ExpeditionChance(TCF:PartyPower(m), e.rec) or nil)
     end)
     r.exp = e
     rows[i] = r
@@ -160,6 +175,7 @@ TCF.UI.Builders.expeditions = function(page, win)
       r.index = ex and order[i]
       local show = ex ~= nil
       r.icon:SetShown(show); r.name:SetShown(show); r.bar:SetShown(show); r.chance:SetShown(show); r.claim:SetShown(show)
+      r.crate:Set(ex and ex.crate)
       for _, t in ipairs(r.party) do t:SetShown(show) end
       r.empty:SetShown(not show)
       if ex then
@@ -187,13 +203,14 @@ TCF.UI.Builders.expeditions = function(page, win)
     local power = n > 0 and TCF:PartyPower(members) or 0
     partyPower:SetText(n == 3 and string.format("Party power |cffffd100%d|r", power) or string.format("|cff888888%d / 3 chosen|r", n))
     local full = #st.active >= TCF.MAX_EXPEDITIONS
+    prov:Refresh()
     for _, r in ipairs(rows) do
       local e = r.exp
       r.info:SetText(string.format("|cffaaaaaa%s   rec. power %d|r", TCF.FormatDuration(e.dur), e.rec))
       if n == 3 then
-        local c = TCF:ExpeditionChance(power, e.rec)
+        local c, kit = TCF:ProvisionSoloChance(e, members, TCF:ExpeditionChance(power, e.rec))
         local col = c >= 0.8 and "|cff20ff20" or c >= 0.5 and "|cffffd100" or "|cffff5050"
-        r.chance:SetText(col .. floor(c * 100 + 0.5) .. "%|r")
+        r.chance:SetText(col .. floor(c * 100 + 0.5) .. "%|r" .. (kit and "|cff66ccff*|r" or ""))
       else
         r.chance:SetText("")
       end

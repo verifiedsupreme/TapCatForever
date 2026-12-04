@@ -224,9 +224,11 @@ function TCF:GroupExpDefaultCats()
   return { self.db.class }
 end
 
-function TCF:GroupExpPower(cats)
+-- place, len: the trip these cats go on (a Field Kit packed for it adds to the Power, Provisions.lua)
+function TCF:GroupExpPower(cats, place, len)
   local p = 0
   for _, c in ipairs(cats or {}) do p = p + self:CombatStats(c).power end
+  if place and self.ProvisionPartyPowerMult then p = p * self:ProvisionPartyPowerMult(cats, place, len) end
   return floor(p)
 end
 
@@ -365,9 +367,10 @@ function TCF:GroupExpInvite(placeKey, len, diff, cats)
   local list, err = validCats(self, cats or self:GroupExpDefaultCats())
   if not list then return false, err end
   local id = newId()
-  local power = self:GroupExpPower(list)
+  local power = self:GroupExpPower(list, placeKey, len)
   local o = { id = id, place = placeKey, len = len, diff = diff, cats = list, power = power,
-    expires = now() + GX.INVITE_TIME + 3, answers = {}, order = {}, seen = {} }
+    expires = now() + GX.INVITE_TIME + 3, answers = {}, order = {}, seen = {},
+    crate = self.ProvisionPartyCrate and self:ProvisionPartyCrate(list, placeKey, len, true) }
   GX.out = o
   -- the 60 seconds count from when the invite really went out (sending can be refused for a while)
   sendThen(function()
@@ -406,7 +409,7 @@ local function encodePlayers(list)
 end
 
 -- save the started expedition (both sides use this, so everyone stores the same thing)
-local function begin(self, id, placeKey, len, diff, start, seed, players, mine)
+local function begin(self, id, placeKey, len, diff, start, seed, players, mine, crate)
   local total = 0
   for _, p in ipairs(players) do total = total + p.power end
   local need = TCF.GroupExpNeed(placeKey, diff, #players)
@@ -414,6 +417,8 @@ local function begin(self, id, placeKey, len, diff, start, seed, players, mine)
     seed = seed, players = players, power = total, need = need, chance = TCF.GroupExpChance(total, need), mine = mine }
   store(self).group = g
   self.db.stats.groupExpeditionsSent = (self.db.stats.groupExpeditionsSent or 0) + 1
+  -- (1.7.17) the supply crate picked for it is packed now (Provisions.lua)
+  if crate and self.ProvisionsPartyBegin then g.crate = self:ProvisionsPartyBegin(crate, placeKey, len, mine) end
   return g
 end
 
@@ -441,7 +446,7 @@ function TCF:GroupExpStartNow()
     return false, "Your group can't get addon messages right now (in combat, for example). It sets off as soon as they can.", true
   end
   GX.out = nil
-  local g = begin(self, out.id, out.place, out.len, out.diff, start, seed, players, list)
+  local g = begin(self, out.id, out.place, out.len, out.diff, start, seed, players, list, out.crate)
   g.starter = true
   GX.resend = { id = out.id, at = now(), n = 0, asked = {}, text = { out.place, out.len, out.diff, start, seed, text } }
   local names = {}
@@ -472,7 +477,8 @@ function TCF:GroupExpAnswer(yes, cats)
   local list, err = validCats(self, cats or self:GroupExpDefaultCats())
   if not list then return false, err end
   local again = inv.state == "accepted"
-  inv.cats, inv.power = list, self:GroupExpPower(list)
+  inv.cats, inv.power = list, self:GroupExpPower(list, inv.place, inv.len)
+  inv.crate = self.ProvisionPartyCrate and self:ProvisionPartyCrate(list, inv.place, inv.len, not again) or nil
   inv.state = "accepted"
   inv.waitUntil = max(inv.expires, now()) + START_WAIT
   send("G2", inv.id, "y", inv.power, codesOf(list))
@@ -631,7 +637,7 @@ local function onStart(sender, id, place, len, diff, start, seed, playersText)
     end
   end
   inv.result = "started"
-  local g2 = begin(TCF, id, place, len, diff, start, seed, players, cats)
+  local g2 = begin(TCF, id, place, len, diff, start, seed, players, cats, inv.crate)
   g2.from = inv.from
   local names = {}
   for _, p in ipairs(players) do if p ~= found then names[#names + 1] = p.name end end
@@ -720,6 +726,7 @@ function TCF:GroupExpClaim()
     self:AddCoins(c)
     self:Print(string.format("|cffff6060Your party expedition to %s failed.|r Your cats came home with %d TapCoins%s. More Power, or an easier difficulty, raises the odds.",
       name, c, canLevel and string.format(" and %d XP each", floor(xp / 2)) or ""), true)
+    if self.ProvisionsClaimParty then self:ProvisionsClaimParty(g, false, floor(xp / 2)) end
     self:MarkDirty(); self:RefreshAll()
     return false
   end
@@ -740,6 +747,8 @@ function TCF:GroupExpClaim()
     for _, c in ipairs(g.mine or {}) do if c == self.db.class then owner = c end end
     self:WithOwner(owner, self.RollSkinSource, "expedition", function(x) return x.expedition == "any" end, "Your party brought it home from " .. name, true)
   end
+  -- (1.7.17) supplies and the field haul (Provisions.lua)
+  if self.ProvisionsClaimParty then self:ProvisionsClaimParty(g, true, xp) end
   self:MarkDirty(); self:RefreshAll()
   return true
 end

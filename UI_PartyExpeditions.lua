@@ -70,6 +70,8 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
       tt:AddDoubleLine(p.name, string.format("%s  Power %s", table.concat(names, ", "), TCF.Commas(p.power)), 1, 1, 1, 0.8, 0.8, 0.8)
     end
     tt:AddLine(string.format("Power %s of %s needed: %d%% chance.", TCF.Commas(g.power), TCF.Commas(g.need), floor(g.chance / 10 + 0.5)), 0.8, 0.8, 0.8, true)
+    local crate = g.crate and TCF.PROVISION_BY_KEY[g.crate]
+    if crate then tt:AddLine("Your supplies: " .. crate.name .. ". " .. crate.effect, 0.55, 0.85, 1, true) end
     tt:AddLine("Everybody gets the same result and claims their own rewards.", 0.7, 0.7, 0.7, true)
   end)
 
@@ -94,6 +96,15 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
   ------------------------------------------------ your cats
   local pickLabel = Text(page, "GameFontNormal", "Your cats (up to 3):", "LEFT"); pickLabel:SetPoint("TOPLEFT", 16, -164)
   local myPower = Text(page, "GameFontHighlight", nil, "RIGHT"); myPower:SetPoint("TOPRIGHT", -16, -164)
+  -- (1.7.17) the supply crate for the next party expedition (UI_Provisions.lua)
+  local function provCtx()
+    local pl = TCF:GroupExpPlaces()[ch.place]
+    local L = GX.LENGTHS[ch.len]
+    return TCF:GroupExpDefaultCats(), L and L[1], pl and pl.rec
+  end
+  local prov = TCF.UI.ProvisionPicker(page, win, "party", provCtx)
+  prov:SetPoint("TOPLEFT", 176, -161)
+  win.expPartyProvisions = prov
   local picks = {}
   for i, cl in ipairs(TCF.CLASSES) do
     local b = CreateFrame("Button", nil, page)
@@ -137,6 +148,8 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
   local nextB = Button(page, ">", 24, 20, function() ch.place = ch.place < #places and ch.place + 1 or 1; TCF:PlaySound("click"); win:Refresh() end)
   nextB:SetPoint("LEFT", placeName, "RIGHT", 6, 0)
   local placeKind = Text(page, "GameFontDisableSmall", nil, "LEFT"); placeKind:SetPoint("LEFT", nextB, "RIGHT", 10, 0)
+  -- (1.7.17) hover the place for its field haul
+  TCF.UI.FieldHaulHover(page, placeName, function() local pl = places[ch.place]; return pl and pl.key end, function() return TCF:GroupExpDefaultCats() end)
 
   local lenLabel = Text(page, "GameFontNormal", "Length:", "LEFT"); lenLabel:SetPoint("TOPLEFT", 16, -272)
   local lenBtns = {}
@@ -249,10 +262,11 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
       b.sel:SetShown(chosen[b.class] and true or false)
       b.power:SetText(away and "|cffff9933away|r" or busyG and "|cff66bbffparty|r" or tostring(TCF:CombatStats(b.class).power))
     end
-    local power = TCF:GroupExpPower(cats)
-    myPower:SetText(string.format("Your Power |cffffd100%s|r", TCF.Commas(power)))
     -- place, length, difficulty
     local p = places[ch.place]
+    local power = TCF:GroupExpPower(cats, p.key, ch.len)
+    myPower:SetText(string.format("Your Power |cffffd100%s|r", TCF.Commas(power)))
+    prov:Refresh()
     placeName:SetText(p.name)
     placeKind:SetText(p.raid and "Raid" or "Dungeon")
     for i, b in ipairs(lenBtns) do b:SetEnabled(i ~= ch.len) end
