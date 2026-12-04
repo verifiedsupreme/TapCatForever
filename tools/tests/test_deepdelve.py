@@ -1,7 +1,8 @@
 # Deepdelve rules (1.8.0 flagship mini-game), milestone M1: the core dig loop, logic only.
 # 1 Generation: the same seed gives the same mine (in any reading order), different seeds differ;
-#   biome bands at their rows; ore density per biome within 30% of the table over 50 seeds; lift
-#   stops and cart stations reachable; Ragnaros's chamber at rows 395 to 404; no ore in bedrock.
+#   biome bands at their rows; ore density per biome within 30% of the table over 50 seeds; a cat
+#   playing by the rules reaches every cart station and lift stop; Ragnaros's chamber at rows 395 to
+#   404; no ore in bedrock.
 # 2 Digging: hits = ceil(H / P), swing timing, a tap is one swing, holding repeats into the next block
 #   (down and sideways), broken ore goes into the pouch, a full pouch offers Swap or Leave it (and
 #   remembers the choice), gems go into the Lockbox.
@@ -10,8 +11,9 @@
 # 6 Endings: Head Up banks 100% with the clean bonus (none under 10 s of oil), lantern out banks 100%
 #   without it, a knockout banks half the pouch and all of the Lockbox and the cart-sent ore, Ninth
 #   Life, the logout force-bank (half the pouch on 1 paw or a paw lost in the last 10 s).
-# Also: save state (defaults, repair, merge), upgrade costs and record gates, lifts, the fixed-step
-# clock, test boosts, and plain player-facing text.
+# Also: save state (defaults, repair, merge), upgrade costs and record gates, lifts (a lift stop's own
+# rows pay no depth Glimmer), the fixed-step clock, test boosts, a chosen seed (/tcf ddseed), and plain
+# player-facing text.
 import os, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -126,7 +128,7 @@ def _generation(seed, load_addon):
     end
   end
 
-  -- lift stops and stations: in place, standable and reachable from the surface by digging
+  -- lift stops and stations: in place, standable, and reached from the surface by a real cat (below)
   for _, d in ipairs({ a, c }) do
     for bi = DD.LIFT_FIRST, DD.LIFT_LAST do
       local top = DD.BIOMES[bi].top
@@ -140,21 +142,45 @@ def _generation(seed, load_addon):
       ck(d:Cell(r, col) == 0 and d:Supported(r, col), "a cart on a ledge at " .. r .. "," .. col)
     end
     ck(carts == 9 + 8, "a station halfway down biomes 1 to 9 and one at every lift stop: " .. carts)
-    -- breadth-first over open or diggable cells from the mouth
-    local seen, q, head = { [idx(0, 8)] = true }, { idx(0, 8) }, 1
-    while q[head] do
-      local i = q[head]; head = head + 1
-      local r, col = math.floor(i / 16), i % 16
-      for _, n in ipairs({ { r + 1, col }, { r - 1, col }, { r, col + 1 }, { r, col - 1 } }) do
-        local nr, nc = n[1], n[2]
-        if nr >= 0 and nr < 395 and nc >= 0 and nc < 16 and not seen[idx(nr, nc)] then
-          local id = d:Cell(nr, nc)
-          if id == 0 or DD.Diggable(id) then seen[idx(nr, nc)] = true; q[#q + 1] = idx(nr, nc) end
-        end
-      end
+  end
+
+  -- a real cat digs, walks, falls and climbs (with the dive's own clicks and paths) from the mouth to
+  -- every cart station and lift stop in turn, and steps into each lift cage from its ledge
+  do
+    local w = DD.NewDive(a.seed, { power = 1e6, swing = 0.05, oil = 1e6, paws = 999, pouch = 999, ladders = 999, fallAt = 25 })
+    steps(w, 40)
+    local targets = {}
+    for i, bi in pairs(w.carts) do targets[#targets + 1] = { r = math.floor(i / 16), c = i % 16, what = "station " .. bi } end
+    for i, bi in pairs(w.cages) do targets[#targets + 1] = { r = math.floor(i / 16), c = 0, what = "lift stop " .. bi } end
+    table.sort(targets, function(x, y) if x.r ~= y.r then return x.r < y.r end return x.c > y.c end)
+    local function idle()
+      return not (w.act or w.dig or w.path or w.goal) and w:Supported(w.cat.r, w.cat.c)
     end
-    for i in pairs(d.carts) do ck(seen[i], "station reachable " .. i) end
-    for i in pairs(d.cages) do ck(seen[i], "lift stop reachable " .. i) end
+    local function settle() for _ = 1, 400 do if idle() then return end w:Step(0.05) end end
+    -- one move toward (tr, tc): up when below it, then across, then down (column 0 only at a cage)
+    local function move(tr, tc)
+      local cat = w.cat
+      local nr, nc
+      if cat.r > tr then nr, nc = cat.r - 1, cat.c
+      elseif cat.c ~= tc and (tc ~= 0 or cat.c ~= 1 or cat.r == tr) then
+        nr, nc = cat.r, cat.c + ((tc > cat.c) and 1 or -1)
+      else nr, nc = cat.r + 1, cat.c end
+      if w:Cell(nr, nc) ~= 0 then w:Click(nc, nr, false)
+      elseif nr < cat.r then w:Climb(nr, nc)
+      else w:GoTo(nr, nc) end
+      settle()
+    end
+    local reached = 0
+    for _, t in ipairs(targets) do
+      local tc = t.c
+      for _ = 1, 3000 do
+        if w.done or (w.cat.r == t.r and w.cat.c == tc) then break end
+        move(t.r, tc)
+      end
+      if w.cat.r == t.r and w.cat.c == tc then reached = reached + 1
+      else ck(false, t.what .. " not reached: the cat is at " .. w.cat.r .. "," .. w.cat.c) end
+    end
+    ck(reached == 17 + 8 and not w.done, "every station and lift stop reached by a cat: " .. reached)
   end
 
   -- Ragnaros's chamber
@@ -350,9 +376,15 @@ def _movement(seed, load_addon):
   d = dropTest(5, {})
   ck(d.cat.r == 34 and d.paws == d.pawsMax - 1, "a 4-row fall costs a paw")
   ck(has(d:PopEvents(), "land"), "landing event")
-  d = dropTest(7, { fallAt = 7 })
+  -- Rope Ladders come in the packed kit: the cat's own loadout adds 3 safe rows
+  local rope = T:DeepdelveLoadout(1, { rope = true })
+  ck(rope.fallAt == N.FALL_HURT + N.ROPE_FALL and rope.fallAt == 7 and T:DeepdelveLoadout(1).fallAt == 4,
+    "rope ladders in the loadout: " .. rope.fallAt)
+  ck(DD.FillLoadout({ rope = true }).fallAt == 7 and DD.FillLoadout({}).fallAt == 4, "rope ladders filled in")
+  ck(DD.FillLoadout(DD.FillLoadout(rope)).fallAt == 7, "a filled loadout filled again keeps its rows")
+  d = dropTest(7, rope)
   ck(d.cat.r == 36 and d.paws == d.pawsMax, "rope ladders: 6 rows are safe")
-  d = dropTest(8, { fallAt = 7 })
+  d = dropTest(8, rope)
   ck(d.paws == d.pawsMax - 1, "rope ladders: 7 rows cost a paw")
   -- falling takes 1/8 s a row
   local f = dive(22, {})
@@ -639,6 +671,7 @@ def _save(seed, load_addon):
   st.strata.stones, st.strata.perks.deep, st.strata.perks.ninth = 2, 1, 1
   local lo = T:DeepdelveLoadout()
   ck(lo.oil == 124 and lo.light == 3 and lo.pouch == 54 and lo.ladders == 3 and lo.paws == 5, "loadout numbers")
+  ck(T:DeepdelveLoadout(1, { rope = true }).fallAt == 9 and T:DeepdelveLoadout(1, {}).fallAt == 6, "soft paws and rope ladders add up")
   ck(lo.fallAt == 6 and lo.ninth and near(lo.swing, 0.4 * 0.96 ^ 5) and near(lo.power, 1.17), "soft paws, ninth life, swing, pick")
   ck(near(lo.mult, 1.1 * 1.1), "Lucky Paw x Strata Stones")
   -- lifts: 250 x 5 ^ (b - 1), the record first
@@ -653,6 +686,24 @@ def _save(seed, load_addon):
   dv:HeadUp()
   ck(T:DeepdelveStart({ start = 4 }).cat.r == 0, "an unbought stop starts on the surface")
   T.ddDive:HeadUp()
+  -- a lift stop's own rows pay no depth Glimmer: Start then Head Up is no farm
+  local g0 = st.glim
+  for _ = 1, 5 do
+    local dz = T:DeepdelveStart({ start = 2 })
+    local rz = dz:HeadUp()   -- during the cage ride
+    ck(rz.glim == 0 and rz.pouchPart == 0 and not rz.clean and rz.startRow == 12, "leaving in the cage pays nothing")
+  end
+  local dz = T:DeepdelveStart({ start = 2 })
+  dz:Step(1.5)
+  local rz = dz:HeadUp()
+  ck(rz.glim == 0 and rz.pouchPart == 0 and rz.record == 0, "Head Up at the stop pays nothing: " .. rz.glim)
+  ck(st.glim == g0, "no Glimmer from ten empty dives")
+  dz = T:DeepdelveStart({ start = 2 })
+  dz:Step(1.5)
+  dz:Teleport(18, 1)
+  rz = dz:HeadUp()
+  ck(rz.pouchPart == N.DEPTH_GLIM * 6 and rz.deep == 18, "depth pays for the 6 rows below the stop: " .. rz.pouchPart)
+  ck(rz.record == 6 * DD.BIOMES[2].v and st.runRec == 18, "the record still pays for new rows")
 
   -- the hover line
   local d = dive(41, {})
@@ -678,6 +729,32 @@ def _save(seed, load_addon):
   T:TestBoost("dd_fresh")
   st = T:DeepdelveState()
   ck(st.glim == 0 and st.up.pick == 0 and T.ddDive == nil, "a fresh start")
+  -- a chosen seed: the same mine again (test mode), and its seed for a report
+  ck(T:DeepdelveSeedCommand("") == nil, "no dive yet")
+  local r1 = T:DeepdelveReplay(777)
+  local ref = DD.NewDive(777, {})
+  local same = r1 and r1.seed == 777
+  for r = 1, 60 do for col = 1, 15 do if r1:Cell(r, col) ~= ref:Cell(r, col) then same = false end end end
+  ck(same, "the replayed mine is the seed's mine")
+  r1.pouch = { B.o_copper }
+  ck(T:DeepdelveSeedCommand("") == 777, "the seed of this dive")
+  local r2 = T:DeepdelveSeedCommand("4242 2")
+  ck(r2 and r2.seed == 4242 and r2.cat.r == 0 and r1.done and T.ddDive == r2, "ddseed plays that mine (no lift bought: the surface)")
+  ck(T:DeepdelveState().glim == 0, "the dropped dive banks nothing")
+  ck(T:TestBoost("dd_replay") and T.ddDive.seed == 4242 and T.ddDive ~= r2 and r2.done, "the replay boost")
+  T:TestBoost("dd_silver")
+  local r3 = T:DeepdelveSeedCommand("  31337   4 ")
+  ck(r3 and r3.seed == 31337 and r3.ride == 4, "a seed from a lift stop")
+  ck(T:DeepdelveSeedCommand("abc") == 31337, "a word just shows the seed")
+  DD.WrapSlash()
+  SlashCmdList.TAPCATFOREVER("ddseed 55")
+  ck(T.ddDive.seed == 55, "/tcf ddseed 55")
+  T.db.ui.testMode = false
+  ck(T:DeepdelveSeedCommand("99") == nil and T.ddDive.seed == 55, "a chosen seed needs test mode")
+  ck(T:DeepdelveReplay(99) == nil, "replay needs test mode")
+  SlashCmdList.TAPCATFOREVER("ddseed")
+  T.db.ui.testMode = true
+  T.ddDive:HeadUp()
   T.Print = rp
   for _, m in ipairs(printed) do ck(not m:find("failed", 1, true), m) end
   ck(T.TEST_DAY_RESETS.deepdelve ~= nil, "a New day reset")

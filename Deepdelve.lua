@@ -210,7 +210,11 @@ function DD.FillLoadout(lo)
     ladders = max(0, floor(num(lo.ladders, N.LADDERS))),
     cart = max(0, floor(num(lo.cart, 0))),
     paws = max(1, floor(num(lo.paws, N.PAWS))),
-    fallAt = max(2, floor(num(lo.fallAt, N.FALL_HURT))),
+    -- Rope Ladders (Skinning, from the Dive Kit) add safe rows to a fall; fallBase keeps a filled
+    -- loadout the same when it is filled again
+    fallBase = max(2, floor(num(lo.fallBase, num(lo.fallAt, N.FALL_HURT)))),
+    fallAt = max(2, floor(num(lo.fallBase, num(lo.fallAt, N.FALL_HURT)))) + (lo.rope and N.ROPE_FALL or 0),
+    rope = lo.rope and true or false,
     ninth = lo.ninth and true or false,
     mult = max(0, num(lo.mult, 1)),
     rec = max(0, floor(num(lo.rec, 0))),
@@ -844,7 +848,8 @@ end
 ---------------------------------------------------------------- endings
 function Dive:HeadUp()
   if self.done then return nil end
-  self.clean = self.oil >= N.CLEAN_OIL
+  -- leaving during the cage ride or the first second: nothing was dug, so no clean bonus either
+  self.clean = self.intro <= 0 and self.oil >= N.CLEAN_OIL
   self:Finish("headup")
   return self.result
 end
@@ -874,7 +879,8 @@ function Dive:Result()
   local koFactor = ko and N.KO_FACTOR or 1
   local pouchGlim = 0
   for _, id in ipairs(self.pouch) do pouchGlim = pouchGlim + glimOf(id) end
-  local pouchPart = pouchGlim + self.drops + N.DEPTH_GLIM * self.deep
+  -- depth pays only for rows the cat went down this dive: a lift stop's own rows are free
+  local pouchPart = pouchGlim + self.drops + N.DEPTH_GLIM * max(0, self.deep - self.startRow)
   local sentGlim = 0
   for _, id in ipairs(self.sent) do sentGlim = sentGlim + glimOf(id) end
   local safePart = sentGlim + self.box.glim
@@ -1106,7 +1112,8 @@ function TCF:DeepdelveCanStartAt(b)
 end
 
 ---------------------------------------------------------------- a dive for the cat you play
-function TCF:DeepdelveLoadout(start)
+-- kit: what the cat packed for this dive (M4's Dive Kit); kit.rope = Rope Ladders from Skinning
+function TCF:DeepdelveLoadout(start, kit)
   local st = self:DeepdelveState()
   local up, perks = st.up, st.strata.perks
   return DD.FillLoadout({
@@ -1119,6 +1126,7 @@ function TCF:DeepdelveLoadout(start)
     cart = up.cart,
     paws = N.PAWS + up.fur,
     fallAt = N.FALL_HURT + ((up.fur >= 2) and N.SOFT_PAWS or 0),
+    rope = type(kit) == "table" and kit.rope and true or false,
     ninth = (perks.ninth or 0) >= 1,
     mult = N.LUCK ^ up.luck * (1 + N.STONE * st.strata.stones),
     rec = st.rec, runRec = st.runRec,
@@ -1126,7 +1134,8 @@ function TCF:DeepdelveLoadout(start)
   })
 end
 
--- starts a dive (or gives back the one running). opts.start: a lift stop's biome; opts.seed (tests)
+-- starts a dive (or gives back the one running). opts.start: a lift stop's biome; opts.seed (tests and
+-- /tcf ddseed); opts.kit: the packed Dive Kit (M4 spends it from the trade's stock before passing it)
 function TCF:DeepdelveStart(opts)
   opts = opts or {}
   local cur = TCF.ddDive
@@ -1136,7 +1145,7 @@ function TCF:DeepdelveStart(opts)
   local start = floor(num(opts.start, 1))
   if not self:DeepdelveCanStartAt(start) then start = 1 end
   st.dives = st.dives + 1
-  local d = DD.NewDive(opts.seed or PG.Hash(class, st.dives), self:DeepdelveLoadout(start))
+  local d = DD.NewDive(opts.seed or PG.Hash(class, st.dives), self:DeepdelveLoadout(start, opts.kit))
   d.class = class
   d.onEnd = function(dive, res) TCF:DeepdelveBank(res, dive.class) end
   TCF.ddDive = d
@@ -1179,12 +1188,59 @@ function TCF:DeepdelveForceBank()
   if not d or d.done then return nil end
   return d:ForceBank()
 end
+
+---------------------------------------------------------------- replaying a mine (test mode)
+-- drops a running dive without banking it and starts the mine with this seed (a reported mine can
+-- be played again). start: a lift stop's biome, kept only when the cat owns that lift.
+function TCF:DeepdelveReplay(seed, start)
+  if not self:TestModeOn() then return nil end
+  seed = tonumber(seed)
+  if not seed or seed ~= seed or seed == huge or seed == -huge then return nil end
+  local cur = TCF.ddDive
+  if cur and not cur.done then cur.onEnd, cur.done, cur.ending = nil, true, "dropped" end
+  TCF.ddDive, TCF.ddReport = nil, nil
+  return self:DeepdelveStart({ seed = floor(seed), start = start })
+end
+
+-- /tcf ddseed: the seed of this dive (or the last one), to send with a report of a strange mine.
+-- In test mode, /tcf ddseed <seed> [lift biome] plays that mine.
+function TCF:DeepdelveSeedCommand(arg)
+  local n, b = tostring(arg or ""):match("^%s*(%-?%d+)%s*(%d*)")
+  if not n then
+    local d = TCF.ddDive
+    if not d then self:Print("Deepdelve: no dive yet this session.", true); return nil end
+    self:Print(string.format("Deepdelve: this mine's seed is %d (started at %s).", d.seed,
+      DD.BIOMES[d.lo.start] and DD.BIOMES[d.lo.start].name or "the surface"), true)
+    return d.seed
+  end
+  if not self:TestModeOn() then self:Print("Deepdelve: playing a chosen seed needs test mode.", true); return nil end
+  local d = self:DeepdelveReplay(tonumber(n), tonumber(b))
+  if d then self:Print(string.format("Test: a dive in mine %d has started.", d.seed), true) end
+  return d
+end
+
+local slashWrapped = false
+local function wrapSlash()
+  -- wrapped at login, after every file has added its own commands (like Leaderboard.lua's /tcf top)
+  if slashWrapped or not (SlashCmdList and SlashCmdList.TAPCATFOREVER) then return end
+  slashWrapped = true
+  local inner = SlashCmdList.TAPCATFOREVER
+  SlashCmdList.TAPCATFOREVER = function(msg, ...)
+    local cmd, arg = (type(msg) == "string" and msg or ""):match("^%s*(%S*)%s*(.-)$")
+    if cmd and cmd:lower() == "ddseed" and TCF.db then TCF:DeepdelveSeedCommand(arg); return end
+    return inner(msg, ...)
+  end
+end
+DD.WrapSlash = wrapSlash
+
 do
   local f = CreateFrame and CreateFrame("Frame")
   if f then
     pcall(f.RegisterEvent, f, "PLAYER_LOGOUT")   -- pcall: the test mock doesn't list this event
+    pcall(f.RegisterEvent, f, "PLAYER_LOGIN")
     f:SetScript("OnEvent", function(_, event)
-      if event == "PLAYER_LOGOUT" then pcall(TCF.DeepdelveForceBank, TCF) end
+      if event == "PLAYER_LOGOUT" then pcall(TCF.DeepdelveForceBank, TCF)
+      elseif event == "PLAYER_LOGIN" then wrapSlash() end
     end)
   end
   DD.logoutFrame = f
@@ -1212,6 +1268,11 @@ DD.BOOSTS = {
       local row = DD.BIOMES[DD.LIFT_LAST].top
       st.rec, st.runRec = max(st.rec, row), max(st.runRec, row)
       for b = DD.LIFT_FIRST, DD.LIFT_LAST do st.lifts[b] = true end
+    end },
+  { "dd_replay", "Dive: start this mine again (same seed)", function(self)
+      local d = TCF.ddDive
+      if not d then return false end
+      return self:DeepdelveReplay(d.seed, d.lo.start) ~= nil
     end },
   { "dd_oil", "Dive: refill the lantern", function(self)
       local d = running()
