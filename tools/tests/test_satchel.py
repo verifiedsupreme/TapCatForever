@@ -4,6 +4,8 @@
 # Supplies are crafted in each craft's Crafting list, give 25 charges each, use one charge per pack, work
 # at most at the tier the zone and the cat's level allow, fall back to the best other supply, and the
 # Quartermaster refill re-crafts them for 50 TapCoins (nothing paid when it can't make any). Old saves load.
+# Supplies sell plain (no Renown bonus, like the ore, leather and cloth they are made from), teach no
+# crafting skill, cost a real share of a gear craft, and a pocket only ever holds its own kind.
 # Run on its own:  python3 tools/tests/test_satchel.py [seed]
 import os, sys
 
@@ -24,6 +26,15 @@ def check(seed, load_addon):
       T.db.satchelPockets = nil
       local b = T:SatchelState()
       ck(b.dish == nil and b.charges.s_stone1 == nil and b.charges.nothing == nil and b.charges.s_stone2 == 3, "an old or broken satchel is tidied")
+      -- a hand-edited save with the wrong kind in a pocket: emptied, the right kind stays
+      s.satchel = { dish = "p_ogre", potion = "s_stone1", supply = "d_wolf" }
+      b = T:SatchelState()
+      ck(b.dish == nil and b.potion == nil and b.supply == nil, "a pocket holding the wrong kind is emptied")
+      s.satchel = { dish = "d_wolf", potion = "p_ogre", supply = "s_stone1" }
+      b = T:SatchelState()
+      ck(b.dish == "d_wolf" and b.potion == "p_ogre" and b.supply == "s_stone1", "the right kinds stay")
+      s.satchel = nil
+      b = T:SatchelState()
       ck(T:SatchelPocketsOpen() == 0 and T:SatchelNextPocketCost() == 0, "no pockets yet, the first is free")
       b.charges = {}
 
@@ -39,6 +50,17 @@ def check(seed, load_addon):
         ck(T.MatTab(sp.key) == "bandages", sp.key .. " sits in the Combat Kit tab")
         ck(T:MatSource(sp.key) and T:MatSource(sp.key):find("Crafted with", 1, true), sp.key .. " says where it comes from")
         ck(not sp.name:find("!", 1, true), "plain name " .. sp.name)
+        local uses = T:MatUses(sp.key)
+        ck(uses[1] and uses[1]:find("satchel", 1, true), sp.key .. " is used by the satchel, not 'unused'")
+        ck(T.MatSellsPlain(T.MAT_BY_KEY[sp.key]), sp.key .. " sells without the Renown bonus")
+      end
+      -- tiers 1 and 2 cost a real share of a gear craft at the same skill (not a free buff)
+      for _, r in ipairs(T.SUPPLY_RECIPES) do
+        if T.SUPPLY_BY_KEY[r.supply].tier < 3 then
+          local tot = 0
+          for _, n in pairs(r.mats) do tot = tot + n end
+          ck(tot >= 750, r.supply .. " costs a real share of a gear craft: " .. tot)
+        end
       end
       -- selling one never pays more than what it took
       for _, r in ipairs(T.SUPPLY_RECIPES) do
@@ -55,11 +77,11 @@ def check(seed, load_addon):
         if r.supply == "s_stone1" then stone1 = r elseif r.supply == "s_stone3" then stone3 = r end
       end
       s.skill.blacksmithing = 100
-      s.mats.copper, s.mats.tin, s.mats.iron = 300, 300, 200
+      s.mats.copper, s.mats.tin, s.mats.iron = 3000, 3000, 2000
       ck(T:CraftBlocked(stone1) and T:CraftBlocked(stone1):find("125", 1, true), "needs Blacksmithing 125")
       s.skill.blacksmithing = 300
       ck(T:RecipeItem(stone1) == T.SUPPLY_BY_KEY.s_stone1, "the recipe's item is the supply")
-      ck(T:Craft(stone1) and s.mats.s_stone1 == 1 and s.mats.copper == 270, "one craft makes one stone")
+      ck(T:Craft(stone1) and s.mats.s_stone1 == 1 and s.mats.copper == 2700, "one craft makes one stone")
       local chat0 = #_chat
       ck(T:CraftAll(stone1) == 9 and s.mats.s_stone1 == 10 and _chat[#_chat]:find("Crafted 9 x Heavy Sharpening Stone", 1, true), "Craft all: " .. tostring(_chat[#_chat]))
       s.mats.thorium, s.mats.arcane, s.mats.arcanite = 300, 30, 2
@@ -67,6 +89,40 @@ def check(seed, load_addon):
       T:SetClass("MAGE")
       ck(T:CraftBlocked(stone1) and T:CraftBlocked(stone1):find("Warrior", 1, true), "a Mage cat can't make stones: " .. tostring(T:CraftBlocked(stone1)))
       T:SetClass("WARRIOR")
+
+      -- supplies teach no skill: at skill 125 a skill 125 recipe would always give a point
+      s.skill.blacksmithing = 125
+      s.mats.copper, s.mats.tin, s.mats.iron = 30000, 30000, 20000
+      local made0 = s.mats.s_stone1
+      for i = 1, 20 do T:Craft(stone1) end
+      ck(s.mats.s_stone1 == made0 + 20 and s.skill.blacksmithing == 125, "supplies never raise the skill: " .. s.skill.blacksmithing)
+      s.skill.blacksmithing = 300
+
+      -- selling at high Renown pays what the raw materials would: Renown never counts twice
+      local function sellGold(fn)
+        local g0 = s.gold
+        fn()
+        return s.gold - g0
+      end
+      local oldRenown = s.renown
+      s.renown = 100
+      s.mats.copper, s.mats.tin, s.mats.iron = 300, 300, 200
+      local rawGold = sellGold(function() T:SellMat("copper", 300); T:SellMat("tin", 300); T:SellMat("iron", 200) end)
+      s.mats.copper, s.mats.tin, s.mats.iron = 300, 300, 200
+      local had = s.mats.s_stone1
+      T:Craft(stone1)
+      ck(s.mats.s_stone1 == had + 1, "crafted one stone to sell")
+      local stoneGold = sellGold(function() T:SellMat("s_stone1", 1) end)
+      ck(rawGold > 0 and stoneGold <= rawGold * 1.0001 + 1, string.format("a stone sells for no more than its ore at Renown 100 (%.0f vs %.0f)", stoneGold, rawGold))
+      s.mats.thorium, s.mats.arcane, s.mats.arcanite = 30, 3, 1
+      local rawDense = 30 * T.MAT_BY_KEY.thorium.value + 3 * T.MAT_BY_KEY.arcane.value
+      local before = s.mats.s_stone3 or 0
+      T:Craft(stone3)
+      s.mats.s_stone3 = s.mats.s_stone3 - before
+      local denseGold = sellGold(function() T:SellMatStack("s_stone3") end)
+      s.mats.s_stone3 = before
+      ck(denseGold <= rawDense * 1.0001 + 20, string.format("a batch of Dense stones sells for no more than its materials (%.0f vs %.0f)", denseGold, rawDense))
+      s.renown = oldRenown
 
       -- pockets: free, then 2,500 and 10,000 TapCoins, for the whole account
       T.db.coins = 3000
@@ -142,13 +198,13 @@ def check(seed, load_addon):
       T.db.coins = 100
       T:AdvSpawn()
       ck(T.db.coins == 100 and run.supply == nil, "no materials: nothing made, nothing paid")
-      s.mats.copper, s.mats.tin, s.mats.iron = 1000, 1000, 1000
+      s.mats.copper, s.mats.tin, s.mats.iron = 10000, 10000, 10000
       T:AdvSpawn()
-      ck(T.db.coins == 50 and run.supply and run.supply.key == "s_stone1" and s.mats.s_stone1 == 9 and s.mats.copper == 700,
+      ck(T.db.coins == 50 and run.supply and run.supply.key == "s_stone1" and s.mats.s_stone1 == 9 and s.mats.copper == 7000,
         "a refill: 50 TapCoins, 10 stones crafted, one loaded (" .. tostring(s.mats.s_stone1) .. ", " .. tostring(s.mats.copper) .. ")")
       T.db.coins = 10
       local n, why2 = T:SatchelRefill("s_stone1")
-      ck(n == 0 and why2:find("50", 1, true) and s.mats.copper == 700, "not enough TapCoins: no refill")
+      ck(n == 0 and why2:find("50", 1, true) and s.mats.copper == 7000, "not enough TapCoins: no refill")
       T:SatchelSetRefill(false)
 
       -- an armor kit cuts damage taken; spellthread does a bit of both
@@ -254,7 +310,8 @@ def check(seed, load_addon):
     if r:
         raise AssertionError("satchel: " + r)
     print("satchel section (pockets free, 2,500 and 10,000 for the account, supplies crafted in batches, 25 charges a pack each, "
-          "capped by zone and level, fallback and Quartermaster refill, dish and potion only when the buff ran out, old saves, the page): all checks passed")
+          "capped by zone and level, fallback and Quartermaster refill, dish and potion only when the buff ran out, old saves, the page, "
+          "plain sales at Renown 100, no skill-ups, pocket kinds): all checks passed")
 
 if __name__ == "__main__":
     HERE = os.path.dirname(os.path.abspath(__file__))

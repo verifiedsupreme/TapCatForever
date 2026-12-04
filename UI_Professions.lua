@@ -1304,7 +1304,7 @@ TCF.UI.Builders.professions = function(page, win)
     end
     if rec.gear then GameTooltip:AddLine("Crafted gear goes straight into your bag.", 0.7, 0.7, 0.7, true) end
     if rec.potion then GameTooltip:AddLine("Brewing raises your Herbalism skill.", 0.7, 0.7, 0.7, true)
-    elseif rec.supply then GameTooltip:AddLine(string.format("One craft makes %d.", rec.n or 1), 0.7, 0.7, 0.7, true)
+    elseif rec.supply then GameTooltip:AddLine(string.format("One craft makes %d. Supplies don't raise your skill.", rec.n or 1), 0.7, 0.7, 0.7, true)
     else TCF.UI.PreviewHint(GameTooltip, win, it) end
     if rec.starter then
       local done, total = TCF:StarterProgress(rec.prof)
@@ -1522,7 +1522,7 @@ TCF.UI.Builders.professions = function(page, win)
         local lockedRow = e.locked
         local skillTxt = ""
         if rec.skill then
-          skillTxt = "  " .. (lockedRow and "|cffff5050" or (isCraft and skillColor(skill, rec.skill) or "|cffaaaaaa")) .. "Skill " .. rec.skill .. "|r"
+          skillTxt = "  " .. (lockedRow and "|cffff5050" or (isCraft and not rec.supply and skillColor(skill, rec.skill) or "|cffaaaaaa")) .. "Skill " .. rec.skill .. "|r"
         end
         vis(r.pot, rec.potion or rec.supply); vis(r.drink, rec.potion and (s.mats[rec.potion] or 0) > 0)
         r.craft:SetText(rec.potion and "Brew" or "Craft")

@@ -1632,8 +1632,9 @@ function TCF:Craft(r)
   local s = S(self)
   for m, n in pairs(r.mats) do s.mats[m] = s.mats[m] - n end
   self.db.stats.crafted = (self.db.stats.crafted or 0) + 1
-  -- crafting skills (Blacksmithing, Leatherworking, Tailoring) improve WoW style
-  if TCF.CRAFT_FAMILY[r.prof] then self:ProfSkillUp(r.prof, r.skill or 1) end
+  -- crafting skills (Blacksmithing, Leatherworking, Tailoring) improve WoW style; (1.7.17) satchel
+  -- supplies are small consumables and teach nothing, so they are never a cheap way to level a craft
+  if TCF.CRAFT_FAMILY[r.prof] and not r.supply then self:ProfSkillUp(r.prof, r.skill or 1) end
   if r.starter then
     s.starterMade = type(s.starterMade) == "table" and s.starterMade or {}
     s.starterMade[r.gear] = true
@@ -1670,8 +1671,9 @@ function TCF:Craft(r)
 end
 
 -- (1.7.11) gathered ore, leather and cloth, and bandages, sell without the Renown bonus: Renown already
--- gives more of them (TCF:OpMatsPerCycle), so it would count twice
-local PLAIN_SALE = { mining = true, skinning = true, cloth = true, firstaid = true }
+-- gives more of them (TCF:OpMatsPerCycle), so it would count twice. (1.7.17) Satchel supplies too:
+-- they are made from those materials, so crafting and selling them never doubles Renown
+local PLAIN_SALE = { mining = true, skinning = true, cloth = true, firstaid = true, supply = true }
 function TCF.MatSellsPlain(m) return m ~= nil and PLAIN_SALE[m.prof] == true end
 function TCF:SellMat(key, n)
   local s = S(self)

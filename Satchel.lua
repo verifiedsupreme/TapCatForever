@@ -50,18 +50,21 @@ TCF.SUPPLIES = {
   { key = "s_thread3", name = "Arcane Spellthread",     icon = "INV_Fabric_Spellfire",         craft = "tailoring",      line = "thread", tier = 3 },
 }
 -- recipes: supply, skill, makes, materials. The tier 3 ones take one of the craft's daily materials
--- (ProfDepth.lua TCF.DAILY_MATS) and make a batch, so a daily craft goes a long way.
+-- (ProfDepth.lua TCF.DAILY_MATS) and make a batch, so a daily craft goes a long way. Tiers 1 and 2
+-- cost a real share of a gear craft at their skill (about 800 materials against 800-2,400 at 125,
+-- and 1,000 against 3,600-6,600 at 200), so an always-on buff is a choice, not free. Supplies teach
+-- no skill (Professions.lua TCF:Craft), so they are never a cheap way to level a craft.
 local RECIPES = {
-  { "s_stone1",  125, 1,  { copper = 30, tin = 30, iron = 20 } },
-  { "s_stone2",  200, 1,  { mithril = 30, iron = 20 } },
+  { "s_stone1",  125, 1,  { copper = 300, tin = 300, iron = 200 } },
+  { "s_stone2",  200, 1,  { mithril = 600, iron = 400 } },
   { "s_stone3",  250, 20, { thorium = 30, arcane = 3, arcanite = 1 } },
   { "s_weight3", 250, 20, { thorium = 30, arcane = 3, enchthorium = 1 } },
-  { "s_kit1",    125, 1,  { lightleather = 30, mediumleather = 30, heavyleather = 20 } },
-  { "s_kit2",    200, 1,  { thickleather = 30, heavyleather = 20 } },
+  { "s_kit1",    125, 1,  { lightleather = 300, mediumleather = 300, heavyleather = 200 } },
+  { "s_kit2",    200, 1,  { thickleather = 600, heavyleather = 400 } },
   { "s_kit3",    250, 20, { ruggedleather = 30, devilsaur = 3, curedhide = 1 } },
   { "s_kit3",    250, 20, { ruggedleather = 30, devilsaur = 3, enchleather = 1 } },
-  { "s_thread1", 125, 1,  { linen = 30, wool = 30, silk = 20 } },
-  { "s_thread2", 200, 1,  { mageweave = 30, runecloth = 20 } },
+  { "s_thread1", 125, 1,  { linen = 300, wool = 300, silk = 200 } },
+  { "s_thread2", 200, 1,  { mageweave = 600, runecloth = 400 } },
   { "s_thread3", 250, 20, { runecloth = 30, felcloth = 3, spellcloth = 1 } },
   { "s_thread3", 250, 20, { runecloth = 30, felcloth = 3, primalmooncloth = 1 } },
   { "s_thread3", 250, 20, { runecloth = 30, felcloth = 3, shadowcloth = 1 } },
@@ -80,8 +83,9 @@ do
     TCF.SUPPLY_RECIPES[#TCF.SUPPLY_RECIPES + 1] = r
     local list = TCF.RECIPES[sp.craft]
     if list then list[#list + 1] = r end
-    -- what one sells for: the gathered materials it took (daily materials are worth nothing), so
-    -- crafting and selling never makes Trade Gold out of nothing
+    -- what one sells for: the gathered materials it took (daily materials are worth nothing). It
+    -- sells without the Renown bonus like those materials (Professions.lua PLAIN_SALE), so crafting
+    -- and selling never makes Trade Gold out of nothing, at any Renown
     if not TCF.MAT_BY_KEY[e[1]] then
       local worth = 0
       for k, n in pairs(e[4]) do
@@ -131,6 +135,8 @@ function TCF:SupplyCap(zone, level)
 end
 
 ---------------------------------------------------------------- state
+-- what each pocket can hold: the table of its kind
+local POCKET_KINDS = { dish = "COOK_BY_KEY", potion = "POTION_BY_KEY", supply = "SUPPLY_BY_KEY" }
 local function account(self)
   local db = self.db
   if type(db.satchelPockets) ~= "table" then db.satchelPockets = {} end
@@ -142,8 +148,10 @@ function TCF:SatchelState(class)
   local b = s.satchel
   if type(b) ~= "table" then b = {}; s.satchel = b end
   if type(b.charges) ~= "table" then b.charges = {} end
-  for _, k in ipairs({ "dish", "potion", "supply" }) do
-    if b[k] ~= nil and type(b[k]) ~= "string" then b[k] = nil end
+  -- each pocket holds only its own kind (a hand-edited save could put a potion in the dish pocket)
+  for k, tname in pairs(POCKET_KINDS) do
+    local v, list = b[k], TCF[tname]
+    if v ~= nil and (type(v) ~= "string" or not (list and list[v])) then b[k] = nil end
   end
   for k, n in pairs(b.charges) do
     n = tonumber(n)
@@ -201,10 +209,8 @@ function TCF:SatchelSet(pocket, key)
   if not TCF.SATCHEL_POCKET_BY_KEY[pocket] then return false end
   local b = self:SatchelState()
   if key ~= nil then
-    local ok = (pocket == "dish" and TCF.COOK_BY_KEY and TCF.COOK_BY_KEY[key])
-      or (pocket == "potion" and TCF.POTION_BY_KEY and TCF.POTION_BY_KEY[key])
-      or (pocket == "supply" and TCF.SUPPLY_BY_KEY[key])
-    if not ok then return false end
+    local list = TCF[POCKET_KINDS[pocket]]
+    if not (list and list[key]) then return false end
   end
   b[pocket] = key
   if pocket == "supply" then b.warned = nil end
@@ -404,6 +410,15 @@ do
     end
   end
   for _, tb in ipairs(TCF.BAG_TABS or {}) do if tb.key == "bandages" then tb.name = "Combat Kit" end end
+  -- what it's used for (the Bag and Compendium tooltips would say "not used by anything" otherwise)
+  local uses = TCF.MatUses
+  if uses then
+    TCF.MatUses = function(self, key, ...)
+      local out = uses(self, key, ...)
+      if TCF.SUPPLY_BY_KEY[key] then table.insert(out, 1, "the satchel's supply pocket (Adventure)") end
+      return out
+    end
+  end
   local source = TCF.MatSource
   if source then
     TCF.MatSource = function(self, key, ...)
