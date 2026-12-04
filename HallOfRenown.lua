@@ -447,3 +447,41 @@ end
 function TCF.HallSkinLine(g)
   return string.format("Hall of Renown: reach %s Renown with a cat (its highest Renown counts)", TCF.Commas(g.renown or 0))
 end
+
+---------------------------------------------------------------- test boosts (TestTools.lua, test mode only)
+if TCF.RegisterTestBoost then
+  local R = TCF.RegisterTestBoost
+  R("Hall of Renown", "hallrp", "+10k Renown points", function(self)
+    local d = D(self); d.rp = (d.rp or 0) + 10000
+  end, { all = true })
+  -- every Renown shop perk at its top rank, so the Legacy perks open
+  R("Hall of Renown", "hallperks", "Renown shop maxed", function(self)
+    local d = D(self)
+    for _, p in ipairs(TCF.RENOWN_PERKS or {}) do d.perks[p.key] = #p.costs end
+  end, { all = true })
+  -- this cat's highest Renown ever reaches the last milestone: titles, the skin and the companion
+  R("Hall of Renown", "hallmiles", "Every milestone", function(self)
+    local s = S(self)
+    local top = TCF.HALL_MILESTONES[#TCF.HALL_MILESTONES].goal
+    s.renownEver = max(tonumber(s.renownEver) or 0, top)
+    return self:HallCheckMilestones(self.db.class) > 0
+  end, { all = true })
+  R("Hall of Renown", "hallregalia", "Every Regalia", function(self)
+    local h = hall(self)
+    for r = h.crest + 1, #TCF.HALL_CREST_COSTS do
+      h.crest = r
+      give(self, TCF.ITEMS[TCF.HallCrestId(r)])
+    end
+    if not self:HallOwnsPaws() then h.paws = true; give(self, TCF.ITEMS.tap_goldenpaws) end
+    h.tool = true
+    self:HallToolRefresh()
+  end, { all = true })
+  R("Hall of Renown", "halllegacy", "Legacy perks +5", function(self)
+    local h = hall(self)
+    for _, p in ipairs(TCF.HALL_LEGACY) do
+      local r = self:HallLegacyRank(p.key) + 5
+      if p.key == "swift" then r = min(r, TCF.HALL_SWIFT_MAX) end
+      h.legacy[p.key] = r
+    end
+  end)
+end

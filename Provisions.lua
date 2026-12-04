@@ -552,6 +552,50 @@ function TCF:ProvisionsClaimParty(g, won, xp)
   if L then self:GiveFieldHaul(g.place, mine, L[1] / 3600 * (D and D.reward or 1), name) end
 end
 
+---------------------------------------------------------------- test boosts (TestTools.lua, test mode only)
+-- (UI_Provisions.lua adds "+50 crate goods" and "Expeditions home now" to the Expeditions group;
+-- "+50 crate goods" piles 50 of each on, "Top up crate goods" here only fills up to one 24-hour crate)
+-- every cat with a trade has the goods for each crate on the longest trip: topped up, never piled on
+local function crateGoods(self)
+  local need = {}
+  for _, p in ipairs(TCF.PROVISIONS) do
+    for _, part in ipairs(TCF.ProvisionNeeds(p.key, 24 * 3600)) do need[part[1]] = max(need[part[1]] or 0, part[2]) end
+  end
+  local cats = 0
+  for _, cl in ipairs(TCF.CLASSES) do
+    local cd = self.db.classData and self.db.classData[cl.key]
+    if type(cd) == "table" then
+      local s = self:ProfState(cl.key)
+      for what, n in pairs(need) do
+        -- the whole amount of every kind on its own (bandages: each tier, so any trip's tier has them)
+        local keys = goodsOf(what, 0)
+        for _, k in ipairs(keys) do
+          if TCF.MAT_BY_KEY[k] and (s.mats[k] or 0) < n then s.mats[k] = n end
+        end
+      end
+      cats = cats + 1
+    end
+  end
+  return cats > 0
+end
+if TCF.RegisterTestBoost then
+  local R = TCF.RegisterTestBoost
+  R("Provisions", "provcrates", "Top up crate goods", crateGoods, { all = true })
+  for _, p in ipairs(TCF.PROVISIONS) do
+    -- the crate picked for the next solo and party trips, with the goods for it
+    R("Provisions", "provpick" .. p.key, "Pick: " .. (p.name:match("(%S+)$") or p.name), function(self)
+      crateGoods(self)
+      self:SetProvisionPick("solo", p.key)
+      self:SetProvisionPick("party", p.key)
+    end)
+  end
+  R("Provisions", "provnone", "Pick: no crate", function(self)
+    self:SetProvisionPick("solo", nil)
+    self:SetProvisionPick("party", nil)
+  end)
+  R("Provisions", "provrelease", "Held crate back", function(self) return self:ProvisionsPartyRelease(true) end)
+end
+
 -- the Profession Bag's "used for" line for goods a crate takes (Bag.lua TCF:MatUses), or nil
 function TCF.ProvisionUseOf(key)
   if TCF.BANDAGE_BY_KEY and TCF.BANDAGE_BY_KEY[key] then return "a Field Kit for expeditions" end

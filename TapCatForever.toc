@@ -13,6 +13,7 @@
 Data.lua
 ArtData.lua
 Core.lua
+TestTools.lua
 AccountCats.lua
 Gear.lua
 GearData.lua
@@ -101,7 +102,6 @@ PartyExpeditions.lua
 Provisions.lua
 UI_Companions.lua
 UI_CompanionTreats.lua
-TestTools.lua
 DevView.lua
 Leaderboard.lua
 Casino.lua

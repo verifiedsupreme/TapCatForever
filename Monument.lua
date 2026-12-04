@@ -328,6 +328,36 @@ function TCF:TycoonStats()
   return min(m, cap), min(floor(rn), cap), min(floor(mw), cap), min(gr, 99), min(st, 999)
 end
 
+---------------------------------------------------------------- test boosts (TestTools.lua, test mode only)
+-- the Monument rises n tiers: this cat gets the Trade Gold each tier still needs and pours it in, so
+-- the TapCoins, titles and looks come exactly as they do in play
+local function testTiers(self, n)
+  local up = 0
+  for _ = 1, n do
+    local need = self:MonumentNeed()
+    if not need then break end
+    local s = self:ProfState()
+    s.gold = num(s.gold) + need + 1
+    local ok, _, gained = self:MonumentPour("tier")
+    if not ok then break end
+    up = up + (gained or 0)
+  end
+  return up > 0
+end
+if TCF.RegisterTestBoost then
+  local R = TCF.RegisterTestBoost
+  R("Monument", "montier", "Monument +1 tier", function(self) return testTiers(self, 1) end, { all = true })
+  R("Monument", "montier5", "Monument +5 tiers", function(self) return testTiers(self, 5) end)
+  R("Monument", "montier10", "Monument tier 10", function(self)
+    local t = self:MonumentTier()
+    if t >= 10 then return false end
+    return testTiers(self, 10 - t)
+  end)
+  R("Monument", "monexcap", "Exchange cap reset", function(self) mon(self).ex.bought = 0 end, { all = true })
+  -- the weekly reset: the goldsmith sells his full 300 TapCoins again
+  TCF.RegisterTestWeekReset("monument", function(self) mon(self).ex.bought = 0 end)
+end
+
 -- one line for a party member's profile (Party.lua): "Monument: Bronze statue (tier 7)"
 function TCF.MonumentProfileLine(tier)
   tier = floor(num(tier))

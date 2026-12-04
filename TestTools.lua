@@ -329,10 +329,14 @@ end
 -- Every system adds its own test boosts here, so the Boosts page always covers everything:
 --   TCF.RegisterTestBoost(group, key, label, fn, opts)   opts.all: part of the group's "All" button
 --   TCF.RegisterTestDayReset(key, fn)                    "New day" runs every one of these
+--   TCF.RegisterTestWeekReset(key, fn)                   "New week" runs every one of these (1.7.17)
 -- fn(self) runs on the cat you're playing; return false (or error) to say it didn't apply.
+-- This file loads right after Core.lua (TapCatForever.toc), so every feature file can register its
+-- own boosts at load time. Boost keys are global: start them with the feature's own key.
 TCF.TEST_BOOSTS = TCF.TEST_BOOSTS or {}
 TCF.TEST_BOOST_GROUPS = TCF.TEST_BOOST_GROUPS or {}
 TCF.TEST_DAY_RESETS = TCF.TEST_DAY_RESETS or {}
+TCF.TEST_WEEK_RESETS = TCF.TEST_WEEK_RESETS or {}
 
 function TCF.RegisterTestBoost(group, key, label, fn, opts)
   if type(fn) ~= "function" then return end
@@ -345,6 +349,10 @@ end
 
 function TCF.RegisterTestDayReset(key, fn)
   if type(fn) == "function" then TCF.TEST_DAY_RESETS[key] = fn end
+end
+
+function TCF.RegisterTestWeekReset(key, fn)
+  if type(fn) == "function" then TCF.TEST_WEEK_RESETS[key] = fn end
 end
 
 local function boostByKey(key)
@@ -380,15 +388,28 @@ function TCF:TestBoostAll(group)
   return n
 end
 
--- daily limits start over, as if a new day had begun
+-- daily limits start over, as if a new day had begun: one reset fails, the rest still run
 function TCF:TestNewDay()
   if not self:TestModeOn() then return 0 end
   local n = 0
-  for _, fn in pairs(TCF.TEST_DAY_RESETS) do
-    local ok = pcall(fn, self)
-    if ok then n = n + 1 end
+  for key, fn in pairs(TCF.TEST_DAY_RESETS) do
+    local ok, err = pcall(fn, self)
+    if ok then n = n + 1 else self:Print("Test: day reset " .. tostring(key) .. " failed: " .. tostring(err), true) end
   end
   self:Print("Test: a new day. Daily limits start over.", true)
+  self:MarkDirty(); self:RefreshAll()
+  return n
+end
+
+-- weekly limits start over, as if the weekly reset (Tuesday) had come: one reset fails, the rest still run
+function TCF:TestNewWeek()
+  if not self:TestModeOn() then return 0 end
+  local n = 0
+  for key, fn in pairs(TCF.TEST_WEEK_RESETS) do
+    local ok, err = pcall(fn, self)
+    if ok then n = n + 1 else self:Print("Test: week reset " .. tostring(key) .. " failed: " .. tostring(err), true) end
+  end
+  self:Print("Test: a new week. Weekly limits start over.", true)
   self:MarkDirty(); self:RefreshAll()
   return n
 end
@@ -403,7 +424,8 @@ end
 ---------------------------------------------------------------- boosts for the systems already here
 local R = TCF.RegisterTestBoost
 
-R("Time", "newday", "New day (daily limits)", function(self) self:TestNewDay() end)
+R("Time", "newday", "New day", function(self) self:TestNewDay() end)
+R("Time", "newweek", "New week", function(self) self:TestNewWeek() end)
 R("Time", "hour1", "Skip 1 hour", function(self) return self:TestSkipHours(1) end)
 R("Time", "hour8", "Skip 8 hours", function(self) return self:TestSkipHours(8) end)
 R("Time", "hour24", "Skip 24 hours", function(self) return self:TestSkipHours(24) end)
@@ -423,7 +445,7 @@ R("Professions", "gold1t", "+1T Trade Gold", function(self)
 end, { all = true })
 R("Professions", "profsopen", "Unlock professions", function(self) self:TestCheat("renown") end, { all = true })
 R("Professions", "skills300", "Skills to 300", function(self) return self:TestSet("skillmax") end, { all = true })
-R("Professions", "mats1k", "+1,000 every material", function(self)
+R("Professions", "mats1k", "+1k every material", function(self)
   local s = self:ProfState()
   for key in pairs(TCF.MAT_BY_KEY or {}) do s.mats[key] = (s.mats[key] or 0) + 1000 end
 end, { all = true })
@@ -452,10 +474,30 @@ TCF.RegisterTestDayReset("quests", function(self)
   if self.db.quests then self.db.quests.day = "" end
   if self.EnsureQuests then self:EnsureQuests() end
 end)
+TCF.RegisterTestWeekReset("quests", function(self)
+  if self.db.quests then self.db.quests.week = "" end
+  if self.EnsureQuests then self:EnsureQuests() end
+end)
 
 ---------------------------------------------------------------- the Boosts window
 -- one line per group heading, then its buttons four to a row; the wheel scrolls
 local LINES, BW_COLS = 13, 4
+-- a label wider than its button switches to the small font (measured in the normal font each time)
+local function fitLabel(btn)
+  if not (btn.GetFontString and btn.SetNormalFontObject) then return end
+  if btn.fitSmall then
+    btn:SetNormalFontObject("GameFontNormal"); btn:SetHighlightFontObject("GameFontHighlight")
+    btn.fitSmall = nil
+  end
+  local fs = btn:GetFontString()
+  local w = fs and fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()
+  if type(w) ~= "number" then w = fs and fs.GetStringWidth and fs:GetStringWidth() end
+  local room = btn.GetWidth and btn:GetWidth()
+  if type(w) == "number" and type(room) == "number" and room > 0 and w > room - 14 then
+    btn:SetNormalFontObject("GameFontNormalSmall"); btn:SetHighlightFontObject("GameFontHighlightSmall")
+    btn.fitSmall = true
+  end
+end
 function TCF:CreateTestBoosts()
   local U = TCF.UI
   local Text, Button = U.Text, U.Button
@@ -489,6 +531,8 @@ function TCF:CreateTestBoosts()
   end
   f.note = Text(f, "GameFontDisableSmall", nil, "CENTER"); f.note:SetPoint("BOTTOM", 0, 14); f.note:SetWidth(W - 40)
   f.note:SetText("Test mode only. Scroll for more. These change your real save: keep a saved state in Test tools.")
+  -- where the list is: the groups shown now, of how many (the wheel scrolls through every group)
+  f.pos = Text(f, "GameFontDisableSmall", nil, "RIGHT"); f.pos:SetPoint("TOPRIGHT", -40, -20)
   f:EnableMouseWheel(true)
   f:SetScript("OnMouseWheel", function(s, d) s.scroll = max(0, min((s.maxScroll or 0), s.scroll - d)); s:Refresh() end)
 
@@ -512,6 +556,13 @@ function TCF:CreateTestBoosts()
     local lines = self:Lines()
     self.maxScroll = max(0, #lines - LINES)
     self.scroll = min(self.scroll, self.maxScroll)
+    local first, last = nil, nil
+    local gi = 0
+    for i, l in ipairs(lines) do
+      if l.head then gi = gi + 1 end
+      if i > self.scroll and i <= self.scroll + LINES and gi > 0 then first = first or gi; last = gi end
+    end
+    self.pos:SetText(first and string.format("Groups %d-%d of %d", first, last, #TCF.TEST_BOOST_GROUPS) or "")
     for i = 1, LINES do
       local l = lines[i + self.scroll]
       local h, a = self.heads[i], self.alls[i]
@@ -523,6 +574,7 @@ function TCF:CreateTestBoosts()
         local btn, b = self.btns[i][c], l and l.row and l.row[c]
         btn.key = b and b.key or nil
         btn:SetText(b and b.label or "")
+        fitLabel(btn)
         btn:SetShown(b and true or false)
       end
     end

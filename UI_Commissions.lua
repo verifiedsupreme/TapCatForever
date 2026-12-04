@@ -366,10 +366,3 @@ function TCF.UI.CommissionPanel(qp, win)
   end
   return p
 end
-
--- (1.7.17) the test tools' boosts for the Weekly Commissions (Commissions.lua), where TestTools.lua has them
-if TCF.RegisterTestBoost then
-  for _, b in ipairs(TCF.COMMISSION_TEST_BOOSTS or {}) do
-    TCF.RegisterTestBoost("Commissions", b[1], b[2], b[3], b[4] and { all = true } or nil)
-  end
-end

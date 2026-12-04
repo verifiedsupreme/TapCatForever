@@ -585,28 +585,72 @@ function TCF:CommissionSummary()
 end
 
 ---------------------------------------------------------------- test boosts
--- for the test tools' Boosts page (TCF.RegisterTestBoost, 1.7.17 on). UI_Commissions.lua registers them,
--- since it loads after TestTools.lua. { key, label, fn(self), part of the group's "All" button };
--- fn returns false when it didn't apply.
+-- the test tools' Boosts page (TestTools.lua loads first, so they are registered right here).
+-- { key, label, fn(self), part of the group's "All" button }; fn returns false when it didn't apply.
+local function partsIn(self)
+  local n = 0
+  for _, cm in ipairs((self:CommissionBoard())) do
+    if not cm.claimed then
+      for _, f in ipairs(FAMS) do
+        local part = cm.parts[f]
+        if part and not part.done then part.done, part.by = true, self.db.class; n = n + 1 end
+      end
+    end
+  end
+  return n
+end
+local function provIn(self)
+  local n = 0
+  for _, cm in ipairs((self:CommissionBoard())) do
+    if not cm.claimed and type(cm.prov) == "table" then
+      for _, e in pairs(cm.prov) do
+        if type(e) == "table" and not e.done then e.done, e.by = true, self.db.class; n = n + 1 end
+      end
+    end
+  end
+  return n
+end
 TCF.COMMISSION_TEST_BOOSTS = {
   { "commseals", "+10 Commission Seals", function(self)
       local st = self:CommissionState()
       st.seals, st.sealsEver = st.seals + 10, st.sealsEver + 10
     end, true },
+  -- this cat counts as having reached its furthest spot, so all three tiers are posted this week
+  { "commreach", "Post every tier", function(self)
+      local s = self:ProfState()
+      s.commReach = max(tonumber(s.commReach) or 0, self:SpotCount())
+      return #(self:CommissionBoard()) > 0
+    end, true },
   { "commweek", "New commission week", function(self)
       self:CommissionState().week = nil
       return #(self:CommissionBoard()) > 0
     end },
-  { "commparts", "Commission parts in", function(self)
+  { "commparts", "Parts in", function(self) return partsIn(self) > 0 end },
+  { "commprov", "Provisions in", function(self) return provIn(self) > 0 end },
+  -- every part and crate in, then every commission on the board claimed (TapCoins, chests and Seals)
+  { "commclaim", "Complete the board", function(self)
+      partsIn(self); provIn(self)
       local n = 0
-      for _, cm in ipairs((self:CommissionBoard())) do
-        if not cm.claimed then
-          for _, f in ipairs(FAMS) do
-            local part = cm.parts[f]
-            if part and not part.done then part.done, part.by = true, self.db.class; n = n + 1 end
-          end
-        end
+      for i = 1, #(self:CommissionBoard(true)) do
+        if self:CommissionReady(i) and self:CommissionClaim(i) then n = n + 1 end
       end
       return n > 0
     end },
+  -- enough Seals for everything in the Seal shop not bought yet
+  { "commshop", "Seals for the shop", function(self)
+      local st, need = self:CommissionState(), 0
+      for _, e in ipairs(TCF.COMMISSION_SHOP) do
+        if not self:CommissionShopOwned(e.key) then need = need + e.seals end
+      end
+      if st.seals >= need then return false end
+      st.sealsEver = st.sealsEver + (need - st.seals)
+      st.seals = need
+    end, true },
 }
+if TCF.RegisterTestBoost then
+  for _, b in ipairs(TCF.COMMISSION_TEST_BOOSTS) do
+    TCF.RegisterTestBoost("Commissions", b[1], b[2], b[3], b[4] and { all = true } or nil)
+  end
+  -- the weekly reset posts a new board (the Seals stay)
+  TCF.RegisterTestWeekReset("commissions", function(self) self:CommissionState().week = nil end)
+end

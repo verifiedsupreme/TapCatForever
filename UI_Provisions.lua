@@ -154,7 +154,7 @@ end
 ---------------------------------------------------------------- test boosts (TestTools.lua, loaded by now)
 if TCF.RegisterTestBoost then
   -- every cat with a trade: 50 of each bandage, dish and potion, 5 of each rare find and daily material
-  TCF.RegisterTestBoost("Expeditions", "provgoods", "Crate goods for every cat", function(self)
+  TCF.RegisterTestBoost("Expeditions", "provgoods", "+50 crate goods", function(self)
     local keys = {}
     for _, b in ipairs(TCF.BANDAGES or {}) do keys[b[1]] = 50 end
     for _, r in ipairs(TCF.COOK_RECIPES or {}) do keys[r[1]] = 50 end
