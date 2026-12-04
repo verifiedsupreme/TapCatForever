@@ -148,7 +148,8 @@ function TCF:CreateHallWindow()
       tt:AddLine(string.format("When this cat's highest Renown ever reaches %s, it earns %s.", commas(m.goal), TCF.HallMilestoneReward(m)), 1, 1, 1, true)
       if m.title then tt:AddLine("Titles are your account's. Click your cat's title in the main window to show one.", 0.7, 0.7, 0.7, true) end
       if m.companion then tt:AddLine("Companions are your account's: every one of your cats can choose it.", 0.7, 0.7, 0.7, true) end
-      tt:AddLine(string.format("It is also the %s class achievement \"%s\" (%d TapCoins and a chest).", className(), m.achName, m.coins), 0.7, 0.7, 0.7, true)
+      local extra = TCF.ChestRewardText and TCF.ChestRewardText(m.chest, "classach") or "a chest"
+      tt:AddLine(string.format("It is also the %s class achievement \"%s\" (%d TapCoins and %s).", className(), m.achName, m.coins, extra), 0.7, 0.7, 0.7, true)
     end)
     f.miles[i] = c
   end

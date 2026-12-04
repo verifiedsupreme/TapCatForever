@@ -207,7 +207,7 @@ def check(seed, load_addon):
       ck(T.CHEST_BY_KEY.pouch and T:ChestsOf("pouch") == 0, "no pouches")
     ''')
 
-    # the sources name tickets where players read them
+    # the sources name tickets where players read them (the present and party claims also run above)
     for name, want in (("Expeditions.lua", 'AwardChestOrTickets(e.chest[1], e.name, "expedition")'),
                        ("PartyExpeditions.lua", 'AwardChestOrTickets(main, label, "party"'),
                        ("Provisions.lua", 'AwardChestOrTickets(main, "Party expedition: " .. name, "party"'),
@@ -299,6 +299,84 @@ def check(seed, load_addon):
     run(again, r'''
       local f = T:FaireState()
       ck(f.tickets == 1000 and f.tradeLeft == 0 and not (_G.TapCatForeverPouchTrade and _G.TapCatForeverPouchTrade:IsShown()), "a later login changes nothing")
+    ''')
+
+    # ---------------------------------------------------------------- the real claim paths with the ticket branch forced
+    # ClaimCompanionGift, GroupExpClaim and the Lucky Charm Sack in ProvisionsClaimParty roll with their file's local
+    # random; force that roll so the ticket branch runs on every seed, then put it back.
+    real = load_addon()
+    real.execute("math.randomseed(%d)" % (seed % 2147483647))
+    run(real, r'''
+      local function forceRandom(fn, v)
+        for i = 1, 255 do
+          local n, orig = debug.getupvalue(fn, i)
+          if not n then break end
+          if n == "random" then
+            debug.setupvalue(fn, i, function(...) if select("#", ...) > 0 then return orig(...) end return v end)
+            return function() debug.setupvalue(fn, i, orig) end
+          end
+        end
+        error("no random upvalue")
+      end
+      T:SetClass("MAGE")
+      -- a companion present: the 30% ticket branch, 3 Prize Tickets for the Jar
+      T.db.coins = 1e7
+      ck(T:BuyCompanion("silver"), "a companion")
+      T.CompanionTreatState(T).fond.silver = 35000
+      local pr0, jar0, chests0, coins0 = earned("present"), T:FaireJar(), T:ChestCount(), T.db.coins
+      local undo = forceRandom(T.ClaimCompanionGift, 0.1)
+      local ok, what = T:ClaimCompanionGift("silver")
+      undo()
+      ck(ok and earned("present") == pr0 + 3 and T:FaireJar() == jar0 + 3, "a present pays 3 Jar tickets: " .. tostring(what) .. " " .. (earned("present") - pr0))
+      ck(T:ChestCount() == chests0 and pouches() == 0 and T.db.coins == coins0, "no pouch and no TapCoins from a present")
+      ck(type(what) == "string" and what:find("Prize Tickets", 1, true), "the present names its tickets: " .. tostring(what))
+      ck(_chat[#_chat]:find("Ticket Jar", 1, true), "its chat line: " .. tostring(_chat[#_chat]))
+
+      -- a normal (not raid) party expedition, won, every chest roll hits, with the Lucky Charm Sack
+      local realTime, _t = time, time()
+      time = function() return _t end
+      local st = T.db.expeditions or {}
+      T.db.expeditions = st
+      st.active = st.active or {}
+      local p = T.GroupExpPlace("dm")
+      ck(p and not p.raid, "the Deadmines is a dungeon")
+      local _, _, rolls = T.GroupExpRewards("dm", 3, 1, 2)
+      ck(T.GroupExpChests("dm", 1) == "pouch" and rolls == 1, "a 1 h Normal dungeon trip: one pouch roll")
+      st.group = { id = "abcdef", place = "dm", len = 3, diff = 1, start = _t - 3600, finish = _t - 1, seed = 5, power = 2000, need = 1000,
+        chance = 1000, crate = "sack", players = { { name = "Me", power = 1000, cats = { "MAGE" } }, { name = "Friend", power = 1000, cats = { "WARRIOR" } } },
+        mine = { "MAGE" } }
+      local pa0, jar1, chests1 = earned("party"), T:FaireJar(), T:ChestCount()
+      local undoG = forceRandom(T.GroupExpClaim, 0)
+      local undoP = forceRandom(T.ProvisionsClaimParty, 0)
+      local won = T:GroupExpClaim()
+      undoG(); undoP()
+      time = realTime
+      ck(won == true and st.group == nil, "the party expedition came home a success")
+      ck(earned("party") == pa0 + 6 and T:FaireJar() == jar1 + 6, "the pouch roll and the sack's roll: 3 Jar tickets each: " .. (earned("party") - pa0))
+      ck(T:ChestCount() == chests1 and pouches() == 0, "no pouch from a party expedition")
+      local saw = 0
+      for i = math.max(1, #_chat - 8), #_chat do
+        if _chat[i]:find("Party expedition: ", 1, true) and _chat[i]:find("Ticket Jar", 1, true) then saw = saw + 1 end
+      end
+      ck(saw == 2, "two chat lines name the Jar tickets: " .. saw)
+
+      -- where players read about rewards: the Hall's Tradesman milestone and the Compendium's chest list
+      local w = T.hallWin or T:CreateHallWindow()
+      T.hallWin = w
+      local lines = {}
+      GameTooltip.AddLine = function(_, t) lines[#lines + 1] = tostring(t) end
+      for i, c in ipairs(w.miles) do
+        lines = {}
+        if c.scripts.OnEnter then c.scripts.OnEnter(c) end
+        local tip = table.concat(lines, "\n")
+        local want = T.HALL_MILESTONES[i].chest == "pouch" and "(20 TapCoins and 10 Prize Tickets)." or ("TapCoins and " .. T.ChestRewardText(T.HALL_MILESTONES[i].chest) .. ").")
+        ck(tip:find(want, 1, true) and not tip:find("and a chest", 1, true), "milestone " .. i .. " tooltip: " .. tip)
+      end
+      GameTooltip.AddLine = nil
+      local loot
+      for _, it in ipairs(T.ITEM_LIST) do if it.source == "loot" and it.rarity == 2 then loot = it; break end end
+      local how = table.concat(T:HowToGet(loot), "\n")
+      ck(how:find("Chests that can hold Uncommon cosmetics: ", 1, true) and not how:find("Pouch", 1, true), "the Compendium skips the old pouch: " .. how)
     ''')
 
     # ---------------------------------------------------------------- the design's examples, and trading in parts

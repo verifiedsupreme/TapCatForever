@@ -194,8 +194,8 @@ local RACE_NAMES = {
 local function chestsFor(rarity)
   local names = {}
   for _, ch in ipairs(TCF.CHESTS) do
-    -- a gear-only chest (the Raider's Hoard) never gives a cosmetic
-    if not ch.gearOnly and (ch.weights[rarity] or 0) > 0 then names[#names + 1] = ch.name end
+    -- a gear-only chest (the Raider's Hoard) never gives a cosmetic; a legacy one (the old pouch) no longer drops
+    if not ch.gearOnly and not ch.legacy and ((ch.weights or {})[rarity] or 0) > 0 then names[#names + 1] = ch.name end
   end
   return table.concat(names, ", ")
 end
