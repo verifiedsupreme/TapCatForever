@@ -1670,7 +1670,9 @@ TCF.UI.Builders.professions = function(page, win)
     local g = TCF.GUILDS[craft]
     tt:AddLine(g.name, 1, 0.82, 0)
     tt:AddLine("Fill work orders to earn reputation. Ranks: Initiate, Apprentice, Journeyman, Expert, Artisan, Master and Grand Master. The legendary recipes need a high rank, and Grand Master gives the title " .. g.master .. ".", 1, 1, 1, true)
+    tt:AddLine("Every point of reputation also gives a Guild Mark to spend at the Quartermaster, past Grand Master too.", 1, 0.82, 0, true)
   end)
+  if TCF.UI.QuartermasterAttach then TCF.UI.QuartermasterAttach(gHead, win) end   -- (1.7.17) UI_Quartermaster.lua
   -- specialization
   local gSpec = Panel(guildView, 532, 44, 0.85); gSpec:SetPoint("TOP", 0, -60)
   gSpec.text = Text(gSpec, "GameFontHighlightSmall", nil, "LEFT"); gSpec.text:SetPoint("LEFT", 10, 0); gSpec.text:SetWidth(512)
@@ -1708,7 +1710,7 @@ TCF.UI.Builders.professions = function(page, win)
   -- work orders
   local gOrdHead = Text(guildView, "GameFontNormal", nil, "LEFT"); gOrdHead:SetPoint("TOPLEFT", 14, -158); gOrdHead:SetWidth(520)
   local orderRows = {}
-  for k = 1, 5 do
+  for k = 1, 6 do   -- (1.7.17) a sixth row for the Quartermaster's Standing Order
     local r = Panel(guildView, 532, 38, 0.85); r:SetPoint("TOP", 0, -176 - (k - 1) * 40)
     r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(28, 28); r.icon:SetPoint("LEFT", 6, 0)
     r.text = Text(r, "GameFontHighlightSmall", nil, "LEFT"); r.text:SetPoint("TOPLEFT", 42, -5); r.text:SetWidth(380)
@@ -1832,6 +1834,7 @@ TCF.UI.Builders.professions = function(page, win)
         r.btn:SetText(reach >= o.n and "Deliver" or "Deliver part")
       end
     end
+    if TCF.UI.QuartermasterGuildRefresh then TCF.UI.QuartermasterGuildRefresh(gHead, orderRows, #orders) end
     -- rare finds
     local parts = {}
     for _, rf in ipairs(TCF.RARE_FINDS[fam] or {}) do parts[#parts + 1] = string.format("%s |cffa335ee%d|r", rf.name, s.mats[rf.key] or 0) end

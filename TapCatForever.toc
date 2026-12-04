@@ -68,6 +68,7 @@ Cooking.lua
 Alchemy.lua
 Workshop.lua
 ProfDepth.lua
+GuildMarks.lua
 ProfSets.lua
 Bag.lua
 Companions.lua
@@ -107,6 +108,7 @@ UI_Abilities.lua
 UI_Expeditions.lua
 UI_PartyExpeditions.lua
 UI_Professions.lua
+UI_Quartermaster.lua
 UI_Leaderboard.lua
 UI_Casino.lua
 UI_Window.lua

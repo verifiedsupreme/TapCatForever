@@ -81,7 +81,7 @@ def check(seed, load_addon):
       for _, u in ipairs(T.PURR_UNLOCKS) do rules[u.id] = u end
       local npet = 0
       for _, it in ipairs(T.ITEM_LIST) do
-        if it.slot == "pet" then
+        if it.slot == "pet" and it.source ~= "guild" then   -- (1.7.17) guild ones come from the Quartermaster
           npet = npet + 1
           ck(rules[it.id], "unlock rule for " .. it.id)
         end
