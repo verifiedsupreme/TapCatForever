@@ -38,7 +38,7 @@ def main():
     # the companion cats: { "key", "name", display id, ... }
     comps = open(os.path.join(ROOT, "Companions.lua"), encoding="utf-8").read()
     ids |= set(int(d) for d in re.findall(r'^  \{ "\w+",\s*"[^"]+",\s*(\d+),', comps, re.M))
-    # (1.7.17) and the Grand Commission's Seal companions (Commissions.lua, the same row shape)
+    # (1.7.17) and the Weekly Commissions' Seal companions (Commissions.lua, the same row shape)
     comm = open(os.path.join(ROOT, "Commissions.lua"), encoding="utf-8").read()
     ids |= set(int(d) for d in re.findall(r'^  \{ "\w+",\s*"[^"]+",\s*(\d+),', comm, re.M))
     ids = sorted(ids)

@@ -1,4 +1,4 @@
--- TapCatForever: the Grand Commission board (1.7.17, Commissions.lua). A panel on the Quests page shows
+-- TapCatForever: the Weekly Commissions board (1.7.17, Commissions.lua). A panel on the Quests page shows
 -- this week's commissions in one line and opens the board: a window with a tab per commission (its three
 -- family parts, which cat brings each, the optional provisions and the reward) and a tab for the Seal shop.
 local ADDON, TCF = ...
@@ -58,7 +58,7 @@ function TCF:CreateCommissionWindow()
   if f.SetBackdrop then f:SetBackdrop(U.BACKDROP_DIALOG) end
   f:Hide()
   if UISpecialFrames then tinsert(UISpecialFrames, "TapCatForeverCommissions") end
-  f.title = Text(f, "GameFontNormalLarge", "Grand Commissions"); f.title:SetPoint("TOP", 0, -18)
+  f.title = Text(f, "GameFontNormalLarge", "Weekly Commissions"); f.title:SetPoint("TOP", 0, -18)
   local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", -6, -6)
   f.sub = Text(f, "GameFontHighlightSmall", nil, "CENTER"); f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -6); f.sub:SetWidth(W - 60)
   f.sel = {}       -- [commission index .. fam] = the class chosen to bring that part
@@ -126,7 +126,7 @@ function TCF:CreateCommissionWindow()
       tt:AddLine("Which cat brings it", 1, 0.82, 0)
       tt:AddLine(string.format("Click to choose another of your cats. A cat that gathers %s brings exactly what the part asks for, from its own bags.",
         TCF.COMMISSION_PART_NAMES[fam]:lower()), 1, 1, 1, true)
-      tt:AddLine(string.format("A cat of another family can hire a courier instead: it pays TapCoins and brings three times as much of its own family's goods of the same tiers."), 1, 0.65, 0.2, true)
+      tt:AddLine("A cat of another family can hire a courier instead: it pays TapCoins and brings three times as much of its own family's goods of the same tiers. A courier earns reputation but no Renown points.", 1, 0.65, 0.2, true)
     end)
     r.go = Button(r, "Hand in", 150, 22, function()
       local who = r.giver
@@ -148,7 +148,11 @@ function TCF:CreateCommissionWindow()
       if courier then
         tt:AddLine(string.format("A courier also costs %s TapCoins, and needs three times the goods.", TCF.Commas(T.courier)), 1, 0.65, 0.2, true)
       end
-      tt:AddLine(string.format("Pays that cat +%d guild reputation and +%d Renown points right away.", T.rep, T.rp), 0.4, 1, 0.4, true)
+      if courier then
+        tt:AddLine(string.format("Pays that cat +%d guild reputation right away. Renown points go only to a cat of the part's own family.", T.rep), 0.4, 1, 0.4, true)
+      else
+        tt:AddLine(string.format("Pays that cat +%d guild reputation and +%d Renown points right away.", T.rep, T.rp), 0.4, 1, 0.4, true)
+      end
       local why = TCF:CommissionPartProblem(f.tab, fam, who)
       if why then tt:AddLine(why, 1, 0.3, 0.3, true) end
     end)
@@ -223,7 +227,7 @@ function TCF:CreateCommissionWindow()
     f.shop[i] = r
   end
   sv.help = Text(sv, "GameFontDisableSmall", nil, "LEFT"); sv.help:SetPoint("BOTTOMLEFT", 24, 18); sv.help:SetWidth(W - 48)
-  sv.help:SetText("Commission Seals come only from finished Grand Commissions: 1 for a Journeyman, 2 for a Master and 3 for a Grand one, plus 1 more with the provisions. They belong to your whole account.")
+  sv.help:SetText("Commission Seals come only from finished Weekly Commissions: 1 for a Journeyman, 2 for a Master and 3 for a Grand one, plus 1 more with the provisions. They belong to your whole account.")
 
   ------------------------------------------------ refresh
   local acc = 0
@@ -295,8 +299,9 @@ function TCF:CreateCommissionWindow()
         r.title:SetText(string.format("%s  |cff999999from a %s cat%s|r", TCF.COMMISSION_PART_NAMES[fam], TCF.FAMILIES[fam].name,
           courier and ", or a courier" or ""))
         r.need:SetText(table.concat(bits, ",  "))
-        r.fee:SetText(string.format("Shipping %s%s.  Pays +%d reputation, +%d Renown points.", TCF.GoldStr(TCF:CommissionShipFee(who), 10),
-          courier and string.format(" and %s TapCoins", TCF.Commas(T.courier)) or "", T.rep, T.rp))
+        r.fee:SetText(string.format("Shipping %s%s.  Pays +%d reputation%s.", TCF.GoldStr(TCF:CommissionShipFee(who), 10),
+          courier and string.format(" and %s TapCoins", TCF.Commas(T.courier)) or "", T.rep,
+          courier and "" or string.format(", +%d Renown points", T.rp)))
         r.who:SetText(string.format("|c%s%s|r cat%s", classColor(who), className(who), courier and " (courier)" or ""))
         r.go:SetText(courier and "Send courier" or "Hand in")
         r.go:SetEnabled(TCF:CommissionPartProblem(self.tab, fam, who) == nil)
@@ -336,18 +341,23 @@ function TCF.UI.CommissionPanel(qp, win)
   local p = U.Panel(qp, 508, 52, 0.85); p:SetPoint("TOP", 0, -358)
   p.icon = p:CreateTexture(nil, "ARTWORK"); p.icon:SetSize(36, 36); p.icon:SetPoint("LEFT", 10, 0)
   p.icon:SetTexture(TCF.Icon(TCF.COMMISSION_ICON))
-  p.name = U.Text(p, "GameFontNormal", "Weekly Grand Commissions", "LEFT"); p.name:SetPoint("TOPLEFT", 56, -8)
+  p.name = U.Text(p, "GameFontNormal", "Weekly Commissions", "LEFT"); p.name:SetPoint("TOPLEFT", 56, -8)
   p.text = U.Text(p, "GameFontHighlightSmall", nil, "LEFT"); p.text:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -4); p.text:SetWidth(330)
   p.btn = U.Button(p, "Open board", 100, 22, function() TCF:ToggleCommissions(); TCF:PlaySound("click") end)
   p.btn:SetPoint("RIGHT", -10, 0)
   p:EnableMouse(true)
   U.Tip(p, function(tt)
-    tt:AddLine("Weekly Grand Commissions", 1, 0.82, 0)
+    tt:AddLine("Weekly Commissions", 1, 0.82, 0)
     tt:AddLine("Every Tuesday the Guildhall posts big commissions that need ore, leather and cloth. Each of your cats can only give from its own bags, so your Mining, Skinning and Tailoring cats work together on them. A cat of another family can hire a courier instead.", 1, 1, 1, true)
     tt:AddLine("A finished commission pays TapCoins, a chest and Commission Seals for your whole account. Seals buy a title and companion cats you can't get anywhere else.", 0.4, 1, 0.4, true)
   end)
   function p:Update()
     local n, open, ready, seals = TCF:CommissionSummary()
+    if n == 0 then
+      self.text:SetText(string.format("The first one is posted once one of your cats opens its %s spot.  Seals: %d",
+        ({ "first", "second", "third", "fourth", "fifth", "sixth", "seventh" })[TCF.COMMISSION_TIERS[1].reach] or "third", seals))
+      return
+    end
     local bits = { string.format("%d posted this week", n) }
     if ready > 0 then bits[#bits + 1] = string.format("|cff20ff20%d ready to claim|r", ready)
     elseif open == 0 and n > 0 then bits[#bits + 1] = "all done" end
@@ -355,4 +365,11 @@ function TCF.UI.CommissionPanel(qp, win)
     self.text:SetText(table.concat(bits, ",  "))
   end
   return p
+end
+
+-- (1.7.17) the test tools' boosts for the Weekly Commissions (Commissions.lua), where TestTools.lua has them
+if TCF.RegisterTestBoost then
+  for _, b in ipairs(TCF.COMMISSION_TEST_BOOSTS or {}) do
+    TCF.RegisterTestBoost("Commissions", b[1], b[2], b[3], b[4] and { all = true } or nil)
+  end
 end

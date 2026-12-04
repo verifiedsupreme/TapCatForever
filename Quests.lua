@@ -53,7 +53,7 @@ local function weekKey()
   local sinceTue = (wday - 2) % 7
   return date("%Y%m%d", t - sinceTue * 86400)
 end
-TCF.QuestWeekKey = weekKey   -- (1.7.17) the Grand Commissions (Commissions.lua) change on the same Tuesday
+TCF.QuestWeekKey = weekKey   -- (1.7.17) the Weekly Commissions (Commissions.lua) change on the same Tuesday
 
 local function makeQuest(tpl, db, tier)
   tier = math.min(tier, #tpl[4])

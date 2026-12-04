@@ -1,12 +1,15 @@
--- TapCatForever: the Weekly Grand Commissions (1.7.17). Every Tuesday (the weekly quests' reset,
--- TCF.QuestWeekKey) the Guildhall posts one to three commissions, one per tier the account has reached:
---   Journeyman (always), Master (a cat has reached the sixth spot) and Grand (a cat has reached the
---   seventh spot, the ones that open with Renown 100).
+-- TapCatForever: the Weekly Commissions (1.7.17). Every Tuesday (the weekly quests' reset,
+-- TCF.QuestWeekKey) the Guildhall posts up to three commissions, one per tier the account has reached:
+--   Journeyman (a cat has reached the third spot), Master (the sixth spot) and Grand (the seventh spot,
+--   the ones that open with Renown 100). A tier reached later in the week is posted then.
+-- Reach is what a cat has opened for good (TCF:CommissionReach): selling the business doesn't lower it.
 -- Each needs three parts: ore from a Mining cat, leather from a Skinning cat and cloth from a Tailoring cat.
 -- A cat can only hand in its own materials (TCF:WithTradeClass, its own s.mats), so the account's cats work
 -- together. A part also costs a shipping fee of about ten minutes of that cat's Trade Gold income, and pays
 -- that cat guild reputation and Renown points on the spot. A cat of another family can still bring a part
--- by hiring a courier: TapCoins, and three times the materials of the same tiers from its own family.
+-- by hiring a courier: TapCoins, and three times the materials of the same tiers from its own family. A
+-- courier pays the reputation but no Renown points (only a cat of the part's own family earns those), so
+-- TapCoins never buy Renown shop perks.
 -- Master and Grand commissions also take an optional crate of provisions (dishes, bandages, potions) for an
 -- extra Seal and a quarter more TapCoins.
 -- When the three parts are in, the account claims the reward: TapCoins, a chest and Commission Seals. Seals
@@ -26,9 +29,10 @@ TCF.COMMISSION_FLOOR_SECONDS = 1800     -- a part never asks less than half an h
 TCF.COMMISSION_RENOWN_CAP = 900         -- Renown past this doesn't grow the amounts any more (x10)
 TCF.COMMISSION_PROV_BONUS = 0.25        -- provisions: a quarter more TapCoins and one more Seal
 
--- reach: the account's furthest open spot that posts this tier (TCF:CommissionReach)
+-- reach: the account's furthest open spot that posts this tier (TCF:CommissionReach). Every commission of a
+-- tier asks only for spots within reach (Darkshire, the Journeyman one at spot 3, is the first).
 TCF.COMMISSION_TIERS = {
-  { key = "journeyman", name = "Journeyman Commission", reach = 1, coins = 300,  chest = "strong", seals = 1, rep = 150,  rp = 2,  courier = 750 },
+  { key = "journeyman", name = "Journeyman Commission", reach = 3, coins = 300,  chest = "strong", seals = 1, rep = 150,  rp = 2,  courier = 750 },
   { key = "master",     name = "Master Commission",     reach = 6, coins = 700,  chest = "heroic", seals = 2, rep = 400,  rp = 6,  courier = 1250,
     prov = { dish = 40, bandage = 40, potion = 8 } },
   { key = "grand",      name = "Grand Commission",      reach = 7, coins = 1500, chest = "raid",   seals = 3, rep = 1000, rp = 15, courier = 2000,
@@ -182,15 +186,32 @@ end
 TCF.COMMISSION_PROV_NAMES = { dish = "dishes", bandage = "bandages", potion = "potions" }
 TCF.COMMISSION_PROV_ICONS = { dish = "INV_Misc_Food_15", bandage = "INV_Misc_Bandage_15", potion = "INV_Potion_15" }
 
--- the furthest spot open on any of the account's cats (its own family's spots)
+-- the furthest spot this cat has opened for good (its own family's spots). The ladder (SpotUnlocked) only
+-- looks at the spots it owns now, and selling the business sets those back to none, so the best it ever
+-- reached is remembered (s.commReach, also saved by TCF:PrestigeTrade just before a sale), and a later
+-- spot that ever opened (s.spotsOpen, spots 7 to 9) counts too.
+local function catReach(me)
+  local s = me:ProfState()
+  local f, top = me:MainProf(), 1
+  for i = 1, me:SpotCount() do if me:SpotUnlocked(f, i) then top = i end end
+  if type(s.spotsOpen) == "table" then
+    for i, open in pairs(s.spotsOpen) do
+      if open and type(i) == "number" and i <= me:SpotCount() then top = max(top, i) end
+    end
+  end
+  top = max(top, tonumber(s.commReach) or 0)
+  -- (the test tools can force every spot open for a while: that isn't remembered)
+  local forced = me.TestForced and me:TestForced("spots")
+  if forced == nil then s.commReach = top end
+  return top
+end
+function TCF:CommissionRemember() return catReach(self) end
+
+-- the furthest spot open on any of the account's cats
 function TCF:CommissionReach()
   local best = 1
   for _, cl in ipairs(catsOf(self)) do
-    local ok, r = pcall(self.WithTradeClass, self, cl, function(me)
-      local f, top = me:MainProf(), 1
-      for i = 1, me:SpotCount() do if me:SpotUnlocked(f, i) then top = i end end
-      return top
-    end)
+    local ok, r = pcall(self.WithTradeClass, self, cl, catReach)
     if ok and r then best = max(best, r) end
   end
   return best
@@ -245,15 +266,15 @@ local function rollOne(self, tpl, tierIdx)
   return cm
 end
 
--- the commissions for a new week: one per tier the account has reached
-function TCF:RollCommissions()
+-- the commissions for a new week: one per tier the account has reached (skip: tiers already posted)
+function TCF:RollCommissions(skip)
   local reach = self:CommissionReach()
   local list = {}
   for ti, T in ipairs(TCF.COMMISSION_TIERS) do
-    if reach >= T.reach then
+    if reach >= T.reach and not (skip and skip[ti]) then
       local pool = {}
       for _, c in ipairs(TCF.COMMISSIONS) do
-        if c.tier == ti and (ti == 1 or c.top <= reach) then pool[#pool + 1] = c end
+        if c.tier == ti and c.top <= reach then pool[#pool + 1] = c end
       end
       -- (nothing within reach yet: the nearest one)
       if #pool == 0 then
@@ -280,8 +301,9 @@ function TCF:CommissionState()
   return c
 end
 
--- this week's commissions (posted on the first look each week)
-function TCF:CommissionBoard()
+-- this week's commissions (posted on the first look each week). noNew: don't look for a tier reached
+-- since (the many small lookups while the board is open skip that; the board's own refresh does it)
+function TCF:CommissionBoard(noNew)
   local c = self:CommissionState()
   local wk = TCF.QuestWeekKey and TCF.QuestWeekKey() or "?"
   if c.week ~= wk then
@@ -293,6 +315,16 @@ function TCF:CommissionBoard()
     local cm = c.list[i]
     if type(cm) ~= "table" or not TCF.COMMISSIONS[cm.tpl or 0] or type(cm.parts) ~= "table" then table.remove(c.list, i) end
   end
+  -- a tier reached during the week is posted now (still one commission per tier a week)
+  if not noNew and #c.list < #TCF.COMMISSION_TIERS then
+    local have = {}
+    for _, cm in ipairs(c.list) do have[tonumber(cm.tier) or 1] = true end
+    for _, cm in ipairs(self:RollCommissions(have)) do
+      local at = #c.list + 1
+      for i, old in ipairs(c.list) do if (tonumber(old.tier) or 1) > cm.tier then at = i; break end end
+      table.insert(c.list, at, cm)
+    end
+  end
   return c.list, c
 end
 function TCF:CommissionTemplate(cm) return TCF.COMMISSIONS[cm.tpl] end
@@ -300,7 +332,7 @@ function TCF:CommissionTier(cm) return TCF.COMMISSION_TIERS[cm.tier] or TCF.COMM
 function TCF:CommissionSeals() return self:CommissionState().seals end
 
 local function find(self, id)
-  local list = self:CommissionBoard()
+  local list = self:CommissionBoard(true)
   local cm = list[id]
   return cm
 end
@@ -406,19 +438,20 @@ function TCF:CommissionTurnIn(id, fam, giver)
     for _, e in ipairs(need) do
       if e.key then s.mats[e.key] = (s.mats[e.key] or 0) - e.n else takePool(s, e.pool, e.n) end
     end
-    -- this cat's own guild and Renown shop, on the spot
+    -- this cat's own guild on the spot, and its Renown shop when it is of the part's own family
     me:AddGuildRep(me:CraftProf(), T.rep)
-    me:AddRenownPoints(T.rp)
+    if not courier then me:AddRenownPoints(T.rp) end
   end)
   local part = cm.parts[fam]
   part.done, part.by, part.courier = true, giver, courier or nil
   local cl = TCF.CLASS_BY_KEY and TCF.CLASS_BY_KEY[giver]
   local guild = TCF.GUILDS[TCF.FAMILIES[self:MainProf(giver)].craft]
-  self:Print(string.format("%s: your %s cat %s the %s part. +%d %s reputation, +%d Renown points.",
+  self:Print(string.format("%s: your %s cat %s the %s part. +%d %s reputation%s.",
     TCF.COMMISSIONS[cm.tpl].name, cl and cl.name or giver, courier and "sent a courier with" or "delivered",
-    TCF.COMMISSION_PART_NAMES[fam]:lower(), T.rep, guild and guild.name or "guild", T.rp), true)
+    TCF.COMMISSION_PART_NAMES[fam]:lower(), T.rep, guild and guild.name or "guild",
+    courier and "" or string.format(", +%d Renown points", T.rp)), true)
   if self:CommissionReady(id) then
-    self:Print(string.format("%s is ready. Claim it on the Grand Commission board.", TCF.COMMISSIONS[cm.tpl].name), true)
+    self:Print(string.format("%s is ready. Claim it on the commission board (Quests tab).", TCF.COMMISSIONS[cm.tpl].name), true)
   end
   self:PlaySound("loot")
   self:MarkDirty()
@@ -550,3 +583,30 @@ function TCF:CommissionSummary()
   end
   return #list, open, ready, st.seals
 end
+
+---------------------------------------------------------------- test boosts
+-- for the test tools' Boosts page (TCF.RegisterTestBoost, 1.7.17 on). UI_Commissions.lua registers them,
+-- since it loads after TestTools.lua. { key, label, fn(self), part of the group's "All" button };
+-- fn returns false when it didn't apply.
+TCF.COMMISSION_TEST_BOOSTS = {
+  { "commseals", "+10 Commission Seals", function(self)
+      local st = self:CommissionState()
+      st.seals, st.sealsEver = st.seals + 10, st.sealsEver + 10
+    end, true },
+  { "commweek", "New commission week", function(self)
+      self:CommissionState().week = nil
+      return #(self:CommissionBoard()) > 0
+    end },
+  { "commparts", "Commission parts in", function(self)
+      local n = 0
+      for _, cm in ipairs((self:CommissionBoard())) do
+        if not cm.claimed then
+          for _, f in ipairs(FAMS) do
+            local part = cm.parts[f]
+            if part and not part.done then part.done, part.by = true, self.db.class; n = n + 1 end
+          end
+        end
+      end
+      return n > 0
+    end },
+}

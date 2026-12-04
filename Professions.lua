@@ -1340,6 +1340,8 @@ function TCF:PrestigeTrade()
   local s = S(self)
   local gain = self:RenownOnReset()
   if gain < 5 then return false end
+  -- (1.7.17) the furthest spot this cat reached is remembered for the Weekly Commissions (Commissions.lua)
+  if self.CommissionRemember then pcall(self.CommissionRemember, self) end
   if self.AddRenownPoints then self:DepthState(); self:AddRenownPoints(gain) end   -- (1.7.0) Renown shop (ProfDepth.lua)
   s.renown = s.renown + gain
   s.renownEver = max(s.renownEver, s.renown)

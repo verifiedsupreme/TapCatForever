@@ -1144,7 +1144,7 @@ function TCF:CreateWindow()
   end
   for i = 1, 3 do QuestRow(-40 - (i - 1) * 70) end
   QuestRow(-288)
-  -- (1.7.17) the Weekly Grand Commissions (UI_Commissions.lua)
+  -- (1.7.17) the Weekly Commissions (UI_Commissions.lua)
   local commPanel = TCF.UI.CommissionPanel and TCF.UI.CommissionPanel(qp, win)
   local qHelp = Text(qp, "GameFontDisableSmall", nil, "LEFT"); qHelp:SetPoint("BOTTOMLEFT", 16, 12); qHelp:SetWidth(500)
   qHelp:SetText("Quests are your main source of TapCoins. Three daily quests (each with a free Cat Treat Pouch) appear every day, and a bigger weekly quest (with a free Adventurer's Strongbox) every Tuesday. Open free chests from the Treasure Bag (the Bag button in the Shop or at the top of this window).")

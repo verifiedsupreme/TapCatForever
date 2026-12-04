@@ -727,7 +727,7 @@ function TCF:CreateCompanionWindow()
           cell.info:SetText(missing and "|cffff5555Not in your game|r" or string.format("|cffffa040%s TapCoins|r", TCF.Commas(c.price)))
           cell.btn:SetText("Buy")
           if missing or (TCF.db.coins or 0) < c.price then cell.btn:Disable() else cell.btn:Enable() end
-        elseif c.seals then   -- (1.7.17) the Grand Commission board's Seal shop
+        elseif c.seals then   -- (1.7.17) the Weekly Commissions board's Seal shop
           cell.info:SetText(string.format("|cffffd100%d Commission Seals|r", c.seals))
           cell.btn:SetText("Seal shop"); cell.btn:Disable()
         else
