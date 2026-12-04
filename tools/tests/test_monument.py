@@ -1,0 +1,246 @@
+# 1.7.17: the Tycoon's Monument (an account-wide Trade Gold sink: +1% Trade Gold for every cat per
+# tier, TapCoins once per tier, statue looks, titles) and the Goldsmith's Exchange (Trade Gold for
+# TapCoins, at most 300 a week for the whole account). Also the leaderboard's Tycoon numbers (an
+# optional sixth L2 field older clients skip), the party message's k=<tier> and the Professions page
+# panel. Monument.lua, UI_Monument.lua.
+import sys
+
+
+def check(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % (seed % 2147483647))
+    r = lua.execute(r'''
+      local T = TapCatForever
+      local fails = {}
+      local function ck(c, m) if not c then fails[#fails + 1] = m end end
+      local function near(a, b) return math.abs(a - b) <= math.abs(b) * 1e-9 + 1e-9 end
+      T:SetClass("MAGE")
+      local s = T:ProfState()
+
+      -- an older save has no Monument; a broken one is repaired
+      ck(T.db.monument == nil and T:MonumentTier() == 0 and T:MonumentMult() == 1, "no Monument in an older save: tier 0, no bonus")
+      T.db.monument = "broken"
+      local m = T:MonumentState()
+      ck(type(m) == "table" and m.tier == 0 and m.progress == 0 and m.ex.bought == 0, "a broken Monument loads as a new one")
+      T.db.monument = { tier = 0 / 0, progress = -5, ex = { bought = "x" } }
+      m = T:MonumentState()
+      ck(m.tier == 0 and m.progress == 0 and m.ex.bought == 0, "odd numbers in a save are repaired")
+      ck(not T:ExchangeOpen(), "the exchange waits for tier 1")
+      ck(T:ExchangeBuy(1) == false, "nothing to buy before tier 1")
+
+      -- costs
+      ck(near(T.MonumentCost(1), 8e9) and near(T.MonumentCost(10), 1e9 * 8 ^ 10), "tier n costs 1e9 * 8^n")
+      ck(T.MonumentTierCoins(3) == 300 and T.MonumentTierCoins(20) == 2000 and T.MonumentTierCoins(40) == 2000, "TapCoins: 100 * n, at most 2000")
+
+      -- pouring: partial, then exactly the rest
+      s.gold = 5e9
+      local ok = T:MonumentPour("all")
+      ck(ok and m.tier == 0 and near(m.progress, 5e9) and s.gold == 0, "5B poured: no tier yet, kept as progress")
+      ck(T:MonumentPour("all") == false, "nothing to pour with no gold")
+      ck(T:MonumentPour(0 / 0) == false and T:MonumentPour(-5) == false, "a broken amount pours nothing")
+      s.gold = 1e9
+      ck(T:MonumentPour("tier") == false and s.gold == 1e9, "Finish tier needs the whole rest")
+      s.gold = 4e9
+      local coins0 = T.db.coins
+      ok = T:MonumentPour("tier")
+      ck(ok and m.tier == 1 and m.progress < 1 and near(s.gold, 1e9), "Finish tier pours exactly what tier 1 needs")
+      ck(T.db.coins == coins0 + 100, "tier 1 pays 100 TapCoins: " .. (T.db.coins - coins0))
+      ck(near(T:MonumentMult(), 1.01) and T:ExchangeOpen(), "tier 1: +1% Trade Gold, the exchange opens")
+      ck(T.MonumentLook(1).key == "stone" and T.MonumentLook(0).key == "plinth", "tier 1 is a stone statue")
+
+      -- many tiers at once: titles, looks, TapCoins, chat without exclamation marks
+      local need = 0
+      for t = 2, 10 do need = need + T.MonumentCost(t) end
+      s.gold = need * 1.0000001
+      coins0 = T.db.coins
+      _chat = {}
+      ok = T:MonumentPour("all")
+      ck(ok and m.tier == 10, "enough for tiers 2 to 10 raises it to 10: " .. m.tier)
+      ck(T.db.coins - coins0 == 5400, "tiers 2 to 10 pay 200 + ... + 1000 TapCoins: " .. (T.db.coins - coins0))
+      ck(T.db.titles and T.db.titles["Tycoon"], "tier 10 gives the Tycoon title")
+      ck(T.MonumentLook(10).key == "silver", "tier 10 is silver")
+      for _, line in ipairs(_chat) do ck(not line:find("!", 1, true), "no exclamation marks: " .. line) end
+      local said = table.concat(_chat, "\n")
+      ck(said:find("silver statue", 1, true) and not said:find("bronze statue", 1, true) and said:find("9 tiers at once", 1, true), "one line for many tiers, and the newest look: " .. said)
+      ck(m.paid == 10, "TapCoins paid up to tier 10")
+
+      -- the bonus: every cat, on top of Renown, and selling a business never takes it down
+      s.renown = 10
+      local got = T:EarnGold(1000)
+      ck(near(got, 1000 * 1.2 * 1.1), "EarnGold: Renown and the Monument: " .. got)
+      local w = T:WithTradeClass("WARRIOR", function(self) return self:EarnGold(100, true) end)
+      ck(near(w, 110), "another cat earns the Monument bonus too (plain sales included): " .. tostring(w))
+      s.lifetime = math.max(s.lifetime, 1e15)
+      T:PrestigeTrade()
+      ck(m.tier == 10 and near(T:MonumentMult(), 1.1), "selling the business keeps the Monument")
+      ck(m.byClass.MAGE and m.byClass.MAGE > 0 and near(m.poured, m.byClass.MAGE), "who poured what is kept")
+
+      -- the Goldsmith's Exchange
+      s = T:ProfState()
+      ck(T:ExchangeBase() == T.EXCHANGE_FLOOR, "a cat with no spots pays the floor price")
+      local fam = T:MainProf()
+      s.ops[fam][3].n = 50
+      local inc = T:GatherIncome() * (1 + 0.02 * s.renown)
+      ck(inc > 0 and near(T:ExchangeBase(), math.max(T.EXCHANGE_FLOOR, 120 * inc)), "a coin costs 2 minutes of income")
+      local base = T:ExchangeBase()
+      ck(near(T:ExchangeCost(1), base) and near(T:ExchangeCost(2), base * 2.01), "each coin 1% dearer")
+      s.gold = T:ExchangeCost(10) * 1.0000001
+      coins0 = T.db.coins
+      ok = T:ExchangeBuy(10)
+      ck(ok and T.db.coins == coins0 + 10 and s.gold < base and T:ExchangeState().bought == 10, "bought 10 coins")
+      ck(near(T:ExchangeCost(1), base * 1.01 ^ 10), "the 11th coin costs 1.01^10 of the first")
+      ck(T:ExchangeBuy(1) == false and T.db.coins == coins0 + 10, "no gold, no coin")
+      s.gold = 1e300
+      ok = T:ExchangeBuy("max")
+      ck(ok and T:ExchangeState().bought == 300 and T.db.coins == coins0 + 300, "max stops at 300 a week: " .. T:ExchangeState().bought)
+      ck(T:ExchangeBuy(1) == false and T:ExchangeLeft() == 0, "nothing more this week")
+      -- another cat on the account: the same weekly limit
+      T:SetClass("WARRIOR")
+      local ws = T:ProfState()
+      ws.gold = 1e300
+      ck(T:ExchangeBuy(5) == false and T.db.coins == coins0 + 300, "an alt can't buy more this week")
+      -- a new week
+      T:MonumentState().ex.week = "19990101"
+      ck(T:ExchangeLeft() == 300 and T:ExchangeBuy(5) and T.db.coins == coins0 + 305, "a new week: 300 more")
+      ck(T.ExchangeWeekKey():match("^%d%d%d%d%d%d%d%d$"), "week key")
+      -- the Casino never pays TapCoins from this: only AddCoins here
+      T:SetClass("MAGE")
+
+      -- the last tier
+      m.tier = T.MONUMENT_MAX_TIER
+      ck(T:MonumentNeed() == nil and T:MonumentPour("all") == false, "a finished Monument takes no more gold")
+      m.tier = 10
+
+      -- the leaderboard's Tycoon numbers
+      local d = T:DepthState()
+      d.masterworks = 7
+      d.rep.tailoring = 7600   -- Artisan (5)
+      local tm, rn, mw, gr, st = T:TycoonStats()
+      ck(tm == 10 and rn >= 15 and mw >= 7 and gr == 5 and st == 0, string.format("tycoon stats %s %s %s %s %s", tm, rn, mw, gr, st))
+      local x = T:LeaderboardOwnExtra()
+      ck(x.y and x.y[1] == 10 and x.y[4] == 5, "own extra carries the Tycoon numbers")
+      ck(T.LeaderboardValidExtra(x), "valid extra")
+      local e = { n = "Ziggu-Forever", xts = 1800000000, x = x }
+      local text = T.LeaderboardExtraText(e)
+      ck(text and text:match(";10%.%d+%.%d+%.5%.0$"), "the L2 ends with the Tycoon field: " .. tostring(text))
+      local n, ts, px = T.LeaderboardParseExtra(text)
+      ck(px and px.y and px.y[1] == 10 and px.y[3] == x.y[3], "the Tycoon field reads back")
+      local old = "L2;Zed-Forever;1800000000;1.2.3.4.5.6.7.8.9;12345;1.2.3.4.5.6.7"
+      local _, _, ox = T.LeaderboardParseExtra(old)
+      ck(ox and ox.y == nil, "an older L2 has none")
+      local _, _, gx = T.LeaderboardParseExtra(old .. ";and more")
+      ck(gx and gx.y == nil, "a sixth field from someone else is skipped")
+      local _, _, lx = T.LeaderboardParseExtra(old .. ";3.4.5.6.7.8.9")
+      ck(lx and lx.y and lx.y[1] == 3 and lx.y[5] == 7, "more Tycoon numbers from a later version are skipped")
+      ck(T.LeaderboardParseExtra(old .. ";3.4") and select(3, T.LeaderboardParseExtra(old .. ";3.4")).y == nil, "too few numbers: no Tycoon field, the rest still counts")
+      ck(not T.LeaderboardValidExtra({ lv = x.lv, sk = x.sk, g = 1, y = { 1, 2 } }), "a broken Tycoon list is refused")
+      local long = T.LeaderboardExtraText({ n = string.rep("A", 40) .. "-" .. string.rep("B", 39), xts = 99999999999,
+        x = { lv = { 200, 200, 200, 200, 200, 200, 200, 200, 200 }, g = 9.9e99, sk = { 999, 999, 999, 999, 999, 999, 999 },
+              y = { 999999999, 999999999, 999999999, 99, 999 } } })
+      ck(long and #long <= 250 and T.LeaderboardParseExtra(long), "the longest L2 with the Tycoon field fits: " .. tostring(long and #long))
+      local found = false
+      for _, pb in ipairs(T.LB_PROF_BOARDS) do if pb[1] == "tycoon" then found = true end end
+      ck(found, "a Tycoons board in the Professions section")
+
+      -- the party message
+      local payload = T:PartyPayload()
+      ck(payload:find(",k=10,", 1, true), "the party message carries the tier: " .. payload)
+      local _, _, _, _, _, stats = T.PartyParse("U1;" .. payload)
+      ck(stats and stats.monument == 10, "a friend reads the tier")
+      ck(T.MonumentProfileLine(10) == "Monument: Silver statue (tier 10)" and T.MonumentProfileLine(0) == nil, "the profile line")
+      return table.concat(fails, "; ")
+    ''')
+    if r:
+        raise AssertionError("monument: " + r)
+    _board(seed, load_addon)
+    _window(seed, load_addon)
+    print("monument section (account-wide tiers, +1% Trade Gold per tier for every cat, TapCoins once per tier, looks and titles, "
+          "kept through a sale; goldsmith's exchange at 2 minutes of income, +1% a coin, 300 a week per account; Tycoon "
+          "leaderboard field and board; party tier; Professions panel): all checks passed")
+
+
+def _board(seed, load_addon):
+    LB_CLIENT = sys.modules["__main__"].LB_CLIENT
+    lua = load_addon(login=False)
+    lua.execute(LB_CLIENT)
+    lua.execute('_charName = "Ziggu"; _fire("ADDON_LOADED", "TapCatForever"); _fire("PLAYER_LOGIN")')
+    lua.execute("_optIn(true)")
+    r = lua.execute(r'''
+      local T = TapCatForever
+      local fails = {}
+      local function ck(c, m) if not c then fails[#fails + 1] = m end end
+      T.db.monument = { tier = 4 }
+      -- two players on the board: one Tycoon at tier 9, one on an older version (no Tycoon numbers)
+      local b = T.LeaderboardBoard(true)
+      b.e["alpha-forever"] = { n = "Alpha-Forever", c = "MAGE", l = 20, t = 10, a = 1, z = 1, v = "1.7.17", ts = _srv, d = true,
+        x = { lv = { 1, 1, 1, 1, 1, 1, 20, 1, 1 }, g = 1e12, sk = { 1, 1, 1, 1, 1, 1, 1 }, y = { 9, 50, 3, 4, 1 } }, xts = _srv }
+      b.e["bravo-forever"] = { n = "Bravo-Forever", c = "MAGE", l = 20, t = 99, a = 1, z = 1, v = "1.7.16", ts = _srv, d = true,
+        x = { lv = { 1, 1, 1, 1, 1, 1, 20, 1, 1 }, g = 1e13, sk = { 1, 1, 1, 1, 1, 1, 1 } }, xts = _srv }
+      b.e["charlie-forever"] = { n = "Charlie-Forever", c = "MAGE", l = 20, t = 1, a = 1, z = 1, v = "1.7.17", ts = _srv, d = true,
+        x = { lv = { 1, 1, 1, 1, 1, 1, 20, 1, 1 }, g = 1e13, sk = { 1, 1, 1, 1, 1, 1, 1 }, y = { 4, 900, 3, 4, 1 } }, xts = _srv }
+      local list = T:LeaderboardSection("prof", "tycoon")
+      local names = {}
+      for _, row in ipairs(list) do names[#names + 1] = row.n .. "=" .. row.val end
+      local got = table.concat(names, ",")
+      ck(#list == 3 and list[1].n == "Alpha-Forever" and list[2].n == "Charlie-Forever" and list[3].self, "Tycoons: by tier, ties by Renown, older versions left out: " .. got)
+      -- the gold board still works the same
+      ck(#T:LeaderboardSection("prof", "gold") == 4, "the Trade Gold board still has everyone")
+      return table.concat(fails, "; ")
+    ''')
+    if r:
+        raise AssertionError("monument board: " + r)
+
+
+def _window(seed, load_addon):
+    lua = load_addon()
+    r = lua.execute(r'''
+      local T = TapCatForever
+      local fails = {}
+      local function ck(c, m) if not c then fails[#fails + 1] = m end end
+      T:SetClass("MAGE")
+      _chat = {}
+      T:ToggleWindow(); local win = T.window
+      win:SelectTab(win.TAB_PROFESSIONS); win:Refresh()
+      local f = win.profMonument
+      ck(f and not f:IsShown(), "the Monument panel is built and closed")
+      local page
+      for _, fr in ipairs(_frames) do if fr.monumentBtn then page = fr end end
+      ck(page and page.monumentBtn, "the header button")
+      ck(page.monumentBtn.tex.tex == T.MONUMENT_LOOKS[1].icon, "the header shows the empty plinth")
+      -- open it (the bag closes)
+      win.profBag:Show()
+      page.monumentBtn.scripts.OnClick(page.monumentBtn)
+      ck(f:IsShown() and not win.profBag:IsShown(), "the button opens the panel and closes the bag")
+      win:Refresh()
+      local s = T:ProfState()
+      s.gold = T.MonumentCost(1) * 3
+      -- Pour all asks first
+      local pourAll
+      for _, fr in ipairs(_frames) do if fr.label == "Pour all" then pourAll = fr end end
+      ck(pourAll, "Pour all button")
+      pourAll.scripts.OnClick(pourAll)
+      ck(T:MonumentTier() == 0 and pourAll:GetText() == "Sure?", "the first click asks: " .. tostring(pourAll:GetText()))
+      pourAll.scripts.OnClick(pourAll)
+      ck(T:MonumentTier() == 1 and s.gold == 0, "the second click pours: tier " .. T:MonumentTier())
+      win:Refresh()
+      ck(page.monumentBtn.tex.tex == T.MonumentLook(1).icon, "the header shows the stone statue")
+      -- the bag closes the Monument
+      win.profBag:Show()
+      ck(not f:IsShown(), "opening the bag closes the Monument")
+      for _, line in ipairs(_chat) do
+        ck(not line:find("error", 1, true), "no errors: " .. line)
+        ck(not line:find("!", 1, true), "no exclamation marks: " .. line)
+      end
+      -- the art exists for every look
+      for _, l in ipairs(T.MONUMENT_LOOKS) do _textures[l.icon] = true; _textures[l.art] = true end
+      return table.concat(fails, "; ")
+    ''')
+    if r:
+        raise AssertionError("monument window: " + r)
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    for key in ("plinth", "stone", "bronze", "silver", "gold", "mithril", "diamond"):
+        for name in ("ic_mon_" + key, "mon_" + key):
+            p = os.path.join(root, "Art", "v", name + ".tga")
+            if not os.path.exists(p):
+                raise AssertionError("monument art missing: " + p)

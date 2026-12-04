@@ -773,6 +773,7 @@ function TCF:EarnGold(n, plain)
   n = tonumber(n) or 0
   if n ~= n or n < 0 then return 0 end   -- (1.7.13) never NaN or a negative into Trade Gold
   if not plain then n = n * (1 + 0.02 * s.renown) end
+  if self.MonumentMult then n = n * self:MonumentMult() end   -- (1.7.17) the account's Monument (Monument.lua)
   if n > HUGE then n = HUGE end
   s.gold = s.gold + n
   s.lifetime = s.lifetime + n

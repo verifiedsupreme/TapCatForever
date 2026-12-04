@@ -145,5 +145,7 @@ subprocess.check_call([sys.executable, os.path.join(HERE, "make_backgrounds.py")
 subprocess.check_call([sys.executable, os.path.join(HERE, "make_animfx.py")])
 for setfile in sorted(glob.glob(os.path.join(HERE, "sets", "*.py"))):
     subprocess.check_call([sys.executable, setfile])
+# (1.7.17) the Tycoon's Monument statues (Monument.lua)
+subprocess.check_call([sys.executable, os.path.join(HERE, "make_monument_art.py")])
 total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT))
 print("textures:", len(entries), "size: %.1f MB" % (total / 1e6))

@@ -51,7 +51,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
     intro,
     Para(96, "What is shared", "Your character's name and realm, your cat's class and cat level, the level of each of your " ..
       "class cats, your total taps, achievements earned, Adventure zones cleared, Trade Gold earned, your best profession " ..
-      "skills and the addon version. Nothing else."),
+      "skills, your Monument tier, best Renown, Masterworks crafted, best guild rank, profession sets finished and the addon version. Nothing else."),
     Para(166, "Who sees it", "Only TapCatForever players on your realm who joined too. Your cat is shared with them when " ..
       "you are in a party, raid or guild together, through the addon (the same way party cats work): no internet, and " ..
       "nothing shows in your chat. They pass on the players they know, so the board grows as you group up. " ..
@@ -155,6 +155,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
       function() win.lbProf = pb[1] end, function(tt)
         tt:AddLine(pb[2], 1, 0.82, 0)
         tt:AddLine(pb[1] == "gold" and "Trade Gold earned in total by all of a player's cats." or
+          pb[1] == "tycoon" and "Players by the tier of their Tycoon's Monument, the statue all their cats build with Trade Gold. Ties go to the best Renown." or
           ("The best " .. pb[2] .. " skill of any of a player's cats."), 1, 1, 1, true)
       end)
     b.board = pb[1]
@@ -230,6 +231,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
     elseif field == "t" then return TCF.Commas(e.t)
     elseif field == "val" then
       if sec == "prof" and sub == "gold" then return TCF.FormatBig(e.val) end
+      if sec == "prof" and sub == "tycoon" then return "Tier " .. e.val end
       return e.val
     elseif field == "playing" then
       local cl = TCF.CLASS_BY_KEY[e.c]
@@ -246,6 +248,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
     taps = " Taps count all of a player's characters. Click a heading to sort.",
     class = " Ties go to the player with more taps. Players on an older version of the addon only show under the class they play.",
     prof = " Trade Gold counts all of a player's cats, and a skill is the best of any of their cats. Players on an older version of the addon only show under Total taps.",
+    tycoon = " Tycoons ranks the Monument every player's cats build together. Players on an older version of the addon don't show here.",
   }
 
   -- 1.5.3.3: any error while drawing shows on the page (and once in chat) instead of an empty board
@@ -319,7 +322,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
       h.sortKey = c and sec == "taps" and c[4] or nil
       if c then
         local title = c[1]
-        if c[5] == "val" and sec == "prof" then title = win.lbProf == "gold" and "Trade Gold" or (pbName or "Skill") end
+        if c[5] == "val" and sec == "prof" then title = win.lbProf == "gold" and "Trade Gold" or win.lbProf == "tycoon" and "Monument" or (pbName or "Skill") end
         h.label:SetText(title)
         if h.sortKey and h.sortKey == win.lbSort then h.label:SetTextColor(1, 1, 1)
         else h.label:SetTextColor(1, 0.82, 0) end
@@ -355,6 +358,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
         page.empty:SetText("No other players with a " .. TCF.CLASS_BY_KEY[win.lbClass].name .. " cat above level 1 yet.")
       elseif sec == "prof" then
         page.empty:SetText(win.lbProf == "gold" and "No other players with Trade Gold yet." or
+          win.lbProf == "tycoon" and "No other players have raised a Monument yet." or
           ("No other players with " .. (pbName or "this") .. " skill yet."))
       else
         page.empty:SetText("No other players yet. Group up or be in a guild with friends who joined, " ..
@@ -362,7 +366,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
       end
     end
     page.empty:SetShown(others <= 0)
-    page.note:SetText(NOTE .. (SECTION_NOTE[sec] or ""))
+    page.note:SetText(NOTE .. ((sec == "prof" and win.lbProf == "tycoon" and SECTION_NOTE.tycoon) or SECTION_NOTE[sec] or ""))
   end
 
   local acc = 0
