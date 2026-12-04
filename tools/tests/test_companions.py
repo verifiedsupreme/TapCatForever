@@ -18,7 +18,8 @@ def check(seed, load_addon):
         if c.price > 0 then cheapest = math.min(cheapest, c.price); dearest = math.max(dearest, c.price)
         else
           nEarned = nEarned + 1
-          ck(T.CompanionTier(c), "an earned companion names a real Adventure tier: " .. c.key)
+          -- (1.7.17) or the Weekly Commissions board's Seal shop
+          ck(T.CompanionTier(c) or (c.seals and T.COMMISSION_SHOP_BY_KEY[c.key]), "an earned companion names a real Adventure tier: " .. c.key)
         end
       end
       ck(#T.COMPANIONS >= 40, "lots of companions: " .. #T.COMPANIONS)

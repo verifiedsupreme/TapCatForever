@@ -246,6 +246,7 @@ function TCF:WorkshopClick(f, i, gold, got)
     mult = mult * TCF.GLINT_MULT
     ws.combo = (ws.combo or 0) + 1
     ws.best = max(ws.best or 0, ws.combo)
+    self.db.stats.glints = (self.db.stats.glints or 0) + 1   -- (1.7.17) for the Glint Hunter quest
     glint = nil
     self.lastGlintHit = t
     self:PlaySound("loot")

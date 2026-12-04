@@ -192,6 +192,8 @@ function TCF:CompanionBuyProblem(key)
   local c = TCF.COMPANION_BY_KEY[key]
   if not c then return "Unknown companion." end
   if self:CompanionOwned(key) then return "You already have " .. c.name .. "." end
+  -- (1.7.17) bought with Commission Seals on the Weekly Commissions board (Commissions.lua)
+  if c.seals then return string.format("Bought with %d Commission Seals on the Weekly Commissions board (Quests tab).", c.seals) end
   if c.price <= 0 then
     local _, t = TCF.CompanionTier(c)
     if t and not t.raid then return string.format("Earned by finishing %s in WoW with TapCatForever on.", t.name) end
@@ -307,6 +309,8 @@ function TCF:CompanionTooltip(tt, c)
     tt:AddLine("Owned: every one of your cats can choose it.", 0.4, 1, 0.4, true)
   elseif c.price > 0 then
     tt:AddLine(string.format("%s TapCoins", TCF.Commas(c.price)), 1, 0.65, 0.2)
+  elseif c.seals then
+    tt:AddLine(string.format("%d Commission Seals. Finish Weekly Commissions (Quests tab) to earn Seals.", c.seals), 1, 0.82, 0, true)
   else
     local _, t = TCF.CompanionTier(c)
     if t and not t.raid then

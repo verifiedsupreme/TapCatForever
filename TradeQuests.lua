@@ -1,0 +1,79 @@
+-- TapCatForever: Trade Quests (1.7.17). The professions on the quest board: counters for work orders,
+-- crafts, fish, herbs, glints, dishes and bandages (Quests.lua's COUNTERS), daily quests for each and a
+-- weekly "Master Artisan". A profession quest is only offered when one of the account's cats has that
+-- trade (TCF:QuestCounterOpen, asked by TCF:EnsureQuests), so nobody gets a quest they can't do.
+-- The counters only count what a player does by hand (the sous-chef's dishes, the gardener's harvests and
+-- the fishing buddy's catches don't), so a quest is something to do, not something that fills by itself.
+-- Bandages are the one exception, on purpose: the cat uses them by itself when hurt in an Adventure fight
+-- (FirstAid.lua, TCF:UseBandage), so Field Medic counts those while the game is open (never offline).
+-- The Weekly Commissions are Commissions.lua.
+local ADDON, TCF = ...
+
+local COUNTERS = TCF.QUEST_COUNTERS
+
+local function stat(db, key) return tonumber(db.stats and db.stats[key]) or 0 end
+
+-- work orders filled by every cat (ProfDepth.lua keeps each cat's count in its trade's depth.filled)
+COUNTERS.ordersFilled = function(db)
+  local n = 0
+  for _, cd in pairs(db.classData or {}) do
+    local d = type(cd) == "table" and type(cd.trade) == "table" and cd.trade.depth
+    if type(d) == "table" then n = n + (tonumber(d.filled) or 0) end
+  end
+  return n
+end
+COUNTERS.crafted        = function(db) return stat(db, "crafted") end         -- Professions.lua TCF:Craft
+COUNTERS.fishCaught     = function(db) return stat(db, "fishCaught") end      -- Fishing.lua, reeled in by hand
+COUNTERS.herbsHarvested = function(db) return stat(db, "herbsHarvested") end  -- Herbalism.lua, plots picked by hand
+COUNTERS.glints         = function(db) return stat(db, "glints") end          -- Workshop.lua, glints clicked
+COUNTERS.dishesCooked   = function(db) return stat(db, "dishesCooked") end    -- Cooking.lua, cooked by hand
+COUNTERS.bandagesUsed   = function(db) return stat(db, "bandagesUsed") end    -- FirstAid.lua, used in Adventure
+
+-- name, description (%s = goal), counter, goals, coin reward per goal step, icon (same pay as the others)
+local DAILY = {
+  { "Rush Order",       "Fill %s work order(s) for your guild.",        "ordersFilled",   { 1, 2, 3 },  { 30, 50, 70 }, "INV_Scroll_03" },
+  { "Busy Paws",        "Craft %s item(s) in any profession.",          "crafted",        { 3, 6, 10 }, { 25, 40, 60 }, "Trade_BlackSmithing" },
+  { "Glint Hunter",     "Click %s glint(s) while gathering by hand.",   "glints",         { 5, 10 },    { 25, 45 },     "Spell_Holy_MagicalSentry" },
+  { "Green Paws",       "Harvest %s garden plot(s) by hand.",           "herbsHarvested", { 10, 20 },   { 30, 50 },     "Trade_Herbalism" },
+  { "Catch of the Day", "Reel in %s fish by hand.",                     "fishCaught",     { 10, 15 },   { 30, 50 },     "Trade_Fishing" },
+  { "Kitchen Duty",     "Cook %s dish(es) by hand.",                    "dishesCooked",   { 5, 10 },    { 25, 45 },     "INV_Misc_Food_15" },
+  { "Field Medic",      "Use %s bandage(s) in Adventure.",              "bandagesUsed",   { 15, 30 },   { 30, 50 },     "INV_Misc_Bandage_15" },
+}
+local WEEKLY = {
+  { "Master Artisan",   "Fill %s work orders this week.",               "ordersFilled",   { 15 },       { 400 },        "INV_Hammer_20" },
+}
+for _, t in ipairs(DAILY) do table.insert(TCF.QUEST_TEMPLATES.daily, t) end
+for _, t in ipairs(WEEKLY) do table.insert(TCF.QUEST_TEMPLATES.weekly, t) end
+TCF.TRADE_QUEST_DAILY, TCF.TRADE_QUEST_WEEKLY = DAILY, WEEKLY
+
+-- does any of the account's cats pass test(self, class)? (with every profession call on that cat)
+local function anyCat(self, test)
+  if not (self.db and self.TradeClasses and self.WithTradeClass) then return false end
+  for _, cl in ipairs(TCF.TradeClasses(self)) do
+    local ok, yes = pcall(self.WithTradeClass, self, cl, test)
+    if ok and yes then return true end
+  end
+  return false
+end
+local function learned(key) return function(self) return self:ProfUnlocked(key) end end
+local function ownsSpot(self)
+  local s = self:ProfState()
+  for _, op in ipairs(s.ops and s.ops[self:MainProf()] or {}) do if (op.n or 0) > 0 then return true end end
+  return false
+end
+
+-- which profession counters can be quests right now (nil: always)
+TCF.QUEST_COUNTER_OPEN = {
+  ordersFilled   = function(self) return anyCat(self, function() return true end) end,
+  glints         = function(self) return anyCat(self, ownsSpot) end,
+  herbsHarvested = function(self) return anyCat(self, learned("herbalism")) end,
+  fishCaught     = function(self) return anyCat(self, learned("fishing")) end,
+  dishesCooked   = function(self) return anyCat(self, learned("cooking")) end,
+  bandagesUsed   = function(self) return anyCat(self, learned("firstaid")) end,
+}
+function TCF:QuestCounterOpen(counter)
+  local f = TCF.QUEST_COUNTER_OPEN[counter]
+  if not f then return true end
+  local ok, yes = pcall(f, self)
+  return ok and yes and true or false
+end
