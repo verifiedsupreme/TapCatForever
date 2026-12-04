@@ -26,6 +26,9 @@ local MINI_INSET = 6                         -- a party cat's drawing inside its
 local SCENE_W, SCENE_H = VIS * 9, VIS * 5    -- the scene, centred on the ground under the companion
 local MAX_LEN = VIS * 3.2                    -- a very long model is drawn smaller to stay this long at most
 local HALF_GUESS = VIS * 1.35                -- half its side-on length until the model is measured
+-- (1.7.15) the game's model frame (the walker today): seen this far back the cat looks shorter, so it
+-- walks closer to your cat (VIS * 1.35 left a gap in game)
+local CLASSIC_HALF = VIS * 1.05
 -- the PlayerModel fallback: ROOM times taller than the cat, the camera ROOM times further back (set
 -- again once the model has loaded), wide enough for a long cat side-on. (1.7.14) 7 (1.7.12: 3.5, before: 1.6):
 -- glowing companions' effects reach far above them and were cut off at the top with a big cat; tried in
@@ -410,7 +413,7 @@ local function useClassic(why)
     m.camScale = ROOM
     walker.model = m
   end
-  walker.halfLen = HALF_GUESS
+  walker.halfLen = CLASSIC_HALF
   if walker.comp then setModel(walker.model, walker.comp) end
   walker.anim = nil
   placeBody(walker.lift)
@@ -420,7 +423,7 @@ end
 local function loadComp(c)
   walker.halfLen, walker.fit = nil, nil
   if walker.mode == "classic" then
-    walker.halfLen = HALF_GUESS
+    walker.halfLen = CLASSIC_HALF
     setModel(walker.model, c); walker.anim = nil
     return
   end
