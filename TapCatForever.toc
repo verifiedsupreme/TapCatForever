@@ -98,6 +98,7 @@ ItemSources.lua
 LootToast.lua
 Party.lua
 PartyExpeditions.lua
+Provisions.lua
 UI_Companions.lua
 UI_CompanionTreats.lua
 TestTools.lua
@@ -116,6 +117,7 @@ UI_AdventureInfo.lua
 UI_Satchel.lua
 UI_DungeonBanner.lua
 UI_Abilities.lua
+UI_Provisions.lua
 UI_Expeditions.lua
 UI_PartyExpeditions.lua
 UI_Professions.lua

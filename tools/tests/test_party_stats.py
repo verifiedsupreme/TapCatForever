@@ -78,9 +78,10 @@ def check(seed, load_addon):
 
     # --- the payload: slots first, then the stats, then the tag
     pa = A.eval("TapCatForever:PartyPayload()")
-    ck(pa.endswith("z=" + pa.rsplit("z=", 1)[1]) and ",v=1_1_0,z=" in pa, "stats before the tag, version with underscores: %s" % pa)
+    # (1.8.0) the cat's title (k=) may come between the version and the tag
+    ck(pa.endswith("z=" + pa.rsplit("z=", 1)[1]) and (",v=1_1_0,z=" in pa or ",v=1_1_0,k=" in pa), "stats before the tag, version with underscores: %s" % pa)
     ck(",t=12345,u=%d,d=0,l=1," % achA in pa, "Alice's stats travel: %s" % pa)
-    for c in "tudlv":
+    for c in "tudlvk":
         ck(c not in "hcmobaenwrsxz", "stat code %s is no slot code" % c)
     ck(all(len(m) <= 240 for (n, m, ch) in net.log if m[:3] in ("H1;", "U1;")), "every party message fits 240 bytes")
     ck(A.eval("_lbDropped") > 0 and B.eval("_lbDropped") > 0, "the net dropped the leaderboard's own messages")

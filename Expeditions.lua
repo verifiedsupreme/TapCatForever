@@ -63,7 +63,9 @@ function TCF:ExpeditionChance(power, rec)
   return max(0.05, min(0.97, 0.2 + 0.77 * r * r))
 end
 
-function TCF:StartExpedition(key, members)
+-- crate: an optional supply crate packed from the cats' own goods (Provisions.lua): "kit", "picnic" or "sack";
+-- picked = true: it is the crate picked for every trip, so it stays home when it can't help on this one
+function TCF:StartExpedition(key, members, crate, picked)
   local e = TCF.EXPEDITION_BY_KEY[key]
   local st = state(self)
   if not e or #members ~= 3 then return false, "Choose 3 cats." end
@@ -75,9 +77,15 @@ function TCF:StartExpedition(key, members)
     seen[c] = true
   end
   local power = self:PartyPower(members)
+  local chance = self:ExpeditionChance(power, e.rec)
+  if crate and self.ProvisionsForSolo then
+    local ok, why
+    ok, why, crate, chance = self:ProvisionsForSolo(e, members, chance, crate, picked)
+    if not ok then return false, why end
+  end
   local now = time()
   table.insert(st.active, { key = key, members = { members[1], members[2], members[3] }, start = now,
-    finish = now + e.dur, power = power, chance = self:ExpeditionChance(power, e.rec) })
+    finish = now + e.dur, power = power, chance = chance, crate = crate })
   self.db.stats.expeditionsSent = (self.db.stats.expeditionsSent or 0) + 1
   self:Print(string.format("Your party set out: |cffffd100%s|r (back in %s).", e.name, TCF.FormatDuration(e.dur)), true)
   self:MarkDirty(); self:RefreshAll()
@@ -116,6 +124,7 @@ function TCF:ClaimExpedition(index)
     local coins = floor(e.coins * 0.1)
     self:AddCoins(coins)
     self:Print(string.format("|cffff6060%s failed.|r Your cats limped home with %d TapCoins%s. Stronger gear raises the odds.", e.name, coins, xpText), true)
+    if self.ProvisionsClaimSolo then self:ProvisionsClaimSolo(ex, e, false, xp) end
     self:MarkDirty(); self:RefreshAll()
     return false
   end
@@ -134,6 +143,8 @@ function TCF:ClaimExpedition(index)
   -- a few skins are only brought home by expeditions (some by one expedition, some by any)
   self:RollSkinSource("expedition", function(g) return g.expedition == ex.key or g.expedition == "any" end,
     "Your party brought it home from " .. e.name, true)
+  -- (1.7.17) supplies and the field haul (Provisions.lua)
+  if self.ProvisionsClaimSolo then self:ProvisionsClaimSolo(ex, e, true, xp) end
   self:MarkDirty(); self:RefreshAll()
   return true
 end
