@@ -63,8 +63,9 @@ function TCF:ExpeditionChance(power, rec)
   return max(0.05, min(0.97, 0.2 + 0.77 * r * r))
 end
 
--- crate: an optional supply crate packed from the cats' own goods (Provisions.lua): "kit", "picnic" or "sack"
-function TCF:StartExpedition(key, members, crate)
+-- crate: an optional supply crate packed from the cats' own goods (Provisions.lua): "kit", "picnic" or "sack";
+-- picked = true: it is the crate picked for every trip, so it stays home when it can't help on this one
+function TCF:StartExpedition(key, members, crate, picked)
   local e = TCF.EXPEDITION_BY_KEY[key]
   local st = state(self)
   if not e or #members ~= 3 then return false, "Choose 3 cats." end
@@ -79,7 +80,7 @@ function TCF:StartExpedition(key, members, crate)
   local chance = self:ExpeditionChance(power, e.rec)
   if crate and self.ProvisionsForSolo then
     local ok, why
-    ok, why, crate, chance = self:ProvisionsForSolo(e, members, chance, crate)
+    ok, why, crate, chance = self:ProvisionsForSolo(e, members, chance, crate, picked)
     if not ok then return false, why end
   end
   local now = time()

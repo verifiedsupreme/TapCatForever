@@ -367,10 +367,11 @@ function TCF:GroupExpInvite(placeKey, len, diff, cats)
   local list, err = validCats(self, cats or self:GroupExpDefaultCats())
   if not list then return false, err end
   local id = newId()
+  -- (1.7.17) the supply crate is packed now and held for this invite, so a Field Kit's Power is paid for
+  local crate = self.ProvisionsPartyHold and self:ProvisionsPartyHold(id, list, placeKey, len, true)
   local power = self:GroupExpPower(list, placeKey, len)
   local o = { id = id, place = placeKey, len = len, diff = diff, cats = list, power = power,
-    expires = now() + GX.INVITE_TIME + 3, answers = {}, order = {}, seen = {},
-    crate = self.ProvisionPartyCrate and self:ProvisionPartyCrate(list, placeKey, len, true) }
+    expires = now() + GX.INVITE_TIME + 3, answers = {}, order = {}, seen = {}, crate = crate }
   GX.out = o
   -- the 60 seconds count from when the invite really went out (sending can be refused for a while)
   sendThen(function()
@@ -418,7 +419,7 @@ local function begin(self, id, placeKey, len, diff, start, seed, players, mine, 
   store(self).group = g
   self.db.stats.groupExpeditionsSent = (self.db.stats.groupExpeditionsSent or 0) + 1
   -- (1.7.17) the supply crate picked for it is packed now (Provisions.lua)
-  if crate and self.ProvisionsPartyBegin then g.crate = self:ProvisionsPartyBegin(crate, placeKey, len, mine) end
+  if crate and self.ProvisionsPartyBegin then g.crate = self:ProvisionsPartyBegin(crate, placeKey, len, mine, id) end
   return g
 end
 
@@ -477,8 +478,9 @@ function TCF:GroupExpAnswer(yes, cats)
   local list, err = validCats(self, cats or self:GroupExpDefaultCats())
   if not list then return false, err end
   local again = inv.state == "accepted"
+  -- (1.7.17) the supply crate is packed now and held for this invite (a new choice of cats packs it again)
+  inv.crate = self.ProvisionsPartyHold and self:ProvisionsPartyHold(inv.id, list, inv.place, inv.len, not again) or nil
   inv.cats, inv.power = list, self:GroupExpPower(list, inv.place, inv.len)
-  inv.crate = self.ProvisionPartyCrate and self:ProvisionPartyCrate(list, inv.place, inv.len, not again) or nil
   inv.state = "accepted"
   inv.waitUntil = max(inv.expires, now()) + START_WAIT
   send("G2", inv.id, "y", inv.power, codesOf(list))
@@ -631,6 +633,7 @@ local function onStart(sender, id, place, len, diff, start, seed, playersText)
     cats = {}
     for _, c in ipairs(inv.cats or {}) do if validCats(TCF, { c }) then cats[#cats + 1] = c end end
     if #cats == 0 then
+      inv.result = "gone"
       TCF:Print(string.format("%s's party expedition set out late, and your cats had already gone elsewhere.", inv.from), true)
       notify()
       return
@@ -969,6 +972,14 @@ local function tick()
       end
       notify()
     end
+  end
+  -- (1.7.17) supplies held for an invite that can't set out any more go back into the bags
+  if TCF.ProvisionsPartyHoldCheck then
+    TCF:ProvisionsPartyHoldCheck(function(id)
+      if GX.out and GX.out.id == id then return true end
+      local i = GX.inv
+      return i and i.id == id and (i.state == "accepted" or (i.state == "over" and i.result == "nostart")) or false
+    end)
   end
   local r = GX.resend
   if r then

@@ -42,7 +42,7 @@ function TCF.UI.ProvisionTripTip(tt, kind, members, dur, rec, chance)
   tt:AddLine(string.format("%s %s takes %s.", inline(icon(p)), p.name, needsText(kind, dur, rec)), 1, 0.82, 0, true)
   if not members or #members == 0 then return end
   local why = TCF:ProvisionUseless(kind, members, dur, chance)
-  if why then tt:AddLine(why, 1, 0.5, 0.3, true); return end
+  if why then tt:AddLine(why .. " Your cats go without it on this trip.", 1, 0.5, 0.3, true); return end
   local plan, missing = TCF:ProvisionPlan(kind, members, dur, rec)
   if not plan then tt:AddLine(missing, 1, 0.4, 0.4, true); return end
   tt:AddLine("Your cats have everything for it.", 0.3, 1, 0.3, true)
@@ -77,7 +77,7 @@ function TCF.UI.ProvisionPicker(page, win, mode, ctx)
     end)
     U.Tip(b, function(tt)
       tt:AddLine(p.name, 1, 0.82, 0)
-      tt:AddLine(p.effect, 1, 1, 1, true)
+      tt:AddLine(TCF.ProvisionEffect(p.key, mode), 1, 1, 1, true)
       local members, dur, rec = ctx()
       if dur then
         TCF.UI.ProvisionTripTip(tt, p.key, members, dur, rec)
@@ -85,9 +85,13 @@ function TCF.UI.ProvisionPicker(page, win, mode, ctx)
         tt:AddLine(string.format("On a 2 hour trip it takes %s. Longer trips take more, shorter ones less. Bandages must be of the trip's tier or better.",
           (needsText(p.key, 7200, nil):gsub(" %b()", ""))), 0.8, 0.8, 0.8, true)
       end
-      tt:AddLine("The goods come from the bags of the cats that go, and are used up when the party sets out, even if you call them back early.", 0.7, 0.7, 0.7, true)
+      if mode == "party" then
+        tt:AddLine("The goods come from the bags of the cats that go. They are packed when your invite or answer goes out, go back into the bags if the party doesn't set out, and are used up once it does.", 0.7, 0.7, 0.7, true)
+      else
+        tt:AddLine("The goods come from the bags of the cats that go, and are used up when the party sets out, even if you call them back early.", 0.7, 0.7, 0.7, true)
+      end
       if TCF:ProvisionPick(mode) == p.key then
-        tt:AddLine("Packed for every trip you send. Click again to send no supplies.", 0.3, 1, 0.3, true)
+        tt:AddLine("Packed for every trip you send, except one it can't help. Click again to send no supplies.", 0.3, 1, 0.3, true)
       else
         tt:AddLine(mode == "party" and "Click to pack it for the next party expedition you start or join."
           or "Click to pack it for the next trip you send. You see on each trip's tooltip what it takes.", 0.3, 1, 0.3, true)
@@ -121,7 +125,7 @@ function TCF.UI.ProvisionBadge(parent)
     local p = b.kind and TCF.PROVISION_BY_KEY[b.kind]
     if not p then return end
     tt:AddLine(p.name, 1, 0.82, 0)
-    tt:AddLine("Packed for this trip: " .. p.effect, 1, 1, 1, true)
+    tt:AddLine("Packed for this trip: " .. TCF.ProvisionEffect(b.kind, "solo"), 1, 1, 1, true)
   end)
   function b:Set(kind)
     local p = kind and TCF.PROVISION_BY_KEY[kind]
@@ -145,4 +149,42 @@ function TCF.UI.FieldHaulHover(parent, region, getPlace, getCats)
     TCF.UI.FieldHaulTip(tt, place, getCats and getCats())
   end)
   return f
+end
+
+---------------------------------------------------------------- test boosts (TestTools.lua, loaded by now)
+if TCF.RegisterTestBoost then
+  -- every cat with a trade: 50 of each bandage, dish and potion, 5 of each rare find and daily material
+  TCF.RegisterTestBoost("Expeditions", "provgoods", "Crate goods for every cat", function(self)
+    local keys = {}
+    for _, b in ipairs(TCF.BANDAGES or {}) do keys[b[1]] = 50 end
+    for _, r in ipairs(TCF.COOK_RECIPES or {}) do keys[r[1]] = 50 end
+    for _, p in ipairs(TCF.POTIONS or {}) do keys[p[1]] = 50 end
+    for k in pairs(TCF.RARE_FIND_BY_KEY or {}) do keys[k] = 5 end
+    for k in pairs(TCF.DAILY_MATS or {}) do keys[k] = 5 end
+    local n = 0
+    for _, cl in ipairs(TCF.CLASSES) do
+      local cd = self.db.classData and self.db.classData[cl.key]
+      if type(cd) == "table" then
+        local s = self:ProfState(cl.key)
+        for k, v in pairs(keys) do if TCF.MAT_BY_KEY[k] then s.mats[k] = (s.mats[k] or 0) + v end end
+        n = n + 1
+      end
+    end
+    return n > 0
+  end, { all = true })
+  -- every trip under way is home now, solo and party (the party one on this client only)
+  TCF.RegisterTestBoost("Expeditions", "exphome", "Expeditions home now", function(self)
+    local st = self.db.expeditions
+    if type(st) ~= "table" then return false end
+    local t, n = time(), 0
+    for _, ex in ipairs(st.active or {}) do
+      if ex.finish > t then ex.finish = t; ex.start = math.min(ex.start or t, t); n = n + 1 end
+    end
+    local g = st.group
+    if g and g.finish then
+      local now = TCF.GX and TCF.GX.ServerNow and TCF.GX.ServerNow() or t
+      if g.finish > now then g.finish = now; n = n + 1 end
+    end
+    return n > 0
+  end)
 end

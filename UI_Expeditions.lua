@@ -121,7 +121,7 @@ TCF.UI.Builders.expeditions = function(page, win)
     r.go = Button(r, "Send", 64, 19, function()
       local members = {}
       for _, cl in ipairs(TCF.CLASSES) do if win.party[cl.key] then members[#members + 1] = cl.key end end
-      local ok, why = TCF:StartExpedition(e.key, members, TCF:ProvisionPick("solo"))
+      local ok, why = TCF:StartExpedition(e.key, members, TCF:ProvisionPick("solo"), true)
       if ok then win.party = {} elseif why then TCF:Print(why, true) end
       win:Refresh()
     end)
@@ -156,6 +156,7 @@ TCF.UI.Builders.expeditions = function(page, win)
     r.exp = e
     rows[i] = r
   end
+  win.expTripRows = rows
 
   local function refresh()
     local st = TCF.db.expeditions or { active = {} }

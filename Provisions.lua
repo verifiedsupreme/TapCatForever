@@ -9,7 +9,10 @@
 --   Lucky Charm Sack rare finds and daily materials: one extra chest roll on success (trips of 2 hours
 --                    or more, at the trip's own chest chance)
 -- The crate is bigger for longer trips (TCF.ProvisionScale). It is used up when the party sets out,
--- also if you call them back early.
+-- also if you call them back early. The crate picked for every solo trip stays home, with a chat line,
+-- on a trip it can't help (a crate passed on its own still refuses the trip).
+-- On a party expedition the goods are taken when your invite or answer goes out (the Field Kit's Power
+-- goes with it), held in db.expeditions.provHold, and go back into the bags if it doesn't set out.
 --
 -- Field Hauls: every place has a haul list for each gathering family (TCF.FIELD_HAULS). On success
 -- every cat that went brings home its own family's materials from that place (a Mining cat ore, a
@@ -17,7 +20,9 @@
 -- find. They go into that cat's own bag; the bag's stack size sells any overflow (Bag.lua MatBagTrim).
 --
 -- State: db.expeditions.crateSolo and db.expeditions.crateParty (the crate picked for the next trip),
--- ex.crate on a solo trip, g.crate on a party trip, db.stats.provisionsPacked and db.stats.haulMats.
+-- ex.crate on a solo trip, g.crate on a party trip, db.expeditions.provHold (goods held for a party
+-- invite: { id, kind, place, len, takes = { { class, key, n } } }), db.stats.provisionsPacked and
+-- db.stats.haulMats.
 local ADDON, TCF = ...
 local floor, min, max, random, ceil, sqrt = math.floor, math.min, math.max, math.random, math.ceil, math.sqrt
 
@@ -31,7 +36,8 @@ TCF.PROVISION_CHANCE_CAP = 0.97
 TCF.PROVISIONS = {
   { key = "kit", name = "Field Kit", icon = "INV_Misc_Bandage_12", fallback = "INV_Misc_Bandage_15",
     parts = { { "bandage", 20 }, { "dish", 5 } },
-    effect = "+6% chance of success (never above 97%). On a party expedition: +5% to your Power." },
+    effect = "+6% chance of success (never above 97%).",
+    party = "+5% to your Power on a party expedition." },
   { key = "picnic", name = "Hearty Picnic", icon = "INV_Misc_Food_64", fallback = "INV_Misc_Food_15",
     parts = { { "dish", 10 }, { "potion", 2 } },
     effect = "+25% XP for every cat that went, even if the trip fails." },
@@ -41,6 +47,13 @@ TCF.PROVISIONS = {
 }
 TCF.PROVISION_BY_KEY = {}
 for _, p in ipairs(TCF.PROVISIONS) do TCF.PROVISION_BY_KEY[p.key] = p end
+
+-- what a crate does on a solo ("solo") or party ("party") trip
+function TCF.ProvisionEffect(kind, mode)
+  local p = TCF.PROVISION_BY_KEY[kind]
+  if not p then return "" end
+  return mode == "party" and p.party or p.effect
+end
 
 -- how much bigger the crate is than on a 2 hour trip: about 0.35 for 15 minutes, 2 for 8 hours, 3.5 for a day
 function TCF.ProvisionScale(dur)
@@ -166,17 +179,27 @@ function TCF:ProvisionPlan(kind, members, dur, rec, partial)
   return plan
 end
 
--- takes the goods of a plan out of the cats' bags; returns how many goods went in
-function TCF:ProvisionPack(plan)
-  local total = 0
+-- takes the goods of a plan out of the cats' bags; returns how many went and what was taken
+local function takeGoods(self, plan)
+  local total, took = 0, {}
   for _, t in ipairs(plan.takes) do
     local s = self:ProfState(t[1])
     local have = floor(tonumber(s.mats[t[2]]) or 0)
     local n = min(have, t[3])
-    if n > 0 then s.mats[t[2]] = have - n; total = total + n end
+    if n > 0 then s.mats[t[2]] = have - n; total = total + n; took[#took + 1] = { t[1], t[2], n } end
   end
+  return total, took
+end
+
+local function countPacked(self)
   local st = self.db.stats
   st.provisionsPacked = (st.provisionsPacked or 0) + 1
+end
+
+-- takes the goods of a plan out of the cats' bags; returns how many goods went in
+function TCF:ProvisionPack(plan)
+  local total = takeGoods(self, plan)
+  countPacked(self)
   return total
 end
 
@@ -213,12 +236,17 @@ function TCF.ProvisionKitChance(chance)
 end
 
 -- Expeditions.lua StartExpedition: packs the crate (kind) for this trip. Returns ok, why, crate, chance.
--- Nothing is taken when it fails, and the trip doesn't set out.
-function TCF:ProvisionsForSolo(e, members, chance, kind)
+-- Nothing is taken when it fails, and the trip doesn't set out. picked = true: the crate picked for
+-- every trip, which stays home (with a chat line) when it can't help on this one.
+function TCF:ProvisionsForSolo(e, members, chance, kind, picked)
   if not kind then return true, nil, nil, chance end
   local p = TCF.PROVISION_BY_KEY[kind]
   if not p then return false, "There is no such crate." end
   local why = self:ProvisionUseless(kind, members, e.dur, chance)
+  if why and picked then
+    self:Print(string.format("Your cats go without a %s this time. %s", p.name, why), true)
+    return true, nil, nil, chance
+  end
   if why then return false, why .. " Choose another crate or none." end
   local plan, missing = self:ProvisionPlan(kind, members, e.dur, e.rec)
   if not plan then return false, string.format("Not enough supplies for a %s. %s", p.name, missing) end
@@ -424,25 +452,72 @@ function TCF:ProvisionPartyCrate(cats, place, len, say)
   if not why then plan, missing = self:ProvisionPlan(kind, cats, dur, rec) end
   if plan then return kind end
   if say then
-    self:Print(string.format("Your cats went without a %s. %s", TCF.PROVISION_BY_KEY[kind].name, why or missing), true)
+    self:Print(string.format("Your cats will go without a %s. %s", TCF.PROVISION_BY_KEY[kind].name, why or missing), true)
   end
   return nil
 end
 
--- the Power multiplier a Field Kit gives these cats on this party trip
+-- the goods held for a party invite or answer that hasn't set out yet, or nil
+function TCF:ProvisionHold()
+  local st = self.db and self.db.expeditions
+  local h = st and st.provHold
+  return type(h) == "table" and h or nil
+end
+
+-- the Power multiplier a Field Kit gives these cats on this party trip (the goods held for it once
+-- the invite or answer went out, else what these cats could pack)
 function TCF:ProvisionPartyPowerMult(cats, place, len)
+  local h = self:ProvisionHold()
+  if h and h.place == place and h.len == len then return h.kind == "kit" and TCF.PROVISION_PARTY_POWER or 1 end
   return self:ProvisionPartyCrate(cats, place, len) == "kit" and TCF.PROVISION_PARTY_POWER or 1
 end
 
--- PartyExpeditions.lua begin: the party set out, so the crate picked for it is packed now. A Field
--- Kit already counted in the Power that was sent, so it takes what there is if something ran short.
-function TCF:ProvisionsPartyBegin(kind, place, len, cats)
-  if not TCF.PROVISION_BY_KEY[kind] then return nil end
+-- held goods go back into the cats' bags (say = true tells the player)
+function TCF:ProvisionsPartyRelease(say)
+  local h = self:ProvisionHold()
+  if not h then return false end
+  self.db.expeditions.provHold = nil
+  for _, t in ipairs(type(h.takes) == "table" and h.takes or {}) do
+    if TCF.CLASS_BY_KEY[t[1]] and TCF.MAT_BY_KEY[t[2]] and (tonumber(t[3]) or 0) > 0 then
+      local s = self:ProfState(t[1])
+      s.mats[t[2]] = (s.mats[t[2]] or 0) + floor(t[3])
+    end
+  end
+  local p = TCF.PROVISION_BY_KEY[h.kind]
+  if say and p then self:Print(string.format("The party expedition didn't set out, so the %s went back into your cats' bags.", p.name), true) end
+  return true
+end
+
+-- PartyExpeditions.lua (invite and answer): the crate picked for the party is packed now and held
+-- for the invite id, so the Power sent with it is paid for. Any earlier hold goes back first.
+-- Returns the crate, or nil (say = true tells the player why it stays home).
+function TCF:ProvisionsPartyHold(id, cats, place, len, say)
+  self:ProvisionsPartyRelease(false)
+  local kind = self:ProvisionPartyCrate(cats, place, len, say)
+  if not kind then return nil end
   local dur, rec = partyTrip(place, len)
-  if not dur then return nil end
-  local plan = self:ProvisionPlan(kind, cats, dur, rec, kind == "kit")
+  local plan = dur and self:ProvisionPlan(kind, cats, dur, rec)
   if not plan then return nil end
-  self:ProvisionPack(plan)
+  local _, took = takeGoods(self, plan)
+  self.db.expeditions = self.db.expeditions or { active = {} }
+  self.db.expeditions.provHold = { id = id, kind = kind, place = place, len = len, takes = took }
+  return kind
+end
+
+-- PartyExpeditions.lua tick: goods held for an invite that is over (called off, nobody joined, no
+-- start, or a reload) go back. live(id) says whether that invite can still set out.
+function TCF:ProvisionsPartyHoldCheck(live)
+  local h = self:ProvisionHold()
+  if h and not live(h.id) then self:ProvisionsPartyRelease(true) end
+end
+
+-- PartyExpeditions.lua begin: the party set out, so the crate held for it is used up now
+function TCF:ProvisionsPartyBegin(kind, place, len, cats, id)
+  if not TCF.PROVISION_BY_KEY[kind] then return nil end
+  local h = self:ProvisionHold()
+  if not (h and h.id == id and h.kind == kind) then return nil end
+  self.db.expeditions.provHold = nil
+  countPacked(self)
   return kind
 end
 

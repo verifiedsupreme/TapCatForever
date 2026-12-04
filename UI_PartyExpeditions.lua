@@ -71,7 +71,7 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
     end
     tt:AddLine(string.format("Power %s of %s needed: %d%% chance.", TCF.Commas(g.power), TCF.Commas(g.need), floor(g.chance / 10 + 0.5)), 0.8, 0.8, 0.8, true)
     local crate = g.crate and TCF.PROVISION_BY_KEY[g.crate]
-    if crate then tt:AddLine("Your supplies: " .. crate.name .. ". " .. crate.effect, 0.55, 0.85, 1, true) end
+    if crate then tt:AddLine("Your supplies: " .. crate.name .. ". " .. TCF.ProvisionEffect(g.crate, "party"), 0.55, 0.85, 1, true) end
     tt:AddLine("Everybody gets the same result and claims their own rewards.", 0.7, 0.7, 0.7, true)
   end)
 

@@ -24,9 +24,11 @@ def ck(c, m):
 def check(seed, load_addon):
     _solo(seed, load_addon)
     _party(seed, load_addon)
+    _boosts(seed, load_addon)
     _text()
-    print("provisions section (solo crates: kit, picnic, sack, sizes, tiers, refusals; field hauls by family; "
-          "old saves; party Power x1.05 sent before the invite, the same on both clients; the page; plain text): all checks passed")
+    print("provisions section (solo crates: kit, picnic, sack, sizes, tiers, refusals, a picked crate that can't help stays home; "
+          "field hauls by family; old saves; party Power x1.05 sent before the invite, the same on both clients, its goods held "
+          "from the invite and given back when it doesn't set out; test boosts; the page; plain text): all checks passed")
 
 
 def _solo(seed, load_addon):
@@ -106,10 +108,31 @@ def _solo(seed, load_addon):
       T:RecallExpedition(1)
       T.ExpeditionChance = real
 
+      -- the kit picked for every trip: a trip already at 97% goes without it, says so, and takes nothing
+      T.ExpeditionChance = function() return 0.97 end
+      local silkKeep = S("MAGE").mats.b_silk
+      local chat0 = #_chat
+      ok, why = T:StartExpedition("sm", party, "kit", true)
+      ck(ok and st.active[1] and st.active[1].crate == nil and S("MAGE").mats.b_silk == silkKeep, "the picked kit stays home at 97%: " .. tostring(why))
+      local line = table.concat(_chat, "\n", chat0 + 1)
+      ck(line:find("Your cats go without a Field Kit this time", 1, true) and line:find("as high as they go", 1, true), "and says so: " .. line)
+      T:RecallExpedition(1)
+      T.ExpeditionChance = real
+
       -- Lucky Charm Sack: 2 hours or more; rare finds and daily materials from the biggest pile
       S("MAGE").mats.essundeath = 2; S("ROGUE").mats.warbear = 5; S("WARRIOR").mats.arcanite = 1
       ok, why = T:StartExpedition("dm", party, "sack")
       ck(not ok and why:find("2 hours", 1, true) and #st.active == 0, "no sack on a 1 hour trip: " .. tostring(why))
+      -- picked for every trip, the sack stays home on the Deadmines and the trip goes
+      chat0 = #_chat
+      ok, why = T:StartExpedition("dm", party, "sack", true)
+      ck(ok and st.active[1].crate == nil and S("ROGUE").mats.warbear == 5, "the picked sack stays home on a 1 hour trip: " .. tostring(why))
+      line = table.concat(_chat, "\n", chat0 + 1)
+      ck(line:find("Your cats go without a Lucky Charm Sack this time", 1, true), "and says so: " .. line)
+      T:RecallExpedition(1)
+      -- missing goods still refuse a picked crate
+      ok, why = T:StartExpedition("brd", { "PRIEST", "DRUID", "HUNTER" }, "sack", true)
+      ck(not ok and why:find("rare find", 1, true) and #st.active == 0, "missing goods refuse the trip: " .. tostring(why))
       ok, why = T:StartExpedition("sm", party, "sack")
       ck(ok and st.active[1].crate == "sack", "a sack on Scarlet Monastery: " .. tostring(why))
       ck(S("ROGUE").mats.warbear == 4 and S("MAGE").mats.essundeath == 2 and S("WARRIOR").mats.arcanite == 0, "the biggest pile of finds")
@@ -125,18 +148,30 @@ def _solo(seed, load_addon):
       local realChest = e.chest; e.chest = { "strong", 0 }
       local realD = e.dchest; e.dchest = nil
       T.RollSkinSource = T.RollSkinSource and function() end
-      local silk0, hl0, iron0 = S("MAGE").mats.silk or 0, S("ROGUE").mats.heavyleather or 0, S("WARRIOR").mats.iron or 0
+      local silk0, mw0, hl0, iron0 = S("MAGE").mats.silk or 0, S("MAGE").mats.mageweave or 0, S("ROGUE").mats.heavyleather or 0, S("WARRIOR").mats.iron or 0
       ck(T:ClaimExpedition(1) == true, "a win")
       ck(T:ChestCount() == chests0 + e.rolls + 1, "the sack's extra roll: " .. (T:ChestCount() - chests0))
       e.chest, e.dchest = realChest, realD
       T.ExpeditionBonusChance = real2
-      -- field hauls: each cat its own family's goods
-      local cloth = (S("MAGE").mats.silk or 0) - silk0 + (S("MAGE").mats.mageweave or 0)
-      ck(cloth >= 2 * 20 * 0.8 - 2 and cloth <= 2 * 20 * 1.2 + 2, "the Mage's cloth from Scarlet Monastery: " .. cloth)
+      -- field hauls: each cat its own family's goods, within the 0.8 to 1.2 roll of the real rate
+      -- (each material rounds on its own: at least floor(0.8 x), at most floor(1.2 x) + 1)
+      local function bounds(fam)
+        local lo, hi = 0, 0
+        for _, x in ipairs(T.FieldHaulFor("sm", fam, 2)) do
+          lo = lo + math.floor(x[2] * 0.8); hi = hi + math.floor(x[2] * 1.2) + 1
+        end
+        return lo, hi
+      end
+      local clo, chi = bounds("cloth")
+      ck(clo >= 24 and chi <= 41, "Scarlet Monastery's cloth runs at the Mageweave rate (16 an hour): " .. clo .. " to " .. chi)
+      local cloth = (S("MAGE").mats.silk or 0) - silk0 + (S("MAGE").mats.mageweave or 0) - mw0
+      ck(cloth >= clo and cloth <= chi, "the Mage's cloth from Scarlet Monastery: " .. cloth .. " (" .. clo .. " to " .. chi .. ")")
       local hl = (S("ROGUE").mats.heavyleather or 0) - hl0
-      ck(hl >= 31 and hl <= 49, "the Rogue's leather: " .. hl)
+      local llo, lhi = bounds("skinning")
+      ck(hl >= llo and hl <= lhi, "the Rogue's leather: " .. hl .. " (" .. llo .. " to " .. lhi .. ")")
       local iron = (S("WARRIOR").mats.iron or 0) - iron0
-      ck(iron >= 31 and iron <= 49, "the Warrior's ore: " .. iron)
+      local mlo, mhi = bounds("mining")
+      ck(iron >= mlo and iron <= mhi, "the Warrior's ore: " .. iron .. " (" .. mlo .. " to " .. mhi .. ")")
       ck((S("MAGE").mats.iron or 0) == 0 and (S("WARRIOR").mats.silk or 0) == 0, "no other family's goods")
       ck((T.db.stats.haulMats or 0) >= hl + iron, "counted")
 
@@ -191,6 +226,10 @@ def _solo(seed, load_addon):
       for _, c in ipairs(party) do T:CD(c).level = T.MAX_LEVEL end
       ok, why = T:StartExpedition("elwynn", party, "picnic")
       ck(not ok and why:find("highest level", 1, true), "no picnic for cats at the top: " .. tostring(why))
+      local dish0 = S("MAGE").mats.d_wolf
+      ok, why = T:StartExpedition("elwynn", party, "picnic", true)
+      ck(ok and st.active[1].crate == nil and S("MAGE").mats.d_wolf == dish0, "the picked picnic stays home for cats at the top: " .. tostring(why))
+      st.active = {}
 
       -- an old save: a trip from before 1.7.17 is claimed as before
       for _, c in ipairs(party) do T:CD(c).level = 40 end
@@ -232,6 +271,27 @@ def _solo(seed, load_addon):
       ck(not all:find("Elementium", 1, true), "only the Mage's family on the haul line")
       ck(all:find("Silk Bandage or better", 1, true) and all:find("2 hours", 1, true), "the trip lines")
       ck(not all:find("!", 1, true) and not all:find("\226\128\148", 1, true), "plain text: " .. all)
+      -- Send with the sack picked on Elwynn Forest (15 minutes): the trip goes, without the sack
+      T:SetProvisionPick("solo", "sack")
+      st.active = {}
+      win.party = { MAGE = true, ROGUE = true, WARRIOR = true }
+      win:Refresh()
+      local erow
+      for _, r in ipairs(win.expTripRows or {}) do if r.exp and r.exp.key == "elwynn" then erow = r end end
+      if erow and erow.go then
+        erow.go:GetScript("OnClick")(erow.go)
+        ck(#st.active == 1 and st.active[1].key == "elwynn" and st.active[1].crate == nil, "Send works with the sack picked on a short trip")
+        ck(T:ProvisionPick("solo") == "sack", "and the pick stays")
+      else
+        ck(false, "the Elwynn Forest row and its Send button")
+      end
+      -- the solo picker shows the solo effect only
+      lines = {}
+      GameTooltip.AddLine = function(_, t) lines[#lines + 1] = tostring(t) end
+      prov.btns[1]:GetScript("OnEnter")(prov.btns[1])
+      GameTooltip.AddLine = oldAdd
+      all = table.concat(lines, "\n")
+      ck(all:find("+6% chance", 1, true) and not all:find("Power", 1, true), "the solo picker's Field Kit: " .. all)
       -- a trip under way shows its crate
       T:SetProvisionPick("solo", nil)
       S("MAGE").mats.b_silk = 100; S("MAGE").mats.d_wolf = 100
@@ -265,15 +325,21 @@ def _party(seed, load_addon):
     net.pump(1)
     g1 = net.gmsgs("G1")
     ck(len(g1) == 1 and g1[0].endswith(";%d;M" % boosted), "the invite carries the boosted Power: %s" % g1)
-    ck(net.ev("Alice", "TapCatForever:ProfState('MAGE').mats.b_mageweave") == 100, "nothing packed before it sets out")
+    # the goods are packed and held as the invite goes out, so they can't be sold and the boost kept
+    bw = "TapCatForever:ProfState('MAGE').mats.b_mageweave"
+    ck(net.ev("Alice", bw) == 100 - 29 and net.ev("Alice", "TapCatForever:ProfState('MAGE').mats.b_linen") == 100,
+       "a 4 hour kit: 29 Mageweave bandages held at the invite, Linen stays (%s)" % net.ev("Alice", bw))
+    ck(net.ev("Alice", "TapCatForever:ProvisionHold().kind") == "kit", "held for the invite")
+    ck(net.ex("Alice", "return TapCatForever:GroupExpPower({ 'MAGE' }, 'brd', 5)") == boosted, "the Power shown while it waits is still boosted")
+    ck(net.ev("Alice", "TapCatForever.db.stats.provisionsPacked or 0") == 0, "not counted before it sets out")
     ck(net.ex("Bob", "return (TapCatForever:GroupExpAnswer(true))"), "Bob accepts")
     net.pump(3)
     for k in ("id", "power", "chance", "seed"):
         ck(net.ev("Alice", "_g(%r)" % k) == net.ev("Bob", "_g(%r)" % k), "same %s on both" % k)
     ck(net.ev("Alice", "_g('crate')") == "kit" and net.ev("Bob", "_g('crate')") is None, "Alice's crate is hers only")
-    left = net.ev("Alice", "TapCatForever:ProfState('MAGE').mats.b_mageweave")
-    ck(left == 100 - 29 and net.ev("Alice", "TapCatForever:ProfState('MAGE').mats.b_linen") == 100,
-       "a 4 hour kit: 29 Mageweave bandages, Linen stays (%s)" % left)
+    ck(net.ev("Alice", bw) == 100 - 29, "taken once, not again at the start (%s)" % net.ev("Alice", bw))
+    ck(net.ev("Alice", "TapCatForever:ProvisionHold()") is None and net.ev("Alice", "TapCatForever.db.stats.provisionsPacked") == 1,
+       "used up and counted when it set out")
     # it comes home: both win (forced), each gets its own haul
     net.pump(4 * 3600, dt=600)
     for n, cls, mat in (("Alice", "MAGE", "runecloth"), ("Bob", "WARRIOR", "darkiron")):
@@ -282,16 +348,103 @@ def _party(seed, load_addon):
         ck(net.ex(n, "return TapCatForever:GroupExpClaim()") is True, "%s wins" % n)
         got = net.ev(n, "TapCatForever:ProfState('%s').mats.%s or 0" % (cls, mat)) - before
         ck(got > 0, "%s's cat brings home %s: %d" % (n, mat, got))
-    # a party sack on a short trip: the cats go without it, and say so
+    # called off: the held goods go back into the bags
+    net.ex("Alice", "TapCatForever.db.expeditions.group = nil")
+    net.ex("Bob", "TapCatForever.db.expeditions.group = nil")
+    net.ex("Alice", 'TapCatForever:SetProvisionPick("party", "kit")')
+    have = net.ev("Alice", bw)
+    ck(net.ex("Alice", 'return (TapCatForever:GroupExpInvite("brd", 5, 1, { "MAGE" }))'), "Alice invites again")
+    net.pump(1)
+    ck(net.ev("Alice", bw) == have - 29, "held again")
+    chat0 = net.ev("Alice", "#_chat")
+    ck(net.ex("Alice", "return TapCatForever:GroupExpWithdraw()"), "Alice calls it off")
+    net.pump(2)
+    ck(net.ev("Alice", bw) == have and net.ev("Alice", "TapCatForever:ProvisionHold()") is None, "the kit's goods are back (%s)" % net.ev("Alice", bw))
+    said = net.ex("Alice", "return table.concat(_chat, ' | ', %d + 1)" % chat0)
+    ck("Field Kit went back into your cats' bags" in said, "and says so: %s" % said)
+    net.pump(40)
+    # Bob packs a picnic with his answer; Alice calls it off and Bob's goods come back
+    net.ex("Bob", """local T = TapCatForever; local s = T:ProfState("WARRIOR")
+      s.mats.d_wolf = 30; s.mats.p_lion = 10; T:SetProvisionPick("party", "picnic")""")
+    net.ex("Alice", 'TapCatForever:SetProvisionPick("party", nil)')
+    ck(net.ex("Alice", 'return (TapCatForever:GroupExpInvite("brd", 5, 1, { "MAGE" }))'), "Alice invites a third time")
+    net.pump(1)
+    ck(net.ex("Bob", "return (TapCatForever:GroupExpAnswer(true))"), "Bob accepts with a picnic")
+    ck(net.ev("Bob", "TapCatForever:ProfState('WARRIOR').mats.d_wolf") == 30 - 15 and net.ev("Bob", "_inv('crate')") == "picnic",
+       "Bob's picnic is held as he answers: %s" % net.ev("Bob", "TapCatForever:ProfState('WARRIOR').mats.d_wolf"))
+    ck(net.ex("Bob", "return (TapCatForever:GroupExpAnswer(true))"), "Bob answers again (new cats)")
+    ck(net.ev("Bob", "TapCatForever:ProfState('WARRIOR').mats.d_wolf") == 15, "held once, not twice (15 dishes for 4 hours)")
+    net.ex("Alice", "TapCatForever:GroupExpWithdraw()")
+    net.pump(2)
+    ck(net.ev("Bob", "TapCatForever:ProfState('WARRIOR').mats.d_wolf") == 30 and net.ev("Bob", "TapCatForever:ProvisionHold()") is None,
+       "called off: Bob's dishes are back")
+    # a hold left over from before a reload goes back too
+    net.ex("Bob", """local T = TapCatForever; T:ProfState("WARRIOR").mats.d_wolf = 25
+      T.db.expeditions.provHold = { id = "abcdef", kind = "picnic", place = "brd", len = 5, takes = { { "WARRIOR", "d_wolf", 5 } } }""")
+    net.pump(1)
+    ck(net.ev("Bob", "TapCatForever:ProfState('WARRIOR').mats.d_wolf") == 30, "a stale hold goes back")
+    net.pump(40)
+    # a party sack on a short trip: the cats will go without it, and say so before anyone goes
     net.ex("Alice", 'TapCatForever:SetProvisionPick("party", "sack")')
     ck(net.ex("Alice", "return TapCatForever:ProvisionPartyCrate({ 'MAGE' }, 'brd', 1)") is None, "no sack on 15 minutes")
     ck(net.ex("Alice", "return TapCatForever:GroupExpPower({ 'MAGE' }, 'brd', 1)") == plain, "and no extra Power")
+    chat0 = net.ev("Alice", "#_chat")
+    ck(net.ex("Alice", 'return (TapCatForever:GroupExpInvite("brd", 1, 1, { "MAGE" }))'), "Alice invites for 15 minutes")
+    said = net.ex("Alice", "return table.concat(_chat, ' | ', %d + 1)" % chat0)
+    ck("Your cats will go without a Lucky Charm Sack." in said and "went without" not in said, "future tense at the invite: %s" % said)
+    ck(net.ev("Alice", "TapCatForever:ProvisionHold()") is None, "nothing held")
+    net.ex("Alice", "TapCatForever:GroupExpWithdraw()")
+    net.pump(2)
     # the Party view: the picker and the slot
     net.ex("Alice", "TapCatForever:ToggleWindow(); local w = TapCatForever.window; w:SelectTab(4); w.expView = 'party'; w:Refresh()")
     ck(net.ev("Alice", "TapCatForever.window.expPartyProvisions ~= nil and #TapCatForever.window.expPartyProvisions.btns == 3"), "the picker on the Party view")
     net.ex("Alice", "local b = TapCatForever.window.expPartyProvisions.btns[2]; b:GetScript('OnClick')(b)")
     ck(net.ev("Alice", "TapCatForever:ProvisionPick('party')") == "picnic", "picked on the Party view")
     ck(net.ev("Alice", "TapCatForever:ProvisionPick('solo')") is None, "the Solo pick is its own")
+    # the party slot's tooltip shows the party effect only
+    tip = net.ex("Alice", """local lines = {}
+      local old = GameTooltip.AddLine
+      GameTooltip.AddLine = function(_, t) lines[#lines + 1] = tostring(t) end
+      local b = TapCatForever.window.expPartyProvisions.btns[1]; b:GetScript("OnEnter")(b)
+      GameTooltip.AddLine = old
+      return table.concat(lines, " | ")""")
+    ck("+5% to your Power" in tip and "+6% chance" not in tip, "the party Field Kit tooltip: %s" % tip)
+
+
+def _boosts(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    r = lua.execute(r'''
+      local T = TapCatForever
+      local fails = {}
+      local function ck(c, m) if not c then fails[#fails + 1] = m end end
+      T.db.ui.testMode = true
+      local keys = {}
+      for _, b in ipairs(T.TEST_BOOSTS) do if b.group == "Expeditions" then keys[b.key] = b end end
+      ck(keys.provgoods and keys.provgoods.all and keys.exphome, "the Expeditions boosts are registered")
+      for _, cl in ipairs(T.CLASSES) do T:CD(cl.key).level = 40 end
+      local party = { "MAGE", "ROGUE", "WARRIOR" }
+      for _, c in ipairs(party) do local s = T:ProfState(c); for k in pairs(s.mats) do s.mats[k] = nil end end
+      ck(T:TestBoost("provgoods"), "crate goods boost runs")
+      local m = T:ProfState("ROGUE").mats
+      ck((m.b_runecloth or 0) >= 50 and (m.d_wolf or 0) >= 50 and (m.p_lion or 0) >= 50, "bandages, dishes and potions")
+      local rare, daily = 0, 0
+      for k in pairs(T.RARE_FIND_BY_KEY) do rare = rare + (m[k] or 0) end
+      for k in pairs(T.DAILY_MATS) do daily = daily + (m[k] or 0) end
+      ck(rare > 0 and daily > 0, "rare finds and daily materials")
+      -- every crate packs on a long trip after the boost
+      for _, kind in ipairs({ "kit", "picnic", "sack" }) do
+        ck(T:ProvisionPlan(kind, party, 24 * 3600, 12500) ~= nil, "a day-long " .. kind .. " packs after the boost")
+      end
+      local st = T.db.expeditions or { active = {} }
+      T.db.expeditions = st; st.active = {}
+      ck(not T:TestBoost("exphome"), "nothing under way: the boost says it didn't apply")
+      assert(T:StartExpedition("naxx", party, "sack"))
+      ck(T:TestBoost("exphome") and time() >= st.active[1].finish, "a trip under way is home")
+      ck(T:ClaimExpedition(1) ~= nil, "and can be claimed")
+      return table.concat(fails, "; ")
+    ''')
+    if r: raise AssertionError("provisions (boosts): " + r)
 
 
 def _text():
