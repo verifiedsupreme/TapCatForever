@@ -48,8 +48,8 @@
 --       chests     { big = 2, pouches = 5 } chests a week per account
 --       idle       { best = 3, strict = false, minSecs = 90, share = fn(self, st) -> fraction,
 --                    rate = fn(self, st, ref) -> units/s (replaces ref * share),
---                    ceiling = fn(self, st, ref) -> most units/s, offline = 1 (rate multiplier
---                    away), bank = 86400 or fn(self, st) -> secs (the cart holds this many
+--                    ceiling = fn(self, st, ref) -> most units/s, offline = 1 or fn(self, st)
+--                    (rate multiplier away), bank = 86400 or fn(self, st) -> secs (the cart holds this many
 --                    seconds of output, 24 h at most),
 --                    produce = fn(self, st, added, cart) side goods into cart.extra,
 --                    collect = fn(self, st, whole, extra) puts the cart into the game,
@@ -686,7 +686,13 @@ local function idleAdvance(self, g, dt, offline)
   local cart = st.pg.idle
   local cap = rate * bankSecs(self, g, st)
   if cart.amt >= cap then return end   -- the cart is full: the helper waits for you
-  local add = min(rate * dt * (offline and num(g.idle.offline, 1) or 1), cap - cart.amt)
+  local off = 1
+  if offline then
+    off = g.idle.offline
+    if type(off) == "function" then off = off(self, st) end
+    off = max(0, num(off, 1))
+  end
+  local add = min(rate * dt * off, cap - cart.amt)
   if add <= 0 then return end
   cart.amt = cart.amt + add
   cart.life = num(cart.life, 0) + add
