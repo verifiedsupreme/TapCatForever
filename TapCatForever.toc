@@ -70,6 +70,7 @@ Workshop.lua
 ProfDepth.lua
 GuildMarks.lua
 ProfSets.lua
+ProfGames.lua
 Bag.lua
 Monument.lua
 Dyes.lua
@@ -127,6 +128,7 @@ UI_HallOfRenown.lua
 UI_Monument.lua
 UI_Leaderboard.lua
 UI_Casino.lua
+UI_ProfGames.lua
 UI_Window.lua
 Compendium.lua
 AdventureSources.lua

@@ -538,6 +538,8 @@ local function mergeTrade(src, dst)
       if type(a.gl) == "number" then b.gl = max(b.gl or 0, a.gl) end   -- (1.6.7) the gardener's rank
     end
   end
+  -- (1.8.0) the mini-games merge their own tables (ProfGames.lua registers one merger for them all)
+  for _, merge in ipairs(TCF.TRADE_MERGERS or {}) do pcall(merge, src, dst) end
 end
 
 -- db: TCF.db, or (AccountCats.lua, an older character merged in) a stand-in with that
