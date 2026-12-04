@@ -504,7 +504,15 @@ local function SetupLayout(win)
   function win:SyncTakeovers()
     for _, v in ipairs(TCF.TAKEOVERS or {}) do
       local on = v.open and (v.homeTab == nil or v.homeTab == self.tab) and true or false
-      if v:IsShown() ~= on then v:SetShown(on) end
+      if (v:IsShown() and true or false) ~= on then v:SetShown(on) end
+    end
+    -- the page under a takeover is hidden, so its OnUpdate (the Professions page's glints, stash
+    -- events and fishing) stops while the game is played, and comes back when it closes
+    local pages = self.parts and self.parts.pages
+    local page = pages and self.tab and pages[self.tab]
+    if page then
+      local want = self:Takeover() == nil
+      if (page:IsShown() and true or false) ~= want then page:SetShown(want) end
     end
   end
   -- the Casino tab or an open takeover: the whole window, the character column folded under it

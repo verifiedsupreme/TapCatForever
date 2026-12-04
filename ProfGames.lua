@@ -10,7 +10,8 @@
 --     never refills a cap.
 --   * The idle helper works at a share of the cat's BEST runs, through ProfAdvance (24 h offline
 --     cap, every cat caught up by ProfCatchUp), into a cart that holds at most 24 h of output.
---     It never pays Trade Gold, rare finds or TapCoins (PG.inIdle makes those calls refuse).
+--     It never pays rare finds or TapCoins, and Trade Gold only into a game's idle pool with its
+--     own small daily cap (PG.inIdle makes every other call refuse).
 --   * The kit's PROF_MODULES entry has no `reset`: selling the business never touches a game.
 --   * Prestige keeps every daily and weekly counter and the charges: a reset never refills a cap.
 --
@@ -34,15 +35,22 @@
 --       grades     list best first, { key, name, min (score 0-1), secs, mult, color = {r,g,b} }
 --                  (default TCF.PG.GRADES: S, A, B, C)
 --       pay        { full = 7200, taper = 0.25, hard = 10800, floor = 1e4, payouts = n,
---                    practice = 0 } daily gold seconds per cat: full rate up to `full`, then
---                  `taper` up to `hard`, nothing after; payouts = Fresh payouts a day at most
+--                    practice = 0, pools = { name = { full, taper, hard, floor, payouts, idle } } }
+--                  daily gold seconds per cat: full rate up to `full`, then `taper` up to
+--                  `hard`, nothing after; payouts = Fresh payouts a day at most. A game (or a
+--                  pool) that names no `full` gets the defaults 7,200 / 25% / 10,800 (PG.PAY_DEFAULT);
+--                  only `uncapped = true` turns the daily cap off. Each named pool has its own
+--                  day counter and caps (a pack hunt, a Bolt); a pool with idle = true is the only
+--                  gold idle code may pay (with that pool's own cap, never uncapped)
 --       coins      { day = 40 } TapCoins a day per account from this game
---       rare       { day = 2, pity = 12 or fn(self, st) } rare finds a day per cat, pity tries
+--       rare       { day = 2, account = n, pity = 12 or fn(self, st) } rare finds a day per cat
+--                  and (optional) per account, pity tries
 --       chests     { big = 2, pouches = 5 } chests a week per account
 --       idle       { best = 3, strict = false, minSecs = 90, share = fn(self, st) -> fraction,
 --                    rate = fn(self, st, ref) -> units/s (replaces ref * share),
 --                    ceiling = fn(self, st, ref) -> most units/s, offline = 1 (rate multiplier
---                    away), bank = 86400 (cart holds this many seconds of output),
+--                    away), bank = 86400 or fn(self, st) -> secs (the cart holds this many
+--                    seconds of output, 24 h at most),
 --                    produce = fn(self, st, added, cart) side goods into cart.extra,
 --                    collect = fn(self, st, whole, extra) puts the cart into the game,
 --                    unit = "Glimmer" }
@@ -77,14 +85,16 @@
 --   Trade Gold in seconds of income
 --     TCF:PGIncome(key) -> pre-Renown income/s of the game's family
 --     TCF.PG.CapSeconds(used, add, pay) -> paid seconds (pure)
---     TCF:PGPayable(key, secs) -> seconds that would be paid now
+--     TCF:PGPayable(key, secs, pool) -> seconds that would be paid now
 --     TCF:PGPay(key, secs, opts) -> gold, paidSecs  opts.uncapped (outside the daily cap, as
---                                    cache gold), opts.payout (counts a Fresh payout)
---     TCF:PGPayLeft(key) -> full-rate seconds left today, all seconds left today
---   Rare finds (daily cap per cat, pity)
+--                                    cache gold), opts.payout (counts a Fresh payout),
+--                                    opts.pool (a named pool of pay.pools; nil: the main one)
+--     TCF:PGPayLeft(key, pool) -> full-rate seconds left today, all seconds left today
+--   Rare finds (daily cap per cat and per account, pity)
 --     TCF:PGRareRoll(key, spot, chance, opts) -> find or nil (pity counts misses)
 --     TCF:PGRareGive(key, spotOrKey, opts) -> find or nil (the cat's own family's find of that
---                                    tier; respects the cap; resets pity)
+--                                    tier; respects the caps and resets pity; opts.uncapped: a
+--                                    find on top of the caps, as a cache's, pity untouched)
 --     TCF:PGRareLeft(key) -> finds left today     TCF:PGPity(key) -> misses, pity target
 --   TapCoins and chests (per account)
 --     TCF:PGCoins(key, n) -> granted           TCF:PGCoinsLeft(key)
@@ -152,9 +162,24 @@ PG.GRADES = {
 }
 PG.POUCH_TICKETS = 3   -- (the Darkmoon Faire) a pouch's worth of Prize Tickets
 
+-- the daily cap of a game or a pool that names none (pay = { uncapped = true } turns it off)
+PG.PAY_DEFAULT = { full = 7200, taper = 0.25, hard = 10800 }
+local function normPay(p)
+  if type(p) ~= "table" then p = {} end
+  if not p.uncapped and not num(p.full) then
+    p.full, p.taper, p.hard = PG.PAY_DEFAULT.full, p.taper or PG.PAY_DEFAULT.taper, p.hard or PG.PAY_DEFAULT.hard
+  end
+  return p
+end
+PG.NormPay = normPay
+
 function PG.Register(def)
   assert(type(def) == "table" and type(def.key) == "string", "PG.Register needs a key")
   def.name = def.name or def.key
+  def.pay = normPay(def.pay)
+  if type(def.pay.pools) == "table" then
+    for k, pl in pairs(def.pay.pools) do def.pay.pools[k] = normPay(pl) end
+  end
   def.field = def.field or def.key
   def.account = def.account or def.field
   def.grades = def.grades or PG.GRADES
@@ -184,7 +209,10 @@ local function repairPG(p, cat)
     if ch.n ~= nil and not num(ch.n) then ch.n = nil end
     if ch.t ~= nil and not num(ch.t) then ch.t = nil end
     local best = tbl(p, "best")
-    for i = #best, 1, -1 do if not num(best[i]) or best[i] < 0 then table.remove(best, i) end end
+    for i = #best, 1, -1 do
+      local v = num(best[i])
+      if not v or v < 0 then table.remove(best, i) else best[i] = v end
+    end
     local cart = tbl(p, "idle")
     cart.amt = max(0, num(cart.amt, 0))
     if type(cart.extra) ~= "table" then cart.extra = {} end
@@ -395,23 +423,37 @@ end
 -- paid seconds for `add` more earned seconds when `used` were earned today already
 function PG.CapSeconds(used, add, pay)
   used, add = max(0, num(used, 0)), max(0, num(add, 0))
-  if not pay or not pay.full then return add end
-  local full, hard, taper = pay.full, max(pay.full, pay.hard or pay.full), pay.taper or 0
+  if type(pay) == "table" and pay.uncapped then return add end
+  if type(pay) ~= "table" or not num(pay.full) then pay = PG.PAY_DEFAULT end
+  local full = num(pay.full)
+  local hard, taper = max(full, num(pay.hard, full)), num(pay.taper, 0)
   local a, b = used, used + add
   local paid = max(0, min(b, full) - min(a, full))
   paid = paid + taper * max(0, min(b, hard) - max(a, full))
   return paid
 end
 
-local function payCfg(g) return g.pay or {} end
-function TCF:PGPayable(key, secs)
-  return PG.CapSeconds(self:PGUsed(key, "sec", "day"), secs, payCfg(game(key)))
+-- the pay table of a game (pool nil) or of one of its named pools, and its day counter names
+local function payCfg(g, pool)
+  if type(g.pay) ~= "table" then g.pay = normPay(g.pay) end
+  if pool == nil then return g.pay, "sec", "payouts" end
+  local pl = type(g.pay.pools) == "table" and g.pay.pools[pool]
+  if type(pl) ~= "table" then return nil end
+  return pl, "sec_" .. tostring(pool), "payouts_" .. tostring(pool)
 end
-function TCF:PGPayLeft(key)
-  local pay, used = payCfg(game(key)), self:PGUsed(key, "sec", "day")
-  if not pay.full then return huge, huge end
-  local full = max(0, pay.full - used)
-  return full, max(0, max(pay.full, pay.hard or pay.full) - used)
+function TCF:PGPayable(key, secs, pool)
+  local pay, cnt = payCfg(game(key), pool)
+  if not pay then return 0 end
+  return PG.CapSeconds(self:PGUsed(key, cnt, "day"), secs, pay)
+end
+function TCF:PGPayLeft(key, pool)
+  local pay, cnt = payCfg(game(key), pool)
+  if not pay then return 0, 0 end
+  if pay.uncapped then return huge, huge end
+  local used = self:PGUsed(key, cnt, "day")
+  local fullAt = num(pay.full, PG.PAY_DEFAULT.full)
+  local full = max(0, fullAt - used)
+  return full, max(0, max(fullAt, num(pay.hard, fullAt)) - used)
 end
 
 -- pays secs seconds of the cat's own income, ONE EarnGold call (Renown applies there, once)
@@ -419,18 +461,21 @@ function TCF:PGPay(key, secs, opts)
   local g = game(key)
   opts = opts or {}
   secs = num(secs, 0)
-  if PG.inIdle or opts.idle or secs <= 0 or not self.EarnGold then return 0, 0 end   -- the helper never pays gold
+  if secs <= 0 or not self.EarnGold then return 0, 0 end
+  local pay, cnt, pays = payCfg(g, opts.pool)
+  if not pay then return 0, 0 end
+  -- the helper pays only into an idle pool, with that pool's own cap
+  if (PG.inIdle or opts.idle) and (opts.uncapped or pay.uncapped or not pay.idle or opts.pool == nil) then return 0, 0 end
   if not self:PGOpen(key) then return 0, 0 end
-  local pay = payCfg(g)
   local paid
   if opts.uncapped then
     paid = secs
   else
     if opts.payout and pay.payouts then
-      if self:PGTake(key, "payouts", 1, pay.payouts, "day") < 1 then return 0, 0 end
+      if self:PGTake(key, pays, 1, pay.payouts, "day") < 1 then return 0, 0 end
     end
-    paid = PG.CapSeconds(self:PGUsed(key, "sec", "day"), secs, pay)
-    self:PGAddCount(key, "sec", secs, "day")
+    paid = PG.CapSeconds(self:PGUsed(key, cnt, "day"), secs, pay)
+    self:PGAddCount(key, cnt, secs, "day")
   end
   if paid <= 0 then return 0, 0 end
   local amount = self:PGIncome(key) * paid
@@ -449,8 +494,11 @@ local function pityTarget(self, g, st)
   return num(p, 0)
 end
 function TCF:PGRareLeft(key)
-  local cap = num(rareCfg(game(key)).day, 2)
-  return max(0, cap - self:PGUsed(key, "rare", "day"))
+  local cfg = rareCfg(game(key))
+  local left = max(0, num(cfg.day, 2) - self:PGUsed(key, "rare", "day"))
+  -- (an alt must not farm the account's share: the per-account cap, when the game has one)
+  if cfg.account then left = min(left, max(0, num(cfg.account, 0) - self:PGUsed(key, "rare", "day", "account"))) end
+  return left
 end
 function TCF:PGPity(key)
   local g = game(key)
@@ -487,12 +535,16 @@ function TCF:PGRareGive(key, spotOrKey, opts)
   local g = game(key)
   opts = opts or {}
   if PG.inIdle or opts.idle then return nil end   -- the helper never finds anything rare
-  if self:PGRareLeft(key) < 1 then return nil end
+  if not opts.uncapped and self:PGRareLeft(key) < 1 then return nil end
   local r = findFor(self, spotOrKey, opts.fam, opts.rng)
   if not r then return nil end
-  self:PGAddCount(key, "rare", 1, "day")
-  local st = self:PGState(key)
-  st.pg.pity = 0
+  if opts.uncapped then
+    self:PGAddCount(key, "rareExtra", 1, "day")   -- (a cache's own find: on top of the caps)
+  else
+    self:PGAddCount(key, "rare", 1, "day")
+    if rareCfg(g).account then self:PGAddCount(key, "rare", 1, "day", "account") end
+    self:PGState(key).pg.pity = 0
+  end
   local s = self:ProfState()
   s.mats[r.key] = (s.mats[r.key] or 0) + 1
   if self.WorkshopState then
@@ -516,7 +568,7 @@ function TCF:PGRareRoll(key, spot, chance, opts)
   local target = pityTarget(self, g, st)
   local roll = opts.rng and opts.rng:Next() or math.random()
   if roll < num(chance, 0) or (target > 0 and st.pg.pity + 1 >= target) then
-    local r = self:PGRareGive(key, spot, opts)
+    local r = self:PGRareGive(key, spot, { fam = opts.fam, rng = opts.rng })   -- a roll is always inside the caps
     if r then return r end
   end
   st.pg.pity = st.pg.pity + 1
@@ -592,11 +644,31 @@ function TCF:PGIdleRate(key)
   if cfg.ceiling then rate = min(rate, max(0, num(cfg.ceiling(self, st, ref), 0))) end
   return rate
 end
+-- seconds of output the cart holds: idle.bank, a number or fn(self, st) (an upgrade), 24 h at most
+local function bankSecs(self, g, st)
+  local b = idleCfg(g).bank
+  if type(b) == "function" then
+    local ok, v = pcall(b, self, st)
+    b = ok and v or nil
+  end
+  return min(86400, max(0, num(b, 86400)))
+end
+PG.BankSecs = bankSecs
+-- a cart from a merge of two cats holds at most this cat's cap (cut once, when the cap is known)
+local function clampMerged(self, g, st)
+  local cart = st.pg.idle
+  if not cart.merged then return end
+  local cap = self:PGIdleRate(g.key) * bankSecs(self, g, st)
+  if cap > 0 then cart.amt = min(cart.amt, cap); cart.merged = nil end
+end
 function TCF:PGIdleCap(key)
-  return self:PGIdleRate(key) * num(idleCfg(game(key)).bank, 86400)
+  local g = game(key)
+  return self:PGIdleRate(key) * bankSecs(self, g, self:PGState(key))
 end
 function TCF:PGIdleCart(key)
-  local cart = self:PGState(key).pg.idle
+  local st = self:PGState(key)
+  clampMerged(self, game(key), st)
+  local cart = st.pg.idle
   cart.full = cart.amt > 0 and cart.amt >= self:PGIdleCap(key) - 1e-9
   return cart
 end
@@ -610,8 +682,9 @@ local function idleAdvance(self, g, dt, offline)
   local rate = self:PGIdleRate(g.key)
   if rate <= 0 or dt <= 0 then return end
   local st = self:PGState(g.key)
+  clampMerged(self, g, st)
   local cart = st.pg.idle
-  local cap = rate * num(g.idle.bank, 86400)
+  local cap = rate * bankSecs(self, g, st)
   if cart.amt >= cap then return end   -- the cart is full: the helper waits for you
   local add = min(rate * dt * (offline and num(g.idle.offline, 1) or 1), cap - cart.amt)
   if add <= 0 then return end
@@ -622,6 +695,7 @@ end
 function TCF:PGIdleCollect(key)
   local g = game(key)
   local st = self:PGState(key)
+  clampMerged(self, g, st)
   local cart = st.pg.idle
   local whole = floor(cart.amt)
   local extra = cart.extra
@@ -782,6 +856,19 @@ end
 ---------------------------------------------------------------- merging two cats' trades (old saves)
 -- Professions.lua mergeTrade calls every TCF.TRADE_MERGERS entry (src, dst)
 TCF.TRADE_MERGERS = TCF.TRADE_MERGERS or {}
+local function mergeCounters(pa, pb, f, c)
+  local ta, tb = tonumber(pa[f]), tonumber(pb[f])
+  if not ta or type(pa[c]) ~= "table" then return end
+  if not tb or ta > tb or type(pb[c]) ~= "table" then
+    pb[f], pb[c] = ta, {}
+    for k, v in pairs(pa[c]) do if tonumber(v) then pb[c][k] = tonumber(v) end end
+  elseif ta == tb then
+    for k, v in pairs(pa[c]) do
+      local n = tonumber(v)
+      if n then pb[c][k] = max(tonumber(pb[c][k]) or 0, n) end
+    end
+  end
+end
 local function mergeGames(src, dst)
   for _, g in ipairs(PG.ORDER) do
     local a, b = src[g.field], dst[g.field]
@@ -800,8 +887,19 @@ local function mergeGames(src, dst)
           while #best > n do best[#best] = nil end
           pb.best = best
           if type(pa.idle) == "table" and type(pb.idle) == "table" then
+            -- summed, then cut to 24 h of the merged cat's output the first time its cap is known
             pb.idle.amt = (tonumber(pb.idle.amt) or 0) + (tonumber(pa.idle.amt) or 0)
+            pb.idle.merged = true
           end
+          -- a merge never refills a cap: the higher count of the same day or week, the newer
+          -- period's counts, and the fewer Fresh charges
+          mergeCounters(pa, pb, "day", "d")
+          mergeCounters(pa, pb, "wk", "w")
+          if type(pa.ch) == "table" then
+            local na, nb = tonumber(pa.ch.n), type(pb.ch) == "table" and tonumber(pb.ch.n) or nil
+            if na and (nb == nil or na < nb) then pb.ch = { n = na, t = tonumber(pa.ch.t) } end
+          end
+          pb.runs = max(tonumber(pa.runs) or 0, tonumber(pb.runs) or 0)
           for _, t in ipairs({ "once", "ms" }) do
             if type(pa[t]) == "table" then
               pb[t] = type(pb[t]) == "table" and pb[t] or {}

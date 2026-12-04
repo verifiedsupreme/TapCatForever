@@ -8,10 +8,12 @@
 --     UPG.Takeover(win, opts) -> view     opts: key, title, sub, icon, homeTab (default the
 --                                          Professions tab), backText, onOpen(view), onClose(view),
 --                                          canClose(view) -> ok, onLayout(view, mode, k)
---       view.sign   the sign plate where the profile cat's stage starts (316 x 60)
---       view.top    the 870 x 26 strip under the sign line (a tab row)
+--       view.sign   the sign plate where the profile cat's stage starts (316 x 60), with the
+--                   game's icon, title and sub on the left and view.back (the Back button) on it
+--       view.top    the 870 x 26 strip under the sign line, all of it free (a tab row)
 --       view.area   the 870 x 456 game area (TCF.CASINO_AREA), (9, -32) from the view's top left
---       view:Open() view:Close() view:IsOpen()   (the window shows it while its home tab is chosen)
+--       view:Open() view:Close() view:IsOpen()   (the window shows it while its home tab is chosen,
+--                   and hides that tab's page under it, so the page's OnUpdate stops)
 --   Cursor
 --     UPG.CursorIn(frame) -> x, y, inside           (GetCursorPosition / effective scale - left/top)
 --     UPG.CursorCell(frame, cellW, cellH, camX, camY) -> col, row, inside, x, y (0-based cells,
@@ -428,6 +430,7 @@ function UPG.Driver(frame, opts)
 end
 
 ---------------------------------------------------------------- takeover views
+UPG.BACK_W = 110   -- the Back button on the sign ("Back to Professions" fits)
 function UPG.Takeover(win, opts)
   opts = opts or {}
   local U = TCF.UI
@@ -447,21 +450,31 @@ function UPG.Takeover(win, opts)
   cv.sign = sign
   local plate = sign:CreateTexture(nil, "ARTWORK"); plate:SetTexture(ART .. "sign"); plate:SetSize(306, 58)
   plate:SetPoint("CENTER", 0, 0); plate:SetTexCoord(0, 1, 0.05, 0.95)
+  -- the sign: the game's icon, its name and place on the left, the Back button on the right, so
+  -- the whole strip under it (view.top) is free for a game's own tab row
+  local textX = opts.icon and 52 or 18
   if opts.icon then
-    local ic = sign:CreateTexture(nil, "OVERLAY"); ic:SetSize(30, 30); ic:SetPoint("LEFT", 22, 0)
+    local ic = sign:CreateTexture(nil, "OVERLAY"); ic:SetSize(30, 30); ic:SetPoint("LEFT", 16, 0)
     ic:SetTexture(TCF.Icon and TCF.Icon(opts.icon) or opts.icon); ic:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     sign.icon = ic
   end
-  sign.title = U.Text(sign, "GameFontNormalLarge", opts.title or ""); sign.title:SetPoint("CENTER", opts.icon and 14 or 0, 6)
+  sign.title = U.Text(sign, "GameFontNormalLarge", opts.title or "", "LEFT"); sign.title:SetPoint("TOPLEFT", textX, -12)
   sign.title:SetTextColor(1, 0.86, 0.45)
-  sign.sub = U.Text(sign, "GameFontHighlightSmall", opts.sub or ""); sign.sub:SetPoint("TOP", sign.title, "BOTTOM", 0, -2)
+  sign.sub = U.Text(sign, "GameFontHighlightSmall", opts.sub or "", "LEFT"); sign.sub:SetPoint("TOPLEFT", sign.title, "BOTTOMLEFT", 0, -2)
   sign.sub:SetTextColor(0.95, 0.88, 0.75)
+  local backText = opts.backText or (cv.homeTab == win.TAB_PROFESSIONS and "Back to Professions" or "Back")
+  cv.back = U.Button(sign, backText, UPG.BACK_W, 22, function() cv:Close(); TCF:PlaySound("click") end)
+  cv.back:SetPoint("RIGHT", sign, "RIGHT", -14, 0)
+  if cv.back.SetNormalFontObject then cv.back:SetNormalFontObject("GameFontNormalSmall"); cv.back:SetHighlightFontObject("GameFontHighlightSmall") end
+  level(cv.back, sign, 2)
+  sign.back = cv.back
+  local textW = 316 - textX - UPG.BACK_W - 20
+  sign.title:SetWidth(textW); sign.sub:SetWidth(textW)
+  if sign.title.SetWordWrap then sign.title:SetWordWrap(false); sign.sub:SetWordWrap(false) end
   cv.top = CreateFrame("Frame", nil, cv); cv.top:SetSize(870, 26); cv.top:SetPoint("TOPLEFT", 9, -4)
   cv.area = CreateFrame("Frame", nil, cv); cv.area:SetSize(870, 456); cv.area:SetPoint("TOPLEFT", 9, -32)
-  cv.back = U.Button(cv, opts.backText or "Back", 120, 22, function() cv:Close(); TCF:PlaySound("click") end)
-  cv.back:SetPoint("TOPRIGHT", -9, -6)
   U.Tip(cv.back, function(tt)
-    tt:AddLine(opts.backText or "Back", 1, 0.82, 0)
+    tt:AddLine(backText, 1, 0.82, 0)
     tt:AddLine(opts.backTip or "Back to the Professions page.", 1, 1, 1, true)
   end)
   function cv:SetSign(title, sub)
@@ -488,6 +501,7 @@ function UPG.Takeover(win, opts)
     if win.SyncTakeovers then win:SyncTakeovers() end
     if win.ApplyLayout then win:ApplyLayout(true) end
     if opts.onClose then opts.onClose(self) end
+    if win.Refresh and win:IsShown() then win:Refresh() end   -- the page under it is up to date at once
     return true
   end
   function cv:OnPlaced(mode, k) if opts.onLayout then opts.onLayout(self, mode, k) end end

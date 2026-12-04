@@ -3,14 +3,17 @@
 # daily and weekly counters that a clock moved back never refills; Fresh charges that come back
 # with time (also offline); grades; Trade Gold in seconds of the cat's own income through ONE
 # EarnGold (Renown once), the daily cap (full, then 25%, then nothing), Fresh payout caps, gold
-# outside the cap; rare finds (2 a day per cat, pity, the cat's own family's find of the tier);
+# outside the cap, named pools with their own caps, an idle pool, default caps for a game without
+# `pay`; rare finds (2 a day per cat, an optional account cap, cache finds on top, pity, the cat's
+# own family's find of the tier);
 # TapCoins and chests capped per account (alts share them); the idle helper at a share of the
 # average of the best runs, 24 h offline cap, a cart that holds 24 h of output, no gold, finds or
-# coins while it works; prestige keeps caps and charges and resets the best runs; selling the
+# coins while it works, a bank fn, merged carts cut to the cap; prestige keeps caps and charges and resets the best runs; selling the
 # business never touches a game; milestones once per cat with an account-first flag; merges;
 # the seeded RNG, the fixed-step clock and the round state machine; test boosts and New day.
 # Scene kit: the takeover covers the whole window like the Casino (full, narrow and compact),
-# hides with its tab and comes back with it; the cursor helper; pooled particles and floats that
+# hides with its tab and comes back with it, hides the page under it (no WorkshopTick), the Back
+# button on the sign; the cursor helper; pooled particles and floats that
 # never make new textures once warm; overlay, pips, stamp, banner; the kit preview (test mode).
 # Plain text: no exclamation marks or em dashes in the new player-facing strings.
 import os, re, sys
@@ -48,7 +51,8 @@ PRELUDE = r'''
     defaults = function() return { coin = 0, life = 0, held = 0, up = {} } end,
     repair = function(st) if type(st.up) ~= "table" then st.up = {} end st.coin = tonumber(st.coin) or 0 end,
     charges = { max = 4, every = 3 * 3600 },
-    pay = { full = 7200, taper = 0.25, hard = 10800, floor = 1e4, payouts = 12 },
+    pay = { full = 7200, taper = 0.25, hard = 10800, floor = 1e4, payouts = 12,
+            pools = { pack = { full = 160 }, crew = { full = 180, idle = true }, bolt = { full = 1800, payouts = 2 } } },
     coins = { day = 40 }, rare = { day = 2, pity = 12 }, chests = { big = 2, pouches = 5 },
     idle = { best = 3, minSecs = 90, share = function(self, st) return 0.01 end, bank = 86400,
              collect = function(self, st, whole) st.coin = st.coin + whole end },
@@ -74,10 +78,10 @@ def _rules(seed, load_addon):
   local st = T:PGState("kt")
   ck(st.coin == 0 and type(st.pg) == "table" and type(st.pg.best) == "table", "fresh state")
   local s = T:ProfState()
-  s.kt = { coin = "junk", up = 5, pg = { day = "2026-12-01", d = { sec = "x", gold = 5 }, best = { "a", 3, -1 }, idle = { amt = "q", extra = 7 }, ch = { n = "z" } } }
+  s.kt = { coin = "junk", up = 5, pg = { day = "2026-12-01", d = { sec = "x", gold = 5 }, best = { "a", 3, -1, "5" }, idle = { amt = "q", extra = 7 }, ch = { n = "z" } } }
   st = T:PGState("kt")
   ck(st.coin == 0 and type(st.up) == "table", "game repair runs")
-  ck(st.pg.day == nil and st.pg.d.sec == nil and #st.pg.best == 1 and st.pg.idle.amt == 0 and type(st.pg.idle.extra) == "table" and st.pg.ch.n == nil, "kit repair")
+  ck(st.pg.day == nil and st.pg.d.sec == nil and #st.pg.best == 2 and st.pg.best[2] == 5 and st.pg.idle.amt == 0 and type(st.pg.idle.extra) == "table" and st.pg.ch.n == nil, "kit repair")
   T.db.ktAcct = "broken"
   ck(type(T:PGAccount("kt").pg) == "table", "account table repaired")
   ck(T:PGOpen("kt"), "open to every cat without a profession")
@@ -159,7 +163,40 @@ def _rules(seed, load_addon):
   -- the helper never pays
   PG.inIdle = true
   ck(T:PGPay("kt", 100, { uncapped = true }) == 0 and T:PGCoins("kt", 5) == 0 and T:PGRareGive("kt", 2) == nil, "idle pays no gold, coins or finds")
+  ck(T:PGPay("kt", 100) == 0 and T:PGPay("kt", 100, { pool = "pack" }) == 0, "idle pays nothing into the main pool or a pool without idle")
+  ck(T:PGPay("kt", 100, { pool = "crew", uncapped = true }) == 0, "idle never pays uncapped, even into an idle pool")
+  local crew = 0
+  for i = 1, 20 do local _, p = T:PGPay("kt", 15, { pool = "crew" }); crew = crew + p end
+  ck(crew == 180, "an idle pool pays the helper up to its own cap: " .. crew)
   PG.inIdle = false
+  ck(select(2, T:PGPay("kt", 15, { pool = "crew" })) == 0, "the idle pool's cap holds by hand too")
+
+  -- named pools: their own day counters and caps, apart from the main pool
+  _now = _now + 86400
+  T:PGPay("kt", 7000)
+  local pack = 0
+  for i = 1, 5 do local _, p = T:PGPay("kt", 50, { pool = "pack" }); pack = pack + p end
+  ck(pack == 160 and T:PGUsed("kt", "sec", "day") == 7000, "a pool has its own cap and counter: " .. pack)
+  ck(select(1, T:PGPayLeft("kt", "pack")) == 0 and select(1, T:PGPayLeft("kt")) == 200, "pay left per pool")
+  ck(T:PGPayable("kt", 100, "pack") == 0 and T:PGPayable("kt", 100) == 100, "payable per pool")
+  local bolts = 0
+  for i = 1, 3 do if T:PGPay("kt", 900, { pool = "bolt", payout = true }) > 0 then bolts = bolts + 1 end end
+  ck(bolts == 2, "a pool's own payout cap: " .. bolts)
+  ck(T:PGPay("kt", 10, { pool = "nope" }) == 0, "an unknown pool pays nothing")
+
+  -- a game without `pay` gets the default daily cap; only `uncapped` turns it off
+  local d0 = PG.Register({ key = "kt0", name = "No Pay", field = "kt0" })
+  ck(d0.pay.full == 7200 and d0.pay.taper == 0.25 and d0.pay.hard == 10800, "default pay")
+  local d1 = PG.Register({ key = "kt1", name = "Floor Only", field = "kt1", pay = { floor = 5 } })
+  ck(d1.pay.full == 7200 and d1.pay.floor == 5, "default caps keep the game's own fields")
+  local tot0 = 0
+  for i = 1, 30 do local _, p = T:PGPay("kt0", 1000); tot0 = tot0 + p end
+  ck(near(tot0, 8100), "a game without pay is capped: " .. tot0)
+  PG.Register({ key = "ktu", name = "Uncapped", field = "ktu", pay = { uncapped = true } })
+  local totu = 0
+  for i = 1, 30 do local _, p = T:PGPay("ktu", 1000); totu = totu + p end
+  ck(totu == 30000 and T:PGPayLeft("ktu") == math.huge, "uncapped only when asked: " .. totu)
+  ck(PG.CapSeconds(0, 20000, nil) == 8100 and PG.CapSeconds(0, 20000, {}) == 8100, "cap math defaults")
 
   -- rare finds: 2 a day per cat, pity at 12, the cat's own family's find of the tier
   T.db.class = "MAGE"   -- cloth
@@ -176,6 +213,25 @@ def _rules(seed, load_addon):
   while not got and tries < 20 do tries = tries + 1; got = T:PGRareRoll("kt", 2, 0, { rng = rng }) end
   ck(got and tries == 12, "pity at 12 tries: " .. tries)
   ck(select(1, T:PGPity("kt")) == 0, "pity starts over")
+
+  -- a per-account daily cap as well (the Rare Hunt: 2 a cat, 3 an account), and finds on top of
+  -- the caps for caches (opts.uncapped)
+  PG.Register({ key = "kr", name = "Rare Test", field = "kr", rare = { day = 2, account = 3, pity = 5 } })
+  T.db.class = "MAGE"
+  ck(T:PGRareGive("kr", 2) and T:PGRareGive("kr", 2) and not T:PGRareGive("kr", 2), "2 a day per cat")
+  T.db.class = "WARRIOR"
+  ck(T:PGRareLeft("kr") == 1 and T:PGRareGive("kr", 2) and T:PGRareLeft("kr") == 0 and not T:PGRareGive("kr", 2), "3 a day per account")
+  ck(T:PGRareRoll("kr", 2, 1) == nil, "a roll respects the account cap")
+  T:PGState("kr").pg.pity = 3
+  local cache = T:PGRareGive("kr", 4, { uncapped = true })
+  ck(cache and cache.spot <= 4 and T:PGRareLeft("kr") == 0 and T:PGState("kr").pg.pity == 3, "a cache find is on top of the caps and leaves pity alone")
+  PG.inIdle = true
+  ck(T:PGRareGive("kr", 4, { uncapped = true }) == nil, "the helper never gets an uncapped find")
+  PG.inIdle = false
+  T.db.class = "ROGUE"
+  ck(T:PGRareLeft("kr") == 0, "a third cat finds the account cap used")
+  _now = _now + 86400
+  ck(T:PGRareLeft("kr") == 2, "a new day")
 
   -- TapCoins: 40 a day for the whole account, two cats share it
   local c0 = T.db.coins
@@ -243,11 +299,21 @@ def _rules(seed, load_addon):
   ck(played >= 9 and played <= 10, "sound throttle: " .. played)
 
   -- merging two cats' trades (old saves)
-  local src = { kt = { coin = 1, pg = { best = { 50, 10 }, idle = { amt = 5 }, once = { a = true }, ms = { c100 = true } } } }
-  local dst = { kt = { coin = 2, pg = { best = { 40, 30, 20 }, idle = { amt = 7 }, once = {}, ms = {} } } }
+  local D, W = PG.Day(), PG.Week()
+  local src = { kt = { coin = 1, pg = { best = { 50, 10 }, idle = { amt = 5 }, once = { a = true }, ms = { c100 = true },
+    day = D, d = { sec = 5000, rare = 2, payouts = "3" }, wk = W, w = { big = 2 }, ch = { n = 1, t = _now } } } }
+  local dst = { kt = { coin = 2, pg = { best = { 40, 30, 20 }, idle = { amt = 7 }, once = {}, ms = {},
+    day = D, d = { sec = 100, payouts = 5 }, wk = W - 1, w = { big = 1, pouches = 4 }, ch = { n = 4, t = _now } } } }
   for _, m in ipairs(T.TRADE_MERGERS) do m(src, dst) end
   local pb = dst.kt.pg
   ck(#pb.best == 3 and pb.best[1] == 50 and pb.best[3] == 30 and pb.idle.amt == 12 and pb.once.a and pb.ms.c100, "merge")
+  ck(pb.idle.merged, "a merged cart is cut to the cap later")
+  ck(pb.d.sec == 5000 and pb.d.rare == 2 and pb.d.payouts == 5, "merge keeps the higher count of the same day")
+  ck(pb.wk == W and pb.w.big == 2 and pb.w.pouches == nil, "merge takes the newer week")
+  ck(pb.ch.n == 1, "merge keeps the fewer charges")
+  local src2 = { kt = { pg = { day = D - 1, d = { sec = 9000 } } } }
+  for _, m in ipairs(T.TRADE_MERGERS) do m(src2, dst) end
+  ck(dst.kt.pg.day == D and dst.kt.pg.d.sec == 5000, "an older day is left out")
 
   -- test boosts: registered, they run, New day resets the kit's counters
   T.db.ui.testMode = true
@@ -307,6 +373,24 @@ def _idle(seed, load_addon):
   local c0 = T:PGState("kt").coin
   local whole = T:PGIdleCollect("kt")
   ck(whole == 3 * 86400 and T:PGState("kt").coin == c0 + whole and T:PGIdleCart("kt").amt < 1, "collect")
+
+  -- bank can be a function (the Rare Hunt's Camp Cache: 4 h, 8 h with Camp Larder 4), 24 h at most
+  local hours = 4
+  def.idle.bank = function(self, st) return hours * 3600 end
+  ck(near(T:PGIdleCap("kt"), 3 * 4 * 3600), "bank fn: " .. T:PGIdleCap("kt"))
+  T:ProfAdvance(10 * 3600, true)
+  ck(near(T:PGIdleCart("kt").amt, 3 * 4 * 3600, 1e-3) and T:PGIdleCart("kt").full, "the cart stops at the bank fn")
+  hours = 8
+  ck(near(T:PGIdleCap("kt"), 3 * 8 * 3600) and not T:PGIdleCart("kt").full, "an upgrade makes it bigger")
+  hours = 48
+  ck(near(T:PGIdleCap("kt"), 3 * 86400), "never more than 24 h")
+  def.idle.bank = 86400
+  T:PGIdleCollect("kt")
+  -- a merged cart (two cats' carts summed) is cut to 24 h of this cat's output
+  local mc = T:PGState("kt").pg.idle
+  mc.amt, mc.merged = 5 * 3 * 86400, true
+  local cut = T:PGIdleCollect("kt")
+  ck(cut == 3 * 86400 and not mc.merged, "a merged cart is cut to the cap: " .. cut)
 
   -- a cat you never play, caught up every 5 s for 3 days, stops at a full cart
   T:WithTradeClass("ROGUE", function(self) self:PGRecordRun("kt", 100, 200) end)
@@ -388,6 +472,28 @@ def _scene(seed, load_addon):
   view:Open()
   ck(win.tab == win.TAB_PROFESSIONS and view:IsShown(), "open jumps to its tab")
   ck(view:Close() and not view:IsShown() and win:LayoutMode() == "narrow" and closed == 1, "close: narrow again")
+  -- the page under a takeover is hidden and not refreshed (no glints or stash events under it)
+  local page = win.parts.pages[win.TAB_PROFESSIONS]
+  local ticks = 0
+  local realTick = T.WorkshopTick
+  T.WorkshopTick = function(self, ...) ticks = ticks + 1; return realTick(self, ...) end
+  T.db.class = "WARRIOR"
+  T:ProfState().unlocked = T:ProfState().unlocked or {}
+  win.profView = "main"
+  ck(page:IsShown(), "the page shows with no takeover")
+  win:Refresh(); if page.scripts.OnUpdate then page.scripts.OnUpdate(page, 0.2) end
+  local before = ticks
+  ck(before > 0, "the spots view drives WorkshopTick with no takeover")
+  view:Open()
+  ck(not page:IsShown() and view:IsShown(), "a takeover hides its page")
+  win:Refresh(); win:RefreshLight()
+  ck(ticks == before, "nothing drives the spots under a takeover: " .. ticks .. " vs " .. before)
+  win:SelectTab(win.TAB_GEAR); win:SelectTab(win.TAB_PROFESSIONS)
+  ck(not page:IsShown() and view:IsShown() and ticks == before, "still hidden after a tab change")
+  view:Close()
+  ck(page:IsShown(), "closing shows the page again")
+  T.WorkshopTick = realTick
+  ck(view.sign.back == view.back and view.back:GetText() == "Back to Professions", "the Back button is on the sign")
   -- compact: scaled to the width
   view:Open()
   view.SetScale = function(v, sc) v._sc = sc end
