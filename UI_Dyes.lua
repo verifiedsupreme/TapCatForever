@@ -99,8 +99,9 @@ function TCF:CreateDyeVatWindow()
     b:SetScript("OnClick", function() f:SelectSlot(key); TCF:PlaySound("click") end)
     Tip(b, function(tt)
       tt:AddLine(s.name, 1, 0.82, 0)
-      local it = TCF:DyeSlotItem(key)
+      local it, hidden = TCF:DyeSlotItem(key)
       if it then tt:AddLine("Shows: " .. itemName(it), 1, 1, 1, true)
+      elseif hidden then tt:AddLine("Your skin hides the pattern.", 0.7, 0.7, 0.7, true)
       else tt:AddLine("Your cat shows nothing here yet.", 0.7, 0.7, 0.7, true) end
       local d1, d2 = TCF:SlotDyes(key)
       if d1 then tt:AddLine("Dyed " .. d1.name .. (d2 and (", trim " .. d2.name) or "") .. ".", 0.8, 0.6, 1, true) end
@@ -211,10 +212,10 @@ function TCF:CreateDyeVatWindow()
       else b.c1:Hide(); b.c2:Hide() end
       b.icon:SetDesaturated(TCF:DyeSlotItem(b.key) == nil)
     end
-    local item = TCF:DyeSlotItem(self.slot)
+    local item, hidden = TCF:DyeSlotItem(self.slot)
     local sl = TCF.SLOT_BY_KEY[self.slot]
     local cur1, cur2 = TCF:SlotDyes(self.slot)
-    local lines = { "|cffffd100" .. (sl and sl.name or self.slot) .. "|r: " .. (itemName(item) or "|cff888888nothing shown|r") }
+    local lines = { "|cffffd100" .. (sl and sl.name or self.slot) .. "|r: " .. (itemName(item) or (hidden and "|cff888888hidden by your skin|r" or "|cff888888nothing shown|r")) }
     if cur1 then lines[#lines + 1] = "|cffd38cffDyed|r " .. TCF.DyeSwatch(cur1, 10) .. " " .. cur1.name .. (cur2 and (", " .. TCF.DyeSwatch(cur2, 10) .. " " .. cur2.name) or "") end
     self.slotInfo:SetText(table.concat(lines, "\n"))
     -- the colour grids
@@ -263,12 +264,21 @@ function TCF:CreateDyeVatWindow()
     self:Preview(self.sel1, self.sel2)
     self.sig = self:Sig()
   end
-  -- redrawn when something it shows changes behind its back (a brew, another cat, TapCoins)
+  -- redrawn when something it shows changes behind its back (a brew, another cat, TapCoins, or a new
+  -- look picked in the Appearance tab while this window is open)
   function f:Sig()
     local s = TCF:ProfState()
     local n = {}
     for i, d in ipairs(TCF.DYES) do n[i] = tonumber(s.mats[d.key]) or 0 end
+    local ok, look = pcall(TCF.GetAppearance, TCF)
+    local ids = {}
+    if ok and type(look) == "table" then
+      local function id(it) return type(it) == "table" and tostring((it.dyeBase or it).id) or "-" end
+      ids[1], ids[2] = id(look.skin), id(look.fur)
+      for _, k in ipairs(slots) do ids[#ids + 1] = id(look[k]) end
+    end
     return tostring(TCF.db.class) .. ":" .. TCF:DyeVat() .. ":" .. tostring(TCF.db.coins) .. ":" .. table.concat(n, ",")
+      .. ":" .. table.concat(ids, ",")
   end
   f.t = 0
   f:SetScript("OnUpdate", function(self, e)

@@ -277,9 +277,12 @@ function TCF:DyeMordant()
   return best
 end
 
--- the look item a slot shows without its dye (nil: nothing to dye there)
+-- the look item a slot shows without its dye (nil: nothing to dye there; nil, true: a skin is worn and
+-- hides the pattern, since the cat draws the skin's own markings instead)
 function TCF:DyeSlotItem(slot)
-  local it = self:GetAppearance()[slot]
+  local look = self:GetAppearance()
+  if slot == "pattern" and look.skin then return nil, true end
+  local it = look[slot]
   if type(it) ~= "table" then return nil end
   return it.dyeBase or it
 end
@@ -295,8 +298,8 @@ function TCF:DyeCost(slot, k1, k2)
   if d2 == d1 then d2 = nil end
   if d2 and lv < 2 then return nil, "A trim colour needs the Two-Tone Dye Vat." end
   if (d1.special or (d2 and d2.special)) and lv < 3 then return nil, "Special dyes need the Prismatic Dye Vat." end
-  local base = self:DyeSlotItem(slot)
-  if not base then return nil, "Your cat shows nothing in that slot." end
+  local base, hidden = self:DyeSlotItem(slot)
+  if not base then return nil, hidden and "Your skin hides the pattern." or "Your cat shows nothing in that slot." end
   if base.vec then return nil, "This piece keeps its own look and can't be dyed." end
   local c1, c2 = self:SlotDyes(slot)
   if c1 == d1 and c2 == d2 then return nil, "That slot already has these colours." end

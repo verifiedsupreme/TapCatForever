@@ -88,12 +88,13 @@ TCF.UI.Builders.shop = function(page, win)
   local views, navBtns = {}, {}
   win.shopView = win.shopView or "featured"
   local NAV = {
-    { key = "featured", label = "Featured" },
-    { key = "skins", label = "Cat Skins" },
-    { key = "chests", label = "Chests" },
-    { key = "companions", label = "Companions" },
-    { key = "dyes", label = "Dyes", w = 64 },   -- (1.7.17) opens the Dye Vat window (UI_Dyes.lua)
+    { key = "featured", label = "Featured", w = 84 },
+    { key = "skins", label = "Cat Skins", w = 84 },
+    { key = "chests", label = "Chests", w = 72 },
+    { key = "companions", label = "Companions", w = 96 },
+    { key = "dyes", label = "Dyes", w = 56 },   -- (1.7.17) opens the Dye Vat window (UI_Dyes.lua)
   }
+  -- (1.7.17) the row ends at x 422, clear of the balance on the right (a 999,999 balance starts near x 450)
   local refresh  -- below
   local navX = 14
   for k, n in ipairs(NAV) do

@@ -1625,9 +1625,16 @@ function TCF:CraftAll(r)
     local it = self:RecipeItem(r)
     local name = it and it.name or "items"
     local gained = r.prof and (self:ProfSkill(r.prof) - skill0) or 0
-    local where = r.gear and "your Gear bag" or (r.potion and "your potions" or (r.dye and "your dyes" or "your collection"))
-    self:Print(string.format("Crafted %d x %s (in %s)%s.", made, name, where,
-      gained > 0 and string.format(", skill +%d", gained) or ""), true)
+    local skillUp = gained > 0 and string.format(", skill +%d", gained) or ""
+    local dye = r.dye and TCF.DYE_BY_KEY and TCF.DYE_BY_KEY[r.dye]
+    if dye then
+      -- (1.7.17) one brew makes a batch of dyes (Dyes.lua): count the dyes, they sit in the bag's Herbs tab
+      self:Print(string.format("Brewed %d %s (%d %s, in your bag's Herbs tab)%s.", made * (dye.makes or 1), dye.name,
+        made, made == 1 and "brew" or "brews", skillUp), true)
+    else
+      local where = r.gear and "your Gear bag" or (r.potion and "your potions" or "your collection")
+      self:Print(string.format("Crafted %d x %s (in %s)%s.", made, name, where, skillUp), true)
+    end
     self:MarkDirty(); self:RefreshAll()
   end
   return made
