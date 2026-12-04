@@ -1527,6 +1527,7 @@ end
 function TCF:RecipeItem(r)
   if r.gear then return TCF.GEAR and TCF.GEAR[r.gear] end
   if r.potion then return TCF.POTION_BY_KEY and TCF.POTION_BY_KEY[r.potion] end
+  if r.dye then return self.DyeRecipeItem and self:DyeRecipeItem(r) or nil end   -- (1.7.17) Dyes.lua
   return TCF.ITEMS[r.item]
 end
 
@@ -1560,6 +1561,11 @@ function TCF:CraftBlocked(r)
   if r.skill and r.prof and self:ProfSkill(r.prof) < r.skill then
     local p = TCF.PROF_BY_KEY[r.prof]
     return string.format("Needs %s %d.", p and p.name or r.prof, r.skill)
+  end
+  -- (1.7.17) dyes: the Prismatic Vat, Trade Gold (Dyes.lua)
+  if r.dye and self.DyeBlocked then
+    local why = self:DyeBlocked(r)
+    if why then return why end
   end
   -- (1.7.0) the long-chase recipes need a specialization and a guild rank (ProfDepth.lua, ProfSets.lua)
   if r.spec and self.Spec then
@@ -1595,6 +1601,7 @@ function TCF:CraftCount(r)
   for m, need in pairs(r.mats) do n = min(n, floor((s.mats[m] or 0) / need)) end
   local it = self.RecipeItem and self:RecipeItem(r)
   if not r.gear and it and (it.slot == "skin" or it.source) then n = min(n, 1) end   -- a cosmetic is made once
+  if r.gold and r.gold > 0 then n = min(n, floor((tonumber(s.gold) or 0) / r.gold)) end   -- (1.7.17) dyes with a Trade Gold cost
   return min(n, TCF.CRAFT_ALL_MAX)
 end
 function TCF:CraftAll(r)
@@ -1618,7 +1625,7 @@ function TCF:CraftAll(r)
     local it = self:RecipeItem(r)
     local name = it and it.name or "items"
     local gained = r.prof and (self:ProfSkill(r.prof) - skill0) or 0
-    local where = r.gear and "your Gear bag" or (r.potion and "your potions" or "your collection")
+    local where = r.gear and "your Gear bag" or (r.potion and "your potions" or (r.dye and "your dyes" or "your collection"))
     self:Print(string.format("Crafted %d x %s (in %s)%s.", made, name, where,
       gained > 0 and string.format(", skill +%d", gained) or ""), true)
     self:MarkDirty(); self:RefreshAll()
@@ -1643,6 +1650,8 @@ function TCF:Craft(r)
     self:ProfSkillUp("herbalism", r.teach or r.skill or 1)
     local it = self:RecipeItem(r)
     self:Print(string.format("Brewed %s (you have %d). Drink it from Crafting.", it and it.name or "a potion", s.mats[r.potion]))
+  elseif r.dye then
+    self:DyeBrewed(r, s)   -- (1.7.17) a batch of dyes (Dyes.lua)
   elseif r.gear then
     local it = self:RecipeItem(r)
     -- (1.7.0) sometimes a Masterwork version (ProfDepth.lua)

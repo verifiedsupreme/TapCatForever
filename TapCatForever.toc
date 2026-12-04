@@ -70,6 +70,7 @@ Workshop.lua
 ProfDepth.lua
 ProfSets.lua
 Bag.lua
+Dyes.lua
 Companions.lua
 Purr.lua
 Quests.lua
@@ -80,6 +81,7 @@ BossEffects.lua
 UI.lua
 ChestReel.lua
 UI_Shop.lua
+UI_Dyes.lua
 TreasureBag.lua
 CarePackage.lua
 ItemSets.lua

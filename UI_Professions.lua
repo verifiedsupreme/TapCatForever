@@ -1274,7 +1274,9 @@ TCF.UI.Builders.professions = function(page, win)
     local it = TCF:RecipeItem(rec)
     if not it then return end
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-    if rec.potion then
+    if rec.dye then
+      TCF:DyeTooltip(GameTooltip, it)   -- (1.7.17) a dye (Dyes.lua)
+    elseif rec.potion then
       -- (1.6.7) a potion: what it does, how long, and the one-at-a-time rule
       GameTooltip:AddLine("|c" .. TCF.RARITY[it.rarity].hex .. it.name .. "|r")
       GameTooltip:AddLine("Drink: " .. TCF.PotionEffectText(it, TCF:PotionMinutes(it)) .. ".", 0.2, 1, 0.2, true)
@@ -1286,7 +1288,7 @@ TCF.UI.Builders.professions = function(page, win)
     else
       TCF:ItemTooltip(GameTooltip, it, true)   -- already says "Cosmetic only (no stats)"
     end
-    if not rec.potion then TCF.UI.ShowTryOn(win, it) end
+    if not rec.potion and not rec.dye then TCF.UI.ShowTryOn(win, it) end
     local p = TCF.PROF_BY_KEY[rec.prof]
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(string.format("Recipe: %s%s", p and p.name or rec.prof, rec.skill and (" " .. rec.skill) or ""), 1, 0.82, 0)
@@ -1301,7 +1303,8 @@ TCF.UI.Builders.professions = function(page, win)
       if src then GameTooltip:AddLine("   " .. src, 0.6, 0.8, 1, true) end
     end
     if rec.gear then GameTooltip:AddLine("Crafted gear goes straight into your bag.", 0.7, 0.7, 0.7, true) end
-    if rec.potion then GameTooltip:AddLine("Brewing raises your Herbalism skill.", 0.7, 0.7, 0.7, true)
+    if rec.gold then GameTooltip:AddLine(string.format("Also uses %s Trade Gold to fix the colour.", TCF.FormatBig(rec.gold)), 1, 0.82, 0, true) end
+    if rec.potion or rec.dye then GameTooltip:AddLine("Brewing raises your Herbalism skill.", 0.7, 0.7, 0.7, true)
     else TCF.UI.PreviewHint(GameTooltip, win, it) end
     if rec.starter then
       local done, total = TCF:StarterProgress(rec.prof)
@@ -1380,7 +1383,7 @@ TCF.UI.Builders.professions = function(page, win)
       local why = TCF:CraftBlocked(rec)
       if why then tt:AddLine(why, 1, 0.3, 0.3, true)
       elseif not TCF:CanCraft(rec) then tt:AddLine("You don't have enough materials yet.", 1, 0.3, 0.3, true)
-      else tt:AddLine(rec.gear and "Uses the materials and puts the item in your bag." or "Uses the materials and adds it to your collection.", 1, 1, 1, true) end
+      else tt:AddLine(rec.gear and "Uses the materials and puts the item in your bag." or rec.dye and "Uses the materials and brews a batch of dyes." or "Uses the materials and adds it to your collection.", 1, 1, 1, true) end
       if TCF.CRAFT_FAMILY[rec.prof] then addTeachLine(tt, TCF:ProfSkill(rec.prof), rec.skill or 1) end
     end)
     crafts[i] = r
@@ -1433,6 +1436,7 @@ TCF.UI.Builders.professions = function(page, win)
     local q = (win.craftSearch or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
     local setsOnly = win.craftSetsOnly and true or false
     local sig = key .. ":" .. TCF:ProfSkill(key) .. ":" .. #(TCF.RECIPES[key] or {}) .. ":" .. q .. ":" .. tostring(setsOnly)
+      .. ":" .. (TCF.DyeListSig and TCF:DyeListSig() or "")   -- (1.7.17) each cat sees its own dye recipes
     if sig == lastCraftSig and #craftList > 0 then
       local open = 0
       for _, e in ipairs(craftList) do if not e.locked then open = open + 1 end end
@@ -1498,7 +1502,7 @@ TCF.UI.Builders.professions = function(page, win)
           local lw = textWidth(craftLegend)
           if type(lw) == "number" and lw > 238 then craftLegend:SetText(string.format("|cff20ff20Potion:|r %s left", TCF.FormatDuration(b["until"] - time()))) end
         else
-          craftLegend:SetText("Brew potions, drink one for a buff.")
+          craftLegend:SetText("Brew potions and dyes.")
         end
       else
         craftLegend:SetText("Cosmetics change your cat's look only.")
@@ -1521,16 +1525,17 @@ TCF.UI.Builders.professions = function(page, win)
         if rec.skill then
           skillTxt = "  " .. (lockedRow and "|cffff5050" or (isCraft and skillColor(skill, rec.skill) or "|cffaaaaaa")) .. "Skill " .. rec.skill .. "|r"
         end
-        vis(r.pot, rec.potion); vis(r.drink, rec.potion and (s.mats[rec.potion] or 0) > 0)
-        r.craft:SetText(rec.potion and "Brew" or "Craft")
-        if rec.potion then
+        vis(r.pot, rec.potion or rec.dye); vis(r.drink, rec.potion and (s.mats[rec.potion] or 0) > 0)
+        r.craft:SetText((rec.potion or rec.dye) and "Brew" or "Craft")
+        if rec.potion or rec.dye then
           vis(r.cell, false); vis(r.gearBtn, false)
           r.pot.tex:SetTexture(TCF.Icon(it.icon)); r.pot.tex:SetDesaturated(lockedRow); r.pot.tex:SetAlpha(lockedRow and 0.55 or 1)
           local have = s.mats[it.id] or 0
           r.pot.count:SetText(have > 0 and have or "")
           local col = lockedRow and "|cff888888" or ("|c" .. TCF.RARITY[it.rarity].hex)
           r.name:SetText(col .. it.name .. "|r" .. skillTxt)
-          r.info:SetText("|cff66ccffPotion|r  |cffcccccc" .. TCF.PotionEffectText(it, TCF:PotionMinutes(it)) .. "|r")
+          if rec.dye then r.info:SetText(TCF.DyeInfoText(it))   -- (1.7.17) Dyes.lua
+          else r.info:SetText("|cff66ccffPotion|r  |cffcccccc" .. TCF.PotionEffectText(it, TCF:PotionMinutes(it)) .. "|r") end
           r.delta:SetText("")
           r.drink:SetEnabled(have > 0)
         elseif rec.gear then

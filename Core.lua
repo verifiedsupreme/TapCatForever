@@ -478,6 +478,8 @@ function TCF:GetAppearance(class, previewItem, previewGear)
   if not self.db.ui.racial and out.acc and out.acc.source == "race" then out.acc = nil end
   if not self.db.ui.racial then out.race = nil end
   if previewItem then out[previewItem.slot] = previewItem end
+  -- (1.7.17) dyed slots (Dyes.lua)
+  if self.ApplyDyes then self:ApplyDyes(out, class) end
   return out
 end
 
