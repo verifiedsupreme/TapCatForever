@@ -94,6 +94,7 @@ TreasureBag.lua
 CarePackage.lua
 ItemSets.lua
 MatLibrary.lua
+Enchanting.lua
 Satchel.lua
 ItemSources.lua
 LootToast.lua
@@ -111,6 +112,7 @@ UI_DeathRoll.lua
 UI_RPS.lua
 Welcome.lua
 UI_Gear.lua
+UI_Enchanting.lua
 AdventureFX.lua
 UI_Adventure.lua
 UI_AdventureInfo.lua

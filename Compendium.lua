@@ -436,6 +436,7 @@ local function ownedGear()
     for id, n in pairs(cd.bag or {}) do if n and n > 0 then set[id] = true end end
     for _, id in pairs(cd.gear or {}) do set[id] = true end
   end
+  if TCF.ReforgedBasesInto then TCF.ReforgedBasesInto(set) end   -- (1.7.17) a reforged item counts as its plain one
   return set
 end
 

@@ -1015,6 +1015,8 @@ function TCF:CombatStats(class, overrideItem, overrideSlot)
       elseif s.key == "RANGED" then wRanged = st end
     end
   end
+  -- (1.7.17) the enchants on the slots that have an item (Enchanting.lua)
+  if TCF.EnchantStatTotals then TCF.EnchantStatTotals(self, class, eq, overrideItem, overrideSlot, cleared, t) end
   -- set bonuses of the item sets worn (ItemSets.lua), on top of the pieces' own stats; ItemSets.lua
   -- also puts the pieces counted per set in the result's "sets" field
   if TCF.SetBonusTotals then TCF.SetBonusTotals(wornIds, t) end
@@ -1088,6 +1090,10 @@ local KEYWORD_TINT = {
   { "arcane", { 0.70, 0.50, 1.0 } }, { "dark", { 0.30, 0.25, 0.35 } }, { "black", { 0.25, 0.22, 0.28 } },
   { "storm", { 0.45, 0.65, 1.0 } }, { "thunder", { 0.45, 0.65, 1.0 } }, { "fel", { 0.45, 1.0, 0.30 } },
 }
+-- (1.7.17) an enchant's glow on the weapon (Enchanting.lua) uses these same tints
+function TCF.KeywordTint(word)
+  for _, kw in ipairs(KEYWORD_TINT) do if kw[1] == word then return kw[2] end end
+end
 local function tintFor(it, n)
   local b = it.base and TCF.GEAR[it.base]
   local lname = (b or it).name:lower()

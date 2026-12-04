@@ -63,7 +63,10 @@ def check(seed, load_addon):
         return table.concat(out, " ")
       end
       local goods = T:QuartermasterGoods(craft)
-      ck(#goods == 8, "eight goods for a guild: " .. keys(craft))
+      -- the guild's own goods (other features add theirs, like the Enchanting Formulas)
+      local own = 0
+      for _, g in ipairs(goods) do if g.key:find("^gm_") then own = own + 1 end end
+      ck(own == 8, "eight goods of the guild's own: " .. keys(craft))
       for i = 2, #goods do ck(goods[i].rank >= goods[i - 1].rank, "rank order: " .. keys(craft)) end
       ck(keys("blacksmithing"):find("gm_tabard_bs") and not keys("blacksmithing"):find("gm_tabard_tl"), "each guild sells its own tabard")
       for _, g in ipairs(T.QM_GOODS) do
