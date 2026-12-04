@@ -919,6 +919,10 @@ TEST = r'''
           -- (1.7.17) satchel supplies (Satchel.lua): the family's materials and its daily materials
           check(TCF.SUPPLY_BY_KEY[r.supply] and TCF.SUPPLY_BY_KEY[r.supply].craft == ck and not r.cosmetic, ck .. " supply recipe " .. r.supply)
           for m in pairs(r.mats) do check(famMats[k][m] or (TCF.DAILY_MATS and TCF.DAILY_MATS[m]), ck .. " supply uses its own family's materials: " .. m) end
+        elseif r.ward then
+          -- (1.7.17) Boss Prep ward charms (BossPrep.lua): the family's own materials
+          check(TCF.WARD_BY_KEY[r.ward] and TCF.WARD_BY_KEY[r.ward].charm and not r.cosmetic, ck .. " ward charm recipe " .. r.ward)
+          for m in pairs(r.mats) do check(famMats[k][m], ck .. " ward charm uses its own family's materials: " .. m) end
         else
           check(r.item and TCF.ITEMS[r.item] and r.cosmetic == true, ck .. " cosmetic recipe flagged cosmetic: " .. tostring(r.item))
           -- (1.7.0) the long-chase set pieces also take the family's daily materials and rare finds

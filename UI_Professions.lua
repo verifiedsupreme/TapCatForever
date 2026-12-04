@@ -1280,6 +1280,8 @@ TCF.UI.Builders.professions = function(page, win)
       TCF:SupplyTooltip(GameTooltip, rec.supply)   -- (1.7.17) a satchel supply (Satchel.lua)
     elseif rec.dye then
       TCF:DyeTooltip(GameTooltip, it)   -- (1.7.17) a dye (Dyes.lua)
+    elseif rec.ward or it.ward then
+      TCF:WardTooltip(GameTooltip, it.id)   -- (1.7.17) a protection potion or ward charm (BossPrep.lua)
     elseif rec.potion then
       -- (1.6.7) a potion: what it does, how long, and the one-at-a-time rule
       GameTooltip:AddLine("|c" .. TCF.RARITY[it.rarity].hex .. it.name .. "|r")
@@ -1292,7 +1294,7 @@ TCF.UI.Builders.professions = function(page, win)
     else
       TCF:ItemTooltip(GameTooltip, it, true)   -- already says "Cosmetic only (no stats)"
     end
-    if not rec.potion and not rec.supply and not rec.dye then TCF.UI.ShowTryOn(win, it) end
+    if not rec.potion and not rec.supply and not rec.dye and not rec.ward then TCF.UI.ShowTryOn(win, it) end
     local p = TCF.PROF_BY_KEY[rec.prof]
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(string.format("Recipe: %s%s", p and p.name or rec.prof, rec.skill and (" " .. rec.skill) or ""), 1, 0.82, 0)
@@ -1310,6 +1312,7 @@ TCF.UI.Builders.professions = function(page, win)
     if rec.gold then GameTooltip:AddLine(string.format("Also uses %s Trade Gold to fix the colour.", TCF.FormatBig(rec.gold)), 1, 0.82, 0, true) end
     if rec.potion or rec.dye then GameTooltip:AddLine("Brewing raises your Herbalism skill.", 0.7, 0.7, 0.7, true)
     elseif rec.supply then GameTooltip:AddLine(string.format("One craft makes %d. Supplies don't raise your skill.", rec.n or 1), 0.7, 0.7, 0.7, true)
+    elseif rec.ward then GameTooltip:AddLine("Ward charms don't raise your skill.", 0.7, 0.7, 0.7, true)
     else TCF.UI.PreviewHint(GameTooltip, win, it) end
     if rec.starter then
       local done, total = TCF:StarterProgress(rec.prof)
@@ -1349,8 +1352,8 @@ TCF.UI.Builders.professions = function(page, win)
     r.pot:SetScript("OnLeave", recipeLeave)
     r.pot:Hide()
     r.drink = Button(r, "Drink", 58, 22, function()
-      if r.recipe and r.recipe.potion then
-        local ok, why = TCF:DrinkPotion(r.recipe.potion)
+      if r.recipe and (r.recipe.potion or r.recipe.ward) then
+        local ok, why = TCF:DrinkPotion(r.recipe.potion or r.recipe.ward)
         if not ok and why then TCF:Print(why) end
         win:Refresh()
       end
@@ -1359,9 +1362,10 @@ TCF.UI.Builders.professions = function(page, win)
     Tip(r.drink, function(tt)
       local it = r.recipe and TCF:RecipeItem(r.recipe)
       if not it then return end
-      tt:AddLine("Drink " .. it.name, 1, 0.82, 0)
+      tt:AddLine((it.charm and "Use " or "Drink ") .. it.name, 1, 0.82, 0)
       tt:AddLine(TCF.PotionEffectText(it, TCF:PotionMinutes(it)) .. ".", 1, 1, 1, true)
-      local cur = TCF:PotionLine()
+      local cur
+      if TCF.PotionReplaces then cur = TCF:PotionReplaces(it) else cur = TCF:PotionLine() end
       if cur then tt:AddLine("Replaces " .. cur .. ".", 1, 0.5, 0.3, true) end
     end)
     r.craft = Button(r, "Craft", 62, 22, function()
@@ -1388,7 +1392,7 @@ TCF.UI.Builders.professions = function(page, win)
       local why = TCF:CraftBlocked(rec)
       if why then tt:AddLine(why, 1, 0.3, 0.3, true)
       elseif not TCF:CanCraft(rec) then tt:AddLine("You don't have enough materials yet.", 1, 0.3, 0.3, true)
-      else tt:AddLine(rec.gear and "Uses the materials and puts the item in your bag." or rec.supply and "Uses the materials and puts the supplies in your Profession Bag, ready for the satchel." or rec.dye and "Uses the materials and brews a batch of dyes." or "Uses the materials and adds it to your collection.", 1, 1, 1, true) end
+      else tt:AddLine(rec.gear and "Uses the materials and puts the item in your bag." or rec.ward and "Uses the materials and puts the charm in your Profession Bag." or rec.supply and "Uses the materials and puts the supplies in your Profession Bag, ready for the satchel." or rec.dye and "Uses the materials and brews a batch of dyes." or "Uses the materials and adds it to your collection.", 1, 1, 1, true) end
       if TCF.CRAFT_FAMILY[rec.prof] then addTeachLine(tt, TCF:ProfSkill(rec.prof), rec.skill or 1) end
     end)
     crafts[i] = r
@@ -1430,6 +1434,7 @@ TCF.UI.Builders.professions = function(page, win)
   craftView:SetScript("OnMouseWheel", function(_, d) win.craftScroll = max(0, (win.craftScroll or 0) - d * 2); win:Refresh() end)
 
   local function recipeLocked(rec)
+    if rec.qm and TCF.WardRecipeKnown and not TCF:WardRecipeKnown(rec.qm) then return true end   -- (1.7.17) BossPrep.lua
     return rec.skill and TCF:ProfSkill(rec.prof) < rec.skill and true or false
   end
   -- the starter set sits at the top while the crafting skill is low
@@ -1442,6 +1447,7 @@ TCF.UI.Builders.professions = function(page, win)
     local setsOnly = win.craftSetsOnly and true or false
     local sig = key .. ":" .. TCF:ProfSkill(key) .. ":" .. #(TCF.RECIPES[key] or {}) .. ":" .. q .. ":" .. tostring(setsOnly)
       .. ":" .. (TCF.DyeListSig and TCF:DyeListSig() or "")   -- (1.7.17) each cat sees its own dye recipes
+      .. ":" .. (TCF.WardListSig and TCF:WardListSig() or "")   -- (1.7.17) and its own Boss Prep recipes
     if sig == lastCraftSig and #craftList > 0 then
       local open = 0
       for _, e in ipairs(craftList) do if not e.locked then open = open + 1 end end
@@ -1528,9 +1534,10 @@ TCF.UI.Builders.professions = function(page, win)
         local lockedRow = e.locked
         local skillTxt = ""
         if rec.skill then
-          skillTxt = "  " .. (lockedRow and "|cffff5050" or (isCraft and not rec.supply and skillColor(skill, rec.skill) or "|cffaaaaaa")) .. "Skill " .. rec.skill .. "|r"
+          skillTxt = "  " .. (lockedRow and "|cffff5050" or (isCraft and not rec.supply and not rec.ward and skillColor(skill, rec.skill) or "|cffaaaaaa")) .. "Skill " .. rec.skill .. "|r"
         end
-        vis(r.pot, rec.potion or rec.dye or rec.supply); vis(r.drink, rec.potion and (s.mats[rec.potion] or 0) > 0)
+        vis(r.pot, rec.potion or rec.dye or rec.supply or rec.ward); vis(r.drink, (rec.potion or rec.ward) and (s.mats[rec.potion or rec.ward] or 0) > 0)
+        r.drink:SetText(rec.ward and "Use" or "Drink")
         r.craft:SetText((rec.potion or rec.dye) and "Brew" or "Craft")
         if rec.potion or rec.dye then
           vis(r.cell, false); vis(r.gearBtn, false)
@@ -1540,11 +1547,13 @@ TCF.UI.Builders.professions = function(page, win)
           local col = lockedRow and "|cff888888" or ("|c" .. TCF.RARITY[it.rarity].hex)
           r.name:SetText(col .. it.name .. "|r" .. skillTxt)
           if rec.dye then r.info:SetText(TCF.DyeInfoText(it))   -- (1.7.17) Dyes.lua
-          else r.info:SetText("|cff66ccffPotion|r  |cffcccccc" .. TCF.PotionEffectText(it, TCF:PotionMinutes(it)) .. "|r") end
+          else r.info:SetText("|cff66ccff" .. (it.ward and "Ward" or "Potion") .. "|r  |cffcccccc" .. TCF.PotionEffectText(it, TCF:PotionMinutes(it)) .. "|r") end
           r.delta:SetText("")
           r.drink:SetEnabled(have > 0)
         elseif rec.supply then
           TCF.UI.SupplyRecipeRow(r, rec, it, s, lockedRow, skillTxt)   -- (1.7.17) UI_Satchel.lua
+        elseif rec.ward then
+          TCF.UI.WardRecipeRow(r, rec, it, s, lockedRow, skillTxt)   -- (1.7.17) UI_BossPrep.lua
         elseif rec.gear then
           vis(r.cell, false); vis(r.gearBtn, true)
           r.gearBtn:SetGear(it)

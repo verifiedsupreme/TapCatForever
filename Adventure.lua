@@ -570,6 +570,7 @@ function TCF:AdvTick(dt)
         m.swing = m.swing - ADV.MOB_SWING
         local _, _, taken = TCF.AdvLevelMods(levelDiff(self, run, m))   -- (1.6.0) higher enemies hit harder
         local dmg = m.dmg * mult * taken * (0.85 + random() * 0.3)
+        if m.boss and self.BossWardMult then dmg = dmg * self:BossWardMult(run, m) end   -- (1.7.17) Boss Prep wards (BossPrep.lua)
         if run.shield > 0 then
           local absorbed = min(run.shield, dmg)
           run.shield = run.shield - absorbed; dmg = dmg - absorbed
