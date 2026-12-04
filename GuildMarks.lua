@@ -3,7 +3,7 @@
 -- Guild Mark of that guild, and marks keep coming after Grand Master, where reputation stops opening
 -- anything. Each crafting guild (Thorium Brotherhood, The Silken Thread, The Hide and Hunt Lodge) has a
 -- quartermaster who takes them, with goods that open by guild rank:
---   any rank      Guild Supply Crate: the family's materials, a chance at a rare find or a daily material
+--   any rank      Guild Supply Crate: the gathering family's materials, a chance at a rare find or a daily material
 --   Apprentice    the guild's tabard (chest cosmetic, every cat on the account) and one Heroic Cache a
 --                 week (one a week for the whole account, whichever cat buys it)
 --   Journeyman    one more work order on the board (this cat)
@@ -358,9 +358,9 @@ for _, craft in ipairs(TCF.GUILD_ORDER) do
     })
   end
   cosmetic(tabard, RANK_TABARD, PR.tabard, PR.tabardCoins,
-    string.format("A chest cosmetic in %s colours. Bought once, every cat on your account can wear it.", guild.name))
+    string.format("A chest cosmetic in the colours of %s. Bought once, every cat on your account can wear it.", guild.name))
   cosmetic(banner, RANK_BANNER, PR.banner, 0,
-    string.format("Two crossed %s banners stand behind your cat. An effect: bought once, every cat on your account can show it.", guild.name))
+    string.format("Two crossed banners of %s stand behind your cat. An effect: bought once, every cat on your account can show it.", guild.name))
   cosmetic(pet, RANK_FX, PR.fx, 0, gg.pet[4] .. " A pet effect: bought once, every cat on your account can pick it.")
   cosmetic(tap, RANK_FX, PR.fx, 0, gg.tap[4] .. " A tap effect: bought once, every cat on your account can pick it.")
   -- the guild's companion cat (Companions.lua lists it with guild = craft and price 0)
@@ -372,6 +372,7 @@ for _, craft in ipairs(TCF.GUILD_ORDER) do
     owned = function(self) return self.CompanionOwned and self:CompanionOwned(ckey) end,
     canBuy = function(self)
       if not (TCF.COMPANION_BY_KEY and TCF.COMPANION_BY_KEY[ckey]) then return "This companion isn't ready yet." end
+      if self.CompanionMissing and self:CompanionMissing(ckey) then return "This cat's model isn't in your game version." end
     end,
     onBuy = function(self) self:GuildCompanionGive(ckey) end,
   })
@@ -448,7 +449,7 @@ end
 TCF.RegisterQuartermasterGood({
   key = "gm_crate", name = "Guild Supply Crate", icon = "INV_Box_02", kind = "supply", limit = "repeat",
   rank = 1, marks = PR.crate,
-  desc = "A crate of your family's materials: about half an hour of your best spot and of one lower spot, with a 30% chance at a rare find and a 15% chance at your daily material. Buy as many as you like.",
+  desc = "A crate of the materials you gather (ore, leather or cloth): about half an hour of your best spot and of one lower spot, with a 30% chance at a rare find and a 15% chance at your daily material. Buy as many as you like.",
   onBuy = function(self, craft) self:OpenGuildCrate(craft) end,
 })
 TCF.RegisterQuartermasterGood({

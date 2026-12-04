@@ -169,7 +169,9 @@ end
 function TCF.CompanionGuildText(c)
   local g = TCF.GUILDS and TCF.GUILDS[c.guild]
   local p = TCF.QM_PRICES
-  return string.format("Sold by the %s Quartermaster to Grand Masters%s.", g and g.name or "guild",
+  -- "The Silken Thread Quartermaster", "The Thorium Brotherhood Quartermaster": one article, at the start
+  local who = g and (g.name:gsub("^The ", "")) or "guild's"
+  return string.format("The %s Quartermaster sells it to Grand Masters%s.", who,
     p and string.format(" for %s Guild Marks and %s TapCoins", TCF.Commas(p.companion), TCF.Commas(p.companionCoins)) or "")
 end
 

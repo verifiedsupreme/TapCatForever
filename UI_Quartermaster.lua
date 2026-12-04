@@ -6,6 +6,9 @@ local ADDON, TCF = ...
 local floor, max, min = math.floor, math.max, math.min
 
 local PER_PAGE, ROW_H, ROW_STEP, TOP = 6, 46, 50, -66
+-- the row's text: from after the icon (x 49) to just before the Buy button (x 336)
+local ROW_TEXT_W = 280
+TCF.QM_ROW_TEXT_W = ROW_TEXT_W
 local CONFIRM_SECONDS = 4
 
 local LIMIT_TEXT = {
@@ -17,13 +20,20 @@ local LIMIT_TEXT = {
 
 local function guildOf() return TCF:CraftProf() end
 
+-- a short price for a locked row, where the rank comes first ("40,000 marks + 150,000 TapCoins")
+local function shortPrice(g)
+  local s = TCF.Commas(g.marks) .. " marks"
+  if (g.coins or 0) > 0 then s = s .. " + " .. TCF.Commas(g.coins) .. " TapCoins" end
+  return s
+end
+
 -- what to say on the row under the name: the price, or why it can't be had
 local function rowStatus(g, craft)
   local have = TCF:QuartermasterHave(g.key, craft)
   if have then return "|cff66ff66" .. have .. "|r", have == "Owned" and "Owned" or "This week", false end
   local rank = TCF:GuildRank(craft)
   if rank < g.rank then
-    return string.format("|cffff5050Needs %s rank|r  |cff999999%s|r", TCF.GUILD_RANKS[g.rank].name, TCF.QuartermasterPrice(g)), "Buy", false
+    return string.format("|cffff5050Needs %s:|r |cff999999%s|r", TCF.GUILD_RANKS[g.rank].name, shortPrice(g)), "Buy", false
   end
   local why = TCF:QuartermasterProblem(g.key, craft)
   local col = why and "|cffff5050" or "|cffffd100"
@@ -79,16 +89,24 @@ function TCF:CreateQuartermaster()
     local r = Panel(f, 420, ROW_H, 0.9); r:SetPoint("TOP", 0, TOP - (i - 1) * ROW_STEP)
     r:EnableMouse(true)
     r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(34, 34); r.icon:SetPoint("LEFT", 7, 0)
-    r.name = Text(r, "GameFontNormal", nil, "LEFT"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, -1); r.name:SetWidth(270)
-    r.desc = Text(r, "GameFontHighlightSmall", nil, "LEFT"); r.desc:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, 1); r.desc:SetWidth(270)
+    r.name = Text(r, "GameFontNormal", nil, "LEFT"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, -1); r.name:SetWidth(ROW_TEXT_W)
+    r.desc = Text(r, "GameFontHighlightSmall", nil, "LEFT"); r.desc:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, 1); r.desc:SetWidth(ROW_TEXT_W)
     if r.name.SetWordWrap then r.name:SetWordWrap(false); r.desc:SetWordWrap(false) end
     r.buy = Button(r, "Buy", 76, 22, function()
       local g = r.good
       if not g then return end
       -- TapCoins too: a second click to make sure
       if g.coins > 0 and not (r.armed and GetTime() - r.armed < CONFIRM_SECONDS) then
-        r.armed = GetTime()
+        local armed = GetTime()
+        r.armed = armed
         r.buy:SetText("Sure?")
+        -- the label goes back to Buy when the time to confirm runs out
+        if C_Timer and C_Timer.After then
+          C_Timer.After(CONFIRM_SECONDS, function()
+            if r.armed == armed then r.armed = nil end
+            if f:IsShown() then f:Refresh() end
+          end)
+        end
         TCF:Print(string.format("%s costs %s. Click Buy again to buy it.", g.name, TCF.QuartermasterPrice(g)), true)
         return
       end
