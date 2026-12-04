@@ -71,6 +71,7 @@ ProfDepth.lua
 ProfSets.lua
 Bag.lua
 Companions.lua
+CompanionTreats.lua
 Purr.lua
 Quests.lua
 Dungeons.lua
@@ -89,6 +90,7 @@ LootToast.lua
 Party.lua
 PartyExpeditions.lua
 UI_Companions.lua
+UI_CompanionTreats.lua
 TestTools.lua
 DevView.lua
 Leaderboard.lua

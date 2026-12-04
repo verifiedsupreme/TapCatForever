@@ -278,6 +278,8 @@ local function placeBody(lift)
     walker.model:ClearAllPoints()
     walker.model:SetPoint("BOTTOM", walker, corner, dx, BASE_Y + (lift or 0))
   end
+  -- (1.7.17) its name tag, happy glow and nap bed sit at its feet (UI_CompanionTreats.lua)
+  if TCF.CompanionDecorate then TCF:CompanionDecorate(walker, corner, dx, y) end
 end
 
 local function placeWalker()
@@ -357,7 +359,12 @@ local function towardCat() return walker.right and -1 or 1 end
 local function startIdle()
   walker.walking = false
   local r = random()
-  if r < 0.18 then
+  -- (1.7.17) Companion Treats: a well-loved companion knows tricks, and a bed makes naps likelier
+  local trick, hold
+  if TCF.CompanionIdlePick then trick, hold = TCF:CompanionIdlePick(walker.comp, r) end
+  if trick then
+    walker.wait = hold or 2; anim(trick)
+  elseif r < 0.18 then
     walker.wait = 8 + random() * 8; anim(TCF.COMPANION_ANIM.sleep)
   elseif r < 0.55 then
     walker.wait = 4 + random() * 6; anim(TCF.COMPANION_ANIM.sit)
