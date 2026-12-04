@@ -71,6 +71,9 @@ def check(seed, load_addon):
         ck(T.MatSource and T:MatSource(key), key .. " says where it comes from")
         local uses = T:MatUses(key)
         ck(uses[1] and uses[1]:find("boss", 1, true), key .. " is used against bosses")
+        for _, u in ipairs(uses) do
+          ck(not u:find("Picnic", 1, true) and not u:find("Field Kit", 1, true), key .. " goes in no supply crate: " .. u)
+        end
         if it.charm then
           ck(T.MatTab(key) == "bandages", key .. " sits in the Combat Kit")
           ck(T.MatSellsPlain(T.MAT_BY_KEY[key]), key .. " sells without the Renown bonus")
@@ -87,6 +90,34 @@ def check(seed, load_addon):
       ck(herbRec.p_fireprot and herbRec.p_fireprot.mats.firebloom and herbRec.p_frostprot.mats.wintersbite and herbRec.p_shadowprot.mats.ghostshroom, "the dead herbs brew the protection potions")
       ck(herbRec.p_gshadowprot.mats.lotus and herbRec.p_gfireprot.mats.wildvine and herbRec.p_garcaneprot, "Greater ranks take Black Lotus or Wildvine")
       ck(fishRec and fishRec.mats.blackmouth and fishRec.mats.liferoot, "Oily Blackmouth and Liferoot brew Nature Protection")
+      local picnic = false
+      for _, u in ipairs(T:MatUses("p_nature")) do if u:find("Hearty Picnic", 1, true) then picnic = true end end
+      ck(picnic, "the garden's Nature Protection Potion still goes in a Hearty Picnic")
+      -- no ward or nature potion sells for more than about 1.2x its cheapest recipe's ingredients
+      -- (a cheap second recipe would brew Trade Gold out of nothing)
+      local cheapest = {}
+      for _, r in ipairs(T.RECIPES.herbalism) do
+        if r.potion and (T.WARD_BY_KEY[r.potion] or T.NATURE_POTION_GRADE[r.potion]) then
+          local worth = 0
+          for m, k in pairs(r.mats) do worth = worth + T.MAT_BY_KEY[m].value * k end
+          if not cheapest[r.potion] or worth < cheapest[r.potion] then cheapest[r.potion] = worth end
+        end
+      end
+      for key, worth in pairs(cheapest) do
+        ck(T.MAT_BY_KEY[key].value <= worth * 1.2 + 1, key .. " sells for at most 1.2x its cheapest recipe: " .. T.MAT_BY_KEY[key].value .. " from " .. worth)
+      end
+      ck(cheapest.p_nature and cheapest.p_gnature, "both nature potions checked")
+      -- a charm isn't so cheap that it makes the Greater potions of its school pointless: its
+      -- materials are worth at least a quarter of the Greater potion's herbs (it was 1/15 to 1/50)
+      for _, c in ipairs(T.WARD_CHARMS) do
+        local mats = T.MAT_BY_KEY[c[1]].value / 0.9
+        for key, it in pairs(T.WARD_BY_KEY) do
+          if it.potion and it.grade == 2 and it.school == c[4] then
+            ck(mats * 4 >= cheapest[key], c[1] .. " costs about what " .. key .. " does: " .. mats .. " vs " .. cheapest[key])
+          end
+        end
+      end
+      ck(T.WARD_CHARM_MINUTES <= T.WARD_POTION_MINUTES, "a charm lasts no longer than a potion")
       -- every craft makes every charm, from its own family's spot 7-9 materials
       for _, craft in ipairs({ "blacksmithing", "leatherworking", "tailoring" }) do
         local fam = T.FAMILIES[T.CRAFT_FAMILY[craft]]
@@ -242,6 +273,23 @@ def check(seed, load_addon):
       s.mats.p_fireprot, s.mats.p_gfireprot = 0, 0
       T:AdvSpawn()
       ck(T:WardActive() == nil, "nothing to use: nothing happens")
+      -- nature: the toggle uses only the charm, and says where the nature potions go
+      local logged = {}
+      local advLog = T.AdvLog
+      T.AdvLog = function(self, msg, ...) logged[#logged + 1] = tostring(msg); return advLog(self, msg, ...) end
+      s.alch.buff = nil
+      s.mats.w_charm_nature, s.mats.p_gnature = 0, 1
+      cd.adv.tier, cd.adv.stage = ZG, T:AdvStages(ZG)
+      T:AdvSpawn()
+      local said = table.concat(logged, "\n")
+      ck(T:WardActive() == nil and s.mats.p_gnature == 1 and T:PotionActive() == nil, "the toggle drinks no nature potion over the potion slot")
+      ck(said:find("Nature Ward Charm", 1, true) and said:find("potion pocket", 1, true), "it says where the nature potion goes: " .. said)
+      clean(said, "nature log")
+      s.mats.w_charm_nature = 1
+      T:AdvSpawn()
+      ck(T:WardActive() and T:WardActive().key == "w_charm_nature", "with a charm it holds that up")
+      T.AdvLog = advLog
+      s.alch.ward = nil
       T.db.satchelPockets = {}
       ck(not T:WardPocketOn(), "the toggle needs the potion pocket")
 
@@ -252,6 +300,11 @@ def check(seed, load_addon):
       ck(T:WardActive() == nil and s.alch.ward == nil, "an unknown ward is cleaned")
       s.alch.ward = { key = "p_fireprot", ["until"] = "x" }
       ck(T:WardActive() == nil and s.alch.ward == nil, "a broken timer is cleaned")
+      s.alch.ward = { key = "p_fireprot", ["until"] = tostring(time() + 600) }
+      local okW, wNow = pcall(T.WardActive, T)
+      ck(okW and wNow and wNow.key == "p_fireprot" and type(s.alch.ward["until"]) == "number", "a timer saved as a string is read as a number: " .. tostring(wNow))
+      ck(pcall(T.WardCut, T, "fire", MC), "and the fight can compare it")
+      s.alch.ward = nil
       s.alch = nil
       ck(T:WardActive() == nil and near(T:WardCut("fire", MC), 0), "no alchemy state at all")
       s.satchel = { ward = 5, wardWarned = "lava" }
@@ -290,9 +343,36 @@ def check(seed, load_addon):
         win:Refresh()
         ck(not badge:IsShown(), "no badge where there's no threat")
         s.alch.ward = nil
+        s.alch.buff = nil
         cd.adv.tier, cd.adv.stage = NAXX, 10
         win:Refresh()
-        ck(badge.text:GetText():find("Shadow and Frost", 1, true) and badge.text:GetText():find("Not prepared", 1, true), "Naxxramas badge: " .. tostring(badge.text:GetText()))
+        -- at a boss: only that boss's school next to the status, so it fits the badge
+        ck(badge.text:GetText():find("Threat: Frost", 1, true) and badge.text:GetText():find("Not prepared", 1, true)
+          and not badge.text:GetText():find("Shadow", 1, true), "Naxxramas badge at Sapphiron: " .. tostring(badge.text:GetText()))
+        cd.adv.stage = 9
+        win:Refresh()
+        ck(badge.text:GetText() == "Threat: Shadow and Frost", "Naxxramas badge between bosses: " .. tostring(badge.text:GetText()))
+        local DIM = tierOf("dim")
+        cd.adv.tier, cd.adv.stage = DIM, 1
+        win:Refresh()
+        ck(badge.text:GetText() == "Threat: Frost, Nature and Arcane" and badge.icons[3] and badge.icons[3]:IsShown(), "Dire Maul: three schools, three icons: " .. tostring(badge.text:GetText()))
+        cd.adv.stage = 8
+        win:Refresh()
+        ck(badge.text:GetText():find("Threat: Arcane", 1, true) and badge.text:GetText():find("Not prepared", 1, true), "Dire Maul at Prince Tortheldrin: " .. tostring(badge.text:GetText()))
+        for st = 1, 12 do
+          for _, k in ipairs({ "naxx", "dim", "scholo", "aq40", "rfd" }) do
+            cd.adv.tier, cd.adv.stage = tierOf(k), st
+            win:Refresh()
+            local plain = (badge.text:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+            ck(#plain <= 34, "the badge text is short enough to fit: " .. plain)
+          end
+        end
+        -- the test boost wards for the next boss: Sapphiron's frost, not the zone's shadow
+        cd.adv.tier, cd.adv.stage = NAXX, 9
+        T.db.ui.testMode = true
+        ck(T:TestBoost("bp_wardnow") and T:WardActive() and T:WardActive().school == "frost", "boost: ward for the next boss (Sapphiron)")
+        T.db.ui.testMode = nil
+        s.alch.ward = nil
       end
       -- the Crafting list shows the charms
       win:SelectTab(win.TAB_PROFESSIONS)

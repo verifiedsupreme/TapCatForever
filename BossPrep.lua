@@ -110,7 +110,7 @@ TCF.WARD_POTIONS = {
   { "p_shadowprot", "Shadow Protection Potion",         "INV_Potion_44", "shadow", 1, 245, { ghostshroom = 2, fadeleaf = 3 }, 2, "bp_potions" },
   { "p_gfireprot",  "Greater Fire Protection Potion",   "INV_Potion_24", "fire",   2, 285, { firebloom = 4, dreamfoil = 2, wildvine = 1 }, 3, "bp_greater" },
   { "p_gfrostprot", "Greater Frost Protection Potion",  "INV_Potion_20", "frost",  2, 285, { wintersbite = 4, icecap = 2, wildvine = 1 }, 3, "bp_greater" },
-  { "p_gshadowprot","Greater Shadow Protection Potion", "INV_Potion_23", "shadow", 2, 290, { ghostshroom = 4, plaguebloom = 2, lotus = 1 }, 3, "bp_greater" },
+  { "p_gshadowprot","Greater Shadow Protection Potion", "INV_Potion_23", "shadow", 2, 290, { ghostshroom = 3, fadeleaf = 3, lotus = 1 }, 3, "bp_greater" },
   { "p_garcaneprot","Greater Arcane Protection Potion", "INV_Potion_83", "arcane", 2, 290, { fadeleaf = 5, dreamfoil = 3, lotus = 1 }, 3, "bp_greater" },
 }
 TCF.WARD_POTION_MINUTES = 60
@@ -122,18 +122,21 @@ TCF.WARD_CHARMS = {
   { "w_charm_shadow", "Shadow Ward Charm", "Spell_Shadow_AntiShadow",          "shadow" },
   { "w_charm_nature", "Nature Ward Charm", "Spell_Nature_NatureResistanceTotem", "nature" },
 }
-TCF.WARD_CHARM_MINUTES = 90
+-- an hour, like the potions (the Alchemy Lab doubles the potions, not the charms)
+TCF.WARD_CHARM_MINUTES = 60
 TCF.WARD_CHARM_SKILL = 275
--- each craft makes every charm from its own spot 7 to 9 materials (main one first)
+-- each craft makes every charm from its own spot 7 to 9 materials (main one first). 5,000 of them,
+-- about 28M to 37M Trade Gold: in line with the Greater potions' herbs (Fire about 42M, Shadow about
+-- 86M), so a charm is another way to ward, not a cheap one that makes the Greater potions pointless
 local CHARM_MATS = {
   blacksmithing = {
-    fire = { obsidian = 300, darkiron = 200 }, shadow = { darkiron = 300, elementium = 200 }, nature = { elementium = 300, obsidian = 200 },
+    fire = { obsidian = 3000, darkiron = 2000 }, shadow = { darkiron = 3000, elementium = 2000 }, nature = { elementium = 3000, obsidian = 2000 },
   },
   leatherworking = {
-    fire = { coreleather = 300, primalbat = 200 }, shadow = { primalbat = 300, coreleather = 200 }, nature = { silithid = 300, primalbat = 200 },
+    fire = { coreleather = 3000, primalbat = 2000 }, shadow = { primalbat = 3000, coreleather = 2000 }, nature = { silithid = 3000, primalbat = 2000 },
   },
   tailoring = {
-    fire = { ironweb = 300, mooncloth = 200 }, shadow = { wartorn = 300, ironweb = 200 }, nature = { mooncloth = 300, wartorn = 200 },
+    fire = { ironweb = 3000, mooncloth = 2000 }, shadow = { wartorn = 3000, ironweb = 2000 }, nature = { mooncloth = 3000, wartorn = 2000 },
   },
 }
 TCF.WARD_CHARM_MATS = CHARM_MATS
@@ -174,12 +177,15 @@ do
   for _, p in ipairs(TCF.WARD_POTIONS) do
     add[#add + 1] = { potion = p[1], mats = p[7], skill = p[6], teach = p[6], prof = "herbalism", qm = p[9], wardPotion = true }
   end
-  -- Oily Blackmouth's oil and Liferoot: the Nature Protection Potions (no recipe to learn, they were known)
+  -- Oily Blackmouth's oil and Liferoot: the Nature Protection Potions (no recipe to learn, they were known).
+  -- The oil takes the place of a Purple Lotus or an Icecap and costs at least as much as the herb it
+  -- replaces: the potions sell for what their herb recipe is worth (Alchemy.lua), so a cheaper recipe
+  -- would brew Trade Gold out of fish.
   if TCF.POTION_BY_KEY.p_nature then
-    add[#add + 1] = { potion = "p_nature", mats = { blackmouth = 6, liferoot = 3 }, skill = 215, teach = 215, prof = "herbalism", fishOil = true }
+    add[#add + 1] = { potion = "p_nature", mats = { blackmouth = 120, liferoot = 3, purplelotus = 1 }, skill = 215, teach = 215, prof = "herbalism", fishOil = true }
   end
   if TCF.POTION_BY_KEY.p_gnature then
-    add[#add + 1] = { potion = "p_gnature", mats = { blackmouth = 10, liferoot = 3, wildvine = 1 }, skill = 290, teach = 290, prof = "herbalism", fishOil = true }
+    add[#add + 1] = { potion = "p_gnature", mats = { blackmouth = 1300, liferoot = 3, icecap = 1, wildvine = 1 }, skill = 290, teach = 290, prof = "herbalism", fishOil = true }
   end
   table.sort(add, function(a, b) return a.skill < b.skill end)
   for i, r in ipairs(add) do
@@ -222,7 +228,7 @@ local function wardSlot(self, class)
     local it = type(w) == "table" and TCF.WARD_BY_KEY[w.key]
     local untilT = type(w) == "table" and tonumber(w["until"])
     if not it or not untilT or untilT ~= untilT then s.alch.ward = nil; return nil end
-    w.school, w.value = it.school, it.value
+    w["until"], w.school, w.value = untilT, it.school, it.value
   end
   return s.alch.ward, s
 end
@@ -368,7 +374,13 @@ function TCF:BossPrepSpawn(run)
     local b = self:SatchelState()
     if b.wardWarned ~= boss.threat then
       b.wardWarned = boss.threat
-      self:AdvLog(string.format("|cffaaaaaaYour cat has no %s ward for %s.|r", TCF.WARD_SCHOOLS[boss.threat].name:lower(), boss.name))
+      if boss.threat == "nature" then
+        -- the Nature Protection Potions are potion-slot potions: the toggle never drinks one over
+        -- your potion, the potion pocket does
+        self:AdvLog(string.format("|cffaaaaaaYour cat has no Nature Ward Charm for %s. A Nature Protection Potion in the potion pocket wards too.|r", boss.name))
+      else
+        self:AdvLog(string.format("|cffaaaaaaYour cat has no %s ward for %s.|r", TCF.WARD_SCHOOLS[boss.threat].name:lower(), boss.name))
+      end
     end
     return
   end
@@ -413,7 +425,7 @@ TCF.BOSS_PREP_GOODS = {
   bp_greater = { name = "Formula: Greater Protection Potions", icon = "INV_Scroll_05", rank = 4, marks = 4000,
     desc = "Teaches this cat to brew Greater Fire, Frost, Shadow and Arcane Protection Potions in Herbalism. Each one makes the bosses of its school deal 25% less damage for an hour (15% in zones under level 45)." },
   bp_charms = { name = "Pattern: Ward Charms", icon = "INV_Scroll_03", rank = 5, marks = 6000,
-    desc = "Teaches this cat to craft Fire, Shadow and Nature Ward Charms from its spot 7 to 9 materials. A charm makes the bosses of its school deal 25% less damage for 90 minutes (15% in zones under level 45)." },
+    desc = "Teaches this cat to craft Fire, Shadow and Nature Ward Charms from its spot 7 to 9 materials. A charm makes the bosses of its school deal 25% less damage for an hour (15% in zones under level 45)." },
 }
 -- for the Crafting list's cache: which of the Boss Prep recipes this cat knows
 function TCF:WardListSig()
@@ -596,10 +608,19 @@ TCF.BOSS_PREP_TEST_BOOSTS = {
   { "bp_wardnow", "Ward for this zone's next boss", function(self)
       local cd = self:CD()
       local tier = cd.adv.tier
-      local th = TCF.ZoneThreats(tier)[1]
-      if not th then return false end
+      -- the next boss with a threat from this stage on (this stage counts), else the zone's own threat
+      local school
+      for st = max(1, floor(tonumber(cd.adv.stage) or 1)), (self.AdvStages and self:AdvStages(tier) or 0) do
+        school = TCF:StageThreat(tier, st)
+        if school then break end
+      end
+      if not school then
+        local th = TCF.ZoneThreats(tier)[1]
+        school = th and th.school
+      end
+      if not school then return false end
       local key
-      for k, it in pairs(TCF.WARD_BY_KEY) do if it.school == th.school and (not key or it.grade > TCF.WARD_BY_KEY[key].grade) then key = k end end
+      for k, it in pairs(TCF.WARD_BY_KEY) do if it.school == school and (not key or it.grade > TCF.WARD_BY_KEY[key].grade) then key = k end end
       if not key then return false end
       local s = self:ProfState()
       s.mats[key] = (s.mats[key] or 0) + 1

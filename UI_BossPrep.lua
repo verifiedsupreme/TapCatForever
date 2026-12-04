@@ -39,7 +39,7 @@ local function threatTooltip(tt)
       or "   Not warded.", cut > 0 and 0.2 or 0.7, cut > 0 and 1 or 0.7, cut > 0 and 0.2 or 0.7, true)
   end
   tt:AddLine(" ")
-  tt:AddLine(string.format("A protection potion or ward charm of the right school makes these bosses deal %d%% less damage, or %d%% with a Greater potion or a charm. Trash packs aren't affected.",
+  tt:AddLine(string.format("A protection potion of the right school makes these bosses deal %d%% less damage; a Greater potion or a ward charm, %d%%. Trash packs aren't affected.",
     floor(TCF.WARD_CUT[1] * 100 + 0.5), floor(TCF.WARD_CUT[2] * 100 + 0.5)), 1, 1, 1, true)
   if (t.min or 1) < TCF.WARD_FULL_MIN then
     tt:AddLine(string.format("This zone is under level %d, so every ward works like a plain one here (%d%%).", TCF.WARD_FULL_MIN, floor(TCF.WARD_CUT[1] * 100 + 0.5)), 1, 0.6, 0.3, true)
@@ -63,7 +63,7 @@ TCF.UI.Builders.adventure = function(page, win)
   if badge.SetFrameLevel and scene.GetFrameLevel and scene:GetFrameLevel() then badge:SetFrameLevel(scene:GetFrameLevel() + 24) end
   local bg = badge:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.55)
   badge.icons = {}
-  for i = 1, 2 do
+  for i = 1, 3 do   -- Dire Maul has three schools
     local ic = badge:CreateTexture(nil, "ARTWORK"); ic:SetSize(16, 16); ic:SetPoint("LEFT", 3 + (i - 1) * 17, 0)
     ic:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     badge.icons[i] = ic
@@ -95,6 +95,7 @@ TCF.UI.Builders.adventure = function(page, win)
     Tip(toggle, function(tt)
       tt:AddLine("Satchel: wards", 1, 0.82, 0)
       tt:AddLine("On: right before a boss with a threat (fire, frost, shadow, nature or arcane), your cat uses the best protection potion or ward charm it has for that school, if it isn't warded already.", 1, 1, 1, true)
+      tt:AddLine("Against nature it uses only the Nature Ward Charm. The Nature Protection Potions are potions: put one in the potion pocket to ward with it.", 0.8, 0.8, 0.8, true)
       tt:AddLine("It picks the one that cuts the most damage in this zone, and the cheapest of those. Wards have their own slot, so your potion pocket keeps working as before.", 0.8, 0.8, 0.8, true)
       tt:AddLine(TCF:WardPocketOn() and "|cff20ff20On.|r Click to turn it off." or "|cffaaaaaaOff.|r Click to turn it on.", 1, 1, 1, true)
     end)
@@ -114,12 +115,19 @@ TCF.UI.Builders.adventure = function(page, win)
         local e = threats[i]
         if e then ic:SetTexture(TCF.Icon(TCF.WARD_SCHOOLS[e.school].icon)); ic:Show() else ic:Hide() end
       end
-      badge.text:ClearAllPoints(); badge.text:SetPoint("LEFT", 4 + min(2, #threats) * 17 + 2, 0)
+      local textX = 4 + min(#badge.icons, #threats) * 17 + 2
+      badge.text:ClearAllPoints(); badge.text:SetPoint("LEFT", textX, 0)
+      badge:SetWidth(textX + 186 + 4)
+      -- at a boss with a threat: only that boss's school and the status (the zone's full list, such
+      -- as "Frost, Nature and Arcane", plus the status would be cut off); the tooltip lists them all
       local now = TCF:StageThreat(adv.tier, adv.stage)
-      local txt = "Threat: " .. (TCF.ZoneThreatText(adv.tier) or "")
+      local txt
       if now then
         local cut = TCF:WardCut(now, adv.tier)
-        txt = txt .. (cut > 0 and string.format("  |cff20ff20Prepared (-%d%%)|r", floor(cut * 100 + 0.5)) or "  |cffaaaaaaNot prepared|r")
+        txt = "Threat: " .. TCF.WARD_SCHOOLS[now].name
+          .. (cut > 0 and string.format("  |cff20ff20Prepared (-%d%%)|r", floor(cut * 100 + 0.5)) or "  |cffaaaaaaNot prepared|r")
+      else
+        txt = "Threat: " .. (TCF.ZoneThreatText(adv.tier) or "")
       end
       badge.text:SetText(txt)
       badge:ClearAllPoints()

@@ -556,7 +556,11 @@ end
 function TCF.ProvisionUseOf(key)
   if TCF.BANDAGE_BY_KEY and TCF.BANDAGE_BY_KEY[key] then return "a Field Kit for expeditions" end
   if TCF.COOK_BY_KEY and TCF.COOK_BY_KEY[key] then return "a Field Kit or Hearty Picnic for expeditions" end
-  if TCF.POTION_BY_KEY and TCF.POTION_BY_KEY[key] then return "a Hearty Picnic for expeditions" end
+  -- the picnic takes TCF.POTIONS only: Boss Prep's protection potions (TCF.WARD_BY_KEY) are in
+  -- POTION_BY_KEY too, but no crate takes them
+  if TCF.POTION_BY_KEY and TCF.POTION_BY_KEY[key] and not (TCF.WARD_BY_KEY and TCF.WARD_BY_KEY[key]) then
+    return "a Hearty Picnic for expeditions"
+  end
   if (TCF.RARE_FIND_BY_KEY and TCF.RARE_FIND_BY_KEY[key]) or (TCF.DAILY_MATS and TCF.DAILY_MATS[key]) then
     return "a Lucky Charm Sack for expeditions"
   end
