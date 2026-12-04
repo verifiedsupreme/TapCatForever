@@ -547,8 +547,10 @@ function TCF:AdvTick(dt)
   end
   if not run.pack then return end
   run.swing = run.swing + dt
-  while run.pack and run.swing >= ADV.SWING and alive(run) > 0 do
-    run.swing = run.swing - ADV.SWING
+  -- (1.8.0) Sayge's Dark Fortune of Agility (Faire.lua): the cat attacks 10% faster for a few hours
+  local swingT = ADV.SWING / (self.FaireFortuneMult and self:FaireFortuneMult("speed", run.class) or 1)
+  while run.pack and run.swing >= swingT and alive(run) > 0 do
+    run.swing = run.swing - swingT
     local m, i = pickTarget(run)
     if m then
       local crit = random() * 100 < st.crit

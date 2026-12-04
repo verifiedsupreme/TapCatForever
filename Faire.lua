@@ -1,0 +1,944 @@
+-- TapCatForever: the Darkmoon Faire (1.8.0), its core. Prize Tickets and the Ticket Jar, Sayge's Darkmoon
+-- Deck (draws, odds, pity and the featured prize), what a draw gives, the Album (Gilded copies and spares),
+-- Professor Paleo's deck turn-ins and re-deals, Lhara's Curios and Sayge's Reading. The data is in
+-- FaireData.lua. Everything here is the account's (db.faire), except Sayge's Dark Fortunes, which belong
+-- to the cat that got them (classData[class].faireFortune).
+--
+-- Fairness and save safety: draws use their own Park-Miller stream (db.faire.seed, the same generator as
+-- Core.lua's seededRandom), never math.random. TCF:FaireDraw spends the tickets, rolls each card, saves
+-- the seed, pity, tokens and results and gives every prize before the reveal starts, so a reload or a
+-- crash in the middle of a reveal loses nothing, and a crash before the game saves comes back to the same
+-- seed: the same cards again, never a reroll.
+--
+--   TCF:AddTickets(n, source, jar)   tickets from play; jar = true for idle and per-cat sources (30 a day)
+--   TCF:FaireOdds()                  the next draw's odds: the table the roll reads and the text shown
+--   TCF:FaireDraw(n, class)          n draws (1 to 100) for class's cat (default: the "Deal for" cat)
+--   TCF:FaireReading(class)          Sayge's free card of the day
+--   TCF:FaireOpenDeckBox(class)      a Darkmoon Deck Box: one draw, Epic or better
+local ADDON, TCF = ...
+
+local floor, min, max, random = math.floor, math.min, math.max, math.random
+local HUGE = math.huge
+local F = TCF.FAIRE
+
+local function today() return date("%Y%m%d") end
+local function now() return (GetServerTime and GetServerTime()) or time() end
+
+-- a whole number in [lo, hi] from anything a save might hold
+local function int(v, lo, hi)
+  v = tonumber(v)
+  if not v or v ~= v or v == HUGE or v == -HUGE then v = lo or 0 end
+  v = floor(v)
+  if lo and v < lo then v = lo end
+  if hi and v > hi then v = hi end
+  return v
+end
+local function tbl(t) return type(t) == "table" and t or {} end
+
+---------------------------------------------------------------- saved state
+local PARK = 2147483647
+local function freshSeed()
+  return (floor(time() * 7919 + random(1, 1000000) + (GetTime and GetTime() or 0) * 1000) % (PARK - 1)) + 1
+end
+
+local function cleanSet(t, valid)
+  t = tbl(t)
+  for k, v in pairs(t) do if not valid[k] or not v then t[k] = nil end end
+  return t
+end
+
+local function repairCards(f)
+  local album, spares = tbl(f.album), tbl(f.spares)
+  for id, n in pairs(album) do
+    if not F.CARD_BY_ID[id] then album[id] = nil else album[id] = int(n, 0, 2); if album[id] == 0 then album[id] = nil end end
+  end
+  for id, n in pairs(spares) do
+    if not F.CARD_BY_ID[id] then spares[id] = nil else spares[id] = int(n, 0); if spares[id] == 0 then spares[id] = nil end end
+  end
+  -- a spare without a Gilded copy (an odd save) fills the album first
+  for id, n in pairs(spares) do
+    while n > 0 and (album[id] or 0) < 2 do album[id] = (album[id] or 0) + 1; n = n - 1 end
+    spares[id] = n > 0 and n or nil
+  end
+  f.album, f.spares = album, spares
+end
+
+local function repairHistory(f)
+  local h, out = tbl(f.history), {}
+  for _, e in ipairs(h) do
+    if type(e) == "table" and tonumber(e.r) and e.k then out[#out + 1] = e end
+  end
+  while #out > F.HISTORY do table.remove(out, 1) end
+  f.history = out
+end
+
+local function repair(self, f)
+  f.tickets, f.tokens, f.deckBoxes = int(f.tickets, 0), int(f.tokens, 0), int(f.deckBoxes, 0)
+  local s = tonumber(f.seed)
+  if not s or s ~= s or s < 1 or s >= PARK or s ~= floor(s) then f.seed = freshSeed() end
+  local p = tbl(f.pity)
+  p.l, p.e, p.r = int(p.l, 0, F.LEG_HARD - 1), int(p.e, 0, F.EPIC_HARD - 1), int(p.r, 0, F.RARE_EVERY - 1)
+  p.guar = p.guar and true or nil
+  f.pity = p
+  local jar = tbl(f.jar)
+  jar.day = type(jar.day) == "string" and jar.day or ""
+  jar.n = int(jar.n, 0, F.JAR_CAP)
+  f.jar = jar
+  repairCards(f)
+  f.prizes = cleanSet(f.prizes, F.PRIZE_BY_ID)
+  f.decks = cleanSet(f.decks, F.DECK_BY_KEY)
+  f.gilded = cleanSet(f.gilded, F.DECK_BY_KEY)
+  f.backs = cleanSet(f.backs, F.BACK_BY_KEY)
+  for _, b in ipairs(F.BACKS) do if b.free then f.backs[b.key] = true end end
+  if not (type(f.back) == "string" and f.backs[f.back]) then f.back = F.BACKS[1].key end
+  f.readingDay = type(f.readingDay) == "string" and f.readingDay or ""
+  repairHistory(f)
+  local st = tbl(f.stats)
+  for _, k in ipairs({ "draws", "legendaries", "featured", "earned", "spent", "jarCoins" }) do st[k] = int(st[k], 0) end
+  f.stats = st
+  local by = tbl(f.earnedBy)
+  for k, v in pairs(by) do if type(k) ~= "string" then by[k] = nil else by[k] = int(v, 0) end end
+  f.earnedBy = by
+  if f.dealFor ~= nil and not (type(f.dealFor) == "string" and self.db.classData[f.dealFor]) then f.dealFor = nil end
+  f.shift = int(f.shift, 0, 1000)
+  if f.shift == 0 then f.shift = nil end
+end
+
+-- the account's Faire, repaired once per load (an older save has none; a broken one is cleaned)
+function TCF:FaireState()
+  local db = self.db
+  local f = db.faire
+  if type(f) ~= "table" then f = {}; db.faire = f end
+  if self.faireChecked ~= f then
+    repair(self, f)
+    self.faireChecked = f
+    self:FaireSyncPrizes()
+  end
+  return f
+end
+
+---------------------------------------------------------------- Prize Tickets and the Ticket Jar
+-- the Jar's count today (it empties at the daily reset)
+function TCF:FaireJar()
+  local f = self:FaireState()
+  local d = today()
+  if f.jar.day ~= d then f.jar.day, f.jar.n = d, 0 end
+  return f.jar.n, F.JAR_CAP
+end
+
+-- Gives Prize Tickets earned by play. Direct sources (one-time or hand actions) pay in full; jar = true
+-- (idle and per-cat sources) pays into the account's Ticket Jar, up to 30 tickets a day: past that the
+-- source pays 10 TapCoins instead. Returns tickets given, TapCoins given.
+-- The Casino never calls this, and nothing sells tickets for TapCoins.
+function TCF:AddTickets(n, source, jar)
+  n = int(n, 0, 100000)
+  if n <= 0 or not self.db then return 0, 0 end
+  local f = self:FaireState()
+  local give, coins = n, 0
+  if jar then
+    local have = self:FaireJar()
+    give = min(n, F.JAR_CAP - have)
+    f.jar.n = have + give
+    if give < n then coins = F.JAR_OVERFLOW_COINS end
+  end
+  if give > 0 then
+    f.tickets = f.tickets + give
+    f.stats.earned = f.stats.earned + give
+    local key = type(source) == "string" and source:sub(1, 24) or "other"
+    f.earnedBy[key] = (f.earnedBy[key] or 0) + give
+  end
+  if coins > 0 then
+    self:AddCoins(coins)
+    f.stats.jarCoins = f.stats.jarCoins + coins
+  end
+  self:MarkDirty()
+  return give, coins
+end
+
+function TCF:FaireTickets() return self:FaireState().tickets end
+function TCF:FaireTokens() return self:FaireState().tokens end
+
+---------------------------------------------------------------- the seeded stream
+-- Park-Miller, as Core.lua's seededRandom, but it reads and writes db.faire.seed on every number, so
+-- the saved seed is always where the last draw left it. Numbers are in (0, 1).
+local function stream(f)
+  return function()
+    local s = (f.seed * 16807) % PARK
+    f.seed = s
+    return s / PARK
+  end
+end
+TCF.FaireStream = stream
+
+---------------------------------------------------------------- the banner (fortnights)
+local function dayNumber(key)
+  local y, m, d = tostring(key or ""):match("^(%d%d%d%d)(%d%d)(%d%d)$")
+  if not y then return nil end
+  return floor(time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 }) / 86400)
+end
+
+local function liveFeatured()
+  local out = {}
+  for _, p in ipairs(F.FEATURED) do if not p.later then out[#out + 1] = p end end
+  return out
+end
+
+-- the fortnight's index (0 from F.EPOCH), changing on every second quest-week Tuesday
+function TCF:FaireFortnight()
+  local wk = TCF.QuestWeekKey and TCF.QuestWeekKey()
+  local dn, ep = dayNumber(wk), dayNumber(F.EPOCH)
+  local idx = 0
+  if dn and ep and dn > ep then idx = floor(floor((dn - ep) / 7) / 2) end
+  local f = self.db and self.db.faire
+  return idx + (type(f) == "table" and tonumber(f.shift) or 0)
+end
+
+-- what fortnight idx features: its Legendary and two Carnival Epics
+function TCF.FaireBannerOf(idx)
+  idx = max(0, floor(tonumber(idx) or 0))
+  local live = liveFeatured()
+  local n = #F.CARNIVAL
+  return {
+    index = idx,
+    legendary = live[(idx % #live) + 1],
+    epics = { F.CARNIVAL[((2 * idx) % n) + 1], F.CARNIVAL[((2 * idx + 1) % n) + 1] },
+  }
+end
+function TCF:FaireBanner(ahead) return TCF.FaireBannerOf(self:FaireFortnight() + (ahead or 0)) end
+
+-- days until the next banner (the next second Tuesday)
+function TCF:FaireBannerDaysLeft()
+  local wk = TCF.QuestWeekKey and TCF.QuestWeekKey()
+  local dn, ep = dayNumber(wk), dayNumber(F.EPOCH)
+  local td = dayNumber(today())
+  if not (dn and ep and td) then return 14 end
+  if dn <= ep then return max(1, ep + 14 - td) end
+  local since = dn > ep and (floor((dn - ep) / 7) % 2) * 7 or 0
+  return max(1, dn - since + 14 - td)
+end
+
+-- prizes featured before this fortnight (Lhara sells the ones you missed); never the current ones
+function TCF:FairePastPrizes()
+  local cur = self:FaireFortnight()
+  local curB = TCF.FaireBannerOf(cur)
+  local seen, legs, epics = {}, {}, {}
+  local skip = { [curB.legendary.id] = true, [curB.epics[1].id] = true, [curB.epics[2].id] = true }
+  for i = cur - 1, max(0, cur - 64), -1 do
+    local b = TCF.FaireBannerOf(i)
+    for _, p in ipairs({ b.legendary, b.epics[1], b.epics[2] }) do
+      if not seen[p.id] and not skip[p.id] then
+        seen[p.id] = true
+        if p.rarity == 5 then legs[#legs + 1] = p else epics[#epics + 1] = p end
+      end
+    end
+  end
+  return legs, epics
+end
+
+---------------------------------------------------------------- odds and pity
+-- The chance of each rarity (1 Common .. 5 Legendary) for the next draw, from the pity counters
+-- p = { l, e, r } (draws since the last Legendary, Epic or better, Rare or better). mode "box": a Deck
+-- Box (Epic or better). This is the one table the roll reads and the Odds panel shows.
+function TCF.FaireOddsFor(p, mode)
+  local B = F.BASE
+  local l = (p.l or 0) + 1
+  local pL = B[5]
+  if l >= F.LEG_SOFT then pL = min(1, B[5] + F.LEG_STEP * (l - F.LEG_SOFT + 1)) end
+  local rest = 1 - pL
+  local o = { 0, 0, 0, 0, pL }
+  if mode == "box" or (p.e or 0) + 1 >= F.EPIC_HARD then
+    o[4] = rest
+  elseif (p.r or 0) + 1 >= F.RARE_EVERY then
+    o[3] = rest * B[3] / (B[3] + B[4])
+    o[4] = rest * B[4] / (B[3] + B[4])
+  else
+    for k = 1, 4 do o[k] = rest * B[k] / (1 - B[5]) end
+  end
+  return o
+end
+
+-- the rarity a number u in [0, 1) lands on: Legendary first, then Epic, Rare, Uncommon, Common
+function TCF.FaireRollRarity(o, u)
+  local acc = 0
+  for r = 5, 1, -1 do
+    acc = acc + (o[r] or 0)
+    if u < acc then return r end
+  end
+  for r = 1, 5 do if (o[r] or 0) > 0 then return r end end
+  return 1
+end
+
+-- moves the pity counters on after a draw of rarity r; a Legendary also settles the featured 50/50
+-- (one more number from the stream unless the featured prize is already promised). Returns featured.
+function TCF.FaireAdvancePity(p, r, rnd)
+  p.l, p.e, p.r = (p.l or 0) + 1, (p.e or 0) + 1, (p.r or 0) + 1
+  if r >= 3 then p.r = 0 end
+  if r >= 4 then p.e = 0 end
+  if r < 5 then return false end
+  p.l = 0
+  if p.guar or rnd() < F.FEATURED_CHANCE then p.guar = nil; return true end
+  p.guar = true
+  return false
+end
+
+local function pct(x)
+  x = x * 100
+  if x > 0 and x < 0.1 then return string.format("%.2f%%", x) end
+  return string.format("%.1f%%", x)
+end
+TCF.FairePct = pct
+
+-- The next draw's odds as the roll reads them (odds[1..5]) and as the Odds panel shows them (rows,
+-- line, longrun). tools/tests/test_faire.py checks the two agree.
+function TCF:FaireOdds(mode)
+  local f = self:FaireState()
+  local p = f.pity
+  local o = TCF.FaireOddsFor(p, mode)
+  local rows = {}
+  for r = 5, 1, -1 do
+    rows[#rows + 1] = { rarity = r, chance = o[r], text = TCF.RARITY[r].name .. " " .. pct(o[r]) }
+  end
+  local legIn = F.LEG_HARD - p.l
+  local epicIn = F.EPIC_HARD - p.e
+  local rareIn = F.RARE_EVERY - p.r
+  local bits = { string.format("Next draw: Legendary %s (draw %d)", pct(o[5]), p.l + 1) }
+  if mode == "box" or epicIn <= 1 then bits[#bits + 1] = "Epic or better is certain"
+  else bits[#bits + 1] = string.format("Epic or better within %d draws", epicIn) end
+  if p.guar then bits[#bits + 1] = "your next Legendary is the featured prize"
+  else bits[#bits + 1] = "your next Legendary has a 50% chance to be the featured prize" end
+  return {
+    odds = o, rows = rows, legIn = legIn, epicIn = epicIn, rareIn = rareIn, featuredSure = p.guar and true or false,
+    line = table.concat(bits, ", ") .. ".",
+    longrun = string.format("Over many draws: Legendary 1 in %d draws, Epic or better 1 in %d. A Legendary is certain by the %dth draw since the last one, Epic or better by the %dth, Rare or better on every %dth.",
+      F.LONGRUN_LEG_EVERY, F.LONGRUN_EPIC_EVERY, F.LEG_HARD, F.EPIC_HARD, F.RARE_EVERY),
+  }
+end
+
+-- a card's share of its rarity: one you don't have yet counts twice
+local function cardWeight(f, c) return (f.album[c.id] or 0) == 0 and F.CARD_UNOWNED_WEIGHT or 1 end
+
+-- the chance that the next draw is this card (for the Album and Odds panel)
+function TCF:FaireCardChance(id)
+  local f = self:FaireState()
+  local c = F.CARD_BY_ID[id]
+  if not c then return 0 end
+  local o = TCF.FaireOddsFor(f.pity)
+  local list, total = F.CARDS_BY_RARITY[c.rarity], 0
+  for _, x in ipairs(list) do total = total + cardWeight(f, x) end
+  local share = cardWeight(f, c) / total
+  if c.rarity == 4 then return o[4] * F.EPIC_SPLIT.eight * share end
+  if c.rarity == 5 then
+    -- an Ace comes from a Legendary that isn't the featured prize, and only while you miss one
+    if (f.album[c.id] or 0) > 0 then return 0 end
+    local missing = 0
+    for _, x in ipairs(list) do if (f.album[x.id] or 0) == 0 then missing = missing + 1 end end
+    return o[5] * (f.pity.guar and 0 or (1 - F.FEATURED_CHANCE)) / max(1, missing)
+  end
+  return o[c.rarity] * share
+end
+
+---------------------------------------------------------------- the receiving cat ("Deal for")
+function TCF:FaireDealFor(class)
+  local f = self:FaireState()
+  class = class or f.dealFor
+  if not (class and self.db.classData[class]) then class = self:ChestOwner() end
+  return class
+end
+function TCF:SetFaireDealFor(class)
+  local f = self:FaireState()
+  if class ~= nil and not self.db.classData[class] then return false end
+  f.dealFor = (class ~= self.db.class) and class or nil
+  return true
+end
+
+---------------------------------------------------------------- prizes for the whole account
+local function giveCosmetic(self, id, why)
+  if not (id and TCF.ITEMS and TCF.ITEMS[id]) then return false end
+  for _, cl in ipairs(TCF.CLASSES) do
+    local o = self:Owned(cl.key)
+    if not o[id] then
+      o[id] = 1
+      if self.NoteItemSource then self:NoteItemSource(id, why, nil, nil, cl.key) end
+    end
+  end
+  return true
+end
+
+-- a featured prize's real reward: a companion for the account, or a cosmetic for every cat. A prize
+-- whose companion or cosmetic isn't in the game yet stays owned and is given once it arrives.
+local function syncPrize(self, p)
+  if p.kind == "companion" then
+    if TCF.COMPANION_BY_KEY and TCF.COMPANION_BY_KEY[p.companion] and self.CompanionState then
+      local cs = self:CompanionState()
+      if not cs.owned[p.companion] then cs.owned[p.companion] = time() end
+      return true
+    end
+    return false
+  end
+  return giveCosmetic(self, p.item, "Sayge's Darkmoon Deck")
+end
+
+-- every prize, deck card and halo the account has earned is on every cat (cats made later included)
+function TCF:FaireSyncPrizes()
+  local f = self.db.faire
+  if type(f) ~= "table" then return end
+  for id in pairs(f.prizes or {}) do local p = F.PRIZE_BY_ID[id]; if p then syncPrize(self, p) end end
+  for key in pairs(f.decks or {}) do local d = F.DECK_BY_KEY[key]; if d then giveCosmetic(self, d.cosmetic, "Professor Paleo") end end
+  for key in pairs(f.gilded or {}) do local d = F.DECK_BY_KEY[key]; if d then giveCosmetic(self, d.halo, "A Gilded deck") end end
+end
+
+local function checkCarnival(self, f)
+  for _, p in ipairs(F.CARNIVAL) do if not f.prizes[p.id] then return end end
+  self:EarnTitle(F.CARNIVAL_TITLE, self.faireQuiet)
+end
+
+-- gives a featured prize (Legendary or Carnival Epic); one you have pays tokens instead
+local function givePrize(self, f, p, res)
+  res.k, res.id = "prize", p.id
+  if f.prizes[p.id] then
+    local t = p.rarity == 5 and F.DUP_FEATURED_TOKENS or F.DUP_EPIC_TOKENS
+    f.tokens = f.tokens + t
+    res.tag, res.tokens = "owned", t
+    return
+  end
+  f.prizes[p.id] = time()
+  res.tag = "new"
+  syncPrize(self, p)
+  if p.rarity == 4 then checkCarnival(self, f) end
+end
+
+---------------------------------------------------------------- the Album
+local function deckCount(f, d, gilded)
+  local n = 0
+  for _, c in ipairs(d.cards) do if (f.album[c.id] or 0) >= (gilded and 2 or 1) then n = n + 1 end end
+  return n
+end
+function TCF:FaireDeckCount(key, gilded)
+  local d = F.DECK_BY_KEY[key]
+  return d and deckCount(self:FaireState(), d, gilded) or 0, 8
+end
+function TCF:FaireCardCopies(id)
+  local f = self:FaireState()
+  return f.album[id] or 0, f.spares[id] or 0
+end
+
+-- a full Gilded deck: its Tarot Halo for every cat and the Gilded title (once)
+local function checkGilded(self, f, d)
+  if f.gilded[d.key] or deckCount(f, d, true) < #d.cards then return false end
+  f.gilded[d.key] = time()
+  giveCosmetic(self, d.halo, "A Gilded deck")
+  self:EarnTitle(F.GILDED_PREFIX .. d.title, self.faireQuiet)
+  return true
+end
+
+-- adds a copy of a card: the 1st is new, the 2nd turns it Gilded, the 3rd and on are Spares
+local function addCard(self, f, c, res)
+  local n = f.album[c.id] or 0
+  res.k, res.id = "card", c.id
+  if n == 0 then
+    f.album[c.id] = 1
+    res.tag = "new"
+    local coins = F.FIRST_COPY_COINS[c.rarity]
+    if coins then self:AddCoins(coins); res.coins = coins end
+  elseif n == 1 then
+    f.album[c.id] = 2
+    res.tag = "gilded"
+    if checkGilded(self, f, F.DECK_BY_KEY[c.deck]) then res.halo = true end
+  else
+    f.spares[c.id] = (f.spares[c.id] or 0) + 1
+    res.tag = "spare"
+  end
+  res.have = deckCount(f, F.DECK_BY_KEY[c.deck])
+end
+
+local function pickCard(f, rnd, list)
+  local total = 0
+  for _, c in ipairs(list) do total = total + cardWeight(f, c) end
+  local u = rnd() * total
+  for _, c in ipairs(list) do
+    u = u - cardWeight(f, c)
+    if u < 0 then return c end
+  end
+  return list[#list]
+end
+
+---------------------------------------------------------------- Common: a Faire Prize
+-- a gear piece of quality q near the cat's level that it can wear, preferring one it doesn't have.
+-- It reads only the seeded stream, so the same seed always finds the same piece.
+local function gearCandidates(self, class, level, q, lo, test)
+  local out = {}
+  for b = floor(max(0, lo) / 5), floor((level + 2) / 5) do
+    for _, it in ipairs(TCF.WORLD_POOL[b] or {}) do
+      if it.q == q and not it.crafted and it.req >= lo and it.req <= level + 2 and test(it) then out[#out + 1] = it end
+    end
+  end
+  return out
+end
+local function pickGear(self, rnd, class)
+  local cd = self.db.classData[class]
+  local level = min(60, max(1, int(cd and cd.level, 1)))
+  local q = rnd() < F.GEAR_RARE_CHANCE and 3 or 2
+  local bag = self:Bag(class)
+  local suits = function(it) return self:GearSuits(it, class) end
+  local usable = function(it) return self:GearUsable(it, class) end
+  for wq = q, 2, -1 do
+    for _, try in ipairs({ { level - 8, suits }, { level - 20, suits }, { level - 20, usable } }) do
+      local list = gearCandidates(self, class, level, wq, try[1], try[2])
+      if #list > 0 then
+        local fresh = {}
+        for _, it in ipairs(list) do if (bag[it.id] or 0) == 0 then fresh[#fresh + 1] = it end end
+        if #fresh > 0 then list = fresh end
+        return list[min(#list, floor(rnd() * #list) + 1)]
+      end
+    end
+  end
+end
+
+local function coinPrize(self, rnd, res)
+  local lo, hi = F.COIN_PRIZE[1], F.COIN_PRIZE[2]
+  local n = lo + min(hi - lo, floor(rnd() * (hi - lo + 1)))
+  self:AddCoins(n)
+  res.k, res.n = "coins", n
+end
+
+-- what the cat's spots earn in 15 minutes (before Renown), paid through EarnGold (Renown once)
+local function goldPrize(self, class, res)
+  local ok, inc = pcall(self.WithTradeClass, self, class, function(me) return me:GatherIncome() end)
+  inc = ok and tonumber(inc) or 0
+  if not (inc and inc > 0 and inc < HUGE) then return false end
+  local got = self:WithTradeClass(class, function(me) return me:EarnGold(inc * F.GOLD_SECONDS) end)
+  res.k, res.n = "gold", tonumber(got) or 0
+  return true
+end
+
+-- Sayge's Dark Fortune: 2 more hours for that cat, banked up to 8 hours of each kind
+function TCF:FaireFortunes(class)
+  local cd = self.db.classData[class or self.db.class]
+  if type(cd) ~= "table" then return {} end
+  if type(cd.faireFortune) ~= "table" then cd.faireFortune = {} end
+  local t = cd.faireFortune
+  for k, v in pairs(t) do if not F.FORTUNE_BY_KEY[k] or not tonumber(v) then t[k] = nil end end
+  return t
+end
+function TCF:FaireFortuneLeft(kind, class)
+  local cd = self.db and self.db.classData and self.db.classData[class or self.db.class]
+  local t = type(cd) == "table" and type(cd.faireFortune) == "table" and cd.faireFortune
+  local u = t and tonumber(t[kind])
+  if not u then return 0 end
+  return max(0, u - now())
+end
+-- the combat bonus a Fortune gives (Gear.lua: damage and Health, Adventure.lua: attack speed)
+function TCF:FaireFortuneMult(kind, class)
+  if self:FaireFortuneLeft(kind, class) > 0 then return 1 + F.FORTUNE_BONUS end
+  return 1
+end
+local function fortunePrize(self, rnd, class, res)
+  local fo = F.FORTUNES[min(#F.FORTUNES, floor(rnd() * #F.FORTUNES) + 1)]
+  local t = self:FaireFortunes(class)
+  local nw = now()
+  local from = max(nw, tonumber(t[fo.key]) or 0)
+  t[fo.key] = min(nw + F.FORTUNE_BANK, from + F.FORTUNE_SECONDS)
+  res.k, res.id, res.n = "fortune", fo.key, t[fo.key] - nw
+end
+
+local function rollCommon(self, f, rnd, class, res)
+  local u, kind = rnd() * 100, F.COMMON[#F.COMMON].kind
+  for _, e in ipairs(F.COMMON) do
+    u = u - e.weight
+    if u < 0 then kind = e.kind; break end
+  end
+  if kind == "gear" then
+    local it = pickGear(self, rnd, class)
+    if it then
+      local bag = self:Bag(class)
+      res.tag = (bag[it.id] or 0) == 0 and "new" or nil
+      bag[it.id] = (bag[it.id] or 0) + 1
+      self.db.stats.gearFound = (self.db.stats.gearFound or 0) + 1
+      res.k, res.id = "gear", it.id
+      return
+    end
+  elseif kind == "fortune" then return fortunePrize(self, rnd, class, res)
+  elseif kind == "gold" then if goldPrize(self, class, res) then return end
+  elseif kind == "tickets" then
+    f.tickets = f.tickets + F.TICKETS_BACK
+    res.k, res.n = "tickets", F.TICKETS_BACK
+    return
+  end
+  -- coins, and a gear or Trade Gold prize that found nothing for this cat
+  coinPrize(self, rnd, res)
+end
+
+---------------------------------------------------------------- Epic and Legendary
+local function heroicCache(self, class, res)
+  self:AddChests(F.PRIZE_CHEST, 1, class)
+  res.k, res.id = "chest", F.PRIZE_CHEST
+end
+
+local function rollEpic(self, f, rnd, class, res)
+  local u = rnd()
+  if u < F.EPIC_SPLIT.featured then
+    local b = self:FaireBanner()
+    local a, c = b.epics[1], b.epics[2]
+    local pick
+    if f.prizes[a.id] and not f.prizes[c.id] then pick = c
+    elseif f.prizes[c.id] and not f.prizes[a.id] then pick = a
+    else pick = rnd() < 0.5 and a or c end
+    res.feat = true
+    return givePrize(self, f, pick, res)
+  elseif u < F.EPIC_SPLIT.featured + F.EPIC_SPLIT.eight then
+    return addCard(self, f, pickCard(f, rnd, F.CARDS_BY_RARITY[4]), res)
+  end
+  heroicCache(self, class, res)
+end
+
+local function rollLegendary(self, f, rnd, class, featured, res)
+  if featured then
+    res.feat = true
+    return givePrize(self, f, self:FaireBanner().legendary, res)
+  end
+  local aces = {}
+  for _, c in ipairs(F.CARDS_BY_RARITY[5]) do if (f.album[c.id] or 0) == 0 then aces[#aces + 1] = c end end
+  if #aces > 0 then return addCard(self, f, aces[min(#aces, floor(rnd() * #aces) + 1)], res) end
+  local legs, missing = self:FairePastPrizes(), {}
+  for _, p in ipairs(legs) do if not f.prizes[p.id] then missing[#missing + 1] = p end end
+  if #missing > 0 then return givePrize(self, f, missing[min(#missing, floor(rnd() * #missing) + 1)], res) end
+  heroicCache(self, class, res)
+  f.tokens = f.tokens + F.ALL_OWNED_TOKENS
+  res.tokens = F.ALL_OWNED_TOKENS
+end
+
+---------------------------------------------------------------- one draw
+local function pushHistory(f, res)
+  local h = f.history
+  h[#h + 1] = res
+  while #h > F.HISTORY do table.remove(h, 1) end
+end
+
+-- One card: the rarity from the odds table, the pity counters, then what it holds, given at once.
+-- Every number comes from rnd (the account's seeded stream), in the same order every time.
+local function drawOne(self, f, rnd, class, mode)
+  local o = TCF.FaireOddsFor(f.pity, mode == "box" and "box" or nil)
+  local r = TCF.FaireRollRarity(o, rnd())
+  local featured = TCF.FaireAdvancePity(f.pity, r, rnd)
+  local res = { r = r, t = time(), cls = class, src = mode }
+  if r == 5 then rollLegendary(self, f, rnd, class, featured, res)
+  elseif r == 4 then rollEpic(self, f, rnd, class, res)
+  elseif r >= 2 then addCard(self, f, pickCard(f, rnd, F.CARDS_BY_RARITY[r]), res)
+  else rollCommon(self, f, rnd, class, res) end
+  f.tokens = f.tokens + F.TOKENS_PER_DRAW
+  local st = f.stats
+  st.draws = st.draws + 1
+  if r == 5 then st.legendaries = st.legendaries + 1 end
+  if res.feat and r == 5 then st.featured = st.featured + 1 end
+  self.db.stats.faireDraws = (tonumber(self.db.stats.faireDraws) or 0) + 1
+  pushHistory(f, res)
+  return res
+end
+
+-- Everything is saved and given before the reveal starts (TCF:PlayFaireReveal, when it exists).
+local function finish(self, out, kind)
+  self:MarkDirty()
+  self:RefreshAll()
+  if self.PlayFaireReveal then
+    pcall(self.PlayFaireReveal, self, out, kind)
+  elseif #out > 0 then
+    self:Print(self:FaireSummary(out), true)
+  end
+  return out
+end
+
+-- n draws from Sayge's deck (10 tickets each) for class's cat. A Spread of Five is FaireDraw(5): exactly
+-- five single draws. Returns the results, or nil and why ("count", "tickets").
+function TCF:FaireDraw(n, class)
+  local f = self:FaireState()
+  n = int(n, 0)
+  if n < 1 or n > F.DEAL_MAX then return nil, "count" end
+  local cost = n * F.TICKETS_PER_DRAW
+  if f.tickets < cost then return nil, "tickets" end
+  class = self:FaireDealFor(class)
+  f.tickets = f.tickets - cost
+  f.stats.spent = f.stats.spent + cost
+  local rnd, out = stream(f), {}
+  self.faireQuiet = n > 1 or nil
+  local ok, err = pcall(function()
+    for i = 1, n do out[i] = drawOne(self, f, rnd, class, "draw") end
+  end)
+  self.faireQuiet = nil
+  if not ok then error(err, 0) end
+  return finish(self, out, n == 1 and "single" or (n <= F.SPREAD and "spread" or "grid"))
+end
+
+-- "Deal everything": as many draws as the tickets cover, up to 100 a click
+function TCF:FaireDealAll(class)
+  local n = min(F.DEAL_MAX, floor(self:FaireState().tickets / F.TICKETS_PER_DRAW))
+  if n < 1 then return nil, "tickets" end
+  return self:FaireDraw(n, class)
+end
+
+-- a Darkmoon Deck Box (the punch card's 6th stamp, the Guild Marks Quartermaster): one draw, Epic or
+-- better, that counts toward pity like any other
+function TCF:FaireAddDeckBox(n)
+  local f = self:FaireState()
+  f.deckBoxes = f.deckBoxes + max(0, int(n, 0))
+  self:MarkDirty()
+end
+function TCF:FaireOpenDeckBox(class)
+  local f = self:FaireState()
+  if f.deckBoxes < 1 then return nil, "none" end
+  f.deckBoxes = f.deckBoxes - 1
+  local res = drawOne(self, f, stream(f), self:FaireDealFor(class), "box")
+  return finish(self, { res }, "single")
+end
+
+---------------------------------------------------------------- Sayge's Reading
+function TCF:FaireReadingReady() return self:FaireState().readingDay ~= today() end
+
+-- Sayge's free card, once a day: three face-down cards, the one picked is yours (a normal draw at
+-- normal odds that counts toward pity). The other two are rolled at the same odds from the same stream
+-- and shown in grey as "Sayge also saw"; they are never staged. Your card is always rolled first, so
+-- which card you pick can't be rerolled by a crash. Returns { yours, also1, also2 }.
+function TCF:FaireReading(class)
+  local f = self:FaireState()
+  if f.readingDay == today() then return nil, "done" end
+  f.readingDay = today()
+  class = self:FaireDealFor(class)
+  local rnd = stream(f)
+  local o = TCF.FaireOddsFor(f.pity)   -- the odds shown before the pick: all three are rolled at these
+  local yours = drawOne(self, f, rnd, class, "reading")
+  local also = {}
+  for i = 1, 2 do
+    local r = TCF.FaireRollRarity(o, rnd())
+    local seen = { r = r, k = "seen", seen = true }
+    if r >= 2 and r <= 4 then seen.card = pickCard(f, rnd, F.CARDS_BY_RARITY[r]).id
+    elseif r == 5 then seen.prize = self:FaireBanner().legendary.id end
+    also[i] = seen
+  end
+  self:MarkDirty(); self:RefreshAll()
+  local out = { yours, also[1], also[2] }
+  if self.PlayFaireReveal then pcall(self.PlayFaireReveal, self, out, "reading")
+  else self:Print("Sayge's Reading: " .. self:FaireResultText(yours) .. ".", true) end
+  return out
+end
+
+---------------------------------------------------------------- Professor Paleo: deck turn-ins
+function TCF:FaireCanTurnIn(key)
+  local f, d = self:FaireState(), F.DECK_BY_KEY[key]
+  return d ~= nil and not f.decks[key] and deckCount(f, d) == #d.cards
+end
+
+-- the first time a deck is complete: a Heroic Cache, 1,000 TapCoins, a title and the deck's Darkmoon
+-- Card cosmetic for every cat. The cards stay in the Album. No combat power.
+function TCF:FaireTurnIn(key, class)
+  if not self:FaireCanTurnIn(key) then return false end
+  local f, d = self:FaireState(), F.DECK_BY_KEY[key]
+  f.decks[key] = time()
+  class = self:FaireDealFor(class)
+  self:AddChests(F.PRIZE_CHEST, 1, class)
+  self:AddCoins(F.TURNIN_COINS)
+  giveCosmetic(self, d.cosmetic, "Professor Paleo")
+  self:EarnTitle(d.title)
+  local all = true
+  for _, x in ipairs(F.DECKS) do if not f.decks[x.key] then all = false end end
+  if all then self:EarnTitle(F.ALL_DECKS_TITLE) end
+  self:Print(string.format("Professor Paleo takes a look at your %s deck: a Heroic Cache, %s TapCoins, the title %s and %s for every cat. Your cards stay in the Album.",
+    d.name, TCF.Commas(F.TURNIN_COINS), d.title, d.card), true)
+  self:PlaySound("legendary")
+  self:MarkDirty(); self:RefreshAll()
+  return true
+end
+
+-- re-deal a turned-in deck: one Spare of each of its 8 cards for a Heroic Cache, 300 TapCoins, 50 tokens
+function TCF:FaireCanRedeal(key)
+  local f, d = self:FaireState(), F.DECK_BY_KEY[key]
+  if not (d and f.decks[key]) then return false end
+  for _, c in ipairs(d.cards) do if (f.spares[c.id] or 0) < 1 then return false end end
+  return true
+end
+function TCF:FaireRedeal(key, class)
+  if not self:FaireCanRedeal(key) then return false end
+  local f, d = self:FaireState(), F.DECK_BY_KEY[key]
+  for _, c in ipairs(d.cards) do
+    f.spares[c.id] = f.spares[c.id] - 1
+    if f.spares[c.id] <= 0 then f.spares[c.id] = nil end
+  end
+  self:AddChests(F.PRIZE_CHEST, 1, self:FaireDealFor(class))
+  self:AddCoins(F.REDEAL_COINS)
+  f.tokens = f.tokens + F.REDEAL_TOKENS
+  self:Print(string.format("Professor Paleo re-deals your %s deck: a Heroic Cache, %d TapCoins and %d Faire Tokens.",
+    d.name, F.REDEAL_COINS, F.REDEAL_TOKENS), true)
+  self:PlaySound("rare")
+  self:MarkDirty(); self:RefreshAll()
+  return true
+end
+
+---------------------------------------------------------------- Lhara's Curios
+-- Lhara takes spares for tokens (n of one card, or every spare when id is nil). Returns tokens paid.
+function TCF:FaireSellSpares(id, n)
+  local f = self:FaireState()
+  local paid = 0
+  for _, c in ipairs(F.CARDS) do
+    if id == nil or c.id == id then
+      local have = f.spares[c.id] or 0
+      local k = (id == nil or n == nil) and have or min(have, int(n, 0))
+      if k > 0 then
+        f.spares[c.id] = have - k > 0 and have - k or nil
+        paid = paid + k * F.SPARE_TOKENS[c.rarity]
+      end
+    end
+  end
+  if paid <= 0 then return 0 end
+  f.tokens = f.tokens + paid
+  self:PlaySound("buy")
+  self:MarkDirty(); self:RefreshAll()
+  return paid
+end
+
+-- what Lhara asks for something: a card you're missing, a past featured prize you missed, a card back
+function TCF:FairePrice(kind, id)
+  local f = self:FaireState()
+  if kind == "card" then
+    local c = F.CARD_BY_ID[id]
+    if not c or (f.album[id] or 0) > 0 then return nil end
+    return F.CARD_PRICE[c.rarity]
+  elseif kind == "prize" then
+    if f.prizes[id] then return nil end
+    local legs, epics = self:FairePastPrizes()
+    for _, p in ipairs(legs) do if p.id == id then return F.PAST_LEGENDARY_PRICE end end
+    for _, p in ipairs(epics) do if p.id == id then return F.PAST_EPIC_PRICE end end
+    return nil
+  elseif kind == "back" then
+    if not F.BACK_BY_KEY[id] or f.backs[id] then return nil end
+    return F.BACK_PRICE
+  end
+end
+
+function TCF:FaireBuy(kind, id)
+  local price = self:FairePrice(kind, id)
+  local f = self:FaireState()
+  if not price or f.tokens < price then return false end
+  f.tokens = f.tokens - price
+  if kind == "card" then
+    local res = {}
+    addCard(self, f, F.CARD_BY_ID[id], res)
+  elseif kind == "prize" then
+    givePrize(self, f, F.PRIZE_BY_ID[id], {})
+  else
+    f.backs[id] = true
+    f.back = id
+  end
+  self:PlaySound("buy")
+  self:MarkDirty(); self:RefreshAll()
+  return true
+end
+
+function TCF:SetFaireBack(key)
+  local f = self:FaireState()
+  if not f.backs[key] then return false end
+  f.back = key
+  return true
+end
+
+---------------------------------------------------------------- words for results
+local function plural(n, one, many) return n == 1 and one or many end
+
+function TCF:FaireResultName(res)
+  if res.k == "card" then local c = F.CARD_BY_ID[res.id]; return c and c.name or "a card"
+  elseif res.k == "prize" then local p = F.PRIZE_BY_ID[res.id]; return p and p.name or "a prize"
+  elseif res.k == "gear" then local it = TCF.GEAR and TCF.GEAR[res.id]; return it and it.name or "a piece of gear"
+  elseif res.k == "fortune" then local fo = F.FORTUNE_BY_KEY[res.id]; return fo and fo.name or "a Fortune"
+  elseif res.k == "chest" then return "Darkmoon Prize Chest"
+  elseif res.k == "coins" then return string.format("%d TapCoins", res.n or 0)
+  elseif res.k == "gold" then return "15 minutes of Trade Gold"
+  elseif res.k == "tickets" then return string.format("%d Prize Tickets", res.n or 0)
+  elseif res.k == "seen" then
+    if res.card and F.CARD_BY_ID[res.card] then return F.CARD_BY_ID[res.card].name end
+    if res.prize and F.PRIZE_BY_ID[res.prize] then return F.PRIZE_BY_ID[res.prize].name end
+    return "a Faire Prize"
+  end
+  return "a prize"
+end
+
+-- one result in a few words: "Six of Beasts (Gilded)", "Darkmoon Tiger (you have it: 150 Faire Tokens)"
+function TCF:FaireResultText(res)
+  local name = self:FaireResultName(res)
+  local hex = TCF.RARITY[res.r] and TCF.RARITY[res.r].hex or "ffffffff"
+  local s = "|c" .. hex .. name .. "|r"
+  local it = res.k == "gear" and TCF.GEAR and TCF.GEAR[res.id]
+  if it and TCF.GearLink then s = TCF.GearLink(it) .. (res.tag == "new" and " (new)" or "") end
+  if res.k == "card" then
+    if res.tag == "new" then s = s .. " (new" .. (res.coins and string.format(", +%d TapCoins", res.coins) or "") .. ")"
+    elseif res.tag == "gilded" then s = s .. " (Gilded)"
+    else s = s .. " (Spare)" end
+  elseif res.k == "prize" and res.tag == "owned" then
+    s = s .. string.format(" (you have it: %d Faire Tokens)", res.tokens or 0)
+  elseif res.k == "chest" then
+    s = s .. " (a Heroic Cache" .. (res.tokens and string.format(" and %d Faire Tokens", res.tokens) or "") .. ")"
+  elseif res.k == "gold" then
+    s = s .. " (" .. (TCF.GoldStr and TCF.GoldStr(res.n or 0) or TCF.Commas(res.n or 0)) .. ")"
+  elseif res.k == "fortune" then
+    local fo = F.FORTUNE_BY_KEY[res.id]
+    s = s .. string.format(" (%s, %d h banked)", fo and fo.effect or "", floor((res.n or 0) / 3600 + 0.5))
+  end
+  return s
+end
+
+-- "100 cards: 6 new, 3 Gilded, 1 Legendary (Ace of Portals), 1,120 TapCoins, 9 pieces of gear"
+function TCF:FaireSummary(list)
+  local new, gilded, coins, gear, tokens = 0, 0, 0, 0, 0
+  local legs = {}
+  for _, res in ipairs(list) do
+    if res.k == "card" or res.k == "prize" then
+      if res.tag == "new" then new = new + 1 elseif res.tag == "gilded" then gilded = gilded + 1 end
+    end
+    coins = coins + (res.coins or 0) + (res.k == "coins" and res.n or 0)
+    tokens = tokens + (res.tokens or 0)
+    if res.k == "gear" then gear = gear + 1 end
+    if res.r == 5 then legs[#legs + 1] = self:FaireResultName(res) end
+  end
+  local bits = { string.format("%d new", new), string.format("%d Gilded", gilded) }
+  if #legs > 0 then bits[#bits + 1] = string.format("%d %s (%s)", #legs, plural(#legs, "Legendary", "Legendaries"), table.concat(legs, ", ")) end
+  if coins > 0 then bits[#bits + 1] = TCF.Commas(coins) .. " TapCoins" end
+  if gear > 0 then bits[#bits + 1] = string.format("%d %s of gear", gear, plural(gear, "piece", "pieces")) end
+  if tokens > 0 then bits[#bits + 1] = TCF.Commas(tokens) .. " extra Faire Tokens" end
+  if #list == 1 then return "Sayge's deck: " .. self:FaireResultText(list[1]) .. "." end
+  return string.format("%d cards: %s.", #list, table.concat(bits, ", "))
+end
+
+---------------------------------------------------------------- test boosts and the daily reset
+if TCF.RegisterTestBoost then
+  local R = TCF.RegisterTestBoost
+  local function all(fn) return function(self)
+    local f = self:FaireState()
+    for _, c in ipairs(F.CARDS) do fn(f, c) end
+    for _, d in ipairs(F.DECKS) do checkGilded(self, f, d) end
+  end end
+  R("Faire", "faire100", "+100 Prize Tickets", function(self) self:FaireState().tickets = self:FaireState().tickets + 100 end, { all = true })
+  R("Faire", "faire1000", "+1,000 Prize Tickets", function(self) self:FaireState().tickets = self:FaireState().tickets + 1000 end, { all = true })
+  R("Faire", "fairetokens", "+500 Faire Tokens", function(self) self:FaireState().tokens = self:FaireState().tokens + 500 end, { all = true })
+  R("Faire", "fairebox", "Give a Deck Box", function(self) self:FaireAddDeckBox(1) end, { all = true })
+  R("Faire", "fairelegpity", "Legendary pity to 85", function(self) self:FaireState().pity.l = 85 end, { all = true })
+  R("Faire", "faireepicpity", "Epic pity to 29", function(self) self:FaireState().pity.e = 29 end, { all = true })
+  R("Faire", "fairefeat", "Featured guarantee", function(self) self:FaireState().pity.guar = true end)
+  R("Faire", "fairecards", "Every card", all(function(f, c) f.album[c.id] = max(1, f.album[c.id] or 0) end), { all = true })
+  R("Faire", "faireshort", "One card short in each deck", function(self)
+    local f = self:FaireState()
+    for _, d in ipairs(F.DECKS) do
+      for i, c in ipairs(d.cards) do
+        if i == 1 then f.album[c.id] = nil else f.album[c.id] = max(1, f.album[c.id] or 0) end
+      end
+    end
+  end, { all = true })
+  R("Faire", "fairegilded", "All Gilded", all(function(f, c) f.album[c.id] = 2 end), { all = true })
+  R("Faire", "fairespares", "+3 spares of everything", all(function(f, c) f.album[c.id] = 2; f.spares[c.id] = (f.spares[c.id] or 0) + 3 end))
+  R("Faire", "fairebanner", "Next fortnight banner", function(self)
+    local f = self:FaireState()
+    f.shift = (f.shift or 0) + 1
+  end)
+end
+if TCF.RegisterTestDayReset then
+  TCF.RegisterTestDayReset("faire", function(self)
+    local f = self:FaireState()
+    f.jar.day, f.jar.n = "", 0
+    f.readingDay = ""
+  end)
+end
