@@ -81,7 +81,7 @@ function TCF.UI.MonumentHeader(page, win, anchor)
     for _, l in ipairs(TCF.MONUMENT_LOOKS) do
       if l.tier > 0 then tt:AddLine(string.format("Tier %d: %s", l.tier, l.name), l.color[1], l.color[2], l.color[3]) end
     end
-    tt:AddLine("Your friends see your statue when they click your cat in a party.", 0.8, 0.8, 0.8, true)
+    tt:AddLine("Party friends see your statue's look and tier in your cat's profile.", 0.8, 0.8, 0.8, true)
   end)
 
   local X = 166
@@ -147,8 +147,8 @@ function TCF.UI.MonumentHeader(page, win, anchor)
   local exIcon = f:CreateTexture(nil, "ARTWORK"); exIcon:SetSize(38, 38); exIcon:SetPoint("TOPLEFT", 20, -240)
   exIcon:SetTexture(TCF.Icon(EXCHANGE_ICON, "INV_Misc_Coin_02"))
   local exTitle = Text(f, "GameFontNormal", "The Goldsmith's Exchange", "LEFT"); exTitle:SetPoint("TOPLEFT", 68, -240)
-  local exAbout = Text(f, "GameFontHighlightSmall", string.format("A goblin goldsmith buys Trade Gold for TapCoins: up to %d TapCoins a week " ..
-    "for your whole account. A coin costs about 2 minutes of this cat's gathering income, and 1%% more for each coin bought that week.",
+  local exAbout = Text(f, "GameFontHighlightSmall", string.format("Trade your Trade Gold to a goblin goldsmith for TapCoins: up to %d TapCoins a week " ..
+    "for your whole account. A coin costs about 2 minutes of this cat's best gathering income, and 1%% more for each coin bought that week.",
     TCF.EXCHANGE_WEEKLY), "LEFT")
   exAbout:SetPoint("TOPLEFT", 68, -258); exAbout:SetWidth(452)
   local exStatus = Text(f, "GameFontHighlight", nil, "LEFT"); exStatus:SetPoint("TOPLEFT", 68, -296); exStatus:SetWidth(452)
@@ -165,16 +165,16 @@ function TCF.UI.MonumentHeader(page, win, anchor)
       end
       local n = bdef[2] == "max" and TCF:ExchangeMaxBuy() or min(bdef[2], TCF:ExchangeLeft())
       if n <= 0 then
-        tt:AddLine(TCF:ExchangeLeft() <= 0 and "No more TapCoins this week. New ones on Tuesday." or
+        tt:AddLine(TCF:ExchangeLeft() <= 0 and "No more TapCoins this week. New ones after the weekly reset." or
           "This cat doesn't have enough Trade Gold for that.", 1, 1, 1, true)
       else
         tt:AddLine(string.format("%s TapCoins for %s Trade Gold.", TCF.Commas(n), TCF.GoldStr(TCF:ExchangeCost(n))), 1, 1, 1, true)
       end
-      tt:AddLine("The price is set by the cat you are playing: a cat that earns more pays more, so every cat pays about the same time's work.", 0.7, 0.7, 0.7, true)
+      tt:AddLine("The price is set by the cat you are playing: a cat that earns more pays more, so every cat pays about the same time's work. Selling a business doesn't make coins cheaper.", 0.7, 0.7, 0.7, true)
     end)
     buyBtns[i] = b
   end
-  local exNote = Text(f, "GameFontDisableSmall", "The weekly limit is for your whole account, so playing another cat doesn't sell you more. New coins every Tuesday.", "LEFT")
+  local exNote = Text(f, "GameFontDisableSmall", "The weekly limit is for your whole account, so playing another cat doesn't sell you more. New coins after each weekly reset.", "LEFT")
   exNote:SetPoint("TOPLEFT", 68, -350); exNote:SetWidth(452)
 
   ------------------------------------------------ refresh
@@ -224,7 +224,7 @@ function TCF.UI.MonumentHeader(page, win, anchor)
     if not open then
       exStatus:SetText(string.format("|cffaaaaaaOpens when the Monument reaches tier %d.|r", TCF.EXCHANGE_MIN_TIER))
     elseif left <= 0 then
-      exStatus:SetText(string.format("This week: %d of %d TapCoins bought. New coins on Tuesday.", ex.bought, TCF.EXCHANGE_WEEKLY))
+      exStatus:SetText(string.format("This week: %d of %d TapCoins bought. New coins after the weekly reset.", ex.bought, TCF.EXCHANGE_WEEKLY))
     else
       exStatus:SetText(string.format("This week: %d of %d bought. Next coin: %s", ex.bought, TCF.EXCHANGE_WEEKLY, TCF.GoldStr(TCF:ExchangeCost(1))))
     end

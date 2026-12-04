@@ -1341,6 +1341,7 @@ function TCF:PrestigeTrade()
   local s = S(self)
   local gain = self:RenownOnReset()
   if gain < 5 then return false end
+  if self.ExchangeRemember then self:ExchangeRemember() end   -- (1.7.17) a sale never makes TapCoins cheaper (Monument.lua)
   if self.AddRenownPoints then self:DepthState(); self:AddRenownPoints(gain) end   -- (1.7.0) Renown shop (ProfDepth.lua)
   s.renown = s.renown + gain
   s.renownEver = max(s.renownEver, s.renown)

@@ -12,9 +12,15 @@
 --   * Titles at tiers 10, 20 and 30: Tycoon, Trade Prince, Magnate.
 -- The Goldsmith's Exchange (opens at Monument tier 1): the goblin goldsmith buys Trade Gold for
 -- TapCoins, at most EXCHANGE_WEEKLY coins a week for the whole account (not per cat, so alts can't
--- farm it). A coin costs EXCHANGE_SECONDS of the cat's gathering income (with its Renown), at least
--- EXCHANGE_FLOOR, and 1% more for each coin bought that week. Weeks start on Tuesday by the realm's
--- clock, like the weekly quest.
+-- farm it). A coin costs EXCHANGE_SECONDS of the cat's gathering income (with its Renown and the
+-- Monument, as TCF:EarnGold pays it), and 1% more for each coin bought that week. Selling a business
+-- never makes coins cheaper: the price never drops below the best income the cat ever had (kept in
+-- db.monument.best, written before a sale too), nor below EXCHANGE_LIFE of all the Trade Gold the cat
+-- ever earned (for cats whose gold comes from Herbalism, Fishing, Cooking or stock), nor EXCHANGE_FLOOR.
+-- Weeks follow the realm's weekly reset (C_DateAndTime.GetSecondsUntilWeeklyReset, on the realm's
+-- clock; without it, Tuesday 15:00 UTC), never the computer's time zone. The week start is a number
+-- and a new week only counts when it starts at least half a week after the stored one, so the cap
+-- can't be reset again by DST, a time zone change or a clock moved back and forward.
 -- Leaderboard (Leaderboard.lua LeaderboardOwnExtra): TCF:TycoonStats() gives the Monument tier, the
 -- best Renown, Masterworks crafted, the best guild rank and the profession sets finished.
 --
@@ -28,7 +34,9 @@
 --                                  -> ok, why not (nil when it worked), tiers gained, TapCoins paid
 --   TCF.MonumentLook(tier)         the statue look row { tier, key, name, icon, art, color }
 --   TCF.MonumentNextLook(tier) / TCF.MonumentNextTitle(tier)
---   TCF:ExchangeState()            { week, bought } for this week (resets itself)
+--   TCF:ExchangeState()            { week (start, server seconds), bought } for this week (resets itself)
+--   TCF.ExchangeWeekKey()          when the current week started (server seconds)
+--   TCF:ExchangeRemember()         keep the current cat's income as its best (PrestigeTrade calls it)
 --   TCF:ExchangeLeft()             coins still for sale this week
 --   TCF:ExchangeBase()             price of a coin before this week's rise, for the current cat
 --   TCF:ExchangeCost(n)            Trade Gold for the next n coins
@@ -46,6 +54,8 @@ TCF.EXCHANGE_WEEKLY = 300                 -- TapCoins a week, whole account
 TCF.EXCHANGE_SECONDS = 120                -- a coin costs 2 minutes of the cat's gathering income
 TCF.EXCHANGE_RISE = 0.01                  -- 1% more for each coin bought this week
 TCF.EXCHANGE_FLOOR = 1e6                  -- and never less than this
+TCF.EXCHANGE_LIFE = 1e-5                  -- nor less than this share of the cat's lifetime Trade Gold
+TCF.EXCHANGE_FALLBACK_RESET = 5 * 86400 + 15 * 3600   -- no realm reset known: Tuesday 15:00 UTC (1970-01-06 was a Tuesday)
 TCF.EXCHANGE_MIN_TIER = 1                 -- the goldsmith deals with Monument builders
 
 local ART = "Interface\\AddOns\\TapCatForever\\Art\\v\\"
@@ -81,9 +91,10 @@ local function mon(self)
   m.poured = max(0, num(m.poured))
   m.paid = max(0, floor(num(m.paid)))
   if type(m.byClass) ~= "table" then m.byClass = {} end
-  if type(m.ex) ~= "table" then m.ex = { week = "", bought = 0 } end
+  if type(m.ex) ~= "table" then m.ex = { week = 0, bought = 0 } end
   m.ex.bought = max(0, floor(num(m.ex.bought)))
-  if type(m.ex.week) ~= "string" then m.ex.week = "" end
+  m.ex.week = max(0, num(m.ex.week))
+  if type(m.best) ~= "table" then m.best = {} end
   m.exTotal = max(0, floor(num(m.exTotal)))
   return m
 end
@@ -196,32 +207,53 @@ function TCF:MonumentPour(amount)
 end
 
 ---------------------------------------------------------------- the Goldsmith's Exchange
--- "20261201": the Tuesday this week began on (the realm's clock, like the professions)
+local WEEK = 7 * 86400
+-- when this week started, in server seconds: the realm's weekly reset. Plain arithmetic on the
+-- server's clock, never date() (that is the computer's time zone, which DST and the player can move).
 local function weekKey()
-  local t = TCF.ProfNow and TCF.ProfNow() or time()
-  local wday = tonumber(date("%w", t)) or 0   -- 0 = Sunday
-  local sinceTue = (wday - 2) % 7
-  return date("%Y%m%d", t - sinceTue * 86400)
+  local now = TCF.ProfNow and TCF.ProfNow() or time()
+  if C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset then
+    local ok, left = pcall(C_DateAndTime.GetSecondsUntilWeeklyReset)
+    if ok and type(left) == "number" and not (TCF.IsSecret and TCF.IsSecret(left)) and left == left and left >= 0 and left <= WEEK + 3600 then
+      return floor((now + left - WEEK) / 60 + 0.5) * 60   -- (to the minute: the two clocks are read a moment apart)
+    end
+  end
+  local r = TCF.EXCHANGE_FALLBACK_RESET
+  return floor((now - r) / WEEK) * WEEK + r
 end
 TCF.ExchangeWeekKey = weekKey
 
 function TCF:ExchangeState()
   local m = mon(self)
   local wk = weekKey()
-  if m.ex.week ~= wk then m.ex.week, m.ex.bought = wk, 0 end
+  -- only forward, and only a real new week: a start that moved by a few hours is the same week
+  if wk >= m.ex.week + WEEK / 2 then m.ex.week, m.ex.bought = wk, 0 end
   return m.ex
 end
 function TCF:ExchangeOpen() return self:MonumentTier() >= TCF.EXCHANGE_MIN_TIER end
 function TCF:ExchangeLeft() return max(0, TCF.EXCHANGE_WEEKLY - self:ExchangeState().bought) end
 
--- what this cat's spots earn in a second, with its Renown
+-- what this cat's spots earn in a second, with its Renown and the Monument (as TCF:EarnGold pays it)
 function TCF:ExchangeIncome()
   local s = self:ProfState()
   local ok, inc = pcall(self.GatherIncome, self)
   inc = ok and num(inc) or 0
-  return max(0, inc * (1 + 0.02 * num(s.renown)))
+  return max(0, inc * (1 + 0.02 * num(s.renown)) * self:MonumentMult())
 end
-function TCF:ExchangeBase() return max(TCF.EXCHANGE_FLOOR, TCF.EXCHANGE_SECONDS * self:ExchangeIncome()) end
+-- the best income this cat ever had: a sale resets its spots, never this
+function TCF:ExchangeRemember()
+  local m = mon(self)
+  local cl = self.tradeClass or self.db.class or "?"
+  local inc = self:ExchangeIncome()
+  local best = max(0, num(m.best[cl]))
+  if inc > best then m.best[cl] = inc; best = inc end
+  return inc, best
+end
+function TCF:ExchangeBase()
+  local _, best = self:ExchangeRemember()
+  local life = max(0, num(self:ProfState().lifetime))
+  return max(TCF.EXCHANGE_FLOOR, TCF.EXCHANGE_SECONDS * best, TCF.EXCHANGE_LIFE * life)
+end
 -- the next n coins this week, each 1% dearer than the one before
 function TCF:ExchangeCost(n)
   n = max(0, floor(num(n)))
@@ -248,7 +280,7 @@ function TCF:ExchangeBuy(n)
     return false, string.format("The goldsmith only deals with Monument builders. Raise the Monument to tier %d first.", TCF.EXCHANGE_MIN_TIER)
   end
   local left = self:ExchangeLeft()
-  if left <= 0 then return false, "The goldsmith has sold all the TapCoins he will this week. More on Tuesday." end
+  if left <= 0 then return false, "The goldsmith has sold all the TapCoins he will this week. More after the weekly reset." end
   if n == "max" then n = self:ExchangeMaxBuy() else n = min(left, max(0, floor(num(n)))) end
   if n <= 0 then return false, "This cat doesn't have enough Trade Gold for a TapCoin yet." end
   local cost = self:ExchangeCost(n)

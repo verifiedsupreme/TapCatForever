@@ -77,11 +77,16 @@ def check(seed, load_addon):
 
       -- the Goldsmith's Exchange
       s = T:ProfState()
-      ck(T:ExchangeBase() == T.EXCHANGE_FLOOR, "a cat with no spots pays the floor price")
+      -- a brand new cat (no spots, no Trade Gold ever) pays the floor price
+      ck(T:WithTradeClass("PRIEST", function(self) return self:ExchangeBase() end) == T.EXCHANGE_FLOOR, "a new cat pays the floor price")
+      -- a cat that just sold its business still pays for all it ever earned (1e15 lifetime)
+      ck(near(T:ExchangeBase(), math.max(T.EXCHANGE_FLOOR, T.EXCHANGE_LIFE * s.lifetime)) and T:ExchangeBase() > T.EXCHANGE_FLOOR,
+        "a sold cat pays at least its share of lifetime Trade Gold: " .. T:ExchangeBase())
       local fam = T:MainProf()
       s.ops[fam][3].n = 50
-      local inc = T:GatherIncome() * (1 + 0.02 * s.renown)
-      ck(inc > 0 and near(T:ExchangeBase(), math.max(T.EXCHANGE_FLOOR, 120 * inc)), "a coin costs 2 minutes of income")
+      s.lifetime = 0   -- (just the income now)
+      local inc = T:GatherIncome() * (1 + 0.02 * s.renown) * T:MonumentMult()
+      ck(inc > 0 and near(T:ExchangeBase(), math.max(T.EXCHANGE_FLOOR, 120 * inc)), "a coin costs 2 minutes of income, with Renown and the Monument")
       local base = T:ExchangeBase()
       ck(near(T:ExchangeCost(1), base) and near(T:ExchangeCost(2), base * 2.01), "each coin 1% dearer")
       s.gold = T:ExchangeCost(10) * 1.0000001
@@ -99,12 +104,60 @@ def check(seed, load_addon):
       local ws = T:ProfState()
       ws.gold = 1e300
       ck(T:ExchangeBuy(5) == false and T.db.coins == coins0 + 300, "an alt can't buy more this week")
-      -- a new week
-      T:MonumentState().ex.week = "19990101"
-      ck(T:ExchangeLeft() == 300 and T:ExchangeBuy(5) and T.db.coins == coins0 + 305, "a new week: 300 more")
-      ck(T.ExchangeWeekKey():match("^%d%d%d%d%d%d%d%d$"), "week key")
-      -- the Casino never pays TapCoins from this: only AddCoins here
+      -- a new week (the fallback reset: Tuesday 15:00 UTC, by the realm's clock)
+      local oldServerTime = GetServerTime
+      _srv = time()
+      GetServerTime = function() return _srv end
+      local wk = T.ExchangeWeekKey()
+      local srv0 = _srv
+      ck(wk <= _srv and _srv - wk < 7 * 86400 and (wk - 15 * 3600) % 86400 == 0 and math.floor(wk / 86400 + 4) % 7 == 2,
+        "the week starts on Tuesday 15:00 UTC: " .. wk)
+      _srv = wk + 7 * 86400 - 1
+      ck(T.ExchangeWeekKey() == wk and T:ExchangeLeft() == 0, "the same week until the last second")
+      _srv = wk + 7 * 86400
+      ck(T.ExchangeWeekKey() == wk + 7 * 86400 and T:ExchangeLeft() == 300 and T:ExchangeBuy(5) and T.db.coins == coins0 + 305, "a new week at the reset: 300 more")
+      -- the clock going back (or a different week start) never gives another 300
+      _srv = wk + 3 * 86400
+      ck(T:ExchangeLeft() == 295, "the clock moved back: the same week, no new coins")
+      _srv = wk + 7 * 86400 + 3600
+      ck(T:ExchangeLeft() == 295, "and forward again: still the same week")
+      -- the realm's own weekly reset, read a moment apart and a few hours off the fallback
+      local nextReset = wk + 7 * 86400 + 4 * 3600   -- a realm that resets 4 hours later
+      C_DateAndTime = { GetSecondsUntilWeeklyReset = function() return nextReset - _srv + 1 end }
+      ck(T.ExchangeWeekKey() == nextReset - 7 * 86400 and T:ExchangeLeft() == 295, "a week start a few hours away is the same week")
+      _srv = nextReset + 2
+      C_DateAndTime.GetSecondsUntilWeeklyReset = function() return nextReset + 7 * 86400 - _srv end
+      ck(T.ExchangeWeekKey() == nextReset and T:ExchangeLeft() == 295, "a reset only hours after the stored week start gives nothing")
+      nextReset = nextReset + 7 * 86400
+      _srv = nextReset + 2
+      C_DateAndTime.GetSecondsUntilWeeklyReset = function() return nextReset + 7 * 86400 - _srv end
+      ck(T.ExchangeWeekKey() == nextReset and T:ExchangeLeft() == 300, "the realm's next reset starts a new week")
+      T:ExchangeBuy(5)
+      for i = 1, 20 do
+        _srv = _srv + 3600
+        ck(T:ExchangeLeft() == 295, "the same week, hour after hour: " .. i)
+      end
+      C_DateAndTime = nil
+      ck(T:ExchangeLeft() == 295, "the realm clock gone again: still no reset")
+      _srv = srv0
+      ck(T:ExchangeLeft() == 295, "a clock moved a week back: no reset")
+      GetServerTime = oldServerTime
+      -- an older save (a text week) is a number now
+      T.db.monument.ex = { week = "20261201", bought = 7 }
+      ck(type(T:MonumentState().ex.week) == "number", "a text week from a test build is repaired")
       T:SetClass("MAGE")
+
+      -- selling a business never makes coins cheaper
+      s = T:ProfState()
+      for _, f in pairs(s.ops) do for i = 1, #f do f[i].n = 300 end end
+      s.lifetime = 1e8 * (s.renown + 10) ^ 2   -- (enough for a sale, small next to the income)
+      local before = T:ExchangeBase()
+      ck(near(before, 120 * T:ExchangeIncome()) and before > T.EXCHANGE_FLOOR * 10 and before > T.EXCHANGE_LIFE * s.lifetime * 10,
+        "a cat with many spots pays for its income: " .. before)
+      ck(T:PrestigeTrade(), "the business sells")
+      s = T:ProfState()
+      ck(T:GatherIncome() == 0 and near(T:ExchangeBase(), before), "after a sale the price stays: " .. T:ExchangeBase() .. " vs " .. before)
+      ck(T:WithTradeClass("PRIEST", function(self) return self:ExchangeBase() end) == T.EXCHANGE_FLOOR, "another cat's best income is its own")
 
       -- the last tier
       m.tier = T.MONUMENT_MAX_TIER
@@ -155,7 +208,7 @@ def check(seed, load_addon):
     _board(seed, load_addon)
     _window(seed, load_addon)
     print("monument section (account-wide tiers, +1% Trade Gold per tier for every cat, TapCoins once per tier, looks and titles, "
-          "kept through a sale; goldsmith's exchange at 2 minutes of income, +1% a coin, 300 a week per account; Tycoon "
+          "kept through a sale; goldsmith's exchange at 2 minutes of the best income (never cheaper after a sale), +1% a coin, 300 a week per account by the realm's weekly reset; Tycoon "
           "leaderboard field and board; party tier; Professions panel): all checks passed")
 
 
