@@ -88,24 +88,30 @@ TCF.UI.Builders.shop = function(page, win)
   local views, navBtns = {}, {}
   win.shopView = win.shopView or "featured"
   local NAV = {
-    { key = "featured", label = "Featured" },
-    { key = "skins", label = "Cat Skins" },
-    { key = "chests", label = "Chests" },
-    { key = "companions", label = "Companions" },
+    { key = "featured", label = "Featured", w = 84 },
+    { key = "skins", label = "Cat Skins", w = 84 },
+    { key = "chests", label = "Chests", w = 72 },
+    { key = "companions", label = "Companions", w = 96 },
+    { key = "dyes", label = "Dyes", w = 56 },   -- (1.7.17) opens the Dye Vat window (UI_Dyes.lua)
   }
+  -- (1.7.17) the row ends at x 422, clear of the balance on the right (a 999,999 balance starts near x 450)
   local refresh  -- below
+  local navX = 14
   for k, n in ipairs(NAV) do
-    local b = Button(page, n.label, 104, 24, function()
+    local w = n.w or 96
+    local b = Button(page, n.label, w, 24, function()
       if n.key == "companions" then
         if TCF.ToggleCompanions then TCF:ToggleCompanions() end
+      elseif n.key == "dyes" then
+        if TCF.ToggleDyeVat then TCF:ToggleDyeVat() end
       else
         win:SetShopView(n.key)
       end
       TCF:PlaySound("click")
     end)
-    b:SetPoint("TOPLEFT", 14 + (k - 1) * 108, -12)
+    b:SetPoint("TOPLEFT", navX, -12); navX = navX + w + 4
     b.under = Fill(b, GOLD[1], GOLD[2], GOLD[3], 0.9, "OVERLAY", 0)
-    b.under:SetSize(96, 2); b.under:SetPoint("BOTTOM", 0, -3); b.under:Hide()
+    b.under:SetSize(w - 8, 2); b.under:SetPoint("BOTTOM", 0, -3); b.under:Hide()
     b.key = n.key
     navBtns[k] = b
   end
@@ -126,6 +132,10 @@ TCF.UI.Builders.shop = function(page, win)
     for _, c in ipairs(TCF.COMPANIONS or {}) do if TCF:CompanionOwned(c.key) then owned = owned + 1 end end
     tt:AddLine("Companions", 1, 0.82, 0)
     tt:AddLine(string.format("Companion cats walk beside your cat. %d of %d owned.", owned, total), 1, 1, 1, true)
+  end)
+  Tip(navBtns[5], function(tt)
+    tt:AddLine("Dye Vats", 1, 0.82, 0)
+    tt:AddLine("Buy a Dye Vat to colour your cat's hats, capes, weapons and more with dyes you brew in Herbalism. Opens the Dye Vat.", 1, 1, 1, true)
   end)
   local balance = Text(page, "GameFontNormalLarge", nil, "RIGHT")
   balance:SetPoint("TOPRIGHT", -16, -16); balance:SetWidth(100)

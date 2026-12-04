@@ -49,6 +49,8 @@ function TCF:MatSource(key)
   end
   -- potions and flasks are brewed from herbs (Alchemy.lua), not grown
   if TCF.POTION_BY_KEY and TCF.POTION_BY_KEY[key] then return "Brewed from herbs (Herbalism crafting)", "Brewed" end
+  -- (1.7.17) dyes are brewed too (Dyes.lua)
+  if TCF.DYE_BY_KEY and TCF.DYE_BY_KEY[key] then return "Brewed in Herbalism crafting (a dye)", "Brewed" end
   if m.prof == "herbalism" then return "Grown in the Garden (Herbalism)", "Garden" end
   if key == "pinchy" then return "Fishing: a rare catch at any spot", "Rare catch, Fishing" end
   if m.prof == "fishing" then return "Caught while Fishing", "Fishing" end

@@ -72,6 +72,7 @@ GuildMarks.lua
 ProfSets.lua
 Bag.lua
 Monument.lua
+Dyes.lua
 Companions.lua
 HallOfRenown.lua
 HallOfRenownArt.lua
@@ -86,6 +87,7 @@ BossEffects.lua
 UI.lua
 ChestReel.lua
 UI_Shop.lua
+UI_Dyes.lua
 TreasureBag.lua
 CarePackage.lua
 ItemSets.lua

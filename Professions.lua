@@ -1532,6 +1532,7 @@ function TCF:RecipeItem(r)
   if r.gear then return TCF.GEAR and TCF.GEAR[r.gear] end
   if r.potion then return TCF.POTION_BY_KEY and TCF.POTION_BY_KEY[r.potion] end
   if r.supply then return TCF.SUPPLY_BY_KEY and TCF.SUPPLY_BY_KEY[r.supply] end   -- (1.7.17) Satchel.lua
+  if r.dye then return self.DyeRecipeItem and self:DyeRecipeItem(r) or nil end   -- (1.7.17) Dyes.lua
   return TCF.ITEMS[r.item]
 end
 
@@ -1565,6 +1566,11 @@ function TCF:CraftBlocked(r)
   if r.skill and r.prof and self:ProfSkill(r.prof) < r.skill then
     local p = TCF.PROF_BY_KEY[r.prof]
     return string.format("Needs %s %d.", p and p.name or r.prof, r.skill)
+  end
+  -- (1.7.17) dyes: the Prismatic Vat, Trade Gold (Dyes.lua)
+  if r.dye and self.DyeBlocked then
+    local why = self:DyeBlocked(r)
+    if why then return why end
   end
   -- (1.7.0) the long-chase recipes need a specialization and a guild rank (ProfDepth.lua, ProfSets.lua)
   if r.spec and self.Spec then
@@ -1600,6 +1606,7 @@ function TCF:CraftCount(r)
   for m, need in pairs(r.mats) do n = min(n, floor((s.mats[m] or 0) / need)) end
   local it = self.RecipeItem and self:RecipeItem(r)
   if not r.gear and it and (it.slot == "skin" or it.source) then n = min(n, 1) end   -- a cosmetic is made once
+  if r.gold and r.gold > 0 then n = min(n, floor((tonumber(s.gold) or 0) / r.gold)) end   -- (1.7.17) dyes with a Trade Gold cost
   return min(n, TCF.CRAFT_ALL_MAX)
 end
 function TCF:CraftAll(r)
@@ -1623,9 +1630,16 @@ function TCF:CraftAll(r)
     local it = self:RecipeItem(r)
     local name = it and it.name or "items"
     local gained = r.prof and (self:ProfSkill(r.prof) - skill0) or 0
-    local where = r.gear and "your Gear bag" or (r.potion and "your potions" or (r.supply and "your Profession Bag" or "your collection"))
-    self:Print(string.format("Crafted %d x %s (in %s)%s.", made * (r.n or 1), name, where,
-      gained > 0 and string.format(", skill +%d", gained) or ""), true)
+    local skillUp = gained > 0 and string.format(", skill +%d", gained) or ""
+    local dye = r.dye and TCF.DYE_BY_KEY and TCF.DYE_BY_KEY[r.dye]
+    if dye then
+      -- (1.7.17) one brew makes a batch of dyes (Dyes.lua): count the dyes, they sit in the bag's Herbs tab
+      self:Print(string.format("Brewed %d %s (%d %s, in your bag's Herbs tab)%s.", made * (dye.makes or 1), dye.name,
+        made, made == 1 and "brew" or "brews", skillUp), true)
+    else
+      local where = r.gear and "your Gear bag" or (r.potion and "your potions" or (r.supply and "your Profession Bag" or "your collection"))
+      self:Print(string.format("Crafted %d x %s (in %s)%s.", made * (r.n or 1), name, where, skillUp), true)
+    end
     self:MarkDirty(); self:RefreshAll()
   end
   return made
@@ -1651,6 +1665,8 @@ function TCF:Craft(r)
     self:Print(string.format("Brewed %s (you have %d). Drink it from Crafting.", it and it.name or "a potion", s.mats[r.potion]))
   elseif r.supply then
     if self.SupplyCrafted then self:SupplyCrafted(r, s) end   -- (1.7.17) a satchel supply (Satchel.lua)
+  elseif r.dye then
+    self:DyeBrewed(r, s)   -- (1.7.17) a batch of dyes (Dyes.lua)
   elseif r.gear then
     local it = self:RecipeItem(r)
     -- (1.7.0) sometimes a Masterwork version (ProfDepth.lua)

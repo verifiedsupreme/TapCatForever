@@ -277,15 +277,15 @@ local function tipOf(owner)
   return table.concat(lines, "\n")
 end
 local tip
--- the later spots say their material has no recipe yet; the early ones don't
-check(T.MatUsedInRecipe("linen") and not T.MatUsedInRecipe("wartorn"), "linen is used in recipes, Wartorn Cloth Scrap not yet")
+-- a spot whose material has no recipe says so; (1.7.17) Wartorn Cloth Scrap brews Plague Grey dye now
+check(T.MatUsedInRecipe("linen") and T.MatUsedInRecipe("wartorn"), "linen and Wartorn Cloth Scrap are used in recipes")
 T.window.profView = "main"; T.window.spotScroll = 3; T.window:Refresh()
 local row9
 for _, f in ipairs(_frames) do if f.spot == 9 and f.box then row9 = f end end
 check(row9, "a row shows spot 9 after scrolling")
 if row9 then
   tip = tipOf(row9.box)
-  check(tip:find("not used in any recipe yet", 1, true), "spot 9 tooltip: " .. tip)
+  check(not tip:find("not used in any recipe yet", 1, true), "spot 9 tooltip: " .. tip)
 end
 ps.ops[fam][1].n = math.max(1, ps.ops[fam][1].n)
 T.window.spotScroll = 0; T.window:Refresh()

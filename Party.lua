@@ -8,6 +8,7 @@
 --   U1;...same fields...                                                    update or answer
 -- Slot codes: h head, c chest, m main, o off, b back, a acc, e effect, n neck, w belt, r ring.
 -- An id is a cosmetic id (TCF.ITEMS) or #<item id> for real gear (TCF.GEAR).
+-- (1.7.17) y=<dyes> after the slots with the room the stats leave: the Dye Vat colours (Dyes.lua TCF:DyePartyCode).
 -- (1.6.1) After the slots, the player's stats as more code=value entries, then the session tag:
 --   t=<total taps> u=<achievements> d=<zones cleared> l=<1 on the leaderboard, 0 not> v=<version, 1_6_1>
 -- They feed the party profile window and the leaderboard (Leaderboard.lua TCF.LeaderboardFromParty;
@@ -287,7 +288,6 @@ function TCF:PartyPayloadParts(class)
       if len + #entry + 1 <= MAX_MSG then parts[#parts + 1] = entry; len = len + #entry + 1 end
     end
   end
-  local lookPart = head .. ";" .. table.concat(parts, ",")
   -- the stats in their usual order (t, u, d, l, v), each of the optional ones only while it fits
   local tail = {}
   for e in entries:gmatch("[^,]+") do
@@ -295,6 +295,11 @@ function TCF:PartyPayloadParts(class)
     elseif len + #e + 1 <= MAX_MSG then tail[#tail + 1] = e; len = len + #e + 1 end
   end
   tail[#tail + 1] = tagEntry
+  -- (1.7.17) the dye colours (Dyes.lua) go out after the slots in the message, but only with the room
+  -- the stats left: a dyed look never costs the achievements, zones or version; older versions skip "y"
+  local dye = self.DyePartyCode and self:DyePartyCode(class, MAX_MSG - len - 3)
+  if dye then parts[#parts + 1] = "y=" .. dye; len = len + #dye + 3 end
+  local lookPart = head .. ";" .. table.concat(parts, ",")
   return lookPart .. (#parts > 0 and "," or "") .. table.concat(tail, ","), lookPart, stats
 end
 -- the message alone (one value, as before 1.6.1)
@@ -314,11 +319,14 @@ local function parse(text)
     return (it and it.slot == slot) and it or nil
   end
   local eq, cosmetics, n, ns, stats = {}, {}, 0, 0, nil
+  local dyeCode
   for code, v in slots:gmatch("(%l)=([^,]+)") do
     n = n + 1
     if n > MAX_ENTRIES then break end
     local slot = CODE_SLOT[code]
-    if STAT_CODES[code] then
+    if code == "y" then
+      dyeCode = v   -- (1.7.17) dye colours, put on once the look is built (Dyes.lua)
+    elseif STAT_CODES[code] then
       -- (1.6.1) the player's stats; anything odd in one of them is left out, the rest still counts
       stats = stats or {}
       if code == "v" then
@@ -362,6 +370,7 @@ local function parse(text)
   look.skin = cos(skin, "skin")
   -- (1.7.4) a friend on an older version still sends a fur colour: it is a skin now
   if not look.skin and items[fur] and items[fur].furSkin and fur ~= "fur_ginger" then look.skin = items[fur] end
+  if dyeCode and TCF.DyeApplyCode then TCF.DyeApplyCode(look, dyeCode) end
   return kind .. "1", class, floor(level), look, eq, stats
 end
 TCF.PartyParse = parse

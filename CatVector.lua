@@ -187,7 +187,8 @@ local function artOf(it, slot)
   if not it then return nil end
   -- (1.7.4) armour is drawn as one dyed outfit (Gear.lua), not from each item's own icon: icon drawings
   -- side by side clashed. Weapons, shields and held items keep their icon drawings.
-  if it.gear and (it.vec or not (OUTFIT_SLOT[slot] and not TCF.GearIconArmour)) then
+  -- (1.7.17) a dyed weapon or shield (Dyes.lua) is painted as its cartoon shape in the dye colours
+  if it.gear and (it.vec or (not it.dyed and not (OUTFIT_SLOT[slot] and not TCF.GearIconArmour))) then
     local k = iconOf(it)
     local e, ok = k and TCF.VEC[k], SLOT_KIND[slot]
     if e and (not ok or ok[e[8]]) then return k, nil end
@@ -248,6 +249,8 @@ function Cat:VecApply(look)
   self:VecPaws()
   -- animated layers (CatAnim.lua): set pieces, expensive skins and cosmetics, effects
   if self.AnimApply then self:AnimApply(look) end
+  -- (1.7.17) rainbow and glow dyes (Dyes.lua)
+  if self.DyeVecApply then self:DyeVecApply(look) end
 end
 
 -- face accessories (shades, monocle...) sit over the racial accessory, neck ones (bow tie, scarf...) under it
@@ -302,6 +305,7 @@ end
 
 function Cat:VecUpdate(elapsed)
   if self.AnimUpdate then self:AnimUpdate(elapsed) end
+  if self.DyeVecUpdate then self:DyeVecUpdate(elapsed) end
   if not self.parts then return end
   local s = self.size / CANVAS
   for _, p in ipairs(self.parts) do

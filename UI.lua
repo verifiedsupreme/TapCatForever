@@ -1057,6 +1057,8 @@ function TCF:CreateWindow()
   nextB:SetPoint("LEFT", pageText, "RIGHT", 10, 0)
   local unequip = Button(wd, "Show real gear", 120, 22, function() TCF:Unequip(win.slot) end)
   unequip:SetPoint("BOTTOMLEFT", 12, 12)
+  -- (1.7.17) the Dye Vat (UI_Dyes.lua), beside it
+  if TCF.UI.DyeButton then TCF.UI.DyeButton(wd, unequip) end
   local collected = Text(wd, "GameFontDisableSmall", nil, "RIGHT"); collected:SetPoint("BOTTOMRIGHT", -14, 18)
   -- shown in the middle of the empty grid (not in the page line, where it would push the arrows onto the buttons)
   local emptyText = Text(wd, "GameFontHighlight", "|cff888888Nothing collected for this slot yet.\nOpen chests, craft, or visit the Shop.|r")
