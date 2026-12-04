@@ -32,7 +32,7 @@ local SLOT_CODES = { "h", "c", "m", "o", "b", "a", "e", "n", "w", "r", "s", "x" 
 local CODE_SLOT = { h = "head", c = "chest", m = "main", o = "off", b = "back", a = "acc", e = "effect",
   n = "neck", w = "belt", r = "ring", s = "shoulder", x = "race" }  -- 1.6: s (shoulders), x (racial accessory); older versions skip codes they don't know
 -- (1.6.1) the stats entries: code -> member field (z, the session tag, is read by isOwnEcho only)
-local STAT_CODES = { t = "taps", u = "ach", d = "zones", l = "joined", v = "version" }
+local STAT_CODES = { t = "taps", u = "ach", d = "zones", l = "joined", v = "version", k = "title" }   -- (1.8.0) k: your title
 local MAX_TAPS = 999999999999999   -- 15 digits, what the leaderboard takes
 -- look slot -> gear slot, so a friend's real gear is drawn the same way Gear.lua draws yours
 local GEAR_SLOT = { head = "HEAD", chest = "CHEST", back = "BACK", main = "MAINHAND", off = "OFFHAND",
@@ -247,6 +247,10 @@ local function statsPart()
     version = version ~= "" and version or "0",
   }
   local entries = string.format("t=%.0f,u=%d,d=%d,l=%d,v=%s", s.taps, s.ach, s.zones, s.joined and 1 or 0, s.version)
+  -- (1.8.0) the title your cat shows, letters and digits only (spaces travel as _); older versions skip k=
+  local okT, title = pcall(function() return TCF.GetTitle and TCF:GetTitle() end)
+  title = okT and type(title) == "string" and title:gsub("[^%w]+", "_"):gsub("^_+", ""):gsub("_+$", ""):sub(1, 40) or ""
+  if title ~= "" then s.title = title:gsub("_", " "); entries = entries .. ",k=" .. title end
   return s, entries
 end
 
@@ -313,6 +317,8 @@ local function parse(text)
         if #v <= 16 and v:find("^[%w_]+$") then stats.version = (v:gsub("_", ".")) end
       elseif code == "l" then
         if v == "0" or v == "1" then stats.joined = v == "1" end
+      elseif code == "k" then
+        if #v <= 40 and v:find("^[%w_]+$") then stats.title = (v:gsub("_", " ")) end
       elseif v:find("^%d+$") and #v <= (code == "t" and 15 or 4) then
         stats[STAT_CODES[code]] = tonumber(v)
       end
@@ -454,13 +460,13 @@ local function onMessage(prefix, text, channel, sender)
   end
   local isNew = not m.look
   -- m.text is the look alone (stats and tag taken off): the row redraws a cat only when its look changed
-  m.class, m.level, m.look, m.text, m.eq = class, level, look, (text:gsub("[;,][tudlvz]=[^,]*", "")), eq
+  m.class, m.level, m.look, m.text, m.eq = class, level, look, (text:gsub("[;,][tudlvzk]=[^,]*", "")), eq
   m.sender = sender   -- the name exactly as the game sends it (challenges name you this way)
   m.missing = nil
   m.heardAt = now()   -- a duel keeps them present a while after their last message (DeathRoll.lua)
   if stats then
     -- (1.6.1) the friend's stats, for the profile window; a friend on the leaderboard goes on ours
-    m.taps, m.ach, m.zones, m.joined, m.version = stats.taps, stats.ach, stats.zones, stats.joined, stats.version
+    m.taps, m.ach, m.zones, m.joined, m.version, m.title = stats.taps, stats.ach, stats.zones, stats.joined, stats.version, stats.title
     if m.joined == true and TCF.LeaderboardFromParty then pcall(TCF.LeaderboardFromParty, m)
     elseif m.joined == false and TCF.LeaderboardLeftFromParty then pcall(TCF.LeaderboardLeftFromParty, m) end
   end
@@ -638,7 +644,8 @@ function TCF:ShowPartyProfile(m)
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", -6, -6)
     f.title = U.Text(f, "GameFontNormalLarge"); f.title:SetPoint("TOP", 0, -16)
     f.sub = U.Text(f, "GameFontHighlight"); f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -4)
-    local holder = CreateFrame("Frame", nil, f); holder:SetSize(150, 150); holder:SetPoint("TOPLEFT", 16, -56)
+    f.titleLine = U.Text(f, "GameFontNormal"); f.titleLine:SetPoint("TOP", f.sub, "BOTTOM", 0, -2)   -- (1.8.0) their title
+    local holder = CreateFrame("Frame", nil, f); holder:SetSize(150, 150); holder:SetPoint("TOPLEFT", 16, -70)
     f.cat = TCF.CreateCat(holder, 150, { preview = true })
     f.cat.frame:SetPoint("BOTTOM", holder, "BOTTOM", 0, 0)
     f.cells = {}
@@ -670,6 +677,8 @@ function TCF:ShowPartyProfile(m)
   f.class = m.class
   f.title:SetText((m.name or "?"):gsub("|", "||"))
   f.sub:SetText(cl and string.format("|cff%02x%02x%02xLevel %d %s cat|r", cl.color[1] * 255, cl.color[2] * 255, cl.color[3] * 255, m.level or 1, cl.name) or "")
+  -- (1.8.0) the title they show, under their name
+  f.titleLine:SetText(type(m.title) == "string" and ("|cffffd100" .. m.title:gsub("|", "||") .. "|r") or "")
   if m.look then f.cat:ApplyAppearance(m.look) end
   local eq, power, n = m.eq or {}, 0, 0
   for i, key in ipairs(PROFILE_SLOTS) do

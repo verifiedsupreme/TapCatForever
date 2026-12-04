@@ -22,9 +22,17 @@ def check(seed, load_addon):
       for _, c in ipairs(f.cells) do if c.item == helm then found = true end end
       if not found then return "profile shows the helm" end
       if not tostring(f.sub.text):find("Level 23 Warrior", 1, true) then return "class and level: " .. tostring(f.sub.text) end
+      -- (1.8.0) the title travels (k=) and shows under the name; a message without one shows none
+      _fire("CHAT_MSG_ADDON", "TapCatFvr", "U1;WARRIOR;23;;;;h=#" .. helm.id .. ",t=5,u=1,d=0,l=0,v=1_8_0,k=Seamstress_of_Stormwind", "PARTY", "Alice-Forever")
+      cell.scripts.OnClick(cell, "LeftButton")
+      if not tostring(f.titleLine.text):find("Seamstress of Stormwind", 1, true) then return "title shown: " .. tostring(f.titleLine.text) end
+      -- and ours is sent
+      local payload = T:PartyPayload()
+      local mine = T:GetTitle():gsub("[^%w]+", "_")
+      if not payload:find(",k=" .. mine, 1, true) then return "our title is sent: " .. payload end
       _group = nil; _fire("GROUP_ROSTER_UPDATE")
       return ""
     ''')
     if r:
         raise AssertionError("party profile: " + r)
-    print("party profile section (click a party cat: name, class, level, gear; own cat never added): all checks passed")
+    print("party profile section (click a party cat: name, class, level, gear, title; own cat never added): all checks passed")
