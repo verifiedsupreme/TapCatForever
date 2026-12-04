@@ -27,30 +27,32 @@ local SCENE_W, SCENE_H = VIS * 9, VIS * 5    -- the scene, centred on the ground
 local MAX_LEN = VIS * 3.2                    -- a very long model is drawn smaller to stay this long at most
 local HALF_GUESS = VIS * 1.35                -- half its side-on length until the model is measured
 -- the PlayerModel fallback: ROOM times taller than the cat, the camera ROOM times further back (set
--- again once the model has loaded), wide enough for a long cat side-on. (1.7.12) 3.5 (was 1.6): some of
--- WoW: Forever's models and their effects draw far outside their size; TCF:CompanionRoom(r) tries others live.
-local ROOM = 3.5
+-- again once the model has loaded), wide enough for a long cat side-on. (1.7.14) 7 (1.7.12: 3.5, before: 1.6):
+-- glowing companions' effects reach far above them and were cut off at the top with a big cat; tried in
+-- game. At this distance the model sits a little high, so NUDGE lowers it to stand level with your cat.
+local ROOM = 7
+local NUDGE = -10
 local MODEL_H = floor(VIS * ROOM + 0.5)
 local MODEL_W = floor(VIS * 8 + 0.5)
-local BASE_Y = FEET - (MODEL_H - VIS) / 2    -- the model frame's bottom: the cat in it stands at FEET
+local BASE_Y = FEET - (MODEL_H - VIS) / 2 + NUDGE   -- the model frame's bottom: the cat in it stands at FEET
 -- (1.7.13) try another room around the walking companion without a reload:
---   /run TapCatForever:CompanionRoom(5)          height and camera distance (3.5 by default)
+--   /run TapCatForever:CompanionRoom(7)          height and camera distance (7 by default)
 --   /run TapCatForever:CompanionRoom(2, 5, -4)   also the width (times its height) and a nudge up or down
 function TCF:CompanionRoom(room, width, nudge)
-  room = tonumber(room) or 3.5
+  room = tonumber(room) or ROOM
   local w = TCF.companionWalker
   local m = w and w.model
   if not m then self:Print("No walking companion right now.", true); return end
   MODEL_H = floor(VIS * room + 0.5)
   MODEL_W = floor(VIS * (tonumber(width) or 8) + 0.5)
-  BASE_Y = FEET - (MODEL_H - VIS) / 2 + (tonumber(nudge) or 0)
+  BASE_Y = FEET - (MODEL_H - VIS) / 2 + (tonumber(nudge) or NUDGE)
   m:SetSize(MODEL_W, MODEL_H)
   m.camScale = room
   pcall(m.SetCamDistanceScale, m, room)
   if w.comp and TCF.CompanionSetModel then TCF.CompanionSetModel(m, w.comp) end
-  self:Print(string.format("Companion room %.2f, width %.1f, nudge %d.", room, tonumber(width) or 8, tonumber(nudge) or 0), true)
+  self:Print(string.format("Companion room %.2f, width %.1f, nudge %d.", room, tonumber(width) or 8, tonumber(nudge) or NUDGE), true)
 end
-TCF.COMPANION_SPAN, TCF.COMPANION_VIS, TCF.COMPANION_ROOM = SPAN, VIS, ROOM
+TCF.COMPANION_SPAN, TCF.COMPANION_VIS, TCF.COMPANION_ROOM, TCF.COMPANION_NUDGE = SPAN, VIS, ROOM, NUDGE
 TCF.COMPANION_GEOM = { feet = FEET, inset = INSET, gap = GAP, miniInset = MINI_INSET, sceneW = SCENE_W, sceneH = SCENE_H,
   maxLen = MAX_LEN, modelW = MODEL_W, modelH = MODEL_H, baseY = BASE_Y }
 local SPEED = 13                             -- pixels a second
