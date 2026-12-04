@@ -4,20 +4,25 @@
 -- FaireData.lua. Everything here is the account's (db.faire), except Sayge's Dark Fortunes, which belong
 -- to the cat that got them (classData[class].faireFortune).
 --
--- Fairness and save safety: draws use their own Park-Miller stream (db.faire.seed, the same generator as
--- Core.lua's seededRandom), never math.random. TCF:FaireDraw spends the tickets, rolls each card, saves
--- the seed, pity, tokens and results and gives every prize before the reveal starts, so a reload or a
--- crash in the middle of a reveal loses nothing, and a crash before the game saves comes back to the same
--- seed: the same cards again, never a reroll.
+-- Fairness and save safety: draws use their own Park-Miller streams (db.faire.seed for the deck,
+-- seedRead for Sayge's Reading, seedBox for Deck Boxes; the same generator as Core.lua's seededRandom),
+-- never math.random. Each card takes exactly one number from its stream and rolls everything else from
+-- a short stream of its own seeded by that number, so the next card's numbers never depend on which cat
+-- it was dealt for, what the card held, or whether a Reading or a Deck Box came first. A brand new seed
+-- comes from the save as it was loaded (TCF.faireLoadKey), so it is the same again after a crash.
+-- TCF:FaireDraw spends the tickets, rolls each card, saves the seed, pity, tokens and results and gives
+-- every prize before the reveal starts, so a reload or a crash in the middle of a reveal loses nothing,
+-- and a crash before the game saves comes back to the same seed: the same cards again, never a reroll.
 --
 --   TCF:AddTickets(n, source, jar)   tickets from play; jar = true for idle and per-cat sources (30 a day)
 --   TCF:FaireOdds()                  the next draw's odds: the table the roll reads and the text shown
 --   TCF:FaireDraw(n, class)          n draws (1 to 100) for class's cat (default: the "Deal for" cat)
 --   TCF:FaireReading(class)          Sayge's free card of the day
 --   TCF:FaireOpenDeckBox(class)      a Darkmoon Deck Box: one draw, Epic or better
+--   TCF:FaireUseFortune(kind, class) starts a banked Dark Fortune (2 hours) for class's cat
 local ADDON, TCF = ...
 
-local floor, min, max, random = math.floor, math.min, math.max, math.random
+local floor, min, max = math.floor, math.min, math.max
 local HUGE = math.huge
 local F = TCF.FAIRE
 
@@ -37,8 +42,50 @@ local function tbl(t) return type(t) == "table" and t or {} end
 
 ---------------------------------------------------------------- saved state
 local PARK = 2147483647
-local function freshSeed()
-  return (floor(time() * 7919 + random(1, 1000000) + (GetTime and GetTime() or 0) * 1000) % (PARK - 1)) + 1
+local SUB = 48271   -- a card's own short stream: Park-Miller with the other standard multiplier
+
+-- a seed in [1, PARK - 1] from a string
+local function hashSeed(str)
+  local h = 5381
+  for i = 1, #str do h = (h * 33 + str:byte(i)) % PARK end
+  for _ = 1, 3 do h = (h * 16807 + 12345) % PARK end
+  return h >= 1 and h or 1
+end
+TCF.FaireHashSeed = hashSeed
+
+-- What a brand new seed is made from: the account's numbers as the save was loaded (TapCatForeverDB,
+-- read at ADDON_LOADED before anything at login changes them). A crash before the game saves loads the
+-- same save, so it makes the same seed: even the very first draws can't be rerolled. A brand new
+-- account (all zero) adds the character's name so new players don't all share one seed.
+local function loadKey(sv)
+  if type(sv) ~= "table" then return nil end
+  local st = rawget(sv, "stats")
+  st = type(st) == "table" and st or {}
+  local nums = { rawget(sv, "taps"), rawget(sv, "coinsEarned"), rawget(sv, "coinsSpent"), rawget(st, "chests"), rawget(st, "drops") }
+  local bits, any = {}, false
+  for i = 1, 5 do
+    local x = tonumber(nums[i]) or 0
+    if x ~= x or x == HUGE or x == -HUGE then x = 0 end
+    if x ~= 0 then any = true end
+    bits[i] = string.format("%.0f", x)
+  end
+  if not any then
+    local name = UnitName and UnitName("player")
+    local realm = GetRealmName and GetRealmName()
+    bits[#bits + 1] = (type(name) == "string" and name or "") .. "-" .. (type(realm) == "string" and realm or "")
+  end
+  return table.concat(bits, ":")
+end
+TCF.FaireLoadKey = loadKey
+
+local function freshSeed(self)
+  if not TCF.faireLoadKey then TCF.faireLoadKey = loadKey(rawget(_G, "TapCatForeverDB")) or loadKey(self.db) or "tapcat" end
+  return hashSeed("faire:" .. TCF.faireLoadKey)
+end
+
+local function validSeed(s)
+  s = tonumber(s)
+  return s and s == s and s >= 1 and s < PARK and s == floor(s)
 end
 
 local function cleanSet(t, valid)
@@ -74,8 +121,10 @@ end
 
 local function repair(self, f)
   f.tickets, f.tokens, f.deckBoxes = int(f.tickets, 0), int(f.tokens, 0), int(f.deckBoxes, 0)
-  local s = tonumber(f.seed)
-  if not s or s ~= s or s < 1 or s >= PARK or s ~= floor(s) then f.seed = freshSeed() end
+  if not validSeed(f.seed) then f.seed = freshSeed(self) end
+  -- the Reading and Deck Boxes have streams of their own, so doing one first never moves the deck's
+  if not validSeed(f.seedRead) then f.seedRead = hashSeed("read:" .. f.seed) end
+  if not validSeed(f.seedBox) then f.seedBox = hashSeed("box:" .. f.seed) end
   local p = tbl(f.pity)
   p.l, p.e, p.r = int(p.l, 0, F.LEG_HARD - 1), int(p.e, 0, F.EPIC_HARD - 1), int(p.r, 0, F.RARE_EVERY - 1)
   p.guar = p.guar and true or nil
@@ -170,6 +219,19 @@ local function stream(f)
 end
 TCF.FaireStream = stream
 
+-- One card's numbers: one step of the save's stream f[key] seeds a short stream of the card's own (the
+-- other multiplier, so it never runs along the save's stream). However many numbers a card uses (a
+-- gear prize that fits or not, a Trade Gold prize or TapCoins), the next card starts from the same place.
+local function cardStream(f, key)
+  local s = (f[key] * 16807) % PARK
+  f[key] = s
+  return function()
+    s = (s * SUB) % PARK
+    return s / PARK
+  end
+end
+TCF.FaireCardStream = cardStream
+
 ---------------------------------------------------------------- the banner (fortnights)
 local function dayNumber(key)
   local y, m, d = tostring(key or ""):match("^(%d%d%d%d)(%d%d)(%d%d)$")
@@ -233,6 +295,13 @@ function TCF:FairePastPrizes()
     end
   end
   return legs, epics
+end
+
+-- past featured Legendaries the account doesn't have (a Legendary that isn't featured can give one)
+function TCF.FaireMissedLegendaries(self, f)
+  local out = {}
+  for _, p in ipairs((self:FairePastPrizes())) do if not f.prizes[p.id] then out[#out + 1] = p end end
+  return out
 end
 
 ---------------------------------------------------------------- odds and pity
@@ -328,11 +397,14 @@ function TCF:FaireCardChance(id)
   local share = cardWeight(f, c) / total
   if c.rarity == 4 then return o[4] * F.EPIC_SPLIT.eight * share end
   if c.rarity == 5 then
-    -- an Ace comes from a Legendary that isn't the featured prize, and only while you miss one
-    if (f.album[c.id] or 0) > 0 then return 0 end
+    -- an Ace comes from a Legendary that isn't the featured prize: one you're missing first, then (once
+    -- no past featured Legendary is missing either) a copy of any of the four alike
+    local notFeat = o[5] * (f.pity.guar and 0 or (1 - F.FEATURED_CHANCE))
     local missing = 0
     for _, x in ipairs(list) do if (f.album[x.id] or 0) == 0 then missing = missing + 1 end end
-    return o[5] * (f.pity.guar and 0 or (1 - F.FEATURED_CHANCE)) / max(1, missing)
+    if missing > 0 then return (f.album[c.id] or 0) == 0 and notFeat / missing or 0 end
+    if #TCF.FaireMissedLegendaries(self, f) > 0 then return 0 end
+    return notFeat / #list
   end
   return o[c.rarity] * share
 end
@@ -511,34 +583,83 @@ local function goldPrize(self, class, res)
   return true
 end
 
--- Sayge's Dark Fortune: 2 more hours for that cat, banked up to 8 hours of each kind
+-- Sayge's Dark Fortunes belong to the cat they were dealt for: cd.faireFortune = { bank = { kind = seconds },
+-- on = { kind = end time } }. A drawn Fortune goes into the bank (up to 8 hours of each kind) and waits
+-- there, never running out, until the player starts it with TCF:FaireUseFortune. A started Fortune runs
+-- for its 2 hours like a Well Fed buff.
+local function fortuneSecs(v, hi)
+  v = tonumber(v)
+  if not v or v ~= v or v <= 0 or v == HUGE then return nil end
+  return hi and min(v, hi) or v
+end
 function TCF:FaireFortunes(class)
   local cd = self.db.classData[class or self.db.class]
-  if type(cd) ~= "table" then return {} end
-  if type(cd.faireFortune) ~= "table" then cd.faireFortune = {} end
+  if type(cd) ~= "table" then return { bank = {}, on = {} } end
   local t = cd.faireFortune
-  for k, v in pairs(t) do if not F.FORTUNE_BY_KEY[k] or not tonumber(v) then t[k] = nil end end
+  if type(t) ~= "table" then t = {}; cd.faireFortune = t end
+  -- an early 1.8.0 save kept end times right in the table: those are Fortunes already running
+  local on, bank = tbl(t.on), tbl(t.bank)
+  for k, v in pairs(t) do
+    if k ~= "on" and k ~= "bank" then
+      if F.FORTUNE_BY_KEY[k] and tonumber(v) then on[k] = max(tonumber(on[k]) or 0, tonumber(v)) end
+      t[k] = nil
+    end
+  end
+  for k, v in pairs(on) do if not F.FORTUNE_BY_KEY[k] or not fortuneSecs(v) then on[k] = nil end end
+  for k, v in pairs(bank) do
+    if not F.FORTUNE_BY_KEY[k] then bank[k] = nil else bank[k] = fortuneSecs(v, F.FORTUNE_BANK) end
+  end
+  t.on, t.bank = on, bank
   return t
 end
+-- seconds left on a started Fortune (read only: gear stats ask about every cat)
 function TCF:FaireFortuneLeft(kind, class)
   local cd = self.db and self.db.classData and self.db.classData[class or self.db.class]
   local t = type(cd) == "table" and type(cd.faireFortune) == "table" and cd.faireFortune
-  local u = t and tonumber(t[kind])
+  local u = t and (type(t.on) == "table" and tonumber(t.on[kind]) or tonumber(t[kind]))
   if not u then return 0 end
   return max(0, u - now())
 end
--- the combat bonus a Fortune gives (Gear.lua: damage and Health, Adventure.lua: attack speed)
+-- seconds of a kind waiting in the cat's bank
+function TCF:FaireFortuneBanked(kind, class)
+  local cd = self.db and self.db.classData and self.db.classData[class or self.db.class]
+  local t = type(cd) == "table" and type(cd.faireFortune) == "table" and cd.faireFortune
+  return t and type(t.bank) == "table" and fortuneSecs(t.bank[kind], F.FORTUNE_BANK) or 0
+end
+-- the combat bonus a started Fortune gives (Gear.lua: damage and Health, Adventure.lua: attack speed)
 function TCF:FaireFortuneMult(kind, class)
   if self:FaireFortuneLeft(kind, class) > 0 then return 1 + F.FORTUNE_BONUS end
   return 1
 end
+-- Starts one banked Fortune (2 hours, or what is left in the bank) for class's cat. A Fortune that is
+-- already running gets the time added on, up to 8 hours ahead. Returns the seconds started, or nil and
+-- why ("none": nothing banked, "full": already 8 hours ahead).
+function TCF:FaireUseFortune(kind, class)
+  if not F.FORTUNE_BY_KEY[kind] then return nil, "none" end
+  class = class or self.db.class
+  if type(self.db.classData[class]) ~= "table" then return nil, "none" end
+  local t = self:FaireFortunes(class)
+  local have = t.bank[kind] or 0
+  if have <= 0 then return nil, "none" end
+  local nw = now()
+  local from = max(nw, tonumber(t.on[kind]) or 0)
+  local take = min(have, F.FORTUNE_SECONDS, nw + F.FORTUNE_BANK - from)
+  if take <= 0 then return nil, "full" end
+  t.on[kind] = from + take
+  t.bank[kind] = have - take > 0 and have - take or nil
+  self:MarkDirty()
+  if self.RefreshAll then self:RefreshAll() end
+  return take
+end
 local function fortunePrize(self, rnd, class, res)
   local fo = F.FORTUNES[min(#F.FORTUNES, floor(rnd() * #F.FORTUNES) + 1)]
   local t = self:FaireFortunes(class)
-  local nw = now()
-  local from = max(nw, tonumber(t[fo.key]) or 0)
-  t[fo.key] = min(nw + F.FORTUNE_BANK, from + F.FORTUNE_SECONDS)
-  res.k, res.id, res.n = "fortune", fo.key, t[fo.key] - nw
+  local have = t.bank[fo.key] or 0
+  local got = min(F.FORTUNE_SECONDS, F.FORTUNE_BANK - have)
+  t.bank[fo.key] = have + got
+  res.k, res.id, res.n = "fortune", fo.key, t.bank[fo.key]
+  -- the bank holds 8 hours of each kind: say so when a Fortune didn't fit
+  if got < F.FORTUNE_SECONDS then res.lost = F.FORTUNE_SECONDS - got end
 end
 
 local function rollCommon(self, f, rnd, class, res)
@@ -596,15 +717,14 @@ local function rollLegendary(self, f, rnd, class, featured, res)
     res.feat = true
     return givePrize(self, f, self:FaireBanner().legendary, res)
   end
+  -- not the featured prize: an Ace you're missing, then a past featured Legendary you missed, then
+  -- another copy of an Ace (any of the four alike: the 2nd is Gilded, then Spares for Lhara and re-deals)
   local aces = {}
   for _, c in ipairs(F.CARDS_BY_RARITY[5]) do if (f.album[c.id] or 0) == 0 then aces[#aces + 1] = c end end
   if #aces > 0 then return addCard(self, f, aces[min(#aces, floor(rnd() * #aces) + 1)], res) end
-  local legs, missing = self:FairePastPrizes(), {}
-  for _, p in ipairs(legs) do if not f.prizes[p.id] then missing[#missing + 1] = p end end
+  local missing = TCF.FaireMissedLegendaries(self, f)
   if #missing > 0 then return givePrize(self, f, missing[min(#missing, floor(rnd() * #missing) + 1)], res) end
-  heroicCache(self, class, res)
-  f.tokens = f.tokens + F.ALL_OWNED_TOKENS
-  res.tokens = F.ALL_OWNED_TOKENS
+  addCard(self, f, pickCard(f, rnd, F.CARDS_BY_RARITY[5]), res)
 end
 
 ---------------------------------------------------------------- one draw
@@ -615,7 +735,7 @@ local function pushHistory(f, res)
 end
 
 -- One card: the rarity from the odds table, the pity counters, then what it holds, given at once.
--- Every number comes from rnd (the account's seeded stream), in the same order every time.
+-- Every number comes from rnd (the card's own stream, TCF.FaireCardStream), in the same order every time.
 local function drawOne(self, f, rnd, class, mode)
   local o = TCF.FaireOddsFor(f.pity, mode == "box" and "box" or nil)
   local r = TCF.FaireRollRarity(o, rnd())
@@ -647,25 +767,41 @@ local function finish(self, out, kind)
   return out
 end
 
+-- after an error part way through: the cards already dealt are saved and shown, then the error goes on
+local function finishAfterError(self, out, kind, err)
+  self.faireQuiet = nil
+  pcall(finish, self, out, kind)
+  error(err, 0)
+end
+
+local function dealKind(n) return n == 1 and "single" or (n <= F.SPREAD and "spread" or "grid") end
+
 -- n draws from Sayge's deck (10 tickets each) for class's cat. A Spread of Five is FaireDraw(5): exactly
 -- five single draws. Returns the results, or nil and why ("count", "tickets").
+-- Each card's tickets are taken as it is dealt: if something breaks part way, the card that broke is
+-- refunded and the cards after it were never paid for.
 function TCF:FaireDraw(n, class)
   local f = self:FaireState()
   n = int(n, 0)
   if n < 1 or n > F.DEAL_MAX then return nil, "count" end
-  local cost = n * F.TICKETS_PER_DRAW
-  if f.tickets < cost then return nil, "tickets" end
+  local cost = F.TICKETS_PER_DRAW
+  if f.tickets < n * cost then return nil, "tickets" end
   class = self:FaireDealFor(class)
-  f.tickets = f.tickets - cost
-  f.stats.spent = f.stats.spent + cost
-  local rnd, out = stream(f), {}
+  local out = {}
   self.faireQuiet = n > 1 or nil
   local ok, err = pcall(function()
-    for i = 1, n do out[i] = drawOne(self, f, rnd, class, "draw") end
+    for i = 1, n do
+      f.tickets = f.tickets - cost
+      f.stats.spent = f.stats.spent + cost
+      out[i] = drawOne(self, f, cardStream(f, "seed"), class, "draw")
+    end
   end)
   self.faireQuiet = nil
-  if not ok then error(err, 0) end
-  return finish(self, out, n == 1 and "single" or (n <= F.SPREAD and "spread" or "grid"))
+  if not ok then
+    if #out < n then f.tickets, f.stats.spent = f.tickets + cost, max(0, f.stats.spent - cost) end
+    finishAfterError(self, out, dealKind(n), err)
+  end
+  return finish(self, out, dealKind(n))
 end
 
 -- "Deal everything": as many draws as the tickets cover, up to 100 a click
@@ -686,7 +822,11 @@ function TCF:FaireOpenDeckBox(class)
   local f = self:FaireState()
   if f.deckBoxes < 1 then return nil, "none" end
   f.deckBoxes = f.deckBoxes - 1
-  local res = drawOne(self, f, stream(f), self:FaireDealFor(class), "box")
+  local ok, res = pcall(drawOne, self, f, cardStream(f, "seedBox"), self:FaireDealFor(class), "box")
+  if not ok then
+    f.deckBoxes = f.deckBoxes + 1
+    finishAfterError(self, {}, "single", res)
+  end
   return finish(self, { res }, "single")
 end
 
@@ -694,19 +834,23 @@ end
 function TCF:FaireReadingReady() return self:FaireState().readingDay ~= today() end
 
 -- Sayge's free card, once a day: three face-down cards, the one picked is yours (a normal draw at
--- normal odds that counts toward pity). The other two are rolled at the same odds from the same stream
--- and shown in grey as "Sayge also saw"; they are never staged. Your card is always rolled first, so
--- which card you pick can't be rerolled by a crash. Returns { yours, also1, also2 }.
+-- normal odds that counts toward pity). The other two are rolled at the same odds from the Reading's
+-- own stream and shown in grey as "Sayge also saw"; they are never staged. Your card is always rolled
+-- first, so which card you pick can't be rerolled by a crash. Returns { yours, also1, also2 }.
 function TCF:FaireReading(class)
   local f = self:FaireState()
   if f.readingDay == today() then return nil, "done" end
   f.readingDay = today()
   class = self:FaireDealFor(class)
-  local rnd = stream(f)
   local o = TCF.FaireOddsFor(f.pity)   -- the odds shown before the pick: all three are rolled at these
-  local yours = drawOne(self, f, rnd, class, "reading")
+  local ok, yours = pcall(drawOne, self, f, cardStream(f, "seedRead"), class, "reading")
+  if not ok then
+    f.readingDay = ""
+    finishAfterError(self, {}, "reading", yours)
+  end
   local also = {}
   for i = 1, 2 do
+    local rnd = cardStream(f, "seedRead")
     local r = TCF.FaireRollRarity(o, rnd())
     local seen = { r = r, k = "seen", seen = true }
     if r >= 2 and r <= 4 then seen.card = pickCard(f, rnd, F.CARDS_BY_RARITY[r]).id
@@ -877,14 +1021,16 @@ function TCF:FaireResultText(res)
     s = s .. " (" .. (TCF.GoldStr and TCF.GoldStr(res.n or 0) or TCF.Commas(res.n or 0)) .. ")"
   elseif res.k == "fortune" then
     local fo = F.FORTUNE_BY_KEY[res.id]
-    s = s .. string.format(" (%s, %d h banked)", fo and fo.effect or "", floor((res.n or 0) / 3600 + 0.5))
+    s = s .. string.format(" (%s, %d h banked", fo and fo.effect or "", floor((res.n or 0) / 3600 + 0.5))
+    if res.lost then s = s .. string.format(", the bank was full so %d h didn't fit", floor(res.lost / 3600 + 0.5)) end
+    s = s .. ")"
   end
   return s
 end
 
 -- "100 cards: 6 new, 3 Gilded, 1 Legendary (Ace of Portals), 1,120 TapCoins, 9 pieces of gear"
 function TCF:FaireSummary(list)
-  local new, gilded, coins, gear, tokens = 0, 0, 0, 0, 0
+  local new, gilded, coins, gear, tokens, lost = 0, 0, 0, 0, 0, 0
   local legs = {}
   for _, res in ipairs(list) do
     if res.k == "card" or res.k == "prize" then
@@ -893,6 +1039,7 @@ function TCF:FaireSummary(list)
     coins = coins + (res.coins or 0) + (res.k == "coins" and res.n or 0)
     tokens = tokens + (res.tokens or 0)
     if res.k == "gear" then gear = gear + 1 end
+    lost = lost + (res.lost or 0)
     if res.r == 5 then legs[#legs + 1] = self:FaireResultName(res) end
   end
   local bits = { string.format("%d new", new), string.format("%d Gilded", gilded) }
@@ -900,6 +1047,7 @@ function TCF:FaireSummary(list)
   if coins > 0 then bits[#bits + 1] = TCF.Commas(coins) .. " TapCoins" end
   if gear > 0 then bits[#bits + 1] = string.format("%d %s of gear", gear, plural(gear, "piece", "pieces")) end
   if tokens > 0 then bits[#bits + 1] = TCF.Commas(tokens) .. " extra Faire Tokens" end
+  if lost > 0 then bits[#bits + 1] = string.format("%d h of Dark Fortunes that didn't fit in a full bank (8 h of each kind)", floor(lost / 3600 + 0.5)) end
   if #list == 1 then return "Sayge's deck: " .. self:FaireResultText(list[1]) .. "." end
   return string.format("%d cards: %s.", #list, table.concat(bits, ", "))
 end
@@ -930,6 +1078,10 @@ if TCF.RegisterTestBoost then
   end, { all = true })
   R("Faire", "fairegilded", "All Gilded", all(function(f, c) f.album[c.id] = 2 end), { all = true })
   R("Faire", "fairespares", "+3 spares of everything", all(function(f, c) f.album[c.id] = 2; f.spares[c.id] = (f.spares[c.id] or 0) + 3 end))
+  R("Faire", "fairefortunes", "Bank 8 h of every Dark Fortune", function(self)
+    local t = self:FaireFortunes()
+    for _, fo in ipairs(F.FORTUNES) do t.bank[fo.key] = F.FORTUNE_BANK end
+  end, { all = true })
   R("Faire", "fairebanner", "Next fortnight banner", function(self)
     local f = self:FaireState()
     f.shift = (f.shift or 0) + 1
@@ -940,5 +1092,17 @@ if TCF.RegisterTestDayReset then
     local f = self:FaireState()
     f.jar.day, f.jar.n = "", 0
     f.readingDay = ""
+  end)
+end
+
+-- the save as it was loaded, for a brand new seed (see loadKey): read before anything at login changes it
+if CreateFrame then
+  local ev = CreateFrame("Frame")
+  ev:RegisterEvent("ADDON_LOADED")
+  ev:SetScript("OnEvent", function(_, event, name)
+    if event == "ADDON_LOADED" and name == ADDON then
+      TCF.faireLoadKey = loadKey(rawget(_G, "TapCatForeverDB") or {})
+      ev:UnregisterEvent("ADDON_LOADED")
+    end
   end)
 end

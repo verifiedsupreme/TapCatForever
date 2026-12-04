@@ -24,6 +24,15 @@ SER = r'''
   setmetatable(TapCatForeverDB, mt)
   return s'''
 
+# the rarities and cards a deal gave, the Album, the seed and pity (what can't depend on the receiving cat)
+CARDS = r'''
+  local f = TapCatForever:FaireState()
+  local out = {}
+  for _, e in ipairs(f.history) do out[#out + 1] = e.r .. ":" .. ((e.k == "card" or e.k == "prize") and e.id or "-") .. ":" .. tostring(e.tag) end
+  local album = {}
+  for _, c in ipairs(TapCatForever.FAIRE.CARDS) do album[#album + 1] = (f.album[c.id] or 0) .. "/" .. (f.spares[c.id] or 0) end
+  return table.concat(out, ";") .. "|" .. table.concat(album, ",") .. "|" .. f.seed .. "|" .. f.pity.l .. "," .. f.pity.e .. "," .. f.pity.r .. "," .. tostring(f.pity.guar)'''
+
 # what a list of results is, without the time stamps
 DIGEST = r'''
   local T = TapCatForever
@@ -343,31 +352,66 @@ def check(seed, load_addon):
       ck(got and near(got, want), "Trade Gold prize: 15 minutes of income with Renown once: " .. tostring(got) .. " vs " .. want)
       T.GatherIncome = realInc
 
-      -- Sayge's Dark Fortune: 2 hours, banked up to 8, +10% while it lasts
+      -- Sayge's Dark Fortunes: drawn ones wait in the cat's bank (up to 8 hours of each kind, never running
+      -- out); the player starts one (2 hours) when they like, and it gives +10% while it runs
       local cd = T:CD("MAGE")
       local function now() return (GetServerTime and GetServerTime()) or time() end
       cd.faireFortune = nil
       local base = T:CombatStats("MAGE")
       ck(T:FaireFortuneMult("dmg", "MAGE") == 1, "no Fortune: no bonus")
-      cd.faireFortune = { dmg = now() + 7200, hp = now() + 3600, junk = 5 }
+      cd.faireFortune = { on = { dmg = now() + 7200, hp = now() + 3600, junk = 5 }, bank = { speed = "x", nope = 3 } }
       local boosted = T:CombatStats("MAGE")
       ck(near(boosted.dps, base.dps * 1.1) and near(boosted.hp, base.hp * 1.1), "Fortunes: +10% damage and Health")
       ck(T:FaireFortuneMult("speed", "MAGE") == 1 and T:FaireFortuneMult("dmg", "WARRIOR") == 1, "a Fortune is for its kind and its cat")
       T:FaireFortunes("MAGE")
-      ck(cd.faireFortune.junk == nil, "unknown Fortunes cleaned")
-      cd.faireFortune = { dmg = now() - 1 }
+      ck(cd.faireFortune.on.junk == nil and cd.faireFortune.bank.speed == nil and cd.faireFortune.bank.nope == nil, "unknown Fortunes cleaned")
+      cd.faireFortune = { on = { dmg = now() - 1 } }
       ck(T:FaireFortuneMult("dmg", "MAGE") == 1, "an ended Fortune gives nothing")
-      local fortunes = 0
+      -- an early save kept end times right in the table: they are running Fortunes
+      cd.faireFortune = { dmg = now() + 600, hp = "junk", bogus = 4 }
+      ck(T:FaireFortuneMult("dmg", "MAGE") > 1, "an early save's running Fortune still counts")
+      local tf = T:FaireFortunes("MAGE")
+      ck(tf.on.dmg and tf.dmg == nil and tf.hp == nil and tf.bogus == nil and next(tf.bank) == nil, "an early save is moved over and cleaned")
+      local fortunes, lostRes, lostSeen = 0, nil, false
       cd.faireFortune = nil
       for i = 1, 60 do
-        for _, res in ipairs(T:FaireDraw(100)) do
+        local out = T:FaireDraw(100)
+        for _, res in ipairs(out) do
           if res.k == "fortune" and res.cls == "MAGE" then fortunes = fortunes + 1 end
+          if res.lost then lostRes = res end
+        end
+        if lostRes and not lostSeen then
+          lostSeen = true
+          ck(T:FaireSummary(out):find("didn't fit in a full bank", 1, true), "the summary says when Fortunes didn't fit: " .. T:FaireSummary(out))
         end
         if fortunes >= 20 then break end
       end
-      local most = 0
-      for k, u in pairs(cd.faireFortune or {}) do most = math.max(most, u - now()) end
-      ck(fortunes >= 20 and most <= 8 * 3600 and most >= 6 * 3600, "Fortunes bank up to 8 hours: " .. most)
+      local most, active = 0, false
+      for _, fo in ipairs(F.FORTUNES) do
+        most = math.max(most, T:FaireFortuneBanked(fo.key, "MAGE"))
+        if T:FaireFortuneMult(fo.key, "MAGE") > 1 then active = true end
+      end
+      ck(fortunes >= 20 and most == 8 * 3600, "Fortunes bank up to 8 hours of each kind: " .. most)
+      ck(not active, "a drawn Fortune waits in the bank until it is started")
+      ck(lostRes and lostRes.n == 8 * 3600 and T:FaireResultText(lostRes):find("the bank was full so 2 h didn't fit", 1, true), "a Fortune that didn't fit says so: " .. (lostRes and T:FaireResultText(lostRes) or "none"))
+      -- the bank never runs out, even days later
+      local realGST = GetServerTime
+      GetServerTime = function() return (realGST and realGST() or time()) + 5 * 86400 end
+      ck(T:FaireFortuneBanked(lostRes and lostRes.id or "dmg", "MAGE") == 8 * 3600, "banked Fortunes never run out")
+      GetServerTime = realGST
+      -- starting one: 2 hours from the bank, stacking up to 8 hours ahead
+      cd.faireFortune = { bank = { dmg = 8 * 3600, hp = 3600 } }
+      ck(T:FaireUseFortune("dmg", "MAGE") == 7200 and T:FaireFortuneBanked("dmg", "MAGE") == 6 * 3600, "start a Fortune: 2 hours leave the bank")
+      ck(T:FaireFortuneMult("dmg", "MAGE") > 1 and T:FaireFortuneLeft("dmg", "MAGE") > 7100, "a started Fortune runs")
+      for i = 1, 3 do T:FaireUseFortune("dmg", "MAGE") end
+      local u, why = T:FaireUseFortune("dmg", "MAGE")
+      ck(u == nil and why == "none" and T:FaireFortuneBanked("dmg", "MAGE") == 0 and T:FaireFortuneLeft("dmg", "MAGE") > 7.9 * 3600, "four Fortunes in a row: 8 hours ahead")
+      cd.faireFortune.bank.dmg = 7200
+      u, why = T:FaireUseFortune("dmg", "MAGE")
+      ck(u == nil and why == "full" and T:FaireFortuneBanked("dmg", "MAGE") == 7200, "no more than 8 hours ahead: the rest stays banked")
+      ck(T:FaireUseFortune("hp", "MAGE") == 3600 and T:FaireFortuneBanked("hp", "MAGE") == 0, "a part-filled bank starts what it has")
+      ck(T:FaireUseFortune("speed", "MAGE") == nil and T:FaireUseFortune("nope", "MAGE") == nil, "nothing banked, nothing started")
+      cd.faireFortune = nil
 
       -- Deal for: gear, chests and Fortunes go to the chosen cat
       ck(T:SetFaireDealFor("WARRIOR") and T:FaireDealFor() == "WARRIOR", "Deal for the Warrior")
@@ -515,22 +559,63 @@ def check(seed, load_addon):
       f.shift = nil
       T.QuestWeekKey = realQWK
 
-      -- a Legendary when every Ace is yours: a past featured Legendary, then a Heroic Cache and 150 tokens
+      -- a Legendary that isn't featured: a missing Ace, then a past featured Legendary you missed, then
+      -- another copy of an Ace, so Aces turn Gilded and give Spares
       T.db.faire = nil
       f = T:FaireState()
-      for _, cc in ipairs(F.CARDS_BY_RARITY[5]) do f.album[cc.id] = 1 end
-      f.tickets = 1e6
-      local gotCache = false
-      for i = 1, 200 do
-        f.pity.l, f.pity.guar = 88, nil
-        local rr = T:FaireDraw(1)[1]
-        if not rr.feat then
-          ck(rr.k == "chest" and rr.tokens == 150, "every Ace and no past prize: a Heroic Cache and 150 tokens")
-          gotCache = true
-          break
+      T.QuestWeekKey = function() return F.EPOCH end
+      f.album.beasts_a = 1
+      local function nonFeatured()
+        for i = 1, 400 do
+          f.pity.l, f.pity.guar = 88, nil
+          local rr = T:FaireDraw(1)[1]
+          if not rr.feat then return rr end
         end
       end
-      ck(gotCache, "a non-featured Legendary came up")
+      ck(T:FaireCardChance("beasts_a") == 0 and near(T:FaireCardChance("portals_a"), T.FaireOddsFor(f.pity)[5] * 0.5 / 3), "Ace odds: only the missing ones while you miss one")
+      f.tickets = 1e6
+      local rr = nonFeatured()
+      ck(rr and rr.k == "card" and F.CARD_BY_ID[rr.id].rarity == 5 and rr.tag == "new" and rr.id ~= "beasts_a", "a missing Ace first")
+      for _, cc in ipairs(F.CARDS_BY_RARITY[5]) do f.album[cc.id] = f.album[cc.id] or 1 end
+      f.pity.l, f.pity.guar = 0, nil
+      ck(near(T:FaireCardChance("beasts_a"), T.FaireOddsFor(f.pity)[5] * 0.5 / 4), "every Ace yours: each one a quarter of the non-featured Legendaries")
+      rr = nonFeatured()
+      ck(rr and rr.k == "card" and F.CARD_BY_ID[rr.id].rarity == 5 and rr.tag == "gilded", "every Ace yours: another copy turns one Gilded")
+      -- a past featured Legendary you missed comes before more Ace copies
+      local cur0 = T:FaireBanner()
+      f.prizes[cur0.legendary.id] = nil   -- (the featured draws above gave it: say it was missed)
+      f.shift = 1
+      f.pity.guar = nil
+      ck(T:FaireCardChance("beasts_a") == 0, "Ace copies wait while a past featured Legendary is missing")
+      rr = nonFeatured()
+      ck(rr and rr.k == "prize" and rr.id == cur0.legendary.id and rr.tag == "new", "a past featured Legendary you missed")
+      f.shift = nil
+      T.QuestWeekKey = realQWK
+
+      -- real play only (draws, Paleo and Lhara, nothing written by hand): a whole deck Gilded, its Tarot
+      -- Halo and Gilded title, then a re-deal from Spares
+      T.db.faire = nil
+      T.db.titles = {}
+      f = T:FaireState()
+      T.QuestWeekKey = function() return F.EPOCH end
+      f.tickets = 1e7
+      local beasts = F.DECK_BY_KEY.beasts
+      local dealt, turned, redealt, bought = 0, false, false, 0
+      for i = 1, 600 do
+        T:FaireDraw(100)
+        dealt = dealt + 100
+        -- Lhara sells a card you're missing when the tokens cover it
+        for _, cc in ipairs(beasts.cards) do
+          if T:FairePrice("card", cc.id) and f.tokens >= T:FairePrice("card", cc.id) and T:FaireBuy("card", cc.id) then bought = bought + 1 end
+        end
+        if not turned and T:FaireCanTurnIn("beasts") then turned = T:FaireTurnIn("beasts") end
+        if turned and f.gilded.beasts and T:FaireCanRedeal("beasts") then redealt = T:FaireRedeal("beasts"); break end
+      end
+      ck(f.gilded.beasts and T.db.titles["Gilded Keeper of Beasts"] and T:FaireDeckCount("beasts", true) == 8, "draws alone make a Gilded deck (" .. dealt .. " draws)")
+      ck(T:Owned("MAGE")[beasts.halo] or not T.ITEMS[beasts.halo], "the Gilded deck's Tarot Halo for every cat")
+      ck(turned and redealt, "draws alone make a re-deal: a Spare of all 8 cards, the Ace too (" .. dealt .. " draws)")
+      ck(dealt <= 20000, "a Gilded deck and a re-deal in a sensible number of draws: " .. dealt)
+      T.QuestWeekKey = realQWK
 
       -- Sayge's Reading: free once a day, three cards, yours counts toward pity
       T.db.faire = nil
@@ -570,6 +655,7 @@ def check(seed, load_addon):
       f.tickets = 5000
       f.seed = %d
       f.pity.l, f.pity.e, f.pity.r = 60, 20, 5
+      f.deckBoxes = 2
       for _, c in ipairs(T.FAIRE.CARDS) do if c.rarity == 2 then f.album[c.id] = 1 end end
     ''' % (seed % 2000000000 + 7))
     save = lua.execute(SER)
@@ -623,6 +709,65 @@ def check(seed, load_addon):
     b.execute("TapCatForever:FaireReading()")
     ck(a.execute(DIGEST) == b.execute(DIGEST), "Sayge's Reading gives the same card after a crash")
 
+    # nothing about a deal moves the next card's numbers: a crash and a deal for another cat, or with a
+    # cat that has Trade Gold income, deals the same rarities and cards (only what a Common prize is for
+    # the cat can change)
+    a = fresh(save)
+    a.execute("TapCatForever:FaireDraw(100, 'MAGE')")
+    b = fresh(save)
+    b.execute("TapCatForever:FaireDraw(100, 'WARRIOR')")
+    c = fresh(save)
+    c.execute("TapCatForever.GatherIncome = function() return 2 end; TapCatForever:FaireDraw(100, 'MAGE')")
+    ca, cb, cc = a.execute(CARDS), b.execute(CARDS), c.execute(CARDS)
+    ck(ca == cb, "a crash and a deal for another cat: the same rarities and cards\n%s\n%s" % (ca[:300], cb[:300]))
+    ck(ca == cc, "a cat with Trade Gold income: the same rarities and cards\n%s\n%s" % (ca[:300], cc[:300]))
+    ck(a.eval("TapCatForever:FaireState().history[1].cls") == "MAGE" and b.eval("TapCatForever:FaireState().history[1].cls") == "WARRIOR", "each deal went to its cat")
+    # the Reading and Deck Boxes have streams of their own: doing one first never moves the deck's
+    seeds = "local f = TapCatForever:FaireState(); return f.seed .. ':' .. f.seedRead .. ':' .. f.seedBox"
+    a = fresh(save)
+    a.execute("TapCatForever:FaireReading(); TapCatForever:FaireOpenDeckBox(); TapCatForever:FaireDraw(20)")
+    b = fresh(save)
+    b.execute("TapCatForever:FaireDraw(20); TapCatForever:FaireOpenDeckBox(); TapCatForever:FaireReading()")
+    ck(a.execute(seeds) == b.execute(seeds), "the Reading or a Deck Box first leaves the deck's numbers where they were")
+    ck(a.eval("#TapCatForever:FaireState().history") == 22, "the Reading, a Deck Box and 20 cards")
+
+    # a save from before the Faire existed (no seed yet): the first seed comes from the save as it was
+    # loaded, so a crash before the first save deals the same cards, whatever happened after login
+    lua.execute("local f = TapCatForever.db.faire; f.seed, f.seedRead, f.seedBox = nil, nil, nil")
+    seedless = lua.execute(SER)
+    lua.execute("TapCatForever.db.taps = (TapCatForever.db.taps or 0) + 777")
+    other = lua.execute(SER)
+    a = fresh(seedless)
+    a.execute("TapCatForever:FaireDraw(20)")
+    b = fresh(seedless)
+    b.execute("local T = TapCatForever; T.db.taps = (T.db.taps or 0) + 500; T:AddCoins(1234); T:FaireDraw(20)")
+    ck(a.execute(CARDS) == b.execute(CARDS), "a save with no seed: the same first cards after a crash, whatever was played after login")
+    o = fresh(other)
+    o.execute("TapCatForever:FaireDraw(20)")
+    ck(o.eval("TapCatForever:FaireState().seed") != a.eval("TapCatForever:FaireState().seed"), "another account starts from another seed")
+
+    # an error part way through a deal: the cards dealt are kept and shown, the rest cost nothing
+    a = fresh(save)
+    a.execute(r"""
+      local T = TapCatForever
+      local f = T:FaireState()
+      f.tickets = 1000
+      local real, calls = T.AddCoins, 0
+      T.AddCoins = function(self, ...) calls = calls + 1; if calls == 3 then error("boom") end; return real(self, ...) end
+      _shown = nil
+      function T:PlayFaireReveal(list) _shown = #list end
+      _ok, _err = pcall(T.FaireDraw, T, 100)
+      T.AddCoins = real
+      local back = 0
+      for _, e in ipairs(f.history) do if e.k == "tickets" then back = back + e.n end end
+      _dealt, _back, _left, _spent = #f.history, back, f.tickets, f.stats.spent
+    """)
+    dealt = a.eval("_dealt")
+    ck(not a.eval("_ok") and "boom" in str(a.eval("_err")), "the error still shows")
+    ck(1 <= dealt < 100 and a.eval("_shown") == dealt, "the cards dealt before the error are revealed: %s" % dealt)
+    ck(a.eval("_left") == 1000 - 10 * dealt + a.eval("_back") and a.eval("_spent") == 10 * dealt,
+       "only the cards dealt cost tickets: %s left after %s cards" % (a.eval("_left"), dealt))
+
     # ---------------------------------------------------------------- test boosts, Casino, words
     lua.execute("TapCatForever.db.ui.testMode = true; TapCatForever.db.faire = nil")
     r = lua.execute(r'''
@@ -632,7 +777,7 @@ def check(seed, load_addon):
       local keys = {}
       for _, b in ipairs(T.TEST_BOOSTS) do if b.group == "Faire" then keys[b.key] = b end end
       for _, k in ipairs({ "faire100", "faire1000", "fairetokens", "fairebox", "fairelegpity", "faireepicpity", "fairefeat",
-          "fairecards", "faireshort", "fairegilded", "fairespares", "fairebanner" }) do
+          "fairecards", "faireshort", "fairegilded", "fairespares", "fairebanner", "fairefortunes" }) do
         ck(keys[k], "test boost " .. k)
       end
       ck(not keys.fairefeat.all and not keys.fairespares.all and not keys.fairebanner.all and keys.faire100.all, "which boosts are in All")
@@ -648,6 +793,7 @@ def check(seed, load_addon):
       ck(T:TestBoost("fairecards") and T:FaireCanTurnIn("portals"), "every card")
       ck(T:TestBoost("fairegilded") and T:FaireDeckCount("warlords", true) == 8 and f.gilded.warlords, "all Gilded")
       ck(T:TestBoost("fairespares") and f.spares.beasts_2 == 3, "+3 spares")
+      ck(T:TestBoost("fairefortunes") and T:FaireFortuneBanked("speed") == 8 * 3600, "8 h of every Fortune banked")
       local b0 = T:FaireFortnight()
       ck(T:TestBoost("fairebanner") and T:FaireFortnight() == b0 + 1, "next banner")
       ck(T:TestBoostAll("Faire") >= 9, "All Faire boosts")
@@ -666,7 +812,7 @@ def check(seed, load_addon):
     for name in ("Faire.lua", "FaireData.lua"):
         src = open(os.path.join(ROOT, name), encoding="utf-8").read()
         ck("!" not in src and "—" not in src, "%s: no exclamation marks or em dashes" % name)
-        ck(src.count("random(") == (1 if name == "Faire.lua" else 0), "%s: only a brand new seed uses math.random" % name)
+        ck("random(" not in src, "%s: never math.random" % name)
     adv = open(os.path.join(ROOT, "Adventure.lua"), encoding="utf-8").read()
     ck('FaireFortuneMult("speed", run.class)' in adv, "the Fortune of Agility speeds up the cat's attacks in Adventure")
     toc = open(os.path.join(ROOT, "TapCatForever.toc")).read().split()

@@ -87,7 +87,8 @@ F.COIN_PRIZE = { 20, 50 }
 F.GEAR_RARE_CHANCE = 0.20   -- the gear prize is Rare (blue) 20% of the time, else Uncommon (green)
 F.GOLD_SECONDS = 900        -- the Trade Gold prize: 15 minutes of income
 F.TICKETS_BACK = 3
--- Sayge's Dark Fortunes: 2 hours each for the receiving cat, banked up to 8 hours of each kind
+-- Sayge's Dark Fortunes: 2 hours each for the receiving cat, banked up to 8 hours of each kind. A banked
+-- Fortune never runs out; the player starts it when they like (TCF:FaireUseFortune) and it runs 2 hours.
 F.FORTUNE_SECONDS = 7200
 F.FORTUNE_BANK = 28800
 F.FORTUNE_BONUS = 0.10
@@ -104,7 +105,8 @@ F.PRIZE_CHEST = "heroic"
 -- what a duplicate pays
 F.DUP_FEATURED_TOKENS = 150   -- a featured Legendary you already have
 F.DUP_EPIC_TOKENS = 25        -- a featured Epic you already have
-F.ALL_OWNED_TOKENS = 150      -- a Legendary when you own every Ace and every past featured prize (plus a Heroic Cache)
+-- A Legendary that isn't the featured prize: an Ace you're missing, then a past featured Legendary you
+-- missed, then another copy of an Ace (Gilded, then Spares)
 
 ---------------------------------------------------------------- Professor Paleo and Lhara
 F.TURNIN_COINS = 1000         -- first turn-in of a full deck: a Heroic Cache, 1,000 TapCoins, a title and its card
