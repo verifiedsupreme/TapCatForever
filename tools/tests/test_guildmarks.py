@@ -220,7 +220,7 @@ def check(seed, load_addon):
       ck(f.sub:GetText():find(T.Commas(T:GuildMarks()), 1, true), "shows the marks: " .. tostring(f.sub:GetText()))
       local rows, names = 0, {}
       local pages = math.ceil(#T:QuartermasterGoods(craft) / #f.rows)
-      ck(pages == 2, "two pages: " .. pages)
+      ck(pages >= 2, "more than one page (Enchanting and Boss Prep add goods): " .. pages)
       for page = 1, pages do
         f.page = page; f:Refresh()
         for _, row in ipairs(f.rows) do
