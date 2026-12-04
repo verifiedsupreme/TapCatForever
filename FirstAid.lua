@@ -170,6 +170,7 @@ function TCF:UseBandage(run)
       s.mats[b[1]] = s.mats[b[1]] - 1
       run.catHP = min(run.catMax, run.catHP + run.catMax * b[8])
       run.bandageReady = run.t + TCF.BANDAGE_COOLDOWN
+      self.db.stats.bandagesUsed = (self.db.stats.bandagesUsed or 0) + 1   -- (1.7.17) for the Field Medic quest
       self:AdvEvent("ability", b[2], b[3])
       self:AdvEvent("heal", run.catMax * b[8])
       return true

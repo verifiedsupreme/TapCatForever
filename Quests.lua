@@ -53,6 +53,7 @@ local function weekKey()
   local sinceTue = (wday - 2) % 7
   return date("%Y%m%d", t - sinceTue * 86400)
 end
+TCF.QuestWeekKey = weekKey   -- (1.7.17) the Grand Commissions (Commissions.lua) change on the same Tuesday
 
 local function makeQuest(tpl, db, tier)
   tier = math.min(tier, #tpl[4])
@@ -170,7 +171,9 @@ function TCF:EnsureQuests()
     local canLevel = false
     for _, cd in pairs(db.classData) do if cd.level < (TCF.MAX_LEVEL or math.huge) then canLevel = true end end
     for i, tpl in ipairs(TCF.QUEST_TEMPLATES.daily) do
-      if tpl[3] ~= "levels" or canLevel then pool[#pool + 1] = i end
+      -- (1.7.17) a profession quest only for a trade one of the cats has (TradeQuests.lua)
+      local open = not TCF.QuestCounterOpen or TCF:QuestCounterOpen(tpl[3])
+      if (tpl[3] ~= "levels" or canLevel) and open then pool[#pool + 1] = i end
     end
     for n = 1, 3 do
       local pick = table.remove(pool, random(#pool))
@@ -183,7 +186,11 @@ function TCF:EnsureQuests()
   local wk = weekKey()
   if q.week ~= wk then
     q.week = wk
-    local tpl = TCF.QUEST_TEMPLATES.weekly[random(#TCF.QUEST_TEMPLATES.weekly)]
+    local wpool = {}
+    for _, w in ipairs(TCF.QUEST_TEMPLATES.weekly) do
+      if not TCF.QuestCounterOpen or TCF:QuestCounterOpen(w[3]) then wpool[#wpool + 1] = w end
+    end
+    local tpl = wpool[random(#wpool)]
     q.weekly = { makeQuest(tpl, db, 1) }
     q.weekly[1].key = "strong"   -- weekly quests also give a free Strongbox key
     q.weekly[1].kind = "weekly"

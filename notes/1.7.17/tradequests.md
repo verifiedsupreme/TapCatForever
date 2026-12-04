@@ -1,0 +1,6 @@
+**Trade Quests and the Weekly Grand Commission**
+- Your professions are on the quest board now. New daily quests ask you to fill work orders, craft, click glints, harvest your garden, reel in fish, cook or use bandages in Adventure, and a new weekly quest, Master Artisan, asks for 15 work orders. You only get quests for trades one of your cats has learned, and only what you do by hand counts.
+- Every Tuesday the Guildhall posts Grand Commissions on the Quests tab: a Journeyman one for everyone, plus Master and Grand ones as your cats reach the later spots. Each needs ore from a Mining cat, leather from a Skinning cat and cloth from a Tailoring cat, so your cats work together.
+- Handing in a part costs a small shipping fee in that cat's Trade Gold and pays it guild reputation and Renown points right away. If you have no cat of that family yet, any cat can hire a courier for TapCoins and three times the goods of its own family.
+- A finished commission pays TapCoins, a chest and Commission Seals for your whole account, with one more Seal if you also deliver the optional provisions (dishes, bandages and potions).
+- Seals buy the Grand Artisan title and three companion cats you can't get anywhere else: the Lodge Prowler, the Forge-Tempered Saber and the Guildmaster's War Saber.

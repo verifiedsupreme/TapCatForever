@@ -249,7 +249,11 @@ function TCF:PlotClick(i, seedKey)
   local p = g.plots[i]
   if not p or not p.seed then return self:Plant(i, seedKey or g.want[i]) end
   local sd = TCF.SEED_BY_KEY[p.seed]
-  if p.grown >= sd[4] then harvest(self, g, s, i); self:MarkDirty(); return true end
+  if p.grown >= sd[4] then
+    harvest(self, g, s, i)
+    self.db.stats.herbsHarvested = (self.db.stats.herbsHarvested or 0) + 1   -- (1.7.17) by hand, for the Green Paws quest
+    self:MarkDirty(); return true
+  end
   p.grown = min(sd[4], p.grown + 2 * waterMult(g) * self:GardenSpeed())  -- watering
   return true
 end

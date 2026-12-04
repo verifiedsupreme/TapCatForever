@@ -131,6 +131,7 @@ function TCF:CookPot()
   local discovered = not c.known[r[1]]
   c.known[r[1]] = true
   s.mats[r[1]] = (s.mats[r[1]] or 0) + 1
+  self.db.stats.dishesCooked = (self.db.stats.dishesCooked or 0) + 1   -- (1.7.17) by hand, for the Kitchen Duty quest
   self:ProfSkillUp("cooking", r.teach or r[5])
   if discovered then
     self.db.stats.recipesFound = (self.db.stats.recipesFound or 0) + 1
@@ -158,6 +159,7 @@ function TCF:CookKnown(key, auto)
   end
   consume(s, r[4])
   s.mats[key] = (s.mats[key] or 0) + 1
+  if not auto then self.db.stats.dishesCooked = (self.db.stats.dishesCooked or 0) + 1 end   -- (1.7.17) not the sous-chef's
   self:ProfSkillUp("cooking", r.teach or r[5])
   return true
 end
