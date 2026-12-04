@@ -1455,6 +1455,9 @@ function TCF:CreateWindow()
     -- (1.7.4) saved states, open or close anything, quick setters (TestTools.lua)
     local toolsBtn = Button(testBox, "Test tools...", 110, 16, function() TCF:ToggleTestTools() end)
     toolsBtn:SetPoint("TOPRIGHT", testBox, "TOPRIGHT", 0, 2)
+    -- (1.8.0) boosts for every system, each system adds its own (TestTools.lua)
+    local boostBtn = Button(testBox, "Boosts...", 90, 16, function() TCF:ToggleTestBoosts() end)
+    boostBtn:SetPoint("RIGHT", toolsBtn, "LEFT", -4, 0)
     local cheats = { { "+5,000 TapCoins", "coins" }, { "+10M Trade Gold", "gold" }, { "Unlock professions", "renown" },
                      { "+5 of each chest", "chests" }, { "+10 cat levels", "levels" }, { "Skip 1 hour", "hour" },
                      { "+1,000 taps", "taps" }, { "All companions", "companions" } }

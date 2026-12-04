@@ -254,6 +254,8 @@ function TCF:CreateTestTools()
 
   f.note = Text(f, "GameFontDisableSmall", nil, "CENTER"); f.note:SetPoint("BOTTOM", 0, 16); f.note:SetWidth(W - 40)
   f.note:SetText("Test mode only. These change your real save: keep a saved state to come back to.")
+  local boosts = Button(f, "Boosts...", 90, 22, function() TCF:ToggleTestBoosts() end)
+  boosts:SetPoint("TOPLEFT", 16, -14)
 
   function f:Refresh()
     for i, r in ipairs(self.snapRows) do
@@ -320,5 +322,222 @@ function TCF:TestGiveSet(set)
   end
   self:Print(string.format("Test: %s (%d pieces) is in your bag.", set.name or "the set", n), true)
   self:MarkDirty(); self:RefreshAll()
+  return true
+end
+
+---------------------------------------------------------------- boosts (1.8.0)
+-- Every system adds its own test boosts here, so the Boosts page always covers everything:
+--   TCF.RegisterTestBoost(group, key, label, fn, opts)   opts.all: part of the group's "All" button
+--   TCF.RegisterTestDayReset(key, fn)                    "New day" runs every one of these
+-- fn(self) runs on the cat you're playing; return false (or error) to say it didn't apply.
+TCF.TEST_BOOSTS = TCF.TEST_BOOSTS or {}
+TCF.TEST_BOOST_GROUPS = TCF.TEST_BOOST_GROUPS or {}
+TCF.TEST_DAY_RESETS = TCF.TEST_DAY_RESETS or {}
+
+function TCF.RegisterTestBoost(group, key, label, fn, opts)
+  if type(fn) ~= "function" then return end
+  for _, b in ipairs(TCF.TEST_BOOSTS) do if b.key == key then return end end
+  local known = false
+  for _, g in ipairs(TCF.TEST_BOOST_GROUPS) do if g == group then known = true end end
+  if not known then TCF.TEST_BOOST_GROUPS[#TCF.TEST_BOOST_GROUPS + 1] = group end
+  TCF.TEST_BOOSTS[#TCF.TEST_BOOSTS + 1] = { group = group, key = key, label = label, fn = fn, all = opts and opts.all }
+end
+
+function TCF.RegisterTestDayReset(key, fn)
+  if type(fn) == "function" then TCF.TEST_DAY_RESETS[key] = fn end
+end
+
+local function boostByKey(key)
+  for _, b in ipairs(TCF.TEST_BOOSTS) do if b.key == key then return b end end
+end
+
+-- runs one boost quietly; true when it applied
+local function runBoost(self, b)
+  local ok, r = pcall(b.fn, self)
+  if not ok and self.Print then self:Print("Test: " .. b.label .. " failed: " .. tostring(r), true) end
+  return ok and r ~= false
+end
+
+function TCF:TestBoost(key)
+  if not self:TestModeOn() then return false end
+  local b = boostByKey(key)
+  if not b then return false end
+  local done = runBoost(self, b)
+  if done then self:Print("Test: " .. b.label .. ".", false) end
+  self:MarkDirty(); self:RefreshAll()
+  return done
+end
+
+-- every "all" boost in a group, or in every group when group is nil
+function TCF:TestBoostAll(group)
+  if not self:TestModeOn() then return 0 end
+  local n = 0
+  for _, b in ipairs(TCF.TEST_BOOSTS) do
+    if b.all and (group == nil or b.group == group) and runBoost(self, b) then n = n + 1 end
+  end
+  self:Print(string.format("Test: %d boosts%s.", n, group and (" in " .. group) or ""), true)
+  self:MarkDirty(); self:RefreshAll()
+  return n
+end
+
+-- daily limits start over, as if a new day had begun
+function TCF:TestNewDay()
+  if not self:TestModeOn() then return 0 end
+  local n = 0
+  for _, fn in pairs(TCF.TEST_DAY_RESETS) do
+    local ok = pcall(fn, self)
+    if ok then n = n + 1 end
+  end
+  self:Print("Test: a new day. Daily limits start over.", true)
+  self:MarkDirty(); self:RefreshAll()
+  return n
+end
+
+-- skips time for Adventure, professions and everything that ticks with them (the "hour" cheat, n times)
+function TCF:TestSkipHours(h)
+  if not self:TestModeOn() then return false end
+  for _ = 1, h do self:TestCheat("hour") end
+  return true
+end
+
+---------------------------------------------------------------- boosts for the systems already here
+local R = TCF.RegisterTestBoost
+
+R("Time", "newday", "New day (daily limits)", function(self) self:TestNewDay() end)
+R("Time", "hour1", "Skip 1 hour", function(self) return self:TestSkipHours(1) end)
+R("Time", "hour8", "Skip 8 hours", function(self) return self:TestSkipHours(8) end)
+R("Time", "hour24", "Skip 24 hours", function(self) return self:TestSkipHours(24) end)
+
+R("Cat", "coins10m", "+10M TapCoins", function(self) self.db.coins = (self.db.coins or 0) + 1e7 end, { all = true })
+R("Cat", "lvl60", "Cat level 60", function(self) return self:TestSet("level60") end, { all = true })
+R("Cat", "chests10", "+10 of each chest", function(self)
+  for _, ch in ipairs(TCF.CHESTS or {}) do self.db.keys[ch.key] = (self.db.keys[ch.key] or 0) + 10 end
+end, { all = true })
+R("Cat", "comps", "All companions", function(self) self:TestCheat("companions") end, { all = true })
+R("Cat", "advall", "Adventure: all", function(self) return self:TestSet("advall") end)
+
+R("Professions", "gold1t", "+1T Trade Gold", function(self)
+  local s = self:ProfState(); s.gold = (s.gold or 0) + 1e12; s.lifetime = (s.lifetime or 0) + 1e12
+  s.runEarned = (s.runEarned or 0) + 1e12
+  if self.CheckProfUnlocks then self:CheckProfUnlocks() end
+end, { all = true })
+R("Professions", "profsopen", "Unlock professions", function(self) self:TestCheat("renown") end, { all = true })
+R("Professions", "skills300", "Skills to 300", function(self) return self:TestSet("skillmax") end, { all = true })
+R("Professions", "mats1k", "+1,000 every material", function(self)
+  local s = self:ProfState()
+  for key in pairs(TCF.MAT_BY_KEY or {}) do s.mats[key] = (s.mats[key] or 0) + 1000 end
+end, { all = true })
+R("Professions", "rp50", "+50 Renown points", function(self)
+  if not self.DepthState then return false end
+  local d = self:DepthState(); d.rp = (d.rp or 0) + 50
+end, { all = true })
+R("Professions", "rankmax", "Guild rank max", function(self)
+  if not (self.DepthState and TCF.GUILD_RANKS) then return false end
+  local craft = self:CraftProf()
+  self:DepthState().rep[craft] = TCF.GUILD_RANKS[#TCF.GUILD_RANKS].rep
+  if self.CheckGuildTitle then self:CheckGuildTitle(craft) end
+end, { all = true })
+
+R("Casino", "luckreset", "Lucky odds: fresh", function(self)
+  if not self.CasinoLuck then return false end
+  self:CasinoLuck().net = 0
+end)
+R("Casino", "respin", "Own Lucky Respin", function(self)
+  if not self.CasinoData then return false end
+  self:CasinoData().respin = time()
+end, { all = true })
+
+TCF.RegisterTestDayReset("casino", function(self) if self.CasinoLuck then self:CasinoLuck().net = 0 end end)
+TCF.RegisterTestDayReset("quests", function(self)
+  if self.db.quests then self.db.quests.day = "" end
+  if self.EnsureQuests then self:EnsureQuests() end
+end)
+
+---------------------------------------------------------------- the Boosts window
+-- one line per group heading, then its buttons four to a row; the wheel scrolls
+local LINES, BW_COLS = 13, 4
+function TCF:CreateTestBoosts()
+  local U = TCF.UI
+  local Text, Button = U.Text, U.Button
+  local W, H = 560, 470
+  local f = CreateFrame("Frame", "TapCatForeverTestBoosts", UIParent, U.BT)
+  f:SetSize(W, H); f:SetPoint("CENTER", 0, 40)
+  f:SetFrameStrata("DIALOG"); f:SetToplevel(true)
+  f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  if f.SetBackdrop then f:SetBackdrop(U.BACKDROP_DIALOG) end
+  f:Hide()
+  if UISpecialFrames then tinsert(UISpecialFrames, "TapCatForeverTestBoosts") end
+  local title = Text(f, "GameFontNormalLarge", "|cffff6060Test boosts|r"); title:SetPoint("TOP", 0, -16)
+  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", -6, -6)
+  local every = Button(f, "Boost everything", 140, 22, function() TCF:TestBoostAll(); f:Refresh() end)
+  every:SetPoint("TOPLEFT", 16, -14)
+
+  local SW = floor((W - 32 - 12) / BW_COLS)
+  f.heads, f.btns, f.alls, f.scroll = {}, {}, {}, 0
+  for i = 1, LINES do
+    local y = -46 - (i - 1) * 28
+    local h = Text(f, "GameFontNormal", nil, "LEFT"); h:SetPoint("TOPLEFT", 18, y - 6); f.heads[i] = h
+    local a = Button(f, "All", 60, 20, function(s) if s.group then TCF:TestBoostAll(s.group); f:Refresh() end end)
+    a:SetPoint("TOPRIGHT", -18, y - 2); f.alls[i] = a
+    f.btns[i] = {}
+    for c = 1, BW_COLS do
+      local b = Button(f, "", SW, 22, function(s) if s.key then TCF:TestBoost(s.key); f:Refresh() end end)
+      b:SetPoint("TOPLEFT", 16 + (c - 1) * (SW + 4), y)
+      f.btns[i][c] = b
+    end
+  end
+  f.note = Text(f, "GameFontDisableSmall", nil, "CENTER"); f.note:SetPoint("BOTTOM", 0, 14); f.note:SetWidth(W - 40)
+  f.note:SetText("Test mode only. Scroll for more. These change your real save: keep a saved state in Test tools.")
+  f:EnableMouseWheel(true)
+  f:SetScript("OnMouseWheel", function(s, d) s.scroll = max(0, min((s.maxScroll or 0), s.scroll - d)); s:Refresh() end)
+
+  -- the lines: { head = group } or { row = { boosts } }
+  function f:Lines()
+    local out = {}
+    for _, g in ipairs(TCF.TEST_BOOST_GROUPS) do
+      out[#out + 1] = { head = g }
+      local row
+      for _, b in ipairs(TCF.TEST_BOOSTS) do
+        if b.group == g then
+          if not row or #row == BW_COLS then row = {}; out[#out + 1] = { row = row } end
+          row[#row + 1] = b
+        end
+      end
+    end
+    return out
+  end
+
+  function f:Refresh()
+    local lines = self:Lines()
+    self.maxScroll = max(0, #lines - LINES)
+    self.scroll = min(self.scroll, self.maxScroll)
+    for i = 1, LINES do
+      local l = lines[i + self.scroll]
+      local h, a = self.heads[i], self.alls[i]
+      h:SetText(l and l.head or ""); h:SetShown(l and l.head and true or false)
+      local hasAll = false
+      if l and l.head then for _, b in ipairs(TCF.TEST_BOOSTS) do if b.group == l.head and b.all then hasAll = true end end end
+      a.group = hasAll and l.head or nil; a:SetShown(hasAll)
+      for c = 1, BW_COLS do
+        local btn, b = self.btns[i][c], l and l.row and l.row[c]
+        btn.key = b and b.key or nil
+        btn:SetText(b and b.label or "")
+        btn:SetShown(b and true or false)
+      end
+    end
+  end
+  f:SetScript("OnShow", function(self) self:Refresh() end)
+  return f
+end
+
+function TCF:ToggleTestBoosts()
+  if not self:TestModeOn() then
+    if self.testBoosts then self.testBoosts:Hide() end
+    return false
+  end
+  local f = self.testBoosts or self:CreateTestBoosts()
+  self.testBoosts = f
+  if f:IsShown() then f:Hide() else f:Show() end
   return true
 end

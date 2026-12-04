@@ -2131,6 +2131,7 @@ SlashCmdList.TAPCATFOREVER = function(msg)
   elseif cmd == "bag" then TCF:ToggleBag()
   elseif cmd == "companions" or cmd == "companion" or cmd == "pets" then TCF:ToggleCompanions()
   elseif cmd == "tools" and TCF:TestModeOn() then TCF:ToggleTestTools()
+  elseif cmd == "boosts" and TCF:TestModeOn() then TCF:ToggleTestBoosts()
   elseif cmd == "welcome" then TCF:ShowWelcome()
   elseif cmd == "testmode" then
     -- on any other character it can only be turned off (a save from before 1.7.0 may have it on)
