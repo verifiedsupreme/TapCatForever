@@ -418,6 +418,7 @@ TCF.UI.Builders.professions = function(page, win)
         vis(r, true)
         r.spot, r.spotFam = i, fam
         setSpotPicture(r, f.ops[i]); r.pick.tex:SetTexture(TCF.Icon(toolIcon(fam)))
+        if TCF.HallToolLook then TCF:HallToolLook(r.pick.tex) end   -- (1.7.17) the Gilded Tool
         r.popT = nil; r.pop:Hide()
       end
     end
@@ -1599,6 +1600,7 @@ TCF.UI.Builders.professions = function(page, win)
     if IsShiftKeyDown() then TCF:PrestigeTrade() else TCF:Print("Shift-click to sell everything you bought with Trade Gold for Renown.", true) end
   end)
   renBtn:SetPoint("TOPLEFT", 16, -234)
+  if TCF.HallAttach then TCF:HallAttach(renView, renBtn, win) end   -- (1.7.17) the Hall of Renown button (UI_HallOfRenown.lua)
   local function refreshRenown()
     local s = TCF:ProfState()
     local gain = TCF:RenownOnReset()
@@ -2101,7 +2103,7 @@ TCF.UI.Builders.professions = function(page, win)
     elseif target == upgView then refreshUpgrades(prof)
     elseif target == gardenerView then refreshGardener()
     elseif target == craftView then refreshCraft(fam and fam.craft or prof)
-    elseif target == renView then refreshRenown(); refreshPerks()
+    elseif target == renView then refreshRenown(); refreshPerks(); if TCF.HallRefreshButton then TCF:HallRefreshButton() end
     elseif target == guildView then refreshGuild()
     else MAIN[prof][2]() end
   end

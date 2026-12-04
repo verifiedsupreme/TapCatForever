@@ -18,7 +18,8 @@ def check(seed, load_addon):
         if c.price > 0 then cheapest = math.min(cheapest, c.price); dearest = math.max(dearest, c.price)
         else
           nEarned = nEarned + 1
-          ck(T.CompanionTier(c), "an earned companion names a real Adventure tier: " .. c.key)
+          -- (1.7.17) or a Renown milestone (the Hall of Renown's Skyborne Ledger Cat)
+          ck(T.CompanionTier(c) or (c.renown and c.earnText), "an earned companion names a real Adventure tier: " .. c.key)
         end
       end
       ck(#T.COMPANIONS >= 40, "lots of companions: " .. #T.COMPANIONS)

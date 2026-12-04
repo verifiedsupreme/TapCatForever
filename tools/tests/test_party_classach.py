@@ -198,7 +198,7 @@ check(ui.header:GetText():find("Priest", 1, true), "picking another class")
 win.acScroll = 100; win:RefreshAchievements()
 check(win.acScroll == #TCF.CLASS_ACHIEVEMENTS - ui.nRows, "scrolls to the end: " .. win.acScroll)
 local last = ui.rows[ui.nRows]
-check(last:IsShown() and last.name:GetText():find("Party Regular", 1, true), "last row")
+check(last:IsShown() and last.name:GetText():find(TCF.CLASS_ACHIEVEMENTS[#TCF.CLASS_ACHIEVEMENTS].name, 1, true), "last row")   -- (1.7.17 the Hall of Renown adds its own at the end)
 ui.acc.scripts.OnClick(ui.acc)
 check(win.achMode == "account" and ui.header:GetText():find("Achievements", 1, true) and not ui.picks[1]:IsShown(), "back to the account view")
 local acc1 = 0; for _ in pairs(TCF.db.achievements) do acc1 = acc1 + 1 end

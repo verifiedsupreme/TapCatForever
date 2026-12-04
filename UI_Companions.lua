@@ -727,6 +727,8 @@ function TCF:CreateCompanionWindow()
           cell.info:SetText(missing and "|cffff5555Not in your game|r" or string.format("|cffffa040%s TapCoins|r", TCF.Commas(c.price)))
           cell.btn:SetText("Buy")
           if missing or (TCF.db.coins or 0) < c.price then cell.btn:Disable() else cell.btn:Enable() end
+        elseif c.earnInfo then   -- (1.7.17) earned another way (the Hall of Renown)
+          cell.info:SetText(c.earnInfo); cell.btn:SetText(c.earnBtn or "Earned"); cell.btn:Disable()
         else
           local _, t = TCF.CompanionTier(c)
           local real = t and not t.raid
@@ -826,6 +828,8 @@ function TCF:RefreshCompendiumCompanions(f, ctx)
         c.info:SetText(mine == comp and "|cff66ff66With your cat|r" or "|cff66ff66Owned|r")
       elseif comp.price > 0 then
         c.info:SetText(string.format("|cffffa040%s TapCoins|r", TCF.Commas(comp.price)))
+      elseif comp.earnInfo then
+        c.info:SetText(comp.earnInfo)
       else
         local _, t = TCF.CompanionTier(comp)
         c.info:SetText("|cffffd100" .. ((t and not t.raid) and "Finish " or "Clear ") .. (t and t.name or "a dungeon") .. (t and not t.raid and " in WoW" or "") .. "|r")

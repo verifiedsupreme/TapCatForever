@@ -364,7 +364,7 @@ function TCF:FillOrder(id, craft)
       table.remove(list, k)
       local d = depth(self)
       d.orderAt = d.orderAt or {}
-      d.orderAt[craft] = time() + TCF.ORDER_REFILL
+      d.orderAt[craft] = time() + (self.OrderRefill and self:OrderRefill() or TCF.ORDER_REFILL)   -- (1.7.17) Swift Orders, HallOfRenown.lua
       d.filled = (d.filled or 0) + 1
       self:Print(string.format("Order filled: %s, +%d reputation%s.", TCF.GoldStr(gold), o.rep,
         (o.coins or 0) > 0 and string.format(", %d TapCoins", o.coins) or ""), true)

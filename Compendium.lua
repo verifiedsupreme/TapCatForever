@@ -171,6 +171,8 @@ local function getLine(g)
     return string.format("In WoW: finish a real %s with TapCatForever on, %s chance each time", what, pct(g.chance))
   elseif k == "craft" then
     return craftLine(g.prof, g.skill, g.mats), whereLine(g.prof)
+  elseif k == "renown" and TCF.HallSkinLine then   -- (1.7.17) HallOfRenown.lua
+    return TCF.HallSkinLine(g)
   end
 end
 
@@ -340,6 +342,8 @@ function TCF:HowToGet(it)
     for _, line in ipairs(self:CosmeticSetLines(it)) do add(line) end
   elseif src == "purr" and self.PurrUnlockLine then
     add(self:PurrUnlockLine(it))
+  elseif src == "renown" and self.HallHowToGet then   -- (1.7.17) the Hall of Renown's regalia
+    for _, line in ipairs(self:HallHowToGet(it)) do add(line) end
   elseif src == "retired" then
     add("No longer available. Players who have it keep it.")
   end
@@ -348,7 +352,7 @@ function TCF:HowToGet(it)
 end
 
 -- A short word for where a skin comes from (shown on grid cells): chest, quest, craft...
-local TAG = { chest = "chest", quest = "quest", expedition = "exped.", craft = "craft" }
+local TAG = { chest = "chest", quest = "quest", expedition = "exped.", craft = "craft", renown = "renown" }
 function TCF.SkinSourceTag(it)
   -- an Adventure boss drop comes first (the Emberheart Cat is also a rarer expedition find)
   if #skinDrops(it) > 0 then return "drop" end
