@@ -488,6 +488,44 @@ function TCF:GuildSourceLines(it)
   return out
 end
 
+---------------------------------------------------------------- test boosts (TestTools.lua, test mode only)
+if TCF.RegisterTestBoost then
+  local R = TCF.RegisterTestBoost
+  R("Guild Marks", "gmmarks", "+10,000 marks every guild", function(self)
+    for _, craft in ipairs(TCF.GUILD_ORDER) do self:AddGuildMarks(craft, 10000) end
+  end, { all = true })
+  -- this cat is Grand Master in every guild, with the marks (and TapCoins) for every good each
+  -- quartermaster sells that it doesn't have yet
+  R("Guild Marks", "gmafford", "Every good affordable", function(self)
+    local d = TCF.DepthState(self)
+    local top = TCF.GUILD_RANKS[#TCF.GUILD_RANKS].rep
+    local coins = 0
+    for _, craft in ipairs(TCF.GUILD_ORDER) do
+      if (d.rep[craft] or 0) < top then
+        self:GuildMarks(craft)   -- (seeded first, so the new reputation isn't counted again)
+        d.rep[craft] = top
+      end
+      local need = 0
+      for _, g in ipairs(self:QuartermasterGoods(craft)) do
+        if not self:QuartermasterHave(g.key, craft) then need = need + g.marks; coins = coins + g.coins end
+      end
+      local have = self:GuildMarks(craft)
+      if have < need then self:AddGuildMarks(craft, need - have) end
+    end
+    if self.CheckGuildTitle then self:CheckGuildTitle(self:CraftProf()) end
+    if (self.db.coins or 0) < coins then self.db.coins = coins end
+  end, { all = true })
+  R("Guild Marks", "gmweek", "Weekly goods back", function(self)
+    local a = self.db.guildQM
+    if type(a) ~= "table" then return false end
+    a.weekly = {}
+  end)
+  -- the Heroic Cache and every other weekly good is for sale again after the weekly reset
+  TCF.RegisterTestWeekReset("guildmarks", function(self)
+    if type(self.db.guildQM) == "table" then self.db.guildQM.weekly = {} end
+  end)
+end
+
 ---------------------------------------------------------------- login
 if CreateFrame then
   local ev = CreateFrame("Frame")

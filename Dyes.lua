@@ -502,3 +502,24 @@ if Cat then
     end
   end
 end
+
+---------------------------------------------------------------- test boosts (TestTools.lua, test mode only)
+if TCF.RegisterTestBoost then
+  local R = TCF.RegisterTestBoost
+  R("Dyes", "dyevats", "Every Dye Vat", function(self)
+    if vatLevel(self) >= #TCF.DYE_VATS then return false end
+    self.db.dyeVat = #TCF.DYE_VATS
+  end, { all = true })
+  -- 20 of every dye, and 5 of each daily material for the two-tone mordant
+  R("Dyes", "dyestack", "+20 of every dye", function(self)
+    local s = self:ProfState()
+    for _, d in ipairs(TCF.DYES) do s.mats[d.key] = (s.mats[d.key] or 0) + 20 end
+    for k in pairs(TCF.DAILY_MATS or {}) do s.mats[k] = (s.mats[k] or 0) + 5 end
+  end, { all = true })
+  R("Dyes", "dyewash", "Wash out every dye", function(self)
+    local cd = self.db.classData and self.db.classData[self.db.class]
+    if type(cd) ~= "table" or type(cd.dyes) ~= "table" or next(cd.dyes) == nil then return false end
+    cd.dyes = {}
+  end)
+  R("Dyes", "dyenovat", "No Dye Vat", function(self) self.db.dyeVat = nil end)
+end

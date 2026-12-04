@@ -468,3 +468,55 @@ function TCF:CompanionTooltip(tt, c)
     tt:AddLine("Favourite treat: not found yet. It gives double fondness.", 0.7, 0.7, 0.7, true)
   end
 end
+
+---------------------------------------------------------------- test boosts (TestTools.lua, test mode only)
+-- the present limits start over: every companion can bring one again today
+local function giftsReset(self)
+  local st = FS(self)
+  st.giftDay, st.giftN, st.giftGot = nil, nil, {}
+end
+-- every companion you own gets at least this much fondness (and its favourite is found)
+local function fondAll(self, f)
+  local st, n = FS(self), 0
+  for _, c in ipairs(TCF.COMPANIONS or {}) do
+    if self:CompanionOwned(c.key) then
+      if (tonumber(st.fond[c.key]) or 0) < f then st.fond[c.key] = f end
+      st.favFound[c.key] = st.favFound[c.key] or TCF.CompanionFavourite(c.key)
+      n = n + 1
+    end
+  end
+  if n > 0 then
+    if self.CheckAchievements then self:CheckAchievements() end
+    self:CompanionNotify()
+  end
+  return n > 0
+end
+if TCF.RegisterTestBoost then
+  local R = TCF.RegisterTestBoost
+  R("Companion Treats", "ctfondmax", "Fondness max (owned)", function(self) return fondAll(self, TCF.FONDNESS_MAX) end, { all = true })
+  -- presents open at 8 hearts, with room left to feed treats to the last heart
+  R("Companion Treats", "ctfond8", "Fondness 8 hearts (owned)", function(self) return fondAll(self, TCF.FONDNESS_HEARTS[8]) end)
+  R("Companion Treats", "cttreats", "+20 of every treat", function(self)
+    local mats = self:ProfState().mats
+    for _, t in ipairs(TCF.TREATS) do mats[t.key] = (mats[t.key] or 0) + 20 end
+  end, { all = true })
+  R("Companion Treats", "ctcatnip", "+5 Catnip Elixir", function(self)
+    if not TCF.MAT_BY_KEY.p_catnip then return false end
+    local mats = self:ProfState().mats
+    mats.p_catnip = (mats.p_catnip or 0) + 5
+  end, { all = true })
+  R("Companion Treats", "ctgifts", "Presents: reset today's", function(self) giftsReset(self) end, { all = true })
+  R("Companion Treats", "ctbeds", "Every companion bed", function(self)
+    local st = FS(self)
+    for _, b in ipairs(TCF.COMPANION_BEDS) do st.beds[b.key] = st.beds[b.key] or time() end
+    st.bed = st.bed or TCF.COMPANION_BEDS[1].key
+    self:CompanionNotify()
+  end, { all = true })
+  R("Companion Treats", "ctfond0", "Fondness to 0", function(self)
+    local st = FS(self)
+    st.fond, st.favFound = {}, {}
+    self:CompanionNotify()
+  end)
+  -- presents are a daily limit (TCF.COMPANION_GIFTS_PER_DAY for the account)
+  TCF.RegisterTestDayReset("companiongifts", giftsReset)
+end

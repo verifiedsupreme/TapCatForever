@@ -432,3 +432,48 @@ do
     end
   end
 end
+
+---------------------------------------------------------------- test boosts (TestTools.lua, test mode only)
+if TCF.RegisterTestBoost then
+  local R = TCF.RegisterTestBoost
+  -- the best thing of a kind this cat has (the list's last one it holds)
+  local function best(s, keys)
+    local pick
+    for _, k in ipairs(keys) do if (s.mats[k] or 0) >= 1 then pick = k end end
+    return pick
+  end
+  R("Satchel", "satpockets", "Every pocket open", function(self)
+    local acc = self.db.satchelPockets
+    if type(acc) ~= "table" then acc = {}; self.db.satchelPockets = acc end
+    for _, p in ipairs(TCF.SATCHEL_POCKETS) do acc[p.key] = true end
+  end, { all = true })
+  -- 20 of every dish, potion and supply in this cat's bag, and the best of each packed
+  R("Satchel", "satstock", "+20 dishes, potions, supplies", function(self)
+    local s = self:ProfState()
+    local dishes, potions, supplies = {}, {}, {}
+    for _, r in ipairs(TCF.COOK_RECIPES or {}) do dishes[#dishes + 1] = r[1] end
+    for _, p in ipairs(TCF.POTIONS or {}) do potions[#potions + 1] = p[1] end
+    for _, sp in ipairs(TCF.SUPPLIES) do supplies[#supplies + 1] = sp.key end
+    for _, list in ipairs({ dishes, potions, supplies }) do
+      for _, k in ipairs(list) do if TCF.MAT_BY_KEY[k] then s.mats[k] = (s.mats[k] or 0) + 20 end end
+    end
+    local b = self:SatchelState()
+    b.dish = b.dish or best(s, dishes)
+    b.potion = b.potion or best(s, potions)
+    b.supply = b.supply or best(s, supplies)
+  end, { all = true })
+  -- every supply loaded with a full set of charges
+  R("Satchel", "satcharges", "Supply charges full", function(self)
+    local b = self:SatchelState()
+    for _, sp in ipairs(TCF.SUPPLIES) do b.charges[sp.key] = TCF.SATCHEL_CHARGES end
+    b.warned = nil
+  end, { all = true })
+  R("Satchel", "satrefill", "Quartermaster refill on", function(self) self:SatchelSetRefill(true) end)
+  -- back to a satchel with no pockets, nothing packed and no charges (to try opening them again)
+  R("Satchel", "satempty", "Empty the satchel", function(self)
+    self.db.satchelPockets = {}
+    local b = self:SatchelState()
+    b.dish, b.potion, b.supply, b.refill, b.warned = nil, nil, nil, nil, nil
+    b.charges = {}
+  end)
+end

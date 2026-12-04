@@ -77,3 +77,55 @@ function TCF:QuestCounterOpen(counter)
   local ok, yes = pcall(f, self)
   return ok and yes and true or false
 end
+
+---------------------------------------------------------------- test boosts (TestTools.lua, test mode only)
+-- the profession counters (the quests that count what a cat does in its trade)
+local TRADE_COUNTER = {}
+for _, t in ipairs(DAILY) do TRADE_COUNTER[t[3]] = true end
+for _, t in ipairs(WEEKLY) do TRADE_COUNTER[t[3]] = true end
+TCF.TRADE_QUEST_COUNTERS = TRADE_COUNTER
+
+-- a quest from a template, as Quests.lua rolls them (its counter starts from now)
+local function testQuest(self, tpl, tier, kind)
+  tier = math.min(tier, #tpl[4])
+  return { name = tpl[1], desc = string.format(tpl[2], TCF.Commas(tpl[4][tier])), counter = tpl[3],
+    goal = tpl[4][tier], reward = tpl[5][tier], icon = tpl[6], base = COUNTERS[tpl[3]](self.db), claimed = false,
+    key = kind == "weekly" and "strong" or "pouch", kind = kind }
+end
+
+if TCF.RegisterTestBoost then
+  local R = TCF.RegisterTestBoost
+  -- today's daily quests become trade quests (up to three your cats can do), and this week's weekly
+  -- quest becomes Master Artisan, so each one can be tried straight away
+  R("Trade Quests", "tqboard", "Trade quests on the board", function(self)
+    if not self.EnsureQuests then return false end
+    self:EnsureQuests()
+    local q = self.db.quests
+    local pool = {}
+    for _, t in ipairs(DAILY) do if self:QuestCounterOpen(t[3]) then pool[#pool + 1] = t end end
+    if #pool == 0 then return false end
+    q.daily = {}
+    for n = 1, math.min(3, #pool) do
+      local tpl = table.remove(pool, math.random(#pool))
+      q.daily[n] = testQuest(self, tpl, 1, "daily")
+    end
+    q.weekly = { testQuest(self, WEEKLY[1], 1, "weekly") }
+    return true
+  end)
+  -- every open trade quest (daily and weekly) is done and ready to claim
+  R("Trade Quests", "tqdone", "Finish trade quests", function(self)
+    if not self.EnsureQuests then return false end
+    self:EnsureQuests()
+    local q, n = self.db.quests, 0
+    for _, list in ipairs({ q.daily or {}, q.weekly or {} }) do
+      for _, quest in ipairs(list) do
+        if type(quest) == "table" and not quest.claimed and TRADE_COUNTER[quest.counter] and COUNTERS[quest.counter] then
+          quest.base = COUNTERS[quest.counter](self.db) - (tonumber(quest.goal) or 0)
+          quest.char, quest.others = nil, nil
+          n = n + 1
+        end
+      end
+    end
+    return n > 0
+  end, { all = true })
+end
