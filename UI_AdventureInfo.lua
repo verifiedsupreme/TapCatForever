@@ -17,13 +17,14 @@ local GUIDE = {
     "The line under the fight always says what your cat is doing and what it waits for. Hover the zone name to see what is left to earn there." },
   { title = "How Adventure works: rewards", body =
     "|cffffd100First kills|r: the first time your cat beats each boss it gets a reward that grows with the zone:\n" ..
-    "- Open-world zones: a green piece of gear or a Cat Treat Pouch\n" ..
-    "- Early dungeons: a piece of the boss's loot, sometimes with a Pouch\n" ..
+    "- Open-world zones: a green piece of gear or 5 Prize Tickets\n" ..
+    "- Early dungeons: a piece of the boss's loot, sometimes with 5 Prize Tickets\n" ..
     "- Dungeons from level 30: a Rare or better piece, with a chance of an Adventurer's Strongbox\n" ..
     "- Dungeons from level 45: two pieces, or a piece and a Dungeon Chest\n" ..
     "- Raids: two pieces with a chance of a Raider's Hoard. Final bosses: two or three pieces and a Hoard\n\n" ..
     "|cffffd100Zone clears|r: TapCoins and a chest the first time each cat clears a zone (a quarter of the TapCoins if another of your cats cleared it first).\n\n" ..
-    "|cffffd100Chests for fighting time|r: boss kills can drop a Cat Treat Pouch (raids: a Raider's Hoard). The chance a kill starts at 0% and grows the longer your cat fights, then starts again after a drop. Finishing a dungeon again can give a Dungeon Chest the same way. Hover the zone name to see each chance right now.\n\n" ..
+    "|cffffd100Rewards for fighting time|r: boss kills can drop 3 Prize Tickets for your Ticket Jar, and every 5th drop for a cat is an Adventurer's Strongbox (raids: a Raider's Hoard). The chance a kill starts at 0% and grows the longer your cat fights, then starts again after a drop. Finishing a dungeon again can give a Dungeon Chest the same way. Hover the zone name to see each chance right now.\n\n" ..
+    "|cffffd100The Ticket Jar|r: idle rewards (fighting, expeditions, fishing buddies, companion presents) share a Jar of 30 Prize Tickets a day for your whole account. Once it is full they pay 10 TapCoins each instead. 10 tickets buy a draw from Sayge's Darkmoon Deck.\n\n" ..
     "|cffffd100Small finds|r: regular enemies now and then drop plain gear, cloth and meat.\n\n" ..
     "|cffffd100Farming|r: later kills of a boss have a small chance to drop its loot again, at most about 0.3% a kill for a piece, and most are under 0.1% a kill. Bosses and loot shows each chance; press Farm to stay on a boss until the piece drops.\n\n" ..
     "Some bosses also drop cat skins and effects (Cosmetic only)." },
@@ -208,7 +209,7 @@ TCF.UI.Builders.adventure = function(page, win)
       end
     end
     self.empty:SetText(#list == 0 and (TCF.AdvBand(t) == "world"
-      and "Open-world bosses have no loot tables of their own. Their first kill gives a green piece or a Cat Treat Pouch, and chests can hold this zone's gear."
+      and "Open-world bosses have no loot tables of their own. Their first kill gives a green piece or 5 Prize Tickets, and chests can hold this zone's gear."
       or "Nothing from this boss suits your cat's class.") or "")
     self.pageText:SetText(pages > 1 and string.format("%d / %d", self.page, pages) or "")
     self.prev:SetShown(pages > 1); self.next:SetShown(pages > 1)

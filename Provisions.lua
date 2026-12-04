@@ -43,7 +43,7 @@ TCF.PROVISIONS = {
     effect = "+25% XP for every cat that went, even if the trip fails." },
   { key = "sack", name = "Lucky Charm Sack", icon = "INV_Misc_Bag_11", fallback = "INV_Misc_Bag_10_Blue",
     parts = { { "rare", 1 }, { "daily", 1 } },
-    effect = "One extra chest roll if the trip succeeds. Only for trips of 2 hours or more." },
+    effect = "One extra bonus roll if the trip succeeds: the trip's own chest or Prize Tickets. Only for trips of 2 hours or more." },
 }
 TCF.PROVISION_BY_KEY = {}
 for _, p in ipairs(TCF.PROVISIONS) do TCF.PROVISION_BY_KEY[p.key] = p end
@@ -423,7 +423,7 @@ function TCF:ProvisionsClaimSolo(ex, e, won, xp)
   if ex.crate == "sack" then
     local kind = e.chest[1] == "heroic" and "strong" or "pouch"
     if random() < TCF.ExpeditionBonusChance(e) then
-      self:AwardChest(kind, e.name)
+      self:AwardChestOrTickets(kind, e.name, "expedition")
     else
       self:Print("Your Lucky Charm Sack's extra chest roll came up empty this time.", true)
     end
@@ -542,7 +542,7 @@ function TCF:ProvisionsClaimParty(g, won, xp)
     local _, _, _, chance = TCF.GroupExpRewards(g.place, g.len, g.diff, #(g.players or {}))
     local main = TCF.GroupExpChests(g.place, g.diff)
     if random() < (chance or 0) then
-      self:AwardChest(main, "Party expedition: " .. name, true, mine[1])
+      self:AwardChestOrTickets(main, "Party expedition: " .. name, "party", true, mine[1])
     else
       self:Print("Your Lucky Charm Sack's extra chest roll came up empty this time.", true)
     end

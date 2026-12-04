@@ -60,10 +60,14 @@ def check(seed, load_addon):
       ck(T:ChestsOf("strong", "MAGE") == 1 and T.db.keys.strong == 1, "the Mage's Strongbox")
       T:SetClass("WARRIOR"); T:CD("WARRIOR").level = 5
       ck(T.db.keys.strong == 0 and T:ChestCount() == 0, "the Warrior's bag is its own")
-      T:AwardChest("pouch", "Test")
-      T:AwardChest("pouch", "Test", nil, "MAGE")   -- a chest for another cat
-      ck(T:ChestsOf("pouch", "WARRIOR") == 1 and T:ChestsOf("pouch", "MAGE") == 1, "explicit class")
-      ck(T:ChestStamps("pouch", "MAGE")[1].level == 20 and T:ChestStamps("pouch", "WARRIOR")[1].level == 5, "each stamped with its own cat's level")
+      T:AwardChest("raid", "Test")
+      T:AwardChest("raid", "Test", nil, "MAGE")   -- a chest for another cat
+      ck(T:ChestsOf("raid", "WARRIOR") == 1 and T:ChestsOf("raid", "MAGE") == 1, "explicit class")
+      ck(T:ChestStamps("raid", "MAGE")[1].level == 20 and T:ChestStamps("raid", "WARRIOR")[1].level == 5, "each stamped with its own cat's level")
+      -- (1.8.0) a pouch asked for anywhere is 3 Prize Tickets for the Ticket Jar, never a new pouch
+      local tk0 = T:FaireState().tickets
+      T:AwardChest("pouch", "Test", nil, "MAGE")
+      ck(T:ChestsOf("pouch", "MAGE") == 0 and T:ChestsOf("pouch", "WARRIOR") == 0 and T:FaireState().tickets == tk0 + 3, "a pouch is Prize Tickets now")
       -- level-up chests go to the cat that levelled (expedition XP while playing another cat)
       local mage = T:CD("MAGE"); mage.level = 24; mage.xp = 0
       T.db.levelPaid.MAGE = 24
@@ -90,7 +94,8 @@ def check(seed, load_addon):
       local st0 = T.db.expeditions or { active = {} }
       T.db.expeditions = st0; st0.active = st0.active or {}
       local e = T.EXPEDITIONS[1]
-      local saved = e.chest[2]; e.chest[2] = 1
+      -- (its own chest: a Strongbox here, since a pouch roll pays Prize Tickets since 1.8.0)
+      local saved = e.chest; e.chest = { e.chest[1] == "pouch" and "strong" or e.chest[1], 1 }
       table.insert(st0.active, { key = e.key, members = { "ROGUE", "MAGE", "PRIEST" }, start = 0, finish = 0, power = 1, chance = 1 })
       local before = T:ChestsOf(e.chest[1], "ROGUE")
       T:ClaimExpedition(#st0.active)
@@ -109,13 +114,13 @@ def check(seed, load_addon):
       T.AddClassXP, T.paidOther = xp0, nil
       ck(T:ChestsOf("raid", "WARRIOR") == wRaid + 1 and T:ChestsOf("raid", "ROGUE") == rRaid + (e.chest[1] == "raid" and 1 or 0), "other chests during a claim: the cat you play")
       ck(T:ChestsOf(e.chest[1], "ROGUE") >= rogueMain + 1, "the expedition's own chest still to the Rogue")
-      e.chest[2] = saved
+      e.chest = saved
       ck(T.claimChests == nil and T.chestOwner == nil, "owner cleared")
       -- 5. opening uses the stamp: a level 5 pouch opened by a level 60 cat holds low gear
       T:SetClass("WARRIOR")
       for _, ch in ipairs(T.CHESTS) do T.db.keys[ch.key] = 0 end
       local w = T:CD("WARRIOR"); w.level = 5
-      for i = 1, 30 do T:AwardChest("pouch", "Test") end
+      T:AddChests("pouch", 30, "WARRIOR", 5)   -- (old pouches, saved before 1.8.0)
       w.level = 60
       T.lastStamp = nil
       local over = 0
@@ -127,9 +132,9 @@ def check(seed, load_addon):
       end
       ck(over == 0 and T.db.keys.pouch == 0, "a level 5 pouch holds level 5 gear: " .. over)
       ck(T.openStamp == nil, "stamp cleared after opening")
-      -- a bought chest is for the cat's level now
+      -- a bought chest is for the cat's level now (the pouch is not sold any more: a Strongbox)
       T.db.coins = 100000
-      T:OpenChest("pouch")
+      T:OpenChest("strong")
       ck(T.lastChest and T.lastChest.stamp == 60, "bought: stamped 60")
       -- Open picks the level asked for, then the last opened, then the highest
       T:AwardChest("strong", "T", nil, nil, 10); T:AwardChest("strong", "T", nil, nil, 30); T:AwardChest("strong", "T", nil, nil, 30)
@@ -140,8 +145,8 @@ def check(seed, load_addon):
       local s0, opened0 = T:ChestsOf("strong"), T.db.stats.chests
       ck(T:OpenChest("strong", true, 10) == nil and T:ChestsOf("strong") == s0 and T.db.stats.chests == opened0, "no level 10 left: nothing opens")
       -- 6. the Treasure Bag: a row per kind and level, paging, tooltip, other cats
-      for _, lv in ipairs({ 5, 10, 15, 20, 25, 30, 35 }) do T:AwardChest("pouch", "T", nil, nil, lv) end
-      T:AwardChest("pouch", "T", nil, nil, 20)
+      for _, lv in ipairs({ 5, 10, 15, 20, 25, 30, 35 }) do T:AddChests("pouch", 1, nil, lv) end
+      T:AddChests("pouch", 1, nil, 20)
       if T.bag then T.bag:Hide() end
       T.bag = nil
       local bag = T:CreateBag(); bag:Show(); bag:Refresh()

@@ -81,7 +81,15 @@ function TCF:CatchFish(byBuddy, bag)
   if key then s.mats[key] = (s.mats[key] or 0) + 1 end
   self:ProfSkillUp("fishing", spot.teach or spot.skill)
   if kind == "treasure" then
-    giveChest(self, "pouch", "Message in a Bottle", bag)
+    -- (1.8.0) Prize Tickets instead of a Cat Treat Pouch (FairePouches.lua): one you reel in yourself pays
+    -- 10 tickets (twice a day for the account, then the Jar); the buddy's go to the Ticket Jar
+    if bag then
+      local got, coins = self:FairePouch("buddy", nil, nil, true)
+      bag.tickets = (bag.tickets or 0) + got
+      bag.coins = (bag.coins or 0) + coins
+    else
+      self:FairePouch(byBuddy and "buddy" or "bottle", "Message in a Bottle")
+    end
     return "Message in a Bottle", kind
   elseif kind == "pinchy" then
     -- Mr. Pinchy grants a wish
@@ -164,7 +172,7 @@ local function advance(self, dt, offline)
       f.bp = f.bp - every
       self:CatchFish(true, bag)
     end
-    -- offline catch-up: one line for every chest the buddy fished up
+    -- offline catch-up: one line for every chest the buddy fished up, and the Prize Tickets from bottles
     if bag and next(bag) and not self.tradeQuiet then
       local parts = {}
       for _, ch in ipairs(TCF.CHESTS) do
@@ -175,7 +183,15 @@ local function advance(self, dt, offline)
           parts[#parts + 1] = "|c" .. hex .. ch.name .. "|r x" .. bag[ch.key]
         end
       end
-      self:Print("While you were away your fishing buddy found " .. table.concat(parts, ", ") .. ". Open them from your Treasure Bag.")
+      local chests = #parts > 0
+      if (bag.tickets or 0) > 0 then
+        parts[#parts + 1] = (TCF.FaireTicketsWord and TCF.FaireTicketsWord(bag.tickets) or (bag.tickets .. " Prize Tickets")) .. " for your Ticket Jar"
+      end
+      if (bag.coins or 0) > 0 then parts[#parts + 1] = string.format("%d TapCoins (your Ticket Jar was full)", bag.coins) end
+      if #parts > 0 then
+        local text = #parts == 1 and parts[1] or (table.concat(parts, ", ", 1, #parts - 1) .. " and " .. parts[#parts])
+        self:Print("While you were away your fishing buddy found " .. text .. "." .. (chests and " Open the chests from your Treasure Bag." or ""))
+      end
     end
   end
   if not offline then self:FishUpdate(dt) end

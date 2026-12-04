@@ -1152,7 +1152,8 @@ function TCF:BuyOp(prof, i, count)
     for _, k in ipairs(FAM_KEYS) do if s.milestones[k .. i .. "_" .. ms] then had = true end end
     if before < ms and after >= ms and not had then
       s.milestones[key] = true
-      self:AwardChest(chest, TCF.FAMILIES[f].ops[i][1] .. " x" .. ms)
+      -- (1.8.0) the 25th: 10 Prize Tickets instead of a Cat Treat Pouch (FairePouches.lua)
+      self:AwardChestOrTickets(chest, TCF.FAMILIES[f].ops[i][1] .. " x" .. ms, "milestone")
     end
   end
   self:MarkDirty()

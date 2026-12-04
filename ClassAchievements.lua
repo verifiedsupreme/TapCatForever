@@ -10,7 +10,8 @@
 -- Rewards: a few TapCoins (kept small on purpose) and a chest for that class's cat. The chest
 -- goes straight into that class cat's own Treasure Bag (TCF:AwardChest with its class); a class
 -- without a cat yet keeps its chests waiting (db.classAchPending[class]). Reaching level 60 also
--- gives that class's Legendary main hand cosmetic (cosmetic only).
+-- gives that class's Legendary main hand cosmetic (cosmetic only). (1.8.0) An achievement whose chest
+-- was a Cat Treat Pouch pays 10 Prize Tickets to the account instead (FairePouches.lua).
 --
 -- Existing saves: everything is checked at login, so cats get credit for what they already did.
 -- The Achievements tab shows these with its "This class" filter (TCF:ClassAchBuild/ClassAchRefresh,
@@ -22,7 +23,7 @@ local floor, min, max = math.floor, math.min, math.max
 TCF.CLASS_SET_SLOTS = { "HEAD", "SHOULDER", "CHEST", "WRIST", "HANDS", "WAIST", "LEGS", "FEET", "MAINHAND" }
 TCF.CLASS_CRAFTED_SET = 5   -- crafted pieces worn at once for "Homemade Outfit"
 
--- stat: what TCF:ClassStat reads; goal; coins; chest: TCF.CHESTS key; legend: the class's
+-- stat: what TCF:ClassStat reads; goal; coins; chest: TCF.CHESTS key ("pouch": 10 Prize Tickets); legend: the class's
 -- Legendary main hand cosmetic
 TCF.CLASS_ACHIEVEMENTS = {
   { id = "c_lvl10",    name = "Finding Its Feet",      stat = "level",      goal = 10, coins = 10, chest = "pouch",   icon = "Spell_Holy_SealOfMight" },
@@ -219,6 +220,7 @@ end
 ---------------------------------------------------------------- earning
 -- every class cat has its own Treasure Bag, so a chest goes straight to its cat's bag
 -- quiet: no chat line per chest (the login check prints one summary line)
+local announced = {}   -- (1.8.0) class .. id: its Prize Tickets were named in the achievement's own line
 local function deliver(self, class, quiet)
   local _, _, pending = store(self)
   local list = pending[class]
@@ -226,7 +228,12 @@ local function deliver(self, class, quiet)
   pending[class] = nil
   for _, id in ipairs(list) do
     local a = TCF.CLASS_ACH_BY_ID[id]
-    if a and a.chest and TCF.CHEST_BY_KEY[a.chest] then
+    if a and a.chest == "pouch" and TCF.FairePouch then
+      -- (1.8.0) 10 Prize Tickets for the account instead of a Cat Treat Pouch (FairePouches.lua)
+      local said = announced[class .. ":" .. id]
+      announced[class .. ":" .. id] = nil
+      self:FairePouch("classach", TCF.CLASS_BY_KEY[class].name .. " achievement " .. a.name, nil, quiet or said)
+    elseif a and a.chest and TCF.CHEST_BY_KEY[a.chest] then
       if quiet then
         self:AddChests(a.chest, 1, class)
       else
@@ -265,7 +272,12 @@ function TCF:CheckClassAchievements(quiet)
           extra = " and " .. TCF.ItemLink(it) .. " (Cosmetic only)"
         end
         if not quiet then
-          local wait = (a.chest and class ~= self.db.class) and string.format(" Its chest goes to your %s cat's Treasure Bag.", cl.name) or ""
+          local wait = (a.chest and a.chest ~= "pouch" and class ~= self.db.class) and string.format(" Its chest goes to your %s cat's Treasure Bag.", cl.name) or ""
+          -- (1.8.0) the Prize Tickets that replace its Cat Treat Pouch, in the same line
+          if a.chest == "pouch" and TCF.FairePouch and TCF.FaireSourceText then
+            announced[class .. ":" .. a.id] = true
+            extra = (extra ~= "" and ", " or " and ") .. TCF.FaireSourceText("classach") .. extra
+          end
           self:Print(string.format("%s achievement earned: |cffffd100%s|r. Reward: %d TapCoins%s.%s", cl.name, a.name, a.coins or 0, extra, wait))
         end
       end
@@ -310,10 +322,15 @@ ev:SetScript("OnEvent", function()
   if not self.db then return end
   grantOwned(self)
   -- existing saves: credit for everything the cats already did, with one line instead of many
+  local fs = self.FaireState and self:FaireState()
+  local t0 = fs and fs.tickets or 0
   local n = self:CheckClassAchievements(true)
   if n > 0 then
-    self:Print(string.format("Your cats earned %d class achievement%s for what they have already done. See them with the Achievements button by the title (This class). Their chests are in each cat's Treasure Bag.",
-      n, n == 1 and "" or "s"))
+    -- (1.8.0) the ones that gave a Cat Treat Pouch pay Prize Tickets for the Darkmoon Faire now
+    local tk = fs and (fs.tickets or 0) - t0 or 0
+    local tkText = tk > 0 and string.format(" They also brought you %d Prize Tickets for the Darkmoon Faire.", tk) or ""
+    self:Print(string.format("Your cats earned %d class achievement%s for what they have already done. See them with the Achievements button by the title (This class). Their chests are in each cat's Treasure Bag.%s",
+      n, n == 1 and "" or "s", tkText))
   end
 end)
 
@@ -423,7 +440,8 @@ function TCF:ClassAchRefresh(win)
       r.barText:SetText(got and "Complete" or (TCF.Commas(cur) .. " / " .. TCF.Commas(goal)))
       local ch = a.chest and TCF.CHEST_BY_KEY[a.chest]
       local rw = coinStr(a.coins or 0, 12)
-      if ch then rw = rw .. " + " .. ch.name end
+      if a.chest == "pouch" and TCF.FaireSourceText then rw = rw .. " + " .. TCF.FaireSourceText("classach")
+      elseif ch then rw = rw .. " + " .. ch.name end
       local it = self:ClassAchItem(a, class)
       if it then rw = rw .. " + " .. TCF.ItemLink(it) .. " |cffaaaaaa(Cosmetic only)|r" end
       r.reward:SetText(rw)

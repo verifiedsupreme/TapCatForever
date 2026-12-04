@@ -161,3 +161,32 @@ for _, p in ipairs(F.FEATURED) do p.rarity = 5; F.PRIZE_BY_ID[p.id] = p end
 for _, p in ipairs(F.CARNIVAL) do p.rarity = 4; F.PRIZE_BY_ID[p.id] = p end
 
 F.TICKET_ICON = "INV_Misc_Ticket_Darkmoon_01"
+
+---------------------------------------------------------------- Prize Tickets instead of the Cat Treat Pouch
+-- The Cat Treat Pouch no longer drops or sells (FairePouches.lua). Every source that gave one pays Prize
+-- Tickets instead. n: tickets; jar: an idle or per-cat source, paid into the Ticket Jar (30 a day for the
+-- account, then 10 TapCoins each instead); daily: paid in full this many times a day for the account,
+-- then as the "after" source.
+F.SOURCES = {
+  clock      = { n = 3,  jar = true, name = "Adventure boss kills" },    -- Adventure's chest clock (zones and dungeons)
+  firstkill  = { n = 5,  name = "first boss kills" },                    -- AdventureRewards.lua, once per cat and boss
+  expedition = { n = 3,  jar = true, name = "expeditions" },             -- solo expedition chest and bonus rolls
+  party      = { n = 3,  jar = true, name = "party expeditions" },
+  classach   = { n = 10, name = "class achievements" },                  -- 8 per class, so at most 72 for the account
+  milestone  = { n = 10, name = "profession milestones" },               -- a spot's 25th
+  bottle     = { n = 10, daily = 2, after = "buddy", name = "Messages in a Bottle" },   -- reeled in by hand
+  buddy      = { n = 3,  jar = true, name = "your fishing buddy" },
+  present    = { n = 3,  jar = true, name = "companion presents" },
+  quest      = { n = 8,  name = "daily quests" },                        -- a daily quest saved with a pouch
+  other      = { n = 3,  jar = true, name = "other rewards" },
+}
+F.QUEST_TICKETS = { 6, 8, 10 }   -- a daily quest's tickets by its goal tier
+F.CLOCK_STRONGBOX_EVERY = 5      -- every 5th Adventure clock drop for a cat is an Adventurer's Strongbox
+
+-- Old pouches (still in the cats' bags): Silas Darkmoon trades them for tickets, up to an allowance for the
+-- whole account that never refills, or bundles 4 of the same level into an Adventurer's Strongbox.
+F.TRADE_TICKETS = 3          -- tickets for each old pouch traded
+F.TRADE_ALLOWANCE = 900      -- tickets the account can get from trading, ever (300 pouches)
+F.BUNDLE_SIZE = 4            -- pouches of one level stamp that make one Adventurer's Strongbox
+F.BUNDLE_CHEST = "strong"
+F.WELCOME_TICKETS = 100      -- every account, once, on its first login with the Faire

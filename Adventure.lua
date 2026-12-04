@@ -19,7 +19,7 @@ TCF.ADV = {
   -- of an easy zone doesn't flood you (players idle here for months).
   -- A chest clock counts seconds while a fight is on; once it passes CHEST_MIN,
   -- each boss kill has a growing chance ((clock - MIN) / RAMP) to drop a chest,
-  -- which resets the clock. Dungeons/zones: a Cat Treat Pouch every ~18 min of
+  -- which resets the clock. Dungeons/zones: Prize Tickets (1.8.0; every 5th a Strongbox) every ~18 min of
   -- fighting (~3/hour). Raids: a Raider's Hoard every ~3 hours of fighting (it is
   -- always an Epic or better, so it comes much more slowly than a Pouch).
   CHEST_MIN = 900, CHEST_RAMP = 600,
@@ -413,9 +413,13 @@ function TCF:AdvMobKilled(m)
       if t.raid then lo, ramp = ADV.RAID_CHEST_MIN, ADV.RAID_CHEST_RAMP end
       if random() < min(1, max(0, ((adv.chestClock or 0) - lo) / ramp)) then
         adv.chestClock = 0
-        local chest = t.raid and "raid" or "pouch"
-        self:AwardChest(chest, m.name)
-        self:AdvLog("Loot: a " .. TCF.CHEST_BY_KEY[chest].name .. " from " .. m.name)
+        if t.raid then
+          self:AwardChest("raid", m.name)
+          self:AdvLog("Loot: a " .. TCF.CHEST_BY_KEY.raid.name .. " from " .. m.name)
+        else
+          -- (1.8.0) Prize Tickets for the Ticket Jar; every 5th drop an Adventurer's Strongbox (FairePouches.lua)
+          self:AdvLog("Loot: " .. self:FaireClockDrop(m) .. " from " .. m.name)
+        end
       end
     end
   else

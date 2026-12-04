@@ -104,6 +104,8 @@ UI_CompanionTreats.lua
 TestTools.lua
 FaireData.lua
 Faire.lua
+FairePouches.lua
+UI_FairePouches.lua
 DevView.lua
 Leaderboard.lua
 Casino.lua

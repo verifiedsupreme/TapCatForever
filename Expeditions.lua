@@ -9,7 +9,8 @@ local floor, min, max, random = math.floor, math.min, math.max, math.random
 -- rec: recommended total party power; tier: which Adventure tier's loot they find
 -- chest: { chest key, chance on success }; rolls: bonus chest rolls (see ExpeditionBonusChance).
 -- The trips under 2 hours can be re-sent all day, so they give no bonus rolls and only a
--- small chest chance (about 0.3 Pouches per slot-hour), well below the long trips.
+-- small chance (about 0.3 Pouches per slot-hour before 1.8.0; now 3 Prize Tickets for the Ticket Jar
+-- each), well below the long trips.
 -- hoard: the raid trips' chance of a Raider's Hoard on success, on top of their other chests
 -- (about one Hoard every 2 days with both slots always on raids).
 -- dchest: the dungeon trips' chance of a Dungeon Chest on success, on top of their other chests
@@ -132,13 +133,14 @@ function TCF:ClaimExpedition(index)
   local coins = floor(e.coins * 0.5 * (0.8 + random() * 0.4))
   self:AddCoins(coins)
   self:Print(string.format("|cff20ff20%s succeeded.|r +%d TapCoins%s.", e.name, coins, canLevel and string.format(", +%d XP for each cat", xp) or ""), true)
-  if random() < e.chest[2] then self:AwardChest(e.chest[1], e.name) end
+  -- (1.8.0) a "pouch" is 3 Prize Tickets for the Ticket Jar now (FairePouches.lua)
+  if random() < e.chest[2] then self:AwardChestOrTickets(e.chest[1], e.name, "expedition") end
   if e.dchest and random() < e.dchest then self:AwardChest("dungeon", e.name) end
   if e.hoard and random() < e.hoard then self:AwardChest("raid", e.name) end
   -- extra chests instead of loose gear
   local bonus = TCF.ExpeditionBonusChance(e)
   for i = 1, e.rolls do
-    if random() < bonus then self:AwardChest(e.chest[1] == "heroic" and "strong" or "pouch", e.name) end
+    if random() < bonus then self:AwardChestOrTickets(e.chest[1] == "heroic" and "strong" or "pouch", e.name, "expedition") end
   end
   -- a few skins are only brought home by expeditions (some by one expedition, some by any)
   self:RollSkinSource("expedition", function(g) return g.expedition == ex.key or g.expedition == "any" end,

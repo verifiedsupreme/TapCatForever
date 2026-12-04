@@ -740,7 +740,8 @@ function TCF:GroupExpClaim()
     canLevel and string.format(", +%d XP for each cat", xp) or ""), true)
   local main, extra = TCF.GroupExpChests(g.place, g.diff)
   for _ = 1, rolls do
-    if random() < chance then self:AwardChest(main, label, true, g.mine and g.mine[1]) end
+    -- (1.8.0) a "pouch" is 3 Prize Tickets for the Ticket Jar now (FairePouches.lua)
+    if random() < chance then self:AwardChestOrTickets(main, label, "party", true, g.mine and g.mine[1]) end
   end
   -- (the 4th argument: the cat the chest goes to, once chests belong to a class cat; ignored before)
   if extra and random() < extraChance then self:AwardChest(extra, label, true, g.mine and g.mine[1]) end

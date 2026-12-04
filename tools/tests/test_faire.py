@@ -81,8 +81,10 @@ def check(seed, load_addon):
       ck(w == 100, "the Faire Prize table adds up to 100")
       ck(#F.FEATURED == 8 and #F.CARNIVAL == 8, "8 featured Legendaries, 8 Carnival Epics")
 
+      -- the first login with the Faire gives 100 welcome tickets (FairePouches.lua, tested in test_faire_pouches.py)
+      ck(T.db.faire and T.db.faire.pouchMigrated and T.db.faire.tickets == 100, "the first login gives 100 welcome tickets")
       -- an older save has no Faire; a broken one is cleaned
-      ck(T.db.faire == nil, "no Faire before it is used")
+      T.db.faire = nil
       local f = T:FaireState()
       ck(f.tickets == 0 and f.tokens == 0 and f.pity.l == 0 and f.seed >= 1 and f.seed < 2147483647, "a new Faire")
       T.db.faire = { tickets = "x", tokens = -5, seed = -3, pity = { l = 500, e = "a", r = 0 / 0, guar = 1 },
@@ -653,6 +655,7 @@ def check(seed, load_addon):
       T:SetClass("MAGE")
       local f = T:FaireState()
       f.tickets = 5000
+      f.pouchMigrated = true   -- (the welcome tickets were given at the first login)
       f.seed = %d
       f.pity.l, f.pity.e, f.pity.r = 60, 20, 5
       f.deckBoxes = 2

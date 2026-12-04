@@ -129,14 +129,13 @@ TCF.UI.Builders.expeditions = function(page, win)
     Tip(r, function(tt)
       tt:AddLine(e.name, 1, 0.82, 0)
       tt:AddLine(string.format("Duration: %s   Recommended party power: %d", TCF.FormatDuration(e.dur), e.rec), 1, 1, 1)
-      local chestName = TCF.CHEST_BY_KEY[e.chest[1]].name
       local function an(n) return (n:match("^[AEIOUaeiou]") and "an " or "a ") .. n end
+      -- (1.8.0) a pouch is Prize Tickets for the Ticket Jar now (FairePouches.lua)
       local rewards = string.format("Rewards: %d XP for each cat, about %d TapCoins and a %d%% chance of %s.",
-        floor(e.dur / 60 * 5), floor(e.coins * 0.5), floor(e.chest[2] * 100 + 0.5), an(chestName))
+        floor(e.dur / 60 * 5), floor(e.coins * 0.5), floor(e.chest[2] * 100 + 0.5), TCF.ChestRewardText(e.chest[1], "expedition"))
       if e.rolls > 0 then
-        local bonusName = TCF.CHEST_BY_KEY[e.chest[1] == "heroic" and "strong" or "pouch"].name
         rewards = rewards .. string.format(" Also %d bonus roll%s with a %d%% chance each of %s.", e.rolls, e.rolls == 1 and "" or "s",
-          floor(TCF.ExpeditionBonusChance(e) * 100 + 0.5), an(bonusName))
+          floor(TCF.ExpeditionBonusChance(e) * 100 + 0.5), TCF.ChestRewardText(e.chest[1] == "heroic" and "strong" or "pouch", "expedition"))
       else
         rewards = rewards .. " Short trips are mostly for XP and TapCoins; longer ones bring more chests."
       end
@@ -147,6 +146,7 @@ TCF.UI.Builders.expeditions = function(page, win)
         rewards = rewards .. string.format(" Also a %d%% chance of %s.", floor(e.hoard * 100 + 0.5), an(TCF.CHEST_BY_KEY.raid.name))
       end
       tt:AddLine(rewards, 0.8, 0.8, 0.8, true)
+      if TCF.FaireJarTip and (e.chest[1] == "pouch" or (e.rolls > 0 and e.chest[1] ~= "heroic")) then TCF:FaireJarTip(tt) end
       tt:AddLine("A failed expedition brings back half the XP and only a few TapCoins.", 0.7, 0.7, 0.7, true)
       -- (1.7.17) the field haul and the supply crate (UI_Provisions.lua)
       local m = chosen()

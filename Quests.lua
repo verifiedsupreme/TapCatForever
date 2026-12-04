@@ -178,8 +178,10 @@ function TCF:EnsureQuests()
     for n = 1, 3 do
       local pick = table.remove(pool, random(#pool))
       local tpl = TCF.QUEST_TEMPLATES.daily[pick]
-      q.daily[n] = makeQuest(tpl, db, random(#tpl[4]))
-      q.daily[n].key = "pouch"     -- every daily quest also gives a small chest
+      local tier = random(#tpl[4])
+      q.daily[n] = makeQuest(tpl, db, tier)
+      -- (1.8.0) every daily quest also gives Prize Tickets by its goal tier (6, 8 or 10) instead of a pouch
+      q.daily[n].tickets = TCF.FAIRE and TCF.FAIRE.QUEST_TICKETS[math.min(tier, #TCF.FAIRE.QUEST_TICKETS)] or nil
       q.daily[n].kind = "daily"
     end
   end
@@ -228,17 +230,32 @@ function TCF:QuestProgress(quest)
   return math.min(quest.goal, max(0, n))
 end
 
+-- (1.8.0) a quest's Prize Tickets: its own, or 8 for a daily quest saved with a Cat Treat Pouch
+function TCF.QuestTickets(quest)
+  if type(quest) ~= "table" then return nil end
+  local n = tonumber(quest.tickets)
+  if n and n > 0 then return math.floor(n) end
+  if quest.key == "pouch" and TCF.FAIRE then return TCF.FAIRE.SOURCES.quest.n end
+  return nil
+end
+
 function TCF:ClaimQuest(quest)
   if quest.claimed or self:QuestProgress(quest) < quest.goal then return end
   quest.claimed = true
   self:AddCoins(quest.reward)
   local extra = ""
-  if quest.key then extra = " and a " .. TCF.CHEST_BY_KEY[quest.key].name end
+  local tickets = TCF.QuestTickets(quest)
+  local chest = quest.key ~= "pouch" and quest.key and TCF.CHEST_BY_KEY[quest.key]
+  if tickets and self.AddTickets then
+    self:AddTickets(tickets, "quest")
+    extra = " and " .. (TCF.FaireTicketsWord and TCF.FaireTicketsWord(tickets) or (tickets .. " Prize Tickets"))
+  end
+  if chest then extra = extra .. " and " .. TCF.WithArticle(chest.name) end
   self.db.stats.questsDone = (self.db.stats.questsDone or 0) + 1
   self:Print(string.format("Quest complete: |cffffd100%s|r. +%d TapCoins%s.", quest.name, quest.reward, extra), true)
   if self.cat then self.cat:Celebrate(quest.name, 1, 0.82, 0.1, "Quest complete") end
   self:PlaySound("ach")
-  if quest.key then self:AwardChest(quest.key, quest.name) end
+  if chest then self:AwardChest(quest.key, quest.name) end
   -- a few skins are rare quest rewards (quests rolled before this have no kind saved)
   local kind = quest.kind
   if not kind then

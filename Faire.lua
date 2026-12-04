@@ -151,6 +151,8 @@ local function repair(self, f)
   if f.dealFor ~= nil and not (type(f.dealFor) == "string" and self.db.classData[f.dealFor]) then f.dealFor = nil end
   f.shift = int(f.shift, 0, 1000)
   if f.shift == 0 then f.shift = nil end
+  -- old pouches, the trade allowance and the hand-bottle count (FairePouches.lua)
+  if TCF.FaireRepairPouches then TCF.FaireRepairPouches(self, f) end
 end
 
 -- the account's Faire, repaired once per load (an older save has none; a broken one is cleaned)

@@ -18,6 +18,9 @@ def check(seed, load_addon):
       local G, A = T.GrantGear, T.AwardChest
       T.GrantGear = function(self, it, reason, ...) gear[#gear + 1] = it; return G(self, it, reason, ...) end
       T.AwardChest = function(self, key, src, ...) chests[#chests + 1] = key; return A(self, key, src, ...) end
+      -- (1.8.0) a first kill's "pouch" is 5 Prize Tickets now (FairePouches.lua), counted as "tickets"
+      local FP = T.FairePouch
+      T.FairePouch = function(self, kind, ...) if kind == "firstkill" then chests[#chests + 1] = "tickets" end; return FP(self, kind, ...) end
       local function firstKill(key, bi, final)
         local ti = tierOf(key)
         local t = T.TIERS[ti]
@@ -48,10 +51,10 @@ def check(seed, load_addon):
         stats[c[3]] = s
       end
       local w, e, m, l, r, rf = stats.world, stats.early, stats.mid, stats.late, stats.raid, stats.raidfinal
-      ck(w.both == 0 and w.none == 0 and w.maxQ <= 2 and (w.chests.pouch or 0) > N * 0.15 and (w.chests.pouch or 0) < N * 0.5,
-        string.format("open world: a green or a Pouch (%d pouches, both %d, none %d, max q %d)", w.chests.pouch or 0, w.both, w.none, w.maxQ))
-      ck(e.minPieces == 1 and e.maxPieces == 1 and (e.chests.pouch or 0) > N * 0.1 and (e.chests.pouch or 0) < N * 0.45,
-        string.format("early dungeon: a piece and sometimes a Pouch (%d pouches)", e.chests.pouch or 0))
+      ck(w.both == 0 and w.none == 0 and w.maxQ <= 2 and (w.chests.tickets or 0) > N * 0.15 and (w.chests.tickets or 0) < N * 0.5 and not w.chests.pouch,
+        string.format("open world: a green or 5 Prize Tickets (%d tickets, both %d, none %d, max q %d)", w.chests.tickets or 0, w.both, w.none, w.maxQ))
+      ck(e.minPieces == 1 and e.maxPieces == 1 and (e.chests.tickets or 0) > N * 0.1 and (e.chests.tickets or 0) < N * 0.45 and not e.chests.pouch,
+        string.format("early dungeon: a piece and sometimes 5 Prize Tickets (%d tickets)", e.chests.tickets or 0))
       ck(m.minQ >= 3 and m.minPieces == 1 and (m.chests.strong or 0) > N * 0.07 and (m.chests.strong or 0) < N * 0.4,
         string.format("mid dungeon: Rare or better, a Strongbox chance (%d strongboxes, min q %d)", m.chests.strong or 0, m.minQ))
       ck(l.minPieces >= 1 and l.maxPieces == 2 and (l.chests.dungeon or 0) > N * 0.25 and (l.chests.dungeon or 0) < N * 0.75,
@@ -60,8 +63,8 @@ def check(seed, load_addon):
         string.format("raid: two pieces and a Hoard chance (%d hoards)", r.chests.raid or 0))
       ck(rf.minPieces == 2 and rf.maxPieces == 3 and (rf.chests.raid or 0) == N,
         string.format("raid final: 2-3 pieces and a Hoard (%d-%d pieces, %d hoards)", rf.minPieces, rf.maxPieces, rf.chests.raid or 0))
-      _advFirst = string.format("first kills x%d: world %d pouches, early %d pouches, mid %d strongboxes, late %d dungeon chests, raid %d hoards",
-        N, w.chests.pouch or 0, e.chests.pouch or 0, m.chests.strong or 0, l.chests.dungeon or 0, r.chests.raid or 0)
+      _advFirst = string.format("first kills x%d: world %d tickets, early %d tickets, mid %d strongboxes, late %d dungeon chests, raid %d hoards",
+        N, w.chests.tickets or 0, e.chests.tickets or 0, m.chests.strong or 0, l.chests.dungeon or 0, r.chests.raid or 0)
       -- the final boss of a dungeon: its pieces, then the zone clear's Dungeon Chest (one chest only)
       local dm = tierOf("dm")
       adv.cleared[T.AdvStageCode(dm, T:AdvStages(dm))] = nil
@@ -191,10 +194,10 @@ def check(seed, load_addon):
       -- (1.6.0) chances, never a time to wait: "0.4% a kill", no "minutes of fighting"
       for _, l in ipairs(lines) do ck(not l:find("minute", 1, true) and not l:find("hour", 1, true), "no time to a drop: " .. l) end
       local zs = table.concat(lines, " / ")
-      ck(zs:find("Cat Treat Pouch from boss kills: ", 1, true) and zs:find("% a kill right now", 1, true)
+      ck(zs:find("3 Prize Tickets for your Ticket Jar from boss kills: ", 1, true) and not zs:find("Pouch", 1, true) and zs:find("% a kill right now", 1, true)
         and zs:find("Dungeon Chest from finishing this dungeon again: ", 1, true), "chest chances in the zone tooltip: " .. zs)
       adv.chestClock = T.ADV.CHEST_MIN + T.ADV.CHEST_RAMP * 0.25
-      ck(table.concat(T:AdvZoneSummary(dm), " / "):find("Cat Treat Pouch from boss kills: 25% a kill right now", 1, true), "the chest chance grows with the clock")
+      ck(table.concat(T:AdvZoneSummary(dm), " / "):find("3 Prize Tickets for your Ticket Jar from boss kills: 25% a kill right now", 1, true), "the chest chance grows with the clock")
       adv.chestClock = 0
       local K = T.AdvKillChance
       ck(K(0.004) == "0.4% a kill" and K(0.0002) == "under 0.1% a kill" and K(0.00099) == "under 0.1% a kill" and K(0.001) == "0.1% a kill"

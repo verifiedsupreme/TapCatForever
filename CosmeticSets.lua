@@ -96,7 +96,8 @@ end
 function TCF:ChestSetSources(rarity)
   local names = {}
   for _, ch in ipairs(TCF.CHESTS or {}) do
-    if not ch.gearOnly and ((ch.weights or {})[rarity] or 0) > 0 then names[#names + 1] = ch.plural or ch.name end
+    -- (1.8.0) not the Cat Treat Pouch, which no longer drops (old ones still can hold a piece)
+    if not ch.gearOnly and not ch.legacy and ((ch.weights or {})[rarity] or 0) > 0 then names[#names + 1] = ch.plural or ch.name end
   end
   if #names == 0 then return "chests" end
   if #names == 1 then return names[1] end

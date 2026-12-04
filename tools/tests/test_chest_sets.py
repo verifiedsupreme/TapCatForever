@@ -25,7 +25,8 @@ def check(seed, load_addon):
         end
       end
       ck(T:ChestSetSources(5) == "Adventurer's Strongboxes and Heroic Caches", "Legendary: " .. T:ChestSetSources(5))
-      ck(T:ChestSetSources(2):find("Cat Treat Pouches", 1, true), "Uncommon: " .. T:ChestSetSources(2))
+      -- (1.8.0) the Cat Treat Pouch no longer drops, so it is not named; old ones still can hold a piece
+      ck(T:ChestSetSources(2):find("Adventurer's Strongboxes", 1, true) and not T:ChestSetSources(2):find("Pouch", 1, true), "Uncommon: " .. T:ChestSetSources(2))
       -- chests never hand out dungeon set pieces
       for i = 1, 300 do
         local it = T:RollItem(T:RollRarity({ 20, 30, 30, 15, 5 }), true)

@@ -4,7 +4,7 @@
 --   2 hearts  a name tag under it on Companion Stroll (you can rename it)
 --   4 hearts  a trick on Companion Stroll (a roar, a hop, a playful pounce)
 --   6 hearts  a soft happy glow under it on Companion Stroll
---   8 hearts  a present once a day: a Cat Treat Pouch, a rare find from the spots opened, or herbs
+--   8 hearts  a present once a day: Prize Tickets for the Ticket Jar, a rare find from the spots opened, or herbs
 --             (at most TCF.COMPANION_GIFTS_PER_DAY presents a day for the whole account)
 --  10 hearts  Best Friends, with a gold heart on its card (two account achievements count them)
 -- Each companion has a hidden favourite treat that gives double fondness; the Catnip Elixir (a new
@@ -289,8 +289,9 @@ function TCF:ClaimCompanionGift(key)
   end
   local herb = giftHerb(self)
   if r < 0.30 or not (finds or herb) then
-    self:AwardChest("pouch", source, true)
-    what = "a Cat Treat Pouch"
+    -- (1.8.0) Prize Tickets for the Ticket Jar instead of a Cat Treat Pouch (FairePouches.lua)
+    local _, _, _, short = self:FairePouch("present", source, true)
+    what = short
   elseif r < 0.65 and finds and #finds > 0 then
     local total = 0
     for _, f in ipairs(finds) do total = total + f.w end

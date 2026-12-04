@@ -82,6 +82,15 @@ function TCF:CreateBag()
       tt:AddLine("Open one", 1, 0.82, 0)
       tt:AddLine("A level " .. (r.level or 1) .. " " .. r.chest.name .. ".", 1, 1, 1, true)
     end)
+    -- (1.8.0) old Cat Treat Pouches: Trade and Bundle under Open and All. Both open Silas Darkmoon's
+    -- offer, which shows exactly what each does for all your cats (UI_FairePouches.lua).
+    r.bundle = Button(r, "Bundle", 46, 20, function() if TCF.ShowPouchTrade then TCF:ShowPouchTrade() end end)
+    r.bundle:SetPoint("BOTTOMRIGHT", -8, 4)
+    r.trade = Button(r, "Trade", 46, 20, function() if TCF.ShowPouchTrade then TCF:ShowPouchTrade() end end)
+    r.trade:SetPoint("RIGHT", r.bundle, "LEFT", -4, 0)
+    Tip(r.trade, function(tt) if TCF.FairePouchTradeTip then TCF.FairePouchTradeTip(tt) end end)
+    Tip(r.bundle, function(tt) if TCF.FairePouchBundleTip then TCF.FairePouchBundleTip(tt) end end)
+    r.trade:Hide(); r.bundle:Hide()
     Tip(r, function(tt)
       if not r.chest then return end
       TCF:ChestOddsTooltip(tt, r.chest, nil, r.level)
@@ -118,7 +127,19 @@ function TCF:CreateBag()
         r.chest, r.level = ch, e.level
         r.icon:SetTexture(TCF.Icon(ch.icon))
         r.count:SetText(e.n > 1 and e.n or "")
-        r.name:SetText(ch.name)
+        -- (1.8.0) an old Cat Treat Pouch: "(old)", with Trade and Bundle under Open and All
+        local old = ch.legacy and true or false
+        r.name:SetText(old and (ch.name .. " (old)") or ch.name)
+        r.all:ClearAllPoints()
+        if old then r.all:SetPoint("TOPRIGHT", -8, -4) else r.all:SetPoint("RIGHT", -8, 0) end
+        -- (Trade only while the account's trade allowance lasts)
+        local can, boxes = 0, 0
+        if old and TCF.FaireOldPouches then
+          local _, c, b = TCF:FaireOldPouches()
+          can, boxes = c, b
+        end
+        r.trade:SetShown(old and can > 0); r.bundle:SetShown(old)
+        r.bundle:SetEnabled(boxes > 0)
         -- the level stamp (grey once the cat has outgrown it); the count is on the icon and where
         -- the chest comes from is in the row's tooltip
         local far = cd and e.level < (cd.level or 1) - 10
