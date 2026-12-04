@@ -61,31 +61,36 @@ TCF.COMPANION_GEOM = { feet = FEET, inset = INSET, gap = GAP, miniInset = MINI_I
 local SPEED = 13                             -- pixels a second
 local CHECK_AFTER = 0.6                      -- seconds before asking whether the model loaded
 
+-- the camera this addon wants on a companion's model frame (the game resets it when a model loads)
+local function applyCam(m)
+  pcall(m.SetPortraitZoom, m, 0)
+  pcall(m.SetCamDistanceScale, m, m.camScale or 1)
+  pcall(m.SetFacing, m, m.camFacing or 0)
+end
+TCF.CompanionApplyCam = applyCam
+
 -- show a companion's model in a PlayerModel frame; remembers it so it can be checked and set again
 local function setModel(m, c, facing, anim)
   if m.settingModel then return end      -- Show() below can run the frame's OnShow, which sets it again
   m.comp = c
   if m.ClearModel then pcall(m.ClearModel, m) end
   if not c then m:Hide(); return end
+  -- (1.7.6) the game resets the camera when the model finishes loading: set it again then. (1.7.16) Hooked
+  -- BEFORE asking for the model: a model already in memory (a later login) finishes loading at once, and
+  -- the camera was left at the game's default, so the companion stood in a different spot each login.
+  m.camFacing = facing or 0
+  if not m.camHooked and m.SetScript then
+    m.camHooked = true
+    pcall(m.SetScript, m, "OnModelLoaded", function(self) applyCam(self) end)
+  end
   m.settingModel = true
   m:Show()
   m.settingModel = nil
   pcall(m.SetDisplayInfo, m, c.display)
-  pcall(m.SetPortraitZoom, m, 0)
-  pcall(m.SetCamDistanceScale, m, m.camScale or 1)
-  pcall(m.SetFacing, m, facing or 0)
+  applyCam(m)
   pcall(m.SetAnimation, m, anim or ANIM_STAND)
+  applyCam(m)
   m.check, m.retried = CHECK_AFTER, nil
-  -- (1.7.6) the game resets the camera when the model finishes loading: set it again then
-  m.camFacing = facing or 0
-  if not m.camHooked and m.SetScript then
-    m.camHooked = true
-    pcall(m.SetScript, m, "OnModelLoaded", function(self)
-      pcall(self.SetPortraitZoom, self, 0)
-      pcall(self.SetCamDistanceScale, self, self.camScale or 1)
-      pcall(self.SetFacing, self, self.camFacing or 0)
-    end)
-  end
 end
 TCF.CompanionSetModel = setModel
 
@@ -508,7 +513,11 @@ local function walkerUpdate(self, e)
     if self.fit then fitStep(e); if self.fit or not self:IsShown() then return end end
   elseif self.model and checkModel(self.model, e) then self:Hide(); return end
   self.placeT = (self.placeT or 0) - e
-  if self.placeT <= 0 then self.placeT = 1; placeWalker() end
+  if self.placeT <= 0 then
+    self.placeT = 1; placeWalker()
+    -- (1.7.16) and its camera, every second: it never drifts from where it should stand
+    if self.mode ~= "scene" and self.model and self.model:IsShown() then applyCam(self.model) end
+  end
   local m, level = mood()
   local was = self.mood
   self.mood = m
@@ -516,7 +525,7 @@ local function walkerUpdate(self, e)
   local span = SPAN
   if m == "pet" then
     goSitWatch(self, catEnd(), false, e)
-    if level >= 10 and not self.walking then lift = hop(self, e, 6) end   -- a happy hop when your cat purrs
+    -- (1.7.16) no hop: the companion keeps one height and only walks left and right
   elseif m == "curious" then
     -- a few steps closer to your cat (never further away), then sits and looks
     if was ~= "curious" then
