@@ -96,6 +96,13 @@ def check(seed, load_addon):
       ck(ok and not tag:find("|", 1, true) and tag:find("^Marmalade the Great") and #tag <= T.COMPANION_TAG_LEN, "a clean name tag: " .. tag)
       T:SetCompanionTag("orange", "")
       ck(T:CompanionTag("orange") == "Orange Tabby", "an empty tag gives its own name back")
+      -- the limit counts letters, as the name box does: a name in another alphabet is never cut short
+      local function letters(x) local n = 0; for _ in x:gmatch("[\1-\127\192-\255][\128-\191]*") do n = n + 1 end return n end
+      local zh = string.rep("\208\150", 13)                 -- 13 x Cyrillic Zhe, 26 bytes
+      ck(T.CleanCompanionTag(zh) == zh, "13 Cyrillic letters stay 13: " .. letters(T.CleanCompanionTag(zh)))
+      ck(letters(T.CleanCompanionTag(string.rep("\208\150", 30))) == 24, "30 Cyrillic letters cut to 24")
+      ck(T.CleanCompanionTag("abcdefghijklmnopqrstuvw\195\169xyz") == "abcdefghijklmnopqrstuvw\195\169", "a whole accented letter is kept")
+      ck(T.CleanCompanionTag("abc\208") == "abc", "a letter missing its last byte is dropped")
       T:SetCompanionTag("orange", "Marmalade")
 
       -- Catnip Elixir: a Herbalism potion that doubles fondness
@@ -108,9 +115,17 @@ def check(seed, load_addon):
       ps.mats.p_catnip = 1
       ck(T:TreatGain("whitescale", "orange") == 10 and not T:CatnipActive(), "a Whitescale gives 10")
       ck(T:DrinkPotion("p_catnip") and T:CatnipActive() and T:TreatGain("whitescale", "orange") == 20, "with Catnip: 20")
-      ck(T:FoodBuff("dmg") == 1 or T:FoodBuff("dmg") > 0, "no combat effect from it")
+      local buffOn = T:AlchemyState().buff
+      local dmgOn, hpOn = T:FoodBuff("dmg"), T:FoodBuff("hp")
+      T:AlchemyState().buff = nil
+      ck(dmgOn == T:FoodBuff("dmg") and hpOn == T:FoodBuff("hp"), "no combat effect from it")
+      T:AlchemyState().buff = buffOn
       ck(T:PotionBuff("dmg") == 1 and T:PotionBuff("hp") == 1, "Catnip is no combat buff")
       T:AlchemyState().buff = nil
+      -- what the Treats panel shows: a favourite not found yet doesn't give itself away
+      local om = T.CompanionFavourite("calico")
+      ck(T:TreatGain(om, "calico") == 2 * TB[om].fond and T:TreatGain(om, "calico", true) == TB[om].fond, "a hidden favourite shows its plain fondness")
+      ck(T:TreatGain("longjaw", "silver", true) == 4, "a found favourite shows double")
 
       -- presents at 8 hearts, once a day each, 3 a day for the account
       ok, why = T:ClaimCompanionGift()
@@ -146,6 +161,12 @@ def check(seed, load_addon):
         T:ClaimCompanionGift("cornishrex")
       end
       ck(db.coins == coins0, "presents hold no TapCoins")
+      -- rare finds from presents follow the Workshop's spots: none from spot 7 before it is open
+      local top = 0
+      for i = 1, T:SpotCount() do if T:SpotUnlocked(T:MainProf(), i) then top = i end end
+      local late = 0
+      for _, f in ipairs(T.RARE_FINDS[T:MainProf()]) do if f.spot > top then late = late + (ps.mats[f.key] or 0) end end
+      ck(late == 0, "no rare finds from spots this cat hasn't opened (open: " .. top .. ")")
 
       -- tricks at 4 hearts and beds on Companion Stroll
       local orange = T.COMPANION_BY_KEY.orange
@@ -218,6 +239,19 @@ def check(seed, load_addon):
       ck(T:CompanionFondness("orange") == f0 + 2 and ps.mats.smallfish == n0 - 1, "clicking a treat feeds one (its favourite: 2)")
       _ctrl = true; cellT.scripts.OnClick(cellT); _ctrl = false
       ck((ps.mats.smallfish or 0) == 0, "ctrl-click feeds them all")
+      -- Mr. Pinchy is rare: one a click, and only after asking
+      local pin0, pinCell = ps.mats.pinchy
+      p:Refresh()
+      for _, b in ipairs(p.cells) do if b:IsShown() and b.treat and b.treat.key == "pinchy" then pinCell = b end end
+      ck(pinCell and T.TREAT_BY_KEY.pinchy.rare and T.TREAT_BY_KEY.d_feast.rare and not T.TREAT_BY_KEY.trout.rare, "Mr. Pinchy and the Feast are rare treats")
+      local asked
+      StaticPopupDialogs = {}
+      StaticPopup_Show = function(name, a, b) asked = { name = name, a = a, b = b }; return asked end
+      _ctrl = true; pinCell.scripts.OnClick(pinCell); _ctrl = false
+      ck(asked and asked.a == "Mr. Pinchy" and ps.mats.pinchy == pin0, "a ctrl-click on Mr. Pinchy asks first and feeds nothing yet")
+      StaticPopupDialogs.TAPCATFOREVER_FEED_RARE.OnAccept(asked, asked.data)
+      ck(ps.mats.pinchy == pin0 - 1, "yes feeds just one: " .. ps.mats.pinchy)
+      StaticPopupDialogs, StaticPopup_Show = nil, nil
       day = "20280101"; p:Refresh()
       ck(p.gift:IsEnabled() ~= false and p.giftText:GetText():find("waiting", 1, true), "a present waits: " .. tostring(p.giftText:GetText()))
       p.gift.scripts.OnClick(p.gift)
@@ -250,7 +284,11 @@ def check(seed, load_addon):
       for _, a in ipairs(T.ACHIEVEMENTS) do
         if a.stat == "companionBestFriends" then ck(a.desc and a.desc ~= "" and not a.desc:find("!", 1, true), "achievement text: " .. a.id) end
       end
-      for i = 1, #_chat do if _chat[i]:find("!", 1, true) then fails[#fails + 1] = "exclamation mark in chat: " .. _chat[i] end end
+      for i = 1, #_chat do
+        if _chat[i]:find("!", 1, true) then fails[#fails + 1] = "exclamation mark in chat: " .. _chat[i] end
+        if _chat[i]:find("New: a new", 1, true) then fails[#fails + 1] = "awkward unlock line: " .. _chat[i] end
+      end
+      for h, u in pairs(T.FONDNESS_UNLOCKS) do ck(not u:find(":", 1, true), "an unlock reads well after a colon: " .. u) end
       date = os.date
       return table.concat(fails, "; ")
     ''')

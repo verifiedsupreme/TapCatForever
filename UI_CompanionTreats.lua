@@ -102,22 +102,58 @@ local function treatTooltip(tt, btn)
   if not t then return end
   local m = TCF.MAT_BY_KEY[t.key]
   tt:AddLine(m and m.name or t.key, 1, 1, 1)
-  local gain, mult = TCF:TreatGain(t.key, comp and comp.key)
+  -- a favourite not found yet stays hidden: its double fondness shows only once it is found
+  local gain = TCF:TreatGain(t.key, comp and comp.key, true)
   tt:AddLine(string.format("Fondness: +%s each", TCF.Commas(gain)), 1, 0.55, 0.7)
   if comp and TCF.CompanionFavourite(comp.key) == t.key and TCF:CompanionFavouriteKnown(comp.key) then
     tt:AddLine(comp.name .. "'s favourite: double fondness.", 1, 0.82, 0, true)
   end
   if TCF:CatnipActive() then tt:AddLine("Catnip Elixir: double fondness.", 0.5, 1, 0.5, true) end
   tt:AddLine(string.format("You have %s.", TCF.Commas(btn.n or 0)), 0.8, 0.8, 0.8)
-  tt:AddLine("Click: feed one. Shift-click: feed 10. Ctrl-click: feed all of them. It never uses more than the last heart needs.", 0, 1, 0, true)
+  if t.rare then
+    tt:AddLine("A rare treat that crafting needs too. Click: asks first, then feeds one.", 0, 1, 0, true)
+  else
+    tt:AddLine("Click: feed one. Shift-click: feed 10. Ctrl-click: feed all of them. It never uses more than the last heart needs.", 0, 1, 0, true)
+  end
+end
+
+local function feed(key, n)
+  local ok, why = TCF:FeedCompanion(key, n)
+  if not ok and why then TCF:Print(why, true) end
+  if TCF.companionWin then TCF.companionWin:Refresh() end
+end
+
+-- a rare treat (Mr. Pinchy, the Feast): one at a time, and only after asking
+local function confirmRare(t, comp)
+  local m = TCF.MAT_BY_KEY[t.key]
+  local name = m and m.name or t.key
+  if not (StaticPopup_Show and StaticPopupDialogs) then feed(t.key, 1); return end
+  StaticPopupDialogs.TAPCATFOREVER_FEED_RARE = StaticPopupDialogs.TAPCATFOREVER_FEED_RARE or {
+    text = "Feed one %s to %s?\n\nIt is rare, and crafting needs it too.", button1 = YES or "Yes", button2 = NO or "No",
+    OnAccept = function(_, data)
+      if type(data) ~= "table" then return end
+      -- the companion changed while the question was open: don't feed the other one
+      local c = TCF:Companion()
+      if not c or c.key ~= data.comp then return end
+      feed(data.key, 1)
+    end,
+    timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+  }
+  local dlg = StaticPopup_Show("TAPCATFOREVER_FEED_RARE", name, comp and comp.name or "your companion")
+  if dlg then dlg.data = { key = t.key, comp = comp and comp.key } end
 end
 
 local function feedClick(btn)
-  if not btn.treat then return end
+  local t = btn.treat
+  if not t then return end
+  if t.rare then
+    local comp = TCF:Companion()
+    if not comp then feed(t.key, 1); return end     -- (it only says why it can't)
+    confirmRare(t, comp)
+    return
+  end
   local n = (IsControlKeyDown and IsControlKeyDown()) and 1e9 or ((IsShiftKeyDown and IsShiftKeyDown()) and 10 or 1)
-  local ok, why = TCF:FeedCompanion(btn.treat.key, n)
-  if not ok and why then TCF:Print(why, true) end
-  if TCF.companionWin then TCF.companionWin:Refresh() end
+  feed(t.key, n)
 end
 
 function TCF.CreateCompanionTreatsPanel(win)
@@ -333,11 +369,11 @@ function TCF.CreateCompanionTreatsPanel(win)
     local have = floor(tonumber(TCF:ProfState().mats.p_catnip) or 0)
     if TCF:CatnipActive() then
       local b = TCF:PotionActive()
-      self.catnip:SetText(string.format("|cff80ff80Catnip Elixir: double fondness (%s left)|r", TCF.FormatDuration(max(0, (b and b["until"] or 0) - time()))))
+      self.catnip:SetText(string.format("|cff80ff80Catnip: double fondness, %s left|r", TCF.FormatDuration(max(0, (b and b["until"] or 0) - time()))))
     elseif have > 0 then
-      self.catnip:SetText(string.format("Catnip Elixir: you have %d. Drink one to double fondness for an hour.", have))
+      self.catnip:SetText(string.format("Catnip Elixir: %d. Drink one for double fondness.", have))
     else
-      self.catnip:SetText("Catnip Elixir: brew it in Herbalism to double fondness for an hour.")
+      self.catnip:SetText("Catnip Elixir: none. Brew it in Herbalism.")
     end
     if have > 0 and not TCF:CatnipActive() then self.drink:Enable() else self.drink:Disable() end
     -- favourites
@@ -378,7 +414,13 @@ end
 ---------------------------------------------------------------- hooking into the Companion Cats window
 local function cellHearts(cell)
   if not cell.treatHearts then
-    cell.treatHearts = cell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    -- on its own frame above the 3D preview (a child frame draws over its parent's text)
+    local top = CreateFrame("Frame", nil, cell)
+    top:SetAllPoints(cell)
+    local level = (cell.model and cell.model.GetFrameLevel and cell.model:GetFrameLevel()) or (cell.GetFrameLevel and cell:GetFrameLevel())
+    if top.SetFrameLevel then top:SetFrameLevel((tonumber(level) or 1) + 5) end
+    cell.treatTop = top
+    cell.treatHearts = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     cell.treatHearts:SetPoint("TOPRIGHT", -6, -6)
   end
   local c = cell.comp
@@ -395,11 +437,25 @@ function TCF.AttachCompanionTreats(win)
   if win.treats then return win.treats end
   local p = TCF.CreateCompanionTreatsPanel(win)
   win.treats = p
+  -- the panel hangs off the window's right edge: while it shows, the window sits half a panel to the
+  -- left so both fit on a 4:3 or 5:4 screen (until the player drags the window somewhere else)
+  local function place()
+    if win.treatsMoved or not win.ClearAllPoints then return end
+    win:ClearAllPoints()
+    win:SetPoint("CENTER", p:IsShown() and -floor((W - 6) / 2) or 0, 30)
+  end
+  local dragStart = win.GetScript and win:GetScript("OnDragStart")
+  win:SetScript("OnDragStart", function(self, ...)
+    self.treatsMoved = true
+    if dragStart then return dragStart(self, ...) end
+  end)
   local st = TCF.CompanionTreatState(TCF)
   if st.treatsHidden then p:Hide() end
+  place()
   win.treatsBtn = TCF.UI.Button(win, "Treats", 70, 22, function()
     local s = TCF.CompanionTreatState(TCF)
     if p:IsShown() then p:Hide(); s.treatsHidden = true else p:Show(); s.treatsHidden = nil; p:Refresh() end
+    place()
     TCF:PlaySound("click")
   end)
   win.treatsBtn:SetPoint("TOPLEFT", 16, -14)

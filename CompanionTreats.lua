@@ -2,11 +2,11 @@
 -- catch and the dishes they cook. Fondness is the account's, kept for each companion (every one of
 -- your cats feeds the same friends), and it fills 10 hearts:
 --   2 hearts  a name tag under it on Companion Stroll (you can rename it)
---   4 hearts  a new trick on Companion Stroll (a roar, a hop, a playful pounce)
+--   4 hearts  a trick on Companion Stroll (a roar, a hop, a playful pounce)
 --   6 hearts  a soft happy glow under it on Companion Stroll
---   8 hearts  a present once a day: a Cat Treat Pouch, a rare find of your cat's family, or herbs
+--   8 hearts  a present once a day: a Cat Treat Pouch, a rare find from the spots opened, or herbs
 --             (at most TCF.COMPANION_GIFTS_PER_DAY presents a day for the whole account)
---  10 hearts  Best Friends: a gold heart on its card (two account achievements count them)
+--  10 hearts  Best Friends, with a gold heart on its card (two account achievements count them)
 -- Each companion has a hidden favourite treat that gives double fondness; the Catnip Elixir (a new
 -- Herbalism potion, from Wintersbite, Ghost Mushroom and Firebloom) doubles it too for an hour.
 -- Companion Beds (TapCoins, one-time, for the account) give the companion somewhere to nap on Stroll.
@@ -24,10 +24,10 @@ TCF.COMPANION_GIFTS_PER_DAY = 3      -- presents a day for the whole account, ho
 TCF.COMPANION_TAG_LEN = 24
 TCF.FONDNESS_UNLOCKS = {
   [2] = "a name tag under it on Companion Stroll",
-  [4] = "a new trick on Companion Stroll",
+  [4] = "a trick on Companion Stroll",
   [6] = "a soft happy glow under it on Companion Stroll",
   [8] = "a present for you once a day",
-  [10] = "Best Friends: a gold heart on its card",
+  [10] = "Best Friends, with a gold heart on its card",
 }
 -- the hearts each unlock needs
 TCF.FONDNESS_NEED = { tag = 2, trick = 4, glow = 6, gift = 8, best = 10 }
@@ -51,6 +51,11 @@ for _, r in ipairs(TCF.COOK_RECIPES or {}) do
   addTreat(r[1], f, "dish")
 end
 addTreat("pinchy", 1000, "pinchy")
+-- rare treats (the Feast, Mr. Pinchy, anything Professions keeps for crafting): the Treats panel asks
+-- before it feeds one, and feeds only one a click
+for _, t in ipairs(TCF.TREATS) do
+  if t.kind == "pinchy" or t.key == "d_feast" or (TCF.COSMETIC_MAT_KEEP and TCF.COSMETIC_MAT_KEEP[t.key]) then t.rare = true end
+end
 
 -- each companion's favourite (double fondness). A few are chosen by hand; the rest follow the key.
 local FAV_BY_HAND = {
@@ -146,12 +151,13 @@ end
 
 function TCF:CatnipActive() return self.PotionBuff and self:PotionBuff("fondness") > 1 or false end
 
--- fondness one treat gives a companion now (favourite and Catnip each double it), and the multiplier
-function TCF:TreatGain(treatKey, compKey)
+-- fondness one treat gives a companion now (favourite and Catnip each double it), and the multiplier.
+-- known: count the favourite only once it has been found (what the player is shown)
+function TCF:TreatGain(treatKey, compKey, known)
   local t = TCF.TREAT_BY_KEY[treatKey]
   if not t then return 0, 1 end
   local m = 1
-  if compKey and TCF.CompanionFavourite(compKey) == treatKey then m = m * 2 end
+  if compKey and TCF.CompanionFavourite(compKey) == treatKey and not (known and not self:CompanionFavouriteKnown(compKey)) then m = m * 2 end
   if self:CatnipActive() then m = m * 2 end
   return t.fond * m, m
 end
@@ -273,7 +279,14 @@ function TCF:ClaimCompanionGift(key)
   local source = c.name .. "'s present"
   local r = random()
   local what
-  local finds = TCF.RARE_FINDS and TCF.RARE_FINDS[self:MainProf()]
+  -- the rare finds of the furthest spot this cat has opened (better ones at later spots, as in the Workshop)
+  local finds
+  if TCF.RareFindsAt and self.SpotUnlocked then
+    local fam, top = self:MainProf(), 0
+    for i = 1, self:SpotCount() do if self:SpotUnlocked(fam, i) then top = i end end
+    finds = TCF.RareFindsAt(fam, top)
+    if #finds == 0 then finds = nil end
+  end
   local herb = giftHerb(self)
   if r < 0.30 or not (finds or herb) then
     self:AwardChest("pouch", source, true)
@@ -315,15 +328,24 @@ function TCF:SetCompanionTagsShown(on)
   self:CompanionNotify()
 end
 
--- plain text only (no colour codes or links), at most COMPANION_TAG_LEN letters
+-- plain text only (no colour codes or links), at most COMPANION_TAG_LEN letters (UTF-8 letters, as the
+-- name box counts them, so a name in another alphabet is never cut short or cut through a letter)
 function TCF.CleanCompanionTag(text)
   text = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|", ""):gsub("[%c]", ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
-  if #text > TCF.COMPANION_TAG_LEN then
-    text = text:sub(1, TCF.COMPANION_TAG_LEN)
-    -- never cut a letter in half
-    text = text:gsub("[\192-\255][\128-\191]*$", "")
+  local letters = {}
+  for ch in text:gmatch("[\1-\127\192-\255][\128-\191]*") do
+    if #letters >= TCF.COMPANION_TAG_LEN then break end
+    letters[#letters + 1] = ch
   end
-  return text
+  text = table.concat(letters)
+  -- a letter whose last bytes are missing is dropped
+  local lead = text:match("([\192-\255][\128-\191]*)$")
+  if lead then
+    local b = lead:byte(1)
+    local need = b >= 240 and 4 or b >= 224 and 3 or 2
+    if #lead < need then text = text:sub(1, #text - #lead) end
+  end
+  return (text:gsub("%s+$", ""))
 end
 
 function TCF:SetCompanionTag(key, text)
