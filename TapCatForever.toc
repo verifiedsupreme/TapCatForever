@@ -101,6 +101,7 @@ LootToast.lua
 Party.lua
 PartyExpeditions.lua
 Provisions.lua
+BossPrep.lua
 UI_Companions.lua
 UI_CompanionTreats.lua
 DevView.lua
@@ -117,6 +118,7 @@ AdventureFX.lua
 UI_Adventure.lua
 UI_AdventureInfo.lua
 UI_Satchel.lua
+UI_BossPrep.lua
 UI_DungeonBanner.lua
 UI_Abilities.lua
 UI_Provisions.lua

@@ -63,7 +63,7 @@ def check(seed, load_addon):
         return table.concat(out, " ")
       end
       local goods = T:QuartermasterGoods(craft)
-      -- the guild's own goods (other features add theirs, like the Enchanting Formulas)
+      -- the guild's own goods (other features add theirs, like the Enchanting Formulas and Boss Prep's recipes)
       local own = 0
       for _, g in ipairs(goods) do if g.key:find("^gm_") then own = own + 1 end end
       ck(own == 8, "eight goods of the guild's own: " .. keys(craft))
