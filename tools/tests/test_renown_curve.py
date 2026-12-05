@@ -112,17 +112,46 @@ def check(seed, load_addon):
         ck(j.renownShift == nil, "junk shift " .. tostring(junk) .. " dropped: " .. tostring(j.renownShift))
         ck(onReset("HUNTER") == 0, "and the sale is as before")
       end
-      local big = load("HUNTER", { gold = 1, lifetime = 1e16, renown = 10000, renownEver = 10000, prestiges = 3, ops = {}, renownFix1713 = true,
-        renownCurve180 = true, renownShift = 1 / 0, famMoved = true })
-      ck(big.renownShift and big.renownShift < 1 / 0, "an infinite shift becomes a finite number")
+      -- a huge shift is junk too: below the knee it is dropped, past it it is cut down to the most a real
+      -- shift can be (LifetimeForRenown of the cat's Renown), so a sale never gives more than the cat's own
+      -- unsold Trade Gold would
+      for _, junk in ipairs({ 1 / 0, "1e400", 1e21, "5e20", 5e15 }) do
+        local j = load("HUNTER", { gold = 1, lifetime = 1e16, renown = 10000, renownEver = 10000, prestiges = 3, ops = {}, renownFix1713 = true,
+          renownCurve180 = true, renownShift = junk, famMoved = true })
+        ck(j.renownShift == nil and onReset("HUNTER") == 0, "a big shift below the knee dropped: " .. tostring(junk) .. " " .. onReset("HUNTER"))
+      end
+      local cap = T.LifetimeForRenown(100000)
+      local fair = T.RenownForLifetime(cap + 1e18) - 100000
+      ck(fair > 0 and fair < 2000, "the most a capped shift can give here: " .. fair)
+      local big
+      for _, junk in ipairs({ 1 / 0, "1e400", 1e21, "5e20" }) do
+        big = load("HUNTER", { gold = 1, lifetime = 1e18, renown = 100000, renownEver = 100000, prestiges = 12, ops = {}, renownFix1713 = true,
+          renownCurve180 = true, renownShift = junk, famMoved = true })
+        ck(big.renownShift == cap, "a huge shift past the knee is cut down: " .. tostring(junk) .. " " .. tostring(big.renownShift))
+        ck(onReset("HUNTER") == fair, "and the sale stays sensible: " .. onReset("HUNTER"))
+      end
       ck(type(T.FormatBig(onReset("HUNTER"))) == "string", "and the page can still show the sale")
       -- a shift that breaks during play is caught by the cheap checks
+      big.renownShift = 1 / 0
+      T:ProfState("HUNTER")
+      ck(big.renownShift == cap and onReset("HUNTER") == fair, "an infinite shift during play is cut down: " .. tostring(big.renownShift))
+      big.renownShift = 1e21
+      T:ProfState("HUNTER")
+      ck(big.renownShift == cap, "a huge shift during play is cut down: " .. tostring(big.renownShift))
       big.renownShift = 0 / 0
       T:ProfState("HUNTER")
       ck(big.renownShift == nil, "a NaN shift during play is dropped")
       big.renownShift = "12"
       T:ProfState("HUNTER")
       ck(big.renownShift == 12, "a text shift becomes a number")
+      big.renownShift = 1.5e19
+      T:ProfState("HUNTER")
+      ck(big.renownShift == 1.5e19, "a real shift during play is left alone")
+      local low = load("HUNTER", { gold = 1, lifetime = 1e16, renown = 10000, renownEver = 10000, prestiges = 3, ops = {}, renownFix1713 = true,
+        renownCurve180 = true, famMoved = true })
+      low.renownShift = 5e15
+      T:ProfState("HUNTER")
+      ck(low.renownShift == nil and onReset("HUNTER") == 0, "a shift below the knee during play is dropped")
 
       ---------------------------------------------------------------- 1.7.13's capped cats stay at 25,000
       -- capped in 1.7.13 (it remembers it was 3,078,897), loaded by 1.8.0
@@ -158,8 +187,51 @@ def check(seed, load_addon):
       ck(T:PrestigeTrade() and c.renown >= 37000, "and the sale gives it: " .. c.renown)
       T.db.ui.testMode = nil
       ck(not T:TestBoost("renown1k"), "boosts are test mode only")
+
+      ---------------------------------------------------------------- the tool button's tooltip at the cap
+      -- past level 22 a level only shortens the click (until about level 46) or adds a roll (every 15 levels):
+      -- the tooltip says which, or that this level adds nothing by itself
+      T:ToggleWindow()
+      local win = T.window
+      win:SelectTab(win.TAB_PROFESSIONS)
+      local fam = T:MainProf()
+      win.profSel = fam; win.profView = "main"; win:Refresh()
+      local btn
+      for _, fr in ipairs(_frames) do
+        if fr.scripts and fr.scripts.OnEnter and fr.GetText and tostring(fr:GetText() or ""):find("^Upgrade ") then btn = fr end
+      end
+      ck(btn, "the tool upgrade button is on the page")
+      local function tip(lv)
+        c.tools[fam] = lv
+        local lines = {}
+        local a = GameTooltip.AddLine
+        GameTooltip.AddLine = function(_, x) lines[#lines + 1] = tostring(x) end
+        local ok, err = pcall(btn.scripts.OnEnter, btn)
+        GameTooltip.AddLine = a
+        ck(ok, "tooltip error: " .. tostring(err))
+        local text = table.concat(lines, "\n")
+        ck(not text:find("!", 1, true) and not text:find("\226\128\148", 1, true), "plain tooltip text: " .. text)
+        return text
+      end
+      if btn then
+        local tx = tip(10)
+        ck(tx:find("15% more", 1, true) and tx:find("now ", 1, true), "below the cap: more of the output: " .. tx)
+        tx = tip(30)
+        ck(tx:find("pays the most it can", 1, true) and tx:find("This level makes clicks a little faster.", 1, true), "level 31 is faster: " .. tx)
+        tx = tip(44)
+        ck(tx:find("faster and adds a roll", 1, true), "level 45 is faster and rolls more: " .. tx)
+        ck(T:ToolCooldown(fam, 46) == 0.75 and T:ToolCooldown(fam, 45) > 0.75, "level 46 is the first at 0.75 s")
+        tx = tip(50)
+        ck(tx:find("adds nothing by itself", 1, true) and tx:find("level 60", 1, true) and tx:find("as short as a tool makes it", 1, true),
+          "level 51 adds nothing, the next roll at 60: " .. tx)
+        ck(not tx:find("faster", 1, true), "no promise of faster clicks at the floor: " .. tx)
+        tx = tip(59)
+        ck(tx:find("This level adds a roll for", 1, true), "level 60 adds a roll: " .. tx)
+        tx = tip(60)
+        ck(tx:find("level 75", 1, true), "after 60 the next roll is at 75: " .. tx)
+      end
       return table.concat(fails, "; ")
     '''.replace("SEED", str(int(seed) % 100000)))
     if r:
         raise AssertionError("renown curve: " + r)
-    print("renown curve section (sqrt up to 25,000 and the 4th power past it, inverse matches, a click at most 10 s from level 22, once-per-cat shift keeps Renown, junk shifts repaired, 1.7.13's capped cats untouched, sales and the boost on the new curve): all checks passed")
+    print("renown curve section (sqrt up to 25,000 and the 4th power past it, inverse matches, a click at most 10 s from level 22, once-per-cat shift keeps Renown, junk and oversized shifts repaired, 1.7.13's capped cats untouched, sales and the boost on the new curve, the tool tooltip at the cap): all checks passed")

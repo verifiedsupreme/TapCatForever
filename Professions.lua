@@ -389,10 +389,16 @@ local function renownFix(s, class)
     "Your %s's Renown was %s because of a bug that counted Renown twice on boosted clicks. It's now %s, the most anyone could have yet, and everything else it has stays.",
     cl and (cl.name .. " cat") or "cat", TCF.BigInt and TCF.BigInt(was) or tostring(was), TCF.Commas(cap))
 end
--- (1.8.0) a save's renownShift: a finite positive number, or nil (nothing to add)
-local function shiftOrNil(v)
-  v = fin(v)
-  return v > 0 and v or nil
+-- (1.8.0) a save's renownShift: a finite positive number, or nil (nothing to add). A real shift is only
+-- ever given to a cat past TCF.RENOWN_KNEE and is at most LifetimeForRenown(its Renown then); Renown only
+-- goes up, so anything above LifetimeForRenown(r) now is junk and is cut down to it (r is the cat's Renown).
+local function shiftOk(v, r)
+  return type(v) == "number" and v == v and v > 0 and r > TCF.RENOWN_KNEE and v <= TCF.LifetimeForRenown(r)
+end
+local function shiftOrNil(v, r)
+  v, r = fin(v), fin(r)
+  if v <= 0 or r <= TCF.RENOWN_KNEE then return nil end
+  return min(v, TCF.LifetimeForRenown(r))
 end
 local function repair(s, class)
   if checked[s] then
@@ -403,7 +409,7 @@ local function repair(s, class)
     if r ~= r or r > HUGE or r < 0 then s.renown = whole(r) end
     if s.runEarned and (s.runEarned ~= s.runEarned or s.runEarned > HUGE) then s.runEarned = fin(s.runEarned) end
     local sh = s.renownShift
-    if sh ~= nil and (type(sh) ~= "number" or sh ~= sh or sh > HUGE or sh <= 0) then s.renownShift = shiftOrNil(sh) end
+    if sh ~= nil and not shiftOk(sh, s.renown) then s.renownShift = shiftOrNil(sh, s.renown) end
     s.renownEver = max(s.renownEver or 0, s.renown or 0)
     return s
   end
@@ -415,10 +421,10 @@ local function repair(s, class)
   -- (1.8.0) Renown past TCF.RENOWN_KNEE grows more slowly. Once per cat: a cat already past it keeps its
   -- Renown and goes on from there on the new curve (renownShift, see TCF.RenownCurveShift). A cat the
   -- 1.7.13 correction brought down to 25,000 stays there: it is not past the knee, so it gets no shift.
-  s.renownShift = shiftOrNil(s.renownShift)
+  s.renownShift = shiftOrNil(s.renownShift, s.renown)
   if not s.renownCurve180 then
     s.renownCurve180 = true
-    s.renownShift = shiftOrNil(max(fin(s.renownShift), TCF.RenownCurveShift(s)))
+    s.renownShift = shiftOrNil(max(fin(s.renownShift), TCF.RenownCurveShift(s)), s.renown)
   end
   -- professions whose unlock this cat was told about. A save from 1.5.2 or older was already
   -- told about the ones its Renown unlocked ("You can now learn ..." when it sold the business).

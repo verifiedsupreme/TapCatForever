@@ -156,12 +156,21 @@ ps.speed[fam] = 3
 ps.ops[fam][1].n = 1
 T:CreateWindow(); T.window:Show(); T.window:SelectTab(5)
 T.window.profView = "main"; T.window:Refresh()
-local btn, line = false, false
-for _, f in ipairs(_frames) do
-  local t = f.GetText and f:GetText()
-  if type(t) == "string" and f.shown and t:find("Hand speed", 1, true) then btn = true end
-  if type(t) == "string" and t:find("clicks a second", 1, true) and t:find("a little faster", 1, true) then line = true end
+-- (1.8.0) the line says a better tool clicks a little faster, or at the 0.75 s floor (level 60 here)
+-- that the click is as fast as the tool makes it
+local function page(want)
+  local btn, line = false, false
+  for _, f in ipairs(_frames) do
+    local t = f.GetText and f:GetText()
+    if type(t) == "string" and f.shown and t:find("Hand speed", 1, true) then btn = true end
+    if type(t) == "string" and f.shown and t:find("clicks a second", 1, true) and t:find(want, 1, true) then line = true end
+  end
+  return btn, line
 end
+local btn, line = page("as fast as a")
+check(not btn and line, "spots page: no Hand speed, clicks a second with the tool at its fastest")
+ps.tools[fam] = 10; T.window:Refresh()
+btn, line = page("a little faster")
 check(not btn and line, "spots page: no Hand speed, clicks a second with the tool")
 ps.speed[fam] = nil
 '''
