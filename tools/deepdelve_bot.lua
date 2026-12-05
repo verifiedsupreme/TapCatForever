@@ -163,7 +163,7 @@ end
 -- -> the result, the bank's report
 function DDBot.Dive(opts)
   opts = opts or {}
-  local start = opts.start or DDBot.BestStart()
+  local start = opts.start or DDBot.BestStart(opts.maxHits)
   local d = T:DeepdelveStart({ start = start, seed = opts.seed })
   local b = { d = d, skill = opts.skill or 0.8, rng = PG.NewRNG(opts.seed or PG.Hash("bot", T:DeepdelveState().dives)),
               dt = N.STEP, wait = 0, stuck = 0, skip = {}, dir = 1, maxHits = opts.maxHits or 6 }
@@ -189,16 +189,22 @@ function DDBot.Dive(opts)
   return d.result, T.ddReport, d
 end
 
--- the deepest lift stop the cat owns
-function DDBot.BestStart()
+-- the deepest lift stop the cat owns whose rock its pick can dig (after Deep Strata a kept stop can be too
+-- hard for the new Copper Pickaxe for a while: a player starts higher up then)
+function DDBot.BestStart(maxHits)
   local st = T:DeepdelveState()
+  local power = DD.Power(st.up.pick, 1)
   local best = 1
-  for bb = DD.LIFT_FIRST, DD.LIFT_OPEN do if st.lifts[bb] and T:DeepdelveCanStartAt(bb) then best = bb end end
+  for bb = DD.LIFT_FIRST, DD.LIFT_OPEN do
+    local rock = BLOCKS[B[DD.BIOMES[bb].rock[1][1]]]
+    if st.lifts[bb] and T:DeepdelveCanStartAt(bb) and DD.Hits(rock.H, power) <= (maxHits or 6) then best = bb end
+  end
   return best
 end
 
 -- greedy: the cheapest thing it can buy, weighted (the pickaxe first, the Thick Fur and powder last), again
 -- and again; the next lift stop counts at 80% of its price
+DDBot.LIFT_WEIGHT = 0.8
 DDBot.WEIGHT = { pick = 0.7, oil = 0.8, pouch = 0.9, paws = 1, fur = 1.6, powder = 1.6, gauge = 2, ear = 1.4, brawl = 1.4, ward = 0.8 }
 function DDBot.Shop()
   local st = T:DeepdelveState()
@@ -214,7 +220,7 @@ function DDBot.Shop()
     end
     for bb = DD.LIFT_FIRST, DD.LIFT_OPEN do
       if not st.lifts[bb] and T:DeepdelveLiftOpen(bb) then
-        local w = DD.LiftCost(bb) * 0.8
+        local w = DD.LiftCost(bb) * DDBot.LIFT_WEIGHT
         if not bestW or w < bestW then best, bestW, kind = bb, w, "lift" end
         break
       end

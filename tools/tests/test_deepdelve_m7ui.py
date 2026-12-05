@@ -123,7 +123,7 @@ def _ui(seed, load_addon):
   st.runRec, st.lifeGlim = 100, 0
   U.RefreshHub()
   ck(not T:DeepdelveStrata().can and sp.whyLine.text:find("Uldaman", 1, true), "the gate's reason: " .. tostring(sp.whyLine.text))
-  st.runRec, st.lifeGlim = 150, 1e6
+  st.runRec, st.lifeGlim = 150, 16 * N.STONE_DIV
   U.RefreshHub()
   ck(T:DeepdelveStrata().can and sp.gainLine.text:find("+4", 1, true), "ready: " .. tostring(sp.gainLine.text))
   sp.go.scripts.OnClick(sp.go)

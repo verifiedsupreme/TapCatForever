@@ -1,6 +1,6 @@
 -- TapCatForever: Deep Strata, Deepdelve's prestige (1.8.0, milestone M7, design 5.7). Frame-free;
 -- UI_DeepdelveStrata.lua draws the Deep Strata tab.
---   Strata Stones: stonesEver = floor(sqrt(lifeGlim / 50,000)), the same shape as Renown. Deep Strata is
+--   Strata Stones: stonesEver = floor(sqrt(lifeGlim / 30,000)), the same shape as Renown. Deep Strata is
 --     open once this run's record reaches Uldaman (145 yd) and would give at least 1 new Stone.
 --   each Stone: +5% Glimmer for good (in the loadout's multiplier, so in the best rate too) and 1 Strata
 --     Point for the perks below
@@ -22,7 +22,9 @@ local DD, PG = TCF.DD, TCF.PG
 local N = DD.N
 
 ---------------------------------------------------------------- numbers
-N.STONE_DIV = 50000
+-- (M8 balance) 30,000, not the design's 50,000: the sim's cat earns less Glimmer by week 2 than design 9's
+-- first guess, and at 50,000 its first Deep Strata came near day 22 instead of day 13 to 14
+N.STONE_DIV = 30000
 N.STRATA_REC = DD.BIOME_BY_KEY.uldaman.top      -- 145 yd
 N.STRATUM_MARKS = 50
 N.HEAD_START = 4

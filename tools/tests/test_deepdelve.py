@@ -274,11 +274,11 @@ def _digging(seed, load_addon):
   ck(DD.Hits(5, 1.25) == 4 and DD.Hits(5, 5 / 4) == 4, "no rounding error at exact quotients")
   ck(near(DD.Swing(0), 0.40) and near(DD.Swing(5), 0.40 * 0.96 ^ 5) and DD.Swing(60) == 0.18, "swing formula")
 
-  -- a held swing breaks granite (H 8) at pick 3 after exactly hits x swing seconds
-  local d = dive(11, { power = DD.Power(3), swing = 0.4 })
+  -- a held swing breaks granite (H 16) at pick 8 after exactly hits x swing seconds
+  local d = dive(11, { power = DD.Power(8), swing = 0.4 })
   d:SetCell(1, 8, B.granite)
   local hits = d:HitsFor(B.granite)
-  ck(hits == 5, "granite at pick 3 needs 5 hits: " .. hits)
+  ck(hits == 5, "granite at pick 8 needs 5 hits: " .. hits)
   ck(d:Click(8, 1, true), "press on the block below")
   local brokeAt
   for i = 1, 80 do
@@ -308,8 +308,8 @@ def _digging(seed, load_addon):
   ck(d3.hp[idx(1, 8)] == 2, "a second tap lands a second hit")
   local ev = d3:PopEvents()
   local h = has(ev, "hit")
-  ck(h and h.hits == 8 and h.stage == 1, "hit events report the crack stage")
-  ck(d3:Describe(1, 8):find("Granite: 6 hits", 1, true), "the status line: " .. d3:Describe(1, 8))
+  ck(h and h.hits == 16 and h.stage == 1, "hit events report the crack stage")
+  ck(d3:Describe(1, 8):find("Granite: 14 hits", 1, true), "the status line: " .. d3:Describe(1, 8))
 
   -- holding below digs a straight shaft: the cat drops into each hole and keeps going
   local d4 = dive(14, { power = 1, swing = 0.4 })
@@ -372,7 +372,7 @@ def _digging(seed, load_addon):
   d6:Release()
 
   -- Leave it: the pouch stays as it is
-  local d7 = dive(17, { power = 10, pouch = 1 })
+  local d7 = dive(17, { power = 20, pouch = 1 })
   d7.pouch = { B.o_copper }
   d7:SetCell(1, 8, B.o_iron)
   d7:Click(8, 1, false)
@@ -713,7 +713,7 @@ def _save(seed, load_addon):
   ck(b.up.pick == 5 and b.up.oil == 2 and b.strata.stones == 4 and b.strata.pts == 4 - 3, "merge: levels, stones, points")
 
   -- upgrade costs: base x growth ^ L at two significant figures, capped
-  ck(DD.UpgradeCost("pick", 0) == 12 and DD.UpgradeCost("pick", 1) == 20 and DD.UpgradeCost("pick", 60) == nil, "pick costs (growth 1.7 since M8's sim)")
+  ck(DD.UpgradeCost("pick", 0) == 40 and DD.UpgradeCost("pick", 1) == 58 and DD.UpgradeCost("pick", 60) == nil, "pick costs (40 x 1.45 ^ L since M8's sim)")
   ck(DD.UpgradeCost("oil", 3) == DD.Round2(15 * 1.75 ^ 3) and DD.Round2(1234567) == 1200000, "rounding")
   ck(DD.UpgradeName("pick", 4) == "Bronze Pickaxe" and DD.UpgradeName("pick", 3) == "Copper Pickaxe", "pick tiers")
   s.dd = nil
@@ -721,7 +721,7 @@ def _save(seed, load_addon):
   ck(T:DeepdelveUpgradeOpen("pick") and not T:DeepdelveUpgradeOpen("cart") and not T:DeepdelveUpgradeOpen("ear"), "record gates")
   ck(not T:DeepdelveBuy("pick"), "no Glimmer, no buy")
   st.glim = 100
-  ck(T:DeepdelveBuy("pick") and st.glim == 88 and st.up.pick == 1, "a buy")
+  ck(T:DeepdelveBuy("pick") and st.glim == 60 and st.up.pick == 1, "a buy")
   st.runRec = 12
   ck(T:DeepdelveUpgradeOpen("cart") and not T:DeepdelveUpgradeOpen("fur"), "the Copper record opens the Mine Cart")
   -- the loadout follows the levels

@@ -205,7 +205,7 @@ def _hub(seed, load_addon):
   st.glim, st.runRec = 0, 0
   U.RefreshUpgrades()
   ck(up.cardBy.cart.next.text:find("Fargodeep Copper Seams", 1, true), "a locked card shows its gate: " .. tostring(up.cardBy.cart.next.text))
-  ck(up.cardBy.pick.lvl.text == "Lv 0/60" and up.cardBy.pick.cost.text == "12", "level and cost")
+  ck(up.cardBy.pick.lvl.text == "Lv 0/60" and up.cardBy.pick.cost.text == "40", "level and cost")
   ck(up.glim.text == "0", "Glimmer at the top right")
   -- the total grows to the left: Buy best and the hover move with it, never under it
   local b0, h0 = rectOf(up.best), rectOf(up.glHover)
@@ -219,7 +219,7 @@ def _hub(seed, load_addon):
   U.RefreshUpgrades()
   st.glim = 100
   up.cardBy.pick.buy.scripts.OnClick(up.cardBy.pick.buy)
-  ck(st.up.pick == 1 and st.glim == 88 and up.cardBy.pick.glowT, "Buy spends and glows")
+  ck(st.up.pick == 1 and st.glim == 60 and up.cardBy.pick.glowT, "Buy spends and glows")
   ck(up.cardBy.pick.lvl.text == "Lv 1/60", "the card refreshes")
   for _ = 1, 20 do frame(0.05) end
   ck(up.cardBy.pick.glowT == nil and not up.cardBy.pick.glow:IsShown(), "the glow fades")

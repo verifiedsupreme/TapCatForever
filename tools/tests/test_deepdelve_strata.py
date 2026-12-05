@@ -9,7 +9,7 @@
 #   rock, so a day of drilling with the limit used pays no more Glimmer than idleRate x 1440 minutes); the
 #   helper pays no Trade Gold, rare finds or TapCoins and never sells its ore; the haul line (and it never
 #   makes a Deepdelve save); Collect; the 24-hour boost runs only Deepdelve's helper.
-# Deep Strata: the Stone formula (floor(sqrt(lifeGlim / 50,000))), the gate (this run's record at Uldaman,
+# Deep Strata: the Stone formula (floor(sqrt(lifeGlim / 30,000))), the gate (this run's record at Uldaman,
 #   1 Stone or more, no dive running), the reset list and the keep list (a waiting drill cart included), the
 #   best rate zeroed until the run's first dive of 90 s, Stones' +5% Glimmer, Strata Points and every perk
 #   (Lift Pass, Head Start, Deep Pockets, Old Miner's Luck, Steady Drill, Bigger Satchel, Ninth Life; Ember
@@ -228,14 +228,16 @@ def _strata(seed, load_addon):
   local st = T:DeepdelveState()
   local s = T:ProfState()
   -- the Stone formula
-  st.lifeGlim = 49999
-  ck(T:DeepdelveStrata().ever == 0, "no Stone under 50,000")
-  for _, e in ipairs({ { 50000, 1 }, { 200000, 2 }, { 1e6, 4 }, { 5e7, 31 } }) do
+  local K = N.STONE_DIV
+  ck(K == 30000, "a Stone at 30,000 Glimmer ever (the M8 balance)")
+  st.lifeGlim = K - 1
+  ck(T:DeepdelveStrata().ever == 0, "no Stone under " .. K)
+  for _, e in ipairs({ { K, 1 }, { 4 * K, 2 }, { 16 * K, 4 }, { 961 * K + 5, 31 } }) do
     st.lifeGlim = e[1]
     ck(T:DeepdelveStrata().ever == e[2], "stones for " .. e[1] .. ": " .. T:DeepdelveStrata().ever)
   end
   -- the gate: the record at Uldaman this run, a Stone to gain, no dive running
-  st.lifeGlim, st.runRec, st.rec = 1e6, 100, 300
+  st.lifeGlim, st.runRec, st.rec = 16 * K, 100, 300
   local ok, why = T:DeepdelveDescend()
   ck(not ok and why == "record", "this run's record must reach Uldaman")
   st.runRec = 150
@@ -284,7 +286,7 @@ def _strata(seed, load_addon):
   -- Stratum rewards: 50 x Stratum Guild Marks for the cat's own guild, once each
   local craft = T:CraftProf()
   local m0 = T:GuildMarks(craft)
-  st.lifeGlim = 25 * 50000; st.runRec = 150
+  st.lifeGlim = 25 * K; st.runRec = 150
   T:DeepdelveDescend()
   ck(st.strata.n == 2 and T:GuildMarks(craft) == m0 + 100, "Stratum II: 100 Guild Marks")
   T:DeepdelveStratumRewards()
@@ -292,11 +294,11 @@ def _strata(seed, load_addon):
   -- titles at Stratum 5 and 10
   T.db.titles = {}
   st.strata.n, st.strata.paid = 4, 4
-  st.lifeGlim, st.runRec = 36 * 50000, 150
+  st.lifeGlim, st.runRec = 36 * K, 150
   T:DeepdelveDescend()
   ck(st.strata.n == 5 and T.db.titles["the Stratum Delver"] and not T.db.titles["of the Deep Strata"], "the Stratum Delver")
   st.strata.n, st.strata.paid = 9, 9
-  st.lifeGlim, st.runRec = 49 * 50000, 150
+  st.lifeGlim, st.runRec = 49 * K, 150
   T:DeepdelveDescend()
   ck(T.db.titles["of the Deep Strata"], "of the Deep Strata")
   ck(DD.Roman(4) == "IV" and DD.Roman(10) == "X" and DD.Roman(14) == "XIV", "Roman numerals")

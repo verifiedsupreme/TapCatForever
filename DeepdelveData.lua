@@ -73,6 +73,12 @@ DD.N = {
 -- kind: "air", "rock", "ore", "gem", "bedrock". H: hardness (hits = ceil(H / P)). glim: Glimmer a
 -- block. mat: the real material it is (into the Bag, M4). loose: can fall (cave-ins, M3).
 -- tint: the colour of its rock chips.
+-- (M8 balance, tools/deepdelve_sim.py) From the Flooded Deadmines down each rock is about one biome
+-- harder than design table 1.6 had it (stone 10, granite 16, slate 26, basalt 42, blackrock 65, magma
+-- 105; the Topsoil, the Fargodeep sandstone and the Molten Core's core rock stay), and its ores, gems and
+-- rare nodes with it. With the design's numbers a new cat dug from the grass to the Cauldron on its
+-- first day (about 7,500 Glimmer and 400 TapCoins of biome firsts), then stood two weeks at the Magma
+-- Halls. Now day 1 ends in the Deadmines or the top of the Silver Stream Mine, Uldaman comes on day 3.
 DD.BLOCKS = {}
 DD.B = {}
 local function block(def)
@@ -93,12 +99,12 @@ block({ key = "roots",     name = "Tangled roots",    kind = "rock", H = 1,   ti
 block({ key = "clay",      name = "Clay",             kind = "rock", H = 2,   tint = { 0.66, 0.42, 0.28 } })
 block({ key = "gravel",    name = "Gravel",           kind = "rock", H = 2,   tint = { 0.6, 0.57, 0.52 }, loose = true })
 block({ key = "sandstone", name = "Sandstone",        kind = "rock", H = 3,   tint = { 0.82, 0.66, 0.4 } })
-block({ key = "stone",     name = "Stone",            kind = "rock", H = 5,   tint = { 0.55, 0.55, 0.57 } })
-block({ key = "granite",   name = "Granite",          kind = "rock", H = 8,   tint = { 0.5, 0.55, 0.62 } })
-block({ key = "slate",     name = "Badlands slate",   kind = "rock", H = 14,  tint = { 0.6, 0.35, 0.27 } })
-block({ key = "basalt",    name = "Basalt",           kind = "rock", H = 26,  tint = { 0.25, 0.24, 0.26 } })
-block({ key = "blackrock", name = "Blackrock",        kind = "rock", H = 48,  tint = { 0.18, 0.16, 0.17 } })
-block({ key = "magma",     name = "Magma crust",      kind = "rock", H = 90,  tint = { 0.55, 0.22, 0.1 } })
+block({ key = "stone",     name = "Stone",            kind = "rock", H = 10,  tint = { 0.55, 0.55, 0.57 } })
+block({ key = "granite",   name = "Granite",          kind = "rock", H = 16,  tint = { 0.5, 0.55, 0.62 } })
+block({ key = "slate",     name = "Badlands slate",   kind = "rock", H = 26,  tint = { 0.6, 0.35, 0.27 } })
+block({ key = "basalt",    name = "Basalt",           kind = "rock", H = 42,  tint = { 0.25, 0.24, 0.26 } })
+block({ key = "blackrock", name = "Blackrock",        kind = "rock", H = 65,  tint = { 0.18, 0.16, 0.17 } })
+block({ key = "magma",     name = "Magma crust",      kind = "rock", H = 105, tint = { 0.55, 0.22, 0.1 } })
 block({ key = "corerock",  name = "Core rock",        kind = "rock", H = 165, tint = { 0.45, 0.12, 0.08 } })
 block({ key = "sulfuron",  name = "Sulfuron bedrock", kind = "rock", H = 300, tint = { 0.85, 0.5, 0.12 }, sealed = true,
         hint = "Only the Sulfuron Harvest's shards break it." })
@@ -138,25 +144,25 @@ local function ore(def)
 end
 ore({ key = "o_copper",     ore = "copper",     name = "Copper Ore",     H = 3,   glim = 2,    mat = "copper",
       icon = "INV_Ore_Copper_01",   tint = { 0.85, 0.5, 0.25 } })
-ore({ key = "o_tin",        ore = "tin",        name = "Tin Ore",        H = 5,   glim = 5,    mat = "tin",
+ore({ key = "o_tin",        ore = "tin",        name = "Tin Ore",        H = 10,  glim = 5,    mat = "tin",
       icon = "INV_Ore_Tin_01",      tint = { 0.72, 0.75, 0.7 } })
-ore({ key = "o_silver",     ore = "silver",     name = "Silver Ore",     H = 6,   glim = 8,    secs = 10,
+ore({ key = "o_silver",     ore = "silver",     name = "Silver Ore",     H = 12,  glim = 8,    secs = 10,
       icon = "INV_Stone_16",        tint = { 0.85, 0.88, 0.92 } })
-ore({ key = "o_iron",       ore = "iron",       name = "Iron Ore",       H = 8,   glim = 12,   mat = "iron",
+ore({ key = "o_iron",       ore = "iron",       name = "Iron Ore",       H = 16,  glim = 12,   mat = "iron",
       icon = "INV_Ore_Iron_01",     tint = { 0.62, 0.45, 0.38 } })
-ore({ key = "o_gold",       ore = "gold",       name = "Gold Ore",       H = 10,  glim = 20,   secs = 20,
+ore({ key = "o_gold",       ore = "gold",       name = "Gold Ore",       H = 19,  glim = 20,   secs = 20,
       icon = "INV_Ore_Copper_01",   tint = { 1, 0.82, 0.25 } })
-ore({ key = "o_mithril",    ore = "mithril",    name = "Mithril Ore",    H = 14,  glim = 28,   mat = "mithril",
+ore({ key = "o_mithril",    ore = "mithril",    name = "Mithril Ore",    H = 26,  glim = 28,   mat = "mithril",
       icon = "INV_Ore_Mithril_02",  tint = { 0.55, 0.8, 0.7 } })
-ore({ key = "o_truesilver", ore = "truesilver", name = "Truesilver Ore", H = 18,  glim = 45,   secs = 40,
+ore({ key = "o_truesilver", ore = "truesilver", name = "Truesilver Ore", H = 32,  glim = 45,   secs = 40,
       icon = "INV_Ore_Truesilver_01", tint = { 0.8, 0.85, 1 } })
-ore({ key = "o_thorium",    ore = "thorium",    name = "Thorium Ore",    H = 26,  glim = 65,   mat = "thorium",
+ore({ key = "o_thorium",    ore = "thorium",    name = "Thorium Ore",    H = 42,  glim = 65,   mat = "thorium",
       icon = "INV_Ore_Thorium_02",  tint = { 0.45, 0.75, 0.45 } })
-ore({ key = "o_arcane",     ore = "arcane",     name = "Arcane Crystal", H = 34,  glim = 260,  mat = "arcane", rare = true,
+ore({ key = "o_arcane",     ore = "arcane",     name = "Arcane Crystal", H = 52,  glim = 260,  mat = "arcane", rare = true,
       icon = "INV_Misc_Gem_Crystal_01", tint = { 0.75, 0.5, 1 } })
-ore({ key = "o_darkiron",   ore = "darkiron",   name = "Dark Iron Ore",  H = 48,  glim = 150,  mat = "darkiron",
+ore({ key = "o_darkiron",   ore = "darkiron",   name = "Dark Iron Ore",  H = 65,  glim = 150,  mat = "darkiron",
       icon = "INV_Ore_Mithril_01",  tint = { 0.5, 0.25, 0.25 } })
-ore({ key = "o_obsidian",   ore = "obsidian",   name = "Obsidian",       H = 90,  glim = 340,  mat = "obsidian",
+ore({ key = "o_obsidian",   ore = "obsidian",   name = "Obsidian",       H = 105, glim = 340,  mat = "obsidian",
       icon = "INV_Stone_15",        tint = { 0.3, 0.2, 0.4 } })
 ore({ key = "o_elementium", ore = "elementium", name = "Elementium Ore", H = 165, glim = 760,  mat = "elementium",
       icon = "INV_Stone_SharpeningStone_01", tint = { 0.4, 0.8, 1 } })
@@ -174,16 +180,16 @@ local function gem(def)
 end
 gem({ key = "g_malachite",  name = "Malachite",          H = 3,  glim = 6,   icon = "INV_Misc_Gem_Emerald_03",  tint = { 0.2, 0.75, 0.45 } })
 gem({ key = "g_tigerseye",  name = "Tigerseye",          H = 3,  glim = 10,  icon = "INV_Misc_Gem_Opal_03",     tint = { 0.95, 0.65, 0.2 } })
-gem({ key = "g_shadowgem",  name = "Shadowgem",          H = 5,  glim = 20,  icon = "INV_Misc_Gem_Amethyst_01", tint = { 0.55, 0.3, 0.75 } })
-gem({ key = "g_mossagate",  name = "Moss Agate",         H = 5,  glim = 25,  icon = "INV_Misc_Gem_Emerald_02",  tint = { 0.45, 0.7, 0.4 } })
-gem({ key = "g_moonstone",  name = "Lesser Moonstone",   H = 6,  glim = 35,  icon = "INV_Misc_Gem_Pearl_03",    tint = { 0.8, 0.85, 1 } })
-gem({ key = "g_jade",       name = "Jade",               H = 8,  glim = 50,  icon = "INV_Misc_Gem_Emerald_01",  tint = { 0.3, 0.8, 0.5 } })
-gem({ key = "g_citrine",    name = "Citrine",            H = 8,  glim = 80,  icon = "INV_Misc_Gem_Opal_01",     tint = { 1, 0.85, 0.3 } })
-gem({ key = "g_aquamarine", name = "Aquamarine",         H = 14, glim = 120, icon = "INV_Misc_Gem_Crystal_02",  tint = { 0.4, 0.85, 0.95 } })
-gem({ key = "g_opal",       name = "Large Opal",         H = 26, glim = 220, icon = "INV_Misc_Gem_Opal_02",     tint = { 1, 0.7, 0.45 } })
-gem({ key = "g_emerald",    name = "Huge Emerald",       H = 26, glim = 300, icon = "INV_Misc_Gem_Emerald_01",  tint = { 0.2, 0.9, 0.4 } })
-gem({ key = "g_sapphire",   name = "Blue Sapphire",      H = 26, glim = 300, icon = "INV_Misc_Gem_Sapphire_02", tint = { 0.25, 0.45, 1 } })
-gem({ key = "g_diamond",    name = "Azerothian Diamond", H = 26, glim = 450, icon = "INV_Misc_Gem_Diamond_01",  tint = { 0.9, 0.95, 1 } })
+gem({ key = "g_shadowgem",  name = "Shadowgem",          H = 10, glim = 20,  icon = "INV_Misc_Gem_Amethyst_01", tint = { 0.55, 0.3, 0.75 } })
+gem({ key = "g_mossagate",  name = "Moss Agate",         H = 10, glim = 25,  icon = "INV_Misc_Gem_Emerald_02",  tint = { 0.45, 0.7, 0.4 } })
+gem({ key = "g_moonstone",  name = "Lesser Moonstone",   H = 12, glim = 35,  icon = "INV_Misc_Gem_Pearl_03",    tint = { 0.8, 0.85, 1 } })
+gem({ key = "g_jade",       name = "Jade",               H = 16, glim = 50,  icon = "INV_Misc_Gem_Emerald_01",  tint = { 0.3, 0.8, 0.5 } })
+gem({ key = "g_citrine",    name = "Citrine",            H = 16, glim = 80,  icon = "INV_Misc_Gem_Opal_01",     tint = { 1, 0.85, 0.3 } })
+gem({ key = "g_aquamarine", name = "Aquamarine",         H = 26, glim = 120, icon = "INV_Misc_Gem_Crystal_02",  tint = { 0.4, 0.85, 0.95 } })
+gem({ key = "g_opal",       name = "Large Opal",         H = 42, glim = 220, icon = "INV_Misc_Gem_Opal_02",     tint = { 1, 0.7, 0.45 } })
+gem({ key = "g_emerald",    name = "Huge Emerald",       H = 42, glim = 300, icon = "INV_Misc_Gem_Emerald_01",  tint = { 0.2, 0.9, 0.4 } })
+gem({ key = "g_sapphire",   name = "Blue Sapphire",      H = 42, glim = 300, icon = "INV_Misc_Gem_Sapphire_02", tint = { 0.25, 0.45, 1 } })
+gem({ key = "g_diamond",    name = "Azerothian Diamond", H = 42, glim = 450, icon = "INV_Misc_Gem_Diamond_01",  tint = { 0.9, 0.95, 1 } })
 
 -- rare nodes (M4): a gem pocket holding one of the Prospector's rare finds. At most one a dive, placed
 -- by DeepdelveKit.lua (never by the biome's gem list). find: the rare find (TCF.RARE_FINDS.mining) it
@@ -196,11 +202,11 @@ local function rareNode(def)
   DD.RARE_NODES[#DD.RARE_NODES + 1] = def
   return def
 end
-rareNode({ key = "r_blackdiamond",  name = "Black Diamond node",         H = 6,  glim = 60,   find = "blackdiamond",  from = 3, w = 60,
+rareNode({ key = "r_blackdiamond",  name = "Black Diamond node",         H = 12, glim = 60,   find = "blackdiamond",  from = 3, w = 60,
            icon = "INV_Misc_Gem_06",            tint = { 0.35, 0.35, 0.45 } })
-rareNode({ key = "r_starruby",      name = "Star Ruby node",             H = 16, glim = 250,  find = "starruby",      from = 5, w = 30,
+rareNode({ key = "r_starruby",      name = "Star Ruby node",             H = 29, glim = 250,  find = "starruby",      from = 5, w = 30,
            icon = "INV_Misc_Gem_Ruby_02",       tint = { 1, 0.25, 0.35 } })
-rareNode({ key = "r_bloodmountain", name = "Blood of the Mountain node", H = 50, glim = 1200, find = "bloodmountain", from = 7, w = 10,
+rareNode({ key = "r_bloodmountain", name = "Blood of the Mountain node", H = 68, glim = 1200, find = "bloodmountain", from = 7, w = 10,
            icon = "INV_Misc_Gem_Bloodstone_01", tint = { 0.75, 0.08, 0.12 } })
 -- a rare find's tier rolled among those biome b allows, with the node weights (60 / 30 / 10, as the main
 -- game's rollFind). One rng:Next() call. nil above the Flooded Deadmines.
@@ -566,9 +572,12 @@ end
 -- milestone that brings it (hidden from the Upgrades tab and not for sale until then).
 -- Upgrade 13, the Mine Lift, is the lift list below (one buy a stop).
 DD.UPGRADES = {
-  -- (M8) growth 1.7, not the design's 1.62: tools/deepdelve_sim.py's bot reached the Molten Core on day 10 at
-  -- 1.62; at 1.7 it is day 25, the first Deep Strata day 13 and Ragnaros's chamber day 32, as design 9 plans
-  { key = "pick",   name = "Pickaxe",               base = 12,   growth = 1.7,  max = 60,
+  -- (M8 balance) 40 x 1.45 ^ L, not the design's 12 x 1.62 ^ L: the first levels cost more (so a day of
+  -- dives can't buy the Iron Pickaxe), the late ones less (so the Molten Core is a climb, not a two-week
+  -- wall). tools/deepdelve_sim.py, skill 0.8, 12 then 8 dives a day, over 4 seeds: Uldaman day 3 to 4, the
+  -- Cauldron 5 to 6, Blackrock Depths 9 to 10, the Magma Halls 13 to 14, Deep Strata 14 to 15, the Molten
+  -- Core 28 to 30 and Ragnaros's chamber day 34 to 35
+  { key = "pick",   name = "Pickaxe",               base = 40,   growth = 1.45, max = 60,
     tiers = { { 0, "Copper Pickaxe" }, { 4, "Bronze Pickaxe" }, { 10, "Iron Pickaxe" }, { 16, "Mithril Pickaxe" },
               { 22, "Thorium Pickaxe" }, { 30, "Arcanite Pickaxe" }, { 40, "Dark Iron Pickaxe" }, { 50, "Elementium Pickaxe" } } },
   { key = "paws",   name = "Strong Paws",           base = 25,   growth = 1.9,  max = 20 },

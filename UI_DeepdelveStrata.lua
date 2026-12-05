@@ -144,7 +144,8 @@ end
 function UD.StrataTip(tt)
   local N = TCF.DD.N
   tt:AddLine("Deep Strata", 1, 0.82, 0)
-  tt:AddLine("Start your mine again from the surface, deeper in spirit. Strata Stones come from all the Glimmer your cat has ever earned: the first at 50,000, the second at 200,000, then more and more.", 1, 1, 1, true)
+  tt:AddLine(string.format("Start your mine again from the surface, deeper in spirit. Strata Stones come from all the Glimmer your cat has ever earned: the first at %s, the second at %s, then more and more.",
+    fmt(N.STONE_DIV), fmt(N.STONE_DIV * 4)), 1, 1, 1, true)
   tt:AddLine(string.format("Each Stone gives +%d%% Glimmer for good and 1 Strata Point for the perks.", floor(N.STONE * 100 + 0.5)), 0.8, 0.65, 1, true)
   tt:AddLine("Resets: Glimmer, every upgrade, the Mine Lift stops, this run's record and your best rate (the drills wait for your next dive of 90 seconds).", 1, 0.6, 0.5, true)
   tt:AddLine("Stays: your deepest dive ever, Stones, perks, the Cabinet, relics, maps, fragments, cosmetics, titles, stats and a drill cart waiting to be collected.", 0.6, 1, 0.6, true)

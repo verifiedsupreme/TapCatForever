@@ -1,8 +1,11 @@
 # Deepdelve's pacing (1.8.0, design 8.4 and 9, milestone M8): the balance bot (tools/deepdelve_bot.lua, the
 # one tools/deepdelve_sim.py runs) plays a new Hunter cat with skill 0.8 on the real rules, 12 dives on day 1
 # and 8 a day after, buying upgrades and lift stops between dives, the drills digging while it is away.
-# - day 1 reaches the Flooded Deadmines (row 50 or more), and not yet Blackrock Depths
-# - a week does not reach the Molten Core (it is weeks away), nor Ragnaros's chamber
+# - design 8.4: day 1 reaches the Flooded Deadmines (row 50 or more), and Uldaman (row 145) waits for day 3;
+#   day 1 pays about design 9's day (a few thousand Glimmer, not 7,500; biome firsts down to the Silver
+#   Stream Mine at most)
+# - week 1 (design 9: Uldaman, the first glimpses of the Cauldron) is past Uldaman's top and not yet in
+#   Blackrock Depths; it does not reach the Molten Core (weeks away), nor Ragnaros's chamber
 # - every day stays inside its limits: 600 ore blocks into the Bag a cat, 8,100 paid seconds of Trade Gold,
 #   2 rare finds, 40 repeatable TapCoins an account, and the drills dig less than the day's play
 # - the bot plays Ragnaros's chamber: with a deep-game kit (Brawler's Paws 3) and 3 paws it finishes some
@@ -30,7 +33,8 @@ def _bot(lua):
 def check(seed, load_addon):
     _week(seed, load_addon)
     _chamber(seed, load_addon)
-    print("deepdelve pacing section (the bot's day 1 reaches the Flooded Deadmines, a week stays above the Molten Core, "
+    print("deepdelve pacing section (the bot's day 1 reaches the Flooded Deadmines and pays about design 9's day, Uldaman "
+          "waits for day 3, week 1 is in Uldaman or the Cauldron, "
           "the daily limits hold, the drills dig less than play, a careful cat gets through Ragnaros's chamber): all checks passed")
 
 
@@ -63,7 +67,12 @@ def _week(seed, load_addon):
     local active = st.lifeGlim - g0 - ((st.stats.drill or 0) - dr0)
     if day == 1 then
       ck(st.rec >= DD.BIOMES[3].top, "day 1 reaches the Flooded Deadmines: " .. st.rec)
-      ck(st.rec < DD.BIOMES[7].top, "day 1 is not yet in Blackrock Depths: " .. st.rec)
+      ck(active < 4000, "day 1's Glimmer is about design 9's, not 7,500: " .. active)
+      ck(first <= 150, "day 1's biome firsts stop at the Silver Stream Mine: " .. first)
+    end
+    if day <= 2 then ck(st.rec < DD.BIOMES[5].top, "Uldaman waits for day 3, day " .. day .. ": " .. st.rec) end
+    if day == 7 then
+      ck(st.rec >= DD.BIOMES[5].top and st.rec < DD.BIOMES[7].top, "week 1 is in Uldaman or the Cauldron: " .. st.rec)
     end
     -- away: the drills
     local away = 86400 - (_now %% 86400) + 3600 * 17
@@ -76,7 +85,6 @@ def _week(seed, load_addon):
     DDBot.Shop()
   end
   ck(st.rec < DD.BIOMES[DD.MC].top, "a week stays above the Molten Core: " .. st.rec)
-  ck(st.rec >= DD.BIOMES[5].top, "a week reaches Uldaman: " .. st.rec)
   return table.concat(fails, "; ")
 ''' % seed)
     if r:
