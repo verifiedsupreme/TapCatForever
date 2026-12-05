@@ -40,6 +40,7 @@ GV.SKILL_ROLLS = 3                                      -- Herbalism skill-up ro
 GV.PRACTICE_ROLLS_DAY = 30                              -- practice rounds share 30 rolls a day per cat
 GV.GROWTH_STEP = 0.025                                  -- garden growth per 3 journal entries
 GV.SWARM_RUN, GV.SWARM_DIV, GV.SWARM_MIN = 1e6, 1e4, 10 -- RJ total = floor(sqrt(ever / 1e4)) = 10 x sqrt(ever / 1e6)
+GV.SWARM_BED = 4                                        -- a Swarm needs Felwood's Herbalism (the bed where it opens)
 GV.RJ_BONUS = 0.02                                      -- Nectar per Royal Jelly (additive)
 GV.WARM_SECS, GV.COLD = 6 * 3600, 0.15                  -- the hive works fully for 6 h after a whole hand round, then at 15%
 GV.HELPER_EVERY = 8                                     -- the helper bee pollinates a pair every 8 s
@@ -63,7 +64,7 @@ GV.BEDS = {
     herbs = { "stranglekelp", "bruiseweed", "steelbloom", "kingsblood", "liferoot", "mageroyal", "briarthorn" },
     wasps = 3, hornets = 0, gusts = true, plague = 0, drift = false, spread = 1.05, keep = 2,
     about = "Jungle flowers, three wasps and dandelion gusts that push your bee aside." },
-  { key = "ungoro", name = "Un'Goro Crater", zone = "Un'Goro Crater", run = 5e4, skill = 205, mult = 10, gold = 40, par = 25,
+  { key = "ungoro", name = "Un'Goro Crater", zone = "Un'Goro Crater", run = 5e4, skill = 215, mult = 10, gold = 40, par = 25,
     herbs = { "fadeleaf", "goldthorn", "khadgar", "wintersbite", "firebloom", "purplelotus" },
     wasps = 3, hornets = 0, gusts = true, plague = 0, drift = false, spread = 1.3, keep = 4,
     about = "Flowers far apart in the crater's steam. Firebloom and Purple Lotus cross into Wildvine." },
@@ -93,7 +94,7 @@ GV.HYBRIDS = {
     text = "A Fresh round with a Firebloom and Purple Lotus cross has a 25% chance of a Wildvine (2 a day)." },
   { key = "lotus", name = "Black Lotus", icon = "INV_Misc_Herb_BlackLotus", herbs = { "sungrass", "dreamfoil" }, known = true, bed = 4, herb = "lotus",
     text = "An A or S Fresh round with a Sungrass and Dreamfoil cross has a 4% chance of a Black Lotus, and one is sure after 25 tries (1 a day, 3 a day for the account)." },
-  { key = "moonpetal", name = "Moonpetal Lily", icon = "INV_Misc_Flower_04", herbs = { "peacebloom", "silverleaf" }, bed = 1,
+  { key = "moonpetal", name = "Moonpetal Lily", icon = "INV_Misc_Flower_04", herbs = { "silverleaf", "mageroyal" }, bed = 1,
     text = "A pale lily that only opens under the moon, sold by herbalists in Darnassus." },
   { key = "gravemoss", name = "Grave Moss", icon = "INV_Misc_Herb_09", herbs = { "silverleaf", "earthroot" }, bed = 1,
     text = "Damp moss of the kind that grows in Raven Hill Cemetery." },

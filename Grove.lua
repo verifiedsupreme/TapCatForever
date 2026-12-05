@@ -24,7 +24,7 @@
 --     rate, full for 6 h after a whole hand round, then 15%, up to 8-24 h after your last visit), and a weak auto
 --     round with a Fresh charge that would go to waste (grade C, 60 seconds, 50% for a Blessed Seed;
 --     at most a day's worth after time away, as the kit counts overflow).
---   * Swarm (prestige): 1M Nectar this run, +10 Royal Jelly or more (10 x sqrt(Nectar ever / 1M)).
+--   * Swarm (prestige): Felwood's Herbalism 250 and 1M Nectar this run, +10 Royal Jelly or more (10 x sqrt(Nectar ever / 1M)).
 --     +2% Nectar a Royal Jelly, Grove Mastery ranks 1-20 with perks, never a cap refilled.
 -- Save data: per cat in the trade table, s.grove (TCF:PGState("grove")); per account TCF.db.groveAcct.
 --
@@ -131,6 +131,13 @@ local function bedOpen(self, i, st, sk, rank, why)
   if st.run >= b.run then return true end
   if b.keep and b.keep > 0 and rank >= b.keep then return true end
   return false, why and string.format("Needs %s Nectar this run.", TCF.FormatBig(b.run))
+end
+-- a Swarm comes with Felwood: it needs that bed's Herbalism (and 1M Nectar this run, which opens it)
+function GV.SwarmSkillWhy(self)
+  local b = GV.BEDS[GV.SWARM_BED]
+  if b and skill(self) < b.skill then
+    return string.format("A Swarm opens with %s, at Herbalism %d.", b.name, b.skill)
+  end
 end
 function TCF:GroveBedOpen(i, st)
   st = st or self:GroveState()
@@ -519,6 +526,9 @@ GV.BOOSTS = {
       local st = self:GroveState(); st.freeTry = nil
     end },
   { key = "grove_swarm", label = "Ready to Swarm", fn = function(self)
+      local s = self:ProfState()
+      local need = GV.BEDS[GV.SWARM_BED].skill
+      if type(s.skill) == "table" and (tonumber(s.skill.herbalism) or 0) < need then s.skill.herbalism = need end
       local st = self:GroveState()
       st.run = max(st.run, GV.SWARM_RUN)
       local need = ((st.rj + GV.SWARM_MIN) / 10) ^ 2 * 1e6
@@ -540,6 +550,8 @@ GV.def = PG.Register({
     life = function(st) return st.ever or 0 end, held = function(st) return st.rj or 0 end,
     can = function(self, st)
       if GV.active then return false, "Finish your round first." end
+      local why = GV.SwarmSkillWhy(self)
+      if why then return false, why end
       if (st.run or 0) < GV.SWARM_RUN then return false, string.format("A Swarm needs %s Nectar this run.", TCF.FormatBig(GV.SWARM_RUN)) end
       return true
     end,
@@ -945,7 +957,9 @@ GV.MODULE.advance = function(self, dt, offline)
     st = self:GroveState()
     repaired[st] = true
   end
-  if GV.active and GV.active.cls == (self.db and self.db.class) and not self.tradeClass then st.idleT = 0 end
+  -- a round in play is a visit only while its window shows (a hidden one is finished, see UI_Grove.lua)
+  if GV.active and GV.active.cls == (self.db and self.db.class) and not self.tradeClass
+    and (not GV.Watching or GV.Watching()) then st.idleT = 0 end
   if (st.up.hive or 0) >= 1 then pcall(GV.AutoRounds, self, st)
   elseif type(st.pg.ch) == "table" and st.pg.ch.over ~= nil then st.pg.ch.over = nil end   -- no hive: an overflow is lost
   GV.HiveAdvance(self, st, dt)

@@ -48,7 +48,7 @@ local function buildGrove(page)
   local rh = CreateFrame("Frame", nil, top); rh:SetSize(300, 50); rh:SetPoint("TOPRIGHT", -8, -4); rh:EnableMouse(true)
   Ui.Tip(rh, function(tt)
     tt:AddLine("Your hand rate", 1, 0.82, 0)
-    tt:AddLine("The middle of your last 10 full rounds, in Nectar a second. The Bee Hive works at a share of it, never faster than your upgrades would make at grade B.", 1, 1, 1, true)
+    tt:AddLine("The middle of your last 10 full rounds, in Nectar a minute. The Bee Hive works at a share of it, never faster than your upgrades would make at grade B.", 1, 1, 1, true)
   end)
   G.cards = {}
   for i, u in ipairs(GV().UPGRADES) do
@@ -257,7 +257,7 @@ local function buildSwarm(page)
   W.btn:SetPoint("TOPLEFT", 14, -244)
   W.rules = Ui.Text(left, "GameFontHighlightSmall", "", "LEFT"); W.rules:SetPoint("TOPLEFT", 14, -284); W.rules:SetWidth(400)
   W.rules:SetText(table.concat({
-    "|cffffd100A Swarm|r starts a new run: your Nectar, upgrades, hive honey and beds start over.",
+    "|cffffd100A Swarm|r opens with Felwood (Herbalism 250) and needs 1M Nectar this run. It starts a new run: your Nectar, upgrades, hive honey and beds start over.",
     "|cffffd100You keep|r your Royal Jelly, the Hybrid Journal, Hybrid Lore, Blessed Seeds, Fresh rounds and everything already paid out.",
     "|cffffd100Royal Jelly|r gives +2% Nectar each, for good, and raises your Grove Mastery.",
   }, "\n\n"))
@@ -312,7 +312,9 @@ local function refreshSwarm()
   local gain = TCF:GroveSwarmGain() or 0
   local nextAt = TCF:GroveSwarmNext(st)
   local can, why = true, nil
+  local skillWhy = GVt.SwarmSkillWhy and GVt.SwarmSkillWhy(TCF)
   if not TCF:GroveOpen() then can, why = false, "Cross-Pollination opens with Herbalism."
+  elseif skillWhy then can, why = false, skillWhy
   elseif st.run < GVt.SWARM_RUN then can, why = false, string.format("A Swarm needs %s Nectar this run (you have %s).", big(GVt.SWARM_RUN), big(st.run))
   elseif gain < GVt.SWARM_MIN then
     can, why = false, string.format("A Swarm gives at least %d Royal Jelly. Make more Nectar: the next %d come at %s Nectar ever (you have %s).",

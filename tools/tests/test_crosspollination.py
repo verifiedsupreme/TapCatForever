@@ -156,6 +156,19 @@ def _data(seed, load_addon):
     if h.herb then ck(T.RARE_BY_KEY[h.herb], "herb " .. h.herb) end
   end
   ck(triples == 3, "3 triples")
+  -- a known cross past Elwynn is playable the moment its bed opens (Wildvine at Un'Goro needs Purple Lotus, 215)
+  for _, h in ipairs(GV.HYBRIDS) do
+    local bed = GV.BEDS[h.bed]
+    if h.known and h.bed > 1 then
+      for _, k in ipairs(h.herbs) do ck(T.SEED_BY_KEY[k][7] <= bed.skill, h.key .. ": " .. k .. " grows at " .. bed.key .. "'s skill " .. bed.skill) end
+    end
+    -- the two flowers a bed grows on its own at its opening skill are no secret pairing (a find is a pick)
+    local first = {}
+    for _, k in ipairs(bed.herbs) do if #first < 2 and T.SEED_BY_KEY[k][7] <= bed.skill then first[#first + 1] = k end end
+    local hd = GV.HybridFor(first[1], first[2])
+    ck(not hd or hd.known, "a bed's default pair is no secret: " .. bed.key .. " " .. tostring(hd and hd.key))
+  end
+  ck(GV.BEDS[GV.SWARM_BED].key == "felwood", "a Swarm opens with Felwood")
   ck(#GV.UPGRADES == 14, "14 upgrades")
   ck(GV.Cost("wings", 0) == 15 and GV.Cost("wings", 1) == 24 and GV.Cost("hive", 0) == 500 and GV.Cost("hive", 1) == nil, "costs")
   ck(GV.Cost("golden", 1) == 160000 and GV.Cost("meadow", 2) == nil, "costs past one level")
@@ -386,10 +399,12 @@ def _finds(seed, load_addon):
   T:PGAddCharges("grove", 60)
   -- the journal: a pairing found for the first time, on any round by hand
   st.useFresh = false
-  local res = FAKE({ pol = 10, crosses = { { "peacebloom", "silverleaf" }, { "peacebloom", "briarthorn" } } })
+  local res = FAKE({ pol = 10, crosses = { { "peacebloom", "silverleaf" } } })
+  ck(#res.found == 0 and T:GroveJournal() == 0, "a new cat's default pair (Peacebloom and Silverleaf) finds nothing")
+  res = FAKE({ pol = 10, crosses = { { "mageroyal", "silverleaf" }, { "peacebloom", "briarthorn" } } })
   ck(st.journal.moonpetal and #res.found == 1, "Moonpetal Lily found by a practice round")
   ck(T:GroveJournal() == 1, "journal 1 of 12")
-  res = FAKE({ pol = 10, crosses = { { "peacebloom", "silverleaf" } } })
+  res = FAKE({ pol = 10, crosses = { { "silverleaf", "mageroyal" } } })
   ck(#res.found == 0, "only once")
   st.useFresh = true
   -- Swiftthistle: every cross on a Fresh round, 5 a day
@@ -588,6 +603,11 @@ def _grove(seed, load_addon):
   ck(not T:GroveSwarm(), "a Swarm needs 1M this run")
   st.run, st.ever = 1e6, 1e6
   ck(T:GroveSwarmGain() == 10, "1M ever: 10 Royal Jelly")
+  -- a Swarm opens with Felwood: 1M Nectar made in Un'Goro below Herbalism 250 is not enough
+  learn(249)
+  local okF, whyF = T:GroveSwarm()
+  ck(not okF and tostring(whyF):find("Felwood, at Herbalism 250", 1, true) and st.rj == 0, "a Swarm needs Felwood's Herbalism: " .. tostring(whyF))
+  learn(300)
   st.up.lore, st.up.cellar, st.up.meadow = 2, 3, 2
   st.lore.gravemoss = "silverleaf"
   st.journal.moonpetal = true
@@ -951,6 +971,31 @@ def _ui(seed, load_addon):
   ck(r.begun and not r.done, "begun")
   UI.view:Close()
   ck(r.done and not UI.view:IsShown(), "closing finishes the round")
+  -- the play page hides with a round in flight (another main-window tab, the window closed): the round is
+  -- finished as it stands, paid, and said in chat; a hidden round is no visit to the hive
+  UI.Open("play")
+  UI.NewRound()
+  r = S.round
+  UI.CursorOverride = function() return GV.START_X, GV.START_Y end
+  for _ = 1, 60 do UI.Step(1 / 60) end
+  UI.CursorOverride = nil
+  ck(r.begun and not r.done and GV.active == r and GV.Watching(), "begun again, and watched")
+  local printed = {}
+  local realPrint = T.Print
+  T.Print = function(_, m) printed[#printed + 1] = m end
+  local gst = T:GroveState()
+  UI.view:Hide()
+  ck(not GV.Watching(), "a hidden view is not watched")
+  gst.idleT = 500
+  GV.MODULE.advance(T, 1, false)
+  ck(gst.idleT >= 500, "a round in a hidden window is no visit to the hive: " .. gst.idleT)
+  S.page.scripts.OnHide(S.page)
+  T.Print = realPrint
+  ck(r.done and GV.active == nil and S.res and S.result:IsShown(), "hiding the play page finishes the round, its card waits")
+  ck(printed[1] and printed[1]:find("finished as it stood", 1, true), "and says so: " .. tostring(printed[1]))
+  ck(not UI.FinishHidden(), "nothing more to finish")
+  UI.view:Show()
+  UI.view:Close()
   -- the side panel: beds and flowers
   UI.Open("play")
   local st = T:GroveState()

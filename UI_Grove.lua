@@ -221,20 +221,41 @@ local function events()
   for i = #ev, 1, -1 do ev[i] = nil end
 end
 
-local function finish()
+-- quiet: the round is finished off screen (the window hid or the game is logging out), so no
+-- sound, particles or stamp, only the result card waiting for the player's return
+local function finish(quiet)
   local r = S.round
   local res = TCF:GroveFinish(r)
   S.res = res
   if not res then return end
-  local bee = r.bedObj.bee
-  S.parts:Emit(bee.x, bee.y, 18, "petals", { color = { 1, 0.85, 0.5 } })
-  if (res.gold or 0) > 0 then S.parts:Emit(GV().BW / 2, GV().BH / 2, 16, "coins", { power = 0.8 }) end
-  S.stamp:Play(res.grade, S.parts)
-  if res.grade.key == "S" then TCF:PGSound("level", 1) else TCF:PGSound("loot", 2) end
+  if not quiet then
+    local bee = r.bedObj.bee
+    S.parts:Emit(bee.x, bee.y, 18, "petals", { color = { 1, 0.85, 0.5 } })
+    if (res.gold or 0) > 0 then S.parts:Emit(GV().BW / 2, GV().BH / 2, 16, "coins", { power = 0.8 }) end
+    S.stamp:Play(res.grade, S.parts)
+    if res.grade.key == "S" then TCF:PGSound("level", 1) else TCF:PGSound("loot", 2) end
+  end
   UIG.ShowResult(res)
   UIG.RefreshSide()
 end
 UIG.Finish = function() if S and S.round and S.round.begun and not S.round.done then finish() end end
+
+-- the play page hid with a round in flight: another main-window tab, the TapCat window closed, or the
+-- view closed. The round can't go on unseen (its clock stops with the page, and a reload would lose it
+-- with its Fresh charge), so it is finished as it stands and paid to the cat that began it.
+function UIG.FinishHidden(why)
+  if not (S and S.round and S.round.begun and not S.round.done) then return false end
+  local r = S.round
+  local other = r.cls and r.cls ~= (TCF.db and TCF.db.class)
+  if other then TCF:GroveFinish(r) else finish(true) end
+  if why then TCF:Print(why) end
+  return true
+end
+local function onPlayHidden()
+  -- closing the view with Back says so on its own button, so only the other ways print a line
+  local why = view and view:IsOpen() and "Your Cross-Pollination round was finished as it stood when the window closed." or nil
+  UIG.FinishHidden(why)
+end
 
 -- the player switched cats with the view open: a round belongs to the cat it was made for, so a round
 -- not begun is made again for this cat, and a begun one is finished as it stands for the cat that began
@@ -871,6 +892,7 @@ local function buildPlay(page)
   L.try:SetPoint("BOTTOM", 0, 8)
   buildSide(page)
   TCF.UI.PG.Driver(page, { step = 1 / 60, max = 8, onStep = function(dt) UIG.Step(dt) end, onRender = function(e) UIG.Render(e) end })
+  page:SetScript("OnHide", onPlayHidden)
 end
 
 function UIG.CheckLocked()
@@ -946,6 +968,8 @@ local function build(win)
       S.round = nil
     end })
   UIG.view = view
+  -- a round in play counts as a visit to the hive only while the player can see it
+  GV().Watching = function() return view:IsOpen() and view:IsVisible() and S and S.page and S.page:IsVisible() and true or false end
   view.tabs, view.pages = {}, {}
   for i, t in ipairs(UIG.TABS) do
     local b = Ui.Button(view.top, t.name, 130, 24, function()
@@ -998,7 +1022,7 @@ function UIG.HelpText()
     string.format("|cffffd100Cross.|r Carry pollen to a flower of another colour (it shows a purple star) for a cross, %d a round%s (the Wildflower Meadow adds more). Some pairs make hybrids for your Hybrid Journal, and a few bring Swiftthistle, Wildvine or even a Black Lotus on Fresh rounds. Pick the bed's flowers on the right.", crosses, more),
     "|cffffd100Look out.|r Wasps knock pollen off your bee, gusts push it aside, Felwood Hornets chase it and rotting Plaguebloom spoils its pollen.",
     string.format("|cffffd100Fresh rounds.|r You store %d, and one comes back every %s%s. They pay Trade Gold (seconds of your cat's own income), Blessed Seeds for your garden, rare herbs, reputation and double Nectar. Practice rounds give Nectar.", store, hours(every), more),
-    "|cffffd100The Grove.|r Nectar buys upgrades and the Bee Hive, which makes Nectar while you're away. With 1M Nectar in a run you can Swarm for Royal Jelly: more Nectar for good and Grove Mastery perks.",
+    "|cffffd100The Grove.|r Nectar buys upgrades and the Bee Hive, which makes Nectar while you're away. Once Felwood is open (Herbalism 250), 1M Nectar in a run lets you Swarm for Royal Jelly: more Nectar for good and Grove Mastery perks.",
   }, "\n\n"))
 end
 function UIG.Help()
@@ -1035,6 +1059,15 @@ do
         elseif not UIG.CheckCat() then UIG.RefreshSide() end
       end
     end)
+  end
+end
+
+-- logging out or reloading with a round in flight: it is finished and paid before the save is written
+do
+  local f = CreateFrame and CreateFrame("Frame")
+  if f and f.RegisterEvent and f.SetScript then
+    pcall(f.RegisterEvent, f, "PLAYER_LOGOUT")   -- pcall: the test mock doesn't list this event
+    f:SetScript("OnEvent", function() pcall(UIG.FinishHidden) end)
   end
 end
 
@@ -1086,7 +1119,7 @@ function UIG.HeaderButton(page, win, anchor)
     Ui.Tip(info, function(tt)
       local st = TCF:GroveState()
       tt:AddLine("The Grove", 1, 0.82, 0)
-      tt:AddLine("Nectar from Cross-Pollination buys Grove upgrades. At 1M Nectar in a run you can Swarm for Royal Jelly, which raises your Grove Mastery.", 1, 1, 1, true)
+      tt:AddLine("Nectar from Cross-Pollination buys Grove upgrades. From Felwood (Herbalism 250), 1M Nectar in a run lets you Swarm for Royal Jelly, which raises your Grove Mastery.", 1, 1, 1, true)
       tt:AddLine(string.format("Nectar %s, Royal Jelly %d (+%d%% Nectar), Grove Mastery %d.", big(st.nectar), st.rj, floor(st.rj * GV().RJ_BONUS * 100 + 0.5), TCF:GroveMastery(st)), 0.8, 0.8, 0.8, true)
       if (st.up.hive or 0) >= 1 then tt:AddLine(string.format("Your Bee Hive has %s Nectar waiting.", big(st.honey)), 0.6, 1, 0.6) end
       tt:AddLine("Click to open the Grove.", 0.6, 0.8, 1)
