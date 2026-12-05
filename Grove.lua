@@ -21,7 +21,7 @@
 --       reputation on A and S (TCF:PGRep, the mini-games' shared 250 a day per cat).
 --   * Practice rounds: Nectar at x1 and up to 3 Herbalism skill-up rolls from a pool of 30 a day per cat.
 --   * The Bee Hive: a helper bee in your rounds, Nectar while you're away (2.5% to 3.5% of your hand
---     rate, full for 6 h after you play, then 15%, up to 8-24 h after your last visit), and a weak auto
+--     rate, full for 6 h after a whole hand round, then 15%, up to 8-24 h after your last visit), and a weak auto
 --     round with a Fresh charge that would go to waste (grade C, 60 seconds, 50% for a Blessed Seed;
 --     at most a day's worth after time away, as the kit counts overflow).
 --   * Swarm (prestige): 1M Nectar this run, +10 Royal Jelly or more (10 x sqrt(Nectar ever / 1M)).
@@ -593,13 +593,17 @@ for _, step in ipairs(GV.JOURNAL_STEPS) do
       say(self, string.format("Hybrid Journal %d of 12: %s.", step.n, step.text))
     end, step.text)
 end
-addMS("firstS", "First S grade", function(self, st) return st.sGrades >= 1 end,
-  function(self, st, first)
-    if self:PGOnce(KEY, "firstS", "account") then
-      local got = self:PGCoins(KEY, GV.FIRST_S_COINS)
-      if got > 0 then say(self, string.format("Your first S in Cross-Pollination: %d TapCoins.", got)) end
-    end
-  end, "5 TapCoins once per account.")
+-- the account's first S pays 5 TapCoins once. They count toward the day's TapCoin cap, so when the cap
+-- has no room for all 5 they wait (the account flag stays unset) and are paid on a later hand round.
+function GV.PayFirstS(self)
+  if not self:PGHasOnce(KEY, "ms_firstS", "account") or self:PGHasOnce(KEY, "firstS", "account") then return 0 end
+  if self:PGCoinsLeft(KEY) < GV.FIRST_S_COINS then return 0 end
+  local got = self:PGCoins(KEY, GV.FIRST_S_COINS)
+  if got > 0 then self:PGOnce(KEY, "firstS", "account") end
+  return got
+end
+-- paid by GroveFinish right after the milestones, so the coins show in that round's results
+addMS("firstS", "First S grade", function(self, st) return st.sGrades >= 1 end, nil, "5 TapCoins once per account.")
 addMS("pol10k", "10,000 pollinations", function(self, st) return st.pols >= 10000 end,
   function(self, st) giveItem(self, "acc_grove_bee") end, "A tiny bumblebee that perches on your cat's ear.")
 addMS("swarm1", "First Swarm", function(self, st) return st.swarms >= 1 end, nil, "Royal Jelly and Grove Mastery.")
@@ -653,7 +657,6 @@ end
 
 ---------------------------------------------------------------- Swarm (prestige)
 function GV.ApplySwarm(self, st, gain)
-  local now = PG.Now()
   -- the Fresh clock first counts what it already has at the old interval (never back-dated)
   self:PGCharges(KEY)
   local oldEvery = chargeEvery(self, st)
@@ -672,13 +675,11 @@ function GV.ApplySwarm(self, st, gain)
   st.tierBest = 1
   -- the bed you had picked may be closed again: the best open one is picked for you
   if not self:GroveBedOpen(st.bed, st) then st.bed = self:GroveBestBed(st) end
-  -- a shorter interval starts from the next charge: the part already waited keeps its share
+  -- a shorter interval starts from the next charge: the charge in progress still comes at the old
+  -- interval (its clock is moved so that it is due at the same moment as before)
   local newEvery = chargeEvery(self, st)
   local ch = st.pg.ch
-  if newEvery ~= oldEvery and ch.t and now > ch.t then
-    local frac = min(1, (now - ch.t) / oldEvery)
-    ch.t = now - frac * newEvery
-  end
+  if newEvery ~= oldEvery and num(ch.t) then ch.t = ch.t + oldEvery - newEvery end
   if r > oldRank then GV.MasteryRewards(self, st) end
 end
 function TCF:GroveSwarmGain() return self:PGPrestigeGain(KEY) end
@@ -799,7 +800,8 @@ function TCF:GroveFinish(round)
     rates[#rates + 1] = base / GV.ROUND_SECS
     while #rates > 10 do table.remove(rates, 1) end
   end
-  st.lastHand = now
+  -- the hive warms up only for a whole round by hand (a round begun and closed at once does not count)
+  if r.full then st.lastHand = now end
   st.idleT = 0
   st.rounds = st.rounds + 1
   st.pols = st.pols + r.pol
@@ -899,10 +901,16 @@ function TCF:GroveFinish(round)
     if ups > 0 then line(L, string.format("Herbalism skill +%d (now %d)", ups, skill(self)), BLUE) end
     line(L, "Practice round: Nectar only. Fresh rounds also pay Trade Gold, Blessed Seeds and rare herbs.", GREY)
   end
-  -- beds and milestones
+  -- beds and milestones, then the account's first-S TapCoins (on a day whose TapCoin limit is full
+  -- they wait for a later round)
   local best = self:GroveBestBed(st)
   if best > st.tierBest then st.tierBest = best end
   res.milestones = self:PGCheckMilestones(KEY)
+  local gotS = GV.PayFirstS(self)
+  if gotS > 0 then
+    res.coins = (res.coins or 0) + gotS
+    line(L, string.format("+%d TapCoins for your account's first S grade", gotS), GOLDC)
+  end
   if self.MarkDirty then self:MarkDirty() end
   return res
 end

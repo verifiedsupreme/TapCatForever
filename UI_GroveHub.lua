@@ -102,7 +102,7 @@ local function buildGrove(page)
     local st = TCF:GroveState()
     tt:AddLine("Bee Hive", 1, 0.82, 0)
     tt:AddLine("The hive makes Nectar by itself, also while you're away: a share of your hand rate (Worker Bees and Queen's Favor raise it, Grove Mastery raises its cap).", 1, 1, 1, true)
-    tt:AddLine("It works fully for 6 hours after your last round by hand, then at 15%. It stops once the Nectar Cellar is full of time (8 hours after your last visit, more with Cellar levels).", 0.8, 0.8, 0.8, true)
+    tt:AddLine("It works fully for 6 hours after your last whole round by hand (played to the end), then at 15%. It stops once the Nectar Cellar is full of time (8 hours after your last visit, more with Cellar levels).", 0.8, 0.8, 0.8, true)
     tt:AddLine("While you have every Fresh round stored, the hive uses each new one for a small round of its own: 60 seconds of your income in Trade Gold and maybe a Blessed Seed. No Nectar, herbs, coins or reputation.", 0.6, 1, 0.6, true)
   end)
 end
@@ -154,7 +154,7 @@ local function refreshGrove()
     G.hText:SetText("The hive learns from you: play one full round by hand and it starts making Nectar.")
   else
     G.hText:SetText(string.format("%s Nectar a minute (%.1f%% of your hand rate). %s Cellar: %d hours.",
-      big(rate * 60), eff * 100, warm and "|cff60ff60Warm: working fully.|r" or "|cffaaaaaaCold: 15% until your next round by hand.|r", floor(cellar / 3600 + 0.5)))
+      big(rate * 60), eff * 100, warm and "|cff60ff60Warm: working fully.|r" or "|cffaaaaaaCold: 15% until you play a whole round by hand.|r", floor(cellar / 3600 + 0.5)))
   end
   local cap = max(1, rate * cellar)
   G.hFill:SetWidth(max(1, 518 * min(1, st.honey / cap)))

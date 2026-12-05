@@ -76,6 +76,8 @@ local view
 
 ---------------------------------------------------------------- the Play scene
 local MAXF, MAXW, MAXL = 8, 4, 6
+local TIMER_W = 180   -- the round timer bar in the HUD
+local INFO_X = 368    -- the Professions header readout: just past the skill bar (x 200-360)
 
 local function newRound()
   if not S then return end
@@ -157,7 +159,8 @@ local function events()
     elseif k == "pol" then
       S.parts:Emit(e.x, e.y, 7, "petals", { color = col })
       S.parts:Emit(e.x, e.y, 1, "ring", { size = 0.5, color = col })
-      local chain = bed.stats.chain or 1
+      -- chains only count with Waggle Dance (a combo bonus); without it every pollination is a plain +1
+      local chain = (bed.comboCap or 0) > 0 and (bed.stats.chain or 1) or 1
       S.floats:Add(chain >= 2 and string.format("+1  Chain %d", chain) or "+1", e.x, e.y - 28, chain >= 3 and GOLD or GREEN, chain >= 5)
       TCF:PGSound("loot", 4)
     elseif k == "cross" or k == "triple" then
@@ -430,7 +433,7 @@ function UIG.RefreshHud()
   end
   local left = r.begun and bed:Left() or GVt.ROUND_SECS
   local frac = left / GVt.ROUND_SECS
-  H.fill:SetWidth(max(1, 196 * frac))
+  H.fill:SetWidth(max(1, (TIMER_W - 4) * frac))
   local warn = frac < 0.2
   H.fill:SetVertexColor(warn and 1 or 0.45, warn and 0.45 or 0.85, warn and 0.35 or 0.4)
   local secs = math.ceil(left)
@@ -438,12 +441,12 @@ function UIG.RefreshHud()
   local stt = bed.stats
   local pol = stt.pol + stt.helper
   local calm = (bed.calm or 0) > 0 and math.ceil(bed.calm) or 0
-  local chain = ((stt.chain or 0) >= 2 and bed.t - (stt.lastPol or -9) <= 1.5) and stt.chain or 0
+  local chain = ((bed.comboCap or 0) > 0 and (stt.chain or 0) >= 2 and bed.t - (stt.lastPol or -9) <= 1.5) and stt.chain or 0
   if H.kRound ~= r or H.kPol ~= pol or H.kCross ~= bed.crossLeft or H.kCalm ~= calm or H.kChain ~= chain then
     H.kRound, H.kPol, H.kCross, H.kCalm, H.kChain = r, pol, bed.crossLeft, calm, chain
-    local text = string.format("%s%d|r pollinated   %s%d|r %s left", HEX_GREEN, pol, HEX_PURPLE, bed.crossLeft, bed.crossLeft == 1 and "cross" or "crosses")
-    if calm > 0 then text = text .. string.format("   calm %d s", calm) end
-    if chain > 0 then text = text .. string.format("   %schain %d|r", HEX_GOLD, chain) end
+    local text = string.format("%s%d|r pollinated  %s%d|r %s", HEX_GREEN, pol, HEX_PURPLE, bed.crossLeft, bed.crossLeft == 1 and "cross" or "crosses")
+    if calm > 0 then text = text .. string.format("  calm %d s", calm) end
+    if chain > 0 then text = text .. string.format("  %schain %d|r", HEX_GOLD, chain) end
     H.right:SetText(text)
   end
   -- the hint under the bed
@@ -468,7 +471,7 @@ function UIG.ShowResult(res)
   bits[#bits + 1] = string.format("%d %s", r.crossN, r.crossN == 1 and "cross" or "crosses")
   if (r.golden or 0) > 0 then bits[#bits + 1] = string.format("%d golden", r.golden) end
   if (r.lost or 0) > 0 then bits[#bits + 1] = string.format("%d lost", r.lost) end
-  if (r.chainBest or 0) >= 3 then bits[#bits + 1] = string.format("best chain %d", r.chainBest) end
+  if (r.comboCap or 0) > 0 and (r.chainBest or 0) >= 3 then bits[#bits + 1] = string.format("best chain %d", r.chainBest) end
   O.stats:SetText(table.concat(bits, ", ") .. ".")
   local nl, slots = #res.lines, #O.lines
   for i, fs in ipairs(O.lines) do
@@ -636,13 +639,13 @@ local function buildSide(parent)
   end
   side.bedName = Ui.Text(side, "GameFontNormalSmall", "", "LEFT"); side.bedName:SetPoint("TOPLEFT", 12, -188); side.bedName:SetWidth(214)
   side.bedAbout = Ui.Text(side, "GameFontHighlightSmall", "", "LEFT"); side.bedAbout:SetPoint("TOPLEFT", 12, -204); side.bedAbout:SetWidth(214)
-  if side.bedAbout.SetMaxLines then side.bedAbout:SetMaxLines(2) end
+  if side.bedAbout.SetMaxLines then side.bedAbout:SetMaxLines(3) end   -- Felwood and Un'Goro need all 3
   -- the flowers in the bed: click to change (right-click: back), the colour behind is its pollen colour
-  local fl = Ui.Text(side, "GameFontNormal", "Flowers", "LEFT"); fl:SetPoint("TOPLEFT", 12, -236)
+  local fl = Ui.Text(side, "GameFontNormal", "Flowers", "LEFT"); fl:SetPoint("TOPLEFT", 12, -242)
   side.sp = {}
   for i = 1, 3 do
     local b = CreateFrame("Button", nil, side)
-    b:SetSize(34, 34); b:SetPoint("TOPLEFT", 16 + (i - 1) * 44, -256)
+    b:SetSize(34, 34); b:SetPoint("TOPLEFT", 16 + (i - 1) * 44, -259)
     b.ring = tex(b, "BACKGROUND", KIT .. "glow"); b.ring:SetPoint("TOPLEFT", -10, 10); b.ring:SetPoint("BOTTOMRIGHT", 10, -10)
     b.tex = tex(b, "ARTWORK"); b.tex:SetAllPoints(); b.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
@@ -678,7 +681,7 @@ local function buildSide(parent)
     if lockedRound() or not TCF:GroveOpen() then return end
     TCF:GroveShuffle(curBed()); TCF:PlaySound("click"); newRound(); UIG.RefreshSide()
   end)
-  side.shuffle:SetPoint("TOPLEFT", 154, -262)
+  side.shuffle:SetPoint("TOPLEFT", 154, -266)
   Ui.Tip(side.shuffle, function(tt)
     tt:AddLine("Shuffle", 1, 0.82, 0)
     tt:AddLine("Pick this bed's flowers at random. A quick way to try new pairings.", 1, 1, 1, true)
@@ -759,10 +762,21 @@ local function buildPlay(page)
     tt:AddLine("Pollen loads", 1, 0.82, 0)
     tt:AddLine("Your bee carries this many loads (Bigger Bumblebee adds more). Each fades in a few seconds, and a faded load is worth less. Golden pollen never fades.", 1, 1, 1, true)
   end)
-  local tb = tex(hud, "ARTWORK"); tb:SetSize(200, 14); tb:SetPoint("CENTER", -40, 0); tb:SetColorTexture(0.1, 0.08, 0.06, 0.85)
-  H.fill = tex(hud, "OVERLAY", "Interface\\Buttons\\WHITE8X8"); H.fill:SetSize(196, 10); H.fill:SetPoint("LEFT", tb, "LEFT", 2, 0)
+  -- the round timer sits just past the pollen loads (6 at most: x 8-138); the counters get the rest
+  local tb = tex(hud, "ARTWORK"); tb:SetSize(TIMER_W, 14); tb:SetPoint("LEFT", 146, 0); tb:SetColorTexture(0.1, 0.08, 0.06, 0.85)
+  H.fill = tex(hud, "OVERLAY", "Interface\\Buttons\\WHITE8X8"); H.fill:SetSize(TIMER_W - 4, 10); H.fill:SetPoint("LEFT", tb, "LEFT", 2, 0)
   H.time = Ui.Text(hud, "GameFontHighlightSmall", "", "CENTER"); H.time:SetPoint("CENTER", tb, "CENTER", 0, 0)
-  H.right = Ui.Text(hud, "GameFontHighlightSmall", "", "RIGHT"); H.right:SetPoint("RIGHT", -8, 0)
+  local rightW = GVt.BW - 8 - (146 + TIMER_W + 8)
+  H.right = Ui.Text(hud, "GameFontHighlightSmall", "", "RIGHT"); H.right:SetPoint("RIGHT", -8, 0); H.right:SetWidth(rightW)
+  if H.right.SetWordWrap then H.right:SetWordWrap(false) end
+  local rh = CreateFrame("Frame", nil, hud); rh:SetSize(rightW, 26); rh:SetPoint("RIGHT", -8, 0); rh:EnableMouse(true)
+  Ui.Tip(rh, function(tt)
+    tt:AddLine("This round", 1, 0.82, 0)
+    tt:AddLine("Flowers pollinated so far, by you and your helper bee.", 1, 1, 1, true)
+    tt:AddLine("Crosses: how many more cross-pollinations this bed allows in one round. A new pairing goes into your Hybrid Journal.", 1, 1, 1, true)
+    tt:AddLine("Calm: seconds left of the Smoke Pot's smoke (level 2), which calms every wasp and hornet.", 1, 1, 1, true)
+    tt:AddLine("Chain (with Waggle Dance): pollinations within 1.5 seconds of each other. Each link adds 5% Nectar, up to your Waggle Dance limit.", 1, 1, 1, true)
+  end)
   -- the hint under the bed
   S.hint = Ui.Text(page, "GameFontHighlightSmall", "", "LEFT"); S.hint:SetPoint("TOPLEFT", 6, -(GVt.BH + 10)); S.hint:SetWidth(GVt.BW - 12)
   S.hint:SetTextColor(0.9, 0.88, 0.75)
@@ -980,18 +994,24 @@ function UIG.HeaderButton(page, win, anchor)
       local n, mx = TCF:PGCharges("grove")
       tt:AddLine("Fly a bumblebee between flowers for Nectar, Trade Gold, Blessed Seeds and hybrid herbs.", 1, 1, 1, true)
       tt:AddLine(string.format("%d of %d Fresh rounds ready.", n, mx), 0.6, 1, 0.6)
+      local st = TCF:GroveState()
+      if st.ever > 0 or st.rj > 0 then
+        tt:AddLine(string.format("Nectar %s, Grove Mastery %d.", big(st.nectar), TCF:GroveMastery(st)), 0.8, 0.8, 0.8)
+      end
     else
       tt:AddLine("The Herbalism mini-game. It opens with Herbalism, and every cat can try one free practice round first.", 1, 1, 1, true)
     end
   end)
   page.groveBtn = btn
-  -- the Grove beside the Renown line: Nectar and Grove Mastery (click: the Grove tab)
+  -- the Grove beside the Renown line: Nectar and Grove Mastery (click: the Grove tab). It sits in the
+  -- gap between the skill bar (x 200-360) and the Renown text, and shows only as much as fits there
+  -- (UIG.HeaderRefresh); the Herbalism button's tooltip always has both.
   if page.renownText then
     local info = CreateFrame("Button", nil, page)
     info:SetSize(150, 14)
-    info:SetPoint("RIGHT", page.renownText, "LEFT", -12, 0)
+    info:SetPoint("TOPLEFT", page, "TOPLEFT", INFO_X, -29)
     if info.SetFrameLevel and page.GetFrameLevel and page:GetFrameLevel() then info:SetFrameLevel(page:GetFrameLevel() + 6) end
-    info.text = Ui.Text(info, "GameFontHighlightSmall", "", "RIGHT"); info.text:SetPoint("RIGHT", 0, 0)
+    info.text = Ui.Text(info, "GameFontHighlightSmall", "", "LEFT"); info.text:SetPoint("LEFT", 0, 0)
     info:SetScript("OnClick", function() TCF:PlaySound("click"); UIG.Open("grove") end)
     Ui.Tip(info, function(tt)
       local st = TCF:GroveState()
@@ -1006,6 +1026,17 @@ function UIG.HeaderButton(page, win, anchor)
   end
   return btn
 end
+-- the width free between the skill bar and the Renown text on the Professions header (nil: unknown,
+-- the client could not measure the text). Renown is right-aligned 14 from the page's edge (560 wide
+-- unless the page says otherwise).
+function UIG.HeaderRoom(page)
+  local rt = page and page.renownText
+  local rw = rt and rt.GetStringWidth and tonumber((rt:GetStringWidth()))
+  if not rw or rw <= 0 then return nil end
+  local pw = page.GetWidth and tonumber((page:GetWidth())) or nil
+  if not pw or pw < 400 then pw = 560 end
+  return (pw - 14 - rw - 10) - INFO_X
+end
 function UIG.HeaderRefresh(page)
   local b = page and page.groveBtn
   if not b then return end
@@ -1019,15 +1050,28 @@ function UIG.HeaderRefresh(page)
     local on = open and (st.ever > 0 or st.rj > 0)
     setShown(info, on)
     if on then
-      local text = string.format("%s %s", UIG.NectarIcon(12), big(st.nectar))
+      -- the longest text that fits in the gap; nothing when even the Nectar alone would touch Renown
+      local nectar = string.format("%s %s", UIG.NectarIcon(12), big(st.nectar))
       local rank = TCF:GroveMastery(st)
-      if rank > 0 then text = text .. string.format("  %s Mastery %d", UIG.JellyIcon(12), rank) end
-      if info.shown ~= text then
-        info.shown = text
-        info.text:SetText(text)
-        local w = info.text.GetStringWidth and info.text:GetStringWidth()
-        info:SetWidth(max(40, (tonumber(w) or 140) + 4))
+      local tries = { nectar }
+      if rank > 0 then
+        tries = { nectar .. string.format("  %s Mastery %d", UIG.JellyIcon(12), rank),
+                  nectar .. string.format("  %s %d", UIG.JellyIcon(12), rank), nectar }
       end
+      local room = UIG.HeaderRoom(page)
+      local key = table.concat(tries, "|") .. "|" .. tostring(room)
+      if info.shown ~= key then
+        info.shown = key
+        local fit
+        for _, t in ipairs(tries) do
+          info.text:SetText(t)
+          local w = tonumber((info.text.GetStringWidth and info.text:GetStringWidth())) or nil
+          if not room or not w or w <= room then fit = w or 140; break end
+        end
+        info.fits = fit ~= nil
+        if fit then info:SetWidth(max(40, fit + 4)) else info.text:SetText("") end
+      end
+      setShown(info, info.fits)
     end
   end
 end

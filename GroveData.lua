@@ -41,7 +41,7 @@ GV.PRACTICE_ROLLS_DAY = 30                              -- practice rounds share
 GV.GROWTH_STEP = 0.025                                  -- garden growth per 3 journal entries
 GV.SWARM_RUN, GV.SWARM_DIV, GV.SWARM_MIN = 1e6, 1e4, 10 -- RJ total = floor(sqrt(ever / 1e4)) = 10 x sqrt(ever / 1e6)
 GV.RJ_BONUS = 0.02                                      -- Nectar per Royal Jelly (additive)
-GV.WARM_SECS, GV.COLD = 6 * 3600, 0.15                  -- the hive works fully for 6 h after you play, then at 15%
+GV.WARM_SECS, GV.COLD = 6 * 3600, 0.15                  -- the hive works fully for 6 h after a whole hand round, then at 15%
 GV.HELPER_EVERY = 8                                     -- the helper bee pollinates a pair every 8 s
 GV.GRADE_MULT = { S = 2, A = 1.6, B = 1.25, C = 1 }
 

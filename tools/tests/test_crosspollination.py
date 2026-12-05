@@ -29,6 +29,7 @@ def check(seed, load_addon):
     _bed(seed, load_addon)
     _rules(seed, load_addon)
     _finds(seed, load_addon)
+    _review(seed, load_addon)
     _grove(seed, load_addon)
     _garden(seed, load_addon)
     _ui(seed, load_addon)
@@ -302,7 +303,7 @@ def _rules(seed, load_addon):
   ck(res.seeds == 3 and st.pouch == 3, "3 Blessed Seeds")
   ck(T:GroveSeedHold() == 3, "a 3-plot garden: the pouch holds 3")
   ck(T:GuildRep(craft) - rep0 == 20, "20 reputation with the cat's craft guild")
-  ck(res.coins == 6 and T.db.coins - coins0 == 11, "1 TapCoin, 5 for the first S of the day, 5 for the account's first S ever: " .. (T.db.coins - coins0))
+  ck(res.coins == 11 and T.db.coins - coins0 == 11, "1 TapCoin, 5 for the first S of the day, 5 for the account's first S ever: " .. (T.db.coins - coins0))
   local nectarS = res.nectar
   ck(nectarS == math.floor(30 * 2 * 2 + 0.5), "Nectar: 30 pollinations x2 (S) x2 (Fresh): " .. nectarS)
   ck(T.db.stats.grovePollinations == 30, "the quest counter")
@@ -434,6 +435,63 @@ def _finds(seed, load_addon):
   for _ in pairs(st.lore) do n = n + 1 end
   ck(n + 1 == GV.SECRETS and not T:GroveBuy("lore"), "lore for every secret not found: " .. n)
 ''', "finds")
+
+
+def _review(seed, load_addon):
+    # review fixes: the account's first-S TapCoins wait for room under the day's cap; only a whole round
+    # warms the hive; a Swarm that shortens the Fresh interval leaves the charge in progress as it was;
+    # the chain shows only with Waggle Dance (the bed's result says so)
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  setHerb(true); learn(1)
+  T.GroveIncome = function() return 1000 end
+  local st = T:GroveState()
+  -- the day's 15 TapCoins are all used: the first S pays nothing now, and the 5 wait
+  T:PGTake("grove", "coins", 15, 15, "day", "account")
+  local c0 = T.db.coins
+  local res = FAKE({ pol = 30 })
+  ck(res.fresh and res.grade.key == "S" and T.db.coins == c0 and (res.coins or 0) == 0, "a full cap: no TapCoins now")
+  ck(not T:PGHasOnce("grove", "firstS", "account"), "the account's first-S bonus is still owed")
+  -- a round that day still finds no room
+  FAKE({ pol = 30 })
+  ck(T.db.coins == c0 and not T:PGHasOnce("grove", "firstS", "account"), "still owed while the cap is full")
+  -- the next day: 1 + 5 for the day's first S, and the 5 owed
+  _now = _now + 86400
+  c0 = T.db.coins
+  res = FAKE({ pol = 30 })
+  ck(res.coins == 11 and T.db.coins - c0 == 11, "the next day pays the owed 5 too: " .. tostring(res.coins))
+  ck(T:PGHasOnce("grove", "firstS", "account"), "paid once")
+  c0 = T.db.coins
+  res = FAKE({ pol = 30 })
+  ck(res.coins == 1 and T.db.coins - c0 == 1, "never twice: " .. tostring(res.coins))
+  -- the hive warms only for a whole round by hand
+  st.lastHand = nil
+  st.useFresh = false
+  FAKE({ pol = 3, full = false })
+  ck(st.lastHand == nil, "a round closed early does not warm the hive")
+  FAKE({ pol = 30 })
+  ck(st.lastHand == _now, "a whole round does")
+  st.useFresh = true
+  -- a Swarm to Grove Mastery 10: the charge in progress keeps the old 3 hours
+  local ch = st.pg.ch
+  T:PGCharges("grove")
+  ch.n, ch.over, ch.t = 0, nil, _now - 3600
+  st.ever, st.run = 4e6, 4e6
+  GV.ApplySwarm(T, st, 1000)
+  ck(T:GroveMastery() == 10 and PG.ChargeEvery(T, "grove") == 9900, "rank 10: 2 h 45 min")
+  local n, _, nextIn = T:PGCharges("grove")
+  ck(n == 0 and near(nextIn, GV.FRESH_EVERY - 3600), "the charge in progress is due as before: " .. tostring(nextIn))
+  _now = _now + (GV.FRESH_EVERY - 3600)
+  n, _, nextIn = T:PGCharges("grove")
+  ck(n == 1 and near(nextIn, 9900), "then one every 2 h 45 min: " .. tostring(n) .. " " .. tostring(nextIn))
+  -- the chain counts only with Waggle Dance
+  local r0 = T:GroveNewRound({ seed = 3 })
+  ck(r0 and r0.bedObj:Result().comboCap == 0, "no Waggle Dance: no combo")
+  st.up.waggle = 1
+  local r1 = T:GroveNewRound({ seed = 3 })
+  ck(r1 and r1.bedObj:Result().comboCap > 0, "Waggle Dance: a combo")
+''', "review fixes")
 
 
 def _grove(seed, load_addon):
@@ -699,6 +757,26 @@ def _ui(seed, load_addon):
   gst.rj = 1000
   win:Refresh()
   ck(page.groveInfo.text:GetText():find("Mastery 10", 1, true), "and Grove Mastery")
+  -- it shows only as much as fits between the skill bar and the Renown text (5 units a letter here)
+  local renownW = 60
+  page.renownText.GetStringWidth = function() return renownW end
+  page.groveInfo.text.GetStringWidth = function(fs) return 5 * #((fs:GetText() or ""):gsub("|T.-|t", "xx")) end
+  win:Refresh()
+  gtext = page.groveInfo.text:GetText() or ""
+  ck(page.groveInfo:IsShown() and (gtext:find("1,234", 1, true) or gtext:find("1.23K", 1, true)) and gtext:find("|t 10", 1, true) and not gtext:find("Mastery", 1, true), "a narrower gap: the short form: " .. gtext)
+  renownW = 160
+  win:Refresh()
+  ck(not page.groveInfo:IsShown(), "no room beside a long Renown line: hidden")
+  -- the Herbalism button's tooltip always has both
+  local tipped = false
+  GameTooltip.AddLine = function(_, t) if tostring(t):find("Grove Mastery 10", 1, true) then tipped = true end end
+  page.groveBtn.scripts.OnEnter(page.groveBtn)
+  GameTooltip.AddLine = nil
+  ck(tipped, "the button's tooltip has Nectar and Grove Mastery")
+  page.renownText.GetStringWidth = nil
+  page.groveInfo.text.GetStringWidth = nil
+  win:Refresh()
+  ck(page.groveInfo:IsShown(), "unmeasured: shown")
   -- the Monument shows the beehive at the account's Grove Mastery 10
   T:PGAccount("grove").rankPaid = 10
   page.monumentBtn.scripts.OnClick(page.monumentBtn)

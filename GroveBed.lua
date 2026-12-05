@@ -18,7 +18,7 @@
 --   bed:Step(dt)                     moves everything on by dt seconds (call at 30-60 Hz)
 --   bed:Done() -> bool               bed:Left() -> seconds left
 --   bed:Result() -> r                { pol, helper, polVal, golden, crossN, tripleN, crosses = { {a, b, c} },
---                                      lost, faded, chainBest, secs, full, score }
+--                                      lost, faded, chainBest, comboCap, secs, full, score }
 --   bed:Action(f) -> kind, secs      what hovering flower f would do now ("collect", "pol", "cross",
 --                                    "triple", "gold", "collect_gold", "collect_hybrid") and how long it takes
 --   bed.events                       a list the UI empties: { kind, x, y, ... } (collect, pol, cross,
@@ -498,6 +498,6 @@ function Bed:Result()
   local list = {}
   for i, c in ipairs(self.crosses) do list[i] = { a = c.a, b = c.b, c = c.c } end
   return { pol = st.pol, helper = st.helper, polVal = st.polVal, golden = st.golden, crossN = st.crossN, tripleN = st.tripleN,
-    crosses = list, lost = st.lost, faded = st.faded, chainBest = st.chainBest, secs = self.t,
+    crosses = list, lost = st.lost, faded = st.faded, chainBest = st.chainBest, comboCap = self.comboCap or 0, secs = self.t,
     full = self.over and self.t >= GV.ROUND_SECS - 1e-6, score = GV.Score(self.def, st), bed = self.def.key }
 end
