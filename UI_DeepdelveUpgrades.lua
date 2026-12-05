@@ -60,13 +60,16 @@ function UD.UpgradeEffect(key, L)
     return string.format("%d %s a dive%s", L, L == 1 and "charge" or "charges", L >= N.BOMB_BIG and ", bigger blasts" or "")
   elseif key == "sense" then
     if L == 0 then return "no Ore Sense" end
-    return string.format("%d %s past the light%s", L, L == 1 and "cell" or "cells",
-      L >= N.SENSE_RARE and ", gems, geodes, rare nodes, relics" or (L >= N.SENSE_GEMS and ", gems, geodes" or ""))
+    -- Dive:Sense reaches 1 + L cells past the light, more for a Mining cat
+    local R = 1 + L + (TCF.DeepdelveSenseBonus and TCF:DeepdelveSenseBonus() or 0)
+    if L >= N.SENSE_RARE then return string.format("%d cells, rare nodes and relics", R) end
+    if L >= N.SENSE_GEMS then return string.format("%d cells, gems and geodes", R) end
+    return string.format("%d cells past the light", R)
   elseif key == "fur" then return string.format("%d paws%s", N.PAWS + L, L >= 2 and ", softer falls" or "")
   elseif key == "luck" then return string.format("Glimmer x%.2f", N.LUCK ^ L)
   elseif key == "ear" then
     if L == 0 then return "no Ear" end
-    return string.format("+%d%% reach, %d s of crystals%s", floor(N.GEO_EAR * 100 * L + 0.5), N.GEO_CRYSTAL + L, L >= N.GEO_EAR_PIP and ", 4 Stress pips" or "")
+    return string.format("+%d%% reach, crystals %d s%s", floor(N.GEO_EAR * 100 * L + 0.5), N.GEO_CRYSTAL + L, L >= N.GEO_EAR_PIP and ", 4 pips" or "")
   elseif key == "brawl" then return string.format("bonks x%.2f", N.BRAWL ^ L)
   elseif key == "gauge" then return L == 0 and "no gauge" or string.format("tells %d %s past the light", L, L == 1 and "cell" or "cells")
   end
@@ -80,10 +83,13 @@ function UD.UpgradeList()
   return out
 end
 
-function UD.GateText(u)
-  if u.gate == "geode" then return "Find a geode to unlock this." end
+-- the gate of a locked upgrade: short for its card (one line), full for its tooltip
+function UD.GateText(u, full)
+  if u.gate == "geode" then return full and "Find a geode in a Geode Seam to unlock this." or "Find a geode to unlock this" end
   local b = TCF.DD.BIOMES[u.gate]
-  return b and string.format("Reach %s (%d yd) on this run to unlock this.", b.name, b.top) or ""
+  if not b then return "" end
+  if full then return string.format("Reach %s (%d yd) on this run to unlock this.", b.name, b.top) end
+  return string.format("Reach %s this run", b.name)
 end
 
 -- the next lift stop to buy, or nil when every stop on sale is bought (the stops of held-back biomes,
@@ -95,6 +101,14 @@ function UD.NextLift()
     if not st.lifts[b] and DD.BIOMES[b] then return b end
   end
   return nil
+end
+
+-- the lift card's two lines for stop b (nil: every stop on sale is bought)
+function UD.LiftLines(b, open)
+  local bio = b and TCF.DD.BIOMES[b]
+  if not bio then return "Every lift stop is yours.", "No stops below the Cauldron yet." end
+  return string.format("Next stop: %s", bio.name),
+    open and string.format("%d yd down. Your dives can start there.", bio.top) or string.format("Reach %s this run", bio.name)
 end
 
 -- buys the cheapest upgrade you can afford, again and again (like Craft All); the number bought
@@ -258,14 +272,10 @@ function UD.RefreshUpgrades()
       local b = UD.NextLift()
       name = "Mine Lift"
       if b then
-        local bio = DD.BIOMES[b]
         open = TCF:DeepdelveLiftOpen(b)
         cost = DD.LiftCost(b)
-        eff = string.format("Next stop: %s, %d yd", bio.name, bio.top)
-        nxt = open and "Your dives can start there." or string.format("Reach %s on this run first.", bio.name)
-      else
-        open, eff, nxt = false, "Every lift stop is yours.", "The halls below the Cauldron have no lift stops yet."
-      end
+      else open = false end
+      eff, nxt = UD.LiftLines(b, open)
       local n, all = UD.LiftCount()
       lvl = string.format("%d/%d", n, all)
     else
@@ -314,7 +324,12 @@ function UD.UpgradeTip(tt, key)
     tt:AddLine("A lift stop at the top of a biome. Bought once for this cat, it lets your dives start there: choose it under Start at on the Dive tab.", 1, 1, 1, true)
     tt:AddLine("Each stop needs this run's record to reach that biome first.", 0.8, 0.8, 0.8, true)
     local b = UD.NextLift()
-    if b then tt:AddLine(string.format("Next: %s for %s Glimmer.", DD.BIOMES[b].name, fmt(DD.LiftCost(b))), 1, 0.85, 0.3, true) end
+    if b then
+      local bio = DD.BIOMES[b]
+      tt:AddLine(string.format("Next: %s (%d yd) for %s Glimmer.", bio.name, bio.top, fmt(DD.LiftCost(b))), 1, 0.85, 0.3, true)
+    else
+      tt:AddLine("The halls below the Cauldron have no lift stops yet.", 0.8, 0.8, 0.8, true)
+    end
     return
   end
   local u = DD.UPGRADE_BY_KEY[key]
@@ -323,7 +338,7 @@ function UD.UpgradeTip(tt, key)
   tt:AddLine(UD.UP_TIP[key] or "", 1, 1, 1, true)
   tt:AddLine(string.format("Level %d of %d: %s.", L, u.max, UD.UpgradeEffect(key, L)), 0.8, 0.8, 0.8, true)
   local cost = TCF:DeepdelveUpgradeCost(key)
-  if not TCF:DeepdelveUpgradeOpen(key) then tt:AddLine(UD.GateText(u), 1, 0.45, 0.4, true)
+  if not TCF:DeepdelveUpgradeOpen(key) then tt:AddLine(UD.GateText(u, true), 1, 0.45, 0.4, true)
   elseif cost then
     tt:AddLine(string.format("Next level: %s, for %s Glimmer.", UD.UpgradeEffect(key, L + 1), fmt(cost)), 1, 0.85, 0.3, true)
   end

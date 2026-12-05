@@ -561,7 +561,7 @@ function UD.HintLine(d)
 end
 
 ---------------------------------------------------------------- the Dive Report
--- geodes and relics are Lockbox Glimmer: they join the "Sent up and Lockbox" row
+-- geodes, relics and the Fishing Hook's casts are Lockbox Glimmer: they join the "Sent up and Lockbox" row
 local showReport = UD.ShowReport
 function UD.ShowReport(rep)
   showReport(rep)
@@ -569,7 +569,8 @@ function UD.ShowReport(rep)
   local f = v and v.report
   local res = rep and rep.result
   if not (f and f.rows and res) then return end
-  local extra = (res.geoGlim or 0) + (res.relicGlim or 0)
+  local geo, hook = (res.geoGlim or 0) + (res.relicGlim or 0), res.hookGlim or 0
+  local extra = geo + hook
   if extra <= 0 then return end
   local rows = {}
   for _, r in ipairs(f.rows) do
@@ -578,11 +579,16 @@ function UD.ShowReport(rep)
   local merged = false
   for _, e in ipairs(rows) do
     if e[1] == "Sent up and Lockbox" then
-      e[1], e[2] = "Sent up, Lockbox and geodes", fmt((res.safePart or 0) + extra)
+      e[1] = (geo > 0 and hook > 0 and "Sent up, Lockbox, geodes and hook") or (geo > 0 and "Sent up, Lockbox and geodes")
+        or "Sent up, Lockbox and the hook"
+      e[2] = fmt((res.safePart or 0) + extra)
       merged = true
     end
   end
-  if not merged then table.insert(rows, min(2, #rows + 1), { "Lockbox: geodes and relics", fmt(extra) }) end
+  if not merged then
+    local name = (geo > 0 and hook > 0 and "Lockbox: geodes and the hook") or (geo > 0 and "Lockbox: geodes and relics") or "Fishing Hook"
+    table.insert(rows, min(2, #rows + 1), { name, fmt(extra) })
+  end
   for i, r in ipairs(f.rows) do
     local e = rows[i]
     setText(r.l, e and e[1] or ""); setText(r.r, e and e[2] or "")
@@ -592,7 +598,6 @@ end
 -- the report's lines: the geodes graded and a count of what is new for the Cabinet. With a free line
 -- it gets its own; when the Kit's lines fill all three it joins the shortest one that stays short enough
 -- to fit (the lines don't wrap), and otherwise the geode count alone, so no line of the Kit's is lost.
-UD.REPORT_CHARS = 76                  -- about what fits on a report line at 420 px
 function UD.GeodeHomeParts(rep)
   local DD = TCF.DD
   local g = rep.geodes or {}
@@ -619,7 +624,7 @@ function UD.HomeLines(rep)
     if try then
       local best
       for i, l in ipairs(out) do
-        if #l + 2 + #try <= UD.REPORT_CHARS and (not best or #l < #out[best]) then best = i end
+        if UD.TextLen(l) + 2 + UD.TextLen(try) <= UD.REPORT_CHARS and (not best or UD.TextLen(l) < UD.TextLen(out[best])) then best = i end
       end
       if best then out[best] = out[best] .. ". " .. try; return out end
     end

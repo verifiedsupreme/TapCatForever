@@ -146,6 +146,30 @@ function DD.GoldSeconds(res, valuable)
 end
 
 ---------------------------------------------------------------- the bank hook
+-- the Fishing Hook's fish, inside the account's day (N.HOOK_FISH_DAY); a fish past it (the day was
+-- used up while the cat dived) pays its cast's Glimmer instead. Returns the fish banked and that Glimmer
+local fishBiome = {}
+for b, key in ipairs(DD.HOOK_FISH) do if not fishBiome[key] then fishBiome[key] = b end end
+local function bankFish(self, st, s, res)
+  local got, glim = {}, 0
+  local keys = {}
+  for key, n in pairs(type(res.fish) == "table" and res.fish or {}) do
+    if type(key) == "string" and TCF.MAT_BY_KEY[key] and num(n, 0) >= 1 then keys[#keys + 1] = key end
+  end
+  table.sort(keys)
+  for _, key in ipairs(keys) do
+    local n = floor(num(res.fish[key], 0))
+    local take = self:PGTake("dd", "hookFish", n, N.HOOK_FISH_DAY, "day", "account")
+    if take > 0 then
+      s.mats[key] = (s.mats[key] or 0) + take
+      got[key] = take
+    end
+    if n > take then glim = glim + (n - take) * N.HOOK_GLIM * DD.BiomeValue(fishBiome[key] or 1) end
+  end
+  if glim > 0 then st.glim, st.runGlim, st.lifeGlim = st.glim + glim, st.runGlim + glim, st.lifeGlim + glim end
+  return got, glim
+end
+
 local function coinLine(self, b, coins)
   if self.tradeQuiet or not self.Print then return end
   local bio = DD.BIOMES[b]
@@ -164,10 +188,7 @@ table.insert(DD.BANK_HOOKS, function(self, st, res, report, recBefore)
   report.bag, report.smelt, report.smeltN = bag, smelt, smeltN
   if smelt > 0 then st.glim, st.runGlim, st.lifeGlim = st.glim + smelt, st.runGlim + smelt, st.lifeGlim + smelt end
   -- fish from the Fishing Hook
-  for key, n in pairs(type(res.fish) == "table" and res.fish or {}) do
-    if TCF.MAT_BY_KEY[key] and num(n, 0) > 0 then s.mats[key] = (s.mats[key] or 0) + floor(n) end
-  end
-  report.fish = res.fish
+  report.fish, report.fishGlim = bankFish(self, st, s, res)
   -- Trade Gold in seconds of the cat's own income (Renown once, inside EarnGold)
   local secs = DD.GoldSeconds(res, valuable)
   report.goldSecs = secs
@@ -252,6 +273,7 @@ function TCF:DeepdelveToday()
     coinsLeft = self:PGCoinsLeft("dd"), coinsCap = (DD.GAME.coins or {}).day or 0,
     recCoins = self:PGUsed("dd", "recCoins", "day", "account"), recCoinsCap = N.COIN_RECORDS,
     firstBank = self:PGUsed("dd", "firstBank", "day", "account") >= 1,
+    fish = self:PGUsed("dd", "hookFish", "day", "account"), fishCap = N.HOOK_FISH_DAY,
     resetIn = PG.DayResetIn(),
   }
 end
@@ -265,7 +287,7 @@ DD.REWARD_BOOSTS = {
       add("ghostshroom", 20); add("blackmouth", 20); add("b_heavyrunecloth", 20); add("b_linen", 20)
       add("d_cod", 20); add("d_stew", 20); add("p_fort", 20); add("p_titans", 5)
     end, true },
-  { "dd_rewards_day", "Deepdelve: reset today's limits (gold, ore, finds, TapCoins)", function(self)
+  { "dd_rewards_day", "Deepdelve: reset today's limits (gold, ore, finds, fish, TapCoins)", function(self)
       local st, a = self:DeepdelveState(), self:DeepdelveAccount()
       st.pg.day, st.pg.d, a.pg.day, a.pg.d = nil, {}, nil, {}
     end, true },

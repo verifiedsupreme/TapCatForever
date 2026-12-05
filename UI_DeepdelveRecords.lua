@@ -84,6 +84,7 @@ function UD.RecordLines(box)
     add("Rare node sure in", t.rareLeft > 0 and string.format("%d %s", max(1, t.pityAt - t.pity), (t.pityAt - t.pity) == 1 and "dive" or "dives") or "tomorrow")
     add("TapCoins left", string.format("%d of %d", t.coinsLeft, t.coinsCap))
     add("First dive bonus", t.firstBank and "taken" or "waiting")
+    if TCF:DeepdelvePassive("hook") then add("Hooked fish", string.format("%d of %d", min(t.fish, t.fishCap), t.fishCap)) end
     add("New day in", clock(t.resetIn))
   end
   return out

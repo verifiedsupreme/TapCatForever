@@ -359,8 +359,11 @@ function UD.DiveToolTip(tt, key)
   end
   if key == "hook" then
     tt:AddLine("Fishing Hook", 1, 0.82, 0)
-    tt:AddLine(string.format("Click here, then water up to %d cells from your cat to cast: a fish for your Bag or some Glimmer for the Lockbox. Casts are %d seconds apart.",
+    tt:AddLine(string.format("Click here, then water up to %d cells from your cat to cast: a fish for your Bag or some Glimmer. Casts are %d seconds apart.",
       N.HOOK_REACH, N.HOOK_GAP), 1, 1, 1, true)
+    local fishLeft = math.max(0, math.floor(tonumber(d and d.lo and d.lo.kit and d.lo.kit.hookFish) or 0) - (d and d.fishN or 0))
+    tt:AddLine(string.format("Your account lands up to %d fish a day, then every cast brings Glimmer. %d fish left today.",
+      N.HOOK_FISH_DAY, fishLeft), 0.8, 0.8, 0.8, true)
     tt:AddLine(string.format("%d %s left this dive.", left, left == 1 and "cast" or "casts"), 0.8, 0.8, 0.8)
     return
   end
@@ -667,6 +670,40 @@ function UD.BuildReport(v)
   return f
 end
 
+-- a report line's length as it reads: an icon counts as 3 characters
+UD.REPORT_CHARS = 76                  -- about what fits on a report line at 420 px
+UD.REPORT_ICON_CHARS = 3
+function UD.TextLen(l)
+  local icons = 0
+  local plain = tostring(l or ""):gsub("|T.-|t", function() icons = icons + 1; return "" end)
+  return #plain + icons * UD.REPORT_ICON_CHARS
+end
+local function matIcon(key)
+  local m = TCF.MAT_BY_KEY and TCF.MAT_BY_KEY[key]
+  if not (m and m.icon and TCF.Icon) then return "" end
+  return "|T" .. TCF.Icon(m.icon) .. ":14:14|t "
+end
+-- "Into your Bag:" and each { mat, n } with its icon: named while the line has room, then the icon and
+-- count alone, then "and more"
+function UD.BagLine(list)
+  if not list or #list == 0 then return nil end
+  local head, parts = "Into your Bag: ", {}
+  local room = UD.REPORT_CHARS - #head - #" and more"
+  local used = 0
+  for i, e in ipairs(list) do
+    local m = TCF.MAT_BY_KEY and TCF.MAT_BY_KEY[e[1]]
+    local sep = (#parts > 0) and 2 or 0
+    local named = matIcon(e[1]) .. string.format("%d %s", e[2], m and m.name or e[1])
+    local short = matIcon(e[1]) .. tostring(e[2])
+    local last = i == #list
+    local budget = room + (last and #" and more" or 0)
+    if used + sep + UD.TextLen(named) <= budget then parts[#parts + 1] = named; used = used + sep + UD.TextLen(named)
+    elseif used + sep + UD.TextLen(short) <= budget then parts[#parts + 1] = short; used = used + sep + UD.TextLen(short)
+    else return head .. table.concat(parts, ", ") .. " and more" end
+  end
+  return head .. table.concat(parts, ", ")
+end
+
 -- the report's lines for a banked dive (TCF.ddReport): Trade Gold and TapCoins, finds, the Bag, then
 -- what was sold or smelted on a line of its own (with all four, the find joins the first line), so
 -- each line stays inside the card
@@ -687,17 +724,24 @@ function UD.HomeLines(rep)
   for _, r in ipairs(rep.finds or {}) do finds[#finds + 1] = r.name or r.key end
   if #finds > 0 then findL = "Rare find: " .. table.concat(finds, ", ")
   elseif (rep.findsLost or 0) > 0 then findL = "No more rare finds today, so the node crumbled" end
-  local bag, sold, kept = {}, 0, 0
+  local bag, sold = {}, 0
   for _, e in ipairs(rep.bag or {}) do
     if e.mat and (e.n or 0) > 0 then
-      local m = TCF.MAT_BY_KEY and TCF.MAT_BY_KEY[e.mat]
       if e.sold then sold = sold + (e.gold or 0)
-      else bag[#bag + 1] = string.format("%d %s", e.n, m and m.name or e.mat); kept = kept + 1 end
+      else bag[#bag + 1] = { e.mat, e.n } end
     end
   end
-  if #bag > 0 then bagL = "Into your Bag: " .. table.concat(bag, ", ", 1, min(#bag, 2)) .. (#bag > 2 and " and more" or "") end
+  -- the Fishing Hook's fish join the ore
+  local fish = {}
+  for k, n in pairs(type(rep.fish) == "table" and rep.fish or {}) do
+    if type(k) == "string" and (tonumber(n) or 0) >= 1 then fish[#fish + 1] = k end
+  end
+  table.sort(fish)
+  for _, k in ipairs(fish) do bag[#bag + 1] = { k, floor(rep.fish[k]) } end
+  bagL = UD.BagLine(bag)
   local notes = {}
   if sold > 0 then notes[#notes + 1] = "Spare ore sold for Trade Gold" end
+  if (rep.fishGlim or 0) > 0 then notes[#notes + 1] = "Fish past today's limit paid Glimmer" end
   if (rep.smelt or 0) > 0 then
     notes[#notes + 1] = string.format("%s ore past today's limit smelted into Glimmer", fmt(rep.smeltN or 0))
   end

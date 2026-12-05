@@ -24,7 +24,8 @@
 # 8 Save: a fresh cat gets the defaults, broken types are repaired, merging two cats merges dd.
 # Also: the Dive Kit (slots, packing from the Bag, lamps, bandages and auto, a packed lunch, Blackmouth
 # oil, elixirs, rope ladders, wicks, the Fishing Hook, use spends from the Bag), bombs, Ore Sense, the
-# Depth Gauge, test boosts and plain player-facing text.
+# Depth Gauge, test boosts and plain player-facing text. The Fishing Hook's fish: 3 a day per account
+# however many dives and cats cast, then Glimmer that stays out of the haul's base and the drill rate.
 import os, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -40,11 +41,12 @@ def check(seed, load_addon):
     _ore(seed, load_addon)
     _save(seed, load_addon)
     _kit(seed, load_addon)
+    _hook(seed, load_addon)
     _text()
     print("deepdelve rewards section (gold in income seconds with Renown once and the daily cap, rare finds with "
           "caps, pity and family swap, rare nodes, TapCoins per account and biome firsts, upgrades and gates, "
           "the Mining bonus, real ore with the day's limit and the sell setting, save state, the Dive Kit, "
-          "bombs, Ore Sense and the Depth Gauge, boosts, plain text): all checks passed")
+          "bombs, Ore Sense and the Depth Gauge, the Fishing Hook's daily fish, boosts, plain text): all checks passed")
 
 
 PRELUDE = r'''
@@ -548,6 +550,73 @@ def _save(seed, load_addon):
 ''', "save")
 
 
+def _hook(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  local UNLOCK = { fishing = true }
+  local realUnlocked = T.ProfUnlocked
+  T.ProfUnlocked = function(self, p) if UNLOCK[p] ~= nil then return UNLOCK[p] end return realUnlocked(self, p) end
+  local function fishIn(s)
+    local n, seen = 0, {}
+    for _, k in ipairs(DD.HOOK_FISH) do if not seen[k] then seen[k] = true; n = n + (s.mats[k] or 0) end end
+    return n
+  end
+  -- three casts into water by the cat, as deep as biome b
+  local function castDive(i, kit, b)
+    local dv = DD.NewDive(BASESEED + i, { kit = kit })
+    steps(dv, 25)
+    local fr = DD.BIOMES[b].top + 2
+    dv:Teleport(fr - 1, dv.cat.c)
+    dv:SetCell(fr, dv.cat.c, 0)
+    for _ = 1, N.HOOK_PULLS do
+      dv.liq[fr * 16 + dv.cat.c] = { k = "water", p = 1 }
+      dv.hookAt = -99
+      dv:Cast(fr, dv.cat.c)
+    end
+    return dv
+  end
+  -- many dives, two cats: the account banks N.HOOK_FISH_DAY fish a day, the rest is Glimmer
+  local before, casts, fishCaught, evGlim = 0, 0, 0, 0
+  for i = 1, 40 do
+    cat(i % 2 == 0 and "MAGE" or "WARRIOR")
+    local s = T:ProfState()
+    local kit = T:DeepdelvePackKit()
+    ck(kit.hook and kit.hookFish == T:DeepdelveHookFishLeft(), "the kit carries the day's fish left")
+    local dv = castDive(i, kit, 5)
+    casts = casts + dv.hookN
+    local n = 0
+    for _, c in pairs(dv.fish) do n = n + c end
+    ck(n <= kit.hookFish, "a dive lands no more fish than the day has left")
+    fishCaught = fishCaught + n
+    evGlim = evGlim + (dv.box.events or 0)
+    local res = dv:Result()
+    ck(res.safePart == 0 and (res.events or 0) >= (dv.box.events or 0) and res.hookGlim == (dv.box.events or 0),
+      "the hook's Glimmer stays out of the haul's base: " .. tostring(res.safePart))
+    bank({ fish = dv.fish })
+  end
+  T.db.class = "MAGE"; T.tradeClass = nil
+  local m = fishIn(T:ProfState())
+  T.db.class = "WARRIOR"; T.tradeClass = nil
+  local w = fishIn(T:ProfState())
+  ck(casts == 40 * N.HOOK_PULLS, "every cast cast: " .. casts)
+  ck(m + w == N.HOOK_FISH_DAY and fishCaught == N.HOOK_FISH_DAY, "40 dives on two cats bank the account's 3 fish: " .. m .. " + " .. w)
+  ck(evGlim > 0 and T:DeepdelveHookFishLeft() == 0, "then casts pay Glimmer")
+  -- fish over the day's limit at the bank (the limit used up during the dive) pay Glimmer instead
+  local st = T:DeepdelveState()
+  local g0 = st.glim
+  local s = T:ProfState()
+  local r0 = s.mats.rockscale or 0
+  bank({ fish = { rockscale = 2, junk = 4 } })
+  ck((s.mats.rockscale or 0) == r0 and st.glim == g0 + 2 * N.HOOK_GLIM * DD.BiomeValue(5), "over the limit: Glimmer: " .. (st.glim - g0))
+  -- a new day lands fish again
+  _now = _now + 86400
+  ck(T:DeepdelveHookFishLeft() == N.HOOK_FISH_DAY, "a new day")
+  bank({ fish = { rockscale = 1 } })
+  ck((s.mats.rockscale or 0) == r0 + 1, "a fish banks on a new day")
+'''.replace("BASESEED", str(seed % 100000 + 1)), "hook")
+
+
 def _kit(seed, load_addon):
     lua = load_addon()
     lua.execute("math.randomseed(%d)" % seed)
@@ -692,12 +761,12 @@ def _kit(seed, load_addon):
   rd:Teleport(rr, rc)
   ck(rd:Climb(rr - 1, rc) and rd.ladder[(rr - 1) * 16 + rc] and rd.ladder[(rr - 2) * 16 + rc] and rd.ladders == hl.ladders - 1, "a rope ladder is 2 cells tall")
   -- the Fishing Hook: a cast into water near the cat
-  local fd = DD.NewDive(BASESEED, { kit = { hook = true } })
+  local fd = DD.NewDive(BASESEED, { kit = { hook = true, hookFish = 3 } })
   steps(fd, 25)
   local fr, fc = fd.cat.r + 1, fd.cat.c
   fd:SetCell(fr, fc, 0)
   fd.liq[fr * 16 + fc] = { k = "water", p = 1 }
-  local glim0 = fd.box.glim
+  local glim0 = fd.box.events or 0
   fd:Click(fc, fr, false)
   ck(fd.hookN == 0, "a plain click on water walks or digs, it never casts")
   for _ = 1, 30 do fd:Step(0.05) end
@@ -706,7 +775,7 @@ def _kit(seed, load_addon):
   ck(fd:Arm("hook") == "hook" and fd:Click(fc, fr, false) and fd.hookN == 1 and fd.tool == nil, "armed, a click casts")
   local n1 = 0
   for _, k in pairs(fd.fish) do n1 = n1 + k end
-  ck(n1 == 1 or fd.box.glim > glim0, "a fish or Glimmer")
+  ck(n1 == 1 or (fd.box.events or 0) > glim0, "a fish or Glimmer")
   ck(not fd:Cast(fr, fc), "5 seconds between casts")
   ck(fd:Arm("hook") == "hook" and not fd:Click(fc + 1, fr - 1, false) and fd.hookN == 1, "a cast into dry rock does nothing")
   local nf = DD.NewDive(BASESEED, {})

@@ -178,6 +178,29 @@ def _hub(seed, load_addon):
   ck(not up.cardBy.ward and not up.cardBy.drill and not up.cardBy.track, "no later-milestone cards")
   ck(#up.cards == 15, "14 upgrades and the lift: " .. #up.cards)
   pageFits(up, nil, "full Upgrades", 15)
+  -- every card line fits its one line (no wrap) at an estimated 5.6 px a character of the small font
+  do
+    -- (the text's width as the layout sets it: the card less its icon column and margin)
+    local CW, lineW = 5.6, U.UP_CARD_W - 54
+    local lines = {}
+    for _, u in ipairs(U.UpgradeList()) do
+      for L = 0, u.max + 1 do
+        lines[#lines + 1] = "Now: " .. U.UpgradeEffect(u.key, L)
+        lines[#lines + 1] = "Next: " .. U.UpgradeEffect(u.key, L)
+      end
+      lines[#lines + 1] = U.GateText(u)
+    end
+    for b = DD.LIFT_FIRST, DD.LIFT_LAST + 1 do
+      for _, open in ipairs({ true, false }) do
+        local a, c = U.LiftLines(b <= DD.LIFT_LAST and b or nil, open)
+        lines[#lines + 1] = a; lines[#lines + 1] = c
+      end
+    end
+    for _, t in ipairs(lines) do
+      ck(lineW and #t * CW <= lineW, string.format("a card line fits (%s px): %s", tostring(lineW), t))
+    end
+    ck(math.floor((v.hubColW - U.UP_GAP) / 2) - 54 >= lineW, "the compact cards' lines are no narrower")
+  end
   local st = T:DeepdelveState()
   st.glim, st.runRec = 0, 0
   U.RefreshUpgrades()
@@ -344,6 +367,19 @@ def _hub(seed, load_addon):
   ck(v.report:IsShown() and rep, "the report")
   local lines = U.HomeLines(rep)
   ck(#lines >= 1 and v.report.home[1].text == lines[1] and lines[1]:find("Trade Gold", 1, true), "the rewards lines: " .. tostring(lines[1]))
+  -- the Bag line: ore and the Fishing Hook's fish, each with its icon, named while the line has room
+  local function bagLine(rep2)
+    for _, l in ipairs(U.HomeLines(rep2)) do if l:find("Into your Bag", 1, true) then return l end end
+  end
+  local bl = bagLine({ gold = 100, bag = { { mat = "copper", n = 12 }, { mat = "tin", n = 3 } }, fish = { rockscale = 1 } })
+  ck(bl and bl:find("Rockscale Cod", 1, true) and bl:find("Copper", 1, true) and select(2, bl:gsub("|T", "")) == 3,
+    "ore and fish with icons: " .. tostring(bl))
+  local many = {}
+  for _, k in ipairs({ "copper", "tin", "iron", "mithril", "thorium", "silver", "gold", "truesilver" }) do
+    if T.MAT_BY_KEY[k] then many[#many + 1] = { mat = k, n = 20 } end
+  end
+  bl = bagLine({ bag = many, fish = { rockscale = 1, trout = 2 } })
+  ck(bl and U.TextLen(bl) <= U.REPORT_CHARS, "a long Bag line fits: " .. tostring(bl))
   U.ToHub()
   T.ProfUnlocked = realUnlocked
 

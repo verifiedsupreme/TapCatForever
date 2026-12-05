@@ -36,6 +36,7 @@ N.BLACKMOUTH = 0.10
 N.ROPE_LADDERS, N.ROPE_MORE, N.ROPE_SKILL = 3, 2, 150
 N.WICK, N.WICK_RUNE, N.WICK_RUNE_SKILL, N.WICK_MOON = 0.15, 0.25, 250, 0.30
 N.HOOK_PULLS, N.HOOK_GAP, N.HOOK_REACH, N.HOOK_GLIM = 3, 5, 3, 10
+N.HOOK_FISH_DAY = 3                                     -- hooked fish a day, per account (then Glimmer)
 N.MINING_ORE, N.MINING_RARE, N.MINING_PICK, N.MINING_PICK_MAX = 1.15, 1.25, 0.01, 0.5
 N.RARE_CHANCE, N.RARE_BIOME = 1 / 3, 3                  -- a node in 1 of 3 dives; the Flooded Deadmines first
 N.PAWS_MAX = 6
@@ -64,7 +65,7 @@ DD.KIT_PASSIVES = {
   { key = "wick", name = "Lantern Wicks", fam = "cloth", icon = "INV_Fabric_Linen_01",
     tip = "Tailoring: 15% more lantern oil, 25% with a Runecloth Wick at Cloth Scavenging 250, 30% for a Mooncloth Tailor." },
   { key = "hook", name = "Fishing Hook", prof = "fishing", icon = "INV_Fishingpole_02",
-    tip = "Fishing: in a dive, click the hook button, then water up to 3 cells from your cat to cast. Up to 3 casts a dive, 5 seconds apart, each a fish or some Glimmer for the Lockbox." },
+    tip = "Fishing: in a dive, click the hook button, then water up to 3 cells from your cat to cast. Up to 3 casts a dive, 5 seconds apart, each a fish or some Glimmer. Your account lands up to 3 fish a day, then casts bring Glimmer." },
   { key = "prospector", name = "Prospector's Eye", fam = "mining", icon = "Trade_Mining",
     tip = "Mining: 15% more ore and a better rare node chance, your real Pickaxe digs harder (up to 50%), each ore block brings home a quarter of a cycle of your own vein, and Ore Sense reaches further at Mining 150 and 300." },
 }
@@ -208,6 +209,11 @@ function TCF:DeepdelveToggleAuto(key)
   return st.kitAuto[key]
 end
 
+-- the fish the Fishing Hook may still land today, for the whole account (alts share it)
+function TCF:DeepdelveHookFishLeft()
+  return max(0, N.HOOK_FISH_DAY - self:PGUsed("dd", "hookFish", "day", "account"))
+end
+
 -- the kit a dive takes: the packed consumables with stock, and the passives
 function TCF:DeepdelvePackKit()
   local st = self:DeepdelveState()
@@ -216,7 +222,7 @@ function TCF:DeepdelvePackKit()
   if rope then kit.rope, kit.ropeMore = true, more and true or nil end
   local wick, pct = self:DeepdelvePassive("wick")
   if wick then kit.wick = pct end
-  if self:DeepdelvePassive("hook") then kit.hook = true end
+  if self:DeepdelvePassive("hook") then kit.hook, kit.hookFish = true, self:DeepdelveHookFishLeft() end
   for _, key in ipairs((self:DeepdelvePacked())) do
     local info = self:DeepdelveKitTool(key)
     if info and info.uses > 0 then
@@ -284,6 +290,12 @@ function TCF:DeepdelveNewTools()
 end
 
 ---------------------------------------------------------------- the loadout (upgrades, the Mining bonus, the kit)
+-- Ore Sense's extra cells for a Mining cat (Prospector's Eye) at Mining 150 and 300
+function TCF:DeepdelveSenseBonus()
+  if self:MainProf() ~= "mining" then return 0 end
+  local sk = skill(self, "mining")
+  return (sk >= N.SENSE_SKILL[2] and 2) or (sk >= N.SENSE_SKILL[1] and 1) or 0
+end
 -- what the kit does to the lantern: Lantern Wicks and Blackmouth Lantern Oil
 function DD.KitOilMult(kit)
   if type(kit) ~= "table" then return 1 end
@@ -300,8 +312,7 @@ table.insert(DD.LOADOUT_HOOKS, function(self, st, lo, kit)
     lo.oreMult = N.MINING_ORE
     local tl = self.ToolLevel and (tonumber(self:ToolLevel("mining")) or 0) or 0
     lo.power = lo.power * (1 + min(N.MINING_PICK_MAX, N.MINING_PICK * tl))
-    local sk = skill(self, "mining")
-    lo.senseBonus = (sk >= N.SENSE_SKILL[2] and 2) or (sk >= N.SENSE_SKILL[1] and 1) or 0
+    lo.senseBonus = self:DeepdelveSenseBonus()
   end
   -- a rare node: none once the day's 2 finds are in; sure once pity is due
   if self:PGRareLeft("dd") > 0 then
@@ -407,7 +418,7 @@ table.insert(DD.INIT_HOOKS, function(d)
   local lo, kit = d.lo, d.lo.kit
   d.bombs, d.fuses, d.lamps, d.blips = lo.bombs, {}, {}, {}
   d.senseT = 0.5
-  d.lunchT, d.hookN, d.hookAt = 0, 0, -99
+  d.lunchT, d.hookN, d.hookAt, d.fishN, d.hookGlim = 0, 0, -99, 0, 0
   d.kitLeft = { lamp = floor(num(kit.lamp, 0)), bandage = kit.bandage and floor(num(kit.bandage.n, 0)) or 0,
                 lunch = type(kit.lunch) == "table" and #kit.lunch or 0 }
   d.used, d.fish, d.finds = {}, {}, {}
@@ -526,13 +537,17 @@ function Dive:Cast(r, c)
   self.hookN, self.hookAt = self.hookN + 1, self.t
   local rng = PG.NewRNG(PG.Hash(self.seed, "hook", self.hookN))
   local b = DD.BiomeIndex(r)
-  if rng:Next() < 0.5 then
+  -- a fish while the account's day has some left, else Glimmer (an event's, so it stays out of the
+  -- haul's base and the drill rate)
+  if rng:Next() < 0.5 and self.fishN < floor(num(self.lo.kit.hookFish, 0)) then
     local fish = DD.HOOK_FISH[b] or "smallfish"
     self.fish[fish] = (self.fish[fish] or 0) + 1
+    self.fishN = self.fishN + 1
     self:Emit("hook", { r = r, c = c, fish = fish })
   else
     local g = N.HOOK_GLIM * DD.BiomeValue(b)
-    self.box.glim = self.box.glim + g
+    self.box.events = (self.box.events or 0) + g
+    self.hookGlim = (self.hookGlim or 0) + g
     self:Emit("hook", { r = r, c = c, glim = g })
   end
   return true
@@ -689,6 +704,7 @@ function Dive:Result()
   for k, n in pairs(self.fish or {}) do fish[k] = n end
   for k, n in pairs(self.used or {}) do used[k] = n end
   res.finds, res.fish, res.used = finds, fish, used
+  res.hookGlim = self.hookGlim or 0
   res.rareBiome = self.rarePlan and self.rarePlan.biome or nil
   res.uldT = self.uldT
   return res
