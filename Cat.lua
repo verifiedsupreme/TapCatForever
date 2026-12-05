@@ -149,10 +149,13 @@ end
 local PIXEL_FACE = { tap1 = "normal", tap2 = "normal", tap3 = "focus", tap4 = "focus", tap5 = "happy", tap6 = "focus",
                      tap7 = "focus", tap8 = "sparkle", tap9 = "sparkle", tap10 = "sparkle" }
 for i = 1, 10 do PIXEL_FACE["pet" .. i] = i < 6 and "happy" or "sparkle" end
--- (1.7.17) a face change is a quick cross-fade: the face you had stays drawn just under the new one and
--- fades out over FACE_FADE seconds, so a new face never shows a blank frame. A blink stays instant.
-local FACE_FADE = 0.12
-TCF.CAT_FACE_FADE = FACE_FADE
+-- (1.7.17) a face change is a quick fade: the face you had stays drawn faintly just under the new one
+-- and fades out over FACE_FADE seconds, so a new face never shows a blank frame. Every face file is kept
+-- loaded, so this is only a backstop: it starts faint and is short, so open eyes never show through
+-- closed ones for more than a moment. A blink stays instant.
+local FACE_FADE = 0.08
+local FACE_OLD_ALPHA = 0.5
+TCF.CAT_FACE_FADE, TCF.CAT_FACE_OLD_ALPHA = FACE_FADE, FACE_OLD_ALPHA
 function Cat:SetFace(kind)
   local was = self.faceKind
   if was == kind then return end
@@ -162,10 +165,11 @@ function Cat:SetFace(kind)
   local fade = was and not self.opts.static and kind ~= "blink" and was ~= "blink"
   local pixOld = self.faceFile
   if fade then
+    local old = self.tex.faceOld
     if pixOld and pixOld ~= ART .. file then
-      self.tex.faceOld:SetTexture(pixOld, nil, nil, "NEAREST"); self.tex.faceOld:SetAlpha(1); self.tex.faceOld:Show()
-    end
-    if self.vec then self:VecFaceKeep() end
+      old:SetTexture(pixOld, nil, nil, "NEAREST"); old:SetAlpha(FACE_OLD_ALPHA); old:Show()
+    else old:Hide() end      -- the same picture (tap1 to tap2): nothing to fade, and no older face back at full
+    if self.vec then self:VecFaceKeep(kind, FACE_OLD_ALPHA) end
     self.faceFade = 0
   end
   setTex(self.tex.face, file)
@@ -173,11 +177,12 @@ function Cat:SetFace(kind)
   if self.vec then self:VecFace(kind) end
 end
 
--- the cross-fade, every frame while it runs
+-- the fade, every frame while it runs (OnUpdate steps it before a face change, so the frame a change
+-- happens on always draws the old face; a long frame counts as a short one, so a hitch never skips it)
 function Cat:FaceFadeStep(elapsed)
   if not self.faceFade then return end
-  self.faceFade = self.faceFade + elapsed
-  local a = 1 - self.faceFade / FACE_FADE
+  self.faceFade = self.faceFade + math.min(elapsed or 0, 1 / 30)
+  local a = FACE_OLD_ALPHA * (1 - self.faceFade / FACE_FADE)
   if a <= 0 then self.faceFade = nil; a = 0 end
   if a <= 0 then self.tex.faceOld:Hide() else self.tex.faceOld:SetAlpha(a) end
   if self.vec then self:VecFaceFade(a) end
@@ -431,8 +436,8 @@ function Cat:OnUpdate(elapsed)
     self.blinkAt = now + 2.5 + random() * 4     -- the blink is over (or a long frame or a hidden cat skipped it: no one-frame blink)
   end
   if face == "normal" and now >= self.blinkAt then face = "blink" end
-  self:SetFace(face)
   self:FaceFadeStep(elapsed)
+  self:SetFace(face)
   -- effects
   local fx = self.fx
   if fx then

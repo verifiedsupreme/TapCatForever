@@ -425,20 +425,24 @@ end
 -- put it right. Its camera isn't set over and over any more (1.7.16 did it every second). Once a
 -- model has loaded and its camera is set, what the game reports about that camera is written down;
 -- every few seconds it's read again, and if anything has moved the companion is moved to a fresh model
--- frame, as a reload would: the walker keeps two, and the new one is set up unseen under the old
--- one, shown once its model has loaded, then the old one goes. Every 5 minutes it gets a fresh frame
--- anyway, while it isn't walking. /tcf compcam prints the numbers.
+-- frame, as a reload would: the walker keeps two, and the new one is set up unseen over the old
+-- one, shown once its model has loaded, then the old one fades out under it. Every 5 minutes it gets a
+-- fresh frame anyway, while it isn't walking. /tcf compcam prints the numbers.
 local DRIFT_EVERY = 3        -- seconds between camera checks
+local LOAD_SETTLE = 0.5      -- the camera is noted this long after the model loaded (the game may report the
+                             -- camera it just set only once it has drawn it)
 local DRIFT_SETTLE = 2       -- no word from the game that the model loaded: the camera is noted this long after
-local SWAP_WAIT = 1.5        -- a fresh frame is shown when its model has loaded, or after this long at most
-local SWAP_OVERLAP = 0.1     -- both drawn this long, so the change never blinks
+local SWAP_WAIT = 1.5        -- no word that a fresh frame's model loaded: shown after this long, if it has its model
+local SWAP_GIVEUP = 10       -- its model still not there: the change is called off, the old frame stays
+local SWAP_OVERLAP = 0.15    -- the old frame fades out under the fresh one over this long
+local DRIFT_HOLD = 20        -- a camera that moved while the companion walks waits (this long at most) for it to stop
 local FRESH_EVERY = 300      -- a fresh frame every 5 minutes, while it isn't walking
 local EARLY = 30             -- a reading that moves this soon after it was noted, twice, moves by itself: not watched
 local TOL_ABS, TOL_REL = 0.005, 0.01
 local CAM_READS = { "GetCameraPosition", "GetCameraTarget", "GetCameraDistance", "GetCamDistanceScale", "GetPortraitZoom",
   "GetModelScale", "GetPosition", "GetWidth", "GetHeight", "GetEffectiveScale" }
-TCF.COMPANION_FRESH = { every = DRIFT_EVERY, settle = DRIFT_SETTLE, wait = SWAP_WAIT, overlap = SWAP_OVERLAP,
-  fresh = FRESH_EVERY, early = EARLY, tolAbs = TOL_ABS, tolRel = TOL_REL, reads = CAM_READS }
+TCF.COMPANION_FRESH = { every = DRIFT_EVERY, loadSettle = LOAD_SETTLE, settle = DRIFT_SETTLE, wait = SWAP_WAIT,
+  giveUp = SWAP_GIVEUP, overlap = SWAP_OVERLAP, hold = DRIFT_HOLD, fresh = FRESH_EVERY, early = EARLY, tolAbs = TOL_ABS, tolRel = TOL_REL, reads = CAM_READS }
 
 -- what the game says about a model frame's camera, size and place: name -> number (each call guarded,
 -- a method this client doesn't have is skipped)
@@ -479,17 +483,18 @@ end
 
 local function setBase(snap)
   walker.base, walker.baseAge, walker.driftT, walker.baseWait = snap, 0, DRIFT_EVERY, nil
+  walker.driftHeld, walker.driftSeen = nil, nil
 end
 
 -- a model frame's camera has just been set after its model loaded (OnModelLoaded): the first time
--- after the addon set its model, that's where it should stay
+-- after the addon set its model, that's where it should stay. It's read a moment later, once drawn.
+-- (A load that comes late, after the camera was noted without it, notes it again.)
 local function camSet(m)
   if not m.wantBase or not walker then return end
   m.wantBase = nil
-  m.loadSnap = camReadings(m)
   local sw = walker.swap
   if sw and sw.m == m then sw.loaded = true
-  elseif walker.model == m then setBase(m.loadSnap) end
+  elseif walker.model == m then walker.base, walker.baseWait = nil, LOAD_SETTLE end
 end
 
 local function newModel()
@@ -503,7 +508,7 @@ end
 
 -- set a walker model frame's companion; its camera is noted once its model has loaded
 local function walkerSetModel(m, c, facing, id)
-  m.wantBase, m.loadSnap = true, nil
+  m.wantBase = true
   setModel(m, c, facing, id)
 end
 
@@ -511,7 +516,7 @@ end
 local function cancelSwap()
   local cur = walker.model
   for _, m in ipairs(walker.models) do
-    if m ~= cur and m:IsShown() then m:Hide(); m.comp = nil; pcall(m.ClearModel, m) end
+    if m ~= cur and m:IsShown() then m:Hide(); m.comp = nil; pcall(m.ClearModel, m); pcall(m.SetAlpha, m, 1) end
   end
   if cur then pcall(cur.SetAlpha, cur, 1) end
   walker.swap = nil
@@ -538,14 +543,14 @@ local function refreshModel(why, drifted)
   pcall(m.SetAlpha, m, 0)
   local lvl = w.GetFrameLevel and w:GetFrameLevel() or 1
   pcall(old.SetFrameLevel, old, lvl + 1); pcall(m.SetFrameLevel, m, lvl + 2)
-  w.swap = { m = m, old = old, t = 0 }
+  w.swap = { m = m, old = old, t = 0, oldBase = w.base, oldAge = w.baseAge }
   w.base, w.baseWait = nil, nil
   w.refreshes = (w.refreshes or 0) + 1
   if drifted then w.driftRefreshes = (w.driftRefreshes or 0) + 1 end
   w.lastWhy, w.freshT = why, 0
+  placeBody(w.lift)      -- in its spot before its model is asked for (a model in memory loads at once)
   walkerSetModel(m, w.comp, old.camFacing, w.anim or ANIM_STAND)
   m.check = nil          -- this companion's model loaded already: no missing-model check on the fresh frame
-  placeBody(w.lift)
   return true
 end
 TCF.CompanionRefreshModel = function(why) return walker and walker.mode == "classic" and refreshModel(why or "asked") end
@@ -556,20 +561,38 @@ local function keepFresh(e)
   local sw = w.swap
   if sw then
     sw.t = sw.t + e
+    local m = sw.m
     if not sw.shown then
-      if sw.loaded or sw.t >= SWAP_WAIT then
-        -- its model is in and its camera set: drawn over the old one, which goes a moment later
-        local m = sw.m
+      local ready = sw.loaded
+      if not ready and sw.t >= SWAP_WAIT then
+        -- no word from the game: shown if the frame has its model by now (one still loading, say just
+        -- after a loading screen, would be an empty frame: then the old one stays a while longer)
+        local file = true
+        if m.GetModelFileID then
+          local ok, id = pcall(m.GetModelFileID, m)
+          if ok then file = id end
+        end
+        ready = file ~= nil
+      end
+      if ready then
+        -- its model is in and its camera set: drawn over the old one, which fades out under it
         sw.shown, sw.t = true, 0
-        m.wantBase = nil
         pcall(m.SetAlpha, m, 1)
         w.model = m
-        setBase(m.loadSnap or camReadings(m))
+        w.base, w.baseWait = nil, sw.loaded and LOAD_SETTLE or DRIFT_SETTLE
+      elseif sw.t >= SWAP_GIVEUP then
+        -- its model never came: the change is called off and the old frame stays (tried again later)
+        cancelSwap()
+        w.base, w.baseWait, w.driftSeen, w.driftHeld = sw.oldBase, DRIFT_SETTLE, nil, nil
+        if sw.oldBase then w.baseAge, w.driftT = sw.oldAge or EARLY, DRIFT_EVERY end
       end
-    elseif sw.t >= SWAP_OVERLAP then
-      local old = sw.old
-      old:Hide(); old.comp = nil; pcall(old.ClearModel, old)
-      w.swap = nil
+    else
+      local old, a = sw.old, 1 - sw.t / SWAP_OVERLAP
+      if a > 0 then pcall(old.SetAlpha, old, a)
+      else
+        old:Hide(); old.comp = nil; pcall(old.ClearModel, old); pcall(old.SetAlpha, old, 1)
+        w.swap = nil
+      end
     end
     return
   end
@@ -577,9 +600,9 @@ local function keepFresh(e)
   if not m or not m:IsShown() then return end
   w.freshT = (w.freshT or 0) + e
   if not w.base then
-    -- no word that the model loaded (an older client): its camera is noted a moment after it was set
+    -- its camera is noted a moment after its model loaded (or, with no word that it did, a moment after it was set)
     w.baseWait = (w.baseWait or DRIFT_SETTLE) - e
-    if w.baseWait <= 0 then m.wantBase = nil; setBase(m.loadSnap or camReadings(m)) end
+    if w.baseWait <= 0 then setBase(camReadings(m)) end
     return
   end
   w.baseAge = w.baseAge + e
@@ -587,9 +610,13 @@ local function keepFresh(e)
   if w.driftT <= 0 then
     w.driftT = DRIFT_EVERY
     local moved = driftOf(w.base, camReadings(m))
-    if moved then
+    w.driftSeen = moved and (w.driftSeen or w.baseAge) or nil
+    if moved and w.walking and (w.driftHeld or 0) < DRIFT_HOLD then
+      -- it's walking: the change of frame (its walk starts its step again) waits for it to stop, a little while at most
+      w.driftHeld = (w.driftHeld or 0) + DRIFT_EVERY
+    elseif moved then
       w.early, w.noisy = w.early or {}, w.noisy or {}
-      if w.baseAge < EARLY then
+      if w.driftSeen < EARLY then
         for _, k in ipairs(moved) do
           w.early[k] = (w.early[k] or 0) + 1
           if w.early[k] >= 2 then w.noisy[k] = true end

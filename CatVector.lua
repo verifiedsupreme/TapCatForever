@@ -151,18 +151,21 @@ function Cat:VecFace(kind)
   else self:VecSet("iris", nil) end
 end
 
--- (1.7.17) the face (and coloured eyes) being shown now, copied just under it before the face changes;
--- Cat:FaceFadeStep fades the copy out
-function Cat:VecFaceKeep()
+-- (1.7.17) the face (and coloured eyes) being shown now, copied faintly just under it before the face
+-- changes to `kind`; Cat:FaceFadeStep fades the copy out. The old coloured eyes only when the new face
+-- has open eyes too: never bright eyes over closed ones (petting, happy).
+function Cat:VecFaceKeep(kind, alpha)
   if not self.vec then return end
   local vt, vk = self.vt, self.vkey
+  alpha = alpha or 1
   self:VecSet("face_old", vt.face:IsShown() and vk.face or nil)
-  vt.face_old:SetAlpha(1)
+  vt.face_old:SetAlpha(alpha)
   local iris = vt.iris:IsShown() and vk.iris
+  if iris and kind and not TCF.VEC["cat:iris_" .. kind] then iris = nil end
   if iris and self:VecSet("iris_old", iris) then
     local eyes = self.eyeColor
     if eyes then vt.iris_old:SetVertexColor(eyes[1], eyes[2], eyes[3]) end
-    vt.iris_old:SetAlpha(1)
+    vt.iris_old:SetAlpha(alpha)
   else self:VecSet("iris_old", nil) end
 end
 
