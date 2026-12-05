@@ -29,14 +29,14 @@ ATLAS = {
     1: [("dirt", 4), ("clay", 2), ("gravel", 2), ("roots", 2), ("grass", 2), ("o_copper", 2), ("g_malachite", 1)],
     2: [("sandstone", 4), ("clay", 2), ("gravel", 2), ("o_copper", 2), ("o_tin", 2), ("g_malachite", 1), ("g_tigerseye", 1)],
     3: [("stone", 4), ("o_tin", 2), ("o_silver", 2), ("o_copper", 2), ("g_shadowgem", 1), ("g_mossagate", 1), ("g_moonstone", 1),
-        ("loose_stone", 2), ("water_stone", 1), ("gas_stone", 1), ("hot_stone", 1)],
+        ("loose_stone", 2), ("water_stone", 1), ("gas_stone", 1), ("hot_stone", 1), ("r_blackdiamond", 1)],
     4: [("granite", 4), ("o_iron", 2), ("o_gold", 2), ("o_tin", 2), ("g_jade", 1), ("g_citrine", 1), ("g_moonstone", 1),
-        ("loose_granite", 2), ("water_granite", 1), ("gas_granite", 1), ("hot_granite", 1)],
+        ("loose_granite", 2), ("water_granite", 1), ("gas_granite", 1), ("hot_granite", 1), ("r_blackdiamond", 1)],
     5: [("slate", 4), ("o_mithril", 2), ("o_truesilver", 2), ("o_gold", 2), ("g_aquamarine", 1), ("g_citrine", 1),
-        ("loose_slate", 2), ("water_slate", 1), ("gas_slate", 1), ("hot_slate", 1)],
+        ("loose_slate", 2), ("water_slate", 1), ("gas_slate", 1), ("hot_slate", 1), ("r_blackdiamond", 1), ("r_starruby", 1)],
     6: [("basalt", 4), ("o_thorium", 2), ("o_truesilver", 2), ("o_arcane", 2), ("g_opal", 1), ("g_emerald", 1),
         ("g_sapphire", 1), ("g_diamond", 1), ("loose_basalt", 2), ("water_basalt", 1), ("gas_basalt", 1),
-        ("hot_basalt", 1), ("magma", 2), ("o_obsidian", 2)],
+        ("hot_basalt", 1), ("magma", 2), ("o_obsidian", 2), ("r_blackdiamond", 1), ("r_starruby", 1)],
 }
 # liquid.tga (512 x 128, 8 x 2 cells of 64 px): two frames each of water, the water's top, lava, the
 # lava's top, then gas; UD.LIQUID in UI_Deepdelve.lua names the first cell of each
@@ -93,6 +93,12 @@ GEM = {
     "g_emerald": ("#2fe070", "#b6ffd2"),
     "g_sapphire": ("#3c6cff", "#bccfff"),
     "g_diamond": ("#e6f2ff", "#ffffff"),
+}
+# rare nodes (M4): a find for the cat's Bag in a pocket with a gold rim, so it stands out in the light
+RARE = {
+    "r_blackdiamond": ("#3a3a4c", "#b8b8d8"),
+    "r_starruby": ("#ff3355", "#ffc2cc"),
+    "r_bloodmountain": ("#b0101c", "#ff8a8a"),
 }
 WOOD, WOOD2, WOOD3 = "#b97a45", "#d39558", "#8a5634"
 IRON, IRON2 = "#7d8592", "#a9b1bd"
@@ -260,6 +266,23 @@ def gem_tile(biome, key):
     return o
 
 
+def rare_tile(biome, key):
+    rng = random.Random("%s-%s" % (biome, key))
+    rock = BIOME_ROCK[biome]
+    o = block_base(rock, rng) + details(rock, rng)
+    fill, hi = RARE[key]
+    o += C(32, 34, 25, "#ffd24a", 0, .22) + C(32, 34, 20, "#000000", 0, .35)   # a warm rim round the pocket
+    o += R(10, 12, 44, 44, 20, "none", 3, .9, GOLD)
+    # one big cut stone
+    o += P("M 32 16 L 46 28 L 40 50 L 24 50 L 18 28 Z", fill, 2.4)
+    o += P("M 18 28 L 46 28 L 32 16 Z", hi, 0, .55)
+    o += P("M 24 50 L 32 28 L 40 50 Z", "#000000", 0, .18)
+    o += L("M 18 28 L 32 50 L 46 28", hi, 1.2, .5)
+    for x, y, sz in ((50, 14, 6), (12, 46, 4.5), (54, 50, 3.5)):
+        o += P(star(4, sz, sz / 4, x, y), "#fff6c0", 0, .95)
+    return o
+
+
 # hazard blocks (M3): the biome's rock, cracked (loose), dripping (a water pocket), with firedamp (gas)
 # or as a hot crust (a lava pocket). The tells are drawn in the tile; the game adds a coloured glint
 # and particles in the light.
@@ -311,6 +334,7 @@ def tiles(biome):
             if key in ROCK: cells.append(rock_tile(key, v))
             elif key in ORE: cells.append(ore_tile(biome, key, v))
             elif key in GEM: cells.append(gem_tile(biome, key))
+            elif key in RARE: cells.append(rare_tile(biome, key))
             else: cells.append(hazard_tile(biome, key, v))
     o = ""
     for i, svg in enumerate(cells):

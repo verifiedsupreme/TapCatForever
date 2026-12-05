@@ -1,6 +1,6 @@
 -- TapCatForever: Deepdelve's Hub, the mine entrance between dives (1.8.0), and the ways in.
---   the Hub: a tab row on the view's top strip (M2: Dive; Upgrades, Records and the rest come with
---     their milestones through UD.AddHubTab). The Dive tab shows the Fargodeep Mine entrance with
+--   the Hub: a tab row on the view's top strip (M2: Dive; M4: Upgrades and Records, in their own
+--     files; the rest come with their milestones through UD.AddHubTab). The Dive tab shows the Fargodeep Mine entrance with
 --     your cat in its candle helmet, how a dive works, where to start and the Dive button.
 --   ways in: a Deepdelve button on the Professions page header (every profession), an "Enter
 --     Fargodeep Mine" card in a Mining cat's Veins, and /tcf delve
@@ -24,9 +24,15 @@ local function setText(fs, t) if fs.cache ~= t then fs.cache = t; fs:SetText(t) 
 -- each tab lays its content out in one column (colW wide) that scrolls with the mouse wheel. A tab
 -- with no layout function is shrunk to the column's width instead.
 UD.HUB_TABS = UD.HUB_TABS or {}
+-- tab.order places it in the row (Dive 0, Upgrades 20, Records 90; the later tabs fit between)
 function UD.AddHubTab(tab)
   for _, t in ipairs(UD.HUB_TABS) do if t.key == tab.key then return end end
-  UD.HUB_TABS[#UD.HUB_TABS + 1] = tab
+  tab.order = tab.order or #UD.HUB_TABS * 10
+  local at = #UD.HUB_TABS + 1
+  for i, t in ipairs(UD.HUB_TABS) do
+    if (t.order or 0) > tab.order then at = i; break end
+  end
+  table.insert(UD.HUB_TABS, at, tab)
 end
 
 UD.HUB_W, UD.HUB_H = 870, 456
@@ -322,6 +328,8 @@ local function buildDive(v, page)
     end
   end)
   page.go = go
+  -- (M4, UI_DeepdelveKit.lua) the Dive Kit bar over the top of the picture
+  if UD.BuildKitBar then UD.BuildKitBar(v, page) end
 end
 
 local function refreshDive(v, page)
@@ -353,6 +361,7 @@ local function refreshDive(v, page)
   else setText(page.last, "") end
   local run = UD.Running()
   page.go:SetText(run and "Back to your dive" or "Dive")
+  if UD.RefreshKitBar then UD.RefreshKitBar(v, page) end
   -- the cat's looks (a hat gives way to the candle helmet), again whenever any worn piece or dye changes
   local ok, look = pcall(TCF.GetAppearance, TCF)
   if ok and type(look) == "table" then
@@ -423,7 +432,7 @@ local function renderDive(v, page, e)
   page.P:Update(e)
 end
 
-UD.AddHubTab({ key = "dive", name = "Dive", tip = "The Fargodeep Mine entrance: choose where to start and dive.",
+UD.AddHubTab({ key = "dive", name = "Dive", order = 0, tip = "The Fargodeep Mine entrance: choose where to start and dive.",
   build = buildDive, refresh = refreshDive, render = renderDive, layout = layoutDive })
 
 -- the Dive button: back to a paused dive, or a new one from the chosen start

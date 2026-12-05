@@ -41,14 +41,15 @@ UD.ATLAS = {
   [1] = { { "dirt", 4 }, { "clay", 2 }, { "gravel", 2 }, { "roots", 2 }, { "grass", 2 }, { "o_copper", 2 }, { "g_malachite", 1 } },
   [2] = { { "sandstone", 4 }, { "clay", 2 }, { "gravel", 2 }, { "o_copper", 2 }, { "o_tin", 2 }, { "g_malachite", 1 }, { "g_tigerseye", 1 } },
   [3] = { { "stone", 4 }, { "o_tin", 2 }, { "o_silver", 2 }, { "o_copper", 2 }, { "g_shadowgem", 1 }, { "g_mossagate", 1 }, { "g_moonstone", 1 },
-          { "loose_stone", 2 }, { "water_stone", 1 }, { "gas_stone", 1 }, { "hot_stone", 1 } },
+          { "loose_stone", 2 }, { "water_stone", 1 }, { "gas_stone", 1 }, { "hot_stone", 1 }, { "r_blackdiamond", 1 } },
   [4] = { { "granite", 4 }, { "o_iron", 2 }, { "o_gold", 2 }, { "o_tin", 2 }, { "g_jade", 1 }, { "g_citrine", 1 }, { "g_moonstone", 1 },
-          { "loose_granite", 2 }, { "water_granite", 1 }, { "gas_granite", 1 }, { "hot_granite", 1 } },
+          { "loose_granite", 2 }, { "water_granite", 1 }, { "gas_granite", 1 }, { "hot_granite", 1 }, { "r_blackdiamond", 1 } },
   [5] = { { "slate", 4 }, { "o_mithril", 2 }, { "o_truesilver", 2 }, { "o_gold", 2 }, { "g_aquamarine", 1 }, { "g_citrine", 1 },
-          { "loose_slate", 2 }, { "water_slate", 1 }, { "gas_slate", 1 }, { "hot_slate", 1 } },
+          { "loose_slate", 2 }, { "water_slate", 1 }, { "gas_slate", 1 }, { "hot_slate", 1 }, { "r_blackdiamond", 1 },
+          { "r_starruby", 1 } },
   [6] = { { "basalt", 4 }, { "o_thorium", 2 }, { "o_truesilver", 2 }, { "o_arcane", 2 }, { "g_opal", 1 }, { "g_emerald", 1 },
           { "g_sapphire", 1 }, { "g_diamond", 1 }, { "loose_basalt", 2 }, { "water_basalt", 1 }, { "gas_basalt", 1 },
-          { "hot_basalt", 1 }, { "magma", 2 }, { "o_obsidian", 2 } },
+          { "hot_basalt", 1 }, { "magma", 2 }, { "o_obsidian", 2 }, { "r_blackdiamond", 1 }, { "r_starruby", 1 } },
 }
 -- liquid.tga: 8 x 2 cells of 64 px (two frames each: water, the water's top, lava, the lava's top, then gas)
 UD.LIQUID = { water = 0, waterTop = 2, lava = 4, lavaTop = 6, gas = 8 }

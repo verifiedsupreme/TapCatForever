@@ -228,6 +228,16 @@ function DD.FillLoadout(lo)
     oreMult = max(0, num(lo.oreMult, 1)),
     brawl = max(0.1, num(lo.brawl, 1)),          -- creature damage a bonk (Brawler's Paws)
     ward = max(0, floor(num(lo.ward, 0))),       -- Fire Ward Charm level
+    -- (M4, DeepdelveKit.lua) Blasting Powder, Prospector's Instinct, the Gnomish Depth Gauge, the
+    -- packed Dive Kit (consumables and passives) and the rare node roll
+    bombs = max(0, floor(num(lo.bombs, 0))),
+    bombR = max(1, floor(num(lo.bombR, 1))),
+    sense = max(0, floor(num(lo.sense, 0))),
+    senseBonus = max(0, floor(num(lo.senseBonus, 0))),
+    gauge = max(0, floor(num(lo.gauge, 0))),
+    kit = type(lo.kit) == "table" and lo.kit or {},
+    rareChance = max(0, min(1, num(lo.rareChance, 0))),
+    rareSure = lo.rareSure and true or false,
   }
 end
 
@@ -613,6 +623,7 @@ function Dive:Break(r, c, id)
     self.box.glim = self.box.glim + (def.glim or 0)
     self.box.gems[def.key] = (self.box.gems[def.key] or 0) + 1
     self:Emit("gem", { r = r, c = c, block = id, glim = def.glim })
+    if def.find and self.FoundRare then self:FoundRare(def, r, c) end   -- (M4) a rare node
   elseif def.worm then
     self.drops = self.drops + 1
     self:Emit("worm", { r = r, c = c, glim = 1 })
@@ -682,6 +693,8 @@ function Dive:Hurt(why)
   self.invuln = N.INVULN
   self.hurtAt = self.t
   self:Emit("hurt", { why = why, paws = self.paws })
+  -- (M4, DeepdelveKit.lua) a Field Bandage set to "auto" fires before the knockout
+  if self.paws <= 0 and self.SaveFromKO then self:SaveFromKO() end
   if self.paws <= 0 then
     if self.lo.ninth and not self.ninthUsed then
       self.ninthUsed = true
@@ -1030,6 +1043,8 @@ local function defaults()
     kit = { "lunch", "bandage", "lamp" }, kitAuto = { bandage = true },
     cab = {}, relics = {}, geo = { perfect = 0, streak = 0, bestStreak = 0, best = {} },
     maps = {}, frags = 0, pirate = 0,
+    firsts = {},                                   -- [biomeIndex] = the realm day this cat first reached it (M4)
+    seen = {},                                     -- [Dive Kit tool] = true once its chat line was shown (M4)
     stats = { dives = 0, blocks = 0, ore = 0, kobolds = 0, ko = 0, secs = 0, geodes = { 0, 0, 0, 0 } },
   }
 end
@@ -1075,6 +1090,11 @@ local function repair(st)
   if st.sellOre ~= nil and type(st.sellOre) ~= "boolean" then st.sellOre = nil end
   trueSet(tbl(st, "cab"), function(k) return type(k) == "string" end)
   trueSet(tbl(st, "relics"), function(k) return type(k) == "string" end)
+  trueSet(tbl(st, "seen"), function(k) return type(k) == "string" end)
+  local firsts = tbl(st, "firsts")
+  for k, v in pairs(firsts) do
+    if type(k) ~= "number" or not DD.BIOMES[k] or not tonumber(v) or tonumber(v) < 0 then firsts[k] = nil else firsts[k] = floor(tonumber(v)) end
+  end
   local geo = tbl(st, "geo")
   geo.perfect, geo.streak, geo.bestStreak = int(geo.perfect), int(geo.streak), int(geo.bestStreak)
   local best = tbl(geo, "best")
@@ -1102,7 +1122,8 @@ local function merge(a, b)
   for _, k in ipairs({ "rec", "runRec", "heat", "ragClears", "pirate", "dives", "bestRate" }) do b[k] = max(a[k], b[k]) end
   for _, k in ipairs({ "glim", "runGlim", "lifeGlim", "frags" }) do b[k] = a[k] + b[k] end
   for k, v in pairs(a.up) do b.up[k] = max(b.up[k] or 0, v) end
-  for _, t in ipairs({ "lifts", "cab", "relics" }) do for k, v in pairs(a[t]) do if v then b[t][k] = true end end end
+  for _, t in ipairs({ "lifts", "cab", "relics", "seen" }) do for k, v in pairs(a[t]) do if v then b[t][k] = true end end end
+  for k, v in pairs(a.firsts) do b.firsts[k] = b.firsts[k] and min(b.firsts[k], v) or v end
   local sa, sb = a.strata, b.strata
   sb.n, sb.stones = max(sa.n, sb.n), max(sa.stones, sb.stones)
   for k, v in pairs(sa.perks) do sb.perks[k] = max(sb.perks[k] or 0, v) end
@@ -1168,7 +1189,7 @@ function TCF:DeepdelveUpgradeOpen(key)
 end
 function TCF:DeepdelveBuy(key)
   local cost = self:DeepdelveUpgradeCost(key)
-  if not cost or not self:DeepdelveUpgradeOpen(key) then return false end
+  if not cost or not self:DeepdelveUpgradeOpen(key) or DD.UPGRADE_BY_KEY[key].later then return false end
   local st = self:DeepdelveState()
   if st.glim < cost then return false end
   st.glim = st.glim - cost
@@ -1197,10 +1218,11 @@ end
 
 ---------------------------------------------------------------- a dive for the cat you play
 -- kit: what the cat packed for this dive (M4's Dive Kit); kit.rope = Rope Ladders from Skinning
+DD.LOADOUT_HOOKS = DD.LOADOUT_HOOKS or {}   -- fn(self, st, lo, kit) on the raw loadout, before it is filled
 function TCF:DeepdelveLoadout(start, kit)
   local st = self:DeepdelveState()
   local up, perks = st.up, st.strata.perks
-  return DD.FillLoadout({
+  local lo = {
     power = DD.Power(up.pick, 1),
     swing = DD.Swing(up.paws),
     oil = N.OIL + N.OIL_STEP * up.oil,
@@ -1217,9 +1239,12 @@ function TCF:DeepdelveLoadout(start, kit)
     mult = N.LUCK ^ up.luck * (1 + N.STONE * st.strata.stones),
     rec = st.rec, runRec = st.runRec,
     start = start or 1,
-  })
+  }
+  for _, fn in ipairs(DD.LOADOUT_HOOKS) do fn(self, st, lo, kit) end
+  return DD.FillLoadout(lo)
 end
 
+DD.START_HOOKS = DD.START_HOOKS or {}       -- fn(self, dive, st, class) when a cat's dive starts
 -- starts a dive (or gives back the one running). opts.start: a lift stop's biome; opts.seed (tests and
 -- /tcf ddseed); opts.kit: the packed Dive Kit (M4 spends it from the trade's stock before passing it)
 function TCF:DeepdelveStart(opts)
@@ -1231,13 +1256,18 @@ function TCF:DeepdelveStart(opts)
   local start = floor(num(opts.start, 1))
   if not self:DeepdelveCanStartAt(start) then start = 1 end
   st.dives = st.dives + 1
-  local d = DD.NewDive(opts.seed or PG.Hash(class, st.dives), self:DeepdelveLoadout(start, opts.kit))
+  -- (M4) the cat packs its Dive Kit from its own stock (DeepdelveKit.lua) unless one is given
+  local kit = opts.kit
+  if kit == nil and self.DeepdelvePackKit then kit = self:DeepdelvePackKit() end
+  local d = DD.NewDive(opts.seed or PG.Hash(class, st.dives), self:DeepdelveLoadout(start, kit))
   d.class = class
   d.onEnd = function(dive, res) TCF:DeepdelveBank(res, dive.class) end
+  for _, fn in ipairs(DD.START_HOOKS) do fn(self, d, st, class) end
   TCF.ddDive = d
   return d
 end
 
+DD.BANK_HOOKS = DD.BANK_HOOKS or {}         -- fn(self, st, res, report, recBefore) inside the cat's bank
 -- banks a finished dive's result into its cat, once. M1: Glimmer, records and stats.
 function TCF:DeepdelveBank(res, class)
   if type(res) ~= "table" or res.banked then return nil end
@@ -1262,6 +1292,9 @@ function TCF:DeepdelveBank(res, class)
     end
     local report = { result = res, glim = g, total = st.glim, rec = st.rec, newRecord = deep > before,
                      bestRate = st.bestRate, class = self.tradeClass or self.db.class }
+    -- (M4, DeepdelveRewards.lua) real ore, Trade Gold, rare finds, TapCoins and first reaches
+    for _, fn in ipairs(DD.BANK_HOOKS) do fn(self, st, res, report, before) end
+    report.total = st.glim
     TCF.ddReport = report
     return report
   end

@@ -183,6 +183,24 @@ gem({ key = "g_emerald",    name = "Huge Emerald",       H = 26, glim = 300, ico
 gem({ key = "g_sapphire",   name = "Blue Sapphire",      H = 26, glim = 300, icon = "INV_Misc_Gem_Sapphire_02", tint = { 0.25, 0.45, 1 } })
 gem({ key = "g_diamond",    name = "Azerothian Diamond", H = 26, glim = 450, icon = "INV_Misc_Gem_Diamond_01",  tint = { 0.9, 0.95, 1 } })
 
+-- rare nodes (M4): a gem pocket holding one of the Prospector's rare finds. At most one a dive, placed
+-- by DeepdelveKit.lua (never by the biome's gem list). find: the rare find (TCF.RARE_FINDS.mining) it
+-- banks as; from: the first biome it can lie in; w: its weight among those the depth allows (60/30/10,
+-- as the main game's rare finds). It counts as a gem: it goes into the Lockbox and is never lost.
+DD.RARE_NODES = {}
+local function rareNode(def)
+  def.kind = "gem"
+  block(def)
+  DD.RARE_NODES[#DD.RARE_NODES + 1] = def
+  return def
+end
+rareNode({ key = "r_blackdiamond",  name = "Black Diamond node",         H = 6,  glim = 60,   find = "blackdiamond",  from = 3, w = 60,
+           icon = "INV_Misc_Gem_06",            tint = { 0.35, 0.35, 0.45 } })
+rareNode({ key = "r_starruby",      name = "Star Ruby node",             H = 16, glim = 250,  find = "starruby",      from = 5, w = 30,
+           icon = "INV_Misc_Gem_Ruby_02",       tint = { 1, 0.25, 0.35 } })
+rareNode({ key = "r_bloodmountain", name = "Blood of the Mountain node", H = 50, glim = 1200, find = "bloodmountain", from = 7, w = 10,
+           icon = "INV_Misc_Gem_Bloodstone_01", tint = { 0.75, 0.08, 0.12 } })
+
 ---------------------------------------------------------------- biomes
 -- rock: weighted rock list. v: the biome's ore Glimmer value (record bonus, geodes, caches).
 -- ores: { block key, share of cells }. gems: weighted gem list, gemRate: share of cells.
@@ -316,7 +334,8 @@ end
 
 ---------------------------------------------------------------- upgrades (design 5.2)
 -- cost of the next level = base x growth ^ L, two significant figures. gate: the biome this run's
--- record must have reached ("geode": the cat's first geode). tiers: the name at a level.
+-- record must have reached ("geode": the cat's first geode). tiers: the name at a level. later: the
+-- milestone that brings it (hidden from the Upgrades tab and not for sale until then).
 -- Upgrade 13, the Mine Lift, is the lift list below (one buy a stop).
 DD.UPGRADES = {
   { key = "pick",   name = "Pickaxe",               base = 12,   growth = 1.62, max = 60,
@@ -337,10 +356,10 @@ DD.UPGRADES = {
   { key = "luck",   name = "Lucky Paw",             base = 150,  growth = 2.3,  max = 20, gate = 4 },
   { key = "ear",    name = "Geologist's Ear",       base = 250,  growth = 2.6,  max = 6,  gate = "geode" },
   { key = "brawl",  name = "Brawler's Paws",        base = 80,   growth = 2,    max = 6,  gate = 2 },
-  { key = "ward",   name = "Fire Ward Charm",       base = 5000, growth = 4,    max = 5,  gate = 7 },
+  { key = "ward",   name = "Fire Ward Charm",       base = 5000, growth = 4,    max = 5,  gate = 7, later = "M7" },
   { key = "gauge",  name = "Gnomish Depth Gauge",   base = 1000, growth = 3,    max = 3,  gate = 4 },
-  { key = "drill",  name = "Venture Co. Drill Rig", base = 400,  growth = 2.1,  max = 12, gate = 4 },
-  { key = "track",  name = "Mine Cart Track",       base = 20000, growth = 8,   max = 3,  gate = 5 },
+  { key = "drill",  name = "Venture Co. Drill Rig", base = 400,  growth = 2.1,  max = 12, gate = 4, later = "M7" },
+  { key = "track",  name = "Mine Cart Track",       base = 20000, growth = 8,   max = 3,  gate = 5, later = "M7" },
 }
 DD.UPGRADE_BY_KEY = {}
 for _, u in ipairs(DD.UPGRADES) do DD.UPGRADE_BY_KEY[u.key] = u end

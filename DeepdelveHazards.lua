@@ -488,6 +488,7 @@ function Dive:Blast(r, c, radius, why)
             self.box.glim = self.box.glim + (def.glim or 0)
             self.box.gems[def.key] = (self.box.gems[def.key] or 0) + 1
             self:Emit("gem", { r = rr, c = cc, block = id, glim = def.glim })
+            if def.find and self.FoundRare then self:FoundRare(def, rr, cc) end   -- (M4) a rare node
           elseif def.worm then
             self.drops = self.drops + 1
           end
