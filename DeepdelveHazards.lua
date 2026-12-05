@@ -245,8 +245,9 @@ function Dive:Spill(kind, r, c, n)
   self:Pour(p)
   -- a Lava Spawn climbs out of new lava where the biome has them
   if kind == "lava" and self.SpawnMob then
-    local mobKey = DD.BiomeAt(r).lavaMob
-    if mobKey and rng:Chance(0.5) then self:SpawnMob(mobKey, r, c, { arrive = true, inLava = true }) end
+    local bio = DD.BiomeAt(r)
+    local mobKey = bio.lavaMob
+    if mobKey and rng:Chance(bio.lavaMobChance or 0.5) then self:SpawnMob(mobKey, r, c, { arrive = true, inLava = true }) end
   end
   return p
 end

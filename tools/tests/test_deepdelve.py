@@ -249,8 +249,13 @@ def _generation(seed, load_addon):
     end
     for col = 0, 15 do ck(BLOCKS[d:Cell(0, col)].kind ~= "ore", "no ore on the grass line") end
   end
-  -- the deeper bands exist with their rock until their milestone (M7)
-  ck(a:Cell(270, 6) == 0 or BLOCKS[a:Cell(270, 6)].key == "blackrock", "Blackrock Depths rock")
+  -- (M7) the deep halls have their own rock
+  local deepRock = { [270] = "blackrock", [320] = "magma", [370] = "corerock" }
+  for row, key in pairs(deepRock) do
+    local n = 0
+    for col = 1, 15 do local def = BLOCKS[a:Cell(row, col)]; if def.key == key or def.base == key then n = n + 1 end end
+    ck(n >= 6, key .. " in its band: " .. n)
+  end
   -- a Mining cat's richer seams (oreMult) give more ore from the same seed
   local function ores(d) local n = 0 for r = 12, 94 do for col = 1, 15 do if BLOCKS[d:Cell(r, col)].kind == "ore" then n = n + 1 end end end return n end
   ck(ores(DD.NewDive(base, { oreMult = 1.15 })) > ores(DD.NewDive(base, {})), "ore density multiplier")
@@ -799,7 +804,7 @@ def _save(seed, load_addon):
   for _, bt in ipairs(DD.BOOSTS) do if bt[1] ~= "dd_fresh" then ck(T:TestBoost(bt[1]), "boost " .. bt[1]) end end
   st = T:DeepdelveState()
   ck(st.glim >= 1e6 and st.up.pick == 60 and st.lifts[DD.LIFT_OPEN] and st.runRec >= DD.BIOMES[DD.LIFT_OPEN].top, "Glimmer, max upgrades, lifts")
-  ck(DD.LIFT_OPEN == 6 and not st.lifts[7] and not T:DeepdelveCanStartAt(7), "no lift stops below the Cauldron until their biomes open")
+  ck(DD.LIFT_OPEN == 9 and DD.LAST_OPEN == 9 and st.lifts[9] and T:DeepdelveCanStartAt(9) and not T:DeepdelveCanStartAt(10), "lift stops down to the Molten Core, none in Ragnaros's chamber (M8)")
   ck(T.ddDive:Biome() == r0 + 1 and T.ddDive.ladders >= 10, "the dive boosts")
   T:TestBoost("dd_fresh")
   st = T:DeepdelveState()

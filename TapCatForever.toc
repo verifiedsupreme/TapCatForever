@@ -117,6 +117,9 @@ DeepdelveKit.lua
 DeepdelveRewards.lua
 DeepdelveGeode.lua
 DeepdelveMaps.lua
+DeepdelveDeep.lua
+DeepdelveDrills.lua
+DeepdelveStrata.lua
 UI_DeathRoll.lua
 UI_RPS.lua
 Welcome.lua

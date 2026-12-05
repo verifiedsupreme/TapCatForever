@@ -255,10 +255,13 @@ end
 function AI.thrower(d, m, step)
   local cat = d.cat
   local def = m.def
-  if m.state == "windup" then
+  -- (M7) an Anvilrage Guardsman throws def.burst hammers in a row, 0.4 s apart, after one wind up
+  if m.state == "windup" or m.state == "again" then
     m.t = m.t + step
-    if m.t >= def.windup then
-      m.state, m.t, m.cd = "idle", 0, def.cool
+    if m.t >= (m.state == "again" and 0.4 or def.windup) then
+      m.shots = (m.shots or 0) + 1
+      if def.burst and m.shots < def.burst then m.state, m.t = "again", 0
+      else m.state, m.t, m.cd = "idle", 0, def.cool end
       local h = { x = m.c, r = m.r, dir = m.face, from = m }
       d.hammers[#d.hammers + 1] = h
       d:Emit("throw", { mob = m, r = m.r, c = m.c, dir = m.face })
@@ -272,7 +275,7 @@ function AI.thrower(d, m, step)
       if not d:Open(m.r, c) then clear = false; break end
     end
     if clear then
-      m.state, m.t, m.face = "windup", 0, sign(dc)
+      m.state, m.t, m.face, m.shots = "windup", 0, sign(dc), 0
       d:Emit("windup", { mob = m, r = m.r, c = m.c })
       return
     end
@@ -289,6 +292,10 @@ function AI.chaser(d, m)
   end
   toward(d, m, cat.r, cat.c, m.def.step, true)
 end
+
+-- (M7, DeepdelveDeep.lua) the deep halls' creatures add their own kinds and use the same moves
+DD.MOB_AI = AI
+DD.MobMove, DD.MobFree, DD.MobStanding, DD.MobToward = move, free, standing, toward
 
 ---------------------------------------------------------------- knocked out
 function Dive:KnockOut(m, why)
@@ -326,7 +333,7 @@ function Dive:KnockOut(m, why)
     -- a rare find for the cat's Bag: only while the day still has finds left (lo.geoRare), its tier
     -- rolled for the depth it fell at, and capped again at banking like every other find
     if def.rare and self.lo.geoRare and self.rng:Chance(def.rare) then
-      ev.find = DD.RollFind(self.rng, DD.BiomeIndex(r))
+      ev.find = def.find or DD.RollFind(self.rng, DD.BiomeIndex(r))
       if ev.find then
         self.finds = self.finds or {}
         self.finds[#self.finds + 1] = ev.find
@@ -463,9 +470,11 @@ end
 function DD.ArrivalWeights(d, b)
   local list, total = {}, 0
   for _, e in ipairs(b.mobs or {}) do
-    local w = e[2] * ((e[1] == "bat") and d:LightRadius() / 2 or 1)
-    list[#list + 1] = { e[1], w }
-    total = total + w
+    if not (DD.MOBS[e[1]] or {}).noArrive then
+      local w = e[2] * ((e[1] == "bat") and d:LightRadius() / 2 or 1)
+      list[#list + 1] = { e[1], w }
+      total = total + w
+    end
   end
   return list, total
 end
@@ -478,6 +487,7 @@ local function arrive(d)
   local rng = d.rng
   if not rng:Chance(N.ARRIVE_CHANCE) then return end
   local list, total = DD.ArrivalWeights(d, b)
+  if #list == 0 then return end
   local x, key = rng:Next() * total, list[1][1]
   for _, e in ipairs(list) do x = x - e[2]; if x < 0 then key = e[1]; break end end
   local def = DD.MOBS[key]

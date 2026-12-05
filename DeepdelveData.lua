@@ -4,8 +4,8 @@
 -- The world is 16 columns wide (column 0 is the lift shaft) and 405 rows deep. One row is one
 -- yard. Row 0 is the Elwynn grass line; Ragnaros's chamber fills rows 395 to 404.
 -- M1 filled the upper mines (biomes 1 to 4) with ore and gems; M3 added hazards, creatures, Uldaman
--- and the Cauldron. The deeper bands exist with their rock, lift stops and cart stations so the
--- world is whole; their ores, gems, creatures and hazards come with M7.
+-- and the Cauldron; M7 the deep halls (Blackrock Depths, the Magma Halls and the Molten Core).
+-- Ragnaros's chamber exists with its rock and floor so the world is whole; it comes with M8.
 local ADDON, TCF = ...
 
 local DD = TCF.DD or {}
@@ -274,22 +274,34 @@ DD.BIOMES = {
     rescue = "The Thorium Brotherhood",
     lore = "Slag, soot and Dark Iron slave pits around the great pit of Searing Gorge.",
     color = { 0.3, 0.26, 0.24 } },
-  -- below: rock and structure only until their milestone fills them (later: held back, see DD.BiomeOpen)
-  { key = "brd", name = "Blackrock Depths", place = "Shadowforge City", top = 245, bottom = 299, v = 150, later = "M7",
-    rock = { { "blackrock", 100 } }, floor = "blackrock", ores = {}, gems = {}, gemRate = 0, pockets = { 1, 2 },
+  -- (M7) the deep halls: lava, heat and the Dark Iron and fire creatures. A biome's lavaMob climbs out
+  -- of new lava there (half the pockets); the Magma Halls hold no other creatures, only their fire.
+  { key = "brd", name = "Blackrock Depths", place = "Shadowforge City", top = 245, bottom = 299, v = 150,
+    rock = { { "blackrock", 92 }, { "loose_blackrock", 8 } }, floor = "blackrock",
+    ores = { { "o_darkiron", 0.08 }, { "o_thorium", 0.03 } },
+    gems = { { "g_diamond", 1 }, { "g_emerald", 1 }, { "g_sapphire", 1 } }, gemRate = 0.004, pockets = { 1, 2 },
+    hazards = { { "hot_blackrock", 0.006 }, { "gas_blackrock", 0.004 } },
+    mobs = { { "anvilrage", 2 }, { "demolitionist", 1 } }, mobChunk = 0.5, lavaMob = "fireguard",
     rescue = "The Thorium Brotherhood",
     lore = "The Dark Iron capital, ruled by Emperor Dagran Thaurissan under Blackrock Mountain.",
     color = { 0.3, 0.12, 0.1 } },
-  { key = "magma", name = "The Magma Halls", place = "Blackrock Mountain", top = 300, bottom = 344, v = 340, later = "M7",
-    rock = { { "magma", 100 } }, floor = "magma", ores = {}, gems = {}, gemRate = 0, pockets = { 1, 2 },
+  { key = "magma", name = "The Magma Halls", place = "Blackrock Mountain", top = 300, bottom = 344, v = 340,
+    rock = { { "magma", 95 }, { "loose_magma", 5 } }, floor = "magma",
+    ores = { { "o_obsidian", 0.06 }, { "o_darkiron", 0.03 } }, gems = {}, gemRate = 0, pockets = { 1, 2 },
+    hazards = { { "hot_magma", 0.012 }, { "water_magma", 0.002 } },
+    lavaMob = "lavaelem", lavaMobChance = 0.6, heat = true,
     rescue = "The Thorium Brotherhood",
     lore = "The burning way down to the Molten Core, past Lothos Riftwaker.",
     color = { 0.85, 0.4, 0.12 } },
-  { key = "mc", name = "The Molten Core", place = "Blackrock Mountain", top = 345, bottom = 394, v = 760, later = "M7",
-    rock = { { "corerock", 100 } }, floor = "corerock", ores = {}, gems = {}, gemRate = 0, pockets = { 1, 2 },
+  { key = "mc", name = "The Molten Core", place = "Blackrock Mountain", top = 345, bottom = 394, v = 760,
+    rock = { { "corerock", 92 }, { "loose_corerock", 8 } }, floor = "corerock",
+    ores = { { "o_elementium", 0.05 }, { "o_sulfuron", 0.01 }, { "o_obsidian", 0.02 } }, gems = {}, gemRate = 0, pockets = { 1, 2 },
+    hazards = { { "hot_corerock", 0.008 }, { "water_corerock", 0.002 } },
+    mobs = { { "surger", 2 }, { "firesworn", 2 }, { "giant", 1 } }, mobChunk = 0.55, heat = true,
     rescue = "The Thorium Brotherhood",
     lore = "Ragnaros's realm, where Majordomo Executus keeps watch over the Firelord's servants.",
     color = { 0.7, 0.15, 0.08 } },
+  -- below: rock and structure only until its milestone fills it (later: held back, see DD.BiomeOpen)
   { key = "chamber", name = "Ragnaros's Chamber", place = "the Molten Core", top = 395, bottom = 404, v = 1700, chamber = true, later = "M8",
     rock = { { "corerock", 100 } }, floor = "sulfuron", ores = {}, gems = {}, gemRate = 0, pockets = { 0, 0 },
     rescue = "The Thorium Brotherhood",
@@ -455,6 +467,16 @@ for i, rl in ipairs(DD.RELICS) do
                      tint = { 1, 0.85, 0.4 }, relic = rl.key, biome = rl.biome, glint = "relic" }).id
 end
 
+-- (M7) the set pieces of the deep halls: a Rune of the Firelord (the Molten Core, 2 a dive) burns for 20 s
+-- once your light finds it, and erupts as lava unless water or the Aqual Quintessence douses it first
+-- (digging it lets the lava out too); a Grim Guzzler keg (Blackrock Depths, 3 dives in 10 lay one) is
+-- tapped with one swing for 20 s of faster swings
+block({ key = "rune", name = "Rune of the Firelord", kind = "rune", H = 165, hazard = "lava", glint = "rune",
+        tint = { 1, 0.55, 0.15 }, biome = 9,
+        tell = "Douse it with water or the Aqual Quintessence in 20 s, or it erupts" })
+block({ key = "keg", name = "Grim Guzzler keg", kind = "keg", H = 1, glint = "relic", tint = { 0.72, 0.45, 0.22 }, biome = 7,
+        tell = "Dark Iron Ale. One swing taps it: 30% faster swings for 20 s" })
+
 -- what the Cabinet gives: a cosmetic for each full row of 6 crystals, and every 4 relics (design 6.4);
 -- the title for all 18 crystals. id: the cosmetic's item (granted once the item is in the game)
 DD.CABINET_ROWS = {
@@ -498,10 +520,37 @@ DD.MOBS = {
   lavaspawn = { key = "lavaspawn", kind = "chaser", hits = 6, step = 0.5, glim = 30, fire = true, knock = true,
     name = "Lava Spawn", frame = 10, fizzle = 15, rare = 0.03,
     tip = "Chases your cat out of lava. Water stops it. Fizzles in 15 s, may drop a rare find." },
+  -- (M7, DeepdelveDeep.lua) the deep halls. burst: hammers thrown in a row; relic: { relic, chance } a
+  -- knocked-out one leaves that relic when the cat hasn't found it; find: the rare find it leaves
+  -- (instead of one rolled for the depth); trail: seconds its fire trail burns; explode: the radius it
+  -- blows up with when it goes down; tough: falling rock and blasts only hurt it; noArrive: never one
+  -- of the later arrivals (it is made with the mine)
+  anvilrage = { key = "anvilrage", kind = "thrower", hits = 6, step = 0.6, glim = 40, ore = { "o_darkiron", 3, 1 },
+    name = "Anvilrage Guardsman", frame = 16, windup = 0.8, range = 5, cool = 3, burst = 2, relic = { "key", 0.02 },
+    tip = "Throws two hammers along its row after a wind up. May carry a Shadowforge Key." },
+  demolitionist = { key = "demolitionist", kind = "sapper", hits = 3, step = 0.5, glim = 0, bomb = 1,
+    name = "Dark Iron Demolitionist", frame = 18, fuse = 3, radius = 2, cool = 9, range = 6,
+    tip = "Plants a 3 s charge by your cat. Drops Dense Blasting Powder." },
+  fireguard = { key = "fireguard", kind = "chaser", hits = 6, step = 0.5, glim = 30, fire = true, knock = true,
+    name = "Fireguard", frame = 20, fizzle = 15, rare = 0.03, find = "bloodmountain",
+    tip = "Chases your cat out of lava. Water stops it. Fizzles in 15 s, 3% Blood of the Mountain." },
+  lavaelem = { key = "lavaelem", kind = "chaser", hits = 8, step = 0.55, glim = 60, fire = true, knock = true,
+    name = "Lava Elemental", frame = 22, fizzle = 15, trail = 3,
+    tip = "Chases your cat and leaves burning rock behind it for 3 s. Water stops it." },
+  surger = { key = "surger", kind = "charger", hits = 8, step = 0.6, glim = 120, fire = true,
+    name = "Lava Surger", frame = 24, glow = 1, range = 8, cool = 3, dash = 0.12, relic = { "fiery", 0.03 },
+    tip = "Glows for 1 s, then charges along its row to the first rock. Step out of its row." },
+  firesworn = { key = "firesworn", kind = "chaser", hits = 5, step = 0.8, glim = 100, fire = true, explode = 1,
+    name = "Firesworn", frame = 26, boom = 0.5,
+    tip = "A slow chaser that explodes when it goes down. Bonk it from 2 cells away." },
+  giant = { key = "giant", kind = "giant", hits = 20, glim = 0, tough = true, noArrive = true, rubble = { "o_elementium", 2, 4 },
+    name = "Molten Giant", frame = 28, wake = 1, sleep = 3, stomp = 3,
+    tip = "Asleep. Each bonk wakes it, and its stomp drops loose rock within 3 columns." },
 }
--- creatures.tga: 8 x 2 cells of 64 px (each creature two frames, then the hammer, the candle, the
--- knockout stars and the Geomancer's spell swirl)
-DD.MOB_ART = { hammer = 12, candle = 13, stars = 14, swirl = 15 }
+-- creatures.tga: 8 x 4 cells of 64 px (each creature two frames, then the hammer, the candle, the
+-- knockout stars and the Geomancer's spell swirl; from cell 16 the creatures of the deep halls, then
+-- the Demolitionist's charge and the Lava Elemental's fire)
+DD.MOB_ART = { hammer = 12, candle = 13, stars = 14, swirl = 15, charge = 30, flame = 31 }
 function DD.MobName(key, biome)
   local m = DD.MOBS[key]
   if not m then return "" end
@@ -532,10 +581,10 @@ DD.UPGRADES = {
   { key = "luck",   name = "Lucky Paw",             base = 150,  growth = 2.3,  max = 20, gate = 4 },
   { key = "ear",    name = "Geologist's Ear",       base = 250,  growth = 2.6,  max = 6,  gate = "geode" },
   { key = "brawl",  name = "Brawler's Paws",        base = 80,   growth = 2,    max = 6,  gate = 2 },
-  { key = "ward",   name = "Fire Ward Charm",       base = 5000, growth = 4,    max = 5,  gate = 7, later = "M7" },
+  { key = "ward",   name = "Fire Ward Charm",       base = 5000, growth = 4,    max = 5,  gate = 7 },
   { key = "gauge",  name = "Gnomish Depth Gauge",   base = 1000, growth = 3,    max = 3,  gate = 4 },
-  { key = "drill",  name = "Venture Co. Drill Rig", base = 400,  growth = 2.1,  max = 12, gate = 4, later = "M7" },
-  { key = "track",  name = "Mine Cart Track",       base = 20000, growth = 8,   max = 3,  gate = 5, later = "M7" },
+  { key = "drill",  name = "Venture Co. Drill Rig", base = 400,  growth = 2.1,  max = 12, gate = 4 },
+  { key = "track",  name = "Mine Cart Track",       base = 20000, growth = 8,   max = 3,  gate = 5 },
 }
 DD.UPGRADE_BY_KEY = {}
 for _, u in ipairs(DD.UPGRADES) do DD.UPGRADE_BY_KEY[u.key] = u end
