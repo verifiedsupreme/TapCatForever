@@ -14,11 +14,12 @@
 --     day per account, one cap shared by every mini-game); an S gives a Spool of Gold Thread (+15%
 --     Masterwork on the next Tailoring gear craft, hold 3, or 5 with the Gilded Bobbin); an A or S rolls
 --     the cloth family's rare find at 10 times the normal chance (2 a day per cat, sure after 12 S
---     seams without one, 10 at 50 Thimbles; A grades roll but never count toward that); Tailoring
---     skill-up rolls (1 to 3 by grade, at most PS.SKILL_DAY points a day, at each tier's teach level).
+--     seams without one, 10 at 50 Thimbles; A grades roll but never count toward that).
 --   * Every round sewn by hand (Fresh or practice): Stitches (the layer's currency), pattern stars and
---     records, and a Finishing Seam on an A or S at your best cloth tier once you own a Bolt Rack (hold 2,
---     earn 2 a day). A Monogram pays 5 times a round of your best cloth tier.
+--     records, Tailoring skill-up rolls (1 to 3 by grade at the tier's teach level, at most PS.SKILL_DAY
+--     points a realm day per cat, so endless practice rounds never replace crafting), and a Finishing
+--     Seam on an A or S at your best cloth tier once you own a Bolt Rack (hold 2, earn 2 a day). A
+--     Monogram pays 5 times a round of your best cloth tier (Stitches only).
 --   * Bolts: Stitches plus a Finishing Seam make a Bolt; the Silken Thread buys 2 a day for (300 + 100 x
 --     Bolt Rack) seconds of cloth income. Kittens never make Finishing Seams, so Bolt gold needs play.
 --   * Apprentice Kittens sew Stitches at 0.4 x M x the best cloth tier's multiplier each a second, never
@@ -65,14 +66,16 @@ PS.RARE_MULT = 10
 PS.SEAM_HOLD, PS.SEAM_DAY = 2, 2
 PS.RACK_HOLD = 2
 PS.MONO_EVERY, PS.MONO_MULT, PS.FRESH_MULT = 5, 5, 3
+PS.STREAK_STEP, PS.PAW_CAP = 0.01, 0.25     -- Seam Streak: +1% a green stitch in a row, +25% cap a level
+PS.WALL_CHAIN = 7                          -- the Seven-Glint Chain (Runecloth seams have 7 glints)
 PS.KITTEN_RATE, PS.KITTEN_CEIL = 0.4, 8      -- Stitches a second each; at most 8 x refRound an hour
 PS.SEASON_DIV, PS.SEASON_MIN = 1e6, 3
 TCF.MASTERWORK_CAP = TCF.MASTERWORK_CAP or 0.50
 -- the rare find a pattern's cloth tier can give (the cloth spot that first gives it, Workshop.lua)
 PS.RARE_SPOT = { 2, 2, 3, 4, 5, 7 }
 -- the Tailoring difficulty a pattern teaches at (TCF.SetTeachLevels on the tiers in skill order:
--- at least the tier's own skill, at most 30 below the next tier's), and the skill points Fresh
--- rounds can teach a day per cat (practice rounds teach none: crafting is the way to level)
+-- at least the tier's own skill, at most 30 below the next tier's), and the skill points Fresh and
+-- practice rounds can teach a day per cat (practice is endless, so the cap keeps crafting the way to level)
 PS.SKILL_DAY = 5
 PS.TEACH = {}
 do
@@ -106,7 +109,7 @@ PS.UPGRADES = {
   { key = "lens", name = "Glint Lens", icon = "INV_Misc_Spyglass_02", tier = 1, max = 10, base = 400, growth = 2.6,
     text = "Each level: +5 Stitches a glint. Level 3 starts Glint Chains: glints back to back pay x1.5, x2, then x3." },
   { key = "paw", name = "Steady Paw", icon = "Ability_Druid_CatForm", tier = 1, max = 8, base = 1500, growth = 2.4,
-    text = "Starts the Seam Streak: +2% Stitches for every 10 green stitches in a row. Each level raises its cap by 25% (x3 at level 8)." },
+    text = "Starts the Seam Streak: +1% Stitches for every green stitch in a row (a pin or a red stitch breaks it). Each level raises its cap by 25%, up to x3 at level 8 on the longest patterns." },
   { key = "ledger", name = "Tailor's Ledger", icon = "INV_Misc_Book_09", tier = 1, max = 1, base = 20000, growth = 1,
     text = "+1% Stitches for every star in your Pattern Book (54 stars, +54%)." },
   { key = "kitten", name = "Apprentice Kittens", icon = "INV_Box_PetCarrier_01", tier = 2, max = 60, base = 1000, growth = 1.22,
@@ -139,8 +142,8 @@ PS.THIMBLE_KEEPS = {
 
 -- the Workroom wall: small goals that only hang a decoration
 PS.WALL = {
-  { key = "glint10",  name = "Ten-Glint Chain", icon = "Spell_Holy_MagicalSentry", short = "10 glints in a row",
-    text = "Sew through 10 glints in a row (a chain on a long pattern needs the Glint Lens)." },
+  { key = "glint7",   name = "Seven-Glint Chain", icon = "Spell_Holy_MagicalSentry", short = "7 glints in a row",
+    text = "Sew through 7 glints in a row. Only Runecloth and specialization patterns have that many." },
   { key = "perfect",  name = "Perfect Seam",    icon = "INV_Fabric_Silk_02",       short = "An S with only green stitches",
     text = "Get an S without a single gold or red stitch." },
   { key = "mono10",   name = "Monogram Master", icon = "INV_Misc_Ribbon_01",       short = "10 Monograms in one Season",
@@ -174,7 +177,9 @@ local function repair(st)
   for k, v in pairs(st.stars) do st.stars[k] = min(3, floor(v)) end
   cleanMap(st.best, PS.PATTERN_BY_KEY)
   for k, v in pairs(st.best) do st.best[k] = min(1, v) end
-  for k, v in pairs(st.wall) do if not v then st.wall[k] = nil end end
+  local wallKeys = {}
+  for _, w in ipairs(PS.WALL) do wallKeys[w.key] = true end
+  for k, v in pairs(st.wall) do if not v or not wallKeys[k] then st.wall[k] = nil else st.wall[k] = true end end
   local selP = PS.PATTERN_BY_KEY[st.sel or ""]
   if not selP or selP.monogram then st.sel = "linenvest" end
   if st.closeAt ~= nil and not num(st.closeAt) then st.closeAt = nil end
@@ -362,8 +367,6 @@ PS.def = PG.Register({
   -- rare finds: 2 a day per cat and 4 a day per account (three cloth classes cannot farm it); pity
   -- counts S seams only (PSFinish rolls A grades with noPity)
   rare = { day = 2, account = 4, pity = function(self, st) return (st.thimbles or 0) >= 50 and 10 or 12 end },
-  -- the first 3 S grades of a realm week on Fresh rounds give a Darkmoon pouch (per account)
-  chests = { big = 0, pouches = 3 },
   idle = {
     best = 5, strict = true, unit = "Stitches", bank = 86400,
     rate = function(self, st, r) return kittenRate(self, st) end,
@@ -550,7 +553,16 @@ end
 function TCF:PSSkillLeft() return max(0, PS.SKILL_DAY - self:PGUsed(KEY, "skill", "day")) end
 
 ---------------------------------------------------------------- a round
--- round = { key, pattern, seam, mono, mirror, free, fresh (set by PSBegin), begun }
+-- round = { key, pattern, seam, mono, mirror, free, cls, fresh (set by PSBegin), begun }
+-- A round belongs to the cat that made it (round.cls): PSBegin and PSFinish run on that cat even
+-- when the player has switched to another one meanwhile, so nothing is checked on one cat and paid
+-- to another.
+local function curClass(self) return self.tradeClass or (self.db and self.db.class) end
+local function onRoundCat(self, round, fn)
+  local cls = round and round.cls
+  if cls and cls ~= curClass(self) and self.WithTradeClass then return self:WithTradeClass(cls, fn, round) end
+  return fn(self, round)
+end
 function TCF:PSNewRound(key, opts)
   opts = opts or {}
   local p = PS.PATTERN_BY_KEY[key]
@@ -565,7 +577,7 @@ function TCF:PSNewRound(key, opts)
   else
     if opts.mono then
       if (st.mono or 0) < 1 then return nil, "No Monogram is ready." end
-      p = PS.MonogramFor(self.tradeClass or (self.db and self.db.class))
+      p = PS.MonogramFor(curClass(self))
       key = p.key
     else
       local ok, why = self:PSPatternOpen(p)
@@ -578,12 +590,11 @@ function TCF:PSNewRound(key, opts)
   if mirror then green = green - 2 + ((st.up.twin or 1) - 1) end
   local lens = open and (st.up.lens or 0) or 0
   local seam = PS.NewSeam(key, { mirror = mirror, green = green, lens = lens, chains = lens >= 3 })
-  return { key = key, pattern = p, seam = seam, mono = p.monogram and true or false, mirror = mirror, free = free }
+  return { key = key, pattern = p, seam = seam, mono = p.monogram and true or false, mirror = mirror, free = free, cls = curClass(self) }
 end
 
 -- the needle is picked up the first time: a Fresh charge is used now (unless the player keeps them)
-function TCF:PSBegin(round)
-  if not round or round.begun then return round and round.fresh end
+local function beginRound(self, round)
   round.begun = true
   PS.active = round
   local st = self:PSState()
@@ -594,17 +605,20 @@ function TCF:PSBegin(round)
   round.fresh = self:PGStartRound(KEY) and true or false
   return round.fresh
 end
+function TCF:PSBegin(round)
+  if not round or round.begun then return round and round.fresh end
+  return onRoundCat(self, round, beginRound)
+end
 
 local function line(t, text, col) t[#t + 1] = { text = text, color = col } end
 local GOLDC, GREEN, GREY, PURPLE, BLUE = { 1, 0.82, 0.2 }, { 0.4, 1, 0.4 }, { 0.75, 0.75, 0.75 }, { 0.75, 0.5, 1 }, { 0.5, 0.75, 1 }
 
-function TCF:PSFinish(round)
-  if not round or round.done then return round and round.res end
+local function finishRound(self, round)
   round.done = true
   if PS.active == round then PS.active = nil end
   local r = round.seam:Result()
   local grade = PG.Grade(KEY, r.score)
-  local res = { seam = r, grade = grade, lines = {}, stitches = 0, gold = 0, key = round.key, fresh = round.fresh, mono = round.mono }
+  local res = { seam = r, grade = grade, lines = {}, stitches = 0, gold = 0, key = round.key, fresh = round.fresh, mono = round.mono, free = round.free }
   round.res = res
   local L = res.lines
   local st = self:PSState()
@@ -618,7 +632,9 @@ function TCF:PSFinish(round)
   local p = round.pattern
   -- Stitches
   local paw = st.up.paw or 0
-  local streak = paw >= 1 and (1 + min(0.25 * paw, 0.02 * floor(r.streakBest / 10))) or 1
+  -- the Seam Streak: +1% for every green stitch in a row, capped at +25% a Steady Paw level (the
+  -- longest patterns have about 200 stitches, so level 8's x3 needs a long seam sewn clean)
+  local streak = paw >= 1 and (1 + min(PS.PAW_CAP * paw, PS.STREAK_STEP * r.streakBest)) or 1
   local base = r.G + r.Y * self:PSGoldWeight(st) + r.glintVal
   -- a Monogram pays at the cat's best cloth tier: 5 times a round of the finest cloth it sews
   local payTier = round.mono and self:PSBestTier(st) or self:PSPayTier(p, st)
@@ -650,7 +666,7 @@ function TCF:PSFinish(round)
     end
     if r.score > (st.best[p.key] or 0) then st.best[p.key] = r.score end
     -- wall goals
-    if r.chainBest >= 10 then st.wall.glint10 = true end
+    if r.chainBest >= PS.WALL_CHAIN then st.wall.glint7 = true end
     if grade.key == "S" and r.Y == 0 and r.R == 0 then st.wall.perfect = true end
     -- a Finishing Seam: an A or S at your best cloth tier, once you own a Bolt Rack
     if (grade.key == "A" or grade.key == "S") and (st.up.rack or 0) >= 1 and self:PSPayTier(p, st) >= self:PSBestTier(st) and st.seams < PS.SEAM_HOLD then
@@ -682,9 +698,6 @@ function TCF:PSFinish(round)
       local find = self:PGRareRoll(KEY, PS.RARE_SPOT[p.tier] or 2, chance, { noPity = grade.key ~= "S" })
       if find then res.find = find; line(L, "Rare find: " .. find.name, PURPLE) end
     end
-    if grade.key == "S" and not round.mono then
-      if self:PGChestDrop(KEY, "pouch", "Pattern Stitch") then res.pouch = true; line(L, "A Darkmoon pouch for a fine seam (3 a week per account)", GOLDC) end
-    end
     local paid = self:PGFinishRound(KEY, grade, true)
     res.gold, res.secs = paid.gold or 0, paid.secs or 0
     if res.gold > 0 then line(L, string.format("Fresh round: %s Trade Gold (%d seconds of cloth income)", TCF.GoldStr(res.gold), floor(res.secs + 0.5)), GOLDC)
@@ -700,13 +713,13 @@ function TCF:PSFinish(round)
         line(L, "+1 Spool of Gold Thread (+15% Masterwork on your next Tailoring craft)", GOLDC)
       else line(L, "Your spool box is full.", GREY) end
     end
-    -- Tailoring skill-up rolls (Fresh rounds only, PS.SKILL_DAY points a day per cat)
-    if not round.mono then
-      local ups = PS.SkillRolls(self, p, grade)
-      if ups > 0 then line(L, string.format("Tailoring skill +%d (now %d)", ups, skill(self)), BLUE) end
-    end
   elseif not round.mono then
-    line(L, "Practice round: Stitches and stars only.", GREY)
+    line(L, "Practice round: Stitches, stars and skill only.", GREY)
+  end
+  -- Tailoring skill-up rolls (Fresh and practice rounds, PS.SKILL_DAY points a day per cat)
+  if not round.mono then
+    local ups = PS.SkillRolls(self, p, grade)
+    if ups > 0 then line(L, string.format("Tailoring skill +%d (now %d)", ups, skill(self)), BLUE) end
   end
   -- Workroom tier and milestones
   local t = PS.TierOf(self, st)
@@ -714,6 +727,10 @@ function TCF:PSFinish(round)
   res.milestones = self:PGCheckMilestones(KEY)
   if self.MarkDirty then self:MarkDirty() end
   return res
+end
+function TCF:PSFinish(round)
+  if not round or round.done then return round and round.res end
+  return onRoundCat(self, round, finishRound)
 end
 
 -- the round the window shows: forget it when the window closes

@@ -9,7 +9,7 @@
 -- API (TCF.PS is the namespace)
 --   PS.TIERS[i]            cloth tiers 1-6: key, name, skill (Tailoring to open), mat, color, green and
 --                          gold band half-widths, pins, speed (cloth units a second the clock is set for)
---   PS.PATTERNS[i]         18 patterns (3 a tier): key, name, tier, gear (its icon's item), about
+--   PS.PATTERNS[i]         18 patterns (3 a tier): key, name, short (for small labels), tier, gear, about
 --   PS.PATTERN_BY_KEY[key] PS.MONOGRAM (the Embroidery Hoop's crest), PS.MONOGRAMS[class] (each cloth
 --                          class's own crest), PS.MonogramFor(class) -> the Monogram pattern to sew
 --   PS.Geometry(key, mirror) -> geo   the seam, cached: px, py, ps (points 3 units apart and the
@@ -117,7 +117,7 @@ PS.PATTERNS = {
   { key = "linencloak", name = "Linen Cloak", tier = 1, gear = 2570, icon = "INV_Misc_Cape_14",
     about = "A short collar, two long sides and one gentle curve along the hem.",
     draw = function(P) P:M(235, 40):L(325, 40):L(450, 255):Q(280, 305, 110, 255, 30):L(222, 58) end },
-  { key = "linenpants", name = "Handstitched Linen Britches", tier = 1, gear = 4309, icon = "INV_Pants_11",
+  { key = "linenpants", name = "Handstitched Linen Britches", short = "Linen Britches", tier = 1, gear = 4309, icon = "INV_Pants_11",
     about = "Two legs and a sharp turn at the seat.",
     draw = function(P) P:M(190, 40):L(370, 40):L(398, 280):L(312, 280):L(280, 150):L(248, 280):L(162, 280):L(186, 62) end },
   -- Wool: the first curves, and the first pins
@@ -132,7 +132,7 @@ PS.PATTERNS = {
       for _ = 1, 6 do P:Q(x - 31.5, 292, x - 63, 222, 16); x = x - 63 end
       P:L(146, 56)
     end },
-  { key = "woolshoulders", name = "Double-stitched Woolen Shoulders", tier = 2, gear = 4314, icon = "INV_Shoulder_09",
+  { key = "woolshoulders", name = "Double-stitched Woolen Shoulders", short = "Woolen Shoulders", tier = 2, gear = 4314, icon = "INV_Shoulder_09",
     about = "Two shoulders, each stitched twice: out along the top and back along the lining.",
     draw = function(P)
       P:M(50, 252):C(50, 60, 250, 60, 250, 252):L(310, 252):C(310, 60, 510, 60, 510, 252)
@@ -509,10 +509,21 @@ function PS.NewSeam(key, opts)
   return seam
 end
 
+-- the needle as drawn (UI_PatternStitch.lua): its tip on the last stitch, its eye up and to the right
+PS.NEEDLE_REACH, PS.NEEDLE_GRAB = 32, 12
+local function nearNeedle(x, y, tx, ty)
+  -- distance from (x, y) to the needle's shaft, from the tip (tx, ty) to the eye (y down)
+  local ex, ey = tx + PS.NEEDLE_REACH, ty - PS.NEEDLE_REACH
+  local vx, vy = ex - tx, ey - ty
+  local t = ((x - tx) * vx + (y - ty) * vy) / (vx * vx + vy * vy)
+  t = max(0, min(1, t))
+  local dx, dy = x - (tx + vx * t), y - (ty + vy * t)
+  return dx * dx + dy * dy <= PS.NEEDLE_GRAB * PS.NEEDLE_GRAB
+end
 function Seam:Grab(x, y)
   if self.over then return false end
   local r = 22 * max(0.7, self.geo.scale)
-  if (x - self.lx) ^ 2 + (y - self.ly) ^ 2 <= r * r then
+  if (x - self.lx) ^ 2 + (y - self.ly) ^ 2 <= r * r or nearNeedle(x, y, self.lx, self.ly) then
     self.holding, self.started = true, true
     self.nx, self.ny = x, y
     return true

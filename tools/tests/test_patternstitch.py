@@ -7,7 +7,9 @@
 # of the cat's own income through ONE EarnGold and at most 12 a day; practice pays no gold or coins;
 # reputation and TapCoin caps (coins per account, one cap shared by every mini-game); spools, the
 # Tailor's Eye and the Masterwork cap; rare finds (A or S, pity from S seams only, 4 a day per account);
-# skill-ups from Fresh rounds only, 5 a day, at teach levels near each tier's skill; upgrades
+# skill-ups from Fresh and practice rounds, 5 a day, at teach levels near each tier's skill; a round
+# is begun and paid on the cat that made it; no pouch chests; the Seam Streak per green stitch; the
+# Seven-Glint Chain can be earned; the needle can be picked up along its shaft; upgrades
 # and Workroom tiers with their real-profession gates; kittens (ceiling, offline share with the Night
 # Lamp, never gold), the Spool Winder once a day; Bolts (rack, seam, 2 a day, own pool); Monograms (a
 # crest per class, paid at the best cloth tier) and the Twin Needle; the Silver Thimble hand tool; Season close (gain, minimum, keeps, a weekly spool, no caps refilled); milestones
@@ -15,7 +17,8 @@
 # Trade Quest counter; the Nimble Needle perk (cloth cats only); test boosts.
 # UI: the header button, the takeover and its four tabs, sewing with the cursor, the result card,
 # buying, closing a Season, the locked card and the free round, no new textures once warm, the
-# result card's room for every line, the Workroom wall in the Guild view.
+# result card's room for every line (after the grade stamp), the Workroom wall in the Guild view,
+# a class switch on another tab, the free round's card, the kittens' basket on opening, compact.
 # Plain text: no exclamation marks or em dashes in player-facing strings and the notes.
 import os, re
 
@@ -327,7 +330,7 @@ def _rules(seed, load_addon):
     T.RARE_FIND_CHANCE = realChance
   end
 
-  -- Tailoring skill: Fresh rounds only, at most PS.SKILL_DAY points a day, at teach levels near each tier's skill
+  -- Tailoring skill: Fresh and practice rounds, at most PS.SKILL_DAY points a day, at teach levels near each tier's skill
   for i, t in ipairs(PS.TIERS) do ck(PS.TEACH[i] >= t.skill and PS.TEACH[i] <= math.max(t.skill, 270), "teach level " .. i .. ": " .. PS.TEACH[i]) end
   ck(PS.TEACH[6] == PS.TIERS[6].skill and PS.TEACH[4] < PS.TIERS[6].skill, "specialization teaches at its own skill")
   T:SetClass("WARLOCK")
@@ -338,16 +341,84 @@ def _rules(seed, load_addon):
   wst.pg.d, wst.pg.day = {}, nil
   wst.saveFresh = true
   for _ = 1, 10 do play("linenvest") end
-  ck(ws.skill.tailoring == 1, "practice rounds teach no skill: " .. ws.skill.tailoring)
+  ck(ws.skill.tailoring > 1 and ws.skill.tailoring <= 1 + PS.SKILL_DAY, "practice rounds teach skill too: " .. ws.skill.tailoring)
   wst.saveFresh = nil
   for _ = 1, 6 do T:PGRefill("ps"); for _ = 1, 4 do play("linenvest") end end
-  ck(ws.skill.tailoring == 1 + PS.SKILL_DAY and T:PSSkillLeft() == 0, "Fresh rounds: 5 points a day: " .. ws.skill.tailoring)
+  ck(ws.skill.tailoring == 1 + PS.SKILL_DAY and T:PSSkillLeft() == 0, "Fresh and practice rounds: 5 points a day: " .. ws.skill.tailoring)
   wst.pg.d, wst.pg.day = {}, nil
   for _ = 1, 3 do T:PGRefill("ps"); play("linenvest") end
   ck(ws.skill.tailoring > 1 + PS.SKILL_DAY, "more the next day: " .. ws.skill.tailoring)
   ws.skill.tailoring = 100
   ck(T:PSPatternOpen("pearlcloak") and not T:PSPatternOpen("silkhood"), "patterns open with the skill")
   ck(not T:PSNewRound("runecloak"), "a closed pattern can't be sewn")
+
+  -- no pouch chests from Pattern Stitch (neither design has them)
+  ck(not (PS.def.chests and ((PS.def.chests.pouches or 0) > 0 or (PS.def.chests.big or 0) > 0)), "no chests")
+  T:SetClass("MAGE"); learn(300)
+  do
+    local chests = {}
+    local realAward = T.AwardChest
+    T.AwardChest = function(_, k) chests[#chests + 1] = k end
+    T:PGRefill("ps")
+    local res = play("linenvest")
+    T.AwardChest = realAward
+    ck(res.fresh and res.grade.key == "S" and #chests == 0 and not res.pouch, "a Fresh S gives no chest: " .. #chests)
+    for _, l in ipairs(res.lines) do ck(not l.text:find("Darkmoon"), "no Darkmoon line") end
+  end
+
+  -- a round belongs to the cat that made it: switching cats on another tab changes nothing
+  do
+    local m = T:PSState(); m.up.hoop = 1; m.mono = 1; m.stitches = 0
+    local r = T:PSNewRound("linenvest", { mono = true })
+    ck(r and r.mono and r.cls == "MAGE", "a Monogram round on the Mage")
+    T:SetClass("PRIEST"); learn(1)
+    local p = T:PSState()
+    local pStitches, pMono = p.stitches, p.mono or 0
+    local res = SEW(r)
+    ck(m.mono == 0 and m.stitches > 0 and res.stitches == m.stitches, "the Mage's Monogram is used and paid to the Mage: " .. m.mono .. " " .. m.stitches)
+    ck(p.stitches == pStitches and (p.mono or 0) == pMono, "the Priest gets nothing: " .. p.stitches)
+    T:SetClass("MAGE")
+    T:PGRefill("ps")
+    local r2 = T:PSNewRound("runecloak")
+    T:SetClass("PRIEST")
+    local s0, skill0 = p.stitches, T:ProfSkill("tailoring")
+    local res2 = SEW(r2)
+    ck(p.stitches == s0 and not p.stars.runecloak and T:ProfSkill("tailoring") == skill0, "a Runecloth round made on the Mage pays nothing to the Priest")
+    ck(res2.fresh and (m.stars.runecloak or 0) >= 1, "it is the Mage's Fresh round and record")
+    T:SetClass("MAGE")
+  end
+
+  -- the Seam Streak: +1% a green stitch in a row, +25% cap a Steady Paw level, x3 at level 8 on a long seam
+  do
+    local st = T:PSState()
+    st.up = { paw = 8 }; st.saveFresh = true
+    local res = play("runecloak")
+    ck(res.seam.streakBest >= 200 and near(res.streak, 3), "x3 at Steady Paw 8 on the Runecloth Cloak: " .. res.seam.streakBest .. " " .. res.streak)
+    st.up.paw = 1
+    res = play("runecloak")
+    ck(near(res.streak, 1.25), "level 1 caps at +25%: " .. res.streak)
+    st.up.paw = 4
+    res = play("linenvest")
+    ck(res.streak > 1.9 and res.streak <= 2.0, "level 4 on the Brown Linen Vest: " .. res.streak)
+    -- the Seven-Glint Chain: every glint of a Runecloth seam
+    ck(PS.WALL[1].key == "glint7" and res.seam.chainBest < PS.WALL_CHAIN, "a Linen seam has too few glints")
+    local rc = play("runecloak")
+    ck(rc.seam.chainBest >= PS.WALL_CHAIN and st.wall.glint7, "the Seven-Glint Chain: " .. rc.seam.chainBest)
+    st.saveFresh = nil
+    st.wall.glint10 = true
+    PS.Repair(st)
+    ck(st.wall.glint10 == nil and st.wall.glint7, "old wall keys cleaned")
+  end
+
+  -- the needle can be picked up anywhere along it, not only at its tip
+  do
+    local seam = PS.NewSeam("linenvest")
+    local g = seam.geo
+    ck(seam:Grab(g.px[1] + 25, g.py[1] - 25), "the needle's eye picks it up")
+    seam:Release()
+    ck(not seam:Grab(g.px[1] - 25, g.py[1] + 25), "the other side of the tip does not")
+    ck(not seam:Grab(g.px[1] + 40, g.py[1] + 10), "beside the needle does not")
+  end
 ''', "rules")
 
 
@@ -655,10 +726,17 @@ def _ui(seed, load_addon):
     end
     UI.CursorOverride = nil
   end
+  -- the grade stamp plays first; the result card opens after it
+  local function settle()
+    ck(S.resultIn and S.stamp:IsShown(), "the stamp before the card")
+    for _ = 1, 20 do UI.Render(0.1) end
+  end
   UI.CursorOverride = function() return 400, 250 end
   ck(not UI.Press() and not S.round.begun, "a press away from the needle does nothing")
   sewUI()
   ck(S.round.done and S.res and S.res.grade.key == "S" and S.res.fresh, "a Fresh S: " .. tostring(S.res and S.res.grade.key))
+  ck(not S.result:IsShown(), "no card under the stamp")
+  settle()
   ck(S.result:IsShown() and S.result.lines[1]:GetText():find("Stitches"), "the result card")
   -- room for every reward line a round can give (a Fresh S with a record gives up to 12)
   ck(#S.result.lines >= 12, "result card lines: " .. #S.result.lines)
@@ -683,18 +761,58 @@ def _ui(seed, load_addon):
     f.CreateTexture = function(...) made = made + 1; return real(...) end
   end
   count(S.field); count(S.table)
-  sewUI()
+  sewUI(); settle()
   -- (the particle pool fills lazily up to its fixed cap)
   ck(S.round.done and made == 0 and S.parts.made <= S.parts.max, "no new textures on a second seam: " .. made .. " " .. S.parts.made)
   S.result.done.scripts.OnClick(S.result.done)
-  -- a half-sewn seam is finished when the view closes
+  -- let go: the ring shows where to pick the needle up again
   local r = S.round
   local g = r.seam.geo
   UI.CursorOverride = function() return g.px[1], g.py[1] end
   UI.Press()
+  ck(not S.start:IsShown(), "no ring while held")
+  UI.Lift()
+  ck(S.start:IsShown(), "the ring at the last stitch")
+  UI.Press()
   UI.CursorOverride = nil
+  -- a half-sewn seam is finished when the view closes
   UI.view:Close()
   ck(r.done and not UI.view:IsShown(), "closing finishes the seam")
+  -- another cat picked on another tab: the round is rebuilt when the view shows again
+  UI.Open("sew")
+  local r0 = S.round
+  ck(r0 and r0.cls == "MAGE", "a Mage round")
+  win:SelectTab(win.TAB_CHARACTER or 1)
+  T:SetClass("PRIEST")
+  win:SelectTab(win.TAB_PROFESSIONS)
+  ck(UI.view:IsShown() and S.round ~= r0 and S.round and S.round.cls == "PRIEST", "a Priest round once the view shows again")
+  UI.view:Close()
+  T:SetClass("MAGE")
+  -- the kittens' basket, collected on opening, is told
+  do
+    local realCollect = T.PSCollect
+    T.PSCollect = function() return 1234, { spool = 1 } end
+    local nChat, chat0 = #_chat, T.db.ui.chat
+    T.db.ui.chat = true
+    UI.Open("sew")
+    T.PSCollect = realCollect
+    T.db.ui.chat = chat0
+    local said = false
+    for i = nChat + 1, #_chat do if tostring(_chat[i]):find("kittens sewed 1,?234 Stitches and wound a Spool of Gold Thread while you were away") then said = true end end
+    ck(said and UI.view.welcome:IsShown() and UI.view.welcome.text:GetText() == "Welcome back", "the kittens' Stitches are told on opening")
+    UI.view:Close()
+  end
+  -- compact: a card says the game plays best in the full window
+  if win.SetCompact then
+    win:SetCompact(true)
+    UI.Open("sew")
+    ck(S.small:IsShown(), "the small window card")
+    S.small.here.scripts.OnClick(S.small.here)
+    UI.Refresh()
+    ck(not S.small:IsOpen(), "once per visit")
+    UI.view:Close()
+    win:SetCompact(false)
+  end
   -- the tabs
   UI.Open("room")
   for _, tab in ipairs({ "room", "book", "season", "sew" }) do
@@ -730,8 +848,12 @@ def _ui(seed, load_addon):
   ck(S.locked:IsShown(), "the locked card")
   S.locked.try.scripts.OnClick(S.locked.try)
   ck(S.round and S.round.free, "the free round")
-  sewUI()
-  ck(S.round.done and S.res.stitches == 0, "nothing paid")
+  sewUI(); settle()
+  ck(S.round.done and S.res.stitches == 0 and S.res.free, "nothing paid")
+  ck(S.banner.text:GetText() == "Free round", "the free round's banner: " .. tostring(S.banner.text:GetText()))
+  ck(not S.result.again:IsShown() and S.result.done:IsShown(), "after the free round: Close only")
+  S.result.done.scripts.OnClick(S.result.done)
+  ck(S.locked:IsShown() and not S.locked.try:IsShown(), "the locked card comes back")
   UI.view:Close()
   win:Refresh()
   ck(not page.psBtn:IsShown(), "no button once the free round is used")

@@ -33,6 +33,11 @@ local function tierOf(p) return PS().TIERS[p.tier] end
 local function patternColor(p) return p.color or tierOf(p).color end
 local function chalkColor(p) return p.chalk or tierOf(p).chalk end
 local function stitchIcon(size) return "|T" .. ART .. "thimble:" .. (size or 14) .. ":" .. (size or 14) .. "|t" end
+local function shortName(p) return p.short or p.name end
+-- set a font string's text only when it changes (the HUD runs every frame)
+local function setText(fs, txt)
+  if fs.shownText ~= txt then fs.shownText = txt; fs:SetText(txt) end
+end
 
 ---------------------------------------------------------------- small widgets
 local function tex(parent, layer, path, w, h)
@@ -104,6 +109,7 @@ end
 ---------------------------------------------------------------- the Sew scene
 local function newRound(keep)
   if S.round and S.round.begun and not S.round.done then return end
+  if S.resultIn then return end   -- the grade stamp is still showing; the result card comes next
   local st = TCF:PSState()
   local key = keep and S.round and S.round.key or st.sel
   local opts = { mirror = st.mirror }
@@ -140,6 +146,7 @@ function UIPS.DrawPattern()
   local cc = chalkColor(p)
   local cl = patternColor(p)
   S.cloth:SetVertexColor(cl[1], cl[2], cl[3])
+  S.threadCol = { min(1, cl[1] * 0.8 + 0.2), min(1, cl[2] * 0.8 + 0.2), min(1, cl[3] * 0.8 + 0.2) }
   -- a Monogram: the class crest, faint under the chalk, like an embroidery transfer
   if r.mono then
     if not S.crestBg then S.crestBg = tex(S.field, "BACKGROUND", nil, 230, 230); S.crestBg:SetAlpha(0.28) end
@@ -196,7 +203,7 @@ function UIPS.DrawPattern()
   S.startX, S.startY = geo.px[1], geo.py[1]
   at(S.start, S.startX, S.startY); S.start:Show()
   S.needleX, S.needleY = S.startX, S.startY
-  UIPS.PlaceNeedle()
+  UIPS.PlaceNeedle(true)
   local st = TCF:PSState()
   local silver = st.silver and not st.silverOff
   S.needle:SetTexture(ART .. (silver and "needle_silver" or "needle"))
@@ -204,10 +211,14 @@ function UIPS.DrawPattern()
   UIPS.RefreshHud()
 end
 
-function UIPS.PlaceNeedle()
+function UIPS.PlaceNeedle(force)
   local x, y = S.needleX or 0, S.needleY or 0
+  local mirror = S.round and S.round.mirror and true or false
+  -- anchored again only when it moved
+  if not force and x == S.placedX and y == S.placedY and mirror == S.placedMirror and S.needle:IsShown() then return end
+  S.placedX, S.placedY, S.placedMirror = x, y, mirror
   S.needle:ClearAllPoints(); S.needle:SetPoint("BOTTOMLEFT", S.field, "TOPLEFT", x - 3, -(y + 3)); S.needle:Show()
-  if S.round and S.round.mirror then
+  if mirror then
     S.twin:ClearAllPoints(); S.twin:SetPoint("BOTTOMRIGHT", S.field, "TOPLEFT", CW - x + 3, -(y + 3)); S.twin:Show()
   else S.twin:Hide() end
 end
@@ -275,7 +286,8 @@ function UIPS.Press()
   if seam:Grab(x, y) then
     if not S.round.begun then
       local fresh = TCF:PSBegin(S.round)
-      S.banner:Play(fresh and "Fresh round" or "Practice round", fresh and "Trade Gold, skill, reputation and finds on this one" or "Stitches and stars", fresh and GOLD or WHITE)
+      if S.round.free then S.banner:Play("Free round", "Just to see how it feels", WHITE)
+      else S.banner:Play(fresh and "Fresh round" or "Practice round", fresh and "Trade Gold, skill, reputation and finds on this one" or "Stitches, stars and skill", fresh and GOLD or WHITE) end
     end
     S.holding = true
     S.start:Hide()
@@ -286,8 +298,12 @@ function UIPS.Press()
 end
 function UIPS.Lift()
   if not (S and S.round) then return end
+  local was = S.holding
   if S.holding then S.round.seam:Release() end
   S.holding = false
+  -- the ring marks where to pick the needle up again
+  local r = S.round
+  if was and r.begun and not r.done then at(S.start, r.seam.lx, r.seam.ly); S.start:Show() end
 end
 
 local function finish()
@@ -300,11 +316,14 @@ local function finish()
   S.parts:Emit(gx, gy, 14, "coins", { power = 0.8 })
   S.parts:Emit(CW / 2, CH / 2, 18, "threads", { color = patternColor(r.pattern) })
   S.stamp:Play(res.grade, S.parts)
+  S.start:Hide()
   if res.grade.key == "S" then TCF:PGSound("level", 1) else TCF:PGSound("loot", 2) end
-  UIPS.ShowResult(res)
+  -- the stamp and its burst first, then the result card over them
+  S.resultIn = UIPS.RESULT_DELAY
   UIPS.RefreshSide()
 end
 UIPS.Finish = function() if S and S.round and S.round.begun and not S.round.done then finish() end end
+UIPS.RESULT_DELAY = 1.2
 
 function UIPS.Step(dt)
   if not (S and S.round) or S.round.done then return end
@@ -328,8 +347,20 @@ function UIPS.Render(e)
   if not S then return end
   S.parts:Update(e); S.floats:Update(e); S.banner:Update(e)
   local dx, dy = S.shake:Update(e)
-  S.field:ClearAllPoints(); S.field:SetPoint("TOPLEFT", S.table, "TOPLEFT", FIELD_X + (dx or 0), -FIELD_Y + (dy or 0))
+  dx, dy = dx or 0, dy or 0
+  -- the cloth shakes on a pin prick; anchored again only while it moves
+  if dx ~= S.fdx or dy ~= S.fdy then
+    S.fdx, S.fdy = dx, dy
+    S.field:ClearAllPoints(); S.field:SetPoint("TOPLEFT", S.table, "TOPLEFT", FIELD_X + dx, -FIELD_Y + dy)
+  end
   S.t = (S.t or 0) + e
+  if S.resultIn then
+    S.resultIn = S.resultIn - e
+    if S.resultIn <= 0 then
+      S.resultIn = nil
+      if S.res then UIPS.ShowResult(S.res) end
+    end
+  end
   local r = S.round
   if not r then return end
   -- the glints breathe, the start ring pulses until the needle is picked up
@@ -346,45 +377,62 @@ function UIPS.Render(e)
   segHideFrom(S.thread, 1)
   local seam = r.seam
   if S.holding and not r.done then
-    local tc = patternColor(r.pattern)
-    local c = { min(1, tc[1] * 0.8 + 0.2), min(1, tc[2] * 0.8 + 0.2), min(1, tc[3] * 0.8 + 0.2) }
+    local c = S.threadCol or WHITE
     segSet(segTake(S.thread), seam.lx, seam.ly, S.needleX, S.needleY, 1.5, c, 0.9)
     if r.mirror then segSet(segTake(S.thread), CW - seam.lx, seam.ly, CW - S.needleX, S.needleY, 1.5, c, 0.9) end
   end
   if S.lostT and S.lostT > 0 then
     S.lostT = S.lostT - e
-    S.warn:SetText("Back to the chalk line"); S.warn:Show()
-  else S.warn:Hide() end
+    if not S.warn:IsShown() then S.warn:SetText("Back to the chalk line"); S.warn:Show() end
+  elseif S.warn:IsShown() then S.warn:Hide() end
   UIPS.RefreshHud()
 end
 
+local HEX_G, HEX_Y, HEX_R = hex(COL.g), hex(COL.y), hex(COL.r)
 function UIPS.RefreshHud()
   local r = S.round
   if not r then
-    S.hudName:SetText(S.why or "")
-    S.timeFill:SetWidth(1); S.hudTime:SetText(""); S.hudCount:SetText("")
+    -- no round to sew (the free round is used): the reason goes where there is room for it
+    setText(S.hudName, ""); setText(S.hudMode, "")
+    S.timeFill:SetWidth(1); S.hudTime:SetText(""); S.hudCount:SetText(""); S.hudStreak:SetText("")
+    S.fillW, S.fillWarn, S.hudSecs, S.hudKey, S.streakKey = nil, nil, nil, nil, nil
+    setText(S.hint, S.why or "")
     return
   end
   local seam = r.seam
   local p = r.pattern
-  local name = p.name .. (r.mirror and "  (Twin Needle)" or "") .. (r.mono and "  (5 x Stitches)" or "")
-  if name ~= S.lastName then S.hudName:SetText(name); S.lastName = name end
+  setText(S.hudName, shortName(p))
+  setText(S.hudMode, r.mirror and "Twin Needle: 2 x Stitches" or (r.mono and "Monogram: 5 x Stitches") or "")
   local left = seam:Left()
   local frac = left / max(1, seam.secs)
-  S.timeFill:SetWidth(max(1, 236 * frac))
+  local fw = max(1, floor(236 * frac + 0.5))
+  if fw ~= S.fillW then S.fillW = fw; S.timeFill:SetWidth(fw) end
   local warn = frac < 0.25
-  S.timeFill:SetVertexColor(warn and 1 or 0.45, warn and 0.4 or 0.85, warn and 0.35 or 0.5)
-  S.hudTime:SetText(string.format("%d s", math.ceil(left)))
-  local done = seam.geo.len > 0 and min(1, seam.s / seam.geo.len) or 0
-  S.hudCount:SetText(string.format("%s%d|r  %s%d|r  %s%d|r   %d%%", hex(COL.g), seam.G, hex(COL.y), seam.Y, hex(COL.r), seam.R, floor(done * 100 + 0.5)))
+  if warn ~= S.fillWarn then
+    S.fillWarn = warn
+    S.timeFill:SetVertexColor(warn and 1 or 0.45, warn and 0.4 or 0.85, warn and 0.35 or 0.5)
+  end
+  local secs = math.ceil(left)
+  if secs ~= S.hudSecs then S.hudSecs = secs; S.hudTime:SetText(string.format("%d s", secs)) end
+  local done = seam.geo.len > 0 and floor(min(1, seam.s / seam.geo.len) * 100 + 0.5) or 0
+  local ck = ((seam.G * 1000 + seam.Y) * 1000 + seam.R) * 1000 + done
+  if ck ~= S.hudKey then
+    S.hudKey = ck
+    S.hudCount:SetText(string.format("%s%d|r  %s%d|r  %s%d|r   %d%%", HEX_G, seam.G, HEX_Y, seam.Y, HEX_R, seam.R, done))
+  end
   local streak = (seam.streak or 0)
-  S.hudStreak:SetText(streak >= 10 and string.format("Seam streak %d", streak) or (seam.chain and seam.chain >= 2 and string.format("Glint chain %d", seam.chain) or ""))
-  if not r.begun then
-    S.hint:SetText("Press and hold on the needle, then follow the chalk line to the end. Green on the line, gold a little off, red far off.")
-  elseif not S.holding and not r.done then
-    S.hint:SetText("The clock is running. Press on the needle to pick it up again.")
+  local sk = streak >= 10 and streak or (seam.chain and seam.chain >= 2 and -seam.chain) or 0
+  if sk ~= S.streakKey then
+    S.streakKey = sk
+    S.hudStreak:SetText(sk > 0 and string.format("Seam streak %d", sk) or (sk < 0 and string.format("Glint chain %d", -sk) or ""))
+  end
+  if r.done then setText(S.hint, "")
+  elseif not r.begun then
+    setText(S.hint, "Press and hold on the needle, then follow the chalk line to the end. Green on the line, gold a little off, red far off.")
+  elseif not S.holding then
+    setText(S.hint, "The clock is running. Press on the needle, by the ring, to pick it up again.")
   else
-    S.hint:SetText("")
+    setText(S.hint, "")
   end
 end
 
@@ -410,6 +458,10 @@ function UIPS.ShowResult(res)
   end
   local st = TCF:PSState()
   O.again:SetText((st.mono or 0) > 0 and "Sew a Monogram" or "Sew again")
+  -- after the free round there is nothing more to sew: Close only, then the locked card
+  setShown(O.again, not res.free)
+  O.done:ClearAllPoints()
+  if res.free then O.done:SetPoint("BOTTOM", O.content, "BOTTOM", 0, 4) else O.done:SetPoint("BOTTOMLEFT", O.content, "BOTTOM", 6, 4) end
   O:Open()
 end
 
@@ -442,7 +494,7 @@ function UIPS.RefreshSide()
     if p then
       local ok, why = TCF:PSPatternOpen(p)
       local stars = TCF:PSStars(p.key)
-      b.label:SetText((ok and "" or "|cff888888") .. p.name)
+      b.label:SetText((ok and "" or "|cff888888") .. shortName(p))
       b.stars:SetText(string.rep("|T" .. ART .. "glint:12:12|t", stars) .. string.rep("|T" .. ART .. "glint:12:12:0:0:32:32:0:32:0:32:90:90:90|t", 3 - stars))
       b.icon:SetTexture(TCF.Icon(p.icon)); b.icon:SetDesaturated(not ok)
       setShown(b.selTex, st.sel == p.key)
@@ -461,7 +513,7 @@ function UIPS.RefreshSide()
   if not open then
     info = st.freeTry and "Your free practice round is used." or "One free practice round on Brown Linen Vest."
   elseif st.saveFresh or n < 1 then
-    info = "Next round: practice. Stitches and stars."
+    info = "Next round: practice. Stitches, stars and Tailoring skill (5 points a day at most)."
   else
     info = "Next round: Fresh. Trade Gold, Tailoring skill, Silken Thread reputation, TapCoins and a chance at a rare find, on top of 3 times the Stitches."
   end
@@ -484,7 +536,7 @@ local function buildSide(parent)
   side.keep:SetPoint("TOPLEFT", 12, y - 52)
   Ui.Tip(side.keep, function(tt)
     tt:AddLine("Fresh rounds", 1, 0.82, 0)
-    tt:AddLine("A Fresh round is used when you pick up the needle. Turn this to saving to practise a hard pattern first: practice rounds still give Stitches and stars.", 1, 1, 1, true)
+    tt:AddLine("A Fresh round is used when you pick up the needle. Turn this to saving to practise a hard pattern first: practice rounds still give Stitches, stars and Tailoring skill.", 1, 1, 1, true)
   end)
   side.stitches = Ui.Text(side, "GameFontHighlight", "", "LEFT"); side.stitches:SetPoint("TOPLEFT", 12, y - 82)
   side.spools = Ui.Text(side, "GameFontHighlightSmall", "", "LEFT"); side.spools:SetPoint("TOPLEFT", 12, y - 102)
@@ -598,7 +650,7 @@ local function buildSew(page)
   S.twin = tex(field, "OVERLAY", ART .. "needle", 40, 40); S.twin:SetTexCoord(1, 0, 0, 1)
   S.parts = TCF.UI.PG.Particles(field, { max = 90, level = 30 })
   S.floats = TCF.UI.PG.Floats(field, { max = 10, level = 35 })
-  S.banner = TCF.UI.PG.Banner(field, 360, 60); S.banner:SetPoint("TOP", 0, -20)
+  S.banner = TCF.UI.PG.Banner(field, 360, 60); S.banner:ClearAllPoints(); S.banner:SetPoint("TOP", 0, -20)
   S.shake = TCF.UI.PG.Shaker()
   S.stamp = TCF.UI.PG.GradeStamp(field, 110); S.stamp:SetPoint("CENTER", field, "CENTER", 0, 30)
   S.warn = Ui.Text(field, "GameFontNormal", "", "CENTER"); S.warn:SetPoint("BOTTOM", 0, 8); S.warn:SetTextColor(1, 0.45, 0.4); S.warn:Hide()
@@ -616,6 +668,8 @@ local function buildSew(page)
   S.hudCount = Ui.Text(tbl, "GameFontHighlightSmall", "", "RIGHT"); S.hudCount:SetPoint("TOPRIGHT", -44, -48)
   S.hudStreak = Ui.Text(tbl, "GameFontNormalSmall", "", "LEFT"); S.hudStreak:SetPoint("TOPLEFT", 112, -382)
   S.hudStreak:SetTextColor(0.5, 1, 0.5)
+  S.hudMode = Ui.Text(tbl, "GameFontNormalSmall", "", "RIGHT"); S.hudMode:SetPoint("TOPRIGHT", -44, -382)
+  S.hudMode:SetTextColor(0.78, 0.55, 1)
   S.hint = Ui.Text(tbl, "GameFontHighlightSmall", "", "LEFT"); S.hint:SetPoint("TOPLEFT", 112, -398); S.hint:SetWidth(300)
   S.hint:SetTextColor(0.25, 0.15, 0.08)
   -- the result card
@@ -635,11 +689,11 @@ local function buildSew(page)
   O.again = Ui.Button(O.content, "Sew again", 130, 22, function()
     O:Close(); S.stamp:Hide()
     if (TCF:PSState().mono or 0) > 0 then S.wantMono = true end
-    newRound(); UIPS.RefreshSide()
+    newRound(); UIPS.RefreshSide(); UIPS.CheckLocked()
   end)
   O.again:SetPoint("BOTTOMRIGHT", O.content, "BOTTOM", -6, 4)
   O.done = Ui.Button(O.content, "Close", 130, 22, function()
-    O:Close(); S.stamp:Hide(); S.wantMono = false; newRound(); UIPS.RefreshSide()
+    O:Close(); S.stamp:Hide(); S.wantMono = false; newRound(); UIPS.RefreshSide(); UIPS.CheckLocked()
   end)
   O.done:SetPoint("BOTTOMLEFT", O.content, "BOTTOM", 6, 4)
   -- the locked card for cats that are not cloth cats
@@ -650,9 +704,60 @@ local function buildSew(page)
     L:Close(); S.tried = true; newRound(); UIPS.RefreshSide()
   end)
   L.try:SetPoint("BOTTOM", 0, 8)
+  UIPS.BuildSmallNote(tbl)
   buildSide(page)
   -- the loop: fixed steps for the seam, a render every frame
   TCF.UI.PG.Driver(page, { step = 1 / 60, max = 8, onStep = function(dt) UIPS.Step(dt) end, onRender = function(e) UIPS.Render(e) end })
+end
+
+-- the kittens' basket was collected: say what it held (on opening the view, or the Collect button)
+function UIPS.Collected(whole, extra, opening)
+  whole = tonumber(whole) or 0
+  local spools = type(extra) == "table" and tonumber(extra.spool) or 0
+  if whole < 1 and spools < 1 then return end
+  local msg = whole >= 1 and string.format("Your kittens sewed %s Stitches", big(whole)) or "Your kittens"
+  if spools >= 1 then
+    msg = msg .. (whole >= 1 and " and wound " or " wound ") .. (spools == 1 and "a Spool of Gold Thread" or (spools .. " Spools of Gold Thread"))
+  end
+  msg = msg .. (opening and " while you were away." or ".")
+  TCF:PGSound("loot", 2)
+  TCF:Print(msg)
+  -- a banner over whichever tab is showing (chat lines are off for many players)
+  local b = view and view.welcome
+  if b then
+    local sub = whole >= 1 and string.format("%s %s Stitches from your kittens", stitchIcon(16), big(whole)) or "A Spool of Gold Thread from your kittens"
+    if whole >= 1 and spools >= 1 then sub = sub .. ", and a spool" end
+    b:Play(opening and "Welcome back" or "The kittens' basket", sub, GOLD)
+  end
+end
+
+-- the compact window draws the cloth at half size: a card that says so, once per visit
+function UIPS.BuildSmallNote(tbl)
+  local Ui = U()
+  local N = TCF.UI.PG.Overlay(tbl, { w = 460, h = 200, title = "A small window", dim = 0.5 })
+  S.small = N
+  N.text = Ui.Text(N.content, "GameFontNormalLarge", "", "CENTER"); N.text:SetPoint("TOP", 0, -6); N.text:SetWidth(430)
+  N.text:SetText("Pattern Stitch needs a steady paw, and the compact window makes the cloth and its chalk line very small. It plays best in the full window.")
+  N.full = Ui.Button(N.content, "Full window", 150, 24, function()
+    N:Close(); S.smallOk = true
+    local win = TCF.window
+    if win and win.SetCompact then win:SetCompact(false) end
+  end)
+  N.full:SetPoint("BOTTOMRIGHT", N.content, "BOTTOM", -6, 8)
+  N.here = Ui.Button(N.content, "Play here", 150, 24, function() N:Close(); S.smallOk = true end)
+  N.here:SetPoint("BOTTOMLEFT", N.content, "BOTTOM", 6, 8)
+  Ui.Tip(N.full, function(tt)
+    tt:AddLine("Full window", 1, 0.82, 0)
+    tt:AddLine("Turns off the compact view. The window's layout button turns it on again.", 1, 1, 1, true)
+  end)
+end
+function UIPS.CheckSmall()
+  if not (S and S.small) then return end
+  local win = TCF.window
+  local compact = win and win.IsCompact and win:IsCompact()
+  if not compact then if S.small:IsShown() then S.small:Hide() end; return end
+  if S.smallOk or (S.round and S.round.begun and not S.round.done) or S.locked:IsShown() then return end
+  if not S.small:IsShown() then S.small:Open() end
 end
 
 function UIPS.CheckLocked()
@@ -691,8 +796,7 @@ local function buildRoom(page)
   R.kFill = tex(kb, "OVERLAY", "Interface\\Buttons\\WHITE8X8"); R.kFill:SetSize(1, 10); R.kFill:SetPoint("TOPLEFT", 13, -75); R.kFill:SetVertexColor(1, 0.8, 0.3)
   R.kAmt = Ui.Text(kb, "GameFontHighlightSmall", "", "LEFT"); R.kAmt:SetPoint("TOPLEFT", 12, -90)
   R.collect = Ui.Button(kb, "Collect", 90, 22, function()
-    local n = TCF:PSCollect()
-    if n and n > 0 then TCF:PGSound("loot", 2); TCF:Print(string.format("Your kittens sewed %s Stitches.", big(n))) end
+    UIPS.Collected(TCF:PSCollect())
     UIPS.Refresh()
   end)
   R.collect:SetPoint("BOTTOMRIGHT", -10, 8)
@@ -711,7 +815,7 @@ local function buildRoom(page)
     c.u = u
     c.icon = tex(c, "ARTWORK", TCF.Icon(u.icon), 36, 36); c.icon:SetPoint("LEFT", 8, 0); c.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     c.name = Ui.Text(c, "GameFontNormalSmall", u.name, "LEFT"); c.name:SetPoint("TOPLEFT", 50, -8)
-    c.lv = Ui.Text(c, "GameFontHighlightSmall", "", "LEFT"); c.lv:SetPoint("TOPLEFT", 50, -26)
+    c.lv = Ui.Text(c, "GameFontHighlightSmall", "", "LEFT"); c.lv:SetPoint("TOPLEFT", 50, -24); c.lv:SetWidth(124)
     c.buy = Ui.Button(c, "Buy", 96, 22, function()
       local ok, why = TCF:PSBuy(u.key)
       if ok then TCF:PlaySound("buy") elseif why then TCF:Print(why) end
@@ -852,7 +956,7 @@ local function buildBook(page)
       local bg = tex(pv, "BACKGROUND"); bg:SetAllPoints()
       local pc = patternColor(p); bg:SetColorTexture(pc[1] * 0.9, pc[2] * 0.9, pc[3] * 0.9, 1)
       c.preview, c.p = pv, p
-      c.name = Ui.Text(c, "GameFontNormalSmall", p.name, "LEFT"); c.name:SetPoint("TOPLEFT", 98, -8); c.name:SetWidth(118)
+      c.name = Ui.Text(c, "GameFontNormalSmall", shortName(p), "LEFT"); c.name:SetPoint("TOPLEFT", 98, -8); c.name:SetWidth(118)
       if c.name.SetWordWrap then c.name:SetWordWrap(false) end
       c.stars = Ui.Text(c, "GameFontHighlightSmall", "", "LEFT"); c.stars:SetPoint("TOPLEFT", 98, -26)
       c.best = Ui.Text(c, "GameFontDisableSmall", "", "LEFT"); c.best:SetPoint("TOPLEFT", 98, -42)
@@ -1043,7 +1147,7 @@ function UIPS.Refresh()
     newRound()
   end
   local k = view.tabKey or "sew"
-  if k == "sew" then UIPS.RefreshSide(); UIPS.CheckLocked()
+  if k == "sew" then UIPS.RefreshSide(); UIPS.CheckLocked(); UIPS.CheckSmall()
   elseif k == "room" then refreshRoom()
   elseif k == "book" then refreshBook()
   elseif k == "season" then refreshSeason() end
@@ -1057,19 +1161,24 @@ local function build(win)
   view = TCF.UI.PG.Takeover(win, { key = "ps", title = "Pattern Stitch", sub = "Cutting Table", icon = "Trade_Tailoring",
     backTip = "Back to the Professions page. An unfinished seam is finished as it stands.",
     onOpen = function(v)
-      TCF:PSCollect()
-      if not S.round or S.round.done then newRound() end
+      local whole, extra = TCF:PSCollect()
+      if not S.round or S.round.done then S.resultIn = nil; newRound() end
       UIPS.SelectTab(v.tabKey or "sew")
+      UIPS.Collected(whole, extra, true)
     end,
     onClose = function(v)
+      S.resultIn = nil
       if S.round and S.round.begun and not S.round.done then
         PS().Abandon(TCF, S.round)
         S.result:Hide(); S.stamp:Hide()
       end
       S.locked:Hide()
       S.round = nil
+      S.smallOk = nil
     end })
   UIPS.view = view
+  -- shown again after a main tab (maybe on another cat): bring the scene up to date
+  if view.HookScript then view:HookScript("OnShow", function() UIPS.Refresh() end) end
   view.tabs, view.pages = {}, {}
   for i, t in ipairs(TABS) do
     local b = Ui.Button(view.top, t.name, 130, 24, function() TCF:PlaySound("click"); UIPS.SelectTab(t.key) end)
@@ -1080,6 +1189,11 @@ local function build(win)
     local p = CreateFrame("Frame", nil, view.area); p:SetAllPoints(); p:Hide()
     view.pages[t.key] = p
   end
+  -- the kittens' basket banner, over every tab
+  view.welcome = TCF.UI.PG.Banner(view.area, 420, 64)
+  view.welcome:ClearAllPoints(); view.welcome:SetPoint("TOP", 0, -150)
+  if view.welcome.SetFrameLevel and view.area.GetFrameLevel then view.welcome:SetFrameLevel((view.area:GetFrameLevel() or 1) + 90) end
+  view.welcome:SetScript("OnUpdate", function(self, e) self:Update(e) end)
   local help = Ui.Button(view.top, "How it works", 120, 24, function() UIPS.Help() end)
   help:SetPoint("TOPRIGHT", 0, 0)
   buildSew(view.pages.sew)
@@ -1093,7 +1207,7 @@ local function build(win)
   H.text:SetText(table.concat({
     "|cffffd100Sew.|r Press and hold on the needle, then follow the chalk line to its end before the clock runs out. Stitches on the line are green, a little off gold, far off red. Pins prick your paw and break your streak. Sew through glints for extra Stitches.",
     "|cffffd100Grades.|r Accuracy, how much you sewed and the time left make a grade: C, B, A or S.",
-    "|cffffd100Fresh rounds.|r You store 4, one comes back every 3 hours. A Fresh round pays Trade Gold (seconds of your cat's own cloth income), Tailoring skill (5 points a day at most), Silken Thread reputation, TapCoins, an S a Spool of Gold Thread, and an A or S a chance at a rare find (sure after 12 S seams without one). Practice rounds still give Stitches and stars.",
+    "|cffffd100Fresh rounds.|r You store 4, one comes back every 3 hours. A Fresh round pays Trade Gold (seconds of your cat's own cloth income), Silken Thread reputation, TapCoins, an S a Spool of Gold Thread, and an A or S a chance at a rare find (sure after 12 S seams without one). Every round you sew, Fresh or practice, gives Stitches, stars and Tailoring skill (5 points a day at most).",
     "|cffffd100The Workroom.|r Stitches buy upgrades and Apprentice Kittens, who keep sewing while you're away. Better workrooms open with more Stitches this Season and a better Tailoring trade.",
     "|cffffd100Seasons.|r Close one for Thimbles: +10% Stitches each, for good, and milestones that keep upgrades.",
     "Pattern Stitch is the Tailoring game of Mage, Priest and Warlock cats.",
