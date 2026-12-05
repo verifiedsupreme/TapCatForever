@@ -30,6 +30,7 @@ def check(seed, load_addon):
     _rules(seed, load_addon)
     _finds(seed, load_addon)
     _review(seed, load_addon)
+    _final(seed, load_addon)
     _grove(seed, load_addon)
     _garden(seed, load_addon)
     _ui(seed, load_addon)
@@ -969,8 +970,20 @@ def _ui(seed, load_addon):
   for _ = 1, 60 do UI.Step(1 / 60) end
   UI.CursorOverride = nil
   ck(r.begun and not r.done, "begun")
+  local said = {}
+  local realPrint0 = T.Print
+  T.Print = function(_, m) said[#said + 1] = m end
   UI.view:Close()
+  T.Print = realPrint0
   ck(r.done and not UI.view:IsShown(), "closing finishes the round")
+  ck(said[1] and said[1]:find("Grade", 1, true) and said[1]:find("Nectar", 1, true), "leaving with Back says what the round paid: " .. tostring(said[1]))
+  -- its result card is still there when the view opens again (no new round over it)
+  UI.Open("play")
+  ck(S.round == r and S.res == r.res and S.result:IsShown(), "the card waits after Back")
+  UI.Open("play")
+  S.result.again.scripts.OnClick(S.result.again)
+  ck(S.round ~= r and not S.round.done, "Play again makes a new round")
+  UI.view:Close()
   -- the play page hides with a round in flight (another main-window tab, the window closed): the round is
   -- finished as it stands, paid, and said in chat; a hidden round is no visit to the hive
   UI.Open("play")
@@ -1046,6 +1059,15 @@ def _ui(seed, load_addon):
   UI.RefreshHud(); UI.RefreshHud(); UI.RefreshHud()
   ck(sets <= 1, "the HUD text is set once while nothing changes: " .. sets)
   S.hud.right.SetText = realSet
+  ck(S.hud.right:GetText():find("crosses left", 1, true), "crosses left: " .. tostring(S.hud.right:GetText()))
+  -- the help card can't be opened over a round in flight
+  local hr = S.round
+  hr.begun = true
+  local helpBtn
+  for _, f in ipairs(_frames) do if f.kind == "Button" and f.GetText and f:GetText() == "How it works" then helpBtn = f end end
+  if helpBtn then helpBtn.scripts.OnClick(helpBtn) end
+  ck(helpBtn and not UI.view.help:IsShown(), "no help card mid-round")
+  hr.begun = false
   UI.SelectTab("grove")
   UI.SelectTab("journal")
   ck(P.journal.title:GetText():find("of 12"), "the journal title")
@@ -1058,7 +1080,15 @@ def _ui(seed, load_addon):
   ck(swarmOn == false and P.swarm.gain:GetText():find("not yet") and not P.swarm.gain:GetText():find("+7", 1, true), "under 10: no Swarm offered: " .. tostring(P.swarm.gain:GetText()))
   ck(P.swarm.why:GetText():find("at least 10"), "says why: " .. tostring(P.swarm.why:GetText()))
   st.rj = 0
+  -- 17 waiting but too little Nectar this run: it says how many wait, not the next threshold
+  st.run, st.ever = 5e5, 3e6
+  UI.SelectTab("swarm")
+  ck(swarmOn == false and P.swarm.gain:GetText():find("+17 Royal Jelly waiting", 1, true), "waiting Royal Jelly: " .. tostring(P.swarm.gain:GetText()))
   st.run, st.ever = 2e6, 2e6
+  -- the Play tab nudges toward the Swarm, and shows the run's Nectar
+  UI.SelectTab("play")
+  ck(S.side.info:GetText():find("Swarm now", 1, true), "the Play tab says a Swarm is ready: " .. tostring(S.side.info:GetText()))
+  ck(S.side.run:GetText():find("this run", 1, true), "Nectar this run")
   UI.SelectTab("swarm")
   ck(swarmOn == true, "14 due: the Swarm button is on")
   P.swarm.btn.scripts.OnClick(P.swarm.btn)
@@ -1122,6 +1152,69 @@ def _ui(seed, load_addon):
   ck(S.locked:IsShown() and not S.locked.try:IsShown(), "the locked card, no free round")
   UI.view:Close()
 ''', "ui")
+
+
+def _final(seed, load_addon):
+    # final review: the Grove's Trade Gold ignores food and potion buffs; Waggle Dance only lifts the
+    # pollination term of the expected rate; Hybrid Lore shows a flower not already shown; milestones
+    # reach the result card; flowers keep clear of the start daisy; practice says it pays skill
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  setHerb(true); learn(300)
+  local st = T:GroveState()
+  -- a dish and a potion before a round don't raise its pay
+  local realGather = T.GatherIncome
+  local realFood = T.FoodBuff
+  local buff = 1
+  T.FoodBuff = function(self, kind, ...) if kind == "mining" then return buff end return realFood(self, kind, ...) end
+  T.GatherIncome = function(self) return 100 * self:FoodBuff("mining") end
+  local base = T:GroveIncome()
+  buff = 1.5 * 1.15
+  ck(near(T:GroveIncome(), base) and base >= 100, "food and potions don't lift the Grove's income: " .. T:GroveIncome() .. " vs " .. base)
+  T.FoodBuff, T.GatherIncome = realFood, realGather
+  -- Waggle Dance: only the pollination term grows
+  st.up.waggle = nil
+  local r0 = T:GroveCurrentRate(st)
+  st.up.waggle = 3
+  local r3 = T:GroveCurrentRate(st)
+  ck(r3 > r0 and r3 < r0 * 1.5, "Waggle Dance lifts the pollinations only: " .. r0 .. " " .. r3)
+  st.up.waggle = nil
+  -- Hybrid Lore: two pairings with Silverleaf show two different flowers
+  st.nectar = 1e9
+  local _, h1 = T:GroveBuy("lore")
+  local _, h2 = T:GroveBuy("lore")
+  ck(h1 and h2 and st.lore[h1.key] ~= st.lore[h2.key], "lore never shows the same flower twice: " .. tostring(h1 and st.lore[h1.key]) .. " " .. tostring(h2 and st.lore[h2.key]))
+  -- a milestone in a round shows on its card, right under the Nectar
+  st.ever = 0
+  local res = FAKE({ pol = 30 })
+  local hive
+  for i, l in ipairs(res.lines) do if l.text:find("Bee Hive blueprint", 1, true) then hive = i end end
+  ck(hive == 2, "the hive blueprint on the card: " .. tostring(hive))
+  -- a practice round says it pays a little skill
+  st.useFresh = false
+  res = FAKE({ pol = 30 })
+  local prac
+  for _, l in ipairs(res.lines) do if l.text:find("Practice round", 1, true) then prac = l.text end end
+  ck(prac and prac:find("a little skill", 1, true) and not prac:find("Nectar only", 1, true), "practice: " .. tostring(prac))
+  st.useFresh = true
+  -- Felwood's milestone says the Swarm is ready
+  local fel
+  for _, m in ipairs(GV.def.milestones or {}) do if m.key == "bed4" then fel = m end end
+  ck(fel and fel.card:find("Swarm", 1, true), "Felwood's card names the Swarm")
+  -- flowers never sit on the start daisy
+  local worst = 1e9
+  for i = 1, 300 do
+    for bi = 1, #GV.BEDS do
+      local b = GV.NewBed({ bed = GV.BEDS[bi], seed = i * 7 + bi, species = { GV.BEDS[bi].herbs[1], GV.BEDS[bi].herbs[2], GV.BEDS[bi].herbs[3] } })
+      for _, f in ipairs(b.flowers) do
+        local d = math.sqrt((f.x - GV.START_X) ^ 2 + (f.y - GV.START_Y) ^ 2)
+        if d < worst then worst = d end
+      end
+    end
+  end
+  ck(worst >= 50, "flowers keep clear of the start daisy: " .. worst)
+''', "final")
 
 
 def _board(seed, load_addon):

@@ -37,6 +37,8 @@ GV.BW, GV.BH = 620, 400
 GV.FLOWER_R, GV.BEE_R, GV.WASP_R = 24, 13, 13
 GV.TOP = 34                       -- the HUD strip at the top of the bed: no flowers there
 GV.START_X, GV.START_Y = 310, 215 -- the hover-to-start ring
+-- the daisy and the line of text under it, which flowers are kept clear of
+GV.START_CLEAR = { { x = 310, y = 215 }, { x = 255, y = 268 }, { x = 365, y = 268 } }
 GV.START_SECS = 0.6
 
 local Bed = {}
@@ -50,8 +52,8 @@ end
 
 ---------------------------------------------------------------- the layout
 -- n points at least minDist apart and at least avoidR from every point of `avoid` (default
--- minDist * 0.7); a crowded bed relaxes both a little
-local function place(self, n, minDist, avoid, avoidR)
+-- minDist * 0.7); a crowded bed relaxes both a little (`hard`: avoidR never relaxes)
+local function place(self, n, minDist, avoid, avoidR, hard)
   local rng = self.rng
   local pts = {}
   local W, H, M = GV.BW, GV.BH, 46
@@ -59,7 +61,7 @@ local function place(self, n, minDist, avoid, avoidR)
   local tries = 0
   while #pts < n and tries < 4000 do
     tries = tries + 1
-    if tries % 300 == 0 then dist, far = dist * 0.9, far * 0.9 end
+    if tries % 300 == 0 then dist, far = dist * 0.9, hard and far or far * 0.9 end
     local x, y = rng:Range(M, W - M), rng:Range(GV.TOP + M - 8, H - M)
     local ok = true
     for _, p in ipairs(pts) do if d2(x, y, p.x, p.y) < dist * dist then ok = false; break end end
@@ -92,7 +94,8 @@ function GV.NewBed(opts)
   self.comboCap = ({ 0, 0.20, 0.35, 0.50 })[min(3, up.waggle or 0) + 1]
   -- the flowers: 6 or 7 for two species, 8 for three (every species at least twice)
   local n = nsp >= 3 and 8 or (rng:Chance(0.5) and 7 or 6)
-  local pts = place(self, n, 124 * (bed.spread or 1))
+  -- (clear of the start daisy and its prompt, so no flower ever hides where the round begins)
+  local pts = place(self, n, 124 * (bed.spread or 1), GV.START_CLEAR, 66, true)
   self.flowers = {}
   for i, p in ipairs(pts) do
     local f = { x = p.x, y = p.y, bx = p.x, by = p.y, sp = ((i - 1) % nsp) + 1, phase = rng:Range(0, 2 * pi),

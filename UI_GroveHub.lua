@@ -63,7 +63,9 @@ local function buildGrove(page)
       if ok then
         TCF:PlaySound("buy")
         if u.key == "lore" and why then
-          TCF:Print(string.format("Hybrid Lore: %s is part of a secret pairing.", UIG.SeedName(why.herbs[1])))
+          local herb = TCF:GroveState().lore[why.key] or why.herbs[1]
+          local bed = GV().BEDS[why.bed or 1]
+          TCF:Print(string.format("Hybrid Lore: %s is part of a secret %s in %s.", UIG.SeedName(herb), why.triple and "three-flower pairing" or "pairing", bed and bed.name or "the Grove"))
         end
       elseif why then TCF:Print(why) end
       Hub.Refresh("grove")
@@ -321,6 +323,7 @@ local function refreshSwarm()
       GVt.SWARM_MIN, GVt.SWARM_MIN, big(nextAt), big(st.ever))
   end
   if can then W.gain:SetText(string.format("A Swarm now: %s+%d Royal Jelly|r", hex(C().gold), gain))
+  elseif gain >= GVt.SWARM_MIN then W.gain:SetText(string.format("A Swarm now: |cff999999not yet|r  (+%d Royal Jelly waiting)", gain))
   else W.gain:SetText(string.format("A Swarm now: |cff999999not yet|r  (next +%d at %s Nectar ever)", GVt.SWARM_MIN, big(nextAt))) end
   W.why:SetText(why and ("|cffff7060" .. why .. "|r") or string.format("Each Royal Jelly past this needs more Nectar ever: one more at %s.", big(nextAt)))
   W.btn:SetEnabled(can and not (UIG.LockedRound and UIG.LockedRound()))

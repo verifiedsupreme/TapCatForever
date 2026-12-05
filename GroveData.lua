@@ -152,7 +152,7 @@ GV.UPGRADES = {
   { key = "hive", name = "Bee Hive", icon = "INV_Misc_Food_09", base = 500, growth = 1, max = 1, seen = true,
     text = "A helper bee joins your rounds and pollinates a pair every 8 seconds. The hive also makes Nectar while you're away, and uses a Fresh round that would go to waste." },
   { key = "workers", name = "Worker Bees", icon = "Spell_Nature_InsectSwarm", base = 300, growth = 1.7, max = 20, needHive = true,
-    text = "The hive works a little harder: +0.1 points of your hand rate a worker." },
+    text = "The hive works a little harder: +0.1% of your hand rate a worker (the hive starts at 0.5%)." },
   { key = "queen", name = "Queen's Favor", icon = "INV_Crown_01", base = 1500, growth = 2, max = 10, needHive = true,
     text = "x1.04 hive output a level, compounding (the Grove Mastery cap still holds)." },
   { key = "cellar", name = "Nectar Cellar", icon = "INV_Drink_13", base = 1000, growth = 2.5, max = 4, needHive = true,

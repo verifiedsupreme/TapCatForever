@@ -242,12 +242,20 @@ function TCF:GroveBuy(key)
   local shown
   if key == "lore" then
     shown = GV.LoreNext(st)
-    if shown then st.lore[shown.key] = shown.herbs[1] end
+    if shown then st.lore[shown.key] = GV.LoreHerb(st, shown) end
   end
   if self.MarkDirty then self:MarkDirty() end
   return true, shown
 end
 
+-- the flower of a secret pairing that Hybrid Lore shows: one no other shown pairing already names
+-- (Moonpetal Lily and Grave Moss both have Silverleaf, so the second shows Earthroot)
+function GV.LoreHerb(st, h)
+  local used = {}
+  for _, herb in pairs(st.lore or {}) do used[herb] = true end
+  for _, herb in ipairs(h.herbs) do if not used[herb] then return herb end end
+  return h.herbs[1]
+end
 -- Hybrid Lore: the next secret pairing to show one flower of (not found, not shown yet; the
 -- lowest bed first, pairs before triples)
 function GV.LoreNext(st)
@@ -281,8 +289,15 @@ function GV.GardenIncomeBase(self)
   end
   return max(0, total)
 end
+-- the gathering spots' income at its base (no food or potion buff: a Nightfin Soup or a Swiftness Potion
+-- drunk just before a round doesn't raise its Trade Gold, as for the garden above)
+function GV.GatherIncomeBase(self)
+  local g = self.GatherIncome and self:GatherIncome() or 0
+  local buff = self.FoodBuff and self:FoodBuff("mining") or 1
+  return num(g, 0) / max(1e-9, num(buff, 1))
+end
 function TCF:GroveIncome()
-  local inc = (self.GatherIncome and self:GatherIncome() or 0) + GV.GardenIncomeBase(self)
+  local inc = GV.GatherIncomeBase(self) + GV.GardenIncomeBase(self)
   return max(0, num(inc, 0))
 end
 
@@ -315,8 +330,9 @@ function TCF:GroveCurrentRate(st)
   local wings = 1.10 ^ (L.wings or 0)
   local cross = (2 + (L.meadow or 0)) * 5 * 1.2 ^ (L.comb or 0) * ((L.meadow or 0) >= 2 and 1.5 or 1)
   local gold = 25 * (L.golden or 0) * wings * (b.golden2x and 2 or 1)
+  -- (Waggle Dance's chain bonus only lifts pollinations, so its expected lift goes on that term alone)
   local combo = COMBO[min(3, L.waggle or 0) + 1]
-  return (p * wings + cross + gold) * b.mult * GV.GRADE_MULT.B * combo * (1 + GV.RJ_BONUS * st.rj) / GV.ROUND_SECS
+  return (p * wings * combo + cross + gold) * b.mult * GV.GRADE_MULT.B * (1 + GV.RJ_BONUS * st.rj) / GV.ROUND_SECS
 end
 function TCF:GroveHiveEff(st)
   st = st or self:GroveState()
@@ -585,17 +601,20 @@ end
 GV.GiveItem = giveItem
 local function title(self, t) if self.EarnTitle then self:EarnTitle(t) end end
 local function say(self, text) if self.Print and not self.tradeQuiet then self:Print(text, true) end end
-local function addMS(key, name, test, reward, text)
-  MILESTONES[#MILESTONES + 1] = { key = key, name = name, test = test, reward = reward, text = text }
+-- card: the line the round's result card shows when the milestone is reached in it
+local function addMS(key, name, test, reward, text, card)
+  MILESTONES[#MILESTONES + 1] = { key = key, name = name, test = test, reward = reward, text = text, card = card }
 end
+GV.SWARM_NOTE = "You can Swarm now in the Swarm tab for Royal Jelly."
 addMS("hive", "First 100 Nectar", function(self, st) return st.ever >= 100 end,
   function(self, st) st.hiveSeen = true; say(self, "The Bee Hive blueprint is in your Grove. A helper bee and Nectar while you're away.") end,
-  "The Bee Hive blueprint appears in the Grove.")
+  "The Bee Hive blueprint appears in the Grove.", "The Bee Hive blueprint is in your Grove tab.")
 for i = 2, #GV.BEDS do
   local b = GV.BEDS[i]
   addMS("bed" .. i, b.name, function(self, st) return st.tierBest >= i end,
-    function(self, st) say(self, string.format("Cross-Pollination: %s is open. %s", b.name, b.about)) end,
-    string.format("Open %s (x%d Nectar).", b.name, b.mult))
+    function(self, st) say(self, string.format("Cross-Pollination: %s is open. %s", b.name, b.about) .. (b.key == "felwood" and (" " .. GV.SWARM_NOTE) or "")) end,
+    string.format("Open %s (x%d Nectar).", b.name, b.mult),
+    string.format("%s is open: x%d Nectar. Pick it on the right.", b.name, b.mult) .. (b.key == "felwood" and (" " .. GV.SWARM_NOTE) or ""))
 end
 for _, step in ipairs(GV.JOURNAL_STEPS) do
   addMS("j" .. step.n, string.format("Hybrid Journal %d of 12", step.n), function(self, st) return self:GroveJournal(st) >= step.n end,
@@ -603,7 +622,7 @@ for _, step in ipairs(GV.JOURNAL_STEPS) do
       if step.item then giveItem(self, step.item) end
       if step.title then title(self, step.title) end
       say(self, string.format("Hybrid Journal %d of 12: %s.", step.n, step.text))
-    end, step.text)
+    end, step.text, string.format("Hybrid Journal %d of 12: %s", step.n, step.text))
 end
 -- the account's first S pays 5 TapCoins once. They count toward the day's TapCoin cap, so when the cap
 -- has no room for all 5 they wait (the account flag stays unset) and are paid on a later hand round.
@@ -617,7 +636,8 @@ end
 -- paid by GroveFinish right after the milestones, so the coins show in that round's results
 addMS("firstS", "First S grade", function(self, st) return st.sGrades >= 1 end, nil, "5 TapCoins once per account.")
 addMS("pol10k", "10,000 pollinations", function(self, st) return st.pols >= 10000 end,
-  function(self, st) giveItem(self, "acc_grove_bee") end, "A tiny bumblebee that perches on your cat's ear.")
+  function(self, st) giveItem(self, "acc_grove_bee") end, "A tiny bumblebee that perches on your cat's ear.",
+  "10,000 pollinations: a Tiny Bumblebee now perches on your cat's ear.")
 addMS("swarm1", "First Swarm", function(self, st) return st.swarms >= 1 end, nil, "Royal Jelly and Grove Mastery.")
 
 -- titles, cosmetics and the one-time TapCoins of 10 x rank when the ACCOUNT's highest rank rises
@@ -921,13 +941,18 @@ function TCF:GroveFinish(round)
     local rolls = self:PGTake(KEY, "practiceRolls", GV.SKILL_ROLLS, GV.PRACTICE_ROLLS_DAY, "day")
     local ups = skillRolls(self, round.species, rolls)
     if ups > 0 then line(L, string.format("Herbalism skill +%d (now %d)", ups, skill(self)), BLUE) end
-    line(L, "Practice round: Nectar only. Fresh rounds also pay Trade Gold, Blessed Seeds and rare herbs.", GREY)
+    line(L, "Practice round: Nectar and a little skill. Fresh rounds also pay Trade Gold, Blessed Seeds and rare herbs.", GREY)
   end
   -- beds and milestones, then the account's first-S TapCoins (on a day whose TapCoin limit is full
   -- they wait for a later round)
   local best = self:GroveBestBed(st)
   if best > st.tierBest then st.tierBest = best end
   res.milestones = self:PGCheckMilestones(KEY)
+  -- (a new bed, a Journal reward or the hive go right under the Nectar, so the card never cuts them)
+  local at = 2
+  for _, m in ipairs(res.milestones) do
+    if m.card then table.insert(L, min(at, #L + 1), { text = m.card, color = PINK }); at = at + 1 end
+  end
   local gotS = GV.PayFirstS(self)
   if gotS > 0 then
     res.coins = (res.coins or 0) + gotS

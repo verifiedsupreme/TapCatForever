@@ -86,6 +86,7 @@ local function newRound()
   local st = TCF:GroveState()
   local r, why = TCF:GroveNewRound({ bed = st.bed })
   S.round, S.why = r, why
+  S.unseen = nil
   S.cls = TCF.db and TCF.db.class
   S.res, S.gustT, S.gustWarn, S.newFound = nil, 0, 0, {}
   S.parts:Clear(); S.floats:Clear()
@@ -180,7 +181,7 @@ local function events()
     elseif k == "gold" then
       S.parts:Emit(e.x, e.y, 12, "coins", { power = 0.6, size = 0.8 })
       S.parts:Emit(e.x, e.y, 10, "sparkle", { color = GV().GOLD_COLOR })
-      S.floats:Add("Golden flower +25", e.x, e.y - 30, GOLD, true)
+      S.floats:Add(S.round.bed.golden2x and "Golden flower +50" or "Golden flower +25", e.x, e.y - 30, GOLD, true)
       TCF:PGSound("loot", 3)
     elseif k == "knock" then
       S.shake:Kick(6, 0.25)
@@ -241,21 +242,27 @@ end
 UIG.Finish = function() if S and S.round and S.round.begun and not S.round.done then finish() end end
 
 -- the play page hid with a round in flight: another main-window tab, the TapCat window closed, or the
--- view closed. The round can't go on unseen (its clock stops with the page, and a reload would lose it
--- with its Fresh charge), so it is finished as it stands and paid to the cat that began it.
-function UIG.FinishHidden(why)
+-- view closed with Back. The round can't go on unseen (its clock stops with the page, and a reload would
+-- lose it with its Fresh charge), so it is finished as it stands and paid to the cat that began it. Its
+-- result card waits on the Play tab (S.unseen keeps it past Back), and `tell` says what it paid in chat.
+function UIG.FinishHidden(tell)
   if not (S and S.round and S.round.begun and not S.round.done) then return false end
   local r = S.round
   local other = r.cls and r.cls ~= (TCF.db and TCF.db.class)
-  if other then TCF:GroveFinish(r) else finish(true) end
-  if why then TCF:Print(why) end
+  local res
+  if other then res = TCF:GroveFinish(r) else finish(true); res = S.res; S.unseen = res and true or nil end
+  if tell then
+    local msg = "Your Cross-Pollination round was finished as it stood when you left it"
+    if res and res.grade and not res.free then
+      msg = msg .. string.format(": Grade %s, +%s Nectar", res.grade.name or res.grade.key, big(res.nectar))
+      if (res.gold or 0) > 0 and TCF.GoldStr then msg = msg .. ", +" .. TCF.GoldStr(res.gold) .. " Trade Gold" end
+    end
+    msg = msg .. (other and "." or ". Its results wait on the Play tab.")
+    TCF:Print(msg)
+  end
   return true
 end
-local function onPlayHidden()
-  -- closing the view with Back says so on its own button, so only the other ways print a line
-  local why = view and view:IsOpen() and "Your Cross-Pollination round was finished as it stood when the window closed." or nil
-  UIG.FinishHidden(why)
-end
+local function onPlayHidden() UIG.FinishHidden(true) end
 
 -- the player switched cats with the view open: a round belongs to the cat it was made for, so a round
 -- not begun is made again for this cat, and a begun one is finished as it stands for the cat that began
@@ -519,7 +526,7 @@ function UIG.RefreshHud()
   local chain = ((bed.comboCap or 0) > 0 and (stt.chain or 0) >= 2 and bed.t - (stt.lastPol or -9) <= 1.5) and stt.chain or 0
   if H.kRound ~= r or H.kPol ~= pol or H.kCross ~= bed.crossLeft or H.kCalm ~= calm or H.kChain ~= chain then
     H.kRound, H.kPol, H.kCross, H.kCalm, H.kChain = r, pol, bed.crossLeft, calm, chain
-    local text = string.format("%s%d|r pollinated  %s%d|r %s", HEX_GREEN, pol, HEX_PURPLE, bed.crossLeft, bed.crossLeft == 1 and "cross" or "crosses")
+    local text = string.format("%s%d|r pollinated  %s%d|r %s left", HEX_GREEN, pol, HEX_PURPLE, bed.crossLeft, bed.crossLeft == 1 and "cross" or "crosses")
     if calm > 0 then text = text .. string.format("  calm %d s", calm) end
     if chain > 0 then text = text .. string.format("  %schain %d|r", HEX_GOLD, chain) end
     H.right:SetText(text)
@@ -565,6 +572,14 @@ end
 
 ---------------------------------------------------------------- the side panel
 local function curBed() return TCF:GroveState().bed end
+-- a Swarm could be made right now (the Play tab nudges the player to the Swarm tab)
+function UIG.SwarmReady(st)
+  local GVt = GV()
+  st = st or TCF:GroveState()
+  if not TCF:GroveOpen() or (st.run or 0) < GVt.SWARM_RUN then return false end
+  if GVt.SwarmSkillWhy and GVt.SwarmSkillWhy(TCF) then return false end
+  return (TCF:GroveSwarmGain() or 0) >= GVt.SWARM_MIN
+end
 local function lockedRound() return S and S.round and S.round.begun and not S.round.done end
 UIG.LockedRound = lockedRound
 
@@ -579,12 +594,17 @@ local function pairHints(species, st)
   end
   for i = 1, #species do for j = i + 1, #species do try(species[i], species[j]) end end
   if #species >= 3 and (st.up.meadow or 0) >= 2 then try(species[1], species[2], species[3]) end
-  -- Hybrid Lore: a flower here is part of a secret pairing
+  -- Hybrid Lore: a flower here is part of a secret pairing (one line a flower)
+  local here, told = {}, {}
+  for _, s in ipairs(species) do here[s] = true end
   for k, herb in pairs(st.lore) do
-    if not st.journal[k] then
-      for _, s in ipairs(species) do
-        if s == herb then out[#out + 1] = string.format("%sHybrid Lore:|r %s is part of a secret pairing.", hex(BLUE), seedName(herb)) end
-      end
+    if not st.journal[k] and here[herb] then told[herb] = (told[herb] or 0) + 1 end
+  end
+  for _, s in ipairs(species) do
+    local n = told[s]
+    if n then
+      out[#out + 1] = string.format("%sHybrid Lore:|r %s is part of %s.", hex(BLUE), seedName(s), n == 1 and "a secret pairing" or (n .. " secret pairings"))
+      told[s] = nil
     end
   end
   return out
@@ -602,7 +622,7 @@ function UIG.RefreshSide()
     if S.round and not S.round.begun and not S.round.done and S.round.bedIdx ~= st.bed then newRound() end
   end
   side.nectar:SetText(UIG.NectarIcon(18) .. " " .. big(st.nectar) .. " Nectar")
-  side.run:SetText(st.rj > 0 and string.format("%s %d Royal Jelly: +%d%% Nectar", UIG.JellyIcon(12), st.rj, floor(st.rj * GVt.RJ_BONUS * 100 + 0.5))
+  side.run:SetText(st.rj > 0 and string.format("%s this run   %s %d (+%d%%)", big(st.run), UIG.JellyIcon(12), st.rj, floor(st.rj * GVt.RJ_BONUS * 100 + 0.5))
     or string.format("%s Nectar this run", big(st.run)))
   setShown(side.pips, open); setShown(side.fresh, open); setShown(side.freshLabel, open)
   if open then side.pips:Refresh() end
@@ -653,6 +673,7 @@ function UIG.RefreshSide()
   else
     info = "Next round: Fresh. Trade Gold, Blessed Seeds, rare herbs, reputation and double Nectar."
   end
+  if open and not lockedRound() and UIG.SwarmReady(st) then info = info .. " |cffffd100You can Swarm now (Swarm tab).|r" end
   side.info:SetText(info)
 end
 
@@ -944,8 +965,8 @@ function UIG.Refresh()
   if k == "play" then UIG.RefreshSide(); UIG.CheckLocked()
   elseif UIG.Hub and UIG.Hub.Refresh then UIG.Hub.Refresh(k) end
   local st = TCF:GroveState()
-  local bi = TCF:GroveOpen() and st.bed or 1
-  view:SetSign(nil, string.format("%s  %s %s", GV().BEDS[bi].name, UIG.NectarIcon(12), big(st.nectar)))
+  -- (the Nectar alone: with a bed's name too the sign's narrow line cut it off; the bed is on the right)
+  view:SetSign(nil, string.format("%s %s Nectar", UIG.NectarIcon(12), big(st.nectar)))
 end
 
 local function build(win)
@@ -956,16 +977,19 @@ local function build(win)
       TCF:GroveTouch()
       local n = TCF:GroveOpen() and TCF:GroveCollect() or 0
       if n > 0 then TCF:Print(string.format("Your Bee Hive made %s Nectar while you were away.", big(n))) end
-      if not S.round or S.round.done then newRound() end
+      -- a round finished when the player left with Back keeps its card up until it has been seen
+      if S.unseen and S.round and S.round.done and S.res then
+        S.unseen = nil
+        UIG.ShowResult(S.res)
+      elseif not S.round or S.round.done then newRound() end
+      S.unseen = nil
       UIG.SelectTab(v.tabKey or "play")
     end,
     onClose = function(v)
-      if lockedRound() then
-        GV().Abandon(TCF, S.round)
-        S.result:Hide(); S.stamp:Hide()
-      end
+      -- (the play page's OnHide has usually finished it already; this is for when it hasn't)
+      if lockedRound() then UIG.FinishHidden(true) end
       S.locked:Hide()
-      S.round = nil
+      if not (S.unseen and S.round and S.round.done) then S.round = nil end
     end })
   UIG.view = view
   -- a round in play counts as a visit to the hive only while the player can see it
@@ -984,7 +1008,11 @@ local function build(win)
     local p = CreateFrame("Frame", nil, view.area); p:SetAllPoints(); p:Hide()
     view.pages[t.key] = p
   end
-  local help = Ui.Button(view.top, "How it works", 120, 24, function() UIG.Help() end)
+  local help = Ui.Button(view.top, "How it works", 120, 24, function()
+    -- (the round's clock and wasps would carry on under the card)
+    if lockedRound() then TCF:Print("Finish your round first."); return end
+    UIG.Help()
+  end)
   help:SetPoint("TOPRIGHT", 0, 0)
   buildPlay(view.pages.play)
   if UIG.Hub and UIG.Hub.Build then UIG.Hub.Build(view) end
@@ -1078,7 +1106,9 @@ function UIG.HeaderButton(page, win, anchor)
   btn:SetSize(24, 24)
   btn:SetPoint("LEFT", anchor, "RIGHT", 6, 0)
   if btn.SetFrameLevel and page.GetFrameLevel and page:GetFrameLevel() then btn:SetFrameLevel(page:GetFrameLevel() + 6) end
-  btn.tex = tex(btn, "ARTWORK", TCF.Icon("Trade_Herbalism")); btn.tex:SetAllPoints(); btn.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  -- the grove's own bumblebee on a meadow-green plate, so it never reads as a second Herbalism tab
+  btn.bg = tex(btn, "BACKGROUND"); btn.bg:SetAllPoints(); btn.bg:SetColorTexture(0.16, 0.26, 0.1, 0.95)
+  btn.tex = tex(btn, "ARTWORK", ART .. "bee1"); btn.tex:SetPoint("TOPLEFT", -2, 2); btn.tex:SetPoint("BOTTOMRIGHT", 2, -2)
   btn.ring = tex(btn, "OVERLAY", KIT .. "ring"); btn.ring:SetPoint("TOPLEFT", -9, 9); btn.ring:SetPoint("BOTTOMRIGHT", 9, -9)
   btn.ring:SetVertexColor(1, 0.9, 0.35); add(btn.ring)
   btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
