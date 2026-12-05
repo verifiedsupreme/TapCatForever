@@ -24,6 +24,14 @@ PRELUDE = r'''
   _sounds = {}
   local origSound = T.PlaySound
   T.PlaySound = function(self, kind) _sounds[#_sounds + 1] = kind end
+  -- (Faire.lua calls the reveal in a pcall: an error in it must still fail this test)
+  local origPlay = T.PlayFaireReveal
+  T.PlayFaireReveal = function(...)
+    local ok, res = pcall(origPlay, ...)
+    if not ok then fails[#fails + 1] = "the reveal broke: " .. tostring(res); error(res, 0) end
+    return res
+  end
+  geterrorhandler = function() return function(e) fails[#fails + 1] = "a reveal step broke: " .. tostring(e) end end
   local function step(f, n, dt)
     for _ = 1, n do if f.shown and not f.done then f.scripts.OnUpdate(f, dt or 0.02) end end
   end

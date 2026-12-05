@@ -199,6 +199,13 @@ local function squeeze(c, k)
   c.icon:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -c.ix * k, c.iy2)
 end
 
+-- the name pops from 1.6 to 1 on landing; a frame's offsets are in its own scale, so it is re-anchored
+local function nameScale(c, s)
+  c.nameHold:SetScale(s)
+  c.nameHold:ClearAllPoints()
+  c.nameHold:SetPoint("CENTER", c, "TOP", 0, c.ny / s)
+end
+
 -- sizes and fonts for a style: big (the single card and every Legendary), mid (a Spread), read (Sayge's
 -- Reading) and tile (the grid and the Haul, no words on it)
 local function layout(c, style)
@@ -219,7 +226,8 @@ local function layout(c, style)
   if c.name.SetWordWrap then c.name:SetWordWrap(true) end
   c.num1:ClearAllPoints(); c.num1:SetPoint("CENTER", c, "TOPLEFT", w * 0.19, -h * 0.085)
   c.num2:ClearAllPoints(); c.num2:SetPoint("CENTER", c, "TOPRIGHT", -w * 0.19, -h * 0.085)
-  c.nameHold:ClearAllPoints(); c.nameHold:SetPoint("CENTER", c, "TOP", 0, -h * 0.771)
+  c.ny = -h * 0.771
+  nameScale(c, 1)
   c.ribbon:ClearAllPoints(); c.ribbon:SetSize(w * 0.6, w * 0.15); c.ribbon:SetPoint("CENTER", c, "TOP", 0, -h * 0.625)
   c.back:SetTexCoord(0, 1, 0, V)
   squeeze(c, 1)
@@ -245,7 +253,7 @@ local function showBack(c)
   c.faceUp = false
   c.face:Hide(); c.frame:Hide(); c.icon:Hide(); c.shine:Hide()
   setTexts(c, false)
-  if c.item and c.item.chestIcon then
+  if c.item and c.item.chestPath and c.style == "tile" then
     c.back:SetTexture(c.item.chestPath); c.back:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     c.back:SetVertexColor(1, 1, 1); c.trim:Hide()
   else
@@ -370,7 +378,7 @@ end
 local function landCard(f, c, loud)
   setTexts(c, true)
   c.lt = 0
-  c.nameHold:SetScale(1.6)
+  nameScale(c, 1.6)
   restGlow(c)
   local r = c.item.r
   if c.style ~= "tile" then
@@ -396,7 +404,7 @@ local function finalCard(c)
   squeeze(c, 1)
   showFace(c)
   setTexts(c, true)
-  c.nameHold:SetScale(1)
+  nameScale(c, 1)
   restGlow(c)
   c:SetAlpha(1)
 end
@@ -643,7 +651,15 @@ create = function()
     s.burst:Update(e)
     if s.rayA > 0 then s.rays:SetRotation(s.t * 0.5); s.rays2:SetRotation(-s.t * 0.3) end
     s:Animate(e)
-    if not s.done then MODES[s.mode].step(s, e) end
+    if not s.done then
+      -- a step that breaks ends the reveal on the spot (everything is already given) and reports once
+      local ok, err = pcall(MODES[s.mode].step, s, e)
+      if not ok then
+        pcall(s.SkipToEnd, s)
+        s.done = true
+        if geterrorhandler then geterrorhandler()(err) else error(err, 0) end
+      end
+    end
   end)
 
   -- the little animations every face-up card keeps: the name pop, the Gilded foil sweep, the deck bar,
@@ -654,6 +670,7 @@ create = function()
       self:AnimCard(c, e)
     end
     if self.hero.item and self.hero:IsShown() then self:AnimCard(self.hero, e) end
+    if self.model:IsShown() and self.model.SetFacing then self.model:SetFacing(0.5 + 0.6 * sin(self.t * 0.9)) end
     local b = self.bar
     if b.t then
       b.t = b.t + e
@@ -666,7 +683,7 @@ create = function()
     if c.lt then
       c.lt = c.lt + e
       local u = min(1, c.lt / T.land)
-      c.nameHold:SetScale(1.6 - 0.6 * easeOut(u))
+      nameScale(c, 1.6 - 0.6 * easeOut(u))
       if u >= 1 then c.lt = false end
     end
     if c.gild and c.faceUp then
@@ -746,7 +763,12 @@ function TCF:PlayFaireReveal(list, kind, extra)
   local items = f.items
   for i, x in ipairs(list) do items[i] = f.mode == "haul" and haulItem(x) or faireItem(x) end
   f.bestItem = bestOf(f.mode == "reading" and { items[1] } or items)
-  MODES[f.mode].start(f)
+  local ok, err = pcall(MODES[f.mode].start, f)
+  if not ok then
+    f.mode = nil
+    f:Hide()
+    error(err, 0)
+  end
   f:Show()
   return f
 end
