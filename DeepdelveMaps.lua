@@ -228,6 +228,19 @@ function TCF:DeepdelvePin(seed)
   return true
 end
 
+-- the pinned maps whose cache lies above the cage of lift stop `start` (a dive from that stop begins
+-- below it, so the cat would have to dig back up); none for the surface
+function TCF:DeepdelveMapsAbove(start)
+  local out = {}
+  start = floor(num(start, 1))
+  local bio = DD.BIOMES[start]
+  if not bio or start < DD.LIFT_FIRST or start > DD.LIFT_LAST then return out end
+  for _, m in ipairs(self:DeepdelvePinned()) do
+    if DD.MapSpot(m).r < bio.top then out[#out + 1] = m end
+  end
+  return out
+end
+
 -- a piece's tier from a source outside the mine: Tattered always, a deeper tier once the cat has reached
 -- the biome just above it (and the tier's biomes are open), weighted 4 / 3 / 2 / 1
 function TCF:DeepdelveRollMapTier(rng)
@@ -943,6 +956,16 @@ function TCF:DeepdelveSetLines(it)
     end
   end
   return {}
+end
+-- the cat's treasure so far, for the Maps tab: "Your cat has dug up 3 Bloodsail Caches and opened 7
+-- buried miners' chests."
+function DD.TreasureStatsLine(st)
+  local s = type(st) == "table" and type(st.stats) == "table" and st.stats or {}
+  local caches, chests = floor(max(0, num(s.caches, 0))), floor(max(0, num(s.chests, 0)))
+  if caches == 0 and chests == 0 then return "Your cat has not dug up a Bloodsail Cache or a buried miner's chest yet." end
+  return string.format("Your cat has dug up %s %s and opened %s %s.",
+    caches == 0 and "no" or tostring(caches), caches == 1 and "Bloodsail Cache" or "Bloodsail Caches",
+    chests == 0 and "no" or tostring(chests), chests == 1 and "buried miner's chest" or "buried miners' chests")
 end
 -- the next set piece and the fragments it needs (nil once all four are earned)
 function TCF:DeepdelveNextTreasure()

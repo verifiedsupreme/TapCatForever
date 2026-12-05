@@ -243,6 +243,26 @@ def _hints(seed, load_addon):
     ck(dlo == a.lo - N.DOWSE_SLACK and dhi == a.hi + N.DOWSE_SLACK, "the dowsing band with 3 pieces, a few rows to spare")
   end
   ck(DD.HeatWord(0) == "Cold" and DD.HeatWord(0.5) == "Warm" and DD.HeatWord(0.95) == "Burning hot", "heat words")
+  -- a pinned cache above the lift stop picked for the dive (the dive starts below it)
+  local st = T:DeepdelveState()
+  local tm = giveMap("tattered", 3, true)
+  local om = giveMap("old", 3, true)
+  local ospot = DD.MapSpot(om)
+  ck(#T:DeepdelveMapsAbove(1) == 0, "the surface is above every cache")
+  local a4 = T:DeepdelveMapsAbove(4)
+  ck(#a4 == 1 and a4[1] == tm, "a stop in Silver Stream Mine is below the Tattered cache only")
+  ck(#T:DeepdelveMapsAbove(6) == 2, "the Cauldron's stop is below both")
+  ck(#T:DeepdelveMapsAbove(ospot.b) == ((ospot.r < DD.BIOMES[ospot.b].top) and 2 or 1), "the cache's own biome's stop is above its cache")
+  ck(#T:DeepdelveMapsAbove(99) == 0 and #T:DeepdelveMapsAbove("x") == 0, "no such stop")
+  tm.pin = nil
+  ck(#T:DeepdelveMapsAbove(6) == 1, "only pinned maps count")
+  st.maps = {}
+  -- the treasure line on the Maps tab
+  ck(DD.TreasureStatsLine({ stats = {} }):find("not dug up", 1, true), "no treasure yet")
+  ck(DD.TreasureStatsLine({ stats = { caches = 1, chests = 2 } }) == "Your cat has dug up 1 Bloodsail Cache and opened 2 buried miners' chests.",
+    "the treasure line: " .. DD.TreasureStatsLine({ stats = { caches = 1, chests = 2 } }))
+  ck(DD.TreasureStatsLine({ stats = { caches = 3, chests = 1 } }):find("3 Bloodsail Caches and opened 1 buried miner's chest.", 1, true), "singular chest")
+  ck(DD.TreasureStatsLine(nil):find("not dug up", 1, true), "a broken save")
 ''', "hints")
 
 
@@ -662,6 +682,22 @@ def _ui(seed, load_addon):
   ck(U.SelectHubTab("dive"), "back to Dive")
   U.RefreshBoard(v, dp)
   ck(dp.mapLine.t.text == "Pinned: Tattered Map, Old Map", "the pinned line: " .. tostring(dp.mapLine.t.text))
+  -- a lift stop below a pinned cache: the line turns orange and the tooltip says why
+  v.hubStart = 6
+  U.RefreshBoard(v, dp)
+  ck(dp.mapLine.t.text == "Pinned maps: above this lift stop", "a stop below both caches: " .. tostring(dp.mapLine.t.text))
+  tips = {}
+  GameTooltip.AddLine = function(_, t) tips[#tips + 1] = t end
+  dp.mapLine.scripts.OnEnter(dp.mapLine)
+  ck(table.concat(tips, " "):find("above the lift stop you picked", 1, true), "the pinned line's tooltip")
+  v.hubStart = 4
+  U.RefreshBoard(v, dp)
+  ck(dp.mapLine.t.text == "Pinned: 1 of 2 maps above this stop", "a stop below one cache: " .. tostring(dp.mapLine.t.text))
+  v.hubStart = 1
+  U.RefreshBoard(v, dp)
+  ck(dp.mapLine.t.text == "Pinned: Tattered Map, Old Map", "back to the surface")
+  ck(U.SelectHubTab("maps") and mp.trail.stats.text:find("not dug up", 1, true), "the Maps tab's treasure line: " .. tostring(mp.trail.stats.text))
+  ck(U.SelectHubTab("dive"), "and back to Dive")
   -- a dive with pinned maps: the dowsing row, the map tools, reading, the gauge, the X
   T.ProfUnlocked = function(self, p) return p == "herbalism" end
   T:ProfState().mats.p_lion = 4

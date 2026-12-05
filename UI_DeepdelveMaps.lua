@@ -264,6 +264,9 @@ local function buildMaps(v, page)
   tp.reward = U.Text(tp, "GameFontNormalSmall", "", "LEFT"); tp.reward:SetPoint("TOPLEFT", 12, -128); tp.reward:SetWidth(400)
   tp.later = U.Text(tp, "GameFontDisableSmall", "", "LEFT"); tp.later:SetPoint("TOPLEFT", 12, -146); tp.later:SetWidth(400)
   if tp.later.SetWordWrap then tp.later:SetWordWrap(false); tp.reward:SetWordWrap(false) end
+  -- the cat's treasure so far (in the later line's place, which only shows while the deep halls are shut)
+  tp.stats = U.Text(tp, "GameFontDisableSmall", "", "LEFT"); tp.stats:SetPoint("TOPLEFT", 12, -146); tp.stats:SetWidth(400)
+  if tp.stats.SetWordWrap then tp.stats:SetWordWrap(false) end
   page.trail = tp
 end
 
@@ -346,6 +349,7 @@ function UD.RefreshMaps()
     tp.reward:SetTextColor(0.85, 0.85, 0.85)
   end
   setText(tp.later, DD.MapTierOpen("pirate") and "" or "Pirate King's Maps lead to the Magma Halls and the Molten Core, which open in a later update.")
+  setText(tp.stats, tp.later.cache == "" and DD.TreasureStatsLine(st) or "")
 end
 
 local function layoutMaps(v, page, compact, colW)
@@ -425,13 +429,24 @@ function UD.BuildBoard(v, page)
     local pins = TCF:DeepdelvePinned()
     tt:AddLine("Pinned maps", 1, 0.82, 0)
     if #pins == 0 then tt:AddLine("No map is pinned. Pin up to 2 on the Maps tab: their Bloodsail Caches are placed in your next dive's mine.", 1, 1, 1, true) end
+    local above = UD.MapsAboveStart()
     for _, m in ipairs(pins) do
       local t = TCF.DD.MAP_TIER_BY_KEY[m.tier]
       tt:AddLine(t.name, t.color[1], t.color[2], t.color[3])
       tt:AddLine(TCF.DD.MapHint(m), 1, 1, 1, true)
+      if above[m.seed] then
+        tt:AddLine("Its cache lies above the lift stop you picked, so this dive starts below it. Start from the surface or a higher stop, or dig back up to it. The map stays pinned until its cache is dug up.", 1, 0.6, 0.35, true)
+      end
     end
   end)
   page.mapLine = line
+end
+-- the pinned maps whose cache lies above the start picked on the Hub: [seed] = true
+function UD.MapsAboveStart()
+  local v = UD.v
+  local out = {}
+  for _, m in ipairs(TCF:DeepdelveMapsAbove(v and v.hubStart or 1)) do out[m.seed] = true end
+  return out
 end
 function UD.RefreshBoard(v, page)
   local b = page and page.board
@@ -446,9 +461,19 @@ function UD.RefreshBoard(v, page)
   local names = {}
   for _, m in ipairs(pins) do names[#names + 1] = TCF.DD.MAP_TIER_BY_KEY[m.tier].name end
   local st = TCF:DeepdelveState()
-  if #names > 0 then setText(line.t, "Pinned: " .. table.concat(names, ", "))
-  elseif #st.maps > 0 then setText(line.t, "No map pinned: see the Maps tab")
-  else setText(line.t, "") end
+  -- a pinned cache above the lift stop picked for the next dive: the line says so, in orange
+  local nAbove = 0
+  for _ in pairs(UD.MapsAboveStart()) do nAbove = nAbove + 1 end
+  if nAbove > 0 then
+    if nAbove < #names then setText(line.t, string.format("Pinned: %d of %d maps above this stop", nAbove, #names))
+    else setText(line.t, #names == 1 and "Pinned map: above this lift stop" or "Pinned maps: above this lift stop") end
+    line.t:SetTextColor(1, 0.6, 0.35)
+  else
+    if #names > 0 then setText(line.t, "Pinned: " .. table.concat(names, ", "))
+    elseif #st.maps > 0 then setText(line.t, "No map pinned: see the Maps tab")
+    else setText(line.t, "") end
+    line.t:SetTextColor(1, 1, 1)
+  end
   -- (a long start list in the full window's column needs the room: the line steps aside)
   local rows = 0
   for _, sb in ipairs(page.starts or {}) do if sb:IsShown() then rows = rows + 1 end end
