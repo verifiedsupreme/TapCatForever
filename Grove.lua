@@ -706,6 +706,8 @@ function TCF:GroveSwarmNext(st)
 end
 
 ---------------------------------------------------------------- a round
+-- the cat the trade calls act on now (a WithTradeClass call, or the cat you are playing)
+local function curCls(self) return self.tradeClass or (self.db and self.db.class) end
 -- round = { bedIdx, bed, species, bedObj, free, fresh (set by GroveBegin), begun, done, res }
 function TCF:GroveNewRound(opts)
   opts = opts or {}
@@ -727,18 +729,21 @@ function TCF:GroveNewRound(opts)
   if open then for k, v in pairs(st.up) do up[k] = v end end
   local seed = opts.seed or PG.Hash(PG.Now(), st.rounds, bi, random(1, 1e6))
   local bedObj = GV.NewBed({ bed = b, species = species, seed = seed, up = up })
-  return { bedIdx = bi, bed = b, species = species, bedObj = bedObj, free = free, seed = seed }
+  -- a round belongs to the cat it was made for: its bed, its upgrades, its Fresh charge and its rewards
+  return { bedIdx = bi, bed = b, species = species, bedObj = bedObj, free = free, seed = seed, cls = curCls(self) }
 end
 
 -- the round starts (the bee reached the start ring): a Fresh charge is used now when there is one
 -- and the player wants it; the income it pays in is taken now, once
 function TCF:GroveBegin(round)
   if not round or round.begun then return round and round.fresh end
+  -- another cat's round is never begun (it would spend this cat's charge on that cat's bed)
+  if round.cls and round.cls ~= curCls(self) then return false end
   round.begun = true
   GV.active = round
   round.bedObj:Begin()
   local st = self:GroveState()
-  round.cls = self.db and self.db.class
+  round.cls = curCls(self)
   if round.free or not self:GroveOpen() or not st.useFresh then round.fresh = false
   else round.fresh = self:PGStartRound(KEY) and true or false end
   if round.fresh then round.income = self:GroveIncome() end
@@ -772,6 +777,11 @@ end
 
 function TCF:GroveFinish(round)
   if not round or round.done then return round and round.res end
+  -- a round begun by another cat (the player switched cats mid-round) is finished for that cat:
+  -- its Nectar, Trade Gold, seeds and herbs go to the cat whose charge and bed it was
+  if round.cls and round.cls ~= curCls(self) and self.WithTradeClass then
+    return self:WithTradeClass(round.cls, function(me) return me:GroveFinish(round) end)
+  end
   round.done = true
   if GV.active == round then GV.active = nil end
   local r = round.bedObj:Result()

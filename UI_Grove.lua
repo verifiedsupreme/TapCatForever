@@ -234,8 +234,34 @@ local function finish()
 end
 UIG.Finish = function() if S and S.round and S.round.begun and not S.round.done then finish() end end
 
+-- the player switched cats with the view open: a round belongs to the cat it was made for, so a round
+-- not begun is made again for this cat, and a begun one is finished as it stands for the cat that began
+-- it (GroveFinish pays that cat). Returns true when the round changed.
+function UIG.CheckCat()
+  if not (S and S.round) then return false end
+  local cls = TCF.db and TCF.db.class
+  local own = S.round.cls or S.cls
+  if own == cls then return false end
+  local r = S.round
+  if r.begun and not r.done then
+    TCF:GroveFinish(r)
+    local cl = TCF.CLASS_BY_KEY and TCF.CLASS_BY_KEY[own]
+    TCF:Print(string.format("Your %s cat's Cross-Pollination round was finished as it stood when you switched cats. Its rewards went to that cat.", cl and cl.name or "other"))
+  end
+  if S.result then S.result:Hide() end
+  if S.stamp then S.stamp:Hide() end
+  if S.locked then S.locked:Hide() end
+  S.tried = nil
+  S.round = nil
+  newRound()
+  if view and view.tabKey == "play" then UIG.RefreshSide(); UIG.CheckLocked() end
+  return true
+end
+
 function UIG.Step(dt)
-  if not (S and S.round) or S.round.done then return end
+  if not (S and S.round) then return end
+  if UIG.CheckCat() then return end
+  if S.round.done then return end
   local r = S.round
   local bed = r.bedObj
   local x, y = cursor()
@@ -243,6 +269,7 @@ function UIG.Step(dt)
   bed:Step(dt)
   if not r.begun and bed.hover == "start" and bed.hoverFrac >= 1 then
     local fresh = TCF:GroveBegin(r)
+    if not r.begun then return end
     S.banner:Play(r.free and "Free practice round" or (fresh and "Fresh round" or "Practice round"),
       r.free and "Nothing is paid, it's just to see how it feels"
       or (fresh and "Trade Gold, Blessed Seeds, rare herbs and double Nectar" or "Nectar and a little Herbalism skill"),
@@ -852,8 +879,8 @@ end
 
 function UIG.Refresh()
   if not (view and S) then return end
-  -- another cat now: its own round (a round in progress stays with the cat that started it)
-  if S.cls ~= (TCF.db and TCF.db.class) and not lockedRound() then
+  -- another cat now: its own round (UIG.CheckCat finishes a begun one for the cat that began it)
+  if not UIG.CheckCat() and S.cls ~= (TCF.db and TCF.db.class) and not lockedRound() then
     S.result:Hide(); S.stamp:Hide(); S.locked:Hide(); S.tried = nil
     newRound()
   end
@@ -970,7 +997,8 @@ do
       acc = 0
       if view and view:IsOpen() and view:IsShown() then
         TCF:GroveTouch()
-        if view.tabKey ~= "play" then UIG.Refresh() else UIG.RefreshSide() end
+        if view.tabKey ~= "play" then UIG.Refresh()
+        elseif not UIG.CheckCat() then UIG.RefreshSide() end
       end
     end)
   end
@@ -987,6 +1015,13 @@ function UIG.HeaderButton(page, win, anchor)
   btn.ring = tex(btn, "OVERLAY", KIT .. "ring"); btn.ring:SetPoint("TOPLEFT", -9, 9); btn.ring:SetPoint("BOTTOMRIGHT", 9, -9)
   btn.ring:SetVertexColor(1, 0.9, 0.35); add(btn.ring)
   btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  -- the short form that always fits: Nectar as a count on the icon (like a bag stack), Grove Mastery
+  -- as a Royal Jelly pip in the corner
+  btn.count = Ui.Text(btn, "NumberFontNormalSmall", "", "RIGHT"); btn.count:SetPoint("BOTTOMRIGHT", 3, -2)
+  btn.jelly = CreateFrame("Frame", nil, btn); btn.jelly:SetSize(12, 12); btn.jelly:SetPoint("TOPRIGHT", 6, 5)
+  btn.jelly.tex = tex(btn.jelly, "OVERLAY", ART .. "jelly"); btn.jelly.tex:SetAllPoints()
+  btn.jelly.text = Ui.Text(btn.jelly, "NumberFontNormalSmall", "", "LEFT"); btn.jelly.text:SetPoint("LEFT", btn.jelly, "RIGHT", 0, 0)
+  btn.count:Hide(); btn.jelly:Hide()
   btn:SetScript("OnClick", function() TCF:PlaySound("click"); UIG.Open() end)
   Ui.Tip(btn, function(tt)
     tt:AddLine("Cross-Pollination", 1, 0.82, 0)
@@ -997,6 +1032,7 @@ function UIG.HeaderButton(page, win, anchor)
       local st = TCF:GroveState()
       if st.ever > 0 or st.rj > 0 then
         tt:AddLine(string.format("Nectar %s, Grove Mastery %d.", big(st.nectar), TCF:GroveMastery(st)), 0.8, 0.8, 0.8)
+        tt:AddLine("The number on the icon is your Nectar, and the Royal Jelly in the corner is your Grove Mastery.", 0.7, 0.7, 0.7, true)
       end
     else
       tt:AddLine("The Herbalism mini-game. It opens with Herbalism, and every cat can try one free practice round first.", 1, 1, 1, true)
@@ -1005,7 +1041,7 @@ function UIG.HeaderButton(page, win, anchor)
   page.groveBtn = btn
   -- the Grove beside the Renown line: Nectar and Grove Mastery (click: the Grove tab). It sits in the
   -- gap between the skill bar (x 200-360) and the Renown text, and shows only as much as fits there
-  -- (UIG.HeaderRefresh); the Herbalism button's tooltip always has both.
+  -- (UIG.HeaderRefresh); the Herbalism button always has the short form (a Nectar count and a Mastery pip).
   if page.renownText then
     local info = CreateFrame("Button", nil, page)
     info:SetSize(150, 14)
@@ -1037,6 +1073,16 @@ function UIG.HeaderRoom(page)
   if not pw or pw < 400 then pw = 560 end
   return (pw - 14 - rw - 10) - INFO_X
 end
+-- a count short enough for a 24 px icon: 950, 12K, 3.4M, 1.2B
+function UIG.ShortCount(n)
+  n = floor(tonumber(n) or 0)
+  if n < 1000 then return tostring(max(0, n)) end
+  if n < 1e4 then return string.format("%.1fK", floor(n / 100) / 10) end
+  if n < 1e6 then return floor(n / 1000) .. "K" end
+  if n < 1e9 then return string.format("%.1fM", floor(n / 1e5) / 10) end
+  if n < 1e12 then return string.format("%.1fB", floor(n / 1e8) / 10) end
+  return big(n)
+end
 function UIG.HeaderRefresh(page)
   local b = page and page.groveBtn
   if not b then return end
@@ -1045,6 +1091,16 @@ function UIG.HeaderRefresh(page)
   local show = open or not st.freeTry
   setShown(b, show)
   if show and open then setShown(b.ring, TCF:PGCharges("grove") > 0) else b.ring:Hide() end
+  local have = show and open and (st.ever > 0 or st.rj > 0)
+  if b.count then
+    setShown(b.count, have)
+    if have then b.count:SetText(UIG.ShortCount(st.nectar)) end
+  end
+  if b.jelly then
+    local rank = have and TCF:GroveMastery(st) or 0
+    setShown(b.jelly, rank > 0)
+    if rank > 0 then b.jelly.text:SetText(tostring(rank)) end
+  end
   local info = page.groveInfo
   if info then
     local on = open and (st.ever > 0 or st.rj > 0)

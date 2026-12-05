@@ -33,6 +33,7 @@ def check(seed, load_addon):
     _grove(seed, load_addon)
     _garden(seed, load_addon)
     _ui(seed, load_addon)
+    _cats(seed, load_addon)
     _board(seed, load_addon)
     _text()
     print("cross-pollination section (beds, hybrids, upgrades, art; a bot to S on every bed; who plays and the "
@@ -732,6 +733,83 @@ def _garden(seed, load_addon):
 ''', "garden")
 
 
+def _cats(seed, load_addon):
+    # a round belongs to the cat it was made for: switching cats with the view open never lets one cat
+    # play (or be paid for) another cat's round
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  learn(300)
+  -- the logic: another cat's round is never begun, and a begun one is finished for its own cat
+  local pr = T:GroveNewRound({ seed = 1 })
+  ck(pr.cls == "MAGE", "a round knows its cat")
+  T:SetClass("PRIEST"); learn(300)
+  ck(T:GroveBegin(pr) == false and not pr.begun, "another cat's round is not begun")
+  T:SetClass("MAGE")
+  local UI = T.UI.GV
+  T:CreateWindow()
+  local win = T.window
+  win:Show()
+  win:SelectTab(win.TAB_PROFESSIONS)
+  local mst = T:GroveState()
+  mst.run, mst.bed, mst.up.wings = 1e5, 2, 3
+  UI.Open("play")
+  UI.view.help:Hide()
+  local S = UI.S
+  ck(S.round and S.round.bed.key == GV.BEDS[2].key and S.round.cls == "MAGE", "the Mage's round on its second bed")
+  -- (a) the player picks the Priest and comes back: the Mage's waiting round is not the Priest's
+  T:SetClass("PRIEST")
+  local pst = T:GroveState()
+  ck(pst ~= mst, "each cat has its own Grove")
+  local pch = T:PGCharges("grove")
+  UI.CursorOverride = function() return GV.START_X, GV.START_Y end
+  for _ = 1, 90 do UI.Step(1 / 60) end
+  UI.CursorOverride = nil
+  local r = S.round
+  ck(r.cls == "PRIEST" and r.bed.key == GV.BEDS[1].key and (r.bedObj.up.wings or 0) == 0,
+    "the Priest plays its own bed with its own upgrades: " .. tostring(r.cls) .. " " .. tostring(r.bed.key))
+  ck(r.begun and r.fresh and T:PGCharges("grove") == pch - 1, "with its own Fresh charge")
+  -- the Priest's round is finished for the Priest when the player goes back to the Mage
+  r.bedObj.stats.pol, r.bedObj.stats.polVal = 10, 10
+  T:SetClass("MAGE")
+  UI.Step(1 / 60)
+  ck(r.done and r.res and r.res.nectar > 0 and pst.nectar == r.res.nectar and mst.nectar == 0, "the Priest's round paid the Priest")
+  ck(S.round ~= r and S.round.cls == "MAGE" and not S.round.begun and not S.result:IsShown(), "the Mage gets its own round")
+  -- (b) the Mage begins a Fresh round and the player switches to the Priest mid-round
+  local mch = T:PGCharges("grove")
+  UI.CursorOverride = function() return GV.START_X, GV.START_Y end
+  for _ = 1, 90 do UI.Step(1 / 60) end
+  UI.CursorOverride = nil
+  local mr = S.round
+  ck(mr.begun and mr.fresh and mr.cls == "MAGE" and T:PGCharges("grove") == mch - 1, "the Mage's Fresh round, its own charge")
+  mr.bedObj.stats.pol, mr.bedObj.stats.polVal = 20, 20
+  T:SetClass("PRIEST")
+  local pN, pCh = pst.nectar, T:PGCharges("grove")
+  local pGold = T:ProfState().gold
+  local said
+  local realPrint = T.Print
+  T.Print = function(_, m) said = m end
+  UI.Refresh()
+  T.Print = realPrint
+  ck(mr.done and mr.res and mr.res.fresh and mr.res.nectar > 0, "finished as it stood")
+  ck(mst.nectar == mr.res.nectar and pst.nectar == pN, "the Mage's Nectar went to the Mage: " .. mst.nectar .. " " .. pst.nectar)
+  ck(T:PGCharges("grove") == pCh and T:ProfState().gold == pGold, "the Priest gets nothing and keeps its charges")
+  ck(said and said:find("Mage", 1, true) and not said:find("!", 1, true), "the player is told: " .. tostring(said))
+  ck(S.round ~= mr and S.round.cls == "PRIEST" and not S.round.begun, "the Priest's own round waits")
+  -- closing the view with another cat's begun round finishes it for that cat too
+  UI.CursorOverride = function() return GV.START_X, GV.START_Y end
+  for _ = 1, 90 do UI.Step(1 / 60) end
+  UI.CursorOverride = nil
+  local pr2 = S.round
+  ck(pr2.begun and pr2.cls == "PRIEST", "the Priest begins")
+  pr2.bedObj.stats.pol, pr2.bedObj.stats.polVal = 5, 5
+  local mN, pN2 = mst.nectar, pst.nectar
+  T.db.class = "MAGE"
+  UI.view:Close()
+  ck(pr2.done and mst.nectar == mN and pst.nectar > pN2, "closing pays the Priest, not the Mage")
+''', "switching cats")
+
+
 def _ui(seed, load_addon):
     lua = load_addon()
     lua.execute("math.randomseed(%d)" % seed)
@@ -748,6 +826,7 @@ def _ui(seed, load_addon):
   ck(page.headerRefresh, "the header refresh")
   -- the Grove beside the Renown line: hidden until the cat has made Nectar
   ck(page.groveInfo and not page.groveInfo:IsShown(), "no Grove readout before any Nectar")
+  ck(not page.groveBtn.count:IsShown() and not page.groveBtn.jelly:IsShown(), "no count on the button before any Nectar")
   local gst = T:GroveState()
   gst.nectar, gst.ever = 1234, 1234
   win:Refresh()
@@ -767,6 +846,10 @@ def _ui(seed, load_addon):
   renownW = 160
   win:Refresh()
   ck(not page.groveInfo:IsShown(), "no room beside a long Renown line: hidden")
+  -- the short form on the Herbalism button always shows: the Nectar count and the Mastery pip
+  ck(page.groveBtn.count:IsShown() and page.groveBtn.count:GetText() == "1.2K", "the Nectar count on the button: " .. tostring(page.groveBtn.count:GetText()))
+  ck(page.groveBtn.jelly:IsShown() and page.groveBtn.jelly.text:GetText() == "10", "the Grove Mastery pip on the button")
+  ck(UI.ShortCount(950) == "950" and UI.ShortCount(12345) == "12K" and UI.ShortCount(3.46e6) == "3.4M" and UI.ShortCount(1.25e9) == "1.2B", "short counts")
   -- the Herbalism button's tooltip always has both
   local tipped = false
   GameTooltip.AddLine = function(_, t) if tostring(t):find("Grove Mastery 10", 1, true) then tipped = true end end
