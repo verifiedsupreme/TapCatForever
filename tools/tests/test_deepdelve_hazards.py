@@ -4,17 +4,22 @@
 #   it is under it (the cat is nudged aside, or the rock bursts when there is no room); loose blocks
 #   chain; the mine never starts with a loose block over an open cell. Lava flows down, then sideways,
 #   and cools into magma crust after 20 s; lava next to water makes obsidian. Gas: the cat's candle
-#   lights a 2.0 s fuse, the blast is 2 cells wide, breaks every block but bedrock, ore inside drops as
+#   lights a 2.0 s fuse, the blast breaks every block within 2 cells but bedrock, ore inside drops as
 #   loot, gems go into the Lockbox, pockets inside open; the cat is hurt only if still inside; gas
 #   fades after 12 s. Water drains after 8 s and makes swings 1.5 x slower. Heat in the Magma Halls
 #   and the Molten Core (and not with the Fire Ward, or in a cool cell). Lava contact costs a paw and
 #   hops the cat out; the Fire Ward saves 15% a level, 75% at most. A knockout by a hazard banks half.
 # 5 Creatures: a kobold steals the top ore and gives it back when bonked (and drops a candle half the
-#   time); bats are drawn to light and bite; a Geomancer glows 1 s, then turns a cell by the cat into
-#   gravel; the Dark Iron dwarves wind up 0.8 s before the throw, the hammer flies at 6 cells/s and
+#   time); bats are drawn to light and bite; a Geomancer that sees the cat glows 1 s, then turns a
+#   cell beside the cat (on solid ground) into gravel, never over its head or from behind rock; the Dark Iron dwarves wind up 0.8 s before the throw, the hammer flies at 6 cells/s and
 #   stops at rock, they never step off their ledge and need a clear line; a Lava Spawn fizzles 15 s
 #   out of lava and dies to water; falling rock and blasts knock creatures out; Brawler's Paws; the
 #   creatures of each biome; the arrival cap.
+# Edges: a move never ends inside a block (rock landing or gravel in the cell the cat steps into: the
+#   rock hits and nudges the cat, gravel picks another cell), a bonking cat still falls, creatures are
+#   bonked only across open cells, lava cools under creatures (a Lava Spawn fizzles with it), lava that
+#   catches a cat at the bottom of a shaft crusts over after one paw, the Lava Spawn backs off after a
+#   burn, and the Dark Iron dwarves drop their own biome's ore half the time.
 # 7 Liquids beyond 24 rows of the cat don't move; a dive never holds more than 160 liquid cells.
 # Also: biomes 5 and 6 (Uldaman and the Cauldron) have their ores, gems and hazards; the status strip
 # describes hazards and creatures; test boosts; plain player-facing text. On screen (UI_DeepdelveWorld.lua):
@@ -33,6 +38,7 @@ def check(seed, load_addon):
     _gas(seed, load_addon)
     _heat(seed, load_addon)
     _creatures(seed, load_addon)
+    _edges(seed, load_addon)
     _world(seed, load_addon)
     _scene(seed, load_addon)
     _text()
@@ -193,7 +199,9 @@ def _liquids(seed, load_addon):
   local cells, low = count(d.liq, "lava"), true
   for i, l in pairs(d.liq) do if math.floor(i / 16) < 65 then low = false end end
   ck(cells == 8 and low, "8 lava cells on the floor after 6 s: " .. cells)
-  ck(d:LiquidAt(66, 6) == "lava", "lava at the bottom under its source")
+  local bottom = 0
+  for c = 2, 10 do if d:LiquidAt(66, c) == "lava" then bottom = bottom + 1 end end
+  ck(bottom >= 5, "the lava pools on the bottom row (it moves about, so most of its 9 cells): " .. bottom)
   steps(d, 12 * 20)
   ck(count(d.liq, "lava") == 8, "still lava at 18 s")
   steps(d, 3 * 20)
@@ -276,7 +284,7 @@ def _gas(seed, load_addon):
     lua.execute("math.randomseed(%d)" % seed)
     _run(lua, r'''
   local base = BASESEED
-  -- the candle lights the gas: a 2.0 s fuse, then a blast 2 cells wide
+  -- the candle lights the gas: a 2.0 s fuse, then a blast that breaks everything within 2 cells
   local d = dive(base, { oil = 1e4, paws = 5 })
   room(d, 72, 72, 2, 14)
   d:SetCell(70, 8, B.g_moonstone)   -- 2 rows up: inside the blast
@@ -490,17 +498,60 @@ def _creatures(seed, load_addon):
   local vb = d2:SpawnMob("bat", 170, 5)
   ck(vb.name == "Vampire Bat" and vb.hp == 1, "a Vampire Bat in Uldaman, one bonk shoos it")
 
-  -- a Geomancer glows for 1 s every 6 s, then turns an open cell by the cat into gravel
+  -- a Geomancer that sees the cat glows for 1 s every 6 s, then turns an open cell beside the cat
+  -- into gravel: a wall on the floor, never a rock on the cat's head
   local d3 = dive(base + 5, { oil = 1e4, paws = 5 })
   room(d3, 119, 120, 2, 14, B.granite)
   d3:Teleport(120, 8)
+  d3.cat.face = 1
   local g = d3:SpawnMob("geomancer", 120, 4)
   local cast, t1 = untilEv(d3, "cast", 8)
   ck(cast and near(t1, 6, 0.11), "it glows after 6 s near the cat: " .. tostring(t1))
   local gr, t2 = untilEv(d3, "gravel", 2)
-  ck(gr and near(t2, 1, 0.11) and gr.r == 119 and gr.c == 8 and d3:Cell(119, 8) == B.gravel, "1 s later: gravel over the cat")
-  local hurt = untilEv(d3, "hurt", 2)
-  ck(hurt and hurt.why == "rock", "the gravel falls on the cat that stays")
+  ck(gr and near(t2, 1, 0.11) and gr.r == 120 and gr.c == 9 and d3:Cell(120, 9) == B.gravel, "1 s later: gravel beside the cat")
+  ck(d3:Open(119, 8), "nothing over the cat's head")
+  local cast2 = untilEv(d3, "cast", 7)
+  local gr2 = untilEv(d3, "gravel", 2)
+  ck(gr2 and gr2.r == 120 and gr2.c == 7, "the next one on its other side")
+  ck(untilEv(d3, "hurt", 3) == nil and d3.paws == 5, "gravel beside the cat costs no paw")
+  -- gravel over an open cell never: a cell beside the cat with a hole under it stays open
+  local d3b = dive(base + 13, { oil = 1e4, paws = 5 })
+  room(d3b, 119, 120, 2, 14, B.granite)
+  d3b:SetCell(121, 9, 0); d3b:SetCell(121, 7, 0)
+  d3b:Teleport(120, 8)
+  d3b:SpawnMob("geomancer", 120, 4)
+  untilEv(d3b, "cast", 8)
+  ck(untilEv(d3b, "gravel", 2) == nil, "no gravel over a hole")
+  -- sealed in rock it never sees the cat: no glow, no gravel, even 4 cells from a cat in a shaft
+  local d3c = dive(base + 14, { oil = 1e4, paws = 5 })
+  room(d3c, 110, 120, 8, 8, B.granite)
+  d3c:SetCell(118, 4, 0)
+  d3c:Teleport(120, 8)
+  d3c:SpawnMob("geomancer", 118, 4)
+  local hurts = 0
+  for _ = 1, 600 do
+    d3c:Step(0.05)
+    for _, e in ipairs(d3c:PopEvents()) do
+      if e.kind == "cast" or e.kind == "gravel" then hurts = hurts + 10 end
+      if e.kind == "hurt" then hurts = hurts + 1 end
+    end
+  end
+  ck(hurts == 0, "a Geomancer behind rock does nothing to a cat in a shaft: " .. hurts)
+  -- and in plain sight down a 1-wide shaft there is no room beside the cat, so nothing happens
+  local d3d = dive(base + 15, { oil = 1e4, paws = 5 })
+  room(d3d, 110, 120, 8, 8, B.granite)
+  d3d:SetCell(118, 7, 0)   -- a niche off the shaft, 2 cells from the cat, with a clear line to it
+  d3d:Teleport(120, 8)
+  d3d:SpawnMob("geomancer", 118, 7)
+  local quiet, casts = 0, 0
+  for _ = 1, 400 do
+    d3d:Step(0.05)
+    for _, e in ipairs(d3d:PopEvents()) do
+      if e.kind == "gravel" or e.kind == "hurt" then quiet = quiet + 1 end
+      if e.kind == "cast" then casts = casts + 1 end
+    end
+  end
+  ck(casts >= 2 and quiet == 0 and d3d.paws == 5, "it casts, but no gravel and no paw in a 1-wide shaft: " .. casts .. " " .. quiet)
 
   -- the Dark Iron dwarves: a 0.8 s wind-up, a hammer at 6 cells a second that stops at rock
   local d4 = dive(base + 6, { oil = 1e4, paws = 5 })
@@ -645,6 +696,197 @@ def _creatures(seed, load_addon):
 '''.replace("BASESEED", str(seed % 10000 + 41)), "creatures")
 
 
+
+def _edges(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r"""
+  local base = BASESEED
+  -- a loose block falls into the cell the cat is stepping into: whatever the timing, the cat never
+  -- ends inside it (the rock hits it and it hops aside, or the rock bursts on its helmet)
+  local inside, hits = 0, 0
+  for k = 0, 30 do
+    local d = dive(base + k, { oil = 1e4, paws = 9 })
+    room(d, 61, 61, 2, 7)
+    d:SetCell(60, 7, 0); d:SetCell(59, 7, B.loose_stone)
+    d:Teleport(61, 6)
+    d:CheckLoose(59, 7, false)
+    for _ = 1, k do d:Step(0.05) end
+    d:Click(7, 61, false)
+    for _ = 1, 60 do
+      d:Step(0.05)
+      if not d:Open(d.cat.r, d.cat.c) then inside = inside + 1 end
+    end
+    if d.paws < 9 then hits = hits + 1 end
+  end
+  ck(inside == 0, "the cat never ends a move inside falling rock: " .. inside)
+  ck(hits > 0, "and rock landing in the cell it steps into hurts it: " .. hits)
+  -- a cell that fills while the cat walks into it: the cat stays where it was
+  local db = dive(base + 40, { oil = 1e4 })
+  room(db, 61, 61, 2, 9)
+  db:Teleport(61, 5)
+  db:Click(6, 61, false)
+  db:Step(0.05)
+  db:SetCell(61, 6, B.stone)
+  steps(db, 10)
+  ck(db.cat.r == 61 and db.cat.c == 5 and not db.act, "a blocked step leaves the cat where it was")
+  -- the Geomancer's gravel never lands in the cell the cat is walking into
+  CALM = false
+  local inGravel, gravels = 0, 0
+  for k = 0, 8 do
+    local d = dive(base + 50 + k, { oil = 1e4, paws = 9 })
+    room(d, 120, 120, 2, 14, B.granite)
+    d:Teleport(120, 8)
+    local g = d:SpawnMob("geomancer", 120, 3)
+    g.state, g.t = "glow", g.def.glow - 0.05 * k
+    d:Click(11, 120, false)
+    for _ = 1, 40 do
+      d:Step(0.05)
+      if not d:Open(d.cat.r, d.cat.c) then inGravel = inGravel + 1 end
+      for _, e in ipairs(d:PopEvents()) do if e.kind == "gravel" then gravels = gravels + 1 end end
+    end
+  end
+  ck(inGravel == 0 and gravels > 0, "a walking cat never ends inside gravel: " .. inGravel .. " (" .. gravels .. " gravel)")
+
+  -- a bonking cat still falls when the floor opens
+  local df = dive(base + 60, { oil = 1e4, paws = 9, swing = 0.3 })
+  room(df, 150, 150, 2, 14, B.granite)
+  df:Teleport(150, 8)
+  local gm = df:SpawnMob("geomancer", 150, 9)
+  gm.hp = 1e6
+  ck(df:Click(9, 150, true) and df.bonk, "a held bonk")
+  steps(df, 4)
+  for r = 151, 160 do df:SetCell(r, 8, 0) end
+  steps(df, 40)
+  df:Release()
+  ck(df.cat.r > 150 and not df.bonk, "the floor opens: the cat falls and the bonk stops: row " .. df.cat.r)
+
+  -- no bonks through rock: a creature in a sealed pocket can't be reached
+  local dr = dive(base + 61, { oil = 1e4, paws = 9 })
+  room(dr, 170, 170, 2, 9, B.basalt)
+  dr:SetCell(170, 11, 0); dr:SetCell(169, 10, B.basalt)
+  dr:Teleport(170, 9)
+  local tm = dr:SpawnMob("taskmaster", 170, 11)
+  dr:Click(11, 170, true)
+  steps(dr, 20)
+  dr:Release()
+  ck(not dr.bonk and tm.alive and tm.hp == tm.def.hits, "a creature behind a wall can't be bonked")
+  ck(DD.Reach(dr, 170, 8) and DD.Reach(dr, 170, 7), "creatures in the open within 2 cells can")
+  dr:SetCell(169, 9, 0); dr:SetCell(169, 10, 0)
+  ck(DD.Reach(dr, 169, 10) and DD.Reach(dr, 169, 11) == false, "a diagonal through an open cell, never through rock")
+  dr:SetCell(169, 11, 0)
+  ck(not DD.Reach(dr, 170, 11), "a creature round a pillar is not reached either (the cat walks over)")
+
+  -- lava cools even with a creature in it: a Lava Spawn fizzles with it, a bat is pushed out
+  local dl = dive(base + 62, { oil = 1e4, paws = 9 })
+  room(dl, 220, 220, 2, 2, B.basalt)
+  room(dl, 213, 213, 2, 6, B.basalt)
+  room(dl, 200, 200, 8, 8, B.basalt)
+  dl:Teleport(200, 8)
+  local p = dl:Spill("lava", 220, 2, 1)
+  steps(dl, 20)
+  local ls = dl:SpawnMob("lavaspawn", 220, 2)
+  ls.md = 0
+  local stay = function() ls.r, ls.c, ls.md, ls.out = 220, 2, 0, 0 end
+  local ko
+  for _ = 1, 500 do
+    if ls.alive and dl:LiquidAt(220, 2) == "lava" then stay() end
+    dl:Step(0.05)
+    for _, e in ipairs(dl:PopEvents()) do if e.kind == "mobKO" then ko = e end end
+    if ko then break end
+  end
+  ck(ko and ko.why == "fizzle" and dl:Cell(220, 2) == B.magma, "the lava cools under a Lava Spawn and it fizzles")
+  dl:SetCell(214, 5, 0); dl:SetCell(215, 5, B.basalt)
+  local p2 = dl:Spill("lava", 214, 5, 1)
+  steps(dl, 4)
+  local bat = dl:SpawnMob("bat", 214, 5)
+  local hold = true
+  for _ = 1, 500 do
+    if hold and bat.alive then bat.r, bat.c, bat.md = 214, 5, 0 end
+    dl:Step(0.05)
+    if dl:Cell(214, 5) == B.magma then hold = false end
+  end
+  ck(dl:Cell(214, 5) == B.magma and bat.alive and dl:Open(bat.r, bat.c), "lava under a bat cools, and the bat flies out of the crust: "
+    .. bat.r .. "," .. bat.c .. " " .. tostring(bat.alive))
+
+  -- lava that pours onto a cat at the bottom of a shaft costs one paw, then crusts over
+  CALM = true
+  local ds = dive(base + 63, { oil = 1e4, paws = 9 })
+  room(ds, 210, 222, 8, 8, B.basalt)
+  ds:Teleport(222, 8)
+  ds:Spill("lava", 214, 8, 10)
+  steps(ds, 200)
+  ck(ds.paws == 8, "a shaft full of lava costs one paw: " .. (9 - ds.paws))
+  ck(ds:Open(222, 8) and ds:LiquidAt(222, 8) == nil and ds:Cell(221, 8) == B.magma, "and crusts over the cat")
+
+  -- the Lava Spawn backs off after a burn: one paw an approach, not one every 1.5 s
+  CALM = false
+  local dc = dive(base + 64, { oil = 1e4, paws = 20 })
+  room(dc, 220, 220, 2, 14, B.basalt)
+  dc:Teleport(220, 12)
+  local sp = dc:SpawnMob("lavaspawn", 220, 9)
+  sp.out = -1e9
+  local burns = 0
+  for _ = 1, 200 do
+    dc:Step(0.05)
+    for _, e in ipairs(dc:PopEvents()) do if e.kind == "hurt" and e.why == "fire" then burns = burns + 1 end end
+  end
+  ck(burns >= 1 and burns <= 3, "a Lava Spawn burns at most once every few seconds: " .. burns .. " in 10 s")
+
+  -- the dwarves drop their own biome's ore, half the time
+  local dd = dive(base + 65, { oil = 1e4 })
+  local mith, thor, other = 0, 0, 0
+  for k = 1, 200 do
+    for _, key in ipairs({ "ambusher", "taskmaster" }) do
+      local m = dd:SpawnMob(key, 170, 5)
+      dd:KnockOut(m, "bonk")
+    end
+  end
+  for _, e in ipairs(dd.events) do end
+  for i, list in pairs(dd.loot) do
+    for _, id in ipairs(list) do
+      if id == B.o_mithril then mith = mith + 1 elseif id == B.o_thorium then thor = thor + 1 else other = other + 1 end
+    end
+  end
+  ck(other == 0, "no Dark Iron or other ore from the dwarves")
+  ck(mith >= 140 and mith <= 260 and thor >= 140 and thor <= 260, "Mithril from Ambushers, Thorium from Taskmasters, 2 half the time: " .. mith .. " " .. thor)
+
+  -- a scripted play test: a cat that holds the button and digs straight down through Silver Stream,
+  -- Uldaman and the Cauldron (the mine's own creatures about) never ends up inside rock, rock never
+  -- falls on it in Silver Stream (the Geomancers wall it in, they don't drop rock on it), and no 17 s
+  -- stretch costs more than a few paws to the mine itself (falls, rock, gas, lava: this cat never bonks,
+  -- so bats and hammers are left out)
+  CALM = false
+  for _, bi in ipairs({ 4, 5, 6 }) do
+    local b = DD.BIOMES[bi]
+    local hurts, stuck, burst = {}, 0, 0
+    for k = 1, 6 do
+      local d = DD.NewDive(base * 3 + k * 37 + bi, { oil = 1e5, paws = 999, power = 3 })
+      steps(d, 100)
+      d:Teleport(b.top, 7); d:SetCell(b.top, 7, 0)
+      local recent = {}
+      while d.cat.r < b.bottom - 2 and d.t < 600 and not d.done do
+        if not d.act and not d.dig and not d.bonk then d:Click(d.cat.c, d.cat.r + 1, true) end
+        d:Step(0.05)
+        if not d.act and not d:Open(d.cat.r, d.cat.c) then stuck = stuck + 1 end
+        for _, e in ipairs(d:PopEvents()) do
+          if e.kind == "hurt" then hurts[e.why] = (hurts[e.why] or 0) + 1 end
+          if e.kind == "hurt" and e.why ~= "bat" and e.why ~= "hammer" and e.why ~= "fire" then
+            recent[#recent + 1] = d.t
+            local n = 0
+            for _, t in ipairs(recent) do if d.t - t <= 17 then n = n + 1 end end
+            burst = math.max(burst, n)
+          end
+        end
+      end
+    end
+    ck(stuck == 0, b.name .. ": the cat never stands inside rock: " .. stuck)
+    ck(bi ~= 4 or (hurts.rock or 0) <= 2, b.name .. ": rock seldom falls on a digging cat: " .. (hurts.rock or 0))
+    ck(burst <= 5, b.name .. ": at most 5 paws to the mine in any 17 s: " .. burst)
+  end
+""".replace("BASESEED", str(seed % 10000 + 51)), "edges")
+
+
 def _world(seed, load_addon):
     lua = load_addon()
     lua.execute("math.randomseed(%d)" % seed)
@@ -652,7 +894,7 @@ def _world(seed, load_addon):
   local base = BASESEED
   -- Uldaman and the Cauldron: their ores, gems and hazards in the mine
   local found = {}
-  for s = 1, 8 do
+  for s = 1, 16 do   -- (a diamond is rare: 8 mines miss it about 1 time in 100)
     local g = DD.NewDive(base + s, {})
     for r = 145, 244 do
       for c = 1, 15 do

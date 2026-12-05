@@ -191,8 +191,7 @@ local function stepFalls(d, dt)
       -- what the block now covers: the cat (a paw, and a nudge aside), creatures (knocked out)
       local t2 = floor(f.y + 1e-9)
       local cover2 = (f.y - t2 > 1e-6) and t2 + 1 or t2
-      local cat = d.cat
-      if not f.hitCat and cat.c == f.c and (cat.r == t2 or cat.r == cover2) and not (d.act and d.act.kind == "hop") then
+      if not f.hitCat and (d:CatIn(t2, f.c) or d:CatIn(cover2, f.c)) and not (d.act and d.act.kind == "hop") then
         f.hitCat = true
         d:Hurt("rock")
         if d.done then return end
@@ -300,12 +299,12 @@ local function quench(d)
         local w = d.liq[j]
         if w and w.k == "water" and c + o[2] >= 0 and c + o[2] < W then
           removeLiq(d, j)
-          if d.cat.r == r and d.cat.c == c then
-            removeLiq(d, i)   -- the cat stands there: the lava just cools away
-          else
-            removeLiq(d, i)
+          removeLiq(d, i)
+          -- where the cat stands (or steps): the lava just cools away
+          if not d:CatIn(r, c) then
             d.cell[i] = B.o_obsidian
             d.hp[i] = nil
+            if d.Entomb then d:Entomb(r, c) end
           end
           d:Emit("obsidian", { r = r, c = c })
           break
@@ -421,12 +420,14 @@ local function agePockets(d, dt)
         for i, l in pairs(d.liq) do
           if l.p == p then
             local r, c = floor(i / W), i % W
-            if (d.cat.r == r and d.cat.c == c) or (d.MobsAt and #d:MobsAt(r, c) > 0) then
-              still = true   -- something stands in it: it cools a moment later
+            if d:CatIn(r, c) then
+              still = true   -- the cat stands in it: it cools a moment later
             else
               removeLiq(d, i)
               d.cell[i] = B.magma
               d.hp[i] = nil
+              -- a creature in it is pushed out (a Lava Spawn fizzles with its lava)
+              if d.Entomb then d:Entomb(r, c) end
             end
           end
         end
@@ -542,7 +543,32 @@ function Dive:TouchLava()
     self.falling = 0
     self:StartMove("hop", to[1], to[2], 0.25)
     self:Emit("hop", { r = to[1], c = to[2] })
+  else
+    -- nowhere to hop (the bottom of a shaft): the lava that caught the cat crusts over at once,
+    -- so one pocket costs one paw
+    self:CrustPocket(self.liq[idx(self.cat.r, self.cat.c)])
   end
+end
+
+-- a lava pocket cools into magma crust now (the cells the cat is in just cool away)
+function Dive:CrustPocket(l)
+  local p = l and l.p
+  if not p then return false end
+  p.left = 0
+  for i, x in pairs(self.liq) do
+    if x.p == p then
+      local r, c = floor(i / W), i % W
+      removeLiq(self, i)
+      if not self:CatIn(r, c) then
+        self.cell[i] = B.magma
+        self.hp[i] = nil
+        if self.Entomb then self:Entomb(r, c) end
+      end
+    end
+  end
+  for k, q in ipairs(self.pockets) do if q == p then table.remove(self.pockets, k); break end end
+  self:Emit("cool", { r = self.cat.r, c = self.cat.c })
+  return true
 end
 
 -- a cool cell: water in it or next to it, or obsidian next to it
@@ -608,7 +634,7 @@ function Dive:DescribeWorld(r, c, id, light)
     local liq = self:LiquidAt(r, c)
     if liq == "water" then return "Water. Your cat swings 1.5 times slower while it stands in water, and it drains in a few seconds." end
     if liq == "lava" then return "Lava. It costs a paw to touch and cools into magma crust after 20 seconds. Water turns it into obsidian." end
-    if self:GasAt(r, c) then return "Firedamp. Your candle sets it off 2 seconds after your cat walks in, with a blast 2 cells wide." end
+    if self:GasAt(r, c) then return "Firedamp. Your candle sets it off 2 seconds after your cat walks in, and the blast breaks everything within 2 cells." end
   end
   local cr = self.creakAt[idx(r, c)]
   if cr then return "It creaks. This rock is about to fall." end

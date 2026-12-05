@@ -124,6 +124,13 @@ local function slotAt(v, r, c)
 end
 
 ---------------------------------------------------------------- one rendered frame of the living mine
+-- particle options made once (Emit only reads them; the creak dust's colour is set before each use)
+local O_DUST = { size = 0.45, power = 0.3 }
+local O_DRIP = { angle = -math.pi / 2, spread = 0.2, power = 0.15, size = 0.8, color = { 0.55, 0.8, 1 } }
+local O_MOTE = { color = { 0.55, 1, 0.4 } }
+local O_EMBER = { power = 0.6 }
+local O_FUSE = { power = 0.5 }
+
 function UD.RenderWorld(d, e, base)
   local v = UD.v
   if not v.mobTex then return end
@@ -210,7 +217,8 @@ function UD.RenderWorld(d, e, base)
   end
   for i = k + 1, FALLS_N do v.fallTex[i].t:Hide() end
   -- creaking rock: its slot shakes and dust trickles out under it
-  local keep = {}
+  local keep = v.keep
+  if not keep then keep = {}; v.keep = keep end
   v.creakT = (v.creakT or 0) - e
   local dust = v.creakT <= 0
   if dust then v.creakT = 0.12 end
@@ -225,11 +233,13 @@ function UD.RenderWorld(d, e, base)
       if dust then
         local x, y = UD.CellXY(cr.r, cr.c)
         local def = DD.BLOCKS[cr.id]
-        v.P:Emit(x + random(-12, 12), y + CELL / 2, 1, "dust", { color = def and def.tint, size = 0.45, power = 0.3 })
+        O_DUST.color = def and def.tint
+        v.P:Emit(x + random(-12, 12), y + CELL / 2, 1, "dust", O_DUST)
       end
     end
   end
   UD.Unwobble(v, keep)
+  for s in pairs(keep) do keep[s] = nil end
   -- the liquids' two frames
   v.liqT = (v.liqT or 0) + e
   if v.liqT >= UD.LIQ_FRAME then v.liqT = v.liqT - UD.LIQ_FRAME; v.liqF = 1 - (v.liqF or 0) end
@@ -253,11 +263,11 @@ function UD.RenderWorld(d, e, base)
         n = n + 1
         local x, y = s.x + CELL / 2 + random(-12, 12), (s.gr - base) * CELL
         if g == "water" then
-          v.P:Emit(x, y + CELL - 2, 1, "drops", { angle = -pi / 2, spread = 0.2, power = 0.15, size = 0.8, color = { 0.55, 0.8, 1 } })
+          v.P:Emit(x, y + CELL - 2, 1, "drops", O_DRIP)
         elseif g == "gas" then
-          v.P:Emit(x, y + 6, 1, "pollen", { color = { 0.55, 1, 0.4 } })
+          v.P:Emit(x, y + 6, 1, "pollen", O_MOTE)
         else
-          v.P:Emit(x, y + 6, 1, "embers", { power = 0.6 })
+          v.P:Emit(x, y + 6, 1, "embers", O_EMBER)
         end
       end
     end
@@ -268,7 +278,7 @@ function UD.RenderWorld(d, e, base)
     if v.fuseT <= 0 then
       v.fuseT = 0.08
       local x, y = UD.CellXY(d.fuse.r, d.fuse.c)
-      v.P:Emit(x + random(-8, 8), y - 6, 2, "sparks", { power = 0.5 })
+      v.P:Emit(x + random(-8, 8), y - 6, 2, "sparks", O_FUSE)
     end
   end
 end

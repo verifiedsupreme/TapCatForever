@@ -290,19 +290,19 @@ DD.MOBS = {
     tip = "It steals the top ore from your pouch and runs. Bonk it to get the ore back." },
   geomancer = { key = "geomancer", kind = "caster", hits = 3, glim = 6, candle = 1, ore = { "o_iron", 3, 0.1 },
     name = "Tunnel Rat Geomancer", frame = 2, every = 6, glow = 1, range = 6,
-    tip = "Every few seconds it glows, then turns an open cell next to your cat into loose gravel." },
+    tip = "When it can see your cat it glows every few seconds, then turns an open cell beside your cat into loose gravel that hems it in. The gravel falls if the cell under it is dug out." },
   bat = { key = "bat", kind = "flyer", hits = 1, step = 0.3, glim = 1, bite = true, fly = true,
     name = "Cave Bat", names = { [5] = "Vampire Bat", [6] = "Vampire Bat" }, frame = 4, chase = 4,
     tip = "Bats are drawn to your light and bite for a paw. One bonk shoos it away." },
-  ambusher = { key = "ambusher", kind = "thrower", hits = 4, step = 0.6, glim = 15, ore = { "o_thorium", 2, 1 },
+  ambusher = { key = "ambusher", kind = "thrower", hits = 4, step = 0.6, glim = 15, ore = { "o_mithril", 2, 0.5 },
     name = "Shadowforge Ambusher", frame = 6, windup = 0.8, range = 5, cool = 2.5,
     tip = "It patrols a ledge. When your cat is in its row it raises its hammer, then throws it." },
-  taskmaster = { key = "taskmaster", kind = "thrower", hits = 4, step = 0.6, glim = 15, ore = { "o_darkiron", 2, 1 },
+  taskmaster = { key = "taskmaster", kind = "thrower", hits = 4, step = 0.6, glim = 15, ore = { "o_thorium", 2, 0.5 },
     name = "Dark Iron Taskmaster", frame = 8, windup = 0.8, range = 5, cool = 2.5,
     tip = "It patrols a ledge. When your cat is in its row it raises its hammer, then throws it." },
   lavaspawn = { key = "lavaspawn", kind = "chaser", hits = 6, step = 0.5, glim = 30, fire = true, knock = true,
     name = "Lava Spawn", frame = 10, fizzle = 15,
-    tip = "It climbs out of lava and chases your cat. It can't cross water and fizzles 15 seconds after leaving the lava." },
+    tip = "It climbs out of lava and chases your cat, and backs off for a moment after a burn. It can't cross water and fizzles 15 seconds after leaving the lava." },
 }
 -- creatures.tga: 8 x 2 cells of 64 px (each creature two frames, then the hammer, the candle, the
 -- knockout stars and the Geomancer's spell swirl)

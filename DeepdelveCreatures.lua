@@ -8,6 +8,9 @@
 --   D:ClickMob(r, c)   a click on a creature within 2 cells starts a bonk (nil: no creature there)
 --   D:BonkHit()        the swing lands (Dive:Run calls it when the swing time is up)
 --   D:MobsTick(dt)     moves, the 10 Hz AI, touches, hammers and new arrivals (Dive:World calls it)
+--   D:Entomb(r, c)     a cell turned solid under a creature: it steps out, or is knocked out
+--   DD.Reach(d, r, c)  the cat can reach (r, c) for a bonk: within 2 cells, open ground between
+--   DD.ClearLine(d, r0, c0, r1, c1)  every cell between two cells is open (a Geomancer's sight)
 -- Creatures are made with the mine (one per chunk at most, in its open pockets) and a few arrive
 -- later near the cat: at most one every 20 s, and never with 6 or more about (8 in the Molten Core).
 -- Only creatures within 24 rows of the cat move.
@@ -97,10 +100,54 @@ function Dive:MobsAt(r, c)
   return out
 end
 
+-- the cat can bonk a creature in (r, c): at most 2 cells away, and a straight run of open cells
+-- (each step one cell closer) leads there from the cat's cell, so never through rock
+function DD.Reach(d, r, c)
+  local cat = d.cat
+  local cr, cc = cat.r, cat.c
+  local dr, dc = r - cr, c - cc
+  if max(abs(dr), abs(dc)) > N.BONK_RANGE then return false end
+  local sr, sc = sign(dr), sign(dc)
+  -- ok[a][b]: the cell a rows and b columns toward the creature is reached through open cells
+  local ok = { [0] = { [0] = true } }
+  for a = 0, abs(dr) do
+    ok[a] = ok[a] or {}
+    for b = 0, abs(dc) do
+      if a > 0 or b > 0 then
+        local from = (a > 0 and ok[a - 1][b]) or (b > 0 and ok[a][b - 1])
+        ok[a][b] = (from and d:Open(cr + a * sr, cc + b * sc)) and true or false
+      end
+    end
+  end
+  return ok[abs(dr)][abs(dc)]
+end
+
+-- every cell on the line between two cells (not the ends) is open
+function DD.ClearLine(d, r0, c0, r1, c1)
+  local n = max(abs(r1 - r0), abs(c1 - c0))
+  for k = 1, n - 1 do
+    local r = floor(r0 + (r1 - r0) * k / n + 0.5)
+    local c = floor(c0 + (c1 - c0) * k / n + 0.5)
+    if not d:Open(r, c) then return false end
+  end
+  return true
+end
+
+-- a creature is in (r, c), or on its way into it
+function Dive:MobIn(r, c)
+  for _, m in ipairs(self.mobs) do
+    if m.alive then
+      local mr, mc = cellOf(m)
+      if (mr == r and mc == c) or (m.r == r and m.c == c) then return true end
+    end
+  end
+  return false
+end
+
 function Dive:DescribeMob(m)
   local def = m.def
   local left = max(1, math.ceil(m.hp / max(0.1, self.lo.brawl) - 1e-9))
-  return string.format("%s: %d %s to knock out. %s Click it when it is within 2 cells.", m.name, left,
+  return string.format("%s: %d %s to knock out. %s Click it when it is within 2 cells, with open ground between you.", m.name, left,
     left == 1 and "bonk" or "bonks", def.tip)
 end
 
@@ -148,7 +195,14 @@ function AI.walker(d, m)
     m.face = -dir
   end
 end
--- stands still; every 6 s near the cat it glows for 1 s, then turns an open cell beside the cat into gravel
+-- the Geomancer sees the cat: within its range, and nothing but open cells between them
+local function sees(d, m)
+  local cat = d.cat
+  return max(abs(cat.r - m.r), abs(cat.c - m.c)) <= m.def.range and DD.ClearLine(d, m.r, m.c, cat.r, cat.c)
+end
+-- stands still; every 6 s while it sees the cat it glows for 1 s, then turns an open cell beside the
+-- cat into gravel: a wall that hems the cat in, never a rock on its head (the cell under the gravel is
+-- solid, so it only falls when that cell is dug out later)
 function AI.caster(d, m, step)
   local cat = d.cat
   local def = m.def
@@ -156,24 +210,26 @@ function AI.caster(d, m, step)
     m.t = m.t + step
     if m.t >= def.glow then
       m.state, m.t = "idle", 0
-      for _, o in ipairs({ { -1, 0 }, { 0, cat.face or 1 }, { 0, -(cat.face or 1) } }) do
-        local r, c = cat.r + o[1], cat.c + o[2]
+      if not sees(d, m) then return end
+      local face = cat.face or 1
+      for _, dc in ipairs({ face, -face }) do
+        local r, c = cat.r, cat.c + dc
         local i = idx(r, c)
-        if r >= 1 and c >= 1 and c < W and d:Open(r, c) and not d.liq[i] and not d.carts[i] and not d.cages[i]
-          and #d:MobsAt(r, c) == 0 and not d:FallAt(r, c) then
+        if r >= 1 and c >= 1 and c < W and d:Open(r, c) and not d:Open(r + 1, c) and not d:CatIn(r, c)
+          and not d.liq[i] and not d.carts[i] and not d.cages[i] and not d.ladder[i]
+          and not d:MobIn(r, c) and not d:FallAt(r, c) then
           d.cell[i] = B.gravel
-          d.ladder[i] = nil
+          d.hp[i] = nil
           if d.gas[i] then d.gas[i] = nil; d.liqN = d.liqN - 1 end
           d.wver = d.wver + 1
           d:Emit("gravel", { r = r, c = c, from = m })
-          d:CheckLoose(r, c, false)
           break
         end
       end
     end
     return
   end
-  if max(abs(cat.r - m.r), abs(cat.c - m.c)) <= def.range then
+  if sees(d, m) then
     m.t = m.t + step
     if m.t >= def.every then
       m.state, m.t = "glow", 0
@@ -224,9 +280,13 @@ function AI.thrower(d, m, step)
   local nc = m.c + m.face
   if free(d, m.r, nc, m) and standing(d, m.r, nc) then move(m, m.r, nc, def.step) else m.face = -m.face end
 end
--- crawls after the cat (it can climb), never through water
+-- crawls after the cat (it can climb), never through water; after a burn it backs off a moment
 function AI.chaser(d, m)
   local cat = d.cat
+  if m.flee > 0 then
+    toward(d, m, m.r - 3 * sign(cat.r - m.r + 0.1), m.c - 3 * sign(cat.c - m.c + 0.1), m.def.step, true)
+    return
+  end
   toward(d, m, cat.r, cat.c, m.def.step, true)
 end
 
@@ -268,12 +328,32 @@ function Dive:KnockOut(m, why)
   self:Emit("mobKO", ev)
 end
 
+-- a cell turned solid (lava cooled into crust or obsidian): a creature in it steps out to an open
+-- cell beside it, and one that can't is knocked out with nothing to drop (a Lava Spawn fizzles)
+function Dive:Entomb(r, c)
+  local list = {}
+  for _, m in ipairs(self.mobs) do
+    if m.alive and m.r == r and m.c == c then list[#list + 1] = m end
+  end
+  for _, m in ipairs(list) do
+    local out
+    if not m.def.fire then
+      for _, o in ipairs({ { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 0 } }) do
+        if free(self, r + o[1], c + o[2], m) then out = o; break end
+      end
+    end
+    if out then move(m, r + out[1], c + out[2], 0.15)
+    else self:KnockOut(m, m.def.fire and "fizzle" or "lava") end
+  end
+end
+
 ---------------------------------------------------------------- bonks
 function Dive:ClickMob(r, c)
   local m = self:MobsAt(r, c)[1]
   if not m then return nil end
   local cat = self.cat
-  if max(abs(m.r - cat.r), abs(m.c - cat.c)) > N.BONK_RANGE then return nil end
+  local mr, mc = cellOf(m)
+  if not DD.Reach(self, mr, mc) then return nil end
   self.dig, self.path, self.goal = nil, nil, nil
   if self.bonk and self.bonk.m == m then return true end
   self.bonk = { m = m, t = 0, dr = sign(m.r - cat.r), dc = sign(m.c - cat.c) }
@@ -286,7 +366,7 @@ function Dive:BonkHit()
   local m = bk and bk.m
   local cat = self.cat
   self.swings = self.swings + 1
-  if not (m and m.alive) or max(abs(m.r - cat.r), abs(m.c - cat.c)) > N.BONK_RANGE then
+  if not (m and m.alive) or not DD.Reach(self, cellOf(m)) then
     self.bonk = nil
     self:Emit("miss", { r = m and m.r or cat.r, c = m and m.c or cat.c })
     return
@@ -325,7 +405,10 @@ local function touch(d, m)
       m.flee = N.FLEE
     end
   elseif def.fire then
-    d:Hurt("fire")
+    if m.flee <= 0 then
+      d:Hurt("fire")
+      m.flee = N.FLEE
+    end
   end
 end
 
@@ -503,7 +586,9 @@ DD.HAZARD_BOOSTS = {
       local rock = hazardRock(cat.r)
       local put = 0
       local function set(r, c, key)
-        if c >= 1 and c < W and r >= 1 and r < ROWS - 1 and not d:Open(r, c) and DD.Diggable(d:Cell(r, c)) then
+        -- rock or an open cell (never the cat's own, or a creature's), so there is always room
+        if c >= 1 and c < W and r >= 1 and r < ROWS - 1 and not d:CatIn(r, c) and not d:MobIn(r, c)
+          and (d:Open(r, c) or DD.Diggable(d:Cell(r, c))) then
           d:SetCell(r, c, B[key .. "_" .. rock]); put = put + 1
         end
       end

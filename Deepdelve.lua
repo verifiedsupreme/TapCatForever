@@ -424,6 +424,35 @@ function Dive:Pickup()
   if #list == 0 then self.loot[i] = nil end
 end
 
+-- the cat counts as being in its own cell and, while it moves, in the cell it moves into: a falling
+-- rock, gravel or cooling lava never fills either
+function Dive:CatIn(r, c)
+  local cat = self.cat
+  if cat.r == r and cat.c == c then return true end
+  local a = self.act
+  return a ~= nil and a.r == r and a.c == c
+end
+
+-- a move ended on a cell that filled up on the way: the cat stays where it was, or hops to the
+-- nearest safe cell, and as a last resort the block in its own cell breaks
+function Dive:MoveBlocked(a)
+  local cat = self.cat
+  self.path, self.goal, self.dig = nil, nil, nil
+  self:Emit("blocked", { r = a.r, c = a.c })
+  if self:Open(cat.r, cat.c) then return end
+  local to = self.SafeCell and self:SafeCell()
+  if to then
+    self.falling = 0
+    self:StartMove("hop", to[1], to[2], 0.15)
+    self:Emit("hop", { r = to[1], c = to[2] })
+    return
+  end
+  local id = self:Cell(cat.r, cat.c)
+  self:SetCell(cat.r, cat.c, AIR)
+  self.wver = (self.wver or 0) + 1
+  self:Emit("shatter", { r = cat.r, c = cat.c, block = id })
+end
+
 function Dive:Enter(r, c)
   self.cat.r, self.cat.c = r, c
   if r > self.deep then self:Deeper(r) end
@@ -747,7 +776,7 @@ end
 function Dive:Next()
   local cat = self.cat
   if not self:Supported(cat.r, cat.c) then
-    self.dig = nil
+    self.dig, self.bonk = nil, nil
     self:StartMove("fall", cat.r + 1, cat.c, N.FALL)
     return true
   end
@@ -820,8 +849,12 @@ function Dive:Run(dt)
       if left + 1e-9 >= need then
         left = left - max(0, need)
         self.act = nil
-        if a.kind == "fall" then self.falling = self.falling + 1 end
-        self:Enter(a.r, a.c)
+        if self:Open(a.r, a.c) then
+          if a.kind == "fall" then self.falling = self.falling + 1 end
+          self:Enter(a.r, a.c)
+        else
+          self:MoveBlocked(a)
+        end
       else
         a.t = a.t + left
         left = 0
@@ -837,7 +870,8 @@ function Dive:Run(dt)
         dg.t = dg.t + left
         left = 0
       end
-    elseif self.bonk then
+    elseif self.bonk and self.falling == 0 and self:Supported(self.cat.r, self.cat.c) then
+      -- (with no floor under it the cat falls first: Next() starts the fall and drops the bonk)
       local bk = self.bonk
       local need = self:Swing() - bk.t
       if left + 1e-9 >= need then
