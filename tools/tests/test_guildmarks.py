@@ -65,7 +65,7 @@ def check(seed, load_addon):
       local goods = T:QuartermasterGoods(craft)
       -- the guild's own goods (other features add theirs, like the Enchanting Formulas and Boss Prep's recipes)
       local own = 0
-      for _, g in ipairs(goods) do if g.key:find("^gm_") then own = own + 1 end end
+      for _, g in ipairs(goods) do if g.key:find("^gm_") and g.key ~= "gm_deckbox" then own = own + 1 end end
       ck(own == 8, "eight goods of the guild's own: " .. keys(craft))
       -- (1.8.0) and the Darkmoon Faire's weekly Deck Box (FaireTies.lua)
       ck(keys(craft):find("gm_deckbox", 1, true), "the Deck Box for a guild: " .. keys(craft))
