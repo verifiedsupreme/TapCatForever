@@ -566,7 +566,9 @@ end
 -- milestone that brings it (hidden from the Upgrades tab and not for sale until then).
 -- Upgrade 13, the Mine Lift, is the lift list below (one buy a stop).
 DD.UPGRADES = {
-  { key = "pick",   name = "Pickaxe",               base = 12,   growth = 1.62, max = 60,
+  -- (M8) growth 1.7, not the design's 1.62: tools/deepdelve_sim.py's bot reached the Molten Core on day 10 at
+  -- 1.62; at 1.7 it is day 25, the first Deep Strata day 13 and Ragnaros's chamber day 32, as design 9 plans
+  { key = "pick",   name = "Pickaxe",               base = 12,   growth = 1.7,  max = 60,
     tiers = { { 0, "Copper Pickaxe" }, { 4, "Bronze Pickaxe" }, { 10, "Iron Pickaxe" }, { 16, "Mithril Pickaxe" },
               { 22, "Thorium Pickaxe" }, { 30, "Arcanite Pickaxe" }, { 40, "Dark Iron Pickaxe" }, { 50, "Elementium Pickaxe" } } },
   { key = "paws",   name = "Strong Paws",           base = 25,   growth = 1.9,  max = 20 },

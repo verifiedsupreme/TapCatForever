@@ -13,12 +13,13 @@
 --     Wrath of Ragnaros every 6 s: a 1 s glow, then a ring that knocks the cat 3 cells away from him (within
 --       6 cells of the lake). No harm on solid ground; landing on lava costs a paw.
 --     A Lava Burst every 4 s: the cell under the cat glows for 1 s, then erupts for a paw.
---     Sons of Flame climb out of the lake at 15 s (2) and 22 s (2 more), chase the cat and go down in 3 bonks.
+--     Sons of Flame climb out of the lake at 15 s (2, up to 4 at Heat 10), chase the cat and go down in 3 bonks.
 --     Standing on the lake or a pool costs a paw (the Fire Ward Charm may spare it), and the cat hops off.
 --   At the end Ragnaros shouts "BY FIRE BE PURGED." and the rope yanks the cat home: the dive banks in full,
 --   +25% on everything (the chamber bonus), with Executus's Ember for the Relic shelf the first time.
 --   Firelord's Heat: each finished finale raises the cat's Heat by 1 (to 10). A Heat level makes Ragnaros
---   10% quicker (the Wrath and the Bursts), adds 10% more Sons of Flame and a vein, and gives shards +15%.
+--   10% quicker (the Wrath and the Bursts), adds 10% more Sons of Flame (2 become 4 at Heat 10) and a vein,
+--   and gives shards +15%.
 --   The Dive tab can set a lower Heat (st.heatSet). The Ember Aura needs Heat 5 (DeepdelveRegalia.lua).
 --   A knockout, the lantern or Head Up end the dive as usual: shards dug stay in the Lockbox, but no bonus
 --   and no Heat.
@@ -40,7 +41,7 @@ N.RAG_SECS, N.RAG_EMBER = 30, 5          -- the round, and the seconds an Ember 
 N.RAG_INTRO, N.RAG_INTRO_AGAIN, N.RAG_OUTRO = 7, 3.5, 3
 N.WRATH_EVERY, N.WRATH_TELL, N.WRATH_R, N.WRATH_KNOCK = 6, 1, 6, 3
 N.BURST_EVERY, N.BURST_TELL = 4, 1
-N.SONS_AT, N.SONS_N = { 15, 22 }, 2
+N.SONS_AT, N.SONS_N = { 15 }, 2         -- (the sim: a second wave at 22 s left a careful cat no way through)
 N.VEINS, N.VEINS_LIVE, N.VEIN_REGROW, N.VEIN_MIN, N.VEIN_MAX = 8, 4, 1.5, 3, 6
 N.SHARD_V, N.HEAT_SHARD, N.HEAT_SPEED, N.HEAT_SONS, N.HEAT_MAX = 1700, 0.15, 0.10, 0.10, 10
 N.CHAMBER_BONUS = 1.25

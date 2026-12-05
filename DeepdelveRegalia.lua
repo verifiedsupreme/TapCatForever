@@ -161,9 +161,26 @@ local function statSum(db, key)
   eachDD(db, function(dd) n = n + num(type(dd.stats) == "table" and dd.stats[key], 0) end)
   return floor(n)
 end
+-- a quest's dive is one of 30 s or more (stats.qdives), so a quick Head Up from the surface doesn't count
+N.QUEST_DIVE_SECS = 30
+table.insert(DD.BANK_HOOKS, function(self, st, res, report, recBefore)
+  if PG.inIdle then return end
+  if num(res.runSecs, 0) >= N.QUEST_DIVE_SECS then st.stats.qdives = (st.stats.qdives or 0) + 1 end
+end)
+local repair = DD.GAME.repair
+DD.GAME.repair = function(st)
+  repair(st)
+  local n = tonumber(st.stats.qdives)
+  st.stats.qdives = (n and n == n and n >= 0 and n ~= math.huge) and floor(n) or 0
+end
+local merge = DD.GAME.merge
+DD.GAME.merge = function(a, b)
+  merge(a, b)
+  b.stats.qdives = (a.stats.qdives or 0) + (b.stats.qdives or 0)
+end
 local COUNTERS = TCF.QUEST_COUNTERS
 if COUNTERS then
-  COUNTERS.ddDives = function(db) return statSum(db, "dives") end
+  COUNTERS.ddDives = function(db) return statSum(db, "qdives") end
   COUNTERS.ddOre = function(db) return statSum(db, "ore") end
   -- Clean or Perfect geodes (stats.geodes keeps the grades best first)
   COUNTERS.ddGeodes = function(db)
@@ -186,7 +203,7 @@ if COUNTERS then
   end
 end
 DD.QUEST_DAILY = {
-  { "Into the Deep", "Finish %s Deepdelve dive(s).", "ddDives", { 3, 5 }, { 35, 55 }, "INV_Pick_02" },
+  { "Into the Deep", "Finish %s Deepdelve dive(s) of 30 seconds or more.", "ddDives", { 3, 5 }, { 35, 55 }, "INV_Pick_02" },
   { "Seam Reader", "Crack %s Clean or Perfect geode(s) in Deepdelve.", "ddGeodes", { 2 }, { 50 }, "INV_Misc_Gem_Crystal_02" },
 }
 DD.QUEST_WEEKLY = {

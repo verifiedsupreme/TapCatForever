@@ -1651,8 +1651,8 @@ def ragnaros_frame(f):
         o += P("M 200 182 Q 230 196 236 232 Q 232 248 218 246 Q 210 226 190 206 Z", "#5a2216", 4)
         o += sulfuras(226, 236, 8, 0.95) + C(226, 236, 15, "#4a1a10", 4)
     else:
-        o += P("M 200 186 Q 234 170 232 132 Q 228 118 212 122 Q 206 150 186 168 Z", "#5a2216", 4)
-        o += sulfuras(218, 128, -24, 0.78) + C(218, 128, 15, "#4a1a10", 4)
+        o += P("M 200 186 Q 236 178 234 150 Q 230 136 214 140 Q 208 162 186 170 Z", "#5a2216", 4)
+        o += sulfuras(222, 148, -20, 0.68) + C(222, 148, 15, "#4a1a10", 4)
     # the head: dark rock, two great horns, a heavy brow, burning eyes, a beard of fire
     for side in (-1, 1):
         hx = 128 + side * 30

@@ -5,7 +5,7 @@
 #   without a Drill Rig (1.8% at most, about 2.1% for a Mining cat); bestRate is the average of the run's 3
 #   best dives, and the record bonus and set pieces don't move it; 30 h away pays 24 h; an unplayed cat caught
 #   up every 5 min for 3 days stops at a full cart (24 h of output); a clock moved back pays nothing; the ore
-#   is the deepest lift stop's, and counts toward the 400 blocks a day (past it the drill's ore stays in the
+#   is the deepest lift stop's, and counts toward the 600 blocks a day (past it the drill's ore stays in the
 #   rock, so a day of drilling with the limit used pays no more Glimmer than idleRate x 1440 minutes); the
 #   helper pays no Trade Gold, rare finds or TapCoins and never sells its ore; the haul line (and it never
 #   makes a Deepdelve save); Collect; the 24-hour boost runs only Deepdelve's helper.
@@ -139,15 +139,15 @@ def _drills(seed, load_addon):
   ck(blocks >= 1 and (s.mats.darkiron or 0) == m0 + blocks, "Dark Iron into the Bag: " .. blocks)
   ck(s.lifetime == life0 and T.db.coins == coins0 and T:PGRareLeft("dd") == rare0, "no Trade Gold, TapCoins or rare finds")
   ck(T:DeepdelveCollect() == nil, "an empty cart gives nothing")
-  -- the 400 blocks a day: past them, the drill's ore stays in the rock (never smelted into Glimmer)
-  T:PGAddCount("dd", "ore", 390 - T:PGUsed("dd", "ore", "day"), "day")
+  -- the 600 blocks a day: past them, the drill's ore stays in the rock (never smelted into Glimmer)
+  T:PGAddCount("dd", "ore", N.ORE_DAY - 10 - T:PGUsed("dd", "ore", "day"), "day")
   local c2 = T:PGIdleCart("dd")
   c2.amt, c2.extra = 0, { darkiron = 25.5 }
   local g1, m1 = st.glim, s.mats.darkiron or 0
   local h2 = T:DeepdelveCollect()
   ck(h2 and h2.leftN == 15 and h2.glim == 0 and st.glim == g1, "15 blocks past the limit stay in the rock: " .. tostring(h2 and h2.leftN))
   ck(h2 and h2.smelt == nil, "no smelting")
-  ck((s.mats.darkiron or 0) == m1 + 10 and T:PGUsed("dd", "ore", "day") == 400, "10 into the Bag")
+  ck((s.mats.darkiron or 0) == m1 + 10 and T:PGUsed("dd", "ore", "day") == N.ORE_DAY, "10 into the Bag")
   ck(near(T:PGIdleCart("dd").extra.darkiron or 0, 0.5), "the part block waits in the cart")
   -- a whole day of drilling (Track 3, the limit already used by dives) pays no more than idleRate x 1440
   -- minutes: the Track never turns into extra Glimmer

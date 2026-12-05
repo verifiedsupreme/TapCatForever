@@ -18,7 +18,7 @@
 #   Luck perks; PrestigeTrade leaves s.dd untouched and the Deepdelve module has no reset.
 # 6 Mining bonus: a Warrior's ore per block follows OpMatsPerCycle / 4; the real tool level raises pick
 #   power, capped at +50%; denser ore and a longer Ore Sense with Mining skill. (Foremen: M7.)
-# 7 (M4 part) Real ore: 400 blocks a day per cat, the rest smelted into Glimmer at half value; "Sell ore
+# 7 (M4 part) Real ore: 600 blocks a day per cat (M8's sim retune; 400 before), the rest smelted into Glimmer at half value; "Sell ore
 #   my cat can't craft with" sells at once, but never ore a Mining cat on the account can use or an open
 #   Weekly Commission asks for; Mining cats never sell.
 # 8 Save: a fresh cat gets the defaults, broken types are repaired, merging two cats merges dd.
@@ -470,19 +470,20 @@ def _ore(seed, load_addon):
     lua.execute("math.randomseed(%d)" % seed)
     _run(lua, r'''
   T.GatherIncome = function() return 10 end
-  -- 400 blocks a day per cat; the rest is smelted into Glimmer at half value
+  -- 600 blocks a day per cat; the rest is smelted into Glimmer at half value
+  ck(N.ORE_DAY == 600, "the day's ore limit")
   cat("WARRIOR")
   T.OpMatsPerCycle = function() return 4 end
   local s, st = T:ProfState(), T:DeepdelveState()
   local g0 = st.glim
-  local rep = bank({ ore = { copper = 350 }, oreBlocks = 350, glim = 0 })
-  ck(rep.smelt == 0 and s.mats.copper == 350, "under the limit")
+  local rep = bank({ ore = { copper = 550 }, oreBlocks = 550, glim = 0 })
+  ck(rep.smelt == 0 and s.mats.copper == 550, "under the limit")
   rep = bank({ ore = { copper = 30, iron = 50 }, oreBlocks = 80 })
   -- the most valuable first: 50 iron fit, then 0 copper; 30 copper smelt at 1 Glimmer each
-  ck(s.mats.iron == 50 and s.mats.copper == 350 and rep.smelt == 30 * 2 * 0.5 and rep.smeltN == 30, "past 400: " .. tostring(rep.smelt))
+  ck(s.mats.iron == 50 and s.mats.copper == 550 and rep.smelt == 30 * 2 * 0.5 and rep.smeltN == 30, "past 600: " .. tostring(rep.smelt))
   ck(st.glim == g0 + 30 and T.ddReport.total == st.glim, "smelted into Glimmer")
-  ck(T:DeepdelveToday().ore == 400, "today's ore")
-  -- the other cat has its own 400
+  ck(T:DeepdelveToday().ore == 600, "today's ore")
+  -- the other cat has its own 600
   cat("MAGE")
   T:DeepdelveSetSellOre(false)
   bank({ ore = { copper = 10 }, oreBlocks = 10 })

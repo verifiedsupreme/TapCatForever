@@ -10,7 +10,7 @@
 --     (ProfCatchUp). It holds at most 24 hours of output; when it is full the drill waits for you.
 --   what it gives: Glimmer (no Lucky Paw or Strata Stone on top: both are in bestRate already) and the
 --     ore of the deepest biome with a lift stop (oreBlocks = Glimmer / ore value x 0.5 x (1 + Track)),
---     into the Bag inside the 400 blocks a day, with the Mining cat's rich ore. Drill ore past the limit
+--     into the Bag inside the 600 blocks a day, with the Mining cat's rich ore. Drill ore past the limit
 --     stays in the rock: never smelted, so the Track never turns into extra Glimmer (design 5.1). Never
 --     Trade Gold, rare finds, TapCoins, geodes, maps or relics, and its ore is never sold at once (the
 --     "Sell spare ore" setting is for dives).

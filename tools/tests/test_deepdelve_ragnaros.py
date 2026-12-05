@@ -8,7 +8,7 @@
 #   later; the Wrath of Ragnaros is telegraphed 1 s ahead and comes every 6 s (quicker with Heat), it knocks
 #   the cat 3 cells away from him (stopped by rock), harmless on rock, a paw on lava; Lava Bursts mark the
 #   cat's cell 1 s ahead; standing on the lake burns; the Fire Ward can spare a paw; Sons of Flame at 15 s
-#   and 22 s (more with Heat), 3 bonks each; the lantern's oil waits; Ember Heart adds 5 s a rank
+#   (more with Heat: 4 at Heat 10), 3 bonks each; the lantern's oil waits; Ember Heart adds 5 s a rank
 # - the end: "BY FIRE BE PURGED.", Executus's Ember, the chamber bonus of 25% on everything, the dive banks
 #   in full; Heat +1 (to 10) and the title only for a finished finale, played at the chosen Heat; a
 #   knockout or Head Up keeps the shards in the Lockbox but no bonus and no Heat; 500 TapCoins once
@@ -262,15 +262,17 @@ def _chamber(seed, load_addon):
   end
   ck(warded > 10 and burned > 2 and warded + burned >= 28, "the Fire Ward spares about 3 in 4: " .. warded .. " / " .. burned)
 
-  -- the Sons of Flame: 2 at 15 s, 2 more at 22 s, 3 bonks each
+  -- the Sons of Flame: 2 at 15 s (one wave), 3 bonks each
   d = fight(atFloor(18))
   d.rag.wrathT, d.rag.burstT = 1e9, 1e9
   d.invuln = 1e9
   d:Teleport(397, 3)
-  list = evs(d, 15 * 20 + 2)
+  list = evs(d, 15 * 20 - 4)
+  ck(d.rag.sons == 0, "no Sons before 15 s")
+  list = evs(d, 6)
   ck(#find(list, "mobArrive") == 2 and d.rag.sons == 2, "2 Sons at 15 s: " .. d.rag.sons)
-  list = evs(d, 7 * 20 + 2)
-  ck(d.rag.sons == 4, "2 more at 22 s: " .. d.rag.sons)
+  list = evs(d, 10 * 20)
+  ck(d.rag.sons == 2 and d.rag.waves == 1, "one wave: " .. d.rag.sons)
   local son = d.mobs[1]
   ck(son and son.key == "sonflame" and son.hp == 3 and son.def.fire and not son.def.fizzle, "a Son of Flame: 3 bonks, never fizzles")
 
@@ -456,6 +458,12 @@ def _hooks(seed, load_addon):
   ck(C.ddDives(T.db) == d0 + 1 and C.ddOre(T.db) == o0 + 4 and C.ddGeodes(T.db) == g0 + 2 and C.ddDepth(T.db) == p0 + 2,
     "dives, ore, Clean or Perfect geodes and new biomes count: " .. C.ddGeodes(T.db) .. " " .. C.ddDepth(T.db))
   ck(T:QuestCounterOpen("ddDives") and T:QuestCounterOpen("ddGeodes") and T:QuestCounterOpen("ddDepth"), "offered once a cat has dived")
+  T:DeepdelveBank({ glim = 1, deep = 2, runSecs = 8 })
+  ck(C.ddDives(T.db) == d0 + 1 and st.stats.dives >= 2, "a quick Head Up is not a quest's dive")
+  st.stats.qdives = "junk"
+  DD.Repair(st)
+  ck(st.stats.qdives == 0, "junk quest dives repaired")
+  st.stats.qdives = 1
   local names = {}
   for _, t in ipairs(T.QUEST_TEMPLATES.daily) do names[t[1]] = t end
   for _, t in ipairs(T.QUEST_TEMPLATES.weekly) do names[t[1]] = t end

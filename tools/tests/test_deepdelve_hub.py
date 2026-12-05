@@ -262,7 +262,7 @@ def _hub(seed, load_addon):
   ck(stats["Kobolds bonked"] == "2" and stats["Blocks dug"] == "5" and stats["Dives"] == "1", "stats")
   local today = {}
   for _, row in ipairs(rp.boxes[3].rows) do today[row.l.text or ""] = row.r.text end
-  ck(today["Ore into the Bag"] == "0 of 400" and today["Rare finds left"] == "2" and today["First dive bonus"] == "taken", "today: " ..
+  ck(today["Ore into the Bag"] == "0 of " .. N.ORE_DAY and today["Rare finds left"] == "2" and today["First dive bonus"] == "taken", "today: " ..
     tostring(today["Ore into the Bag"]) .. " " .. tostring(today["First dive bonus"]))
   pageFits(rp, nil, "full Records", 13)
   tips = {}

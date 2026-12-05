@@ -2,7 +2,7 @@
 -- payout runs inside TCF:DeepdelveBank (Deepdelve.lua, through DD.BANK_HOOKS), once a dive, in the
 -- dive's own cat, through the mini-game kit (ProfGames.lua) and its caps:
 --   real ore: into the cat's Bag (s.mats), 1 a block (a Mining cat: a quarter of a cycle of its own
---     vein), at most 400 blocks a day per cat; past that the ore is smelted into Glimmer at half its
+--     vein), at most 600 blocks a day per cat; past that the ore is smelted into Glimmer at half its
 --     value. Silver, Gold and Truesilver pay Trade Gold seconds instead. A non-Mining cat can have the
 --     ore it can't craft with sold at once (the setting is on by default), but never ore one of the
 --     account's Mining cats can use or that an open Weekly Commission asks for.
@@ -22,7 +22,8 @@ local N = DD.N
 local function num(v, d) v = tonumber(v); if not v or v ~= v or v == math.huge or v == -math.huge then return d end return v end
 
 ---------------------------------------------------------------- numbers
-N.ORE_DAY = 400                                -- ore blocks into the Bag a day per cat
+N.ORE_DAY = 600                                -- ore blocks into the Bag a day per cat (M8: 400 in the design; the
+                                               -- sim's 30-minute day brings home about 650, so 400 smelted a third of it)
 N.SMELT = 0.5                                  -- Glimmer for a block past the limit: half its value
 N.GOLD_BASE, N.GOLD_BIOME, N.GOLD_BIOME_MAX = 20, 15, 135
 N.GOLD_ORE, N.GOLD_ORE_MAX = 2, 120

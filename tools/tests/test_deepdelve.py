@@ -713,7 +713,7 @@ def _save(seed, load_addon):
   ck(b.up.pick == 5 and b.up.oil == 2 and b.strata.stones == 4 and b.strata.pts == 4 - 3, "merge: levels, stones, points")
 
   -- upgrade costs: base x growth ^ L at two significant figures, capped
-  ck(DD.UpgradeCost("pick", 0) == 12 and DD.UpgradeCost("pick", 1) == 19 and DD.UpgradeCost("pick", 60) == nil, "pick costs")
+  ck(DD.UpgradeCost("pick", 0) == 12 and DD.UpgradeCost("pick", 1) == 20 and DD.UpgradeCost("pick", 60) == nil, "pick costs (growth 1.7 since M8's sim)")
   ck(DD.UpgradeCost("oil", 3) == DD.Round2(15 * 1.75 ^ 3) and DD.Round2(1234567) == 1200000, "rounding")
   ck(DD.UpgradeName("pick", 4) == "Bronze Pickaxe" and DD.UpgradeName("pick", 3) == "Copper Pickaxe", "pick tiers")
   s.dd = nil
