@@ -150,7 +150,7 @@ def check(seed, load_addon):
       -- selling a business never makes coins cheaper
       s = T:ProfState()
       for _, f in pairs(s.ops) do for i = 1, #f do f[i].n = 300 end end
-      s.lifetime = 1e8 * (s.renown + 10) ^ 2   -- (enough for a sale, small next to the income)
+      s.lifetime = T.LifetimeForRenown(s.renown + 10)   -- (enough for a sale, small next to the income)
       local before = T:ExchangeBase()
       ck(near(before, 120 * T:ExchangeIncome()) and before > T.EXCHANGE_FLOOR * 10 and before > T.EXCHANGE_LIFE * s.lifetime * 10,
         "a cat with many spots pays for its income: " .. before)

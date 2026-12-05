@@ -296,8 +296,8 @@ TCF.UI.Builders.professions = function(page, win)
       local gold = TCF:ToolGold(fam, i)
       local share = cycle > 0 and gold / cycle or TCF:ToolCycleShare(fam, i)
       local rolls = TCF:ToolRolls(fam)
-      tt:AddLine(string.format("Click to %s %s by hand: %s per click (%d%% of a full cycle of all your %s here) and a %d%% chance of %s%s.",
-        f.verb:lower(), f.ops[i][1], TCF.GoldStr(gold), floor(share * 100 + 0.5), f.spotNounPlural, TCF.PICK_ORE_CHANCE * 100,
+      tt:AddLine(string.format("Click to %s %s by hand: %s per click (%d%% of a full cycle of all your %s here, at most %d seconds of their output) and a %d%% chance of %s%s.",
+        f.verb:lower(), f.ops[i][1], TCF.GoldStr(gold), floor(share * 100 + 0.5), f.spotNounPlural, TCF.PICK_MAX_SECONDS, TCF.PICK_ORE_CHANCE * 100,
         f.matNoun, rolls > 1 and (" (x" .. rolls .. " rolls)") or ""), 1, 1, 1, true)
       tt:AddLine(string.format("One click every %.2fs.", TCF:ToolCooldown(fam)), 0.7, 0.7, 0.7)
       addTeachLine(tt, TCF:ProfSkill(fam), TCF.SpotDifficulty(i))
@@ -357,8 +357,15 @@ TCF.UI.Builders.professions = function(page, win)
   Tip(toolBtn, function(tt)
     local fam, f = FAM(), FT()
     tt:AddLine("Upgrade your " .. f.toolNoun:lower(), 1, 0.82, 0)
-    tt:AddLine(string.format("%s -> Lv %d: each click is worth 15%% more of a %s's cycle, on every %s.", TCF:ToolName(fam), TCF:ToolLevel(fam) + 1,
-      f.spotNoun, f.spotNoun), 1, 1, 1, true)
+    -- (1.8.0) a click pays at most TCF.PICK_MAX_SECONDS of a spot's output, however high the tool
+    local secs, maxSecs = TCF:ToolSeconds(fam), TCF.PICK_MAX_SECONDS
+    if TCF:ToolSeconds(fam, TCF:ToolLevel(fam) + 1) > secs then
+      tt:AddLine(string.format("%s -> Lv %d: each click is worth 15%% more of a %s's output, on every %s, up to %d seconds of its output (now %.1f seconds).",
+        TCF:ToolName(fam), TCF:ToolLevel(fam) + 1, f.spotNoun, f.spotNoun, maxSecs, secs), 1, 1, 1, true)
+    else
+      tt:AddLine(string.format("%s -> Lv %d: each click already pays the most it can, %d seconds of a %s's output. Higher levels still make clicks faster and add rolls for %s.",
+        TCF:ToolName(fam), TCF:ToolLevel(fam) + 1, maxSecs, f.spotNoun, f.matNoun), 1, 1, 1, true)
+    end
     tt:AddLine(string.format("Every 15 levels also adds another roll for %s. Click cooldown: %.2fs (shortens a little each level, down to 0.75s).", f.matNoun,
       TCF:ToolCooldown(fam)), 0.7, 0.7, 0.7, true)
   end)
@@ -1636,11 +1643,11 @@ TCF.UI.Builders.professions = function(page, win)
       "|cffffd100Renown|r is permanent: each point adds 2%% to this cat's Trade Gold and to the goods its spots gather.\n\n" ..
       "Renown now: |cffffffff%s|r, so you earn |cffffffff+%s%%|r.\n" ..
       "Sell now: |cff20ff20+%s Renown|r (and %s TapCoins), and you'd earn |cff20ff20+%s%%|r: |cff20ff20%s%% more money|r than today.\n" ..
-      "Trade Gold earned since your last sale: |cffffffff%s|r\n\n" ..
+      "Trade Gold earned since your last sale: |cffffffff%s|r. The next Renown takes |cffffffff%s|r more.\n\n" ..
       "Professions open as this run's Trade Gold grows: %s. Selling closes them again until you earn it back, which goes faster with more Renown.\n\n" ..
       "Selling resets this cat's Trade Gold, %s, %s, gathering skill, garden plots, %s, helpers and upgrades. " ..
       "You keep crafting skills, recipes, materials, crafted gear, potions, bandages, dishes, perks and guild ranks.",
-      PER_CLASS, className(), TCF.BigInt(s.renown), TCF.BigInt(nowPct), TCF.BigInt(gain), TCF.BigInt(min(1000, gain * 3)), TCF.BigInt(afterPct), TCF.BigInt(more), TCF.GoldStr(s.runEarned or s.lifetime, 12), table.concat(unlocks, ", "),
+      PER_CLASS, className(), TCF.BigInt(s.renown), TCF.BigInt(nowPct), TCF.BigInt(gain), TCF.BigInt(min(1000, gain * 3)), TCF.BigInt(afterPct), TCF.BigInt(more), TCF.GoldStr(s.runEarned or s.lifetime, 12), TCF.GoldStr(TCF:RenownNextNeed(), 12), table.concat(unlocks, ", "),
       FT().spotsTitle:lower(), FT().toolNoun:lower(), FT().hirePlural:lower()))
     renBtn:SetEnabled(gain >= 5)
   end
