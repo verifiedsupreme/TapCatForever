@@ -4,6 +4,7 @@
 # new one, fading out over a few frames (a backstop: it starts faint, and old coloured eyes are kept only
 # when the new face has open eyes too, so no bright eyes over closed ones). The frame a change happens on
 # always draws the old face, even a long one. A blink stays instant, and never shows for a single frame
+# (1.8.0: not even when a pet or a tap face comes in just as it starts)
 # when the face comes back to normal. The cat on screen, the window's preview cats, and a static cat.
 
 def check(seed, load_addon):
@@ -147,9 +148,12 @@ def check(seed, load_addon):
         end
         ck(not fo:IsShown() or fo.alpha <= A0 + 1e-6, "the old face is never drawn strongly")
         ck(not io:IsShown() or cat.vt.iris:IsShown(), "no old coloured eyes over closed ones (" .. k .. ")")
-        if k == cur then len = len + 1 else
-          if cur == "blink" then runs[#runs + 1] = len end
-          cur, len = k, 1
+        -- a face drawn on one frame stays on screen until the next frame is drawn, so a blink is on
+        -- screen for the frames after its first one plus the frame that ends it (a blink followed by a
+        -- long hitch frame is on screen that whole time, not a flash)
+        if k == cur then len = len + dt else
+          if cur == "blink" then runs[#runs + 1] = len + dt end
+          cur, len = k, 0
         end
       end
       for round = 1, 4 do
@@ -168,8 +172,8 @@ def check(seed, load_addon):
         for _ = 1, 120 do frame(0.03) end
       end
       local short = 0
-      for _, l in ipairs(runs) do if l < 2 then short = short + 1 end end
-      ck(#runs >= 3 and short == 0, "blinks last more than one frame: " .. #runs .. " blinks, " .. short .. " single-frame")
+      for _, l in ipairs(runs) do if l < 0.05 then short = short + 1 end end
+      ck(#runs >= 3 and short == 0, "blinks stay on screen at least 0.05 s: " .. #runs .. " blinks, " .. short .. " shorter (a flicker)")
       local tapSeen = false
       for k in pairs(kinds) do if k:match("^tap") then tapSeen = true end end
       local petSeen = false

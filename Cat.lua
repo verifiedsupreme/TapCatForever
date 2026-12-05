@@ -428,7 +428,11 @@ function Cat:OnUpdate(elapsed)
   elseif self.faceOverride and now < self.faceUntil then face = self.faceOverride
   elseif tapLv > 0 then face = "tap" .. tapLv
   elseif not self.opts.preview and TCF.inFrenzy and not faces then face = "focus" end
-  if face ~= "normal" then
+  if face ~= "normal" and self.faceKind == "blink" and now < self.blinkAt + 0.07 then
+    -- (1.8.0) a blink that just started finishes its first moment before a pet or a tap face takes
+    -- over: cut off at once it showed closed eyes for a single frame, a flicker
+    face = "blink"
+  elseif face ~= "normal" then
     -- (1.7.17) a blink that came due during another face waits a moment: it used to show for a single
     -- frame the instant the face came back to normal, a flash
     if self.blinkAt < now + 0.8 then self.blinkAt = now + 0.8 + random() * 2 end
