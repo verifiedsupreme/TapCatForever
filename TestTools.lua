@@ -443,6 +443,20 @@ R("Professions", "gold1t", "+1T Trade Gold", function(self)
   s.runEarned = (s.runEarned or 0) + 1e12
   if self.CheckProfUnlocks then self:CheckProfUnlocks() end
 end, { all = true })
+-- (1.8.0) the next sale gives 1,000 more Renown: the Trade Gold earned in total goes up by what the
+-- Renown curve needs (TCF.LifetimeForRenown, past 25,000 too, renownShift counted). Sell to get it.
+R("Professions", "renown1k", "+1,000 Renown on the next sale", function(self)
+  if not (TCF.LifetimeForRenown and self.RenownLifetime) then return false end
+  local s = self:ProfState()
+  local want = (s.renown or 0) + self:RenownOnReset() + 1000
+  local add = TCF.LifetimeForRenown(want) - self:RenownLifetime()
+  if add > 0 then
+    s.lifetime = (s.lifetime or 0) + add
+    s.runEarned = (s.runEarned or 0) + add
+  end
+  if self.CheckProfUnlocks then self:CheckProfUnlocks() end
+  return self:RenownOnReset() >= 1000
+end)
 R("Professions", "profsopen", "Unlock professions", function(self) self:TestCheat("renown") end, { all = true })
 R("Professions", "skills300", "Skills to 300", function(self) return self:TestSet("skillmax") end, { all = true })
 R("Professions", "mats1k", "+1k every material", function(self)

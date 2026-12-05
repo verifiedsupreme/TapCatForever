@@ -220,7 +220,8 @@ TCF.PROFESSIONS = {
   { key = "cloth",     name = "Tailoring", icon = "Trade_Tailoring",        gold = 0, renown = 0, family = true },
   -- gold: the Trade Gold this cat has earned in total (s.lifetime) to learn it. renown: the old
   -- rule of 1.5.2 and older, kept as a hidden fallback so no save loses an unlock. Renown is at
-  -- most sqrt(earned / 1e8), so a cat that had that Renown had earned more than the new cost anyway.
+  -- most what the Trade Gold it earned gives (TCF.RenownForLifetime), so a cat that had that Renown had
+  -- earned more than the new cost anyway.
   -- 1.5.3.4: much higher, so the later ones need a few rounds of selling for Renown. Measured at
   -- about 2 hours a day (scratchpad prestige sim): a cat that never sells levels off at about 1.5T
   -- a day; one that sells whenever it would double its Renown reaches about 50T in 3 weeks, 1Qa
@@ -294,6 +295,12 @@ TCF.PICK_BOOST, TCF.PICK_COST, TCF.PICK_COST_GROWTH = 1.15, 25, 1.55
 -- milestones and upgrades), with a 1 in 4 chance of a material. Fast spots give a big share of a
 -- cycle per click, slow spots a small one, so no spot breaks the economy.
 TCF.PICK_SECONDS, TCF.PICK_ORE_CHANCE = 0.5, 0.25
+-- (1.8.0) ...but never more than TCF.PICK_MAX_SECONDS of it, however high the tool (TCF:ToolSeconds).
+-- Before 1.8.0 the +15% a level had no ceiling but a whole cycle, so from about level 60 a click paid
+-- a full cycle of the slowest spot every 0.75s (spot 9: 4096 times what its helpers earn) and Renown
+-- ran into the millions. Level 22 is the first at the ceiling; higher levels still shorten the
+-- cooldown (down to 0.75s) and add a roll for a material every 15 levels.
+TCF.PICK_MAX_SECONDS = 10
 
 ---------------------------------------------------------------- state
 -- Every class's cat has its own trade: Trade Gold, Renown, gathering spots, tools, upgrades,
@@ -369,7 +376,7 @@ local function renownFix(s, class)
   local cap = TCF.RENOWN_FIX_CAP
   if (tonumber(s.renown) or 0) <= cap then return end
   local was = s.renown
-  local life = cap * cap * 1e8   -- the Trade Gold earned that gives exactly this Renown
+  local life = TCF.LifetimeForRenown(cap)   -- the Trade Gold earned that gives exactly this Renown
   s.renown, s.renownEver = cap, cap
   s.lifetime = min(fin(s.lifetime), life)
   if s.runEarned then s.runEarned = min(fin(s.runEarned), life) end
@@ -382,6 +389,17 @@ local function renownFix(s, class)
     "Your %s's Renown was %s because of a bug that counted Renown twice on boosted clicks. It's now %s, the most anyone could have yet, and everything else it has stays.",
     cl and (cl.name .. " cat") or "cat", TCF.BigInt and TCF.BigInt(was) or tostring(was), TCF.Commas(cap))
 end
+-- (1.8.0) a save's renownShift: a finite positive number, or nil (nothing to add). A real shift is only
+-- ever given to a cat past TCF.RENOWN_KNEE and is at most LifetimeForRenown(its Renown then); Renown only
+-- goes up, so anything above LifetimeForRenown(r) now is junk and is cut down to it (r is the cat's Renown).
+local function shiftOk(v, r)
+  return type(v) == "number" and v == v and v > 0 and r > TCF.RENOWN_KNEE and v <= TCF.LifetimeForRenown(r)
+end
+local function shiftOrNil(v, r)
+  v, r = fin(v), fin(r)
+  if v <= 0 or r <= TCF.RENOWN_KNEE then return nil end
+  return min(v, TCF.LifetimeForRenown(r))
+end
 local function repair(s, class)
   if checked[s] then
     -- cheap checks every time (a number can break during play, not only in an old save)
@@ -390,6 +408,8 @@ local function repair(s, class)
     if l ~= l or l > HUGE then s.lifetime = fin(l) end
     if r ~= r or r > HUGE or r < 0 then s.renown = whole(r) end
     if s.runEarned and (s.runEarned ~= s.runEarned or s.runEarned > HUGE) then s.runEarned = fin(s.runEarned) end
+    local sh = s.renownShift
+    if sh ~= nil and not shiftOk(sh, s.renown) then s.renownShift = shiftOrNil(sh, s.renown) end
     s.renownEver = max(s.renownEver or 0, s.renown or 0)
     return s
   end
@@ -398,6 +418,14 @@ local function repair(s, class)
   s.renown, s.renownEver = whole(s.renown), whole(s.renownEver)
   s.renownEver = max(s.renownEver, s.renown)
   renownFix(s, class)
+  -- (1.8.0) Renown past TCF.RENOWN_KNEE grows more slowly. Once per cat: a cat already past it keeps its
+  -- Renown and goes on from there on the new curve (renownShift, see TCF.RenownCurveShift). A cat the
+  -- 1.7.13 correction brought down to 25,000 stays there: it is not past the knee, so it gets no shift.
+  s.renownShift = shiftOrNil(s.renownShift, s.renown)
+  if not s.renownCurve180 then
+    s.renownCurve180 = true
+    s.renownShift = shiftOrNil(max(fin(s.renownShift), TCF.RenownCurveShift(s)), s.renown)
+  end
   -- professions whose unlock this cat was told about. A save from 1.5.2 or older was already
   -- told about the ones its Renown unlocked ("You can now learn ..." when it sold the business).
   if type(s.announced) ~= "table" then
@@ -951,8 +979,10 @@ function TCF:ToolReadyIn(prof)
   self.toolNext = self.toolNext or {}
   return max(0, (self.toolNext[famOf(self, prof)] or 0) - GetTime())
 end
+-- (1.8.0) the seconds of a spot's output one click is worth: 0.5s, +15% a level, at most TCF.PICK_MAX_SECONDS
+function TCF:ToolSeconds(prof, lvl) return min(TCF.PICK_MAX_SECONDS, TCF.PICK_SECONDS * self:ToolMult(prof, lvl)) end
 -- share of spot i's cycle that one click is worth
-function TCF:ToolCycleShare(prof, i) return min(1, TCF.PICK_SECONDS * self:ToolMult(prof) / self:OpCycleTime(prof, i)) end
+function TCF:ToolCycleShare(prof, i) return min(1, self:ToolSeconds(prof) / self:OpCycleTime(prof, i)) end
 -- gold for one click on spot i
 function TCF:ToolGold(prof, i)
   local n = opState(self, prof, i).n
@@ -960,7 +990,8 @@ function TCF:ToolGold(prof, i)
   -- First spot only: never less than a quarter of one spot's cycle, so you can work your way
   -- to the first purchase. Other spots need one bought first and use the cycle share alone
   -- (a floor there would let a few clicks on a high spot outpay all of its purchases).
-  local floorGold = (i == 1) and OPS[1].rev * 0.25 * self:ToolMult(prof) * self:UpgradeMult(prof, 1) or 0
+  -- (1.8.0) the floor grows with the tool only up to the same ceiling as the share (it had none before)
+  local floorGold = (i == 1) and OPS[1].rev * 0.25 * (self:ToolSeconds(prof) / TCF.PICK_SECONDS) * self:UpgradeMult(prof, 1) or 0
   return max(share, floorGold)
 end
 -- rolls for a material per click: one more every 15 levels
@@ -1329,10 +1360,49 @@ function TCF:ProfessionsTick(login, dt)
 end
 
 ---------------------------------------------------------------- renown (prestige)
+-- (1.8.0) Renown for the Trade Gold earned in total. Up to TCF.RENOWN_KNEE it is sqrt(earned / 1e8), as
+-- before. Past it the Trade Gold needed grows with Renown to the TCF.RENOWN_POWER (4th) power instead of
+-- the square: with +2% profits per Renown the square alone gave the same Renown for the same work
+-- forever, so Renown never slowed down and reached the millions. Every place that shows the next sale's
+-- Renown or the Trade Gold a Renown needs uses these two (and TCF:RenownOnReset).
+TCF.RENOWN_KNEE, TCF.RENOWN_POWER = 25000, 4
+function TCF.RenownForLifetime(life)
+  local r = math.sqrt(max(0, tonumber(life) or 0) / 1e8)
+  local k = TCF.RENOWN_KNEE
+  if r > k then r = k * (r / k) ^ (2 / TCF.RENOWN_POWER) end
+  return floor(r * (1 + 1e-12))
+end
+-- the Trade Gold earned in total that gives Renown r (the inverse of TCF.RenownForLifetime)
+function TCF.LifetimeForRenown(r)
+  r = max(0, tonumber(r) or 0)
+  local k = TCF.RENOWN_KNEE
+  if r <= k then return r * r * 1e8 end
+  return k * k * 1e8 * (r / k) ^ TCF.RENOWN_POWER
+end
+-- (1.8.0, once per cat in repair) the Trade Gold a cat already past the knee is moved along by, so it
+-- keeps its Renown on the new curve: the Trade Gold earned since its Renown (on the old curve) still
+-- counts toward its next sale, at the new rate. 0 at or below the knee: nothing changes there.
+function TCF.RenownCurveShift(s)
+  local r = fin(s and s.renown)
+  if r <= TCF.RENOWN_KNEE then return 0 end
+  local was = min(fin(s.lifetime), r * r * 1e8)   -- the Trade Gold that gave this Renown before 1.8.0
+  return max(0, TCF.LifetimeForRenown(r) - was)
+end
+-- Trade Gold earned in total as the Renown curve counts it (lifetime + the 1.8.0 shift)
+function TCF:RenownLifetime()
+  local s = S(self)
+  return fin(s.lifetime) + fin(s.renownShift)
+end
+-- Renown a sale now would give
 function TCF:RenownOnReset()
   local s = S(self)
-  local life = fin(s.lifetime)
-  return max(0, floor(math.sqrt(life / 1e8)) - s.renown)
+  return max(0, TCF.RenownForLifetime(self:RenownLifetime()) - s.renown)
+end
+-- Trade Gold still to earn until a sale would give one more Renown than now (for the Renown page)
+function TCF:RenownNextNeed()
+  local s = S(self)
+  local want = s.renown + self:RenownOnReset() + 1
+  return max(0, TCF.LifetimeForRenown(want) - self:RenownLifetime())
 end
 
 -- Sells everything this cat bought with Trade Gold for permanent Renown (for this cat only;

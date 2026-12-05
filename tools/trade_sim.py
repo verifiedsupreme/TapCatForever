@@ -38,6 +38,21 @@
       (the 1.5 economy) to compare. --clicker clicks the tool as fast as its cooldown allows for the
       whole online time (an upper bound: nobody clicks for 2 hours straight). --nospeed never buys
       hand speed.
+
+  python3 tools/trade_sim.py --renown [--good | --casual] [--hours H] [--days D] [--click C] [--k K] [--step S] [--trace]
+      (1.8.0) How fast Renown grows for one cat that plays the whole business: the hand tool clicked
+      whenever it is ready on the spot that pays most per click (a glint or rich spot first, the
+      stash when one turns up, never during a patrol), hand tool levels bought whenever one costs at
+      most a fifth of the Trade Gold in hand, upgrades, helpers and spots bought every 5 s, every
+      Renown shop perk and Prosperity bought after each sale, the Monument filled before each sale,
+      and the business sold (checked every 5 minutes) whenever the sale gives at least K times its
+      Renown (default 1: it doubles). Offline time is the game's own login catch-up (24 h cap).
+      --good (default): 3 h online a day, clicking all of it, 30 days. --casual: 2 h a day,
+      clicking 30% of it. Prints Renown, Trade Gold earned, sales, tool level and spots on days
+      1, 2, 3, 5, 7, 10, 14, 21, 25 and 30, and the day Cooking's 50Qa is first earned in total and
+      first earned in one run. About 3 to 5 minutes for 30 good days.
+      The investigation behind 1.8.0's Renown fix used this model (hand tool clicks were most of
+      the Trade Gold, so a balance run without them is far too slow).
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -109,13 +124,31 @@ local function allAutomated()
   return P.ops[1].n > 0
 end
 
--- greedy buying, as tools/trade_sim.py always did: upgrades, helpers, then spots (best first)
+-- greedy buying, as tools/trade_sim.py always did: upgrades, helpers, then spots (best first).
+-- (1.8.0) Hand tool levels too, whenever one costs at most a fifth of the Trade Gold in hand: the
+-- hand tool is a big part of the income, and a balance run without it is far too slow.
 local function buy()
   local s, fam = P.s, P.fam
   for _, u in ipairs(TCF.UPGRADES[fam]) do if not s.upgrades[u.id] and u.cost <= s.gold then TCF:BuyUpgrade(u.id) end end
   for i = 1, #P.ops do if not P.ops[i].mgr and P.ops[i].n > 0 then TCF:HireForeman(fam, i) end end
+  for guard = 1, 200 do
+    if TCF:ToolCost(fam) <= 0.2 * s.gold then TCF:UpgradeTool(fam) else break end
+  end
   for i = #P.ops, 1, -1 do TCF:BuyOp(fam, i, "max") end
 end
+
+-- (1.8.0) the spot whose click pays most now (the first spot works from the start)
+local function bestSpot()
+  local best, bestGold = 1, -1
+  for i = 1, #P.ops do
+    if i == 1 or P.ops[i].n > 0 then
+      local g = TCF:ToolGold(P.fam, i)
+      if g > bestGold then best, bestGold = i, g end
+    end
+  end
+  return best
+end
+P.bestSpot = bestSpot
 
 -- online play for `sec` seconds. every = how often (seconds) the player looks at the Professions
 -- window: buys, restarts spots without a helper and runs onCheck() (crafting). click = share of
@@ -128,9 +161,8 @@ function P.play(sec, onCheck, every, click)
     local dt = allAutomated() and 5 or 1
     _clock = _clock + dt
     if click >= 1 or (done % 100) < click * 100 then
-      -- the tool on the best spot owned (the first spot works from the start)
-      local best = 1
-      for i = #P.ops, 2, -1 do if P.ops[i].n > 0 then best = i; break end end
+      -- the tool on the spot that pays most per click
+      local best = bestSpot()
       TCF:GatherClick(fam, best)
       -- P.clicker: clicks as fast as the cooldown allows (several clicks in one step)
       if P.clicker then
@@ -315,6 +347,127 @@ for _, k in ipairs(keys) do out[#out + 1] = string.format("  day %5.1f  %s", hit
 return table.concat(out, "\n")
 '''
 
+RENOWN = r'''
+local P = _SIMP
+local TCF = TapCatForever
+local hours, days, K, click, step, trace = ...
+-- quiet and fast (P.start does the rest)
+TCF.ShowLootReveal = function() end
+TCF.AwardChest = function() end
+TCF.glitchForce = false   -- the 1.6 patch secret stays out of a balance run
+-- the clocks: GetTime() is the harness's _clock; time() and GetServerTime() follow it
+local T0 = 1700000000
+time = function() return math.floor(T0 + _clock) end
+GetServerTime = function() return math.floor(T0 + _clock) end
+P.start("MAGE", 12345)
+local s, fam, ops = P.s, P.fam, P.ops
+local NSPOT = TCF:SpotCount()
+local visible = {}
+for i = 1, NSPOT do visible[i] = i end
+local stats = { clicks = 0, clickGold = 0, glints = 0, rich = 0, stash = 0, sales = 0 }
+local simT, lastSale, cg0 = 0, 0, 0
+local cookTotal, cookRun
+local PERKS = { "sharptools", "glints", "keeneye", "helpers", "orders", "rested", "masterwork" }
+
+local function buyAll()
+  for _, u in ipairs(TCF.UPGRADES[fam]) do if not s.upgrades[u.id] and u.cost <= s.gold then TCF:BuyUpgrade(u.id) end end
+  for i = 1, NSPOT do if ops[i].n > 0 and not ops[i].mgr then TCF:HireForeman(fam, i) end end
+  for guard = 1, 200 do
+    if TCF:ToolCost(fam) <= 0.2 * s.gold then TCF:UpgradeTool(fam) else break end
+  end
+  for i = NSPOT, 1, -1 do TCF:BuyOp(fam, i, "max") end
+end
+local function buyPerks()
+  if TCF.BuyRenownPerk then for _, k in ipairs(PERKS) do while TCF:BuyRenownPerk(k) do end end end
+  if TCF.BuyHallLegacy and TCF.HallLegacyOpen and TCF:HallLegacyOpen() then
+    for guard = 1, 1000 do if not TCF:BuyHallLegacy("prosperity") then break end end
+  end
+end
+local function noteCooking()
+  local need = TCF.PROF_BY_KEY.cooking.gold
+  if not cookTotal and s.lifetime >= need then cookTotal = simT end
+  if not cookRun and (s.runEarned or 0) >= need then cookRun = simT end
+end
+local function maybeSell()
+  local gain = TCF:RenownOnReset()
+  if gain < 5 or gain < K * s.renown then return false end
+  if TCF.MonumentPour and s.gold >= 1 then pcall(TCF.MonumentPour, TCF, "all") end
+  local R0, run0, tl = s.renown, s.runEarned or 0, TCF:ToolLevel(fam)
+  if not TCF:PrestigeTrade() then return false end
+  stats.sales = stats.sales + 1
+  if trace then
+    print(string.format("  sale day %.2f: Renown %s -> %s, run %s in %.1f h, tool %d, %.0f%% of the run from clicks",
+      simT / 86400, TCF.Commas(R0), TCF.Commas(s.renown), TCF.FormatBig(run0), (simT - lastSale) / 3600, tl,
+      100 * (stats.clickGold - cg0) / math.max(1, run0)))
+  end
+  lastSale, cg0 = simT, stats.clickGold
+  buyPerks()
+  return true
+end
+
+local function online(sec)
+  local done, nextBuy, nextSell, nextPick = 0, 0, 0, 0
+  local best, stashDone = 1, nil
+  while done < sec do
+    _clock = _clock + step
+    done = done + step; simT = simT + step
+    TCF:WorkshopTick(visible, _clock)
+    local ev = TCF:WorkshopEvent()
+    if ev and ev.kind == "stash" and stashDone ~= ev then
+      stashDone = ev
+      for k = 1, TCF.STASH_CLICKS do TCF:WorkshopRowClick(fam, ev.i, _clock) end
+      stats.stash = stats.stash + 1
+    end
+    local hiding = ev and ev.kind == "patrol"
+    local clicking = click >= 1 or (done % 600) < click * 600 or ops[1].n < 1
+    if not hiding and clicking and TCF:ToolReadyIn(fam) <= 0 then
+      local target = best
+      local gl = TCF:WorkshopGlint()
+      if gl and gl.fam == fam and _clock < gl.ends then target = gl.i; stats.glints = stats.glints + 1
+      elseif ev and ev.kind == "rich" and _clock < ev.ends then target = ev.i; stats.rich = stats.rich + 1 end
+      TCF:WorkshopRowClick(fam, target, _clock)
+      local l0 = s.lifetime
+      if TCF:GatherClick(fam, target) then stats.clicks = stats.clicks + 1; stats.clickGold = stats.clickGold + (s.lifetime - l0) end
+    end
+    for i = 1, NSPOT do local o = ops[i]; if o.n > 0 and not o.mgr and not o.run then TCF:RunOp(fam, i) end end
+    TCF:ProfAdvance(step)
+    if done >= nextBuy then nextBuy = nextBuy + 5; buyAll() end
+    if done >= nextPick then nextPick = nextPick + 5; best = P.bestSpot() end
+    if done >= nextSell then
+      nextSell = nextSell + 300
+      noteCooking()
+      if maybeSell() then buyAll(); best = P.bestSpot() end
+    end
+  end
+end
+local function offline(sec)
+  _clock = _clock + sec
+  simT = simT + sec
+  TCF:ProfessionsTick(true)   -- the game's own login catch-up (24 h cap)
+  noteCooking()
+end
+
+local out = {}
+local MARK = { [1] = true, [2] = true, [3] = true, [5] = true, [7] = true, [10] = true, [14] = true, [21] = true, [25] = true, [30] = true,
+  [45] = true, [60] = true, [90] = true }
+local function spots() local n = {} for i = 1, NSPOT do n[i] = ops[i].n end return table.concat(n, "/") end
+for d = 1, days do
+  online(hours * 3600)
+  offline((24 - hours) * 3600)
+  if MARK[d] or d == days then
+    out[#out + 1] = string.format("  day %2d  Renown %10s  earned %9s  next sale %9s  sales %3d  tool %3d (%.1fs a click)  spots %s  Monument %d  Prosperity %d  clicks %.0f%% of the gold",
+      d, TCF.Commas(s.renown), TCF.FormatBig(s.lifetime), TCF.FormatBig(TCF:RenownOnReset()), stats.sales, TCF:ToolLevel(fam), TCF:ToolSeconds(fam),
+      spots(), TCF.MonumentTier and TCF:MonumentTier() or 0, TCF.HallLegacyRank and TCF:HallLegacyRank("prosperity") or 0,
+      100 * stats.clickGold / math.max(1, s.lifetime))
+    if trace then print(out[#out]) end
+  end
+end
+local function day(t) return t and string.format("day %.1f", t / 86400) or "not reached" end
+out[#out + 1] = string.format("  Cooking (%s): earned in total %s, earned in one run %s", TCF.FormatBig(TCF.PROF_BY_KEY.cooking.gold), day(cookTotal), day(cookRun))
+out[#out + 1] = string.format("  %d clicks by hand (%d on glints, %d on rich spots), %d stashes", stats.clicks, stats.glints, stats.rich, stats.stash)
+return table.concat(out, "\n")
+'''
+
 CLASS_OF = {"blacksmithing": "WARRIOR", "leatherworking": "ROGUE", "tailoring": "MAGE"}
 
 
@@ -381,8 +534,29 @@ def run_speed(argv):
     return 0
 
 
+def run_renown(argv):
+    def opt(name, default, conv=float):
+        return conv(argv[argv.index(name) + 1]) if name in argv else default
+    casual = "--casual" in argv
+    hours = opt("--hours", 2.0 if casual else 3.0)
+    days = opt("--days", 30, int)
+    click = opt("--click", 0.3 if casual else 1.0)
+    k = opt("--k", 1.0)
+    step = opt("--step", 0.25)
+    lua = H.load_addon()
+    lua.execute(PLAYER)
+    f = lua.execute("return function(...) local f = assert(loadstring([==[" + RENOWN + "]==])); return f(...) end")
+    print("Renown pace (%s player): one cat, %.1f h online a day for %d days, clicking %.0f%% of it, selling when a sale gives %.2f x its Renown:"
+          % ("casual" if casual else "good", hours, days, click * 100, k))
+    sys.stdout.flush()
+    print(f(hours, days, k, click, step, "--trace" in argv))
+    return 0
+
+
 def main():
     argv = sys.argv[1:]
+    if "--renown" in argv:
+        return run_renown([a for a in argv if a != "--renown"])
     if "--speed" in argv:
         return run_speed([a for a in argv if a != "--speed"])
     if "--parity" in argv:

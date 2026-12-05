@@ -79,7 +79,14 @@ local function mergeTrade(base, o)
   for k, v in pairs(type(o.skill) == "table" and o.skill or {}) do
     if type(v) == "number" then sk[k] = max(num(sk[k]), v) end
   end
-  base.renown = max(num(base.renown), num(o.renown))
+  local renown0 = num(base.renown)
+  base.renown = max(renown0, num(o.renown))
+  -- (1.8.0) a business already on the new Renown curve that takes the other's higher Renown: its shift
+  -- for that Renown, so its next sale isn't empty for weeks past the knee
+  if base.renownCurve180 and base.renown > renown0 and TCF.RenownCurveShift then
+    base.renownShift = max(num(base.renownShift), TCF.RenownCurveShift(base))
+    if base.renownShift <= 0 then base.renownShift = nil end
+  end
   base.renownEver = max(num(base.renownEver), num(o.renownEver), num(o.renown))
   base.prestiges = max(num(base.prestiges), num(o.prestiges))
   for _, t in ipairs({ "announced", "milestones" }) do
