@@ -537,6 +537,9 @@ function TCF:AdvTick(dt)
   run.t = run.t + dt
   local cadv = self:CD().adv
   cadv.chestClock = (cadv.chestClock or 0) + dt -- only counts while a fight is on
+  -- (1.8.0) the Battle Hardened bounty (Quests.lua): seconds of fighting by the cat you play
+  local st0 = self.db.stats
+  st0.advFight = (tonumber(st0.advFight) or 0) + dt
   -- the Dungeon Chest clock: fight time in dungeons only
   if TCF.IsDungeonTier(self:AdvTier(cadv.tier)) then cadv.dungeonClock = (cadv.dungeonClock or 0) + dt end
   -- the small-find gap clock (Gear.lua TrashSmallFind): saved per class, also fight time only.

@@ -153,6 +153,8 @@ local function repair(self, f)
   if f.shift == 0 then f.shift = nil end
   -- old pouches, the trade allowance and the hand-bottle count (FairePouches.lua)
   if TCF.FaireRepairPouches then TCF.FaireRepairPouches(self, f) end
+  -- the bounties' Purse and rerolls, the Time-Lock Coffer and the punch card (FaireBounties.lua)
+  if TCF.FaireRepairBounties then TCF.FaireRepairBounties(self, f) end
 end
 
 -- the account's Faire, repaired once per load (an older save has none; a broken one is cleaned)

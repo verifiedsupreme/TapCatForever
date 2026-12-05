@@ -190,3 +190,34 @@ F.TRADE_ALLOWANCE = 900      -- tickets the account can get from trading, ever (
 F.BUNDLE_SIZE = 4            -- pouches of one level stamp that make one Adventurer's Strongbox
 F.BUNDLE_CHEST = "strong"
 F.WELCOME_TICKETS = 100      -- every account, once, on its first login with the Faire
+
+---------------------------------------------------------------- Faire Bounties (the daily and weekly quests)
+-- Daily quests are Faire Bounties: their TapCoins x2 (no level factor), Prize Tickets by goal tier
+-- (QUEST_TICKETS above), one free reroll a day then 100 TapCoins, and the weekly quest x2 with 50 tickets
+-- on top of its Strongbox. The rules are in Quests.lua and FaireBounties.lua.
+F.BOUNTY_COIN_MULT = 2
+F.WEEKLY_TICKETS = 50
+F.REROLL_COST = 100          -- TapCoins for each reroll after the free one of the day (a sink)
+-- Silas's Purse: all three of the day's bounties claimed
+F.PURSE_COINS, F.PURSE_TICKETS = 100, 20
+F.PURSE_ICON = "Interface\\AddOns\\TapCatForever\\Art\\faire\\purse"
+-- Yebb Neblegear's Time-Lock Coffer: one at a time, ripening on the clock (offline too)
+F.COFFER_RIPE = 4 * 3600
+F.COFFER_GOLDEN = 8 * 3600
+F.COFFER_GRADES = {
+  { key = "unripe", name = "Unripe", coins = 50, tickets = 0 },
+  { key = "ripe",   name = "Ripe",   coins = 75, tickets = 5 },
+  { key = "golden", name = "Golden", coins = 75, tickets = 10 },
+}
+F.COFFER_ICON = "Interface\\AddOns\\TapCatForever\\Art\\faire\\coffer"
+F.COFFER_GOLD_ICON = "Interface\\AddOns\\TapCatForever\\Art\\faire\\coffer_gold"
+-- the Faire Week punch card: one stamp a day for the Purse, starting over each Tuesday (the quest week).
+-- Days need not be in a row.
+F.PUNCH_SLOTS = 7
+F.PUNCH = {
+  [2] = { tickets = 25 },
+  [4] = { chest = "strong", tickets = 25 },
+  [6] = { deckBox = 1 },
+  [7] = { tickets = 40 },
+}
+F.DECK_BOX_ICON = "Interface\\AddOns\\TapCatForever\\Art\\faire\\deckbox"
