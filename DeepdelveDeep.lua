@@ -207,15 +207,23 @@ end
 
 ---------------------------------------------------------------- vein trophies
 -- a block with def.trophy = { relic key, chance } (the Sulfuron vein: 2% of a Sulfuron Ingot) rolls for
--- that relic when it breaks, dug or blasted, if this cat has not found it yet. The roll is the vein's own
--- (seeded by the dive and the cell), so it never moves the mine's other rolls.
+-- that relic when it breaks, dug or blasted, if this cat has not found it yet. The rolls come from the
+-- dive's own trophy stream (seeded by the dive), so they never move the mine's other rolls.
+function DD.TrophyRoll(d)
+  local g = d.trophyRng
+  if not (type(g) == "table" and g.Next) then
+    g = PG.NewRNG(PG.Hash(d.seed, "trophy"))
+    d.trophyRng = g
+  end
+  return g:Next()
+end
 local function trophy(d, def, r, c)
   local t = def and def.trophy
   if not t or d.done or not (d.FoundRelic and d.relicsFound) then return false end
   local rl = DD.RELIC_BY_KEY[t[1]]
   if not rl or (d.lo.relics or {})[rl.key] then return false end
   for _, k in ipairs(d.relicsFound) do if k == rl.key then return false end end
-  if PG.NewRNG(PG.Hash(d.seed, "trophy", rl.key, r, c)):Next() >= (tonumber(t[2]) or 0) then return false end
+  if DD.TrophyRoll(d) >= (tonumber(t[2]) or 0) then return false end
   d:FoundRelic(BLOCKS[rl.block], r, c)
   return true
 end

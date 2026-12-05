@@ -318,53 +318,56 @@ def _trophy(seed, load_addon):
   local V = B.o_sulfuron
   ck(BLOCKS[V].trophy and BLOCKS[V].trophy[1] == "ingot" and BLOCKS[V].trophy[2] == 0.02, "the vein carries a 2% ingot trophy")
   ck(not BLOCKS[B.o_elementium].trophy, "plain Elementium has none")
-  local function roll(d, r, c) return PG.NewRNG(PG.Hash(d.seed, "trophy", "ingot", r, c)):Next() < 0.02 end
-  -- about 2 veins in 100
-  local d0 = dive(base, {})
+  -- about 2 veins in 100, from the dive's own trophy stream (the mine's rolls stay where they were)
   local hits, n = 0, 0
-  for r = 350, 394 do for c = 1, 15 do n = n + 1; if roll(d0, r, c) then hits = hits + 1 end end end
-  ck(hits / n > 0.008 and hits / n < 0.04, "about 2% of veins: " .. hits .. " of " .. n)
-  -- a lucky cell and an unlucky one, near the cat
-  local function cells(d)
-    local win, lose
-    for r = 370, 372 do for c = 2, 10 do
-      if roll(d, r, c) then win = win or { r, c } else lose = lose or { r, c } end
-    end end
-    return win, lose
+  for k = 1, 3 do
+    local dk = dive(base + k, {})
+    local s0 = dk.rng.s
+    for _ = 1, 2000 do n = n + 1; if DD.TrophyRoll(dk) < 0.02 then hits = hits + 1 end end
+    ck(dk.rng.s == s0, "the trophy rolls leave the mine's rng alone")
   end
-  local d, win, lose
-  for k = 0, 400 do
-    d = dive(base + 50 + k, {})
-    win, lose = cells(d)
-    if win and lose then break end
+  ck(hits / n > 0.01 and hits / n < 0.03, "about 2% of veins: " .. hits .. " of " .. n)
+  local function stream(d, v) d.trophyRng = { Next = function() return v end } end
+  local function ready(seed, lo)
+    local dd = dive(seed, lo)
+    room(dd, 370, 372, 2, 12, B.corerock)
+    dd:Teleport(372, 12)
+    return dd
   end
-  ck(win and lose, "found a lucky vein")
-  if win and lose then
-    room(d, 370, 372, 2, 12, B.corerock)
-    d:Teleport(372, 12)
-    d:SetCell(lose[1], lose[2], V)
-    d:Break(lose[1], lose[2], V)
-    ck(#d.relicsFound == 0, "an unlucky vein: just its ore")
-    d:SetCell(win[1], win[2], V)
-    d:Break(win[1], win[2], V)
-    ck(d.relicsFound[1] == "ingot", "a lucky vein dug: the Sulfuron Ingot")
-    local l = evs(d, 2)
-    ck(#d.relicsFound == 1, "only once a dive")
-    -- a blast over the lucky vein finds it too
-    local db = dive(d.seed, {})
-    room(db, 370, 372, 2, 12, B.corerock)
-    db:Teleport(372, 12)
-    db:SetCell(win[1], win[2], V)
-    db:Blast(win[1], win[2], 1, "powder")
-    ck(db.relicsFound[1] == "ingot", "a lucky vein blasted: the Sulfuron Ingot")
-    -- a cat that has it already finds no second one
-    local dh = dive(d.seed, { relics = { ingot = true } })
-    room(dh, 370, 372, 2, 12, B.corerock)
-    dh:Teleport(372, 12)
-    dh:SetCell(win[1], win[2], V)
-    dh:Break(win[1], win[2], V)
-    ck(#dh.relicsFound == 0, "a cat with the ingot finds no second one")
-  end
+  local d = ready(base, {})
+  stream(d, 0.5)
+  d:SetCell(372, 4, V)
+  d:Break(372, 4, V)
+  ck(#d.relicsFound == 0, "an unlucky vein: just its ore")
+  stream(d, 0.01)
+  d:SetCell(372, 5, V)
+  d:Break(372, 5, V)
+  ck(d.relicsFound[1] == "ingot", "a lucky vein dug: the Sulfuron Ingot")
+  d:SetCell(372, 6, V)
+  d:Break(372, 6, V)
+  ck(#d.relicsFound == 1, "only once a dive")
+  local de = ready(base, {})
+  stream(de, 0.01)
+  de:SetCell(372, 5, B.o_elementium)
+  de:Break(372, 5, B.o_elementium)
+  ck(#de.relicsFound == 0, "plain Elementium rolls nothing")
+  -- a blast over a lucky vein finds it too
+  local db = ready(base, {})
+  stream(db, 0.01)
+  db:SetCell(371, 5, V)
+  db:Blast(371, 5, 1, "powder")
+  ck(db.relicsFound[1] == "ingot" and db:Cell(371, 5) == 0, "a lucky vein blasted: the Sulfuron Ingot")
+  -- a cat that has it already finds no second one
+  local dh = ready(base, { relics = { ingot = true } })
+  stream(dh, 0.01)
+  dh:SetCell(372, 5, V)
+  dh:Break(372, 5, V)
+  ck(#dh.relicsFound == 0, "a cat with the ingot finds no second one")
+  -- an old stream without its methods (a junk table) starts again from the seed
+  local dj = ready(base, {})
+  dj.trophyRng = { s = 5 }
+  local x = DD.TrophyRoll(dj)
+  ck(type(x) == "number" and x >= 0 and x < 1 and dj.trophyRng.Next, "a junk stream is made again")
 '''.replace("BASESEED", str(seed % 100000 + 31)), "trophy")
 
 
