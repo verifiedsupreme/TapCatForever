@@ -573,24 +573,32 @@ def _ui(seed, load_addon):
   for i = 1, U.CAB_LINES do lines[cp.geodes.left[i].l.text or ""] = cp.geodes.left[i].r.text; lines[cp.geodes.right[i].l.text or ""] = cp.geodes.right[i].r.text end
   ck(lines["Perfect"] == "3" and lines["Geodes opened"] == "6" and lines["Best Perfect streak"] == "3" and lines["Rough Geode"] == "best 9.2 s"
     or lines["Rough Geode"] == "best 9.3 s", "the geode box: " .. tostring(lines["Rough Geode"]))
-  ck(cp.whisper.text:find("Geode Whisperer", 1, true), "the title line")
+  ck(cp.whisper.text:find("All 18 crystals earn", 1, true) and cp.whisper.text:find("Geode Whisperer", 1, true), "the title line: " .. tostring(cp.whisper.text))
   -- a row earned before its item came to the game is given when the Cabinet is looked at
   do
     local keep = {}
-    for _, c in ipairs(DD.CabinetRow(1)) do keep[c.key] = st.cab[c.key]; st.cab[c.key] = true end
+    for _, c in ipairs(DD.CabinetRow(1)) do keep[c.key] = st.cab[c.key] or false; st.cab[c.key] = true end
     local had = T.ITEMS.dd_geode_lantern
     T.ITEMS.dd_geode_lantern = had or { id = "dd_geode_lantern", name = "Geode Lantern", slot = "off", rarity = 3 }
     local owned = T:Owned()
     owned.dd_geode_lantern = nil
-    T.tradeQuiet = true
+    -- the way a player gets it: GrantItem (its RefreshAll runs the Cabinet again), stubs for the noise
+    local grants, coins = 0, T.db.coins
+    local oldGrant, oldReveal, oldPrint = T.GrantItem, T.ShowLootReveal, T.Print
+    T.GrantItem = function(self, it, ...) if it.id == "dd_geode_lantern" then grants = grants + 1 end return oldGrant(self, it, ...) end
+    T.ShowLootReveal = function() end
+    T.Print = function() end
     U.RefreshCabinet()
-    T.tradeQuiet = nil
-    ck(owned.dd_geode_lantern, "the Cabinet gives a late cosmetic when it is looked at")
+    U.RefreshCabinet()
+    T.GrantItem, T.ShowLootReveal, T.Print = oldGrant, oldReveal, oldPrint
+    ck(owned.dd_geode_lantern == 1 and grants == 1, "the Cabinet gives a late cosmetic once when it is looked at: " .. tostring(owned.dd_geode_lantern) .. " " .. grants)
+    ck(T.db.coins == coins, "no salvage coins for a new cosmetic")
     ck(cp.crystals.rows[1].reward.state.text == "Owned", "and shows it owned: " .. tostring(cp.crystals.rows[1].reward.state.text))
     owned.dd_geode_lantern = nil
     T.ITEMS.dd_geode_lantern = had
-    for k, was in pairs(keep) do st.cab[k] = was end
+    for k, was in pairs(keep) do st.cab[k] = was or nil end
     U.RefreshCabinet()
+    ck(cp.crystals.count.text == "1 of 18" and not cp.crystals.rows[1].slots[2].got, "the Cabinet is put back: " .. tostring(cp.crystals.count.text))
   end
   -- the layout: full fits the Hub, compact stacks
   local tab
