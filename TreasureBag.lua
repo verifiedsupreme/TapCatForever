@@ -184,6 +184,10 @@ function TCF:OpenAllChests(key, level)
     lines[#lines + 1] = msg
   end
   self.openingAll = true
+  -- (1.8.0) the rewards wait for the Haul (FaireReveal.lua): a wave of cards over every chest opened,
+  -- then the best item in the loot box. Without it they go to the loot box as before.
+  local haul = self.PlayFaireReveal and {} or nil
+  self.haulCapture = haul
   local ok, err = pcall(function()
     for _, ch in ipairs(TCF.CHESTS) do
       if not key or ch.key == key then
@@ -201,14 +205,24 @@ function TCF:OpenAllChests(key, level)
     end
   end)
   self.openingAll = nil
+  self.haulCapture = nil
   self.RefreshAll, self.PlaySound, self.Print = refreshAll, playSound, print
-  if not ok then error(err, 0) end
+  local function toLootBox()
+    for _, args in ipairs(haul or {}) do (TCF.ShowLootRevealDirect or TCF.ShowLootReveal)(self, unpack(args, 1, 7)) end
+  end
+  if not ok then toLootBox(); error(err, 0) end
   if opened == 0 then return end
   -- a few lines go to chat as usual; a big batch gets one summary instead of a wall of text
   if #lines <= 5 then
     for _, msg in ipairs(lines) do self:Print(msg) end
   else
-    self:Print(string.format("Opened %d chests. Everything is already yours; the loot window lists it all.", opened), true)
+    self:Print(string.format("Opened %d chests. Everything is already yours: the Haul shows it all and the best of it waits in the loot box.", opened), true)
+  end
+  -- the Haul plays each find's sound as it turns over; without it, the best sound plays now
+  if haul and #haul > 0 then
+    local shown = pcall(self.PlayFaireReveal, self, haul, "haul", opened)
+    if shown then self:RefreshAll(); return end
+    toLootBox()
   end
   self:PlaySound((best == "legendary" or best == "rare") and best or "loot")
   self:RefreshAll()

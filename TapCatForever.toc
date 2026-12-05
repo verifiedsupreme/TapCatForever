@@ -108,6 +108,7 @@ FairePouches.lua
 UI_FairePouches.lua
 FaireBounties.lua
 UI_FaireBounties.lua
+FaireReveal.lua
 DevView.lua
 Leaderboard.lua
 Casino.lua

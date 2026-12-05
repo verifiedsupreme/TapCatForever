@@ -1934,6 +1934,14 @@ TEST = r'''
       if TapCatForeverLootReveal then TapCatForeverLootReveal:Hide() end
       tip = tipText(function() bag.rows[1].all.scripts.OnEnter(bag.rows[1].all) end)
       check(tip:find("Open all Cat Treat Pouches", 1, true), "All button plural: " .. tip)
+      -- (1.8.0) Open all played the Haul: collecting it hands its best find to the loot box
+      do
+        local haul = TCF.FaireRevealFrame
+        check(haul and haul.shown and haul.mode == "haul", "Open everything plays the Haul")
+        if haul then haul:Hide(); haul.scripts.OnHide(haul) end
+        check(TapCatForeverLootReveal and TapCatForeverLootReveal.shown, "the Haul's best find waits in the loot box")
+        if TapCatForeverLootReveal then TapCatForeverLootReveal:Hide() end
+      end
       -- opening a batch of Hoards where the first shown is a Legendary ends on the legendary sound
       do
         local legChance, sounds, origSound = TCF.CHEST_BY_KEY.raid.legendary, {}, TCF.PlaySound
@@ -1941,7 +1949,14 @@ TEST = r'''
         TCF.db.keys.raid = 3
         TCF.PlaySound = function(_, kind) sounds[#sounds + 1] = kind end
         TCF:OpenAllChests("raid")
+        -- (1.8.0) the Haul turns the finds over and plays their sounds; the batch itself stays quiet
+        check(#sounds == 0, "Open all stays quiet until the Haul shows the finds: " .. table.concat(sounds, ","))
+        local haul = TCF.FaireRevealFrame
+        check(haul and haul.shown and haul.mode == "haul", "Open all plays the Haul")
+        for _ = 1, 400 do if haul and haul.shown and not haul.done then haul.scripts.OnUpdate(haul, 0.05) end end
+        check(haul and haul.done, "the Haul ends by itself")
         TCF.PlaySound, TCF.CHEST_BY_KEY.raid.legendary = origSound, legChance
+        if haul then haul:Hide(); haul.scripts.OnHide(haul) end
         if TapCatForeverLootReveal then TapCatForeverLootReveal:Hide() end
         check(sounds[#sounds] == "legendary", "a batch with a Legendary ends on the legendary sound: " .. table.concat(sounds, ","))
       end

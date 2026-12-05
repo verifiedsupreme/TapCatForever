@@ -31,48 +31,8 @@ local function level(f, parent, plus)
 end
 
 ---------------------------------------------------------------- coin bursts (inside the window)
-local function Burst(parent)
-  local layer = CreateFrame("Frame", nil, parent)
-  layer:SetAllPoints()
-  level(layer, parent, 40)
-  local B = { live = {}, pool = {}, layer = layer }
-  -- x, y from the bottom left of the parent
-  function B:Emit(x, y, n, power, sparkles)
-    for _ = 1, n do
-      local p = table.remove(self.pool) or { t = layer:CreateTexture(nil, "OVERLAY") }
-      local spark = sparkles and random() < 0.3
-      p.t:SetTexture(CART .. (spark and "sparkle" or "sym_coin"))
-      local size = spark and random(16, 28) or random(16, 26)
-      p.t:SetSize(size, size)
-      local a = pi / 2 + (random() - 0.5) * 2.0
-      local sp = (220 + random() * 280) * (power or 1)
-      p.x, p.y, p.vx, p.vy = x, y, cos(a) * sp, sin(a) * sp
-      p.rot, p.vr, p.age, p.life = random() * 6, (random() - 0.5) * 12, 0, 1.1 + random() * 0.8
-      p.t:SetAlpha(1); p.t:Show()
-      table.insert(self.live, p)
-    end
-  end
-  function B:Update(e)
-    for i = #self.live, 1, -1 do
-      local p = self.live[i]
-      p.age = p.age + e
-      if p.age >= p.life then
-        p.t:Hide(); table.remove(self.live, i); table.insert(self.pool, p)
-      else
-        p.vy = p.vy - 950 * e
-        p.x, p.y, p.rot = p.x + p.vx * e, p.y + p.vy * e, p.rot + p.vr * e
-        p.t:ClearAllPoints(); p.t:SetPoint("CENTER", layer, "BOTTOMLEFT", p.x, p.y)
-        if p.t.SetRotation then p.t:SetRotation(p.rot) end
-        local f = p.age / p.life
-        p.t:SetAlpha(f < 0.7 and 1 or (1 - f) / 0.3)
-      end
-    end
-  end
-  function B:Clear()
-    for i = #self.live, 1, -1 do local p = self.live[i]; p.t:Hide(); table.insert(self.pool, p); self.live[i] = nil end
-  end
-  return B
-end
+-- (1.8.0) the burst helper moved to FaireReveal.lua (TCF.FaireBurst), which the Faire's card reveal shares
+local function Burst(parent) return TCF.FaireBurst(parent) end
 
 -- a "Big win" style banner that pops in, holds and fades (a frame, so it can scale)
 local function Banner(parent, x, y)
