@@ -320,6 +320,85 @@ def check(seed, load_addon):
       GetServerTime = nil
     ''')
 
+    # ---------------------------------------------------------------- a Purse paid at the Tuesday reset
+    # Monday's bounties all finished, none claimed, the card at 5: the reset on Tuesday pays the Purse and
+    # stamps Monday's week (the 6th stamp: a Deck Box), whether or not the page read the new card first.
+    for i, ui_first in enumerate(("false", "true")):
+        run(lua, "local uiFirst, sunDay = %s, %d" % (ui_first, 22 + 14 * i) + r'''
+          local realDate = date
+          date = function(f, t) return realDate(f, t or clock) end
+          GetServerTime = nil
+          local f, b = T:FaireState(), T:FaireBountyState()
+          local sun = realTime({ year = 2033, month = 5, day = sunDay, hour = 12 })
+          ck(realDate("%w", sun) == "0", "the test's Sunday")
+          setClock(sun); newDay()
+          setClock(sun + 86400); T:EnsureQuests()                    -- Monday's list, by the clock
+          local q = db.quests
+          ck(q.sday == realDate("%Y%m%d", clock), "the list knows its server day")
+          local oldWk = T.QuestWeekKey()
+          local p = T:FairePunch(); p.n = 5
+          f.coffer = nil
+          for _, x in ipairs(q.daily) do finish(x) end
+          local boxes, purses = f.deckBoxes, b.purses
+          setClock(sun + 2 * 86400 - 11 * 3600)                       -- Tuesday, 01:00
+          local newWk = T.QuestWeekKey()
+          ck(newWk > oldWk, "a new quest week")
+          if uiFirst then T:FairePunch() end                          -- the quest page drew the new card first
+          T:EnsureQuests()
+          ck(b.purses == purses + 1 and T:FaireCoffer(), "the Purse is paid at the Tuesday reset")
+          ck(f.deckBoxes == boxes + 1, "the old week's 6th stamp gives its Deck Box (ui first: " .. tostring(uiFirst) .. ")")
+          local cur = T:FairePunch()
+          ck(cur.week == newWk and cur.n == 0, "the new week starts a fresh card")
+          ck(f.punch.last and f.punch.last.week == oldWk and f.punch.last.n == 6, "the old card has its 6 stamps")
+          ck(T:FairePunch(oldWk).n == 6, "and is still found by its week")
+          date = realDate
+        ''')
+
+    # ---------------------------------------------------------------- moving the clock
+    run(lua, r'''
+      local realDate = date
+      date = function(f, t) return realDate(f, t or clock) end
+      GetServerTime = nil
+      local f, b = T:FaireState(), T:FaireBountyState()
+      local tue = realTime({ year = 2033, month = 6, day = 7, hour = 12 })
+      ck(realDate("%w", tue) == "2", "the test's Tuesday")
+      setClock(tue - 86400); newDay()
+      setClock(tue); T:EnsureQuests()
+      local q = db.quests
+      for _, x in ipairs(q.daily) do finish(x); T:ClaimQuest(x) end
+      ck(T:FairePurseGiven() and b.purseDay == realDate("%Y%m%d", tue), "Tuesday's Purse")
+      local purses, n0, wk = b.purses, T:FairePunch().n, T.QuestWeekKey()
+      -- back to Monday: a new list, but no Purse and the card is kept
+      setClock(tue - 86400); T:EnsureQuests()
+      T:FairePunch()
+      ck(f.punch.n == n0 and f.punch.week == wk, "a clock moved back doesn't clear the card")
+      ck(T:FairePurseGiven(), "and the page says the Purse was given")
+      for _, x in ipairs(q.daily) do finish(x); T:ClaimQuest(x) end
+      ck(b.purses == purses, "no Purse for a day that was already paid")
+      -- forward to Tuesday again: the same day, still none
+      setClock(tue + 3600); T:EnsureQuests()
+      for _, x in ipairs(q.daily) do finish(x); T:ClaimQuest(x) end
+      ck(b.purses == purses and T:FairePunch().n == n0, "no Purse when the clock comes back to a paid day")
+      -- with the server's clock the computer's doesn't count at all
+      local srv = tue + 2 * 3600
+      GetServerTime = function() return srv end
+      setClock(tue + 3 * 86400); T:EnsureQuests()                   -- the computer says Friday
+      b.freeDay = ""
+      db.coins = 1000
+      ck(T:BountyRerollCost() == 0 and T:RerollBounty(1), "the free reroll")
+      setClock(tue + 4 * 86400); T:EnsureQuests()                   -- and then Saturday
+      ck(T:BountyRerollCost() == F.REROLL_COST, "a moved clock doesn't free another reroll")
+      for _, x in ipairs(q.daily) do finish(x); T:ClaimQuest(x) end
+      ck(b.purses == purses, "nor give another Purse")
+      srv = tue + 86400                                             -- the server's Wednesday
+      ck(T:BountyRerollCost() == 0, "the next real day frees it")
+      setClock(tue + 5 * 86400); T:EnsureQuests()
+      for _, x in ipairs(q.daily) do finish(x); T:ClaimQuest(x) end
+      ck(b.purses == purses + 1, "and gives the next Purse")
+      GetServerTime = nil
+      date = realDate
+    ''')
+
     # ---------------------------------------------------------------- the punch card
     run(lua, r'''
       local f = T:FaireState()
@@ -415,14 +494,15 @@ def check(seed, load_addon):
       TapCatForeverDB = { quests = { day = "20261123", week = "20261117", v = 2,
         daily = { { name = "Treasure Seeker", desc = "Open 2 chest(s).", counter = "chests", goal = 2, reward = 55, icon = "INV_Box_02", base = 0, claimed = false, key = "pouch", kind = "daily" } },
         weekly = { { name = "Seasoned Adventurer", desc = "", counter = "kills", goal = 300, reward = 350, icon = "x", base = 0, claimed = true, key = "strong", kind = "weekly" } } },
-        faire = { bounty = "junk", coffer = { t = "soon" }, punch = { n = 99, week = 5 }, coffers = -3 } }
+        faire = { bounty = "junk", coffer = { t = "soon" }, punch = { n = 99, week = 5, last = { week = 7, n = "x" } }, coffers = -3 } }
       _fire("ADDON_LOADED", "TapCatForever"); _fire("PLAYER_LOGIN")
     ''')
     r = old.execute(HEAD + r'''
       local f = T:FaireState()
       ck(type(f.bounty) == "table" and f.bounty.purseFor == "" and f.bounty.purses == 0, "junk bounty state cleaned")
       ck(f.coffer and type(f.coffer.t) == "number" and f.coffer.t <= time(), "a junk coffer time counts from now")
-      ck(f.punch.n == 7 and f.punch.week == "", "punch card clamped")
+      ck(f.punch.n == 7 and f.punch.week == "" and f.punch.last == nil, "punch card clamped, a junk old card dropped")
+      ck(f.bounty.purseDay == "", "no Purse day on an older save")
       ck(f.coffers == 0, "coffer count cleaned")
       T:EnsureQuests()
       ck(db.quests.id == 1 and #db.quests.daily == 3, "a new day on an old save")

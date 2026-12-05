@@ -214,7 +214,9 @@ function TCF:EnsureQuests()
   if q.day ~= today then
     -- (1.8.0) yesterday's list is paid out below, after the new one is in place
     -- (the day is known by q.id, as TCF.FaireBountyDayKey reads it, so its Purse is never given twice)
-    local old, oldDay = q.daily, "#" .. tostring(tonumber(q.id) or 0)
+    -- (sday: the server's day it was rolled on, and its local day, for the Purse and the punch card week)
+    local old, oldDay, oldS, oldL = q.daily, "#" .. tostring(tonumber(q.id) or 0), q.sday, q.day
+    q.sday = q.day ~= "" and date("%Y%m%d", GetServerTime and GetServerTime() or time()) or nil   -- "": quests reset (test tools)
     q.day = today
     q.id = (tonumber(q.id) or 0) + 1   -- tells days apart (the test tools' "New day" keeps the date)
     q.daily = {}
@@ -232,7 +234,7 @@ function TCF:EnsureQuests()
     end
     -- (1.8.0) finished bounties nobody claimed are paid out now, Silas's Purse too (FaireBounties.lua)
     if self.FaireBountyPayout and type(old) == "table" then
-      local ok, err = pcall(self.FaireBountyPayout, self, old, oldDay)
+      local ok, err = pcall(self.FaireBountyPayout, self, old, oldDay, oldS, oldL)
       if not ok and geterrorhandler then geterrorhandler()(err) end
     end
   end

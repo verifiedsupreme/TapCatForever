@@ -148,6 +148,7 @@ function TCF.UI.BountyStrip(qp, win)
     gauges[k] = { face = g, needle = nd, lamp = lamp, at = 0, want = 0 }
   end
   local cofferText = Text(s, "GameFontHighlightSmall", nil, "LEFT"); cofferText:SetPoint("TOPLEFT", 222, -41); cofferText:SetWidth(118)
+  if cofferText.SetWordWrap then cofferText:SetWordWrap(false) end
   local open = Button(s, "Open", 50, 20, function() TCF:FaireOpenCoffer() end)   -- it plays its own sound
   open:SetPoint("TOPLEFT", 290, -20)
   local function cofferTip(tt)
@@ -189,6 +190,7 @@ function TCF.UI.BountyStrip(qp, win)
     holes[k] = { tex = h, mark = mark, popT = -1 }
   end
   local punchText = Text(s, "GameFontHighlightSmall", nil, "LEFT"); punchText:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 4, -2); punchText:SetWidth(132)
+  if punchText.SetWordWrap then punchText:SetWordWrap(false) end
   local box = CreateFrame("Button", nil, s); box:SetSize(22, 22); box:SetPoint("TOPLEFT", 482, -8)
   local boxIcon = box:CreateTexture(nil, "ARTWORK"); boxIcon:SetAllPoints(); boxIcon:SetTexture(F.DECK_BOX_ICON)
   box:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
@@ -247,7 +249,7 @@ function TCF.UI.BountyStrip(qp, win)
     if not c then cofferText:SetText("|cff888888Comes with the Purse|r")
     else
       local nextIn, nextGr = TCF:FaireCofferNext()
-      if nextIn then cofferText:SetText(string.format("%s, %s in %s", F.COFFER_GRADES[g].name, nextGr.name, hm(nextIn)))
+      if nextIn then cofferText:SetText(string.format("%s in %s", nextGr.name, hm(nextIn)))
       else cofferText:SetText("|cffffd100Golden, open it|r") end
     end
   end
@@ -269,8 +271,8 @@ function TCF.UI.BountyStrip(qp, win)
     end
     local nextK
     for k = pc.n + 1, F.PUNCH_SLOTS do if F.PUNCH[k] then nextK = k; break end end
-    punchText:SetText(nextK and string.format("%d of %d, next prize at %d", pc.n, F.PUNCH_SLOTS, nextK)
-      or string.format("|cff20ff20%d of %d, all prizes this week|r", pc.n, F.PUNCH_SLOTS))
+    punchText:SetText(nextK and string.format("%d of %d, prize at %d", pc.n, F.PUNCH_SLOTS, nextK)
+      or string.format("|cff20ff20%d of %d, all prizes|r", pc.n, F.PUNCH_SLOTS))
     box:SetShown(f.deckBoxes > 0)
     boxN:SetText(f.deckBoxes > 1 and f.deckBoxes or "")
     -- what just happened plays here (it waits for the page if the window was closed)
