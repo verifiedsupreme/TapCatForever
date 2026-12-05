@@ -155,6 +155,8 @@ local function repair(self, f)
   if TCF.FaireRepairPouches then TCF.FaireRepairPouches(self, f) end
   -- the bounties' Purse and rerolls, the Time-Lock Coffer and the punch card (FaireBounties.lua)
   if TCF.FaireRepairBounties then TCF.FaireRepairBounties(self, f) end
+  -- the banner the Faire view last showed (UI_Faire.lua)
+  if TCF.FaireRepairView then TCF.FaireRepairView(self, f) end
 end
 
 -- the account's Faire, repaired once per load (an older save has none; a broken one is cleaned)
@@ -920,14 +922,16 @@ function TCF:FaireRedeal(key, class)
 end
 
 ---------------------------------------------------------------- Lhara's Curios
--- Lhara takes spares for tokens (n of one card, or every spare when id is nil). Returns tokens paid.
-function TCF:FaireSellSpares(id, n)
+-- Lhara takes spares for tokens (n of one card, or every spare when id is nil). keep: with id nil, keep
+-- this many of each card (1 keeps a re-deal's worth). Returns tokens paid.
+function TCF:FaireSellSpares(id, n, keep)
   local f = self:FaireState()
   local paid = 0
+  keep = int(keep, 0)
   for _, c in ipairs(F.CARDS) do
     if id == nil or c.id == id then
       local have = f.spares[c.id] or 0
-      local k = (id == nil or n == nil) and have or min(have, int(n, 0))
+      local k = (id == nil or n == nil) and max(0, have - (id == nil and keep or 0)) or min(have, int(n, 0))
       if k > 0 then
         f.spares[c.id] = have - k > 0 and have - k or nil
         paid = paid + k * F.SPARE_TOKENS[c.rarity]
@@ -939,6 +943,18 @@ function TCF:FaireSellSpares(id, n)
   self:PlaySound("buy")
   self:MarkDirty(); self:RefreshAll()
   return paid
+end
+
+-- what Lhara would pay for spares now (keep as above): tokens, spares
+function TCF:FaireSpareValue(keep)
+  local f = self:FaireState()
+  keep = int(keep, 0)
+  local tokens, n = 0, 0
+  for _, c in ipairs(F.CARDS) do
+    local k = max(0, (f.spares[c.id] or 0) - keep)
+    tokens, n = tokens + k * F.SPARE_TOKENS[c.rarity], n + k
+  end
+  return tokens, n
 end
 
 -- what Lhara asks for something: a card you're missing, a past featured prize you missed, a card back

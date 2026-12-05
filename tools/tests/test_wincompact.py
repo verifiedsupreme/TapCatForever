@@ -190,7 +190,12 @@ def check(seed, load_addon):
       local extra = CreateFrame("Button", nil, win)
       win:AddHeaderButton(extra, function(b) b:SetPoint("RIGHT", lay, "LEFT", -6, 0) end)
       lay.scripts.OnClick(lay)
-      ck(win.layoutMode == "compact" and _pt(extra, "LEFT") and _pt(extra, "LEFT")[2] == win.compactMenuToggle, "an added header button sits after the Tabs button")
+      -- (1.8.0: the Faire's ticket is already one, so the first added button follows the Tabs button and each
+      -- later one follows the one before it)
+      local ex = win.headerExtras
+      ck(win.layoutMode == "compact" and ex[#ex].frame == extra and _pt(ex[1].frame, "LEFT") and _pt(ex[1].frame, "LEFT")[2] == win.compactMenuToggle,
+        "an added header button sits after the Tabs button")
+      for i = 2, #ex do ck(_pt(ex[i].frame, "LEFT") and _pt(ex[i].frame, "LEFT")[2] == ex[i - 1].frame, "added header buttons sit in a row: " .. i) end
       -- 1.6.2: the Tabs button folds the round buttons into one menu: the pages start higher, the window is
       -- shorter, the menu opens the same round buttons over the page, a pick closes it
       do

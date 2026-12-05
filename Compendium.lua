@@ -375,6 +375,7 @@ local CATS = {
   { key = "mats", name = "Materials" },
   { key = "comp", name = "Companions" },  -- (1.7.10) every companion cat (UI_Companions.lua)   -- (1.7.3) MatLibrary.lua: every material and where it comes from
   { key = "real", name = "Real Dungeons", w = 104 },  -- (1.7.12) what each real WoW dungeon gives (RealDungeons.lua)
+  { key = "faire", name = "Darkmoon", w = 80 },  -- (1.8.0) Sayge's Darkmoon cards and their odds (UI_Faire.lua)
 }
 local COS_SLOTS = { "head", "shoulder", "chest", "back", "main", "off", "acc", "race", "pattern", "pet" }   -- (1.7.4) furs are skins
 local FILTERS = { { "all", "All" }, { "owned", "Owned" }, { "missing", "Missing" } }
@@ -890,6 +891,7 @@ function TCF:CreateCompendium()
     local isCos, isGear, isSets, isMats = cat == "cos", cat == "gear", cat == "sets", cat == "mats"
     local isComp = cat == "comp"
     local isReal = cat == "real"
+    local isFaire = cat == "faire" and TCF.RefreshCompendiumFaire ~= nil
     for _, b in ipairs(slotBtns) do b:SetShown(isCos); b.sel:SetShown(b.key == self.slot) end
     slotName:SetShown(isCos); slotName:SetText(TCF.SLOT_BY_KEY[self.slot].name)
     local useClass = isCos or cat == "effect" or isSets
@@ -903,16 +905,21 @@ function TCF:CreateCompendium()
       or isMats and "Every material and where it comes from. Hover for what it's used in."
       or isComp and "Every companion cat. Hover for how to get one, click one you own to choose it."
       or isReal and "What finishing each real WoW dungeon gives: its set and companion, and its bosses' drops."
+      or isFaire and "Sayge's Darkmoon cards. Each shows its chance on your next draw, Sayge's Promise (pity) included."
       or "All gear is earned inside TapCat: farm the bosses in Adventure. Pick a zone, then a boss.")
     -- overall progress on cosmetics and skins
     local n, total = TCF:CountOwned()  -- the same numbers as the main window
     overall:SetText(string.format("All cosmetics and skins: %s / %s", commas(n), commas(total)))
-    grid:SetShown(not isGear and not isSets and not isMats and not isComp and not isReal); gearView:SetShown(isGear)
+    grid:SetShown(not isGear and not isSets and not isMats and not isComp and not isReal and not isFaire); gearView:SetShown(isGear)
+    if self.faireView then self.faireView:SetShown(isFaire) end
     if self.compView then self.compView:SetShown(isComp) end
     if self.realView then self.realView:SetShown(isReal) end
     if self.setsView then self.setsView:SetShown(isSets) end
     if self.matsView then self.matsView:SetShown(isMats) end
-    if isReal and TCF.RefreshCompendiumReal then
+    if isFaire then
+      TCF:RefreshCompendiumFaire(self, { top = TOP, width = W - 36, collected = collectedText, setPages = setPages })
+      empty:Hide()
+    elseif isReal and TCF.RefreshCompendiumReal then
       local n = TCF:RefreshCompendiumReal(self, { top = TOP, width = W - 36, passes = passes, collected = collectedText, setPages = setPages })
       empty:SetText(f.filter == "owned" and "|cff888888No dungeon finished in full yet.|r" or "|cff20ff20You have everything real dungeons give.|r")
       empty:ClearAllPoints(); empty:SetPoint("CENTER", self.realView, "CENTER")

@@ -161,7 +161,11 @@ def check(seed, load_addon):
       win:AddHeaderButton(extra, function(b) b:SetPoint("RIGHT", win.layoutButton, "LEFT", -6, 0) end)
       ck(_pt(extra, "RIGHT") and _pt(extra, "RIGHT")[2] == win.layoutButton, "an added button keeps its place in the full header")
       pb.scripts.OnClick(pb)
-      ck(_pt(extra, "LEFT") and _pt(extra, "LEFT")[2] == win.tabButtons[win.TAB_SETTINGS], "and goes after the last header icon (Settings, 1.6.2) in the narrow header")
+      -- (1.8.0: the Faire's ticket is already one, so the first added button follows Settings and each later
+      -- one follows the one before it)
+      local ex = win.headerExtras
+      ck(ex[#ex].frame == extra and _pt(ex[1].frame, "LEFT") and _pt(ex[1].frame, "LEFT")[2] == win.tabButtons[win.TAB_SETTINGS], "and goes after the last header icon (Settings, 1.6.2) in the narrow header")
+      for i = 2, #ex do ck(_pt(ex[i].frame, "LEFT") and _pt(ex[i].frame, "LEFT")[2] == ex[i - 1].frame, "added header buttons sit in a row: " .. i) end
       pb.scripts.OnClick(pb)
       ck(_pt(extra, "RIGHT") and not _pt(extra, "LEFT"), "and back in the full header")
       return table.concat(fails, "; ")

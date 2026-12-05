@@ -1,0 +1,1363 @@
+-- TapCatForever: the Darkmoon Faire view (1.8.0). It opens from the Quests page ("Darkmoon Faire" in its
+-- corner) and from the ticket button in the window's header, and covers the Quests page until you go back
+-- to the bounties. The rules are Faire.lua, FairePouches.lua and FaireBounties.lua; the cards are turned
+-- over by FaireReveal.lua; Silas's offer for old pouches (the migration window) is UI_FairePouches.lua.
+--
+--   Sayge's Table   the fortnight's featured banner, the draws (one card, a Spread of Five, "Deal
+--                   everything", Sayge's free Reading, Deck Boxes), Sayge's Promise (the pity meter, with
+--                   the exact counts), the "Deal for" cat's Dark Fortunes and the Ticket Jar
+--   Odds            the next draw's odds as the deck rolls them (TCF:FaireOdds), the base odds, the long-run
+--                   rates with pity and what each rarity holds
+--   Album           the 32 cards by deck (missing ones as silhouettes, Gilded ones shimmer), Professor
+--                   Paleo's turn-ins and re-deals, and the Faire prizes
+--   Lhara's Curios  Faire Tokens for Spares, missing cards, featured prizes you missed and card backs
+--   History         the last 100 results, newest first
+--
+-- One OnUpdate on the view (it only runs while the view is shown) moves what moves: the banner's glow and
+-- the Gilded cards' foil. Text is only set in Update, which runs with the window's refresh. Nothing is made
+-- after the view is built.
+--   TCF:ShowFaire(view)      opens the window on the Faire view (view: "table", "odds", "album", "curios",
+--                            "history"; default the last one shown)
+--   TCF.UI.FaireView(qp, win), TCF.UI.FaireHeaderButton(win)   built by the window (see the end of this file)
+local ADDON, TCF = ...
+
+local F = TCF.FAIRE
+local floor, min, max, sin, pi = math.floor, math.min, math.max, math.sin, math.pi
+local ART = TCF.ART_PATH .. "faire\\"
+local GLOW = TCF.ART_PATH .. "casino\\glow"
+local V = 0.75             -- every card texture holds its card in the top three quarters
+local SHINE = 2.4          -- a Gilded card's foil sweeps across once every 2.4 seconds
+local PURPLE = { 0.62, 0.36, 1.00 }
+local GOLD = { 1.00, 0.80, 0.25 }
+local ORANGE = { 1.00, 0.50, 0.00 }
+local TOP = 64             -- the sub views start under the sub tabs and the ticket strip
+local HISTORY_ROWS = 14
+local MISSING_PER_PAGE = 16
+
+local VIEWS = { "table", "odds", "album", "curios", "history" }
+local VIEW_NAME = { table = "Sayge's Table", odds = "Odds", album = "Album", curios = "Lhara's Curios", history = "History" }
+local VIEW_TIP = {
+  table = "The featured banner, your draws, Sayge's free Reading, Deck Boxes and Sayge's Promise (pity).",
+  odds = "The exact odds of your next draw, the base odds, the long-run rates and what each rarity holds.",
+  album = "Your Darkmoon cards by deck, Gilded copies and Spares, and Professor Paleo's deck turn-ins.",
+  curios = "Lhara trades Faire Tokens for Spares and sells missing cards, featured prizes you missed and card backs.",
+  history = "Your last 100 cards from Sayge's deck, newest first.",
+}
+TCF.FAIRE_VIEWS = VIEWS
+local KIND = { companion = "Companion", skin = "Cat skin", effect = "Back effect", shoulder = "Shoulder cosmetic",
+  head = "Head cosmetic", chest = "Chest cosmetic", back = "Back cosmetic", main = "Main hand cosmetic",
+  off = "Off hand cosmetic", tap = "Tap effect" }
+local SOURCE = { reading = "Sayge's Reading", box = "Deck Box" }
+
+local function C(n) return TCF.Commas(n) end
+local function plural(n, one, many) return n == 1 and one or many end
+local function tickets(n) return TCF.FaireTicketsWord and TCF.FaireTicketsWord(n) or (C(n) .. " Prize Tickets") end
+local function rcol(r) local x = TCF.RARITY[r] or TCF.RARITY[1]; return x.color end
+local function pct(x) return TCF.FairePct(x) end
+local function hm(secs)
+  if TCF.FaireHM then return TCF.FaireHM(secs) end
+  return string.format("%dm", floor(max(0, secs) / 60))
+end
+local function now() return (GetServerTime and GetServerTime()) or time() end
+local function icon(name) return "|T" .. TCF.Icon(name) .. ":16:16|t" end
+local TICKET = "INV_Misc_Ticket_Darkmoon_01"
+local TOKEN = "INV_Misc_Coin_17"
+
+-- a button's enabled state, kept where the tests can read it
+local function enable(b, on)
+  on = on and true or false
+  b.on = on
+  if b.SetEnabled then b:SetEnabled(on) end
+end
+
+local function tex(parent, layer, sub, file)
+  local t = parent:CreateTexture(nil, layer, nil, sub or 0)
+  if file then t:SetTexture(ART .. file) end
+  return t
+end
+
+local function level(fr, parent, plus)
+  if fr.SetFrameLevel and parent.GetFrameLevel then pcall(fr.SetFrameLevel, fr, (parent:GetFrameLevel() or 1) + plus) end
+end
+
+---------------------------------------------------------------- save data
+-- db.faire.bannerSeen: the fortnight the Table last showed (the header button glows for a new one)
+function TCF.FaireRepairView(self, f)
+  local s = tonumber(f.bannerSeen)
+  if s and (s ~= s or s < 0 or s > 100000 or s ~= floor(s)) then s = nil end
+  f.bannerSeen = s
+end
+
+-- the sub view last shown (a convenience, kept in the window settings)
+local function savedView()
+  local ui = TCF.db and TCF.db.ui
+  local v = ui and ui.faireView
+  for _, k in ipairs(VIEWS) do if k == v then return v end end
+  if ui then ui.faireView = nil end
+  return "table"
+end
+
+-- true while there is something new on the banner the Table hasn't shown yet
+function TCF:FaireBannerNew()
+  local f = self:FaireState()
+  return f.bannerSeen ~= self:FaireFortnight()
+end
+
+---------------------------------------------------------------- asking first
+local function confirm(text, fn)
+  if StaticPopup_Show and StaticPopupDialogs then
+    StaticPopupDialogs.TAPCATFOREVER_FAIRE = StaticPopupDialogs.TAPCATFOREVER_FAIRE or {
+      text = "%s", button1 = YES or "Yes", button2 = NO or "No",
+      OnAccept = function(_, data) if type(data) == "table" and data.fn then data.fn() end end,
+      timeout = 0, whileDead = true, hideOnEscape = true,
+    }
+    local dlg = StaticPopup_Show("TAPCATFOREVER_FAIRE", text)
+    if dlg then dlg.data = { fn = fn } end
+  else
+    fn()
+  end
+end
+
+---------------------------------------------------------------- words shared by the views and their tooltips
+local function prizeExists(p)
+  if p.kind == "companion" then return TCF.COMPANION_BY_KEY and TCF.COMPANION_BY_KEY[p.companion] ~= nil end
+  return TCF.ITEMS and TCF.ITEMS[p.item] ~= nil
+end
+
+local function prizeTip(tt, p, where)
+  local f = TCF:FaireState()
+  local col = rcol(p.rarity)
+  tt:AddLine(p.name, col[1], col[2], col[3])
+  tt:AddLine(TCF.RARITY[p.rarity].name .. " " .. (KIND[p.kind] or "cosmetic"), 1, 1, 1)
+  if p.rarity == 5 then
+    tt:AddLine(string.format("A Legendary card from Sayge's deck is the featured prize %d%% of the time. If it isn't, your next Legendary is the featured prize for sure.",
+      floor(F.FEATURED_CHANCE * 100 + 0.5)), 1, 1, 1, true)
+  else
+    tt:AddLine(string.format("Half of all Epic cards are one of the fortnight's two featured Epics from the Darkmoon Carnival set. Collect all %d for the title \"%s\".",
+      #F.CARNIVAL, F.CARNIVAL_TITLE), 1, 1, 1, true)
+  end
+  if f.prizes[p.id] then
+    tt:AddLine(string.format("You have it. Another copy pays %d Faire Tokens instead.", p.rarity == 5 and F.DUP_FEATURED_TOKENS or F.DUP_EPIC_TOKENS), 0.4, 1, 0.4, true)
+  elseif where == "past" then
+    local price = TCF:FairePrice("prize", p.id)
+    if price then tt:AddLine(string.format("Lhara sells it for %d Faire Tokens.", price), 0.88, 0.66, 1, true) end
+  elseif where == "later" then
+    tt:AddLine("Not featured this fortnight. It comes back in its turn on the banner, and once its fortnight has passed Lhara sells it.", 0.7, 0.7, 0.7, true)
+  end
+  if not prizeExists(p) then
+    tt:AddLine("Its look arrives in a later patch. Win it first and your cats get it the moment it does.", 0.7, 0.7, 0.7, true)
+  end
+  tt:AddLine(p.kind == "companion" and "A companion for your whole account. No combat power." or "Cosmetic for every cat. No combat power.", 0.7, 0.7, 0.7, true)
+end
+
+-- what a rarity holds, built from FaireData.lua's numbers (the Odds view and its tooltips)
+local function holdsText(r)
+  if r == 1 then
+    local w = {}
+    for _, e in ipairs(F.COMMON) do w[e.kind] = e.weight end
+    return string.format("A Faire Prize: %d to %d TapCoins (%d%%), gear for your cat (%d%%), a Dark Fortune (%d%%), %d min of Trade Gold (%d%%) or %d tickets back (%d%%).",
+      F.COIN_PRIZE[1], F.COIN_PRIZE[2], w.coins or 0, w.gear or 0, w.fortune or 0, floor(F.GOLD_SECONDS / 60), w.gold or 0, F.TICKETS_BACK, w.tickets or 0)
+  elseif r == 2 then
+    return string.format("A Two, Three or Four of any deck. One you don't have is %d times as likely. A first copy also pays %d TapCoins.",
+      F.CARD_UNOWNED_WEIGHT, F.FIRST_COPY_COINS[2] or 0)
+  elseif r == 3 then
+    return string.format("A Five, Six or Seven, the same way. A first copy also pays %d TapCoins.", F.FIRST_COPY_COINS[3] or 0)
+  elseif r == 4 then
+    local s = F.EPIC_SPLIT
+    return string.format("%d%% a featured Epic, %d%% an Eight, %d%% a Darkmoon Prize Chest (a Heroic Cache).",
+      floor(s.featured * 100 + 0.5), floor(s.eight * 100 + 0.5), floor(s.chest * 100 + 0.5))
+  end
+  return string.format("%d%% the featured Legendary (always after a miss), else an Ace you're missing, then a past featured Legendary you missed.",
+    floor(F.FEATURED_CHANCE * 100 + 0.5))
+end
+TCF.FaireHoldsText = holdsText
+
+-- "2h ago", "5m ago", "just now", "3 days ago"
+local function ago(t)
+  local d = max(0, time() - (tonumber(t) or 0))
+  if d < 60 then return "just now" end
+  if d < 3600 then return floor(d / 60) .. "m ago" end
+  if d < 86400 then return floor(d / 3600) .. "h ago" end
+  local n = floor(d / 86400)
+  return n .. plural(n, " day ago", " days ago")
+end
+
+---------------------------------------------------------------- a small card (Album, Lhara's Curios)
+-- c:Set(card, copies, spares): a missing card is a dark silhouette with a question mark, an owned one its
+-- deck's frame and emblem, a Gilded one gold with the foil sweep (moved by the view's OnUpdate)
+local function MiniCard(parent, view, w)
+  local h = floor(w * 1.5 + 0.5)
+  local c = CreateFrame("Button", nil, parent)
+  c:SetSize(w, h)
+  c.back = tex(c, "ARTWORK", 0, "card_back"); c.back:SetAllPoints(); c.back:SetTexCoord(0, 1, 0, V)
+  c.face = tex(c, "ARTWORK", 0, "card_face"); c.face:SetAllPoints(); c.face:SetTexCoord(0, 1, 0, V)
+  c.icon = tex(c, "ARTWORK", 1); c.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  c.icon:SetPoint("TOPLEFT", c, "TOPLEFT", w * 28 / 128, -h * 32 / 192)
+  c.icon:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -w * 28 / 128, h * 88 / 192)
+  c.frame = tex(c, "ARTWORK", 2, "card_frame"); c.frame:SetAllPoints(); c.frame:SetTexCoord(0, 1, 0, V)
+  c.shine = tex(c, "OVERLAY", 0, "shimmer"); c.shine:SetAllPoints(); c.shine:SetBlendMode("ADD"); c.shine:Hide()
+  c.num = c:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); c.num:SetPoint("CENTER", c, "TOPLEFT", w * 0.2, -h * 0.09)
+  c.q = c:CreateFontString(nil, "OVERLAY", "GameFontDisableLarge"); c.q:SetPoint("CENTER", 0, 2); c.q:SetText("?")
+  c.count = c:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall"); c.count:SetPoint("BOTTOMRIGHT", 3, -2)
+  c:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  c.phase = (#view.minis % 7) * 0.31   -- the sweeps don't all run together
+  view.minis[#view.minis + 1] = c
+  function c:Set(card, copies, spares)
+    self.card = card
+    local d = card and F.DECK_BY_KEY[card.deck]
+    if not d then self:Hide(); return end
+    self:Show()
+    copies, spares = copies or 0, spares or 0
+    self.copies, self.spares = copies, spares
+    local have = copies > 0
+    self.face:SetShown(have); self.frame:SetShown(have); self.num:SetShown(have)
+    self.back:SetShown(not have); self.q:SetShown(not have)
+    self.icon:SetTexture(TCF.Icon(card.icon))
+    if have then
+      local col = copies >= 2 and GOLD or d.color
+      self.frame:SetVertexColor(col[1], col[2], col[3])
+      self.icon:SetDesaturated(false); self.icon:SetAlpha(1)
+      self.num:SetText(card.numeral)
+      local rc = rcol(card.rarity)
+      self.num:SetTextColor(rc[1], rc[2], rc[3])
+    else
+      self.back:SetVertexColor(0.16, 0.13, 0.22)
+      self.icon:SetDesaturated(true); self.icon:SetAlpha(0.25)
+    end
+    self.gilded = copies >= 2
+    if not self.gilded then self.shine:Hide() end
+    self.count:SetText(spares > 0 and ("+" .. spares) or "")
+  end
+  return c
+end
+
+local function cardTip(tt, c, extra)
+  local card = c.card
+  if not card then return end
+  local d = F.DECK_BY_KEY[card.deck]
+  local col = rcol(card.rarity)
+  tt:AddLine(card.name, col[1], col[2], col[3])
+  tt:AddLine(string.format("%s card of the %s deck", TCF.RARITY[card.rarity].name, d and d.name or "?"), 1, 1, 1)
+  local copies, spares = TCF:FaireCardCopies(card.id)
+  if copies == 0 then tt:AddLine("Not found yet.", 0.7, 0.7, 0.7)
+  elseif copies == 1 then tt:AddLine("In your Album. Your next copy turns it Gilded.", 0.4, 1, 0.4, true)
+  else tt:AddLine("Gilded. Any more copies are Spares.", GOLD[1], GOLD[2], GOLD[3], true) end
+  if spares > 0 then
+    tt:AddLine(string.format("Spares: %d. Lhara gives %d Faire Tokens for each, and a re-deal at Professor Paleo takes one of each card in a deck.",
+      spares, F.SPARE_TOKENS[card.rarity]), 0.88, 0.66, 1, true)
+  end
+  tt:AddLine(string.format("Chance on your next draw: %s", pct(TCF:FaireCardChance(card.id))), 0.55, 0.8, 1)
+  if card.rarity == 5 then
+    tt:AddLine("Aces come from a Legendary that isn't the featured prize: one you're missing first.", 0.7, 0.7, 0.7, true)
+  elseif card.rarity == 4 then
+    tt:AddLine("Eights come from Epic cards that aren't a featured Epic or a prize chest.", 0.7, 0.7, 0.7, true)
+  end
+  local price = TCF:FairePrice("card", card.id)
+  if price then tt:AddLine(string.format("Lhara sells it for %d Faire Tokens.", price), 0.88, 0.66, 1) end
+  if extra then tt:AddLine(extra, 0, 1, 0) end
+end
+
+---------------------------------------------------------------- the top: sub tabs, tickets and "Deal for"
+local function buildTop(v, win)
+  local U = TCF.UI
+  local Text, Button, Tip = U.Text, U.Button, U.Tip
+  -- the backdrop: a dark Faire purple over the page, with a soft glow from the top
+  local bg = v:CreateTexture(nil, "BACKGROUND", nil, -8)
+  bg:SetPoint("TOPLEFT", 4, -4); bg:SetPoint("BOTTOMRIGHT", -4, 4); bg:SetColorTexture(0.07, 0.04, 0.11, 1)
+  local glow = v:CreateTexture(nil, "BACKGROUND", nil, -7)
+  glow:SetTexture(GLOW); glow:SetBlendMode("ADD"); glow:SetVertexColor(PURPLE[1], PURPLE[2], PURPLE[3]); glow:SetAlpha(0.18)
+  glow:SetPoint("TOPLEFT", -60, 40); glow:SetPoint("BOTTOMRIGHT", v, "TOPRIGHT", 60, -150)
+
+  v.tabs = {}
+  for i, key in ipairs(VIEWS) do
+    local b = Button(v, VIEW_NAME[key], 86, 22, function() v:SetView(key); TCF:PlaySound("click") end)
+    if b.SetNormalFontObject then
+      b:SetNormalFontObject("GameFontNormalSmall"); b:SetHighlightFontObject("GameFontHighlightSmall")
+      if b.SetDisabledFontObject then b:SetDisabledFontObject("GameFontDisableSmall") end
+    end
+    b:SetPoint("TOPLEFT", 10 + (i - 1) * 88, -8)
+    Tip(b, function(tt) tt:AddLine(VIEW_NAME[key], 1, 0.82, 0); tt:AddLine(VIEW_TIP[key], 1, 1, 1, true) end)
+    b.key = key
+    v.tabs[i] = b
+  end
+  v.backBtn = Button(v, "Bounties", 76, 22, function() TCF:HideFaire(); TCF:PlaySound("click") end)
+  v.backBtn:SetPoint("TOPRIGHT", -10, -8)
+  Tip(v.backBtn, function(tt)
+    tt:AddLine("Back to the Faire Bounties", 1, 0.82, 0)
+    tt:AddLine("Your daily bounties, Silas's Purse, the Time-Lock Coffer and the punch card. They are where most Prize Tickets come from.", 1, 1, 1, true)
+  end)
+
+  -- tickets, tokens and today's Ticket Jar
+  v.purse = Text(v, "GameFontHighlight", nil, "LEFT"); v.purse:SetPoint("TOPLEFT", 14, -40)
+  local hotP = CreateFrame("Frame", nil, v); hotP:SetPoint("TOPLEFT", 10, -34); hotP:SetSize(270, 24); hotP:EnableMouse(true)
+  Tip(hotP, function(tt)
+    local f = TCF:FaireState()
+    tt:AddLine("Darkmoon Faire Prize Tickets", 1, 0.82, 0)
+    tt:AddLine(string.format("You have %s: %d %s from Sayge's deck. Bounties, the Purse, the coffer, the punch card and your cats' play earn more. Tickets are never sold for TapCoins, and the Casino never pays or takes them.",
+      C(f.tickets), floor(f.tickets / F.TICKETS_PER_DRAW), plural(floor(f.tickets / F.TICKETS_PER_DRAW), "draw", "draws")), 1, 1, 1, true)
+    TCF:FaireJarTip(tt)
+    tt:AddLine(" ")
+    tt:AddLine("Faire Tokens", 1, 0.82, 0)
+    tt:AddLine(string.format("You have %s. Every draw gives %d, Spares and prizes you already have give more. Spend them at Lhara's Curios. Lhara never sells tickets.",
+      C(f.tokens), F.TOKENS_PER_DRAW), 1, 1, 1, true)
+  end)
+
+  -- "Deal for": the cat that gets gear, chests, Dark Fortunes and Trade Gold from the deck
+  local label = Text(v, "GameFontNormalSmall", "Deal for", "RIGHT")
+  v.dealBtns = {}
+  local x = -12
+  for i = #TCF.CLASSES, 1, -1 do
+    local cl = TCF.CLASSES[i]
+    local b = CreateFrame("Button", nil, v)
+    b:SetSize(20, 20); b:SetPoint("TOPRIGHT", x, -36)
+    x = x - 22
+    local t = b:CreateTexture(nil, "ARTWORK"); t:SetAllPoints(); TCF.SetClassIcon(t, cl.key)
+    b.icon = t
+    b.sel = b:CreateTexture(nil, "OVERLAY"); b.sel:SetPoint("TOPLEFT", -4, 4); b.sel:SetPoint("BOTTOMRIGHT", 4, -4)
+    b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); b.sel:SetBlendMode("ADD")
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b.class = cl.key
+    b:SetScript("OnClick", function()
+      if TCF:SetFaireDealFor(cl.key) then TCF:PlaySound("click"); v:Update(true) end
+    end)
+    Tip(b, function(tt)
+      local cd = TCF.db.classData[cl.key]
+      tt:AddLine("Deal for your " .. cl.name .. " cat", cl.color[1], cl.color[2], cl.color[3])
+      if cd then tt:AddLine(string.format("Level %d", tonumber(cd.level) or 1), 1, 1, 1) end
+      tt:AddLine("Gear, Darkmoon Prize Chests, Sayge's Dark Fortunes and Trade Gold from the deck go to this cat. Cards, prizes, titles and tokens are for your whole account.", 1, 1, 1, true)
+      if TCF:FaireDealFor() == cl.key then tt:AddLine("Dealing for this cat now.", 0.4, 1, 0.4) else tt:AddLine("Click to deal for this cat.", 0, 1, 0) end
+    end)
+    v.dealBtns[i] = b
+  end
+  label:SetPoint("RIGHT", v.dealBtns[1], "LEFT", -6, 0)
+
+  function v:UpdateTop()
+    local f = TCF:FaireState()
+    self.purse:SetText(string.format("%s |cffffffff%s|r Prize Tickets   %s |cffffffff%s|r Faire Tokens",
+      icon(TICKET), C(f.tickets), icon(TOKEN), C(f.tokens)))
+    local deal = TCF:FaireDealFor()
+    for _, b in ipairs(self.dealBtns) do
+      local has = TCF.db.classData[b.class] ~= nil
+      b:SetShown(has)
+      b.sel:SetShown(b.class == deal)
+      b.icon:SetDesaturated(b.class ~= deal); b.icon:SetAlpha(b.class == deal and 1 or 0.65)
+    end
+    for _, b in ipairs(self.tabs) do if b.key == self.view then b:LockHighlight() else b:UnlockHighlight() end end
+  end
+end
+
+---------------------------------------------------------------- Sayge's Table
+local function buildBanner(v, p)
+  local U = TCF.UI
+  local Text, Tip = U.Text, U.Tip
+  local b = CreateFrame("Frame", nil, p, U.BT)
+  b:SetSize(536, 112); b:SetPoint("TOPLEFT", 12, -4)
+  b.art = b:CreateTexture(nil, "BACKGROUND", nil, 0); b.art:SetPoint("TOPLEFT", 3, -3); b.art:SetPoint("BOTTOMRIGHT", -3, 3)
+  b.art:SetTexCoord(0, 1, 0.12, 0.956)
+  if b.SetBackdrop then
+    b:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    if b.SetBackdropBorderColor then b:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 1) end
+  end
+  -- quiet panels behind the words at both ends, and a strip along the bottom
+  local function shade(x, w, h, y)
+    local t = b:CreateTexture(nil, "BACKGROUND", nil, 2); t:SetColorTexture(0.03, 0.01, 0.06, 0.62)
+    t:SetPoint("TOPLEFT", x, y or -3); t:SetSize(w, h)
+    return t
+  end
+  shade(3, 196, 86); shade(356, 177, 86); shade(3, 530, 20, -89)
+  b.cap = Text(b, "GameFontNormalSmall", "Featured Legendary", "LEFT"); b.cap:SetPoint("TOPLEFT", 12, -9)
+  b.legBtn = CreateFrame("Button", nil, b); b.legBtn:SetSize(44, 44); b.legBtn:SetPoint("TOPLEFT", 12, -26)
+  b.legGlow = b:CreateTexture(nil, "BACKGROUND", nil, 4); b.legGlow:SetTexture(GLOW); b.legGlow:SetBlendMode("ADD")
+  b.legGlow:SetSize(90, 90); b.legGlow:SetPoint("CENTER", b.legBtn, "CENTER"); b.legGlow:SetVertexColor(ORANGE[1], ORANGE[2], ORANGE[3])
+  b.legIcon = b.legBtn:CreateTexture(nil, "ARTWORK"); b.legIcon:SetAllPoints(); b.legIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  b.legName = Text(b, "GameFontNormal", nil, "LEFT"); b.legName:SetPoint("TOPLEFT", 64, -28); b.legName:SetWidth(130)
+  b.legName:SetTextColor(ORANGE[1], 0.62, 0.15)
+  b.legKind = Text(b, "GameFontHighlightSmall", nil, "LEFT"); b.legKind:SetPoint("TOPLEFT", b.legName, "BOTTOMLEFT", 0, -3); b.legKind:SetWidth(130)
+  Tip(b.legBtn, function(tt) if b.leg then prizeTip(tt, b.leg, "now") end end)
+  b.epCap = Text(b, "GameFontNormalSmall", "Featured Epics", "LEFT"); b.epCap:SetPoint("TOPLEFT", 366, -9)
+  b.ep = {}
+  for i = 1, 2 do
+    local e = CreateFrame("Button", nil, b); e:SetSize(26, 26); e:SetPoint("TOPLEFT", 366, -26 - (i - 1) * 30)
+    e.icon = e:CreateTexture(nil, "ARTWORK"); e.icon:SetAllPoints(); e.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    e.name = Text(b, "GameFontHighlightSmall", nil, "LEFT"); e.name:SetPoint("LEFT", e, "RIGHT", 6, 0); e.name:SetWidth(126)
+    Tip(e, function(tt) if e.prize then prizeTip(tt, e.prize, "now") end end)
+    b.ep[i] = e
+  end
+  b.foot = Text(b, "GameFontHighlightSmall", nil, "LEFT"); b.foot:SetPoint("BOTTOMLEFT", 12, 8); b.foot:SetWidth(512)
+  local hot = CreateFrame("Frame", nil, b); hot:SetPoint("BOTTOMLEFT", 3, 3); hot:SetSize(530, 20); hot:EnableMouse(true)
+  Tip(hot, function(tt)
+    local nb = TCF:FaireBanner(1)
+    tt:AddLine("The featured banner", 1, 0.82, 0)
+    tt:AddLine("The featured Legendary and two featured Epics change every second Tuesday. Prizes you miss are never gone: Lhara sells them once their fortnight has passed.", 1, 1, 1, true)
+    tt:AddLine(string.format("Next banner: %s, with %s and %s.", nb.legendary.name, nb.epics[1].name, nb.epics[2].name), 0.88, 0.66, 1, true)
+  end)
+
+  function b:Update()
+    local f = TCF:FaireState()
+    local bn = TCF:FaireBanner()
+    -- the Faire moves between Goldshire and Mulgore every fortnight
+    self.art:SetTexture(ART .. (bn.index % 2 == 0 and "banner_goldshire" or "banner_mulgore"))
+    self.leg = bn.legendary
+    self.legIcon:SetTexture(TCF.Icon(bn.legendary.icon))
+    local own = f.prizes[bn.legendary.id] and true or false
+    self.legName:SetText(bn.legendary.name)
+    self.legKind:SetText((KIND[bn.legendary.kind] or "Cosmetic") .. (own and "\n|cff40ff40You have it|r" or ""))
+    for i, e in ipairs(self.ep) do
+      local pz = bn.epics[i]
+      e.prize = pz
+      e.icon:SetTexture(TCF.Icon(pz.icon))
+      e.name:SetText(pz.name .. (f.prizes[pz.id] and " |cff40ff40(have)|r" or ""))
+      local col = rcol(4)
+      e.name:SetTextColor(col[1], col[2], col[3])
+    end
+    local days = TCF:FaireBannerDaysLeft()
+    local nb = TCF:FaireBanner(1)
+    self.foot:SetText(string.format("New banner in %d %s. Next: |cffff9a30%s|r with %s and %s.", days, plural(days, "day", "days"),
+      nb.legendary.name, nb.epics[1].name, nb.epics[2].name))
+  end
+  return b
+end
+
+local function buildDraws(v, p)
+  local U = TCF.UI
+  local Text, Button, Tip = U.Text, U.Button, U.Tip
+  local d = U.Panel(p, 536, 74, 0.9); d:SetPoint("TOPLEFT", 12, -122)
+  if d.SetBackdropBorderColor then d:SetBackdropBorderColor(PURPLE[1], PURPLE[2], PURPLE[3], 0.9) end
+  local function tooFew(n)
+    local have = TCF:FaireState().tickets
+    TCF:Print(string.format("That costs %s. You have %s.", tickets(n * F.TICKETS_PER_DRAW), C(have)), true)
+  end
+  local function draw(n)
+    local res, why = TCF:FaireDraw(n)
+    if not res and why == "tickets" then tooFew(n) end
+  end
+  local defs = {
+    { key = "one", label = "Draw a card", run = function() draw(1) end },
+    { key = "spread", label = "Spread of Five", run = function() draw(F.SPREAD) end },
+    { key = "all", label = "Deal everything", run = function()
+      local n = min(F.DEAL_MAX, floor(TCF:FaireState().tickets / F.TICKETS_PER_DRAW))
+      if n < 1 then return tooFew(1) end
+      if n <= F.SPREAD then return draw(n) end
+      confirm(string.format("Deal %d cards for %s?\n\nEvery card is saved before it is turned over.", n, tickets(n * F.TICKETS_PER_DRAW)),
+        function() TCF:FaireDealAll() end)
+    end },
+    { key = "reading", label = "Sayge's Reading", run = function()
+      local res, why = TCF:FaireReading()
+      if not res and why == "done" then TCF:Print("Sayge reads your cards once a day. Come back tomorrow.", true) end
+    end },
+    { key = "box", label = "Open a Deck Box", run = function()
+      local res, why = TCF:FaireOpenDeckBox()
+      if not res and why == "none" then TCF:Print("You have no Darkmoon Deck Box to open. The punch card's 6th stamp gives one.", true) end
+    end },
+  }
+  d.btn, d.cap = {}, {}
+  for i, def in ipairs(defs) do
+    local b = Button(d, def.label, 100, 26, function() def.run(); TCF:PlaySound("click") end)
+    b:SetPoint("TOPLEFT", 12 + (i - 1) * 104, -10)
+    local c = Text(d, "GameFontDisableSmall", nil, "CENTER"); c:SetPoint("TOP", b, "BOTTOM", 0, -4); c:SetWidth(100)
+    d.btn[def.key], d.cap[def.key] = b, c
+  end
+  Tip(d.btn.one, function(tt)
+    tt:AddLine("Draw a card", 1, 0.82, 0)
+    tt:AddLine(string.format("One card from Sayge's Darkmoon Deck for %s. Every draw also gives a Faire Token. The odds are on the Odds page and in Sayge's Promise below.", tickets(F.TICKETS_PER_DRAW)), 1, 1, 1, true)
+  end)
+  Tip(d.btn.spread, function(tt)
+    tt:AddLine("Spread of Five", 1, 0.82, 0)
+    tt:AddLine(string.format("Five cards for %s. A Spread is exactly five single draws: the same odds, the same pity and no hidden bonus. The best card is turned over last.", tickets(F.SPREAD * F.TICKETS_PER_DRAW)), 1, 1, 1, true)
+  end)
+  Tip(d.btn.all, function(tt)
+    local n = min(F.DEAL_MAX, floor(TCF:FaireState().tickets / F.TICKETS_PER_DRAW))
+    tt:AddLine("Deal everything", 1, 0.82, 0)
+    tt:AddLine(string.format("As many cards as your tickets cover, up to %d a click, turned over in one wave. Legendaries wait face down for their own flip at the end.", F.DEAL_MAX), 1, 1, 1, true)
+    tt:AddLine(n > 0 and string.format("Now: %d %s for %s.", n, plural(n, "card", "cards"), tickets(n * F.TICKETS_PER_DRAW)) or "You need more tickets.", 0.4, 1, 0.4)
+  end)
+  Tip(d.btn.reading, function(tt)
+    tt:AddLine("Sayge's Reading", 1, 0.82, 0)
+    tt:AddLine("Free once a day. Sayge lays three cards face down: pick one and it is yours, a normal draw at the normal odds that counts toward Sayge's Promise. The other two are turned over in grey as \"Sayge also saw\". They were rolled at the same odds, never staged.", 1, 1, 1, true)
+    tt:AddLine(TCF:FaireReadingReady() and "Ready today." or "Done for today. Sayge reads again after the daily reset.", 0.4, 1, 0.4)
+  end)
+  Tip(d.btn.box, function(tt)
+    local o = TCF:FaireOdds("box")
+    tt:AddLine("Darkmoon Deck Box", 1, 0.82, 0)
+    tt:AddLine("One draw that is always Epic or better, from the punch card's 6th stamp. It counts toward Sayge's Promise like any other draw.", 1, 1, 1, true)
+    tt:AddLine(string.format("Now: Legendary %s, Epic %s.", pct(o.odds[5]), pct(o.odds[4])), 0.55, 0.8, 1)
+    tt:AddLine(string.format("You have %d.", TCF:FaireState().deckBoxes), 0.4, 1, 0.4)
+  end)
+
+  function d:Update()
+    local f = TCF:FaireState()
+    local cost = F.TICKETS_PER_DRAW
+    local n = min(F.DEAL_MAX, floor(f.tickets / cost))
+    enable(self.btn.one, f.tickets >= cost)
+    enable(self.btn.spread, f.tickets >= F.SPREAD * cost)
+    enable(self.btn.all, n >= 1)
+    local ready = TCF:FaireReadingReady()
+    enable(self.btn.reading, ready)
+    enable(self.btn.box, f.deckBoxes > 0)
+    self.cap.one:SetText(tickets(cost))
+    self.cap.spread:SetText(tickets(F.SPREAD * cost))
+    self.cap.all:SetText(n > 0 and string.format("%d %s", n, plural(n, "card", "cards")) or "up to " .. F.DEAL_MAX .. " cards")
+    self.cap.reading:SetText(ready and "Free today" or "Back tomorrow")
+    self.cap.box:SetText(f.deckBoxes > 0 and string.format("%d waiting", f.deckBoxes) or "Epic or better")
+  end
+  return d
+end
+
+local function buildPity(v, p)
+  local U = TCF.UI
+  local Text, Tip = U.Text, U.Tip
+  local m = U.Panel(p, 536, 116, 0.9); m:SetPoint("TOPLEFT", 12, -202)
+  if m.SetBackdropBorderColor then m:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.8) end
+  local title = Text(m, "GameFontNormal", "Sayge's Promise", "LEFT"); title:SetPoint("TOPLEFT", 12, -9)
+  local sub = Text(m, "GameFontDisableSmall", "your pity, counted for your whole account", "LEFT"); sub:SetPoint("LEFT", title, "RIGHT", 8, -1)
+  local rows = {
+    { key = "l", name = "Legendary", hard = F.LEG_HARD, color = ORANGE },
+    { key = "e", name = "Epic or better", hard = F.EPIC_HARD, color = rcol(4) },
+    { key = "r", name = "Rare or better", hard = F.RARE_EVERY, color = rcol(3) },
+  }
+  m.bars = {}
+  for i, r in ipairs(rows) do
+    local y = -28 - (i - 1) * 19
+    local label = Text(m, "GameFontHighlightSmall", r.name, "LEFT"); label:SetPoint("TOPLEFT", 12, y - 2); label:SetWidth(100)
+    local bar = CreateFrame("StatusBar", nil, m); bar:SetSize(258, 12); bar:SetPoint("TOPLEFT", 120, y)
+    bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); bar:SetStatusBarColor(r.color[1], r.color[2], r.color[3])
+    local bbg = bar:CreateTexture(nil, "BACKGROUND"); bbg:SetAllPoints(); bbg:SetColorTexture(0, 0, 0, 0.7)
+    local rim = bar:CreateTexture(nil, "OVERLAY"); rim:SetTexture(ART .. "meter")
+    rim:SetSize(258 * 256 / 232, 12 * 32 / 14); rim:SetPoint("CENTER", bar, "CENTER", 0, 0)
+    local txt = Text(m, "GameFontHighlightSmall", nil, "LEFT"); txt:SetPoint("LEFT", bar, "RIGHT", 16, 0); txt:SetWidth(140)
+    bar:SetMinMaxValues(0, r.hard)
+    bar.txt, bar.def = txt, r
+    if r.key == "l" then
+      -- where the Legendary chance starts to climb
+      local tick = bar:CreateTexture(nil, "OVERLAY", nil, 1); tick:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.95)
+      tick:SetSize(2, 16); tick:SetPoint("CENTER", bar, "LEFT", 258 * (F.LEG_SOFT - 1) / F.LEG_HARD, 0)
+    end
+    local hot = CreateFrame("Frame", nil, m); hot:SetPoint("TOPLEFT", 8, y + 3); hot:SetSize(520, 18); hot:EnableMouse(true)
+    Tip(hot, function(tt)
+      local pz = TCF:FaireState().pity
+      tt:AddLine(r.name, r.color[1], r.color[2], r.color[3])
+      if r.key == "l" then
+        tt:AddLine(string.format("A Legendary is %s for draws 1 to %d since your last one. From draw %d its chance rises by %d points a draw, and draw %d is certain.",
+          pct(F.BASE[5]), F.LEG_SOFT - 1, F.LEG_SOFT, floor(F.LEG_STEP * 100 + 0.5), F.LEG_HARD), 1, 1, 1, true)
+        tt:AddLine(string.format("On average that's one Legendary in %d draws.", F.LONGRUN_LEG_EVERY), 0.7, 0.7, 0.7, true)
+      elseif r.key == "e" then
+        tt:AddLine(string.format("Epic or better is certain by the %dth draw since your last one. On average it comes once in %d draws.", F.EPIC_HARD, F.LONGRUN_EPIC_EVERY), 1, 1, 1, true)
+      else
+        tt:AddLine(string.format("Every %dth draw without a Rare or better is Rare or better for sure (Rare or Epic at the base odds' ratio).", F.RARE_EVERY), 1, 1, 1, true)
+      end
+      tt:AddLine(string.format("Draws since the last one: %d.", pz[r.key] or 0), 0.4, 1, 0.4)
+    end)
+    m.bars[i] = bar
+  end
+  m.line = Text(m, "GameFontHighlightSmall", nil, "LEFT"); m.line:SetPoint("TOPLEFT", 12, -86); m.line:SetWidth(512)
+  if m.line.SetJustifyV then m.line:SetJustifyV("TOP") end
+
+  function m:Update()
+    local f = TCF:FaireState()
+    local o = TCF:FaireOdds()
+    local pz = f.pity
+    for _, bar in ipairs(self.bars) do
+      local r = bar.def
+      local n = pz[r.key] or 0
+      bar:SetValue(n)
+      local left = r.hard - n
+      if r.key == "l" then
+        bar.txt:SetText(string.format("%d of %d, next %s", n, r.hard, pct(o.odds[5])))
+      else
+        bar.txt:SetText(string.format("%d of %d, sure in %d", n, r.hard, left))
+      end
+    end
+    self.line:SetText(o.line)
+  end
+  return m
+end
+
+local function buildFortunes(v, p)
+  local U = TCF.UI
+  local Text, Tip = U.Text, U.Tip
+  local fr = U.Panel(p, 536, 50, 0.9); fr:SetPoint("TOPLEFT", 12, -322)
+  fr.title = Text(fr, "GameFontNormalSmall", nil, "LEFT"); fr.title:SetPoint("TOPLEFT", 12, -8); fr.title:SetWidth(120)
+  if fr.title.SetJustifyV then fr.title:SetJustifyV("TOP") end
+  fr.btn = {}
+  for i, fo in ipairs(F.FORTUNES) do
+    local b = CreateFrame("Button", nil, fr); b:SetSize(28, 28); b:SetPoint("TOPLEFT", 138 + (i - 1) * 132, -11)
+    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexture(TCF.Icon(fo.icon))
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b.txt = Text(fr, "GameFontHighlightSmall", nil, "LEFT"); b.txt:SetPoint("LEFT", b, "RIGHT", 6, 0); b.txt:SetWidth(96)
+    b.kind = fo.key
+    b:SetScript("OnClick", function()
+      local class = TCF:FaireDealFor()
+      local got, why = TCF:FaireUseFortune(fo.key, class)
+      if got then
+        TCF:PlaySound("rare")
+        TCF:Print(string.format("%s started for your %s cat: %s for %s.", fo.name, TCF.CLASS_BY_KEY[class].name, fo.effect, hm(got)), true)
+      elseif why == "full" then
+        TCF:Print("That Fortune is already running 8 hours ahead. Start it again later.", true)
+      else
+        TCF:Print("Nothing banked of that Fortune for this cat yet. Common cards from Sayge's deck can hold one.", true)
+      end
+    end)
+    Tip(b, function(tt)
+      local class = TCF:FaireDealFor()
+      local cl = TCF.CLASS_BY_KEY[class]
+      tt:AddLine(fo.name, 1, 0.82, 0)
+      tt:AddLine(string.format("%s for your %s cat for %s once started. Fortunes wait in that cat's bank, up to %s of each kind, and never run out until you start one.",
+        fo.effect, cl and cl.name or "", hm(F.FORTUNE_SECONDS), hm(F.FORTUNE_BANK)), 1, 1, 1, true)
+      local left, bank = TCF:FaireFortuneLeft(fo.key, class), TCF:FaireFortuneBanked(fo.key, class)
+      if left > 0 then tt:AddLine("Running: " .. hm(left) .. " left.", 0.4, 1, 0.4) end
+      tt:AddLine(bank > 0 and ("Banked: " .. hm(bank) .. ". Click to start up to " .. hm(F.FORTUNE_SECONDS) .. ".") or "Nothing banked.", bank > 0 and 0 or 0.7, bank > 0 and 1 or 0.7, bank > 0 and 0 or 0.7)
+      tt:AddLine("Change the cat with \"Deal for\" at the top.", 0.7, 0.7, 0.7, true)
+    end)
+    fr.btn[i] = b
+  end
+  function fr:Update()
+    local class = TCF:FaireDealFor()
+    local cl = TCF.CLASS_BY_KEY[class]
+    self.title:SetText(string.format("Dark Fortunes\n|cffbbbbbbfor your %s cat|r", cl and cl.name or ""))
+    for _, b in ipairs(self.btn) do
+      local left, bank = TCF:FaireFortuneLeft(b.kind, class), TCF:FaireFortuneBanked(b.kind, class)
+      local bits = {}
+      if left > 0 then bits[#bits + 1] = "|cff40ff40on " .. hm(left) .. "|r" end
+      if bank > 0 then bits[#bits + 1] = hm(bank) .. " banked" end
+      b.txt:SetText(#bits > 0 and table.concat(bits, "\n") or "|cff888888none banked|r")
+      b.icon:SetDesaturated(left <= 0 and bank <= 0)
+    end
+  end
+  return fr
+end
+
+local function buildTable(v, p)
+  local U = TCF.UI
+  local Text, Button, Tip = U.Text, U.Button, U.Tip
+  p.banner = buildBanner(v, p)
+  p.draws = buildDraws(v, p)
+  p.pity = buildPity(v, p)
+  p.fortunes = buildFortunes(v, p)
+  p.foot = Text(p, "GameFontDisableSmall", nil, "LEFT"); p.foot:SetPoint("TOPLEFT", 14, -382); p.foot:SetWidth(400)
+  if p.foot.SetJustifyV then p.foot:SetJustifyV("TOP") end
+  p.old = Button(p, "Old pouches", 110, 22, function() TCF:ShowPouchTrade(); TCF:PlaySound("click") end)
+  p.old:SetPoint("TOPRIGHT", -12, -382)
+  Tip(p.old, function(tt)
+    local total = TCF:FaireOldPouches()
+    tt:AddLine("Old Cat Treat Pouches", 1, 0.82, 0)
+    tt:AddLine(string.format("Your cats still hold %s from before the Faire. Silas Darkmoon trades them for Prize Tickets or bundles them into Adventurer's Strongboxes, or you keep them and open them as before.", C(total)), 1, 1, 1, true)
+  end)
+  function p:Update()
+    self.banner:Update(); self.draws:Update(); self.pity:Update(); self.fortunes:Update()
+    local jar, cap = TCF:FaireJar()
+    self.foot:SetText(string.format("Ticket Jar: %d of %d today. Bounties, Silas's Purse, the coffer, the punch card and your cats' fighting, expeditions and fishing all pay Prize Tickets.", jar, cap))
+    local old = TCF:FaireOldPouches()
+    self.old:SetShown(old > 0)
+    if old > 0 then self.old:SetText(string.format("Old pouches (%s)", C(old))) end
+    -- the Table has shown this fortnight's banner: the header button stops glowing for it
+    local f = TCF:FaireState()
+    local fn = TCF:FaireFortnight()
+    if f.bannerSeen ~= fn then f.bannerSeen = fn; TCF:MarkDirty() end
+  end
+  return p
+end
+
+---------------------------------------------------------------- Odds
+local function buildOdds(v, p)
+  local U = TCF.UI
+  local Text, Tip = U.Text, U.Tip
+  local title = Text(p, "GameFontNormal", "The odds of your next draw", "LEFT"); title:SetPoint("TOPLEFT", 14, -6)
+  local note = Text(p, "GameFontDisableSmall", "the same numbers the deck rolls", "LEFT"); note:SetPoint("LEFT", title, "RIGHT", 8, -1)
+  local COLS = { { "Rarity", 14, 92 }, { "Next draw", 108, 64 }, { "Base", 174, 52 }, { "Over many draws", 228, 96 }, { "What it holds", 326, 222 } }
+  for _, c in ipairs(COLS) do
+    local h = Text(p, "GameFontNormalSmall", c[1], "LEFT"); h:SetPoint("TOPLEFT", c[2], -28); h:SetWidth(c[3])
+  end
+  local div = p:CreateTexture(nil, "ARTWORK"); div:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.4)
+  div:SetSize(532, 1); div:SetPoint("TOPLEFT", 14, -42)
+  p.rows = {}
+  for i = 1, 5 do
+    local r = 6 - i   -- Legendary first
+    local y = -48 - (i - 1) * 54
+    local row = CreateFrame("Frame", nil, p); row:SetPoint("TOPLEFT", 10, y); row:SetSize(540, 52); row:EnableMouse(true)
+    local band = row:CreateTexture(nil, "BACKGROUND"); band:SetAllPoints()
+    local col = rcol(r)
+    band:SetColorTexture(col[1], col[2], col[3], i % 2 == 0 and 0.05 or 0.10)
+    row.name = Text(row, "GameFontNormal", TCF.RARITY[r].name, "LEFT"); row.name:SetPoint("TOPLEFT", 4, -6); row.name:SetWidth(92)
+    row.name:SetTextColor(col[1], col[2], col[3])
+    row.now = Text(row, "GameFontHighlight", nil, "LEFT"); row.now:SetPoint("TOPLEFT", 98, -6); row.now:SetWidth(64)
+    row.base = Text(row, "GameFontHighlightSmall", pct(F.BASE[r]), "LEFT"); row.base:SetPoint("TOPLEFT", 164, -8); row.base:SetWidth(52)
+    row.long = Text(row, "GameFontHighlightSmall", string.format("%.1f%%", F.LONGRUN[r]), "LEFT"); row.long:SetPoint("TOPLEFT", 218, -8); row.long:SetWidth(96)
+    if r == 5 then row.long:SetText(string.format("%.2f%%\n1 in %d draws", F.LONGRUN[5], F.LONGRUN_LEG_EVERY)) end
+    row.holds = Text(row, "GameFontHighlightSmall", holdsText(r), "LEFT"); row.holds:SetPoint("TOPLEFT", 316, -4); row.holds:SetWidth(222)
+    if row.holds.SetJustifyV then row.holds:SetJustifyV("TOP") end
+    row.r = r
+    Tip(row, function(tt)
+      local o = TCF:FaireOdds()
+      tt:AddLine(TCF.RARITY[r].name, col[1], col[2], col[3])
+      tt:AddLine(string.format("Next draw: %s. Base: %s. Over many draws, with Sayge's Promise: %.2f%%.", pct(o.odds[r]), pct(F.BASE[r]), F.LONGRUN[r]), 1, 1, 1, true)
+      tt:AddLine(holdsText(r), 0.88, 0.66, 1, true)
+    end)
+    p.rows[i] = row
+  end
+  p.line = Text(p, "GameFontHighlightSmall", nil, "LEFT"); p.line:SetPoint("TOPLEFT", 14, -322); p.line:SetWidth(532)
+  p.long = Text(p, "GameFontDisableSmall", nil, "LEFT"); p.long:SetPoint("TOPLEFT", 14, -352); p.long:SetWidth(532)
+  p.rules = Text(p, "GameFontDisableSmall", nil, "LEFT"); p.rules:SetPoint("TOPLEFT", 14, -388); p.rules:SetWidth(532)
+  for _, fs in ipairs({ p.line, p.long, p.rules }) do if fs.SetJustifyV then fs:SetJustifyV("TOP") end end
+
+  function p:Update()
+    local o = TCF:FaireOdds()
+    local box = TCF:FaireOdds("box")
+    for _, row in ipairs(self.rows) do
+      local ch = o.odds[row.r] or 0
+      row.now:SetText(pct(ch))
+      local col = ch > F.BASE[row.r] + 1e-9 and { 0.4, 1, 0.4 } or { 1, 1, 1 }
+      row.now:SetTextColor(col[1], col[2], col[3])
+    end
+    self.line:SetText(o.line)
+    self.long:SetText(o.longrun)
+    self.rules:SetText(string.format("A Spread of Five is exactly five single draws, with no hidden bonus. A Deck Box is always Epic or better: now Legendary %s, Epic %s. Each card in your Album shows its own chance in its tooltip.",
+      pct(box.odds[5]), pct(box.odds[4])))
+  end
+  return p
+end
+
+---------------------------------------------------------------- Album and Professor Paleo
+local function buildAlbum(v, p)
+  local U = TCF.UI
+  local Text, Button, Tip = U.Text, U.Button, U.Tip
+  p.head = Text(p, "GameFontNormal", nil, "LEFT"); p.head:SetPoint("TOPLEFT", 14, -6); p.head:SetWidth(530)
+  p.decks = {}
+  for di, d in ipairs(F.DECKS) do
+    local row = U.Panel(p, 536, 80, 0.85); row:SetPoint("TOPLEFT", 12, -26 - (di - 1) * 84)
+    if row.SetBackdropBorderColor then row:SetBackdropBorderColor(d.color[1], d.color[2], d.color[3], 0.8) end
+    local tint = row:CreateTexture(nil, "BACKGROUND", nil, 1); tint:SetColorTexture(d.color[1], d.color[2], d.color[3], 0.06)
+    tint:SetPoint("TOPLEFT", 4, -4); tint:SetPoint("BOTTOMRIGHT", -4, 4)
+    local em = row:CreateTexture(nil, "ARTWORK"); em:SetSize(30, 30); em:SetPoint("TOPLEFT", 10, -10); em:SetTexture(TCF.Icon(d.emblem))
+    row.name = Text(row, "GameFontNormal", d.name, "LEFT"); row.name:SetPoint("TOPLEFT", 46, -10); row.name:SetTextColor(d.color[1], d.color[2], d.color[3])
+    row.count = Text(row, "GameFontHighlightSmall", nil, "LEFT"); row.count:SetPoint("TOPLEFT", 46, -28); row.count:SetWidth(96)
+    if row.count.SetJustifyV then row.count:SetJustifyV("TOP") end
+    row.cards = {}
+    for ci, card in ipairs(d.cards) do
+      local mc = MiniCard(row, v, 34)
+      mc:SetPoint("TOPLEFT", 148 + (ci - 1) * 38, -14)
+      mc.card = card
+      Tip(mc, function(tt, s) cardTip(tt, s) end)
+      row.cards[ci] = mc
+    end
+    row.btn = Button(row, "Turn in", 76, 22, function()
+      if TCF:FaireCanTurnIn(d.key) then TCF:FaireTurnIn(d.key)
+      elseif TCF:FaireCanRedeal(d.key) then TCF:FaireRedeal(d.key) end
+    end)
+    row.btn:SetPoint("TOPRIGHT", -10, -14)
+    row.status = Text(row, "GameFontDisableSmall", nil, "CENTER"); row.status:SetPoint("TOP", row.btn, "BOTTOM", 0, -4); row.status:SetWidth(84)
+    Tip(row.btn, function(tt)
+      tt:AddLine("Professor Thaddeus Paleo", 1, 0.82, 0)
+      tt:AddLine(string.format("Turn in a full %s deck once for a Heroic Cache, %s TapCoins, the title \"%s\" and %s for every cat (%s). Your cards stay in the Album.",
+        d.name, C(F.TURNIN_COINS), d.title, d.card, d.look), 1, 1, 1, true)
+      tt:AddLine(string.format("After that, a re-deal takes one Spare of each of its %d cards for a Heroic Cache, %d TapCoins and %d Faire Tokens, as often as you like.",
+        #d.cards, F.REDEAL_COINS, F.REDEAL_TOKENS), 0.88, 0.66, 1, true)
+      tt:AddLine(string.format("A full Gilded deck gives the %s's Tarot Halo and the title \"%s%s\". All four decks turned in: \"%s\". None of these add combat power.",
+        d.name, F.GILDED_PREFIX, d.title, F.ALL_DECKS_TITLE), 0.7, 0.7, 0.7, true)
+      tt:AddLine("The Heroic Cache goes to the cat chosen in \"Deal for\".", 0.7, 0.7, 0.7, true)
+    end)
+    row.deck = d
+    p.decks[di] = row
+  end
+  -- the Faire prizes: the featured Legendaries in the game and the 8 Darkmoon Carnival pieces
+  local pl = Text(p, "GameFontNormalSmall", "Faire prizes", "LEFT"); pl:SetPoint("TOPLEFT", 14, -366)
+  p.prizeText = Text(p, "GameFontDisableSmall", nil, "LEFT"); p.prizeText:SetPoint("LEFT", pl, "RIGHT", 8, 0); p.prizeText:SetWidth(440)
+  p.prizes = {}
+  local list = {}
+  for _, pz in ipairs(F.FEATURED) do if not pz.later then list[#list + 1] = pz end end
+  for _, pz in ipairs(F.CARNIVAL) do list[#list + 1] = pz end
+  for i, pz in ipairs(list) do
+    local b = CreateFrame("Button", nil, p); b:SetSize(28, 28); b:SetPoint("TOPLEFT", 14 + (i - 1) * 32 + (pz.rarity == 4 and 10 or 0), -384)
+    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexture(TCF.Icon(pz.icon)); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b.ring = b:CreateTexture(nil, "BACKGROUND"); b.ring:SetPoint("TOPLEFT", -2, 2); b.ring:SetPoint("BOTTOMRIGHT", 2, -2)
+    local col = rcol(pz.rarity); b.ring:SetColorTexture(col[1], col[2], col[3], 0.8)
+    b.prize = pz
+    Tip(b, function(tt)
+      local bn = TCF:FaireBanner()
+      local now = bn.legendary.id == pz.id or bn.epics[1].id == pz.id or bn.epics[2].id == pz.id
+      local price = TCF:FairePrice("prize", pz.id)
+      prizeTip(tt, pz, now and "now" or (price and "past" or "later"))
+      if now then tt:AddLine("Featured now.", 1, 0.6, 0.2) end
+    end)
+    p.prizes[i] = b
+  end
+
+  function p:Update()
+    local f = TCF:FaireState()
+    local have, gilded, spares = 0, 0, 0
+    for _, c in ipairs(F.CARDS) do
+      local n = f.album[c.id] or 0
+      if n >= 1 then have = have + 1 end
+      if n >= 2 then gilded = gilded + 1 end
+      spares = spares + (f.spares[c.id] or 0)
+    end
+    self.head:SetText(string.format("Album: %d of %d cards, %d Gilded, %d %s", have, #F.CARDS, gilded, spares, plural(spares, "Spare", "Spares")))
+    for _, row in ipairs(self.decks) do
+      local d = row.deck
+      for _, mc in ipairs(row.cards) do mc:Set(mc.card, f.album[mc.card.id] or 0, f.spares[mc.card.id] or 0) end
+      local n, g = TCF:FaireDeckCount(d.key), TCF:FaireDeckCount(d.key, true)
+      row.count:SetText(string.format("%d of %d cards\n|cffffcc40Gilded %d of %d|r", n, #d.cards, g, #d.cards))
+      local can, redeal = TCF:FaireCanTurnIn(d.key), TCF:FaireCanRedeal(d.key)
+      if f.decks[d.key] then
+        row.btn:SetText("Re-deal"); enable(row.btn, redeal)
+        row.status:SetText(redeal and "Spares ready" or (f.gilded[d.key] and "Gilded deck" or "Turned in"))
+      else
+        row.btn:SetText("Turn in"); enable(row.btn, can)
+        row.status:SetText(can and "Paleo is waiting" or string.format("%d to go", #d.cards - n))
+      end
+    end
+    local owned, carn = 0, 0
+    for _, b in ipairs(self.prizes) do
+      local got = f.prizes[b.prize.id] and true or false
+      b.icon:SetDesaturated(not got); b.icon:SetAlpha(got and 1 or 0.45)
+      if got then owned = owned + 1; if b.prize.rarity == 4 then carn = carn + 1 end end
+    end
+    self.prizeText:SetText(string.format("%d of %d. Darkmoon Carnival set %d of %d (title \"%s\").", owned, #self.prizes, carn, #F.CARNIVAL, F.CARNIVAL_TITLE))
+  end
+  return p
+end
+
+---------------------------------------------------------------- Lhara's Curios
+local function buildCurios(v, p)
+  local U = TCF.UI
+  local Text, Button, Tip = U.Text, U.Button, U.Tip
+  p.head = Text(p, "GameFontNormal", nil, "LEFT"); p.head:SetPoint("TOPLEFT", 14, -6); p.head:SetWidth(530)
+  p.note = Text(p, "GameFontDisableSmall", "Every draw gives a Faire Token, and Lhara pays more for Spares. Lhara never sells tickets.", "LEFT")
+  p.note:SetPoint("TOPLEFT", 14, -24); p.note:SetWidth(530)
+
+  -- Spares
+  local sp = U.Panel(p, 536, 46, 0.85); sp:SetPoint("TOPLEFT", 12, -42)
+  p.spText = Text(sp, "GameFontHighlightSmall", nil, "LEFT"); p.spText:SetPoint("LEFT", 12, 0); p.spText:SetWidth(300)
+  p.sellAll = Button(sp, "Trade all", 90, 22, function()
+    local t, n = TCF:FaireSpareValue(0)
+    if n < 1 then return end
+    confirm(string.format("Trade all %d %s to Lhara for %d Faire Tokens?", n, plural(n, "Spare", "Spares"), t), function() TCF:FaireSellSpares(nil, nil, 0) end)
+  end)
+  p.sellKeep = Button(sp, "Keep one each", 110, 22, function()
+    local t, n = TCF:FaireSpareValue(1)
+    if n < 1 then return end
+    confirm(string.format("Trade %d %s to Lhara for %d Faire Tokens, keeping one of each card for re-deals?", n, plural(n, "Spare", "Spares"), t), function() TCF:FaireSellSpares(nil, nil, 1) end)
+  end)
+  p.sellAll:SetPoint("RIGHT", -10, 0); p.sellKeep:SetPoint("RIGHT", p.sellAll, "LEFT", -6, 0)
+  local spareRates = string.format("Lhara pays %d Faire Tokens for an Uncommon Spare, %d for a Rare, %d for an Eight and %d for an Ace.",
+    F.SPARE_TOKENS[2], F.SPARE_TOKENS[3], F.SPARE_TOKENS[4], F.SPARE_TOKENS[5])
+  Tip(p.sellAll, function(tt)
+    tt:AddLine("Trade all Spares", 1, 0.82, 0); tt:AddLine(spareRates, 1, 1, 1, true)
+    tt:AddLine("Your Album and Gilded copies are never traded, only Spares.", 0.7, 0.7, 0.7, true)
+  end)
+  Tip(p.sellKeep, function(tt)
+    tt:AddLine("Trade Spares, keep one of each", 1, 0.82, 0); tt:AddLine(spareRates, 1, 1, 1, true)
+    tt:AddLine("Keeps one Spare of every card, so you can still re-deal a turned-in deck at Professor Paleo.", 0.88, 0.66, 1, true)
+  end)
+
+  -- cards you're missing
+  local mt = Text(p, "GameFontNormalSmall", "Cards you're missing", "LEFT"); mt:SetPoint("TOPLEFT", 14, -96)
+  p.page = 1
+  p.pageText = Text(p, "GameFontDisableSmall", nil, "RIGHT"); p.pageText:SetPoint("TOPRIGHT", -70, -97)
+  p.prev = Button(p, "<", 24, 18, function() p.page = max(1, p.page - 1); p:Update() end); p.prev:SetPoint("TOPRIGHT", -40, -94)
+  p.nextB = Button(p, ">", 24, 18, function() p.page = p.page + 1; p:Update() end); p.nextB:SetPoint("TOPRIGHT", -12, -94)
+  p.missing = {}
+  for i = 1, MISSING_PER_PAGE do
+    local col, row = (i - 1) % 8, floor((i - 1) / 8)
+    local mc = MiniCard(p, v, 34)
+    mc:SetPoint("TOPLEFT", 26 + col * 66, -116 - row * 76)
+    mc.price = Text(p, "GameFontHighlightSmall", nil, "CENTER"); mc.price:SetPoint("TOP", mc, "BOTTOM", 0, -2); mc.price:SetWidth(64)
+    mc:SetScript("OnClick", function(s)
+      local c = s.card
+      local price = c and TCF:FairePrice("card", c.id)
+      if not price then return end
+      if TCF:FaireTokens() < price then
+        TCF:Print(string.format("%s costs %d Faire Tokens. You have %s.", c.name, price, C(TCF:FaireTokens())), true)
+        return
+      end
+      confirm(string.format("Buy the %s for %d Faire Tokens?", c.name, price), function()
+        if TCF:FairePrice("card", c.id) == price then TCF:FaireBuy("card", c.id) end
+      end)
+    end)
+    Tip(mc, function(tt, s) cardTip(tt, s, "Click to buy it from Lhara.") end)
+    p.missing[i] = mc
+  end
+  p.noneMissing = Text(p, "GameFontDisableSmall", "You have every card. Spares and re-deals are on the Album page.", "LEFT")
+  p.noneMissing:SetPoint("TOPLEFT", 26, -122)
+
+  -- featured prizes you missed
+  local pt = Text(p, "GameFontNormalSmall", "Featured prizes you missed", "LEFT"); pt:SetPoint("TOPLEFT", 14, -268)
+  p.past = {}
+  for i = 1, 12 do
+    local b = CreateFrame("Button", nil, p); b:SetSize(30, 30); b:SetPoint("TOPLEFT", 20 + (i - 1) * 44, -286)
+    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b.ring = b:CreateTexture(nil, "BACKGROUND"); b.ring:SetPoint("TOPLEFT", -2, 2); b.ring:SetPoint("BOTTOMRIGHT", 2, -2)
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b.price = Text(p, "GameFontHighlightSmall", nil, "CENTER"); b.price:SetPoint("TOP", b, "BOTTOM", 0, -2); b.price:SetWidth(44)
+    b:SetScript("OnClick", function(s)
+      local pz = s.prize
+      local price = pz and TCF:FairePrice("prize", pz.id)
+      if not price then return end
+      if TCF:FaireTokens() < price then
+        TCF:Print(string.format("%s costs %d Faire Tokens. You have %s.", pz.name, price, C(TCF:FaireTokens())), true)
+        return
+      end
+      confirm(string.format("Buy %s for %d Faire Tokens?", pz.name, price), function()
+        if TCF:FairePrice("prize", pz.id) == price then TCF:FaireBuy("prize", pz.id) end
+      end)
+    end)
+    Tip(b, function(tt, s) if s.prize then prizeTip(tt, s.prize, "past"); tt:AddLine("Click to buy it from Lhara.", 0, 1, 0) end end)
+    p.past[i] = b
+  end
+  p.nonePast = Text(p, "GameFontDisableSmall", "Nothing here yet. A featured prize you miss comes here once its fortnight has passed, so nothing is gone for good.", "LEFT")
+  p.nonePast:SetPoint("TOPLEFT", 20, -290); p.nonePast:SetWidth(520)
+
+  -- card backs
+  local bt = Text(p, "GameFontNormalSmall", "Card backs", "LEFT"); bt:SetPoint("TOPLEFT", 14, -340)
+  p.backs = {}
+  for i, bk in ipairs(F.BACKS) do
+    local b = CreateFrame("Button", nil, p); b:SetSize(28, 42); b:SetPoint("TOPLEFT", 22 + (i - 1) * 106, -358)
+    b.sel = b:CreateTexture(nil, "BACKGROUND"); b.sel:SetTexture(ART .. "card_glow"); b.sel:SetTexCoord(0, 1, 0, V); b.sel:SetBlendMode("ADD")
+    b.sel:SetSize(48, 60); b.sel:SetPoint("CENTER"); b.sel:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+    b.pat = tex(b, "ARTWORK", 0, "card_back"); b.pat:SetAllPoints(); b.pat:SetTexCoord(0, 1, 0, V)
+    b.pat:SetVertexColor(bk.color[1], bk.color[2], bk.color[3])
+    b.trim = tex(b, "ARTWORK", 1, "card_trim"); b.trim:SetAllPoints(); b.trim:SetTexCoord(0, 1, 0, V)
+    b.label = Text(p, "GameFontHighlightSmall", nil, "LEFT"); b.label:SetPoint("LEFT", b, "RIGHT", 6, 4); b.label:SetWidth(70)
+    if b.label.SetJustifyV then b.label:SetJustifyV("TOP") end
+    b.back = bk
+    b:SetScript("OnClick", function()
+      local f = TCF:FaireState()
+      if f.backs[bk.key] then
+        if TCF:SetFaireBack(bk.key) then TCF:PlaySound("click"); TCF:MarkDirty(); p:Update() end
+        return
+      end
+      local price = TCF:FairePrice("back", bk.key)
+      if not price then return end
+      if f.tokens < price then
+        TCF:Print(string.format("The %s card back costs %d Faire Tokens. You have %s.", bk.name, price, C(f.tokens)), true)
+        return
+      end
+      confirm(string.format("Buy the %s card back for %d Faire Tokens?", bk.name, price), function() TCF:FaireBuy("back", bk.key) end)
+    end)
+    Tip(b, function(tt)
+      local f = TCF:FaireState()
+      tt:AddLine(bk.name .. " card back", 1, 0.82, 0)
+      tt:AddLine("The back of every card Sayge deals you. Only the look changes.", 1, 1, 1, true)
+      if f.back == bk.key then tt:AddLine("In use.", 0.4, 1, 0.4)
+      elseif f.backs[bk.key] then tt:AddLine("Click to use it.", 0, 1, 0)
+      else tt:AddLine(string.format("Lhara sells it for %d Faire Tokens. Click to buy it.", F.BACK_PRICE), 0.88, 0.66, 1, true) end
+    end)
+    p.backs[i] = b
+  end
+
+  function p:Update()
+    local f = TCF:FaireState()
+    self.head:SetText(string.format("Lhara's Curios   %s |cffffffff%s|r Faire Tokens", icon(TOKEN), C(f.tokens)))
+    local t1, n1 = TCF:FaireSpareValue(0)
+    local t2, n2 = TCF:FaireSpareValue(1)
+    self.spText:SetText(n1 > 0 and string.format("Spares: %d, worth %d Faire Tokens.\nKeeping one of each: %d for %d tokens.", n1, t1, n2, t2)
+      or "No Spares yet. Your third copy of a card and on are Spares.")
+    enable(self.sellAll, n1 > 0); enable(self.sellKeep, n2 > 0)
+    -- missing cards, paged
+    local miss = {}
+    for _, c in ipairs(F.CARDS) do if (f.album[c.id] or 0) == 0 then miss[#miss + 1] = c end end
+    local pages = max(1, math.ceil(#miss / MISSING_PER_PAGE))
+    self.page = min(max(1, self.page), pages)
+    for i, mc in ipairs(self.missing) do
+      local c = miss[(self.page - 1) * MISSING_PER_PAGE + i]
+      if c then
+        mc:Set(c, 0, 0)
+        local price = F.CARD_PRICE[c.rarity]
+        mc.price:SetText((f.tokens >= price and "|cffffffff" or "|cffff6060") .. price .. "|r")
+        mc.price:Show()
+      else
+        mc:Hide(); mc.card = nil; mc.price:Hide()
+      end
+    end
+    self.noneMissing:SetShown(#miss == 0)
+    self.pageText:SetText(#miss > 0 and string.format("%d missing, page %d of %d", #miss, self.page, pages) or "")
+    self.prev:SetShown(pages > 1); self.nextB:SetShown(pages > 1)
+    enable(self.prev, self.page > 1); enable(self.nextB, self.page < pages)
+    -- past featured prizes you don't have
+    local legs, epics = TCF:FairePastPrizes()
+    local list = {}
+    for _, pz in ipairs(legs) do if not f.prizes[pz.id] then list[#list + 1] = pz end end
+    for _, pz in ipairs(epics) do if not f.prizes[pz.id] then list[#list + 1] = pz end end
+    for i, b in ipairs(self.past) do
+      local pz = list[i]
+      b.prize = pz
+      if pz then
+        b:Show(); b.price:Show()
+        b.icon:SetTexture(TCF.Icon(pz.icon))
+        local col = rcol(pz.rarity); b.ring:SetColorTexture(col[1], col[2], col[3], 0.8)
+        local price = TCF:FairePrice("prize", pz.id) or 0
+        b.price:SetText((f.tokens >= price and "|cffffffff" or "|cffff6060") .. price .. "|r")
+      else
+        b:Hide(); b.price:Hide()
+      end
+    end
+    self.nonePast:SetShown(#list == 0)
+    for _, b in ipairs(self.backs) do
+      local owned, used = f.backs[b.back.key] and true or false, f.back == b.back.key
+      b.sel:SetShown(used)
+      b.label:SetText(b.back.name .. "\n" .. (used and "|cff40ff40in use|r" or owned and "|cffbbbbbbowned|r" or
+        ((f.tokens >= F.BACK_PRICE and "|cffffffff" or "|cffff6060") .. F.BACK_PRICE .. " tokens|r")))
+      b.pat:SetDesaturated(not owned)
+    end
+  end
+  return p
+end
+
+---------------------------------------------------------------- History
+local function buildHistory(v, p)
+  local U = TCF.UI
+  local Text, Button = U.Text, U.Button
+  p.head = Text(p, "GameFontNormalSmall", nil, "LEFT"); p.head:SetPoint("TOPLEFT", 14, -6); p.head:SetWidth(530)
+  p.rows = {}
+  for i = 1, HISTORY_ROWS do
+    local r = CreateFrame("Frame", nil, p); r:SetSize(536, 25); r:SetPoint("TOPLEFT", 12, -26 - (i - 1) * 26)
+    r.band = r:CreateTexture(nil, "BACKGROUND"); r.band:SetAllPoints()
+    r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(20, 20); r.icon:SetPoint("LEFT", 4, 0); r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    r.text = Text(r, "GameFontHighlightSmall", nil, "LEFT"); r.text:SetPoint("LEFT", 30, 0); r.text:SetWidth(360)
+    if r.text.SetWordWrap then r.text:SetWordWrap(false) end
+    r.info = Text(r, "GameFontDisableSmall", nil, "RIGHT"); r.info:SetPoint("RIGHT", -6, 0); r.info:SetWidth(140)
+    p.rows[i] = r
+  end
+  p.empty = Text(p, "GameFontDisableSmall", "Nothing drawn yet. Your last 100 cards show here, newest first.", "LEFT")
+  p.empty:SetPoint("TOPLEFT", 16, -34)
+  p.page = 1
+  p.pageText = Text(p, "GameFontHighlightSmall", nil, "CENTER"); p.pageText:SetPoint("BOTTOM", 0, 10)
+  p.prev = Button(p, "<", 28, 20, function() p.page = max(1, p.page - 1); p:Update() end); p.prev:SetPoint("RIGHT", p.pageText, "LEFT", -10, 0)
+  p.nextB = Button(p, ">", 28, 20, function() p.page = p.page + 1; p:Update() end); p.nextB:SetPoint("LEFT", p.pageText, "RIGHT", 10, 0)
+  p:EnableMouseWheel(true)
+  p:SetScript("OnMouseWheel", function(_, d) p.page = max(1, p.page - d); p:Update() end)
+
+  function p:Update()
+    local f = TCF:FaireState()
+    local st = f.stats
+    self.head:SetText(string.format("%s draws, %d %s (%d featured). Tickets earned %s, spent %s.",
+      C(st.draws), st.legendaries, plural(st.legendaries, "Legendary", "Legendaries"), st.featured, C(st.earned), C(st.spent)))
+    local h = f.history
+    local pages = max(1, math.ceil(#h / HISTORY_ROWS))
+    self.page = min(max(1, self.page), pages)
+    for i, r in ipairs(self.rows) do
+      local res = h[#h - ((self.page - 1) * HISTORY_ROWS + i) + 1]
+      if res then
+        r:Show()
+        local col = rcol(tonumber(res.r) or 1)
+        r.band:SetColorTexture(col[1], col[2], col[3], i % 2 == 0 and 0.05 or 0.10)
+        local ok, it = pcall(TCF.FaireResultText, TCF, res)
+        r.text:SetText(ok and it or "?")
+        local ic = "INV_Misc_QuestionMark"
+        if res.k == "card" and F.CARD_BY_ID[res.id] then ic = F.CARD_BY_ID[res.id].icon
+        elseif res.k == "prize" and F.PRIZE_BY_ID[res.id] then ic = F.PRIZE_BY_ID[res.id].icon
+        elseif res.k == "gear" and TCF.GEAR and TCF.GEAR[res.id] then ic = TCF.GEAR[res.id].icon
+        elseif res.k == "fortune" and F.FORTUNE_BY_KEY[res.id] then ic = F.FORTUNE_BY_KEY[res.id].icon
+        elseif res.k == "chest" then ic = (TCF.CHEST_BY_KEY[F.PRIZE_CHEST] or {}).icon or ic
+        elseif res.k == "coins" then ic = "INV_Misc_Coin_01"
+        elseif res.k == "gold" then ic = "INV_Misc_Coin_02"
+        elseif res.k == "tickets" then ic = TICKET end
+        r.icon:SetTexture(TCF.Icon(ic))
+        local cl = res.cls and TCF.CLASS_BY_KEY[res.cls]
+        local who = cl and string.format("|cff%02x%02x%02x%s|r", floor(cl.color[1] * 255), floor(cl.color[2] * 255), floor(cl.color[3] * 255), cl.name) or ""
+        local src = SOURCE[res.src]
+        r.info:SetText((src and (src .. ", ") or "") .. who .. (who ~= "" and ", " or "") .. ago(res.t))
+      else
+        r:Hide()
+      end
+    end
+    self.empty:SetShown(#h == 0)
+    self.pageText:SetText(string.format("Page %d of %d", self.page, pages))
+    enable(self.prev, self.page > 1); enable(self.nextB, self.page < pages)
+  end
+  return p
+end
+
+-- the Gilded foil on a list of small cards (no garbage: numbers and existing textures only)
+local function shimmer(minis, t)
+  for i = 1, #minis do
+    local c = minis[i]
+    if c.gilded and c:IsShown() then
+      local k = ((t + c.phase) % SHINE) / 0.7
+      if k < 1 then
+        c.shine:Show()
+        local u = 0.67 * k
+        c.shine:SetTexCoord(u, u + 0.33, 0, 1)
+      else
+        c.shine:Hide()
+      end
+    end
+  end
+end
+
+---------------------------------------------------------------- the view
+local BUILD = { table = buildTable, odds = buildOdds, album = buildAlbum, curios = buildCurios, history = buildHistory }
+
+function TCF.UI.FaireView(qp, win)
+  local v = CreateFrame("Frame", nil, qp)
+  v:SetAllPoints()
+  level(v, qp, 40)
+  v:EnableMouse(true)
+  v.minis, v.pages, v.t = {}, {}, 0
+  buildTop(v, win)
+  for _, key in ipairs(VIEWS) do
+    local p = CreateFrame("Frame", nil, v)
+    p:SetPoint("TOPLEFT", 0, -TOP); p:SetPoint("BOTTOMRIGHT", 0, 0)
+    BUILD[key](v, p)
+    p:Hide()
+    v.pages[key] = p
+  end
+  v.view = savedView()
+
+  function v:SetView(key)
+    if not self.pages[key] then key = "table" end
+    self.view = key
+    if TCF.db and TCF.db.ui then TCF.db.ui.faireView = key ~= "table" and key or nil end
+    for k, p in pairs(self.pages) do p:SetShown(k == key) end
+    self:Update()
+  end
+
+  function v:Update()
+    if not self:IsShown() then return end
+    self:UpdateTop()
+    local p = self.pages[self.view]
+    if p and p.Update then p:Update() end
+    if win.faireButton then win.faireButton:Update() end
+  end
+
+  -- what moves: the featured Legendary's glow and the Gilded cards' foil (only while the view is shown)
+  v:SetScript("OnUpdate", function(self, e)
+    local t = self.t + e
+    self.t = t
+    local tp = self.pages.table
+    if self.view == "table" and tp.banner then tp.banner.legGlow:SetAlpha(0.45 + 0.3 * sin(t * 2.4)) end
+    shimmer(self.minis, t)
+  end)
+  v:Hide()
+  return v
+end
+
+---------------------------------------------------------------- the header button and the Quests page's button
+-- The ticket in the window's header: your Prize Tickets, a glow once 50 are ready (a Spread of Five) or
+-- when a new banner arrives that the Table hasn't shown. No sounds and no popups.
+local function needsGlow()
+  local f = TCF:FaireState()
+  return f.tickets >= F.SPREAD * F.TICKETS_PER_DRAW or TCF:FaireBannerNew()
+end
+TCF.FaireHeaderGlow = needsGlow
+
+local function glowButton(b)
+  b.glow = b:CreateTexture(nil, "BACKGROUND", nil, 2); b.glow:SetTexture(GLOW); b.glow:SetBlendMode("ADD")
+  b.glow:SetPoint("CENTER"); b.glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3]); b.glow:Hide()
+  b.gt = 0
+  b:SetScript("OnUpdate", function(s, e)
+    if not s.glowing then return end
+    s.gt = s.gt + e
+    s.glow:SetAlpha(0.35 + 0.35 * sin(s.gt * 3.2))
+  end)
+end
+
+local function headerTip(tt)
+  local f = TCF:FaireState()
+  local draws = floor(f.tickets / F.TICKETS_PER_DRAW)
+  tt:AddLine("Darkmoon Faire", 1, 0.82, 0)
+  tt:AddLine(string.format("%s: %d %s from Sayge's Darkmoon Deck.", tickets(f.tickets), draws, plural(draws, "draw", "draws")), 1, 1, 1, true)
+  TCF:FaireJarTip(tt)
+  if TCF:FaireBannerNew() then
+    local bn = TCF:FaireBanner()
+    tt:AddLine(string.format("New banner: %s is the featured Legendary.", bn.legendary.name), 1, 0.6, 0.2, true)
+  end
+  if TCF:FaireReadingReady() then tt:AddLine("Sayge's free Reading is ready today.", 0.4, 1, 0.4) end
+  if f.deckBoxes > 0 then tt:AddLine(string.format("Deck Boxes waiting: %d.", f.deckBoxes), 0.4, 1, 0.4) end
+  tt:AddLine("Click to open the Faire: Sayge's deck, the odds, your Album and Lhara's Curios.", 0, 1, 0, true)
+end
+
+function TCF.UI.FaireHeaderButton(win)
+  local b = CreateFrame("Button", nil, win)
+  b:SetSize(30, 30)
+  glowButton(b); b.glow:SetSize(64, 64)
+  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexture(TCF.Icon(TICKET))
+  b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  b.count = TCF.UI.Text(b, "NumberFontNormal", nil, "RIGHT"); b.count:SetPoint("BOTTOMRIGHT", 2, -2)
+  b:SetScript("OnClick", function() TCF:ShowFaire(); TCF:PlaySound("click") end)
+  TCF.UI.Tip(b, headerTip)
+  function b:Update()
+    local f = TCF:FaireState()
+    local n = f.tickets
+    self.count:SetText(n > 0 and (n < 10000 and C(n) or TCF.FormatBig(n)) or "")
+    self.icon:SetDesaturated(n < F.TICKETS_PER_DRAW and not TCF:FaireReadingReady())
+    local g = needsGlow()
+    self.glowing = g
+    self.glow:SetShown(g)
+    if win.faireQuestBtn then win.faireQuestBtn:Update(g) end
+  end
+  return b
+end
+
+local function questButton(qp, win)
+  local U = TCF.UI
+  local b = U.Button(qp, "Darkmoon Faire", 140, 24, function() TCF:ShowFaire(); TCF:PlaySound("click") end)
+  b:SetPoint("TOPRIGHT", -12, -10)
+  glowButton(b); b.glow:SetSize(180, 48)
+  local ic = b:CreateTexture(nil, "OVERLAY"); ic:SetSize(18, 18); ic:SetPoint("LEFT", 6, 0); ic:SetTexture(TCF.Icon(TICKET))
+  U.Tip(b, headerTip)
+  function b:Update(g) self.glowing = g; self.glow:SetShown(g) end
+  return b
+end
+
+---------------------------------------------------------------- opening and closing
+local function questsTab(win)
+  for i, n in ipairs(win.tabNames or {}) do if n == "Quests" then return i end end
+end
+
+-- the Faire view over the Quests page (view: a sub view to show)
+function TCF:ShowFaire(view)
+  if not self.window then self:CreateWindow() end
+  local win = self.window
+  if not win:IsShown() then win:Show() end
+  local qt = questsTab(win)
+  if qt and win.tab ~= qt then win:SelectTab(qt) end
+  local v = win.faireView
+  if not v then return end
+  win.faireOn = true
+  if win.bountyStrip then win.bountyStrip:Hide() end
+  v:Show()
+  v:SetView(view or v.view or savedView())
+  return v
+end
+
+function TCF:HideFaire()
+  local win = self.window
+  if not (win and win.faireView) then return end
+  win.faireOn = nil
+  win.faireView:Hide()
+  if win.bountyStrip then win.bountyStrip:Show() end
+  if win.RefreshQuests then win:RefreshQuests() end
+end
+
+-- the window: the Quests page's button and the view over it, the header ticket, and the view's refresh
+do
+  local create = TCF.CreateWindow
+  function TCF:CreateWindow(...)
+    local r = create(self, ...)
+    local win = self.window
+    if win and not win.faireView and win.parts and win.parts.pages then
+      local qt = questsTab(win)
+      local qp = qt and win.parts.pages[qt]
+      if qp then
+        win.faireQuestBtn = questButton(qp, win)
+        win.faireView = TCF.UI.FaireView(qp, win)
+      end
+      local hb = TCF.UI.FaireHeaderButton(win)
+      win.faireButton = hb
+      local P = win.parts
+      local function placeFull(b)
+        if P.bagLabel then b:SetPoint("RIGHT", P.bagLabel, "LEFT", -16, 0)
+        elseif P.bagBtn then b:SetPoint("RIGHT", P.bagBtn, "LEFT", -16, 0) end
+      end
+      if win.AddHeaderButton then win:AddHeaderButton(hb, placeFull) else placeFull(hb) end
+      -- the view stays over the Quests page only while you're on it
+      local light = win.RefreshLight
+      function win:RefreshLight(...)
+        light(self, ...)
+        local v = self.faireView
+        if v then
+          -- leaving the Quests page closes the Faire view: the Quests tab opens on the bounties
+          if not (qt and self.tab == qt) then self.faireOn = nil end
+          local on = self.faireOn and true or false
+          if v:IsShown() and not on then
+            v:Hide()
+            if self.bountyStrip then self.bountyStrip:Show() end
+          elseif on and not v:IsShown() then
+            v:Show(); v:SetView(v.view)
+          end
+          if v:IsShown() then v:Update() end
+        end
+        if self.faireButton then self.faireButton:Update() end
+      end
+      hb:Update()
+    end
+    return r
+  end
+end
+
+---------------------------------------------------------------- the Compendium's Darkmoon page
+-- Every card by deck, what you have, and each card's chance on your next draw (the same odds as the deck,
+-- TCF:FaireCardChance). Compendium.lua shows it for its "Darkmoon" category and calls this to draw it.
+local function compendiumPage(cf, ctx)
+  local U = TCF.UI
+  local Text, Button, Tip = U.Text, U.Button, U.Tip
+  local pg = CreateFrame("Frame", nil, cf)
+  pg:SetPoint("TOPLEFT", 18, ctx.top); pg:SetSize(ctx.width, 452)
+  pg.minis, pg.t = {}, 0
+  pg.open = Button(pg, "Open the Faire", 130, 22, function() TCF:ShowFaire("album"); TCF:PlaySound("click") end)
+  pg.open:SetPoint("BOTTOMRIGHT", -4, 4)
+  Tip(pg.open, function(tt)
+    tt:AddLine("Darkmoon Faire", 1, 0.82, 0)
+    tt:AddLine("Draw from Sayge's deck, turn in decks to Professor Paleo and trade with Lhara.", 1, 1, 1, true)
+  end)
+  pg.rows = {}
+  for di, d in ipairs(F.DECKS) do
+    local y = -4 - (di - 1) * 106
+    local em = pg:CreateTexture(nil, "ARTWORK"); em:SetSize(28, 28); em:SetPoint("TOPLEFT", 4, y); em:SetTexture(TCF.Icon(d.emblem))
+    local nm = Text(pg, "GameFontNormal", d.name, "LEFT"); nm:SetPoint("TOPLEFT", 38, y - 2); nm:SetTextColor(d.color[1], d.color[2], d.color[3])
+    local ct = Text(pg, "GameFontHighlightSmall", nil, "LEFT"); ct:SetPoint("TOPLEFT", 38, y - 20); ct:SetWidth(96)
+    if ct.SetJustifyV then ct:SetJustifyV("TOP") end
+    local row = { deck = d, count = ct, cards = {} }
+    for ci, card in ipairs(d.cards) do
+      local mc = MiniCard(pg, pg, 46)
+      mc:SetPoint("TOPLEFT", 140 + (ci - 1) * 76, y)
+      mc.card = card
+      mc.chance = Text(pg, "GameFontHighlightSmall", nil, "CENTER"); mc.chance:SetPoint("TOP", mc, "BOTTOM", 0, -3); mc.chance:SetWidth(74)
+      Tip(mc, function(tt, sf) cardTip(tt, sf) end)
+      row.cards[ci] = mc
+    end
+    pg.rows[di] = row
+  end
+  pg:SetScript("OnUpdate", function(self, e) self.t = self.t + e; shimmer(self.minis, self.t) end)
+  return pg
+end
+
+-- draws the Compendium's Darkmoon page; returns how many cards it shows
+function TCF:RefreshCompendiumFaire(cf, ctx)
+  local pg = cf.faireView
+  if not pg then
+    pg = compendiumPage(cf, ctx)
+    cf.faireView = pg
+  end
+  pg:Show()
+  local f = self:FaireState()
+  local have = 0
+  for _, c in ipairs(F.CARDS) do if (f.album[c.id] or 0) > 0 then have = have + 1 end end
+  for _, row in ipairs(pg.rows) do
+    for _, mc in ipairs(row.cards) do
+      mc:Set(mc.card, f.album[mc.card.id] or 0, f.spares[mc.card.id] or 0)
+      mc.chance:SetText(pct(self:FaireCardChance(mc.card.id)))
+    end
+    row.count:SetText(string.format("%d of %d\n|cffffcc40Gilded %d|r", self:FaireDeckCount(row.deck.key), #row.deck.cards, self:FaireDeckCount(row.deck.key, true)))
+  end
+  if ctx.collected then ctx.collected(have, #F.CARDS) end
+  if ctx.setPages then ctx.setPages(1, 1) end
+  return #F.CARDS
+end
+
+---------------------------------------------------------------- Silas's offer: a way to the Faire
+do
+  local create = TCF.CreatePouchTrade
+  if create then
+    function TCF:CreatePouchTrade(...)
+      local f = create(self, ...)
+      if f and not f.faireBtn then
+        local b = TCF.UI.Button(f, "Open the Faire", 116, 20, function() f:Hide(); TCF:ShowFaire("table"); TCF:PlaySound("click") end)
+        b:SetPoint("TOPRIGHT", -36, -12)
+        TCF.UI.Tip(b, function(tt)
+          tt:AddLine("Darkmoon Faire", 1, 0.82, 0)
+          tt:AddLine(string.format("Spend your Prize Tickets on Sayge's Darkmoon Deck: %d tickets a draw. The odds and pity are always on the table.", F.TICKETS_PER_DRAW), 1, 1, 1, true)
+        end)
+        f.faireBtn = b
+      end
+      return f
+    end
+  end
+end
+
+---------------------------------------------------------------- test boosts
+if TCF.RegisterTestBoost then
+  TCF.RegisterTestBoost("Faire", "faireview", "Faire view: show the new banner glow again", function(self)
+    self:FaireState().bannerSeen = nil
+  end, { all = true })
+end

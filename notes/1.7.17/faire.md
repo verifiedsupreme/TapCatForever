@@ -26,3 +26,10 @@
 - A Spread of Five fans out with all five glows lit at once, and the best card is always turned over last. "Deal everything" lays up to 100 small cards that turn over in a wave, pausing on each Epic, while Legendaries wait face down in gold for their own big flip at the end. Sayge's Reading lets you pick one of three face-down cards, then shows the other two in grey.
 - "Open all" in the Treasure Bag now plays a Haul: every find turns over in the same wave, with the chest it came from on its back, and the best one waits in the loot box so you can equip it. Over 100 finds, the best 100 are shown and tally jars count the rest.
 - Everything is yours before the cards are shown, so a click skips to the end at any time and closing early loses nothing. Turn off "Full reveals" in Settings (it was "Chest opening animation") and cards turn over all at once, with a short glow for a Legendary.
+
+**The Darkmoon Faire view**
+- Open the Faire from the "Darkmoon Faire" button on the Quests page or from the ticket in the window's header. The ticket shows your Prize Tickets and glows once you have 50 or when a new banner is up.
+- Sayge's Table shows this fortnight's banner with its featured Legendary and two Epics, buttons for a single draw, a Spread of Five, Deal everything, the free daily Reading and Deck Boxes, and "Deal for" to choose which cat gets the gear, chests and Dark Fortunes.
+- Sayge's Promise is a meter with your pity counters for Legendary, Epic and Rare, and your next draw's chance. The Odds page lists every rarity with its chance on your next draw, its base chance and its rate over many draws. These are the same numbers the deck rolls.
+- The Album shows all four decks with your Gilded cards and Spares, and has Professor Paleo's turn-in and re-deal buttons. Lhara's Curios trades Spares for Faire Tokens (keeping one of each if you like) and sells missing cards, featured prizes you missed and card backs. History lists your last 100 cards, newest first.
+- The Compendium has a Darkmoon page with every card and its chance on your next draw, and Silas's pouch offer has a button that opens the Faire.
