@@ -13,7 +13,8 @@
 #   time); bats are drawn to light and bite; a Geomancer that sees the cat glows 1 s, then turns a
 #   cell beside the cat (on solid ground) into gravel, never over its head or from behind rock; the Dark Iron dwarves wind up 0.8 s before the throw, the hammer flies at 6 cells/s and
 #   stops at rock, they never step off their ledge and need a clear line; a Lava Spawn fizzles 15 s
-#   out of lava and dies to water; falling rock and blasts knock creatures out; Brawler's Paws; the
+#   out of lava and dies to water, and a knocked-out one leaves a rare find of its depth's tier 3% of
+#   the time while the day has finds left; falling rock and blasts knock creatures out; Brawler's Paws; the
 #   creatures of each biome; the arrival cap.
 # Edges: a move never ends inside a block (rock landing or gravel in the cell the cat steps into: the
 #   rock hits and nudges the cat, gravel picks another cell), a bonking cat still falls, creatures are
@@ -608,6 +609,38 @@ def _creatures(seed, load_addon):
   d7:Spill("water", 220, 4, 1)
   local wet = untilEv(d7, "mobKO", 1)
   ck(wet and wet.why == "water" and wet.glim == 30, "water knocks it out, and it drops 30 Glimmer")
+  -- a knocked-out Lava Spawn leaves a rare find 3% of the time (design 2.6), its tier for the Cauldron's
+  -- depth (Black Diamond or Star Ruby, never Blood of the Mountain above Blackrock Depths), only while
+  -- the day has finds left, and never from one that fizzled
+  do
+    local function lavaFinds(lo, why, n)
+      local dr = dive(base + 30, lo)
+      room(dr, 220, 220, 2, 14, B.basalt)
+      room(dr, 200, 200, 8, 8, B.basalt)
+      dr:Teleport(200, 8)
+      local evs, tiers = 0, {}
+      for _ = 1, n do
+        local m = dr:SpawnMob("lavaspawn", 220, 4)
+        dr:KnockOut(m, why)
+        for _, e in ipairs(dr:PopEvents()) do
+          if e.kind == "rare" then evs = evs + 1; tiers[e.find] = (tiers[e.find] or 0) + 1 end
+        end
+      end
+      return #(dr.finds or {}), evs, tiers
+    end
+    local nf, ne, tiers = lavaFinds({ oil = 1e4, paws = 9, geoRare = true }, "bonk", 3000)
+    ck(nf >= 55 and nf <= 130 and ne == nf, "about 3% of knocked-out Lava Spawn leave a rare find: " .. nf .. " of 3000")
+    ck((tiers.blackdiamond or 0) > (tiers.starruby or 0) and (tiers.starruby or 0) > 0 and not tiers.bloodmountain,
+      "Black Diamond or Star Ruby in the Cauldron: " .. tostring(tiers.blackdiamond) .. " " .. tostring(tiers.starruby))
+    ck(lavaFinds({ oil = 1e4, paws = 9 }, "bonk", 600) == 0, "no find once the day's rare finds are in")
+    ck(lavaFinds({ oil = 1e4, paws = 9, geoRare = true }, "fizzle", 600) == 0, "a fizzled Lava Spawn leaves no find")
+    ck(DD.RollFind(PG.NewRNG(7), 2) == nil and DD.RollFind(PG.NewRNG(7), 3) == "blackdiamond",
+      "rare finds start in the Flooded Deadmines")
+    local bm = 0
+    local rb = PG.NewRNG(base + 31)
+    for _ = 1, 400 do if DD.RollFind(rb, 7) == "bloodmountain" then bm = bm + 1 end end
+    ck(bm > 15 and bm < 70, "Blood of the Mountain from Blackrock Depths down, 1 in 10: " .. bm)
+  end
   -- it climbs out of new lava in the Cauldron, chases the cat and burns
   local d8 = dive(base + 10, { oil = 1e4, paws = 9 })
   room(d8, 220, 220, 2, 14, B.basalt)

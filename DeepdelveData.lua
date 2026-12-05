@@ -200,6 +200,22 @@ rareNode({ key = "r_starruby",      name = "Star Ruby node",             H = 16,
            icon = "INV_Misc_Gem_Ruby_02",       tint = { 1, 0.25, 0.35 } })
 rareNode({ key = "r_bloodmountain", name = "Blood of the Mountain node", H = 50, glim = 1200, find = "bloodmountain", from = 7, w = 10,
            icon = "INV_Misc_Gem_Bloodstone_01", tint = { 0.75, 0.08, 0.12 } })
+-- a rare find's tier rolled among those biome b allows, with the node weights (60 / 30 / 10, as the main
+-- game's rollFind). One rng:Next() call. nil above the Flooded Deadmines.
+function DD.RollFind(rng, b)
+  local total = 0
+  for _, nd in ipairs(DD.RARE_NODES) do if b >= nd.from then total = total + nd.w end end
+  if total <= 0 then return nil end
+  local x, pick = rng:Next() * total, nil
+  for _, nd in ipairs(DD.RARE_NODES) do
+    if b >= nd.from then
+      pick = nd
+      x = x - nd.w
+      if x < 0 then break end
+    end
+  end
+  return pick and pick.find
+end
 
 ---------------------------------------------------------------- biomes
 -- rock: weighted rock list. v: the biome's ore Glimmer value (record bonus, geodes, caches).
@@ -457,7 +473,9 @@ DD.GEODE_TITLE = "the Geode Whisperer"
 -- cells), thrower (patrols a ledge, throws hammers along its row), chaser (crawls after the cat).
 -- hits: bonks to knock it out at Brawler's Paws 0. step: seconds a cell. glim: Glimmer it drops
 -- (part of the pouch's Glimmer, so a knockout halves it). candle: the chance of a Kobold Candle
--- (+8 s of oil). ore: { block key, count, chance } dropped on the floor. names: by biome.
+-- (+8 s of oil). ore: { block key, count, chance } dropped on the floor. rare: the chance a knocked-out
+-- one (not a fizzled or burned one) leaves a rare find for the Bag, tier rolled for its depth, only while
+-- the day has finds left (the Lava Spawn's 3%, design 2.6). names: by biome.
 -- frame: its first cell in creatures.tga (two frames side by side). tip: one short clause for the
 -- one-line status strip (the whole hover line stays under 110 characters; the paws tooltip says how to bonk).
 DD.MOBS = {
@@ -478,8 +496,8 @@ DD.MOBS = {
     name = "Dark Iron Taskmaster", frame = 8, windup = 0.8, range = 5, cool = 2.5,
     tip = "Patrols a ledge and throws its hammer when your cat is in its row." },
   lavaspawn = { key = "lavaspawn", kind = "chaser", hits = 6, step = 0.5, glim = 30, fire = true, knock = true,
-    name = "Lava Spawn", frame = 10, fizzle = 15,
-    tip = "Chases your cat out of the lava. Water stops it, and it fizzles in 15 seconds." },
+    name = "Lava Spawn", frame = 10, fizzle = 15, rare = 0.03,
+    tip = "Chases your cat out of lava. Water stops it. Fizzles in 15 s, may drop a rare find." },
 }
 -- creatures.tga: 8 x 2 cells of 64 px (each creature two frames, then the hammer, the candle, the
 -- knockout stars and the Geomancer's spell swirl)

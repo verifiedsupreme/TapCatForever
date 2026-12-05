@@ -409,15 +409,7 @@ function Geode:Finalize()
   local rng = self.rng
   local rollRare, rollCab = rng:Next(), rng:Next()
   if gr.rare > 0 and self.rareOk and self.biome >= N.RARE_BIOME and rollRare < gr.rare then
-    local list, total = {}, 0
-    for _, nd in ipairs(DD.RARE_NODES) do
-      if self.biome >= nd.from then list[#list + 1] = nd; total = total + nd.w end
-    end
-    if total > 0 then
-      local x, pick = rng:Next() * total, list[#list]
-      for _, nd in ipairs(list) do x = x - nd.w; if x < 0 then pick = nd; break end end
-      res.find = pick.find
-    end
+    res.find = DD.RollFind(rng, self.biome)
   end
   -- a crystal of its tier the cat has not found (Perfect only)
   if res.grade == GRADE.perfect and rollCab < N.GEO_CAB then

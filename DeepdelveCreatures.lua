@@ -323,9 +323,19 @@ function Dive:KnockOut(m, why)
       ev.ore, ev.oreN = id, def.ore[2]
     end
     if m.key == "kobold" then self.kobolds = self.kobolds + 1 end
+    -- a rare find for the cat's Bag: only while the day still has finds left (lo.geoRare), its tier
+    -- rolled for the depth it fell at, and capped again at banking like every other find
+    if def.rare and self.lo.geoRare and self.rng:Chance(def.rare) then
+      ev.find = DD.RollFind(self.rng, DD.BiomeIndex(r))
+      if ev.find then
+        self.finds = self.finds or {}
+        self.finds[#self.finds + 1] = ev.find
+      end
+    end
     self.wver = self.wver + 1
   end
   self:Emit("mobKO", ev)
+  if ev.find then self:Emit("rare", { r = ev.r, c = ev.c, find = ev.find }) end
 end
 
 -- a cell turned solid (lava cooled into crust or obsidian): a creature in it steps out to an open
