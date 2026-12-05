@@ -38,18 +38,23 @@ UD.COMPACT_SCALE = 870 / 640  -- the compact playfield fills the width
 ---------------------------------------------------------------- art layout (tools/make_deepdelve_art.py)
 -- tiles_<biome>.tga: 8 x 8 cells of 64 px in this order (block key, variants)
 UD.ATLAS = {
-  [1] = { { "dirt", 4 }, { "clay", 2 }, { "gravel", 2 }, { "roots", 2 }, { "grass", 2 }, { "o_copper", 2 }, { "g_malachite", 1 } },
-  [2] = { { "sandstone", 4 }, { "clay", 2 }, { "gravel", 2 }, { "o_copper", 2 }, { "o_tin", 2 }, { "g_malachite", 1 }, { "g_tigerseye", 1 } },
+  [1] = { { "dirt", 4 }, { "clay", 2 }, { "gravel", 2 }, { "roots", 2 }, { "grass", 2 }, { "o_copper", 2 }, { "g_malachite", 1 },
+          { "geode_topsoil", 1 } },
+  [2] = { { "sandstone", 4 }, { "clay", 2 }, { "gravel", 2 }, { "o_copper", 2 }, { "o_tin", 2 }, { "g_malachite", 1 }, { "g_tigerseye", 1 },
+          { "geode_copper", 1 }, { "relic_candle", 1 } },
   [3] = { { "stone", 4 }, { "o_tin", 2 }, { "o_silver", 2 }, { "o_copper", 2 }, { "g_shadowgem", 1 }, { "g_mossagate", 1 }, { "g_moonstone", 1 },
-          { "loose_stone", 2 }, { "water_stone", 1 }, { "gas_stone", 1 }, { "hot_stone", 1 }, { "r_blackdiamond", 1 } },
+          { "loose_stone", 2 }, { "water_stone", 1 }, { "gas_stone", 1 }, { "hot_stone", 1 }, { "r_blackdiamond", 1 },
+          { "geode_deadmines", 1 }, { "relic_lamp", 1 } },
   [4] = { { "granite", 4 }, { "o_iron", 2 }, { "o_gold", 2 }, { "o_tin", 2 }, { "g_jade", 1 }, { "g_citrine", 1 }, { "g_moonstone", 1 },
-          { "loose_granite", 2 }, { "water_granite", 1 }, { "gas_granite", 1 }, { "hot_granite", 1 }, { "r_blackdiamond", 1 } },
+          { "loose_granite", 2 }, { "water_granite", 1 }, { "gas_granite", 1 }, { "hot_granite", 1 }, { "r_blackdiamond", 1 },
+          { "geode_silverstream", 1 }, { "relic_compass", 1 } },
   [5] = { { "slate", 4 }, { "o_mithril", 2 }, { "o_truesilver", 2 }, { "o_gold", 2 }, { "g_aquamarine", 1 }, { "g_citrine", 1 },
           { "loose_slate", 2 }, { "water_slate", 1 }, { "gas_slate", 1 }, { "hot_slate", 1 }, { "r_blackdiamond", 1 },
-          { "r_starruby", 1 } },
+          { "r_starruby", 1 }, { "geode_uldaman", 1 }, { "relic_idol", 1 } },
   [6] = { { "basalt", 4 }, { "o_thorium", 2 }, { "o_truesilver", 2 }, { "o_arcane", 2 }, { "g_opal", 1 }, { "g_emerald", 1 },
           { "g_sapphire", 1 }, { "g_diamond", 1 }, { "loose_basalt", 2 }, { "water_basalt", 1 }, { "gas_basalt", 1 },
-          { "hot_basalt", 1 }, { "magma", 2 }, { "o_obsidian", 2 }, { "r_blackdiamond", 1 }, { "r_starruby", 1 } },
+          { "hot_basalt", 1 }, { "magma", 2 }, { "o_obsidian", 2 }, { "r_blackdiamond", 1 }, { "r_starruby", 1 },
+          { "geode_cauldron", 1 }, { "relic_seal", 1 } },
 }
 -- liquid.tga: 8 x 2 cells of 64 px (two frames each: water, the water's top, lava, the lava's top, then gas)
 UD.LIQUID = { water = 0, waterTop = 2, lava = 4, lavaTop = 6, gas = 8 }
@@ -61,7 +66,8 @@ UD.HUD = { "paw", "pawEmpty", "lantern", "ladder", "cart", "lockbox", "glimmer",
            "cat", "record", "rope", "clock", "skull", "star", "arrow", "lift" }
 UD.TEXTURES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "wall_1", "wall_2", "wall_3", "wall_4",
                 "wall_5", "wall_6", "liquid", "creatures", "props", "cracks",
-                "hud", "cat_helm", "pick_handle", "pick_head", "panel", "gauge", "sign", "sky", "surface" }
+                "hud", "cat_helm", "pick_handle", "pick_head", "panel", "gauge", "sign", "sky", "surface",
+                "geode_table", "geode_shell", "geode_inside", "crystal" }
 
 -- texture coordinates of cell i (0-based) in an atlas of n x m cells, inset half a texel so
 -- neighbouring tiles never bleed
@@ -195,7 +201,7 @@ function UD.BaseLook(d, r, c, id, light)
   end
   if def.sealed then return "sulfuron", "props", PROP_TC.sulfuron end
   -- out of the light an ore or gem shows only its rock, and a hazard block its plain rock
-  if (def.kind == "ore" or def.kind == "gem") and light ~= "lit" then id = rockOf(r); def = DD.BLOCKS[id]
+  if (def.kind == "ore" or def.kind == "gem" or def.kind == "geode" or def.kind == "relic") and light ~= "lit" then id = rockOf(r); def = DD.BLOCKS[id]
   elseif def.base and light ~= "lit" then id = B[def.base] or id; def = DD.BLOCKS[id] end
   local tiles = TILE[id]
   if tiles then
@@ -206,7 +212,7 @@ function UD.BaseLook(d, r, c, id, light)
     return b * 100 + k, "tiles_" .. b, TILE_TC[k]
   end
   -- the deeper biomes until their own art: a plain tile tinted by the block
-  local kind = def.kind == "ore" and "ore" or def.kind == "gem" and "gem" or "rock"
+  local kind = def.kind == "ore" and "ore" or (def.kind == "gem" or def.kind == "geode") and "gem" or def.kind == "relic" and "loot" or "rock"
   return 10000 + id, "props", PROP_TC[kind], def.tint
 end
 
@@ -439,7 +445,7 @@ function UD.Reskin()
       -- the ore glint, or a hazard block's tell (M3: blue for water, green for gas, orange for hot
       -- rock), in the light only
       local def = id ~= 0 and TCF.DD.BLOCKS[id]
-      local gl = (light == "lit" and def and ((def.kind == "ore" or def.kind == "gem") and "ore" or def.hazard)) or nil
+      local gl = (light == "lit" and def and ((def.kind == "ore" or def.kind == "gem") and "ore" or def.glint or def.hazard)) or nil
       if gl ~= s.gl then
         s.gl = gl
         changed = true
@@ -465,7 +471,8 @@ function UD.Reskin()
   return n
 end
 -- the glint's colour and breathing speed (radians a second): ore, and the hazard tells
-UD.TELL = { ore = { 1, 1, 1, 2.2 }, water = { 0.35, 0.65, 1, 2.2 }, gas = { 0.45, 1, 0.35, 1.6 }, lava = { 1, 0.45, 0.1, 6 * pi } }
+UD.TELL = { ore = { 1, 1, 1, 2.2 }, water = { 0.35, 0.65, 1, 2.2 }, gas = { 0.45, 1, 0.35, 1.6 }, lava = { 1, 0.45, 0.1, 6 * pi },
+            geode = { 1, 0.75, 1, 3 }, relic = { 1, 0.85, 0.35, 4 } }
 UD.CRACK_TC = { cellCoords(0, 4, 1, 64), cellCoords(1, 4, 1, 64), cellCoords(2, 4, 1, 64), cellCoords(3, 4, 1, 64) }
 
 -- after the top row moved: what rides with the grid but is placed by row (sky, next wall, record

@@ -162,10 +162,10 @@ def _hub(seed, load_addon):
   rootRect = { 0, 0, 888, 494 }
   local function frame(e) _clock = _clock + e; v.scripts.OnUpdate(v, e) end
 
-  -- the tab row: Dive, Upgrades, Records, left to right
+  -- the tab row: Dive, Upgrades, Cabinet (M5), Records, left to right
   local order = {}
   for _, t in ipairs(U.HUB_TABS) do order[#order + 1] = t.key end
-  ck(table.concat(order, ",") == "dive,upgrades,records", "tab order: " .. table.concat(order, ","))
+  ck(table.concat(order, ",") == "dive,upgrades,cabinet,records", "tab order: " .. table.concat(order, ","))
   local x1, x2, x3 = rectOf(v.hubTabBtns.dive)[1], rectOf(v.hubTabBtns.upgrades)[1], rectOf(v.hubTabBtns.records)[1]
   ck(x1 < x2 and x2 < x3, "tab buttons left to right")
   for _, b in pairs(v.hubTabBtns) do ck(inside(rectOf(b), rectOf(v.top)), "a tab in the top strip: " .. rs(rectOf(b))) end

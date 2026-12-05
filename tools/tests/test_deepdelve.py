@@ -102,7 +102,7 @@ def _generation(seed, load_addon):
         for col = 1, 15 do
           local id = a:Cell(r, col)
           local k = BLOCKS[id].kind
-          ck(id == 0 or k == "ore" or k == "gem" or own[id], "rock of biome " .. bi .. " at row " .. r .. ": " .. BLOCKS[id].key)
+          ck(id == 0 or k == "ore" or k == "gem" or k == "geode" or k == "relic" or own[id], "rock of biome " .. bi .. " at row " .. r .. ": " .. BLOCKS[id].key)
         end
       end
     end
@@ -686,22 +686,22 @@ def _save(seed, load_addon):
   local s = T:ProfState()
   s.dd = { glim = "abc", lifeGlim = -4, up = { pick = "7", junk = 3, oil = 99 }, lifts = { [3] = true, [20] = true, x = true, [4] = 1 },
            strata = 5, stats = { geodes = "no", blocks = "12" }, rec = -5, runRec = 30, maps = { 1, {}, "x" }, kit = { 5, "lunch" },
-           heat = 50, geo = { best = { a = "x", b = 3 } } }
+           heat = 50, geo = { best = { a = "x", rough = 3, b = 4 } } }
   st = T:DeepdelveState()
   ck(st.glim == 0 and st.lifeGlim == 0 and st.up.pick == 7 and st.up.junk == nil and st.up.oil == 15, "numbers and levels")
   ck(st.lifts[3] == true and st.lifts[20] == nil and st.lifts.x == nil and st.lifts[4] == nil, "lifts")
   ck(type(st.strata) == "table" and st.strata.n == 0 and type(st.stats.geodes) == "table" and st.stats.blocks == 12, "tables")
   ck(st.rec == 30 and st.runRec == 30 and #st.maps == 1 and #st.kit == 1 and st.heat == 10, "records, maps, kit, heat")
-  ck(st.geo.best.a == nil and st.geo.best.b == 3 and st.up.ladder == 0, "geode bests and missing levels")
+  ck(st.geo.best.a == nil and st.geo.best.rough == 3 and st.geo.best.b == nil and st.up.ladder == 0, "geode bests (a geode tier's only) and missing levels")
   -- merging two cats' trades (old split saves): records max, Glimmer added, collections joined
   local a, b = DD.Defaults(), DD.Defaults()
-  a.glim, a.lifeGlim, a.rec, a.cab.x = 100, 500, 60, true
+  a.glim, a.lifeGlim, a.rec, a.cab.c_rosequartz = 100, 500, 60, true
   a.up.pick, b.up.pick, b.up.oil = 5, 3, 2
-  b.glim, b.lifeGlim, b.rec, b.cab.y = 50, 70, 20, true
+  b.glim, b.lifeGlim, b.rec, b.cab.c_topaz = 50, 70, 20, true
   a.strata.stones, a.strata.perks.deep = 4, 2
   local src, dst = { dd = a }, { dd = b }
   PG.MergeGames(src, dst)
-  ck(b.glim == 150 and b.lifeGlim == 570 and b.rec == 60 and b.cab.x and b.cab.y, "merge: sums, max, union")
+  ck(b.glim == 150 and b.lifeGlim == 570 and b.rec == 60 and b.cab.c_rosequartz and b.cab.c_topaz, "merge: sums, max, union")
   ck(b.up.pick == 5 and b.up.oil == 2 and b.strata.stones == 4 and b.strata.pts == 4 - 3, "merge: levels, stones, points")
 
   -- upgrade costs: base x growth ^ L at two significant figures, capped

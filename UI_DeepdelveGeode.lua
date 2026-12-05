@@ -1,0 +1,587 @@
+-- TapCatForever: Geode Seams on screen, relics found in a dive, and what they add to the Dive Report
+-- (1.8.0, milestone M5, design 4.1, 4.3 and 6.4). DeepdelveGeode.lua decides every rule; this file
+-- only draws the geode it is given (TCF.ddDive.geo) and reads the dive's events.
+--   The overlay: 360 x 260 over the playfield, on a stone table with a lantern. The geode is drawn at
+--   0.95 of its 200 x 200 space on the left; the lantern bar, the Stress pips, the seams left and a
+--   hint line are on the right. Hovering makes the dust sparkle brighter near a seam (a "tink" when
+--   right on one, at most every 0.3 s); a click strikes. Cracked seams glow in the tier's colour and a
+--   hairline shows toward the next part. Opened, the shell slides apart and the crystal clusters glow
+--   until their time runs out; then the grade stamp and the loot, and Back to digging.
+--   Seam lines use the client's line widget when it has one, else a rotated texture.
+local ADDON, TCF = ...
+local floor, min, max, sqrt, sin = math.floor, math.min, math.max, math.sqrt, math.sin
+local atan2 = math.atan2 or function(y, x) return math.atan(y, x) end
+
+TCF.UI = TCF.UI or {}
+local UD = TCF.UI.DD or {}
+TCF.UI.DD = UD
+
+local function fmt(n) return TCF.Commas(floor((n or 0) + 0.5)) end
+local function setText(fs, t) if fs.cache ~= t then fs.cache = t; fs:SetText(t) end end
+
+UD.GEO_W, UD.GEO_H = 360, 260         -- the overlay's game area
+UD.GEO_S = 0.95                       -- geode space (200 x 200) to pixels
+UD.GEO_X, UD.GEO_Y = 8, -50           -- the geode's top left in the game area
+UD.GEO_COL = 214                      -- the right column
+UD.GEO_TINK = 0.3                     -- the tink's throttle
+UD.GEO_LINES, UD.GEO_CRYSTALS, UD.GEO_FAULTS = 32, 8, 6
+
+local GOLDC, RED, GREY = { 1, 0.85, 0.3 }, { 1, 0.4, 0.35 }, { 0.8, 0.8, 0.8 }
+
+-- one seam line: the client's line widget, or a texture turned to the segment's angle
+local function newLine(parent)
+  if parent.CreateLine then
+    local ok, l = pcall(parent.CreateLine, parent, nil, "ARTWORK")
+    if ok and type(l) == "table" and l.SetStartPoint then l.isLine = true; return l end
+  end
+  return parent:CreateTexture(nil, "ARTWORK")
+end
+local function setLine(l, area, x1, y1, x2, y2, thick, col, a)
+  local S = UD.GEO_S
+  x1, y1, x2, y2 = x1 * S, y1 * S, x2 * S, y2 * S
+  if l.isLine then
+    l:SetStartPoint("TOPLEFT", area, x1, -y1); l:SetEndPoint("TOPLEFT", area, x2, -y2)
+    l:SetThickness(thick)
+  else
+    local dx, dy = x2 - x1, y2 - y1
+    l:ClearAllPoints(); l:SetPoint("CENTER", area, "TOPLEFT", (x1 + x2) / 2, -(y1 + y2) / 2)
+    l:SetSize(max(1, sqrt(dx * dx + dy * dy)), thick)
+    if l.SetRotation then l:SetRotation(-atan2(dy, dx)) end
+  end
+  l:SetColorTexture(col[1], col[2], col[3], a or 1)
+  l:Show()
+end
+UD.GeoSetLine = setLine
+
+---------------------------------------------------------------- building the overlay (once, on the first geode)
+function UD.BuildGeode(v)
+  if v.geoO then return v.geoO end
+  local U, UPG = TCF.UI, TCF.UI.PG
+  local ART = UD.ART
+  local O = UPG.Overlay(v.fieldHolder, { w = UD.GEO_W + 12, h = UD.GEO_H + 12, dim = 0.55, level = 50 })
+  O.boxScale = v.fs or 1
+  v.geoO = O
+  local c = O.content
+  local bg = c:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetTexture(ART .. "geode_table")
+  bg:SetTexCoord(0, 1, 0.14, 0.86)
+  O.title = U.Text(c, "GameFontNormalLarge", "", "LEFT"); O.title:SetPoint("TOPLEFT", 12, -8)
+  O.title:SetTextColor(1, 0.86, 0.45)
+  O.sub = U.Text(c, "GameFontHighlightSmall", "", "LEFT"); O.sub:SetPoint("TOPLEFT", 12, -28); O.sub:SetWidth(UD.GEO_W - 24)
+  if O.sub.SetWordWrap then O.sub:SetWordWrap(false) end
+  -- the geode: a button over its space, the cavity, the two shell halves, the seams, faults, crystals
+  local D = 200 * UD.GEO_S
+  local area = CreateFrame("Button", nil, c)
+  area:SetSize(D, D); area:SetPoint("TOPLEFT", c, "TOPLEFT", UD.GEO_X, UD.GEO_Y)
+  area:EnableMouse(true)
+  area:SetScript("OnMouseDown", function() UD.GeodeClick() end)
+  O.area = area
+  local glow = area:CreateTexture(nil, "BACKGROUND"); glow:SetTexture(UPG.ART .. "glow"); glow:SetPoint("CENTER")
+  glow:SetSize(D * 1.5, D * 1.5); if glow.SetBlendMode then glow:SetBlendMode("ADD") end; glow:SetAlpha(0.25)
+  O.glow = glow
+  local inside = area:CreateTexture(nil, "BORDER"); inside:SetTexture(ART .. "geode_inside"); inside:SetAllPoints(); inside:Hide()
+  O.inside = inside
+  O.halves = {}
+  for k = 1, 2 do
+    local h = area:CreateTexture(nil, "ARTWORK", nil, -1); h:SetTexture(ART .. "geode_shell")
+    h:SetSize(D / 2, D)
+    if k == 1 then h:SetTexCoord(0, 0.5, 0, 1) else h:SetTexCoord(0.5, 1, 0, 1) end
+    O.halves[k] = h
+  end
+  O.lines = {}
+  for i = 1, UD.GEO_LINES do O.lines[i] = newLine(area); O.lines[i]:Hide() end
+  O.faults = {}
+  for i = 1, UD.GEO_FAULTS do
+    local t = area:CreateTexture(nil, "OVERLAY"); t:SetTexture(UPG.ART .. "glow"); t:SetSize(18, 18)
+    t:SetVertexColor(1, 0.15, 0.1); if t.SetBlendMode then t:SetBlendMode("ADD") end; t:Hide()
+    O.faults[i] = t
+  end
+  O.crystals = {}
+  for i = 1, UD.GEO_CRYSTALS do
+    local t = area:CreateTexture(nil, "OVERLAY", nil, 1); t:SetTexture(ART .. "crystal"); t:SetSize(30, 30); t:Hide()
+    O.crystals[i] = t
+  end
+  local ear = area:CreateTexture(nil, "OVERLAY", nil, 2); ear:SetTexture(UPG.ART .. "glow"); ear:SetSize(34, 34)
+  if ear.SetBlendMode then ear:SetBlendMode("ADD") end; ear:SetVertexColor(1, 0.95, 0.7); ear:Hide()
+  O.ear = ear
+  -- the right column: the lantern, Stress, seams left, a hint
+  local X = UD.GEO_COL
+  local CW = UD.GEO_W - X - 10
+  local function label(text, y)
+    local l = U.Text(c, "GameFontNormalSmall", text, "LEFT"); l:SetPoint("TOPLEFT", X, y); l:SetWidth(CW)
+    return l
+  end
+  O.lanternL = label("Lantern", -56)
+  local barBg = c:CreateTexture(nil, "ARTWORK"); barBg:SetPoint("TOPLEFT", X, -72); barBg:SetSize(CW - 4, 10)
+  barBg:SetColorTexture(0.08, 0.06, 0.04, 0.85)
+  local bar = c:CreateTexture(nil, "ARTWORK", nil, 1); bar:SetPoint("TOPLEFT", barBg, "TOPLEFT", 0, 0); bar:SetSize(CW - 4, 10)
+  bar:SetColorTexture(1, 0.8, 0.3, 1)
+  O.barBg, O.bar, O.barW = barBg, bar, CW - 4
+  O.stressL = label("Stress", -90)
+  O.pips = {}
+  for i = 1, 4 do
+    local p = UD.HudTex(c, "skull", 18, "ARTWORK"); p:SetPoint("TOPLEFT", X + (i - 1) * 22, -106)
+    O.pips[i] = p
+  end
+  O.seamsL = label("", -132)
+  O.hint = U.Text(c, "GameFontHighlightSmall", "", "LEFT"); O.hint:SetPoint("TOPLEFT", X, -152); O.hint:SetWidth(CW)
+  O.loot = U.Text(c, "GameFontHighlightSmall", "", "LEFT"); O.loot:SetPoint("TOPLEFT", X, -56); O.loot:SetWidth(CW)
+  O.loot:Hide()
+  O.done = U.Button(c, "Back to digging", CW, 24, function() UD.GeodeBack() end)
+  O.done:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", X, 10)
+  O.done:Hide()
+  U.Tip(O.done, function(tt)
+    tt:AddLine("Back to digging", 1, 0.82, 0)
+    tt:AddLine("The geode's loot is already in your Lockbox. The dive carries on where it stopped.", 1, 1, 1, true)
+  end)
+  U.Tip(O.pips[1], function(tt) UD.GeodeStressTip(tt) end)
+  O.stamp = UPG.GradeStamp(c, 84); O.stamp:SetPoint("CENTER", area, "CENTER", 0, 0)
+  O.P = UPG.Particles(c, { max = 48, level = 30 })
+  O.F = UPG.Floats(c, { max = 6, level = 32 })
+  return O
+end
+
+function UD.GeodeStressTip(tt)
+  local N = TCF.DD.N
+  tt:AddLine("Stress", 1, 0.82, 0)
+  tt:AddLine("A strike that misses every seam adds 1 Stress, a red fault point 2. Too much and the geode shatters.", 1, 1, 1, true)
+  tt:AddLine(string.format("Geologist's Ear level %d adds a 4th pip.", N.GEO_EAR_PIP), 0.8, 0.8, 0.8, true)
+end
+
+-- geode space to the content's (x, y down) for particles and floats
+local function toContent(gx, gy)
+  return UD.GEO_X + gx * UD.GEO_S, -UD.GEO_Y + gy * UD.GEO_S
+end
+UD.GeoToContent = toContent
+
+---------------------------------------------------------------- opening, drawing, closing
+function UD.OpenGeode(v, d)
+  local g = d and d.geo
+  if not g then return end
+  local O = UD.BuildGeode(v)
+  O.g, O.d = g, d
+  O.boxScale = v.fs or 1
+  local T = g.def
+  setText(O.title, T.name)
+  local sh, gl = T.shell, T.glow
+  for _, h in ipairs(O.halves) do h:SetVertexColor(sh[1], sh[2], sh[3]); h:SetAlpha(1); h:Show() end
+  O.inside:SetVertexColor(gl[1] * 0.7 + 0.3, gl[2] * 0.7 + 0.3, gl[3] * 0.7 + 0.3); O.inside:Hide()
+  O.glow:SetVertexColor(gl[1], gl[2], gl[3])
+  for i, t in ipairs(O.faults) do
+    local f = g.faults[i]
+    if f then
+      t:ClearAllPoints(); t:SetPoint("CENTER", O.area, "TOPLEFT", f.x * UD.GEO_S, -f.y * UD.GEO_S); t:Show()
+    else t:Hide() end
+  end
+  for _, t in ipairs(O.crystals) do t:Hide() end
+  for i, p in ipairs(O.pips) do p:SetShown(i <= g.stressMax) end
+  O.stamp:Hide(); O.loot:Hide(); O.done:Hide()
+  for _, l in ipairs({ O.lanternL, O.stressL, O.seamsL, O.hint }) do l:Show() end
+  O.barBg:Show(); O.bar:Show()
+  O.P:Clear(); O.F:Clear()
+  O.shake, O.lastPhase, O.tinkAt = 0, nil, -1
+  O.dirty = true
+  if not O:IsOpen() then O:Open() end
+  UD.RenderGeode(0)
+end
+
+function UD.CloseGeode(v)
+  local O = v and v.geoO
+  if not O then return end
+  O.g, O.d = nil, nil
+  O.ear:Hide()
+  O:Close()
+end
+
+-- the seams as they are now: cracked parts glow, hinted parts show a hairline, the rest are hidden
+function UD.DrawSeams(O)
+  local g = O.g
+  local col = g.def.glow
+  local n = 0
+  for _, s in ipairs(g.segs) do
+    local hit = (s.hits or 0) > 0
+    if s.cracked or s.hint or hit then
+      n = n + 1
+      local l = O.lines[n]
+      if l then
+        if s.cracked then setLine(l, O.area, s.x1, s.y1, s.x2, s.y2, 3, col, 1)
+        else setLine(l, O.area, s.x1, s.y1, s.x2, s.y2, hit and 2 or 1, { 1, 0.95, 0.85 }, hit and 0.7 or 0.32) end
+      end
+    end
+  end
+  for i = n + 1, #O.lines do O.lines[i]:Hide() end
+  return n
+end
+
+local HINT = {
+  intro = "The lantern flickers on.",
+  play = "Hover over the stone and listen. Where the dust sparkles brightest and it tinks, strike.",
+  open = "The shell slides apart.",
+  crystals = "Click the glowing crystals before they fade.",
+}
+
+function UD.RenderGeode(e)
+  local v = UD.v
+  local O = v and v.geoO
+  if not (O and O.g) then return end
+  local g = O.g
+  local DD = TCF.DD
+  local D = 200 * UD.GEO_S
+  e = e or 0
+  O.P:Update(e); O.F:Update(e)
+  local ph = g.phase
+  local over = ph == "result" or ph == "gone"
+  if ph ~= O.lastPhase then
+    O.lastPhase = ph
+    O.dirty = true
+    if over then
+      for _, l in ipairs({ O.lanternL, O.stressL, O.seamsL, O.hint }) do l:Hide() end
+      O.barBg:Hide(); O.bar:Hide()
+      O.loot:Show(); O.done:Show()
+      for _, p in ipairs(O.pips) do p:Hide() end
+    end
+  end
+  if O.dirty then
+    O.dirty = false
+    UD.DrawSeams(O)
+    setText(O.hint, HINT[ph] or "")
+    setText(O.seamsL, string.format("Seams: %d of %d parts cracked", g.cracked, #g.segs))
+    local sub = over and "" or
+      (g.tier >= 6 and "Red points are faults: a strike there costs 2 Stress." or
+       g.tier >= 5 and "One seam is tough: each of its parts needs two strikes." or
+       g.tier >= 4 and "One seam splits in two like a Y." or "Follow each crack to its end.")
+    setText(O.sub, sub)
+    if not over then
+      for i, p in ipairs(O.pips) do
+        p:SetShown(i <= g.stressMax)
+        if i <= g.stress then p:SetVertexColor(1, 0.3, 0.25); p:SetAlpha(1) else p:SetVertexColor(1, 1, 1); p:SetAlpha(0.3) end
+      end
+    end
+  end
+  -- a miss shakes the stone a little
+  local sx = 0
+  if (O.shake or 0) > 0 then O.shake = max(0, O.shake - e); sx = sin(O.shake * 80) * 4 * O.shake / 0.25 end
+  -- the shell: whole in play, sliding apart when it opens, gone after
+  local open = 0
+  if ph == "open" then open = min(1, g.pt / DD.N.GEO_OPEN)
+  elseif ph == "crystals" or (over and g.openT) then open = 1 end
+  local shattered = g.grade == #DD.GEODE_GRADES
+  local L, R = O.halves[1], O.halves[2]
+  local slide = 46 * TCF.UI.PG.Ease.out(open)
+  L:ClearAllPoints(); L:SetPoint("TOPLEFT", O.area, "TOPLEFT", sx - slide, 0)
+  R:ClearAllPoints(); R:SetPoint("TOPLEFT", O.area, "TOPLEFT", D / 2 + sx + slide, 0)
+  local ha = shattered and 0.35 or (1 - 0.75 * open)
+  L:SetAlpha(ha); R:SetAlpha(ha)
+  O.inside:SetShown(open > 0)
+  if open > 0 then O.inside:SetAlpha(open) end
+  -- the lantern bar (then the crystals' glow)
+  if ph == "intro" or ph == "play" then
+    local p = (ph == "play") and max(0, g:Left() / g.timeMax) or 1
+    O.bar:SetWidth(max(1, O.barW * p))
+    O.bar:SetColorTexture(1, 0.45 + 0.4 * p, 0.2 + 0.1 * p, 1)
+    setText(O.lanternL, "Lantern")
+  elseif ph == "crystals" then
+    local p = max(0, g:Left() / g.crystalT)
+    O.bar:SetWidth(max(1, O.barW * p)); O.bar:SetColorTexture(0.6, 0.85, 1, 1)
+    setText(O.lanternL, "Crystals glow")
+  end
+  -- the crystals while they glow
+  local t = GetTime and GetTime() or 0
+  for i, tx in ipairs(O.crystals) do
+    local c = g.crystals[i]
+    if c and not c.got and (ph == "crystals" or ph == "open") then
+      local s = 30 * (c.size or 1)
+      tx:SetSize(s, s)
+      tx:ClearAllPoints(); tx:SetPoint("CENTER", O.area, "TOPLEFT", c.x * UD.GEO_S, -c.y * UD.GEO_S)
+      local col = g.def.glow
+      tx:SetVertexColor(col[1], col[2], col[3])
+      local fade = (ph == "crystals") and min(1, g:Left() / 1.5) or 1
+      tx:SetAlpha((0.75 + 0.25 * sin(t * 6 + i)) * fade)
+      tx:Show()
+    else tx:Hide() end
+  end
+  O.glow:SetAlpha(0.18 + 0.1 * sin(t * 2) + 0.4 * open)
+  -- listening: the dust sparkles brighter near a seam, a tink right on one
+  local x, y, inside = TCF.UI.PG.CursorIn(O.area)
+  if ph == "play" and x and inside then
+    local loud, on = g:Listen(x / UD.GEO_S, y / UD.GEO_S)
+    O.ear:ClearAllPoints(); O.ear:SetPoint("CENTER", O.area, "TOPLEFT", x, -y)
+    O.ear:SetAlpha(0.12 + 0.75 * loud); O.ear:SetSize(22 + 24 * loud, 22 + 24 * loud); O.ear:Show()
+    O.listenAcc = (O.listenAcc or 0) + e * (2 + 26 * loud)
+    if O.listenAcc >= 1 then
+      O.listenAcc = 0
+      O.P:Emit(UD.GEO_X + x, -UD.GEO_Y + y, 1, "pollen", { color = { 1, 0.95, 0.7 }, size = 0.6 + loud })
+    end
+    if on and t - (O.tinkAt or -1) >= UD.GEO_TINK - 1e-6 then
+      O.tinkAt = t
+      O.tinks = (O.tinks or 0) + 1
+      TCF:PlaySound("click")
+    end
+    O.loud, O.onSeam = loud, on
+  else
+    O.ear:Hide()
+    O.loud, O.onSeam = 0, false
+  end
+end
+
+---------------------------------------------------------------- input
+function UD.GeodeClick()
+  local v = UD.v
+  local O = v and v.geoO
+  local d = v and v.d
+  if not (O and O.g and d and d.geo == O.g) then return nil end
+  local x, y, inside = TCF.UI.PG.CursorIn(O.area)
+  if not (x and inside) then return nil end
+  local gx, gy = x / UD.GEO_S, y / UD.GEO_S
+  local ph = O.g.phase
+  if ph == "play" then return d:GeodeStrike(gx, gy) end
+  if ph == "crystals" or ph == "open" then return d:GeodeCollect(gx, gy) end
+  if ph == "result" then return UD.GeodeBack() end
+  return nil
+end
+function UD.GeodeBack()
+  local v = UD.v
+  local d = v and v.d
+  if d and d:GeodeDone() then
+    TCF:PlaySound("click")
+    return true
+  end
+  return false
+end
+
+---------------------------------------------------------------- the dive's events
+local ON = UD.ON
+local function geoO() local v = UD.v; return v and v.geoO end
+
+ON.geode = function(v, d, ev)
+  UD.OpenGeode(v, d)
+  local x, y = UD.CellXY(ev.r, ev.c)
+  v.P:Emit(x, y, 10, "sparkle")
+  v.cat:SetFaceFor("sparkle", 2)
+  UD.Sound("loot")
+end
+ON.geoPhase = function(v, d, ev) local O = geoO(); if O then O.dirty = true end end
+ON.geoCrack = function(v, d, ev)
+  local O = geoO()
+  if not (O and O.g) then return end
+  local s = ev.seg
+  local x, y = toContent((s.x1 + s.x2) / 2, (s.y1 + s.y2) / 2)
+  O.P:Emit(x, y, 6, "shards", { color = O.g.def.glow, size = 0.6 })
+  O.P:Emit(x, y, 4, "sparks")
+  O.dirty = true
+  UD.Sound("click")
+end
+ON.geoChip = function(v, d, ev)
+  local O = geoO()
+  if not (O and O.g) then return end
+  local x, y = toContent(ev.x, ev.y)
+  O.P:Emit(x, y, 4, "sparks")
+  O.F:Add("Once more", x, y - 8, { 0.9, 0.9, 1 })
+  O.dirty = true
+  UD.Sound("click")
+end
+ON.geoMiss = function(v, d, ev)
+  local O = geoO()
+  if not (O and O.g) then return end
+  local x, y = toContent(ev.x, ev.y)
+  O.P:Emit(x, y, 6, "chips", { color = O.g.def.shell })
+  O.F:Add("+1 Stress", x, y - 8, RED)
+  O.shake = 0.25
+  O.dirty = true
+end
+ON.geoFault = function(v, d, ev)
+  local O = geoO()
+  if not (O and O.g) then return end
+  local x, y = toContent(ev.x, ev.y)
+  O.P:Emit(x, y, 8, "embers", { color = { 1, 0.3, 0.2 } })
+  O.F:Add("A fault: +2 Stress", x, y - 8, RED, true)
+  O.shake = 0.3
+  O.dirty = true
+end
+ON.geoOpen = function(v, d, ev)
+  local O = geoO()
+  if not (O and O.g) then return end
+  local x, y = toContent(100, 100)
+  O.P:Emit(x, y, 1, "ring"); O.P:Emit(x, y, 14, "sparkle", { color = O.g.def.glow })
+  O.dirty = true
+  UD.Sound("loot")
+end
+ON.geoCrystal = function(v, d, ev)
+  local O = geoO()
+  if not (O and O.g) then return end
+  local x, y = toContent(ev.x, ev.y)
+  O.P:Emit(x, y, 8, "sparkle", { color = O.g.def.glow })
+  O.F:Add("+" .. fmt(ev.glim), x, y - 10, GOLDC)
+  UD.Sound("loot")
+end
+ON.geoShatter = function(v, d, ev)
+  local O = geoO()
+  if not (O and O.g) then return end
+  local x, y = toContent(100, 100)
+  O.P:Emit(x, y, 14, "shards", { color = O.g.def.shell })
+  O.P:Emit(x, y, 6, "dust", { color = O.g.def.shell })
+  O.shake = 0.3
+  O.dirty = true
+end
+
+-- the loot of a graded geode, as the right column's lines
+function UD.GeodeLootText(res)
+  local DD = TCF.DD
+  local gr = DD.GEODE_GRADES[res.grade] or DD.GEODE_GRADES[#DD.GEODE_GRADES]
+  local out = {}
+  if res.why == "time" then out[#out + 1] = "The lantern ran out and the geode cracked."
+  elseif res.why == "stress" then out[#out + 1] = "Too much Stress: the geode shattered." end
+  out[#out + 1] = string.format("+%s Glimmer into the Lockbox", fmt(res.glim))
+  if (res.oreN or 0) > 0 and res.ore then
+    local m = TCF.MAT_BY_KEY and TCF.MAT_BY_KEY[res.ore]
+    out[#out + 1] = string.format("%d %s for your Bag", res.oreN, m and m.name or res.ore)
+  end
+  out[#out + 1] = string.format("%s of your cat's income in Trade Gold when you head up", TCF.PG.Clock(res.secs))
+  if res.find then
+    local f = TCF.RARE_FIND_BY_KEY and TCF.RARE_FIND_BY_KEY[res.find]
+    out[#out + 1] = "A rare find: " .. (f and f.name or "a rare stone")
+  end
+  if res.crystal then
+    local c = DD.CRYSTAL_BY_KEY[res.crystal]
+    out[#out + 1] = "For the Cabinet: " .. (c and c.name or "a crystal")
+  end
+  if res.grade == 1 and res.time then out[#out + 1] = string.format("Opened in %.1f s", res.time) end
+  return table.concat(out, "\n"), gr
+end
+
+local WORDS = { "No Stress, and quick", "A clean break", "Cracked open at last", "In pieces" }
+ON.geoGrade = function(v, d, ev)
+  local O = geoO()
+  if not (O and O.g) then return end
+  local res = ev.result
+  local text, gr = UD.GeodeLootText(res)
+  setText(O.loot, text)
+  O.stamp:Play({ name = gr.name, color = gr.color, word = WORDS[res.grade] or "" }, O.P)
+  if res.grade == 1 then
+    UD.Sound("rare")
+    v.cat:SetFaceFor("sparkle", 2.5)
+  elseif res.grade == #TCF.DD.GEODE_GRADES then
+    v.cat:SetFaceFor("sad", 1.5)
+  else
+    UD.Sound("loot")
+    v.cat:SetFaceFor("happy", 1.5)
+  end
+  O.dirty = true
+end
+ON.geoDone = function(v, d, ev)
+  UD.CloseGeode(v)
+  v.dirty = true
+  if UD.Bounce then UD.Bounce("lockbox") end
+end
+ON.geoBlast = function(v, d, ev)
+  UD.Float("The blast cracked a geode", ev.r, ev.c, GREY)
+  v.dirty = true
+end
+ON.relic = function(v, d, ev)
+  local rl = TCF.DD.RELIC_BY_KEY[ev.key]
+  if not rl then return end
+  local x, y = UD.CellXY(ev.r, ev.c)
+  v.P:Emit(x, y, 1, "ring"); v.P:Emit(x, y, 16, "sparkle", { color = { 1, 0.85, 0.4 } })
+  UD.Float("+" .. fmt(ev.glim), ev.r, ev.c, GOLDC, true)
+  local fx, fy = UD.FieldToRoot(x, y)
+  local tx, ty = UD.LockboxTarget()
+  UD.Fly(TCF.Icon(rl.icon), fx, fy, tx, ty, function() if UD.Bounce then UD.Bounce("lockbox") end end)
+  v.B:Play(rl.name, "A relic for the Cabinet. It is safe in your Lockbox.", GOLDC)
+  v.cat:SetFaceFor("sparkle", 2.5)
+  UD.Sound("rare")
+end
+UD.ON = ON
+
+---------------------------------------------------------------- hooks: a frame, a new dive, the panel
+local renderDive = UD.RenderDive
+function UD.RenderDive(e)
+  renderDive(e)
+  local v = UD.v
+  local O = v and v.geoO
+  if O and O.g then
+    if v.d ~= O.d then UD.CloseGeode(v) else UD.RenderGeode(e) end
+  end
+end
+
+local attach = UD.Attach
+function UD.Attach(d)
+  attach(d)
+  local v = UD.v
+  if not v then return end
+  if d and d.geo and not d.done then UD.OpenGeode(v, d)
+  elseif v.geoO then
+    v.geoO.g, v.geoO.d = nil, nil
+    v.geoO:Hide()
+  end
+end
+
+-- the Head Up button waits while a geode is open (its tooltip says why)
+local headUpTip = UD.HeadUpTip
+function UD.HeadUpTip(tt)
+  local v = UD.v
+  if v and v.d and v.d.geo and not v.d.done then
+    tt:AddLine("Head Up", 1, 0.82, 0)
+    tt:AddLine("Finish the geode first. Its loot goes into your Lockbox either way.", 1, 1, 1, true)
+    return
+  end
+  return headUpTip(tt)
+end
+
+-- the status strip while a geode is open
+local hintLine = UD.HintLine
+function UD.HintLine(d)
+  if d and not d.done and d.geo then return "Geode Seams: the dive waits while your cat works on the geode." end
+  return hintLine(d)
+end
+
+---------------------------------------------------------------- the Dive Report
+-- geodes and relics are Lockbox Glimmer: they join the "Sent up and Lockbox" row
+local showReport = UD.ShowReport
+function UD.ShowReport(rep)
+  showReport(rep)
+  local v = UD.v
+  local f = v and v.report
+  local res = rep and rep.result
+  if not (f and f.rows and res) then return end
+  local extra = (res.geoGlim or 0) + (res.relicGlim or 0)
+  if extra <= 0 then return end
+  local rows = {}
+  for _, r in ipairs(f.rows) do
+    if (r.l.cache or "") ~= "" then rows[#rows + 1] = { r.l.cache, r.r.cache or "" } end
+  end
+  local merged = false
+  for _, e in ipairs(rows) do
+    if e[1] == "Sent up and Lockbox" then
+      e[1], e[2] = "Sent up, Lockbox and geodes", fmt((res.safePart or 0) + extra)
+      merged = true
+    end
+  end
+  if not merged then table.insert(rows, min(2, #rows + 1), { "Lockbox: geodes and relics", fmt(extra) }) end
+  for i, r in ipairs(f.rows) do
+    local e = rows[i]
+    setText(r.l, e and e[1] or ""); setText(r.r, e and e[2] or "")
+  end
+end
+
+-- the report's lines: the geodes graded and anything new for the Cabinet (on the last line when all
+-- three are in use)
+local homeLines = UD.HomeLines
+function UD.HomeLines(rep)
+  local out = homeLines(rep)
+  if not rep then return out end
+  local DD = TCF.DD
+  local parts = {}
+  local g = rep.geodes or {}
+  local graded = {}
+  for i, gr in ipairs(DD.GEODE_GRADES) do
+    if (g[i] or 0) > 0 then graded[#graded + 1] = string.format("%d %s", g[i], gr.name) end
+  end
+  if #graded > 0 then parts[#parts + 1] = "Geodes: " .. table.concat(graded, ", ") end
+  local new = {}
+  for _, k in ipairs(rep.newRelics or {}) do local rl = DD.RELIC_BY_KEY[k]; if rl then new[#new + 1] = rl.name end end
+  for _, k in ipairs(rep.newCrystals or {}) do local c = DD.CRYSTAL_BY_KEY[k]; if c then new[#new + 1] = c.name end end
+  if #new > 0 then parts[#parts + 1] = "New in the Cabinet: " .. table.concat(new, ", ", 1, min(#new, 2)) .. (#new > 2 and " and more" or "") end
+  if #parts == 0 then return out end
+  local line = table.concat(parts, ". ")
+  if #out < UD.REPORT_LINES then out[#out + 1] = line else out[#out] = line end
+  return out
+end

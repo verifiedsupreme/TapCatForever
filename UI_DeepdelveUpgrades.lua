@@ -35,10 +35,10 @@ UD.UP_TIP = {
   cart = "A mine cart that takes a full pouch up to the surface and comes back down, so your cat can keep digging.",
   ladder = "More ladders a dive, to climb back up out of the holes you dig.",
   powder = "Blasting Powder charges to set with a click near your cat. They break the rock around them, and the ore drops as loot. Dense Blasting Powder blasts further.",
-  sense = "Ore Sense: every few seconds, ore past your light shows as a blip. Gems from level 3, rare nodes from level 6.",
+  sense = "Ore Sense: every few seconds, ore past your light shows as a blip. Gems and geodes from level 3, rare nodes and relics from level 6.",
   fur = "Thick Fur: one more stamina paw a level, and from level 2 your cat can fall further without getting hurt.",
   luck = "Lucky Paw: more Glimmer from every dive.",
-  ear = "Geologist's Ear: hear geodes in the rock. It comes with geodes.",
+  ear = "Geologist's Ear: in Geode Seams you hear the seams from further away and can strike a little off them, the crystals glow 1 second longer a level, and level 3 adds a 4th Stress pip.",
   brawl = "Brawler's Paws: your bonks hit creatures harder, so they go down in fewer bonks.",
   gauge = "Gnomish Depth Gauge: loose rock and hazard tells show a cell or more past your light.",
 }
@@ -61,10 +61,12 @@ function UD.UpgradeEffect(key, L)
   elseif key == "sense" then
     if L == 0 then return "no Ore Sense" end
     return string.format("%d %s past the light%s", L, L == 1 and "cell" or "cells",
-      L >= N.SENSE_RARE and ", gems, rare nodes" or (L >= N.SENSE_GEMS and ", gems" or ""))
+      L >= N.SENSE_RARE and ", gems, geodes, rare nodes, relics" or (L >= N.SENSE_GEMS and ", gems, geodes" or ""))
   elseif key == "fur" then return string.format("%d paws%s", N.PAWS + L, L >= 2 and ", softer falls" or "")
   elseif key == "luck" then return string.format("Glimmer x%.2f", N.LUCK ^ L)
-  elseif key == "ear" then return L == 0 and "not yet" or string.format("level %d", L)
+  elseif key == "ear" then
+    if L == 0 then return "no Ear" end
+    return string.format("+%d%% reach, %d s of crystals%s", floor(N.GEO_EAR * 100 * L + 0.5), N.GEO_CRYSTAL + L, L >= N.GEO_EAR_PIP and ", 4 Stress pips" or "")
   elseif key == "brawl" then return string.format("bonks x%.2f", N.BRAWL ^ L)
   elseif key == "gauge" then return L == 0 and "no gauge" or string.format("tells %d %s past the light", L, L == 1 and "cell" or "cells")
   end

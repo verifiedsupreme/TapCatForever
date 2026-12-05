@@ -630,8 +630,11 @@ function Dive:Sense()
       local dist = sqrt(dr * dr + dc * dc)
       if dist > lr and dist <= R then
         local def = BLOCKS[self:Cell(r, c)]
-        if def and (def.kind == "ore" or (def.kind == "gem" and ((def.find and L >= N.SENSE_RARE) or (not def.find and L >= N.SENSE_GEMS)))) then
-          list[#list + 1] = { r = r, c = c, id = def.id, dist = dist, rare = def.find and true or nil }
+        -- (M5) geodes from L3 with the gems, relics from L6 with the rare nodes
+        local rare = def and (def.find or def.kind == "relic")
+        if def and (def.kind == "ore" or ((def.kind == "gem" or def.kind == "geode" or def.kind == "relic")
+            and ((rare and L >= N.SENSE_RARE) or (not rare and L >= N.SENSE_GEMS)))) then
+          list[#list + 1] = { r = r, c = c, id = def.id, dist = dist, rare = rare and true or nil }
         end
       end
     end

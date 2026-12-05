@@ -26,17 +26,23 @@ from make_casino_art import P, L, C, E, R, shine, star, INK, GOLD, GOLD2
 # ---------------------------------------------------------------- the block layout (keep in step with UD.ATLAS)
 # per biome: (block key, variants) in cell order
 ATLAS = {
-    1: [("dirt", 4), ("clay", 2), ("gravel", 2), ("roots", 2), ("grass", 2), ("o_copper", 2), ("g_malachite", 1)],
-    2: [("sandstone", 4), ("clay", 2), ("gravel", 2), ("o_copper", 2), ("o_tin", 2), ("g_malachite", 1), ("g_tigerseye", 1)],
+    1: [("dirt", 4), ("clay", 2), ("gravel", 2), ("roots", 2), ("grass", 2), ("o_copper", 2), ("g_malachite", 1),
+        ("geode_topsoil", 1)],
+    2: [("sandstone", 4), ("clay", 2), ("gravel", 2), ("o_copper", 2), ("o_tin", 2), ("g_malachite", 1), ("g_tigerseye", 1),
+        ("geode_copper", 1), ("relic_candle", 1)],
     3: [("stone", 4), ("o_tin", 2), ("o_silver", 2), ("o_copper", 2), ("g_shadowgem", 1), ("g_mossagate", 1), ("g_moonstone", 1),
-        ("loose_stone", 2), ("water_stone", 1), ("gas_stone", 1), ("hot_stone", 1), ("r_blackdiamond", 1)],
+        ("loose_stone", 2), ("water_stone", 1), ("gas_stone", 1), ("hot_stone", 1), ("r_blackdiamond", 1),
+        ("geode_deadmines", 1), ("relic_lamp", 1)],
     4: [("granite", 4), ("o_iron", 2), ("o_gold", 2), ("o_tin", 2), ("g_jade", 1), ("g_citrine", 1), ("g_moonstone", 1),
-        ("loose_granite", 2), ("water_granite", 1), ("gas_granite", 1), ("hot_granite", 1), ("r_blackdiamond", 1)],
+        ("loose_granite", 2), ("water_granite", 1), ("gas_granite", 1), ("hot_granite", 1), ("r_blackdiamond", 1),
+        ("geode_silverstream", 1), ("relic_compass", 1)],
     5: [("slate", 4), ("o_mithril", 2), ("o_truesilver", 2), ("o_gold", 2), ("g_aquamarine", 1), ("g_citrine", 1),
-        ("loose_slate", 2), ("water_slate", 1), ("gas_slate", 1), ("hot_slate", 1), ("r_blackdiamond", 1), ("r_starruby", 1)],
+        ("loose_slate", 2), ("water_slate", 1), ("gas_slate", 1), ("hot_slate", 1), ("r_blackdiamond", 1), ("r_starruby", 1),
+        ("geode_uldaman", 1), ("relic_idol", 1)],
     6: [("basalt", 4), ("o_thorium", 2), ("o_truesilver", 2), ("o_arcane", 2), ("g_opal", 1), ("g_emerald", 1),
         ("g_sapphire", 1), ("g_diamond", 1), ("loose_basalt", 2), ("water_basalt", 1), ("gas_basalt", 1),
-        ("hot_basalt", 1), ("magma", 2), ("o_obsidian", 2), ("r_blackdiamond", 1), ("r_starruby", 1)],
+        ("hot_basalt", 1), ("magma", 2), ("o_obsidian", 2), ("r_blackdiamond", 1), ("r_starruby", 1),
+        ("geode_cauldron", 1), ("relic_seal", 1)],
 }
 # liquid.tga (512 x 128, 8 x 2 cells of 64 px): two frames each of water, the water's top, lava, the
 # lava's top, then gas; UD.LIQUID in UI_Deepdelve.lua names the first cell of each
@@ -335,11 +341,141 @@ def tiles(biome):
             elif key in ORE: cells.append(ore_tile(biome, key, v))
             elif key in GEM: cells.append(gem_tile(biome, key))
             elif key in RARE: cells.append(rare_tile(biome, key))
+            elif key.startswith("geode_"): cells.append(geode_tile(biome, key))
+            elif key.startswith("relic_"): cells.append(relic_tile(biome, key))
             else: cells.append(hazard_tile(biome, key, v))
     o = ""
     for i, svg in enumerate(cells):
         o += '<g transform="translate(%d %d)">%s</g>' % ((i % 8) * 64, (i // 8) * 64, svg)
     return o
+
+
+
+# ---------------------------------------------------------------- geodes and relics (M5)
+# a geode block: a round speckled stone set in the biome's rock, a hint of crystal glow in a crack.
+# shell and glow colours by tier (DD.GEODE_TIERS)
+GEODE = {
+    "geode_topsoil": ("#d6b88e", "#ffbcdb"), "geode_copper": ("#d6b88e", "#ffbcdb"),
+    "geode_deadmines": ("#b8bcc4", "#8cdcff"), "geode_silverstream": ("#9eadcc", "#c794ff"),
+    "geode_uldaman": ("#d0846b", "#ffd15c"), "geode_cauldron": ("#807a85", "#ff7a52"),
+}
+
+
+def geode_tile(biome, key):
+    rng = random.Random("%s-%s" % (biome, key))
+    rock = BIOME_ROCK[biome]
+    o = block_base(rock, rng) + details(rock, rng)
+    shell, glow = GEODE[key]
+    o += E(33, 37, 22, 20, "#000000", 0, .3)                  # its hollow in the rock
+    o += P(blob(32, 34, 21, rng, 9, .1), shell, 2.6)
+    o += E(26, 26, 9, 5, "#ffffff", 0, .35, -30)
+    for _ in range(14):                                       # the speckles
+        a, d = rng.uniform(0, 6.28), rng.uniform(2, 17)
+        o += C(32 + math.cos(a) * d, 34 + math.sin(a) * d, rng.uniform(.8, 1.8), "#5a4636", 0, .55)
+    seam = "M 18 30 L 26 36 L 32 32 L 40 40 L 47 36"
+    o += L(seam, "#1c120c", 3.6, .85) + L(seam, glow, 1.6, .95)
+    o += C(32, 33, 3, glow, 0, .55) + P(star(4, 5, 1.4, 44, 22), "#ffffff", 0, .9)
+    return o
+
+
+# a relic block: the biome's rock with a gold glint round something old half buried in it
+def relic_obj(key):
+    if key == "relic_candle":     # a kobold candle stub
+        return R(26, 30, 12, 20, 3, "#f4e6c4", 2.2) + P("M 32 18 Q 38 24 32 30 Q 26 24 32 18 Z", "#ffb02e", 2) \
+            + E(32, 26, 2.4, 3.4, "#fff3a0", 0) + E(32, 50, 11, 3, "#e8d7b0", 2)
+    if key == "relic_lamp":       # a miner's lamp
+        return R(24, 24, 16, 22, 4, "#ffe08a", 2.4) + R(22, 20, 20, 6, 2, "#6f7882", 2.2) + R(22, 44, 20, 6, 2, "#6f7882", 2.2) \
+            + L("M 26 20 Q 32 10 38 20", "#6f7882", 2.4) + E(32, 35, 3, 6, "#ff9d2a", 0)
+    if key == "relic_compass":    # a brass compass
+        return C(32, 34, 13, "#d9a441", 2.6) + C(32, 34, 9.5, "#f6efd8", 1.6) \
+            + P("M 32 26 L 35 34 L 32 42 L 29 34 Z", "#e8505b", 1.2) + C(32, 34, 1.6, INK, 0) + C(32, 19, 3, "#d9a441", 2)
+    if key == "relic_idol":       # a lumpy trogg idol
+        return P("M 24 50 L 24 30 Q 24 18 32 18 Q 40 18 40 30 L 40 50 Z", "#a98d6a", 2.6) \
+            + C(28.5, 29, 2.2, "#ffd24a", 0) + C(35.5, 29, 2.2, "#ffd24a", 0) + L("M 28 38 L 36 38", INK, 2) \
+            + L("M 26 44 L 38 44", "#7d6448", 1.6)
+    return C(32, 34, 13, "#b5302f", 2.6) + C(32, 34, 8, "#d8504a", 0, .8) \
+        + P(star(6, 6, 3, 32, 34), "#ffd0a0", 1.2) + P("M 22 44 L 18 52 L 26 48 Z", "#b5302f", 1.6)   # a red wax seal
+
+
+def relic_tile(biome, key):
+    rng = random.Random("%s-%s" % (biome, key))
+    rock = BIOME_ROCK[biome]
+    o = block_base(rock, rng) + details(rock, rng)
+    o += C(32, 34, 22, "#ffd24a", 0, .2) + C(32, 34, 18, "#000000", 0, .3)
+    o += relic_obj(key)
+    o += L("M 8 40 Q 20 36 30 44", ROCK[rock][1], 5, .9)      # rock still over a corner of it
+    for x, y, sz in ((50, 14, 6), (12, 18, 4.5), (52, 50, 3.5)):
+        o += P(star(4, sz, sz / 4, x, y), "#fff6c0", 0, .95)
+    return o
+
+
+# the Geode Seams overlay (512 x 512, drawn on 360 x 260 in the game): a stone table in a mine tunnel
+# with a hanging lantern
+def geode_table():
+    o = lin("gtw", [("0", "#2b2018", "1"), ("1", "#120c08", "1")]) + '<rect width="512" height="512" fill="url(#gtw)"/>'
+    rng = random.Random("table")
+    for _ in range(40):                                        # the tunnel's rock wall
+        x, y = rng.uniform(0, 512), rng.uniform(0, 330)
+        o += P(blob(x, y, rng.uniform(16, 40), rng, 7, .2), rng.choice(("#3a2c22", "#33271e", "#40322a")), 3, .9)
+    for x in (34, 478):                                        # the timbers
+        o += R(x - 18, -10, 36, 400, 6, WOOD3, 6)
+    o += R(-10, 18, 532, 34, 6, WOOD, 6) + L("M 0 34 L 512 34", WOOD2, 3, .7)
+    o += grad("glow", [("0", "#ffd27a", ".55"), ("1", "#ffd27a", "0")]) + '<circle cx="256" cy="150" r="250" fill="url(#glow)"/>'
+    o += L("M 256 52 L 256 84", INK, 4)                         # the lantern
+    o += R(236, 84, 40, 50, 8, "#ffe08a", 5) + R(230, 78, 52, 12, 4, IRON, 4) + R(230, 130, 52, 12, 4, IRON, 4)
+    o += E(256, 110, 6, 13, "#ff9d2a", 0)
+    o += P("M 20 360 L 492 360 L 512 512 L 0 512 Z", "#7d746a", 6)   # the stone table
+    o += P("M 20 360 L 492 360 L 498 390 L 14 390 Z", "#9a9187", 0, .9)
+    o += L("M 40 420 L 160 430 M 300 450 L 470 440", "#5e564e", 3, .7)
+    o += E(256, 384, 150, 22, "#000000", 0, .3)                 # the geode's shadow
+    for x, y in ((80, 400), (420, 410), (150, 470)):           # chips of rock
+        o += P(blob(x, y, 8, rng, 6, .3), "#8d8479", 3)
+    return o
+
+
+def geode_shell():
+    """a round speckled stone in pale grey (the game tints it by tier); halves slide apart when it opens"""
+    rng = random.Random("shell")
+    o = grad("gs", [("0", "#ffffff", "1"), (".7", "#d8d8d8", "1"), ("1", "#a8a8a8", "1")], extra=' cx=".38" cy=".34" r=".75"')
+    o += C(128, 128, 112, "url(#gs)", 7)
+    for _ in range(90):
+        a, d = rng.uniform(0, 6.28), rng.uniform(0, 96)
+        o += C(128 + math.cos(a) * d, 128 + math.sin(a) * d, rng.uniform(1.5, 4.5), rng.choice(("#6f6a66", "#8a8580", "#5a5552")), 0, .55)
+    for _ in range(9):
+        a, d = rng.uniform(0, 6.28), rng.uniform(20, 84)
+        o += P(blob(128 + math.cos(a) * d, 128 + math.sin(a) * d, rng.uniform(6, 12), rng, 6, .3), "#bdbdbd", 2.5, .8)
+    o += E(92, 78, 36, 18, "#ffffff", 0, .45, -35)
+    return o
+
+
+def geode_inside():
+    """the open cavity: a pale rind round a hollow of crystal points (the game tints it by tier)"""
+    rng = random.Random("inside")
+    o = C(128, 128, 112, "#d9d9d9", 7) + C(128, 128, 96, "#bcbcbc", 3)
+    o += grad("gi", [("0", "#ffffff", "1"), (".6", "#e6e6e6", "1"), ("1", "#9a9a9a", "1")]) + C(128, 128, 88, "url(#gi)", 3)
+    for k in range(34):                                         # crystal points round the wall, pointing in
+        a = k * 6.283 / 34 + rng.uniform(-.05, .05)
+        r0, r1 = 88, rng.uniform(56, 70)
+        w = .1
+        x0, y0 = 128 + math.cos(a - w) * r0, 128 + math.sin(a - w) * r0
+        x1, y1 = 128 + math.cos(a) * r1, 128 + math.sin(a) * r1
+        x2, y2 = 128 + math.cos(a + w) * r0, 128 + math.sin(a + w) * r0
+        o += P("M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (x0, y0, x1, y1, x2, y2), rng.choice(("#ffffff", "#eeeeee", "#dcdcdc")), 2, .95)
+    for _ in range(10):
+        x, y = 128 + rng.uniform(-40, 40), 128 + rng.uniform(-40, 40)
+        o += P(star(4, rng.uniform(4, 8), 1.4, x, y), "#ffffff", 0, .8)
+    return o
+
+
+def crystal():
+    """one crystal cluster (64 px, pale, tinted in game)"""
+    o = ""
+    for x, y, h, a in ((22, 52, 30, -22), (42, 52, 34, 20), (32, 54, 44, 0)):
+        o += '<g transform="rotate(%s %s %s)">' % (a, x, y)
+        o += P("M %s %s L %s %s L %s %s L %s %s L %s %s Z" % (x - 7, y, x - 7, y - h + 9, x, y - h, x + 7, y - h + 9, x + 7, y), "#f2f2f2", 2.6)
+        o += P("M %s %s L %s %s L %s %s Z" % (x - 5, y - 2, x - 5, y - h + 10, x, y - h + 3), "#ffffff", 0, .9)
+        o += '</g>'
+    return o + P(star(4, 7, 1.6, 50, 14), "#ffffff", 0, .95)
 
 
 # ---------------------------------------------------------------- back walls (256, tileable, dark)
@@ -1032,6 +1168,9 @@ GROUPS = [
     (32, 512, {"gauge": gauge}),
     (512, 128, {"sign": sign, "sky": sky}),
     (1024, 512, {"surface": surface}),
+    (512, 512, {"geode_table": geode_table}),
+    (256, 256, {"geode_shell": geode_shell, "geode_inside": geode_inside}),
+    (64, 64, {"crystal": crystal}),
 ]
 # drawn larger than they are stored (resampled down for clean edges)
 STORE = {"cat_helm": (128, 128)}

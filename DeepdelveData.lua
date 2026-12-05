@@ -312,6 +312,145 @@ function DD.BiomeValue(b)
   return bio.v
 end
 
+---------------------------------------------------------------- geodes, relics and the Cabinet (design 4.1, 4.3, 6.4, M5)
+-- the nine geode tiers, shallow to deep: seams to crack, the shell's tint and the crystals' tint
+DD.GEODE_TIERS = {
+  { key = "rough",    name = "Rough Geode",     seams = 3, shell = { 0.84, 0.72, 0.56 }, glow = { 1, 0.74, 0.86 } },
+  { key = "coarse",   name = "Coarse Geode",    seams = 3, shell = { 0.72, 0.74, 0.77 }, glow = { 0.55, 0.86, 1 } },
+  { key = "heavy",    name = "Heavy Geode",     seams = 3, shell = { 0.62, 0.68, 0.8 },  glow = { 0.78, 0.58, 1 } },
+  { key = "solid",    name = "Solid Geode",     seams = 4, shell = { 0.82, 0.52, 0.42 }, glow = { 1, 0.82, 0.36 } },
+  { key = "dense",    name = "Dense Geode",     seams = 4, shell = { 0.5, 0.48, 0.52 },  glow = { 1, 0.48, 0.32 } },
+  { key = "darkiron", name = "Dark Iron Geode", seams = 4, shell = { 0.48, 0.32, 0.32 }, glow = { 0.95, 0.25, 0.3 } },
+  { key = "obsidian", name = "Obsidian Geode",  seams = 5, shell = { 0.36, 0.3, 0.44 },  glow = { 0.72, 0.62, 1 } },
+  { key = "molten",   name = "Molten Geode",    seams = 5, shell = { 0.66, 0.32, 0.18 }, glow = { 1, 0.62, 0.22 } },
+  { key = "egg",      name = "Obsidian Egg",    seams = 5, shell = { 0.26, 0.22, 0.3 },  glow = { 1, 0.86, 0.42 } },
+}
+DD.GEODE_TIER_BY_KEY = {}
+for i, t in ipairs(DD.GEODE_TIERS) do t.index = i; DD.GEODE_TIER_BY_KEY[t.key] = t end
+-- the grades, best first (stats.geodes keeps them in this order). glim and crystal are in v, the biome's
+-- ore Glimmer value; ore: blocks of the biome's ore; secs: Trade Gold seconds of the cat's own income;
+-- rare: the chance of a rare find for the cat's Bag
+DD.GEODE_GRADES = {
+  { key = "perfect",   name = "Perfect",   glim = 14, crystal = 2, ore = 8, secs = 240, rare = 0.12, color = { 1, 0.84, 0.3 } },
+  { key = "clean",     name = "Clean",     glim = 9,  crystal = 2, ore = 5, secs = 160, rare = 0.05, color = { 0.55, 1, 0.6 } },
+  { key = "rough",     name = "Rough",     glim = 5,  crystal = 1, ore = 3, secs = 90,  rare = 0,    color = { 0.9, 0.78, 0.6 } },
+  { key = "shattered", name = "Shattered", glim = 1,  crystal = 0, ore = 0, secs = 40,  rare = 0,    color = { 0.72, 0.72, 0.78 } },
+}
+-- a geode block in each biome's rock (the rock's hardness, so it breaks with the biome's hits); the
+-- Magma Halls hold Obsidian geodes up top and Molten ones in their lower half (from row 322)
+DD.GEODE_BLOCKS = {}
+local GEODE_AT = { { 1, 1 }, { 2, 1 }, { 3, 2 }, { 4, 3 }, { 5, 4 }, { 6, 5 }, { 7, 6 }, { 8, 7 }, { 8, 8, 322 }, { 9, 9 } }
+for _, g in ipairs(GEODE_AT) do
+  local bio = DD.BIOMES[g[1]]
+  local rock = DD.BLOCKS[DD.B[bio.rock[1][1]]]
+  local tier = DD.GEODE_TIERS[g[2]]
+  local def = block({ key = "geode_" .. bio.key .. (g[3] and "_low" or ""), name = tier.name, kind = "geode", H = rock.H,
+                      tint = tier.glow, tier = g[2], biome = g[1], from = g[3], glint = "geode" })
+  DD.GEODE_BLOCKS[#DD.GEODE_BLOCKS + 1] = def
+end
+-- the geode block for row r (nil in the chamber)
+function DD.GeodeBlockAt(r)
+  local b = DD.BiomeIndex(r)
+  local pick
+  for _, def in ipairs(DD.GEODE_BLOCKS) do
+    if def.biome == b and (not def.from or r >= def.from) then pick = def end
+  end
+  return pick
+end
+
+-- the Cabinet's 18 crystals, 2 a geode tier; a Perfect geode may hold one its cat hasn't found (1 in 8)
+DD.CRYSTALS = {
+  { key = "c_rosequartz",  tier = 1, name = "Elwynn Rose Quartz",      icon = "INV_Misc_Gem_Pearl_03",      tint = { 1, 0.75, 0.85 },
+    lore = "Pink as the Elwynn dawn. The kobolds of Fargodeep think it tastes of candle wax." },
+  { key = "c_candlequartz", tier = 1, name = "Fargodeep Candle Quartz", icon = "INV_Misc_Gem_Opal_03",       tint = { 1, 0.82, 0.5 },
+    lore = "It holds a tiny flame of light inside, like a kobold candle that never goes out." },
+  { key = "c_seaglass",    tier = 2, name = "Moonbrook Sea Glass",      icon = "INV_Misc_Gem_Crystal_02",    tint = { 0.55, 0.9, 1 },
+    lore = "Smoothed by the sea water that flooded the Deadmines under Moonbrook." },
+  { key = "c_sunstone",    tier = 2, name = "Westfall Sunstone",        icon = "INV_Misc_Gem_Opal_01",       tint = { 1, 0.85, 0.35 },
+    lore = "Golden as the Westfall wheat the Defias left to rot." },
+  { key = "c_bluestone",   tier = 3, name = "Loch Modan Bluestone",     icon = "INV_Misc_Gem_Sapphire_02",   tint = { 0.45, 0.6, 1 },
+    lore = "The blue of the Loch on a still morning, found deep under the Silver Stream Mine." },
+  { key = "c_amethyst",    tier = 3, name = "Thelsamar Amethyst",       icon = "INV_Misc_Gem_Amethyst_01",   tint = { 0.78, 0.55, 1 },
+    lore = "The dwarves of Thelsamar set these in their mugs. The Tunnel Rats eat off them." },
+  { key = "c_topaz",       tier = 4, name = "Stonevault Topaz",         icon = "INV_Misc_Gem_Opal_02",       tint = { 1, 0.72, 0.3 },
+    lore = "Warm as Badlands sand. The Stonevault troggs fight over every one." },
+  { key = "c_prism",       tier = 4, name = "Norgannon Prism",          icon = "INV_Misc_Gem_Diamond_01",    tint = { 0.85, 0.95, 1 },
+    lore = "Cut in straight Titan lines, like the Discs of Norgannon deep in Uldaman." },
+  { key = "c_fireopal",    tier = 5, name = "Searing Gorge Fire Opal",  icon = "INV_Misc_Gem_Ruby_02",       tint = { 1, 0.45, 0.3 },
+    lore = "It glows like the slag pits of the Cauldron long after you take it out." },
+  { key = "c_citrine",     tier = 5, name = "Thorium Point Citrine",    icon = "INV_Misc_Gem_Opal_01",       tint = { 1, 0.9, 0.4 },
+    lore = "The Thorium Brotherhood pays well for these, and asks no questions." },
+  { key = "c_garnet",      tier = 6, name = "Shadowforge Garnet",       icon = "INV_Misc_Gem_Bloodstone_01", tint = { 0.95, 0.22, 0.3 },
+    lore = "Dark red, like the forges of Shadowforge City." },
+  { key = "c_onyx",        tier = 6, name = "Anvilrage Onyx",           icon = "INV_Misc_Gem_06",            tint = { 0.45, 0.42, 0.5 },
+    lore = "The Anvilrage guards polish these for their emperor, Dagran Thaurissan." },
+  { key = "c_smokyquartz", tier = 7, name = "Lothos Smoky Quartz",      icon = "INV_Misc_Gem_Crystal_01",    tint = { 0.7, 0.62, 0.85 },
+    lore = "Found near Lothos Riftwaker's ledge, where the smoke of the Molten Core comes up." },
+  { key = "c_obsidianshard", tier = 7, name = "Blackrock Obsidian Shard", icon = "INV_Stone_15",           tint = { 0.6, 0.5, 0.85 },
+    lore = "Glass made where lava met water under Blackrock Mountain." },
+  { key = "c_fireagate",   tier = 8, name = "Magmadar Fire Agate",      icon = "INV_Misc_Gem_Bloodstone_02", tint = { 1, 0.55, 0.2 },
+    lore = "Banded like the hide of Magmadar, the great core hound." },
+  { key = "c_embercrystal", tier = 8, name = "Garr Ember Crystal",      icon = "INV_Misc_Gem_Ruby_02",       tint = { 1, 0.65, 0.3 },
+    lore = "It hums like the firesworn that circle Garr." },
+  { key = "c_heartstone",  tier = 9, name = "Golemagg Heartstone",      icon = "INV_Misc_Gem_Bloodstone_01", tint = { 1, 0.35, 0.2 },
+    lore = "As heavy as Golemagg the Incinerator's heart, and nearly as hot." },
+  { key = "c_sulfsunstone", tier = 9, name = "Sulfuron Sunstone",       icon = "INV_Misc_Gem_Opal_01",       tint = { 1, 0.88, 0.45 },
+    lore = "A spark of the Firelord's own hammer, caught in stone." },
+}
+DD.CRYSTAL_BY_KEY = {}
+for i, c in ipairs(DD.CRYSTALS) do c.index = i; DD.CRYSTAL_BY_KEY[c.key] = c end
+
+-- the 12 relics (design 4.3): a glinting block in its biome, about 1 dive in 25, each found once. The
+-- relics of the deeper halls wait for their milestone with their biome (DD.BiomeOpen).
+DD.RELICS = {
+  { key = "candle",  biome = 2, name = "Fargodeep Kobold Candle",  icon = "INV_Misc_Candle_02",
+    lore = "A stub of wax a Fargodeep kobold would not let go of. You no take candle." },
+  { key = "lamp",    biome = 3, name = "Defias Miner's Lamp",      icon = "INV_Misc_Lantern_01",
+    lore = "Left behind in the Deadmines when Edwin VanCleef's miners ran from the flood." },
+  { key = "compass", biome = 4, name = "Ironband's Compass",       icon = "INV_Misc_PocketWatch_02",
+    lore = "Prospector Ironband lost it in Loch Modan. The needle still swings toward iron." },
+  { key = "idol",    biome = 5, name = "Stonevault Trogg Idol",    icon = "INV_Misc_Idol_03",
+    lore = "A lumpy stone idol the troggs of Uldaman carved for their chieftain." },
+  { key = "seal",    biome = 6, name = "Thorium Brotherhood Seal", icon = "INV_Misc_Rune_06",
+    lore = "The seal of the dwarves of Thorium Point, pressed in red wax." },
+  { key = "key",     biome = 7, name = "Shadowforge Key",          icon = "INV_Misc_Key_14",
+    lore = "It opens the gates of Shadowforge City. The Anvilrage Guardsmen carry them too." },
+  { key = "mug",     biome = 7, name = "Dark Iron Ale Mug",        icon = "INV_Drink_05",
+    lore = "From the Grim Guzzler. Plugger Spazzring swears it was never his." },
+  { key = "fiery",   biome = 8, name = "Fiery Core",               icon = "INV_Misc_Gem_Bloodstone_02",
+    lore = "Still warm and still glowing. Best not held for long." },
+  { key = "lavacore", biome = 9, name = "Lava Core",               icon = "INV_Misc_Gem_Bloodstone_01",
+    lore = "The cooled heart of a lava elemental from the Molten Core." },
+  { key = "ingot",   biome = 9, name = "Sulfuron Ingot",           icon = "INV_Ingot_Eternium",
+    lore = "Pure Sulfuron, the metal of the Firelord's own hammer." },
+  { key = "rune",    biome = 9, name = "Rune of the Firelord",     icon = "INV_Misc_Rune_02",
+    lore = "One of the runes the Flamewakers keep burning across the Molten Core." },
+  { key = "ember",   biome = 10, name = "Executus's Ember",        icon = "Spell_Fire_Fire",
+    lore = "An ember from Majordomo Executus's own fire, the one he summons the Firelord with." },
+}
+DD.RELIC_BY_KEY = {}
+for i, rl in ipairs(DD.RELICS) do
+  rl.index = i
+  DD.RELIC_BY_KEY[rl.key] = rl
+  local bio = DD.BIOMES[rl.biome]
+  local rock = DD.BLOCKS[DD.B[bio.rock[1][1]]]
+  rl.block = block({ key = "relic_" .. rl.key, name = "Glinting " .. rock.name:lower(), kind = "relic", H = rock.H,
+                     tint = { 1, 0.85, 0.4 }, relic = rl.key, biome = rl.biome, glint = "relic" }).id
+end
+
+-- what the Cabinet gives: a cosmetic for each full row of 6 crystals, and every 4 relics (design 6.4);
+-- the title for all 18 crystals. id: the cosmetic's item (granted once the item is in the game)
+DD.CABINET_ROWS = {
+  { row = 1, key = "lantern", id = "dd_geode_lantern", name = "Geode Lantern",  slot = "off hand" },
+  { row = 2, key = "satchel", id = "dd_crystal_satchel", name = "Crystal Satchel", slot = "back" },
+  { row = 3, key = "chips",   id = "tap_dd_crystal",   name = "Crystal Chips",  slot = "tap effect" },
+}
+DD.RELIC_REWARDS = {
+  { n = 4, key = "cartpack", id = "dd_ore_cart_pack", name = "Ore Cart Pack", slot = "back" },
+  { n = 8, key = "sulfpick", id = "dd_sulfuron_pick", name = "Sulfuron Pick", slot = "main hand" },
+}
+DD.GEODE_TITLE = "the Geode Whisperer"
+
 ---------------------------------------------------------------- creatures (design 2.6, M3)
 -- kind: walker (walks floors, turns at walls), caster (stands, casts), flyer (flies through open
 -- cells), thrower (patrols a ledge, throws hammers along its row), chaser (crawls after the cat).

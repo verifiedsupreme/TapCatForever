@@ -114,6 +114,7 @@ DeepdelveHazards.lua
 DeepdelveCreatures.lua
 DeepdelveKit.lua
 DeepdelveRewards.lua
+DeepdelveGeode.lua
 UI_DeathRoll.lua
 UI_RPS.lua
 Welcome.lua
@@ -142,6 +143,8 @@ UI_DeepdelveWorld.lua
 UI_DeepdelveKit.lua
 UI_DeepdelveUpgrades.lua
 UI_DeepdelveRecords.lua
+UI_DeepdelveGeode.lua
+UI_DeepdelveCabinet.lua
 UI_Window.lua
 Compendium.lua
 AdventureSources.lua

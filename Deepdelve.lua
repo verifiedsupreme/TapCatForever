@@ -1089,8 +1089,8 @@ local function repair(st)
   local auto = tbl(st, "kitAuto")
   for k, v in pairs(auto) do if type(k) ~= "string" or type(v) ~= "boolean" then auto[k] = nil end end
   if st.sellOre ~= nil and type(st.sellOre) ~= "boolean" then st.sellOre = nil end
-  trueSet(tbl(st, "cab"), function(k) return type(k) == "string" end)
-  trueSet(tbl(st, "relics"), function(k) return type(k) == "string" end)
+  trueSet(tbl(st, "cab"), function(k) return type(k) == "string" and (not DD.CRYSTAL_BY_KEY or DD.CRYSTAL_BY_KEY[k] ~= nil) end)
+  trueSet(tbl(st, "relics"), function(k) return type(k) == "string" and (not DD.RELIC_BY_KEY or DD.RELIC_BY_KEY[k] ~= nil) end)
   trueSet(tbl(st, "seen"), function(k) return type(k) == "string" end)
   local firsts = tbl(st, "firsts")
   for k, v in pairs(firsts) do
@@ -1099,7 +1099,11 @@ local function repair(st)
   local geo = tbl(st, "geo")
   geo.perfect, geo.streak, geo.bestStreak = int(geo.perfect), int(geo.streak), int(geo.bestStreak)
   local best = tbl(geo, "best")
-  for k, v in pairs(best) do if not tonumber(v) or tonumber(v) <= 0 then best[k] = nil else best[k] = tonumber(v) end end
+  for k, v in pairs(best) do
+    local n = tonumber(v)
+    if not n or n ~= n or n <= 0 or n == math.huge or (DD.GEODE_TIER_BY_KEY and not DD.GEODE_TIER_BY_KEY[k]) then best[k] = nil else best[k] = n end
+  end
+  geo.bestStreak = max(geo.bestStreak, geo.streak)
   local maps = tbl(st, "maps")
   for i = #maps, 1, -1 do if type(maps[i]) ~= "table" then table.remove(maps, i) end end
   while #maps > 5 do table.remove(maps) end
