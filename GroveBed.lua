@@ -49,19 +49,21 @@ local function ev(self, kind, x, y, a, b)
 end
 
 ---------------------------------------------------------------- the layout
-local function place(self, n, minDist, avoid)
+-- n points at least minDist apart and at least avoidR from every point of `avoid` (default
+-- minDist * 0.7); a crowded bed relaxes both a little
+local function place(self, n, minDist, avoid, avoidR)
   local rng = self.rng
   local pts = {}
   local W, H, M = GV.BW, GV.BH, 46
-  local dist = minDist
+  local dist, far = minDist, avoidR or minDist * 0.7
   local tries = 0
   while #pts < n and tries < 4000 do
     tries = tries + 1
-    if tries % 300 == 0 then dist = dist * 0.9 end   -- a crowded bed relaxes the spacing a little
+    if tries % 300 == 0 then dist, far = dist * 0.9, far * 0.9 end
     local x, y = rng:Range(M, W - M), rng:Range(GV.TOP + M - 8, H - M)
     local ok = true
     for _, p in ipairs(pts) do if d2(x, y, p.x, p.y) < dist * dist then ok = false; break end end
-    if ok and avoid then for _, p in ipairs(avoid) do if d2(x, y, p.x, p.y) < (dist * 0.7) ^ 2 then ok = false; break end end end
+    if ok and avoid then for _, p in ipairs(avoid) do if d2(x, y, p.x, p.y) < far * far then ok = false; break end end end
     if ok then pts[#pts + 1] = { x = x, y = y } end
   end
   return pts
@@ -107,9 +109,11 @@ function GV.NewBed(opts)
     end
   end
   -- hazards
+  -- (rotting Plaguebloom spoils pollen within 40 of it: never on a flower's reach, nor the smoke pot's)
   self.plague = {}
+  local plagueR = 40 + self.reach
   for i = 1, bed.plague or 0 do
-    local q = place(self, 1, 0, self.flowers)[1] or { x = 80 + 400 * (i - 1), y = 300 }
+    local q = place(self, 1, 0, self.flowers, plagueR)[1] or { x = 80 + 400 * (i - 1), y = 300 }
     self.plague[i] = { x = q.x, y = q.y, r = 40, phase = rng:Range(0, 6) }
   end
   self.wasps = {}
@@ -126,7 +130,11 @@ function GV.NewBed(opts)
   for _ = 1, bed.hornets or 0 do spawn(true) end
   self.gust = bed.gusts and { next = rng:Range(5, 8), dir = 1, t = 0 } or nil
   if (up.smoke or 0) >= 2 then
-    local q = place(self, 1, 0, self.flowers)[1] or { x = 60, y = GV.BH - 50 }
+    -- (a glowing flower in reach wins the hover, so the pot stands clear of every flower's reach)
+    local avoid = {}
+    for _, f in ipairs(self.flowers) do avoid[#avoid + 1] = f end
+    for _, q in ipairs(self.plague) do avoid[#avoid + 1] = q end
+    local q = place(self, 1, 0, avoid, self.reach + 34)[1] or { x = 60, y = GV.BH - 50 }
     self.smoke = { x = q.x, y = q.y, used = false, calm = 0 }
   end
   self.calm = 0
@@ -159,9 +167,15 @@ function Bed:Done() return self.over end
 function Bed:Left() return max(0, GV.ROUND_SECS - self.t) end
 
 ---------------------------------------------------------------- what a hover does
-local function firstLoad(self, test)
-  for i, l in ipairs(self.loads) do if test(l) then return i, l end end
+-- (the tests are made once and take the flower: Action runs for every flower on every frame)
+local function firstLoad(self, test, f)
+  for i, l in ipairs(self.loads) do if test(l, f) then return i, l end end
 end
+local function isGolden(l) return l.golden end
+local function notGolden(l) return not l.golden end
+local function samePollen(l, f) return not l.golden and not l.hybrid and l.sp == f.sp and l.from ~= f end
+local function hybridFor(l, f) return l.hybrid and l.hybrid[1] ~= f.sp and l.hybrid[2] ~= f.sp end
+local function otherPollen(l, f) return not l.golden and not l.hybrid and l.sp ~= f.sp end
 function Bed:Action(f)
   if not f or f.state ~= "glow" then return nil end
   local sp = self.species
@@ -170,11 +184,11 @@ function Bed:Action(f)
     return nil
   end
   -- deliveries first: golden pollen, the same species, a hybrid's pollen to a third species, a cross
-  if firstLoad(self, function(l) return l.golden end) then return "gold", self.deliverSecs end
-  if firstLoad(self, function(l) return not l.golden and not l.hybrid and l.sp == f.sp and l.from ~= f end) then return "pol", self.deliverSecs end
+  if firstLoad(self, isGolden) then return "gold", self.deliverSecs end
+  if firstLoad(self, samePollen, f) then return "pol", self.deliverSecs end
   if self.crossLeft > 0 then
-    if self.triple and firstLoad(self, function(l) return l.hybrid and l.hybrid[1] ~= f.sp and l.hybrid[2] ~= f.sp end) then return "triple", self.deliverSecs end
-    if firstLoad(self, function(l) return not l.golden and not l.hybrid and l.sp ~= f.sp end) then return "cross", self.deliverSecs end
+    if self.triple and firstLoad(self, hybridFor, f) then return "triple", self.deliverSecs end
+    if firstLoad(self, otherPollen, f) then return "cross", self.deliverSecs end
   end
   if #self.loads < self.cap then
     if f.hybrid and self.triple then return "collect_hybrid", self.collectSecs end
@@ -212,10 +226,10 @@ function Bed:Do(fi, kind)
     return
   end
   local idx
-  if kind == "gold" then idx = firstLoad(self, function(l) return l.golden end)
-  elseif kind == "pol" then idx = firstLoad(self, function(l) return not l.golden and not l.hybrid and l.sp == f.sp and l.from ~= f end)
-  elseif kind == "triple" then idx = firstLoad(self, function(l) return l.hybrid and l.hybrid[1] ~= f.sp and l.hybrid[2] ~= f.sp end)
-  elseif kind == "cross" then idx = firstLoad(self, function(l) return not l.golden and not l.hybrid and l.sp ~= f.sp end) end
+  if kind == "gold" then idx = firstLoad(self, isGolden)
+  elseif kind == "pol" then idx = firstLoad(self, samePollen, f)
+  elseif kind == "triple" then idx = firstLoad(self, hybridFor, f)
+  elseif kind == "cross" then idx = firstLoad(self, otherPollen, f) end
   if not idx then return end
   local l = table.remove(self.loads, idx)
   if kind == "gold" then
@@ -418,7 +432,7 @@ function Bed:Step(dt)
   for _, q in ipairs(self.plague) do
     q.cd = (q.cd or 0) - dt
     if q.cd <= 0 and #self.loads > 0 and d2(bee.x, bee.y, q.x, q.y) <= q.r * q.r then
-      local i = firstLoad(self, function(l) return not l.golden end)
+      local i = firstLoad(self, notGolden)
       if i then
         local l = table.remove(self.loads, i)
         st.lost = st.lost + 1

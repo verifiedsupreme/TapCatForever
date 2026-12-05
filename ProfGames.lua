@@ -75,6 +75,9 @@
 --     TCF:PGUsed(key, name, period, per) -> n            period "day" | "week", per "cat" | "account"
 --     TCF:PGAddCount(key, name, n, period, per) -> new total
 --     TCF:PGTake(key, name, want, cap, period, per) -> granted (adds it; never past cap)
+--                                    per "shared": one counter per cat for every game (key unused)
+--     TCF:PGRep(want) -> granted   guild reputation, PG.REP_DAY a day per cat for all games together
+--     TCF:PGRepLeft() -> reputation still payable today
 --     TCF:PGOnce(key, flag, per) -> true the first time only (marks it)
 --     TCF:PGHasOnce(key, flag, per) -> bool
 --   Fresh charges
@@ -267,8 +270,18 @@ function TCF:PGOpen(key)
 end
 
 ---------------------------------------------------------------- counters
+-- per = "shared": one counter per cat for every mini-game together (ProfState().pgShared), e.g.
+-- the guild reputation they pay (PG.REP_DAY a day per cat, whichever games pay it)
+PG.REP_DAY = 250
+local sharedScratch
+local function sharedPG(self)
+  local s = self.ProfState and self:ProfState()
+  if type(s) ~= "table" then sharedScratch = sharedScratch or repairPG({}); return sharedScratch end
+  if type(s.pgShared) ~= "table" then s.pgShared = {} end
+  return repairPG(s.pgShared)
+end
 local function bucket(self, key, period, per)
-  local p = (per == "account") and self:PGAccount(key).pg or self:PGState(key).pg
+  local p = (per == "account") and self:PGAccount(key).pg or (per == "shared" and sharedPG(self)) or self:PGState(key).pg
   local now = (period == "week") and PG.Week() or PG.Day()
   local f, c = (period == "week") and "wk" or "day", (period == "week") and "w" or "d"
   -- a later day starts over; an earlier one (a clock moved back) keeps what was used
@@ -292,6 +305,9 @@ local function onceTbl(self, key, per)
   if per == "account" then return self:PGAccount(key).pg.once end
   return self:PGState(key).pg.once
 end
+-- guild reputation from a mini-game: the cat's shared daily cap (PG.REP_DAY) for every game together
+function TCF:PGRep(want) return self:PGTake(nil, "rep", want, PG.REP_DAY, "day", "shared") end
+function TCF:PGRepLeft() return max(0, PG.REP_DAY - self:PGUsed(nil, "rep", "day", "shared")) end
 function TCF:PGHasOnce(key, flag, per) return onceTbl(self, key, per)[flag] and true or false end
 function TCF:PGOnce(key, flag, per)
   local t = onceTbl(self, key, per)
@@ -313,6 +329,9 @@ local function chargeEvery(self, g, st)
   return max(1, num(e, 3600))
 end
 PG.ChargeEvery = function(self, key) local g = game(key); return g.charges and chargeEvery(self, g, self:PGState(key)) or 0 end
+-- (overflow) charges past the most are counted for at most a day away (TCF.PROF_OFFLINE_CAP), as
+-- every idle helper is: a week away is the same as a day
+local function overCap(every) return max(1, floor((TCF.PROF_OFFLINE_CAP or 86400) / every)) end
 local function chargesNow(self, g, st)
   local ch, mx = st.pg.ch, chargeMax(self, g, st)
   local now, every = PG.Now(), chargeEvery(self, g, st)
@@ -324,12 +343,12 @@ local function chargesNow(self, g, st)
     if over and now > ch.t then
       -- (overflow) the clock keeps running: a charge past the most is counted for the game
       local k = floor((now - ch.t) / every)
-      if k > 0 then ch.over = num(ch.over, 0) + k; ch.t = ch.t + k * every end
+      if k > 0 then ch.over = min(overCap(every), num(ch.over, 0) + k); ch.t = ch.t + k * every end
     elseif now > ch.t then ch.t = now end   -- full: the timer waits (and never moves back)
   elseif now > ch.t then
     local k = floor((now - ch.t) / every)
     if k > 0 then
-      if over and ch.n + k > mx then ch.over = num(ch.over, 0) + (ch.n + k - mx) end
+      if over and ch.n + k > mx then ch.over = min(overCap(every), num(ch.over, 0) + (ch.n + k - mx)) end
       ch.n = min(mx, ch.n + k)
       ch.t = (ch.n >= mx and not over) and now or (ch.t + k * every)
     end
@@ -953,6 +972,11 @@ local function resetPeriod(self, field, data)
     local a = self.db and self.db[g.account]
     if type(a) == "table" and type(a.pg) == "table" then a.pg[field] = nil; a.pg[data] = {} end
   end
+  eachCat(self, function(cl)
+    local s = self.ProfState and self:ProfState(cl)
+    local sh = type(s) == "table" and s.pgShared
+    if type(sh) == "table" then sh[field] = nil; sh[data] = {} end
+  end)
 end
 function PG.ResetDaily(self) resetPeriod(self, "day", "d") end
 function PG.ResetWeekly(self) resetPeriod(self, "wk", "w") end

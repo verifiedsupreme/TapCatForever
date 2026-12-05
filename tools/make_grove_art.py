@@ -2,7 +2,8 @@
 Meadow, Stranglethorn Thicket, Un'Goro Crater, Felwood, Moonglade), the bumblebee (two wing frames),
 the wasp and the Felwood Hornet, a flower in three layers (leaves, pale petals tinted per species,
 the centre), a pollen load, rotting Plaguebloom, the smoke pot, a dandelion gust, the hive, the
-start flower, and icons (Blessed Seed, honey jar, Royal Jelly, the hybrid seal). Also the Pollen
+start flower, and icons (Blessed Seed, honey jar, Royal Jelly, the hybrid seal), and the Tycoon's
+Monument's beehive and flower wreath (Grove Mastery 10 and 20). Also the Pollen
 Dust and Bee Swarm effect sprites and three cosmetics drawn in the cosmetics canvas of
 tools/vector_items.py: the Peacebloom and Moonpetal Flower Crowns (head) and the Tiny Bumblebee
 (accessory).
@@ -360,12 +361,49 @@ def seal():
     return o + C(32, 32, 4.5, "#ffffff", 2)
 
 
+def mon_hive():
+    """the Monument's beehive (Grove Mastery 10): a skep on a little tuft of grass with two bees"""
+    o = E(32, 58, 26, 5, "#3f8f3a", 2.4)
+    o += tuft(14, 58, "#2f6f2c", .8) + tuft(50, 58, "#2f6f2c", .8)
+    o += '<g transform="translate(32 34) scale(.86) translate(-32 -32)">%s</g>' % hive()
+    for x, y, f in ((12, 14, 1), (50, 10, 2)):
+        o += '<g transform="translate(%d %d) scale(.3) translate(-32 -36)">%s</g>' % (x, y, bee(f))
+    return o
+
+
+def mon_wreath():
+    """the Monument's flower wreath (Grove Mastery 20, 128 x 64): a garland of Peacebloom, Mageroyal
+    and Fadeleaf swagged across the plinth, with a gold ribbon"""
+    o = L("M 6 14 Q 64 52 122 14", "#2f6f2c", 9) + L("M 6 14 Q 64 52 122 14", "#4f9a3a", 5)
+    for k in range(9):
+        t = (k + .5) / 9
+        x = (1 - t) ** 2 * 6 + 2 * (1 - t) * t * 64 + t * t * 122
+        y = (1 - t) ** 2 * 14 + 2 * (1 - t) * t * 52 + t * t * 14
+        o += E(round(x + 5, 1), round(y + 4, 1), 7, 3.6, "#7ad06a", 2, 1, 30 if k % 2 else -30)
+    cols = ("#ffffff", "#ff8fb8", "#ffffff", "#c49bff", "#ffffff", "#ff8fb8", "#ffffff")
+    for k in range(7):
+        t = (k + .5) / 7
+        x = (1 - t) ** 2 * 6 + 2 * (1 - t) * t * 64 + t * t * 122
+        y = (1 - t) ** 2 * 14 + 2 * (1 - t) * t * 52 + t * t * 14
+        r = 7 if k == 3 else 5.5
+        for j in range(5):
+            a = j * 2 * math.pi / 5 - math.pi / 2
+            o += C(round(x + math.cos(a) * r * .8, 1), round(y + math.sin(a) * r * .8, 1), round(r * .62, 1), cols[k], 1.8)
+        o += C(round(x, 1), round(y, 1), round(r * .38, 1), "#ffcf3f", 1.6)
+    # the ribbon ends at both nails
+    for x in (6, 122):
+        o += P("M %d 12 L %d 30 L %d 26 L %d 32 L %d 12 Z" % (x - 4, x - 7, x - 2, x + 3, x + 4), "#ffcf3f", 2)
+        o += C(x, 12, 4, "#e0a63e", 2)
+    return o + shine(60, 40, 5, 2, -10, .6)
+
+
 ICONS = {"bee1": lambda: bee(1), "bee2": lambda: bee(2), "wasp1": lambda: wasp(1), "wasp2": lambda: wasp(2),
          "hornet1": lambda: wasp(1, True), "hornet2": lambda: wasp(2, True), "petals": petals, "center": center,
-         "leaves": leaves, "smokepot": smokepot, "hive": hive, "seed": seed, "honey": honey, "jelly": jelly, "seal": seal}
+         "leaves": leaves, "smokepot": smokepot, "hive": hive, "seed": seed, "honey": honey, "jelly": jelly, "seal": seal,
+         "mon_hive": mon_hive}
 BIG = {"plague": plague, "startflower": startflower}
 SMALL = {"load": load}
-WIDE = {"gust": gust}
+WIDE = {"gust": gust, "mon_wreath": mon_wreath}
 
 
 # ---------------------------------------------------------------- effect sprites (256)

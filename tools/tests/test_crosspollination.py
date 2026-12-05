@@ -7,8 +7,8 @@
 # The bed: a bot that flies like a quick player reaches an S on every bed with the upgrades, the same
 # seed gives the same bed, a lazy bee gets a low grade, wasps knock off pollen, golden pollen never fades.
 # Rules: who plays (Herbalism) and the one free practice round; Fresh rounds pay seconds of the cat's own
-# income through ONE EarnGold (at most 3,600 a day per cat), Nectar x2, Blessed Seeds (12 a day, hold 12),
-# reputation (250 a day), TapCoins (1 an A or S, 5 for the day's first S, 15 a day per account),
+# income through ONE EarnGold (at most 3,600 a day per cat), Nectar x2, Blessed Seeds (12 a day, hold one per plot),
+# reputation (the mini-games' shared 250 a day per cat), TapCoins (1 an A or S, 5 for the day's first S, 15 a day per account),
 # 3 skill-up rolls; practice pays Nectar and rolls from 30 a day; hybrids go into the journal, Swiftthistle,
 # Wildvine and Black Lotus with their caps (per cat and per account) and the lotus pity; Hybrid Lore.
 # The Grove: upgrades, the hive (warm, cold, the Cellar), its auto rounds from overflow charges, Swarm
@@ -170,7 +170,8 @@ def _data(seed, load_addon):
     art = os.path.join(ROOT, "Art")
     need = ["grove/bed_" + b for b in ("elwynn", "stv", "ungoro", "felwood", "moonglade")]
     need += ["grove/" + n for n in ("bee1", "bee2", "wasp1", "wasp2", "hornet1", "hornet2", "petals", "center", "leaves",
-                                    "smokepot", "hive", "seed", "honey", "jelly", "seal", "plague", "startflower", "load", "gust")]
+                                    "smokepot", "hive", "seed", "honey", "jelly", "seal", "plague", "startflower", "load", "gust",
+                                    "mon_hive", "mon_wreath")]
     need += ["fx_grove_pollen", "fx_grove_swarm", "grove_crown", "grove_moon", "grove_bee",
              "v/k_grove_crown_f", "v/k_grove_moon_f", "v/k_grove_bee_f"]
     missing = [n for n in need if not os.path.exists(os.path.join(art, n + ".tga"))]
@@ -197,6 +198,25 @@ def _bed(seed, load_addon):
     ck(base / 6 >= 0.5 and base / 6 < 1.0, b.key .. ": without upgrades a quick player is between B and S on average: " .. base / 6)
     ck(sum / 6 > base / 6, b.key .. ": upgrades help")
   end
+  -- rotting Plaguebloom and the smoke pot are never placed on a flower (or in its reach)
+  local badP, badS, nP, nS = 0, 0, 0, 0
+  for s = 1, 300 do
+    for _, b in ipairs(GV.BEDS) do
+      if (b.plague or 0) > 0 or s % 5 == 0 then
+        local bed = GV.NewBed({ bed = b, species = { b.herbs[1], b.herbs[2], b.herbs[3] }, seed = s * 31 + 7, up = { smoke = 2, magnet = s % 2, meadow = 1 } })
+        for _, q in ipairs(bed.plague) do
+          nP = nP + 1
+          for _, f in ipairs(bed.flowers) do if (q.x - f.x) ^ 2 + (q.y - f.y) ^ 2 < (q.r + GV.FLOWER_R) ^ 2 then badP = badP + 1; break end end
+        end
+        if bed.smoke then
+          nS = nS + 1
+          for _, f in ipairs(bed.flowers) do if (bed.smoke.x - f.x) ^ 2 + (bed.smoke.y - f.y) ^ 2 < (bed.reach + 30) ^ 2 then badS = badS + 1; break end end
+        end
+      end
+    end
+  end
+  ck(nP > 100 and badP == 0, "no Plaguebloom on a flower: " .. badP .. " of " .. nP)
+  ck(nS > 100 and badS <= nS * 0.02, "the smoke pot clear of the flowers' reach: " .. badS .. " of " .. nS)
   -- the same seed gives the same bed; a lazy bee does worse; the clock
   local b1 = GV.NewBed({ bed = GV.BEDS[1], seed = 42 })
   local b2 = GV.NewBed({ bed = GV.BEDS[1], seed = 42 })
@@ -279,6 +299,7 @@ def _rules(seed, load_addon):
   ck(res.fresh and res.grade.key == "S", "a Fresh S")
   ck(#calls == 1 and near(calls[1], 320 * 1000), "one EarnGold of 320 s of income: " .. tostring(calls[1]))
   ck(res.seeds == 3 and st.pouch == 3, "3 Blessed Seeds")
+  ck(T:GroveSeedHold() == 3, "a 3-plot garden: the pouch holds 3")
   ck(T:GuildRep(craft) - rep0 == 20, "20 reputation with the cat's craft guild")
   ck(res.coins == 6 and T.db.coins - coins0 == 11, "1 TapCoin, 5 for the first S of the day, 5 for the account's first S ever: " .. (T.db.coins - coins0))
   local nectarS = res.nectar
@@ -304,6 +325,10 @@ def _rules(seed, load_addon):
   -- with no charge left the round is practice
   res = FAKE({ pol = 30 })
   ck(not res.fresh, "no charges: practice")
+  -- the pouch never holds more seeds than the garden has plots
+  ck(st.pouch == 3 and T:PGUsed("grove", "seeds", "day") == 3, "a 3-plot cat's pouch stops at 3: " .. st.pouch)
+  T:GardenState().n = 12
+  ck(T:GroveSeedHold() == 12, "12 plots: the pouch holds 12")
   -- the daily gold cap: 3,600 income seconds a day per cat
   T:PGAddCharges("grove", 20)
   calls = {}
@@ -313,7 +338,8 @@ def _rules(seed, load_addon):
   ck(near(secs + 320 + 220 + 120 + 60, 3600, 1e-3), "3,600 seconds a day: " .. secs)
   ck(T.db.coins - coins0 <= 15, "TapCoins: 15 a day")
   ck(T:PGUsed("grove", "coins", "day", "account") == 15, "the account's coin cap is full")
-  ck(T:PGUsed("grove", "rep", "day") == 250, "250 reputation a day")
+  ck(T:PGUsed(nil, "rep", "day", "shared") == 250 and T:PGRepLeft() == 0, "250 reputation a day (the mini-games' shared cap)")
+  ck(T:PGRep(20) == 0, "no other mini-game can pay reputation past it today")
   ck(st.pouch == 12 and T:PGUsed("grove", "seeds", "day") == 12, "12 seeds a day, hold 12")
   -- another cat on the account: its own gold and seeds, the account's coins stay capped
   T:SetClass("PRIEST"); learn(1)
@@ -465,6 +491,7 @@ def _grove(seed, load_addon):
   -- auto rounds: only charges past the most, 60 income seconds each, through the daily cap
   local n, mx = T:PGCharges("grove")
   ck(n == mx, "full")
+  st.pg.ch.over = nil   -- (the hours above went by without the module's tick)
   local calls = {}
   local realEarn = T.EarnGold
   T.EarnGold = function(self, x) calls[#calls + 1] = x; return realEarn(self, x) end
@@ -475,6 +502,14 @@ def _grove(seed, load_addon):
   ck(done == 3 and #calls == 3 and near(calls[1], 60 * 1000), "3 auto rounds of 60 s")
   ck(st.pg.ch.over == nil and st.autoRounds == 3, "counted")
   ck(T:PGCharges("grove") == mx, "the stored charges stay")
+  -- a week away counts at most a day of them (8 at one every 3 hours), never 56
+  _now = _now + 7 * 86400
+  T:PGCharges("grove")
+  ck(st.pg.ch.over == 8, "a week away: 8 auto rounds, not 56: " .. tostring(st.pg.ch.over))
+  calls = {}
+  ck(GV.AutoRounds(T, st) == 8 and #calls == 8, "8 auto rounds paid")
+  ck(T:PGPayLeft("grove") > 0, "the day's gold cap is not eaten by the time away")
+  _now = _now + 86400
   -- no hive: an overflow is simply lost
   st.up.hive = nil
   _now = _now + 3 * 3600 + 5
@@ -497,24 +532,46 @@ def _grove(seed, load_addon):
   st.lore.gravemoss = "silverleaf"
   st.journal.moonpetal = true
   st.pouch = 4
+  st.bed = 4   -- Felwood, open with 1M this run
+  ck(T:GroveBedOpen(4), "Felwood is open before the Swarm")
   local gain = T:GroveSwarm()
   ck(gain == 10 and st.rj == 10 and st.swarms == 1, "a Swarm: +10")
+  ck(st.bed == T:GroveBestBed() and T:GroveBedOpen(st.bed), "after a Swarm the picked bed is an open one: " .. st.bed)
   ck(st.nectar == 0 and st.run == 0 and st.ever == 1e6 and st.honey == 0 and #st.rates == 0, "the run starts over")
   ck(st.up.lore == 2 and st.up.hive == 1 and st.up.meadow == nil and st.up.cellar == nil, "keeps lore, rank 1 gives the hive")
   ck(st.journal.moonpetal and st.lore.gravemoss and st.pouch == 4, "keeps the journal, lore and seeds")
   ck(T:GroveMastery() == 1 and T:PGAccount("grove").rankPaid == 1, "Grove Mastery 1, paid")
   ck(near(GV.NectarOf(T, st, GV.BEDS[1], { polVal = 10, crosses = {} }, GV.GRADES[4]), 10 * 1.2), "+2% Nectar a Royal Jelly")
   st.run = 1e6
-  ck(not T:GroveSwarm(), "a Swarm needs 10 more Royal Jelly than you hold")
+  local okS, whyS = T:GroveSwarm()
+  ck(not okS and whyS:find("at least 10 Royal Jelly") and not whyS:find("^gain$"), "a Swarm needs 10 more Royal Jelly than you hold, said in words: " .. tostring(whyS))
+  -- the second run: 7 Royal Jelly would be due, but a Swarm gives 10 or more
+  st.run, st.ever = 1.2e6, 3e6
+  ck(T:GroveSwarmGain() == 7, "3M ever with 10 held: 7 due")
+  okS, whyS = T:GroveSwarm()
+  ck(not okS and whyS:find("4.00M", 1, true) and st.rj == 10, "under 10: no Swarm, and when the next 10 come: " .. tostring(whyS))
+  st.run, st.ever = 1e6, 1e6
   ck(T:GroveSwarmNext() == 4e6, "the next 10 at 4M ever")
   -- Grove Mastery: titles, items, a shorter Fresh clock, one more charge, TapCoins once per account
   local coins = T.db.coins
+  local chat0 = #_chat
   st.rj = 1000; GV.MasteryRewards(T, st)
+  local said = false
+  for i = chat0 + 1, #_chat do if tostring(_chat[i]):find("beehive") then said = true end end
+  ck(said, "rank 10 says the beehive is on the Monument")
   ck(T:GroveMastery() == 10 and T:Owned()["fx_grove_swarm"] == nil, "rank 10")
   ck(T.db.coins - coins == 10 * (2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10), "TapCoins for ranks 2 to 10: " .. (T.db.coins - coins))
   ck(PG.ChargeEvery(T, "grove") == 9900, "2 h 45 min at rank 10")
   st.rj = 4000; GV.MasteryRewards(T, st)
   ck(T:Owned()["fx_grove_swarm"] and T:Owned()["fx_grove_gold"] and select(2, T:PGCharges("grove")) == 5, "rank 20: effects and a 5th charge")
+  -- the Tycoon's Monument: a beehive at the account's Grove Mastery 10, a flower wreath at 20
+  ck(#GV.MONUMENT_DECOR == 2 and #T.MONUMENT_DECOR >= 2, "two Monument decorations")
+  ck(T:MonumentDecorOn(GV.MONUMENT_DECOR[1]) and T:MonumentDecorOn(GV.MONUMENT_DECOR[2]), "rank 20: the beehive and the wreath")
+  local acctR = T:PGAccount("grove").rankPaid
+  T:PGAccount("grove").rankPaid = 12
+  ck(T:MonumentDecorOn(GV.MONUMENT_DECOR[1]) and not T:MonumentDecorOn(GV.MONUMENT_DECOR[2]), "rank 12: only the beehive")
+  T:PGAccount("grove").rankPaid = acctR
+  ck(GV.MONUMENT_DECOR[1].art:find("mon_hive$") and GV.MONUMENT_DECOR[2].art:find("mon_wreath$"), "the Monument art")
   ck(PG.ChargeEvery(T, "grove") == 9000, "2 h 30 min at rank 18")
   T:SetClass("PRIEST"); learn(300)
   local c2 = T.db.coins
@@ -630,6 +687,34 @@ def _ui(seed, load_addon):
   local page = win.parts.pages[win.TAB_PROFESSIONS]
   ck(page.groveBtn and page.groveBtn:IsShown(), "header button")
   ck(page.headerRefresh, "the header refresh")
+  -- the Grove beside the Renown line: hidden until the cat has made Nectar
+  ck(page.groveInfo and not page.groveInfo:IsShown(), "no Grove readout before any Nectar")
+  local gst = T:GroveState()
+  gst.nectar, gst.ever = 1234, 1234
+  win:Refresh()
+  local gtext = page.groveInfo.text:GetText() or ""
+  ck(page.groveInfo:IsShown() and (gtext:find("1,234", 1, true) or gtext:find("1.23K", 1, true)),
+    "the Grove readout beside Renown: " .. tostring(page.groveInfo.text:GetText()))
+  gst.rj = 1000
+  win:Refresh()
+  ck(page.groveInfo.text:GetText():find("Mastery 10", 1, true), "and Grove Mastery")
+  -- the Monument shows the beehive at the account's Grove Mastery 10
+  T:PGAccount("grove").rankPaid = 10
+  page.monumentBtn.scripts.OnClick(page.monumentBtn)
+  local function decorShown(suffix)
+    for _, f in ipairs(_frames) do
+      if f.kind == "Texture" and type(f.tex) == "string" and f.tex:find(suffix .. "$") and f.shown then return true end
+    end
+    return false
+  end
+  ck(decorShown("mon_hive") and not decorShown("mon_wreath"), "the Monument's beehive at rank 10, no wreath yet")
+  T:PGAccount("grove").rankPaid = 20
+  win:Refresh()
+  ck(decorShown("mon_wreath"), "the wreath at rank 20")
+  page.monumentFrame:Hide()
+  T:PGAccount("grove").rankPaid = 0
+  gst.nectar, gst.ever, gst.rj = 0, 0, 0
+  win:Refresh()
   page.groveBtn.scripts.OnClick(page.groveBtn)
   local S = UI.S
   ck(UI.view and UI.view:IsShown() and win:Takeover() == UI.view, "opens as a takeover")
@@ -718,17 +803,51 @@ def _ui(seed, load_addon):
   ck(wings.u.key == "wings" and wings.buy:GetText() == "15", "Busy Wings for 15 Nectar: " .. tostring(wings.buy:GetText()))
   wings.buy.scripts.OnClick(wings.buy)
   ck(st.up.wings == 1, "bought from the Grove tab")
+  -- an upgrade bought in the Grove tab reaches the round waiting on the Play tab
+  local cap0 = S.round.bedObj.cap
+  local bigger
+  for _, c in ipairs(P.grove.cards) do if c.u.key == "bigger" then bigger = c end end
+  bigger.buy.scripts.OnClick(bigger.buy)
+  ck(st.up.bigger == 1, "Bigger Bumblebee bought")
+  UI.SelectTab("play")
+  ck(not S.round.begun and S.round.bedObj.cap == cap0 + 1, "the waiting round has the new upgrade: " .. S.round.bedObj.cap)
+  local waiting = S.round
+  UI.SelectTab("grove"); UI.SelectTab("play")
+  ck(S.round == waiting, "nothing changed: the same round waits")
+  -- the help card has this cat's own numbers
+  UI.Help()
+  ck(UI.view.help.text:GetText():find("carries 4 loads", 1, true), "the help card counts Bigger Bumblebee")
+  UI.view.help:Hide()
+  -- the HUD only sets its texts when they change
+  local sets = 0
+  local realSet = S.hud.right.SetText
+  S.hud.right.SetText = function(...) sets = sets + 1; return realSet(...) end
+  UI.RefreshHud(); UI.RefreshHud(); UI.RefreshHud()
+  ck(sets <= 1, "the HUD text is set once while nothing changes: " .. sets)
+  S.hud.right.SetText = realSet
+  UI.SelectTab("grove")
   UI.SelectTab("journal")
   ck(P.journal.title:GetText():find("of 12"), "the journal title")
   UI.SelectTab("swarm")
+  -- a gain under 10 Royal Jelly: the button waits and says when the next 10 come
+  st.rj, st.run, st.ever = 10, 1.2e6, 3e6
+  local swarmOn
+  P.swarm.btn.SetEnabled = function(_, v) swarmOn = v and true or false end
+  UI.SelectTab("swarm")
+  ck(swarmOn == false and P.swarm.gain:GetText():find("not yet") and not P.swarm.gain:GetText():find("+7", 1, true), "under 10: no Swarm offered: " .. tostring(P.swarm.gain:GetText()))
+  ck(P.swarm.why:GetText():find("at least 10"), "says why: " .. tostring(P.swarm.why:GetText()))
+  st.rj = 0
   st.run, st.ever = 2e6, 2e6
   UI.SelectTab("swarm")
+  ck(swarmOn == true, "14 due: the Swarm button is on")
   P.swarm.btn.scripts.OnClick(P.swarm.btn)
   ck(P.swarm.confirm:IsShown() and P.swarm.confirm.text:GetText():find("14 Royal Jelly"), "the confirm card: " .. tostring(P.swarm.confirm.text:GetText()))
   local yes = P.swarm.confirm.yes
   yes.scripts.OnClick(yes)
   ck(st.rj == 14 and st.swarms == 1, "swarmed from the card " .. st.rj)
+  ck(st.bed == T:GroveBestBed() and S.round.bedIdx == st.bed, "after the Swarm the side panel's bed is the open one")
   UI.SelectTab("play")
+  ck(S.side.bedName:GetText():find(GV.BEDS[st.bed].name, 1, true), "the side panel names the bed being played")
   UI.view:Close()
   -- the garden's Bless button
   win:SelectTab(win.TAB_PROFESSIONS)

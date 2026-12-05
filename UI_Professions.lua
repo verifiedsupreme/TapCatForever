@@ -128,6 +128,7 @@ TCF.UI.Builders.professions = function(page, win)
   local skillBar = Bar(page, 160, 12, 0.2, 0.5, 0.95); skillBar:SetPoint("TOPLEFT", 200, -30)
   local goldText = Text(page, "GameFontHighlightLarge", nil, "RIGHT"); goldText:SetPoint("TOPRIGHT", -14, -10)
   local renownText = Text(page, "GameFontHighlightSmall", nil, "RIGHT"); renownText:SetPoint("TOPRIGHT", -14, -30)
+  page.renownText = renownText   -- (1.8.0) mini-games show a readout beside it (UI_Grove.lua)
   -- hover the gold and Renown for whose they are
   local goldHover = CreateFrame("Frame", nil, page); goldHover:SetSize(180, 36); goldHover:SetPoint("TOPRIGHT", -10, -6)
   goldHover:EnableMouse(true)

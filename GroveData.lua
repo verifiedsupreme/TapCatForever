@@ -184,11 +184,11 @@ GV.MASTERY = {
   { rank = 5,  text = "Start every run with Bigger Bumblebee 1." },
   { rank = 6,  text = "Felwood stays open (a Swarm still needs 1M Nectar this run)." },
   { rank = 8,  text = "Keep your Nectar Cellar level." },
-  { rank = 10, text = "Title: the Beekeeper. Fresh rounds come back every 2 h 45 min." },
+  { rank = 10, text = "Title: the Beekeeper. Fresh rounds every 2 h 45 min. A Monument beehive." },
   { rank = 12, text = "Store one more Fresh round." },
   { rank = 15, text = "The Bee Swarm back effect." },
   { rank = 18, text = "Fresh rounds come back every 2 h 30 min." },
-  { rank = 20, text = "Title: the Royal Apiarist, and the Golden Pollen Dust effect." },
+  { rank = 20, text = "Title: the Royal Apiarist. Golden Pollen Dust. A Monument flower wreath." },
 }
 GV.MASTERY_MAX = 20
 function GV.MasteryRank(rj) return min(GV.MASTERY_MAX, floor(math.sqrt(math.max(0, tonumber(rj) or 0) / 10) + 1e-9)) end

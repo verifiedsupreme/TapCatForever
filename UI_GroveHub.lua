@@ -307,14 +307,18 @@ local function refreshSwarm()
     W.rankSub:SetText(string.format("Rank %d at %d Royal Jelly.", rank + 1, b))
   end
   local gain = TCF:GroveSwarmGain() or 0
+  local nextAt = TCF:GroveSwarmNext(st)
   local can, why = true, nil
   if not TCF:GroveOpen() then can, why = false, "Cross-Pollination opens with Herbalism."
   elseif st.run < GVt.SWARM_RUN then can, why = false, string.format("A Swarm needs %s Nectar this run (you have %s).", big(GVt.SWARM_RUN), big(st.run))
-  elseif gain <= 0 then can, why = false, "Make more Nectar first." end
-  W.gain:SetText(string.format("A Swarm now: %s+%d Royal Jelly|r", hex(C().gold), can and gain or 0))
-  local nextAt = TCF:GroveSwarmNext(st)
-  W.why:SetText((why and ("|cffff7060" .. why .. "|r\n") or "") .. string.format("Every Royal Jelly past this needs more Nectar ever: the next 10 at %s.", big(nextAt)))
-  W.btn:SetEnabled(can and gain > 0 and not (UIG.LockedRound and UIG.LockedRound()))
+  elseif gain < GVt.SWARM_MIN then
+    can, why = false, string.format("A Swarm gives at least %d Royal Jelly. Make more Nectar: the next %d come at %s Nectar ever (you have %s).",
+      GVt.SWARM_MIN, GVt.SWARM_MIN, big(nextAt), big(st.ever))
+  end
+  if can then W.gain:SetText(string.format("A Swarm now: %s+%d Royal Jelly|r", hex(C().gold), gain))
+  else W.gain:SetText(string.format("A Swarm now: |cff999999not yet|r  (next +%d at %s Nectar ever)", GVt.SWARM_MIN, big(nextAt))) end
+  W.why:SetText(why and ("|cffff7060" .. why .. "|r") or string.format("Each Royal Jelly past this needs more Nectar ever: one more at %s.", big(nextAt)))
+  W.btn:SetEnabled(can and not (UIG.LockedRound and UIG.LockedRound()))
   for _, fs in ipairs(W.perks) do
     local m = fs.m
     local on = rank >= m.rank

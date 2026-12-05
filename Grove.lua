@@ -12,16 +12,18 @@
 --     - Trade Gold of 60 / 120 / 220 / 320 seconds (C / B / A / S) plus the bed's 0-80, at most 400,
 --       of the cat's own pre-Renown income (spots plus a Bramble-tended garden), through ONE EarnGold
 --       (Renown applies there, once). 3,600 seconds a day per cat.
---     - 1 to 3 Blessed Seeds (12 a day, hold 12): a blessed garden plot's next harvest gets +1 herb
---       and +5 points of Swiftthistle or Wildvine chance (30% at most). Never Black Lotus.
+--     - 1 to 3 Blessed Seeds (12 a day; the pouch holds one per garden plot, 12 at most): a blessed
+--       garden plot's next harvest gets +1 herb and +5 points of Swiftthistle or Wildvine chance (30%
+--       at most). Never Black Lotus.
 --     - Hybrid rare herbs: Swiftthistle (5 a day), Wildvine (2 a day), Black Lotus (4% on an A or S,
 --       sure after 25 tries, 1 a day per cat and 3 a day per account). Nothing changes these chances.
 --     - Herbalism skill-up rolls (3), TapCoins on A and S (15 a day per account), craft-guild
---       reputation on A and S (250 a day per cat).
+--       reputation on A and S (TCF:PGRep, the mini-games' shared 250 a day per cat).
 --   * Practice rounds: Nectar at x1 and up to 3 Herbalism skill-up rolls from a pool of 30 a day per cat.
 --   * The Bee Hive: a helper bee in your rounds, Nectar while you're away (2.5% to 3.5% of your hand
 --     rate, full for 6 h after you play, then 15%, up to 8-24 h after your last visit), and a weak auto
---     round with a Fresh charge that would go to waste (grade C, 60 seconds, 50% for a Blessed Seed).
+--     round with a Fresh charge that would go to waste (grade C, 60 seconds, 50% for a Blessed Seed;
+--     at most a day's worth after time away, as the kit counts overflow).
 --   * Swarm (prestige): 1M Nectar this run, +10 Royal Jelly or more (10 x sqrt(Nectar ever / 1M)).
 --     +2% Nectar a Royal Jelly, Grove Mastery ranks 1-20 with perks, never a cap refilled.
 -- Save data: per cat in the trade table, s.grove (TCF:PGState("grove")); per account TCF.db.groveAcct.
@@ -53,14 +55,20 @@ local function defaults()
     pity = 0, pouch = 0, blessed = {}, bed = 1, pick = {}, rounds = 0, pols = 0, sGrades = 0, swarms = 0, tierBest = 1,
     autoRounds = 0, honeyLife = 0, useFresh = true }
 end
+local NUM_KEYS = { "nectar", "run", "ever", "rj", "idleT", "honey", "pity", "pouch", "rounds", "pols", "sGrades",
+                   "swarms", "autoRounds", "honeyLife", "blessUsed", "autoGold" }
+local TBL_KEYS = { "up", "rates", "journal", "lore", "blessed", "pick" }
+local bedHerbs = {}   -- bed key -> { herb = true } (made once)
+local function herbSet(b)
+  local ok = bedHerbs[b.key]
+  if not ok then ok = {}; for _, h in ipairs(b.herbs) do ok[h] = true end; bedHerbs[b.key] = ok end
+  return ok
+end
 local function repair(st)
-  for _, k in ipairs({ "nectar", "run", "ever", "rj", "idleT", "honey", "pity", "pouch", "rounds", "pols", "sGrades",
-                       "swarms", "autoRounds", "honeyLife", "blessUsed", "autoGold" }) do
-    st[k] = fin(st[k])
-  end
+  for _, k in ipairs(NUM_KEYS) do st[k] = fin(st[k]) end
   st.rj, st.pity, st.pouch, st.swarms = floor(st.rj), floor(st.pity), min(GV.SEEDS_HOLD, floor(st.pouch)), floor(st.swarms)
   st.ever = max(st.ever, st.run)
-  for _, k in ipairs({ "up", "rates", "journal", "lore", "blessed", "pick" }) do if type(st[k]) ~= "table" then st[k] = {} end end
+  for _, k in ipairs(TBL_KEYS) do if type(st[k]) ~= "table" then st[k] = {} end end
   for k, v in pairs(st.up) do
     local u = GV.UPGRADE_BY_KEY[k]
     if not u or not num(v) then st.up[k] = nil else st.up[k] = max(0, floor(num(v, 0))); if u.max then st.up[k] = min(u.max, st.up[k]) end end
@@ -80,8 +88,7 @@ local function repair(st)
     local b = GV.BED_BY_KEY[k]
     if not b or type(list) ~= "table" then st.pick[k] = nil
     else
-      local ok = {}
-      for _, h in ipairs(b.herbs) do ok[h] = true end
+      local ok = herbSet(b)
       for i = #list, 1, -1 do if not ok[list[i]] then table.remove(list, i) end end
       while #list > 3 do table.remove(list) end
     end
@@ -115,21 +122,25 @@ end
 GV.Peek = peek
 
 ---------------------------------------------------------------- beds and species
-function TCF:GroveBedOpen(i, st)
-  st = st or self:GroveState()
+-- why: nil for a plain yes/no (no string is made; the hive asks every tick)
+local function bedOpen(self, i, st, sk, rank, why)
   local b = GV.BEDS[i]
-  if not b then return false, "No such bed." end
-  if skill(self) < b.skill then return false, string.format("Needs Herbalism %d.", b.skill) end
-  local rank = self:GroveMastery(st)
-  if (b.mastery or 0) > rank then return false, string.format("Needs Grove Mastery %d.", b.mastery) end
+  if not b then return false, why and "No such bed." end
+  if sk < b.skill then return false, why and string.format("Needs Herbalism %d.", b.skill) end
+  if (b.mastery or 0) > rank then return false, why and string.format("Needs Grove Mastery %d.", b.mastery) end
   if st.run >= b.run then return true end
   if b.keep and b.keep > 0 and rank >= b.keep then return true end
-  return false, string.format("Needs %s Nectar this run.", TCF.FormatBig(b.run))
+  return false, why and string.format("Needs %s Nectar this run.", TCF.FormatBig(b.run))
+end
+function TCF:GroveBedOpen(i, st)
+  st = st or self:GroveState()
+  return bedOpen(self, i, st, skill(self), self:GroveMastery(st), true)
 end
 function TCF:GroveBestBed(st)
   st = st or self:GroveState()
+  local sk, rank = skill(self), self:GroveMastery(st)
   local best = 1
-  for i = 1, #GV.BEDS do if self:GroveBedOpen(i, st) then best = i end end
+  for i = 1, #GV.BEDS do if bedOpen(self, i, st, sk, rank) then best = i end end
   return best
 end
 function TCF:GroveGrowable(i)
@@ -214,6 +225,11 @@ function TCF:GroveBuy(key)
   if not cost then return false, "Already at the top level." end
   if key == "lore" and not GV.LoreNext(st) then return false, "Every secret pairing is already found or shown." end
   if st.nectar < cost then return false, string.format("You need %s Nectar.", TCF.FormatBig(cost)) end
+  if key == "hive" and (st.up.hive or 0) < 1 then
+    -- Fresh rounds that went past the most before there was a hive are not owed to it
+    self:PGCharges(KEY)
+    st.pg.ch.over = nil
+  end
   st.nectar = st.nectar - cost
   st.up[key] = (st.up[key] or 0) + 1
   local shown
@@ -264,15 +280,25 @@ function TCF:GroveIncome()
 end
 
 ---------------------------------------------------------------- the hive (rates and idle Nectar)
+-- the median of the last 10 full rounds (cached: the hive asks every tick, the list rarely changes)
+local rateCache = setmetatable({}, { __mode = "k" })
 function GV.HandRate(st)
+  local rates = st.rates or {}
+  local m = #rates
+  if m == 0 then return 0 end
+  local sum = 0
+  for i = 1, m do sum = sum + (rates[i] or 0) end
+  local c = rateCache[rates]
+  if c and c.n == m and c.sum == sum and c.last == rates[m] then return c.v end
   local list = {}
-  for i, v in ipairs(st.rates or {}) do list[i] = v end
-  if #list == 0 then return 0 end
+  for i = 1, m do list[i] = rates[i] end
   table.sort(list)
-  local m = #list
-  if m % 2 == 1 then return list[(m + 1) / 2] end
-  return (list[m / 2] + list[m / 2 + 1]) / 2
+  local v
+  if m % 2 == 1 then v = list[(m + 1) / 2] else v = (list[m / 2] + list[m / 2 + 1]) / 2 end
+  rateCache[rates] = { n = m, sum = sum, last = rates[m], v = v }
+  return v
 end
+local COMBO = { 1, 1.2, 1.35, 1.5 }
 -- the build's expected Nectar a second on its best bed at grade B (the hive never works past it)
 function TCF:GroveCurrentRate(st)
   st = st or self:GroveState()
@@ -282,7 +308,7 @@ function TCF:GroveCurrentRate(st)
   local wings = 1.10 ^ (L.wings or 0)
   local cross = (2 + (L.meadow or 0)) * 5 * 1.2 ^ (L.comb or 0) * ((L.meadow or 0) >= 2 and 1.5 or 1)
   local gold = 25 * (L.golden or 0) * wings * (b.golden2x and 2 or 1)
-  local combo = ({ 1, 1.2, 1.35, 1.5 })[min(3, L.waggle or 0) + 1]
+  local combo = COMBO[min(3, L.waggle or 0) + 1]
   return (p * wings + cross + gold) * b.mult * GV.GRADE_MULT.B * combo * (1 + GV.RJ_BONUS * st.rj) / GV.ROUND_SECS
 end
 function TCF:GroveHiveEff(st)
@@ -310,8 +336,9 @@ function GV.HiveAdvance(self, st, dt)
   local cellar = self:GroveCellar(st)
   local useT = max(0, min(dt, cellar - st.idleT))
   st.idleT = min(cellar, st.idleT + dt)
+  if useT <= 0 or (st.up.hive or 0) < 1 then return 0 end
   local rate = self:GroveHiveRate(st)
-  if useT <= 0 or rate <= 0 then return 0 end
+  if rate <= 0 then return 0 end
   local now = PG.Now()
   local last = st.lastHand and min(st.lastHand, now) or nil
   local t0 = now - dt
@@ -342,7 +369,10 @@ end
 -- is a grade C round of 60 income seconds with a 50% chance of a Blessed Seed. They count toward
 -- every daily cap and stop when the gold cap is reached; no Nectar, herbs, coins, reputation or skill.
 function GV.AutoRounds(self, st)
-  local n = self:PGCharges(KEY)
+  -- (the tick asks four times a second: nothing to count until a charge's time has come)
+  local pch = type(st.pg) == "table" and type(st.pg.ch) == "table" and st.pg.ch
+  if pch and num(pch.n) and num(pch.t) and num(pch.over, 0) <= 0 and PG.Now() - pch.t < GV.ChargeEveryFor(self, st) then return 0 end
+  self:PGCharges(KEY)
   local ch = st.pg.ch
   local over = floor(num(ch.over, 0))
   ch.over = nil
@@ -356,7 +386,7 @@ function GV.AutoRounds(self, st)
     done = done + 1
     st.autoRounds = st.autoRounds + 1
     st.autoGold = st.autoGold + (gold or 0)
-    if random() < 0.5 and st.pouch < GV.SEEDS_HOLD and self:PGTake(KEY, "seeds", 1, GV.SEEDS_DAY, "day") >= 1 then
+    if random() < 0.5 and st.pouch < GV.SeedHold(self) and self:PGTake(KEY, "seeds", 1, GV.SEEDS_DAY, "day") >= 1 then
       st.pouch = st.pouch + 1
     end
   end
@@ -364,6 +394,13 @@ function GV.AutoRounds(self, st)
 end
 
 ---------------------------------------------------------------- the garden: Blessed Seeds and the journal's growth
+-- the pouch holds one seed per garden plot the cat owns, 12 at most
+function GV.SeedHold(self)
+  local g = self.GardenState and self:GardenState()
+  local n = floor(num(g and g.n, 3))
+  return max(1, min(GV.SEEDS_HOLD, n))
+end
+function TCF:GroveSeedHold() return GV.SeedHold(self) end
 function TCF:GroveJournal(st)
   st = st or peek(self)
   local n = 0
@@ -460,7 +497,7 @@ GV.BOOSTS = {
       self:PGCheckMilestones(KEY)
     end },
   { key = "grove_seeds", label = "Fill the Blessed Seed pouch", all = true, fn = function(self)
-      local st = self:GroveState(); st.pouch = GV.SEEDS_HOLD
+      local st = self:GroveState(); st.pouch = max(st.pouch, GV.SeedHold(self))
     end },
   { key = "grove_rj", label = "+100 Royal Jelly", all = true, fn = function(self)
       local st = self:GroveState()
@@ -583,8 +620,35 @@ function GV.MasteryRewards(self, st)
       self:AddCoins(coins)
       say(self, string.format("Grove Mastery %d: %d TapCoins (once per account).", r, coins))
     end
+    if TCF.MonumentAddDecor then
+      for _, d in ipairs(GV.MONUMENT_DECOR) do
+        if paid < d.rank and r >= d.rank then say(self, d.got) end
+      end
+    end
   end
   return r
+end
+
+-- the Tycoon's Monument (Monument.lua): a beehive at its foot at the account's best Grove Mastery 10,
+-- a flower wreath on its plinth at 20. Cosmetic only; the Monument is the account's, so is the rank.
+local function acctRank(self)
+  local a = self.db and self.db.groveAcct
+  return type(a) == "table" and floor(num(a.rankPaid, 0)) or 0
+end
+GV.MONUMENT_DECOR = {
+  { key = "grove_hive", rank = 10, name = "Beehive", art = TCF.ART_PATH .. "grove\\mon_hive", w = 40, h = 40, x = -50, y = -42,
+    how = "reach Grove Mastery 10 in Cross-Pollination.",
+    got = "A little beehive now hums at the foot of your Tycoon's Monument." },
+  { key = "grove_wreath", rank = 20, name = "Flower wreath", art = TCF.ART_PATH .. "grove\\mon_wreath", w = 90, h = 45, x = 0, y = -44,
+    how = "reach Grove Mastery 20 in Cross-Pollination.",
+    got = "A wreath of Peacebloom and Mageroyal now hangs on your Tycoon's Monument." },
+}
+if TCF.MonumentAddDecor then
+  for _, d in ipairs(GV.MONUMENT_DECOR) do
+    local rank = d.rank
+    d.test = function(self) return acctRank(self) >= rank end
+    TCF.MonumentAddDecor(d)
+  end
 end
 
 ---------------------------------------------------------------- Swarm (prestige)
@@ -606,6 +670,8 @@ function GV.ApplySwarm(self, st, gain)
   st.nectar, st.run, st.idleT, st.honey = 0, 0, 0, 0
   st.rates = {}
   st.tierBest = 1
+  -- the bed you had picked may be closed again: the best open one is picked for you
+  if not self:GroveBedOpen(st.bed, st) then st.bed = self:GroveBestBed(st) end
   -- a shorter interval starts from the next charge: the part already waited keeps its share
   local newEvery = chargeEvery(self, st)
   local ch = st.pg.ch
@@ -617,10 +683,16 @@ function GV.ApplySwarm(self, st, gain)
 end
 function TCF:GroveSwarmGain() return self:PGPrestigeGain(KEY) end
 function TCF:GroveSwarm()
-  if not self:GroveOpen() then return false, "closed" end
+  if not self:GroveOpen() then return false, "Cross-Pollination opens with Herbalism." end
   self:GroveCollect()
   local gain, why = self:PGPrestige(KEY)
-  if not gain then return false, why end
+  if not gain then
+    if why == "gain" then
+      why = string.format("A Swarm gives at least %d Royal Jelly. Your next %d come at %s Nectar ever.",
+        GV.SWARM_MIN, GV.SWARM_MIN, TCF.FormatBig(self:GroveSwarmNext()))
+    elseif why == "none" or why == "locked" or not why then why = "You can't Swarm right now." end
+    return false, why
+  end
   self:PGCheckMilestones(KEY)
   if self.MarkDirty then self:MarkDirty() end
   return gain
@@ -645,6 +717,7 @@ function TCF:GroveNewRound(opts)
     free, bi = true, 1
   elseif not self:GroveBedOpen(bi, st) then
     bi = self:GroveBestBed(st)
+    if not opts.bed or opts.bed == st.bed then st.bed = bi end
   end
   local b = GV.BEDS[bi]
   local species = self:GroveSpecies(bi, st)
@@ -791,17 +864,18 @@ function TCF:GroveFinish(round)
     if res.gold > 0 then line(L, string.format("+%s Trade Gold (%d seconds of your income)", TCF.GoldStr(res.gold), floor(res.secs + 0.5)), GOLDC)
     else line(L, "Fresh round: today's Trade Gold from the Grove is all paid.", GREY) end
     -- Blessed Seeds
-    local want = min(GV.SEEDS[grade.key] or 1, GV.SEEDS_HOLD - st.pouch)
+    local hold = GV.SeedHold(self)
+    local want = min(GV.SEEDS[grade.key] or 1, hold - st.pouch)
     local seeds = want > 0 and self:PGTake(KEY, "seeds", want, GV.SEEDS_DAY, "day") or 0
     if seeds > 0 then
       st.pouch = st.pouch + seeds
       res.seeds = seeds
       line(L, string.format("+%d Blessed Seed%s (bless a garden plot)", seeds, seeds == 1 and "" or "s"), GREEN)
-    elseif st.pouch >= GV.SEEDS_HOLD then line(L, "Your Blessed Seed pouch is full (12).", GREY) end
+    elseif st.pouch >= hold then line(L, string.format("Your Blessed Seed pouch is full (%d, one for each garden plot).", hold), GREY) end
     -- reputation and TapCoins on A and S
     local rep = GV.REP[grade.key]
     if rep and self.AddGuildRep then
-      local got = self:PGTake(KEY, "rep", rep, GV.REP_DAY, "day")
+      local got = self.PGRep and self:PGRep(rep) or self:PGTake(KEY, "rep", rep, GV.REP_DAY, "day")
       if got > 0 then
         local craft = self.CraftProf and self:CraftProf()
         self:AddGuildRep(craft, got)
@@ -844,12 +918,18 @@ end
 -- never played (no save table is made). `reset` only gives back the blessings of plots that selling
 -- the business takes away (the Grove itself is never reset by a sale).
 GV.MODULE = GV.MODULE or { key = "herbalism" }
+-- The tick reads the save as it is: it is repaired once a session (per table), not four times a second.
+local repaired = setmetatable({}, { __mode = "k" })
 GV.MODULE.advance = function(self, dt, offline)
   local st = peek(self)
   if not st then return end
-  st = self:GroveState()   -- (repaired)
+  if not repaired[st] or type(st.up) ~= "table" or type(st.pg) ~= "table" then
+    st = self:GroveState()
+    repaired[st] = true
+  end
   if GV.active and GV.active.cls == (self.db and self.db.class) and not self.tradeClass then st.idleT = 0 end
-  pcall(GV.AutoRounds, self, st)
+  if (st.up.hive or 0) >= 1 then pcall(GV.AutoRounds, self, st)
+  elseif type(st.pg.ch) == "table" and st.pg.ch.over ~= nil then st.pg.ch.over = nil end   -- no hive: an overflow is lost
   GV.HiveAdvance(self, st, dt)
 end
 GV.MODULE.reset = function(self, s)

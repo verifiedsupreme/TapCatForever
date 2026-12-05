@@ -43,6 +43,12 @@ UIG.JellyIcon = function(size) return icon(ART .. "jelly", size) end
 UIG.SeedIcon = function(size) return icon(ART .. "seed", size) end
 UIG.Big, UIG.Hex = big, hex
 UIG.COLORS = { gold = GOLD, grey = GREY, white = WHITE, green = GREEN, blue = BLUE, purple = PURPLE, red = RED }
+-- made once for the per-frame drawing (no strings or tables built while a round runs)
+local HEX_GREEN, HEX_PURPLE, HEX_GOLD = hex(GREEN), hex(PURPLE), hex(GOLD)
+local TEX_BEE = { ART .. "bee1", ART .. "bee2" }
+local TEX_WASP = { ART .. "wasp1", ART .. "wasp2" }
+local TEX_HORNET = { ART .. "hornet1", ART .. "hornet2" }
+local FX_GOLD_SPARK, FX_CALM, FX_PLAGUE = { size = 0.5 }, { size = 0.5 }, { color = { 0.6, 0.85, 0.35 }, size = 0.6 }
 
 ---------------------------------------------------------------- small widgets
 local function tex(parent, layer, path, w, h)
@@ -283,7 +289,10 @@ local function renderFlowers(bed, r, t, e)
         local ac = ACTION_COL[kind] or WHITE
         f.ring:SetVertexColor(ac[1], ac[2], ac[3]); f.ring:SetSize(110 - 50 * p, 110 - 50 * p); f.ring:SetAlpha(0.35 + 0.65 * p); f.ring:Show()
       else f.ring:Hide() end
-      if fl.golden and random() < e * 6 then S.parts:Emit(fl.x + random(-20, 20), fl.y + random(-20, 20), 1, "sparkle", { color = GVt.GOLD_COLOR, size = 0.5 }) end
+      if fl.golden and random() < e * 6 then
+        FX_GOLD_SPARK.color = GVt.GOLD_COLOR
+        S.parts:Emit(fl.x + random(-20, 20), fl.y + random(-20, 20), 1, "sparkle", FX_GOLD_SPARK)
+      end
     end
   end
 end
@@ -293,7 +302,7 @@ local function renderBugs(bed, t, e)
   local b = bed.bee
   at(S.bee, b.x, b.y)
   local frame = floor(t * 24) % 2
-  S.bee:SetTexture(ART .. (frame == 0 and "bee1" or "bee2"))
+  S.bee:SetTexture(TEX_BEE[frame + 1])
   if b.face < 0 then S.bee:SetTexCoord(1, 0, 0, 1) else S.bee:SetTexCoord(0, 1, 0, 1) end
   rot(S.bee, max(-0.35, min(0.35, -b.vy / 900)) * b.face)
   S.bee:SetAlpha(b.inv > 0 and (floor(t * 16) % 2 == 0 and 0.35 or 1) or 1)
@@ -316,7 +325,7 @@ local function renderBugs(bed, t, e)
     if d then
       at(w.t, d.x, d.y)
       local fr = floor(t * 22 + i) % 2
-      w.t:SetTexture(ART .. (d.hornet and "hornet" or "wasp") .. (fr == 0 and "1" or "2"))
+      w.t:SetTexture((d.hornet and TEX_HORNET or TEX_WASP)[fr + 1])
       local vx = d.hornet and (b.x - d.x) or (d.vx or 0)
       if vx < 0 then w.t:SetTexCoord(1, 0, 0, 1) else w.t:SetTexCoord(0, 1, 0, 1) end
       w.t:SetAlpha(calm and 0.55 or 1)
@@ -324,14 +333,14 @@ local function renderBugs(bed, t, e)
   end
   if calm and #bed.wasps > 0 and random() < e * 8 then
     local w = bed.wasps[random(1, #bed.wasps)]
-    S.parts:Emit(w.x, w.y, 1, "steam", { size = 0.5 })
+    S.parts:Emit(w.x, w.y, 1, "steam", FX_CALM)
   end
   -- the helper bee and its hive
   local h = bed.helper
   if h then
     at(S.hiveTex, GVt.BW - 34, GVt.BH - 22)
     at(S.helper, h.x, h.y)
-    S.helper:SetTexture(ART .. (frame == 0 and "bee1" or "bee2"))
+    S.helper:SetTexture(TEX_BEE[frame + 1])
     local hx = -1
     if h.state == "fly" and h.a and h.b then hx = (h.t / 1.6 < 0.5) and (h.a.x - h.sx) or (h.b.x - h.a.x) end
     if hx < 0 then S.helper:SetTexCoord(1, 0, 0, 1) else S.helper:SetTexCoord(0, 1, 0, 1) end
@@ -369,7 +378,7 @@ function UIG.Render(e)
     if d then
       local k = 1 + 0.08 * sin(t * 2 + d.phase)
       q:SetSize(96 * k, 96 * k)
-      if random() < e * 2 then S.parts:Emit(d.x, d.y - 10, 1, "steam", { color = { 0.6, 0.85, 0.35 }, size = 0.6 }) end
+      if random() < e * 2 then S.parts:Emit(d.x, d.y - 10, 1, "steam", FX_PLAGUE) end
     end
   end
   if bed.smoke and bed.smoke.used then S.smoke:SetAlpha(0.45); S.smoke:SetDesaturated(true) end
@@ -393,13 +402,18 @@ function UIG.Render(e)
   UIG.RefreshHud()
 end
 
+-- the HUD runs every frame: a text is only made and set when what it shows has changed
+local function setHint(text)
+  if S.hintShown ~= text then S.hintShown = text; S.hint:SetText(text) end
+end
 function UIG.RefreshHud()
   local H = S.hud
   local r = S.round
   if not r then
     H.time:SetText(""); H.fill:SetWidth(1); H.right:SetText("")
+    H.kRound, H.kSecs = nil, nil
     for _, d in ipairs(H.loads) do d:Hide() end
-    S.hint:SetText(S.why or "")
+    setHint(S.why or "")
     return
   end
   local bed = r.bedObj
@@ -419,13 +433,19 @@ function UIG.RefreshHud()
   H.fill:SetWidth(max(1, 196 * frac))
   local warn = frac < 0.2
   H.fill:SetVertexColor(warn and 1 or 0.45, warn and 0.45 or 0.85, warn and 0.35 or 0.4)
-  H.time:SetText(string.format("%d s", math.ceil(left)))
+  local secs = math.ceil(left)
+  if H.kRound ~= r or H.kSecs ~= secs then H.kSecs = secs; H.time:SetText(string.format("%d s", secs)) end
   local stt = bed.stats
-  local parts = { string.format("%s%d|r pollinated", hex(GREEN), stt.pol + stt.helper) }
-  parts[#parts + 1] = string.format("%s%d|r %s left", hex(PURPLE), bed.crossLeft, bed.crossLeft == 1 and "cross" or "crosses")
-  if (bed.calm or 0) > 0 then parts[#parts + 1] = string.format("calm %d s", math.ceil(bed.calm)) end
-  if (stt.chain or 0) >= 2 and bed.t - (stt.lastPol or -9) <= 1.5 then parts[#parts + 1] = string.format("%schain %d|r", hex(GOLD), stt.chain) end
-  H.right:SetText(table.concat(parts, "   "))
+  local pol = stt.pol + stt.helper
+  local calm = (bed.calm or 0) > 0 and math.ceil(bed.calm) or 0
+  local chain = ((stt.chain or 0) >= 2 and bed.t - (stt.lastPol or -9) <= 1.5) and stt.chain or 0
+  if H.kRound ~= r or H.kPol ~= pol or H.kCross ~= bed.crossLeft or H.kCalm ~= calm or H.kChain ~= chain then
+    H.kRound, H.kPol, H.kCross, H.kCalm, H.kChain = r, pol, bed.crossLeft, calm, chain
+    local text = string.format("%s%d|r pollinated   %s%d|r %s left", HEX_GREEN, pol, HEX_PURPLE, bed.crossLeft, bed.crossLeft == 1 and "cross" or "crosses")
+    if calm > 0 then text = text .. string.format("   calm %d s", calm) end
+    if chain > 0 then text = text .. string.format("   %schain %d|r", HEX_GOLD, chain) end
+    H.right:SetText(text)
+  end
   -- the hint under the bed
   local hint
   if r.done then hint = ""
@@ -435,7 +455,7 @@ function UIG.RefreshHud()
   elseif #bed.loads == 0 then hint = "Collect pollen from a glowing flower."
   elseif bed.crossLeft > 0 then hint = "Same colour: pollinate. Another colour (purple star): a cross for your Hybrid Journal."
   else hint = "Pollinate glowing flowers of the same colour. Pollen fades, so keep moving." end
-  S.hint:SetText(hint)
+  setHint(hint)
 end
 
 -- the result card after a round
@@ -498,6 +518,11 @@ function UIG.RefreshSide()
   local st = TCF:GroveState()
   local open = TCF:GroveOpen()
   local GVt = GV()
+  -- the picked bed closed again (a Swarm): the best open one is picked for you
+  if open and not lockedRound() and not TCF:GroveBedOpen(st.bed, st) then
+    st.bed = TCF:GroveBestBed(st)
+    if S.round and not S.round.begun and not S.round.done and S.round.bedIdx ~= st.bed then newRound() end
+  end
   side.nectar:SetText(UIG.NectarIcon(18) .. " " .. big(st.nectar) .. " Nectar")
   side.run:SetText(st.rj > 0 and string.format("%s %d Royal Jelly: +%d%% Nectar", UIG.JellyIcon(12), st.rj, floor(st.rj * GVt.RJ_BONUS * 100 + 0.5))
     or string.format("%s Nectar this run", big(st.run)))
@@ -534,7 +559,7 @@ function UIG.RefreshSide()
   local hints = open and pairHints(species, st) or {}
   side.pairs:SetText(#hints > 0 and table.concat(hints, "\n") or "|cff999999No known hybrid in this pairing. Every cross makes Nectar, and some pairings hide a secret.|r")
   -- seeds and the hive
-  side.seeds:SetText(open and string.format("%s %d / %d Blessed Seeds", UIG.SeedIcon(16), st.pouch, GVt.SEEDS_HOLD) or "")
+  side.seeds:SetText(open and string.format("%s %d / %d Blessed Seeds", UIG.SeedIcon(16), st.pouch, TCF:GroveSeedHold()) or "")
   if open and (st.up.hive or 0) >= 1 then
     side.hive:SetText(string.format("|T%shive:16:16|t Hive: %s Nectar waiting", ART, big(st.honey)))
   else side.hive:SetText((open and st.hiveSeen) and "|cff999999Build the Bee Hive in the Grove tab.|r" or "") end
@@ -664,7 +689,8 @@ local function buildSide(parent)
   local sh = CreateFrame("Frame", nil, side); sh:SetSize(214, 18); sh:SetPoint("TOPLEFT", 10, -356); sh:EnableMouse(true)
   Ui.Tip(sh, function(tt)
     tt:AddLine("Blessed Seeds", 1, 0.82, 0)
-    tt:AddLine("Fresh rounds give 1 to 3 (12 a day, hold 12). Bless a plot in your Herbalism garden: its next harvest gives one more herb and 5 points more chance of its rare herb.", 1, 1, 1, true)
+    tt:AddLine("Fresh rounds give 1 to 3, up to 12 a day. Bless a plot in your Herbalism garden: its next harvest gives one more herb and 5 points more chance of its rare herb.", 1, 1, 1, true)
+    tt:AddLine(string.format("Your pouch holds one for each garden plot you own: %d now, 12 at most.", TCF:GroveSeedHold()), 0.8, 0.8, 0.8, true)
     tt:AddLine("Use the Bless a plot button under your garden.", 0.6, 1, 0.6, true)
   end)
   side.hive = Ui.Text(side, "GameFontHighlightSmall", "", "LEFT"); side.hive:SetPoint("TOPLEFT", 12, -378); side.hive:SetWidth(214)
@@ -786,8 +812,22 @@ function UIG.CheckLocked()
 end
 
 ---------------------------------------------------------------- the view
+-- a round not begun yet is made again when what it was made from has changed since (an upgrade
+-- bought in the Grove tab, a Swarm, a test boost): the next round always has everything you own
+local function stale(r)
+  if not (r and not r.begun and not r.done) or r.free or not TCF:GroveOpen() then return false end
+  local st = TCF:GroveState()
+  if r.bedIdx ~= st.bed and TCF:GroveBedOpen(st.bed, st) then return true end
+  local have = r.bedObj and r.bedObj.up or {}
+  for k, v in pairs(st.up) do if (have[k] or 0) ~= v then return true end end
+  for k, v in pairs(have) do if (st.up[k] or 0) ~= v then return true end end
+  return false
+end
+UIG.RoundStale = stale
+
 function UIG.SelectTab(key)
   if not view then return end
+  if key == "play" and S and stale(S.round) then newRound() end
   view.tabKey = key
   for _, b in ipairs(view.tabs) do
     if b.key == key then b:LockHighlight() else b:UnlockHighlight() end
@@ -853,20 +893,41 @@ local function build(win)
   local H = TCF.UI.PG.Overlay(view.area, { w = 600, h = 390, title = "Cross-Pollination", dim = 0.5 })
   view.help = H
   H.text = Ui.Text(H.content, "GameFontHighlightSmall", "", "LEFT"); H.text:SetPoint("TOPLEFT", 12, -4); H.text:SetWidth(566)
-  H.text:SetText(table.concat({
-    "|cffffd100Fly.|r Your bumblebee follows the mouse with a little lag. There is no clicking. Fly onto the daisy to start a 45 second round.",
-    "|cffffd100Pollinate.|r Hover a glowing flower to collect its pollen, then hover another glowing flower of the same colour to pollinate it. Your bee carries 3 loads, and each fades in a few seconds.",
-    "|cffffd100Cross.|r Carry pollen to a flower of another colour (it shows a purple star) for a cross, 2 a round. Some pairs make hybrids for your Hybrid Journal, and a few bring Swiftthistle, Wildvine or even a Black Lotus on Fresh rounds. Pick the bed's flowers on the right.",
-    "|cffffd100Look out.|r Wasps knock pollen off your bee, gusts push it aside, Felwood Hornets chase it and rotting Plaguebloom spoils its pollen.",
-    "|cffffd100Fresh rounds.|r You store 4, one comes back every 3 hours. They pay Trade Gold (seconds of your cat's own income), Blessed Seeds for your garden, rare herbs, reputation and double Nectar. Practice rounds give Nectar.",
-    "|cffffd100The Grove.|r Nectar buys upgrades and the Bee Hive, which makes Nectar while you're away. With 1M Nectar in a run you can Swarm for Royal Jelly: more Nectar for good and Grove Mastery perks.",
-  }, "\n\n"))
+  UIG.HelpText()
   local ok = Ui.Button(H.content, "Got it", 120, 22, function() H:Close() end); ok:SetPoint("BOTTOM", 0, 6)
   return view
 end
 
+-- the help card, with this cat's own numbers (upgrades, Grove Mastery and the Apiarist change them)
+local function hours(secs)
+  local h, m = floor(secs / 3600), floor(secs % 3600 / 60 + 0.5)
+  local out = string.format("%d %s", h, h == 1 and "hour" or "hours")
+  if m > 0 then out = out .. string.format(" %d minutes", m) end
+  return out
+end
+function UIG.HelpText()
+  if not (view and view.help) then return end
+  local open = TCF:GroveOpen()
+  local st = TCF:GroveState()
+  local L = open and st.up or {}
+  local loads, crosses = 3 + (L.bigger or 0), 2 + min(2, L.meadow or 0)
+  local store, every = 4, 3 * 3600
+  if open then
+    local _, mx = TCF:PGCharges("grove")
+    store, every = mx, TCF.PG.ChargeEvery(TCF, "grove")
+  end
+  local more = open and "" or " at first"
+  view.help.text:SetText(table.concat({
+    "|cffffd100Fly.|r Your bumblebee follows the mouse with a little lag. There is no clicking. Fly onto the daisy to start a 45 second round.",
+    string.format("|cffffd100Pollinate.|r Hover a glowing flower to collect its pollen, then hover another glowing flower of the same colour to pollinate it. Your bee carries %d loads%s (Bigger Bumblebee adds more), and each fades in a few seconds.", loads, more),
+    string.format("|cffffd100Cross.|r Carry pollen to a flower of another colour (it shows a purple star) for a cross, %d a round%s (the Wildflower Meadow adds more). Some pairs make hybrids for your Hybrid Journal, and a few bring Swiftthistle, Wildvine or even a Black Lotus on Fresh rounds. Pick the bed's flowers on the right.", crosses, more),
+    "|cffffd100Look out.|r Wasps knock pollen off your bee, gusts push it aside, Felwood Hornets chase it and rotting Plaguebloom spoils its pollen.",
+    string.format("|cffffd100Fresh rounds.|r You store %d, and one comes back every %s%s. They pay Trade Gold (seconds of your cat's own income), Blessed Seeds for your garden, rare herbs, reputation and double Nectar. Practice rounds give Nectar.", store, hours(every), more),
+    "|cffffd100The Grove.|r Nectar buys upgrades and the Bee Hive, which makes Nectar while you're away. With 1M Nectar in a run you can Swarm for Royal Jelly: more Nectar for good and Grove Mastery perks.",
+  }, "\n\n"))
+end
 function UIG.Help()
-  if view and view.help then view.help:Open() end
+  if view and view.help then UIG.HelpText(); view.help:Open() end
 end
 
 function UIG.Open(tab)
@@ -924,6 +985,25 @@ function UIG.HeaderButton(page, win, anchor)
     end
   end)
   page.groveBtn = btn
+  -- the Grove beside the Renown line: Nectar and Grove Mastery (click: the Grove tab)
+  if page.renownText then
+    local info = CreateFrame("Button", nil, page)
+    info:SetSize(150, 14)
+    info:SetPoint("RIGHT", page.renownText, "LEFT", -12, 0)
+    if info.SetFrameLevel and page.GetFrameLevel and page:GetFrameLevel() then info:SetFrameLevel(page:GetFrameLevel() + 6) end
+    info.text = Ui.Text(info, "GameFontHighlightSmall", "", "RIGHT"); info.text:SetPoint("RIGHT", 0, 0)
+    info:SetScript("OnClick", function() TCF:PlaySound("click"); UIG.Open("grove") end)
+    Ui.Tip(info, function(tt)
+      local st = TCF:GroveState()
+      tt:AddLine("The Grove", 1, 0.82, 0)
+      tt:AddLine("Nectar from Cross-Pollination buys Grove upgrades. At 1M Nectar in a run you can Swarm for Royal Jelly, which raises your Grove Mastery.", 1, 1, 1, true)
+      tt:AddLine(string.format("Nectar %s, Royal Jelly %d (+%d%% Nectar), Grove Mastery %d.", big(st.nectar), st.rj, floor(st.rj * GV().RJ_BONUS * 100 + 0.5), TCF:GroveMastery(st)), 0.8, 0.8, 0.8, true)
+      if (st.up.hive or 0) >= 1 then tt:AddLine(string.format("Your Bee Hive has %s Nectar waiting.", big(st.honey)), 0.6, 1, 0.6) end
+      tt:AddLine("Click to open the Grove.", 0.6, 0.8, 1)
+    end)
+    info:Hide()
+    page.groveInfo = info
+  end
   return btn
 end
 function UIG.HeaderRefresh(page)
@@ -934,6 +1014,22 @@ function UIG.HeaderRefresh(page)
   local show = open or not st.freeTry
   setShown(b, show)
   if show and open then setShown(b.ring, TCF:PGCharges("grove") > 0) else b.ring:Hide() end
+  local info = page.groveInfo
+  if info then
+    local on = open and (st.ever > 0 or st.rj > 0)
+    setShown(info, on)
+    if on then
+      local text = string.format("%s %s", UIG.NectarIcon(12), big(st.nectar))
+      local rank = TCF:GroveMastery(st)
+      if rank > 0 then text = text .. string.format("  %s Mastery %d", UIG.JellyIcon(12), rank) end
+      if info.shown ~= text then
+        info.shown = text
+        info.text:SetText(text)
+        local w = info.text.GetStringWidth and info.text:GetStringWidth()
+        info:SetWidth(max(40, (tonumber(w) or 140) + 4))
+      end
+    end
+  end
 end
 TCF.UI.PROF_HEADER = TCF.UI.PROF_HEADER or {}
 do
