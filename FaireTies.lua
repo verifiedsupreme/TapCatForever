@@ -13,16 +13,14 @@
 -- TCF:EarnGold, so Renown, Prosperity and the Monument count once.
 local ADDON, TCF = ...
 
-local floor, min, max = math.floor, math.min, math.max
 local F = TCF.FAIRE
 
 ---------------------------------------------------------------- Weekly Commissions
 -- the Prize Tickets a commission pays on top of its reward (by its tier)
+-- (looked up like TCF:CommissionTier, so a damaged tier pays Journeyman tickets, coins and Seals alike)
 function TCF.FaireCommissionTickets(cm)
-  local tier = type(cm) == "table" and tonumber(cm.tier) or 1
-  if not tier or tier ~= tier then tier = 1 end
-  tier = min(#F.COMMISSION_TICKETS, max(1, floor(tier)))
-  return F.COMMISSION_TICKETS[tier] or 0
+  local tier = type(cm) == "table" and cm.tier or nil
+  return F.COMMISSION_TICKETS[tier] or F.COMMISSION_TICKETS[1] or 0
 end
 
 -- pays them when the commission is claimed, with one chat line

@@ -48,8 +48,14 @@ def check(seed, load_addon):
     # ---------------------------------------------------------------- Weekly Commissions
     run(lua, r'''
       ck(F.COMMISSION_TICKETS[1] == 20 and F.COMMISSION_TICKETS[2] == 40 and F.COMMISSION_TICKETS[3] == 60, "20 / 40 / 60 tickets by tier")
-      ck(T.FaireCommissionTickets({ tier = 2 }) == 40 and T.FaireCommissionTickets({ tier = 9 }) == 60
+      ck(T.FaireCommissionTickets({ tier = 2 }) == 40 and T.FaireCommissionTickets({ tier = 3 }) == 60
         and T.FaireCommissionTickets({ tier = "x" }) == 20 and T.FaireCommissionTickets(nil) == 20, "a broken tier is read safely")
+      -- a damaged tier pays the same tier of tickets as of coins and Seals (TCF:CommissionTier)
+      for _, bad in ipairs({ "2", 9, 0, 2.5, -1, {} }) do
+        local cm = { tier = bad }
+        ck(T:CommissionTier(cm) == T.COMMISSION_TIERS[1] and T.FaireCommissionTickets(cm) == F.COMMISSION_TICKETS[1],
+          "a damaged tier " .. tostring(bad) .. " pays Journeyman tickets like its coins")
+      end
       local st = T:CommissionState()
       st.week = T.QuestWeekKey()
       st.list = {}

@@ -10,11 +10,16 @@ from each source, the draws (Sayge's Reading and Deck Boxes included) and the Ta
           coffer opened Golden the next morning, one expedition (2 Jar tickets a day on average), the
           weekly quest, Sayge's Reading; plays 5 days a week (two of the punch card's rewards a week)
   heavy:  8 h of fighting (24 clock drops), all bounties every day, expeditions and 9 fishing buddies
-          (the Jar fills, the rest pays TapCoins), the weekly quest, a Journeyman and a Master Weekly
-          Commission, a hand-reeled bottle a week
+          (the Jar fills, the rest pays TapCoins), the weekly quest, all three Weekly Commissions
+          (Journeyman, Master and Grand), the Guild Quartermaster's weekly Deck Box, a hand-reeled bottle a week
 Tickets are spent on draws every evening; finished decks are turned in, as a player would.
 Design targets (rewards_design.md): casual about 9 draws and 700 TapCoins an active day, heavy about 12
 draws a day. tools/tests/test_faire_balance.py checks these bands.
+Measured (8 weeks): casual about 9.5 draws and about 620 TapCoins a playing day before the weekly quest,
+about 780 with it. The design's "about 250 from draws" valued a draw at 25 to 30 spendable (tokens, Trade
+Gold and gear included); in TapCoins alone the prize table pays about 11 a draw, plus deck turn-ins.
+Heavy with every weekly source (three Commissions, the Quartermaster's Deck Box) is about 13.5 draws a
+day, about 1.4 times casual; the design's 12.3 counted 6 Commission tickets a day and no Quartermaster box.
 """
 import os, sys
 
@@ -52,6 +57,14 @@ local function finish(q) q.base = T.QUEST_COUNTERS[q.counter](db) - q.goal; q.ch
 
 local draws, gear, active = 0, 0, 0
 local heavy = profile == "heavy"
+local qmBoxes = 0
+if heavy then
+  -- a tailor at the Apprentice rank with plenty of Guild Marks: the Quartermaster's Deck Box every week
+  T.CraftProf = function() return "tailoring" end
+  local d = T.DepthState(T)
+  d.rep.tailoring = 300
+  T:GuildMarks("tailoring")
+end
 local legendary, epic = 0, 0
 local function counted(list)
   for _, r in ipairs(list or {}) do
@@ -83,6 +96,10 @@ for day = 1, days do
     if heavy then
       for _ = 1, 3 do book("jar", function() T:FairePouch("buddy", "Fishing buddy", nil, true) end) end
       if dow == 3 then book("bottle", function() T:FairePouch("bottle", "Message in a Bottle", nil, true) end) end
+      if dow == 0 then
+        T.DepthState(T).marks.tailoring = 5000
+        book("qm", function() if T:BuyQuartermasterGood("gm_deckbox", "tailoring") then qmBoxes = qmBoxes + 1 end end)
+      end
     end
     -- the evening: the bounties (the third one brings Silas's Purse, a coffer and a stamp)
     clock = clock + 13 * 3600
@@ -95,11 +112,11 @@ for day = 1, days do
       if w and not w.claimed then finish(w); book("weekly", function() T:ClaimQuest(w) end) end
     end
     if heavy and dow == 4 then
-      -- a Journeyman and a Master commission, every part in
+      -- a Journeyman, a Master and a Grand commission, every part in
       local st = T:CommissionState()
       st.week = T.QuestWeekKey()
       st.list = {}
-      for tier = 1, 2 do
+      for tier = 1, 3 do
         for i, c in ipairs(T.COMMISSIONS) do
           if c.tier == tier and #st.list < tier then
             st.list[#st.list + 1] = { tpl = i, tier = tier, claimed = false,
@@ -121,7 +138,7 @@ end
 time, date, GetServerTime = realTime, realDate, realGST
 -- the Purse's own share of the third bounty's claim
 local purses = T:FaireBountyState().purses or 0
-local out = { profile = profile, days = days, active = active, draws = draws, gear = gear, legendary = legendary, epic = epic, purses = purses }
+local out = { profile = profile, days = days, active = active, draws = draws, gear = gear, legendary = legendary, epic = epic, purses = purses, qmBoxes = qmBoxes }
 for k, v in pairs(tk) do out["t_" .. k] = v end
 for k, v in pairs(coins) do out["c_" .. k] = v end
 return out
@@ -148,7 +165,8 @@ def summary(res):
     p = per_day(res)
     tix = {k[2:]: v for k, v in p.items() if k.startswith("t_")}
     cn = {k[2:]: v for k, v in p.items() if k.startswith("c_")}
-    lines = ["%s: %d days (%d active)" % (res["profile"], res["days"], res["active"]),
+    lines = ["%s: %d days (%d active)" % (res["profile"], res["days"], res["active"])
+             + (", %d Quartermaster Deck Boxes" % res["qmBoxes"] if res.get("qmBoxes") else ""),
              "  tickets a day: " + ", ".join("%s %.1f" % kv for kv in sorted(tix.items())) + "  (spent on draws: %.1f)" % -tix.get("draws", 0),
              "  draws a day: %.2f (Legendary 1 in %.0f, Epic or better 1 in %.1f), gear from draws %.2f a day" % (
                  p["draws"], res["draws"] / max(1, res["legendary"]), res["draws"] / max(1, res["epic"]), p["gear"]),

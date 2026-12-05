@@ -1,9 +1,12 @@
 # 1.8.0 step 7: the Darkmoon Faire's balance against the design's numbers (rewards_design.md, "Numbers"),
 # played through the real code (tools/faire_balance.py) on a moving clock for 8 weeks:
-#   casual (1.5 h of fighting, 3 bounties, 1 expedition, 5 days a week): about 9 draws and about 700
-#     TapCoins a playing day (bounties, Purse, coffer and draws; the weekly quest on top)
-#   heavy (8 h of fighting, every bounty, expeditions, 9 fishing buddies, two Weekly Commissions): about
-#     12 draws a day, about 1.3 times casual, with the Ticket Jar capped at 30 and its overflow paid in TapCoins
+#   casual (1.5 h of fighting, 3 bounties, 1 expedition, 5 days a week): about 9.5 draws and about 780
+#     TapCoins a playing day with the weekly quest (the design's "about 700"), about 620 without it. The
+#     design's "250 from draws" valued a draw at 25 to 30 spendable; in TapCoins alone the prize table pays
+#     about 11 a draw, so that share is checked on its own (8 to 15 a draw) and the daily bands are narrow
+#   heavy (8 h of fighting, every bounty, expeditions, 9 fishing buddies, all three Weekly Commissions and
+#     the Guild Quartermaster's weekly Deck Box): about 13.5 draws a day, about 1.4 times casual, with the
+#     Ticket Jar capped at 30 and its overflow paid in TapCoins
 # Nothing here buys tickets with TapCoins, and the long-run Legendary and Epic rates stay near the Odds panel.
 import os
 import importlib.util
@@ -42,18 +45,24 @@ def check(seed, load_addon):
     ck(8.5 <= c["draws"] <= 10.5, "casual draws a day: %.2f" % c["draws"])
     ck(abs(c.get("t_jar", 0) - 14) <= 3, "casual Ticket Jar about 14 a day: %.1f" % c.get("t_jar", 0))
     ck(abs(c.get("t_coffer", 0) - 10) <= 0.5, "a Golden coffer every morning: %.1f" % c.get("t_coffer", 0))
-    # TapCoins: about 700 a playing day from bounties, the Purse, the coffer and draws (the weekly on top)
+    # TapCoins: about 700 a playing day once the weekly quest is counted (about 780 measured), about 620
+    # from bounties, the Purse, the coffer, deck turn-ins and draws alone
     daily = coins(c, ("weekly",))
-    ck(550 <= daily <= 850, "casual TapCoins a day before the weekly: %.0f" % daily)
-    ck(600 <= coins(c) <= 950, "casual TapCoins a day with the weekly: %.0f" % coins(c))
+    ck(570 <= daily <= 690, "casual TapCoins a day before the weekly: %.0f" % daily)
+    ck(700 <= coins(c) <= 860, "casual TapCoins a day with the weekly (the design's about 700): %.0f" % coins(c))
+    per_draw = c.get("c_draws", 0) / c["draws"]
+    ck(8 <= per_draw <= 15, "draws pay about 11 TapCoins each by the prize table: %.1f" % per_draw)
     ck(c.get("c_jar", 0) == 0, "a casual Jar never overflows: %.1f" % c.get("c_jar", 0))
-    # heavy: about 12 draws a day, about 1.3x casual (was 4 to 8 times the pouches)
-    ck(11.3 <= h["draws"] <= 13.6, "heavy draws a day: %.2f" % h["draws"])
+    # heavy with every weekly source: about 13.5 draws a day, about 1.4x casual (was 4 to 8 times the pouches)
+    ck(12.8 <= h["draws"] <= 14.2, "heavy draws a day: %.2f" % h["draws"])
     ratio = h["draws"] / c["draws"]
-    ck(1.1 <= ratio <= 1.6, "heavy gets about 1.3x the draws: %.2f" % ratio)
+    ck(1.25 <= ratio <= 1.6, "heavy gets about 1.4x the draws: %.2f" % ratio)
     ck(abs(h.get("t_jar", 0) - 30) < 0.01, "the heavy Jar is capped at 30 a day: %.2f" % h.get("t_jar", 0))
     ck(100 <= h.get("c_jar", 0) <= 200, "about 15 overflow drops at 10 TapCoins: %.0f" % h.get("c_jar", 0))
-    ck(abs(h.get("t_commission", 0) - 60 / 7) < 0.01, "a Journeyman and a Master commission: 60 tickets a week: %.2f" % h.get("t_commission", 0))
+    ck(abs(h.get("t_commission", 0) - 120 / 7) < 0.01, "a Journeyman, a Master and a Grand commission: 120 tickets a week: %.2f" % h.get("t_commission", 0))
+    ck(res["heavy"]["qmBoxes"] == DAYS // 7, "the Quartermaster's Deck Box once a week: %d" % res["heavy"]["qmBoxes"])
+    ck(h.get("t_qm", 0) == 0 and h.get("c_qm", 0) == 0, "the Quartermaster's box pays no tickets or TapCoins itself")
+    ck(res["casual"]["qmBoxes"] == 0, "the casual player never buys one")
     # long-run rates near the Odds panel (1 in 62, Epic or better 1 in 16): wide, 8 weeks is a small sample
     for p in ("casual", "heavy"):
         r = res[p]
@@ -62,11 +71,11 @@ def check(seed, load_addon):
     # the money side never turns into tickets
     for p in ("casual", "heavy"):
         for k, v in res[p].items():
-            if k.startswith("t_") and k[2:] not in ("bounties", "bounty3", "coffer", "jar", "weekly", "commission", "bottle", "draws", "decks"):
+            if k.startswith("t_") and k[2:] not in ("bounties", "bounty3", "coffer", "jar", "weekly", "commission", "bottle", "draws", "decks", "qm"):
                 ck(False, "an unexpected ticket source: " + k)
         ck(res[p].get("t_decks", 0) == 0, "deck turn-ins pay no tickets")
 
     if fails:
         raise AssertionError("faire balance: " + "; ".join(fails) + "\n" + fb.summary(res["casual"]) + "\n" + fb.summary(res["heavy"]))
-    print("faire balance section (8 weeks through the real code: casual %.1f draws and %.0f TapCoins a playing day, heavy %.1f draws a day, Jar cap and overflow, commissions, long-run rates): all checks passed"
-          % (c["draws"], coins(c, ("weekly",)), h["draws"]))
+    print("faire balance section (8 weeks through the real code: casual %.1f draws and %.0f TapCoins a playing day with the weekly, heavy %.1f draws a day, Jar cap and overflow, commissions, long-run rates): all checks passed"
+          % (c["draws"], coins(c), h["draws"]))
