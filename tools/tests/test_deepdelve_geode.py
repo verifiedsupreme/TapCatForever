@@ -574,6 +574,24 @@ def _ui(seed, load_addon):
   ck(lines["Perfect"] == "3" and lines["Geodes opened"] == "6" and lines["Best Perfect streak"] == "3" and lines["Rough Geode"] == "best 9.2 s"
     or lines["Rough Geode"] == "best 9.3 s", "the geode box: " .. tostring(lines["Rough Geode"]))
   ck(cp.whisper.text:find("Geode Whisperer", 1, true), "the title line")
+  -- a row earned before its item came to the game is given when the Cabinet is looked at
+  do
+    local keep = {}
+    for _, c in ipairs(DD.CabinetRow(1)) do keep[c.key] = st.cab[c.key]; st.cab[c.key] = true end
+    local had = T.ITEMS.dd_geode_lantern
+    T.ITEMS.dd_geode_lantern = had or { id = "dd_geode_lantern", name = "Geode Lantern", slot = "off", rarity = 3 }
+    local owned = T:Owned()
+    owned.dd_geode_lantern = nil
+    T.tradeQuiet = true
+    U.RefreshCabinet()
+    T.tradeQuiet = nil
+    ck(owned.dd_geode_lantern, "the Cabinet gives a late cosmetic when it is looked at")
+    ck(cp.crystals.rows[1].reward.state.text == "Owned", "and shows it owned: " .. tostring(cp.crystals.rows[1].reward.state.text))
+    owned.dd_geode_lantern = nil
+    T.ITEMS.dd_geode_lantern = had
+    for k, was in pairs(keep) do st.cab[k] = was end
+    U.RefreshCabinet()
+  end
   -- the layout: full fits the Hub, compact stacks
   local tab
   for _, t in ipairs(U.HUB_TABS) do if t.key == "cabinet" then tab = t end end

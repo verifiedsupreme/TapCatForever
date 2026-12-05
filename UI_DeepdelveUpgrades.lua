@@ -85,7 +85,7 @@ end
 
 -- the gate of a locked upgrade: short for its card (one line), full for its tooltip
 function UD.GateText(u, full)
-  if u.gate == "geode" then return full and "Find a geode in a Geode Seam to unlock this." or "Find a geode to unlock this" end
+  if u.gate == "geode" then return full and "Play your first geode to unlock this: geodes are round speckled stones in the rock, and breaking one starts Geode Seams." or "Find a geode to unlock this" end
   local b = TCF.DD.BIOMES[u.gate]
   if not b then return "" end
   if full then return string.format("Reach %s (%d yd) on this run to unlock this.", b.name, b.top) end

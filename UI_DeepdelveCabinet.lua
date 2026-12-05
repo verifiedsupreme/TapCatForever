@@ -66,7 +66,7 @@ local function rewardTip(tt, r)
   tt:AddLine(r.name, 1, 0.82, 0)
   tt:AddLine(string.format("A cosmetic for your cat's %s, for %s.", r.slot, r.how), 1, 1, 1, true)
   if r.owned then tt:AddLine("Your cat has it.", 0.6, 1, 0.6)
-  elseif r.earned and not r.ready then tt:AddLine("Earned. It arrives with the Deepdelver's Regalia in a later update, and your cat gets it then.", 1, 0.85, 0.3, true)
+  elseif r.earned and not r.ready then tt:AddLine("Earned. It arrives with the Deepdelver's Regalia in a later update, and your cat gets it after its next dive or when you open this Cabinet.", 1, 0.85, 0.3, true)
   elseif r.earned then tt:AddLine("Earned.", 0.6, 1, 0.6)
   else tt:AddLine("Not earned yet.", 0.8, 0.8, 0.8) end
 end
@@ -184,8 +184,13 @@ function UD.RefreshCabinet()
   local DD = TCF.DD
   local st = TCF:DeepdelveState()
   local cab = TCF:DeepdelveCabinet()
-  local rewards = {}
-  for _, r in ipairs(TCF:DeepdelveCabinetRewards()) do rewards[r.key] = r end
+  local rewards, late = {}, false
+  for _, r in ipairs(TCF:DeepdelveCabinetRewards()) do rewards[r.key] = r; late = late or (r.earned and r.ready and not r.owned) end
+  -- a cosmetic earned before its item came to the game is given the first time the Cabinet is looked at
+  if late then
+    TCF:DeepdelveCabinetGrant()
+    for _, r in ipairs(TCF:DeepdelveCabinetRewards()) do rewards[r.key] = r end
+  end
   local function paint(s, got)
     if s.got == got then return end
     s.got = got
