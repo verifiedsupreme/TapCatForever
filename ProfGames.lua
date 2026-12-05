@@ -30,8 +30,11 @@
 --       defaults   function() -> a fresh per-cat table (the kit adds .pg itself)
 --       repair     function(st) fixes bad types in an old or broken per-cat table
 --       accountDefaults / accountRepair   the same for the account table
---       charges    { max = 4 or fn(self, st), every = secs, start = n }; nil: no Fresh charges
---                  (every round counts as Fresh, as in Deepdelve)
+--       charges    { max = 4 or fn(self, st), every = secs or fn(self, st), start = n,
+--                    overflow = false }; nil: no Fresh charges (every round counts as Fresh, as in
+--                  Deepdelve). overflow = true: the clock keeps running while every charge is
+--                  ready, and each charge that would come past the most is counted in st.pg.ch.over
+--                  for the game to use (Cross-Pollination's hive spends only those)
 --       grades     list best first, { key, name, min (score 0-1), secs, mult, color = {r,g,b} }
 --                  (default TCF.PG.GRADES: S, A, B, C)
 --       pay        { full = 7200, taper = 0.25, hard = 10800, floor = 1e4, payouts = n,
@@ -77,6 +80,7 @@
 --   Fresh charges
 --     TCF:PGCharges(key) -> n, max, nextIn     TCF:PGUseCharge(key) -> bool
 --     TCF:PGAddCharges(key, n)                  TCF:PGRefill(key)
+--     TCF.PG.ChargeEvery(self, key) -> seconds a charge takes to come back now
 --   Rounds and grades
 --     TCF.PG.Grade(key, score) -> grade row     TCF.PG.GradeByKey(key, gradeKey)
 --     TCF:PGStartRound(key) -> fresh (uses a charge when the game has them)
@@ -303,18 +307,31 @@ local function chargeMax(self, g, st)
   return max(1, floor(num(m, 1)))
 end
 -- brings the charges up to now; returns ch, max
+local function chargeEvery(self, g, st)
+  local e = g.charges.every
+  if type(e) == "function" then e = e(self, st) end
+  return max(1, num(e, 3600))
+end
+PG.ChargeEvery = function(self, key) local g = game(key); return g.charges and chargeEvery(self, g, self:PGState(key)) or 0 end
 local function chargesNow(self, g, st)
   local ch, mx = st.pg.ch, chargeMax(self, g, st)
-  local now, every = PG.Now(), max(1, num(g.charges.every, 3600))
+  local now, every = PG.Now(), chargeEvery(self, g, st)
+  local over = g.charges.overflow
   if ch.n == nil then ch.n = min(mx, num(g.charges.start, mx)) end
   if ch.t == nil then ch.t = now end
+  if ch.over ~= nil and not num(ch.over) then ch.over = nil end
   if ch.n >= mx then
-    if now > ch.t then ch.t = now end   -- full: the timer waits (and never moves back)
+    if over and now > ch.t then
+      -- (overflow) the clock keeps running: a charge past the most is counted for the game
+      local k = floor((now - ch.t) / every)
+      if k > 0 then ch.over = num(ch.over, 0) + k; ch.t = ch.t + k * every end
+    elseif now > ch.t then ch.t = now end   -- full: the timer waits (and never moves back)
   elseif now > ch.t then
     local k = floor((now - ch.t) / every)
     if k > 0 then
+      if over and ch.n + k > mx then ch.over = num(ch.over, 0) + (ch.n + k - mx) end
       ch.n = min(mx, ch.n + k)
-      ch.t = (ch.n >= mx) and now or (ch.t + k * every)
+      ch.t = (ch.n >= mx and not over) and now or (ch.t + k * every)
     end
   end
   return ch, mx, every, now
@@ -331,7 +348,7 @@ function TCF:PGUseCharge(key)
   if not g.charges then return true end
   local ch, mx, _, now = chargesNow(self, g, self:PGState(key))
   if ch.n < 1 then return false end
-  if ch.n >= mx then ch.t = now end   -- the regen clock starts when the first one is used
+  if ch.n >= mx and not g.charges.overflow then ch.t = now end   -- the regen clock starts when the first one is used
   ch.n = ch.n - 1
   return true
 end

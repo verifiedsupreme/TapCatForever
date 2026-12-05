@@ -1,0 +1,792 @@
+# 1.8.0 Cross-Pollination, the Herbalism mini-game, and the Grove, its incremental layer (GroveData.lua,
+# GroveBed.lua, Grove.lua, GroveArt.lua, UI_Grove.lua, UI_GroveHub.lua) and its hooks (the kit's
+# function-valued charge interval and overflow charges, the garden's growth and harvest hooks, the
+# Professions header buttons, the garden's Bless button, the Compendium's source lines).
+# Data: 5 beds with growable flowers, 12 hybrids (9 secret, 3 triples) whose flowers grow in their bed,
+# 14 upgrades and their prices, Grove Mastery ranks, every texture on disk.
+# The bed: a bot that flies like a quick player reaches an S on every bed with the upgrades, the same
+# seed gives the same bed, a lazy bee gets a low grade, wasps knock off pollen, golden pollen never fades.
+# Rules: who plays (Herbalism) and the one free practice round; Fresh rounds pay seconds of the cat's own
+# income through ONE EarnGold (at most 3,600 a day per cat), Nectar x2, Blessed Seeds (12 a day, hold 12),
+# reputation (250 a day), TapCoins (1 an A or S, 5 for the day's first S, 15 a day per account),
+# 3 skill-up rolls; practice pays Nectar and rolls from 30 a day; hybrids go into the journal, Swiftthistle,
+# Wildvine and Black Lotus with their caps (per cat and per account) and the lotus pity; Hybrid Lore.
+# The Grove: upgrades, the hive (warm, cold, the Cellar), its auto rounds from overflow charges, Swarm
+# (gain, minimum, keeps, resets), Grove Mastery (perks, titles, items, TapCoins once per account),
+# milestones, the garden's growth and Blessed Seeds, a sale giving blessings back, merge, repair of broken
+# saves, the Trade Quest counter, the Apiarist perk, test boosts.
+# UI: the header button, the takeover and its four tabs, flying the bee with the cursor, the result card,
+# buying, the Swarm card, the locked card and the free round, no new textures once warm, the garden's
+# Bless button. Plain text: no exclamation marks or em dashes in player-facing strings and the notes.
+import os, re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..", "..")
+
+
+def check(seed, load_addon):
+    _data(seed, load_addon)
+    _bed(seed, load_addon)
+    _rules(seed, load_addon)
+    _finds(seed, load_addon)
+    _grove(seed, load_addon)
+    _garden(seed, load_addon)
+    _ui(seed, load_addon)
+    _text()
+    print("cross-pollination section (beds, hybrids, upgrades, art; a bot to S on every bed; who plays and the "
+          "free round, Fresh gold in income seconds with Renown once, Nectar, seeds, reputation, TapCoins, skill, "
+          "caps per cat and per account; hybrids, Swiftthistle, Wildvine, Black Lotus and pity, lore; upgrades, "
+          "hive warm, cold and Cellar, auto rounds, Swarm, Mastery, milestones; garden growth and blessings, "
+          "merge, repair, quests, perk, boosts; header button, takeover, flying, tabs, locked card, pools, "
+          "Bless button; plain text): all checks passed")
+
+
+PRELUDE = r'''
+  local T = TapCatForever
+  local PG, GV = T.PG, T.GV
+  local fails = {}
+  local function ck(c, m) if not c then fails[#fails + 1] = m end end
+  local function near(a, b, eps) return math.abs((a or 0) - (b or 0)) <= (eps or 1e-6) * math.max(1, math.abs(b or 0)) end
+  _now = 1900000000 - 1900000000 % 86400 + 3600
+  time = function() return _now end
+  GetServerTime = function() return _now end
+  T:SetClass("MAGE")
+  local realUnlocked = T.ProfUnlocked
+  local herbOpen = true
+  T.ProfUnlocked = function(self, p) if p == "herbalism" then return herbOpen end return realUnlocked(self, p) end
+  local function setHerb(on) herbOpen = on end
+  local function learn(skill) T:ProfState().skill.herbalism = skill or 1 end
+  -- a quick player: flies to the best flower, re-thinking every 0.15 s, the mouse at 900 units a second
+  local function FLY(bed, lazy)
+    local cx, cy = GV.START_X, GV.START_Y
+    local tgt
+    local tick = 0
+    while not bed:Done() and tick < 5000 do
+      tick = tick + 1
+      local bee = bed.bee
+      if not bed.started then
+        tgt = { GV.START_X, GV.START_Y }
+        if bed.hover == "start" and bed.hoverFrac >= 1 then bed:Begin() end
+      elseif tick % (lazy and 60 or 5) == 0 or not tgt then
+        local best, bd
+        for i, f in ipairs(bed.flowers) do
+          local k = bed:Action(f)
+          if k then
+            local d = (bee.x - f.x) ^ 2 + (bee.y - f.y) ^ 2
+            local pri = (k == "collect" or k == "collect_hybrid") and 1 or 0
+            if k == "collect_gold" then pri = -1 end
+            if not best or pri < best[2] or (pri == best[2] and d < bd) then best, bd = { i, pri }, d end
+          end
+        end
+        if best then tgt = { bed.flowers[best[1]].x, bed.flowers[best[1]].y } end
+      end
+      if tgt then
+        local tx, ty = tgt[1], tgt[2]
+        for _, w in ipairs(bed.wasps) do
+          local dd = (bee.x - w.x) ^ 2 + (bee.y - w.y) ^ 2
+          if dd < 55 * 55 then local k = 70 / math.sqrt(dd + 1); tx, ty = tx + (bee.x - w.x) * k, ty + (bee.y - w.y) * k end
+        end
+        local dx, dy = tx - cx, ty - cy
+        local dd = math.sqrt(dx * dx + dy * dy)
+        local mv = 900 / 30
+        if dd > mv then cx, cy = cx + dx / dd * mv, cy + dy / dd * mv else cx, cy = tx, ty end
+        bed:SetCursor(cx, cy)
+      end
+      bed:Step(1 / 30)
+      bed.events = {}
+    end
+    return bed:Result()
+  end
+  -- a finished round with the numbers given (pol, crosses = { {a, b [, c]} }, golden, lost, full)
+  local function FAKE(o)
+    o = o or {}
+    local r, why = T:GroveNewRound({ bed = o.bed, seed = 7 })
+    if not r then return nil, why end
+    T:GroveBegin(r)
+    local b = r.bedObj
+    local s = b.stats
+    s.pol = o.pol or 0; s.polVal = o.polVal or s.pol; s.golden = o.golden or 0; s.lost = o.lost or 0
+    for _, c in ipairs(o.crosses or {}) do b.crosses[#b.crosses + 1] = { a = c[1], b = c[2], c = c[3] }; s.crossN = s.crossN + 1 end
+    b.t = (o.full == false) and 10 or GV.ROUND_SECS
+    b.over = true
+    return T:GroveFinish(r), r
+  end
+  local function grade(pol) local res = FAKE({ pol = pol }); return res and res.grade.key end
+'''
+
+
+def _run(lua, body, what):
+    r = lua.execute(PRELUDE + body + "\n  return table.concat(fails, '; ')")
+    if r:
+        raise AssertionError("cross-pollination %s: %s" % (what, r))
+
+
+def _data(seed, load_addon):
+    lua = load_addon()
+    _run(lua, r'''
+  ck(#GV.BEDS == 5, "5 beds")
+  local prevRun, prevMult = -1, 0
+  for i, b in ipairs(GV.BEDS) do
+    ck(b.key and b.name and b.about and b.par and b.par > 0, "bed fields " .. i)
+    ck(b.run > prevRun and b.mult > prevMult, "beds grow in order " .. i); prevRun, prevMult = b.run, b.mult
+    ck(GV.BED_BY_KEY[b.key] == b, "bed by key " .. b.key)
+    local can = 0
+    for _, h in ipairs(b.herbs) do
+      local sd = T.SEED_BY_KEY[h]
+      ck(sd, "a seed for " .. h)
+      if sd and sd[7] <= b.skill then can = can + 1 end
+    end
+    ck(can >= 2, "at least two flowers grow at the bed's own skill " .. b.key)
+    ck(#b.herbs >= 3, "room for a third flower " .. b.key)
+  end
+  ck(#GV.HYBRIDS == 12 and GV.SECRETS == 9, "12 hybrids, 9 secret")
+  local seen, triples = {}, 0
+  for _, h in ipairs(GV.HYBRIDS) do
+    local id = GV.PairKey(h.herbs[1], h.herbs[2], h.herbs[3])
+    ck(not seen[id], "one hybrid a pairing " .. h.key); seen[id] = true
+    local bed = GV.BEDS[h.bed]
+    local inBed = {}
+    for _, k in ipairs(bed.herbs) do inBed[k] = true end
+    for _, k in ipairs(h.herbs) do ck(inBed[k], h.key .. ": " .. k .. " grows in " .. bed.key) end
+    ck(GV.HybridFor(h.herbs[2], h.herbs[1], h.herbs[3]) == h, "either order " .. h.key)
+    if h.triple then triples = triples + 1; ck(#h.herbs == 3, "a triple has 3 flowers") end
+    if h.herb then ck(T.RARE_BY_KEY[h.herb], "herb " .. h.herb) end
+  end
+  ck(triples == 3, "3 triples")
+  ck(#GV.UPGRADES == 14, "14 upgrades")
+  ck(GV.Cost("wings", 0) == 15 and GV.Cost("wings", 1) == 24 and GV.Cost("hive", 0) == 500 and GV.Cost("hive", 1) == nil, "costs")
+  ck(GV.Cost("golden", 1) == 160000 and GV.Cost("meadow", 2) == nil, "costs past one level")
+  for _, u in ipairs(GV.UPGRADES) do ck(u.name and u.text and u.icon, "upgrade fields " .. u.key) end
+  ck(GV.MasteryRank(0) == 0 and GV.MasteryRank(10) == 1 and GV.MasteryRank(39) == 1 and GV.MasteryRank(40) == 2
+    and GV.MasteryRank(4000) == 20 and GV.MasteryRank(1e9) == 20, "Mastery ranks: 10 x rank squared")
+  for _, s in ipairs(GV.JOURNAL_STEPS) do if s.item then ck(T.ITEMS[s.item], "journal item " .. s.item) end end
+  for _, id in ipairs({ "head_grove_crown", "head_grove_moon", "fx_grove_pollen", "fx_grove_gold", "fx_grove_swarm", "acc_grove_bee" }) do
+    local it = T.ITEMS[id]
+    ck(it and it.source == "grove" and T.ITEM_SOURCE_LINES.grove(T, it)[1], "item " .. id)
+  end
+  ck(T.VEC and T.VEC["cos:grove_crown:f"] and T.VEC["cos:grove_moon:f"] and T.VEC["cos:grove_bee:f"], "the cosmetics' drawings")
+  ck(GV.GRADES[1].key == "S" and GV.GRADES[1].min == 0.9, "grades")
+''', "data")
+    art = os.path.join(ROOT, "Art")
+    need = ["grove/bed_" + b for b in ("elwynn", "stv", "ungoro", "felwood", "moonglade")]
+    need += ["grove/" + n for n in ("bee1", "bee2", "wasp1", "wasp2", "hornet1", "hornet2", "petals", "center", "leaves",
+                                    "smokepot", "hive", "seed", "honey", "jelly", "seal", "plague", "startflower", "load", "gust")]
+    need += ["fx_grove_pollen", "fx_grove_swarm", "grove_crown", "grove_moon", "grove_bee",
+             "v/k_grove_crown_f", "v/k_grove_moon_f", "v/k_grove_bee_f"]
+    missing = [n for n in need if not os.path.exists(os.path.join(art, n + ".tga"))]
+    if missing:
+        raise AssertionError("cross-pollination art missing: " + ", ".join(missing))
+
+
+def _bed(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  local MAX = { wings = 10, sweet = 5, bigger = 3, magnet = 2, comb = 5, waggle = 3, hive = 1, smoke = 2, meadow = 2, golden = 2 }
+  for bi, b in ipairs(GV.BEDS) do
+    local sum, base, sMax = 0, 0, 0
+    for s = 1, 6 do
+      local sp = { b.herbs[1], b.herbs[2], b.herbs[3] }
+      local r = FLY(GV.NewBed({ bed = b, species = sp, seed = s * 101 + bi, up = MAX }))
+      sum = sum + r.score
+      if r.score >= 0.9 then sMax = sMax + 1 end
+      local r0 = FLY(GV.NewBed({ bed = b, species = { b.herbs[1], b.herbs[2] }, seed = s * 101 + bi }))
+      base = base + r0.score
+    end
+    ck(sMax >= 4, b.key .. ": a quick player gets an S with the upgrades (" .. sMax .. " of 6)")
+    ck(base / 6 >= 0.5 and base / 6 < 1.0, b.key .. ": without upgrades a quick player is between B and S on average: " .. base / 6)
+    ck(sum / 6 > base / 6, b.key .. ": upgrades help")
+  end
+  -- the same seed gives the same bed; a lazy bee does worse; the clock
+  local b1 = GV.NewBed({ bed = GV.BEDS[1], seed = 42 })
+  local b2 = GV.NewBed({ bed = GV.BEDS[1], seed = 42 })
+  local same = #b1.flowers == #b2.flowers
+  for i, f in ipairs(b1.flowers) do same = same and f.x == b2.flowers[i].x and f.y == b2.flowers[i].y and f.sp == b2.flowers[i].sp end
+  ck(same, "the same seed, the same bed")
+  local quick = FLY(GV.NewBed({ bed = GV.BEDS[1], seed = 9 }))
+  local lazy = FLY(GV.NewBed({ bed = GV.BEDS[1], seed = 9 }), true)
+  ck(lazy.score < quick.score, "a lazy bee does worse " .. lazy.score .. " " .. quick.score)
+  ck(quick.full and near(quick.secs, GV.ROUND_SECS), "45 seconds")
+  -- nothing happens before the start daisy; hovering it for 0.6 s starts the round
+  local b = GV.NewBed({ bed = GV.BEDS[1], seed = 3 })
+  b:SetCursor(20, 380)
+  for _ = 1, 60 do b:Step(1 / 30) end
+  ck(not b.started and b.t == 0, "waits for the start daisy")
+  -- every species starts with two glowing flowers, a crossing count, two loads more with Bigger Bumblebee
+  local c = { 0, 0 }
+  for _, f in ipairs(b.flowers) do if f.state == "glow" then c[f.sp] = c[f.sp] + 1 end end
+  ck(c[1] >= 2 and c[2] >= 2, "two glowing flowers of each colour")
+  ck(b.crossLeft == 2 and b.cap == 3, "2 crosses, 3 loads")
+  local bb = GV.NewBed({ bed = GV.BEDS[1], seed = 3, species = { "peacebloom", "silverleaf", "earthroot" }, up = { bigger = 3, meadow = 2 } })
+  ck(bb.cap == 6 and bb.crossLeft == 4 and bb.triple and #bb.flowers == 8, "6 loads, 4 crosses, triples, 8 flowers")
+  -- actions: collect, pollinate, cross, fading, a wasp's sting, golden pollen
+  b:Begin()
+  local f1, f2, g1
+  for _, f in ipairs(b.flowers) do
+    if f.sp == 1 and f.state == "glow" then if not f1 then f1 = f elseif not f2 then f2 = f end end
+    if f.sp == 2 and f.state == "glow" and not g1 then g1 = f end
+  end
+  ck(b:Action(f1) == "collect", "collect first")
+  local fi1, fi2, gi1
+  for i, f in ipairs(b.flowers) do if f == f1 then fi1 = i elseif f == f2 then fi2 = i elseif f == g1 then gi1 = i end end
+  b.loads = {}
+  b:Do(fi1, "collect")
+  ck(#b.loads == 1 and f1.state == "rest", "a collected flower rests")
+  ck(b:Action(f2) == "pol", "same colour: pollinate")
+  ck(b:Action(g1) == "cross", "another colour: cross")
+  b:Do(gi1, "cross")
+  ck(b.stats.crossN == 1 and b.crossLeft == 1 and #b.crosses == 1, "a cross is counted")
+  b.loads = { { sp = 1, age = 0, life = b.life } }
+  for _ = 1, math.ceil(b.life * 30) + 2 do b:Step(1 / 30) end
+  ck(b.stats.faded >= 1, "pollen fades")
+  b.loads = { { sp = 1, age = 0, life = 99, golden = true }, { sp = 1, age = 0, life = 99 } }
+  local w = b.wasps[1]
+  w.x, w.y = b.bee.x, b.bee.y
+  b.bee.inv = 0
+  b:Step(1 / 30)
+  ck(b.stats.lost == 1 and #b.loads == 1 and b.loads[1].golden, "a wasp knocks off the newest load")
+  ck(b.bee.inv > 0, "a moment safe after a sting")
+  ck(GV.Score({ par = 20 }, { pol = 20, helper = 0, crossN = 0, golden = 0, lost = 0 }) == 1, "score: pollinations over par")
+  ck(GV.Score({ par = 20 }, { pol = 30, helper = 0, crossN = 4, golden = 2, lost = 0 }) == 1.2, "score capped at 1.2")
+''', "bed")
+
+
+def _rules(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  -- a cat without Herbalism: one free practice round, nothing paid
+  setHerb(false)
+  ck(not T:GroveOpen(), "closed without Herbalism")
+  local res = FAKE({ pol = 40 })
+  ck(res and res.free and res.nectar == 0 and (res.gold or 0) == 0, "the free round pays nothing")
+  ck(T:GroveState().freeTry and T:GroveState().nectar == 0, "the free round is used")
+  ck(not T:GroveNewRound(), "only one free round")
+  ck(not T:GroveBuy("wings"), "buys nothing")
+  -- Herbalism open: Fresh rounds pay seconds of the cat's own income, one EarnGold each
+  setHerb(true); learn(1)
+  T.GroveIncome = function() return 1000 end
+  local calls = {}
+  local realEarn = T.EarnGold
+  T.EarnGold = function(self, n) calls[#calls + 1] = n; return realEarn(self, n) end
+  local n, mx = T:PGCharges("grove")
+  ck(n == 4 and mx == 4, "4 Fresh rounds")
+  local st = T:GroveState()
+  local craft = T:CraftProf()
+  local rep0 = T:GuildRep(craft)
+  local coins0 = T.db.coins
+  res = FAKE({ pol = 30 })
+  ck(res.fresh and res.grade.key == "S", "a Fresh S")
+  ck(#calls == 1 and near(calls[1], 320 * 1000), "one EarnGold of 320 s of income: " .. tostring(calls[1]))
+  ck(res.seeds == 3 and st.pouch == 3, "3 Blessed Seeds")
+  ck(T:GuildRep(craft) - rep0 == 20, "20 reputation with the cat's craft guild")
+  ck(res.coins == 6 and T.db.coins - coins0 == 11, "1 TapCoin, 5 for the first S of the day, 5 for the account's first S ever: " .. (T.db.coins - coins0))
+  local nectarS = res.nectar
+  ck(nectarS == math.floor(30 * 2 * 2 + 0.5), "Nectar: 30 pollinations x2 (S) x2 (Fresh): " .. nectarS)
+  ck(T.db.stats.grovePollinations == 30, "the quest counter")
+  ck(#st.rates == 1 and near(st.rates[1], 60 / 45), "a full round sets the hand rate")
+  ck(st.lastHand == _now and st.rounds == 1, "the round is counted")
+  -- grades
+  calls = {}
+  ck(grade(22) == "A" and grade(16) == "B" and grade(5) == "C", "grades A, B and C")
+  ck(near(calls[1], 220 * 1000) and near(calls[2], 120 * 1000) and near(calls[3], 60 * 1000), "220, 120 and 60 seconds")
+  -- practice: Nectar, no gold, no coins, rolls from a daily pool
+  st.useFresh = false
+  calls = {}
+  coins0 = T.db.coins
+  local seeds0 = st.pouch
+  res = FAKE({ pol = 30 })
+  ck(not res.fresh and #calls == 0 and T.db.coins == coins0 and st.pouch == seeds0, "practice: no gold, coins or seeds")
+  ck(res.nectar * 2 == nectarS, "practice: half the Nectar")
+  ck(T:PGCharges("grove") == 0, "all 4 Fresh rounds used: " .. T:PGCharges("grove"))
+  ck(T:PGUsed("grove", "practiceRolls", "day") == 3, "3 rolls from the practice pool")
+  st.useFresh = true
+  -- with no charge left the round is practice
+  res = FAKE({ pol = 30 })
+  ck(not res.fresh, "no charges: practice")
+  -- the daily gold cap: 3,600 income seconds a day per cat
+  T:PGAddCharges("grove", 20)
+  calls = {}
+  for _ = 1, 14 do FAKE({ pol = 30 }) end
+  local secs = 0
+  for _, c in ipairs(calls) do secs = secs + c / 1000 end
+  ck(near(secs + 320 + 220 + 120 + 60, 3600, 1e-3), "3,600 seconds a day: " .. secs)
+  ck(T.db.coins - coins0 <= 15, "TapCoins: 15 a day")
+  ck(T:PGUsed("grove", "coins", "day", "account") == 15, "the account's coin cap is full")
+  ck(T:PGUsed("grove", "rep", "day") == 250, "250 reputation a day")
+  ck(st.pouch == 12 and T:PGUsed("grove", "seeds", "day") == 12, "12 seeds a day, hold 12")
+  -- another cat on the account: its own gold and seeds, the account's coins stay capped
+  T:SetClass("PRIEST"); learn(1)
+  T:GroveState().useFresh = true
+  local c1 = T.db.coins
+  calls = {}
+  res = FAKE({ pol = 30 })
+  ck(res.fresh and #calls == 1 and T.db.coins == c1, "a second cat: gold, but no more coins today")
+  -- a new day: caps start over; a broken round never pays twice
+  _now = _now + 86400
+  T:SetClass("MAGE")
+  T:PGAddCharges("grove", 1)
+  local r2 = T:GroveNewRound({ seed = 1 })
+  T:GroveBegin(r2); r2.bedObj.stats.pol = 30; r2.bedObj.t = GV.ROUND_SECS; r2.bedObj.over = true
+  calls = {}
+  local a = T:GroveFinish(r2)
+  local b = T:GroveFinish(r2)
+  ck(a == b and #calls == 1, "finishing twice pays once")
+  -- an unfinished round (the window closed) counts as it stands, no rate
+  local nRates = #T:GroveState().rates
+  res = FAKE({ pol = 10, full = false })
+  ck(#T:GroveState().rates == nRates, "a short round sets no rate")
+  -- skill-up rolls on Fresh rounds, at the round's flowers' teach level
+  local s = T:ProfState()
+  s.skill.herbalism = 1
+  T:PGAddCharges("grove", 5)
+  for _ = 1, 5 do FAKE({ pol = 30 }) end
+  ck(s.skill.herbalism > 1, "Herbalism skill from Fresh rounds " .. s.skill.herbalism)
+  T.EarnGold = realEarn
+  T.GroveIncome = nil
+''', "rules")
+
+
+def _finds(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  learn(300)
+  local st = T:GroveState()
+  local s = T:ProfState()
+  T:PGAddCharges("grove", 60)
+  -- the journal: a pairing found for the first time, on any round by hand
+  st.useFresh = false
+  local res = FAKE({ pol = 10, crosses = { { "peacebloom", "silverleaf" }, { "peacebloom", "briarthorn" } } })
+  ck(st.journal.moonpetal and #res.found == 1, "Moonpetal Lily found by a practice round")
+  ck(T:GroveJournal() == 1, "journal 1 of 12")
+  res = FAKE({ pol = 10, crosses = { { "peacebloom", "silverleaf" } } })
+  ck(#res.found == 0, "only once")
+  st.useFresh = true
+  -- Swiftthistle: every cross on a Fresh round, 5 a day
+  local sw0 = s.mats.swiftthistle or 0
+  for _ = 1, 4 do FAKE({ pol = 10, crosses = { { "mageroyal", "briarthorn" }, { "briarthorn", "mageroyal" } } }) end
+  ck((s.mats.swiftthistle or 0) - sw0 == 5, "5 Swiftthistle a day: " .. ((s.mats.swiftthistle or 0) - sw0))
+  -- Wildvine: 25% a Fresh round with the cross, 2 a day
+  local v0 = s.mats.wildvine or 0
+  for _ = 1, 40 do FAKE({ pol = 10, bed = 1, crosses = { { "firebloom", "purplelotus" } } }) end
+  ck((s.mats.wildvine or 0) - v0 == 2, "2 Wildvine a day")
+  -- Black Lotus: only an A or S, 4% a try, sure at 25, 1 a day per cat, 3 per account
+  _now = _now + 86400
+  T:PGAddCharges("grove", 60)
+  local L0 = s.mats.lotus or 0
+  st.pity = 0
+  res = FAKE({ pol = 5, crosses = { { "sungrass", "dreamfoil" } } })
+  ck(res.grade.key ~= "A" and res.grade.key ~= "S" and st.pity == 0, "no lotus try below A")
+  -- a try below the sure one: a lotus (pity back to 0) or one more miss
+  st.pity = 10
+  res = FAKE({ pol = 30, crosses = { { "sungrass", "dreamfoil" } } })
+  ck((res.lotus and st.pity == 0) or (not res.lotus and st.pity == 11), "an A or S tries: " .. st.pity)
+  if res.lotus then _now = _now + 86400; T:PGAddCharges("grove", 30); L0 = s.mats.lotus end
+  st.pity = 24
+  res = FAKE({ pol = 30, crosses = { { "sungrass", "dreamfoil" } } })
+  ck(res.lotus and (s.mats.lotus or 0) == L0 + 1 and st.pity == 0, "the 25th try is sure")
+  st.pity = 24
+  res = FAKE({ pol = 30, crosses = { { "sungrass", "dreamfoil" } } })
+  ck(not res.lotus and st.pity == 24, "1 a day per cat (no try at all after it)")
+  -- the account: 3 a day across cats
+  for _, cl in ipairs({ "PRIEST", "WARLOCK", "DRUID" }) do
+    T:SetClass(cl); learn(300)
+    local cs = T:GroveState(); cs.pity = 24
+    T:PGAddCharges("grove", 2)
+    FAKE({ pol = 30, crosses = { { "sungrass", "dreamfoil" } } })
+  end
+  ck(T:PGUsed("grove", "lotus", "day", "account") == 3, "3 Black Lotus a day per account: " .. T:PGUsed("grove", "lotus", "day", "account"))
+  -- Hybrid Lore: one flower of a secret pairing, the lowest bed first, never lost to a Swarm
+  T:SetClass("MAGE")
+  st.nectar = 1e9
+  local ok, h = T:GroveBuy("lore")
+  ck(ok and h and not h.known and not st.journal[h.key] and st.lore[h.key] == h.herbs[1] and h.bed == 1 and not h.triple, "lore shows a flower " .. tostring(h and h.key))
+  for _ = 1, 20 do T:GroveBuy("lore") end
+  local n = 0
+  for _ in pairs(st.lore) do n = n + 1 end
+  ck(n + 1 == GV.SECRETS and not T:GroveBuy("lore"), "lore for every secret not found: " .. n)
+''', "finds")
+
+
+def _grove(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  learn(300)
+  T.GroveIncome = function() return 1000 end
+  local st = T:GroveState()
+  -- upgrades
+  ck(not T:GroveBuy("wings"), "no Nectar, no buy")
+  st.nectar = 1000
+  ck(T:GroveBuy("wings") and st.nectar == 985 and st.up.wings == 1, "buy Busy Wings")
+  ck(not T:GroveBuy("hive"), "the Bee Hive needs the blueprint")
+  ck(not T:GroveBuy("workers"), "workers need the hive")
+  -- the hive blueprint at 100 Nectar ever
+  st.ever = 100
+  T:PGCheckMilestones("grove")
+  ck(st.hiveSeen and T:GroveBuy("hive"), "the blueprint, then the hive")
+  ck(T:GroveBuy("workers") and st.up.workers == 1, "workers")
+  -- beds open with Nectar this run and skill
+  ck(T:GroveBedOpen(1) and not T:GroveBedOpen(2), "Stranglethorn needs Nectar")
+  st.run = 2500
+  learn(100)
+  ck(not T:GroveBedOpen(2), "and Herbalism 125")
+  learn(300)
+  ck(T:GroveBedOpen(2), "Stranglethorn")
+  st.run = 1e9
+  ck(T:GroveBedOpen(4) and not T:GroveBedOpen(5), "Moonglade needs Grove Mastery 3")
+  -- the hive: no rate before a full round by hand; warm for 6 h, then 15%, stops after the Cellar
+  ck(T:GroveHiveRate() == 0, "no rate before a round")
+  st.rates = { 10 }
+  st.lastHand = _now
+  local rate = T:GroveHiveRate()
+  ck(rate > 0 and rate <= 10 * 0.025, "a share of the hand rate, capped: " .. rate)
+  st.honey, st.idleT = 0, 0
+  _now = _now + 3600
+  GV.HiveAdvance(T, st, 3600)
+  ck(near(st.honey, rate * 3600), "warm: full rate")
+  _now = _now + 6 * 3600
+  st.honey = 0
+  GV.HiveAdvance(T, st, 6 * 3600)
+  -- 5 h of it within 6 h of the last round, then 1 h cold
+  ck(near(st.honey, rate * (5 * 3600 + 0.15 * 3600)), "cold after 6 h: " .. st.honey / rate)
+  st.honey = 0
+  GV.HiveAdvance(T, st, 8 * 3600)
+  ck(near(st.idleT, 8 * 3600) and st.honey > 0 and st.honey < rate * 8 * 3600 * 0.15 + 1, "the Cellar holds 8 h")
+  local h0 = st.honey
+  GV.HiveAdvance(T, st, 3600)
+  ck(st.honey == h0, "nothing after the Cellar")
+  T:GroveTouch()
+  ck(st.idleT == 0, "a visit opens the Cellar again")
+  local nect = st.nectar
+  local got = T:GroveCollect()
+  ck(got == math.floor(h0) and st.nectar == nect + got, "collect")
+  -- auto rounds: only charges past the most, 60 income seconds each, through the daily cap
+  local n, mx = T:PGCharges("grove")
+  ck(n == mx, "full")
+  local calls = {}
+  local realEarn = T.EarnGold
+  T.EarnGold = function(self, x) calls[#calls + 1] = x; return realEarn(self, x) end
+  _now = _now + 3 * 3 * 3600 + 10
+  T:PGCharges("grove")
+  ck(st.pg.ch.over == 3, "3 charges past the most: " .. tostring(st.pg.ch.over))
+  local done = GV.AutoRounds(T, st)
+  ck(done == 3 and #calls == 3 and near(calls[1], 60 * 1000), "3 auto rounds of 60 s")
+  ck(st.pg.ch.over == nil and st.autoRounds == 3, "counted")
+  ck(T:PGCharges("grove") == mx, "the stored charges stay")
+  -- no hive: an overflow is simply lost
+  st.up.hive = nil
+  _now = _now + 3 * 3600 + 5
+  T:PGCharges("grove")
+  ck(GV.AutoRounds(T, st) == 0 and st.pg.ch.over == nil, "no hive, no auto rounds")
+  st.up.hive = 1
+  -- the module runs both for an open cat (and never makes a table for a cat that never played)
+  T:SetClass("PALADIN")
+  local ps = T:ProfState()
+  GV.MODULE.advance(T, 60, true)
+  ck(ps.grove == nil, "no table for a cat that never played")
+  T:SetClass("MAGE")
+  T.EarnGold = realEarn
+  -- Swarm: needs 1M Nectar this run and 10 Royal Jelly
+  st.run, st.ever = 5e5, 5e5
+  ck(not T:GroveSwarm(), "a Swarm needs 1M this run")
+  st.run, st.ever = 1e6, 1e6
+  ck(T:GroveSwarmGain() == 10, "1M ever: 10 Royal Jelly")
+  st.up.lore, st.up.cellar, st.up.meadow = 2, 3, 2
+  st.lore.gravemoss = "silverleaf"
+  st.journal.moonpetal = true
+  st.pouch = 4
+  local gain = T:GroveSwarm()
+  ck(gain == 10 and st.rj == 10 and st.swarms == 1, "a Swarm: +10")
+  ck(st.nectar == 0 and st.run == 0 and st.ever == 1e6 and st.honey == 0 and #st.rates == 0, "the run starts over")
+  ck(st.up.lore == 2 and st.up.hive == 1 and st.up.meadow == nil and st.up.cellar == nil, "keeps lore, rank 1 gives the hive")
+  ck(st.journal.moonpetal and st.lore.gravemoss and st.pouch == 4, "keeps the journal, lore and seeds")
+  ck(T:GroveMastery() == 1 and T:PGAccount("grove").rankPaid == 1, "Grove Mastery 1, paid")
+  ck(near(GV.NectarOf(T, st, GV.BEDS[1], { polVal = 10, crosses = {} }, GV.GRADES[4]), 10 * 1.2), "+2% Nectar a Royal Jelly")
+  st.run = 1e6
+  ck(not T:GroveSwarm(), "a Swarm needs 10 more Royal Jelly than you hold")
+  ck(T:GroveSwarmNext() == 4e6, "the next 10 at 4M ever")
+  -- Grove Mastery: titles, items, a shorter Fresh clock, one more charge, TapCoins once per account
+  local coins = T.db.coins
+  st.rj = 1000; GV.MasteryRewards(T, st)
+  ck(T:GroveMastery() == 10 and T:Owned()["fx_grove_swarm"] == nil, "rank 10")
+  ck(T.db.coins - coins == 10 * (2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10), "TapCoins for ranks 2 to 10: " .. (T.db.coins - coins))
+  ck(PG.ChargeEvery(T, "grove") == 9900, "2 h 45 min at rank 10")
+  st.rj = 4000; GV.MasteryRewards(T, st)
+  ck(T:Owned()["fx_grove_swarm"] and T:Owned()["fx_grove_gold"] and select(2, T:PGCharges("grove")) == 5, "rank 20: effects and a 5th charge")
+  ck(PG.ChargeEvery(T, "grove") == 9000, "2 h 30 min at rank 18")
+  T:SetClass("PRIEST"); learn(300)
+  local c2 = T.db.coins
+  local pst = T:GroveState(); pst.rj = 4000; GV.MasteryRewards(T, pst)
+  ck(T.db.coins == c2, "rank coins once per account")
+  T:SetClass("MAGE")
+  -- milestones: journal items and the title, 10,000 pollinations
+  for i, h in ipairs(GV.HYBRIDS) do if i <= 12 then st.journal[h.key] = true end end
+  T:PGCheckMilestones("grove")
+  ck(T:Owned()["head_grove_crown"] and T:Owned()["head_grove_moon"] and T:Owned()["fx_grove_pollen"], "journal cosmetics")
+  st.pols = 10000; T:PGCheckMilestones("grove")
+  ck(T:Owned()["acc_grove_bee"], "the tiny bumblebee")
+  -- repair: broken values
+  local ps2 = T:ProfState()
+  ps2.grove = { nectar = "x", rj = -3, up = { wings = "7", bogus = 3, sweet = 99 }, rates = { 1, "a", -2 }, journal = { moonpetal = 1, nope = true },
+    lore = { swift = "mageroyal", gravemoss = "nope" }, blessed = { [1] = true, [99] = true, x = true }, pick = { elwynn = { "peacebloom", "linen" }, nope = {} },
+    bed = 99, pouch = 400, lastHand = "soon", pg = "junk" }
+  local rs = T:GroveState()
+  ck(rs.nectar == 0 and rs.rj == 0 and rs.up.wings == 7 and rs.up.bogus == nil and rs.up.sweet == 5, "repaired numbers and upgrades")
+  ck(#rs.rates == 1 and rs.journal.moonpetal == true and rs.journal.nope == nil, "rates and journal")
+  ck(rs.lore.swift == nil and rs.lore.gravemoss == nil, "lore: no known or bad entries")
+  ck(rs.blessed[1] and not rs.blessed[99] and not rs.blessed.x, "blessings")
+  ck(#rs.pick.elwynn == 1 and rs.pick.nope == nil and rs.bed == #GV.BEDS and rs.pouch == 12 and rs.lastHand == nil, "picks, bed, pouch, clock")
+  ck(T:GroveNewRound(), "plays after a repair")
+  ps2.grove = nil
+  ck(T:GroveState().nectar == 0, "a missing table is made")
+  -- merge (two cats of one class in an old save)
+  local a = GV.Defaults(); a.nectar, a.rj = 500, 20; a.journal.swift = true; a.up.wings = 4
+  local b = GV.Defaults(); b.nectar = 100; b.journal.vine = true; b.up.wings = 2
+  GV.def.merge(a, b)
+  ck(b.nectar == 500 and b.rj == 20 and b.journal.swift and b.journal.vine and b.up.wings == 4, "merge keeps the best of both")
+  -- the quest counter, the Apiarist perk, the boosts
+  ck(T.QUEST_COUNTERS.grovePollinations(T.db) == (T.db.stats.grovePollinations or 0), "counter")
+  local found = false
+  for _, t in ipairs(T.QUEST_TEMPLATES.daily) do if t[3] == "grovePollinations" then found = true end end
+  ck(found, "Busy Bee")
+  ck(T.RENOWN_PERK_BY_KEY.apiarist and T.RENOWN_PERK_BY_KEY.apiarist.side, "the Apiarist perk")
+  T:RenownPerk("apiarist")
+  local d = T:ProfState().depth; d.perks.apiarist = 2
+  ck(select(2, T:PGCharges("grove")) == 6, "Apiarist 2: two more charges " .. select(2, T:PGCharges("grove")))
+  d.perks.apiarist = nil
+  local keys = {}
+  for _, bst in ipairs(T.TEST_BOOSTS or {}) do if bst.key:sub(1, 6) == "grove_" then keys[bst.key] = bst end end
+  for _, k in ipairs({ "grove_nectar", "grove_unlock", "grove_maxup", "grove_journal", "grove_seeds", "grove_rj", "grove_honey",
+                       "grove_pity", "grove_free", "grove_swarm", "grove_charges", "grove_daily", "grove_open" }) do
+    ck(keys[k], "boost " .. k)
+    if keys[k] and k ~= "grove_open" then local ok, err = pcall(keys[k].fn, T); ck(ok, "boost runs " .. k .. " " .. tostring(err)) end
+  end
+  ck(T.TEST_DAY_RESETS and T.TEST_DAY_RESETS.grove, "New day")
+  T.GroveIncome = nil
+''', "grove")
+
+
+def _garden(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  learn(300)
+  local g = T:GardenState()
+  local s = T:ProfState()
+  -- journal growth: +2.5% for every 3 entries, into the garden's speed
+  local sp0 = T:GardenSpeed()
+  local st = T:GroveState()
+  for i = 1, 6 do st.journal[GV.HYBRIDS[i].key] = true end
+  ck(near(T:GardenSpeed(), sp0 * 1.05), "6 entries: +5% growth " .. T:GardenSpeed() / sp0)
+  for _, h in ipairs(GV.HYBRIDS) do st.journal[h.key] = true end
+  ck(near(T:GardenSpeed(), sp0 * 1.10), "12 entries: +10%")
+  -- a Blessed Seed: +1 herb at the next harvest, once
+  st.pouch = 2
+  ck(not T:GroveBless(0) and not T:GroveBless(99), "only a plot you own")
+  ck(T:GroveBless(1) and st.pouch == 1 and T:GroveBlessed(1), "bless plot 1")
+  ck(not T:GroveBless(1), "once a plot")
+  s.gold = 1e12
+  T:PlotClick(1, "peacebloom"); T:PlotClick(2, "peacebloom")
+  local p1, p2 = g.plots[1], g.plots[2]
+  p1.grown, p2.grown = 1e9, 1e9
+  local m0 = s.mats.peacebloom or 0
+  T:PlotClick(2)
+  local plain = (s.mats.peacebloom or 0) - m0
+  m0 = s.mats.peacebloom or 0
+  T:PlotClick(1)
+  local blessed = (s.mats.peacebloom or 0) - m0
+  ck(plain >= 1 and blessed == plain + 1, "a blessed harvest: one more herb " .. plain .. " " .. blessed)
+  ck(not T:GroveBlessed(1) and st.blessUsed == 1, "the blessing is used up")
+  -- the rare chance: +5 points, at most 30%, never for Black Lotus
+  local extra, add, cap = GV.HarvestHook(T, 3, T.SEED_BY_KEY.peacebloom)
+  ck(extra == 0 and add == 0, "an unblessed plot: nothing")
+  st.blessed[3] = true
+  extra, add, cap = GV.HarvestHook(T, 3, T.SEED_BY_KEY.mageroyal)
+  ck(extra == 1 and add == 0.05 and cap == 0.30, "a rare herb: +5 points, at most 30%")
+  st.blessed[3] = true
+  extra, add = GV.HarvestHook(T, 3, T.SEED_BY_KEY.sungrass)
+  ck(T.SEED_BY_KEY.sungrass.rare[1] == "lotus" and extra == 1 and add == 0, "no Black Lotus chance from a blessing")
+  -- selling the business: blessings on plots that go away come back to the pouch
+  st.blessed = { [1] = true, [9] = true }
+  st.pouch = 0
+  GV.MODULE.reset(T, { grove = st, garden = { n = 3 } })
+  ck(st.blessed[1] and not st.blessed[9] and st.pouch == 1, "a sale gives back the lost plots' blessings")
+''', "garden")
+
+
+def _ui(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  learn(300)
+  local UI = T.UI.GV
+  T:CreateWindow()
+  local win = T.window
+  win:Show()
+  win:SelectTab(win.TAB_PROFESSIONS)
+  win:Refresh()
+  local page = win.parts.pages[win.TAB_PROFESSIONS]
+  ck(page.groveBtn and page.groveBtn:IsShown(), "header button")
+  ck(page.headerRefresh, "the header refresh")
+  page.groveBtn.scripts.OnClick(page.groveBtn)
+  local S = UI.S
+  ck(UI.view and UI.view:IsShown() and win:Takeover() == UI.view, "opens as a takeover")
+  ck(UI.view.help:IsShown(), "the help card the first time")
+  UI.view.help:Hide()
+  ck(S and S.round and not S.round.begun, "a round is ready")
+  local function flyUI(lazy)
+    local bed = S.round.bedObj
+    local n = 0
+    while not S.round.done and n < 60 * 60 do
+      n = n + 1
+      local tx, ty = GV.START_X, GV.START_Y
+      if S.round.begun and (lazy or true) then
+        local best, bd
+        for i, f in ipairs(bed.flowers) do
+          local k = bed:Action(f)
+          if k then
+            local d = (bed.bee.x - f.x) ^ 2 + (bed.bee.y - f.y) ^ 2
+            local pri = (k == "collect" or k == "collect_hybrid") and 1 or 0
+            if not best or pri < best[2] or (pri == best[2] and d < bd) then best, bd = { i, pri }, d end
+          end
+        end
+        if best then tx, ty = bed.flowers[best[1]].x, bed.flowers[best[1]].y end
+        if lazy then tx, ty = 20, 380 end
+      end
+      UI.CursorOverride = function() return tx, ty end
+      UI.Step(1 / 60); UI.Render(1 / 60)
+    end
+    UI.CursorOverride = nil
+  end
+  flyUI()
+  ck(S.round.done and S.res and S.res.fresh and (S.res.grade.key == "S" or S.res.grade.key == "A"), "a Fresh round by the cursor: " .. tostring(S.res and S.res.grade.key))
+  ck(S.result:IsShown() and S.result.lines[1]:GetText():find("Nectar"), "the result card")
+  ck(#S.result.lines >= 10, "room for the reward lines")
+  local many = { grade = S.res.grade, bed = S.res.bed, lines = {} }
+  for i = 1, 16 do many.lines[i] = { text = "line " .. i } end
+  UI.ShowResult(many)
+  ck(S.result.lines[#S.result.lines]:GetText():find("more"), "more lines than slots: the last one says so")
+  UI.ShowResult(S.res)
+  -- the next round: no new textures once warm
+  S.result.again.scripts.OnClick(S.result.again)
+  local made = 0
+  local function count(f)
+    local real = f.CreateTexture
+    f.CreateTexture = function(...) made = made + 1; return real(...) end
+  end
+  count(S.field); count(S.page)
+  for _, f in ipairs(S.fl) do count(f.root) end
+  flyUI()
+  ck(S.round.done and made == 0 and S.parts.made <= S.parts.max, "no new textures on a second round: " .. made .. " " .. S.parts.made)
+  S.result:Hide()
+  -- a round half-flown is finished when the view closes
+  UI.NewRound()
+  local r = S.round
+  UI.CursorOverride = function() return GV.START_X, GV.START_Y end
+  for _ = 1, 60 do UI.Step(1 / 60) end
+  UI.CursorOverride = nil
+  ck(r.begun and not r.done, "begun")
+  UI.view:Close()
+  ck(r.done and not UI.view:IsShown(), "closing finishes the round")
+  -- the side panel: beds and flowers
+  UI.Open("play")
+  local st = T:GroveState()
+  S.side.beds[2].scripts.OnClick(S.side.beds[2])
+  ck(st.bed == 1, "a closed bed can't be picked")
+  st.run = 1e5
+  S.side.beds[2].scripts.OnClick(S.side.beds[2])
+  ck(st.bed == 2 and S.round.bed.key == "stv", "Stranglethorn picked: a new round there")
+  local before = S.round.species[1]
+  S.side.sp[1].scripts.OnClick(S.side.sp[1], "LeftButton")
+  ck(S.round.species[1] ~= before, "the next flower")
+  ck(S.side.pairs:GetText() ~= "", "pairing hints")
+  st.useFresh = true
+  S.side.fresh.scripts.OnClick(S.side.fresh)
+  ck(st.useFresh == false, "save Fresh rounds")
+  S.side.fresh.scripts.OnClick(S.side.fresh)
+  -- the tabs
+  st.nectar = 1e6
+  for _, tab in ipairs({ "grove", "journal", "swarm", "play" }) do
+    local ok, err = pcall(UI.SelectTab, tab)
+    ck(ok, "tab " .. tab .. " " .. tostring(err))
+  end
+  local P = UI.Hub.P
+  UI.SelectTab("grove")
+  local wings = P.grove.cards[1]
+  ck(wings.u.key == "wings" and wings.buy:GetText() == "15", "Busy Wings for 15 Nectar: " .. tostring(wings.buy:GetText()))
+  wings.buy.scripts.OnClick(wings.buy)
+  ck(st.up.wings == 1, "bought from the Grove tab")
+  UI.SelectTab("journal")
+  ck(P.journal.title:GetText():find("of 12"), "the journal title")
+  UI.SelectTab("swarm")
+  st.run, st.ever = 2e6, 2e6
+  UI.SelectTab("swarm")
+  P.swarm.btn.scripts.OnClick(P.swarm.btn)
+  ck(P.swarm.confirm:IsShown() and P.swarm.confirm.text:GetText():find("14 Royal Jelly"), "the confirm card: " .. tostring(P.swarm.confirm.text:GetText()))
+  local yes = P.swarm.confirm.yes
+  yes.scripts.OnClick(yes)
+  ck(st.rj == 14 and st.swarms == 1, "swarmed from the card " .. st.rj)
+  UI.SelectTab("play")
+  UI.view:Close()
+  -- the garden's Bless button
+  win:SelectTab(win.TAB_PROFESSIONS)
+  win.profSel, win.profView = "herbalism", "main"
+  win:Refresh()
+  local gd = UI.garden
+  ck(gd and gd.btn, "the Bless button")
+  if gd then
+    st.pouch = 0
+    win:Refresh()
+    ck(not gd.btn:IsShown(), "hidden with no seeds")
+    st.pouch = 2
+    win:Refresh()
+    ck(gd.btn:IsShown() and gd.btn:GetText():find("2"), "shown with seeds")
+    gd.btn.scripts.OnClick(gd.btn)
+    ck(gd.mode, "Bless mode")
+    T:ProfState().gold = 1e12
+    ck(T.UI.GroveBlessClick(1, "LeftButton") and T:GroveBlessed(1) and st.pouch == 1, "a click blesses the plot")
+    win:Refresh()
+    ck(gd.plots[1].groveMark:IsShown(), "the blessed mark")
+    ck(T.UI.GroveBlessClick(2, "RightButton") and not gd.mode, "right-click leaves Bless mode")
+    ck(not T.UI.GroveBlessClick(2, "LeftButton"), "a normal click again")
+  end
+  -- a cat without Herbalism: the locked card and the free round
+  setHerb(false)
+  T:SetClass("WARRIOR")
+  win:Refresh()
+  ck(page.groveBtn:IsShown(), "the button for the free round")
+  UI.Open("play")
+  ck(S.locked:IsShown(), "the locked card")
+  S.locked.try.scripts.OnClick(S.locked.try)
+  ck(S.round and S.round.free, "the free round")
+  flyUI()
+  ck(S.round.done and S.res.nectar == 0 and S.res.free, "nothing paid")
+  UI.view:Close()
+  win:Refresh()
+  ck(not page.groveBtn:IsShown(), "no button once the free round is used")
+  UI.Open("play")
+  ck(S.locked:IsShown() and not S.locked.try:IsShown(), "the locked card, no free round")
+  UI.view:Close()
+''', "ui")
+
+
+def _text():
+    bad = []
+    for fn in ("GroveData.lua", "GroveBed.lua", "Grove.lua", "UI_Grove.lua", "UI_GroveHub.lua"):
+        src = open(os.path.join(ROOT, fn), encoding="utf-8").read()
+        for m in re.finditer(r'"((?:[^"\\]|\\.)*)"', src):
+            s = m.group(1)
+            if "—" in s or ("!" in s and " " in s and not s.startswith("^")):
+                bad.append("%s: %s" % (fn, s))
+        if "—" in src:
+            bad.append(fn + ": an em dash")
+    notes = open(os.path.join(ROOT, "notes", "1.7.17", "crosspollination.md"), encoding="utf-8").read()
+    if "!" in notes or "—" in notes:
+        bad.append("notes")
+    lines = [l for l in notes.splitlines() if l.strip()]
+    if not (lines[0].startswith("**") and 2 <= len(lines) - 1 <= 6 and all(l.startswith("- ") for l in lines[1:])):
+        bad.append("notes: a bold heading and 2 to 6 bullets")
+    if bad:
+        raise AssertionError("cross-pollination text: " + "; ".join(bad))

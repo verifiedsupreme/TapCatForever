@@ -509,6 +509,24 @@ function UPG.Takeover(win, opts)
   return cv
 end
 
+---------------------------------------------------------------- buttons on the Professions page header
+-- A mini-game adds { key, build = fn(page, win, anchor) -> button, refresh = fn(page) } to
+-- TCF.UI.PROF_HEADER; UI_Professions.lua calls UPG.HeaderButtons once while it builds the page (each
+-- button is chained after the one before) and page.headerRefresh() on every refresh.
+TCF.UI.PROF_HEADER = TCF.UI.PROF_HEADER or {}
+function UPG.HeaderButtons(page, win, anchor)
+  for _, h in ipairs(TCF.UI.PROF_HEADER) do
+    local ok, b = pcall(h.build, page, win, anchor)
+    if ok and b then anchor = b end
+  end
+  page.headerRefresh = function()
+    for _, h in ipairs(TCF.UI.PROF_HEADER) do
+      if h.refresh then pcall(h.refresh, page) end
+    end
+  end
+  page.headerRefresh()
+end
+
 ---------------------------------------------------------------- the kit preview (test tools)
 -- A playground of every piece: click the field for chips and a float, the buttons for each preset,
 -- the banner, the overlay with a grade stamp, and the charge pips. Test mode only.

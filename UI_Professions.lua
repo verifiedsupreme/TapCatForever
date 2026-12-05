@@ -661,6 +661,8 @@ TCF.UI.Builders.professions = function(page, win)
     p:SetScript("OnClick", function(_, button)
       local g = TCF:GardenState()
       local ok, why
+      -- (1.8.0) Cross-Pollination's Bless mode takes the click (UI_GroveHub.lua)
+      if TCF.UI.GroveBlessClick and TCF.UI.GroveBlessClick(i, button) then win:Refresh(); return end
       if i == g.n + 1 then
         ok = TCF:BuyPlot()
         if not ok then why = "Not enough Trade Gold for this plot (" .. TCF.GoldStr(TCF:PlotCost(g.n + 1)) .. ")." end
@@ -692,6 +694,7 @@ TCF.UI.Builders.professions = function(page, win)
       if want and (not sd or want ~= sd) then
         tt:AddLine(string.format("Grows %s next%s.", want[2], TCF:GardenerLevel() >= 1 and " (Bramble plants it)" or ""), 0.4, 1, 0.4, true)
       end
+      if TCF.UI.GrovePlotTip then TCF.UI.GrovePlotTip(tt, i) end   -- (1.8.0) a Blessed Seed on this plot
       local sel = TCF.SEED_BY_KEY[win.seedSel]
       tt:AddLine(sd and "Click: water it, or harvest it when it's ripe." or ("Click: plant " .. (sel and sel[2] or "the seed you picked") .. "."), 1, 1, 1, true)
       if sel then
@@ -718,6 +721,7 @@ TCF.UI.Builders.professions = function(page, win)
   -- rare herbs and the potion you're under
   local rareLine = Text(gardenView, "GameFontHighlightSmall", nil, "LEFT"); rareLine:SetPoint("TOPLEFT", 12, -324); rareLine:SetWidth(520)
   local gardenNote = Text(gardenView, "GameFontHighlightSmall", nil, "LEFT"); gardenNote:SetPoint("TOPLEFT", 12, -344); gardenNote:SetWidth(520)
+  if TCF.UI.GroveGardenAttach then TCF.UI.GroveGardenAttach(gardenView, plots, win) end   -- (1.8.0) Bless a plot (UI_GroveHub.lua)
   local function refreshGarden()
     local g, s = TCF:GardenState()
     local skill = TCF:ProfSkill("herbalism")
@@ -775,6 +779,7 @@ TCF.UI.Builders.professions = function(page, win)
     rareLine:SetText("Rare herbs:  " .. table.concat(parts, "   "))
     local pot = TCF:PotionLine()
     gardenNote:SetText(pot and ("|cff20ff20" .. pot .. "|r") or "|cff999999Brew potions from your herbs in Crafting.|r")
+    if TCF.UI.GroveGardenRefresh then TCF.UI.GroveGardenRefresh(plots) end
   end
 
   ------------------------------------------------ Herbalism: the gardener and the garden upgrades (1.6.7)
@@ -2047,6 +2052,8 @@ TCF.UI.Builders.professions = function(page, win)
   TCF.ShowProfessionGuide = function(_, prof) showGuide(prof or win.profSel or TCF:MainProf()) end
   -- (1.7.17) the Tycoon's Monument button and panel (UI_Monument.lua; no new locals here)
   if TCF.UI.MonumentHeader then TCF.UI.MonumentHeader(page, win, bagBtn) end
+  -- (1.8.0) the mini-games' header buttons (UI_ProfGames.lua; no new locals here)
+  if TCF.UI.PG and TCF.UI.PG.HeaderButtons then TCF.UI.PG.HeaderButtons(page, win, page.monumentBtn or bagBtn) end
 
   local shownKey
   refresh = function()
@@ -2084,6 +2091,7 @@ TCF.UI.Builders.professions = function(page, win)
     renownText:SetText(string.format("%s: Renown %s (+%s%%)", className(), TCF.BigInt(s.renown), TCF.BigInt(s.renown * 2)))
     buyMode:SetText(s.buy == "max" and "Buy Max" or ("Buy x" .. s.buy))
     if page.monumentRefresh then page.monumentRefresh() end
+    if page.headerRefresh then page.headerRefresh() end
     vis(buyMode, fam and view == "main" and unlocked)
     vbtns[1]:SetText(fam and fam.spotsTitle or MAIN[prof][3])
     vbtns[3]:SetText(fam and fam.craftName or "Crafting")
