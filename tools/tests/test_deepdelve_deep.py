@@ -1,6 +1,6 @@
 # Deepdelve's deep halls (1.8.0 flagship mini-game), milestone M7 (design 2.4 to 2.6, 3.1, 4.3, 5.2 and 6.4):
 # Blackrock Depths, the Magma Halls and the Molten Core are open, with their ores, hazards, lift stops (to the
-# Molten Core, none in Ragnaros's chamber yet) and the Fire Ward Charm on sale; Anvilrage Guardsmen throw two
+# Molten Core, none in Ragnaros's chamber) and the Fire Ward Charm on sale; Anvilrage Guardsmen throw two
 # hammers in a row after one wind up and may leave the Shadowforge Key; Dark Iron Demolitionists plant a 3 s
 # charge (radius 2) at a wall near the cat and give a bomb when bonked; Fireguards climb out of new lava in
 # Blackrock Depths and leave Blood of the Mountain; Lava Elementals leave a fire trail that costs a paw; Lava
@@ -101,7 +101,7 @@ def _biomes(seed, load_addon):
     _run(lua, r'''
   local base = BASESEED
   for b = 7, 9 do ck(DD.BiomeOpen(b) and DD.BiomeCoins(b) == DD.BIOME_COINS[b], "biome " .. b .. " is open, with its coins") end
-  ck(not DD.BiomeOpen(10) and DD.LAST_OPEN == 9 and DD.LIFT_OPEN == 9, "Ragnaros's chamber waits for M8")
+  ck(DD.BiomeOpen(10) and DD.LAST_OPEN == 10 and DD.LIFT_OPEN == 9, "Ragnaros's chamber is open (M8), with no lift stop")
   ck(DD.LiftCost(8) == 250 * 5 ^ 7 and math.floor(DD.LiftCost(9) / 1e5) == 976, "lift prices: " .. DD.LiftCost(9))
   -- ores, hazards and gems of each deep biome, over a few mines
   local want = {

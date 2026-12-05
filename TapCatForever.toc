@@ -53,6 +53,7 @@ Sets\CorsairsPlunder.lua
 Sets\DragonsHoard.lua
 Sets\Vaultkeeper.lua
 Sets\TreasureHunter.lua
+Sets\DeepdelversRegalia.lua
 Abilities.lua
 SpellKitData.lua
 CustomGear.lua
@@ -121,6 +122,8 @@ DeepdelveDeep.lua
 DeepdelveSetPieces.lua
 DeepdelveDrills.lua
 DeepdelveStrata.lua
+DeepdelveRagnaros.lua
+DeepdelveRegalia.lua
 UI_DeathRoll.lua
 UI_RPS.lua
 Welcome.lua
@@ -156,6 +159,8 @@ UI_DeepdelveDeep.lua
 UI_DeepdelveSetPieces.lua
 UI_DeepdelveDrills.lua
 UI_DeepdelveStrata.lua
+UI_DeepdelveRagnaros.lua
+UI_DeepdelveRegalia.lua
 UI_Window.lua
 Compendium.lua
 AdventureSources.lua

@@ -4,8 +4,8 @@
 -- The world is 16 columns wide (column 0 is the lift shaft) and 405 rows deep. One row is one
 -- yard. Row 0 is the Elwynn grass line; Ragnaros's chamber fills rows 395 to 404.
 -- M1 filled the upper mines (biomes 1 to 4) with ore and gems; M3 added hazards, creatures, Uldaman
--- and the Cauldron; M7 the deep halls (Blackrock Depths, the Magma Halls and the Molten Core).
--- Ragnaros's chamber exists with its rock and floor so the world is whole; it comes with M8.
+-- and the Cauldron; M7 the deep halls (Blackrock Depths, the Magma Halls and the Molten Core); M8
+-- Ragnaros's chamber and its finale (DeepdelveRagnaros.lua lays the chamber's own map over these rows).
 local ADDON, TCF = ...
 
 local DD = TCF.DD or {}
@@ -303,8 +303,9 @@ DD.BIOMES = {
     rescue = "The Thorium Brotherhood",
     lore = "Ragnaros's realm, where Majordomo Executus keeps watch over the Firelord's servants.",
     color = { 0.7, 0.15, 0.08 } },
-  -- below: rock and structure only until its milestone fills it (later: held back, see DD.BiomeOpen)
-  { key = "chamber", name = "Ragnaros's Chamber", place = "the Molten Core", top = 395, bottom = 404, v = 1700, chamber = true, later = "M8",
+  -- (M8) the bottom: the finale's arena (DeepdelveRagnaros.lua). A biome a milestone still holds back would
+  -- carry later = "M<n>" (see DD.BiomeOpen)
+  { key = "chamber", name = "Ragnaros's Chamber", place = "the Molten Core", top = 395, bottom = 404, v = 1700, chamber = true,
     rock = { { "corerock", 100 } }, floor = "sulfuron", ores = {}, gems = {}, gemRate = 0, pockets = { 0, 0 },
     rescue = "The Thorium Brotherhood",
     lore = "A lake of fire under Sulfuron, and the Firelord sleeping in it.",

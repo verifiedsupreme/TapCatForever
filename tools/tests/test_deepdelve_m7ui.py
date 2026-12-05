@@ -9,7 +9,7 @@
 #   the fire trail and the burning runes draw from pools made once (nothing new made while it plays), the
 #   heat haze shows in the Magma Halls without the Fire Ward and not with it, the Aqual Quintessence and a
 #   Demolitionist's powder join the kit row, the cat sways on Dark Iron Ale, every new event has a handler
-# - art: tiles_7 to tiles_9, wall_7 to wall_9, creatures.tga (512 x 256) and drill.tga are power-of-two TGAs
+# - art: tiles_7 to tiles_9, wall_7 to wall_9, creatures.tga (512 x 512 since M8) and drill.tga are power-of-two TGAs
 import os, re, struct
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -26,7 +26,7 @@ def check(seed, load_addon):
 
 def _art():
     for name, w, h in (("tiles_7", 512, 512), ("tiles_8", 512, 512), ("tiles_9", 512, 512), ("wall_7", 256, 256),
-                       ("wall_8", 256, 256), ("wall_9", 256, 256), ("creatures", 512, 256), ("drill", 256, 128)):
+                       ("wall_8", 256, 256), ("wall_9", 256, 256), ("creatures", 512, 512), ("drill", 256, 128)):
         p = os.path.join(ROOT, "Art", "deepdelve", name + ".tga")
         assert os.path.exists(p), name + ".tga is missing"
         b = open(p, "rb").read(18)
@@ -139,7 +139,7 @@ def _ui(seed, load_addon):
   local lc = sp.cardBy.lift
   lc.buy.scripts.OnClick(lc.buy)
   ck(st.strata.perks.lift == 1 and st.strata.pts == 3 and lc.glowT, "Buy a perk")
-  ck(not sp.cardBy.ember.buy:IsShown() and sp.cardBy.ember.cost.text:find("later", 1, true), "Ember Heart waits")
+  ck(not sp.cardBy.ember.cost.text:find("later", 1, true), "Ember Heart is for sale (M8): " .. tostring(sp.cardBy.ember.cost.text))
   local tips = {}
   local tt = { AddLine = function(_, t) tips[#tips + 1] = t end }
   for _, p in ipairs(DD.PERKS) do U.PerkTip(tt, p.key) end

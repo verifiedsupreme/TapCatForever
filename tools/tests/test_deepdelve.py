@@ -235,9 +235,12 @@ def _generation(seed, load_addon):
 
   -- Ragnaros's chamber
   for r = 395, 404 do ck(DD.BiomeIndex(r) == 10, "chamber row " .. r) end
+  -- (M8) the chamber's own map: a crust of core rock, ledges, chain ladders, the lake, a Sulfuron floor
   for col = 1, 15 do
-    ck(a:Cell(404, col) == B.sulfuron and a:Cell(399, col) == 0, "the chamber's lake and Sulfuron floor")
+    ck(a:Cell(404, col) == B.sulfuron and a:Cell(395, col) == B.corerock, "the chamber's crust and Sulfuron floor")
   end
+  for col = 6, 9 do ck(a:Cell(402, col) == B.raglake and a:Cell(401, col) == 0, "the lava lake") end
+  ck(a:Cell(397, 3) == 0 and a:Cell(398, 3) == B.sulfuron and a.ladder[398 * 16 + 5] and a.ladder[400 * 16 + 10], "ledges and chain ladders")
   ck(not DD.Diggable(B.sulfuron) and not DD.Diggable(B.bedrock), "Sulfuron bedrock and bedrock can't be dug")
   ck(DD.BiomeIndex(394) == 9, "the Molten Core ends at 394")
 
@@ -804,7 +807,7 @@ def _save(seed, load_addon):
   for _, bt in ipairs(DD.BOOSTS) do if bt[1] ~= "dd_fresh" then ck(T:TestBoost(bt[1]), "boost " .. bt[1]) end end
   st = T:DeepdelveState()
   ck(st.glim >= 1e6 and st.up.pick == 60 and st.lifts[DD.LIFT_OPEN] and st.runRec >= DD.BIOMES[DD.LIFT_OPEN].top, "Glimmer, max upgrades, lifts")
-  ck(DD.LIFT_OPEN == 9 and DD.LAST_OPEN == 9 and st.lifts[9] and T:DeepdelveCanStartAt(9) and not T:DeepdelveCanStartAt(10), "lift stops down to the Molten Core, none in Ragnaros's chamber (M8)")
+  ck(DD.LIFT_OPEN == 9 and DD.LAST_OPEN == 10 and st.lifts[9] and T:DeepdelveCanStartAt(9) and not T:DeepdelveCanStartAt(10), "lift stops down to the Molten Core, none in Ragnaros's chamber")
   ck(T.ddDive:Biome() == r0 + 1 and T.ddDive.ladders >= 10, "the dive boosts")
   T:TestBoost("dd_fresh")
   st = T:DeepdelveState()

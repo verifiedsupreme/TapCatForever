@@ -13,7 +13,7 @@
 #   1 Stone or more, no dive running), the reset list and the keep list (a waiting drill cart included), the
 #   best rate zeroed until the run's first dive of 90 s, Stones' +5% Glimmer, Strata Points and every perk
 #   (Lift Pass, Head Start, Deep Pockets, Old Miner's Luck, Steady Drill, Bigger Satchel, Ninth Life; Ember
-#   Heart waits for M8), Guild Marks and titles for each Stratum once, never Renown, PrestigeTrade never
+#   Heart from M8), Guild Marks and titles for each Stratum once, never Renown, PrestigeTrade never
 #   touches s.dd and the module has no reset, merging two cats, test boosts.
 import os
 
@@ -328,7 +328,7 @@ def _perks(seed, load_addon):
   -- costs by rank, maximum ranks, Points
   ck(T:DeepdelveBuyPerk("lift") and sa.perks.lift == 1 and sa.pts == 59, "Lift Pass 1 for 1 Point")
   ck(T:DeepdelveBuyPerk("lift") and sa.pts == 57, "rank 2 for 2")
-  ck(select(2, T:DeepdelveBuyPerk("ember")) == "later", "Ember Heart waits for Ragnaros's chamber")
+  ck(T:DeepdelveBuyPerk("ember") and sa.perks.ember == 1 and sa.pts == 52 and T:DeepdelveLoadout(1, {}).ember == 1, "Ember Heart (M8) for 5 Points")
   ck(T:DeepdelveBuyPerk("ninth") and not T:DeepdelveBuyPerk("ninth"), "Ninth Life has one rank")
   ck(T:DeepdelveLoadout(1, {}).ninth, "Ninth Life in the loadout")
   ck(T:DeepdelveBuyPerk("satchel") and T:DeepdelveKitSlots() == 3, "Bigger Satchel: a 3rd slot for a Mage")

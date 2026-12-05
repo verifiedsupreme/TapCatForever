@@ -533,10 +533,8 @@ def _bank(seed, load_addon):
   local rw = {}
   for _, r in ipairs(T:DeepdelveCabinetRewards()) do rw[r.key] = r end
   ck(rw.lantern.earned and not rw.satchel.earned and rw.cartpack.earned and not rw.sulfpick.earned, "earned rewards")
-  ck(#T:DeepdelveCabinetGrant() == 0 or T.ITEMS[rw.lantern.id], "nothing given while the items are not in the game")
-  T.ITEMS = T.ITEMS or {}
-  T.ITEMS.dd_geode_lantern = T.ITEMS.dd_geode_lantern or { id = "dd_geode_lantern", name = "Geode Lantern", slot = "held", rarity = 3 }
-  T.ITEMS.dd_ore_cart_pack = T.ITEMS.dd_ore_cart_pack or { id = "dd_ore_cart_pack", name = "Ore Cart Pack", slot = "back", rarity = 3 }
+  -- (M8) the Deepdelver's Regalia brought the items into the game: both are given at once
+  ck(T.ITEMS.dd_geode_lantern and T.ITEMS.dd_ore_cart_pack and T.ITEMS.dd_geode_lantern.deepdelveSet, "the Regalia's items are in the game")
   T.tradeQuiet = true
   local given = T:DeepdelveCabinetGrant()
   T.tradeQuiet = nil

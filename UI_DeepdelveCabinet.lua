@@ -67,7 +67,7 @@ local function rewardTip(tt, r)
   tt:AddLine(r.name, 1, 0.82, 0)
   tt:AddLine(string.format("A cosmetic for your cat's %s, for %s.", r.slot, r.how), 1, 1, 1, true)
   if r.owned then tt:AddLine("Your cat has it.", 0.6, 1, 0.6)
-  elseif r.earned and not r.ready then tt:AddLine("Earned. It arrives with the Deepdelver's Regalia in a later update, and your cat gets it after its next dive or when you open this Cabinet.", 1, 0.85, 0.3, true)
+  elseif r.earned and not r.ready then tt:AddLine("Earned. Your cat gets it after its next dive or when you open this Cabinet.", 1, 0.85, 0.3, true)
   elseif r.earned then tt:AddLine("Earned.", 0.6, 1, 0.6)
   else tt:AddLine("Not earned yet.", 0.8, 0.8, 0.8) end
 end

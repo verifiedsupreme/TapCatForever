@@ -12,7 +12,7 @@
 --     Stratum Delver" (5) and "of the Deep Strata" (10, with the Deep Strata Glow once the Deepdelver's
 --     Regalia is in the game)
 --   perks: Lift Pass, Head Start, Deep Pockets, Old Miner's Luck, Steady Drill, Bigger Satchel, Ninth Life
---     and Ember Heart (Ragnaros's chamber, M8: shown, not for sale yet)
+--     and Ember Heart (Ragnaros's chamber, M8: +5 s of the finale a rank)
 --   TCF:DeepdelveStrata() -> info    TCF:DeepdelveDescend() -> gain or false, why
 --   TCF:DeepdelveBuyPerk(key) -> true or false, why    DD.PerkText(key, rank)    DD.PerkHow(key)    DD.Roman(n)
 local ADDON, TCF = ...
@@ -28,7 +28,6 @@ N.STRATUM_MARKS = 50
 N.HEAD_START = 4
 DD.STRATA_TITLES = { [5] = "the Stratum Delver", [10] = "of the Deep Strata" }
 DD.STRATA_GLOW = { n = 10, key = "glow", id = "dd_strata_glow", name = "Deep Strata Glow", slot = "effect" }
-DD.PERK_BY_KEY.ember.later = "M8"
 
 function DD.Roman(n)
   n = floor(tonumber(n) or 0)

@@ -190,10 +190,10 @@ def _rare(seed, load_addon):
   end
   ck(#bad == 0, "nodes: " .. table.concat(bad, ", "))
   ck(counts[B.r_blackdiamond] > counts[B.r_starruby] and counts[B.r_starruby] > 20, "60/30 in Uldaman: " .. counts[B.r_blackdiamond] .. "/" .. counts[B.r_starruby])
-  -- (M7) Blackrock Depths is open: Blood of the Mountain from there down, never in Ragnaros's chamber (M8)
+  -- (M7) Blackrock Depths is open: Blood of the Mountain from there down, never in Ragnaros's chamber
   local blood = 0
   for k = 1, 150 do local p = node(BASESEED + k, 7); if p and p.id == B.r_bloodmountain then blood = blood + 1 end end
-  ck(blood > 3 and blood < 40 and DD.BiomeOpen(7) and DD.LAST_OPEN == 9, "Blood of the Mountain in Blackrock Depths: " .. blood)
+  ck(blood > 3 and blood < 40 and DD.BiomeOpen(7) and DD.LAST_OPEN == 10, "Blood of the Mountain in Blackrock Depths: " .. blood)
   -- a dive from the surface holds a node in each open rare-bearing biome, each rolled for its own depth,
   -- so digging down by hand can turn up a Star Ruby too
   local ruby, deadBad = 0, {}
@@ -309,14 +309,14 @@ def _coins(seed, load_addon):
   PG.inIdle = false
   -- nothing here touches the Casino: TapCoins are only paid, never taken
   ck(T.db.coins >= c1, "no TapCoins spent")
-  -- (M7) the deep halls pay their first-reach coins; Ragnaros's chamber is rock only until M8
+  -- (M7) the deep halls pay their first-reach coins, and (M8) Ragnaros's chamber its 500
   cat("WARRIOR")
   rep = bank({ biome = 10, deep = 400, runSecs = 10 })
-  ck(a.biomeFirst[7] and a.biomeFirst[8] and a.biomeFirst[9] and not a.biomeFirst[10] and DD.BiomeCoins(10) == nil and DD.BiomeCoins(9) == 400,
-    "no TapCoins for the held-back chamber: " .. rep.firstCoins)
-  ck(T:DeepdelveState().firsts[10], "the cat's own card still records the reach")
-  -- and its rows pay the record bonus of the Molten Core
-  ck(DD.BiomeValue(7) == DD.BIOMES[7].v and DD.BiomeValue(10) == DD.BIOMES[9].v and DD.BiomeValue(5) == DD.BIOMES[5].v, "record rows capped")
+  ck(a.biomeFirst[7] and a.biomeFirst[8] and a.biomeFirst[9] and a.biomeFirst[10] and DD.BiomeCoins(10) == 500 and DD.BiomeCoins(9) == 400,
+    "TapCoins for the chamber, once: " .. rep.firstCoins)
+  ck(T:DeepdelveState().firsts[10], "the cat's own card records the reach")
+  -- and its rows pay their own record bonus
+  ck(DD.BiomeValue(7) == DD.BIOMES[7].v and DD.BiomeValue(10) == DD.BIOMES[10].v and DD.BiomeValue(5) == DD.BIOMES[5].v, "record rows by biome")
   do
     local rd = DD.NewDive(BASESEED, { rec = 0, runRec = 0 })
     steps(rd, 25)

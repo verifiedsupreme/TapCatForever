@@ -28,7 +28,8 @@ local MOB_TC
 local function mobTC(i)
   if not MOB_TC then
     MOB_TC = {}
-    for k = 0, 31 do MOB_TC[k] = UD.CellCoords(k, 8, 4, 64) end
+    -- creatures.tga: 8 x 8 cells of 64 px (M8: the Sons of Flame from cell 32)
+    for k = 0, 63 do MOB_TC[k] = UD.CellCoords(k, 8, 8, 64) end
   end
   return MOB_TC[i] or MOB_TC[0]
 end

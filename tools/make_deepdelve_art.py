@@ -58,13 +58,15 @@ ATLAS = {
 # liquid.tga (512 x 128, 8 x 2 cells of 64 px): two frames each of water, the water's top, lava, the
 # lava's top, then gas; UD.LIQUID in UI_Deepdelve.lua names the first cell of each
 LIQUID = ["water", "water", "waterTop", "waterTop", "lava", "lava", "lavaTop", "lavaTop", "gas", "gas"]
-# creatures.tga (512 x 128, 8 x 2 cells of 64 px): two frames of each creature (DD.MOBS[key].frame),
+# creatures.tga (512 x 512 since M8, 8 x 8 cells of 64 px): two frames of each creature (DD.MOBS[key].frame),
 # then the hammer, the Kobold Candle, the knockout stars and the Geomancer's swirl (DD.MOB_ART)
 CREATURES = ["kobold", "kobold", "geomancer", "geomancer", "bat", "bat", "ambusher", "ambusher",
              "taskmaster", "taskmaster", "lavaspawn", "lavaspawn", "hammer", "candle", "stars", "swirl",
              # (M7, 512 x 256: rows 3 and 4) the deep halls, then the Demolitionist's charge and the Lava Elemental's fire
              "anvilrage", "anvilrage", "demolitionist", "demolitionist", "fireguard", "fireguard", "lavaelem", "lavaelem",
-             "surger", "surger", "firesworn", "firesworn", "giant", "giant", "charge", "flame"]
+             "surger", "surger", "firesworn", "firesworn", "giant", "giant", "charge", "flame",
+             # (M8, 512 x 512: row 5) Ragnaros's Sons of Flame
+             "sonflame", "sonflame"]
 # the props atlas (props.tga, 4 x 4 cells of 64 px); UD.PROPS lists the same names
 PROPS = ["ladder", "cart", "cage", "shaft", "bedrock", "rock", "ore", "gem",
          "sulfuron", "rail", "hover", "dot", "glint", "dash", "warn", "loot"]
@@ -730,7 +732,8 @@ def wall(biome):
     col = {1: ("#3b2617", "#2c1c11", "#4b3220"), 2: ("#5b4224", "#46321b", "#6d5130"),
            3: ("#34373d", "#272a2f", "#43464d"), 4: ("#2c3443", "#212835", "#39435a"),
            5: ("#4a2a20", "#3a2018", "#5a3428"), 6: ("#1f1c1f", "#171517", "#2a2629"),
-           7: ("#221a1c", "#191214", "#2c2124"), 8: ("#2e140c", "#220e08", "#3a1a10"), 9: ("#33100a", "#240a06", "#401610")}[biome]
+           7: ("#221a1c", "#191214", "#2c2124"), 8: ("#2e140c", "#220e08", "#3a1a10"), 9: ("#33100a", "#240a06", "#401610"),
+           10: ("#2a0c08", "#1e0805", "#381209")}[biome]
     o = R(0, 0, 256, 256, 0, col[0], 0)
     stones = []
     for _ in range(26):
@@ -801,6 +804,16 @@ def wall(biome):
                 o += C(x, y, 28, "none", 3, .8).replace(INK, "#ff8a2a") + C(x, y, 20, "none", 1.6, .6).replace(INK, "#ffd060")
                 tri = "M %d %d L %d %d L %d %d Z" % (x, y - 16, x + 14, y + 9, x - 14, y + 9)
                 o += L(tri, "#ffb040", 2.6, .8) + C(x, y + 1, 3.4, "#ffb040", 0, .8)
+    if biome == 10:
+        # Ragnaros's chamber: lavafalls down the walls (they tile top to bottom) and the Firelord's
+        # Sulfuras runes glowing on the stones
+        for x0 in (44, 172):
+            d = "M %d 0 Q %d 64 %d 128 T %d 256" % (x0, x0 + 14, x0 - 6, x0 + 4)
+            o += L(d, "#120604", 20, .9) + L(d, "#ff5a10", 12, .9) + L(d, "#ffb030", 6, .9) + L(d, "#fff0a0", 2, .7)
+        for x, y in ((108, 60), (236, 188), (108, 188)):
+            o += C(x, y, 22, "none", 3, .75).replace(INK, "#ff9a2a")
+            o += L("M %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d" % (x, y + 12, x - 12, y + 4, x - 4, y - 6, x - 2, y + 2,
+                   x, y - 14, x + 2, y + 2, x + 4, y - 6, x + 12, y + 4, x, y + 12), "#ffc040", 2.6, .8)
     if biome == 1:
         for _ in range(4):
             x0 = rng.uniform(0, 256)
@@ -1082,11 +1095,28 @@ def c_flame():
     return g + P("M 16 62 Q 10 40 22 30 Q 22 42 28 40 Q 24 22 34 8 Q 36 28 44 30 Q 42 40 48 36 Q 54 50 46 62 Z", "url(#fl)", 2)
 
 
+def c_sonflame(f):
+    """a Son of Flame: Ragnaros's servant, a tall fire spirit with a dark molten core, arms up and burning"""
+    g = grad("sf%d" % f, [("0", "#fff6c0", "1"), (".5", "#ffa030", "1"), ("1", "#e2400e", ".95")])
+    o = g + E(32, 62, 16, 3, "#000000", 0, .3)
+    k = 2 if f else 0
+    body = ("M 20 62 Q 16 46 22 34 Q 14 %d 10 %d Q 20 %d 26 26 Q 24 %d 32 %d Q 40 %d 38 26 Q 44 %d 54 %d Q 50 %d 42 34 Q 48 46 44 62 Z"
+            % (26 - k, 14 + k, 20, 14 + k, 4 - k, 14 - k, 20, 14 - k, 26 + k))
+    o += P(body, "url(#sf%d)" % f, 2.6)
+    o += P("M 26 60 Q 24 46 28 38 Q 32 34 36 38 Q 40 46 38 60 Z", "#3a120a", 1.8)          # the dark molten core
+    o += L("M 28 52 L 32 46 L 36 52", "#ff8a2a", 2, .9)
+    o += E(27.5, 24, 3, 2.2, "#fff6c8", 1.4) + E(36.5, 24, 3, 2.2, "#fff6c8", 1.4)        # eyes
+    o += C(27.5, 24, 1.1, INK, 0) + C(36.5, 24, 1.1, INK, 0)
+    o += L("M 26 19 L 30 21 M 38 19 L 34 21", INK, 1.6)                                   # an angry brow
+    return o
+
+
 CREATURE_FN = {"kobold": c_kobold, "geomancer": c_geomancer, "bat": c_bat,
                "ambusher": lambda f: c_dwarf(f, "#3a3a3a", "#6a4a3a", "#c9a14a"),
                "taskmaster": lambda f: c_dwarf(f, "#2a2a2a", "#4a4a58", "#d8603a"),
                "lavaspawn": c_lavaspawn, "anvilrage": c_anvilrage, "demolitionist": c_demolitionist, "fireguard": c_fireguard,
-               "lavaelem": c_lavaelem, "surger": c_surger, "firesworn": c_firesworn, "giant": c_giant}
+               "lavaelem": c_lavaelem, "surger": c_surger, "firesworn": c_firesworn, "giant": c_giant,
+               "sonflame": c_sonflame}
 
 
 def creatures():
@@ -1569,6 +1599,159 @@ def drill():
     return drill_frame(0) + '<g transform="translate(128 0)">' + drill_frame(1) + '</g>'
 
 
+# ---------------------------------------------------------------- Ragnaros's chamber (M8)
+# ragnaros.tga (512 x 256): two frames of 256 x 256: rising with Sulfuras at his side, and Sulfuras raised for
+# the Wrath of Ragnaros. Drawn from the waist up: the lake hides the rest.
+def rag_flames(rng, cx, cy, n, r, h, fill):
+    o = ""
+    for k in range(n):
+        a = math.radians(-160 + 140 * k / max(1, n - 1))
+        x, y = cx + math.cos(a) * r, cy + math.sin(a) * r
+        hh = h * rng.uniform(0.75, 1.2)
+        tip = (x + math.cos(a) * hh, y + math.sin(a) * hh - hh * 0.35)
+        d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (x - 9, y + 4, x - 12, y - hh * 0.4, tip[0], tip[1], x + 12, y - hh * 0.4, x + 9, y + 4)
+        o += P(d, fill, 3)
+    return o
+
+
+def sulfuras(x, y, ang, s=1.0):
+    """Sulfuras, Hand of Ragnaros: a long dark haft and a great molten hammer head, grip at (x, y)"""
+    o = '<g transform="translate(%.1f %.1f) rotate(%.1f) scale(%.2f)">' % (x, y, ang, s)
+    o += R(-5, -120, 10, 136, 4, "#2a1a16", 3)
+    for yy in (-20, -60, -100): o += R(-7, yy - 5, 14, 9, 3, "#ffb030", 2.2)
+    o += P("M -40 -150 L 36 -150 L 44 -134 L 36 -118 L -40 -118 L -48 -134 Z", "#3a2420", 4)
+    o += P("M 36 -146 L 56 -158 L 46 -134 L 56 -110 L 36 -122 Z", "#5a3428", 3)
+    o += R(-10, -156, 20, 44, 4, "#5a3428", 3)
+    o += L("M -32 -142 L -22 -134 L -32 -126 M -14 -142 L -4 -134 L -14 -126", "#ff7a1a", 3)
+    o += L("M -32 -142 L -22 -134 L -32 -126 M -14 -142 L -4 -134 L -14 -126", "#ffe890", 1.2)
+    o += C(0, -134, 7, "#ffd060", 2.4) + C(0, -134, 3, "#fff6c8", 0)
+    return o + "</g>"
+
+
+def ragnaros_frame(f):
+    rng = random.Random("rag%d" % f)
+    fire, body, blur = "rgf%d" % f, "rgb%d" % f, "rbl%d" % f
+    o = grad(fire, [("0", "#fff6c0", "1"), (".45", "#ffa030", "1"), ("1", "#e2400e", ".9")])
+    o += grad(body, [("0", "#8a3a22", "1"), ("1", "#3a140c", "1")], "linearGradient", 'x1="0" y1="0" x2="0" y2="1"')
+    o += '<defs><filter id="%s"><feGaussianBlur stdDeviation="6"/></filter></defs>' % blur
+    o += '<g filter="url(#%s)">%s</g>' % (blur, E(128, 140, 110, 100, "#ff6a14", 0, .35))
+    # the flaming mane behind the head
+    o += rag_flames(rng, 128, 86, 9, 40, 44, "url(#%s)" % fire)
+    # shoulders and chest, cut off at the lake
+    o += P("M 30 256 Q 26 196 58 176 Q 92 160 128 162 Q 164 160 198 176 Q 230 196 226 256 Z", "url(#%s)" % body, 5)
+    for pts in (((70, 200), (88, 214), (80, 236), (96, 254)), ((186, 200), (168, 214), (176, 236), (160, 254)),
+                ((116, 182), (128, 200), (140, 184)), ((128, 210), (122, 230), (132, 252))):
+        d = "M " + " L ".join("%d %d" % p for p in pts)
+        o += L(d, INK, 8) + L(d, "#ff7a1a", 5) + L(d, "#ffe890", 2)
+    # the left arm, a fist resting on the lake
+    o += P("M 54 182 Q 26 196 20 236 Q 22 252 36 252 Q 48 236 66 206 Z", "#5a2216", 4)
+    o += C(26, 240, 16, "#4a1a10", 4) + L("M 16 236 L 30 232 L 40 240", "#ff7a1a", 2.4)
+    # the right arm and Sulfuras: at his side, or raised high for the Wrath
+    if f == 0:
+        o += P("M 200 182 Q 230 196 236 232 Q 232 248 218 246 Q 210 226 190 206 Z", "#5a2216", 4)
+        o += sulfuras(226, 236, 8, 0.95) + C(226, 236, 15, "#4a1a10", 4)
+    else:
+        o += P("M 200 186 Q 234 170 232 132 Q 228 118 212 122 Q 206 150 186 168 Z", "#5a2216", 4)
+        o += sulfuras(218, 128, -24, 0.78) + C(218, 128, 15, "#4a1a10", 4)
+    # the head: dark rock, two great horns, a heavy brow, burning eyes, a beard of fire
+    for side in (-1, 1):
+        hx = 128 + side * 30
+        d = "M %d 82 Q %d 40 %d 16 Q %d 44 %d 74 Z" % (hx, hx + side * 46, hx + side * 20, hx + side * 26, hx + side * 12)
+        o += P(d, "#2e1a16", 4) + L("M %d 70 Q %d 44 %d 26" % (hx + side * 4, hx + side * 30, hx + side * 22), "#5a3a30", 3)
+    o += P("M 92 96 Q 90 62 128 56 Q 166 62 164 96 Q 162 130 128 140 Q 94 130 92 96 Z", "#4a1e14", 5)
+    o += P("M 96 88 Q 128 74 160 88 L 156 98 Q 128 88 100 98 Z", "#2e1410", 3)                   # the brow
+    blink = 1.0 if f == 0 else 1.15
+    for x in (112, 144):
+        o += E(x, 102, 9 * blink, 5, "#ffe060", 2.6) + E(x, 102, 4, 2.4, "#fff6c8", 0)
+    o += P("M 100 118 Q 128 112 156 118 Q 150 160 128 %d Q 106 160 100 118 Z" % (176 if f == 0 else 184), "url(#%s)" % fire, 3)   # the beard
+    o += P("M 112 122 Q 128 %d 144 122 Q 128 128 112 122 Z" % (140 if f == 0 else 150), "#3a0a06", 2.4)                         # the mouth
+    return o
+
+
+def ragnaros():
+    return "".join('<g transform="translate(%d 0)">%s</g>' % (f * 256, ragnaros_frame(f)) for f in (0, 1))
+
+
+# chamber.tga (256 x 256, 4 x 4 cells of 64 px): the lake (2 frames), a glowing Sulfuron vein, Sulfuron
+# bedrock (2 variants), a Lava Burst mark, a Sulfuron Shard, the chain ladder; UD.CHAMBER_ART lists them
+CHAMBER = ["lake", "lake", "vein", "rock", "rock", "burst", "shard", "chain"]
+
+
+def ch_rock(v):
+    rng = random.Random("chrock%d" % v)
+    o = R(0, 0, 64, 64, 0, "#5a2c14", 0)
+    o += P("M 0 0 L 64 0 L 60 4 L 4 4 L 4 60 L 0 64 Z", "#8a4a20", 0, .55)
+    o += P("M 64 64 L 0 64 L 4 60 L 60 60 L 60 4 L 64 0 Z", "#3a1a0c", 0, .6)
+    o += R(1, 1, 62, 62, 7, "none", 2, .28)
+    for _ in range(3):
+        x, y = rng.uniform(10, 50), rng.uniform(10, 50)
+        o += P(blob(x, y, rng.uniform(5, 9), rng), rng.choice(("#6a3418", "#4a220e")), 1.6, .9)
+    x, y = rng.uniform(12, 30), rng.uniform(12, 30)
+    o += L("M %.1f %.1f l 10 6 l -4 10 l 12 8" % (x, y), "#ff8a1a", 2.2, .7)
+    return o
+
+
+def ch_vein():
+    o = ch_rock(0)
+    for pts in (((6, 50), (20, 38), (30, 44), (44, 26), (58, 18)), ((14, 12), (26, 22), (22, 32))):
+        d = "M " + " L ".join("%d %d" % p for p in pts)
+        o += L(d, INK, 9) + L(d, "#ffb030", 6) + L(d, "#fff2a0", 2.4)
+    for x, y, s in ((36, 40, 9), (46, 22, 7)):
+        o += P("M %d %d L %d %d L %d %d L %d %d Z" % (x - s, y, x, y - s * 1.4, x + s, y, x, y + s * 0.8), "#ffc040", 2.4)
+        o += P("M %d %d L %d %d L %d %d Z" % (x - s * 0.5, y, x, y - s, x, y), "#fff2a0", 0, .9)
+    return o
+
+
+def ch_lake(f):
+    rng = random.Random("lake%d" % f)
+    o = lin("lk%d" % f, [("0", "#ffd050", "1"), (".5", "#ff7a1a", "1"), ("1", "#c8300a", "1")])
+    o += R(0, 0, 64, 64, 0, "url(#lk%d)" % f, 0)
+    for _ in range(4):
+        x, y = rng.uniform(4, 60), rng.uniform(14, 60)
+        o += E(x, y, rng.uniform(5, 9), rng.uniform(2, 3.5), "#8a1e08", 0, .6)
+    ph = 8 * f
+    o += L("M 0 8 Q %d 2 %d 8 T %d 8 T 64 8" % (8 + ph, 16 + ph, 32 + ph), "#fff2a0", 3)
+    for x, y, r in ((14 + ph, 24, 3.5), (44 - ph, 34, 2.6), (30, 50 - ph, 3)):
+        o += C(x, y, r, "#ffe890", 1.2, .9)
+    return o
+
+
+def ch_burst():
+    o = C(32, 32, 26, "none", 4, .9).replace(INK, "#ff6a14") + C(32, 32, 18, "none", 2.4, .8).replace(INK, "#ffd060")
+    for a in range(0, 360, 60):
+        x, y = 32 + math.cos(math.radians(a)) * 26, 32 + math.sin(math.radians(a)) * 26
+        o += L("M %.1f %.1f L %.1f %.1f" % (x, y, 32 + (x - 32) * 0.55, 32 + (y - 32) * 0.55), "#ffb030", 3, .9)
+    o += P("M 32 18 L 44 40 L 20 40 Z", "none", 2.6).replace(INK, "#fff2a0")
+    return o
+
+
+def ch_shard():
+    o = P("M 32 4 L 48 24 L 40 60 L 24 60 L 16 24 Z", "#ffb030", 3)
+    o += P("M 32 4 L 40 24 L 32 56 L 24 24 Z", "#ffe060", 0, .9) + P("M 26 22 L 32 8 L 30 30 Z", "#fff6c8", 0)
+    return o
+
+
+def ch_chain():
+    o = ""
+    for x in (14, 50):
+        for y in range(-4, 68, 12):
+            o += E(x, y, 4.5, 7, "none", 3.4).replace('stroke="%s"' % INK, 'stroke="#2a2428"')
+            o += E(x, y, 4.5, 7, "none", 1.6).replace('stroke="%s"' % INK, 'stroke="#8a8288"')
+    for y in (10, 30, 50):
+        o += R(12, y - 3, 40, 6, 2.5, "#5a5258", 2.2)
+    return o
+
+
+def chamber():
+    fns = {"lake": ch_lake, "vein": ch_vein, "rock": ch_rock, "burst": ch_burst, "shard": ch_shard, "chain": ch_chain}
+    o = ""
+    for i, name in enumerate(CHAMBER):
+        f = 0 if i == 0 or CHAMBER[i - 1] != name else 1
+        svg = fns[name](f) if name in ("lake", "rock") else fns[name]()
+        o += '<g transform="translate(%d %d)">%s</g>' % ((i % 4) * 64, (i // 4) * 64, svg)
+    return o
+
+
 # ---------------------------------------------------------------- output
 GROUPS = [
     (512, 512, {"tiles_1": lambda: tiles(1), "tiles_2": lambda: tiles(2), "tiles_3": lambda: tiles(3), "tiles_4": lambda: tiles(4),
@@ -1576,9 +1759,10 @@ GROUPS = [
                 "tiles_9": lambda: tiles(9)}),
     (256, 256, {"wall_1": lambda: wall(1), "wall_2": lambda: wall(2), "wall_3": lambda: wall(3), "wall_4": lambda: wall(4),
                 "wall_5": lambda: wall(5), "wall_6": lambda: wall(6), "wall_7": lambda: wall(7), "wall_8": lambda: wall(8),
-                "wall_9": lambda: wall(9), "props": props}),
+                "wall_9": lambda: wall(9), "wall_10": lambda: wall(10), "props": props, "chamber": chamber}),
     (512, 128, {"liquid": liquid}),
-    (512, 256, {"creatures": creatures}),
+    (512, 512, {"creatures": creatures}),
+    (512, 256, {"ragnaros": ragnaros}),
     (256, 128, {"drill": drill}),
     (256, 64, {"cracks": cracks, "hud": hud}),
     (256, 256, {"cat_helm": helmet}),
