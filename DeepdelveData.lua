@@ -82,6 +82,7 @@ local function block(def)
   DD.B[def.key] = id
   return def
 end
+DD.Block = block   -- (M7) later files add their own blocks (DeepdelveSetPieces.lua)
 DD.B.air = 0
 DD.BLOCKS[0] = { id = 0, key = "air", name = "Open tunnel", kind = "air", H = 0 }
 

@@ -27,33 +27,33 @@ from make_casino_art import P, L, C, E, R, shine, star, INK, GOLD, GOLD2
 # per biome: (block key, variants) in cell order
 ATLAS = {
     1: [("dirt", 4), ("clay", 2), ("gravel", 2), ("roots", 2), ("grass", 2), ("o_copper", 2), ("g_malachite", 1),
-        ("geode_topsoil", 1), ("chest", 1)],
+        ("geode_topsoil", 1), ("chest", 1), ("oldcart", 1)],
     2: [("sandstone", 4), ("clay", 2), ("gravel", 2), ("o_copper", 2), ("o_tin", 2), ("g_malachite", 1), ("g_tigerseye", 1),
-        ("geode_copper", 1), ("relic_candle", 1), ("cache_tattered", 1), ("chest", 1)],
+        ("geode_copper", 1), ("relic_candle", 1), ("cache_tattered", 1), ("chest", 1), ("oldcart", 1)],
     3: [("stone", 4), ("o_tin", 2), ("o_silver", 2), ("o_copper", 2), ("g_shadowgem", 1), ("g_mossagate", 1), ("g_moonstone", 1),
         ("loose_stone", 2), ("water_stone", 1), ("gas_stone", 1), ("hot_stone", 1), ("r_blackdiamond", 1),
-        ("geode_deadmines", 1), ("relic_lamp", 1), ("cache_tattered", 1), ("chest", 1)],
+        ("geode_deadmines", 1), ("relic_lamp", 1), ("cache_tattered", 1), ("chest", 1), ("oldcart", 1)],
     4: [("granite", 4), ("o_iron", 2), ("o_gold", 2), ("o_tin", 2), ("g_jade", 1), ("g_citrine", 1), ("g_moonstone", 1),
         ("loose_granite", 2), ("water_granite", 1), ("gas_granite", 1), ("hot_granite", 1), ("r_blackdiamond", 1),
-        ("geode_silverstream", 1), ("relic_compass", 1), ("cache_old", 1), ("chest", 1)],
+        ("geode_silverstream", 1), ("relic_compass", 1), ("cache_old", 1), ("chest", 1), ("oldcart", 1)],
     5: [("slate", 4), ("o_mithril", 2), ("o_truesilver", 2), ("o_gold", 2), ("g_aquamarine", 1), ("g_citrine", 1),
         ("loose_slate", 2), ("water_slate", 1), ("gas_slate", 1), ("hot_slate", 1), ("r_blackdiamond", 1), ("r_starruby", 1),
-        ("geode_uldaman", 1), ("relic_idol", 1), ("cache_old", 1), ("chest", 1)],
+        ("geode_uldaman", 1), ("relic_idol", 1), ("cache_old", 1), ("chest", 1), ("oldcart", 1)],
     6: [("basalt", 4), ("o_thorium", 2), ("o_truesilver", 2), ("o_arcane", 2), ("g_opal", 1), ("g_emerald", 1),
         ("g_sapphire", 1), ("g_diamond", 1), ("loose_basalt", 2), ("water_basalt", 1), ("gas_basalt", 1),
         ("hot_basalt", 1), ("magma", 2), ("o_obsidian", 2), ("r_blackdiamond", 1), ("r_starruby", 1),
-        ("geode_cauldron", 1), ("relic_seal", 1), ("cache_ancient", 1), ("chest", 1)],
+        ("geode_cauldron", 1), ("relic_seal", 1), ("cache_ancient", 1), ("chest", 1), ("oldcart", 1)],
     # (M7) the deep halls
     7: [("blackrock", 4), ("o_darkiron", 2), ("o_thorium", 2), ("g_diamond", 1), ("g_emerald", 1), ("g_sapphire", 1),
         ("loose_blackrock", 2), ("water_blackrock", 1), ("gas_blackrock", 1), ("hot_blackrock", 1), ("magma", 2), ("o_obsidian", 2),
         ("r_blackdiamond", 1), ("r_starruby", 1), ("r_bloodmountain", 1), ("geode_brd", 1), ("relic_key", 1), ("relic_mug", 1),
-        ("keg", 1), ("cache_ancient", 1), ("cache_pirate", 1), ("chest", 1)],
+        ("keg", 1), ("cache_ancient", 1), ("cache_pirate", 1), ("chest", 1), ("oldcart", 1), ("smuggler", 1)],
     8: [("magma", 4), ("o_obsidian", 2), ("o_darkiron", 2), ("loose_magma", 2), ("water_magma", 1), ("gas_magma", 1),
         ("hot_magma", 1), ("r_blackdiamond", 1), ("r_starruby", 1), ("r_bloodmountain", 1), ("geode_magma", 1),
-        ("geode_magma_low", 1), ("relic_fiery", 1), ("cache_pirate", 1), ("chest", 1)],
+        ("geode_magma_low", 1), ("relic_fiery", 1), ("cache_pirate", 1), ("chest", 1), ("oldcart", 1)],
     9: [("corerock", 4), ("o_elementium", 2), ("o_sulfuron", 2), ("o_obsidian", 2), ("loose_corerock", 2), ("water_corerock", 1),
         ("gas_corerock", 1), ("hot_corerock", 1), ("magma", 2), ("r_blackdiamond", 1), ("r_starruby", 1), ("r_bloodmountain", 1),
-        ("geode_mc", 1), ("relic_lavacore", 1), ("relic_ingot", 1), ("relic_rune", 1), ("rune", 1), ("cache_pirate", 1), ("chest", 1)],
+        ("geode_mc", 1), ("relic_lavacore", 1), ("relic_ingot", 1), ("relic_rune", 1), ("rune", 1), ("cache_pirate", 1), ("chest", 1), ("oldcart", 1)],
 }
 # liquid.tga (512 x 128, 8 x 2 cells of 64 px): two frames each of water, the water's top, lava, the
 # lava's top, then gas; UD.LIQUID in UI_Deepdelve.lua names the first cell of each
@@ -401,6 +401,68 @@ def rune_tile(biome):
     return o
 
 
+# (M7) a collapsed tunnel with an old mine cart (design 4.3): a dark hollow under a broken timber, the
+# cart tipped on its side and the biome's ore spilling out of it (the ore DD.CartOre gives)
+CART_ORE = {1: "o_copper", 2: "o_copper", 3: "o_tin", 4: "o_iron", 5: "o_mithril", 6: "o_thorium", 7: "o_darkiron",
+            8: "o_obsidian", 9: "o_elementium"}
+
+
+def oldcart_tile(biome):
+    rng = random.Random("%s-oldcart" % biome)
+    rock = BIOME_ROCK[biome]
+    base, dark, light = ROCK[rock]
+    ore, shiny = ORE[CART_ORE[biome]]
+    o = block_base(rock, rng) + details(rock, rng)
+    o += P("M 6 60 L 6 30 Q 8 12 32 12 Q 56 12 58 30 L 58 60 Z", "#120a06", 0, .72)       # the tunnel's hollow
+    o += E(32, 56, 26, 5, "#000000", 0, .35)
+    # the cart, tipped on its side, its mouth to the left
+    o += '<g transform="rotate(-24 34 44)">'
+    o += P("M 18 30 L 54 30 L 50 52 L 22 52 Z", "#7c5a3c", 2.6)
+    o += R(16, 27, 40, 6, 2.5, IRON, 2.2) + L("M 19 29 L 53 29", IRON2, 1.4)
+    o += L("M 30 33 L 31 51 M 42 33 L 41 51", "#5e422b", 2)
+    o += C(27, 55, 5, "#4a4f58", 2.2) + C(45, 55, 5, "#4a4f58", 2.2) + C(27, 55, 1.6, IRON2, 0) + C(45, 55, 1.6, IRON2, 0)
+    o += '</g>'
+    # the ore spilled out of its mouth
+    for x, y, r in ((12, 50, 5.5), (20, 54, 5), (9, 42, 4.5), (17, 44, 4), (27, 57, 4)):
+        o += P(blob(x, y, r, rng), ore, 1.8) + shine(x - r * 0.35, y - r * 0.35, r * 0.35, r * 0.22, -30, .8).replace("#ffffff", shiny)
+    # the broken timber that brought the roof down, and its rubble
+    o += L("M 7 11 L 40 22", INK, 9) + L("M 7 11 L 40 22", WOOD3, 6) + L("M 8 10 L 38 20", WOOD2, 1.6, .8)
+    o += L("M 40 22 L 44 18 L 41 26", INK, 2.2)
+    for x, y, r in ((48, 18, 5), (56, 24, 4), (44, 26, 3.5)):
+        o += P(blob(x, y, r, rng), light, 1.8)
+    return o
+
+
+# (M7) Lokhtos's runner, a Thorium Brotherhood smuggler (design 4.3): a friendly Dark Iron dwarf in a lit
+# alcove of Blackrock, a crate of goods by his boots, one hand raised to wave the cat over
+def smuggler_tile(biome):
+    rng = random.Random("%s-smuggler" % biome)
+    rock = BIOME_ROCK[biome]
+    g = grad("smg%d" % biome, [("0", "#ffd890", ".85"), (".6", "#ff9a3a", ".25"), ("1", "#ff9a3a", "0")])
+    o = g + block_base(rock, rng) + details(rock, rng)
+    o += P("M 5 62 L 5 24 Q 6 5 32 5 Q 58 5 59 24 L 59 62 Z", "#1c120e", 2.4, .92)       # the alcove
+    o += C(13, 20, 13, "url(#smg%d)" % biome, 0)                                          # his lantern's light
+    o += R(10, 16, 6, 8, 1.5, "#ffd060", 1.4) + L("M 13 12 L 13 16", INK, 1.4)
+    # the crate, with the Brotherhood's hammer burnt on it
+    o += R(38, 44, 19, 16, 2, WOOD, 2.2) + L("M 38 52 L 57 52", WOOD3, 1.4, .9)
+    o += L("M 44 48 L 50 56", INK, 2.2) + R(46, 45, 8, 4, 1, GOLD, 1.2)
+    # the dwarf: stout, grey skin, a black beard, a leather cap, a cheerful wave
+    o += E(26, 61, 14, 2.5, "#000000", 0, .35)
+    o += R(18, 52, 7, 9, 2.5, "#3a2a24", 2) + R(28, 52, 7, 9, 2.5, "#3a2a24", 2)            # boots
+    o += R(14, 36, 26, 19, 8, "#6a4630", 2.4)                                                # jerkin
+    o += R(14, 46, 26, 4, 1.5, "#3a2418", 1.8) + R(24, 46, 6, 4, 1, GOLD, 1.2)               # belt
+    o += L("M 38 40 L 44 28", INK, 6) + L("M 38 40 L 44 28", "#6a4630", 4)                   # the waving arm
+    o += C(45, 26, 3.6, "#8a6e6a", 1.8)                                                      # his hand
+    o += L("M 50 22 Q 53 26 50 30 M 53 20 Q 57 26 53 32", "#fff2c0", 1.4, .8)               # the wave
+    o += C(26, 28, 9.5, "#8a6e6a", 2.4)                                                      # head
+    o += P("M 17 30 Q 16 46 26 48 Q 36 46 35 30 Q 26 35 17 30 Z", "#262222", 2.2)           # beard
+    o += P("M 17 24 Q 26 13 35 24 Z", "#7a5232", 2.2) + R(16, 22, 20, 3.5, 1.5, "#5a3a22", 1.6)   # cap
+    o += C(22.5, 27, 1.5, INK, 0) + C(29.5, 27, 1.5, INK, 0)                                 # kind eyes
+    o += L("M 22 33 Q 26 36 30 33", "#ffd6c8", 1.4)                                          # a smile in the beard
+    o += P(star(4, 4, 1.2, 52, 10), "#fff6c0", 0, .9)
+    return o
+
+
 def tiles(biome):
     """the 512 x 512 atlas of one biome: 8 x 8 cells of 64 px in ATLAS order"""
     cells = []
@@ -416,6 +478,8 @@ def tiles(biome):
             elif key == "chest": cells.append(chest_tile(biome))
             elif key == "keg": cells.append(keg_tile(biome))
             elif key == "rune": cells.append(rune_tile(biome))
+            elif key == "oldcart": cells.append(oldcart_tile(biome))
+            elif key == "smuggler": cells.append(smuggler_tile(biome))
             else: cells.append(hazard_tile(biome, key, v))
     o = ""
     for i, svg in enumerate(cells):

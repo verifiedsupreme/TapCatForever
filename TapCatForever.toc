@@ -118,6 +118,7 @@ DeepdelveRewards.lua
 DeepdelveGeode.lua
 DeepdelveMaps.lua
 DeepdelveDeep.lua
+DeepdelveSetPieces.lua
 DeepdelveDrills.lua
 DeepdelveStrata.lua
 UI_DeathRoll.lua
@@ -152,6 +153,7 @@ UI_DeepdelveGeode.lua
 UI_DeepdelveCabinet.lua
 UI_DeepdelveMaps.lua
 UI_DeepdelveDeep.lua
+UI_DeepdelveSetPieces.lua
 UI_DeepdelveDrills.lua
 UI_DeepdelveStrata.lua
 UI_Window.lua

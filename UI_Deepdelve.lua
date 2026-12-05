@@ -39,33 +39,33 @@ UD.COMPACT_SCALE = 870 / 640  -- the compact playfield fills the width
 -- tiles_<biome>.tga: 8 x 8 cells of 64 px in this order (block key, variants)
 UD.ATLAS = {
   [1] = { { "dirt", 4 }, { "clay", 2 }, { "gravel", 2 }, { "roots", 2 }, { "grass", 2 }, { "o_copper", 2 }, { "g_malachite", 1 },
-          { "geode_topsoil", 1 }, { "chest", 1 } },
+          { "geode_topsoil", 1 }, { "chest", 1 }, { "oldcart", 1 } },
   [2] = { { "sandstone", 4 }, { "clay", 2 }, { "gravel", 2 }, { "o_copper", 2 }, { "o_tin", 2 }, { "g_malachite", 1 }, { "g_tigerseye", 1 },
-          { "geode_copper", 1 }, { "relic_candle", 1 }, { "cache_tattered", 1 }, { "chest", 1 } },
+          { "geode_copper", 1 }, { "relic_candle", 1 }, { "cache_tattered", 1 }, { "chest", 1 }, { "oldcart", 1 } },
   [3] = { { "stone", 4 }, { "o_tin", 2 }, { "o_silver", 2 }, { "o_copper", 2 }, { "g_shadowgem", 1 }, { "g_mossagate", 1 }, { "g_moonstone", 1 },
           { "loose_stone", 2 }, { "water_stone", 1 }, { "gas_stone", 1 }, { "hot_stone", 1 }, { "r_blackdiamond", 1 },
-          { "geode_deadmines", 1 }, { "relic_lamp", 1 }, { "cache_tattered", 1 }, { "chest", 1 } },
+          { "geode_deadmines", 1 }, { "relic_lamp", 1 }, { "cache_tattered", 1 }, { "chest", 1 }, { "oldcart", 1 } },
   [4] = { { "granite", 4 }, { "o_iron", 2 }, { "o_gold", 2 }, { "o_tin", 2 }, { "g_jade", 1 }, { "g_citrine", 1 }, { "g_moonstone", 1 },
           { "loose_granite", 2 }, { "water_granite", 1 }, { "gas_granite", 1 }, { "hot_granite", 1 }, { "r_blackdiamond", 1 },
-          { "geode_silverstream", 1 }, { "relic_compass", 1 }, { "cache_old", 1 }, { "chest", 1 } },
+          { "geode_silverstream", 1 }, { "relic_compass", 1 }, { "cache_old", 1 }, { "chest", 1 }, { "oldcart", 1 } },
   [5] = { { "slate", 4 }, { "o_mithril", 2 }, { "o_truesilver", 2 }, { "o_gold", 2 }, { "g_aquamarine", 1 }, { "g_citrine", 1 },
           { "loose_slate", 2 }, { "water_slate", 1 }, { "gas_slate", 1 }, { "hot_slate", 1 }, { "r_blackdiamond", 1 },
-          { "r_starruby", 1 }, { "geode_uldaman", 1 }, { "relic_idol", 1 }, { "cache_old", 1 }, { "chest", 1 } },
+          { "r_starruby", 1 }, { "geode_uldaman", 1 }, { "relic_idol", 1 }, { "cache_old", 1 }, { "chest", 1 }, { "oldcart", 1 } },
   [6] = { { "basalt", 4 }, { "o_thorium", 2 }, { "o_truesilver", 2 }, { "o_arcane", 2 }, { "g_opal", 1 }, { "g_emerald", 1 },
           { "g_sapphire", 1 }, { "g_diamond", 1 }, { "loose_basalt", 2 }, { "water_basalt", 1 }, { "gas_basalt", 1 },
           { "hot_basalt", 1 }, { "magma", 2 }, { "o_obsidian", 2 }, { "r_blackdiamond", 1 }, { "r_starruby", 1 },
-          { "geode_cauldron", 1 }, { "relic_seal", 1 }, { "cache_ancient", 1 }, { "chest", 1 } },
+          { "geode_cauldron", 1 }, { "relic_seal", 1 }, { "cache_ancient", 1 }, { "chest", 1 }, { "oldcart", 1 } },
   -- (M7) the deep halls
   [7] = { { "blackrock", 4 }, { "o_darkiron", 2 }, { "o_thorium", 2 }, { "g_diamond", 1 }, { "g_emerald", 1 }, { "g_sapphire", 1 },
           { "loose_blackrock", 2 }, { "water_blackrock", 1 }, { "gas_blackrock", 1 }, { "hot_blackrock", 1 }, { "magma", 2 }, { "o_obsidian", 2 },
           { "r_blackdiamond", 1 }, { "r_starruby", 1 }, { "r_bloodmountain", 1 }, { "geode_brd", 1 }, { "relic_key", 1 }, { "relic_mug", 1 },
-          { "keg", 1 }, { "cache_ancient", 1 }, { "cache_pirate", 1 }, { "chest", 1 } },
+          { "keg", 1 }, { "cache_ancient", 1 }, { "cache_pirate", 1 }, { "chest", 1 }, { "oldcart", 1 }, { "smuggler", 1 } },
   [8] = { { "magma", 4 }, { "o_obsidian", 2 }, { "o_darkiron", 2 }, { "loose_magma", 2 }, { "water_magma", 1 }, { "gas_magma", 1 },
           { "hot_magma", 1 }, { "r_blackdiamond", 1 }, { "r_starruby", 1 }, { "r_bloodmountain", 1 }, { "geode_magma", 1 },
-          { "geode_magma_low", 1 }, { "relic_fiery", 1 }, { "cache_pirate", 1 }, { "chest", 1 } },
+          { "geode_magma_low", 1 }, { "relic_fiery", 1 }, { "cache_pirate", 1 }, { "chest", 1 }, { "oldcart", 1 } },
   [9] = { { "corerock", 4 }, { "o_elementium", 2 }, { "o_sulfuron", 2 }, { "o_obsidian", 2 }, { "loose_corerock", 2 }, { "water_corerock", 1 },
           { "gas_corerock", 1 }, { "hot_corerock", 1 }, { "magma", 2 }, { "r_blackdiamond", 1 }, { "r_starruby", 1 }, { "r_bloodmountain", 1 },
-          { "geode_mc", 1 }, { "relic_lavacore", 1 }, { "relic_ingot", 1 }, { "relic_rune", 1 }, { "rune", 1 }, { "cache_pirate", 1 }, { "chest", 1 } },
+          { "geode_mc", 1 }, { "relic_lavacore", 1 }, { "relic_ingot", 1 }, { "relic_rune", 1 }, { "rune", 1 }, { "cache_pirate", 1 }, { "chest", 1 }, { "oldcart", 1 } },
 }
 -- liquid.tga: 8 x 2 cells of 64 px (two frames each: water, the water's top, lava, the lava's top, then gas)
 UD.LIQUID = { water = 0, waterTop = 2, lava = 4, lavaTop = 6, gas = 8 }
@@ -210,7 +210,7 @@ function UD.BaseLook(d, r, c, id, light)
     if c == 0 then return "shaft", "props", PROP_TC.shaft end
     return "bedrock", "props", PROP_TC.bedrock
   end
-  if def.sealed then return "sulfuron", "props", PROP_TC.sulfuron end
+  if def.sealed and not def.tile then return "sulfuron", "props", PROP_TC.sulfuron end
   -- out of the light an ore or gem shows only its rock, and a hazard block its plain rock
   if (def.kind == "ore" or def.kind == "gem" or def.kind == "geode" or def.kind == "relic" or def.kind == "cache" or def.kind == "chest")
     and light ~= "lit" then id = rockOf(r); def = DD.BLOCKS[id]

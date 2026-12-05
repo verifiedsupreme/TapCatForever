@@ -829,6 +829,8 @@ function Dive:Next()
     self.goal = nil
     if g.kind == "dig" then return self:BeginDig(g.r, g.c) end
     if g.kind == "cart" then self:SendCart(g.r, g.c) end
+    -- (M7) a goal another file knows (DeepdelveSetPieces.lua: the smuggler)
+    if DD.GOALS and DD.GOALS[g.kind] then return DD.GOALS[g.kind](self, g) end
     return false
   end
   if self.holding and self.holdDir then

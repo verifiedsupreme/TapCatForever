@@ -58,6 +58,7 @@ local function lay(d, p)
   end
   return false
 end
+DD.LayPiece = lay   -- (DeepdelveSetPieces.lua)
 
 table.insert(DD.INIT_HOOKS, function(d)
   d.charges, d.booms, d.trail = {}, {}, {}
