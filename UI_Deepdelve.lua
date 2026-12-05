@@ -718,6 +718,10 @@ function UD.CellXY(r, c)
   return c * CELL + CELL / 2, (r - (v.baseRow or 0)) * CELL + CELL / 2
 end
 
+UD.HURT_T = 0.6
+-- whether the red flash is on, k seconds after the hurt
+function UD.HurtFlash(k) return (k >= 0 and k < 0.15) or (k >= 0.3 and k < 0.45) end
+
 function UD.RenderCat(d, e, rowF, colF, base)
   local v = UD.v
   local holder = v.catHolder
@@ -732,21 +736,22 @@ function UD.RenderCat(d, e, rowF, colF, base)
   v.lanternGlow:ClearAllPoints(); v.lanternGlow:SetPoint("CENTER", v.grid, "TOPLEFT", x, -(rowF - base) * CELL - CELL / 2)
   v.lanternGlow:SetSize(gs, gs); v.lanternGlow:SetAlpha(d.oil < TCF.DD.N.LOW_OIL and flick * 0.7 or flick)
   v.flame:SetAlpha(0.55 + 0.35 * sin((v.t or 0) * 17) * sin((v.t or 0) * 7))
-  -- hurt: a red flash twice, then a blink while the cat can't be hurt
+  -- hurt: a red flash twice (0.15 s each, 0.15 s apart), then a blink while the cat can't be hurt
   local hurt = v.hurtT
   if hurt then
     hurt = hurt - e
     v.hurtT = hurt > 0 and hurt or nil
-    local k = 0.3 - hurt
+    local k = UD.HURT_T - hurt
     v.hurtGlow:SetShown(hurt > 0)
-    v.hurtGlow:SetAlpha((k < 0.15 or (k > 0.3 and k < 0.45)) and 0.9 or 0)
+    v.hurtGlow:SetAlpha(UD.HurtFlash(k) and 0.9 or 0)
   end
   holder:SetAlpha((d.invuln > 0 and not d.done) and (0.65 + 0.35 * ((floor(d.invuln * 10) % 2 == 0) and 1 or 0)) or 1)
   UD.RenderPick(d, e)
 end
 
 -- the pickaxe swings around the cat's paw: wind-up 40 degrees back, then the strike 70 degrees
--- forward over 60% of the swing (more for a dig down), then it springs back
+-- forward over 60% of the swing (more for a dig down), then it springs back. Every swing winds up
+-- from wherever the pick is (held digging: from the end of the last strike), never from a snap to rest.
 function UD.RenderPick(d, e)
   local v = UD.v
   local face = d.cat.face or 1
@@ -767,6 +772,10 @@ function UD.RenderPick(d, e)
     local p = min(1, (dg.t + acc) / max(0.05, d:Swing()))
     local A0, A1 = -40, 70
     if dg.dr == 1 then A0, A1 = -35, 125 elseif dg.dr == -1 then A0, A1 = 60, -20 end
+    -- a new swing: a new dig, or the same dig's clock started again
+    -- (a pause drops the clock's leftover time, a small step back that is not a new swing)
+    if dg ~= v.pickDig or p < (v.pickP or 0) - 0.5 then v.pickFrom = v.pickA end
+    v.pickDig, v.pickP = dg, p
     local from = v.pickFrom or REST
     if p < 0.4 then
       local q = p / 0.4
@@ -775,9 +784,8 @@ function UD.RenderPick(d, e)
       local q = (p - 0.4) / 0.6
       a = A0 + (A1 - A0) * q * q
     end
-    v.pickSwing = A1
   else
-    v.pickFrom = nil
+    v.pickFrom, v.pickDig, v.pickP = nil, nil, nil
     a = v.pickA + (REST - v.pickA) * min(1, e * 12)
   end
   v.pickA = a
@@ -957,7 +965,7 @@ UD.ON = {
   onLadder = function(v, d, ev) UD.Float("Not from a ladder", d.cat.r, d.cat.c, GREY) end,
   noPath = function(v, d, ev) UD.Float("Your cat can't get there", ev.r, ev.c, GREY) end,
   hurt = function(v, d, ev)
-    v.hurtT = 0.6
+    v.hurtT = UD.HURT_T
     UD.Kick(4, 0.25)
     UD.Float("-1 paw", d.cat.r, d.cat.c, RED, true)
     v.cat:SetFaceFor("focus", 1.0)
@@ -1055,7 +1063,7 @@ function UD.BeginEnding(res)
   v.liftY = 0
   v.choiceShown = false; v.choice:Hide()
   UD.HoverOff()
-  if res and res.ko then v.hurtT = 0.6; UD.Kick(4, 0.3) end
+  if res and res.ko then v.hurtT = UD.HURT_T; UD.Kick(4, 0.3) end
   if res and res.kind == "out" then v.cat:SetFaceFor("focus", 2) end
 end
 function UD.RenderEnding(e)
@@ -1130,6 +1138,7 @@ function UD.SetMode(mode)
   local v = UD.v
   v.mode = mode
   v.diveRoot:SetShown(mode == "dive")
+  if v.hubScroll then v.hubScroll:SetShown(mode == "hub") end
   if v.hub then v.hub:SetShown(mode == "hub") end
   if v.hubTabs then v.hubTabs:SetShown(mode == "hub") end
   if mode == "hub" and UD.RefreshHub then UD.RefreshHub() end
@@ -1143,7 +1152,7 @@ function UD.OnUpdate(view, e)
   if v.mode == "dive" then
     local d = v.d
     if d and not d.done and not d.paused and not v.blocked then d:Advance(e) end
-    if d then UD.HandleEvents(d:PopEvents()) end
+    if d and d.events and #d.events > 0 then UD.HandleEvents(d:PopEvents()) end
     UD.RenderDive(e)
     if v.report and v.report:IsShown() and UD.RenderReport then UD.RenderReport(e) end
   elseif UD.RenderHub then
@@ -1237,6 +1246,7 @@ TCF.UI.DeepdelveOpen = UD.Open
 -- scaled to the width, the view made taller and set at the top of the page area
 UD.VIEW_H = 494
 UD.COMPACT_VIEW_H = 32 + floor((UD.HUD_H + FIELD_H + 16) * UD.COMPACT_SCALE + 0.5) + 8
+UD.COMPACT_ROOT_H = UD.COMPACT_VIEW_H - 40   -- the dive root (and the Hub) under the tab row
 function UD.Layout(view, mode, k)
   local v = UD.v
   if not v then return end
@@ -1251,7 +1261,13 @@ function UD.Layout(view, mode, k)
   if v.hudBar then v.hudBar:SetScale(fs); v.hudBar:SetShown(compact) end
   v.edge:SetShown(not compact)
   view:SetHeight(compact and UD.COMPACT_VIEW_H or UD.VIEW_H)
-  v.diveRoot:SetHeight(compact and (UD.COMPACT_VIEW_H - 40) or 456)
+  v.diveRoot:SetHeight(compact and UD.COMPACT_ROOT_H or 456)
+  -- the Dive Report's card and the "Head up?" box show at the playfield's scale too
+  if v.confirm then
+    v.confirm.boxScale = fs
+    if v.confirm:IsShown() and v.confirm.box.SetScale then v.confirm.box:SetScale(fs) end
+  end
+  if v.report and v.report.card.SetScale then v.report.card:SetScale(fs) end
   if compact and TCF.window and TCF.WIN_COMPACT then
     -- at the top of the page area (the dive is taller than the Casino's table)
     local C, win = TCF.WIN_COMPACT, TCF.window

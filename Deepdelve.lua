@@ -336,7 +336,8 @@ function Dive:Describe(r, c)
   local i = idx(r, c)
   if id == AIR then
     if self.carts[i] then
-      if self.trips <= 0 then return "Mine cart. Buy the Mine Cart upgrade to send ore up from here." end
+      if (self.lo.cart or 0) <= 0 then return "Mine cart. Buy the Mine Cart upgrade to send ore up from here." end
+      if self.trips <= 0 then return "Mine cart. Your cat has used all its cart trips this dive." end
       return "Mine cart: click it to send your pouch up (" .. self.trips .. (self.trips == 1 and " trip" or " trips") .. " left)."
     end
     if self.cages[i] then return "Lift cage: " .. DD.BIOMES[self.cages[i]].name end

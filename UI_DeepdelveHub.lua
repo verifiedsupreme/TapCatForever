@@ -17,7 +17,12 @@ local function level(f, parent, plus) if UD.Level then UD.Level(f, parent, plus)
 local function setText(fs, t) if fs.cache ~= t then fs.cache = t; fs:SetText(t) end end
 
 ---------------------------------------------------------------- tabs
--- { key, name, tip, build(v, frame), refresh(v, frame) }; later milestones add theirs in order
+-- { key, name, tip, build(v, frame), refresh(v, frame), render(v, frame, e),
+--   layout(v, frame, compact, colW) -> height }; later milestones add theirs in order.
+-- The Hub sits in a scroll frame. In the full window it is 870 x 456 at 1:1 and nothing scrolls. In
+-- the compact window (design 5.10) the scroll frame and the tab row take the playfield's scale, and
+-- each tab lays its content out in one column (colW wide) that scrolls with the mouse wheel. A tab
+-- with no layout function is shrunk to the column's width instead.
 UD.HUB_TABS = UD.HUB_TABS or {}
 function UD.AddHubTab(tab)
   for _, t in ipairs(UD.HUB_TABS) do if t.key == tab.key then return end end
@@ -27,14 +32,29 @@ end
 UD.HUB_W, UD.HUB_H = 870, 456
 UD.SURF_W, UD.SURF_H = 600, 300      -- the surface picture (surface.tga is 1024 x 512)
 UD.SIDE_X = 612                       -- the Dive tab's right column
+UD.HUB_M = 4                          -- a margin inside the scroll frame, so nothing at the edge is clipped
+UD.HUB_TAB_DROP = 6                   -- compact: the scaled tab row is taller, the Hub starts this much lower
+UD.HUB_WHEEL = 48                     -- compact: one mouse wheel notch
 
 function UD.BuildHub(v)
   local U = TCF.UI
-  local hub = CreateFrame("Frame", nil, v.area)
-  hub:SetSize(UD.HUB_W, UD.HUB_H); hub:SetPoint("TOPLEFT", v.area, "TOPLEFT", 0, 0)
+  local M = UD.HUB_M
+  local sf = CreateFrame("ScrollFrame", nil, v.area)
+  sf:SetSize(UD.HUB_W + 2 * M, UD.HUB_H + 2 * M); sf:SetPoint("TOPLEFT", v.area, "TOPLEFT", -M, M)
+  if sf.EnableMouseWheel then sf:EnableMouseWheel(true) end
+  sf:SetScript("OnMouseWheel", function(_, delta) UD.ScrollHub(-(delta or 0) * UD.HUB_WHEEL) end)
+  v.hubScroll = sf
+  local hub = CreateFrame("Frame", nil, sf)
+  hub:SetSize(UD.HUB_W + 2 * M, UD.HUB_H + 2 * M)
+  if sf.SetScrollChild then sf:SetScrollChild(hub) end
   v.hub = hub
+  -- compact: a slim bar on the right shows how far down the column you are
+  local track = sf:CreateTexture(nil, "OVERLAY"); track:SetColorTexture(0.1, 0.07, 0.05, 0.7); track:SetWidth(4); track:Hide()
+  local thumb = sf:CreateTexture(nil, "OVERLAY", nil, 1); thumb:SetColorTexture(0.95, 0.72, 0.38, 0.85); thumb:SetWidth(4); thumb:Hide()
+  v.hubTrack, v.hubThumb = track, thumb
+  v.hubY, v.hubViewH, v.hubContentH = 0, UD.HUB_H + 2 * M, UD.HUB_H + 2 * M
   local tabs = CreateFrame("Frame", nil, v.top)
-  tabs:SetAllPoints(v.top)
+  tabs:SetPoint("TOPLEFT", v.top, "TOPLEFT", 0, 0); tabs:SetSize(870, 26)
   v.hubTabs = tabs
   v.hubTabBtns, v.hubPages = {}, {}
   for i, tab in ipairs(UD.HUB_TABS) do
@@ -43,7 +63,7 @@ function UD.BuildHub(v)
     if tab.tip then U.Tip(b, function(tt) tt:AddLine(tab.name, 1, 0.82, 0); tt:AddLine(tab.tip, 1, 1, 1, true) end) end
     v.hubTabBtns[tab.key] = b
     local page = CreateFrame("Frame", nil, hub)
-    page:SetAllPoints(hub)
+    page:SetPoint("TOPLEFT", hub, "TOPLEFT", M, -M); page:SetSize(UD.HUB_W, UD.HUB_H)
     page:Hide()
     v.hubPages[tab.key] = page
     tab.build(v, page)
@@ -55,9 +75,45 @@ end
 function UD.SelectHubTab(key)
   local v = UD.v
   if not (v and v.hubPages and v.hubPages[key]) then return false end
+  if v.hubTab ~= key then v.hubY = 0 end
   v.hubTab = key
+  UD.FitHub()
   UD.RefreshHub()
   return true
+end
+
+-- the scroll child takes the shown tab's height; the scroll stays in range
+function UD.FitHub()
+  local v = UD.v
+  if not (v and v.hubScroll) then return end
+  local M = UD.HUB_M
+  local page = v.hubPages[v.hubTab]
+  local h = (page and page.colH) or UD.HUB_H
+  local w = (v.hubCompact and v.hubColW) or UD.HUB_W
+  v.hubContentH = h + 2 * M
+  v.hub:SetSize(w + 2 * M, v.hubContentH)
+  UD.ScrollHub(0)
+end
+
+-- scrolls the compact column by dy units (down is positive); nothing to scroll in the full window
+function UD.ScrollHub(dy)
+  local v = UD.v
+  if not (v and v.hubScroll) then return 0 end
+  local range = max(0, (v.hubContentH or 0) - (v.hubViewH or 0))
+  if not v.hubCompact then range = 0 end
+  local y = max(0, min(range, (v.hubY or 0) + (dy or 0)))
+  v.hubY, v.hubRange = y, range
+  if v.hubScroll.SetVerticalScroll then v.hubScroll:SetVerticalScroll(y) end
+  local track, thumb = v.hubTrack, v.hubThumb
+  if range > 0 then
+    local vh = v.hubViewH
+    local th = max(24, vh * vh / v.hubContentH)
+    track:ClearAllPoints(); track:SetPoint("TOPRIGHT", v.hubScroll, "TOPRIGHT", -1, -2); track:SetHeight(vh - 4); track:Show()
+    thumb:ClearAllPoints(); thumb:SetPoint("TOPRIGHT", v.hubScroll, "TOPRIGHT", -1, -2 - (vh - 4 - th) * (y / range)); thumb:SetHeight(th); thumb:Show()
+  else
+    track:Hide(); thumb:Hide()
+  end
+  return y
 end
 
 function UD.RefreshHub()
@@ -89,10 +145,58 @@ function UD.RenderHub(e)
   end
 end
 
-function UD.LayoutHub(compact) end
+function UD.LayoutHub(compact)
+  local v = UD.v
+  if not (v and v.hubScroll) then return end
+  local M = UD.HUB_M
+  local fs = compact and UD.COMPACT_SCALE or 1
+  v.hubCompact = compact and true or false
+  -- the column: the area's width at the playfield's scale
+  local colW = floor(870 / fs) - 2 * M
+  v.hubColW = colW
+  local sf = v.hubScroll
+  sf:SetScale(fs)
+  sf:ClearAllPoints()
+  if compact then
+    local viewH = (UD.COMPACT_ROOT_H - UD.HUB_TAB_DROP) / fs
+    sf:SetPoint("TOPLEFT", v.area, "TOPLEFT", 0, -UD.HUB_TAB_DROP / fs)
+    sf:SetSize(colW + 2 * M, viewH)
+    v.hubViewH = viewH
+  else
+    sf:SetPoint("TOPLEFT", v.area, "TOPLEFT", -M, M)
+    sf:SetSize(UD.HUB_W + 2 * M, UD.HUB_H + 2 * M)
+    v.hubViewH = UD.HUB_H + 2 * M
+  end
+  -- the tab row at the same scale
+  v.hubTabs:SetScale(fs)
+  v.hubTabs:SetSize(870 / fs, 26)
+  for _, tab in ipairs(UD.HUB_TABS) do
+    local page = v.hubPages[tab.key]
+    if page then
+      page:SetScale(1)
+      if tab.layout then
+        page.colH = tab.layout(v, page, compact, colW) or UD.HUB_H
+        page:SetSize(compact and colW or UD.HUB_W, page.colH)
+      elseif compact then
+        local s = colW / UD.HUB_W
+        page:SetScale(s)
+        page:SetSize(UD.HUB_W, UD.HUB_H)
+        page.colH = UD.HUB_H * s
+      else
+        page:SetSize(UD.HUB_W, UD.HUB_H)
+        page.colH = UD.HUB_H
+      end
+    end
+  end
+  UD.FitHub()
+  -- (during a dive the sign shows the biome: the Hub refreshes when it shows again)
+  if v.mode == "hub" then UD.RefreshHub() end
+end
 
 ---------------------------------------------------------------- the Dive tab
 local LIFT_ROWS = 9   -- the surface and every lift stop (biomes 2 to 9)
+UD.HOW_H = 140        -- "How a dive works"
+UD.SIDE_COMPACT_H = 280   -- compact: the side panel, wide, at the top of the column
 
 local function buildDive(v, page)
   local U = TCF.UI
@@ -101,6 +205,7 @@ local function buildDive(v, page)
   -- the surface at the Fargodeep Mine entrance
   local pic = CreateFrame("Frame", nil, page)
   pic:SetSize(W, H); pic:SetPoint("TOPLEFT", 0, 0)
+  page.pic = pic
   local surf = pic:CreateTexture(nil, "BACKGROUND"); surf:SetAllPoints(); surf:SetTexture(ART .. "surface")
   local frame = pic:CreateTexture(nil, "BORDER"); frame:SetPoint("TOPLEFT", -2, 2); frame:SetPoint("BOTTOMRIGHT", 2, -2)
   frame:SetColorTexture(0.24, 0.15, 0.09, 1)
@@ -135,7 +240,8 @@ local function buildDive(v, page)
   end)
   -- how a dive works
   local how = CreateFrame("Frame", nil, page)
-  how:SetSize(W, H - 150); how:SetPoint("TOPLEFT", 0, -(H + 10))
+  how:SetSize(W, UD.HOW_H); how:SetPoint("TOPLEFT", 0, -(H + 10))
+  page.how = how
   local hTitle = U.Text(how, "GameFontNormal", "How a dive works", "LEFT"); hTitle:SetPoint("TOPLEFT", 4, 0)
   local lines = {
     { "lantern", "Lantern oil is your clock. A dive starts with " .. TCF.DD.N.OIL .. " seconds, and the light shrinks at the end." },
@@ -168,6 +274,8 @@ local function buildDive(v, page)
   end)
   -- where to start: the surface, or a lift stop bought for this cat
   local sLabel = U.Text(side, "GameFontNormal", "Start at", "LEFT"); sLabel:SetPoint("TOPLEFT", 14, -112)
+  page.sLabel = sLabel
+  page.startX, page.startY = 12, -130
   page.starts = {}
   for i = 1, LIFT_ROWS do
     local b = CreateFrame("Button", nil, side)
@@ -229,13 +337,13 @@ local function refreshDive(v, page)
     local ok = i == 1 or TCF:DeepdelveCanStartAt(b.biome)
     if ok then
       row = row + 1
-      b:ClearAllPoints(); b:SetPoint("TOPLEFT", 12, -130 - (row - 1) * 26); b:Show()
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", page.startX, page.startY - (row - 1) * 26); b:Show()
       local bio = DD.BIOMES[b.biome]
       setText(b.text, i == 1 and "The surface (Elwynn Forest)" or string.format("%s, %d yd", bio.name, bio.top))
       b.sel:SetShown(v.hubStart == b.biome)
     else b:Hide() end
   end
-  page.noLift:ClearAllPoints(); page.noLift:SetPoint("TOPLEFT", 14, -132 - row * 26)
+  page.noLift:ClearAllPoints(); page.noLift:SetPoint("TOPLEFT", page.startX + 2, page.startY - 2 - row * 26)
   setText(page.noLift, row == 1 and "Lift stops you buy start your dives deeper down." or "")
   -- the last dive this session
   local rep = TCF.ddReport
@@ -245,10 +353,10 @@ local function refreshDive(v, page)
   else setText(page.last, "") end
   local run = UD.Running()
   page.go:SetText(run and "Back to your dive" or "Dive")
-  -- the cat's looks (a hat gives way to the candle helmet)
+  -- the cat's looks (a hat gives way to the candle helmet), again whenever any worn piece or dye changes
   local ok, look = pcall(TCF.GetAppearance, TCF)
   if ok and type(look) == "table" then
-    local sig = tostring(TCF.db.class) .. tostring(look.fur and look.fur.id) .. tostring(look.skin and look.skin.id)
+    local sig = UD.LookSig(look)
     if sig ~= page.lookSig then
       page.lookSig = sig
       local l = {}
@@ -257,6 +365,50 @@ local function refreshDive(v, page)
       pcall(page.cat.ApplyAppearance, page.cat, l)
     end
   end
+end
+
+-- full: the picture and "How a dive works" on the left, the side panel on the right. Compact: one
+-- column, the side panel first (wide, with the start list on its right half, so Dive shows without
+-- scrolling), then the picture, then "How a dive works".
+local function layoutDive(v, page, compact, colW)
+  local W, H = UD.SURF_W, UD.SURF_H
+  local side, go = page.side, page.go
+  page.pic:ClearAllPoints(); page.how:ClearAllPoints(); side:ClearAllPoints()
+  go:ClearAllPoints(); page.sLabel:ClearAllPoints()
+  if compact then
+    local SH = UD.SIDE_COMPACT_H
+    local x = floor((colW - W) / 2)
+    side:SetSize(colW - 2 * x, SH); side:SetPoint("TOPLEFT", page, "TOPLEFT", x, 0)
+    page.pic:SetPoint("TOPLEFT", page, "TOPLEFT", x, -(SH + 12))
+    page.how:SetPoint("TOPLEFT", page, "TOPLEFT", x, -(SH + 12 + H + 10))
+    go:SetPoint("BOTTOMLEFT", side, "BOTTOMLEFT", 14, 14)
+    local half = floor((colW - 2 * x) / 2)
+    page.startX, page.startY = half + 12, -34
+    page.sLabel:SetPoint("TOPLEFT", side, "TOPLEFT", half + 14, -14)
+    return SH + 12 + H + 10 + UD.HOW_H
+  end
+  side:SetSize(UD.HUB_W - UD.SIDE_X, UD.HUB_H); side:SetPoint("TOPLEFT", page, "TOPLEFT", UD.SIDE_X, 0)
+  page.pic:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+  page.how:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -(H + 10))
+  go:SetPoint("BOTTOM", side, "BOTTOM", 0, 14)
+  page.startX, page.startY = 12, -130
+  page.sLabel:SetPoint("TOPLEFT", side, "TOPLEFT", 14, -112)
+  return UD.HUB_H
+end
+
+-- a look's signature: every worn piece by slot, with its dyes
+function UD.LookSig(look)
+  local t = {}
+  for k, x in pairs(look) do
+    local id = x
+    if type(x) == "table" then
+      id = tostring(x.id or x.key or x.name or "?")
+      if x.dyed then id = id .. "+" .. tostring(x.dye1) .. "/" .. tostring(x.dye2) end
+    end
+    t[#t + 1] = tostring(k) .. "=" .. tostring(id)
+  end
+  table.sort(t)
+  return tostring(TCF.db and TCF.db.class) .. ":" .. table.concat(t, ";")
 end
 
 local function renderDive(v, page, e)
@@ -272,7 +424,7 @@ local function renderDive(v, page, e)
 end
 
 UD.AddHubTab({ key = "dive", name = "Dive", tip = "The Fargodeep Mine entrance: choose where to start and dive.",
-  build = buildDive, refresh = refreshDive, render = renderDive })
+  build = buildDive, refresh = refreshDive, render = renderDive, layout = layoutDive })
 
 -- the Dive button: back to a paused dive, or a new one from the chosen start
 function UD.HubDive()

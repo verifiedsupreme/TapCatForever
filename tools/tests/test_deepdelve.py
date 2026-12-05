@@ -770,10 +770,14 @@ def _save(seed, load_addon):
   d:SetCell(1, 10, 0)
   d.carts[idx(1, 10)] = 1
   ck(d:Describe(1, 10) == "Mine cart. Buy the Mine Cart upgrade to send ore up from here.", "cart, none bought: " .. d:Describe(1, 10))
-  d.trips = 2
+  d.trips = 2   -- (trips without the upgrade never happen; the hover line goes by the upgrade)
+  ck(d:Describe(1, 10) == "Mine cart. Buy the Mine Cart upgrade to send ore up from here.", "cart, none bought, trips: " .. d:Describe(1, 10))
+  d.lo.cart = 2
   ck(d:Describe(1, 10) == "Mine cart: click it to send your pouch up (2 trips left).", "cart: " .. d:Describe(1, 10))
   d.trips = 1
   ck(d:Describe(1, 10):find("(1 trip left)", 1, true), "one trip")
+  d.trips = 0
+  ck(d:Describe(1, 10) == "Mine cart. Your cat has used all its cart trips this dive.", "cart bought, trips used: " .. d:Describe(1, 10))
 
   -- test boosts: each runs without an error, with and without a dive
   T.db.ui.testMode = true

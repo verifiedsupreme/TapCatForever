@@ -5,8 +5,16 @@
 #   the camera scrolls 200 rows, not for a new dive. Scrolling by part of a row moves the grid frame
 #   only (one SetPoint a frame, none on the cells), and a new top row re-skins at most 192 slots;
 #   standing still re-skins nothing (fog is worked out only on a change)
-# - the full layout's playfield, status strip and side panel fit the 870 x 456 area; the Hub's parts
-#   fit under its tab row; the compact view fits the compact window's page area
+# - the full layout's playfield, status strip and side panel fit the 870 x 456 area; the Hub's frames,
+#   measured from their recorded sizes, scales and anchors, fit its page under the tab row; the compact
+#   view fits the compact window's page area
+# - compact, measured: the Hub at the playfield's scale in one column that fills the view (Dive in sight,
+#   the rest a mouse wheel away), the "Head up?" box and the Dive Report card at the playfield's scale
+#   with their dim over the whole dive root
+# - the pickaxe winds up from where it is on every swing; a hurt flashes red twice; the Hub's cat
+#   follows any change of look; the 10 Hz refresh makes no colour calls and works the haul out only
+#   when it changed; no event list is made on a frame without events; the report shows the upgrades
+#   on a clean dive
 # - a click through the cursor helper digs the right cell, with the camera anywhere
 # - Back to Professions during a dive asks first; Pause and leave pauses it, opening again resumes it;
 #   another tab pauses it too; Head Up from the question banks it once
@@ -51,11 +59,107 @@ def _scene(seed, load_addon):
     lua = load_addon()
     lua.execute("math.randomseed(%d)" % seed)
     _run(lua, r'''
+  -- geometry: every frame made from here on records its size, scale and points, so the fit and
+  -- compact checks measure the frames that were built (the mock itself keeps none of it)
+  local geo = {}
+  local function record(f, parent)
+    local g = { parent = parent, pts = {}, s = 1 }
+    geo[f] = g
+    f.SetSize = function(self, w, h) g.w, g.h = w, h end
+    f.SetWidth = function(self, w) g.w = w end
+    f.SetHeight = function(self, h) g.h = h end
+    f.SetScale = function(self, sc) g.s = sc end
+    f.GetScale = function(self) return g.s end
+    f.ClearAllPoints = function(self) g.pts = {}; g.all = nil end
+    f.SetAllPoints = function(self, rel) g.pts = {}; g.all = rel or g.parent end
+    f.SetPoint = function(self, pt, rel, rp, x, y)
+      if rel == nil or type(rel) == "number" then rel, rp, x, y = g.parent, pt, rel, rp
+      elseif type(rp) == "number" then rp, x, y = pt, rp, x end
+      g.all = nil
+      g.pts[pt] = { rel = rel, rp = rp or pt, x = x or 0, y = y or 0 }
+    end
+  end
+  local POS = { TOPLEFT = { 0, 0 }, TOP = { 0.5, 0 }, TOPRIGHT = { 1, 0 }, LEFT = { 0, 0.5 }, CENTER = { 0.5, 0.5 },
+                RIGHT = { 1, 0.5 }, BOTTOMLEFT = { 0, 1 }, BOTTOM = { 0.5, 1 }, BOTTOMRIGHT = { 1, 1 } }
+  local root, rootRect
+  local function scaleOf(f)   -- relative to the view (the takeover); the screen adds the window's k
+    if f == root then return 1 end
+    local g = geo[f]
+    if not g then return nil end
+    local ps = scaleOf(g.parent)
+    return ps and ps * (g.s or 1)
+  end
+  local rectOf
+  local function at(f, pt)
+    local r = rectOf(f)
+    if not r then return nil end
+    local q = POS[pt]
+    return r[1] + (r[3] - r[1]) * q[1], r[2] + (r[4] - r[2]) * q[2]
+  end
+  -- { left, top, right, bottom } in view units, y down
+  rectOf = function(f)
+    if f == root then return rootRect end
+    local g = geo[f]
+    if not g then return nil end
+    local sc = scaleOf(f)
+    if not sc then return nil end
+    if g.all then return rectOf(g.all) end
+    local tl, br = g.pts.TOPLEFT, g.pts.BOTTOMRIGHT
+    if tl and br then
+      local x1, y1 = at(tl.rel, tl.rp)
+      local x2, y2 = at(br.rel, br.rp)
+      if not (x1 and x2) then return nil end
+      return { x1 + tl.x * sc, y1 - tl.y * sc, x2 + br.x * sc, y2 - br.y * sc }
+    end
+    local pt, a = next(g.pts)
+    local w, h = (g.w or 0) * sc, (g.h or 0) * sc
+    if not pt then   -- no points: a scroll child, at its scroll frame's top left
+      local pr = rectOf(g.parent)
+      return pr and { pr[1], pr[2], pr[1] + w, pr[2] + h }
+    end
+    local ax, ay = at(a.rel, a.rp)
+    if not ax then return nil end
+    ax, ay = ax + a.x * sc, ay - a.y * sc
+    local q = POS[pt]
+    local l, t = ax - w * q[1], ay - h * q[2]
+    return { l, t, l + w, t + h }
+  end
+  local function inside(a, b, eps)
+    eps = eps or 0.5
+    return a and b and a[1] >= b[1] - eps and a[2] >= b[2] - eps and a[3] <= b[3] + eps and a[4] <= b[4] + eps
+  end
+  local function under(f, anc)
+    local g = geo[f]
+    while g do
+      if g.parent == anc then return true end
+      g = geo[g.parent]
+    end
+    return false
+  end
+  local function rs(r) return r and string.format("%.0f,%.0f,%.0f,%.0f", r[1], r[2], r[3], r[4]) or "nil" end
+  -- every frame on a page, measured, lies inside the page (the cat's own drawing aside)
+  local function pageFits(page, skip, what)
+    local pr = rectOf(page)
+    local n, bad, lost = 0, {}, 0
+    for f in pairs(geo) do
+      if under(f, page) and not (skip and (f == skip or under(f, skip))) then
+        local r = rectOf(f)
+        if r then
+          n = n + 1
+          if not inside(r, pr) then bad[#bad + 1] = rs(r) end
+        else lost = lost + 1 end
+      end
+    end
+    ck(pr and n >= 15 and lost == 0 and #bad == 0, what .. ": " .. n .. " frames measured (" .. lost .. " not) in " .. rs(pr) .. ", outside: " .. table.concat(bad, " "))
+    return n
+  end
+
   -- count the textures every frame makes (the cell pool must be made once)
   local made, total = {}, 0
   local realCF = CreateFrame
-  CreateFrame = function(...)
-    local f = realCF(...)
+  CreateFrame = function(kind, name, parent, ...)
+    local f = realCF(kind, name, parent, ...)
+    record(f, parent)
     local ct = f.CreateTexture
     f.CreateTexture = function(self, ...) made[self] = (made[self] or 0) + 1; total = total + 1; return ct(self, ...) end
     return f
@@ -111,8 +215,23 @@ def _scene(seed, load_addon):
   -- the fit (design 1.2): playfield and strip 640 x 456, panel 214 x 440 at 656, all in 870 x 456
   ck(U.FIELD.w + 16 + U.PANEL.w == 870 and U.PANEL.x + U.PANEL.w <= 870, "widths fit 870")
   ck(U.FIELD.h + U.STATUS.h == 456 and U.PANEL.h <= 456 and U.STATUS.y == U.FIELD.h, "heights fit 456")
-  ck(U.SURF_H + 10 + 4 * 30 + 18 <= U.HUB_H and U.SIDE_X >= U.SURF_W and U.HUB_W <= 870, "the Hub's Dive tab fits")
-  ck(#U.HUB_TABS * 112 <= 870, "the Hub's tab row fits the top strip")
+  -- the Hub, measured: every frame on the Dive tab inside its 870 x 456 page, the page inside the
+  -- area, the picture and "How a dive works" left of the side panel, the tab row in the top strip
+  root = v
+  rootRect = { 0, 0, 888, 494 }
+  local hp = v.hubPages.dive
+  local hubCat = hp.cat.frame
+  local area = rectOf(v.area)
+  ck(area and near(area[1], 9) and near(area[2], 32) and near(area[3], 879) and near(area[4], 488), "the area: " .. rs(area))
+  local pr = rectOf(hp)
+  ck(pr and near(pr[3] - pr[1], 870) and near(pr[4] - pr[2], 456) and inside(pr, area), "the Dive tab fills the area: " .. rs(pr))
+  pageFits(hp, hubCat, "full Hub")
+  local picR, howR, sideR = rectOf(hp.pic), rectOf(hp.how), rectOf(hp.side)
+  ck(picR[3] <= sideR[1] and howR[3] <= sideR[1] and howR[2] >= picR[4] and howR[4] <= pr[4] + 0.5, "the picture, how and the side panel apart: "
+    .. rs(picR) .. " " .. rs(howR) .. " " .. rs(sideR))
+  ck(inside(rectOf(hp.go), sideR) and inside(rectOf(hp.starts[#hp.starts]), sideR), "Dive and the last lift stop in the side panel")
+  ck(near(scaleOf(hp), 1) and near(scaleOf(v.hubTabBtns.dive), 1), "the full Hub at 1:1")
+  for _, b in pairs(v.hubTabBtns) do ck(inside(rectOf(b), rectOf(v.top)), "a tab button in the top strip: " .. rs(rectOf(b))) end
 
   -- a dive from the Hub's Dive button
   local glimBefore = T:DeepdelveState().glim
@@ -151,6 +270,33 @@ def _scene(seed, load_addon):
   ck(not d.holding, "IsMouseButtonDown stops a missed release")
   U.Lift()
   d.lo.swing = N.SWING
+  -- held digging at the real swing: every new swing winds up from where the pick is (the end of the
+  -- last strike), never from a snap back to rest
+  held = true
+  cursorAt(d.cat.r + 1, d.cat.c)
+  U.Press()
+  local swings, jumps, prevA, prevP = 0, {}, v.pickA, nil
+  for _ = 1, 90 do
+    frame(1 / 30)
+    if v.pickP and prevP and v.pickP < prevP - 0.5 then
+      swings = swings + 1
+      if not near(v.pickFrom, prevA, 1e-6) then jumps[#jumps + 1] = string.format("%.0f->%.0f", prevA, v.pickFrom or -999) end
+    end
+    prevA, prevP = v.pickA, v.pickP
+  end
+  ck(swings >= 2 and #jumps == 0, "the pick winds up from where it is: " .. swings .. " swings, jumps " .. table.concat(jumps, " "))
+  held = false
+  U.Lift()
+  for _ = 1, 20 do frame(0.05) end
+  -- hurt: two red flashes of 0.15 s
+  local flashes, lit, litT = 0, false, 0
+  local realHA = v.hurtGlow.SetAlpha
+  v.hurtGlow.SetAlpha = function(self, a) local on = a > 0.5; if on and not lit then flashes = flashes + 1 end; lit = on; return realHA(self, a) end
+  U.ON.hurt(v, d, { kind = "hurt" })
+  for _ = 1, 40 do frame(1 / 60); if lit then litT = litT + 1 / 60 end end
+  v.hurtGlow.SetAlpha = realHA
+  ck(flashes == 2 and litT > 0.25 and litT < 0.35, "two red flashes: " .. flashes .. ", lit " .. litT .. " s")
+  ck(U.HurtFlash(0.05) and not U.HurtFlash(0.2) and U.HurtFlash(0.35) and not U.HurtFlash(0.5), "the flash windows")
   for _ = 1, 20 do frame(0.05) end
 
   -- the camera follows the cat: scrolling 200 rows makes nothing new
@@ -216,6 +362,38 @@ def _scene(seed, load_addon):
   local p = v.panel
   ck(p.depth.cache == "201 yd" and p.biome.cache == DD.BiomeAt(201).name, "depth and biome: " .. tostring(p.depth.cache))
   ck(p.pouchN.cache == string.format("%d / %d", #d.pouch, d.lo.pouch), "the pouch count")
+  -- the 10 Hz refresh: the bars keep their colour without a SetColorTexture, the haul estimate and
+  -- the pouch grid are worked out again only when the pouch changes, and no table is made
+  local colourCalls = 0
+  for _, b in ipairs({ p.oil, p.pouchBar, v.hudBar.oil }) do
+    local fill = b.fill
+    local real = fill.SetColorTexture
+    fill.SetColorTexture = function(self, ...) colourCalls = colourCalls + 1; return real(self, ...) end
+  end
+  local estCalls, kindBuilds, info = U.EST.calls, U.KINDS.builds, v.info
+  for _ = 1, 10 do U.RefreshPanel() end
+  ck(colourCalls == 0, "no colour calls while nothing changes: " .. colourCalls)
+  ck(U.EST.calls == estCalls and U.KINDS.builds == kindBuilds and v.info == info, "the estimate and pouch grid are kept: "
+    .. tostring(U.EST.calls - estCalls) .. " estimates, " .. tostring(U.KINDS.builds - kindBuilds) .. " pouch grids")
+  local estBefore = v.info.glim
+  d.pouch[#d.pouch + 1] = DD.B.o_iron
+  U.RefreshPanel()
+  ck(U.EST.calls == estCalls + 1 and U.KINDS.builds == kindBuilds + 1 and v.info.glim > estBefore, "a new ore: worked out once: " .. v.info.glim)
+  ck(v.info.glim == d:Result().glim, "the estimate is the dive's own count")
+  d.pouch[#d.pouch] = DD.B.o_copper
+  U.RefreshPanel()
+  ck(U.EST.calls == estCalls + 2 and v.info.glim == d:Result().glim, "a swap (same count, other ore) counts again")
+  d.pouch[#d.pouch] = nil
+  U.RefreshPanel()
+  -- no event list is made on a frame without events
+  local pops, emptyPops = 0, 0
+  local realPop = d.PopEvents
+  d.PopEvents = function(self) pops = pops + 1; if #self.events == 0 then emptyPops = emptyPops + 1 end; return realPop(self) end
+  for _ = 1, 10 do frame(1 / 60) end
+  d.events[#d.events + 1] = { kind = "worm", r = d.cat.r, c = d.cat.c }
+  frame(1 / 60)
+  d.PopEvents = nil
+  ck(emptyPops == 0 and pops >= 1, "PopEvents only when there are events: " .. pops .. " calls, " .. emptyPops .. " empty")
 
   -- Back to Professions asks first; Pause and leave pauses, opening again resumes
   ck(not v:Close() and v:IsOpen() and v.confirm:IsShown() and v.blocked and d.paused, "Back asks while a dive runs")
@@ -250,6 +428,24 @@ def _scene(seed, load_addon):
   ck(rep.count == rep.goal and rep.total.cache == T.Commas(T.ddReport.glim), "the Glimmer counted up: " .. tostring(rep.total.cache))
   ck(st.stats.dives == divesBefore + 1 and st.glim == glimBefore + T.ddReport.glim, "banked once")
   ck(rep.depth.cache:find(tostring(d.deep), 1, true), "the depth on the report")
+  ck(near(scaleOf(rep.card), 1) and inside(rectOf(rep.card), rectOf(v.diveRoot)), "the report card at 1:1 in the full window: " .. rs(rectOf(rep.card)))
+  -- a clean dive with upgrades: both lines show, and they multiply to the total's factor
+  local fake = {}
+  for kk, x in pairs(T.ddReport.result) do fake[kk] = x end
+  fake.clean, fake.mult = true, 1.25 * N.CLEAN_MULT
+  U.ShowReport({ result = fake, glim = 10, total = 10, bestRate = 0 })
+  local lines = {}
+  for _, r in ipairs(rep.rows) do if r.l.cache and r.l.cache ~= "" then lines[#lines + 1] = r.l.cache .. "=" .. r.r.cache end end
+  local all = table.concat(lines, "; ")
+  ck(all:find("Upgrades=x1.25", 1, true) and all:find("Clean dive=+10%", 1, true), "upgrades and clean dive both shown: " .. all)
+  fake.clean, fake.mult = false, 1
+  U.ShowReport({ result = fake, glim = 10, total = 10, bestRate = 0 })
+  lines = {}
+  for _, r in ipairs(rep.rows) do if r.l.cache and r.l.cache ~= "" then lines[#lines + 1] = r.l.cache end end
+  all = table.concat(lines, "; ")
+  ck(not all:find("Upgrades", 1, true) and not all:find("Clean", 1, true), "no upgrades, not clean: neither line: " .. all)
+  U.ShowReport(T.ddReport)
+  for _ = 1, 40 do frame(0.05) end
   -- reopening keeps the report up; Dive again starts a new mine; the Hub shows the last dive
   v:Close(); U.Open()
   ck(v.mode == "dive" and rep:IsShown(), "the report stays until you leave it")
@@ -269,6 +465,20 @@ def _scene(seed, load_addon):
   ck(hp.glim.cache == T.Commas(st.glim) .. " Glimmer", "the Hub's Glimmer: " .. tostring(hp.glim.cache))
   ck(hp.last.cache and hp.last.cache:find("Last dive", 1, true), "the last dive on the Hub")
   ck(hp.go:GetText() == "Dive", "Dive, no paused dive")
+  -- the Hub's cat changes with any worn piece (not only class, fur or skin)
+  local applied = 0
+  local realApply = hp.cat.ApplyAppearance
+  hp.cat.ApplyAppearance = function(self, l) applied = applied + 1; return realApply(self, l) end
+  local realGA = T.GetAppearance
+  T.GetAppearance = function(self, ...) local out = realGA(self, ...); out.ddTestGlasses = { id = "dd_test_glasses" }; return out end
+  U.RefreshHub()
+  ck(applied == 1, "a new cosmetic refreshes the Hub's cat: " .. applied)
+  U.RefreshHub()
+  ck(applied == 1, "the same look is not applied again: " .. applied)
+  T.GetAppearance = realGA
+  U.RefreshHub()
+  ck(applied == 2, "taking it off refreshes it too: " .. applied)
+  hp.cat.ApplyAppearance = realApply
   -- lift stops: bought ones are listed and start the dive there
   local shown = 0
   for _, b in ipairs(hp.starts) do if b:IsShown() then shown = shown + 1 end end
@@ -294,9 +504,34 @@ def _scene(seed, load_addon):
   win:SetCompact(true)
   local C = T.WIN_COMPACT
   local k = C.CW / 888
+  local fs = U.COMPACT_SCALE
   ck(v.compact and v.hudBar:IsShown() and not v.panel:IsShown(), "compact: the HUD rows")
   ck((60 + U.COMPACT_VIEW_H) * k <= 494 * C.S + 1, "compact fits the page area: " .. (60 + U.COMPACT_VIEW_H) * k)
   ck(near(U.COMPACT_SCALE * 640, 870) and 40 * U.COMPACT_SCALE * k >= 26, "cells about 27 px in compact: " .. 40 * U.COMPACT_SCALE * k)
+  -- the compact Hub, measured: at the playfield's scale (10 px fonts at about 7 px, not 5), one column
+  -- that fills the view under the tab row, Dive in sight without scrolling, the rest a wheel away
+  ck(v.mode == "hub" and v.hubCompact, "the Hub in compact")
+  rootRect = { 0, 0, 888, U.COMPACT_VIEW_H }
+  local px = scaleOf(hp) * k
+  ck(near(scaleOf(hp), fs) and near(scaleOf(v.hubTabBtns.dive), fs) and px >= 0.66, "the compact Hub at the playfield's scale: " .. px)
+  local sfR = rectOf(v.hubScroll)
+  ck(inside(sfR, { 9, 32, 879, U.COMPACT_VIEW_H - 8 }) and sfR[4] >= U.COMPACT_VIEW_H - 9, "the Hub's column fills the view: " .. rs(sfR))
+  ck(rectOf(v.hubTabBtns.dive)[4] <= sfR[2] + 0.5, "the scaled tab row stays above the Hub: " .. rs(rectOf(v.hubTabBtns.dive)))
+  pageFits(hp, hubCat, "compact Hub")
+  ck(inside(rectOf(hp), { sfR[1], sfR[2], sfR[3], math.huge }), "the column is as wide as the view: " .. rs(rectOf(hp)))
+  sideR, picR, howR = rectOf(hp.side), rectOf(hp.pic), rectOf(hp.how)
+  ck(sideR[4] <= picR[2] and picR[4] <= howR[2], "side panel, picture, how: one column: " .. rs(sideR) .. " " .. rs(picR) .. " " .. rs(howR))
+  ck(v.hubY == 0 and rectOf(hp.go)[4] <= sfR[4], "Dive shows without scrolling: " .. rs(rectOf(hp.go)))
+  local lastStart
+  for _, b in ipairs(hp.starts) do if b:IsShown() then lastStart = rectOf(b) end end
+  ck(inside(lastStart, sideR) and lastStart[1] >= rectOf(hp.go)[3], "the start list on the side panel's right half: " .. rs(lastStart))
+  ck(v.hubRange > 0 and v.hubThumb:IsShown(), "the column scrolls: " .. tostring(v.hubRange))
+  v.hubScroll.scripts.OnMouseWheel(v.hubScroll, -1)
+  ck(v.hubY == U.HUB_WHEEL, "a wheel notch down: " .. v.hubY)
+  U.ScrollHub(100000)
+  ck(v.hubY == v.hubRange and howR[4] - v.hubY * fs <= sfR[4] + 0.5, "scrolled to the end, how a dive works shows: " .. (howR[4] - v.hubY * fs))
+  v.hubScroll.scripts.OnMouseWheel(v.hubScroll, 100)
+  ck(v.hubY == 0, "and back to the top")
   v.hubStart = 1
   U.HubDive()
   for _ = 1, 30 do frame(0.05) end
@@ -312,6 +547,28 @@ def _scene(seed, load_addon):
   held = true
   ck(U.Press() and cd.dig and cd.dig.r == cd.cat.r + 1 and cd.dig.c == cd.cat.c, "a compact press digs the right cell")
   U.Lift()
+  held = false
+  -- the compact dive root fills the view; the HUD and playfield at their scale
+  local rootR = rectOf(v.diveRoot)
+  ck(near(rootR[4] - rootR[2], U.COMPACT_ROOT_H) and inside(rootR, { 9, 32, 879, U.COMPACT_VIEW_H - 8 }), "the compact dive root: " .. rs(rootR))
+  ck(near(scaleOf(v.hudBar), fs) and near(scaleOf(v.field), fs), "the HUD and playfield at the compact scale")
+  -- the "Head up?" box at the playfield's scale, its dim over the whole dive root
+  ck(not v:Close() and v.confirm:IsShown(), "compact: Back asks")
+  v.confirm.scripts.OnUpdate(v.confirm, 0.5)
+  ck(near(scaleOf(v.confirm.box), fs) and scaleOf(v.confirm.box) * k >= 0.66, "the box at the playfield's scale: " .. scaleOf(v.confirm.box) * k)
+  local cR = rectOf(v.confirm)
+  ck(near(cR[2], rootR[2]) and near(cR[4], rootR[4]) and inside(rectOf(v.confirm.box), rootR), "the dim covers the dive root, the box inside: "
+    .. rs(cR) .. " " .. rs(rectOf(v.confirm.box)))
+  U.ConfirmChoice("stay")
+  v.confirm.scripts.OnUpdate(v.confirm, 0.5)
+  ck(not v.confirm:IsShown() and not cd.paused, "Keep digging")
+  -- the Dive Report at the playfield's scale, inside the dive root
+  ck(U.HeadUp(), "compact Head Up")
+  for _ = 1, 80 do frame(0.05) end
+  ck(rep:IsShown(), "the compact report")
+  local cardR = rectOf(rep.card)
+  ck(near(scaleOf(rep.card), fs) and scaleOf(rep.card) * k >= 0.66, "the report card at the playfield's scale: " .. scaleOf(rep.card) * k)
+  ck(inside(cardR, rootR) and near(rectOf(rep)[4], rootR[4]), "the report card inside, its dim over the dive root: " .. rs(cardR))
   win:SetCompact(false)
   ck(not v.compact and v.panel:IsShown() and not v.hudBar:IsShown(), "back to full")
   -- narrow window: the takeover is still full width

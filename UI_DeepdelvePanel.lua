@@ -16,6 +16,10 @@ TCF.UI.DD = UD
 local PX, PW, PH = 656, 214, 440            -- the side panel in the dive root
 local CX, CW = 42, 160                      -- its content column (right of the depth gauge)
 local GOLD, WHITE, GREY = { 1, 0.85, 0.3 }, { 1, 1, 1 }, { 0.75, 0.75, 0.75 }
+-- the bars' colours: shared tables, so a bar's colour cache (by reference) skips repeat SetColorTexture calls
+local OIL_C, OIL_LOW_C, OIL_FLASH_C = { 1, 0.72, 0.25 }, { 1, 0.6, 0.2 }, { 1, 0.35, 0.2 }
+local POUCH_C, POUCH_FULL_C = { 0.85, 0.6, 0.3 }, { 1, 0.4, 0.3 }
+UD.BAR_C = { oil = OIL_C, oilLow = OIL_LOW_C, oilFlash = OIL_FLASH_C, pouch = POUCH_C, pouchFull = POUCH_FULL_C }
 UD.POUCH_SLOTS = 8                          -- ore kinds shown in the pouch grid
 
 local function fmt(n) return TCF.Commas(floor((n or 0) + 0.5)) end
@@ -32,7 +36,7 @@ local function bar(parent, w, h, col)
   fill:SetColorTexture(col[1], col[2], col[3], 1)
   local shine = b:CreateTexture(nil, "OVERLAY"); shine:SetPoint("TOPLEFT", fill, "TOPLEFT"); shine:SetPoint("RIGHT", fill, "RIGHT")
   shine:SetHeight(max(1, floor(h / 3))); shine:SetColorTexture(1, 1, 1, 0.18)
-  b.fill, b.w, b.col = fill, w, col
+  b.fill, b.w, b.col, b.cur = fill, w, col, col
   function b:Set(f)
     f = max(0, min(1, f or 0))
     if f == self.f then return end
@@ -74,10 +78,27 @@ local function oreId(key)
   end
   return ORE_ID[key]
 end
--- the pouch by ore kind: list of { key, id, n }, the most valuable first
+-- what the pouch holds, as two numbers that change whenever its contents do (a swap keeps the count
+-- but changes the ids); no tables made
+local function pouchSig(d)
+  local p = d.pouch
+  local n, ids = #p, 0
+  for i = 1, n do ids = ids + (tonumber(p[i]) or 0) * (1 + i % 7) end
+  return n, ids
+end
+UD.PouchSig = pouchSig
+-- the pouch by ore kind: list of { key, id, n }, the most valuable first (worked out again only when
+-- the pouch changed)
+local KINDS = { list = {} }
 function UD.PouchKinds(d)
+  local n, ids = pouchSig(d)
+  local K = KINDS
+  if K.d == d and K.n == n and K.ids == ids then return K.list end
+  K.d, K.n, K.ids = d, n, ids
+  K.builds = (K.builds or 0) + 1
   local BLOCKS = TCF.DD.BLOCKS
   local by, list = {}, {}
+  K.list = list
   for _, id in ipairs(d.pouch) do
     local def = BLOCKS[id]
     local key = def and (def.ore or def.key)
@@ -90,6 +111,7 @@ function UD.PouchKinds(d)
   table.sort(list, function(a, b) if a.glim ~= b.glim then return a.glim > b.glim end return a.key < b.key end)
   return list
 end
+UD.KINDS = KINDS
 function UD.GemCount(d)
   local n = 0
   for _, k in pairs(d.box.gems) do n = n + k end
@@ -136,7 +158,7 @@ function UD.BuildPanel(v)
   -- the lantern
   local lamp = UD.HudTex(p, "lantern", 22); lamp:SetPoint("TOPLEFT", CX - 2, -80)
   p.lamp = lamp
-  local oil = bar(p, CW - 58, 10, { 1, 0.72, 0.25 }); oil:SetPoint("TOPLEFT", CX + 24, -86)
+  local oil = bar(p, CW - 58, 10, OIL_C); oil:SetPoint("TOPLEFT", CX + 24, -86)
   p.oil = oil
   local oilT = U.Text(p, "GameFontHighlightSmall", "", "RIGHT"); oilT:SetPoint("TOPRIGHT", p, "TOPLEFT", CX + CW, -84)
   p.oilT = oilT
@@ -153,7 +175,7 @@ function UD.BuildPanel(v)
   local pouchL = U.Text(p, "GameFontNormalSmall", "Ore pouch", "LEFT"); pouchL:SetPoint("LEFT", pouchI, "RIGHT", 3, 0)
   local pouchN = U.Text(p, "GameFontHighlightSmall", "", "RIGHT"); pouchN:SetPoint("TOPRIGHT", p, "TOPLEFT", CX + CW, -142)
   p.pouchN = pouchN
-  local pouchBar = bar(p, CW, 6, { 0.85, 0.6, 0.3 }); pouchBar:SetPoint("TOPLEFT", CX, -160)
+  local pouchBar = bar(p, CW, 6, POUCH_C); pouchBar:SetPoint("TOPLEFT", CX, -160)
   p.pouchBar = pouchBar
   p.slots = {}
   for i = 1, UD.POUCH_SLOTS do
@@ -247,31 +269,50 @@ function UD.RefreshPanel()
   if not d then return end
   local DD = TCF.DD
   local t = v.t or 0
-  local bounce = v.bounce or {}
+  v.bounce = v.bounce or {}
+  local bounce = v.bounce
   for k, left in pairs(bounce) do
     left = left - 0.1
     bounce[k] = left > 0 and left or nil
   end
-  local info = UD.DiveInfo(d)
-  v.info = info
+  v.info = v.info or {}
+  local info = UD.DiveInfo(d, v.info)
   if v.panel and v.panel:IsShown() then UD.RefreshSide(v, d, info, t, bounce) end
   if v.hudBar and v.hudBar:IsShown() then UD.RefreshHUD(v, d, info, t, bounce) end
 end
 
--- the numbers both the panel and the HUD show
-function UD.DiveInfo(d)
+-- the Glimmer the dive would bank now: dive:Result() is worked out again only when something it
+-- counts changed (the pouch, depth, worms, the cart, the Lockbox, the upgrades), not 10 times a second
+local EST = {}
+UD.EST = EST
+function UD.Estimate(d)
+  if d.done then return d.result and d.result.glim or 0 end
+  local n, ids = pouchSig(d)
+  local E = EST
+  local box = d.box
+  if E.d ~= d or E.n ~= n or E.ids ~= ids or E.deep ~= d.deep or E.drops ~= d.drops or E.sent ~= #d.sent
+    or E.box ~= box.glim or E.ev ~= box.events or E.clean ~= d.clean or E.ch ~= d.chamber or E.mult ~= d.lo.mult then
+    E.d, E.n, E.ids, E.deep, E.drops, E.sent = d, n, ids, d.deep, d.drops, #d.sent
+    E.box, E.ev, E.clean, E.ch, E.mult = box.glim, box.events, d.clean, d.chamber, d.lo.mult
+    local res = d:Result()
+    E.glim = res and res.glim or 0
+    E.calls = (E.calls or 0) + 1
+  end
+  return E.glim
+end
+
+-- the numbers both the panel and the HUD show (into: a table to fill again, so none is made)
+function UD.DiveInfo(d, into)
   local DD = TCF.DD
-  local b = DD.BiomeAt(d.cat.r)
-  local est = d.done and d.result or d:Result()
-  return {
-    biome = b, row = d.cat.r, deep = d.deep, rec = d.lo.rec,
-    oil = max(0, d.oil), oilMax = d.oilMax, low = d.oil < DD.N.LOW_OIL,
-    paws = d.paws, pawsMax = d.pawsMax,
-    pouch = #d.pouch, cap = d.lo.pouch, gems = UD.GemCount(d), boxGlim = d.box.glim,
-    ladders = d.ladders, trips = d.trips, cart = d.lo.cart,
-    glim = est and est.glim or 0, clean = d.oil >= DD.N.CLEAN_OIL,
-    hits = UD.BiomeHits(d),
-  }
+  local info = into or {}
+  info.biome, info.row, info.deep, info.rec = DD.BiomeAt(d.cat.r), d.cat.r, d.deep, d.lo.rec
+  info.oil, info.oilMax, info.low = max(0, d.oil), d.oilMax, d.oil < DD.N.LOW_OIL
+  info.paws, info.pawsMax = d.paws, d.pawsMax
+  info.pouch, info.cap, info.gems, info.boxGlim = #d.pouch, d.lo.pouch, UD.GemCount(d), d.box.glim
+  info.ladders, info.trips, info.cart = d.ladders, d.trips, d.lo.cart
+  info.glim, info.clean = UD.Estimate(d), d.oil >= DD.N.CLEAN_OIL
+  info.hits = UD.BiomeHits(d)
+  return info
 end
 
 function UD.RefreshSide(v, d, info, t, bounce)
@@ -298,7 +339,7 @@ function UD.RefreshSide(v, d, info, t, bounce)
   -- lantern: the bar flashes in the last 15 s
   p.oil:Set(info.oil / max(1, info.oilMax))
   local flash = info.low and (sin(t * 10) > 0)
-  p.oil:Color(info.low and (flash and { 1, 0.35, 0.2 } or { 1, 0.6, 0.2 }) or { 1, 0.72, 0.25 })
+  p.oil:Color(info.low and (flash and OIL_FLASH_C or OIL_LOW_C) or OIL_C)
   p.lamp:SetAlpha(info.low and (flash and 1 or 0.45) or 1)
   setText(p.oilT, string.format("%d s", math.ceil(info.oil)))
   -- paws
@@ -313,7 +354,7 @@ function UD.RefreshSide(v, d, info, t, bounce)
   -- the pouch
   setText(p.pouchN, string.format("%d / %d", info.pouch, info.cap))
   p.pouchBar:Set(info.pouch / max(1, info.cap))
-  p.pouchBar:Color(info.pouch >= info.cap and { 1, 0.4, 0.3 } or { 0.85, 0.6, 0.3 })
+  p.pouchBar:Color(info.pouch >= info.cap and POUCH_FULL_C or POUCH_C)
   local list = UD.PouchKinds(d)
   for i, s in ipairs(p.slots) do
     local e = list[i]
@@ -464,7 +505,7 @@ function UD.BuildHUD(v)
   if h.depth.SetWordWrap then h.depth:SetWordWrap(false) end
   local lamp = UD.HudTex(h, "lantern", 18); lamp:SetPoint("TOPLEFT", 262, -2)
   h.lamp = lamp
-  h.oil = bar(h, 150, 8, { 1, 0.72, 0.25 }); h.oil:SetPoint("TOPLEFT", 284, -7)
+  h.oil = bar(h, 150, 8, OIL_C); h.oil:SetPoint("TOPLEFT", 284, -7)
   h.oilT = U.Text(h, "GameFontHighlightSmall", "", "LEFT"); h.oilT:SetPoint("TOPLEFT", 440, -5)
   h.paws = {}
   for i = 1, 6 do
@@ -503,7 +544,7 @@ function UD.RefreshHUD(v, d, info, t, bounce)
   setText(h.depth, string.format("%d yd  %s", info.row, info.biome.name))
   h.oil:Set(info.oil / max(1, info.oilMax))
   local flash = info.low and (sin(t * 10) > 0)
-  h.oil:Color(info.low and (flash and { 1, 0.35, 0.2 } or { 1, 0.6, 0.2 }) or { 1, 0.72, 0.25 })
+  h.oil:Color(info.low and (flash and OIL_FLASH_C or OIL_LOW_C) or OIL_C)
   h.lamp:SetAlpha(info.low and (flash and 1 or 0.45) or 1)
   setText(h.oilT, string.format("%d s", math.ceil(info.oil)))
   for i, tex in ipairs(h.paws) do
@@ -642,8 +683,11 @@ function UD.ShowReport(rep)
   rows[#rows + 1] = { res.ko and "Pouch and depth (half after the knockout)" or "Pouch and depth", fmt(pouch) }
   if (res.safePart or 0) > 0 then rows[#rows + 1] = { "Sent up and Lockbox", fmt(res.safePart) } end
   if (res.record or 0) > 0 then rows[#rows + 1] = { "Past your deepest dive", fmt(res.record) } end
-  if res.clean then rows[#rows + 1] = { "Clean dive", "+10%" } end
-  if (res.mult or 1) > 1.0001 and not res.clean then rows[#rows + 1] = { "Upgrades", string.format("x%.2f", res.mult) } end
+  -- the upgrades' own factor: on a clean dive res.mult holds the clean bonus too
+  local CLEAN = DD.N.CLEAN_MULT or 1.1
+  local up = (res.mult or 1) / (res.clean and CLEAN or 1)
+  if up > 1.0001 then rows[#rows + 1] = { "Upgrades", string.format("x%.2f", up) } end
+  if res.clean then rows[#rows + 1] = { "Clean dive", string.format("+%d%%", floor((CLEAN - 1) * 100 + 0.5)) } end
   for i, r in ipairs(f.rows) do
     local e = rows[i]
     setText(r.l, e and e[1] or ""); setText(r.r, e and e[2] or "")
@@ -672,7 +716,8 @@ function UD.RenderReport(e)
   f.t = (f.t or 0) + e
   local t = f.t
   f:SetAlpha(min(1, t / 0.2))
-  if f.card.SetScale then f.card:SetScale(max(0.05, t < 0.25 and (0.85 + 0.15 * TCF.UI.PG.Ease.back(t / 0.25)) or 1)) end
+  -- (at the playfield's scale: v.fs is 1 in the full window)
+  if f.card.SetScale then f.card:SetScale(max(0.05, (v.fs or 1) * (t < 0.25 and (0.85 + 0.15 * TCF.UI.PG.Ease.back(t / 0.25)) or 1))) end
   f.glow:SetAlpha(0.22 + 0.08 * sin(t * 3))
   -- the total counts up over a second
   if f.count < f.goal then
@@ -720,8 +765,11 @@ end
 ---------------------------------------------------------------- Back to Professions during a dive
 function UD.BuildConfirm(v)
   local U = TCF.UI
-  local O = TCF.UI.PG.Overlay(v.area, { w = 380, h = 176, title = "Head up and bank?", level = 90,
+  -- over the dive root (it only asks during a dive), so in the compact window its dim covers the whole
+  -- taller playfield; UD.Layout sets O.boxScale to the playfield's scale
+  local O = TCF.UI.PG.Overlay(v.diveRoot, { w = 380, h = 176, title = "Head up and bank?", level = 90,
     onClose = function() UD.ConfirmClosed() end })
+  O.boxScale = v.fs or 1
   v.confirm = O
   local c = O.content
   local txt = U.Text(c, "GameFontHighlight", "", "CENTER"); txt:SetPoint("TOP", 0, -2); txt:SetWidth(350)

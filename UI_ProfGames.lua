@@ -32,7 +32,7 @@
 --     UPG.Floats(parent, { max = 8, level = 45 }) -> F   F:Add(text, x, y, color, big)
 --     UPG.Banner(parent, w, h) -> B   B:Play(text, sub, color)  (pops in, holds, fades)
 --     UPG.Shaker() -> S   S:Kick(amount, secs), S:Update(e) -> dx, dy
---     UPG.Overlay(parent, { w, h, title, dim = 0.55, onClose }) -> O   O:Open() O:Close()
+--     UPG.Overlay(parent, { w, h, title, dim = 0.55, onClose }) -> O   O:Open() O:Close()   O.boxScale (default 1)
 --       O.content (w x h frame for a game inside a game, like the geode)
 --     UPG.ChargePips(parent, source) -> widget   source: a game key or fn() -> n, max, nextIn
 --     UPG.GradeStamp(parent, size) -> stamp      stamp:Play(gradeRow, particles)
@@ -325,7 +325,8 @@ function UPG.Overlay(parent, opts)
     local p = min(1, anim.t / (anim.dir > 0 and 0.18 or 0.14))
     local a = anim.dir > 0 and p or 1 - p
     self:SetAlpha(a)
-    if box.SetScale then box:SetScale(max(0.05, anim.dir > 0 and (0.85 + 0.15 * UPG.Ease.back(p)) or (1 - 0.08 * p))) end
+    -- (boxScale: a game that scales its playfield shows the box at that scale too)
+    if box.SetScale then box:SetScale(max(0.05, (self.boxScale or 1) * (anim.dir > 0 and (0.85 + 0.15 * UPG.Ease.back(p)) or (1 - 0.08 * p)))) end
     if p >= 1 then
       if anim.dir < 0 then self:Hide(); if opts.onClose then opts.onClose(self) end end
       anim = nil
