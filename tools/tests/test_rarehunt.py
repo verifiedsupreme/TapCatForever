@@ -256,6 +256,46 @@ def _field(seed, load_addon):
   s.state, s.watch = "look", "top"
   s.cat.y = H.LANE_TOP + 5; ck(s:Watched(), "the top head sees the top half")
   s.cat.y = H.LANE_BOT - 5; ck(not s:Watched(), "but not the bottom half")
+  -- ... and only while they look (the screen tints the half then): the first quiet seconds are safe
+  for _, half in ipairs({ "top", "bottom" }) do
+    local s2 = H.NewStalk(H.BEAST_BY_KEY.magmadar, { seed = 2 })
+    s2.watch, s2.bushes = half, {}
+    ck(s2.state == "idle" and s2.timer > 2, "two heads start idle")
+    s2.cat.y = half == "top" and H.LANE_TOP + 10 or H.LANE_BOT - 10
+    s2.target.y = s2.cat.y
+    ck(not s2:Watched(), "nobody watches during the idle " .. half)
+    for _ = 1, 60 do s2:Lead(s2.cat.x + 8, s2.cat.y, 1 / 30); s2:Step(1 / 30) end
+    ck(s2.state == "idle" and s2.alert == 0, "a slow creep in the first seconds is unseen " .. half .. ": " .. s2.alert)
+  end
+  -- the paw mark: a press on it (or just past its edge) leads the cat, it is never a failed pounce
+  local pm = H.NewStalk(H.BEASTS[1], { seed = 3 })
+  local mk = pm.mark
+  for _, dx in ipairs({ 0, mk.r - 2, mk.r + 6 }) do
+    ck(pm:Pounce(mk.x + dx, mk.y) == nil and pm.alert == 0, "a press on the mark is no pounce " .. dx)
+  end
+  ck(pm:Pounce(pm.beast.x, pm.beast.y - 30) == "far" and pm.alert > 0, "a press on the beast from afar is")
+  pm.alert = 0; pm.cat.x, pm.cat.y = mk.x, mk.y
+  ck(pm:Pounce(pm.beast.x, pm.beast.y - 30) == "pounce", "from the mark it is a pounce")
+  -- prints of one step never overlap, also with five or six of them (Huhuran, Elder trails)
+  for _, b in ipairs(H.BEASTS) do
+    for _, elder in ipairs({ false, true }) do
+      for sd = 1, 12 do
+        local t = H.NewTrail(b, { seed = sd * 7, elder = elder })
+        for _ = 1, t.steps do
+          for i = 1, #t.prints do
+            local p = t.prints[i]
+            ck(p.y >= H.LANE_TOP and p.y <= H.LANE_BOT and p.x > 0 and p.x < H.FW, "a print inside the lane " .. b.key)
+            for j = i + 1, #t.prints do
+              local q = t.prints[j]
+              local d = math.sqrt((p.x - q.x) ^ 2 + (p.y - q.y) ^ 2)
+              ck(d >= H.PRINT_GAP - 0.5, string.format("prints apart %s n=%d: %.1f", b.key, #t.prints, d))
+            end
+          end
+          t:Click(t.right)
+        end
+      end
+    end
+  end
   -- the devilsaur: walking at you while you're in the open raises Alert, in a bush much less
   local w = H.NewStalk(H.BEAST_BY_KEY.kingmosh, { seed = 2 })
   w.state, w.timer = "walk", 5
@@ -327,6 +367,15 @@ def _rules(seed, load_addon):
   -- Lead Sense and Lodge Mastery 10 store more
   st = T:HuntState()
   st.up.sense = 1; ck(H.LeadMax(st) == 4, "Lead Sense"); st.mastery = 10; ck(H.LeadMax(st) == 5, "Mastery 10"); st.mastery = 0; st.up.sense = nil
+  -- leads stored above the max (Lead Sense reset by a Season close) stay until spent, none come meanwhile
+  st.leads, st.leadT = 4, _now
+  _now = _now + 3 * 3600
+  local nl, ml = T:HuntLeads()
+  ck(nl == 4 and ml == 3, "a 4th lead outlives Lead Sense: " .. nl)
+  T:HuntAddLead(1)
+  ck(st.leads == 4, "a rare find adds none over the max, and takes none away")
+  st.leads = 99; H.def.repair(st); ck(st.leads == H.LEAD_MAX + 2, "junk leads trimmed")
+  st.leads, st.leadT = 3, _now
   -- a rare find skinned by hand brings a lead
   st.leads, st.leadT = 0, _now
   for _, fn in ipairs(T.RARE_FIND_HOOKS) do fn(T, { fam = "skinning" }) end
@@ -470,6 +519,15 @@ def _idle(seed, load_addon):
   _now = _now + 61
   local after = TRAIL()
   ck(after.streak == 1, "a minute without a trail ends the streak")
+  -- the minute counts from the end of the last trail: a slow trail still leaves the whole minute
+  for _ = 1, 3 do TRAIL() end
+  local slow = T:HuntTrailStart()
+  _now = _now + 50
+  TRACK(slow)
+  local sres = T:HuntTrailFinish(slow)
+  ck(sres and not sres.lost and st.streakN >= 3, "a slow trail keeps the streak")
+  _now = _now + 50
+  ck(TRAIL().streak > 1, "50 s after the end is still within the minute")
   -- the scouts: a fifth of the best Cold Trail pace at most, the cache's hours, Spoor only
   st.firstHunt = true
   st.up.scouts = 100
@@ -556,13 +614,26 @@ def _season(seed, load_addon):
   local c2 = T.db.coins
   local d = T:HuntState()
   d.stars = 80
+  local said = {}
+  local realPrint = T.Print
+  T.Print = function(self, m, ...) said[#said + 1] = tostring(m); return realPrint(self, m, ...) end
   H.CheckMastery(T, d)
   ck(d.mastery == 5 and T.db.coins == c2, "no TapCoins twice on one account")
+  local line = said[#said] or ""
+  ck(line:find("Lodge Mastery 5") and not line:find("TapCoins"), "the chat line promises no TapCoins it didn't pay: " .. line)
+  T.Print = realPrint
+  ck(T:HuntAccount().mastery == 5, "the account's best Lodge Mastery")
+  ck(#H.Friezes(T) == 0, "no frieze before Mastery 10")
   -- Mastery 15 the tabard, 20 the title, then Elder Stars
   T.GuildRank = function() return 7 end
   d.stars = 1200
   H.CheckMastery(T, d)
   ck(d.mastery == 20 and T:Owned()[H.TABARD.id], "Mastery 20 and the tabard")
+  local fz = H.Friezes(T)
+  ck(#fz == 2 and fz[1].key == "m10" and fz[2].key == "m20", "the Lodge and Huntmaster's friezes on the Monument")
+  ck(T.MONUMENT_FRIEZES and #T.MONUMENT_FRIEZES >= 1, "the frieze is registered with the Monument")
+  for _, b in ipairs(H.BEASTS) do T:HuntAccount().trophies[b.key] = true end
+  ck(#H.Friezes(T) == 3, "the Trophy Frieze for the Huntmaster")
   ck(T.db.titles and T.db.titles["Master of the Hunt"] ~= nil, "Master of the Hunt")
   d.season = 1e5 * 2 ^ 2.5
   local g3 = T:HuntCloseSeason()
@@ -582,6 +653,12 @@ def _season(seed, load_addon):
   ck(T:HuntBuyPatron("tent") and T:HuntPatron("tent") and T:RenownPoints() == rp - 500, "a tent for 500 Renown points")
   ck(not T:HuntBuyPatron("tent"), "once")
   ck(not T:HuntBuyPatron("pavilion"), "not enough points")
+  -- the Lodge banner also stands behind the cat: a back effect, given once
+  T:AddRenownPoints(5000)
+  ck(not T:Owned()[H.BANNER_FX.id], "no banner effect yet")
+  ck(T:HuntBuyPatron("banner") and T:Owned()[H.BANNER_FX.id] == 1, "the banner effect")
+  local fx = T.ITEMS[H.BANNER_FX.id]
+  ck(fx and fx.slot == "effect" and fx.fxLayer == "back" and fx.source == "rarehunt" and T.ITEM_SOURCE_LINES.rarehunt(T, fx)[1]:find("Patronage"), "a back effect with its source")
 ''', "season")
 
 
@@ -600,12 +677,16 @@ def _saves(seed, load_addon):
   ck(st.up.nose == 7 and st.up.bogus == nil and st.up.streak == 1, "upgrades repaired")
   ck(st.journal.nobody == nil and st.journal.humar.best == 0 and st.patron.castle == nil and st.patron.tent == true, "tables repaired")
   ck(st.leads == 0 and st.firstHunt == true, "leads and flags")
+  s.hunt.packNew = "x"; st = T:HuntState(); ck(st.packNew == nil, "junk pack note cleared")
+  s.hunt.packNew = 3.7; st = T:HuntState(); ck(st.packNew == 3, "a pack note kept")
   local a = T:HuntAccount()
   a.trophies = { humar = true, humar_w = true, ghost = true }
   T.db.hunt.trophies.ghost = true
   T.db.hunt = { trophies = "bad" }
   a = T:HuntAccount()
   ck(type(a.trophies) == "table", "account repaired")
+  T.db.hunt.mastery = "x"; a = T:HuntAccount(); ck(a.mastery == nil, "junk account Mastery cleared")
+  T.db.hunt.mastery = 99; a = T:HuntAccount(); ck(a.mastery == 20, "account Mastery held to 20")
   -- merge: the higher of each field, nothing summed, leads held to storage
   local A = { spoor = 10, stars = 5, leads = 9, up = { nose = 2 }, journal = { humar = { hunts = 3, best = 2 } }, patron = { tent = true }, firstHunt = true }
   local B = { spoor = 4, stars = 7, up = { nose = 5, lore = 1 }, journal = { humar = { hunts = 1, best = 4 } }, patron = {} }
@@ -642,12 +723,35 @@ def _ui(seed, load_addon):
   win:Refresh()
   local page = win.parts.pages[win.TAB_PROFESSIONS]
   ck(page.huntBtn and page.huntBtn:IsShown(), "header button")
+  ck(page.huntBtn.ring:IsShown(), "a cat that never hunted has its leads ready")
+  -- the header refresh never makes a hunt save for a cat (skinning or not) that hasn't opened the game
+  for _, cl in ipairs({ "PRIEST", "ROGUE", "HUNTER" }) do
+    T:SetClass(cl)
+    win:Refresh()
+    ck(T:ProfState().hunt == nil, "no hunt save from the header for " .. cl)
+  end
+  -- the Huntmaster friezes on the Tycoon's Monument: drawn under the statue, with no error
+  if page.monumentBtn and page.monumentFrame then
+    T:HuntAccount().mastery = 20
+    local said = {}
+    local realPrint = T.Print
+    T.Print = function(self, m, ...) said[#said + 1] = tostring(m); return realPrint(self, m, ...) end
+    page.monumentBtn.scripts.OnClick(page.monumentBtn)
+    ck(page.monumentFrame:IsShown(), "the Monument panel")
+    page.monumentRefresh()
+    T.Print = realPrint
+    for _, m in ipairs(said) do ck(not m:find("error"), "the Monument draws: " .. m) end
+    T:HuntAccount().mastery = nil
+    page.monumentRefresh()
+    page.monumentFrame:Hide()
+  end
   page.huntBtn.scripts.OnClick(page.huntBtn)
   local S = UI.S
   ck(UI.view and UI.view:IsShown() and win:Takeover() == UI.view, "opens as a takeover")
   ck(UI.view.help:IsShown(), "the help card the first time")
   UI.view.help:Hide()
   ck(S.idle:IsShown() and S.idle.why:GetText() == "", "the field before a hunt, ready")
+  ck(S.side.pips.timer:GetText() == "All leads ready", "the lead pips speak of leads: " .. tostring(S.side.pips.timer:GetText()))
   local cx, cy = 0, 0
   UI.CursorOverride = function() return cx, cy end
   local function frame() UI.Step(1 / 60); UI.Render(1 / 60) end
@@ -732,6 +836,20 @@ def _ui(seed, load_addon):
   local h3 = UI.Start()
   UI.view:Close()
   ck(h3.done and h3.res and h3.res.outcome == "time", "a hunt closed early lets the beast get away")
+  -- the pack's note: shown once on the next visit, then gone
+  T:HuntState().packNew = 2
+  UI.Open("hunt")
+  ck(S.side.info:GetText():find("pack hunted 2 leads") and T:HuntState().packNew == nil, "the pack's note")
+  UI.view:Close(); UI.Open("hunt")
+  ck(not S.side.info:GetText():find("pack hunted"), "only once")
+  UI.view:Close()
+  -- a hunt lost before the trail ended paid nothing from the trail, and the card doesn't say it did
+  UI.Open("hunt")
+  UI.ShowResult({ beast = H.BEASTS[1], outcome = "time", lines = {}, spoor = 0 })
+  ck(not S.result.stats:GetText():find("taught"), "no trail lesson without Spoor")
+  UI.ShowResult({ beast = H.BEASTS[1], outcome = "fled", lines = { "5 Spoor from the trail." }, spoor = 5 })
+  ck(S.result.stats:GetText():find("taught"), "the trail lesson with Spoor")
+  UI.view:Close()
   -- the tabs
   UI.Open("camp")
   for _, tab in ipairs({ "camp", "journal", "season", "hunt" }) do

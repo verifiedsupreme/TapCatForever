@@ -393,7 +393,8 @@ function UIH.ShowResult(res)
   else
     local o = OUTCOME[res.outcome] or OUTCOME.time
     O.grade:SetText(string.format("%s%s|r  %s", hex(GREY), o[1], name))
-    O.stats:SetText(o[2] .. (res.practice and "" or " The lead is spent, but the trail still taught you something."))
+    local taught = not res.practice and (res.spoor or 0) > 0
+    O.stats:SetText(o[2] .. (taught and " The lead is spent, but the trail still taught you something." or (res.practice and "" or " The lead is spent.")))
   end
   local nl, slots = #res.lines, #O.lines
   for i, fs in ipairs(O.lines) do
@@ -751,7 +752,8 @@ function UIH.RefreshSide()
     info = st.freeTry and "Your free practice hunt is used." or "One free practice hunt of Humar the Pridelord. It pays nothing, it's to see how it feels."
   else
     info = string.format("Albino chance %d%%.  Perfect Pelts %d / %d.", floor(H().AlbinoChance(st) * 100 + 0.5), st.pelts, H().PELT_MAX)
-    if (st.packNew or 0) > 0 then info = info .. string.format("\nYour pack hunted %d lead%s while you were away.", st.packNew, st.packNew == 1 and "" or "s") end
+    local pn = S.packNote or 0
+    if pn > 0 then info = info .. string.format("\nYour pack hunted %d lead%s while you were away.", pn, pn == 1 and "" or "s") end
   end
   side.info:SetText(info)
   if S.idle:IsShown() then UIH.RefreshIdleButtons() end
@@ -771,16 +773,18 @@ local function buildSide(parent)
     tt:AddLine(string.format("This Season: %s. Spoor multiplier x%.2f.", big(st.season), H().Mult(TCF, st) * H().KN(st)), 0.8, 0.8, 0.8, true)
   end)
   side.leadsT = Ui.Text(side, "GameFontNormal", "Leads", "LEFT"); side.leadsT:SetPoint("TOPLEFT", 12, -36)
-  side.pips = TCF.UI.PG.ChargePips(side, function() return TCF:HuntLeads() end)
-  side.pips:SetPoint("TOPLEFT", 62, -34)
-  local lt = CreateFrame("Frame", nil, side); lt:SetSize(200, 30); lt:SetPoint("TOPLEFT", 10, -32); lt:EnableMouse(true)
-  Ui.Tip(lt, function(tt)
+  local function leadsTip(tt)
     local n, mx, nextIn = TCF:HuntLeads()
     tt:AddLine("Leads", 1, 0.82, 0)
-    tt:AddLine(string.format("%d of %d. A hunt needs a lead. A new one comes every 3 hours, also while you're away, and a rare find you skin by hand brings one too.", n, mx), 1, 1, 1, true)
+    tt:AddLine(string.format("%d of %d. A hunt needs a lead: with none left there is no hunt until the next one comes. A new lead comes every 3 hours, also while you're away, and a rare find you skin by hand brings one too.", n, mx), 1, 1, 1, true)
+    if n > mx then tt:AddLine("You have more stored than you can hold now. They stay until you hunt them, but no new lead comes until you're under the limit.", 0.8, 0.8, 0.8, true) end
     tt:AddLine(string.format("You hunt %d times a day at most. Cold Trails need no lead and have no limit.", H().HUNTS_DAY), 0.8, 0.8, 0.8, true)
     if n < mx then tt:AddLine("Next lead in " .. TCF.PG.Clock(nextIn) .. ".", 0.6, 1, 0.6) end
-  end)
+  end
+  local lt = CreateFrame("Frame", nil, side); lt:SetSize(200, 30); lt:SetPoint("TOPLEFT", 10, -32); lt:EnableMouse(true)
+  Ui.Tip(lt, leadsTip)
+  side.pips = TCF.UI.PG.ChargePips(side, function() return TCF:HuntLeads() end, { full = "All leads ready", tip = leadsTip })
+  side.pips:SetPoint("TOPLEFT", 62, -34)
   side.left = Ui.Text(side, "GameFontHighlightSmall", "", "LEFT"); side.left:SetPoint("TOPLEFT", 12, -66)
   -- the nine beasts
   side.rows = {}
@@ -996,6 +1000,19 @@ function UIH.CheckLocked()
   if not L:IsShown() then L:Open() end
 end
 
+-- the pack's "while you were away" line: what the pack hunted since the view last opened for this
+-- cat. Read once (and cleared in the save) when the view opens or the cat changes.
+function UIH.TakePackNote()
+  if not S then return end
+  S.packNote = nil
+  local s = TCF.ProfState and TCF:ProfState()
+  local st = type(s) == "table" and type(s.hunt) == "table" and s.hunt
+  if st and (tonumber(st.packNew) or 0) > 0 then
+    S.packNote = floor(tonumber(st.packNew))
+    st.packNew = nil
+  end
+end
+
 ---------------------------------------------------------------- tabs and the view
 function UIH.SelectTab(key)
   if not view then return end
@@ -1013,6 +1030,7 @@ function UIH.Refresh()
   if S.cls ~= (TCF.db and TCF.db.class) and not (S.h and not S.h.done) then
     clearResult(); S.locked:Hide(); S.tried = nil; S.h = nil; S.trailRes = nil; S.elder = nil
     S.cls = TCF.db and TCF.db.class
+    UIH.TakePackNote()
     showIdle()
   end
   local k = view.tabKey or "hunt"
@@ -1043,6 +1061,7 @@ local function build(win)
     backTip = "Back to the Professions page. A hunt still running ends as it stands: a cut in progress pays for what was cut, anything earlier lets the beast get away.",
     onOpen = function(v)
       if TCF:HuntOpen() then TCF:HuntReach(); TCF:HuntLeads() end
+      UIH.TakePackNote()
       UIH.SelectTab(v.tabKey or "hunt")
     end,
     onClose = function(v)
@@ -1142,16 +1161,20 @@ function UIH.HeaderButton(page, win, anchor)
   page.huntBtn = btn
   return btn
 end
+-- (every Professions page refresh: reads the cat's hunt table as it is, never makes one, so a cat
+-- that never opened the game keeps no hunt save; a cat with no table has every lead and hunt ready)
 function UIH.HeaderRefresh(page)
   local b = page and page.huntBtn
   if not b then return end
-  local st = TCF:HuntState()
+  local s = TCF:ProfState()
+  local st = type(s) == "table" and type(s.hunt) == "table" and s.hunt or nil
   local open = TCF:HuntOpen()
-  local show = open or not st.freeTry
+  local show = open or not (st and st.freeTry)
   setShown(b, show)
   if show and open then
-    local n = TCF:HuntLeads()
-    setShown(b.ring, n > 0 and TCF:HuntsLeft() > 0)
+    local ready = true
+    if st then ready = (TCF:HuntLeads()) > 0 and TCF:HuntsLeft() > 0 end
+    setShown(b.ring, ready)
   else b.ring:Hide() end
 end
 TCF.UI.PROF_HEADER = TCF.UI.PROF_HEADER or {}

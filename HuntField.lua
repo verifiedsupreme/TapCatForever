@@ -16,7 +16,8 @@
 --     "look", "walk"), stalk.watch ("top" | "bottom" for two heads), stalk.ring (sensing ring radius),
 --     stalk.wind ("top" | "bottom": the downwind half), stalk.exit, stalk.snarePos, stalk.result
 --     stalk:Move(x, y)  the cursor     stalk:Lead(x, y, dt)  (the screen's leash)     stalk:Step(dt)     stalk:SetSnare(x, y) -> ok
---     stalk:Pounce(x, y) -> "pounce" | "far" | nil      stalk:Hidden()  stalk:Watched()
+--     stalk:Pounce(x, y) -> "pounce" | "far" | nil (a press on the paw mark is never a pounce try)
+--     stalk:Hidden()  stalk:Watched() (only while it looks)  stalk:OnMark(x, y)
 --     stalk:Score() -> 0-1    stalk.result: nil, "pounce", "fled", "snared"
 --   HUNT.NewSkin(beast, opts) -> skin       opts: seed, tol (width multiplier), elder
 --     skin.path {x, y}, skin.len, skin.progress, skin.nicks (list of {x, y}), skin.holding
@@ -41,6 +42,8 @@ HUNT.WRONG_SECS = 4       -- a wrong print costs this many seconds
 HUNT.STEP_PAR = 3.5       -- seconds a step at a good pace
 HUNT.INSTINCT = 2         -- Tracker's Instinct: seconds of sniffing in a step before the freshest shimmers
 HUNT.DARK_REACH = 85      -- (bats) how near the paw a hidden drop shows
+HUNT.PRINT_COL = 20       -- four prints or more: the two columns stand this far either side of the step
+HUNT.PRINT_GAP = 40       -- how far apart (centre to centre) prints of one step always are
 
 local Trail = {}
 Trail.__index = Trail
@@ -66,15 +69,20 @@ function Trail:NewStep()
   local cx = min(HUNT.FW - 40, last.x + span)
   local n = self.choices
   local prints = {}
-  -- spread over the lane, never two on top of each other
+  -- spread over the lane, never two on top of each other (a print is drawn 40 wide, 46 on hover):
+  -- the whole lane, little jitter, and from four prints on two staggered columns, so prints of one
+  -- step are always HUNT.PRINT_GAP apart
   local slots = {}
   for k = 1, n do slots[k] = k end
   for k = n, 2, -1 do local j = rng:Int(1, k); slots[k], slots[j] = slots[j], slots[k] end
-  local laneH = HUNT.LANE_BOT - HUNT.LANE_TOP - 30
+  local cols = n >= 4
+  local laneH = HUNT.LANE_BOT - HUNT.LANE_TOP - 10
   local fresh = 0.86 + 0.12 * rng:Next()
   for k = 1, n do
-    local y = HUNT.LANE_TOP + 15 + (slots[k] - 0.5) * laneH / n + (rng:Next() - 0.5) * 12
-    local x = cx + (rng:Next() - 0.5) * span * 0.45
+    local y = HUNT.LANE_TOP + 5 + (slots[k] - 0.5) * laneH / n + (rng:Next() - 0.5) * (cols and 4 or 8)
+    local x
+    if cols then x = cx + (slots[k] % 2 == 0 and 1 or -1) * HUNT.PRINT_COL + (rng:Next() - 0.5) * 4
+    else x = cx + (rng:Next() - 0.5) * span * 0.45 end
     prints[k] = { x = x, y = y, sniff = 0, seen = not st.dark, rot = (rng:Next() - 0.5) * 0.5 }
   end
   -- one is the beast's fresh print; the rest are older (well apart, so a careful nose can tell)
@@ -180,6 +188,7 @@ HUNT.WALK_SEEN = 0.45     -- (devilsaur) Alert a second while he walks toward yo
 HUNT.RING_HIT = 0.30      -- (silithid) Alert when the sensing ring finds you moving
 HUNT.RING_SPEED = 240
 HUNT.MARK_R, HUNT.MARK_GAP = 30, 82
+HUNT.MARK_PAD = 10        -- a press this near the mark's edge still counts as on the mark
 HUNT.SNARE_R = 36
 HUNT.FAR_ALERT = 0.12     -- clicking the beast from too far away
 
@@ -254,10 +263,12 @@ function Stalk:Hidden()
   return false
 end
 function Stalk:Half(y) return (y or self.cat.y) < HUNT.LANE_MID and "top" or "bottom" end
--- is the beast watching the cat's spot right now?
+-- is the beast watching the cat's spot right now? (two heads: only while they look, which is also
+-- the only time the screen tints the watched half)
 function Stalk:Watched()
-  if self.style.heads then return self.state ~= "warn" and self:Half() == self.watch end
-  return self.state == "look"
+  if self.state ~= "look" then return false end
+  if self.style.heads then return self:Half() == self.watch end
+  return true
 end
 
 function Stalk:SetSnare(x, y)
@@ -363,9 +374,13 @@ end
 function Stalk:InMark()
   return dist(self.cat.x, self.cat.y, self.mark.x, self.mark.y) <= self.mark.r
 end
+-- a press on (or right by) the paw mark is the player leading the cat into it, never a pounce try
+function Stalk:OnMark(x, y)
+  return dist(x, y, self.mark.x, self.mark.y) <= self.mark.r + HUNT.MARK_PAD
+end
 function Stalk:Pounce(x, y)
-  if self.result then return nil end
-  if dist(x, y, self.beast.x, self.beast.y - 30) > 80 then return nil end
+  if self.result or not x then return nil end
+  if dist(x, y, self.beast.x, self.beast.y - 30) > 80 or self:OnMark(x, y) then return nil end
   if self:InMark() then self.result = "pounce"; return "pounce" end
   self.alert = min(1, self.alert + HUNT.FAR_ALERT)
   if self.alert >= 1 then self:Flee() end

@@ -156,6 +156,7 @@ local function refreshCamp()
     elseif not cost then c.cost:SetText("|cff66ff66Done|r")
     else c.cost:SetText(spoorIcon(12) .. " " .. (st.spoor >= cost and "" or "|cffff6655") .. big(cost) .. "|r") end
     setShown(c.buy, open and ok and cost ~= nil)
+    c.cost:SetWidth((open and ok and cost ~= nil) and 130 or 196)   -- (no Buy button: the line may use the card's width)
     c.buy:SetEnabled(cost ~= nil and st.spoor >= cost)
   end
 end
@@ -239,14 +240,17 @@ local function refreshJournal()
 end
 
 ---------------------------------------------------------------- the Season
+-- { level, the whole text (tooltip), the one-line row }
 local PERKS = {
-  { 1, "Every level: the cut line 2% wider and 20 x the level in TapCoins, the first time on your account." },
-  { 2, "One-time upgrades (Trail Streak, Wind Reading, Snare Line, Taxidermist, Pack Hunt) stay when you close a Season." },
-  { 3, "The Pack Hunt can be bought (with The Pack tier)." },
-  { 5, "Tracker's Instinct: the freshest print shimmers after 2 seconds of sniffing.", 3 },
-  { 10, "Elder Trails and a 5th stored lead.", 4 },
-  { 15, "The Lodge Huntmaster's Tabard.", 5 },
-  { 20, "The title Master of the Hunt, and Elder Stars start counting.", 7 },
+  { 1, "Every level: the cut line 2% wider and 20 x the level in TapCoins, the first time on your account.",
+    "A 2% wider cut, and TapCoins once per account." },
+  { 2, "One-time upgrades (Trail Streak, Wind Reading, Snare Line, Taxidermist, Pack Hunt) stay when you close a Season.",
+    "One-time upgrades stay when you close a Season." },
+  { 3, "The Pack Hunt can be bought (with The Pack tier).", "The Pack Hunt (with The Pack tier)." },
+  { 5, "Tracker's Instinct: the freshest print shimmers after 2 seconds of sniffing.", "Tracker's Instinct: the freshest print shimmers." },
+  { 10, "Elder Trails and a 5th stored lead. The Lodge Frieze on your Tycoon's Monument.", "Elder Trails, a 5th lead, a Monument frieze." },
+  { 15, "The Lodge Huntmaster's Tabard.", "The Lodge Huntmaster's Tabard." },
+  { 20, "The title Master of the Hunt, Elder Stars start counting, and the Huntmaster's Frieze on your Monument.", "Master of the Hunt and Elder Stars." },
 }
 
 local function buildSeason(page)
@@ -373,11 +377,11 @@ local function refreshSeason()
   Z.close:SetEnabled(open and gain >= 1 and not busy)
   for i, p in ipairs(PERKS) do
     local ok = st.mastery >= p[1]
-    Z.perks.rows[i]:SetText(string.format("%s%d|r  %s", ok and "|cff66ff66" or "|cff888888", p[1], p[2]))
+    Z.perks.rows[i]:SetText(string.format("%s%d|r  %s", ok and "|cff66ff66" or "|cff888888", p[1], p[3] or p[2]))
   end
   for i, t in ipairs(H().TIERS) do
     local ok = H().TierOpen(TCF, st, i)
-    Z.tiers.rows[i]:SetText(string.format("%s%s|r  %s", ok and "|cff66ff66" or "|cff888888", t.name, t.text))
+    Z.tiers.rows[i]:SetText(string.format("%s%s|r  %s", ok and "|cff66ff66" or "|cff888888", t.name, t.short or t.text))
   end
   local rp = TCF.RenownPoints and TCF:RenownPoints() or 0
   Z.rp:SetText(string.format("You have %s Renown points", big(rp)))

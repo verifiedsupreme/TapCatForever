@@ -67,6 +67,8 @@ local function defaults()
 end
 local NUMS = { "spoor", "season", "life", "stars", "mastery", "elderStars", "seasons", "streakN", "streakT", "hunts",
                "perfects", "trails", "packHunts", "pelts", "reach", "repOwed" }
+-- leads never stored above this (Lead Sense and Lodge Mastery 10 on top of the 3)
+local LEADS_TOP = function() return HUNT.LEAD_MAX + 2 end
 local function repair(st)
   for _, k in ipairs(NUMS) do st[k] = max(0, num(st[k], 0)) end
   st.spoor, st.season, st.life = min(HUNT.HUGE, st.spoor), min(HUNT.HUGE, st.season), min(HUNT.HUGE, st.life)
@@ -87,7 +89,11 @@ local function repair(st)
     end
   end
   for k, v in pairs(st.patron) do if not HUNT.PATRON_BY_KEY[k] then st.patron[k] = nil else st.patron[k] = v and true or nil end end
-  if st.leads ~= nil then st.leads = max(0, floor(num(st.leads, 0))) end
+  if st.leads ~= nil then st.leads = min(LEADS_TOP(), max(0, floor(num(st.leads, 0)))) end
+  if st.packNew ~= nil then
+    local n = floor(num(st.packNew, 0))
+    st.packNew = n > 0 and min(n, 999) or nil
+  end
   if st.leadT ~= nil and not num(st.leadT) then st.leadT = nil end
   st.firstHunt = st.firstHunt and true or nil
   st.freeTry = st.freeTry and true or nil
@@ -95,6 +101,11 @@ end
 local function accountDefaults() return { trophies = {} } end
 local function accountRepair(a)
   if type(a.trophies) ~= "table" then a.trophies = {} end
+  -- the best Lodge Mastery of any cat on the account (the Monument's Huntmaster frieze)
+  if a.mastery ~= nil then
+    local m = min(HUNT.MASTERY_MAX, max(0, floor(num(a.mastery, 0))))
+    a.mastery = m > 0 and m or nil
+  end
   for k, v in pairs(a.trophies) do
     local base = tostring(k):gsub("_w$", "")
     if not HUNT.BEAST_BY_KEY[base] then a.trophies[k] = nil else a.trophies[k] = v and true or nil end
@@ -199,16 +210,18 @@ function HUNT.LeadMax(st)
   return HUNT.LEAD_MAX + min(1, st.up.sense or 0) + (st.mastery >= 10 and 1 or 0)
 end
 -- brings the leads up to now. A lead that would be lost to full storage is the Pack's to hunt.
+-- Leads stored above the max (Lead Sense reset by a Season close) stay until they are spent; no new
+-- one comes until the cat is under the max again.
 local function leadsNow(self, st)
   local now, mx = PG.Now(), HUNT.LeadMax(st)
   if st.leads == nil then st.leads = mx end
   if st.leadT == nil then st.leadT = now end
-  if st.leads > mx then st.leads = mx end
+  if st.leads > LEADS_TOP() then st.leads = LEADS_TOP() end
   local overflow = 0
   if now > st.leadT then
     local k = floor((now - st.leadT) / HUNT.LEAD_EVERY)
     if k > 0 then
-      local add = min(k, mx - st.leads)
+      local add = min(k, max(0, mx - st.leads))
       st.leads = st.leads + add
       overflow = min(8, k - add)   -- (24 hours at most, like every helper)
       if k > 8 then st.leadT = now - (now - st.leadT) % HUNT.LEAD_EVERY else st.leadT = st.leadT + k * HUNT.LEAD_EVERY end
@@ -226,7 +239,7 @@ end
 function TCF:HuntAddLead(n)
   local st = self:HuntState()
   local mx = leadsNow(self, st)
-  st.leads = min(mx, st.leads + max(0, floor(num(n, 1))))
+  st.leads = max(st.leads, min(mx, st.leads + max(0, floor(num(n, 1)))))
   return st.leads
 end
 function TCF:HuntsLeft() return max(0, HUNT.HUNTS_DAY - self:PGUsed(KEY, "hunts", "day")) end
@@ -548,6 +561,8 @@ function TCF:HuntTrailFinish(ct)
     res.lines[1] = "The trail went cold. No Spoor this time."
     return res
   end
+  -- the Trail Streak's minute counts from the end of this trail, not its start
+  st.streakT = PG.Now()
   local g = tr:Grade()
   res.trackGrade, res.word = g, HUNT.TrailWord(g)
   res.streak = HUNT.StreakMult(st)
@@ -589,6 +604,11 @@ function HUNT.MasteryFor(self, st)
   return max(st.mastery, L)
 end
 function TCF:HuntMastery() return self:HuntState().mastery end
+-- the account's best Lodge Mastery (for the Monument's frieze; a cat's own Mastery never drops)
+function HUNT.NoteMastery(self, L)
+  local a = self:HuntAccount()
+  if L and L > (a.mastery or 0) then a.mastery = min(HUNT.MASTERY_MAX, floor(L)) end
+end
 local function title(self, t) if self.EarnTitle then self:EarnTitle(t) end end
 local function coinsOnce(self, flag, n)
   if n and n > 0 and self:PGOnce(KEY, "coins_" .. flag, "account") and self.AddCoins then
@@ -607,13 +627,16 @@ function HUNT.CheckMastery(self, st)
   local now = HUNT.MasteryFor(self, st)
   if now <= was then return nil end
   st.mastery = now
+  HUNT.NoteMastery(self, now)
+  local coins = 0
   for L = was + 1, now do
-    coinsOnce(self, "mastery" .. L, 20 * L)
+    coins = coins + coinsOnce(self, "mastery" .. L, 20 * L)
     if L == 15 then giveItem(self, HUNT.TABARD.id) end
     if L == 20 then title(self, "Master of the Hunt") end
   end
   if not self.tradeQuiet and self.Print then
-    self:Print(string.format("Lodge Mastery %d. Your cut line is wider and the Lodge pays %d TapCoins the first time.", now, 20 * now), true)
+    self:Print(string.format("Lodge Mastery %d. Your cut line is wider%s.", now,
+      coins > 0 and string.format(", and the Lodge pays you %d TapCoins", coins) or ""), true)
   end
   return now
 end
@@ -688,8 +711,15 @@ function TCF:HuntBuyPatron(key)
   if rp < p.cost then return false, string.format("You need %s Renown points.", big(p.cost)) end
   self:AddRenownPoints(-p.cost)
   st.patron[key] = true
+  HUNT.PatronItems(self, st)
   if self.MarkDirty then self:MarkDirty() end
   return true
+end
+-- the Lodge banner stands behind the cat too: a back effect for this cat (once, never a duplicate)
+HUNT.BANNER_FX = { id = "fx_hunt_lodge_banner", art = "fx_hunt_banner", name = "Hide and Hunt Lodge Banners", icon = "INV_Banner_01" }
+function HUNT.PatronItems(self, st)
+  if not (st and st.patron and st.patron.banner) then return end
+  giveItem(self, HUNT.BANNER_FX.id)
 end
 
 ---------------------------------------------------------------- milestones (announcements, once per cat)
@@ -724,6 +754,7 @@ HUNT.BOOSTS = {
       st.reach = #HUNT.BEASTS
       st.stars = max(st.stars, 300)
       st.mastery = max(st.mastery, 10)
+      HUNT.NoteMastery(self, st.mastery)
       self:PGCheckMilestones(KEY)
     end },
   { key = "hunt_maxup", label = "Max every camp upgrade", all = true, fn = function(self)
@@ -824,6 +855,7 @@ HUNT.MODULE.advance = function(self, dt, offline)
   self:HuntReach()
   self:HuntLeads()
   local st = self:HuntState()
+  if st.mastery > 0 then HUNT.NoteMastery(self, st.mastery) end   -- (saves from before the frieze)
   if st.repOwed > 0 and not self.tradeQuiet and self.AddGuildRep then
     local n = st.repOwed
     st.repOwed = 0
@@ -887,8 +919,43 @@ for _, b in ipairs(HUNT.BEASTS) do
 end
 addItem({ id = HUNT.TABARD.id, slot = HUNT.TABARD.slot, art = HUNT.TABARD.art, name = HUNT.TABARD.name, rarity = 4, c1 = { 1, 1, 1 }, c2 = { 1, 1, 1 },
   icon = HUNT.TABARD.icon, source = "rarehunt", huntHow = "Reach Lodge Mastery 15 in The Rare Hunt (Skinning) with this cat." })
+addItem({ id = HUNT.BANNER_FX.id, slot = "effect", art = HUNT.BANNER_FX.art, name = HUNT.BANNER_FX.name, rarity = 4, c1 = { 1, 1, 1 },
+  icon = HUNT.BANNER_FX.icon, source = "rarehunt", fxLayer = "back", fxAnim = "none",
+  huntHow = "Two Lodge banners stand behind your cat. Buy the Hide and Hunt Lodge Banner with Lodge Patronage on The Rare Hunt's Season tab (Renown points)." })
 TCF.ITEM_SOURCE_LINES = TCF.ITEM_SOURCE_LINES or {}
 TCF.ITEM_SOURCE_LINES.rarehunt = function(self, it) return { it.huntHow or "Earned in The Rare Hunt (Skinning)." } end
+
+---------------------------------------------------------------- the Huntmaster frieze on the Tycoon's Monument (looks only)
+-- Lodge Mastery 10 and 20 (the best of any cat on the account) and the title the Huntmaster. Reads
+-- db.hunt as it is: an account that never hunted gets no save table from the Monument.
+HUNT.FRIEZES = {
+  { key = "m10", icon = "Ability_Hunter_BeastTracking", name = "The Lodge Frieze",
+    text = "Cats on the trail, carved round the plinth by the Hide and Hunt Lodge. For Lodge Mastery 10 in The Rare Hunt.",
+    test = function(a) return (tonumber(a.mastery) or 0) >= 10 end },
+  { key = "m20", icon = "Ability_Hunter_BeastTaming", name = "The Huntmaster's Frieze",
+    text = "Gold-leafed beasts of Azeroth, from Humar the Pridelord to Princess Huhuran. For Lodge Mastery 20 in The Rare Hunt.",
+    test = function(a) return (tonumber(a.mastery) or 0) >= 20 end },
+  { key = "trophies", icon = "INV_Misc_Head_Tiger_01", name = "The Trophy Frieze",
+    text = "All nine trophies of The Rare Hunt, carved in stone. For the title the Huntmaster.",
+    test = function(a)
+      if type(a.trophies) ~= "table" then return false end
+      for _, b in ipairs(HUNT.BEASTS) do if not a.trophies[b.key] then return false end end
+      return true
+    end },
+}
+function HUNT.Friezes(self)
+  local a = self.db and self.db.hunt
+  local out = {}
+  if type(a) ~= "table" then return out end
+  for _, f in ipairs(HUNT.FRIEZES) do if f.test(a) then out[#out + 1] = f end end
+  return out
+end
+TCF.MONUMENT_FRIEZES = TCF.MONUMENT_FRIEZES or {}
+do
+  local have = false
+  for _, fn in ipairs(TCF.MONUMENT_FRIEZES) do if fn == HUNT.Friezes then have = true end end
+  if not have then table.insert(TCF.MONUMENT_FRIEZES, HUNT.Friezes) end
+end
 
 ---------------------------------------------------------------- Trade Quests
 if TCF.QUEST_COUNTERS then

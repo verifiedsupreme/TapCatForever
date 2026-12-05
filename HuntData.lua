@@ -95,14 +95,15 @@ for i, b in ipairs(HUNT.BEASTS) do b.index = i; HUNT.BEAST_BY_KEY[b.key] = b end
 HUNT.TABARD = { id = "chest_hunt_tabard", art = "hunt_tabard", name = "Lodge Huntmaster's Tabard", slot = "chest", icon = "INV_Shirt_GuildTabard_01" }
 
 ---------------------------------------------------------------- the Hunting Camp's tiers
--- reached by Spoor this Season (Stars and Lodge Mastery stay); `test` is in Hunt.lua
+-- reached by Spoor this Season (Stars and Lodge Mastery stay); `test` is in Hunt.lua. short: the
+-- one-line row on the Season tab (the whole text is in its tooltip)
 HUNT.TIERS = {
-  { key = "tracks", name = "Fresh Tracks",    text = "Leads, hunts, Cold Trails and the first upgrades." },
-  { key = "camp",   name = "The Camp",        text = "Finish your first hunt. Opens Camp Scouts and the Camp Larder." },
-  { key = "kennel", name = "The Kennel",      text = "10,000 Spoor this Season, or any Star. Opens Bloodhounds, Lead Sense, the Snare Line and Field Dressing." },
-  { key = "lodge",  name = "The Trophy Lodge", text = "A Perfect hunt and 250,000 Spoor this Season. Opens the Taxidermist, Albino Lure and Second Wind." },
-  { key = "pack",   name = "The Pack",        text = "5,000,000 Spoor this Season and Lodge Mastery 3. Opens the Pack Hunt." },
-  { key = "elder",  name = "Elder Trails",    text = "Lodge Mastery 10 (Expert with the Hide and Hunt Lodge). Elder beasts: harder trails, faster looks, a tighter cut, three times the Spoor." },
+  { key = "tracks", name = "Fresh Tracks",    short = "Leads, hunts, Cold Trails, the first upgrades.", text = "Leads, hunts, Cold Trails and the first upgrades." },
+  { key = "camp",   name = "The Camp",        short = "Your first hunt. Camp Scouts and the Larder.", text = "Finish your first hunt. Opens Camp Scouts and the Camp Larder." },
+  { key = "kennel", name = "The Kennel",      short = "10,000 Spoor or any Star. Four new upgrades.", text = "10,000 Spoor this Season, or any Star. Opens Bloodhounds, Lead Sense, the Snare Line and Field Dressing." },
+  { key = "lodge",  name = "The Trophy Lodge", short = "A Perfect and 250,000 Spoor. Three upgrades.", text = "A Perfect hunt and 250,000 Spoor this Season. Opens the Taxidermist, Albino Lure and Second Wind." },
+  { key = "pack",   name = "The Pack",        short = "5,000,000 Spoor and Mastery 3. The Pack Hunt.", text = "5,000,000 Spoor this Season and Lodge Mastery 3. Opens the Pack Hunt." },
+  { key = "elder",  name = "Elder Trails",    short = "Lodge Mastery 10. Elder beasts, x3 Spoor.", text = "Lodge Mastery 10 (Expert with the Hide and Hunt Lodge). Elder beasts: harder trails, faster looks, a tighter cut, three times the Spoor." },
 }
 
 ---------------------------------------------------------------- upgrades (all paid in Spoor)
@@ -152,7 +153,7 @@ HUNT.PATRONAGE = {
   { key = "plinths",  name = "Trophy Plinths",              cost = 1000, icon = "INV_Misc_Statue_02",
     text = "Carved plinths that show your trophies around the camp fire." },
   { key = "banner",   name = "Hide and Hunt Lodge Banner",  cost = 2000, icon = "INV_Banner_01",
-    text = "The Lodge's banner flies over your camp." },
+    text = "The Lodge's banner flies over your camp, and two Lodge banners can stand behind your cat (a back effect for this cat)." },
   { key = "pavilion", name = "Huntmaster's Pavilion",       cost = 4000, icon = "INV_BannerPVP_02",
     text = "A grand pavilion with gold trim, for a camp fit for the Lodge's best." },
 }

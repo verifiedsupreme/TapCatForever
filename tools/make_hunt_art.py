@@ -9,8 +9,8 @@ the cosmetics canvas of tools/vector_items.py like every other cartoon piece.
 Same flat sticker style with thick dark outlines (INK) as the Casino, the mini-game kit and the cat.
 Drawn as SVG, rendered by tools/render_svg.js (headless Chromium) and written as .tga by PIL.
 usage: python3 tools/make_hunt_art.py [work_dir]
-  -> Art/hunt/<name>.tga, Art/v/k_hunt_*_f.tga, Art/hunt_*.tga (the old pixel cat's fallback) and
-     HuntArt.lua (the cosmetics' drawing data)
+  -> Art/hunt/<name>.tga, Art/v/k_hunt_*_f.tga, Art/hunt_*.tga (the old pixel cat's fallback),
+     Art/fx_hunt_banner.tga (the Patronage banner, a back effect) and HuntArt.lua (the cosmetics' drawing data)
 """
 import math, os, random, shutil, subprocess, sys, tempfile
 from PIL import Image
@@ -390,6 +390,31 @@ def banner():
     return o
 
 
+# the Lodge Patronage banner as a back effect behind the cat (256 x 256, Art/fx_hunt_banner.tga): two
+# upright poles, each flying the Lodge's green banner with its crossed skinning knives, a pelt tied
+# below. Upright poles, so it never looks like the guilds' crossed banners (tools/make_guild_art.py).
+def fx_banner():
+    o = ""
+    for side in (-1, 1):
+        x = 128 + side * 92
+        o += R(x - 4, 14, 8, 232, 3, "#6a4428", 4) + L("M %d 20 L %d 236" % (x - 1, x - 1), "#9a6a3c", 2)
+        o += C(x, 14, 7, GOLD, 3) + C(x - 2, 12, 2.4, "#fff3b0", 0)
+        bx = x - 30
+        o += L("M %d 30 L %d 30" % (bx - 2, bx + 62), INK, 9) + L("M %d 30 L %d 30" % (bx - 2, bx + 62), "#9a6a3c", 4.5)
+        o += P("M %d 34 L %d 34 L %d 126 L %d 146 L %d 126 Z" % (bx, bx + 60, bx + 60, bx + 30, bx), "#2f6a3a", 4)
+        o += P("M %d 40 L %d 40 L %d 122 L %d 138 L %d 122 Z" % (bx + 6, bx + 54, bx + 54, bx + 30, bx + 6), "#3d8a4a", 0)
+        o += L("M %d 34 L %d 34" % (bx, bx + 60), GOLD, 4)
+        o += P("M %d 62 Q %d 52 %d 62 Q %d 82 %d 98 Q %d 82 %d 62 Z" % (bx + 16, bx + 30, bx + 44, bx + 46, bx + 30, bx + 14, bx + 16), "#c89a5c", 3)
+        o += L("M %d 68 L %d 88 M %d 68 L %d 88" % (bx + 23, bx + 37, bx + 37, bx + 23), "#7a4a26", 3)
+        o += C(bx + 30, 78, 2.5, GOLD, 0)
+        # a small pelt tied to the pole
+        o += P("M %d 168 Q %d 162 %d 168 Q %d 186 %d 204 Q %d 210 %d 204 Q %d 186 %d 168 Z"
+               % (x - 14, x, x + 14, x + 17, x + 12, x, x - 12, x - 17, x - 14), "#b07a48", 3)
+        o += E(x, 186, 6, 9, "#d6a26a", 0, .8)
+        o += L("M %d 170 L %d 170" % (x - 16, x + 16), "#d8b27a", 3)
+    return o
+
+
 # ---------------------------------------------------------------- the pelt on its frame (256 x 256: frame, hide)
 def drying_frame():
     W, W2 = "#8a5a34", "#6a4428"
@@ -677,7 +702,16 @@ def main():
         f.write("-- The Rare Hunt's cosmetics (nine trophies, their Albino versions, the Lodge Huntmaster's Tabard): texture, x, y, w, h (512 canvas), used u, v, kind\n")
         f.write("local ADDON, TCF = ...\nlocal V = TCF.VEC\n")
         f.write("\n".join(lines) + "\n")
+    n += fx_art(work)
     print("rare hunt art: %d files" % n)
+
+
+def fx_art(work):
+    """the Patronage banner's back effect alone: python3 -c 'import make_hunt_art as m; m.fx_art("/tmp/x")'"""
+    d = os.path.join(work, "fx")
+    render(d, {"fx_hunt_banner": fx_banner}, 256, 256)
+    write_tga(Image.open(os.path.join(d, "fx_hunt_banner.png")).convert("RGBA"), os.path.join(ROOT, "Art", "fx_hunt_banner.tga"))
+    return 1
 
 
 if __name__ == "__main__":
