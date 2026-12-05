@@ -263,7 +263,8 @@ function TCF:HuntBeastOpen(b)
   if b.ground == 1 then return true end
   if self:HuntReach() < b.ground then
     local f = TCF.FAMILIES.skinning.ops[b.ground]
-    return false, string.format("Own a %s hunting ground to find this beast's tracks.", f and f[1] or "better")
+    local name = f and (f[1]:gsub(" %b()", "")) or "a better hunting ground"
+    return false, string.format("Buy %s%s on the Professions page to find this beast's tracks.", f and "the " or "", name)
   end
   if self.SpotUnlocked then
     local ok, why = self:SpotUnlocked("skinning", b.ground)
@@ -433,9 +434,25 @@ function TCF:HuntAbandon(h)
   if HUNT.active == h then HUNT.active = nil end
 end
 
+-- a hunt is paid to the cat that started it, also when you switched cats while it ran (inside
+-- WithTradeClass, so that cat's own caps, leather and reputation are used, quietly)
+local function onStarter(self, h, fn)
+  local cl = h.class
+  local cur = self.tradeClass or (self.db and self.db.class)
+  if cl and cur and cl ~= cur and self.WithTradeClass and self.db and type(self.db.classData) == "table"
+     and type(self.db.classData[cl]) == "table" then
+    return (self:WithTradeClass(cl, fn, h))
+  end
+  return fn(self, h)
+end
+
+local huntFinish
 function TCF:HuntFinish(h)
   if not h then return nil end
   if h.done then return h.res end
+  return onStarter(self, h, huntFinish)
+end
+huntFinish = function(self, h)
   h.done = true
   if HUNT.active == h then HUNT.active = nil end
   local st = self:HuntState()
@@ -446,8 +463,11 @@ function TCF:HuntFinish(h)
   local score, tr, sk, cut = HUNT.Score(h)
   res.score, res.track, res.stalk, res.cut = score, tr, sk, cut
   local ok = (h.outcome == "skinned" or h.outcome == "snared")
-  if h.outcome == "snared" then res.grade = HUNT.GRADE_BY_KEY.ragged
+  -- (a pelt you never started to cut, the view closed or the clock ran out: Ragged, whatever the trail)
+  local uncut = h.outcome == "skinned" and not (h.skin and h.skin.progress > 0)
+  if h.outcome == "snared" or uncut then res.grade = HUNT.GRADE_BY_KEY.ragged
   elseif ok then res.grade = HUNT.GradeOf(score) end
+  if uncut then res.uncut = true end
   if h.practice then
     if ok then L[#L + 1] = "A practice hunt: nothing is paid for it." end
     return res
@@ -465,6 +485,7 @@ function TCF:HuntFinish(h)
   end
   local g = res.grade
   local gi = HUNT.GRADE_INDEX[g.key]
+  if res.uncut then L[#L + 1] = "You never started the cut, so the pelt is Ragged." end
   -- Spoor (the camp)
   local sp = HUNT.HUNT_BASE * g.mult * HUNT.GROUND_MULT ^ (b.ground - 1) * HUNT.KN(st) * HUNT.Mult(self, st)
   if h.albino then sp = sp * 2 end
@@ -544,9 +565,13 @@ function HUNT.StreakMult(st)
   return 1 + 0.05 * min(10, st.streakN)
 end
 -- a Cold Trail's clock (the trail itself moves on in HUNT.Step)
+local trailFinish
 function TCF:HuntTrailFinish(ct)
   if not ct then return nil end
   if ct.done then return ct.res end
+  return onStarter(self, ct, trailFinish)
+end
+trailFinish = function(self, ct)
   ct.done = true
   if HUNT.active == ct then HUNT.active = nil end
   local st = self:HuntState()
@@ -569,6 +594,7 @@ function TCF:HuntTrailFinish(ct)
   res.spoor = HUNT.AddSpoor(st, HUNT.TRAIL_BASE * g * HUNT.KN(st) * res.streak * HUNT.Mult(self, st))
   res.lines[#res.lines + 1] = string.format("%s Spoor.", big(res.spoor))
   if g >= 1.0 then st.streakN = st.streakN + 1 else st.streakN = 0 end
+  res.streakN, res.streakOn = st.streakN, (st.up.streak or 0) > 0
   if self.db then
     self.db.stats = self.db.stats or {}
     self.db.stats.coldTrails = (tonumber(self.db.stats.coldTrails) or 0) + 1
@@ -856,6 +882,8 @@ HUNT.MODULE.advance = function(self, dt, offline)
   self:HuntLeads()
   local st = self:HuntState()
   if st.mastery > 0 then HUNT.NoteMastery(self, st.mastery) end   -- (saves from before the frieze)
+  -- a Lodge rank reached through work orders can open the Mastery your Stars already earned
+  if not self.tradeQuiet and st.mastery < HUNT.MASTERY_MAX then HUNT.CheckMastery(self, st) end
   if st.repOwed > 0 and not self.tradeQuiet and self.AddGuildRep then
     local n = st.repOwed
     st.repOwed = 0
@@ -979,7 +1007,7 @@ if TCF.QUEST_TEMPLATES and TCF.QUEST_TEMPLATES.daily then
   local have = {}
   for _, t in ipairs(TCF.QUEST_TEMPLATES.daily) do have[t[3]] = true end
   if not have.rareHunts then
-    table.insert(TCF.QUEST_TEMPLATES.daily, { "Fresh Tracks", "Finish %s Rare Hunt(s).", "rareHunts", { 1, 2 }, { 30, 50 }, "Ability_Hunter_BeastTracking" })
+    table.insert(TCF.QUEST_TEMPLATES.daily, { "Fresh Tracks", "Skin %s beast(s) in The Rare Hunt.", "rareHunts", { 1, 2 }, { 30, 50 }, "Ability_Hunter_BeastTracking" })
   end
   if not have.coldTrails then
     table.insert(TCF.QUEST_TEMPLATES.daily, { "Nose to the Ground", "Follow %s Cold Trail(s) in The Rare Hunt.", "coldTrails", { 5, 10 }, { 25, 45 }, "Ability_Hunter_Pathfinding" })

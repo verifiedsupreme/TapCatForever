@@ -485,8 +485,9 @@ function Skin:Move(x, y)
     local d, s = self:Nearest(qx, qy, max(0, self.progress - 12), min(self.len, self.progress + 40))
     local seg = mv / n
     if d <= self.tol then
-      if s > self.progress then self.progress = s end
-      self.onLen = self.onLen + seg
+      -- only new length of the cut counts as on the line: going back and forth over a finished part
+      -- never makes up for straying
+      if s > self.progress then self.onLen = self.onLen + (s - self.progress); self.progress = s end
       self.offRun = 0
     else
       self.offLen = self.offLen + seg

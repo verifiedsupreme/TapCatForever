@@ -34,13 +34,16 @@ def check(seed, load_addon):
     _season(seed, load_addon)
     _saves(seed, load_addon)
     _ui(seed, load_addon)
+    _review(seed, load_addon)
     _text()
     print("rare hunt section (beasts, trophies and art, upgrades and tiers; every beast huntable to a Perfect, "
           "careless stalks flee, snares, wrong prints; who plays and the free practice hunt, leads and 5 hunts "
           "a day, ground gates; gold in income seconds with Renown once and the 1,200 s cap, Albinos, rare finds "
           "per cat and per account, reputation, Perfect Pelts; the Pack, Camp Scouts and the cache, Cold Trails "
           "and the streak; Seasons, Stars, Lodge Mastery, trophies once, Patronage; merge, repair, quests, "
-          "boosts; header button, takeover, a hunt with the cursor, tabs, pools, locked card; plain text): "
+          "boosts; header button, takeover, a hunt with the cursor, tabs, pools, locked card; a hunt pays the cat "
+          "that started it, an uncut pelt is Ragged, no scrubbing for accuracy, Mastery when the rank comes, the "
+          "cache banked on open, the model reloaded, a quiet HUD; plain text): "
           "all checks passed")
 
 
@@ -920,6 +923,152 @@ def _ui(seed, load_addon):
   UI.view:Close()
   UI.CursorOverride = nil
 ''', "ui")
+
+
+# review fixes: who a hunt pays after a cat switch, the uncut pelt, scrubbing the cut, Mastery from a
+# Lodge rank, the locked-beast line, the cache banked on open, the model reloaded, the HUD's strings
+def _review(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  local function on(cl, fn) return T:WithTradeClass(cl, fn) end
+  -- a hunt started by the Hunter and finished after switching to the Druid (or a Mage) pays the Hunter
+  for _, other in ipairs({ "DRUID", "MAGE" }) do
+    T:SetClass("HUNTER")
+    local hs = T:HuntState()
+    hs.leads = 3
+    local h = T:HuntStart("humar")
+    ck(h and h.class == "HUNTER", "a hunt remembers its cat")
+    TRACK(h); if h.phase == "stalk" then STALK(h) end
+    ck(h.phase == "skin", "to the cut " .. other)
+    T:SetClass(other)
+    local oSpoor = on(other, function(me) return me:ProfState().hunt and me:HuntState().spoor or 0 end)
+    local oLeather = on(other, function(me) return me:ProfState().mats.lightleather or 0 end)
+    local hSpoor, hHunts = hs.spoor, hs.hunts
+    local hLeather = on("HUNTER", function(me) return me:ProfState().mats.lightleather or 0 end)
+    local hRep = on("HUNTER", function(me) return me:PGUsed("hunt", "rep", "day") end)
+    SKIN(h)
+    local res = T:HuntFinish(h)
+    ck(res and res.grade, "graded " .. other)
+    ck(T.db.class == other and T.tradeClass == nil, "still playing the " .. other)
+    ck(hs.spoor > hSpoor and hs.hunts == hHunts + 1, "the Hunter's camp got the Spoor " .. other)
+    ck(on("HUNTER", function(me) return me:ProfState().mats.lightleather or 0 end) > hLeather, "the Hunter got the leather " .. other)
+    ck(on("HUNTER", function(me) return me:PGUsed("hunt", "rep", "day") end) > hRep, "the Hunter's reputation cap " .. other)
+    ck(on(other, function(me) return me:ProfState().hunt and me:HuntState().spoor or 0 end) == oSpoor, "nothing for the " .. other)
+    ck(on(other, function(me) return me:ProfState().mats.lightleather or 0 end) == oLeather, "no leather for the " .. other)
+  end
+  -- a Cold Trail too
+  T:SetClass("HUNTER")
+  local hs = T:HuntState()
+  local ct = T:HuntTrailStart()
+  TRACK(ct)
+  T:SetClass("DRUID")
+  local tr0 = hs.trails
+  T:HuntTrailFinish(ct)
+  ck(hs.trails == tr0 + 1, "a Cold Trail counts for the cat that followed it")
+  T:SetClass("HUNTER")
+  -- a pelt never cut (the view closed or the clock ran out in the Skin phase) is Ragged
+  hs.leads = 3
+  local h = T:HuntStart("humar")
+  TRACK(h); if h.phase == "stalk" then STALK(h) end
+  ck(h.phase == "skin", "to the cut")
+  h.outcome, h.phase = "skinned", "over"
+  local res = T:HuntFinish(h)
+  ck(res.grade and res.grade.key == "ragged" and res.uncut, "an uncut pelt is Ragged: " .. tostring(res.grade and res.grade.key))
+  -- the clock running out before the first cut: Ragged too
+  hs.leads = 3
+  h = T:HuntStart("humar")
+  TRACK(h); if h.phase == "stalk" then STALK(h) end
+  H.Step(h, h.total + 5)
+  res = T:HuntFinish(h)
+  ck(h.outcome == "skinned" and res.grade.key == "ragged", "out of time before the cut: Ragged")
+  -- scrubbing back and forth on a finished part never wins back accuracy lost by straying
+  local b = H.BEAST_BY_KEY.humar
+  local function cut(scrub)
+    local k = H.NewSkin(b, { seed = 77 })
+    local x, y = k:PointAt(0)
+    k:Press(x, y)
+    local s = 0
+    for _ = 1, 30 do s = s + 3; local px, py = k:PointAt(s); k:Move(px, py + k.tol * 1.4) end   -- a stray
+    for _ = 1, 60 do s = s + 3; local px, py = k:PointAt(s); if not k.holding then local qx, qy = k:PointAt(k.progress); k:Press(qx, qy) end; k:Move(px, py) end
+    if scrub then
+      for _ = 1, 40 do
+        for d = 1, 6 do local px, py = k:PointAt(k.progress - 2 * d); k:Move(px, py) end
+        for d = 5, 0, -1 do local px, py = k:PointAt(k.progress - 2 * d); k:Move(px, py) end
+      end
+    end
+    while not k:Done() do s = math.min(k.len, s + 3); local px, py = k:PointAt(s); if not k.holding then local qx, qy = k:PointAt(k.progress); k:Press(qx, qy) end; k:Move(px, py) end
+    return k:Score(), k
+  end
+  local plain, k1 = cut(false)
+  local scrubbed, k2 = cut(true)
+  ck(k1.offLen > 0 and plain < 1, "the stray costs accuracy: " .. plain)
+  ck(scrubbed <= plain + 1e-9, string.format("no accuracy from scrubbing: %.4f vs %.4f", scrubbed, plain))
+  ck(k2.onLen <= k2.len + 1e-6, "on-line length never more than the cut")
+  -- Lodge Mastery opens when the Lodge rank arrives (a work order), not only after a hunt
+  local realRank = T.GuildRank
+  T.GuildRank = function() return 2 end
+  hs.stars, hs.mastery = 80, 0
+  H.CheckMastery(T, hs)
+  ck(hs.mastery == 4, "held at 4: " .. hs.mastery)
+  T.GuildRank = function() return 3 end
+  H.MODULE.advance(T, 1)
+  ck(hs.mastery == 5, "Mastery 5 once Journeyman arrives: " .. hs.mastery)
+  T.GuildRank = realRank
+  -- the locked-beast line names the spot to buy
+  hs.reach = 1
+  local ok, why = T:HuntBeastOpen("razormaw")
+  ck(not ok and why == "Buy the Wetlands Raptors on the Professions page to find this beast's tracks.", "the locked line: " .. tostring(why))
+  ok, why = T:HuntBeastOpen("huhuran")
+  ck(not ok and why == "Buy the Silithid Swarm on the Professions page to find this beast's tracks.", "no (Ahn'Qiraj): " .. tostring(why))
+  -- the quest names what counts
+  for _, t in ipairs(T.QUEST_TEMPLATES and T.QUEST_TEMPLATES.daily or {}) do
+    if t[3] == "rareHunts" then ck(t[2] == "Skin %s beast(s) in The Rare Hunt.", "the quest text: " .. t[2]) end
+  end
+  -- the UI: the cache is banked when the Hunt opens, the model loads again when the view shows
+  T:CreateWindow()
+  local win = T.window
+  win:Show()
+  win:SelectTab(win.TAB_PROFESSIONS)
+  win:Refresh()
+  local UI = T.UI.HUNT
+  hs.up.scouts = 1
+  hs.pg.idle.amt = 120
+  local sp = hs.spoor
+  UI.Open("hunt")
+  local S = UI.S
+  if UI.view.help then UI.view.help:Hide() end
+  ck(hs.spoor >= sp + 120 and hs.pg.idle.amt < 1, "the Camp Cache banked on open: " .. hs.spoor - sp)
+  local loads = 0
+  local realSet = S.model.SetDisplayInfo
+  S.model.SetDisplayInfo = function(m, ...) loads = loads + 1; if realSet then return realSet(m, ...) end end
+  UI.ModelReload()
+  ck(loads == 1 and S.model:IsShown(), "the idle model reloads")
+  -- a hunt to the stalk: the model loads there even for the same beast
+  hs.leads = 3
+  T:HuntState().pg.d.hunts = 0
+  local cx, cy = 0, 0
+  UI.CursorOverride = function() return cx, cy end
+  local hh = UI.Start()
+  ck(hh, "a hunt from the view")
+  loads = 0
+  TRACK(hh)
+  UI.Render(1 / 60)
+  ck(hh.phase == "stalk" and loads >= 1 and S.model:IsShown(), "the stalk loads the model: " .. loads)
+  loads = 0
+  UI.ModelReload()
+  ck(loads == 1, "the stalk's model reloads when the view shows again")
+  -- the HUD sets its clock text only when the whole second changes
+  local sets = 0
+  local realText = S.hudTime.SetText
+  S.hudTime.SetText = function(f, ...) sets = sets + 1; return realText(f, ...) end
+  for _ = 1, 30 do UI.Render(1 / 60) end
+  ck(sets <= 1, "the clock text is set once a second at most: " .. sets)
+  S.hudTime.SetText = realText
+  S.model.SetDisplayInfo = realSet
+  UI.view:Close()
+  UI.CursorOverride = nil
+''', "review")
 
 
 def _text():

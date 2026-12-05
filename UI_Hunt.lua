@@ -175,7 +175,8 @@ local function showIdle()
   local b = curBeast()
   setBackground(b)
   S.idle:Show()
-  if S.modelBeast ~= b.key or S.modelAlbino then modelLoad(b, false) else S.model:Show() end
+  -- (loaded again every time: a model can come back empty after its frame was hidden)
+  modelLoad(b, false)
   placeBeast(440, 290, 240, 200)
   face(-0.7); anim(0)
   S.idle.name:SetText(b.name)
@@ -251,7 +252,7 @@ local function showStalk(h)
       at(o, bu.x, bu.y - bu.r * 0.2); o:Show()
     else o:Hide() end
   end
-  if S.modelBeast ~= h.beast.key or S.modelAlbino ~= (h.albino and true or false) then modelLoad(h.beast, h.albino and true or false) else S.model:Show() end
+  modelLoad(h.beast, h.albino and true or false)   -- (again every time, as on the idle field)
   setShown(S.glow, h.albino)
   S.cat:Show(); S.mark:Show()
   if s.snareOn then
@@ -355,8 +356,7 @@ local function finish()
       local last = h.trail.path[#h.trail.path]
       S.floats:Add("+" .. big(res.spoor) .. " Spoor", last.x, last.y - 20, GOLD, true)
       S.parts:Emit(last.x, last.y, 10, "sparkle", { size = 0.8 })
-      local st = TCF:HuntState()
-      local sub = (st.up.streak or 0) > 0 and string.format("Streak %d. Click the field for the next Cold Trail", st.streakN) or "Click the field for the next Cold Trail"
+      local sub = res.streakOn and string.format("Streak %d. Click the field for the next Cold Trail", res.streakN or 0) or "Click the field for the next Cold Trail"
       S.banner:Play(g.name .. " trail", sub, g.color)
       TCF:PGSound("loot", 3)
     end
@@ -528,6 +528,14 @@ local function alertColor(a)
   return 1, 0.9 - (a - 0.5) * 1.3, 0.3
 end
 
+local SCENT_BACK = {}   -- "Fresh, pointing back" and the others, built once
+local function scentWord(word, back)
+  if not back then return word end
+  local w = SCENT_BACK[word]
+  if not w then w = word .. ", pointing back"; SCENT_BACK[word] = w end
+  return w
+end
+
 local function renderTrack(h, e)
   local tr = h.trail
   if S.stepShown ~= tr.step then layoutPrints(h) end
@@ -568,8 +576,9 @@ local function renderTrack(h, e)
     elseif hoverRead >= 0.7 then word = "Fresh"
     elseif hoverRead >= 0.45 then word = "Old"
     else word = "Stale" end
-    if hoverP.flip and hoverRead then word = word .. ", pointing back" end
-    S.scent:SetText(word); at(S.scent, hoverP.x, hoverP.y + 30); S.scent:Show()
+    word = scentWord(word, hoverP.flip and hoverRead)
+    if word ~= S.lastScent then S.scent:SetText(word); S.lastScent = word end
+    at(S.scent, hoverP.x, hoverP.y + 30); S.scent:Show()
   else S.scent:Hide() end
 end
 
@@ -687,18 +696,32 @@ function UIH.RefreshHud()
     if hint ~= S.lastHint then S.hint:SetText(hint); S.lastHint = hint end
     return
   end
-  local name = h.cold and "Cold Trail" or ((h.albino and "Albino " or "") .. h.beast.name .. (h.elder and " (Elder)" or "") .. (h.practice and " (practice)" or ""))
-  if name ~= S.lastName then S.hudName:SetText(name); S.lastName = name end
-  local phaseName = h.phase == "track" and string.format("Track  %d / %d", min(h.trail.step, h.trail.steps), h.trail.steps)
-    or h.phase == "stalk" and "Stalk" or h.phase == "skin" and string.format("Skin  %d%%", floor(h.skin:Completion() * 100)) or ""
-  S.hudPhase:SetText(phaseName)
+  if h ~= S.nameHunt then
+    S.nameHunt = h
+    S.hudName:SetText(h.cold and "Cold Trail" or ((h.albino and "Albino " or "") .. h.beast.name .. (h.elder and " (Elder)" or "") .. (h.practice and " (practice)" or "")))
+  end
+  -- (the strings are built only when the step, the percent or the whole second changes)
+  local pk
+  if h.phase == "track" then pk = min(h.trail.step, h.trail.steps)
+  elseif h.phase == "skin" then pk = 1000 + floor(h.skin:Completion() * 100)
+  else pk = h.phase end
+  if pk ~= S.lastPhaseKey or h ~= S.lastHudHunt then
+    S.lastPhaseKey, S.lastHudHunt = pk, h
+    S.hudPhase:SetText(h.phase == "track" and string.format("Track  %d / %d", pk, h.trail.steps)
+      or h.phase == "stalk" and "Stalk" or h.phase == "skin" and string.format("Skin  %d%%", pk - 1000) or "")
+  end
   local left = H().Left(h)
   local frac = left / max(1, h.total)
   S.timeFill:SetWidth(max(1, 196 * frac))
   local warn = frac < 0.25
   S.timeFill:SetVertexColor(warn and 1 or 0.45, warn and 0.4 or 0.85, warn and 0.35 or 0.5)
-  S.hudTime:SetText(string.format("%d s", math.ceil(left)))
+  local secs = math.ceil(left)
+  if secs ~= S.lastSecs then S.hudTime:SetText(string.format("%d s", secs)); S.lastSecs = secs end
   setShown(S.alertBox, h.phase == "stalk")
+  -- the hint changes with the hunt, its phase and a snare still to set: built only then
+  local snareDue = h.phase == "stalk" and h.stalk.snareOn and not h.stalk.snarePos and true or false
+  if h == S.hintHunt and h.phase == S.hintPhase and snareDue == S.hintSnare then return end
+  S.hintHunt, S.hintPhase, S.hintSnare = h, h.phase, snareDue
   local hint = PHASE_HINT[h.phase] or ""
   if h.phase == "track" then
     local st = h.trail.style
@@ -710,7 +733,7 @@ function UIH.RefreshHud()
     if s.style.heads then hint = hint .. " Two heads: stay out of the red half."
     elseif s.style.walker then hint = hint .. " When he stomps toward you, be in a bush."
     elseif s.style.pulse then hint = hint .. " Hold still as the sensing ring passes." end
-    if s.snareOn and not s.snarePos then hint = hint .. " Right-click to set your snare across the dotted escape path." end
+    if snareDue then hint = hint .. " Right-click to set your snare across the dotted escape path." end
   end
   if hint ~= S.lastHint then S.hint:SetText(hint); S.lastHint = hint end
 end
@@ -1031,6 +1054,7 @@ function UIH.Refresh()
     clearResult(); S.locked:Hide(); S.tried = nil; S.h = nil; S.trailRes = nil; S.elder = nil
     S.cls = TCF.db and TCF.db.class
     UIH.TakePackNote()
+    UIH.BankCache()
     showIdle()
   end
   local k = view.tabKey or "hunt"
@@ -1042,8 +1066,33 @@ function UIH.Refresh()
   view:SetSign(nil, string.format("%s  %s %s", row.name, spoorIcon(12), big(st.spoor)))
 end
 
--- a hunt left half-way when the view closes ends as it stands: a cut in progress pays for what
--- was cut, anything earlier counts as the beast getting away
+-- the view shows again (opened, or back from another main tab while a hunt runs): the model is
+-- loaded again, as a model can come back empty after its frame was hidden
+local function modelReload()
+  if not S then return end
+  local h = S.h
+  if h and not h.done then
+    if h.phase == "stalk" then modelLoad(h.beast, h.albino and true or false) end
+  elseif S.idle:IsShown() then
+    modelLoad(curBeast(), false); face(-0.7); anim(0)
+  end
+end
+UIH.ModelReload = modelReload
+
+-- the Camp Cache is banked into Spoor when you open the Hunt with a skinning cat (and when you
+-- switch to another cat with the Hunt open), so each cat's scouts are paid on a visit
+function UIH.BankCache()
+  if not TCF:HuntOpen() then return 0 end
+  local n = TCF:HuntCollect() or 0
+  if n > 0 then
+    TCF:Print(string.format("Your scouts brought back %s Spoor.", big(n)))
+    if S and S.floats then S.floats:Add("+" .. big(n) .. " Spoor from the Camp Cache", FW / 2, 60, GOLD, true) end
+  end
+  return n
+end
+
+-- a hunt left half-way when the view closes ends as it stands: a cut you started is graded as it
+-- is (a pelt never cut is Ragged), anything earlier counts as the beast getting away
 local function finishOnClose()
   local h = S.h
   if not h or h.done then return end
@@ -1058,9 +1107,9 @@ end
 local function build(win)
   local Ui = U()
   view = TCF.UI.PG.Takeover(win, { key = "hunt", title = "The Rare Hunt", sub = "Fresh Tracks", icon = "INV_Misc_Pelt_Wolf_01",
-    backTip = "Back to the Professions page. A hunt still running ends as it stands: a cut in progress pays for what was cut, anything earlier lets the beast get away.",
+    backTip = "Back to the Professions page. A hunt still running ends as it stands: a pelt you started to cut is graded as it is (Ragged if you never started), anything earlier lets the beast get away.",
     onOpen = function(v)
-      if TCF:HuntOpen() then TCF:HuntReach(); TCF:HuntLeads() end
+      if TCF:HuntOpen() then TCF:HuntReach(); TCF:HuntLeads(); UIH.BankCache() end
       UIH.TakePackNote()
       UIH.SelectTab(v.tabKey or "hunt")
     end,
@@ -1084,6 +1133,9 @@ local function build(win)
   local help = Ui.Button(view.top, "How it works", 120, 24, function() UIH.Help() end)
   help:SetPoint("TOPRIGHT", 0, 0)
   buildHunt(view.pages.hunt)
+  -- (a watcher: its OnShow runs each time the view shows, also when you come back from another tab)
+  local watch = CreateFrame("Frame", nil, view); watch:SetSize(1, 1); watch:SetPoint("TOPLEFT", 0, 0)
+  watch:SetScript("OnShow", function() modelReload() end)
   if UIH.BuildTabs then UIH.BuildTabs(view.pages) end
   -- the help card
   local Hc = TCF.UI.PG.Overlay(view.area, { w = 600, h = 400, title = "The Rare Hunt", dim = 0.5 })
