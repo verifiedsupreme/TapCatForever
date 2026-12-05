@@ -56,6 +56,9 @@
 --     TCF:ToolLevel(prof)  TCF:ToolMult(prof, lvl)  TCF:ToolCost(prof, lvl)  TCF:ToolCooldown(prof, lvl)
 --     TCF:ToolReadyIn(prof)  TCF:ToolCycleShare(prof, i)  TCF:ToolGold(prof, i)  TCF:ToolRolls(prof, lvl)
 --     TCF:ToolName(prof, lvl)  ("Iron Skinning Knife (Lv 23)")   TCF:UpgradeTool(prof)
+--     TCF:ToolUpgrade(prof) -> level, cost: the next upgrade, up to the next level that adds something
+--     (1.8.0; levels 47-59, 61-74, ... add nothing and are never sold one by one)   TCF:ToolUpgradeCost(prof)
+--     TCF:ToolLevelAdds(prof, lvl) -> any, pay, faster, roll   TCF:ToolUpgradeAdds(prof) (tooltip words)
 --   Hand speed (1.6), one per family, kept when the business is sold: shortens the click cooldown
 --     TCF:SpeedLevel(prof)  TCF:SpeedCost(prof, lvl)  TCF:SpeedMult(lvl)  TCF:UpgradeSpeed(prof)
 --     TCF:ClicksPerSecond(prof, toolLvl, speedLvl)   TCF.SPEED_MAX levels
@@ -1002,13 +1005,50 @@ function TCF:ToolName(prof, lvl)
   local n = f.tool[min(#f.tool, floor(lvl / 10) + 1)]
   return string.format("%s (Lv %d)", n, lvl)
 end
+-- (1.8.0) what tool level lvl adds over the level before it: more of a spot's output per click
+-- (up to level 21), a faster click (up to level 46) or another roll for a material (every 15 levels).
+-- -> adds anything, pay, faster, roll
+function TCF:ToolLevelAdds(prof, lvl)
+  local pay = self:ToolSeconds(prof, lvl) > self:ToolSeconds(prof, lvl - 1)
+  local faster = self:ToolCooldown(prof, lvl) < self:ToolCooldown(prof, lvl - 1)
+  local roll = self:ToolRolls(prof, lvl) > self:ToolRolls(prof, lvl - 1)
+  return pay or faster or roll, pay, faster, roll
+end
+-- (1.8.0) the next tool upgrade never stops on a level that adds nothing: it goes from the tool's
+-- level up to the next level that adds something, for the sum of the levels' prices. Below level 46
+-- that is always one level; from there it is the next roll (60, 75, 90 and so on). A cat already on
+-- a level in between (bought before 1.8.0) goes on to the next roll the same way.
+-- -> the level it upgrades to, the Trade Gold it costs
+function TCF:ToolUpgrade(prof, lvl)
+  lvl = lvl or self:ToolLevel(prof)
+  local t, cost = lvl, 0
+  repeat
+    cost = cost + self:ToolCost(prof, t)
+    t = t + 1
+  until t >= lvl + 15 or self:ToolLevelAdds(prof, t)
+  return t, cost
+end
+function TCF:ToolUpgradeCost(prof) local _, cost = self:ToolUpgrade(prof); return cost end
+-- buys the next tool upgrade (TCF:ToolUpgrade): one level, or all the levels up to the next one that adds something
 function TCF:UpgradeTool(prof)
   local f = famOf(self, prof)
-  if not self:SpendGold(self:ToolCost(f)) then return false end
+  local to, cost = self:ToolUpgrade(f)
+  if not self:SpendGold(cost) then return false end
   local s = S(self)
-  s.tools[f] = (s.tools[f] or 0) + 1
+  s.tools[f] = to
   self:MarkDirty()
   return true
+end
+-- (1.8.0) what the next tool upgrade adds, for its tooltip: "adds a roll for cloth", "makes clicks a little faster"
+function TCF:ToolUpgradeAdds(prof)
+  local to = self:ToolUpgrade(prof)
+  local _, pay, faster, roll = self:ToolLevelAdds(prof, to)
+  local mat = TCF.FAMILIES[famOf(self, prof)].matNoun
+  local parts = {}
+  if pay then parts[#parts + 1] = "makes each click worth more" end
+  if faster then parts[#parts + 1] = "makes clicks a little faster" end
+  if roll then parts[#parts + 1] = "adds a roll for " .. mat end
+  return table.concat(parts, " and ")
 end
 
 -- Work spot i by hand with the family's tool (works on the first spot from the start)

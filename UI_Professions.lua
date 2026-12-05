@@ -357,27 +357,26 @@ TCF.UI.Builders.professions = function(page, win)
   Tip(toolBtn, function(tt)
     local fam, f = FAM(), FT()
     tt:AddLine("Upgrade your " .. f.toolNoun:lower(), 1, 0.82, 0)
-    -- (1.8.0) a click pays at most TCF.PICK_MAX_SECONDS of a spot's output, however high the tool
+    -- (1.8.0) a click pays at most TCF.PICK_MAX_SECONDS of a spot's output, however high the tool.
+    -- At the cap a level only shortens the click (until level 46) or adds a roll (every 15 levels), and the
+    -- upgrade goes straight to the next level that adds something (TCF:ToolUpgrade): say what it adds
+    -- and, when it buys several levels, that the ones in between add nothing by themselves
     local secs, maxSecs = TCF:ToolSeconds(fam), TCF.PICK_MAX_SECONDS
-    if TCF:ToolSeconds(fam, TCF:ToolLevel(fam) + 1) > secs then
+    local lvl = TCF:ToolLevel(fam)
+    local to, cost = TCF:ToolUpgrade(fam)
+    if TCF:ToolSeconds(fam, to) > secs then
       tt:AddLine(string.format("%s -> Lv %d: each click is worth 15%% more of a %s's output, on every %s, up to %d seconds of its output (now %.1f seconds).",
-        TCF:ToolName(fam), TCF:ToolLevel(fam) + 1, f.spotNoun, f.spotNoun, maxSecs, secs), 1, 1, 1, true)
+        TCF:ToolName(fam), to, f.spotNoun, f.spotNoun, maxSecs, secs), 1, 1, 1, true)
+    elseif to == lvl + 1 then
+      tt:AddLine(string.format("%s -> Lv %d: each click already pays the most it can, %d seconds of a %s's output. This level %s.",
+        TCF:ToolName(fam), to, maxSecs, f.spotNoun, TCF:ToolUpgradeAdds(fam)), 1, 1, 1, true)
     else
-      -- at the cap a level only shortens the click (until about level 46) or adds a roll (every 15 levels):
-      -- say what this one does, or that it does nothing by itself
-      local lvl = TCF:ToolLevel(fam)
-      local faster = TCF:ToolCooldown(fam, lvl + 1) < TCF:ToolCooldown(fam, lvl)
-      local roll = TCF:ToolRolls(fam, lvl + 1) > TCF:ToolRolls(fam, lvl)
-      local adds
-      if faster and roll then adds = "This level makes clicks a little faster and adds a roll for " .. f.matNoun .. "."
-      elseif faster then adds = "This level makes clicks a little faster."
-      elseif roll then adds = "This level adds a roll for " .. f.matNoun .. "."
-      else
-        adds = string.format("This level adds nothing by itself: clicks are already as fast as a tool makes them. The next roll for %s comes at level %d.",
-          f.matNoun, 15 * math.ceil((lvl + 1) / 15))
-      end
-      tt:AddLine(string.format("%s -> Lv %d: each click already pays the most it can, %d seconds of a %s's output. %s",
-        TCF:ToolName(fam), lvl + 1, maxSecs, f.spotNoun, adds), 1, 1, 1, true)
+      tt:AddLine(string.format("Upgrade to level %d: %s.", to, TCF:ToolUpgradeAdds(fam)), 1, 1, 1, true)
+      local between = to - 1 > lvl + 1 and string.format("levels %d to %d add nothing by themselves", lvl + 1, to - 1)
+        or string.format("level %d adds nothing by itself", lvl + 1)
+      tt:AddLine(string.format("Each click already pays the most it can, %d seconds of a %s's output, and is as fast as a tool makes it, " ..
+        "so %s. This upgrade buys all %d levels at once, for %s Trade Gold.",
+        maxSecs, f.spotNoun, between, to - lvl, TCF.FormatBig(cost)), 1, 1, 1, true)
     end
     local cd = TCF:ToolCooldown(fam)
     if cd > 0.75 then
@@ -476,9 +475,11 @@ TCF.UI.Builders.professions = function(page, win)
   local function refreshSpots(fam)
     local f = TCF.FAMILIES[fam]
     local s = TCF:ProfState()
-    local cost = TCF:ToolCost(fam)
+    -- (1.8.0) the next upgrade: one level, or all of them up to the next level that adds something
+    local toolTo, cost = TCF:ToolUpgrade(fam)
     -- the last word of the tool ("Knife" for the Skinning Knife) keeps the label inside the button
-    toolBtn:SetText(string.format("Upgrade %s  %s", f.toolNoun:match("(%S+)$") or f.toolNoun, TCF.GoldStr(cost, 10)))
+    if toolTo > TCF:ToolLevel(fam) + 1 then toolBtn:SetText(string.format("Upgrade to Lv %d  %s", toolTo, TCF.GoldStr(cost, 10)))
+    else toolBtn:SetText(string.format("Upgrade %s  %s", f.toolNoun:match("(%S+)$") or f.toolNoun, TCF.GoldStr(cost, 10))) end
     fitText(toolBtn)
     toolBtn:SetEnabled(s.gold >= cost)
     local slvl, scost = TCF:SpeedLevel(fam), TCF:SpeedCost(fam)

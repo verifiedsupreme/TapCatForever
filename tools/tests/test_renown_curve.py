@@ -190,7 +190,7 @@ def check(seed, load_addon):
 
       ---------------------------------------------------------------- the tool button's tooltip at the cap
       -- past level 22 a level only shortens the click (until about level 46) or adds a roll (every 15 levels):
-      -- the tooltip says which, or that this level adds nothing by itself
+      -- the tooltip says which; from level 46 the upgrade buys every level up to the next roll and says so
       T:ToggleWindow()
       local win = T.window
       win:SelectTab(win.TAB_PROFESSIONS)
@@ -221,9 +221,10 @@ def check(seed, load_addon):
         tx = tip(44)
         ck(tx:find("faster and adds a roll", 1, true), "level 45 is faster and rolls more: " .. tx)
         ck(T:ToolCooldown(fam, 46) == 0.75 and T:ToolCooldown(fam, 45) > 0.75, "level 46 is the first at 0.75 s")
+        -- (1.8.0) levels 47-59 add nothing: the upgrade goes straight to level 60 and says so
         tx = tip(50)
-        ck(tx:find("adds nothing by itself", 1, true) and tx:find("level 60", 1, true) and tx:find("as short as a tool makes it", 1, true),
-          "level 51 adds nothing, the next roll at 60: " .. tx)
+        ck(tx:find("Upgrade to level 60: adds a roll for", 1, true) and tx:find("levels 51 to 59 add nothing by themselves", 1, true)
+          and tx:find("as short as a tool makes it", 1, true), "from level 50 the upgrade goes to 60, the next roll: " .. tx)
         ck(not tx:find("faster", 1, true), "no promise of faster clicks at the floor: " .. tx)
         tx = tip(59)
         ck(tx:find("This level adds a roll for", 1, true), "level 60 adds a roll: " .. tx)

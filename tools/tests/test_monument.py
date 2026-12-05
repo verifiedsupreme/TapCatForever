@@ -29,22 +29,31 @@ def check(seed, load_addon):
       ck(T:ExchangeBuy(1) == false, "nothing to buy before tier 1")
 
       -- costs
-      ck(near(T.MonumentCost(1), 8e9) and near(T.MonumentCost(10), 1e9 * 8 ^ 10), "tier n costs 1e9 * 8^n")
-      ck(T.MonumentTierCoins(3) == 300 and T.MonumentTierCoins(20) == 2000 and T.MonumentTierCoins(40) == 2000, "TapCoins: 100 * n, at most 2000")
+      -- (1.8.0 retune) tier n costs 1.2e5 * n^12; TapCoins 50 * n, at most 1,000
+      ck(T.MONUMENT_BASE == 1.2e5 and T.MONUMENT_POWER == 12, "the constants")
+      ck(near(T.MonumentCost(1), 1.2e5) and near(T.MonumentCost(10), 1.2e17) and near(T.MonumentCost(20), 1.2e5 * 20 ^ 12), "tier n costs 1.2e5 * n^12")
+      local up = true
+      for n = 2, 300 do
+        local r = T.MonumentCost(n) / T.MonumentCost(n - 1)
+        if not (r > 1 and r <= T.MonumentCost(n - 1) / math.max(1, T.MonumentCost(n - 2)) + 1e-9) then up = false end
+        if T.MonumentCost(n) ~= T.MonumentCost(n) or T.MonumentCost(n) == math.huge then up = false end
+      end
+      ck(up, "every tier costs more than the last, by a factor that shrinks, and fits a number up to tier 300")
+      ck(T.MonumentTierCoins(3) == 150 and T.MonumentTierCoins(20) == 1000 and T.MonumentTierCoins(40) == 1000, "TapCoins: 50 * n, at most 1000")
 
       -- pouring: partial, then exactly the rest
-      s.gold = 5e9
+      s.gold = 5e4
       local ok = T:MonumentPour("all")
-      ck(ok and m.tier == 0 and near(m.progress, 5e9) and s.gold == 0, "5B poured: no tier yet, kept as progress")
+      ck(ok and m.tier == 0 and near(m.progress, 5e4) and s.gold == 0, "50K poured: no tier yet, kept as progress")
       ck(T:MonumentPour("all") == false, "nothing to pour with no gold")
       ck(T:MonumentPour(0 / 0) == false and T:MonumentPour(-5) == false, "a broken amount pours nothing")
-      s.gold = 1e9
-      ck(T:MonumentPour("tier") == false and s.gold == 1e9, "Finish tier needs the whole rest")
-      s.gold = 4e9
+      s.gold = 2e4
+      ck(T:MonumentPour("tier") == false and s.gold == 2e4, "Finish tier needs the whole rest")
+      s.gold = 9e4
       local coins0 = T.db.coins
       ok = T:MonumentPour("tier")
-      ck(ok and m.tier == 1 and m.progress < 1 and near(s.gold, 1e9), "Finish tier pours exactly what tier 1 needs")
-      ck(T.db.coins == coins0 + 100, "tier 1 pays 100 TapCoins: " .. (T.db.coins - coins0))
+      ck(ok and m.tier == 1 and m.progress < 1 and near(s.gold, 2e4), "Finish tier pours exactly what tier 1 needs")
+      ck(T.db.coins == coins0 + 50, "tier 1 pays 50 TapCoins: " .. (T.db.coins - coins0))
       ck(near(T:MonumentMult(), 1.01) and T:ExchangeOpen(), "tier 1: +1% Trade Gold, the exchange opens")
       ck(T.MonumentLook(1).key == "stone" and T.MonumentLook(0).key == "plinth", "tier 1 is a stone statue")
 
@@ -56,7 +65,7 @@ def check(seed, load_addon):
       _chat = {}
       ok = T:MonumentPour("all")
       ck(ok and m.tier == 10, "enough for tiers 2 to 10 raises it to 10: " .. m.tier)
-      ck(T.db.coins - coins0 == 5400, "tiers 2 to 10 pay 200 + ... + 1000 TapCoins: " .. (T.db.coins - coins0))
+      ck(T.db.coins - coins0 == 2700, "tiers 2 to 10 pay 100 + ... + 500 TapCoins: " .. (T.db.coins - coins0))
       ck(T.db.titles and T.db.titles["Tycoon"], "tier 10 gives the Tycoon title")
       ck(T.MonumentLook(10).key == "silver", "tier 10 is silver")
       for _, line in ipairs(_chat) do ck(not line:find("!", 1, true), "no exclamation marks: " .. line) end

@@ -40,17 +40,24 @@
       hand speed.
 
   python3 tools/trade_sim.py --renown [--good | --casual] [--hours H] [--days D] [--click C] [--k K] [--step S] [--trace]
+                            [--monument SHARE] [--montrace]
       (1.8.0) How fast Renown grows for one cat that plays the whole business: the hand tool clicked
       whenever it is ready on the spot that pays most per click (a glint or rich spot first, the
-      stash when one turns up, never during a patrol), hand tool levels bought whenever one costs at
-      most a fifth of the Trade Gold in hand, upgrades, helpers and spots bought every 5 s, every
-      Renown shop perk and Prosperity bought after each sale, the Monument filled before each sale,
-      and the business sold (checked every 5 minutes) whenever the sale gives at least K times its
-      Renown (default 1: it doubles). Offline time is the game's own login catch-up (24 h cap).
+      stash when one turns up, never during a patrol), the next hand tool upgrade (TCF:ToolUpgrade:
+      all the levels up to the next one that adds something) bought whenever it costs at most a
+      fifth of the Trade Gold in hand, upgrades, helpers and spots bought every 5 s, every Renown
+      shop perk and Prosperity bought after each sale, and the business sold (checked every 5
+      minutes) whenever the sale gives at least K times its Renown (default 1: it doubles). The
+      Monument: after the first sale, every 5 s a quarter (SHARE, default 0.25; 0 for none) of the
+      Trade Gold earned since the last look, out of what is left after buying, and all of the Trade
+      Gold in hand before each sale. Offline time is the game's own login catch-up (24 h cap).
       --good (default): 3 h online a day, clicking all of it, 30 days. --casual: 2 h a day,
-      clicking 30% of it. Prints Renown, Trade Gold earned, sales, tool level and spots on days
-      1, 2, 3, 5, 7, 10, 14, 21, 25 and 30, and the day Cooking's 50Qa is first earned in total and
-      first earned in one run. About 3 to 5 minutes for 30 good days.
+      clicking 30% of it. Prints Renown, Trade Gold earned, sales, tool level, spots and Monument
+      tier on days 1, 2, 3, 5, 7, 10, 14, 21, 25, 30, 45, 60, 90, 120, 150, 180, 240, 300 and 365,
+      the day Cooking's 50Qa is first earned in total and first earned in one run, the day each
+      Monument look's tier is reached and the TapCoins its tiers paid. --montrace prints a line a
+      day (MON day, earned in total, poured, tier, tiers paid). About 3 to 5 minutes for 30 good
+      days, 4 s a day after that.
       The investigation behind 1.8.0's Renown fix used this model (hand tool clicks were most of
       the Trade Gold, so a balance run without them is far too slow).
 """
@@ -132,7 +139,7 @@ local function buy()
   for _, u in ipairs(TCF.UPGRADES[fam]) do if not s.upgrades[u.id] and u.cost <= s.gold then TCF:BuyUpgrade(u.id) end end
   for i = 1, #P.ops do if not P.ops[i].mgr and P.ops[i].n > 0 then TCF:HireForeman(fam, i) end end
   for guard = 1, 200 do
-    if TCF:ToolCost(fam) <= 0.2 * s.gold then TCF:UpgradeTool(fam) else break end
+    if TCF:ToolUpgradeCost(fam) <= 0.2 * s.gold then TCF:UpgradeTool(fam) else break end
   end
   for i = #P.ops, 1, -1 do TCF:BuyOp(fam, i, "max") end
 end
@@ -350,7 +357,7 @@ return table.concat(out, "\n")
 RENOWN = r'''
 local P = _SIMP
 local TCF = TapCatForever
-local hours, days, K, click, step, trace = ...
+local hours, days, K, click, step, trace, monShare, monTrace = ...
 -- quiet and fast (P.start does the rest)
 TCF.ShowLootReveal = function() end
 TCF.AwardChest = function() end
@@ -369,13 +376,28 @@ local simT, lastSale, cg0 = 0, 0, 0
 local cookTotal, cookRun
 local PERKS = { "sharptools", "glints", "keeneye", "helpers", "orders", "rested", "masterwork" }
 
+local monLife = 0
 local function buyAll()
   for _, u in ipairs(TCF.UPGRADES[fam]) do if not s.upgrades[u.id] and u.cost <= s.gold then TCF:BuyUpgrade(u.id) end end
   for i = 1, NSPOT do if ops[i].n > 0 and not ops[i].mgr then TCF:HireForeman(fam, i) end end
   for guard = 1, 200 do
-    if TCF:ToolCost(fam) <= 0.2 * s.gold then TCF:UpgradeTool(fam) else break end
+    if TCF:ToolUpgradeCost(fam) <= 0.2 * s.gold then TCF:UpgradeTool(fam) else break end
   end
   for i = NSPOT, 1, -1 do TCF:BuyOp(fam, i, "max") end
+  -- (1.8.0) the Monument: a share of the Trade Gold earned since the last look (at most what is left
+  -- after everything else was bought), once the business has been sold once (a new player needs
+  -- every coin for its first spots)
+  local earned = s.lifetime - monLife
+  monLife = s.lifetime
+  if monShare > 0 and (s.renown or 0) > 0 and TCF.MonumentPour and s.gold >= 1 and earned > 0 then
+    pcall(TCF.MonumentPour, TCF, math.min(s.gold, earned * monShare))
+  end
+end
+local MONLOOK, monDay = { 1, 5, 10, 15, 20, 25, 30 }, {}
+local function noteMonument()
+  if not TCF.MonumentTier then return end
+  local t = TCF:MonumentTier()
+  for _, L in ipairs(MONLOOK) do if not monDay[L] and t >= L then monDay[L] = simT end end
 end
 local function buyPerks()
   if TCF.BuyRenownPerk then for _, k in ipairs(PERKS) do while TCF:BuyRenownPerk(k) do end end end
@@ -435,7 +457,7 @@ local function online(sec)
     if done >= nextPick then nextPick = nextPick + 5; best = P.bestSpot() end
     if done >= nextSell then
       nextSell = nextSell + 300
-      noteCooking()
+      noteCooking(); noteMonument()
       if maybeSell() then buyAll(); best = P.bestSpot() end
     end
   end
@@ -444,16 +466,20 @@ local function offline(sec)
   _clock = _clock + sec
   simT = simT + sec
   TCF:ProfessionsTick(true)   -- the game's own login catch-up (24 h cap)
-  noteCooking()
+  noteCooking(); noteMonument()
 end
 
 local out = {}
 local MARK = { [1] = true, [2] = true, [3] = true, [5] = true, [7] = true, [10] = true, [14] = true, [21] = true, [25] = true, [30] = true,
-  [45] = true, [60] = true, [90] = true }
+  [45] = true, [60] = true, [90] = true, [120] = true, [150] = true, [180] = true, [240] = true, [300] = true, [365] = true }
 local function spots() local n = {} for i = 1, NSPOT do n[i] = ops[i].n end return table.concat(n, "/") end
 for d = 1, days do
   online(hours * 3600)
   offline((24 - hours) * 3600)
+  if monTrace and TCF.MonumentState then
+    local m = TCF:MonumentState()
+    print(string.format("MON %d %.6g %.6g %d %d", d, s.lifetime, m.poured, m.tier, m.paid))
+  end
   if MARK[d] or d == days then
     out[#out + 1] = string.format("  day %2d  Renown %10s  earned %9s  next sale %9s  sales %3d  tool %3d (%.1fs a click)  spots %s  Monument %d  Prosperity %d  clicks %.0f%% of the gold",
       d, TCF.Commas(s.renown), TCF.FormatBig(s.lifetime), TCF.FormatBig(TCF:RenownOnReset()), stats.sales, TCF:ToolLevel(fam), TCF:ToolSeconds(fam),
@@ -465,6 +491,15 @@ end
 local function day(t) return t and string.format("day %.1f", t / 86400) or "not reached" end
 out[#out + 1] = string.format("  Cooking (%s): earned in total %s, earned in one run %s", TCF.FormatBig(TCF.PROF_BY_KEY.cooking.gold), day(cookTotal), day(cookRun))
 out[#out + 1] = string.format("  %d clicks by hand (%d on glints, %d on rich spots), %d stashes", stats.clicks, stats.glints, stats.rich, stats.stash)
+if TCF.MonumentState then
+  local m, parts = TCF:MonumentState(), {}
+  for _, L in ipairs(MONLOOK) do parts[#parts + 1] = string.format("%d %s", L, day(monDay[L])) end
+  local coins = 0
+  for n = 1, m.paid do coins = coins + TCF.MonumentTierCoins(n) end
+  out[#out + 1] = string.format("  Monument (%.0f%% of the spare Trade Gold, all of it before a sale): tier %s", monShare * 100, table.concat(parts, ", tier "))
+  out[#out + 1] = string.format("  Monument: tier %d, %s Trade Gold poured (%.0f%% of all earned), %s TapCoins from its tiers (%.1f a day)",
+    m.tier, TCF.FormatBig(m.poured), 100 * m.poured / math.max(1, s.lifetime), TCF.Commas(coins), coins / days)
+end
 return table.concat(out, "\n")
 '''
 
@@ -543,13 +578,14 @@ def run_renown(argv):
     click = opt("--click", 0.3 if casual else 1.0)
     k = opt("--k", 1.0)
     step = opt("--step", 0.25)
+    mon = opt("--monument", 0.25)
     lua = H.load_addon()
     lua.execute(PLAYER)
     f = lua.execute("return function(...) local f = assert(loadstring([==[" + RENOWN + "]==])); return f(...) end")
     print("Renown pace (%s player): one cat, %.1f h online a day for %d days, clicking %.0f%% of it, selling when a sale gives %.2f x its Renown:"
           % ("casual" if casual else "good", hours, days, click * 100, k))
     sys.stdout.flush()
-    print(f(hours, days, k, click, step, "--trace" in argv))
+    print(f(hours, days, k, click, step, "--trace" in argv, mon, "--montrace" in argv))
     return 0
 
 
