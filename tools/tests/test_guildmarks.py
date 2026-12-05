@@ -67,6 +67,8 @@ def check(seed, load_addon):
       local own = 0
       for _, g in ipairs(goods) do if g.key:find("^gm_") then own = own + 1 end end
       ck(own == 8, "eight goods of the guild's own: " .. keys(craft))
+      -- (1.8.0) and the Darkmoon Faire's weekly Deck Box (FaireTies.lua)
+      ck(keys(craft):find("gm_deckbox", 1, true), "the Deck Box for a guild: " .. keys(craft))
       for i = 2, #goods do ck(goods[i].rank >= goods[i - 1].rank, "rank order: " .. keys(craft)) end
       ck(keys("blacksmithing"):find("gm_tabard_bs") and not keys("blacksmithing"):find("gm_tabard_tl"), "each guild sells its own tabard")
       for _, g in ipairs(T.QM_GOODS) do

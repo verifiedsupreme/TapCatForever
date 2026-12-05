@@ -297,7 +297,8 @@ function Cat:VecBurst(side)
     p.vx, p.vy = math.cos(a) * speed, math.sin(a) * speed
     p.spin = (math.random() - 0.5) * 6
     p.size = 30 + math.random() * 10
-    p.tex:SetTexture(ART .. "t_" .. it.art)
+    -- (1.8.0) a tap effect with several sprites (the Tarot Flurry's four cards) picks one for each
+    p.tex:SetTexture(ART .. "t_" .. (it.arts and it.arts[math.random(#it.arts)] or it.art))
     if it.rainbow then p.tex:SetVertexColor(hue(math.random())) else p.tex:SetVertexColor(it.c1[1], it.c1[2], it.c1[3]) end
     p.tex:Show()
   end

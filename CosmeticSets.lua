@@ -70,6 +70,8 @@ function TCF.AddCosmeticSet(def)
       icon = p.icon, source = "set", set = def.key, bossName = p.boss, word = p.word or PIECE_WORD[p.slot],
       craftSet = def.prof,    -- (1.7.0) a crafted set's piece: made by that profession (ProfSets.lua)
       chestSet = def.chest,   -- (1.7.12) a chest set's piece: chests drop it (Core.lua TCF:RollItem)
+      faireSet = def.faire,   -- (1.8.0) a Faire set's piece: Sayge's Darkmoon Deck gives it (FaireContent.lua)
+      arts = p.arts,          -- (1.8.0) a tap effect with more than one sprite (CatVector.lua picks one per burst)
       realDungeon = def.realDungeon }   -- (1.7.12) given for finishing that real dungeon
     -- bossName, not boss: gear items use it.boss as a number (an index into a tier's bosses)
     it.price = TCF.RARITY[it.rarity].price
@@ -96,7 +98,8 @@ end
 function TCF:ChestSetSources(rarity)
   local names = {}
   for _, ch in ipairs(TCF.CHESTS or {}) do
-    if not ch.gearOnly and ((ch.weights or {})[rarity] or 0) > 0 then names[#names + 1] = ch.plural or ch.name end
+    -- (1.8.0) not the Cat Treat Pouch, which no longer drops (old ones still can hold a piece)
+    if not ch.gearOnly and not ch.legacy and ((ch.weights or {})[rarity] or 0) > 0 then names[#names + 1] = ch.plural or ch.name end
   end
   if #names == 0 then return "chests" end
   if #names == 1 then return names[1] end
@@ -123,6 +126,8 @@ function TCF:CosmeticSetLines(it)
   local zone
   for _, t in ipairs(TCF.TIERS or {}) do if t.key == def.zone then zone = t.name end end
   local out = {}
+  -- (1.8.0) the Darkmoon Carnival set: featured Epics from Sayge's Darkmoon Deck (FaireContent.lua)
+  if def.faire and self.FaireSetLines then return self:FaireSetLines(it, def) end
   if def.realDungeon then
     -- (1.7.12) the whole set at once, for finishing the real dungeon (RealDungeons.lua)
     local have, total = self:CosmeticSetProgress(def.key)

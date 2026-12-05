@@ -26,7 +26,8 @@ def check(seed, load_addon):
         if it.source == "set" then
           ck(it.boss == nil, it.id .. ": no it.boss on a set piece")
           -- (1.7.0) the crafted profession sets (it.craftSet) come from a profession, not a boss
-          if it.craftSet or it.chestSet then ck(it.bossName == nil, it.id .. ": a crafted or chest set piece has no boss")
+          -- (1.8.0) and the Darkmoon Carnival set (it.faireSet) comes from Sayge's Darkmoon Deck
+          if it.craftSet or it.chestSet or it.faireSet then ck(it.bossName == nil, it.id .. ": a crafted, chest or Faire set piece has no boss")
           else nSet = nSet + 1; ck(type(it.bossName) == "string", it.id .. ": bossName") end
           local ok = pcall(function() return it.boss and it.boss > 0 end)
           ck(ok, it.id .. ": comparing it.boss does not error")

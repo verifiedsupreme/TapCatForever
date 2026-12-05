@@ -82,6 +82,15 @@ function TCF:CreateBag()
       tt:AddLine("Open one", 1, 0.82, 0)
       tt:AddLine("A level " .. (r.level or 1) .. " " .. r.chest.name .. ".", 1, 1, 1, true)
     end)
+    -- (1.8.0) old Cat Treat Pouches: Trade and Bundle under Open and All. Both open Silas Darkmoon's
+    -- offer, which shows exactly what each does for all your cats (UI_FairePouches.lua).
+    r.bundle = Button(r, "Bundle", 46, 20, function() if TCF.ShowPouchTrade then TCF:ShowPouchTrade() end end)
+    r.bundle:SetPoint("BOTTOMRIGHT", -8, 4)
+    r.trade = Button(r, "Trade", 46, 20, function() if TCF.ShowPouchTrade then TCF:ShowPouchTrade() end end)
+    r.trade:SetPoint("RIGHT", r.bundle, "LEFT", -4, 0)
+    Tip(r.trade, function(tt) if TCF.FairePouchTradeTip then TCF.FairePouchTradeTip(tt) end end)
+    Tip(r.bundle, function(tt) if TCF.FairePouchBundleTip then TCF.FairePouchBundleTip(tt) end end)
+    r.trade:Hide(); r.bundle:Hide()
     Tip(r, function(tt)
       if not r.chest then return end
       TCF:ChestOddsTooltip(tt, r.chest, nil, r.level)
@@ -118,7 +127,19 @@ function TCF:CreateBag()
         r.chest, r.level = ch, e.level
         r.icon:SetTexture(TCF.Icon(ch.icon))
         r.count:SetText(e.n > 1 and e.n or "")
-        r.name:SetText(ch.name)
+        -- (1.8.0) an old Cat Treat Pouch: "(old)", with Trade and Bundle under Open and All
+        local old = ch.legacy and true or false
+        r.name:SetText(old and (ch.name .. " (old)") or ch.name)
+        r.all:ClearAllPoints()
+        if old then r.all:SetPoint("TOPRIGHT", -8, -4) else r.all:SetPoint("RIGHT", -8, 0) end
+        -- (Trade only while the account's trade allowance lasts)
+        local can, boxes = 0, 0
+        if old and TCF.FaireOldPouches then
+          local _, c, b = TCF:FaireOldPouches()
+          can, boxes = c, b
+        end
+        r.trade:SetShown(old and can > 0); r.bundle:SetShown(old)
+        r.bundle:SetEnabled(boxes > 0)
         -- the level stamp (grey once the cat has outgrown it); the count is on the icon and where
         -- the chest comes from is in the row's tooltip
         local far = cd and e.level < (cd.level or 1) - 10
@@ -163,6 +184,10 @@ function TCF:OpenAllChests(key, level)
     lines[#lines + 1] = msg
   end
   self.openingAll = true
+  -- (1.8.0) the rewards wait for the Haul (FaireReveal.lua): a wave of cards over every chest opened,
+  -- then the best item in the loot box. Without it they go to the loot box as before.
+  local haul = self.PlayFaireReveal and {} or nil
+  self.haulCapture = haul
   local ok, err = pcall(function()
     for _, ch in ipairs(TCF.CHESTS) do
       if not key or ch.key == key then
@@ -180,14 +205,24 @@ function TCF:OpenAllChests(key, level)
     end
   end)
   self.openingAll = nil
+  self.haulCapture = nil
   self.RefreshAll, self.PlaySound, self.Print = refreshAll, playSound, print
-  if not ok then error(err, 0) end
+  local function toLootBox()
+    for _, args in ipairs(haul or {}) do (TCF.ShowLootRevealDirect or TCF.ShowLootReveal)(self, unpack(args, 1, 7)) end
+  end
+  if not ok then toLootBox(); error(err, 0) end
   if opened == 0 then return end
   -- a few lines go to chat as usual; a big batch gets one summary instead of a wall of text
   if #lines <= 5 then
     for _, msg in ipairs(lines) do self:Print(msg) end
   else
-    self:Print(string.format("Opened %d chests. Everything is already yours; the loot window lists it all.", opened), true)
+    self:Print(string.format("Opened %d chests. Everything is already yours: the Haul shows it all and the best of it waits in the loot box.", opened), true)
+  end
+  -- the Haul plays each find's sound as it turns over; without it, the best sound plays now
+  if haul and #haul > 0 then
+    local shown = pcall(self.PlayFaireReveal, self, haul, "haul", opened)
+    if shown then self:RefreshAll(); return end
+    toLootBox()
   end
   self:PlaySound((best == "legendary" or best == "rare") and best or "loot")
   self:RefreshAll()

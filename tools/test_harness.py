@@ -214,7 +214,14 @@ TEST = r'''
     end
     -- money for testing
     TCF:AddCoins(200000)
-    for i = 1, 60 do TCF:OpenChest("pouch") end
+    -- (1.8.0) the Cat Treat Pouch is no longer sold: old ones from before the Faire still open from the bag
+    assert(TCF.CHEST_BY_KEY.pouch.cost == nil, "the pouch is not sold")
+    local tk0 = TCF.db.coins
+    TCF:OpenChest("pouch")
+    assert(TCF.db.coins == tk0 and TCF.db.keys.pouch == 0, "a pouch can't be bought")
+    TCF.db.keys.pouch = 60
+    for i = 1, 60 do TCF:OpenChest("pouch", true) end
+    assert(TCF.db.keys.pouch == 0, "60 old pouches opened")
     for i = 1, 30 do TCF:OpenChest("strong") end
     for i = 1, 30 do TCF:OpenChest("heroic") end
     TCF.db.keys.strong = 2; TCF:OpenChest("strong", true); TCF:OpenChest("strong", true)
@@ -302,12 +309,16 @@ TEST = r'''
     -- quests: finish and claim
     TCF:EnsureQuests()
     local pouchBefore = TCF.db.keys.pouch
-    for _, q in ipairs(TCF.db.quests.daily) do q.base = -1e9 end
+    local questTk = TCF:FaireState().earnedBy.quest or 0
+    local wantTk = 0
+    for _, q in ipairs(TCF.db.quests.daily) do q.base = -1e9; wantTk = wantTk + (TCF.QuestTickets(q) or 0) end
     TCF.db.quests.weekly[1].base = -1e9
     win:SelectTab(7)
     for _, q in ipairs(TCF.db.quests.daily) do TCF:ClaimQuest(q) end
     TCF:ClaimQuest(TCF.db.quests.weekly[1])
-    assert(TCF.db.keys.pouch == pouchBefore + 3, "daily quests should give pouches")
+    -- (1.8.0) daily quests pay 6 to 10 Prize Tickets each instead of a pouch
+    assert(TCF.db.keys.pouch == pouchBefore and wantTk >= 18 and (TCF:FaireState().earnedBy.quest or 0) == questTk + wantTk, "daily quests should give Prize Tickets")
+    TCF.db.keys.pouch = 2   -- old pouches from before the Faire still open as before
     TCF:ToggleBag(); TapCatForeverBag:Refresh()
     TCF:OpenChest("pouch", true)
     assert(TapCatForeverLootReveal:IsShown(), "loot reveal should show")
@@ -768,6 +779,8 @@ TEST = r'''
       local odds = TCF.FISH_ODDS.buddyTreasure
       TCF.FISH_ODDS.buddyTreasure = 1
       local chat0, pouch0, toasts0 = #_chat, TCF:ChestsOf("pouch", "WARRIOR"), (TapCatForeverLootToasts and TapCatForeverLootToasts:IsShown())
+      local fs0 = TCF:FaireState()
+      local bud0, jarCoins0 = fs0.earnedBy.buddy or 0, fs0.stats.jarCoins
       w.last = time() - 600
       mg, wg = m.gold, w.gold
       TCF.AwardChest = function() error("no chest pop-up for a cat you aren't playing") end
@@ -776,7 +789,9 @@ TEST = r'''
       TCF.FISH_ODDS.buddyTreasure = odds
       check(w.gold > wg and w.last == time(), "the Warrior's foreman worked while you played the Mage")
       check(#_chat == chat0, "no chat lines for the Warrior: " .. tostring(_chat[#_chat]))
-      check(TCF:ChestsOf("pouch", "WARRIOR") >= pouch0 + 4, "the Warrior's fishing buddy found chests quietly (1.5.4: in the Warrior's own bag)")
+      -- (1.8.0) its bottles are Prize Tickets for the account's Ticket Jar (TapCoins once the Jar is full), never pouches
+      check(TCF:ChestsOf("pouch", "WARRIOR") == pouch0 and (fs0.earnedBy.buddy or 0) + fs0.stats.jarCoins >= bud0 + jarCoins0 + 12,
+        "the Warrior's fishing buddy found Prize Tickets quietly: " .. (fs0.earnedBy.buddy or 0) - bud0)
       check(m.gold >= mg, "the Mage's own gold")
       -- the Mage's gold comes only from the Mage's own helpers
       local mOnly = m.gold
@@ -1923,6 +1938,14 @@ TEST = r'''
       if TapCatForeverLootReveal then TapCatForeverLootReveal:Hide() end
       tip = tipText(function() bag.rows[1].all.scripts.OnEnter(bag.rows[1].all) end)
       check(tip:find("Open all Cat Treat Pouches", 1, true), "All button plural: " .. tip)
+      -- (1.8.0) Open all played the Haul: collecting it hands its best find to the loot box
+      do
+        local haul = TCF.FaireRevealFrame
+        check(haul and haul.shown and haul.mode == "haul", "Open everything plays the Haul")
+        if haul then haul:Hide(); haul.scripts.OnHide(haul) end
+        check(TapCatForeverLootReveal and TapCatForeverLootReveal.shown, "the Haul's best find waits in the loot box")
+        if TapCatForeverLootReveal then TapCatForeverLootReveal:Hide() end
+      end
       -- opening a batch of Hoards where the first shown is a Legendary ends on the legendary sound
       do
         local legChance, sounds, origSound = TCF.CHEST_BY_KEY.raid.legendary, {}, TCF.PlaySound
@@ -1930,7 +1953,14 @@ TEST = r'''
         TCF.db.keys.raid = 3
         TCF.PlaySound = function(_, kind) sounds[#sounds + 1] = kind end
         TCF:OpenAllChests("raid")
+        -- (1.8.0) the Haul turns the finds over and plays their sounds; the batch itself stays quiet
+        check(#sounds == 0, "Open all stays quiet until the Haul shows the finds: " .. table.concat(sounds, ","))
+        local haul = TCF.FaireRevealFrame
+        check(haul and haul.shown and haul.mode == "haul", "Open all plays the Haul")
+        for _ = 1, 400 do if haul and haul.shown and not haul.done then haul.scripts.OnUpdate(haul, 0.05) end end
+        check(haul and haul.done, "the Haul ends by itself")
         TCF.PlaySound, TCF.CHEST_BY_KEY.raid.legendary = origSound, legChance
+        if haul then haul:Hide(); haul.scripts.OnHide(haul) end
         if TapCatForeverLootReveal then TapCatForeverLootReveal:Hide() end
         check(sounds[#sounds] == "legendary", "a batch with a Legendary ends on the legendary sound: " .. table.concat(sounds, ","))
       end
@@ -1951,6 +1981,9 @@ TEST = r'''
       local paid = {}
       local origAward = TCF.AwardChest
       TCF.AwardChest = function(self, key, src, ...) paid[#paid + 1] = key; return origAward(self, key, src, ...) end
+      -- (1.8.0) zone bosses: Prize Tickets on the clock (FairePouches.lua), every 5th drop a Strongbox
+      local origClock = TCF.FaireClockDrop
+      TCF.FaireClockDrop = function(self, m) paid[#paid + 1] = "clock"; return origClock(self, m) end
       local zg = firstRaid
       cd.adv.tier, cd.adv.stage = zg, 1
       cd.adv.chestClock = 1e6
@@ -1960,7 +1993,8 @@ TEST = r'''
       cd.adv.tier, cd.adv.stage = 2, 1
       cd.adv.chestClock = 1e6
       TCF:AdvMobKilled({ name = "Slark", boss = 1, level = 12 })
-      check(paid[1] == "raid" and paid[2] == "pouch", "raid bosses drop a Raider's Hoard, zone bosses a Pouch: " .. table.concat(paid, ","))
+      TCF.FaireClockDrop = origClock
+      check(paid[1] == "raid" and paid[2] == "clock" and paid[3] ~= "pouch", "raid bosses drop a Raider's Hoard, zone bosses Prize Tickets: " .. table.concat(paid, ","))
       -- trash kills ask Gear.lua for a small find when it has one
       local found = {}
       local origFind = TCF.TrashSmallFind
@@ -2675,6 +2709,8 @@ TEST = r'''
       local paid = {}
       local origAward = TCF.AwardChest
       TCF.AwardChest = function(self, key, src, ...) paid[#paid + 1] = key .. "@" .. tostring(src); return origAward(self, key, src, ...) end
+      local origClock = TCF.FaireClockDrop
+      TCF.FaireClockDrop = function(self, m) paid[#paid + 1] = "clock@" .. tostring(m.name); return origClock(self, m) end
       local dm = 5
       local t = TCF.TIERS[dm]
       local last = TCF:AdvStages(dm)
@@ -2694,12 +2730,12 @@ TEST = r'''
         "the dungeon chest clock: at least an hour, shorter than the raid clock")
       adv.dungeonClock = TCF.ADV.DUNGEON_CHEST_MIN + TCF.ADV.DUNGEON_CHEST_RAMP
       check(killFinal() == "dungeon@The Deadmines finished" and adv.dungeonClock == 0, "a repeat clear on a full clock gives one: " .. table.concat(paid, ", "))
-      -- only the final boss: other dungeon bosses roll the usual Pouch
+      -- only the final boss: other dungeon bosses roll the usual clock drop (1.8.0: Prize Tickets)
       adv.dungeonClock, adv.chestClock = 1e6, 1e6
       adv.tier, adv.stage = dm, 2
       paid = {}
       TCF:AdvMobKilled({ name = t.bosses[1][1], boss = 1, level = 21 })
-      check(table.concat(paid, ","):find("^pouch@"), "a dungeon's other bosses drop a Pouch: " .. table.concat(paid, ", "))
+      check(table.concat(paid, ","):find("^clock@"), "a dungeon's other bosses drop Prize Tickets: " .. table.concat(paid, ", "))
       -- zones and raids never give one
       adv.dungeonClock = 1e6
       adv.tier, adv.stage = 2, TCF:AdvStages(2)

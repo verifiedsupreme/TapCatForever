@@ -721,8 +721,11 @@ end
 -- coins: TapCoins a chest sometimes holds on top of its contents (TCF:RollChestCoins in Core.lua):
 -- about 60% of chests none, 35% a tiny amount, 5% a big handful
 TCF.CHESTS = {
-  { key = "pouch",  name = "Cat Treat Pouch",        plural = "Cat Treat Pouches",        cost = 100,  icon = "INV_Misc_Bag_10",
-    weights = { 62, 28, 9, 1, 0 },  coins = { tiny = { 2, 5 }, big = { 40, 80 } }, desc = "Mostly Uncommon. Sometimes Rare, rarely Epic." },
+  -- (1.8.0) legacy: no longer drops or sells (Prize Tickets instead, FairePouches.lua). Old ones still
+  -- open, and Silas Darkmoon trades or bundles them.
+  { key = "pouch",  name = "Cat Treat Pouch",        plural = "Cat Treat Pouches",        legacy = true, icon = "INV_Misc_Bag_10",
+    weights = { 62, 28, 9, 1, 0 },  coins = { tiny = { 2, 5 }, big = { 40, 80 } },
+    desc = "An old pouch from before the Darkmoon Faire. Mostly Uncommon. Sometimes Rare, rarely Epic." },
   { key = "strong", name = "Adventurer's Strongbox", plural = "Adventurer's Strongboxes", cost = 450,  icon = "INV_Box_02",
     weights = { 0, 55, 33, 10, 2 }, coins = { tiny = { 3, 8 }, big = { 80, 150 } }, desc = "Uncommon or better, with some Epics." },
   { key = "heroic", name = "Heroic Cache",           plural = "Heroic Caches",            cost = 1600, icon = "INV_Box_04",

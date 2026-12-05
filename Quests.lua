@@ -16,7 +16,13 @@ local COUNTERS = {
   dungeons  = function(db) return db.stats.dungeons or 0 end,
   expeditions = function(db) return db.stats.expeditionsSent or 0 end,
   stages    = function(db) local n = 0; for _, cd in pairs(db.classData) do n = n + (cd.adv.newStages or 0) end; return n end,
+  -- (1.8.0) seconds the cat you play has spent fighting in Adventure (Adventure.lua AdvTick)
+  advFight  = function(db) return tonumber(db.stats.advFight) or 0 end,
 }
+-- (1.8.0) Faire Bounties: counters that fill by themselves while the cat fights in Adventure, so one of
+-- the three daily bounties always fills during a flight or a crafting queue. (Expeditions count only the
+-- ones you send, so "Send Them Off" isn't one of these.)
+TCF.QUEST_IDLE = { kills = true, bosses = true, stages = true, advFight = true }
 -- These counters read classData. Before 1.6.0 that belonged to the logged-in character, so
 -- their progress was kept per character (see charProgress). Since 1.6.0 the cats are the
 -- account's (AccountCats.lua): new quests count them like any other counter, and quests rolled
@@ -24,13 +30,17 @@ local COUNTERS = {
 local CAT_COUNTER = { kills = true, bosses = true, levels = true, stages = true }
 local PER_CHAR = {}
 
--- name, description (%s = goal), counter, goals, coin reward per goal step, icon
+-- name, description (%s = goal), counter, goals, coin reward per goal step, icon, and optionally what the
+-- goal is shown in (a divisor and its word: Battle Hardened counts seconds and shows minutes).
+-- (1.8.0) Faire Bounties pay these TapCoins x2 (FaireData.lua F.BOUNTY_COIN_MULT).
 TCF.QUEST_TEMPLATES = {
   daily = {
     { "Paws of Fury",        "Tap %s times.",                          "taps",     { 4000, 8000, 12000 }, { 30, 50, 75 }, "Ability_Druid_Dash" },
     { "Monster Hunter",      "Defeat %s enemies in Adventure.",         "kills",    { 20, 40, 70 },       { 25, 45, 70 },  "Ability_Hunter_Pet_Wolf" },
     { "Boss Bounty",         "Defeat %s Adventure bosses.",             "bosses",   { 6, 12 },            { 50, 90 },      "INV_Misc_Head_Dragon_01" },
-    { "Treasure Seeker",     "Open %s chest(s).",                       "chests",   { 1, 2 },             { 30, 55 },      "INV_Box_02" },
+    -- (1.8.0) Battle Hardened replaces Treasure Seeker (chests are rare now). A Treasure Seeker rolled
+    -- before still finishes on its own counter (chests).
+    { "Battle Hardened",     "Fight in Adventure for %s minutes.",      "advFight", { 1800, 3600 },       { 60, 110 },     "Ability_Warrior_SavageBlow", 60, "min" },
     { "Good Kitty",          "Pet your cat %s times.",                  "pets",     { 10, 20 },           { 15, 25 },      "INV_ValentinesCandy" },
     { "Frenzied Paws",       "Enter a Paw Frenzy %s times.",            "frenzies", { 2, 5 },             { 25, 45 },      "Ability_Druid_Berserk" },
     { "Growing Up",          "Gain %s level(s) on any class.",          "levels",   { 1, 2 },             { 35, 60 },      "Spell_Holy_SealOfMight" },
@@ -58,12 +68,64 @@ TCF.QuestWeekKey = weekKey   -- (1.7.17) the Weekly Commissions (Commissions.lua
 local function makeQuest(tpl, db, tier)
   tier = math.min(tier, #tpl[4])
   local counter = tpl[3]
+  local unit = tonumber(tpl[7])
+  local mult = TCF.FAIRE and TCF.FAIRE.BOUNTY_COIN_MULT or 1   -- (1.8.0) Faire Bounties pay x2
   return {
-    name = tpl[1], desc = string.format(tpl[2], TCF.Commas(tpl[4][tier])), counter = counter,
-    goal = tpl[4][tier], reward = tpl[5][tier], icon = tpl[6],
+    name = tpl[1], desc = string.format(tpl[2], TCF.Commas(unit and math.floor(tpl[4][tier] / unit) or tpl[4][tier])), counter = counter,
+    goal = tpl[4][tier], reward = tpl[5][tier] * mult, icon = tpl[6], tier = tier,
+    unit = unit, unitName = unit and tpl[8] or nil,
     base = COUNTERS[counter](db), claimed = false,
     char = PER_CHAR[counter] and TCF.charKey or nil,  -- whose counter "base" was read from
   }
+end
+
+-- (1.8.0) a new daily bounty from template tpl at goal tier "tier": its Prize Tickets come from the tier
+-- (6, 8 or 10)
+local function makeDaily(tpl, db, tier)
+  local quest = makeQuest(tpl, db, tier)
+  local tk = TCF.FAIRE and TCF.FAIRE.QUEST_TICKETS
+  quest.tickets = tk and tk[math.min(quest.tier, #tk)] or nil
+  quest.kind = "daily"
+  return quest
+end
+TCF.QuestMakeDaily = makeDaily
+
+-- the daily templates that can be offered now (indexes into TCF.QUEST_TEMPLATES.daily), leaving out
+-- the names in skip
+local function dailyPool(self, db, skip)
+  local pool = {}
+  -- "Growing Up" needs a cat that can still gain a level (levels stop at TCF.MAX_LEVEL)
+  local canLevel = false
+  for _, cd in pairs(db.classData) do if cd.level < (TCF.MAX_LEVEL or math.huge) then canLevel = true end end
+  -- (1.8.0) "Into the Unknown" needs a cat with an Adventure stage it hasn't cleared yet
+  local stagesLeft = true
+  local tiers = TCF.TIERS and #TCF.TIERS or 0
+  if tiers > 0 and TCF.AdvStageCode and TCF.AdvStages then
+    local ok, last = pcall(function() return TCF.AdvStageCode(tiers, TCF:AdvStages(tiers)) end)
+    if ok and type(last) == "number" then
+      stagesLeft = false
+      for _, cd in pairs(db.classData) do
+        local best = type(cd) == "table" and type(cd.adv) == "table" and tonumber(cd.adv.best) or 0
+        if best < last then stagesLeft = true end
+      end
+    end
+  end
+  for i, tpl in ipairs(TCF.QUEST_TEMPLATES.daily) do
+    -- (1.7.17) a profession quest only for a trade one of the cats has (TradeQuests.lua)
+    local open = not TCF.QuestCounterOpen or TCF:QuestCounterOpen(tpl[3])
+    if (tpl[3] ~= "levels" or canLevel) and (tpl[3] ~= "stages" or stagesLeft) and open and not (skip and skip[tpl[1]]) then pool[#pool + 1] = i end
+  end
+  return pool
+end
+TCF.QuestDailyPool = dailyPool
+
+-- "12 / 30 min" or "40 / 70"
+function TCF.QuestProgressText(quest, prog)
+  local unit = tonumber(quest.unit)
+  if unit and unit > 0 then
+    return string.format("%s / %s %s", TCF.Commas(math.floor(prog / unit)), TCF.Commas(math.floor(quest.goal / unit)), quest.unitName or "")
+  end
+  return TCF.Commas(prog) .. " / " .. TCF.Commas(quest.goal)
 end
 
 -- Progress on a per-character counter, summed over every character that worked on
@@ -158,33 +220,58 @@ local function migrateQuest(quest, db)
   quest.char = TCF.charKey
 end
 
+-- (1.8.0) the server's day the daily list was rolled on (rday; a list from before 1.8.0: its local day)
+local function listDay(q)
+  if type(q.rday) == "string" and q.rday ~= "" then return q.rday end
+  return type(q.day) == "string" and q.day or ""
+end
+-- (1.8.0) a new daily list is due: only on a later day by the server's clock (TCF.FaireNewDay), so moving
+-- the computer's clock back and forth never rolls another, and a clock running a little ahead waits for
+-- the server's midnight (q.day "": the quests were reset)
+function TCF:QuestDayDue()
+  local q = self.db and self.db.quests
+  if type(q) ~= "table" or type(q.day) ~= "string" or q.day == "" then return true end
+  if TCF.FaireNewDay then return TCF.FaireNewDay(listDay(q)) ~= nil end
+  return q.day ~= date("%Y%m%d")
+end
+
 function TCF:EnsureQuests()
   local db = self.db
   db.quests = db.quests or { day = "", week = "", daily = {}, weekly = {} }
   local q = db.quests
   local today = date("%Y%m%d")
-  if q.day ~= today then
+  if self:QuestDayDue() then
+    -- (1.8.0) yesterday's list is paid out below, after the new one is in place
+    -- (the day is known by q.id, as TCF.FaireBountyDayKey reads it, so its Purse is never given twice)
+    -- (sday: the server's day it was rolled on, and its local day, for the Purse and the punch card week)
+    local old, oldDay, oldS, oldL = q.daily, "#" .. tostring(tonumber(q.id) or 0), q.sday, q.day
+    local rday = TCF.FaireServerDay and TCF.FaireServerDay() or today
+    q.sday = q.day ~= "" and rday or nil   -- "": quests reset (test tools)
+    q.rday = rday
     q.day = today
+    q.id = (tonumber(q.id) or 0) + 1   -- tells days apart (the test tools' "New day" keeps the date)
     q.daily = {}
-    local pool = {}
-    -- "Growing Up" needs a cat that can still gain a level (levels stop at TCF.MAX_LEVEL)
-    local canLevel = false
-    for _, cd in pairs(db.classData) do if cd.level < (TCF.MAX_LEVEL or math.huge) then canLevel = true end end
-    for i, tpl in ipairs(TCF.QUEST_TEMPLATES.daily) do
-      -- (1.7.17) a profession quest only for a trade one of the cats has (TradeQuests.lua)
-      local open = not TCF.QuestCounterOpen or TCF:QuestCounterOpen(tpl[3])
-      if (tpl[3] ~= "levels" or canLevel) and open then pool[#pool + 1] = i end
-    end
-    for n = 1, 3 do
-      local pick = table.remove(pool, random(#pool))
+    local pool = dailyPool(self, db)
+    -- (1.8.0) one of the three always comes from the idle set (TCF.QUEST_IDLE)
+    local picks, idle = {}, {}
+    for k, i in ipairs(pool) do if TCF.QUEST_IDLE[TCF.QUEST_TEMPLATES.daily[i][3]] then idle[#idle + 1] = k end end
+    if #idle > 0 then picks[1] = table.remove(pool, idle[random(#idle)]) end
+    while #picks < 3 and #pool > 0 do picks[#picks + 1] = table.remove(pool, random(#pool)) end
+    if #picks > 1 then local k = random(#picks); picks[1], picks[k] = picks[k], picks[1] end
+    for n, pick in ipairs(picks) do
       local tpl = TCF.QUEST_TEMPLATES.daily[pick]
-      q.daily[n] = makeQuest(tpl, db, random(#tpl[4]))
-      q.daily[n].key = "pouch"     -- every daily quest also gives a small chest
-      q.daily[n].kind = "daily"
+      -- (1.8.0) every daily bounty also gives Prize Tickets by its goal tier (6, 8 or 10) instead of a pouch
+      q.daily[n] = makeDaily(tpl, db, random(#tpl[4]))
+    end
+    -- (1.8.0) finished bounties nobody claimed are paid out now, Silas's Purse too (FaireBounties.lua)
+    if self.FaireBountyPayout and type(old) == "table" then
+      local ok, err = pcall(self.FaireBountyPayout, self, old, oldDay, oldS, oldL)
+      if not ok and geterrorhandler then geterrorhandler()(err) end
     end
   end
   local wk = weekKey()
   if q.week ~= wk then
+    local oldWeek = q.weekly
     q.week = wk
     local wpool = {}
     for _, w in ipairs(TCF.QUEST_TEMPLATES.weekly) do
@@ -194,6 +281,12 @@ function TCF:EnsureQuests()
     q.weekly = { makeQuest(tpl, db, 1) }
     q.weekly[1].key = "strong"   -- weekly quests also give a free Strongbox key
     q.weekly[1].kind = "weekly"
+    q.weekly[1].tickets = TCF.FAIRE and TCF.FAIRE.WEEKLY_TICKETS or nil   -- (1.8.0) and 50 Prize Tickets
+    -- (1.8.0) a finished weekly quest nobody claimed is paid out now
+    if self.FaireBountyPayout and type(oldWeek) == "table" then
+      local ok, err = pcall(self.FaireBountyPayout, self, oldWeek)
+      if not ok and geterrorhandler then geterrorhandler()(err) end
+    end
   end
   if (q.v or 1) < 2 then
     for _, list in ipairs({ q.daily, q.weekly }) do
@@ -228,17 +321,36 @@ function TCF:QuestProgress(quest)
   return math.min(quest.goal, max(0, n))
 end
 
-function TCF:ClaimQuest(quest)
+-- (1.8.0) a quest's Prize Tickets: its own, or 8 for a daily quest saved with a Cat Treat Pouch
+function TCF.QuestTickets(quest)
+  if type(quest) ~= "table" then return nil end
+  local n = tonumber(quest.tickets)
+  if n and n > 0 then return math.floor(n) end
+  if quest.key == "pouch" and TCF.FAIRE then return TCF.FAIRE.SOURCES.quest.n end
+  return nil
+end
+
+-- quiet (1.8.0, the payout at the reset): no chat line, celebration, sound or refresh; the caller says
+-- what was paid. Returns true when the quest was claimed.
+function TCF:ClaimQuest(quest, quiet)
   if quest.claimed or self:QuestProgress(quest) < quest.goal then return end
   quest.claimed = true
   self:AddCoins(quest.reward)
   local extra = ""
-  if quest.key then extra = " and a " .. TCF.CHEST_BY_KEY[quest.key].name end
+  local tickets = TCF.QuestTickets(quest)
+  local chest = quest.key ~= "pouch" and quest.key and TCF.CHEST_BY_KEY[quest.key]
+  if tickets and self.AddTickets then
+    self:AddTickets(tickets, quest.kind == "weekly" and "weekly" or "quest")
+    extra = " and " .. (TCF.FaireTicketsWord and TCF.FaireTicketsWord(tickets) or (tickets .. " Prize Tickets"))
+  end
+  if chest then extra = extra .. " and " .. TCF.WithArticle(chest.name) end
   self.db.stats.questsDone = (self.db.stats.questsDone or 0) + 1
-  self:Print(string.format("Quest complete: |cffffd100%s|r. +%d TapCoins%s.", quest.name, quest.reward, extra), true)
-  if self.cat then self.cat:Celebrate(quest.name, 1, 0.82, 0.1, "Quest complete") end
-  self:PlaySound("ach")
-  if quest.key then self:AwardChest(quest.key, quest.name) end
+  if not quiet then
+    self:Print(string.format("Quest complete: |cffffd100%s|r. +%d TapCoins%s.", quest.name, quest.reward, extra), true)
+    if self.cat then self.cat:Celebrate(quest.name, 1, 0.82, 0.1, "Quest complete") end
+    self:PlaySound("ach")
+  end
+  if chest then self:AwardChest(quest.key, quest.name) end
   -- a few skins are rare quest rewards (quests rolled before this have no kind saved)
   local kind = quest.kind
   if not kind then
@@ -249,8 +361,11 @@ function TCF:ClaimQuest(quest)
     self:RollSkinSource("quest", function(g) return g.quest == kind end,
       (kind == "weekly" and "Weekly" or "Daily") .. " quest reward (" .. quest.name .. ")", true)
   end
+  -- (1.8.0) all three bounties of the day claimed: Silas's Purse (FaireBounties.lua)
+  if kind == "daily" and not quiet and self.FairePurseCheck then self:FairePurseCheck() end
   self:MarkDirty()
-  self:RefreshAll()
+  if not quiet then self:RefreshAll() end
+  return true
 end
 
 -- quests that are finished but not yet claimed

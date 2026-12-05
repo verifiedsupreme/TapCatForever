@@ -173,6 +173,8 @@ local function getLine(g)
     return craftLine(g.prof, g.skill, g.mats), whereLine(g.prof)
   elseif k == "renown" and TCF.HallSkinLine then   -- (1.7.17) HallOfRenown.lua
     return TCF.HallSkinLine(g)
+  elseif k == "faire" and TCF.FaireGetLine then   -- (1.8.0) FaireContent.lua
+    return TCF.FaireGetLine(g)
   end
 end
 
@@ -194,8 +196,8 @@ local RACE_NAMES = {
 local function chestsFor(rarity)
   local names = {}
   for _, ch in ipairs(TCF.CHESTS) do
-    -- a gear-only chest (the Raider's Hoard) never gives a cosmetic
-    if not ch.gearOnly and (ch.weights[rarity] or 0) > 0 then names[#names + 1] = ch.name end
+    -- a gear-only chest (the Raider's Hoard) never gives a cosmetic; a legacy one (the old pouch) no longer drops
+    if not ch.gearOnly and not ch.legacy and ((ch.weights or {})[rarity] or 0) > 0 then names[#names + 1] = ch.name end
   end
   return table.concat(names, ", ")
 end
@@ -346,6 +348,8 @@ function TCF:HowToGet(it)
     for _, line in ipairs(self:GuildSourceLines(it)) do add(line) end
   elseif src == "renown" and self.HallHowToGet then   -- (1.7.17) the Hall of Renown's regalia
     for _, line in ipairs(self:HallHowToGet(it)) do add(line) end
+  elseif src == "faire" and self.FaireHowToGet then   -- (1.8.0) the Darkmoon Faire's prizes
+    for _, line in ipairs(self:FaireHowToGet(it)) do add(line) end
   elseif src == "retired" then
     add("No longer available. Players who have it keep it.")
   end
@@ -354,7 +358,7 @@ function TCF:HowToGet(it)
 end
 
 -- A short word for where a skin comes from (shown on grid cells): chest, quest, craft...
-local TAG = { chest = "chest", quest = "quest", expedition = "exped.", craft = "craft", renown = "renown" }
+local TAG = { chest = "chest", quest = "quest", expedition = "exped.", craft = "craft", renown = "renown", faire = "faire" }
 function TCF.SkinSourceTag(it)
   -- an Adventure boss drop comes first (the Emberheart Cat is also a rarer expedition find)
   if #skinDrops(it) > 0 then return "drop" end
@@ -370,11 +374,13 @@ end
 ---------------------------------------------------------------- the window
 local W, H = 800, 600
 local CATS = {
-  { key = "skin", name = "Skins" }, { key = "cos", name = "Cosmetics" }, { key = "tap", name = "Tap Effects" },
-  { key = "effect", name = "Effects" }, { key = "gear", name = "Gear" }, { key = "sets", name = "Item Sets" },
-  { key = "mats", name = "Materials" },
+  -- (widths fit each name; the row must end inside the window: 18 + widths + 3 px gaps <= W - 18)
+  { key = "skin", name = "Skins", w = 56 }, { key = "cos", name = "Cosmetics", w = 74 }, { key = "tap", name = "Tap Effects" },
+  { key = "effect", name = "Effects", w = 62 }, { key = "gear", name = "Gear", w = 50 }, { key = "sets", name = "Item Sets", w = 72 },
+  { key = "mats", name = "Materials", w = 74 },
   { key = "comp", name = "Companions" },  -- (1.7.10) every companion cat (UI_Companions.lua)   -- (1.7.3) MatLibrary.lua: every material and where it comes from
   { key = "real", name = "Real Dungeons", w = 104 },  -- (1.7.12) what each real WoW dungeon gives (RealDungeons.lua)
+  { key = "faire", name = "Darkmoon", w = 76 },  -- (1.8.0) Sayge's Darkmoon cards and their odds (UI_Faire.lua)
 }
 local COS_SLOTS = { "head", "shoulder", "chest", "back", "main", "off", "acc", "race", "pattern", "pet" }   -- (1.7.4) furs are skins
 local FILTERS = { { "all", "All" }, { "owned", "Owned" }, { "missing", "Missing" } }
@@ -581,6 +587,7 @@ function TCF:CreateCompendium()
     b.key = c.key
     catBtns[i] = b
   end
+  f.catBtns = catBtns  -- (the tests check the row fits)
 
   -- All / Owned / Missing (right side of the filter row: x 552-782)
   local filterBtns = {}
@@ -891,6 +898,7 @@ function TCF:CreateCompendium()
     local isCos, isGear, isSets, isMats = cat == "cos", cat == "gear", cat == "sets", cat == "mats"
     local isComp = cat == "comp"
     local isReal = cat == "real"
+    local isFaire = cat == "faire" and TCF.RefreshCompendiumFaire ~= nil
     for _, b in ipairs(slotBtns) do b:SetShown(isCos); b.sel:SetShown(b.key == self.slot) end
     slotName:SetShown(isCos); slotName:SetText(TCF.SLOT_BY_KEY[self.slot].name)
     local useClass = isCos or cat == "effect" or isSets
@@ -904,16 +912,24 @@ function TCF:CreateCompendium()
       or isMats and "Every material and where it comes from. Hover for what it's used in."
       or isComp and "Every companion cat. Hover for how to get one, click one you own to choose it."
       or isReal and "What finishing each real WoW dungeon gives: its set and companion, and its bosses' drops."
+      or isFaire and "Sayge's Darkmoon cards. Each shows its chance on your next draw, Sayge's Promise (pity) included."
       or "All gear is earned inside TapCat: farm the bosses in Adventure. Pick a zone, then a boss.")
     -- overall progress on cosmetics and skins
     local n, total = TCF:CountOwned()  -- the same numbers as the main window
     overall:SetText(string.format("All cosmetics and skins: %s / %s", commas(n), commas(total)))
-    grid:SetShown(not isGear and not isSets and not isMats and not isComp and not isReal); gearView:SetShown(isGear)
+    grid:SetShown(not isGear and not isSets and not isMats and not isComp and not isReal and not isFaire); gearView:SetShown(isGear)
+    if self.faireView then self.faireView:SetShown(isFaire) end
     if self.compView then self.compView:SetShown(isComp) end
     if self.realView then self.realView:SetShown(isReal) end
     if self.setsView then self.setsView:SetShown(isSets) end
     if self.matsView then self.matsView:SetShown(isMats) end
-    if isReal and TCF.RefreshCompendiumReal then
+    if isFaire then
+      local n = TCF:RefreshCompendiumFaire(self, { top = TOP, width = W - 36, passes = passes, collected = collectedText, setPages = setPages })
+      empty:SetText(f.filter == "owned" and "|cff888888No Darkmoon cards yet. Sayge deals them at the Darkmoon Faire.|r"
+        or "|cff20ff20You have every Darkmoon card.|r")
+      empty:ClearAllPoints(); empty:SetPoint("CENTER", self.faireView, "CENTER")
+      empty:SetShown(n == 0)
+    elseif isReal and TCF.RefreshCompendiumReal then
       local n = TCF:RefreshCompendiumReal(self, { top = TOP, width = W - 36, passes = passes, collected = collectedText, setPages = setPages })
       empty:SetText(f.filter == "owned" and "|cff888888No dungeon finished in full yet.|r" or "|cff20ff20You have everything real dungeons give.|r")
       empty:ClearAllPoints(); empty:SetPoint("CENTER", self.realView, "CENTER")

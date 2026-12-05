@@ -12,7 +12,8 @@
 -- TapCoins never buy Renown shop perks.
 -- Master and Grand commissions also take an optional crate of provisions (dishes, bandages, potions) for an
 -- extra Seal and a quarter more TapCoins.
--- When the three parts are in, the account claims the reward: TapCoins, a chest and Commission Seals. Seals
+-- When the three parts are in, the account claims the reward: TapCoins, a chest, Commission Seals and (1.8.0,
+-- FaireTies.lua) 20 / 40 / 60 Prize Tickets by tier. Seals
 -- buy the Grand Artisan title and three companion cats found nowhere else (TCF.COMMISSION_SHOP).
 -- Amounts grow with the best Renown of the family's cats (and never ask less than half an hour of that
 -- family's best spot), so they stay worth doing late in the game. Everything here is per account
@@ -510,7 +511,7 @@ function TCF:CommissionReady(id)
   local cm = find(self, id)
   return cm and not cm.claimed and self:CommissionPartsIn(cm) == #FAMS or false
 end
--- what claiming pays now: TapCoins, chest key, Seals
+-- what claiming pays now: TapCoins, chest key, Seals, and (1.8.0) Prize Tickets (TCF.FaireCommissionTickets)
 function TCF:CommissionReward(cm)
   local T = self:CommissionTier(cm)
   local coins, seals = T.coins, T.seals
@@ -518,14 +519,14 @@ function TCF:CommissionReward(cm)
     coins = floor(coins * (1 + TCF.COMMISSION_PROV_BONUS) + 0.5)
     seals = seals + 1
   end
-  return coins, T.chest, seals
+  return coins, T.chest, seals, TCF.FaireCommissionTickets and TCF.FaireCommissionTickets(cm) or 0
 end
 function TCF:CommissionClaim(id)
   local cm = find(self, id)
   if not cm then return false, "That commission is gone." end
   if cm.claimed then return false, "Already claimed." end
   if self:CommissionPartsIn(cm) < #FAMS then return false, "All three parts must be in first." end
-  local coins, chest, seals = self:CommissionReward(cm)
+  local coins, chest, seals, tickets = self:CommissionReward(cm)
   local st = self:CommissionState()
   cm.claimed = true
   st.seals = st.seals + seals
@@ -538,6 +539,7 @@ function TCF:CommissionClaim(id)
   if self.cat and self.cat.Celebrate then self.cat:Celebrate(name, 1, 0.82, 0.1, "Commission complete") end
   self:PlaySound("ach")
   if chest and TCF.CHEST_BY_KEY and TCF.CHEST_BY_KEY[chest] then self:AwardChest(chest, name) end
+  if tickets > 0 and self.FaireCommissionPay then self:FaireCommissionPay(tickets, name) end   -- (1.8.0) FaireTies.lua
   self:MarkDirty()
   if self.RefreshAll then self:RefreshAll() end
   return true

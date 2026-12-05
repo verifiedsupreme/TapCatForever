@@ -53,6 +53,7 @@ Sets\LuckyProspector.lua
 Sets\CorsairsPlunder.lua
 Sets\DragonsHoard.lua
 Sets\Vaultkeeper.lua
+Sets\DarkmoonFaire.lua
 Abilities.lua
 SpellKitData.lua
 CustomGear.lua
@@ -104,6 +105,16 @@ Provisions.lua
 BossPrep.lua
 UI_Companions.lua
 UI_CompanionTreats.lua
+FaireData.lua
+Faire.lua
+FairePouches.lua
+UI_FairePouches.lua
+FaireBounties.lua
+UI_FaireBounties.lua
+FaireContent.lua
+FaireReveal.lua
+UI_Faire.lua
+FaireTies.lua
 DevView.lua
 Leaderboard.lua
 Casino.lua

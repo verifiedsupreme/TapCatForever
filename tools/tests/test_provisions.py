@@ -149,8 +149,12 @@ def _solo(seed, load_addon):
       local realD = e.dchest; e.dchest = nil
       T.RollSkinSource = T.RollSkinSource and function() end
       local silk0, mw0, hl0, iron0 = S("MAGE").mats.silk or 0, S("MAGE").mats.mageweave or 0, S("ROGUE").mats.heavyleather or 0, S("WARRIOR").mats.iron or 0
+      -- (1.8.0) a roll that used to be a Cat Treat Pouch pays Prize Tickets for the Ticket Jar
+      local tix, AT = 0, T.AwardChestOrTickets
+      T.AwardChestOrTickets = function(self, key, ...) if key == "pouch" then tix = tix + 1 end; return AT(self, key, ...) end
       ck(T:ClaimExpedition(1) == true, "a win")
-      ck(T:ChestCount() == chests0 + e.rolls + 1, "the sack's extra roll: " .. (T:ChestCount() - chests0))
+      T.AwardChestOrTickets = AT
+      ck(T:ChestCount() + tix == chests0 + e.rolls + 1, "the sack's extra roll: " .. (T:ChestCount() - chests0) .. " chests, " .. tix .. " tickets")
       e.chest, e.dchest = realChest, realD
       T.ExpeditionBonusChance = real2
       -- field hauls: each cat its own family's goods, within the 0.8 to 1.2 roll of the real rate

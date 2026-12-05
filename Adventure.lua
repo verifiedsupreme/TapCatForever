@@ -19,7 +19,7 @@ TCF.ADV = {
   -- of an easy zone doesn't flood you (players idle here for months).
   -- A chest clock counts seconds while a fight is on; once it passes CHEST_MIN,
   -- each boss kill has a growing chance ((clock - MIN) / RAMP) to drop a chest,
-  -- which resets the clock. Dungeons/zones: a Cat Treat Pouch every ~18 min of
+  -- which resets the clock. Dungeons/zones: Prize Tickets (1.8.0; every 5th a Strongbox) every ~18 min of
   -- fighting (~3/hour). Raids: a Raider's Hoard every ~3 hours of fighting (it is
   -- always an Epic or better, so it comes much more slowly than a Pouch).
   CHEST_MIN = 900, CHEST_RAMP = 600,
@@ -413,9 +413,13 @@ function TCF:AdvMobKilled(m)
       if t.raid then lo, ramp = ADV.RAID_CHEST_MIN, ADV.RAID_CHEST_RAMP end
       if random() < min(1, max(0, ((adv.chestClock or 0) - lo) / ramp)) then
         adv.chestClock = 0
-        local chest = t.raid and "raid" or "pouch"
-        self:AwardChest(chest, m.name)
-        self:AdvLog("Loot: a " .. TCF.CHEST_BY_KEY[chest].name .. " from " .. m.name)
+        if t.raid then
+          self:AwardChest("raid", m.name)
+          self:AdvLog("Loot: a " .. TCF.CHEST_BY_KEY.raid.name .. " from " .. m.name)
+        else
+          -- (1.8.0) Prize Tickets for the Ticket Jar; every 5th drop an Adventurer's Strongbox (FairePouches.lua)
+          self:AdvLog("Loot: " .. self:FaireClockDrop(m) .. " from " .. m.name)
+        end
       end
     end
   else
@@ -533,6 +537,9 @@ function TCF:AdvTick(dt)
   run.t = run.t + dt
   local cadv = self:CD().adv
   cadv.chestClock = (cadv.chestClock or 0) + dt -- only counts while a fight is on
+  -- (1.8.0) the Battle Hardened bounty (Quests.lua): seconds of fighting by the cat you play
+  local st0 = self.db.stats
+  st0.advFight = (tonumber(st0.advFight) or 0) + dt
   -- the Dungeon Chest clock: fight time in dungeons only
   if TCF.IsDungeonTier(self:AdvTier(cadv.tier)) then cadv.dungeonClock = (cadv.dungeonClock or 0) + dt end
   -- the small-find gap clock (Gear.lua TrashSmallFind): saved per class, also fight time only.
@@ -547,8 +554,10 @@ function TCF:AdvTick(dt)
   end
   if not run.pack then return end
   run.swing = run.swing + dt
-  while run.pack and run.swing >= ADV.SWING and alive(run) > 0 do
-    run.swing = run.swing - ADV.SWING
+  -- (1.8.0) Sayge's Dark Fortune of Agility (Faire.lua): the cat attacks 10% faster for a few hours
+  local swingT = ADV.SWING / (self.FaireFortuneMult and self:FaireFortuneMult("speed", run.class) or 1)
+  while run.pack and run.swing >= swingT and alive(run) > 0 do
+    run.swing = run.swing - swingT
     local m, i = pickTarget(run)
     if m then
       local crit = random() * 100 < st.crit

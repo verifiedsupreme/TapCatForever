@@ -255,6 +255,7 @@ function TCF.CosmeticSetTag(def)
     return p and p.name or def.prof
   end
   if def.chest then return "Chests" end   -- (1.7.12)
+  if def.faire then return "Faire" end   -- (1.8.0) the Darkmoon Carnival set (FaireContent.lua)
   local z = TCF.TIER_SHORT and TCF.TIER_SHORT[def.zone] or def.zone or ""
   if def.realDungeon then return "WoW: " .. z end   -- (1.7.12) earned in the real dungeon
   return z
@@ -274,6 +275,10 @@ function TCF:CosmeticSetTooltip(tt, def)
     if def.title then tt:AddLine("The whole set gives the title " .. def.title .. ".", 0.6, 0.8, 1, true) end
   elseif def.chest then
     tt:AddLine("Found in chests: " .. self:ChestSetSources(def.chest) .. " can drop its pieces.", 0.6, 0.8, 1, true)
+  elseif def.faire then
+    -- (1.8.0) the Darkmoon Carnival set: Sayge's Darkmoon Deck and Lhara's Curios (FaireContent.lua)
+    for _, l in ipairs(self.FaireSetSourceLines and self:FaireSetSourceLines(def) or {}) do tt:AddLine(l .. ".", 0.6, 0.8, 1, true) end
+    if def.title then tt:AddLine("The whole set gives the title " .. def.title .. ".", 0.6, 0.8, 1, true) end
   elseif def.realDungeon then
     local zone
     for _, t in ipairs(TCF.TIERS or {}) do if t.key == def.zone then zone = t.name end end

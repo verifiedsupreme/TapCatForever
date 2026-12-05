@@ -1,7 +1,8 @@
 -- TapCatForever: the Shop tab. Prices, stock and buying are in Core.lua; this file draws them.
 --   A row of sub-tabs at the top: Featured (the Heroic Cache, the Daily Wares and three offers:
 --   the Skin of the Day, the racial heritage piece and the companion cats), Cat Skins (every shop
---   skin in a grid, with filters) and Chests (the three chests you can buy and the Treasure Bag).
+--   skin in a grid, with filters) and Chests (the chests you can buy, the Darkmoon Faire's card and the
+--   Treasure Bag).
 --   Companions opens the companion window (UI_Companions.lua) instead of a view.
 --   No animation groups: the glows pulse from an OnUpdate on the view they are in, which only
 --   runs while that view is on screen.
@@ -672,9 +673,11 @@ TCF.UI.Builders.shop = function(page, win)
     c.chest = ch
     chestCards[i] = c
   end
+  -- (1.8.0) the Darkmoon Faire's card where the Cat Treat Pouch used to be sold (UI_FairePouches.lua)
+  local faireCard = U.FaireShopCard and U.FaireShopCard(cv, 14 + #shopChests * 180, -50)
   local gearPct = floor((TCF.CHEST_GEAR_CHANCE or 0.9) * 100 + 0.5)  -- same odds as TCF:OpenChest
   local freeText = Text(cv, "GameFontHighlightSmall", nil, "LEFT"); freeText:SetPoint("TOPLEFT", 16, -298); freeText:SetWidth(528)
-  freeText:SetText("|cffffd100Free chests:|r Adventure bosses, quests, levels, zone clears and expeditions give chests. Chests hold gear (" .. gearPct .. "%) or a cosmetic (" .. (100 - gearPct) .. "%); Dungeon Chests and Raider's Hoards only gear. Real WoW dungeons give looks instead: their cosmetic set and companion cat.")
+  freeText:SetText("|cffffd100Free chests:|r the weekly quest, levels, zone clears, expeditions and every 5th Adventure drop give chests. Daily quests, fighting and fishing pay Prize Tickets. Chests hold gear (" .. gearPct .. "%) or a cosmetic (" .. (100 - gearPct) .. "%); Dungeon Chests and Raider's Hoards only gear. Real WoW dungeons give looks instead: their cosmetic set and companion cat.")
   local bagRow = Panel(cv, 532, 56, 0.92); bagRow:SetPoint("TOPLEFT", 14, -368)
   Tint(bagRow, 0.85, 0.65, 0.3, 0.06)
   local bagIcon = bagRow:CreateTexture(nil, "ARTWORK"); bagIcon:SetSize(36, 36); bagIcon:SetPoint("LEFT", 12, 0)
@@ -705,6 +708,7 @@ TCF.UI.Builders.shop = function(page, win)
         c.odds:SetText(table.concat(lines, "\n"))
       end
     end
+    if faireCard then faireCard:Refresh() end
     local n = TCF:ChestCount()
     bagText:SetText(string.format("Treasure Bag: %d unopened %s", n, n == 1 and "chest" or "chests"))
   end
@@ -764,7 +768,7 @@ TCF.UI.Builders.shop = function(page, win)
     wares = cards, reroll = reroll, sotd = sotd, heritage = her, companions = comp,
     filters = filterBtns, skinCards = skinCards, skinCount = skinCount, pageText = pageText,
     skinList = function() return skinList end,
-    chests = chestCards, freeText = freeText, bagText = bagText, bagOpen = bagOpen,
+    chests = chestCards, faireCard = faireCard, freeText = freeText, bagText = bagText, bagOpen = bagOpen,
   }
   return refresh
 end

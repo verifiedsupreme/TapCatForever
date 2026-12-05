@@ -19,7 +19,11 @@ def check(seed, load_addon):
         else
           nEarned = nEarned + 1
           -- (1.7.17) or the Weekly Commissions board's Seal shop, a crafting guild's quartermaster (GuildMarks.lua) or a Renown milestone (the Hall of Renown)
-          ck(T.CompanionTier(c) or (c.seals and T.COMMISSION_SHOP_BY_KEY[c.key]) or (c.guild and T.GUILDS[c.guild]) or (c.renown and c.earnText), "an earned companion names a real Adventure tier, the Seal shop, a guild or a Renown milestone: " .. c.key)
+          -- (1.8.0) or a featured prize of Sayge's Darkmoon Deck (FaireContent.lua)
+          local fairePrize = false
+          for _, p in ipairs(c.faire and T.FAIRE and T.FAIRE.FEATURED or {}) do if p.companion == c.key then fairePrize = true end end
+          ck(T.CompanionTier(c) or (c.seals and T.COMMISSION_SHOP_BY_KEY[c.key]) or (c.guild and T.GUILDS[c.guild]) or (c.renown and c.earnText) or (fairePrize and c.earnText),
+            "an earned companion names a real Adventure tier, the Seal shop, a guild, a Renown milestone or a Darkmoon Faire prize: " .. c.key)
         end
       end
       ck(#T.COMPANIONS >= 40, "lots of companions: " .. #T.COMPANIONS)

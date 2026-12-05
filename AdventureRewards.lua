@@ -38,12 +38,13 @@ end
 
 -- What a first kill gives in each band. pieces: gear from the boss's loot; minQ: lowest quality;
 -- chest/chance: a chest on top (non-final bosses: the zone clear already gives the final boss's
--- chest); orChest: instead of the gear. Final bosses use the "final" fields.
+-- chest); orChest: instead of the gear. Final bosses use the "final" fields. (1.8.0) "pouch" now pays
+-- 5 Prize Tickets (FaireData.lua F.SOURCES.firstkill).
 TCF.ADV_FIRST = {
   world = { pieces = 1, worldGreen = true, orChest = "pouch", orChance = 0.3, finalPieces = 1,
-            text = "a green piece of gear or a Cat Treat Pouch" },
+            text = "a green piece of gear or 5 Prize Tickets" },
   early = { pieces = 1, chest = "pouch", chance = 0.25, finalPieces = 1,
-            text = "a piece of its loot, and sometimes a Cat Treat Pouch" },
+            text = "a piece of its loot, and sometimes 5 Prize Tickets" },
   mid   = { pieces = 1, minQ = 3, chest = "strong", chance = 0.2, finalPieces = 1,
             text = "a Rare or better piece of its loot, with a chance of an Adventurer's Strongbox" },
   late  = { pieces = 1, extraPiece = 0.5, chest = "dungeon", finalPieces = 2,
@@ -161,11 +162,11 @@ function TCF:AdvFirstKillReward(tier, m)
   end
   -- a first kill made while farming this boss counts too (and can be the wanted piece)
   if self.CD and self:CD().adv.farm then self:AdvFarmKill(tier, m, nil, items) end
-  -- a zone whose bosses have nothing this class can use: a Pouch instead of nothing
+  -- a zone whose bosses have nothing this class can use: Prize Tickets instead of nothing
   if #got == 0 and not chest and not final then chest = "pouch" end
   if chest then
-    self:AwardChest(chest, reason)
-    got[#got + 1] = TCF.WithArticle(TCF.CHEST_BY_KEY[chest].name)
+    -- (1.8.0) a "pouch" is 5 Prize Tickets now (FairePouches.lua)
+    got[#got + 1] = self:AwardChestOrTickets(chest, reason, "firstkill")
   end
   return table.concat(got, " and ")
 end
@@ -402,8 +403,14 @@ function TCF:AdvZoneSummary(tier)
   end
   -- chests on the fighting-time clocks: the chance per kill right now (it grows while the cat fights)
   local cA, cD = self:AdvChestChances(tier)
-  local chest = t.raid and "Raider's Hoard" or "Cat Treat Pouch"
-  lines[#lines + 1] = string.format("%s from boss kills: %s right now (it grows the longer your cat fights, until one drops).", chest, TCF.AdvKillChance(cA))
+  if t.raid then
+    lines[#lines + 1] = string.format("Raider's Hoard from boss kills: %s right now (it grows the longer your cat fights, until one drops).", TCF.AdvKillChance(cA))
+  else
+    -- (1.8.0) Prize Tickets for the Ticket Jar, every 5th drop an Adventurer's Strongbox (FairePouches.lua)
+    local nextBox = self.FaireClockNext and self:FaireClockNext() or 5
+    lines[#lines + 1] = string.format("3 Prize Tickets for your Ticket Jar from boss kills: %s right now (it grows the longer your cat fights, until a drop). %s",
+      TCF.AdvKillChance(cA), nextBox == 1 and "The next drop is an Adventurer's Strongbox." or string.format("Every 5th drop is an Adventurer's Strongbox: %d drops to the next one.", nextBox))
+  end
   if cD then
     lines[#lines + 1] = string.format("Dungeon Chest from finishing this dungeon again: %s right now (it grows with dungeon fighting).", TCF.AdvKillChance(cD))
   end

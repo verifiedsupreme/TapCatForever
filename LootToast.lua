@@ -62,13 +62,22 @@ local function getToast()
   t.name:SetWordWrap(false)
   t:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   t:SetScript("OnClick", function(self, button)
-    if button == "LeftButton" and TCF.OpenTab then TCF:OpenTab(self.isGear and "gear" or "appearance") end
+    if button == "LeftButton" and TCF.OpenTab and not self.item.info then TCF:OpenTab(self.isGear and "gear" or "appearance") end
     remove(self)
   end)
   t:SetScript("OnEnter", function(self)
     self.hover = true
     self:SetAlpha(1)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    if self.item.info then
+      -- (1.8.0) a notice that isn't an item (Prize Tickets, FairePouches.lua): its own lines
+      for i, line in ipairs(self.item.tip or { self.item.name }) do
+        if i == 1 then GameTooltip:AddLine(line, 1, 0.82, 0) else GameTooltip:AddLine(line, 1, 1, 1, true) end
+      end
+      GameTooltip:AddLine("Click to dismiss.", 0.6, 0.6, 0.6, true)
+      GameTooltip:Show()
+      return
+    end
     if self.isGear then TCF:GearTooltip(GameTooltip, self.item)
     elseif TCF.ItemTooltip then TCF:ItemTooltip(GameTooltip, self.item) end
     if self.title and self.title ~= "" then GameTooltip:AddLine("From: " .. self.title, 0.8, 0.8, 0.8, true) end
@@ -94,8 +103,9 @@ end
 function TCF:ShowLootToast(it, isNew, salvage, title, isGear, fromChest, coins)
   if not it then return end
   if not fromChest then
-    -- found while playing: cosmetics and skins get no notice; gear only while the window is open
-    if not isGear then return end
+    -- found while playing: cosmetics and skins get no notice; gear and notices (it.info: Prize Tickets
+    -- from Adventure) only while the window is open
+    if not isGear and not it.info then return end
     if not (self.window and self.window:IsShown()) then return end
   end
   if not holder then
@@ -121,12 +131,14 @@ function TCF:ShowLootToast(it, isNew, salvage, title, isGear, fromChest, coins)
   t:SetAlpha(1)
   t.icon:SetTexture(TCF.Icon(it.icon or "INV_Misc_QuestionMark"))
   local q = isGear and it.q or it.rarity or 1
-  local col = TCF.RARITY[q] and TCF.RARITY[q].color or { 1, 1, 1 }
+  local col = (it.info and { 0.88, 0.66, 1 }) or (TCF.RARITY[q] and TCF.RARITY[q].color) or { 1, 1, 1 }
   t.name:SetText(it.name .. (t.count > 1 and (" |cffffffffx" .. t.count .. "|r") or ""))
   t.name:SetTextColor(col[1], col[2], col[3])
   -- the right side: just the Power change, short
   local sub
-  if not isGear then
+  if it.info then
+    sub = it.sub or ""
+  elseif not isGear then
     sub = isNew and "|cffcc88ffnew|r" or string.format("|cffaaaaaa+%d coins|r", salvage or 0)
   else
     local d = self.GearUpgrade and self:GearUpgrade(it)

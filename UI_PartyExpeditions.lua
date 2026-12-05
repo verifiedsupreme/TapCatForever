@@ -277,10 +277,13 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
     local lines = {
       string.format("Power needed for the best odds: %s with 2 players, up to %s with 5. Everyone's cats add up.", TCF.Commas(need2), TCF.Commas(need5)),
       string.format("Each player, on success with 2 players: %d XP for each cat, about %d TapCoins, %d chest roll%s with a %d%% chance each of %s%s.",
-        xp, coins, rolls, rolls == 1 and "" or "s", floor(chance * 100 + 0.5), TCF.CHEST_BY_KEY[main].name,
+        xp, coins, rolls, rolls == 1 and "" or "s", floor(chance * 100 + 0.5), main == "pouch" and TCF.FaireSourceText("party") or TCF.CHEST_BY_KEY[main].name,
         extraKey and string.format(", and a %d%% chance of %s", floor(extra * 100 + 0.5), TCF.CHEST_BY_KEY[extraKey].name) or ""),
       "More players: +10% XP and TapCoins for every other player, and one more chest roll with 3 or more. A failure brings half the XP and a few TapCoins.",
     }
+    if main == "pouch" then
+      lines[#lines + 1] = "Prize Tickets go to your Ticket Jar: 30 a day for your account, then 10 TapCoins each instead."
+    end
     info:SetText(table.concat(lines, "\n"))
     -- the Invite button
     local friends = TCF:GroupExpFriends()

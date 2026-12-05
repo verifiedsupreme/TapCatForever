@@ -1126,13 +1126,13 @@ function TCF:CreateWindow()
 
   ------------------------------------------------ Quests
   local qp = pages[TAB_QUESTS]
-  local qHeader = Text(qp, "GameFontNormalLarge", "Daily Quests", "LEFT"); qHeader:SetPoint("TOPLEFT", 16, -14)
+  local qHeader = Text(qp, "GameFontNormalLarge", "Faire Bounties", "LEFT"); qHeader:SetPoint("TOPLEFT", 16, -14)
   local qReset = Text(qp, "GameFontDisableSmall", nil, "LEFT"); qReset:SetPoint("LEFT", qHeader, "RIGHT", 10, -1)
-  local wHeader = Text(qp, "GameFontNormalLarge", "Weekly Quest", "LEFT"); wHeader:SetPoint("TOPLEFT", 16, -262)
+  local wHeader = Text(qp, "GameFontNormalLarge", "Weekly Quest", "LEFT"); wHeader:SetPoint("TOPLEFT", 16, -288)
   local wReset = Text(qp, "GameFontDisableSmall", nil, "LEFT"); wReset:SetPoint("LEFT", wHeader, "RIGHT", 10, -1)
   local qRows = {}
   local function QuestRow(y)
-    local r = Panel(qp, 508, 64, 0.85); r:SetPoint("TOP", 0, y)
+    local r = Panel(qp, 508, 58, 0.85); r:SetPoint("TOP", 0, y)
     r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(40, 40); r.icon:SetPoint("LEFT", 10, 0)
     r.name = Text(r, "GameFontNormal", nil, "LEFT"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 10, -2)
     r.desc = Text(r, "GameFontHighlightSmall", nil, "LEFT"); r.desc:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
@@ -1140,24 +1140,30 @@ function TCF:CreateWindow()
     r.bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); r.bar:SetStatusBarColor(0.15, 0.45, 0.9)
     local bg = r.bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.6)
     r.barText = Text(r.bar, "GameFontHighlightSmall"); r.barText:SetPoint("CENTER")
-    r.reward = Text(r, "GameFontHighlight", nil, "RIGHT"); r.reward:SetPoint("TOPRIGHT", -12, -12)
+    r.reward = Text(r, "GameFontHighlight", nil, "RIGHT"); r.reward:SetPoint("TOPRIGHT", -12, -9)
     r.claim = Button(r, "Claim", 80, 22, function() if r.quest then TCF:ClaimQuest(r.quest) end end)
     r.claim:SetPoint("BOTTOMRIGHT", -10, 8)
     qRows[#qRows + 1] = r
     return r
   end
-  for i = 1, 3 do QuestRow(-40 - (i - 1) * 70) end
-  QuestRow(-288)
+  for i = 1, 3 do QuestRow(-40 - (i - 1) * 62) end
+  QuestRow(-312)
+  -- (1.8.0) Faire Bounties: a reroll on each daily row, and Silas's Purse, the Time-Lock Coffer and the
+  -- Faire Week punch card between the dailies and the weekly (UI_FaireBounties.lua)
+  if TCF.UI.BountyRow then for i = 1, 3 do TCF.UI.BountyRow(qRows[i], i) end end
+  win.bountyStrip = TCF.UI.BountyStrip and TCF.UI.BountyStrip(qp, win)
+  if win.bountyStrip then win.bountyStrip:SetPoint("TOP", 0, -228) end
   -- (1.7.17) the Weekly Commissions (UI_Commissions.lua)
   local commPanel = TCF.UI.CommissionPanel and TCF.UI.CommissionPanel(qp, win)
+  if commPanel then commPanel:ClearAllPoints(); commPanel:SetPoint("TOP", 0, -374) end
   local qHelp = Text(qp, "GameFontDisableSmall", nil, "LEFT"); qHelp:SetPoint("BOTTOMLEFT", 16, 12); qHelp:SetWidth(500)
-  qHelp:SetText("Quests are your main source of TapCoins. Three daily quests (each with a free Cat Treat Pouch) appear every day, and a bigger weekly quest (with a free Adventurer's Strongbox) every Tuesday. Open free chests from the Treasure Bag (the Bag button in the Shop or at the top of this window).")
+  qHelp:SetText("Faire Bounties are your main source of TapCoins and Prize Tickets. One of the three always fills while your cat fights in Adventure, and finished bounties are paid out for you at the daily reset. The weekly quest comes every Tuesday.")
 
   function win:RefreshQuests()
     TCF:EnsureQuests()
     local q = TCF.db.quests
     local secs = TCF:SecondsUntilReset()
-    qReset:SetText(string.format("new quests in %dh %dm", floor(secs / 3600), floor(secs % 3600 / 60)))
+    qReset:SetText(string.format("new bounties in %dh %dm", floor(secs / 3600), floor(secs % 3600 / 60)))
     wReset:SetText("resets on Tuesday")
     local list = { q.daily[1], q.daily[2], q.daily[3], q.weekly[1] }
     for i, r in ipairs(qRows) do
@@ -1172,15 +1178,20 @@ function TCF:CreateWindow()
         r.desc:SetText(quest.desc)
         r.bar:SetMinMaxValues(0, quest.goal); r.bar:SetValue(prog)
         r.bar:SetStatusBarColor(done and 0.2 or 0.15, done and 0.8 or 0.45, done and 0.2 or 0.9)
-        r.barText:SetText(quest.claimed and "Claimed" or (TCF.Commas(prog) .. " / " .. TCF.Commas(quest.goal)))
-        local ch = quest.key and TCF.CHEST_BY_KEY[quest.key]
-        r.reward:SetText(coinStr(quest.reward, 13) .. (ch and ("  |T" .. TCF.Icon(ch.icon) .. ":14:14|t") or ""))
+        r.barText:SetText(quest.claimed and "Claimed" or TCF.QuestProgressText(quest, prog))
+        local ch = quest.key and quest.key ~= "pouch" and TCF.CHEST_BY_KEY[quest.key]
+        -- (1.8.0) Prize Tickets (FairePouches.lua) instead of a pouch
+        local tk = TCF.QuestTickets and TCF.QuestTickets(quest)
+        r.reward:SetText(coinStr(quest.reward, 13) .. (tk and string.format("  |T%s:14:14|t%d", TCF.Icon(TCF.FAIRE.TICKET_ICON), tk) or "")
+          .. (ch and ("  |T" .. TCF.Icon(ch.icon) .. ":14:14|t") or ""))
         r.claim:SetEnabled(done and not quest.claimed)
         r.claim:SetText(quest.claimed and "Done" or "Claim")
+        if r.BountyUpdate then r:BountyUpdate(quest, prog) end
       else
         r:Hide()
       end
     end
+    if win.bountyStrip then win.bountyStrip:Update() end
     if commPanel then commPanel:Update() end
   end
 
@@ -1365,7 +1376,7 @@ function TCF:CreateWindow()
     Check("Click-through when locked", "clickThrough", CA, Row(2), CA_W, "When locked, mouse clicks pass straight through the cat.")
     Check("Count mouse clicks", "mouse", CA, Row(3), CA_W, "Mouse clicks also make the cat tap and earn progress.")
     Check("Popups on cat", "popups", CA, Row(4), CA_W, "Floating text for level ups, loot and achievements.")
-    Check("Chest opening animation", "chestAnim", CA, Row(5), CA_W, "Opening a chest spins a reel of possible loot before it lands on your reward.")
+    Check("Full reveals", "chestAnim", CA, Row(5), CA_W, "On: opening a chest spins a reel of possible loot before it lands on your reward, and Sayge's cards are shuffled, glow and turn over one at a time. Off: chests open at once and cards turn over all together, with a short glow for a Legendary. Either way the glow only ever shows a card's true rarity.")
     Check("Show racial accessory", "racial", CA, Row(6), CA_W, "Show your race's accessory (tusks, horns, ears...). You keep it either way.", function() TCF:RefreshAll() end)
     Check("Cat only (hide all text)", "catOnly", CB, Row(0), CB_W, "Hide the level, XP bar and counters.")
     Check("Text above the cat", "textAbove", CB, Row(1), CB_W, "Put the level, XP bar and counters above the cat instead of below. (\"Cat only\" hides them.)")
@@ -1881,13 +1892,13 @@ end
 -- Where each chest comes from (one short line in the Treasure Bag; the Shop's Bag tooltip
 -- lists CHEST_SOURCES).
 TCF.CHEST_BAG_TEXT = {
-  pouch = "Daily quests, Adventure bosses", strong = "Weekly quest, levels, zone clears",
+  pouch = "before the Darkmoon Faire (it no longer drops). Trade them for Prize Tickets or Bundle them into Strongboxes", strong = "Weekly quest, levels, zone clears, every 5th Adventure drop, the Faire Week punch card",
   heroic = "Every 20 levels, raid expeditions", dungeon = "Adventure dungeons, expeditions",
   raid = "Adventure raids, raid expeditions",
 }
 TCF.CHEST_SOURCES = {
-  "Cat Treat Pouch: each daily quest, Adventure bosses.",
-  "Adventurer's Strongbox: weekly quest, every 5 class levels, first clears of open-world zones in Adventure, dungeon expeditions.",
+  "Cat Treat Pouch: no longer drops or sells (Prize Tickets instead). Old ones still open, and Silas Darkmoon trades or bundles them.",
+  "Adventurer's Strongbox: weekly quest, the Faire Week punch card's 4th stamp, every 5 class levels, first clears of open-world zones in Adventure, every 5th drop on the Adventure fighting clock, dungeon expeditions.",
   "Heroic Cache: every 20 class levels, raid expeditions.",
   "Dungeon Chest: finishing a dungeon in Adventure (always the first time, then a chance on later clears that grows with dungeon fighting), dungeon expeditions. Never sold.",
   "Raider's Hoard: raid bosses and first raid clears in Adventure, raid expeditions. Never sold.",

@@ -82,7 +82,6 @@ end
 -- the Treasure Bag's chest sources (UI.lua): first kills in Adventure now give chests too
 do
   local ADD = {
-    ["Cat Treat Pouch:"] = "Also first kills of Adventure bosses in open-world zones and early dungeons.",
     ["Adventurer's Strongbox:"] = "Also first kills of Adventure bosses in dungeons from level 30 (a chance).",
     ["Dungeon Chest:"] = "Also first kills of Adventure bosses in dungeons from level 45.",
   }

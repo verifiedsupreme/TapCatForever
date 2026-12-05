@@ -76,6 +76,7 @@ function TCF:CreateCommissionWindow()
   local cv = CreateFrame("Frame", nil, f); cv:SetPoint("TOPLEFT", 0, -92); cv:SetSize(W, H - 92)
   f.commView = cv
   local head = Panel(cv, W - 40, 72, 0.9); head:SetPoint("TOP", 0, 0)
+  f.commHead = head
   head.icon = head:CreateTexture(nil, "ARTWORK"); head.icon:SetSize(44, 44); head.icon:SetPoint("LEFT", 10, 0)
   head.name = Text(head, "GameFontNormal", nil, "LEFT"); head.name:SetPoint("TOPLEFT", 64, -8); head.name:SetWidth(330)
   head.desc = Text(head, "GameFontHighlightSmall", nil, "LEFT"); head.desc:SetPoint("TOPLEFT", head.name, "BOTTOMLEFT", 0, -4); head.desc:SetWidth(330)
@@ -89,11 +90,12 @@ function TCF:CreateCommissionWindow()
   Tip(head.claim, function(tt)
     local cm = f.cm
     if not cm then return end
-    local coins, chest, seals = TCF:CommissionReward(cm)
+    local coins, chest, seals, tickets = TCF:CommissionReward(cm)
     local ch = TCF.CHEST_BY_KEY[chest]
     tt:AddLine("The reward, for your whole account", 1, 0.82, 0)
-    tt:AddLine(string.format("%s TapCoins, %s %s and %d Commission Seal%s.", TCF.Commas(coins), ch and (ch.name:find("^[AEIOU]") and "an" or "a") or "a",
-      ch and ch.name or "chest", seals, seals == 1 and "" or "s"), 1, 1, 1, true)
+    tt:AddLine(string.format("%s TapCoins, %s %s%s %d Commission Seal%s%s.", TCF.Commas(coins), ch and (ch.name:find("^[AEIOU]") and "an" or "a") or "a",
+      ch and ch.name or "chest", tickets > 0 and "," or " and", seals, seals == 1 and "" or "s",
+      tickets > 0 and string.format(" and %d Prize Tickets for Sayge's Darkmoon Deck", tickets) or ""), 1, 1, 1, true)
     tt:AddLine("It can be claimed once all three parts are in. The chest goes to the cat you are playing.", 0.8, 0.8, 0.8, true)
     if cm.prov and not TCF:CommissionProvDone(cm) then
       tt:AddLine("Deliver the provisions first for one more Seal and a quarter more TapCoins.", 0.4, 1, 0.4, true)
@@ -271,9 +273,10 @@ function TCF:CreateCommissionWindow()
     head.icon:SetTexture(TCF.Icon(tpl.icon)); head.icon:SetDesaturated(cm.claimed)
     head.name:SetText(string.format("%s  |cff999999%s|r", tpl.name, T.name))
     head.desc:SetText(tpl.desc)
-    local coins, chest, seals = TCF:CommissionReward(cm)
+    local coins, chest, seals, tickets = TCF:CommissionReward(cm)
     local ch = TCF.CHEST_BY_KEY[chest]
-    head.reward:SetText(coin(coins, 13) .. (ch and ("  |T" .. TCF.Icon(ch.icon) .. ":16:16|t") or "") .. "  " .. sealStr(seals, 14))
+    head.reward:SetText(coin(coins, 13) .. (ch and ("  |T" .. TCF.Icon(ch.icon) .. ":16:16|t") or "") .. "  " .. sealStr(seals, 14)
+      .. (tickets > 0 and TCF.FaireTicketStr and ("  " .. TCF.FaireTicketStr(tickets, 14)) or ""))
     head.claim:SetText(cm.claimed and "Claimed" or "Claim")
     head.claim:SetEnabled(TCF:CommissionReady(self.tab))
     for _, r in ipairs(self.parts) do
@@ -349,7 +352,7 @@ function TCF.UI.CommissionPanel(qp, win)
   U.Tip(p, function(tt)
     tt:AddLine("Weekly Commissions", 1, 0.82, 0)
     tt:AddLine("Every Tuesday the Guildhall posts big commissions that need ore, leather and cloth. Each of your cats can only give from its own bags, so your Mining, Skinning and Tailoring cats work together on them. A cat of another family can hire a courier instead.", 1, 1, 1, true)
-    tt:AddLine("A finished commission pays TapCoins, a chest and Commission Seals for your whole account. Seals buy a title and companion cats you can't get anywhere else.", 0.4, 1, 0.4, true)
+    tt:AddLine("A finished commission pays TapCoins, a chest, Commission Seals and Prize Tickets (20, 40 or 60 by tier) for your whole account. Seals buy a title and companion cats you can't get anywhere else.", 0.4, 1, 0.4, true)
   end)
   function p:Update()
     local n, open, ready, seals = TCF:CommissionSummary()

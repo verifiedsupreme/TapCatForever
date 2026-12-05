@@ -49,6 +49,7 @@ login("Classach")
 check(TCF.db.class == "MAGE", "a Mage")
 local acc0 = 0; for _ in pairs(TCF.db.achievements) do acc0 = acc0 + 1 end
 local c0, k0, n0 = TCF.db.coins, keys(), #_chat
+local t0 = TCF:FaireState().tickets
 TCF.db.classData.WARRIOR.level = 21          -- a cat you aren't playing
 TCF.db.classData.MAGE.level = 10             -- the cat you play
 TCF:CheckAchievements()
@@ -59,11 +60,13 @@ local lines = chatSince(n0)
 local wl, ml = 0, 0
 for _, l in ipairs(lines) do
   check(not l:find("!", 1, true), "plain chat: " .. l)
-  if l:find("Warrior achievement earned", 1, true) then wl = wl + 1; check(l:find("goes to your Warrior cat's Treasure Bag", 1, true), "Warrior chest to its bag: " .. l) end
+  if l:find("Warrior achievement earned", 1, true) then wl = wl + 1; check(l:find("Reward: 10 TapCoins and 10 Prize Tickets.", 1, true) or l:find("Reward: 15 TapCoins and 10 Prize Tickets.", 1, true), "Warrior's Prize Tickets in its line: " .. l) end
   if l:find("Mage achievement earned", 1, true) then ml = ml + 1 end
 end
 check(wl == 2 and ml == 1, "one chat line each: " .. wl .. " " .. ml)
-check(keys() == k0 + 3 and TCF:ChestCount("WARRIOR") == 2, "the Mage's chest and two in the Warrior's own bag: " .. (keys() - k0))
+for _, l in ipairs(lines) do check(not l:find("Prize Tickets.", 1, true) or l:find("achievement earned", 1, true), "no second line for the tickets: " .. l) end
+-- (1.8.0) their Cat Treat Pouches are 10 Prize Tickets each for the account now, no chest
+check(keys() == k0 and TCF:FaireState().tickets == t0 + 30, "30 Prize Tickets, no chests: " .. (keys() - k0) .. " " .. (TCF:FaireState().tickets - t0))
 check(not TCF.db.classAchPending.WARRIOR, "nothing waits: the Warrior has its own bag")
 -- earned once: checking again gives nothing more
 local c1, k1 = TCF.db.coins, keys()
@@ -71,7 +74,7 @@ TCF:CheckAchievements()
 check(TCF.db.coins == c1 and keys() == k1, "nothing twice")
 -- switching to the Warrior: its chests are already in its bag
 TCF:SetClass("WARRIOR"); _update(1.5)
-check(keys() == k1 and TCF:ChestCount() == 2, "the Warrior's chests in its bag: " .. TCF:ChestCount())
+check(keys() == k1 and TCF:ChestCount() == 0, "no pouches in the Warrior's bag: " .. TCF:ChestCount())
 TCF:SetClass("MAGE"); _update(1.5)
 
 -- 3. stats: zones, abilities, gear sets, crafting, expeditions
@@ -93,7 +96,8 @@ local k2, p2 = keys(), TCF.db.coins
 TCF:CheckAchievements()
 for _, id in ipairs({ "c_world", "c_dung1", "c_dung5", "c_dung10", "c_dungall", "c_raid1", "c_abil" }) do check(TCF:ClassAchEarned("MAGE", id), id) end
 check(not TCF:ClassAchEarned("MAGE", "c_raidall"), "not every raid")
-check(keys() == k2 + 7, "seven Mage chests: " .. (keys() - k2))
+-- ((1.8.0) Out and About and First Delve pay 10 Prize Tickets each instead of a Cat Treat Pouch)
+check(keys() == k2 + 5, "five Mage chests: " .. (keys() - k2))
 check(TCF.db.keys.raid >= 1 and (TCF.db.keys.dungeon or 0) >= 3, "dungeon chests and a hoard")
 -- a full Rare set worn
 local bySlot = {}
@@ -165,15 +169,19 @@ TapCatForeverDB.classAch, TapCatForeverDB.classAchPending, TapCatForeverDB.class
 TapCatForeverDB.chars["Classold-Forever"] = { classData = { HUNTER = { level = 44, xp = 0 } } }
 local n4 = #_chat
 login("Classold")
+local tkLine
 check(TCF.db.classData.HUNTER.level == 44, "old save loaded")
 check(TCF:ClassAchEarned("HUNTER", "c_lvl40") and not TCF:ClassAchEarned("HUNTER", "c_lvl50"), "credit for an old Hunter")
 local sums, per = 0, 0
 for _, l in ipairs(chatSince(n4)) do
   if l:find("class achievement", 1, true) and l:find("already done", 1, true) then sums = sums + 1 end
   if l:find("achievement earned", 1, true) and l:find("Hunter", 1, true) then per = per + 1 end
+  if l:find("already done", 1, true) then tkLine = l end
 end
+-- (1.8.0) the ones that gave a Cat Treat Pouch paid 10 Prize Tickets each, named in the same line
+check(tkLine and tkLine:find("They also brought you %d+0 Prize Tickets for the Darkmoon Faire%.$"), "the tickets in the summary: " .. tostring(tkLine))
 check(sums == 1 and per == 0, "one summary line at login: " .. sums .. " " .. per)
-check(TCF:ChestCount("HUNTER") >= 4 and not TCF.db.classAchPending.HUNTER, "the Hunter's chests in its bag: " .. TCF:ChestCount("HUNTER"))
+check(TCF:ChestCount("HUNTER") == 2 and not TCF.db.classAchPending.HUNTER, "the Hunter's chests in its bag: " .. TCF:ChestCount("HUNTER"))
 
 -- 7. the Achievements tab: Account / This class and the class picker
 TCF.db.class = "HUNTER"; _update(1.5)
@@ -190,7 +198,7 @@ check(win.achMode == "class" and ui.picks[1]:IsShown(), "class view")
 check(ui.header:GetText():find("Hunter", 1, true), "the class you play: " .. ui.header:GetText())
 local row1 = ui.rows[1]
 check(row1.name:GetText():find("Finding Its Feet", 1, true) and row1.barText:GetText() == "Complete", "first row done")
-check(row1.reward:GetText():find("Cat Treat Pouch", 1, true), "chest in the reward: " .. row1.reward:GetText())
+check(row1.reward:GetText():find("10 Prize Tickets", 1, true) and not row1.reward:GetText():find("Pouch", 1, true), "Prize Tickets in the reward: " .. row1.reward:GetText())
 for i, cl in ipairs(TCF.CLASSES) do
   if cl.key == "PRIEST" then ui.picks[i].scripts.OnClick(ui.picks[i]) end
 end

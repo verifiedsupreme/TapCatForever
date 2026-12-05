@@ -132,7 +132,7 @@ def check(seed, load_addon):
       ck(not ok and why:find("8 hearts", 1, true), "no present at 2 hearts: " .. tostring(why))
       local S = T:CompanionState()
       S.fond.orange = 35000
-      local chests0 = T:ChestCount()
+      local chests0, earned0 = T:ChestCount(), T:FaireState().stats.earned
       local find0, herbs0 = 0, 0
       local function stock()
         local a, b = 0, 0
@@ -143,7 +143,10 @@ def check(seed, load_addon):
       find0, herbs0 = stock()
       ok = T:ClaimCompanionGift()
       local find1, herbs1 = stock()
-      ck(ok and (T:ChestCount() == chests0 + 1 or find1 == find0 + 1 or herbs1 >= herbs0 + 8), "a present: a Pouch, a rare find or herbs")
+      -- (1.8.0) Prize Tickets for the Ticket Jar instead of a Cat Treat Pouch, never a pouch in the bag
+      local tk = T:FaireState().stats.earned - earned0
+      ck(ok and T:ChestCount() == chests0 and ((tk == 3 and (T:FaireState().earnedBy.present or 0) == 3) or find1 == find0 + 1 or herbs1 >= herbs0 + 8),
+        "a present: 3 Prize Tickets for the Jar, a rare find or herbs")
       ok, why = T:ClaimCompanionGift()
       ck(not ok and why:find("tomorrow", 1, true), "one present a day from each companion")
       ck(T:CompanionGiftsLeft() == 2, "2 left today")
@@ -154,10 +157,12 @@ def check(seed, load_addon):
       ck(not ok and why:find("most for one day", 1, true) and T:CompanionGiftsLeft() == 0, "3 a day for the whole account")
       day = "20261205"
       ck(T:CompanionGiftsLeft() == 3 and T:ClaimCompanionGift("cornishrex"), "a new day, new presents")
-      -- a present never pays TapCoins straight out
+      -- a present never pays TapCoins straight out (the Ticket Jar goes by the server's day, which this
+      -- test's moved date doesn't change, so it is emptied here to keep its overflow out of the count)
       local coins0 = db.coins
       for i = 1, 40 do
         day = "2027" .. string.format("%04d", i)
+        T:FaireState().jar.n = 0
         T:ClaimCompanionGift("cornishrex")
       end
       ck(db.coins == coins0, "presents hold no TapCoins")

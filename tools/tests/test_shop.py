@@ -218,15 +218,17 @@ def check(seed, load_addon):
       T.ChestOdds = oOdds
       ck(odds == 0, "odds cached between full refreshes: " .. odds)
 
-      -- Chests: three cards, prices, odds and the Treasure Bag
-      ck(#S.chests == 3, "three chests for sale")
+      -- Chests: two cards (1.8.0: the Cat Treat Pouch is no longer sold), the Darkmoon Faire's card, prices,
+      -- odds and the Treasure Bag
+      ck(#S.chests == 2 and S.chests[1].chest.key == "strong" and S.chests[2].chest.key == "heroic", "two chests for sale")
+      ck(S.faireCard and S.faireCard:IsShown() and S.faireCard.info:GetText():find("Ticket Jar", 1, true), "the Darkmoon Faire's card")
       for _, c in ipairs(S.chests) do
         ck(c.odds:GetText() and select(2, c.odds:GetText():gsub("\n", "")) == 2, c.chest.name .. ": three odds lines")
         ck(c.open:GetText():find("Open", 1, true), c.chest.name .. ": Open button")
       end
       ck(S.freeText:GetText():find("Free chests", 1, true) and S.freeText:GetText() ~= "Dungeon Chest", "the free chest text is a sentence")
       T.db.coins = 1e6
-      local strong = S.chests[2]
+      local strong = S.chests[1]
       local c0 = T.db.stats.chests
       strong.open:GetScript("OnClick")(strong.open)
       ck(T.db.stats.chests == c0 + 1, "Open on a chest card")

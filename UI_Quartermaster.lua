@@ -197,7 +197,7 @@ function TCF.UI.QuartermasterAttach(gHead, win)
     local craft = TCF:CraftProf()
     local g = TCF.GUILDS[craft]
     tt:AddLine((g and g.name or "Guild") .. " Quartermaster", 1, 0.82, 0)
-    tt:AddLine("Spend Guild Marks on supply crates, a weekly Heroic Cache, one more work order, your guild's tabard, banner and effects, and at Grand Master its own companion cat.", 1, 1, 1, true)
+    tt:AddLine("Spend Guild Marks on supply crates, a weekly Heroic Cache and Darkmoon Deck Box, one more work order, your guild's tabard, banner and effects, and at Grand Master its own companion cat.", 1, 1, 1, true)
     tt:AddLine("Better goods open as your guild rank grows.", 0.7, 0.7, 0.7, true)
   end)
   local hover = CreateFrame("Frame", nil, gHead)

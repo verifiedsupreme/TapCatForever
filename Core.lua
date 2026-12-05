@@ -1065,6 +1065,12 @@ end
 -- earned, such as joining the leaderboard). class: the cat it goes to (default: TCF:ChestOwner),
 -- level: its stamp (default: that cat's level).
 function TCF:AwardChest(key, source, force, class, level)
+  -- (1.8.0) the Cat Treat Pouch no longer drops: anything that still asks for one pays Prize Tickets
+  -- into the Ticket Jar instead (FairePouches.lua), so no new pouch reaches a bag
+  if key == "pouch" and self.FairePouch then
+    self:FairePouch("other", source, force)
+    return
+  end
   local ch = TCF.CHEST_BY_KEY[key]
   -- an expedition being claimed (TreasureBag.lua): only its own chests go to a cat that went
   local claim = self.claimChests

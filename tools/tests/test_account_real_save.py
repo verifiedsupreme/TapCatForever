@@ -126,10 +126,10 @@ def check(seed, load_addon):
     ck(mine("HUNTER", "heroic") == keys["Cid-Forever"]["heroic"], "Cid's Heroic Caches to the Hunter it plays: %r" % per["HUNTER"])
     ck(mine("WARLOCK", "pouch") == 4, "Dee's pouches to its Warlock: %r" % per["WARLOCK"])
     annLv, bobLv = levels["Ann-Forever"][1], levels["Bob-Forever"][1]
-    stamp = lambda L, lv: L.eval("T:CD('MAGE').chests.pouch and T:CD('MAGE').chests.pouch[%d] or 0" % lv)
+    stamp = lambda L, lv: L.eval("(T:CD('MAGE').chests or {}).pouch and T:CD('MAGE').chests.pouch[%d] or 0" % lv)
     ck(annLv != bobLv and stamp(A, annLv) - stamp(Z, annLv) == 2 and stamp(A, bobLv) - stamp(Z, bobLv) == 3,
        "stamped with each character's own cat level (Ann %d, Bob %d)" % (annLv, bobLv))
-    ck(A.eval("T:CD('WARLOCK').chests.pouch[14]") - Z.eval("T:CD('WARLOCK').chests.pouch and T:CD('WARLOCK').chests.pouch[14] or 0") == 4, "Dee's stamped 14")
+    ck(A.eval("T:CD('WARLOCK').chests.pouch[14]") - Z.eval("(T:CD('WARLOCK').chests or {}).pouch and T:CD('WARLOCK').chests.pouch[14] or 0") == 4, "Dee's stamped 14")
     ck(A.eval('TapCatForeverDB.preAccountBackup["Cid-Forever"].keys.heroic') == keys["Cid-Forever"]["heroic"]
        and A.eval('TapCatForeverDB.preAccountBackup["Dee-Forever"].gear ~= nil and TapCatForeverDB.preAccountBackup["Dee-Forever"].trade.lifetime') == 7000,
        "the backup keeps the old chests, gear pool and trade")

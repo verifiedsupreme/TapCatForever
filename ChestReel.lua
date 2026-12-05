@@ -452,6 +452,9 @@ function TCF:ShowLootReveal(it, isNew, salvage, title, chestKey, isGear, coins)
   if self.ShowLootToast and not chestKey and not self.forceReveal then
     return self:ShowLootToast(it, isNew, salvage, title, isGear)
   end
+  -- (1.8.0) "Open all": every chest's reward waits for the Haul (FaireReveal.lua), played once the batch
+  -- is opened (TreasureBag.lua's OpenAllChests)
+  if chestKey and it and self.haulCapture then table.insert(self.haulCapture, args); return end
   local quality = it and (isGear and it.q or it.rarity) or 1
   local ch = chestKey and TCF.CHEST_BY_KEY[chestKey]
   -- every chest you open yourself spins the reel (unless turned off), then shows the loot box
