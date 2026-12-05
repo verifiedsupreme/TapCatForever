@@ -35,6 +35,7 @@ def check(seed, load_addon):
     _saves(seed, load_addon)
     _ui(seed, load_addon)
     _review(seed, load_addon)
+    _gates(seed, load_addon)
     _text()
     print("rare hunt section (beasts, trophies and art, upgrades and tiers; every beast huntable to a Perfect, "
           "careless stalks flee, snares, wrong prints; who plays and the free practice hunt, leads and 5 hunts "
@@ -43,7 +44,7 @@ def check(seed, load_addon):
           "and the streak; Seasons, Stars, Lodge Mastery, trophies once, Patronage; merge, repair, quests, "
           "boosts; header button, takeover, a hunt with the cursor, tabs, pools, locked card; a hunt pays the cat "
           "that started it, an uncut pelt is Ragged, no scrubbing for accuracy, Mastery when the rank comes, the "
-          "cache banked on open, the model reloaded, a quiet HUD; plain text): "
+          "cache banked on open, the model reloaded, a quiet HUD; grounds reached stay open after a sale, the unlock boost, Elder Trails as a tier, a guarded tick; plain text): "
           "all checks passed")
 
 
@@ -695,7 +696,16 @@ def _saves(seed, load_addon):
   local B = { spoor = 4, stars = 7, up = { nose = 5, lore = 1 }, journal = { humar = { hunts = 1, best = 4 } }, patron = {} }
   H.def.merge(A, B)
   ck(B.spoor == 10 and B.stars == 7 and B.up.nose == 5 and B.up.lore == 1 and B.journal.humar.hunts == 3 and B.journal.humar.best == 2, "merged")
-  ck(B.leads == H.LEAD_MAX + 2 and B.patron.tent and B.firstHunt, "merged leads and flags")
+  ck(B.leads == H.LEAD_MAX and B.patron.tent and B.firstHunt, "merged leads and flags: " .. tostring(B.leads))
+  -- leads no more than the merged cat's own store (Lead Sense and Mastery 10 make it bigger)
+  local A2 = { leads = 9, up = { sense = 1 } }
+  local B2 = { leads = 1, mastery = 10, up = { sense = "x" } }
+  H.def.merge(A2, B2)
+  ck(B2.leads == H.LEAD_MAX + 2, "merged leads held to the merged store: " .. tostring(B2.leads))
+  local A3 = { leads = 9 }
+  local B3 = { leads = 2 }
+  H.def.merge(A3, B3)
+  ck(B3.leads == H.LEAD_MAX, "merged leads without Lead Sense: " .. tostring(B3.leads))
   -- an older character's own Hunter joins the account's: the camp keeps the better of both
   do
     local sv = { cats = { classData = { HUNTER = { level = 30, trade = { lifetime = 900, hunt = { spoor = 3, stars = 2, up = { nose = 1 } } } } } },
@@ -716,7 +726,7 @@ def _saves(seed, load_addon):
   keys.hunt_spoor.fn(T)
   ck(T:HuntState().spoor >= 1e6, "the Spoor boost")
   keys.hunt_unlock.fn(T)
-  ck(T:HuntTier() == 5 and T:HuntState().mastery >= 10, "the unlock boost")
+  ck(T:HuntTier() == 6 and T:HuntState().mastery >= 10, "the unlock boost: Elder Trails is the camp tier")
   T:PGAddCount("hunt", "hunts", 5, "day")
   T.TEST_DAY_RESETS.hunt(T)
   ck(T:HuntsLeft() == 5, "the day reset clears the hunts")
@@ -903,6 +913,15 @@ def _ui(seed, load_addon):
   ck(st.patron.tent, "Patronage from the tab")
   UI.SelectTab("camp")
   ck(UI.T.camp.tent:IsShown(), "the tent stands in the camp")
+  -- Lodge Mastery 10: Elder Trails is the tier shown, and never offered as the next one
+  local m0, s0, p0, f0 = st.mastery, st.season, st.perfects, st.firstHunt
+  st.mastery, st.season, st.perfects, st.firstHunt = 10, 6e6, 1, true
+  UI.Refresh()
+  ck(UI.T.camp.tier:GetText() == "Elder Trails" and not UI.T.camp.next:GetText():find("Elder"), "Elder Trails in the Camp tab: " .. tostring(UI.T.camp.next:GetText()))
+  st.season = 0
+  UI.Refresh()
+  ck(not UI.T.camp.next:GetText():find("Elder"), "Elder Trails already open is never the next tier")
+  st.mastery, st.season, st.perfects, st.firstHunt = m0, s0, p0, f0
   UI.SelectTab("hunt")
   UI.view:Close()
   -- a warrior: the locked card and the free practice hunt
@@ -1066,9 +1085,97 @@ def _review(seed, load_addon):
   ck(sets <= 1, "the clock text is set once a second at most: " .. sets)
   S.hudTime.SetText = realText
   S.model.SetDisplayInfo = realSet
+  -- the escape path is drawn from where the beast stands now (King Mosh walks)
+  local sk = hh.stalk
+  sk.snareOn = true
+  local lastX
+  local d1 = S.escape[1]
+  local realPt = d1.SetPoint
+  d1.SetPoint = function(f, a, rel, b, x, y, ...) lastX = x; return realPt(f, a, rel, b, x, y, ...) end
+  UI.Render(1 / 60)
+  local u = 1 / (#S.escape + 1)
+  ck(lastX and math.abs(lastX - (sk.beast.x + (sk.exit.x - sk.beast.x) * u)) < 1e-6, "the escape path drawn from the beast")
+  sk.beast.x = sk.beast.x - 120
+  UI.Render(1 / 60)
+  ck(lastX and math.abs(lastX - (sk.beast.x + (sk.exit.x - sk.beast.x) * u)) < 1e-6, "the escape path follows the beast when it walks")
+  d1.SetPoint = realPt
+  -- the clock keeps running while the field is hidden (another tab, the window closed)
+  local realGT = GetTime
+  local gt = 5000
+  GetTime = function() return gt end
+  local t0 = hh.t
+  UI.ViewAway(); gt = gt + 20; UI.ViewBack()
+  ck(math.abs(hh.t - t0 - 20) < 1e-6, "the hunt clock ran while away: " .. (hh.t - t0))
+  UI.ViewBack()
+  ck(math.abs(hh.t - t0 - 20) < 1e-6, "the time away counts once")
+  GetTime = realGT
+  -- a wrong print is marked with a cross
+  ck(tostring(S.prints[1].x.tex):find("hunt\\cross$"), "the wrong-print cross: " .. tostring(S.prints[1].x.tex))
   UI.view:Close()
   UI.CursorOverride = nil
 ''', "review")
+
+
+# the hunting grounds with the real spot ladder (the PRELUDE opens every spot): grounds reached stay
+# open after the business is sold, the later grounds keep their Renown gates, the unlock boost opens
+# them all; the camp tier and the Camp tab's next line at Mastery 10
+def _gates(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d); TapCatForever._realSpot = TapCatForever.SpotUnlocked" % seed)
+    _run(lua, r'''
+  T.SpotUnlocked = T._realSpot
+  T:SetClass("HUNTER")
+  local s = T:ProfState()
+  s.ops = s.ops or {}; s.ops.skinning = s.ops.skinning or {}
+  ck(not T:HuntBeastOpen(H.BEASTS[2]), "a fresh cat hunts the first ground only")
+  for i = 1, 5 do s.ops.skinning[i] = { n = 2, p = 0, run = false, mgr = false } end
+  ck(T:HuntReach() == 5, "grounds 1 to 5 reached")
+  for i = 1, 5 do ck(T:HuntBeastOpen(H.BEASTS[i]), "beast " .. i .. " open while owned") end
+  -- sell the business the way the Professions page does
+  local realGain = T.RenownOnReset
+  T.RenownOnReset = function() return 10 end
+  ck(T:PrestigeTrade() ~= false, "the business sold")
+  T.RenownOnReset = realGain
+  ck((s.ops.skinning[2].n or 0) == 0 and T:HuntReach() == 5, "the spots are gone, the reach stays")
+  for i = 1, 5 do
+    local ok, why = T:HuntBeastOpen(H.BEASTS[i])
+    ck(ok, "beast " .. i .. " stays open after the sale: " .. tostring(why))
+  end
+  ck(not T:HuntBeastOpen(H.BEASTS[6]), "ground 6 was never reached")
+  ck(H.BestBeast(T) == H.BEASTS[5], "the Pack and Cold Trails keep the best reached beast")
+  -- the later grounds keep their Renown gates even when reached
+  local hs = T:HuntState()
+  hs.reach = 9
+  s.spotsOpen = nil; s.renownEver = 0
+  local ok7, why7 = T:HuntBeastOpen(H.BEASTS[7])
+  ck(not ok7 and tostring(why7):find("Renown"), "beast 7 waits for its Renown gate: " .. tostring(why7))
+  ck(T:HuntBeastOpen(H.BEASTS[6]), "beast 6 has no gate past the reach")
+  -- the unlock boost opens every ground, Elder Trails show as the camp tier
+  local keys = {}
+  for _, b in ipairs(T.TEST_BOOSTS or {}) do keys[b.key] = b end
+  hs.reach = 1
+  keys.hunt_unlock.fn(T)
+  for i = 1, #H.BEASTS do
+    local ok, why = T:HuntBeastOpen(H.BEASTS[i])
+    ck(ok, "the unlock boost opens beast " .. i .. ": " .. tostring(why))
+  end
+  local t, row = T:HuntTier()
+  ck(t == 6 and row.key == "elder" and H.TierOpen(T, hs, 6), "Elder Trails as the camp tier: " .. tostring(t))
+  -- Mastery 10 after a Season close: a lower tier shows, and the next line skips Elder Trails (open)
+  hs.season, hs.perfects = 0, 0
+  ck(T:HuntTier() < 5 and H.TierOpen(T, hs, 6), "Elder Trails open on Mastery alone")
+  -- the module's tick survives a broken save (and says so once)
+  local said = 0
+  local realPrint = T.Print
+  T.Print = function(self, m) if tostring(m):find("Rare Hunt") then said = said + 1 end end
+  local realLeads = T.HuntLeads
+  T.HuntLeads = function() error("broken") end
+  local okA = pcall(H.MODULE.advance, T, 1, false)
+  pcall(H.MODULE.advance, T, 1, false)
+  T.HuntLeads = realLeads
+  T.Print = realPrint
+  ck(okA and said == 1 and not PG.inIdle, "the module's tick is guarded: " .. said)
+''', "gates")
 
 
 def _text():

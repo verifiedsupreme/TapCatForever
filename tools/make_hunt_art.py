@@ -1,7 +1,7 @@
 """The Rare Hunt art (UI_Hunt.lua, UI_HuntCamp.lua, Hunt.lua): a backdrop for each of the nine
 hunting grounds (the Barrens, the Wetlands, Stranglethorn, Feralas, Winterspring, Un'Goro, Zul'Gurub,
 Molten Core and Ahn'Qiraj), the trail's prints, a scent wisp, cover (leafy, snowy, rock and sandstone),
-the stalking cat (two frames), the pounce mark, the look and warning bubbles, a snare, the wind arrow,
+the stalking cat (two frames), the pounce mark, the look and warning bubbles, a wrong-print cross, a snare, the wind arrow,
 the pelt on its drying frame, the skinning knife, the Spoor icon, the Hunting Camp and the Lodge
 Patronage pieces (striped tent, trophy plinth, Lodge banner, pavilion), a trophy plaque, and the
 cosmetics: nine trophies and their pale Albino versions plus the Lodge Huntmaster's Tabard, drawn in
@@ -348,6 +348,16 @@ def snare():
     return o
 
 
+def cross():
+    """a wrong print on the trail: a red cross"""
+    o = ""
+    for d in ("M 16 16 L 48 48", "M 48 16 L 16 48"):
+        o += L(d, INK, 15)
+    for d in ("M 16 16 L 48 48", "M 48 16 L 16 48"):
+        o += L(d, "#e0453a", 8) + L(d, "#ff8a7a", 2.5, .8)
+    return o
+
+
 def wind():
     o = L("M 6 34 Q 22 22 38 32 Q 50 40 54 32", INK, 9) + L("M 6 34 Q 22 22 38 32 Q 50 40 54 32", "#e8f6ff", 5)
     o += P("M 46 22 L 60 32 L 46 42 Z", "#e8f6ff", 3)
@@ -668,7 +678,7 @@ def main():
               ("atlas", {"prints": prints, "stalkcat": lambda: stalk_cat(0) + stalk_cat(1), "bubbles": bubbles}, 256, 128),
               ("cover", {"bush_leaf": bush_leaf, "bush_snow": bush_snow, "bush_rock": bush_rock, "bush_sand": bush_sand, "banner": banner}, 128, 128),
               ("big", {"frame": drying_frame, "hide": hide, "tent": tent_striped, "pavilion": pavilion}, 256, 256),
-              ("small", {"wisp": wisp, "mark": mark, "snare": snare, "wind": wind, "knife": knife, "spoor": spoor, "plaque": plaque, "plinth": plinth}, 64, 64)]
+              ("small", {"wisp": wisp, "mark": mark, "snare": snare, "cross": cross, "wind": wind, "knife": knife, "spoor": spoor, "plaque": plaque, "plinth": plinth}, 64, 64)]
     for gname, items, w, h in groups:
         d = os.path.join(work, gname)
         render(d, items, w, h)
@@ -704,6 +714,14 @@ def main():
         f.write("\n".join(lines) + "\n")
     n += fx_art(work)
     print("rare hunt art: %d files" % n)
+
+
+def cross_art(work):
+    """the wrong-print cross alone: python3 -c 'import make_hunt_art as m; m.cross_art("/tmp/x")'"""
+    d = os.path.join(work, "cross")
+    render(d, {"cross": cross}, 64, 64)
+    write_tga(Image.open(os.path.join(d, "cross.png")).convert("RGBA"), os.path.join(ROOT, "Art", "hunt", "cross.tga"))
+    return 1
 
 
 def fx_art(work):

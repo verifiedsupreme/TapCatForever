@@ -240,6 +240,18 @@ local function showTrack(h)
   layoutPrints(h)
 end
 
+-- the beast's escape path, faintly, so the snare can go across it. Drawn from where the beast
+-- stands now (a walker like King Mosh moves, and he flees from where he is)
+local function drawEscape(s)
+  if not s.snareOn then return end
+  S.escX, S.escY = s.beast.x, s.beast.y
+  for i, d in ipairs(S.escape) do
+    local u = i / (#S.escape + 1)
+    at(d, s.beast.x + (s.exit.x - s.beast.x) * u, s.beast.y + (s.exit.y - s.beast.y) * u)
+    d:Show()
+  end
+end
+
 local function showStalk(h)
   hideAll()
   setBackground(h.beast)
@@ -255,14 +267,7 @@ local function showStalk(h)
   modelLoad(h.beast, h.albino and true or false)   -- (again every time, as on the idle field)
   setShown(S.glow, h.albino)
   S.cat:Show(); S.mark:Show()
-  if s.snareOn then
-    -- the beast's escape path, faintly, so the snare can go across it
-    for i, d in ipairs(S.escape) do
-      local u = i / (#S.escape + 1)
-      at(d, s.beast.x + (s.exit.x - s.beast.x) * u, s.beast.y + (s.exit.y - s.beast.y) * u)
-      d:Show()
-    end
-  end
+  drawEscape(s)
 end
 
 local function showSkin(h)
@@ -586,6 +591,7 @@ local function renderStalk(h, e)
   local s = h.stalk
   local b = s.beast
   placeBeast(b.x, b.y, 170, 140)
+  if s.snareOn and (S.escX ~= b.x or S.escY ~= b.y) then drawEscape(s) end   -- (it walks: the path moves with it)
   -- the beast turns toward the cat when it looks (or walks)
   local looking = s.state == "look" or s.state == "walk"
   face(looking and -1.1 or 0.9)
@@ -901,7 +907,7 @@ local function buildHunt(page)
     o.snow = tex(field, "OVERLAY", ART .. "prints", 44, 44); printCoords(o.snow, PRINT_CELL.snow, false)
     o.wisp = tex(field, "OVERLAY", ART .. "wisp", 28, 40)
     if o.wisp.SetBlendMode then o.wisp:SetBlendMode("ADD") end
-    o.x = tex(field, "OVERLAY", ART .. "bubbles", 22, 22); o.x:SetTexCoord(0, 0.5, 0, 1); o.x:SetVertexColor(1, 0.4, 0.4)
+    o.x = tex(field, "OVERLAY", ART .. "cross", 24, 24)   -- a wrong print: a red cross
     S.prints[i] = o
   end
   -- the Stalk phase
@@ -949,7 +955,8 @@ local function buildHunt(page)
   field:EnableMouse(true)
   field:SetScript("OnMouseDown", function(_, button) UIH.Press(button) end)
   field:SetScript("OnMouseUp", function() UIH.Lift() end)
-  field:SetScript("OnHide", function() UIH.Lift() end)
+  field:SetScript("OnHide", function() UIH.Lift(); UIH.ViewAway() end)
+  field:SetScript("OnShow", function() UIH.ViewBack() end)
   -- the HUD over the field and the hint under it
   local hud = CreateFrame("Frame", nil, scene); hud:SetSize(SCENE_W, 50); hud:SetPoint("TOPLEFT", 0, 0)
   S.hud = hud
@@ -1005,6 +1012,19 @@ local function buildHunt(page)
   L.try:SetPoint("BOTTOM", 0, 8)
   buildSide(page)
   TCF.UI.PG.Driver(page, { step = 1 / 60, max = 8, onStep = function(dt) UIH.Step(dt) end, onRender = function(e) UIH.Render(e) end })
+end
+
+-- the hunt clock keeps running while the field is hidden (another tab, or the window closed): the
+-- field waits where it was, but the time away comes off the clock when you come back
+local function realNow() return GetTime and GetTime() or time() end
+function UIH.ViewAway()
+  if S and S.h and not S.h.done and not S.awayAt then S.awayAt = realNow() end
+end
+function UIH.ViewBack()
+  if not S then return end
+  local h, t0 = S.h, S.awayAt
+  S.awayAt = nil
+  if t0 and h and not h.done and h.phase ~= "over" then h.t = h.t + max(0, realNow() - t0) end
 end
 
 function UIH.CheckLocked()
@@ -1142,7 +1162,7 @@ local function build(win)
   view.help = Hc
   Hc.text = Ui.Text(Hc.content, "GameFontHighlightSmall", "", "LEFT"); Hc.text:SetPoint("TOPLEFT", 12, -4); Hc.text:SetWidth(560)
   Hc.text:SetText(table.concat({
-    "|cffffd100A hunt|r has three phases on one clock. |cffffd100Track:|r move over the prints and a wisp of scent rises from each, stronger the fresher it is. Click the freshest one that points ahead. |cffffd100Stalk:|r hold the mouse to creep toward the cursor, freeze when the beast looks your way (a question mark warns you first), use the bushes, reach the paw mark and click the beast to pounce. |cffffd100Skin:|r press on the knife and follow the dotted line to its end.",
+    "|cffffd100A hunt|r has three phases on one clock, and the clock keeps running while you look at another tab or close the window. |cffffd100Track:|r move over the prints and a wisp of scent rises from each, stronger the fresher it is. Click the freshest one that points ahead. |cffffd100Stalk:|r hold the mouse to creep toward the cursor, freeze when the beast looks your way (a question mark warns you first), use the bushes, reach the paw mark and click the beast to pounce. |cffffd100Skin:|r press on the knife and follow the dotted line to its end.",
     "|cffffd100Grades.|r Ragged, Rough, Clean, Pristine or Perfect. Better grades pay more Spoor, Trade Gold (seconds of your cat's own skinning income, 1,200 seconds a day), leather of the beast's ground and Hide and Hunt Lodge reputation. Pristine and Perfect hunts can find a rare hide (2 a day per cat, 3 per account), and a Perfect gives a Perfect Pelt and the beast's trophy, once per account.",
     "|cffffd100Leads.|r A hunt needs a lead: you store 3, one comes every 3 hours, and you hunt 5 times a day at most. |cffffd100Cold Trails|r are quick Track rounds for Spoor, any time.",
     "|cffffd100The Camp.|r Spoor buys upgrades and Camp Scouts, who bring Spoor back while you're away (a fifth of your best Cold Trail pace at most). |cffffd100Seasons|r give Stars: +5% Spoor each, for good, and Lodge Mastery.",

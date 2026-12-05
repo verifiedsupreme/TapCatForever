@@ -112,7 +112,11 @@ local function refreshCamp()
   local st = TCF:HuntState()
   local t, row = TCF:HuntTier()
   C.tier:SetText(row.name)
-  local nxt = H().TIERS[t + 1]
+  -- the next tier still closed (Elder Trails opens on Mastery alone, so it can be open already)
+  local nxt
+  for i = t + 1, #H().TIERS do
+    if not H().TierOpen(TCF, st, i) then nxt = H().TIERS[i]; break end
+  end
   C.next:SetText(nxt and ("Next: " .. nxt.name .. ". " .. nxt.text) or "Every tier of the camp is open.")
   C.spoor:SetText(spoorIcon(18) .. " " .. big(st.spoor) .. " Spoor")
   C.mult:SetText(string.format("Spoor x%.2f from Trail Lore, Stars and trophies. Keen Nose x%.2f more on hunts and Cold Trails.", H().Mult(TCF, st), H().KN(st)))

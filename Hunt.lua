@@ -160,6 +160,7 @@ function HUNT.Tier(self, st)
   local t = 1
   for i = 2, 4 do if HUNT.TIER_TEST[i](self, st) then t = i else break end end
   if t >= 4 and HUNT.TIER_TEST[5](self, st) then t = 5 end
+  if t >= 5 and HUNT.TIER_TEST[6](self, st) then t = 6 end
   return t
 end
 function TCF:HuntTier()
@@ -267,7 +268,9 @@ function TCF:HuntBeastOpen(b)
     return false, string.format("Buy %s%s on the Professions page to find this beast's tracks.", f and "the " or "", name)
   end
   if self.SpotUnlocked then
-    local ok, why = self:SpotUnlocked("skinning", b.ground)
+    -- a ground reached stays open after the business is sold: no spot ladder, only the lasting
+    -- Renown gates of the later spots
+    local ok, why = self:SpotUnlocked("skinning", b.ground, true)
     if not ok then return false, why or "That hunting ground isn't open yet." end
   end
   return true
@@ -778,6 +781,10 @@ HUNT.BOOSTS = {
       st.firstHunt, st.perfects = true, max(1, st.perfects)
       HUNT.AddSpoor(st, max(0, 5e6 - st.season))
       st.reach = #HUNT.BEASTS
+      -- the later grounds' Renown gates too (remembered like a gate passed for real)
+      local s = self:ProfState()
+      s.spotsOpen = type(s.spotsOpen) == "table" and s.spotsOpen or {}
+      for i in pairs(TCF.SPOT_UNLOCKS or {}) do s.spotsOpen[i] = true end
       st.stars = max(st.stars, 300)
       st.mastery = max(st.mastery, 10)
       HUNT.NoteMastery(self, st.mastery)
@@ -840,12 +847,17 @@ HUNT.def = PG.Register({
   -- more than storage holds
   merge = function(a, b)
     for _, k in ipairs(NUMS) do b[k] = max(num(b[k], 0), num(a[k], 0)) end
-    if num(a.leads) then b.leads = min(HUNT.LEAD_MAX + 2, max(num(b.leads, 0), num(a.leads, 0))) end
     for _, t in ipairs({ "up" }) do
       if type(a[t]) == "table" then
         b[t] = type(b[t]) == "table" and b[t] or {}
         for k, v in pairs(a[t]) do if num(v) then b[t][k] = max(num(b[t][k], 0), num(v, 0)) end end
       end
+    end
+    -- (after the upgrades and Mastery: the merged cat's own store size)
+    if num(a.leads) then
+      local up = type(b.up) == "table" and b.up or {}
+      local mx = HUNT.LeadMax({ up = { sense = max(0, num(up.sense, 0)) }, mastery = num(b.mastery, 0) })
+      b.leads = min(mx, max(num(b.leads, 0), num(a.leads, 0)))
     end
     if type(a.journal) == "table" then
       b.journal = type(b.journal) == "table" and b.journal or {}
@@ -874,7 +886,8 @@ HUNT.def = PG.Register({
 -- (ProfAdvance and ProfCatchUp). key "skinning": ProfUnlocked is true for every cat, so the
 -- module checks the cat's family itself. No `reset`: selling the business never touches the Hunt.
 HUNT.MODULE = HUNT.MODULE or { key = "skinning" }
-HUNT.MODULE.advance = function(self, dt, offline)
+-- (guarded like the kit's own module: a bad save value here must never stop the professions tick)
+local function moduleAdvance(self, dt, offline)
   if not self:HuntOpen() then return end
   local s = self:ProfState()
   if type(s.hunt) ~= "table" then return end   -- never played: nothing to keep (and no save bloat)
@@ -888,6 +901,14 @@ HUNT.MODULE.advance = function(self, dt, offline)
     local n = st.repOwed
     st.repOwed = 0
     self:AddGuildRep("leatherworking", n)
+  end
+end
+HUNT.MODULE.advance = function(self, dt, offline)
+  local prev = PG.inIdle
+  local ok, err = pcall(moduleAdvance, self, dt, offline)
+  if not ok then
+    PG.inIdle = prev
+    if self.Print and not HUNT.warned then HUNT.warned = true; self:Print("Rare Hunt helper error: " .. tostring(err), true) end
   end
 end
 do
