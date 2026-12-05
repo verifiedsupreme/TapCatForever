@@ -468,7 +468,7 @@ function Cat:Pet()
   for i = 1, 3 do
     local h = self:GetFloater("tex")
     if fx and fx.art then
-      setTex(h, "v\\t_" .. fx.art)
+      setTex(h, "v\\t_" .. (fx.arts and fx.arts[random(#fx.arts)] or fx.art))
       if fx.rainbow then h:SetVertexColor(hsv(random())) else h:SetVertexColor(fx.c1[1], fx.c1[2], fx.c1[3]) end
     else
       setTex(h, "ui_heart"); h:SetVertexColor(1, 1, 1)

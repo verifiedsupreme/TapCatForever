@@ -173,6 +173,8 @@ local function getLine(g)
     return craftLine(g.prof, g.skill, g.mats), whereLine(g.prof)
   elseif k == "renown" and TCF.HallSkinLine then   -- (1.7.17) HallOfRenown.lua
     return TCF.HallSkinLine(g)
+  elseif k == "faire" and TCF.FaireGetLine then   -- (1.8.0) FaireContent.lua
+    return TCF.FaireGetLine(g)
   end
 end
 
@@ -346,6 +348,8 @@ function TCF:HowToGet(it)
     for _, line in ipairs(self:GuildSourceLines(it)) do add(line) end
   elseif src == "renown" and self.HallHowToGet then   -- (1.7.17) the Hall of Renown's regalia
     for _, line in ipairs(self:HallHowToGet(it)) do add(line) end
+  elseif src == "faire" and self.FaireHowToGet then   -- (1.8.0) the Darkmoon Faire's prizes
+    for _, line in ipairs(self:FaireHowToGet(it)) do add(line) end
   elseif src == "retired" then
     add("No longer available. Players who have it keep it.")
   end
@@ -354,7 +358,7 @@ function TCF:HowToGet(it)
 end
 
 -- A short word for where a skin comes from (shown on grid cells): chest, quest, craft...
-local TAG = { chest = "chest", quest = "quest", expedition = "exped.", craft = "craft", renown = "renown" }
+local TAG = { chest = "chest", quest = "quest", expedition = "exped.", craft = "craft", renown = "renown", faire = "faire" }
 function TCF.SkinSourceTag(it)
   -- an Adventure boss drop comes first (the Emberheart Cat is also a rarer expedition find)
   if #skinDrops(it) > 0 then return "drop" end

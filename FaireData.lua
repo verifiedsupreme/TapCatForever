@@ -35,16 +35,16 @@ F.LONGRUN_EPIC_EVERY = 16   -- Epic or better once per 16 draws on average
 -- the Tarot Halo (a full Gilded deck) and the Gilded title.
 F.DECKS = {
   { key = "beasts", name = "Beasts", emblem = "inv_misc_ticket_tarot_bluedragon_01", color = { 0.30, 0.58, 1.00 },
-    card = "Darkmoon Card: Blue Dragon", cosmetic = "faire_card_bluedragon", look = "a tiny blue whelp circles your cat",
+    card = "Darkmoon Card: Blue Dragon", cosmetic = "faire_card_bluedragon", look = "tiny blue whelps flutter up when you pet your cat",
     title = "Keeper of Beasts", halo = "faire_halo_beasts" },
   { key = "elementals", name = "Elementals", emblem = "inv_misc_ticket_tarot_maelstrom_01", color = { 0.25, 0.85, 0.75 },
-    card = "Darkmoon Card: Maelstrom", cosmetic = "faire_card_maelstrom", look = "a crackling storm aura",
+    card = "Darkmoon Card: Maelstrom", cosmetic = "faire_card_maelstrom", look = "storm clouds and lightning turn round your cat",
     title = "Stormcaller", halo = "faire_halo_elementals" },
   { key = "portals", name = "Portals", emblem = "inv_misc_ticket_tarot_twistingnether_01", color = { 0.72, 0.38, 1.00 },
-    card = "Darkmoon Card: Twisting Nether", cosmetic = "faire_card_nether", look = "a purple swirl on your cat's back",
+    card = "Darkmoon Card: Twisting Nether", cosmetic = "faire_card_nether", look = "a purple swirl of the Twisting Nether turns behind your cat",
     title = "Walker of the Nether", halo = "faire_halo_portals" },
   { key = "warlords", name = "Warlords", emblem = "inv_misc_ticket_tarot_heroism_01", color = { 1.00, 0.72, 0.22 },
-    card = "Darkmoon Card: Heroism", cosmetic = "faire_card_heroism", look = "a golden glow on every tap",
+    card = "Darkmoon Card: Heroism", cosmetic = "faire_card_heroism", look = "a golden burst of Heroism flies from the paw on every tap",
     title = "Warlord of the Faire", halo = "faire_halo_warlords" },
 }
 F.ALL_DECKS_TITLE = "the Fortune-Teller"
@@ -144,16 +144,17 @@ F.FEATURED = {
   { id = "faire_whelp",     name = "Blue Whelp Perch",       kind = "shoulder",  item = "faire_whelp",        icon = "INV_Misc_Head_Dragon_Blue",   later = true },
   { id = "faire_banner",    name = "Big Top Banner",         kind = "effect",    item = "faire_fx_banner",    icon = "INV_BannerPVP_02",            later = true },
 }
--- the Darkmoon Carnival set: 8 Epic cosmetics, two featured each fortnight. Never in chests.
+-- the Darkmoon Carnival set: 8 Epic cosmetics, two featured each fortnight. Never in chests. The pieces are
+-- Sets/DarkmoonFaire.lua (tools/sets/darkmoon_faire.py); the Legendaries' looks and companions FaireContent.lua.
 F.CARNIVAL = {
-  { id = "faire_tophat",   name = "Ringmaster's Top Hat", kind = "head",   item = "faire_tophat",   icon = "INV_Helmet_17" },
-  { id = "faire_coat",     name = "Carnival Coat",        kind = "chest",  item = "faire_coat",     icon = "INV_Chest_Cloth_07" },
-  { id = "faire_cape",     name = "Silas's Cape",         kind = "back",   item = "faire_cape",     icon = "INV_Misc_Cape_18" },
-  { id = "faire_pins",     name = "Juggler's Pins",       kind = "main",   item = "faire_pins",     icon = "INV_Misc_Bone_04" },
-  { id = "faire_ball",     name = "Sayge's Crystal Ball", kind = "off",    item = "faire_ball",     icon = "INV_Misc_Orb_02" },
-  { id = "faire_confetti", name = "Ticket Confetti",      kind = "effect", item = "faire_confetti", icon = "INV_Misc_Ticket_Darkmoon_01" },
-  { id = "faire_flurry",   name = "Tarot Flurry",         kind = "tap",    item = "faire_flurry",   icon = "inv_misc_ticket_tarot_maelstrom_01" },
-  { id = "faire_ticketpop", name = "Prize Ticket Pop",    kind = "tap",    item = "faire_ticketpop", icon = "INV_Misc_Ticket_Darkmoon_01" },
+  { id = "faire_tophat",   name = "Ringmaster's Top Hat", kind = "head",   item = "set_dmf_tophat",   icon = "INV_Helmet_17" },
+  { id = "faire_coat",     name = "Carnival Coat",        kind = "chest",  item = "set_dmf_coat",     icon = "INV_Chest_Cloth_07" },
+  { id = "faire_cape",     name = "Silas's Cape",         kind = "back",   item = "set_dmf_cape",     icon = "INV_Misc_Cape_18" },
+  { id = "faire_pins",     name = "Juggler's Pins",       kind = "main",   item = "set_dmf_pins",     icon = "INV_Misc_Bone_04" },
+  { id = "faire_ball",     name = "Sayge's Crystal Ball", kind = "off",    item = "set_dmf_ball",     icon = "INV_Misc_Orb_02" },
+  { id = "faire_confetti", name = "Ticket Confetti",      kind = "effect", item = "set_dmf_aura",     icon = "INV_Misc_Ticket_Darkmoon_01" },
+  { id = "faire_flurry",   name = "Tarot Flurry",         kind = "tap",    item = "set_dmf_flurry",   icon = "inv_misc_ticket_tarot_maelstrom_01" },
+  { id = "faire_ticketpop", name = "Prize Ticket Pop",    kind = "tap",    item = "set_dmf_ticketpop", icon = "INV_Misc_Ticket_Darkmoon_01" },
 }
 F.CARNIVAL_TITLE = "of the Darkmoon"
 F.PRIZE_BY_ID = {}
