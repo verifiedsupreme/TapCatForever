@@ -2049,8 +2049,9 @@ TCF.UI.Builders.professions = function(page, win)
   TCF.ShowProfessionGuide = function(_, prof) showGuide(prof or win.profSel or TCF:MainProf()) end
   -- (1.7.17) the Tycoon's Monument button and panel (UI_Monument.lua; no new locals here)
   if TCF.UI.MonumentHeader then TCF.UI.MonumentHeader(page, win, bagBtn) end
-  -- (1.8.0) the mini-games' header buttons (UI_ProfGames.lua; no new locals here)
-  if TCF.UI.PG and TCF.UI.PG.HeaderButtons then TCF.UI.PG.HeaderButtons(page, win, page.monumentBtn or bagBtn) end
+  -- (1.8.0) the mini-games' header buttons (UI_ProfGames.lua; no new locals here), chained after
+  -- Deepdelve's lantern when that button is built first (it anchors itself after the Monument)
+  if TCF.UI.PG and TCF.UI.PG.HeaderButtons then TCF.UI.PG.HeaderButtons(page, win, page.deepdelveBtn or page.monumentBtn or bagBtn) end
 
   local shownKey
   refresh = function()

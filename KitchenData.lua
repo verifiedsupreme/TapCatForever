@@ -28,8 +28,12 @@ K.GRILL_SWEEP, K.GRILL_LO, K.GRILL_HI = 1.6, 0.55, 0.80   -- the flip marker and
 K.REG_SHARE, K.REG_PER, K.REG_FAV = 0.10, 0.05, 0.6
 K.DECOYS = 2
 
--- score: 10 a dish, x1.5 Perfect, x2 VIP, x(0.6 + 0.4 x patience left), +2% a combo step (10 at most)
+-- score: 10 a dish, +TIER_PTS a dish tier above 1, x1.5 Perfect, x2 VIP, x(0.6 + 0.4 x patience left),
+-- +2% a combo step (10 at most). The tier term pays for the harder, less patient orders that every new
+-- recipe brings, so learning recipes makes a medal easier, never harder.
 K.DISH_PTS, K.PERFECT_PTS, K.VIP_PTS = 10, 1.5, 2
+K.TIER_PTS = 0.2
+function K.TierPts(tier) return 1 + K.TIER_PTS * (math.max(1, tonumber(tier) or 1) - 1) end
 K.COMBO_PTS, K.COMBO_PTS_CAP = 0.02, 10
 K.FIRE_PTS = 2
 -- par: what a Gold medal needs, by kitchen rank
@@ -56,13 +60,14 @@ K.GARDEN_SECS, K.GARDEN_DAY = 120, 3
 K.REP_GOLD = 50
 
 ---------------------------------------------------------------- kitchen ranks
+-- (short: what the rank ladder has room for, when opens is too long; the tooltip shows opens)
 K.RANKS = {
   { name = "Dishwasher",     pts = 0 },
-  { name = "Pot Scrubber",   pts = 3,   opens = "the Copper Tip Jar, the Combo Bell and the Fire Blanket" },
-  { name = "Prep Cook",      pts = 9,   opens = "the Second Burner and Signature Dishes" },
-  { name = "Line Cook",      pts = 18,  opens = "the Night Crew, the Walk-in Cellar and the Specials Chalkboard" },
+  { name = "Pot Scrubber",   pts = 3,   opens = "the Copper Tip Jar, the Combo Bell and the Fire Blanket", short = "the Tip Jar, Combo Bell, Fire Blanket" },
+  { name = "Prep Cook",      pts = 9,   opens = "the Second Burner and Signature Dishes", short = "a Second Burner, Signature Dishes" },
+  { name = "Line Cook",      pts = 18,  opens = "the Night Crew, the Walk-in Cellar and the Specials Chalkboard", short = "the Night Crew, Cellar, Chalkboard" },
   { name = "Grill Cook",     pts = 30,  opens = "the Grill Station", coins = 50 },
-  { name = "Saucier",        pts = 48,  opens = "Regulars' Corner and Hang Up the Apron", cos = "kitchen_apron" },
+  { name = "Saucier",        pts = 48,  opens = "Regulars' Corner and Hang Up the Apron", short = "Regulars' Corner, Hang Up the Apron", cos = "kitchen_apron" },
   { name = "Sous-Chef",      pts = 72,  opens = "Two-Dish Tickets" },
   { name = "Chef",           pts = 105, opens = "a third pot and the Gilded Menu" },
   { name = "Kitchen Master", pts = 150, opens = "Dragonbreath Hour" },
@@ -115,17 +120,18 @@ K.CELLAR_BASE, K.CELLAR_PER = 4 * 3600, 2 * 3600
 ---------------------------------------------------------------- Hang Up the Apron (Toques)
 K.APRON_RANK, K.APRON_RUN, K.APRON_WAIT = 6, 1e6, 20 * 3600
 K.TOQUE_DIV, K.TOQUE_K = 1e6, 6
+-- (short: the one line the Apron tab has room for; the tooltip shows text)
 K.TOQUE_PERKS = {
-  { n = 1,   name = "Muscle Memory", text = "The Labelled Larder and the Second Burner are kept when you hang up the apron." },
-  { n = 3,   name = "Loyal Crew",    text = "The Night Crew and the Walk-in Cellar keep half their levels." },
-  { n = 6,   name = "Head Start",    text = "Each run starts with 1,000 Kitchen Stars a Toque (1 million at most)." },
-  { n = 10,  name = "Seasoned",      text = "A Fresh shift tips up to 330 seconds of income instead of 300." },
-  { n = 15,  name = "Keen Palate",   text = "A Chef's Special comes from 1 in 10 Perfect plates instead of 1 in 15 (still 3 a day)." },
-  { n = 25,  name = "The Toque",     text = "The title the Toque, and the first plaque on your Monument." },
-  { n = 40,  name = "Silver Service", text = "A Fresh shift tips up to 360 seconds of income." },
-  { n = 60,  name = "Gilded Lion",   text = "The second Monument plaque and a gilded lion statue in your kitchen." },
-  { n = 100, name = "Head of House", text = "The title Head Chef of the Lion's Pride, and the third Monument plaque." },
-  { n = 150, name = "Grand Gourmet", text = "With a full Regulars book and every plate on the Signature Wall: the title Grand Gourmet." },
+  { n = 1,   name = "Muscle Memory", short = "Keep the Larder and the Burners", text = "The Labelled Larder and the Second Burner are kept when you hang up the apron." },
+  { n = 3,   name = "Loyal Crew",    short = "Crew and Cellar keep half their levels", text = "The Night Crew and the Walk-in Cellar keep half their levels." },
+  { n = 6,   name = "Head Start",    short = "Start with 1,000 Stars a Toque", text = "Each run starts with 1,000 Kitchen Stars a Toque (1 million at most)." },
+  { n = 10,  name = "Seasoned",      short = "Fresh shifts tip up to 330 seconds", text = "A Fresh shift tips up to 330 seconds of income instead of 300." },
+  { n = 15,  name = "Keen Palate",   short = "Specials from 1 in 10 Perfect plates", text = "A Chef's Special comes from 1 in 10 Perfect plates instead of 1 in 15 (still 3 a day)." },
+  { n = 25,  name = "The Toque",     short = "A title and the first plaque", text = "The title the Toque, and the first plaque on your Monument." },
+  { n = 40,  name = "Silver Service", short = "Fresh shifts tip up to 360 seconds", text = "A Fresh shift tips up to 360 seconds of income." },
+  { n = 60,  name = "Gilded Lion",   short = "The second plaque and a gilded lion", text = "The second Monument plaque and a gilded lion statue in your kitchen." },
+  { n = 100, name = "Head of House", short = "A title and the third plaque", text = "The title Head Chef of the Lion's Pride, and the third Monument plaque." },
+  { n = 150, name = "Grand Gourmet", short = "A title for a full book and Wall", text = "With a full Regulars book and every plate on the Signature Wall: the title Grand Gourmet." },
 }
 K.PLAQUES = { 25, 60, 100 }
 K.PLAQUE_SECS = 1800
@@ -142,7 +148,9 @@ function K.Tier(r)
 end
 
 ---------------------------------------------------------------- Dragonbreath Hour (kitchen rank 9)
-K.HARD_RANK, K.HARD_PATIENCE, K.HARD_FIRES, K.HARD_PAR, K.HARD_PTS = 9, 0.5, 2, 2, 2   -- (every dish scores double: the par is still twice as far)
+K.HARD_RANK, K.HARD_PATIENCE, K.HARD_FIRES, K.HARD_PAR, K.HARD_PTS = 9, 0.5, 2, 2, 1.5
+-- (par is twice as far but a dish scores only x1.5, so a Dragonbreath Gold takes a clearly better shift:
+-- the test bot needs an action about every 0.45 s for it, against about 0.6 s for a normal Gold)
 
 ---------------------------------------------------------------- customers and the regulars
 -- the cat faces on tickets (Art/kitchen/faces.tga, 8 across): 1-6 always, 7-8 from the Lunch Rush

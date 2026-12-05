@@ -25,6 +25,7 @@ def check(seed, load_addon):
     _data(seed, load_addon)
     _shift(seed, load_addon)
     _rules(seed, load_addon)
+    _balance(seed, load_addon)
     _layer(seed, load_addon)
     _ui(seed, load_addon)
     _text()
@@ -173,8 +174,12 @@ def _data(seed, load_addon):
     ck(T.ITEM_SOURCE_LINES.kitchen(T, it)[1], "a source line " .. id)
   end
   for _, id in ipairs({ "kitchen_apron", "kitchen_skillet", "kitchen_ladle" }) do
-    ck(T.VECTOR and T.VECTOR["cos:" .. id .. ":f"] or (T.V and T.V["cos:" .. id .. ":f"]) or true, "vector " .. id)
+    local v = T.VEC and T.VEC["cos:" .. id .. ":f"]
+    ck(type(v) == "table" and v[1] == "k_" .. id .. "_f" and (v[8] == "chest" or v[8] == "held" or v[8] == "weapon"), "vector " .. id)
   end
+  -- the Apron tab's one-line texts fit (the long text is in the tooltip)
+  for _, pk in ipairs(K.TOQUE_PERKS) do ck(#(pk.short or pk.text) <= 42 and pk.text, "a short perk line " .. pk.name) end
+  for _, row in ipairs(K.RANKS) do ck(not row.opens or #("Opens " .. (row.short or row.opens)) <= 44, "a short rank line " .. row.name) end
   -- Toques: floor(6 x log2(lifetime / 1e6))
   ck(K.Toques(999999) == 0 and K.Toques(1e6) == 0 and K.Toques(2e6) == 6 and K.Toques(1e9) == math.floor(6 * math.log(1000) / math.log(2)),
      "Toques formula")
@@ -456,9 +461,100 @@ def _rules(seed, load_addon):
   res = FAKE(1.0)
   ck(not res.fresh and T:PGCharges("kitchen") == c0, "Save Fresh keeps the charge")
   T:KitchenState().saveFresh = nil
+  -- an abandoned shift (the bell rung and Back pressed) doesn't count for the Trade Quest
+  local q0 = T.QUEST_COUNTERS.kitchenShifts(T.db)
+  local sh5 = T:KitchenNewShift({ seed = 4 }); T:KitchenBegin(sh5); sh5:Step(0.5)
+  K.Abandon(T, sh5)
+  ck(sh5.paid and T.QUEST_COUNTERS.kitchenShifts(T.db) == q0, "an abandoned shift isn't a quest shift")
+  sh5 = T:KitchenNewShift({ seed = 4 }); T:KitchenBegin(sh5)
+  sh5.t = sh5.dur; sh5.done = true; T:KitchenFinish(sh5)
+  ck(T.QUEST_COUNTERS.kitchenShifts(T.db) == q0 + 1, "a shift that ran its time is a quest shift")
+  -- practice teaches Cooking for the first 5 practice shifts a day that served a dish, then not
+  T:SetClass("HUNTER"); cook(true)
+  T:KitchenState().saveFresh = true
+  local rolls = 0
+  local realUp = T.ProfSkillUp
+  T.ProfSkillUp = function(self, prof, d) if prof == "cooking" then rolls = rolls + 1 end return realUp(self, prof, d) end
+  local ps = T:ProfState()
+  res = FAKE(0.6, { served = 0, dishes = {} })
+  ck(rolls == 0 and T:PGUsed("kitchen", "practice", "day") == 0, "a practice shift with no dish uses no skill-up shift")
+  ps.skill.cooking = 1
+  for i = 1, K.SKILL_PRACTICE do
+    rolls = 0
+    res = FAKE(0.6, { dishes = { "d_wolf", "d_wolf", "d_wolf", "d_wolf" } })
+    ck(not res.fresh and rolls == 4, "practice shift " .. i .. " rolls Cooking skill-ups: " .. rolls)
+  end
+  ck(T:ProfSkill("cooking") > 1, "5 practice shifts raised Cooking: " .. T:ProfSkill("cooking"))
+  local sk = T:ProfSkill("cooking")
+  rolls = 0
+  res = FAKE(0.6, { dishes = { "d_wolf", "d_wolf", "d_wolf", "d_wolf" } })
+  ck(rolls == 0 and T:ProfSkill("cooking") == sk, "the 6th practice shift of the day teaches nothing")
+  T.ProfSkillUp = realUp
+  T:KitchenState().saveFresh = nil
+  T:SetClass("WARRIOR")
   T.EarnGold = realEarn
   T.GatherIncome = nil; T.FoodBuff = nil
 ''', "rules")
+
+
+def _balance(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  cook(true)
+  local st = T:KitchenState()
+  -- the larder shelf always holds every ingredient the open tickets need, even at the Feast Service
+  -- with 3 pots, two-dish tickets and the decoys
+  for _, lar in ipairs({ 0, 1, 3 }) do
+    st.up = {}; setup(st, 8, { burner = 2, grill = 3, twodish = 1, larder = lar }); knowAll(99)
+    local miss, most, tickets = 0, 0, 0
+    for k = 1, 16 do
+      local sh = K.NewShift(K.Config(T, st, { seed = k * 7 + lar }))
+      sh:RebuildShelf(true); sh:Begin()
+      while not sh.done do
+        sh:Step(0.05)
+        local on, n = {}, 0
+        for _, sl in ipairs(sh.shelf) do if sl then on[sl.key] = true; n = n + 1 end end
+        most = math.max(most, n)
+        for _, t in ipairs(sh.tickets) do
+          for j, key in ipairs(t.parts) do
+            if not t.done[j] then for _, ing in ipairs(T.COOK_BY_KEY[key][4]) do if not on[ing] then miss = miss + 1 end end end
+          end
+        end
+      end
+      tickets = tickets + sh.nextId
+    end
+    ck(miss == 0, string.format("larder %d: every open ticket's ingredients are on the shelf (%d missing)", lar, miss))
+    ck(most <= K.SHELF and tickets >= 16 * 12, string.format("larder %d: the shelf fits, the rail stays busy (%d tickets)", lar, tickets))
+  end
+  -- finer dishes score more
+  ck(K.TierPts(1) == 1 and K.TierPts(4) > K.TierPts(3) and K.TierPts(nil) == 1, "the tier term")
+  local rng = PG.NewRNG(11)
+  local r01 = function() return rng:Next() end
+  local function avg(rank, known, up, hard, skill, n)
+    st.up = {}; setup(st, rank, up); knowAll(known)
+    local sum = 0
+    for k = 1, n do
+      local sh = K.NewShift(K.Config(T, st, { seed = k * 17, hard = hard }))
+      sh:RebuildShelf(true); sh:Begin()
+      sum = sum + BOT(sh, skill, 0.12, r01).ratio
+    end
+    return sum / n
+  end
+  -- learning recipes never makes a medal harder (their tiers pay for the shorter patience and the
+  -- Dinner Rush's par)
+  local k0 = avg(3, 0, { benches = 2 }, false, 0.6, 8)
+  local k9 = avg(3, 9, { benches = 2 }, false, 0.6, 8)
+  local k13 = avg(3, 13, { benches = 2 }, false, 0.6, 8)
+  ck(k9 >= k0 * 0.97 and k13 >= k0 * 0.97, string.format("more recipes, no lower medals: %.2f, %.2f, %.2f", k0, k9, k13))
+  -- Dragonbreath Hour: a Gold needs a clearly better shift than a normal Gold, and is still in reach
+  local full = { burner = 2, grill = 3, twodish = 1, larder = 3, benches = 8, pot = 6, chalk = 10, bell = 8, blanket = 3 }
+  local n6 = avg(9, 13, full, false, 0.6, 8)
+  local h6 = avg(9, 13, full, true, 0.6, 8)
+  local h4 = avg(9, 13, full, true, 0.4, 8)
+  ck(n6 >= 1 and h6 < 1 and h6 < 0.75 * n6, string.format("a player who golds a normal shift doesn't gold Dragonbreath: %.2f vs %.2f", n6, h6))
+  ck(h4 >= 1, string.format("a quick player golds Dragonbreath: %.2f", h4))
+''', "balance")
 
 
 def _layer(seed, load_addon):
@@ -712,6 +808,19 @@ def _ui(seed, load_addon):
   for _ = 1, 60 * 40 do UI.Step(1 / 60); UI.Render(1 / 60) end
   ck(made == 0 and S.parts.made <= S.parts.max, "no new textures in a second shift: " .. made .. " " .. S.parts.made)
   for f, orig in pairs(realCT) do f.CreateTexture = orig end
+  -- another main tab mid-shift: the takeover hides and the shift is finished as it stands, its result
+  -- card waiting when you come back (the test frames don't run OnHide on Hide)
+  local shH = S.sh
+  ck(shH.begun and not shH.done, "mid-shift before another tab")
+  for t = 1, 12 do if t ~= win.TAB_PROFESSIONS and win.parts.pages[t] then win:SelectTab(t); break end end
+  ck(not UI.view:IsShown() and UI.view.open, "the takeover hides under another tab")
+  if UI.view.scripts.OnHide then UI.view.scripts.OnHide(UI.view) end
+  ck(shH.done and shH.paid and K.active ~= shH, "another tab finishes the shift")
+  win:SelectTab(win.TAB_PROFESSIONS)
+  ck(UI.view:IsShown() and S.result:IsOpen(), "its result card is there when you come back")
+  S.result.again.scripts.OnClick(S.result.again)
+  UI.Begin()
+  for _ = 1, 60 * 5 do UI.Step(1 / 60); UI.Render(1 / 60) end
   -- closing mid-shift: finished as it stands
   local sh2 = S.sh
   ck(sh2.begun and not sh2.done, "mid-shift")

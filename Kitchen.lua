@@ -295,28 +295,72 @@ local function recipeOf(list)
 end
 K.RecipeOf = recipeOf
 
--- a new ticket from the order sequence (the only luck in a shift)
+-- the ingredients the open tickets still need: a set, its size and the order they came in
+local function openNeeds(sh)
+  local need, order = {}, {}
+  for _, t in ipairs(sh.tickets) do
+    for j, k in ipairs(t.parts) do
+      if not t.done[j] then
+        local r = TCF.COOK_BY_KEY[k]
+        for _, ing in ipairs(r and r[4] or {}) do if not need[ing] then need[ing] = true; order[#order + 1] = ing end end
+      end
+    end
+  end
+  return need, #order, order
+end
+
+-- a new ticket from the order sequence (the only luck in a shift). Every open ticket's ingredients
+-- always fit on the larder shelf: a dish that would need more slots than the shelf has left is
+-- swapped for one that fits, and when nothing fits the ticket waits until a slot frees up.
 function Shift:NewTicket()
   local cfg, rng = self.cfg, self.rng
   local menu = cfg.menu
   if #menu == 0 then return nil end
-  self.nextId = self.nextId + 1
-  local t = { id = self.nextId, done = {}, age = 0 }
+  local need, used = openNeeds(self)
+  -- the shelf slots these dishes would add to what the rail already needs
+  local function fits(a, b)
+    local seen, add = {}, 0
+    for _, key in ipairs({ a, b }) do
+      local r = TCF.COOK_BY_KEY[key]
+      for _, ing in ipairs(r and r[4] or {}) do
+        if not need[ing] and not seen[ing] then seen[ing] = true; add = add + 1 end
+      end
+    end
+    return used + add <= K.SHELF
+  end
+  local function fitting(first)
+    local out = {}
+    for _, m in ipairs(menu) do if fits(first or m.key, first and m.key or nil) then out[#out + 1] = m end end
+    return out
+  end
   -- a regular? (their favourite most of the time, when it's on the menu)
   local reg
   if #cfg.regulars > 0 and rng:Chance(cfg.regShare) then reg = rng:Pick(cfg.regulars) end
   local pick
   if reg and rng:Chance(K.REG_FAV) then
-    for _, m in ipairs(menu) do if m.key == reg.fav then pick = m end end
+    for _, m in ipairs(menu) do if m.key == reg.fav and fits(m.key) then pick = m end end
   end
   pick = pick or rng:Weighted(menu)
+  if not fits(pick.key) then
+    local ok = fitting()
+    if #ok == 0 then return nil end
+    pick = rng:Weighted(ok)
+  end
+  self.nextId = self.nextId + 1
+  local t = { id = self.nextId, done = {}, age = 0 }
   t.parts = { pick.key }
   t.tier = pick.tier
   if cfg.two and not reg and rng:Chance(K.TWO_SHARE) and #menu > 1 then
     local second = rng:Weighted(menu)
-    t.parts[2] = second.key
-    t.tier = max(t.tier, second.tier)
-    t.two = true
+    if not fits(pick.key, second.key) then
+      local ok = fitting(pick.key)
+      second = #ok > 0 and rng:Weighted(ok) or nil
+    end
+    if second then
+      t.parts[2] = second.key
+      t.tier = max(t.tier, second.tier)
+      t.two = true
+    end
   end
   t.vip = rng:Chance(cfg.vipChance)
   t.grilled = cfg.grill and not t.two and rng:Chance(K.GRILL_SHARE) or false
@@ -331,17 +375,11 @@ function Shift:NewTicket()
 end
 
 -- the larder shelf: what the open tickets need, plus the decoys (fewer with the Labelled Larder)
+-- (what the rail needs always comes first: decoys only take the slots left over)
 function Shift:RebuildShelf(newDecoys)
-  local need, order = {}, {}
-  for _, t in ipairs(self.tickets) do
-    for j, k in ipairs(t.parts) do
-      if not t.done[j] then
-        local r = TCF.COOK_BY_KEY[k]
-        for _, ing in ipairs(r and r[4] or {}) do if not need[ing] then need[ing] = true; order[#order + 1] = ing end end
-      end
-    end
-  end
+  local need, _, order = openNeeds(self)
   local nd = max(0, K.DECOYS - min(2, self.cfg.larder >= 2 and (self.cfg.larder >= 3 and 2 or 1) or 0))
+  nd = max(0, min(nd, K.SHELF - #order))
   if newDecoys or not self.decoys then
     self.decoys = {}
     local pool = {}
@@ -630,9 +668,9 @@ function Shift:ClickTicket(i)
   end
   self.paw = nil
   t.done[part] = true
-  -- score: patience left, Perfect, VIP, combo
+  -- score: the dish's tier, patience left, Perfect, VIP, combo
   local patF = 0.6 + 0.4 * max(0, min(1, t.pat / t.patMax))
-  local pts = K.DISH_PTS * (d.perfect and K.PERFECT_PTS or 1) * (t.vip and K.VIP_PTS or 1) * patF
+  local pts = K.DISH_PTS * K.TierPts(d.tier) * (d.perfect and K.PERFECT_PTS or 1) * (t.vip and K.VIP_PTS or 1) * patF
     * (1 + K.COMBO_PTS * min(self.combo, K.COMBO_PTS_CAP)) * (cfg.hard and K.HARD_PTS or 1)
   -- Kitchen Stars: 5 x tier x Q x V x combo x Gx x Sig x M (x a regular's favourite, x Flambe)
   local m = cfg.menuBy[d.key]
@@ -807,7 +845,10 @@ function TCF:KitchenFinish(sh)
   if not self:KitchenOpen() or not sh.begun then return res end
   local db = self.db
   db.stats = db.stats or {}
-  db.stats.kitchenShifts = (tonumber(db.stats.kitchenShifts) or 0) + 1
+  -- the Trade Quest counts a shift that ran its full time or served a dish (not a bell rung and left)
+  if r.served > 0 or r.secs >= sh.dur - 0.5 then
+    db.stats.kitchenShifts = (tonumber(db.stats.kitchenShifts) or 0) + 1
+  end
   db.stats.kitchenDishes = (tonumber(db.stats.kitchenDishes) or 0) + r.served
   st.shifts = st.shifts + 1
   st.served = st.served + r.served
@@ -845,9 +886,9 @@ function TCF:KitchenFinish(sh)
       line(L, "No more tips today: the kitchen pays at most 25 minutes of your income a day.", GREY)
     end
   end
-  -- Cooking skill: a roll per served dish (Fresh, and the first 5 practice shifts a day)
+  -- Cooking skill: a roll per served dish (Fresh, and the first 5 practice shifts a day that served one)
   local teach = sh.fresh
-  if not sh.fresh then teach = self:PGAddCount(KEY, "practice", 1, "day") <= K.SKILL_PRACTICE end
+  if not sh.fresh then teach = #sh.dishes > 0 and self:PGAddCount(KEY, "practice", 1, "day") <= K.SKILL_PRACTICE end
   if teach and self.ProfSkillUp then
     local before = self:ProfSkill("cooking")
     for _, k in ipairs(sh.dishes) do

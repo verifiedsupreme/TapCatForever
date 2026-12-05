@@ -336,6 +336,7 @@ local function drawTicketContent(f, t)
   if reg then f.who:SetTextColor(0.5, 0.2, 0.7) else f.who:SetTextColor(INK[1], INK[2], INK[3]) end
   setShown(f.vip, t.vip)
   setShown(f.grillMark, t.grilled)
+  setShown(f.grillText, t.grilled)
   setShown(f.heart, reg ~= nil)
   for j = 1, 2 do
     local row = f.rows[j]
@@ -774,9 +775,9 @@ local function buildSide(parent)
     local st = TCF:KitchenState()
     local sht = S.sh
     tt:AddLine("Score and par", 1, 0.82, 0)
-    tt:AddLine("Each dish scores 10 points, more for a Perfect plate (x1.5), a VIP (x2), a quick serve and your combo. Putting out a fire scores 2.", 1, 1, 1, true)
+    tt:AddLine("Each dish scores 10 points, +20% for each dish tier above the first, so the finer dishes you learn score more. A Perfect plate is x1.5, a VIP x2, and a quick serve and your combo add more. Putting out a fire scores 2.", 1, 1, 1, true)
     tt:AddLine("Reach half of par for Bronze, three quarters for Silver and par for Gold. Par grows a little with your kitchen rank.", 1, 1, 1, true)
-    if sht and sht.cfg.hard then tt:AddLine("Dragonbreath Hour: par is twice as far, and every dish scores double.", 1, 0.5, 0.25, true) end
+    if sht and sht.cfg.hard then tt:AddLine("Dragonbreath Hour: par is twice as far, and every dish scores only x1.5, so a Gold needs a much better shift.", 1, 0.5, 0.25, true) end
     tt:AddLine(string.format("Trade Gold tips: a Fresh shift pays up to %d seconds of your cat's own income, in step with your score up to par. Practice shifts pay 10%%.", KD().TipCap(st)), 0.6, 1, 0.6, true)
     tt:AddLine("Combo: dishes served in a row without a mistake. Each step adds 3% Kitchen Stars, up to the Combo Bell's cap.", 0.8, 0.8, 0.8, true)
   end)
@@ -802,7 +803,7 @@ local function buildSide(parent)
   side.hard:SetPoint("TOPLEFT", 12, -228)
   Ui.Tip(side.hard, function(tt)
     tt:AddLine("Dragonbreath Hour", 1, 0.5, 0.25)
-    tt:AddLine("The hottest hour of the night. Customers have half the patience, fires come twice as often, and par is twice as far (every dish scores double).", 1, 1, 1, true)
+    tt:AddLine("The hottest hour of the night. Customers have half the patience, fires come twice as often, and par is twice as far while each dish scores only x1.5. A Gold here takes a much better shift than a normal one.", 1, 1, 1, true)
     tt:AddLine("A Gold medal in Dragonbreath Hour brings a rare find from your best spot: 1 a day per cat, 3 a day for the account.", 0.78, 0.55, 1, true)
   end)
   side.info = Ui.Text(side, "GameFontHighlightSmall", "", "LEFT"); side.info:SetPoint("TOPLEFT", 12, -258); side.info:SetWidth(198)
@@ -856,7 +857,11 @@ local function buildTickets(field)
     if f.who.SetShadowOffset then f.who:SetShadowOffset(0, 0) end
     f.vip = Ui.Text(f, "GameFontNormalSmall", "VIP", "RIGHT"); f.vip:SetPoint("TOPRIGHT", -10, -2); f.vip:SetTextColor(0.85, 0.5, 0.02)
     f.heart = tex(f, "OVERLAY", ART .. "heart", 16, 16); f.heart:SetPoint("TOPLEFT", 32, -6)
-    f.grillMark = tex(f, "OVERLAY", ART .. "grillmark", 22, 22); f.grillMark:SetPoint("TOPRIGHT", -6, -44)
+    -- the grill mark sits where a second dish would be (a grilled ticket never has two), clear of the name
+    f.grillMark = tex(f, "OVERLAY", ART .. "grillmark", 22, 22); f.grillMark:SetPoint("BOTTOMRIGHT", -10, 20)
+    f.grillText = Ui.Text(f, "GameFontNormalSmall", "Grilled", "RIGHT"); f.grillText:SetPoint("RIGHT", f.grillMark, "LEFT", -3, 0)
+    f.grillText:SetTextColor(0.8, 0.36, 0.06)
+    if f.grillText.SetShadowOffset then f.grillText:SetShadowOffset(0, 0) end
     f.rows = {}
     for j = 1, 2 do
       local row = {}
@@ -1203,7 +1208,7 @@ end
 local function build(win)
   local Ui = U()
   view = TCF.UI.PG.Takeover(win, { key = "kitchen", title = "Rush Hour", sub = "The Lion's Pride, Goldshire", icon = "INV_Misc_Food_15",
-    backTip = "Back to the Professions page. A shift in progress is finished as it stands.",
+    backTip = "Back to the Professions page. A shift in progress is finished as it stands, and so is one you leave for another tab.",
     onOpen = function(v)
       if TCF:KitchenOpen() then
         local stars, shifts, gold = TCF:KitchenCollect()
@@ -1225,6 +1230,12 @@ local function build(win)
       S.sh = nil
     end })
   UIK.view = view
+  -- hidden while still open (another main tab, or the window closed): a shift in progress is finished
+  -- as it stands, as with Back, so it never sits frozen (no free pause, and the Night Crew and the
+  -- upgrades don't wait on it). Its result card is there when you come back.
+  if view.HookScript then
+    view:HookScript("OnHide", function(v) if v.open and locked() then UIK.Finish() end end)
+  end
   view.tabs, view.pages = {}, {}
   for i, t in ipairs(UIK.TABS) do
     local b = Ui.Button(view.top, t.name, 130, 24, function()
@@ -1260,7 +1271,7 @@ function UIK.HelpText()
   view.help.text:SetText(table.concat({
     "|cffffd100Cook.|r Innkeeper Farley lends you the kitchen of the Lion's Pride for a 75 second shift. Ring the bell and customers pin tickets on the rail. Each ticket shows a dish and its ingredients. Click the ingredients on the larder shelf to drop them in the pot (click one in the pot to take it out).",
     "|cffffd100Plate.|r A pot with the right ingredients fills its ring and then glows gold. Click it while it glows to plate the dish: the bright middle of the glow is a Perfect plate, worth more. Wait too long and it burns, and a burnt pot can catch fire. Click a fire a few times to put it out.",
-    "|cffffd100Serve.|r The dish lands in your paw. Click the ticket that ordered it. Serve quickly, keep a combo going and look out for VIPs (double score, half the patience). A wrong dish breaks your combo. Plating another dish moves the one in your paw to the pass.",
+    "|cffffd100Serve.|r The dish lands in your paw. Click the ticket that ordered it. Serve quickly, keep a combo going and look out for VIPs (double score, half the patience). A wrong dish breaks your combo. Plating another dish moves the one in your paw to the pass. Finer dishes score more, so every recipe you learn helps. Leaving the kitchen mid-shift ends the shift as it stands.",
     string.format("|cffffd100Medals and tips.|r Reach par for Gold, three quarters of it for Silver, half for Bronze. Medals raise your kitchen rank, which opens new stations. A Fresh shift (you store %d, one comes back every 8 hours%s) pays Trade Gold tips, up to %d seconds of your cat's own income at par. It also teaches Cooking, and a Perfect plate can become a Chef's Special.", KD().FRESH_MAX, open and "" or " once Cooking is open", KD().TipCap(st)),
     "|cffffd100Kitchen Stars.|r Every dish earns Kitchen Stars. They buy upgrades: sharper knives, a second burner, the grill, the Night Crew who cook while you're away, and more. From rank 6 you can Hang Up the Apron to start a new run for Toques, which raise your Kitchen Stars for good.",
     "|cffffd100Regulars.|r Twelve familiar faces from all over Azeroth eat at the Lion's Pride. Serve a regular their favourite dish 10 times and they leave you a gift.",
