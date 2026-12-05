@@ -239,6 +239,8 @@ local function refreshDrills(v, page)
   end
 end
 
+-- the chips off the bit (file scope: the emitter only reads it, so nothing new is made each burst)
+local O_CHIPS = { color = { 0.55, 0.45, 0.4 }, power = 0.6 }
 local function renderDrills(v, page, e)
   page.t = (page.t or 0) + e
   local info = page.info
@@ -248,7 +250,7 @@ local function renderDrills(v, page, e)
     page.chipT = page.chipT - e
     if page.chipT <= 0 then
       page.chipT = 0.25
-      page.P:Emit(70 + 85, UD.DRILL_PIC_H - 34, 2, "chips", { color = { 0.55, 0.45, 0.4 }, power = 0.6 })
+      page.P:Emit(70 + 85, UD.DRILL_PIC_H - 34, 2, "chips", O_CHIPS)
     end
   end
   page.P:Update(e); page.F:Update(e)

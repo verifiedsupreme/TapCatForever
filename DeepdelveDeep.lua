@@ -205,11 +205,50 @@ function Dive:UseKit(kind, r, c)
   return useKit(self, kind, r, c)
 end
 
+---------------------------------------------------------------- vein trophies
+-- a block with def.trophy = { relic key, chance } (the Sulfuron vein: 2% of a Sulfuron Ingot) rolls for
+-- that relic when it breaks, dug or blasted, if this cat has not found it yet. The roll is the vein's own
+-- (seeded by the dive and the cell), so it never moves the mine's other rolls.
+local function trophy(d, def, r, c)
+  local t = def and def.trophy
+  if not t or d.done or not (d.FoundRelic and d.relicsFound) then return false end
+  local rl = DD.RELIC_BY_KEY[t[1]]
+  if not rl or (d.lo.relics or {})[rl.key] then return false end
+  for _, k in ipairs(d.relicsFound) do if k == rl.key then return false end end
+  if PG.NewRNG(PG.Hash(d.seed, "trophy", rl.key, r, c)):Next() >= (tonumber(t[2]) or 0) then return false end
+  d:FoundRelic(BLOCKS[rl.block], r, c)
+  return true
+end
+DD.VeinTrophy = trophy
+
+if Dive.Blast then
+  local blast = Dive.Blast
+  function Dive:Blast(r, c, radius, why)
+    -- credited before the blast, like a relic block (the blast can end the dive and bank it)
+    if not self.done then
+      local R = radius or N.BLAST
+      local R2 = R * R + 1
+      for dr = -R, R do
+        for dc = -R, R do
+          local rr, cc = r + dr, c + dc
+          if dr * dr + dc * dc <= R2 and rr >= 0 and rr < ROWS and cc >= 0 and cc < W then
+            local id = self:Cell(rr, cc)
+            local def = BLOCKS[id]
+            if def and def.trophy and DD.Diggable(id) then trophy(self, def, rr, cc) end
+          end
+        end
+      end
+    end
+    return blast(self, r, c, radius, why)
+  end
+end
+
 ---------------------------------------------------------------- the keg
 local brk = Dive.Break
 function Dive:Break(r, c, id)
   local def = BLOCKS[id]
   brk(self, r, c, id)
+  if def and def.trophy then trophy(self, def, r, c) end
   if def and def.kind == "keg" and not self.done then
     self.aleT = N.KEG_SECS
     self.kegs = self.kegs + 1

@@ -468,7 +468,7 @@ end
 function Dive:Blast(r, c, radius, why)
   radius = radius or N.BLAST
   self:Emit("blast", { r = r, c = c, radius = radius, why = why })
-  local opened = {}
+  local opened, hitMobs = {}, {}
   local R2 = radius * radius + 1
   for dr = -radius, radius do
     for dc = -radius, radius do
@@ -497,7 +497,13 @@ function Dive:Blast(r, c, radius, why)
         end
         if self.gas[i] then removeGas(self, i) end
         if self.MobsAt then
-          for _, m in ipairs(self:MobsAt(rr, cc)) do self:KnockOut(m, "blast") end
+          -- once per creature: a big one (a 2 x 2 Molten Giant) covers several cells of the blast
+          for _, m in ipairs(self:MobsAt(rr, cc)) do
+            if not hitMobs[m] then
+              hitMobs[m] = true
+              self:KnockOut(m, "blast")
+            end
+          end
         end
       end
     end

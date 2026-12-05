@@ -22,6 +22,7 @@ def check(seed, load_addon):
     _dwarves(seed, load_addon)
     _fire(seed, load_addon)
     _giant(seed, load_addon)
+    _trophy(seed, load_addon)
     _runes(seed, load_addon)
     _bank(seed, load_addon)
     _text()
@@ -308,6 +309,65 @@ def _fire(seed, load_addon):
 '''.replace("BASESEED", str(seed % 100000 + 21)), "fire")
 
 
+def _trophy(seed, load_addon):
+    # design 3.2: a Sulfuron vein gives Elementium x 2 plus a 2% Sulfuron Ingot trophy, dug or blasted
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  local base = BASESEED
+  local V = B.o_sulfuron
+  ck(BLOCKS[V].trophy and BLOCKS[V].trophy[1] == "ingot" and BLOCKS[V].trophy[2] == 0.02, "the vein carries a 2% ingot trophy")
+  ck(not BLOCKS[B.o_elementium].trophy, "plain Elementium has none")
+  local function roll(d, r, c) return PG.NewRNG(PG.Hash(d.seed, "trophy", "ingot", r, c)):Next() < 0.02 end
+  -- about 2 veins in 100
+  local d0 = dive(base, {})
+  local hits, n = 0, 0
+  for r = 350, 394 do for c = 1, 15 do n = n + 1; if roll(d0, r, c) then hits = hits + 1 end end end
+  ck(hits / n > 0.008 and hits / n < 0.04, "about 2% of veins: " .. hits .. " of " .. n)
+  -- a lucky cell and an unlucky one, near the cat
+  local function cells(d)
+    local win, lose
+    for r = 370, 372 do for c = 2, 10 do
+      if roll(d, r, c) then win = win or { r, c } else lose = lose or { r, c } end
+    end end
+    return win, lose
+  end
+  local d, win, lose
+  for k = 0, 400 do
+    d = dive(base + 50 + k, {})
+    win, lose = cells(d)
+    if win and lose then break end
+  end
+  ck(win and lose, "found a lucky vein")
+  if win and lose then
+    room(d, 370, 372, 2, 12, B.corerock)
+    d:Teleport(372, 12)
+    d:SetCell(lose[1], lose[2], V)
+    d:Break(lose[1], lose[2], V)
+    ck(#d.relicsFound == 0, "an unlucky vein: just its ore")
+    d:SetCell(win[1], win[2], V)
+    d:Break(win[1], win[2], V)
+    ck(d.relicsFound[1] == "ingot", "a lucky vein dug: the Sulfuron Ingot")
+    local l = evs(d, 2)
+    ck(#d.relicsFound == 1, "only once a dive")
+    -- a blast over the lucky vein finds it too
+    local db = dive(d.seed, {})
+    room(db, 370, 372, 2, 12, B.corerock)
+    db:Teleport(372, 12)
+    db:SetCell(win[1], win[2], V)
+    db:Blast(win[1], win[2], 1, "powder")
+    ck(db.relicsFound[1] == "ingot", "a lucky vein blasted: the Sulfuron Ingot")
+    -- a cat that has it already finds no second one
+    local dh = dive(d.seed, { relics = { ingot = true } })
+    room(dh, 370, 372, 2, 12, B.corerock)
+    dh:Teleport(372, 12)
+    dh:SetCell(win[1], win[2], V)
+    dh:Break(win[1], win[2], V)
+    ck(#dh.relicsFound == 0, "a cat with the ingot finds no second one")
+  end
+'''.replace("BASESEED", str(seed % 100000 + 31)), "trophy")
+
+
 def _giant(seed, load_addon):
     lua = load_addon()
     lua.execute("math.randomseed(%d)" % seed)
@@ -344,6 +404,17 @@ def _giant(seed, load_addon):
   ck(m.alive and m.hp == hp, "lava and water do nothing")
   d:KnockOut(m, "rock")
   ck(m.alive and near(m.hp, hp - N.TOUGH_HIT), "falling rock takes 5")
+  -- one blast covering all four of its cells hits it once, not once per cell (a fresh mine each time)
+  for k, bl in ipairs({ { 372, 6, 1 }, { 371, 7, 2 } }) do
+    local db = dive(base + 40 + k, { paws = 6, brawl = 1 })
+    room(db, 370, 372, 2, 12, B.corerock)
+    box(db, 373, 373, 2, 12, B.corerock)
+    db:Teleport(372, 11)
+    local gb = spawn(db, "giant", 372, 6)
+    local hb = gb.hp
+    db:Blast(bl[1], bl[2], bl[3], "powder")
+    ck(gb.alive and near(gb.hp, hb - N.TOUGH_HIT), "a radius " .. bl[3] .. " blast over the whole giant takes 5: " .. gb.hp .. " of " .. hb)
+  end
   -- toppled: 2 to 4 Elementium on the floor
   m.hp = 0.5
   d:Click(6, 372, false)

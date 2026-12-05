@@ -160,8 +160,9 @@ ore({ key = "o_obsidian",   ore = "obsidian",   name = "Obsidian",       H = 90,
       icon = "INV_Stone_15",        tint = { 0.3, 0.2, 0.4 } })
 ore({ key = "o_elementium", ore = "elementium", name = "Elementium Ore", H = 165, glim = 760,  mat = "elementium",
       icon = "INV_Stone_SharpeningStone_01", tint = { 0.4, 0.8, 1 } })
+-- trophy: a relic (DD.RELICS key) and the chance it comes out when the block breaks, dug or blasted (DeepdelveDeep.lua)
 ore({ key = "o_sulfuron",   ore = "sulfuron",   name = "Sulfuron vein",  H = 200, glim = 1700, mat = "elementium", matN = 2,
-      icon = "INV_Ore_Arcanite_02", tint = { 1, 0.6, 0.15 } })
+      icon = "INV_Ore_Arcanite_02", tint = { 1, 0.6, 0.15 }, trophy = { "ingot", 0.02 } })
 
 -- gem pockets: Glimmer only, carried in the Lockbox (never lost). H: the biome's ore hardness.
 DD.GEMS = {}

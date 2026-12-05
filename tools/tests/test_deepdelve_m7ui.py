@@ -182,9 +182,29 @@ def _ui(seed, load_addon):
   for r = 315, 327 do for c = 0, 15 do d.seen[idx(r, c)] = true end end
   for _ = 1, 30 do frame(0.05) end
   ck(v.haze[1]:IsShown() and (v.hazeA or 0) > 0.1, "the heat haze in the Magma Halls: " .. tostring(v.hazeA))
+  -- the flame and the seconds to the next paw on the stamina row, in the side panel and the compact HUD
+  local ph = v.panel.heat
+  local _, hs = d:HeatInfo()
+  ck(ph and ph:IsShown() and ph.text:GetText() == tostring(math.ceil(hs)), "the heat count on the stamina row: " .. tostring(ph and ph.text:GetText()) .. " " .. tostring(hs))
+  ck(ph and ph.state == "hot" and ph.step == U.HEAT_ROW.side.hotStep, "hot, and the paws close up to fit it")
+  d:SetCell(321, 8, B.o_obsidian)
+  for _ = 1, 3 do frame(0.05) end
+  ck(ph:IsShown() and ph.state == "cool" and ph.text:GetText() == "", "next to Obsidian: pale, no count")
+  d:SetCell(321, 8, 0)
+  win:SetCompact(true)
+  for _ = 1, 3 do frame(0.05) end
+  local hh = v.hudBar.heat
+  ck(hh and hh:IsShown() and hh.state == "hot" and tonumber(hh.text:GetText()), "the compact HUD shows it too")
+  win:SetCompact(false)
+  for _ = 1, 3 do frame(0.05) end
+  local htips = {}
+  U.HeatRowTip({ AddLine = function(_, t) htips[#htips + 1] = t end })
+  ck(#htips >= 4 and htips[1] == "Heat", "the heat tooltip: " .. table.concat(htips, " / ") .. " row " .. d.cat.r)
+  for _, t in ipairs(htips) do ck(not t:find("!", 1, true) and not t:find("\226\128\148", 1, true), "plain heat tip: " .. t) end
   d.lo.ward = 1
   for _ = 1, 40 do frame(0.05) end
   ck(not v.haze[1]:IsShown(), "not with the Fire Ward")
+  ck(not ph:IsShown() and ph.step == U.HEAT_ROW.side.step, "no flame with the Fire Ward, the paws spread out again")
   -- one of each new creature, a charge, a fire trail and a burning rune
   local mobs = {}
   for i, key in ipairs({ "anvilrage", "demolitionist", "fireguard", "lavaelem", "surger", "firesworn", "giant" }) do
