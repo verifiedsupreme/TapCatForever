@@ -82,6 +82,10 @@ Purr.lua
 Quests.lua
 TradeQuests.lua
 Commissions.lua
+HuntArt.lua
+HuntData.lua
+HuntField.lua
+Hunt.lua
 Dungeons.lua
 RealBosses.lua
 RealDungeons.lua
@@ -129,6 +133,8 @@ UI_Monument.lua
 UI_Leaderboard.lua
 UI_Casino.lua
 UI_ProfGames.lua
+UI_Hunt.lua
+UI_HuntCamp.lua
 UI_Window.lua
 Compendium.lua
 AdventureSources.lua

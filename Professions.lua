@@ -1672,7 +1672,12 @@ function TCF:Craft(r)
   elseif r.gear then
     local it = self:RecipeItem(r)
     -- (1.7.0) sometimes a Masterwork version (ProfDepth.lua)
-    if self.MasterworkChance and not r.starter and random() < self:MasterworkChance(r) then
+    local mwRoll = self.MasterworkChance and not r.starter and random() < self:MasterworkChance(r)
+    -- (1.8.0) a one-craft Masterwork bonus is used up by the roll (Pattern Stitch's Gold Thread)
+    if self.MasterworkChance and not r.starter and TCF.MASTERWORK_USED then
+      for _, fn in ipairs(TCF.MASTERWORK_USED) do pcall(fn, self, r) end
+    end
+    if mwRoll then
       local mw = TCF.MasterworkGear(r.gear)
       if mw then
         it = mw
