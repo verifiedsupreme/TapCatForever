@@ -112,6 +112,7 @@ UI_FaireBounties.lua
 FaireContent.lua
 FaireReveal.lua
 UI_Faire.lua
+FaireTies.lua
 DevView.lua
 Leaderboard.lua
 Casino.lua

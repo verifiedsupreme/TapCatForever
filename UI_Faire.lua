@@ -294,7 +294,7 @@ local function buildTop(v, win)
   Tip(hotP, function(tt)
     local f = TCF:FaireState()
     tt:AddLine("Darkmoon Faire Prize Tickets", 1, 0.82, 0)
-    tt:AddLine(string.format("You have %s: %d %s from Sayge's deck. Bounties, the Purse, the coffer, the punch card and your cats' play earn more. Tickets are never sold for TapCoins, and the Casino never pays or takes them.",
+    tt:AddLine(string.format("You have %s: %d %s from Sayge's deck. Bounties, the Purse, the coffer, the punch card, Weekly Commissions and your cats' play earn more. Tickets are never sold for TapCoins, and the Casino never pays or takes them.",
       C(f.tickets), floor(f.tickets / F.TICKETS_PER_DRAW), plural(floor(f.tickets / F.TICKETS_PER_DRAW), "draw", "draws")), 1, 1, 1, true)
     TCF:FaireJarTip(tt)
     tt:AddLine(" ")
@@ -456,7 +456,7 @@ local function buildDraws(v, p)
     end },
     { key = "box", label = "Open a Deck Box", run = function()
       local res, why = TCF:FaireOpenDeckBox()
-      if not res and why == "none" then TCF:Print("You have no Darkmoon Deck Box to open. The punch card's 6th stamp gives one.", true) end
+      if not res and why == "none" then TCF:Print("You have no Darkmoon Deck Box to open. The punch card's 6th stamp gives one, and a Guild Quartermaster sells one a week for Guild Marks.", true) end
     end },
   }
   d.btn, d.cap = {}, {}
@@ -488,7 +488,7 @@ local function buildDraws(v, p)
   Tip(d.btn.box, function(tt)
     local o = TCF:FaireOdds("box")
     tt:AddLine("Darkmoon Deck Box", 1, 0.82, 0)
-    tt:AddLine("One draw that is always Epic or better, from the punch card's 6th stamp. It counts toward Sayge's Promise like any other draw.", 1, 1, 1, true)
+    tt:AddLine("One draw that is always Epic or better. The punch card's 6th stamp gives one, and a Guild Quartermaster sells one a week for Guild Marks (Apprentice rank, once for your whole account). It counts toward Sayge's Promise like any other draw.", 1, 1, 1, true)
     tt:AddLine(string.format("Now: Legendary %s, Epic %s.", pct(o.odds[5]), pct(o.odds[4])), 0.55, 0.8, 1)
     tt:AddLine(string.format("You have %d.", TCF:FaireState().deckBoxes), 0.4, 1, 0.4)
   end)

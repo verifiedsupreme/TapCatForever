@@ -6,6 +6,8 @@ each tier. Prints clear times and defeats so enemy scaling can be tuned.
 
   python3 tools/balance.py [CLASS ...]
   python3 tools/balance.py --levels [HOURS] [CLASS ...]
+  python3 tools/balance.py --faire [DAYS]
+      (1.8.0) the Darkmoon Faire's tickets, draws and TapCoins a day for a casual and a heavy account
       (1.6.0 level difference) a new cat on Auto-advance with ~1.8 key presses a second, with and
       without the level difference rules: when it reaches each zone, kills, boss kills, defeats;
       then a level 31 cat in Molten Core and a cat at each zone's Auto-advance level.
@@ -192,6 +194,11 @@ def levels(hours, classes, seeds=(1, 2)):
         print(f"{t.key:8s} L{lvl:2d}: " + "  ".join(row))
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--faire":
+        # (1.8.0) the Darkmoon Faire's daily tickets, draws and TapCoins (tools/faire_balance.py)
+        import faire_balance
+        sys.argv = [sys.argv[0]] + sys.argv[2:]
+        return faire_balance.main()
     if len(sys.argv) > 1 and sys.argv[1] == "--levels":
         rest = sys.argv[2:]
         hours = float(rest.pop(0)) if rest and rest[0].replace(".", "").isdigit() else 20

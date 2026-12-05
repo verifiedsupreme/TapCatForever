@@ -40,3 +40,10 @@
 - A full Gilded deck gives a Tarot Halo in that deck's colour, a ring of tarot cards behind your cat, and the Gilded version of the deck's title.
 - The first four featured Legendaries take turns on the banner: the Darkmoon Prowler and Silas's Midnight Saber (companion cats), the Darkmoon Tiger (a skin with gold stripes and stars in its coat) and the Twisting Nether Veil (an effect). Once a prize's fortnight has passed, Lhara's Curios sells it for Faire Tokens: 400 for a Legendary, 150 for a Carnival piece.
 - The Compendium, the Sets list (where the set has a Faire tag) and tooltips say where each one comes from, when it's next featured and its real odds. All of these are looks only and never change your cat's power.
+
+**The Darkmoon Faire and your other pastimes**
+- Weekly Commissions now also pay Prize Tickets: 20 for a Journeyman, 40 for a Master and 60 for a Grand Commission, on top of their TapCoins, chest and Seals.
+- Every Guild Quartermaster sells a Darkmoon Deck Box once a week for 800 Guild Marks (Apprentice rank and up). It holds one card that is always Epic or better. One a week for your whole account, whichever cat buys it.
+- Trade Quests' Master Artisan weekly pays like every weekly quest: twice its old TapCoins, its Adventurer's Strongbox and 50 Prize Tickets.
+- The Hall of Renown's Tradesman milestone, companion presents and the Lucky Charm Sack pay Prize Tickets where they gave a Cat Treat Pouch. The Trade Gold prize from Sayge's deck counts your Renown, Prosperity and the Monument once, as your spots do.
+- The Faire's looks take Dye Vat colours like any other, and the Darkmoon Prowler and Silas's Midnight Saber enjoy Companion Treats too.

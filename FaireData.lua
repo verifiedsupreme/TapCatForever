@@ -222,3 +222,12 @@ F.PUNCH = {
   [7] = { tickets = 40 },
 }
 F.DECK_BOX_ICON = "Interface\\AddOns\\TapCatForever\\Art\\faire\\deckbox"
+
+---------------------------------------------------------------- ties to the 1.7.17 features (FaireTies.lua)
+-- Weekly Commissions (Commissions.lua): Prize Tickets on top of the reward, by tier (Journeyman, Master,
+-- Grand), paid in full. The board is the account's, one commission per tier a week, so alts can't farm it.
+F.COMMISSION_TICKETS = { 20, 40, 60 }
+-- the Guild Marks Quartermasters (GuildMarks.lua) sell one Darkmoon Deck Box a week for the whole account,
+-- for marks only (marks never buy Prize Tickets)
+F.QM_DECKBOX_MARKS = 800
+F.QM_DECKBOX_RANK = 2        -- Apprentice, with the weekly Heroic Cache

@@ -63,7 +63,8 @@ def check(seed, load_addon):
         return table.concat(out, " ")
       end
       local goods = T:QuartermasterGoods(craft)
-      ck(#goods == 8, "eight goods for a guild: " .. keys(craft))
+      -- (1.8.0) eight of its own and the Darkmoon Faire's weekly Deck Box (FaireTies.lua)
+      ck(#goods == 9 and keys(craft):find("gm_deckbox", 1, true), "nine goods for a guild: " .. keys(craft))
       for i = 2, #goods do ck(goods[i].rank >= goods[i - 1].rank, "rank order: " .. keys(craft)) end
       ck(keys("blacksmithing"):find("gm_tabard_bs") and not keys("blacksmithing"):find("gm_tabard_tl"), "each guild sells its own tabard")
       for _, g in ipairs(T.QM_GOODS) do
