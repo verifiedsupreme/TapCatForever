@@ -407,6 +407,17 @@ end
 
 function TCF.UI.GrovePlotTip(tt, i)
   if TCF:GroveOpen() and TCF:GroveBlessed(i) then
-    tt:AddLine("Blessed: its next harvest gives one more herb and 5 points more rare chance.", 0.4, 1, 0.6, true)
+    -- a blessing never touches Black Lotus: the plot growing a Lotus herb only gets the extra herb
+    local g = TCF.GardenState and TCF:GardenState()
+    local p = g and g.plots and g.plots[i]
+    local sd = p and p.seed and TCF.SEED_BY_KEY[p.seed]
+    local rare = sd and sd.rare and sd.rare[1]
+    if rare and rare ~= "lotus" then
+      tt:AddLine("Blessed: its next harvest gives one more herb and 5 points more chance of its rare herb.", 0.4, 1, 0.6, true)
+    elseif rare == "lotus" then
+      tt:AddLine("Blessed: its next harvest gives one more herb. A blessing never changes the Black Lotus chance.", 0.4, 1, 0.6, true)
+    else
+      tt:AddLine("Blessed: its next harvest gives one more herb (and 5 points more rare chance for a herb that has a rare one).", 0.4, 1, 0.6, true)
+    end
   end
 end

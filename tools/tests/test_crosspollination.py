@@ -1046,6 +1046,18 @@ def _ui(seed, load_addon):
     ck(gd.plots[1].groveMark:IsShown(), "the blessed mark")
     ck(T.UI.GroveBlessClick(2, "RightButton") and not gd.mode, "right-click leaves Bless mode")
     ck(not T.UI.GroveBlessClick(2, "LeftButton"), "a normal click again")
+    -- the blessed plot's tooltip: a rare herb's chance, but never Black Lotus's
+    local tipLines = {}
+    local tt = { AddLine = function(_, t) tipLines[#tipLines + 1] = tostring(t) end }
+    local g = T:GardenState()
+    g.plots[1] = g.plots[1] or {}
+    g.plots[1].seed = "purplelotus"
+    T.UI.GrovePlotTip(tt, 1)
+    ck(#tipLines == 1 and tipLines[1]:find("rare herb", 1, true), "a blessed plot's tip: " .. tostring(tipLines[1]))
+    tipLines = {}
+    g.plots[1].seed = "sungrass"
+    T.UI.GrovePlotTip(tt, 1)
+    ck(#tipLines == 1 and tipLines[1]:find("never changes the Black Lotus", 1, true), "a Lotus herb's blessed tip: " .. tostring(tipLines[1]))
   end
   -- a cat without Herbalism: the locked card and the free round
   setHerb(false)
