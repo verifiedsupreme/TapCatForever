@@ -260,8 +260,31 @@ def _game(seed, load_addon):
     if h2.result.crystal then clean = clean + 1 end
   end
   ck(wrong == 0 and clean == 0 and got >= 45 and got <= 110, "Cabinet rolls: " .. got .. " " .. wrong .. " " .. clean)
-  local full = DD.NewGeode(PG.Hash(base, "cabfull"), 3, { cab = { c_bluestone = true, c_amethyst = true } })
-  ck(full, "a geode for a full row")
+  -- a tier whose crystals are all found: a Perfect geode never holds one
+  local fullP, fullGot = 0, 0
+  for s = 1, 300 do
+    local h = DD.NewGeode(PG.Hash(base, "cabfull", s), 3, { cab = { c_bluestone = true, c_amethyst = true } })
+    play(h, 0); h:Abort()
+    if h.result.grade == 1 then fullP = fullP + 1 end
+    if h.result.crystal then fullGot = fullGot + 1 end
+  end
+  ck(fullP == 300 and fullGot == 0, "a full row: no crystal from " .. fullP .. " Perfect geodes, got " .. fullGot)
+  -- the Perfect clock: this geode's own limit, gone with the first Stress or once the time is up
+  local pc = DD.NewGeode(PG.Hash(base, "pclock"), 9, {})
+  ck(near(pc:PerfectLeft(), pc.perfectT), "the Perfect clock starts at the geode's own limit")
+  while pc.phase == "intro" do pc:Step(0.05) end
+  pc:Step(1)
+  ck(near(pc:PerfectLeft(), pc.perfectT - 1), "it counts down in play")
+  ck(pc:Strike(missAt(pc)) == "miss" or pc.stress > 0, "a sure miss")
+  ck(pc.stress > 0 and pc:PerfectLeft() == nil, "a miss ends the Perfect clock")
+  local pt = DD.NewGeode(PG.Hash(base, "pclock2"), 1, {})
+  while pt.phase == "intro" do pt:Step(0.05) end
+  for _ = 1, 20 * 13 do pt:Step(0.05) end
+  ck(pt.phase == "play" and pt.perfectT < 13 and pt:PerfectLeft() == nil, "so does the time running out")
+  -- names in a sentence
+  ck(DD.TheName("Elwynn Rose Quartz") == "the Elwynn Rose Quartz" and DD.TheName("Executus's Ember") == "Executus's Ember"
+     and DD.TheName("Ironband's Compass") == "Ironband's Compass" and DD.TheName("Defias Miner's Lamp") == "the Defias Miner's Lamp",
+     "names after the")
 ''' % seed, "game")
 
 
@@ -571,8 +594,15 @@ def _ui(seed, load_addon):
   ck(cp.crystals.rows[1].slots[1].got and not cp.crystals.rows[1].slots[2].got and cp.relics.slots[1].got, "found ones light up")
   local lines = {}
   for i = 1, U.CAB_LINES do lines[cp.geodes.left[i].l.text or ""] = cp.geodes.left[i].r.text; lines[cp.geodes.right[i].l.text or ""] = cp.geodes.right[i].r.text end
-  ck(lines["Perfect"] == "3" and lines["Geodes opened"] == "6" and lines["Best Perfect streak"] == "3" and lines["Rough Geode"] == "best 9.2 s"
-    or lines["Rough Geode"] == "best 9.3 s", "the geode box: " .. tostring(lines["Rough Geode"]))
+  ck(lines["Perfect"] == "3" and lines["Geodes opened"] == "6" and lines["Best Perfect streak"] == "3"
+    and (lines["Rough Geode"] == "best 9.2 s" or lines["Rough Geode"] == "best 9.3 s"), "the geode box: " .. tostring(lines["Rough Geode"]))
+  -- the report row names only what the dive had
+  local LN = U.LockboxRowName
+  ck(LN({ geoGlim = 20, geodes = { {} }, relics = {} }) == "Lockbox: a geode", "one geode: " .. LN({ geoGlim = 20, geodes = { {} } }))
+  ck(LN({ relicGlim = 30, geodes = {}, relics = { "lamp" } }) == "Lockbox: a relic", "a relic alone")
+  ck(LN({ geoGlim = 20, relicGlim = 30, hookGlim = 5, geodes = { {}, {} }, relics = { "lamp" } }) == "Lockbox: geodes, a relic and the hook", "all three")
+  ck(LN({ geoGlim = 20, geodes = { {}, {} } }, "Sent up, Lockbox") == "Sent up, Lockbox and geodes", "merged, one kind")
+  ck(LN({ relicGlim = 30, hookGlim = 5, relics = { "lamp" } }, "Sent up, Lockbox") == "Sent up, Lockbox, a relic and the hook", "merged, two kinds")
   ck(cp.whisper.text:find("All 18 crystals earn", 1, true) and cp.whisper.text:find("Geode Whisperer", 1, true), "the title line: " .. tostring(cp.whisper.text))
   -- a row earned before its item came to the game is given when the Cabinet is looked at
   do
@@ -645,6 +675,7 @@ def _ui(seed, load_addon):
   ck(O.title.text == d.geo.def.name, "its name: " .. tostring(O.title.text))
   for _ = 1, 20 do frame(0.05) end
   ck(d.geo.phase == "play", "the lantern lit")
+  ck((O.perfL.text or ""):match("^Perfect: %d+ s$") and O.perfTick:IsShown(), "the geode's own Perfect clock: " .. tostring(O.perfL.text))
   ck(U.HintLine(d):find("Geode Seams", 1, true), "the status strip")
   -- the cursor over the geode: listening, a tink, a strike
   local realIn = T.UI.PG.CursorIn
@@ -710,7 +741,7 @@ def _ui(seed, load_addon):
   for _, l in ipairs(home) do if l:find("Geodes:", 1, true) then hasGeo = true end end
   ck(hasGeo and #home <= U.REPORT_LINES, "a report line for the geodes: " .. table.concat(home, " | "))
   local rowGeo = false
-  for _, r in ipairs(v.report.rows) do if (r.l.text or ""):find("geodes", 1, true) then rowGeo = true end end
+  for _, r in ipairs(v.report.rows) do if (r.l.text or ""):find("a geode", 1, true) and not (r.l.text or ""):find("relic", 1, true) then rowGeo = true end end
   local rl = {}
   for _, r in ipairs(v.report.rows) do rl[#rl + 1] = tostring(r.l.text) .. "=" .. tostring(r.r.text) end
   ck(rowGeo, "the Lockbox row names the geodes: " .. table.concat(rl, ", ") .. " geoGlim " .. tostring(rep.result and rep.result.geoGlim))
@@ -743,7 +774,11 @@ def _ui(seed, load_addon):
   ck(T:TestBoost("dd_geode_here") and BLOCKS[d3:Cell(bc.r + 1, math.max(1, bc.c))].kind == "geode", "a geode under the cat")
   ck(T:TestBoost("dd_relic_here") and BLOCKS[d3:Cell(bc.r + 1, math.max(1, bc.c))].kind == "relic", "a relic under the cat")
   ck(T:TestBoost("dd_geode_play") and d3.geo and d3.geo.phase == "intro", "open a geode now")
-  ck(T:TestBoost("dd_geode_play") == false or d3.geo, "only one geode at a time")
+  local g1 = d3.geo
+  for _ = 1, 3 do d3.geo:Step(0.05) end
+  local ph1, t1 = g1.phase, g1.pt
+  T:TestBoost("dd_geode_play")
+  ck(d3.geo == g1 and g1.phase == ph1 and g1.pt == t1, "only one geode at a time: the first one is left alone")
   ck(T:TestBoost("dd_geode_show"), "show the seams")
   local allHint = true
   for _, sg in ipairs(d3.geo.segs) do if not sg.hint then allHint = false end end

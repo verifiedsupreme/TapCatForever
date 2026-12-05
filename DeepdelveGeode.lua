@@ -16,7 +16,8 @@
 --   Solid geodes, a two-strike seam from Dense ones, red fault points from Dark Iron ones. Opened, the
 --   shell slides apart and, for a Perfect or Clean geode, crystal clusters glow for 4 s (+1 s an Ear
 --   level): click them for more.
---   Grades: Perfect (no Stress, open in under 12 s), Clean (1 Stress or less), Rough, Shattered.
+--   Grades: Perfect (no Stress, open in under 12 s, plus 0.4 s a strike past 12 for a long geode: the
+--   overlay shows each geode's own time), Clean (1 Stress or less), Rough, Shattered.
 --   Loot goes into the Lockbox, never lost: Glimmer, the biome's ore, Trade Gold seconds (counted in
 --   the dive's pay, inside the day's cap), a rare find roll and, for a Perfect geode, 1 in 8 for a
 --   crystal of its tier the cat has not found.
@@ -256,6 +257,13 @@ function Geode:Left()
   if self.phase == "crystals" then return max(0, self.crystalT - self.pt) end
   if self.phase == "intro" then return self.timeMax end
   return 0
+end
+
+-- the seconds left to open it Perfect (this geode's own limit), or nil once Perfect is out of reach
+function Geode:PerfectLeft()
+  if self.phase ~= "intro" and self.phase ~= "play" then return nil end
+  if self.stress > 0 or self.t >= self.perfectT then return nil end
+  return self.perfectT - self.t
 end
 
 function Geode:Step(dt)
@@ -752,6 +760,13 @@ function Dive:Describe(r, c)
   return describe(self, r, c)
 end
 
+-- a crystal's or relic's name after "the" in a sentence: "the Elwynn Rose Quartz", but "Executus's Ember"
+function DD.TheName(name)
+  name = tostring(name or "")
+  if name:match("^[^ ]+'s ") or name:match("^[Tt]he ") then return (name:gsub("^The ", "the ")) end
+  return "the " .. name
+end
+
 ---------------------------------------------------------------- what a dive brings home
 local result = Dive.Result
 function Dive:Result()
@@ -873,7 +888,7 @@ table.insert(DD.BANK_HOOKS, function(self, st, res, report, recBefore)
       st.cab[k] = true
       report.newCrystals[#report.newCrystals + 1] = k
       if not self.tradeQuiet and self.Print then
-        self:Print(string.format("Deepdelve: a %s for the Cabinet, from a Perfect %s.", c.name, DD.GEODE_TIERS[c.tier].name), true)
+        self:Print(string.format("Deepdelve: new in the Cabinet, %s, from a Perfect %s.", DD.TheName(c.name), DD.GEODE_TIERS[c.tier].name), true)
       end
     end
   end
@@ -883,7 +898,7 @@ table.insert(DD.BANK_HOOKS, function(self, st, res, report, recBefore)
       st.relics[k] = true
       report.newRelics[#report.newRelics + 1] = k
       if not self.tradeQuiet and self.Print then
-        self:Print(string.format("Deepdelve: your cat dug up the %s. It goes on the Relic shelf in the Cabinet.", rl.name), true)
+        self:Print(string.format("Deepdelve: your cat found %s. It goes on the Relic shelf in the Cabinet.", DD.TheName(rl.name)), true)
       end
     end
   end

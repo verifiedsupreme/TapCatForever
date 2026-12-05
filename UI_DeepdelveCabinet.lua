@@ -42,7 +42,8 @@ local function slotTip(tt, kind, key)
       tt:AddLine(rl.lore, 1, 1, 1, true)
       tt:AddLine("On your cat's Relic shelf.", 0.6, 1, 0.6)
     else
-      tt:AddLine(string.format("Lost somewhere in %s. About one dive in 25 hides a relic your cat hasn't found as a glinting block, in a biome it can reach.", bio and bio.name or "the deep"), 1, 1, 1, true)
+      local where = bio and (bio.name:gsub("^The ", "the ")) or "the deep"
+      tt:AddLine(string.format("Lost somewhere in %s. About one dive in 25, a relic your cat hasn't found glints in the rock of a biome it can reach.", where), 1, 1, 1, true)
       if bio and bio.later then tt:AddLine("That part of the mine opens in a later update.", 0.8, 0.6, 0.4, true) end
     end
   end
@@ -152,7 +153,7 @@ function UD.GeodeBoxTip(tt)
   tt:AddLine("Geode Seams", 1, 0.82, 0)
   tt:AddLine("Geodes are round speckled stones in the rock, about one in every 70 blocks (Mining cats find half as many again). Break one and the dive waits while you crack it.", 1, 1, 1, true)
   tt:AddLine("Hover to listen for the seams, then strike along them. A miss adds Stress, and too much shatters the geode.", 0.8, 0.8, 0.8, true)
-  tt:AddLine(string.format("Perfect: no Stress and open in under %d s. Clean: 1 Stress at most. Rough: more. Shattered: out of Stress or lantern.", N.GEO_PERFECT_T), 0.8, 0.8, 0.8, true)
+  tt:AddLine(string.format("Perfect: no Stress and open in under %d s, a little longer for a geode with many seams. The geode shows its own time next to the lantern. Clean: 1 Stress at most. Rough: more. Shattered: out of Stress or lantern.", N.GEO_PERFECT_T), 0.8, 0.8, 0.8, true)
   tt:AddLine(string.format("Your account's first Perfect geode of the day earns %d TapCoins.", N.COIN_PERFECT), 1, 0.85, 0.3, true)
 end
 

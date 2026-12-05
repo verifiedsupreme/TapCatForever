@@ -9,7 +9,7 @@
 --   until their time runs out; then the grade stamp and the loot, and Back to digging.
 --   Seam lines use the client's line widget when it has one, else a rotated texture.
 local ADDON, TCF = ...
-local floor, min, max, sqrt, sin = math.floor, math.min, math.max, math.sqrt, math.sin
+local floor, min, max, sqrt, sin, abs = math.floor, math.min, math.max, math.sqrt, math.sin, math.abs
 local atan2 = math.atan2 or function(y, x) return math.atan(y, x) end
 
 TCF.UI = TCF.UI or {}
@@ -119,6 +119,7 @@ function UD.BuildGeode(v)
   local bar = c:CreateTexture(nil, "ARTWORK", nil, 1); bar:SetPoint("TOPLEFT", barBg, "TOPLEFT", 0, 0); bar:SetSize(CW - 4, 10)
   bar:SetColorTexture(1, 0.8, 0.3, 1)
   O.barBg, O.bar, O.barW = barBg, bar, CW - 4
+  UD.BuildGeodePerfect(O, c, X, CW)
   O.stressL = label("Stress", -90)
   O.pips = {}
   for i = 1, 4 do
@@ -142,6 +143,33 @@ function UD.BuildGeode(v)
   O.P = UPG.Particles(c, { max = 48, level = 30 })
   O.F = UPG.Floats(c, { max = 6, level = 32 })
   return O
+end
+
+-- the Perfect clock: this geode's own limit at the right of the lantern's label, and a gold tick on the
+-- lantern bar where it runs out (12 s, a little more for a geode that needs more than 12 strikes)
+function UD.BuildGeodePerfect(O, c, X, CW)
+  local U = TCF.UI
+  local l = U.Text(c, "GameFontNormalSmall", "", "RIGHT"); l:SetPoint("TOPLEFT", X, -56); l:SetWidth(CW - 4)
+  l:SetTextColor(1, 0.85, 0.3)
+  if l.SetWordWrap then l:SetWordWrap(false) end
+  O.perfL = l
+  local tick = c:CreateTexture(nil, "ARTWORK", nil, 2); tick:SetSize(2, 14); tick:SetColorTexture(1, 0.9, 0.4, 1)
+  tick:Hide()
+  O.perfTick = tick
+end
+
+function UD.DrawGeodePerfect(O, g)
+  local left = g.PerfectLeft and g:PerfectLeft()
+  if not left then setText(O.perfL, ""); O.perfTick:Hide(); return end
+  local secs
+  if g.phase == "intro" then
+    local p = g.perfectT or 12
+    secs = (abs(p - floor(p + 0.5)) < 0.05) and string.format("%d", floor(p + 0.5)) or string.format("%.1f", p)
+  else secs = tostring(math.ceil(left - 1e-6)) end
+  setText(O.perfL, "Perfect: " .. secs .. " s")
+  local f = max(0, min(1, ((g.timeMax or 1) - (g.perfectT or 0)) / max(1, g.timeMax or 1)))
+  O.perfTick:ClearAllPoints(); O.perfTick:SetPoint("CENTER", O.barBg, "LEFT", O.barW * f, 0)
+  O.perfTick:SetShown(f > 0)
 end
 
 function UD.GeodeStressTip(tt)
@@ -240,8 +268,8 @@ function UD.RenderGeode(e)
     O.lastPhase = ph
     O.dirty = true
     if over then
-      for _, l in ipairs({ O.lanternL, O.stressL, O.seamsL, O.hint }) do l:Hide() end
-      O.barBg:Hide(); O.bar:Hide()
+      for _, l in ipairs({ O.lanternL, O.stressL, O.seamsL, O.hint, O.perfL }) do l:Hide() end
+      O.barBg:Hide(); O.bar:Hide(); O.perfTick:Hide()
       O.loot:Show(); O.done:Show()
       for _, p in ipairs(O.pips) do p:Hide() end
     end
@@ -285,7 +313,9 @@ function UD.RenderGeode(e)
     O.bar:SetWidth(max(1, O.barW * p))
     O.bar:SetColorTexture(1, 0.45 + 0.4 * p, 0.2 + 0.1 * p, 1)
     setText(O.lanternL, "Lantern")
+    UD.DrawGeodePerfect(O, g)
   elseif ph == "crystals" then
+    setText(O.perfL, ""); O.perfTick:Hide()
     local p = max(0, g:Left() / g.crystalT)
     O.bar:SetWidth(max(1, O.barW * p)); O.bar:SetColorTexture(0.6, 0.85, 1, 1)
     setText(O.lanternL, "Crystals glow")
@@ -561,6 +591,23 @@ function UD.HintLine(d)
 end
 
 ---------------------------------------------------------------- the Dive Report
+-- the report row's name, from what this dive really had: "Lockbox: a geode", "Sent up, Lockbox and a
+-- relic", "Sent up, Lockbox, geodes and the hook", "Lockbox: a relic and the hook"
+function UD.LockboxRowName(res, lead)
+  local parts = {}
+  local nG, nR = #(type(res.geodes) == "table" and res.geodes or {}), #(type(res.relics) == "table" and res.relics or {})
+  if (res.geoGlim or 0) > 0 then parts[#parts + 1] = (nG == 1) and "a geode" or "geodes" end
+  if (res.relicGlim or 0) > 0 then parts[#parts + 1] = (nR == 1) and "a relic" or "relics" end
+  if (res.hookGlim or 0) > 0 then parts[#parts + 1] = "the hook" end
+  local list
+  if #parts <= 1 then list = parts[1] or ""
+  else list = table.concat(parts, ", ", 1, #parts - 1) .. " and " .. parts[#parts] end
+  if lead then
+    return lead .. ((#parts == 1) and " and " or ", ") .. list
+  end
+  return "Lockbox: " .. list
+end
+
 -- geodes, relics and the Fishing Hook's casts are Lockbox Glimmer: they join the "Sent up and Lockbox" row
 local showReport = UD.ShowReport
 function UD.ShowReport(rep)
@@ -579,14 +626,13 @@ function UD.ShowReport(rep)
   local merged = false
   for _, e in ipairs(rows) do
     if e[1] == "Sent up and Lockbox" then
-      e[1] = (geo > 0 and hook > 0 and "Sent up, Lockbox, geodes and hook") or (geo > 0 and "Sent up, Lockbox and geodes")
-        or "Sent up, Lockbox and the hook"
+      e[1] = UD.LockboxRowName(res, "Sent up, Lockbox")
       e[2] = fmt((res.safePart or 0) + extra)
       merged = true
     end
   end
   if not merged then
-    local name = (geo > 0 and hook > 0 and "Lockbox: geodes and the hook") or (geo > 0 and "Lockbox: geodes and relics") or "Fishing Hook"
+    local name = (geo > 0) and UD.LockboxRowName(res) or "Fishing Hook"
     table.insert(rows, min(2, #rows + 1), { name, fmt(extra) })
   end
   for i, r in ipairs(f.rows) do
