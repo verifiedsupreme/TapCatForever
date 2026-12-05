@@ -36,6 +36,7 @@ def check(seed, load_addon):
     _ui(seed, load_addon)
     _review(seed, load_addon)
     _gates(seed, load_addon)
+    _final(seed, load_addon)
     _text()
     print("rare hunt section (beasts, trophies and art, upgrades and tiers; every beast huntable to a Perfect, "
           "careless stalks flee, snares, wrong prints; who plays and the free practice hunt, leads and 5 hunts "
@@ -44,7 +45,9 @@ def check(seed, load_addon):
           "and the streak; Seasons, Stars, Lodge Mastery, trophies once, Patronage; merge, repair, quests, "
           "boosts; header button, takeover, a hunt with the cursor, tabs, pools, locked card; a hunt pays the cat "
           "that started it, an uncut pelt is Ragged, no scrubbing for accuracy, Mastery when the rank comes, the "
-          "cache banked on open, the model reloaded, a quiet HUD; grounds reached stay open after a sale, the unlock boost, Elder Trails as a tier, a guarded tick; plain text): "
+          "cache banked on open, the model reloaded, a quiet HUD; grounds reached stay open after a sale, the unlock boost, Elder Trails as a tier, a guarded tick; the reach of a cat that never opened the game, leather after a sale, "
+          "the pack note on a first open, the help before the locked card, the result card after the stamp, Hunt again "
+          "or a Cold Trail, the knife's slip, the watched half, a quiet frame, the compact view; plain text): "
           "all checks passed")
 
 
@@ -61,6 +64,8 @@ PRELUDE = r'''
   T.GatherIncome = function(self, fam) return fam == "skinning" and 1000 or 0 end
   T.SpotUnlocked = function() return true end
   H.ALBINO = 0   -- (Albinos only where a check asks for one)
+  -- (Fresh Tracks: the Hunter has owned two hunting grounds; _rules checks the gate itself)
+  if not T:ProfState().huntReach then T:ProfState().huntReach = 2 end
   local function reach(n) T:HuntState().reach = math.max(T:HuntState().reach, n) end
   -- the trail like a player reads it: sniff every print, click the freshest one that points ahead
   local function TRACK(h, wrongFirst)
@@ -354,6 +359,19 @@ def _rules(seed, load_addon):
   T:SetClass("HUNTER")
   local n, mx = T:HuntLeads()
   ck(n == 3 and mx == 3, "3 leads to start: " .. n)
+  -- Fresh Tracks: a skinning cat hunts once it owns two hunting grounds (the free practice is not for it)
+  local ps = T:ProfState()
+  ps.huntReach, st.reach = nil, 0
+  local h0, w0 = T:HuntStart("humar")
+  ck(not h0 and w0:find("two hunting grounds") and w0:find("Wetlands Raptors"), "no hunt before two grounds: " .. tostring(w0))
+  ck(not T:HuntTrailStart(), "no Cold Trail before two grounds")
+  ck(not T:HuntStart("humar", { practice = true }), "no practice hunt for a skinning cat")
+  ck(T:HuntTier() == 1 and not T:HuntUpgradeOpen("nose"), "Fresh Tracks still closed")
+  ps.ops = ps.ops or {}; ps.ops.skinning = ps.ops.skinning or {}
+  ps.ops.skinning[2] = { n = 1 }
+  ck(T:HuntReady() and T:HuntUpgradeOpen("nose"), "two grounds: Fresh Tracks")
+  ps.ops.skinning[2] = nil
+  ck(T:HuntReady() and ps.huntReach == 2, "and it stays after a sale")
   for _ = 1, 3 do ck(HUNT("humar"), "a hunt") end
   ck(T:HuntLeads() == 0, "all used")
   local h, why = T:HuntStart("humar")
@@ -385,7 +403,7 @@ def _rules(seed, load_addon):
   for _, fn in ipairs(T.RARE_FIND_HOOKS) do fn(T, { fam = "skinning" }) end
   ck(T:HuntLeads() == 1, "a lead from a rare find")
   -- beasts need their hunting ground reached (and kept after a sale)
-  st.reach = 0
+  st.reach = 0; T:ProfState().huntReach = nil
   ck(not T:HuntBeastOpen("razormaw") and T:HuntBeastOpen("humar"), "ground 1 only")
   local s = T:ProfState()
   s.ops = s.ops or {}; s.ops.skinning = s.ops.skinning or {}
@@ -443,7 +461,7 @@ def _economy(seed, load_addon):
   H.forceAlbino = true
   local a1 = HUNT("humar")
   ck(a1.albino and a1.secs == 480, "an Albino Perfect pays 480 s: " .. tostring(a1.secs))
-  ck(a1.pouch, "an Albino at Clean or better: a Darkmoon pouch")
+  ck(not a1.pouch and not table.concat(a1.lines, " "):find("Darkmoon"), "no Darkmoon pouch or Prize Tickets from a hunt")
   H.forceAlbino = true; T:HuntAddLead(3)
   local a2 = HUNT("humar")
   ck(a2.secs == 480 and T:PGUsed("hunt", "sec", "day") == 1200, "1,200 s paid: " .. tostring(a2.secs))
@@ -826,6 +844,9 @@ def _ui(seed, load_addon):
   ck(S.hud:IsShown(), "the HUD")
   huntUI()
   ck(h.done and S.res and S.res.grade and S.res.grade.key == "perfect", "a Perfect with the cursor: " .. tostring(S.res and S.res.score))
+  -- the card waits for the grade stamp and its burst on the field
+  ck(not S.result:IsShown() and S.stamp:IsShown(), "the stamp first, the card after it")
+  for _ = 1, 70 do frame() end
   ck(S.result:IsShown() and S.result.lines[1]:GetText():find("Spoor"), "the result card")
   ck(#S.result.lines >= 10, "room for every line")
   local many = { beast = H.BEASTS[1], grade = H.GRADES[1], lines = {} }
@@ -897,7 +918,9 @@ def _ui(seed, load_addon):
   ck(st.spoor >= sp + 50, "collected")
   -- the Journal shows the trophies
   UI.SelectTab("journal")
-  ck(UI.T.journal.cards[1].best:GetText():find("Perfect"), "the Journal's best grade")
+  local perfectCard = false
+  for _, c in ipairs(UI.T.journal.cards) do if (c.best:GetText() or ""):find("Perfect") then perfectCard = true end end
+  ck(perfectCard, "the Journal's best grade")
   -- close a Season from its tab
   UI.SelectTab("season")
   st.season = 1e5 * 32
@@ -1035,11 +1058,12 @@ def _review(seed, load_addon):
   ck(hs.mastery == 5, "Mastery 5 once Journeyman arrives: " .. hs.mastery)
   T.GuildRank = realRank
   -- the locked-beast line names the spot to buy
-  hs.reach = 1
+  hs.reach = 1; T:ProfState().huntReach = nil
   local ok, why = T:HuntBeastOpen("razormaw")
   ck(not ok and why == "Buy the Wetlands Raptors on the Professions page to find this beast's tracks.", "the locked line: " .. tostring(why))
   ok, why = T:HuntBeastOpen("huhuran")
   ck(not ok and why == "Buy the Silithid Swarm on the Professions page to find this beast's tracks.", "no (Ahn'Qiraj): " .. tostring(why))
+  T:ProfState().huntReach = 2
   -- the quest names what counts
   for _, t in ipairs(T.QUEST_TEMPLATES and T.QUEST_TEMPLATES.daily or {}) do
     if t[3] == "rareHunts" then ck(t[2] == "Skin %s beast(s) in The Rare Hunt.", "the quest text: " .. t[2]) end
@@ -1124,15 +1148,46 @@ def _gates(seed, load_addon):
     lua.execute("math.randomseed(%d); TapCatForever._realSpot = TapCatForever.SpotUnlocked" % seed)
     _run(lua, r'''
   T.SpotUnlocked = T._realSpot
+  local realGain = T.RenownOnReset
+  -- a Rogue that never opened the game: the grounds it owned are remembered through a sale, with
+  -- no hunt save made for it
+  T:SetClass("ROGUE")
+  local rs = T:ProfState()
+  rs.huntReach = nil
+  rs.ops = rs.ops or {}; rs.ops.skinning = rs.ops.skinning or {}
+  for i = 1, 3 do rs.ops.skinning[i] = { n = 1, p = 0, run = false, mgr = false } end
+  T:ProfAdvance(1)
+  ck(rs.hunt == nil and rs.huntReach == 3, "the tick notes the grounds, no hunt save: " .. tostring(rs.huntReach))
+  T.RenownOnReset = function() return 10 end
+  ck(T:PrestigeTrade() ~= false, "the Rogue sold its business")
+  T.RenownOnReset = realGain
+  ck(T:HuntReach() == 3 and T:HuntBeastOpen(H.BEASTS[3]) and T:HuntReady(), "the Rogue keeps grounds 1 to 3 after the sale")
+  -- its leather follows the new run: one ground past the best it owns again
+  local function leatherOf(key)
+    local res = HUNT(key)
+    local name = res and res.leatherName
+    for _, op in ipairs(T.FAMILIES.skinning.ops) do if op[3] == name then return op[2], res end end
+    return nil, res
+  end
+  rs.hunt.leads = 3
+  local m1 = leatherOf("sindall")
+  ck(m1 == "lightleather", "after the sale: the first ground's leather: " .. tostring(m1))
+  rs.ops.skinning[1] = { n = 1, p = 0, run = false, mgr = false }
+  local m2 = leatherOf("sindall")
+  ck(m2 == "mediumleather", "owning ground 1 again: the second ground's: " .. tostring(m2))
+  rs.ops.skinning[3] = { n = 1, p = 0, run = false, mgr = false }
+  local m3 = leatherOf("sindall")
+  ck(m3 == "heavyleather", "owning ground 3: the beast's own: " .. tostring(m3))
+  for i = 1, 3 do rs.ops.skinning[i] = { n = 0, p = 0, run = false, mgr = false } end
   T:SetClass("HUNTER")
   local s = T:ProfState()
+  s.huntReach = nil
   s.ops = s.ops or {}; s.ops.skinning = s.ops.skinning or {}
   ck(not T:HuntBeastOpen(H.BEASTS[2]), "a fresh cat hunts the first ground only")
   for i = 1, 5 do s.ops.skinning[i] = { n = 2, p = 0, run = false, mgr = false } end
   ck(T:HuntReach() == 5, "grounds 1 to 5 reached")
   for i = 1, 5 do ck(T:HuntBeastOpen(H.BEASTS[i]), "beast " .. i .. " open while owned") end
   -- sell the business the way the Professions page does
-  local realGain = T.RenownOnReset
   T.RenownOnReset = function() return 10 end
   ck(T:PrestigeTrade() ~= false, "the business sold")
   T.RenownOnReset = realGain
@@ -1176,6 +1231,155 @@ def _gates(seed, load_addon):
   T.Print = realPrint
   ck(okA and said == 1 and not PG.inIdle, "the module's tick is guarded: " .. said)
 ''', "gates")
+
+
+# final review: the pack note on the first open of a session and after a cat switch, the help card
+# before the locked card, a numeric-string lead clock, the table-form light, a frame with no state
+# reads and no re-anchor, Hunt again or a Cold Trail, the knife's slip, the watched half and the one
+# to come, the sign, the Star counts, the compact view (its reach and the character view over it)
+def _final(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  local UI = T.UI.HUNT
+  T:CreateWindow()
+  local win = T.window
+  win:Show()
+  win:SelectTab(win.TAB_PROFESSIONS)
+  win:Refresh()
+  -- the pack's note on the first open of a session
+  local st = T:HuntState()
+  st.packNew = 2
+  UI.Open("hunt")
+  local S = UI.S
+  ck(S.side.info:GetText():find("pack hunted 2 leads") and st.packNew == nil, "the pack's note on the first open: " .. tostring(S.side.info:GetText()))
+  -- the help card first: no locked card under it (a warrior on a fresh account)
+  UI.view:Close()
+  T:SetClass("WARRIOR")
+  T:HuntAccount().helped = nil
+  UI.Open("hunt")
+  ck(UI.view.help:IsShown() and not S.locked:IsShown(), "the help card alone")
+  UI.view.help:Close(); UI.view.help.scripts.OnUpdate(UI.view.help, 1)
+  ck(not UI.view.help:IsShown() and S.locked:IsShown(), "the locked card once the help is closed")
+  UI.view:Close()
+  -- the note after a cat switch: the Rogue's own
+  T:SetClass("ROGUE")
+  T:ProfState().huntReach = 2
+  T:HuntState().packNew = 1
+  UI.Open("hunt")
+  ck(S.side.info:GetText():find("pack hunted 1 lead") and T:HuntState().packNew == nil, "the note after a switch: " .. tostring(S.side.info:GetText()))
+  UI.view:Close()
+  T:SetClass("HUNTER")
+  -- a numeric-string lead clock is cleaned, and leads still come
+  st = T:HuntState()
+  st.leadT = tostring(_now)
+  H.def.repair(st)
+  ck(st.leadT == nil or type(st.leadT) == "number", "the lead clock as a number")
+  local okL = pcall(T.HuntLeads, T)
+  ck(okL, "leads read with no error")
+  -- the light: the table form when the old one is refused, for a normal beast too
+  UI.Open("hunt")
+  if UI.view.help:IsShown() then UI.view.help:Hide() end
+  local lit
+  S.model.SetLight = function(m, on, a) if type(a) ~= "table" then error("old form") end; lit = a end
+  UI.ModelReload()
+  ck(lit and lit.ambientIntensity == 0.7 and lit.diffuseIntensity == 0.8, "a normal beast's own light in the table form")
+  -- a quiet frame on the field: no state read, no re-anchor
+  local reads, anchors = 0, 0
+  local realState = T.HuntState
+  T.HuntState = function(self, ...) reads = reads + 1; return realState(self, ...) end
+  local realPt = S.field.SetPoint
+  S.field.SetPoint = function(...) anchors = anchors + 1; return realPt(...) end
+  local ct = UI.StartTrail()
+  ct.trail.t = 0; ct.done = false
+  UI.Finish()
+  UI.Render(1 / 60)   -- (the first frame places the field)
+  reads, anchors = 0, 0
+  for _ = 1, 30 do UI.Render(1 / 60) end
+  ck(reads == 0, "no state read a frame after a Cold Trail: " .. reads)
+  ck(anchors == 0, "no re-anchor while nothing shakes: " .. anchors)
+  T.HuntState = realState
+  S.field.SetPoint = realPt
+  -- Hunt again, or a Cold Trail when no hunt can start
+  local fake = { beast = H.BEASTS[1], grade = H.GRADES[2], lines = { "x" } }
+  st.leads = 2
+  UI.ShowResult(fake)
+  ck(S.result.again:IsShown() and S.result.again:GetText() == "Hunt again", "Hunt again with a lead")
+  st.leads = 0
+  UI.ShowResult(fake)
+  ck(S.result.again:IsShown() and S.result.again:GetText() == "Cold Trail", "a Cold Trail with no lead")
+  S.result.again.scripts.OnClick(S.result.again)
+  ck(S.h and S.h.cold, "it follows a Cold Trail")
+  UI.view:Close()
+  -- the knife's slip is told
+  UI.Open("hunt")
+  if UI.view.help:IsShown() then UI.view.help:Hide() end
+  st.leads = 3
+  local cx, cy = 0, 0
+  UI.CursorOverride = function() return cx, cy end
+  local h = UI.Start()
+  TRACK(h); STALK(h)
+  UI.Render(1 / 60)
+  ck(h.phase == "skin", "to the cut")
+  local said = {}
+  local realAdd = S.floats.Add
+  S.floats.Add = function(self, text, ...) said[#said + 1] = text; return realAdd(self, text, ...) end
+  cx, cy = h.skin:PointAt(0)
+  UI.Press("LeftButton")
+  UI.Step(1 / 60)
+  cx, cy = cx + 2, cy + 200
+  UI.Step(1 / 60)
+  local slip = false
+  for _, t in ipairs(said) do if t:find("knife slipped") then slip = true end end
+  ck(slip and not h.skin.holding, "the slip is told: " .. table.concat(said, "|"))
+  ck(S.hint:GetText():find("knife slips"), "the hint tells it too")
+  S.floats.Add = realAdd
+  UI.view:Close()
+  -- Magmadar's watched half, and the half to come during the warning
+  st.reach, st.leads = 9, 3
+  st.sel = "magmadar"
+  UI.Open("hunt")
+  if UI.view.help:IsShown() then UI.view.help:Hide() end
+  local hm = UI.Start()
+  ck(hm and hm.beast.key == "magmadar", "a Magmadar hunt")
+  TRACK(hm)
+  UI.Render(1 / 60)
+  local sk = hm.stalk
+  sk.state, sk.watch, sk.timer = "warn", "top", 0.5
+  UI.Render(1 / 60)
+  ck(S.half:IsShown() and S.halfEdge:IsShown() and S.halfShown == "bottom", "the warning shows the half to come")
+  sk.state, sk.watch = "look", "bottom"
+  UI.Render(1 / 60)
+  ck(S.half:IsShown() and S.halfShown == "bottom", "the watched half")
+  -- the sign: the Spoor, short enough to read
+  st.spoor = 2e9
+  UI.Refresh()
+  local sub = UI.view.sign.sub:GetText()
+  ck(sub:find("2.00B Spoor") and not sub:find("Elder"), "the sign's Spoor: " .. sub)
+  UI.view:Close()
+  -- one Star, not 1 Stars
+  st.spoor, st.season = 0, 1e5
+  UI.Open("season")
+  ck(UI.T.season.gain:GetText():find("1 Star|r") and not UI.T.season.gain:GetText():find("1 Stars"), "one Star: " .. UI.T.season.gain:GetText())
+  UI.view:Close()
+  -- compact: the field's reach grows to match the smaller view, and the character view covers it
+  win:SetCompact(true)
+  st.sel, st.leads = "humar", 3
+  T:PGState("hunt").pg.d.hunts = 0
+  UI.Open("hunt")
+  if UI.view.help:IsShown() then UI.view.help:Hide() end
+  ck(UI.uiK and UI.uiK < 0.6, "compact scale noted: " .. tostring(UI.uiK))
+  local hc = UI.Start()
+  ck(hc and hc.reach > 1.9 and hc.skinOpts.tol > H.Tolerance(st) * 1.9, "the cut line keeps its size on the screen")
+  win:ShowCharacterView(true)
+  ck(not UI.view:IsShown() and UI.view:IsOpen(), "the character view over the hunt")
+  win:ShowCharacterView(false)
+  ck(UI.view:IsShown(), "and the hunt back")
+  UI.view:Close()
+  win:SetCompact(false)
+  ck(UI.uiK == 1 or UI.uiK == nil or not UI.view:IsShown(), "full size again")
+  UI.CursorOverride = nil
+''', "final")
 
 
 def _text():

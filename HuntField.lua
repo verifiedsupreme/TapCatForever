@@ -428,7 +428,8 @@ function HUNT.NewSkin(beast, opts)
   local cum = { 0 }
   for k = 2, #path do cum[k] = cum[k - 1] + dist(path[k].x, path[k].y, path[k - 1].x, path[k - 1].y) end
   local tol = HUNT.TOL * max(0.3, opts.tol or 1) * (opts.elder and 0.8 or 1)
-  return setmetatable({ beast = beast, path = path, cum = cum, len = cum[#cum], progress = 0, tol = tol,
+  local grab = HUNT.GRAB * max(1, min(2.2, tonumber(opts.grab) or 1))
+  return setmetatable({ beast = beast, path = path, cum = cum, len = cum[#cum], progress = 0, tol = tol, grab = grab,
     nicks = {}, holding = false, onLen = 0, offLen = 0, offRun = 0, presses = 0 }, Skin)
 end
 
@@ -467,7 +468,7 @@ end
 function Skin:Press(x, y)
   if self:Done() or not x then return false end
   local px, py = self:PointAt(self.progress)
-  if dist(x, y, px, py) > HUNT.GRAB then return false end
+  if dist(x, y, px, py) > (self.grab or HUNT.GRAB) then return false end
   self.holding, self.lx, self.ly = true, x, y
   self.presses = self.presses + 1
   return true
@@ -498,6 +499,7 @@ function Skin:Move(x, y)
       end
       if d > self.tol * HUNT.SLIP then
         self.holding = false   -- the knife slipped: press again where you stopped
+        self.slips = (self.slips or 0) + 1   -- (the screen tells the player)
         break
       end
     end

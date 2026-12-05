@@ -445,33 +445,56 @@ def hide():
     return o
 
 
-# ---------------------------------------------------------------- the Hunting Camp (512 x 256) and patronage pieces
+# ---------------------------------------------------------------- the Hunting Camp (1024 x 256) and patronage pieces
+# UI_HuntCamp.lua shows rows 40-216 at 0.85 (870 x 150, the aspect kept): image x = page x / 0.85,
+# image y = page y / 0.85 + 40. The page's left 250 (image 0-294) is under the tier text's shade and its
+# right 270 (image 699-1016) under the Camp Cache panel, so the plain tent and the kennel stand there and
+# the middle is the campfire's (page x 545) with open grass on its left for the Patronage pieces
+# (the banner, the striped tent or the pavilion and the trophy plinths, page x 254-500).
+CAMP_W = 1024
+
+
 def camp():
     rng = random.Random(9)
+    W = CAMP_W
     o = grad("ns", [("0", "#2a3d6a"), (".7", "#6a5a8a"), ("1", "#e09a6a")], x1="0", y1="0", x2="0", y2="1")
-    o += '<rect x="0" y="0" width="512" height="256" fill="url(#ns)"/>'
-    for _ in range(26):
-        o += C(rng.randint(0, 512), rng.randint(0, 90), rng.choice((1, 1.5, 2)), "#ffffff", 0, .8)
-    o += C(80, 40, 16, "#fff4d0", 0, .95)
-    o += hills(rng, 130, 24, 6, "#3e4a5e", 3)
-    for k in range(6):
-        o += pine(30 + k * 90 + rng.randint(-10, 10), 138, 0.9, "#2a4a3e")
-    o += P("M -10 140 Q 256 128 522 142 L 522 266 L -10 266 Z", "#5a6a3a", 4)
-    for _ in range(40):
-        x, y = rng.randint(0, 512), rng.randint(150, 250)
+    o += '<rect x="0" y="0" width="%d" height="256" fill="url(#ns)"/>' % W
+    for _ in range(52):
+        o += C(rng.randint(0, W), rng.randint(36, 120), rng.choice((1, 1.5, 2)), "#ffffff", 0, .8)
+    o += C(420, 76, 16, "#fff4d0", 0, .95)
+    pts = []
+    for k in range(13):
+        pts.append((k * W / 12, 150 - 24 * (0.4 + 0.6 * rng.random())))
+    d = "M -10 266 L -10 %.1f " % pts[0][1]
+    for k in range(1, len(pts)):
+        px, py = pts[k - 1]; x, y = pts[k]
+        d += "Q %.1f %.1f %.1f %.1f " % ((px + x) / 2, min(py, y) - 7, x, y)
+    o += P(d + "L %d 266 Z" % (W + 10), "#3e4a5e", 3)
+    for k in range(12):
+        o += pine(30 + k * 88 + rng.randint(-10, 10), 156, 0.9, "#2a4a3e")
+    o += P("M -10 158 Q %d 146 %d 160 L %d 266 L -10 266 Z" % (W / 2, W + 10, W + 10), "#5a6a3a", 4)
+    for _ in range(80):
+        x, y = rng.randint(0, W), rng.randint(168, 250)
         o += L("M %d %d L %d %d M %d %d L %d %d" % (x - 3, y, x - 5, y - 6, x + 3, y, x + 5, y - 6), "#46542e", 2, .9)
-    # the tent (left), the campfire (middle), the kennel and a drying rack (right)
-    o += P("M 40 200 L 110 96 L 180 200 Z", "#c8a46a", 5) + P("M 96 200 L 110 128 L 124 200 Z", "#5a3c26", 3)
-    o += L("M 110 96 L 110 84", "#6a4428", 4)
-    o += E(256, 212, 34, 8, "#3a2a1e", 0, .6)
+    # the plain tent (left, under the tier text), the campfire (middle), the kennel and a drying rack (right)
+    o += P("M 90 208 L 170 98 L 250 208 Z", "#c8a46a", 5) + P("M 154 208 L 170 132 L 186 208 Z", "#5a3c26", 3)
+    o += L("M 170 98 L 170 86", "#6a4428", 4)
+    fx, fy = 641, 192
+    o += C(fx, fy - 18, 74, "#ffb04a", 0, .12) + C(fx, fy - 18, 44, "#ffc46a", 0, .12)
+    o += E(fx, fy + 4, 36, 8, "#3a2a1e", 0, .6)
     for a in (-30, 30, 90, 150, 210):
         r = math.radians(a)
-        o += R(256 + math.cos(r) * 20 - 14, 206 + math.sin(r) * 4 - 3, 28, 7, 3, "#7a4a26", 2.5)
-    o += P("M 238 206 Q 236 176 256 156 Q 276 176 274 206 Z", "#ff9a2a", 3) + P("M 246 206 Q 246 184 256 172 Q 266 184 266 206 Z", "#ffd24a", 0)
-    o += C(256, 190, 60, "#ffb04a", 0, .12)
-    o += R(360, 150, 96, 56, 4, "#8a5a34", 5) + P("M 352 152 L 408 120 L 464 152 Z", "#6a4428", 5) + P("M 392 206 L 392 176 Q 408 160 424 176 L 424 206 Z", "#2a1c14", 3)
-    o += R(470, 120, 8, 86, 2, "#6a4428", 3) + R(500, 120, 8, 86, 2, "#6a4428", 3) + R(466, 124, 46, 6, 2, "#6a4428", 3)
-    o += P("M 474 130 L 506 130 L 502 176 L 478 176 Z", "#c89a5c", 3)
+        o += R(fx + math.cos(r) * 20 - 14, fy - 2 + math.sin(r) * 4 - 3, 28, 7, 3, "#7a4a26", 2.5)
+    o += P("M %d %d Q %d %d %d %d Q %d %d %d %d Z" % (fx - 18, fy - 2, fx - 20, fy - 34, fx, fy - 56, fx + 20, fy - 34, fx + 18, fy - 2), "#ff9a2a", 3)
+    o += P("M %d %d Q %d %d %d %d Q %d %d %d %d Z" % (fx - 10, fy - 2, fx - 10, fy - 24, fx, fy - 38, fx + 10, fy - 24, fx + 10, fy - 2), "#ffd24a", 0)
+    for k in range(5):
+        o += C(fx - 14 + k * 7 + rng.randint(-3, 3), fy - 66 - rng.randint(0, 24), 1.6, "#ffd24a", 0, .85)
+    kx = 770
+    o += R(kx, 150, 96, 56, 4, "#8a5a34", 5) + P("M %d 152 L %d 120 L %d 152 Z" % (kx - 8, kx + 48, kx + 104), "#6a4428", 5)
+    o += P("M %d 206 L %d 176 Q %d 160 %d 176 L %d 206 Z" % (kx + 32, kx + 32, kx + 48, kx + 64, kx + 64), "#2a1c14", 3)
+    rx = 900
+    o += R(rx, 120, 8, 86, 2, "#6a4428", 3) + R(rx + 30, 120, 8, 86, 2, "#6a4428", 3) + R(rx - 4, 124, 46, 6, 2, "#6a4428", 3)
+    o += P("M %d 130 L %d 130 L %d 176 L %d 176 Z" % (rx + 4, rx + 36, rx + 32, rx + 8), "#c89a5c", 3)
     return o
 
 
@@ -673,8 +696,8 @@ def main():
     os.makedirs(out, exist_ok=True)
     n = 0
     bgs = {k: (lambda k=k, z=z: background(k, z)) for k, z in ZONES.items()}
-    bgs["camp"] = camp
     groups = [("bg", bgs, 512, 256),
+              ("camp", {"camp": camp}, CAMP_W, 256),
               ("atlas", {"prints": prints, "stalkcat": lambda: stalk_cat(0) + stalk_cat(1), "bubbles": bubbles}, 256, 128),
               ("cover", {"bush_leaf": bush_leaf, "bush_snow": bush_snow, "bush_rock": bush_rock, "bush_sand": bush_sand, "banner": banner}, 128, 128),
               ("big", {"frame": drying_frame, "hide": hide, "tent": tent_striped, "pavilion": pavilion}, 256, 256),
@@ -721,6 +744,14 @@ def cross_art(work):
     d = os.path.join(work, "cross")
     render(d, {"cross": cross}, 64, 64)
     write_tga(Image.open(os.path.join(d, "cross.png")).convert("RGBA"), os.path.join(ROOT, "Art", "hunt", "cross.tga"))
+    return 1
+
+
+def camp_art(work):
+    """the Hunting Camp alone: python3 -c 'import make_hunt_art as m; m.camp_art("/tmp/x")'"""
+    d = os.path.join(work, "camp")
+    render(d, {"camp": camp}, CAMP_W, 256)
+    write_tga(Image.open(os.path.join(d, "camp.png")).convert("RGBA"), os.path.join(ROOT, "Art", "hunt", "camp.tga"))
     return 1
 
 

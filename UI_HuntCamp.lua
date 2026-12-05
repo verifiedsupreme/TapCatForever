@@ -24,6 +24,7 @@ local function tex(parent, layer, path, w, h)
   return t
 end
 local function setShown(f, on) if on then f:Show() else f:Hide() end end
+local function stars(n) return n == 1 and "1 Star" or (big(n) .. " Stars") end
 local T = {}   -- the tabs' widgets
 UIH.T = T
 
@@ -32,15 +33,17 @@ local function buildCamp(page)
   local Ui = U()
   local C = {}
   T.camp = C
+  -- (1024 x 256, rows 40-216 at 0.85: the aspect kept. The plain tent stands under the tier text's
+  -- shade, the kennel under the Camp Cache, the campfire at x 545 with open grass on its left)
   local back = tex(page, "BACKGROUND", ART .. "camp"); back:SetPoint("TOPLEFT", 0, 0); back:SetSize(870, 150)
-  back:SetTexCoord(0, 1, 0.3, 0.88)
-  -- Lodge Patronage pieces in the camp (looks only)
-  C.tent = tex(page, "BORDER", ART .. "tent", 120, 120); C.tent:SetPoint("BOTTOMLEFT", page, "TOPLEFT", 300, -150)
-  C.pav = tex(page, "BORDER", ART .. "pavilion", 150, 150); C.pav:SetPoint("BOTTOMLEFT", page, "TOPLEFT", 400, -150)
-  C.banner = tex(page, "BORDER", ART .. "banner", 64, 90); C.banner:SetPoint("BOTTOMLEFT", page, "TOPLEFT", 252, -146)
+  back:SetTexCoord(0, 1, 40 / 256, 216 / 256)
+  -- Lodge Patronage pieces in the camp (looks only), on the grass left of the fire
+  C.tent = tex(page, "BORDER", ART .. "tent", 120, 120); C.tent:SetPoint("BOTTOMLEFT", page, "TOPLEFT", 324, -142)
+  C.pav = tex(page, "BORDER", ART .. "pavilion", 140, 140); C.pav:SetPoint("BOTTOMLEFT", page, "TOPLEFT", 314, -144)
+  C.banner = tex(page, "BORDER", ART .. "banner", 64, 90); C.banner:SetPoint("BOTTOMLEFT", page, "TOPLEFT", 254, -146)
   C.plinths = {}
   for i = 1, 9 do
-    local p = tex(page, "BORDER", ART .. "plinth", 26, 26); p:SetPoint("BOTTOMLEFT", page, "TOPLEFT", 312 + (i - 1) * 27, -152)
+    local p = tex(page, "BORDER", ART .. "plinth", 26, 26); p:SetPoint("BOTTOMLEFT", page, "TOPLEFT", 296 + (i - 1) * 22, -152)
     local ic = tex(page, "ARTWORK", nil, 16, 16); ic:SetPoint("BOTTOM", p, "TOP", 0, -6); ic:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     C.plinths[i] = { p = p, ic = ic }
   end
@@ -284,7 +287,7 @@ local function buildSeason(page)
     if gain then
       TCF:PGSound("level", 1)
       local st = TCF:HuntState()
-      TCF:Print(string.format("Season closed: +%d Stars (%d in all). Lodge Mastery %d.", gain, st.stars, st.mastery))
+      TCF:Print(string.format("Season closed: +%s (%d in all). Lodge Mastery %d.", stars(gain), st.stars, st.mastery))
     elseif why == "gain" then TCF:Print("You need at least 1 new Star to close a Season.")
     elseif why then TCF:Print(why) end
     UIH.Refresh()
@@ -294,7 +297,7 @@ local function buildSeason(page)
   no:SetPoint("BOTTOMLEFT", C.content, "BOTTOM", 6, 6)
   C:SetScript("OnShow", function()
     local gain = H().SeasonGain(TCF)
-    C.text:SetText(string.format("Close this Season for %d Stars? Your Spoor and upgrades start over. Every Star is +5%% Spoor for good, and Stars raise your Lodge Mastery.", gain))
+    C.text:SetText(string.format("Close this Season for %s? Your Spoor and upgrades start over. Every Star is +5%% Spoor for good, and Stars raise your Lodge Mastery.", stars(gain)))
   end)
   -- the lists
   local function list(x, y, w, title, n)
@@ -355,7 +358,7 @@ local function refreshSeason()
   local Z = T.season
   local st = TCF:HuntState()
   local open = TCF:HuntOpen()
-  Z.held:SetText(string.format("%s Stars", big(st.stars)))
+  Z.held:SetText(stars(st.stars))
   Z.bonus:SetText(string.format("+%d%% Spoor for good. Season %d.%s", floor(H().STAR_BONUS * 100 * st.stars + 0.5), st.seasons + 1,
     st.elderStars > 0 and string.format(" Elder Stars: %s.", big(st.elderStars)) or ""))
   Z.mastery:SetText(string.format("Lodge Mastery %d of %d", st.mastery, H().MASTERY_MAX))
@@ -366,7 +369,7 @@ local function refreshSeason()
     local need = 3 * L * L
     local rankNeed
     for _, g in ipairs(H().MASTERY_RANK) do if L >= g[1] then rankNeed = g[2] end end
-    local txt = string.format("Next: %s Stars", big(need))
+    local txt = "Next: " .. stars(need)
     if rankNeed then
       local r = TCF.GUILD_RANKS and TCF.GUILD_RANKS[rankNeed]
       local have = TCF.GuildRank and TCF:GuildRank("leatherworking") or 1
@@ -375,7 +378,7 @@ local function refreshSeason()
     Z.next:SetText(txt .. ".")
   end
   local gain = H().SeasonGain(TCF)
-  Z.gain:SetText(gain >= 1 and string.format("Closing now gives |cffffd100%d Stars|r (from %s Spoor this Season).", gain, big(st.season))
+  Z.gain:SetText(gain >= 1 and string.format("Closing now gives |cffffd100%s|r (from %s Spoor this Season).", stars(gain), big(st.season))
     or string.format("The first Star comes at %s Spoor this Season (you have %s).", big(H().SEASON_DIV), big(st.season)))
   local busy = H().active and not H().active.done
   Z.close:SetEnabled(open and gain >= 1 and not busy)

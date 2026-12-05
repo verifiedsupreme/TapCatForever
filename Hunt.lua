@@ -5,8 +5,9 @@
 -- Play: follow a rare beast's trail (click the freshest print), creep up on it while it grazes (the
 -- cursor leads the cat; hold still when it looks up, hide in bushes) and pounce, then hold the mouse
 -- and trace the cut line on its pelt. Grades Ragged, Rough, Clean, Pristine and Perfect.
--- Who hunts: Rogue, Druid, Hunter and Shaman cats (the skinning family), from minute one. Every other
--- cat gets one free practice hunt from the game's screen.
+-- Who hunts: Rogue, Druid, Hunter and Shaman cats (the skinning family), once the cat owns its second
+-- hunting ground (Fresh Tracks, the first camp tier). Every other cat gets one free practice hunt from
+-- the game's screen.
 --
 -- Rewards (balance rules of the 1.8.0 plan):
 --   * A hunt uses a lead (1 every 3 hours, 3 stored, 4 with Lead Sense, 5 at Lodge Mastery 10, plus one
@@ -14,13 +15,13 @@
 --   * Trade Gold: 40 / 80 / 120 / 180 / 240 seconds (Ragged to Perfect, x2 Albino, 480 at most) of the
 --     cat's own pre-Renown skinning income through ONE EarnGold, 1,200 seconds a day per cat.
 --   * Leather of the beast's ground: ceil(7.5 x ToolRolls x grade share x (1 + 10% Field Dressing) x
---     (2 Albino)). Rare finds: 15% on Pristine, 40% on Perfect, 2 a day per cat and 3 per account.
+--     (2 Albino)), its tier no better than one ground past the best the cat owns now (a beast reached
+--     before a sale still opens, but its leather follows the new run). Rare finds: 15% on Pristine, 40% on Perfect, 2 a day per cat and 3 per account.
 --   * Hide and Hunt Lodge reputation: 60 a hunt (120 Perfect), 600 a day per cat.
 --   * A Perfect banks a Perfect Pelt (3 at most): +10% Masterwork on the next Leatherworking gear craft.
 --   * Trophies: each beast's first Perfect on the account gives its wearable trophy and 50 TapCoins, its
 --     first Perfect Albino the pale one and 100. All 9: the title the Huntmaster and 500 TapCoins; all
---     9 pale ones: the Pale Stalker. An Albino hunt at Clean or better gives a Darkmoon pouch (2 a week
---     per account).
+--     9 pale ones: the Pale Stalker.
 --   * Spoor (the camp's own currency, a closed loop: nothing turns it into anything outside the Hunt):
 --     Cold Trails (the Track phase alone, no limit) pay 10 x trail grade x Keen Nose x Streak x M, hunts
 --     60 x grade x 1.3^(ground - 1) x Keen Nose x M (x2 Albino, x3 Elder). M = 1.5^Trail Lore x
@@ -37,12 +38,13 @@
 --
 -- API (TCF.HUNT namespace, TCF:Hunt* methods on the cat you play)
 --   TCF:HuntState() -> st                 TCF:HuntOpen() -> bool (a skinning cat)
+--   TCF:HuntReady() -> ok, why             a skinning cat that has owned two hunting grounds
 --   TCF:HuntTier() -> n, row               the camp tier now (1-6)
 --   TCF:HuntMult() -> M                    TCF:HuntKeenNose() -> KN
 --   TCF:HuntUpgradeCost(key) -> cost|nil   TCF:HuntBuy(key) -> ok, why
 --   TCF:HuntLeads() -> n, max, nextIn      TCF:HuntsLeft() -> hunts left today
 --   TCF:HuntBeastOpen(b) -> ok, why        TCF:HuntReach() -> highest hunting ground reached
---   TCF:HuntStart(beastKey, opts) -> hunt or nil, why   opts: elder, practice
+--   TCF:HuntStart(beastKey, opts) -> hunt or nil, why   opts: elder, practice, reach (the screen's scale-up, 1-2.2)
 --   HUNT.Step(hunt, dt)  HUNT.Left(hunt)   (the clock; phases move on by themselves)
 --   TCF:HuntFinish(hunt) -> res            res.lines: the rewards in plain words
 --   TCF:HuntAbandon(hunt)                  (the screen closed: an unfinished hunt is lost)
@@ -94,7 +96,7 @@ local function repair(st)
     local n = floor(num(st.packNew, 0))
     st.packNew = n > 0 and min(n, 999) or nil
   end
-  if st.leadT ~= nil and not num(st.leadT) then st.leadT = nil end
+  st.leadT = num(st.leadT)   -- (a number, or nil: a numeric string would fail every compare)
   st.firstHunt = st.firstHunt and true or nil
   st.freeTry = st.freeTry and true or nil
 end
@@ -116,6 +118,16 @@ function TCF:HuntState() return self:PGState(KEY) end
 function TCF:HuntAccount() return self:PGAccount(KEY) end
 function TCF:HuntOpen()
   return self.db and self.MainProf and self:MainProf() == "skinning" or false
+end
+-- Fresh Tracks: real hunts and Cold Trails start once a skinning cat owns its second hunting ground
+-- (reached once, it stays reached after a sale). Until then the screen shows the way there.
+HUNT.READY_GROUND = 2
+function TCF:HuntReady()
+  if not self:HuntOpen() then return false, "Only Rogue, Druid, Hunter and Shaman cats hunt." end
+  if self:HuntReach() >= HUNT.READY_GROUND then return true end
+  local f = TCF.FAMILIES.skinning.ops[HUNT.READY_GROUND]
+  local name = f and (f[1]:gsub(" %b()", "")) or "a second hunting ground"
+  return false, string.format("Your cat finds its first leads once it owns two hunting grounds. Buy the %s on the Professions page.", name)
 end
 
 ---------------------------------------------------------------- multipliers
@@ -148,7 +160,7 @@ end
 
 ---------------------------------------------------------------- the camp's tiers
 HUNT.TIER_TEST = {
-  function(self, st) return true end,
+  function(self, st) return (self:HuntReady()) and true or false end,
   function(self, st) return st.firstHunt and true or false end,
   function(self, st) return st.season >= 1e4 or st.stars >= 1 end,
   function(self, st) return st.perfects >= 1 and st.season >= 2.5e5 end,
@@ -168,7 +180,7 @@ function TCF:HuntTier()
   return t, HUNT.TIERS[t]
 end
 function HUNT.TierOpen(self, st, n)
-  if n <= 1 then return true end
+  if n <= 1 then return HUNT.TIER_TEST[1](self, st) end
   if n == 6 then return st.mastery >= 10 end
   if n == 5 then return HUNT.TIER_TEST[5](self, st) and HUNT.Tier(self, st) >= 4 end
   return HUNT.Tier(self, st) >= n
@@ -245,17 +257,30 @@ function TCF:HuntAddLead(n)
 end
 function TCF:HuntsLeft() return max(0, HUNT.HUNTS_DAY - self:PGUsed(KEY, "hunts", "day")) end
 
+-- the best hunting ground the cat owns right now (0 for none)
+local function ownedTop(s)
+  local ops = type(s.ops) == "table" and type(s.ops.skinning) == "table" and s.ops.skinning
+  if not ops then return 0 end
+  for i = #HUNT.BEASTS, 1, -1 do
+    if type(ops[i]) == "table" and (tonumber(ops[i].n) or 0) > 0 then return i end
+  end
+  return 0
+end
+HUNT.OwnedTop = ownedTop
+-- the highest ground a skinning cat has owned, kept in the trade table itself (s.huntReach), so a cat
+-- that never opened the game still remembers it after a sale (the professions tick writes it)
+local function noteReach(s)
+  local r = min(#HUNT.BEASTS, max(0, floor(num(s.huntReach, 0))))
+  r = max(r, ownedTop(s))
+  if r > 0 then s.huntReach = r else s.huntReach = nil end
+  return r
+end
+HUNT.NoteReach = noteReach
 -- the highest hunting ground this cat has owned (it stays reached after selling the business)
 function TCF:HuntReach()
   local st = self:HuntState()
-  local s = self:ProfState()
-  local ops = s.ops and s.ops.skinning
-  for i = #HUNT.BEASTS, 1, -1 do
-    if ops and ops[i] and (ops[i].n or 0) > 0 then
-      if i > st.reach then st.reach = i end
-      break
-    end
-  end
+  local r = noteReach(self:ProfState())
+  if r > st.reach then st.reach = r end
   return st.reach
 end
 function TCF:HuntBeastOpen(b)
@@ -293,8 +318,14 @@ local function leatherFor(self, b, gradeShare, st, albino)
   local rolls = self.ToolRolls and self:ToolRolls("skinning") or 1
   return ceil(HUNT.LEATHER_BASE * rolls * gradeShare * (1 + 0.1 * (st.up.dressing or 0)) * (albino and 2 or 1))
 end
+-- the leather is the beast's ground's, but never more than one ground past the best the cat owns now:
+-- right after a sale a hunt of a beast reached before pays the new run's leather, not the old run's
+local function leatherGround(self, b)
+  return max(1, min(b.ground, ownedTop(self:ProfState()) + 1))
+end
+HUNT.LeatherGround = leatherGround
 local function giveLeather(self, b, n)
-  local op = TCF.FAMILIES.skinning.ops[b.ground]
+  local op = TCF.FAMILIES.skinning.ops[leatherGround(self, b)]
   if not op or n <= 0 then return nil end
   local s = self:ProfState()
   s.mats[op[2]] = (s.mats[op[2]] or 0) + n
@@ -344,7 +375,8 @@ function TCF:HuntCanStart(beastKey, opts)
     if st.freeTry then return false, "Your free practice hunt is used. The Rare Hunt is the Skinning game of Rogue, Druid, Hunter and Shaman cats." end
     return true
   end
-  if not self:HuntOpen() then return false, "Only Rogue, Druid, Hunter and Shaman cats hunt." end
+  local ready, rwhy = self:HuntReady()
+  if not ready then return false, rwhy end
   local ok, why = self:HuntBeastOpen(b)
   if not ok then return false, why end
   if opts.elder and st.mastery < 10 then return false, "Elder Trails open at Lodge Mastery 10." end
@@ -375,7 +407,11 @@ function TCF:HuntStart(beastKey, opts)
   end
   h.trail = HUNT.NewTrail(b, { seed = seed + 1, elder = h.elder, instinct = st.mastery >= 5 })
   h.stalkOpts = { seed = seed + 2, elder = h.elder, paws = st.up.paws or 0, wind = (st.up.wind or 0) > 0, snare = (st.up.snare or 0) > 0 }
-  h.skinOpts = { seed = seed + 3, elder = h.elder, tol = HUNT.Tolerance(st) }
+  -- (opts.reach: the screen's own scale, so a smaller screen asks for the same hand on the screen,
+  -- not twice the precision in field units; 1 to 2.2)
+  local reach = max(1, min(2.2, num(opts.reach, 1)))
+  h.reach = reach
+  h.skinOpts = { seed = seed + 3, elder = h.elder, tol = HUNT.Tolerance(st) * reach, grab = reach }
   HUNT.active = h
   return h
 end
@@ -520,11 +556,6 @@ huntFinish = function(self, h)
     res.trophies = HUNT.GiveTrophy(self, b, h.albino)
     for _, t in ipairs(res.trophies or {}) do L[#L + 1] = string.format("Trophy: |cffa335ee%s|r.", t.name) end
   end
-  -- an Albino at Clean or better: a Darkmoon pouch (2 a week per account)
-  if h.albino and gi <= HUNT.GRADE_INDEX.clean then
-    res.pouch = self:PGChestDrop(KEY, "pouch", "The Rare Hunt")
-    if res.pouch then L[#L + 1] = "A Darkmoon Faire pouch for the Albino." end
-  end
   -- the Hunter's Journal
   if h.elder then j.elder = (j.elder and j.elder > 0) and min(j.elder, gi) or gi
   else j.best = (j.best and j.best > 0) and min(j.best, gi) or gi end
@@ -545,7 +576,8 @@ end
 ---------------------------------------------------------------- Cold Trails
 HUNT.STREAK_GAP = 60
 function TCF:HuntTrailStart()
-  if not self:HuntOpen() then return nil, "Only Rogue, Druid, Hunter and Shaman cats hunt." end
+  local ready, rwhy = self:HuntReady()
+  if not ready then return nil, rwhy end
   if HUNT.active and not HUNT.active.done then return nil, "Finish this hunt first." end
   local st = self:HuntState()
   local now = PG.Now()
@@ -827,7 +859,6 @@ HUNT.def = PG.Register({
   pay = { full = HUNT.GOLD_DAY, hard = HUNT.GOLD_DAY, taper = 0,
           pools = { pack = { full = HUNT.PACK_GOLD_DAY, hard = HUNT.PACK_GOLD_DAY, taper = 0, idle = true } } },
   rare = { day = HUNT.RARE_DAY, account = HUNT.RARE_ACCOUNT, pity = 0 },
-  chests = { big = 0, pouches = 2 },
   idle = {
     best = 3, minSecs = 8, unit = "Spoor",
     rate = function(self, st, ref) return HUNT.ScoutRate(self, st) end,
@@ -890,6 +921,9 @@ HUNT.MODULE = HUNT.MODULE or { key = "skinning" }
 local function moduleAdvance(self, dt, offline)
   if not self:HuntOpen() then return end
   local s = self:ProfState()
+  -- the grounds owned are remembered in the trade table even before the game was ever opened, so a
+  -- sale never forgets them
+  noteReach(s)
   if type(s.hunt) ~= "table" then return end   -- never played: nothing to keep (and no save bloat)
   self:HuntReach()
   self:HuntLeads()

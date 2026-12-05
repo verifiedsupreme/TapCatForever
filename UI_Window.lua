@@ -503,7 +503,8 @@ local function SetupLayout(win)
   end
   function win:SyncTakeovers()
     for _, v in ipairs(TCF.TAKEOVERS or {}) do
-      local on = v.open and (v.homeTab == nil or v.homeTab == self.tab) and true or false
+      -- (compact: the character view takes the page's place, so an open takeover waits under it)
+      local on = v.open and (v.homeTab == nil or v.homeTab == self.tab) and not self.compactChar and true or false
       if (v:IsShown() and true or false) ~= on then v:SetShown(on) end
     end
     -- the page under a takeover is hidden, so its OnUpdate (the Professions page's glints, stash
@@ -535,6 +536,7 @@ local function SetupLayout(win)
   -- compact only: the character pane in place of the page
   function win:ShowCharacterView(on)
     self.compactChar = (on and self:IsCompact()) and true or nil
+    self:SyncTakeovers()
     self:ApplyLayout()
   end
   function win:LayoutMode()
@@ -604,7 +606,7 @@ local function SetupLayout(win)
     end
     if x and self.layoutPlaced then self:PlaceTopLeft(x, y) end
     self.layoutPlaced = true
-    if not compact then self.compactChar = nil end
+    if not compact and self.compactChar then self.compactChar = nil; self:SyncTakeovers() end
     local charView = compact and self.compactChar
 
     -- the character pane: on the left (full), folded away (narrow), or its own view (compact)

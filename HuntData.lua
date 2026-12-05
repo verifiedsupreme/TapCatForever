@@ -98,7 +98,7 @@ HUNT.TABARD = { id = "chest_hunt_tabard", art = "hunt_tabard", name = "Lodge Hun
 -- reached by Spoor this Season (Stars and Lodge Mastery stay); `test` is in Hunt.lua. short: the
 -- one-line row on the Season tab (the whole text is in its tooltip)
 HUNT.TIERS = {
-  { key = "tracks", name = "Fresh Tracks",    short = "Leads, hunts, Cold Trails, the first upgrades.", text = "Leads, hunts, Cold Trails and the first upgrades." },
+  { key = "tracks", name = "Fresh Tracks",    short = "Own two hunting grounds. Hunts and Cold Trails.", text = "Own two hunting grounds (buy the Wetlands Raptors on the Professions page). Opens hunts, Cold Trails and the first upgrades." },
   { key = "camp",   name = "The Camp",        short = "Your first hunt. Camp Scouts and the Larder.", text = "Finish your first hunt. Opens Camp Scouts and the Camp Larder." },
   { key = "kennel", name = "The Kennel",      short = "10,000 Spoor or any Star. Four new upgrades.", text = "10,000 Spoor this Season, or any Star. Opens Bloodhounds, Lead Sense, the Snare Line and Field Dressing." },
   { key = "lodge",  name = "The Trophy Lodge", short = "A Perfect and 250,000 Spoor. Three upgrades.", text = "A Perfect hunt and 250,000 Spoor this Season. Opens the Taxidermist, Albino Lure and Second Wind." },

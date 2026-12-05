@@ -100,6 +100,13 @@ local function cursor()
 end
 
 ---------------------------------------------------------------- the beast's 3D model
+-- a light on the model: the old long form first, then the table form newer clients take (each beast
+-- sets its own light, so an Albino's white light never stays on the next beast)
+local function setLight(m, x, y, z, amb, ar, ag, ab, dif, dr, dg, db)
+  if pcall(m.SetLight, m, true, false, x, y, z, amb, ar, ag, ab, dif, dr, dg, db) then return end
+  pcall(m.SetLight, m, true, { omnidirectional = false, point = { x = x, y = y, z = z }, ambientIntensity = amb,
+    ambientColor = { r = ar, g = ag, b = ab }, diffuseIntensity = dif, diffuseColor = { r = dr, g = dg, b = db } })
+end
 local function modelLoad(b, albino)
   local m = S.model
   S.modelBeast, S.modelAlbino = b and b.key, albino
@@ -113,13 +120,8 @@ local function modelLoad(b, albino)
   pcall(m.SetAnimation, m, 0)
   S.anim = 0
   -- an Albino is pale: a white light on the model (and a glow behind it)
-  if albino then
-    local done = pcall(m.SetLight, m, true, false, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1)
-    if not done then pcall(m.SetLight, m, true, { omnidirectional = false, point = { x = 0, y = 1, z = 0 }, ambientIntensity = 1,
-      ambientColor = { r = 1, g = 1, b = 1 }, diffuseIntensity = 1, diffuseColor = { r = 1, g = 1, b = 1 } }) end
-  else
-    pcall(m.SetLight, m, true, false, 0, 1, -1, 0.7, 1, 1, 1, 0.8, 1, 1, 1)
-  end
+  if albino then setLight(m, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1)
+  else setLight(m, 0, 1, -1, 0.7, 1, 1, 1, 0.8, 1, 1, 1) end
   S.beastIcon:SetTexture(TCF.Icon(b.icon))
   S.beastIcon:SetDesaturated(albino and true or false)
   S.modelCheck = ok and 0.6 or 0
@@ -135,6 +137,10 @@ local function modelVerify(e)
   if not okFile or not file then S.model:Hide(); S.beastIcon:Show() end
 end
 local function placeBeast(x, y, w, h)
+  w, h = w or 170, h or 140
+  -- (only when it moved: a re-anchor makes the client lay the frames out again)
+  if S.bx == x and S.by == y and S.bw == w and S.bh == h then return end
+  S.bx, S.by, S.bw, S.bh = x, y, w, h
   S.model:ClearAllPoints(); S.model:SetPoint("BOTTOM", S.field, "TOPLEFT", x, -(y + 10)); S.model:SetSize(w or 170, h or 140)
   S.beastIcon:ClearAllPoints(); S.beastIcon:SetPoint("BOTTOM", S.field, "TOPLEFT", x, -(y + 4)); S.beastIcon:SetSize(64, 64)
   S.glow:ClearAllPoints(); S.glow:SetPoint("CENTER", S.field, "TOPLEFT", x, -(y - 40))
@@ -159,7 +165,7 @@ local function hideAll()
   for _, d in ipairs(S.dots) do d:Hide() end
   for _, n in ipairs(S.nicks) do n:Hide() end
   S.cat:Hide(); S.mark:Hide(); S.bubble:Hide(); S.ring:Hide(); S.wind:Hide(); S.windText:Hide(); S.snare:Hide()
-  S.half:Hide(); S.frame:Hide(); S.hide:Hide(); S.knife:Hide(); S.start:Hide(); S.glow:Hide()
+  S.half:Hide(); S.halfEdge:Hide(); S.halfShown = nil; S.frame:Hide(); S.hide:Hide(); S.knife:Hide(); S.start:Hide(); S.glow:Hide()
   S.scent:Hide(); S.idle:Hide()
   S.model:Hide(); S.beastIcon:Hide()
 end
@@ -199,6 +205,7 @@ function UIH.RefreshIdleButtons()
   S.idle.go:SetText(open and (S.elder and "Elder hunt" or "Start the hunt") or "Free practice hunt")
   S.idle.why:SetText(ok and "" or (why or ""))
   setShown(S.idle.trail, open)
+  S.idle.trail:SetEnabled((TCF:HuntReady()) and true or false)
 end
 
 local function drawPathPrints(h, cell, tint)
@@ -290,6 +297,7 @@ local function showSkin(h)
   end
   S.ndots = n
   S.cutShown = -1
+  S.slipSeen = sk.slips or 0
   S.knife:Show(); S.start:Show()
 end
 
@@ -303,7 +311,7 @@ end
 
 ---------------------------------------------------------------- starting and finishing
 local function clearResult()
-  S.result:Hide(); S.stamp:Hide(); S.res = nil
+  S.result:Hide(); S.stamp:Hide(); S.res = nil; S.resultAt = nil
 end
 
 function UIH.Start(opts)
@@ -312,7 +320,8 @@ function UIH.Start(opts)
   if S.h and not S.h.done then return nil, "Finish this hunt first." end
   local practice = not TCF:HuntOpen()
   local b = curBeast()
-  local h, why = TCF:HuntStart(b.key, { elder = (not practice) and (opts.elder or S.elder) or nil, practice = practice or nil })
+  local h, why = TCF:HuntStart(b.key, { elder = (not practice) and (opts.elder or S.elder) or nil, practice = practice or nil,
+    reach = 1 / (UIH.uiK or 1) })
   if not h then
     if why then S.floats:Add(why, FW / 2, FH / 2, GREY) end
     return nil, why
@@ -379,13 +388,14 @@ local function finish()
     S.shake:Kick(5, 0.3)
     TCF:PGSound("click", 2)
   end
-  UIH.ShowResult(res)
+  -- (the card waits for the grade stamp and its burst, which play on the field under it)
+  UIH.ShowResult(res, res.grade and 0.9 or 0.3)
   UIH.RefreshSide()
 end
 UIH.Finish = function() if S and S.h and not S.h.done then finish() end end
 
 -- the result card after a hunt
-function UIH.ShowResult(res)
+function UIH.ShowResult(res, delay)
   local O = S.result
   local b = res.beast
   local name = (res.albino and "Albino " or "") .. b.name .. (res.elder and " (Elder)" or "")
@@ -410,15 +420,19 @@ function UIH.ShowResult(res)
     else fs:SetText(""); fs:Hide() end
   end
   if nl == 0 then O.lines[1]:SetText(res.practice and "A practice hunt: nothing is paid for it." or "Nothing this time."); O.lines[1]:Show() end
-  setShown(O.again, TCF:HuntOpen())
-  O:Open()
+  -- the second button: another hunt when one can start, else a Cold Trail (no lead or hunt needed)
+  local can = TCF:HuntCanStart(curBeast().key, { elder = S.elder })
+  if can then O.again.trail = nil; O.again:SetText("Hunt again"); O.again:Show()
+  elseif TCF:HuntReady() then O.again.trail = true; O.again:SetText("Cold Trail"); O.again:Show()
+  else O.again.trail = nil; O.again:Hide() end
+  if delay and delay > 0 then S.resultAt = delay; O:Hide() else S.resultAt = nil; O:Open() end
 end
 
 ---------------------------------------------------------------- the mouse
 local function printAt(x, y)
   local tr = S.h and S.h.trail
   if not (tr and x) then return nil end
-  local best, bd = nil, 26
+  local best, bd = nil, 26 / (UIH.uiK or 1)   -- (26 on the screen, also when the view is scaled down)
   for i, p in ipairs(tr.prints) do
     if p.seen and not p.wrong then
       local d = sqrt((p.x - x) ^ 2 + (p.y - y) ^ 2)
@@ -502,10 +516,22 @@ function UIH.Step(dt)
     if tr.style.dark and x then tr:Reveal(x, y) end
     tr:Hover(x and printAt(x, y) or nil, dt)
   elseif h.phase == "stalk" then
+    local c, k = h.stalk.cat, UIH.uiK or 1
+    -- (a view scaled down: the cursor's distance on the screen sets the pace, as at full size)
+    if x and k < 1 then x, y = c.x + (x - c.x) * k, c.y + (y - c.y) * k end
     if S.holding and x then h.stalk:Lead(x, y, dt) else h.stalk:Lead(nil) end
   elseif h.phase == "skin" then
     local sk = h.skin
     if sk.holding and x then sk:Move(x, y) end
+    if (sk.slips or 0) ~= (S.slipSeen or 0) then
+      -- the knife slipped off the line: say so where the cut stopped
+      S.slipSeen = sk.slips
+      local px, py = sk:PointAt(sk.progress)
+      S.floats:Add("The knife slipped. Press where you stopped", px, py - 26, RED)
+      S.parts:Emit(px, py, 6, "dust", { color = { 0.9, 0.3, 0.25 } })
+      S.shake:Kick(3, 0.2)
+      TCF:PGSound("click", 3)
+    end
     if not sk.holding then S.holding = false end
   end
   local before = h.phase
@@ -618,14 +644,24 @@ local function renderStalk(h, e)
     S.bubble:SetTexCoord(0, 0.5, 0, 1); S.bubble:Show()
   else S.bubble:Hide() end
   at(S.bubble, b.x + 26, b.y - 128)
-  -- two heads: the half they watch is tinted
-  if s.style.heads and s.state == "look" then
-    S.half:ClearAllPoints()
-    local top = s.watch == "top" and (H().LANE_TOP - 10) or H().LANE_MID
-    S.half:SetPoint("TOPLEFT", S.field, "TOPLEFT", 0, -top)
-    S.half:SetSize(FW, H().LANE_MID - H().LANE_TOP + 10)
-    S.half:Show()
-  else S.half:Hide() end
+  -- two heads: the half they watch glows red, and during the warning the half they turn to next
+  -- flashes, so you can cross over in time
+  local heads = s.style.heads and (s.state == "look" or s.state == "warn")
+  if heads then
+    local half = s.watch
+    if s.state == "warn" then half = (half == "top") and "bottom" or "top" end
+    if half ~= S.halfShown then
+      S.halfShown = half
+      local top = half == "top" and (H().LANE_TOP - 10) or H().LANE_MID
+      S.half:ClearAllPoints(); S.half:SetPoint("TOPLEFT", S.field, "TOPLEFT", 0, -top)
+      S.half:SetSize(FW, H().LANE_MID - H().LANE_TOP + 10)
+      S.halfEdge:ClearAllPoints()
+      S.halfEdge:SetPoint("TOPLEFT", S.field, "TOPLEFT", 0, -(half == "top" and (H().LANE_MID - 2) or H().LANE_MID))
+    end
+    local a = s.state == "look" and 0.34 or (0.12 + 0.14 * (0.5 + 0.5 * sin(S.t * 18)))
+    S.half:SetAlpha(a / 0.34); S.halfEdge:SetAlpha(s.state == "look" and 1 or 0.5 + 0.5 * sin(S.t * 18))
+    S.half:Show(); S.halfEdge:Show()
+  else S.half:Hide(); S.halfEdge:Hide(); S.halfShown = nil end
   -- the sensing ring
   if s.state == "pulse" and s.ring then
     local r = max(1, s.ring)
@@ -639,7 +675,7 @@ local function renderStalk(h, e)
     S.wind:SetAlpha(0.6 + 0.3 * sin(S.t * 3)); S.wind:Show(); S.windText:Show()
   end
   local r1, g1, b1 = alertColor(s.alert)
-  S.alertFill:SetWidth(max(1, 196 * s.alert)); S.alertFill:SetVertexColor(r1, g1, b1)
+  S.alertFill:SetWidth(max(1, 176 * s.alert)); S.alertFill:SetVertexColor(r1, g1, b1)
 end
 
 local function renderSkin(h, e)
@@ -670,8 +706,17 @@ function UIH.Render(e)
   if not S then return end
   S.parts:Update(e); S.floats:Update(e); S.banner:Update(e)
   local dx, dy = S.shake:Update(e)
-  S.field:ClearAllPoints(); S.field:SetPoint("TOPLEFT", S.scene, "TOPLEFT", FX + (dx or 0), -FY + (dy or 0))
+  dx, dy = dx or 0, dy or 0
+  if dx ~= S.fdx or dy ~= S.fdy then
+    -- (only while it shakes: a re-anchor lays out everything on the field again)
+    S.fdx, S.fdy = dx, dy
+    S.field:ClearAllPoints(); S.field:SetPoint("TOPLEFT", S.scene, "TOPLEFT", FX + dx, -FY + dy)
+  end
   S.t = (S.t or 0) + e
+  if S.resultAt then
+    S.resultAt = S.resultAt - e
+    if S.resultAt <= 0 then S.resultAt = nil; S.result:Open() end
+  end
   modelVerify(e)
   local h = S.h
   if h and not h.done then
@@ -686,7 +731,7 @@ end
 local PHASE_HINT = {
   track = "Move over the prints: the cat sniffs each one and a wisp of scent rises, stronger the fresher it is. Click the freshest print that points ahead.",
   stalk = "Hold the mouse to creep toward the cursor, slow and close. Freeze when it looks. Reach the paw mark, then click the beast to pounce.",
-  skin = "Press on the knife and drag along the dotted line to its end. Stray off the line and you nick the hide.",
+  skin = "Press on the knife and drag along the dotted line to its end. Stray off the line and you nick the hide. Stray far and the knife slips: press again where the cut stopped, the clock keeps running.",
 }
 
 function UIH.RefreshHud()
@@ -696,8 +741,7 @@ function UIH.RefreshHud()
   if not live then
     local hint = ""
     if S.trailRes and not S.result:IsShown() then
-      local st = TCF:HuntState()
-      hint = (st.up.streak or 0) > 0 and "Click the field for the next Cold Trail. Start it within a minute to keep your Trail Streak." or "Click the field for the next Cold Trail."
+      hint = S.trailRes.streakOn and "Click the field for the next Cold Trail. Start it within a minute to keep your Trail Streak." or "Click the field for the next Cold Trail."
     end
     if hint ~= S.lastHint then S.hint:SetText(hint); S.lastHint = hint end
     return
@@ -736,7 +780,7 @@ function UIH.RefreshHud()
     if st.decoy then hint = hint .. " Raptors leave decoys that point back." end
   elseif h.phase == "stalk" then
     local s = h.stalk
-    if s.style.heads then hint = hint .. " Two heads: stay out of the red half."
+    if s.style.heads then hint = hint .. " Two heads: stay out of the red half. The other half flashes just before they switch."
     elseif s.style.walker then hint = hint .. " When he stomps toward you, be in a bush."
     elseif s.style.pulse then hint = hint .. " Hold still as the sensing ring passes." end
     if snareDue then hint = hint .. " Right-click to set your snare across the dotted escape path." end
@@ -775,7 +819,7 @@ function UIH.RefreshSide()
   side.go:SetEnabled(not busy)
   side.go:SetText(open and (S.elder and "Start an Elder hunt" or "Start the hunt") or "Free practice hunt")
   setShown(side.trail, open)
-  side.trail:SetEnabled(not busy)
+  side.trail:SetEnabled(not busy and (TCF:HuntReady()) and true or false)
   local info
   if not open then
     info = st.freeTry and "Your free practice hunt is used." or "One free practice hunt of Humar the Pridelord. It pays nothing, it's to see how it feels."
@@ -868,6 +912,7 @@ local function buildSide(parent)
     tt:AddLine("A hunt", 1, 0.82, 0)
     tt:AddLine("Three phases on one clock: Track the beast, Stalk it unseen, then Skin it along the cut line. The grade decides the pay.", 1, 1, 1, true)
     tt:AddLine("Pays Spoor, Trade Gold (seconds of your cat's own skinning income, 1,200 a day), leather of the beast's ground and Hide and Hunt Lodge reputation. A Pristine or Perfect hunt can find a rare hide, and a Perfect gives a Perfect Pelt and the beast's trophy.", 0.8, 0.8, 0.8, true)
+    tt:AddLine("After you sell your business, a beast you reached stays open, but its leather is never better than one ground past the best you own again.", 0.6, 0.6, 0.6, true)
   end)
   side.trail = Ui.Button(side, "Follow a Cold Trail", 196, 22, function() UIH.StartTrail() end)
   side.trail:SetPoint("TOPLEFT", 12, y - 50)
@@ -911,7 +956,8 @@ local function buildHunt(page)
     S.prints[i] = o
   end
   -- the Stalk phase
-  S.half = tex(field, "BORDER"); S.half:SetColorTexture(1, 0.25, 0.15, 0.16)
+  S.half = tex(field, "BORDER"); S.half:SetColorTexture(1, 0.12, 0.05, 0.34)
+  S.halfEdge = tex(field, "ARTWORK"); S.halfEdge:SetColorTexture(1, 0.85, 0.3, 0.95); S.halfEdge:SetSize(FW, 2)
   S.glow = tex(field, "BORDER", PGART .. "glow", 220, 180); if S.glow.SetBlendMode then S.glow:SetBlendMode("ADD") end
   S.glow:SetVertexColor(0.85, 0.92, 1)
   S.model = CreateFrame("PlayerModel", nil, field)
@@ -967,9 +1013,9 @@ local function buildHunt(page)
   S.timeFill = tex(hud, "OVERLAY", "Interface\\Buttons\\WHITE8X8"); S.timeFill:SetSize(196, 10); S.timeFill:SetPoint("TOPLEFT", 238, -16)
   S.hudTime = Ui.Text(hud, "GameFontHighlightSmall", "", "CENTER"); S.hudTime:SetPoint("CENTER", tb, "CENTER", 0, 0)
   local clockT = Ui.Text(hud, "GameFontDisableSmall", "Hunt clock", "LEFT"); clockT:SetPoint("TOPLEFT", 236, -32)
-  local ab = CreateFrame("Frame", nil, hud); ab:SetSize(200, 40); ab:SetPoint("TOPLEFT", 440, -6)
+  local ab = CreateFrame("Frame", nil, hud); ab:SetSize(180, 40); ab:SetPoint("TOPLEFT", 440, -6)
   S.alertBox = ab
-  local abg = tex(ab, "ARTWORK"); abg:SetSize(200, 14); abg:SetPoint("TOPLEFT", 0, -8); abg:SetColorTexture(0.1, 0.08, 0.06, 0.85)
+  local abg = tex(ab, "ARTWORK"); abg:SetSize(180, 14); abg:SetPoint("TOPLEFT", 0, -8); abg:SetColorTexture(0.1, 0.08, 0.06, 0.85)
   S.alertFill = tex(ab, "OVERLAY", "Interface\\Buttons\\WHITE8X8"); S.alertFill:SetSize(1, 10); S.alertFill:SetPoint("TOPLEFT", 2, -10)
   local alT = Ui.Text(ab, "GameFontDisableSmall", "Alert", "LEFT"); alT:SetPoint("TOPLEFT", 0, -26)
   ab:EnableMouse(true)
@@ -992,9 +1038,19 @@ local function buildHunt(page)
     O.lines[i] = fs
   end
   O.again = Ui.Button(O.content, "Hunt again", 130, 22, function()
+    local trail = O.again.trail
     O:Close(); S.stamp:Hide(); S.res = nil; S.h = nil
     showIdle()
-    UIH.Start()
+    if trail then UIH.StartTrail() else UIH.Start() end
+  end)
+  Ui.Tip(O.again, function(tt)
+    if O.again.trail then
+      tt:AddLine("Cold Trail", 1, 0.82, 0)
+      tt:AddLine("No hunt can start now (no lead, or 5 hunts today). A Cold Trail needs neither and pays Spoor.", 1, 1, 1, true)
+    else
+      tt:AddLine("Hunt again", 1, 0.82, 0)
+      tt:AddLine("Start another hunt of the same beast. It uses a lead.", 1, 1, 1, true)
+    end
   end)
   O.again:SetPoint("BOTTOMRIGHT", O.content, "BOTTOM", -6, 4)
   O.done = Ui.Button(O.content, "Close", 130, 22, function()
@@ -1031,9 +1087,10 @@ function UIH.CheckLocked()
   if not S then return end
   local st = TCF:HuntState()
   if TCF:HuntOpen() then S.locked:Hide(); return end
+  if view and view.help and view.help:IsShown() then return end   -- (after the help card)
   if S.tried and not st.freeTry then return end
   if S.h and not S.h.done then return end
-  if S.result:IsShown() then return end
+  if S.result:IsShown() or S.resultAt then return end
   local L = S.locked
   local cl = TCF.CLASS_BY_KEY and TCF.db and TCF.CLASS_BY_KEY[TCF.db.class]
   L.text:SetText("The Rare Hunt is the Skinning game of Rogue, Druid, Hunter and Shaman cats, whose trade is hides and leather.\n\n" ..
@@ -1082,8 +1139,8 @@ function UIH.Refresh()
     UIH.RefreshSide(); UIH.CheckLocked()
   elseif UIH.RefreshTab then UIH.RefreshTab(k) end
   local st = TCF:HuntState()
-  local _, row = TCF:HuntTier()
-  view:SetSign(nil, string.format("%s  %s %s", row.name, spoorIcon(12), big(st.spoor)))
+  -- (the Spoor alone: the sign has room for about 130 pixels; the camp tier is on the Camp tab)
+  view:SetSign(nil, string.format("%s %s Spoor", spoorIcon(12), st.spoor < 1e6 and big(st.spoor) or TCF.FormatBig(st.spoor)))
 end
 
 -- the view shows again (opened, or back from another main tab while a hunt runs): the model is
@@ -1130,7 +1187,8 @@ local function build(win)
     backTip = "Back to the Professions page. A hunt still running ends as it stands: a pelt you started to cut is graded as it is (Ragged if you never started), anything earlier lets the beast get away.",
     onOpen = function(v)
       if TCF:HuntOpen() then TCF:HuntReach(); TCF:HuntLeads(); UIH.BankCache() end
-      UIH.TakePackNote()
+      -- (another cat than last time: the refresh below starts its field and reads its note once)
+      if S.cls == (TCF.db and TCF.db.class) then UIH.TakePackNote() end
       UIH.SelectTab(v.tabKey or "hunt")
     end,
     onClose = function(v)
@@ -1138,6 +1196,11 @@ local function build(win)
       clearResult(); S.locked:Hide(); S.trailRes = nil
       S.h = nil
       showIdle()
+    end,
+    -- compact: the view is scaled down to fit, so the field's reach is scaled up to match (prints,
+    -- the knife and the cut line keep their size on the screen, the stalk its pace)
+    onLayout = function(v, mode, k)
+      UIH.uiK = (mode == "compact" and tonumber(k) and k > 0 and k < 1) and k or 1
     end })
   UIH.view = view
   view.tabs, view.pages = {}, {}
@@ -1158,13 +1221,14 @@ local function build(win)
   watch:SetScript("OnShow", function() modelReload() end)
   if UIH.BuildTabs then UIH.BuildTabs(view.pages) end
   -- the help card
-  local Hc = TCF.UI.PG.Overlay(view.area, { w = 600, h = 400, title = "The Rare Hunt", dim = 0.5 })
+  local Hc = TCF.UI.PG.Overlay(view.area, { w = 600, h = 400, title = "The Rare Hunt", dim = 0.5,
+    onClose = function() if view.tabKey == "hunt" or not view.tabKey then UIH.CheckLocked() end end })
   view.help = Hc
   Hc.text = Ui.Text(Hc.content, "GameFontHighlightSmall", "", "LEFT"); Hc.text:SetPoint("TOPLEFT", 12, -4); Hc.text:SetWidth(560)
   Hc.text:SetText(table.concat({
     "|cffffd100A hunt|r has three phases on one clock, and the clock keeps running while you look at another tab or close the window. |cffffd100Track:|r move over the prints and a wisp of scent rises from each, stronger the fresher it is. Click the freshest one that points ahead. |cffffd100Stalk:|r hold the mouse to creep toward the cursor, freeze when the beast looks your way (a question mark warns you first), use the bushes, reach the paw mark and click the beast to pounce. |cffffd100Skin:|r press on the knife and follow the dotted line to its end.",
-    "|cffffd100Grades.|r Ragged, Rough, Clean, Pristine or Perfect. Better grades pay more Spoor, Trade Gold (seconds of your cat's own skinning income, 1,200 seconds a day), leather of the beast's ground and Hide and Hunt Lodge reputation. Pristine and Perfect hunts can find a rare hide (2 a day per cat, 3 per account), and a Perfect gives a Perfect Pelt and the beast's trophy, once per account.",
-    "|cffffd100Leads.|r A hunt needs a lead: you store 3, one comes every 3 hours, and you hunt 5 times a day at most. |cffffd100Cold Trails|r are quick Track rounds for Spoor, any time.",
+    "|cffffd100Grades.|r Ragged, Rough, Clean, Pristine or Perfect. Better grades pay more Spoor, Trade Gold (seconds of your cat's own skinning income, 1,200 seconds a day), leather of the beast's ground (after a sale, no better than one ground past the best you own again) and Hide and Hunt Lodge reputation. Pristine and Perfect hunts can find a rare hide (2 a day per cat, 3 per account), and a Perfect gives a Perfect Pelt and the beast's trophy, once per account.",
+    "|cffffd100Leads.|r Your cat starts hunting once it owns two hunting grounds. A hunt needs a lead: you store 3, one comes every 3 hours, and you hunt 5 times a day at most. |cffffd100Cold Trails|r are quick Track rounds for Spoor, any time.",
     "|cffffd100The Camp.|r Spoor buys upgrades and Camp Scouts, who bring Spoor back while you're away (a fifth of your best Cold Trail pace at most). |cffffd100Seasons|r give Stars: +5% Spoor each, for good, and Lodge Mastery.",
     "The Rare Hunt is the Skinning game of Rogue, Druid, Hunter and Shaman cats.",
   }, "\n\n"))
@@ -1187,7 +1251,11 @@ function UIH.Open(tab)
   view:Open()
   -- the first time on this account, the help card explains the game
   local a = TCF:HuntAccount()
-  if not a.helped then a.helped = true; UIH.Help() end
+  if not a.helped then
+    a.helped = true
+    if S then S.locked:Hide() end   -- (the locked card waits until the help card is closed)
+    UIH.Help()
+  end
   return true
 end
 TCF.OpenRareHunt = function() return UIH.Open() end
@@ -1225,7 +1293,9 @@ function UIH.HeaderButton(page, win, anchor)
     if TCF:HuntOpen() then
       local n, mx = TCF:HuntLeads()
       tt:AddLine("Track, stalk and skin the rarest beasts of Azeroth for Spoor, Trade Gold, leather and trophies.", 1, 1, 1, true)
-      tt:AddLine(string.format("%d of %d leads ready, %d hunts left today.", n, mx, TCF:HuntsLeft()), 0.6, 1, 0.6)
+      local ok, why = TCF:HuntReady()
+      if ok then tt:AddLine(string.format("%d of %d leads ready, %d hunts left today.", n, mx, TCF:HuntsLeft()), 0.6, 1, 0.6)
+      else tt:AddLine(why, 1, 0.6, 0.5, true) end
     else
       tt:AddLine("The Skinning game of Rogue, Druid, Hunter and Shaman cats. Every other cat can try one free practice hunt.", 1, 1, 1, true)
     end
@@ -1244,8 +1314,10 @@ function UIH.HeaderRefresh(page)
   local show = open or not (st and st.freeTry)
   setShown(b, show)
   if show and open then
-    local ready = true
-    if st then ready = (TCF:HuntLeads()) > 0 and TCF:HuntsLeft() > 0 end
+    -- (Fresh Tracks: two hunting grounds owned once, read without making a save)
+    local H_ = H()
+    local ready = math.max(H_.OwnedTop(s), tonumber(s.huntReach) or 0, st and tonumber(st.reach) or 0) >= H_.READY_GROUND
+    if st and ready then ready = (TCF:HuntLeads()) > 0 and TCF:HuntsLeft() > 0 end
     setShown(b.ring, ready)
   else b.ring:Hide() end
 end
