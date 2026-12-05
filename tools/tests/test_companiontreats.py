@@ -157,10 +157,12 @@ def check(seed, load_addon):
       ck(not ok and why:find("most for one day", 1, true) and T:CompanionGiftsLeft() == 0, "3 a day for the whole account")
       day = "20261205"
       ck(T:CompanionGiftsLeft() == 3 and T:ClaimCompanionGift("cornishrex"), "a new day, new presents")
-      -- a present never pays TapCoins straight out
+      -- a present never pays TapCoins straight out (the Ticket Jar goes by the server's day, which this
+      -- test's moved date doesn't change, so it is emptied here to keep its overflow out of the count)
       local coins0 = db.coins
       for i = 1, 40 do
         day = "2027" .. string.format("%04d", i)
+        T:FaireState().jar.n = 0
         T:ClaimCompanionGift("cornishrex")
       end
       ck(db.coins == coins0, "presents hold no TapCoins")

@@ -29,6 +29,21 @@ local F = TCF.FAIRE
 local function today() return date("%Y%m%d") end
 local function now() return (GetServerTime and GetServerTime()) or time() end
 
+-- the day by the server's clock where the game has one ("YYYYMMDD"): moving the computer's clock doesn't
+-- change it
+local function serverDay() return date("%Y%m%d", now()) end
+TCF.FaireServerDay = serverDay
+-- A daily limit stored with the day d starts over only on a later server day, so moving a clock back and
+-- forth never opens it again. Returns the new day when it starts over, else nil. A day more than one
+-- ahead of the server's can only come from an older save written with a moved clock: it counts as none.
+-- (Silas's Purse, the free reroll, the Ticket Jar, hand-reeled bottles, Sayge's Reading, the bounty list)
+local function newDay(d)
+  local sd = serverDay()
+  if type(d) ~= "string" or d < sd or d > date("%Y%m%d", now() + 86400) then return sd end
+  return nil
+end
+TCF.FaireNewDay = newDay
+
 -- a whole number in [lo, hi] from anything a save might hold
 local function int(v, lo, hi)
   v = tonumber(v)
@@ -176,8 +191,8 @@ end
 -- the Jar's count today (it empties at the daily reset)
 function TCF:FaireJar()
   local f = self:FaireState()
-  local d = today()
-  if f.jar.day ~= d then f.jar.day, f.jar.n = d, 0 end
+  local d = newDay(f.jar.day)
+  if d then f.jar.day, f.jar.n = d, 0 end
   return f.jar.n, F.JAR_CAP
 end
 
@@ -469,9 +484,13 @@ function TCF:FaireSyncPrizes()
   for key in pairs(f.gilded or {}) do local d = F.DECK_BY_KEY[key]; if d then giveCosmetic(self, d.halo, "A Gilded deck") end end
 end
 
-local function checkCarnival(self, f)
+-- the whole Darkmoon Carnival set: its title, earned quietly here and named when the card lands (res.title,
+-- TCF:FaireMilestoneText) so the chat never tells before the reveal does
+local function checkCarnival(self, f, res)
   for _, p in ipairs(F.CARNIVAL) do if not f.prizes[p.id] then return end end
-  self:EarnTitle(F.CARNIVAL_TITLE, self.faireQuiet)
+  local had = type(self.db.titles) == "table" and self.db.titles[F.CARNIVAL_TITLE]
+  self:EarnTitle(F.CARNIVAL_TITLE, true)
+  if not had then res.title, res.carnival = F.CARNIVAL_TITLE, true end
 end
 
 -- gives a featured prize (Legendary or Carnival Epic); one you have pays tokens instead
@@ -486,7 +505,7 @@ local function givePrize(self, f, p, res)
   f.prizes[p.id] = time()
   res.tag = "new"
   syncPrize(self, p)
-  if p.rarity == 4 then checkCarnival(self, f) end
+  if p.rarity == 4 then checkCarnival(self, f, res) end
 end
 
 ---------------------------------------------------------------- the Album
@@ -504,12 +523,14 @@ function TCF:FaireCardCopies(id)
   return f.album[id] or 0, f.spares[id] or 0
 end
 
--- a full Gilded deck: its Tarot Halo for every cat and the Gilded title (once)
-local function checkGilded(self, f, d)
+-- a full Gilded deck: its Tarot Halo for every cat and the Gilded title (once). The title is earned quietly
+-- and named when the card lands (res.title, TCF:FaireMilestoneText), so the chat never tells first.
+local function checkGilded(self, f, d, res)
   if f.gilded[d.key] or deckCount(f, d, true) < #d.cards then return false end
   f.gilded[d.key] = time()
   giveCosmetic(self, d.halo, "A Gilded deck")
-  self:EarnTitle(F.GILDED_PREFIX .. d.title, self.faireQuiet)
+  self:EarnTitle(F.GILDED_PREFIX .. d.title, true)
+  res.title = F.GILDED_PREFIX .. d.title
   return true
 end
 
@@ -525,7 +546,7 @@ local function addCard(self, f, c, res)
   elseif n == 1 then
     f.album[c.id] = 2
     res.tag = "gilded"
-    if checkGilded(self, f, F.DECK_BY_KEY[c.deck]) then res.halo = true end
+    if checkGilded(self, f, F.DECK_BY_KEY[c.deck], res) then res.halo = true end
   else
     f.spares[c.id] = (f.spares[c.id] or 0) + 1
     res.tag = "spare"
@@ -779,7 +800,6 @@ end
 
 -- after an error part way through: the cards already dealt are saved and shown, then the error goes on
 local function finishAfterError(self, out, kind, err)
-  self.faireQuiet = nil
   pcall(finish, self, out, kind)
   error(err, 0)
 end
@@ -798,7 +818,6 @@ function TCF:FaireDraw(n, class)
   if f.tickets < n * cost then return nil, "tickets" end
   class = self:FaireDealFor(class)
   local out = {}
-  self.faireQuiet = n > 1 or nil
   local ok, err = pcall(function()
     for i = 1, n do
       f.tickets = f.tickets - cost
@@ -806,7 +825,6 @@ function TCF:FaireDraw(n, class)
       out[i] = drawOne(self, f, cardStream(f, "seed"), class, "draw")
     end
   end)
-  self.faireQuiet = nil
   if not ok then
     if #out < n then f.tickets, f.stats.spent = f.tickets + cost, max(0, f.stats.spent - cost) end
     finishAfterError(self, out, dealKind(n), err)
@@ -841,7 +859,34 @@ function TCF:FaireOpenDeckBox(class)
 end
 
 ---------------------------------------------------------------- Sayge's Reading
-function TCF:FaireReadingReady() return self:FaireState().readingDay ~= today() end
+-- what a card Sayge also saw holds, rolled the way a real draw rolls it (a Legendary's featured 50/50, an
+-- Epic's split between the featured Epics, the Eights and the Prize Chest) and given to nobody, so the
+-- grey cards are never staged as a near miss
+local function seenContent(self, f, rnd, r, guar, seen)
+  if r == 5 then
+    if guar or rnd() < F.FEATURED_CHANCE then seen.prize = self:FaireBanner().legendary.id; return end
+    local aces = {}
+    for _, c in ipairs(F.CARDS_BY_RARITY[5]) do if (f.album[c.id] or 0) == 0 then aces[#aces + 1] = c end end
+    seen.card = (#aces > 0 and aces[min(#aces, floor(rnd() * #aces) + 1)] or pickCard(f, rnd, F.CARDS_BY_RARITY[5])).id
+  elseif r == 4 then
+    local u = rnd()
+    if u < F.EPIC_SPLIT.featured then
+      local e = self:FaireBanner().epics
+      local a, c = e[1], e[2]
+      if f.prizes[a.id] and not f.prizes[c.id] then a = c
+      elseif not (f.prizes[c.id] and not f.prizes[a.id]) and rnd() >= 0.5 then a = c end
+      seen.prize = a.id
+    elseif u < F.EPIC_SPLIT.featured + F.EPIC_SPLIT.eight then
+      seen.card = pickCard(f, rnd, F.CARDS_BY_RARITY[4]).id
+    else
+      seen.chest = true
+    end
+  elseif r >= 2 then
+    seen.card = pickCard(f, rnd, F.CARDS_BY_RARITY[r]).id
+  end
+end
+
+function TCF:FaireReadingReady() return newDay(self:FaireState().readingDay) ~= nil end
 
 -- Sayge's free card, once a day: three face-down cards, the one picked is yours (a normal draw at
 -- normal odds that counts toward pity). The other two are rolled at the same odds from the Reading's
@@ -849,10 +894,12 @@ function TCF:FaireReadingReady() return self:FaireState().readingDay ~= today() 
 -- first, so which card you pick can't be rerolled by a crash. Returns { yours, also1, also2 }.
 function TCF:FaireReading(class)
   local f = self:FaireState()
-  if f.readingDay == today() then return nil, "done" end
-  f.readingDay = today()
+  local day = newDay(f.readingDay)   -- the server's day, and only a later one (a moved clock gives none)
+  if not day then return nil, "done" end
+  f.readingDay = day
   class = self:FaireDealFor(class)
   local o = TCF.FaireOddsFor(f.pity)   -- the odds shown before the pick: all three are rolled at these
+  local guar = f.pity.guar             -- and the featured 50/50 as it stood then
   local ok, yours = pcall(drawOne, self, f, cardStream(f, "seedRead"), class, "reading")
   if not ok then
     f.readingDay = ""
@@ -863,8 +910,7 @@ function TCF:FaireReading(class)
     local rnd = cardStream(f, "seedRead")
     local r = TCF.FaireRollRarity(o, rnd())
     local seen = { r = r, k = "seen", seen = true }
-    if r >= 2 and r <= 4 then seen.card = pickCard(f, rnd, F.CARDS_BY_RARITY[r]).id
-    elseif r == 5 then seen.prize = self:FaireBanner().legendary.id end
+    seenContent(self, f, rnd, r, guar, seen)
     also[i] = seen
   end
   self:MarkDirty(); self:RefreshAll()
@@ -985,16 +1031,18 @@ function TCF:FaireBuy(kind, id)
   local f = self:FaireState()
   if not price or f.tokens < price then return false end
   f.tokens = f.tokens - price
+  local res = {}
   if kind == "card" then
-    local res = {}
     addCard(self, f, F.CARD_BY_ID[id], res)
   elseif kind == "prize" then
-    givePrize(self, f, F.PRIZE_BY_ID[id], {})
+    givePrize(self, f, F.PRIZE_BY_ID[id], res)
   else
     f.backs[id] = true
     f.back = id
   end
   self:PlaySound("buy")
+  local m = self:FaireMilestoneText(res)   -- a deck or the Carnival set finished by this buy
+  if m then self:Print(m, true) end
   self:MarkDirty(); self:RefreshAll()
   return true
 end
@@ -1021,6 +1069,7 @@ function TCF:FaireResultName(res)
   elseif res.k == "seen" then
     if res.card and F.CARD_BY_ID[res.card] then return F.CARD_BY_ID[res.card].name end
     if res.prize and F.PRIZE_BY_ID[res.prize] then return F.PRIZE_BY_ID[res.prize].name end
+    if res.chest then return "Darkmoon Prize Chest" end
     return "a Faire Prize"
   end
   return "a prize"
@@ -1052,7 +1101,24 @@ function TCF:FaireResultText(res)
   return s
 end
 
--- "100 cards: 6 new, 3 Gilded, 1 Legendary (Ace of Portals), 1,120 TapCoins, 9 pieces of gear"
+-- the rare moment a result finished, in a sentence (nil: none): a full Gilded deck (its Tarot Halo for
+-- every cat and the Gilded title) or the whole Darkmoon Carnival set (its title)
+function TCF:FaireMilestoneText(res)
+  if type(res) ~= "table" or res.k == "seen" or not res.title then return nil end
+  local title = "|cffffd100" .. tostring(res.title) .. "|r"
+  if res.halo then
+    local c = F.CARD_BY_ID[res.id]
+    local d = c and F.DECK_BY_KEY[c.deck]
+    local halo = d and TCF.ITEMS and TCF.ITEMS[d.halo]
+    return string.format("Your %s Deck is Gilded: the %s for every cat and the title %s.", d and d.name or "Darkmoon",
+      halo and halo.name or "Tarot Halo", title)
+  end
+  if res.carnival then return string.format("Your Darkmoon Carnival set is complete: the title %s.", title) end
+  return string.format("New title: %s.", title)
+end
+
+-- "100 cards: 6 new, 3 Gilded, 1 Legendary (Ace of Portals), 1,120 TapCoins, 9 pieces of gear", then
+-- any deck or set it finished
 function TCF:FaireSummary(list)
   local new, gilded, coins, gear, tokens, lost = 0, 0, 0, 0, 0, 0
   local legs = {}
@@ -1072,8 +1138,13 @@ function TCF:FaireSummary(list)
   if gear > 0 then bits[#bits + 1] = string.format("%d %s of gear", gear, plural(gear, "piece", "pieces")) end
   if tokens > 0 then bits[#bits + 1] = TCF.Commas(tokens) .. " extra Faire Tokens" end
   if lost > 0 then bits[#bits + 1] = string.format("%d h of Dark Fortunes that didn't fit in a full bank (8 h of each kind)", floor(lost / 3600 + 0.5)) end
-  if #list == 1 then return "Sayge's deck: " .. self:FaireResultText(list[1]) .. "." end
-  return string.format("%d cards: %s.", #list, table.concat(bits, ", "))
+  local more = ""
+  for _, res in ipairs(list) do
+    local m = self:FaireMilestoneText(res)
+    if m then more = more .. " " .. m end
+  end
+  if #list == 1 then return "Sayge's deck: " .. self:FaireResultText(list[1]) .. "." .. more end
+  return string.format("%d cards: %s.", #list, table.concat(bits, ", ")) .. more
 end
 
 ---------------------------------------------------------------- test boosts and the daily reset
@@ -1082,7 +1153,10 @@ if TCF.RegisterTestBoost then
   local function all(fn) return function(self)
     local f = self:FaireState()
     for _, c in ipairs(F.CARDS) do fn(f, c) end
-    for _, d in ipairs(F.DECKS) do checkGilded(self, f, d) end
+    for _, d in ipairs(F.DECKS) do
+      local res = { k = "card", id = d.cards[1].id }
+      if checkGilded(self, f, d, res) then res.halo = true; self:Print(self:FaireMilestoneText(res), true) end
+    end
   end end
   R("Faire", "faire100", "+100 Prize Tickets", function(self) self:FaireState().tickets = self:FaireState().tickets + 100 end, { all = true })
   R("Faire", "faire1000", "+1,000 Prize Tickets", function(self) self:FaireState().tickets = self:FaireState().tickets + 1000 end, { all = true })

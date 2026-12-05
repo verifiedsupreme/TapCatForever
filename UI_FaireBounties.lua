@@ -20,6 +20,22 @@ local GAUGE_MIN, GAUGE_MAX = -0.75 * pi, 0.75 * pi   -- the dial's sweep (needle
 
 local rows = {}   -- the daily rows, for the reroll flash
 
+-- asks first (the Faire's Yes / No box, shared with UI_Faire.lua); runs fn on Yes
+local function confirm(text, fn)
+  if StaticPopup_Show and StaticPopupDialogs then
+    StaticPopupDialogs.TAPCATFOREVER_FAIRE = StaticPopupDialogs.TAPCATFOREVER_FAIRE or {
+      text = "%s", button1 = YES or "Yes", button2 = NO or "No",
+      OnAccept = function(_, data) if type(data) == "table" and data.fn then data.fn() end end,
+      timeout = 0, whileDead = true, hideOnEscape = true,
+    }
+    local dlg = StaticPopup_Show("TAPCATFOREVER_FAIRE", text)
+    if dlg then dlg.data = { fn = fn } end
+  else
+    fn()
+  end
+end
+TCF.UI.FaireConfirm = confirm
+
 -- "2h 05m", "12m", "under a minute"
 local function hm(secs)
   secs = max(0, floor(secs))
@@ -72,7 +88,7 @@ function TCF.UI.BountyRow(r, i)
     local tk = TCF.QuestTickets(q)
     tt:AddLine(string.format("Pays %d TapCoins%s.", q.reward, tk and string.format(" and %d Prize Tickets", tk) or ""), 0.4, 1, 0.4, true)
     if TCF.QUEST_IDLE[q.counter] then
-      tt:AddLine("This one fills by itself while your cat fights or explores, even during a flight or a crafting queue.", 0.55, 0.8, 1, true)
+      tt:AddLine("This one fills by itself while your cat fights in Adventure, even during a flight or a crafting queue.", 0.55, 0.8, 1, true)
     end
     tt:AddLine("Finished but not claimed at the daily reset? It is paid out for you then, with its full rewards.", 0.7, 0.7, 0.7, true)
   end)
@@ -149,7 +165,22 @@ function TCF.UI.BountyStrip(qp, win)
   end
   local cofferText = Text(s, "GameFontHighlightSmall", nil, "LEFT"); cofferText:SetPoint("TOPLEFT", 222, -41); cofferText:SetWidth(118)
   if cofferText.SetWordWrap then cofferText:SetWordWrap(false) end
-  local open = Button(s, "Open", 50, 20, function() TCF:FaireOpenCoffer() end)   -- it plays its own sound
+  -- Open: a Golden coffer opens at once (it plays its own sound); before that it asks first, saying what
+  -- waiting would pay, so a stray click never throws the overnight Golden away
+  local open = Button(s, "Open", 50, 20, function()
+    local c, g, el = TCF:FaireCoffer()
+    if not c then return end
+    if g >= 3 then TCF:FaireOpenCoffer(); return end
+    local gr = F.COFFER_GRADES
+    local text = string.format("Open the coffer now? It is %s and pays %s.", gr[g].name, TCF.FaireCofferPays(g))
+    if g == 1 then
+      text = text .. string.format(" It turns %s (%s) in %s and %s (%s) in %s.", gr[2].name, TCF.FaireCofferPays(2),
+        hm(F.COFFER_RIPE - el), gr[3].name, TCF.FaireCofferPays(3), hm(F.COFFER_GOLDEN - el))
+    else
+      text = text .. string.format(" It turns %s (%s) in %s.", gr[3].name, TCF.FaireCofferPays(3), hm(F.COFFER_GOLDEN - el))
+    end
+    confirm(text, function() TCF:FaireOpenCoffer() end)
+  end)
   open:SetPoint("TOPLEFT", 290, -20)
   local function cofferTip(tt)
     tt:AddLine("Yebb Neblegear's Time-Lock Coffer", 1, 0.82, 0)

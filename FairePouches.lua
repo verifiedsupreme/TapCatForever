@@ -19,7 +19,6 @@ local floor, min, max = math.floor, math.min, math.max
 local HUGE = math.huge
 local F = TCF.FAIRE
 
-local function today() return date("%Y%m%d") end
 local function int(v, lo, hi)
   v = tonumber(v)
   if not v or v ~= v or v == HUGE or v == -HUGE then v = lo or 0 end
@@ -112,8 +111,8 @@ function TCF:FairePouch(kind, source, force, quiet)
   if s.daily then
     local f = self:FaireState()
     local b = f.bottles
-    local d = today()
-    if b.day ~= d then b.day, b.n = d, 0 end
+    local d = TCF.FaireNewDay(b.day)   -- the server's day, and only a later one
+    if d then b.day, b.n = d, 0 end
     if b.n < s.daily then
       b.n = b.n + 1
     else

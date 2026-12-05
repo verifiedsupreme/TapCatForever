@@ -150,9 +150,10 @@ function TCF:QuartermasterGoods(craft)
   return out
 end
 
--- weeks start on Tuesday, like WoW's weekly reset (US) and the weekly quests
-local function weekKey()
-  local t = time()
+-- weeks start on Tuesday, like WoW's weekly reset (US) and the weekly quests. (1.8.0) By the server's
+-- clock where the game has one, so moving the computer's clock doesn't start another week.
+local function weekKey(t)
+  t = t or (GetServerTime and GetServerTime()) or time()
   local wday = tonumber(date("%w", t))
   return date("%Y%m%d", t - ((wday - 2) % 7) * 86400)
 end
@@ -180,9 +181,14 @@ function TCF:QuartermasterBought(key, class)
   if not self.db then return 0 end
   return catBought(self, class)[key] or 0
 end
--- bought this week already (weekly goods, whole account)
+-- bought this week already (weekly goods, whole account). (1.8.0) Only a later week puts it on sale again,
+-- so a clock moved back and forth can't buy a second one; a week more than one ahead can only come from an
+-- older save written with a moved clock, and counts as none.
 function TCF:QuartermasterThisWeek(key)
-  return account(self).weekly[key] == weekKey()
+  local w = account(self).weekly[key]
+  if type(w) ~= "string" then return false end
+  local t = (GetServerTime and GetServerTime()) or time()
+  return w >= weekKey(t) and w <= weekKey(t + 7 * 86400)
 end
 
 -- already had: nil, or a short word for why ("Owned", "Bought this week")

@@ -19,11 +19,10 @@ local random = math.random
 local HUGE = math.huge
 local F = TCF.FAIRE
 
-local function today() return date("%Y%m%d") end
 local function now() return (GetServerTime and GetServerTime()) or time() end
--- the day by the server's clock where the game has one (moving the computer's clock doesn't change it)
-local function serverDay() return date("%Y%m%d", now()) end
-TCF.FaireServerDay = serverDay
+-- the day by the server's clock where the game has one (Faire.lua: moving the computer's clock doesn't
+-- change it), and the rule that a daily limit starts over only on a later one
+local serverDay, newDay = TCF.FaireServerDay, TCF.FaireNewDay
 
 -- the quest week (its Tuesday, "YYYYMMDD", as TCF.QuestWeekKey) that a day "YYYYMMDD" falls in ("": not a
 -- day). Calendar arithmetic only, so it doesn't depend on the clock or the time zone.
@@ -316,7 +315,7 @@ end
 -- the free reroll of the day, then 100 TapCoins each (the day by the server's clock, and only a later
 -- day frees it again, so moving the computer's clock back and forth doesn't)
 function TCF:BountyRerollCost()
-  return serverDay() > self:FaireBountyState().freeDay and 0 or F.REROLL_COST
+  return newDay(self:FaireBountyState().freeDay) and 0 or F.REROLL_COST
 end
 
 -- a bounty's goal tier (bounties from before 1.8.0 don't save it: from its goal, or its tickets)
@@ -413,7 +412,7 @@ if CreateFrame then
     acc = 0
     local db = TCF.db
     -- only once the game is fully in (the account's cats and this character are known)
-    if db and TCF.charKey and type(db.quests) == "table" and db.quests.day ~= today() and TCF.EnsureQuests then
+    if db and TCF.charKey and type(db.quests) == "table" and TCF.EnsureQuests and TCF:QuestDayDue() then
       TCF:EnsureQuests()
       TCF:RefreshAll()
     end

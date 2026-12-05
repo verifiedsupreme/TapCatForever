@@ -42,10 +42,16 @@ local POOL = 100
 local COLS = 10
 local SIZES = { big = { 128, 192 }, mid = { 96, 144 }, read = { 112, 168 }, tile = { 34, 40 } }
 local TILE_PX, TILE_PY = 37, 43
--- (the grid panel is taller than its stage needs: the tally jars and the wrapped summary lines go under it)
-local PANEL = { table = { 640, 470 }, grid = { 420, 680 } }
+-- The table's panel is fixed. The grid's is as tall as its rows need (at least room for a Legendary's
+-- big card), with the tally jars and the wrapped summary lines under it; a panel taller than the screen
+-- (a high UI scale) is scaled down to fit.
+local PANEL = { table = { 640, 470 }, grid = { 460, 0 } }
 local PANEL_Y = { table = 30, grid = 10 }
-local STAGE = { table = { 600, 330 }, grid = { 380, 440 } }
+local STAGE = { table = { 600, 330 }, grid = { 380, 0 } }
+local GRID_MIN_H = 240      -- a Legendary's big card and its line over the grid
+local GRID_TEXT = 150       -- under the grid: the gold words of a finished deck, the summary, the odds, Collect
+local JARS_H = 64
+local SPREAD_MAX = 10       -- "Deal everything" up to 10 cards uses the Spread's cards, in two rows from 6
 local HERO_Y = 34           -- the big card sits a little above the stage's middle (its line and bar go below)
 local DECK_X = -200         -- where the single draw's deck is shuffled
 local TAGS = {
@@ -141,7 +147,7 @@ local function faireItem(res)
   elseif res.k == "fortune" then
     local fo = F.FORTUNE_BY_KEY[res.id]
     it.icon = fo and fo.icon
-  elseif res.k == "chest" then
+  elseif res.k == "chest" or (it.seen and res.chest) then
     local ch = TCF.CHEST_BY_KEY and TCF.CHEST_BY_KEY[F.PRIZE_CHEST]
     it.icon = ch and ch.icon
   elseif res.k == "coins" then it.icon = "INV_Misc_Coin_01"
@@ -151,6 +157,7 @@ local function faireItem(res)
   it.iconPath = TCF.Icon(it.icon)
   it.name = TCF:FaireResultName(res)
   it.line = it.seen and it.name or TCF:FaireResultText(res)
+  it.mile = TCF.FaireMilestoneText and TCF:FaireMilestoneText(res) or nil   -- a Gilded deck or the Carnival set
   return it
 end
 
@@ -234,17 +241,21 @@ local function layout(c, style)
   c.num2:ClearAllPoints(); c.num2:SetPoint("CENTER", c, "TOPRIGHT", -w * 0.19, -h * 0.085)
   c.ny = -h * 0.771
   nameScale(c, 1)
-  c.ribbon:ClearAllPoints(); c.ribbon:SetSize(w * 0.6, w * 0.15); c.ribbon:SetPoint("CENTER", c, "TOP", 0, -h * 0.625)
+  c.ribbon:ClearAllPoints()
+  if tile then c.ribbon:SetSize(w * 0.8, 5); c.ribbon:SetPoint("BOTTOM", c, "BOTTOM", 0, 2)   -- a coloured strip, no words
+  else c.ribbon:SetSize(w * 0.6, w * 0.15); c.ribbon:SetPoint("CENTER", c, "TOP", 0, -h * 0.625) end
   c.back:SetTexCoord(0, 1, 0, V)
   squeeze(c, 1)
 end
 
+-- a tile shows no words: only a green strip for a new card and a gold one for a Gilded copy
+local TILE_TAG = { new = true, gilded = true }
 local function setTexts(c, on)
   local words = on and c.style ~= "tile"
   c.num1:SetShown(words and c.numeral and true or false)
   c.num2:SetShown(words and c.numeral and true or false)
   c.name:SetShown(words)
-  c.ribbon:SetShown(words and c.tagOn or false)
+  c.ribbon:SetShown((words and c.tagOn) or (on and c.tagOn and TILE_TAG[c.tagKey]) or false)
   c.tagText:SetShown(words and c.tagOn or false)
 end
 
@@ -294,6 +305,7 @@ local function showFace(c)
   c.name:SetText(it.name or "")
   local tg = not grey and it.tag and TAGS[it.tag]
   c.tagOn = tg and true or false
+  c.tagKey = tg and it.tag or false
   if tg then
     c.ribbon:SetVertexColor(tg[2], tg[3], tg[4])
     c.tagText:SetText(tg[1]); c.tagText:SetTextColor(0.1, 0.06, 0.08)
@@ -357,7 +369,7 @@ end
 
 local function burstAt(f, c, n, power)
   local col = c.item.r >= 5 and GOLD or rcol(c.item.r)
-  local sw, sh = STAGE[f.size][1], STAGE[f.size][2]
+  local sw, sh = f.sw, f.sh
   f.burst:Emit(sw / 2 + (c.x or 0), sh / 2 + (c.y or 0), n, power, true, col[1], col[2], col[3], true)
 end
 
@@ -379,14 +391,35 @@ local function sound(f, kind, item)
   if item and item == f.bestItem then f.bestSounded = true end
 end
 
+-- a card that finished a Gilded deck or the Carnival set: its words go up over the summary (once each)
+local function showMile(f, it)
+  if not it.mile or it.mileShown then return end
+  it.mileShown = true
+  f.mileText = f.mileText and (f.mileText .. " " .. it.mile) or it.mile
+  f.mile:SetText(f.mileText)
+  f.mile:Show()
+end
+
 -- the landing of one card: its words, the name popping from 1.6 to 1, a burst for Rare and up
--- (loud: the card's own sound; grid tiles stay quiet below Rare and only tick for a Rare)
+-- (loud: the card's own sound; grid tiles stay quiet below Rare and only tick for a Rare). A card that
+-- finished a Gilded deck or the Carnival set gets a gold burst, its words and a cheer from the cat.
 local function landCard(f, c, loud)
   setTexts(c, true)
   c.lt = 0
   nameScale(c, 1.6)
   restGlow(c)
   local r = c.item.r
+  if c.item.seen then return end   -- Sayge's "also saw" cards land quietly: they aren't yours
+  if c.item.mile and not c.item.mileShown then
+    showMile(f, c.item)
+    local sw, sh = f.sw, f.sh
+    f.burst:Emit(sw / 2 + (c.x or 0), sh / 2 + (c.y or 0), 30, 1.2, true, GOLD[1], GOLD[2], GOLD[3], true)
+    if loud then sound(f, "legendary") end
+    local res = c.item.res
+    if TCF.cat and TCF.cat.Celebrate and res and res.title then
+      pcall(TCF.cat.Celebrate, TCF.cat, res.title, 1, 0.82, 0.2, "New title")
+    end
+  end
   if c.style ~= "tile" then
     if r >= 3 then burstAt(f, c, r >= 5 and 34 or (r >= 4 and 22 or 12), r >= 4 and 1.1 or 0.8) end
     if loud then
@@ -637,6 +670,11 @@ create = function()
     if fs.SetWordWrap then fs:SetWordWrap(true) end
     if fs.SetJustifyH then fs:SetJustifyH("CENTER") end
   end
+  -- a finished Gilded deck or Carnival set, in gold over the summary
+  f.mile = U.Text(f, "GameFontNormal"); f.mile:SetPoint("BOTTOM", f.summary, "TOP", 0, 6)
+  if f.mile.SetWordWrap then f.mile:SetWordWrap(true) end
+  if f.mile.SetJustifyH then f.mile:SetJustifyH("CENTER") end
+  f.mile:Hide()
   f.hint = U.Text(f, "GameFontDisableSmall"); f.hint:SetPoint("BOTTOM", 0, 20)
   f.collect = U.Button(f, "Collect", 110, 24, function() f:Hide() end)
   f.collect:SetPoint("BOTTOM", 0, 14)
@@ -733,16 +771,28 @@ local function reset(f)
   f.hs.active, f.pause, f.lastTick, f.bestItem, f.bestSounded, f.pick = false, 0, -1, nil, false, false
   wipe(f.items); wipe(f.order); wipe(f.legs)
   f.summary:SetText(""); f.odds:SetText(""); f.hint:SetText("")
+  f.mile:SetText(""); f.mile:Hide(); f.mileText = nil
   f.collect:Hide()
 end
 
-local function setSize(f, size)
-  f.size = size
-  f:SetSize(PANEL[size][1], PANEL[size][2])
-  f:ClearAllPoints(); f:SetPoint("CENTER", 0, PANEL_Y[size])
-  f.stage:SetSize(STAGE[size][1], STAGE[size][2])
-  local w = PANEL[size][1] - 40
-  f.summary:SetWidth(w); f.odds:SetWidth(w); f.line:SetWidth(min(520, w))
+-- rows: the grid's rows of cards; jars: the tally jars go under it
+local function setSize(f, size, rows, jars)
+  local pw, ph, sw, sh = PANEL[size][1], PANEL[size][2], STAGE[size][1], STAGE[size][2]
+  if size == "grid" then
+    sh = max(GRID_MIN_H, (rows or COLS) * TILE_PY + 10)
+    ph = 42 + sh + (jars and JARS_H or 0) + GRID_TEXT
+  end
+  f.size, f.sw, f.sh = size, sw, sh
+  f:SetSize(pw, ph)
+  local y = PANEL_Y[size]
+  local ok, uh = pcall(function() return UIParent:GetHeight() end)
+  local k = 1
+  if ok and type(uh) == "number" and uh > 0 and ph + 2 * y + 16 > uh then k = max(0.5, (uh - 16) / (ph + 2 * y)) end
+  if f.SetScale then f:SetScale(k) end
+  f:ClearAllPoints(); f:SetPoint("CENTER", 0, y)
+  f.stage:SetSize(sw, sh)
+  local w = pw - 40
+  f.summary:SetWidth(w); f.odds:SetWidth(w); f.mile:SetWidth(w); f.line:SetWidth(min(520, w))
 end
 
 local function phase(f, ph) f.ph, f.pt = ph, 0 end
@@ -770,7 +820,7 @@ function TCF:PlayFaireReveal(list, kind, extra)
   if kind == "haul" then f.mode = "haul"
   elseif kind == "reading" and #list >= 3 then f.mode = "reading"
   elseif #list == 1 then f.mode = "single"
-  elseif #list <= F.SPREAD then f.mode = "spread"
+  elseif #list <= max(F.SPREAD, SPREAD_MAX) then f.mode = "spread"
   else f.mode = "grid" end
   f.kind, f.list, f.extra = kind, list, extra
   f.quick = self.db.ui.chestAnim == false
@@ -815,6 +865,8 @@ local function frameMethods(f)
     self.hint:SetText("")
     setDim(self, 0)
     MODES[self.mode].summary(self)
+    -- a deck or set finished by a card that was skipped past still gets its words
+    for _, it in ipairs(self.items) do if not it.seen then showMile(self, it) end end
     self.collect:Show()
     if not self.bestSounded and self.bestItem then
       local r = self.bestItem.r
@@ -894,7 +946,10 @@ end
 local function titleFor(f)
   local res = f.list[1]
   if f.mode == "single" then return (res and res.src == "box") and "A Darkmoon Deck Box" or "Sayge's Darkmoon Deck" end
-  if f.mode == "spread" then return #f.list == F.SPREAD and "A Spread of Five" or string.format("%d cards from Sayge's deck", #f.list) end
+  if f.mode == "spread" then
+    if #f.list > F.SPREAD then return string.format("Deal everything: %d cards", #f.list) end
+    return #f.list == F.SPREAD and "A Spread of Five" or string.format("%d cards from Sayge's deck", #f.list)
+  end
   if f.mode == "reading" then return "Sayge's Reading" end
   return string.format("Deal everything: %d cards", #f.list)
 end
@@ -982,9 +1037,17 @@ MODES.single = {
 }
 
 ---------------------------------------------------------------- Spread of Five
+-- a fan of up to five, or two rows (the first one has the extra card) from six to ten
 local function fanSlot(n, j)
-  local mid = (n + 1) / 2
-  return (j - mid) * 112, -abs(j - mid) * 8 + 10
+  if n <= F.SPREAD then
+    local mid = (n + 1) / 2
+    return (j - mid) * 112, -abs(j - mid) * 8 + 10
+  end
+  local per = math.ceil(n / 2)
+  local top = j <= per
+  local k, m = top and j or j - per, top and per or n - per
+  local mid = (m + 1) / 2
+  return (k - mid) * 112, (top and 76 or -74) - abs(k - mid) * 3
 end
 
 MODES.spread = {
@@ -1121,10 +1184,12 @@ local function haulPick(f)
 end
 
 local function gridStart(f)
-  setSize(f, "grid")
   local haul = f.mode == "haul"
   local tiles = haul and haulPick(f) or f.items
   local n = #tiles
+  local jars = false
+  for _, j in ipairs(f.jars) do if j.total > 0 then jars = true end end
+  setSize(f, "grid", math.ceil(n / COLS), jars)
   f.used = n
   for i = 1, n do
     local c = f.cards[i]
@@ -1220,7 +1285,7 @@ local function gridStep(f, e)
       local c = f.cards[order[k]]
       if c.ft then
         busy = true
-        if flipStep(f, c, e, T.tileFlip, true) and c.item.r >= 4 then f.pause = T.epicPause end
+        if flipStep(f, c, e, T.tileFlip, true) and (c.item.r >= 4 or c.item.mile) then f.pause = T.epicPause end
       end
     end
     if not busy then

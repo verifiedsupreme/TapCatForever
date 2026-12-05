@@ -49,8 +49,22 @@ def check(seed, load_addon):
       ck(bh and bh[3] == "advFight" and bh[4][1] == 1800 and bh[4][2] == 3600 and bh[5][1] == 60 and bh[5][2] == 110 and bh[7] == 60,
         "Battle Hardened: 30 / 60 minutes of fighting for 60 / 110 TapCoins before x2")
       ck(T.QUEST_COUNTERS.chests and T.QUEST_COUNTERS.advFight, "the old chests counter stays for Treasure Seekers in flight")
-      for _, k in ipairs({ "kills", "bosses", "stages", "expeditions", "advFight" }) do ck(T.QUEST_IDLE[k], "idle set: " .. k) end
+      for _, k in ipairs({ "kills", "bosses", "stages", "advFight" }) do ck(T.QUEST_IDLE[k], "idle set: " .. k) end
       ck(not T.QUEST_IDLE.taps and not T.QUEST_IDLE.pets, "tapping and petting are not idle")
+      ck(not T.QUEST_IDLE.expeditions, "expeditions count only the ones you send, so they are not idle")
+      -- "Into the Unknown" only while a cat has an Adventure stage left to clear
+      local last = T.AdvStageCode(#T.TIERS, T:AdvStages(#T.TIERS))
+      local saved = {}
+      for k, cd in pairs(db.classData) do saved[k] = cd.adv.best; cd.adv.best = last end
+      local stagesSeen = false
+      for _ = 1, 40 do
+        for _, i in ipairs(T.QuestDailyPool(T, db)) do if T.QUEST_TEMPLATES.daily[i][3] == "stages" then stagesSeen = true end end
+      end
+      ck(not stagesSeen, "no Into the Unknown when every cat has cleared every stage")
+      for k, cd in pairs(db.classData) do cd.adv.best = saved[k] end
+      local poolHas = false
+      for _, i in ipairs(T.QuestDailyPool(T, db)) do if T.QUEST_TEMPLATES.daily[i][3] == "stages" then poolHas = true end end
+      ck(poolHas, "Into the Unknown while a stage is left")
       local idleDays, sawBH = 0, false
       for day = 1, 150 do
         newDay()
@@ -272,9 +286,14 @@ def check(seed, load_addon):
       newDay()
       local list3 = q.daily
       for _, x in ipairs(list3) do finish(x) end
-      db.quests.day = "19990101"
+      db.quests.day, db.quests.rday = "19990101", "19990101"
       _update(31)
       ck(list3[1].claimed and list3[2].claimed and list3[3].claimed and db.quests.day == date("%Y%m%d"), "paid when midnight passes in game")
+      ck(db.quests.rday == T.FaireServerDay(), "the new list knows the server's day")
+      -- the ticker only rolls on a later server day
+      local list4 = q.daily
+      _update(31)
+      ck(q.daily == list4, "no new list on the same server day")
     ''')
 
     # ---------------------------------------------------------------- the Time-Lock Coffer
@@ -368,33 +387,49 @@ def check(seed, load_addon):
       for _, x in ipairs(q.daily) do finish(x); T:ClaimQuest(x) end
       ck(T:FairePurseGiven() and b.purseDay == realDate("%Y%m%d", tue), "Tuesday's Purse")
       local purses, n0, wk = b.purses, T:FairePunch().n, T.QuestWeekKey()
-      -- back to Monday: a new list, but no Purse and the card is kept
+      -- back to Monday: no new list (only a later day rolls one), no Purse, and the card is kept
+      local list = q.daily
       setClock(tue - 86400); T:EnsureQuests()
+      ck(q.daily == list, "a clock moved back doesn't roll a new list")
       T:FairePunch()
       ck(f.punch.n == n0 and f.punch.week == wk, "a clock moved back doesn't clear the card")
       ck(T:FairePurseGiven(), "and the page says the Purse was given")
-      for _, x in ipairs(q.daily) do finish(x); T:ClaimQuest(x) end
       ck(b.purses == purses, "no Purse for a day that was already paid")
-      -- forward to Tuesday again: the same day, still none
+      -- forward to Tuesday again: the same day, the same list
       setClock(tue + 3600); T:EnsureQuests()
-      for _, x in ipairs(q.daily) do finish(x); T:ClaimQuest(x) end
-      ck(b.purses == purses and T:FairePunch().n == n0, "no Purse when the clock comes back to a paid day")
+      ck(q.daily == list and b.purses == purses and T:FairePunch().n == n0, "no new list or Purse when the clock comes back to a paid day")
       -- with the server's clock the computer's doesn't count at all
       local srv = tue + 2 * 3600
       GetServerTime = function() return srv end
       setClock(tue + 3 * 86400); T:EnsureQuests()                   -- the computer says Friday
+      ck(q.daily == list, "a computer clock moved ahead doesn't roll a new list")
+      q.daily[1] = T.QuestMakeDaily(tplOf("Good Kitty"), db, 1)     -- one open bounty to reroll
       b.freeDay = ""
       db.coins = 1000
       ck(T:BountyRerollCost() == 0 and T:RerollBounty(1), "the free reroll")
       setClock(tue + 4 * 86400); T:EnsureQuests()                   -- and then Saturday
-      ck(T:BountyRerollCost() == F.REROLL_COST, "a moved clock doesn't free another reroll")
+      ck(T:BountyRerollCost() == F.REROLL_COST and q.daily == list, "a moved clock doesn't free another reroll or roll a list")
       for _, x in ipairs(q.daily) do finish(x); T:ClaimQuest(x) end
       ck(b.purses == purses, "nor give another Purse")
       srv = tue + 86400                                             -- the server's Wednesday
       ck(T:BountyRerollCost() == 0, "the next real day frees it")
       setClock(tue + 5 * 86400); T:EnsureQuests()
+      ck(q.daily ~= list and q.rday == realDate("%Y%m%d", srv), "the server's next day rolls a new list")
       for _, x in ipairs(q.daily) do finish(x); T:ClaimQuest(x) end
       ck(b.purses == purses + 1, "and gives the next Purse")
+      -- a computer clock a minute ahead of the server: the new list waits for the server's midnight (the
+      -- ticker), then knows the server's new day, so its Purse is given
+      local thu = realTime({ year = 2033, month = 6, day = 9, hour = 0 })
+      srv = thu - 30; setClock(thu + 30)
+      local l5 = q.daily
+      _update(31)
+      ck(q.daily == l5, "a clock a minute ahead: the list waits for the server's midnight")
+      srv = thu + 5; setClock(thu + 65)
+      _update(31)
+      ck(q.daily ~= l5 and q.rday == realDate("%Y%m%d", thu), "then rolls on the server's new day")
+      srv = thu + 15 * 3600; setClock(srv + 60)
+      for _, x in ipairs(q.daily) do finish(x); T:ClaimQuest(x) end
+      ck(b.purses == purses + 2 and T:FairePurseGiven(), "and its Purse is given")
       GetServerTime = nil
       date = realDate
     ''')

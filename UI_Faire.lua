@@ -105,19 +105,7 @@ function TCF:FaireBannerNew()
 end
 
 ---------------------------------------------------------------- asking first
-local function confirm(text, fn)
-  if StaticPopup_Show and StaticPopupDialogs then
-    StaticPopupDialogs.TAPCATFOREVER_FAIRE = StaticPopupDialogs.TAPCATFOREVER_FAIRE or {
-      text = "%s", button1 = YES or "Yes", button2 = NO or "No",
-      OnAccept = function(_, data) if type(data) == "table" and data.fn then data.fn() end end,
-      timeout = 0, whileDead = true, hideOnEscape = true,
-    }
-    local dlg = StaticPopup_Show("TAPCATFOREVER_FAIRE", text)
-    if dlg then dlg.data = { fn = fn } end
-  else
-    fn()
-  end
-end
+local function confirm(text, fn) return TCF.UI.FaireConfirm(text, fn) end   -- UI_FaireBounties.lua
 
 ---------------------------------------------------------------- words shared by the views and their tooltips
 local function prizeExists(p)

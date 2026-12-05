@@ -19,9 +19,10 @@ local COUNTERS = {
   -- (1.8.0) seconds the cat you play has spent fighting in Adventure (Adventure.lua AdvTick)
   advFight  = function(db) return tonumber(db.stats.advFight) or 0 end,
 }
--- (1.8.0) Faire Bounties: counters that fill by themselves while the cat fights or explores, so one of
--- the three daily bounties always fills during a flight or a crafting queue
-TCF.QUEST_IDLE = { kills = true, bosses = true, stages = true, expeditions = true, advFight = true }
+-- (1.8.0) Faire Bounties: counters that fill by themselves while the cat fights in Adventure, so one of
+-- the three daily bounties always fills during a flight or a crafting queue. (Expeditions count only the
+-- ones you send, so "Send Them Off" isn't one of these.)
+TCF.QUEST_IDLE = { kills = true, bosses = true, stages = true, advFight = true }
 -- These counters read classData. Before 1.6.0 that belonged to the logged-in character, so
 -- their progress was kept per character (see charProgress). Since 1.6.0 the cats are the
 -- account's (AccountCats.lua): new quests count them like any other counter, and quests rolled
@@ -96,10 +97,23 @@ local function dailyPool(self, db, skip)
   -- "Growing Up" needs a cat that can still gain a level (levels stop at TCF.MAX_LEVEL)
   local canLevel = false
   for _, cd in pairs(db.classData) do if cd.level < (TCF.MAX_LEVEL or math.huge) then canLevel = true end end
+  -- (1.8.0) "Into the Unknown" needs a cat with an Adventure stage it hasn't cleared yet
+  local stagesLeft = true
+  local tiers = TCF.TIERS and #TCF.TIERS or 0
+  if tiers > 0 and TCF.AdvStageCode and TCF.AdvStages then
+    local ok, last = pcall(function() return TCF.AdvStageCode(tiers, TCF:AdvStages(tiers)) end)
+    if ok and type(last) == "number" then
+      stagesLeft = false
+      for _, cd in pairs(db.classData) do
+        local best = type(cd) == "table" and type(cd.adv) == "table" and tonumber(cd.adv.best) or 0
+        if best < last then stagesLeft = true end
+      end
+    end
+  end
   for i, tpl in ipairs(TCF.QUEST_TEMPLATES.daily) do
     -- (1.7.17) a profession quest only for a trade one of the cats has (TradeQuests.lua)
     local open = not TCF.QuestCounterOpen or TCF:QuestCounterOpen(tpl[3])
-    if (tpl[3] ~= "levels" or canLevel) and open and not (skip and skip[tpl[1]]) then pool[#pool + 1] = i end
+    if (tpl[3] ~= "levels" or canLevel) and (tpl[3] ~= "stages" or stagesLeft) and open and not (skip and skip[tpl[1]]) then pool[#pool + 1] = i end
   end
   return pool
 end
@@ -206,17 +220,34 @@ local function migrateQuest(quest, db)
   quest.char = TCF.charKey
 end
 
+-- (1.8.0) the server's day the daily list was rolled on (rday; a list from before 1.8.0: its local day)
+local function listDay(q)
+  if type(q.rday) == "string" and q.rday ~= "" then return q.rday end
+  return type(q.day) == "string" and q.day or ""
+end
+-- (1.8.0) a new daily list is due: only on a later day by the server's clock (TCF.FaireNewDay), so moving
+-- the computer's clock back and forth never rolls another, and a clock running a little ahead waits for
+-- the server's midnight (q.day "": the quests were reset)
+function TCF:QuestDayDue()
+  local q = self.db and self.db.quests
+  if type(q) ~= "table" or type(q.day) ~= "string" or q.day == "" then return true end
+  if TCF.FaireNewDay then return TCF.FaireNewDay(listDay(q)) ~= nil end
+  return q.day ~= date("%Y%m%d")
+end
+
 function TCF:EnsureQuests()
   local db = self.db
   db.quests = db.quests or { day = "", week = "", daily = {}, weekly = {} }
   local q = db.quests
   local today = date("%Y%m%d")
-  if q.day ~= today then
+  if self:QuestDayDue() then
     -- (1.8.0) yesterday's list is paid out below, after the new one is in place
     -- (the day is known by q.id, as TCF.FaireBountyDayKey reads it, so its Purse is never given twice)
     -- (sday: the server's day it was rolled on, and its local day, for the Purse and the punch card week)
     local old, oldDay, oldS, oldL = q.daily, "#" .. tostring(tonumber(q.id) or 0), q.sday, q.day
-    q.sday = q.day ~= "" and date("%Y%m%d", GetServerTime and GetServerTime() or time()) or nil   -- "": quests reset (test tools)
+    local rday = TCF.FaireServerDay and TCF.FaireServerDay() or today
+    q.sday = q.day ~= "" and rday or nil   -- "": quests reset (test tools)
+    q.rday = rday
     q.day = today
     q.id = (tonumber(q.id) or 0) + 1   -- tells days apart (the test tools' "New day" keeps the date)
     q.daily = {}
