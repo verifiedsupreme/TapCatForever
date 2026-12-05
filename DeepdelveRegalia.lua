@@ -45,7 +45,7 @@ for _, r in ipairs(DD.RELIC_REWARDS) do if r.key == "sulfpick" then r.clears = N
 local chips = TCF.ITEMS.set_ddreg_chips
 if not chips then
   chips = { id = "set_ddreg_chips", slot = "tap", art = "gem", name = "Crystal Chips", rarity = 4, c1 = { 0.78, 0.62, 1 },
-            icon = "INV_Misc_Gem_Crystal_02", source = "set", set = DD.REGALIA_SET, word = "tap effect" }
+            icon = "INV_Misc_Gem_Crystal_02", source = "set", set = DD.REGALIA_SET, word = "tap effect", deepdelveSet = "regalia" }
   chips.price = TCF.RARITY[chips.rarity].price
   TCF.ITEMS[chips.id] = chips
   TCF.ITEM_LIST[#TCF.ITEM_LIST + 1] = chips
