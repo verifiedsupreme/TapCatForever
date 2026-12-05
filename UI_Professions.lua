@@ -375,8 +375,8 @@ TCF.UI.Builders.professions = function(page, win)
       local between = to - 1 > lvl + 1 and string.format("levels %d to %d add nothing by themselves", lvl + 1, to - 1)
         or string.format("level %d adds nothing by itself", lvl + 1)
       tt:AddLine(string.format("Each click already pays the most it can, %d seconds of a %s's output, and is as fast as a tool makes it, " ..
-        "so %s. This upgrade buys all %d levels at once, for %s Trade Gold.",
-        maxSecs, f.spotNoun, between, to - lvl, TCF.FormatBig(cost)), 1, 1, 1, true)
+        "so %s. This upgrade buys %s at once, for %s Trade Gold.",
+        maxSecs, f.spotNoun, between, to - lvl == 2 and "both levels" or string.format("all %d levels", to - lvl), TCF.FormatBig(cost)), 1, 1, 1, true)
     end
     local cd = TCF:ToolCooldown(fam)
     if cd > 0.75 then

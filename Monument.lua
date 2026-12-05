@@ -3,14 +3,17 @@
 -- The Monument: a statue of your cat that the whole account builds with Trade Gold, the one place
 -- Trade Gold goes outside a cat's own business. Any cat can pour its gold in; selling a business
 -- never takes the Monument down (it lives in TapCatForeverDB.monument, account-wide).
---   * Tier n costs MONUMENT_BASE * n^MONUMENT_POWER Trade Gold (1.2e5 * n^12: tier 1 is 120K, tier 5
---     about 2.9e13, tier 10 1.2e17, tier 20 about 4.9e20, tier 30 about 6.4e22). Gold poured past a
---     tier counts toward the next one. (1.8.0 retune: it was 1e9 * 8^n, set when Renown was broken.
+--   * Tier n costs MONUMENT_BASE * n^MONUMENT_POWER Trade Gold up to tier MONUMENT_KNEE (1.2e5 * n^12:
+--     tier 1 is 120K, tier 5 about 2.9e13, tier 10 1.2e17, tier 20 about 4.9e20), then
+--     cost(20) * (n / 20)^MONUMENT_TAIL (squared: tier 25 about 7.7e20, tier 30 about 1.1e21; all of
+--     tiers 21-30 about 8.1e21, 8 times tiers 1-20). Gold poured past a tier counts toward the next one. (1.8.0 retune: it was 1e9 * 8^n, set when Renown was broken.
 --     On the fixed Renown curve a player's income grows fast for a month and then only about
 --     steadily, so a cost that grows by the same factor every tier put the Gold statue a year away
 --     and Mithril out of reach. With the power the factor shrinks as tiers go up. tools/trade_sim.py
 --     --renown, good player: bronze about day 10, silver about day 27, gold about day 56, mithril about
---     day 238, diamond decades (the very long goal); casual player about twice as long.)
+--     day 238, diamond about day 950-1000 (the very long goal, about 2.5 years; the flatter tail past
+--     tier 20 keeps it there, n^12 all the way put it about 40 years off); casual player about twice
+--     as long or more.)
 --   * Every tier: +1% Trade Gold for every cat on the account (Professions.lua TCF:EarnGold
 --     multiplies by TCF:MonumentMult) and, once, 50 * n TapCoins (at most 1,000 for a tier; 1.8.0:
 --     halved from 100 * n, at most 2,000, so the faster tiers don't flood TapCoins).
@@ -53,10 +56,11 @@
 local ADDON, TCF = ...
 local floor, min, max = math.floor, math.min, math.max
 
-TCF.MONUMENT_BASE, TCF.MONUMENT_POWER = 1.2e5, 12   -- tier n costs BASE * n^POWER (1.8.0)
+TCF.MONUMENT_BASE, TCF.MONUMENT_POWER = 1.2e5, 12   -- tier n costs BASE * n^POWER up to the knee (1.8.0)
+TCF.MONUMENT_KNEE, TCF.MONUMENT_TAIL = 20, 2   -- past tier 20: cost(20) * (n / 20)^TAIL
 TCF.MONUMENT_BONUS = 0.01                 -- Trade Gold per tier, every cat
 TCF.MONUMENT_COINS, TCF.MONUMENT_COINS_CAP = 50, 1000   -- TapCoins for tier n: 50 * n, at most 1,000
-TCF.MONUMENT_MAX_TIER = 300               -- "finished" (tier 300 alone costs about 6e34: never in play)
+TCF.MONUMENT_MAX_TIER = 300               -- "finished" (tier 300 alone costs about 1.1e23, tiers 1-300 about 1.1e25: never in play)
 TCF.EXCHANGE_WEEKLY = 300                 -- TapCoins a week, whole account
 TCF.EXCHANGE_SECONDS = 120                -- a coin costs 2 minutes of the cat's gathering income
 TCF.EXCHANGE_RISE = 0.01                  -- 1% more for each coin bought this week
@@ -122,7 +126,11 @@ function TCF:MonumentMult()
   return 1 + TCF.MONUMENT_BONUS * min(TCF.MONUMENT_MAX_TIER, floor(t))
 end
 
-function TCF.MonumentCost(n) return TCF.MONUMENT_BASE * n ^ TCF.MONUMENT_POWER end
+function TCF.MonumentCost(n)
+  local k = TCF.MONUMENT_KNEE
+  if n <= k then return TCF.MONUMENT_BASE * n ^ TCF.MONUMENT_POWER end
+  return TCF.MONUMENT_BASE * k ^ TCF.MONUMENT_POWER * (n / k) ^ TCF.MONUMENT_TAIL
+end
 
 function TCF:MonumentNeed()
   local m = mon(self)

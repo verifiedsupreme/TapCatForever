@@ -125,7 +125,7 @@ def check(seed, load_addon):
       btn, label = button()
       if btn then
         local tx = tip(btn)
-        ck(tx:find("level 59 adds nothing by itself", 1, true) and tx:find("all 2 levels at once", 1, true), "one dead level in between: " .. tx)
+        ck(tx:find("level 59 adds nothing by itself", 1, true) and tx:find("buys both levels at once", 1, true) and not tx:find("all 2 levels", 1, true), "one dead level in between: " .. tx)
       end
       s.tools[fam] = 59
       btn, label = button()

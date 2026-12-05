@@ -29,9 +29,13 @@ def check(seed, load_addon):
       ck(T:ExchangeBuy(1) == false, "nothing to buy before tier 1")
 
       -- costs
-      -- (1.8.0 retune) tier n costs 1.2e5 * n^12; TapCoins 50 * n, at most 1,000
-      ck(T.MONUMENT_BASE == 1.2e5 and T.MONUMENT_POWER == 12, "the constants")
+      -- (1.8.0 retune) tier n costs 1.2e5 * n^12 up to tier 20, then cost(20) * (n / 20)^2; TapCoins 50 * n, at most 1,000
+      ck(T.MONUMENT_BASE == 1.2e5 and T.MONUMENT_POWER == 12 and T.MONUMENT_KNEE == 20 and T.MONUMENT_TAIL == 2, "the constants")
       ck(near(T.MonumentCost(1), 1.2e5) and near(T.MonumentCost(10), 1.2e17) and near(T.MonumentCost(20), 1.2e5 * 20 ^ 12), "tier n costs 1.2e5 * n^12")
+      ck(near(T.MonumentCost(21), 1.2e5 * 20 ^ 12 * 1.05 ^ 2) and near(T.MonumentCost(30), 1.2e5 * 20 ^ 12 * 2.25), "past tier 20 the cost grows as (n / 20)^2")
+      local s20, s30 = 0, 0
+      for n = 1, 30 do local c = T.MonumentCost(n); s30 = s30 + c; if n <= 20 then s20 = s20 + c end end
+      ck(s30 < 10 * s20, "tiers 1-30 cost less than 10 times tiers 1-20 (diamond within reach): " .. s30 / s20)
       local up = true
       for n = 2, 300 do
         local r = T.MonumentCost(n) / T.MonumentCost(n - 1)
