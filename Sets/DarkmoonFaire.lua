@@ -34,7 +34,7 @@ TCF.AddCosmeticSet({
       art = "dmf_tophat",
       name = "Ringmaster's Top Hat",
       rarity = 4,
-      icon = "INV_Misc_Bandana_03",
+      icon = "INV_Helmet_17",
       word = "top hat",
       anim = {
         {

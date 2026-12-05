@@ -321,7 +321,7 @@ SET = {
     "preview_fur": "fur_snow",
     "pieces": [
         {"id": "set_dmf_tophat", "slot": "head", "kind": "head", "art": A("tophat"), "name": "Ringmaster's Top Hat", "rarity": 4,
-         "icon": "INV_Misc_Bandana_03", "word": "top hat",
+         "icon": "INV_Helmet_17", "word": "top hat",
          "svg": hat(), "layers": {"band": hat_band(), "glow": hat_glow()},
          "anim": [
              {"kind": "scroll", "sprite": "a_shine", "mask": K(A("tophat"), "band"), "scale": 70, "vx": 40, "vy": 4, "color": [1.0, 0.92, 0.7], "blend": "ADD", "alpha": 0.6},

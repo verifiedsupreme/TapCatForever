@@ -97,7 +97,9 @@ def check(seed, load_addon):
     ck("back tomorrow" in ev("T:CasinoStatsLine()"), "the stats line says lucky odds are back tomorrow")
     st = deal([1, 9, 13, 7])
     ck(st.pay == 250, "house odds: blackjack pays 3 to 2 again (%s)" % st.pay)
-    ex("C.slots.wagered, C.slots.won = 0, 0")
+    # keep the day's net far past the cap while measuring: losing back under it brings lucky odds back,
+    # and a run that dipped under it mixed lucky spins into the house-odds rate (a flaky 0.303 hit rate)
+    ex("C.slots.wagered, C.slots.won = 0, 0; C.luck.net = 1e12")
     rtpH, hitH = ev("{_slots(30000, 10)}").values()
     ck(0.28 < hitH < 0.302 and ev("(T:SlotsExactRTP())") < 1, "house odds: Lucky Respin is off, lines pay as often as without it (%.4f, hits %.4f)" % (rtpH, hitH))
     ex("C.luck.net = 50000")

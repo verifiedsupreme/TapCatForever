@@ -116,6 +116,7 @@ def check(seed, load_addon):
         ck(it and it.set == "dmf" and it.faireSet and it.source == "set" and it.slot == p.kind and it.rarity == 4 and it.name == p.name,
           "Carnival piece " .. p.id .. " -> " .. tostring(p.item))
         ck(it and not it.chestSet and not it.bossName and not it.realDungeon, p.id .. ": never in chests, bosses or dungeons")
+        ck(it and it.icon == p.icon, p.id .. ": the set piece and the prize share an icon: " .. tostring(it and it.icon) .. " / " .. tostring(p.icon))
         if it then
           seen[it.id] = true
           if it.slot == "tap" or it.slot == "pet" then for _, a in ipairs(it.arts or { it.art }) do want("Art/v/t_" .. a .. ".tga") end end
@@ -174,6 +175,23 @@ def check(seed, load_addon):
           ck(how:find("featured Legendary", 1, true) and how:find("50%", 1, true) and how:find("400 Faire Tokens", 1, true), it.id .. ": the Legendary's odds: " .. how)
         end
       end
+      -- the Collection's Sets list: the Faire tag and the Faire's own where-to-get-it lines, never the Adventure boss line
+      ck(T.CosmeticSetTag(def) == "Faire", "the Sets list tags the set Faire: [" .. tostring(T.CosmeticSetTag(def)) .. "]")
+      local tl = {}
+      local tt = { AddLine = function(_, s) tl[#tl + 1] = s end }
+      T:CosmeticSetTooltip(tt, def)
+      local tip = table.concat(tl, " | ")
+      ck(not tip:find("Adventure", 1, true) and not tip:find("from a boss", 1, true), "the set tooltip is not an Adventure set: " .. tip)
+      ck(tip:find("Sayge's Darkmoon Deck", 1, true) and tip:find("two pieces of this set are featured each fortnight", 1, true)
+        and tip:find("Lhara's Curios", 1, true) and tip:find("150 Faire Tokens", 1, true) and tip:find("title of the Darkmoon", 1, true),
+        "the set tooltip says where the pieces come from: " .. tip)
+      for _, l in ipairs(tl) do ck(plain(l), "set tooltip plain line: " .. l) end
+      local srcLines = T:FaireSetSourceLines(def)
+      ck(#srcLines >= 3 and #srcLines <= 4, "three or four source lines: " .. #srcLines)
+      for _, other in ipairs(T.COSMETIC_SETS or {}) do
+        if other ~= def and not other.faire then ck(T.CosmeticSetTag(other) ~= "Faire", "only the Faire set is tagged Faire: " .. tostring(other.key)) end
+      end
+
       -- the banner: each live prize is featured now or on a later fortnight; a later patch's never
       local realQWK = T.QuestWeekKey
       T.QuestWeekKey = function() return F.EPOCH end

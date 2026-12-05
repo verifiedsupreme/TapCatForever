@@ -196,6 +196,24 @@ function TCF:FaireSetLines(it, def)
   return out
 end
 
+-- the Sets list (ItemSets.lua TCF:CosmeticSetTooltip): where the Darkmoon Carnival set comes from
+function TCF:FaireSetSourceLines(def)
+  local out = {}
+  out[1] = "Sayge's Darkmoon Deck: two pieces of this set are featured each fortnight. Half of all Epic draws are one of that fortnight's two featured Epics"
+  if self.db and self.FaireBanner and self.FaireBannerDaysLeft then
+    local mine = {}
+    for _, x in ipairs(def.items) do mine[x.id] = true end
+    local now = {}
+    for _, p in ipairs(self:FaireBanner().epics) do if mine[p.item] then now[#now + 1] = p.name end end
+    if #now > 0 then
+      out[#out + 1] = string.format("Featured now: %s, %s left", table.concat(now, " and "), days(self:FaireBannerDaysLeft()))
+    end
+  end
+  out[#out + 1] = string.format("Once a piece's fortnight has passed, Lhara's Curios sells it for %d Faire Tokens", F.PAST_EPIC_PRICE)
+  out[#out + 1] = "Every cat on your account gets each piece. Pieces never come from chests"
+  return out
+end
+
 ---------------------------------------------------------------- test mode
 if TCF.RegisterTestBoost then
   -- every look the Faire gives: the live featured prizes, the whole Carnival set, each deck's card and halo
