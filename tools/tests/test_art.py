@@ -152,7 +152,7 @@ def check(seed, load_addon):
 
       -- every set (tools/sets/*.py): pieces from different bosses of its own zone, drawings and animations present
       for _, def in ipairs(T.COSMETIC_SETS) do
-       if def.prof or def.chest then
+       if def.prof or def.chest or def.deepdelve then
         -- (1.7.0) a crafted set: every piece has a recipe in its profession, a drawing and a cheap animation.
         -- (1.7.12) a chest set: no zone, bosses or recipes; every piece is the set's rarity and chests can drop it
         for _, it in ipairs(def.items) do

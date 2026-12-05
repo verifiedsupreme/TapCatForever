@@ -27,22 +27,22 @@ from make_casino_art import P, L, C, E, R, shine, star, INK, GOLD, GOLD2
 # per biome: (block key, variants) in cell order
 ATLAS = {
     1: [("dirt", 4), ("clay", 2), ("gravel", 2), ("roots", 2), ("grass", 2), ("o_copper", 2), ("g_malachite", 1),
-        ("geode_topsoil", 1)],
+        ("geode_topsoil", 1), ("chest", 1)],
     2: [("sandstone", 4), ("clay", 2), ("gravel", 2), ("o_copper", 2), ("o_tin", 2), ("g_malachite", 1), ("g_tigerseye", 1),
-        ("geode_copper", 1), ("relic_candle", 1)],
+        ("geode_copper", 1), ("relic_candle", 1), ("cache_tattered", 1), ("chest", 1)],
     3: [("stone", 4), ("o_tin", 2), ("o_silver", 2), ("o_copper", 2), ("g_shadowgem", 1), ("g_mossagate", 1), ("g_moonstone", 1),
         ("loose_stone", 2), ("water_stone", 1), ("gas_stone", 1), ("hot_stone", 1), ("r_blackdiamond", 1),
-        ("geode_deadmines", 1), ("relic_lamp", 1)],
+        ("geode_deadmines", 1), ("relic_lamp", 1), ("cache_tattered", 1), ("chest", 1)],
     4: [("granite", 4), ("o_iron", 2), ("o_gold", 2), ("o_tin", 2), ("g_jade", 1), ("g_citrine", 1), ("g_moonstone", 1),
         ("loose_granite", 2), ("water_granite", 1), ("gas_granite", 1), ("hot_granite", 1), ("r_blackdiamond", 1),
-        ("geode_silverstream", 1), ("relic_compass", 1)],
+        ("geode_silverstream", 1), ("relic_compass", 1), ("cache_old", 1), ("chest", 1)],
     5: [("slate", 4), ("o_mithril", 2), ("o_truesilver", 2), ("o_gold", 2), ("g_aquamarine", 1), ("g_citrine", 1),
         ("loose_slate", 2), ("water_slate", 1), ("gas_slate", 1), ("hot_slate", 1), ("r_blackdiamond", 1), ("r_starruby", 1),
-        ("geode_uldaman", 1), ("relic_idol", 1)],
+        ("geode_uldaman", 1), ("relic_idol", 1), ("cache_old", 1), ("chest", 1)],
     6: [("basalt", 4), ("o_thorium", 2), ("o_truesilver", 2), ("o_arcane", 2), ("g_opal", 1), ("g_emerald", 1),
         ("g_sapphire", 1), ("g_diamond", 1), ("loose_basalt", 2), ("water_basalt", 1), ("gas_basalt", 1),
         ("hot_basalt", 1), ("magma", 2), ("o_obsidian", 2), ("r_blackdiamond", 1), ("r_starruby", 1),
-        ("geode_cauldron", 1), ("relic_seal", 1)],
+        ("geode_cauldron", 1), ("relic_seal", 1), ("cache_ancient", 1), ("chest", 1)],
 }
 # liquid.tga (512 x 128, 8 x 2 cells of 64 px): two frames each of water, the water's top, lava, the
 # lava's top, then gas; UD.LIQUID in UI_Deepdelve.lua names the first cell of each
@@ -343,6 +343,8 @@ def tiles(biome):
             elif key in RARE: cells.append(rare_tile(biome, key))
             elif key.startswith("geode_"): cells.append(geode_tile(biome, key))
             elif key.startswith("relic_"): cells.append(relic_tile(biome, key))
+            elif key.startswith("cache_"): cells.append(cache_tile(biome, key))
+            elif key == "chest": cells.append(chest_tile(biome))
             else: cells.append(hazard_tile(biome, key, v))
     o = ""
     for i, svg in enumerate(cells):
@@ -406,6 +408,95 @@ def relic_tile(biome, key):
     o += L("M 8 40 Q 20 36 30 44", ROCK[rock][1], 5, .9)      # rock still over a corner of it
     for x, y, sz in ((50, 14, 6), (12, 18, 4.5), (52, 50, 3.5)):
         o += P(star(4, sz, sz / 4, x, y), "#fff6c0", 0, .95)
+    return o
+
+
+# ---------------------------------------------------------------- maps and caches (M6)
+# a Bloodsail Cache: a pirate chest with a little skull flag, set in the biome's rock; its wood and trim
+# by map tier (DD.MAP_TIERS): wood, dark wood, trim, gem
+CACHE = {
+    "cache_tattered": ("#9a5a32", "#6e3c1e", "#b8b8c0", None),
+    "cache_old": ("#6e4a32", "#4a2e1c", "#d9a441", None),
+    "cache_ancient": ("#5a2f2a", "#3a1a18", "#f2c14e", "#e8304a"),
+    "cache_pirate": ("#2e2630", "#1c161e", "#ffd45a", "#3ad07a"),
+}
+
+
+def cache_tile(biome, key):
+    rng = random.Random("%s-%s" % (biome, key))
+    rock = BIOME_ROCK[biome]
+    wood, dark, trim, gem = CACHE[key]
+    o = block_base(rock, rng) + details(rock, rng)
+    o += E(33, 50, 24, 7, "#000000", 0, .35)                  # its hollow
+    o += L("M 44 30 L 44 6", "#5a4030", 2.6)                   # the flag on its stick
+    o += P("M 44 6 L 60 9 L 56 14 L 60 19 L 44 17 Z", "#1c1820", 2)
+    o += C(51, 12, 2.6, "#f6eed8", 0) + L("M 49 15 L 53 15", "#f6eed8", 1.2)
+    o += R(10, 30, 44, 22, 3, wood, 2.6)                        # the chest
+    o += P("M 10 32 Q 10 18 32 18 Q 54 18 54 32 Z", dark, 2.6)  # the domed lid
+    o += L("M 14 26 Q 32 20 50 26", wood, 2, .8)
+    for x in (16, 48):                                          # the bands
+        o += R(x - 2.5, 19, 5, 33, 1.5, trim, 1.6)
+    o += R(10, 30, 44, 4, 1, trim, 1.6)
+    o += R(27, 30, 10, 11, 2, trim, 2) + C(32, 36, 1.8, INK, 0)  # the lock
+    if gem: o += C(32, 24, 3, gem, 1.4) + C(31, 23, 1, "#ffffff", 0)
+    o += L("M 4 50 Q 14 44 22 50", ROCK[rock][1], 5, .9)       # rock over a corner
+    for x, y, sz in ((8, 12, 5), (24, 10, 3.5)):
+        o += P(star(4, sz, sz / 4, x, y), "#fff6c0", 0, .95)
+    return o
+
+
+# a buried miner's chest: a small plank box with iron corners and a candle stub on the lid
+def chest_tile(biome):
+    rng = random.Random("%s-chest" % biome)
+    rock = BIOME_ROCK[biome]
+    o = block_base(rock, rng) + details(rock, rng)
+    o += E(32, 50, 24, 6, "#000000", 0, .3)
+    o += R(11, 28, 42, 22, 2, WOOD, 2.6)
+    o += L("M 11 36 L 53 36 M 11 43 L 53 43", WOOD3, 1.6, .9)
+    o += R(9, 24, 46, 7, 2, WOOD2, 2.4)
+    for x, y in ((11, 28), (49, 28), (11, 46), (49, 46)):
+        o += R(x - 1, y - 1, 6, 6, 1, IRON, 1.4)
+    o += R(29, 30, 6, 8, 1.5, IRON2, 1.6)
+    o += R(38, 14, 7, 11, 2, "#f4e6c4", 1.8) + P("M 41.5 6 Q 45 10 41.5 14 Q 38 10 41.5 6 Z", "#ffb02e", 1.4)
+    o += L("M 50 52 Q 56 46 62 52", ROCK[rock][1], 5, .9)
+    return o
+
+
+# the treasure map (256 x 256): torn parchment with burnt corners, rock bands across the middle for the
+# hint the game draws on it, a compass rose and the Bloodsail skull. The X (xmark.tga) is drawn in game.
+def treasure_map():
+    rng = random.Random("map")
+    pts = []
+    for k in range(40):
+        t = k / 40.0
+        if t < .25: x, y = 12 + t * 4 * 232, 14
+        elif t < .5: x, y = 244, 14 + (t - .25) * 4 * 228
+        elif t < .75: x, y = 244 - (t - .5) * 4 * 232, 242
+        else: x, y = 12, 242 - (t - .75) * 4 * 228
+        pts.append((x + rng.uniform(-3.5, 3.5), y + rng.uniform(-3.5, 3.5)))
+    edge = "M " + " L ".join("%.1f %.1f" % p for p in pts) + " Z"
+    o = grad("parch", [("0", "#fbf0d2", "1"), (".7", "#efdcae", "1"), ("1", "#d9bd84", "1")], extra=' cx=".5" cy=".45" r=".7"')
+    o += P(edge, "url(#parch)", 5)
+    for cx, cy in ((18, 20), (238, 20), (238, 236), (18, 236)):
+        o += C(cx, cy, 16, "#7a4a22", 0, .35) + C(cx, cy, 9, "#4a2a12", 0, .35)
+    for y in (78, 112, 146, 180):                                 # the rock bands (faded)
+        o += L("M 30 %d Q 128 %d 226 %d" % (y, y + rng.randint(-6, 6), y), "#b08a58", 2.4, .55)
+    for _ in range(26):
+        o += C(rng.uniform(34, 222), rng.uniform(70, 196), rng.uniform(1.2, 2.6), "#a8844f", 0, .4)
+    o += L("M 40 60 Q 70 90 60 120 Q 50 150 90 170 Q 130 190 160 160", "#8a5a2a", 2.4, .7)   # a dotted trail
+    o += '<path d="M 40 60 Q 70 90 60 120 Q 50 150 90 170 Q 130 190 160 160" fill="none" stroke="#fbf0d2" stroke-width="3" stroke-dasharray="4 6"/>'
+    o += C(208, 208, 18, "#f6e6bc", 2.4) + P(star(4, 16, 4, 208, 208), "#c8302e", 1.6) + P(star(4, 9, 2.5, 208, 208, -45), "#5a4030", 1.2)
+    o += L("M 208 186 L 208 182", INK, 2) + C(208, 208, 2, INK, 0)
+    o += L("M 28 30 L 60 62 M 60 30 L 28 62", INK, 8) + L("M 28 30 L 60 62 M 60 30 L 28 62", "#f6eed8", 5)   # the Bloodsail skull
+    o += R(37, 50, 14, 8, 2, "#f6eed8", 2.2) + C(44, 42, 13, "#f6eed8", 2.6)
+    o += C(39.5, 41, 3.4, INK, 0) + C(48.5, 41, 3.4, INK, 0) + L("M 41 54 L 41 58 M 44 54 L 44 58 M 47 54 L 47 58", INK, 1.4)
+    o += L("M 120 30 L 220 30 M 132 40 L 206 40", "#9a7448", 2, .55)                          # faded writing
+    return o
+
+
+def xmark():
+    o = L("M 14 14 L 50 50 M 50 14 L 14 50", INK, 16) + L("M 14 14 L 50 50 M 50 14 L 14 50", "#d8302e", 10)
+    o += L("M 17 15 L 30 28 M 47 16 L 40 23", "#ff8a7a", 3, .8)
     return o
 
 
@@ -1171,6 +1262,8 @@ GROUPS = [
     (512, 512, {"geode_table": geode_table}),
     (256, 256, {"geode_shell": geode_shell, "geode_inside": geode_inside}),
     (64, 64, {"crystal": crystal}),
+    (256, 256, {"map": treasure_map}),
+    (64, 64, {"xmark": xmark}),
 ]
 # drawn larger than they are stored (resampled down for clean edges)
 STORE = {"cat_helm": (128, 128)}

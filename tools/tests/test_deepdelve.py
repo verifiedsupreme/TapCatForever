@@ -102,7 +102,7 @@ def _generation(seed, load_addon):
         for col = 1, 15 do
           local id = a:Cell(r, col)
           local k = BLOCKS[id].kind
-          ck(id == 0 or k == "ore" or k == "gem" or k == "geode" or k == "relic" or own[id], "rock of biome " .. bi .. " at row " .. r .. ": " .. BLOCKS[id].key)
+          ck(id == 0 or k == "ore" or k == "gem" or k == "geode" or k == "relic" or k == "chest" or k == "cache" or own[id], "rock of biome " .. bi .. " at row " .. r .. ": " .. BLOCKS[id].key)
         end
       end
     end
@@ -685,7 +685,7 @@ def _save(seed, load_addon):
   -- broken types are repaired, junk cleaned
   local s = T:ProfState()
   s.dd = { glim = "abc", lifeGlim = -4, up = { pick = "7", junk = 3, oil = 99 }, lifts = { [3] = true, [20] = true, x = true, [4] = 1 },
-           strata = 5, stats = { geodes = "no", blocks = "12" }, rec = -5, runRec = 30, maps = { 1, {}, "x" }, kit = { 5, "lunch" },
+           strata = 5, stats = { geodes = "no", blocks = "12" }, rec = -5, runRec = 30, maps = { 1, {}, { tier = "tattered", seed = 5, pieces = 2, b = 2 }, "x" }, kit = { 5, "lunch" },
            heat = 50, geo = { best = { a = "x", rough = 3, b = 4 } } }
   st = T:DeepdelveState()
   ck(st.glim == 0 and st.lifeGlim == 0 and st.up.pick == 7 and st.up.junk == nil and st.up.oil == 15, "numbers and levels")

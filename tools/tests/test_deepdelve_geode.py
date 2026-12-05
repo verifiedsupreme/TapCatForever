@@ -556,10 +556,10 @@ def _ui(seed, load_addon):
   local v = U.v
   ck(v and v.mode == "hub", "the Hub opens")
   local function frame(e) _clock = (_clock or 0) + e; v.scripts.OnUpdate(v, e) end
-  -- the Cabinet tab: after Upgrades, before Records
+  -- the Cabinet tab: after Upgrades, before Maps (M6) and Records
   local order = {}
   for _, t in ipairs(U.HUB_TABS) do order[#order + 1] = t.key end
-  ck(table.concat(order, ","):find("upgrades,cabinet,records", 1, true), "the Cabinet tab's place: " .. table.concat(order, ","))
+  ck(table.concat(order, ","):find("upgrades,cabinet,maps,records", 1, true), "the Cabinet tab's place: " .. table.concat(order, ","))
   local st = T:DeepdelveState()
   st.cab.c_rosequartz, st.relics.candle = true, true
   st.stats.geodes = { 3, 2, 1, 0 }

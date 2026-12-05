@@ -92,7 +92,7 @@ def check(seed, load_addon):
         end
       end
       local nDungeon = 0
-      for _, d in ipairs(T.COSMETIC_SETS) do if not d.prof and not d.chest then nDungeon = nDungeon + 1 end end
+      for _, d in ipairs(T.COSMETIC_SETS) do if not d.prof and not d.chest and not d.deepdelve then nDungeon = nDungeon + 1 end end
       ck(nSets == 11 and nDungeon == 11, "11 dungeon sets: " .. nSets .. " / " .. nDungeon)
       local nBoss = 0
       for b, list in pairs(T.BOSS_COSMETICS) do nBoss = nBoss + 1; ck(#list >= 1, "boss list not empty: " .. b) end

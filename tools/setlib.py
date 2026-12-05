@@ -121,7 +121,8 @@ def build(SET, out=None, work=None):
         body = {"key": SET["key"], "name": SET["name"], "zone": SET.get("zone"), "vec": vec, "pieces": pieces}
         # (1.7.0) a crafted set (a profession's long chase): no zone or bosses, its recipes are in ProfSets.lua
         # (1.7.12) a chest set: no zone, bosses or recipes; chests of its rarity drop its pieces (Core.lua TCF:RollItem)
-        for k in ("prof", "spec", "title", "chest"):
+        # (1.8.0) a Deepdelve set: no zone, bosses, recipes or chests; Deepdelve gives its pieces (DeepdelveMaps.lua)
+        for k in ("prof", "spec", "title", "chest", "deepdelve"):
             if SET.get(k): body[k] = SET[k]
         f.write("TCF.AddCosmeticSet(%s)\n" % lua(body))
     print("set %s: %d pieces, %d textures -> %s" % (SET["key"], len(pieces), len(vec), path))
