@@ -329,11 +329,12 @@ DD.GEODE_TIER_BY_KEY = {}
 for i, t in ipairs(DD.GEODE_TIERS) do t.index = i; DD.GEODE_TIER_BY_KEY[t.key] = t end
 -- the grades, best first (stats.geodes keeps them in this order). glim and crystal are in v, the biome's
 -- ore Glimmer value; ore: blocks of the biome's ore; secs: Trade Gold seconds of the cat's own income;
--- rare: the chance of a rare find for the cat's Bag
+-- rare: the chance of a rare find for the cat's Bag. A grade with no crystal value (Rough, Shattered) has no crystals
+-- to click: design 4.1 pays Rough a flat 5v
 DD.GEODE_GRADES = {
   { key = "perfect",   name = "Perfect",   glim = 14, crystal = 2, ore = 8, secs = 240, rare = 0.12, color = { 1, 0.84, 0.3 } },
   { key = "clean",     name = "Clean",     glim = 9,  crystal = 2, ore = 5, secs = 160, rare = 0.05, color = { 0.55, 1, 0.6 } },
-  { key = "rough",     name = "Rough",     glim = 5,  crystal = 1, ore = 3, secs = 90,  rare = 0,    color = { 0.9, 0.78, 0.6 } },
+  { key = "rough",     name = "Rough",     glim = 5,  crystal = 0, ore = 3, secs = 90,  rare = 0,    color = { 0.9, 0.78, 0.6 } },
   { key = "shattered", name = "Shattered", glim = 1,  crystal = 0, ore = 0, secs = 40,  rare = 0,    color = { 0.72, 0.72, 0.78 } },
 }
 -- a geode block in each biome's rock (the rock's hardness, so it breaks with the biome's hits); the

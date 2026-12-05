@@ -252,6 +252,9 @@ function UD.LockboxTarget()
   return PX + CX + 8, 266
 end
 
+-- whether Head Up can bank the dive right now (UI_DeepdelveGeode.lua: not in the middle of a geode)
+function UD.CanHeadUp(d) return (d and not d.done) and true or false end
+
 -- the dive ends at once with Head Up (the rope pulls the cat up)
 function UD.HeadUp()
   local v = UD.v
@@ -377,7 +380,7 @@ function UD.RefreshSide(v, d, info, t, bounce)
   setText(p.cartT, info.cart > 0 and string.format("%d %s", info.trips, info.trips == 1 and "trip" or "trips") or "none")
   setText(p.glT, fmt(info.glim))
   setText(p.clean, info.clean and "Head up now for a clean +10%" or "Under 10 s of oil: no bonus")
-  p.up:SetEnabled(not (d.done or v.ending))
+  p.up:SetEnabled(UD.CanHeadUp(d) and not v.ending)
 end
 
 ---------------------------------------------------------------- tooltips
@@ -564,7 +567,7 @@ function UD.RefreshHUD(v, d, info, t, bounce)
   setText(h.ladT, tostring(info.ladders))
   setText(h.cartT, info.cart > 0 and tostring(info.trips) or "-")
   setText(h.glT, fmt(info.glim))
-  h.up:SetEnabled(not (d.done or v.ending))
+  h.up:SetEnabled(UD.CanHeadUp(d) and not v.ending)
 end
 
 ---------------------------------------------------------------- the Dive Report
@@ -785,10 +788,7 @@ function UD.BuildConfirm(v)
   O.pause:SetPoint("BOTTOM", 0, 6)
   O.up:SetPoint("RIGHT", O.pause, "LEFT", -6, 0)
   O.stay:SetPoint("LEFT", O.pause, "RIGHT", 6, 0)
-  U.Tip(O.up, function(tt)
-    tt:AddLine("Head Up", 1, 0.82, 0)
-    tt:AddLine("Banks the whole haul now and leaves the mine. With 10 seconds of oil left it counts as a clean dive.", 1, 1, 1, true)
-  end)
+  U.Tip(O.up, function(tt) UD.ConfirmUpTip(tt) end)
   U.Tip(O.pause, function(tt)
     tt:AddLine("Pause and leave", 1, 0.82, 0)
     tt:AddLine("The dive waits, paused, with its oil and pouch as they are. Open Deepdelve again to carry on. Logging out banks it.", 1, 1, 1, true)
@@ -799,11 +799,16 @@ function UD.BuildConfirm(v)
   end)
   return O
 end
+function UD.ConfirmUpTip(tt)
+  tt:AddLine("Head Up", 1, 0.82, 0)
+  tt:AddLine("Banks the whole haul now and leaves the mine. With 10 seconds of oil left it counts as a clean dive.", 1, 1, 1, true)
+end
 function UD.AskClose()
   local v = UD.v
   if not v.confirm then return false end
   v.blocked = true
   if v.d then v.d:Pause(true) end
+  v.confirm.up:SetEnabled(UD.CanHeadUp(v.d))
   v.confirm:Open()
   return true
 end
@@ -814,7 +819,11 @@ function UD.ConfirmChoice(what)
   v.confirm:Close()
   v.blocked = nil
   if what == "up" then
-    if d and not d.done then d:Pause(false); d:HeadUp() end
+    if d and not d.done then
+      d:Pause(false)
+      -- (Head Up can wait, in the middle of a geode: then this is Keep digging)
+      if d:HeadUp() == nil and not d.done then TCF:PlaySound("click"); return end
+    end
     -- banked: the Hub shows next time, with this dive's report on its Dive tab
     if d then d:PopEvents() end
     v.ending = nil

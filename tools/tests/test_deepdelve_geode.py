@@ -18,8 +18,11 @@
 #   first Perfect geode of the day pays 5 TapCoins once; new crystals and relics go into the Cabinet;
 #   rows of 6 crystals and 4 and 8 relics give their cosmetics (when the item is in the game) and all 18
 #   crystals the title; save repair drops junk, merging two cats unions the Cabinet.
-# Also: test boosts, the overlay and the Cabinet tab on screen (full and compact), the report lines,
-# the art, and plain player-facing text.
+# Also: test boosts (registered under Deepdelve, and what each dive boost does), the overlay and the
+# Cabinet tab on screen (full and compact), no listening or strikes while the dive is paused, the
+# "Head up?" box waits for the geode, the right column fits, the Records tab's geode stats, the report
+# lines (the Kit's lines are kept), a bomb that knocks the cat out keeps what it dug, the chamber's
+# Ember, the Deepdelve source name, the art, and plain player-facing text.
 import os, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -104,10 +107,11 @@ def _game(seed, load_addon):
     for s = 1, 40 do
       local g = DD.NewGeode(PG.Hash(base, tier, s), tier, {})
       ck(#g.seams == T9.seams, "tier " .. tier .. " has its seams: " .. #g.seams)
+      local lo, hi = DD.GeodeSegRange(tier)
       for k, sm in ipairs(g.seams) do
         local main = 0
         for _, sg in ipairs(sm) do if not sg.branchOf and not (sg.prev and sg.prev.branchOf) then main = main + 1 end end
-        ck(#sm >= 3 and main <= 5, "3 to 5 parts a seam (tier " .. tier .. "): " .. #sm)
+        ck(#sm >= 3 and main >= lo and main <= hi and hi <= 5, "3 to 5 parts a seam, fewer deeper (tier " .. tier .. "): " .. main)
       end
       -- seams never cross: parts of different seams stay apart
       for i, a in ipairs(g.segs) do
@@ -173,7 +177,8 @@ def _game(seed, load_addon):
       for _ = 1, 10 do h2:Step(0.05) end
     end
     ck(n == (ear >= 3 and 4 or 3) and h2.grade == 4 and h2.why == "stress", "Ear " .. ear .. ": shattered after " .. n .. " misses")
-    ck(h2.stressMax == DD.EarStress(ear) and near(h2.crystalT, 4 + ear) and near(h2.strikeR, 9 * (1 + 0.15 * ear)), "the Ear's numbers")
+    ck(h2.stressMax == DD.EarStress(ear) and near(h2.crystalT, 4 + ear) and near(h2.listenR, 44 * (1 + 0.15 * ear)), "the Ear's numbers")
+    ck(near(h2.strikeR, N.GEO_STRIKE), "the Ear never widens the strike: " .. h2.strikeR)
   end
   -- a fault point: 2 Stress
   local f = DD.NewGeode(PG.Hash(base, "fault"), 7, {})
@@ -214,8 +219,12 @@ def _game(seed, load_addon):
   ck(p.result.glim == 14 * 2 + 2 * 2 * 1 and p.result.oreN == 8 and p.result.secs == 240, "Perfect loot: " .. p.result.glim)
   for _ = 1, 20 * 7 do p:Step(0.05) end
   ck(p.phase == "gone", "the result closes by itself")
-  local r = graded(2); for _ = 1, 20 * 6 do r:Step(0.05) end
-  ck(r.result.glim == 5 * 2 + 1 * 2 * 0 and r.result.oreN == 3 and r.result.secs == 90, "Rough loot")
+  local r = graded(2)
+  ck(r.grade == 3 and #r.crystals == 0, "a Rough geode has no crystals to click")
+  for _ = 1, 14 do r:Step(0.05) end
+  ck(r.phase == "result", "a Rough geode goes straight to its result: " .. r.phase)
+  ck(r.result.glim == 5 * 2 and r.result.crystals == 0 and r.result.oreN == 3 and r.result.secs == 90, "Rough loot: a flat 5v")
+  ck(DD.GEODE_GRADES[3].crystal == 0 and DD.GEODE_GRADES[4].crystal == 0, "Rough and Shattered pay nothing a crystal")
   -- collecting every crystal ends the glow at once
   local c = graded(0)
   for _ = 1, 12 do c:Step(0.05) end
@@ -308,6 +317,15 @@ def _dive(seed, load_addon):
   ck(d:Click(cat.c + 1, cat.r) == false and d:HeadUp() == nil and not d.done, "clicks and Head Up wait")
   ck(d:GeodeListen(100, 100) >= 0, "the dive listens for the UI")
   local g = d.geo
+  -- paused (the "Head up?" box, the page left): no listening, no strikes, the lantern waits
+  local ps = g.segs[1]
+  d:Pause(true)
+  local gt0 = g.t
+  steps(d, 40)
+  ck(d:GeodeListen((ps.x1 + ps.x2) / 2, (ps.y1 + ps.y2) / 2) == 0 and select(2, d:GeodeListen((ps.x1 + ps.x2) / 2, (ps.y1 + ps.y2) / 2)) == false, "no listening while paused")
+  ck(d:GeodeStrike((ps.x1 + ps.x2) / 2, (ps.y1 + ps.y2) / 2) == nil and not ps.cracked and g.t == gt0, "no strikes while paused, the lantern waits")
+  d:Pause(false)
+  ck(d:GeodeListen((ps.x1 + ps.x2) / 2, (ps.y1 + ps.y2) / 2) > 0.9, "listening again once it carries on")
   for _, s in ipairs(g.segs) do
     while not s.cracked do d:GeodeStrike((s.x1 + s.x2) / 2, (s.y1 + s.y2) / 2); steps(d, 10) end
   end
@@ -344,6 +362,28 @@ def _dive(seed, load_addon):
   d3:Blast(r, c, 2, "bomb")
   ck(d3:Cell(r, c) == 0 and d3.geo == nil and #d3.geodes == 1 and d3.geodes[1].grade == 4, "a blast cracks a geode: Shattered, no game")
   ck(#d3.relicsFound == 1 and d3.relicsFound[1] == "candle" and d3.box.events > 0, "a blast digs a relic out whole")
+  -- a bomb that knocks the cat out still banks what it dug: the relic and the cracked geode are in the result
+  local d4 = DD.NewDive(base + 6, { oil = 1e6, paws = 1 })
+  steps(d4, 30)
+  d4.invuln = 0
+  local kr, kc = d4.cat.r + 1, d4.cat.c
+  local kc2 = (kc > 1) and kc - 1 or kc + 1
+  d4:SetCell(kr, kc, DD.GEODE_BLOCKS[2].id)
+  d4:SetCell(kr, kc2, DD.RELICS[1].block)
+  d4:Blast(d4.cat.r, d4.cat.c, 2, "bomb")
+  local kres = d4.result
+  ck(d4.done and kres and kres.kind == "ko", "the bomb knocks the cat out")
+  ck(kres and #kres.relics == 1 and kres.relics[1] == "candle" and #kres.geodes == 1 and kres.geodes[1].grade == 4
+    and (kres.relicGlim or 0) > 0, "the knockout's result keeps the relic and the cracked geode")
+  -- the chamber's relic (Executus's Ember) is never laid as a block: the chamber finale gives it (M8)
+  for s = 1, 200 do
+    local dv = DD.NewDive(base * 11 + s, { relicSure = true, rec = 404 })
+    if dv.relicPlan then ck(dv.relicPlan.key ~= DD.CHAMBER_RELIC, "no Ember block") end
+  end
+  local cd = DD.NewDive(base + 7, {})
+  steps(cd, 30)
+  ck(cd:ChamberRelic() and not cd:ChamberRelic() and cd.relicsFound[1] == "ember", "the chamber finale gives the Ember once")
+  ck(not DD.NewDive(base + 7, { relics = { ember = true } }):ChamberRelic(), "not to a cat that has it")
 
   -- relics: about 1 dive in 25, one the cat hasn't found, in a biome it can reach
   local n, where = 0, true
@@ -465,6 +505,8 @@ def _bank(seed, load_addon):
   local given = T:DeepdelveCabinetGrant()
   T.tradeQuiet = nil
   ck(#given == 2 and T:Owned("WARRIOR").dd_geode_lantern and T:Owned("WARRIOR").dd_ore_cart_pack, "the row and the 4 relics give their cosmetics: " .. #given)
+  local srcRec = T:ItemSourceRecord("dd_geode_lantern", "WARRIOR")
+  ck(srcRec and srcRec.first[1] == "Deepdelve", "the source is Deepdelve, like the other Deepdelve items: " .. tostring(srcRec and srcRec.first[1]))
   ck(#T:DeepdelveCabinetGrant() == 0, "once")
   ck(not T:Owned("PALADIN").dd_geode_lantern, "for this cat only")
   local titled
@@ -534,7 +576,22 @@ def _ui(seed, load_addon):
   for _, row in ipairs(cp.crystals.rows) do for _, s in ipairs(row.slots) do s.scripts.OnEnter(s) end end
   ck(#tips >= 6, "tooltips")
   -- boosts
-  for _, b in ipairs(DD.GEODE_BOOSTS) do ck(T.TEST_BOOSTS == nil or true, "boost " .. b[1]) end
+  for _, b in ipairs(DD.GEODE_BOOSTS) do
+    local reg
+    for _, tb in ipairs(T.TEST_BOOSTS) do if tb.key == b[1] then reg = tb end end
+    ck(reg and reg.group == "Deepdelve" and reg.fn == b[3] and reg.label == b[2], "boost registered under Deepdelve: " .. b[1])
+  end
+  -- the Records tab: geodes by grade and the best Perfect streak
+  ck(U.SelectHubTab("records"), "select Records")
+  local rstats = {}
+  for _, row in ipairs(v.hubPages.records.boxes[2].rows) do rstats[row.l.text or ""] = row.r.text end
+  ck(rstats["Geodes by grade"] == "3 / 2 / 1 / 0" and rstats["Best Perfect streak"] == "3", "the Records tab's geode stats: " .. tostring(rstats["Geodes by grade"]))
+  ck(#U.RecordLines("stats") <= U.REC_LINES and 32 + U.REC_LINES * U.REC_LINE_H <= U.REC_BOX_H, "the stats fit their box")
+  -- the overlay's right column: its labels fit on one line
+  local CW = U.GEO_W - U.GEO_COL - 10
+  for _, t in ipairs({ U.GeodeCrackedText(18, 18), U.GeodeCrackedText(30, 30), "Crystals glow", "Lantern", "Stress" }) do
+    ck(#t * 6.5 <= CW, "fits the right column: " .. t)
+  end
 
   ---------------------------------------------------------------- a geode in a dive, on screen
   ck(U.SelectHubTab("dive"), "back to Dive")
@@ -562,6 +619,22 @@ def _ui(seed, load_addon):
   ck(O.tinks == 1, "the tink waits 0.3 s")
   frame(0.15)
   ck(O.tinks == 2, "then tinks again")
+  -- the "Head up?" box over a geode: no listening under it, and its Head Up waits for the geode
+  local upOn
+  v.confirm.up.SetEnabled = function(_, x) upOn = x end
+  local tinks0 = O.tinks
+  U.AskClose()
+  ck(d.paused and v.blocked and upOn == false, "the box pauses the dive and its Head Up waits")
+  for _ = 1, 8 do frame(0.1) end
+  ck(O.tinks == tinks0 and not O.onSeam and O.loud == 0, "no listening while the box is open")
+  local tips2 = {}
+  U.ConfirmUpTip({ AddLine = function(_, t) tips2[#tips2 + 1] = t end })
+  ck((tips2[2] or ""):find("Finish the geode first", 1, true), "its tooltip says why")
+  U.ConfirmChoice("up")
+  ck(not d.done and d.geo and not d.paused and v.mode == "dive", "Head Up there keeps digging instead")
+  v.confirm.up.SetEnabled = nil
+  ck(not U.CanHeadUp(d), "the panel's Head Up waits too")
+  frame(0.35)
   ck(U.GeodeClick() == "crack" and s1.cracked, "a click strikes")
   frame(0.05)
   ck(U.DrawSeams(O) >= 1, "the cracked seam is drawn")
@@ -604,6 +677,14 @@ def _ui(seed, load_addon):
   ck(rowGeo, "the Lockbox row names the geodes: " .. table.concat(rl, ", ") .. " geoGlim " .. tostring(rep.result and rep.result.geoGlim))
   ck(#U.HomeLines({ geodes = { 1, 0, 0, 0 }, newCrystals = { "c_amethyst" }, gold = 100, coins = 5,
     finds = { { name = "Black Diamond" } }, bag = { { mat = "copper", n = 3 } }, smelt = 5, smeltN = 2 }) == U.REPORT_LINES, "never more than 3 lines")
+  -- the Kit's lines all stay when they fill the report: the geode count joins a short one
+  local full = table.concat(U.HomeLines({ geodes = { 1, 1, 0, 0 }, newCrystals = { "c_amethyst" }, newRelics = { "seal", "mug" },
+    gold = 100, coins = 5, bag = { { mat = "copper", n = 3 } }, smelt = 5, smeltN = 2 }), " | ")
+  ck(full:find("Into your Bag", 1, true) and full:find("smelted", 1, true) and full:find("Geodes: 1 Perfect, 1 Clean", 1, true),
+    "the Kit's lines and the geodes: " .. full)
+  for _, l in ipairs(U.HomeLines({ geodes = { 2, 1, 1, 1 }, newCrystals = { "c_amethyst" }, newRelics = { "seal" }, gold = 100 })) do
+    ck(#l <= U.REPORT_CHARS, "a geode line that fits: " .. l)
+  end
   -- a logout mid-geode on screen
   U.ToHub()
   local d2 = U.StartDive(1)
@@ -619,8 +700,16 @@ def _ui(seed, load_addon):
   U.ToHub()
   local d3 = U.StartDive(1)
   for _ = 1, 30 do frame(0.05) end
-  for _, b in ipairs(DD.GEODE_BOOSTS) do T:TestBoost(b[1]) end
-  ck(st.geo.perfect == 0 and next(st.cab) == nil or T:DeepdelveCabinet().crystals >= 0, "boosts ran")
+  local bc = d3.cat
+  ck(T:TestBoost("dd_geode_here") and BLOCKS[d3:Cell(bc.r + 1, math.max(1, bc.c))].kind == "geode", "a geode under the cat")
+  ck(T:TestBoost("dd_relic_here") and BLOCKS[d3:Cell(bc.r + 1, math.max(1, bc.c))].kind == "relic", "a relic under the cat")
+  ck(T:TestBoost("dd_geode_play") and d3.geo and d3.geo.phase == "intro", "open a geode now")
+  ck(T:TestBoost("dd_geode_play") == false or d3.geo, "only one geode at a time")
+  ck(T:TestBoost("dd_geode_show"), "show the seams")
+  local allHint = true
+  for _, sg in ipairs(d3.geo.segs) do if not sg.hint then allHint = false end end
+  ck(allHint, "every seam part shows")
+  d3:Finish("headup")
   T:TestBoost("dd_cabinet_fill")
   ck(T:DeepdelveCabinet().crystals == 18 and T:DeepdelveCabinet().relics == 12, "fill the Cabinet")
   T:TestBoost("dd_cabinet_empty")

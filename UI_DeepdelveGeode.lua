@@ -27,6 +27,8 @@ UD.GEO_TINK = 0.3                     -- the tink's throttle
 UD.GEO_LINES, UD.GEO_CRYSTALS, UD.GEO_FAULTS = 32, 8, 6
 
 local GOLDC, RED, GREY = { 1, 0.85, 0.3 }, { 1, 0.4, 0.35 }, { 0.8, 0.8, 0.8 }
+-- the listening sparkles' options, reused every emit (no tables a frame)
+local DUST = { color = { 1, 0.95, 0.7 }, size = 0.6 }
 
 -- one seam line: the client's line widget, or a texture turned to the segment's angle
 local function newLine(parent)
@@ -58,8 +60,9 @@ function UD.BuildGeode(v)
   if v.geoO then return v.geoO end
   local U, UPG = TCF.UI, TCF.UI.PG
   local ART = UD.ART
+  -- (its parent, the playfield holder, already carries the compact scale: the box stays at 1)
   local O = UPG.Overlay(v.fieldHolder, { w = UD.GEO_W + 12, h = UD.GEO_H + 12, dim = 0.55, level = 50 })
-  O.boxScale = v.fs or 1
+  O.boxScale = 1
   v.geoO = O
   local c = O.content
   local bg = c:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetTexture(ART .. "geode_table")
@@ -123,6 +126,7 @@ function UD.BuildGeode(v)
     O.pips[i] = p
   end
   O.seamsL = label("", -132)
+  if O.seamsL.SetWordWrap then O.seamsL:SetWordWrap(false) end
   O.hint = U.Text(c, "GameFontHighlightSmall", "", "LEFT"); O.hint:SetPoint("TOPLEFT", X, -152); O.hint:SetWidth(CW)
   O.loot = U.Text(c, "GameFontHighlightSmall", "", "LEFT"); O.loot:SetPoint("TOPLEFT", X, -56); O.loot:SetWidth(CW)
   O.loot:Hide()
@@ -159,7 +163,6 @@ function UD.OpenGeode(v, d)
   if not g then return end
   local O = UD.BuildGeode(v)
   O.g, O.d = g, d
-  O.boxScale = v.fs or 1
   local T = g.def
   setText(O.title, T.name)
   local sh, gl = T.shell, T.glow
@@ -212,6 +215,9 @@ function UD.DrawSeams(O)
   return n
 end
 
+-- the seams line in the right column (short: the column is 136 px)
+function UD.GeodeCrackedText(n, all) return string.format("Cracked %d of %d", n or 0, all or 0) end
+
 local HINT = {
   intro = "The lantern flickers on.",
   play = "Hover over the stone and listen. Where the dust sparkles brightest and it tinks, strike.",
@@ -244,7 +250,7 @@ function UD.RenderGeode(e)
     O.dirty = false
     UD.DrawSeams(O)
     setText(O.hint, HINT[ph] or "")
-    setText(O.seamsL, string.format("Seams: %d of %d parts cracked", g.cracked, #g.segs))
+    setText(O.seamsL, UD.GeodeCrackedText(g.cracked, #g.segs))
     local sub = over and "" or
       (g.tier >= 6 and "Red points are faults: a strike there costs 2 Stress." or
        g.tier >= 5 and "One seam is tough: each of its parts needs two strikes." or
@@ -300,16 +306,20 @@ function UD.RenderGeode(e)
     else tx:Hide() end
   end
   O.glow:SetAlpha(0.18 + 0.1 * sin(t * 2) + 0.4 * open)
-  -- listening: the dust sparkles brighter near a seam, a tink right on one
-  local x, y, inside = TCF.UI.PG.CursorIn(O.area)
-  if ph == "play" and x and inside then
-    local loud, on = g:Listen(x / UD.GEO_S, y / UD.GEO_S)
+  -- listening: the dust sparkles brighter near a seam, a tink right on one (never while the dive is
+  -- paused or the "Head up?" box is open: the lantern's clock is stopped then)
+  local d = O.d
+  local x, y, inside
+  if ph == "play" and d and not d.paused and not d.done and not v.blocked then x, y, inside = TCF.UI.PG.CursorIn(O.area) end
+  if x and inside then
+    local loud, on = d:GeodeListen(x / UD.GEO_S, y / UD.GEO_S)
     O.ear:ClearAllPoints(); O.ear:SetPoint("CENTER", O.area, "TOPLEFT", x, -y)
     O.ear:SetAlpha(0.12 + 0.75 * loud); O.ear:SetSize(22 + 24 * loud, 22 + 24 * loud); O.ear:Show()
     O.listenAcc = (O.listenAcc or 0) + e * (2 + 26 * loud)
     if O.listenAcc >= 1 then
       O.listenAcc = 0
-      O.P:Emit(UD.GEO_X + x, -UD.GEO_Y + y, 1, "pollen", { color = { 1, 0.95, 0.7 }, size = 0.6 + loud })
+      DUST.size = 0.6 + loud
+      O.P:Emit(UD.GEO_X + x, -UD.GEO_Y + y, 1, "pollen", DUST)
     end
     if on and t - (O.tinkAt or -1) >= UD.GEO_TINK - 1e-6 then
       O.tinkAt = t
@@ -526,6 +536,23 @@ function UD.HeadUpTip(tt)
   return headUpTip(tt)
 end
 
+-- Head Up (the panel's, the compact HUD's and the "Head up?" box's) waits for the geode
+local canHeadUp = UD.CanHeadUp
+function UD.CanHeadUp(d)
+  if d and d.geo and not d.done then return false end
+  return canHeadUp(d)
+end
+local confirmUpTip = UD.ConfirmUpTip
+function UD.ConfirmUpTip(tt)
+  local v = UD.v
+  if v and v.d and v.d.geo and not v.d.done then
+    tt:AddLine("Head Up", 1, 0.82, 0)
+    tt:AddLine("Finish the geode first. Its loot goes into your Lockbox either way, and Pause and leave keeps it waiting for you.", 1, 1, 1, true)
+    return
+  end
+  return confirmUpTip(tt)
+end
+
 -- the status strip while a geode is open
 local hintLine = UD.HintLine
 function UD.HintLine(d)
@@ -562,26 +589,40 @@ function UD.ShowReport(rep)
   end
 end
 
--- the report's lines: the geodes graded and anything new for the Cabinet (on the last line when all
--- three are in use)
-local homeLines = UD.HomeLines
-function UD.HomeLines(rep)
-  local out = homeLines(rep)
-  if not rep then return out end
+-- the report's lines: the geodes graded and a count of what is new for the Cabinet. With a free line
+-- it gets its own; when the Kit's lines fill all three it joins the shortest one that stays short enough
+-- to fit (the lines don't wrap), and otherwise the geode count alone, so no line of the Kit's is lost.
+UD.REPORT_CHARS = 76                  -- about what fits on a report line at 420 px
+function UD.GeodeHomeParts(rep)
   local DD = TCF.DD
-  local parts = {}
   local g = rep.geodes or {}
   local graded = {}
   for i, gr in ipairs(DD.GEODE_GRADES) do
     if (g[i] or 0) > 0 then graded[#graded + 1] = string.format("%d %s", g[i], gr.name) end
   end
-  if #graded > 0 then parts[#parts + 1] = "Geodes: " .. table.concat(graded, ", ") end
-  local new = {}
-  for _, k in ipairs(rep.newRelics or {}) do local rl = DD.RELIC_BY_KEY[k]; if rl then new[#new + 1] = rl.name end end
-  for _, k in ipairs(rep.newCrystals or {}) do local c = DD.CRYSTAL_BY_KEY[k]; if c then new[#new + 1] = c.name end end
-  if #new > 0 then parts[#parts + 1] = "New in the Cabinet: " .. table.concat(new, ", ", 1, min(#new, 2)) .. (#new > 2 and " and more" or "") end
-  if #parts == 0 then return out end
-  local line = table.concat(parts, ". ")
-  if #out < UD.REPORT_LINES then out[#out + 1] = line else out[#out] = line end
+  local geo = (#graded > 0) and ("Geodes: " .. table.concat(graded, ", ")) or nil
+  local n = 0
+  for _, k in ipairs(rep.newRelics or {}) do if DD.RELIC_BY_KEY[k] then n = n + 1 end end
+  for _, k in ipairs(rep.newCrystals or {}) do if DD.CRYSTAL_BY_KEY[k] then n = n + 1 end end
+  local cab = (n > 0) and (n == 1 and "1 new for the Cabinet" or string.format("%d new for the Cabinet", n)) or nil
+  return geo, cab
+end
+local homeLines = UD.HomeLines
+function UD.HomeLines(rep)
+  local out = homeLines(rep)
+  if not rep then return out end
+  local geo, cab = UD.GeodeHomeParts(rep)
+  local line = (geo and cab) and (geo .. ". " .. cab) or geo or cab
+  if not line then return out end
+  if #out < UD.REPORT_LINES then out[#out + 1] = line; return out end
+  for _, try in ipairs({ line, geo or false, cab or false }) do
+    if try then
+      local best
+      for i, l in ipairs(out) do
+        if #l + 2 + #try <= UD.REPORT_CHARS and (not best or #l < #out[best]) then best = i end
+      end
+      if best then out[best] = out[best] .. ". " .. try; return out end
+    end
+  end
   return out
 end

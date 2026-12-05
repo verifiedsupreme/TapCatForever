@@ -3,7 +3,8 @@
 --     depth, the day this cat first got there and its lore in the tooltip; one it hasn't is a dark card
 --   your records: the deepest dive ever and this run's, the best rate, the fastest dive from the
 --     surface to Uldaman (the speed-run line), the Mine Lift stops
---   stats: dives, blocks dug, ore brought home, kobolds bonked, knockouts, time underground
+--   stats: dives, blocks dug, ore brought home, kobolds bonked, knockouts, time underground, geodes by
+--     grade (M5) and the best Perfect streak
 --   today: what is left of the day's limits (Trade Gold, ore into the Bag, rare finds and pity,
 --     TapCoins) and when they reset
 -- Deepdelve.lua and DeepdelveRewards.lua keep the numbers; this file only shows them.
@@ -22,7 +23,7 @@ local function setText(fs, t) if fs.cache ~= t then fs.cache = t; fs:SetText(t) 
 
 UD.REC_TOP = 30                                   -- under the title row
 UD.REC_CARD_W, UD.REC_CARD_H, UD.REC_GAP = 168, 92, 7
-UD.REC_BOX_H, UD.REC_LINES = 196, 7
+UD.REC_BOX_H, UD.REC_LINES, UD.REC_LINE_H = 196, 8, 20
 UD.REC_BOXES = { "records", "stats", "today" }
 UD.REC_BOX_NAME = { records = "Your records", stats = "Stats", today = "Today" }
 
@@ -67,6 +68,12 @@ function UD.RecordLines(box)
     add("Kobolds bonked", fmt(s.kobolds))
     add("Knockouts", fmt(s.ko))
     add("Time underground", clock(s.secs))
+    -- (M5) geodes by grade, best first, and the best Perfect streak
+    local gd = type(s.geodes) == "table" and s.geodes or {}
+    local n = {}
+    for i = 1, #DD.GEODE_GRADES do n[i] = fmt(tonumber(gd[i]) or 0) end
+    add("Geodes by grade", table.concat(n, " / "))
+    add("Best Perfect streak", fmt(type(st.geo) == "table" and tonumber(st.geo.bestStreak) or 0))
   else
     local t = TCF:DeepdelveToday()
     local pay = DD.GAME.pay
@@ -124,8 +131,9 @@ local function buildBox(page, key)
   title:SetTextColor(1, 0.86, 0.45)
   box.title, box.key, box.rows = title, key, {}
   for i = 1, UD.REC_LINES do
-    local l = U.Text(box, "GameFontHighlightSmall", "", "LEFT"); l:SetPoint("TOPLEFT", 12, -32 - (i - 1) * 21); l:SetWidth(150)
-    local r = U.Text(box, "GameFontNormalSmall", "", "RIGHT"); r:SetPoint("TOPRIGHT", box, "TOPRIGHT", -12, -32 - (i - 1) * 21)
+    local y = -32 - (i - 1) * UD.REC_LINE_H
+    local l = U.Text(box, "GameFontHighlightSmall", "", "LEFT"); l:SetPoint("TOPLEFT", 12, y); l:SetWidth(150)
+    local r = U.Text(box, "GameFontNormalSmall", "", "RIGHT"); r:SetPoint("TOPRIGHT", box, "TOPRIGHT", -12, y)
     r:SetWidth(150)
     if l.SetWordWrap then l:SetWordWrap(false) end
     if r.SetWordWrap then r:SetWordWrap(false) end
@@ -214,6 +222,7 @@ function UD.RecordBoxTip(tt, key)
     tt:AddLine("Surface to Uldaman: your fastest dive from the Elwynn grass down to the Uldaman Excavation, timed from when your cat sets off. Dives that start from a lift stop don't count.", 0.8, 0.8, 0.8, true)
   elseif key == "stats" then
     tt:AddLine("Everything this cat has done in Deepdelve.", 1, 1, 1, true)
+    tt:AddLine("Geodes by grade counts them Perfect / Clean / Rough / Shattered. A Perfect streak is Perfect geodes in a row, and any other grade starts it again.", 0.8, 0.8, 0.8, true)
   else
     tt:AddLine("A dive pays Trade Gold in seconds of your cat's own income: 20 seconds, more for depth and ore, and more for Silver, Gold and Truesilver.", 1, 1, 1, true)
     tt:AddLine("Each day the first 2 hours of income are paid in full, the next hour at a quarter, and then nothing until tomorrow.", 0.8, 0.8, 0.8, true)

@@ -38,7 +38,7 @@ UD.UP_TIP = {
   sense = "Ore Sense: every few seconds, ore past your light shows as a blip. Gems and geodes from level 3, rare nodes and relics from level 6.",
   fur = "Thick Fur: one more stamina paw a level, and from level 2 your cat can fall further without getting hurt.",
   luck = "Lucky Paw: more Glimmer from every dive.",
-  ear = "Geologist's Ear: in Geode Seams you hear the seams from further away and can strike a little off them, the crystals glow 1 second longer a level, and level 3 adds a 4th Stress pip.",
+  ear = "Geologist's Ear: in Geode Seams the dust sparkles and the tink reach 15% further from a seam a level (a strike still has to land on it), the crystals glow 1 second longer a level, and level 3 adds a 4th Stress pip.",
   brawl = "Brawler's Paws: your bonks hit creatures harder, so they go down in fewer bonks.",
   gauge = "Gnomish Depth Gauge: loose rock and hazard tells show a cell or more past your light.",
 }

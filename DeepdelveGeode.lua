@@ -14,7 +14,8 @@
 --   shows a hairline toward its neighbours; a miss adds 1 Stress, a red fault point 2. 3 Stress
 --   (4 with Geologist's Ear 3) or the lantern running out shatters it. Twists by tier: Y-seams from
 --   Solid geodes, a two-strike seam from Dense ones, red fault points from Dark Iron ones. Opened, the
---   shell slides apart and crystal clusters glow for 4 s (+1 s an Ear level): click them for more.
+--   shell slides apart and, for a Perfect or Clean geode, crystal clusters glow for 4 s (+1 s an Ear
+--   level): click them for more.
 --   Grades: Perfect (no Stress, open in under 12 s), Clean (1 Stress or less), Rough, Shattered.
 --   Loot goes into the Lockbox, never lost: Glimmer, the biome's ore, Trade Gold seconds (counted in
 --   the dive's pay, inside the day's cap), a rare find roll and, for a Perfect geode, 1 in 8 for a
@@ -46,7 +47,7 @@ local function num(v, d) v = tonumber(v); if not v or v ~= v or v == math.huge o
 ---------------------------------------------------------------- numbers
 N.GEO_EVERY, N.GEO_MINING = 70, 1.5          -- 1 geode a 70 plain rock cells; Mining cats x 1.5
 N.GEO_SIZE, N.GEO_R, N.GEO_SEAM_R = 200, 92, 74
-N.GEO_STRIKE, N.GEO_LISTEN, N.GEO_EAR = 9, 44, 0.15   -- strike and listen radius; Geologist's Ear +15% a level
+N.GEO_STRIKE, N.GEO_LISTEN, N.GEO_EAR = 9, 44, 0.15   -- strike and listen radius; Geologist's Ear: listening +15% a level
 N.GEO_CD = 0.5                                -- seconds between strikes
 N.GEO_STRESS, N.GEO_EAR_PIP = 3, 3            -- Stress that shatters; the Ear level of the 4th pip
 N.GEO_FAULT_R, N.GEO_FAULT_STRESS = 7, 2
@@ -63,12 +64,15 @@ function DD.GeodeTime(tier)
   tier = max(1, min(#DD.GEODE_TIERS, floor(num(tier, 1))))
   return N.GEO_TIME_TOP - (N.GEO_TIME_TOP - N.GEO_TIME_BOTTOM) * (tier - 1) / (#DD.GEODE_TIERS - 1)
 end
--- what Geologist's Ear does at level L
-function DD.EarStrike(L) return N.GEO_STRIKE * (1 + N.GEO_EAR * max(0, num(L, 0))) end
+-- what Geologist's Ear does at level L (design 5.2 #12: it widens the chime, never the strike)
+function DD.EarStrike(L) return N.GEO_STRIKE end
 function DD.EarListen(L) return N.GEO_LISTEN * (1 + N.GEO_EAR * max(0, num(L, 0))) end
 function DD.EarStress(L) return N.GEO_STRESS + ((num(L, 0) >= N.GEO_EAR_PIP) and 1 or 0) end
 function DD.EarCrystal(L) return N.GEO_CRYSTAL + max(0, floor(num(L, 0))) end
--- the parts a seam has, by tier (deeper geodes have more seams, so each is a little shorter)
+-- the parts a seam has, by tier. Design 4.1 says 3 to 5 for every tier; deeper seams are kept to 3 or 4
+-- (and 3) on purpose: with 4 or 5 seams, a Y branch and a two-strike seam, 3 to 5 parts would mean up to
+-- 30 strikes at 0.5 s apart against a 15 to 18 s lantern, leaving no time to listen. Recorded in the
+-- design's 4.1 notes.
 local function segRange(tier)
   if tier <= 3 then return 3, 5 elseif tier <= 6 then return 3, 4 end
   return 3, 3
@@ -264,7 +268,9 @@ function Geode:Step(dt)
     self.t = self.t + dt
     if self.t >= self.timeMax then self.t = self.timeMax; self:Shatter("time") end
   elseif ph == "open" then
-    if self.pt >= N.GEO_OPEN then self:Go("crystals") end
+    if self.pt >= N.GEO_OPEN then
+      if #self.crystals > 0 then self:Go("crystals") else self:Finalize() end
+    end
   elseif ph == "crystals" then
     if self.pt >= self.crystalT then self:Finalize() end
   elseif ph == "result" then
@@ -352,9 +358,9 @@ function Geode:Open()
   if self.stress == 0 and self.t < self.perfectT then self.grade = GRADE.perfect
   elseif self.stress <= 1 then self.grade = GRADE.clean
   else self.grade = GRADE.rough end
-  -- crystal clusters, 3 to 6 by tier, inside the cavity
+  -- crystal clusters, 3 to 6 by tier, inside the cavity (none in a Rough geode: they pay nothing)
   local rng = newRNG(PG.Hash(self.seed, "crystals"))
-  local n = 3 + floor(self.tier / 3)
+  local n = (DD.GEODE_GRADES[self.grade].crystal > 0) and (3 + floor(self.tier / 3)) or 0
   for _ = 1, n * 10 do
     if #self.crystals >= n then break end
     local a, d = rng:Next() * 2 * pi, rng:Range(10, 54)
@@ -481,6 +487,7 @@ local function placeGeodes(d, k, r0, r1)
 end
 
 -- the dive's relic: one this cat hasn't found, in an open biome from the start to one past its deepest
+-- (not the chamber's Ember: Dive:ChamberRelic gives that one)
 local function planRelic(d)
   local lo = d.lo
   local have = lo.relics or {}
@@ -617,6 +624,17 @@ function Dive:FoundRelic(def, r, c)
   self:Emit("relic", { r = r, c = c, block = def.id, key = def.relic, glim = g })
 end
 
+-- Executus's Ember, the chamber's relic: planRelic never lays a block in Ragnaros's chamber, so the
+-- chamber finale (M8) gives it with d:ChamberRelic(). True when the Ember is new to this cat.
+DD.CHAMBER_RELIC = "ember"
+function Dive:ChamberRelic()
+  local rl = DD.RELIC_BY_KEY[DD.CHAMBER_RELIC]
+  if self.done or not rl or (self.lo.relics or {})[rl.key] then return false end
+  for _, k in ipairs(self.relicsFound) do if k == rl.key then return false end end
+  self:FoundRelic(BLOCKS[rl.block], self.cat.r, self.cat.c)
+  return true
+end
+
 -- a geode cracked by a blast never opens: it counts as Shattered
 function Dive:BlastGeode(def, r, c)
   self.geoN = self.geoN + 1
@@ -653,13 +671,16 @@ if Dive.Blast then
         end
       end
     end
-    local opened = blast(self, r, c, radius, why)
-    for _, f in ipairs(found) do
-      if self:Cell(f[1], f[2]) == AIR then
-        if f[3].kind == "relic" then self:FoundRelic(f[3], f[1], f[2]) else self:BlastGeode(f[3], f[1], f[2]) end
+    -- credited before the blast itself: it can hurt the cat to 0 paws and bank the dive, and what it
+    -- digs out must be in that result (the base blast clears every diggable cell in the same circle)
+    if not self.done then
+      for _, f in ipairs(found) do
+        if DD.Diggable(f[3].id) then
+          if f[3].kind == "relic" then self:FoundRelic(f[3], f[1], f[2]) else self:BlastGeode(f[3], f[1], f[2]) end
+        end
       end
     end
-    return opened
+    return blast(self, r, c, radius, why)
   end
 end
 
@@ -680,7 +701,8 @@ end
 -- the UI's clicks on the geode, in geode space
 function Dive:GeodeStrike(x, y) local g = self.geo; if not g or self.done or self.paused then return nil end return g:Strike(x, y) end
 function Dive:GeodeCollect(x, y) local g = self.geo; if not g or self.done or self.paused then return false end return g:Collect(x, y) end
-function Dive:GeodeListen(x, y) local g = self.geo; if not g then return 0, false end return g:Listen(x, y) end
+-- (nothing to hear while the dive is paused: the lantern's clock is stopped then)
+function Dive:GeodeListen(x, y) local g = self.geo; if not g or self.done or self.paused then return 0, false end return g:Listen(x, y) end
 function Dive:GeodeDone()
   local g = self.geo
   if not g or g.phase ~= "result" then return false end
@@ -812,10 +834,10 @@ function TCF:DeepdelveCabinetGrant()
     if r.earned and r.ready and not r.owned then
       local it = TCF.ITEMS[r.id]
       if class == self.db.class and not self.tradeQuiet and self.GrantItem then
-        self:WithOwner(class, self.GrantItem, it, "Deepdelve Cabinet")
+        self:WithOwner(class, self.GrantItem, it, "Deepdelve")
       else
         self:Owned(class)[r.id] = 1
-        if self.NoteItemSource then self:NoteItemSource(r.id, "Deepdelve Cabinet", nil, nil, class) end
+        if self.NoteItemSource then self:NoteItemSource(r.id, "Deepdelve", nil, nil, class) end
       end
       given[#given + 1] = r
     end
