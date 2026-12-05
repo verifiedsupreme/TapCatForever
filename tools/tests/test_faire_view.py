@@ -5,7 +5,8 @@
 # and a broken save; the Odds page shows the very numbers the deck rolls; the pity bars follow the counters;
 # every button does what it says and spends what it says; the header ticket glows at 50 tickets and for a
 # banner the Table hasn't shown; the view's one OnUpdate makes no garbage; the Compendium's Darkmoon page and
-# the "Open the Faire" button on Silas's offer; and the text rules (no exclamation marks, no em dashes) on
+# the "Open the Faire" button on Silas's offer; the layout (the Compendium row fits, Lhara pages every missed prize,
+# "Deal for" packs its icons, compact mode shows the view); and the text rules (no exclamation marks, no em dashes) on
 # every label and tooltip line.
 import os
 
@@ -372,6 +373,152 @@ def check(seed, load_addon):
       if pt and pt.faireBtn then
         pt.faireBtn.scripts.OnClick(pt.faireBtn)
         ck(T.window and T.window.faireView:IsShown() and T.window.faireView.view == "table", "the button opens the Table")
+      end
+      return table.concat(fails, "\n")
+    ''')
+    if r:
+        fails.extend(r.split("\n"))
+
+    # layout and reachability: the mock frames keep no points or sizes, so these record them
+    r = lua.execute(PRELUDE + r'''
+      local function record(o)
+        o.SetPoint = function(s, ...) s.pt = { ... } end
+        o.SetSize = function(s, w, h) s.w, s.h = w, h end
+        o.ClearAllPoints = function(s) s.pt = nil end
+        return o
+      end
+      -- the Compendium's category row fits inside the window (W 800, an 18 px margin each side)
+      local cf0 = T.compendium
+      if cf0 then cf0:Hide() end
+      local cfOld = CreateFrame
+      CreateFrame = function(...) return record(cfOld(...)) end
+      local cf = T:CreateCompendium()
+      cf.cat = "faire"; cf:Refresh()   -- (the Darkmoon page is built on its first draw)
+      CreateFrame = cfOld
+      ck(cf.catBtns and #cf.catBtns >= 10, "the Compendium keeps its category buttons")
+      local right, lastX = 0, -1
+      for _, b in ipairs(cf.catBtns or {}) do
+        local x = b.pt and b.pt[2] or 0
+        ck(x > lastX, "the category buttons run left to right: " .. tostring(b.key))
+        lastX = x
+        right = math.max(right, x + (b.w or 0))
+        -- a rough check that each name fits its button (about 5.5 px a letter plus the button's edges)
+        ck(#(b.text or "") * 5.5 + 14 <= (b.w or 0), "the category name fits its button: " .. tostring(b.text))
+      end
+      ck(right > 0 and right <= 800 - 18, "the category row ends inside the Compendium: " .. right)
+
+      -- the Darkmoon page honours All / Owned / Missing, packed with no gaps
+      local f = T:FaireState()
+      for i = 1, 5 do f.album[F.CARDS[i].id] = 1 end
+      cf:Show()
+      cf.cat = "faire"
+      local function shownCards()
+        local n, ok = 0, true
+        for _, row in ipairs(cf.faireView.rows) do
+          local k = 0
+          for _, mc in ipairs(row.cards) do
+            if mc:IsShown() then
+              k = k + 1; n = n + 1
+              if not (mc.pt and mc.pt[2] == 140 + (k - 1) * 76 and mc.pt[3] == row.y) then ok = false end
+              if not mc.chance:IsShown() then ok = false end
+            elseif mc.chance:IsShown() then ok = false end
+          end
+        end
+        return n, ok
+      end
+      local have = 0
+      for _, c in ipairs(F.CARDS) do if (f.album[c.id] or 0) > 0 then have = have + 1 end end
+      cf.filter = "all"; cf:Refresh()
+      local n, packed = shownCards()
+      ck(n == #F.CARDS and packed, "All shows every card")
+      cf.filter = "owned"; cf:Refresh()
+      n, packed = shownCards()
+      ck(n == have and packed, "Owned shows only the cards you have, packed left: " .. n .. " of " .. have)
+      cf.filter = "missing"; cf:Refresh()
+      n, packed = shownCards()
+      ck(n == #F.CARDS - have and packed, "Missing shows only the cards you're missing")
+      cf.filter = "all"; cf:Refresh()
+
+      -- "Open the Faire" closes the Compendium, which sits above the main window
+      local pg = cf.faireView
+      pg.open.scripts.OnClick(pg.open)
+      ck(not cf:IsShown(), "Open the Faire closes the Compendium")
+      ck(T.window.faireView:IsShown() and T.window.faireView.view == "album", "and opens the Album")
+      T:HideFaire()
+
+      -- "Deal for": the cats you have sit together at the right, the label next to the leftmost
+      local win = T.window
+      local v = win.faireView
+      for _, b in ipairs(v.dealBtns) do record(b) end
+      record(v.dealLabel)
+      local allCats = T.db.classData
+      T.db.classData = { WARRIOR = allCats.WARRIOR, MAGE = allCats.MAGE }
+      v:UpdateTop()
+      T.db.classData = allCats
+      local xs, left = {}, nil
+      for i = #v.dealBtns, 1, -1 do
+        local b = v.dealBtns[i]
+        if b:IsShown() then xs[#xs + 1] = b.pt and b.pt[2]; left = b end
+      end
+      ck(#xs == 2 and xs[1] == -12 and xs[2] == -34, "two cats, two icons side by side: " .. table.concat(xs, ","))
+      ck(v.dealLabel.pt and v.dealLabel.pt[2] == left and v.dealLabel:IsShown(), "Deal for sits next to the leftmost icon")
+
+      -- Lhara's missed prizes: every one the rotation can leave behind can be reached and bought
+      local saved = {}
+      for i, p in ipairs(F.FEATURED) do saved[i] = p.later; p.later = nil end
+      f.tokens = 100000
+      for _ = 1, 16 do T:TestBoost("fairebanner") end
+      local legs, epics = T:FairePastPrizes()
+      local most = (#F.FEATURED - 1) + (#F.CARNIVAL - 2)
+      ck(#legs + #epics == most, "with every Legendary live, " .. most .. " prizes can be missed: " .. (#legs + #epics))
+      T:ShowFaire("curios")
+      local cp = v.pages.curios
+      local calls, pp = 0, T.FairePastPrizes
+      T.FairePastPrizes = function(...) calls = calls + 1; return pp(...) end
+      cp:Update()
+      T.FairePastPrizes = pp
+      ck(calls == 1, "Lhara's page builds the missed list once per update: " .. calls)
+      local seenP, count = {}, 0
+      cp.pastPage = 1; cp:Update()
+      for _ = 1, 5 do
+        for _, b in ipairs(cp.past) do
+          if b:IsShown() and b.prize and not seenP[b.prize.id] then
+            seenP[b.prize.id] = true; count = count + 1
+            local want = b.prize.rarity == 5 and F.PAST_LEGENDARY_PRICE or F.PAST_EPIC_PRICE
+            ck(T:FairePrice("prize", b.prize.id) == want and b.price.text:find(tostring(want), 1, true), "the shown price is Lhara's price: " .. b.prize.id)
+          end
+        end
+        if cp.pastNext:IsShown() then cp.pastNext.scripts.OnClick(cp.pastNext) end
+      end
+      ck(count == most, "every missed prize can be reached by paging: " .. count .. " of " .. most)
+      ck(cp.pastNext:IsShown() == (most > #cp.past), "the pager shows when the list is longer than a page")
+      local lastB
+      for _, b in ipairs(cp.past) do if b:IsShown() then lastB = b end end
+      if lastB then
+        local id = lastB.prize.id
+        lastB.scripts.OnClick(lastB)
+        ck(f.prizes[id], "a prize on the last page can be bought")
+      end
+      for i, p in ipairs(F.FEATURED) do p.later = saved[i] end
+      T:HideFaire()
+
+      -- compact: the Faire shows even with the character view or the page menu over the Quests page
+      if win.SetCompact then
+        win:SetCompact(true)
+        local qt
+        for i, nm in ipairs(win.tabNames) do if nm == "Quests" then qt = i end end
+        win:SelectTab(qt)
+        win:ShowCharacterView(true)
+        local had = win.compactChar
+        T:ShowFaire("table")
+        ck(had and not win.compactChar, "ShowFaire closes the character view")
+        ck(v:IsShown() and win.tab == qt, "and the Faire shows")
+        T:HideFaire()
+        win.menuOpen = true
+        T:ShowFaire("table")
+        ck(not win.menuOpen and v:IsShown(), "ShowFaire closes the compact page menu")
+        T:HideFaire()
+        win:SetCompact(false)
       end
       return table.concat(fails, "\n")
     ''')

@@ -291,14 +291,18 @@ function TCF:FairePastPrizes()
   local curB = TCF.FaireBannerOf(cur)
   local seen, legs, epics = {}, {}, {}
   local skip = { [curB.legendary.id] = true, [curB.epics[1].id] = true, [curB.epics[2].id] = true }
+  -- (stops once every prize the rotation can show has been found, so it rarely walks all 64)
+  local target, found = #liveFeatured() + #F.CARNIVAL - 3, 0
   for i = cur - 1, max(0, cur - 64), -1 do
     local b = TCF.FaireBannerOf(i)
-    for _, p in ipairs({ b.legendary, b.epics[1], b.epics[2] }) do
+    for k = 1, 3 do
+      local p = k == 1 and b.legendary or b.epics[k - 1]
       if not seen[p.id] and not skip[p.id] then
-        seen[p.id] = true
+        seen[p.id] = true; found = found + 1
         if p.rarity == 5 then legs[#legs + 1] = p else epics[#epics + 1] = p end
       end
     end
+    if found >= target then break end
   end
   return legs, epics
 end

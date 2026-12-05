@@ -370,12 +370,13 @@ end
 ---------------------------------------------------------------- the window
 local W, H = 800, 600
 local CATS = {
-  { key = "skin", name = "Skins" }, { key = "cos", name = "Cosmetics" }, { key = "tap", name = "Tap Effects" },
-  { key = "effect", name = "Effects" }, { key = "gear", name = "Gear" }, { key = "sets", name = "Item Sets" },
-  { key = "mats", name = "Materials" },
+  -- (widths fit each name; the row must end inside the window: 18 + widths + 3 px gaps <= W - 18)
+  { key = "skin", name = "Skins", w = 56 }, { key = "cos", name = "Cosmetics", w = 74 }, { key = "tap", name = "Tap Effects" },
+  { key = "effect", name = "Effects", w = 62 }, { key = "gear", name = "Gear", w = 50 }, { key = "sets", name = "Item Sets", w = 72 },
+  { key = "mats", name = "Materials", w = 74 },
   { key = "comp", name = "Companions" },  -- (1.7.10) every companion cat (UI_Companions.lua)   -- (1.7.3) MatLibrary.lua: every material and where it comes from
   { key = "real", name = "Real Dungeons", w = 104 },  -- (1.7.12) what each real WoW dungeon gives (RealDungeons.lua)
-  { key = "faire", name = "Darkmoon", w = 80 },  -- (1.8.0) Sayge's Darkmoon cards and their odds (UI_Faire.lua)
+  { key = "faire", name = "Darkmoon", w = 76 },  -- (1.8.0) Sayge's Darkmoon cards and their odds (UI_Faire.lua)
 }
 local COS_SLOTS = { "head", "shoulder", "chest", "back", "main", "off", "acc", "race", "pattern", "pet" }   -- (1.7.4) furs are skins
 local FILTERS = { { "all", "All" }, { "owned", "Owned" }, { "missing", "Missing" } }
@@ -581,6 +582,7 @@ function TCF:CreateCompendium()
     b.key = c.key
     catBtns[i] = b
   end
+  f.catBtns = catBtns  -- (the tests check the row fits)
 
   -- All / Owned / Missing (right side of the filter row: x 552-782)
   local filterBtns = {}
@@ -917,8 +919,11 @@ function TCF:CreateCompendium()
     if self.setsView then self.setsView:SetShown(isSets) end
     if self.matsView then self.matsView:SetShown(isMats) end
     if isFaire then
-      TCF:RefreshCompendiumFaire(self, { top = TOP, width = W - 36, collected = collectedText, setPages = setPages })
-      empty:Hide()
+      local n = TCF:RefreshCompendiumFaire(self, { top = TOP, width = W - 36, passes = passes, collected = collectedText, setPages = setPages })
+      empty:SetText(f.filter == "owned" and "|cff888888No Darkmoon cards yet. Sayge deals them at the Darkmoon Faire.|r"
+        or "|cff20ff20You have every Darkmoon card.|r")
+      empty:ClearAllPoints(); empty:SetPoint("CENTER", self.faireView, "CENTER")
+      empty:SetShown(n == 0)
     elseif isReal and TCF.RefreshCompendiumReal then
       local n = TCF:RefreshCompendiumReal(self, { top = TOP, width = W - 36, passes = passes, collected = collectedText, setPages = setPages })
       empty:SetText(f.filter == "owned" and "|cff888888No dungeon finished in full yet.|r" or "|cff20ff20You have everything real dungeons give.|r")

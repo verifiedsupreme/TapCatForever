@@ -33,6 +33,7 @@ local ORANGE = { 1.00, 0.50, 0.00 }
 local TOP = 64             -- the sub views start under the sub tabs and the ticket strip
 local HISTORY_ROWS = 14
 local MISSING_PER_PAGE = 16
+local PAST_PER_PAGE = 12  -- Lhara's missed featured prizes, paged (up to 13 can be missed once all 8 Legendaries are live)
 
 local VIEWS = { "table", "odds", "album", "curios", "history" }
 local VIEW_NAME = { table = "Sayge's Table", odds = "Odds", album = "Album", curios = "Lhara's Curios", history = "History" }
@@ -303,14 +304,14 @@ local function buildTop(v, win)
   end)
 
   -- "Deal for": the cat that gets gear, chests, Dark Fortunes and Trade Gold from the deck
+  -- (the icons are packed right to left on each update, so cats you don't have leave no gaps)
   local label = Text(v, "GameFontNormalSmall", "Deal for", "RIGHT")
+  v.dealLabel = label
   v.dealBtns = {}
-  local x = -12
   for i = #TCF.CLASSES, 1, -1 do
     local cl = TCF.CLASSES[i]
     local b = CreateFrame("Button", nil, v)
-    b:SetSize(20, 20); b:SetPoint("TOPRIGHT", x, -36)
-    x = x - 22
+    b:SetSize(20, 20); b:SetPoint("TOPRIGHT", -12 - 22 * (#TCF.CLASSES - i), -36)
     local t = b:CreateTexture(nil, "ARTWORK"); t:SetAllPoints(); TCF.SetClassIcon(t, cl.key)
     b.icon = t
     b.sel = b:CreateTexture(nil, "OVERLAY"); b.sel:SetPoint("TOPLEFT", -4, 4); b.sel:SetPoint("BOTTOMRIGHT", 4, -4)
@@ -336,12 +337,20 @@ local function buildTop(v, win)
     self.purse:SetText(string.format("%s |cffffffff%s|r Prize Tickets   %s |cffffffff%s|r Faire Tokens",
       icon(TICKET), C(f.tickets), icon(TOKEN), C(f.tokens)))
     local deal = TCF:FaireDealFor()
-    for _, b in ipairs(self.dealBtns) do
+    local x, leftmost = -12, nil
+    for i = #self.dealBtns, 1, -1 do
+      local b = self.dealBtns[i]
       local has = TCF.db.classData[b.class] ~= nil
       b:SetShown(has)
+      if has then
+        b:ClearAllPoints(); b:SetPoint("TOPRIGHT", x, -36)
+        x = x - 22; leftmost = b
+      end
       b.sel:SetShown(b.class == deal)
       b.icon:SetDesaturated(b.class ~= deal); b.icon:SetAlpha(b.class == deal and 1 or 0.65)
     end
+    self.dealLabel:SetShown(leftmost ~= nil)
+    if leftmost then self.dealLabel:ClearAllPoints(); self.dealLabel:SetPoint("RIGHT", leftmost, "LEFT", -6, 0) end
     for _, b in ipairs(self.tabs) do if b.key == self.view then b:LockHighlight() else b:UnlockHighlight() end end
   end
 end
@@ -881,8 +890,12 @@ local function buildCurios(v, p)
 
   -- featured prizes you missed
   local pt = Text(p, "GameFontNormalSmall", "Featured prizes you missed", "LEFT"); pt:SetPoint("TOPLEFT", 14, -268)
-  p.past = {}
-  for i = 1, 12 do
+  p.pastPage = 1
+  p.pastPageText = Text(p, "GameFontDisableSmall", nil, "RIGHT"); p.pastPageText:SetPoint("TOPRIGHT", -70, -269)
+  p.pastPrev = Button(p, "<", 24, 18, function() p.pastPage = max(1, p.pastPage - 1); p:Update() end); p.pastPrev:SetPoint("TOPRIGHT", -40, -266)
+  p.pastNext = Button(p, ">", 24, 18, function() p.pastPage = p.pastPage + 1; p:Update() end); p.pastNext:SetPoint("TOPRIGHT", -12, -266)
+  p.past, p.pastList = {}, {}
+  for i = 1, PAST_PER_PAGE do
     local b = CreateFrame("Button", nil, p); b:SetSize(30, 30); b:SetPoint("TOPLEFT", 20 + (i - 1) * 44, -286)
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     b.ring = b:CreateTexture(nil, "BACKGROUND"); b.ring:SetPoint("TOPLEFT", -2, 2); b.ring:SetPoint("BOTTOMRIGHT", 2, -2)
@@ -973,24 +986,31 @@ local function buildCurios(v, p)
     self.prev:SetShown(pages > 1); self.nextB:SetShown(pages > 1)
     enable(self.prev, self.page > 1); enable(self.nextB, self.page < pages)
     -- past featured prizes you don't have
+    -- (the list is built once per update and priced by rarity, the same prices FairePrice asks)
     local legs, epics = TCF:FairePastPrizes()
-    local list = {}
+    local list = self.pastList
+    for i = #list, 1, -1 do list[i] = nil end
     for _, pz in ipairs(legs) do if not f.prizes[pz.id] then list[#list + 1] = pz end end
     for _, pz in ipairs(epics) do if not f.prizes[pz.id] then list[#list + 1] = pz end end
+    local pastPages = max(1, math.ceil(#list / PAST_PER_PAGE))
+    self.pastPage = min(max(1, self.pastPage), pastPages)
     for i, b in ipairs(self.past) do
-      local pz = list[i]
+      local pz = list[(self.pastPage - 1) * PAST_PER_PAGE + i]
       b.prize = pz
       if pz then
         b:Show(); b.price:Show()
         b.icon:SetTexture(TCF.Icon(pz.icon))
         local col = rcol(pz.rarity); b.ring:SetColorTexture(col[1], col[2], col[3], 0.8)
-        local price = TCF:FairePrice("prize", pz.id) or 0
+        local price = pz.rarity == 5 and F.PAST_LEGENDARY_PRICE or F.PAST_EPIC_PRICE
         b.price:SetText((f.tokens >= price and "|cffffffff" or "|cffff6060") .. price .. "|r")
       else
         b:Hide(); b.price:Hide()
       end
     end
     self.nonePast:SetShown(#list == 0)
+    self.pastPageText:SetText(pastPages > 1 and string.format("%d missed, page %d of %d", #list, self.pastPage, pastPages) or "")
+    self.pastPrev:SetShown(pastPages > 1); self.pastNext:SetShown(pastPages > 1)
+    enable(self.pastPrev, self.pastPage > 1); enable(self.pastNext, self.pastPage < pastPages)
     for _, b in ipairs(self.backs) do
       local owned, used = f.backs[b.back.key] and true or false, f.back == b.back.key
       b.sel:SetShown(used)
@@ -1210,7 +1230,11 @@ function TCF:ShowFaire(view)
   local win = self.window
   if not win:IsShown() then win:Show() end
   local qt = questsTab(win)
-  if qt and win.tab ~= qt then win:SelectTab(qt) end
+  -- (compact: the character view or the page menu would cover the Quests page, so both close)
+  local covered = win.compactChar or win.menuOpen
+  win.menuOpen = nil
+  if qt and win.tab ~= qt then win:SelectTab(qt)
+  elseif covered then win.compactChar = nil; if win.ApplyLayout then win:ApplyLayout() end end
   local v = win.faireView
   if not v then return end
   win.faireOn = true
@@ -1284,7 +1308,10 @@ local function compendiumPage(cf, ctx)
   local pg = CreateFrame("Frame", nil, cf)
   pg:SetPoint("TOPLEFT", 18, ctx.top); pg:SetSize(ctx.width, 452)
   pg.minis, pg.t = {}, 0
-  pg.open = Button(pg, "Open the Faire", 130, 22, function() TCF:ShowFaire("album"); TCF:PlaySound("click") end)
+  pg.open = Button(pg, "Open the Faire", 130, 22, function()
+    cf:Hide()  -- (the Compendium sits above the main window, so it closes to show the Faire)
+    TCF:ShowFaire("album"); TCF:PlaySound("click")
+  end)
   pg.open:SetPoint("BOTTOMRIGHT", -4, 4)
   Tip(pg.open, function(tt)
     tt:AddLine("Darkmoon Faire", 1, 0.82, 0)
@@ -1297,7 +1324,7 @@ local function compendiumPage(cf, ctx)
     local nm = Text(pg, "GameFontNormal", d.name, "LEFT"); nm:SetPoint("TOPLEFT", 38, y - 2); nm:SetTextColor(d.color[1], d.color[2], d.color[3])
     local ct = Text(pg, "GameFontHighlightSmall", nil, "LEFT"); ct:SetPoint("TOPLEFT", 38, y - 20); ct:SetWidth(96)
     if ct.SetJustifyV then ct:SetJustifyV("TOP") end
-    local row = { deck = d, count = ct, cards = {} }
+    local row = { deck = d, count = ct, cards = {}, y = y }
     for ci, card in ipairs(d.cards) do
       local mc = MiniCard(pg, pg, 46)
       mc:SetPoint("TOPLEFT", 140 + (ci - 1) * 76, y)
@@ -1321,18 +1348,29 @@ function TCF:RefreshCompendiumFaire(cf, ctx)
   end
   pg:Show()
   local f = self:FaireState()
-  local have = 0
+  local have, shown = 0, 0
   for _, c in ipairs(F.CARDS) do if (f.album[c.id] or 0) > 0 then have = have + 1 end end
+  -- All / Owned / Missing: the cards that pass are packed to the left of their deck's row
   for _, row in ipairs(pg.rows) do
+    local k = 0
     for _, mc in ipairs(row.cards) do
-      mc:Set(mc.card, f.album[mc.card.id] or 0, f.spares[mc.card.id] or 0)
-      mc.chance:SetText(pct(self:FaireCardChance(mc.card.id)))
+      local card = mc.card
+      local copies = f.album[card.id] or 0
+      if not ctx.passes or ctx.passes(copies > 0) then
+        k = k + 1
+        mc:ClearAllPoints(); mc:SetPoint("TOPLEFT", 140 + (k - 1) * 76, row.y)
+        mc:Set(card, copies, f.spares[card.id] or 0)
+        mc.chance:SetText(pct(self:FaireCardChance(card.id))); mc.chance:Show()
+      else
+        mc:Hide(); mc.chance:Hide()
+      end
     end
+    shown = shown + k
     row.count:SetText(string.format("%d of %d\n|cffffcc40Gilded %d|r", self:FaireDeckCount(row.deck.key), #row.deck.cards, self:FaireDeckCount(row.deck.key, true)))
   end
   if ctx.collected then ctx.collected(have, #F.CARDS) end
   if ctx.setPages then ctx.setPages(1, 1) end
-  return #F.CARDS
+  return shown
 end
 
 ---------------------------------------------------------------- Silas's offer: a way to the Faire
