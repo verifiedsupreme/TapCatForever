@@ -22,7 +22,10 @@ local ORDER = {
   -- shoulders: over the cape, chest and mane, under the head (it sits on them) and everything in frame 2
   shoulder_a = { 1, "BORDER", -1 }, shoulder_b = { 1, "BORDER", 0 }, shoulder_f = { 1, "BORDER", 1 }, shoulder_x = { 1, "BORDER", 2 },
   head_t = { 1, "ARTWORK", -8 }, patH = { 1, "ARTWORK", -7 }, patH2 = { 1, "ARTWORK", -6 }, head_marks_t = { 1, "ARTWORK", -5 },
-  head_x = { 1, "ARTWORK", -4 }, head_x2 = { 1, "ARTWORK", -3 }, face = { 1, "ARTWORK", -2 }, iris = { 1, "ARTWORK", -1 },
+  head_x = { 1, "ARTWORK", -4 }, head_x2 = { 1, "ARTWORK", -3 },
+  -- (1.7.17) the face you had a moment ago, fading out just under the new one (Cat:SetFace), so a face
+  -- whose file is still loading never leaves the cat without a face for a frame
+  face_old = { 1, "ARTWORK", -2 }, iris_old = { 1, "ARTWORK", -1 }, face = { 1, "ARTWORK", 0 }, iris = { 1, "ARTWORK", 1 },
   -- accessories: neck pieces (bow tie, scarf...) under the racial accessory, face pieces (shades,
   -- monocle...) over it (VecAccLayer moves them), so a dwarf beard covers a bow tie and shades sit on tusks
   acc_a = { 2, "BACKGROUND", -8 }, acc_b = { 2, "BACKGROUND", -7 }, acc_f = { 2, "BACKGROUND", -6 },
@@ -63,7 +66,7 @@ function Cat:VecInit()
   local v2 = CreateFrame("Frame", nil, v)
   v2:SetAllPoints(v)
   if v2.SetFrameLevel and v.GetFrameLevel then pcall(v2.SetFrameLevel, v2, (v:GetFrameLevel() or 1) + 1) end
-  self.vec, self.vec2, self.vt, self.vplace = v, v2, {}, {}
+  self.vec, self.vec2, self.vt, self.vplace, self.vkey = v, v2, {}, {}, {}
   self.vframes = { v, v2 }
   for name, o in pairs(ORDER) do
     if not ANIM_ONLY[name] then
@@ -77,12 +80,36 @@ function Cat:VecInit()
     head_t = "head_t", head_marks_t = "head_marks_t",
     paw_L_t = "paw_L_down_t", paw_L = "paw_L_down", paw_R_t = "paw_R_down_t", paw_R = "paw_R_down" }
   for slot, art in pairs(base) do self:VecSet(slot, "cat:" .. art) end
+  self:VecPreloadFaces()
   self:VecFace(self.faceKind or "normal")
+end
+
+-- (1.7.17) every face and eye drawing is its own file, and a file shown for the first time can draw
+-- nothing for a frame or two while it loads: a flash on the cat's face. Each one is kept loaded here,
+-- shown on a 1x1 texture you can't see, so changing faces only ever shows a file already in memory.
+function Cat:VecPreloadFaces()
+  if self.vpre then return end
+  local keys = {}
+  for key in pairs(TCF.VEC) do
+    if key:match("^cat:face_") or key:match("^cat:iris_") then keys[#keys + 1] = key end
+  end
+  table.sort(keys)
+  self.vpre = {}
+  for _, key in ipairs(keys) do
+    local t = self.vec:CreateTexture(nil, "BACKGROUND", nil, -8)
+    t:SetTexture(ART .. TCF.VEC[key][1])
+    t:SetSize(1, 1)
+    t:SetPoint("TOPLEFT", self.vec, "TOPLEFT", 0, 0)
+    t:SetAlpha(0.01)
+    t:Show()
+    self.vpre[key] = t
+  end
 end
 
 -- put art (a TCF.VEC key) into a slot texture; flip mirrors it left-right (off-hand weapons)
 function Cat:VecSet(slot, key, flip)
   local t, e = self.vt[slot], key and TCF.VEC[key]
+  self.vkey[slot] = e and key or nil
   if not e then t:Hide(); self.vplace[slot] = nil; return false end
   t:SetTexture(ART .. e[1])
   if flip then t:SetTexCoord(e[6], 0, 0, e[7]) else t:SetTexCoord(0, e[6], 0, e[7]) end
@@ -122,6 +149,32 @@ function Cat:VecFace(kind)
   local eyes = self.eyeColor
   if eyes and self:VecSet("iris", "cat:iris_" .. kind) then self.vt.iris:SetVertexColor(eyes[1], eyes[2], eyes[3])
   else self:VecSet("iris", nil) end
+end
+
+-- (1.7.17) the face (and coloured eyes) being shown now, copied faintly just under it before the face
+-- changes to `kind`; Cat:FaceFadeStep fades the copy out. The old coloured eyes only when the new face
+-- has open eyes too: never bright eyes over closed ones (petting, happy).
+function Cat:VecFaceKeep(kind, alpha)
+  if not self.vec then return end
+  local vt, vk = self.vt, self.vkey
+  alpha = alpha or 1
+  self:VecSet("face_old", vt.face:IsShown() and vk.face or nil)
+  vt.face_old:SetAlpha(alpha)
+  local iris = vt.iris:IsShown() and vk.iris
+  if iris and kind and not TCF.VEC["cat:iris_" .. kind] then iris = nil end
+  if iris and self:VecSet("iris_old", iris) then
+    local eyes = self.eyeColor
+    if eyes then vt.iris_old:SetVertexColor(eyes[1], eyes[2], eyes[3]) end
+    vt.iris_old:SetAlpha(alpha)
+  else self:VecSet("iris_old", nil) end
+end
+
+function Cat:VecFaceFade(a)
+  if not self.vec then return end
+  for _, n in ipairs({ "face_old", "iris_old" }) do
+    local t = self.vt[n]
+    if a <= 0 then self:VecSet(n, nil); t:SetAlpha(1) else t:SetAlpha(a) end
+  end
 end
 
 -- markings: a pattern item or a skin's overlay draws its own shapes; otherwise plain tabby stripes
