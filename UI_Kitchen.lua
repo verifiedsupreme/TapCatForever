@@ -408,6 +408,10 @@ local function renderPots(e)
   if not sh then return end
   local clock = S.clock
   local live = sh.begun and not sh.done
+  -- the ring sits on the pot the next ingredient goes into: the hovered shelf item's pot, else the picked one
+  local target = sh.sel
+  local hv = live and S.hover and S.shelf[S.hover]
+  if hv and hv.key and sh.TargetPot then target = sh:TargetPot(hv.key) or sh.sel end
   for i, p in ipairs(sh.pots) do
     local v = S.pots[i]
     if not v then break end
@@ -423,8 +427,8 @@ local function renderPots(e)
     end
     local ph = p.phase
     local fire = p.fire
-    -- the picked pot: a soft ring (only worth showing with more than one pot)
-    setShown(v.sel, live and #sh.pots > 1 and sh.sel == i and not fire)
+    -- the pot the next ingredient goes into: a soft ring (only worth showing with more than one pot)
+    setShown(v.sel, live and #sh.pots > 1 and target == i and not fire)
     -- the dish it will be
     if p.r and (ph == "cook" or ph == "glow") then
       if v.dishKey ~= p.r[1] then v.dishKey = p.r[1]; v.dish:SetTexture(dishIcon(p.r[1])) end
@@ -957,7 +961,7 @@ local function buildStove(field)
       elseif p and p.r and p.phase ~= "smoke" then tt:AddLine("Cooking " .. dishName(p.r[1]) .. ".", 1, 1, 1, true)
       elseif p and #p.ing > 0 then tt:AddLine("These ingredients make no dish yet.", 1, 1, 1, true) end
       tt:AddLine("When the ring is full the pot glows gold: click it to plate the dish. Click in the bright middle of the glow for a Perfect plate. Wait too long and it burns.", 0.8, 0.8, 0.8, true)
-      if sh and #sh.pots > 1 then tt:AddLine("Click a pot to pick it: the shelf fills the pot you picked first.", 0.6, 0.8, 1, true) end
+      if sh and #sh.pots > 1 then tt:AddLine("Click a pot to pick it: the shelf fills the pot you picked first. Once a pot is cooking, the next ingredient goes to a free pot instead, unless it turns the dish into a bigger one (Spiced Wolf Meat and Boar Ribs make Westfall Stew).", 0.6, 0.8, 1, true) end
     end)
     root:Hide()
     S.pots[i] = v

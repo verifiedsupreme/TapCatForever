@@ -542,14 +542,33 @@ local function live(sh) return sh.begun and not sh.done end
 
 -- a pot that can take another ingredient: the selected one, else the first that can
 local function canTake(p) return not p.fire and p.phase ~= "smoke" and #p.ing < 3 end
-function Shift:AddIng(key)
-  if not live(self) or not TCF.MAT_BY_KEY[key] then return false end
+-- a pot already cooking (or glowing) keeps its dish unless the new ingredient makes another real
+-- recipe of it (Spiced Wolf Meat and a boar steak become Westfall Stew)
+local function busy(p, key)
+  if not p.r then return false end
+  local list = { key }
+  for _, k in ipairs(p.ing) do list[#list + 1] = k end
+  return not recipeOf(list)
+end
+K.PotBusy = busy
+-- the pot the next `key` goes into (the shelf's hover ring shows it), or nil when every pot is full
+function Shift:TargetPot(key)
   local p, idx = self.pots[self.sel], self.sel
-  if not (p and canTake(p)) then
+  if not (p and canTake(p)) or busy(p, key) then
+    -- an empty pot first, then one being filled; a busy selected pot only when nothing else can take it
+    local keep, kept = p and canTake(p) and p, idx
     p = nil
     for i, q in ipairs(self.pots) do if canTake(q) and #q.ing == 0 then p, idx = q, i; break end end
+    if not p then for i, q in ipairs(self.pots) do if canTake(q) and not busy(q, key) then p, idx = q, i; break end end end
+    if not p and keep then p, idx = keep, kept end
     if not p then for i, q in ipairs(self.pots) do if canTake(q) then p, idx = q, i; break end end end
   end
+  if not p then return nil end
+  return idx, p
+end
+function Shift:AddIng(key)
+  if not live(self) or not TCF.MAT_BY_KEY[key] then return false end
+  local idx, p = self:TargetPot(key)
   if not p then self:Push("full"); return false end
   self.sel = idx
   p.ing[#p.ing + 1] = key
@@ -845,8 +864,8 @@ function TCF:KitchenFinish(sh)
   if not self:KitchenOpen() or not sh.begun then return res end
   local db = self.db
   db.stats = db.stats or {}
-  -- the Trade Quest counts a shift that ran its full time or served a dish (not a bell rung and left)
-  if r.served > 0 or r.secs >= sh.dur - 0.5 then
+  -- the Trade Quest counts a shift that ran its full time or at least a minute (not a dish served and left)
+  if r.secs >= min(sh.dur - 0.5, K.QUEST_SECS) then
     db.stats.kitchenShifts = (tonumber(db.stats.kitchenShifts) or 0) + 1
   end
   db.stats.kitchenDishes = (tonumber(db.stats.kitchenDishes) or 0) + r.served
@@ -1314,6 +1333,6 @@ if TCF.QUEST_TEMPLATES and TCF.QUEST_TEMPLATES.daily then
   local have = false
   for _, t in ipairs(TCF.QUEST_TEMPLATES.daily) do if t[3] == "kitchenShifts" then have = true end end
   if not have then
-    table.insert(TCF.QUEST_TEMPLATES.daily, { "Lunch at the Lion's Pride", "Work %s Rush Hour shift(s) in the kitchen.", "kitchenShifts", { 2, 4 }, { 25, 45 }, "INV_Misc_Food_15" })
+    table.insert(TCF.QUEST_TEMPLATES.daily, { "Lunch at the Lion's Pride", "Work %s Rush Hour shift(s) in the kitchen, a minute or more each.", "kitchenShifts", { 2, 4 }, { 25, 45 }, "INV_Misc_Food_15" })
   end
 end

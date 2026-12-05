@@ -68,6 +68,7 @@ PRELUDE = r'''
     return T:KitchenFinish(sh), sh
   end
   -- a player: one action every `skill` seconds, plating `err` seconds off the middle of the glow
+  local clicks = { pot = 0, shelf = 0 }
   local function BOT(sh, skill, err, rng)
     local cool, dt, plan = 0, 0.05, {}
     while not sh.done do
@@ -102,7 +103,11 @@ PRELUDE = r'''
           end
           if sh.paw then cooking[sh.paw.key] = (cooking[sh.paw.key] or 0) + 1 end
           for _, d in ipairs(sh.pass) do cooking[d.key] = (cooking[d.key] or 0) + 1 end
-          for i, p in ipairs(sh.pots) do
+          -- the picked pot first (a player finishes the dish in hand), then the others
+          local order = { sh.sel }
+          for i = 1, #sh.pots do if i ~= sh.sel then order[#order + 1] = i end end
+          for _, i in ipairs(order) do
+            local p = sh.pots[i]
             if not acted and not p.fire and p.phase ~= "smoke" and p.phase ~= "cook" and p.phase ~= "glow" then
               local want = plan[i]
               if not want or #p.ing == 0 then
@@ -117,7 +122,28 @@ PRELUDE = r'''
                 for _, k in ipairs(p.ing) do have[k] = (have[k] or 0) + 1 end
                 for _, k in ipairs(T.COOK_BY_KEY[want][4]) do
                   if not acted then
-                    if (have[k] or 0) > 0 then have[k] = have[k] - 1 else sh.sel = i; sh:AddIng(k); acted = true end
+                    if (have[k] or 0) > 0 then have[k] = have[k] - 1
+                    else
+                      -- like a player: click the pot first if the shelf would drop it elsewhere, then the shelf slot
+                      local slot
+                      for j, sl in ipairs(sh:Shelf()) do if sl and sl.key == k and not slot then slot = j end end
+                      local to = sh:TargetPot(k)
+                      -- a new dish can start in whichever empty pot the shelf sends it to
+                      if to and to ~= i and #p.ing == 0 and #sh.pots[to].ing == 0 then plan[to], plan[i] = plan[i], nil; i = to end
+                      if to ~= i then sh:ClickPot(i); acted = true; clicks.pot = clicks.pot + 1
+                      elseif slot then
+                        local empty, was = false, {}
+                        for q, pq in ipairs(sh.pots) do
+                          was[q] = pq.r and true or false
+                          if #pq.ing == 0 and not pq.fire and pq.phase ~= "smoke" then empty = true end
+                        end
+                        local ok, into = sh:ClickShelf(slot)
+                        ck(ok or sh.done, "the shelf slot drops " .. k)
+                        ck(not (ok and was[into] and empty and not sh.pots[into].r),
+                           "an ingredient never spoils a cooking pot while another pot is empty")
+                        acted = true; clicks.shelf = clicks.shelf + 1
+                      end
+                    end
                   end
                 end
               end
@@ -237,6 +263,24 @@ def _shift(seed, load_addon):
     ck(lazy < 0.5, string.format("stage %d: a lazy player doesn't (%.2f)", si, lazy))
     ck(good < 2.5, string.format("stage %d: par isn't trivial (%.2f)", si, good))
   end
+  ck(clicks.pot > 0 and clicks.shelf > 0, "the bot played through pot and shelf clicks")
+  -- two pots: a cooking pot passes the next ingredient on to the empty pot, unless it makes a bigger dish
+  st.up = {}; setup(st, 3, { burner = 1 })
+  local sp = K.NewShift(K.Config(T, st, { seed = 3 }))
+  sp:RebuildShelf(true); sp:Begin()
+  ck(#sp.pots == 2, "two pots with the second burner")
+  sp:AddIng("mildspice"); sp:AddIng("wolfmeat")
+  ck(sp.pots[1].phase == "cook" and sp.sel == 1, "Spiced Wolf Meat cooks in pot 1")
+  ck(sp:TargetPot("smallfish") == 2 and sp:TargetPot("boarmeat") == 1, "the target pot for the next ingredient")
+  local ok, into = sp:AddIng("smallfish")
+  ck(ok and into == 2 and sp.pots[1].phase == "cook" and #sp.pots[1].ing == 2 and sp.pots[2].ing[1] == "smallfish",
+     "the next ingredient goes to the empty pot, the dish keeps cooking")
+  sp:ClickPot(1); ok, into = sp:AddIng("boarmeat")
+  ck(ok and into == 1 and sp.pots[1].r and sp.pots[1].r[1] == "d_stew", "Spiced Wolf Meat and Boar Ribs make Westfall Stew")
+  ok, into = sp:AddIng("smallfish")
+  ck(ok and into == 2 and sp.pots[2].r and sp.pots[2].r[1] == "d_smallfish", "a full stew pot passes on to pot 2")
+  ok, into = sp:AddIng("egg")
+  ck(ok and into == 2 and sp.pots[2].phase == "fill", "with every pot busy the picked pot takes it")
   -- the same seed gives the same orders
   local function orders(seedv)
     local sh = K.NewShift(K.Config(T, st, { seed = seedv }))
@@ -487,6 +531,13 @@ def _rules(seed, load_addon):
   sh5 = T:KitchenNewShift({ seed = 4 }); T:KitchenBegin(sh5)
   sh5.t = sh5.dur; sh5.done = true; T:KitchenFinish(sh5)
   ck(T.QUEST_COUNTERS.kitchenShifts(T.db) == q0 + 1, "a shift that ran its time is a quest shift")
+  -- one quick dish and Back isn't a quest shift (a free practice shift would clear the quest in seconds); a minute is
+  sh5 = T:KitchenNewShift({ seed = 6 }); T:KitchenBegin(sh5); sh5:Step(5); sh5.served = 1
+  K.Abandon(T, sh5)
+  ck(T.QUEST_COUNTERS.kitchenShifts(T.db) == q0 + 1, "one dish served and left isn't a quest shift")
+  sh5 = T:KitchenNewShift({ seed = 6 }); T:KitchenBegin(sh5); sh5.t = K.QUEST_SECS
+  K.Abandon(T, sh5)
+  ck(T.QUEST_COUNTERS.kitchenShifts(T.db) == q0 + 2, "a minute in the kitchen is a quest shift")
   -- practice teaches Cooking for the first 5 practice shifts a day that served a dish, then not
   T:SetClass("HUNTER"); cook(true)
   T:KitchenState().saveFresh = true

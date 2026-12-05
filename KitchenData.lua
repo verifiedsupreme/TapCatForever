@@ -9,6 +9,7 @@ K.KEY = "kitchen"
 
 ---------------------------------------------------------------- the shift
 K.SHIFT_SECS = 75
+K.QUEST_SECS = 60        -- a shift counts for the daily Trade Quest after a minute (or its full time)
 K.TICKETS = 4             -- tickets on the rail at once
 K.PASS = 2                -- plates waiting on the pass
 K.SHELF = 10              -- larder shelf slots
