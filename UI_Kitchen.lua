@@ -721,7 +721,9 @@ function UIK.RefreshSide()
     lines[#lines + 1] = string.format("Rank points today: %d of %d", TCF:PGUsed(KD().KEY, "medal", "day"), KD().MEDAL_DAY)
     if (st.up.crew or 0) >= 1 then
       local cart = TCF:PGIdleCart(KD().KEY)
-      lines[#lines + 1] = string.format("Night Crew: %s Stars waiting%s", big(cart.amt), cart.full and " |cffff8040(full)|r" or "")
+      -- (the crew pauses during your own shift, so its cap reads 0 then: not really full)
+      local tag = locked() and " |cffaaaaaa(paused while you cook)|r" or (cart.full and " |cffff8040(full)|r" or "")
+      lines[#lines + 1] = string.format("Night Crew: %s Stars waiting%s", big(cart.amt), tag)
     end
     local n = 0
     for _, s in ipairs(KD().Specials(TCF)) do n = n + s.n end
@@ -1205,10 +1207,23 @@ function UIK.Refresh()
   view:SetSign(nil, TCF:KitchenOpen() and string.format("Goldshire, %s  %s %s", row.name, UIK.StarIcon(12), big(st.stars)) or "The Lion's Pride, Goldshire")
 end
 
+-- a shift's result card as chat lines (a shift ended by Back has no card to show)
+function UIK.PrintResult(res)
+  if not (res and res.lines) then return end
+  local n = #res.lines
+  TCF:Print(n > 0 and "You left the kitchen mid-shift, so Rush Hour ended as it stood. The shift paid:"
+    or "You left the kitchen mid-shift, so Rush Hour ended as it stood. Nothing was earned this time.", true)
+  for i = 1, n do
+    local l = res.lines[i]
+    local c = l.color or { 1, 1, 1 }
+    TCF:Print(string.format("  |cff%02x%02x%02x%s|r", floor((c[1] or 1) * 255), floor((c[2] or 1) * 255), floor((c[3] or 1) * 255), tostring(l.text or "")), true)
+  end
+end
+
 local function build(win)
   local Ui = U()
   view = TCF.UI.PG.Takeover(win, { key = "kitchen", title = "Rush Hour", sub = "The Lion's Pride, Goldshire", icon = "INV_Misc_Food_15",
-    backTip = "Back to the Professions page. A shift in progress is finished as it stands, and so is one you leave for another tab.",
+    backTip = "Back to the Professions page. A shift in progress is finished as it stands, and what it paid is listed in chat. One you leave for another tab is finished too, and its result card waits for you here.",
     onOpen = function(v)
       if TCF:KitchenOpen() then
         local stars, shifts, gold = TCF:KitchenCollect()
@@ -1223,7 +1238,8 @@ local function build(win)
     end,
     onClose = function(v)
       if locked() then
-        KD().Abandon(TCF, S.sh)
+        -- Back mid-shift: the view is gone, so what the shift paid goes to chat instead of the card
+        UIK.PrintResult(KD().Abandon(TCF, S.sh))
         S.result:Hide(); S.stamp:Hide()
       end
       S.locked:Hide()

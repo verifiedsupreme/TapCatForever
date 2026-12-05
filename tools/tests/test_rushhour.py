@@ -320,6 +320,7 @@ def _rules(seed, load_addon):
     lua.execute("math.randomseed(%d)" % seed)
     _run(lua, r'''
   local inc = 1000
+  local realFoodBuff = T.FoodBuff
   T.GatherIncome = function() return inc end
   T.FoodBuff = function() return 1 end
   local calls = {}
@@ -369,13 +370,31 @@ def _rules(seed, load_addon):
   calls = {}
   res = FAKE(1.0)
   ck(not res.fresh and #calls == 1 and near(calls[1], 30 * inc), "practice pays 10%: " .. tostring(calls[1]))
-  -- the steady income: a dish buff never inflates tips, the start of the shift caps it
-  T.FoodBuff = function() return 2 end
-  calls = {}
-  T:PGAddCharges("kitchen", 1)
-  res = FAKE(1.0)
-  ck(near(calls[1], 300 * inc / 2), "the dish buff is taken out of the income: " .. tostring(calls[1]))
-  T.FoodBuff = function() return 1 end
+  -- the steady income: a dish buff never inflates tips, the start of the shift caps it. And Renown
+  -- applies once, end to end: with Renown 10 and a real mining Well Fed (+50%) the shift pays
+  -- (1 + 2% x 10) x the steady income (the buff taken out) x 300 s, the Monument's bonus on top
+  do
+    T.FoodBuff = realFoodBuff
+    local cookSt = T:CookState()
+    local buff0 = cookSt.buff
+    cookSt.buff = { key = "d_test", kind = "mining", value = 0.5, ["until"] = time() + 3600 }
+    local fb = T:FoodBuff("mining")
+    ck(fb > 1.49, "a real mining Well Fed: " .. tostring(fb))
+    T.GatherIncome = function(self) return inc * self:FoodBuff("mining") end
+    local ps = T:ProfState()
+    local renown0 = ps.renown
+    ps.renown = 10
+    calls = {}
+    T:PGAddCharges("kitchen", 1)
+    res = FAKE(1.0)
+    ck(near(calls[1], 300 * inc), "the dish buff is taken out of the income, and Renown is not in the seconds: " .. tostring(calls[1]))
+    local wantGold = (1 + 0.02 * 10) * (T:GatherIncome() / T:FoodBuff("mining")) * 300 * (T.MonumentMult and T:MonumentMult() or 1)
+    ck(near(res.gold, wantGold), "Renown applies once: " .. tostring(res.gold) .. " for " .. tostring(wantGold))
+    ps.renown = renown0
+    cookSt.buff = buff0
+    T.GatherIncome = function() return inc end
+    T.FoodBuff = function() return 1 end
+  end
   -- the snapshot: income rising during the shift pays the start's income
   T:PGAddCharges("kitchen", 1)
   calls = {}
@@ -385,7 +404,6 @@ def _rules(seed, load_addon):
   T:KitchenFinish(sh2)
   ck(near(calls[1], 300 * 1000), "income that rose mid-shift pays the start's: " .. tostring(calls[1]))
   inc = 1000
-  -- Renown applies once: EarnGold gets the raw income seconds
   ck(T:PGUsed("kitchen", "sec", "day") > 0, "the day's seconds are counted")
   -- the daily cap: 1,500 seconds a day per cat
   T:PGAddCharges("kitchen", 20)
@@ -696,6 +714,24 @@ def _layer(seed, load_addon):
   st.lifeStars = 2e9
   T:PGCheckMilestones("kitchen")
   ck(T:PGAccount("kitchen").cos.kitchen_ladle, "the Golden Ladle")
+  -- a Monument plaque: the account's flag is used only by a pour that worked
+  do
+    local realInc, mon0 = T.GatherIncome, T.db.monument
+    local ps = T:ProfState()
+    local g0 = ps.gold
+    T.GatherIncome = function() return 0 end
+    ck(K.Plaque(T, 999) == 0 and not T:PGHasOnce("kitchen", "plaque999", "account"), "no income: the plaque waits")
+    T.GatherIncome = function() return 1000 end
+    T.db.monument = { tier = T.MONUMENT_MAX_TIER }
+    ck(K.Plaque(T, 999) == 0 and not T:PGHasOnce("kitchen", "plaque999", "account") and T.db.monument.poured == 0 and ps.gold == g0,
+      "a finished Monument: nothing poured, the plaque kept")
+    T.db.monument = { tier = 0 }
+    local want = K.Steady(T) * K.PLAQUE_SECS
+    local got = K.Plaque(T, 999)
+    ck(want > 0 and near(got, want) and near(T.db.monument.poured, want) and ps.gold == g0, "a plaque pours the cat's income as a gift: " .. tostring(got))
+    ck(T:PGHasOnce("kitchen", "plaque999", "account") and K.Plaque(T, 999) == 0, "one plaque per account")
+    T.GatherIncome, T.db.monument = realInc, mon0
+  end
   -- decor
   local on = 0
   for _, d in ipairs(K.DECOR) do if K.DecorOn(st, d) then on = on + 1 end end
@@ -824,8 +860,25 @@ def _ui(seed, load_addon):
   -- closing mid-shift: finished as it stands
   local sh2 = S.sh
   ck(sh2.begun and not sh2.done, "mid-shift")
+  -- the Night Crew pauses during a shift: the side panel says so, never "(full)"
+  do
+    local stc = T:KitchenState()
+    local crew0 = stc.up.crew
+    stc.up.crew = 1
+    UI.RefreshSide()
+    local info = S.side.info:GetText() or ""
+    ck(info:find("paused while you cook") and not info:find("%(full%)"), "the crew is paused, not full, during a shift: " .. info)
+    stc.up.crew = crew0
+  end
+  local chat0 = #_chat
   UI.view:Close()
   ck(sh2.done and sh2.paid, "closing mid-shift finishes it")
+  -- Back has no result card to show, so what the shift paid goes to chat
+  do
+    local said = table.concat(_chat, "\n", chat0 + 1)
+    ck(said:find("Rush Hour ended as it stood") ~= nil, "Back mid-shift says so in chat: " .. said)
+    ck(#_chat - chat0 >= 1 + #(sh2.res and sh2.res.lines or {}), "every line of the result in chat")
+  end
   -- tabs
   UI.Open()
   for _, k in ipairs({ "upgrades", "regulars", "apron", "play" }) do

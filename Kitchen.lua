@@ -1045,7 +1045,8 @@ local function title(self, t) if self.EarnTitle then self:EarnTitle(t) end end
 -- a Monument plaque: 1,800 s of this cat's steady income straight into the Monument (not through
 -- EarnGold: no Renown, no Monument bonus), the first cat on the account at each plaque only
 function K.Plaque(self, n)
-  if not self:PGOnce(KEY, "plaque" .. n, "account") then return 0 end
+  local flag = "plaque" .. n
+  if self:PGHasOnce(KEY, flag, "account") then return 0 end
   if not (self.MonumentPour and self.ProfState) then return 0 end
   local amount = K.Steady(self) * K.PLAQUE_SECS
   if amount <= 0 then return 0 end
@@ -1054,13 +1055,18 @@ function K.Plaque(self, n)
   -- poured as a gift: the cat's own Trade Gold is put back exactly as it was
   s.gold = gold + amount
   self.tradeQuiet = true
-  local ok = pcall(self.MonumentPour, self, amount)
+  local ok, done = pcall(self.MonumentPour, self, amount)
+  -- what the Monument really took (it can take less when only the last tiers are left)
+  local poured = (ok and done == true) and math.max(0, (gold + amount) - (tonumber(s.gold) or 0)) or 0
   self.tradeQuiet = quiet
   s.gold = gold
-  if ok and self.Print and not quiet then
-    self:Print(string.format("A Rush Hour plaque on your Monument: %s Trade Gold of building.", TCF.GoldStr and TCF.GoldStr(amount) or big(amount)), true)
+  -- the account's plaque is used up only by a pour that worked (a finished Monument keeps it)
+  if poured <= 0 then return 0 end
+  self:PGOnce(KEY, flag, "account")
+  if self.Print and not quiet then
+    self:Print(string.format("A Rush Hour plaque on your Monument: %s Trade Gold of building.", TCF.GoldStr and TCF.GoldStr(poured) or big(poured)), true)
   end
-  return amount
+  return poured
 end
 
 local MILESTONES = {}

@@ -4,4 +4,4 @@
 - Medals raise your kitchen through 10 ranks from Dishwasher to Head Chef, opening a second and third burner, the Grill Station, two-dish tickets and the fiery Dragonbreath Hour, where a Gold medal takes a much better shift but can turn up a rare find.
 - Kitchen Stars buy 15 kitchen upgrades and Signature Dishes for every recipe. Twelve regulars, from Innkeeper Farley to Nat Pagle, bring gifts after 10 of their favourite dishes, and a Night Crew keeps cooking while you're away, for up to a day.
 - At rank 6 you can Hang Up the Apron for Toques, which raise every Kitchen Star you earn for good and open perks. Earn a Lion's Pride Apron, a Flaming Skillet, a Golden Ladle, a Pinch of Spice tap effect, titles and plaques for your Tycoon's Monument along the way.
-- Every cat can try one free practice shift before learning Cooking.
+- Every cat can try one free practice shift before learning Cooking. Leaving the kitchen mid-shift ends the shift as it stands, and chat lists what it paid.
