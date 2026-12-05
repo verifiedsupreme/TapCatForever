@@ -186,6 +186,8 @@ end
 local more = UD.MoreDiveTools
 function UD.MoreDiveTools(d, into)
   if more then more(d, into) end
+  -- a Demolitionist's powder for a cat with no Blasting Powder of its own
+  if (d.lo.bombs or 0) <= 0 and (d.bombs or 0) > 0 then table.insert(into, 1, "bomb") end
   if (d.aqual or 0) > 0 then into[#into + 1] = "aqual" end
 end
 local toolIcon, toolLeft, useTool, diveToolTip = UD.ToolIcon, UD.ToolLeft, UD.UseTool, UD.DiveToolTip
@@ -296,6 +298,7 @@ ON.stomp = function(v, d, ev)
 end
 ON.powder = function(v, d, ev)
   UD.Float(string.format("Dense Blasting Powder: +%d %s", ev.n or 1, (ev.n or 1) == 1 and "charge" or "charges"), d.cat.r, d.cat.c, GOLDC, true)
+  v.kitDive = false   -- the row is set up again: a cat with no powder of its own gets the button now
   if UD.RefreshKit then UD.RefreshKit(v) end
 end
 ON.rubble = function(v, d, ev)
@@ -316,6 +319,7 @@ ON.hydraxis = function(v, d, ev)
   v.P:Emit(x, y, 12, "drops", { color = WATERC })
   v.cat:SetFaceFor("sparkle", 2.5)
   sound("rare")
+  v.kitDive = false   -- the row is set up again with the Aqual Quintessence's button
   if UD.RefreshKit then UD.RefreshKit(v) end
 end
 ON.ale = function(v, d, ev)

@@ -60,6 +60,9 @@ function UD.RecordLines(box)
     local n, all = UD.LiftCount()
     add("Mine Lift stops", string.format("%d of %d", n, all))
     add("Glimmer earned", fmt(st.lifeGlim))
+    -- (M7) Deep Strata
+    add("Stratum", st.strata.n > 0 and string.format("%s, %d %s", DD.Roman and DD.Roman(st.strata.n) or tostring(st.strata.n),
+      st.strata.stones, st.strata.stones == 1 and "Stone" or "Stones") or "the first")
   elseif box == "stats" then
     local s = st.stats
     add("Dives", fmt(s.dives))
