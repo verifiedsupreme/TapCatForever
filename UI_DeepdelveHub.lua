@@ -317,6 +317,7 @@ local function buildDive(v, page)
         tt:AddLine("Lift stop: " .. bio.name, 1, 0.82, 0)
         tt:AddLine(string.format("The lift cage drops your cat %d yards down to %s. Depth Glimmer and the record bonus count only the rows dug below the stop.", bio.top, bio.place), 1, 1, 1, true)
       end
+      if UD.StartTipMaps then UD.StartTipMaps(tt, s.biome) end
     end)
     page.starts[i] = b
   end

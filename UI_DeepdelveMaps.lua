@@ -474,11 +474,42 @@ function UD.RefreshBoard(v, page)
     else setText(line.t, "") end
     line.t:SetTextColor(1, 1, 1)
   end
-  -- (a long start list in the full window's column needs the room: the line steps aside)
+  -- (a long start list in the full window's column needs the room: the line steps aside, but a
+  -- warning takes the last dive's place instead, so a cat with every lift stop still sees it)
   local rows = 0
   for _, sb in ipairs(page.starts or {}) do if sb:IsShown() then rows = rows + 1 end end
   local crowded = (page.startX or 0) < 100 and -(page.startY or 0) + rows * 26 > UD.HUB_H - 114
-  line:SetShown((#names > 0 or #st.maps > 0) and not crowded)
+  local warnSpot = crowded and nAbove > 0
+  line:ClearAllPoints()
+  line:SetPoint("BOTTOMLEFT", page.side, "BOTTOMLEFT", 12, warnSpot and 62 or 92)
+  line:SetShown(warnSpot or ((#names > 0 or #st.maps > 0) and not crowded))
+  line.warnSpot = warnSpot or nil
+  if page.last then if warnSpot then page.last:Hide() else page.last:Show() end end
+  UD.MarkStartAbove(v, page, nAbove > 0)
+end
+-- the start button picked: orange text and a little map when a pinned cache lies above its stop
+function UD.MarkStartAbove(v, page, warn)
+  local pick = v and v.hubStart or 1
+  for _, sb in ipairs(page.starts or {}) do
+    local on = warn and sb.biome == pick and sb:IsShown()
+    if on and not sb.mapIc then
+      local ic = sb:CreateTexture(nil, "OVERLAY"); ic:SetSize(14, 14); ic:SetPoint("RIGHT", sb, "RIGHT", -5, 0)
+      ic:SetTexture(UD.ART .. "map"); ic:SetVertexColor(1, 0.75, 0.5)
+      sb.mapIc = ic
+    end
+    if sb.mapIc then sb.mapIc:SetShown(on and true or false) end
+    sb.mapWarn = on or nil
+    if sb.text then
+      if on then sb.text:SetTextColor(1, 0.6, 0.35) else sb.text:SetTextColor(1, 1, 1) end
+    end
+  end
+end
+-- a start button's tooltip: the pinned caches its stop starts below
+function UD.StartTipMaps(tt, biome)
+  local above = TCF:DeepdelveMapsAbove(biome)
+  if #above == 0 then return end
+  tt:AddLine(#above == 1 and "A pinned map's cache lies above this stop, so a dive from here starts below it. Start higher, or dig back up to it."
+    or "Your pinned maps' caches lie above this stop, so a dive from here starts below them. Start higher, or dig back up to them.", 1, 0.6, 0.35, true)
 end
 function UD.BoardTip(tt)
   local ok, why = TCF:DeepdelveBoardReady()

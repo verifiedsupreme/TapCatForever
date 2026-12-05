@@ -696,6 +696,33 @@ def _ui(seed, load_addon):
   v.hubStart = 1
   U.RefreshBoard(v, dp)
   ck(dp.mapLine.t.text == "Pinned: Tattered Map, Old Map", "back to the surface")
+  -- every lift stop owned: the start list is too long for the line, so a warning takes the last dive's place
+  local DD = T.DD
+  ck(DD.LIFT_OPEN == 9, "all 8 lift stops open: " .. tostring(DD.LIFT_OPEN))
+  for b = DD.LIFT_FIRST, DD.LIFT_OPEN do st.lifts[b] = true end
+  U.RefreshHub()
+  local shownStarts = 0
+  for _, sb in ipairs(dp.starts) do if sb:IsShown() then shownStarts = shownStarts + 1 end end
+  ck(shownStarts == 9, "9 start rows: " .. shownStarts)
+  ck(not dp.mapLine:IsShown() and dp.last:IsShown(), "a crowded list with nothing above: the line steps aside")
+  v.hubStart = 9
+  U.RefreshHub()
+  ck(v.hubStart == 9 and dp.mapLine:IsShown() and dp.mapLine.warnSpot, "the warning stays visible with every stop owned")
+  ck(dp.mapLine.t.text == "Pinned maps: above this lift stop", "the warning's text: " .. tostring(dp.mapLine.t.text))
+  ck(select(5, dp.mapLine:GetPoint()) == 62 and not dp.last:IsShown(), "in the last dive's place")
+  ck(dp.starts[9].mapWarn and dp.starts[9].mapIc:IsShown() and not dp.starts[1].mapWarn, "the picked stop is marked")
+  tips = {}
+  dp.starts[9].scripts.OnEnter(dp.starts[9])
+  ck(table.concat(tips, " "):find("lie above this stop", 1, true), "the stop's tooltip: " .. table.concat(tips, " "))
+  tips = {}
+  dp.starts[1].scripts.OnEnter(dp.starts[1])
+  ck(not table.concat(tips, " "):find("above this stop", 1, true), "the surface's tooltip has no warning")
+  v.hubStart = 1
+  U.RefreshHub()
+  ck(not dp.mapLine:IsShown() and dp.last:IsShown() and not dp.starts[9].mapWarn and not dp.starts[9].mapIc:IsShown(), "back to the surface: no marks")
+  ck(select(5, dp.mapLine:GetPoint()) == 92, "the line back in its own place")
+  for b = DD.LIFT_FIRST, DD.LIFT_OPEN do st.lifts[b] = nil end
+  U.RefreshHub()
   ck(U.SelectHubTab("maps") and mp.trail.stats.text:find("not dug up", 1, true), "the Maps tab's treasure line: " .. tostring(mp.trail.stats.text))
   ck(U.SelectHubTab("dive"), "and back to Dive")
   -- a dive with pinned maps: the dowsing row, the map tools, reading, the gauge, the X
