@@ -8,7 +8,8 @@ WoW API, see test_harness.py; the bot is tools/deepdelve_bot.lua), day after day
       day after that (default 8, about 30 to 40 minutes), buys the cheapest upgrade or lift stop between
       dives, starts from its deepest stop, takes Deep Strata for --strata Stones or more (default 3), and
       is away the rest of the day while its Venture Co. drills dig (collected at the next login).
-      It prints one line a day (record, Stratum, Heat, the day's Glimmer from play and from the drills,
+      It prints one line a day (record, Stratum, Heat, the day's Glimmer from play and from the drills
+      (last night's cart, collected at login),
       the Pickaxe and the drill share, ore into the Bag, Trade Gold seconds, TapCoins, rare finds,
       knockouts) and then the first-reach day of each biome, the Deep Strata days and how much of each
       daily limit the cat used (600 ore blocks, 8,100 s of Trade Gold, 2 rare finds, 40 TapCoins).
@@ -44,6 +45,13 @@ DAY = r'''
   local out = { kos = 0, mins = 0, ore = 0, smelt = 0, secs = 0, coins = 0, firstCoins = 0, finds = 0, dives = 0,
                 strata = 0, cleared = 0, chamber = 0 }
   local coins0 = T.db.coins or 0
+  -- the login: last night's drill cart (its ore counts toward today's limit)
+  local d1 = st.stats.drill or 0
+  local h = T:DeepdelveCollect()
+  out.drill = (st.stats.drill or 0) - d1
+  if h then for _, o in ipairs(h.ore or {}) do out.ore = out.ore + (o.blocks or 0) end end
+  DDBot.Shop()
+  g0, dr0 = st.lifeGlim, st.stats.drill or 0
   for i = 1, n do
     local res, rep = DDBot.Dive({ skill = skill, seed = PG.Hash(seed, st.dives + 1) })
     out.dives = out.dives + 1
@@ -51,7 +59,7 @@ DAY = r'''
     out.mins = out.mins + res.runSecs / 60
     if res.ko then out.kos = out.kos + 1 end
     if rep then
-      for _, b in ipairs(rep.bag or {}) do out.ore = out.ore + (b.blocks or 0) end
+      for _, b in ipairs(rep.bag or {}) do if b.mat then out.ore = out.ore + (b.blocks or 0) end end
       out.smelt = out.smelt + (rep.smeltN or 0)
       out.secs = out.secs + (rep.paidSecs or 0)
       out.firstCoins = out.firstCoins + (rep.firstCoins or 0)
@@ -68,11 +76,6 @@ DAY = r'''
   local away = 86400 - (_now % 86400) + 3600 * 17
   PG.MODULE.advance(T, away, true)
   _now = _now + away
-  local d1 = st.stats.drill or 0
-  local h = T:DeepdelveCollect()
-  out.drill = (st.stats.drill or 0) - d1
-  if h then for _, o in ipairs(h.ore or {}) do out.ore = out.ore + (o.blocks or 0) end end
-  DDBot.Shop()
   out.rec, out.runRec, out.S, out.stones, out.heat = st.rec, st.runRec, st.strata.n, st.strata.stones, st.heat or 0
   out.pick, out.oil, out.share, out.life = st.up.pick, st.up.oil, T:DeepdelveDrillShare(st), st.lifeGlim
   out.rate = st.bestRate or 0
@@ -143,10 +146,11 @@ def limits(days, skill, seed):
         lua = new_cat("HUNTER", seed)
         rows = play(lua, days, max(12, per_day), per_day, skill, 3, seed, quiet=True)
         late = rows[1:]
-        print("%2d dives a day: ore into the Bag %4.0f a day (most %d, limit 400), smelted %4.0f; gold %5.0f s (limit 8,100);"
-              " coins %4.1f (limit 40); finds %.1f (limit 2); record %d on day %d" % (
+        fmt = ("%2d dives a day: ore into the Bag %4.0f a day (most %d, limit %d), smelted %4.0f; gold %5.0f s (limit 8,100);"
+               " coins %4.1f (limit 40); finds %.1f (limit 2); record %d on day %d")
+        print(fmt % (
                   per_day, sum(r["ore"] for r in late) / len(late), max(r["ore"] for r in late),
-                  sum(r["smelt"] for r in late) / len(late), sum(r["secs"] for r in late) / len(late),
+                  int(lua.eval("TapCatForever.DD.N.ORE_DAY")), sum(r["smelt"] for r in late) / len(late), sum(r["secs"] for r in late) / len(late),
                   sum(r["coins"] for r in late) / len(late), sum(r["finds"] for r in late) / len(late), rows[-1]["rec"], days))
     # the drills at their most (1.8%) against a 30-minute day of diving, at the bot's own best rate
     lua = new_cat("HUNTER", seed)

@@ -27,13 +27,13 @@ N.EMBER_HEAT = 5
 N.PICK_CLEARS = 5
 -- the pieces this file gives (the Cabinet's and the Strata's own files give theirs)
 DD.REGALIA = {
-  { key = "helm", id = "dd_molten_helm", name = "Molten Miner's Helm", slot = "head", how = "Reach the Molten Core",
+  { key = "helm", id = "set_ddreg_helm", name = "Molten Miner's Helm", slot = "head", how = "Reach the Molten Core",
     earned = function(st) return st.firsts[DD.MC] ~= nil or st.rec >= DD.BIOMES[DD.MC].top end },
-  { key = "candle", id = "dd_kobold_candle", name = "Kobold Candle", slot = "accessory",
+  { key = "candle", id = "set_ddreg_candle", name = "Kobold Candle", slot = "accessory",
     how = string.format("Bonk %d kobolds", N.KOBOLD_CANDLE),
     earned = function(st) return (st.stats.kobolds or 0) >= N.KOBOLD_CANDLE end,
     have = function(st) return floor(st.stats.kobolds or 0), N.KOBOLD_CANDLE end },
-  { key = "aura", id = "dd_ember_aura", name = "Ragnaros Ember Aura", slot = "effect",
+  { key = "aura", id = "set_ddreg_aura", name = "Ragnaros Ember Aura", slot = "effect",
     how = string.format("Firelord's Heat %d", N.EMBER_HEAT),
     earned = function(st) return (st.heat or 0) >= N.EMBER_HEAT end,
     have = function(st) return st.heat or 0, N.EMBER_HEAT end },
@@ -42,9 +42,9 @@ DD.REGALIA = {
 for _, r in ipairs(DD.RELIC_REWARDS) do if r.key == "sulfpick" then r.clears = N.PICK_CLEARS end end
 
 -- Crystal Chips: the Cabinet's third row, a tap effect of crystal shards (the t_gem sprite, tinted)
-local chips = TCF.ITEMS.tap_dd_crystal
+local chips = TCF.ITEMS.set_ddreg_chips
 if not chips then
-  chips = { id = "tap_dd_crystal", slot = "tap", art = "gem", name = "Crystal Chips", rarity = 4, c1 = { 0.78, 0.62, 1 },
+  chips = { id = "set_ddreg_chips", slot = "tap", art = "gem", name = "Crystal Chips", rarity = 4, c1 = { 0.78, 0.62, 1 },
             icon = "INV_Misc_Gem_Crystal_02", source = "set", set = DD.REGALIA_SET, word = "tap effect" }
   chips.price = TCF.RARITY[chips.rarity].price
   TCF.ITEMS[chips.id] = chips
@@ -123,23 +123,23 @@ end)
 
 -- where a Regalia piece comes from (CosmeticSets.lua TCF:CosmeticSetLines)
 local REGALIA_HOW = {
-  dd_molten_helm = "Deepdelve: the first time your cat reaches the Molten Core",
-  dd_kobold_candle = string.format("Deepdelve: bonk %d kobolds in the upper mines", N.KOBOLD_CANDLE),
-  dd_ember_aura = string.format("Deepdelve: reach Firelord's Heat %d by finishing Ragnaros's chamber again and again", N.EMBER_HEAT),
-  dd_ore_cart_pack = "Deepdelve: dig up 4 relics for the Cabinet's Relic shelf",
-  dd_sulfuron_pick = string.format("Deepdelve: dig up 8 relics, or finish Ragnaros's chamber %d times. It also shows as your cat's pick in the mine", N.PICK_CLEARS),
-  dd_strata_glow = "Deepdelve: reach Stratum 10 with Deep Strata",
-  dd_geode_lantern = "Deepdelve: fill the Cabinet's first row of 6 crystals (Perfect geodes)",
-  dd_crystal_satchel = "Deepdelve: fill the Cabinet's second row of 6 crystals (Perfect geodes)",
-  tap_dd_crystal = "Deepdelve: fill the Cabinet's third row of 6 crystals (Perfect geodes)",
+  set_ddreg_helm = "Deepdelve: the first time your cat reaches the Molten Core",
+  set_ddreg_candle = string.format("Deepdelve: bonk %d kobolds in the upper mines", N.KOBOLD_CANDLE),
+  set_ddreg_aura = string.format("Deepdelve: reach Firelord's Heat %d by finishing Ragnaros's chamber again and again", N.EMBER_HEAT),
+  set_ddreg_cart = "Deepdelve: dig up 4 relics for the Cabinet's Relic shelf",
+  set_ddreg_pick = string.format("Deepdelve: dig up 8 relics, or finish Ragnaros's chamber %d times. It also shows as your cat's pick in the mine", N.PICK_CLEARS),
+  set_ddreg_glow = "Deepdelve: reach Stratum 10 with Deep Strata",
+  set_ddreg_lantern = "Deepdelve: fill the Cabinet's first row of 6 crystals (Perfect geodes)",
+  set_ddreg_satchel = "Deepdelve: fill the Cabinet's second row of 6 crystals (Perfect geodes)",
+  set_ddreg_chips = "Deepdelve: fill the Cabinet's third row of 6 crystals (Perfect geodes)",
 }
 local setLines = TCF.DeepdelveSetLines
 function TCF:DeepdelveSetLines(it)
   if it and REGALIA_HOW[it.id] then
     local line = REGALIA_HOW[it.id]
-    if self.db and it.id == "dd_kobold_candle" then
+    if self.db and it.id == "set_ddreg_candle" then
       line = line .. string.format(" (your cat has %d)", floor(self:DeepdelveState().stats.kobolds or 0))
-    elseif self.db and it.id == "dd_ember_aura" then
+    elseif self.db and it.id == "set_ddreg_aura" then
       line = line .. string.format(" (your cat is at Heat %d)", self:DeepdelveState().heat or 0)
     end
     return { line }

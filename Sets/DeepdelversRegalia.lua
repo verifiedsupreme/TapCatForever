@@ -32,7 +32,7 @@ TCF.AddCosmeticSet({
   },
   pieces = {
     {
-      id = "dd_molten_helm",
+      id = "set_ddreg_helm",
       slot = "head",
       art = "ddreg_helm",
       name = "Molten Miner's Helm",
@@ -60,7 +60,7 @@ TCF.AddCosmeticSet({
       },
     },
     {
-      id = "dd_kobold_candle",
+      id = "set_ddreg_candle",
       slot = "acc",
       art = "ddreg_candle",
       name = "Kobold Candle",
@@ -83,7 +83,7 @@ TCF.AddCosmeticSet({
       },
     },
     {
-      id = "dd_ore_cart_pack",
+      id = "set_ddreg_cart",
       slot = "back",
       art = "ddreg_cart",
       name = "Ore Cart Pack",
@@ -110,7 +110,7 @@ TCF.AddCosmeticSet({
       },
     },
     {
-      id = "dd_sulfuron_pick",
+      id = "set_ddreg_pick",
       slot = "main",
       art = "ddreg_pick",
       name = "Sulfuron Pick",
@@ -132,7 +132,7 @@ TCF.AddCosmeticSet({
       },
     },
     {
-      id = "dd_geode_lantern",
+      id = "set_ddreg_lantern",
       slot = "off",
       art = "ddreg_lantern",
       name = "Geode Lantern",
@@ -155,7 +155,7 @@ TCF.AddCosmeticSet({
       },
     },
     {
-      id = "dd_crystal_satchel",
+      id = "set_ddreg_satchel",
       slot = "back",
       art = "ddreg_satchel",
       name = "Crystal Satchel",
@@ -178,7 +178,7 @@ TCF.AddCosmeticSet({
       },
     },
     {
-      id = "dd_ember_aura",
+      id = "set_ddreg_aura",
       slot = "effect",
       art = "fx_dd_ember",
       name = "Ragnaros Ember Aura",
@@ -244,7 +244,7 @@ TCF.AddCosmeticSet({
       },
     },
     {
-      id = "dd_strata_glow",
+      id = "set_ddreg_glow",
       slot = "effect",
       art = "fx_dd_strata",
       name = "Deep Strata Glow",

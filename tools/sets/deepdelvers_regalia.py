@@ -239,7 +239,7 @@ SET = {
     "about": "Deepdelver's Regalia: Deepdelve's own set (the Molten Miner's Helm, the Kobold Candle, the Ore Cart Pack, the Sulfuron Pick, the Geode Lantern, the Crystal Satchel, the Ragnaros Ember Aura and the Deep Strata Glow), earned deep in the mine.",
     "preview_fur": "fur_ginger",
     "pieces": [
-        {"id": "dd_molten_helm", "slot": "head", "kind": "head", "art": A("helm"), "name": "Molten Miner's Helm", "rarity": 4,
+        {"id": "set_ddreg_helm", "slot": "head", "kind": "head", "art": A("helm"), "name": "Molten Miner's Helm", "rarity": 4,
          "icon": "INV_Helmet_25", "word": "helm",
          "svg": helm(), "layers": dict(frames(3, helm_flame), cracks=helm_cracks()),
          "anim": [
@@ -247,7 +247,7 @@ SET = {
              {"kind": "pulse", "key": K(A("helm"), "cracks"), "a": [0.2, 1.0], "speed": 2.4, "blend": "ADD"},
              dict(EMBERS, n=3, box=box(H(128, 0), 16, 10), vx=[-10, 10], vy=[-70, -40], life=[0.8, 1.3], size=[10, 16], sway=5, at="front"),
          ]},
-        {"id": "dd_kobold_candle", "slot": "acc", "kind": "acc", "art": A("candle"), "name": "Kobold Candle", "rarity": 3,
+        {"id": "set_ddreg_candle", "slot": "acc", "kind": "acc", "art": A("candle"), "name": "Kobold Candle", "rarity": 3,
          "icon": "INV_Misc_Candle_02", "word": "candle",
          "svg": candle(), "layers": frames(3, candle_flame),
          "anim": [
@@ -255,7 +255,7 @@ SET = {
              {"kind": "pulse", "sprite": "a_glow", "rect": box(H(200, 0), 34, 30), "color": [1.0, 0.8, 0.4], "a": [0.15, 0.4], "speed": 3.0,
               "blend": "ADD", "flicker": True, "at": "front"},
          ]},
-        {"id": "dd_ore_cart_pack", "slot": "back", "kind": "back", "art": A("cart"), "name": "Ore Cart Pack", "rarity": 4,
+        {"id": "set_ddreg_cart", "slot": "back", "kind": "back", "art": A("cart"), "name": "Ore Cart Pack", "rarity": 4,
          "icon": "INV_Misc_Bag_09", "word": "ore cart",
          "svg": cart(), "layers": frames(4, cart_ore, cel=True),
          "anim": [
@@ -263,7 +263,7 @@ SET = {
              {"kind": "glint", "sprite": "t_sparkle", "n": 1, "spots": [box(B(176, 84), 30, 12)], "life": 0.8, "size": [10, 16], "gap": [1.0, 2.4],
               "color": [1.0, 0.9, 0.6], "at": "front"},
          ]},
-        {"id": "dd_sulfuron_pick", "slot": "main", "kind": "weapon", "art": A("pick"), "name": "Sulfuron Pick", "rarity": 5,
+        {"id": "set_ddreg_pick", "slot": "main", "kind": "weapon", "art": A("pick"), "name": "Sulfuron Pick", "rarity": 5,
          "icon": "INV_Pick_02", "word": "pick",
          "svg": pick(), "layers": dict(frames(3, pick_flames), glow=pick_glow(), mask=pick_mask()),
          "anim": [
@@ -271,7 +271,7 @@ SET = {
              {"kind": "pulse", "key": K(A("pick"), "glow"), "a": [0.25, 1.0], "speed": 2.8, "blend": "ADD"},
              {"kind": "flip", "keys": [K(A("pick"), "fl%d" % i) for i in range(1, 4)], "fps": 9},
          ]},
-        {"id": "dd_geode_lantern", "slot": "off", "kind": "held", "art": A("lantern"), "name": "Geode Lantern", "rarity": 4,
+        {"id": "set_ddreg_lantern", "slot": "off", "kind": "held", "art": A("lantern"), "name": "Geode Lantern", "rarity": 4,
          "icon": "INV_Misc_Lantern_01", "word": "lantern",
          "svg": lantern(), "layers": {"glow": lantern_glow()},
          "anim": [
@@ -279,7 +279,7 @@ SET = {
              {"kind": "glint", "sprite": "t_sparkle", "n": 1, "spots": [box(B(LX, LY - 34), 20, 20)], "life": 0.8, "size": [10, 16], "gap": [0.8, 2.0],
               "color": [0.85, 0.75, 1.0], "at": "front"},
          ]},
-        {"id": "dd_crystal_satchel", "slot": "back", "kind": "back", "art": A("satchel"), "name": "Crystal Satchel", "rarity": 4,
+        {"id": "set_ddreg_satchel", "slot": "back", "kind": "back", "art": A("satchel"), "name": "Crystal Satchel", "rarity": 4,
          "icon": "INV_Misc_Bag_17", "word": "satchel",
          "svg": satchel(), "layers": {"glow": satchel_glow()},
          "anim": [
@@ -287,7 +287,7 @@ SET = {
              {"kind": "glint", "sprite": "t_sparkle", "n": 2, "spots": [box(B(214, 108), 34, 18)], "life": 0.8, "size": [10, 18], "gap": [0.6, 1.8],
               "color": [0.85, 0.75, 1.0], "at": "front"},
          ]},
-        {"id": "dd_ember_aura", "slot": "effect", "kind": "effect", "art": "fx_dd_ember", "name": "Ragnaros Ember Aura", "rarity": 5,
+        {"id": "set_ddreg_aura", "slot": "effect", "kind": "effect", "art": "fx_dd_ember", "name": "Ragnaros Ember Aura", "rarity": 5,
          "icon": "Spell_Fire_Incinerate", "word": "aura", "glow": tuple(SULFURAS),
          "fx": {"layer": "back", "anim": "flicker"},
          "anim": [
@@ -297,7 +297,7 @@ SET = {
              {"kind": "particles", "sprite": "a_flame", "n": 4, "box": [120, 380, 392, 462], "vx": [-6, 6], "vy": [-70, -45], "life": [0.9, 1.4],
               "size": [20, 30], "alpha": 0.95, "color": [1.0, 0.7, 0.25], "at": "behind"},
          ]},
-        {"id": "dd_strata_glow", "slot": "effect", "kind": "effect", "art": "fx_dd_strata", "name": "Deep Strata Glow", "rarity": 5,
+        {"id": "set_ddreg_glow", "slot": "effect", "kind": "effect", "art": "fx_dd_strata", "name": "Deep Strata Glow", "rarity": 5,
          "icon": "Spell_Shadow_Twilight", "word": "glow", "glow": tuple(STRATA),
          "fx": {"layer": "back", "anim": "pulse"},
          "anim": [

@@ -323,7 +323,7 @@ function UD.Attach(d)
   local v = UD.v
   if d and v and v.pick then
     local owned = TCF.Owned and TCF:Owned()
-    if owned and owned.dd_sulfuron_pick then
+    if owned and owned.set_ddreg_pick then
       v.pick[2]:SetVertexColor(1, 0.62, 0.16)
       v.pick[1]:SetVertexColor(0.55, 0.42, 0.38)
       v.sulfPick = true
@@ -448,7 +448,9 @@ local function buildHeat(v, page)
   local U = TCF.UI
   local side = page.side
   local f = CreateFrame("Frame", nil, side)
-  f:SetSize(112, 24); f:SetPoint("TOPRIGHT", side, "TOPRIGHT", -8, -10)
+  -- on the "Start at" line, after its label (the title and the sign above it change length; full and
+  -- compact both leave room there): placed by refreshHeat for the layout
+  f:SetSize(112, 22); f:SetPoint("TOPLEFT", side, "TOPLEFT", 84, -107)
   local ic = f:CreateTexture(nil, "ARTWORK"); ic:SetSize(18, 18); ic:SetPoint("LEFT", 0, 0)
   ic:SetTexture(TCF.Icon("Spell_Fire_Incinerate")); ic:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   f.text = U.Text(f, "GameFontNormalSmall", "", "LEFT"); f.text:SetPoint("LEFT", ic, "RIGHT", 4, 0)
@@ -472,6 +474,9 @@ local function refreshHeat(v, page)
   if not f then return end
   local h = TCF:DeepdelveHeat()
   if h.heat <= 0 then f:Hide(); return end
+  f:ClearAllPoints()
+  if v.hubCompact then f:SetPoint("TOPLEFT", page.side, "TOPLEFT", floor((UD.SURF_W or 600) / 2) + 84, -9)
+  else f:SetPoint("TOPLEFT", page.side, "TOPLEFT", 84, -107) end
   setText(f.text, string.format("Heat %d", h.play))
   if f.down.SetEnabled then f.down:SetEnabled(h.play > 0); f.up:SetEnabled(h.play < h.heat) end
   f:Show()

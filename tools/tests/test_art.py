@@ -158,7 +158,8 @@ def check(seed, load_addon):
         for _, it in ipairs(def.items) do
           if def.chest then ck(it.rarity == def.chest and it.chestSet == def.chest and not it.bossName, def.key .. ": chest set piece " .. it.id) end
           ck(it.id:find("^set_" .. def.key .. "_"), def.key .. ": item ids start with set_" .. def.key .. "_")
-          ck(it.slot == "effect" or T.VEC["cos:" .. it.art .. ":f"], def.key .. ": drawing for " .. it.id)
+          -- (a tap effect is a particle sprite, t_<art>, not a drawing on the cat: the Deepdelver's Regalia's Crystal Chips)
+          ck(it.slot == "effect" or T.VEC["cos:" .. it.art .. ":f"] or it.slot == "tap", def.key .. ": drawing for " .. it.id)
           ck(not it.name:find("!", 1, true), def.key .. ": plain name " .. it.name)
           if def.prof then
             local rec

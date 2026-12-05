@@ -534,15 +534,15 @@ def _bank(seed, load_addon):
   for _, r in ipairs(T:DeepdelveCabinetRewards()) do rw[r.key] = r end
   ck(rw.lantern.earned and not rw.satchel.earned and rw.cartpack.earned and not rw.sulfpick.earned, "earned rewards")
   -- (M8) the Deepdelver's Regalia brought the items into the game: both are given at once
-  ck(T.ITEMS.dd_geode_lantern and T.ITEMS.dd_ore_cart_pack and T.ITEMS.dd_geode_lantern.deepdelveSet, "the Regalia's items are in the game")
+  ck(T.ITEMS.set_ddreg_lantern and T.ITEMS.set_ddreg_cart and T.ITEMS.set_ddreg_lantern.deepdelveSet, "the Regalia's items are in the game")
   T.tradeQuiet = true
   local given = T:DeepdelveCabinetGrant()
   T.tradeQuiet = nil
-  ck(#given == 2 and T:Owned("WARRIOR").dd_geode_lantern and T:Owned("WARRIOR").dd_ore_cart_pack, "the row and the 4 relics give their cosmetics: " .. #given)
-  local srcRec = T:ItemSourceRecord("dd_geode_lantern", "WARRIOR")
+  ck(#given == 2 and T:Owned("WARRIOR").set_ddreg_lantern and T:Owned("WARRIOR").set_ddreg_cart, "the row and the 4 relics give their cosmetics: " .. #given)
+  local srcRec = T:ItemSourceRecord("set_ddreg_lantern", "WARRIOR")
   ck(srcRec and srcRec.first[1] == "Deepdelve", "the source is Deepdelve, like the other Deepdelve items: " .. tostring(srcRec and srcRec.first[1]))
   ck(#T:DeepdelveCabinetGrant() == 0, "once")
-  ck(not T:Owned("PALADIN").dd_geode_lantern, "for this cat only")
+  ck(not T:Owned("PALADIN").set_ddreg_lantern, "for this cat only")
   local titled
   local earn = T.EarnTitle
   T.EarnTitle = function(self, t) titled = t end
@@ -606,24 +606,24 @@ def _ui(seed, load_addon):
   do
     local keep = {}
     for _, c in ipairs(DD.CabinetRow(1)) do keep[c.key] = st.cab[c.key] or false; st.cab[c.key] = true end
-    local had = T.ITEMS.dd_geode_lantern
-    T.ITEMS.dd_geode_lantern = had or { id = "dd_geode_lantern", name = "Geode Lantern", slot = "off", rarity = 3 }
+    local had = T.ITEMS.set_ddreg_lantern
+    T.ITEMS.set_ddreg_lantern = had or { id = "set_ddreg_lantern", name = "Geode Lantern", slot = "off", rarity = 3 }
     local owned = T:Owned()
-    owned.dd_geode_lantern = nil
+    owned.set_ddreg_lantern = nil
     -- the way a player gets it: GrantItem (its RefreshAll runs the Cabinet again), stubs for the noise
     local grants, coins = 0, T.db.coins
     local oldGrant, oldReveal, oldPrint = T.GrantItem, T.ShowLootReveal, T.Print
-    T.GrantItem = function(self, it, ...) if it.id == "dd_geode_lantern" then grants = grants + 1 end return oldGrant(self, it, ...) end
+    T.GrantItem = function(self, it, ...) if it.id == "set_ddreg_lantern" then grants = grants + 1 end return oldGrant(self, it, ...) end
     T.ShowLootReveal = function() end
     T.Print = function() end
     U.RefreshCabinet()
     U.RefreshCabinet()
     T.GrantItem, T.ShowLootReveal, T.Print = oldGrant, oldReveal, oldPrint
-    ck(owned.dd_geode_lantern == 1 and grants == 1, "the Cabinet gives a late cosmetic once when it is looked at: " .. tostring(owned.dd_geode_lantern) .. " " .. grants)
+    ck(owned.set_ddreg_lantern == 1 and grants == 1, "the Cabinet gives a late cosmetic once when it is looked at: " .. tostring(owned.set_ddreg_lantern) .. " " .. grants)
     ck(T.db.coins == coins, "no salvage coins for a new cosmetic")
     ck(cp.crystals.rows[1].reward.state.text == "Owned", "and shows it owned: " .. tostring(cp.crystals.rows[1].reward.state.text))
-    owned.dd_geode_lantern = nil
-    T.ITEMS.dd_geode_lantern = had
+    owned.set_ddreg_lantern = nil
+    T.ITEMS.set_ddreg_lantern = had
     for k, was in pairs(keep) do st.cab[k] = was or nil end
     U.RefreshCabinet()
     ck(cp.crystals.count.text == "1 of 18" and not cp.crystals.rows[1].slots[2].got, "the Cabinet is put back: " .. tostring(cp.crystals.count.text))

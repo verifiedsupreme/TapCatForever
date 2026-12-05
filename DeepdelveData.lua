@@ -483,13 +483,13 @@ block({ key = "keg", name = "Grim Guzzler keg", kind = "keg", H = 1, glint = "re
 -- what the Cabinet gives: a cosmetic for each full row of 6 crystals, and every 4 relics (design 6.4);
 -- the title for all 18 crystals. id: the cosmetic's item (granted once the item is in the game)
 DD.CABINET_ROWS = {
-  { row = 1, key = "lantern", id = "dd_geode_lantern", name = "Geode Lantern",  slot = "off hand" },
-  { row = 2, key = "satchel", id = "dd_crystal_satchel", name = "Crystal Satchel", slot = "back" },
-  { row = 3, key = "chips",   id = "tap_dd_crystal",   name = "Crystal Chips",  slot = "tap effect" },
+  { row = 1, key = "lantern", id = "set_ddreg_lantern", name = "Geode Lantern",  slot = "off hand" },
+  { row = 2, key = "satchel", id = "set_ddreg_satchel", name = "Crystal Satchel", slot = "back" },
+  { row = 3, key = "chips",   id = "set_ddreg_chips",   name = "Crystal Chips",  slot = "tap effect" },
 }
 DD.RELIC_REWARDS = {
-  { n = 4, key = "cartpack", id = "dd_ore_cart_pack", name = "Ore Cart Pack", slot = "back" },
-  { n = 8, key = "sulfpick", id = "dd_sulfuron_pick", name = "Sulfuron Pick", slot = "main hand" },
+  { n = 4, key = "cartpack", id = "set_ddreg_cart", name = "Ore Cart Pack", slot = "back" },
+  { n = 8, key = "sulfpick", id = "set_ddreg_pick", name = "Sulfuron Pick", slot = "main hand" },
 }
 DD.GEODE_TITLE = "the Geode Whisperer"
 

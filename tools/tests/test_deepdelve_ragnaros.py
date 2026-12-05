@@ -387,14 +387,14 @@ def _regalia(seed, load_addon):
     _run(lua, r'''
   local set = T.COSMETIC_SET_BY_KEY[DD.REGALIA_SET]
   ck(set and set.deepdelve and #set.items == 9, "the Deepdelver's Regalia: 9 pieces: " .. (set and #set.items or 0))
-  for _, id in ipairs({ "dd_molten_helm", "dd_kobold_candle", "dd_ore_cart_pack", "dd_sulfuron_pick", "dd_geode_lantern",
-                        "dd_crystal_satchel", "dd_ember_aura", "dd_strata_glow", "tap_dd_crystal" }) do
+  for _, id in ipairs({ "set_ddreg_helm", "set_ddreg_candle", "set_ddreg_cart", "set_ddreg_pick", "set_ddreg_lantern",
+                        "set_ddreg_satchel", "set_ddreg_aura", "set_ddreg_glow", "set_ddreg_chips" }) do
     local it = T.ITEMS[id]
     ck(it and it.set == DD.REGALIA_SET and not it.bossName, id .. " in the set")
     local lines = it and T:CosmeticSetLines(it) or {}
     ck(lines[1] and lines[1]:find("Deepdelve", 1, true) and lines[#lines]:find("Deepdelver's Regalia", 1, true), id .. ": where it comes from")
   end
-  ck(T.ITEMS.dd_ember_aura.slot == "effect" and T.ITEMS.tap_dd_crystal.slot == "tap" and T.ITEMS.dd_geode_lantern.slot == "off", "slots")
+  ck(T.ITEMS.set_ddreg_aura.slot == "effect" and T.ITEMS.set_ddreg_chips.slot == "tap" and T.ITEMS.set_ddreg_lantern.slot == "off", "slots")
   local cls = T.db.class
   local owned = T:Owned(cls)
   local st = T:DeepdelveState()
@@ -403,42 +403,42 @@ def _regalia(seed, load_addon):
   -- the helm: the Molten Core
   st.firsts[DD.MC] = PG.Day()
   T:DeepdelveRegaliaGrant()
-  ck(owned.dd_molten_helm, "the Molten Miner's Helm")
+  ck(owned.set_ddreg_helm, "the Molten Miner's Helm")
   -- the candle: 100 kobolds, through a dive's bank
   st.stats.kobolds = 99
   ck(#T:DeepdelveRegaliaGrant() == 0, "99 kobolds: not yet")
   T:DeepdelveBank({ glim = 0, deep = 5, kobolds = 1, runSecs = 10 })
-  ck(owned.dd_kobold_candle and T.ddReport.cosmetics and #T.ddReport.cosmetics >= 1, "the 100th kobold: the Kobold Candle, in the report")
+  ck(owned.set_ddreg_candle and T.ddReport.cosmetics and #T.ddReport.cosmetics >= 1, "the 100th kobold: the Kobold Candle, in the report")
   -- the aura: Heat 5
   st.heat = 4
   T:DeepdelveRegaliaGrant()
-  ck(not owned.dd_ember_aura, "Heat 4: no aura")
+  ck(not owned.set_ddreg_aura, "Heat 4: no aura")
   st.heat = 5
   T:DeepdelveRegaliaGrant()
-  ck(owned.dd_ember_aura, "Heat 5: the Ragnaros Ember Aura")
+  ck(owned.set_ddreg_aura, "Heat 5: the Ragnaros Ember Aura")
   -- the Sulfuron Pick: 5 finales (or 8 relics)
   st.ragClears = 4
   T:DeepdelveRegaliaGrant()
-  ck(not owned.dd_sulfuron_pick, "4 finales: no pick")
+  ck(not owned.set_ddreg_pick, "4 finales: no pick")
   st.ragClears = 5
   T:DeepdelveRegaliaGrant()
-  ck(owned.dd_sulfuron_pick, "5 finales: the Sulfuron Pick")
+  ck(owned.set_ddreg_pick, "5 finales: the Sulfuron Pick")
   local how
   for _, r in ipairs(T:DeepdelveCabinetRewards()) do if r.key == "sulfpick" then how = r.how end end
   ck(how and how:find("5 Ragnaros finales", 1, true), "the Cabinet says how: " .. tostring(how))
   -- the Deep Strata Glow at Stratum 10
   st.strata.n = 10
   T:DeepdelveRegaliaGrant()
-  ck(owned.dd_strata_glow, "the Deep Strata Glow")
+  ck(owned.set_ddreg_glow, "the Deep Strata Glow")
   -- the Cabinet's third row: Crystal Chips
   for i = 13, 18 do st.cab[DD.CRYSTALS[i].key] = true end
   T:DeepdelveRegaliaGrant()
-  ck(owned.tap_dd_crystal, "Crystal Chips")
+  ck(owned.set_ddreg_chips, "Crystal Chips")
   -- once, and for this cat only
   ck(#T:DeepdelveRegaliaGrant() == 0, "once")
   local other
   for _, c in ipairs(T.CLASSES) do if c.key ~= cls then other = c.key; break end end
-  ck(not T:Owned(other).dd_molten_helm, "this cat only")
+  ck(not T:Owned(other).set_ddreg_helm, "this cat only")
   -- the boost earns all of them
   T.db.ui = T.db.ui or {}; T.db.ui.testMode = true
   ck(T:TestBoost("dd_regalia_all"), "the boost runs")
@@ -556,7 +556,7 @@ def _ui(seed, load_addon):
   -- a dive into the chamber
   st.heat, st.heatSet = 0, nil
   T.db.owned = T.db.owned or {}
-  T:Owned().dd_sulfuron_pick = 1
+  T:Owned().set_ddreg_pick = 1
   U.HubDive()
   local d = T.ddDive
   for _ = 1, 30 do frame(0.05) end

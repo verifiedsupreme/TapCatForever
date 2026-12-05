@@ -27,7 +27,7 @@ N.STRATA_REC = DD.BIOME_BY_KEY.uldaman.top      -- 145 yd
 N.STRATUM_MARKS = 50
 N.HEAD_START = 4
 DD.STRATA_TITLES = { [5] = "the Stratum Delver", [10] = "of the Deep Strata" }
-DD.STRATA_GLOW = { n = 10, key = "glow", id = "dd_strata_glow", name = "Deep Strata Glow", slot = "effect" }
+DD.STRATA_GLOW = { n = 10, key = "glow", id = "set_ddreg_glow", name = "Deep Strata Glow", slot = "effect" }
 
 function DD.Roman(n)
   n = floor(tonumber(n) or 0)
