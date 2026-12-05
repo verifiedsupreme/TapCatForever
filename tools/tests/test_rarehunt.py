@@ -693,6 +693,15 @@ def _saves(seed, load_addon):
   H.def.merge(A, B)
   ck(B.spoor == 10 and B.stars == 7 and B.up.nose == 5 and B.up.lore == 1 and B.journal.humar.hunts == 3 and B.journal.humar.best == 2, "merged")
   ck(B.leads == H.LEAD_MAX + 2 and B.patron.tent and B.firstHunt, "merged leads and flags")
+  -- an older character's own Hunter joins the account's: the camp keeps the better of both
+  do
+    local sv = { cats = { classData = { HUNTER = { level = 30, trade = { lifetime = 900, hunt = { spoor = 3, stars = 2, up = { nose = 1 } } } } } },
+                 chars = { ["Old-Realm"] = { class = "HUNTER", classData = { HUNTER = { level = 10, trade = { lifetime = 5, hunt = { spoor = 80, stars = 9, up = { nose = 4 } } } } } } } }
+    local ok, err = pcall(T.MergeAccountCats, T, sv)
+    ck(ok, "the account merge runs: " .. tostring(err))
+    local h = sv.cats.classData.HUNTER.trade.hunt
+    ck(h and h.spoor == 80 and h.stars == 9 and h.up.nose == 4, "the account merge keeps the better camp")
+  end
   -- test boosts and the day reset
   local keys = {}
   for _, b in ipairs(T.TEST_BOOSTS or {}) do keys[b.key] = b end
