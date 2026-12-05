@@ -191,30 +191,29 @@ if COUNTERS then
     end)
     return floor(n)
   end
-  -- biomes reached for the first time, summed over the cats (the Topsoil doesn't count)
-  COUNTERS.ddDepth = function(db)
-    local n = 0
-    eachDD(db, function(dd)
-      for b in pairs(type(dd.firsts) == "table" and dd.firsts or {}) do
-        if type(b) == "number" and b >= 2 and DD.BIOMES[b] then n = n + 1 end
-      end
-    end)
-    return n
-  end
+  -- the account's deepest biome (its best record over every cat; the Topsoil is 0): "Delve Deeper" counts a
+  -- record that goes past every biome the account had reached, so a new alt's first dives don't count
+  COUNTERS.ddDepth = function(db) return TCF.DeepdelveAccountBiome(db) - 1 end
+end
+-- the biome of the account's deepest record (1 for none)
+function TCF.DeepdelveAccountBiome(db)
+  local deep = 0
+  eachDD(db, function(dd) deep = max(deep, num(dd.rec, 0)) end)
+  return DD.BiomeIndex(min(DD.ROWS - 1, floor(deep)))
 end
 DD.QUEST_DAILY = {
   { "Into the Deep", "Finish %s Deepdelve dive(s) of 30 seconds or more.", "ddDives", { 3, 5 }, { 35, 55 }, "INV_Pick_02" },
   { "Seam Reader", "Crack %s Clean or Perfect geode(s) in Deepdelve.", "ddGeodes", { 2 }, { 50 }, "INV_Misc_Gem_Crystal_02" },
 }
 DD.QUEST_WEEKLY = {
-  { "Delve Deeper", "Reach a new Deepdelve biome with any cat this week.", "ddDepth", { 1 }, { 300 }, "Spell_Fire_Volcano" },
+  { "Delve Deeper", "Push your account's deepest Deepdelve record into a new biome this week.", "ddDepth", { 1 }, { 300 }, "Spell_Fire_Volcano" },
 }
 if TCF.QUEST_TEMPLATES then
   for _, t in ipairs(DD.QUEST_DAILY) do table.insert(TCF.QUEST_TEMPLATES.daily, t) end
   for _, t in ipairs(DD.QUEST_WEEKLY) do table.insert(TCF.QUEST_TEMPLATES.weekly, t) end
 end
--- a Deepdelve quest only once one of the account's cats has dived; "Delve Deeper" only while a cat still
--- has a biome left to reach
+-- a Deepdelve quest only once one of the account's cats has dived; "Delve Deeper" only while the account
+-- still has a biome left to reach
 local function dived(self) return statSum(self.db, "dives") > 0 end
 if TCF.QUEST_COUNTER_OPEN then
   TCF.QUEST_COUNTER_OPEN.ddDives = dived
@@ -225,14 +224,7 @@ if TCF.QUEST_COUNTER_OPEN then
     return any
   end
   TCF.QUEST_COUNTER_OPEN.ddDepth = function(self)
-    if not dived(self) then return false end
-    local left = false
-    eachDD(self.db, function(dd)
-      local n = 0
-      for b in pairs(type(dd.firsts) == "table" and dd.firsts or {}) do if type(b) == "number" and b >= 2 then n = n + 1 end end
-      if num(type(dd.stats) == "table" and dd.stats.dives, 0) > 0 and n < #DD.BIOMES - 1 then left = true end
-    end)
-    return left
+    return dived(self) and TCF.DeepdelveAccountBiome(self.db) < #DD.BIOMES
   end
 end
 

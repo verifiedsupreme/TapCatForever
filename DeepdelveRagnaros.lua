@@ -25,7 +25,7 @@
 --   and no Heat.
 --   D:WakeRagnaros()  D:Wrath()  D:RagInfo()  TCF:DeepdelveHeat()  TCF:DeepdelveSetHeat(n)
 local ADDON, TCF = ...
-local floor, ceil, min, max, abs = math.floor, math.ceil, math.min, math.max, math.abs
+local floor, min, max, abs = math.floor, math.min, math.max, math.abs
 
 local DD, PG = TCF.DD, TCF.PG
 local N = DD.N
@@ -135,7 +135,8 @@ end)
 ---------------------------------------------------------------- waking the Firelord
 local function speed(rg) return 1 + N.HEAT_SPEED * rg.heat end
 function DD.ShardGlim(heat) return floor(N.SHARD_V * (1 + N.HEAT_SHARD * (heat or 0)) + 0.5) end
-function DD.SonsWave(heat) return ceil(N.SONS_N * (1 + N.HEAT_SONS * (heat or 0)) - 1e-9) end
+-- +10% a Heat level, to the nearest Son: 2 to Heat 2, 3 from Heat 3, 4 from Heat 8 (not a jump at Heat 1)
+function DD.SonsWave(heat) return floor(N.SONS_N * (1 + N.HEAT_SONS * (heat or 0)) + 0.5 + 1e-9) end
 function DD.RagSecs(ember) return N.RAG_SECS + N.RAG_EMBER * (ember or 0) end
 
 function Dive:WakeRagnaros()

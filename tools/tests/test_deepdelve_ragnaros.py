@@ -232,7 +232,8 @@ def _chamber(seed, load_addon):
   list = evs(d, 120)
   glows = find(list, "wrathGlow")
   ck(#glows >= 1 and near(glows[1].at, N.WRATH_EVERY / 1.5 - N.WRATH_TELL, 0.06), "Heat 5: every 4 s: " .. tostring(glows[1] and glows[1].at))
-  ck(d.rag.veins == N.VEINS + 5 and DD.SonsWave(5) == 3 and DD.SonsWave(10) == 4 and DD.SonsWave(0) == 2, "Heat: veins and Sons")
+  ck(d.rag.veins == N.VEINS + 5 and DD.SonsWave(5) == 3 and DD.SonsWave(10) == 4 and DD.SonsWave(0) == 2
+    and DD.SonsWave(1) == 2 and DD.SonsWave(2) == 2 and DD.SonsWave(3) == 3 and DD.SonsWave(8) == 4, "Heat: veins and Sons, a step at a time")
 
   -- Lava Bursts: the cat's cell glows 1 s, then erupts; stepping off saves the paw
   d = fight(atFloor(16))
@@ -460,6 +461,21 @@ def _hooks(seed, load_addon):
   ck(T:QuestCounterOpen("ddDives") and T:QuestCounterOpen("ddGeodes") and T:QuestCounterOpen("ddDepth"), "offered once a cat has dived")
   T:DeepdelveBank({ glim = 1, deep = 2, runSecs = 8 })
   ck(C.ddDives(T.db) == d0 + 1 and st.stats.dives >= 2, "a quick Head Up is not a quest's dive")
+  -- "Delve Deeper" follows the account's deepest record: an alt's first biomes don't count, a deeper one does
+  local main = T.db.class
+  local alt
+  for _, c in ipairs(T.CLASSES) do if c.key ~= main then alt = c.key; break end end
+  T.db.class = alt; T.tradeClass = nil
+  T:DeepdelveBank({ glim = 5, deep = 40, biome = 2, runSecs = 20 })
+  ck(C.ddDepth(T.db) == p0 + 2, "an alt's Fargodeep is no new biome for the account: " .. C.ddDepth(T.db))
+  T:DeepdelveBank({ glim = 5, deep = 100, biome = 4, runSecs = 20 })
+  ck(C.ddDepth(T.db) == p0 + 3, "the alt's record past the account's: " .. C.ddDepth(T.db))
+  ck(T:QuestCounterOpen("ddDepth"), "still offered while a biome is left")
+  local ast = T:DeepdelveState()
+  ast.rec = DD.CHAMBER_TOP
+  ck(not T:QuestCounterOpen("ddDepth"), "not offered once the account has reached Ragnaros's chamber")
+  ast.rec = 100
+  T.db.class = main; T.tradeClass = nil
   st.stats.qdives = "junk"
   DD.Repair(st)
   ck(st.stats.qdives == 0, "junk quest dives repaired")
@@ -579,11 +595,29 @@ def _ui(seed, load_addon):
   while d.rag.phase == "intro" do frame(0.05) end
   for _ = 1, 10 do frame(0.05) end
   ck(v.ragBar:IsShown() and v.ragBar.title.text:find("Sulfuron Harvest", 1, true), "the round's bar: " .. tostring(v.ragBar.title.text))
+  -- the bar reads the round straight from d.rag (no RagInfo table a tick)
+  local infos, ragInfo = 0, d.RagInfo
+  d.RagInfo = function(...) infos = infos + 1; return ragInfo(...) end
+  for _ = 1, 10 do frame(0.05) end
+  d.RagInfo = nil
+  ck(infos == 0, "the bar builds no RagInfo while it plays: " .. infos)
+  ck(v.ragBar.right.text:find("of " .. d.rag.veins .. " shards", 1, true), "the bar's shards: " .. tostring(v.ragBar.right.text))
   ck(U.HintLine(d):find("veins", 1, true), "the status strip's hint")
   -- the Wrath: the ring grows; a burst mark shows
   d.rag.wrathT = 0.01
-  for _ = 1, 30 do frame(0.05) end
-  ck(v.ringT ~= nil or v.ragRing:IsShown() or true, "the ring")
+  local ringSeen, wrathSeen = false, false
+  local onWrath = U.ON.wrath
+  U.ON.wrath = function(...) wrathSeen = true; return onWrath(...) end
+  for _ = 1, 44 do
+    frame(0.05)
+    if v.ringT ~= nil and v.ragRing:IsShown() then ringSeen = true end
+  end
+  U.ON.wrath = onWrath
+  ck(wrathSeen and ringSeen, "the Wrath's ring is drawn when the wrath comes: " .. tostring(wrathSeen) .. " " .. tostring(ringSeen))
+  ck(v.ringT == nil and not v.ragRing:IsShown(), "and the ring goes")
+  U.ON.wrath(v, d, { kind = "wrath" })
+  U.RenderRagnaros(d, 0.05, v.baseRow)
+  ck(v.ringT and v.ringT > 0 and v.ragRing:IsShown(), "a wrath event: the ring")
   d.rag.burstT = 0.01
   frame(0.05); frame(0.05)
   ck(v.burstTex[1]:IsShown(), "the burst mark")
@@ -604,13 +638,42 @@ def _ui(seed, load_addon):
   ck(found, "the report's chamber line: " .. table.concat(rl, " | "))
   ck(#rl <= U.REPORT_LINES, "the report's lines fit")
   -- the model check: a frame that loaded a file counts, one that didn't doesn't
+  -- the 3D model stays inside the playfield: under the lake it waits at the bottom edge, faded out
+  local fh = U.FIELD.h
+  v.frac = 0
+  local y, a = U.RagModelPlace(v, 600)
+  ck(y <= fh and a == 0, "deep in the lake: hidden, at the edge: " .. y .. " " .. a)
+  y, a = U.RagModelPlace(v, fh - 10)
+  ck(y == fh and a > 0 and a < 1, "coming up: fading in at the edge: " .. y .. " " .. a)
+  y, a = U.RagModelPlace(v, 300)
+  ck(y == 330 and a == 1, "risen: where he stands")
+  v.frac = 0.5
+  y, a = U.RagModelPlace(v, fh)
+  ck(y - 0.5 * 40 <= fh, "the camera's scroll counts")
+  -- the tooltips say what is true
+  local tl = {}
+  local tt = { AddLine = function(_, t) tl[#tl + 1] = t end }
+  U.RagTip(tt)
+  U.HeatTip(tt)
+  local all = table.concat(tl, " | ")
+  ck(all:find("after 15 seconds", 1, true) and not all:find("halfway", 1, true), "the Sons' time: " .. all)
+  ck(all:find("at its highest Heat", 1, true), "the Heat goes up at its highest Heat")
+  ck(U.SonsLine() == "2 Sons of Flame at Heat 0, 3 from Heat 3 and 4 from Heat 8.", "the Sons by Heat: " .. U.SonsLine())
   ck(U.RagModelLoaded({ GetModelFileID = function() return 123 end }) and not U.RagModelLoaded({ GetModelFileID = function() return nil end }), "the model check")
   -- the hint plate
   T:DeepdelveAccount().tutorial = {}
   U.HandleEvents({ { kind = "go" } })
   ck(v.hint:IsShown() and v.hint.text.text:find("block below your cat", 1, true), "the first hint shows")
+  -- an ore while it shows: the dig hint stays, and the ore hint is not used up
+  U.RenderHint(0.5)
+  local function oreEv() return { kind = "ore", r = d.cat.r, c = d.cat.c, block = B.o_copper } end
+  U.HandleEvents({ oreEv(), { kind = "creak", r = d.cat.r - 1, c = d.cat.c } })
+  ck(v.hint.text.text:find("block below your cat", 1, true), "a new hint never cuts one off")
+  ck(not T:DeepdelveAccount().tutorial.ore and not T:DeepdelveAccount().tutorial.creak, "and the skipped ones stay for later")
   for _ = 1, 200 do U.RenderHint(0.05) end
   ck(not v.hint:IsShown(), "and goes")
+  U.HandleEvents({ oreEv() })
+  ck(v.hint:IsShown() and v.hint.text.text:find("Ore glints", 1, true), "the next ore brings the ore hint")
 ''', "ui")
 
 

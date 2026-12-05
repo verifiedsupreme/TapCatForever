@@ -25,6 +25,15 @@ local BURSTS_N = 4
 local RAG_SIZE = 240
 local LAKE_ROW = 402
 local GOLDC = { 1, 0.85, 0.3 }
+-- the particle options, made once (the render loop and the pick's hits emit many times a second)
+local O_LAKE, O_PICK = { power = 1.3 }, { power = 1.2 }
+local O_RISE, O_WRATH, O_BURST, O_LAKEBURN, O_SHARD = { power = 2.4 }, { power = 3 }, { power = 2.6 }, { power = 1.8 }, { power = 1.5 }
+local O_DUST_WAKE = { color = { 0.5, 0.2, 0.12 }, power = 1.6 }
+local O_DUST_KNOCK = { color = { 0.6, 0.3, 0.2 } }
+local O_STEAM = { color = { 1, 0.7, 0.5 } }
+local O_VEIN = { color = { 1, 0.75, 0.3 } }
+local O_RING = { color = { 1, 0.7, 0.25 } }
+local O_GOLD, O_NONE = { color = GOLDC }, {}
 local function fmt(n) return TCF.Commas(floor((n or 0) + 0.5)) end
 local function sound(kind) if UD.Sound then UD.Sound(kind) end end
 local function shake(kind, secs) if UD.Kick then UD.Kick(UD.SHAKE[kind], secs) end end
@@ -166,6 +175,23 @@ UD.RagModelLoaded = modelLoaded
 
 ---------------------------------------------------------------- one rendered frame
 local function ease(p) p = max(0, min(1, p)); return 1 - (1 - p) ^ 3 end
+-- the 3D model ignores the playfield's clipping (the sprite doesn't): while he is still under the lake (rising
+-- or sinking), his feet stay on the playfield's bottom edge and he fades in over the last MODEL_FADE px, so
+-- he never shows over the status strip or below the window. -> the alpha it set
+local MODEL_UP, MODEL_FADE = 30, 120
+function UD.RagModelPlace(v, yb)
+  -- the model's bottom, in px from the playfield's top (the grid rides frac cells above it)
+  local bottom = yb + MODEL_UP - (v.frac or 0) * CELL
+  local over = bottom - (UD.FIELD and UD.FIELD.h or 440)
+  if over <= 0 then return yb + MODEL_UP, 1 end
+  return yb + MODEL_UP - over, max(0, 1 - over / MODEL_FADE)
+end
+local function placeModel(v, m, x, yb)
+  local y, a = UD.RagModelPlace(v, yb)
+  m:ClearAllPoints(); m:SetPoint("BOTTOM", v.grid, "TOPLEFT", x, -y)
+  m:SetAlpha(a)
+  return a
+end
 function UD.RenderRagnaros(d, e, base)
   local v = UD.v
   if not v.ragTex then return end
@@ -197,12 +223,12 @@ function UD.RenderRagnaros(d, e, base)
   -- the 3D model, when it loads (checked 0.6 s after the scene starts)
   local m = ragModel(v)
   if m and v.ragModelOk == nil then
-    m:ClearAllPoints(); m:SetPoint("BOTTOM", grid, "TOPLEFT", x, -yb - 30); m:Show()
+    placeModel(v, m, x, yb); m:Show()
     v.ragModelT = (v.ragModelT or 0) + e
     if v.ragModelT >= 0.6 then v.ragModelOk = modelLoaded(m); if not v.ragModelOk then m:Hide() end end
   end
   if m and v.ragModelOk then
-    m:ClearAllPoints(); m:SetPoint("BOTTOM", grid, "TOPLEFT", x, -yb - 30)
+    if placeModel(v, m, x, yb) > 0.01 then m:Show() else m:Hide() end
     if v.ragModelAnim ~= fr then v.ragModelAnim = fr; pcall(m.SetAnimation, m, raised and 51 or 0) end
     v.ragTex:Hide()
   else
@@ -245,7 +271,7 @@ function UD.RenderRagnaros(d, e, base)
   v.emberT = (v.emberT or 0) - e
   if v.emberT <= 0 and rise > 0.2 then
     v.emberT = 0.12
-    v.P:Emit((6 + math.random() * 4) * CELL, lakeY + 2, 1, "embers", { power = 1.3 })
+    v.P:Emit((6 + math.random() * 4) * CELL, lakeY + 2, 1, "embers", O_LAKE)
   end
   -- the speech plate fades after a while
   if v.sayT then
@@ -259,11 +285,16 @@ function UD.RenderRagnaros(d, e, base)
     v.ragBarT = (v.ragBarT or 0) - e
     if v.ragBarT <= 0 then
       v.ragBarT = 0.1
-      local info = d:RagInfo()
-      setText(bar.title, rg.phase == "outro" and "The Firelord's chamber" or string.format("Sulfuron Harvest: %d s", math.ceil(info.left)))
-      setText(bar.right, string.format("%d of %d shards%s", info.shards, info.veins, info.heat > 0 and string.format(", Heat %d", info.heat) or ""))
-      bar.fill:SetWidth(404 * max(0.001, (rg.phase == "outro") and 0.001 or info.left / max(1, info.dur)))
-      bar.low = rg.phase == "fight" and info.left < 6
+      -- (the round's own fields, read straight from d.rag: no table a tick)
+      local left = rg.phase == "fight" and max(0, rg.dur - rg.ft) or 0
+      local title = rg.phase == "outro" and "The Firelord's chamber" or string.format("Sulfuron Harvest: %d s", math.ceil(left))
+      setText(bar.title, title)
+      if bar.shards ~= rg.shards or bar.veins ~= rg.veins or bar.heat ~= rg.heat then
+        bar.shards, bar.veins, bar.heat = rg.shards, rg.veins, rg.heat
+        setText(bar.right, string.format("%d of %d shards%s", rg.shards, rg.veins, rg.heat > 0 and string.format(", Heat %d", rg.heat) or ""))
+      end
+      bar.fill:SetWidth(404 * max(0.001, (rg.phase == "outro") and 0.001 or left / max(1, rg.dur)))
+      bar.low = rg.phase == "fight" and left < 6
     end
     if bar.low then bar.fill:SetColorTexture(1, 0.35 + 0.25 * sin(t * 12), 0.12, 1) else bar.fill:SetColorTexture(1, 0.6, 0.15, 1) end
     bar:Show()
@@ -282,11 +313,11 @@ function UD.RagTip(tt)
   tt:AddLine(string.format("Every %d s Ragnaros raises Sulfuras and his Wrath knocks your cat %d cells away from him. Stand where it lands on rock, not lava.",
     N.WRATH_EVERY, N.WRATH_KNOCK), 0.9, 0.75, 0.5, true)
   tt:AddLine("A glowing mark under your cat is a Lava Burst: step off it within a second.", 0.9, 0.75, 0.5, true)
-  tt:AddLine("Sons of Flame climb out of the lake halfway through. Three bonks each.", 0.9, 0.75, 0.5, true)
+  tt:AddLine(string.format("Sons of Flame climb out of the lake after %d seconds. Three bonks each.", N.SONS_AT[1] or 15), 0.9, 0.75, 0.5, true)
   tt:AddLine("The lantern's oil waits here: the lake lights the chamber. Last until the end and the whole haul pays 25% more.", 0.6, 1, 0.6, true)
   if info and info.heat > 0 then
-    tt:AddLine(string.format("Firelord's Heat %d: Ragnaros is %d%% quicker, more Sons come, and shards are worth %d%% more.", info.heat,
-      floor(N.HEAT_SPEED * 100 * info.heat + 0.5), floor(N.HEAT_SHARD * 100 * info.heat + 0.5)), 1, 0.6, 0.35, true)
+    tt:AddLine(string.format("Firelord's Heat %d: Ragnaros is %d%% quicker, %d Sons of Flame come, and shards are worth %d%% more.", info.heat,
+      floor(N.HEAT_SPEED * 100 * info.heat + 0.5), TCF.DD.SonsWave(info.heat), floor(N.HEAT_SHARD * 100 * info.heat + 0.5)), 1, 0.6, 0.35, true)
   end
 end
 
@@ -340,7 +371,7 @@ if onHit then
     onHit(v, d, ev)
     if v.sulfPick then
       local x, y = UD.CellXY(ev.r, ev.c)
-      v.P:Emit(x, y, 2, "embers", { power = 1.2 })
+      v.P:Emit(x, y, 2, "embers", O_PICK)
     end
   end
 end
@@ -362,7 +393,7 @@ ON.ragnaros = function(v, d, ev)
   v.B:Play("Ragnaros's Chamber", "The crust gives way over a lake of fire.", { 1, 0.55, 0.2 })
   shake("large", 0.6)
   local x, y = UD.CellXY(d.cat.r, d.cat.c)
-  v.P:Emit(x, y, 14, "dust", { color = { 0.5, 0.2, 0.12 }, power = 1.6 })
+  v.P:Emit(x, y, 14, "dust", O_DUST_WAKE)
   v.cat:SetFaceFor("focus", 3)
   v.ragModelT, v.ragModelOk = 0, nil
   sound("ach")
@@ -371,7 +402,7 @@ end
 ON.ragLine = function(v, d, ev) speak(v, ev.who, ev.text) end
 ON.ragRise = function(v, d, ev)
   shake("large", 0.8)
-  for c = 6, 9 do v.P:Emit(c * CELL + CELL / 2, (LAKE_ROW - (v.baseRow or 0)) * CELL, 6, "embers", { power = 2.4 }) end
+  for c = 6, 9 do v.P:Emit(c * CELL + CELL / 2, (LAKE_ROW - (v.baseRow or 0)) * CELL, 6, "embers", O_RISE) end
   sound("rare")
 end
 ON.ragFight = function(v, d, ev)
@@ -380,12 +411,12 @@ ON.ragFight = function(v, d, ev)
 end
 ON.veinGlow = function(v, d, ev)
   local x, y = UD.CellXY(ev.r, ev.c)
-  v.P:Emit(x, y, 8, "sparkle", { color = { 1, 0.75, 0.3 } })
+  v.P:Emit(x, y, 8, "sparkle", O_VEIN)
   v.dirty = true
 end
 ON.shard = function(v, d, ev)
   local x, y = UD.CellXY(ev.r, ev.c)
-  v.P:Emit(x, y, 10, "sparks"); v.P:Emit(x, y, 6, "embers", { power = 1.5 }); v.P:Emit(x, y, 1, "ring", { color = { 1, 0.7, 0.25 } })
+  v.P:Emit(x, y, 10, "sparks", O_NONE); v.P:Emit(x, y, 6, "embers", O_SHARD); v.P:Emit(x, y, 1, "ring", O_RING)
   UD.Float(string.format("Sulfuron Shard: +%s", fmt(ev.glim)), ev.r, ev.c, GOLDC, true)
   if UD.Fly and UD.LockboxTarget then
     local fx, fy = UD.FieldToRoot(x, y)
@@ -405,29 +436,29 @@ end
 ON.wrath = function(v, d, ev)
   v.ringT = 0
   shake("large", 0.5)
-  for c = 6, 9 do v.P:Emit(c * CELL + CELL / 2, (LAKE_ROW - (v.baseRow or 0)) * CELL, 3, "embers", { power = 3 }) end
+  for c = 6, 9 do v.P:Emit(c * CELL + CELL / 2, (LAKE_ROW - (v.baseRow or 0)) * CELL, 3, "embers", O_WRATH) end
 end
 ON.knock = function(v, d, ev)
   local x, y = UD.CellXY(ev.r, ev.c)
-  v.P:Emit(x, y + 14, 8, "dust", { color = { 0.6, 0.3, 0.2 } })
+  v.P:Emit(x, y + 14, 8, "dust", O_DUST_KNOCK)
   UD.Float("Wrath of Ragnaros", ev.r, ev.c, { 1, 0.5, 0.25 })
 end
 ON.burstMark = function(v, d, ev) sound("click") end
 ON.burst = function(v, d, ev)
   local x, y = UD.CellXY(ev.r, ev.c)
-  v.P:Emit(x, y + 10, 14, "embers", { power = 2.6 }); v.P:Emit(x, y + 10, 6, "sparks")
+  v.P:Emit(x, y + 10, 14, "embers", O_BURST); v.P:Emit(x, y + 10, 6, "sparks", O_NONE)
   if ev.hit then shake("medium", 0.3) end
 end
 ON.lakeBurn = function(v, d, ev)
   local x, y = UD.CellXY(ev.r, ev.c)
-  v.P:Emit(x, y + 12, 10, "embers", { power = 1.8 }); v.P:Emit(x, y, 6, "steam", { color = { 1, 0.7, 0.5 } })
+  v.P:Emit(x, y + 12, 10, "embers", O_LAKEBURN); v.P:Emit(x, y, 6, "steam", O_STEAM)
 end
 ON.ragPurge = function(v, d, ev)
   v.B:Play("BY FIRE BE PURGED.", string.format("%d Sulfuron %s. The rope pulls your cat home.", ev.shards or 0, (ev.shards or 0) == 1 and "Shard" or "Shards"),
     { 1, 0.45, 0.15 })
   shake("large", 0.7)
   local x, y = UD.CellXY(d.cat.r, d.cat.c)
-  v.P:Emit(x, y, 18, "sparkle", { color = GOLDC }); v.P:Emit(x, y, 1, "ring")
+  v.P:Emit(x, y, 18, "sparkle", O_GOLD); v.P:Emit(x, y, 1, "ring", O_NONE)
   v.cat:SetFaceFor("sparkle", 3)
   sound("ach")
 end
@@ -437,13 +468,27 @@ local function heatTip(tt)
   local N = TCF.DD.N
   local h = TCF:DeepdelveHeat()
   tt:AddLine(string.format("Firelord's Heat %d", h.play), 1, 0.82, 0)
-  tt:AddLine("Each time your cat finishes Ragnaros's chamber, the Heat goes up by 1, to 10.", 1, 1, 1, true)
-  tt:AddLine(string.format("Each level makes Ragnaros %d%% quicker, brings %d%% more Sons of Flame and one more vein, and makes every Sulfuron Shard worth %d%% more.",
-    floor(N.HEAT_SPEED * 100 + 0.5), floor(N.HEAT_SONS * 100 + 0.5), floor(N.HEAT_SHARD * 100 + 0.5)), 0.9, 0.75, 0.5, true)
+  tt:AddLine(string.format("Each time your cat finishes Ragnaros's chamber at its highest Heat, the Heat goes up by 1, to %d.", N.HEAT_MAX), 1, 1, 1, true)
+  tt:AddLine(string.format("Each level makes Ragnaros %d%% quicker, adds one more vein and makes every Sulfuron Shard worth %d%% more.",
+    floor(N.HEAT_SPEED * 100 + 0.5), floor(N.HEAT_SHARD * 100 + 0.5)), 0.9, 0.75, 0.5, true)
+  tt:AddLine(UD.SonsLine(), 0.9, 0.75, 0.5, true)
   tt:AddLine(string.format("Your cat has reached Heat %d. Use - and + to play the chamber at a lower Heat.", h.heat), 0.8, 0.8, 0.8, true)
   tt:AddLine("Heat 5 earns the Ragnaros Ember Aura.", 1, 0.55, 0.2, true)
 end
 UD.HeatTip = heatTip
+-- the Sons of Flame by Heat, from DD.SonsWave: "2 Sons of Flame at Heat 0, 3 from Heat 3 and 4 from Heat 8."
+function UD.SonsLine()
+  local DD, N = TCF.DD, TCF.DD.N
+  local parts, last = {}, DD.SonsWave(0)
+  for h = 1, N.HEAT_MAX do
+    local n = DD.SonsWave(h)
+    if n ~= last then parts[#parts + 1] = string.format("%d from Heat %d", n, h); last = n end
+  end
+  local line = string.format("%d Sons of Flame at Heat 0", DD.SonsWave(0))
+  if #parts == 1 then line = line .. " and " .. parts[1]
+  elseif #parts > 1 then line = line .. ", " .. table.concat(parts, ", ", 1, #parts - 1) .. " and " .. parts[#parts] end
+  return line .. "."
+end
 local function buildHeat(v, page)
   local U = TCF.UI
   local side = page.side

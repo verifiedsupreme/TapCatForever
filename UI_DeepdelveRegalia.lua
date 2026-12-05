@@ -66,7 +66,9 @@ function UD.ClearWorld(v)
   if clearWorld then clearWorld(v) end
   if v.hint then v.hint:Hide(); v.hintT = nil end
 end
--- the events of a dive: the hint a moment calls for, once per account
+-- the events of a dive: the hint a moment calls for, once per account. While a hint is on screen nothing
+-- is asked (so nothing is marked seen): a hint is never cut off, and the next one comes with its moment's
+-- next event (the next ore, the next creak)
 local handle = UD.HandleEvents
 function UD.HandleEvents(list)
   handle(list)
@@ -74,6 +76,7 @@ function UD.HandleEvents(list)
   local d = v and v.d
   if not d then return end
   for _, ev in ipairs(list) do
+    if v.hintT then return end
     local key, text = TCF:DeepdelveTutorial(d, ev)
     if key then UD.ShowHint(text) end
   end
