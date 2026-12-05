@@ -77,6 +77,7 @@ local view
 ---------------------------------------------------------------- the Play scene
 local MAXF, MAXW, MAXL = 8, 4, 6
 local TIMER_W = 180   -- the round timer bar in the HUD
+local COMBO_W = 36    -- the Waggle Dance meter over the bee
 local INFO_X = 368    -- the Professions header readout: just past the skill bar (x 200-360)
 
 local function newRound()
@@ -88,6 +89,7 @@ local function newRound()
   S.cls = TCF.db and TCF.db.class
   S.res, S.gustT, S.gustWarn, S.newFound = nil, 0, 0, {}
   S.parts:Clear(); S.floats:Clear()
+  if S.combo then S.combo.k = nil end
   if S.result then S.result:Hide() end
   S.stamp:Hide()
   UIG.DrawBed()
@@ -327,10 +329,35 @@ local function renderFlowers(bed, r, t, e)
   end
 end
 
+-- the Waggle Dance meter: shown while a chain of 2 or more can still grow (1.5 seconds a link)
+local function renderCombo(bed, b)
+  local C = S.combo
+  local stt = bed.stats
+  local cap = bed.comboCap or 0
+  local left = cap > 0 and bed.started and not bed.over and (stt.chain or 0) >= 2 and 1.5 - (bed.t - (stt.lastPol or -9)) or 0
+  if left <= 0 then
+    if C.on then C.on = false; C.bg:Hide(); C.fill:Hide(); C.text:Hide() end
+    return
+  end
+  if not C.on then C.on = true; C.bg:Show(); C.fill:Show(); C.text:Show() end
+  local bonus = min(cap, 0.05 * (stt.chain - 1))
+  local k = bonus / cap
+  at(C.bg, b.x, b.y - 34)
+  C.fill:ClearAllPoints(); C.fill:SetPoint("LEFT", C.bg, "LEFT", 2, 0)
+  C.fill:SetWidth(max(1, COMBO_W * min(1, left / 1.5)))
+  C.fill:SetVertexColor(0.45 + 0.55 * k, 0.95 - 0.13 * k, 0.4 - 0.2 * k)
+  if C.k ~= stt.chain then
+    C.k = stt.chain
+    C.text:SetText(string.format("%s+%d%%|r", k >= 1 and HEX_GOLD or HEX_GREEN, floor(bonus * 100 + 0.5)))
+  end
+  C.text:ClearAllPoints(); C.text:SetPoint("BOTTOM", C.bg, "TOP", 0, 1)
+end
+
 local function renderBugs(bed, t, e)
   local GVt = GV()
   local b = bed.bee
   at(S.bee, b.x, b.y)
+  renderCombo(bed, b)
   local frame = floor(t * 24) % 2
   S.bee:SetTexture(TEX_BEE[frame + 1])
   if b.face < 0 then S.bee:SetTexCoord(1, 0, 0, 1) else S.bee:SetTexCoord(0, 1, 0, 1) end
@@ -769,6 +796,13 @@ local function buildPlay(page)
   S.helper = tex(bugs, "ARTWORK", ART .. "bee1", 26, 26); S.helper:Hide()
   for i = 1, MAXL do local d = tex(bugs, "ARTWORK", ART .. "load", 12, 12); d:Hide(); S.dots[i] = d end
   S.bee = tex(bugs, "OVERLAY", ART .. "bee1", 46, 46)
+  -- the Waggle Dance meter over the bee: how long the chain has left, and its bonus so far
+  S.combo = { bg = tex(bugs, "OVERLAY"), fill = tex(bugs, "OVERLAY", "Interface\\Buttons\\WHITE8X8") }
+  S.combo.bg:SetSize(COMBO_W + 4, 7); S.combo.bg:SetColorTexture(0.08, 0.06, 0.02, 0.75)
+  S.combo.fill:SetSize(COMBO_W, 3)
+  S.combo.text = Ui.Text(bugs, "GameFontHighlightSmall", "", "CENTER")
+  if S.combo.text.SetShadowOffset then S.combo.text:SetShadowOffset(1, -1) end
+  S.combo.bg:Hide(); S.combo.fill:Hide(); S.combo.text:Hide()
   for i = 1, 3 do local g = tex(bugs, "OVERLAY", ART .. "gust", 128, 64); g:Hide(); S.gusts[i] = g end
   S.parts = TCF.UI.PG.Particles(field, { max = 110, level = 30 })
   S.floats = TCF.UI.PG.Floats(field, { max = 10, level = 35 })

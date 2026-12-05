@@ -928,6 +928,20 @@ def _ui(seed, load_addon):
   flyUI()
   ck(S.round.done and made == 0 and S.parts.made <= S.parts.max, "no new textures on a second round: " .. made .. " " .. S.parts.made)
   S.result:Hide()
+  -- the Waggle Dance meter over the bee: shown while a chain can still grow
+  T:GroveState().up.waggle = 1
+  UI.NewRound()
+  local wb = S.round.bedObj
+  ck(wb.comboCap > 0 and not S.combo.bg:IsShown(), "no chain meter before a chain")
+  wb.started, wb.t = true, 5
+  wb.stats.chain, wb.stats.lastPol = 3, 4.5
+  UI.Render(0)
+  ck(S.combo.bg:IsShown() and S.combo.fill:IsShown() and (S.combo.text:GetText() or ""):find("+10%", 1, true), "the chain meter: " .. tostring(S.combo.text:GetText()))
+  wb.t = 6.2
+  UI.Render(0)
+  ck(not S.combo.bg:IsShown() and not S.combo.text:IsShown(), "the chain meter hides when the chain runs out")
+  T:GroveState().up.waggle = nil
+  UI.NewRound()
   -- a round half-flown is finished when the view closes
   UI.NewRound()
   local r = S.round

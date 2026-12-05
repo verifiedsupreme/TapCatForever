@@ -85,7 +85,7 @@ local function buildGrove(page)
   -- the hive
   local hp = Ui.Panel(page, 870, 108, 0.9); hp:SetPoint("TOPLEFT", 0, -348)
   G.hp = hp
-  tex(hp, "ARTWORK", UIG.ART .. "hive", 64, 64):SetPoint("LEFT", 12, 0)
+  G.hiveIcon = tex(hp, "ARTWORK", UIG.ART .. "hive", 64, 64); G.hiveIcon:SetPoint("LEFT", 12, 0)
   G.hTitle = Ui.Text(hp, "GameFontNormal", "Bee Hive", "LEFT"); G.hTitle:SetPoint("TOPLEFT", 88, -12)
   G.hText = Ui.Text(hp, "GameFontHighlightSmall", "", "LEFT"); G.hText:SetPoint("TOPLEFT", 88, -32); G.hText:SetWidth(520)
   local bar = tex(hp, "ARTWORK"); bar:SetSize(520, 12); bar:SetPoint("TOPLEFT", 88, -74); bar:SetColorTexture(0.1, 0.08, 0.04, 0.9)
@@ -140,6 +140,9 @@ local function refreshGrove()
   end
   -- the hive
   local hive = (st.up.hive or 0) >= 1
+  -- the hive: a faint outline until the blueprint is found, grey until it is built
+  if G.hiveIcon.SetDesaturated then G.hiveIcon:SetDesaturated(not hive) end
+  G.hiveIcon:SetAlpha(hive and 1 or (st.hiveSeen and 0.75 or 0.3))
   if not hive then
     G.hText:SetText(st.hiveSeen and "Buy the Bee Hive above: a helper bee joins your rounds, and the hive makes Nectar while you're away."
       or "Earn 100 Nectar to find the Bee Hive blueprint.")
