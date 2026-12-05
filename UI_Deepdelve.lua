@@ -336,6 +336,7 @@ function UD.BuildField(v)
   local rope = field:CreateTexture(nil, "OVERLAY", nil, 5); rope:SetColorTexture(0.84, 0.66, 0.4, 1); rope:SetWidth(3); rope:Hide()
   local ropeInk = field:CreateTexture(nil, "OVERLAY", nil, 4); ropeInk:SetColorTexture(0.23, 0.15, 0.12, 1); ropeInk:SetWidth(6); ropeInk:Hide()
   v.rope, v.ropeInk = rope, ropeInk
+  v.ropes = { ropeInk, rope }  -- the pair, built once so the ending never makes a table per frame
   -- particles and floats live in the mine (they ride with the grid); the banner is on the screen
   v.P = TCF.UI.PG.Particles(fx, { max = 64, level = 6 })
   v.F = TCF.UI.PG.Floats(fx, { max = 8, level = 7 })
@@ -1123,7 +1124,9 @@ function UD.RenderEnding(e)
   local bottom = hy - (v.frac or 0) * CELL - 20 - v.liftY
   if bottom > 0 then
     local x = (v.d.cat.c * CELL + CELL / 2)
-    for _, r in ipairs({ v.ropeInk, v.rope }) do
+    local ropes = v.ropes
+    for i = 1, #ropes do
+      local r = ropes[i]
       r:ClearAllPoints(); r:SetPoint("TOP", v.field, "TOPLEFT", x, 0); r:SetHeight(bottom); r:Show()
     end
   else v.rope:Hide(); v.ropeInk:Hide() end
