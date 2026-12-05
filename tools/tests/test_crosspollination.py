@@ -32,12 +32,13 @@ def check(seed, load_addon):
     _grove(seed, load_addon)
     _garden(seed, load_addon)
     _ui(seed, load_addon)
+    _board(seed, load_addon)
     _text()
     print("cross-pollination section (beds, hybrids, upgrades, art; a bot to S on every bed; who plays and the "
           "free round, Fresh gold in income seconds with Renown once, Nectar, seeds, reputation, TapCoins, skill, "
           "caps per cat and per account; hybrids, Swiftthistle, Wildvine, Black Lotus and pity, lore; upgrades, "
           "hive warm, cold and Cellar, auto rounds, Swarm, Mastery, milestones; garden growth and blessings, "
-          "merge, repair, quests, perk, boosts; header button, takeover, flying, tabs, locked card, pools, "
+          "merge, repair, quests, perk, boosts; the leaderboard's Grove Mastery field and board; header button, takeover, flying, tabs, locked card, pools, "
           "Bless button; plain text): all checks passed")
 
 
@@ -889,6 +890,55 @@ def _ui(seed, load_addon):
   ck(S.locked:IsShown() and not S.locked.try:IsShown(), "the locked card, no free round")
   UI.view:Close()
 ''', "ui")
+
+
+def _board(seed, load_addon):
+    lua = load_addon()
+    _run(lua, r'''
+  -- no Grove Mastery yet: the L2 is exactly as before
+  local x = T:LeaderboardOwnExtra()
+  ck(x.m == nil, "no mini-game numbers without a rank")
+  local e = { n = "Ziggu-Forever", xts = 1800000000, x = x }
+  local plain = T.LeaderboardExtraText(e)
+  ck(plain and not plain:find(";m", 1, true), "an L2 without the field: " .. tostring(plain))
+  -- the account's best Grove Mastery goes out as gm
+  T:PGAccount("grove").rankPaid = 7
+  x = T:LeaderboardOwnExtra()
+  ck(x.m and x.m.gm == 7 and T.LeaderboardValidExtra(x), "own extra carries gm 7")
+  e.x = x
+  local text = T.LeaderboardExtraText(e)
+  ck(text and text:find(";mgm=7$"), "the L2 ends with the mini-games' field: " .. tostring(text))
+  local n, ts, px = T.LeaderboardParseExtra(text)
+  ck(px and px.m and px.m.gm == 7 and T.LeaderboardValidExtra(px), "gm reads back")
+  if x.y then ck(px and px.y and px.y[1] == x.y[1], "the Tycoon field still reads back") end
+  -- without Tycoon numbers the sixth field is empty, and older readers skip both
+  local noY = T.LeaderboardExtraText({ n = "Zed-Forever", xts = 1800000000, x = { lv = x.lv, g = 5, sk = x.sk, m = { gm = 3, dd = 12 } } })
+  ck(noY and noY:find(";;mdd=12,gm=3$"), "an empty sixth field, keys sorted: " .. tostring(noY))
+  local _, _, nx = T.LeaderboardParseExtra(noY or "")
+  ck(nx and nx.y == nil and nx.m and nx.m.gm == 3 and nx.m.dd == 12, "both numbers read back, no Tycoon field")
+  local old = "L2;Zed-Forever;1800000000;1.2.3.4.5.6.7.8.9;12345;1.2.3.4.5.6.7"
+  local _, _, ox = T.LeaderboardParseExtra(old)
+  ck(ox and ox.m == nil, "an older L2 has none")
+  local _, _, jx = T.LeaderboardParseExtra(old .. ";;mGM=3")
+  ck(jx and jx.m == nil, "junk in the field is skipped, the rest still counts")
+  ck(not T.LeaderboardValidExtra({ lv = x.lv, sk = x.sk, g = 1, m = { gm = -1 } }), "a negative number is refused")
+  ck(not T.LeaderboardValidExtra({ lv = x.lv, sk = x.sk, g = 1, m = { ["Bad Key"] = 1 } }), "a bad key is refused")
+  ck(not T.LeaderboardValidExtra({ lv = x.lv, sk = x.sk, g = 1, m = 5 }), "a field that isn't a list is refused")
+  local long = T.LeaderboardExtraText({ n = string.rep("A", 40) .. "-" .. string.rep("B", 39), xts = 99999999999,
+    x = { lv = { 200, 200, 200, 200, 200, 200, 200, 200, 200 }, g = 9.9e99, sk = { 999, 999, 999, 999, 999, 999, 999 },
+          y = { 999999999, 999999999, 999999999, 99, 999 }, m = { gm = 20 } } })
+  ck(long and #long <= 250 and long:find("gm=20", 1, true), "the longest L2 still carries gm: " .. tostring(long and #long))
+  -- the Grove Mastery board in the Professions section
+  local gb = T.LB_GAME_BOARD and T.LB_GAME_BOARD.gm
+  local found = false
+  for _, pb in ipairs(T.LB_PROF_BOARDS) do if pb == gb then found = true end end
+  ck(gb and found and gb.fmt(12) == "Rank 12" and gb[5] and gb.col, "a Grove Mastery board")
+  ck(T.LeaderboardAddGameStat({ key = "gm", fn = function() return 1 end }) == nil, "a key is added once")
+  T.db.ui = T.db.ui or {}
+  T.db.ui.shareDev = true
+  local list = T:LeaderboardSection("prof", "gm")
+  ck(#list >= 1 and list[#list].self and list[#list].val == 7, "your own row on the Grove Mastery board")
+''', "leaderboard")
 
 
 def _text():

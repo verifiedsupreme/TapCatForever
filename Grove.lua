@@ -985,6 +985,22 @@ addItem({ id = "acc_grove_bee", slot = "acc", art = "grove_bee", name = "Tiny Bu
 TCF.ITEM_SOURCE_LINES = TCF.ITEM_SOURCE_LINES or {}
 TCF.ITEM_SOURCE_LINES.grove = function(self, it) return { it.groveHow or "Earned in Cross-Pollination (Herbalism)." } end
 
+---------------------------------------------------------------- the Leaderboard (Leaderboard.lua loads later and reads this)
+-- "gm": the best Grove Mastery any of the player's cats has reached (the account's, as its rank coins are)
+TCF.LB_GAME_STATS = TCF.LB_GAME_STATS or {}
+do
+  local have = false
+  for _, d in ipairs(TCF.LB_GAME_STATS) do if d.key == "gm" then have = true end end
+  if not have then
+    table.insert(TCF.LB_GAME_STATS, { key = "gm", fn = function(self) return acctRank(self) end,
+      name = "Grove Mastery", heading = "Best Grove Mastery of one cat", icon = "Spell_Nature_InsectSwarm", col = "Grove Mastery",
+      tip = "The highest Grove Mastery any one of a player's cats has reached in Cross-Pollination, the Herbalism mini-game. Swarm the hive for Royal Jelly to raise it.",
+      empty = "No other players have reached Grove Mastery yet.",
+      note = " Grove Mastery is the best of any of a player's cats. Players before 1.8.0 don't show here.",
+      fmt = function(v) return "Rank " .. tostring(v) end })
+  end
+end
+
 ---------------------------------------------------------------- Trade Quests
 if TCF.QUEST_COUNTERS then
   TCF.QUEST_COUNTERS.grovePollinations = function(db) return tonumber(db.stats and db.stats.grovePollinations) or 0 end
