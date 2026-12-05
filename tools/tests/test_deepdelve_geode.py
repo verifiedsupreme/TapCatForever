@@ -354,9 +354,21 @@ def _dive(seed, load_addon):
   ck(d2.geo == nil, "and the geode is gone")
 
   -- a blast: geodes crack for good, relics come out whole
+  -- (the mine lays its own geodes and relics too: any near a test blast become plain stone first)
+  local special = {}
+  for _, gb in ipairs(DD.GEODE_BLOCKS) do special[gb.id] = true end
+  for _, rl in ipairs(DD.RELICS) do special[rl.block] = true end
+  local function clearSpecial(dv, cr, cc, rad)
+    for rr = cr - rad, cr + rad do
+      for c2 = cc - rad, cc + rad do
+        if special[dv:Cell(rr, c2)] then dv:SetCell(rr, c2, DD.B.stone) end
+      end
+    end
+  end
   local d3 = DD.NewDive(base + 3, { oil = 1e6, paws = 99 })
   steps(d3, 30)
   local r, c = d3.cat.r + 3, 5
+  clearSpecial(d3, r, c, 3)
   d3:SetCell(r, c, DD.GEODE_BLOCKS[2].id)
   d3:SetCell(r, c + 1, DD.RELICS[1].block)
   d3:Blast(r, c, 2, "bomb")
@@ -368,6 +380,7 @@ def _dive(seed, load_addon):
   d4.invuln = 0
   local kr, kc = d4.cat.r + 1, d4.cat.c
   local kc2 = (kc > 1) and kc - 1 or kc + 1
+  clearSpecial(d4, d4.cat.r, d4.cat.c, 3)
   d4:SetCell(kr, kc, DD.GEODE_BLOCKS[2].id)
   d4:SetCell(kr, kc2, DD.RELICS[1].block)
   d4:Blast(d4.cat.r, d4.cat.c, 2, "bomb")

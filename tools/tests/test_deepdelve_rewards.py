@@ -585,6 +585,7 @@ def _kit(seed, load_addon):
   ck(kit.wick == N.WICK and kit.hook and not kit.rope, "a Tailoring cat's wicks, the Fishing Hook")
   local lo = T:DeepdelveLoadout(1, kit)
   ck(near(lo.oil, (N.OIL + N.OIL_STEP * st.up.oil) * 1.15), "wicks: +15% oil")
+  ck(near(T:DeepdelveStartOil(), lo.oil), "the Hub's lantern line gives the same seconds as the dive: " .. T:DeepdelveStartOil())
   -- a dive: lamps light, bandages heal, using spends from the Bag
   T.ddDive = nil
   local d = T:DeepdelveStart({ seed = BASESEED })

@@ -231,6 +231,18 @@ def _scene(seed, load_addon):
     .. rs(picR) .. " " .. rs(howR) .. " " .. rs(sideR))
   ck(inside(rectOf(hp.go), sideR) and inside(rectOf(hp.starts[#hp.starts]), sideR), "Dive and the last lift stop in the side panel")
   ck(near(scaleOf(hp), 1) and near(scaleOf(v.hubTabBtns.dive), 1), "the full Hub at 1:1")
+  -- "How a dive works" gives the oil the cat really starts with, again after an Oil upgrade
+  do
+    local ust = T:DeepdelveState()
+    local oilWas = ust.up.oil
+    local function says(n) return hp.oilLine and (hp.oilLine:GetText() or ""):find("starts with " .. n .. " seconds", 1, true) ~= nil end
+    ck(says(math.floor(T:DeepdelveStartOil())) and math.floor(T:DeepdelveStartOil()) == N.OIL + N.OIL_STEP * oilWas, "the lantern line: " .. tostring(hp.oilLine and hp.oilLine:GetText()))
+    ust.up.oil = oilWas + 3
+    U.RefreshHub()
+    ck(says(N.OIL + N.OIL_STEP * (oilWas + 3)), "the lantern line after Oil upgrades: " .. tostring(hp.oilLine:GetText()))
+    ust.up.oil = oilWas
+    U.RefreshHub()
+  end
   for _, b in pairs(v.hubTabBtns) do ck(inside(rectOf(b), rectOf(v.top)), "a tab button in the top strip: " .. rs(rectOf(b))) end
 
   -- a dive from the Hub's Dive button
@@ -298,6 +310,40 @@ def _scene(seed, load_addon):
   ck(flashes == 2 and litT > 0.25 and litT < 0.35, "two red flashes: " .. flashes .. ", lit " .. litT .. " s")
   ck(U.HurtFlash(0.05) and not U.HurtFlash(0.2) and U.HurtFlash(0.35) and not U.HurtFlash(0.5), "the flash windows")
   for _ = 1, 20 do frame(0.05) end
+
+  -- the path preview follows the cat: hover a block 4 cells away, click once and keep the mouse still.
+  -- The dots go while the cat walks, and never come back from its old cell
+  do
+    local pr0 = 60
+    if d.mobs then for k = #d.mobs, 1, -1 do d.mobs[k] = nil end end
+    for c2 = 2, 11 do
+      d:SetCell(pr0 - 1, c2, DD.B.stone); d:SetCell(pr0 + 1, c2, DD.B.stone)
+      d:SetCell(pr0, c2, (c2 >= 5 and c2 <= 9) and 0 or DD.B.stone)
+      if d.liq then d.liq[pr0 * 16 + c2] = nil end
+    end
+    d:SetCell(pr0, 4, DD.B.dirt)
+    d:Teleport(pr0, 8)
+    d.invuln = 99
+    for _ = 1, 40 do frame(0.05) end
+    cursorAt(pr0, 4)
+    frame(1 / 60)
+    local p0 = v.path
+    ck(p0 and #p0 >= 3 and p0[1].r == pr0 and p0[1].c == 7 and p0[#p0].c == 5, "the preview walks from the cat to the block: " .. tostring(p0 and #p0))
+    held = true
+    U.Press()
+    held = false
+    U.Lift()
+    local stale, moving, frames = 0, 0, 0
+    while frames < 400 and (d.act or d.cat.c ~= 5) do
+      frame(1 / 60); frames = frames + 1
+      if d.act then moving = moving + 1; if v.path then stale = stale + 1 end end
+      if v.path and v.path[1] and math.abs(v.path[1].r - d.cat.r) + math.abs(v.path[1].c - d.cat.c) ~= 1 then stale = stale + 1 end
+    end
+    frame(1 / 60)
+    ck(d.cat.c == 5 and moving > 0 and stale == 0, "no dots while the cat walks, none from its old cell: " .. stale .. " stale frames, at col " .. d.cat.c)
+    ck(v.path == nil, "the cat next to the block: no path left on screen")
+    U.HoverOff()
+  end
 
   -- the camera follows the cat: scrolling 200 rows makes nothing new
   local before, gridBefore = total, made[v.grid]

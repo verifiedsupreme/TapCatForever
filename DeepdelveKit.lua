@@ -284,6 +284,11 @@ function TCF:DeepdelveNewTools()
 end
 
 ---------------------------------------------------------------- the loadout (upgrades, the Mining bonus, the kit)
+-- what the kit does to the lantern: Lantern Wicks and Blackmouth Lantern Oil
+function DD.KitOilMult(kit)
+  if type(kit) ~= "table" then return 1 end
+  return 1 + num(kit.wick, 0) + (kit.blackmouth and N.BLACKMOUTH or 0)
+end
 table.insert(DD.LOADOUT_HOOKS, function(self, st, lo, kit)
   local up = st.up
   lo.bombs = up.powder or 0
@@ -310,7 +315,7 @@ table.insert(DD.LOADOUT_HOOKS, function(self, st, lo, kit)
     lo.rope = true
     lo.ladders = lo.ladders + N.ROPE_LADDERS + (kit.ropeMore and N.ROPE_MORE or 0)
   end
-  lo.oil = lo.oil * (1 + num(kit.wick, 0) + (kit.blackmouth and N.BLACKMOUTH or 0))
+  lo.oil = lo.oil * DD.KitOilMult(kit)
   if kit.elixir then lo.paws = min(N.PAWS_MAX, lo.paws + 1) end
 end)
 

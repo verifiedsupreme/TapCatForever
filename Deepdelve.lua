@@ -1225,13 +1225,23 @@ end
 ---------------------------------------------------------------- a dive for the cat you play
 -- kit: what the cat packed for this dive (M4's Dive Kit); kit.rope = Rope Ladders from Skinning
 DD.LOADOUT_HOOKS = DD.LOADOUT_HOOKS or {}   -- fn(self, st, lo, kit) on the raw loadout, before it is filled
+-- the lantern's seconds from the Oil upgrade alone (the kit's wicks and oil multiply it, DeepdelveKit.lua)
+function DD.BaseOil(up)
+  return N.OIL + N.OIL_STEP * max(0, floor(num(type(up) == "table" and up.oil, 0)))
+end
+-- the seconds of oil the cat you play would start a dive with now (the Hub's "How a dive works")
+function TCF:DeepdelveStartOil()
+  local oil = DD.BaseOil(self:DeepdelveState().up)
+  if DD.KitOilMult and self.DeepdelvePackKit then oil = oil * DD.KitOilMult(self:DeepdelvePackKit()) end
+  return max(1, oil)
+end
 function TCF:DeepdelveLoadout(start, kit)
   local st = self:DeepdelveState()
   local up, perks = st.up, st.strata.perks
   local lo = {
     power = DD.Power(up.pick, 1),
     swing = DD.Swing(up.paws),
-    oil = N.OIL + N.OIL_STEP * up.oil,
+    oil = DD.BaseOil(up),
     light = N.LIGHT + N.LIGHT_STEP * up.wick,
     pouch = N.POUCH + N.POUCH_STEP * up.pouch + N.DEEP_POCKETS * (perks.deep or 0),
     ladders = N.LADDERS + up.ladder,

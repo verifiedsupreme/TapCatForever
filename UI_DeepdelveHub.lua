@@ -204,6 +204,17 @@ local LIFT_ROWS = 9   -- the surface and every lift stop (biomes 2 to 9)
 UD.HOW_H = 140        -- "How a dive works"
 UD.SIDE_COMPACT_H = 280   -- compact: the side panel, wide, at the top of the column
 
+-- "How a dive works": the lantern line, with the seconds the cat you play starts with now (the Oil
+-- upgrade, Lantern Wicks and packed Blackmouth Lantern Oil)
+function UD.OilLine()
+  local ok, oil = pcall(TCF.DeepdelveStartOil, TCF)
+  if not ok or type(oil) ~= "number" then oil = TCF.DD.N.OIL end
+  return string.format("Lantern oil is your clock. A dive starts with %d seconds, and the light shrinks at the end.", floor(oil))
+end
+function UD.RefreshOilLine(page)
+  if page and page.oilLine then setText(page.oilLine, UD.OilLine()) end
+end
+
 local function buildDive(v, page)
   local U = TCF.UI
   local ART = UD.ART
@@ -250,7 +261,7 @@ local function buildDive(v, page)
   page.how = how
   local hTitle = U.Text(how, "GameFontNormal", "How a dive works", "LEFT"); hTitle:SetPoint("TOPLEFT", 4, 0)
   local lines = {
-    { "lantern", "Lantern oil is your clock. A dive starts with " .. TCF.DD.N.OIL .. " seconds, and the light shrinks at the end." },
+    { "lantern", UD.OilLine() },
     { "pouch", "Click a block next to your cat to dig it, or hold the button to keep digging. Ore fills your pouch, gems go to the Lockbox." },
     { "ladder", "Click further away to walk there. Click the open cell above your cat to put up a ladder. Falls, falling rock and creatures cost paws." },
     { "rope", "Head Up any time to bank your Glimmer. With 10 seconds of oil left you get 10% more for a clean dive." },
@@ -258,6 +269,7 @@ local function buildDive(v, page)
   for i, l in ipairs(lines) do
     local ic = UD.HudTex(how, l[1], 22); ic:SetPoint("TOPLEFT", 4, -18 - (i - 1) * 30)
     local t = U.Text(how, "GameFontHighlightSmall", l[2], "LEFT"); t:SetPoint("LEFT", ic, "RIGHT", 6, 0); t:SetWidth(W - 40)
+    if i == 1 then page.oilLine = t end
   end
   -- the right column: the cat's mine, where to start and the Dive button
   local side = U.Panel(page, UD.HUB_W - UD.SIDE_X, UD.HUB_H, 0.9); side:SetPoint("TOPLEFT", UD.SIDE_X, 0)
@@ -335,6 +347,7 @@ end
 local function refreshDive(v, page)
   local DD = TCF.DD
   local st = TCF:DeepdelveState()
+  UD.RefreshOilLine(page)
   setText(page.glim, fmt(st.glim) .. " Glimmer")
   setText(page.rec, st.rec > 0 and string.format("Deepest dive: %d yd, %s", st.rec, DD.BiomeAt(st.rec).name) or "No dives yet")
   setText(page.dives, st.stats.dives > 0 and string.format("%s %s, %s blocks dug", fmt(st.stats.dives), st.stats.dives == 1 and "dive" or "dives", fmt(st.stats.blocks)) or "")

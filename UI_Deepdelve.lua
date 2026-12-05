@@ -696,6 +696,10 @@ function UD.RenderDive(e)
   elseif cellKey ~= v.catCell or lrq ~= v.lightQ or v.dirty then
     UD.Reskin()
   end
+  -- the path preview is worked out again when the cat moves, starts or ends a move, or the mine changes
+  local busy = d.act and true or false
+  local hoverStale = cellKey ~= v.catCell or v.dirty or busy ~= v.hoverBusy
+  v.hoverBusy = busy
   v.catCell, v.lightQ, v.dirty = cellKey, lrq, nil
   -- one SetPoint a frame for every cell
   if frac ~= v.frac then
@@ -741,7 +745,7 @@ function UD.RenderDive(e)
   if v.ending then UD.RenderEnding(e) end
   -- hover and the side panel
   v.statusT = (v.statusT or 0) - e
-  if not v.ending then UD.UpdateHover() end
+  if not v.ending then UD.UpdateHover(hoverStale) end
   v.panelT = (v.panelT or 0) - e
   if v.panelT <= 0 then v.panelT = 0.1; UD.RefreshPanel() end
 end
@@ -1156,7 +1160,7 @@ function UD.Attach(d)
   v.P:Clear(); v.F:Clear()
   UD.ClearFly()
   for _, s in ipairs(v.slots) do s.key = -1 end
-  v.baseRow, v.catCell, v.frac, v.wallCam, v.wver = nil, nil, nil, nil, nil
+  v.baseRow, v.catCell, v.frac, v.wallCam, v.wver, v.hoverBusy = nil, nil, nil, nil, nil, nil
   if UD.ClearWorld then UD.ClearWorld(v) end
   v.choiceShown = false; v.choice:Hide()
   if v.report then v.report:Hide() end

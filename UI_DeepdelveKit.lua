@@ -111,7 +111,10 @@ function UD.KitClick(key, button)
   elseif TCF:DeepdelveToggleKit(key) then
     TCF:PlaySound("click")
   end
-  if v and v.hubPages and v.hubPages.dive then UD.RefreshKitBar(v, v.hubPages.dive) end
+  if v and v.hubPages and v.hubPages.dive then
+    UD.RefreshKitBar(v, v.hubPages.dive)
+    if UD.RefreshOilLine then UD.RefreshOilLine(v.hubPages.dive) end
+  end
 end
 
 function UD.RefreshKitBar(v, page)
