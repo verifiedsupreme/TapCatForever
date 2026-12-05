@@ -966,7 +966,7 @@ do
     -- commands Core.lua handles; anything else (help, typos) gets the usage line with compendium in it
     local KNOWN = { [""] = true, open = true, config = true, show = true, hide = true, toggle = true, lock = true,
       unlock = true, reset = true, scale = true, bag = true, welcome = true, testmode = true, stats = true,
-      companions = true, companion = true, pets = true, tools = true }
+      companions = true, companion = true, pets = true, tools = true, compcam = true }
     SlashCmdList.TAPCATFOREVER = function(msg, ...)
       local cmd, arg = (msg or ""):lower():match("^(%S*)%s*(.-)$")
       if WORDS[cmd] then TCF:ToggleCompendium() return end

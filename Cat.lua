@@ -76,6 +76,7 @@ function TCF.CreateCat(parent, size, opts)
   T("chest_a", "BORDER", 3);     T("chest_b", "BORDER", 4)
   T("chest_glow", "BORDER", 5)
   T("skinMane", "BACKGROUND", 2)
+  T("faceOld", "ARTWORK", -2)        -- (1.7.17) the face a moment ago, fading out under the new one
   T("face", "ARTWORK", -1)
   T("skinEyes", "ARTWORK", 0)
   T("acc_a", "ARTWORK", 1);      T("acc_b", "ARTWORK", 2)
@@ -113,6 +114,16 @@ function TCF.CreateCat(parent, size, opts)
   self:SetPaw("L", false); self:SetPaw("R", false)
   self:SetFace("normal")
   if self.VecInit then self:VecInit() end
+  -- (1.7.17) the old pixel cat (no cartoon art): its faces kept loaded too, so a face change never flashes
+  if not self.vec then
+    self.pixPre = {}
+    for _, k in ipairs({ "normal", "blink", "focus", "happy", "sparkle" }) do
+      local t = pix:CreateTexture(nil, "BACKGROUND", nil, -8)
+      setTex(t, "face_" .. k)
+      t:SetSize(1, 1); t:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0); t:SetAlpha(0.01); t:Show()
+      self.pixPre[k] = t
+    end
+  end
 
   if not opts.static then
     self.floaters = {}
@@ -138,11 +149,38 @@ end
 local PIXEL_FACE = { tap1 = "normal", tap2 = "normal", tap3 = "focus", tap4 = "focus", tap5 = "happy", tap6 = "focus",
                      tap7 = "focus", tap8 = "sparkle", tap9 = "sparkle", tap10 = "sparkle" }
 for i = 1, 10 do PIXEL_FACE["pet" .. i] = i < 6 and "happy" or "sparkle" end
+-- (1.7.17) a face change is a quick cross-fade: the face you had stays drawn just under the new one and
+-- fades out over FACE_FADE seconds, so a new face never shows a blank frame. A blink stays instant.
+local FACE_FADE = 0.12
+TCF.CAT_FACE_FADE = FACE_FADE
 function Cat:SetFace(kind)
-  if self.faceKind == kind then return end
+  local was = self.faceKind
+  if was == kind then return end
   self.faceKind = kind
-  setTex(self.tex.face, "face_" .. (PIXEL_FACE[kind] or kind))
+  local file = "face_" .. (PIXEL_FACE[kind] or kind)
+  -- (a static cat has no OnUpdate to fade with: it just changes)
+  local fade = was and not self.opts.static and kind ~= "blink" and was ~= "blink"
+  local pixOld = self.faceFile
+  if fade then
+    if pixOld and pixOld ~= ART .. file then
+      self.tex.faceOld:SetTexture(pixOld, nil, nil, "NEAREST"); self.tex.faceOld:SetAlpha(1); self.tex.faceOld:Show()
+    end
+    if self.vec then self:VecFaceKeep() end
+    self.faceFade = 0
+  end
+  setTex(self.tex.face, file)
+  self.faceFile = ART .. file
   if self.vec then self:VecFace(kind) end
+end
+
+-- the cross-fade, every frame while it runs
+function Cat:FaceFadeStep(elapsed)
+  if not self.faceFade then return end
+  self.faceFade = self.faceFade + elapsed
+  local a = 1 - self.faceFade / FACE_FADE
+  if a <= 0 then self.faceFade = nil; a = 0 end
+  if a <= 0 then self.tex.faceOld:Hide() else self.tex.faceOld:SetAlpha(a) end
+  if self.vec then self:VecFaceFade(a) end
 end
 
 -- down = true when the paw is tapping
@@ -385,13 +423,16 @@ function Cat:OnUpdate(elapsed)
   elseif self.faceOverride and now < self.faceUntil then face = self.faceOverride
   elseif tapLv > 0 then face = "tap" .. tapLv
   elseif not self.opts.preview and TCF.inFrenzy and not faces then face = "focus" end
-  if face == "normal" then
-    if now >= self.blinkAt then
-      face = "blink"
-      if now >= self.blinkAt + 0.13 then self.blinkAt = now + 2.5 + random() * 4 end
-    end
+  if face ~= "normal" then
+    -- (1.7.17) a blink that came due during another face waits a moment: it used to show for a single
+    -- frame the instant the face came back to normal, a flash
+    if self.blinkAt < now + 0.8 then self.blinkAt = now + 0.8 + random() * 2 end
+  elseif now >= self.blinkAt + 0.13 then
+    self.blinkAt = now + 2.5 + random() * 4     -- the blink is over (or a long frame or a hidden cat skipped it: no one-frame blink)
   end
+  if face == "normal" and now >= self.blinkAt then face = "blink" end
   self:SetFace(face)
+  self:FaceFadeStep(elapsed)
   -- effects
   local fx = self.fx
   if fx then

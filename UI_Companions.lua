@@ -49,10 +49,13 @@ function TCF:CompanionRoom(room, width, nudge)
   MODEL_H = floor(VIS * room + 0.5)
   MODEL_W = floor(VIS * (tonumber(width) or 8) + 0.5)
   BASE_Y = FEET - (MODEL_H - VIS) / 2 + (tonumber(nudge) or NUDGE)
-  m:SetSize(MODEL_W, MODEL_H)
-  m.camScale = room
-  pcall(m.SetCamDistanceScale, m, room)
-  if w.comp and TCF.CompanionSetModel then TCF.CompanionSetModel(m, w.comp) end
+  -- (1.7.17) every model frame the walker keeps (TCF.CompanionWalkerReload: set again, a new starting camera)
+  for _, f in ipairs(w.models or { m }) do
+    f:SetSize(MODEL_W, MODEL_H)
+    f.camScale = room
+    pcall(f.SetCamDistanceScale, f, room)
+  end
+  if w.comp and TCF.CompanionWalkerReload then TCF.CompanionWalkerReload() end
   self:Print(string.format("Companion room %.2f, width %.1f, nudge %d.", room, tonumber(width) or 8, tonumber(nudge) or NUDGE), true)
 end
 TCF.COMPANION_SPAN, TCF.COMPANION_VIS, TCF.COMPANION_ROOM, TCF.COMPANION_NUDGE = SPAN, VIS, ROOM, NUDGE
@@ -81,7 +84,8 @@ local function setModel(m, c, facing, anim)
   m.camFacing = facing or 0
   if not m.camHooked and m.SetScript then
     m.camHooked = true
-    pcall(m.SetScript, m, "OnModelLoaded", function(self) applyCam(self) end)
+    -- (1.7.17) onCamSet: the walker notes where the camera stands once it's set (the drift check)
+    pcall(m.SetScript, m, "OnModelLoaded", function(self) applyCam(self); if self.onCamSet then self.onCamSet(self) end end)
   end
   m.settingModel = true
   m:Show()
@@ -275,8 +279,11 @@ local function placeBody(lift)
     walker.scene:ClearAllPoints()
     walker.scene:SetPoint("CENTER", walker, corner, dx, y)
   elseif walker.model then
-    walker.model:ClearAllPoints()
-    walker.model:SetPoint("BOTTOM", walker, corner, dx, BASE_Y + (lift or 0))
+    -- (1.7.17) the walker's model frames all stand in the same spot (a fresh one takes over without a jump)
+    for _, m in ipairs(walker.models) do
+      m:ClearAllPoints()
+      m:SetPoint("BOTTOM", walker, corner, dx, BASE_Y + (lift or 0))
+    end
   end
 end
 
@@ -337,8 +344,11 @@ local function face(dir)
     local side = walker.cal and walker.cal.side or -1
     pcall(walker.actor.SetYaw, walker.actor, math.pi - dir * (math.pi / 2) * side)
   elseif walker.model then
-    walker.model.camFacing = dir * TCF.COMPANION_FACE_RIGHT   -- kept when the model reloads
-    pcall(walker.model.SetFacing, walker.model, walker.model.camFacing)
+    local f = dir * TCF.COMPANION_FACE_RIGHT
+    for _, m in ipairs(walker.models) do
+      m.camFacing = f                -- kept when the model reloads
+      pcall(m.SetFacing, m, f)
+    end
   end
 end
 local function anim(id)
@@ -346,7 +356,9 @@ local function anim(id)
   walker.anim = id
   if walker.mode == "scene" and walker.fit then return end   -- measured standing: its pose once it's placed
   if walker.mode == "scene" then pcall(walker.actor.SetAnimation, walker.actor, id)
-  elseif walker.model then pcall(walker.model.SetAnimation, walker.model, id) end
+  elseif walker.model then
+    for _, m in ipairs(walker.models) do if m:IsShown() then pcall(m.SetAnimation, m, id) end end
+  end
 end
 
 -- the end of its walk next to your cat, and which way your cat is from the companion
@@ -408,18 +420,216 @@ local function goSitWatch(self, spot, sway, e)
   end
 end
 
+---------------------------------------------------------------- (1.7.17) the walker's model, kept fresh
+-- In game the companion slowly grew and sank over half an hour or so, whatever its pose, and a reload
+-- put it right. Its camera isn't set over and over any more (1.7.16 did it every second). Once a
+-- model has loaded and its camera is set, what the game reports about that camera is written down;
+-- every few seconds it's read again, and if anything has moved the companion is moved to a fresh model
+-- frame, as a reload would: the walker keeps two, and the new one is set up unseen under the old
+-- one, shown once its model has loaded, then the old one goes. Every 5 minutes it gets a fresh frame
+-- anyway, while it isn't walking. /tcf compcam prints the numbers.
+local DRIFT_EVERY = 3        -- seconds between camera checks
+local DRIFT_SETTLE = 2       -- no word from the game that the model loaded: the camera is noted this long after
+local SWAP_WAIT = 1.5        -- a fresh frame is shown when its model has loaded, or after this long at most
+local SWAP_OVERLAP = 0.1     -- both drawn this long, so the change never blinks
+local FRESH_EVERY = 300      -- a fresh frame every 5 minutes, while it isn't walking
+local EARLY = 30             -- a reading that moves this soon after it was noted, twice, moves by itself: not watched
+local TOL_ABS, TOL_REL = 0.005, 0.01
+local CAM_READS = { "GetCameraPosition", "GetCameraTarget", "GetCameraDistance", "GetCamDistanceScale", "GetPortraitZoom",
+  "GetModelScale", "GetPosition", "GetWidth", "GetHeight", "GetEffectiveScale" }
+TCF.COMPANION_FRESH = { every = DRIFT_EVERY, settle = DRIFT_SETTLE, wait = SWAP_WAIT, overlap = SWAP_OVERLAP,
+  fresh = FRESH_EVERY, early = EARLY, tolAbs = TOL_ABS, tolRel = TOL_REL, reads = CAM_READS }
+
+-- what the game says about a model frame's camera, size and place: name -> number (each call guarded,
+-- a method this client doesn't have is skipped)
+local function camReadings(m)
+  local out = {}
+  if not m then return out end
+  local function keep(name, ok, ...)
+    if not ok then return end
+    local n = select("#", ...)
+    for i = 1, n do
+      local v = select(i, ...)
+      if type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge then
+        out[n > 1 and (name .. "." .. i) or name] = v
+      end
+    end
+  end
+  for _, name in ipairs(CAM_READS) do
+    local okF, fn = pcall(function() return m[name] end)
+    if okF and type(fn) == "function" then keep(name, pcall(fn, m)) end
+  end
+  return out
+end
+TCF.CompanionCamReadings = camReadings
+
+-- the readings that moved past the tolerance (nil: none), skipping ones known to move by themselves
+local function driftOf(base, now)
+  local moved
+  for k, b in pairs(base) do
+    local v = now[k]
+    if v and not (walker.noisy and walker.noisy[k]) and math.abs(v - b) > TOL_ABS + TOL_REL * math.abs(b) then
+      moved = moved or {}
+      moved[#moved + 1] = k
+    end
+  end
+  if moved then table.sort(moved) end
+  return moved
+end
+
+local function setBase(snap)
+  walker.base, walker.baseAge, walker.driftT, walker.baseWait = snap, 0, DRIFT_EVERY, nil
+end
+
+-- a model frame's camera has just been set after its model loaded (OnModelLoaded): the first time
+-- after the addon set its model, that's where it should stay
+local function camSet(m)
+  if not m.wantBase or not walker then return end
+  m.wantBase = nil
+  m.loadSnap = camReadings(m)
+  local sw = walker.swap
+  if sw and sw.m == m then sw.loaded = true
+  elseif walker.model == m then setBase(m.loadSnap) end
+end
+
+local function newModel()
+  local m = CreateFrame("PlayerModel", nil, walker)
+  m:SetSize(MODEL_W, MODEL_H)
+  m.camScale = walker.model and walker.model.camScale or ROOM
+  m.onCamSet = camSet
+  walker.models[#walker.models + 1] = m
+  return m
+end
+
+-- set a walker model frame's companion; its camera is noted once its model has loaded
+local function walkerSetModel(m, c, facing, id)
+  m.wantBase, m.loadSnap = true, nil
+  setModel(m, c, facing, id)
+end
+
+-- stop a change to a fresh frame half way: only the current frame stays
+local function cancelSwap()
+  local cur = walker.model
+  for _, m in ipairs(walker.models) do
+    if m ~= cur and m:IsShown() then m:Hide(); m.comp = nil; pcall(m.ClearModel, m) end
+  end
+  if cur then pcall(cur.SetAlpha, cur, 1) end
+  walker.swap = nil
+end
+
+-- the current frame shows companion c from the start (a new companion, or shown again)
+local function walkerFresh(c)
+  cancelSwap()
+  walker.base, walker.baseWait, walker.freshT = nil, DRIFT_SETTLE, 0
+  walkerSetModel(walker.model, c, walker.model.camFacing)
+end
+
+-- move the companion to a fresh model frame (what a reload does), unseen until its model has loaded
+local function refreshModel(why, drifted)
+  local w, old = walker, walker.model
+  if w.swap or not w.comp or not old or not old:IsShown() then return false end
+  if drifted then old.drifts = (old.drifts or 0) + 1 end
+  -- the other frame, unless it has drifted twice itself: then a new one
+  local m
+  for _, f in ipairs(w.models) do if f ~= old and (f.drifts or 0) < 2 then m = f; break end end
+  if not m then m = newModel() end
+  m:SetSize(MODEL_W, MODEL_H)
+  m.camScale = old.camScale
+  pcall(m.SetAlpha, m, 0)
+  local lvl = w.GetFrameLevel and w:GetFrameLevel() or 1
+  pcall(old.SetFrameLevel, old, lvl + 1); pcall(m.SetFrameLevel, m, lvl + 2)
+  w.swap = { m = m, old = old, t = 0 }
+  w.base, w.baseWait = nil, nil
+  w.refreshes = (w.refreshes or 0) + 1
+  if drifted then w.driftRefreshes = (w.driftRefreshes or 0) + 1 end
+  w.lastWhy, w.freshT = why, 0
+  walkerSetModel(m, w.comp, old.camFacing, w.anim or ANIM_STAND)
+  m.check = nil          -- this companion's model loaded already: no missing-model check on the fresh frame
+  placeBody(w.lift)
+  return true
+end
+TCF.CompanionRefreshModel = function(why) return walker and walker.mode == "classic" and refreshModel(why or "asked") end
+
+-- every frame (the PlayerModel walker): finish a change to a fresh frame, check the camera now and then
+local function keepFresh(e)
+  local w = walker
+  local sw = w.swap
+  if sw then
+    sw.t = sw.t + e
+    if not sw.shown then
+      if sw.loaded or sw.t >= SWAP_WAIT then
+        -- its model is in and its camera set: drawn over the old one, which goes a moment later
+        local m = sw.m
+        sw.shown, sw.t = true, 0
+        m.wantBase = nil
+        pcall(m.SetAlpha, m, 1)
+        w.model = m
+        setBase(m.loadSnap or camReadings(m))
+      end
+    elseif sw.t >= SWAP_OVERLAP then
+      local old = sw.old
+      old:Hide(); old.comp = nil; pcall(old.ClearModel, old)
+      w.swap = nil
+    end
+    return
+  end
+  local m = w.model
+  if not m or not m:IsShown() then return end
+  w.freshT = (w.freshT or 0) + e
+  if not w.base then
+    -- no word that the model loaded (an older client): its camera is noted a moment after it was set
+    w.baseWait = (w.baseWait or DRIFT_SETTLE) - e
+    if w.baseWait <= 0 then m.wantBase = nil; setBase(m.loadSnap or camReadings(m)) end
+    return
+  end
+  w.baseAge = w.baseAge + e
+  w.driftT = w.driftT - e
+  if w.driftT <= 0 then
+    w.driftT = DRIFT_EVERY
+    local moved = driftOf(w.base, camReadings(m))
+    if moved then
+      w.early, w.noisy = w.early or {}, w.noisy or {}
+      if w.baseAge < EARLY then
+        for _, k in ipairs(moved) do
+          w.early[k] = (w.early[k] or 0) + 1
+          if w.early[k] >= 2 then w.noisy[k] = true end
+        end
+      end
+      w.lastDrift = table.concat(moved, ", ")
+      refreshModel("its camera moved (" .. w.lastDrift .. ")", true)
+      return
+    end
+  end
+  if w.freshT >= FRESH_EVERY and not w.walking then refreshModel("the 5 minute refresh") end
+end
+
+-- /tcf compcam: the camera readings now and when the model was set, and how often it was refreshed
+function TCF:CompanionCamReport()
+  local w = walker
+  if not (w and w:IsShown() and w.mode == "classic" and w.model) then self:Print("No walking companion right now.", true); return end
+  local now, base = camReadings(w.model), w.base or {}
+  self:Print(string.format("Companion camera: %d fresh model frames so far (%d because the camera moved). Last one: %s.",
+    w.refreshes or 0, w.driftRefreshes or 0, w.lastWhy or "none yet"), true)
+  local keys, seen = {}, {}
+  for k in pairs(now) do keys[#keys + 1] = k; seen[k] = true end
+  for k in pairs(base) do if not seen[k] then keys[#keys + 1] = k end end
+  table.sort(keys)
+  if #keys == 0 then self:Print("This game doesn't report anything about the companion's camera.", true) end
+  local function num(v) return v and string.format("%.4f", v) or "none" end
+  for _, k in ipairs(keys) do
+    self:Print(string.format("  %s: now %s, when set %s%s", k, num(now[k]), num(base[k]),
+      (w.noisy and w.noisy[k]) and " (moves by itself, not watched)" or ""), true)
+  end
+  if not w.base then self:Print("  (the starting camera isn't noted yet: the model is still loading)", true) end
+end
+
 ---------------------------------------------------------------- the 3D scene: load, measure, fit
 local function useClassic(why)
   walker.mode, walker.classicWhy = "classic", why
   if walker.scene then walker.scene:Hide() end
-  if not walker.model then
-    local m = CreateFrame("PlayerModel", nil, walker)
-    m:SetSize(MODEL_W, MODEL_H)
-    m.camScale = ROOM
-    walker.model = m
-  end
+  if not walker.model then walker.model = newModel() end
   walker.halfLen = CLASSIC_HALF
-  if walker.comp then setModel(walker.model, walker.comp) end
+  if walker.comp then walkerFresh(walker.comp) end
   walker.anim = nil
   placeBody(walker.lift)
 end
@@ -429,7 +639,7 @@ local function loadComp(c)
   walker.halfLen, walker.fit = nil, nil
   if walker.mode == "classic" then
     walker.halfLen = CLASSIC_HALF
-    setModel(walker.model, c); walker.anim = nil
+    walkerFresh(c); walker.anim = nil
     return
   end
   local a, sc = walker.actor, walker.scene
@@ -512,12 +722,10 @@ local function walkerUpdate(self, e)
   if self.mode == "scene" then
     if self.fit then fitStep(e); if self.fit or not self:IsShown() then return end end
   elseif self.model and checkModel(self.model, e) then self:Hide(); return end
+  -- (1.7.17) its camera is no longer set again every second (1.7.16): keepFresh watches it instead
+  if self.mode == "classic" and self.model then keepFresh(e) end
   self.placeT = (self.placeT or 0) - e
-  if self.placeT <= 0 then
-    self.placeT = 1; placeWalker()
-    -- (1.7.16) and its camera, every second: it never drifts from where it should stand
-    if self.mode ~= "scene" and self.model and self.model:IsShown() then applyCam(self.model) end
-  end
+  if self.placeT <= 0 then self.placeT = 1; placeWalker() end
   local m, level = mood()
   local was = self.mood
   self.mood = m
@@ -562,6 +770,7 @@ local function createWalker()
   local f = CreateFrame("Frame", "TapCatForeverCompanion", hud)
   f:SetSize(SPAN + 2 * HALF_GUESS + GAP, VIS)
   f.x = SPAN / 2
+  f.models = {}                 -- (1.7.17) its PlayerModel frames: the one showing, and a fresh one when needed
   walker = f
   TCF.companionWalker = f
   -- (1.7.11) the game's own model frame, which sizes every cat the same way; the 3D scene fit (1.7.6) got
@@ -606,6 +815,10 @@ function TCF:CompanionRefresh()
   end
 end
 TCF.CompanionWalkerFrame = function() return walker end
+-- set the walking companion's model again from the start (TCF:CompanionRoom)
+TCF.CompanionWalkerReload = function()
+  if walker and walker.mode == "classic" and walker.comp and walker.model then walkerFresh(walker.comp) end
+end
 
 ---------------------------------------------------------------- the Companion Cats window
 local PER_PAGE, COLS = 8, 4

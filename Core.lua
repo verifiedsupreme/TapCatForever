@@ -2130,6 +2130,7 @@ SlashCmdList.TAPCATFOREVER = function(msg)
     ui.scale = max(0.3, min(3, tonumber(arg))); TCF.hud:ApplySettings()
   elseif cmd == "bag" then TCF:ToggleBag()
   elseif cmd == "companions" or cmd == "companion" or cmd == "pets" then TCF:ToggleCompanions()
+  elseif cmd == "compcam" then TCF:CompanionCamReport()   -- (1.7.17) the walking companion's camera numbers
   elseif cmd == "tools" and TCF:TestModeOn() then TCF:ToggleTestTools()
   elseif cmd == "welcome" then TCF:ShowWelcome()
   elseif cmd == "testmode" then
