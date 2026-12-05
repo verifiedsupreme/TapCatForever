@@ -110,6 +110,8 @@ DeathRoll.lua
 RPS.lua
 DeepdelveData.lua
 Deepdelve.lua
+DeepdelveHazards.lua
+DeepdelveCreatures.lua
 UI_DeathRoll.lua
 UI_RPS.lua
 Welcome.lua
@@ -134,6 +136,7 @@ UI_ProfGames.lua
 UI_Deepdelve.lua
 UI_DeepdelvePanel.lua
 UI_DeepdelveHub.lua
+UI_DeepdelveWorld.lua
 UI_Window.lua
 Compendium.lua
 AdventureSources.lua

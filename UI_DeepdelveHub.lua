@@ -246,7 +246,7 @@ local function buildDive(v, page)
   local lines = {
     { "lantern", "Lantern oil is your clock. A dive starts with " .. TCF.DD.N.OIL .. " seconds, and the light shrinks at the end." },
     { "pouch", "Click a block next to your cat to dig it, or hold the button to keep digging. Ore fills your pouch, gems go to the Lockbox." },
-    { "ladder", "Click further away to walk there. Click the open cell above your cat to put up a ladder. A fall of 4 rows or more hurts." },
+    { "ladder", "Click further away to walk there. Click the open cell above your cat to put up a ladder. Falls, falling rock and creatures cost paws." },
     { "rope", "Head Up any time to bank your Glimmer. With 10 seconds of oil left you get 10% more for a clean dive." },
   }
   for i, l in ipairs(lines) do

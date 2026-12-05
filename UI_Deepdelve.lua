@@ -40,16 +40,26 @@ UD.COMPACT_SCALE = 870 / 640  -- the compact playfield fills the width
 UD.ATLAS = {
   [1] = { { "dirt", 4 }, { "clay", 2 }, { "gravel", 2 }, { "roots", 2 }, { "grass", 2 }, { "o_copper", 2 }, { "g_malachite", 1 } },
   [2] = { { "sandstone", 4 }, { "clay", 2 }, { "gravel", 2 }, { "o_copper", 2 }, { "o_tin", 2 }, { "g_malachite", 1 }, { "g_tigerseye", 1 } },
-  [3] = { { "stone", 4 }, { "o_tin", 2 }, { "o_silver", 2 }, { "o_copper", 2 }, { "g_shadowgem", 1 }, { "g_mossagate", 1 }, { "g_moonstone", 1 } },
-  [4] = { { "granite", 4 }, { "o_iron", 2 }, { "o_gold", 2 }, { "o_tin", 2 }, { "g_jade", 1 }, { "g_citrine", 1 }, { "g_moonstone", 1 } },
+  [3] = { { "stone", 4 }, { "o_tin", 2 }, { "o_silver", 2 }, { "o_copper", 2 }, { "g_shadowgem", 1 }, { "g_mossagate", 1 }, { "g_moonstone", 1 },
+          { "loose_stone", 2 }, { "water_stone", 1 }, { "gas_stone", 1 }, { "hot_stone", 1 } },
+  [4] = { { "granite", 4 }, { "o_iron", 2 }, { "o_gold", 2 }, { "o_tin", 2 }, { "g_jade", 1 }, { "g_citrine", 1 }, { "g_moonstone", 1 },
+          { "loose_granite", 2 }, { "water_granite", 1 }, { "gas_granite", 1 }, { "hot_granite", 1 } },
+  [5] = { { "slate", 4 }, { "o_mithril", 2 }, { "o_truesilver", 2 }, { "o_gold", 2 }, { "g_aquamarine", 1 }, { "g_citrine", 1 },
+          { "loose_slate", 2 }, { "water_slate", 1 }, { "gas_slate", 1 }, { "hot_slate", 1 } },
+  [6] = { { "basalt", 4 }, { "o_thorium", 2 }, { "o_truesilver", 2 }, { "o_arcane", 2 }, { "g_opal", 1 }, { "g_emerald", 1 },
+          { "g_sapphire", 1 }, { "g_diamond", 1 }, { "loose_basalt", 2 }, { "water_basalt", 1 }, { "gas_basalt", 1 },
+          { "hot_basalt", 1 }, { "magma", 2 }, { "o_obsidian", 2 } },
 }
+-- liquid.tga: 8 x 2 cells of 64 px (two frames each: water, the water's top, lava, the lava's top, then gas)
+UD.LIQUID = { water = 0, waterTop = 2, lava = 4, lavaTop = 6, gas = 8 }
 -- props.tga: 4 x 4 cells of 64 px
 UD.PROPS = { "ladder", "cart", "cage", "shaft", "bedrock", "rock", "ore", "gem",
              "sulfuron", "rail", "hover", "dot", "glint", "dash", "warn", "loot" }
 -- hud.tga: 8 x 2 cells of 32 px
 UD.HUD = { "paw", "pawEmpty", "lantern", "ladder", "cart", "lockbox", "glimmer", "pouch",
            "cat", "record", "rope", "clock", "skull", "star", "arrow", "lift" }
-UD.TEXTURES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "wall_1", "wall_2", "wall_3", "wall_4", "props", "cracks",
+UD.TEXTURES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "wall_1", "wall_2", "wall_3", "wall_4",
+                "wall_5", "wall_6", "liquid", "creatures", "props", "cracks",
                 "hud", "cat_helm", "pick_handle", "pick_head", "panel", "gauge", "sign", "sky", "surface" }
 
 -- texture coordinates of cell i (0-based) in an atlas of n x m cells, inset half a texel so
@@ -64,7 +74,9 @@ local TILE_TC, PROP_TC, HUD_TC = {}, {}, {}
 for i = 0, 63 do TILE_TC[i] = cellCoords(i, 8, 8, 64) end
 for i, name in ipairs(UD.PROPS) do PROP_TC[name] = cellCoords(i - 1, 4, 4, 64) end
 for i, name in ipairs(UD.HUD) do HUD_TC[name] = cellCoords(i - 1, 8, 2, 32) end
-UD.PROP_TC, UD.HUD_TC = PROP_TC, HUD_TC
+local LIQ_TC = {}
+for i = 0, 15 do LIQ_TC[i] = cellCoords(i, 8, 2, 64) end
+UD.PROP_TC, UD.HUD_TC, UD.LIQ_TC = PROP_TC, HUD_TC, LIQ_TC
 
 -- block id -> { [biome] = list of cells }; HOME[id] = the first biome whose atlas has it
 local TILE, HOME = {}, {}
@@ -154,7 +166,7 @@ local function variant(r, c, n)
   if n <= 1 then return 1 end
   return (r * 7919 + c * 104729 + floor(r / 3) * 31) % n + 1
 end
--- -> key, file, coords, tint
+-- -> key, file, coords, tint, alpha (liquids: the kind, its first frame)
 function UD.BaseLook(d, r, c, id, light)
   local DD = TCF.DD
   local B = DD.B
@@ -164,6 +176,14 @@ function UD.BaseLook(d, r, c, id, light)
     if d.ladder[i] then return "ladder", "props", PROP_TC.ladder end
     if d.cages[i] then return "cage", "props", PROP_TC.cage end
     if d.carts[i] then return "cart", "props", PROP_TC.cart end
+    -- water, lava or gas in an open cell (M3): drawn from liquid.tga, animated by UI_DeepdelveWorld.lua
+    local l = d.liq and d.liq[i]
+    if l and light ~= "dark" then
+      local up = d.liq[i - COLS]
+      local cell = UD.LIQUID[(up and up.k == l.k) and l.k or (l.k .. "Top")]
+      return "liq" .. cell, "liquid", LIQ_TC[cell], nil, l.k == "water" and 0.78 or 1, cell
+    end
+    if d.gas and d.gas[i] and light ~= "dark" then return "liq8", "liquid", LIQ_TC[8], nil, 0.7, 8 end
     return nil
   end
   local def = DD.BLOCKS[id]
@@ -173,8 +193,9 @@ function UD.BaseLook(d, r, c, id, light)
     return "bedrock", "props", PROP_TC.bedrock
   end
   if def.sealed then return "sulfuron", "props", PROP_TC.sulfuron end
-  -- out of the light an ore or gem shows only its rock
-  if (def.kind == "ore" or def.kind == "gem") and light ~= "lit" then id = rockOf(r); def = DD.BLOCKS[id] end
+  -- out of the light an ore or gem shows only its rock, and a hazard block its plain rock
+  if (def.kind == "ore" or def.kind == "gem") and light ~= "lit" then id = rockOf(r); def = DD.BLOCKS[id]
+  elseif def.base and light ~= "lit" then id = B[def.base] or id; def = DD.BLOCKS[id] end
   local tiles = TILE[id]
   if tiles then
     local b = DD.BiomeIndex(r)
@@ -349,6 +370,7 @@ function UD.BuildField(v)
   tc = PROP_TC.bedrock; edge:SetTexCoord(tc[1], tc[2], tc[3], tc[4]); edge:SetPoint("TOPLEFT", root, "TOPLEFT", FIELD_W, 0); edge:SetSize(6, FIELD_H)
   v.edge = edge
   v.camY, v.baseRow = CAM_MIN, nil
+  if UD.BuildWorld then UD.BuildWorld(v) end
   return root
 end
 
@@ -364,13 +386,16 @@ function UD.Reskin()
   local glints = v.glints or {}
   for k = #glints, 1, -1 do glints[k] = nil end
   v.glints = glints
+  local liqs = v.liqSlots or {}
+  for k = #liqs, 1, -1 do liqs[k] = nil end
+  v.liqSlots = liqs
   local cracks = UD.CRACK_TC
   for _, s in ipairs(v.slots) do
     local r = base + s.j
     local c = s.c
     local changed = false
     if r < 0 or r >= TCF.DD.ROWS then
-      if s.key ~= false then s.key = false; s.base:Hide(); changed = true end
+      if s.key ~= false then s.key = false; s.base:Hide(); s.liq = nil; changed = true end
       if s.ck then s.ck = nil; s.crack:Hide() end
       if s.gl then s.gl = nil; s.glint:Hide() end
       if s.fa ~= 0 then s.fa = 0; s.fog:SetAlpha(0); s.fog:Hide() end
@@ -378,7 +403,7 @@ function UD.Reskin()
       local id = d:Cell(r, c)
       local light = d:LightAt(r, c)
       if r <= 0 then light = "lit" end
-      local key, file, tc, tint = UD.BaseLook(d, r, c, id, light)
+      local key, file, tc, tint, alpha, liq = UD.BaseLook(d, r, c, id, light)
       if key ~= s.key then
         s.key = key
         changed = true
@@ -387,9 +412,12 @@ function UD.Reskin()
           if s.file ~= file then t:SetTexture(ART .. file); s.file = file end
           t:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
           if tint then t:SetVertexColor(tint[1], tint[2], tint[3]) else t:SetVertexColor(1, 1, 1) end
+          if (alpha or 1) ~= (s.alpha or 1) then s.alpha = alpha; t:SetAlpha(alpha or 1) end
+          s.liq, s.lf = liq, 0
           t:Show()
-        else s.base:Hide() end
+        else s.base:Hide(); s.liq = nil end
       end
+      if s.liq then liqs[#liqs + 1] = s end
       -- cracks: the stage of a damaged block, or the fine cracks of loose rock in the light
       local ck
       if id ~= 0 then
@@ -406,11 +434,20 @@ function UD.Reskin()
         changed = true
         if ck then local q = cracks[ck]; s.crack:SetTexCoord(q[1], q[2], q[3], q[4]); s.crack:Show() else s.crack:Hide() end
       end
-      -- the ore glint, in the light only
+      -- the ore glint, or a hazard block's tell (M3: blue for water, green for gas, orange for hot
+      -- rock), in the light only
       local def = id ~= 0 and TCF.DD.BLOCKS[id]
-      local gl = (light == "lit" and def and (def.kind == "ore" or def.kind == "gem")) and true or nil
-      if gl ~= s.gl then s.gl = gl; changed = true; if gl then s.glint:Show() else s.glint:Hide() end end
-      if gl then glints[#glints + 1] = s; s.phase = (r * 1.7 + c * 2.3) % 6.28 end
+      local gl = (light == "lit" and def and ((def.kind == "ore" or def.kind == "gem") and "ore" or def.hazard)) or nil
+      if gl ~= s.gl then
+        s.gl = gl
+        changed = true
+        if gl then
+          local col = UD.TELL[gl] or UD.TELL.ore
+          s.glint:SetVertexColor(col[1], col[2], col[3]); s.gs = col[4]
+          s.glint:Show()
+        else s.glint:Hide() end
+      end
+      if gl then glints[#glints + 1] = s; s.phase = (r * 1.7 + c * 2.3) % 6.28; s.gr = r end
       local fa = UD.FogAt(d, r, c, lr)
       if fa ~= s.fa then
         s.fa = fa
@@ -425,6 +462,8 @@ function UD.Reskin()
   UD.AnchorWorld()
   return n
 end
+-- the glint's colour and breathing speed (radians a second): ore, and the hazard tells
+UD.TELL = { ore = { 1, 1, 1, 2.2 }, water = { 0.35, 0.65, 1, 2.2 }, gas = { 0.45, 1, 0.35, 1.6 }, lava = { 1, 0.45, 0.1, 6 * pi } }
 UD.CRACK_TC = { cellCoords(0, 4, 1, 64), cellCoords(1, 4, 1, 64), cellCoords(2, 4, 1, 64), cellCoords(3, 4, 1, 64) }
 
 -- after the top row moved: what rides with the grid but is placed by row (sky, next wall, record
@@ -481,7 +520,7 @@ function UD.AnchorWorld()
 end
 
 function UD.WallFile(b)
-  if b > 4 then b = 4 end
+  if b > 6 then b = 6 end
   if b < 1 then b = 1 end
   return "wall_" .. b
 end
@@ -638,6 +677,8 @@ function UD.RenderDive(e)
   local lr = d:LightRadius()
   local lrq = floor(lr * 20 + 0.5)
   local cellKey = d.cat.r * COLS + d.cat.c
+  -- the mine changed under the camera (cave-ins, liquids, gas, a blast): re-skin
+  if d.wver and d.wver ~= v.wver then v.wver = d.wver; v.dirty = true end
   if base ~= v.baseRow then
     local shift = v.baseRow and (base - v.baseRow) or 0
     v.baseRow = base
@@ -661,12 +702,14 @@ function UD.RenderDive(e)
     v.wall:SetTexCoord(0, FIELD_W / 256, v0, v0 + FIELD_H / 256)
   end
   UD.RenderCat(d, e, rowF, colF, base)
-  -- the ore glints breathe
+  -- the ore glints breathe (hot rock pulses at 3 Hz)
   v.t = (v.t or 0) + e
   local t = v.t
   for _, s in ipairs(v.glints or {}) do
-    s.glint:SetAlpha(0.25 + 0.3 * (0.5 + 0.5 * sin(t * 2.2 + s.phase)))
+    s.glint:SetAlpha(0.25 + 0.3 * (0.5 + 0.5 * sin(t * (s.gs or 2.2) + s.phase)))
   end
+  -- creatures, hammers, falling rock, liquids and tells (UI_DeepdelveWorld.lua)
+  if UD.RenderWorld then UD.RenderWorld(d, e, base) end
   -- the struck block's little shake
   local sh = v.struck
   if sh then
@@ -765,7 +808,7 @@ function UD.RenderPick(d, e)
     end
   end
   local REST = 22
-  local dg = d.dig
+  local dg = d.dig or d.bonk
   local a
   if dg and not d.act and not d.done then
     local acc = (d.stepper and not d.paused) and d.stepper.acc or 0
@@ -1102,7 +1145,8 @@ function UD.Attach(d)
   v.P:Clear(); v.F:Clear()
   UD.ClearFly()
   for _, s in ipairs(v.slots) do s.key = -1 end
-  v.baseRow, v.catCell, v.frac, v.wallCam = nil, nil, nil, nil
+  v.baseRow, v.catCell, v.frac, v.wallCam, v.wver = nil, nil, nil, nil, nil
+  if UD.ClearWorld then UD.ClearWorld(v) end
   v.choiceShown = false; v.choice:Hide()
   if v.report then v.report:Hide() end
   if d then

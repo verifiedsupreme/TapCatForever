@@ -4,9 +4,13 @@ walls, the props atlas (ladder, mine cart, lift cage, shaft wall, bedrock, plain
 deeper biomes until their own pass, the hover frame, path dots, the ore glint, the record dash), the
 crack stages, the HUD icons, the candle helmet, the pickaxe (a wooden handle and a pale head the game
 tints by tier), the side panel, the depth gauge, the sign, the sky over the mine and the Hub's surface
-at the Fargodeep Mine. Same flat sticker style with dark outlines (INK) as the Casino and the cat.
+at the Fargodeep Mine. Pass 2 (milestone M3, UI_DeepdelveWorld.lua): Uldaman's slate and the Cauldron's basalt
+(tiles_5, tiles_6, their Titan-carved and slag walls), the hazard blocks of each rock (cracked, dripping, firedamp,
+hot crust), liquid.tga (water, lava, gas) and creatures.tga (kobolds, Geomancers, bats, Shadowforge and Dark Iron
+dwarves, Lava Spawn, the hammer, the candle). Same flat sticker style with dark outlines (INK) as the Casino and the cat.
 Drawn as SVG, rendered by tools/render_svg.js (headless Chromium) and written as .tga by PIL.
-usage: python3 tools/make_deepdelve_art.py [work_dir] -> Art/deepdelve/<name>.tga
+usage: python3 tools/make_deepdelve_art.py [work_dir] [names...] -> Art/deepdelve/<name>.tga
+(pass names to draw only those, such as tiles_5 creatures)
 
 ATLAS below is the block layout of each tiles_<biome>.tga (8 x 8 cells of 64 px, read left to right,
 top to bottom). UI_Deepdelve.lua's UD.ATLAS lists the same; tools/tests/test_deepdelve_ui.py checks
@@ -24,9 +28,23 @@ from make_casino_art import P, L, C, E, R, shine, star, INK, GOLD, GOLD2
 ATLAS = {
     1: [("dirt", 4), ("clay", 2), ("gravel", 2), ("roots", 2), ("grass", 2), ("o_copper", 2), ("g_malachite", 1)],
     2: [("sandstone", 4), ("clay", 2), ("gravel", 2), ("o_copper", 2), ("o_tin", 2), ("g_malachite", 1), ("g_tigerseye", 1)],
-    3: [("stone", 4), ("o_tin", 2), ("o_silver", 2), ("o_copper", 2), ("g_shadowgem", 1), ("g_mossagate", 1), ("g_moonstone", 1)],
-    4: [("granite", 4), ("o_iron", 2), ("o_gold", 2), ("o_tin", 2), ("g_jade", 1), ("g_citrine", 1), ("g_moonstone", 1)],
+    3: [("stone", 4), ("o_tin", 2), ("o_silver", 2), ("o_copper", 2), ("g_shadowgem", 1), ("g_mossagate", 1), ("g_moonstone", 1),
+        ("loose_stone", 2), ("water_stone", 1), ("gas_stone", 1), ("hot_stone", 1)],
+    4: [("granite", 4), ("o_iron", 2), ("o_gold", 2), ("o_tin", 2), ("g_jade", 1), ("g_citrine", 1), ("g_moonstone", 1),
+        ("loose_granite", 2), ("water_granite", 1), ("gas_granite", 1), ("hot_granite", 1)],
+    5: [("slate", 4), ("o_mithril", 2), ("o_truesilver", 2), ("o_gold", 2), ("g_aquamarine", 1), ("g_citrine", 1),
+        ("loose_slate", 2), ("water_slate", 1), ("gas_slate", 1), ("hot_slate", 1)],
+    6: [("basalt", 4), ("o_thorium", 2), ("o_truesilver", 2), ("o_arcane", 2), ("g_opal", 1), ("g_emerald", 1),
+        ("g_sapphire", 1), ("g_diamond", 1), ("loose_basalt", 2), ("water_basalt", 1), ("gas_basalt", 1),
+        ("hot_basalt", 1), ("magma", 2), ("o_obsidian", 2)],
 }
+# liquid.tga (512 x 128, 8 x 2 cells of 64 px): two frames each of water, the water's top, lava, the
+# lava's top, then gas; UD.LIQUID in UI_Deepdelve.lua names the first cell of each
+LIQUID = ["water", "water", "waterTop", "waterTop", "lava", "lava", "lavaTop", "lavaTop", "gas", "gas"]
+# creatures.tga (512 x 128, 8 x 2 cells of 64 px): two frames of each creature (DD.MOBS[key].frame),
+# then the hammer, the Kobold Candle, the knockout stars and the Geomancer's swirl (DD.MOB_ART)
+CREATURES = ["kobold", "kobold", "geomancer", "geomancer", "bat", "bat", "ambusher", "ambusher",
+             "taskmaster", "taskmaster", "lavaspawn", "lavaspawn", "hammer", "candle", "stars", "swirl"]
 # the props atlas (props.tga, 4 x 4 cells of 64 px); UD.PROPS lists the same names
 PROPS = ["ladder", "cart", "cage", "shaft", "bedrock", "rock", "ore", "gem",
          "sulfuron", "rail", "hover", "dot", "glint", "dash", "warn", "loot"]
@@ -44,8 +62,11 @@ ROCK = {
     "sandstone": ("#d5a35a", "#ad7d3c", "#ecc485"),
     "stone": ("#8a8d95", "#696c75", "#aaaeb6"),
     "granite": ("#6c7c93", "#52607a", "#8d9db4"),
+    "slate": ("#9c5a44", "#784133", "#bb7a60"),
+    "basalt": ("#45424a", "#2f2d33", "#5d5962"),
+    "magma": ("#6e2e1c", "#4d1d12", "#8e4428"),
 }
-BIOME_ROCK = {1: "dirt", 2: "sandstone", 3: "stone", 4: "granite"}
+BIOME_ROCK = {1: "dirt", 2: "sandstone", 3: "stone", 4: "granite", 5: "slate", 6: "basalt"}
 # ore nuggets: fill, highlight
 ORE = {
     "o_copper": ("#e07f37", "#ffb878"),
@@ -53,6 +74,11 @@ ORE = {
     "o_silver": ("#d9e2ee", "#ffffff"),
     "o_iron": ("#a0644f", "#d39b82"),
     "o_gold": ("#ffcc33", "#fff3a6"),
+    "o_mithril": ("#7fd8cb", "#e0fff9"),
+    "o_truesilver": ("#d4e2ff", "#ffffff"),
+    "o_thorium": ("#5fc56a", "#c8f7b6"),
+    "o_arcane": ("#b07cff", "#f0e0ff"),
+    "o_obsidian": ("#2c2338", "#9c88c4"),
 }
 GEM = {
     "g_malachite": ("#25b86a", "#8af0b8"),
@@ -62,6 +88,11 @@ GEM = {
     "g_moonstone": ("#cbd6ff", "#ffffff"),
     "g_jade": ("#33c788", "#a8f5d2"),
     "g_citrine": ("#ffcf30", "#fff4b0"),
+    "g_aquamarine": ("#5fd8f0", "#d4fbff"),
+    "g_opal": ("#ffb27a", "#fff1dc"),
+    "g_emerald": ("#2fe070", "#b6ffd2"),
+    "g_sapphire": ("#3c6cff", "#bccfff"),
+    "g_diamond": ("#e6f2ff", "#ffffff"),
 }
 WOOD, WOOD2, WOOD3 = "#b97a45", "#d39558", "#8a5634"
 IRON, IRON2 = "#7d8592", "#a9b1bd"
@@ -153,6 +184,31 @@ def details(key, rng):
         for _ in range(2):
             x, y = rng.uniform(8, 56), rng.uniform(8, 56)
             o += L("M %.1f %.1f l %.1f %.1f l %.1f %.1f" % (x, y, rng.uniform(-6, 6), 5, rng.uniform(-5, 5), 4), dark, 1.6, .6)
+    elif key == "slate":
+        # Badlands slate: flat layers with a lighter edge, tilted a little
+        tilt = rng.uniform(-4, 4)
+        for y in (12, 24, 36, 48):
+            yy = y + rng.uniform(-2, 2)
+            o += L("M 2 %.1f L 62 %.1f" % (yy, yy + tilt), dark, 2.6, .7)
+            o += L("M 2 %.1f L 62 %.1f" % (yy + 2.5, yy + 2.5 + tilt), light, 1.4, .55)
+        for _ in range(3):
+            x, y = rng.uniform(8, 56), rng.uniform(8, 56)
+            o += L("M %.1f %.1f l %.1f %.1f" % (x, y, rng.uniform(-4, 4), rng.uniform(5, 9)), dark, 1.4, .6)
+    elif key == "basalt":
+        # soot black basalt: rough columns with a cold grey edge and a few vent holes
+        for x in (14, 32, 50):
+            xx = x + rng.uniform(-2, 2)
+            o += L("M %.1f 4 L %.1f 60" % (xx, xx + rng.uniform(-2, 2)), dark, 2.6, .8)
+            o += L("M %.1f 4 L %.1f 60" % (xx + 2.5, xx + 2.5), light, 1.2, .45)
+        for _ in range(4):
+            o += C(rng.uniform(8, 56), rng.uniform(8, 56), rng.uniform(1.2, 2.4), "#1d1b20", 0, .9)
+    elif key == "magma":
+        # magma crust: dark cooled rock over glowing orange seams
+        for _ in range(3):
+            x0, y0 = rng.uniform(4, 24), rng.uniform(8, 56)
+            d = "M %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f" % (x0, y0, x0 + 12, y0 + rng.uniform(-8, 8), x0 + 24,
+                                                                     y0 + rng.uniform(-8, 8), x0 + 38, y0 + rng.uniform(-8, 8))
+            o += L(d, "#2a0d06", 5, .9) + L(d, "#ff8a2a", 2.4) + L(d, "#ffe08a", 1, .8)
     elif key == "granite":
         for _ in range(18):
             o += C(rng.uniform(5, 59), rng.uniform(5, 59), rng.uniform(0.8, 2.2), rng.choice(("#2e3a4d", "#c9d4e3", "#ffffff", "#47546a")), 0, .75)
@@ -182,7 +238,9 @@ def ore_tile(biome, key, v):
             [(18, 18, 7), (40, 26, 10), (22, 44, 9), (48, 48, 6), (12, 32, 5)]
     for x, y, s in spots:
         o += nugget(x + rng.uniform(-2, 2), y + rng.uniform(-2, 2), s, fill, hi, rng)
-    if key == "o_gold" or key == "o_silver":
+    if key == "o_obsidian":
+        o += L("M 14 16 L 50 50", "#ffffff", 1.4, .35)
+    if key in ("o_gold", "o_silver", "o_truesilver", "o_arcane"):
         o += P(star(4, 6, 1.6, 46 if v == 0 else 30, 12), "#ffffff", 0, .95)
     return o
 
@@ -202,6 +260,49 @@ def gem_tile(biome, key):
     return o
 
 
+# hazard blocks (M3): the biome's rock, cracked (loose), dripping (a water pocket), with firedamp (gas)
+# or as a hot crust (a lava pocket). The tells are drawn in the tile; the game adds a coloured glint
+# and particles in the light.
+def hazard_tile(biome, key, v):
+    kind, rock = key.split("_", 1)
+    rng = random.Random("%s-%s-%d" % (biome, key, v))
+    base, dark, light = ROCK[rock]
+    o = block_base(rock, rng) + details(rock, rng)
+    if kind == "loose":
+        # broken into a few loose chunks with dark gaps between them, one already slipping
+        cuts = ["M 4 %.1f L 30 %.1f L 60 %.1f" % (rng.uniform(20, 28), rng.uniform(26, 36), rng.uniform(18, 30)),
+                "M %.1f 4 L %.1f 30 L %.1f 60" % (rng.uniform(22, 30), rng.uniform(26, 38), rng.uniform(30, 42)),
+                "M 30 %.1f L 60 %.1f" % (rng.uniform(40, 48), rng.uniform(50, 58))]
+        for d in cuts:
+            o += L(d, "#140c07", 4.4, .85) + L(d, light, 1.2, .5)
+        x, y = rng.uniform(40, 50), rng.uniform(40, 48)
+        o += P(blob(x, y, 6, rng), dark, 1.8) + shine(x - 2, y - 2, 2, 1.2, -30, .5)
+        o += C(rng.uniform(10, 20), 58, 2, light, 1.2) + C(rng.uniform(22, 30), 60, 1.6, light, 1.2)
+    elif kind == "water":
+        # a dark wet patch, blue streaks and drops at the bottom edge
+        o += E(32, 40, 24, 18, "#1e3a5c", 0, .38)
+        for x in (18, 32, 46):
+            xx = x + rng.uniform(-3, 3)
+            o += L("M %.1f 14 Q %.1f 30 %.1f 50" % (xx, xx + 3, xx - 1), "#7cc4ff", 2.6, .8)
+        for x in (20, 40):
+            o += P("M %d 54 Q %d 60 %d 62 Q %d 60 %d 54 Q %d 51 %d 54 Z" % (x - 3, x - 4, x, x + 4, x + 3, x, x - 3), "#8fd0ff", 1.6)
+        o += shine(30, 30, 6, 2.4, -20, .45)
+    elif kind == "gas":
+        # a sickly green sheen and bubbles of firedamp seeping out of the cracks
+        o += E(32, 32, 26, 22, "#6fe04a", 0, .28)
+        for d in ("M 12 20 L 24 30 L 20 44", "M 44 12 L 40 28 L 52 40"):
+            o += L(d, "#1a2a10", 3.6, .8) + L(d, "#b8ff7a", 1.4, .8)
+        for x, y, r in ((22, 16, 3.4), (30, 10, 2.4), (48, 48, 3), (54, 40, 2)):
+            o += C(x, y, r, "#a6ff78", 1.4, .9)
+    else:
+        # a hot crust: an orange glow round the edge and glowing seams
+        o += R(3, 3, 58, 58, 8, "none", 5, .75, "#ff7a1a")
+        o += R(6, 6, 52, 52, 6, "none", 2, .6, "#ffd060")
+        for d in ("M 10 18 L 24 26 L 22 40 L 34 50", "M 54 12 L 42 26 L 50 38"):
+            o += L(d, "#2a0d06", 5, .9) + L(d, "#ff8a2a", 2.6) + L(d, "#ffe08a", 1, .9)
+    return o
+
+
 def tiles(biome):
     """the 512 x 512 atlas of one biome: 8 x 8 cells of 64 px in ATLAS order"""
     cells = []
@@ -209,7 +310,8 @@ def tiles(biome):
         for v in range(n):
             if key in ROCK: cells.append(rock_tile(key, v))
             elif key in ORE: cells.append(ore_tile(biome, key, v))
-            else: cells.append(gem_tile(biome, key))
+            elif key in GEM: cells.append(gem_tile(biome, key))
+            else: cells.append(hazard_tile(biome, key, v))
     o = ""
     for i, svg in enumerate(cells):
         o += '<g transform="translate(%d %d)">%s</g>' % ((i % 8) * 64, (i // 8) * 64, svg)
@@ -220,7 +322,8 @@ def tiles(biome):
 def wall(biome):
     rng = random.Random("wall%d" % biome)
     col = {1: ("#3b2617", "#2c1c11", "#4b3220"), 2: ("#5b4224", "#46321b", "#6d5130"),
-           3: ("#34373d", "#272a2f", "#43464d"), 4: ("#2c3443", "#212835", "#39435a")}[biome]
+           3: ("#34373d", "#272a2f", "#43464d"), 4: ("#2c3443", "#212835", "#39435a"),
+           5: ("#4a2a20", "#3a2018", "#5a3428"), 6: ("#1f1c1f", "#171517", "#2a2629")}[biome]
     o = R(0, 0, 256, 256, 0, col[0], 0)
     stones = []
     for _ in range(26):
@@ -246,11 +349,208 @@ def wall(biome):
         for x, y in ((90, 60), (210, 190)):
             o += R(x - 10, y - 14, 20, 26, 6, "#1d140c", 2, .9)          # a candle niche
             o += R(x - 3, y - 2, 6, 12, 2, "#f3e2b8", 1.5) + E(x, y - 6, 3, 5, "#ffcf5a", 0, .95)
+    if biome == 5:
+        # Uldaman: carved Titan blocks with rune circles over the rubble
+        for y in (0, 128):
+            for x in (0, 128):
+                ox = 64 if y == 128 else 0
+                bx = (x + ox) % 256
+                for dx in (0, -256):
+                    o += R(bx + dx + 6, y + 6, 116, 116, 6, "#5e382a", 3, .95, "#140c07")
+                    o += C(bx + dx + 64, y + 64, 30, "none", 3, .8).replace(INK, "#c79a5a")
+                    o += C(bx + dx + 64, y + 64, 18, "none", 2, .7).replace(INK, "#c79a5a")
+                    o += L("M %d %d l 0 -22 M %d %d l 16 10 M %d %d l -16 10" % (bx + dx + 64, y + 64, bx + dx + 64, y + 64,
+                                                                                    bx + dx + 64, y + 64), "#c79a5a", 2.4, .75)
+    if biome == 6:
+        # the Cauldron: soot and cooled slag, with orange seams still glowing
+        for _ in range(5):
+            x0, y0 = rng.uniform(0, 256), rng.uniform(0, 256)
+            d = "M %.1f %.1f q 30 %.1f 60 %.1f t 60 %.1f" % (x0, y0, rng.uniform(-20, 20), rng.uniform(-10, 10), rng.uniform(-10, 10))
+            for dx in (-256, 0, 256):
+                o += '<g transform="translate(%d 0)">' % dx + L(d, "#120a06", 7, .9) + L(d, "#ff7a1a", 3, .8) + L(d, "#ffd060", 1.2, .6) + '</g>'
     if biome == 1:
         for _ in range(4):
             x0 = rng.uniform(0, 256)
             d = "M %.1f 0 Q %.1f 60 %.1f 120 T %.1f 256" % (x0, x0 + 30, x0 - 10, x0 + 20)
             o += L(d, "#5a3b22", 4, .8)
+    return o
+
+
+# ---------------------------------------------------------------- liquids (64 px cells, two frames each)
+def liq_cell(kind, f, gid):
+    rng = random.Random("liq-%s-%d" % (kind, f))
+    o = ""
+    if kind in ("water", "waterTop"):
+        g = lin(gid, [("0", "#5fb4f0", ".85"), ("1", "#2a6ab8", ".95")])
+        top = 12 if kind == "waterTop" else 0
+        o += g + R(0, top, 64, 64 - top, 0, "url(#%s)" % gid, 0)
+        if kind == "waterTop":
+            ph = 8 * f
+            o += P("M 0 %d Q %d 6 %d 12 T %d 12 T %d 12 L 64 18 L 0 18 Z" % (12, 8 + ph, 16 + ph, 32 + ph, 48 + ph), "#8fd0ff", 0, .9)
+            o += L("M 0 12 Q %d 6 %d 12 T %d 12 T 64 12" % (8 + ph, 16 + ph, 32 + ph), "#e6f6ff", 2.4, .9)
+        for _ in range(4):
+            x, y = rng.uniform(6, 58), rng.uniform(top + 8, 58)
+            o += L("M %.1f %.1f q 4 -3 8 0" % (x, y), "#cfeaff", 1.8, .6)
+        o += C(rng.uniform(10, 54), rng.uniform(top + 10, 56), 2.2, "#ffffff", 0, .5)
+    elif kind in ("lava", "lavaTop"):
+        g = lin(gid, [("0", "#ffb030", "1"), ("1", "#d8400e", "1")])
+        top = 10 if kind == "lavaTop" else 0
+        o += g + R(0, top, 64, 64 - top, 0, "url(#%s)" % gid, 0)
+        for _ in range(5):
+            x, y = rng.uniform(4, 60), rng.uniform(top + 6, 60)
+            o += E(x, y, rng.uniform(4, 8), rng.uniform(2, 4), "#8a1e08", 0, .55)
+        for _ in range(3):
+            x, y = rng.uniform(8, 56), rng.uniform(top + 8, 56)
+            o += C(x, y, rng.uniform(2, 3.5), "#ffe890", 0, .9)
+        if kind == "lavaTop":
+            ph = 6 * f
+            o += L("M 0 %d Q %d 4 %d 10 T %d 10 T 64 10" % (10, 8 + ph, 16 + ph, 32 + ph), "#ffe890", 3, 1)
+            o += C(20 + ph * 3, 6, 3, "#ffb030", 0) + C(46 - ph * 2, 4, 2.2, "#ffd060", 0)
+    else:
+        # firedamp: a soft green cloud that breathes
+        g = grad(gid, [("0", "#b8ff7a", ".75"), (".6", "#6fd84a", ".45"), ("1", "#4aa838", "0")])
+        o += g
+        for x, y, r in ((22, 26, 20), (42, 22, 18), (32, 42, 22)) if f == 0 else ((24, 22, 19), (40, 28, 20), (30, 44, 20)):
+            o += C(x, y, r, "url(#%s)" % gid, 0)
+        for x, y in ((18, 20), (44, 40)) if f == 0 else ((26, 16), (40, 46)):
+            o += C(x, y, 2.4, "#e0ffc8", 0, .7)
+    return o
+
+
+def liquid():
+    o = ""
+    for i, kind in enumerate(LIQUID):
+        f = 0 if i == 0 or LIQUID[i - 1] != kind else 1
+        o += '<g transform="translate(%d %d)">%s</g>' % ((i % 8) * 64, (i // 8) * 64, liq_cell(kind, f, "lq%d" % i))
+    return o
+
+
+# ---------------------------------------------------------------- creatures (64 px cells, facing right)
+def c_kobold(f):
+    """Kobold Tunneler: a stubby rat-faced kobold with a candle on its head and a little pick"""
+    o = E(32, 61, 16, 3, "#000000", 0, .25)
+    step = 3 if f else -3
+    o += R(22 + step, 48, 8, 12, 3, "#7a5634", 2.4) + R(34 - step, 48, 8, 12, 3, "#7a5634", 2.4)      # legs
+    o += E(32, 42, 13, 12, "#a87a4a", 2.6)                                                           # body
+    o += P("M 22 44 L 42 44 L 40 54 L 24 54 Z", "#5a6a8a", 2.2)                                      # ragged trousers
+    o += C(36, 28, 11, "#b88a58", 2.6)                                                               # head
+    o += P("M 42 26 Q 54 28 56 33 Q 50 36 42 34 Z", "#b88a58", 2.4) + C(56, 32, 2.2, "#3b2620", 0)  # snout
+    o += P("M 28 20 L 20 10 L 32 18 Z", "#c89a6a", 2.2)                                              # ear
+    o += C(40, 25, 2.4, "#ffffff", 0) + C(40.5, 25, 1.3, INK, 0)
+    o += R(30, 8, 8, 10, 2, "#f3e2b8", 2) + E(34, 5, 2.4, 4, "#ffcf5a", 0)                           # the candle
+    o += L("M 22 38 L 14 %d" % (30 if f else 34), INK, 4.4) + L("M 22 38 L 14 %d" % (30 if f else 34), "#8a5634", 2.6)
+    o += P("M 8 %d Q 14 %d 20 %d" % (28 if f else 32, 22 if f else 26, 28 if f else 32), "#c8ccd4", 2.2)
+    return o
+
+
+def c_geomancer(f):
+    """Tunnel Rat Geomancer: a kobold in a hooded brown robe with a glowing staff"""
+    o = E(32, 61, 16, 3, "#000000", 0, .25)
+    o += P("M 18 60 Q 20 34 32 30 Q 44 34 46 60 Z", "#7a4a2a", 2.6)                                 # robe
+    o += L("M 24 58 L 26 40 M 40 58 L 38 40", "#5a3420", 1.8, .8)
+    o += C(34, 26, 10, "#b88a58", 2.6)
+    o += P("M 40 24 Q 52 26 53 30 Q 48 33 40 31 Z", "#b88a58", 2.2) + C(53, 29, 2, INK, 0)
+    o += P("M 22 30 Q 22 12 36 12 Q 46 14 44 24 Q 36 18 26 30 Z", "#8a5634", 2.4)                   # hood
+    o += C(38, 23, 2.2, "#ffffff", 0) + C(38.5, 23, 1.2, INK, 0)
+    o += L("M 50 58 L 50 %d" % (18 if f else 22), INK, 4.4) + L("M 50 58 L 50 %d" % (18 if f else 22), "#8a5634", 2.6)
+    glow = "#d8a8ff" if f else "#9a6ad8"
+    if f:
+        o += C(50, 14, 11, "#c890ff", 0, .45)
+    o += C(50, 16 if f else 20, 5, glow, 2.2) + C(48.5, 14.5 if f else 18.5, 1.6, "#ffffff", 0, .9)
+    o += E(46, 42, 4, 3.4, "#b88a58", 2)                                                              # paw on the staff
+    return o
+
+
+def c_bat(f):
+    """a cave bat: round body, big ears, wings up or down"""
+    o = ""
+    if f:
+        o += P("M 28 32 Q 14 10 2 18 Q 10 22 8 30 Q 16 26 20 34 Z", "#4a3a5a", 2.4)
+        o += P("M 36 32 Q 50 10 62 18 Q 54 22 56 30 Q 48 26 44 34 Z", "#4a3a5a", 2.4)
+    else:
+        o += P("M 28 34 Q 14 46 2 40 Q 10 36 8 30 Q 16 36 20 30 Z", "#4a3a5a", 2.4)
+        o += P("M 36 34 Q 50 46 62 40 Q 54 36 56 30 Q 48 36 44 30 Z", "#4a3a5a", 2.4)
+    o += E(32, 34, 10, 9, "#5e4a70", 2.6)
+    o += P("M 25 28 L 23 18 L 30 26 Z", "#5e4a70", 2) + P("M 39 28 L 41 18 L 34 26 Z", "#5e4a70", 2)
+    o += C(29, 33, 2.2, "#ffde5a", 0) + C(35, 33, 2.2, "#ffde5a", 0) + C(29.4, 33, 1, INK, 0) + C(35.4, 33, 1, INK, 0)
+    o += P("M 30 38 L 31 41 L 32 38 M 33 38 L 34 41 L 35 38", "#ffffff", 1)
+    return o
+
+
+def c_dwarf(f, beard, armour, trim):
+    """a Dark Iron dwarf: stocky, a big beard, a helmet, a hammer held low or raised to throw"""
+    o = E(32, 61, 18, 3, "#000000", 0, .25)
+    o += R(20, 50, 10, 10, 3, "#3a2a24", 2.4) + R(34, 50, 10, 10, 3, "#3a2a24", 2.4)
+    o += R(16, 32, 32, 22, 9, armour, 2.8)                                                            # body
+    o += R(16, 44, 32, 6, 2, "#5a3a22", 2.2) + R(29, 44, 6, 6, 1.5, trim, 1.6)                       # belt
+    o += C(32, 24, 11, "#8a6a6a" if armour == "#4a4a58" else "#9a7a6a", 2.6)                          # head (grey Dark Iron skin)
+    o += P("M 21 26 Q 20 44 32 46 Q 44 44 43 26 Q 32 32 21 26 Z", beard, 2.4)                        # beard
+    o += C(28, 22, 1.8, "#ff6a3a", 0) + C(37, 22, 1.8, "#ff6a3a", 0)                                  # glowing eyes
+    o += P("M 20 20 Q 32 6 44 20 Z", armour, 2.6) + R(19, 18, 26, 4, 2, trim, 2)                      # helmet
+    if f:
+        # the hammer raised over the head
+        o += L("M 40 30 L 50 8", INK, 5) + L("M 40 30 L 50 8", "#8a5634", 3)
+        o += R(42, 0, 16, 10, 2, "#9aa0aa", 2.4)
+    else:
+        o += L("M 44 40 L 56 30", INK, 5) + L("M 44 40 L 56 30", "#8a5634", 3)
+        o += R(51, 22, 12, 14, 2, "#9aa0aa", 2.4)
+    return o
+
+
+def c_lavaspawn(f):
+    """a Lava Spawn: a hunched blob of molten rock with a bright core"""
+    g = grad("ls%d" % f, [("0", "#ffe890", "1"), (".5", "#ff8a2a", "1"), ("1", "#c03a10", "1")])
+    o = g + E(32, 61, 16, 3, "#000000", 0, .3)
+    top = 18 if f else 22
+    o += P("M 14 60 Q 10 %d 30 %d Q 52 %d 50 60 Z" % (top + 10, top, top + 6), "url(#ls%d)" % f, 2.8)
+    for x, y in ((22, 40), (40, 36), (30, 50)):
+        o += E(x, y, 5, 3, "#5a1a0a", 0, .6)
+    o += C(36, top + 10, 2.6, "#fff6c8", 1.4) + C(42, top + 12, 2.2, "#fff6c8", 1.4)
+    o += C(24 if f else 20, top + 2, 2.4, "#ffd060", 0, .9) + C(44 if f else 46, top - 2, 1.8, "#ffd060", 0, .9)
+    return o
+
+
+def c_hammer():
+    o = L("M 18 46 L 40 24", INK, 7) + L("M 18 46 L 40 24", "#8a5634", 4.4)
+    o += '<g transform="rotate(-45 42 22)">' + R(30, 12, 24, 18, 3, "#9aa0aa", 2.8) + L("M 34 15 L 50 15", "#d8dce4", 2, .8) + '</g>'
+    return o
+
+
+def c_candle():
+    g = grad("cg", [("0", "#fff2b0", ".9"), ("1", "#ffb030", "0")])
+    return g + C(32, 18, 16, "url(#cg)", 0) + R(24, 24, 16, 30, 4, "#f3e2b8", 2.6) + E(32, 18, 4, 7, "#ffcf5a", 2) \
+        + P("M 24 30 Q 22 36 25 38", "#f3e2b8", 2)
+
+
+def c_stars():
+    o = ""
+    for x, y, r in ((20, 30, 9), (44, 24, 7), (34, 44, 6)):
+        o += P(star(5, r, r * 0.45, x, y), "#ffe36a", 2.2)
+    return o
+
+
+def c_swirl():
+    o = ""
+    for r, op in ((22, .5), (14, .75), (7, 1)):
+        o += L("M %d 32 A %d %d 0 1 1 %d 32" % (32 - r, r, r, 32 + r), "#c890ff", 3, op)
+    return o
+
+
+CREATURE_FN = {"kobold": c_kobold, "geomancer": c_geomancer, "bat": c_bat,
+               "ambusher": lambda f: c_dwarf(f, "#3a3a3a", "#6a4a3a", "#c9a14a"),
+               "taskmaster": lambda f: c_dwarf(f, "#2a2a2a", "#4a4a58", "#d8603a"),
+               "lavaspawn": c_lavaspawn}
+
+
+def creatures():
+    o = ""
+    for i, name in enumerate(CREATURES):
+        if name in CREATURE_FN:
+            f = 0 if i == 0 or CREATURES[i - 1] != name else 1
+            svg = CREATURE_FN[name](f)
+        else:
+            svg = {"hammer": c_hammer, "candle": c_candle, "stars": c_stars, "swirl": c_swirl}[name]()
+        o += '<g transform="translate(%d %d)">%s</g>' % ((i % 8) * 64, (i // 8) * 64, svg)
     return o
 
 
@@ -696,9 +996,11 @@ def surface():
 
 # ---------------------------------------------------------------- output
 GROUPS = [
-    (512, 512, {"tiles_1": lambda: tiles(1), "tiles_2": lambda: tiles(2), "tiles_3": lambda: tiles(3), "tiles_4": lambda: tiles(4)}),
+    (512, 512, {"tiles_1": lambda: tiles(1), "tiles_2": lambda: tiles(2), "tiles_3": lambda: tiles(3), "tiles_4": lambda: tiles(4),
+                "tiles_5": lambda: tiles(5), "tiles_6": lambda: tiles(6)}),
     (256, 256, {"wall_1": lambda: wall(1), "wall_2": lambda: wall(2), "wall_3": lambda: wall(3), "wall_4": lambda: wall(4),
-                "props": props}),
+                "wall_5": lambda: wall(5), "wall_6": lambda: wall(6), "props": props}),
+    (512, 128, {"liquid": liquid, "creatures": creatures}),
     (256, 64, {"cracks": cracks, "hud": hud}),
     (256, 256, {"cat_helm": helmet}),
     (64, 64, {"pick_handle": pick_handle, "pick_head": pick_head}),
@@ -713,10 +1015,14 @@ STORE = {"cat_helm": (128, 128)}
 
 def main():
     work = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
+    only = set(sys.argv[2:])   # optional: just these names
     out = os.path.join(os.path.dirname(HERE), "Art", "deepdelve")
     os.makedirs(out, exist_ok=True)
     n = 0
     for gi, (w, h, items) in enumerate(GROUPS):
+        if only:
+            items = {k: f for k, f in items.items() if k in only}
+            if not items: continue
         d = os.path.join(work, "g%d" % gi)
         shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
         for name, fn in items.items():

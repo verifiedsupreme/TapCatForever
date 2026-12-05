@@ -53,6 +53,11 @@ PRELUDE = r'''
   local function has(list, kind)
     for _, e in ipairs(list) do if e.kind == kind then return e end end
   end
+  -- (M3) these rules are checked without creatures: a kobold stealing from a test pouch would only get
+  -- in the way. test_deepdelve_hazards.py checks the creatures.
+  table.insert(DD.INIT_HOOKS, function(d)
+    if not CREATURES then d.SpawnMob = function() end; d.MobsTick = function() end end
+  end)
 '''
 
 
@@ -86,11 +91,12 @@ def _generation(seed, load_addon):
     ck(DD.BIOMES[i].top == bd[1] and DD.BIOMES[i].bottom == bd[2], "biome " .. i .. " data rows")
   end
   -- inside a band (away from the 3-row blend) the rock is that biome's own
-  for bi = 1, 4 do
+  for bi = 1, 6 do
     local bio = DD.BIOMES[bi]
     local own = {}
     for _, e in ipairs(bio.rock) do own[B[e[1]]] = true end
     own[B[bio.floor]] = true
+    for _, h in ipairs(bio.hazards or {}) do own[B[h[1]]] = true end
     for r = bio.top + 2, bio.bottom - 2 do
       if r > 0 then
         for col = 1, 15 do
@@ -108,7 +114,7 @@ def _generation(seed, load_addon):
   local count = {}
   for s = 1, 50 do
     local d = DD.NewDive(base * 7 + s, {})
-    for r = 0, 144 do
+    for r = 0, 244 do
       local bi = DD.BiomeIndex(r)
       for col = 1, 15 do
         local id = d:Cell(r, col)
@@ -119,7 +125,7 @@ def _generation(seed, load_addon):
       end
     end
   end
-  for bi = 1, 4 do
+  for bi = 1, 6 do
     local bio = DD.BIOMES[bi]
     local cells = (bio.bottom - bio.top + 1) * 15 * 50
     for _, o in ipairs(bio.ores) do
@@ -152,6 +158,8 @@ def _generation(seed, load_addon):
     local fallAt = w.lo.fallAt
     local falls, hurt = 0, w.Hurt
     w.Hurt = function(s, why) if why == "fall" then falls = falls + 1 end return hurt(s, why) end
+    -- (M3) the mine's own structure is checked here: pockets let out nothing (test_deepdelve_hazards.py)
+    w.Spill = function() end
     steps(w, 40)
     local targets = {}
     for i, bi in pairs(w.carts) do targets[#targets + 1] = { r = math.floor(i / 16), c = i % 16, what = "station " .. bi } end
@@ -241,8 +249,8 @@ def _generation(seed, load_addon):
     end
     for col = 0, 15 do ck(BLOCKS[d:Cell(0, col)].kind ~= "ore", "no ore on the grass line") end
   end
-  -- the deeper bands exist with their rock until their milestones
-  ck(a:Cell(170, 6) == 0 or BLOCKS[a:Cell(170, 6)].key == "slate", "Uldaman rock")
+  -- the deeper bands exist with their rock until their milestone (M7)
+  ck(a:Cell(270, 6) == 0 or BLOCKS[a:Cell(270, 6)].key == "blackrock", "Blackrock Depths rock")
   -- a Mining cat's richer seams (oreMult) give more ore from the same seed
   local function ores(d) local n = 0 for r = 12, 94 do for col = 1, 15 do if BLOCKS[d:Cell(r, col)].kind == "ore" then n = n + 1 end end end return n end
   ck(ores(DD.NewDive(base, { oreMult = 1.15 })) > ores(DD.NewDive(base, {})), "ore density multiplier")

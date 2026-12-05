@@ -3,9 +3,9 @@
 --
 -- The world is 16 columns wide (column 0 is the lift shaft) and 405 rows deep. One row is one
 -- yard. Row 0 is the Elwynn grass line; Ragnaros's chamber fills rows 395 to 404.
--- M1 fills the upper mines (biomes 1 to 4) with ore and gems. The deeper bands exist with their
--- rock, lift stops and cart stations so the world is whole; their ores, gems, creatures and
--- hazards come with later milestones.
+-- M1 filled the upper mines (biomes 1 to 4) with ore and gems; M3 added hazards, creatures, Uldaman
+-- and the Cauldron. The deeper bands exist with their rock, lift stops and cart stations so the
+-- world is whole; their ores, gems, creatures and hazards come with M7.
 local ADDON, TCF = ...
 
 local DD = TCF.DD or {}
@@ -46,6 +46,27 @@ DD.N = {
   RATE_SECS = 90,         -- only dives this long set the best rate
   LIFT_BASE = 250, LIFT_GROWTH = 5,
   CART_STEP = 600,
+  -- hazards (M3, design 2.4 and 2.5)
+  CREAK = 0.9,            -- a loose block creaks this long after it loses support, then falls
+  CHAIN = 0.2,            -- a loose block on top of a falling one follows it after this long
+  ROCK_FALL = 0.125,      -- seconds a row for a falling block (8 rows/s)
+  WATER_STEP = 0.2, WATER_LIFE = 8, WATER_SLOW = 1.5, WATER_N = { 8, 20 },
+  LAVA_STEP = 0.35, LAVA_COOL = 20, LAVA_N = { 6, 14 },
+  GAS_STEP = 0.5, GAS_LIFE = 12, GAS_N = { 3, 6 }, FUSE = 2.0, BLAST = 2,
+  LIQ_MAX = 160,          -- liquid and gas cells a dive holds at most
+  SIM_ROWS = 24,          -- liquids, gas and creatures move only this close to the cat
+  HEAT = 25,              -- seconds outside cool cells in the Magma Halls and the Molten Core for a paw
+  WARD_LAVA = 0.15, WARD_MAX = 0.75,
+  -- creatures (design 2.6)
+  AI = 0.1,               -- the creatures' 10 Hz step
+  ARRIVE = 20,            -- at most one new arrival this often
+  ARRIVE_CHANCE = 0.6,
+  MOB_MAX = 6, MOB_MAX_MC = 8,
+  BONK_RANGE = 2,         -- a creature within this many cells can be bonked
+  BRAWL = 1.5,            -- Brawler's Paws: damage 1.5 ^ level
+  CANDLE = 8,             -- a Kobold Candle's seconds of oil
+  HAMMER_SPEED = 6,       -- cells a second
+  FLEE = 3,
 }
 
 ---------------------------------------------------------------- blocks
@@ -81,6 +102,30 @@ block({ key = "corerock",  name = "Core rock",        kind = "rock", H = 165, ti
 block({ key = "sulfuron",  name = "Sulfuron bedrock", kind = "rock", H = 300, tint = { 0.85, 0.5, 0.12 }, sealed = true,
         hint = "Only the Sulfuron Harvest's shards break it." })
 block({ key = "bedrock",   name = "Bedrock",          kind = "bedrock", H = math.huge, tint = { 0.2, 0.2, 0.22 } })
+
+-- hazard blocks (M3): each deeper rock comes cracked (loose: it falls when the cell under it opens),
+-- dripping (a water pocket), with firedamp (a gas pocket) and as a hot crust (a lava pocket). They keep
+-- their rock's hardness and tint; tell: what the status strip says about them in the light.
+DD.HAZARD_ROCKS = {
+  { "stone", "stone" }, { "granite", "granite" }, { "slate", "slate" }, { "basalt", "basalt" },
+  { "blackrock", "blackrock" }, { "magma", "magma crust" }, { "corerock", "core rock" },
+}
+DD.HAZARD_KINDS = {
+  { pre = "loose", name = "Cracked %s", loose = true },
+  { pre = "water", name = "Dripping %s", hazard = "water",
+    tell = "Water drips from it. Breaking it floods the tunnel for a few seconds" },
+  { pre = "gas", name = "Firedamp %s", hazard = "gas",
+    tell = "Green firedamp seeps out. Your candle sets the gas off 2 seconds after your cat walks into it" },
+  { pre = "hot", name = "Hot %s", hazard = "lava",
+    tell = "It glows orange. Lava waits behind the crust" },
+}
+for _, hr in ipairs(DD.HAZARD_ROCKS) do
+  local rock = DD.BLOCKS[DD.B[hr[1]]]
+  for _, hk in ipairs(DD.HAZARD_KINDS) do
+    block({ key = hk.pre .. "_" .. hr[1], name = string.format(hk.name, hr[2]), kind = "rock", H = rock.H, tint = rock.tint,
+            base = hr[1], loose = hk.loose, hazard = hk.hazard, tell = hk.tell })
+  end
+end
 
 -- ores (design table 3.2). secs: seconds of the cat's income in Trade Gold at banking (M4).
 DD.ORES = {}
@@ -147,6 +192,7 @@ DD.BIOMES = {
   { key = "topsoil", name = "Elwynn Topsoil", place = "Fargodeep Mine, Elwynn Forest", top = 0, bottom = 11, v = 2,
     rock = { { "dirt", 60 }, { "clay", 22 }, { "gravel", 10 }, { "roots", 8 } }, floor = "clay",
     ores = { { "o_copper", 0.06 } }, gems = { { "g_malachite", 1 } }, gemRate = 0.004, pockets = { 0, 1 },
+    mobs = { { "kobold", 1 } }, mobChunk = 0.25,
     rescue = "The kobolds of Fargodeep",
     lore = "Grass, worms and roots above the old Fargodeep Mine. The kobolds dig here too.",
     color = { 0.42, 0.68, 0.26 } },
@@ -154,34 +200,47 @@ DD.BIOMES = {
     rock = { { "sandstone", 84 }, { "clay", 9 }, { "gravel", 7 } }, floor = "sandstone",
     ores = { { "o_copper", 0.10 }, { "o_tin", 0.01 } }, gems = { { "g_malachite", 3 }, { "g_tigerseye", 2 } }, gemRate = 0.006,
     pockets = { 1, 2 },
+    mobs = { { "kobold", 1 } }, mobChunk = 0.45,
     rescue = "The kobolds of Fargodeep",
     lore = "Candlelit copper seams where the kobolds of Elwynn shout about their candles.",
     color = { 0.85, 0.66, 0.36 } },
   { key = "deadmines", name = "The Flooded Deadmines", place = "Moonbrook, Westfall", top = 50, bottom = 94, v = 5,
-    rock = { { "stone", 100 } }, floor = "stone",
+    rock = { { "stone", 94 }, { "loose_stone", 6 } }, floor = "stone",
     ores = { { "o_tin", 0.09 }, { "o_silver", 0.02 }, { "o_copper", 0.02 } },
     gems = { { "g_shadowgem", 3 }, { "g_mossagate", 2 }, { "g_moonstone", 1 } }, gemRate = 0.006, pockets = { 1, 2 },
+    hazards = { { "water_stone", 0.006 } },
+    mobs = { { "kobold", 2 }, { "bat", 1 } }, mobChunk = 0.45,
     rescue = "The kobolds of Fargodeep",
     lore = "The Defias Brotherhood's old tunnels under Moonbrook, half full of sea water and ship timbers.",
     color = { 0.52, 0.56, 0.62 } },
   { key = "silverstream", name = "Silver Stream Mine", place = "Loch Modan", top = 95, bottom = 144, v = 12,
-    rock = { { "granite", 100 } }, floor = "granite",
+    rock = { { "granite", 95 }, { "loose_granite", 5 } }, floor = "granite",
     ores = { { "o_iron", 0.09 }, { "o_gold", 0.02 }, { "o_tin", 0.01 } },
     gems = { { "g_jade", 2 }, { "g_citrine", 1 }, { "g_moonstone", 2 } }, gemRate = 0.006, pockets = { 1, 2 },
+    hazards = { { "gas_granite", 0.005 }, { "water_granite", 0.004 } },
+    mobs = { { "geomancer", 2 }, { "bat", 1 } }, mobChunk = 0.45,
     rescue = "The kobolds of Fargodeep",
     lore = "The dwarves of Thelsamar lost this mine to the Tunnel Rats. The iron is still here.",
     color = { 0.45, 0.55, 0.68 } },
-  -- below: rock and structure only until their milestones fill them
   { key = "uldaman", name = "Uldaman Excavation", place = "the Badlands", top = 145, bottom = 194, v = 28,
-    rock = { { "slate", 100 } }, floor = "slate", ores = {}, gems = {}, gemRate = 0, pockets = { 1, 2 },
+    rock = { { "slate", 85 }, { "loose_slate", 15 } }, floor = "slate",
+    ores = { { "o_mithril", 0.08 }, { "o_truesilver", 0.015 }, { "o_gold", 0.01 } },
+    gems = { { "g_aquamarine", 3 }, { "g_citrine", 2 } }, gemRate = 0.006, pockets = { 1, 2 },
+    hazards = { { "gas_slate", 0.004 }, { "water_slate", 0.003 } },
+    mobs = { { "ambusher", 2 }, { "bat", 2 } }, mobChunk = 0.5,
     rescue = "The Thorium Brotherhood",
     lore = "Titan halls under the Badlands, dug open by the Explorers' League and the Shadowforge dwarves.",
     color = { 0.66, 0.36, 0.26 } },
   { key = "cauldron", name = "The Cauldron", place = "Searing Gorge", top = 195, bottom = 244, v = 65,
-    rock = { { "basalt", 100 } }, floor = "basalt", ores = {}, gems = {}, gemRate = 0, pockets = { 1, 2 },
+    rock = { { "basalt", 94 }, { "loose_basalt", 6 } }, floor = "basalt",
+    ores = { { "o_thorium", 0.08 }, { "o_truesilver", 0.01 }, { "o_arcane", 0.003 } },
+    gems = { { "g_opal", 3 }, { "g_emerald", 2 }, { "g_sapphire", 2 }, { "g_diamond", 1 } }, gemRate = 0.006, pockets = { 1, 2 },
+    hazards = { { "gas_basalt", 0.005 }, { "hot_basalt", 0.0025 } },
+    mobs = { { "taskmaster", 2 }, { "bat", 1 } }, mobChunk = 0.5, lavaMob = "lavaspawn",
     rescue = "The Thorium Brotherhood",
     lore = "Slag, soot and Dark Iron slave pits around the great pit of Searing Gorge.",
     color = { 0.3, 0.26, 0.24 } },
+  -- below: rock and structure only until their milestone (M7) fills them
   { key = "brd", name = "Blackrock Depths", place = "Shadowforge City", top = 245, bottom = 299, v = 150,
     rock = { { "blackrock", 100 } }, floor = "blackrock", ores = {}, gems = {}, gemRate = 0, pockets = { 1, 2 },
     rescue = "The Thorium Brotherhood",
@@ -216,6 +275,43 @@ function DD.BiomeIndex(r)
   return DD.BIOME_AT[r] or 1
 end
 function DD.BiomeAt(r) return DD.BIOMES[DD.BiomeIndex(r)] end
+
+---------------------------------------------------------------- creatures (design 2.6, M3)
+-- kind: walker (walks floors, turns at walls), caster (stands, casts), flyer (flies through open
+-- cells), thrower (patrols a ledge, throws hammers along its row), chaser (crawls after the cat).
+-- hits: bonks to knock it out at Brawler's Paws 0. step: seconds a cell. glim: Glimmer it drops
+-- (part of the pouch's Glimmer, so a knockout halves it). candle: the chance of a Kobold Candle
+-- (+8 s of oil). ore: { block key, count, chance } dropped on the floor. names: by biome.
+-- frame: its first cell in creatures.tga (two frames side by side).
+DD.MOBS = {
+  kobold = { key = "kobold", kind = "walker", hits = 2, step = 0.45, glim = 2, candle = 0.5, steal = true,
+    name = "Kobold Tunneler", names = { [1] = "Kobold Vermin" }, frame = 0,
+    shout = "You no take candle.",
+    tip = "It steals the top ore from your pouch and runs. Bonk it to get the ore back." },
+  geomancer = { key = "geomancer", kind = "caster", hits = 3, glim = 6, candle = 1, ore = { "o_iron", 3, 0.1 },
+    name = "Tunnel Rat Geomancer", frame = 2, every = 6, glow = 1, range = 6,
+    tip = "Every few seconds it glows, then turns an open cell next to your cat into loose gravel." },
+  bat = { key = "bat", kind = "flyer", hits = 1, step = 0.3, glim = 1, bite = true, fly = true,
+    name = "Cave Bat", names = { [5] = "Vampire Bat", [6] = "Vampire Bat" }, frame = 4, chase = 4,
+    tip = "Bats are drawn to your light and bite for a paw. One bonk shoos it away." },
+  ambusher = { key = "ambusher", kind = "thrower", hits = 4, step = 0.6, glim = 15, ore = { "o_thorium", 2, 1 },
+    name = "Shadowforge Ambusher", frame = 6, windup = 0.8, range = 5, cool = 2.5,
+    tip = "It patrols a ledge. When your cat is in its row it raises its hammer, then throws it." },
+  taskmaster = { key = "taskmaster", kind = "thrower", hits = 4, step = 0.6, glim = 15, ore = { "o_darkiron", 2, 1 },
+    name = "Dark Iron Taskmaster", frame = 8, windup = 0.8, range = 5, cool = 2.5,
+    tip = "It patrols a ledge. When your cat is in its row it raises its hammer, then throws it." },
+  lavaspawn = { key = "lavaspawn", kind = "chaser", hits = 6, step = 0.5, glim = 30, fire = true, knock = true,
+    name = "Lava Spawn", frame = 10, fizzle = 15,
+    tip = "It climbs out of lava and chases your cat. It can't cross water and fizzles 15 seconds after leaving the lava." },
+}
+-- creatures.tga: 8 x 2 cells of 64 px (each creature two frames, then the hammer, the candle, the
+-- knockout stars and the Geomancer's spell swirl)
+DD.MOB_ART = { hammer = 12, candle = 13, stars = 14, swirl = 15 }
+function DD.MobName(key, biome)
+  local m = DD.MOBS[key]
+  if not m then return "" end
+  return (m.names and m.names[biome]) or m.name
+end
 
 ---------------------------------------------------------------- upgrades (design 5.2)
 -- cost of the next level = base x growth ^ L, two significant figures. gate: the biome this run's

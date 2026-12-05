@@ -40,6 +40,8 @@ function DD.Swing(pawsLevel) return max(N.SWING_MIN, N.SWING * N.SWING_DECAY ^ (
 function DD.Power(pickLevel, bonus) return N.PICK_BASE ^ (pickLevel or 0) * (bonus or 1) end
 
 ---------------------------------------------------------------- the mine
+DD.GEN_HOOKS = DD.GEN_HOOKS or {}     -- fn(dive, chunk, firstRow, lastRow) after a chunk is made
+DD.INIT_HOOKS = DD.INIT_HOOKS or {}   -- fn(dive) when a dive is made, before its first chunk
 local function weighted(rng, list)
   local total = 0
   for _, e in ipairs(list) do total = total + e[2] end
@@ -190,6 +192,9 @@ local function genChunk(d, k)
       if f then cell[idx(rr, c)] = f end
     end
   end
+  -- (DeepdelveHazards.lua, DeepdelveCreatures.lua) hazard pockets, settled loose rock, creatures.
+  -- Each uses its own generator, so the rock and ore above stay the same.
+  for _, fn in ipairs(DD.GEN_HOOKS) do fn(d, k, r0, r1) end
 end
 DD.GenChunk = genChunk
 
@@ -221,6 +226,8 @@ function DD.FillLoadout(lo)
     runRec = max(0, floor(num(lo.runRec, 0))),
     start = floor(num(lo.start, 1)),
     oreMult = max(0, num(lo.oreMult, 1)),
+    brawl = max(0.1, num(lo.brawl, 1)),          -- creature damage a bonk (Brawler's Paws)
+    ward = max(0, floor(num(lo.ward, 0))),       -- Fire Ward Charm level
   }
 end
 
@@ -232,7 +239,9 @@ function DD.NewDive(seed, lo)
     pouch = {}, sent = {}, box = { glim = 0, gems = {}, events = 0 }, drops = 0, blocks = 0, swings = 0,
     oil = lo.oil, oilMax = lo.oil, paws = lo.paws, pawsMax = lo.paws, ladders = lo.ladders, trips = lo.cart,
     t = 0, invuln = 0, falling = 0, holding = false, paused = false, done = false,
+    kobolds = 0, wver = 0,
   }, Dive)
+  for _, fn in ipairs(DD.INIT_HOOKS) do fn(d) end
   planFixed(d)
   local s = lo.start
   if s >= DD.LIFT_FIRST and s <= DD.LIFT_LAST then
@@ -296,7 +305,12 @@ function Dive:HitsLeft(r, c)
   if id == AIR then return 0 end
   return self:HitsFor(id) - (self.hp[idx(r, c)] or 0)
 end
-function Dive:Swing() return self.lo.swing end
+-- a swing takes 1.5 x longer while the cat stands in water
+function Dive:Swing()
+  local liq = self.liq and self.liq[idx(self.cat.r, self.cat.c)]
+  if liq and liq.k == "water" then return self.lo.swing * N.WATER_SLOW end
+  return self.lo.swing
+end
 function Dive:Biome() return DD.BiomeIndex(self.cat.r) end
 
 ---------------------------------------------------------------- light
@@ -334,6 +348,11 @@ function Dive:Describe(r, c)
   if light == "dark" then return "Darkness" end
   local id = self:Cell(r, c)
   local i = idx(r, c)
+  -- creatures, falling rock, water, lava and gas (DeepdelveHazards.lua, DeepdelveCreatures.lua)
+  if self.DescribeWorld then
+    local line = self:DescribeWorld(r, c, id, light)
+    if line then return line end
+  end
   if id == AIR then
     if self.carts[i] then
       if (self.lo.cart or 0) <= 0 then return "Mine cart. Buy the Mine Cart upgrade to send ore up from here." end
@@ -349,16 +368,17 @@ function Dive:Describe(r, c)
   local def = BLOCKS[id]
   if def.kind == "bedrock" then return "Bedrock. Nothing breaks it." end
   if def.sealed then return def.name .. ". " .. (def.hint or "It can't be dug.") end
-  if light ~= "lit" and (def.kind == "ore" or def.kind == "gem") then
+  if light ~= "lit" and (def.kind == "ore" or def.kind == "gem" or def.hazard or (def.loose and def.base)) then
     -- out of the light only the rock shows, not what is in it
-    local rock = BLOCKS[B[DD.BiomeAt(r).rock[1][1]]]
+    local rock = BLOCKS[B[def.base or DD.BiomeAt(r).rock[1][1]]]
     return rock.name
   end
   if light ~= "lit" then return def.name end
   local left = self:HitsLeft(r, c)
   local line = string.format("%s: %d %s", def.name, left, left == 1 and "hit" or "hits")
   if def.glim then line = line .. string.format(", %d Glimmer", def.glim) end
-  if def.loose then line = line .. ". Loose, it may fall." end
+  if def.loose then line = line .. ". Loose, it falls when the cell under it opens." end
+  if def.tell then line = line .. ". " .. def.tell .. "." end
   if def.worm then line = line .. ". Something wriggles in it." end
   return line
 end
@@ -413,7 +433,7 @@ end
 
 -- (test boosts) puts the cat in a cell at once
 function Dive:Teleport(r, c)
-  self.act, self.dig, self.path, self.goal, self.queued = nil, nil, nil, nil, nil
+  self.act, self.dig, self.path, self.goal, self.queued, self.bonk = nil, nil, nil, nil, nil, nil
   self.falling = 0
   self:Cell(r, c)
   self:Enter(r, c)
@@ -433,9 +453,11 @@ function Dive:FindPath(goal)
   local prev, via = { [start] = -1 }, {}
   local queue, head = { start }, 1
   local found
+  local liq = self.liq
   local function add(r, c, step)
     local i = idx(r, c)
     if prev[i] ~= nil or r < lo or r > hi then return false end
+    if liq and liq[i] and liq[i].k == "lava" then return false end
     prev[i] = step.from
     via[i] = step
     queue[#queue + 1] = i
@@ -552,7 +574,10 @@ function Dive:Break(r, c, id)
   self.cell[idx(r, c)] = AIR
   self.hp[idx(r, c)] = nil
   self.blocks = self.blocks + 1
+  self.wver = self.wver + 1
   self:Emit("break", { r = r, c = c, block = id })
+  -- a loose block above loses its footing; a pocket lets out its water, gas or lava
+  if self.Opened then self:Opened(r, c, id) end
   if def.kind == "ore" then
     self:AddOre(id, r, c)
   elseif def.kind == "gem" then
@@ -652,6 +677,12 @@ function Dive:Click(c, r, held, queued)
   if self.act then self.queued = { c = c, r = r }; return true end
   self.queued = nil
   self.holdDir, self.holdStep = nil, nil
+  -- a creature within 2 cells: a bonk (DeepdelveCreatures.lua)
+  if self.ClickMob then
+    local ok = self:ClickMob(r, c)
+    if ok ~= nil then return ok end
+  end
+  self.bonk = nil
   local cat = self.cat
   local i = idx(r, c)
   local dr, dc = r - cat.r, c - cat.c
@@ -806,6 +837,17 @@ function Dive:Run(dt)
         dg.t = dg.t + left
         left = 0
       end
+    elseif self.bonk then
+      local bk = self.bonk
+      local need = self:Swing() - bk.t
+      if left + 1e-9 >= need then
+        left = left - max(0, need)
+        bk.t = 0
+        self:BonkHit()
+      else
+        bk.t = bk.t + left
+        left = 0
+      end
     elseif not self:Next() then
       break
     end
@@ -837,6 +879,8 @@ function Dive:Step(dt)
   end
   if self.oil < N.LOW_OIL and before >= N.LOW_OIL then self:Emit("lowOil", {}) end
   self:Run(dt)
+  -- cave-ins, water, lava, gas and creatures (DeepdelveHazards.lua, DeepdelveCreatures.lua)
+  if self.World and not self.done then self:World(dt) end
   return not self.done
 end
 
@@ -868,7 +912,7 @@ function Dive:Finish(kind)
   if self.done then return end
   self.done, self.ending = true, kind
   self.holding = false
-  self.dig, self.act, self.path, self.goal, self.queued = nil, nil, nil, nil, nil
+  self.dig, self.act, self.path, self.goal, self.queued, self.bonk = nil, nil, nil, nil, nil, nil
   local res = self:Result()
   self.result = res
   self:Emit("end", { result = res })
@@ -927,6 +971,7 @@ function Dive:Result()
     pouchPart = pouchPart, safePart = safePart, record = record, events = events, mult = mult, glim = glim,
     ore = ore, oreBlocks = n, gems = gems, blocks = self.blocks, runSecs = self.t,
     haulBase = haulBase, rate = rate, newRecord = self.deep > lo.rec, seed = self.seed,
+    kobolds = self.kobolds or 0,
   }
 end
 
@@ -1133,6 +1178,8 @@ function TCF:DeepdelveLoadout(start, kit)
     fallAt = N.FALL_HURT + ((up.fur >= 2) and N.SOFT_PAWS or 0),
     rope = type(kit) == "table" and kit.rope and true or false,
     ninth = (perks.ninth or 0) >= 1,
+    brawl = N.BRAWL ^ up.brawl,
+    ward = up.ward,
     mult = N.LUCK ^ up.luck * (1 + N.STONE * st.strata.stones),
     rec = st.rec, runRec = st.runRec,
     start = start or 1,
@@ -1173,6 +1220,7 @@ function TCF:DeepdelveBank(res, class)
     s.blocks = s.blocks + max(0, num(res.blocks, 0))
     s.ore = s.ore + max(0, num(res.oreBlocks, 0))
     s.secs = s.secs + max(0, num(res.runSecs, 0))
+    s.kobolds = s.kobolds + max(0, floor(num(res.kobolds, 0)))
     if res.ko then s.ko = s.ko + 1 end
     if num(res.runSecs, 0) >= N.RATE_SECS and num(res.rate, 0) > 0 then
       self:PGRecordRun("dd", res.rate, res.runSecs)

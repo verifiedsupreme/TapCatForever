@@ -29,7 +29,7 @@ import os, re, struct, sys, importlib.util
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
-UI_FILES = ("UI_Deepdelve.lua", "UI_DeepdelvePanel.lua", "UI_DeepdelveHub.lua")
+UI_FILES = ("UI_Deepdelve.lua", "UI_DeepdelvePanel.lua", "UI_DeepdelveHub.lua", "UI_DeepdelveWorld.lua")
 
 
 def check(seed, load_addon):
