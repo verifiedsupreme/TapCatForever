@@ -74,10 +74,10 @@ function TCF:HallLegacyCost(key)
   if key == "swift" and rank >= TCF.HALL_SWIFT_MAX then return nil end
   return TCF.HallLegacyCostAt(rank)
 end
--- Legacy perks open once every Renown shop perk is at its top rank
+-- Legacy perks open once every Renown shop perk is at its top rank (a mini-game's side perk doesn't count)
 function TCF:HallLegacyOpen()
   for _, p in ipairs(TCF.RENOWN_PERKS or {}) do
-    if self:RenownPerk(p.key) < #p.costs then return false end
+    if not p.side and self:RenownPerk(p.key) < #p.costs then return false end
   end
   return true
 end

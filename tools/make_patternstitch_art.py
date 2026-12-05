@@ -60,10 +60,11 @@ def table():
     for y in (460, 467, 474):
         o += L("M 446 %d L 478 %d" % (y, y), "#a83048", 1.6, .7)
     o += L("M 478 470 Q 500 474 494 500", "#d6506a", 3)
-    # scissors at the top right
-    o += E(430, 74, 11, 8, "none", 5, 1, -20) + E(452, 88, 11, 8, "none", 5, 1, -20)
-    o += P("M 438 80 L 486 66 L 488 70 L 444 86 Z", SILVER, 3) + P("M 444 84 L 490 78 L 490 82 L 446 90 Z", SILVER2, 3)
-    o += E(430, 74, 11, 8, "none", 3, 1, -20).replace(INK, "#c0392b") + E(452, 88, 11, 8, "none", 3, 1, -20).replace(INK, "#c0392b")
+    # scissors at the bottom, between the chalk and the spool
+    sc = E(340, 486, 11, 8, "none", 5, 1, -10) + E(340, 486, 11, 8, "none", 3, 1, -10).replace(INK, "#c0392b")
+    sc += E(352, 500, 11, 8, "none", 5, 1, 10) + E(352, 500, 11, 8, "none", 3, 1, 10).replace(INK, "#c0392b")
+    sc += P("M 348 488 L 410 476 L 412 480 L 352 494 Z", SILVER, 3) + P("M 356 496 L 414 486 L 414 490 L 358 500 Z", SILVER2, 3)
+    o += sc
     # a tomato pincushion at the top left
     o += C(44, 80, 20, "#e0464e", 4) + P("M 32 64 Q 44 54 56 64 Q 48 60 44 66 Q 40 60 32 64 Z", "#4fa04a", 3)
     for x, y, c in ((38, 70, "#ffe14d"), (52, 76, "#4db8ff"), (44, 90, "#ffffff")):

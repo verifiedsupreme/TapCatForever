@@ -2047,6 +2047,8 @@ TCF.UI.Builders.professions = function(page, win)
   TCF.ShowProfessionGuide = function(_, prof) showGuide(prof or win.profSel or TCF:MainProf()) end
   -- (1.7.17) the Tycoon's Monument button and panel (UI_Monument.lua; no new locals here)
   if TCF.UI.MonumentHeader then TCF.UI.MonumentHeader(page, win, bagBtn) end
+  -- (1.8.0) the mini-games' header buttons (UI_ProfGames.lua; no new locals here)
+  if TCF.UI.PG and TCF.UI.PG.HeaderButtons then TCF.UI.PG.HeaderButtons(page, win, page.monumentBtn or bagBtn) end
 
   local shownKey
   refresh = function()
@@ -2084,6 +2086,7 @@ TCF.UI.Builders.professions = function(page, win)
     renownText:SetText(string.format("%s: Renown %s (+%s%%)", className(), TCF.BigInt(s.renown), TCF.BigInt(s.renown * 2)))
     buyMode:SetText(s.buy == "max" and "Buy Max" or ("Buy x" .. s.buy))
     if page.monumentRefresh then page.monumentRefresh() end
+    if page.headerRefresh then page.headerRefresh() end
     vis(buyMode, fam and view == "main" and unlocked)
     vbtns[1]:SetText(fam and fam.spotsTitle or MAIN[prof][3])
     vbtns[3]:SetText(fam and fam.craftName or "Crafting")

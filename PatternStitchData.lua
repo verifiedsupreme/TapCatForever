@@ -412,6 +412,35 @@ function PS.Geometry(key, mirror)
         if placed then geo.pins[#geo.pins + 1] = placed end
       end
     end
+    -- a smooth line has few sharp bends: the rest go beside it, spread along its length
+    local tries = 0
+    while #geo.pins < want and tries < 24 do
+      tries = tries + 1
+      local h = TCF.PG and TCF.PG.Hash and TCF.PG.Hash(key, "pin", tries) or (tries * 7919)
+      local s = geo.len * (0.1 + 0.8 * ((tries * 0.618 + (h % 100) / 1000) % 1))
+      local i = indexAt(ps, s)
+      local j = min(#px, i + 2)
+      local i0 = max(1, i - 2)
+      local tx, ty = px[j] - px[i0], py[j] - py[i0]
+      local tl = sqrt(tx * tx + ty * ty)
+      local ok = tl > 1e-6 and s > 30 * scale and s < geo.len - 20 * scale
+      for _, q in ipairs(geo.pins) do if abs(q.s - s) < 70 * scale then ok = false end end
+      if ok then
+        local nx, ny = -ty / tl, tx / tl
+        local side = (h % 2 == 0) and 1 or -1
+        local placed
+        for _, sd in ipairs({ side, -side }) do
+          local d = (tier.green + 9) * scale
+          while not placed and d <= 40 * scale do
+            local x, y = px[i] + nx * d * sd, py[i] + ny * d * sd
+            if x > 8 and y > 8 and x < PS.CW - 8 and y < PS.CH - 8 and minDistTo(geo, x, y) >= clear then placed = { x = x, y = y, s = s } end
+            d = d + 2 * scale
+          end
+          if placed then break end
+        end
+        if placed then geo.pins[#geo.pins + 1] = placed end
+      end
+    end
   end
   GEO[ck] = geo
   return geo

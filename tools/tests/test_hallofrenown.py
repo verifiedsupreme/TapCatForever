@@ -37,7 +37,7 @@ def check(seed, load_addon):
       ck(not ok and why and why:find("top rank", 1, true), "Legacy perks closed at first: " .. tostring(why))
       ck(d.rp == 100000, "nothing spent while closed")
       local shop = 0
-      for _, p in ipairs(T.RENOWN_PERKS) do d.perks[p.key] = #p.costs; for _, c in ipairs(p.costs) do shop = shop + c end end
+      for _, p in ipairs(T.RENOWN_PERKS) do if not p.side then d.perks[p.key] = #p.costs; for _, c in ipairs(p.costs) do shop = shop + c end end end
       ck(shop == 1850, "the Renown shop is 1,850 points in all: " .. shop)
       ck(T:HallLegacyOpen(), "open once the shop is full")
       -- costs: about 100 x 1.12^rank, rounded to 5

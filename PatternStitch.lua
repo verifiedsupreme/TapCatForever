@@ -119,7 +119,7 @@ PS.THIMBLE_KEEPS = {
   { n = 25,  text = "Your first 10 Apprentice Kittens are kept. Title: the Needleworker." },
   { n = 50,  text = "Bolt Rack and Night Lamp levels are kept, the Silver Thimble look, and a rare find is sure after 10 rolls instead of 12." },
   { n = 100, text = "Your first 10 Sharper Needle levels are kept and the Workroom is open from the start (Tailoring 150 still needed). Title: the Couturier." },
-  { n = 250, text = "Title: Royal Tailor, and Bobbin, a companion kitten." },
+  { n = 250, text = "Title: Royal Tailor, and Bobbin, a white companion cat." },
 }
 
 -- the Workroom wall: small goals that only hang a decoration
@@ -277,6 +277,57 @@ PS.KittenRate = kittenRate
 local MILESTONES = {}
 PS.MILESTONES = MILESTONES
 
+-- test tools (TestTools.lua; the kit registers them, with its own ps_charges, ps_daily and ps_cart)
+local function addStitches(st, n) st.stitches, st.season, st.life = st.stitches + n, st.season + n, st.life + n end
+PS.BOOSTS = {
+  { key = "ps_stitches", label = "+ Stitches (20 reference rounds, at least 100,000)", all = true, fn = function(self)
+      if not self:PSOpen() then return false end
+      addStitches(self:PSState(), max(1e5, 20 * self:PGRef(KEY)))
+    end },
+  { key = "ps_tier", label = "Stitches for the next Workroom tier", all = true, fn = function(self)
+      if not self:PSOpen() then return false end
+      local st = self:PSState()
+      local nxt = PS.WORKROOM[PS.TierOf(self, st) + 1]
+      if not nxt then return false end
+      addStitches(st, max(0, nxt.season - st.season))
+      local t = PS.TierOf(self, st)
+      if t > st.tierBest then st.tierBest = t end
+      self:PGCheckMilestones(KEY)
+    end },
+  { key = "ps_gates", label = "Tailoring 300, Artisan and 500 Renown (every Workroom gate)", all = true, fn = function(self)
+      if not self:PSOpen() then return false end
+      local s = self:ProfState()
+      s.skill.tailoring = 300
+      if self.AddGuildRep and self:GuildRep("tailoring") < 7500 then self:AddGuildRep("tailoring", 7500 - self:GuildRep("tailoring")) end
+      s.renownEver = max(num(s.renownEver, 0), 500)
+    end },
+  { key = "ps_thimbles", label = "+25 Thimbles", all = true, fn = function(self)
+      if not self:PSOpen() then return false end
+      local st = self:PSState()
+      st.thimbles = st.thimbles + 25
+      st.life = max(st.life, PS.SEASON_DIV * st.thimbles ^ 2)
+      self:PGCheckMilestones(KEY)
+    end },
+  { key = "ps_stars", label = "Three stars on every pattern", all = true, fn = function(self)
+      if not self:PSOpen() then return false end
+      local st = self:PSState()
+      for _, p in ipairs(PS.PATTERNS) do st.stars[p.key] = 3; st.best[p.key] = max(st.best[p.key] or 0, 0.95) end
+      self:PGCheckMilestones(KEY)
+    end },
+  { key = "ps_spools", label = "Fill the spool box and the Finishing Seams", all = true, fn = function(self)
+      if not self:PSOpen() then return false end
+      local st = self:PSState()
+      st.spools, st.seams = self:PSSpoolCap(st), PS.SEAM_HOLD
+    end },
+  { key = "ps_mono", label = "A Monogram round ready", all = true, fn = function(self)
+      if not self:PSOpen() then return false end
+      local st = self:PSState(); st.mono = min(3, (st.mono or 0) + 1)
+    end },
+  { key = "ps_free", label = "Give back the free practice round", all = true, fn = function(self)
+      local st = self:PSState(); st.freeTry = nil
+    end },
+}
+
 PS.def = PG.Register({
   key = KEY, name = "Pattern Stitch", field = "ps", account = "ps",
   open = function(self) return self:PSOpen() end,
@@ -317,6 +368,7 @@ PS.def = PG.Register({
     apply = function(self, st, gain) PS.ApplySeasonClose(self, st, gain) end,
   },
   milestones = MILESTONES,
+  boosts = PS.BOOSTS,
   -- two cats of one class merged (an old save): the higher of everything, nothing summed, and the
   -- base cat keeps its own Stitches
   merge = function(a, b)
@@ -489,8 +541,10 @@ function TCF:PSBegin(round)
   if not round or round.begun then return round and round.fresh end
   round.begun = true
   PS.active = round
-  if round.free or round.mono or not self:PSOpen() then round.fresh = false; return false end
   local st = self:PSState()
+  -- a Monogram is used when its needle is picked up
+  if round.mono then st.mono = max(0, (st.mono or 0) - 1) end
+  if round.free or round.mono or not self:PSOpen() then round.fresh = false; return false end
   if st.saveFresh then round.fresh = false; return false end
   round.fresh = self:PGStartRound(KEY) and true or false
   return round.fresh
@@ -652,8 +706,9 @@ TCF.MASTERWORK_USED[#TCF.MASTERWORK_USED + 1] = function(self, r)
 end
 
 ---------------------------------------------------------------- the Nimble Needle (Renown shop)
+-- side = true: a mini-game perk, so the Hall of Renown's Legacy perks don't wait for it
 if TCF.RENOWN_PERKS and not TCF.RENOWN_PERK_BY_KEY.nimble then
-  local p = { key = "nimble", name = "Nimble Needle", icon = "INV_Weapon_ShortBlade_05", costs = { 150, 450, 1350 },
+  local p = { key = "nimble", name = "Nimble Needle", icon = "INV_Weapon_ShortBlade_05", costs = { 150, 450, 1350 }, side = true,
     text = "Pattern Stitch (Tailoring cats): +10% Stitches per rank. It only helps the mini-game." }
   TCF.RENOWN_PERKS[#TCF.RENOWN_PERKS + 1] = p
   TCF.RENOWN_PERK_BY_KEY.nimble = p
@@ -676,12 +731,12 @@ addItem({ id = "head_ps_cap", slot = "head", art = "ps_pincushion", name = "Roya
 TCF.ITEM_SOURCE_LINES = TCF.ITEM_SOURCE_LINES or {}
 TCF.ITEM_SOURCE_LINES.patternstitch = function(self, it) return { it.psHow or "Earned in Pattern Stitch (Tailoring)." } end
 
--- Bobbin: a companion kitten, earned at 250 Thimbles (a cat model in WoW: Forever's own data)
+-- Bobbin: a white companion cat (display 143523, the white druid cat), earned at 250 Thimbles (a cat model in WoW: Forever's own data)
 PS.BOBBIN = "bobbin"
 if TCF.COMPANIONS and TCF.COMPANION_BY_KEY and not TCF.COMPANION_BY_KEY.bobbin then
   local c = { key = "bobbin", name = "Bobbin", display = 143523, price = 0, rarity = 5, index = #TCF.COMPANIONS + 1,
-    desc = "A white kitten who chases loose thread around the Royal Workroom.",
-    earnText = "Earned at 250 Thimbles in Pattern Stitch (Tailoring).", earnInfo = "|cffffd100250 Thimbles|r", earnBtn = "Pattern Stitch" }
+    desc = "A white cat who chases loose thread around the Royal Workroom.",
+    earnText = "Earned at 250 Thimbles in Pattern Stitch (Tailoring).", earnInfo = "|cffffd100250 Thimbles|r", earnBtn = "Pattern Stitch", thimbles = 250 }
   TCF.COMPANIONS[#TCF.COMPANIONS + 1] = c
   TCF.COMPANION_BY_KEY[c.key] = c
 end
@@ -690,7 +745,7 @@ function PS.GiveBobbin(self)
   local s = self:CompanionState()
   if s.owned.bobbin then return false end
   s.owned.bobbin = time and time() or true
-  if self.Print then self:Print("New companion: |cffffd100Bobbin|r, a kitten from the Royal Workroom. Every one of your cats can choose it.", true) end
+  if self.Print then self:Print("New companion: |cffffd100Bobbin|r, a white cat from the Royal Workroom. Every one of your cats can choose it.", true) end
   if self.CompanionNotify then pcall(self.CompanionNotify, self) end
   return true
 end
@@ -715,5 +770,17 @@ if TCF.QUEST_TEMPLATES and TCF.QUEST_TEMPLATES.daily then
   for _, t in ipairs(TCF.QUEST_TEMPLATES.daily) do if t[3] == "seamsSewn" then have = true end end
   if not have then
     table.insert(TCF.QUEST_TEMPLATES.daily, { "Seamstress's Errand", "Sew %s Pattern Stitch seam(s).", "seamsSewn", { 3, 6 }, { 25, 45 }, "Trade_Tailoring" })
+  end
+end
+
+
+-- New day (test tools): the Spool Winder may wind again. Registered from UI_PatternStitch.lua
+-- (TestTools.lua loads after this file).
+function PS.TestDayReset(self)
+  for _, cl in ipairs(TCF.TradeClasses and self.db and TCF.TradeClasses(self) or {}) do
+    pcall(self.WithTradeClass, self, cl, function(me)
+      local s = me:ProfState()
+      if type(s.ps) == "table" then s.ps.windDay = nil end
+    end)
   end
 end

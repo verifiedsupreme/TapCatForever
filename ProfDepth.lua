@@ -411,14 +411,15 @@ function TCF:MasterworkChance(r)
     elseif sp.key == "armorsmith" and it and not weapon then c = c + 0.10 end
   end
   -- (1.8.0) bonuses from other systems (Pattern Stitch's Gold Thread and Tailor's Eye): each
-  -- fn(self, r) -> chance; the total never goes past TCF.MASTERWORK_CAP
+  -- fn(self, r) -> chance; they never take the total past TCF.MASTERWORK_CAP (or past the base, if higher)
   if TCF.MASTERWORK_BONUS then
+    local add = 0
     for _, fn in ipairs(TCF.MASTERWORK_BONUS) do
       local ok, v = pcall(fn, self, r)
       v = ok and tonumber(v) or 0
-      if v == v and v > 0 then c = c + v end
+      if v == v and v > 0 then add = add + v end
     end
-    c = math.min(c, TCF.MASTERWORK_CAP or 0.5)
+    c = math.max(c, math.min(c + add, TCF.MASTERWORK_CAP or 0.5))
   end
   return c
 end
