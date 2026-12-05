@@ -258,23 +258,23 @@ DD.BIOMES = {
     rescue = "The Thorium Brotherhood",
     lore = "Slag, soot and Dark Iron slave pits around the great pit of Searing Gorge.",
     color = { 0.3, 0.26, 0.24 } },
-  -- below: rock and structure only until their milestone (M7) fills them
-  { key = "brd", name = "Blackrock Depths", place = "Shadowforge City", top = 245, bottom = 299, v = 150,
+  -- below: rock and structure only until their milestone fills them (later: held back, see DD.BiomeOpen)
+  { key = "brd", name = "Blackrock Depths", place = "Shadowforge City", top = 245, bottom = 299, v = 150, later = "M7",
     rock = { { "blackrock", 100 } }, floor = "blackrock", ores = {}, gems = {}, gemRate = 0, pockets = { 1, 2 },
     rescue = "The Thorium Brotherhood",
     lore = "The Dark Iron capital, ruled by Emperor Dagran Thaurissan under Blackrock Mountain.",
     color = { 0.3, 0.12, 0.1 } },
-  { key = "magma", name = "The Magma Halls", place = "Blackrock Mountain", top = 300, bottom = 344, v = 340,
+  { key = "magma", name = "The Magma Halls", place = "Blackrock Mountain", top = 300, bottom = 344, v = 340, later = "M7",
     rock = { { "magma", 100 } }, floor = "magma", ores = {}, gems = {}, gemRate = 0, pockets = { 1, 2 },
     rescue = "The Thorium Brotherhood",
     lore = "The burning way down to the Molten Core, past Lothos Riftwaker.",
     color = { 0.85, 0.4, 0.12 } },
-  { key = "mc", name = "The Molten Core", place = "Blackrock Mountain", top = 345, bottom = 394, v = 760,
+  { key = "mc", name = "The Molten Core", place = "Blackrock Mountain", top = 345, bottom = 394, v = 760, later = "M7",
     rock = { { "corerock", 100 } }, floor = "corerock", ores = {}, gems = {}, gemRate = 0, pockets = { 1, 2 },
     rescue = "The Thorium Brotherhood",
     lore = "Ragnaros's realm, where Majordomo Executus keeps watch over the Firelord's servants.",
     color = { 0.7, 0.15, 0.08 } },
-  { key = "chamber", name = "Ragnaros's Chamber", place = "the Molten Core", top = 395, bottom = 404, v = 1700, chamber = true,
+  { key = "chamber", name = "Ragnaros's Chamber", place = "the Molten Core", top = 395, bottom = 404, v = 1700, chamber = true, later = "M8",
     rock = { { "corerock", 100 } }, floor = "sulfuron", ores = {}, gems = {}, gemRate = 0, pockets = { 0, 0 },
     rescue = "The Thorium Brotherhood",
     lore = "A lake of fire under Sulfuron, and the Firelord sleeping in it.",
@@ -293,6 +293,24 @@ function DD.BiomeIndex(r)
   return DD.BIOME_AT[r] or 1
 end
 function DD.BiomeAt(r) return DD.BIOMES[DD.BiomeIndex(r)] end
+DD.BIOME_BY_KEY = {}
+for _, b in ipairs(DD.BIOMES) do DD.BIOME_BY_KEY[b.key] = b end
+
+-- a biome is open once its milestone has filled it. A held-back biome (later) is plain rock: no lift
+-- stop for sale, no first-reach TapCoins, no rare nodes, and its rows pay the record bonus of the
+-- deepest open biome, so empty rock never pays the deep rewards.
+function DD.BiomeOpen(b)
+  local bio = DD.BIOMES[b]
+  return bio ~= nil and not bio.later
+end
+DD.LAST_OPEN = 1
+for i, b in ipairs(DD.BIOMES) do if not b.later and i == DD.LAST_OPEN + 1 then DD.LAST_OPEN = i end end
+-- the Glimmer a row pays as the record bonus (and the Fishing Hook's scale) in biome b
+function DD.BiomeValue(b)
+  local bio = DD.BIOMES[b] or DD.BIOMES[1]
+  if bio.later then return DD.BIOMES[DD.LAST_OPEN].v end
+  return bio.v
+end
 
 ---------------------------------------------------------------- creatures (design 2.6, M3)
 -- kind: walker (walks floors, turns at walls), caster (stands, casts), flyer (flies through open
@@ -364,8 +382,11 @@ DD.UPGRADES = {
 DD.UPGRADE_BY_KEY = {}
 for _, u in ipairs(DD.UPGRADES) do DD.UPGRADE_BY_KEY[u.key] = u end
 
--- the Mine Lift: one stop at the top of each biome 2 to 9
+-- the Mine Lift: one stop at the top of each biome 2 to 9; LIFT_OPEN: the deepest stop on sale now
+-- (the stops of held-back biomes come with their milestone)
 DD.LIFT_FIRST, DD.LIFT_LAST = 2, 9
+DD.LIFT_OPEN = DD.LIFT_FIRST - 1
+for b = DD.LIFT_FIRST, DD.LIFT_LAST do if DD.BiomeOpen(b) and b == DD.LIFT_OPEN + 1 then DD.LIFT_OPEN = b end end
 
 ---------------------------------------------------------------- Deep Strata perks (design 5.7)
 DD.PERKS = {

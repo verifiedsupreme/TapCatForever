@@ -3,7 +3,7 @@
 --   the Hub's Dive Kit bar (the Dive tab, over the top of the surface picture): the tools to pack into
 --     the kit's slots, the passives the cat already has, and, for a cat that isn't a miner, the
 --     "Sell spare ore" setting
---   in a dive: the kit buttons (Blasting Powder, lamps, bandages, a packed lunch) in the side panel and
+--   in a dive: the kit buttons (Blasting Powder, lamps, bandages, a packed lunch, the Fishing Hook) in the side panel and
 --     in the compact HUD, the Ghost Mushroom Lamps, lit fuses and Ore Sense blips in the mine, the
 --     Gnomish Depth Gauge's tells past the light, the rare node glint, and the floats of every new event
 --   the Dive Report's rewards lines: Trade Gold, TapCoins, rare finds and the ore in the Bag
@@ -27,6 +27,7 @@ local function icon(name) return TCF.Icon(name or "INV_Misc_QuestionMark") end
 local function sound(kind) if UD.Sound then UD.Sound(kind) elseif TCF.PlaySound then TCF:PlaySound(kind) end end
 
 UD.BOMB_ICON = "INV_Misc_Bomb_08"
+UD.HOOK_ICON = "INV_Fishingpole_02"
 -- what the cat needs before a tool can go in the kit
 UD.KIT_LOCK = {
   lamp = "Learn Herbalism to make Ghost Mushroom Lamps.",
@@ -205,7 +206,8 @@ function UD.SellTip(tt)
 end
 
 ---------------------------------------------------------------- in a dive: the kit buttons
--- the buttons a dive shows, in order: Blasting Powder, then the packed lamp, bandage and lunch
+-- the buttons a dive shows, in order: Blasting Powder, then the packed lamp, bandage and lunch, then
+-- the Fishing Hook (a passive, but cast from its own button so a click on water still walks)
 local function diveTools(d, into)
   for k = #into, 1, -1 do into[k] = nil end
   if not d then return into end
@@ -214,12 +216,14 @@ local function diveTools(d, into)
   if (kit.lamp or 0) > 0 then into[#into + 1] = "lamp" end
   if kit.bandage then into[#into + 1] = "bandage" end
   if type(kit.lunch) == "table" and #kit.lunch > 0 then into[#into + 1] = "lunch" end
+  if kit.hook then into[#into + 1] = "hook" end
   return into
 end
 UD.DiveTools = diveTools
 
 function UD.ToolIcon(d, key)
   if key == "bomb" then return UD.BOMB_ICON end
+  if key == "hook" then return UD.HOOK_ICON end
   local kit = d and d.lo.kit or {}
   if key == "bandage" and kit.bandage and kit.bandage.key then
     for _, b in ipairs(TCF.BANDAGES or {}) do if b[1] == kit.bandage.key then return b[3] end end
@@ -236,17 +240,18 @@ end
 function UD.ToolLeft(d, key)
   if not d then return 0 end
   if key == "bomb" then return d.bombs or 0 end
+  if key == "hook" then return max(0, TCF.DD.N.HOOK_PULLS - (d.hookN or 0)) end
   return d.kitLeft and d.kitLeft[key] or 0
 end
 
--- a click on a kit button: the lamp and bombs arm (the next click on the mine places them), the
--- bandage and lunch are used at once
+-- a click on a kit button: the lamp, bombs and the hook arm (the next click on the mine places them or
+-- casts), the bandage and lunch are used at once
 function UD.UseTool(key)
   local v = UD.v
   local d = v and v.d
   if not d or d.done or v.ending then return false end
   local ok
-  if key == "lamp" or key == "bomb" then ok = d:Arm(key) ~= nil
+  if key == "lamp" or key == "bomb" or key == "hook" then ok = d:Arm(key) ~= nil
   else ok = d:UseKit(key) end
   if v.d and v.d.events and #v.d.events > 0 then UD.HandleEvents(v.d:PopEvents()) end
   UD.RefreshKit(v)
@@ -296,37 +301,45 @@ function UD.BuildKitRow(v)
   end
 end
 
--- which tools the dive's buttons show (on a new dive), then their counts and the armed tool
+-- which tools the dive's buttons show (on a new dive), then their counts and the armed tool (a row at a
+-- time, the side panel's and the compact HUD's, with no table made: this runs 10 times a second)
+local function setupRow(row, v, d)
+  if not row then return end
+  for i, b in ipairs(row) do
+    local key = v.kitKeys[i]
+    b.key, b.left, b.on = key, nil, nil
+    if key then b.icon:SetTexture(icon(UD.ToolIcon(d, key))); b:Show() else b:Hide() end
+  end
+end
+local function refreshRow(row, d)
+  if not row then return end
+  for _, b in ipairs(row) do
+    if b.key then
+      local left = UD.ToolLeft(d, b.key)
+      if b.left ~= left then
+        b.left = left
+        setText(b.n, tostring(left))
+        b.icon:SetDesaturated(left <= 0)
+        if b.key == "lunch" then b.icon:SetTexture(icon(UD.ToolIcon(d, "lunch"))) end
+      end
+      local on = d.tool == b.key
+      if b.on ~= on then b.on = on; b.armedT:SetShown(on) end
+    end
+  end
+end
 function UD.RefreshKit(v)
   local d = v and v.d
   v.kitKeys = v.kitKeys or {}
+  local pRow, hRow = v.panel and v.panel.kit, v.hudBar and v.hudBar.kit
   if v.kitDive ~= d then
     v.kitDive = d
     diveTools(d, v.kitKeys)
-    for _, row in ipairs({ v.panel and v.panel.kit, v.hudBar and v.hudBar.kit }) do
-      for i, b in ipairs(row) do
-        local key = v.kitKeys[i]
-        b.key, b.left, b.on = key, nil, nil
-        if key then b.icon:SetTexture(icon(UD.ToolIcon(d, key))); b:Show() else b:Hide() end
-      end
-    end
+    setupRow(pRow, v, d)
+    setupRow(hRow, v, d)
   end
   if not d then return end
-  for _, row in ipairs({ v.panel and v.panel.kit, v.hudBar and v.hudBar.kit }) do
-    for _, b in ipairs(row) do
-      if b.key then
-        local left = UD.ToolLeft(d, b.key)
-        if b.left ~= left then
-          b.left = left
-          setText(b.n, tostring(left))
-          b.icon:SetDesaturated(left <= 0)
-          if b.key == "lunch" then b.icon:SetTexture(icon(UD.ToolIcon(d, "lunch"))) end
-        end
-        local on = d.tool == b.key
-        if b.on ~= on then b.on = on; b.armedT:SetShown(on) end
-      end
-    end
-  end
+  refreshRow(pRow, d)
+  refreshRow(hRow, d)
 end
 
 function UD.DiveToolTip(tt, key)
@@ -339,6 +352,13 @@ function UD.DiveToolTip(tt, key)
     tt:AddLine(TCF.DD.UpgradeName("powder", st.up.powder or 0), 1, 0.82, 0)
     tt:AddLine(string.format("Click here, then a cell up to %d cells from your cat: the charge goes off %.1f seconds later and breaks the rock around it. Ore and gems drop as loot. Stand clear.", N.BOMB_REACH, N.BOMB_FUSE), 1, 1, 1, true)
     tt:AddLine(string.format("%d left this dive.", left), 0.8, 0.8, 0.8)
+    return
+  end
+  if key == "hook" then
+    tt:AddLine("Fishing Hook", 1, 0.82, 0)
+    tt:AddLine(string.format("Click here, then water up to %d cells from your cat to cast: a fish for your Bag or some Glimmer for the Lockbox. Casts are %d seconds apart.",
+      N.HOOK_REACH, N.HOOK_GAP), 1, 1, 1, true)
+    tt:AddLine(string.format("%d %s left this dive.", left, left == 1 and "cast" or "casts"), 0.8, 0.8, 0.8)
     return
   end
   local t = TCF.DD.KIT_BY_KEY[key]
@@ -386,26 +406,34 @@ function UD.BuildKitWorld(v)
     t:Hide()
     v.blipTex[i] = t
   end
+  -- the Depth Gauge's "!" over a loose block under the cursor
+  local w = fx:CreateTexture(nil, "OVERLAY", nil, 3); w:SetSize(20, 20); w:SetTexture(UD.ART .. "props")
+  local wc = UD.PROP_TC and UD.PROP_TC.warn
+  if wc then w:SetTexCoord(wc[1], wc[2], wc[3], wc[4]) end
+  w:Hide()
+  v.looseWarn = w
 end
 
 function UD.ClearKitWorld(v)
   for _, l in ipairs(v.lampTex or {}) do l.g:Hide(); l.m:Hide() end
   for _, t in ipairs(v.fuseTex or {}) do t:Hide() end
   for _, t in ipairs(v.blipTex or {}) do t:Hide() end
+  if v.looseWarn then v.looseWarn:Hide(); v.looseWarn.on = false end
   v.kitDive = nil
   v.fuseFx = 0
 end
 
 local O_FIZZ = { power = 0.5 }
+-- a row near the screen (base: the top row shown)
+local function onScreen(r, base) return r - base >= -2 and r - base <= SROWS + 1 end
 function UD.RenderKitWorld(d, e, base)
   local v = UD.v
   if not v.lampTex then return end
   local grid = v.grid
   local t = v.t or 0
-  local function on(r) return r - base >= -2 and r - base <= SROWS + 1 end
   local k = 0
   for _, lp in ipairs(d.lamps or {}) do
-    if k < LAMPS_N and on(lp.r) then
+    if k < LAMPS_N and onScreen(lp.r, base) then
       k = k + 1
       local s = v.lampTex[k]
       local x, y = lp.c * CELL + CELL / 2, -(lp.r - base) * CELL - CELL / 2
@@ -420,7 +448,7 @@ function UD.RenderKitWorld(d, e, base)
   local fizz = v.fuseFx <= 0
   if fizz then v.fuseFx = 0.1 end
   for _, f in ipairs(d.fuses or {}) do
-    if k < FUSES_N and on(f.r) then
+    if k < FUSES_N and onScreen(f.r, base) then
       k = k + 1
       local tex = v.fuseTex[k]
       local x, y = f.c * CELL + CELL / 2, -(f.r - base) * CELL - CELL / 2
@@ -438,7 +466,7 @@ function UD.RenderKitWorld(d, e, base)
   local a = max(0, 1 - age / TCF.DD.N.SENSE_EVERY)
   if a > 0 then
     for _, bp in ipairs(d.blips or {}) do
-      if k < BLIPS_N and on(bp.r) and d:Cell(bp.r, bp.c) == bp.id then
+      if k < BLIPS_N and onScreen(bp.r, base) and d:Cell(bp.r, bp.c) == bp.id then
         k = k + 1
         local tex = v.blipTex[k]
         tex:ClearAllPoints(); tex:SetPoint("CENTER", grid, "TOPLEFT", bp.c * CELL + CELL / 2, -(bp.r - base) * CELL - CELL / 2)
@@ -452,6 +480,19 @@ function UD.RenderKitWorld(d, e, base)
     end
   end
   for i = k + 1, BLIPS_N do v.blipTex[i]:Hide() end
+  -- the Gnomish Depth Gauge: a red "!" on a loose block under the cursor
+  local h, warn = v.hoverCell, v.looseWarn
+  local show = false
+  if warn and h and (d.lo.gauge or 0) > 0 and not d.done and h.r - base >= 0 and h.r - base < SROWS then
+    local def = TCF.DD.BLOCKS[d:Cell(h.r, h.c)]
+    if def and def.loose and (d:LightAt(h.r, h.c) == "lit" or (d.TellAt and d:TellAt(h.r, h.c))) then
+      show = true
+      warn:ClearAllPoints(); warn:SetPoint("CENTER", grid, "TOPLEFT", h.c * CELL + CELL - 9, -(h.r - base) * CELL - 9)
+      local s = 20 * (1 + 0.12 * sin(t * 8))
+      warn:SetSize(s, s)
+    end
+  end
+  if warn and warn.on ~= show then warn.on = show; warn:SetShown(show) end
 end
 
 ---------------------------------------------------------------- the light: lamps and the Depth Gauge
@@ -482,6 +523,7 @@ local hintLine = UD.HintLine
 function UD.HintLine(d)
   if d and not d.done and d.tool == "lamp" then return "Click an open cell in your light to set the Ghost Mushroom Lamp there. Click the lamp button again to put it away." end
   if d and not d.done and d.tool == "bomb" then return string.format("Click a cell up to %d cells from your cat to set the charge. Click the button again to put it away.", TCF.DD.N.BOMB_REACH) end
+  if d and not d.done and d.tool == "hook" then return string.format("Click water up to %d cells from your cat to cast. Click the hook button again to put it away.", TCF.DD.N.HOOK_REACH) end
   return hintLine(d)
 end
 
@@ -523,13 +565,23 @@ end
 ---------------------------------------------------------------- the events
 local ON = UD.ON or {}
 UD.ON = ON
-local TOOL_NAME = { lamp = "No lamps left", bomb = "No charges left", bandage = "No bandages left", lunch = "No lunch left" }
+local TOOL_NAME = { lamp = "No lamps left", bomb = "No charges left", bandage = "No bandages left", lunch = "No lunch left",
+                    hook = "No casts left" }
+local CAST_WHY = { wait = "Give the line a moment", dry = "Cast into water", far = "Too far to cast" }
+-- the find a rare node gives the dive's cat: its own family's find of the node's tier
+function UD.RareFindName(d, find)
+  local PG = TCF.PG
+  local fam = d and d.class and TCF.MainProf and TCF:MainProf(d.class) or nil
+  local r = PG and PG.FindFor and find and PG.FindFor(TCF, find, fam)
+  if r and r.name then return r.name end
+  local m = find and TCF.RARE_FIND_BY_KEY and TCF.RARE_FIND_BY_KEY[find]
+  return (m and m.name) or "A rare find"
+end
 ON.rare = function(v, d, ev)
   local x, y = UD.CellXY(ev.r, ev.c)
   v.P:Emit(x, y, 1, "ring", { color = { 1, 0.6, 1 } })
   v.P:Emit(x, y, 16, "sparkle", { color = { 1, 0.75, 1 } })
-  local def = TCF.DD.BLOCKS[ev.block]
-  UD.Float((def and def.name and def.name:gsub(" node$", "") or "A rare find") .. " for your Bag", ev.r, ev.c, RAREC, true)
+  UD.Float(UD.RareFindName(d, ev.find) .. " for your Bag", ev.r, ev.c, RAREC, true)
   if v.cat and v.cat.SetFaceFor then v.cat:SetFaceFor("sparkle", 2) end
   UD.Kick(UD.SHAKE.small, 0.2)
   sound("rare")
@@ -537,10 +589,16 @@ ON.rare = function(v, d, ev)
 end
 ON.arm = function(v, d, ev)
   if ev.tool == "lamp" then UD.Float("Click an open cell to set the lamp", d.cat.r, d.cat.c, LAMPC)
-  elseif ev.tool == "bomb" then UD.Float("Click a cell to set the charge", d.cat.r, d.cat.c, GOLDC) end
+  elseif ev.tool == "bomb" then UD.Float("Click a cell to set the charge", d.cat.r, d.cat.c, GOLDC)
+  elseif ev.tool == "hook" then UD.Float("Click water to cast", d.cat.r, d.cat.c, { 0.5, 0.78, 1 }) end
   UD.RefreshKit(v)
 end
 ON.kitEmpty = function(v, d, ev) UD.Float(TOOL_NAME[ev.tool] or "Nothing left", d.cat.r, d.cat.c, GREY) end
+ON.noCast = function(v, d, ev) UD.Float(CAST_WHY[ev.why] or "No casts left", d.cat.r, d.cat.c, GREY); UD.RefreshKit(v) end
+ON.uldaman = function(v, d, ev)
+  local t = floor((ev.t or 0) + 0.5)
+  UD.Float(string.format("Uldaman in %d:%02d", floor(t / 60), t % 60), d.cat.r, d.cat.c, GOLDC, true)
+end
 ON.kitFull = function(v, d, ev) UD.Float("Your paws are all fine", d.cat.r, d.cat.c, GREY) end
 ON.noLamp = function(v, d, ev) UD.Float("A lamp needs an open cell in the light", d.cat.r, d.cat.c, GREY); UD.RefreshKit(v) end
 ON.noBomb = function(v, d, ev) UD.Float("Too far from your cat", d.cat.r, d.cat.c, GREY); UD.RefreshKit(v) end
@@ -584,6 +642,7 @@ ON.hook = function(v, d, ev)
   else
     UD.Float("+" .. fmt(ev.glim) .. " Glimmer", ev.r, ev.c, GOLDC, true)
   end
+  UD.RefreshKit(v)
   sound("loot")
 end
 ON.sense = function(v, d, ev) end
@@ -605,10 +664,13 @@ function UD.BuildReport(v)
   return f
 end
 
--- the report's lines for a banked dive (TCF.ddReport): Trade Gold and TapCoins, finds, the Bag
+-- the report's lines for a banked dive (TCF.ddReport): Trade Gold and TapCoins, finds, the Bag, then
+-- what was sold or smelted on a line of its own (with all four, the find joins the first line), so
+-- each line stays inside the card
 function UD.HomeLines(rep)
   local out = {}
   if not rep then return out end
+  local head, findL, bagL, noteL
   local parts = {}
   if (rep.gold or 0) > 0 then
     parts[#parts + 1] = string.format("%s Trade Gold", TCF.GoldStr and TCF.GoldStr(rep.gold) or fmt(rep.gold))
@@ -617,11 +679,11 @@ function UD.HomeLines(rep)
   end
   local coins = (rep.coins or 0) + (rep.firstCoins or 0)
   if coins > 0 then parts[#parts + 1] = string.format("%d TapCoins", coins) end
-  if #parts > 0 then out[#out + 1] = table.concat(parts, ", ") end
+  if #parts > 0 then head = table.concat(parts, ", ") end
   local finds = {}
   for _, r in ipairs(rep.finds or {}) do finds[#finds + 1] = r.name or r.key end
-  if #finds > 0 then out[#out + 1] = "Rare find: " .. table.concat(finds, ", ")
-  elseif (rep.findsLost or 0) > 0 then out[#out + 1] = "No more rare finds today, so the node crumbled" end
+  if #finds > 0 then findL = "Rare find: " .. table.concat(finds, ", ")
+  elseif (rep.findsLost or 0) > 0 then findL = "No more rare finds today, so the node crumbled" end
   local bag, sold, kept = {}, 0, 0
   for _, e in ipairs(rep.bag or {}) do
     if e.mat and (e.n or 0) > 0 then
@@ -630,11 +692,17 @@ function UD.HomeLines(rep)
       else bag[#bag + 1] = string.format("%d %s", e.n, m and m.name or e.mat); kept = kept + 1 end
     end
   end
-  local line = ""
-  if #bag > 0 then line = "Into your Bag: " .. table.concat(bag, ", ", 1, min(#bag, 3)) .. (#bag > 3 and ", and more" or "") end
-  if sold > 0 then line = line .. (line ~= "" and ". " or "") .. "Spare ore sold" end
-  if (rep.smelt or 0) > 0 then line = line .. (line ~= "" and ". " or "") .. string.format("%d smelted into Glimmer", rep.smeltN or 0) end
-  if line ~= "" then out[#out + 1] = line end
+  if #bag > 0 then bagL = "Into your Bag: " .. table.concat(bag, ", ", 1, min(#bag, 2)) .. (#bag > 2 and " and more" or "") end
+  local notes = {}
+  if sold > 0 then notes[#notes + 1] = "Spare ore sold for Trade Gold" end
+  if (rep.smelt or 0) > 0 then
+    notes[#notes + 1] = string.format("%s ore past today's limit smelted into Glimmer", fmt(rep.smeltN or 0))
+  end
+  if #notes > 0 then noteL = table.concat(notes, ". ") end
+  if head and findL and bagL and noteL then head, findL = head .. ". " .. findL, nil end
+  for _, l in ipairs({ head or false, findL or false, bagL or false, noteL or false }) do
+    if l then out[#out + 1] = l end
+  end
   while #out > UD.REPORT_LINES do table.remove(out) end
   return out
 end

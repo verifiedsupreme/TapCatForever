@@ -1,11 +1,14 @@
 -- TapCatForever: Deepdelve's Records tab on the Hub (1.8.0, milestone M4, design 5.3, 5.8 and 6).
 --   the biome cards: one a biome, top to bottom. A biome this cat has reached shows its back wall, its
 --     depth, the day this cat first got there and its lore in the tooltip; one it hasn't is a dark card
---   your records: the deepest dive ever and this run's, the best rate, the Mine Lift stops
+--   your records: the deepest dive ever and this run's, the best rate, the fastest dive from the
+--     surface to Uldaman (the speed-run line), the Mine Lift stops
 --   stats: dives, blocks dug, ore brought home, kobolds bonked, knockouts, time underground
 --   today: what is left of the day's limits (Trade Gold, ore into the Bag, rare finds and pity,
 --     TapCoins) and when they reset
 -- Deepdelve.lua and DeepdelveRewards.lua keep the numbers; this file only shows them.
+-- In a dive, the side panel's depth gauge shows the bands this cat has reached in colour and the rest
+-- dimmed; a band colours in (a short fade) when the cat first gets there.
 --   full window: 2 rows of 5 cards, then 3 boxes side by side; compact: 2 cards a row, boxes stacked
 local ADDON, TCF = ...
 local floor, min, max = math.floor, math.min, math.max
@@ -34,6 +37,11 @@ end
 
 -- "1 h 05 min" of time underground
 local function clock(secs) return TCF.PG.Clock(secs) end
+-- "2:14" for the speed-run line
+function UD.RunTime(secs)
+  local t = floor((tonumber(secs) or 0) + 0.5)
+  return string.format("%d:%02d", floor(t / 60), t % 60)
+end
 
 -- the lines of each box: { left, right } pairs
 function UD.RecordLines(box)
@@ -47,9 +55,9 @@ function UD.RecordLines(box)
     add("", bRec and bRec.name or "")
     add("This run's record", string.format("%d yd", st.runRec))
     add("Best rate", st.bestRate > 0 and (fmt(st.bestRate) .. " a min") or "none yet")
-    local n = 0
-    for _ in pairs(st.lifts) do n = n + 1 end
-    add("Mine Lift stops", string.format("%d of %d", n, DD.LIFT_LAST - DD.LIFT_FIRST + 1))
+    add("Surface to Uldaman", (tonumber(st.uldBest) or 0) > 0 and UD.RunTime(st.uldBest) or "not yet")
+    local n, all = UD.LiftCount()
+    add("Mine Lift stops", string.format("%d of %d", n, all))
     add("Glimmer earned", fmt(st.lifeGlim))
   elseif box == "stats" then
     local s = st.stats
@@ -185,7 +193,10 @@ function UD.BiomeCardTip(tt, b)
   else
     tt:AddLine("Dig down to it, or take the Mine Lift once you can, to put it in your records.", 1, 0.6, 0.35, true)
   end
-  local coins = DD.BIOME_COINS and DD.BIOME_COINS[b]
+  if bio.later then
+    tt:AddLine("The Thorium Brotherhood is still shoring up these halls: no ore, lift stop or first-reach TapCoins here yet.", 0.8, 0.6, 0.4, true)
+  end
+  local coins = DD.BiomeCoins and DD.BiomeCoins(b)
   if coins then
     if a.biomeFirst[b] then tt:AddLine(string.format("The %d TapCoins for the first cat on your account to get here are paid.", coins), 0.7, 0.7, 0.7, true)
     else tt:AddLine(string.format("The first cat on your account to get here earns %d TapCoins, once.", coins), 1, 0.85, 0.3, true) end
@@ -200,6 +211,7 @@ function UD.RecordBoxTip(tt, key)
     tt:AddLine("Your deepest dive ever never resets. This run's record opens the upgrades and the Mine Lift stops, and Deep Strata will start it again.", 1, 1, 1, true)
     tt:AddLine(string.format("Every dive that beats your deepest ever earns %d TapCoins, up to %d such dives a day on your account.", N.COIN_RECORD, N.COIN_RECORDS), 0.8, 0.8, 0.8, true)
     tt:AddLine("Best rate: the average Glimmer a minute of your 3 best dives of 90 seconds or more this run.", 0.8, 0.8, 0.8, true)
+    tt:AddLine("Surface to Uldaman: your fastest dive from the Elwynn grass down to the Uldaman Excavation, timed from when your cat sets off. Dives that start from a lift stop don't count.", 0.8, 0.8, 0.8, true)
   elseif key == "stats" then
     tt:AddLine("Everything this cat has done in Deepdelve.", 1, 1, 1, true)
   else
@@ -244,3 +256,77 @@ end
 UD.AddHubTab({ key = "records", name = "Records", order = 90,
   tip = "Your cat's depth records, the biomes it has reached, its stats and what is left of today's rewards.",
   build = buildRecords, refresh = function() UD.RefreshRecords() end, layout = layoutRecords })
+
+---------------------------------------------------------------- the depth gauge in a dive (design 5.3)
+-- one veil a biome over the side panel's gauge, shown while the cat hasn't reached that band
+UD.GAUGE_Y, UD.GAUGE_H, UD.GAUGE_FADE = 24, 392, 0.8
+local function bandReached(st, d, b)
+  if st.firsts[b] then return true end
+  local bio = TCF.DD.BIOMES[b]
+  return d ~= nil and bio ~= nil and (d.deep or 0) >= bio.top
+end
+
+function UD.BuildGaugeBands(v)
+  local p = v and v.panel
+  if not p or p.bands then return end
+  local DD = TCF.DD
+  p.bands = {}
+  for b, bio in ipairs(DD.BIOMES) do
+    local y0 = UD.GAUGE_Y + UD.GAUGE_H * (bio.top / DD.ROWS)
+    local y1 = UD.GAUGE_Y + UD.GAUGE_H * ((bio.bottom + 1) / DD.ROWS)
+    local t = p:CreateTexture(nil, "ARTWORK", nil, 2)
+    t:SetColorTexture(0.06, 0.05, 0.05, 0.78)
+    t:SetPoint("TOPLEFT", p, "TOPLEFT", 22, -y0)
+    t:SetSize(14, max(1, y1 - y0))
+    t.reached = nil
+    p.bands[b] = t
+  end
+end
+
+-- which bands show in colour (on a new dive at once; a band reached in the dive fades in)
+function UD.RefreshGaugeBands(v, d)
+  local p = v and v.panel
+  if not (p and p.bands) then return end
+  local st = TCF:DeepdelveState()
+  local fresh = v.bandDive ~= d
+  v.bandDive = d
+  for b, t in ipairs(p.bands) do
+    local got = bandReached(st, d, b)
+    if t.reached ~= got then
+      local fade = got and not fresh and t.reached == false
+      t.reached = got
+      if fade then t.fadeT = UD.GAUGE_FADE; t:SetAlpha(1); t:Show()
+      else t.fadeT = nil; t:SetAlpha(1); t:SetShown(not got) end
+    end
+  end
+end
+
+function UD.RenderGaugeBands(e)
+  local v = UD.v
+  local p = v and v.panel
+  if not (p and p.bands) then return end
+  for _, t in ipairs(p.bands) do
+    if t.fadeT then
+      t.fadeT = t.fadeT - (e or 0)
+      if t.fadeT <= 0 then t.fadeT = nil; t:Hide()
+      else t:SetAlpha(t.fadeT / UD.GAUGE_FADE) end
+    end
+  end
+end
+
+local buildPanelG = UD.BuildPanel
+function UD.BuildPanel(v)
+  local p = buildPanelG(v)
+  UD.BuildGaugeBands(v)
+  return p
+end
+local refreshSideG = UD.RefreshSide
+function UD.RefreshSide(v, d, info, t, bounce)
+  refreshSideG(v, d, info, t, bounce)
+  UD.RefreshGaugeBands(v, d)
+end
+local renderWorldG = UD.RenderWorld
+function UD.RenderWorld(d, e, base)
+  if renderWorldG then renderWorldG(d, e, base) end
+  UD.RenderGaugeBands(e)
+end

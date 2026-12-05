@@ -184,6 +184,16 @@ def _hub(seed, load_addon):
   ck(up.cardBy.cart.next.text:find("Fargodeep Copper Seams", 1, true), "a locked card shows its gate: " .. tostring(up.cardBy.cart.next.text))
   ck(up.cardBy.pick.lvl.text == "Lv 0/60" and up.cardBy.pick.cost.text == "12", "level and cost")
   ck(up.glim.text == "0", "Glimmer at the top right")
+  -- the total grows to the left: Buy best and the hover move with it, never under it
+  local b0, h0 = rectOf(up.best), rectOf(up.glHover)
+  st.glim = 123456789012
+  U.RefreshUpgrades()
+  local b1, h1, pr = rectOf(up.best), rectOf(up.glHover), rectOf(up)
+  local tw = #up.glim.text * U.GLIM_CHAR_W
+  ck(b0 and b1 and h1 and b1[3] <= pr[3] - 6 - tw - 4 - 22 and b1[3] < b0[3] and h1[1] >= b1[3] and h1[1] < h0[1] and b1[1] > pr[1] + 100,
+    "a 15-character total clears Buy best: " .. rs(b0) .. " " .. rs(b1) .. " " .. rs(h1))
+  st.glim = 0
+  U.RefreshUpgrades()
   st.glim = 100
   up.cardBy.pick.buy.scripts.OnClick(up.cardBy.pick.buy)
   ck(st.up.pick == 1 and st.glim == 88 and up.cardBy.pick.glowT, "Buy spends and glows")
@@ -207,7 +217,7 @@ def _hub(seed, load_addon):
   U.RefreshUpgrades()
   up.cardBy.lift.buy.scripts.OnClick(up.cardBy.lift.buy)
   ck(st.lifts[2] and st.glim == 2000 - 1250, "the Copper Seams stop bought")
-  ck(up.cardBy.lift.eff.text:find("Flooded Deadmines", 1, true) and up.cardBy.lift.lvl.text == "1/8", "the next stop: " .. tostring(up.cardBy.lift.eff.text))
+  ck(up.cardBy.lift.eff.text:find("Flooded Deadmines", 1, true) and up.cardBy.lift.lvl.text == "1/5", "the next stop: " .. tostring(up.cardBy.lift.eff.text))
   ck(up.cardBy.cart.next.text:find("Next", 1, true), "the Copper record opens the Mine Cart")
   -- tooltips run
   local tips = {}
@@ -269,7 +279,8 @@ def _hub(seed, load_addon):
   pageFits(dp, dp.cat.frame, "the Dive tab with the kit bar")
 
   ---------------------------------------------------------------- in a dive
-  st.up.powder, st.up.sense = 2, 1
+  st.up.powder, st.up.sense, st.up.gauge = 2, 1, 1
+  st.firsts = { [1] = 1 }
   T.GatherIncome = function() return 5 end
   local fxBefore = made[v.gridFx] or 0
   U.HubDive()
@@ -278,8 +289,34 @@ def _hub(seed, load_addon):
   for _ = 1, 30 do frame(0.05) end
   local keys = {}
   for _, b in ipairs(v.panel.kit) do if b.key then keys[#keys + 1] = b.key end end
-  ck(table.concat(keys, ",") == "bomb,lamp,bandage,lunch", "the side panel's kit buttons: " .. table.concat(keys, ","))
-  ck(v.panel.kit[1]:IsShown() and not v.panel.kit[5]:IsShown() and v.panel.kit[1].n.text == "2", "shown with counts")
+  ck(table.concat(keys, ",") == "bomb,lamp,bandage,lunch,hook", "the side panel's kit buttons: " .. table.concat(keys, ","))
+  ck(v.panel.kit[1]:IsShown() and v.panel.kit[5]:IsShown() and v.panel.kit[1].n.text == "2" and v.panel.kit[5].n.text == "3", "shown with counts")
+  ck(U.UseTool("hook") and d.tool == "hook" and v.panel.kit[5].on and U.HintLine(d):find("water", 1, true), "the Fishing Hook arms")
+  U.UseTool("hook")
+  ck(d.tool == nil and not v.panel.kit[5].on, "and puts away")
+  -- the depth gauge: reached bands in colour, the rest dimmed; a new band fades in
+  ck(v.panel.bands and #v.panel.bands == #DD.BIOMES, "a veil a band")
+  ck(not v.panel.bands[1]:IsShown() and v.panel.bands[2]:IsShown() and v.panel.bands[10]:IsShown(), "only Elwynn in colour")
+  local deep0 = d.deep
+  d.deep = DD.BIOMES[2].top
+  for _ = 1, 3 do frame(0.05) end
+  ck(v.panel.bands[2].fadeT and v.panel.bands[2]:IsShown(), "the Copper Seams band fades in")
+  for _ = 1, 20 do frame(0.05) end
+  ck(not v.panel.bands[2]:IsShown() and v.panel.bands[3]:IsShown(), "and stays in colour")
+  d.deep = deep0
+  -- the Depth Gauge: a red "!" on a loose block under the cursor
+  do
+    local lr, lc = d.cat.r + 1, d.cat.c
+    local was = d:Cell(lr, lc)
+    d:SetCell(lr, lc, DD.B.loose_stone)
+    v.hoverCell = { r = lr, c = lc }
+    U.RenderKitWorld(d, 0.01, v.baseRow or 0)
+    ck(v.looseWarn:IsShown(), "the gauge marks loose rock under the cursor")
+    d:SetCell(lr, lc, was)
+    U.RenderKitWorld(d, 0.01, v.baseRow or 0)
+    ck(not v.looseWarn:IsShown(), "and only loose rock")
+    v.hoverCell = nil
+  end
   ck(#v.lampTex == 6 and #v.fuseTex == 6 and #v.blipTex == 16, "the kit's pools")
   local r, c = d.cat.r, d.cat.c
   d:SetCell(r + 1, c, 0); d:SetCell(r + 1, c + 1, 0)

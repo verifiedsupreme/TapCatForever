@@ -798,7 +798,8 @@ def _save(seed, load_addon):
   local r0 = T.ddDive:Biome()
   for _, bt in ipairs(DD.BOOSTS) do if bt[1] ~= "dd_fresh" then ck(T:TestBoost(bt[1]), "boost " .. bt[1]) end end
   st = T:DeepdelveState()
-  ck(st.glim >= 1e6 and st.up.pick == 60 and st.lifts[9] and st.runRec >= 345, "Glimmer, max upgrades, lifts")
+  ck(st.glim >= 1e6 and st.up.pick == 60 and st.lifts[DD.LIFT_OPEN] and st.runRec >= DD.BIOMES[DD.LIFT_OPEN].top, "Glimmer, max upgrades, lifts")
+  ck(DD.LIFT_OPEN == 6 and not st.lifts[7] and not T:DeepdelveCanStartAt(7), "no lift stops below the Cauldron until their biomes open")
   ck(T.ddDive:Biome() == r0 + 1 and T.ddDive.ladders >= 10, "the dive boosts")
   T:TestBoost("dd_fresh")
   st = T:DeepdelveState()

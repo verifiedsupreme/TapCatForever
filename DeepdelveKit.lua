@@ -7,9 +7,11 @@
 --     consumables from the cat's own stock (Ghost Mushroom Lamps, Field Bandages, a Packed Lunch,
 --     Blackmouth Lantern Oil, a fortitude elixir), and the passives a cat's professions give (Rope
 --     Ladders for Skinning, Lantern Wicks for Tailoring, the Fishing Hook)
---   rare nodes: at most one a dive, rolled from the seed and placed in a fixed cell of the first
---     rare-bearing biome at or below the start (so a mine is the same in any reading order)
--- Consumables are taken from the cat's Bag only when used (dive.onUse, set when a cat's dive starts).
+--   rare nodes: at most one find a dive. When the dive rolls one, each open rare-bearing biome at or
+--     below the start gets a node in a fixed cell (so a mine is the same in any reading order), its
+--     tier rolled among those its depth allows; the first one dug is the find and the others crumble
+-- Consumables are taken from the cat's Bag only when used (dive.onUse, set when a cat's dive starts),
+-- and only while the Bag still holds them (dive.stockOf).
 local ADDON, TCF = ...
 local floor, min, max, abs, sqrt, ceil = math.floor, math.min, math.max, math.abs, math.sqrt, math.ceil
 
@@ -51,7 +53,7 @@ DD.KIT_TOOLS = {
   { key = "blackmouth", name = "Blackmouth Lantern Oil", prof = "fishing", icon = "INV_Misc_Fish_07", mat = "blackmouth",
     tip = "1 Oily Blackmouth goes into the lantern when the dive starts: 10% more oil." },
   { key = "elixir", name = "Fortitude Elixir", prof = "herbalism", icon = "INV_Potion_43",
-    tip = "Your best Elixir of Fortitude (or Superior Defense, or a Flask of the Titans) at the start of a dive: one more stamina paw, up to 6." },
+    tip = "Your cheapest fortitude elixir at the start of a dive (an Elixir of Minor Fortitude first, a Flask of the Titans last, since each gives the same): one more stamina paw, up to 6." },
 }
 DD.KIT_BY_KEY = {}
 for i, t in ipairs(DD.KIT_TOOLS) do t.index = i; DD.KIT_BY_KEY[t.key] = t end
@@ -62,12 +64,13 @@ DD.KIT_PASSIVES = {
   { key = "wick", name = "Lantern Wicks", fam = "cloth", icon = "INV_Fabric_Linen_01",
     tip = "Tailoring: 15% more lantern oil, 25% with a Runecloth Wick at Cloth Scavenging 250, 30% for a Mooncloth Tailor." },
   { key = "hook", name = "Fishing Hook", prof = "fishing", icon = "INV_Fishingpole_02",
-    tip = "Fishing: click water up to 3 cells away to cast. Up to 3 casts a dive, each a fish or some Glimmer for the Lockbox." },
+    tip = "Fishing: in a dive, click the hook button, then water up to 3 cells from your cat to cast. Up to 3 casts a dive, 5 seconds apart, each a fish or some Glimmer for the Lockbox." },
   { key = "prospector", name = "Prospector's Eye", fam = "mining", icon = "Trade_Mining",
     tip = "Mining: 15% more ore and a better rare node chance, your real Pickaxe digs harder (up to 50%), each ore block brings home a quarter of a cycle of your own vein, and Ore Sense reaches further at Mining 150 and 300." },
 }
--- the hp elixirs, best first; dishes with fish in them
-DD.KIT_ELIXIRS = { "p_titans", "p_superdef", "p_fort2", "p_fort" }
+-- the hp elixirs, cheapest first (each gives the same paw, so a Flask of the Titans is kept for last);
+-- dishes with fish in them
+DD.KIT_ELIXIRS = { "p_fort", "p_fort2", "p_superdef", "p_titans" }
 DD.FISH = { smallfish = true, longjaw = true, bristle = true, blackmouth = true, trout = true, rockscale = true,
             nightfin = true, sunscale = true, eel = true, whitescale = true, pinchy = true }
 function DD.FishDish(key)
@@ -118,18 +121,20 @@ function TCF:DeepdelveKitTool(key)
     end
   elseif key == "lunch" then
     info.max, info.n = N.LUNCH, 1
-    -- fish dishes first (more oil), the best of each kind first
+    -- fish dishes first (more oil), then the cheapest (lowest skill) of each kind, since every fish
+    -- dish gives the same oil and every other dish the same
     local list, order = {}, {}
     for _, r in ipairs(TCF.COOK_RECIPES or {}) do order[#order + 1] = r end
     table.sort(order, function(a, b)
       local fa, fb = DD.FishDish(a[1]), DD.FishDish(b[1])
       if fa ~= fb then return fa end
-      if a[5] ~= b[5] then return a[5] > b[5] end
+      if a[5] ~= b[5] then return a[5] < b[5] end
       return a[1] < b[1]
     end)
     for _, r in ipairs(order) do
       local have = floor(m[r[1]] or 0)
-      for _ = 1, have do if #list < N.LUNCH then list[#list + 1] = r[1] end end
+      for _ = 1, min(have, N.LUNCH - #list) do list[#list + 1] = r[1] end
+      if #list >= N.LUNCH then break end
     end
     info.list = list
     info.uses = #list
@@ -225,6 +230,13 @@ function TCF:DeepdelvePackKit()
   return kit
 end
 
+-- how many of key the dive's cat still has in its Bag
+function TCF:DeepdelveStock(class, key)
+  local function have(self) return max(0, floor(num(mats(self)[key], 0))) end
+  if class and class ~= (self.tradeClass or self.db.class) then return self:WithTradeClass(class, have) or 0 end
+  return have(self)
+end
+
 -- takes what a dive used from its cat's Bag
 function TCF:DeepdelveSpend(class, key, n)
   local function spend(self)
@@ -236,21 +248,37 @@ function TCF:DeepdelveSpend(class, key, n)
   return spend(self)
 end
 
--- a chat line, once a cat, for each tool its professions open
+-- "a", "a and b", "a, b and c"
+local function listText(t)
+  if #t <= 1 then return t[1] or "" end
+  return table.concat(t, ", ", 1, #t - 1) .. " and " .. t[#t]
+end
+DD.ListText = listText
+
+-- a chat line, once a cat, for the tools its professions open (one for the slot tools, one for the
+-- passives, which are never packed); the names of both, slot tools first
 function TCF:DeepdelveNewTools()
   local st = self:DeepdelveState()
-  local new = {}
+  local new, packs, passives = {}, {}, {}
   for _, t in ipairs(DD.KIT_TOOLS) do
     if not st.seen[t.key] and learned(self, t.prof) and t.prof then
       st.seen[t.key] = true
+      packs[#packs + 1] = t.name
       new[#new + 1] = t.name
     end
   end
   for _, p in ipairs(DD.KIT_PASSIVES) do
-    if not st.seen[p.key] and p.prof and learned(self, p.prof) then st.seen[p.key] = true; new[#new + 1] = p.name end
+    if not st.seen[p.key] and p.prof and learned(self, p.prof) then
+      st.seen[p.key] = true
+      passives[#passives + 1] = p.name
+      new[#new + 1] = p.name
+    end
   end
-  if #new > 0 and not self.tradeQuiet and self.Print then
-    self:Print("Deepdelve: your cat can now pack " .. table.concat(new, " and ") .. " in its Dive Kit.", true)
+  if not self.tradeQuiet and self.Print then
+    if #packs > 0 then self:Print("Deepdelve: your cat can now pack " .. listText(packs) .. " in its Dive Kit.", true) end
+    if #passives > 0 then
+      self:Print("Deepdelve: your cat now has " .. listText(passives) .. " on every dive, with no kit slot needed.", true)
+    end
   end
   return new
 end
@@ -289,6 +317,7 @@ end)
 -- a cat's dive spends the start-of-dive consumables at once, the rest as they are used
 table.insert(DD.START_HOOKS, function(self, d, st, class)
   d.onUse = function(dive, key, n) TCF:DeepdelveSpend(dive.class, key, n) end
+  d.stockOf = function(dive, key) return TCF:DeepdelveStock(dive.class, key) end
   local kit = d.lo.kit
   if kit.blackmouth then d:Spend("blackmouth", 1) end
   if kit.elixir then d:Spend(kit.elixir, 1) end
@@ -296,51 +325,75 @@ table.insert(DD.START_HOOKS, function(self, d, st, class)
 end)
 
 ---------------------------------------------------------------- rare nodes
+-- one node a rare-bearing open biome at or below the start (d.rarePlans, top to bottom; d.rarePlan is
+-- the first), each with its tier rolled among the finds its own depth allows (60 / 30 / 10)
 local function planRare(d)
   local lo = d.lo
   if lo.rareChance <= 0 then return end
   local rng = PG.NewRNG(PG.Hash(d.seed, "rare"))
   if not lo.rareSure and rng:Next() >= lo.rareChance then return end
   local sb = (lo.start >= DD.LIFT_FIRST and lo.start <= DD.LIFT_LAST) and lo.start or 1
-  local b = max(N.RARE_BIOME, sb)
-  local bio = DD.BIOMES[b]
-  if not bio or bio.chamber then return end
-  local list, total = {}, 0
-  for _, nd in ipairs(DD.RARE_NODES) do
-    if b >= nd.from then list[#list + 1] = nd; total = total + nd.w end
+  local plans = {}
+  for b = max(N.RARE_BIOME, sb), DD.LAST_OPEN do
+    local bio = DD.BIOMES[b]
+    if bio and not bio.chamber then
+      local br = PG.NewRNG(PG.Hash(d.seed, "rare", b))
+      local list, total = {}, 0
+      for _, nd in ipairs(DD.RARE_NODES) do
+        if b >= nd.from then list[#list + 1] = nd; total = total + nd.w end
+      end
+      if total > 0 then
+        local x, pick = br:Next() * total, list[#list]
+        for _, nd in ipairs(list) do
+          x = x - nd.w
+          if x < 0 then pick = nd; break end
+        end
+        local top = bio.top + ((b == sb and sb > 1) and 4 or 2)
+        local bot = min(bio.bottom - 1, top + 24)
+        plans[#plans + 1] = { r = br:Int(top, bot), c = br:Int(2, W - 2), id = pick.id, biome = b }
+      end
+    end
   end
-  if total <= 0 then return end
-  local x, pick = rng:Next() * total, list[#list]
-  for _, nd in ipairs(list) do
-    x = x - nd.w
-    if x < 0 then pick = nd; break end
-  end
-  local top = bio.top + ((b == sb and sb > 1) and 4 or 2)
-  local bot = min(bio.bottom - 1, top + 24)
-  d.rarePlan = { r = rng:Int(top, bot), c = rng:Int(2, W - 2), id = pick.id, biome = b }
+  if #plans == 0 then return end
+  d.rarePlans, d.rarePlan = plans, plans[1]
 end
--- laid on plain rock in its row (the nearest to the planned column) when that chunk is made
+-- laid on plain rock in its row (the nearest to the planned column) when that chunk is made; none once
+-- the dive's find is dug
 table.insert(DD.GEN_HOOKS, function(d, k, r0, r1)
-  local p = d.rarePlan
-  if not p or p.r < r0 or p.r > r1 then return end
-  for off = 0, W do
-    for side = 1, (off == 0) and 1 or 2 do
-      local c = (side == 1) and p.c + off or p.c - off
-      if c >= 1 and c < W then
-        local i = idx(p.r, c)
-        local def = BLOCKS[d.cell[i]]
-        if not (d.fixed and d.fixed[i]) and def and def.kind == "rock" and not def.loose and not def.sealed and not def.hazard and not def.worm then
-          d.cell[i] = p.id
-          p.c, p.placed = c, true
-          return
+  if not d.rarePlans or d.rareDug then return end
+  for _, p in ipairs(d.rarePlans) do
+    if p.r >= r0 and p.r <= r1 and not p.placed then
+      for off = 0, W do
+        if p.placed then break end
+        for side = 1, (off == 0) and 1 or 2 do
+          local c = (side == 1) and p.c + off or p.c - off
+          if c >= 1 and c < W then
+            local i = idx(p.r, c)
+            local def = BLOCKS[d.cell[i]]
+            if not (d.fixed and d.fixed[i]) and def and def.kind == "rock" and not def.loose and not def.sealed and not def.hazard and not def.worm then
+              p.was = d.cell[i]
+              d.cell[i] = p.id
+              p.c, p.placed = c, true
+              break
+            end
+          end
         end
       end
     end
   end
 end)
+-- the dive's one find: the other nodes crumble back into the rock they were laid on
 function Dive:FoundRare(def, r, c)
   self.finds = self.finds or {}
+  if self.rareDug then return end
+  self.rareDug = true
   self.finds[#self.finds + 1] = def.find
+  for _, p in ipairs(self.rarePlans or {}) do
+    if p.placed and not (p.r == r and p.c == c) and p.was and self.cell[idx(p.r, p.c)] == p.id then
+      self.cell[idx(p.r, p.c)] = p.was
+      self.wver = self.wver + 1
+    end
+  end
   self:Emit("rare", { r = r, c = c, block = def.id, find = def.find })
 end
 
@@ -369,9 +422,17 @@ function Dive:Arm(tool)
   if self.tool == tool or tool == nil then self.tool = nil
   elseif tool == "lamp" and self.kitLeft.lamp > 0 then self.tool = "lamp"
   elseif tool == "bomb" and self.bombs > 0 then self.tool = "bomb"
+  elseif tool == "hook" and self.lo.kit.hook and self.hookN < N.HOOK_PULLS then self.tool = "hook"
   else self:Emit("kitEmpty", { tool = tool }); return nil end
   self:Emit("arm", { tool = self.tool })
   return self.tool
+end
+
+-- the Bag still holds n of key (a dive's stock is counted when it is packed and taken when used, so
+-- what was sold or spent since then is gone from the kit too)
+function Dive:Stocked(key, n)
+  if not self.stockOf then return true end
+  return (tonumber(self.stockOf(self, key)) or 0) >= (n or 1)
 end
 
 function Dive:UseKit(kind, r, c)
@@ -379,6 +440,7 @@ function Dive:UseKit(kind, r, c)
   local kit, left = self.lo.kit, self.kitLeft
   if kind == "bandage" then
     local b = kit.bandage
+    if b and left.bandage > 0 and not self:Stocked(b.key, b.per) then left.bandage = 0 end
     if not b or left.bandage <= 0 then self:Emit("kitEmpty", { tool = kind }); return false end
     if self.paws >= self.pawsMax then self:Emit("kitFull", { tool = kind }); return false end
     left.bandage = left.bandage - 1
@@ -388,6 +450,7 @@ function Dive:UseKit(kind, r, c)
     return true
   elseif kind == "lunch" then
     local list = kit.lunch
+    if type(list) == "table" and left.lunch > 0 and not self:Stocked(list[#list - left.lunch + 1], 1) then left.lunch = 0 end
     if type(list) ~= "table" or left.lunch <= 0 then self:Emit("kitEmpty", { tool = kind }); return false end
     local key = list[#list - left.lunch + 1]
     left.lunch = left.lunch - 1
@@ -399,6 +462,7 @@ function Dive:UseKit(kind, r, c)
     self:Emit("lunch", { key = key, oil = add })
     return true
   elseif kind == "lamp" then
+    if left.lamp > 0 and not self:Stocked("ghostshroom", 1) then left.lamp = 0 end
     if left.lamp <= 0 then self:Emit("kitEmpty", { tool = kind }); return false end
     r, c = floor(num(r, -1)), floor(num(c, -1))
     if r < 1 or r >= ROWS or c < 1 or c >= W or self:Cell(r, c) ~= AIR or self:LightAt(r, c) ~= "lit" then
@@ -424,6 +488,10 @@ function Dive:UseKit(kind, r, c)
     self.fuses[#self.fuses + 1] = { r = r, c = c, t = N.BOMB_FUSE }
     self:Emit("bomb", { r = r, c = c, fuse = N.BOMB_FUSE, left = self.bombs })
     return true
+  elseif kind == "hook" then
+    local ok, why = self:Cast(floor(num(r, -1)), floor(num(c, -1)))
+    if not ok then self:Emit("noCast", { why = why }) end
+    return ok
   end
   return false
 end
@@ -432,6 +500,7 @@ end
 function Dive:SaveFromKO()
   local b = self.lo.kit.bandage
   if not b or not b.auto or self.kitLeft.bandage <= 0 then return false end
+  if not self:Stocked(b.key, b.per) then self.kitLeft.bandage = 0; return false end
   self.kitLeft.bandage = self.kitLeft.bandage - 1
   self.paws = min(self.pawsMax, b.heal or 1)
   self:Spend(b.key, b.per)
@@ -439,13 +508,16 @@ function Dive:SaveFromKO()
   return true
 end
 
--- the Fishing Hook: a cast into water near the cat
+-- the Fishing Hook: a cast into water near the cat (armed from its kit button, so a click into a
+-- flooded tunnel still walks or digs). false and why: "none", "wait", "dry" or "far"
 function Dive:Cast(r, c)
-  if not self.lo.kit.hook or self.hookN >= N.HOOK_PULLS or self.t - self.hookAt < N.HOOK_GAP then return false end
+  if not self.lo.kit.hook or self.hookN >= N.HOOK_PULLS then return false, "none" end
+  if self.t - self.hookAt < N.HOOK_GAP then return false, "wait" end
+  if r < 0 or r >= ROWS or c < 0 or c >= W then return false, "dry" end
   local l = self.liq and self.liq[idx(r, c)]
-  if not (l and l.k == "water") then return false end
+  if not (l and l.k == "water") then return false, "dry" end
   local cat = self.cat
-  if max(abs(r - cat.r), abs(c - cat.c)) > N.HOOK_REACH then return false end
+  if max(abs(r - cat.r), abs(c - cat.c)) > N.HOOK_REACH then return false, "far" end
   self.hookN, self.hookAt = self.hookN + 1, self.t
   local rng = PG.NewRNG(PG.Hash(self.seed, "hook", self.hookN))
   local b = DD.BiomeIndex(r)
@@ -454,7 +526,7 @@ function Dive:Cast(r, c)
     self.fish[fish] = (self.fish[fish] or 0) + 1
     self:Emit("hook", { r = r, c = c, fish = fish })
   else
-    local g = N.HOOK_GLIM * DD.BIOMES[b].v
+    local g = N.HOOK_GLIM * DD.BiomeValue(b)
     self.box.glim = self.box.glim + g
     self:Emit("hook", { r = r, c = c, glim = g })
   end
@@ -471,7 +543,6 @@ function Dive:Click(c, r, held, queued)
       self.holding = false
       return self:UseKit(tool, rr, cc)
     end
-    if self.lo.kit.hook and self:Cast(rr, cc) then self.holding = false; return true end
   end
   return click(self, c, r, held, queued)
 end
@@ -573,10 +644,16 @@ function Dive:Sense()
 end
 
 ---------------------------------------------------------------- the kit's clock (after the mine's own)
+local ULD_TOP = DD.BIOME_BY_KEY and DD.BIOME_BY_KEY.uldaman and DD.BIOME_BY_KEY.uldaman.top
 local world = Dive.World
 function Dive:World(dt)
   if world then world(self, dt) end
   if self.done then return end
+  -- the speed-run line: a dive from the surface reaching Uldaman
+  if not self.uldT and self.startRow == 0 and ULD_TOP and self.deep >= ULD_TOP then
+    self.uldT = self.t
+    self:Emit("uldaman", { t = self.t })
+  end
   if self.lunchT > 0 then self.lunchT = max(0, self.lunchT - dt) end
   local fuses = self.fuses
   local k = 1
@@ -605,5 +682,6 @@ function Dive:Result()
   for k, n in pairs(self.used or {}) do used[k] = n end
   res.finds, res.fish, res.used = finds, fish, used
   res.rareBiome = self.rarePlan and self.rarePlan.biome or nil
+  res.uldT = self.uldT
   return res
 end

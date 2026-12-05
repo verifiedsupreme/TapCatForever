@@ -188,9 +188,36 @@ def _rare(seed, load_addon):
   end
   ck(#bad == 0, "nodes: " .. table.concat(bad, ", "))
   ck(counts[B.r_blackdiamond] > counts[B.r_starruby] and counts[B.r_starruby] > 20, "60/30 in Uldaman: " .. counts[B.r_blackdiamond] .. "/" .. counts[B.r_starruby])
+  -- Blackrock Depths is held back until its milestone: no node there (and so no Blood of the Mountain)
   local blood = 0
-  for k = 1, 150 do local p = node(BASESEED + k, 7); if p and p.id == B.r_bloodmountain then blood = blood + 1 end end
-  ck(blood > 3 and blood < 40, "Blood of the Mountain from Blackrock Depths: " .. blood)
+  for k = 1, 150 do local p = node(BASESEED + k, 7); if p then blood = blood + 1 end end
+  ck(blood == 0 and not DD.BiomeOpen(7) and DD.LAST_OPEN == 6, "no nodes in held-back biomes: " .. blood)
+  -- a dive from the surface holds a node in each open rare-bearing biome, each rolled for its own depth,
+  -- so digging down by hand can turn up a Star Ruby too
+  local ruby, deadBad = 0, {}
+  for k = 1, 150 do
+    local d = DD.NewDive(BASESEED + k, { rareChance = 1, rareSure = true, start = 1 })
+    local ps = d.rarePlans or {}
+    if #ps ~= 4 or ps[1] ~= d.rarePlan then deadBad[#deadBad + 1] = "plans " .. k end
+    for _, p in ipairs(ps) do
+      if DD.BiomeIndex(p.r) ~= p.biome then deadBad[#deadBad + 1] = "row " .. k end
+      if p.biome < 5 and p.id ~= B.r_blackdiamond then deadBad[#deadBad + 1] = "tier " .. k end
+      if p.biome >= 5 and p.id == B.r_starruby then ruby = ruby + 1 end
+    end
+  end
+  ck(#deadBad == 0, "a node a biome: " .. table.concat(deadBad, ", "))
+  ck(ruby > 40 and ruby < 160, "Star Ruby nodes on dives from the surface: " .. ruby)
+  -- the first node dug is the dive's find: the others crumble back into rock
+  do
+    local d = DD.NewDive(BASESEED + 5, { rareChance = 1, rareSure = true, start = 1 })
+    for _, p in ipairs(d.rarePlans) do d:Cell(p.r, p.c) end
+    local p1, p2 = d.rarePlans[1], d.rarePlans[2]
+    ck(p1.placed and p2.placed and d:Cell(p2.r, p2.c) == p2.id, "every node laid")
+    d:FoundRare(DD.BLOCKS[p1.id], p1.r, p1.c)
+    ck(#d.finds == 1 and d:Cell(p2.r, p2.c) == p2.was and d:Cell(p2.r, p2.c) ~= p2.id, "the rest crumble")
+    d:FoundRare(DD.BLOCKS[p2.id], p2.r, p2.c)
+    ck(#d.finds == 1, "one find a dive")
+  end
   -- the same in any reading order
   local p1, d1 = node(BASESEED, 1)
   local d2 = DD.NewDive(BASESEED, { rareChance = 1, rareSure = true, start = 1 })
@@ -280,6 +307,24 @@ def _coins(seed, load_addon):
   PG.inIdle = false
   -- nothing here touches the Casino: TapCoins are only paid, never taken
   ck(T.db.coins >= c1, "no TapCoins spent")
+  -- the biomes below the Cauldron are rock only until their milestone: no first-reach coins yet
+  cat("WARRIOR")
+  rep = bank({ biome = 8, deep = 320, runSecs = 10 })
+  ck(not a.biomeFirst[7] and not a.biomeFirst[8] and a.biomeFirst[6] and DD.BiomeCoins(7) == nil and DD.BiomeCoins(6) == 150,
+    "no TapCoins for held-back biomes: " .. rep.firstCoins)
+  ck(T:DeepdelveState().firsts[7], "the cat's own card still records the reach")
+  -- and their rows pay the record bonus of the Cauldron
+  ck(DD.BiomeValue(7) == DD.BIOMES[6].v and DD.BiomeValue(10) == DD.BIOMES[6].v and DD.BiomeValue(5) == DD.BIOMES[5].v, "record rows capped")
+  do
+    local rd = DD.NewDive(BASESEED, { rec = 0, runRec = 0 })
+    steps(rd, 25)
+    rd.deep = DD.BIOMES[7].top + 9
+    local r1 = rd:Result().record
+    local want = 0
+    for row = 1, rd.deep do want = want + DD.BiomeValue(DD.BiomeIndex(row)) end
+    ck(near(r1, want) and r1 < want + 10 * (DD.BIOMES[7].v - DD.BIOMES[6].v), "the record bonus through Blackrock Depths: " .. r1)
+  end
+  cat("MAGE")
   -- chests, per account a week: a third bigger chest becomes a Pouch, a sixth Pouch becomes Trade Gold
   local awarded, tickets = {}, 0
   T.AwardChest = function(self, key) awarded[#awarded + 1] = key end
@@ -519,13 +564,19 @@ def _kit(seed, load_addon):
   -- learned, with stock in the Bag
   UNLOCK.herbalism, UNLOCK.firstaid, UNLOCK.cooking, UNLOCK.fishing = true, true, true, true
   s.mats.ghostshroom, s.mats.b_wool, s.mats.b_heavyrunecloth, s.mats.d_cod, s.mats.d_stew = 10, 9, 4, 1, 3
-  s.mats.blackmouth, s.mats.p_fort2 = 2, 1
+  s.mats.blackmouth, s.mats.p_fort2, s.mats.p_titans = 2, 1, 1
   local packed, slots = T:DeepdelvePacked()
   ck(slots == 2 and #packed == 2 and packed[1] == "lunch" and packed[2] == "bandage", "the first two of the list: " .. table.concat(packed, ","))
   info = T:DeepdelveKitTool("bandage")
   ck(info.key == "b_heavyrunecloth" and info.uses == 1 and info.heal == 2, "the best bandage with 3 in the Bag")
   info = T:DeepdelveKitTool("lunch")
   ck(info.uses == 2 and info.list[1] == "d_cod" and info.list[2] == "d_stew", "fish dishes first")
+  s.mats.d_smallfish = 1
+  info = T:DeepdelveKitTool("lunch")
+  ck(info.list[1] == "d_smallfish" and info.list[2] == "d_cod", "the cheapest fish dish first (each gives the same): " .. table.concat(info.list, ","))
+  s.mats.d_smallfish = nil
+  info = T:DeepdelveKitTool("elixir")
+  ck(info.key == "p_fort2", "the cheapest elixir first, the Flask of the Titans kept: " .. tostring(info.key))
   ck(not T:DeepdelveToggleKit("lamp"), "every slot full")
   ck(T:DeepdelveToggleKit("lunch") and T:DeepdelveToggleKit("lamp") and T:DeepdelvePacked()[2] == "lamp", "swap lunch for lamps")
   -- the kit a dive takes
@@ -581,13 +632,50 @@ def _kit(seed, load_addon):
   steps(d, 20 * 31)
   ck(near(d:Swing(), sw), "the lunch wears off")
   d:HeadUp()
+  -- what was sold from the Bag after packing is gone from the kit too: nothing is used for free
+  s.mats.d_cod, s.mats.d_stew = 1, 2
+  T.ddDive = nil
+  d = T:DeepdelveStart({ seed = BASESEED + 12 })
+  steps(d, 25)
+  s.mats.d_cod = 0
+  oil = d.oil
+  ck(not d:UseKit("lunch") and d.kitLeft.lunch == 0 and near(d.oil, oil) and s.mats.d_cod == 0, "a sold dish can't be eaten")
+  d:HeadUp()
+  -- the speed-run line: the fastest dive from the surface to Uldaman
+  local ULD = DD.BIOME_BY_KEY.uldaman.top
+  local function uldDive(seed, secs, start)
+    local sd = DD.NewDive(seed, { start = start or 1 })
+    steps(sd, 25 + math.floor(secs * 20))
+    sd:Teleport(ULD, 4)
+    sd.deep = math.max(sd.deep, ULD)
+    sd.oil = 99
+    steps(sd, 2)
+    sd:HeadUp()
+    return sd
+  end
+  st.uldBest = 0
+  local u1 = uldDive(BASESEED + 20, 40)
+  ck(u1.uldT and u1.uldT > 30 and u1.result.uldT == u1.uldT, "timed on the way down: " .. tostring(u1.uldT))
+  local ur = T:DeepdelveBank(u1.result)
+  ck(near(st.uldBest, u1.uldT) and ur.uldBest, "the first time is the best")
+  local u2 = uldDive(BASESEED + 21, 60)
+  T:DeepdelveBank(u2.result)
+  ck(near(st.uldBest, u1.uldT), "a slower dive keeps the best")
+  local u3 = uldDive(BASESEED + 22, 5)
+  T:DeepdelveBank(u3.result)
+  ck(near(st.uldBest, u3.uldT) and u3.uldT < u1.uldT, "a faster one takes it")
+  local u4 = uldDive(BASESEED + 23, 1, 3)
+  ck(u4.uldT == nil, "a lift start never counts")
+  st.uldBest = "junk"
+  DD.Repair(st)
+  ck(st.uldBest == 0, "a bad time is cleaned")
   -- Blackmouth oil and the elixir are used at the start
   st.kit = { "blackmouth", "elixir" }
   T.ddDive = nil
   local base = T:DeepdelveLoadout(1)
   d = T:DeepdelveStart({ seed = BASESEED + 3 })
   ck(near(d.oilMax, base.oil * (1 + N.BLACKMOUTH + N.WICK) / (1 + 0)) and d.pawsMax == base.paws + 1, "oil +10%, a paw")
-  ck(s.mats.blackmouth == 1 and s.mats.p_fort2 == 0, "spent at the start")
+  ck(s.mats.blackmouth == 1 and s.mats.p_fort2 == 0 and s.mats.p_titans == 1, "spent at the start, the Flask kept")
   d:HeadUp()
   -- Skinning: rope ladders (more ladders, 2 cells tall, safer falls)
   cat("HUNTER")
@@ -609,11 +697,19 @@ def _kit(seed, load_addon):
   fd:SetCell(fr, fc, 0)
   fd.liq[fr * 16 + fc] = { k = "water", p = 1 }
   local glim0 = fd.box.glim
-  ck(fd:Click(fc, fr, false) and fd.hookN == 1, "a cast")
+  fd:Click(fc, fr, false)
+  ck(fd.hookN == 0, "a plain click on water walks or digs, it never casts")
+  for _ = 1, 30 do fd:Step(0.05) end
+  fd.liq[fr * 16 + fc] = { k = "water", p = 1 }
+  fd:Teleport(fr - 1, fc)
+  ck(fd:Arm("hook") == "hook" and fd:Click(fc, fr, false) and fd.hookN == 1 and fd.tool == nil, "armed, a click casts")
   local n1 = 0
   for _, k in pairs(fd.fish) do n1 = n1 + k end
   ck(n1 == 1 or fd.box.glim > glim0, "a fish or Glimmer")
   ck(not fd:Cast(fr, fc), "5 seconds between casts")
+  ck(fd:Arm("hook") == "hook" and not fd:Click(fc + 1, fr - 1, false) and fd.hookN == 1, "a cast into dry rock does nothing")
+  local nf = DD.NewDive(BASESEED, {})
+  ck(nf:Arm("hook") == nil, "no hook, nothing to arm")
 
   -- bombs: within 3 cells, a 1.5 s fuse, ore drops as loot, the cat hurt inside the blast
   local bd = DD.NewDive(BASESEED, { bombs = 2, bombR = 1 })
@@ -668,7 +764,8 @@ def _kit(seed, load_addon):
   st.seen = {}
   T:DeepdelveNewTools()
   T:DeepdelveNewTools()
-  ck(#lines == 1 and lines[1]:find("Ghost Mushroom Lamps", 1, true), "one chat line for the new tools")
+  ck(#lines == 2 and lines[1]:find("Ghost Mushroom Lamps, Field Bandages", 1, true) and lines[1]:find(" and Fortitude Elixir in its Dive Kit", 1, true)
+    and not lines[1]:find("Fishing Hook", 1, true) and lines[2]:find("Fishing Hook", 1, true), "a comma list, the passive on its own line: " .. table.concat(lines, " | "))
 
   -- test boosts run with and without a dive (on the Mage again)
   cat("MAGE")

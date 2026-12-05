@@ -84,11 +84,12 @@ function UD.GateText(u)
   return b and string.format("Reach %s (%d yd) on this run to unlock this.", b.name, b.top) or ""
 end
 
--- the next lift stop to buy, or nil when every stop is bought
+-- the next lift stop to buy, or nil when every stop on sale is bought (the stops of held-back biomes,
+-- past DD.LIFT_OPEN, come with their milestone)
 function UD.NextLift()
   local DD = TCF.DD
   local st = TCF:DeepdelveState()
-  for b = DD.LIFT_FIRST, DD.LIFT_LAST do
+  for b = DD.LIFT_FIRST, DD.LIFT_OPEN do
     if not st.lifts[b] and DD.BIOMES[b] then return b end
   end
   return nil
@@ -112,6 +113,15 @@ function UD.BuyBest()
   if n > 0 then TCF:PlaySound("buy"); if TCF.MarkDirty then TCF:MarkDirty() end end
   UD.RefreshUpgrades()
   return n
+end
+
+-- lift stops bought, and the number on sale
+function UD.LiftCount()
+  local DD = TCF.DD
+  local st = TCF:DeepdelveState()
+  local n = 0
+  for b = DD.LIFT_FIRST, DD.LIFT_OPEN do if st.lifts[b] then n = n + 1 end end
+  return n, max(0, DD.LIFT_OPEN - DD.LIFT_FIRST + 1)
 end
 
 function UD.BuyUpgrade(key)
@@ -208,6 +218,28 @@ local function buildUpgrades(v, page)
   page.cardBy.lift = lift
 end
 
+-- the Glimmer total grows to the left from the top right corner: its icon, the hover over both and
+-- Buy best move with it, so a total in the millions never runs over them
+UD.GLIM_CHAR_W = 9                           -- GameFontNormalLarge, a digit or comma, when the width is unknown
+function UD.GlimmerWidth(page)
+  local text = page.glim.cache or ""
+  local tw = page.glim.GetStringWidth and page.glim:GetStringWidth()
+  if type(tw) ~= "number" or tw <= 0 then tw = #text * UD.GLIM_CHAR_W end
+  return max(UD.GLIM_CHAR_W, tw)
+end
+function UD.PlaceGlimmer(page)
+  local width = page.upW
+  if not width then return end
+  local tw = floor(UD.GlimmerWidth(page) + 0.5)
+  if page.glimW == tw then return end
+  page.glimW = tw
+  local right = width - 6 - tw - 4                -- the icon's right edge
+  page.glIcon:ClearAllPoints(); page.glIcon:SetPoint("TOPRIGHT", page, "TOPLEFT", right, -6)
+  page.glHover:ClearAllPoints(); page.glHover:SetPoint("TOPRIGHT", page, "TOPLEFT", width - 2, -4)
+  page.glHover:SetWidth(width - 2 - (right - 26))
+  page.best:ClearAllPoints(); page.best:SetPoint("TOPRIGHT", page, "TOPLEFT", right - 22 - 10, -6)
+end
+
 function UD.RefreshUpgrades()
   local v = UD.v
   local page = v and v.hubPages and v.hubPages.upgrades
@@ -215,6 +247,7 @@ function UD.RefreshUpgrades()
   local DD = TCF.DD
   local st = TCF:DeepdelveState()
   setText(page.glim, fmt(st.glim))
+  UD.PlaceGlimmer(page)
   local any = false
   for _, card in ipairs(page.cards) do
     local key = card.key
@@ -229,11 +262,10 @@ function UD.RefreshUpgrades()
         eff = string.format("Next stop: %s, %d yd", bio.name, bio.top)
         nxt = open and "Your dives can start there." or string.format("Reach %s on this run first.", bio.name)
       else
-        open, eff, nxt = false, "Every lift stop is yours.", ""
+        open, eff, nxt = false, "Every lift stop is yours.", "The halls below the Cauldron have no lift stops yet."
       end
-      local n = 0
-      for _ in pairs(st.lifts) do n = n + 1 end
-      lvl = string.format("%d/%d", n, DD.LIFT_LAST - DD.LIFT_FIRST + 1)
+      local n, all = UD.LiftCount()
+      lvl = string.format("%d/%d", n, all)
     else
       local u = DD.UPGRADE_BY_KEY[key]
       local L = st.up[key] or 0
@@ -301,11 +333,11 @@ local function layoutUpgrades(v, page, compact, colW)
   local W = compact and floor((colW - gap) / 2) or UD.UP_CARD_W
   local H = UD.UP_CARD_H
   local width = compact and colW or UD.HUB_W
-  page.best:ClearAllPoints(); page.glim:ClearAllPoints(); page.glIcon:ClearAllPoints(); page.glHover:ClearAllPoints()
+  page.glim:ClearAllPoints()
+  page.glimW = nil
   page.glim:SetPoint("TOPRIGHT", page, "TOPLEFT", width - 6, -8)
-  page.glIcon:SetPoint("TOPRIGHT", page, "TOPLEFT", width - 74, -6)
-  page.glHover:SetPoint("TOPRIGHT", page, "TOPLEFT", width - 2, -4)
-  page.best:SetPoint("TOPRIGHT", page, "TOPLEFT", width - 106, -6)
+  page.upW = width
+  UD.PlaceGlimmer(page)
   page.sub:SetShown(not compact)
   for i, card in ipairs(page.cards) do
     local col, row = (i - 1) % cols, floor((i - 1) / cols)

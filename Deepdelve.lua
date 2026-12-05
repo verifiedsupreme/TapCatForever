@@ -981,7 +981,7 @@ function Dive:Result()
   local safePart = sentGlim + self.box.glim
   -- the record pays only for rows the cat went down this dive: a lift ride past old ground is free
   local record = 0
-  for row = max(lo.runRec, self.startRow) + 1, self.deep do record = record + DD.BiomeAt(row).v end
+  for row = max(lo.runRec, self.startRow) + 1, self.deep do record = record + DD.BiomeValue(DD.BiomeIndex(row)) end
   local events = self.box.events or 0
   local clean = (kind == "headup" and self.clean) and true or false
   local mult = lo.mult * (clean and N.CLEAN_MULT or 1) * (self.chamber and 1.25 or 1)
@@ -1044,6 +1044,7 @@ local function defaults()
     cab = {}, relics = {}, geo = { perfect = 0, streak = 0, bestStreak = 0, best = {} },
     maps = {}, frags = 0, pirate = 0,
     firsts = {},                                   -- [biomeIndex] = the realm day this cat first reached it (M4)
+    uldBest = 0,                                   -- the fastest dive from the surface to Uldaman, in seconds (0: none)
     seen = {},                                     -- [Dive Kit tool] = true once its chat line was shown (M4)
     stats = { dives = 0, blocks = 0, ore = 0, kobolds = 0, ko = 0, secs = 0, geodes = { 0, 0, 0, 0 } },
   }
@@ -1065,7 +1066,7 @@ end
 
 local function repair(st)
   st.v = 1
-  for _, k in ipairs({ "glim", "runGlim", "lifeGlim", "bestRate" }) do st[k] = cnt(st[k]) end
+  for _, k in ipairs({ "glim", "runGlim", "lifeGlim", "bestRate", "uldBest" }) do st[k] = cnt(st[k]) end
   for _, k in ipairs({ "rec", "runRec", "dives", "heat", "ragClears", "frags", "pirate" }) do st[k] = int(st[k]) end
   st.rec, st.runRec = min(st.rec, ROWS - 1), min(st.runRec, ROWS - 1)
   st.rec = max(st.rec, st.runRec)
@@ -1121,6 +1122,7 @@ local function merge(a, b)
   repair(a); repair(b)
   for _, k in ipairs({ "rec", "runRec", "heat", "ragClears", "pirate", "dives", "bestRate" }) do b[k] = max(a[k], b[k]) end
   for _, k in ipairs({ "glim", "runGlim", "lifeGlim", "frags" }) do b[k] = a[k] + b[k] end
+  if a.uldBest > 0 and (b.uldBest <= 0 or a.uldBest < b.uldBest) then b.uldBest = a.uldBest end
   for k, v in pairs(a.up) do b.up[k] = max(b.up[k] or 0, v) end
   for _, t in ipairs({ "lifts", "cab", "relics", "seen" }) do for k, v in pairs(a[t]) do if v then b[t][k] = true end end end
   for k, v in pairs(a.firsts) do b.firsts[k] = b.firsts[k] and min(b.firsts[k], v) or v end
@@ -1200,7 +1202,7 @@ end
 function DD.LiftCost(b) return N.LIFT_BASE * N.LIFT_GROWTH ^ (b - 1) end
 function TCF:DeepdelveLiftOpen(b)
   local bio = DD.BIOMES[b]
-  return b >= DD.LIFT_FIRST and b <= DD.LIFT_LAST and bio ~= nil and self:DeepdelveState().runRec >= bio.top
+  return b >= DD.LIFT_FIRST and b <= DD.LIFT_OPEN and bio ~= nil and self:DeepdelveState().runRec >= bio.top
 end
 function TCF:DeepdelveBuyLift(b)
   local st = self:DeepdelveState()
@@ -1213,7 +1215,7 @@ function TCF:DeepdelveBuyLift(b)
 end
 function TCF:DeepdelveCanStartAt(b)
   if b == 1 then return true end
-  return self:DeepdelveState().lifts[b] == true
+  return b <= DD.LIFT_OPEN and self:DeepdelveState().lifts[b] == true
 end
 
 ---------------------------------------------------------------- a dive for the cat you play
@@ -1387,9 +1389,9 @@ DD.BOOSTS = {
     end, true },
   { "dd_lifts", "Every lift stop", function(self)
       local st = self:DeepdelveState()
-      local row = DD.BIOMES[DD.LIFT_LAST].top
+      local row = DD.BIOMES[DD.LIFT_OPEN].top
       st.rec, st.runRec = max(st.rec, row), max(st.runRec, row)
-      for b = DD.LIFT_FIRST, DD.LIFT_LAST do st.lifts[b] = true end
+      for b = DD.LIFT_FIRST, DD.LIFT_OPEN do st.lifts[b] = true end
     end },
   { "dd_replay", "Dive: start this mine again (same seed)", function(self)
       local d = TCF.ddDive

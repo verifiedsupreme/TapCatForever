@@ -30,6 +30,11 @@ N.GOLD_MIN_SECS = 30                           -- a dive this long pays the base
 N.COIN_FIRST, N.COIN_RECORD, N.COIN_RECORDS = 5, 2, 5
 -- one-time TapCoins for the first cat on the account to reach each biome (design 6.3)
 DD.BIOME_COINS = { [2] = 25, [3] = 50, [4] = 75, [5] = 100, [6] = 150, [7] = 200, [8] = 300, [9] = 400, [10] = 500 }
+-- the coins biome b pays now: none for a held-back biome (DD.BiomeOpen), whose coins wait for its milestone
+function DD.BiomeCoins(b)
+  if not DD.BiomeOpen(b) then return nil end
+  return DD.BIOME_COINS[b]
+end
 
 DD.ORE_BY_KEY = {}
 for _, o in ipairs(DD.ORES) do DD.ORE_BY_KEY[o.ore] = o end
@@ -199,7 +204,7 @@ table.insert(DD.BANK_HOOKS, function(self, st, res, report, recBefore)
       st.firsts[b] = PG.Day()
       report.firsts[#report.firsts + 1] = b
     end
-    local c = DD.BIOME_COINS[b]
+    local c = DD.BiomeCoins(b)
     local paid = 0
     if c and not a.biomeFirst[b] and not PG.inIdle then
       a.biomeFirst[b] = true
@@ -208,6 +213,15 @@ table.insert(DD.BANK_HOOKS, function(self, st, res, report, recBefore)
       report.firstCoins = report.firstCoins + c
     end
     if b > 1 and (newCat or paid > 0) then coinLine(self, b, paid) end
+  end
+  -- the speed-run line: the fastest dive from the surface to Uldaman (Dive.uldT, DeepdelveKit.lua)
+  local uld = num(res.uldT, 0)
+  if uld > 0 and not PG.inIdle then
+    local best = num(st.uldBest, 0)
+    if best <= 0 or uld < best then
+      st.uldBest = uld
+      report.uldBest = uld
+    end
   end
   report.used = res.used
   self:DeepdelveNewTools()
