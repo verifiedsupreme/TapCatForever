@@ -10,7 +10,8 @@
 --   PS.TIERS[i]            cloth tiers 1-6: key, name, skill (Tailoring to open), mat, color, green and
 --                          gold band half-widths, pins, speed (cloth units a second the clock is set for)
 --   PS.PATTERNS[i]         18 patterns (3 a tier): key, name, tier, gear (its icon's item), about
---   PS.PATTERN_BY_KEY[key] PS.MONOGRAM (the Embroidery Hoop's class crest)
+--   PS.PATTERN_BY_KEY[key] PS.MONOGRAM (the Embroidery Hoop's crest), PS.MONOGRAMS[class] (each cloth
+--                          class's own crest), PS.MonogramFor(class) -> the Monogram pattern to sew
 --   PS.Geometry(key, mirror) -> geo   the seam, cached: px, py, ps (points 3 units apart and the
 --                          length along the line to each), len, pins {x, y}, glints {s}, secs,
 --                          step (units between stitches), mirror (true: the left half, with a twin)
@@ -245,6 +246,33 @@ PS.MONOGRAM = { key = "monogram", name = "Monogram", tier = 1, secs = 20, icon =
   about = "Your class crest, sewn freehand over a velvet hoop.",
   draw = function(P) P:M(180, 40):L(380, 40):L(380, 150):C(380, 222, 322, 260, 280, 285):C(238, 260, 180, 222, 180, 150):L(180, 60):L(280, 170):L(372, 66) end }
 PS.PATTERN_BY_KEY.monogram = PS.MONOGRAM
+-- each cloth class sews its own crest: the same shield, then the class's mark inside it
+local function shield(P) P:M(180, 40):L(380, 40):L(380, 150):C(380, 222, 322, 260, 280, 285):C(238, 260, 180, 222, 180, 150):L(180, 60) end
+local function monogram(key, class, icon, crest, color, chalk, about, inner)
+  local m = { key = key, name = "Monogram", tier = 1, secs = 20, icon = icon, monogram = true, class = class, crest = crest,
+    color = color, chalk = chalk, about = about, draw = function(P) shield(P); inner(P) end }
+  PS.PATTERN_BY_KEY[key] = m
+  return m
+end
+PS.MONOGRAMS = {
+  -- the Mage: a four-pointed arcane star, as on Arcane Intellect
+  MAGE = monogram("monogram_mage", "MAGE", "Spell_Holy_MagicalSentry", "crest_mage", { 0.16, 0.20, 0.42 }, { 0.70, 0.90, 1 },
+    "The Mage crest: an arcane star inside the shield, sewn freehand over a velvet hoop.",
+    function(P) P:L(280, 98):L(293, 137):L(332, 150):L(293, 163):L(280, 202):L(267, 163):L(228, 150):L(267, 137):L(280, 104) end),
+  -- the Priest: a halo and a ray of holy light
+  PRIEST = monogram("monogram_priest", "PRIEST", "Spell_Holy_WordFortitude", "crest_priest", { 0.40, 0.34, 0.20 }, { 1, 0.96, 0.75 },
+    "The Priest crest: a halo with a ray of holy light, sewn freehand over a velvet hoop.",
+    function(P) P:L(280, 110):A(280, 148, 38, 38, -90, 270, 40):L(280, 232) end),
+  -- the Warlock: fel horns over a shadow crown
+  WARLOCK = monogram("monogram_warlock", "WARLOCK", "Spell_Shadow_ShadowBolt", "crest_warlock", { 0.22, 0.12, 0.28 }, { 0.65, 1, 0.45 },
+    "The Warlock crest: fel horns over a shadow crown, sewn freehand over a velvet hoop.",
+    function(P) P:L(212, 84):C(220, 172, 340, 172, 348, 84):L(318, 150):L(280, 118):L(242, 150) end),
+}
+PS.MONOGRAM.crest = "crest"
+-- the Monogram of a class (a class without its own crest gets the shield and chevron)
+function PS.MonogramFor(class)
+  return PS.MONOGRAMS[type(class) == "string" and class:upper() or ""] or PS.MONOGRAM
+end
 
 ---------------------------------------------------------------- geometry
 local function resample(pts, step)

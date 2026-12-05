@@ -42,7 +42,8 @@
 --                  only `uncapped = true` turns the daily cap off. Each named pool has its own
 --                  day counter and caps (a pack hunt, a Bolt); a pool with idle = true is the only
 --                  gold idle code may pay (with that pool's own cap, never uncapped)
---       coins      { day = 40 } TapCoins a day per account from this game
+--       coins      { day = 40 } TapCoins a day per account from this game; every game together
+--                  also stays inside one shared cap of PG.COINS_DAY (40) a day per account
 --       rare       { day = 2, account = n, pity = 12 or fn(self, st) } rare finds a day per cat
 --                  and (optional) per account, pity tries
 --       chests     { big = 2, pouches = 5 } chests a week per account
@@ -70,6 +71,7 @@
 --     TCF.PG.DayResetIn(t)  TCF.PG.WeekResetIn(t)  TCF.PG.Clock(secs) -> "2 h 05 min"
 --   Counters (daily or weekly, per cat or per account)
 --     TCF:PGUsed(key, name, period, per) -> n            period "day" | "week", per "cat" | "account"
+--                                    | "shared" (one account table for every game, TCF.db.pgkit)
 --     TCF:PGAddCount(key, name, n, period, per) -> new total
 --     TCF:PGTake(key, name, want, cap, period, per) -> granted (adds it; never past cap)
 --     TCF:PGOnce(key, flag, per) -> true the first time only (marks it)
@@ -91,7 +93,8 @@
 --                                    opts.pool (a named pool of pay.pools; nil: the main one)
 --     TCF:PGPayLeft(key, pool) -> full-rate seconds left today, all seconds left today
 --   Rare finds (daily cap per cat and per account, pity)
---     TCF:PGRareRoll(key, spot, chance, opts) -> find or nil (pity counts misses)
+--     TCF:PGRareRoll(key, spot, chance, opts) -> find or nil (pity counts misses; opts.noPity:
+--                                    this roll neither counts nor cashes in pity)
 --     TCF:PGRareGive(key, spotOrKey, opts) -> find or nil (the cat's own family's find of that
 --                                    tier; respects the caps and resets pity; opts.uncapped: a
 --                                    find on top of the caps, as a cache's, pity untouched)
@@ -263,8 +266,23 @@ function TCF:PGOpen(key)
 end
 
 ---------------------------------------------------------------- counters
+-- the kit's own account table, shared by every game (TCF.db.pgkit.pg): the TapCoin cap all the
+-- mini-games share
+PG.COINS_DAY = 40
+local function sharedPG(self)
+  local db = self.db
+  if type(db) ~= "table" then scratch._kit = scratch._kit or repairPG({}); return scratch._kit end
+  if type(db.pgkit) ~= "table" then db.pgkit = {} end
+  local k = db.pgkit
+  if type(k.pg) ~= "table" then k.pg = {} end
+  return repairPG(k.pg)
+end
+PG.SharedPG = sharedPG
 local function bucket(self, key, period, per)
-  local p = (per == "account") and self:PGAccount(key).pg or self:PGState(key).pg
+  local p
+  if per == "shared" then p = sharedPG(self)
+  elseif per == "account" then p = self:PGAccount(key).pg
+  else p = self:PGState(key).pg end
   local now = (period == "week") and PG.Week() or PG.Day()
   local f, c = (period == "week") and "wk" or "day", (period == "week") and "w" or "d"
   -- a later day starts over; an earlier one (a clock moved back) keeps what was used
@@ -567,24 +585,35 @@ function TCF:PGRareRoll(key, spot, chance, opts)
   local st = self:PGState(key)
   local target = pityTarget(self, g, st)
   local roll = opts.rng and opts.rng:Next() or math.random()
-  if roll < num(chance, 0) or (target > 0 and st.pg.pity + 1 >= target) then
+  -- opts.noPity: a plain roll that neither counts toward pity nor cashes it in (a game whose pity
+  -- counts only its best grades)
+  local pity = not opts.noPity
+  if roll < num(chance, 0) or (pity and target > 0 and st.pg.pity + 1 >= target) then
     local r = self:PGRareGive(key, spot, { fam = opts.fam, rng = opts.rng })   -- a roll is always inside the caps
     if r then return r end
   end
-  st.pg.pity = st.pg.pity + 1
+  if pity then st.pg.pity = st.pg.pity + 1 end
   return nil
 end
 
 ---------------------------------------------------------------- TapCoins and chests (per account)
+-- every mini-game shares one TapCoin cap a day per account (PG.COINS_DAY); a game's own coins.day
+-- can only be lower
+function TCF:PGCoinsShared() return max(0, num(PG.COINS_DAY, 40) - self:PGUsed(nil, "coins", "day", "shared")) end
 function TCF:PGCoinsLeft(key)
   local cap = num((game(key).coins or {}).day, 0)
-  return max(0, cap - self:PGUsed(key, "coins", "day", "account"))
+  return max(0, min(cap - self:PGUsed(key, "coins", "day", "account"), self:PGCoinsShared()))
 end
 function TCF:PGCoins(key, n)
   local g = game(key)
   if PG.inIdle or not self.AddCoins then return 0 end
-  local got = floor(self:PGTake(key, "coins", floor(num(n, 0)), num((g.coins or {}).day, 0), "day", "account"))
-  if got > 0 then self:AddCoins(got) end
+  local want = min(floor(num(n, 0)), self:PGCoinsShared())
+  if want <= 0 then return 0 end
+  local got = floor(self:PGTake(key, "coins", want, num((g.coins or {}).day, 0), "day", "account"))
+  if got > 0 then
+    self:PGAddCount(nil, "coins", got, "day", "shared")
+    self:AddCoins(got)
+  end
   return got
 end
 
@@ -942,6 +971,8 @@ local function resetPeriod(self, field, data)
     local a = self.db and self.db[g.account]
     if type(a) == "table" and type(a.pg) == "table" then a.pg[field] = nil; a.pg[data] = {} end
   end
+  local k = sharedPG(self)
+  k[field] = nil; k[data] = {}
 end
 function PG.ResetDaily(self) resetPeriod(self, "day", "d") end
 function PG.ResetWeekly(self) resetPeriod(self, "wk", "w") end
@@ -978,6 +1009,8 @@ function PG.RegisterBoosts()
     R(group, g.key .. "_daily", "Reset daily limits", function(self)
       local st, a = self:PGState(g.key), self:PGAccount(g.key)
       st.pg.day, st.pg.d, a.pg.day, a.pg.d = nil, {}, nil, {}
+      local k = sharedPG(self)
+      k.day, k.d = nil, {}
     end, { all = true })
     if g.idle then
       R(group, g.key .. "_cart", "Fill the helper cart", function(self)

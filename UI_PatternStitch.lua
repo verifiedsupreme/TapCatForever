@@ -140,6 +140,11 @@ function UIPS.DrawPattern()
   local cc = chalkColor(p)
   local cl = patternColor(p)
   S.cloth:SetVertexColor(cl[1], cl[2], cl[3])
+  -- a Monogram: the class crest, faint under the chalk, like an embroidery transfer
+  if r.mono then
+    if not S.crestBg then S.crestBg = tex(S.field, "BACKGROUND", nil, 230, 230); S.crestBg:SetAlpha(0.28) end
+    S.crestBg:SetTexture(ART .. (p.crest or "crest")); at(S.crestBg, CW / 2, 162); S.crestBg:Show()
+  elseif S.crestBg then S.crestBg:Hide() end
   -- chalk dashes every 6 units (and the copy for the Twin Needle)
   local n = 0
   local function dash(x, y)
@@ -193,8 +198,9 @@ function UIPS.DrawPattern()
   S.needleX, S.needleY = S.startX, S.startY
   UIPS.PlaceNeedle()
   local st = TCF:PSState()
-  S.needle:SetTexture(ART .. (st.silver and "needle_silver" or "needle"))
-  S.twin:SetTexture(ART .. (st.silver and "needle_silver" or "needle"))
+  local silver = st.silver and not st.silverOff
+  S.needle:SetTexture(ART .. (silver and "needle_silver" or "needle"))
+  S.twin:SetTexture(ART .. (silver and "needle_silver" or "needle"))
   UIPS.RefreshHud()
 end
 
@@ -269,7 +275,7 @@ function UIPS.Press()
   if seam:Grab(x, y) then
     if not S.round.begun then
       local fresh = TCF:PSBegin(S.round)
-      S.banner:Play(fresh and "Fresh round" or "Practice round", fresh and "Trade Gold, reputation and finds on this one" or "Stitches, stars and skill", fresh and GOLD or WHITE)
+      S.banner:Play(fresh and "Fresh round" or "Practice round", fresh and "Trade Gold, skill, reputation and finds on this one" or "Stitches and stars", fresh and GOLD or WHITE)
     end
     S.holding = true
     S.start:Hide()
@@ -391,12 +397,16 @@ function UIPS.ShowResult(res)
     hex(COL.g), r.G, hex(COL.y), r.Y, hex(COL.r), r.R, floor(r.accuracy * 100 + 0.5), r.glintsHit, r.glints,
     r.pricks > 0 and string.format(", %d pin %s", r.pricks, r.pricks == 1 and "prick" or "pricks") or "",
     r.completion < 1 and string.format(", %d%% sewn", floor(r.completion * 100)) or ""))
+  -- every reward line has a slot; should a round ever give more, the last slot says how many more
+  local nl, slots = #res.lines, #O.lines
   for i, fs in ipairs(O.lines) do
     local l = res.lines[i]
-    if l then
+    if i == slots and nl > slots then
+      fs:SetText(string.format("...and %d more", nl - slots + 1)); fs:SetTextColor(0.75, 0.75, 0.75); fs:Show()
+    elseif l then
       local c = l.color or WHITE
       fs:SetText(l.text); fs:SetTextColor(c[1], c[2], c[3]); fs:Show()
-    else fs:Hide() end
+    else fs:SetText(""); fs:Hide() end
   end
   local st = TCF:PSState()
   O.again:SetText((st.mono or 0) > 0 and "Sew a Monogram" or "Sew again")
@@ -451,9 +461,9 @@ function UIPS.RefreshSide()
   if not open then
     info = st.freeTry and "Your free practice round is used." or "One free practice round on Brown Linen Vest."
   elseif st.saveFresh or n < 1 then
-    info = "Next round: practice. Stitches, stars and Tailoring skill."
+    info = "Next round: practice. Stitches and stars."
   else
-    info = "Next round: Fresh. Trade Gold, Silken Thread reputation, TapCoins and a chance at a rare find, on top of 3 times the Stitches."
+    info = "Next round: Fresh. Trade Gold, Tailoring skill, Silken Thread reputation, TapCoins and a chance at a rare find, on top of 3 times the Stitches."
   end
   S.side.info:SetText(info)
   S.side.spools:SetText(string.format("|T%sspool:16:16|t %d / %d spools   |T%sseam:16:16|t %d seams", ART, st.spools or 0, TCF:PSSpoolCap(st), ART, st.seams or 0))
@@ -474,7 +484,7 @@ local function buildSide(parent)
   side.keep:SetPoint("TOPLEFT", 12, y - 52)
   Ui.Tip(side.keep, function(tt)
     tt:AddLine("Fresh rounds", 1, 0.82, 0)
-    tt:AddLine("A Fresh round is used when you pick up the needle. Turn this to saving to practise a hard pattern first: practice rounds still give Stitches, stars and Tailoring skill.", 1, 1, 1, true)
+    tt:AddLine("A Fresh round is used when you pick up the needle. Turn this to saving to practise a hard pattern first: practice rounds still give Stitches and stars.", 1, 1, 1, true)
   end)
   side.stitches = Ui.Text(side, "GameFontHighlight", "", "LEFT"); side.stitches:SetPoint("TOPLEFT", 12, y - 82)
   side.spools = Ui.Text(side, "GameFontHighlightSmall", "", "LEFT"); side.spools:SetPoint("TOPLEFT", 12, y - 102)
@@ -559,7 +569,9 @@ local function buildSide(parent)
   side.mono:SetPoint("TOPLEFT", 12, y - 326)
   Ui.Tip(side.mono, function(tt)
     tt:AddLine("Monogram", 1, 0.82, 0)
-    tt:AddLine("A 20 second round over your class crest that pays 5 times the Stitches. The Embroidery Hoop gives one after every 5th S grade (hold 3).", 1, 1, 1, true)
+    tt:AddLine("A 20 second round over your class crest that pays 5 times the Stitches of a round on your best cloth. The Embroidery Hoop gives one after every 5th S grade (hold 3).", 1, 1, 1, true)
+    local m = PS().MonogramFor(TCF.db and TCF.db.class)
+    tt:AddLine(m.about, 0.8, 0.8, 0.8, true)
   end)
   side.info = Ui.Text(side, "GameFontHighlightSmall", "", "LEFT"); side.info:SetPoint("TOPLEFT", 12, y - 356); side.info:SetWidth(198)
   side.info:SetTextColor(0.9, 0.85, 0.7)
@@ -607,14 +619,17 @@ local function buildSew(page)
   S.hint = Ui.Text(tbl, "GameFontHighlightSmall", "", "LEFT"); S.hint:SetPoint("TOPLEFT", 112, -398); S.hint:SetWidth(300)
   S.hint:SetTextColor(0.25, 0.15, 0.08)
   -- the result card
-  local O = TCF.UI.PG.Overlay(tbl, { w = 440, h = 270, title = "Seam finished", dim = 0.35 })
+  -- the result card: 13 reward lines (a Fresh S with a new record can give 12), each wrapping onto a
+  -- second line when it must, chained so a wrapped line pushes the rest down
+  local O = TCF.UI.PG.Overlay(tbl, { w = 520, h = 380, title = "Seam finished", dim = 0.35 })
   S.result = O
   O.grade = Ui.Text(O.content, "GameFontNormalLarge", "", "CENTER"); O.grade:SetPoint("TOP", 0, -2)
-  O.stats = Ui.Text(O.content, "GameFontHighlightSmall", "", "CENTER"); O.stats:SetPoint("TOP", 0, -26); O.stats:SetWidth(410)
+  O.stats = Ui.Text(O.content, "GameFontHighlightSmall", "", "CENTER"); O.stats:SetPoint("TOP", 0, -26); O.stats:SetWidth(490)
   O.lines = {}
-  for i = 1, 9 do
-    local fs = Ui.Text(O.content, "GameFontHighlightSmall", "", "LEFT"); fs:SetPoint("TOPLEFT", 14, -56 - (i - 1) * 15); fs:SetWidth(400)
-    if fs.SetWordWrap then fs:SetWordWrap(false) end
+  for i = 1, 13 do
+    local fs = Ui.Text(O.content, "GameFontHighlightSmall", "", "LEFT"); fs:SetWidth(484)
+    if i == 1 then fs:SetPoint("TOPLEFT", 14, -54) else fs:SetPoint("TOPLEFT", O.lines[i - 1], "BOTTOMLEFT", 0, -3) end
+    if fs.SetWordWrap then fs:SetWordWrap(true) end
     O.lines[i] = fs
   end
   O.again = Ui.Button(O.content, "Sew again", 130, 22, function()
@@ -900,6 +915,19 @@ local function buildSeason(page)
     tt:AddLine("You get the Thimbles shown. Your Stitches, this Season's Stitches and your upgrades start over, except what your Thimbles keep. Kittens stay hired only as far as your Thimbles keep them.", 1, 1, 1, true)
     tt:AddLine("Stars, records, spools, Finishing Seams, Bolts, Fresh rounds and every daily limit stay as they are.", 0.8, 0.8, 0.8, true)
   end)
+  -- the Silver Thimble look (50 Thimbles): the Shears on the spots page and the needle here
+  Z.silver = Ui.Button(top, "Silver Thimble: on", 190, 24, function()
+    local st = TCF:PSState()
+    TCF:PSSetSilver(st.silverOff and true or false)
+    TCF:PlaySound("click")
+    UIPS.Refresh()
+    if S.round then UIPS.DrawPattern() end
+  end)
+  Z.silver:SetPoint("BOTTOMRIGHT", -14, 14)
+  Ui.Tip(Z.silver, function(tt)
+    tt:AddLine("Silver Thimble", 1, 0.82, 0)
+    tt:AddLine("Your 50 Thimble look: your Shears on the spots page shine silver and get the name Silver, and you sew with a silver needle. It is a look only. The Hall of Renown's Gilded Tool shows instead while it is on.", 1, 1, 1, true)
+  end)
   local C = TCF.UI.PG.Overlay(page, { w = 420, h = 180, title = "Close the Season", dim = 0.5 })
   Z.confirm = C
   C.text = Ui.Text(C.content, "GameFontHighlight", "", "CENTER"); C.text:SetPoint("TOP", 0, -6); C.text:SetWidth(390)
@@ -940,6 +968,20 @@ local function buildSeason(page)
     tt:AddLine("Thimble milestones", 1, 0.82, 0)
     for _, k in ipairs(PS().THIMBLE_KEEPS) do tt:AddLine(string.format("%d: %s", k.n, k.text), 1, 1, 1, true) end
   end)
+  local tipT = CreateFrame("Frame", nil, page); tipT:SetAllPoints(Z.tiers); tipT:EnableMouse(true)
+  Ui.Tip(tipT, function(tt)
+    tt:AddLine("Workroom tiers", 1, 0.82, 0)
+    tt:AddLine("Each tier opens with Stitches sewn this Season, and the later ones also need your real Tailoring skill, your Silken Thread rank and Renown earned with this cat. Closing a Season starts the Stitches over, so you earn the tiers again (faster with every Thimble).", 1, 1, 1, true)
+    for i, w in ipairs(PS().WORKROOM) do
+      if i > 1 then
+        local need = { string.format("%s Stitches this Season", big(w.season)) }
+        if w.skill then need[#need + 1] = "Tailoring " .. w.skill end
+        if w.rank then need[#need + 1] = w.rank .. " with the Silken Thread" end
+        if w.renownEver then need[#need + 1] = w.renownEver .. " Renown" end
+        tt:AddLine(w.name .. ": " .. table.concat(need, ", "), 0.85, 0.85, 0.85, true)
+      end
+    end
+  end)
   local tipW = CreateFrame("Frame", nil, page); tipW:SetAllPoints(Z.wall); tipW:EnableMouse(true)
   Ui.Tip(tipW, function(tt)
     tt:AddLine("The Workroom wall", 1, 0.82, 0)
@@ -960,14 +1002,16 @@ local function refreshSeason()
   Z.gain:SetText(gain >= PS().SEASON_MIN and string.format("Closing now gives |cffffd100%d Thimbles|r.", gain)
     or string.format("Closing needs at least %d new Thimbles (you would get %d).", PS().SEASON_MIN, gain))
   Z.close:SetEnabled(TCF:PSOpen() and gain >= PS().SEASON_MIN and not (S.round and S.round.begun and not S.round.done))
+  setShown(Z.silver, PS().SilverOwned(TCF))
+  Z.silver:SetText(st.silverOff and "Silver Thimble: off" or "Silver Thimble: on")
   for i, k in ipairs(PS().THIMBLE_KEEPS) do
     local ok = st.thimbles >= k.n
-    Z.keeps.rows[i]:SetText(string.format("%s%d|r  %s", ok and "|cff66ff66" or "|cff888888", k.n, k.text))
+    Z.keeps.rows[i]:SetText(string.format("%s%d|r  %s", ok and "|cff66ff66" or "|cff888888", k.n, k.short or k.text))
   end
   local t = TCF:PSTier()
   for i, w in ipairs(PS().WORKROOM) do
     local ok = t >= i
-    local need = { i == 1 and "where every tailor starts" or string.format("%s Stitches this Season", big(w.season)) }
+    local need = { i == 1 and "where every tailor starts" or string.format("%s Stitches", big(w.season)) }
     if w.skill then need[#need + 1] = "Tailoring " .. w.skill end
     if w.rank then need[#need + 1] = w.rank end
     if w.renownEver then need[#need + 1] = w.renownEver .. " Renown" end
@@ -975,7 +1019,7 @@ local function refreshSeason()
   end
   for i, w in ipairs(PS().WALL) do
     local ok = st.wall[w.key]
-    Z.wall.rows[i]:SetText(string.format("%s%s|r  %s", ok and "|cffffd100" or "|cff888888", w.name, ok and "on the wall" or w.text))
+    Z.wall.rows[i]:SetText(string.format("%s%s|r  %s", ok and "|cffffd100" or "|cff888888", w.name, ok and "on the wall" or (w.short or w.text)))
   end
   Z.titles:SetText("Titles: the Needleworker (25 Thimbles), the Couturier (100), Royal Tailor (250, with Bobbin the white cat), Seamstress of Stormwind (54 stars).")
 end
@@ -1049,7 +1093,7 @@ local function build(win)
   H.text:SetText(table.concat({
     "|cffffd100Sew.|r Press and hold on the needle, then follow the chalk line to its end before the clock runs out. Stitches on the line are green, a little off gold, far off red. Pins prick your paw and break your streak. Sew through glints for extra Stitches.",
     "|cffffd100Grades.|r Accuracy, how much you sewed and the time left make a grade: C, B, A or S.",
-    "|cffffd100Fresh rounds.|r You store 4, one comes back every 3 hours. A Fresh round pays Trade Gold (seconds of your cat's own cloth income), Silken Thread reputation, TapCoins, an S a Spool of Gold Thread, and an A or S a chance at a rare find. Practice rounds still give Stitches, stars and skill.",
+    "|cffffd100Fresh rounds.|r You store 4, one comes back every 3 hours. A Fresh round pays Trade Gold (seconds of your cat's own cloth income), Tailoring skill (5 points a day at most), Silken Thread reputation, TapCoins, an S a Spool of Gold Thread, and an A or S a chance at a rare find (sure after 12 S seams without one). Practice rounds still give Stitches and stars.",
     "|cffffd100The Workroom.|r Stitches buy upgrades and Apprentice Kittens, who keep sewing while you're away. Better workrooms open with more Stitches this Season and a better Tailoring trade.",
     "|cffffd100Seasons.|r Close one for Thimbles: +10% Stitches each, for good, and milestones that keep upgrades.",
     "Pattern Stitch is the Tailoring game of Mage, Priest and Warlock cats.",
@@ -1135,6 +1179,50 @@ do
     table.insert(TCF.UI.PROF_HEADER, { key = "ps", build = UIPS.HeaderButton, refresh = UIPS.HeaderRefresh })
   end
 end
+
+---------------------------------------------------------------- the Workroom wall in the Guild view
+-- UI_Professions.lua calls UIPS.GuildAttach(gHead) once when it builds the Guild view's header and
+-- UIPS.GuildRefresh(gHead) on every refresh: a cloth cat's four wall keepsakes, framed, top right
+-- (gold once earned, grey until then)
+function UIPS.GuildAttach(gHead)
+  if not gHead or gHead.psWall then return end
+  local Ui = U()
+  local wall = CreateFrame("Frame", nil, gHead)
+  wall:SetSize(4 * 22, 20); wall:SetPoint("TOPRIGHT", -8, -5)
+  wall.slots = {}
+  for i, w in ipairs(PS().WALL) do
+    local f = CreateFrame("Frame", nil, wall)
+    f:SetSize(20, 20); f:SetPoint("LEFT", (i - 1) * 22, 0); f:EnableMouse(true)
+    f.frame = tex(f, "BACKGROUND", "Interface\\Buttons\\WHITE8X8"); f.frame:SetAllPoints()
+    f.icon = tex(f, "ARTWORK", TCF.Icon(w.icon)); f.icon:SetPoint("TOPLEFT", 2, -2); f.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    f.w = w
+    Ui.Tip(f, function(tt)
+      local st = TCF:PSState()
+      tt:AddLine("The Workroom wall: " .. w.name, 1, 0.82, 0)
+      tt:AddLine(w.text, 1, 1, 1, true)
+      tt:AddLine(st.wall[w.key] and "On your wall." or "Not on your wall yet. Wall goals give no reward, just a framed keepsake.", 0.7, 0.7, 0.7, true)
+    end)
+    wall.slots[i] = f
+  end
+  gHead.psWall = wall
+  if gHead.name and gHead.name.SetWidth then gHead.name:SetWidth(370) end
+  UIPS.GuildRefresh(gHead)
+end
+function UIPS.GuildRefresh(gHead)
+  local wall = gHead and gHead.psWall
+  if not wall then return end
+  local show = TCF.db and TCF:PSOpen() and TCF.CraftProf and TCF:CraftProf() == "tailoring"
+  setShown(wall, show)
+  if not show then return end
+  local st = TCF:PSState()
+  for _, f in ipairs(wall.slots) do
+    local on = st.wall[f.w.key] and true or false
+    if on then f.frame:SetVertexColor(1, 0.82, 0.25) else f.frame:SetVertexColor(0.25, 0.22, 0.2) end
+    f.icon:SetDesaturated(not on)
+    f.icon:SetAlpha(on and 1 or 0.45)
+  end
+end
+TCF.UI.PSGuildAttach, TCF.UI.PSGuildRefresh = UIPS.GuildAttach, UIPS.GuildRefresh
 
 ---------------------------------------------------------------- test tools
 if TCF.RegisterTestBoost then

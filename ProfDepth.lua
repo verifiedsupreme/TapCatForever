@@ -455,6 +455,8 @@ function TCF:BuyRenownPerk(key)
   local rank = d.perks[key] or 0
   local cost = p.costs[rank + 1]
   if not cost then return false, "Already at the top rank." end
+  -- (1.8.0) a perk only some cats can use (a mini-game's side perk): p.can(self) -> bool
+  if p.can and not p.can(self) then return false, p.cantWhy or "This cat can't use that perk." end
   if (d.rp or 0) < cost then return false, string.format("You need %d Renown points.", cost) end
   d.rp = d.rp - cost
   d.perks[key] = rank + 1

@@ -1,7 +1,7 @@
 """Pattern Stitch art (UI_PatternStitch.lua, PatternStitch.lua): the cutting table, a bolt of cloth
 (pale, tinted per cloth in the game), the needle and the Silver Thimble needle, a pin, a glint, the
 Workroom backdrop and small icons (thimble, spool of gold thread, bolt, kitten, finishing seam,
-monogram crest), the Chalk Dust tap effect sprite and two cosmetics: the Tailor's Measuring Tape
+monogram crest, and the Mage, Priest and Warlock crests), the Chalk Dust tap effect sprite and two cosmetics: the Tailor's Measuring Tape
 (accessory) and the Royal Pincushion Cap (head), drawn in the cosmetics canvas of
 tools/vector_items.py like every other cartoon piece.
 Same flat sticker style with thick dark outlines (INK) as the Casino, the mini-game kit and the cat.
@@ -197,6 +197,43 @@ def crest():
     return o
 
 
+def _shield(fill, rim):
+    o = P("M 32 6 L 54 14 Q 56 40 32 58 Q 8 40 10 14 Z", fill, 3.5)
+    o += L("M 32 10 L 50 16 Q 52 38 32 53 Q 12 38 14 16 Z", rim, 1.4, .6)
+    return o
+
+
+def crest_mage():
+    """the Mage's Monogram crest: an arcane star on a deep blue shield"""
+    o = _shield("#3b4fb8", "#a8c8ff")
+    o += P(star(4, 15, 4.5, 32, 30), "#bfe6ff", 2.6)
+    o += P(star(4, 6, 2, 32, 30), "#ffffff", 0)
+    for x, y in ((20, 20), (45, 22), (24, 44), (42, 42)):
+        o += C(x, y, 1.6, "#ffffff", 0)
+    return o + shine(24, 18, 5, 3, -30, .45)
+
+
+def crest_priest():
+    """the Priest's Monogram crest: a holy sun and its beam of light on a white shield"""
+    o = _shield("#f2eee2", "#ffffff")
+    o += P("M 29 32 L 35 32 L 39 48 L 25 48 Z", "#ffe680", 0, .75)
+    for a in range(0, 360, 45):
+        x0, y0 = 32 + 11 * math.cos(math.radians(a)), 24 + 11 * math.sin(math.radians(a))
+        x1, y1 = 32 + 16 * math.cos(math.radians(a)), 24 + 16 * math.sin(math.radians(a))
+        o += L("M %.1f %.1f L %.1f %.1f" % (x0, y0, x1, y1), GOLD2, 2.6)
+    o += C(32, 24, 8.5, GOLD, 2.6) + C(32, 24, 4, "#fff6c8", 0)
+    return o + shine(24, 18, 5, 3, -30, .5)
+
+
+def crest_warlock():
+    """the Warlock's Monogram crest: fel horns over a shadow crown on a violet shield"""
+    o = _shield("#4a2466", "#c79bff")
+    o += P("M 18 16 Q 16 34 32 38 Q 48 34 46 16 Q 42 30 32 31 Q 22 30 18 16 Z", "#e8dcc4", 2.6)
+    o += P("M 22 46 L 24 38 L 28 43 L 32 36 L 36 43 L 40 38 L 42 46 Z", "#2a1238", 2.4)
+    o += P("M 32 18 Q 27 24 30 29 Q 32 31 34 29 Q 37 24 32 18 Z", "#7dff5a", 1.8)
+    return o + shine(24, 18, 5, 3, -30, .4)
+
+
 def lens():
     o = C(26, 26, 16, "#d8f0ff", 4) + C(26, 26, 11, "none", 2).replace(INK, "#ffffff") + L("M 38 38 L 56 56", INK, 9) + L("M 38 38 L 56 56", "#b07a44", 5)
     return o + P(star(4, 6, 1.6, 26, 26), "#fff2a0", 1.4)
@@ -305,7 +342,8 @@ def pincushion():
 
 SMALL = {"pin": pin, "glint": glint, "start": needle_hole}
 ICONS = {"needle": needle, "needle_silver": lambda: needle(True), "thimble": thimble, "spool": spool, "bolt": bolt,
-         "seam": seam, "kitten": kitten, "crest": crest, "lens": lens}
+         "seam": seam, "kitten": kitten, "crest": crest, "lens": lens,
+         "crest_mage": crest_mage, "crest_priest": crest_priest, "crest_warlock": crest_warlock}
 
 
 def render(d, items, w, h=None):

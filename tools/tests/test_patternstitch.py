@@ -5,15 +5,17 @@
 # pins and glints where they belong, the Twin Needle's half-size copy.
 # Rules: who plays (cloth cats) and the one free practice round for the rest; Fresh rounds pay seconds
 # of the cat's own income through ONE EarnGold and at most 12 a day; practice pays no gold or coins;
-# reputation and TapCoin caps (coins per account); spools, the Tailor's Eye and the Masterwork cap;
-# rare finds (A or S, pity, 4 a day per account); skill-ups only when Tailoring is learned; upgrades
+# reputation and TapCoin caps (coins per account, one cap shared by every mini-game); spools, the
+# Tailor's Eye and the Masterwork cap; rare finds (A or S, pity from S seams only, 4 a day per account);
+# skill-ups from Fresh rounds only, 5 a day, at teach levels near each tier's skill; upgrades
 # and Workroom tiers with their real-profession gates; kittens (ceiling, offline share with the Night
-# Lamp, never gold), the Spool Winder once a day; Bolts (rack, seam, 2 a day, own pool); Monograms and
-# the Twin Needle; Season close (gain, minimum, keeps, a weekly spool, no caps refilled); milestones
+# Lamp, never gold), the Spool Winder once a day; Bolts (rack, seam, 2 a day, own pool); Monograms (a
+# crest per class, paid at the best cloth tier) and the Twin Needle; the Silver Thimble hand tool; Season close (gain, minimum, keeps, a weekly spool, no caps refilled); milestones
 # (items once per cat, TapCoins once per account, titles, Bobbin); merge; repair of broken saves; the
-# Trade Quest counter; the Nimble Needle perk; test boosts.
+# Trade Quest counter; the Nimble Needle perk (cloth cats only); test boosts.
 # UI: the header button, the takeover and its four tabs, sewing with the cursor, the result card,
-# buying, closing a Season, the locked card and the free round, no new textures once warm.
+# buying, closing a Season, the locked card and the free round, no new textures once warm, the
+# result card's room for every line, the Workroom wall in the Guild view.
 # Plain text: no exclamation marks or em dashes in player-facing strings and the notes.
 import os, re
 
@@ -118,6 +120,27 @@ def _data(seed, load_addon):
   end
   local g = PS.Geometry("monogram")
   ck(g and g.secs == 20 and #g.pins == 0, "the Monogram: 20 s, no pins")
+  -- each cloth class's own crest: inside the cloth, 20 s, no pins, a clean seam is an S
+  local nm = 0
+  for cl, m in pairs(PS.MONOGRAMS) do
+    nm = nm + 1
+    ck(m.monogram and m.class == cl and PS.PATTERN_BY_KEY[m.key] == m and PS.MonogramFor(cl) == m, "the " .. cl .. " Monogram")
+    local mg = PS.Geometry(m.key)
+    ck(mg.secs == 20 and #mg.pins == 0, "20 s, no pins " .. m.key)
+    local inside = true
+    for i = 1, #mg.px do if mg.px[i] < 4 or mg.py[i] < 4 or mg.px[i] > PS.CW - 4 or mg.py[i] > PS.CH - 4 then inside = false end end
+    ck(inside, "inside the cloth " .. m.key)
+    local seam = PS.NewSeam(m.key)
+    seam:Grab(mg.px[1], mg.py[1])
+    local s, speed = 0, mg.len / mg.secs * 1.3
+    while not seam:Done() do
+      s = s + speed / 30
+      local x, y = PS.PointAt(mg, math.min(s, mg.len))
+      seam:Step(1 / 30); seam:Move(x, y)
+    end
+    ck(PG.Grade("ps", seam:Result().score).key == "S", "a clean Monogram is an S " .. m.key)
+  end
+  ck(nm == 3 and PS.MonogramFor("WARRIOR") == PS.MONOGRAM and PS.MonogramFor(nil) == PS.MONOGRAM, "three class crests and a fallback")
   -- grabbing only near the needle; the clock waits for it
   local seam = PS.NewSeam("linenvest")
   ck(not seam:Grab(300, 200), "a grab away from the needle does nothing")
@@ -204,6 +227,19 @@ def _rules(seed, load_addon):
   local c0 = T.db.coins
   local pr = play("linenvest")
   ck(pr.fresh and (pr.coins or 0) == 0 and T.db.coins == c0, "the TapCoin cap is per account")
+  -- every mini-game shares the one cap of 40 a day per account
+  PG.Register({ key = "pgtest", name = "Test Game", coins = { day = 40 } })
+  ck(T:PGCoinsLeft("pgtest") == 0 and T:PGCoins("pgtest", 5) == 0, "a second mini-game gets none of the 40 already paid")
+  T.db.pgkit.pg.d = {}
+  ck(T:PGCoins("pgtest", 50) == 40, "a game's own cap: " .. T:PGUsed(nil, "coins", "day", "shared"))
+  T.db.ps.pg.d.coins = 0
+  ck(T:PGCoinsLeft("ps") == 0 and T:PGCoins("ps", 3) == 0, "the shared cap holds after another game paid it")
+  T.db.pgkit.pg.d = {}; T.db.pgkit.pg.day = nil
+  T:PGAccount("pgtest").pg.d = {}
+  T:PGCoins("ps", 30)
+  ck(T:PGCoins("pgtest", 50) == 10 and T:PGUsed(nil, "coins", "day", "shared") == 40, "30 and 10 make the 40")
+  PG.ResetDaily(T)
+  ck(T:PGCoinsShared() == 40, "a new day refills the shared cap")
   ck((pr.gold or 0) > 0, "the priest's own payouts")
   T.EarnGold = realEarn
   T:SetClass("MAGE")
@@ -263,19 +299,52 @@ def _rules(seed, load_addon):
   T:PGRefill("ps")
   local c = play("linenvest", 40)
   ck(c.grade.key == "C" and T:PSState().pg.pity == 0, "a C rolls no find")
+  -- pity counts S seams only: an A rolls at the same chance but never counts toward a sure find
+  local mst = T:PSState()
+  mst.saveFresh = true
+  local offA
+  for o = 2, 40 do
+    local x = play("linenvest", o)
+    if x.grade.key == "A" then offA = o; break end
+  end
+  mst.saveFresh = nil
+  ck(offA, "an offset that sews an A")
+  if offA then
+    local realChance = T.RARE_FIND_CHANCE
+    T.RARE_FIND_CHANCE = 0   -- only pity can find now
+    T.db.ps.pg.d, T.db.ps.pg.day = {}, nil
+    mst.pg.d, mst.pg.day = {}, nil
+    mst.pg.pity = 0
+    for _ = 1, 20 do
+      T:PGRefill("ps")
+      local x = play("linenvest", offA)
+      ck(x.fresh and x.grade.key == "A" and not x.find, "a Fresh A finds nothing at 0% chance")
+    end
+    ck(mst.pg.pity == 0, "A grades never count toward pity: " .. mst.pg.pity)
+    local found = 0
+    for k = 1, 12 do T:PGRefill("ps"); local x = play("linenvest"); if x.find and found == 0 then found = k end end
+    ck(found == 12, "a sure find on the 12th S seam: " .. found)
+    T.RARE_FIND_CHANCE = realChance
+  end
 
-  -- skill-ups only once Tailoring is learned
+  -- Tailoring skill: Fresh rounds only, at most PS.SKILL_DAY points a day, at teach levels near each tier's skill
+  for i, t in ipairs(PS.TIERS) do ck(PS.TEACH[i] >= t.skill and PS.TEACH[i] <= math.max(t.skill, 270), "teach level " .. i .. ": " .. PS.TEACH[i]) end
+  ck(PS.TEACH[6] == PS.TIERS[6].skill and PS.TEACH[4] < PS.TIERS[6].skill, "specialization teaches at its own skill")
   T:SetClass("WARLOCK")
   local ws = T:ProfState()
-  local wasUnl = T.ProfUnlocked
-  T.ProfUnlocked = function(self, prof) if prof == "tailoring" then return false end return wasUnl(self, prof) end
+  ck(T:ProfUnlocked("tailoring"), "Tailoring is a family craft, always open to a cloth cat")
   ws.skill.tailoring = 1
-  for _ = 1, 3 do play("linenvest") end
-  ck((ws.skill.tailoring or 1) == 1, "no skill before Tailoring is learned")
-  T.ProfUnlocked = function(self, prof) if prof == "tailoring" then return true end return wasUnl(self, prof) end
-  for _ = 1, 4 do play("linenvest") end
-  ck(ws.skill.tailoring > 1, "skill-ups by hand")
-  T.ProfUnlocked = wasUnl
+  local wst = T:PSState()
+  wst.pg.d, wst.pg.day = {}, nil
+  wst.saveFresh = true
+  for _ = 1, 10 do play("linenvest") end
+  ck(ws.skill.tailoring == 1, "practice rounds teach no skill: " .. ws.skill.tailoring)
+  wst.saveFresh = nil
+  for _ = 1, 6 do T:PGRefill("ps"); for _ = 1, 4 do play("linenvest") end end
+  ck(ws.skill.tailoring == 1 + PS.SKILL_DAY and T:PSSkillLeft() == 0, "Fresh rounds: 5 points a day: " .. ws.skill.tailoring)
+  wst.pg.d, wst.pg.day = {}, nil
+  for _ = 1, 3 do T:PGRefill("ps"); play("linenvest") end
+  ck(ws.skill.tailoring > 1 + PS.SKILL_DAY, "more the next day: " .. ws.skill.tailoring)
   ws.skill.tailoring = 100
   ck(T:PSPatternOpen("pearlcloak") and not T:PSPatternOpen("silkhood"), "patterns open with the skill")
   ck(not T:PSNewRound("runecloak"), "a closed pattern can't be sewn")
@@ -401,6 +470,14 @@ def _economy(seed, load_addon):
   local mres = play("linenvest", nil, nil, { mono = true })
   ck(mres and mres.mono and st.mono == 0 and T:PGRef("ps") == refBefore, "a Monogram round")
   ck(not T:PSNewRound("linenvest", { mono = true }), "no Monogram ready")
+  -- the Mage's own crest, paid at the best cloth tier: 5 times a round of it, never a Linen round's
+  local bestTier = T:PSBestTier()
+  ck(mres.key == "monogram_mage" and bestTier >= 5 and mres.payTier == bestTier, "the Mage crest at the best tier: " .. tostring(mres.key) .. " " .. tostring(mres.payTier))
+  local rune = play(PS.TierPatterns(5)[1].key)
+  ck(rune and (rune.grade.key == "S" or rune.grade.key == "A"), "a Runecloth round")
+  st.mono = 1
+  local mres2 = play("linenvest", nil, nil, { mono = true })
+  ck(mres2.grade.key == "S" and mres2.stitches > 2 * rune.stitches, "a Monogram S pays more than twice a Runecloth round: " .. mres2.stitches .. " vs " .. rune.stitches)
   -- the Twin Needle: twice the Stitches at the Royal Workroom
   st.up.twin = 1
   st.season = 1e10
@@ -449,6 +526,19 @@ def _season(seed, load_addon):
   ck(st.spools == sp, "one spool a week from closes")
   ck(T:PSTier() == 3, "100 Thimbles: the Workroom from the start")
   ck(st.silver and T.db.titles["the Needleworker"] and T.db.titles["the Couturier"], "titles and the Silver Thimble")
+  -- the Silver Thimble look on the hand tool (the spots page's Shears)
+  ck(T:ToolName("cloth"):find("^Silver "), "Silver Shears: " .. T:ToolName("cloth"))
+  local tx = { SetDesaturated = function(self, v) self.d = v end, SetVertexColor = function(self, r, g, b) self.c = { r, g, b } end }
+  T:HallToolLook(tx, false)
+  ck(tx.d == true and tx.c[1] < 1 and tx.c[3] == 1, "the Shears shine silver")
+  T:HallToolLook(tx, true)
+  ck(tx.d == true and tx.c[1] == 1, "a locked spot stays plain grey")
+  T:HallToolLook(tx, false)
+  ck(T:PSSetSilver(false) and not T:ToolName("cloth"):find("Silver") and tx.c[1] == 1, "the look turns off")
+  T:PSSetSilver(true)
+  T:SetClass("WARRIOR")
+  ck(not T:ToolName("mining"):find("Silver") and not T:PSSetSilver(true), "only the cloth cat's tool")
+  T:SetClass("MAGE")
   ck(st.wall.speed, "two closes in a day: the Speed Tailor")
   -- 250 Thimbles: Royal Tailor and Bobbin, TapCoins once per account
   local coins = T.db.coins
@@ -511,6 +601,14 @@ def _season(seed, load_addon):
   local d = T:DepthState(); d.perks.nimble = 2
   ck(near(T:PSMult(), 1.2), "the perk: +10% a rank " .. T:PSMult())
   d.perks.nimble = nil
+  T:SetClass("WARRIOR")
+  local wd = T:DepthState(); wd.rp = 5000
+  local okP, whyP = T:BuyRenownPerk("nimble")
+  ck(not okP and whyP and (wd.perks.nimble or 0) == 0 and wd.rp == 5000, "a Warrior can't buy the Nimble Needle")
+  T:SetClass("WARLOCK")
+  local wd2 = T:DepthState(); wd2.rp = 5000
+  ck(T:BuyRenownPerk("nimble") and wd2.perks.nimble == 1, "a Warlock can")
+  wd2.perks.nimble = nil
   local keys = {}
   for _, b in ipairs(T.TEST_BOOSTS or {}) do if b.key:sub(1, 3) == "ps_" then keys[b.key] = b end end
   for _, k in ipairs({ "ps_charges", "ps_daily", "ps_cart", "ps_stitches", "ps_tier", "ps_gates", "ps_thimbles", "ps_stars", "ps_spools", "ps_mono", "ps_free", "ps_open" }) do
@@ -562,6 +660,21 @@ def _ui(seed, load_addon):
   sewUI()
   ck(S.round.done and S.res and S.res.grade.key == "S" and S.res.fresh, "a Fresh S: " .. tostring(S.res and S.res.grade.key))
   ck(S.result:IsShown() and S.result.lines[1]:GetText():find("Stitches"), "the result card")
+  -- room for every reward line a round can give (a Fresh S with a record gives up to 12)
+  ck(#S.result.lines >= 12, "result card lines: " .. #S.result.lines)
+  local many = { grade = S.res.grade, seam = S.res.seam, lines = {} }
+  for i = 1, 16 do many.lines[i] = { text = "line " .. i } end
+  UI.ShowResult(many)
+  ck(S.result.lines[#S.result.lines]:GetText():find("more"), "more lines than slots: the last one says so")
+  UI.ShowResult(S.res)
+  -- the Workroom wall in the Guild view header
+  local gh = CreateFrame("Frame", nil, UIParent)
+  gh.name = gh:CreateFontString()
+  T.UI.PSGuildAttach(gh)
+  ck(gh.psWall and #gh.psWall.slots == 4, "four wall keepsakes")
+  T:PSState().wall.perfect = true
+  T.UI.PSGuildRefresh(gh)
+  ck(gh.psWall:IsShown() == (T:CraftProf() == "tailoring"), "shown for a tailor")
   -- the next round: no new textures once warm
   S.result.again.scripts.OnClick(S.result.again)
   local made = 0
