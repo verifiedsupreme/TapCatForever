@@ -115,7 +115,7 @@ DD.HAZARD_KINDS = {
   { pre = "water", name = "Dripping %s", hazard = "water",
     tell = "Water drips from it. Breaking it floods the tunnel for a few seconds" },
   { pre = "gas", name = "Firedamp %s", hazard = "gas",
-    tell = "Green firedamp seeps out. Your candle sets the gas off 2 seconds after your cat walks into it" },
+    tell = "Green gas seeps out. Your candle lights it 2 seconds after your cat walks in" },
   { pre = "hot", name = "Hot %s", hazard = "lava",
     tell = "It glows orange. Lava waits behind the crust" },
 }
@@ -282,27 +282,28 @@ function DD.BiomeAt(r) return DD.BIOMES[DD.BiomeIndex(r)] end
 -- hits: bonks to knock it out at Brawler's Paws 0. step: seconds a cell. glim: Glimmer it drops
 -- (part of the pouch's Glimmer, so a knockout halves it). candle: the chance of a Kobold Candle
 -- (+8 s of oil). ore: { block key, count, chance } dropped on the floor. names: by biome.
--- frame: its first cell in creatures.tga (two frames side by side).
+-- frame: its first cell in creatures.tga (two frames side by side). tip: one short clause for the
+-- one-line status strip (the whole hover line stays under 110 characters; the paws tooltip says how to bonk).
 DD.MOBS = {
   kobold = { key = "kobold", kind = "walker", hits = 2, step = 0.45, glim = 2, candle = 0.5, steal = true,
     name = "Kobold Tunneler", names = { [1] = "Kobold Vermin" }, frame = 0,
     shout = "You no take candle.",
-    tip = "It steals the top ore from your pouch and runs. Bonk it to get the ore back." },
+    tip = "Steals your top ore and runs. Bonk it to get the ore back." },
   geomancer = { key = "geomancer", kind = "caster", hits = 3, glim = 6, candle = 1, ore = { "o_iron", 3, 0.1 },
     name = "Tunnel Rat Geomancer", frame = 2, every = 6, glow = 1, range = 6,
-    tip = "When it can see your cat it glows every few seconds, then turns an open cell beside your cat into loose gravel that hems it in. The gravel falls if the cell under it is dug out." },
+    tip = "When it can see your cat it glows, then walls your cat in with gravel." },
   bat = { key = "bat", kind = "flyer", hits = 1, step = 0.3, glim = 1, bite = true, fly = true,
     name = "Cave Bat", names = { [5] = "Vampire Bat", [6] = "Vampire Bat" }, frame = 4, chase = 4,
-    tip = "Bats are drawn to your light and bite for a paw. One bonk shoos it away." },
-  ambusher = { key = "ambusher", kind = "thrower", hits = 4, step = 0.6, glim = 15, ore = { "o_mithril", 2, 0.5 },
+    tip = "Drawn to your light, it bites for a paw. One bonk shoos it away." },
+  ambusher = { key = "ambusher", kind = "thrower", hits = 4, step = 0.6, glim = 15, ore = { "o_mithril", 2, 1 },
     name = "Shadowforge Ambusher", frame = 6, windup = 0.8, range = 5, cool = 2.5,
-    tip = "It patrols a ledge. When your cat is in its row it raises its hammer, then throws it." },
-  taskmaster = { key = "taskmaster", kind = "thrower", hits = 4, step = 0.6, glim = 15, ore = { "o_thorium", 2, 0.5 },
+    tip = "Patrols a ledge and throws its hammer when your cat is in its row." },
+  taskmaster = { key = "taskmaster", kind = "thrower", hits = 4, step = 0.6, glim = 15, ore = { "o_thorium", 2, 1 },
     name = "Dark Iron Taskmaster", frame = 8, windup = 0.8, range = 5, cool = 2.5,
-    tip = "It patrols a ledge. When your cat is in its row it raises its hammer, then throws it." },
+    tip = "Patrols a ledge and throws its hammer when your cat is in its row." },
   lavaspawn = { key = "lavaspawn", kind = "chaser", hits = 6, step = 0.5, glim = 30, fire = true, knock = true,
     name = "Lava Spawn", frame = 10, fizzle = 15,
-    tip = "It climbs out of lava and chases your cat, and backs off for a moment after a burn. It can't cross water and fizzles 15 seconds after leaving the lava." },
+    tip = "Chases your cat out of the lava. Water stops it, and it fizzles in 15 seconds." },
 }
 -- creatures.tga: 8 x 2 cells of 64 px (each creature two frames, then the hammer, the candle, the
 -- knockout stars and the Geomancer's spell swirl)

@@ -511,17 +511,33 @@ function Dive:Blast(r, c, radius, why)
 end
 
 ---------------------------------------------------------------- lava and heat on the cat
--- the nearest safe cell, upward first: open, no lava, something to stand on
+-- the nearest safe cell, upward first: open, no lava, something to stand on, and reached from the
+-- cat's cell through open cells (up, down and sideways, lava allowed on the way) without leaving
+-- the box 3 rows up, 2 rows down and 3 columns either side, so a hop never goes through rock.
+-- The cat's own cell may be solid (a move blocked by rock or gravel): the search starts from it.
+local SAFE_UP, SAFE_DOWN, SAFE_SIDE = 3, 2, 3
+local SAFE_STEPS = { { -1, 0 }, { 0, -1 }, { 0, 1 }, { 1, 0 } }
 function Dive:SafeCell()
   local cat = self.cat
+  local cr, cc = cat.r, cat.c
   local best, bs
-  for dr = -3, 2 do
-    for dc = -3, 3 do
-      local r, c = cat.r + dr, cat.c + dc
-      if (dr ~= 0 or dc ~= 0) and r >= 0 and r < ROWS and c >= 0 and c < W and self:Open(r, c)
-        and self:LiquidAt(r, c) ~= "lava" and self:Supported(r, c) then
-        local score = abs(dr) + abs(dc) + (dr > 0 and 3 or 0) + (dr < 0 and -0.5 or 0)
-        if not bs or score < bs then best, bs = { r, c }, score end
+  local seen = { [idx(cr, cc)] = true }
+  local queue, head = { cr, cc }, 1
+  while head < #queue do
+    local r0, c0 = queue[head], queue[head + 1]
+    head = head + 2
+    for _, o in ipairs(SAFE_STEPS) do
+      local r, c = r0 + o[1], c0 + o[2]
+      local dr, dc = r - cr, c - cc
+      local i = idx(r, c)
+      if not seen[i] and dr >= -SAFE_UP and dr <= SAFE_DOWN and abs(dc) <= SAFE_SIDE
+        and r >= 0 and r < ROWS and c >= 0 and c < W and self:Open(r, c) then
+        seen[i] = true
+        queue[#queue + 1], queue[#queue + 2] = r, c
+        if self:LiquidAt(r, c) ~= "lava" and self:Supported(r, c) then
+          local score = abs(dr) + abs(dc) + (dr > 0 and 3 or 0) + (dr < 0 and -0.5 or 0)
+          if not bs or score < bs then best, bs = { r, c }, score end
+        end
       end
     end
   end
@@ -634,7 +650,7 @@ function Dive:DescribeWorld(r, c, id, light)
     local liq = self:LiquidAt(r, c)
     if liq == "water" then return "Water. Your cat swings 1.5 times slower while it stands in water, and it drains in a few seconds." end
     if liq == "lava" then return "Lava. It costs a paw to touch and cools into magma crust after 20 seconds. Water turns it into obsidian." end
-    if self:GasAt(r, c) then return "Firedamp. Your candle sets it off 2 seconds after your cat walks in, and the blast breaks everything within 2 cells." end
+    if self:GasAt(r, c) then return "Firedamp. Your candle sets it off 2 seconds after your cat walks in. The blast reaches 2 cells." end
   end
   local cr = self.creakAt[idx(r, c)]
   if cr then return "It creaks. This rock is about to fall." end

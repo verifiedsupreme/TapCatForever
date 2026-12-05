@@ -19,7 +19,9 @@
 #   rock hits and nudges the cat, gravel picks another cell), a bonking cat still falls, creatures are
 #   bonked only across open cells, lava cools under creatures (a Lava Spawn fizzles with it), lava that
 #   catches a cat at the bottom of a shaft crusts over after one paw, the Lava Spawn backs off after a
-#   burn, and the Dark Iron dwarves drop their own biome's ore half the time.
+#   burn, the Dark Iron dwarves drop 2 of their own biome's ore every time (design 2.6), a lava hop
+#   never goes through rock (only to cells reached through open ground), and the "creature next to
+#   your cat" boost always leaves it within reach on a floor.
 # 7 Liquids beyond 24 rows of the cat don't move; a dive never holds more than 160 liquid cells.
 # Also: biomes 5 and 6 (Uldaman and the Cauldron) have their ores, gems and hazards; the status strip
 # describes hazards and creatures; test boosts; plain player-facing text. On screen (UI_DeepdelveWorld.lua):
@@ -833,7 +835,7 @@ def _edges(seed, load_addon):
   end
   ck(burns >= 1 and burns <= 3, "a Lava Spawn burns at most once every few seconds: " .. burns .. " in 10 s")
 
-  -- the dwarves drop their own biome's ore, half the time
+  -- the dwarves drop 2 of their own biome's ore, every time (design 2.6)
   local dd = dive(base + 65, { oil = 1e4 })
   local mith, thor, other = 0, 0, 0
   for k = 1, 200 do
@@ -849,7 +851,50 @@ def _edges(seed, load_addon):
     end
   end
   ck(other == 0, "no Dark Iron or other ore from the dwarves")
-  ck(mith >= 140 and mith <= 260 and thor >= 140 and thor <= 260, "Mithril from Ambushers, Thorium from Taskmasters, 2 half the time: " .. mith .. " " .. thor)
+  ck(mith == 400 and thor == 400, "Mithril from Ambushers, Thorium from Taskmasters, 2 every time: " .. mith .. " " .. thor)
+
+  -- a lava hop (and a blocked move) only goes to a cell reached through open ground: a cat in a
+  -- one-cell basalt pocket with a cave on the far side of the wall stays put, and the lava crusts over
+  CALM = true
+  local dp = dive(base + 66, { oil = 1e4, paws = 9 })
+  room(dp, 220, 220, 6, 6, B.basalt)
+  box(dp, 220, 220, 8, 10, 0)
+  dp:Teleport(220, 6)
+  ck(dp:SafeCell() == nil, "no safe cell on the far side of a wall")
+  dp:Spill("lava", 220, 6, 1)
+  steps(dp, 10)
+  ck(dp.cat.r == 220 and dp.cat.c == 6 and dp.paws == 8, "the cat never hops through basalt: "
+    .. dp.cat.r .. "," .. dp.cat.c .. " " .. dp.paws .. " paws")
+  ck(dp:LiquidAt(220, 6) == nil, "the lava that caught it crusts over")
+  -- with the wall dug out the cave is reached, and a cat walled into its own cell finds it too
+  dp:SetCell(220, 7, 0)
+  local sc = dp:SafeCell()
+  ck(sc and sc[1] == 220 and sc[2] == 7, "the open cell next door is the hop")
+  dp:SetCell(220, 7, B.basalt)
+  dp:SetCell(220, 6, B.basalt)
+  ck(dp:SafeCell() == nil, "a cat inside rock finds no cell through more rock")
+  dp:SetCell(220, 7, 0)
+  sc = dp:SafeCell()
+  ck(sc and sc[1] == 220 and sc[2] == 7, "and finds the open cell beside it")
+
+  -- the "creature next to your cat" boost in a one-wide shaft at the right edge: the cell between
+  -- them is dug out (even when another cell further left is open) and the creature stands on a floor
+  local kob
+  for _, bt in ipairs(DD.HAZARD_BOOSTS) do if bt[1] == "dd_kobold" then kob = bt[3] end end
+  for _, col in ipairs({ 14, 15 }) do
+    local dk = dive(base + 67 + col, { oil = 1e4 })
+    dk.SpawnMob = nil
+    room(dk, 60, 66, col, col)
+    dk:SetCell(66, col - 3, 0)
+    dk:SetCell(67, col - 2, 0)
+    dk:Teleport(66, col)
+    T.ddDive = dk
+    ck(kob and kob(T) ~= false, "the boost puts a creature by the cat in column " .. col)
+    local mk = dk.mobs[#dk.mobs]
+    ck(mk and mk.r == 66 and mk.c == col - 2 and DD.Reach(dk, mk.r, mk.c), "within reach across open ground in column " .. col)
+    ck(mk and (mk.def.fly or dk:Solid(mk.r + 1, mk.c)), "on a floor in column " .. col)
+    T.ddDive = nil
+  end
 
   -- a scripted play test: a cat that holds the button and digs straight down through Silver Stream,
   -- Uldaman and the Cauldron (the mine's own creatures about) never ends up inside rock, rock never
@@ -935,6 +980,41 @@ def _world(seed, load_addon):
   ck(s2:find("2 bonks", 1, true), "with the bonks it takes: " .. s2)
   local s3 = d:Describe(66, 14)
   ck(s3 == "Darkness" or s3 == "Stone", "a firedamp block out of the light shows only its rock: " .. s3)
+  -- every hover line fits the one-line status strip (110 characters): each block at the weakest
+  -- pick, each creature under each of its names at Brawler's Paws 0, and water, lava, gas and a creak
+  local dl = dive(base + 2, { oil = 1e4, power = 1 })
+  room(dl, 66, 66, 2, 12)
+  dl:Teleport(66, 9)
+  dl.SpawnMob = nil
+  local long, lines = {}, 0
+  local function fits(line, what)
+    lines = lines + 1
+    if type(line) ~= "string" or #line > 110 then long[#long + 1] = what .. " (" .. #tostring(line) .. "): " .. tostring(line) end
+  end
+  for key, id in pairs(B) do
+    if id ~= 0 then
+      dl:SetCell(65, 9, id)
+      fits(dl:Describe(65, 9), key)
+    end
+  end
+  dl:SetCell(65, 9, B.stone)
+  for key, def in pairs(DD.MOBS) do
+    for bi = 1, #DD.BIOMES do
+      local mm = dl:SpawnMob(key, 66, 10)
+      mm.name = DD.MobName(key, bi)
+      fits(dl:Describe(66, 10), key .. " in biome " .. bi)
+      dl.mobs = {}
+    end
+  end
+  dl:Spill("water", 66, 11, 1)
+  fits(dl:Describe(66, 11), "water")
+  dl:Spill("lava", 66, 7, 1)
+  fits(dl:Describe(66, 7), "lava")
+  dl.gas[idx(66, 10)] = dl.gas[idx(66, 10)] or { t = 0 }
+  fits(dl:Describe(66, 10), "firedamp")
+  dl.creakAt[idx(65, 9)] = 0.5
+  fits(dl:Describe(65, 9), "a creak")
+  ck(#long == 0 and lines > 60, "hover lines fit the status strip (" .. lines .. " read): " .. table.concat(long, " | "))
 
   -- the save keeps the kobolds bonked
   local st = T:DeepdelveState()

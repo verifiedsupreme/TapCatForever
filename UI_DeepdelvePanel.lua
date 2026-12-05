@@ -424,6 +424,8 @@ function UD.PawsTip(tt)
   tt:AddLine(string.format("%d of %d paws. A fall of %d rows or more costs a paw.", d.paws, d.pawsMax, d.lo.fallAt), 1, 1, 1, true)
   tt:AddLine("So do rock falling on your cat, lava, a gas blast, a bat's bite, a thrown hammer and a Lava Spawn's touch. "
     .. "After a hurt your cat can't be hurt again for a moment.", 0.8, 0.8, 0.8, true)
+  tt:AddLine("Click a creature within 2 cells, with open ground between you, to bonk it. Hover over one to see how many bonks it takes.",
+    0.8, 0.8, 0.8, true)
   tt:AddLine(string.format("At 0 paws %s drag your cat out by the tail, and half the ore in its pouch is lost. The Lockbox is always safe.",
     TCF.DD.BiomeAt(d.deep).rescue:gsub("^The ", "the ")), 0.8, 0.8, 0.8, true)
 end

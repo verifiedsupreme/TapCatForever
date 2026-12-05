@@ -147,8 +147,8 @@ end
 function Dive:DescribeMob(m)
   local def = m.def
   local left = max(1, math.ceil(m.hp / max(0.1, self.lo.brawl) - 1e-9))
-  return string.format("%s: %d %s to knock out. %s Click it when it is within 2 cells, with open ground between you.", m.name, left,
-    left == 1 and "bonk" or "bonks", def.tip)
+  -- one line in the status strip (about 110 characters at most); how to bonk is in the paws tooltip
+  return string.format("%s (%d %s): %s", m.name, left, left == 1 and "bonk" or "bonks", def.tip)
 end
 
 ---------------------------------------------------------------- moving
@@ -566,16 +566,27 @@ DD.HAZARD_BOOSTS = {
       local cat = d.cat
       local b = DD.BiomeAt(cat.r)
       local key = (b.mobs and b.mobs[1] and b.mobs[1][1]) or "kobold"
+      local floorId = B[DD.BiomeAt(cat.r).floor] or B.stone
+      -- a walker gets ground under its cell (a bat flies)
+      local function ground(c)
+        if key ~= "bat" and cat.r + 1 < ROWS and d:Open(cat.r + 1, c) then d:SetCell(cat.r + 1, c, floorId) end
+      end
+      -- an open cell in the cat's row it can bonk (within reach, open ground between them)
       for _, dc in ipairs({ 2, -2, 1, -1 }) do
         local c = cat.c + dc
-        if c >= 1 and c < W and d:Open(cat.r, c) then
-          if key ~= "bat" and d:Open(cat.r + 1, c) then d:SetCell(cat.r + 1, c, B[DD.BiomeAt(cat.r).floor] or B.stone) end
+        if c >= 1 and c < W and d:Open(cat.r, c) and DD.Reach(d, cat.r, c) then
+          ground(c)
+          d.wver = d.wver + 1
           return d:SpawnMob(key, cat.r, c, { arrive = true }) ~= nil
         end
       end
+      -- none (a one-wide shaft): dig out a cell 2 away and the cell between it and the cat
       local c = (cat.c < W - 2) and cat.c + 2 or cat.c - 2
+      local mid = cat.c + sign(c - cat.c)
       d:SetCell(cat.r, c, AIR)
-      if d:Open(cat.r, c - 1) or c - 1 == cat.c then else d:SetCell(cat.r, cat.c < c and c - 1 or c + 1, AIR) end
+      if not d:Open(cat.r, mid) then d:SetCell(cat.r, mid, AIR) end
+      ground(c)
+      ground(mid)
       d.wver = d.wver + 1
       return d:SpawnMob(key, cat.r, c, { arrive = true }) ~= nil
     end },
