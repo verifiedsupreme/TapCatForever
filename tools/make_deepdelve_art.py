@@ -1,0 +1,735 @@
+"""Deepdelve art, pass 1 (UI_Deepdelve.lua, UI_DeepdelvePanel.lua, UI_DeepdelveHub.lua): the block atlases of the upper mines
+(Elwynn Topsoil, the Fargodeep Copper Seams, the Flooded Deadmines and Silver Stream Mine), their back
+walls, the props atlas (ladder, mine cart, lift cage, shaft wall, bedrock, plain tinted blocks for the
+deeper biomes until their own pass, the hover frame, path dots, the ore glint, the record dash), the
+crack stages, the HUD icons, the candle helmet, the pickaxe (a wooden handle and a pale head the game
+tints by tier), the side panel, the depth gauge, the sign, the sky over the mine and the Hub's surface
+at the Fargodeep Mine. Same flat sticker style with dark outlines (INK) as the Casino and the cat.
+Drawn as SVG, rendered by tools/render_svg.js (headless Chromium) and written as .tga by PIL.
+usage: python3 tools/make_deepdelve_art.py [work_dir] -> Art/deepdelve/<name>.tga
+
+ATLAS below is the block layout of each tiles_<biome>.tga (8 x 8 cells of 64 px, read left to right,
+top to bottom). UI_Deepdelve.lua's UD.ATLAS lists the same; tools/tests/test_deepdelve_ui.py checks
+that they match.
+"""
+import math, os, random, shutil, subprocess, sys, tempfile
+from PIL import Image
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from make_art import write_tga
+from make_casino_art import P, L, C, E, R, shine, star, INK, GOLD, GOLD2
+
+# ---------------------------------------------------------------- the block layout (keep in step with UD.ATLAS)
+# per biome: (block key, variants) in cell order
+ATLAS = {
+    1: [("dirt", 4), ("clay", 2), ("gravel", 2), ("roots", 2), ("grass", 2), ("o_copper", 2), ("g_malachite", 1)],
+    2: [("sandstone", 4), ("clay", 2), ("gravel", 2), ("o_copper", 2), ("o_tin", 2), ("g_malachite", 1), ("g_tigerseye", 1)],
+    3: [("stone", 4), ("o_tin", 2), ("o_silver", 2), ("o_copper", 2), ("g_shadowgem", 1), ("g_mossagate", 1), ("g_moonstone", 1)],
+    4: [("granite", 4), ("o_iron", 2), ("o_gold", 2), ("o_tin", 2), ("g_jade", 1), ("g_citrine", 1), ("g_moonstone", 1)],
+}
+# the props atlas (props.tga, 4 x 4 cells of 64 px); UD.PROPS lists the same names
+PROPS = ["ladder", "cart", "cage", "shaft", "bedrock", "rock", "ore", "gem",
+         "sulfuron", "rail", "hover", "dot", "glint", "dash", "warn", "loot"]
+# the HUD icons (hud.tga, 8 x 2 cells of 32 px); UD.HUD lists the same names
+HUD = ["paw", "pawEmpty", "lantern", "ladder", "cart", "lockbox", "glimmer", "pouch",
+       "cat", "record", "rope", "clock", "skull", "star", "arrow", "lift"]
+
+# rock colours: base, dark, light
+ROCK = {
+    "dirt": ("#8d5c35", "#6a4126", "#ab7a4c"),
+    "roots": ("#8a5a34", "#664024", "#a7764a"),
+    "clay": ("#b46a4a", "#8e4f36", "#d08766"),
+    "gravel": ("#9a9389", "#77716a", "#bdb6ab"),
+    "grass": ("#8d5c35", "#6a4126", "#ab7a4c"),
+    "sandstone": ("#d5a35a", "#ad7d3c", "#ecc485"),
+    "stone": ("#8a8d95", "#696c75", "#aaaeb6"),
+    "granite": ("#6c7c93", "#52607a", "#8d9db4"),
+}
+BIOME_ROCK = {1: "dirt", 2: "sandstone", 3: "stone", 4: "granite"}
+# ore nuggets: fill, highlight
+ORE = {
+    "o_copper": ("#e07f37", "#ffb878"),
+    "o_tin": ("#c3c8c2", "#f1f4ef"),
+    "o_silver": ("#d9e2ee", "#ffffff"),
+    "o_iron": ("#a0644f", "#d39b82"),
+    "o_gold": ("#ffcc33", "#fff3a6"),
+}
+GEM = {
+    "g_malachite": ("#25b86a", "#8af0b8"),
+    "g_tigerseye": ("#ee9a26", "#ffd38a"),
+    "g_shadowgem": ("#8445cf", "#c9a2ff"),
+    "g_mossagate": ("#68a656", "#bfe6a8"),
+    "g_moonstone": ("#cbd6ff", "#ffffff"),
+    "g_jade": ("#33c788", "#a8f5d2"),
+    "g_citrine": ("#ffcf30", "#fff4b0"),
+}
+WOOD, WOOD2, WOOD3 = "#b97a45", "#d39558", "#8a5634"
+IRON, IRON2 = "#7d8592", "#a9b1bd"
+
+
+def grad(gid, stops, kind="radialGradient", extra=""):
+    s = "".join('<stop offset="%s" stop-color="%s" stop-opacity="%s"/>' % st for st in stops)
+    return '<defs><%s id="%s" %s>%s</%s></defs>' % (kind, gid, extra, s, kind)
+
+
+def lin(gid, stops, x1=0, y1=0, x2=0, y2=1):
+    return grad(gid, stops, "linearGradient", 'x1="%s" y1="%s" x2="%s" y2="%s"' % (x1, y1, x2, y2))
+
+
+def blob(cx, cy, r, rng, n=7, jag=0.22):
+    """a rounded stone outline as a closed smooth path"""
+    pts = []
+    for k in range(n):
+        a = 2 * math.pi * k / n + rng.uniform(-0.2, 0.2)
+        rr = r * (1 + rng.uniform(-jag, jag))
+        pts.append((cx + math.cos(a) * rr, cy + math.sin(a) * rr * 0.82))
+    d = "M %.1f %.1f " % ((pts[0][0] + pts[-1][0]) / 2, (pts[0][1] + pts[-1][1]) / 2)
+    for i in range(n):
+        p, q = pts[i], pts[(i + 1) % n]
+        d += "Q %.1f %.1f %.1f %.1f " % (p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+    return d + "Z"
+
+
+# ---------------------------------------------------------------- one 64 px block
+def block_base(key, rng):
+    """the rock body: a square chunk with a soft bevel and a thin dark seam all round"""
+    base, dark, light = ROCK[key]
+    o = R(0, 0, 64, 64, 0, base, 0)
+    o += P("M 0 0 L 64 0 L 60 4 L 4 4 L 4 60 L 0 64 Z", light, 0, .55)
+    o += P("M 64 64 L 0 64 L 4 60 L 60 60 L 60 4 L 64 0 Z", dark, 0, .6)
+    o += R(1, 1, 62, 62, 7, "none", 2, .28)
+    return o
+
+
+def details(key, rng):
+    base, dark, light = ROCK[key]
+    o = ""
+    if key in ("dirt", "roots", "grass"):
+        for _ in range(7):
+            x, y = rng.uniform(8, 56), rng.uniform(10, 56)
+            o += E(x, y, rng.uniform(2, 4.5), rng.uniform(1.5, 3), rng.choice((dark, light)), 0, .8)
+        for _ in range(2):
+            x, y = rng.uniform(12, 52), rng.uniform(14, 52)
+            o += P(blob(x, y, rng.uniform(4, 6), rng), "#9b8a78", 1.6)
+        if key == "roots":
+            for _ in range(2):
+                x0, y0 = rng.uniform(4, 30), rng.uniform(8, 20)
+                d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f T %.1f %.1f" % (x0, y0, x0 + 18, y0 + rng.uniform(4, 16), x0 + 24,
+                                                                     y0 + 22, x0 + 30, rng.uniform(46, 60))
+                o += L(d, INK, 5.2, .9) + L(d, "#d8b07a", 3)
+            o += E(rng.uniform(40, 52), rng.uniform(44, 52), 5, 2.5, "#ff9fb2", 1.6)   # a worm
+        if key == "grass":
+            o += P("M 0 0 L 64 0 L 64 16 Q 56 22 48 17 Q 40 24 32 18 Q 24 24 16 17 Q 8 23 0 17 Z", "#5fb33a", 0)
+            o += L("M 0 17 Q 8 23 16 17 Q 24 24 32 18 Q 40 24 48 17 Q 56 22 64 16", INK, 2.4, .7)
+            o += P("M 0 0 L 64 0 L 64 6 L 0 6 Z", "#8ad65a", 0, .9)
+            for x in range(4, 64, 9):
+                h = rng.uniform(6, 11)
+                o += L("M %.1f 12 L %.1f %.1f" % (x, x + rng.uniform(-3, 3), 12 - h), "#3f8f2a", 2.2)
+            if rng.random() < 0.7:
+                fx = rng.uniform(14, 50)
+                o += C(fx, 7, 3, "#ffe36a", 1.4) + C(fx, 7, 1.2, "#ff9d3a", 0)
+    elif key == "clay":
+        for y in (16, 30, 44):
+            yy = y + rng.uniform(-3, 3)
+            o += L("M 4 %.1f Q 22 %.1f 34 %.1f T 60 %.1f" % (yy, yy - 4, yy, yy + 1), dark, 2.4, .65)
+            o += L("M 6 %.1f Q 24 %.1f 36 %.1f T 58 %.1f" % (yy + 3, yy - 1, yy + 3, yy + 4), light, 1.6, .5)
+    elif key == "gravel":
+        stones = [(14, 16), (34, 12), (52, 18), (22, 32), (44, 34), (12, 50), (32, 50), (52, 50)]
+        for x, y in stones:
+            x, y = x + rng.uniform(-3, 3), y + rng.uniform(-3, 3)
+            col = rng.choice(("#a9a297", "#8d877e", "#b8b1a6"))
+            o += P(blob(x, y, rng.uniform(7, 9), rng), col, 1.8) + shine(x - 2, y - 3, 2.6, 1.4, -30, .55)
+    elif key == "sandstone":
+        for y in (14, 27, 40, 53):
+            yy = y + rng.uniform(-2, 2)
+            o += L("M 2 %.1f Q 20 %.1f 32 %.1f T 62 %.1f" % (yy, yy + 2.5, yy, yy - 1), dark, 2, .55)
+            o += L("M 2 %.1f Q 20 %.1f 32 %.1f T 62 %.1f" % (yy + 2, yy + 4.5, yy + 2, yy + 1), light, 1.4, .55)
+        for _ in range(3):
+            o += C(rng.uniform(8, 56), rng.uniform(8, 56), rng.uniform(1, 2), dark, 0, .7)
+    elif key == "stone":
+        cx, cy = rng.uniform(26, 38), rng.uniform(26, 38)
+        o += P(blob(cx, cy, rng.uniform(15, 19), rng, 8, .15), light, 2, .5)
+        o += L("M %.1f %.1f L %.1f %.1f L %.1f %.1f" % (cx - 8, cy - 4, cx - 2, cy + 2, cx + 6, cy), dark, 1.8, .7)
+        for _ in range(2):
+            x, y = rng.uniform(8, 56), rng.uniform(8, 56)
+            o += L("M %.1f %.1f l %.1f %.1f l %.1f %.1f" % (x, y, rng.uniform(-6, 6), 5, rng.uniform(-5, 5), 4), dark, 1.6, .6)
+    elif key == "granite":
+        for _ in range(18):
+            o += C(rng.uniform(5, 59), rng.uniform(5, 59), rng.uniform(0.8, 2.2), rng.choice(("#2e3a4d", "#c9d4e3", "#ffffff", "#47546a")), 0, .75)
+        x, y = rng.uniform(14, 40), rng.uniform(14, 40)
+        o += L("M %.1f %.1f L %.1f %.1f L %.1f %.1f" % (x, y, x + 10, y + 6, x + 14, y + 18), dark, 1.8, .7)
+    return o
+
+
+def rock_tile(key, v):
+    rng = random.Random(hash((key, v)) & 0xffffff)
+    rng.seed("%s-%d" % (key, v))
+    return block_base(key, rng) + details(key, rng)
+
+
+def nugget(x, y, s, fill, hi, rng):
+    d = blob(x, y, s, rng, 6, .28)
+    return P(d, fill, 2.2) + shine(x - s * 0.3, y - s * 0.35, s * 0.35, s * 0.2, -30, .85) \
+        + C(x + s * 0.35, y + s * 0.15, s * 0.12, hi, 0, .9)
+
+
+def ore_tile(biome, key, v):
+    rng = random.Random("%s-%s-%d" % (biome, key, v))
+    rock = BIOME_ROCK[biome]
+    o = block_base(rock, rng) + details(rock, rng)
+    fill, hi = ORE[key]
+    spots = [(20, 22, 9), (42, 18, 7), (34, 40, 10), (16, 46, 6), (50, 44, 7)] if v == 0 else \
+            [(18, 18, 7), (40, 26, 10), (22, 44, 9), (48, 48, 6), (12, 32, 5)]
+    for x, y, s in spots:
+        o += nugget(x + rng.uniform(-2, 2), y + rng.uniform(-2, 2), s, fill, hi, rng)
+    if key == "o_gold" or key == "o_silver":
+        o += P(star(4, 6, 1.6, 46 if v == 0 else 30, 12), "#ffffff", 0, .95)
+    return o
+
+
+def gem_tile(biome, key):
+    rng = random.Random("%s-%s" % (biome, key))
+    rock = BIOME_ROCK[biome]
+    o = block_base(rock, rng) + details(rock, rng)
+    fill, hi = GEM[key]
+    o += E(32, 36, 22, 17, "#000000", 0, .28)   # the pocket
+    for x, y, h, a in ((22, 44, 22, -18), (40, 44, 26, 16), (31, 46, 32, 0)):
+        o += '<g transform="rotate(%s %s %s)">' % (a, x, y)
+        o += P("M %s %s L %s %s L %s %s L %s %s L %s %s Z" % (x - 6, y, x - 6, y - h + 8, x, y - h, x + 6, y - h + 8, x + 6, y), fill, 2.2)
+        o += P("M %s %s L %s %s L %s %s Z" % (x - 4, y - 2, x - 4, y - h + 9, x, y - h + 3), hi, 0, .8)
+        o += '</g>'
+    o += P(star(4, 7, 1.8, 48, 18), "#ffffff", 0, .95) + C(48, 18, 1.4, "#ffffff", 0)
+    return o
+
+
+def tiles(biome):
+    """the 512 x 512 atlas of one biome: 8 x 8 cells of 64 px in ATLAS order"""
+    cells = []
+    for key, n in ATLAS[biome]:
+        for v in range(n):
+            if key in ROCK: cells.append(rock_tile(key, v))
+            elif key in ORE: cells.append(ore_tile(biome, key, v))
+            else: cells.append(gem_tile(biome, key))
+    o = ""
+    for i, svg in enumerate(cells):
+        o += '<g transform="translate(%d %d)">%s</g>' % ((i % 8) * 64, (i // 8) * 64, svg)
+    return o
+
+
+# ---------------------------------------------------------------- back walls (256, tileable, dark)
+def wall(biome):
+    rng = random.Random("wall%d" % biome)
+    col = {1: ("#3b2617", "#2c1c11", "#4b3220"), 2: ("#5b4224", "#46321b", "#6d5130"),
+           3: ("#34373d", "#272a2f", "#43464d"), 4: ("#2c3443", "#212835", "#39435a")}[biome]
+    o = R(0, 0, 256, 256, 0, col[0], 0)
+    stones = []
+    for _ in range(26):
+        stones.append((rng.uniform(0, 256), rng.uniform(0, 256), rng.uniform(14, 30)))
+    for x, y, r in stones:
+        d = blob(0, 0, r, rng, 8, .2)
+        for dx in (-256, 0, 256):
+            for dy in (-256, 0, 256):
+                if -40 < x + dx < 296 and -40 < y + dy < 296:
+                    o += '<g transform="translate(%.1f %.1f)">' % (x + dx, y + dy)
+                    o += '<path d="%s" fill="%s" stroke="%s" stroke-width="3" opacity=".9"/>' % (d, rng.choice(col[1:]), "#140c07")
+                    o += '</g>'
+    if biome in (3, 4):
+        # mine timbers: two posts and a cross beam, the Deadmines' ship planks on the posts
+        for px in (40, 168):
+            o += R(px, -4, 30, 264, 4, "#5a3a22" if biome == 3 else "#4a3424", 3, 1, "#140c07")
+            o += L("M %d 0 L %d 256" % (px + 10, px + 10), "#6d4a2c", 2, .7)
+            for y in (30, 120, 210):
+                o += C(px + 15, y, 2.6, "#8e8a82", 1.5)
+        o += R(-4, 96, 264, 22, 3, "#5f3f25" if biome == 3 else "#4f3828", 3, 1, "#140c07")
+        o += L("M 0 104 L 256 104", "#74502f", 2, .6)
+    if biome == 2:
+        for x, y in ((90, 60), (210, 190)):
+            o += R(x - 10, y - 14, 20, 26, 6, "#1d140c", 2, .9)          # a candle niche
+            o += R(x - 3, y - 2, 6, 12, 2, "#f3e2b8", 1.5) + E(x, y - 6, 3, 5, "#ffcf5a", 0, .95)
+    if biome == 1:
+        for _ in range(4):
+            x0 = rng.uniform(0, 256)
+            d = "M %.1f 0 Q %.1f 60 %.1f 120 T %.1f 256" % (x0, x0 + 30, x0 - 10, x0 + 20)
+            o += L(d, "#5a3b22", 4, .8)
+    return o
+
+
+# ---------------------------------------------------------------- props (64 px cells)
+def p_ladder():
+    o = ""
+    for x in (14, 50):
+        o += R(x - 4, -2, 8, 68, 3, WOOD, 2.4)
+    for y in (8, 24, 40, 56):
+        o += R(12, y - 3, 40, 6, 2.5, WOOD2, 2.2)
+    o += C(14, 8, 1.6, "#d8d2c6", 0) + C(50, 8, 1.6, "#d8d2c6", 0) + C(14, 40, 1.6, "#d8d2c6", 0) + C(50, 40, 1.6, "#d8d2c6", 0)
+    return o
+
+
+def p_rail():
+    o = R(0, 54, 64, 6, 2, IRON, 2.2) + L("M 2 55.5 L 62 55.5", IRON2, 1.4)
+    for x in (8, 32, 56):
+        o += R(x - 6, 58, 12, 6, 1.5, WOOD3, 1.8)
+    return o
+
+
+def p_cart():
+    o = p_rail()
+    o += P("M 6 26 L 58 26 L 52 50 L 12 50 Z", "#7c5a3c", 2.6)
+    o += R(4, 22, 56, 8, 3, IRON, 2.4) + L("M 8 24 L 56 24", IRON2, 1.6)
+    for x in (24, 40):
+        o += L("M %d 30 L %d 49" % (x, x - (1 if x < 32 else -1)), "#5e422b", 2)
+    o += C(18, 53, 5.5, "#4a4f58", 2.2) + C(46, 53, 5.5, "#4a4f58", 2.2) + C(18, 53, 1.8, IRON2, 0) + C(46, 53, 1.8, IRON2, 0)
+    for x, y, c in ((18, 20, "#e07f37"), (30, 16, "#c3c8c2"), (42, 19, "#e07f37"), (25, 22, "#c3c8c2")):
+        o += C(x, y, 5, c, 1.8)
+    return o
+
+
+def p_cage():
+    o = R(4, 4, 56, 56, 4, "none", 4)
+    o += R(4, 4, 56, 56, 4, "#000000", 0, .25)
+    for x in (16, 28, 40, 52):
+        o += L("M %d 6 L %d 58" % (x, x), INK, 3.5) + L("M %d 6 L %d 58" % (x, x), "#c9a14a", 2)
+    o += R(2, 2, 60, 8, 3, "#c9a14a", 2.4) + R(2, 54, 60, 8, 3, "#c9a14a", 2.4)
+    o += L("M 32 -2 L 32 2", INK, 3)
+    return o
+
+
+def p_shaft():
+    o = R(0, 0, 64, 64, 0, "#2b2a30", 0)
+    for y in (0, 32):
+        for x in (0, 32):
+            ox = 16 if y == 32 else 0
+            o += R((x + ox) % 64 - (32 if (x + ox) >= 64 else 0) + 2, y + 2, 28, 28, 4, "#3d3b44", 2.2)
+    o += R(26, 0, 12, 64, 0, "#4d4a3a", 0, .9) + L("M 32 0 L 32 64", "#7d7458", 2)
+    return o
+
+
+def p_bedrock():
+    rng = random.Random("bedrock")
+    o = R(0, 0, 64, 64, 0, "#2e2c33", 0)
+    for _ in range(6):
+        o += P(blob(rng.uniform(8, 56), rng.uniform(8, 56), rng.uniform(8, 12), rng), "#3b3941", 2)
+    return o + R(1, 1, 62, 62, 6, "none", 2, .4)
+
+
+def p_plain(kind):
+    rng = random.Random("plain" + kind)
+    o = R(0, 0, 64, 64, 0, "#d8d8d8", 0)
+    o += P("M 0 0 L 64 0 L 60 4 L 4 4 L 4 60 L 0 64 Z", "#ffffff", 0, .6)
+    o += P("M 64 64 L 0 64 L 4 60 L 60 60 L 60 4 L 64 0 Z", "#a8a8a8", 0, .7)
+    o += R(1, 1, 62, 62, 7, "none", 2, .28)
+    o += P(blob(30, 32, 16, rng, 8, .15), "#efefef", 2, .45)
+    if kind == "ore":
+        for x, y, s in ((20, 22, 9), (42, 18, 7), (34, 40, 10), (16, 46, 6), (50, 44, 7)):
+            o += P(blob(x, y, s, rng, 6, .28), "#ffffff", 2.2) + shine(x - 2, y - 3, 3, 1.6, -30, .9)
+    if kind == "gem":
+        o += P("M 24 46 L 24 26 L 32 16 L 40 26 L 40 46 Z", "#ffffff", 2.2) + P(star(4, 7, 1.8, 48, 16), "#ffffff", 0)
+    return o
+
+
+def p_sulfuron():
+    o = p_plain("rock").replace("#d8d8d8", "#a8641c")
+    for x, y in ((14, 20), (40, 14), (30, 44), (52, 40)):
+        o += L("M %d %d l 8 6 l -4 8" % (x, y), "#ffd060", 2.4)
+    return o
+
+
+def p_hover():
+    o = R(3, 3, 58, 58, 8, "none", 0)
+    o += '<rect x="3" y="3" width="58" height="58" rx="8" fill="none" stroke="#000000" stroke-width="6" opacity=".5"/>'
+    o += '<rect x="3" y="3" width="58" height="58" rx="8" fill="none" stroke="#fff4c8" stroke-width="3"/>'
+    for x, y, a in ((3, 3, 0), (61, 3, 90), (61, 61, 180), (3, 61, 270)):
+        o += '<path d="M %d %d l 12 0 M %d %d l 0 12" stroke="#ffd25a" stroke-width="5" stroke-linecap="round" transform="rotate(%d %d %d)"/>' % (x, y, x, y, a, x, y)
+    return o
+
+
+def p_dot():
+    return C(32, 32, 9, "#fff2b8", 3) + C(30, 30, 3, "#ffffff", 0)
+
+
+def p_glint():
+    g = grad("gl", [("0", "#ffffff", "1"), (".35", "#fff6c8", ".55"), ("1", "#ffd060", "0")])
+    return g + C(32, 32, 30, "url(#gl)", 0) + P(star(4, 26, 3.5, 32, 32), "#ffffff", 0, .95)
+
+
+def p_dash():
+    return R(4, 28, 24, 8, 4, "#ffd24a", 2) + R(36, 28, 24, 8, 4, "#ffd24a", 2)
+
+
+def p_warn():
+    return C(32, 32, 20, "#e8505b", 3) + R(29, 18, 6, 18, 3, "#ffffff", 0) + C(32, 43, 3.4, "#ffffff", 0)
+
+
+def p_loot():
+    o = P("M 18 30 Q 14 54 32 56 Q 50 54 46 30 Z", "#c9a36a", 2.6)
+    o += P("M 20 30 Q 32 22 44 30 L 40 24 Q 32 18 24 24 Z", "#a8834e", 2.4) + L("M 22 30 Q 32 34 42 30", "#6a4a26", 2.2)
+    o += C(30, 44, 4, "#e07f37", 1.6) + C(37, 47, 3.4, "#c3c8c2", 1.6)
+    return o
+
+
+PROP_FN = {"ladder": p_ladder, "cart": p_cart, "cage": p_cage, "shaft": p_shaft, "bedrock": p_bedrock,
+           "rock": lambda: p_plain("rock"), "ore": lambda: p_plain("ore"), "gem": lambda: p_plain("gem"),
+           "sulfuron": p_sulfuron, "rail": p_rail, "hover": p_hover, "dot": p_dot, "glint": p_glint, "dash": p_dash,
+           "warn": p_warn, "loot": p_loot}
+
+
+def props():
+    o = ""
+    for i, name in enumerate(PROPS):
+        o += '<g transform="translate(%d %d)">%s</g>' % ((i % 4) * 64, (i // 4) * 64, PROP_FN[name]())
+    return o
+
+
+# ---------------------------------------------------------------- cracks (256 x 64: stage 1, 2, 3, loose hairline)
+def cracks():
+    o = ""
+    paths = [
+        ["M 30 6 L 34 18 L 28 28"],
+        ["M 30 6 L 34 18 L 28 28 L 36 40", "M 34 18 L 48 22 L 56 34", "M 28 28 L 14 30"],
+        ["M 30 6 L 34 18 L 28 28 L 36 40 L 30 56", "M 34 18 L 48 22 L 56 34 L 60 46", "M 28 28 L 14 30 L 6 42",
+         "M 36 40 L 48 50", "M 14 30 L 12 18 L 4 12", "M 48 22 L 54 10"],
+    ]
+    for i, ps in enumerate(paths):
+        for d in ps:
+            o += '<g transform="translate(%d 0)">' % (i * 64) + L(d, "#1b120c", 4.2, .85) + L(d, "#fff3dc", 1.2, .35) + '</g>'
+    # the loose-rock hairline: fine diagonal cracks
+    for d in ("M 8 14 L 22 28", "M 30 8 L 44 22 L 50 20", "M 14 40 L 28 54", "M 40 36 L 56 52"):
+        o += '<g transform="translate(192 0)">' + L(d, "#1b120c", 2.4, .75) + '</g>'
+    return o
+
+
+# ---------------------------------------------------------------- HUD icons (32 px cells)
+def h_paw(full):
+    fill = "#ff9fb2" if full else "#4a3d46"
+    o = E(16, 21, 8, 6.5, fill, 2.2)
+    for dx, dy in ((-8, -5), (-3, -10), (3, -10), (8, -5)):
+        o += E(16 + dx, 21 + dy, 3, 3.6, fill, 2)
+    if full: o += shine(13, 19, 2.6, 1.5, -30, .8)
+    return o
+
+
+def h_lantern():
+    g = grad("hl", [("0", "#fff7c8", "1"), ("1", "#ffb030", "0")])
+    o = g + C(16, 18, 13, "url(#hl)", 0, .6)
+    o += R(9, 9, 14, 17, 3, "#ffe08a", 2.2) + R(8, 6, 16, 4, 2, IRON, 2) + R(8, 25, 16, 4, 2, IRON, 2)
+    o += E(16, 18, 3, 5, "#ff9d2a", 0) + L("M 12 6 Q 16 1 20 6", INK, 2)
+    return o
+
+
+def h_ladder():
+    return R(8, 3, 4, 26, 2, WOOD, 1.8) + R(20, 3, 4, 26, 2, WOOD, 1.8) + R(8, 9, 16, 3, 1.5, WOOD2, 1.6) \
+        + R(8, 16, 16, 3, 1.5, WOOD2, 1.6) + R(8, 23, 16, 3, 1.5, WOOD2, 1.6)
+
+
+def h_cart():
+    return P("M 4 10 L 28 10 L 25 23 L 7 23 Z", "#7c5a3c", 2.2) + R(3, 8, 26, 4, 2, IRON, 2) \
+        + C(10, 25, 3.2, "#4a4f58", 1.8) + C(22, 25, 3.2, "#4a4f58", 1.8) + C(12, 7, 3, "#e07f37", 1.6) + C(19, 6, 3, "#c3c8c2", 1.6)
+
+
+def h_lockbox():
+    return R(5, 11, 22, 15, 3, "#8a5634", 2.2) + P("M 5 13 Q 16 3 27 13 Z", "#a86a3e", 2.2) + R(5, 15, 22, 3, 1, GOLD, 1.4) \
+        + R(13, 15, 6, 7, 1.5, GOLD, 1.6) + C(16, 19, 1, INK, 0)
+
+
+def h_glimmer():
+    o = P("M 6 13 L 11 6 L 21 6 L 26 13 L 16 27 Z", "#ffe27a", 2.2)
+    o += L("M 6 13 L 26 13", INK, 1.6) + L("M 11 6 L 14 13 L 16 27 L 18 13 L 21 6", INK, 1.2, .8)
+    o += P("M 8 13 L 12 8 L 13 13 Z", "#ffffff", 0, .9) + P(star(4, 5, 1.2, 25, 6), "#ffffff", 0)
+    return o
+
+
+def h_pouch():
+    return P("M 9 12 Q 4 28 16 28 Q 28 28 23 12 Z", "#c9a36a", 2.2) + P("M 10 12 Q 16 7 22 12 L 20 8 Q 16 5 12 8 Z", "#a8834e", 2) \
+        + L("M 11 12 Q 16 15 21 12", "#6a4a26", 1.8)
+
+
+def h_cat():
+    o = P("M 7 14 L 8 4 L 14 9 Z", "#f5a04a", 1.8) + P("M 25 14 L 24 4 L 18 9 Z", "#f5a04a", 1.8)
+    o += E(16, 17, 11, 9, "#f5a04a", 2) + C(12, 16, 1.6, INK, 0) + C(20, 16, 1.6, INK, 0)
+    o += R(9, 4, 14, 5, 2, "#e0b23a", 1.6) + E(16, 2.5, 1.5, 2.5, "#ffcf5a", 0)
+    return o
+
+
+def h_record():
+    return P(star(5, 12, 5.5, 16, 17), GOLD, 2.2) + shine(13, 13, 2.5, 1.4, -30, .8)
+
+
+def h_rope():
+    d = "M 16 2 Q 10 10 16 16 Q 22 22 16 30"
+    return L(d, INK, 6) + L(d, "#d8b07a", 3.5) + L("M 14 7 L 18 9 M 14 15 L 18 17 M 14 23 L 18 25", "#8a6a3e", 1.4)
+
+
+def h_clock():
+    return C(16, 16, 12, "#fff3d0", 2.2) + L("M 16 16 L 16 9 M 16 16 L 21 18", INK, 2.2)
+
+
+def h_skull():
+    return C(16, 14, 10, "#f2ead8", 2.2) + R(11, 20, 10, 7, 2, "#f2ead8", 2) + C(12, 14, 2.8, INK, 0) + C(20, 14, 2.8, INK, 0)
+
+
+def h_star():
+    return P(star(4, 13, 3.5, 16, 16), "#fff3a0", 1.6)
+
+
+def h_arrow():
+    return P("M 6 10 L 26 10 L 16 26 Z", GOLD, 2.2)
+
+
+def h_lift():
+    return R(7, 4, 18, 24, 2, "none", 2.2) + L("M 12 5 L 12 27 M 16 5 L 16 27 M 20 5 L 20 27", "#c9a14a", 1.6) \
+        + R(5, 3, 22, 4, 1.5, "#c9a14a", 1.6) + R(5, 25, 22, 4, 1.5, "#c9a14a", 1.6)
+
+
+HUD_FN = {"paw": lambda: h_paw(True), "pawEmpty": lambda: h_paw(False), "lantern": h_lantern, "ladder": h_ladder,
+          "cart": h_cart, "lockbox": h_lockbox, "glimmer": h_glimmer, "pouch": h_pouch, "cat": h_cat,
+          "record": h_record, "rope": h_rope, "clock": h_clock, "skull": h_skull, "star": h_star, "arrow": h_arrow,
+          "lift": h_lift}
+
+
+def hud():
+    o = ""
+    for i, name in enumerate(HUD):
+        o += '<g transform="translate(%d %d)">%s</g>' % ((i % 8) * 32, (i // 8) * 32, HUD_FN[name]())
+    return o
+
+
+# ---------------------------------------------------------------- the miner (drawn on the cat's own 256 canvas)
+def helmet():
+    """the candle helmet in the cat frame's coordinates (256 = the cat's size): a leather and brass
+    miner's cap between the ears, a candle on its front with a small flame"""
+    o = ""
+    o += P("M 74 84 Q 76 40 128 36 Q 180 40 182 84 Z", "#8a5a34", 6)            # dome
+    o += P("M 92 60 Q 104 46 124 44", "none", 0) + L("M 92 64 Q 102 48 122 45", "#b07a48", 7, .9)
+    o += L("M 128 37 L 128 84", "#6d4426", 4, .8)
+    o += R(64, 78, 128, 16, 8, "#c9a14a", 6)                                    # brass brim
+    o += L("M 72 82 L 184 82", "#f3d27a", 3, .9)
+    for x in (88, 168):
+        o += C(x, 86, 3.4, "#fff2c0", 0)
+    o += R(116, 14, 24, 34, 5, "#f6ecd2", 5)                                    # the candle
+    o += R(108, 44, 40, 10, 4, "#c9a14a", 5)
+    o += P("M 120 20 Q 128 26 136 20", "none", 0) + L("M 118 22 Q 124 26 128 22", "#e7d9b6", 3, .9)
+    o += P("M 128 -4 Q 140 8 134 16 Q 128 22 122 16 Q 116 8 128 -4 Z", "#ffb52e", 4)   # flame
+    o += P("M 128 4 Q 133 10 130 14 Q 128 16 126 14 Q 123 10 128 4 Z", "#fff3a8", 0)
+    # a little smaller and higher than drawn, so the brim sits above the eyes
+    return '<g transform="translate(0 -4) translate(128 84) scale(0.9) translate(-128 -84)">%s</g>' % o
+
+
+def pick_handle():
+    """the pickaxe's wooden handle; the grip is the texture's centre (the rotation pivot)"""
+    return R(28, 6, 8, 34, 4, WOOD, 3) + L("M 31 9 L 31 36", WOOD2, 2, .9) + R(26, 30, 12, 8, 3, "#5e3f27", 2.6)
+
+
+def pick_head():
+    """the pickaxe's head, pale so the game tints it by tier"""
+    o = P("M 6 16 Q 30 2 58 16 Q 50 12 40 13 L 38 17 L 26 17 L 24 13 Q 14 12 6 16 Z", "#e6e6e6", 3)
+    o += L("M 12 13 Q 30 5 52 13", "#ffffff", 2.4, .9)
+    o += R(26, 9, 12, 12, 3, "#c8c8c8", 2.6)
+    return o
+
+
+# ---------------------------------------------------------------- the side panel, gauge and sign
+def panel():
+    o = R(4, 4, 248, 504, 18, "#2a211c", 8)
+    o += R(14, 14, 228, 484, 12, "#1d1714", 4)
+    rng = random.Random("panel")
+    for _ in range(40):
+        x, y = rng.uniform(24, 232), rng.uniform(24, 488)
+        o += P(blob(x, y, rng.uniform(5, 12), rng), "#262019", 0, .9)
+    # timber frame
+    for x in (4, 236):
+        o += R(x, 4, 16, 504, 6, WOOD3, 4) + L("M %d 10 L %d 500" % (x + 8, x + 8), WOOD, 2, .7)
+    for y in (4, 492):
+        o += R(4, y, 248, 16, 6, WOOD, 4) + L("M 12 %d L 244 %d" % (y + 8, y + 8), WOOD2, 2, .7)
+    for x, y in ((12, 12), (244, 12), (12, 500), (244, 500), (12, 256), (244, 256)):
+        o += C(x, y, 4, "#c9c3b8", 2) + C(x - 1, y - 1, 1.3, "#ffffff", 0)
+    return o
+
+
+GAUGE_COLORS = ["#6bad42", "#d9a95c", "#848a94", "#73859e", "#a85a42", "#4b4442", "#5a2a24", "#d9692a", "#b3261a", "#ff8a1c"]
+GAUGE_ROWS = [(0, 11), (12, 49), (50, 94), (95, 144), (145, 194), (195, 244), (245, 299), (300, 344), (345, 394), (395, 404)]
+
+
+def gauge():
+    """the depth gauge: the ten biomes as coloured bands, top to bottom, scaled to their rows (32 x 512)"""
+    o = ""
+    top, h = 6, 500
+    for (a, b), col in zip(GAUGE_ROWS, GAUGE_COLORS):
+        y0, y1 = top + h * a / 405, top + h * (b + 1) / 405
+        o += '<rect x="6" y="%.2f" width="20" height="%.2f" fill="%s"/>' % (y0, y1 - y0, col)
+        o += '<rect x="6" y="%.2f" width="20" height="1.2" fill="#000000" opacity=".45"/>' % y0
+    o += R(6, top, 20, h, 6, "none", 3.5)
+    o += L("M 10 %d L 10 %d" % (top + 4, top + h - 4), "#ffffff", 2, .35)
+    return o
+
+
+def sign():
+    """the Deepdelve sign: a mine timber plank with a lantern (512 x 128, shown at 306 x 58)"""
+    o = P("M 12 26 Q 8 18 18 16 L 494 12 Q 504 16 500 28 L 502 100 Q 506 112 494 114 L 20 118 Q 8 114 10 102 Z", "#7a4f2e", 6)
+    o += L("M 26 40 Q 200 34 486 38", "#a06a3e", 4, .8) + L("M 30 70 Q 240 78 482 68", "#5e3c22", 3, .6)
+    o += L("M 24 98 Q 260 92 490 98", "#a06a3e", 3, .6)
+    o += R(36, 26, 440, 76, 16, "#3a2418", 4)
+    # the lantern hangs on the left, where the game's icon would be (the Back button sits on the right)
+    g = grad("sg", [("0", "#fff4c0", ".95"), (".5", "#ffb84a", ".35"), ("1", "#ff8a1c", "0")])
+    o += g + C(60, 64, 40, "url(#sg)", 0)
+    o += R(48, 46, 24, 34, 5, "#ffe08a", 4) + R(44, 40, 32, 8, 3, IRON, 3.5) + R(44, 78, 32, 8, 3, IRON, 3.5)
+    o += E(60, 63, 5, 9, "#ff9d2a", 0) + L("M 52 40 Q 60 28 68 40", INK, 3.5)
+    for x, y in ((24, 24), (490, 22), (24, 106), (492, 104)):
+        o += C(x, y, 5, "#c9c3b8", 2.5) + C(x - 1.5, y - 1.5, 1.6, "#ffffff", 0)
+    return o
+
+
+# ---------------------------------------------------------------- the sky over the mine (512 x 128, over rows -4 to -1)
+def tree(x, y, s, col, dark):
+    o = R(x - 4 * s, y - 6 * s, 8 * s, 22 * s, 3 * s, "#6a4428", 2.4)
+    o += C(x, y - 22 * s, 18 * s, col, 2.6) + C(x - 14 * s, y - 12 * s, 13 * s, col, 2.6) + C(x + 14 * s, y - 12 * s, 13 * s, col, 2.6)
+    o += C(x - 4 * s, y - 28 * s, 7 * s, dark, 0, .35) + shine(x - 8 * s, y - 30 * s, 5 * s, 3 * s, -30, .35)
+    return o
+
+
+def sky():
+    o = lin("sk", [("0", "#7fc4ef", "1"), ("1", "#cdeaf7", "1")]) + '<rect width="512" height="128" fill="url(#sk)"/>'
+    o += E(120, 34, 34, 10, "#ffffff", 0, .8) + E(140, 28, 20, 10, "#ffffff", 0, .8) + E(410, 22, 30, 8, "#ffffff", 0, .75)
+    o += P("M -10 128 Q 60 70 140 96 Q 220 60 300 92 Q 380 64 450 90 Q 500 74 530 96 L 530 128 Z", "#7bb85a", 0, .9)
+    for x, s in ((30, .9), (70, 1.1), (120, .8), (420, 1.0), (470, 1.2), (505, .9)):
+        o += tree(x, 116, s, "#3f8f3a", "#2a6a2a")
+    # the Fargodeep Mine entrance over the mouth (columns 6 to 10 = x 192 to 352)
+    o += P("M 150 128 Q 170 74 262 66 Q 354 74 374 128 Z", "#8d5c35", 4)
+    o += P("M 160 128 Q 178 84 262 76 Q 346 84 364 128 Z", "#6a4126", 0, .5)
+    o += R(198, 80, 128, 50, 0, "#24180f", 0)                                    # the dark way in
+    o += R(186, 72, 152, 14, 4, WOOD, 4) + L("M 192 78 L 332 78", WOOD2, 2.5, .8)
+    for x in (186, 324):
+        o += R(x, 78, 14, 52, 3, WOOD3, 4)
+    o += R(232, 52, 60, 22, 4, "#e8d6a8", 3.5)
+    o += L("M 240 60 L 284 60 M 240 66 L 270 66", "#7a5a3a", 2.4, .8)          # the mine's sign
+    o += L("M 196 86 L 196 110", "#3b2620", 2.4)
+    g = grad("ml", [("0", "#fff2b0", ".9"), ("1", "#ffb030", "0")])
+    o += g + C(196, 112, 12, "url(#ml)", 0) + R(191, 106, 10, 12, 2.5, "#ffe08a", 2.4)
+    return o
+
+
+# ---------------------------------------------------------------- the Hub: the surface at the Fargodeep Mine (1024 x 512)
+def dwarf(x, y):
+    """Prospector Ironband: a dwarf miner with a big beard and a lamp cap, by his crates"""
+    o = ""
+    o += E(x, y + 2, 40, 9, "#000000", 0, .25)
+    o += R(x - 30, y - 70, 60, 64, 22, "#4a6aa8", 5)                   # coat
+    o += R(x - 34, y - 26, 68, 14, 6, "#6b4426", 5)                    # belt
+    o += R(x - 8, y - 26, 16, 14, 3, GOLD, 4)
+    o += R(x - 26, y - 14, 20, 16, 5, "#5a3a22", 5) + R(x + 6, y - 14, 20, 16, 5, "#5a3a22", 5)   # boots
+    o += C(x, y - 96, 30, "#f2c29a", 5)                                 # head
+    o += P("M %s %s Q %s %s %s %s Q %s %s %s %s Q %s %s %s %s Z" % (x - 30, y - 96, x - 34, y - 54, x, y - 40, x + 34, y - 54,
+                                                                    x + 30, y - 96, x, y - 80, x - 30, y - 96), "#c46a2e", 5)   # beard
+    o += L("M %s %s Q %s %s %s %s" % (x - 16, y - 70, x, y - 60, x + 16, y - 70), "#9a4e1e", 3, .8)
+    o += E(x - 10, y - 92, 6, 3, "#c46a2e", 3) + E(x + 10, y - 92, 6, 3, "#c46a2e", 3)    # moustache
+    o += C(x - 11, y - 104, 3.6, INK, 0) + C(x + 11, y - 104, 3.6, INK, 0)
+    o += E(x, y - 98, 6, 5, "#e8a07a", 3)                               # nose
+    o += P("M %s %s Q %s %s %s %s Z" % (x - 32, y - 108, x, y - 150, x + 32, y - 108), "#8a5a34", 5)   # cap
+    o += R(x - 36, y - 112, 72, 10, 5, "#c9a14a", 4)
+    o += R(x - 6, y - 140, 12, 16, 3, "#f6ecd2", 3.5) + E(x, y - 146, 5, 7, "#ffb52e", 3)
+    # a pickaxe over his shoulder
+    o += L("M %s %s L %s %s" % (x + 26, y - 30, x + 58, y - 128), INK, 10) + L("M %s %s L %s %s" % (x + 26, y - 30, x + 58, y - 128), WOOD, 6)
+    o += P("M %s %s Q %s %s %s %s L %s %s Q %s %s %s %s Z" % (x + 30, y - 128, x + 60, y - 150, x + 88, y - 120, x + 62, y - 124,
+                                                               x + 58, y - 132, x + 30, y - 128), "#c8ccd4", 4)
+    o += C(x + 34, y - 56, 9, "#f2c29a", 4) + C(x - 34, y - 56, 9, "#f2c29a", 4)   # hands
+    return o
+
+
+def crate(x, y, w, h, col="#b98048"):
+    o = R(x, y, w, h, 4, col, 4) + L("M %s %s L %s %s M %s %s L %s %s" % (x + 4, y + 4, x + w - 4, y + h - 4, x + w - 4, y + 4, x + 4, y + h - 4), "#7a5230", 3, .8)
+    return o + R(x, y, w, h, 4, "none", 4)
+
+
+def surface():
+    o = lin("sky", [("0", "#6fb9ec", "1"), (".7", "#bfe5f6", "1"), ("1", "#e6f5fb", "1")]) + '<rect width="1024" height="512" fill="url(#sky)"/>'
+    o += C(860, 70, 34, "#fff1a8", 0, .9) + C(860, 70, 50, "#fff6cc", 0, .3)
+    for x, y, s in ((140, 70, 1), (520, 50, .8), (720, 96, .7)):
+        o += E(x, y, 60 * s, 16 * s, "#ffffff", 0, .85) + E(x + 26 * s, y - 10 * s, 36 * s, 16 * s, "#ffffff", 0, .85)
+    o += P("M -20 330 Q 120 220 260 280 Q 400 200 560 270 Q 720 210 860 270 Q 960 240 1044 270 L 1044 512 L -20 512 Z", "#6aa84c", 0, .7)
+    for x, s in ((40, 1.4), (110, 1.1), (900, 1.3), (970, 1.6), (1010, 1.0), (840, .9)):
+        o += tree(x, 330, s * 1.6, "#3c8a37", "#286628")
+    # the hill and the mine mouth
+    o += P("M 120 420 Q 160 230 330 210 Q 500 230 540 420 Z", "#8d5c35", 6)
+    o += P("M 150 420 Q 190 260 330 244 Q 470 260 510 420 Z", "#7a4c2a", 0, .6)
+    o += P("M 130 300 Q 180 236 330 218 Q 480 236 530 300 Q 470 250 330 240 Q 190 250 130 300 Z", "#62b03c", 4)
+    for x in range(150, 520, 22):
+        o += L("M %d 290 l %d -14" % (x, random.Random(x).randint(-4, 4)), "#3f8f2a", 3)
+    o += P("M 250 420 L 250 330 Q 250 290 330 288 Q 410 290 410 330 L 410 420 Z", "#1a120c", 6)
+    o += P("M 262 420 L 262 336 Q 262 302 330 300 Q 398 302 398 336 L 398 420 Z", "#2a1d14", 0)
+    o += R(236, 300, 188, 22, 6, WOOD, 6) + L("M 244 310 L 416 310", WOOD2, 3, .8)
+    for x in (236, 400):
+        o += R(x, 310, 24, 116, 5, WOOD3, 6)
+    o += R(286, 260, 88, 34, 6, "#e8d6a8", 5) + L("M 298 272 L 362 272 M 298 282 L 344 282", "#7a5a3a", 3, .8)
+    # ground and rails out of the mouth
+    o += P("M -20 410 Q 300 396 520 404 Q 760 396 1044 406 L 1044 512 L -20 512 Z", "#78bd4f", 6)
+    o += P("M -20 440 Q 300 430 520 436 Q 760 430 1044 438 L 1044 512 L -20 512 Z", "#69ad44", 0, .8)
+    for i in range(18):
+        rx = 300 + i * 30
+        o += R(rx - 14, 420 + i * 1.2, 28, 8, 2, WOOD3, 3)
+    o += L("M 300 418 Q 520 424 840 446", IRON, 6) + L("M 300 432 Q 520 438 840 462", IRON, 6)
+    # the mine cart full of ore
+    cx, cy = 430, 420
+    o += P("M %d %d L %d %d L %d %d L %d %d Z" % (cx - 56, cy - 62, cx + 56, cy - 62, cx + 46, cy - 14, cx - 46, cy - 14), "#7c5a3c", 6)
+    o += R(cx - 62, cy - 70, 124, 14, 5, IRON, 5) + L("M %d %d L %d %d" % (cx - 56, cy - 64, cx + 56, cy - 64), IRON2, 3)
+    for x, y, c in ((-30, -76, "#e07f37"), (-8, -84, "#c3c8c2"), (16, -78, "#e07f37"), (34, -72, "#a0644f"), (0, -72, "#e07f37")):
+        o += C(cx + x, cy + y, 11, c, 4) + shine(cx + x - 3, cy + y - 4, 4, 2, -30, .8)
+    o += C(cx - 28, cy - 8, 12, "#4a4f58", 5) + C(cx + 28, cy - 8, 12, "#4a4f58", 5)
+    # the lantern post
+    o += R(616, 250, 12, 170, 4, WOOD3, 5) + R(600, 250, 44, 10, 4, WOOD, 4) + L("M 636 260 L 636 276", INK, 3)
+    o += R(624, 276, 24, 30, 5, "#ffe08a", 4) + R(620, 272, 32, 8, 3, IRON, 3.5) + R(620, 302, 32, 8, 3, IRON, 3.5)
+    o += E(636, 290, 4, 8, "#ff9d2a", 0)
+    # Prospector Ironband's crate shop
+    o += crate(652, 340, 70, 64) + crate(716, 364, 58, 44, "#a87040") + crate(672, 300, 50, 42, "#c48a50")
+    o += R(644, 300, 140, 10, 4, "#a8282a", 4)
+    o += dwarf(728, 410)
+    # the notice board
+    o += R(796, 300, 10, 120, 3, WOOD3, 4) + R(846, 300, 10, 120, 3, WOOD3, 4)
+    o += R(784, 260, 84, 70, 6, WOOD, 5) + R(792, 268, 68, 54, 4, "#b98048", 0)
+    o += R(798, 272, 26, 32, 2, "#f3ead2", 2.6) + R(830, 276, 24, 22, 2, "#f6e2b0", 2.6) + P(star(5, 5, 2.4, 811, 270), "#e8505b", 1.6)
+    o += L("M 802 282 L 820 282 M 802 290 L 816 290", "#7a6a50", 1.8)
+    # flowers and pebbles in the grass
+    rng = random.Random("flowers")
+    for _ in range(26):
+        x, y = rng.uniform(0, 1024), rng.uniform(440, 500)
+        o += C(x, y, 4.5, rng.choice(("#ffe36a", "#ff9fc4", "#ffffff")), 2) + C(x, y, 1.6, "#ff9d3a", 0)
+    return o
+
+
+# ---------------------------------------------------------------- output
+GROUPS = [
+    (512, 512, {"tiles_1": lambda: tiles(1), "tiles_2": lambda: tiles(2), "tiles_3": lambda: tiles(3), "tiles_4": lambda: tiles(4)}),
+    (256, 256, {"wall_1": lambda: wall(1), "wall_2": lambda: wall(2), "wall_3": lambda: wall(3), "wall_4": lambda: wall(4),
+                "props": props}),
+    (256, 64, {"cracks": cracks, "hud": hud}),
+    (256, 256, {"cat_helm": helmet}),
+    (64, 64, {"pick_handle": pick_handle, "pick_head": pick_head}),
+    (256, 512, {"panel": panel}),
+    (32, 512, {"gauge": gauge}),
+    (512, 128, {"sign": sign, "sky": sky}),
+    (1024, 512, {"surface": surface}),
+]
+# drawn larger than they are stored (resampled down for clean edges)
+STORE = {"cat_helm": (128, 128)}
+
+
+def main():
+    work = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
+    out = os.path.join(os.path.dirname(HERE), "Art", "deepdelve")
+    os.makedirs(out, exist_ok=True)
+    n = 0
+    for gi, (w, h, items) in enumerate(GROUPS):
+        d = os.path.join(work, "g%d" % gi)
+        shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+        for name, fn in items.items():
+            open(os.path.join(d, name + ".svg"), "w").write(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d">%s</svg>' % (w, h, fn()))
+        subprocess.check_call(["node", os.path.join(HERE, "render_svg.js"), d, str(w), str(h)])
+        for name in items:
+            im = Image.open(os.path.join(d, name + ".png")).convert("RGBA")
+            if name in STORE: im = im.resize(STORE[name], Image.LANCZOS)
+            write_tga(im, os.path.join(out, name + ".tga"))
+            n += 1
+    print("deepdelve art:", n, "files in", out)
+
+
+if __name__ == "__main__":
+    main()

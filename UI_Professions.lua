@@ -354,6 +354,8 @@ TCF.UI.Builders.professions = function(page, win)
   end)
   local spotHint = Text(spotView, "GameFontDisableSmall", nil, "LEFT")
   spotHint:SetPoint("TOPLEFT", toolBtn, "BOTTOMLEFT", 2, -4); spotHint:SetWidth(520)
+  -- (1.8.0) Enter Fargodeep Mine, beside the tool on a Mining cat's Veins (UI_DeepdelveHub.lua)
+  if TCF.UI.DeepdelveVeinsCard then TCF.UI.DeepdelveVeinsCard(spotView, toolBtn, win) end
   Tip(toolBtn, function(tt)
     local fam, f = FAM(), FT()
     tt:AddLine("Upgrade your " .. f.toolNoun:lower(), 1, 0.82, 0)
@@ -2047,6 +2049,8 @@ TCF.UI.Builders.professions = function(page, win)
   TCF.ShowProfessionGuide = function(_, prof) showGuide(prof or win.profSel or TCF:MainProf()) end
   -- (1.7.17) the Tycoon's Monument button and panel (UI_Monument.lua; no new locals here)
   if TCF.UI.MonumentHeader then TCF.UI.MonumentHeader(page, win, bagBtn) end
+  -- (1.8.0) the Deepdelve button (UI_DeepdelveHub.lua; no new locals here)
+  if TCF.UI.DeepdelveHeader then TCF.UI.DeepdelveHeader(page, win, page.monumentBtn or bagBtn) end
 
   local shownKey
   refresh = function()

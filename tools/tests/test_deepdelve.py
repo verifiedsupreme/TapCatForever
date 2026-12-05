@@ -144,43 +144,85 @@ def _generation(seed, load_addon):
     ck(carts == 9 + 8, "a station halfway down biomes 1 to 9 and one at every lift stop: " .. carts)
   end
 
-  -- a real cat digs, walks, falls and climbs (with the dive's own clicks and paths) from the mouth to
-  -- every cart station and lift stop in turn, and steps into each lift cage from its ledge
+  -- a real cat digs, walks, drops and climbs (with the dive's own clicks and paths) from the mouth to
+  -- every cart station and lift stop in turn, and steps into each lift cage from its ledge. It has a
+  -- strong pick and deep pockets, but a normal fall: every route is one with no hurtful drop.
   do
-    local w = DD.NewDive(a.seed, { power = 1e6, swing = 0.05, oil = 1e6, paws = 999, pouch = 999, ladders = 999, fallAt = 25 })
+    local w = DD.NewDive(a.seed, { power = 1e6, swing = 0.05, oil = 1e6, paws = 999, pouch = 999, ladders = 999, fallAt = 4 })
+    local fallAt = w.lo.fallAt
+    local falls, hurt = 0, w.Hurt
+    w.Hurt = function(s, why) if why == "fall" then falls = falls + 1 end return hurt(s, why) end
     steps(w, 40)
     local targets = {}
     for i, bi in pairs(w.carts) do targets[#targets + 1] = { r = math.floor(i / 16), c = i % 16, what = "station " .. bi } end
     for i, bi in pairs(w.cages) do targets[#targets + 1] = { r = math.floor(i / 16), c = 0, what = "lift stop " .. bi } end
     table.sort(targets, function(x, y) if x.r ~= y.r then return x.r < y.r end return x.c > y.c end)
     local function idle()
-      return not (w.act or w.dig or w.path or w.goal) and w:Supported(w.cat.r, w.cat.c)
+      return not (w.act or w.dig or w.path or w.goal) and w.falling == 0 and w:Supported(w.cat.r, w.cat.c)
     end
     local function settle() for _ = 1, 400 do if idle() then return end w:Step(0.05) end end
-    -- one move toward (tr, tc): up when below it, then across, then down (column 0 only at a cage)
+    -- where the cat comes to rest after entering (r, c) (dug open if it is rock), or nil past 30 rows
+    local function land(r, c)
+      for k = r, math.min(404, r + 30) do
+        if k > r and not w:Open(k, c) then return nil end
+        if (k + 1 > 404) or w:Solid(k + 1, c) or w.ladder[idx(k, c)] or w.ladder[idx(k + 1, c)] then return k end
+      end
+    end
+    local function enterable(r, c)
+      if r < 0 or r > 404 or c < 0 or c > 15 then return false end
+      if c == 0 then return w:Open(r, 0) end   -- the shaft wall, but for a cage
+      return w:Open(r, c) or DD.Diggable(w:Cell(r, c))
+    end
+    -- the first step of the shortest safe route (up by ladder, across, down; dig as needed; no drop
+    -- of fallAt rows), planned again after every step since digging changes the mine
+    local function plan(tr, tc)
+      local sr, sc = w.cat.r, w.cat.c
+      local lo, hi = math.max(0, math.min(sr, tr) - 12), math.min(404, math.max(sr, tr) + 12)
+      local start = idx(sr, sc)
+      local first = { [start] = false }
+      local queue, head = { start }, 1
+      while queue[head] do
+        local cur = queue[head]
+        head = head + 1
+        local r, c = math.floor(cur / 16), cur % 16
+        if r == tr and c == tc then return first[cur] end
+        local function try(nr, nc, up)
+          if nr < lo or nr > hi or not enterable(nr, nc) then return end
+          local lr = up and nr or land(nr, nc)
+          if not lr or lr - r >= fallAt then return end
+          local k = idx(lr, nc)
+          if first[k] ~= nil then return end
+          first[k] = first[cur] or { r = nr, c = nc }
+          queue[#queue + 1] = k
+        end
+        try(r - 1, c, true)
+        try(r, c - 1)
+        try(r, c + 1)
+        try(r + 1, c)
+      end
+    end
     local function move(tr, tc)
-      local cat = w.cat
-      local nr, nc
-      if cat.r > tr then nr, nc = cat.r - 1, cat.c
-      elseif cat.c ~= tc and (tc ~= 0 or cat.c ~= 1 or cat.r == tr) then
-        nr, nc = cat.r, cat.c + ((tc > cat.c) and 1 or -1)
-      else nr, nc = cat.r + 1, cat.c end
+      local nxt = plan(tr, tc)
+      if not nxt then return false end
+      local nr, nc = nxt.r, nxt.c
       if w:Cell(nr, nc) ~= 0 then w:Click(nc, nr, false)
-      elseif nr < cat.r then w:Climb(nr, nc)
+      elseif nr < w.cat.r then w:Climb(nr, nc)
       else w:GoTo(nr, nc) end
       settle()
+      return true
     end
     local reached = 0
     for _, t in ipairs(targets) do
       local tc = t.c
       for _ = 1, 3000 do
         if w.done or (w.cat.r == t.r and w.cat.c == tc) then break end
-        move(t.r, tc)
+        if not move(t.r, tc) then break end
       end
       if w.cat.r == t.r and w.cat.c == tc then reached = reached + 1
       else ck(false, t.what .. " not reached: the cat is at " .. w.cat.r .. "," .. w.cat.c) end
     end
     ck(reached == 17 + 8 and not w.done, "every station and lift stop reached by a cat: " .. reached)
+    ck(falls == 0, "no route needs a hurtful fall: " .. falls .. " falls")
   end
 
   -- Ragnaros's chamber
@@ -200,7 +242,7 @@ def _generation(seed, load_addon):
     for col = 0, 15 do ck(BLOCKS[d:Cell(0, col)].kind ~= "ore", "no ore on the grass line") end
   end
   -- the deeper bands exist with their rock until their milestones
-  ck(a:Cell(170, 6) == 0 or BLOCKS[a:Cell(170, 6)].key == "slate" or BLOCKS[a:Cell(170, 6)].key == "slate", "Uldaman rock")
+  ck(a:Cell(170, 6) == 0 or BLOCKS[a:Cell(170, 6)].key == "slate", "Uldaman rock")
   -- a Mining cat's richer seams (oreMult) give more ore from the same seed
   local function ores(d) local n = 0 for r = 12, 94 do for col = 1, 15 do if BLOCKS[d:Cell(r, col)].kind == "ore" then n = n + 1 end end end return n end
   ck(ores(DD.NewDive(base, { oreMult = 1.15 })) > ores(DD.NewDive(base, {})), "ore density multiplier")
@@ -544,9 +586,9 @@ def _endings(seed, load_addon):
   steps(d, 220)   -- 11 s later
   res = d:ForceBank()
   ck(not res.ko and res.koFactor == 1, "a paw lost 11 s ago: full pouch")
-  d = haul({ paws = 1 })
+  d = haul({ paws = 1, ninth = true })
   res = d:ForceBank()
-  ck(res.ko and res.koFactor == 0.5 and d.paws == 1, "on 1 paw: half the pouch; Ninth Life isn't used")
+  ck(res.ko and res.koFactor == 0.5 and d.paws == 1 and not d.ninthUsed, "on 1 paw: half the pouch; Ninth Life isn't used")
 
   -- through the cat: start, dig, Head Up banks into the trade state once
   local st = T:DeepdelveState()
@@ -704,6 +746,19 @@ def _save(seed, load_addon):
   rz = dz:HeadUp()
   ck(rz.pouchPart == N.DEPTH_GLIM * 6 and rz.deep == 18, "depth pays for the 6 rows below the stop: " .. rz.pouchPart)
   ck(rz.record == 6 * DD.BIOMES[2].v and st.runRec == 18, "the record still pays for new rows")
+  -- a stop kept past this run's record (Lift Pass after a Deep Strata): the cage ride pays no record
+  local keptRec = st.runRec
+  st.lifts[4], st.runRec = true, 0
+  dz = T:DeepdelveStart({ start = 4 })
+  dz:Step(1.5)
+  rz = dz:HeadUp()
+  ck(rz.startRow == DD.BIOMES[4].top and rz.record == 0 and rz.glim == 0, "no record for rows the cage passed: " .. rz.glim)
+  dz = T:DeepdelveStart({ start = 4 })
+  dz:Step(1.5)
+  dz:Teleport(DD.BIOMES[4].top + 3, 1)
+  rz = dz:HeadUp()
+  ck(rz.record == 3 * DD.BIOMES[4].v, "only the rows dug below a kept stop: " .. rz.record)
+  st.lifts[4], st.runRec = nil, math.max(keptRec, st.runRec)
 
   -- the hover line
   local d = dive(41, {})
@@ -712,6 +767,13 @@ def _save(seed, load_addon):
   ck(d:Describe(200, 8) == "Darkness", "darkness")
   d:SetCell(1, 9, B.gravel)
   ck(d:Describe(1, 9):find("Loose", 1, true), "loose gravel")
+  d:SetCell(1, 10, 0)
+  d.carts[idx(1, 10)] = 1
+  ck(d:Describe(1, 10) == "Mine cart. Buy the Mine Cart upgrade to send ore up from here.", "cart, none bought: " .. d:Describe(1, 10))
+  d.trips = 2
+  ck(d:Describe(1, 10) == "Mine cart: click it to send your pouch up (2 trips left).", "cart: " .. d:Describe(1, 10))
+  d.trips = 1
+  ck(d:Describe(1, 10):find("(1 trip left)", 1, true), "one trip")
 
   -- test boosts: each runs without an error, with and without a dive
   T.db.ui.testMode = true

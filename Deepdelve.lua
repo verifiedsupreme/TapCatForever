@@ -335,7 +335,10 @@ function Dive:Describe(r, c)
   local id = self:Cell(r, c)
   local i = idx(r, c)
   if id == AIR then
-    if self.carts[i] then return "Mine cart. Click it from the next cell to send your pouch up." end
+    if self.carts[i] then
+      if self.trips <= 0 then return "Mine cart. Buy the Mine Cart upgrade to send ore up from here." end
+      return "Mine cart: click it to send your pouch up (" .. self.trips .. (self.trips == 1 and " trip" or " trips") .. " left)."
+    end
     if self.cages[i] then return "Lift cage: " .. DD.BIOMES[self.cages[i]].name end
     local l = self.loot[i]
     if l and #l > 0 and light == "lit" then return "Loose ore: " .. BLOCKS[l[#l]].name .. ". Walk over it to pick it up." end
@@ -884,8 +887,9 @@ function Dive:Result()
   local sentGlim = 0
   for _, id in ipairs(self.sent) do sentGlim = sentGlim + glimOf(id) end
   local safePart = sentGlim + self.box.glim
+  -- the record pays only for rows the cat went down this dive: a lift ride past old ground is free
   local record = 0
-  for row = lo.runRec + 1, self.deep do record = record + DD.BiomeAt(row).v end
+  for row = max(lo.runRec, self.startRow) + 1, self.deep do record = record + DD.BiomeAt(row).v end
   local events = self.box.events or 0
   local clean = (kind == "headup" and self.clean) and true or false
   local mult = lo.mult * (clean and N.CLEAN_MULT or 1) * (self.chamber and 1.25 or 1)
@@ -1228,6 +1232,8 @@ local function wrapSlash()
   SlashCmdList.TAPCATFOREVER = function(msg, ...)
     local cmd, arg = (type(msg) == "string" and msg or ""):match("^%s*(%S*)%s*(.-)$")
     if cmd and cmd:lower() == "ddseed" and TCF.db then TCF:DeepdelveSeedCommand(arg); return end
+    -- /tcf delve opens Deepdelve (UI_Deepdelve.lua)
+    if cmd and cmd:lower() == "delve" and TCF.db and TCF.UI and TCF.UI.DeepdelveOpen then TCF.UI.DeepdelveOpen(); return end
     return inner(msg, ...)
   end
 end
@@ -1279,7 +1285,7 @@ DD.BOOSTS = {
       if not d then return false end
       d.oil = d.oilMax
     end, true },
-  { "dd_paws", "Dive: full paws and ladders", function(self)
+  { "dd_paws", "Dive: full paws, ladders and cart trips", function(self)
       local d = running()
       if not d then return false end
       d.paws, d.ladders, d.trips = d.pawsMax, d.ladders + 10, max(d.trips, 3)
