@@ -15,7 +15,7 @@
 --     stalk.cat, stalk.beast, stalk.mark, stalk.bushes, stalk.alert (0-1), stalk.state ("idle", "warn",
 --     "look", "walk"), stalk.watch ("top" | "bottom" for two heads), stalk.ring (sensing ring radius),
 --     stalk.wind ("top" | "bottom": the downwind half), stalk.exit, stalk.snarePos, stalk.result
---     stalk:Move(x, y)  the cursor     stalk:Step(dt)     stalk:SetSnare(x, y) -> ok
+--     stalk:Move(x, y)  the cursor     stalk:Lead(x, y, dt)  (the screen's leash)     stalk:Step(dt)     stalk:SetSnare(x, y) -> ok
 --     stalk:Pounce(x, y) -> "pounce" | "far" | nil      stalk:Hidden()  stalk:Watched()
 --     stalk:Score() -> 0-1    stalk.result: nil, "pounce", "fled", "snared"
 --   HUNT.NewSkin(beast, opts) -> skin       opts: seed, tol (width multiplier), elder
@@ -230,6 +230,21 @@ function Stalk:Move(x, y)
   if not x then return end
   self.target.x = clamp(x, 10, HUNT.FW - 10)
   self.target.y = clamp(y, HUNT.LANE_TOP, HUNT.LANE_BOT)
+end
+
+-- the screen's leash: the cat creeps toward the cursor at a speed that grows with the distance
+-- (LEASH units a second for each unit away), so a cursor kept close is a quiet creep and a cursor far
+-- ahead is a noisy dash. x nil: the cat holds still.
+HUNT.LEASH = 1.6
+function Stalk:Lead(x, y, dt)
+  local c = self.cat
+  if not x or not dt or dt <= 0 then self.target.x, self.target.y = c.x, c.y; return end
+  x, y = clamp(x, 10, HUNT.FW - 10), clamp(y, HUNT.LANE_TOP, HUNT.LANE_BOT)
+  local d = dist(c.x, c.y, x, y)
+  if d < 1 then self.target.x, self.target.y = c.x, c.y; return end
+  local v = min(HUNT.MAX_SPEED, d * HUNT.LEASH)
+  local k = min(d, v * dt) / d
+  self.target.x, self.target.y = c.x + (x - c.x) * k, c.y + (y - c.y) * k
 end
 
 function Stalk:Hidden()

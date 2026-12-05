@@ -1,0 +1,815 @@
+# 1.8.0 The Rare Hunt, the Skinning mini-game (HuntData.lua, HuntField.lua, Hunt.lua, HuntArt.lua,
+# UI_Hunt.lua, UI_HuntCamp.lua) and its hooks (the rare-find hook in Workshop.lua, the Masterwork bonus
+# and used lists, the Professions header buttons, the Compendium's source lines).
+# Data: nine beasts on nine grounds, their trophies (and Albino versions) with art, the tabard,
+# sixteen upgrades on six camp tiers, grades best first.
+# Field: every beast's trail, stalk and cut can be played to a Perfect by a careful player; a careless
+# dash makes the beast flee, and a snare across its escape path catches it at Ragged; wrong prints
+# cost seconds; snow, decoys, the dark, the walker, two heads and the sensing ring work as told.
+# Rules: who plays (skinning cats) and the one free practice hunt for the rest; leads (3, every 3 hours,
+# Lead Sense, Mastery 10), 5 hunts a day; beasts need the ground reached; gold is seconds of the cat's
+# own income through ONE EarnGold (Renown applied there, once), 1,200 seconds a day, Albinos double up
+# to 480; rare finds (Pristine and Perfect only, 2 a day per cat, 3 per account), reputation 600 a day;
+# Perfect Pelts and the Masterwork bonus; the Pack (2 a day, its own 160 s pool and 60 reputation,
+# never a find); Camp Scouts (a fifth of the best Cold Trail pace at most, the cache's hours, Spoor
+# only); Cold Trails and the Trail Streak; Seasons, Stars and Lodge Mastery (rank gates, TapCoins once
+# per account, keeps, the tabard, the titles); trophies once per account; Patronage with Renown
+# points; merge; repair of broken saves; Trade Quest counters; test boosts and the day reset.
+# UI: the header button, the takeover and its four tabs, a whole hunt with the cursor, the result
+# card, Cold Trails from the field, no new textures once warm, buying, closing a Season, Patronage,
+# the locked card and the free practice hunt, closing the view mid-hunt.
+# Plain text: no exclamation marks or em dashes in player-facing strings and the notes.
+import os, re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..", "..")
+
+
+def check(seed, load_addon):
+    _data(seed, load_addon)
+    _field(seed, load_addon)
+    _rules(seed, load_addon)
+    _economy(seed, load_addon)
+    _idle(seed, load_addon)
+    _season(seed, load_addon)
+    _saves(seed, load_addon)
+    _ui(seed, load_addon)
+    _text()
+    print("rare hunt section (beasts, trophies and art, upgrades and tiers; every beast huntable to a Perfect, "
+          "careless stalks flee, snares, wrong prints; who plays and the free practice hunt, leads and 5 hunts "
+          "a day, ground gates; gold in income seconds with Renown once and the 1,200 s cap, Albinos, rare finds "
+          "per cat and per account, reputation, Perfect Pelts; the Pack, Camp Scouts and the cache, Cold Trails "
+          "and the streak; Seasons, Stars, Lodge Mastery, trophies once, Patronage; merge, repair, quests, "
+          "boosts; header button, takeover, a hunt with the cursor, tabs, pools, locked card; plain text): "
+          "all checks passed")
+
+
+PRELUDE = r'''
+  local T = TapCatForever
+  local PG, H = T.PG, T.HUNT
+  local fails = {}
+  local function ck(c, m) if not c then fails[#fails + 1] = m end end
+  local function near(a, b, eps) return math.abs((a or 0) - (b or 0)) <= (eps or 1e-6) * math.max(1, math.abs(b or 0)) end
+  _now = 1900000000 - 1900000000 % 86400 + 3600
+  time = function() return _now end
+  GetServerTime = function() return _now end
+  T:SetClass("HUNTER")
+  T.GatherIncome = function(self, fam) return fam == "skinning" and 1000 or 0 end
+  T.SpotUnlocked = function() return true end
+  H.ALBINO = 0   -- (Albinos only where a check asks for one)
+  local function reach(n) T:HuntState().reach = math.max(T:HuntState().reach, n) end
+  -- the trail like a player reads it: sniff every print, click the freshest one that points ahead
+  local function TRACK(h, wrongFirst)
+    local tr = h.trail
+    local guard = 0
+    while not tr:Done() and guard < 50 and h.phase == "track" do
+      guard = guard + 1
+      if tr.style.dark then for _, p in ipairs(tr.prints) do tr:Reveal(p.x, p.y) end end
+      for i = 1, #tr.prints do tr:Hover(i, 0.32); H.Step(h, 0.32) end
+      local best, bi, worst = -1, nil, nil
+      for i, p in ipairs(tr.prints) do
+        local r = tr:Reading(i)
+        if r and not p.flip and r > best then best, bi = r, i end
+        if r and not p.correct then worst = i end
+      end
+      if wrongFirst and worst then tr:Click(worst); wrongFirst = false end
+      tr:Click(bi)
+    end
+    H.Step(h, 0.01)
+  end
+  -- the stalk: careful (creep at a quiet pace only while it is safe) or careless (dash at it)
+  local function STALK(h, careless, snare)
+    local s = h.stalk
+    local dt = 1 / 30
+    local guard = 0
+    if snare then s:SetSnare((s.beast.x + s.exit.x) / 2, (s.beast.y + s.exit.y) / 2) end
+    if careless then s.bushes = {} end   -- (a dash across the open)
+    while h.phase == "stalk" and guard < 30 * 200 do
+      guard = guard + 1
+      if careless then s:Lead(s.mark.x, s.mark.y, dt)
+      elseif s:InMark() then
+        s:Pounce(s.beast.x, s.beast.y - 30)
+      else
+        local st = s.style
+        local tx, ty = s.mark.x, s.mark.y
+        local go = s.state == "idle" and s.timer > 0.8
+        if st.heads then
+          -- two heads: move in the half nobody watches, cross over while they switch
+          if s.state == "warn" then go = true
+          elseif s.state == "look" and s:Half() ~= s.watch then
+            go = true
+            if s.watch == "top" then ty = math.max(ty, H.LANE_MID + 4) else ty = math.min(ty, H.LANE_MID - 4) end
+          else go = false end
+        end
+        if st.walker and not s:Hidden() and (s.state ~= "idle" or s.timer < 3) then
+          -- be inside a bush before he walks
+          local bb, bd = nil, 1e9
+          for _, b in ipairs(s.bushes) do
+            local d = math.sqrt((b.x - s.cat.x) ^ 2 + (b.y - s.cat.y) ^ 2)
+            if d < bd then bb, bd = b, d end
+          end
+          tx, ty, go = bb.x, bb.y, true
+        end
+        if go then
+          local dx, dy = tx - s.cat.x, ty - s.cat.y
+          local d = math.sqrt(dx * dx + dy * dy)
+          local k = math.min(d, 20) / math.max(d, 1e-9)
+          s:Lead(s.cat.x + dx * k, s.cat.y + dy * k, dt)
+        else s:Lead(nil) end
+      end
+      H.Step(h, dt)
+    end
+  end
+  -- the cut: along the line, `off` units to the side, 3 units a 60th of a second
+  local function SKIN(h, off)
+    local k = h.skin
+    local x, y = k:PointAt(k.progress)
+    k:Press(x, y)
+    local s, guard = k.progress, 0
+    while h.phase == "skin" and guard < 5000 do
+      guard = guard + 1
+      s = math.min(k.len, s + 3)
+      local px, py = k:PointAt(s)
+      if not k.holding then local qx, qy = k:PointAt(k.progress); k:Press(qx, qy) end
+      k:Move(px, py + (off or 0))
+      H.Step(h, 1 / 60)
+    end
+  end
+  local function HUNT(key, opts)
+    opts = opts or {}
+    local h, why = T:HuntStart(key or "humar", opts)
+    if not h then return nil, why end
+    TRACK(h, opts.wrong)
+    if h.phase == "stalk" then STALK(h, opts.careless, opts.snare) end
+    if h.phase == "skin" then SKIN(h, opts.off) end
+    return T:HuntFinish(h), h
+  end
+  local function TRAIL(wrong)
+    local ct = T:HuntTrailStart()
+    if not ct then return nil end
+    TRACK(ct, wrong)
+    return T:HuntTrailFinish(ct), ct
+  end
+  local function newDay()
+    _now = _now + 86400
+    PG.ResetDaily(T)
+  end
+'''
+
+
+def _run(lua, body, what):
+    r = lua.execute(PRELUDE + body + "\n  return table.concat(fails, '; ')")
+    if r:
+        raise AssertionError("rare hunt %s: %s" % (what, r))
+
+
+def _data(seed, load_addon):
+    lua = load_addon()
+    _run(lua, r'''
+  ck(#H.BEASTS == 9, "nine beasts")
+  local grounds, keys = {}, {}
+  for i, b in ipairs(H.BEASTS) do
+    ck(b.ground == i and not grounds[b.ground], "one beast a ground " .. b.key); grounds[b.ground] = true
+    ck(not keys[b.key], "unique " .. b.key); keys[b.key] = true
+    ck(b.name and b.zone and b.lore and b.tip and b.display and b.icon and b.pelt and b.cut and b.style, "fields " .. b.key)
+    ck(({ paw = 1, claw = 1, foot = 1, dino = 1, drop = 1, hound = 1, bug = 1 })[b.print], "a print cell " .. b.key)
+    for _, pale in ipairs({ false, true }) do
+      local it = H.TrophyItem(b, pale)
+      ck(it and it.source == "rarehunt" and it.slot == b.trophy.slot, "trophy item " .. b.key .. tostring(pale))
+      ck(it and T.VEC and T.VEC["cos:" .. it.art .. ":f"], "trophy art " .. b.key .. tostring(pale))
+      ck(it and it.rarity == (pale and 5 or 4), "rarity " .. b.key)
+    end
+  end
+  -- the style each beast is told to have
+  local want = { razormaw = "decoy", grizzlegut = "snow", duskwing = "dark", kingmosh = "walker", magmadar = "heads", huhuran = "pulse" }
+  for k, f in pairs(want) do ck(H.BEAST_BY_KEY[k].style[f], "style " .. k .. " " .. f) end
+  local tab = T.ITEMS[H.TABARD.id]
+  ck(tab and tab.slot == "chest" and T.VEC["cos:" .. tab.art .. ":f"], "the tabard")
+  ck(T.ITEM_SOURCE_LINES.rarehunt and T.ITEM_SOURCE_LINES.rarehunt(T, tab)[1]:find("Mastery 15"), "the Compendium source line")
+  ck(#H.UPGRADES == 16, "sixteen upgrades")
+  ck(#H.TIERS == 6, "six camp tiers")
+  for _, u in ipairs(H.UPGRADES) do
+    ck(u.tier >= 1 and u.tier <= 6 and u.max >= 1 and u.base > 0 and u.growth >= 1 and u.text and u.icon, "upgrade " .. u.key)
+  end
+  for i = 2, #H.GRADES do
+    local a, b = H.GRADES[i - 1], H.GRADES[i]
+    ck(a.min > b.min and a.secs > b.secs and a.mult > b.mult and a.leather > b.leather, "grades best first " .. b.key)
+  end
+  ck(H.GRADES[1].secs <= H.GOLD_HUNT_MAX and H.GRADES[1].secs * 2 == H.GOLD_HUNT_MAX, "an Albino Perfect is the 480 s top")
+  ck(#H.PATRONAGE == 4, "four Patronage pieces")
+''', "data")
+
+
+def _field(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  -- every beast: a careful hunt is a Perfect (Elder too, from Lodge Mastery 10)
+  reach(9)
+  local st = T:HuntState()
+  for _, b in ipairs(H.BEASTS) do
+    for _, elder in ipairs({ false, true }) do
+      st.leads = 3; st.pg.d = {}
+      if elder then st.mastery = 10 else st.mastery = 0 end
+      local res, h = HUNT(b.key, { elder = elder })
+      ck(res and res.outcome == "skinned", "a careful hunt skins " .. b.key .. tostring(elder) .. ": " .. tostring(res and res.outcome) .. " alert " .. tostring(h and h.stalk and h.stalk.alert))
+      ck(res and res.grade and res.grade.key == "perfect", "Perfect " .. b.key .. tostring(elder) .. ": " .. tostring(res and res.score))
+    end
+  end
+  st.mastery = 0
+  -- a careless dash: the beast flees (the lead is spent, some Spoor from the trail)
+  st.leads = 3; st.pg.d = {}
+  local s0 = st.spoor
+  local res = HUNT("humar", { careless = true })
+  ck(res.outcome == "fled" and not res.grade and (res.gold or 0) == 0, "a careless stalk flees: " .. tostring(res.outcome))
+  ck(st.spoor > s0 and res.spoor > 0, "the trail still pays a little Spoor")
+  -- the Snare Line: a snare across the escape path catches it at Ragged
+  st.up.snare = 1
+  local res2 = HUNT("humar", { careless = true, snare = true })
+  ck(res2.outcome == "snared" and res2.grade.key == "ragged" and res2.gold > 0, "snared at Ragged: " .. tostring(res2.outcome))
+  st.up.snare = nil
+  -- wrong prints cost 4 seconds each and lower the trail's grade
+  local tr = H.NewTrail(H.BEASTS[1], { seed = 5 })
+  local wrong
+  for i, p in ipairs(tr.prints) do if not p.correct then wrong = i end end
+  ck(tr:Click(wrong) == "wrong" and tr.penalty == H.WRONG_SECS and tr:Click(wrong) == nil, "a wrong print, once")
+  -- a raptor's decoy is as fresh as the real print but points back
+  local tr2 = H.NewTrail(H.BEAST_BY_KEY.razormaw, { seed = 9 })
+  local dec, right
+  for i, p in ipairs(tr2.prints) do if p.decoy then dec = p end if p.correct then right = p end end
+  ck(dec and dec.flip and dec.fresh >= right.fresh and not right.flip, "a decoy points back")
+  -- bats: no prints until the cat sniffs near them
+  local tr3 = H.NewTrail(H.BEAST_BY_KEY.duskwing, { seed = 3 })
+  ck(not tr3.prints[1].seen and tr3:Click(1) == nil and tr3:Reveal(tr3.prints[1].x, tr3.prints[1].y) >= 1 and tr3.prints[1].seen, "the dark")
+  -- snow: the readings blur toward the same faint smell as time goes by (the order stays)
+  local tr4 = H.NewTrail(H.BEAST_BY_KEY.grizzlegut, { seed = 4 })
+  for i = 1, #tr4.prints do tr4:Hover(i, 0.5) end
+  local r0 = tr4:Reading(tr4.right)
+  tr4:Step(5)
+  local r1 = tr4:Reading(tr4.right)
+  ck(r1 < r0 and r1 > 0.45, "snow fades the scent")
+  -- Tracker's Instinct (Lodge Mastery 5): a shimmer after 2 seconds of sniffing
+  local tr5 = H.NewTrail(H.BEASTS[1], { seed = 6, instinct = true })
+  tr5:Hover(1, 1.5); ck(not tr5.shimmer, "no shimmer yet"); tr5:Hover(2, 0.6); ck(tr5.shimmer, "the shimmer")
+  -- two heads: only the watched half is seen
+  local s = H.NewStalk(H.BEAST_BY_KEY.magmadar, { seed = 2 })
+  s.state, s.watch = "look", "top"
+  s.cat.y = H.LANE_TOP + 5; ck(s:Watched(), "the top head sees the top half")
+  s.cat.y = H.LANE_BOT - 5; ck(not s:Watched(), "but not the bottom half")
+  -- the devilsaur: walking at you while you're in the open raises Alert, in a bush much less
+  local w = H.NewStalk(H.BEAST_BY_KEY.kingmosh, { seed = 2 })
+  w.state, w.timer = "walk", 5
+  w:Step(1)
+  local open = w.alert
+  local w2 = H.NewStalk(H.BEAST_BY_KEY.kingmosh, { seed = 2 })
+  w2.state, w2.timer = "walk", 5
+  w2.cat.x, w2.cat.y = w2.bushes[1].x, w2.bushes[1].y; w2.target.x, w2.target.y = w2.cat.x, w2.cat.y
+  w2:Step(1)
+  ck(open > 0.3 and w2.alert < open * 0.3 and w.beast.x < 515, "the walker: " .. open .. " " .. w2.alert)
+  -- the sensing ring: moving when it passes is felt, holding still is not
+  local q = H.NewStalk(H.BEAST_BY_KEY.huhuran, { seed = 2 })
+  q.state, q.timer, q.ring = "pulse", 3, 0
+  q.bushes = {}
+  q:Lead(q.cat.x + 30, q.cat.y, 1 / 30)
+  for _ = 1, 90 do q:Lead(q.cat.x + 30, q.cat.y, 1 / 30); q:Step(1 / 30) end
+  ck(q.ringHit and q.alert >= H.RING_HIT * 0.5, "the ring finds a moving cat")
+  -- the leash: a cursor near the cat is a quiet creep, far ahead a noisy dash
+  local l = H.NewStalk(H.BEASTS[1], { seed = 1 })
+  l:Lead(l.cat.x + 20, l.cat.y, 1 / 30); l:Step(1 / 30)
+  ck(l.speed < H.CALM and l.alert == 0, "a quiet creep")
+  l:Lead(l.cat.x + 300, l.cat.y, 1 / 30); l:Step(1 / 30)
+  ck(l.speed > H.CALM and l.alert > 0, "a dash is heard")
+  -- the cut: off the line nicks the hide, far off drops the knife
+  local k = H.NewSkin(H.BEASTS[1], { seed = 1 })
+  local x, y = k:PointAt(0)
+  ck(not k:Press(x + 60, y) and k:Press(x, y), "press on the knife")
+  for d = 3, 60, 3 do local px, py = k:PointAt(d); k:Move(px, py + k.tol * 2) end
+  ck(#k.nicks >= 1 and k.holding, "nicks beside the line")
+  local px, py = k:PointAt(70); k:Move(px, py + k.tol * 5)
+  ck(not k.holding, "the knife slips far off the line")
+''', "field")
+
+
+def _rules(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  -- who plays: Rogue, Druid, Hunter and Shaman
+  for _, cl in ipairs({ "ROGUE", "DRUID", "HUNTER", "SHAMAN" }) do T:SetClass(cl); ck(T:HuntOpen(), "open for " .. cl) end
+  T:SetClass("WARRIOR")
+  ck(not T:HuntOpen(), "a warrior cat doesn't hunt")
+  ck(not T:HuntStart("humar"), "no real hunt")
+  ck(not T:HuntTrailStart(), "no Cold Trail")
+  local coins, st = T.db.coins, T:HuntState()
+  local res = HUNT("humar", { practice = true })
+  ck(res and res.practice and res.grade and (res.spoor or 0) == 0 and (res.gold or 0) == 0, "the free practice hunt pays nothing")
+  ck(st.freeTry and st.spoor == 0 and T.db.coins == coins, "used, and nothing paid")
+  ck(not T:HuntStart("humar", { practice = true }), "only one")
+  ck(not T:HuntBuy("nose"), "a warrior buys nothing")
+  -- leads: 3 stored, one a hunt, a new one every 3 hours; 5 hunts a day
+  T:SetClass("HUNTER")
+  local n, mx = T:HuntLeads()
+  ck(n == 3 and mx == 3, "3 leads to start: " .. n)
+  for _ = 1, 3 do ck(HUNT("humar"), "a hunt") end
+  ck(T:HuntLeads() == 0, "all used")
+  local h, why = T:HuntStart("humar")
+  ck(not h and why:find("lead"), "no lead, no hunt")
+  _now = _now + 3 * 3600
+  ck(T:HuntLeads() == 1, "a lead after 3 hours")
+  ck(HUNT("humar"), "the fourth hunt")
+  T:HuntAddLead(3)
+  ck(HUNT("humar") and T:HuntsLeft() == 0, "the fifth")
+  local h2, why2 = T:HuntStart("humar")
+  ck(not h2 and why2:find("5 times"), "5 hunts a day: " .. tostring(why2))
+  ck(TRAIL(), "Cold Trails have no limit")
+  newDay()
+  ck(T:HuntsLeft() == 5, "a new day")
+  -- Lead Sense and Lodge Mastery 10 store more
+  st = T:HuntState()
+  st.up.sense = 1; ck(H.LeadMax(st) == 4, "Lead Sense"); st.mastery = 10; ck(H.LeadMax(st) == 5, "Mastery 10"); st.mastery = 0; st.up.sense = nil
+  -- a rare find skinned by hand brings a lead
+  st.leads, st.leadT = 0, _now
+  for _, fn in ipairs(T.RARE_FIND_HOOKS) do fn(T, { fam = "skinning" }) end
+  ck(T:HuntLeads() == 1, "a lead from a rare find")
+  -- beasts need their hunting ground reached (and kept after a sale)
+  st.reach = 0
+  ck(not T:HuntBeastOpen("razormaw") and T:HuntBeastOpen("humar"), "ground 1 only")
+  local s = T:ProfState()
+  s.ops = s.ops or {}; s.ops.skinning = s.ops.skinning or {}
+  s.ops.skinning[4] = { n = 1 }
+  ck(T:HuntBeastOpen("grizzlegut") and T:HuntState().reach == 4, "owning ground 4 opens beasts 1 to 4")
+  s.ops.skinning[4] = nil
+  ck(T:HuntBeastOpen("grizzlegut"), "still open after a sale")
+  ck(H.BestBeast(T).key == "grizzlegut", "the best open beast")
+  -- Elder Trails need Lodge Mastery 10
+  local e, ew = T:HuntStart("humar", { elder = true })
+  ck(not e and ew:find("Mastery 10"), "no Elder before Mastery 10")
+  -- tiers: the Camp after a first hunt, the Kennel at 10,000 Spoor this Season, the Lodge with a Perfect
+  local fresh = T:HuntState()
+  ck(T:HuntTier() >= 2, "the Camp after the first hunt")
+  ck(T:HuntUpgradeOpen("nose") and T:HuntUpgradeOpen("scouts") and not T:HuntUpgradeOpen("pack"), "tier gates")
+  fresh.season = 1e4
+  ck(T:HuntTier() >= 3, "the Kennel")
+  fresh.season = 2.5e5
+  ck(T:HuntTier() == 4, "the Trophy Lodge (a Perfect was hunted)")
+  fresh.season = 5e6
+  ck(T:HuntTier() == 4 and not T:HuntUpgradeOpen("pack"), "the Pack needs Mastery 3")
+  fresh.mastery = 3
+  ck(T:HuntTier() == 5 and T:HuntUpgradeOpen("pack"), "the Pack")
+  -- buying: costs grow, Spoor is spent, the top level stops
+  fresh.spoor = 1e9
+  local c1 = T:HuntUpgradeCost("nose")
+  ck(T:HuntBuy("nose") and fresh.up.nose == 1 and T:HuntUpgradeCost("nose") > c1, "buy Keen Nose")
+  ck(T:HuntBuy("streak") and not T:HuntBuy("streak"), "one-time upgrades once")
+  fresh.spoor = 0
+  local ok, why3 = T:HuntBuy("lore")
+  ck(not ok and why3:find("Spoor"), "not enough Spoor")
+''', "rules")
+
+
+def _economy(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  local st = T:HuntState()
+  local calls = {}
+  local realEarn = T.EarnGold
+  T.EarnGold = function(self, n, plain) calls[#calls + 1] = n; return realEarn(self, n, plain) end
+  -- a Perfect: 240 s of the cat's own skinning income in ONE EarnGold, Renown applied there once
+  local ps = T:ProfState()
+  ps.renown = 100
+  local g0 = ps.gold
+  local res = HUNT("humar")
+  ck(res.grade.key == "perfect", "a Perfect")
+  ck(#calls == 1 and near(calls[1], 240 * 1000), "one EarnGold of 240 s of income: " .. tostring(calls[1]))
+  local mon = T.MonumentMult and T:MonumentMult() or 1
+  ck(near(ps.gold - g0, 240 * 1000 * 3 * mon, 1e-6), "Renown 100 triples it, once: " .. (ps.gold - g0))
+  ck(res.spoor == 240 and res.leather > 0 and res.rep == 120, "240 Spoor, leather, 120 reputation")
+  ck(st.pelts == 1, "a Perfect Pelt")
+  -- 1,200 seconds a day: an Albino Perfect is 480 (double, the top), so 240 + 480 + 480 and then none
+  H.forceAlbino = true
+  local a1 = HUNT("humar")
+  ck(a1.albino and a1.secs == 480, "an Albino Perfect pays 480 s: " .. tostring(a1.secs))
+  ck(a1.pouch, "an Albino at Clean or better: a Darkmoon pouch")
+  H.forceAlbino = true; T:HuntAddLead(3)
+  local a2 = HUNT("humar")
+  ck(a2.secs == 480 and T:PGUsed("hunt", "sec", "day") == 1200, "1,200 s paid: " .. tostring(a2.secs))
+  local a3 = HUNT("humar")
+  ck((a3.gold or 0) == 0 and a3.lines[2]:find("1,200"), "then no gold, and the card says why: " .. tostring(a3.gold))
+  -- reputation: 60 a hunt (120 a Perfect), 600 a day
+  T:HuntAddLead(3)
+  HUNT("humar")
+  ck(T:PGUsed("hunt", "rep", "day") == 600, "600 reputation from 5 Perfects")
+  T:PGState("hunt").pg.d.hunts = 0
+  local a4 = HUNT("humar")
+  ck(a4 and (a4.rep or 0) == 0, "600 reputation a day")
+  T.EarnGold = realEarn
+  -- rare finds: Pristine or Perfect only, 2 a day per cat, 3 per account, never from ground 1 (no hide there)
+  newDay()
+  reach(2)
+  local saved = H.RARE.perfect
+  H.RARE.perfect = 1
+  st.leads = 3
+  local r1 = HUNT("razormaw"); local r2 = HUNT("razormaw"); local r3 = HUNT("razormaw")
+  ck(r1.rare and r2.rare and not r3.rare, "2 rare finds a day per cat: " .. tostring(r1.rare) .. tostring(r2.rare) .. tostring(r3.rare))
+  T:SetClass("ROGUE")
+  reach(2)
+  local q1 = HUNT("razormaw"); local q2 = HUNT("razormaw")
+  ck(q1.rare and not q2.rare, "3 a day per account")
+  local rr = HUNT("razormaw", { off = 30 })
+  ck(not (rr and rr.rare), "a poor grade never finds")
+  H.RARE.perfect = saved
+  T:SetClass("HUNTER")
+  -- trophies once per account (and the Albino version as well as the normal one)
+  local acc = T:HuntAccount()
+  ck(acc.trophies.humar and acc.trophies.humar_w and acc.trophies.razormaw, "trophies on the wall")
+  local it = H.TrophyItem(H.BEASTS[1], false)
+  ck(T:Owned()[it.id], "the trophy is the hunter's")
+  local c0 = T.db.coins
+  newDay(); st.leads = 3
+  local again = HUNT("humar")
+  ck(#(again.trophies or {}) == 0 and T.db.coins == c0, "a second Perfect gives no second trophy or TapCoins")
+  -- every trophy: the Huntmaster
+  for _, b in ipairs(H.BEASTS) do H.GiveTrophy(T, b, false) end
+  ck(T.db.titles and T.db.titles["the Huntmaster"], "the Huntmaster title")
+  -- Perfect Pelts: +10% Masterwork on a Leatherworking gear craft, used up by it
+  st.pelts = 2
+  local rec = { prof = "leatherworking", gear = true }
+  local bonus = 0
+  for _, fn in ipairs(T.MASTERWORK_BONUS) do bonus = bonus + fn(T, rec) end
+  ck(near(bonus, 0.10), "+10% Masterwork with a pelt: " .. bonus)
+  for _, fn in ipairs(T.MASTERWORK_USED) do fn(T, rec) end
+  ck(st.pelts == 1, "one used")
+  local other = 0
+  for _, fn in ipairs(T.MASTERWORK_BONUS) do other = other + fn(T, { prof = "tailoring", gear = true }) end
+  ck(other == 0, "never for other crafts")
+  -- Trade Quests count real hunts and Cold Trails
+  ck(T.QUEST_COUNTERS.rareHunts(T.db) >= 10 and T.QUEST_COUNTER_OPEN.rareHunts(T), "the hunts counter")
+  local ct0 = T.QUEST_COUNTERS.coldTrails(T.db)
+  TRAIL()
+  ck(T.QUEST_COUNTERS.coldTrails(T.db) == ct0 + 1, "the Cold Trail counter")
+  local have = {}
+  for _, t in ipairs(T.QUEST_TEMPLATES.daily) do have[t[3]] = true end
+  ck(have.rareHunts and have.coldTrails, "the daily templates")
+''', "economy")
+
+
+def _idle(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  local st = T:HuntState()
+  -- Cold Trails: Spoor only, the Trail Streak, a lost trail ends it
+  local res = TRAIL()
+  ck(res and not res.lost and res.spoor > 0 and res.word, "a Cold Trail pays Spoor")
+  st.up.streak = 1
+  local base = TRAIL().spoor
+  for _ = 1, 4 do TRAIL() end
+  local later = TRAIL()
+  ck(later.streak > 1 and later.spoor > base, "the streak adds Spoor: " .. later.streak)
+  _now = _now + 61
+  local after = TRAIL()
+  ck(after.streak == 1, "a minute without a trail ends the streak")
+  -- the scouts: a fifth of the best Cold Trail pace at most, the cache's hours, Spoor only
+  st.firstHunt = true
+  st.up.scouts = 100
+  local ref = T:PGRef("hunt")
+  ck(ref > 0, "the best trails set the pace: " .. ref)
+  local rate = T:PGIdleRate("hunt")
+  local ceil = H.ScoutCeiling(T, st, ref)
+  ck(rate > 0 and rate <= ceil + 1e-9 and near(ceil, 0.2 * math.min(ref, H.CLEAN_PACE) * H.KN(st) * H.Mult(T, st) / 3600), "held to the ceiling")
+  -- weaker than playing: a Clean Cold Trail every 25 seconds pays 5 times the ceiling
+  ck(rate * 3600 <= 0.2 * 144 * 10 * H.KN(st) * H.Mult(T, st) + 1e-6, "a fifth of active play at most")
+  local g0, s0, rep0 = T:ProfState().gold, st.spoor, T:GuildRep("leatherworking")
+  PG.MODULE.advance(T, 20 * 3600)
+  local cart = T:PGIdleCart("hunt")
+  ck(near(cart.amt, rate * 4 * 3600, 1e-6) and cart.full, "the cache holds 4 hours: " .. cart.amt)
+  st.up.larder = 2
+  ck(near(T:PGIdleCap("hunt"), rate * 6 * 3600, 1e-6), "the Camp Larder adds hours")
+  local got = T:HuntCollect()
+  ck(got > 0 and st.spoor - s0 == got and T:ProfState().gold == g0 and T:GuildRep("leatherworking") == rep0, "Spoor only, never gold or reputation")
+  -- the Pack: full leads overflow into its hunts, 2 a day, 160 s of its own gold, 60 reputation, never a find
+  st.up.pack = 1
+  local calls = {}
+  local realEarn = T.EarnGold
+  T.EarnGold = function(self, n, plain) calls[#calls + 1] = n; return realEarn(self, n, plain) end
+  local saved = H.RARE.rough
+  st.leads, st.leadT = 3, _now
+  local before = st.packHunts
+  _now = _now + 12 * 3600
+  T:HuntLeads()
+  ck(st.packHunts - before == 2, "2 pack hunts a day: " .. (st.packHunts - before))
+  ck(#calls == 2 and near(calls[1], 80 * 1000) and near(calls[2], 80 * 1000), "80 s each from the pack's pool")
+  ck(T:PGUsed("hunt", "packrep", "day") == 60, "60 reputation")
+  ck(not PG.inIdle, "the idle flag is cleared")
+  _now = _now + 3 * 3600
+  T:HuntLeads()
+  ck(st.packHunts - before == 2, "no more today")
+  newDay()
+  st.leads, st.leadT = 3, _now
+  _now = _now + 6 * 3600
+  T:HuntLeads()
+  ck(st.packHunts - before == 4, "two more the next day")
+  T.EarnGold = realEarn
+  -- the pack never runs without its upgrade, and never for a cat that doesn't hunt
+  st.up.pack = nil
+  st.leads, st.leadT = 3, _now
+  _now = _now + 12 * 3600
+  newDay()
+  T:HuntLeads()
+  ck(st.packHunts - before == 4, "no pack without the upgrade")
+''', "idle")
+
+
+def _season(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  local st = T:HuntState()
+  ck(not T:HuntCloseSeason(), "nothing to close at first")
+  st.season, st.spoor = 1e5 * 32, 5e6
+  st.up.nose, st.up.streak, st.up.scouts = 4, 1, 10
+  ck(H.SeasonGain(T) == 4, "Stars = (Spoor / 100,000) ^ 0.4: " .. H.SeasonGain(T))
+  local coins = T.db.coins
+  local gain = T:HuntCloseSeason()
+  ck(gain == 4 and st.stars == 4 and st.spoor == 0 and st.season == 0 and st.seasons == 1, "closed for 4 Stars")
+  ck(st.up.nose == nil and st.up.streak == nil, "upgrades start over (no keeps before Mastery 2)")
+  ck(st.mastery == 1 and T.db.coins == coins + 20, "Lodge Mastery 1 and 20 TapCoins: " .. st.mastery)
+  ck(near(H.Mult(T, st), 1.2), "+5% Spoor a Star")
+  -- Mastery 2 keeps the one-time upgrades
+  st.season = 1e5 * 182   -- 8 more Stars: 12, Lodge Mastery 2
+  st.up.streak, st.up.wind, st.up.nose = 1, 1, 3
+  local g2 = T:HuntCloseSeason()
+  ck(st.stars == 4 + g2 and st.mastery == 2, "Mastery 2: " .. st.mastery .. " " .. st.stars)
+  ck(st.up.streak == 1 and st.up.wind == 1 and not st.up.nose, "one-time upgrades kept")
+  -- rank gates: Mastery 5 needs Journeyman with the Hide and Hunt Lodge
+  st.stars = 80
+  local realRank = T.GuildRank
+  T.GuildRank = function() return 2 end
+  H.CheckMastery(T, st)
+  ck(st.mastery == 4, "held at 4 without Journeyman: " .. st.mastery)
+  T.GuildRank = function() return 3 end
+  H.CheckMastery(T, st)
+  ck(st.mastery == 5, "Mastery 5 with Journeyman")
+  -- TapCoins once per account: a second cat reaching the same levels gets none
+  T:SetClass("DRUID")
+  local c2 = T.db.coins
+  local d = T:HuntState()
+  d.stars = 80
+  H.CheckMastery(T, d)
+  ck(d.mastery == 5 and T.db.coins == c2, "no TapCoins twice on one account")
+  -- Mastery 15 the tabard, 20 the title, then Elder Stars
+  T.GuildRank = function() return 7 end
+  d.stars = 1200
+  H.CheckMastery(T, d)
+  ck(d.mastery == 20 and T:Owned()[H.TABARD.id], "Mastery 20 and the tabard")
+  ck(T.db.titles and T.db.titles["Master of the Hunt"] ~= nil, "Master of the Hunt")
+  d.season = 1e5 * 2 ^ 2.5
+  local g3 = T:HuntCloseSeason()
+  ck(d.elderStars == g3 and g3 > 0, "Elder Stars from Mastery 20")
+  ck(H.Tolerance(d) <= 1 + H.TOLERANCE_CAP, "the cut width cap")
+  d.up.knife = 8
+  ck(near(H.Tolerance(d), 1 + H.TOLERANCE_CAP), "Steady Knife and Mastery together at most +60%")
+  T.GuildRank = realRank
+  -- a Season close never refills a daily cap (the kit keeps them) and banks the cache first
+  local rep = T:PGUsed("hunt", "rep", "day")
+  d.season = 1e5 * 2 ^ 2.5
+  T:HuntCloseSeason()
+  ck(T:PGUsed("hunt", "rep", "day") == rep, "daily caps stay")
+  -- Lodge Patronage: Renown points, looks only
+  T:AddRenownPoints(600)
+  local rp = T:RenownPoints()
+  ck(T:HuntBuyPatron("tent") and T:HuntPatron("tent") and T:RenownPoints() == rp - 500, "a tent for 500 Renown points")
+  ck(not T:HuntBuyPatron("tent"), "once")
+  ck(not T:HuntBuyPatron("pavilion"), "not enough points")
+''', "season")
+
+
+def _saves(seed, load_addon):
+    lua = load_addon()
+    _run(lua, r'''
+  -- an old save without the Hunt loads nil-safe, and a broken one is repaired
+  local s = T:ProfState()
+  s.hunt = nil
+  local st = T:HuntState()
+  ck(st.spoor == 0 and st.up and st.journal and st.patron, "a fresh state")
+  s.hunt = { spoor = "lots", season = 0 / 0, stars = -5, mastery = 99, pelts = 50, reach = 40, up = { nose = "7", bogus = 3, streak = 9 },
+             journal = { humar = { best = "x" }, nobody = {} }, patron = { tent = 1, castle = true }, leads = "x", firstHunt = 1 }
+  st = T:HuntState()
+  ck(st.spoor == 0 and st.season == 0 and st.stars == 0 and st.mastery == 20 and st.pelts == 3 and st.reach == 9, "numbers repaired")
+  ck(st.up.nose == 7 and st.up.bogus == nil and st.up.streak == 1, "upgrades repaired")
+  ck(st.journal.nobody == nil and st.journal.humar.best == 0 and st.patron.castle == nil and st.patron.tent == true, "tables repaired")
+  ck(st.leads == 0 and st.firstHunt == true, "leads and flags")
+  local a = T:HuntAccount()
+  a.trophies = { humar = true, humar_w = true, ghost = true }
+  T.db.hunt.trophies.ghost = true
+  T.db.hunt = { trophies = "bad" }
+  a = T:HuntAccount()
+  ck(type(a.trophies) == "table", "account repaired")
+  -- merge: the higher of each field, nothing summed, leads held to storage
+  local A = { spoor = 10, stars = 5, leads = 9, up = { nose = 2 }, journal = { humar = { hunts = 3, best = 2 } }, patron = { tent = true }, firstHunt = true }
+  local B = { spoor = 4, stars = 7, up = { nose = 5, lore = 1 }, journal = { humar = { hunts = 1, best = 4 } }, patron = {} }
+  H.def.merge(A, B)
+  ck(B.spoor == 10 and B.stars == 7 and B.up.nose == 5 and B.up.lore == 1 and B.journal.humar.hunts == 3 and B.journal.humar.best == 2, "merged")
+  ck(B.leads == H.LEAD_MAX + 2 and B.patron.tent and B.firstHunt, "merged leads and flags")
+  -- test boosts and the day reset
+  local keys = {}
+  for _, b in ipairs(T.TEST_BOOSTS or {}) do keys[b.key] = b end
+  for _, k in ipairs({ "hunt_open", "hunt_spoor", "hunt_leads", "hunt_unlock", "hunt_maxup", "hunt_stars", "hunt_trophies", "hunt_albino", "hunt_pelts", "hunt_free", "hunt_daily", "hunt_cart" }) do
+    ck(keys[k], "boost " .. k)
+  end
+  ck(T.TEST_DAY_RESETS and T.TEST_DAY_RESETS.hunt, "the day reset")
+  T:SetClass("HUNTER")
+  keys.hunt_spoor.fn(T)
+  ck(T:HuntState().spoor >= 1e6, "the Spoor boost")
+  keys.hunt_unlock.fn(T)
+  ck(T:HuntTier() == 5 and T:HuntState().mastery >= 10, "the unlock boost")
+  T:PGAddCount("hunt", "hunts", 5, "day")
+  T.TEST_DAY_RESETS.hunt(T)
+  ck(T:HuntsLeft() == 5, "the day reset clears the hunts")
+''', "saves")
+
+
+def _ui(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  local UI = T.UI.HUNT
+  T:CreateWindow()
+  local win = T.window
+  win:Show()
+  win:SelectTab(win.TAB_PROFESSIONS)
+  win:Refresh()
+  local page = win.parts.pages[win.TAB_PROFESSIONS]
+  ck(page.huntBtn and page.huntBtn:IsShown(), "header button")
+  page.huntBtn.scripts.OnClick(page.huntBtn)
+  local S = UI.S
+  ck(UI.view and UI.view:IsShown() and win:Takeover() == UI.view, "opens as a takeover")
+  ck(UI.view.help:IsShown(), "the help card the first time")
+  UI.view.help:Hide()
+  ck(S.idle:IsShown() and S.idle.why:GetText() == "", "the field before a hunt, ready")
+  local cx, cy = 0, 0
+  UI.CursorOverride = function() return cx, cy end
+  local function frame() UI.Step(1 / 60); UI.Render(1 / 60) end
+  -- a whole hunt with the cursor
+  local function huntUI()
+    local h = S.h
+    local n = 0
+    while h.phase == "track" and n < 200 do
+      local tr = h.trail
+      if tr.style.dark then for _, p in ipairs(tr.prints) do cx, cy = p.x, p.y; frame() end end
+      for _, p in ipairs(tr.prints) do cx, cy = p.x, p.y; for _ = 1, 21 do frame() end end
+      local best, bi = -1
+      for i, p in ipairs(tr.prints) do local r = tr:Reading(i); if r and not p.flip and r > best then best, bi = r, i end end
+      cx, cy = tr.prints[bi].x, tr.prints[bi].y
+      ck(UI.Press("LeftButton"), "a click on a print")
+      frame()
+      n = n + 1
+    end
+    if h.cold then return end
+    local s = h.stalk
+    ck(h.phase == "stalk" and S.cat:IsShown() and S.mark:IsShown(), "the stalk shows")
+    cx, cy = s.cat.x, s.cat.y
+    UI.Press("LeftButton")
+    n = 0
+    while h.phase == "stalk" and not s:InMark() and n < 20000 do
+      n = n + 1
+      if s.state ~= "idle" or s.timer < 0.8 then cx, cy = s.cat.x, s.cat.y
+      else
+        local dx, dy = s.mark.x - s.cat.x, s.mark.y - s.cat.y
+        local d = math.sqrt(dx * dx + dy * dy)
+        cx, cy = s.cat.x + dx / d * math.min(d, 20), s.cat.y + dy / d * math.min(d, 20)
+      end
+      frame()
+    end
+    UI.Lift()
+    cx, cy = s.beast.x, s.beast.y - 30
+    ck(UI.Press("LeftButton"), "pounce")
+    frame()
+    ck(h.phase == "skin" and S.hide:IsShown() and S.knife:IsShown(), "the skin shows")
+    local k = h.skin
+    cx, cy = k:PointAt(0)
+    ck(UI.Press("LeftButton"), "pick up the knife")
+    local sd = 0
+    n = 0
+    while not h.done and n < 5000 do sd = sd + 2.5; cx, cy = k:PointAt(math.min(sd, k.len)); frame(); n = n + 1 end
+    UI.Lift()
+  end
+  local h = UI.Start()
+  ck(h and S.h == h and not S.idle:IsShown(), "a hunt starts")
+  ck(S.hud:IsShown(), "the HUD")
+  huntUI()
+  ck(h.done and S.res and S.res.grade and S.res.grade.key == "perfect", "a Perfect with the cursor: " .. tostring(S.res and S.res.score))
+  ck(S.result:IsShown() and S.result.lines[1]:GetText():find("Spoor"), "the result card")
+  ck(#S.result.lines >= 10, "room for every line")
+  local many = { beast = H.BEASTS[1], grade = H.GRADES[1], lines = {} }
+  for i = 1, 16 do many.lines[i] = "line " .. i end
+  UI.ShowResult(many)
+  ck(S.result.lines[#S.result.lines]:GetText():find("more"), "more lines than slots: the last one says so")
+  -- hunt again: no new textures once warm
+  local made = 0
+  local function count(f)
+    local real = f.CreateTexture
+    f.CreateTexture = function(...) made = made + 1; return real(...) end
+  end
+  count(S.field); count(S.scene)
+  S.result.again.scripts.OnClick(S.result.again)
+  ck(S.h and not S.h.done, "hunt again")
+  huntUI()
+  ck(S.h.done and made == 0 and S.parts.made <= S.parts.max, "no new textures on a second hunt: " .. made)
+  S.result.done.scripts.OnClick(S.result.done)
+  ck(S.idle:IsShown() and not S.h, "back to the field")
+  -- Cold Trails, and the next one from a click on the field
+  local ct = UI.StartTrail()
+  ck(ct and ct.cold, "a Cold Trail")
+  huntUI()
+  ck(ct.done and S.trailRes and not S.result:IsShown(), "a Cold Trail ends without the result card")
+  ck(UI.Press("LeftButton") and S.h ~= ct and S.h.cold, "a click follows the next trail")
+  -- closing the view mid-hunt ends it as it stands
+  UI.view:Close()
+  ck(not UI.view:IsShown() and not H.active, "closed")
+  UI.Open("hunt")
+  local h3 = UI.Start()
+  UI.view:Close()
+  ck(h3.done and h3.res and h3.res.outcome == "time", "a hunt closed early lets the beast get away")
+  -- the tabs
+  UI.Open("camp")
+  for _, tab in ipairs({ "camp", "journal", "season", "hunt" }) do
+    local ok, err = pcall(UI.SelectTab, tab)
+    ck(ok, "tab " .. tab .. ": " .. tostring(err))
+    ck(UI.view.pages[tab]:IsShown(), "shown " .. tab)
+  end
+  -- buy from the Camp
+  UI.SelectTab("camp")
+  local st = T:HuntState()
+  st.spoor = 1000
+  local card = UI.T.camp.cards[1]
+  ck(card.u.key == "nose", "the first card")
+  local lv = st.up.nose or 0
+  card.buy.scripts.OnClick(card.buy)
+  ck((st.up.nose or 0) == lv + 1, "bought from the card")
+  -- the cache: scouts and a collect
+  st.up.scouts = 5
+  st.pg.idle.amt = 50
+  UI.Refresh()
+  local sp = st.spoor
+  UI.T.camp.collect.scripts.OnClick(UI.T.camp.collect)
+  ck(st.spoor >= sp + 50, "collected")
+  -- the Journal shows the trophies
+  UI.SelectTab("journal")
+  ck(UI.T.journal.cards[1].best:GetText():find("Perfect"), "the Journal's best grade")
+  -- close a Season from its tab
+  UI.SelectTab("season")
+  st.season = 1e5 * 32
+  UI.Refresh()
+  UI.T.season.close.scripts.OnClick(UI.T.season.close)
+  ck(UI.T.season.confirm:IsShown(), "a confirmation")
+  UI.T.season.yes.scripts.OnClick(UI.T.season.yes)
+  ck(st.stars == 4, "closed from the tab: " .. st.stars)
+  T:AddRenownPoints(1000)
+  UI.Refresh()
+  local row = UI.T.season.patrons[1]
+  row.buy.scripts.OnClick(row.buy)
+  ck(st.patron.tent, "Patronage from the tab")
+  UI.SelectTab("camp")
+  ck(UI.T.camp.tent:IsShown(), "the tent stands in the camp")
+  UI.SelectTab("hunt")
+  UI.view:Close()
+  -- a warrior: the locked card and the free practice hunt
+  T:SetClass("WARRIOR")
+  win:Refresh()
+  ck(page.huntBtn:IsShown(), "the button for the free hunt")
+  UI.Open("hunt")
+  ck(S.locked:IsShown(), "the locked card")
+  S.locked.try.scripts.OnClick(S.locked.try)
+  ck(S.h and S.h.practice, "the free practice hunt")
+  huntUI()
+  ck(S.h.done and S.res.practice and (S.res.spoor or 0) == 0, "nothing paid")
+  UI.view:Close()
+  win:Refresh()
+  ck(not page.huntBtn:IsShown(), "no button once the free hunt is used")
+  UI.Open("hunt")
+  ck(S.locked:IsShown() and not S.locked.try:IsShown(), "the locked card, no free hunt")
+  UI.view:Close()
+  UI.CursorOverride = nil
+''', "ui")
+
+
+def _text():
+    bad = []
+    for fn in ("HuntData.lua", "HuntField.lua", "Hunt.lua", "UI_Hunt.lua", "UI_HuntCamp.lua"):
+        src = open(os.path.join(ROOT, fn), encoding="utf-8").read()
+        for m in re.finditer(r'"((?:[^"\\]|\\.)*)"', src):
+            s = m.group(1)
+            if "—" in s or ("!" in s and " " in s and not s.startswith("^")):
+                bad.append("%s: %s" % (fn, s))
+        if "—" in src:
+            bad.append(fn + ": an em dash")
+    notes = open(os.path.join(ROOT, "notes", "1.7.17", "rarehunt.md"), encoding="utf-8").read()
+    if "!" in notes or "—" in notes:
+        bad.append("notes")
+    lines = [l for l in notes.splitlines() if l.strip()]
+    if not (lines[0].startswith("**") and 2 <= len(lines) - 1 <= 6 and all(l.startswith("- ") for l in lines[1:])):
+        bad.append("notes: a bold heading and 2 to 6 bullets")
+    if bad:
+        raise AssertionError("rare hunt text: " + "; ".join(bad))

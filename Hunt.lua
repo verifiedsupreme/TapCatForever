@@ -632,6 +632,7 @@ local function applySeason(self, st, gain)
   if st.mastery >= HUNT.MASTERY_MAX then st.elderStars = st.elderStars + gain end
   st.seasons = st.seasons + 1
   st.spoor, st.season, st.streakN = 0, 0, 0
+  HUNT.CheckMastery(self, st)   -- (the new Stars count: a close that reaches Mastery 2 keeps already)
   local keep = st.mastery >= 2
   local up = {}
   for k, v in pairs(st.up) do
@@ -640,7 +641,6 @@ local function applySeason(self, st, gain)
   end
   st.up = up
   st.pg.idle.amt, st.pg.idle.extra = 0, {}
-  HUNT.CheckMastery(self, st)
   -- a mastery that just reached 20 starts Elder Stars from the next Season
 end
 
