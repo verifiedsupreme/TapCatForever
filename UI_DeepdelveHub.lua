@@ -482,8 +482,10 @@ function TCF.UI.DeepdelveHeader(page, win, anchor)
   U.Tip(btn, function(tt)
     tt:AddLine("Deepdelve", 1, 0.82, 0)
     tt:AddLine("Your cat puts on a candle helmet and digs down from the Fargodeep Mine, one click at a time. Every cat can dive, whatever its profession.", 1, 1, 1, true)
-    local st = TCF:DeepdelveState()
-    if st.rec > 0 then tt:AddLine(string.format("Deepest dive: %d yards. Glimmer: %s.", st.rec, fmt(st.glim)), 0.8, 0.8, 0.8, true) end
+    -- a cat that never dived gets no Deepdelve save from a hover
+    local s = TCF:ProfState()
+    local st = type(s) == "table" and type(s.dd) == "table" and TCF:DeepdelveState() or nil
+    if st and st.rec > 0 then tt:AddLine(string.format("Deepest dive: %d yards. Glimmer: %s.", st.rec, fmt(st.glim)), 0.8, 0.8, 0.8, true) end
     if UD.Running() then tt:AddLine("A dive is waiting for you, paused.", 0.6, 1, 0.6, true) end
     -- (M7) the drill cart
     local haul = TCF.DeepdelveHaulLine and TCF:DeepdelveHaulLine()

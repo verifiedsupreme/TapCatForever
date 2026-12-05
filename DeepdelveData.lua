@@ -544,7 +544,7 @@ DD.MOBS = {
     name = "Firesworn", frame = 26, boom = 0.5,
     tip = "A slow chaser that explodes when it goes down. Bonk it from 2 cells away." },
   giant = { key = "giant", kind = "giant", hits = 20, glim = 0, tough = true, noArrive = true, rubble = { "o_elementium", 2, 4 },
-    name = "Molten Giant", frame = 28, wake = 1, sleep = 3, stomp = 3,
+    name = "Molten Giant", frame = 28, wake = 1, sleep = 3, stomp = 3, span = 2,
     tip = "Asleep. Each bonk wakes it, and its stomp drops loose rock within 3 columns." },
 }
 -- creatures.tga: 8 x 4 cells of 64 px (each creature two frames, then the hammer, the candle, the

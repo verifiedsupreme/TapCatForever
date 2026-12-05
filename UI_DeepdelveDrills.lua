@@ -60,11 +60,12 @@ function UD.HaulLine(h)
   local parts = { fmt(h.glim) .. " Glimmer" }
   for _, e in ipairs(h.ore or {}) do parts[#parts + 1] = string.format("%s %s", fmt(e.n), e.ore.name) end
   local s = "Collected " .. table.concat(parts, ", ")
-  if (h.smeltN or 0) > 0 then s = s .. string.format(". %d blocks past today's limit smelted into %s Glimmer", h.smeltN, fmt(h.smelt)) end
+  if (h.leftN or 0) > 0 then s = s .. string.format(". %d blocks past today's ore limit stayed in the rock", h.leftN) end
   return s .. "."
 end
 
--- collects the cart: the burst over the cart, the float and the line
+-- collects the cart: the burst over the cart, the floats and the line. page: { P, F, cartX, cartY, line }
+-- (the Drills tab's page, or the Dive tab's cart effects)
 function UD.CollectDrill(page)
   local h = TCF:DeepdelveCollect()
   if page and page.line then setText(page.line, UD.HaulLine(h)) end
@@ -74,7 +75,13 @@ function UD.CollectDrill(page)
       local x, y = page.cartX or 300, page.cartY or 230
       page.P:Emit(x, y, 14, "coins")
       page.P:Emit(x, y, 10, "chips", { color = { 0.6, 0.45, 0.4 }, spread = 2.4 })
-      page.F:Add("+" .. fmt(h.glim) .. " Glimmer", x, y - 30, { 1, 0.85, 0.3 }, true)
+      if page.F then
+        if (h.glim or 0) > 0 then page.F:Add("+" .. fmt(h.glim) .. " Glimmer", x, y - 30, { 1, 0.85, 0.3 }, true) end
+        for i, e in ipairs(h.ore or {}) do
+          if i > 2 then break end
+          page.F:Add(string.format("+%s %s", fmt(e.n), e.ore.name), x, y + 4 + 22 * (i - 1), { 0.85, 0.8, 0.7 })
+        end
+      end
     end
     if TCF.MarkDirty then TCF:MarkDirty() end
   end
@@ -113,8 +120,8 @@ local function renderRig(w, t, info)
   w.pile:ClearAllPoints(); w.pile:SetPoint("BOTTOM", w.cart, "TOP", 0, -w.size * 0.22)
   if haul then
     local ore = info.ore
-    local icon = TCF.Icon(ore and ore.icon or "INV_Misc_Gem_Diamond_01")
-    if w.icon ~= icon then w.icon = icon; w.pile:SetTexture(icon) end
+    local key = ore and ore.icon or "INV_Misc_Gem_Diamond_01"
+    if w.iconKey ~= key then w.iconKey = key; w.pile:SetTexture(TCF.Icon(key)) end
   end
   w.pile:SetShown(haul and true or false)
   w.glow:ClearAllPoints(); w.glow:SetPoint("CENTER", w.cart, "CENTER", 0, 4)
@@ -191,7 +198,7 @@ function UD.CartTip(tt)
   tt:AddLine(string.format("%s Glimmer and %s ore waiting. Click to collect: the Glimmer is your cat's, the ore goes into its Bag.",
     fmt(info.cart), fmt(info.cartOre)), 1, 1, 1, true)
   tt:AddLine("It holds 24 hours of digging. When it is full the drill stops until you collect.", 0.8, 0.8, 0.8, true)
-  tt:AddLine(string.format("Drill ore counts toward the %d ore blocks a day your cat can bring home. Past that it is smelted into Glimmer at half its value.",
+  tt:AddLine(string.format("Drill ore counts toward the %d ore blocks a day your cat can bring home. Past that, the drill leaves its ore in the rock and only the Glimmer comes up.",
     TCF.DD.N.ORE_DAY), 0.8, 0.8, 0.8, true)
 end
 
@@ -297,7 +304,12 @@ do
         page.drillRig = rig
         local b = CreateFrame("Button", nil, page.pic); b:SetSize(50, 50); b:SetPoint("BOTTOMLEFT", page.pic, "BOTTOMLEFT", 551, 30)
         if UD.Level then UD.Level(b, page.pic, 14) end
-        b:SetScript("OnClick", function() UD.CollectDrill(nil) end)
+        -- the cart's unloading burst and floats, over the cart on the surface
+        local fx = { cartX = 551 + 25, cartY = UD.SURF_H - 30 - 25 }
+        fx.P = TCF.UI.PG.Particles(page.pic, { max = 28, level = 16 })
+        fx.F = TCF.UI.PG.Floats(page.pic, { max = 3, level = 17 })
+        page.drillFX = fx
+        b:SetScript("OnClick", function() UD.CollectDrill(page.drillFX) end)
         TCF.UI.Tip(b, function(tt) UD.CartTip(tt) end)
         page.drillCart = b
       end
@@ -315,6 +327,7 @@ do
       tab.render = function(v, page, e)
         render(v, page, e)
         if page.drillRig and page.drillInfo and page.drillShown then renderRig(page.drillRig, page.t or 0, page.drillInfo) end
+        if page.drillFX then page.drillFX.P:Update(e); page.drillFX.F:Update(e) end
       end
     end
   end

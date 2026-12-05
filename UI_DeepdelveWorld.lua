@@ -91,7 +91,8 @@ function UD.MobPos(d, m, base)
   if (m.md or 0) > 0 then p = min(1, ((m.mt or 0) + acc) / m.md) end
   local r = m.fr + (m.r - m.fr) * p
   local c = m.fc + (m.c - m.fc) * p
-  return c * CELL + CELL / 2, (r + 1 - base) * CELL, r, c
+  -- a 2 x 2 creature (the Molten Giant) stands over its cell and the one to its right
+  return (c + ((m.def and m.def.span) or 1) / 2) * CELL, (r + 1 - base) * CELL, r, c
 end
 
 -- the cell of creature art to show now

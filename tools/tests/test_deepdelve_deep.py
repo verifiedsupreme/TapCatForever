@@ -318,6 +318,16 @@ def _giant(seed, load_addon):
   box(d, 373, 373, 2, 12, B.corerock)
   d:Teleport(372, 4)
   local m = spawn(d, "giant", 372, 6)
+  -- a sleeping 2 x 2 rock: its cell, the one to its right and the two above all count, the rest don't
+  for _, rc in ipairs({ { 372, 6 }, { 372, 7 }, { 371, 6 }, { 371, 7 } }) do
+    ck(d:MobsAt(rc[1], rc[2])[1] == m and d:MobIn(rc[1], rc[2]), "the giant fills " .. rc[1] .. "," .. rc[2])
+  end
+  for _, rc in ipairs({ { 372, 5 }, { 372, 8 }, { 370, 6 }, { 373, 6 } }) do
+    ck(d:MobsAt(rc[1], rc[2])[1] == nil, "the giant is not in " .. rc[1] .. "," .. rc[2])
+  end
+  ck(DD.ReachMob(d, m) == 372, "the cat reaches its nearest cell")
+  -- the mine only makes a giant where all four cells are open with ground under both
+  ck(DD.MOBS.giant.span == 2, "span 2")
   -- loose rock over open cells within 3 columns (and one too far off)
   d:SetCell(369, 8, B.loose_corerock)
   d:SetCell(369, 11, B.loose_corerock)
@@ -340,6 +350,16 @@ def _giant(seed, load_addon):
   local l2 = evs(d, 40)
   local rb = find(l2, "rubble")[1]
   ck(not m.alive and rb and rb.n >= 2 and rb.n <= 4, "toppled, rubble with Elementium")
+  -- a click on its top right cell bonks it too
+  local d2 = dive(base + 1, { paws = 6, brawl = 1 })
+  room(d2, 370, 372, 2, 12, B.corerock)
+  box(d2, 373, 373, 2, 12, B.corerock)
+  d2:Teleport(372, 9)
+  local g2 = spawn(d2, "giant", 372, 6)
+  local h2 = g2.hp
+  d2:Click(7, 371, false)
+  evs(d2, 30)
+  ck(g2.hp < h2, "a bonk on its top right cell lands")
   local lt = d.loot[idx(372, 6)] or {}
   ck(#lt == (rb and rb.n or -1) and lt[1] == B.o_elementium, "the Elementium on the floor")
 '''.replace("BASESEED", str(seed % 100000 + 31)), "giant")

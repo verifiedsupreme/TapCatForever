@@ -14,6 +14,9 @@
 -- Creatures are made with the mine (one per chunk at most, in its open pockets) and a few arrive
 -- later near the cat: at most one every 20 s, and never with 6 or more about (8 in the Molten Core).
 -- Only creatures within 24 rows of the cat move.
+-- A creature with def.span = 2 (the Molten Giant) fills 2 x 2 cells: its own cell (bottom left), the cell
+-- to its right and the two above. MobsAt, MobIn and bonks count all four; it is only made where all four
+-- are open with ground under both bottom cells. Like every creature it does not block the cat's way.
 local ADDON, TCF = ...
 
 local DD = TCF.DD
@@ -50,7 +53,7 @@ function Dive:SpawnMob(key, r, c, opts)
 end
 
 -- a cell a creature could stand in when the mine is made (read from the chunk's own cells only)
-local function spotOk(d, i, needFloor)
+local function spotOne(d, i, needFloor)
   local cell = d.cell
   if cell[i] ~= AIR or d.carts[i] or d.cages[i] then return false end
   if needFloor then
@@ -58,6 +61,12 @@ local function spotOk(d, i, needFloor)
     if below == nil or below == AIR then return false end
   end
   return true
+end
+-- a 2 x 2 creature: its cell, the one to its right (both on ground) and the two above, all open
+local function spotOk(d, i, needFloor, span)
+  if (span or 1) < 2 then return spotOne(d, i, needFloor) end
+  if i % W >= W - 2 or floor(i / W) < 1 then return false end
+  return spotOne(d, i, needFloor) and spotOne(d, i + 1, needFloor) and spotOne(d, i - W, false) and spotOne(d, i - W + 1, false)
 end
 
 table.insert(DD.GEN_HOOKS, function(d, k, r0, r1)
@@ -73,7 +82,7 @@ table.insert(DD.GEN_HOOKS, function(d, k, r0, r1)
   local spots = {}
   for r = max(r0, 5), r1 - 1 do
     for c = 1, (DD.BiomeAt(r) == b) and W - 1 or 0 do
-      if spotOk(d, idx(r, c), not def.fly) then spots[#spots + 1] = idx(r, c) end
+      if spotOk(d, idx(r, c), not def.fly, def.span) then spots[#spots + 1] = idx(r, c) end
     end
   end
   if #spots == 0 then return end
@@ -88,17 +97,43 @@ local function cellOf(m)
   return m.r, m.c
 end
 DD.MobCell = cellOf
+-- (r, c) is one of the cells creature m fills, counted from (mr, mc) (a 2 x 2 Molten Giant fills 4)
+local function covers(m, mr, mc, r, c)
+  local s = m.def.span or 1
+  if s < 2 then return mr == r and mc == c end
+  return r <= mr and r > mr - s and c >= mc and c < mc + s
+end
+DD.MobCovers = covers
 
 function Dive:MobsAt(r, c)
   local out = {}
   for _, m in ipairs(self.mobs) do
     if m.alive then
       local mr, mc = cellOf(m)
-      if mr == r and mc == c then out[#out + 1] = m end
+      if covers(m, mr, mc, r, c) then out[#out + 1] = m end
     end
   end
   return out
 end
+
+-- the cell of creature m the cat can bonk (nil: none in reach): its own, or the nearest of a big one's
+local function reachMob(d, m)
+  local mr, mc = cellOf(m)
+  local s = m.def.span or 1
+  if s < 2 then
+    if DD.Reach(d, mr, mc) then return mr, mc end
+    return nil
+  end
+  local cat, br, bc, bd = d.cat, nil, nil, nil
+  for r = mr, mr - s + 1, -1 do   -- its feet first on a tie
+    for c = mc, mc + s - 1 do
+      local dist = max(abs(r - cat.r), abs(c - cat.c))
+      if (not bd or dist < bd) and DD.Reach(d, r, c) then br, bc, bd = r, c, dist end
+    end
+  end
+  return br, bc
+end
+DD.ReachMob = reachMob
 
 -- the cat can bonk a creature in (r, c): at most 2 cells away, and a straight run of open cells
 -- (each step one cell closer) leads there from the cat's cell, so never through rock
@@ -138,7 +173,7 @@ function Dive:MobIn(r, c)
   for _, m in ipairs(self.mobs) do
     if m.alive then
       local mr, mc = cellOf(m)
-      if (mr == r and mc == c) or (m.r == r and m.c == c) then return true end
+      if covers(m, mr, mc, r, c) or covers(m, m.r, m.c, r, c) then return true end
     end
   end
   return false
@@ -369,12 +404,12 @@ function Dive:ClickMob(r, c)
   local m = self:MobsAt(r, c)[1]
   if not m then return nil end
   local cat = self.cat
-  local mr, mc = cellOf(m)
-  if not DD.Reach(self, mr, mc) then return nil end
+  local mr, mc = reachMob(self, m)
+  if not mr then return nil end
   self.dig, self.path, self.goal = nil, nil, nil
   if self.bonk and self.bonk.m == m then return true end
-  self.bonk = { m = m, t = 0, dr = sign(m.r - cat.r), dc = sign(m.c - cat.c) }
-  if m.c ~= cat.c then cat.face = sign(m.c - cat.c) end
+  self.bonk = { m = m, t = 0, dr = sign(mr - cat.r), dc = sign(mc - cat.c) }
+  if mc ~= cat.c then cat.face = sign(mc - cat.c) end
   return true
 end
 
@@ -383,7 +418,7 @@ function Dive:BonkHit()
   local m = bk and bk.m
   local cat = self.cat
   self.swings = self.swings + 1
-  if not (m and m.alive) or not DD.Reach(self, cellOf(m)) then
+  if not (m and m.alive) or not reachMob(self, m) then
     self.bonk = nil
     self:Emit("miss", { r = m and m.r or cat.r, c = m and m.c or cat.c })
     return
@@ -401,7 +436,8 @@ function Dive:BonkHit()
     if (nr ~= m.r or nc ~= m.c) and free(self, nr, nc, m) then move(m, nr, nc, 0.15) end
   end
   if not self.holding then self.bonk = nil end
-  bk.dr, bk.dc = sign(m.r - cat.r), sign(m.c - cat.c)
+  local tr, tc = reachMob(self, m)
+  bk.dr, bk.dc = sign((tr or m.r) - cat.r), sign((tc or m.c) - cat.c)
 end
 
 ---------------------------------------------------------------- touching the cat

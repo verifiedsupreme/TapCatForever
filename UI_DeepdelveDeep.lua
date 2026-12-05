@@ -78,18 +78,19 @@ end
 ---------------------------------------------------------------- one rendered frame
 local SHOW = { lit = 1, dim = 0.55, seen = 0.3 }
 local O_FUSE = { power = 0.5 }
+-- a row on screen (file scope: no new closure each frame)
+local function onScreen(r, base) return r - base >= -1 and r - base <= SROWS end
 function UD.RenderDeepWorld(d, e, base)
   local v = UD.v
   if not v.chargeTex or not d.charges then return end
   local grid, t = v.grid, v.t or 0
-  local function onScreen(r) return r - base >= -1 and r - base <= SROWS end
   -- charges, fizzing
   local k = 0
   v.chargeT = (v.chargeT or 0) - e
   local spark = v.chargeT <= 0
   if spark then v.chargeT = 0.09 end
   for _, ch in ipairs(d.charges) do
-    if k < CHARGES_N and onScreen(ch.r) then
+    if k < CHARGES_N and onScreen(ch.r, base) then
       local a = SHOW[d:LightAt(ch.r, ch.c)]
       if a then
         k = k + 1
@@ -108,7 +109,7 @@ function UD.RenderDeepWorld(d, e, base)
   k = 0
   for i, until_ in pairs(d.trail or {}) do
     local r, c = floor(i / COLS), i % COLS
-    if k < FLAMES_N and until_ > d.t and onScreen(r) then
+    if k < FLAMES_N and until_ > d.t and onScreen(r, base) then
       local a = SHOW[d:LightAt(r, c)]
       if a then
         k = k + 1
@@ -125,7 +126,7 @@ function UD.RenderDeepWorld(d, e, base)
   k = 0
   local N = TCF.DD.N
   for _, p in ipairs(d.runes or {}) do
-    if k < RUNES_N and p.found and not p.state and onScreen(p.r) then
+    if k < RUNES_N and p.found and not p.state and onScreen(p.r, base) then
       k = k + 1
       local left = max(0, N.RUNE_SECS - (d.t - p.found))
       local x, y = p.c * CELL + CELL / 2, -(p.r - base) * CELL - CELL / 2

@@ -704,6 +704,16 @@ function TCF:PGIdleCollect(key)
   return whole, extra
 end
 
+-- dt seconds of one game's helper alone (test boosts): the same rules as the module's advance
+function TCF:PGIdleAdvance(key, dt, offline)
+  local g = game(key)
+  local was = PG.inIdle
+  PG.inIdle = true
+  local ok, err = pcall(idleAdvance, self, g, max(0, num(dt, 0)), offline)
+  PG.inIdle = was
+  return ok, err
+end
+
 -- one PROF_MODULES entry for every game. key "mining": ProfUnlocked is true for every cat (a family),
 -- so it always runs; each game checks its own PGOpen. No `reset` field: PrestigeTrade calls every
 -- module's reset, and selling the business must never touch a mini-game.

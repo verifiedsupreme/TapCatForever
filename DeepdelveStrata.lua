@@ -14,7 +14,7 @@
 --   perks: Lift Pass, Head Start, Deep Pockets, Old Miner's Luck, Steady Drill, Bigger Satchel, Ninth Life
 --     and Ember Heart (Ragnaros's chamber, M8: shown, not for sale yet)
 --   TCF:DeepdelveStrata() -> info    TCF:DeepdelveDescend() -> gain or false, why
---   TCF:DeepdelveBuyPerk(key) -> true or false, why    DD.PerkText(key, rank)    DD.Roman(n)
+--   TCF:DeepdelveBuyPerk(key) -> true or false, why    DD.PerkText(key, rank)    DD.PerkHow(key)    DD.Roman(n)
 local ADDON, TCF = ...
 local floor, min, max, sqrt = math.floor, math.min, math.max, math.sqrt
 
@@ -41,26 +41,39 @@ function DD.Roman(n)
   return out
 end
 
--- what a perk does at a rank (0: what it is for)
+-- what a perk does at a rank (0: what it is for). Short: the card shows it on one line of about 44 letters
 function DD.PerkText(key, rank)
   rank = rank or 0
   if key == "lift" then
     if rank <= 0 then return "Keep lift stops through a Deep Strata" end
-    return string.format("Keep lift stops down to %s", DD.BIOMES[min(DD.LIFT_LAST, 2 + rank)].name)
+    return string.format("Keep lift stops to %s", DD.BIOMES[min(DD.LIFT_LAST, 2 + rank)].name)
   elseif key == "head" then
-    if rank <= 0 then return "Start a run with a better Pickaxe and Strong Paws" end
-    return string.format("Start a run at Pickaxe and Strong Paws %d", N.HEAD_START * rank)
+    if rank <= 0 then return "A better Pickaxe and Strong Paws to start" end
+    return string.format("Start at Pickaxe and Strong Paws %d", N.HEAD_START * rank)
   elseif key == "deep" then return string.format("Ore pouch +%d", N.DEEP_POCKETS * rank)
   elseif key == "luck" then
-    if rank <= 0 then return "A rare node comes sooner after dives without one" end
-    return string.format("A sure rare node after %d dives without one", 12 - 2 * rank)
+    if rank <= 0 then return "A sure rare node after a dry spell" end
+    return string.format("A sure rare node after %d dives with none", 12 - 2 * rank)
   elseif key == "steady" then return string.format("Drill share +%.1f%% (with a Drill Rig)", 0.1 * rank)
-  elseif key == "satchel" then return rank > 0 and "A 4th Dive Kit slot" or "One more Dive Kit slot"
-  elseif key == "ninth" then return "Once a dive, a knockout leaves your cat on 1 paw instead"
+  elseif key == "satchel" then return "One more Dive Kit slot"
+  elseif key == "ninth" then return "Once a dive, a knockout spares your cat"
   elseif key == "ember" then return string.format("Ragnaros's chamber lasts %d s longer", 5 * max(1, rank))
   end
   return ""
 end
+
+-- how a perk works, for its tooltip
+DD.PERK_HOW = {
+  lift = "The lift stops you bought stay yours through a Deep Strata, down to a deeper mine with each rank.",
+  head = "Each new run starts with Pickaxe and Strong Paws levels already bought, more with each rank.",
+  deep = "Your Ore Pouch holds more blocks on every dive, so a long dive carries more home.",
+  luck = "After a run of dives with no rare node, the next dive is sure to have one. Each rank makes the wait shorter.",
+  steady = "Adds to the drill's share of your best diving. It only digs once you own a Venture Co. Drill Rig.",
+  satchel = "Your Dive Kit gets one more slot for a lamp, a bandage, lunch or an elixir.",
+  ninth = "Once a dive, a knockout leaves your cat on 1 paw instead, so it keeps its pouch and digs on.",
+  ember = "More time in Ragnaros's chamber at the bottom of the Molten Core.",
+}
+function DD.PerkHow(key) return DD.PERK_HOW[key] or DD.PerkText(key, 0) .. "." end
 
 ---------------------------------------------------------------- the prestige (the kit's PGPrestige runs it)
 local function stonesEver(st) return PG.PrestigeTotal(st.lifeGlim, N.STONE_DIV, 0.5) end

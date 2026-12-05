@@ -5,8 +5,10 @@
 #   without a Drill Rig (1.8% at most, about 2.1% for a Mining cat); bestRate is the average of the run's 3
 #   best dives, and the record bonus and set pieces don't move it; 30 h away pays 24 h; an unplayed cat caught
 #   up every 5 min for 3 days stops at a full cart (24 h of output); a clock moved back pays nothing; the ore
-#   is the deepest lift stop's, and counts toward the 400 blocks a day (past it smelted at half value); the
-#   helper pays no Trade Gold, rare finds or TapCoins and never sells its ore; the haul line; Collect.
+#   is the deepest lift stop's, and counts toward the 400 blocks a day (past it the drill's ore stays in the
+#   rock, so a day of drilling with the limit used pays no more Glimmer than idleRate x 1440 minutes); the
+#   helper pays no Trade Gold, rare finds or TapCoins and never sells its ore; the haul line (and it never
+#   makes a Deepdelve save); Collect; the 24-hour boost runs only Deepdelve's helper.
 # Deep Strata: the Stone formula (floor(sqrt(lifeGlim / 50,000))), the gate (this run's record at Uldaman,
 #   1 Stone or more, no dive running), the reset list and the keep list (a waiting drill cart included), the
 #   best rate zeroed until the run's first dive of 90 s, Stones' +5% Glimmer, Strata Points and every perk
@@ -137,15 +139,28 @@ def _drills(seed, load_addon):
   ck(blocks >= 1 and (s.mats.darkiron or 0) == m0 + blocks, "Dark Iron into the Bag: " .. blocks)
   ck(s.lifetime == life0 and T.db.coins == coins0 and T:PGRareLeft("dd") == rare0, "no Trade Gold, TapCoins or rare finds")
   ck(T:DeepdelveCollect() == nil, "an empty cart gives nothing")
-  -- the 400 blocks a day: past them, smelted into Glimmer at half value
+  -- the 400 blocks a day: past them, the drill's ore stays in the rock (never smelted into Glimmer)
   T:PGAddCount("dd", "ore", 390 - T:PGUsed("dd", "ore", "day"), "day")
   local c2 = T:PGIdleCart("dd")
   c2.amt, c2.extra = 0, { darkiron = 25.5 }
   local g1, m1 = st.glim, s.mats.darkiron or 0
   local h2 = T:DeepdelveCollect()
-  ck(h2 and h2.smeltN == 15 and h2.smelt == math.floor(15 * 150 * 0.5), "15 blocks past the limit are smelted: " .. tostring(h2 and h2.smeltN))
+  ck(h2 and h2.leftN == 15 and h2.glim == 0 and st.glim == g1, "15 blocks past the limit stay in the rock: " .. tostring(h2 and h2.leftN))
+  ck(h2 and h2.smelt == nil, "no smelting")
   ck((s.mats.darkiron or 0) == m1 + 10 and T:PGUsed("dd", "ore", "day") == 400, "10 into the Bag")
   ck(near(T:PGIdleCart("dd").extra.darkiron or 0, 0.5), "the part block waits in the cart")
+  -- a whole day of drilling (Track 3, the limit already used by dives) pays no more than idleRate x 1440
+  -- minutes: the Track never turns into extra Glimmer
+  rig(900, 12, 3)
+  st.lifts = { [9] = true }
+  local c4 = T:PGIdleCart("dd")
+  c4.amt, c4.extra = 0, {}
+  local perMin = T:DeepdelveDrillRate()
+  T:ProfAdvance(86400, true)
+  local g4 = st.glim
+  local h4 = T:DeepdelveCollect()
+  ck(h4 and h4.leftN > 0 and #h4.ore == 0, "the day's limit was used: the ore stays in the rock")
+  ck(st.glim - g4 <= perMin * 1440 + 1e-6 and st.glim - g4 >= perMin * 1440 - 1, "a day of drilling: " .. (st.glim - g4) .. " of " .. perMin * 1440)
   -- a non-Mining cat's drill ore is never sold at once (no Trade Gold from the drill)
   ck(T:DeepdelveSellsOre() and (s.mats.darkiron or 0) > 0, "the dive setting doesn't sell drill ore")
   -- the haul line on the Professions button: an hour's haul, or a full cart
@@ -154,8 +169,13 @@ def _drills(seed, load_addon):
   ck(T:DeepdelveHaulLine() == nil, "no line for a crumb")
   c3.amt = T:PGIdleCap("dd")
   ck(T:DeepdelveHaulLine():find("Drill haul ready", 1, true), "the line for a full cart")
-  -- the drill boosts
+  -- the drill boosts; the 24-hour one runs Deepdelve's helper only, never another game's
+  local ran = 0
+  local pAdv = T.PGIdleAdvance
+  T.PGIdleAdvance = function(self, key, ...) ran = ran + 1; ck(key == "dd", "the boost advances only Deepdelve: " .. tostring(key)); return pAdv(self, key, ...) end
   for _, bt in ipairs(DD.DRILL_BOOSTS) do ck(T:TestBoost(bt[1]), "boost " .. bt[1]) end
+  T.PGIdleAdvance = pAdv
+  ck(ran == 1, "the 24-hour boost ran the helper once")
 ''', "drills")
 
 
@@ -192,8 +212,11 @@ def _offline(seed, load_addon):
   local rr = T:WithTradeClass("ROGUE", function(self) return self:PGIdleRate("dd") end)
   for _ = 1, 3 * 86400 / 300 do _now = _now + 300; T:ProfCatchUp() end
   ck(rr > 0 and near(rogue.dd.pg.idle.amt, rr * 86400, 1e-6), "an unplayed cat stops at 24 h of output")
-  -- the helper never pays Trade Gold, TapCoins or finds
+  -- no save bloat for cats that never dived, even with the Professions header asking for the haul line
   ck(T:ProfState("PRIEST").dd == nil, "no save bloat for cats that never dived")
+  cat("PRIEST")
+  ck(T:DeepdelveHaulLine() == nil and T:ProfState().dd == nil, "the haul line never makes a Deepdelve save")
+  cat("MAGE")
 ''', "offline")
 
 
@@ -329,8 +352,11 @@ def _perks(seed, load_addon):
     for r = 0, #p.costs do
       local t = DD.PerkText(p.key, r)
       ck(t ~= "" and not t:find("!", 1, true), "perk text " .. p.key)
+      ck(#t <= 44, "the perk card's one line fits: " .. t)
     end
+    ck(DD.PerkHow(p.key) ~= "" and not DD.PerkHow(p.key):find("!", 1, true), "perk tooltip " .. p.key)
   end
+  ck(DD.PerkText("satchel", 1) == "One more Dive Kit slot", "Bigger Satchel never names a slot number")
   -- merging two cats: the best Stratum, Stones, perks and payouts, Points recomputed
   local a = DD.Defaults(); local b = DD.Defaults()
   a.strata = { n = 4, stones = 9, pts = 2, perks = { lift = 3 }, paid = 4 }

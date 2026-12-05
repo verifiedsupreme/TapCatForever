@@ -73,7 +73,7 @@ function UD.PerkTip(tt, key)
   local st = TCF:DeepdelveState()
   local rank = st.strata.perks[key] or 0
   tt:AddLine(p.name, 1, 0.82, 0)
-  tt:AddLine(DD.PerkText(key, 0) .. ".", 1, 1, 1, true)
+  tt:AddLine(DD.PerkHow(key), 1, 1, 1, true)
   if rank > 0 then tt:AddLine(string.format("Rank %d of %d: %s.", rank, #p.costs, DD.PerkText(key, rank)), 0.8, 0.8, 0.8, true) end
   local cost = DD.PerkCost(key, rank)
   if p.later then tt:AddLine("For Ragnaros's chamber, which opens in a later update.", 0.8, 0.6, 0.4, true)
@@ -201,7 +201,8 @@ local function refreshStrata(v, page)
   local guild = TCF.GUILDS and TCF.GUILDS[TCF:CraftProf()]
   local gname = type(guild) == "table" and (guild.name or guild[1]) or nil
   local r = {
-    string.format("Next Stratum: +%d Guild Marks%s", info.nextMarks, gname and (" for " .. gname) or ""),
+    -- the next Stratum's Marks (no "Next Stratum:" label, so the longest guild name fits the line)
+    string.format("+%d Guild Marks%s", info.nextMarks, gname and (" for " .. gname) or " next Stratum"),
     string.format("Stratum V: the title \"%s\"%s", DD.STRATA_TITLES[5], info.n >= 5 and " (yours)" or ""),
     string.format("Stratum X: \"%s\"%s", DD.STRATA_TITLES[10], info.n >= 10 and " (yours)" or ""),
     string.format("Stratum X: the %s%s", DD.STRATA_GLOW.name, (TCF.ITEMS and TCF.ITEMS[DD.STRATA_GLOW.id]) and "" or ", in a later update"),

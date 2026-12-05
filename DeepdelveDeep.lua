@@ -499,8 +499,19 @@ DD.DEEP_BOOSTS = {
       local d = running()
       if not d then return false end
       TCF.ddDeepMob = (TCF.ddDeepMob or 0) % #DD.DEEP_MOBS + 1
+      local key = DD.DEEP_MOBS[TCF.ddDeepMob]
       local r, c = spot(d)
-      return d:SpawnMob(DD.DEEP_MOBS[TCF.ddDeepMob], r, c, { arrive = true }) ~= nil
+      -- a 2 x 2 Molten Giant: open its other three cells, with ground under them
+      if (DD.MOBS[key].span or 1) >= 2 then
+        c = min(c, W - 3)
+        local floorId = B[DD.BiomeAt(r).floor] or B.stone
+        for _, rc in ipairs({ { r, c }, { r, c + 1 }, { r - 1, c }, { r - 1, c + 1 } }) do
+          if not d:Open(rc[1], rc[2]) and not d:CatIn(rc[1], rc[2]) then d:SetCell(rc[1], rc[2], AIR) end
+        end
+        if r + 1 < ROWS and d:Open(r + 1, c + 1) then d:SetCell(r + 1, c + 1, floorId) end
+        d.wver = d.wver + 1
+      end
+      return d:SpawnMob(key, r, c, { arrive = true }) ~= nil
     end },
   { "dd_rune", "Dive: a Rune of the Firelord next to your cat", function(self)
       local d = running()

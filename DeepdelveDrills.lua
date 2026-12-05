@@ -10,9 +10,10 @@
 --     (ProfCatchUp). It holds at most 24 hours of output; when it is full the drill waits for you.
 --   what it gives: Glimmer (no Lucky Paw or Strata Stone on top: both are in bestRate already) and the
 --     ore of the deepest biome with a lift stop (oreBlocks = Glimmer / ore value x 0.5 x (1 + Track)),
---     into the Bag inside the 400 blocks a day (past it smelted into Glimmer at half value), with the
---     Mining cat's rich ore. Never Trade Gold, rare finds, TapCoins, geodes, maps or relics, and its ore
---     is never sold at once (the "Sell spare ore" setting is for dives).
+--     into the Bag inside the 400 blocks a day, with the Mining cat's rich ore. Drill ore past the limit
+--     stays in the rock: never smelted, so the Track never turns into extra Glimmer (design 5.1). Never
+--     Trade Gold, rare finds, TapCoins, geodes, maps or relics, and its ore is never sold at once (the
+--     "Sell spare ore" setting is for dives).
 --   TCF:DeepdelveDrillShare() -> share, parts    TCF:DeepdelveDrillRate() -> Glimmer a minute
 --   TCF:DeepdelveDrillInfo() -> everything the Drills tab shows    TCF:DeepdelveCollect() -> the haul
 local ADDON, TCF = ...
@@ -101,7 +102,7 @@ DD.GAME.idle = {
       st.stats.drill = (st.stats.drill or 0) + whole
       h.glim = (h.glim or 0) + whole
     end
-    h.ore, h.smelt, h.smeltN = h.ore or {}, h.smelt or 0, h.smeltN or 0
+    h.ore, h.leftN = h.ore or {}, h.leftN or 0
     local keep = st.pg.idle.extra
     for key, amt in pairs(extra or {}) do
       amt = max(0, num(amt, 0))
@@ -110,11 +111,8 @@ DD.GAME.idle = {
       local def = DD.ORE_BY_KEY[key]
       if def and def.mat and n > 0 then
         local got = floor(self:PGTake("dd", "ore", n, N.ORE_DAY, "day"))
-        if got < n then
-          local g = floor((n - got) * (def.glim or 0) * N.SMELT)
-          st.glim, st.runGlim, st.lifeGlim = st.glim + g, st.runGlim + g, st.lifeGlim + g
-          h.smelt, h.smeltN = h.smelt + g, h.smeltN + (n - got)
-        end
+        -- past the day's limit the drill's ore stays in the rock (smelting it would pay the Track in Glimmer)
+        if got < n then h.leftN = h.leftN + (n - got) end
         if got > 0 then
           local amount = got * self:DeepdelveOreYield(def.mat) * (def.matN or 1)
           s.mats[def.mat] = (s.mats[def.mat] or 0) + amount
@@ -126,14 +124,15 @@ DD.GAME.idle = {
   end,
 }
 
--- collects the drill cart: { glim, ore = { {key, ore, mat, blocks, n} }, smelt, smeltN } or nil when empty
+-- collects the drill cart: { glim, ore = { {key, ore, mat, blocks, n} }, leftN } or nil when empty
+-- (leftN: blocks past the day's limit, left in the rock)
 function TCF:DeepdelveCollect()
   if PG.inIdle then return nil end
   haul = {}
   local whole, extra = self:PGIdleCollect("dd")
   local h = haul
   haul = nil
-  if (h.glim or 0) <= 0 and #(h.ore or {}) == 0 and (h.smelt or 0) <= 0 then return nil end
+  if (h.glim or 0) <= 0 and #(h.ore or {}) == 0 and (h.leftN or 0) <= 0 then return nil end
   h.glim = h.glim or 0
   return h
 end
@@ -161,8 +160,11 @@ function TCF:DeepdelveDrillInfo()
   }
 end
 
--- the Professions button's line: nil, or "Drill haul ready: 1,240 Glimmer"
+-- the Professions button's line: nil, or "Drill haul ready: 1,240 Glimmer". A cat that never dived has no
+-- Deepdelve save, and this never makes one (the Professions header asks every few seconds)
 function TCF:DeepdelveHaulLine()
+  local s = self.ProfState and self:ProfState()
+  if type(s) ~= "table" or type(s.dd) ~= "table" then return nil end
   local ok, info = pcall(self.DeepdelveDrillInfo, self)
   if not ok or type(info) ~= "table" or not info.ready then return nil end
   return string.format("Drill haul ready: %s Glimmer", TCF.Commas(info.cart))
@@ -190,8 +192,8 @@ DD.DRILL_BOOSTS = {
       st.bestRate = self:PGRef("dd")
     end, true },
   { "dd_drill_day", "Drills: run the drill for 24 hours", function(self)
-      if not (PG.MODULE and PG.MODULE.advance) then return false end
-      PG.MODULE.advance(self, 86400, true)
+      if not self.PGIdleAdvance then return false end
+      return (self:PGIdleAdvance("dd", 86400, true))
     end, true },
 }
 if TCF.RegisterTestBoost then
