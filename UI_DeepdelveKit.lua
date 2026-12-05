@@ -274,6 +274,8 @@ UD.KIT_ROW_Y = -358
 function UD.BuildKitRow(v)
   -- the side panel: up to 5 buttons under the dive's Glimmer, above Head Up
   local p = v.panel
+  -- (the clean-dive line above the row stays on one line)
+  if p and p.clean and p.clean.SetWordWrap then p.clean:SetWordWrap(false) end
   if p and not p.kit then
     p.kit = {}
     for i = 1, 5 do

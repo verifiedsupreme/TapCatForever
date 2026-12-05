@@ -376,7 +376,7 @@ function UD.RefreshSide(v, d, info, t, bounce)
   setText(p.ladT, string.format("x %d", info.ladders))
   setText(p.cartT, info.cart > 0 and string.format("%d %s", info.trips, info.trips == 1 and "trip" or "trips") or "none")
   setText(p.glT, fmt(info.glim))
-  setText(p.clean, info.clean and "Head up now for +10% (clean dive)" or "Under 10 s of oil: no clean bonus")
+  setText(p.clean, info.clean and "Head up now for a clean +10%" or "Under 10 s of oil: no bonus")
   p.up:SetEnabled(not (d.done or v.ending))
 end
 
@@ -535,7 +535,7 @@ function UD.BuildHUD(v)
   local spots = {
     { 0, 0, 256, 20, UD.DepthTip }, { 260, 0, 236, 20, UD.OilTip }, { 498, 0, 140, 20, UD.PawsTip },
     { 4, 20, 84, 20, UD.PouchTip }, { 90, 20, 70, 20, UD.LockboxTip }, { 160, 20, 54, 20, UD.LadderTip },
-    { 214, 20, 84, 20, UD.CartTip }, { 298, 20, 200, 20, UD.GlimTip },
+    { 214, 20, 84, 20, UD.CartTip }, { 298, 20, 112, 20, UD.GlimTip },
   }
   for _, sp in ipairs(spots) do
     local a = tipArea(h, sp[3], sp[4], sp[5]); a:SetPoint("TOPLEFT", sp[1], -sp[2])
