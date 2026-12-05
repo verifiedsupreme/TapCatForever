@@ -115,7 +115,6 @@ local function apply(self, st, gain)
   for b in pairs(st.lifts) do if b > keepTo then st.lifts[b] = nil end end
   st.runRec = 0
   st.bestRate = 0
-  st.lastStrata = PG.Day()
   TCF.ddStrataGot = self:DeepdelveStratumRewards(st)
 end
 
