@@ -11,15 +11,18 @@
 --   Fishing Hook (1 cast in 40). At most 4 pieces a day per account from every source together. All
 --   three hooks wrap the shared functions from here, so those files stay as they were.
 -- A piece joins an unfinished map of its tier, else starts a new map (5 at most), else joins the
---   unfinished map with the most pieces. A map's cache spot is fixed by the map's own seed:
+--   unfinished map of the same or a lower tier with the most pieces (a piece never finishes a better
+--   map). A map's cache spot is fixed by the map's own seed (the Maps tab shows the hint so far):
 --     1 piece: the biome only; 2 pieces: 12 rows and the side; 3 pieces: an X on the exact row, within
 --     a column of the cache. Tiers: Tattered (Fargodeep Copper Seams or the Flooded Deadmines), Old (Silver
 --     Stream Mine or Uldaman), Ancient (the Cauldron or Blackrock Depths), Pirate King (the Magma Halls or
 --     the Molten Core). A held-back biome (DD.BiomeOpen) holds no caches until its milestone.
--- In a dive: up to 2 pinned maps place their caches. The depth gauge shows each map's band, a dowsing
---   meter reads hot or cold inside the band, and a Herbalism cat brings a Dowsing Sprig (3 uses: for 12
---   seconds it twitches over the cache's row or column) and Flash Powder (2 uses: the heat of a 3 x 3
---   area). A Bloodsail Cache takes 6 hits to break the lock. Its loot goes into the Lockbox, never lost.
+-- In a dive: up to 2 pinned maps place their caches. Only a whole map (3 pieces) can be pinned, so the
+--   day's 4 pieces make about 1.3 caches a day, never more. The depth gauge shows each map's X, a
+--   dowsing meter (in the side panel, under the stamina paws) reads hot or cold near the X, a Herbalism
+--   cat brings a Dowsing Sprig (3 uses: for 12 seconds it twitches over the cache's row or column), and
+--   Flash Powder is a Dive Kit tool (a slot, 1 of the cat's cheapest potions a puff, 2 puffs: the heat of
+--   a 3 x 3 area). A Bloodsail Cache takes 6 hits to break the lock. Its loot goes into the Lockbox.
 -- A cache pays (once, in the dive's cat, when the dive banks): Trade Gold in seconds of the cat's own
 --   income outside the day's cap, a Treasure Bag chest (the account's weekly chest caps), rare finds of
 --   the cat's own family on top of the day's cap, Map Fragments (+1 with 30% of the oil left), TapCoins
@@ -204,16 +207,22 @@ function TCF:DeepdelveMapBySeed(seed)
   for i, m in ipairs(self:DeepdelveState().maps) do if m.seed == seed then return m, i end end
   return nil
 end
+-- a map with all its pieces (only a whole map can be pinned to a dive)
+function DD.MapWhole(m) return type(m) == "table" and floor(num(m.pieces, 0)) >= N.MAP_PIECES end
 function TCF:DeepdelvePinned()
   local out = {}
-  for _, m in ipairs(self:DeepdelveState().maps) do if m.pin and #out < N.MAP_PINS then out[#out + 1] = m end end
+  for _, m in ipairs(self:DeepdelveState().maps) do
+    if m.pin and DD.MapWhole(m) and #out < N.MAP_PINS then out[#out + 1] = m end
+  end
   return out
 end
--- pins a map to the next dive (or unpins it). false, "max" with 2 pinned already
+-- pins a whole map to the next dive (or unpins it). false and why: "none" (no such map), "partial"
+-- (the map still lacks pieces), "max" (2 pinned already)
 function TCF:DeepdelvePin(seed)
   local m = self:DeepdelveMapBySeed(seed)
   if not m then return false, "none" end
   if m.pin then m.pin = nil; return true end
+  if not DD.MapWhole(m) then return false, "partial" end
   if #self:DeepdelvePinned() >= N.MAP_PINS then return false, "max" end
   m.pin = true
   return true
@@ -258,7 +267,8 @@ function TCF:DeepdelvePiecesLeft()
 end
 
 -- one map piece for the cat (tierKey nil: rolled). -> the map it joined, or nil and why ("cap": the
--- account's 4 today, "full": 5 finished maps, "idle": the drills never find maps)
+-- account's 4 today, "full": no map of its tier or lower to join and no room for a new one, "idle": the
+-- drills never find maps)
 function TCF:DeepdelveAddMapPiece(tierKey, source)
   if PG.inIdle then return nil, "idle" end
   if self:DeepdelvePiecesLeft() < 1 then
@@ -275,12 +285,20 @@ function TCF:DeepdelveAddMapPiece(tierKey, source)
     st.maps[#st.maps + 1] = m
   end
   if not m then
+    -- a full case: the fullest unfinished map of the same or a lower tier (a piece never upgrades a map)
     for _, x in ipairs(st.maps) do
-      if x.pieces < N.MAP_PIECES and (not m or x.pieces > m.pieces) then m = x end
+      local xt = DD.MAP_TIER_BY_KEY[x.tier]
+      if x.pieces < N.MAP_PIECES and xt and xt.index <= t.index and (not m or x.pieces > m.pieces) then m = x end
     end
   end
   if not m then
-    say(self, "Your cat's map case holds 5 finished maps. Dig up a cache to make room for more pieces.")
+    local whole = true
+    for _, x in ipairs(st.maps) do if x.pieces < N.MAP_PIECES then whole = false end end
+    if whole then
+      say(self, string.format("Your cat's map case holds %d whole maps. Dig up a cache to make room for more pieces.", N.MAPS_MAX))
+    else
+      say(self, string.format("Your cat's map case is full, and none of its unfinished maps takes a %s piece. Dig up a cache to make room.", t.name))
+    end
     return nil, "full"
   end
   m.pieces = m.pieces + 1
@@ -290,7 +308,7 @@ function TCF:DeepdelveAddMapPiece(tierKey, source)
   if m.pieces >= N.MAP_PIECES then
     say(self, string.format("a map piece from %s. Your %s is whole: X marks the spot. Pin it on the Maps tab for your next dive.", from, mt.name))
   else
-    say(self, string.format("a map piece from %s. Your %s has %d of %d pieces.", from, mt.name, m.pieces, N.MAP_PIECES))
+    say(self, string.format("a map piece from %s. Your %s has %d of %d pieces. A whole map can be pinned to a dive.", from, mt.name, m.pieces, N.MAP_PIECES))
   end
   if self.MarkDirty then self:MarkDirty() end
   return m
@@ -371,6 +389,7 @@ local function cleanMaps(st)
       for _, x in ipairs(t.biomes) do if x == b then ok = true end end
       m.b = ok and b or t.biomes[1]
       if m.pin ~= nil and m.pin ~= true then m.pin = nil end
+      if m.pin and m.pieces < N.MAP_PIECES then m.pin = nil end
     end
   end
   while #maps > N.MAPS_MAX do table.remove(maps) end
@@ -433,17 +452,17 @@ function DD.FillLoadout(lo)
   lo = type(lo) == "table" and lo or {}
   local maps = {}
   for _, m in ipairs(type(lo.maps) == "table" and lo.maps or {}) do
-    if type(m) == "table" and DD.MAP_TIER_BY_KEY[m.tier] and num(m.seed) and #maps < N.MAP_PINS then
+    if type(m) == "table" and DD.MAP_TIER_BY_KEY[m.tier] and num(m.seed) and DD.MapWhole(m) and #maps < N.MAP_PINS then
       local t = DD.MAP_TIER_BY_KEY[m.tier]
       local b = floor(num(m.b, t.biomes[1]))
       if DD.BIOMES[b] then
-        maps[#maps + 1] = { tier = m.tier, seed = floor(num(m.seed)), b = b, pieces = max(1, min(N.MAP_PIECES, floor(num(m.pieces, 1)))) }
+        maps[#maps + 1] = { tier = m.tier, seed = floor(num(m.seed)), b = b, pieces = N.MAP_PIECES }
       end
     end
   end
   out.maps = maps
   out.sprig = max(0, floor(num(lo.sprig, 0)))
-  out.flash = max(0, floor(num(lo.flash, 0)))
+  out.flash = max(0, min(N.FLASH_USES, floor(num(lo.flash, 0))))
   return out
 end
 
@@ -451,10 +470,65 @@ table.insert(DD.LOADOUT_HOOKS, function(self, st, lo, kit)
   local maps = {}
   for _, m in ipairs(self:DeepdelvePinned()) do maps[#maps + 1] = { tier = m.tier, seed = m.seed, b = m.b, pieces = m.pieces } end
   lo.maps = maps
+  -- the Dowsing Sprig is Herbalism's own tool (no slot); Flash Powder is the packed kit's (its potions)
   local herb = #maps > 0 and self.ProfUnlocked and self:ProfUnlocked("herbalism")
   lo.sprig = herb and N.SPRIG_USES or 0
-  lo.flash = herb and N.FLASH_USES or 0
+  local fl = type(kit) == "table" and kit.flash
+  lo.flash = (#maps > 0 and type(fl) == "table") and min(N.FLASH_USES, #fl) or 0
 end)
+
+---------------------------------------------------------------- Flash Powder: a Dive Kit tool (design 5.4, Alchemy)
+-- a slot in the kit like the other consumables: each puff grinds 1 of the cat's cheapest potions (never
+-- a fortitude elixir, which the Fortitude Elixir tool keeps), 2 puffs a dive, taken only when thrown
+DD.FLASH_KIT = { key = "flash", name = "Flash Powder", prof = "herbalism", icon = "INV_Misc_Dust_02",
+  tip = "Click the powder, then a cell in the mine: a puff shows how hot a treasure map's cache is in the 3 x 3 cells around it, for the rest of the dive. Each puff grinds 1 of your cheapest potions (never a fortitude elixir), 2 puffs a dive. It only works with a pinned map." }
+if not DD.KIT_BY_KEY.flash then
+  DD.KIT_TOOLS[#DD.KIT_TOOLS + 1] = DD.FLASH_KIT
+  DD.FLASH_KIT.index = #DD.KIT_TOOLS
+  DD.KIT_BY_KEY.flash = DD.FLASH_KIT
+end
+-- the potions Flash Powder may use, cheapest (lowest skill) first
+function DD.FlashPotions()
+  local skip, out = {}, {}
+  for _, k in ipairs(DD.KIT_ELIXIRS or {}) do skip[k] = true end
+  for _, p in ipairs(TCF.POTIONS or {}) do if not skip[p[1]] then out[#out + 1] = p end end
+  table.sort(out, function(a, b) if a[7] ~= b[7] then return a[7] < b[7] end return a[1] < b[1] end)
+  return out
+end
+local kitTool = TCF.DeepdelveKitTool
+function TCF:DeepdelveKitTool(key)
+  if key ~= "flash" then return kitTool(self, key) end
+  local info = { tool = DD.FLASH_KIT, learned = self.ProfUnlocked and self:ProfUnlocked("herbalism") and true or false, uses = 0 }
+  if not info.learned then return info end
+  local s = self.ProfState and self:ProfState()
+  local m = (s and s.mats) or {}
+  local list = {}
+  for _, p in ipairs(DD.FlashPotions()) do
+    for _ = 1, min(floor(num(m[p[1]], 0)), N.FLASH_USES - #list) do list[#list + 1] = p[1] end
+    if #list >= N.FLASH_USES then break end
+  end
+  info.max, info.n, info.list, info.uses = N.FLASH_USES, 1, list, #list
+  local p = list[1] and TCF.POTION_BY_KEY and TCF.POTION_BY_KEY[list[1]]
+  if p then info.key, info.name = p.id, p.name end
+  return info
+end
+local packKit = TCF.DeepdelvePackKit
+function TCF:DeepdelvePackKit()
+  local kit = packKit(self)
+  for _, key in ipairs((self:DeepdelvePacked())) do
+    if key == "flash" then
+      local info = self:DeepdelveKitTool("flash")
+      if info.uses > 0 then kit.flash = info.list end
+    end
+  end
+  return kit
+end
+-- the potion the next puff uses
+function Dive:FlashKey()
+  local list = self.lo.kit and self.lo.kit.flash
+  if type(list) ~= "table" then return nil end
+  return list[#list - (self.flashN or 0) + 1]
+end
 
 -- a buried miner's chest in about one open biome of two, from the start down (fixed by the dive's seed)
 local function planChests(d)
@@ -661,9 +735,12 @@ function Dive:SprigAt(r, c)
 end
 -- Flash Powder: the heat of the 3 x 3 cells around (r, c) shows for the rest of the dive
 function Dive:Flash(r, c)
+  local key = self:FlashKey()
+  if (self.flashN or 0) > 0 and key and self.Stocked and not self:Stocked(key, 1) then self.flashN = 0 end
   if (self.flashN or 0) <= 0 then return false, "none" end
   if r < 1 or r >= ROWS or c < 1 or c >= W then return false, "far" end
   self.flashN = self.flashN - 1
+  if key and self.Spend then self:Spend(key, 1) end
   local cells = {}
   for dr = -1, 1 do
     for dc = -1, 1 do
@@ -699,7 +776,8 @@ function Dive:UseKit(kind, r, c)
     if self.done or self.paused or self.intro > 0 or self.geo then return false end
     if kind == "sprig" then return self:RaiseSprig() end
     local ok, why = self:Flash(floor(num(r, -1)), floor(num(c, -1)))
-    if not ok then self:Emit("noFlash", { why = why }) end
+    if why == "none" then self.tool = nil; self:Emit("kitEmpty", { tool = "flash" })
+    elseif not ok then self:Emit("noFlash", { why = why }) end
     return ok
   end
   return useKit(self, kind, r, c)
@@ -804,7 +882,9 @@ function TCF:DeepdelveOpenCache(e)
     st.pirate = st.pirate + 1
     out.story = st.pirate
   end
-  local bits = { string.format("%d Map %s", out.frags, out.frags == 1 and "Fragment" or "Fragments") }
+  local bits = {}
+  if (out.gold or 0) > 0 then bits[1] = string.format("%s Trade Gold", TCF.GoldStr and TCF.GoldStr(out.gold) or tostring(floor(out.gold))) end
+  bits[#bits + 1] = string.format("%d Map %s", out.frags, out.frags == 1 and "Fragment" or "Fragments")
   if (out.coins or 0) > 0 then bits[#bits + 1] = string.format("%d TapCoins", out.coins) end
   say(self, string.format("your cat broke open a %s with its %s: %s.", DD.CACHE_NAME, t.name, DD.ListText(bits)))
   if out.story then
@@ -875,9 +955,15 @@ end
 table.insert(DD.BANK_HOOKS, function(self, st, res, report, recBefore)
   report.caches, report.pieces, report.piecesLost = {}, {}, 0
   -- caches first: a map dug up makes room in the case for a piece found on the same dive
+  -- (a cache's Trade Gold and TapCoins join the dive's own on the report's first line; each was paid once)
   for _, e in ipairs(type(res.caches) == "table" and res.caches or {}) do
     local got = self:DeepdelveOpenCache(e)
-    if got then report.caches[#report.caches + 1] = got end
+    if got then
+      report.caches[#report.caches + 1] = got
+      report.cacheGold = (report.cacheGold or 0) + (got.gold or 0)
+      report.gold = (report.gold or 0) + (got.gold or 0)
+      report.coins = (report.coins or 0) + (got.coins or 0)
+    end
   end
   for _, p in ipairs(type(res.pieces) == "table" and res.pieces or {}) do
     local m = self:DeepdelveAddMapPiece(p.tier, p.source)
@@ -889,14 +975,15 @@ end)
 
 ---------------------------------------------------------------- test boosts
 local function running() local d = TCF.ddDive; return (d and not d.done) and d or nil end
--- a whole map of tier t, pinned when a pin is free (no daily limit: a test boost)
+-- a map of tier t (whole unless pieces says otherwise), pinned when it is whole and a pin is free (no
+-- daily limit: a test boost)
 local function giveMap(self, t, pieces)
   local st = self:DeepdelveState()
   if #st.maps >= N.MAPS_MAX then return nil end
   local m = newMap(self, st, t)
   m.pieces = pieces or N.MAP_PIECES
   st.maps[#st.maps + 1] = m
-  if #self:DeepdelvePinned() < N.MAP_PINS then m.pin = true end
+  if DD.MapWhole(m) and #self:DeepdelvePinned() < N.MAP_PINS then m.pin = true end
   return m
 end
 DD.MAP_BOOSTS = {
@@ -937,10 +1024,12 @@ DD.MAP_BOOSTS = {
       d:SetCell(d.cat.r + 1, max(1, d.cat.c), DD.CHEST_BLOCK.id)
       d.wver = d.wver + 1
     end },
-  { "dd_maps_tools", "Dive: refill the Dowsing Sprig and Flash Powder", function(self)
+  { "dd_maps_tools", "Maps: 10 potions for Flash Powder, and refill the Sprig and the powder in a dive", function(self)
+      local s = self:ProfState()
+      local p = DD.FlashPotions()[1]
+      if p then s.mats[p[1]] = (s.mats[p[1]] or 0) + 10 end
       local d = running()
-      if not d then return false end
-      d.sprigN, d.flashN = N.SPRIG_USES, N.FLASH_USES
+      if d then d.sprigN, d.flashN = N.SPRIG_USES, N.FLASH_USES end
     end, true },
 }
 if TCF.RegisterTestBoost then

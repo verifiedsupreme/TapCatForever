@@ -5,27 +5,29 @@
 #   chance, forced) give pieces, a chest that came out of a cache doesn't; at most 4 pieces a day per account
 #   (two cats share them, the fifth says the case is full); the notice board's free Tattered piece once a day
 #   per account and inside the 4; a piece joins an unfinished map of its tier, else starts one (5 at most),
-#   else joins the fullest unfinished map, and a case of 5 whole maps takes no more; the tier roll follows
-#   the cat's record and never gives a held-back tier.
+#   else joins the fullest unfinished map of the same or a lower tier (a Tattered piece never finishes an
+#   Ancient map), and a case of 5 whole maps takes no more; the tier roll follows the cat's record and
+#   never gives a held-back tier; only a whole map can be pinned or taken on a dive.
 # 2 Hints: the same map always points to the same cell; 1 piece names the biome, 2 give 12 rows (holding
 #   the cache) and the side, 3 an X on the exact row within a column; the dowsing band and the gauge band.
 # 3 In a dive: a pinned map places its cache in the same cell in any dive (an unpinned one places none);
-#   the lock takes 6 hits whatever the pickaxe; 40v Glimmer goes into the Lockbox and survives a knockout;
-#   the dowsing meter reads only inside the band and heats up closer; the Dowsing Sprig (3 uses, 12 s)
-#   twitches on the row or column; Flash Powder (2 uses) shows the heat of 3 x 3 cells; only a Herbalism cat
-#   with a pinned map gets them; a blast opens a cache; buried chests in about half the open biomes, with
+#   the lock takes 6 swings whatever the pickaxe; 40v Glimmer goes into the Lockbox and survives a knockout;
+#   the dowsing meter reads only inside the band and heats up closer; the Dowsing Sprig (3 uses, 12 s, a
+#   Herbalism cat with a pinned map) twitches on the row or column; Flash Powder (a Dive Kit slot, 2 puffs,
+#   1 of the cat's cheapest potions each, never a fortitude elixir) shows the heat of 3 x 3 cells; a blast opens a cache; buried chests in about half the open biomes, with
 #   20v Glimmer, a candle and 1 in 4 for a piece; a Fishing Hook cast lands a bottle 1 time in 40; a logout
 #   banks a dug cache.
 # 4 Cache rewards by tier: Trade Gold outside the day's cap (Renown once), the chest inside the account's
 #   weekly caps, rare finds of the cat's own family on top of the day's cap, Map Fragments (+1 with 30% of
 #   the oil), TapCoins inside the account's 40 a day, the map gone and paid once; five Pirate King caches walk
 #   the trail to the Bloodsail Parrot and the title; 10 / 25 / 45 / 70 fragments give the Treasure Hunter set
-#   per cat; automation never digs a cache.
+#   per cat; automation never digs a cache; the cache's Trade Gold is in the chat line and on the report.
 # 5 Save: junk maps cleaned, at most 2 pins, fragments and the trail repaired, an old save loads, merging two
 #   cats keeps both cats' maps (5 at most) and adds the fragments.
-# Also: the Maps tab (full and compact), the notice board on the Hub, the pinned line, the treasure plaque,
-# reading a map (the dive waits), the gauge's bands, the X in the mine, the cache's events, the Dive Report's
-# lines, test boosts, the art and plain player-facing text.
+# Also: the Maps tab (full and compact), the notice board on the Hub, the pinned line, the dowsing row under
+# the paws (off the playfield) and the map tools in the kit row, reading a map (the dive waits), the gauge's
+# bands, the X in the mine, the cache's events, the Dive Report's lines (a full report keeps its lines),
+# test boosts, the art and plain player-facing text.
 import os, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -44,7 +46,7 @@ def check(seed, load_addon):
     print("deepdelve maps section (map pieces and their hooks, daily and account caps, the notice board, hints, "
           "caches placed by pinned maps, the lock, dowsing, the Sprig and Flash Powder, buried chests, bottles, "
           "cache rewards by tier, the Pirate King's trail, the Treasure Hunter set, save state, the Maps tab, the "
-          "plaque, reading a map, the report, boosts, art, plain text): all checks passed")
+          "dowsing row and map tools, reading a map, the report, boosts, art, plain text): all checks passed")
 
 
 PRELUDE = r'''
@@ -176,9 +178,25 @@ def _pieces(seed, load_addon):
   for i = 1, 5 do st.maps[i] = { tier = (i <= 4) and "tattered" or "old", pieces = (i == 5) and 2 or 3, seed = 900 + i, b = (i <= 4) and 2 or 4 } end
   resetDay()
   local j = T:DeepdelveAddMapPiece("ancient", "test")
-  ck(j == st.maps[5] and j.pieces == 3 and #st.maps == 5, "a full case: the piece joins the fullest unfinished map")
+  ck(j == st.maps[5] and j.pieces == 3 and #st.maps == 5, "a full case: the piece joins the fullest unfinished map of a lower tier")
   local none, fwhy = T:DeepdelveAddMapPiece("tattered", "test")
-  ck(none == nil and fwhy == "full" and lastSaid():find("5 finished maps", 1, true), "5 whole maps take no more pieces: " .. tostring(fwhy))
+  ck(none == nil and fwhy == "full" and lastSaid():find("5 whole maps", 1, true), "5 whole maps take no more pieces: " .. tostring(fwhy) .. " " .. lastSaid())
+  -- a lower-tier piece never finishes a better map
+  resetDay()
+  st.maps[5] = { tier = "ancient", pieces = 2, seed = 999, b = 6 }
+  local low, lwhy = T:DeepdelveAddMapPiece("tattered", "test")
+  ck(low == nil and lwhy == "full" and st.maps[5].pieces == 2 and lastSaid():find("takes a Tattered Map piece", 1, true), "a Tattered piece leaves an Ancient map alone: " .. lastSaid())
+  ck(T:DeepdelveAddMapPiece("ancient", "test") == st.maps[5] and st.maps[5].pieces == 3, "an Ancient piece finishes it")
+  -- only a whole map is pinned
+  st.maps[5] = { tier = "old", pieces = 2, seed = 998, b = 4 }
+  local okp, pwhy = T:DeepdelvePin(998)
+  ck(not okp and pwhy == "partial" and not st.maps[5].pin, "a map with 2 pieces can't be pinned: " .. tostring(pwhy))
+  st.maps[5].pin = true
+  ck(#T:DeepdelvePinned() == 0, "a partial map's pin is ignored")
+  ck(#DD.FillLoadout({ maps = { { tier = "old", seed = 998, pieces = 2, b = 4 }, { tier = "old", seed = 997, pieces = 1, b = 4 } } }).maps == 0,
+    "a dive takes no partial map")
+  ck(T:DeepdelvePin(901) and st.maps[1].pin and #T:DeepdelvePinned() == 1, "a whole map pins")
+  st.maps[1].pin, st.maps[5].pin = nil, nil
   -- the tier roll: Tattered always, deeper tiers by the record, never a held-back tier
   st.rec = 0
   local rng = PG.NewRNG(7)
@@ -264,13 +282,18 @@ def _dive(seed, load_addon):
   ck(h1 > h0 and h1 > 0.9, "hotter closer: " .. h0 .. " " .. h1)
   -- break the lock: 40v Glimmer into the Lockbox
   local ev0 = d2.box.events or 0
+  d2:PopEvents()
   dig(d2, sp.r, pc)
   ck(d2:Cell(sp.r, pc) == 0 and #d2.cachesFound == 1 and d2.maps[1].found, "the lock breaks")
   ck(d2.box.events - ev0 == N.CACHE_GLIM * DD.BiomeValue(DD.BiomeIndex(sp.r)), "40v Glimmer in the Lockbox: " .. (d2.box.events - ev0))
   local ev = d2:PopEvents()
-  local got
-  for _, e in ipairs(ev) do if e.kind == "cache" then got = e end end
+  local got, swings = nil, 0
+  for _, e in ipairs(ev) do
+    if e.kind == "cache" then got = e end
+    if e.kind == "hit" and e.r == sp.r and e.c == pc then swings = swings + 1 end
+  end
   ck(got and got.map == m.seed and got.tier == "tattered", "the cache event")
+  ck(swings == 5, "6 swings with the strongest pick (5 hits, then the lock breaks): " .. swings)
   -- a knockout keeps it
   d2:Finish("ko")
   local res = d2.result
@@ -278,8 +301,21 @@ def _dive(seed, load_addon):
   ck(T:DeepdelveMapBySeed(m.seed) == nil and st.frags >= 1, "banked: the map is used up and fragments come")
   -- the Herbalism tools
   herb = true
-  local m2 = giveMap("tattered", 2, true)
+  local m2 = giveMap("tattered", 3, true)
   local sp2 = DD.MapSpot(m2)
+  -- Flash Powder is a kit tool: nothing packed, no powder
+  local s = T:ProfState()
+  s.mats.p_lion, s.mats.p_fort = 1, 5
+  st.kit = {}
+  local d0 = T:DeepdelveStart({ seed = 76 })
+  ck(d0.sprigN == 3 and d0.flashN == 0, "the sprig comes free, Flash Powder only when packed")
+  d0.onEnd = nil; d0.done = true; T.ddDive = nil
+  ck(T:DeepdelveToggleKit("flash"), "pack Flash Powder")
+  local info = T:DeepdelveKitTool("flash")
+  ck(info.uses == 1 and info.key == "p_lion", "one potion that isn't a fortitude elixir: " .. tostring(info.key) .. " " .. info.uses)
+  s.mats.p_swift = 3
+  info = T:DeepdelveKitTool("flash")
+  ck(info.uses == 2 and info.list[1] == "p_lion" and info.list[2] == "p_swift", "the cheapest potions first")
   local d3 = T:DeepdelveStart({ seed = 77 })
   ck(d3.sprigN == 3 and d3.flashN == 2, "a Herbalism cat brings 3 sprigs and 2 Flash Powders")
   d3.intro = 0
@@ -294,10 +330,17 @@ def _dive(seed, load_addon):
   ck(d3:Arm("flash") == "flash", "arm Flash Powder")
   d3:Click(pc2, sp2.r)
   ck(d3.flashN == 1 and #d3.flashes == 9, "a 3 x 3 puff: " .. #d3.flashes)
+  ck(s.mats.p_lion == 0 and s.mats.p_fort == 5 and s.mats.p_swift == 3, "the puff ground up the Elixir of Lion's Strength")
   local hot = 0
   for _, f in ipairs(d3.flashes) do if f.r == sp2.r and f.c == pc2 then hot = f.heat end end
   ck(hot == 1, "the cache's own cell is burning hot")
   ck(d3:UseKit("flash", sp2.r, pc2) and d3.flashN == 0 and not d3:UseKit("flash", sp2.r, pc2), "2 uses")
+  ck(s.mats.p_swift == 2, "the second puff used a Swiftness Potion")
+  -- potions sold during the dive: no more powder
+  d3.flashN = 1
+  s.mats.p_swift = 0
+  ck(not d3:UseKit("flash", sp2.r, pc2) and d3.flashN == 0, "no potion in the Bag, no puff")
+  st.kit = {}
   -- a blast opens a cache
   d3:Teleport(sp2.r - 3, pc2)
   d3:Blast(sp2.r, pc2, 1, "bomb")
@@ -388,6 +431,10 @@ def _rewards(seed, load_addon):
       ck(got and got.tier == t.key, t.key .. ": paid")
       ck(near(s.lifetime - l0, t.gold * K) and got.secs == t.gold, t.key .. ": Trade Gold outside the cap, Renown once: " .. (s.lifetime - l0))
       ck(#got.finds == t.rare, t.key .. ": rare finds on top of the day's: " .. #got.finds)
+      local own = {}
+      for _, x in ipairs(T.RARE_FINDS[T:MainProf()] or {}) do own[x.key] = true end
+      for _, r in ipairs(got.finds) do ck(own[r.key], t.key .. ": a find of the cat's own family: " .. tostring(r.key)) end
+      ck(lastSaid():find("broke open a Bloodsail Cache", 1, true) and lastSaid():find("Trade Gold", 1, true), t.key .. ": the chat line has the gold: " .. lastSaid())
       ck(got.frags == t.frags and st.frags - frag0 == t.frags, t.key .. ": fragments")
       ck(got.coins == T.db.coins - coins0 and got.coins <= t.coins, t.key .. ": TapCoins")
       ck(T:DeepdelveMapBySeed(m.seed) == nil and T:DeepdelveOpenCache({ seed = m.seed }) == nil, t.key .. ": the map is used up, paid once")
@@ -431,7 +478,10 @@ def _rewards(seed, load_addon):
   local d = T:DeepdelveStart({ seed = 3 })
   local psp = DD.MapSpot(pm)
   ck(psp.b == 8 or psp.b == 9, "its biome")
-  ck(BLOCKS[d:Cell(psp.r, psp.c)].kind == "cache", "its cache in the deep halls")
+  local pmap
+  for _, x in ipairs(d.maps) do if x.seed == pm.seed then pmap = x end end
+  d:Cell(psp.r, psp.c)
+  ck(pmap and pmap.placed and BLOCKS[d:Cell(pmap.r, pmap.pc)].kind == "cache", "its cache in the deep halls")
   d.onEnd = nil; d.done = true; T.ddDive = nil
   for b, v in pairs(saved) do DD.BIOMES[b].later = v end
   -- and a held-back biome holds no cache
@@ -466,6 +516,10 @@ def _rewards(seed, load_addon):
   dr:HeadUp()
   local rep = T.ddReport
   ck(#rep.caches == 1 and rep.caches[1].frags >= 1, "the report has the cache")
+  -- its Trade Gold joins the dive's (the day's dive gold is used up, the cache's is not)
+  ck((rep.cacheGold or 0) > 0 and rep.gold >= rep.cacheGold and rep.caches[1].gold == rep.cacheGold, "the cache's gold on the report")
+  local head = T.UI.DD.HomeLines(rep)[1] or ""
+  ck(head:find("Trade Gold", 1, true) and not head:find("all paid", 1, true), "the report's first line shows it: " .. head)
 ''', "rewards")
 
 
@@ -476,8 +530,8 @@ def _save(seed, load_addon):
   cat("WARRIOR")
   local s = T:ProfState()
   s.dd = { maps = { "x", { tier = "bogus", seed = 1 }, { tier = "old", seed = "12", pieces = 9, b = 99, pin = "yes" },
-                    { tier = "tattered", seed = 5, pieces = 1, pin = true }, { tier = "tattered", seed = 6, pieces = 2, pin = true },
-                    { tier = "tattered", seed = 7, pieces = 2, pin = true }, { tier = "tattered", seed = 5 } },
+                    { tier = "tattered", seed = 8, pieces = 2, pin = true }, { tier = "tattered", seed = 6, pieces = 3, pin = true },
+                    { tier = "tattered", seed = 7, pieces = 3, pin = true }, { tier = "tattered", seed = 6 } },
            frags = -4, pirate = 99, mapN = "z", stats = { caches = "q" } }
   local st = T:DeepdelveState()
   ck(#st.maps == 4, "junk maps cleaned: " .. #st.maps)
@@ -486,6 +540,7 @@ def _save(seed, load_addon):
   local pins = 0
   for _, m in ipairs(st.maps) do if m.pin then pins = pins + 1 end end
   ck(pins == 2, "at most 2 pins: " .. pins)
+  ck(not T:DeepdelveMapBySeed(8).pin, "a partial map's pin is dropped")
   ck(st.frags == 0 and st.pirate == 5 and st.mapN == 0 and st.stats.caches == 0, "numbers repaired")
   -- an old save with none of it
   s.dd = { v = 1, glim = 5 }
@@ -513,6 +568,28 @@ def _ui(seed, load_addon):
     lua.execute("math.randomseed(%d)" % seed)
     _run(lua, r'''
   cat("WARRIOR")
+  -- frames remember their parent, their last point, their width and whether they are enabled (the mock
+  -- keeps none of it)
+  local realCF = CreateFrame
+  local function remember(f, parent)
+    f._parent = parent
+    f.GetParent = function(self) return self._parent end
+    f.SetPoint = function(self, pt, rel, rp, x, y)
+      if rel == nil or type(rel) == "number" then x, y = rel, rp elseif type(rp) == "number" then x, y = rp, x end
+      self._pt = { pt, x or 0, y or 0 }
+    end
+    f.GetPoint = function(self) local q = self._pt or {}; return q[1], nil, q[1], q[2], q[3] end
+    f.SetWidth = function(self, w) self.width = w end
+    f.SetEnabled = function(self, on) self.enabled = on end
+    local cfs, ct = f.CreateFontString, f.CreateTexture
+    f.CreateFontString = function(self, ...) local fs = cfs(self, ...); remember(fs, self); return fs end
+    f.CreateTexture = function(self, ...) local t = ct(self, ...); remember(t, self); return t end
+  end
+  CreateFrame = function(kind, name, parent, tmpl)
+    local f = realCF(kind, name, parent, tmpl)
+    remember(f, parent)
+    return f
+  end
   T:CreateWindow()
   local win = T.window
   win:Show()
@@ -549,11 +626,21 @@ def _ui(seed, load_addon):
   ck(mp.today.text == "Map pieces today: 1 of 4", "the day's pieces: " .. tostring(mp.today.text))
   mp.cards[1].pin.scripts.OnClick(mp.cards[1].pin)
   ck(st.maps[1].pin and mp.cards[1].pin.text == "Unpin" and mp.cards[1].pinGlow:IsShown(), "pinned")
+  -- a map with 2 of 3 pieces can't be pinned
+  ck(mp.cards[2].pin.text == "2 of 3 pieces" and mp.cards[2].pin.enabled == false, "a partial map's button: " .. tostring(mp.cards[2].pin.text))
   mp.cards[2].pin.scripts.OnClick(mp.cards[2].pin)
-  giveMap("tattered", 1)
+  ck(not st.maps[2].pin and lastSaid():find("Only a whole map", 1, true), "a partial map stays unpinned: " .. lastSaid())
+  tips = {}
+  GameTooltip.AddLine = function(_, t) tips[#tips + 1] = t end
+  mp.cards[2].pin.scripts.OnEnter(mp.cards[2].pin)
+  ck(table.concat(tips, " "):find("Find the rest", 1, true), "its tooltip says why")
+  giveMap("old", 3)
+  giveMap("tattered", 3)
   U.RefreshMaps()
   mp.cards[3].pin.scripts.OnClick(mp.cards[3].pin)
-  ck(not st.maps[3].pin and lastSaid():find("2 maps", 1, true), "2 pins at most")
+  ck(st.maps[3].pin, "a whole Old Map pins")
+  mp.cards[4].pin.scripts.OnClick(mp.cards[4].pin)
+  ck(not st.maps[4].pin and lastSaid():find("2 maps", 1, true), "2 pins at most")
   ck(mp.set.frags.text:find("10 more", 1, true), "the set's next piece: " .. tostring(mp.set.frags.text))
   ck(mp.trail.later.text:find("later update", 1, true), "the trail waits for the deep halls")
   local tab
@@ -570,14 +657,23 @@ def _ui(seed, load_addon):
   ck(U.SelectHubTab("dive"), "back to Dive")
   U.RefreshBoard(v, dp)
   ck(dp.mapLine.t.text == "Pinned: Tattered Map, Old Map", "the pinned line: " .. tostring(dp.mapLine.t.text))
-  -- a dive with pinned maps: the plaque, reading, the gauge, the X
+  -- a dive with pinned maps: the dowsing row, the map tools, reading, the gauge, the X
   T.ProfUnlocked = function(self, p) return p == "herbalism" end
+  T:ProfState().mats.p_lion = 4
+  st.kit = { "flash" }
+  local slotY0 = select(5, v.panel.slots[1]:GetPoint())
   local d = U.StartDive(1)
   ck(d and #d.maps == 2, "a dive with 2 maps")
   for _ = 1, 30 do frame(0.05) end
   local p = v.plaque
-  ck(p and p:IsShown() and p.maps[1]:IsShown() and p.maps[2]:IsShown() and p.maps[1].x:IsShown(), "the treasure plaque")
-  ck(p.sprig:IsShown() and p.flash:IsShown() and p.sprig.n.text == "3", "the Herbalism tools")
+  ck(p and p:IsShown() and p.read:IsShown() and p.read.x:IsShown() and p.read.n.text == "2", "the dowsing row")
+  ck(p:GetParent() == v.panel and select(5, p:GetPoint()) == -132, "under the stamina paws, off the playfield")
+  ck(v.panel.low and select(5, v.panel.slots[1]:GetPoint()) < slotY0 and select(5, v.panel.slots[5]:GetPoint()) - 30 >= -256,
+    "the ore pouch moves down to make room, above the Lockbox")
+  ck(v.plaqueHud and v.plaqueHud:GetParent() == v.hudBar and v.hudBar.depth.width == U.HUD_DEPTH_W, "the compact HUD's row")
+  local kb = {}
+  for _, b in ipairs(v.panel.kit) do if b.key then kb[b.key] = b end end
+  ck(kb.sprig and kb.flash and kb.sprig:IsShown() and kb.sprig.n.text == "3" and kb.flash.n.text == "2", "the Herbalism tools in the kit row")
   ck(p.word.text == "Out of range", "out of range on the surface: " .. tostring(p.word.text))
   local m1 = d.maps[1]
   d:Cell(m1.r, m1.c)
@@ -586,11 +682,11 @@ def _ui(seed, load_addon):
   for _ = 1, 4 do frame(0.05) end
   U.RefreshPanel()
   ck(p.word.text ~= "Out of range" and p.meter.f and p.meter.f > 0.5, "the meter heats up near the cache: " .. tostring(p.word.text))
-  ck(v.panel.mapXs[1]:IsShown() and v.panel.mapBands[2]:IsShown(), "the gauge shows the X and the band")
+  ck(v.panel.mapXs[1]:IsShown() and v.panel.mapXs[2]:IsShown() and not v.panel.mapBands[2]:IsShown(), "the gauge shows both X marks")
   ck(v.mapX[1]:IsShown(), "the X in the mine")
   -- reading the maps: the dive waits
   local t0 = d.t
-  p.maps[1].scripts.OnClick(p.maps[1])
+  p.read.scripts.OnClick(p.read)
   ck(v.reader:IsShown() and d.paused and v.blocked, "reading pauses the dive")
   for _ = 1, 20 do frame(0.05) end
   ck(d.t == t0, "the lantern waits")
@@ -599,18 +695,21 @@ def _ui(seed, load_addon):
   for _ = 1, 10 do frame(0.05) end
   ck(not v.reader:IsShown() and not d.paused and not v.blocked, "back to digging")
   -- the tools on screen
-  p.sprig.scripts.OnClick(p.sprig)
+  kb.sprig.scripts.OnClick(kb.sprig)
   ck(d.sprigN == 2 and (d.sprigT or 0) > 0, "the sprig is up")
-  ck(U.HintLine(d):find("Dowsing Sprig", 1, true), "the strip says so")
-  p.flash.scripts.OnClick(p.flash)
+  for _ = 1, 2 do frame(0.05) end
+  ck(kb.sprig.on and U.HintLine(d):find("Dowsing Sprig is up for 12 more seconds", 1, true), "the strip says so: " .. U.HintLine(d))
+  kb.flash.scripts.OnClick(kb.flash)
   ck(d.tool == "flash" and U.HintLine(d):find("Flash Powder", 1, true), "Flash Powder armed")
   d:Click(m1.pc, m1.r)
   for _ = 1, 4 do frame(0.05) end
-  ck(#d.flashes == 9 and v.flashTex[1]:IsShown(), "the heat squares")
+  ck(#d.flashes == 9 and v.flashTex[1]:IsShown() and T:ProfState().mats.p_lion == 3, "the heat squares, a potion used")
   -- the cache on screen and in the report
   dig(d, m1.r, m1.pc)
   for _ = 1, 4 do frame(0.05) end
-  ck(p.maps[1].done:IsShown(), "the plaque marks the dug map")
+  tips = {}
+  U.PlaqueMapTip(tt)
+  ck(d:MapsLeft() == 1 and table.concat(tips, " "):find("Its cache is dug up", 1, true), "the maps' tooltip marks the dug map")
   d:HeadUp()
   for _ = 1, 80 do frame(0.05) end
   local rep = T.ddReport
@@ -619,16 +718,32 @@ def _ui(seed, load_addon):
   local found = false
   for _, l in ipairs(lines) do if l:find("Bloodsail Cache", 1, true) then found = true end ck(U.TextLen(l) <= U.REPORT_CHARS, "a report line fits: " .. l) end
   ck(found and #lines <= U.REPORT_LINES, "the cache's report line: " .. table.concat(lines, " | "))
+  ck(not v.panel.low and not p:IsShown(), "the pouch moves back after the dive")
   ck(#v.report.home == 4 and U.REPORT_H <= 440, "4 report lines in a card that fits")
   local rowFound = false
   for _, r in ipairs(v.report.rows) do if (r.l.text or ""):lower():find("caches", 1, true) then rowFound = true end end
   ck(rowFound, "the cache's Glimmer joins the Lockbox row")
   -- a full report keeps every line
-  local full = U.HomeLines({ gold = 100, coins = 5, finds = { { name = "Black Diamond" } }, bag = { { mat = "copper", n = 3 } }, smelt = 5, smeltN = 2,
-    geodes = { 1, 0, 0, 0 }, caches = { { tier = "ancient", frags = 4, chest = "chest", finds = { { name = "Star Ruby" }, { name = "Black Diamond" } } } },
-    pieces = { { tier = "old" } } })
-  ck(#full <= U.REPORT_LINES, "never more than 4 lines")
-  for _, l in ipairs(full) do ck(U.TextLen(l) <= U.REPORT_CHARS, "fits: " .. l) end
+  local function fullRep(withCache)
+    local r = { gold = 100, coins = 5, finds = { { name = "Black Diamond" } }, smelt = 5, smeltN = 2, geodes = { 1, 0, 0, 0 },
+      bag = { { mat = "copper", n = 3 }, { mat = "tin", n = 4 }, { mat = "iron", n = 2 }, { mat = "mithril", n = 6 }, { mat = "silver", n = 1 } } }
+    if withCache then
+      r.caches = { { tier = "ancient", frags = 4, chest = "chest", finds = { { name = "Star Ruby" }, { name = "Black Diamond" } } } }
+      r.pieces = { { tier = "old" } }
+    end
+    return r
+  end
+  local base = U.HomeLines(fullRep(false))
+  local full = U.HomeLines(fullRep(true))
+  ck(#full <= U.REPORT_LINES and #full == #base, "never more than 4 lines")
+  for i, l in ipairs(full) do
+    ck(U.TextLen(l) <= U.REPORT_CHARS, "fits: " .. l)
+    ck(l:sub(1, #base[i]) == base[i], "a full report keeps every line it had: " .. l)
+  end
+  -- a cache line that has to shrink keeps whole names: no cut word or colour code
+  local short = U.MapHomeLine(fullRep(true), 40)
+  ck(short == "Bloodsail Cache: 4 Map Fragments and more" or short == "Bloodsail Cache: 4 Map Fragments", "a short cache line: " .. tostring(short))
+  ck(U.MapHomeLine(fullRep(true), 20) == nil, "no room, no line")
   -- boosts
   for _, b in ipairs(DD.MAP_BOOSTS) do
     local reg
@@ -713,5 +828,8 @@ def _text():
     if not (2 <= len(bullets) <= 6) or "—" in notes or "!" in notes or "treasure map" not in low or "bloodsail cache" not in low \
             or "Treasure Hunter" not in notes:
         bad.append("notes: %d bullets, treasure maps, Bloodsail Caches and the Treasure Hunter set named" % len(bullets))
+    for l in bullets:
+        if len(l) > 650:
+            bad.append("notes: a bullet of %d characters (two bullets run together?): %s" % (len(l), l[:60]))
     if bad:
         raise AssertionError("deepdelve maps text: " + "; ".join(bad))

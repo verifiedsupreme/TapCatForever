@@ -5,8 +5,9 @@
 --     Fragments and the Pirate King's trail
 --   the Hub's Dive tab: the notice board's free piece (pinned to the board on the surface picture) and
 --     a line for the maps pinned to the next dive
---   in a dive: the treasure plaque at the playfield's top right (the pinned maps, the dowsing meter, the
---     Dowsing Sprig and Flash Powder), reading a map (the dive waits), the depth gauge's map bands and
+--   in a dive: the dowsing meter under the stamina paws (the side panel) or after the depth (the compact
+--     HUD), off the playfield; the Dowsing Sprig and Flash Powder in the kit row; reading a map (the dive
+--     waits), the depth gauge's map bands and
 --     X marks, the X and the band's edges in the mine, Flash Powder's heat squares, the twitching sprig,
 --     the cache's coin burst, the buried chest, the bottle, and the Dive Report's lines
 -- Everything in the mine rides on v.gridFx from small pools made once with the playfield.
@@ -27,6 +28,7 @@ local function icon(name) return TCF.Icon(name or "INV_Misc_QuestionMark") end
 local function sound(kind) if UD.Sound then UD.Sound(kind) elseif TCF.PlaySound then TCF:PlaySound(kind) end end
 
 UD.MAP_ICON, UD.SPRIG_ICON, UD.FLASH_ICON = "INV_Misc_Map_01", "INV_Staff_01", "INV_Misc_Dust_02"
+if UD.KIT_LOCK then UD.KIT_LOCK.flash = "Learn Herbalism to make Flash Powder from your potions." end
 -- the report: one more line for caches and map pieces, and a taller card to hold it
 UD.REPORT_LINES = 4
 UD.REPORT_H = 420
@@ -106,7 +108,7 @@ function UD.MapTip(tt, m)
   tt:AddLine(t.name, 1, 0.82, 0)
   tt:AddLine(string.format("%d of %d pieces. %s", m.pieces, DD.N.MAP_PIECES, DD.MapHint(m)), 1, 1, 1, true)
   if m.pieces < DD.N.MAP_PIECES then
-    tt:AddLine("More pieces narrow the hint: 2 pieces show 12 rows and the side, 3 pieces an X on the exact row.", 0.8, 0.8, 0.8, true)
+    tt:AddLine("Only a whole map leads your cat to its cache. Until then, more pieces narrow the hint: 2 pieces show 12 rows and the side, 3 pieces an X on the exact row.", 0.8, 0.8, 0.8, true)
   end
   tt:AddLine("Pinned to a dive, the map places its Bloodsail Cache in that dive's mine. The same map always points to the same spot.", 0.8, 0.8, 0.8, true)
   tt:AddLine(string.format("Its cache: %s of your cat's income in Trade Gold, a %s, %d rare %s, %d Map %s, %d TapCoins and some Glimmer.",
@@ -124,7 +126,10 @@ local function pinClick(card)
   if not m then return end
   local ok, why = TCF:DeepdelvePin(m.seed)
   if ok then TCF:PlaySound("click")
-  elseif why == "max" and TCF.Print then TCF:Print("Deepdelve: 2 maps can be pinned to a dive. Unpin one first.", true) end
+  elseif why == "max" and TCF.Print then TCF:Print("Deepdelve: 2 maps can be pinned to a dive. Unpin one first.", true)
+  elseif why == "partial" and TCF.Print then
+    TCF:Print(string.format("Deepdelve: this map has %d of %d pieces. Only a whole map leads to its cache.", m.pieces, TCF.DD.N.MAP_PIECES), true)
+  end
   UD.RefreshMaps()
 end
 
@@ -152,8 +157,12 @@ local function buildCard(page, i)
   card.pin = U.Button(card, "Pin to next dive", UD.MAPCARD_W - 24, 20, function() pinClick(card) end)
   card.pin:SetPoint("BOTTOM", card, "BOTTOM", 0, 8)
   U.Tip(card.pin, function(tt)
+    local N = TCF.DD.N
     tt:AddLine("Pin a map", 1, 0.82, 0)
-    tt:AddLine("Up to 2 pinned maps go with your cat on its next dive and place their caches in that mine. They stay pinned until their cache is dug up.", 1, 1, 1, true)
+    tt:AddLine("Up to 2 whole maps go with your cat on its next dive and place their caches in that mine. They stay pinned until their cache is dug up.", 1, 1, 1, true)
+    if card.m and not TCF.DD.MapWhole(card.m) then
+      tt:AddLine(string.format("This map has %d of %d pieces. Find the rest before it can lead your cat to the cache.", card.m.pieces, N.MAP_PIECES), 1, 0.6, 0.35, true)
+    end
   end)
   local hover = CreateFrame("Frame", nil, card); hover:SetAllPoints(card.map); hover:EnableMouse(true)
   U.Tip(hover, function(tt)
@@ -287,7 +296,9 @@ function UD.RefreshMaps()
       end
       setText(card.hint, DD.MapHint(m))
       card.hint:Show(); card.empty:Hide(); card.pin:Show()
-      card.pin:SetText(m.pin and "Unpin" or "Pin to next dive")
+      local whole = DD.MapWhole(m)
+      card.pin:SetText(m.pin and "Unpin" or (whole and "Pin to next dive" or string.format("%d of %d pieces", m.pieces, N.MAP_PIECES)))
+      if card.pin.SetEnabled then card.pin:SetEnabled((m.pin or whole) and true or false) end
       card.pinGlow:SetShown(m.pin and true or false)
     else
       setText(card.name, ""); setText(card.hint, "")
@@ -459,9 +470,12 @@ function UD.BoardClick()
     TCF:PlaySound("loot")
     local page = v and v.hubPages and v.hubPages.dive
     if page and page.P then page.P:Emit(UD.BOARD.x, UD.BOARD.y, 10, "sparkle", { color = PARCH }) end
-  elseif TCF.Print then
-    TCF:Print(why == "taken" and "Deepdelve: today's piece on the notice board is taken. Come back tomorrow." or "Deepdelve: your map case is full for today.", true)
+  elseif why == "taken" and TCF.Print then
+    TCF:Print("Deepdelve: today's piece on the notice board is taken. Come back tomorrow.", true)
+  elseif why == "cap" and TCF.Print then
+    TCF:Print("Deepdelve: your map case is full for today.", true)
   end
+  -- ("full": the map case has no room, and DeepdelveAddMapPiece has said so already)
   if v and v.hubPages and v.hubPages.dive then UD.RefreshBoard(v, v.hubPages.dive) end
   return m
 end
@@ -478,103 +492,126 @@ function UD.RefreshKitBar(v, page)
   UD.RefreshBoard(v, page)
 end
 
----------------------------------------------------------------- in a dive: the treasure plaque
-UD.PLAQUE_W, UD.PLAQUE_H = 214, 52
-local function plaqueButton(parent, size)
+---------------------------------------------------------------- in a dive: the dowsing meter, off the playfield
+-- the side panel: a row under the stamina paws (the pinned maps' button, the heat word and the meter;
+-- the ore pouch moves down to make room, UD.PanelMakeRoom); the compact HUD: the maps' button and the
+-- heat word on row 1, after the depth. The Dowsing Sprig and Flash Powder are buttons in the kit row.
+UD.DOWSE_H = 18
+UD.HUD_DEPTH_W = 150                 -- the compact HUD's depth text while the dowsing row shares row 1
+local function dowseRow(parent, wordW, barW)
   local U = TCF.UI
-  local b = CreateFrame("Button", nil, parent)
-  b:SetSize(size, size)
-  local well = b:CreateTexture(nil, "BACKGROUND"); well:SetAllPoints(); well:SetColorTexture(0.1, 0.07, 0.05, 0.95)
-  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 1, -1); b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
-  b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  b.armedT = b:CreateTexture(nil, "OVERLAY"); b.armedT:SetAllPoints(); b.armedT:SetColorTexture(1, 0.8, 0.3, 0.45); b.armedT:Hide()
-  b.n = U.Text(b, "NumberFontNormalSmall", "", "RIGHT"); b.n:SetPoint("BOTTOMRIGHT", 0, 1)
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetSize(22 + wordW + (barW > 0 and (barW + 2) or 0), UD.DOWSE_H)
+  local b = CreateFrame("Button", nil, f)
+  b:SetSize(18, 18); b:SetPoint("LEFT", f, "LEFT", 0, 0)
+  b.t = b:CreateTexture(nil, "ARTWORK"); b.t:SetAllPoints(); b.t:SetTexture(UD.ART .. "map")
+  b.x = b:CreateTexture(nil, "OVERLAY"); b.x:SetTexture(UD.ART .. "xmark"); b.x:SetSize(11, 11); b.x:SetPoint("CENTER", 1, -1)
+  b.n = U.Text(b, "NumberFontNormalSmall", "", "RIGHT"); b.n:SetPoint("BOTTOMRIGHT", 3, -2)
   b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-  return b
+  b:SetScript("OnClick", function() UD.ReadMap(true) end)
+  U.Tip(b, function(tt) UD.PlaqueMapTip(tt) end)
+  f.read = b
+  f.word = U.Text(f, "GameFontNormalSmall", "", "LEFT"); f.word:SetPoint("LEFT", f, "LEFT", 22, 0); f.word:SetWidth(wordW)
+  if f.word.SetWordWrap then f.word:SetWordWrap(false) end
+  if barW > 0 then
+    f.meter = UD.Bar(f, barW, 8, { 0.3, 0.55, 1 }); f.meter:SetPoint("LEFT", f, "LEFT", 24 + wordW, 0)
+    f.mark = f:CreateTexture(nil, "OVERLAY"); f.mark:SetColorTexture(1, 1, 1, 0.9); f.mark:SetSize(2, 14); f.mark:Hide()
+    f.barW = barW
+  end
+  local mh = CreateFrame("Frame", nil, f); mh:SetPoint("TOPLEFT", f, "TOPLEFT", 20, 0); mh:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+  mh:EnableMouse(true)
+  U.Tip(mh, function(tt) UD.DowseTip(tt) end)
+  f.hover = mh
+  f:Hide()
+  return f
 end
 function UD.BuildPlaque(v)
-  local U = TCF.UI
-  local p = CreateFrame("Frame", nil, v.fieldHolder)
-  p:SetSize(UD.PLAQUE_W, UD.PLAQUE_H); p:SetPoint("TOPRIGHT", v.field, "TOPRIGHT", -6, -6)
-  level(p, v.field, 20)
-  local bg = p:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.1, 0.07, 0.045, 0.86)
-  local edge = p:CreateTexture(nil, "BORDER"); edge:SetPoint("BOTTOMLEFT"); edge:SetPoint("BOTTOMRIGHT"); edge:SetHeight(2)
-  edge:SetColorTexture(0.55, 0.38, 0.2, 1)
-  -- the pinned maps: click to read
-  p.maps = {}
-  for i = 1, 2 do
-    local b = CreateFrame("Button", nil, p)
-    b:SetSize(28, 28); b:SetPoint("TOPLEFT", 6 + (i - 1) * 32, -4)
-    b.t = b:CreateTexture(nil, "ARTWORK"); b.t:SetAllPoints(); b.t:SetTexture(UD.ART .. "map")
-    b.x = b:CreateTexture(nil, "OVERLAY"); b.x:SetTexture(UD.ART .. "xmark"); b.x:SetSize(14, 14); b.x:SetPoint("CENTER", 1, -2); b.x:Hide()
-    b.done = b:CreateTexture(nil, "OVERLAY", nil, 2); b.done:SetColorTexture(0, 0, 0, 0.55); b.done:SetAllPoints(); b.done:Hide()
-    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    b.i = i
-    b:SetScript("OnClick", function() UD.ReadMap(true) end)
-    U.Tip(b, function(tt) UD.PlaqueMapTip(tt, b.i) end)
-    p.maps[i] = b
+  -- the side panel's row, under the paws (2 px below them)
+  local p = v.panel
+  if p and not v.plaque then
+    local cx, cw = UD.PANEL_CX or 42, UD.PANEL_CW or 160
+    local f = dowseRow(p, 56, cw - 22 - 56 - 2)
+    f:SetPoint("TOPLEFT", p, "TOPLEFT", cx - 2, -132)
+    level(f, p, 6)
+    v.plaque = f
   end
-  p.read = U.Text(p, "GameFontDisableSmall", "Read", "CENTER"); p.read:SetPoint("TOPLEFT", 6, -34); p.read:SetWidth(60)
-  -- the dowsing meter
-  p.word = U.Text(p, "GameFontNormalSmall", "", "LEFT"); p.word:SetPoint("TOPLEFT", 72, -6); p.word:SetWidth(84)
-  if p.word.SetWordWrap then p.word:SetWordWrap(false) end
-  p.meter = UD.Bar(p, 80, 8, { 0.3, 0.55, 1 }); p.meter:SetPoint("TOPLEFT", 72, -24)
-  p.mark = p:CreateTexture(nil, "OVERLAY"); p.mark:SetColorTexture(1, 1, 1, 0.9); p.mark:SetSize(2, 14)
-  local mh = CreateFrame("Frame", nil, p); mh:SetSize(84, 34); mh:SetPoint("TOPLEFT", 70, -4); mh:EnableMouse(true)
-  U.Tip(mh, function(tt) UD.DowseTip(tt) end)
-  -- the Dowsing Sprig and Flash Powder (a Herbalism cat's)
-  p.sprig = plaqueButton(p, 24); p.sprig:SetPoint("TOPRIGHT", -34, -6); p.sprig.icon:SetTexture(icon(UD.SPRIG_ICON))
-  p.sprig:SetScript("OnClick", function() UD.UseMapTool("sprig") end)
-  U.Tip(p.sprig, function(tt) UD.MapToolTip(tt, "sprig") end)
-  p.flash = plaqueButton(p, 24); p.flash:SetPoint("TOPRIGHT", -6, -6); p.flash.icon:SetTexture(icon(UD.FLASH_ICON))
-  p.flash:SetScript("OnClick", function() UD.UseMapTool("flash") end)
-  U.Tip(p.flash, function(tt) UD.MapToolTip(tt, "flash") end)
-  p.tools = U.Text(p, "GameFontDisableSmall", "", "RIGHT"); p.tools:SetPoint("TOPRIGHT", -6, -34); p.tools:SetWidth(52)
-  p:Hide()
-  v.plaque = p
-  return p
+  -- the compact HUD's, on row 1 after the shortened depth
+  local h = v.hudBar
+  if h and not v.plaqueHud then
+    local f = dowseRow(h, 74, 0)
+    f:SetPoint("TOPLEFT", h, "TOPLEFT", 6 + UD.HUD_DEPTH_W + 4, -1)
+    level(f, h, 10)
+    v.plaqueHud = f
+  end
+  return v.plaque
 end
 
-function UD.RefreshPlaque(v)
-  local p = v and v.plaque
-  if not p then return end
-  local d = v.d
-  local show = d and not d.done and d.maps and #d.maps > 0 and not v.ending
-  if not show then if p:IsShown() then p:Hide() end; return end
-  if not p:IsShown() then p:Show() end
-  for i, b in ipairs(p.maps) do
-    local m = d.maps[i]
-    if m then
-      b:Show()
-      b.x:SetShown(m.pieces >= 3)
-      b.done:SetShown(m.found and true or false)
-    else b:Hide() end
-  end
-  local heat = d:Dowse()
+local function setRow(f, d, heat)
+  if not f then return end
+  local left = d:MapsLeft()
+  f.read.x:SetShown(left > 0)
+  if f.read.t.SetDesaturated then f.read.t:SetDesaturated(left == 0) end
+  setText(f.read.n, #d.maps > 1 and tostring(#d.maps) or "")
   if heat then
-    setText(p.word, TCF.DD.HeatWord(heat))
+    setText(f.word, TCF.DD.HeatWord(heat))
     local r, g, bl = UD.HeatColor(heat)
-    p.word:SetTextColor(r, g, bl)
-    p.meter:Set(heat)
-    p.meter.fill:SetColorTexture(r, g, bl, 1); p.meter.cur = nil
-    p.mark:ClearAllPoints(); p.mark:SetPoint("CENTER", p.meter, "LEFT", 80 * heat, 0); p.mark:Show()
-  else
-    setText(p.word, d:MapsLeft() > 0 and "Out of range" or "Cache found")
-    p.word:SetTextColor(0.7, 0.7, 0.7)
-    p.meter:Set(0); p.mark:Hide()
-  end
-  local herb = (d.lo.sprig or 0) > 0 or (d.lo.flash or 0) > 0
-  p.sprig:SetShown(herb); p.flash:SetShown(herb)
-  if herb then
-    setText(p.sprig.n, tostring(d.sprigN or 0)); setText(p.flash.n, tostring(d.flashN or 0))
-    if p.sprig.icon.SetDesaturated then
-      p.sprig.icon:SetDesaturated((d.sprigN or 0) <= 0 and (d.sprigT or 0) <= 0)
-      p.flash.icon:SetDesaturated((d.flashN or 0) <= 0)
+    f.word:SetTextColor(r, g, bl)
+    if f.meter then
+      f.meter:Set(heat)
+      f.meter.fill:SetColorTexture(r, g, bl, 1); f.meter.cur = nil
+      f.mark:ClearAllPoints(); f.mark:SetPoint("CENTER", f.meter, "LEFT", f.barW * heat, 0); f.mark:Show()
     end
-    p.sprig.armedT:SetShown((d.sprigT or 0) > 0)
-    p.flash.armedT:SetShown(d.tool == "flash")
-    setText(p.tools, (d.sprigT or 0) > 0 and string.format("%d s", math.ceil(d.sprigT)) or "")
-  else setText(p.tools, "") end
+  else
+    setText(f.word, left > 0 and "Out of range" or "Cache found")
+    f.word:SetTextColor(0.7, 0.7, 0.7)
+    if f.meter then f.meter:Set(0); f.mark:Hide() end
+  end
+end
+function UD.RefreshPlaque(v)
+  if not v then return end
+  local d = v.d
+  local show = (d and not d.done and d.maps and #d.maps > 0 and not v.ending) and true or false
+  local p, hp = v.plaque, v.plaqueHud
+  if UD.PanelMakeRoom then UD.PanelMakeRoom(v, show) end
+  if v.hudBar and v.hudBar.depth and v.hudDowse ~= show then
+    v.hudDowse = show
+    v.hudBar.depth:SetWidth(show and UD.HUD_DEPTH_W or 250)
+  end
+  if p and p:IsShown() ~= show then p:SetShown(show) end
+  if hp and hp:IsShown() ~= show then hp:SetShown(show) end
+  if not show then return end
+  local heat = d:Dowse()
+  setRow(p, d, heat)
+  setRow(hp, d, heat)
+end
+
+-- the kit row's map tools: the Dowsing Sprig (Herbalism, with a pinned map) and Flash Powder (packed)
+function UD.MoreDiveTools(d, into)
+  if (d.lo.sprig or 0) > 0 then into[#into + 1] = "sprig" end
+  if (d.lo.flash or 0) > 0 then into[#into + 1] = "flash" end
+end
+function UD.ToolArmed(d, key)
+  if key == "sprig" then return (d.sprigT or 0) > 0 end
+  return false
+end
+local toolIcon, toolLeft, useTool, diveToolTip = UD.ToolIcon, UD.ToolLeft, UD.UseTool, UD.DiveToolTip
+function UD.ToolIcon(d, key)
+  if key == "sprig" then return UD.SPRIG_ICON end
+  if key == "flash" then return UD.FLASH_ICON end
+  return toolIcon(d, key)
+end
+function UD.ToolLeft(d, key)
+  if key == "sprig" then return d and d.sprigN or 0 end
+  if key == "flash" then return d and d.flashN or 0 end
+  return toolLeft(d, key)
+end
+function UD.UseTool(key)
+  if key == "sprig" or key == "flash" then return UD.UseMapTool(key) end
+  return useTool(key)
+end
+function UD.DiveToolTip(tt, key)
+  if key == "sprig" or key == "flash" then return UD.MapToolTip(tt, key) end
+  return diveToolTip(tt, key)
 end
 
 function UD.UseMapTool(key)
@@ -585,24 +622,27 @@ function UD.UseMapTool(key)
   if key == "flash" then ok = d:Arm("flash") ~= nil else ok = d:UseKit("sprig") end
   if d.events and #d.events > 0 then UD.HandleEvents(d:PopEvents()) end
   UD.RefreshPlaque(v)
+  if UD.RefreshKit then UD.RefreshKit(v) end
   return ok
 end
 
-function UD.PlaqueMapTip(tt, i)
+function UD.PlaqueMapTip(tt)
   local v = UD.v
   local d = v and v.d
-  local m = d and d.maps and d.maps[i]
-  if not m then return end
-  local t = TCF.DD.MAP_TIER_BY_KEY[m.tier]
-  tt:AddLine(t.name, 1, 0.82, 0)
-  if m.found then tt:AddLine("Its cache is dug up. The loot is in your Lockbox.", 0.6, 1, 0.6, true); return end
-  tt:AddLine(TCF.DD.MapHint(m), 1, 1, 1, true)
+  if not (d and d.maps) then return end
+  tt:AddLine("Your treasure maps", 1, 0.82, 0)
+  for _, m in ipairs(d.maps) do
+    local t = TCF.DD.MAP_TIER_BY_KEY[m.tier]
+    tt:AddLine(t.name, t.color[1], t.color[2], t.color[3])
+    if m.found then tt:AddLine("Its cache is dug up. The loot is in your Lockbox.", 0.6, 1, 0.6, true)
+    else tt:AddLine(TCF.DD.MapHint(m), 1, 1, 1, true) end
+  end
   tt:AddLine("Click to read your maps. The lantern waits while you read.", 0.6, 0.8, 1, true)
 end
 function UD.DowseTip(tt)
   local N = TCF.DD.N
   tt:AddLine("Dowsing meter", 1, 0.82, 0)
-  tt:AddLine("Inside a pinned map's band (its biome with 1 piece, its 12 rows with more) the meter reads how close the cache is: cold far away, burning hot right next to it.", 1, 1, 1, true)
+  tt:AddLine(string.format("Near a pinned map's X (the %d rows around it, and a few more above and below), the meter reads how close the cache is: cold %d cells away or more, burning hot right next to it.", N.MAP_BAND, N.DOWSE_R), 1, 1, 1, true)
   tt:AddLine(string.format("A Bloodsail Cache takes %d hits to break the lock, whatever your pickaxe.", N.CACHE_HITS), 0.8, 0.8, 0.8, true)
 end
 function UD.MapToolTip(tt, key)
@@ -612,11 +652,15 @@ function UD.MapToolTip(tt, key)
   if key == "sprig" then
     tt:AddLine("Dowsing Sprig", 1, 0.82, 0)
     tt:AddLine(string.format("Herbalism: click to raise the sprig for %d seconds. While it is up it twitches when you hover over a cache's row or column.", N.SPRIG_T), 1, 1, 1, true)
-    tt:AddLine(string.format("%d uses a dive with a pinned map. %d left.", N.SPRIG_USES, d and d.sprigN or 0), 0.8, 0.8, 0.8)
+    if d and (d.sprigT or 0) > 0 then tt:AddLine(string.format("Up for %d more seconds.", math.ceil(d.sprigT)), 0.6, 1, 0.6) end
+    tt:AddLine(string.format("%d uses a dive with a pinned map, no kit slot needed. %d left.", N.SPRIG_USES, d and d.sprigN or 0), 0.8, 0.8, 0.8, true)
   else
     tt:AddLine("Flash Powder", 1, 0.82, 0)
-    tt:AddLine("Herbalism, from your Alchemy: click here, then a cell. A puff of powder shows how hot the 3 x 3 cells around it are for the rest of the dive: blue is cold, red is hot.", 1, 1, 1, true)
-    tt:AddLine(string.format("%d uses a dive with a pinned map. %d left.", N.FLASH_USES, d and d.flashN or 0), 0.8, 0.8, 0.8)
+    tt:AddLine("Click here, then a cell. A puff of powder shows how hot the 3 x 3 cells around it are for the rest of the dive: blue is cold, red is hot.", 1, 1, 1, true)
+    local key2 = d and d.FlashKey and d:FlashKey()
+    local pot = key2 and TCF.POTION_BY_KEY and TCF.POTION_BY_KEY[key2]
+    if pot then tt:AddLine(string.format("The next puff grinds up your %s.", pot.name), 0.8, 0.8, 0.8, true) end
+    tt:AddLine(string.format("%d left this dive.", d and d.flashN or 0), 0.8, 0.8, 0.8)
   end
 end
 
@@ -801,7 +845,6 @@ local buildWorld = UD.BuildWorld
 function UD.BuildWorld(v)
   if buildWorld then buildWorld(v) end
   UD.BuildMapWorld(v)
-  UD.BuildPlaque(v)
 end
 local clearWorld = UD.ClearWorld
 function UD.ClearWorld(v)
@@ -817,7 +860,14 @@ local buildPanel = UD.BuildPanel
 function UD.BuildPanel(v)
   local p = buildPanel(v)
   UD.BuildGaugeMaps(v)
+  UD.BuildPlaque(v)
   return p
+end
+local buildHUD = UD.BuildHUD
+function UD.BuildHUD(v)
+  local h = buildHUD(v)
+  UD.BuildPlaque(v)
+  return h
 end
 local refreshPanel = UD.RefreshPanel
 function UD.RefreshPanel()
@@ -849,7 +899,9 @@ local hintLine = UD.HintLine
 function UD.HintLine(d)
   if d and d.geo then return hintLine(d) end
   if d and not d.done and d.tool == "flash" then return "Click a cell to throw Flash Powder: the 3 x 3 cells around it show how hot the cache is. Click the button again to put it away." end
-  if d and not d.done and (d.sprigT or 0) > 0 then return "The Dowsing Sprig is up: hover over the mine. It twitches over a cache's row or column." end
+  if d and not d.done and (d.sprigT or 0) > 0 then
+    return string.format("The Dowsing Sprig is up for %d more seconds: hover over the mine. It twitches over a cache's row or column.", math.ceil(d.sprigT))
+  end
   return hintLine(d)
 end
 
@@ -953,35 +1005,68 @@ function UD.ShowReport(rep)
 end
 
 -- the report's line for caches and map pieces: "Bloodsail Cache: 2 Map Fragments, a Cat Treat Pouch,
--- Black Diamond. 1 map piece" (a line of its own when one is free, else joined to the shortest that fits)
-function UD.MapHomeLine(rep)
+-- Black Diamond. 1 map piece" (its Trade Gold and TapCoins are on the first line, with the dive's). Built
+-- a whole part at a time inside limit characters, so nothing is cut in the middle of a name or a colour
+-- code: parts that don't fit become "and more", then the map piece note goes, and nil when not even
+-- "Bloodsail Cache: n Map Fragments" fits
+function UD.MapHomeLine(rep, limit)
   if not rep then return nil end
-  local parts = {}
-  for _, c in ipairs(rep.caches or {}) do
-    local bits = { string.format("%d Map %s", c.frags or 0, (c.frags or 0) == 1 and "Fragment" or "Fragments") }
-    local t = TCF.DD.MAP_TIER_BY_KEY[c.tier]
-    if c.chest == "chest" and t then bits[#bits + 1] = UD.ChestName(t.chest)
-    elseif c.chest == "pouch" then bits[#bits + 1] = "a Pouch" end
-    for _, r in ipairs(c.finds or {}) do bits[#bits + 1] = r.name or r.key end
-    parts[#parts + 1] = "Bloodsail Cache: " .. table.concat(bits, ", ")
+  limit = limit or UD.REPORT_CHARS
+  local len = UD.TextLen
+  local caches = rep.caches or {}
+  local head
+  local items = {}
+  if #caches > 0 then
+    local frags = 0
+    for _, c in ipairs(caches) do
+      frags = frags + (c.frags or 0)
+      local t = TCF.DD.MAP_TIER_BY_KEY[c.tier]
+      if c.chest == "chest" and t then items[#items + 1] = UD.ChestName(t.chest)
+      elseif c.chest == "pouch" then items[#items + 1] = "a Pouch" end
+      for _, r in ipairs(c.finds or {}) do items[#items + 1] = r.name or r.key end
+    end
+    head = string.format("%s: %d Map %s", #caches == 1 and "Bloodsail Cache" or (#caches .. " Bloodsail Caches"), frags,
+      frags == 1 and "Fragment" or "Fragments")
   end
   local n = #(rep.pieces or {})
-  if n > 0 then parts[#parts + 1] = n == 1 and "1 map piece" or string.format("%d map pieces", n)
-  elseif (rep.piecesLost or 0) > 0 then parts[#parts + 1] = "Map case full for today" end
-  if #parts == 0 then return nil end
-  return table.concat(parts, ". ")
+  local tail
+  if n > 0 then tail = n == 1 and "1 map piece" or string.format("%d map pieces", n)
+  elseif (rep.piecesLost or 0) > 0 then tail = "Map case full for today" end
+  if not head then return (tail and len(tail) <= limit) and tail or nil end
+  if len(head) > limit then return nil end
+  for _, withTail in ipairs({ true, false }) do
+    if withTail and tail or not withTail then
+      local room = limit - ((withTail and tail) and (len(tail) + 2) or 0)
+      if len(head) <= room then
+        local line = head
+        for i, it in ipairs(items) do
+          local try = line .. ", " .. it
+          local need = (i < #items) and len(" and more") or 0
+          if len(try) + need > room then line = line .. " and more"; break end
+          line = try
+        end
+        if len(line) > room then line = head end
+        if withTail and tail then line = line .. ". " .. tail end
+        return line
+      end
+    end
+  end
+  return head
 end
 local homeLines = UD.HomeLines
 function UD.HomeLines(rep)
   local out = homeLines(rep)
   local line = UD.MapHomeLine(rep)
   if not line then return out end
-  if UD.TextLen(line) > UD.REPORT_CHARS then line = line:sub(1, UD.REPORT_CHARS - 4) .. "..." end
   if #out < UD.REPORT_LINES then out[#out + 1] = line; return out end
-  local best
+  -- every line is used: join the line with the most room, as much of it as fits there (never over a
+  -- line that is there already; the chat line has the whole cache)
+  local best, room
   for i, l in ipairs(out) do
-    if UD.TextLen(l) + 2 + UD.TextLen(line) <= UD.REPORT_CHARS and (not best or UD.TextLen(l) < UD.TextLen(out[best])) then best = i end
+    local r = UD.REPORT_CHARS - UD.TextLen(l) - 2
+    if not room or r > room then best, room = i, r end
   end
-  if best then out[best] = out[best] .. ". " .. line else out[#out] = line end
+  local short = best and UD.MapHomeLine(rep, room)
+  if short then out[best] = out[best] .. ". " .. short end
   return out
 end

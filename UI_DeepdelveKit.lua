@@ -41,6 +41,7 @@ UD.PASSIVE_NEEDS = { rope = "A Skinning cat's tool.", wick = "A Tailoring cat's 
 
 ---------------------------------------------------------------- the Hub: the Dive Kit bar
 UD.KIT_BAR_H = 46
+UD.KIT_TOOL_W = 36                -- a tool's button on the bar (2 px apart, the passives after them)
 function UD.BuildKitBar(v, page)
   local U = TCF.UI
   local DD = TCF.DD
@@ -59,7 +60,7 @@ function UD.BuildKitBar(v, page)
   bar.tools = {}
   for i, t in ipairs(DD.KIT_TOOLS) do
     local b = CreateFrame("Button", nil, bar)
-    b:SetSize(36, 36); b:SetPoint("TOPLEFT", 94 + (i - 1) * 42, -5)
+    b:SetSize(UD.KIT_TOOL_W, UD.KIT_TOOL_W); b:SetPoint("TOPLEFT", 94 + (i - 1) * (UD.KIT_TOOL_W + 2), -5)
     if b.RegisterForClicks then b:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
     local edge = b:CreateTexture(nil, "BACKGROUND"); edge:SetAllPoints(); edge:SetColorTexture(1, 0.78, 0.3, 1); edge:Hide()
     local well = b:CreateTexture(nil, "BORDER"); well:SetPoint("TOPLEFT", 2, -2); well:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -78,7 +79,7 @@ function UD.BuildKitBar(v, page)
   bar.passives = {}
   for i, p in ipairs(DD.KIT_PASSIVES) do
     local f = CreateFrame("Frame", nil, bar)
-    f:SetSize(26, 26); f:SetPoint("TOPLEFT", 312 + (i - 1) * 30, -10)
+    f:SetSize(26, 26); f:SetPoint("TOPLEFT", 98 + #DD.KIT_TOOLS * (UD.KIT_TOOL_W + 2) + (i - 1) * 28, -10)
     local ic = f:CreateTexture(nil, "ARTWORK"); ic:SetAllPoints(); ic:SetTexture(icon(p.icon)); ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     f.icon, f.key = ic, p.key
     f:EnableMouse(true)
@@ -220,6 +221,8 @@ local function diveTools(d, into)
   if kit.bandage then into[#into + 1] = "bandage" end
   if type(kit.lunch) == "table" and #kit.lunch > 0 then into[#into + 1] = "lunch" end
   if kit.hook then into[#into + 1] = "hook" end
+  -- (other files' buttons: the treasure maps' Dowsing Sprig and Flash Powder)
+  if UD.MoreDiveTools then UD.MoreDiveTools(d, into) end
   return into
 end
 UD.DiveTools = diveTools
@@ -279,14 +282,28 @@ local function kitButton(parent, size, i)
 end
 
 UD.KIT_ROW_Y = -358
+UD.KIT_ROW_N = 7                  -- buttons a row can show (5 fit at the usual spacing, 7 closer together)
+-- a row's button i: the side panel's (32 px apart, 23 with more than 5) and the compact HUD's (21 px apart,
+-- starting further left with more than 5 so they end before Head Up)
+local function placeRow(row, which, n)
+  local v = UD.v
+  for i, b in ipairs(row) do
+    b:ClearAllPoints()
+    if which == "panel" then
+      b:SetPoint("TOPLEFT", v.panel, "TOPLEFT", 42 + (i - 1) * (n > 5 and 23 or 32), UD.KIT_ROW_Y)
+    else
+      b:SetPoint("TOPLEFT", v.hudBar, "TOPLEFT", 412 - max(0, n - 5) * 21 + (i - 1) * 21, -21)
+    end
+  end
+end
 function UD.BuildKitRow(v)
-  -- the side panel: up to 5 buttons under the dive's Glimmer, above Head Up
+  -- the side panel: up to 7 buttons under the dive's Glimmer, above Head Up
   local p = v.panel
   -- (the clean-dive line above the row stays on one line)
   if p and p.clean and p.clean.SetWordWrap then p.clean:SetWordWrap(false) end
   if p and not p.kit then
     p.kit = {}
-    for i = 1, 5 do
+    for i = 1, UD.KIT_ROW_N do
       local b = kitButton(p, 22, i)
       b:SetPoint("TOPLEFT", p, "TOPLEFT", 42 + (i - 1) * 32, UD.KIT_ROW_Y)
       p.kit[i] = b
@@ -296,7 +313,7 @@ function UD.BuildKitRow(v)
   local h = v.hudBar
   if h and not h.kit then
     h.kit = {}
-    for i = 1, 5 do
+    for i = 1, UD.KIT_ROW_N do
       local b = kitButton(h, 18, i)
       b:SetPoint("TOPLEFT", h, "TOPLEFT", 412 + (i - 1) * 21, -21)
       h.kit[i] = b
@@ -325,7 +342,7 @@ local function refreshRow(row, d)
         b.icon:SetDesaturated(left <= 0)
         if b.key == "lunch" then b.icon:SetTexture(icon(UD.ToolIcon(d, "lunch"))) end
       end
-      local on = d.tool == b.key
+      local on = d.tool == b.key or (UD.ToolArmed and UD.ToolArmed(d, b.key)) or false
       if b.on ~= on then b.on = on; b.armedT:SetShown(on) end
     end
   end
@@ -337,6 +354,8 @@ function UD.RefreshKit(v)
   if v.kitDive ~= d then
     v.kitDive = d
     diveTools(d, v.kitKeys)
+    if pRow then placeRow(pRow, "panel", #v.kitKeys) end
+    if hRow then placeRow(hRow, "hud", #v.kitKeys) end
     setupRow(pRow, v, d)
     setupRow(hRow, v, d)
   end

@@ -834,7 +834,7 @@ def _kit(seed, load_addon):
   st.seen = {}
   T:DeepdelveNewTools()
   T:DeepdelveNewTools()
-  ck(#lines == 2 and lines[1]:find("Ghost Mushroom Lamps, Field Bandages", 1, true) and lines[1]:find(" and Fortitude Elixir in its Dive Kit", 1, true)
+  ck(#lines == 2 and lines[1]:find("Ghost Mushroom Lamps, Field Bandages", 1, true) and lines[1]:find("Fortitude Elixir and Flash Powder in its Dive Kit", 1, true)
     and not lines[1]:find("Fishing Hook", 1, true) and lines[2]:find("Fishing Hook", 1, true), "a comma list, the passive on its own line: " .. table.concat(lines, " | "))
 
   -- test boosts run with and without a dive (on the Mage again)

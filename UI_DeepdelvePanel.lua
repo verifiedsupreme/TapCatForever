@@ -126,6 +126,18 @@ end
 UD.TOO_HARD = 10
 
 ---------------------------------------------------------------- the side panel
+-- an ore pouch slot: its x, its top (y down) and its height. "low": the pouch moved down by UD.PANEL_ROW
+-- to make room for a row under the stamina paws (UI_DeepdelveMaps.lua's dowsing meter), its slots 30 px
+-- tall, so the Lockbox and everything under it stay where they are
+UD.PANEL_ROW = 20
+local function slotPos(i, low)
+  local col, row = (i - 1) % 4, floor((i - 1) / 4)
+  if low then return CX + col * 40, 172 + UD.PANEL_ROW - 2 + row * 32, 30 end
+  return CX + col * 40, 172 + row * 40, 36
+end
+-- the panel's content column, for rows other files add
+UD.PANEL_CX, UD.PANEL_CW = CX, CW
+
 function UD.BuildPanel(v)
   local U = TCF.UI
   local root = v.diveRoot
@@ -172,6 +184,7 @@ function UD.BuildPanel(v)
   local pHover = tipArea(p, CW, 24, function(tt) UD.PawsTip(tt) end); pHover:SetPoint("TOPLEFT", CX - 2, -106)
   -- the ore pouch: a fill bar and a grid of the ore kinds in it
   local pouchI = UD.HudTex(p, "pouch", 20); pouchI:SetPoint("TOPLEFT", CX - 2, -138)
+  p.pouchI = pouchI
   local pouchL = U.Text(p, "GameFontNormalSmall", "Ore pouch", "LEFT"); pouchL:SetPoint("LEFT", pouchI, "RIGHT", 3, 0)
   local pouchN = U.Text(p, "GameFontHighlightSmall", "", "RIGHT"); pouchN:SetPoint("TOPRIGHT", p, "TOPLEFT", CX + CW, -142)
   p.pouchN = pouchN
@@ -180,7 +193,8 @@ function UD.BuildPanel(v)
   p.slots = {}
   for i = 1, UD.POUCH_SLOTS do
     local s = CreateFrame("Frame", nil, p)
-    s:SetSize(36, 36); s:SetPoint("TOPLEFT", CX + ((i - 1) % 4) * 40, -172 - floor((i - 1) / 4) * 40)
+    local sx, sy, sh = slotPos(i, false)
+    s:SetSize(36, sh); s:SetPoint("TOPLEFT", sx, -sy)
     local sb = s:CreateTexture(nil, "BACKGROUND"); sb:SetAllPoints(); sb:SetColorTexture(0.1, 0.07, 0.05, 0.9)
     local ic = s:CreateTexture(nil, "ARTWORK"); ic:SetSize(30, 30); ic:SetPoint("CENTER"); ic:SetTexCoord(0.08, 0.92, 0.08, 0.92); ic:Hide()
     local n = U.Text(s, "NumberFontNormalSmall", "", "RIGHT"); n:SetPoint("BOTTOMRIGHT", -1, 2)
@@ -190,6 +204,7 @@ function UD.BuildPanel(v)
     p.slots[i] = s
   end
   local pHover2 = tipArea(p, CW, 24, function(tt) UD.PouchTip(tt) end); pHover2:SetPoint("TOPLEFT", CX - 2, -136)
+  p.pouchHover = pHover2
   -- the Lockbox (gems): never lost
   local box = UD.HudTex(p, "lockbox", 20); box:SetPoint("TOPLEFT", CX - 2, -256)
   local boxT = U.Text(p, "GameFontHighlightSmall", "", "LEFT"); boxT:SetPoint("LEFT", box, "RIGHT", 4, 0); boxT:SetWidth(CW - 26)
@@ -222,6 +237,23 @@ function UD.BuildPanel(v)
   return p
 end
 
+-- moves the ore pouch down to make room for a row under the stamina paws (on), or back (off)
+function UD.PanelMakeRoom(v, on)
+  local p = v and v.panel
+  on = on and true or false
+  if not p or (p.low or false) == on then return end
+  p.low = on
+  local dy = on and UD.PANEL_ROW or 0
+  p.pouchI:ClearAllPoints(); p.pouchI:SetPoint("TOPLEFT", p, "TOPLEFT", CX - 2, -138 - dy)
+  p.pouchN:ClearAllPoints(); p.pouchN:SetPoint("TOPRIGHT", p, "TOPLEFT", CX + CW, -142 - dy)
+  p.pouchHover:ClearAllPoints(); p.pouchHover:SetPoint("TOPLEFT", p, "TOPLEFT", CX - 2, -136 - dy)
+  p.pouchBar:ClearAllPoints(); p.pouchBar:SetPoint("TOPLEFT", p, "TOPLEFT", CX, -160 - dy)
+  for i, s in ipairs(p.slots) do
+    local x, y, h = slotPos(i, on)
+    s:ClearAllPoints(); s:SetPoint("TOPLEFT", p, "TOPLEFT", x, -y); s:SetHeight(h)
+  end
+end
+
 -- where the next ore of this kind lands (dive root units, y down)
 function UD.PouchTarget(key)
   local v = UD.v
@@ -236,7 +268,8 @@ function UD.PouchTarget(key)
     local list = UD.PouchKinds(d)
     for i, e in ipairs(list) do
       if e.key == key and i <= UD.POUCH_SLOTS then
-        return PX + CX + ((i - 1) % 4) * 40 + 18, 172 + floor((i - 1) / 4) * 40 + 18
+        local x, y, h = slotPos(i, p and p.low)
+        return PX + x + 18, y + h / 2
       end
     end
   end
