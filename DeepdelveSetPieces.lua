@@ -32,7 +32,7 @@ DD.Block({ key = "oldcart", name = "Old mine cart", kind = "oldcart", H = 1, gli
            tell = "A cart left in a collapsed tunnel. One swing tips out its ore" })
 DD.Block({ key = "smuggler", name = DD.SMUG_NAME, kind = "smuggler", H = 1, sealed = true, tile = true, glint = "relic",
            tint = { 0.55, 0.35, 0.3 }, biome = DD.SMUG_BIOME,
-           hint = string.format("A Thorium Brotherhood smuggler. Click him for one trade: %d Dark Iron ore for %d s of oil or %d bombs.",
+           hint = string.format("A Thorium Brotherhood smuggler. Click him: %d Dark Iron ore for %d s of oil or %d bombs.",
              N.SMUG_ORE, N.SMUG_OIL, N.SMUG_BOMBS) })
 
 -- the ore an old cart holds in biome b: the biome's first common ore with a real material (Copper on top)
