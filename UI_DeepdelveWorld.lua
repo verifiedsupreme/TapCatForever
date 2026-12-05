@@ -19,7 +19,8 @@ TCF.UI.DD = UD
 local CELL, COLS, SROWS = 40, 16, 12
 local MOBS_N, MARKS_N, HAMMERS_N, FALLS_N = 8, 4, 4, 4
 -- a creature's size on screen (px) and whether it hangs in the air (drawn by its centre)
-UD.MOB_SIZE = { kobold = 44, geomancer = 44, bat = 36, ambusher = 50, taskmaster = 50, lavaspawn = 44 }
+UD.MOB_SIZE = { kobold = 44, geomancer = 44, bat = 36, ambusher = 50, taskmaster = 50, lavaspawn = 44,
+                anvilrage = 52, demolitionist = 48, fireguard = 48, lavaelem = 58, surger = 54, firesworn = 40, giant = 78 }
 UD.LIQ_FRAME = 0.4    -- seconds a liquid frame
 UD.TELL_EVERY = 0.3   -- seconds between hazard tell particles
 
@@ -27,7 +28,7 @@ local MOB_TC
 local function mobTC(i)
   if not MOB_TC then
     MOB_TC = {}
-    for k = 0, 15 do MOB_TC[k] = UD.CellCoords(k, 8, 2, 64) end
+    for k = 0, 31 do MOB_TC[k] = UD.CellCoords(k, 8, 4, 64) end
   end
   return MOB_TC[i] or MOB_TC[0]
 end
@@ -97,7 +98,11 @@ end
 function UD.MobFrame(m, t)
   local def = m.def
   local f = def.frame or 0
-  if def.kind == "thrower" then return f + ((m.state == "windup") and 1 or 0) end
+  if def.kind == "thrower" then return f + ((m.state == "windup" or m.state == "again") and 1 or 0) end
+  -- (M7) a Surger glowing or charging, a Giant awake, a Demolitionist with its charge out
+  if def.kind == "charger" then return f + ((m.state == "glow" or m.state == "charge") and 1 or 0) end
+  if def.kind == "giant" then return f + ((m.state == "wake" or m.state == "stomp") and 1 or 0) end
+  if def.kind == "sapper" then return f + (((m.flee or 0) > 0) and 1 or 0) end
   if def.kind == "caster" then return f + ((m.state == "glow") and 1 or 0) end
   if def.kind == "flyer" then return f + (floor(t * 8 + m.id) % 2) end
   if def.kind == "chaser" then return f + (floor(t * 3 + m.id) % 2) end
@@ -161,6 +166,7 @@ function UD.RenderWorld(d, e, base)
           -- a bonk flashes it red; a Geomancer casting glows purple; a Lava Spawn out of lava dims as it fizzles
           local hit = v.mobHit[m]
           if hit and t - hit < 0.15 then tex:SetVertexColor(1, 0.45, 0.4)
+          elseif m.state == "glow" and m.def.fire then local g = 0.5 + 0.5 * sin(t * 24); tex:SetVertexColor(1, 0.75 + 0.25 * g, 0.4 + 0.5 * g)
           elseif m.state == "glow" then local g = 0.5 + 0.5 * sin(t * 18); tex:SetVertexColor(0.8 + 0.2 * g, 0.6 + 0.2 * g, 1)
           else tex:SetVertexColor(1, 1, 1) end
           if m.def.fizzle and (m.out or 0) > 0 then a = a * max(0.35, 1 - (m.out / m.def.fizzle) * 0.65) end

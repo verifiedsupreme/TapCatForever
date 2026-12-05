@@ -1,6 +1,6 @@
 # Deepdelve's Hub tabs and dive tools on screen (1.8.0), milestone M4, smoke tests in the frame mock:
-# - the Hub's tab row is Dive, Upgrades, Records (later tabs fit between by their order)
-# - Upgrades: one card an upgrade of this milestone (no Fire Ward, drills or track yet) plus the Mine Lift;
+# - the Hub's tab row is Dive, Upgrades, Drills, Cabinet, Maps, Deep Strata, Records
+# - Upgrades: one card an upgrade (18 with the Mine Lift, all under the tab row in the full window);
 #   locked cards show their gate; Buy spends Glimmer and makes the card glow; Buy best buys the cheapest
 #   upgrade again and again and leaves the lift alone; the lift card buys the next stop once the record
 #   reaches it; every card fits the page in the full window and the compact column
@@ -165,7 +165,7 @@ def _hub(seed, load_addon):
   -- the tab row: Dive, Upgrades, Cabinet (M5), Maps (M6), Records, left to right
   local order = {}
   for _, t in ipairs(U.HUB_TABS) do order[#order + 1] = t.key end
-  ck(table.concat(order, ",") == "dive,upgrades,cabinet,maps,records", "tab order: " .. table.concat(order, ","))
+  ck(table.concat(order, ",") == "dive,upgrades,drills,cabinet,maps,strata,records", "tab order: " .. table.concat(order, ","))
   local x1, x2, x3 = rectOf(v.hubTabBtns.dive)[1], rectOf(v.hubTabBtns.upgrades)[1], rectOf(v.hubTabBtns.records)[1]
   ck(x1 < x2 and x2 < x3, "tab buttons left to right")
   for _, b in pairs(v.hubTabBtns) do ck(inside(rectOf(b), rectOf(v.top)), "a tab in the top strip: " .. rs(rectOf(b))) end
@@ -175,9 +175,9 @@ def _hub(seed, load_addon):
   local up = v.hubPages.upgrades
   ck(up:IsShown() and not v.hubPages.dive:IsShown(), "the Upgrades page shows")
   ck(up.cardBy.pick and up.cardBy.gauge and up.cardBy.powder and up.cardBy.lift, "the cards")
-  ck(not up.cardBy.ward and not up.cardBy.drill and not up.cardBy.track, "no later-milestone cards")
-  ck(#up.cards == 15, "14 upgrades and the lift: " .. #up.cards)
-  pageFits(up, nil, "full Upgrades", 15)
+  ck(up.cardBy.ward and up.cardBy.drill and up.cardBy.track, "(M7) the Fire Ward, the drills and the track")
+  ck(#up.cards == 18, "17 upgrades and the lift: " .. #up.cards)
+  pageFits(up, nil, "full Upgrades", 18)
   -- every card line fits its one line (no wrap) at an estimated 5.6 px a character of the small font
   do
     -- (the text's width as the layout sets it: the card less its icon column and margin)
@@ -240,7 +240,7 @@ def _hub(seed, load_addon):
   U.RefreshUpgrades()
   up.cardBy.lift.buy.scripts.OnClick(up.cardBy.lift.buy)
   ck(st.lifts[2] and st.glim == 2000 - 1250, "the Copper Seams stop bought")
-  ck(up.cardBy.lift.eff.text:find("Flooded Deadmines", 1, true) and up.cardBy.lift.lvl.text == "1/5", "the next stop: " .. tostring(up.cardBy.lift.eff.text))
+  ck(up.cardBy.lift.eff.text:find("Flooded Deadmines", 1, true) and up.cardBy.lift.lvl.text == "1/8", "the next stop: " .. tostring(up.cardBy.lift.eff.text) .. " " .. tostring(up.cardBy.lift.lvl.text))
   ck(up.cardBy.cart.next.text:find("Next", 1, true), "the Copper record opens the Mine Cart")
   -- tooltips run
   local tips = {}

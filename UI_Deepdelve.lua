@@ -55,6 +55,17 @@ UD.ATLAS = {
           { "g_sapphire", 1 }, { "g_diamond", 1 }, { "loose_basalt", 2 }, { "water_basalt", 1 }, { "gas_basalt", 1 },
           { "hot_basalt", 1 }, { "magma", 2 }, { "o_obsidian", 2 }, { "r_blackdiamond", 1 }, { "r_starruby", 1 },
           { "geode_cauldron", 1 }, { "relic_seal", 1 }, { "cache_ancient", 1 }, { "chest", 1 } },
+  -- (M7) the deep halls
+  [7] = { { "blackrock", 4 }, { "o_darkiron", 2 }, { "o_thorium", 2 }, { "g_diamond", 1 }, { "g_emerald", 1 }, { "g_sapphire", 1 },
+          { "loose_blackrock", 2 }, { "water_blackrock", 1 }, { "gas_blackrock", 1 }, { "hot_blackrock", 1 }, { "magma", 2 }, { "o_obsidian", 2 },
+          { "r_blackdiamond", 1 }, { "r_starruby", 1 }, { "r_bloodmountain", 1 }, { "geode_brd", 1 }, { "relic_key", 1 }, { "relic_mug", 1 },
+          { "keg", 1 }, { "cache_ancient", 1 }, { "cache_pirate", 1 }, { "chest", 1 } },
+  [8] = { { "magma", 4 }, { "o_obsidian", 2 }, { "o_darkiron", 2 }, { "loose_magma", 2 }, { "water_magma", 1 }, { "gas_magma", 1 },
+          { "hot_magma", 1 }, { "r_blackdiamond", 1 }, { "r_starruby", 1 }, { "r_bloodmountain", 1 }, { "geode_magma", 1 },
+          { "geode_magma_low", 1 }, { "relic_fiery", 1 }, { "cache_pirate", 1 }, { "chest", 1 } },
+  [9] = { { "corerock", 4 }, { "o_elementium", 2 }, { "o_sulfuron", 2 }, { "o_obsidian", 2 }, { "loose_corerock", 2 }, { "water_corerock", 1 },
+          { "gas_corerock", 1 }, { "hot_corerock", 1 }, { "magma", 2 }, { "r_blackdiamond", 1 }, { "r_starruby", 1 }, { "r_bloodmountain", 1 },
+          { "geode_mc", 1 }, { "relic_lavacore", 1 }, { "relic_ingot", 1 }, { "relic_rune", 1 }, { "rune", 1 }, { "cache_pirate", 1 }, { "chest", 1 } },
 }
 -- liquid.tga: 8 x 2 cells of 64 px (two frames each: water, the water's top, lava, the lava's top, then gas)
 UD.LIQUID = { water = 0, waterTop = 2, lava = 4, lavaTop = 6, gas = 8 }
@@ -64,8 +75,8 @@ UD.PROPS = { "ladder", "cart", "cage", "shaft", "bedrock", "rock", "ore", "gem",
 -- hud.tga: 8 x 2 cells of 32 px
 UD.HUD = { "paw", "pawEmpty", "lantern", "ladder", "cart", "lockbox", "glimmer", "pouch",
            "cat", "record", "rope", "clock", "skull", "star", "arrow", "lift" }
-UD.TEXTURES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "wall_1", "wall_2", "wall_3", "wall_4",
-                "wall_5", "wall_6", "liquid", "creatures", "props", "cracks",
+UD.TEXTURES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "tiles_7", "tiles_8", "tiles_9",
+                "wall_1", "wall_2", "wall_3", "wall_4", "wall_5", "wall_6", "wall_7", "wall_8", "wall_9", "liquid", "creatures", "props", "cracks", "drill",
                 "hud", "cat_helm", "pick_handle", "pick_head", "panel", "gauge", "sign", "sky", "surface",
                 "geode_table", "geode_shell", "geode_inside", "crystal", "map", "xmark" }
 
@@ -530,7 +541,7 @@ function UD.AnchorWorld()
 end
 
 function UD.WallFile(b)
-  if b > 6 then b = 6 end
+  if b > 9 then b = 9 end
   if b < 1 then b = 1 end
   return "wall_" .. b
 end

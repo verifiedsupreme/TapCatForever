@@ -133,7 +133,7 @@ function UD.RefreshHub()
     if b then if on then b:LockHighlight() else b:UnlockHighlight() end end
     if on and tab.refresh then tab.refresh(v, page) end
   end
-  if v.SetSign then v:SetSign(nil, "Fargodeep Mine, Elwynn Forest") end
+  if v.SetSign then v:SetSign(nil, UD.HubPlace and UD.HubPlace() or "Fargodeep Mine, Elwynn Forest") end
 end
 
 function UD.RenderHub(e)
@@ -485,6 +485,9 @@ function TCF.UI.DeepdelveHeader(page, win, anchor)
     local st = TCF:DeepdelveState()
     if st.rec > 0 then tt:AddLine(string.format("Deepest dive: %d yards. Glimmer: %s.", st.rec, fmt(st.glim)), 0.8, 0.8, 0.8, true) end
     if UD.Running() then tt:AddLine("A dive is waiting for you, paused.", 0.6, 1, 0.6, true) end
+    -- (M7) the drill cart
+    local haul = TCF.DeepdelveHaulLine and TCF:DeepdelveHaulLine()
+    if haul then tt:AddLine(haul .. ". Collect it on the Drills tab.", 1, 0.85, 0.3, true) end
     tt:AddLine("Click to go to the mine. You can also type /tcf delve.", 0.6, 0.8, 1, true)
   end)
   -- the lantern glows while a paused dive waits
@@ -493,7 +496,13 @@ function TCF.UI.DeepdelveHeader(page, win, anchor)
     acc = acc + e
     if acc < 0.25 then return end
     acc = 0
-    local run = UD.Running() and true or false
+    -- the lantern glows while a paused dive waits, or (M7) a drill haul does, checked every few seconds
+    self.haulT = (self.haulT or 0) - 0.25
+    if self.haulT <= 0 then
+      self.haulT = 5
+      self.haul = TCF.DeepdelveHaulLine and TCF:DeepdelveHaulLine() ~= nil or false
+    end
+    local run = (UD.Running() or self.haul) and true or false
     if run ~= self.run then self.run = run; self.glow:SetShown(run) end
     if run then self.glow:SetAlpha(0.5 + 0.3 * sin((GetTime and GetTime() or 0) * 4)) end
   end)

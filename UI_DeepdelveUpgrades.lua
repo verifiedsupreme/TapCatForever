@@ -2,9 +2,9 @@
 -- A grid of cards, one an upgrade (icon, name, level, what it does now and next, cost, Buy), plus the
 -- Mine Lift card for the next lift stop. Locked cards show their gate. "Buy best" buys the cheapest
 -- upgrade you can afford again and again until the Glimmer runs out, like Craft All. Glimmer shows at
--- the top right. The upgrades of later milestones (the Fire Ward Charm, the drills and the track) are
--- not shown until they come. Deepdelve.lua decides costs, gates and buys; this file only shows them.
---   full window: 3 columns of 284 x 70 cards; compact: 2 columns as wide as the Hub's column
+-- the top right. An upgrade of a later milestone (later = "M8") is not shown until it comes. Deepdelve.lua
+-- decides costs, gates and buys; this file only shows them.
+--   full window: 3 columns of 284 x 64 cards (all 18 under the tab row); compact: 2 columns as wide as the Hub's column
 local ADDON, TCF = ...
 local floor, min, max, sin = math.floor, math.min, math.max, math.sin
 
@@ -15,7 +15,7 @@ TCF.UI.DD = UD
 local function fmt(n) return TCF.Commas(floor((n or 0) + 0.5)) end
 local function setText(fs, t) if fs.cache ~= t then fs.cache = t; fs:SetText(t) end end
 
-UD.UP_CARD_W, UD.UP_CARD_H, UD.UP_GAP, UD.UP_TOP = 284, 70, 6, 36
+UD.UP_CARD_W, UD.UP_CARD_H, UD.UP_GAP, UD.UP_TOP = 284, 64, 4, 36
 
 -- the card art: a cartoon HUD icon (hud) or a real Classic icon (icon)
 UD.UP_ICON = {
@@ -23,6 +23,7 @@ UD.UP_ICON = {
   pouch = { hud = "pouch" }, cart = { hud = "cart" }, ladder = { hud = "ladder" }, powder = { icon = "INV_Misc_Bomb_08" },
   sense = { icon = "INV_Misc_Gem_Variety_02" }, fur = { icon = "INV_Misc_Pelt_Bear_03" }, luck = { hud = "star" },
   ear = { icon = "INV_Misc_Gem_Crystal_01" }, brawl = { icon = "INV_Gauntlets_04" }, gauge = { icon = "INV_Misc_Gear_01" },
+  ward = { icon = "Spell_Fire_FireArmor" }, drill = { icon = "INV_Gizmo_02" }, track = { icon = "INV_Misc_Gear_08" },
   lift = { hud = "lift" },
 }
 -- what each upgrade does, for its tooltip
@@ -41,6 +42,9 @@ UD.UP_TIP = {
   ear = "Geologist's Ear: in Geode Seams the dust sparkles and the tink reach 15% further from a seam a level (a strike still has to land on it), the crystals glow 1 second longer a level, and level 3 adds a 4th Stress pip.",
   brawl = "Brawler's Paws: your bonks hit creatures harder, so they go down in fewer bonks.",
   gauge = "Gnomish Depth Gauge: loose rock and hazard tells show a cell or more past your light.",
+  ward = "Fire Ward Charm: level 1 keeps the heat of the Magma Halls off your cat, level 3 the Molten Core's. Each level also gives touching lava a 15% chance to cost no paw, 75% at most.",
+  drill = "A Venture Co. Drill Rig digs while you are away, at a small share of your best diving: Glimmer and the ore of your deepest lift stop, into the drill cart on the Drills tab.",
+  track = "Mine Cart Track: the drills dig a little more, and bring up more ore each level.",
 }
 
 -- what an upgrade does at level L
@@ -72,6 +76,11 @@ function UD.UpgradeEffect(key, L)
     return string.format("+%d%% reach, crystals %d s%s", floor(N.GEO_EAR * 100 * L + 0.5), N.GEO_CRYSTAL + L, L >= N.GEO_EAR_PIP and ", 4 pips" or "")
   elseif key == "brawl" then return string.format("bonks x%.2f", N.BRAWL ^ L)
   elseif key == "gauge" then return L == 0 and "no gauge" or string.format("tells %d %s past the light", L, L == 1 and "cell" or "cells")
+  elseif key == "ward" then
+    if L == 0 then return "no ward" end
+    return string.format("%s, lava %d%% safe", L >= 3 and "no Core heat" or "no Magma heat", floor(math.min(N.WARD_MAX, N.WARD_LAVA * L) * 100 + 0.5))
+  elseif key == "drill" then return L == 0 and "no rig" or string.format("%.1f%% of your best rate", N.DRILL_SHARE * 100 * L)
+  elseif key == "track" then return L == 0 and "no track" or string.format("+%.1f%% share, ore x%d", N.TRACK_SHARE * 100 * L, 1 + L)
   end
   return string.format("level %d", L)
 end
@@ -106,7 +115,7 @@ end
 -- the lift card's two lines for stop b (nil: every stop on sale is bought)
 function UD.LiftLines(b, open)
   local bio = b and TCF.DD.BIOMES[b]
-  if not bio then return "Every lift stop is yours.", "No stops below the Cauldron yet." end
+  if not bio then return "Every lift stop is yours.", "All the way down to the Molten Core." end
   return string.format("Next stop: %s", bio.name),
     open and string.format("%d yd down. Your dives can start there.", bio.top) or string.format("Reach %s this run", bio.name)
 end
@@ -185,18 +194,18 @@ local function buildCard(page, key)
   local glow = card:CreateTexture(nil, "OVERLAY"); glow:SetAllPoints(); glow:SetColorTexture(1, 0.8, 0.35, 0.35); glow:Hide()
   card.bg, card.glow, card.key = bg, glow, key
   card.icon = cardIcon(card, UD.UP_ICON[key] or { hud = "star" })
-  card.name = U.Text(card, "GameFontNormal", "", "LEFT"); card.name:SetPoint("TOPLEFT", 46, -7); card.name:SetWidth(W - 110)
+  card.name = U.Text(card, "GameFontNormal", "", "LEFT"); card.name:SetPoint("TOPLEFT", 46, -5); card.name:SetWidth(W - 110)
   if card.name.SetWordWrap then card.name:SetWordWrap(false) end
   card.lvl = U.Text(card, "GameFontHighlightSmall", "", "RIGHT"); card.lvl:SetPoint("TOPRIGHT", card, "TOPRIGHT", -8, -9)
-  card.eff = U.Text(card, "GameFontHighlightSmall", "", "LEFT"); card.eff:SetPoint("TOPLEFT", 46, -25); card.eff:SetWidth(W - 54)
+  card.eff = U.Text(card, "GameFontHighlightSmall", "", "LEFT"); card.eff:SetPoint("TOPLEFT", 46, -21); card.eff:SetWidth(W - 54)
   if card.eff.SetWordWrap then card.eff:SetWordWrap(false) end
-  card.next = U.Text(card, "GameFontDisableSmall", "", "LEFT"); card.next:SetPoint("TOPLEFT", 46, -38); card.next:SetWidth(W - 54)
+  card.next = U.Text(card, "GameFontDisableSmall", "", "LEFT"); card.next:SetPoint("TOPLEFT", 46, -33); card.next:SetWidth(W - 54)
   if card.next.SetWordWrap then card.next:SetWordWrap(false) end
-  local gl = UD.HudTex(card, "glimmer", 16); gl:SetPoint("BOTTOMLEFT", 46, 6)
+  local gl = UD.HudTex(card, "glimmer", 16); gl:SetPoint("BOTTOMLEFT", 46, 4)
   card.gl = gl
   card.cost = U.Text(card, "GameFontNormalSmall", "", "LEFT"); card.cost:SetPoint("LEFT", gl, "RIGHT", 3, 0); card.cost:SetWidth(W - 140)
   card.buy = U.Button(card, "Buy", 64, 20, function() UD.BuyUpgrade(key) end)
-  card.buy:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -6, 5)
+  card.buy:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -6, 4)
   card:EnableMouse(true)
   U.Tip(card, function(tt) UD.UpgradeTip(tt, key) end)
   U.Tip(card.buy, function(tt) UD.UpgradeTip(tt, key) end)
@@ -328,7 +337,7 @@ function UD.UpgradeTip(tt, key)
       local bio = DD.BIOMES[b]
       tt:AddLine(string.format("Next: %s (%d yd) for %s Glimmer.", bio.name, bio.top, fmt(DD.LiftCost(b))), 1, 0.85, 0.3, true)
     else
-      tt:AddLine("The halls below the Cauldron have no lift stops yet.", 0.8, 0.8, 0.8, true)
+      tt:AddLine("Every stop down to the Molten Core is yours.", 0.8, 0.8, 0.8, true)
     end
     return
   end

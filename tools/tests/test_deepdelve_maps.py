@@ -206,8 +206,8 @@ def _pieces(seed, load_addon):
   st.rec = 400
   seen = {}
   for _ = 1, 400 do seen[T:DeepdelveRollMapTier(rng).key] = true end
-  ck(seen.tattered and seen.old and seen.ancient and not seen.pirate, "the Pirate King's tier waits for its biomes")
-  ck(DD.MapTierFor(9).key == "ancient" and DD.MapTierFor(3).key == "tattered" and DD.MapTierFor(5).key == "old", "a biome's own tier")
+  ck(seen.tattered and seen.old and seen.ancient and seen.pirate, "(M7) the Pirate King's tier with its biomes")
+  ck(DD.MapTierFor(9).key == "pirate" and DD.MapTierFor(7).key == "ancient" and DD.MapTierFor(3).key == "tattered" and DD.MapTierFor(5).key == "old", "a biome's own tier")
   -- automation never finds a map
   PG.inIdle = true
   ck(T:DeepdelveAddMapPiece("tattered", "test") == nil, "the drills find no maps")
@@ -434,7 +434,9 @@ def _rewards(seed, load_addon):
       local own = {}
       for _, x in ipairs(T.RARE_FINDS[T:MainProf()] or {}) do own[x.key] = true end
       for _, r in ipairs(got.finds) do ck(own[r.key], t.key .. ": a find of the cat's own family: " .. tostring(r.key)) end
-      ck(lastSaid():find("broke open a Bloodsail Cache", 1, true) and lastSaid():find("Trade Gold", 1, true), t.key .. ": the chat line has the gold: " .. lastSaid())
+      -- (the Pirate King's maps add the trail's story line after it)
+      local line = (t.key == "pirate") and (said[#said - 1] or "") or lastSaid()
+      ck(line:find("broke open a Bloodsail Cache", 1, true) and line:find("Trade Gold", 1, true), t.key .. ": the chat line has the gold: " .. line)
       ck(got.frags == t.frags and st.frags - frag0 == t.frags, t.key .. ": fragments")
       ck(got.coins == T.db.coins - coins0 and got.coins <= t.coins, t.key .. ": TapCoins")
       ck(T:DeepdelveMapBySeed(m.seed) == nil and T:DeepdelveOpenCache({ seed = m.seed }) == nil, t.key .. ": the map is used up, paid once")
@@ -451,7 +453,8 @@ def _rewards(seed, load_addon):
   ck(paid == 40, "cache TapCoins stay inside the day's 40: " .. paid)
   -- the weekly chest caps: Strongboxes past 2 a week become Pouches; a cache's chests never roll a piece
   local acc = T:DeepdelveAccount()
-  ck((acc.cacheChests.strong or 0) == 2 and (acc.cacheChests.pouch or 0) >= 1, "the cache's chests are marked: " .. tostring(acc.cacheChests.strong))
+  -- (the Pirate King's Heroic Cache took one of the week's two bigger chests)
+  ck((acc.cacheChests.strong or 0) + (acc.cacheChests.heroic or 0) == 2 and (acc.cacheChests.pouch or 0) >= 1, "the cache's chests are marked: " .. tostring(acc.cacheChests.strong))
   -- automation never digs a cache
   PG.inIdle = true
   local mi = giveMap("tattered", 3)
@@ -484,10 +487,12 @@ def _rewards(seed, load_addon):
   ck(pmap and pmap.placed and BLOCKS[d:Cell(pmap.r, pmap.pc)].kind == "cache", "its cache in the deep halls")
   d.onEnd = nil; d.done = true; T.ddDive = nil
   for b, v in pairs(saved) do DD.BIOMES[b].later = v end
-  -- and a held-back biome holds no cache
+  -- and a held-back biome holds no cache (the deep halls held back for the test)
+  for _, b in ipairs({ 8, 9 }) do DD.BIOMES[b].later = "test" end
   local d2 = T:DeepdelveStart({ seed = 3 })
   ck(BLOCKS[d2:Cell(psp.r, psp.c)].kind ~= "cache", "no cache in a held-back biome")
   d2.onEnd = nil; d2.done = true; T.ddDive = nil
+  for _, b in ipairs({ 8, 9 }) do DD.BIOMES[b].later = nil end
   -- the Treasure Hunter set: 10 / 25 / 45 / 70 fragments, per cat
   for _, r in ipairs(DD.TREASURE_SET) do owned[r.id] = nil end
   st.frags = 9
@@ -602,7 +607,7 @@ def _ui(seed, load_addon):
   local function frame(e) _clock = (_clock or 0) + e; v.scripts.OnUpdate(v, e) end
   local order = {}
   for _, t in ipairs(U.HUB_TABS) do order[#order + 1] = t.key end
-  ck(table.concat(order, ","):find("cabinet,maps,records", 1, true), "the Maps tab between the Cabinet and Records: " .. table.concat(order, ","))
+  ck(table.concat(order, ","):find("cabinet,maps,strata,records", 1, true), "the Maps tab between the Cabinet and Deep Strata: " .. table.concat(order, ","))
   -- the notice board on the Dive tab
   local dp = v.hubPages.dive
   ck(dp.board and dp.board.ready, "the board has a piece")
@@ -642,7 +647,7 @@ def _ui(seed, load_addon):
   mp.cards[4].pin.scripts.OnClick(mp.cards[4].pin)
   ck(not st.maps[4].pin and lastSaid():find("2 maps", 1, true), "2 pins at most")
   ck(mp.set.frags.text:find("10 more", 1, true), "the set's next piece: " .. tostring(mp.set.frags.text))
-  ck(mp.trail.later.text:find("later update", 1, true), "the trail waits for the deep halls")
+  ck(mp.trail.later.text == "", "(M7) the deep halls are open: no later-update line")
   local tab
   for _, t in ipairs(U.HUB_TABS) do if t.key == "maps" then tab = t end end
   local hFull = tab.layout(v, mp, false, U.HUB_W)
@@ -761,7 +766,9 @@ def _ui(seed, load_addon):
   T:TestBoost("dd_maps_clear")
   ck(#T:DeepdelveState().maps == 0, "an empty map case")
   T:TestBoost("dd_maps_full")
-  ck(#T:DeepdelveState().maps == 3, "a whole map of each open tier")
+  local openTiers = 0
+  for _, t in ipairs(DD.MAP_TIERS) do if DD.MapTierOpen(t) then openTiers = openTiers + 1 end end
+  ck(openTiers == 4 and #T:DeepdelveState().maps == openTiers, "a whole map of each open tier")
   T:TestBoost("dd_maps_pirate")
   ck(T:DeepdelveState().pirate == 4, "the trail one step from the end")
 ''', "ui")

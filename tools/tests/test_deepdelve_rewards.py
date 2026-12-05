@@ -13,7 +13,7 @@
 #   record dives pay 2 (5 a day), biome-first coins are paid once per account (the second cat gets its
 #   card and no coins); automation pays none. Chests a week per account: a third bigger chest becomes a
 #   Pouch, a sixth Pouch Trade Gold (Prize Tickets with the Darkmoon Faire). (Map pieces come with M6.)
-# 5 Upgrades: cost formulas, caps, record gates, M7 upgrades not for sale, the lift needs the record,
+# 5 Upgrades: cost formulas, caps, record gates (M7: the Fire Ward, drills and track), the lift needs the record,
 #   the loadout follows the levels (bombs, Ore Sense, the Depth Gauge); the Bigger Satchel and Old Miner's
 #   Luck perks; PrestigeTrade leaves s.dd untouched and the Deepdelve module has no reset.
 # 6 Mining bonus: a Warrior's ore per block follows OpMatsPerCycle / 4; the real tool level raises pick
@@ -190,17 +190,17 @@ def _rare(seed, load_addon):
   end
   ck(#bad == 0, "nodes: " .. table.concat(bad, ", "))
   ck(counts[B.r_blackdiamond] > counts[B.r_starruby] and counts[B.r_starruby] > 20, "60/30 in Uldaman: " .. counts[B.r_blackdiamond] .. "/" .. counts[B.r_starruby])
-  -- Blackrock Depths is held back until its milestone: no node there (and so no Blood of the Mountain)
+  -- (M7) Blackrock Depths is open: Blood of the Mountain from there down, never in Ragnaros's chamber (M8)
   local blood = 0
-  for k = 1, 150 do local p = node(BASESEED + k, 7); if p then blood = blood + 1 end end
-  ck(blood == 0 and not DD.BiomeOpen(7) and DD.LAST_OPEN == 6, "no nodes in held-back biomes: " .. blood)
+  for k = 1, 150 do local p = node(BASESEED + k, 7); if p and p.id == B.r_bloodmountain then blood = blood + 1 end end
+  ck(blood > 3 and blood < 40 and DD.BiomeOpen(7) and DD.LAST_OPEN == 9, "Blood of the Mountain in Blackrock Depths: " .. blood)
   -- a dive from the surface holds a node in each open rare-bearing biome, each rolled for its own depth,
   -- so digging down by hand can turn up a Star Ruby too
   local ruby, deadBad = 0, {}
   for k = 1, 150 do
     local d = DD.NewDive(BASESEED + k, { rareChance = 1, rareSure = true, start = 1 })
     local ps = d.rarePlans or {}
-    if #ps ~= 4 or ps[1] ~= d.rarePlan then deadBad[#deadBad + 1] = "plans " .. k end
+    if #ps ~= 7 or ps[1] ~= d.rarePlan then deadBad[#deadBad + 1] = "plans " .. k end
     for _, p in ipairs(ps) do
       if DD.BiomeIndex(p.r) ~= p.biome then deadBad[#deadBad + 1] = "row " .. k end
       if p.biome < 5 and p.id ~= B.r_blackdiamond then deadBad[#deadBad + 1] = "tier " .. k end
@@ -208,7 +208,7 @@ def _rare(seed, load_addon):
     end
   end
   ck(#deadBad == 0, "a node a biome: " .. table.concat(deadBad, ", "))
-  ck(ruby > 40 and ruby < 160, "Star Ruby nodes on dives from the surface: " .. ruby)
+  ck(ruby > 120 and ruby < 330, "Star Ruby nodes on dives from the surface: " .. ruby)
   -- the first node dug is the dive's find: the others crumble back into rock
   do
     local d = DD.NewDive(BASESEED + 5, { rareChance = 1, rareSure = true, start = 1 })
@@ -309,14 +309,14 @@ def _coins(seed, load_addon):
   PG.inIdle = false
   -- nothing here touches the Casino: TapCoins are only paid, never taken
   ck(T.db.coins >= c1, "no TapCoins spent")
-  -- the biomes below the Cauldron are rock only until their milestone: no first-reach coins yet
+  -- (M7) the deep halls pay their first-reach coins; Ragnaros's chamber is rock only until M8
   cat("WARRIOR")
-  rep = bank({ biome = 8, deep = 320, runSecs = 10 })
-  ck(not a.biomeFirst[7] and not a.biomeFirst[8] and a.biomeFirst[6] and DD.BiomeCoins(7) == nil and DD.BiomeCoins(6) == 150,
-    "no TapCoins for held-back biomes: " .. rep.firstCoins)
-  ck(T:DeepdelveState().firsts[7], "the cat's own card still records the reach")
-  -- and their rows pay the record bonus of the Cauldron
-  ck(DD.BiomeValue(7) == DD.BIOMES[6].v and DD.BiomeValue(10) == DD.BIOMES[6].v and DD.BiomeValue(5) == DD.BIOMES[5].v, "record rows capped")
+  rep = bank({ biome = 10, deep = 400, runSecs = 10 })
+  ck(a.biomeFirst[7] and a.biomeFirst[8] and a.biomeFirst[9] and not a.biomeFirst[10] and DD.BiomeCoins(10) == nil and DD.BiomeCoins(9) == 400,
+    "no TapCoins for the held-back chamber: " .. rep.firstCoins)
+  ck(T:DeepdelveState().firsts[10], "the cat's own card still records the reach")
+  -- and its rows pay the record bonus of the Molten Core
+  ck(DD.BiomeValue(7) == DD.BIOMES[7].v and DD.BiomeValue(10) == DD.BIOMES[9].v and DD.BiomeValue(5) == DD.BIOMES[5].v, "record rows capped")
   do
     local rd = DD.NewDive(BASESEED, { rec = 0, runRec = 0 })
     steps(rd, 25)
@@ -375,9 +375,14 @@ def _upgrades(seed, load_addon):
   ck(open("powder") and open("fur") and not open("luck") and not open("gauge"), "the Tin record")
   st.runRec = 95
   ck(open("luck") and open("gauge") and not open("ear"), "the Iron record; the Ear waits for a geode")
-  -- the M7 upgrades are not for sale yet
-  st.glim, st.runRec = 1e9, 399
-  ck(not T:DeepdelveBuy("ward") and not T:DeepdelveBuy("drill") and not T:DeepdelveBuy("track"), "M7 upgrades")
+  -- (M7) the Drill Rig at the Iron record, the Track at Mithril, the Fire Ward at Blackrock Depths
+  st.glim = 1e9
+  ck(open("drill") and not open("track") and not open("ward"), "the drill at the Iron record")
+  st.runRec = 145
+  ck(open("track") and not open("ward"), "the track at Uldaman")
+  st.runRec = 399
+  ck(T:DeepdelveBuy("ward") and T:DeepdelveBuy("drill") and T:DeepdelveBuy("track"), "M7 upgrades on sale")
+  st.up.ward, st.up.drill, st.up.track = 0, 0, 0
   ck(T:DeepdelveBuy("powder") and st.up.powder == 1, "a buy")
   -- the lift needs the record
   st.runRec = 40
