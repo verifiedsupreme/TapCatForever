@@ -1219,7 +1219,7 @@ def _scene(seed, load_addon):
   local kl = U.BaseLook(d, 160, 8, B.gas_slate, "lit")
   ck(kd == kp and kl ~= kp, "out of the light a hazard block looks like plain slate")
   ck(U.ATLAS[5] and U.ATLAS[6] and U.TILE[B.slate] and U.TILE[B.hot_basalt], "biomes 5 and 6 have their own tiles")
-  ck(U.WallFile(5) == "wall_5" and U.WallFile(6) == "wall_6" and U.WallFile(9) == "wall_6", "their walls")
+  ck(U.WallFile(5) == "wall_5" and U.WallFile(6) == "wall_6" and U.WallFile(9) == "wall_9" and U.WallFile(10) == "wall_9", "their walls")
 
   -- a firedamp cloud at the cat: the fuse fizzes, then the blast
   box(d, 173, 173, 1, 15, B.slate)
