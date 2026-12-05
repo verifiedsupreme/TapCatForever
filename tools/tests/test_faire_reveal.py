@@ -268,6 +268,14 @@ def check(seed, load_addon):
       ck(f.done and f.cards[1].faceUp and f.cards[2].faceUp and f.cards[3].faceUp, "all three turned over")
       ck(f.also[1].shown and f.also[2].shown, "Sayge also saw, over the other two")
       ck(f.summary:GetText():find("Yours:", 1, true), "the Reading's summary: " .. tostring(f.summary:GetText()))
+      -- skipped before a pick (the Faire closes, or a new deal comes): the middle card is yours, all turn over
+      fs.readingDay = ""
+      rd = T:FaireReading()
+      ck(f.mode == "reading" and f.ph == "pick", "a second Reading waits for a pick")
+      T:FaireRevealSkip()
+      ck(f.done and f.pick == 2 and f.cards[2].item == f.items[1] and f.cards[2].item.res == rd[1], "skipped before a pick: the middle card is yours")
+      ck(f.cards[1].faceUp and f.cards[2].faceUp and f.cards[3].faceUp and f.cards[1].item.seen and f.cards[3].item.seen, "skipped before a pick: all three face up")
+      ck(f.also[1].shown and f.also[2].shown and f.summary:GetText():find("Yours:", 1, true), "skipped before a pick: the summary and Sayge also saw")
 
       -- ---------------------------------------------------------------- a Deck Box is a single reveal
       T:FaireAddDeckBox(1)
@@ -306,6 +314,11 @@ def check(seed, load_addon):
       lr:Hide()
 
       -- over 100 finds: the best 100 get cards and the jars count the rest
+      -- (the layout is recorded: the summary lines wrap inside the panel, the jars sit clear of the table)
+      local panelW, jarY = 0, {}
+      f.SetSize = function(s, w, h) panelW = w end
+      for _, fsx in ipairs({ f.summary, f.odds, f.line }) do fsx.SetWidth = function(s, w) s.w = w end end
+      for _, j in ipairs(f.jars) do j.SetPoint = function(s, a, rel, b, x, y) jarY[s] = y end end
       T:TestBoost("fairehaul")
       local n0 = T:ChestCount()
       T:OpenAllChests()
@@ -320,6 +333,9 @@ def check(seed, load_addon):
       playOut(f, 4000)
       ck(f.done, "a big Haul ends")
       for r, j in ipairs(f.jars) do if j.total > 0 then ck(j.shown == j.total and j.count:GetText() == "+" .. j.total, "jar " .. r .. " counted up") end end
+      ck(panelW >= 400 and f.summary.w and f.summary.w <= panelW - 30 and f.odds.w == f.summary.w and f.line.w <= panelW - 30,
+         string.format("the summary lines wrap inside the panel: %s, %s, %s in %s", tostring(f.summary.w), tostring(f.odds.w), tostring(f.line.w), panelW))
+      for r, j in ipairs(f.jars) do if j.total > 0 then ck(jarY[j] and jarY[j] <= -12, "jar " .. r .. " sits clear of the table's last row: " .. tostring(jarY[j])) end end
       f:Hide(); f.scripts.OnHide(f)
       TapCatForeverLootReveal:Hide()
 
@@ -359,11 +375,15 @@ def check(seed, load_addon):
       end
       local mockTex = methods and methods.SetTexture
       if methods then methods.SetTexture = function(self, path) self.tex = path end end
+      -- (a full collect also shrinks Lua's own call stack, and the next deep call (an Epic's burst) grows
+      -- it back, which counts as memory but is not garbage: a deep call after each collect keeps it grown)
+      local function deep(n) local a, b, c, d, e, g, h, i, j, l, m, o, p, q, r = 1; if n > 0 then return deep(n - 1) + a end return 0 end
+      local function settle() collectgarbage("collect"); collectgarbage("stop"); deep(40) end
       collectgarbage("collect")
       fs.pity.l = F.LEG_HARD - 1
       T:FaireDraw(1)
       for _ = 1, 60 do f.scripts.OnUpdate(f, 0.02) end   -- into the tell
-      collectgarbage("collect"); collectgarbage("stop")
+      settle()
       local k0 = collectgarbage("count")
       for _ = 1, 50 do f.scripts.OnUpdate(f, 0.02) end
       local holdKB = collectgarbage("count") - k0
@@ -371,13 +391,13 @@ def check(seed, load_addon):
       fs.pity.l, fs.pity.e, fs.pity.r = 0, 0, 0
       T:FaireDraw(100)
       for _ = 1, 30 do f.scripts.OnUpdate(f, 0.02) end
-      collectgarbage("collect"); collectgarbage("stop")
+      settle()
       k0 = collectgarbage("count")
       for _ = 1, 50 do f.scripts.OnUpdate(f, 0.02) end
       local waveKB = collectgarbage("count") - k0
       collectgarbage("restart")
       f:SkipToEnd()
-      collectgarbage("collect"); collectgarbage("stop")
+      settle()
       k0 = collectgarbage("count")
       for _ = 1, 200 do f.scripts.OnUpdate(f, 0.02) end
       local idleKB = collectgarbage("count") - k0

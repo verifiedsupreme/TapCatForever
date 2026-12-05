@@ -42,7 +42,9 @@ local POOL = 100
 local COLS = 10
 local SIZES = { big = { 128, 192 }, mid = { 96, 144 }, read = { 112, 168 }, tile = { 34, 40 } }
 local TILE_PX, TILE_PY = 37, 43
-local PANEL = { table = { 640, 470 }, grid = { 420, 620 } }
+-- (the grid panel is taller than its stage needs: the tally jars and the wrapped summary lines go under it)
+local PANEL = { table = { 640, 470 }, grid = { 420, 680 } }
+local PANEL_Y = { table = 30, grid = 10 }
 local STAGE = { table = { 600, 330 }, grid = { 380, 440 } }
 local HERO_Y = 34           -- the big card sits a little above the stage's middle (its line and bar go below)
 local DECK_X = -200         -- where the single draw's deck is shuffled
@@ -107,6 +109,10 @@ function TCF.FaireBurst(parent, plus)
       local t = layer:CreateTexture(nil, "OVERLAY"); t:Hide()
       table.insert(self.pool, { t = t, x = 0, y = 0, vx = 0, vy = 0, rot = 0, vr = 0, age = 0, life = 0 })
     end
+    -- (the live list gets room for every particle now too, so a big burst never grows it mid-reveal)
+    local live = self.live
+    for i = #live + 1, n do live[i] = false end
+    for i = n, 1, -1 do if live[i] == false then live[i] = nil end end
   end
   function B:Clear()
     for i = #self.live, 1, -1 do local p = self.live[i]; p.t:Hide(); table.insert(self.pool, p); self.live[i] = nil end
@@ -624,8 +630,13 @@ create = function()
   -- the Haul's tally jars (results past the 100 on the table)
   f.jars = {}
   for i = 1, 5 do f.jars[i] = makeJar(f, i) end
-  f.summary = U.Text(f, "GameFontHighlight"); f.summary:SetPoint("BOTTOM", 0, 64)
+  -- the odds line sits just over Collect and the summary just over it; both wrap to the panel's width
   f.odds = U.Text(f, "GameFontDisableSmall"); f.odds:SetPoint("BOTTOM", 0, 44)
+  f.summary = U.Text(f, "GameFontHighlight"); f.summary:SetPoint("BOTTOM", f.odds, "TOP", 0, 6)
+  for _, fs in ipairs({ f.odds, f.summary }) do
+    if fs.SetWordWrap then fs:SetWordWrap(true) end
+    if fs.SetJustifyH then fs:SetJustifyH("CENTER") end
+  end
   f.hint = U.Text(f, "GameFontDisableSmall"); f.hint:SetPoint("BOTTOM", 0, 20)
   f.collect = U.Button(f, "Collect", 110, 24, function() f:Hide() end)
   f.collect:SetPoint("BOTTOM", 0, 14)
@@ -728,7 +739,10 @@ end
 local function setSize(f, size)
   f.size = size
   f:SetSize(PANEL[size][1], PANEL[size][2])
+  f:ClearAllPoints(); f:SetPoint("CENTER", 0, PANEL_Y[size])
   f.stage:SetSize(STAGE[size][1], STAGE[size][2])
+  local w = PANEL[size][1] - 40
+  f.summary:SetWidth(w); f.odds:SetWidth(w); f.line:SetWidth(min(520, w))
 end
 
 local function phase(f, ph) f.ph, f.pt = ph, 0 end
@@ -1139,7 +1153,7 @@ local function gridStart(f)
   local shown = {}
   for _, j in ipairs(f.jars) do if j.total > 0 then shown[#shown + 1] = j end end
   for k, j in ipairs(shown) do
-    j:ClearAllPoints(); j:SetPoint("TOP", f.stage, "BOTTOM", (k - (#shown + 1) / 2) * 64, -4)
+    j:ClearAllPoints(); j:SetPoint("TOP", f.stage, "BOTTOM", (k - (#shown + 1) / 2) * 64, -16)
     j.count:SetText("0"); j.shown = 0
     j:Show()
   end
@@ -1295,6 +1309,17 @@ MODES.haul = {
 }
 
 ---------------------------------------------------------------- Sayge's Reading
+-- the picked slot gets your card, the other two what Sayge also saw
+local function readingDeal(f, slot)
+  f.pick = slot
+  local k = 2
+  for j = 1, 3 do
+    local c = f.cards[j]
+    if j == slot then c.item = f.items[1] else c.item = f.items[k]; k = k + 1 end
+    c.slot = false
+  end
+end
+
 MODES.reading = {
   start = function(f)
     setSize(f, "table")
@@ -1318,13 +1343,7 @@ MODES.reading = {
   -- before the pick at the same odds, so which you pick changes nothing; there are no tells before it.
   pick = function(f, slot)
     if f.ph ~= "pick" then return end
-    f.pick = slot
-    local k = 2
-    for j = 1, 3 do
-      local c = f.cards[j]
-      if j == slot then c.item = f.items[1] else c.item = f.items[k]; k = k + 1 end
-      c.slot = false
-    end
+    readingDeal(f, slot)
     sound(f, "click")
     f.hint:SetText(SKIP_HINT)
     local mine = f.cards[slot]
@@ -1349,7 +1368,8 @@ MODES.reading = {
     end
   end,
   finish = function(f)
-    if not f.pick then return end
+    -- skipped before a pick (the reveal closed, or a new deal came): the middle card is yours
+    if not f.pick then readingDeal(f, 2) end
     for j = 1, 3 do
       local c = f.cards[j]
       raise(f, c, false)
