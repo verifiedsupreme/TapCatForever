@@ -27,11 +27,13 @@ UD.REC_BOX_H, UD.REC_LINES, UD.REC_LINE_H = 196, 8, 20
 UD.REC_BOXES = { "records", "stats", "today" }
 UD.REC_BOX_NAME = { records = "Your records", stats = "Stats", today = "Today" }
 
--- a realm day number (TCF.PG.Day) as a date
+-- a realm day number (TCF.PG.Day, a UTC day) as a date; date's UTC prefix keeps it in UTC, so players
+-- west of UTC don't see the day before
+local UTC_FORMAT = "!"
 function UD.DayText(day)
   day = tonumber(day)
   if not day then return "" end
-  local ok, s = pcall(date, "%d %b %Y", day * 86400)
+  local ok, s = pcall(date, UTC_FORMAT .. "%d %b %Y", day * 86400)
   if ok and type(s) == "string" and s ~= "" then return (s:gsub("^0", "")) end
   return "day " .. day
 end
@@ -231,7 +233,7 @@ function UD.RecordBoxTip(tt, key)
     tt:AddLine("A dive pays Trade Gold in seconds of your cat's own income: 20 seconds, more for depth and ore, and more for Silver, Gold and Truesilver.", 1, 1, 1, true)
     tt:AddLine("Each day the first 2 hours of income are paid in full, the next hour at a quarter, and then nothing until tomorrow.", 0.8, 0.8, 0.8, true)
     tt:AddLine(string.format("Up to %d ore blocks a day reach the Bag. Past that, ore is smelted into Glimmer at half its value.", N.ORE_DAY), 0.8, 0.8, 0.8, true)
-    tt:AddLine("2 rare finds a day. Each dive that reaches the Flooded Deadmines without one makes the next rare node more certain.", 0.8, 0.8, 0.8, true)
+    tt:AddLine("2 rare finds a day. Each dive of 30 seconds or more that digs down into the Flooded Deadmines or deeper without one makes the next rare node more certain.", 0.8, 0.8, 0.8, true)
     tt:AddLine(string.format("TapCoins: %d for the first dive of the day, within %d a day for your whole account.", N.COIN_FIRST, (DD.GAME.coins or {}).day or 0), 0.8, 0.8, 0.8, true)
   end
 end

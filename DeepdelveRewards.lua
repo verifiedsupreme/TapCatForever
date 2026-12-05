@@ -201,7 +201,11 @@ table.insert(DD.BANK_HOOKS, function(self, st, res, report, recBefore)
     local r = self:PGRareGive("dd", key)
     if r then report.finds[#report.finds + 1] = r else report.findsLost = report.findsLost + 1 end
   end
-  if #found == 0 and floor(num(res.biome, 1)) >= N.RARE_BIOME and not PG.inIdle and self:PGRareLeft("dd") > 0 then
+  -- pity needs a real dive: as long as the one that pays Trade Gold, and (from a lift stop) at least one row dug,
+  -- so a start, Head Up, start loop at a lift stop adds none
+  local dugDown = res.startRow == nil or num(res.deep, 0) > num(res.startRow, 0)
+  if #found == 0 and floor(num(res.biome, 1)) >= N.RARE_BIOME and runSecs >= N.GOLD_MIN_SECS and dugDown
+    and not PG.inIdle and self:PGRareLeft("dd") > 0 then
     st.pg.pity = st.pg.pity + 1
   end
   report.pity, report.pityAt = self:PGPity("dd")
