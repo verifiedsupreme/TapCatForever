@@ -111,7 +111,9 @@
 --   TapCoins and chests (per account)
 --     TCF:PGCoins(key, n) -> granted           TCF:PGCoinsLeft(key)
 --     TCF:PGChestDrop(key, chestKey, source) -> "chest" | "pouch" | nil (weekly caps; a capped
---                                    big chest becomes a pouch, a capped pouch gives nothing)
+--                                    big chest becomes a pouch, a capped pouch gives nothing);
+--                                    a pouch paid as Prize Tickets adds tickets, jarCoins (what
+--                                    AddTickets gave: TapCoins once the Ticket Jar is full)
 --   Best runs and the idle helper
 --     TCF:PGRecordRun(key, value, secs) -> entered, ref
 --     TCF:PGRef(key) -> the average of the N best runs (strict: missing runs count as 0)
@@ -656,9 +658,13 @@ function TCF:PGCoins(key, n)
   return got
 end
 
+-- -> "pouch", and with the Darkmoon Faire in, the Prize Tickets that went into the Ticket Jar and the
+-- TapCoins paid instead of those a full Jar had no room for (AddTickets)
 local function givePouch(self, g, source)
   if self:PGTake(g.key, "pouches", 1, num((g.chests or {}).pouches, 0), "week", "account") < 1 then return nil end
-  if self.AddTickets then self:AddTickets(PG.POUCH_TICKETS, source or g.key, true)
+  if self.AddTickets then
+    local tickets, coins = self:AddTickets(PG.POUCH_TICKETS, source or g.key, true)
+    return "pouch", floor(num(tickets, 0)), floor(num(coins, 0))
   elseif self.AwardChest then self:AwardChest("pouch", source or g.name) end
   return "pouch"
 end

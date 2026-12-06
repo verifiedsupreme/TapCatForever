@@ -542,7 +542,8 @@ def _rewards(seed, load_addon):
   local rep = T.ddReport
   ck(#rep.caches == 1 and rep.caches[1].frags >= 1, "the report has the cache")
   -- its Trade Gold joins the dive's (the day's dive gold is used up, the cache's is not)
-  ck((rep.cacheGold or 0) > 0 and rep.gold >= rep.cacheGold and rep.caches[1].gold == rep.cacheGold, "the cache's gold on the report")
+  -- (with the week's Pouches found, the Trade Gold paid in a Pouch's place is the cache's too)
+  ck((rep.cacheGold or 0) > 0 and rep.gold >= rep.cacheGold and rep.caches[1].gold + (rep.caches[1].chestGold or 0) == rep.cacheGold, "the cache's gold on the report")
   local head = T.UI.DD.HomeLines(rep)[1] or ""
   ck(head:find("Trade Gold", 1, true) and not head:find("all paid", 1, true), "the report's first line shows it: " .. head)
 ''', "rewards")

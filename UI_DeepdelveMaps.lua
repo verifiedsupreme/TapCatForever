@@ -103,11 +103,11 @@ function UD.ChestName(key)
   return ch and ch.name or "chest"
 end
 -- a cache's chest in words with its article. A Pouch no longer drops once the Darkmoon Faire is in: the
--- kit pays it as Prize Tickets (ProfGames.lua), so it is named that way
+-- kit pays it as Prize Tickets for the Ticket Jar (ProfGames.lua), so it is named that way
 function UD.ChestReward(key)
   if key == "pouch" and TCF.AddTickets then
     local n = TCF.PG.POUCH_TICKETS or 3
-    return string.format("%d Prize %s", n, n == 1 and "Ticket" or "Tickets")
+    return string.format("%d Prize %s for your Ticket Jar", n, n == 1 and "Ticket" or "Tickets")
   end
   local name = UD.ChestName(key)
   return TCF.WithArticle and TCF.WithArticle(name) or ("a " .. name)
@@ -124,6 +124,26 @@ function UD.MapTip(tt, m)
   tt:AddLine(string.format("Its cache: %s of your cat's income in Trade Gold, %s, %d rare %s, %d Map %s, %d TapCoins and some Glimmer.",
     TCF.PG.Clock(t.gold), UD.ChestReward(t.chest), t.rare, t.rare == 1 and "find" or "finds", t.frags, t.frags == 1 and "Fragment" or "Fragments", t.coins),
     0.7, 0.9, 0.7, true)
+  if t.chest == "pouch" then
+    local F, week = TCF.FAIRE, (TCF.DD.GAME and TCF.DD.GAME.chests or {}).pouches or 5
+    tt:AddLine(string.format("%sYour account finds %d Pouches a week. After that a cache pays a little Trade Gold in their place.",
+      TCF.AddTickets and string.format("When your Ticket Jar is full for the day, a Pouch pays %d TapCoins instead. ", F and F.JAR_OVERFLOW_COINS or 10) or "", week),
+      0.7, 0.7, 0.7, true)
+  end
+end
+-- what a cache paid in its chest's place, in a few words for the report: "3 Prize Tickets",
+-- "10 TapCoins (Ticket Jar full)", "Trade Gold in place of a Pouch"; nil for a chest (the Treasure Bag has it)
+function UD.CacheChestShort(c)
+  if c.chest == "gold" then return (c.chestGold or 0) > 0 and "Trade Gold in place of a Pouch" or nil end
+  if c.chest ~= "pouch" then return nil end
+  if c.tickets == nil and c.jarCoins == nil then return UD.ChestReward("pouch") end
+  local tickets, coins = c.tickets or 0, c.jarCoins or 0
+  local t = tickets > 0 and string.format("%d Prize %s", tickets, tickets == 1 and "Ticket" or "Tickets") or nil
+  if coins > 0 then
+    local cs = string.format("%d TapCoins (Ticket Jar full)", coins)
+    return t and (t .. " and " .. cs) or cs
+  end
+  return t
 end
 
 ---------------------------------------------------------------- the Maps tab
@@ -1096,7 +1116,10 @@ function UD.MapHomeLine(rep, limit)
       frags = frags + (c.frags or 0)
       local t = TCF.DD.MAP_TIER_BY_KEY[c.tier]
       if c.chest == "chest" and t then items[#items + 1] = UD.ChestName(t.chest)
-      elseif c.chest == "pouch" then items[#items + 1] = UD.ChestReward("pouch") end
+      else
+        local what = UD.CacheChestShort(c)
+        if what then items[#items + 1] = what end
+      end
       for _, r in ipairs(c.finds or {}) do items[#items + 1] = r.name or r.key end
     end
     head = string.format("%s: %d Map %s", #caches == 1 and "Bloodsail Cache" or (#caches .. " Bloodsail Caches"), frags,

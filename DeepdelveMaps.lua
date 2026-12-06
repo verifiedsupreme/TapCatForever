@@ -862,6 +862,28 @@ function Dive:Result()
 end
 
 ---------------------------------------------------------------- a cache's rewards (design 4.2)
+-- a cache's Pouch or what came instead, in words (nil for a chest, which the Treasure Bag shows):
+-- "3 Prize Tickets for your Ticket Jar", "10 TapCoins (your Ticket Jar is full for today)", or the
+-- Trade Gold paid in place of a Pouch past the account's 5 a week. c: what TCF:DeepdelveOpenCache paid.
+function DD.CacheChestText(c)
+  if type(c) ~= "table" then return nil end
+  if c.chest == "gold" then
+    local g = num(c.chestGold, 0)
+    if g <= 0 then return nil end
+    return string.format("%s Trade Gold in place of a Pouch", TCF.GoldStr and TCF.GoldStr(g) or tostring(floor(g)))
+  end
+  if c.chest ~= "pouch" then return nil end
+  local tickets, coins = floor(num(c.tickets, 0)), floor(num(c.jarCoins, 0))
+  if c.tickets == nil and c.jarCoins == nil then return nil end   -- (a Pouch into the Treasure Bag)
+  local word = function(n) return string.format("%d Prize %s", n, n == 1 and "Ticket" or "Tickets") end
+  if tickets > 0 and coins > 0 then
+    return string.format("%s for your Ticket Jar and %d TapCoins (the Jar is now full for today)", word(tickets), coins)
+  elseif coins > 0 then
+    return string.format("%d TapCoins (your Ticket Jar is full for today)", coins)
+  end
+  return word(tickets) .. " for your Ticket Jar"
+end
+
 -- pays the cache of the cat's map with this seed, once, and takes the map out of the case. e: { seed,
 -- oil (the share of the lantern left when the lock broke) }. -> what it paid, or nil (no such map)
 function TCF:DeepdelveOpenCache(e)
@@ -875,7 +897,7 @@ function TCF:DeepdelveOpenCache(e)
   -- Trade Gold in seconds of the cat's own income, outside the day's cap (Renown once, in EarnGold)
   out.gold, out.secs = self:PGPay("dd", t.gold, { uncapped = true })
   -- a Treasure Bag chest, inside the account's weekly chest caps; a chest from a cache never rolls a piece
-  out.chest, out.chestGold = self:DeepdelveChest(t.chest, DD.CACHE_NAME)
+  out.chest, out.chestGold, out.tickets, out.jarCoins = self:DeepdelveChest(t.chest, DD.CACHE_NAME)
   local cc = self:DeepdelveAccount().cacheChests
   if out.chest == "chest" then cc[t.chest] = (cc[t.chest] or 0) + 1
   elseif out.chest == "pouch" and not self.AddTickets then cc.pouch = (cc.pouch or 0) + 1 end
@@ -896,9 +918,14 @@ function TCF:DeepdelveOpenCache(e)
     out.story = st.pirate
   end
   local bits = {}
-  if (out.gold or 0) > 0 then bits[1] = string.format("%s Trade Gold", TCF.GoldStr and TCF.GoldStr(out.gold) or tostring(floor(out.gold))) end
+  local function goldText(n) return TCF.GoldStr and TCF.GoldStr(n) or tostring(floor(n)) end
+  if (out.gold or 0) > 0 then bits[1] = string.format("%s Trade Gold", goldText(out.gold)) end
   bits[#bits + 1] = string.format("%d Map %s", out.frags, out.frags == 1 and "Fragment" or "Fragments")
   if (out.coins or 0) > 0 then bits[#bits + 1] = string.format("%d TapCoins", out.coins) end
+  -- what took the chest's place: a Pouch's Prize Tickets (or TapCoins from a full Ticket Jar), or the
+  -- Trade Gold paid once the account's Pouches for the week are found
+  local chestText = DD.CacheChestText(out)
+  if chestText then bits[#bits + 1] = chestText end
   say(self, string.format("your cat broke open a %s with its %s: %s.", DD.CACHE_NAME, t.name, DD.ListText(bits)))
   if out.story then
     local s = DD.PIRATE_STORY[out.story]
@@ -984,9 +1011,11 @@ table.insert(DD.BANK_HOOKS, function(self, st, res, report, recBefore)
     local got = self:DeepdelveOpenCache(e)
     if got then
       report.caches[#report.caches + 1] = got
-      report.cacheGold = (report.cacheGold or 0) + (got.gold or 0)
-      report.gold = (report.gold or 0) + (got.gold or 0)
-      report.coins = (report.coins or 0) + (got.coins or 0)
+      -- (the Trade Gold paid in place of a Pouch and a full Ticket Jar's TapCoins count too)
+      local gold = (got.gold or 0) + (got.chestGold or 0)
+      report.cacheGold = (report.cacheGold or 0) + gold
+      report.gold = (report.gold or 0) + gold
+      report.coins = (report.coins or 0) + (got.coins or 0) + (got.jarCoins or 0)
     end
   end
   for _, p in ipairs(type(res.pieces) == "table" and res.pieces or {}) do

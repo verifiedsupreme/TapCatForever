@@ -269,12 +269,13 @@ end)
 -- a chest from Deepdelve (the caches of M6 and the like): 2 bigger chests a week per account, then
 -- a Pouch instead; 5 Pouches a week (paid as Darkmoon Faire Prize Tickets once the Faire is in, through
 -- the kit), then a little Trade Gold instead, outside the day's cap as cache gold is.
--- -> "chest" | "pouch" | "gold", and the gold paid
+-- -> "chest" | "pouch" | "gold", the gold paid, and for a Pouch paid as Prize Tickets the tickets that
+-- went into the Ticket Jar and the TapCoins a full Jar paid instead
 N.POUCH_GOLD = 150                             -- seconds of the cat's own income for a Pouch past the week's 5
 function TCF:DeepdelveChest(chestKey, source)
   if PG.inIdle then return nil, 0 end
-  local got = self:PGChestDrop("dd", chestKey or "pouch", source or "Deepdelve")
-  if got then return got, 0 end
+  local got, tickets, jarCoins = self:PGChestDrop("dd", chestKey or "pouch", source or "Deepdelve")
+  if got then return got, 0, tickets, jarCoins end
   local gold = self:PGPay("dd", N.POUCH_GOLD, { uncapped = true })
   return "gold", gold
 end
