@@ -160,9 +160,12 @@ def _cohort(load_addon):
     day2 = sum(x[1] for x in recs) / len(recs)
     day3 = sum(x[2] for x in recs) / len(recs)
     fails = []
-    if day2 >= top:
-        fails.append("Uldaman waits for day 3, the mean day 2 record of %d cats: %.1f (%s)"
-                     % (COHORT, day2, "/".join(str(x[1]) for x in recs)))
+    # fixed seeds, so this is the same every run: the real build has 1 of 10 cats in Uldaman on day 2 and a
+    # mean of 134.5; a Pickaxe only a little too cheap (37 x 1.44^L) puts 5 of 10 there, a mean of 142.6
+    early = sum(1 for x in recs if x[1] >= top)
+    if day2 >= top - 5 or early > 3:
+        fails.append("Uldaman waits for day 3, the mean day 2 record of %d cats: %.1f, %d of them in Uldaman (%s)"
+                     % (COHORT, day2, early, "/".join(str(x[1]) for x in recs)))
     if day3 < top:
         fails.append("Uldaman comes on day 3, the mean day 3 record of %d cats: %.1f (%s)"
                      % (COHORT, day3, "/".join(str(x[2]) for x in recs)))
