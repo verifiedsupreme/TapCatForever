@@ -665,11 +665,25 @@ TEST = r'''
     check(s ~= TCF:CD("MAGE").trade and s.gold == 0 and s.renown == 0 and s.ops.mining[1].n == 0 and s.ops.cloth[1].n == 0, "the Warrior has its own trade")
     check(TCF:CD("MAGE").trade.ops.cloth[1].n == 120 and TCF:CD("MAGE").trade.renown == 3, "the Mage keeps its spots and Renown")
     TCF:SetClass("MAGE"); check(TCF:ProfState().ops.cloth[1].n == 120, "switching back shows the Mage's spots")
-    TapCatForeverDB.chars["Oldwar-Forever"] = { class = "WARRIOR", trade = { gold = 1, ops = { mining = { { n = 5, p = 0, run = false, mgr = false } } },
-      mats = { copper = 9 }, pickLvl = 4, skill = { mining = 30 }, last = time() } }
-    login("Oldwar"); s = TCF:ProfState()
+    -- time stands still from the save to the login: if the real clock ticked over a second in between,
+    -- the login counted that second of offline time, and that first ProfAdvance makes the 1.7.0
+    -- gathering-skill cut (30 became 10) before the check below (a flaky failure)
+    do
+      local realTime = time
+      local frozenT = realTime()
+      time = function() return frozenT end
+      TapCatForeverDB.chars["Oldwar-Forever"] = { class = "WARRIOR", trade = { gold = 1, ops = { mining = { { n = 5, p = 0, run = false, mgr = false } } },
+        mats = { copper = 9 }, pickLvl = 4, skill = { mining = 30 }, last = time() } }
+      login("Oldwar"); s = TCF:ProfState()
+      time = realTime
+    end
     check(s.ops.mining[1].n == 5 and s.mats.copper == 9 and TCF:ToolLevel("mining") == 4 and TCF:ProfSkill("mining") == 30, "an old Warrior keeps Mining: " ..
       tostring(s.ops.mining[1].n) .. " " .. tostring(s.mats.copper) .. " " .. tostring(TCF:ToolLevel("mining")) .. " " .. tostring(TCF:ProfSkill("mining")))
+    -- (1.7.0) the first tick cuts the old gathering skill to a third, once; the best is remembered
+    TCF:ProfAdvance(0.25)
+    check(TCF:ProfSkill("mining") == 10 and s.skillBest.mining == 30 and s.gatherCut170, "the old Warrior's Mining is cut once: " .. tostring(TCF:ProfSkill("mining")))
+    TCF:ProfAdvance(0.25)
+    check(TCF:ProfSkill("mining") == 10 and s.ops.mining[1].n == 5 and s.mats.copper == 9, "and only once")
     TapCatForeverDB.chars["Oldrogue-Forever"] = { class = "ROGUE", trade = { gold = 1 } }
     login("Oldrogue"); s = TCF:ProfState()
     check(s.ops.skinning[6] and TCF:ToolLevel() == 0 and s.mats and s.upgrades, "a sparse old save is repaired")
