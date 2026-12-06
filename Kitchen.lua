@@ -177,6 +177,31 @@ function K.MenuTier(n)
   if n >= K.FEAST then return 3, "Feast Service" elseif n >= K.DINNER then return 2, "Dinner Rush" elseif n >= K.LUNCH then return 1, "Lunch Rush" end
   return 0, "Breakfast"
 end
+-- why a dish isn't on this cat's menu (nil when it is)
+function K.MenuWhy(self, rkey, st)
+  local r = TCF.COOK_BY_KEY[rkey]
+  if not r then return "Unknown dish." end
+  for _, m in ipairs(K.MenuFor(self, st or self:KitchenState())) do if m.key == rkey then return nil end end
+  local c = self.CookState and self:CookState()
+  if not (c and c.known[rkey]) then return "It joins your menu once your cat learns the recipe in Cooking." end
+  local n, tier = K.KnownCount(self), K.Tier(r)
+  if tier >= 5 then
+    return string.format("%s joins the menu at the Feast Service, once your cat knows all %d recipes (it knows %d).", r[2], K.FEAST, n)
+  end
+  return string.format("Tier 4 dishes like %s join the menu at the Dinner Rush, once your cat knows %d recipes (it knows %d).", r[2], K.DINNER, n)
+end
+-- the menu tiers, for tooltips
+function K.MenuTiersText()
+  local h = {}
+  for _, k in ipairs(K.HOUSE) do local r = TCF.COOK_BY_KEY[k]; if r then h[#h + 1] = r[2] end end
+  return {
+    string.format("Tickets ask for the dishes your cat knows, and the house dishes (%s) are always on.", table.concat(h, " and ")),
+    string.format("Breakfast: under %d recipes known.", K.LUNCH),
+    string.format("Lunch Rush: %d recipes known. More kinds of customers come in.", K.LUNCH),
+    string.format("Dinner Rush: %d recipes known. Tier 4 dishes join the menu, and par is 10%% higher.", K.DINNER),
+    string.format("Feast Service: all %d recipes known. Pinchy's Luxury Feast joins the menu.", K.FEAST),
+  }
+end
 
 -- SV: the Kitchen Stars of a plain Good shift now (no VIP, combo, grill or Signature)
 function K.SV(self, st)
@@ -226,9 +251,8 @@ function TCF:KitchenSigCost(rkey, st)
   if lvl >= K.SIG_MAX then return nil, "Signature 20, the most." end
   local cost = K.SIG_BASE * K.Tier(r) * K.SIG_GROWTH ^ lvl
   if K.RankOf(st.pts) < K.SIG_RANK then return cost, "Signature Dishes open at kitchen rank 3 (Prep Cook)." end
-  local onMenu = false
-  for _, m in ipairs(K.MenuFor(self, st)) do if m.key == rkey then onMenu = true end end
-  if not onMenu then return cost, "That dish isn't on your menu yet." end
+  local off = K.MenuWhy(self, rkey, st)
+  if off then return cost, off end
   return cost
 end
 function TCF:KitchenBuySig(rkey)
@@ -441,6 +465,7 @@ local function potRecipe(sh, p)
 end
 -- the pot's contents changed: a dish it can cook starts the ring from nothing
 local function potChanged(sh, p)
+  sh.potVer = (sh.potVer or 0) + 1
   p.r = potRecipe(sh, p)
   if #p.ing == 0 then p.phase = "empty"
   elseif p.r then p.phase = "cook"
@@ -490,6 +515,7 @@ function Shift:Step(dt)
       p.t = p.t + dt
       if p.t >= p.glowT then
         p.phase = "smoke"; p.t = 0; p.ing = {}; p.r = nil
+        self.potVer = (self.potVer or 0) + 1
         self.burnt = self.burnt + 1
         self.combo = 0
         self:Push("burn", { pot = i })
@@ -528,6 +554,7 @@ function Shift:StartFire(i)
   local p = self.pots[i]
   if not p or p.fire then return end
   p.fire = { t = 0, clicks = 0, need = self.cfg.fireClicks }
+  self.potVer = (self.potVer or 0) + 1
   self.fires = self.fires + 1
   self:Push("fire", { pot = i })
 end
@@ -551,25 +578,39 @@ local function busy(p, key)
   return not recipeOf(list)
 end
 K.PotBusy = busy
--- the pot the next `key` goes into (the shelf's hover ring shows it), or nil when every pot is full
+-- the pot the next `key` goes into (the shelf's hover ring shows it), or nil and why: "busy" when the
+-- only pots with room are cooking a dish this ingredient would spoil (it never ruins a dish: take an
+-- ingredient out of the pot to change it), "full" when no pot has room
 function Shift:TargetPot(key)
   local p, idx = self.pots[self.sel], self.sel
   if not (p and canTake(p)) or busy(p, key) then
-    -- an empty pot first, then one being filled; a busy selected pot only when nothing else can take it
-    local keep, kept = p and canTake(p) and p, idx
+    -- an empty pot first, then one being filled
     p = nil
     for i, q in ipairs(self.pots) do if canTake(q) and #q.ing == 0 then p, idx = q, i; break end end
     if not p then for i, q in ipairs(self.pots) do if canTake(q) and not busy(q, key) then p, idx = q, i; break end end end
-    if not p and keep then p, idx = keep, kept end
-    if not p then for i, q in ipairs(self.pots) do if canTake(q) then p, idx = q, i; break end end end
+    if not p then
+      for _, q in ipairs(self.pots) do if canTake(q) then return nil, "busy" end end
+      return nil, "full"
+    end
   end
-  if not p then return nil end
   return idx, p
+end
+-- TargetPot for the shelf's hover ring and hint, worked out again only when the key, the picked pot or
+-- a pot changed (so nothing is built while the cursor rests on a crate)
+function Shift:HoverTarget(key)
+  local c = self.hoverCache
+  if not c then c = {}; self.hoverCache = c end
+  local ver = self.potVer or 0
+  if c.key ~= key or c.sel ~= self.sel or c.ver ~= ver then
+    c.key, c.sel, c.ver = key, self.sel, ver
+    c.idx, c.why = self:TargetPot(key)
+  end
+  return c.idx, c.why
 end
 function Shift:AddIng(key)
   if not live(self) or not TCF.MAT_BY_KEY[key] then return false end
   local idx, p = self:TargetPot(key)
-  if not p then self:Push("full"); return false end
+  if not idx then self:Push("full", { busy = p == "busy", pots = #self.pots }); return false end
   self.sel = idx
   p.ing[#p.ing + 1] = key
   potChanged(self, p)
@@ -628,6 +669,7 @@ function Shift:ClickFire(i)
   f.clicks = f.clicks + 1
   if f.clicks >= f.need then
     p.fire = nil
+    self.potVer = (self.potVer or 0) + 1
     self.firesOut = self.firesOut + 1
     self.score = self.score + K.FIRE_PTS
     if self.cfg.flambe then self.flambe = true end
@@ -730,10 +772,17 @@ function Shift:Result()
 end
 
 ---------------------------------------------------------------- a shift for the cat you play
--- steady income: every spot's income with no dish or potion in it (pre-Renown)
+-- steady income: every spot's income with no dish, potion or patrol-hide buff in it (pre-Renown). The
+-- Workshop's x2 for a minute after hiding from a patrol is taken out family by family
 function K.Steady(self)
   if not self.GatherIncome then return 0 end
   local inc = num(self:GatherIncome(), 0)
+  if TCF.FAMILY_KEYS and self.WorkshopSpeedMult then
+    for _, f in ipairs(TCF.FAMILY_KEYS) do
+      local sp = num(self:WorkshopSpeedMult(f, 1), 1)
+      if sp > 1 then inc = inc - num(self:GatherIncome(f), 0) * (1 - 1 / sp) end
+    end
+  end
   local fb = self.FoodBuff and num(self:FoodBuff("mining"), 1) or 1
   if fb > 0 then inc = inc / fb end
   return max(0, inc)
@@ -801,6 +850,8 @@ end
 -- the first click of a shift: the clock starts and a Fresh charge is used (unless saved)
 function TCF:KitchenBegin(sh)
   if not sh or sh.begun then return sh and sh.fresh end
+  -- a shift is made for one cat (its upgrades, rank and menu): another cat never starts it
+  if sh.cls and sh.cls ~= K.Cls(self) then return nil, "That shift was made for another cat." end
   K.active = sh
   sh.base = K.Steady(self)
   local st = self:KitchenState()
@@ -846,6 +897,8 @@ end
 
 function TCF:KitchenFinish(sh)
   if not sh or sh.paid then return sh and sh.res end
+  -- always paid to the cat that started it, whichever cat is played now
+  if sh.cls and sh.cls ~= K.Cls(self) and self.WithTradeClass then return self:WithTradeClass(sh.cls, TCF.KitchenFinish, sh) end
   sh.paid = true
   if K.active == sh then K.active = nil end
   sh.done = true
@@ -959,9 +1012,7 @@ function TCF:KitchenFinish(sh)
       end
     end
   end
-  if self.PGCheckMilestones then
-    for _, m in ipairs(self:PGCheckMilestones(KEY)) do if m.line then line(L, m.line, GOLD) end end
-  end
+  for _, l in ipairs(K.MilestoneLines(self)) do L[#L + 1] = l end
   if self.MarkDirty then self:MarkDirty() end
   return res
 end
@@ -974,9 +1025,29 @@ function K.Abandon(self, sh)
   return self:KitchenFinish(sh)
 end
 
+-- a /reload, logout or disconnect mid-shift: the shift is finished as it stands, so a Fresh charge it
+-- used still pays (PLAYER_LOGOUT comes before the saved data is written; the view's OnHide may not)
+function K.OnLogout(self)
+  local sh = K.active
+  if sh and sh.begun and not sh.paid then pcall(K.Abandon, self, sh) end
+end
+do
+  local f = CreateFrame and CreateFrame("Frame")
+  if f and f.SetScript then
+    pcall(f.RegisterEvent, f, "PLAYER_LOGOUT")   -- (pcall: the test mock doesn't list this event)
+    f:SetScript("OnEvent", function() K.OnLogout(TCF) end)
+  end
+end
+
 ---------------------------------------------------------------- Chef's Specials (sp_<dish>)
+-- kept in the Bag's Fish & Food tab, but never sold (Bag.lua: noSell) and never trimmed by the bag
 for _, r in ipairs(TCF.COOK_RECIPES or {}) do
-  if K.SPECIAL_KINDS[r[6]] then TCF.AddMat("sp_" .. r[1], "Chef's Special: " .. r[2], r[3], 0, "cooking") end
+  if K.SPECIAL_KINDS[r[6]] then
+    TCF.AddMat("sp_" .. r[1], "Chef's Special: " .. r[2], r[3], 0, "cooking")
+    local m = TCF.MAT_BY_KEY["sp_" .. r[1]]
+    m.noSell = true
+    m.use = "eating, from the Regulars tab of Rush Hour"
+  end
 end
 function K.GiveSpecial(self, dishKey)
   local r = TCF.COOK_BY_KEY[dishKey]
@@ -1012,6 +1083,24 @@ function TCF:KitchenEatSpecial(dishKey)
 end
 
 ---------------------------------------------------------------- regulars' gifts
+-- what K.Gift would give now: short (the card) and long (the tooltip). It changes nothing.
+function K.GiftPreview(self, reg)
+  local kind = reg.gift
+  if kind == "cos" then
+    local a = self:PGAccount(KEY)
+    if not (a.cos and a.cos.kitchen_spice) then return "the Pinch of Spice tap effect", "the Pinch of Spice tap effect, once for the account" end
+    kind = "special"
+  end
+  if kind == "hint" then
+    local st, c = self:KitchenState(), self:CookState()
+    for _, r in ipairs(TCF.COOK_RECIPES) do
+      if not c.known[r[1]] and not st.hints[r[1]] then return "a recipe hint", "a recipe hint: the ingredients of a dish your cat doesn't know yet" end
+    end
+  end
+  local fav = TCF.COOK_BY_KEY[reg.fav]
+  return "a Chef's Special", string.format("a Chef's Special, %s (or Kitchen Stars when today's %d Chef's Specials are made)",
+    fav and fav[2] or "their favourite", K.SPECIAL_DAY)
+end
 function K.Gift(self, reg)
   local st = self:KitchenState()
   if reg.gift == "cos" then
@@ -1056,7 +1145,11 @@ function K.GrantCos(self, id)
   return true
 end
 local function coinsOnce(self, flag, n)
-  if n and n > 0 and self:PGOnce(KEY, "coins_" .. flag, "account") and self.AddCoins then self:AddCoins(n); return n end
+  if n and n > 0 and self:PGOnce(KEY, "coins_" .. flag, "account") and self.AddCoins then
+    self:AddCoins(n)
+    K.msCoins = (K.msCoins or 0) + n   -- (K.MilestoneLines says so on the card)
+    return n
+  end
   return 0
 end
 K.CoinsOnce = coinsOnce
@@ -1089,28 +1182,49 @@ function K.Plaque(self, n)
 end
 
 local MILESTONES = {}
-local function addMS(key, name, test, reward, text) MILESTONES[#MILESTONES + 1] = { key = key, name = name, test = test, reward = reward, text = text } end
+-- text: what the milestone gives (lists); note: what the result card and chat say when it is reached
+-- (the TapCoins get a line of their own, only when this account really gets them)
+local function addMS(key, name, test, reward, text, note)
+  MILESTONES[#MILESTONES + 1] = { key = key, name = name, test = test, reward = reward, text = text, note = note }
+end
 for i = 2, #K.RANKS do
   local row = K.RANKS[i]
+  local opens = "Opens " .. (row.opens or "more of the kitchen") .. "."
   addMS("rank" .. i, row.name, function(self, st) return K.RankOf(st.pts) >= i end, function(self, st)
     if row.coins then coinsOnce(self, "rank" .. i, row.coins) end
     if row.cos then K.GrantCos(self, row.cos) end
     if row.title then title(self, row.title) end
-  end, "Opens " .. (row.opens or "more of the kitchen") .. "." .. (row.coins and string.format(" %d TapCoins once for the account.", row.coins) or ""))
+  end, opens .. (row.coins and string.format(" %d TapCoins once for the account.", row.coins) or ""), row.name .. " " .. opens:sub(1, 1):lower() .. opens:sub(2))
 end
 addMS("toque1", "First Toque", function(self, st) return st.toques >= 1 end, function(self) coinsOnce(self, "toque1", 100) end,
-  "Your first Toque: 100 TapCoins once for the account.")
+  "Your first Toque: 100 TapCoins once for the account.", "Your first Toque.")
 addMS("toque25", "25 Toques", function(self, st) return st.toques >= 25 end, function(self) title(self, "the Toque"); K.Plaque(self, 25) end,
-  "The title the Toque and the first Monument plaque.")
+  "The title the Toque and the first Monument plaque.", "25 Toques: the title the Toque.")
 addMS("toque60", "60 Toques", function(self, st) return st.toques >= 60 end, function(self) K.Plaque(self, 60) end,
-  "The second Monument plaque and the gilded lion statue.")
+  "The second Monument plaque and the gilded lion statue.", "60 Toques: the gilded lion statue.")
 addMS("toque100", "100 Toques", function(self, st) return st.toques >= 100 end, function(self) title(self, "Head Chef of the Lion's Pride"); K.Plaque(self, 100) end,
-  "The title Head Chef of the Lion's Pride and the third Monument plaque.")
+  "The title Head Chef of the Lion's Pride and the third Monument plaque.", "100 Toques: the title Head Chef of the Lion's Pride.")
 addMS("grand", "Grand Gourmet", function(self, st)
   return st.toques >= 150 and K.BookCount(st) >= #K.REGULARS and K.WallCount(st) >= #TCF.COOK_RECIPES
-end, function(self) title(self, "Grand Gourmet") end, "150 Toques, a full Regulars book and every plate on the Signature Wall.")
+end, function(self) title(self, "Grand Gourmet") end, "150 Toques, a full Regulars book and every plate on the Signature Wall.", "The title Grand Gourmet.")
 addMS("ladle", "Golden Ladle", function(self, st) return st.lifeStars >= 1e9 end, function(self) K.GrantCos(self, "kitchen_ladle") end,
-  "A billion Kitchen Stars: the Golden Ladle, once for the account.")
+  "A billion Kitchen Stars: the Golden Ladle, once for the account.", "A billion Kitchen Stars ever.")
+
+-- checks the milestones and returns what to tell the player: { text, color } lines
+function K.MilestoneLines(self)
+  local out = {}
+  if not self.PGCheckMilestones then return out end
+  K.msCoins = 0
+  local ok, hit = pcall(self.PGCheckMilestones, self, KEY)
+  local coins = K.msCoins or 0
+  K.msCoins = nil
+  for _, m in ipairs(ok and hit or {}) do
+    local text = m.note or m.text
+    if text then out[#out + 1] = { text = text, color = GOLD } end
+  end
+  if coins > 0 then out[#out + 1] = { text = string.format("+%d TapCoins, a one-time reward for the account", coins), color = ORANGE } end
+  return out
+end
 
 function K.DecorOn(st, d)
   return st.lifeStars >= d.life or (d.toques and st.toques >= d.toques) or false
@@ -1190,9 +1304,9 @@ function TCF:KitchenApron()
   -- the kit's run bookkeeping: the best shifts start over, every cap and charge is kept
   st.pg.best = {}
   st.pg.runs = (st.pg.runs or 0) + 1
-  if self.PGCheckMilestones then self:PGCheckMilestones(KEY) end
+  local lines = K.MilestoneLines(self)
   if self.MarkDirty then self:MarkDirty() end
-  return gain
+  return gain, lines
 end
 
 ---------------------------------------------------------------- test boosts

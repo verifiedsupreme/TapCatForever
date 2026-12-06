@@ -143,6 +143,8 @@ K.LUNCH, K.DINNER, K.FEAST = 5, 9, 13
 K.DINNER_PAR = 1.10
 -- the house dishes Innkeeper Farley keeps on the menu for a cook who knows none yet
 K.HOUSE = { "d_wolf", "d_smallfish" }
+-- shorter names for the ticket's one line of text (the tooltip has the full name)
+K.TICKET_NAME = { d_feast = "Pinchy's Feast", d_snapper = "Mud Snapper" }
 function K.Tier(r)
   local skill = r and (r[5] or 1) or 1
   return math.max(1, math.min(5, 1 + math.floor(skill / 75)))
@@ -154,35 +156,36 @@ K.HARD_RANK, K.HARD_PATIENCE, K.HARD_FIRES, K.HARD_PAR, K.HARD_PTS = 9, 0.5, 2, 
 -- the test bot needs an action about every 0.45 s for it, against about 0.6 s for a normal Gold)
 
 ---------------------------------------------------------------- customers and the regulars
--- the cat faces on tickets (Art/kitchen/faces.tga, 8 across): 1-6 always, 7-8 from the Lunch Rush
+-- the cat faces on tickets (Art/kitchen/faces.tga, 16 across, 2 rows): walk-ins 1-6 always, 7-8 from the
+-- Lunch Rush; 9-20 are the regulars' own faces (tools/make_kitchen_art.py)
 K.FACES, K.FACES_EARLY = 8, 6
 -- the 12 regulars of the Lion's Pride: who they are, where they come from, their favourite dish
 -- and the gift they give after 10 favourites (hint: a recipe hint, special: a Chef's Special,
 -- cos: a cosmetic, once per account)
 K.REGULARS = {
-  { key = "farley",  name = "Innkeeper Farley",   from = "the Lion's Pride Inn, Goldshire", fav = "d_wolf",     face = 1, gift = "cos",
+  { key = "farley",  name = "Innkeeper Farley",   from = "the Lion's Pride Inn, Goldshire", fav = "d_wolf",     face = 9, gift = "cos",
     line = "Runs the Lion's Pride and lends you the kitchen. Knows good wolf meat when he smells it." },
-  { key = "remy",    name = "Remy \"Two Times\"", from = "Goldshire",                        fav = "d_smallfish", face = 2, gift = "hint",
+  { key = "remy",    name = "Remy \"Two Times\"", from = "Goldshire",                        fav = "d_smallfish", face = 10, gift = "hint",
     line = "Says everything twice. Orders the smallfish twice too." },
-  { key = "dughan",  name = "Marshal Dughan",     from = "Goldshire",                        fav = "d_snapper",  face = 3, gift = "special",
+  { key = "dughan",  name = "Marshal Dughan",     from = "Goldshire",                        fav = "d_snapper",  face = 11, gift = "special",
     line = "Keeps the peace in Goldshire and likes his snapper with a little mud." },
-  { key = "salma",   name = "Salma Saldean",      from = "Saldean's Farm, Westfall",         fav = "d_stew",     face = 4, gift = "hint",
+  { key = "salma",   name = "Salma Saldean",      from = "Saldean's Farm, Westfall",         fav = "d_stew",     face = 12, gift = "hint",
     line = "Makes the best Westfall Stew in the kingdom and checks that yours is close." },
-  { key = "tharynn", name = "Tharynn Bouden",     from = "Elwynn Forest",                    fav = "d_egg",      face = 5, gift = "hint",
+  { key = "tharynn", name = "Tharynn Bouden",     from = "Elwynn Forest",                    fav = "d_egg",      face = 13, gift = "hint",
     line = "Sells trade goods by the road and swears by an egg baked with Peacebloom." },
-  { key = "kelsey",  name = "Kelsey Yance",       from = "Booty Bay",                        fav = "d_raptor",   face = 6, gift = "special",
+  { key = "kelsey",  name = "Kelsey Yance",       from = "Booty Bay",                        fav = "d_raptor",   face = 14, gift = "special",
     line = "Booty Bay's cook. Sends her own raptors back if they come out cold." },
-  { key = "heming",  name = "Old Man Heming",     from = "Booty Bay",                        fav = "d_cod",      face = 1, gift = "hint",
+  { key = "heming",  name = "Old Man Heming",     from = "Booty Bay",                        fav = "d_cod",      face = 15, gift = "hint",
     line = "Fishes the docks of Booty Bay and tells you about the one that got away." },
-  { key = "dirge",   name = "Dirge Quikcleave",   from = "Gadgetzan, Tanaris",               fav = "d_chili",    face = 2, gift = "hint",
+  { key = "dirge",   name = "Dirge Quikcleave",   from = "Gadgetzan, Tanaris",               fav = "d_chili",    face = 16, gift = "hint",
     line = "Cooks for all of Gadgetzan and likes his chili hot enough to melt goggles." },
-  { key = "nat",     name = "Nat Pagle",          from = "Dustwallow Marsh",                 fav = "d_soup",     face = 3, gift = "special",
+  { key = "nat",     name = "Nat Pagle",          from = "Dustwallow Marsh",                 fav = "d_soup",     face = 17, gift = "special",
     line = "The finest angler there is. Has opinions about how long a Nightfin should simmer." },
-  { key = "daryl",   name = "Daryl Riknussun",    from = "Ironforge",                        fav = "d_omelet",   face = 4, gift = "hint",
+  { key = "daryl",   name = "Daryl Riknussun",    from = "Ironforge",                        fav = "d_omelet",   face = 18, gift = "hint",
     line = "Teaches cooking in Ironforge and judges an omelet by its size." },
-  { key = "gubber",  name = "Gubber Blump",       from = "Auberdine, Darkshore",             fav = "d_salmon",   face = 5, gift = "special",
+  { key = "gubber",  name = "Gubber Blump",       from = "Auberdine, Darkshore",             fav = "d_salmon",   face = 19, gift = "special",
     line = "Fishes the coast of Darkshore and never says no to Smoked Sagefish." },
-  { key = "kah",     name = "Kah Mistrunner",     from = "Thunder Bluff",                    fav = "d_mightfish", face = 6, gift = "hint",
+  { key = "kah",     name = "Kah Mistrunner",     from = "Thunder Bluff",                    fav = "d_mightfish", face = 20, gift = "hint",
     line = "A fishing master from Thunder Bluff who came a long way for a Mightfish Steak." },
 }
 K.REGULAR_BY_KEY = {}

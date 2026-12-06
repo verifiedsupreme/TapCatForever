@@ -27,19 +27,19 @@ local function upgradeEffect(u, lvl, st)
   local k = u.key
   if k == "knives" then return string.format("x%.1f Kitchen Stars", 1.12 ^ lvl)
   elseif k == "benches" then return string.format("Customers wait %d%% longer", floor((1 / max(0.36, 1 - 0.08 * lvl) - 1) * 100 + 0.5))
-  elseif k == "pot" then return string.format("Glow %.1f s, Perfect zone +%d%%", KD().GLOW + KD().GLOW_PER * lvl, lvl * 5)
-  elseif k == "larder" then return ({ [0] = "Decoys look like everything else", "Decoys turn red when you point at them", "One decoy left", "No decoys, sorted shelf" })[min(3, lvl)]
+  elseif k == "pot" then return string.format("Glow %.1f s, Perfect +%d%%", KD().GLOW + KD().GLOW_PER * lvl, lvl * 5)
+  elseif k == "larder" then return ({ [0] = "Decoys look like the rest", "Pointed-at decoys turn red", "One decoy left", "No decoys, sorted shelf" })[min(3, lvl)]
   elseif k == "tipjar" then return string.format("x%.1f Kitchen Stars", 1.25 ^ lvl)
   elseif k == "bell" then return string.format("Combo cap %d", 10 + 2 * lvl)
-  elseif k == "blanket" then return lvl >= 3 and "Fires take 3 clicks and leave a Flambe plate" or string.format("Fires take %d clicks", max(3, 5 - lvl))
+  elseif k == "blanket" then return lvl >= 3 and "Fires: 3 clicks, then a Flambe" or string.format("Fires take %d clicks", max(3, 5 - lvl))
   elseif k == "burner" then return string.format("%d %s", 1 + min(2, lvl), lvl >= 1 and "pots" or "pot")
   elseif k == "crew" then
     if lvl < 1 then return "No crew yet" end
-    return string.format("A shift every %d min, %d%% of a plain shift", floor(KD().CrewEvery(lvl) / 60 + 0.5), floor(KD().CrewQ(lvl) * 100 + 0.5))
-  elseif k == "cellar" then return string.format("The crew works %d hours while you're away", floor(KD().CellarSecs({ up = { cellar = lvl } }) / 3600 + 0.5))
+    return string.format("Every %d min, %d%% of a shift", floor(KD().CrewEvery(lvl) / 60 + 0.5), floor(KD().CrewQ(lvl) * 100 + 0.5))
+  elseif k == "cellar" then return string.format("The crew works %d h while away", floor(KD().CellarSecs({ up = { cellar = lvl } }) / 3600 + 0.5))
   elseif k == "chalk" then return string.format("VIPs %d%%, x%.1f Kitchen Stars", floor((KD().VIP_CHANCE + KD().VIP_PER * lvl) * 100 + 0.5), 2 + 0.1 * lvl)
-  elseif k == "grill" then return lvl < 1 and "No grill yet" or string.format("Grilled dishes x%.1f Kitchen Stars", 3 + 0.5 * (lvl - 1))
-  elseif k == "corner" then return string.format("Regulars %d%% of tickets, favourites x%.2f", floor((KD().REG_SHARE + KD().REG_PER * lvl) * 100 + 0.5), 1 + 0.03 * lvl)
+  elseif k == "grill" then return lvl < 1 and "No grill yet" or string.format("Grilled x%.1f Kitchen Stars", 3 + 0.5 * (lvl - 1))
+  elseif k == "corner" then return string.format("Regulars %d%%, favourites x%.2f", floor((KD().REG_SHARE + KD().REG_PER * lvl) * 100 + 0.5), 1 + 0.03 * lvl)
   elseif k == "twodish" then return lvl >= 1 and "Two-dish tickets come" or "One dish a ticket"
   elseif k == "gilded" then return string.format("+%d%% Kitchen Stars", 2 * lvl) end
   return ""
@@ -174,7 +174,15 @@ local function refreshUpgrades()
     row.name:SetText(known and string.format("%s |cffaaaaaa%d|r", r[2], lvl) or (c.known[r[1]] and ("|cff888888" .. r[2] .. "|r") or "|cff888888???|r"))
     local cost, why = TCF:KitchenSigCost(r[1], st)
     if not cost then row.buy:SetText("|cff20ff20On the wall|r"); row.buy:SetEnabled(false)
-    elseif why then row.buy:SetText("|cffaaaaaa" .. (known and "Rank 3" or "Not on menu") .. "|r"); row.buy:SetEnabled(false)
+    elseif why then
+      local label = "Rank 3"
+      if not known then
+        local tier = KD().Tier(r)
+        if not c.known[r[1]] then label = "Not learned"
+        elseif tier >= 5 then label = string.format("At %d recipes", KD().FEAST)
+        else label = string.format("At %d recipes", KD().DINNER) end
+      end
+      row.buy:SetText("|cffaaaaaa" .. label .. "|r"); row.buy:SetEnabled(false)
     else
       local can = st.stars >= cost
       row.buy:SetText(string.format("%s%s|r", can and "|cffffd100" or "|cffff5050", big(cost)))
@@ -184,7 +192,6 @@ local function refreshUpgrades()
 end
 
 ---------------------------------------------------------------- Regulars
-local GIFT_TEXT = { hint = "a recipe hint", special = "a Chef's Special", cos = "the Pinch of Spice tap effect" }
 local function buildRegulars(page)
   local Ui = U()
   local W = { cards = {} }
@@ -212,8 +219,13 @@ local function buildRegulars(page)
       tt:AddLine(reg.from, 0.8, 0.8, 0.8)
       tt:AddLine(reg.line, 1, 1, 1, true)
       tt:AddLine(string.format("Favourite: %s. Served %d of %d.", UIK.DishName(reg.fav), min(n, KD().REG_GOAL), KD().REG_GOAL), 1, 0.82, 0, true)
+      local off = KD().MenuWhy(TCF, reg.fav, st)
+      if off then tt:AddLine("Not on your menu yet. " .. off, 1, 0.5, 0.4, true) end
       if st.gifts[reg.key] then tt:AddLine("Their gift is given. They still come back for more.", 0.45, 1, 0.45, true)
-      else tt:AddLine("After 10 favourites they leave a gift: " .. GIFT_TEXT[reg.gift] .. ".", 0.6, 1, 0.6, true) end
+      else
+        local _, long = KD().GiftPreview(TCF, reg)
+        tt:AddLine("After 10 favourites they leave a gift: " .. long .. ".", 0.6, 1, 0.6, true)
+      end
       tt:AddLine("Regulars come for 10% of tickets (more with Regulars' Corner) and mostly order their favourite when it's on your menu.", 0.75, 0.75, 0.75, true)
     end)
     W.cards[i] = c
@@ -281,7 +293,7 @@ local function refreshRegulars()
     c.fav:SetText(string.format("%s%s|r", menu[reg.fav] and "|cffffffff" or "|cff888888", UIK.DishName(reg.fav)) .. (menu[reg.fav] and "" or " |cff888888(not on menu)|r"))
     c.bar:SetWidth(max(1, 192 * min(1, n / KD().REG_GOAL)))
     if done then c.bar:SetVertexColor(0.45, 1, 0.45) else c.bar:SetVertexColor(0.78, 0.55, 1) end
-    c.prog:SetText(done and "|cff20ff20Gift given|r" or string.format("%d / %d, then %s", min(n, KD().REG_GOAL), KD().REG_GOAL, GIFT_TEXT[reg.gift]))
+    c.prog:SetText(done and "|cff20ff20Gift given|r" or string.format("%d / %d, then %s", min(n, KD().REG_GOAL), KD().REG_GOAL, (KD().GiftPreview(TCF, reg))))
     c.face:SetDesaturated(n == 0)
   end
   local list = KD().Specials(TCF)
@@ -418,6 +430,11 @@ local function buildApron(page)
     if gain then
       TCF:PlaySound("level")
       TCF:Print(string.format("You hung up your apron at the Lion's Pride: +%d %s. You now have %d.", gain, gain == 1 and "Toque" or "Toques", TCF:KitchenState().toques))
+      -- what the new Toques reached (the first Toque's TapCoins, titles)
+      for _, l in ipairs(type(why) == "table" and why or {}) do
+        local c = l.color or GOLD
+        TCF:Print(string.format("  |cff%02x%02x%02x%s|r", floor(c[1] * 255), floor(c[2] * 255), floor(c[3] * 255), tostring(l.text)), true)
+      end
       if UIK.NewShift then UIK.NewShift() end
     elseif why then TCF:Print(why) end
     refreshAll()

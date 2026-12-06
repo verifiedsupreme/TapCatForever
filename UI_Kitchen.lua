@@ -90,8 +90,12 @@ local function matIcon(k) local m = TCF.MAT_BY_KEY[k]; return TCF.Icon(m and m.i
 local function dishName(k) local r = TCF.COOK_BY_KEY[k]; return r and r[2] or tostring(k) end
 local function dishIcon(k) local r = TCF.COOK_BY_KEY[k]; return TCF.Icon(r and r[3] or "INV_Misc_Food_15") end
 UIK.DishName, UIK.DishIcon, UIK.MatName, UIK.MatIcon = dishName, dishIcon, matName, matIcon
--- the face sheet: 8 cat faces side by side
-local function faceCoords(t, f) f = max(1, min(8, f or 1)); t:SetTexCoord((f - 1) / 8, f / 8, 0, 1) end
+-- the face sheet: 16 cat faces across, 2 rows (1-8 walk-ins, 9-20 the regulars)
+local function faceCoords(t, f)
+  f = max(1, min(32, floor(f or 1))) - 1
+  local c, r = f % 16, floor(f / 16)
+  t:SetTexCoord(c / 16, (c + 1) / 16, r / 2, (r + 1) / 2)
+end
 UIK.FaceCoords = faceCoords
 
 local S
@@ -105,7 +109,7 @@ UIK.LockedShift = locked
 -- Dragonbreath switch) the next shift is made again, so it always has everything you own
 local function makeKey()
   local st = TCF:KitchenState()
-  local parts = { tostring(TCF:KitchenOpen()), tostring(KD().RankOf(st.pts)), tostring(st.hard), tostring(KD().KnownCount(TCF)) }
+  local parts = { tostring(KD().Cls(TCF)), tostring(TCF:KitchenOpen()), tostring(KD().RankOf(st.pts)), tostring(st.hard), tostring(KD().KnownCount(TCF)) }
   for _, u in ipairs(KD().UPGRADES) do parts[#parts + 1] = tostring(st.up[u.key] or 0) end
   local sig = 0
   for _, v in pairs(st.sig) do sig = sig + v end
@@ -120,7 +124,7 @@ local function newShift()
   local st = TCF:KitchenState()
   local sh, why = TCF:KitchenNewShift({ hard = st.hard })
   S.sh, S.why, S.res = sh, why, nil
-  S.cls = TCF.db and TCF.db.class
+  S.cls = KD().Cls(TCF)
   S.key = sh and makeKey() or nil
   S.tx, S.flash, S.pop = {}, {}, {}
   S.parts:Clear(); S.floats:Clear()
@@ -180,7 +184,7 @@ local function finish()
   S.parts:Emit(FW / 2, 200, 22, "sparkle", { color = m.color })
   if (res.gold or 0) > 0 then S.parts:Emit(PAW_X, PAW_Y, 16, "coins", FX_COINS) end
   if m.pts > 0 then
-    S.stamp:Play({ key = m.key, name = m.name, word = res.free and "practice" or "medal", color = m.color }, S.parts)
+    S.stamp:Play({ key = m.key, name = m.name, word = res.free and "practice" or "medal", color = m.color }, S.resParts)
     if m.key == "gold" then TCF:PGSound("level", 1) else TCF:PGSound("loot", 2) end
   else TCF:PGSound("click", 2) end
   UIK.ShowResult(res)
@@ -211,7 +215,10 @@ local function events()
       local x, y = potXY(e.pot)
       S.parts:Emit(x, y - 40, 4, "chips", FX_CHIPS)
     elseif k == "full" then
-      float("Every pot is busy", FW / 2 - 70, SHELF_Y - 30, GREY)
+      local many = (e.pots or 1) > 1
+      local text = many and "Every pot is full" or "The pot is full"
+      if e.busy then text = many and "Every pot is cooking a dish" or "The pot is cooking a dish" end
+      float(text, FW / 2 - 70, SHELF_Y - 30, GREY)
     elseif k == "glow" then
       local x, y = potXY(e.pot)
       S.parts:Emit(x, y - 10, 10, "sparkle", FX_PERFECT)
@@ -309,7 +316,14 @@ end
 local function begin()
   local sh = S and S.sh
   if not sh or sh.begun or sh.done then return end
-  TCF:KitchenBegin(sh)
+  -- a shift waiting for the bell was made for the cat played then: another cat (or new upgrades)
+  -- gets a shift of its own first
+  if sh.cls ~= KD().Cls(TCF) or stale() then
+    UIK.Refresh()
+    sh = S.sh
+    if not sh or sh.begun or sh.done or sh.cls ~= KD().Cls(TCF) or S.locked:IsOpen() then return end
+  end
+  if not TCF:KitchenBegin(sh) and not sh.begun then return end
   S.start:Hide()
   S.parts:Emit(FW / 2, POT_Y, 1, "ring")
   TCF:PGSound("click", 2)
@@ -345,7 +359,7 @@ local function drawTicketContent(f, t)
     if k then
       local r = TCF.COOK_BY_KEY[k]
       row.icon:SetTexture(dishIcon(k))
-      row.name:SetText(dishName(k))
+      row.name:SetText(KD().TICKET_NAME[k] or dishName(k))
       for n = 1, 3 do
         local ing = r and r[4][n]
         setShown(row.ings[n], ing ~= nil)
@@ -411,7 +425,7 @@ local function renderPots(e)
   -- the ring sits on the pot the next ingredient goes into: the hovered shelf item's pot, else the picked one
   local target = sh.sel
   local hv = live and S.hover and S.shelf[S.hover]
-  if hv and hv.key and sh.TargetPot then target = sh:TargetPot(hv.key) or sh.sel end
+  if hv and hv.key and sh.HoverTarget then target = sh:HoverTarget(hv.key) end
   for i, p in ipairs(sh.pots) do
     local v = S.pots[i]
     if not v then break end
@@ -613,9 +627,14 @@ local function renderHint()
   if S.hover and sh.begun and not sh.done then
     local v = S.shelf[S.hover]
     if v and v.key then
-      if v.hintKey ~= v.key or v.hintRed ~= v.red then
-        v.hintKey, v.hintRed = v.key, v.red
-        v.hintText = v.red and (matName(v.key) .. ": no ticket wants this one.") or (matName(v.key) .. ": click to drop it in the pot.")
+      local _, why = sh:HoverTarget(v.key)
+      if v.hintKey ~= v.key or v.hintRed ~= v.red or v.hintWhy ~= why then
+        v.hintKey, v.hintRed, v.hintWhy = v.key, v.red, why
+        if v.red then v.hintText = matName(v.key) .. ": no ticket wants this one."
+        elseif why == "busy" then
+          v.hintText = matName(v.key) .. ": " .. (#sh.pots > 1 and "every pot is cooking" or "the pot is cooking") .. ". Plate the dish first, or click an ingredient in a pot to take it out."
+        elseif why == "full" then v.hintText = matName(v.key) .. ": no pot has room right now."
+        else v.hintText = matName(v.key) .. ": click to drop it in the pot." end
       end
       setHint(v.hintText)
       return
@@ -649,6 +668,7 @@ function UIK.Render(e)
   local dx, dy = S.shake:Update(e)
   S.field:ClearAllPoints(); S.field:SetPoint("TOPLEFT", S.page, "TOPLEFT", dx, dy)
   S.parts:Update(e); S.floats:Update(e); S.banner:Update(e)
+  if S.result:IsShown() then S.resParts:Update(e) end
   renderTickets(e)
   renderPots(e)
   renderGrill(e)
@@ -813,6 +833,19 @@ local function buildSide(parent)
     tt:AddLine("A Gold medal in Dragonbreath Hour brings a rare find from your best spot: 1 a day per cat, 3 a day for the account.", 0.78, 0.55, 1, true)
   end)
   side.info = Ui.Text(side, "GameFontHighlightSmall", "", "LEFT"); side.info:SetPoint("TOPLEFT", 12, -258); side.info:SetWidth(198)
+  -- the menu line (the first line of the info): how the menu grows
+  local mt = CreateFrame("Frame", nil, side); mt:SetSize(198, 16); mt:SetPoint("TOPLEFT", 10, -256); mt:EnableMouse(true)
+  Ui.Tip(mt, function(tt)
+    local n = KD().KnownCount(TCF)
+    local _, name = KD().MenuTier(n)
+    tt:AddLine("The menu: " .. name, 1, 0.82, 0)
+    for i, l in ipairs(KD().MenuTiersText()) do tt:AddLine(l, i == 1 and 1 or 0.8, i == 1 and 1 or 0.8, i == 1 and 1 or 0.8, true) end
+    local nxt = n < KD().LUNCH and KD().LUNCH or n < KD().DINNER and KD().DINNER or n < KD().FEAST and KD().FEAST or nil
+    if nxt then
+      local _, nn = KD().MenuTier(nxt)
+      tt:AddLine(string.format("Your cat knows %d of %d recipes. %d more for the %s. Learn recipes in the Kitchen view of Cooking.", n, #TCF.COOK_RECIPES, nxt - n, nn), 0.6, 1, 0.6, true)
+    else tt:AddLine(string.format("Your cat knows all %d recipes.", n), 0.6, 1, 0.6, true) end
+  end)
   side.info:SetTextColor(0.9, 0.85, 0.7)
   if side.info.SetSpacing then side.info:SetSpacing(3) end
 end
@@ -873,7 +906,7 @@ local function buildTickets(field)
       local row = {}
       row.root = CreateFrame("Frame", nil, f); row.root:SetSize(TICKET_W - 12, 40); row.root:SetPoint("TOPLEFT", 6, -48 - (j - 1) * 38)
       row.icon = tex(row.root, "ARTWORK", nil, 26, 26); row.icon:SetPoint("TOPLEFT", 4, -2); row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-      row.name = Ui.Text(row.root, "GameFontHighlightSmall", "", "LEFT"); row.name:SetPoint("TOPLEFT", 34, 0); row.name:SetWidth(98)
+      row.name = Ui.Text(row.root, "GameFontHighlightSmall", "", "LEFT"); row.name:SetPoint("TOPLEFT", 34, 0); row.name:SetWidth(104)
       row.name:SetTextColor(INK[1], INK[2], INK[3])
       if row.name.SetWordWrap then row.name:SetWordWrap(false) end
       if row.name.SetShadowOffset then row.name:SetShadowOffset(0, 0) end
@@ -1092,7 +1125,6 @@ local function buildPlay(page)
   S.floats = TCF.UI.PG.Floats(field, { max = 12, level = 35 })
   S.banner = TCF.UI.PG.Banner(field, 440, 60); S.banner:SetPoint("TOP", 0, -150)
   S.shake = TCF.UI.PG.Shaker()
-  S.stamp = TCF.UI.PG.GradeStamp(field, 110); S.stamp:SetPoint("CENTER", field, "CENTER", 0, 40)
   -- the bell that opens the kitchen
   local start = CreateFrame("Button", nil, field)
   start:SetSize(250, 70); level(start, field, 40)
@@ -1120,6 +1152,10 @@ local function buildPlay(page)
   -- the result card
   local O = TCF.UI.PG.Overlay(field, { w = 500, h = 330, title = "The shift is over", dim = 0.35 })
   S.result = O
+  -- the medal stamp lands on the card's top right corner (above the card, clear of its lines), with
+  -- sparkles of its own
+  S.stamp = TCF.UI.PG.GradeStamp(O.box, 88); S.stamp:SetPoint("CENTER", O.box, "TOPRIGHT", -34, -22)
+  S.resParts = TCF.UI.PG.Particles(O.box, { max = 40, level = 60 })
   O.medal = Ui.Text(O.content, "GameFontNormalLarge", "", "CENTER"); O.medal:SetPoint("TOP", 0, -2)
   O.stats = Ui.Text(O.content, "GameFontHighlightSmall", "", "CENTER"); O.stats:SetPoint("TOP", 0, -26); O.stats:SetWidth(470)
   O.lines = {}
@@ -1147,7 +1183,9 @@ local function buildPlay(page)
   end)
   L.try:SetPoint("BOTTOM", 0, 8)
   buildSide(page)
-  TCF.UI.PG.Driver(page, { step = 1 / 60, max = 8, onStep = function(dt) UIK.Step(dt) end, onRender = function(e) UIK.Render(e) end })
+  -- the shift runs on real time: a slow frame catches up in 1/60 s steps (up to 4 seconds a frame, which
+  -- only a stall could pass), so a low frame rate never slows the clock, the patience or the glow
+  TCF.UI.PG.Driver(page, { step = 1 / 60, max = 240, onStep = function(dt) UIK.Step(dt) end, onRender = function(e) UIK.Render(e) end })
 end
 
 function UIK.CheckLocked()
@@ -1197,7 +1235,7 @@ end
 function UIK.Refresh()
   if not (view and S) then return end
   -- another cat now: its own shift (one in progress stays with the cat that started it)
-  if S.cls ~= (TCF.db and TCF.db.class) and not locked() then
+  if S.cls ~= KD().Cls(TCF) and not locked() then
     S.result:Hide(); S.stamp:Hide(); S.locked:Hide(); S.tried = nil
     newShift()
   end
@@ -1206,9 +1244,10 @@ function UIK.Refresh()
     if stale() and not (S.result and S.result:IsOpen()) then newShift() end
     UIK.DrawStove(); UIK.RefreshSide(); refreshStart(); UIK.CheckLocked()
   elseif UIK.Hub and UIK.Hub.Refresh then UIK.Hub.Refresh(k) end
+  -- (the sign's sub line is 134 px: the Kitchen Stars alone; the rank is on the side panel)
   local st = TCF:KitchenState()
-  local _, row = TCF:KitchenRank(st)
-  view:SetSign(nil, TCF:KitchenOpen() and string.format("Goldshire, %s  %s %s", row.name, UIK.StarIcon(12), big(st.stars)) or "The Lion's Pride, Goldshire")
+  local sub = TCF:KitchenOpen() and string.format("%s %s Kitchen Stars", UIK.StarIcon(12), big(st.stars)) or "The Lion's Pride, Goldshire"
+  if view.signSub ~= sub then view.signSub = sub; view:SetSign(nil, sub) end
 end
 
 -- a shift's result card as chat lines (a shift ended by Back has no card to show)
@@ -1240,6 +1279,9 @@ local function build(win)
       if not S.sh or S.sh.done then newShift() end
       UIK.SelectTab(v.tabKey or "play")
     end,
+    -- shown again (back from another main tab, or the window reopened): the cat, its upgrades and
+    -- recipes may have changed meanwhile, so a shift not begun yet is made again
+    onShow = function(v) if not locked() then UIK.Refresh() end end,
     onClose = function(v)
       if locked() then
         -- Back mid-shift: the view is gone, so what the shift paid goes to chat instead of the card
@@ -1275,7 +1317,8 @@ local function build(win)
   buildPlay(view.pages.play)
   if UIK.Hub and UIK.Hub.Build then UIK.Hub.Build(view) end
   -- the help card
-  local H = TCF.UI.PG.Overlay(view.area, { w = 640, h = 420, title = "Rush Hour at the Lion's Pride", dim = 0.5 })
+  -- (above every card of the kitchen and the tabs: the locked card, the result card, the Apron confirm)
+  local H = TCF.UI.PG.Overlay(view.area, { w = 640, h = 420, title = "Rush Hour at the Lion's Pride", dim = 0.5, level = 150 })
   view.help = H
   H.text = Ui.Text(H.content, "GameFontHighlightSmall", "", "LEFT"); H.text:SetPoint("TOPLEFT", 12, -4); H.text:SetWidth(604)
   UIK.HelpText()
@@ -1289,9 +1332,10 @@ function UIK.HelpText()
   local st = TCF:KitchenState()
   local open = TCF:KitchenOpen()
   view.help.text:SetText(table.concat({
-    "|cffffd100Cook.|r Innkeeper Farley lends you the kitchen of the Lion's Pride for a 75 second shift. Ring the bell and customers pin tickets on the rail. Each ticket shows a dish and its ingredients. Click the ingredients on the larder shelf to drop them in the pot (click one in the pot to take it out).",
+    "|cffffd100Cook.|r Innkeeper Farley lends you the kitchen of the Lion's Pride for a 75 second shift. Ring the bell and customers pin tickets on the rail. Each ticket shows a dish and its ingredients. Click the ingredients on the larder shelf to drop them in the pot (click one in the pot to take it out). A pot that is cooking keeps its dish: start the next one in a free pot.",
     "|cffffd100Plate.|r A pot with the right ingredients fills its ring and then glows gold. Click it while it glows to plate the dish: the bright middle of the glow is a Perfect plate, worth more. Wait too long and it burns, and a burnt pot can catch fire. Click a fire a few times to put it out.",
-    "|cffffd100Serve.|r The dish lands in your paw. Click the ticket that ordered it. Serve quickly, keep a combo going and look out for VIPs (double score, half the patience). A wrong dish breaks your combo. Plating another dish moves the one in your paw to the pass. Finer dishes score more, so every recipe you learn helps. Leaving the kitchen mid-shift ends the shift as it stands.",
+    "|cffffd100Serve.|r The dish lands in your paw. Click the ticket that ordered it. Serve quickly, keep a combo going and look out for VIPs (double score, half the patience). A wrong dish breaks your combo. Plating another dish moves the one in your paw to the pass. Leaving the kitchen mid-shift ends the shift as it stands.",
+    string.format("|cffffd100The menu.|r Tickets ask for the dishes your cat knows, plus two house dishes. Finer dishes score more, and the menu grows with your recipes: Lunch Rush at %d, Dinner Rush at %d (tier 4 dishes join, par is 10%% higher) and Feast Service at all %d (Pinchy's Luxury Feast joins).", KD().LUNCH, KD().DINNER, KD().FEAST),
     string.format("|cffffd100Medals and tips.|r Reach par for Gold, three quarters of it for Silver, half for Bronze. Medals raise your kitchen rank, which opens new stations. A Fresh shift (you store %d, one comes back every 8 hours%s) pays Trade Gold tips, up to %d seconds of your cat's own income at par. It also teaches Cooking, and a Perfect plate can become a Chef's Special.", KD().FRESH_MAX, open and "" or " once Cooking is open", KD().TipCap(st)),
     "|cffffd100Kitchen Stars.|r Every dish earns Kitchen Stars. They buy upgrades: sharper knives, a second burner, the grill, the Night Crew who cook while you're away, and more. From rank 6 you can Hang Up the Apron to start a new run for Toques, which raise your Kitchen Stars for good.",
     "|cffffd100Regulars.|r Twelve familiar faces from all over Azeroth eat at the Lion's Pride. Serve a regular their favourite dish 10 times and they leave you a gift.",
@@ -1326,7 +1370,9 @@ do
       if acc < 1 then return end
       acc = 0
       if view and view:IsOpen() and view:IsShown() then
-        if view.tabKey ~= "play" then UIK.Refresh() else UIK.RefreshSide(); refreshStart() end
+        -- (the play tab makes a new shift only when the cat changed: Refresh would redraw it all)
+        if view.tabKey ~= "play" or (S and S.cls ~= KD().Cls(TCF) and not locked()) then UIK.Refresh()
+        else UIK.RefreshSide(); refreshStart() end
       end
     end)
   end

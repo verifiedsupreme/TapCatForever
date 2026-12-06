@@ -56,7 +56,8 @@ function TCF:MatBagTrim()
   end
   local sold = 0
   for k, n in pairs(s.mats) do
-    if type(n) == "number" then
+    local nm = TCF.MAT_BY_KEY[k]
+    if type(n) == "number" and not (nm and nm.noSell) then
       local keep = s.bagKeep[k]
       if keep then
         -- a kept pile shrinks with use, and is forgotten once it fits the bag
@@ -110,6 +111,9 @@ end
 function TCF:MatUses(key)
   local out, seen = {}, {}
   local function add(s) if s and not seen[s] then seen[s] = true; out[#out + 1] = s end end
+  -- (1.8.0) a material with a use of its own (a Rush Hour Chef's Special: eaten, never sold)
+  local own = TCF.MAT_BY_KEY[key]
+  if own and own.use then add(own.use) end
   for _, list in pairs(TCF.RECIPES) do
     for _, r in ipairs(list) do
       if r.mats and r.mats[key] then
@@ -138,6 +142,10 @@ function TCF:SellMatStack(key)
   local n = floor(s.mats[key] or 0)
   if n <= 0 then return 0 end
   local m = TCF.MAT_BY_KEY[key]
+  if m and m.noSell then
+    self:Print(string.format("%s can't be sold.%s", m.name, m.use and (" It's for " .. m.use .. ".") or ""), true)
+    return 0
+  end
   s.mats[key] = s.mats[key] - n
   local g = self:EarnGold(n * ((m and m.value) or 1), TCF.MatSellsPlain and TCF.MatSellsPlain(m))
   self:Print(string.format("Sold %s %s for %s.", TCF.Commas(n), m and m.name or key, TCF.GoldStr(g)), true)

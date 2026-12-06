@@ -1701,7 +1701,7 @@ function TCF:SellMat(key, n)
   local s = S(self)
   local m = TCF.MAT_BY_KEY[key]
   n = min(n or 1, s.mats[key] or 0)
-  if not m or n <= 0 then return 0 end
+  if not m or m.noSell or n <= 0 then return 0 end
   s.mats[key] = s.mats[key] - n
   local g = self:EarnGold(m.value * n, TCF.MatSellsPlain(m))
   self:MarkDirty()

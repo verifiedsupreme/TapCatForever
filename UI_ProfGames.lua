@@ -505,6 +505,11 @@ function UPG.Takeover(win, opts)
     return true
   end
   function cv:OnPlaced(mode, k) if opts.onLayout then opts.onLayout(self, mode, k) end end
+  -- opts.onShow(view): every time an open view shows again (SyncTakeovers shows it when you come back
+  -- to its home tab; Open's onOpen runs only the first time)
+  if opts.onShow and cv.HookScript then
+    cv:HookScript("OnShow", function(self) if self.open then opts.onShow(self) end end)
+  end
   TCF.TAKEOVERS[#TCF.TAKEOVERS + 1] = cv
   return cv
 end

@@ -28,12 +28,15 @@ def check(seed, load_addon):
     _balance(seed, load_addon)
     _layer(seed, load_addon)
     _ui(seed, load_addon)
+    _fixes(seed, load_addon)
     _text()
     print("rush hour section (ranks, upgrades, regulars, art; a bot earns medals at every stage, the same seed "
           "gives the same shift; who plays and the free shift, tips in income seconds with Renown once and the "
           "1,500 a day cap, practice, medals, skill, Specials, coins, reputation, rare finds, garden, quests; "
           "upgrades, Signatures, gifts, Night Crew, Toques, milestones, cosmetics, merge, repair, boosts; header "
-          "button, takeover, a played shift, tabs, apron card, locked card, Cooking button; plain text): all checks passed")
+          "button, takeover, a played shift, tabs, apron card, locked card, Cooking button; a waiting shift after a cat "
+          "switch, logout mid-shift, Specials never sold, the hide buff out of tips, milestone lines, menu tiers, "
+          "gift previews, real-time clock; plain text): all checks passed")
 
 
 PRELUDE = r'''
@@ -183,10 +186,11 @@ def _data(seed, load_addon):
     ck(not u.name:find("!") and u.text and not u.text:find("!"), "plain upgrade text " .. u.key)
   end
   ck(#K.REGULARS == 12, "12 regulars")
-  local favs = {}
+  local favs, faces = {}, {}
   for _, r in ipairs(K.REGULARS) do
     ck(T.COOK_BY_KEY[r.fav], "a real favourite dish " .. r.key)
-    ck(r.face >= 1 and r.face <= 8 and r.from and r.name, "regular fields " .. r.key)
+    ck(r.face > K.FACES and r.face <= 32 and not faces[r.face] and r.from and r.name, "regular fields and a face of their own " .. r.key)
+    faces[r.face] = true
     ck(r.gift == "cos" or r.gift == "hint" or r.gift == "special", "a gift " .. r.key)
     favs[r.fav] = true
   end
@@ -279,8 +283,17 @@ def _shift(seed, load_addon):
   ck(ok and into == 1 and sp.pots[1].r and sp.pots[1].r[1] == "d_stew", "Spiced Wolf Meat and Boar Ribs make Westfall Stew")
   ok, into = sp:AddIng("smallfish")
   ck(ok and into == 2 and sp.pots[2].r and sp.pots[2].r[1] == "d_smallfish", "a full stew pot passes on to pot 2")
+  local idx, why = sp:TargetPot("egg")
   ok, into = sp:AddIng("egg")
-  ck(ok and into == 2 and sp.pots[2].phase == "fill", "with every pot busy the picked pot takes it")
+  ck(not ok and not idx and why == "busy" and sp.pots[2].phase == "cook" and #sp.pots[2].ing == 2,
+     "with every pot cooking, an ingredient that makes no bigger dish waits (it never spoils a dish)")
+  local fullEv = sp.ev[#sp.ev]
+  ck(fullEv and fullEv.kind == "full" and fullEv.busy, "the pot is busy: the kitchen says so")
+  ck(sp:HoverTarget("egg") == nil and select(2, sp:HoverTarget("egg")) == "busy", "the hover target agrees")
+  sp:RemoveIng(2, 1)
+  ck(sp:HoverTarget("egg") == 2, "the hover target follows a pot that changed")
+  ok, into = sp:AddIng("egg")
+  ck(ok and into == 2 and sp.pots[2].phase == "fill", "taken out, the pot is free for the egg")
   -- the same seed gives the same orders
   local function orders(seedv)
     local sh = K.NewShift(K.Config(T, st, { seed = seedv }))
@@ -983,6 +996,131 @@ def _ui(seed, load_addon):
     UI.view:Close()
   end
 ''', "ui")
+
+
+def _fixes(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  cook(true)
+  local function starsOf(cls) return T:WithTradeClass(cls, function() return T:KitchenState().stars end) end
+  -- a shift is begun and paid only for the cat it was made for
+  T:SetClass("MAGE"); cook(true); T:SetClass("WARRIOR")
+  local shW = T:KitchenNewShift({ seed = 5 })
+  ck(shW.cls == "WARRIOR", "made for the Warrior")
+  T:SetClass("MAGE")
+  local mageCharges = T:PGCharges("kitchen")
+  local fr, why = T:KitchenBegin(shW)
+  ck(not shW.begun and fr == nil and why and T:PGCharges("kitchen") == mageCharges, "another cat never begins it")
+  T:SetClass("WARRIOR")
+  T:KitchenBegin(shW)
+  ck(shW.begun, "its own cat begins it")
+  shW.stars = 1e9; shW.t = shW.dur; shW.done = true
+  T:SetClass("MAGE")
+  local w0, m0 = starsOf("WARRIOR"), starsOf("MAGE")
+  T:KitchenFinish(shW)
+  ck(starsOf("WARRIOR") >= w0 + 1e9 and starsOf("MAGE") == m0, "finished while the Mage plays, the Warrior is paid")
+  T:SetClass("WARRIOR")
+  -- the view: a shift waiting for the bell is made again for the cat played now
+  T:CreateWindow()
+  local win = T.window
+  win:Show(); win:SelectTab(win.TAB_PROFESSIONS); win:Refresh()
+  local UI = T.UI.KITCHEN
+  UI.Open()
+  local S = UI.S
+  UI.view.help:Hide()
+  ck(S.sh and S.sh.cls == "WARRIOR" and not S.sh.begun, "the Warrior's shift waits")
+  for t = 1, 12 do if t ~= win.TAB_PROFESSIONS and win.parts.pages[t] then win:SelectTab(t); break end end
+  T:SetClass("MAGE")
+  win:SelectTab(win.TAB_PROFESSIONS)
+  ck(S.sh and S.sh.cls == "MAGE" and not S.sh.begun, "back on the tab, the Mage has a shift of its own")
+  T:SetClass("WARRIOR")
+  local c0 = T:PGCharges("kitchen")
+  UI.Begin()
+  ck(S.sh.cls == "WARRIOR" and S.sh.begun and T:PGCharges("kitchen") == c0 - 1, "the bell rebuilds a shift made for another cat, then starts it")
+  -- the clock runs on real time at a low frame rate
+  local stepper = S.page.stepper
+  local n = stepper:Advance(0.5, function() end)
+  ck(n >= 29, "half a second in one frame runs every step: " .. n)
+  -- a /reload or logout mid-shift: finished as it stands, the Fresh charge pays
+  local shL = S.sh
+  for _ = 1, 60 * 5 do UI.Step(1 / 60) end
+  ck(shL.begun and not shL.done and shL.fresh, "a Fresh shift mid-way")
+  K.OnLogout(T)
+  ck(shL.paid and shL.res and shL.res.fresh and K.active == nil, "logout finishes and pays it")
+  -- the sign shows the Kitchen Stars in full
+  UI.Refresh()
+  local sub = UI.view.sign.sub:GetText() or ""
+  ck(sub:find("Kitchen Stars") and not sub:find("Goldshire,"), "the sign's Kitchen Stars: " .. sub)
+  -- the ticket's short name for the Feast
+  ck(K.TICKET_NAME.d_feast and #K.TICKET_NAME.d_feast < #T.COOK_BY_KEY.d_feast[2], "the Feast's ticket name")
+  UI.view:Close()
+  -- Chef's Specials are never sold
+  local key
+  for k, m in pairs(T.MAT_BY_KEY) do if k:sub(1, 3) == "sp_" then key = k; ck(m.noSell, "never sold: " .. k) end end
+  local s = T:ProfState()
+  s.mats[key] = 2
+  ck(T:SellMatStack(key) == 0 and s.mats[key] == 2, "shift-click doesn't sell Specials")
+  ck(T:SellMat(key, 1) == 0 and s.mats[key] == 2, "nor does selling one")
+  local uses = table.concat(T:MatUses(key), ",")
+  ck(uses:find("eating"), "the bag says what it's for: " .. uses)
+  s.bagKeep = {}; s.mats[key] = T:MatStackCap() + 50
+  T:MatBagTrim()
+  ck(s.mats[key] == T:MatStackCap() + 50, "the bag never trims Specials")
+  s.mats[key] = nil
+  -- the patrol-hide x2 is taken out of the steady income
+  do
+    local gi, ws, fb = T.GatherIncome, T.WorkshopSpeedMult, T.FoodBuff
+    T.GatherIncome = function(self, f) if f == nil then return 300 end return f == "mining" and 200 or 50 end
+    T.WorkshopSpeedMult = function(self, f) return f == "mining" and 2 or 1 end
+    T.FoodBuff = function() return 1 end
+    ck(near(K.Steady(T), 200), "x2 hide buff out of the steady income: " .. K.Steady(T))
+    T.WorkshopSpeedMult = function() return 1 end
+    ck(near(K.Steady(T), 300), "no buff, the whole income")
+    T.GatherIncome, T.WorkshopSpeedMult, T.FoodBuff = gi, ws, fb
+  end
+  -- milestone lines: what a rank opens and the TapCoins, said once
+  local st = T:KitchenState()
+  st.pts = K.RANKS[5].pts
+  local lines = K.MilestoneLines(T)
+  local all = {}
+  for _, l in ipairs(lines) do all[#all + 1] = l.text end
+  all = table.concat(all, " | ")
+  ck(all:find("Grill Station") and all:find("%+50 TapCoins"), "rank 5's lines: " .. all)
+  ck(#K.MilestoneLines(T) == 0, "said once")
+  T:SetClass("MAGE"); cook(true)
+  T:KitchenState().pts = K.RANKS[5].pts
+  local ml = {}
+  for _, l in ipairs(K.MilestoneLines(T)) do ml[#ml + 1] = l.text end
+  ml = table.concat(ml, " | ")
+  ck(ml:find("Grill Station") and not ml:find("TapCoins"), "another cat: the rank's line, no coins again: " .. ml)
+  T:SetClass("WARRIOR")
+  -- menu tiers are explained
+  local c = T:CookState(); c.known = { d_soup = true, d_feast = true }
+  local w1 = K.MenuWhy(T, "d_soup") or ""
+  ck(w1:find("Dinner Rush") and w1:find("9"), "why Nightfin Soup isn't on the menu: " .. w1)
+  local w2 = K.MenuWhy(T, "d_feast") or ""
+  ck(w2:find("Feast Service") and w2:find("13"), "why the Feast isn't: " .. w2)
+  ck(K.MenuWhy(T, "d_wolf") == nil, "a house dish is on the menu")
+  local _, sigWhy = T:KitchenSigCost("d_soup")
+  ck(sigWhy and sigWhy:find("Dinner Rush"), "the Signature says why: " .. tostring(sigWhy))
+  ck(#K.MenuTiersText() >= 4, "the menu tiers text")
+  -- gift previews say what K.Gift would give
+  local farley, remy = K.REGULAR_BY_KEY.farley, K.REGULAR_BY_KEY.remy
+  ck(K.GiftPreview(T, farley):find("Pinch of Spice"), "Farley's Pinch of Spice")
+  T:PGAccount("kitchen").cos.kitchen_spice = true
+  ck(K.GiftPreview(T, farley) == "a Chef's Special", "already given on the account: a Chef's Special")
+  ck(K.GiftPreview(T, remy) == "a recipe hint", "a recipe hint while there are recipes to learn")
+  knowAll()
+  ck(K.GiftPreview(T, remy) == "a Chef's Special", "every recipe known: no hint promised")
+  -- upgrade cards fit their line
+  for _, u in ipairs(K.UPGRADES) do
+    for lvl = 0, math.min(u.max, 30) do
+      local e = T.UI.KITCHEN.Hub.UpgradeEffect(u, lvl, st)
+      ck(#e <= 32, "short upgrade line: " .. e)
+    end
+  end
+''', "fixes")
 
 
 def _text():

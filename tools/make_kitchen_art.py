@@ -3,7 +3,7 @@ backdrop (the Lion's Pride Inn's kitchen in Goldshire: plaster and timber walls,
 iron range, the pass window), the kitchen's look (a checkered floor, a copper pan wall, string
 lanterns, the Golden Ladle on the wall, a Stormwind chandelier and a gilded lion), the stove pieces
 (a pot, a burner ring and its flame, two fire frames, the grill), the ticket, the larder shelf and its
-crate, a plate, the cooking ring's dot, the customers' faces (8 cats in a row) and icons (Kitchen
+crate, a plate, the cooking ring's dot, the customers' faces (8 walk-ins and the 12 regulars, 16 across) and icons (Kitchen
 Star, Toque, the service bell, a medal, a regular's heart, a grill mark).
 Also four cosmetics drawn in the cosmetics canvas of tools/vector_items.py: the Lion's Pride Apron
 (chest), the Flaming Skillet (held in the off hand), the Golden Ladle (a weapon in the main hand) and
@@ -245,35 +245,106 @@ def dot():
     return C(8, 8, 6, "#ffffff", 2)
 
 
-# ---------------------------------------------------------------- faces (8 cats, 64 each)
+# ---------------------------------------------------------------- faces (20 cats, 64 each, 16 across, 2 rows)
+# 1-8: the walk-in customers. 9-20: the twelve regulars (KitchenData.lua K.REGULARS), each with a face
+# of their own: Innkeeper Farley's cap, Marshal Dughan's helmet, Nat Pagle's fishing hat and so on.
 FACES = [
-    ("#f5a04a", "#ff9fb2", ""),                # ginger (Innkeeper Farley wears a cap)
-    ("#9a9aa6", "#ffb0c0", ""),                # grey
-    ("#3b3b44", "#ff9fb2", ""),                # black
-    ("#fff1d6", "#ffb0c0", ""),                # cream
-    ("#c98a52", "#ffb0c0", ""),                # tabby brown
-    ("#e8e2d8", "#ffb0c0", ""),                # white
-    ("#8a5a36", "#ffb0c0", ""),                # chocolate
-    ("#f2c14e", "#ffb0c0", ""),                # golden
+    ("#f5a04a", "#ff9fb2"),   # ginger
+    ("#9a9aa6", "#ffb0c0"),   # grey
+    ("#3b3b44", "#ff9fb2"),   # black (a Stormwind guard's helmet)
+    ("#fff1d6", "#ffb0c0"),   # cream
+    ("#c98a52", "#ffb0c0"),   # tabby brown (a miner's lamp)
+    ("#e8e2d8", "#ffb0c0"),   # white
+    ("#8a5a36", "#ffb0c0"),   # chocolate (a straw hat)
+    ("#f2c14e", "#ffb0c0"),   # golden
 ]
+STEEL, STEEL2 = "#c9d3e0", "#9aa6b8"
+
+
+def walkin_hat(i, cx, top):
+    if i == 2:   # a guard's helmet
+        return P("M %d %d Q %d %d %d %d Z" % (cx - 20, top + 16, cx, top - 2, cx + 20, top + 16), STEEL, 3) + R(cx - 3, top, 6, 8, 2, "#d8443a", 2)
+    if i == 4:   # a miner's lamp
+        return R(cx - 16, top + 8, 32, 8, 3, "#8a5a36", 3) + C(cx, top + 10, 4, "#fff27a", 2)
+    if i == 6:   # a straw hat
+        return E(cx, top + 14, 26, 5, "#e9c46a", 3) + E(cx, top + 10, 13, 7, "#e9c46a", 3)
+    return ""
+
+
+def regular(key, cx, top):
+    """(fur, inner, hat drawn after the face, extra drawn before it) for one regular"""
+    cy = top + 38
+    if key == "farley":     # a red innkeeper's cap
+        hat = P("M %d %d Q %d %d %d %d Z" % (cx - 18, top + 14, cx, top, cx + 18, top + 14), "#d8443a", 3) + R(cx - 20, top + 12, 40, 5, 2, "#a92a3a", 2)
+        return "#f5a04a", "#ff9fb2", hat, ""
+    if key == "remy":       # a merchant's green flat cap, worn twice as proudly
+        hat = E(cx + 3, top + 15, 21, 6, "#4f8a3c", 3) + E(cx - 2, top + 11, 15, 6, "#6aa84f", 3) + C(cx - 2, top + 6, 2.5, "#2f5a22", 1.5)
+        return "#9a9aa6", "#ffb0c0", hat, ""
+    if key == "dughan":     # the Marshal's steel helmet with a blue plume, and a moustache
+        hat = P("M %d %d Q %d %d %d %d Z" % (cx - 21, top + 17, cx, top - 3, cx + 21, top + 17), STEEL, 3) + R(cx - 22, top + 14, 44, 5, 2, STEEL2, 2)
+        hat += P("M %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx - 3, top + 6, cx + 8, top + 1, cx + 17, top + 3, cx + 7, top + 5, cx + 3, top + 8), "#3c6fd8", 2)
+        hat += P("M %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx - 12, cy + 15, cx - 6, cy + 9, cx, cy + 13, cx + 6, cy + 9, cx + 12, cy + 15), "#d9d2c4", 2)
+        return "#e8e2d8", "#ffb0c0", hat, ""
+    if key == "salma":      # a farmer's red kerchief with white dots
+        hat = P("M %d %d Q %d %d %d %d L %d %d Z" % (cx - 22, top + 18, cx, top - 2, cx + 22, top + 18, cx, top + 12), "#d8443a", 3)
+        for dx, dy in ((-10, 10), (0, 5), (10, 10), (-3, 13), (6, 13)):
+            hat += C(cx + dx, top + dy, 1.6, "#ffffff", 0)
+        return "#fff1d6", "#ffb0c0", hat, ""
+    if key == "tharynn":    # a trader's green hat with a feather
+        hat = E(cx, top + 15, 24, 5, "#3f7a4a", 3) + P("M %d %d Q %d %d %d %d Z" % (cx - 13, top + 14, cx, top - 2, cx + 13, top + 14), "#3f7a4a", 3)
+        hat += L("M %d %d Q %d %d %d %d" % (cx + 8, top + 10, cx + 18, top + 4, cx + 24, top + 2), "#e2533c", 3)
+        return "#c98a52", "#ffb0c0", hat, ""
+    if key == "kelsey":     # a cook's tall white toque
+        hat = P("M %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Z" % (
+            cx - 12, top + 15, cx - 20, top + 6, cx - 8, top + 4, cx, top + 1, cx + 8, top + 4, cx + 20, top + 6, cx + 12, top + 15), "#ffffff", 3)
+        hat += R(cx - 13, top + 11, 26, 6, 2, "#f1eee6", 2)
+        return "#3b3b44", "#ff9fb2", hat, ""
+    if key == "heming":     # an old fisherman: a yellow rain hat and a white beard
+        hat = E(cx, top + 15, 25, 5, "#f2c94c", 3) + P("M %d %d Q %d %d %d %d Z" % (cx - 14, top + 14, cx, top - 1, cx + 14, top + 14), "#f2c94c", 3)
+        hat += P("M %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx - 14, cy + 12, cx - 10, cy + 26, cx, cy + 27, cx + 10, cy + 26, cx + 14, cy + 12), "#f4f1ea", 2)
+        return "#b9b4aa", "#ffb0c0", hat, ""
+    if key == "dirge":      # Gadgetzan goggles pushed up on the forehead
+        hat = L("M %d %d L %d %d" % (cx - 22, top + 18, cx + 22, top + 18), "#6b4a2b", 4)
+        hat += C(cx - 9, top + 17, 7, "#9ad8ff", 3) + C(cx + 9, top + 17, 7, "#9ad8ff", 3)
+        hat += C(cx - 11, top + 15, 2, "#ffffff", 0) + C(cx + 7, top + 15, 2, "#ffffff", 0)
+        return "#7fb069", "#ffb0c0", hat, ""
+    if key == "nat":        # Nat Pagle's wide fishing hat with a red and white bobber
+        hat = E(cx, top + 15, 27, 5, "#8a6a3f", 3) + P("M %d %d Q %d %d %d %d Z" % (cx - 14, top + 14, cx, top - 1, cx + 14, top + 14), "#a5834f", 3)
+        hat += L("M %d %d L %d %d" % (cx + 20, top + 17, cx + 22, top + 27), INK, 1.5) + C(cx + 22, top + 29, 3.5, "#e2533c", 2)
+        return "#d9a066", "#ffb0c0", hat, ""
+    if key == "daryl":      # an Ironforge cook: a big braided orange beard
+        hat = P("M %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx - 18, cy + 8, cx - 16, cy + 26, cx, cy + 27, cx + 16, cy + 26, cx + 18, cy + 8), "#e07b39", 3)
+        hat += L("M %d %d L %d %d M %d %d L %d %d" % (cx - 6, cy + 16, cx - 6, cy + 24, cx + 6, cy + 16, cx + 6, cy + 24), "#b5541d", 2)
+        hat += R(cx - 20, top + 12, 40, 6, 2, STEEL2, 2) + P("M %d %d Q %d %d %d %d Z" % (cx - 18, top + 14, cx, top + 1, cx + 18, top + 14), STEEL, 3)
+        return "#8a5a36", "#ffb0c0", hat, ""
+    if key == "gubber":     # a sailor's blue knit cap from Auberdine's docks
+        hat = P("M %d %d Q %d %d %d %d Z" % (cx - 20, top + 16, cx, top - 2, cx + 20, top + 16), "#3f6fb5", 3) + R(cx - 21, top + 12, 42, 7, 3, "#5a8ad0", 2)
+        hat += C(cx, top + 4, 3.5, "#ffffff", 2)
+        return "#9aa8b8", "#ffb0c0", hat, ""
+    if key == "kah":        # a Thunder Bluff traveller: horns and a feather
+        extra = P("M %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx - 18, top + 22, cx - 34, top + 16, cx - 30, top + 2, cx - 26, top + 12, cx - 14, top + 16), "#efe3c8", 2.5)
+        extra += P("M %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx + 18, top + 22, cx + 34, top + 16, cx + 30, top + 2, cx + 26, top + 12, cx + 14, top + 16), "#efe3c8", 2.5)
+        hat = P("M %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx + 12, top + 18, cx + 20, top + 6, cx + 17, top + 1, cx + 12, top + 8, cx + 10, top + 18), "#f2f2f2", 2)
+        hat += L("M %d %d L %d %d" % (cx + 16, top + 3, cx + 15, top + 7), "#2a2a2a", 3)
+        return "#7a5232", "#ffb0c0", hat, extra
+    return "#f5a04a", "#ff9fb2", "", ""
+
+
+REGULAR_KEYS = ["farley", "remy", "dughan", "salma", "tharynn", "kelsey", "heming", "dirge", "nat", "daryl", "gubber", "kah"]
 
 
 def faces():
     o = ""
-    for i, (fur, inner, _) in enumerate(FACES):
+    for i, (fur, inner) in enumerate(FACES):
         cx = 32 + i * 64
-        hat = ""
-        if i == 0:   # a red innkeeper's cap
-            hat = P("M %d 14 Q %d 0 %d 14 Z" % (cx - 18, cx, cx + 18), "#d8443a", 3) + R(cx - 20, 12, 40, 5, 2, "#a92a3a", 2)
-        elif i == 2:   # a guard's helmet
-            hat = P("M %d 16 Q %d -2 %d 16 Z" % (cx - 20, cx, cx + 20), "#c9d3e0", 3) + R(cx - 3, 0, 6, 8, 2, "#d8443a", 2)
-        elif i == 4:   # a miner's lamp
-            hat = R(cx - 16, 8, 32, 8, 3, "#8a5a36", 3) + C(cx, 10, 4, "#fff27a", 2)
-        elif i == 6:   # a straw hat
-            hat = E(cx, 14, 26, 5, "#e9c46a", 3) + E(cx, 10, 13, 7, "#e9c46a", 3)
-        o += cat_face(cx, 38, 0.5, fur=fur, inner=inner, hat=hat)
+        o += cat_face(cx, 38, 0.5, fur=fur, inner=inner, hat=walkin_hat(i, cx, 0))
         if i in (2, 6):   # tabby stripes
             o += L("M %d 24 L %d 30 M %d 24 L %d 30" % (cx - 4, cx - 4, cx + 4, cx + 4), INK, 1.5, .5)
+    for j, key in enumerate(REGULAR_KEYS):
+        n = 8 + j
+        cx, top = 32 + (n % 16) * 64, (n // 16) * 64
+        fur, inner, hat, extra = regular(key, cx, top)
+        o += extra + cat_face(cx, top + 38, 0.5, fur=fur, inner=inner, hat=hat)
     return o
 
 
@@ -389,7 +460,7 @@ GROUPS = [
     ("icons", {"crate": crate, "plate": plate, "toque": toque, "bell": bell}, 64, 64, None),
     ("small", {"star": star_icon, "medal": medal, "heart": heart, "grillmark": grillmark}, 32, 32, None),
     ("dot", {"dot": dot}, 16, 16, None),
-    ("faces", {"faces": faces}, 512, 64, None),
+    ("faces", {"faces": faces}, 1024, 128, None),
 ]
 
 
