@@ -686,7 +686,7 @@ function UD.ShowReport(rep)
   local B, BLOCKS = DD.B, DD.BLOCKS
   setText(f.line, res.line or "")
   local b = DD.BIOMES[res.biome] or DD.BIOMES[1]
-  setText(f.depth, string.format("Deepest: %d yd, %s", res.deep or 0, b.name))
+  setText(f.depth, string.format("Deepest: %d yd, %s", res.deep or 0, TCF.DD.BiomeInText(b)))
   f.rec:SetShown(rep.newRecord and true or false)
   -- ore (by kind, most valuable first), then gems
   local cells = {}
@@ -839,6 +839,7 @@ end
 function UD.AskClose()
   local v = UD.v
   if not v.confirm then return false end
+  if UD.DropReader then UD.DropReader() end
   v.blocked = true
   if v.d then v.d:Pause(true) end
   v.confirm.up:SetEnabled(UD.CanHeadUp(v.d))

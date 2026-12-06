@@ -988,12 +988,11 @@ function Dive:Result()
   local clean = (kind == "headup" and self.clean) and true or false
   local mult = lo.mult * (clean and N.CLEAN_MULT or 1) * (self.chamber and 1.25 or 1)
   local glim = floor((pouchPart * koFactor + safePart + record + events) * mult + 1e-6)
-  -- the ore brought home: every block sent up, and the pouch (its better half after a knockout)
+  -- the ore brought home: every block sent up, and the pouch (after a knockout, every other block in the
+  -- order it was picked up, so half the pouch's ore and about half its worth, as its Glimmer)
   local kept = {}
-  for _, id in ipairs(self.pouch) do kept[#kept + 1] = id end
-  if ko then
-    table.sort(kept, function(a, b) return glimOf(a) > glimOf(b) end)
-    for k = #kept, floor(#kept * koFactor) + 1, -1 do kept[k] = nil end
+  for i, id in ipairs(self.pouch) do
+    if not ko or floor(i * koFactor + 1e-9) > floor((i - 1) * koFactor + 1e-9) then kept[#kept + 1] = id end
   end
   local ore, n = {}, 0
   local function add(id)
@@ -1157,6 +1156,13 @@ DD.GAME = PG.Register({
 })
 
 function TCF:DeepdelveState(class) return self:PGState("dd", class) end
+-- the cat's Deepdelve save if it has one, read raw (nil for a cat that never dived). For tooltips
+-- and lines that must not make a save (a Compendium hover)
+function TCF:DeepdelvePeek()
+  local s = self.db and self.ProfState and self:ProfState()
+  local dd = type(s) == "table" and s.dd
+  if type(dd) == "table" then return dd end
+end
 function TCF:DeepdelveAccount() return self:PGAccount("dd") end
 
 ---------------------------------------------------------------- upgrades and lifts

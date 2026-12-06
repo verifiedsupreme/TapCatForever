@@ -330,6 +330,11 @@ function DD.BiomeIndex(r)
   return DD.BIOME_AT[r] or 1
 end
 function DD.BiomeAt(r) return DD.BIOMES[DD.BiomeIndex(r)] end
+-- a biome's name inside a sentence: "reach the Molten Core" (the names start with "The")
+function DD.BiomeInText(b)
+  local name = type(b) == "table" and b.name or ""
+  return (name:gsub("^The ", "the "))
+end
 DD.BIOME_BY_KEY = {}
 for _, b in ipairs(DD.BIOMES) do DD.BIOME_BY_KEY[b.key] = b end
 

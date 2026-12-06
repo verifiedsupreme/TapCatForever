@@ -47,7 +47,7 @@ function DD.PerkText(key, rank)
   rank = rank or 0
   if key == "lift" then
     if rank <= 0 then return "Keep lift stops through a Deep Strata" end
-    return string.format("Keep lift stops to %s", DD.BIOMES[min(DD.LIFT_LAST, 2 + rank)].name)
+    return string.format("Keep lift stops to %s", DD.BiomeInText(DD.BIOMES[min(DD.LIFT_LAST, 2 + rank)]))
   elseif key == "head" then
     if rank <= 0 then return "A better Pickaxe and Strong Paws to start" end
     return string.format("Start at Pickaxe and Strong Paws %d", N.HEAD_START * rank)

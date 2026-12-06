@@ -490,6 +490,7 @@ function UPG.Takeover(win, opts)
     end
     if win.tab ~= self.homeTab and win.SelectTab and self.homeTab then win:SelectTab(self.homeTab)
     else
+      win.compactChar = nil   -- (compact: a game that opens shows, not hidden under the character view)
       if win.SyncTakeovers then win:SyncTakeovers() end
       if win.ApplyLayout then win:ApplyLayout(true) end
     end

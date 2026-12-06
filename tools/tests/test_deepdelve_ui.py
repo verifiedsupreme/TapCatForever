@@ -563,6 +563,14 @@ def _scene(seed, load_addon):
   local sfR = rectOf(v.hubScroll)
   ck(inside(sfR, { 9, 32, 879, U.COMPACT_VIEW_H - 8 }) and sfR[4] >= U.COMPACT_VIEW_H - 9, "the Hub's column fills the view: " .. rs(sfR))
   ck(rectOf(v.hubTabBtns.dive)[4] <= sfR[2] + 0.5, "the scaled tab row stays above the Hub: " .. rs(rectOf(v.hubTabBtns.dive)))
+  -- every tab button fits across the compact view, none over the next
+  local prevR
+  for _, tab in ipairs(U.HUB_TABS) do
+    local r = rectOf(v.hubTabBtns[tab.key])
+    ck(r and inside(r, { 9, 0, 879, sfR[2] }), "compact tab " .. tab.key .. " inside the view: " .. rs(r))
+    ck(not prevR or (r and r[1] >= prevR[3]), "compact tab " .. tab.key .. " after the one before: " .. rs(r))
+    prevR = r
+  end
   pageFits(hp, hubCat, "compact Hub")
   ck(inside(rectOf(hp), { sfR[1], sfR[2], sfR[3], math.huge }), "the column is as wide as the view: " .. rs(rectOf(hp)))
   sideR, picR, howR = rectOf(hp.side), rectOf(hp.pic), rectOf(hp.how)

@@ -231,6 +231,7 @@ function UD.RecordBoxTip(tt, key)
     tt:AddLine("Geodes by grade counts them Perfect / Clean / Rough / Shattered. A Perfect streak is Perfect geodes in a row, and any other grade starts it again.", 0.8, 0.8, 0.8, true)
   else
     tt:AddLine("A dive pays Trade Gold in seconds of your cat's own income: 20 seconds, more for depth and ore, and more for Silver, Gold and Truesilver.", 1, 1, 1, true)
+    tt:AddLine(string.format("The depth part is paid in full when your cat digs %d rows or more below where it started, in a dive of %d seconds or more. Less is paid for less.", N.GOLD_DIG_ROWS, N.GOLD_FULL_SECS), 0.8, 0.8, 0.8, true)
     tt:AddLine("Each day the first 2 hours of income are paid in full, the next hour at a quarter, and then nothing until tomorrow.", 0.8, 0.8, 0.8, true)
     tt:AddLine(string.format("Up to %d ore blocks a day reach the Bag. Past that, ore is smelted into Glimmer at half its value.", N.ORE_DAY), 0.8, 0.8, 0.8, true)
     tt:AddLine("2 rare finds a day. Each dive of 30 seconds or more that digs down into the Flooded Deadmines or deeper without one makes the next rare node more certain.", 0.8, 0.8, 0.8, true)

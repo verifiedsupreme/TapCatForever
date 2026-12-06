@@ -27,8 +27,10 @@ function UD.BuildHint(v)
   local edge = f:CreateTexture(nil, "BORDER"); edge:SetPoint("TOPLEFT"); edge:SetPoint("TOPRIGHT"); edge:SetHeight(2)
   edge:SetColorTexture(1, 0.78, 0.35, 0.9)
   local ic = UD.HudTex(f, "lantern", 26); ic:SetPoint("LEFT", 8, 0)
-  f.text = U.Text(f, "GameFontHighlight", "", "LEFT"); f.text:SetPoint("LEFT", ic, "RIGHT", 8, 0); f.text:SetWidth(410)
-  if f.text.SetWordWrap then f.text:SetWordWrap(false) end
+  f.text = U.Text(f, "GameFontHighlight", "", "LEFT"); f.text:SetPoint("LEFT", ic, "RIGHT", 8, 0); f.text:SetWidth(416)
+  -- (two lines fit on the plate: a longer hint wraps instead of being cut off)
+  if f.text.SetWordWrap then f.text:SetWordWrap(true) end
+  if f.text.SetMaxLines then f.text:SetMaxLines(2) end
   if f.EnableMouse then f:EnableMouse(false) end
   f:Hide()
   v.hint = f

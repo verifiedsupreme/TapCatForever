@@ -137,10 +137,13 @@ local setLines = TCF.DeepdelveSetLines
 function TCF:DeepdelveSetLines(it)
   if it and REGALIA_HOW[it.id] then
     local line = REGALIA_HOW[it.id]
+    -- (read raw: a hover never makes a Deepdelve save for a cat that never dived)
+    local dd = self.db and self:DeepdelvePeek()
     if self.db and it.id == "set_ddreg_candle" then
-      line = line .. string.format(" (your cat has %d)", floor(self:DeepdelveState().stats.kobolds or 0))
+      local st = dd and type(dd.stats) == "table" and dd.stats
+      line = line .. string.format(" (your cat has %d)", floor(num(st and st.kobolds, 0)))
     elseif self.db and it.id == "set_ddreg_aura" then
-      line = line .. string.format(" (your cat is at Heat %d)", self:DeepdelveState().heat or 0)
+      line = line .. string.format(" (your cat is at Heat %d)", floor(num(dd and dd.heat, 0)))
     end
     return { line }
   end
@@ -161,11 +164,12 @@ local function statSum(db, key)
   eachDD(db, function(dd) n = n + num(type(dd.stats) == "table" and dd.stats[key], 0) end)
   return floor(n)
 end
--- a quest's dive is one of 30 s or more (stats.qdives), so a quick Head Up from the surface doesn't count
+-- a quest's dive is one of 30 s or more (stats.qdives) that dug down at least a row, so a quick Head Up from
+-- the surface, or waiting at a lift stop and heading up, doesn't count
 N.QUEST_DIVE_SECS = 30
 table.insert(DD.BANK_HOOKS, function(self, st, res, report, recBefore)
   if PG.inIdle then return end
-  if num(res.runSecs, 0) >= N.QUEST_DIVE_SECS then st.stats.qdives = (st.stats.qdives or 0) + 1 end
+  if num(res.runSecs, 0) >= N.QUEST_DIVE_SECS and DD.DugRows(res) > 0 then st.stats.qdives = (st.stats.qdives or 0) + 1 end
 end)
 local repair = DD.GAME.repair
 DD.GAME.repair = function(st)
@@ -256,7 +260,7 @@ DD.TUTORIAL = {
   { key = "dig", text = "Click the block below your cat. Hold to keep digging." },
   { key = "ore", text = "Ore glints. Its icon flies into your pouch." },
   { key = "creak", text = "Cracked rock falls when you dig under it. Step aside when it creaks." },
-  { key = "headup", text = "Head Up any time to bank. With 10 s of oil left you get +10%." },
+  { key = "headup", text = "Head Up any time to bank. With 10 s of oil or more left you get +10%." },
 }
 DD.TUTORIAL_BY_KEY = {}
 for _, h in ipairs(DD.TUTORIAL) do DD.TUTORIAL_BY_KEY[h.key] = h end

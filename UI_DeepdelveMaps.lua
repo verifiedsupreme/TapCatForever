@@ -765,6 +765,14 @@ function UD.ReadMap(on)
   v.reader:Close()
   return true
 end
+-- leaving the view (Back to Professions, closing it) puts the map away at once,
+-- so nothing unpauses the dive behind a reader that is still up
+function UD.DropReader()
+  local v = UD.v
+  if not v or not v.reading then return end
+  v.reading, v.blocked = nil, nil
+  if v.reader then v.reader:Hide() end
+end
 function UD.ReaderClosed()
   local v = UD.v
   if not v then return end

@@ -502,8 +502,11 @@ local function SetupLayout(win)
     end
   end
   function win:SyncTakeovers()
+    -- (compact: the character view takes the place of the page, so a takeover hides under it
+    -- too, and a running game pauses until the page comes back)
+    local charView = self.compactChar and self:IsCompact()
     for _, v in ipairs(TCF.TAKEOVERS or {}) do
-      local on = v.open and (v.homeTab == nil or v.homeTab == self.tab) and true or false
+      local on = v.open and not charView and (v.homeTab == nil or v.homeTab == self.tab) and true or false
       if (v:IsShown() and true or false) ~= on then v:SetShown(on) end
     end
     -- the page under a takeover is hidden, so its OnUpdate (the Professions page's glints, stash
@@ -529,12 +532,14 @@ local function SetupLayout(win)
     local u = ui()
     if u then if on then u.winCompact = true else u.winCompact = nil end end
     self.compactChar = nil
+    self:SyncTakeovers()
     self:ApplyLayout()
     self:Refresh()
   end
   -- compact only: the character pane in place of the page
   function win:ShowCharacterView(on)
     self.compactChar = (on and self:IsCompact()) and true or nil
+    self:SyncTakeovers()
     self:ApplyLayout()
   end
   function win:LayoutMode()

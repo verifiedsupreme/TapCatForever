@@ -42,7 +42,7 @@ local function slotTip(tt, kind, key)
       tt:AddLine(rl.lore, 1, 1, 1, true)
       tt:AddLine("On your cat's Relic shelf.", 0.6, 1, 0.6)
     else
-      local where = bio and (bio.name:gsub("^The ", "the ")) or "the deep"
+      local where = bio and TCF.DD.BiomeInText(bio) or "the deep"
       tt:AddLine(string.format("Lost somewhere in %s. About one dive in 25, a relic your cat hasn't found glints in the rock of a biome it can reach.", where), 1, 1, 1, true)
       if bio and bio.later then tt:AddLine("That part of the mine opens in a later update.", 0.8, 0.6, 0.4, true) end
     end

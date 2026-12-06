@@ -151,6 +151,21 @@ function UD.RenderHub(e)
   end
 end
 
+-- the tab buttons across the row (rowW wide at the row's scale): 108 wide, or narrower so they all fit
+function UD.PlaceHubTabs(v, rowW)
+  local n = #UD.HUB_TABS
+  if n == 0 then return end
+  local step = min(112, floor(rowW / n))
+  for i, tab in ipairs(UD.HUB_TABS) do
+    local b = v.hubTabBtns[tab.key]
+    if b then
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", (i - 1) * step, -2)
+      b:SetWidth(step - 4)
+    end
+  end
+end
+
 function UD.LayoutHub(compact)
   local v = UD.v
   if not (v and v.hubScroll) then return end
@@ -176,6 +191,7 @@ function UD.LayoutHub(compact)
   -- the tab row at the same scale
   v.hubTabs:SetScale(fs)
   v.hubTabs:SetSize(870 / fs, 26)
+  UD.PlaceHubTabs(v, 870 / fs)
   for _, tab in ipairs(UD.HUB_TABS) do
     local page = v.hubPages[tab.key]
     if page then
@@ -350,7 +366,7 @@ local function refreshDive(v, page)
   local st = TCF:DeepdelveState()
   UD.RefreshOilLine(page)
   setText(page.glim, fmt(st.glim) .. " Glimmer")
-  setText(page.rec, st.rec > 0 and string.format("Deepest dive: %d yd, %s", st.rec, DD.BiomeAt(st.rec).name) or "No dives yet")
+  setText(page.rec, st.rec > 0 and string.format("Deepest dive: %d yd, %s", st.rec, DD.BiomeInText(DD.BiomeAt(st.rec))) or "No dives yet")
   setText(page.dives, st.stats.dives > 0 and string.format("%s %s, %s blocks dug", fmt(st.stats.dives), st.stats.dives == 1 and "dive" or "dives", fmt(st.stats.blocks)) or "")
   -- the start list: the surface and the stops this cat bought
   if not v.hubStart or not TCF:DeepdelveCanStartAt(v.hubStart) then v.hubStart = 1 end

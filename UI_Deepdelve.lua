@@ -1256,6 +1256,7 @@ function UD.OnClosed(view)
   local v = UD.v
   if v.d and not v.d.done then v.d:Pause(true) end
   if v.confirm then v.confirm:Hide() end
+  if UD.DropReader then UD.DropReader() end
   v.blocked = nil
 end
 -- Back to Professions while a dive runs asks first

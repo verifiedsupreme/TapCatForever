@@ -39,7 +39,7 @@ UD.UP_TIP = {
   sense = "Ore Sense: every few seconds, ore past your light shows as a blip. Gems and geodes from level 3, rare nodes and relics from level 6.",
   fur = "Thick Fur: one more stamina paw a level, and from level 2 your cat can fall further without getting hurt.",
   luck = "Lucky Paw: more Glimmer from every dive.",
-  ear = "Geologist's Ear: in Geode Seams the dust sparkles and the tink reach 15% further from a seam a level (a strike still has to land on it), the crystals glow 1 second longer a level, and level 3 adds a 4th Stress pip.",
+  ear = "Geologist's Ear: in Geode Seams the dust sparkles and the tinks reach 15% further from a seam a level (a strike still has to land on it), the crystals glow 1 second longer a level, and level 3 adds a 4th Stress pip.",
   brawl = "Brawler's Paws: your bonks hit creatures harder, so they go down in fewer bonks.",
   gauge = "Gnomish Depth Gauge: loose rock and hazard tells show a cell or more past your light.",
   ward = "Fire Ward Charm: level 1 keeps the heat of the Magma Halls off your cat, level 3 the Molten Core's. Each level also gives touching lava a 15% chance to cost no paw, 75% at most.",
@@ -97,8 +97,8 @@ function UD.GateText(u, full)
   if u.gate == "geode" then return full and "Play your first geode to unlock this: geodes are round speckled stones in the rock, and breaking one starts Geode Seams." or "Find a geode to unlock this" end
   local b = TCF.DD.BIOMES[u.gate]
   if not b then return "" end
-  if full then return string.format("Reach %s (%d yd) on this run to unlock this.", b.name, b.top) end
-  return string.format("Reach %s this run", b.name)
+  if full then return string.format("Reach %s (%d yd) on this run to unlock this.", TCF.DD.BiomeInText(b), b.top) end
+  return string.format("Reach %s this run", TCF.DD.BiomeInText(b))
 end
 
 -- the next lift stop to buy, or nil when every stop on sale is bought (the stops of held-back biomes,
@@ -117,7 +117,7 @@ function UD.LiftLines(b, open)
   local bio = b and TCF.DD.BIOMES[b]
   if not bio then return "Every lift stop is yours.", "All the way down to the Molten Core." end
   return string.format("Next stop: %s", bio.name),
-    open and string.format("%d yd down. Your dives can start there.", bio.top) or string.format("Reach %s this run", bio.name)
+    open and string.format("%d yd down. Your dives can start there.", bio.top) or string.format("Reach %s this run", TCF.DD.BiomeInText(bio))
 end
 
 -- buys the cheapest upgrade you can afford, again and again (like Craft All); the number bought

@@ -9,7 +9,7 @@
 # 3 Movement: gravity, a fall of 4 or more rows costs a paw (7 with rope ladders), ladders placed and
 #   climbed, the breadth-first path around an obstacle, no diagonal digs, no digging under a ladder.
 # 6 Endings: Head Up banks 100% with the clean bonus (none under 10 s of oil), lantern out banks 100%
-#   without it, a knockout banks half the pouch and all of the Lockbox and the cart-sent ore, Ninth
+#   without it, a knockout banks half the pouch (every other block) and all of the Lockbox and the cart-sent ore, Ninth
 #   Life, the logout force-bank (half the pouch on 1 paw or a paw lost in the last 10 s).
 # Also: save state (defaults, repair, merge), upgrade costs and record gates, lifts (a lift stop's own
 # rows pay no depth Glimmer), the fixed-step clock, test boosts, a chosen seed (/tcf ddseed), and plain
@@ -577,7 +577,7 @@ def _endings(seed, load_addon):
   ck(res.kind == "ko" and res.ko and res.koFactor == 0.5, "a knockout")
   want = math.floor(pouchV * 0.5 + safeV + recordBonus(0, 20) + 1e-6)
   ck(res.glim == want, "knockout glimmer " .. res.glim .. " vs " .. want)
-  ck(res.ore.iron == 2 and res.ore.tin == 1 and (res.ore.copper or 0) == 1, "half the pouch (its best) and all cart ore")
+  ck(res.ore.iron == 2 and res.ore.tin == 1 and (res.ore.copper or 0) == 1, "half the pouch (every other block) and all cart ore")
   ck(res.gems.g_malachite == 1 and res.line:find("kobolds of Fargodeep", 1, true), "the Lockbox is kept; the kobolds drag it out")
 
   -- Ninth Life: once a dive, a knockout leaves 1 paw

@@ -45,7 +45,7 @@ function UD.DrillLines(info)
       pct(p.steady), pct(p.foremen)))
     add(string.format("It digs %s Glimmer a minute, %s a day", string.format("%.1f", info.perMin), fmt(info.perDay)))
     if info.ore then
-      add(string.format("Ore: %s from %s, about %s a day", info.ore.name, DD.BIOMES[info.oreBiome].name, fmt(info.oreDay)))
+      add(string.format("Ore: %s from %s, about %s a day", info.ore.name, DD.BiomeInText(DD.BIOMES[info.oreBiome]), fmt(info.oreDay)))
     end
   end
   if info.full then add("The cart is full. Collect it so the drill keeps digging.")

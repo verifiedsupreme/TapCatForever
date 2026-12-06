@@ -28,6 +28,9 @@ N.SMELT = 0.5                                  -- Glimmer for a block past the l
 N.GOLD_BASE, N.GOLD_BIOME, N.GOLD_BIOME_MAX = 20, 15, 135
 N.GOLD_ORE, N.GOLD_ORE_MAX = 2, 120
 N.GOLD_MIN_SECS = 30                           -- a dive this long pays the base and depth seconds
+N.GOLD_DIG_ROWS = 20                           -- the depth seconds in full need this many rows dug below the start
+N.GOLD_FULL_SECS = 90                          -- and a dive this long (less is paid in step), so waiting at a deep
+                                               -- lift stop and heading up again pays less than real diving
 N.COIN_FIRST, N.COIN_RECORD, N.COIN_RECORDS = 5, 2, 5
 -- one-time TapCoins for the first cat on the account to reach each biome (design 6.3)
 DD.BIOME_COINS = { [2] = 25, [3] = 50, [4] = 75, [5] = 100, [6] = 150, [7] = 200, [8] = 300, [9] = 400, [10] = 500 }
@@ -138,10 +141,19 @@ end
 
 ---------------------------------------------------------------- Trade Gold
 -- the seconds of income a dive earns (before the daily cap): design 6.5
+-- the rows the cat dug down this dive, below where it started (a lift stop's own rows are free)
+function DD.DugRows(res)
+  if res.startRow == nil then return math.huge end   -- (an older result without a start: all of it)
+  return max(0, num(res.deep, 0) - num(res.startRow, 0))
+end
 function DD.GoldSeconds(res, valuable)
   local secs = 0
-  if num(res.runSecs, 0) >= N.GOLD_MIN_SECS then
-    secs = (N.GOLD_BASE + min(N.GOLD_BIOME_MAX, N.GOLD_BIOME * floor(num(res.biome, 1)))) * num(res.koFactor, 1)
+  local runSecs = num(res.runSecs, 0)
+  if runSecs >= N.GOLD_MIN_SECS then
+    -- the depth part follows the rows dug and the time spent: full from N.GOLD_DIG_ROWS rows and N.GOLD_FULL_SECS
+    local share = min(1, DD.DugRows(res) / N.GOLD_DIG_ROWS) * min(1, runSecs / N.GOLD_FULL_SECS)
+    local depth = min(N.GOLD_BIOME_MAX, N.GOLD_BIOME * floor(num(res.biome, 1))) * share
+    secs = (N.GOLD_BASE + depth) * num(res.koFactor, 1)
   end
   return secs + min(N.GOLD_ORE_MAX, N.GOLD_ORE * floor(num(res.oreBlocks, 0))) + num(valuable, 0)
 end
@@ -175,9 +187,9 @@ local function coinLine(self, b, coins)
   if self.tradeQuiet or not self.Print then return end
   local bio = DD.BIOMES[b]
   if coins and coins > 0 then
-    self:Print(string.format("Deepdelve: your cat reached %s, the first cat on your account to get this deep. +%d TapCoins.", bio.name, coins), true)
+    self:Print(string.format("Deepdelve: your cat reached %s, the first cat on your account to get this deep. +%d TapCoins.", DD.BiomeInText(bio), coins), true)
   else
-    self:Print(string.format("Deepdelve: your cat reached %s for the first time.", bio.name), true)
+    self:Print(string.format("Deepdelve: your cat reached %s for the first time.", DD.BiomeInText(bio)), true)
   end
 end
 
@@ -204,7 +216,7 @@ table.insert(DD.BANK_HOOKS, function(self, st, res, report, recBefore)
   end
   -- pity needs a real dive: as long as the one that pays Trade Gold, and (from a lift stop) at least one row dug,
   -- so a start, Head Up, start loop at a lift stop adds none
-  local dugDown = res.startRow == nil or num(res.deep, 0) > num(res.startRow, 0)
+  local dugDown = DD.DugRows(res) > 0
   if #found == 0 and floor(num(res.biome, 1)) >= N.RARE_BIOME and runSecs >= N.GOLD_MIN_SECS and dugDown
     and not PG.inIdle and self:PGRareLeft("dd") > 0 then
     st.pg.pity = st.pg.pity + 1

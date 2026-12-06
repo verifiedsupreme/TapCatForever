@@ -951,7 +951,8 @@ function TCF:DeepdelveSetLines(it)
   end
   for _, r in ipairs(DD.TREASURE_SET) do
     if r.id == it.id then
-      local have = self.db and self:DeepdelveState().frags or 0
+      local dd = self.db and self:DeepdelvePeek()
+      local have = floor(num(dd and dd.frags, 0))
       return { string.format("Deepdelve: %d Map Fragments from Bloodsail Caches (your cat has %d). Treasure maps lead to the caches", r.n, have) }
     end
   end
