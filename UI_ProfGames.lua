@@ -488,8 +488,18 @@ function UPG.Takeover(win, opts)
     if sub then sign.sub:SetText(sub) end
   end
   function cv:IsOpen() return self.open end
+  -- one takeover at a time: opening one (a header button, /tcf delve) first closes any other open on the
+  -- same home tab, as its Back button would, so the game under it stops. One that will not close yet
+  -- (a running dive asks first) stays, shown, and this one does not open.
   function cv:Open()
     if not self.open then
+      for _, o in ipairs(TCF.TAKEOVERS) do
+        if o ~= self and o.open and (o.homeTab == nil or self.homeTab == nil or o.homeTab == self.homeTab) and not o:Close() then
+          if win.tab ~= o.homeTab and win.SelectTab and o.homeTab then win:SelectTab(o.homeTab)
+          elseif win.SyncTakeovers then win:SyncTakeovers() end
+          return false
+        end
+      end
       self.open = true
       if opts.onOpen then opts.onOpen(self) end
     end
@@ -526,28 +536,160 @@ end
 -- TCF.UI.PROF_HEADER; UI_Professions.lua calls UPG.HeaderButtons once while it builds the page (each
 -- button is chained after the one before) and page.headerRefresh() on every refresh. A game's button
 -- that its refresh hides gives up its place: the shown ones close up after the first anchor.
+-- The header row is shared with the profession's name, Help, Bag, the Monument, Deepdelve and the
+-- Trade Gold readout on the right, and has no room for four more icons: when the shown game buttons
+-- would not all fit before the gold, they fold into one Mini-games button whose small panel holds them
+-- (each keeps its own icon, glow and tooltip). page.headerCrowded tells the page that even then the
+-- row reaches the gold, so the gold uses its smaller font.
 TCF.UI.PROF_HEADER = TCF.UI.PROF_HEADER or {}
 local HEADER_GAP = 6
+UPG.HEADER_GOLD_GAP = 10   -- the room kept clear before the Trade Gold readout
+-- a font string's width on one line; an estimate where the client can't measure (the test mock)
+local function textWidth(fs, perChar)
+  if not fs then return 0 end
+  local w = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()
+  if type(w) ~= "number" or w <= 0 then w = fs.GetStringWidth and fs:GetStringWidth() end
+  if type(w) == "number" and w > 0 then return w end
+  local t, icons = tostring(fs.GetText and fs:GetText() or ""), 0
+  t = t:gsub("|T.-|t", function() icons = icons + 1; return "" end):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  return #t * (perChar or 9) + icons * 18
+end
+local function frameWidth(f, default)
+  local w = f and f.GetWidth and tonumber((f:GetWidth())) or nil
+  return (w and w > 0) and w or default
+end
+-- the header row from the page's left edge: where the last of the page's own buttons ends, and where
+-- the Trade Gold readout starts (the page sets page.profName, helpBtn, bagBtn, goldText; nil: unknown)
+local HEADER_OWN = { { "helpBtn", 8, 54 }, { "bagBtn", 4, 48 }, { "monumentBtn", 6, 24 }, { "deepdelveBtn", 6, 30 } }
+function UPG.HeaderRow(page)
+  local name = page and page.profName
+  if not (name and page.goldText) then return nil end
+  local x = 200 + textWidth(name, 9)
+  for _, f in ipairs(HEADER_OWN) do
+    local b = page[f[1]]
+    if b and b:IsShown() then x = x + f[2] + frameWidth(b, f[3]) end
+  end
+  local pw = page.GetWidth and tonumber((page:GetWidth())) or nil
+  if not pw or pw < 400 then pw = 560 end
+  return x, pw - 14 - textWidth(page.goldText, 10)
+end
 function UPG.HeaderButtons(page, win, anchor)
   local first, built = anchor, {}
   for _, h in ipairs(TCF.UI.PROF_HEADER) do
     local ok, b = pcall(h.build, page, win, anchor)
     if ok and b then anchor = b; built[#built + 1] = b end
   end
+  local U = TCF.UI
+  -- the Mini-games button: a small 2 x 2 of the folded games' own icons
+  local more = CreateFrame("Button", nil, page)
+  more:SetSize(24, 24)
+  more:SetPoint("LEFT", first, "RIGHT", HEADER_GAP, 0)
+  level(more, page, 6)
+  local bg = more:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.1, 0.08, 0.12, 0.95)
+  more.minis = {}
+  for i = 1, 4 do
+    local t = more:CreateTexture(nil, "ARTWORK"); t:SetSize(11, 11)
+    t:SetPoint("TOPLEFT", 1 + ((i - 1) % 2) * 11, -1 - floor((i - 1) / 2) * 11)
+    t:Hide()
+    more.minis[i] = t
+  end
+  more.ring = more:CreateTexture(nil, "OVERLAY"); more.ring:SetTexture(ART .. "ring")
+  more.ring:SetPoint("TOPLEFT", -9, 9); more.ring:SetPoint("BOTTOMRIGHT", 9, -9)
+  more.ring:SetVertexColor(1, 0.85, 0.3); more.ring:Hide()
+  if more.ring.SetBlendMode then more.ring:SetBlendMode("ADD") end
+  more:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  more:Hide()
+  -- its panel, under the button and inside the page, over the view buttons while it is open
+  local fly = U.Panel(page, 40, 36, 0.97)
+  fly:SetPoint("TOPRIGHT", more, "BOTTOMRIGHT", 6, -2)
+  level(fly, page, 20)
+  if fly.EnableMouse then fly:EnableMouse(true) end
+  fly:Hide()
+  fly:SetScript("OnHide", function(self) self:Hide() end)   -- the page hiding (a takeover, a tab) closes it too
+  local away = 0
+  fly:SetScript("OnUpdate", function(self, e)
+    -- closes a moment after the mouse leaves it and the button
+    if not MouseIsOver then return end
+    if MouseIsOver(self) or MouseIsOver(more) then away = 0; return end
+    away = away + (e or 0)
+    if away > 1.5 then self:Hide() end
+  end)
+  more:SetScript("OnClick", function()
+    away = 0
+    fly:SetShown(not fly:IsShown())
+    TCF:PlaySound("click")
+  end)
+  U.Tip(more, function(tt)
+    tt:AddLine("Mini-games", 1, 0.82, 0)
+    tt:AddLine("Click to show this cat's mini-game buttons.", 1, 1, 1, true)
+    if more.ring:IsShown() then tt:AddLine("A glow: one of them has something ready for you.", 0.6, 1, 0.6, true) end
+  end)
+  page.gamesBtn, page.gamesFly = more, fly
+  -- a game button clicked in the panel closes it (the game then opens over the page)
+  for _, b in ipairs(built) do
+    local click = b:GetScript("OnClick")
+    b:SetScript("OnClick", function(...)
+      if b.headerFolded then fly:Hide() end
+      if click then return click(...) end
+    end)
+  end
+  local function host(b, folded)
+    if (b.headerFolded and true or false) == folded then return end
+    b.headerFolded = folded or nil
+    b.headerAnchor = nil
+    if b.SetParent then b:SetParent(folded and fly or page) end
+    if folded then level(b, fly, 2) else level(b, page, 6) end
+  end
+  local shown = {}
   page.headerRefresh = function()
     for _, h in ipairs(TCF.UI.PROF_HEADER) do
       if h.refresh then pcall(h.refresh, page) end
     end
-    local a = first
+    for i = #shown, 1, -1 do shown[i] = nil end
+    local need = 0
     for _, b in ipairs(built) do
-      if b:IsShown() then
-        if b.headerAnchor ~= a then
-          b.headerAnchor = a
-          b:ClearAllPoints(); b:SetPoint("LEFT", a, "RIGHT", HEADER_GAP, 0)
-        end
-        a = b
-      end
+      if b:IsShown() then shown[#shown + 1] = b; need = need + HEADER_GAP + frameWidth(b, 24) end
     end
+    local x, goldX = UPG.HeaderRow(page)
+    local room = x and (goldX - UPG.HEADER_GOLD_GAP - x) or nil
+    local fold = #shown >= 2 and room ~= nil and need > room
+    local a = first
+    local glow = false
+    for i, b in ipairs(shown) do
+      host(b, fold)
+      local want = fold and (i == 1 and fly or shown[i - 1]) or a
+      if b.headerAnchor ~= want then
+        b.headerAnchor = want
+        b:ClearAllPoints()
+        if fold and i == 1 then b:SetPoint("LEFT", fly, "LEFT", 8, 0) else b:SetPoint("LEFT", want, "RIGHT", HEADER_GAP, 0) end
+      end
+      if not fold then a = b end
+      if b.ring and b.ring:IsShown() then glow = true end
+    end
+    -- hidden buttons go back on the page (hidden, they show nowhere)
+    for _, b in ipairs(built) do if not b:IsShown() then host(b, false) end end
+    if (more:IsShown() and true or false) ~= fold then more:SetShown(fold) end
+    if fold then
+      fly:SetWidth(8 + #shown * (24 + HEADER_GAP) + 2)
+      for i, t in ipairs(more.minis) do
+        local b = shown[i]
+        local src = b and b.tex
+        if t.src ~= src then
+          t.src = src
+          local tex = src and src.GetTexture and src:GetTexture()
+          if tex then
+            t:SetTexture(tex)
+            if src.GetTexCoord and t.SetTexCoord then pcall(t.SetTexCoord, t, src:GetTexCoord()) end
+            t:Show()
+          else t:Hide() end
+        end
+      end
+      if (more.ring:IsShown() and true or false) ~= glow then more.ring:SetShown(glow) end
+    else
+      fly:Hide()
+    end
+    local used = fold and (HEADER_GAP + 24) or need
+    page.headerCrowded = room ~= nil and used > room or nil
   end
   page.headerRefresh()
 end

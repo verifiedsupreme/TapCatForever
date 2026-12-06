@@ -2102,7 +2102,9 @@ TCF.UI.Builders.professions = function(page, win)
   if TCF.UI.MonumentHeader then TCF.UI.MonumentHeader(page, win, bagBtn) end
   -- (1.8.0) the Deepdelve button (UI_DeepdelveHub.lua; no new locals here)
   if TCF.UI.DeepdelveHeader then TCF.UI.DeepdelveHeader(page, win, page.monumentBtn or bagBtn) end
-  -- (1.8.0) the other mini-games' header buttons, chained after it (UI_ProfGames.lua; no new locals here)
+  -- (1.8.0) the other mini-games' header buttons, chained after it (UI_ProfGames.lua; no new locals here).
+  -- They measure the row from these, and fold into one button when they would reach the Trade Gold.
+  page.profName, page.goldText, page.helpBtn, page.bagBtn = profName, goldText, helpBtn, bagBtn
   if TCF.UI.PG and TCF.UI.PG.HeaderButtons then TCF.UI.PG.HeaderButtons(page, win, page.deepdelveBtn or page.monumentBtn or bagBtn) end
 
   local shownKey
@@ -2137,11 +2139,15 @@ TCF.UI.Builders.professions = function(page, win)
     local skillName = skillProf.skillName or skillProf.name   -- "Cloth Scavenging", not a second "Tailoring"
     local skill = TCF:ProfSkill(skillKey)
     skillBar:SetMinMaxValues(0, 300); skillBar:SetValue(skill); skillBar.text:SetText(skillName .. " " .. skill .. " / 300")
+    if goldText.small then goldText:SetFontObject("GameFontHighlightLarge"); goldText.small = nil end
     goldText:SetText(TCF.GoldStr(s.gold, 16))
     renownText:SetText(string.format("%s: Renown %s (+%s%%)", className(), TCF.BigInt(s.renown), TCF.BigInt(s.renown * 2)))
     buyMode:SetText(s.buy == "max" and "Buy Max" or ("Buy x" .. s.buy))
     if page.monumentRefresh then page.monumentRefresh() end
     if page.headerRefresh then page.headerRefresh() end
+    -- (1.8.0) a header row that reaches the Trade Gold even with the mini-games folded (a long name, a
+    -- long amount): the gold in its smaller font, so nothing covers it
+    if page.headerCrowded then goldText:SetFontObject("GameFontHighlight"); goldText:SetText(TCF.GoldStr(s.gold, 12)); goldText.small = true end
     vis(buyMode, fam and view == "main" and unlocked)
     vbtns[1]:SetText(fam and fam.spotsTitle or MAIN[prof][3])
     vbtns[3]:SetText(fam and fam.craftName or "Crafting")
