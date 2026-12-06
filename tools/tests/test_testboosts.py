@@ -165,7 +165,7 @@ def check_features(seed, load_addon):
 
       -- Hall of Renown: the Legacy perks open, the milestones, the regalia
       ck(T:TestBoost("hallperks") and T:HallLegacyOpen(), "the Legacy perks open")
-      ck(T:HallRenownEver() >= 20000 and db.titles.Tradesman and db.titles.Magnate, "every milestone reached")
+      ck(T:HallRenownEver() >= 20000 and db.titles.Tradesman and db.titles["Merchant Baron"], "every milestone reached")
       ck(T:CompanionOwned("skyledger"), "the Skyborne Ledger Cat")
       ck(T:HallCrestRank() == #T.HALL_CREST_COSTS and T:HallOwnsPaws() and T:HallOwnsTool(), "every Regalia")
       local rp = T:RenownPoints()
