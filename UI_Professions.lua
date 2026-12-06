@@ -1692,6 +1692,7 @@ TCF.UI.Builders.professions = function(page, win)
       local rank = TCF:RenownPerk(p.key)
       tt:AddLine(string.format("%s (rank %d of %d)", p.name, rank, #p.costs), 1, 0.82, 0)
       tt:AddLine(p.text, 1, 1, 1, true)
+      if p.can and not p.can(TCF) then tt:AddLine(p.cantWhy or "This cat can't use that perk.", 1, 0.5, 0.3, true) end
       local cost = p.costs[rank + 1]
       if cost then tt:AddLine(string.format("Next rank: %s Renown points (you have %s).", TCF.BigInt(cost), TCF.BigInt(TCF:RenownPoints())), 0.4, 1, 0.4) end
       tt:AddLine("Perks stay when you sell the business.", 0.7, 0.7, 0.7, true)
@@ -1705,7 +1706,8 @@ TCF.UI.Builders.professions = function(page, win)
       local p = b.perk
       local rank = TCF:RenownPerk(p.key)
       local cost = p.costs[rank + 1]
-      if cost then b:SetText(string.format("%s %d/%d  |cffffd100%s|r", p.name, rank, #p.costs, TCF.BigInt(cost))); b:SetEnabled(TCF:RenownPoints() >= cost)
+      if p.can and not p.can(TCF) then b:SetText(string.format("|cff888888%s (%s)|r", p.name, p.cantShort or "not for this cat")); b:SetEnabled(false)
+      elseif cost then b:SetText(string.format("%s %d/%d  |cffffd100%s|r", p.name, rank, #p.costs, TCF.BigInt(cost))); b:SetEnabled(TCF:RenownPoints() >= cost)
       else b:SetText(string.format("|cff20ff20%s %d/%d|r", p.name, rank, #p.costs)); b:SetEnabled(false) end
       fitText(b)
     end
@@ -1727,6 +1729,7 @@ TCF.UI.Builders.professions = function(page, win)
     tt:AddLine("Every point of reputation also gives a Guild Mark to spend at the Quartermaster, past Grand Master too.", 1, 0.82, 0, true)
   end)
   if TCF.UI.QuartermasterAttach then TCF.UI.QuartermasterAttach(gHead, win) end   -- (1.7.17) UI_Quartermaster.lua
+  if TCF.UI.PSGuildAttach then TCF.UI.PSGuildAttach(gHead) end   -- (1.8.0) Pattern Stitch's Workroom wall (UI_PatternStitch.lua)
   -- specialization
   local gSpec = Panel(guildView, 532, 44, 0.85); gSpec:SetPoint("TOP", 0, -60)
   gSpec.text = Text(gSpec, "GameFontHighlightSmall", nil, "LEFT"); gSpec.text:SetPoint("LEFT", 10, 0); gSpec.text:SetWidth(512)
@@ -1889,6 +1892,7 @@ TCF.UI.Builders.professions = function(page, win)
       end
     end
     if TCF.UI.QuartermasterGuildRefresh then TCF.UI.QuartermasterGuildRefresh(gHead, orderRows, #orders) end
+    if TCF.UI.PSGuildRefresh then TCF.UI.PSGuildRefresh(gHead) end
     -- rare finds
     local parts = {}
     for _, rf in ipairs(TCF.RARE_FINDS[fam] or {}) do parts[#parts + 1] = string.format("%s |cffa335ee%d|r", rf.name, s.mats[rf.key] or 0) end
@@ -2090,6 +2094,8 @@ TCF.UI.Builders.professions = function(page, win)
   if TCF.UI.MonumentHeader then TCF.UI.MonumentHeader(page, win, bagBtn) end
   -- (1.8.0) the Deepdelve button (UI_DeepdelveHub.lua; no new locals here)
   if TCF.UI.DeepdelveHeader then TCF.UI.DeepdelveHeader(page, win, page.monumentBtn or bagBtn) end
+  -- (1.8.0) the other mini-games' header buttons, chained after it (UI_ProfGames.lua; no new locals here)
+  if TCF.UI.PG and TCF.UI.PG.HeaderButtons then TCF.UI.PG.HeaderButtons(page, win, page.deepdelveBtn or page.monumentBtn or bagBtn) end
 
   local shownKey
   refresh = function()
@@ -2127,6 +2133,7 @@ TCF.UI.Builders.professions = function(page, win)
     renownText:SetText(string.format("%s: Renown %s (+%s%%)", className(), TCF.BigInt(s.renown), TCF.BigInt(s.renown * 2)))
     buyMode:SetText(s.buy == "max" and "Buy Max" or ("Buy x" .. s.buy))
     if page.monumentRefresh then page.monumentRefresh() end
+    if page.headerRefresh then page.headerRefresh() end
     vis(buyMode, fam and view == "main" and unlocked)
     vbtns[1]:SetText(fam and fam.spotsTitle or MAIN[prof][3])
     vbtns[3]:SetText(fam and fam.craftName or "Crafting")

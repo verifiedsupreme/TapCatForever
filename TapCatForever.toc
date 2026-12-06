@@ -86,6 +86,9 @@ Purr.lua
 Quests.lua
 TradeQuests.lua
 Commissions.lua
+PatternStitchArt.lua
+PatternStitchData.lua
+PatternStitch.lua
 Dungeons.lua
 RealBosses.lua
 RealDungeons.lua
@@ -176,6 +179,7 @@ UI_DeepdelveDrills.lua
 UI_DeepdelveStrata.lua
 UI_DeepdelveRagnaros.lua
 UI_DeepdelveRegalia.lua
+UI_PatternStitch.lua
 UI_Window.lua
 Compendium.lua
 AdventureSources.lua

@@ -352,6 +352,9 @@ function TCF:HowToGet(it)
     for _, line in ipairs(self:FaireHowToGet(it)) do add(line) end
   elseif src == "retired" then
     add("No longer available. Players who have it keep it.")
+  elseif TCF.ITEM_SOURCE_LINES and TCF.ITEM_SOURCE_LINES[src] then   -- (1.8.0) a source's own lines (the mini-games)
+    local ok, lines = pcall(TCF.ITEM_SOURCE_LINES[src], self, it)
+    if ok and type(lines) == "table" then for _, line in ipairs(lines) do add(line) end end
   end
   if #out == 0 then add("Not available right now") end
   return out
