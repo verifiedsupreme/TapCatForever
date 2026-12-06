@@ -224,6 +224,7 @@ def _rules(seed, load_addon):
   for _ = 1, 12 do T:PGRefill("ps"); for _ = 1, 4 do play("linenvest") end end
   ck(T:PGUsed("ps", "payouts", "day") == 12, "12 payouts a day: " .. T:PGUsed("ps", "payouts", "day"))
   ck(T:GuildRep("tailoring") - rep0 == 250, "250 reputation a day: " .. (T:GuildRep("tailoring") - rep0))
+  ck(T:PGRepLeft() == 0 and T:PGRep(20) == 0, "the mini-games' shared daily reputation cap: no other game pays past it today")
   ck(T:PGUsed("ps", "coins", "day", "account") == 40, "40 TapCoins a day")
   T:SetClass("PRIEST"); learn(1)
   T:PGRefill("ps")

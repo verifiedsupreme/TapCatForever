@@ -29,6 +29,7 @@ def check(seed, load_addon):
     _layer(seed, load_addon)
     _ui(seed, load_addon)
     _fixes(seed, load_addon)
+    _sharedrep(seed, load_addon)
     _text()
     print("rush hour section (ranks, upgrades, regulars, art; a bot earns medals at every stage, the same seed "
           "gives the same shift; who plays and the free shift, tips in income seconds with Renown once and the "
@@ -409,6 +410,7 @@ def _rules(seed, load_addon):
   ck(st.pts == 3, "3 rank points for a Gold")
   ck(T.db.coins - coins0 == 5 and res.coins == 5, "5 TapCoins for the day's first Gold: " .. (T.db.coins - coins0))
   ck(T:GuildRep(craft) - rep0 == 50, "50 reputation once a day")
+  ck(T:PGUsed(nil, "rep", "day", "catshared") == 50, "out of the mini-games' shared daily reputation cap")
   ck(T.QUEST_COUNTERS.kitchenShifts(T.db) == shifts0 + 1, "the Trade Quest counter")
   local found = false
   for _, q in ipairs(T.QUEST_TEMPLATES.daily) do if q[3] == "kitchenShifts" then found = true; ck(not q[2]:find("!"), "plain quest") end end
@@ -1121,6 +1123,33 @@ def _fixes(seed, load_addon):
     end
   end
 ''', "fixes")
+
+
+# the Gold medal's reputation comes out of the mini-games' shared daily cap (TCF:PGRep): what is left of
+# it, nothing once Pattern Stitch or Cross-Pollination have paid the day's 250, and the once-a-day
+# Gold reputation waits for a day with room
+def _sharedrep(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    _run(lua, r'''
+  T.GatherIncome = function() return 1000 end
+  cook(true)
+  local craft = T:CraftProf()
+  local rep0 = T:GuildRep(craft)
+  ck(T:PGRep(250) == 250 and T:PGRepLeft() == 0, "another mini-game paid the day's 250")
+  local res = FAKE(1.0, { stars = 250 })
+  ck(res and res.fresh and res.medal.key == "gold", "a Fresh Gold")
+  ck(T:GuildRep(craft) == rep0, "no reputation past the shared cap: " .. (T:GuildRep(craft) - rep0))
+  ck(T:PGUsed("kitchen", "rep", "day") == 0, "the once-a-day Gold reputation is still unused")
+  for _, l in ipairs(res.lines or {}) do ck(not tostring(l.text):find("reputation", 1, true), "no reputation line: " .. tostring(l.text)) end
+  -- a new day with 30 left of the cap: a Gold pays those 30, once
+  _now = _now + 86400
+  T:PGRefill("kitchen")
+  ck(T:PGRep(220) == 220, "220 paid by another game")
+  res = FAKE(1.0, { stars = 250 })
+  ck(res and res.medal.key == "gold" and T:GuildRep(craft) - rep0 == 30, "the 30 left: " .. (T:GuildRep(craft) - rep0))
+  ck(T:PGUsed("kitchen", "rep", "day") == 1 and T:PGRepLeft() == 0, "used once, the cap full")
+''', "shared reputation")
 
 
 def _text():

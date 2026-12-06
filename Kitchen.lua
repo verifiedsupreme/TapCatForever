@@ -23,8 +23,9 @@
 --     the dish's normal Well Fed. Economy dishes never become Specials.
 --   * Medals (Bronze 1, Silver 2, Gold 3 points, 15 a day per cat) raise the kitchen rank 1 to 10.
 --   * TapCoins (per account): 5 for the first Gold Fresh shift of the realm day, 50 at rank 5, 200 at
---     rank 10, 100 for the first Toque. Guild reputation: 50 on a cat's first Gold of the day. A Gold
---     in Dragonbreath Hour (rank 9): one rare find (1 a day per cat, 3 per account).
+--     rank 10, 100 for the first Toque. Guild reputation: 50 on a cat's first Gold of the day, out of
+--     the mini-games' shared daily cap (TCF:PGRep). A Gold in Dragonbreath Hour (rank 9): one rare
+--     find (1 a day per cat, 3 per account).
 --   * The garden: each Fresh shift gives the gardener 2 minutes (3 a day per cat).
 --   * Kitchen Stars (the layer's currency) only buy kitchen upgrades; they never turn into anything
 --     else. Hang Up the Apron (rank 6) resets a run for Toques = floor(6 x log2(lifetime / 1e6)).
@@ -986,11 +987,16 @@ function TCF:KitchenFinish(sh)
       local coins = self:PGCoins(KEY, K.COINS_GOLD)
       if coins > 0 then res.coins = coins; line(L, string.format("+%d TapCoins (the first Gold of the day)", coins), ORANGE) end
     end
-    if self:PGTake(KEY, "rep", 1, 1, "day") >= 1 and self.AddGuildRep and self.CraftProf then
-      local craft = self:CraftProf()
-      self:AddGuildRep(craft, K.REP_GOLD)
-      local gname = TCF.GUILDS and TCF.GUILDS[craft] and TCF.GUILDS[craft].name
-      line(L, string.format("+%d %s reputation", K.REP_GOLD, gname or "guild"), BLUE)
+    -- once a day, out of the mini-games' shared daily reputation cap (TCF:PGRep)
+    if self:PGUsed(KEY, "rep", "day") < 1 and self.AddGuildRep and self.CraftProf then
+      local got = self:PGRep(K.REP_GOLD)
+      if got > 0 then
+        self:PGAddCount(KEY, "rep", 1, "day")
+        local craft = self:CraftProf()
+        self:AddGuildRep(craft, got)
+        local gname = TCF.GUILDS and TCF.GUILDS[craft] and TCF.GUILDS[craft].name
+        line(L, string.format("+%d %s reputation", got, gname or "guild"), BLUE)
+      end
     end
     if sh.cfg.hard then
       local find = self:PGRareGive(KEY, bestSpot(self))

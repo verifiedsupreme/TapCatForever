@@ -10,9 +10,10 @@
 -- Rewards (balance rules of the 1.8.0 plan):
 --   * Fresh rounds (4 stored, 1 back every 3 h, 5 with the Pattern Drawer): Trade Gold of 60 / 120 /
 --     220 / 400 seconds of the cat's own pre-Renown cloth income (C / B / A / S) through ONE EarnGold,
---     at most 12 Fresh payouts a day; Silken Thread reputation 10-50 (250 a day); TapCoins 2-5 (40 a
---     day per account, one cap shared by every mini-game); an S gives a Spool of Gold Thread (+15%
---     Masterwork on the next Tailoring gear craft, hold 3, or 5 with the Gilded Bobbin); an A or S rolls
+--     at most 12 Fresh payouts a day; Silken Thread reputation 10-50 (TCF:PGRep: the mini-games'
+--     shared 250 a day per cat); TapCoins 2-5 (40 a day per account, one cap shared by every
+--     mini-game); an S gives a Spool of Gold Thread (+15% Masterwork on the next Tailoring gear craft,
+--     hold 3, or 5 with the Gilded Bobbin); an A or S rolls
 --     the cloth family's rare find at 10 times the normal chance (2 a day per cat, sure after 12 S
 --     seams without one, 10 at 50 Thimbles; A grades roll but never count toward that).
 --   * Every round sewn by hand (Fresh or practice): Stitches (the layer's currency), pattern stars and
@@ -57,7 +58,7 @@ local function num(v, d) v = tonumber(v); if not v or v ~= v or v == math.huge o
 ---------------------------------------------------------------- numbers
 PS.FRESH_MAX, PS.FRESH_EVERY = 4, 3 * 3600
 PS.REP = { S = 50, A = 35, B = 20, C = 10 }
-PS.REP_DAY = 250
+PS.REP_DAY = 250   -- (the kit's PG.REP_DAY: Pattern Stitch pays through TCF:PGRep, shared with the other games)
 PS.COINS = { S = 5, A = 4, B = 3, C = 2 }
 PS.STARS = { S = 3, A = 2, B = 1, C = 0 }
 PS.SPOOL_BONUS, PS.SPOOL_HOLD = 0.15, 3
@@ -702,7 +703,8 @@ local function finishRound(self, round)
     res.gold, res.secs = paid.gold or 0, paid.secs or 0
     if res.gold > 0 then line(L, string.format("Fresh round: %s Trade Gold (%d seconds of cloth income)", TCF.GoldStr(res.gold), floor(res.secs + 0.5)), GOLDC)
     else line(L, "Fresh round: the 12 Fresh payouts for today are done.", GREY) end
-    local got = self:PGTake(KEY, "rep", PS.REP[grade.key] or 0, PS.REP_DAY, "day")
+    -- the mini-games' shared daily reputation cap (with Cross-Pollination and Rush Hour)
+    local got = self:PGRep(PS.REP[grade.key] or 0)
     if got > 0 and self.AddGuildRep then self:AddGuildRep("tailoring", got); line(L, string.format("+%d Silken Thread reputation", got), BLUE) end
     local coins = self:PGCoins(KEY, PS.COINS[grade.key] or 0)
     if coins > 0 then res.coins = coins; line(L, string.format("+%d TapCoins", coins), GOLDC) end

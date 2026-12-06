@@ -78,7 +78,9 @@
 --                                    | "catshared" (one table per cat for every game; key unused)
 --     TCF:PGAddCount(key, name, n, period, per) -> new total
 --     TCF:PGTake(key, name, want, cap, period, per) -> granted (adds it; never past cap)
---     TCF:PGRep(want) -> granted   guild reputation, PG.REP_DAY a day per cat for all games together
+--     TCF:PGRep(want) -> granted   guild reputation, PG.REP_DAY a day per cat shared by the games that pay
+--                                  through it (Pattern Stitch, Cross-Pollination, Rush Hour; Rare Hunt
+--                                  keeps its own larger limits, HuntData.lua)
 --     TCF:PGRepLeft() -> reputation still payable today
 --     TCF:PGOnce(key, flag, per) -> true the first time only (marks it)
 --     TCF:PGHasOnce(key, flag, per) -> bool
@@ -285,7 +287,7 @@ local function sharedPG(self)
 end
 PG.SharedPG = sharedPG
 -- per = "catshared": one counter per cat for every mini-game together (ProfState().pgShared), e.g.
--- the guild reputation they pay (PG.REP_DAY a day per cat, whichever games pay it)
+-- the guild reputation they pay through TCF:PGRep (PG.REP_DAY a day per cat, whichever of those games pays it)
 PG.REP_DAY = 250
 local sharedScratch
 local function catSharedPG(self)
@@ -324,7 +326,7 @@ local function onceTbl(self, key, per)
   if per == "account" then return self:PGAccount(key).pg.once end
   return self:PGState(key).pg.once
 end
--- guild reputation from a mini-game: the cat's shared daily cap (PG.REP_DAY) for every game together
+-- guild reputation from a mini-game: the cat's shared daily cap (PG.REP_DAY) for the games that pay through it
 function TCF:PGRep(want) return self:PGTake(nil, "rep", want, PG.REP_DAY, "day", "catshared") end
 function TCF:PGRepLeft() return max(0, PG.REP_DAY - self:PGUsed(nil, "rep", "day", "catshared")) end
 function TCF:PGHasOnce(key, flag, per) return onceTbl(self, key, per)[flag] and true or false end
