@@ -12,8 +12,8 @@
 --   * Regalia (cosmetic only): the Tycoon's Crest effect in 12 ranks (bronze, silver, gold, emerald,
 --     amethyst, then a rainbow crest), each rank grander than the last; Golden Paws (a tap effect)
 --     and the Gilded Tool (the hand tool on the spots page turns gold).
---   * Milestones on this cat's highest Renown ever: 1,000 the title Tradesman, 2,500 Tycoon,
---     5,000 Magnate, 10,000 the Gilded Tycoon Cat skin, 20,000 the Skyborne Ledger Cat companion.
+--   * Milestones on this cat's highest Renown ever: 1,000 the title Tradesman, 2,500 Master Trader,
+--     5,000 Merchant Baron, 10,000 the Gilded Tycoon Cat skin, 20,000 the Skyborne Ledger Cat companion.
 --     Each is also a class achievement with a few TapCoins (ClassAchievements.lua pays them).
 --   * The realm leaderboard shares the best Renown of any of your cats (Leaderboard.lua, L2).
 -- Everything is per cat (its own trade: db.classData[class].trade.hall), like Renown itself.
@@ -289,8 +289,8 @@ end
 
 TCF.HALL_MILESTONES = {
   { goal = 1000,  title = "Tradesman", ach = "c_renown1",  achName = "Tradesman",          coins = 20, chest = "pouch",  icon = "INV_Misc_Note_02" },
-  { goal = 2500,  title = "Tycoon",    ach = "c_renown2",  achName = "Tycoon",             coins = 30, chest = "strong", icon = "INV_Misc_Coin_03" },
-  { goal = 5000,  title = "Magnate",   ach = "c_renown3",  achName = "Magnate",            coins = 40, chest = "strong", icon = "INV_Crown_01" },
+  { goal = 2500,  title = "Master Trader", ach = "c_renown2", achName = "Master Trader",   coins = 30, chest = "strong", icon = "INV_Misc_Coin_03" },
+  { goal = 5000,  title = "Merchant Baron", ach = "c_renown3", achName = "Merchant Baron",  coins = 40, chest = "strong", icon = "INV_Crown_01" },
   { goal = 10000, skin = "skin_tycoon", ach = "c_renown4", achName = "Gilded Fortune",     coins = 50, chest = "heroic", icon = "INV_Misc_Coin_02" },
   { goal = 20000, companion = "skyledger", ach = "c_renown5", achName = "Keeper of the Ledger", coins = 60, chest = "heroic", icon = "INV_Crown_02" },
 }

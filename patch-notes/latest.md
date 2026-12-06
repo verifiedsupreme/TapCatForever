@@ -73,7 +73,7 @@ The Darkmoon Faire, a mine to dig down to Ragnaros, four profession mini-games a
 **Hall of Renown**
 - Spare Renown points finally have a home: open the Hall from the Renown view.
 - Spend them on the Tycoon's Crest, Golden Paws taps and a Gilded Tool. Once every Renown shop perk is maxed, Legacy perks open too, and you can keep raising those forever.
-- Renown milestones bring titles, the Gilded Tycoon Cat skin and the Skyborne Ledger Cat companion.
+- Renown milestones bring the titles Tradesman, Master Trader and Merchant Baron, the Gilded Tycoon Cat skin and the Skyborne Ledger Cat companion.
 
 **Renown changes**
 - Clicking a spot by hand now pays a fair amount again. With well upgraded tools each click paid far too much, and that pushed Renown into the millions.

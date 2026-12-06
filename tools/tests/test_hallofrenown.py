@@ -171,7 +171,7 @@ def check(seed, load_addon):
       ck(T:ClassAchEarned(me, "c_renown1"), "and the class achievement")
       ck(T.CLASS_ACH_BY_ID.c_renown1.coins == 20 and db.coins - coins0 >= 20, "which pays 20 TapCoins")
       ck(chatHas("Hall of Renown", chat0 + 1), "told in chat")
-      ck(not (db.titles.Tycoon or owned.skin_tycoon), "nothing early")
+      ck(not (db.titles["Master Trader"] or owned.skin_tycoon), "nothing early")
       T:CheckAchievements()
       local n = 0
       for i = chat0 + 1, #_chat do if _chat[i]:find("reached |cffffd100" .. T.Commas(1000) .. " Renown", 1, true) then n = n + 1 end end
@@ -180,7 +180,7 @@ def check(seed, load_addon):
       s.lifetime = 4.1e16; s.runEarned = 4.1e16
       ck(T:PrestigeTrade(), "sold")
       ck(s.renownEver >= 20000, "Renown " .. s.renownEver)
-      ck(db.titles.Tycoon and db.titles.Magnate, "Tycoon and Magnate")
+      ck(db.titles["Master Trader"] and db.titles["Merchant Baron"], "Master Trader and Merchant Baron")
       ck(T:Owned(me).skin_tycoon, "the Gilded Tycoon Cat for this cat")
       ck(T:CompanionOwned("skyledger"), "the Skyborne Ledger Cat for the account")
       T:CheckAchievements()
@@ -212,11 +212,11 @@ def check(seed, load_addon):
       -- titles and the companion are credited quietly too (the login prints one summary line)
       local third = (me ~= "ROGUE" and other ~= "ROGUE") and "ROGUE" or "PRIEST"
       T:ProfState(third).renownEver = 21000
-      db.titles.Tradesman, db.titles.Tycoon, db.titles.Magnate = nil, nil, nil
+      db.titles.Tradesman, db.titles["Master Trader"], db.titles["Merchant Baron"] = nil, nil, nil
       T:CompanionState().owned.skyledger = nil
       chat0 = #_chat
       ck(T:HallCheckAll(true) == 5, "five milestones for a third cat")
-      ck(db.titles.Magnate and T:CompanionOwned("skyledger"), "titles and the companion credited")
+      ck(db.titles["Merchant Baron"] and T:CompanionOwned("skyledger"), "titles and the companion credited")
       ck(#_chat == chat0, "nothing in chat: " .. tostring(_chat[chat0 + 1]))
 
       -- leaderboard: the best Renown of any cat travels in the Tycoon numbers (x.y[2], the optional last L2 field)
