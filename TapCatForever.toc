@@ -89,6 +89,10 @@ Commissions.lua
 PatternStitchArt.lua
 PatternStitchData.lua
 PatternStitch.lua
+HuntArt.lua
+HuntData.lua
+HuntField.lua
+Hunt.lua
 Dungeons.lua
 RealBosses.lua
 RealDungeons.lua
@@ -180,6 +184,8 @@ UI_DeepdelveStrata.lua
 UI_DeepdelveRagnaros.lua
 UI_DeepdelveRegalia.lua
 UI_PatternStitch.lua
+UI_Hunt.lua
+UI_HuntCamp.lua
 UI_Window.lua
 Compendium.lua
 AdventureSources.lua

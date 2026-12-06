@@ -609,7 +609,7 @@ local function SetupLayout(win)
     end
     if x and self.layoutPlaced then self:PlaceTopLeft(x, y) end
     self.layoutPlaced = true
-    if not compact then self.compactChar = nil end
+    if not compact and self.compactChar then self.compactChar = nil; self:SyncTakeovers() end
     local charView = compact and self.compactChar
 
     -- the character pane: on the left (full), folded away (narrow), or its own view (compact)

@@ -116,6 +116,8 @@ local function mergeTrade(base, o)
       end
     end
   end
+  -- (1.8.0) the mini-games merge their own tables (The Rare Hunt's camp; ProfGames.lua's merger)
+  for _, merge in ipairs(TCF.TRADE_MERGERS or {}) do pcall(merge, o, base) end
 end
 
 -- adds cat o (same class) into the base cat

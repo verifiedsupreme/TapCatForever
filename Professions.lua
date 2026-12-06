@@ -39,7 +39,7 @@
 --     TCF:StarterSet(craft) / TCF:StarterProgress(craft)   the white starter sets (CraftData.lua)
 --     TCF:EarnGold(n) / TCF:SpendGold(n)   Trade Gold (EarnGold applies Renown)
 --   Gathering spots (veins / hunting grounds / cloth spots), i = 1..9 (1.6: 7-9 open later)
---     TCF:SpotCount()  TCF:SpotUnlocked(prof, i) -> ok, reason   TCF.SPOT_UNLOCKS[i]
+--     TCF:SpotCount()  TCF:SpotUnlocked(prof, i, noLadder) -> ok, reason, kind   TCF.SPOT_UNLOCKS[i]
 --     TCF.SpotDifficulty(i)  skill-up difficulty of a spot worked by hand
 --     TCF:Glitch() / TCF:GlitchClick(prof, i) / TCF:GlitchTick()   the 1.6 patch secret (see below)
 --     TCF:OpCost(prof, i, count)   TCF:OpMaxBuy(prof, i)   TCF:BuyOp(prof, i, count|"max")
@@ -837,7 +837,9 @@ end
 -- how many spots a family has (TCF.PROF_SPOTS_CAP: a simulation can play with fewer)
 function TCF:SpotCount() return min(#OPS, TCF.PROF_SPOTS_CAP or #OPS) end
 -- Is spot i open for this cat? Returns ok, and a plain reason when it is not.
-function TCF:SpotUnlocked(prof, i)
+-- noLadder: skip the ladder and check only the lasting gates (the Rare Hunt's grounds stay reached
+-- after the business is sold)
+function TCF:SpotUnlocked(prof, i, noLadder)
   if not OPS[i] or i > self:SpotCount() then return false, "Not available." end
   -- (1.7.4) test tools: every spot open, or only the first
   local forced = self.TestForced and self:TestForced("spots")
@@ -845,7 +847,7 @@ function TCF:SpotUnlocked(prof, i)
   local s = S(self)
   local fam = famOf(self, prof)
   -- (1.7.4) a ladder: a spot opens once you own one of the spot before it (a spot you own stays open)
-  if i > 1 then
+  if i > 1 and not noLadder then
     local ops = s.ops and s.ops[fam]
     local mine = ops and ops[i] and (ops[i].n or 0) > 0
     local prev = ops and ops[i - 1] and (ops[i - 1].n or 0) > 0

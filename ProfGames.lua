@@ -209,8 +209,7 @@ local function repairPG(p, cat)
   for k, v in pairs(p.w) do if type(v) ~= "number" then p.w[k] = nil end end
   if cat then
     local ch = tbl(p, "ch")
-    if ch.n ~= nil and not num(ch.n) then ch.n = nil end
-    if ch.t ~= nil and not num(ch.t) then ch.t = nil end
+    ch.n, ch.t = num(ch.n), num(ch.t)   -- (numbers or nil: a numeric string would fail every compare)
     local best = tbl(p, "best")
     for i = #best, 1, -1 do
       local v = num(best[i])

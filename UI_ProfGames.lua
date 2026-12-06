@@ -34,7 +34,9 @@
 --     UPG.Shaker() -> S   S:Kick(amount, secs), S:Update(e) -> dx, dy
 --     UPG.Overlay(parent, { w, h, title, dim = 0.55, onClose }) -> O   O:Open() O:Close()   O.boxScale (default 1)
 --       O.content (w x h frame for a game inside a game, like the geode)
---     UPG.ChargePips(parent, source) -> widget   source: a game key or fn() -> n, max, nextIn
+--     UPG.ChargePips(parent, source, opts) -> widget   source: a game key or fn() -> n, max, nextIn
+--       opts (all optional): full (the label when every charge is ready, "All Fresh"), tip = fn(tt)
+--       (the game's own tooltip instead of the Fresh rounds one). More than max stored shows every one.
 --     UPG.GradeStamp(parent, size) -> stamp      stamp:Play(gradeRow, particles)
 --   Loop
 --     UPG.Driver(frame, { step = 0.05, max = 4, onStep = fn(dt), onRender = fn(elapsed) })
@@ -336,7 +338,8 @@ function UPG.Overlay(parent, opts)
 end
 
 ---------------------------------------------------------------- Fresh charges, as pips
-function UPG.ChargePips(parent, source)
+function UPG.ChargePips(parent, source, opts)
+  opts = opts or {}
   local w = CreateFrame("Frame", nil, parent)
   w:SetSize(120, 30)
   w.pips = {}
@@ -349,22 +352,24 @@ function UPG.ChargePips(parent, source)
   function w:Refresh()
     local n, mx, nextIn = read()
     n, mx = n or 0, mx or 0
-    for i = 1, max(mx, #self.pips) do
+    local shown = max(mx, n)
+    for i = 1, max(shown, #self.pips) do
       local p = self.pips[i]
-      if not p and i <= mx then
+      if not p and i <= shown then
         p = self:CreateTexture(nil, "ARTWORK"); p:SetTexture(ART .. "pips"); p:SetSize(16, 16)
         p:SetPoint("TOPLEFT", (i - 1) * 18, 0)
         self.pips[i] = p
       end
       if p then
-        p:SetShown(i <= mx)
+        p:SetShown(i <= shown)
         if i <= n then p:SetTexCoord(0, 0.5, 0, 1) else p:SetTexCoord(0.5, 1, 0, 1) end
       end
     end
-    local txt = (mx > 0 and n < mx and nextIn and nextIn > 0) and ("Next in " .. TCF.PG.Clock(nextIn)) or (mx > 0 and "All Fresh" or "")
+    local txt = (mx > 0 and n < mx and nextIn and nextIn > 0) and ("Next in " .. TCF.PG.Clock(nextIn)) or (mx > 0 and (opts.full or "All Fresh") or "")
     if txt ~= self.shown then self.timer:SetText(txt); self.shown = txt end
   end
   TCF.UI.Tip(w, function(tt)
+    if opts.tip then opts.tip(tt); return end
     local n, mx, nextIn = read()
     tt:AddLine("Fresh rounds", 1, 0.82, 0)
     tt:AddLine(string.format("%d of %d ready.", n or 0, mx or 0), 1, 1, 1)
