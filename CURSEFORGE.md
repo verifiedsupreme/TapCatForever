@@ -14,8 +14,8 @@ Every keystroke you already make in World of Warcraft earns your cat XP and TapC
 |:---:|:---|
 | ![A cat that taps with you](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_cat.png) | **A cat that taps with you**<br>Every key you press, every click and every spell you cast, your cat taps its paws along. Left paw on A, right paw on D. It pulls faces, bursts hearts and stars from its paws, and quietly earns XP and TapCoins while you play the real game. |
 | ![Nine cats, one adventure](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_adventure.png) | **Nine cats, one adventure**<br>One cat for every class, each levelling from 1 to 60 with its own real WoW gear and abilities. Send it through Elwynn Forest, the Deadmines, Molten Core and all the way to Naxxramas: real bosses, real loot tables, bosses you can farm, all while you play. |
-| ![Dress it up](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_sets.png) | **Dress it up**<br>Hundreds of hats, capes, skins and tap effects, eleven animated dungeon sets with flames, frost and stars, and real gear that shows on your cat. Shift-click anything to try it on first. The rarest skins drop from Ragnaros, Nefarian and Kel'Thuzad. |
-| ![Run a business](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_business.png) | **Run a business**<br>Mining, skinning or tailoring for your class, with spots, helpers and upgrades that work even while you're offline. Craft real gear, unlock herbalism, first aid, fishing and cooking, and sell up for Renown to grow even faster. |
+| ![Dress it up](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_sets.png) | **Dress it up**<br>Hundreds of hats, capes, skins and tap effects, eleven animated dungeon sets with flames, frost and stars, and real gear that shows on your cat. Shift-click anything to try it on first. The rarest skins drop from Ragnaros, Nefarian and Kel'Thuzad, and the Darkmoon Faire deals out prizes of its own. |
+| ![Run a business](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_business.png) | **Run a business**<br>Mining, skinning or tailoring for your class, with spots, helpers and upgrades that work even while you're offline. Craft real gear, unlock herbalism, first aid, fishing and cooking, and sell up for Renown to grow even faster. Play a mini-game for your trade, dig down to Ragnaros in Deepdelve and build a Tycoon's Monument with your Trade Gold. |
 | ![Grow a garden](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_garden.png) | **Grow a garden**<br>26 real Classic herbs from Peacebloom to Icecap, a different seed in every plot, and Bramble the gardener, who harvests and replants while you're away and trains from Apprentice to Master. Lucky harvests bring Swiftthistle, Wildvine and Black Lotus. |
 | ![Brew potions](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_potions.png) | **Brew potions**<br>Turn your herbs into 17 classic elixirs and flasks, from Elixir of Lion's Strength to Flask of the Titans, and drink them for more damage, health, XP or gold. They stack with your Well Fed food. |
 | ![The cat casino](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_casino.png) | **The cat casino**<br>Lucky Paws slots, blackjack, a death roll in a cosy tavern and rock paper scissors (best of 1, 3 or 5) on a snowy mountaintop. Play the house cat, or challenge a friend in your party for TapCoins. |
@@ -24,21 +24,20 @@ Every keystroke you already make in World of Warcraft earns your cat XP and TapC
 
 ---
 
-## What's new in 1.7
+## What's new in 1.8
 
-- Professions 2.0: work your spots by hand for rare finds (Black Diamond, Black Dragonscale, Righteous Orb and more), sparkling glints worth 5 times the reward, and stashes, rich veins and patrols to react to.
-- Named helpers with their own traits who level up as they work, specializations at 225 with daily crafts like Mooncloth and Arcanite, and a guild for every craft with work orders and seven ranks up to a Grand Master title.
-- Masterwork gear: any crafted piece can come out better than the recipe.
-- A Renown shop: every sale for Renown now also gives Renown points to spend on sharper tools, a keener eye, busier helpers, more work orders and more Masterworks.
-- 11 legendary crafted sets with their own animated effects and titles, from the Mooncloth Regalia and Sulfuron Forgemaster to Pinchy's Wish and the Feast of the Ages. They take a long, long time to make.
-- A Profession Bag for every material, with tabs, what each one is for, and bigger bags to buy with TapCoins.
-- TapCoins are orange now, so you can tell them from gold at a glance.
-- Earlier in 1.6: tapping and petting faces, a deep Herbalism with 17 potions, rock paper scissors best of 5, Happy Purrs, class-smart gear, and multiplayer death rolls and leaderboards.
+- The Darkmoon Faire: earn Prize Tickets by playing and draw real Darkmoon cards from Sayge's deck. The odds are always shown. Complete Gilded decks, collect the Darkmoon Carnival set and chase a new featured Legendary every two weeks.
+- Deepdelve: your cat puts on a candle helmet and digs from the Fargodeep Mine through ten layers of Azeroth, all the way down to Ragnaros's chamber, for ore, geodes, treasure maps and a new set.
+- Four profession mini-games: Pattern Stitch for Tailoring, The Rare Hunt for Skinning, Cross-Pollination for Herbalism and Rush Hour at the Lion's Pride for Cooking, each with its own upgrades, titles and looks.
+- The Tycoon's Monument: a statue of your cat that all your cats build together with Trade Gold, from stone to diamond, with a goblin goldsmith who trades your Trade Gold for TapCoins.
+- And lots more: profession quests and weekly commissions, a satchel of potions and food your cat uses in battle, enchanting, dyes for your cat's gear, treats for your companions, the Hall of Renown and a fairer Renown pace.
+- Earlier in 1.7: Professions 2.0 with rare finds, named helpers, guilds and work orders, Masterwork gear, a Renown shop and 11 legendary crafted sets.
 
 Full patch notes are in the game: Settings > Patch notes, or type `/tcf news`.
 
 ### Earlier highlights
 
+- **1.7**: Professions 2.0: rare finds when you work by hand, named helpers, specializations, guilds with work orders, Masterwork gear, a Renown shop, a Profession Bag and 11 legendary crafted sets.
 - **1.6**: The cat Casino with death rolls and rock paper scissors against friends, animated cosmetic sets, tapping and petting faces, a deep Herbalism with potions, and your cats shared by every character on your account.
 - **1.5**: Class professions that craft real gear, real legendaries, party cats with a tap bonus, a fishing dock, 33 new skins, the Compendium, party expeditions and the realm leaderboard.
 - **1.4**: Every zone filled with its real Classic creatures and bosses, death animations and floating damage numbers.
