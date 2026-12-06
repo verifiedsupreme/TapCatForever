@@ -834,7 +834,10 @@ def _save(seed, load_addon):
   SlashCmdList.TAPCATFOREVER("ddseed 55")
   ck(T.ddDive.seed == 55, "/tcf ddseed 55")
   T.db.ui.testMode = false
-  ck(T:DeepdelveSeedCommand("99") == nil and T.ddDive.seed == 55, "a chosen seed needs test mode")
+  local nPrinted = #printed
+  ck(T:DeepdelveSeedCommand("99") == 55 and T.ddDive.seed == 55, "outside test mode a number just shows the seed")
+  ck(#printed == nPrinted + 1 and printed[#printed]:find("seed is 55", 1, true) and not printed[#printed]:lower():find("test mode", 1, true),
+    "and says nothing of test mode: " .. tostring(printed[#printed]))
   ck(T:DeepdelveReplay(99) == nil, "replay needs test mode")
   SlashCmdList.TAPCATFOREVER("ddseed")
   T.db.ui.testMode = true

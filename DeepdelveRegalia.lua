@@ -206,7 +206,7 @@ function TCF.DeepdelveAccountBiome(db)
   return DD.BiomeIndex(min(DD.ROWS - 1, floor(deep)))
 end
 DD.QUEST_DAILY = {
-  { "Into the Deep", "Finish %s Deepdelve dive(s) of 30 seconds or more.", "ddDives", { 3, 5 }, { 35, 55 }, "INV_Pick_02" },
+  { "Into the Deep", "Finish %s Deepdelve dive(s) of 30 seconds or more that dig down at least one row.", "ddDives", { 3, 5 }, { 35, 55 }, "INV_Pick_02" },
   { "Seam Reader", "Crack %s Clean or Perfect geode(s) in Deepdelve.", "ddGeodes", { 2 }, { 50 }, "INV_Misc_Gem_Crystal_02" },
 }
 DD.QUEST_WEEKLY = {

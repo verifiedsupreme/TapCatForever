@@ -1347,9 +1347,11 @@ function TCF:DeepdelveReplay(seed, start)
 end
 
 -- /tcf ddseed: the seed of this dive (or the last one), to send with a report of a strange mine.
--- In test mode, /tcf ddseed <seed> [lift biome] plays that mine.
+-- In test mode, /tcf ddseed <seed> [lift biome] plays that mine; anywhere else a number is ignored and
+-- the command just shows the seed (test mode stays unmentioned, as everywhere outside it).
 function TCF:DeepdelveSeedCommand(arg)
   local n, b = tostring(arg or ""):match("^%s*(%-?%d+)%s*(%d*)")
+  if n and not self:TestModeOn() then n = nil end
   if not n then
     local d = TCF.ddDive
     if not d then self:Print("Deepdelve: no dive yet this session.", true); return nil end
@@ -1357,7 +1359,6 @@ function TCF:DeepdelveSeedCommand(arg)
       DD.BIOMES[d.lo.start] and DD.BIOMES[d.lo.start].name or "the surface"), true)
     return d.seed
   end
-  if not self:TestModeOn() then self:Print("Deepdelve: playing a chosen seed needs test mode.", true); return nil end
   local d = self:DeepdelveReplay(tonumber(n), tonumber(b))
   if d then self:Print(string.format("Test: a dive in mine %d has started.", d.seed), true) end
   return d
