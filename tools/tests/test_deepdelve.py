@@ -102,7 +102,8 @@ def _generation(seed, load_addon):
         for col = 1, 15 do
           local id = a:Cell(r, col)
           local k = BLOCKS[id].kind
-          ck(id == 0 or k == "ore" or k == "gem" or k == "geode" or k == "relic" or k == "chest" or k == "cache" or own[id], "rock of biome " .. bi .. " at row " .. r .. ": " .. BLOCKS[id].key)
+          -- (M7's set pieces, the old mine cart and Lokhtos's runner, sit inside a band too)
+          ck(id == 0 or k == "ore" or k == "gem" or k == "geode" or k == "relic" or k == "chest" or k == "cache" or k == "oldcart" or k == "smuggler" or own[id], "rock of biome " .. bi .. " at row " .. r .. ": " .. BLOCKS[id].key)
         end
       end
     end
