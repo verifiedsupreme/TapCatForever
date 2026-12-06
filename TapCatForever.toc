@@ -97,6 +97,9 @@ GroveArt.lua
 GroveData.lua
 GroveBed.lua
 Grove.lua
+KitchenArt.lua
+KitchenData.lua
+Kitchen.lua
 Dungeons.lua
 RealBosses.lua
 RealDungeons.lua
@@ -192,6 +195,8 @@ UI_Hunt.lua
 UI_HuntCamp.lua
 UI_Grove.lua
 UI_GroveHub.lua
+UI_Kitchen.lua
+UI_KitchenHub.lua
 UI_Window.lua
 Compendium.lua
 AdventureSources.lua

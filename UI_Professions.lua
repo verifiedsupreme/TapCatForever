@@ -1243,6 +1243,7 @@ TCF.UI.Builders.professions = function(page, win)
     b:SetPoint("TOPLEFT", 12 + (i - 1) * 264, -384)
     cUps[i] = b
   end
+  if TCF.UI.KitchenCookAttach then TCF.UI.KitchenCookAttach(cookView, win) end   -- (1.8.0) Rush Hour (UI_Kitchen.lua)
   local function refreshCooking()
     local c, s = TCF:CookState()
     local skill = TCF:ProfSkill("cooking")
@@ -1283,6 +1284,7 @@ TCF.UI.Builders.professions = function(page, win)
       row.chef:SetText(c.chefRecipe == r[1] and "|cff20ff20Chef|r" or "Chef")
     end
     for _, b2 in ipairs(cUps) do b2:Update() end
+    if TCF.UI.KitchenCookRefresh then TCF.UI.KitchenCookRefresh() end
   end
 
   ------------------------------------------------ crafting (all professions)

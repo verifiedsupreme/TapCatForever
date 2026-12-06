@@ -512,6 +512,11 @@ function UPG.Takeover(win, opts)
     return true
   end
   function cv:OnPlaced(mode, k) if opts.onLayout then opts.onLayout(self, mode, k) end end
+  -- opts.onShow(view): every time an open view shows again (SyncTakeovers shows it when you come back
+  -- to its home tab; Open's onOpen runs only the first time)
+  if opts.onShow and cv.HookScript then
+    cv:HookScript("OnShow", function(self) if self.open then opts.onShow(self) end end)
+  end
   TCF.TAKEOVERS[#TCF.TAKEOVERS + 1] = cv
   return cv
 end
@@ -519,16 +524,29 @@ end
 ---------------------------------------------------------------- buttons on the Professions page header
 -- A mini-game adds { key, build = fn(page, win, anchor) -> button, refresh = fn(page) } to
 -- TCF.UI.PROF_HEADER; UI_Professions.lua calls UPG.HeaderButtons once while it builds the page (each
--- button is chained after the one before) and page.headerRefresh() on every refresh.
+-- button is chained after the one before) and page.headerRefresh() on every refresh. A game's button
+-- that its refresh hides gives up its place: the shown ones close up after the first anchor.
 TCF.UI.PROF_HEADER = TCF.UI.PROF_HEADER or {}
+local HEADER_GAP = 6
 function UPG.HeaderButtons(page, win, anchor)
+  local first, built = anchor, {}
   for _, h in ipairs(TCF.UI.PROF_HEADER) do
     local ok, b = pcall(h.build, page, win, anchor)
-    if ok and b then anchor = b end
+    if ok and b then anchor = b; built[#built + 1] = b end
   end
   page.headerRefresh = function()
     for _, h in ipairs(TCF.UI.PROF_HEADER) do
       if h.refresh then pcall(h.refresh, page) end
+    end
+    local a = first
+    for _, b in ipairs(built) do
+      if b:IsShown() then
+        if b.headerAnchor ~= a then
+          b.headerAnchor = a
+          b:ClearAllPoints(); b:SetPoint("LEFT", a, "RIGHT", HEADER_GAP, 0)
+        end
+        a = b
+      end
     end
   end
   page.headerRefresh()
