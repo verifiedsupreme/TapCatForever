@@ -294,6 +294,7 @@ local function catSharedPG(self)
   if type(s.pgShared) ~= "table" then s.pgShared = {} end
   return repairPG(s.pgShared)
 end
+PG.CatSharedPG = catSharedPG
 local function bucket(self, key, period, per)
   local p
   if per == "shared" then p = sharedPG(self)

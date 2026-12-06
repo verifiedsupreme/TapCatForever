@@ -102,6 +102,16 @@ function UD.ChestName(key)
   local ch = TCF.CHEST_BY_KEY and TCF.CHEST_BY_KEY[key]
   return ch and ch.name or "chest"
 end
+-- a cache's chest in words with its article. A Pouch no longer drops once the Darkmoon Faire is in: the
+-- kit pays it as Prize Tickets (ProfGames.lua), so it is named that way
+function UD.ChestReward(key)
+  if key == "pouch" and TCF.AddTickets then
+    local n = TCF.PG.POUCH_TICKETS or 3
+    return string.format("%d Prize %s", n, n == 1 and "Ticket" or "Tickets")
+  end
+  local name = UD.ChestName(key)
+  return TCF.WithArticle and TCF.WithArticle(name) or ("a " .. name)
+end
 function UD.MapTip(tt, m)
   local DD = TCF.DD
   local t = DD.MAP_TIER_BY_KEY[m.tier]
@@ -111,8 +121,8 @@ function UD.MapTip(tt, m)
     tt:AddLine("Only a whole map leads your cat to its cache. Until then, more pieces narrow the hint: 2 pieces show 12 rows and the side, 3 pieces an X on the exact row.", 0.8, 0.8, 0.8, true)
   end
   tt:AddLine("Pinned to a dive, the map places its Bloodsail Cache in that dive's mine. The same map always points to the same spot.", 0.8, 0.8, 0.8, true)
-  tt:AddLine(string.format("Its cache: %s of your cat's income in Trade Gold, a %s, %d rare %s, %d Map %s, %d TapCoins and some Glimmer.",
-    TCF.PG.Clock(t.gold), UD.ChestName(t.chest), t.rare, t.rare == 1 and "find" or "finds", t.frags, t.frags == 1 and "Fragment" or "Fragments", t.coins),
+  tt:AddLine(string.format("Its cache: %s of your cat's income in Trade Gold, %s, %d rare %s, %d Map %s, %d TapCoins and some Glimmer.",
+    TCF.PG.Clock(t.gold), UD.ChestReward(t.chest), t.rare, t.rare == 1 and "find" or "finds", t.frags, t.frags == 1 and "Fragment" or "Fragments", t.coins),
     0.7, 0.9, 0.7, true)
 end
 
@@ -1068,7 +1078,7 @@ function UD.ShowReport(rep)
   end
 end
 
--- the report's line for caches and map pieces: "Bloodsail Cache: 2 Map Fragments, a Cat Treat Pouch,
+-- the report's line for caches and map pieces: "Bloodsail Cache: 2 Map Fragments, 3 Prize Tickets,
 -- Black Diamond. 1 map piece" (its Trade Gold and TapCoins are on the first line, with the dive's). Built
 -- a whole part at a time inside limit characters, so nothing is cut in the middle of a name or a colour
 -- code: parts that don't fit become "and more", then the map piece note goes, and nil when not even
@@ -1086,7 +1096,7 @@ function UD.MapHomeLine(rep, limit)
       frags = frags + (c.frags or 0)
       local t = TCF.DD.MAP_TIER_BY_KEY[c.tier]
       if c.chest == "chest" and t then items[#items + 1] = UD.ChestName(t.chest)
-      elseif c.chest == "pouch" then items[#items + 1] = "a Pouch" end
+      elseif c.chest == "pouch" then items[#items + 1] = UD.ChestReward("pouch") end
       for _, r in ipairs(c.finds or {}) do items[#items + 1] = r.name or r.key end
     end
     head = string.format("%s: %d Map %s", #caches == 1 and "Bloodsail Cache" or (#caches .. " Bloodsail Caches"), frags,

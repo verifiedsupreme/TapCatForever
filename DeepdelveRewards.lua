@@ -307,6 +307,9 @@ DD.REWARD_BOOSTS = {
   { "dd_rewards_day", "Deepdelve: reset today's limits (gold, ore, finds, fish, TapCoins)", function(self)
       local st, a = self:DeepdelveState(), self:DeepdelveAccount()
       st.pg.day, st.pg.d, a.pg.day, a.pg.d = nil, {}, nil, {}
+      -- (and the kit's counters every game shares: the TapCoin cap, the reputation cap)
+      if PG.SharedPG then local k = PG.SharedPG(self); k.day, k.d = nil, {} end
+      if PG.CatSharedPG then local k = PG.CatSharedPG(self); k.day, k.d = nil, {} end
     end, true },
   { "dd_pity", "Deepdelve: rare node due on the next dive", function(self)
       local st = self:DeepdelveState()
