@@ -110,6 +110,12 @@ function TCF:GardenSpeed()
   if g.up.compost then m = m * 1.5 end
   if g.up.soil then m = m * 2 end
   if (g.gl or 0) >= 2 then m = m * 1.25 end
+  -- (1.8.0) permanent growth from other systems (Cross-Pollination's Hybrid Journal): fn(self) -> x
+  for _, fn in ipairs(TCF.GARDEN_SPEED_HOOKS or {}) do
+    local ok, v = pcall(fn, self)
+    v = ok and tonumber(v) or 1
+    if v == v and v > 0 and v < 10 then m = m * v end
+  end
   return m * (self.FoodBuff and self:FoodBuff("garden") or 1)
 end
 -- how much more often rare herbs turn up
@@ -224,12 +230,23 @@ local function harvest(self, g, s, i)
   local n = 1 + floor(self:ProfSkill("herbalism") / 100)
   if (g.gl or 0) >= 4 then n = n + 1 end
   if g.up.greenhouse then n = n * 2 end
+  -- (1.8.0) a blessed plot (Cross-Pollination's Blessed Seeds): fn(self, i, sd) -> extra herbs, rare
+  -- chance to add, the most that chance may reach (never Black Lotus: the hook adds nothing there)
+  local rareAdd, rareCap = 0, 1
+  for _, fn in ipairs(TCF.GARDEN_HARVEST_HOOKS or {}) do
+    local ok, extra, add, cap = pcall(fn, self, i, sd)
+    if ok then
+      n = n + max(0, floor(tonumber(extra) or 0))
+      if (tonumber(add) or 0) > 0 then rareAdd, rareCap = rareAdd + add, min(rareCap, tonumber(cap) or 1) end
+    end
+  end
   s.mats[sd[1]] = (s.mats[sd[1]] or 0) + n
   self:EarnGold(sd[6] * n)
   local rare = sd.rare
   if rare then
     local chance = rare[2] * self:RareMult()
-    if rare[1] == "lotus" then chance = (rare[2] + self:ProfSkill("herbalism") / 30000) * self:RareMult() end
+    if rare[1] == "lotus" then chance = (rare[2] + self:ProfSkill("herbalism") / 30000) * self:RareMult()
+    elseif rareAdd > 0 then chance = max(chance, min(rareCap, chance + rareAdd)) end
     if random() < chance then
       s.mats[rare[1]] = (s.mats[rare[1]] or 0) + 1
       g.rares = (g.rares or 0) + 1

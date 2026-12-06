@@ -128,6 +128,7 @@ TCF.UI.Builders.professions = function(page, win)
   local skillBar = Bar(page, 160, 12, 0.2, 0.5, 0.95); skillBar:SetPoint("TOPLEFT", 200, -30)
   local goldText = Text(page, "GameFontHighlightLarge", nil, "RIGHT"); goldText:SetPoint("TOPRIGHT", -14, -10)
   local renownText = Text(page, "GameFontHighlightSmall", nil, "RIGHT"); renownText:SetPoint("TOPRIGHT", -14, -30)
+  page.renownText = renownText   -- (1.8.0) mini-games show a readout beside it (UI_Grove.lua)
   -- hover the gold and Renown for whose they are
   local goldHover = CreateFrame("Frame", nil, page); goldHover:SetSize(180, 36); goldHover:SetPoint("TOPRIGHT", -10, -6)
   goldHover:EnableMouse(true)
@@ -693,6 +694,8 @@ TCF.UI.Builders.professions = function(page, win)
     p:SetScript("OnClick", function(_, button)
       local g = TCF:GardenState()
       local ok, why
+      -- (1.8.0) Cross-Pollination's Bless mode takes the click (UI_GroveHub.lua)
+      if TCF.UI.GroveBlessClick and TCF.UI.GroveBlessClick(i, button) then win:Refresh(); return end
       if i == g.n + 1 then
         ok = TCF:BuyPlot()
         if not ok then why = "Not enough Trade Gold for this plot (" .. TCF.GoldStr(TCF:PlotCost(g.n + 1)) .. ")." end
@@ -724,6 +727,7 @@ TCF.UI.Builders.professions = function(page, win)
       if want and (not sd or want ~= sd) then
         tt:AddLine(string.format("Grows %s next%s.", want[2], TCF:GardenerLevel() >= 1 and " (Bramble plants it)" or ""), 0.4, 1, 0.4, true)
       end
+      if TCF.UI.GrovePlotTip then TCF.UI.GrovePlotTip(tt, i) end   -- (1.8.0) a Blessed Seed on this plot
       local sel = TCF.SEED_BY_KEY[win.seedSel]
       tt:AddLine(sd and "Click: water it, or harvest it when it's ripe." or ("Click: plant " .. (sel and sel[2] or "the seed you picked") .. "."), 1, 1, 1, true)
       if sel then
@@ -750,6 +754,7 @@ TCF.UI.Builders.professions = function(page, win)
   -- rare herbs and the potion you're under
   local rareLine = Text(gardenView, "GameFontHighlightSmall", nil, "LEFT"); rareLine:SetPoint("TOPLEFT", 12, -324); rareLine:SetWidth(520)
   local gardenNote = Text(gardenView, "GameFontHighlightSmall", nil, "LEFT"); gardenNote:SetPoint("TOPLEFT", 12, -344); gardenNote:SetWidth(520)
+  if TCF.UI.GroveGardenAttach then TCF.UI.GroveGardenAttach(gardenView, plots, win) end   -- (1.8.0) Bless a plot (UI_GroveHub.lua)
   local function refreshGarden()
     local g, s = TCF:GardenState()
     local skill = TCF:ProfSkill("herbalism")
@@ -807,6 +812,7 @@ TCF.UI.Builders.professions = function(page, win)
     rareLine:SetText("Rare herbs:  " .. table.concat(parts, "   "))
     local pot = TCF:PotionLine()
     gardenNote:SetText(pot and ("|cff20ff20" .. pot .. "|r") or "|cff999999Brew potions from your herbs in Crafting.|r")
+    if TCF.UI.GroveGardenRefresh then TCF.UI.GroveGardenRefresh(plots) end
   end
 
   ------------------------------------------------ Herbalism: the gardener and the garden upgrades (1.6.7)

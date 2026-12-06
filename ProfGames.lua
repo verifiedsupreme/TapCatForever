@@ -30,8 +30,11 @@
 --       defaults   function() -> a fresh per-cat table (the kit adds .pg itself)
 --       repair     function(st) fixes bad types in an old or broken per-cat table
 --       accountDefaults / accountRepair   the same for the account table
---       charges    { max = 4 or fn(self, st), every = secs, start = n }; nil: no Fresh charges
---                  (every round counts as Fresh, as in Deepdelve)
+--       charges    { max = 4 or fn(self, st), every = secs or fn(self, st), start = n,
+--                    overflow = false }; nil: no Fresh charges (every round counts as Fresh, as in
+--                  Deepdelve). overflow = true: the clock keeps running while every charge is
+--                  ready, and each charge that would come past the most is counted in st.pg.ch.over
+--                  for the game to use (Cross-Pollination's hive spends only those)
 --       grades     list best first, { key, name, min (score 0-1), secs, mult, color = {r,g,b} }
 --                  (default TCF.PG.GRADES: S, A, B, C)
 --       pay        { full = 7200, taper = 0.25, hard = 10800, floor = 1e4, payouts = n,
@@ -72,13 +75,17 @@
 --   Counters (daily or weekly, per cat or per account)
 --     TCF:PGUsed(key, name, period, per) -> n            period "day" | "week", per "cat" | "account"
 --                                    | "shared" (one account table for every game, TCF.db.pgkit)
+--                                    | "catshared" (one table per cat for every game; key unused)
 --     TCF:PGAddCount(key, name, n, period, per) -> new total
 --     TCF:PGTake(key, name, want, cap, period, per) -> granted (adds it; never past cap)
+--     TCF:PGRep(want) -> granted   guild reputation, PG.REP_DAY a day per cat for all games together
+--     TCF:PGRepLeft() -> reputation still payable today
 --     TCF:PGOnce(key, flag, per) -> true the first time only (marks it)
 --     TCF:PGHasOnce(key, flag, per) -> bool
 --   Fresh charges
 --     TCF:PGCharges(key) -> n, max, nextIn     TCF:PGUseCharge(key) -> bool
 --     TCF:PGAddCharges(key, n)                  TCF:PGRefill(key)
+--     TCF.PG.ChargeEvery(self, key) -> seconds a charge takes to come back now
 --   Rounds and grades
 --     TCF.PG.Grade(key, score) -> grade row     TCF.PG.GradeByKey(key, gradeKey)
 --     TCF:PGStartRound(key) -> fresh (uses a charge when the game has them)
@@ -265,8 +272,8 @@ function TCF:PGOpen(key)
 end
 
 ---------------------------------------------------------------- counters
--- the kit's own account table, shared by every game (TCF.db.pgkit.pg): the TapCoin cap all the
--- mini-games share
+-- per = "shared": the kit's own account table, shared by every game (TCF.db.pgkit.pg): the TapCoin
+-- cap all the mini-games share
 PG.COINS_DAY = 40
 local function sharedPG(self)
   local db = self.db
@@ -277,9 +284,20 @@ local function sharedPG(self)
   return repairPG(k.pg)
 end
 PG.SharedPG = sharedPG
+-- per = "catshared": one counter per cat for every mini-game together (ProfState().pgShared), e.g.
+-- the guild reputation they pay (PG.REP_DAY a day per cat, whichever games pay it)
+PG.REP_DAY = 250
+local sharedScratch
+local function catSharedPG(self)
+  local s = self.ProfState and self:ProfState()
+  if type(s) ~= "table" then sharedScratch = sharedScratch or repairPG({}); return sharedScratch end
+  if type(s.pgShared) ~= "table" then s.pgShared = {} end
+  return repairPG(s.pgShared)
+end
 local function bucket(self, key, period, per)
   local p
   if per == "shared" then p = sharedPG(self)
+  elseif per == "catshared" then p = catSharedPG(self)
   elseif per == "account" then p = self:PGAccount(key).pg
   else p = self:PGState(key).pg end
   local now = (period == "week") and PG.Week() or PG.Day()
@@ -305,6 +323,9 @@ local function onceTbl(self, key, per)
   if per == "account" then return self:PGAccount(key).pg.once end
   return self:PGState(key).pg.once
 end
+-- guild reputation from a mini-game: the cat's shared daily cap (PG.REP_DAY) for every game together
+function TCF:PGRep(want) return self:PGTake(nil, "rep", want, PG.REP_DAY, "day", "catshared") end
+function TCF:PGRepLeft() return max(0, PG.REP_DAY - self:PGUsed(nil, "rep", "day", "catshared")) end
 function TCF:PGHasOnce(key, flag, per) return onceTbl(self, key, per)[flag] and true or false end
 function TCF:PGOnce(key, flag, per)
   local t = onceTbl(self, key, per)
@@ -320,18 +341,34 @@ local function chargeMax(self, g, st)
   return max(1, floor(num(m, 1)))
 end
 -- brings the charges up to now; returns ch, max
+local function chargeEvery(self, g, st)
+  local e = g.charges.every
+  if type(e) == "function" then e = e(self, st) end
+  return max(1, num(e, 3600))
+end
+PG.ChargeEvery = function(self, key) local g = game(key); return g.charges and chargeEvery(self, g, self:PGState(key)) or 0 end
+-- (overflow) charges past the most are counted for at most a day away (TCF.PROF_OFFLINE_CAP), as
+-- every idle helper is: a week away is the same as a day
+local function overCap(every) return max(1, floor((TCF.PROF_OFFLINE_CAP or 86400) / every)) end
 local function chargesNow(self, g, st)
   local ch, mx = st.pg.ch, chargeMax(self, g, st)
-  local now, every = PG.Now(), max(1, num(g.charges.every, 3600))
+  local now, every = PG.Now(), chargeEvery(self, g, st)
+  local over = g.charges.overflow
   if ch.n == nil then ch.n = min(mx, num(g.charges.start, mx)) end
   if ch.t == nil then ch.t = now end
+  if ch.over ~= nil and not num(ch.over) then ch.over = nil end
   if ch.n >= mx then
-    if now > ch.t then ch.t = now end   -- full: the timer waits (and never moves back)
+    if over and now > ch.t then
+      -- (overflow) the clock keeps running: a charge past the most is counted for the game
+      local k = floor((now - ch.t) / every)
+      if k > 0 then ch.over = min(overCap(every), num(ch.over, 0) + k); ch.t = ch.t + k * every end
+    elseif now > ch.t then ch.t = now end   -- full: the timer waits (and never moves back)
   elseif now > ch.t then
     local k = floor((now - ch.t) / every)
     if k > 0 then
+      if over and ch.n + k > mx then ch.over = min(overCap(every), num(ch.over, 0) + (ch.n + k - mx)) end
       ch.n = min(mx, ch.n + k)
-      ch.t = (ch.n >= mx) and now or (ch.t + k * every)
+      ch.t = (ch.n >= mx and not over) and now or (ch.t + k * every)
     end
   end
   return ch, mx, every, now
@@ -348,7 +385,7 @@ function TCF:PGUseCharge(key)
   if not g.charges then return true end
   local ch, mx, _, now = chargesNow(self, g, self:PGState(key))
   if ch.n < 1 then return false end
-  if ch.n >= mx then ch.t = now end   -- the regen clock starts when the first one is used
+  if ch.n >= mx and not g.charges.overflow then ch.t = now end   -- the regen clock starts when the first one is used
   ch.n = ch.n - 1
   return true
 end
@@ -982,6 +1019,11 @@ local function resetPeriod(self, field, data)
   end
   local k = sharedPG(self)
   k[field] = nil; k[data] = {}
+  eachCat(self, function(cl)
+    local s = self.ProfState and self:ProfState(cl)
+    local sh = type(s) == "table" and s.pgShared
+    if type(sh) == "table" then sh[field] = nil; sh[data] = {} end
+  end)
 end
 function PG.ResetDaily(self) resetPeriod(self, "day", "d") end
 function PG.ResetWeekly(self) resetPeriod(self, "wk", "w") end
@@ -1020,6 +1062,8 @@ function PG.RegisterBoosts()
       st.pg.day, st.pg.d, a.pg.day, a.pg.d = nil, {}, nil, {}
       local k = sharedPG(self)
       k.day, k.d = nil, {}
+      local sh = catSharedPG(self)
+      sh.day, sh.d = nil, {}
     end, { all = true })
     if g.idle then
       R(group, g.key .. "_cart", "Fill the helper cart", function(self)

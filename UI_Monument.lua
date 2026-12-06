@@ -120,6 +120,13 @@ function TCF.UI.MonumentHeader(page, win, anchor)
     end
   end
 
+  -- decorations other systems add (TCF.MONUMENT_DECOR, e.g. Cross-Pollination's beehive and wreath)
+  local decor = {}
+  for i, d in ipairs(TCF.MONUMENT_DECOR or {}) do
+    local t = f:CreateTexture(nil, "OVERLAY"); t:SetTexture(d.art); t:SetSize(d.w or 32, d.h or d.w or 32)
+    t:SetPoint("CENTER", statue, "CENTER", d.x or 0, d.y or 0); t:Hide()
+    decor[i] = { d = d, t = t }
+  end
   local statueHover = CreateFrame("Frame", nil, f); statueHover:SetAllPoints(statue); statueHover:EnableMouse(true)
   Tip(statueHover, function(tt)
     tt:AddLine("Statue looks", 1, 0.82, 0)
@@ -127,6 +134,14 @@ function TCF.UI.MonumentHeader(page, win, anchor)
       if l.tier > 0 then tt:AddLine(string.format("Tier %d: %s", l.tier, l.name), l.color[1], l.color[2], l.color[3]) end
     end
     tt:AddLine("Party friends see your statue's look and tier in your cat's profile.", 0.8, 0.8, 0.8, true)
+    if #decor > 0 then
+      tt:AddLine(" ")
+      tt:AddLine("Decorations", 1, 0.82, 0)
+      for _, e in ipairs(decor) do
+        local on = TCF:MonumentDecorOn(e.d)
+        tt:AddLine(string.format("%s: %s", e.d.name, on and "on your Monument" or e.d.how), on and 0.4 or 0.6, on and 1 or 0.6, on and 0.4 or 0.6, true)
+      end
+    end
   end)
 
   local X = 166
@@ -233,6 +248,7 @@ function TCF.UI.MonumentHeader(page, win, anchor)
       statue:SetTexture(look.art)
     end
     if not f:IsShown() then armedAt = nil; return end
+    for _, e in ipairs(decor) do if TCF:MonumentDecorOn(e.d) then e.t:Show() else e.t:Hide() end end
     local m = TCF:MonumentState()
     local s = TCF:ProfState()
     lookName:SetText(hex(look.color) .. look.name .. "|r")

@@ -39,6 +39,9 @@
 --   (1.7.17) an optional sixth field, the Tycoon numbers: <m>.<rn>.<mw>.<gr>.<st> (Monument tier, best
 --   Renown (the Renown board reads it), Masterworks crafted, best guild rank, profession sets finished; Monument.lua TCF:TycoonStats).
 --   Older clients skip it; a sixth field this version can't read is skipped too.
+--   (1.8.0) an optional seventh field, the mini-games' numbers: m<key>=<n>,<key>=<n> (keys sorted, 1-6
+--   lowercase letters, at most 8; TCF.LeaderboardAddGameStat). Without Tycoon numbers the sixth field
+--   is left empty (";;m..."). Older clients skip it, and keys this version doesn't know are kept as they are.
 -- A later version may add more numbers to a list or more fields at the end; they are skipped.
 local ADDON, TCF = ...
 local floor, min, max, random = math.floor, math.min, math.max, math.random
@@ -220,11 +223,29 @@ local TYCOON_N, TYCOON_MAX = 5, 999999999
 -- (1.8.0) x.dd = { Deepdelve's deepest record in yards, highest Stratum, highest Firelord's Heat } (optional,
 -- DeepdelveRegalia.lua). It travels as a field ";D<a>.<b>.<c>" that older versions skip.
 local DD_N = 3
+-- (1.8.0) x.m = { key = number } the mini-games' numbers (optional), e.g. gm = the best Grove Mastery.
+-- A game adds { key, fn = fn(self) -> number, name, heading, icon, tip, col, empty, note, fmt = fn(v) -> text }
+-- to TCF.LB_GAME_STATS before this file loads, or calls TCF.LeaderboardAddGameStat(def) after; each
+-- gets its own board in the Professions section.
+local GAME_MAX, GAME_KEYS = 999999999, 8
+local GAME_STATS = TCF.LB_GAME_STATS or {}
+TCF.LB_GAME_STATS = GAME_STATS
+local function validGame(m)
+  if m == nil then return true end
+  if type(m) ~= "table" then return false end
+  local n = 0
+  for k, v in pairs(m) do
+    n = n + 1
+    if n > GAME_KEYS or type(k) ~= "string" or not k:find("^%l%l?%l?%l?%l?%l?$") or type(v) ~= "number" or v < 0
+       or v > GAME_MAX or v ~= floor(v) then return false end
+  end
+  return true
+end
 local function validExtra(x)
   return type(x) == "table" and validList(x.lv, #LB_CLASSES, 200) and validList(x.sk, #LB_SKILLS, 999)
     and type(x.g) == "number" and x.g >= 0 and x.g < MAX_GOLD and x.g == x.g
     and (x.y == nil or validList(x.y, TYCOON_N, TYCOON_MAX))
-    and (x.dd == nil or validList(x.dd, DD_N, 999))
+    and (x.dd == nil or validList(x.dd, DD_N, 999)) and validGame(x.m)
 end
 TCF.LeaderboardValidExtra = validExtra
 
@@ -333,16 +354,27 @@ local function extraText(e)
   for i = 1, #LB_CLASSES do lv[i] = numStr(x.lv[i]) end
   for i = 1, #LB_SKILLS do sk[i] = numStr(x.sk[i]) end
   local text = "L2;" .. e.n .. ";" .. numStr(e.xts) .. ";" .. table.concat(lv, ".") .. ";" .. bigText(x.g) .. ";" .. table.concat(sk, ".")
+  local hasSixth = false
   if x.y then
     local y = {}
     for i = 1, TYCOON_N do y[i] = numStr(x.y[i]) end
     local more = text .. ";" .. table.concat(y, ".")
-    if #more <= 250 then text = more end
+    if #more <= 250 then text, hasSixth = more, true end
   end
   if x.dd then
     local dd = {}
     for i = 1, DD_N do dd[i] = numStr(x.dd[i]) end
     local more = text .. ";D" .. table.concat(dd, ".")
+    if #more <= 250 then text, hasSixth = more, true end
+  end
+  -- (1.8.0) the mini-games' numbers, last, after an empty sixth field when there are no Tycoon or
+  -- Deepdelve numbers
+  if x.m and next(x.m) then
+    local keys, parts = {}, {}
+    for k in pairs(x.m) do keys[#keys + 1] = k end
+    table.sort(keys)
+    for i, k in ipairs(keys) do parts[i] = k .. "=" .. numStr(x.m[k]) end
+    local more = text .. (hasSixth and "" or ";") .. ";m" .. table.concat(parts, ",")
     if #more <= 250 then text = more end
   end
   return #text <= 250 and text or nil
@@ -387,6 +419,16 @@ local function parseExtra(text)
   -- (1.8.0) Deepdelve's numbers, wherever their ";D" field sits after the sixth
   local dt = rest:match(";D([%d%.]+)")
   if dt then x.dd = numList(dt, DD_N, 999) end
+  -- (1.8.0) the mini-games' numbers (the last field, "m" then key=value pairs)
+  local mt = rest:match(";m([%l%d=,]+)$")
+  if mt and #mt <= 120 then
+    local m, n = {}, 0
+    for k, v in mt:gmatch("(%l+)=(%d+)") do
+      n = n + 1
+      if n <= GAME_KEYS and #k <= 6 and #v <= 9 then m[k] = tonumber(v) end
+    end
+    if next(m) then x.m = m end
+  end
   ts = tonumber(ts)
   if not ts or ts <= 0 or not validExtra(x) then return nil end
   return n, ts, x
@@ -559,7 +601,17 @@ function TCF:LeaderboardOwnExtra()
     for i = 1, TYCOON_N do if y and (type(y[i]) ~= "number" or y[i] ~= y[i]) then y = nil end end
     if y then for i = 1, TYCOON_N do y[i] = max(0, min(TYCOON_MAX, floor(y[i]))) end end
   end
-  return { lv = lv, g = min(g, MAX_GOLD * 0.99), sk = sk, y = y }
+  -- (1.8.0) the mini-games' numbers (TCF.LB_GAME_STATS), only those above 0
+  local m
+  for _, d in ipairs(GAME_STATS) do
+    local ok, v = pcall(d.fn, self)
+    v = ok and tonumber(v) or nil
+    if v and v == v and v >= 1 and type(d.key) == "string" and d.key:find("^%l%l?%l?%l?%l?%l?$") then
+      m = m or {}
+      m[d.key] = min(GAME_MAX, floor(v))
+    end
+  end
+  return { lv = lv, g = min(g, MAX_GOLD * 0.99), sk = sk, y = y, m = m }
 end
 
 ---------------------------------------------------------------- sending
@@ -1135,6 +1187,25 @@ local PROF_BOARDS = {
   { "delve", "Deepdelve", "Deepdelve: deepest record", "INV_Pick_02", "The deepest any of a player's cats has dug in Deepdelve, in yards. Ties go to the highest Stratum, then the hottest Firelord's Heat." },
 }
 TCF.LB_PROF_BOARDS = PROF_BOARDS
+-- (1.8.0) the mini-games' boards (TCF.LB_GAME_STATS): board key -> the board, which has .stat (its key in x.m)
+local GAME_BOARD = {}
+TCF.LB_GAME_BOARD = GAME_BOARD
+local function addGameBoard(d)
+  if type(d) ~= "table" or type(d.key) ~= "string" or not d.key:find("^%l%l?%l?%l?%l?%l?$") or GAME_BOARD[d.key] then return nil end
+  for _, pb in ipairs(PROF_BOARDS) do if pb[1] == d.key then return nil end end
+  local pb = { d.key, d.name or d.key, d.heading or d.name or d.key, d.icon or "INV_Misc_QuestionMark", d.tip,
+               stat = d.key, col = d.col, empty = d.empty, note = d.note, fmt = d.fmt }
+  PROF_BOARDS[#PROF_BOARDS + 1] = pb
+  GAME_BOARD[d.key] = pb
+  return pb
+end
+for _, d in ipairs(GAME_STATS) do addGameBoard(d) end
+function TCF.LeaderboardAddGameStat(d)
+  for _, have in ipairs(GAME_STATS) do if have == d or (type(d) == "table" and have.key == d.key) then return nil end end
+  local pb = addGameBoard(d)
+  if pb then GAME_STATS[#GAME_STATS + 1] = d end
+  return pb
+end
 
 -- A section's value for entry e: nil when e is not on that board.
 --   "taps": the sort column. "class": that class cat's level (from L2, or L1 for the class being
@@ -1152,8 +1223,9 @@ local function sectionValue(e, section, sub)
     elseif sub == "renown" then v = e.x and e.x.y and e.x.y[2]   -- (1.7.17) the Hall of Renown: the best Renown, from the Tycoon numbers
     elseif sub == "tycoon" then v = e.x and e.x.y and e.x.y[1]
     elseif sub == "delve" then v = e.x and e.x.dd and e.x.dd[1]
+    elseif GAME_BOARD[sub] then v = e.x and e.x.m and e.x.m[GAME_BOARD[sub].stat]   -- (1.8.0) a mini-game's number
     else local i = SKILL_INDEX[sub]; v = i and e.x and e.x.sk[i] end
-    local low = (sub == "gold" or sub == "renown" or sub == "tycoon" or sub == "delve") and 0 or 1
+    local low = (sub == "gold" or sub == "renown" or sub == "tycoon" or sub == "delve" or GAME_BOARD[sub]) and 0 or 1
     if v and (v > low or e.self) then return v end
     return e.self and low or nil
   end
@@ -1172,7 +1244,7 @@ function TCF:LeaderboardSection(section, sub)
   if section ~= "class" and section ~= "prof" then section = "taps" end
   if section == "taps" and not SORTS[sub] then sub = "taps" end
   if section == "class" and not CLASS_INDEX[sub] then sub = self.db.class end
-  if section == "prof" and sub ~= "gold" and sub ~= "renown" and sub ~= "tycoon" and sub ~= "delve" and not SKILL_INDEX[sub] then sub = "gold" end
+  if section == "prof" and sub ~= "gold" and sub ~= "renown" and sub ~= "tycoon" and sub ~= "delve" and not SKILL_INDEX[sub] and not GAME_BOARD[sub] then sub = "gold" end
   local mine, st = myKey(), serverNow()
   local function add(e, isSelf)
     local r = { n = e.n, c = e.c, l = e.l, t = e.t, a = e.a, z = e.z, v = e.v, ts = e.ts, x = e.x, self = isSelf }

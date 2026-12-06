@@ -238,6 +238,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
         local more = dd and ((dd[2] or 0) > 0 or (dd[3] or 0) > 0) and string.format(" (Stratum %d, Heat %d)", dd[2] or 0, dd[3] or 0) or ""
         return e.val .. " yd" .. more
       end
+      local gb = sec == "prof" and TCF.LB_GAME_BOARD and TCF.LB_GAME_BOARD[sub]   -- (1.8.0) a mini-game's board
+      if gb and gb.fmt then local ok, text = pcall(gb.fmt, e.val); if ok and text then return text end end
       return e.val
     elseif field == "playing" then
       local cl = TCF.CLASS_BY_KEY[e.c]
@@ -328,7 +330,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
       h.sortKey = c and sec == "taps" and c[4] or nil
       if c then
         local title = c[1]
-        if c[5] == "val" and sec == "prof" then title = win.lbProf == "gold" and "Trade Gold" or win.lbProf == "tycoon" and "Monument" or win.lbProf == "delve" and "Deepest" or (pbName or "Skill") end
+        local gb = TCF.LB_GAME_BOARD and TCF.LB_GAME_BOARD[win.lbProf]
+        if c[5] == "val" and sec == "prof" then title = win.lbProf == "gold" and "Trade Gold" or win.lbProf == "tycoon" and "Monument" or win.lbProf == "delve" and "Deepest" or (gb and gb.col) or (pbName or "Skill") end
         h.label:SetText(title)
         if h.sortKey and h.sortKey == win.lbSort then h.label:SetTextColor(1, 1, 1)
         else h.label:SetTextColor(1, 0.82, 0) end
@@ -366,6 +369,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
         page.empty:SetText(win.lbProf == "gold" and "No other players with Trade Gold yet." or win.lbProf == "renown" and "No other players with Renown yet." or
           win.lbProf == "tycoon" and "No other players have raised a Monument yet." or
           win.lbProf == "delve" and "No other players have dived in Deepdelve yet." or
+          (TCF.LB_GAME_BOARD and TCF.LB_GAME_BOARD[win.lbProf] and TCF.LB_GAME_BOARD[win.lbProf].empty) or
           ("No other players with " .. (pbName or "this") .. " skill yet."))
       else
         page.empty:SetText("No other players yet. Group up or be in a guild with friends who joined, " ..
@@ -373,7 +377,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
       end
     end
     page.empty:SetShown(others <= 0)
-    page.note:SetText(NOTE .. ((sec == "prof" and win.lbProf == "tycoon" and SECTION_NOTE.tycoon) or SECTION_NOTE[sec] or ""))
+    local gbn = sec == "prof" and TCF.LB_GAME_BOARD and TCF.LB_GAME_BOARD[win.lbProf]
+    page.note:SetText(NOTE .. ((sec == "prof" and win.lbProf == "tycoon" and SECTION_NOTE.tycoon) or (gbn and gbn.note) or SECTION_NOTE[sec] or ""))
   end
 
   local acc = 0

@@ -93,6 +93,10 @@ HuntArt.lua
 HuntData.lua
 HuntField.lua
 Hunt.lua
+GroveArt.lua
+GroveData.lua
+GroveBed.lua
+Grove.lua
 Dungeons.lua
 RealBosses.lua
 RealDungeons.lua
@@ -186,6 +190,8 @@ UI_DeepdelveRegalia.lua
 UI_PatternStitch.lua
 UI_Hunt.lua
 UI_HuntCamp.lua
+UI_Grove.lua
+UI_GroveHub.lua
 UI_Window.lua
 Compendium.lua
 AdventureSources.lua

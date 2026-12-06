@@ -4508,6 +4508,10 @@ def check_leaderboard(seed=1):
       click(v.sectionBtns[3])
       _w.profShown = 0
       for _, b in ipairs(v.profBtns) do if b:IsShown() then _w.profShown = _w.profShown + 1 end end
+      -- (1.8.0) the 10 boards plus one for each mini-game that has one (TCF.LB_GAME_STATS)
+      _w.profBoards = #TCF.LB_PROF_BOARDS
+      _w.gameBoards = 0
+      for _ in pairs(TCF.LB_GAME_BOARD or {}) do _w.gameBoards = _w.gameBoards + 1 end
       _w.goldHead = v.heads[3].label:GetText()
       _w.profCol4 = v.heads[4].label:GetText()
       _w.profTaps = v.rows[1].cells[4]:GetText() == TCF.Commas(v.list[1].t)
@@ -4536,7 +4540,7 @@ def check_leaderboard(seed=1):
     ck(w.classShown == 9 and w.profHidden and w.classHead == "Level" and w.classSorted and w.classTop == 23 and "Mage" in w.classLabel,
        "Per class: 9 class buttons, the Mage board by level (%s, top %s)" % (w.classLabel, w.classTop))
     ck(w.classYouHl, "Per class: your own row highlighted")
-    ck(w.profShown == 11 and w.goldHead == "Trade Gold" and w.goldTop and w.goldSorted, "Professions: the Trade Gold board (8 boards, the 1.7.17 Renown and Tycoons, the 1.8.0 Deepdelve board)")
+    ck(w.profShown == w.profBoards and w.profBoards == 11 + w.gameBoards and w.goldHead == "Trade Gold" and w.goldTop and w.goldSorted, "Professions: the Trade Gold board (8 boards, the 1.7.17 Renown and Tycoons, the 1.8.0 Deepdelve board and the other mini-games' boards: %s of %s)" % (w.profShown, w.profBoards))
     ck(w.profCol4 == "Taps" and w.profTaps, "Professions: a Taps column, not the level of the cat being played (%s)" % w.profCol4)
     ck(w.cookHead == "Cooking" and w.cookSorted and "Cooking" in w.cookLabel and w.profYouHl, "Professions: the Cooking board, your row highlighted")
     ck("!" not in w.profNote and "older version" in w.profNote, "the section notes: " + w.profNote)
