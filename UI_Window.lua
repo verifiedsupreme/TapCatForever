@@ -263,7 +263,7 @@ local function SetupLayout(win)
   pane.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
   pane:SetScript("OnClick", function()
     if win:IsCompact() then win:ShowCharacterView(not win.compactChar)
-    elseif win:IsCasinoTab() then return
+    elseif win:IsWideView() then return
     else win:SetPaneShown(not win:PaneShown()) end
     TCF:PlaySound("click")
   end)
@@ -271,8 +271,9 @@ local function SetupLayout(win)
     tt:AddLine("Character", 1, 0.82, 0)
     if win:IsCompact() then
       tt:AddLine(win.compactChar and "Back to the page you were on." or "Your cat, gear slots, class and stats.", 1, 1, 1, true)
-    elseif win:IsCasinoTab() then
-      tt:AddLine("The Casino uses the whole window. The character column folds away on the other tabs.", 1, 1, 1, true)
+    elseif win:IsWideView() then
+      local v = win:Takeover()
+      tt:AddLine((v and v.title or "The Casino") .. " uses the whole window. The character column folds away on the other tabs.", 1, 1, 1, true)
     elseif win:PaneShown() then
       tt:AddLine("Fold away the gear, class and stats column. The window gets narrower.", 1, 1, 1, true)
     else
@@ -492,6 +493,33 @@ local function SetupLayout(win)
   ------------------------------------------------ state
   local ui = uiDB
   function win:IsCasinoTab() return self.TAB_CASINO ~= nil and self.tab == self.TAB_CASINO end
+  -- (1.8.0) a takeover view (UI_ProfGames.lua: TCF.UI.PG.Takeover, Deepdelve) covers the whole window
+  -- like the Casino, over its home tab's page. It is open (view.open) until it closes itself, and
+  -- shows while its home tab is the one selected.
+  function win:Takeover()
+    for _, v in ipairs(TCF.TAKEOVERS or {}) do
+      if v.open and (v.homeTab == nil or v.homeTab == self.tab) then return v end
+    end
+  end
+  function win:SyncTakeovers()
+    -- (compact: the character view takes the place of the page, so a takeover hides under it
+    -- too, and a running game pauses until the page comes back)
+    local charView = self.compactChar and self:IsCompact()
+    for _, v in ipairs(TCF.TAKEOVERS or {}) do
+      local on = v.open and not charView and (v.homeTab == nil or v.homeTab == self.tab) and true or false
+      if (v:IsShown() and true or false) ~= on then v:SetShown(on) end
+    end
+    -- the page under a takeover is hidden, so its OnUpdate (the Professions page's glints, stash
+    -- events and fishing) stops while the game is played, and comes back when it closes
+    local pages = self.parts and self.parts.pages
+    local page = pages and self.tab and pages[self.tab]
+    if page then
+      local want = self:Takeover() == nil
+      if (page:IsShown() and true or false) ~= want then page:SetShown(want) end
+    end
+  end
+  -- the Casino tab or an open takeover: the whole window, the character column folded under it
+  function win:IsWideView() return self:IsCasinoTab() or self:Takeover() ~= nil end
   function win:IsCompact() local u = ui(); return u and u.winCompact and true or false end
   -- the saved choice (the Casino tab shows full width whatever it is)
   function win:PaneShown() local u = ui(); return not (u and u.winPaneHidden) end
@@ -504,23 +532,25 @@ local function SetupLayout(win)
     local u = ui()
     if u then if on then u.winCompact = true else u.winCompact = nil end end
     self.compactChar = nil
+    self:SyncTakeovers()
     self:ApplyLayout()
     self:Refresh()
   end
   -- compact only: the character pane in place of the page
   function win:ShowCharacterView(on)
     self.compactChar = (on and self:IsCompact()) and true or nil
+    self:SyncTakeovers()
     self:ApplyLayout()
   end
   function win:LayoutMode()
     if self:IsCompact() then return "compact" end
-    if self:PaneShown() or self:IsCasinoTab() then return "full" end
+    if self:PaneShown() or self:IsWideView() then return "full" end
     return "narrow"
   end
 
   ------------------------------------------------ placing things
-  local function placeCasino(mode)
-    local cv = TCF.casinoView
+  -- (1.8.0) the Casino's placement, for any view that covers the window (the Casino, the takeovers)
+  local function placeTakeover(cv, mode)
     if not cv then return end
     local sign = cv.sign
     cv:ClearAllPoints(); if sign then sign:ClearAllPoints() end
@@ -528,7 +558,8 @@ local function SetupLayout(win)
       -- scaled to fit the width, in the middle of the page area
       local k = C.CW / CASINO_W
       local top = -C.PAGE_Y + (PAGE_H * C.S - CASINO_H * k) / 2
-      cv:SetScale(k / C.S)
+      -- (the Casino sits on its page, scaled by C.S already; a takeover is the window's own child)
+      cv:SetScale(cv.inWindow and k or k / C.S)
       cv:SetPoint("TOPLEFT", win, "TOPLEFT", C.X / k, -(top + 60 * k) / k)
       if sign then sign:SetPoint("TOPLEFT", win, "TOPLEFT", C.X / k, -top / k) end
     else
@@ -536,6 +567,11 @@ local function SetupLayout(win)
       cv:SetPoint("TOPLEFT", win, "TOPLEFT", 16, -106)
       if sign then sign:SetPoint("TOPLEFT", win, "TOPLEFT", 16, -46) end
     end
+    if cv.OnPlaced then cv:OnPlaced(mode, mode == "compact" and C.CW / CASINO_W or 1) end
+  end
+  local function placeCasino(mode)
+    placeTakeover(TCF.casinoView, mode)
+    for _, v in ipairs(TCF.TAKEOVERS or {}) do placeTakeover(v, mode) end
   end
 
   function win:ApplyLayout(keepRight)
@@ -552,7 +588,7 @@ local function SetupLayout(win)
     -- keep the top-left corner where it is, or with keepRight the right column (tabs and pages)
     local x, y = self:ScreenTopLeft()
     local back = self.casinoReturn
-    if not (mode == "full" and self:IsCasinoTab() and not self:PaneShown()) then self.casinoReturn = nil end
+    if not (mode == "full" and self:IsWideView() and not self:PaneShown()) then self.casinoReturn = nil end
     if x and keepRight and self.layoutPaneW and self.layoutPaneW ~= paneW and not compact and self.layoutMode ~= "compact" then
       if paneW < self.layoutPaneW and back then
         -- back from the Casino: exactly where the narrow window was (the screen edge may have
@@ -684,7 +720,7 @@ local function SetupLayout(win)
     -- the cat button's arrow points the way the column will move (no arrow in compact)
     local open = compact and charView or (not compact and self:PaneShown())
     if open then pane.arrow:SetTexCoord(1, 0, 0, 1) else pane.arrow:SetTexCoord(0, 1, 0, 1) end
-    local off = not compact and self:IsCasinoTab()
+    local off = not compact and self:IsWideView()
     pane.icon:SetDesaturated(off); pane.arrow:SetShown(not off)
     if compact then self:RefreshCompact() end
     if left:IsShown() then tryOn:Hide() end
@@ -725,6 +761,7 @@ local function SetupLayout(win)
 
   function win:OnTabSelected()
     self.compactChar = nil
+    self:SyncTakeovers()
     if self.layoutMode and self:LayoutMode() ~= self.layoutMode then self:ApplyLayout(true)
     else self:ApplyLayout() end
   end

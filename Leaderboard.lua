@@ -217,10 +217,14 @@ local function validList(l, n, hi)
 end
 -- (1.7.17) x.y = { Monument tier, best Renown, Masterworks, best guild rank, sets finished } (optional)
 local TYCOON_N, TYCOON_MAX = 5, 999999999
+-- (1.8.0) x.dd = { Deepdelve's deepest record in yards, highest Stratum, highest Firelord's Heat } (optional,
+-- DeepdelveRegalia.lua). It travels as a field ";D<a>.<b>.<c>" that older versions skip.
+local DD_N = 3
 local function validExtra(x)
   return type(x) == "table" and validList(x.lv, #LB_CLASSES, 200) and validList(x.sk, #LB_SKILLS, 999)
     and type(x.g) == "number" and x.g >= 0 and x.g < MAX_GOLD and x.g == x.g
     and (x.y == nil or validList(x.y, TYCOON_N, TYCOON_MAX))
+    and (x.dd == nil or validList(x.dd, DD_N, 999))
 end
 TCF.LeaderboardValidExtra = validExtra
 
@@ -333,7 +337,13 @@ local function extraText(e)
     local y = {}
     for i = 1, TYCOON_N do y[i] = numStr(x.y[i]) end
     local more = text .. ";" .. table.concat(y, ".")
-    if #more <= 250 then return more end
+    if #more <= 250 then text = more end
+  end
+  if x.dd then
+    local dd = {}
+    for i = 1, DD_N do dd[i] = numStr(x.dd[i]) end
+    local more = text .. ";D" .. table.concat(dd, ".")
+    if #more <= 250 then text = more end
   end
   return #text <= 250 and text or nil
 end
@@ -374,6 +384,9 @@ local function parseExtra(text)
     end
     if y and #y == TYCOON_N then x.y = y end
   end
+  -- (1.8.0) Deepdelve's numbers, wherever their ";D" field sits after the sixth
+  local dt = rest:match(";D([%d%.]+)")
+  if dt then x.dd = numList(dt, DD_N, 999) end
   ts = tonumber(ts)
   if not ts or ts <= 0 or not validExtra(x) then return nil end
   return n, ts, x
@@ -1118,6 +1131,8 @@ local PROF_BOARDS = {
   { "renown", "Renown", "Best Renown of one cat", "INV_Crown_01", "The highest Renown any one of a player's cats has reached. Renown comes from selling a cat's business in Professions." },
   -- (1.7.17) the Tycoons: Monument tier (Monument.lua), ties to the best Renown
   { "tycoon", "Tycoons", "Tycoons: highest Monument tier", "Interface\\AddOns\\TapCatForever\\Art\\v\\ic_mon_gold" },
+  -- (1.8.0) Deepdelve: the deepest record of any cat, ties to the highest Stratum, then Heat
+  { "delve", "Deepdelve", "Deepdelve: deepest record", "INV_Pick_02", "The deepest any of a player's cats has dug in Deepdelve, in yards. Ties go to the highest Stratum, then the hottest Firelord's Heat." },
 }
 TCF.LB_PROF_BOARDS = PROF_BOARDS
 
@@ -1136,8 +1151,9 @@ local function sectionValue(e, section, sub)
     if sub == "gold" then v = e.x and e.x.g
     elseif sub == "renown" then v = e.x and e.x.y and e.x.y[2]   -- (1.7.17) the Hall of Renown: the best Renown, from the Tycoon numbers
     elseif sub == "tycoon" then v = e.x and e.x.y and e.x.y[1]
+    elseif sub == "delve" then v = e.x and e.x.dd and e.x.dd[1]
     else local i = SKILL_INDEX[sub]; v = i and e.x and e.x.sk[i] end
-    local low = (sub == "gold" or sub == "renown" or sub == "tycoon") and 0 or 1
+    local low = (sub == "gold" or sub == "renown" or sub == "tycoon" or sub == "delve") and 0 or 1
     if v and (v > low or e.self) then return v end
     return e.self and low or nil
   end
@@ -1156,13 +1172,15 @@ function TCF:LeaderboardSection(section, sub)
   if section ~= "class" and section ~= "prof" then section = "taps" end
   if section == "taps" and not SORTS[sub] then sub = "taps" end
   if section == "class" and not CLASS_INDEX[sub] then sub = self.db.class end
-  if section == "prof" and sub ~= "gold" and sub ~= "renown" and sub ~= "tycoon" and not SKILL_INDEX[sub] then sub = "gold" end
+  if section == "prof" and sub ~= "gold" and sub ~= "renown" and sub ~= "tycoon" and sub ~= "delve" and not SKILL_INDEX[sub] then sub = "gold" end
   local mine, st = myKey(), serverNow()
   local function add(e, isSelf)
     local r = { n = e.n, c = e.c, l = e.l, t = e.t, a = e.a, z = e.z, v = e.v, ts = e.ts, x = e.x, self = isSelf }
     r.val = sectionValue(r, section, sub)
     -- (1.7.17) Tycoons with the same tier: the best Renown first
     if sub == "tycoon" and r.val then r.tie = e.x and e.x.y and e.x.y[2] or 0 end
+    -- (1.8.0) Deepdelve with the same record: the higher Stratum first, then Heat
+    if sub == "delve" and r.val then r.tie = e.x and e.x.dd and (e.x.dd[2] * 100 + e.x.dd[3]) or 0 end
     if r.val then list[#list + 1] = r end
   end
   local b = board(false)

@@ -72,6 +72,7 @@ function TCF.AddCosmeticSet(def)
       chestSet = def.chest,   -- (1.7.12) a chest set's piece: chests drop it (Core.lua TCF:RollItem)
       faireSet = def.faire,   -- (1.8.0) a Faire set's piece: Sayge's Darkmoon Deck gives it (FaireContent.lua)
       arts = p.arts,          -- (1.8.0) a tap effect with more than one sprite (CatVector.lua picks one per burst)
+      deepdelveSet = def.deepdelve,   -- (1.8.0) a Deepdelve set's piece: Deepdelve gives it (DeepdelveMaps.lua)
       realDungeon = def.realDungeon }   -- (1.7.12) given for finishing that real dungeon
     -- bossName, not boss: gear items use it.boss as a number (an index into a tier's bosses)
     it.price = TCF.RARITY[it.rarity].price
@@ -148,6 +149,17 @@ function TCF:CosmeticSetLines(it)
       words[#words + 1] = (self.db and self.db.owned[p.id] and "|cff40ff40" or "") .. p.word .. (self.db and self.db.owned[p.id] and "|r" or "")
     end
     out[2] = string.format("%s set (%d/%d), cosmetic only: %s", def.name, have, total, table.concat(words, ", "))
+    return out
+  end
+  if def.deepdelve then
+    -- (1.8.0) a Deepdelve set: Deepdelve gives its pieces (DeepdelveMaps.lua)
+    local have, total = self:CosmeticSetProgress(def.key)
+    if self.DeepdelveSetLines then for _, l in ipairs(self:DeepdelveSetLines(it)) do out[#out + 1] = l end end
+    local words = {}
+    for _, p in ipairs(def.items) do
+      words[#words + 1] = (self.db and self.db.owned[p.id] and "|cff40ff40" or "") .. p.word .. (self.db and self.db.owned[p.id] and "|r" or "")
+    end
+    out[#out + 1] = string.format("%s set (%d/%d), cosmetic only: %s", def.name, have, total, table.concat(words, ", "))
     return out
   end
   if it.bossName and not self.BossCosmeticSources then

@@ -233,6 +233,11 @@ TCF.UI.Builders.leaderboard = function(page, win)
       if sec == "prof" and sub == "gold" then return TCF.FormatBig(e.val) end
       if sec == "prof" and sub == "renown" then return TCF.Commas(e.val) end
       if sec == "prof" and sub == "tycoon" then return "Tier " .. e.val end
+      if sec == "prof" and sub == "delve" then
+        local dd = e.x and e.x.dd
+        local more = dd and ((dd[2] or 0) > 0 or (dd[3] or 0) > 0) and string.format(" (Stratum %d, Heat %d)", dd[2] or 0, dd[3] or 0) or ""
+        return e.val .. " yd" .. more
+      end
       return e.val
     elseif field == "playing" then
       local cl = TCF.CLASS_BY_KEY[e.c]
@@ -323,7 +328,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
       h.sortKey = c and sec == "taps" and c[4] or nil
       if c then
         local title = c[1]
-        if c[5] == "val" and sec == "prof" then title = win.lbProf == "gold" and "Trade Gold" or win.lbProf == "tycoon" and "Monument" or (pbName or "Skill") end
+        if c[5] == "val" and sec == "prof" then title = win.lbProf == "gold" and "Trade Gold" or win.lbProf == "tycoon" and "Monument" or win.lbProf == "delve" and "Deepest" or (pbName or "Skill") end
         h.label:SetText(title)
         if h.sortKey and h.sortKey == win.lbSort then h.label:SetTextColor(1, 1, 1)
         else h.label:SetTextColor(1, 0.82, 0) end
@@ -360,6 +365,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
       elseif sec == "prof" then
         page.empty:SetText(win.lbProf == "gold" and "No other players with Trade Gold yet." or win.lbProf == "renown" and "No other players with Renown yet." or
           win.lbProf == "tycoon" and "No other players have raised a Monument yet." or
+          win.lbProf == "delve" and "No other players have dived in Deepdelve yet." or
           ("No other players with " .. (pbName or "this") .. " skill yet."))
       else
         page.empty:SetText("No other players yet. Group up or be in a guild with friends who joined, " ..
