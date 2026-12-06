@@ -356,7 +356,21 @@ def check(seed, load_addon):
         fs.readingDay = ""; T:FaireReading(); f:Pick(2); playOut(f)
         T:AddChests("strong", 120, "MAGE"); T:OpenAllChests("strong"); playOut(f, 4000); f:Hide(); f.scripts.OnHide(f)
         if TapCatForeverLootReveal then TapCatForeverLootReveal:Hide() end
+        -- (a milestone title floats over the cat from the cat's own pool, which takes its text and hearts
+        -- back in the cat's OnUpdate: in the game the cat keeps ticking, so it ticks here too)
+        if T.cat and T.cat.OnUpdate then T.cat:OnUpdate(5) end
       end
+      -- (an item picture makes its cat layers the first time it shows a skin, fur or pattern and keeps them
+      -- after that: whether the big card or the loot box first shows one on the first or the second round
+      -- depends on the seed, so both pictures are shown a cat once before counting)
+      local catLook
+      for _, it in pairs(T.ITEMS) do if it.slot == "skin" then catLook = it; break end end
+      ck(catLook, "found a skin to warm the pictures with")
+      local lootBox = T.lootReveal or T:CreateLootReveal()
+      for _, pic in ipairs({ f.pic, lootBox.pic }) do
+        if catLook and pic.SetItem then pic:SetItem(catLook, false); ck(pic.catTex, "the picture drew the cat") end
+      end
+      f.pic:Hide(); lootBox:Hide()
       all()
       local made = #_frames
       all()
