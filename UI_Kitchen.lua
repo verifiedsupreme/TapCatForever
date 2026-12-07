@@ -1398,7 +1398,7 @@ TCF.UI.PROF_CARDS = TCF.UI.PROF_CARDS or {}
 UIK.CARD = {
   key = "kitchen", view = "cook", prof = "cooking",
   name = "Rush Hour at the Lion's Pride", desc = "Cook, plate and serve for 75 seconds.",
-  learn = "Learn Cooking to play Rush Hour every day. You can try one practice round now.",
+  learn = "Rush Hour opens with Cooking. Until then you can try one practice shift.",
   icon = TCF.Icon("INV_Misc_Food_15"), coords = { 0.07, 0.93, 0.07, 0.93 },
   practice = function() return not TCF:KitchenOpen() and not TCF:KitchenState().freeTry end,
   state = function() return UIK.CardState() end,

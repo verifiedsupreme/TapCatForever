@@ -891,6 +891,11 @@ def _ui(seed, load_addon):
   page.groveInfo.text.GetStringWidth = nil
   win:Refresh()
   ck(page.groveInfo:IsShown(), "unmeasured: shown")
+  -- only on the Herbalism tab: the other professions' headers have no Grove readout
+  win.profSel = "cooking"; win:Refresh()
+  ck(not page.groveInfo:IsShown(), "no Grove readout on the Cooking tab")
+  win.profSel = "herbalism"; win:Refresh()
+  ck(page.groveInfo:IsShown(), "back on the Herbalism tab: shown")
   -- the Monument shows the beehive at the account's Grove Mastery 10
   T:PGAccount("grove").rankPaid = 10
   page.monumentBtn.scripts.OnClick(page.monumentBtn)
@@ -1151,7 +1156,7 @@ def _ui(seed, load_addon):
   win.profSel, win.profView = "herbalism", "main"
   win:Refresh()
   local pcard = page.gameCards.grove
-  ck(pcard:IsShown() and pcard.mode == "practice" and pcard.desc:GetText() == "Learn Herbalism to play Cross-Pollination every day. You can try one practice round now.", "the free round on Herbalism's locked card")
+  ck(pcard:IsShown() and pcard.mode == "practice" and pcard.desc:GetText() == "Cross-Pollination opens with Herbalism. Until then you can try one practice round.", "the free round on Herbalism's locked card")
   UI.Open("play")
   ck(S.locked:IsShown(), "the locked card")
   S.locked.try.scripts.OnClick(S.locked.try)

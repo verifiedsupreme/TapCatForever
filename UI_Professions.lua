@@ -1229,6 +1229,8 @@ TCF.UI.Builders.professions = function(page, win)
     local row = CreateFrame("Frame", nil, cookView); row:SetSize(532, 17); row:SetPoint("TOPLEFT", 6, -124 - (i - 1) * 17)
     row.icon = row:CreateTexture(nil, "ARTWORK"); row.icon:SetSize(16, 16); row.icon:SetPoint("LEFT", 4, 0)
     row.name = Text(row, "GameFontHighlightSmall", nil, "LEFT"); row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0); row.name:SetWidth(300)
+    if row.name.SetWordWrap then row.name:SetWordWrap(false) end   -- one line a row (17 apart); the hint is in the tooltip too
+    if row.name.SetMaxLines then row.name:SetMaxLines(1) end
     row.count = Text(row, "GameFontNormalSmall", nil, "RIGHT"); row.count:SetPoint("RIGHT", -184, 0)
     row.eat = Button(row, "Eat", 44, 16, function() TCF:EatDish(r[1]); win:Refresh() end); row.eat:SetPoint("RIGHT", -132, 0)
     row.cook = Button(row, "Cook", 52, 16, function() TCF:CookKnown(r[1]); win:Refresh() end); row.cook:SetPoint("RIGHT", -74, 0)
@@ -1239,6 +1241,7 @@ TCF.UI.Builders.professions = function(page, win)
     Tip(row, function(tt)
       local sk = TCF:ProfSkill("cooking")
       tt:AddLine(TCF:CookState().known[r[1]] and r[2] or "Unknown recipe", 1, 0.82, 0)
+      if not TCF:CookState().known[r[1]] then tt:AddLine(string.format("%d ingredients: %s", #r[4], r[9]), 1, 1, 1, true) end
       if sk < r[5] then tt:AddLine("Needs Cooking " .. r[5], 1, 0.3, 0.3) else addTeachLine(tt, sk, r.teach or r[5]) end
     end)
     crows[i] = row
@@ -1281,7 +1284,7 @@ TCF.UI.Builders.professions = function(page, win)
       if known then
         row.name:SetText(string.format("%s%s|r  |cff999999+%d%% %s, %dm|r", skill >= r[5] and skillColor(skill, r.teach or r[5]) or "|cff888888", r[2], r[7] * 100, TCF.BUFF_TEXT[r[6]], r[8]))
       else
-        row.name:SetText(string.format("|cff888888??? (%d ingredients, skill %d): %s|r", #r[4], r[5], r[9]))
+        row.name:SetText(string.format("|cff888888??? (skill %d): %s|r", r[5], r[9]))
       end
       row.count:SetText((s.mats[r[1]] or 0) > 0 and ("x" .. s.mats[r[1]]) or "")
       row.eat:SetEnabled((s.mats[r[1]] or 0) > 0)

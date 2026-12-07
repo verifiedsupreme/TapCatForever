@@ -1014,7 +1014,7 @@ def _ui(seed, load_addon):
   win:Refresh()
   local card = page.gameCards.kitchen
   ck(card:IsShown() and card.mode == "practice" and page.gameCard == card, "the practice offer on the locked card")
-  ck(card.desc:GetText() == "Learn Cooking to play Rush Hour every day. You can try one practice round now.", "its line: " .. tostring(card.desc:GetText()))
+  ck(card.desc:GetText() == "Rush Hour opens with Cooking. Until then you can try one practice shift.", "its line: " .. tostring(card.desc:GetText()))
   ck(card.play:GetText() == "Try it" and not card.status:IsShown() and not card.glow:IsShown(), "Try it, no Fresh count")
   card.play.scripts.OnClick(card.play)
   ck(UI.view:IsShown() and win:Takeover() == UI.view, "it opens the kitchen")

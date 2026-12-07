@@ -598,7 +598,7 @@ end
 -- in Tailoring (a cloth cat's crafting view) and The Rare Hunt in the Hunting Grounds (a leather cat's
 -- spots). A cat that hasn't learned Cooking or Herbalism finds the game's one free practice round on
 -- that profession's locked card; a cat of another family finds Pattern Stitch's in its own crafting
--- view and The Rare Hunt's in its own spots, until it has tried it.
+-- view and The Rare Hunt's in its own spots, until it has tried it or hidden the offer (its x).
 -- A game adds a card def to TCF.UI.PROF_CARDS:
 --   key, name, desc (one line), icon (a texture path), coords (tex coords), plate {r,g,b} (behind the icon)
 --   view      "cook" (Cooking's Kitchen), "garden" (the Herbalism garden), "craft" (the crafting view of
@@ -608,7 +608,8 @@ end
 --   fam       a family ("cloth", "skinning"): the card shows in that family's view; a cat of another
 --             family gets the practice offer in its own family's view of that kind
 --   learn     the practice line          practice  fn() -> true while the free practice round is unused
---   state     fn() -> { status, note, ready }: the open game's two lines on the right and its glow
+--   state     fn() -> { status, note, ready }: the status on the right of the name, the note (when
+--             there is one) in place of the one line, and the glow
 --   play      fn() opens the game        tip  fn(tt, mode) the tooltip ("play" or "practice")
 --   attach    fn(card) once, after the card is made (a game's own extras on it)
 -- UI_Professions.lua calls UPG.ProfCards(page, win, views) once (views: locked, spots, craft, cook,
@@ -635,21 +636,39 @@ end
 local function cardLayout(c)
   local practice = c.mode == "practice"
   local hasNote = not practice and (c.note.shownText or "") ~= ""
-  local key = tostring(c.h) .. (practice and "p" or "o") .. (hasNote and "n" or "")
+  local canHide = practice and c.def.fam and true or false   -- (a practice offer in another family's list)
+  local key = tostring(c.h) .. (practice and "p" or "o") .. (hasNote and "n" or "") .. (canHide and "x" or "")
   if c.layoutKey == key then return end
   c.layoutKey = key
+  -- the icon: 32 on a short card (the Kitchen's, 40 high), and its ring only a little past it, so the
+  -- glow stays in the gaps around the card
+  local icon = c.h < 44 and 32 or 36
+  c.icon:SetSize(icon, icon)
+  local pad = math.min(12, floor((c.h - icon) / 2) + 2)
+  c.ring:ClearAllPoints(); c.ring:SetPoint("TOPLEFT", -pad, pad); c.ring:SetPoint("BOTTOMRIGHT", pad, -pad)
   -- the text block in the middle of the card's height: the name and one line (two for practice)
   local top = max(3, floor((c.h - (practice and 38 or 28)) / 2))
   local textW = UPG.CARD_W - CARD_TEXT_X - CARD_RIGHT
   c.name:ClearAllPoints(); c.name:SetPoint("TOPLEFT", CARD_TEXT_X, -top)
   c.name:SetWidth(practice and textW or textW - 182)
+  -- the second line: the game's one line, or (when there is one) the note in its place at the full
+  -- width: the helpers' cart, the hive, the Nectar, what Bless mode wants (the tooltip says what the
+  -- game is)
   c.desc:ClearAllPoints(); c.desc:SetPoint("TOPLEFT", CARD_TEXT_X, -top - 16)
-  c.desc:SetWidth(hasNote and textW - 168 or textW)
+  c.desc:SetWidth(canHide and textW - 26 or textW)
   if c.desc.SetWordWrap then c.desc:SetWordWrap(practice) end
   if c.desc.SetMaxLines then c.desc:SetMaxLines(practice and 2 or 1) end
+  c.desc:SetShown(not hasNote)
   c.status:ClearAllPoints(); c.status:SetPoint("TOPRIGHT", -CARD_RIGHT, -top - 1); c.status:SetWidth(176)
-  c.note:ClearAllPoints(); c.note:SetPoint("TOPRIGHT", -CARD_RIGHT, -top - 17); c.note:SetWidth(162)
-  c.status:SetShown(not practice); c.note:SetShown(not practice)
+  c.note:ClearAllPoints(); c.note:SetPoint("TOPLEFT", CARD_TEXT_X, -top - 16); c.note:SetWidth(textW)
+  c.status:SetShown(not practice); c.note:SetShown(hasNote)
+  c.hide:SetShown(canHide)
+end
+-- a practice offer this cat has hidden (the x on the card): Pattern Stitch's in Blacksmithing or
+-- Leatherworking, The Rare Hunt's in the Veins or the Cloth Spots
+function UPG.OfferHidden(key)
+  local s = TCF.ProfState and TCF:ProfState()
+  return type(s) == "table" and type(s.gameOfferHidden) == "table" and s.gameOfferHidden[key] and true or false
 end
 local function buildCard(def, parent)
   local U = TCF.UI
@@ -668,14 +687,13 @@ local function buildCard(def, parent)
   c.icon.tex:SetTexture(def.icon)
   if def.coords and c.icon.tex.SetTexCoord then c.icon.tex:SetTexCoord(def.coords[1], def.coords[2], def.coords[3], def.coords[4]) end
   c.icon:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-  c.ring = c.icon:CreateTexture(nil, "OVERLAY"); c.ring:SetTexture(ART .. "ring")
-  c.ring:SetPoint("TOPLEFT", -12, 12); c.ring:SetPoint("BOTTOMRIGHT", 12, -12)
+  c.ring = c.icon:CreateTexture(nil, "OVERLAY"); c.ring:SetTexture(ART .. "ring")   -- (placed by cardLayout)
   c.ring:SetVertexColor(1, 0.85, 0.3); c.ring:Hide()
   if c.ring.SetBlendMode then c.ring:SetBlendMode("ADD") end
   c.name = U.Text(c, "GameFontNormal", def.name, "LEFT")
   c.desc = U.Text(c, "GameFontHighlightSmall", "", "LEFT")
   c.status = U.Text(c, "GameFontHighlightSmall", "", "RIGHT")
-  c.note = U.Text(c, "GameFontHighlightSmall", "", "RIGHT")
+  c.note = U.Text(c, "GameFontHighlightSmall", "", "LEFT")
   for _, fs in ipairs({ c.name, c.status, c.note }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
   local function play()
     TCF:PlaySound("click")
@@ -684,6 +702,20 @@ local function buildCard(def, parent)
   c.play = U.Button(c, "Play", CARD_PLAY_W, 24, play)
   c.play:SetPoint("RIGHT", -8, 0)
   c.icon:SetScript("OnClick", play)
+  -- the x beside Try it on a practice offer in another family's list: this cat doesn't see it again,
+  -- and the list has its row back
+  c.hide = U.Button(c, "x", 20, 20, function()
+    TCF:PlaySound("click")
+    local s = TCF:ProfState()
+    if type(s.gameOfferHidden) ~= "table" then s.gameOfferHidden = {} end
+    s.gameOfferHidden[def.key] = true
+    if TCF.window and TCF.window.Refresh then TCF.window:Refresh() end
+  end)
+  c.hide:SetPoint("RIGHT", c.play, "LEFT", -6, 0); c.hide:Hide()
+  U.Tip(c.hide, function(tt)
+    tt:AddLine("Hide this offer", 1, 0.82, 0)
+    tt:AddLine("This cat won't see the practice offer here again.", 1, 1, 1, true)
+  end)
   -- the glow behind the Play button
   c.glow = c:CreateTexture(nil, "ARTWORK"); c.glow:SetTexture(ART .. "glow")
   c.glow:SetPoint("TOPLEFT", c.play, "TOPLEFT", -14, 12); c.glow:SetPoint("BOTTOMRIGHT", c.play, "BOTTOMRIGHT", 14, -12)
@@ -712,7 +744,7 @@ function UPG.CardFor(slot, prof, fam)
     elseif def.view == slot then
       if def.prof then return def, "play"   -- (the Kitchen and the garden show once the profession is learned)
       elseif def.fam == fam then return def, "play"
-      elseif def.practice and def.practice() then return def, "practice" end
+      elseif def.practice and def.practice() and not UPG.OfferHidden(def.key) then return def, "practice" end
     end
   end
 end
@@ -741,7 +773,7 @@ function UPG.ProfCards(page, win, views)
       c.slotView, c.slotKey = target, slotKey
       if c.SetParent then c:SetParent(target) end
       -- above the view, and its buttons above it (a new parent can reset the levels)
-      level(c, target, 4); level(c.icon, c, 2); level(c.play, c, 2)
+      level(c, target, 4); level(c.icon, c, 2); level(c.play, c, 2); level(c.hide, c, 2)
       c:ClearAllPoints(); c:SetPoint("TOP", target, "TOP", 0, slot.y)
       c:SetHeight(slot.h); c.h = slot.h
     end

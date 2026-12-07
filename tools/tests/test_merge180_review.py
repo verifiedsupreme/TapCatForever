@@ -5,7 +5,9 @@
 #     Cross-Pollination under the Herbalism garden, Pattern Stitch in Tailoring, The Rare Hunt in the
 #     Hunting Grounds) for every family, clear of the view's other content: its Fresh rounds or leads,
 #     its glow, Play opens the game; the practice offers on Cooking's and Herbalism's locked cards and
-#     in the other families' crafting views and spots, gone once tried
+#     in the other families' crafting views and spots, gone once tried or hidden with the x; every
+#     line on a card fits its width, the note in the one line's place, the icon's ring near the card;
+#     the Kitchen's unknown recipes on one short line
 #   - one takeover at a time: opening a game (or /tcf delve) closes the one that is open, and a running
 #     dive asks first and keeps the window
 #   - a cache's Pouch: the Prize Tickets for the Ticket Jar, or the TapCoins a full Jar pays, or the Trade
@@ -209,6 +211,22 @@ def _cards(seed, load_addon):
   local page = win.parts.pages[win.TAB_PROFESSIONS]
   local GAME = { kitchen = T.UI.KITCHEN, grove = T.UI.GV, ps = T.UI.PS, hunt = T.UI.HUNT }
   local function learn(on) T:ProfState().runEarned = on and 1e17 or 0 end
+  -- every one-line text on the card fits its width (the font's width a letter, CHAR above): the name,
+  -- the one line, the status on the right and the note in the one line's place
+  local function fits(c, label)
+    for _, fs in ipairs({ c.name, c.desc, c.status, c.note }) do
+      if fs.shown and fs._w and not (c.mode == "practice" and fs == c.desc) then
+        local t = tostring(fs.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        ck(#t * (CHAR[fs._font] or 6.6) <= fs._w + 0.5, string.format("%s: '%s' fits its %d px", label, t, fs._w))
+      end
+    end
+    -- a practice line fits its two lines
+    if c.mode == "practice" and c.desc._w then
+      ck(#tostring(c.desc.text or "") * CHAR[c.desc._font] <= 2 * c.desc._w - 40, label .. ": the practice line fits two lines")
+    end
+    -- the note takes the one line's place: never both
+    ck(not (c.desc.shown and c.note.shown), label .. ": the one line or the note, not both")
+  end
   -- the card shown for a tab and view: its key and mode, after checking its place in the view
   local function show(prof, view, label)
     win.profSel, win.profView = prof, view
@@ -220,11 +238,15 @@ def _cards(seed, load_addon):
     for _, hit in ipairs(G.overlaps(c, v)) do ck(false, label .. ": the card overlaps " .. hit) end
     -- the card's own parts stay inside it
     local cl, ct, cr, cb = G.rect(c, v)
-    for _, part in ipairs({ c.icon, c.play, c.name, c.desc }) do
+    for _, part in ipairs({ c.icon, c.play, c.name, c.desc, c.note, c.status, c.hide }) do
       local l, t, r, b = G.rect(part, v)
       ck(l and cl and l >= cl - 0.5 and r <= cr + 0.5 and t <= ct + 0.5 and b >= cb - 0.5,
         string.format("%s: a part of the card inside it (%s,%s .. %s,%s)", label, tostring(l), tostring(t), tostring(r), tostring(b)))
     end
+    fits(c, label)
+    -- the icon's glow ring stays within 6 of the card's top and bottom (the gaps around it)
+    local rl, rt, rr, rb = G.rect(c.ring, v)
+    ck(rt and rt <= ct + 6.5 and rb >= cb - 6.5, string.format("%s: the ring stays near the card (%s .. %s, card %s .. %s)", label, tostring(rt), tostring(rb), tostring(ct), tostring(cb)))
     return c.def.key, c.mode, c
   end
   local function opens(c, key, label)
@@ -242,6 +264,18 @@ def _cards(seed, load_addon):
   ck(k == "kitchen" and m == "play", "Rush Hour under the Kitchen: " .. tostring(k) .. " " .. tostring(m))
   ck(c and c.status:GetText():find("3 of 3 Fresh shifts ready", 1, true) and c.glow:IsShown(), "its Fresh shifts, glowing")
   ck(c and c.desc:GetText() == "Cook, plate and serve for 75 seconds." and c.icon.tex.tex and c.play:GetText() == "Play", "its line, icon and Play")
+  -- the Kitchen's unknown recipes: one short line a row (the hint in the tooltip too)
+  for _, f in ipairs(_frames) do
+    if f.kind == "FontString" and type(f.text) == "string" and f.text:find("??? (", 1, true) then
+      ck(not f.text:find("ingredients", 1, true), "an unknown recipe's short line: " .. f.text)
+    end
+  end
+  -- the Night Crew's Stars, a long count: the note in the one line's place, fitting
+  T:KitchenState().up.crew = 1
+  T:PGIdleCart("kitchen").amt = 1234567
+  k, m, c = show("cooking", "main", "Mage Kitchen, the crew")
+  ck(c.note:GetText():find("Night Crew", 1, true) and c.note:IsShown() and not c.desc:IsShown(), "the crew's Stars in the one line's place")
+  T:KitchenState().up.crew = 0
   opens(c, "kitchen", "Mage Kitchen")
   k, m, c = show("herbalism", "main", "Mage garden")
   ck(k == "grove" and m == "play" and c.glow:IsShown(), "Cross-Pollination under the garden")
@@ -253,6 +287,7 @@ def _cards(seed, load_addon):
   for _, hit in ipairs(G.overlaps(c, c._parent)) do ck(false, "garden with Bless: the card overlaps " .. hit) end
   T.UI.GV.garden.btn.scripts.OnClick(T.UI.GV.garden.btn)
   ck(c.note:GetText():find("Click a plot to bless", 1, true), "Bless mode: the card says what to do")
+  fits(c, "Bless mode")
   T.UI.GV.garden.btn.scripts.OnClick(T.UI.GV.garden.btn)
   opens(c, "grove", "Mage garden")
   k, m, c = show(nil, "craft", "Mage Tailoring")
@@ -284,7 +319,7 @@ def _cards(seed, load_addon):
   cat("WARRIOR"); learn(false)
   k, m, c = show("cooking", "main", "Warrior Cooking (locked)")
   ck(k == "kitchen" and m == "practice", "Rush Hour's practice on Cooking's locked card")
-  ck(c and c.desc:GetText() == "Learn Cooking to play Rush Hour every day. You can try one practice round now.", "the line: " .. tostring(c and c.desc:GetText()))
+  ck(c and c.desc:GetText() == "Rush Hour opens with Cooking. Until then you can try one practice shift.", "the line: " .. tostring(c and c.desc:GetText()))
   opens(c, "kitchen", "Warrior Cooking (locked)")
   k, m, c = show("herbalism", "main", "Warrior Herbalism (locked)")
   ck(k == "grove" and m == "practice", "Cross-Pollination's practice on Herbalism's locked card")
@@ -294,8 +329,22 @@ def _cards(seed, load_addon):
   ck(k == "ps" and m == "practice", "Pattern Stitch's practice in Blacksmithing")
   k, m, c = show(nil, "main", "Warrior Veins")
   ck(k == "hunt" and m == "practice", "the Rare Hunt's practice in the Veins")
+  ck(c.hide:IsShown(), "the Veins' offer has its x")
   -- the Deepdelve card stays on a Mining cat's Veins, beside the tool, clear of the hunt's card
   ck(c and c._parent.deepdelveCard, "the Deepdelve card on the Veins")
+  -- the x hides an offer in another family's list for this cat: the list has its row back
+  c.hide.scripts.OnClick(c.hide)
+  k = show(nil, "main", "Warrior Veins, hidden"); ck(k == nil and not win.spotRows, "the Rare Hunt's offer hidden: 6 spots a page")
+  k, m, c = show(nil, "craft", "Warrior Blacksmithing, hunt hidden"); ck(k == "ps" and m == "practice", "Pattern Stitch's offer still there")
+  c.hide.scripts.OnClick(c.hide)
+  k = show(nil, "craft", "Warrior Blacksmithing, hidden"); ck(k == nil and not win.craftRows, "Pattern Stitch's offer hidden: 7 recipes a page")
+  cat("PALADIN")
+  k, m, c = show(nil, "main", "Paladin Veins"); ck(k == "hunt" and m == "practice", "another cat still has the offer")
+  cat("WARRIOR")
+  T:ProfState().gameOfferHidden = nil
+  k, m, c = show(nil, "main", "Warrior Veins, shown again"); ck(k == "hunt" and m == "practice", "the offer back")
+  -- the locked cards' offers have no x (they take no list row)
+  k, m, c = show("cooking", "main", "Warrior Cooking (locked), again"); ck(k == "kitchen" and not c.hide:IsShown(), "no x on Cooking's locked card")
   -- once tried, each offer is gone and the lists have their rows back
   T:KitchenState().freeTry = true; T:GroveState().freeTry = true; T:PSState().freeTry = true; T:HuntState().freeTry = true
   k = show("cooking", "main", "Warrior Cooking, tried"); ck(k == nil, "no Rush Hour offer once tried")

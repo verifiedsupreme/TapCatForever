@@ -1100,9 +1100,10 @@ do
 end
 
 ---------------------------------------------------------------- the Professions page: the Grove beside Renown
--- (UI_ProfGames.lua TCF.UI.PROF_HEADER) the Grove beside the Renown line: Nectar and Grove Mastery (click:
--- the Grove tab). It sits in the gap between the skill bar (x 200-360) and the Renown text, and shows only
--- as much as fits there (UIG.HeaderRefresh). Cross-Pollination itself has a card under the garden (below).
+-- (UI_ProfGames.lua TCF.UI.PROF_HEADER) the Grove beside the Renown line on the Herbalism tab: Nectar
+-- and Grove Mastery (click: the Grove tab). It sits in the gap between the skill bar (x 200-360) and
+-- the Renown text, and shows only as much as fits there (UIG.HeaderRefresh). Cross-Pollination itself
+-- has a card under the garden (below).
 function UIG.HeaderInfo(page, win)
   if not page.renownText or page.groveInfo then return end
   local Ui = U()
@@ -1111,6 +1112,7 @@ function UIG.HeaderInfo(page, win)
   info:SetPoint("TOPLEFT", page, "TOPLEFT", INFO_X, -29)
   if info.SetFrameLevel and page.GetFrameLevel and page:GetFrameLevel() then info:SetFrameLevel(page:GetFrameLevel() + 6) end
   info.text = Ui.Text(info, "GameFontHighlightSmall", "", "LEFT"); info.text:SetPoint("LEFT", 0, 0)
+  info.win = win   -- (shown only on the Herbalism tab: UIG.HeaderRefresh)
   info:SetScript("OnClick", function() TCF:PlaySound("click"); UIG.Open("grove") end)
   Ui.Tip(info, function(tt)
     local st = TCF:GroveState()
@@ -1148,7 +1150,7 @@ function UIG.HeaderRefresh(page)
   local info = page and page.groveInfo
   if not info then return end
   local st = TCF:GroveState()
-  local on = TCF:GroveOpen() and (st.ever > 0 or st.rj > 0)
+  local on = TCF:GroveOpen() and (st.ever > 0 or st.rj > 0) and (not info.win or info.win.profSel == "herbalism")
   setShown(info, on)
   if not on then return end
   -- the longest text that fits in the gap; nothing when even the Nectar alone would touch Renown
@@ -1210,7 +1212,7 @@ TCF.UI.PROF_CARDS = TCF.UI.PROF_CARDS or {}
 UIG.CARD = {
   key = "grove", view = "garden", prof = "herbalism",
   name = "Cross-Pollination", desc = "Fly a bumblebee from flower to flower.",
-  learn = "Learn Herbalism to play Cross-Pollination every day. You can try one practice round now.",
+  learn = "Cross-Pollination opens with Herbalism. Until then you can try one practice round.",
   icon = ART .. "bee1", inset = -2, plate = { 0.16, 0.26, 0.1 },
   practice = function() return not TCF:GroveOpen() and not TCF:GroveState().freeTry end,
   state = function() return UIG.CardState() end,
