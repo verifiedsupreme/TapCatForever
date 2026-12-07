@@ -153,7 +153,7 @@ function UD.GeodeBoxTip(tt)
   tt:AddLine("Geode Seams", 1, 0.82, 0)
   tt:AddLine("Geodes are round speckled stones in the rock, about one in every 70 blocks (Mining cats find half as many again). Break one and the dive waits while you crack it.", 1, 1, 1, true)
   tt:AddLine("Hover to listen for the seams, then strike along them. A miss adds Stress, and too much shatters the geode.", 0.8, 0.8, 0.8, true)
-  tt:AddLine(string.format("Perfect: no Stress and open in under %d s, a little longer for a geode with many seams. The geode shows its own time next to the lantern. Clean: 1 Stress at most. Rough: more. Shattered: out of Stress or lantern.", N.GEO_PERFECT_T), 0.8, 0.8, 0.8, true)
+  tt:AddLine(string.format("Perfect: no Stress and open in under %d s, a little longer for a geode with many seams. The geode shows its own time under the lantern bar. Clean: 1 Stress at most. Rough: more. For the grade, a crack the stone shows you after a wait counts like a miss. Shattered: out of Stress or lantern.", N.GEO_PERFECT_T), 0.8, 0.8, 0.8, true)
   tt:AddLine(string.format("Your account's first Perfect geode of the day earns %d TapCoins.", N.COIN_PERFECT), 1, 0.85, 0.3, true)
 end
 

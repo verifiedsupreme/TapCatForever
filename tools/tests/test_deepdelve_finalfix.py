@@ -130,7 +130,7 @@ def _logic(seed, load_addon):
   ck(reached and reached:find("reached the Molten Core", 1, true), "the first-time chat line: " .. tostring(reached))
   -- the hints
   ck(DD.TUTORIAL_BY_KEY.headup.text == "Head Up any time to bank. With 10 s of oil or more left you get +10%.", "the Head Up hint")
-  ck(UD.UP_TIP.ear:find("the tinks reach", 1, true), "the Geologist's Ear")
+  ck(UD.UP_TIP.ear:find("15% further away a level", 1, true), "the Geologist's Ear")
 ''', "logic")
 
 
