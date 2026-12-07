@@ -1,6 +1,6 @@
 # 1.7.17: the Tycoon's Monument (an account-wide Trade Gold sink: +1% Trade Gold for every cat per
 # tier, TapCoins once per tier, statue looks, titles) and the Goldsmith's Exchange (Trade Gold for
-# TapCoins, at most 300 a week for the whole account). Also the leaderboard's Tycoon numbers (an
+# TapCoins, at most 5,000 a week for the whole account; 1.8.0, was 300). Also the leaderboard's Tycoon numbers (an
 # optional sixth L2 field older clients skip), the party message's q=<tier> and the Professions page
 # panel. Monument.lua, UI_Monument.lua.
 import sys
@@ -101,22 +101,76 @@ def check(seed, load_addon):
       local inc = T:GatherIncome() * (1 + 0.02 * s.renown) * T:MonumentMult()
       ck(inc > 0 and near(T:ExchangeBase(), math.max(T.EXCHANGE_FLOOR, 120 * inc)), "a coin costs 2 minutes of income, with Renown and the Monument")
       local base = T:ExchangeBase()
-      ck(near(T:ExchangeCost(1), base) and near(T:ExchangeCost(2), base * 2.01), "each coin 1% dearer")
+      -- (1.8.0) 5,000 a week, each coin 0.06% dearer: the week's last coin about 20 times the first, as the 300th was at 1%
+      local R = 1 + T.EXCHANGE_RISE
+      ck(T.EXCHANGE_WEEKLY == 5000 and T.EXCHANGE_RISE == 0.0006, "5,000 a week, 0.06% a coin")
+      ck(R ^ (T.EXCHANGE_WEEKLY - 1) > 19 and R ^ (T.EXCHANGE_WEEKLY - 1) < 21 and math.abs(R ^ 4999 - 1.01 ^ 299) < 1.5,
+        "the last coin costs about 20 times the first, as before: " .. R ^ 4999 .. " vs " .. 1.01 ^ 299)
+      ck(near(T:ExchangeCost(1), base) and near(T:ExchangeCost(2), base * (2 + T.EXCHANGE_RISE)), "each coin 0.06% dearer")
+      ck(near(T:ExchangeCost(5000), base * (R ^ 5000 - 1) / T.EXCHANGE_RISE) and T:ExchangeCost(5000) < base * 5000 * 21,
+        "a whole week's coins: " .. T:ExchangeCost(5000) / base .. " first coins")
       s.gold = T:ExchangeCost(10) * 1.0000001
       coins0 = T.db.coins
       ok = T:ExchangeBuy(10)
       ck(ok and T.db.coins == coins0 + 10 and s.gold < base and T:ExchangeState().bought == 10, "bought 10 coins")
-      ck(near(T:ExchangeCost(1), base * 1.01 ^ 10), "the 11th coin costs 1.01^10 of the first")
+      ck(near(T:ExchangeCost(1), base * R ^ 10), "the 11th coin costs 1.0006^10 of the first")
       ck(T:ExchangeBuy(1) == false and T.db.coins == coins0 + 10, "no gold, no coin")
+      -- buy max: exactly as many as the gold pays for, never one more or one less
+      for _, k in ipairs({ 1, 2, 3, 99, 100, 777, 1000, 2500, 4321, 4989, 4990 }) do
+        s.gold = T:ExchangeCost(k)
+        ck(T:ExchangeMaxBuy() == k, "max with exactly the gold for " .. k .. ": " .. T:ExchangeMaxBuy())
+        s.gold = T:ExchangeCost(k) * (1 - 1e-9)
+        ck(T:ExchangeMaxBuy() == k - 1, "max with a hair less than the gold for " .. k .. ": " .. T:ExchangeMaxBuy())
+        if k < 4990 then
+          s.gold = (T:ExchangeCost(k) + T:ExchangeCost(k + 1)) / 2
+          ck(T:ExchangeMaxBuy() == k, "max between " .. k .. " and " .. (k + 1) .. ": " .. T:ExchangeMaxBuy())
+        end
+      end
+      s.gold = T:ExchangeCost(4990) * 1000
+      ck(T:ExchangeMaxBuy() == 4990, "max stops at what is left this week")
+      -- the coins in two buys cost what they cost in one: real buys, the Trade Gold they take
+      ck(near(T:ExchangeCost(1000) + T:ExchangeCost(2000) * R ^ 1000, T:ExchangeCost(3000)), "1,000 then 2,000 cost the same as 3,000 (the formula)")
+      do
+        local ex0, m1 = T:ExchangeState(), T:MonumentState()
+        local b0, c0, t0 = ex0.bought, T.db.coins, m1.exTotal
+        local one, two, three = T:ExchangeCost(1000), nil, T:ExchangeCost(3000)
+        s.gold = three * 1.5
+        local g0 = s.gold
+        ck(T:ExchangeBuy(1000) and near(g0 - s.gold, one), "buying 1,000 takes what 1,000 cost: " .. (g0 - s.gold) .. " vs " .. one)
+        two = T:ExchangeCost(2000)
+        local g1 = s.gold
+        ck(T:ExchangeBuy(2000) and near(g1 - s.gold, two), "then buying 2,000 takes what 2,000 cost: " .. (g1 - s.gold) .. " vs " .. two)
+        ck(near(g0 - s.gold, three) and T.db.coins == c0 + 3000 and T:ExchangeState().bought == b0 + 3000,
+          "1,000 then 2,000 took the Trade Gold one buy of 3,000 costs: " .. (g0 - s.gold) .. " vs " .. three)
+        T:ExchangeState().bought, T.db.coins, m1.exTotal = b0, c0, t0
+      end
+      -- big numbers: a huge income still gives finite, exact prices and the right max
+      local m0 = T:MonumentState()
+      local best0 = m0.best.MAGE
+      m0.best.MAGE = 1e30
+      local big = T:ExchangeBase()
+      ck(near(big, 120 * 1e30) and near(T:ExchangeCost(4990), big * R ^ 10 * (R ^ 4990 - 1) / T.EXCHANGE_RISE) and T:ExchangeCost(4990) < math.huge,
+        "a huge income: " .. tostring(T:ExchangeCost(4990)))
+      s.gold = T:ExchangeCost(1234)
+      ck(T:ExchangeMaxBuy() == 1234, "a huge income: max still exact: " .. T:ExchangeMaxBuy())
+      s.gold = 1e300
+      ck(T:ExchangeMaxBuy() == 4990, "all the gold there is: max is what is left")
+      m0.best.MAGE = best0
+      ck(near(T:ExchangeBase(), base), "the price is back")
+      -- a broken save can't push the count past the week
+      local saved = m0.ex.bought
+      m0.ex.bought = 1e12
+      ck(T:MonumentState().ex.bought == T.EXCHANGE_WEEKLY and T:ExchangeLeft() == 0 and T:ExchangeMaxBuy() == 0, "a count past the week is cut to it")
+      m0.ex.bought = saved
       s.gold = 1e300
       ok = T:ExchangeBuy("max")
-      ck(ok and T:ExchangeState().bought == 300 and T.db.coins == coins0 + 300, "max stops at 300 a week: " .. T:ExchangeState().bought)
+      ck(ok and T:ExchangeState().bought == 5000 and T.db.coins == coins0 + 5000, "max stops at 5,000 a week: " .. T:ExchangeState().bought)
       ck(T:ExchangeBuy(1) == false and T:ExchangeLeft() == 0, "nothing more this week")
       -- another cat on the account: the same weekly limit
       T:SetClass("WARRIOR")
       local ws = T:ProfState()
       ws.gold = 1e300
-      ck(T:ExchangeBuy(5) == false and T.db.coins == coins0 + 300, "an alt can't buy more this week")
+      ck(T:ExchangeBuy(5) == false and T.db.coins == coins0 + 5000, "an alt can't buy more this week")
       -- a new week (the fallback reset: Tuesday 15:00 UTC, by the realm's clock)
       local oldServerTime = GetServerTime
       _srv = time()
@@ -128,32 +182,32 @@ def check(seed, load_addon):
       _srv = wk + 7 * 86400 - 1
       ck(T.ExchangeWeekKey() == wk and T:ExchangeLeft() == 0, "the same week until the last second")
       _srv = wk + 7 * 86400
-      ck(T.ExchangeWeekKey() == wk + 7 * 86400 and T:ExchangeLeft() == 300 and T:ExchangeBuy(5) and T.db.coins == coins0 + 305, "a new week at the reset: 300 more")
-      -- the clock going back (or a different week start) never gives another 300
+      ck(T.ExchangeWeekKey() == wk + 7 * 86400 and T:ExchangeLeft() == 5000 and T:ExchangeBuy(5) and T.db.coins == coins0 + 5005, "a new week at the reset: 5,000 more")
+      -- the clock going back (or a different week start) never gives another 5,000
       _srv = wk + 3 * 86400
-      ck(T:ExchangeLeft() == 295, "the clock moved back: the same week, no new coins")
+      ck(T:ExchangeLeft() == 4995, "the clock moved back: the same week, no new coins")
       _srv = wk + 7 * 86400 + 3600
-      ck(T:ExchangeLeft() == 295, "and forward again: still the same week")
+      ck(T:ExchangeLeft() == 4995, "and forward again: still the same week")
       -- the realm's own weekly reset, read a moment apart and a few hours off the fallback
       local nextReset = wk + 7 * 86400 + 4 * 3600   -- a realm that resets 4 hours later
       C_DateAndTime = { GetSecondsUntilWeeklyReset = function() return nextReset - _srv + 1 end }
-      ck(T.ExchangeWeekKey() == nextReset - 7 * 86400 and T:ExchangeLeft() == 295, "a week start a few hours away is the same week")
+      ck(T.ExchangeWeekKey() == nextReset - 7 * 86400 and T:ExchangeLeft() == 4995, "a week start a few hours away is the same week")
       _srv = nextReset + 2
       C_DateAndTime.GetSecondsUntilWeeklyReset = function() return nextReset + 7 * 86400 - _srv end
-      ck(T.ExchangeWeekKey() == nextReset and T:ExchangeLeft() == 295, "a reset only hours after the stored week start gives nothing")
+      ck(T.ExchangeWeekKey() == nextReset and T:ExchangeLeft() == 4995, "a reset only hours after the stored week start gives nothing")
       nextReset = nextReset + 7 * 86400
       _srv = nextReset + 2
       C_DateAndTime.GetSecondsUntilWeeklyReset = function() return nextReset + 7 * 86400 - _srv end
-      ck(T.ExchangeWeekKey() == nextReset and T:ExchangeLeft() == 300, "the realm's next reset starts a new week")
+      ck(T.ExchangeWeekKey() == nextReset and T:ExchangeLeft() == 5000, "the realm's next reset starts a new week")
       T:ExchangeBuy(5)
       for i = 1, 20 do
         _srv = _srv + 3600
-        ck(T:ExchangeLeft() == 295, "the same week, hour after hour: " .. i)
+        ck(T:ExchangeLeft() == 4995, "the same week, hour after hour: " .. i)
       end
       C_DateAndTime = nil
-      ck(T:ExchangeLeft() == 295, "the realm clock gone again: still no reset")
+      ck(T:ExchangeLeft() == 4995, "the realm clock gone again: still no reset")
       _srv = srv0
-      ck(T:ExchangeLeft() == 295, "a clock moved a week back: no reset")
+      ck(T:ExchangeLeft() == 4995, "a clock moved a week back: no reset")
       GetServerTime = oldServerTime
       -- an older save (a text week) is a number now
       T.db.monument.ex = { week = "20261201", bought = 7 }
@@ -221,7 +275,7 @@ def check(seed, load_addon):
     _board(seed, load_addon)
     _window(seed, load_addon)
     print("monument section (account-wide tiers, +1% Trade Gold per tier for every cat, TapCoins once per tier, looks and titles, "
-          "kept through a sale; goldsmith's exchange at 2 minutes of the best income (never cheaper after a sale), +1% a coin, 300 a week per account by the realm's weekly reset; Tycoon "
+          "kept through a sale; goldsmith's exchange at 2 minutes of the best income (never cheaper after a sale), 0.06% more a coin, 5,000 a week per account, buy max exact by the realm's weekly reset; Tycoon "
           "leaderboard field and board; party tier; Professions panel): all checks passed")
 
 
@@ -290,6 +344,33 @@ def _window(seed, load_addon):
       ck(T:MonumentTier() == 1 and s.gold == 0, "the second click pours: tier " .. T:MonumentTier())
       win:Refresh()
       ck(page.monumentBtn.tex.tex == T.MonumentLook(1).icon, "the header shows the stone statue")
+      -- (1.8.0) the exchange buttons: 5,000 a week takes a few clicks, not hundreds
+      local buyBtn = {}
+      for _, fr in ipairs(_frames) do if type(fr.label) == "string" and fr.label:find("^Buy ") then buyBtn[fr.label] = fr end end
+      ck(buyBtn["Buy 1"] and buyBtn["Buy 10"] and buyBtn["Buy 100"] and buyBtn["Buy 1,000"] and buyBtn["Buy max"], "Buy 1, 10, 100, 1,000 and max")
+      if buyBtn["Buy 1,000"] and buyBtn["Buy max"] then
+        local c0 = T.db.coins
+        local function near(a, b) return math.abs(a - b) <= math.abs(b) * 1e-9 + 1e-9 end
+        -- the Trade Gold the buttons take: Buy 1,000 then Buy max cost what the whole week costs in one buy
+        local week, first = T:ExchangeCost(T:ExchangeLeft()), T:ExchangeCost(1000)
+        s.gold = week * 1.5
+        local g0 = s.gold
+        buyBtn["Buy 1,000"].scripts.OnClick(buyBtn["Buy 1,000"])
+        ck(T:ExchangeState().bought == 1000 and T.db.coins == c0 + 1000, "Buy 1,000 buys 1,000: " .. T:ExchangeState().bought)
+        ck(near(g0 - s.gold, first), "Buy 1,000 takes what 1,000 cost: " .. (g0 - s.gold) .. " vs " .. first)
+        win:Refresh()
+        ck(buyBtn["Buy max"]:GetText() == "Buy " .. T.Commas(4000), "Buy max shows how many: " .. tostring(buyBtn["Buy max"]:GetText()))
+        buyBtn["Buy max"].scripts.OnClick(buyBtn["Buy max"])
+        ck(T:ExchangeState().bought == 5000 and T.db.coins == c0 + 5000, "Buy max buys the rest of the week: " .. T:ExchangeState().bought)
+        ck(near(g0 - s.gold, week), "the two clicks took what the whole week costs: " .. (g0 - s.gold) .. " vs " .. week)
+        win:Refresh()
+        ck(buyBtn["Buy max"]:GetText() == "Buy max", "nothing left: Buy max")
+        local said = false
+        local want = string.format("%s TapCoins (%s of %s this week)", T.Commas(1000), T.Commas(1000), T.Commas(5000))
+        for _, line in ipairs(_chat) do if line:find(want, 1, true) then said = true end end
+        ck(said, "the chat line says 1,000 of 5,000")
+        s.gold = 0
+      end
       -- the bag closes the Monument
       win.profBag:Show()
       ck(not f:IsShown(), "opening the bag closes the Monument")
