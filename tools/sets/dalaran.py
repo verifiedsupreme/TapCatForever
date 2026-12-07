@@ -19,7 +19,7 @@ FEL, FEL2, FELL = "#86e83a", "#3f9e1a", "#dcffb0"
 WOOD, WOOD2, WOODL = "#7d5434", "#5a3a22", "#a7764c"
 STEEL, STEEL2, STEELD = "#aab3cc", "#838da9", "#5b6482"
 VOIDC = "#1c1038"
-PINKC, MANAC, FELC = [1.0, 0.55, 0.92], [0.4, 0.78, 1.0], [0.55, 1.0, 0.3]
+PINKC, MANALC, FELC = [1.0, 0.55, 0.92], [0.75, 0.92, 1.0], [0.55, 1.0, 0.3]
 
 def frames(n, fn, name="fl"):
     return {"%s%d" % (name, k + 1): fn(k) for k in range(n)}
@@ -165,17 +165,24 @@ def pauldron(mask=False):
     # the cracked crystal core in a socket
     kx, ky = cx - 4, cy - 2
     s += CI(kx, ky, 13, STEELD, 4) + CI(kx, ky, 9.5, MANA, 3) + CI(kx + 1, ky + 1, 5.5, MANAL, 0) + CI(kx - 3, ky - 3, 2, WHITE, 0)
-    s += LN("M %d %d L %d %d L %d %d L %d %d" % (kx - 8, ky - 5, kx - 2, ky - 1, kx - 4, ky + 3, kx + 3, ky + 8), INK, 2)
-    s += LN("M %d %d L %d %d L %d %d" % (kx + 2, ky - 9, kx + 1, ky - 3, kx + 6, ky), INK, 1.6)
+    s += "".join(LN(c, VOIDC, 2.5) for c in core_cracks(kx, ky))
     # a crack running out across the plate
     s += LN("M %d %d L %d %d L %d %d L %d %d" % (kx + 12, ky - 4, kx + 18, ky - 8, kx + 21, ky - 4, kx + 27, ky - 9), INK, 2)
     return BOTH(s)
 
+def core_cracks(kx, ky):
+    """a star of jagged cracks running out from a chipped spot on the crystal core to its rim"""
+    x, y = kx - 2, ky - 1
+    return ["M %d %d L %d %d L %d %d" % (x, y, x - 3, y - 4, x - 8, y - 5),
+            "M %d %d L %d %d L %d %d L %d %d" % (x, y, x + 3, y + 3, x + 2, y + 6, x + 5, y + 10),
+            "M %d %d L %d %d L %d %d" % (x, y, x + 4, y - 3, x + 5, y - 8),
+            "M %d %d L %d %d" % (x + 3, y + 3, x + 9, y + 4)]
+
 def pauldron_cores():
     cx, cy = SH_C
     kx, ky = cx - 4, cy - 2
-    g = blur(CI(kx, ky, 18, MANA, 0), 5) + CI(kx, ky, 7, MANAL, 0) + CI(kx, ky, 3.5, WHITE, 0)
-    g += LN("M %d %d L %d %d L %d %d L %d %d" % (kx - 8, ky - 5, kx - 2, ky - 1, kx - 4, ky + 3, kx + 3, ky + 8), WHITE, 1.4)
+    g = blur(CI(kx, ky, 18, MANA, 0), 5) + blur(CI(kx, ky, 6, MANAL, 0), 2)
+    g += "".join(LN(c, WHITE, 1.3) for c in core_cracks(kx, ky))                                # the cracks light up
     g += blur(LN("M %d %d L %d %d L %d %d L %d %d" % (kx + 12, ky - 4, kx + 18, ky - 8, kx + 21, ky - 4, kx + 27, ky - 9), MANA, 4), 2)
     return BOTH(g)
 
@@ -229,19 +236,23 @@ def robe_rune():
 
 # ---------------------------------------------------------------- cape (side drapes): torn open on the arcane beyond
 def tear_path(side):
-    """a jagged rift down the drape, between its outer edge and the body"""
-    outer = qpts(*DRAPE_EDGE[side], n=8)
-    if side == 0: inner_e = ((96, 120), (60, 170), (62, 210))
-    else: inner_e = ((160, 120), (196, 170), (194, 210))
-    inner = qpts(*inner_e, n=8)
-    mid = [(o[0] * 0.55 + i[0] * 0.45, o[1] * 0.55 + i[1] * 0.45) for o, i in zip(outer, inner)][1:-1]
+    """a jagged rift down the middle of the drape's visible band (between its silver edge and the body),
+    about half its width, so violet cloth with star edging shows on both sides"""
+    outer = qpts(*DRAPE_EDGE[side], n=10)
+    sg = 1 if outer[0][0] < 128 else -1
+    body = qpts((76, 116), (54, 160), (60, 214), n=10) if sg > 0 else qpts((180, 116), (202, 160), (196, 214), n=10)
+    mid, half = [], []
+    for o, b in list(zip(outer, body))[2:-1]:
+        x0 = o[0] + sg * 10                                  # just inside the silver edging
+        mid.append(((x0 + b[0]) / 2.0, (o[1] + b[1]) / 2.0))
+        half.append(abs(b[0] - x0) * 0.25)
     left, right = [], []
     for j, (x, y) in enumerate(mid):
-        w = 3 + 6 * math.sin(math.pi * (j + 0.5) / len(mid))
-        jag = (3 if j % 2 else -3)
+        w = max(2.0, half[j] * (0.5 + 0.5 * math.sin(math.pi * (j + 0.5) / len(mid))))
+        jag = (2 if j % 2 else -2)
         left.append((x - w + jag, y + jag * 0.5))
         right.append((x + w + jag, y - jag * 0.5))
-    pts = [mid[0]] + left[1:] + [(mid[-1][0], mid[-1][1] + 4)] + list(reversed(right[1:]))
+    pts = [(mid[0][0], mid[0][1] - 4)] + left[1:] + [(mid[-1][0], mid[-1][1] + 4)] + list(reversed(right[1:]))
     return "M " + " L ".join("%.1f %.1f" % p for p in pts) + " Z"
 
 def cape():
@@ -345,6 +356,19 @@ def sheep():
     s += P(spark4(-20, -16, 5), PINKL, 1.4)                   # a little arcane twinkle
     return sprite('<g transform="scale(1.05) translate(-1.5 -2)">%s</g>' % s, 64)
 
+def poof():
+    """a cartoon cloud puff for the sheep to pop out of: white and pink-white lobes with a soft violet rim
+    (64-unit sprite; everything stays inside the box, or the texture would grow and the puff shrink)"""
+    lobes = [(-14, 6, 11), (0, 9, 12), (14, 6, 11), (-8, -5, 11), (8, -6, 12), (0, -14, 9), (-20, -2, 7), (21, -1, 7)]
+    s = "".join('<circle cx="%d" cy="%d" r="%d" fill="%s" opacity=".4"/>' % (x, y, r + 5, VIO3) for x, y, r in lobes)   # soft violet halo
+    s += "".join(CI(x, y, r, VIO3, 4) for x, y, r in lobes)                                # the violet rim
+    s += "".join(CI(x, y, r, PINKL if i % 3 == 0 else WHITE, 0) for i, (x, y, r) in enumerate(lobes))
+    s += "".join(CI(x - r * 0.3, y - r * 0.35, r * 0.35, WHITE, 0) for x, y, r in lobes[3:6])   # shine on the top lobes
+    for x, y, r in ((-14, 8, 5), (0, 11, 5.5), (14, 8, 5)):
+        s += '<path d="M %.1f %.1f a %.1f %.1f 0 0 0 %.1f 0" fill="none" stroke="#e6c8f4" stroke-width="1.8"/>' % (x - r, y, r, r, 2 * r)
+    s += P(spark4(-18, -14, 5), PINKL, 1.2) + P(spark4(20, -12, 4), WHITE, 1.2)
+    return sprite('<g transform="scale(0.88)">%s</g>' % s, 64)
+
 SET = {
     "key": "dalaran", "name": "City of Dalaran", "foreverDungeon": "dalaran", "lua": "CityOfDalaran", "file": "dalaran",
     "about": "City of Dalaran set: Kirin Tor finery with its enchantments going wrong, given whole for finishing the City of Dalaran in WoW: Forever.",
@@ -365,8 +389,8 @@ SET = {
          "svg": pauldron(), "layers": {"cores": pauldron_cores()},
          "anim": [
              {"kind": "pulse", "key": K("dalaran_shoulders", "cores"), "a": [0.1, 1.0], "speed": 3.2, "blend": "ADD", "flicker": True},
-             {"kind": "glint", "sprite": "a_spark", "n": 3, "spots": [[110, 270, 170, 300], [342, 270, 402, 300]], "size": [18, 28],
-              "gap": [0.3, 1.0], "color": [0.7, 0.9, 1.0], "blend": "ADD", "at": "front"},
+             {"kind": "glint", "sprite": "a_spark", "n": 3, "spots": [[110, 270, 170, 300], [342, 270, 402, 300]], "size": [26, 36],
+              "gap": [0.2, 0.7], "color": [0.7, 0.9, 1.0], "blend": "ADD", "at": "front"},
          ]},
         {"id": "set_dalaran_robe", "slot": "chest", "kind": "chest", "art": "dalaran_robe", "name": "Mana Devourer's Hungering Robe", "rarity": 4,
          "icon": "INV_Chest_Cloth_25", "boss": "Mana Devourer", "word": "robe",
@@ -374,17 +398,17 @@ SET = {
          "anim": [
              {"kind": "scroll", "sprite": "a_shine", "mask": K("dalaran_robe", "filigree"), "scale": 80, "vx": 50, "vy": 0, "color": [1.0, 0.92, 1.0], "blend": "ADD", "alpha": 0.8},
              {"kind": "pulse", "key": K("dalaran_robe", "rune"), "a": [0.2, 1.0], "speed": 2.4, "blend": "ADD"},
-             {"kind": "particles", "sprite": "a_glow", "n": 4, "box": [150, 360, 180, 420], "vx": [70, 95], "vy": [-8, 8], "life": [0.9, 1.1],
-              "size": [20, 28], "grow": -0.6, "color": MANAC, "blend": "ADD", "at": "front"},
-             {"kind": "particles", "sprite": "a_glow", "n": 4, "box": [332, 360, 362, 420], "vx": [-95, -70], "vy": [-8, 8], "life": [0.9, 1.1],
-              "size": [20, 28], "grow": -0.6, "color": MANAC, "blend": "ADD", "at": "front"},
+             {"kind": "particles", "sprite": "a_glow", "n": 4, "box": [120, 350, 150, 410], "vx": [110, 140], "vy": [-8, 8], "life": [0.85, 0.95],
+              "size": [32, 42], "grow": -0.5, "color": MANALC, "blend": "ADD", "at": "front"},
+             {"kind": "particles", "sprite": "a_glow", "n": 4, "box": [362, 350, 392, 410], "vx": [-140, -110], "vy": [-8, 8], "life": [0.85, 0.95],
+              "size": [32, 42], "grow": -0.5, "color": MANALC, "blend": "ADD", "at": "front"},
          ]},
         {"id": "set_dalaran_cape", "slot": "back", "kind": "back", "art": "dalaran_cape", "name": "Anomaly's Rift Cape", "rarity": 4,
          "icon": "INV_Misc_Cape_20", "boss": "Arcane Anomaly", "word": "cape",
          "svg": cape(), "layers": {"rift": cape_rift(), "beam": cape_beam()},
          "anim": [
              {"kind": "scroll", "sprite": "a_nebula", "mask": K("dalaran_cape", "rift"), "scale": 90, "vx": 20, "vy": -6, "color": [0.85, 0.6, 1.0], "blend": "ADD"},
-             {"kind": "pulse", "key": K("dalaran_cape", "beam"), "a": [0.15, 0.95], "speed": 1.3, "blend": "ADD"},
+             {"kind": "pulse", "key": K("dalaran_cape", "beam"), "a": [0.3, 0.95], "speed": 1.3, "blend": "ADD"},
          ]},
         {"id": "set_dalaran_staff", "slot": "main", "kind": "weapon", "art": "dalaran_staff", "name": "Fel Ancient's Wildwood Staff", "rarity": 5,
          "icon": "INV_Staff_30", "boss": "Fel Ancient", "word": "staff",
@@ -392,23 +416,24 @@ SET = {
          "anim": [
              {"kind": "pulse", "key": K("dalaran_staff", "glow"), "a": [0.25, 0.95], "speed": 2.2, "blend": "ADD"},
              {"kind": "flip", "keys": [K("dalaran_staff", "fl%d" % i) for i in range(1, 4)], "fps": 2.5},
-             {"kind": "particles", "sprite": "a_glow", "n": 4, "box": [370, 100, 440, 190], "vx": [-12, 12], "vy": [-32, -16], "life": [1.3, 2.0],
-              "size": [12, 20], "color": FELC, "blend": "ADD", "sway": 8, "at": "front"},
+             {"kind": "particles", "sprite": "a_glow", "n": 4, "box": [350, 90, 460, 230], "vx": [-12, 12], "vy": [-32, -16], "life": [1.3, 2.0],
+              "size": [18, 26], "color": FELC, "blend": "ADD", "sway": 8, "at": "front"},
          ]},
         {"id": "set_dalaran_aura", "slot": "effect", "kind": "effect", "art": "fx_dalaran_aura", "name": "Enigma's Manamorph", "rarity": 4,
          "icon": "Spell_Nature_Polymorph", "boss": "Arcanic Enigma", "word": "aura", "glow": (0.85, 0.55, 1.0),
          "fx": {"layer": "back", "anim": "pulse"},
-         "layers": {"sheep": sheep()},
+         "layers": {"sheep": sheep(), "poof": poof()},
          "anim": [
              {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [0.8, 0.5, 1.0], "a": [0.2, 0.5], "speed": 1.5, "blend": "ADD", "at": "behind"},
-             {"kind": "glint", "sprite": "a_glow", "n": 3, "spots": [[30, 300, 120, 440], [392, 300, 482, 440]], "size": [40, 60], "gap": [0.4, 1.0],
-              "color": [1.0, 0.6, 0.95], "blend": "ADD", "at": "front"},
-             {"kind": "particles", "sprite": "k_fx_dalaran_aura_sheep", "n": 2, "box": [30, 300, 120, 440], "vx": [-6, 6], "vy": [-34, -20], "life": [2.0, 2.8],
-              "size": [58, 72], "sway": 8, "at": "front"},
-             {"kind": "particles", "sprite": "k_fx_dalaran_aura_sheep", "n": 2, "box": [392, 300, 482, 440], "vx": [-6, 6], "vy": [-34, -20], "life": [2.0, 2.8],
-              "size": [58, 72], "sway": 8, "at": "front"},
-             {"kind": "particles", "sprite": "t_sparkle", "n": 6, "box": [40, 200, 472, 460], "vx": [-10, 10], "vy": [-30, -12], "life": [1.0, 1.6],
-              "size": [12, 18], "color": [1.0, 0.8, 1.0], "at": "front"},
+             # sheep rise beside the head and shoulders from a little cloud that goes poof where each one starts
+             {"kind": "particles", "sprite": "k_fx_dalaran_aura_sheep", "n": 2, "box": [24, 326, 74, 352], "vx": [-6, 6], "vy": [-56, -40], "life": [1.6, 2.2],
+              "size": [70, 86], "sway": 7, "fade": 0.3, "at": "front"},
+             {"kind": "particles", "sprite": "k_fx_dalaran_aura_sheep", "n": 2, "box": [438, 326, 488, 352], "vx": [-6, 6], "vy": [-56, -40], "life": [1.6, 2.2],
+              "size": [70, 86], "sway": 7, "fade": 0.3, "at": "front"},
+             {"kind": "glint", "sprite": "k_fx_dalaran_aura_poof", "n": 3, "spots": [[34, 330, 64, 360], [448, 330, 478, 360]], "size": [70, 95], "life": 0.5,
+              "gap": [0.2, 0.7], "at": "front"},
+             {"kind": "particles", "sprite": "t_sparkle", "n": 6, "box": [30, 120, 482, 470], "vx": [-10, 10], "vy": [-30, -12], "life": [1.0, 1.6],
+              "size": [18, 26], "color": [1.0, 0.8, 1.0], "blend": "ADD", "at": "behind"},
          ]},
     ],
 }
