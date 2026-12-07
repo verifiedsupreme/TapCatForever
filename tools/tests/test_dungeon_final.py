@@ -353,9 +353,22 @@ def check(seed, load_addon):
       ck(ktip:find("defeat the last boss of Krol'dok Stronghold (Overlord Mugg)", 1, true), "the set's tooltip: " .. ktip)
       ck(T.CosmeticSetTag(kset) == "WoW: Krol'dok", "the Item Sets tag: " .. tostring(T.CosmeticSetTag(kset)))
       local cf = T:CreateCompendium(); cf:Show()
-      cf.cat = "real"; cf.filter = "all"; cf:Refresh()
+      cf.cat = "real"; cf.filter = "all"
+      -- every Forever dungeon with a set has a row (the shipped sets and the stand-in), maybe on a later page
+      local nForeverSets, others = 0, 0
+      for _, d in ipairs(T.COSMETIC_SETS) do if d.foreverDungeon then nForeverSets = nForeverSets + 1 end end
+      for p = 1, 10 do
+        cf.page = p; cf:Refresh()
+        if cf.page ~= p then break end
+        for _, rw in ipairs(cf.realView and cf.realView.rows or {}) do if rw:IsShown() and T.FOREVER_DUNGEON_BY_KEY[rw.tierKey or ""] then others = others + 1 end end
+      end
       local krow
-      for _, rw in ipairs(cf.realView and cf.realView.rows or {}) do if rw:IsShown() and rw.tierKey == "kroldok" then krow = rw end end
+      for p = 1, 10 do
+        cf.page = p; cf:Refresh()
+        if cf.page ~= p then break end
+        for _, rw in ipairs(cf.realView and cf.realView.rows or {}) do if rw:IsShown() and rw.tierKey == "kroldok" then krow = rw end end
+        if krow then break end
+      end
       ck(krow and krow.name:GetText() == "Krol'dok Stronghold" and krow.icons[1].item == kset.items[1] and krow.icons[6].item == kset.items[6]
         and not krow.icons[7]:IsShown(), "the Compendium's Real Dungeons page lists Krol'dok with its set")
       local rtip = {}
@@ -365,9 +378,7 @@ def check(seed, load_addon):
       GameTooltip = G1
       local rt = table.concat(rtip, " / ")
       ck(rt:find("Overlord Mugg", 1, true) and rt:find("Riverglades", 1, true), "the row's tooltip names the last boss: " .. rt)
-      local others = 0
-      for _, rw in ipairs(cf.realView and cf.realView.rows or {}) do if rw:IsShown() and T.FOREVER_DUNGEON_BY_KEY[rw.tierKey or ""] then others = others + 1 end end
-      ck(others == 1, "Forever dungeons without a set aren't listed: " .. others)
+      ck(others == nForeverSets, "Forever dungeons without a set aren't listed: " .. others .. " rows for " .. nForeverSets .. " sets")
       cf:Hide()
       for _, s in ipairs({ khow, ktip, kl, kb[2] or "", rt }) do
         ck(not s:find("!", 1, true) and not s:find("\226\128\148", 1, true), "plain text: " .. s)
