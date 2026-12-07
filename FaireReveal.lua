@@ -940,7 +940,7 @@ end
 local function faireSummary(f, list)
   f.summary:SetText(TCF:FaireSummary(list))
   local ok, o = pcall(TCF.FaireOdds, TCF)
-  f.odds:SetText(ok and o and o.line or "")
+  f.odds:SetText(ok and o and (o.dealLine or o.line) or "")
 end
 
 local function titleFor(f)
