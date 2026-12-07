@@ -42,6 +42,12 @@
 --     UPG.Driver(frame, { step = 0.05, max = 4, onStep = fn(dt), onRender = fn(elapsed) })
 --       a fixed-step logic clock (TCF.PG.NewStepper) plus a render call, on the frame's OnUpdate
 --       (which only runs while the frame is shown)
+--   The Professions page (UI_Professions.lua calls these while it builds the page)
+--     UPG.Header(page, win)          the header's extras (TCF.UI.PROF_HEADER) and page.headerCrowded
+--     UPG.HeaderRow(page) -> x, goldX where the header's own buttons end and the Trade Gold starts
+--     UPG.ProfCards(page, win, views) each mini-game's card in its own profession's view
+--       (TCF.UI.PROF_CARDS, UPG.CARD_SLOTS; page.cardsRefresh, page.gameCards, page.gameCard)
+--     UPG.CardFor(slot, prof, fam) -> def, "play" | "practice"   UPG.CardCharges(key, noun) -> text, ready
 --   Test tools: UPG.KitPreview() opens a playground of the kit on the Professions tab (test mode).
 local ADDON, TCF = ...
 local floor, min, max, random = math.floor, math.min, math.max, math.random
@@ -488,7 +494,7 @@ function UPG.Takeover(win, opts)
     if sub then sign.sub:SetText(sub) end
   end
   function cv:IsOpen() return self.open end
-  -- one takeover at a time: opening one (a header button, /tcf delve) first closes any other open on the
+  -- one takeover at a time: opening one (a game's card, a header button, /tcf delve) first closes any other open on the
   -- same home tab, as its Back button would, so the game under it stops. One that will not close yet
   -- (a running dive asks first) stays, shown, and this one does not open.
   function cv:Open()
@@ -531,18 +537,16 @@ function UPG.Takeover(win, opts)
   return cv
 end
 
----------------------------------------------------------------- buttons on the Professions page header
--- A mini-game adds { key, build = fn(page, win, anchor) -> button, refresh = fn(page) } to
--- TCF.UI.PROF_HEADER; UI_Professions.lua calls UPG.HeaderButtons once while it builds the page (each
--- button is chained after the one before) and page.headerRefresh() on every refresh. A game's button
--- that its refresh hides gives up its place: the shown ones close up after the first anchor.
--- The header row is shared with the profession's name, Help, Bag, the Monument, Deepdelve and the
--- Trade Gold readout on the right, and has no room for four more icons: when the shown game buttons
--- would not all fit before the gold, they fold into one Mini-games button whose small panel holds them
--- (each keeps its own icon, glow and tooltip). page.headerCrowded tells the page that even then the
--- row reaches the gold, so the gold uses its smaller font.
+---------------------------------------------------------------- the Professions page header
+-- The header row holds the profession's name, Help, Bag, the Monument, Deepdelve (every cat can dive)
+-- and the Trade Gold readout on the right. The profession mini-games are not in it: each one has a card
+-- in its own profession's view (the cards, below).
+-- A game can still add something to the header that is not a button in the row (Cross-Pollination's
+-- Nectar beside the Renown line): { key, build = fn(page, win), refresh = fn(page) } in
+-- TCF.UI.PROF_HEADER. UI_Professions.lua calls UPG.Header(page, win) once while it builds the page and
+-- page.headerRefresh() on every refresh. page.headerCrowded tells the page that the row reaches the
+-- gold (a long name, a long amount), so the gold uses its smaller font.
 TCF.UI.PROF_HEADER = TCF.UI.PROF_HEADER or {}
-local HEADER_GAP = 6
 UPG.HEADER_GOLD_GAP = 10   -- the room kept clear before the Trade Gold readout
 -- a font string's width on one line; an estimate where the client can't measure (the test mock)
 local function textWidth(fs, perChar)
@@ -573,125 +577,234 @@ function UPG.HeaderRow(page)
   if not pw or pw < 400 then pw = 560 end
   return x, pw - 14 - textWidth(page.goldText, 10)
 end
-function UPG.HeaderButtons(page, win, anchor)
-  local first, built = anchor, {}
+function UPG.Header(page, win)
   for _, h in ipairs(TCF.UI.PROF_HEADER) do
-    local ok, b = pcall(h.build, page, win, anchor)
-    if ok and b then anchor = b; built[#built + 1] = b end
+    if h.build then pcall(h.build, page, win) end
   end
-  local U = TCF.UI
-  -- the Mini-games button: a small 2 x 2 of the folded games' own icons
-  local more = CreateFrame("Button", nil, page)
-  more:SetSize(24, 24)
-  more:SetPoint("LEFT", first, "RIGHT", HEADER_GAP, 0)
-  level(more, page, 6)
-  local bg = more:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.1, 0.08, 0.12, 0.95)
-  more.minis = {}
-  for i = 1, 4 do
-    local t = more:CreateTexture(nil, "ARTWORK"); t:SetSize(11, 11)
-    t:SetPoint("TOPLEFT", 1 + ((i - 1) % 2) * 11, -1 - floor((i - 1) / 2) * 11)
-    t:Hide()
-    more.minis[i] = t
-  end
-  more.ring = more:CreateTexture(nil, "OVERLAY"); more.ring:SetTexture(ART .. "ring")
-  more.ring:SetPoint("TOPLEFT", -9, 9); more.ring:SetPoint("BOTTOMRIGHT", 9, -9)
-  more.ring:SetVertexColor(1, 0.85, 0.3); more.ring:Hide()
-  if more.ring.SetBlendMode then more.ring:SetBlendMode("ADD") end
-  more:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-  more:Hide()
-  -- its panel, under the button and inside the page, over the view buttons while it is open
-  local fly = U.Panel(page, 40, 36, 0.97)
-  fly:SetPoint("TOPRIGHT", more, "BOTTOMRIGHT", 6, -2)
-  level(fly, page, 20)
-  if fly.EnableMouse then fly:EnableMouse(true) end
-  fly:Hide()
-  fly:SetScript("OnHide", function(self) self:Hide() end)   -- the page hiding (a takeover, a tab) closes it too
-  local away = 0
-  fly:SetScript("OnUpdate", function(self, e)
-    -- closes a moment after the mouse leaves it and the button
-    if not MouseIsOver then return end
-    if MouseIsOver(self) or MouseIsOver(more) then away = 0; return end
-    away = away + (e or 0)
-    if away > 1.5 then self:Hide() end
-  end)
-  more:SetScript("OnClick", function()
-    away = 0
-    fly:SetShown(not fly:IsShown())
-    TCF:PlaySound("click")
-  end)
-  U.Tip(more, function(tt)
-    tt:AddLine("Mini-games", 1, 0.82, 0)
-    tt:AddLine("Click to show this cat's mini-game buttons.", 1, 1, 1, true)
-    if more.ring:IsShown() then tt:AddLine("A glow: one of them has something ready for you.", 0.6, 1, 0.6, true) end
-  end)
-  page.gamesBtn, page.gamesFly = more, fly
-  -- a game button clicked in the panel closes it (the game then opens over the page)
-  for _, b in ipairs(built) do
-    local click = b:GetScript("OnClick")
-    b:SetScript("OnClick", function(...)
-      if b.headerFolded then fly:Hide() end
-      if click then return click(...) end
-    end)
-  end
-  local function host(b, folded)
-    if (b.headerFolded and true or false) == folded then return end
-    b.headerFolded = folded or nil
-    b.headerAnchor = nil
-    if b.SetParent then b:SetParent(folded and fly or page) end
-    if folded then level(b, fly, 2) else level(b, page, 6) end
-  end
-  local shown = {}
   page.headerRefresh = function()
     for _, h in ipairs(TCF.UI.PROF_HEADER) do
       if h.refresh then pcall(h.refresh, page) end
     end
-    for i = #shown, 1, -1 do shown[i] = nil end
-    local need = 0
-    for _, b in ipairs(built) do
-      if b:IsShown() then shown[#shown + 1] = b; need = need + HEADER_GAP + frameWidth(b, 24) end
-    end
     local x, goldX = UPG.HeaderRow(page)
-    local room = x and (goldX - UPG.HEADER_GOLD_GAP - x) or nil
-    local fold = #shown >= 2 and room ~= nil and need > room
-    local a = first
-    local glow = false
-    for i, b in ipairs(shown) do
-      host(b, fold)
-      local want = fold and (i == 1 and fly or shown[i - 1]) or a
-      if b.headerAnchor ~= want then
-        b.headerAnchor = want
-        b:ClearAllPoints()
-        if fold and i == 1 then b:SetPoint("LEFT", fly, "LEFT", 8, 0) else b:SetPoint("LEFT", want, "RIGHT", HEADER_GAP, 0) end
-      end
-      if not fold then a = b end
-      if b.ring and b.ring:IsShown() then glow = true end
-    end
-    -- hidden buttons go back on the page (hidden, they show nowhere)
-    for _, b in ipairs(built) do if not b:IsShown() then host(b, false) end end
-    if (more:IsShown() and true or false) ~= fold then more:SetShown(fold) end
-    if fold then
-      fly:SetWidth(8 + #shown * (24 + HEADER_GAP) + 2)
-      for i, t in ipairs(more.minis) do
-        local b = shown[i]
-        local src = b and b.tex
-        if t.src ~= src then
-          t.src = src
-          local tex = src and src.GetTexture and src:GetTexture()
-          if tex then
-            t:SetTexture(tex)
-            if src.GetTexCoord and t.SetTexCoord then pcall(t.SetTexCoord, t, src:GetTexCoord()) end
-            t:Show()
-          else t:Hide() end
-        end
-      end
-      if (more.ring:IsShown() and true or false) ~= glow then more.ring:SetShown(glow) end
-    else
-      fly:Hide()
-    end
-    local used = fold and (HEADER_GAP + 24) or need
-    page.headerCrowded = room ~= nil and used > room or nil
+    page.headerCrowded = (x ~= nil and x > goldX - UPG.HEADER_GOLD_GAP) or nil
   end
   page.headerRefresh()
+end
+
+---------------------------------------------------------------- the mini-games' cards on the Professions page
+-- Each mini-game has a card in its own profession's view: the game's icon, its name, one line of what
+-- it is, a Play button, its Fresh rounds (or when the next one comes) and a glow when something waits.
+-- Rush Hour sits under Cooking's Kitchen, Cross-Pollination under the Herbalism garden, Pattern Stitch
+-- in Tailoring (a cloth cat's crafting view) and The Rare Hunt in the Hunting Grounds (a leather cat's
+-- spots). A cat that hasn't learned Cooking or Herbalism finds the game's one free practice round on
+-- that profession's locked card; a cat of another family finds Pattern Stitch's in its own crafting
+-- view and The Rare Hunt's in its own spots, until it has tried it or hidden the offer (its x).
+-- A game adds a card def to TCF.UI.PROF_CARDS:
+--   key, name, desc (one line), icon (a texture path), coords (tex coords), plate {r,g,b} (behind the icon)
+--   view      "cook" (Cooking's Kitchen), "garden" (the Herbalism garden), "craft" (the crafting view of
+--             the cat's own family) or "spots" (its gathering spots)
+--   prof      a secondary profession ("cooking", "herbalism"): the card shows in that profession's view,
+--             and its practice offer on that profession's locked card
+--   fam       a family ("cloth", "skinning"): the card shows in that family's view; a cat of another
+--             family gets the practice offer in its own family's view of that kind
+--   learn     the practice line          practice  fn() -> true while the free practice round is unused
+--   state     fn() -> { status, note, ready }: the status on the right of the name, the note (when
+--             there is one) in place of the one line, and the glow
+--   play      fn() opens the game        tip  fn(tt, mode) the tooltip ("play" or "practice")
+--   attach    fn(card) once, after the card is made (a game's own extras on it)
+-- UI_Professions.lua calls UPG.ProfCards(page, win, views) once (views: locked, spots, craft, cook,
+-- garden) and page.cardsRefresh(prof, fam, target) on every refresh before it draws the view. That
+-- places the view's card in its slot and sets win.spotRows / win.craftRows: the spot and recipe lists
+-- show one row less while the card takes their last row's place.
+TCF.UI.PROF_CARDS = TCF.UI.PROF_CARDS or {}
+UPG.CARD_W = 532
+-- each view's slot, from the view's top (the view is 560 x 418, under the page's header)
+UPG.CARD_SLOTS = {
+  spots = { y = -5 * 61, h = 58, rows = 5 },         -- the sixth spot row's place (rows are 61 apart)
+  craft = { y = -22 - 6 * 50, h = 48, rows = 6 },    -- the seventh recipe row's place (rows are 50 apart)
+  cook = { y = -375, h = 40 },                       -- under the Kitchen's recipes and its two upgrades
+  garden = { y = -368, h = 46 },                     -- under the rare herbs and the potion line
+  locked = { y = -350, h = 54 },                     -- under the locked profession's text
+}
+local CARD_PLAY_W = 84
+local CARD_TEXT_X = 52
+local CARD_RIGHT = 8 + CARD_PLAY_W + 10   -- the text's right edge, from the card's right
+local function setIf(fs, txt)
+  txt = txt or ""
+  if fs.shownText ~= txt then fs.shownText = txt; fs:SetText(txt) end
+end
+local function cardLayout(c)
+  local practice = c.mode == "practice"
+  local hasNote = not practice and (c.note.shownText or "") ~= ""
+  local canHide = practice and c.def.fam and true or false   -- (a practice offer in another family's list)
+  local key = tostring(c.h) .. (practice and "p" or "o") .. (hasNote and "n" or "") .. (canHide and "x" or "")
+  if c.layoutKey == key then return end
+  c.layoutKey = key
+  -- the icon: 32 on a short card (the Kitchen's, 40 high), and its ring only a little past it, so the
+  -- glow stays in the gaps around the card
+  local icon = c.h < 44 and 32 or 36
+  c.icon:SetSize(icon, icon)
+  local pad = math.min(12, floor((c.h - icon) / 2) + 2)
+  c.ring:ClearAllPoints(); c.ring:SetPoint("TOPLEFT", -pad, pad); c.ring:SetPoint("BOTTOMRIGHT", pad, -pad)
+  -- the text block in the middle of the card's height: the name and one line (two for practice)
+  local top = max(3, floor((c.h - (practice and 38 or 28)) / 2))
+  local textW = UPG.CARD_W - CARD_TEXT_X - CARD_RIGHT
+  c.name:ClearAllPoints(); c.name:SetPoint("TOPLEFT", CARD_TEXT_X, -top)
+  c.name:SetWidth(practice and textW or textW - 182)
+  -- the second line: the game's one line, or (when there is one) the note in its place at the full
+  -- width: the helpers' cart, the hive, the Nectar, what Bless mode wants (the tooltip says what the
+  -- game is)
+  c.desc:ClearAllPoints(); c.desc:SetPoint("TOPLEFT", CARD_TEXT_X, -top - 16)
+  c.desc:SetWidth(canHide and textW - 26 or textW)
+  if c.desc.SetWordWrap then c.desc:SetWordWrap(practice) end
+  if c.desc.SetMaxLines then c.desc:SetMaxLines(practice and 2 or 1) end
+  c.desc:SetShown(not hasNote)
+  c.status:ClearAllPoints(); c.status:SetPoint("TOPRIGHT", -CARD_RIGHT, -top - 1); c.status:SetWidth(176)
+  c.note:ClearAllPoints(); c.note:SetPoint("TOPLEFT", CARD_TEXT_X, -top - 16); c.note:SetWidth(textW)
+  c.status:SetShown(not practice); c.note:SetShown(hasNote)
+  c.hide:SetShown(canHide)
+end
+-- a practice offer this cat has hidden (the x on the card): Pattern Stitch's in Blacksmithing or
+-- Leatherworking, The Rare Hunt's in the Veins or the Cloth Spots
+function UPG.OfferHidden(key)
+  local s = TCF.ProfState and TCF:ProfState()
+  return type(s) == "table" and type(s.gameOfferHidden) == "table" and s.gameOfferHidden[key] and true or false
+end
+local function buildCard(def, parent)
+  local U = TCF.UI
+  local c = U.Panel(parent, UPG.CARD_W, 48, 0.95)
+  c.def, c.h = def, 48
+  if c.EnableMouse then c:EnableMouse(true) end
+  -- the game's icon (click: play too), on its plate, with a ring that glows when something waits
+  c.icon = CreateFrame("Button", nil, c)
+  c.icon:SetSize(36, 36); c.icon:SetPoint("LEFT", 8, 0)
+  if def.plate then
+    c.icon.bg = c.icon:CreateTexture(nil, "BACKGROUND"); c.icon.bg:SetAllPoints()
+    c.icon.bg:SetColorTexture(def.plate[1], def.plate[2], def.plate[3], 0.95)
+  end
+  c.icon.tex = c.icon:CreateTexture(nil, "ARTWORK")
+  c.icon.tex:SetPoint("TOPLEFT", def.inset or 0, -(def.inset or 0)); c.icon.tex:SetPoint("BOTTOMRIGHT", -(def.inset or 0), def.inset or 0)
+  c.icon.tex:SetTexture(def.icon)
+  if def.coords and c.icon.tex.SetTexCoord then c.icon.tex:SetTexCoord(def.coords[1], def.coords[2], def.coords[3], def.coords[4]) end
+  c.icon:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  c.ring = c.icon:CreateTexture(nil, "OVERLAY"); c.ring:SetTexture(ART .. "ring")   -- (placed by cardLayout)
+  c.ring:SetVertexColor(1, 0.85, 0.3); c.ring:Hide()
+  if c.ring.SetBlendMode then c.ring:SetBlendMode("ADD") end
+  c.name = U.Text(c, "GameFontNormal", def.name, "LEFT")
+  c.desc = U.Text(c, "GameFontHighlightSmall", "", "LEFT")
+  c.status = U.Text(c, "GameFontHighlightSmall", "", "RIGHT")
+  c.note = U.Text(c, "GameFontHighlightSmall", "", "LEFT")
+  for _, fs in ipairs({ c.name, c.status, c.note }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
+  local function play()
+    TCF:PlaySound("click")
+    if def.play then def.play() end
+  end
+  c.play = U.Button(c, "Play", CARD_PLAY_W, 24, play)
+  c.play:SetPoint("RIGHT", -8, 0)
+  c.icon:SetScript("OnClick", play)
+  -- the x beside Try it on a practice offer in another family's list: this cat doesn't see it again,
+  -- and the list has its row back
+  c.hide = U.Button(c, "x", 20, 20, function()
+    TCF:PlaySound("click")
+    local s = TCF:ProfState()
+    if type(s.gameOfferHidden) ~= "table" then s.gameOfferHidden = {} end
+    s.gameOfferHidden[def.key] = true
+    if TCF.window and TCF.window.Refresh then TCF.window:Refresh() end
+  end)
+  c.hide:SetPoint("RIGHT", c.play, "LEFT", -6, 0); c.hide:Hide()
+  U.Tip(c.hide, function(tt)
+    tt:AddLine("Hide this offer", 1, 0.82, 0)
+    tt:AddLine("This cat won't see the practice offer here again.", 1, 1, 1, true)
+  end)
+  -- the glow behind the Play button
+  c.glow = c:CreateTexture(nil, "ARTWORK"); c.glow:SetTexture(ART .. "glow")
+  c.glow:SetPoint("TOPLEFT", c.play, "TOPLEFT", -14, 12); c.glow:SetPoint("BOTTOMRIGHT", c.play, "BOTTOMRIGHT", 14, -12)
+  c.glow:SetVertexColor(1, 0.8, 0.3); c.glow:Hide()
+  if c.glow.SetBlendMode then c.glow:SetBlendMode("ADD") end
+  local function tip(tt)
+    tt:AddLine(def.name, 1, 0.82, 0)
+    if def.tip then def.tip(tt, c.mode) end
+  end
+  U.Tip(c, tip); U.Tip(c.icon, tip); U.Tip(c.play, tip)
+  local t = 0
+  c:SetScript("OnUpdate", function(_, e)
+    if not c.ready then return end
+    t = t + (e or 0)
+    local a = 0.55 + 0.35 * sin(t * 4)
+    c.glow:SetAlpha(a); c.ring:SetAlpha(a)
+  end)
+  if def.attach then pcall(def.attach, c) end
+  return c
+end
+-- what goes in a view's slot: the card def and "play" or "practice" (fam: the family's key, on its tab)
+function UPG.CardFor(slot, prof, fam)
+  for _, def in ipairs(TCF.UI.PROF_CARDS) do
+    if slot == "locked" then
+      if def.prof and def.prof == prof and def.practice and def.practice() then return def, "practice" end
+    elseif def.view == slot then
+      if def.prof then return def, "play"   -- (the Kitchen and the garden show once the profession is learned)
+      elseif def.fam == fam then return def, "play"
+      elseif def.practice and def.practice() and not UPG.OfferHidden(def.key) then return def, "practice" end
+    end
+  end
+end
+function UPG.ProfCards(page, win, views)
+  local cards = {}
+  page.gameCards = cards
+  page.cardsRefresh = function(prof, fam, target)
+    local slotKey
+    for k, v in pairs(views) do if v == target then slotKey = k end end
+    if slotKey == "craft" and not fam then slotKey = nil end   -- (a secondary profession's crafting)
+    local def, mode
+    if slotKey then
+      local ok, d, m = pcall(UPG.CardFor, slotKey, prof, fam and prof or nil)   -- (a family's tab: prof is its key)
+      if ok then def, mode = d, m end
+    end
+    for k, c in pairs(cards) do
+      if not (def and def.key == k) and c:IsShown() then c:Hide() end
+    end
+    win.spotRows, win.craftRows = nil, nil
+    page.gameCard = nil
+    if not def then return end
+    local c = cards[def.key]
+    if not c then c = buildCard(def, target); cards[def.key] = c end
+    local slot = UPG.CARD_SLOTS[slotKey]
+    if c.slotView ~= target or c.slotKey ~= slotKey then
+      c.slotView, c.slotKey = target, slotKey
+      if c.SetParent then c:SetParent(target) end
+      -- above the view, and its buttons above it (a new parent can reset the levels)
+      level(c, target, 4); level(c.icon, c, 2); level(c.play, c, 2); level(c.hide, c, 2)
+      c:ClearAllPoints(); c:SetPoint("TOP", target, "TOP", 0, slot.y)
+      c:SetHeight(slot.h); c.h = slot.h
+    end
+    c.mode = mode
+    local s = {}
+    if mode == "play" and def.state then
+      local ok, got = pcall(def.state)
+      if ok and type(got) == "table" then s = got end
+    end
+    if mode == "practice" then
+      setIf(c.desc, def.learn); setIf(c.status, ""); setIf(c.note, "")
+      setIf(c.play, def.tryText or "Try it")
+    else
+      setIf(c.desc, def.desc); setIf(c.status, s.status); setIf(c.note, s.note)
+      setIf(c.play, s.playText or "Play")
+    end
+    cardLayout(c)
+    c.ready = s.ready and true or nil
+    if (c.glow:IsShown() and true or false) ~= (c.ready or false) then c.glow:SetShown(c.ready or false); c.ring:SetShown(c.ready or false) end
+    if not c:IsShown() then c:Show() end
+    if slot.rows then
+      if slotKey == "spots" then win.spotRows = slot.rows else win.craftRows = slot.rows end
+    end
+    page.gameCard = c
+  end
+end
+-- a charge count for a card: "2 of 3 Fresh shifts ready", or when the next one comes
+function UPG.CardCharges(key, noun)
+  local n, mx, nextIn = TCF:PGCharges(key)
+  if n > 0 then return string.format("|cff60ff60%d of %d Fresh %s ready|r", n, mx, noun), true end
+  return string.format("Next Fresh %s in %s", noun:gsub("s$", ""), TCF.PG.Clock(nextIn)), false
 end
 
 ---------------------------------------------------------------- the kit preview (test tools)

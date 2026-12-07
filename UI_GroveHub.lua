@@ -348,8 +348,9 @@ function Hub.Refresh(key)
 end
 
 ---------------------------------------------------------------- the garden: Bless a plot
--- a button under the garden turns Bless mode on; the next click on a growing plot puts a Blessed
--- Seed on it (its next harvest: +1 herb and 5 points more rare chance)
+-- a button under the garden (on the right of the potion line, above Cross-Pollination's card) turns Bless
+-- mode on; the next click on a growing plot puts a Blessed Seed on it (its next harvest: +1 herb and 5
+-- points more rare chance). The card says what to do while Bless mode is on (UIG.CardState).
 local garden
 function TCF.UI.GroveGardenAttach(gardenView, plots, win)
   if not gardenView or garden then return end
@@ -361,8 +362,7 @@ function TCF.UI.GroveGardenAttach(gardenView, plots, win)
     TCF:PlaySound("click")
     if win and win.Refresh then win:Refresh() end
   end)
-  garden.btn:SetPoint("TOPLEFT", 12, -386)
-  garden.text = Ui.Text(gardenView, "GameFontHighlightSmall", "", "LEFT"); garden.text:SetPoint("LEFT", garden.btn, "RIGHT", 10, 0); garden.text:SetWidth(360)
+  garden.btn:SetPoint("TOPRIGHT", gardenView, "TOPRIGHT", -14, -340)
   Ui.Tip(garden.btn, function(tt)
     local st = TCF:GroveState()
     tt:AddLine("Blessed Seeds", 1, 0.82, 0)
@@ -391,11 +391,9 @@ function TCF.UI.GroveGardenRefresh(plots)
   end
   if garden.mode and pouch < 1 then garden.mode = false end
   local show = open and (pouch > 0 or any)
-  setShown(garden.btn, show); setShown(garden.text, show)
+  setShown(garden.btn, show)
   if not show then garden.mode = false; return end
   garden.btn:SetText(garden.mode and "Cancel blessing" or string.format("Bless a plot (%d)", pouch))
-  garden.text:SetText(garden.mode and "|cff60ff60Click a plot to bless its next harvest.|r"
-    or string.format("%s %d Blessed %s from Cross-Pollination.", UIG.SeedIcon(14), pouch, pouch == 1 and "Seed" or "Seeds"))
 end
 
 function TCF.UI.GroveBlessClick(i, button)

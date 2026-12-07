@@ -1,6 +1,6 @@
 # 1.8.0 The Rare Hunt, the Skinning mini-game (HuntData.lua, HuntField.lua, Hunt.lua, HuntArt.lua,
 # UI_Hunt.lua, UI_HuntCamp.lua) and its hooks (the rare-find hook in Workshop.lua, the Masterwork bonus
-# and used lists, the Professions header buttons, the Compendium's source lines).
+# and used lists, the Professions page card in the Hunting Grounds, the Compendium's source lines).
 # Data: nine beasts on nine grounds, their trophies (and Albino versions) with art, the tabard,
 # sixteen upgrades on six camp tiers, grades best first.
 # Field: every beast's trail, stalk and cut can be played to a Perfect by a careful player; a careless
@@ -15,7 +15,7 @@
 # only); Cold Trails and the Trail Streak; Seasons, Stars and Lodge Mastery (rank gates, TapCoins once
 # per account, keeps, the tabard, the titles); trophies once per account; Patronage with Renown
 # points; merge; repair of broken saves; Trade Quest counters; test boosts and the day reset.
-# UI: the header button, the takeover and its four tabs, a whole hunt with the cursor, the result
+# UI: the card in the Hunting Grounds (and the free hunt's offer in the other families' spots), the takeover and its four tabs, a whole hunt with the cursor, the result
 # card, Cold Trails from the field, no new textures once warm, buying, closing a Season, Patronage,
 # the locked card and the free practice hunt, closing the view mid-hunt.
 # Plain text: no exclamation marks or em dashes in player-facing strings and the notes.
@@ -43,7 +43,7 @@ def check(seed, load_addon):
           "a day, ground gates; gold in income seconds with Renown once and the 1,200 s cap, Albinos, rare finds "
           "per cat and per account, reputation, Perfect Pelts; the Pack, Camp Scouts and the cache, Cold Trails "
           "and the streak; Seasons, Stars, Lodge Mastery, trophies once, Patronage; merge, repair, quests, "
-          "boosts; header button, takeover, a hunt with the cursor, tabs, pools, locked card; a hunt pays the cat "
+          "boosts; the Hunting Grounds card, takeover, a hunt with the cursor, tabs, pools, locked card; a hunt pays the cat "
           "that started it, an uncut pelt is Ragged, no scrubbing for accuracy, Mastery when the rank comes, the "
           "cache banked on open, the model reloaded, a quiet HUD; grounds reached stay open after a sale, the unlock boost, Elder Trails as a tier, a guarded tick; the reach of a cat that never opened the game, leather after a sale, "
           "the pack note on a first open, the help before the locked card, the result card after the stamp, Hunt again "
@@ -762,14 +762,26 @@ def _ui(seed, load_addon):
   win:SelectTab(win.TAB_PROFESSIONS)
   win:Refresh()
   local page = win.parts.pages[win.TAB_PROFESSIONS]
-  ck(page.huntBtn and page.huntBtn:IsShown(), "header button")
-  ck(page.huntBtn.ring:IsShown(), "a cat that never hunted has its leads ready")
-  -- the header refresh never makes a hunt save for a cat (skinning or not) that hasn't opened the game
+  ck(not page.huntBtn and not page.gamesBtn, "no header button")
+  -- the card in the Hunting Grounds, in the sixth spot row's place (5 spots a page)
+  win.profSel, win.profView = nil, "main"
+  win:Refresh()
+  local card = page.gameCards and page.gameCards.hunt
+  ck(card and card:IsShown() and page.gameCard == card and card.mode == "play" and win.spotRows == 5, "the card in the Hunting Grounds, 5 spots a page")
+  ck(card and card.glow:IsShown() and card.status:GetText():find("Leads ready", 1, true), "a cat that never hunted has its leads ready: " .. tostring(card and card.status:GetText()))
+  -- the card's refresh never makes a hunt save for a cat (skinning or not) that hasn't opened the game
   for _, cl in ipairs({ "PRIEST", "ROGUE", "HUNTER" }) do
     T:SetClass(cl)
     win:Refresh()
-    ck(T:ProfState().hunt == nil, "no hunt save from the header for " .. cl)
+    ck(T:ProfState().hunt == nil, "no hunt save from the card for " .. cl)
+    ck(card:IsShown() and card.mode == (cl == "PRIEST" and "practice" or "play"), "the card for " .. cl .. ": " .. tostring(card.mode))
   end
+  -- a skinning cat with one hunting ground: the way there, no glow
+  T:SetClass("ROGUE")
+  win:Refresh()
+  ck(card.status:GetText() == "Needs two hunting grounds" and not card.glow:IsShown(), "one hunting ground: " .. tostring(card.status:GetText()))
+  T:SetClass("HUNTER")
+  win:Refresh()
   -- the Huntmaster friezes on the Tycoon's Monument: drawn under the statue, with no error
   if page.monumentBtn and page.monumentFrame then
     T:HuntAccount().mastery = 20
@@ -785,7 +797,7 @@ def _ui(seed, load_addon):
     page.monumentRefresh()
     page.monumentFrame:Hide()
   end
-  page.huntBtn.scripts.OnClick(page.huntBtn)
+  card.play.scripts.OnClick(card.play)
   local S = UI.S
   ck(UI.view and UI.view:IsShown() and win:Takeover() == UI.view, "opens as a takeover")
   ck(UI.view.help:IsShown(), "the help card the first time")
@@ -950,7 +962,11 @@ def _ui(seed, load_addon):
   -- a warrior: the locked card and the free practice hunt
   T:SetClass("WARRIOR")
   win:Refresh()
-  ck(page.huntBtn:IsShown(), "the button for the free hunt")
+  win.profSel, win.profView = nil, "main"
+  win:Refresh()
+  local hcard = page.gameCards.hunt
+  ck(hcard:IsShown() and hcard.mode == "practice" and win.spotRows == 5, "the free hunt in the Veins")
+  ck(hcard.desc:GetText() == "The Rare Hunt is the Skinning game of Rogue, Druid, Hunter and Shaman cats. You can try one practice hunt now.", "its line")
   UI.Open("hunt")
   ck(S.locked:IsShown(), "the locked card")
   S.locked.try.scripts.OnClick(S.locked.try)
@@ -959,7 +975,7 @@ def _ui(seed, load_addon):
   ck(S.h.done and S.res.practice and (S.res.spoor or 0) == 0, "nothing paid")
   UI.view:Close()
   win:Refresh()
-  ck(not page.huntBtn:IsShown(), "no button once the free hunt is used")
+  ck(not hcard:IsShown() and not win.spotRows, "no offer once the free hunt is used: 6 spots a page again")
   UI.Open("hunt")
   ck(S.locked:IsShown() and not S.locked.try:IsShown(), "the locked card, no free hunt")
   UI.view:Close()

@@ -7,7 +7,7 @@
 -- API (TCF.UI.PS)
 --   UIPS.Open(tab)      opens the view (tab: "sew", "room", "book", "season")
 --   UIPS.view           the takeover, once built   UIPS.S   the Sew scene's state (tests)
---   UIPS.HeaderButton(page, win, anchor) -> button   (the Professions page header)
+--   UIPS.CARD           Pattern Stitch's card in the Tailoring view (UI_ProfGames.lua UPG.ProfCards)
 local ADDON, TCF = ...
 local floor, min, max, abs = math.floor, math.min, math.max, math.abs
 local sin, cos, pi = math.sin, math.cos, math.pi
@@ -1249,49 +1249,47 @@ do
   end
 end
 
----------------------------------------------------------------- the Professions page header button
-function UIPS.HeaderButton(page, win, anchor)
-  local Ui = U()
-  local btn = CreateFrame("Button", nil, page)
-  btn:SetSize(24, 24)
-  btn:SetPoint("LEFT", anchor, "RIGHT", 6, 0)
-  if btn.SetFrameLevel and page.GetFrameLevel and page:GetFrameLevel() then btn:SetFrameLevel(page:GetFrameLevel() + 6) end
-  btn.tex = tex(btn, "ARTWORK", TCF.Icon("Trade_Tailoring")); btn.tex:SetAllPoints(); btn.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  btn.ring = tex(btn, "OVERLAY", ART .. "start"); btn.ring:SetPoint("TOPLEFT", -5, 5); btn.ring:SetPoint("BOTTOMRIGHT", 5, -5)
-  btn.ring:SetVertexColor(1, 0.85, 0.3)
-  btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-  btn:SetScript("OnClick", function() TCF:PlaySound("click"); UIPS.Open() end)
-  Ui.Tip(btn, function(tt)
-    tt:AddLine("Pattern Stitch", 1, 0.82, 0)
-    if TCF:PSOpen() then
-      local n, mx = TCF:PGCharges("ps")
-      tt:AddLine("Sew patterns along a chalk line for Stitches, Trade Gold and the Tailor's Workroom.", 1, 1, 1, true)
-      tt:AddLine(string.format("%d of %d Fresh rounds ready.", n, mx), 0.6, 1, 0.6)
-    else
-      tt:AddLine("The Tailoring mini-game of Mage, Priest and Warlock cats. Every other cat can try one free practice round.", 1, 1, 1, true)
-    end
-  end)
-  page.psBtn = btn
-  return btn
-end
-function UIPS.HeaderRefresh(page)
-  local b = page and page.psBtn
-  if not b then return end
+---------------------------------------------------------------- the card in the Tailoring view
+-- Pattern Stitch's card on the Professions page (UI_ProfGames.lua UPG.ProfCards): in a cloth cat's
+-- Tailoring view, in the seventh recipe row's place. A cat of another family finds the free practice
+-- round in the same place of its own crafting view (Blacksmithing, Leatherworking) until it has tried it.
+function UIPS.CardState()
   local st = TCF:PSState()
-  local show = TCF:PSOpen() or not st.freeTry
-  setShown(b, show)
-  if show and TCF:PSOpen() then
-    local n = TCF:PGCharges("ps")
-    setShown(b.ring, n > 0)
-  else b.ring:Hide() end
+  local s = {}
+  s.status, s.ready = TCF.UI.PG.CardCharges("ps", "rounds")
+  -- the Apprentice Kittens' Stitches, waiting for you to open the Workroom (a glow once their basket is full)
+  if (st.up.kitten or 0) >= 1 then
+    local cart = TCF:PGIdleCart("ps")
+    if cart.amt >= 1 then
+      s.note = string.format("Kittens: %s Stitches waiting", big(cart.amt))
+      if cart.full then s.ready = true end
+    end
+  end
+  return s
 end
-TCF.UI.PROF_HEADER = TCF.UI.PROF_HEADER or {}
+TCF.UI.PROF_CARDS = TCF.UI.PROF_CARDS or {}
+UIPS.CARD = {
+  key = "ps", view = "craft", fam = "cloth",
+  name = "Pattern Stitch", desc = "Sew along the chalk line for Stitches.",
+  learn = "Pattern Stitch is the Tailoring game of Mage, Priest and Warlock cats. You can try one practice round now.",
+  icon = TCF.Icon("Trade_Tailoring"), coords = { 0.07, 0.93, 0.07, 0.93 },
+  practice = function() return not TCF:PSOpen() and not TCF:PSState().freeTry end,
+  state = function() return UIPS.CardState() end,
+  play = function() UIPS.Open() end,
+  tip = function(tt, mode)
+    if mode == "practice" then
+      tt:AddLine("The Tailoring mini-game of Mage, Priest and Warlock cats: follow a chalk line across the cloth. Every other cat can try one free practice round.", 1, 1, 1, true)
+      return
+    end
+    local n, mx = TCF:PGCharges("ps")
+    tt:AddLine("Sew patterns along a chalk line for Stitches, Trade Gold and the Tailor's Workroom.", 1, 1, 1, true)
+    tt:AddLine(string.format("%d of %d Fresh rounds ready.", n, mx), 0.6, 1, 0.6)
+  end,
+}
 do
   local have = false
-  for _, h in ipairs(TCF.UI.PROF_HEADER) do if h.key == "ps" then have = true end end
-  if not have then
-    table.insert(TCF.UI.PROF_HEADER, { key = "ps", build = UIPS.HeaderButton, refresh = UIPS.HeaderRefresh })
-  end
+  for i, c in ipairs(TCF.UI.PROF_CARDS) do if c.key == "ps" then have = true; TCF.UI.PROF_CARDS[i] = UIPS.CARD end end
+  if not have then table.insert(TCF.UI.PROF_CARDS, UIPS.CARD) end
 end
 
 ---------------------------------------------------------------- the Workroom wall in the Guild view

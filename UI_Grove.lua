@@ -9,7 +9,7 @@
 --   UIG.Open(tab)      opens the view (tab: "play", "grove", "journal", "swarm")
 --   UIG.view           the takeover, once built   UIG.S   the Play scene's state (tests)
 --   UIG.CursorOverride a test hook: fn() -> x, y in bed units
---   UIG.HeaderButton(page, win, anchor) -> button   (the Professions page header)
+--   UIG.CARD           Cross-Pollination's card under the garden (UI_ProfGames.lua UPG.ProfCards)
 local ADDON, TCF = ...
 local floor, min, max, abs = math.floor, math.min, math.max, math.abs
 local sin, cos, pi = math.sin, math.cos, math.pi
@@ -1099,65 +1099,31 @@ do
   end
 end
 
----------------------------------------------------------------- the Professions page header button
-function UIG.HeaderButton(page, win, anchor)
+---------------------------------------------------------------- the Professions page: the Grove beside Renown
+-- (UI_ProfGames.lua TCF.UI.PROF_HEADER) the Grove beside the Renown line on the Herbalism tab: Nectar
+-- and Grove Mastery (click: the Grove tab). It sits in the gap between the skill bar (x 200-360) and
+-- the Renown text, and shows only as much as fits there (UIG.HeaderRefresh). Cross-Pollination itself
+-- has a card under the garden (below).
+function UIG.HeaderInfo(page, win)
+  if not page.renownText or page.groveInfo then return end
   local Ui = U()
-  local btn = CreateFrame("Button", nil, page)
-  btn:SetSize(24, 24)
-  btn:SetPoint("LEFT", anchor, "RIGHT", 6, 0)
-  if btn.SetFrameLevel and page.GetFrameLevel and page:GetFrameLevel() then btn:SetFrameLevel(page:GetFrameLevel() + 6) end
-  -- the grove's own bumblebee on a meadow-green plate, so it never reads as a second Herbalism tab
-  btn.bg = tex(btn, "BACKGROUND"); btn.bg:SetAllPoints(); btn.bg:SetColorTexture(0.16, 0.26, 0.1, 0.95)
-  btn.tex = tex(btn, "ARTWORK", ART .. "bee1"); btn.tex:SetPoint("TOPLEFT", -2, 2); btn.tex:SetPoint("BOTTOMRIGHT", 2, -2)
-  btn.ring = tex(btn, "OVERLAY", KIT .. "ring"); btn.ring:SetPoint("TOPLEFT", -9, 9); btn.ring:SetPoint("BOTTOMRIGHT", 9, -9)
-  btn.ring:SetVertexColor(1, 0.9, 0.35); add(btn.ring)
-  btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-  -- the short form that always fits: Nectar as a count on the icon (like a bag stack), Grove Mastery
-  -- as a Royal Jelly pip in the corner
-  btn.count = Ui.Text(btn, "NumberFontNormalSmall", "", "RIGHT"); btn.count:SetPoint("BOTTOMRIGHT", 3, -2)
-  btn.jelly = CreateFrame("Frame", nil, btn); btn.jelly:SetSize(12, 12); btn.jelly:SetPoint("TOPRIGHT", 6, 5)
-  btn.jelly.tex = tex(btn.jelly, "OVERLAY", ART .. "jelly"); btn.jelly.tex:SetAllPoints()
-  btn.jelly.text = Ui.Text(btn.jelly, "NumberFontNormalSmall", "", "LEFT"); btn.jelly.text:SetPoint("LEFT", btn.jelly, "RIGHT", 0, 0)
-  btn.count:Hide(); btn.jelly:Hide()
-  btn:SetScript("OnClick", function() TCF:PlaySound("click"); UIG.Open() end)
-  Ui.Tip(btn, function(tt)
-    tt:AddLine("Cross-Pollination", 1, 0.82, 0)
-    if TCF:GroveOpen() then
-      local n, mx = TCF:PGCharges("grove")
-      tt:AddLine("Fly a bumblebee between flowers for Nectar, Trade Gold, Blessed Seeds and hybrid herbs.", 1, 1, 1, true)
-      tt:AddLine(string.format("%d of %d Fresh rounds ready.", n, mx), 0.6, 1, 0.6)
-      local st = TCF:GroveState()
-      if st.ever > 0 or st.rj > 0 then
-        tt:AddLine(string.format("Nectar %s, Grove Mastery %d.", big(st.nectar), TCF:GroveMastery(st)), 0.8, 0.8, 0.8)
-        tt:AddLine("The number on the icon is your Nectar, and the Royal Jelly in the corner is your Grove Mastery.", 0.7, 0.7, 0.7, true)
-      end
-    else
-      tt:AddLine("The Herbalism mini-game. It opens with Herbalism, and every cat can try one free practice round first.", 1, 1, 1, true)
-    end
+  local info = CreateFrame("Button", nil, page)
+  info:SetSize(150, 14)
+  info:SetPoint("TOPLEFT", page, "TOPLEFT", INFO_X, -29)
+  if info.SetFrameLevel and page.GetFrameLevel and page:GetFrameLevel() then info:SetFrameLevel(page:GetFrameLevel() + 6) end
+  info.text = Ui.Text(info, "GameFontHighlightSmall", "", "LEFT"); info.text:SetPoint("LEFT", 0, 0)
+  info.win = win   -- (shown only on the Herbalism tab: UIG.HeaderRefresh)
+  info:SetScript("OnClick", function() TCF:PlaySound("click"); UIG.Open("grove") end)
+  Ui.Tip(info, function(tt)
+    local st = TCF:GroveState()
+    tt:AddLine("The Grove", 1, 0.82, 0)
+    tt:AddLine("Nectar from Cross-Pollination buys Grove upgrades. From Felwood (Herbalism 250), 1M Nectar in a run lets you Swarm for Royal Jelly, which raises your Grove Mastery.", 1, 1, 1, true)
+    tt:AddLine(string.format("Nectar %s, Royal Jelly %d (+%d%% Nectar), Grove Mastery %d.", big(st.nectar), st.rj, floor(st.rj * GV().RJ_BONUS * 100 + 0.5), TCF:GroveMastery(st)), 0.8, 0.8, 0.8, true)
+    if (st.up.hive or 0) >= 1 then tt:AddLine(string.format("Your Bee Hive has %s Nectar waiting.", big(st.honey)), 0.6, 1, 0.6) end
+    tt:AddLine("Click to open the Grove.", 0.6, 0.8, 1)
   end)
-  page.groveBtn = btn
-  -- the Grove beside the Renown line: Nectar and Grove Mastery (click: the Grove tab). It sits in the
-  -- gap between the skill bar (x 200-360) and the Renown text, and shows only as much as fits there
-  -- (UIG.HeaderRefresh); the Herbalism button always has the short form (a Nectar count and a Mastery pip).
-  if page.renownText then
-    local info = CreateFrame("Button", nil, page)
-    info:SetSize(150, 14)
-    info:SetPoint("TOPLEFT", page, "TOPLEFT", INFO_X, -29)
-    if info.SetFrameLevel and page.GetFrameLevel and page:GetFrameLevel() then info:SetFrameLevel(page:GetFrameLevel() + 6) end
-    info.text = Ui.Text(info, "GameFontHighlightSmall", "", "LEFT"); info.text:SetPoint("LEFT", 0, 0)
-    info:SetScript("OnClick", function() TCF:PlaySound("click"); UIG.Open("grove") end)
-    Ui.Tip(info, function(tt)
-      local st = TCF:GroveState()
-      tt:AddLine("The Grove", 1, 0.82, 0)
-      tt:AddLine("Nectar from Cross-Pollination buys Grove upgrades. From Felwood (Herbalism 250), 1M Nectar in a run lets you Swarm for Royal Jelly, which raises your Grove Mastery.", 1, 1, 1, true)
-      tt:AddLine(string.format("Nectar %s, Royal Jelly %d (+%d%% Nectar), Grove Mastery %d.", big(st.nectar), st.rj, floor(st.rj * GV().RJ_BONUS * 100 + 0.5), TCF:GroveMastery(st)), 0.8, 0.8, 0.8, true)
-      if (st.up.hive or 0) >= 1 then tt:AddLine(string.format("Your Bee Hive has %s Nectar waiting.", big(st.honey)), 0.6, 1, 0.6) end
-      tt:AddLine("Click to open the Grove.", 0.6, 0.8, 1)
-    end)
-    info:Hide()
-    page.groveInfo = info
-  end
-  return btn
+  info:Hide()
+  page.groveInfo = info
 end
 -- the width free between the skill bar and the Renown text on the Professions header (nil: unknown,
 -- the client could not measure the text). Renown is right-aligned 14 from the page's edge (560 wide
@@ -1181,60 +1147,95 @@ function UIG.ShortCount(n)
   return big(n)
 end
 function UIG.HeaderRefresh(page)
-  local b = page and page.groveBtn
-  if not b then return end
+  local info = page and page.groveInfo
+  if not info then return end
   local st = TCF:GroveState()
-  local open = TCF:GroveOpen()
-  local show = open or not st.freeTry
-  setShown(b, show)
-  if show and open then setShown(b.ring, TCF:PGCharges("grove") > 0) else b.ring:Hide() end
-  local have = show and open and (st.ever > 0 or st.rj > 0)
-  if b.count then
-    setShown(b.count, have)
-    if have then b.count:SetText(UIG.ShortCount(st.nectar)) end
+  local on = TCF:GroveOpen() and (st.ever > 0 or st.rj > 0) and (not info.win or info.win.profSel == "herbalism")
+  setShown(info, on)
+  if not on then return end
+  -- the longest text that fits in the gap; nothing when even the Nectar alone would touch Renown
+  local nectar = string.format("%s %s", UIG.NectarIcon(12), big(st.nectar))
+  local rank = TCF:GroveMastery(st)
+  local tries = { nectar }
+  if rank > 0 then
+    tries = { nectar .. string.format("  %s Mastery %d", UIG.JellyIcon(12), rank),
+              nectar .. string.format("  %s %d", UIG.JellyIcon(12), rank), nectar }
   end
-  if b.jelly then
-    local rank = have and TCF:GroveMastery(st) or 0
-    setShown(b.jelly, rank > 0)
-    if rank > 0 then b.jelly.text:SetText(tostring(rank)) end
-  end
-  local info = page.groveInfo
-  if info then
-    local on = open and (st.ever > 0 or st.rj > 0)
-    setShown(info, on)
-    if on then
-      -- the longest text that fits in the gap; nothing when even the Nectar alone would touch Renown
-      local nectar = string.format("%s %s", UIG.NectarIcon(12), big(st.nectar))
-      local rank = TCF:GroveMastery(st)
-      local tries = { nectar }
-      if rank > 0 then
-        tries = { nectar .. string.format("  %s Mastery %d", UIG.JellyIcon(12), rank),
-                  nectar .. string.format("  %s %d", UIG.JellyIcon(12), rank), nectar }
-      end
-      local room = UIG.HeaderRoom(page)
-      local key = table.concat(tries, "|") .. "|" .. tostring(room)
-      if info.shown ~= key then
-        info.shown = key
-        local fit
-        for _, t in ipairs(tries) do
-          info.text:SetText(t)
-          local w = tonumber((info.text.GetStringWidth and info.text:GetStringWidth())) or nil
-          if not room or not w or w <= room then fit = w or 140; break end
-        end
-        info.fits = fit ~= nil
-        if fit then info:SetWidth(max(40, fit + 4)) else info.text:SetText("") end
-      end
-      setShown(info, info.fits)
+  local room = UIG.HeaderRoom(page)
+  local key = table.concat(tries, "|") .. "|" .. tostring(room)
+  if info.shown ~= key then
+    info.shown = key
+    local fit
+    for _, t in ipairs(tries) do
+      info.text:SetText(t)
+      local w = tonumber((info.text.GetStringWidth and info.text:GetStringWidth())) or nil
+      if not room or not w or w <= room then fit = w or 140; break end
     end
+    info.fits = fit ~= nil
+    if fit then info:SetWidth(max(40, fit + 4)) else info.text:SetText("") end
   end
+  setShown(info, info.fits)
 end
 TCF.UI.PROF_HEADER = TCF.UI.PROF_HEADER or {}
 do
   local have = false
-  for _, h in ipairs(TCF.UI.PROF_HEADER) do if h.key == "grove" then have = true end end
-  if not have then
-    table.insert(TCF.UI.PROF_HEADER, { key = "grove", build = UIG.HeaderButton, refresh = UIG.HeaderRefresh })
+  for i, h in ipairs(TCF.UI.PROF_HEADER) do
+    if h.key == "grove" then have = true; TCF.UI.PROF_HEADER[i] = { key = "grove", build = UIG.HeaderInfo, refresh = UIG.HeaderRefresh } end
   end
+  if not have then
+    table.insert(TCF.UI.PROF_HEADER, { key = "grove", build = UIG.HeaderInfo, refresh = UIG.HeaderRefresh })
+  end
+end
+
+---------------------------------------------------------------- the card under the Herbalism garden
+-- Cross-Pollination's card on the Professions page (UI_ProfGames.lua UPG.ProfCards): under the garden,
+-- and the free practice round on Herbalism's locked card for a cat that hasn't learned it
+function UIG.CardState()
+  local st = TCF:GroveState()
+  local s = {}
+  s.status, s.ready = TCF.UI.PG.CardCharges("grove", "rounds")
+  local hive = (st.up.hive or 0) >= 1
+  if UIG.garden and UIG.garden.mode then
+    s.note = "|cff60ff60Click a plot to bless its next harvest.|r"
+  elseif hive and st.honey >= 1 then
+    s.note = string.format("Hive: %s Nectar waiting", UIG.ShortCount(st.honey))
+    -- the hive stops once the Cellar's hours have passed since your last visit: it waits for you
+    if st.idleT >= TCF:GroveCellar(st) then s.ready = true end
+  elseif st.ever > 0 or st.rj > 0 then
+    local rank = TCF:GroveMastery(st)
+    s.note = rank > 0 and string.format("Nectar %s, Grove Mastery %d", UIG.ShortCount(st.nectar), rank)
+      or string.format("Nectar %s", UIG.ShortCount(st.nectar))
+  end
+  return s
+end
+TCF.UI.PROF_CARDS = TCF.UI.PROF_CARDS or {}
+UIG.CARD = {
+  key = "grove", view = "garden", prof = "herbalism",
+  name = "Cross-Pollination", desc = "Fly a bumblebee from flower to flower.",
+  learn = "Cross-Pollination opens with Herbalism. Until then you can try one practice round.",
+  icon = ART .. "bee1", inset = -2, plate = { 0.16, 0.26, 0.1 },
+  practice = function() return not TCF:GroveOpen() and not TCF:GroveState().freeTry end,
+  state = function() return UIG.CardState() end,
+  play = function() UIG.Open() end,
+  tip = function(tt, mode)
+    if mode == "practice" then
+      tt:AddLine("The Herbalism mini-game: fly a bumblebee between flowers for Nectar. It opens with Herbalism, and every cat can try one free practice round first.", 1, 1, 1, true)
+      return
+    end
+    local n, mx = TCF:PGCharges("grove")
+    tt:AddLine("Fly a bumblebee between flowers for Nectar, Trade Gold, Blessed Seeds and hybrid herbs.", 1, 1, 1, true)
+    tt:AddLine(string.format("%d of %d Fresh rounds ready.", n, mx), 0.6, 1, 0.6)
+    local st = TCF:GroveState()
+    if st.ever > 0 or st.rj > 0 then
+      tt:AddLine(string.format("Nectar %s, Grove Mastery %d.", big(st.nectar), TCF:GroveMastery(st)), 0.8, 0.8, 0.8)
+    end
+    if (st.up.hive or 0) >= 1 then tt:AddLine(string.format("Your Bee Hive has %s Nectar waiting.", big(st.honey)), 0.6, 1, 0.6) end
+  end,
+}
+do
+  local have = false
+  for i, c in ipairs(TCF.UI.PROF_CARDS) do if c.key == "grove" then have = true; TCF.UI.PROF_CARDS[i] = UIG.CARD end end
+  if not have then table.insert(TCF.UI.PROF_CARDS, UIG.CARD) end
 end
 
 ---------------------------------------------------------------- test tools
