@@ -43,9 +43,9 @@ The Darkmoon Faire, a mine to dig down to Ragnaros, four profession mini-games a
 <!-- message break -->
 
 **Four profession mini-games**
-- Each game has its own button in the Professions header. When the header is full, they gather under one Mini-games button.
+- Each game has its own card in its profession's tab: Rush Hour in Cooking, Cross-Pollination in Herbalism, Pattern Stitch in Tailoring and The Rare Hunt in your skinning grounds. The card shows how many rounds are ready and glows when something is waiting.
 - Rounds come back over time and pay Trade Gold and guild reputation, and most pay a few TapCoins a day. Every game has upgrades, helpers who work while you're away, and titles and looks to earn.
-- A cat that can't play a game yet gets one free practice round of it.
+- A cat that can't play a game yet can try one free practice round from that profession's tab.
 - Pattern Stitch (Tailoring), for Mage, Priest and Warlock cats: follow the chalk line across the cloth, dodge the pins and sew through glints. There are 18 Classic patterns with 3 stars each, titles up to Royal Tailor and Bobbin, a white cat companion.
 - The Rare Hunt (Skinning), for Rogue, Druid, Hunter and Shaman cats once they own two hunting grounds: track the freshest prints, creep up and freeze when the beast looks your way, then skin it cleanly. New leads turn up every few hours. There are nine rare beasts, from Humar the Pridelord to Magmadar and Princess Huhuran, and every hunt plays a little differently. A beast's first Perfect hunt earns its trophy and some TapCoins, and Spoor, the tracks you collect, builds your Hunting Camp.
 - Cross-Pollination (Herbalism), once your cat has learned Herbalism: fly a fuzzy bee with your mouse and carry pollen between glowing flowers of the same colour, with no clicking. Cross two colours to breed one of 12 hybrids, 9 of them secret. Every 3 you find makes your garden grow faster, and a lucky pair can breed a Black Lotus. Look out for a Flower Crown and a Tiny Bumblebee.
