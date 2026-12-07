@@ -207,18 +207,22 @@ function TCF.UI.MonumentHeader(page, win, anchor)
   local exIcon = f:CreateTexture(nil, "ARTWORK"); exIcon:SetSize(38, 38); exIcon:SetPoint("TOPLEFT", 20, -240)
   exIcon:SetTexture(TCF.Icon(EXCHANGE_ICON, "INV_Misc_Coin_02"))
   local exTitle = Text(f, "GameFontNormal", "The Goldsmith's Exchange", "LEFT"); exTitle:SetPoint("TOPLEFT", 68, -240)
-  local exAbout = Text(f, "GameFontHighlightSmall", string.format("Trade your Trade Gold to a goblin goldsmith for TapCoins: up to %d TapCoins a week " ..
-    "for your whole account. A coin costs about 2 minutes of this cat's best gathering income, and 1%% more for each coin bought that week.",
-    TCF.EXCHANGE_WEEKLY), "LEFT")
+  local exAbout = Text(f, "GameFontHighlightSmall", string.format("Trade your Trade Gold to a goblin goldsmith for TapCoins: up to %s a week " ..
+    "for your whole account. A coin costs about 2 minutes of this cat's best gathering income, and each one bought that week " ..
+    "costs a little more (the last about %d times the first).",
+    TCF.Commas(TCF.EXCHANGE_WEEKLY), floor((1 + TCF.EXCHANGE_RISE) ^ (TCF.EXCHANGE_WEEKLY - 1) + 0.5)), "LEFT")
   exAbout:SetPoint("TOPLEFT", 68, -258); exAbout:SetWidth(452)
   local exStatus = Text(f, "GameFontHighlight", nil, "LEFT"); exStatus:SetPoint("TOPLEFT", 68, -296); exStatus:SetWidth(452)
-  local buys = { { "Buy 1", 1 }, { "Buy 10", 10 }, { "Buy 50", 50 }, { "Buy max", "max" } }
+  -- (1.8.0) 5,000 a week: Buy 100 and Buy 1,000, and Buy max takes as many as this cat can afford
+  local buys = { { "Buy 1", 1 }, { "Buy 10", 10 }, { "Buy 100", 100 }, { "Buy 1,000", 1000 }, { "Buy max", "max" } }
   local buyBtns = {}
   for i, bdef in ipairs(buys) do
-    local b = Button(f, bdef[1], 100, 22, function() act(TCF:ExchangeBuy(bdef[2])) end)
-    b:SetPoint("TOPLEFT", 68 + (i - 1) * 104, -320)
+    local b = Button(f, bdef[1], 86, 22, function() act(TCF:ExchangeBuy(bdef[2])) end)
+    b:SetPoint("TOPLEFT", 68 + (i - 1) * 89, -320)
+    b.label = bdef[1]
     Tip(b, function(tt)
       tt:AddLine("The Goldsmith's Exchange", 1, 0.82, 0)
+      if bdef[2] == "max" then tt:AddLine("Buys as many TapCoins as this cat can afford, up to what is left this week.", 1, 1, 1, true) end
       if not TCF:ExchangeOpen() then
         tt:AddLine(string.format("Opens when the Monument reaches tier %d.", TCF.EXCHANGE_MIN_TIER), 1, 1, 1, true)
         return
@@ -286,15 +290,15 @@ function TCF.UI.MonumentHeader(page, win, anchor)
     if not open then
       exStatus:SetText(string.format("|cffaaaaaaOpens when the Monument reaches tier %d.|r", TCF.EXCHANGE_MIN_TIER))
     elseif left <= 0 then
-      exStatus:SetText(string.format("This week: %d of %d TapCoins bought. New coins after the weekly reset.", ex.bought, TCF.EXCHANGE_WEEKLY))
+      exStatus:SetText(string.format("This week: %s of %s TapCoins bought. New coins after the weekly reset.", TCF.Commas(ex.bought), TCF.Commas(TCF.EXCHANGE_WEEKLY)))
     else
-      exStatus:SetText(string.format("This week: %d of %d bought. Next coin: %s", ex.bought, TCF.EXCHANGE_WEEKLY, TCF.GoldStr(TCF:ExchangeCost(1))))
+      exStatus:SetText(string.format("This week: %s of %s bought. Next coin: %s", TCF.Commas(ex.bought), TCF.Commas(TCF.EXCHANGE_WEEKLY), TCF.GoldStr(TCF:ExchangeCost(1))))
     end
     local maxN = open and TCF:ExchangeMaxBuy() or 0
     for i, b in ipairs(buyBtns) do
       local want = buys[i][2]
       b:SetEnabled(open and left > 0 and maxN >= (want == "max" and 1 or min(want, left)))
-      if want == "max" then b:SetText(maxN > 0 and ("Buy " .. maxN) or "Buy max") end
+      if want == "max" then b:SetText(maxN > 0 and ("Buy " .. TCF.Commas(maxN)) or "Buy max") end
     end
   end
   page.monumentRefresh = function()

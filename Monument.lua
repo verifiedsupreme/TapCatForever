@@ -23,7 +23,9 @@
 -- The Goldsmith's Exchange (opens at Monument tier 1): the goblin goldsmith buys Trade Gold for
 -- TapCoins, at most EXCHANGE_WEEKLY coins a week for the whole account (not per cat, so alts can't
 -- farm it). A coin costs EXCHANGE_SECONDS of the cat's gathering income (with its Renown and the
--- Monument, as TCF:EarnGold pays it), and 1% more for each coin bought that week. Selling a business
+-- Monument, as TCF:EarnGold pays it), and EXCHANGE_RISE (0.06%) more for each coin bought that week,
+-- compounding, so the week's last coin costs about 20 times the first (1.0006^4999). (1.8.0: 5,000 a
+-- week, was 300 at 1% a coin, which gave the same 20 times; 1.01^5000 would be absurd.) Selling a business
 -- never makes coins cheaper: the price never drops below the best income the cat ever had (kept in
 -- db.monument.best, written before a sale too), nor below EXCHANGE_LIFE of all the Trade Gold the cat
 -- ever earned (for cats whose gold comes from Herbalism, Fishing, Cooking or stock), nor EXCHANGE_FLOOR.
@@ -62,9 +64,10 @@ TCF.MONUMENT_KNEE, TCF.MONUMENT_TAIL = 20, 2   -- past tier 20: cost(20) * (n / 
 TCF.MONUMENT_BONUS = 0.01                 -- Trade Gold per tier, every cat
 TCF.MONUMENT_COINS, TCF.MONUMENT_COINS_CAP = 50, 1000   -- TapCoins for tier n: 50 * n, at most 1,000
 TCF.MONUMENT_MAX_TIER = 300               -- "finished" (tier 300 alone costs about 1.1e23, tiers 1-300 about 1.1e25: never in play)
-TCF.EXCHANGE_WEEKLY = 300                 -- TapCoins a week, whole account
+TCF.EXCHANGE_WEEKLY = 5000                -- TapCoins a week, whole account (1.8.0: was 300)
 TCF.EXCHANGE_SECONDS = 120                -- a coin costs 2 minutes of the cat's gathering income
-TCF.EXCHANGE_RISE = 0.01                  -- 1% more for each coin bought this week
+TCF.EXCHANGE_RISE = 0.0006                -- 0.06% more for each coin bought this week (was 1% at 300 a week):
+                                          -- the 5,000th coin costs about 20 times the first, as the 300th did
 TCF.EXCHANGE_FLOOR = 1e6                  -- and never less than this
 TCF.EXCHANGE_LIFE = 1e-5                  -- nor less than this share of the cat's lifetime Trade Gold
 TCF.EXCHANGE_FALLBACK_RESET = 5 * 86400 + 15 * 3600   -- no realm reset known: Tuesday 15:00 UTC (1970-01-06 was a Tuesday)
@@ -117,7 +120,7 @@ local function mon(self)
   m.paid = max(0, floor(num(m.paid)))
   if type(m.byClass) ~= "table" then m.byClass = {} end
   if type(m.ex) ~= "table" then m.ex = { week = 0, bought = 0 } end
-  m.ex.bought = max(0, floor(num(m.ex.bought)))
+  m.ex.bought = min(TCF.EXCHANGE_WEEKLY, max(0, floor(num(m.ex.bought))))
   m.ex.week = max(0, num(m.ex.week))
   if type(m.best) ~= "table" then m.best = {} end
   m.exTotal = max(0, floor(num(m.exTotal)))
@@ -283,24 +286,41 @@ function TCF:ExchangeBase()
   local life = max(0, num(self:ProfState().lifetime))
   return max(TCF.EXCHANGE_FLOOR, TCF.EXCHANGE_SECONDS * best, TCF.EXCHANGE_LIFE * life)
 end
--- the next n coins this week, each 1% dearer than the one before
+-- n coins in a row, the first at `first`, each EXCHANGE_RISE dearer than the one before:
+-- first * (r^n - 1) / (r - 1). Every number stays small (r^5000 is about 20), so no overflow.
+local function series(first, n)
+  if n <= 0 then return 0 end
+  local rise = TCF.EXCHANGE_RISE
+  if n == 1 or rise <= 0 then return first * n end
+  return first * ((1 + rise) ^ n - 1) / rise
+end
+-- the price of the next coin this week, for the current cat
+local function nextPrice(self)
+  return self:ExchangeBase() * (1 + max(0, TCF.EXCHANGE_RISE)) ^ self:ExchangeState().bought
+end
+-- the next n coins this week, each a little dearer than the one before
 function TCF:ExchangeCost(n)
   n = max(0, floor(num(n)))
   if n == 0 then return 0 end
-  local r = 1 + TCF.EXCHANGE_RISE
-  local first = self:ExchangeBase() * r ^ self:ExchangeState().bought
-  return first * (r ^ n - 1) / TCF.EXCHANGE_RISE
+  return series(nextPrice(self), n)
 end
 function TCF:ExchangeMaxBuy()
   local left = self:ExchangeLeft()
   if left <= 0 or not self:ExchangeOpen() then return 0 end
   local gold = num(self:ProfState().gold)
-  local r = 1 + TCF.EXCHANGE_RISE
-  local first = self:ExchangeBase() * r ^ self:ExchangeState().bought
-  if first <= 0 or gold < first then return 0 end
-  local n = floor(math.log(1 + gold * TCF.EXCHANGE_RISE / first) / math.log(r))
-  n = max(0, min(left, n))
-  while n > 0 and self:ExchangeCost(n) > gold do n = n - 1 end
+  local first = nextPrice(self)
+  if not (first > 0 and first < math.huge) or gold < first then return 0 end
+  local rise = TCF.EXCHANGE_RISE
+  local n = left
+  if rise > 0 then
+    -- solve first * (r^n - 1) / rise <= gold for n, then step to the exact answer (rounding)
+    local x = math.log(1 + gold * rise / first) / math.log(1 + rise)
+    if x == x and x < left then n = max(0, floor(x)) end
+  else
+    n = min(left, floor(gold / first))
+  end
+  while n > 0 and series(first, n) > gold do n = n - 1 end
+  while n < left and series(first, n + 1) <= gold do n = n + 1 end
   return n
 end
 
@@ -320,8 +340,8 @@ function TCF:ExchangeBuy(n)
   self:AddCoins(n)
   self:PlaySound("buy")
   self:MarkDirty()
-  return true, string.format("The goldsmith took %s Trade Gold for %s TapCoins (%d of %d this week).",
-    TCF.GoldStr(cost), TCF.Commas(n), ex.bought, TCF.EXCHANGE_WEEKLY)
+  return true, string.format("The goldsmith took %s Trade Gold for %s TapCoins (%s of %s this week).",
+    TCF.GoldStr(cost), TCF.Commas(n), TCF.Commas(ex.bought), TCF.Commas(TCF.EXCHANGE_WEEKLY))
 end
 
 ---------------------------------------------------------------- leaderboard numbers
@@ -383,7 +403,7 @@ if TCF.RegisterTestBoost then
     return testTiers(self, 10 - t)
   end)
   R("Monument", "monexcap", "Exchange cap reset", function(self) mon(self).ex.bought = 0 end, { all = true })
-  -- the weekly reset: the goldsmith sells his full 300 TapCoins again
+  -- the weekly reset: the goldsmith sells his full 5,000 TapCoins again
   TCF.RegisterTestWeekReset("monument", function(self) mon(self).ex.bought = 0 end)
 end
 
