@@ -199,7 +199,8 @@ def _game(seed, load_addon):
   ck(g:Strike(mid(g.segs[2])) == "wait", "0.5 s between strikes")
   ck(s.next == nil or s.next.hint, "a hairline toward the next part")
   for _ = 1, 10 do g:Step(0.05) end
-  ck(g:Strike(x, y) == "cracked" and g.stress == 0, "a cracked part costs nothing")
+  local lastS = g.lastStrike
+  ck(g:Strike(x, y) == "cracked" and g.stress == 0 and g.lastStrike == lastS, "a cracked part costs nothing, not even the pick's wait")
   for _ = 1, 10 do g:Step(0.05) end
   ck(g:Strike(500, 500) == "outside" and g.stress == 0, "outside the stone is nothing")
   ck(g:Strike(mx, my) == "miss" and g.stress == 1, "a miss adds 1 Stress")
@@ -233,12 +234,39 @@ def _game(seed, load_addon):
   for _, sg in ipairs(q.seams[1]) do
     while not sg.cracked and q.phase == "play" do q:Strike(mid(sg)); for _ = 1, 10 do q:Step(0.05) end end
   end
-  ck(not q:Following() and shownSeams(q) == 1, "the first seam cracked, nothing to follow")
+  ck(not q:Following() and shownSeams(q) == 1 and q:SeamsOpen() == 1, "the first seam cracked, nothing to follow")
   local qwant = nearestHidden(q, q.lx, q.ly)
   for _ = 1, 80 do q:Step(0.05) end
   ck(shownSeams(q) == 1, "not before 5 s")
   for _ = 1, 12 do q:Step(0.05) end
   ck(shownSeams(q) == 2 and qwant.hint and q:Following(), "then the nearest hidden seam shows")
+  ck(q.shown == 1, "a seam the stone showed is counted: " .. tostring(q.shown))
+  -- for the grade it counts like a miss (no Stress): waiting is never better than looking
+  local qs = {}
+  for k = 1, 2 do
+    local w = DD.NewGeode(PG.Hash(base, "waiter", k), 1, {})
+    while w.phase == "intro" do w:Step(0.05) end
+    local n = 0
+    while w.phase == "play" and n < 2000 do
+      local vis
+      for _, sg in ipairs(w.segs) do if not sg.cracked and sg.hint then vis = sg; break end end
+      if vis then w:Strike(mid(vis)); for _ = 1, 10 do w:Step(0.05) end else w:Step(0.05) end
+      n = n + 1
+    end
+    qs[k] = w
+  end
+  for _, w in ipairs(qs) do
+    ck(w.stress == 0 and w.shown >= 2 and w.grade == 3, "a geode opened only by waiting is Rough: stress " .. w.stress .. ", shown " .. tostring(w.shown) .. ", grade " .. tostring(w.grade))
+  end
+  local one = DD.NewGeode(PG.Hash(base, "shownone"), 1, {})
+  one.shown = 1
+  play(one, 0)
+  ck(one.grade == 2, "1 seam shown and no Stress: Clean at best")
+  local one2 = DD.NewGeode(PG.Hash(base, "shownone2"), 1, {})
+  one2.shown = 1
+  play(one2, 1)
+  ck(one2.grade == 3, "1 seam shown and 1 Stress: Rough")
+  ck(DD.NewGeode(1, 1, {}):SeamsOpen() == 0, "no seam open yet")
   -- the help card holds the geode in its intro: the lantern waits
   local hg = DD.NewGeode(PG.Hash(base, "hold"), 1, {})
   ck(hg:Hold(true), "hold")
@@ -250,7 +278,9 @@ def _game(seed, load_addon):
   -- the help card: once an account, off with the first-time hints, back with "show the hints again"
   T.db.ui.ddHints = nil
   T:DeepdelveTutorialReset()
-  ck(T:DeepdelveGeodeHelp() and not T:DeepdelveGeodeHelp(), "the help card once an account")
+  ck(T:DeepdelveGeodeHelp() and T:DeepdelveGeodeHelp(), "the help card until it is seen")
+  T:DeepdelveGeodeHelpSeen()
+  ck(not T:DeepdelveGeodeHelp(), "the help card once an account")
   T:DeepdelveTutorialReset()
   T.db.ui.ddHints = false
   ck(not T:DeepdelveGeodeHelp(), "not with the first-time hints off")
@@ -297,6 +327,7 @@ def _game(seed, load_addon):
   end
   local p = graded(0)
   ck(p.grade == 1 and p.phase == "open" and p.openT < p.perfectT, "no Stress and quick: Perfect")
+  ck(p:SeamsOpen() == #p.seams, "every seam open")
   ck(graded(0, 10).grade == 2 and graded(0, 10).stress == 0, "no Stress but slow: Clean")
   ck(graded(1).grade == 2, "1 Stress: Clean")
   ck(graded(2).grade == 3, "2 Stress: Rough")
@@ -371,8 +402,9 @@ def _game(seed, load_addon):
   ck(pc.stress > 0 and pc:PerfectLeft() == nil, "a miss ends the Perfect clock")
   local pt = DD.NewGeode(PG.Hash(base, "pclock2"), 1, {})
   while pt.phase == "intro" do pt:Step(0.05) end
-  for _ = 1, 20 * 13 do pt:Step(0.05) end
-  ck(pt.phase == "play" and pt.perfectT < 13 and pt:PerfectLeft() == nil, "so does the time running out")
+  -- (a tier 1 geode of more than 12 parts has a little longer than 12 s: wait out its own limit)
+  while pt.phase == "play" and pt.t < pt.perfectT + 0.5 do pt:Step(0.05) end
+  ck(pt.phase == "play" and pt.perfectT < pt.timeMax and pt:PerfectLeft() == nil, "so does the time running out: " .. pt.perfectT)
   -- names in a sentence
   ck(DD.TheName("Elwynn Rose Quartz") == "the Elwynn Rose Quartz" and DD.TheName("Executus's Ember") == "Executus's Ember"
      and DD.TheName("Ironband's Compass") == "Ironband's Compass" and DD.TheName("Defias Miner's Lamp") == "the Defias Miner's Lamp",
@@ -748,9 +780,24 @@ def _ui(seed, load_addon):
   ck(#U.RecordLines("stats") <= U.REC_LINES and 32 + U.REC_LINES * U.REC_LINE_H <= U.REC_BOX_H, "the stats fit their box")
   -- the overlay's right column: its labels fit on one line
   local CW = U.GEO_W - U.GEO_COL - 10
-  for _, t in ipairs({ U.GeodeCrackedText(18, 18), U.GeodeCrackedText(30, 30), "Crystals glow", "Lantern 25 s", "Stress 4 of 4" }) do
+  for _, t in ipairs({ U.GeodeCrackedText(5, 5), "Crystals glow", "Lantern 25 s", "Stress 4 of 4", "Perfect: 14.8 s" }) do
     ck(#t * 6.5 <= CW, "fits the right column: " .. t)
   end
+  ck(U.GeodeCrackedText(1, 3) == "Seams open 1 of 3", "the counter counts seams: " .. U.GeodeCrackedText(1, 3))
+  -- each label on a row of its own: the Perfect clock under the lantern bar, not beside the lantern's label
+  local R = U.GEO_ROW
+  ck(R.perfect <= R.bar - 12 and R.stress <= R.perfect - 14 and R.pips <= R.stress - 14 and R.seams <= R.pips - 20
+    and R.hint <= R.seams - 14, "the right column's rows do not overlap")
+  -- the hint wraps (4 lines at most) and ends above the result's button (hidden in play anyway)
+  for _, h in pairs(U.GEO_HINT) do ck(math.ceil(#h * 6.5 / CW) * 13 <= U.GEO_H + R.hint - 10, "the hint fits: " .. h) end
+  -- the help card: 3 lines of at most 3 rows each in its 52 px rows
+  for i, l in ipairs({ U.GeodeHelpLines({ stressMax = 4 }) }) do
+    ck(math.ceil(#l * 6.5 / (U.GEO_W - 40)) <= 3, "help line " .. i .. " fits: " .. #l)
+  end
+  -- the loot text: a geode lost to time shattered, and a seam the stone showed is explained
+  ck(U.GeodeLootText({ grade = 4, why = "time", glim = 0, secs = 0 }):find("The lantern ran out: the geode shattered.", 1, true), "lost to time")
+  ck(U.GeodeLootText({ grade = 3, shown = 2, glim = 10, secs = 90 }):find("2 cracks. Each counts as a miss", 1, true), "cracks the stone showed")
+  ck(not U.GeodeLootText({ grade = 2, shown = 0, glim = 10, secs = 90 }):find("stone showed", 1, true), "none shown, nothing said")
 
   ---------------------------------------------------------------- a geode in a dive, on screen
   ck(U.SelectHubTab("dive"), "back to Dive")
@@ -764,12 +811,29 @@ def _ui(seed, load_addon):
   ck(O and O.g == d.geo and O:IsOpen(), "the overlay opens")
   ck(O.title.text == d.geo.def.name, "its name: " .. tostring(O.title.text))
   -- the account's first geode: the help card, and the lantern waits for it
-  ck(O.help:IsShown() and d.geo.hold and (O.help.lines[1].text or ""):find("first seam", 1, true)
+  ck(O.help:IsShown() and d.geo.hold and (O.help.lines[1].text or ""):find("pulsing crack", 1, true)
     and (O.help.lines[3].text or ""):find("3 Stress", 1, true), "the help card: " .. tostring(O.help.lines[3].text))
   for _ = 1, 40 do frame(0.05) end
   ck(d.geo.phase == "intro" and d.geo.t == 0, "the lantern waits for Got it")
+  ck(T:DeepdelveGeodeHelp(), "not seen until Got it")
+  -- the overlay opening again over the same geode (the hub's "Back to your dive") keeps the card up
+  U.Attach(d)
+  frame(0.05)
+  ck(O.help:IsShown() and d.geo.hold, "the card stays up when the overlay opens again")
+  T:DeepdelveGeodeHelpSeen()   -- (even once marked seen, a card holding its geode comes back with it)
+  U.SetMode("hub"); U.HubDive()
+  for _ = 1, 60 do frame(0.05) end
+  ck(v.mode == "dive" and O.help:IsShown() and d.geo.hold and d.geo.phase == "intro", "and after the hub and back to the dive")
   O.help.ok.scripts.OnClick(O.help.ok)
-  ck(not O.help:IsShown() and not d.geo.hold, "Got it")
+  ck(not O.help:IsShown() and not d.geo.hold and not T:DeepdelveGeodeHelp(), "Got it: seen")
+  -- a click while the lantern lights says so
+  local realIn0 = T.UI.PG.CursorIn
+  local saidIntro
+  local fAdd0 = O.F.Add
+  O.F.Add = function(self, t, ...) saidIntro = t; return fAdd0(self, t, ...) end
+  T.UI.PG.CursorIn = function(f) if f == O.area then return 50, 50, true end return realIn0(f) end
+  ck(d.geo.phase == "intro" and U.GeodeClick() == nil and saidIntro == "The lantern is lighting", "a click while it lights: " .. tostring(saidIntro))
+  T.UI.PG.CursorIn, O.F.Add = realIn0, fAdd0
   for _ = 1, 20 do frame(0.05) end
   ck(d.geo.phase == "play", "the lantern lit")
   ck(O.lanternL.text == "Lantern 25 s" and O.stressL.text == "Stress 0 of 3", "the plain labels: " .. tostring(O.lanternL.text) .. ", " .. tostring(O.stressL.text))
@@ -831,6 +895,8 @@ def _ui(seed, load_addon):
   for _ = 1, 10 do frame(0.05) end
   ck(O.ready, "then ready again")
   ck(U.GeodeClick() == "cracked" and said[#said] == "Already open" and d.geo.stress == 0, "on an open seam: " .. tostring(said[#said]))
+  frame(0.05)
+  ck(O.ready, "the pick stays ready after a click on an open seam")
   O.F.Add = fAdd
   frame(0.05)
   ck(U.DrawSeams(O) >= 1, "the cracked seam is drawn")
@@ -909,7 +975,9 @@ def _ui(seed, load_addon):
     for _ = 1, 10 do frame(0.05) end
   end
   ck(gs.phase == "result" and gs.why == "stress" and OS.loot.text:find("Too much Stress", 1, true), "shattered by Stress: " .. tostring(OS.loot.text))
+  local live0 = OS.P:Live()
   ck(U.GeodeClick() == nil and ds.geo == gs and OS.g == gs, "a click right after does not hide the result")
+  ck(OS.P:Live() > live0, "but the button sparkles")
   for _ = 1, 16 do frame(0.05) end
   ck(U.GeodeClick() == true and ds.geo == nil, "a click a moment later closes it")
   T.UI.PG.CursorIn = realIn

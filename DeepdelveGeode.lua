@@ -7,7 +7,7 @@
 --   liquids). The geode is an object of its own, so the harness can play one without a dive:
 --     local G = TCF.DD.NewGeode(seed, tier, { ear = 0, v = 2, ore = "copper", biome = 1, ... })
 --     G:Step(dt)  G:Listen(x, y) -> 0..1, on  G:Strike(x, y) -> what  G:Collect(x, y)  G:Abort()
---     G:Done()  G:Hold(on) (the help card keeps it in its intro)  G:Reveal(x, y, why)  G:Following()
+--     G:Done()  G:Hold(on) (the help card keeps it in its intro)  G:Reveal(x, y, why)  G:Following()  G:SeamsOpen()
 --     G.phase: "intro" "play" "open" "crystals" "result" "gone"
 --   Geode space is 200 x 200 with the centre at (100, 100); the shell's radius is 92.
 --   Seams (3, 4 or 5 by tier) are hidden lines of 3 to 5 parts. The first seam shows its first part
@@ -16,13 +16,15 @@
 --   tink) right on one. A strike (0.5 s apart) within 10 units of a part cracks it and shows a hairline
 --   toward its neighbours. A miss adds 1 Stress and shows a hairline on the nearest hidden seam, so
 --   every miss teaches something; a red fault point adds 2. With no crack to follow for 5 s, the
---   nearest hidden seam shows by itself. 3 Stress (4 with Geologist's Ear 3) or the lantern (25 s
+--   nearest hidden seam shows by itself (for the grade it counts like a miss, without the Stress, so
+--   waiting is never better than looking). 3 Stress (4 with Geologist's Ear 3) or the lantern (25 s
 --   down to 22 s) running out shatters it. The first geode on an account shows a help card first.
 --   Twists by tier: Y-seams from Solid geodes, a two-strike seam from Dense ones, red fault points from
 --   Dark Iron ones. Opened, the shell slides apart and, for a Perfect or Clean geode, crystal clusters
 --   glow for 4 s (+1 s an Ear level): click them for more.
 --   Grades: Perfect (no Stress, open in under 12 s, plus 0.4 s a strike past 12 for a long geode: the
---   overlay shows each geode's own time), Clean (1 Stress or less), Rough, Shattered.
+--   overlay shows each geode's own time), Clean (1 Stress or less), Rough, Shattered. A seam the stone
+--   showed by itself counts as 1 there (Perfect needs none, Clean 1 with the Stress).
 --   Loot goes into the Lockbox, never lost: Glimmer, the biome's ore, Trade Gold seconds (counted in
 --   the dive's pay, inside the day's cap), a rare find roll and, for a Perfect geode, 1 in 8 for a
 --   crystal of its tier the cat has not found.
@@ -321,6 +323,16 @@ function Geode:Following()
   for _, s in ipairs(self.segs) do if showing(s) then return true end end
   return false
 end
+-- seams with every part cracked (the overlay's "Seams open 1 of 3")
+function Geode:SeamsOpen()
+  local n = 0
+  for _, seam in ipairs(self.seams) do
+    local open = #seam > 0
+    for _, s in ipairs(seam) do if not s.cracked then open = false; break end end
+    if open then n = n + 1 end
+  end
+  return n
+end
 -- a seam with nothing on show yet (no hairline, chip or crack)
 local function hidden(g, seam)
   for _, s in ipairs(g.segs) do
@@ -350,6 +362,7 @@ function Geode:Reveal(x, y, why)
   if not best then return nil end
   best.hint = true
   self.quiet = 0
+  if why == "quiet" then self.shown = (self.shown or 0) + 1 end
   self:Emit("geoReveal", { seg = best, why = why })
   return best
 end
@@ -386,22 +399,32 @@ function Geode:Strike(x, y)
   x, y = num(x, -999), num(y, -999)
   if not inside(x, y, N.GEO_R) then return "outside" end
   if self.t - self.lastStrike < N.GEO_CD - 1e-9 then return "wait" end
-  self.lastStrike = self.t
-  self.lx, self.ly = x, y
+  local fault
   for k, f in ipairs(self.faults) do
-    if (f.x - x) ^ 2 + (f.y - y) ^ 2 <= N.GEO_FAULT_R * N.GEO_FAULT_R then
-      self.stress = self.stress + N.GEO_FAULT_STRESS
-      self:Emit("geoFault", { x = x, y = y, fault = k, stress = self.stress })
-      if self.stress >= self.stressMax then self:Shatter("stress") end
-      return "fault"
-    end
+    if (f.x - x) ^ 2 + (f.y - y) ^ 2 <= N.GEO_FAULT_R * N.GEO_FAULT_R then fault = k; break end
   end
   local best, bd = nil, huge
-  for _, s in ipairs(self.segs) do
-    if not s.cracked then
-      local d = segDist(s, x, y)
-      if d <= self.strikeR and d < bd then best, bd = s, d end
+  if not fault then
+    for _, s in ipairs(self.segs) do
+      if not s.cracked then
+        local d = segDist(s, x, y)
+        if d <= self.strikeR and d < bd then best, bd = s, d end
+      end
     end
+    -- (on a seam already open nothing happens, and the pick stays ready)
+    if not best then
+      for _, s in ipairs(self.segs) do
+        if s.cracked and segDist(s, x, y) <= self.strikeR then return "cracked" end
+      end
+    end
+  end
+  self.lastStrike = self.t
+  self.lx, self.ly = x, y
+  if fault then
+    self.stress = self.stress + N.GEO_FAULT_STRESS
+    self:Emit("geoFault", { x = x, y = y, fault = fault, stress = self.stress })
+    if self.stress >= self.stressMax then self:Shatter("stress") end
+    return "fault"
   end
   if best then
     best.hits = best.hits + 1
@@ -415,9 +438,6 @@ function Geode:Strike(x, y)
     self:Emit("geoCrack", { x = x, y = y, seg = best, left = #self.segs - self.cracked })
     if self.cracked >= #self.segs then self:Open() end
     return "crack"
-  end
-  for _, s in ipairs(self.segs) do
-    if s.cracked and segDist(s, x, y) <= self.strikeR then return "cracked" end
   end
   self.stress = self.stress + 1
   self:Emit("geoMiss", { x = x, y = y, stress = self.stress })
@@ -433,8 +453,11 @@ DD.GEODE_GRADE_INDEX = GRADE
 -- every seam cracked: the shell slides open and the crystals glow
 function Geode:Open()
   self.openT = self.t
-  if self.stress == 0 and self.t < self.perfectT then self.grade = GRADE.perfect
-  elseif self.stress <= 1 then self.grade = GRADE.clean
+  -- (a crack the stone showed after a wait counts like a miss here, without the Stress: waiting is
+  -- never better than looking)
+  local marks = self.stress + (self.shown or 0)
+  if marks == 0 and self.t < self.perfectT then self.grade = GRADE.perfect
+  elseif marks <= 1 then self.grade = GRADE.clean
   else self.grade = GRADE.rough end
   -- crystal clusters, 3 to 6 by tier, inside the cavity (none in a Rough geode: they pay nothing)
   local rng = newRNG(PG.Hash(self.seed, "crystals"))
@@ -481,7 +504,8 @@ function Geode:Finalize()
   if self.result then return self.result end
   local gr = DD.GEODE_GRADES[self.grade or GRADE.shattered]
   local res = { grade = self.grade or GRADE.shattered, tier = self.tier, crystals = self.got, time = self.openT,
-                why = self.why, ore = self.ore, oreN = (self.ore and gr.ore) or 0, secs = gr.secs }
+                why = self.why, ore = self.ore, oreN = (self.ore and gr.ore) or 0, secs = gr.secs,
+                shown = self.shown or 0 }
   res.glim = floor(gr.glim * self.v + gr.crystal * self.v * self.got + 0.5)
   -- a rare find for the cat's Bag (from the Flooded Deadmines down, while the day has finds left)
   local rng = self.rng
@@ -520,16 +544,21 @@ function Geode:Abort()
   return self.result
 end
 
--- the first-time help card: true once per account, for the first geode (the Deepdelve hints setting turns
--- it off with the other first-time hints; "show the first-time hints again" brings it back)
+-- the first-time help card: true until the account has seen it (with the other first-time hints, under
+-- db.dd tutorial). It counts as seen only once the player clicks "Got it" (TCF:DeepdelveGeodeHelpSeen), so
+-- a reload or a closed overlay with the card up shows it again on the next geode.
 DD.GEODE_HELP = "geode"
 function TCF:DeepdelveGeodeHelp()
   if not self.db or (self.db.ui and self.db.ui.ddHints == false) or not self.DeepdelveAccount then return false end
   local a = self:DeepdelveAccount()
   if type(a.tutorial) ~= "table" then a.tutorial = {} end
-  if a.tutorial[DD.GEODE_HELP] then return false end
+  return not a.tutorial[DD.GEODE_HELP]
+end
+function TCF:DeepdelveGeodeHelpSeen()
+  if not self.db or not self.DeepdelveAccount then return end
+  local a = self:DeepdelveAccount()
+  if type(a.tutorial) ~= "table" then a.tutorial = {} end
   a.tutorial[DD.GEODE_HELP] = true
-  return true
 end
 
 ---------------------------------------------------------------- the dive: placing geodes and the relic
