@@ -33,7 +33,10 @@ def check(seed, load_addon):
           ck(ok, it.id .. ": comparing it.boss does not error")
         end
       end
-      ck(nSet == 66, "66 set pieces: " .. nSet)
+      -- (1.8.x) plus 6 pieces for each WoW: Forever dungeon's set (foreverDungeon, named after its real bosses)
+      local nForeverPieces = 0
+      for _, d in ipairs(T.COSMETIC_SETS) do if d.foreverDungeon then nForeverPieces = nForeverPieces + #d.items end end
+      ck(nSet == 66 + nForeverPieces, (66 + nForeverPieces) .. " set pieces: " .. nSet)
 
       -- 2. the boss line once, on its own and with the Adventure track's line for TCF.BOSS_COSMETICS
       local crown = T.ITEMS.set_mc_crown

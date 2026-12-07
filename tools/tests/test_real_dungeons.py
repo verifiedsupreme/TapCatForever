@@ -74,7 +74,13 @@ def check(seed, load_addon):
       f.cat = "real"; f.filter = "all"; f:Refresh()
       ck(f.realView and f.realView:IsShown(), "Real Dungeons page")
       local names = {}
-      for _, rw in ipairs(f.realView.rows) do if rw:IsShown() then names[#names + 1] = rw.name:GetText() end end
+      -- (1.8.x) the WoW: Forever dungeons' sets add rows, so the list can go on to a second page
+      for p = 1, 10 do
+        f.page = p; f:Refresh()
+        if f.page ~= p then break end
+        for _, rw in ipairs(f.realView.rows) do if rw:IsShown() then names[#names + 1] = rw.name:GetText() end end
+      end
+      f.page = 1; f:Refresh()
       local joined = table.concat(names, ", ")
       ck(joined:find("Scarlet Monastery", 1, true) and joined:find("Stratholme", 1, true) and joined:find("Any real dungeon", 1, true), "its rows: " .. joined)
       f.cat = "cos"; f.slot = "head"; f:Refresh()
