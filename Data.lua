@@ -868,7 +868,7 @@ local STAT_TEXT = {
   gearFound = "Find %s pieces of real gear.", epicGear = "Own %s Epic gear item(s).", legendGear = "Own %s Legendary item.",
   expeditionWins = "Complete %s successful expedition(s).", crafted = "Craft %s item(s) with professions.",
   casinoBlackjacks = "Get a blackjack in the Casino.", casinoCats = "Line up three cats on the Casino slots.",
-  dungeons = "Finish %s real WoW dungeon(s) with the addon on.", raids = "Finish %s raid(s): a real WoW raid or a raid zone in Adventure.",
+  dungeons = "Defeat the last boss of %s real WoW dungeon(s) with the addon on.", raids = "Finish %s raid(s): a real WoW raid (its last boss) or a raid zone in Adventure.",
 }
 local CLEAR_NAMES = { gnomer = "Gnomeregan", zg = "Zul'Gurub", mc = "Molten Core", bwl = "Blackwing Lair", aq40 = "the Temple of Ahn'Qiraj", naxx = "Naxxramas (defeat Kel'Thuzad)" }
 for _, a in ipairs(TCF.ACHIEVEMENTS) do

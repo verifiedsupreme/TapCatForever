@@ -1,9 +1,10 @@
 -- TapCatForever: a slim banner inside the main window while you are in a real WoW dungeon or
 -- raid. It is part of the window (not a pop-up): a child of the character column at its bottom,
 -- under the stats, so it never covers the tabs, the page or the What's new strip. Three short
--- lines: where you are, what finishing gives (1.7.12: the dungeon's set and companion), the bosses
--- killed this run and a hint when real bosses there have rewards; the details are in its
--- tooltip. It updates while the window is open and hides outside instances.
+-- lines: where you are, which boss finishes the run and what that gives (1.7.12: the dungeon's set
+-- and companion; 1.7.17 hotfix: only the last boss finishes it), the bosses killed this run and a
+-- hint when real bosses there have rewards; the details are in its tooltip. It updates while the
+-- window is open and hides outside instances.
 local ADDON, TCF = ...
 
 -- (1.7.12) what finishing this place gives: its cosmetic set and companion cat (RealDungeons.lua)
@@ -33,11 +34,21 @@ function TCF:DungeonBannerLines()
   local coins = TCF.DUNGEON_BOSS_COINS and TCF.DUNGEON_BOSS_COINS[here.type] or (raid and 10 or 5)
   local name = here.name or (raid and "a raid" or "a dungeon")
   local gives = self:DungeonBannerGives(here)
-  local lines = {
-    string.format("You're in %s.", name),
-    #gives > 0 and string.format("Finish it for %s. Each boss gives %d TapCoins.", table.concat(gives, " and "), coins)
-      or string.format("Each boss gives %d TapCoins.", coins),
-  }
+  -- (1.7.17 hotfix) the run is finished by its last boss
+  local t = TCF.RealDungeonTier and TCF.RealDungeonTier(here)
+  local finish = t and TCF.DungeonFinishText and TCF.DungeonFinishText(t.key)
+  -- a WoW: Forever dungeon with no Adventure zone has a last boss too (RealDungeons.lua)
+  local other = not t and TCF.DUNGEON_OTHER_FINAL and TCF.DUNGEON_OTHER_FINAL[here.id]
+  if other then finish = other[2] end
+  local line2
+  if finish and #gives > 0 then
+    line2 = string.format("Defeat %s for %s. Each boss gives %d TapCoins.", finish, table.concat(gives, " and "), coins)
+  elseif finish then
+    line2 = string.format("The run is finished when you defeat %s. Each boss gives %d TapCoins.", finish, coins)
+  else
+    line2 = string.format("Each boss gives %d TapCoins.", coins)
+  end
+  local lines = { string.format("You're in %s.", name), line2 }
   local run = self.db.dungeonRun
   local progress
   if run and run.id == here.id and not run.leftAt then
@@ -70,10 +81,26 @@ function TCF:DungeonBannerShort()
   local coins = TCF.DUNGEON_BOSS_COINS and TCF.DUNGEON_BOSS_COINS[here.type] or (raid and 10 or 5)
   local name = here.name or (raid and "a raid" or "a dungeon")
   local l1 = "|cffffd100" .. string.format("You're in %s.", name) .. "|r"
-  -- the first thing still to earn here (short: the full list is in the tooltip)
+  -- which boss finishes the run, and the first thing still to earn here (short: the full lists are in
+  -- the tooltip). The first of these that fits the column.
   local _, new = self:DungeonBannerGives(here)
-  local l2 = #new > 0 and string.format("Finish it for %s.", new[1]) or string.format("%d TapCoins a boss.", coins)
-  if #l2 > 52 then l2 = #new > 0 and "Finish it for its set and companion." or l2 end
+  local t = TCF.RealDungeonTier and TCF.RealDungeonTier(here)
+  local list = t and TCF.DUNGEON_FINAL_BOSSES and TCF.DUNGEON_FINAL_BOSSES[t.key]
+  local boss = list and (#list == 1 and list[1].name or "a wing's last boss")
+  local other = not t and TCF.DUNGEON_OTHER_FINAL and TCF.DUNGEON_OTHER_FINAL[here.id]
+  if other then boss = other[2] end
+  local tries = {}
+  if boss and #new > 0 then
+    tries = { string.format("Defeat %s for %s.", boss, new[1]), string.format("Defeat %s for its set and companion.", boss) }
+  elseif #new > 0 then
+    tries = { string.format("Finish it for %s.", new[1]), "Finish it for its set and companion." }
+  end
+  if list and #list > 1 then tries[#tries + 1] = "A wing's last boss finishes the run."
+  elseif boss then tries[#tries + 1] = string.format("Last boss: %s. %d TapCoins a boss.", boss, coins); tries[#tries + 1] = string.format("Last boss: %s.", boss) end
+  tries[#tries + 1] = string.format("%d TapCoins a boss.", coins)
+  local l2
+  for _, s in ipairs(tries) do if #s <= 52 then l2 = s; break end end
+  l2 = l2 or tries[#tries]
   local l3
   local run = self.db.dungeonRun
   if run and run.id == here.id and not run.leftAt then

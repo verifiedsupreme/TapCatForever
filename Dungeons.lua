@@ -2,16 +2,16 @@
 --
 -- A run starts when you enter a dungeon/raid instance. Every boss kill
 -- (ENCOUNTER_END with success) pays a few TapCoins. The run counts as finished
--- when the group finder reports completion (LFG_COMPLETION_REWARD), or when
--- you leave after killing enough bosses.
+-- when its last boss dies (1.7.17 hotfix: RealDungeons.lua TCF.DUNGEON_FINAL_BOSSES; a place with
+-- wings that WoW runs as separate instances, like Scarlet Monastery, has one per wing), or when the
+-- group finder reports completion (LFG_COMPLETION_REWARD). Until 1.7.17 leaving after 2 boss kills
+-- (3 in a raid) and 5 minutes also counted, so a group that wiped early and left still got the set.
 -- (1.7.12) Finishing gives looks, not gear (gear is farmed in Adventure): the dungeon's cosmetic set
 -- and companion cat, in a reward box (RealDungeons.lua), the first time each cat finishes it. Each
 -- dungeon also rolls the rare run skins once a day and each raid once a week (per character), and
 -- at most DUNGEON_CHESTS_PER_DAY dungeons a day roll them, so repeat runs can't farm skins.
 local ADDON, TCF = ...
 
-local MIN_BOSSES = { party = 2, raid = 3 }
-local MIN_SECONDS = 300           -- at least 5 minutes inside
 local BOSS_COINS = { party = 5, raid = 10 }
 local RESUME_SECONDS = 30 * 60    -- coming back within this keeps the run (bosses and time) going
 local DUNGEON_REPEAT = 18 * 3600  -- the same dungeon pays its chest again after this
@@ -39,7 +39,7 @@ end
 -- Real runs give looks now (RealDungeons.lua); those chests come from Adventure and expeditions.
 -- How often a real dungeon run rolls the Heroic Cache's skins (below level 50 / from level 50).
 TCF.DUNGEON_HEROIC_SKIN_LOW, TCF.DUNGEON_HEROIC_SKIN_HIGH = 0.10, 0.25
-TCF.DUNGEON_CHEST_TEXT = "Finish a real dungeon in WoW with TapCatForever on for its cosmetic set and companion cat, the first time with each cat. Each dungeon also has a chance at rare skins once a day, up to " .. DUNGEON_CHESTS_PER_DAY .. " dungeons a day across all your characters."
+TCF.DUNGEON_CHEST_TEXT = "Defeat the last boss of a real dungeon in WoW with TapCatForever on for its cosmetic set and companion cat, the first time with each cat. Each dungeon also has a chance at rare skins once a day, up to " .. DUNGEON_CHESTS_PER_DAY .. " dungeons a day across all your characters."
 
 -- When the current weekly reset started (raids pay once per reset).
 local function lastWeeklyReset(now)
@@ -127,11 +127,10 @@ function TCF:DungeonCheck()
   local here = currentInstance()
   local run = db.dungeonRun
   local now = time()
+  -- a run saved by an older version carries on as it is (same fields); anything unreadable is dropped
+  if run ~= nil and (type(run) ~= "table" or (run.leftAt ~= nil and type(run.leftAt) ~= "number")) then db.dungeonRun, run = nil, nil end
   if run and not run.leftAt and (not here or here.id ~= run.id) then
-    -- left the instance: finished if enough bosses died
-    if not run.rewarded and run.bosses >= MIN_BOSSES[run.type] and now - run.start >= MIN_SECONDS then
-      self:DungeonComplete(run, "left")
-    end
+    -- left the instance. (1.7.17 hotfix) Leaving never finishes a run any more: only its last boss does.
     if run.rewarded then
       db.dungeonRun = nil
       run = nil
@@ -154,6 +153,40 @@ function TCF:DungeonCheck()
   end
 end
 
+-- A boss died in this run: its TapCoins, and the run is finished when it was the run's last boss
+-- (matched by encounter ID, the boss units' NPC IDs or the English name: RealDungeons.lua).
+function TCF:DungeonBossKilled(run, encounterID, encounterName)
+  run.bosses = (tonumber(run.bosses) or 0) + 1
+  local coins = BOSS_COINS[run.type] or BOSS_COINS.party
+  self:AddCoins(coins)
+  -- the boss units once more (a boss that appears late), then the last boss check
+  if self.RealBossScanBossUnits then self:RealBossScanBossUnits() end
+  local tier = TCF.RealDungeonTier and TCF.RealDungeonTier(run)
+  local last = self.DungeonFinalBossKill and self:DungeonFinalBossKill(tier and tier.key, encounterID, encounterName,
+    TCF.EncounterNpcsSeen and TCF.EncounterNpcsSeen(), TCF.EncountersActive and TCF.EncountersActive())
+  -- a WoW: Forever dungeon with no Adventure zone: the last boss of its own (RealDungeons.lua)
+  local other = not last and not tier and TCF.DungeonOtherFinalKill and TCF.DungeonOtherFinalKill(run.id, encounterID)
+  if other and not run.rewarded then
+    self:Print(string.format("%s defeated: +%d TapCoins. That was the last boss, so this run is finished.", other.name, coins))
+    self:DungeonComplete(run, "boss")
+    return true
+  end
+  if last and not run.rewarded then
+    -- a place that couldn't be told (a hidden map ID and name) is the one this last boss belongs to
+    if not tier then run.tierKey = last.tier end
+    self:Print(string.format("%s defeated: +%d TapCoins. That was the last boss, so this run is finished.", last.name, coins))
+    self:DungeonComplete(run, "boss")
+    return true
+  end
+  local short = not run.rewarded and tier and TCF.DungeonFinishShort and TCF.DungeonFinishShort(tier.key)
+  if not short and not run.rewarded and not tier and type(run.id) == "number" and TCF.DUNGEON_OTHER_FINAL and TCF.DUNGEON_OTHER_FINAL[run.id] then
+    short = TCF.DUNGEON_OTHER_FINAL[run.id][2]
+  end
+  self:Print(string.format("Boss defeated: +%d TapCoins (%d boss%s this run).%s", coins, run.bosses, run.bosses == 1 and "" or "es",
+    short and (" Defeat " .. short .. " to finish the run.") or ""))
+  return false
+end
+
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ENCOUNTER_END", "LFG_COMPLETION_REWARD" }) do
   pcall(ev.RegisterEvent, ev, e)
@@ -165,11 +198,11 @@ ev:SetScript("OnEvent", function(_, event, ...)
     -- rewards for killing specific real bosses (RealBosses.lua)
     if TCF.RealBossEncounter then TCF:RealBossEncounter(encounterID, encounterName, success) end
     local run = TCF.db.dungeonRun
-    if run and not run.leftAt and safeEq(success, 1) then
-      run.bosses = run.bosses + 1
-      TCF:AddCoins(BOSS_COINS[run.type])
-      TCF:Print(string.format("Boss defeated: +%d TapCoins (%d boss%s this run).", BOSS_COINS[run.type], run.bosses, run.bosses == 1 and "" or "es"))
-    end
+    if type(run) == "table" and not run.leftAt and safeEq(success, 1) then TCF:DungeonBossKilled(run, encounterID, encounterName) end
+    -- this encounter is over, won or lost (the ones still going on: RealBosses.lua)
+    if TCF.EncounterEnded then TCF.EncounterEnded(encounterID) end
+    -- the next encounter starts with no boss units seen
+    if TCF.EncounterNpcsReset then TCF.EncounterNpcsReset() end
   elseif event == "LFG_COMPLETION_REWARD" then
     local run = TCF.db.dungeonRun
     if run and not run.leftAt then TCF:DungeonComplete(run, "lfg") end

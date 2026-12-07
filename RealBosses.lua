@@ -193,19 +193,38 @@ local function plainNumber(v)
   if v == nil or isSecret(v) or type(v) ~= "number" then return nil end
   return v
 end
+-- (1.7.17 hotfix) every NPC ID among the boss units of the current encounter, { [npcID] = true }:
+-- Dungeons.lua finds a run's last boss with it (emptied when an encounter starts and ends)
+local encounterNpcs = {}
+function TCF.EncounterNpcsSeen() return encounterNpcs end
+function TCF.EncounterNpcsReset() for k in pairs(encounterNpcs) do encounterNpcs[k] = nil end end
+-- (1.7.17 hotfix) the encounter IDs started and not ended yet, { [id] = true }: two encounters can be
+-- fought at once (BRD's Emperor and Moira), and a last boss still being fought doesn't count when
+-- the other one ends (Dungeons.lua, RealDungeons.lua)
+local activeEncounters = {}
+function TCF.EncountersActive() return activeEncounters end
+function TCF.EncounterEnded(id)
+  id = plainNumber(id)
+  if id then activeEncounters[id] = nil end
+end
 function TCF:RealBossScanBossUnits(encounterID)
   local id = plainNumber(encounterID) or currentEncounter
-  if not id then return end
   for i = 1, 5 do
     local ok, guid = pcall(UnitGUID, "boss" .. i)
-    local b = ok and TCF.REAL_BOSS_BY_NPC[TCF.NpcIdFromGUID(guid) or 0]
-    if b then encounterBoss[id] = b end
+    local npc = ok and TCF.NpcIdFromGUID(guid)
+    if npc then
+      encounterNpcs[npc] = true
+      local b = id and TCF.REAL_BOSS_BY_NPC[npc]
+      if b then encounterBoss[id] = b end
+    end
   end
 end
 
 -- ENCOUNTER_START: encounterID (the boss units are read now and when they change)
 function TCF:RealBossEncounterStart(id)
   currentEncounter = plainNumber(id)
+  if currentEncounter then activeEncounters[currentEncounter] = true end
+  TCF.EncounterNpcsReset()
   self:RealBossScanBossUnits(currentEncounter)
 end
 
@@ -320,7 +339,10 @@ ev:SetScript("OnEvent", function(_, event, a)
   if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
     inside = inInstance()
     for k in pairs(plates) do plates[k] = nil end
-    if not inside then currentEncounter = nil end
+    if not inside then
+      currentEncounter = nil; TCF.EncounterNpcsReset()
+      for k in pairs(activeEncounters) do activeEncounters[k] = nil end
+    end
     return
   elseif event == "ENCOUNTER_START" then TCF:RealBossEncounterStart(a); return
   elseif event == "INSTANCE_ENCOUNTER_ENGAGE_UNIT" then TCF:RealBossScanBossUnits(); return

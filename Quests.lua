@@ -44,7 +44,7 @@ TCF.QUEST_TEMPLATES = {
     { "Good Kitty",          "Pet your cat %s times.",                  "pets",     { 10, 20 },           { 15, 25 },      "INV_ValentinesCandy" },
     { "Frenzied Paws",       "Enter a Paw Frenzy %s times.",            "frenzies", { 2, 5 },             { 25, 45 },      "Ability_Druid_Berserk" },
     { "Growing Up",          "Gain %s level(s) on any class.",          "levels",   { 1, 2 },             { 35, 60 },      "Spell_Holy_SealOfMight" },
-    { "Dungeon Run",         "Finish %s real dungeon(s) in WoW.",       "dungeons", { 1 },                { 60 },          "INV_Misc_Key_03" },
+    { "Dungeon Run",         "Defeat the last boss of %s real dungeon(s) in WoW.", "dungeons", { 1 },                { 60 },          "INV_Misc_Key_03" },
     { "Send Them Off",       "Send %s expedition(s).",                  "expeditions", { 1, 2 },          { 30, 55 },      "INV_Misc_Map_01" },
     { "Into the Unknown",    "Clear %s new Adventure stage(s).",        "stages",   { 3, 6 },             { 30, 55 },      "INV_Misc_Map_01" },
   },

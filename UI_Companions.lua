@@ -985,7 +985,9 @@ function TCF:CreateCompanionWindow()
         else
           local _, t = TCF.CompanionTier(c)
           local real = t and not t.raid
-          cell.info:SetText("|cffffd100" .. (real and "Finish " or "Clear ") .. (t and t.name or "a dungeon") .. "|r")
+          -- (1.7.17 hotfix) a real dungeon's companion comes from its last boss (the tooltip names it;
+          -- "Beat" keeps the line short enough for the cell)
+          cell.info:SetText("|cffffd100" .. (real and "Beat " or "Clear ") .. (t and t.name or "a dungeon") .. "|r")
           cell.btn:SetText(real and "Real dungeon" or "Earned in Adventure"); cell.btn:Disable()
         end
       else
@@ -1089,7 +1091,8 @@ function TCF:RefreshCompendiumCompanions(f, ctx)
         c.info:SetText(comp.earnInfo)
       else
         local _, t = TCF.CompanionTier(comp)
-        c.info:SetText("|cffffd100" .. ((t and not t.raid) and "Finish " or "Clear ") .. (t and t.name or "a dungeon") .. (t and not t.raid and " in WoW" or "") .. "|r")
+        -- (1.7.17 hotfix) a real dungeon's companion comes from its last boss (the tooltip names it)
+        c.info:SetText("|cffffd100" .. ((t and not t.raid) and "Defeat the last boss of " or "Clear ") .. (t and t.name or "a dungeon") .. (t and not t.raid and " in WoW" or "") .. "|r")
       end
     else
       c.comp = nil; c.model:SetComp(nil); c:Hide()

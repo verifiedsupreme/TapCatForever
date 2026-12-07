@@ -81,7 +81,10 @@ def check(seed, load_addon):
               local _, nBoss = how:gsub((bossLine:gsub("%p", "%%%0")), "")
               ck(nBoss == 1, "how to get " .. it.id .. " names its boss once: " .. how)
             else
-              ck(how:find("In WoW: finish " .. t.name, 1, true) and not how:find("Adventure:", 1, true), "how to get " .. it.id .. " says finish the real dungeon: " .. how)
+              -- (1.7.17 hotfix) only the dungeon's last boss finishes a run, and the line names it
+              local last = T.DUNGEON_FINAL_BOSSES[t.key]
+              ck(how:find("In WoW: defeat the last boss of ", 1, true) and how:find(t.name, 1, true) and last and how:find(last[1].name, 1, true)
+                and not how:find("Adventure:", 1, true), "how to get " .. it.id .. " says defeat the real dungeon's last boss: " .. how)
             end
             ck(how:find(def.name .. " set (", 1, true) and how:find("cosmetic only", 1, true), "set line for " .. it.id .. ": " .. how)
             ck(not how:find("!", 1, true) and not it.name:find("!", 1, true), "no exclamation marks: " .. it.id)

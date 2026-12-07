@@ -793,7 +793,7 @@ function TCF:CreateWindow()
     if c then TCF:CompanionTooltip(GameTooltip, c)
     else
       GameTooltip:AddLine("Companion", 1, 0.82, 0)
-      GameTooltip:AddLine("A real WoW cat to keep your cat company. Buy one with TapCoins, finish a real dungeon in WoW, or clear a raid in Adventure.", 1, 1, 1, true)
+      GameTooltip:AddLine("A real WoW cat to keep your cat company. Buy one with TapCoins, defeat the last boss of a real dungeon in WoW, or clear a raid in Adventure.", 1, 1, 1, true)
     end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("Click: choose or buy companions", 0, 1, 0)

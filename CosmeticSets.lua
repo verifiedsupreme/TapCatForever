@@ -132,7 +132,9 @@ function TCF:CosmeticSetLines(it)
   if def.realDungeon then
     -- (1.7.12) the whole set at once, for finishing the real dungeon (RealDungeons.lua)
     local have, total = self:CosmeticSetProgress(def.key)
-    out[1] = string.format("In WoW: finish %s with TapCatForever on to get the whole set at once", zone or def.name)
+    -- (1.7.17 hotfix) only the last boss finishes a run
+    out[1] = string.format("In WoW: defeat %s with TapCatForever on to get the whole set at once",
+      TCF.DungeonFinishText and TCF.DungeonFinishText(def.zone) or ("the last boss of " .. (zone or def.name)))
     local words = {}
     for _, p in ipairs(def.items) do
       words[#words + 1] = (self.db and self.db.owned[p.id] and "|cff40ff40" or "") .. p.word .. (self.db and self.db.owned[p.id] and "|r" or "")

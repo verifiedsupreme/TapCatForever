@@ -16,7 +16,7 @@ def check(seed, load_addon):
       ck(b and b.shown, "the banner shows inside a dungeon while the window is open")
       local txt = b and b.text:GetText() or ""
       -- (1.7.12) finishing gives looks: the Deadmines' companion cat (it has no set)
-      ck(txt:find("You're in The Deadmines.", 1, true) and txt:find("Finish it for Alley Cat.", 1, true)
+      ck(txt:find("You're in The Deadmines.", 1, true) and txt:find("Defeat Edwin VanCleef for Alley Cat.", 1, true)
         and txt:find("Bosses this run: 0.", 1, true), "banner text: " .. txt)
       ck(txt:find("Real boss rewards: hover.", 1, true), "it says there are real boss rewards here: " .. txt)
       ck(not txt:find("!", 1, true), "no exclamation marks: " .. txt)
@@ -52,7 +52,7 @@ def check(seed, load_addon):
         local CI = T.CurrentInstance
         T.CurrentInstance = function() local h = CI(); if h then h.name = "Scarlet Monastery"; h.id = 189 end; return h end
         T:RefreshDungeonBanner()
-        ck(b.text:GetText():find("Finish it for the Scarlet Monastery set.", 1, true), "Scarlet Monastery gives its set: " .. b.text:GetText())
+        ck(b.text:GetText():find("Defeat a wing's last boss for its set and companion.", 1, true), "Scarlet Monastery gives its set: " .. b.text:GetText())
         T.CurrentInstance = CI
       end
       -- every place and state stays short

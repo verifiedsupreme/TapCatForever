@@ -2829,7 +2829,7 @@ TEST = r'''
         TCF.db.keys.dungeon = k0
         TCF.RollSkinSource = function() end
         local golden = table.concat(TCF:HowToGet(TCF.ITEMS.skin_golden), " / ")
-        check(golden:find("after a real dungeon from level 20", 1, true), "the Compendium names real dungeons for the Golden Treasure Cat: " .. golden)
+        check(golden:find("after defeating a real dungeon's last boss from level 20", 1, true), "the Compendium names real dungeons for the Golden Treasure Cat: " .. golden)
       end
       TCF.AwardChest = origAward
       -- the chat line names it in Rare blue

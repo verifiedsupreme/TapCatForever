@@ -1,4 +1,5 @@
--- TapCatForever: what finishing a real dungeon in WoW gives (1.7.12).
+-- TapCatForever: what finishing a real dungeon in WoW gives (1.7.12). A run is finished when its last
+-- boss dies (1.7.17 hotfix: TCF.DUNGEON_FINAL_BOSSES below, Dungeons.lua).
 -- Gear is earned inside TapCat (farm the bosses in Adventure); looks come from the real dungeons:
 --  * the dungeon's cosmetic set (CosmeticSets.lua, a set whose zone is a dungeon), all six pieces at
 --    once, the first time the cat you're playing finishes it
@@ -26,10 +27,130 @@ local function tierByKey(key)
 end
 TCF.TierByKey = tierByKey
 
+---------------------------------------------------------------- the last boss of each run
+-- (1.7.17 hotfix) A real run counts as finished only when its last boss dies (Dungeons.lua). Each
+-- boss: its English name, its NPC IDs (the number in its GUID, the same in every language) and its
+-- Classic Era encounter IDs. Encounter IDs and their order: the game's DungeonEncounter table
+-- (Classic Era, and WoW: Forever's where it has its own: 3584 for the Shade of Eranikus); NPC IDs:
+-- Deadly Boss Mods' Classic modules (which list the same encounter IDs).
+-- Places whose wings WoW runs as separate instances list one last boss per wing, and any of them
+-- finishes a run there (each wing is a full run in WoW).
+local function fb(name, npc, enc, wing) return { name = name, npc = npc, enc = enc, wing = wing } end
+TCF.DUNGEON_FINAL_BOSSES = {
+  rfc    = { fb("Bazzalan", { 11519 }, { 2735 }) },
+  wc     = { fb("Mutanus the Devourer", { 3654 }, { 592 }) },
+  dm     = { fb("Edwin VanCleef", { 639 }, { 2747 }) },
+  sfk    = { fb("Archmage Arugal", { 4275 }, { 2755 }) },
+  bfd    = { fb("Aku'mai", { 4829 }, { 2767, 2910 }) },
+  stocks = { fb("Bazil Thredd", { 1716 }, { 2760 }) },
+  gnomer = { fb("Mekgineer Thermaplugg", { 7800 }, { 2772 }) },
+  rfk    = { fb("Charlga Razorflank", { 4421 }, { 2778 }) },
+  sm     = { fb("Bloodmage Thalnos", { 4543 }, { 2779 }, "in the Graveyard"), fb("Arcanist Doan", { 6487 }, { 447 }, "in the Library"),
+             fb("Herod", { 3975 }, { 448 }, "in the Armory"), fb("High Inquisitor Whitemane", { 3977, 3976 }, { 450 }, "in the Cathedral") },
+  rfd    = { fb("Amnennar the Coldbringer", { 7358 }, { 2785 }) },
+  uld    = { fb("Archaedas", { 2748 }, { 554 }) },
+  zf     = { fb("Chief Ukorz Sandscalp", { 7267, 7797 }, { 600 }) },
+  mara   = { fb("Princess Theradras", { 12201 }, { 429 }) },
+  st     = { fb("Shade of Eranikus", { 5709 }, { 493, 3584 }) },
+  brd    = { fb("Emperor Dagran Thaurissan", { 9019 }, { 2790 }) },
+  brs    = { fb("Overlord Wyrmthalak", { 9568 }, { 275 }, "in Lower Blackrock Spire"),
+             fb("General Drakkisath", { 10363 }, { 3069 }, "in Upper Blackrock Spire") },
+  dim    = { fb("Alzzin the Wildshaper", { 11492 }, { 346 }, "in Dire Maul East"), fb("Prince Tortheldrin", { 11486 }, { 361 }, "in Dire Maul West"),
+             fb("King Gordok", { 11501 }, { 368 }, "in Dire Maul North") },
+  scholo = { fb("Darkmaster Gandling", { 1853 }, { 2801 }) },
+  strat  = { fb("Balnazzar", { 10812, 10813 }, { 478 }, "on the living side"), fb("Baron Rivendare", { 10440 }, { 484 }, "on the undead side") },
+  zg     = { fb("Hakkar", { 14834 }, { 793 }) },
+  mc     = { fb("Ragnaros", { 11502 }, { 672 }) },
+  ony    = { fb("Onyxia", { 10184 }, { 1084 }) },
+  aq20   = { fb("Ossirian the Unscarred", { 15339 }, { 723 }) },
+  bwl    = { fb("Nefarian", { 11583 }, { 617 }) },
+  aq40   = { fb("C'Thun", { 15589, 15727 }, { 717 }) },
+  naxx   = { fb("Kel'Thuzad", { 15990 }, { 1114 }) },
+}
+-- (1.7.17 hotfix) WoW: Forever's own dungeons (not in TCF.INSTANCE_TIER: no Adventure zone, set or
+-- companion): map ID -> the encounter ID and English name of their last boss (the encounter with the
+-- highest OrderIndex for that map in Forever's DungeonEncounter table). Killing it finishes a run
+-- there (the dungeons stat, quests, achievements and the rare skin roll).
+TCF.DUNGEON_OTHER_FINAL = {
+  [2959] = { 3303, "Shade of the Archmage" }, [2970] = { 3479, "Min'loth the Serpent" }, [2974] = { 3336, "Unbound Spirit" },
+  [2994] = { 3409, "Blazeroar" }, [2998] = { 3482, "Relic Guardian" }, [2999] = { 3354, "Rath'mael" },
+  [3001] = { 3502, "Nanaya" }, [3002] = { 3371, "Crushfist Bloodbreaker" }, [3039] = { 3451, "Overseer Mugg" },
+  [3065] = { 3496, "Durgen Dirgehammer" },
+}
+local OTHER_BY_ENC = {}
+for mapId, e in pairs(TCF.DUNGEON_OTHER_FINAL) do OTHER_BY_ENC[e[1]] = { name = e[2], map = mapId } end
+-- The last boss of a Forever-only dungeon behind a won encounter ({ name, map }), or nil. mapId: the
+-- run's map ID (nil or -1 when hidden: then the encounter ID alone decides).
+function TCF.DungeonOtherFinalKill(mapId, encounterID)
+  if type(encounterID) ~= "number" or TCF.IsSecret(encounterID) then return nil end
+  local e = OTHER_BY_ENC[encounterID]
+  if e and (type(mapId) ~= "number" or mapId == -1 or mapId == e.map) then return e end
+end
+
+local function normName(s) return (tostring(s):lower():gsub("[^%w]", "")) end
+local FINAL_BY_ENC, FINAL_BY_NPC, FINAL_BY_NAME = {}, {}, {}
+for key, list in pairs(TCF.DUNGEON_FINAL_BOSSES) do
+  for _, b in ipairs(list) do
+    b.tier = key
+    for _, id in ipairs(b.enc) do FINAL_BY_ENC[id] = b end
+    for _, id in ipairs(b.npc) do FINAL_BY_NPC[id] = b end
+    FINAL_BY_NAME[normName(b.name)] = b
+  end
+end
+
+-- The last boss behind a won encounter, or nil: by its encounter ID, then by the NPC IDs of the
+-- units seen during it (npcs: { [npcID] = true }; works in every language), then by its English
+-- name. tierKey: the run's place (nil when unknown: then any place's last boss counts). Secret
+-- values are never compared: a secret ID or name is skipped. active: the encounter IDs started and
+-- not ended yet ({ [id] = true }, RealBosses.lua): a last boss whose own encounter is still going
+-- on was pulled together with this one (BRD's Emperor and Moira) and is not counted by its NPC ID.
+function TCF:DungeonFinalBossKill(tierKey, encounterID, encounterName, npcs, active)
+  local function fits(b) if b and (not tierKey or b.tier == tierKey) then return b end end
+  local plainID = type(encounterID) == "number" and not TCF.IsSecret(encounterID)
+  if plainID and FINAL_BY_ENC[encounterID] then
+    return fits(FINAL_BY_ENC[encounterID])
+  end
+  local function stillFighting(b)
+    for _, id in ipairs(b.enc) do
+      if active and active[id] and not (plainID and id == encounterID) then return true end
+    end
+  end
+  for npc in pairs(npcs or {}) do
+    local b = fits(FINAL_BY_NPC[npc])
+    if b and not stillFighting(b) then return b end
+  end
+  if type(encounterName) == "string" and not TCF.IsSecret(encounterName) then
+    return fits(FINAL_BY_NAME[normName(encounterName)])
+  end
+end
+
+-- "the last boss of The Deadmines (Edwin VanCleef)"; for a place with wings, each wing's last boss.
+-- noWings: without the list of wings ("the last boss of a Scarlet Monastery wing"). nil for a place
+-- with no known last boss.
+function TCF.DungeonFinishText(tierKey, noWings)
+  local list = tierKey and TCF.DUNGEON_FINAL_BOSSES[tierKey]
+  local t = list and tierByKey(tierKey)
+  if not t then return nil end
+  if #list == 1 then return string.format("the last boss of %s (%s)", t.name, list[1].name) end
+  if noWings then return string.format("the last boss of a %s wing", t.name) end
+  local parts = {}
+  for i, b in ipairs(list) do parts[i] = b.name .. " " .. b.wing end
+  local last = table.remove(parts)
+  return string.format("the last boss of a %s wing (%s or %s)", t.name, table.concat(parts, ", "), last)
+end
+
+-- what finishes a run there, short: "Edwin VanCleef", or "a wing's last boss"
+function TCF.DungeonFinishShort(tierKey)
+  local list = tierKey and TCF.DUNGEON_FINAL_BOSSES[tierKey]
+  if not list then return nil end
+  return #list == 1 and list[1].name or "a wing's last boss"
+end
+
 -- the Adventure tier of a real run ({ id, name, type } from Dungeons.lua), or nil
 function TCF.RealDungeonTier(run)
   if not run then return nil end
-  local key = type(run.id) == "number" and TCF.INSTANCE_TIER[run.id]
+  -- (1.7.17 hotfix) a run whose place was unknown takes it from the last boss it killed (Dungeons.lua)
+  local key = (type(run.tierKey) == "string" and run.tierKey) or (type(run.id) == "number" and TCF.INSTANCE_TIER[run.id])
   if key then return tierByKey(key) end
   local name = type(run.name) == "string" and not TCF.IsSecret(run.name) and run.name:lower() or nil
   if not name then return nil end
@@ -191,7 +312,8 @@ function TCF:ShowDungeonReward(t, set, items, comps)
   for _, it in ipairs(wear) do look[it.slot] = it end
   f.cat:ApplyAppearance(look)
   f.wear:SetShown(#wear > 0)
-  f.note:SetText(set and string.format("The %s set is cosmetic only. Finish %s with another cat to give that cat the set too.", set.name, t.name)
+  f.note:SetText(set and string.format("The %s set is cosmetic only. Defeat %s with another cat to give that cat the set too.", set.name,
+      TCF.DungeonFinishText(t.key, true) or ("the last boss of " .. t.name))
     or "Companion cats are shared by all your cats. Choose one in the Companion Cats window.")
   f:Show()
   return f
@@ -215,6 +337,17 @@ function TCF:RefreshCompendiumReal(f, ctx)
       r.name = UI.Text(r, "GameFontNormal", nil, "LEFT"); r.name:SetPoint("LEFT", 6, 0); r.name:SetWidth(170)
       if r.name.SetWordWrap then r.name:SetWordWrap(false) end
       r.count = UI.Text(r, "GameFontHighlightSmall", nil, "RIGHT"); r.count:SetPoint("LEFT", 176, 0); r.count:SetWidth(34)
+      -- (1.7.17 hotfix) hovering the name says which boss finishes a run there
+      r:EnableMouse(true)
+      r:SetScript("OnEnter", function(s)
+        local how = s.tierKey and TCF.DungeonFinishText(s.tierKey)
+        if not how then return end
+        GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(s.tierName or "", 1, 0.82, 0)
+        GameTooltip:AddLine("In WoW: defeat " .. how .. " with TapCatForever on. Only the last boss finishes a run.", 1, 1, 1, true)
+        GameTooltip:Show()
+      end)
+      r:SetScript("OnLeave", function() GameTooltip:Hide() end)
       r.icons = {}
       for k = 1, 20 do
         local b = CreateFrame("Button", nil, r); b:SetSize(RD_ICON, RD_ICON)
@@ -255,7 +388,7 @@ function TCF:RefreshCompendiumReal(f, ctx)
     if rw.set then for _, it in ipairs(rw.set.items) do list[#list + 1] = { item = it } end end
     for _, c in ipairs(rw.companions) do list[#list + 1] = { comp = c } end
     for _, b in ipairs(rw.bossItems) do list[#list + 1] = { item = b.item } end
-    rows[#rows + 1] = { name = rw.tier.name, list = list }
+    rows[#rows + 1] = { name = rw.tier.name, key = rw.tier.key, list = list }
   end
   local any = {}
   for _, it in ipairs(TCF.ITEM_LIST) do
@@ -281,6 +414,7 @@ function TCF:RefreshCompendiumReal(f, ctx)
     if row then
       r:Show()
       r.name:SetText(row.name)
+      r.tierKey, r.tierName = row.key, row.name
       r.count:SetText((row.have == #row.list and "|cff40ff40" or "") .. row.have .. "/" .. #row.list .. (row.have == #row.list and "|r" or ""))
       for k, b in ipairs(r.icons) do
         local e = row.list[k]

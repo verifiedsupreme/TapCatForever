@@ -154,7 +154,7 @@ local function getLine(g)
     if g.chest == "heroic" then
       -- (Dungeons.lua rolls the Heroic Cache's skins after some real dungeon runs)
       local lo, hi = TCF.DUNGEON_HEROIC_SKIN_LOW or 0.10, TCF.DUNGEON_HEROIC_SKIN_HIGH or 0.25
-      return line, string.format("In WoW: or after a real dungeon from level 20: %s of runs get this same chance (%s from level 50)",
+      return line, string.format("In WoW: or after defeating a real dungeon's last boss from level 20: %s of runs get this same chance (%s from level 50)",
         pct(lo), pct(hi))
     end
     return line
@@ -168,7 +168,7 @@ local function getLine(g)
       ex and ("\"" .. ex.name .. "\"") or "any expedition")
   elseif k == "realdungeon" then
     local what = g.run == "raid" and "raid" or g.run == "any" and "dungeon or raid" or "dungeon"
-    return string.format("In WoW: finish a real %s with TapCatForever on, %s chance each time", what, pct(g.chance))
+    return string.format("In WoW: defeat the last boss of a real %s with TapCatForever on, %s chance each time", what, pct(g.chance))
   elseif k == "craft" then
     return craftLine(g.prof, g.skill, g.mats), whereLine(g.prof)
   elseif k == "renown" and TCF.HallSkinLine then   -- (1.7.17) HallOfRenown.lua
@@ -914,7 +914,7 @@ function TCF:CreateCompendium()
       or isSets and "Cosmetic sets first, then real gear sets. Hover for where to get one, click for its pieces."
       or isMats and "Every material and where it comes from. Hover for what it's used in."
       or isComp and "Every companion cat. Hover for how to get one, click one you own to choose it."
-      or isReal and "What finishing each real WoW dungeon gives: its set and companion, and its bosses' drops."
+      or isReal and "Defeat a real WoW dungeon's last boss for its set and companion. Each boss has its own drops."
       or isFaire and "Sayge's Darkmoon cards. Each shows its chance on your next draw, Sayge's Promise (pity) included."
       or "All gear is earned inside TapCat: farm the bosses in Adventure. Pick a zone, then a boss.")
     -- overall progress on cosmetics and skins

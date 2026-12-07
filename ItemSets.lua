@@ -282,7 +282,8 @@ function TCF:CosmeticSetTooltip(tt, def)
   elseif def.realDungeon then
     local zone
     for _, t in ipairs(TCF.TIERS or {}) do if t.key == def.zone then zone = t.name end end
-    tt:AddLine(string.format("In WoW: finish %s with TapCatForever on and the whole set is yours at once.", zone or def.name), 0.45, 0.75, 1, true)
+    tt:AddLine(string.format("In WoW: defeat %s with TapCatForever on and the whole set is yours at once.",
+      TCF.DungeonFinishText and TCF.DungeonFinishText(def.zone) or ("the last boss of " .. (zone or def.name))), 0.45, 0.75, 1, true)
   else
     local zone
     for _, t in ipairs(TCF.TIERS or {}) do if t.key == def.zone then zone = t.name end end

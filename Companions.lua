@@ -153,7 +153,7 @@ function TCF:CompanionState()
     end
     local msg = {}
     -- (1.7.12) a dungeon's companion comes from finishing the real dungeon, a raid's from Adventure
-    if took > tookRaid then msg[#msg + 1] = "a dungeon's companion now joins you when you finish that dungeon in WoW with TapCatForever on, so finish it again to get yours back" end
+    if took > tookRaid then msg[#msg + 1] = "a dungeon's companion now joins you when you defeat that dungeon's last boss in WoW with TapCatForever on, so do that again to get yours back" end
     if tookRaid > 0 then msg[#msg + 1] = "a raid's companion joins you when you clear that raid in Adventure, so clear it again to get yours back" end
     if refund > 0 then msg[#msg + 1] = string.format("some companions were replaced or removed, and you got your %s TapCoins back", TCF.Commas(refund)) end
     local text = "Companion cats: " .. table.concat(msg, "; ") .. "."
@@ -334,7 +334,8 @@ function TCF:CompanionTooltip(tt, c)
   else
     local _, t = TCF.CompanionTier(c)
     if t and not t.raid then
-      tt:AddLine(string.format("In WoW: finish %s with TapCatForever on to earn it.", t.name), 1, 0.82, 0, true)
+      tt:AddLine(string.format("In WoW: defeat %s with TapCatForever on to earn it.",
+        TCF.DungeonFinishText and TCF.DungeonFinishText(t.key) or ("the last boss of " .. t.name)), 1, 0.82, 0, true)
     else
       tt:AddLine(string.format("Clear %s in Adventure to earn it.", t and t.name or "a raid"), 1, 0.82, 0, true)
     end
