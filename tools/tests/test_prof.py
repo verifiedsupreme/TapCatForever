@@ -131,7 +131,8 @@ for _, f in ipairs(_frames) do
   if type(t) == "string" and t:find("Starter set|r", 1, true) then starterRows = starterRows + 1 end
 end
 check(head, "Crafting page shows Starter set 0/7 made")
-check(starterRows >= 7, "the first rows are the starter set: " .. starterRows)
+-- (1.8.0) a cloth cat's Tailoring shows 6 recipes a page: Pattern Stitch's card has the seventh row's place
+check(T.window.craftRows == 6 and starterRows >= 6, "the first rows are the starter set: " .. starterRows)
 '''
 
 
@@ -264,7 +265,15 @@ local function texts()
   return table.concat(all, "\n")
 end
 local tx = texts()
-check(tx:find("7-9 of 9", 1, true) and tx:find("Cult of the Damned (Naxxramas)", 1, true), "the page opens on the newest spots (whole pages: 7-9)")
+-- (1.8.0) while this cloth cat hasn't tried The Rare Hunt, its practice card has the sixth row's place: 5 a page
+check(T.window.spotRows == 5 and tx:find("6-9 of 9", 1, true) and tx:find("Cult of the Damned (Naxxramas)", 1, true), "the page opens on the newest spots (whole pages of 5 beside the hunt's card: 6-9)")
+T.window.spotScroll = 0; T.window:Refresh()
+check(texts():find("1-5 of 9", 1, true), "scrolled back to the first spots (1-5)")
+-- once tried, whole pages of 6 again
+T:HuntState().freeTry = true
+T.window.spotScroll = 99; T.window:Refresh()
+tx = texts()
+check(not T.window.spotRows and tx:find("7-9 of 9", 1, true) and tx:find("Cult of the Damned (Naxxramas)", 1, true), "the newest spots (whole pages: 7-9)")
 T.window.spotScroll = 0; T.window:Refresh()
 check(texts():find("1-6 of 9", 1, true), "scrolled back to the first spots")
 -- selling resets them like the others, the spots stay open

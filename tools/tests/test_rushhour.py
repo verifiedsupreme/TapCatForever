@@ -1,6 +1,6 @@
 # 1.8.0 Rush Hour at the Lion's Pride, the Cooking mini-game, and Kitchen Stars, its incremental layer
 # (KitchenData.lua, Kitchen.lua, KitchenArt.lua, UI_Kitchen.lua, UI_KitchenHub.lua) and its hooks (the
-# Professions header button, the Cooking view's button, the Compendium's source lines).
+# Professions page card under Cooking's Kitchen, the Compendium's source lines).
 # Data: 10 ranks, 15 upgrades plus Signature Dishes, 12 regulars, the Toque perks, decor, cosmetics, art.
 # The shift: a bot that plays like a decent player earns a medal at every stage, a lazy one does not,
 # the same seed gives the same orders, fires, the grill, two-dish tickets, decoys, VIPs.
@@ -12,9 +12,9 @@
 # The layer: upgrades and their rank gates, Signature Dishes and the Wall, the regulars' gifts, the Night
 # Crew (one clock, capped by your best shifts, the Cellar, tips inside the daily cap), Hang Up the Apron
 # (Toques, perks, what is kept), milestones and cosmetics once per account, merge, repair, test boosts.
-# UI: the header button, the takeover and its tabs, a played shift with the mouse, the result card, no
+# UI: the card under the Kitchen (Fresh shifts, the crew's Stars, the glow), the takeover and its tabs, a played shift with the mouse, the result card, no
 # new textures in a second shift, buying, the apron card, the locked card and the free shift, closing
-# mid-shift, the Cooking view's button. Plain text: no exclamation marks or em dashes, and the notes.
+# mid-shift, the practice offer on Cooking's locked card. Plain text: no exclamation marks or em dashes, and the notes.
 import os, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,8 +34,8 @@ def check(seed, load_addon):
     print("rush hour section (ranks, upgrades, regulars, art; a bot earns medals at every stage, the same seed "
           "gives the same shift; who plays and the free shift, tips in income seconds with Renown once and the "
           "1,500 a day cap, practice, medals, skill, Specials, coins, reputation, rare finds, garden, quests; "
-          "upgrades, Signatures, gifts, Night Crew, Toques, milestones, cosmetics, merge, repair, boosts; header "
-          "button, takeover, a played shift, tabs, apron card, locked card, Cooking button; a waiting shift after a cat "
+          "upgrades, Signatures, gifts, Night Crew, Toques, milestones, cosmetics, merge, repair, boosts; the "
+          "Kitchen's card, takeover, a played shift, tabs, apron card, locked card, the practice offer; a waiting shift after a cat "
           "switch, logout mid-shift, Specials never sold, the hide buff out of tips, milestone lines, menu tiers, "
           "gift previews, real-time clock; plain text): all checks passed")
 
@@ -855,8 +855,29 @@ def _ui(seed, load_addon):
   local win = T.window
   win:Show(); win:SelectTab(win.TAB_PROFESSIONS); win:Refresh()
   local page = win.parts.pages[win.TAB_PROFESSIONS]
-  ck(page.kitchenBtn and page.kitchenBtn:IsShown(), "the header button")
-  page.kitchenBtn.scripts.OnClick(page.kitchenBtn)
+  ck(not page.kitchenBtn and not page.gamesBtn, "no header button")
+  -- the card under Cooking's Kitchen
+  win.profSel, win.profView = "cooking", "main"
+  win:Refresh()
+  local card = page.gameCards and page.gameCards.kitchen
+  ck(card and card:IsShown() and page.gameCard == card and card.mode == "play", "the card in the Kitchen")
+  ck(card and card.name:GetText() == "Rush Hour at the Lion's Pride" and card.play:GetText() == "Play", "its name and Play")
+  ck(card and card.status:GetText():find("3 of 3 Fresh shifts ready", 1, true) and card.glow:IsShown() and card.ring:IsShown(), "Fresh shifts ready, glowing: " .. tostring(card and card.status:GetText()))
+  T:PGState("kitchen").pg.ch.n = 0
+  win:Refresh()
+  ck(card.status:GetText():find("Next Fresh shift in", 1, true) and not card.glow:IsShown(), "none ready: when the next comes, no glow: " .. tostring(card.status:GetText()))
+  T:PGRefill("kitchen")
+  -- the Night Crew's Stars waiting: a note, and a glow once their cart is full
+  local kst = T:KitchenState()
+  kst.up.crew = 1
+  local cart = T:PGIdleCart("kitchen")
+  cart.amt = 340
+  win:Refresh()
+  ck(card.note:GetText() == "Night Crew: 340 Stars waiting", "the crew's Stars: " .. tostring(card.note:GetText()))
+  kst.up.crew, cart.amt = 0, 0
+  win:Refresh()
+  ck(card.note:GetText() == "", "no crew, no note")
+  card.play.scripts.OnClick(card.play)
   local UI = T.UI.KITCHEN
   local S = UI.S
   ck(UI.view and UI.view:IsShown() and win:Takeover() == UI.view, "the takeover")
@@ -987,16 +1008,21 @@ def _ui(seed, load_addon):
   ck(S.locked:IsOpen() and not S.locked.try:IsShown(), "locked again after the free shift, no second try")
   ck(not T:KitchenNewShift(), "no second free shift")
   UI.view:Close()
-  -- the Cooking view's button
-  T:SetClass("WARRIOR")
-  ck(UI.cookBtn, "the Cooking view's button")
-  if UI.cookBtn then
-    T.UI.KitchenCookRefresh()
-    ck(UI.cookBtn:GetText():find("Rush Hour"), "its label")
-    UI.cookBtn.scripts.OnClick(UI.cookBtn)
-    ck(UI.view:IsShown(), "it opens the kitchen")
-    UI.view:Close()
-  end
+  -- the free practice shift on Cooking's locked card, gone once it is used
+  T:SetClass("WARRIOR"); cook(false)
+  win.profSel, win.profView = "cooking", "main"
+  win:Refresh()
+  local card = page.gameCards.kitchen
+  ck(card:IsShown() and card.mode == "practice" and page.gameCard == card, "the practice offer on the locked card")
+  ck(card.desc:GetText() == "Learn Cooking to play Rush Hour every day. You can try one practice round now.", "its line: " .. tostring(card.desc:GetText()))
+  ck(card.play:GetText() == "Try it" and not card.status:IsShown() and not card.glow:IsShown(), "Try it, no Fresh count")
+  card.play.scripts.OnClick(card.play)
+  ck(UI.view:IsShown() and win:Takeover() == UI.view, "it opens the kitchen")
+  UI.view:Close()
+  T:KitchenState().freeTry = true
+  win:Refresh()
+  ck(not card:IsShown() and not page.gameCard, "no offer once the free shift is used")
+  win.profSel, win.profView = nil, "main"
 ''', "ui")
 
 

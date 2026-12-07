@@ -1,6 +1,6 @@
 -- TapCatForever: Rush Hour at the Lion's Pride (1.8.0), the Cooking mini-game's screen. A takeover view
 -- (the shared scene kit, UI_ProfGames.lua) with four tabs: Kitchen (the shift), Upgrades, Regulars and
--- Apron. This file draws the shift, the side panel and the Professions page buttons; UI_KitchenHub.lua
+-- Apron. This file draws the shift, the side panel and the Professions page card; UI_KitchenHub.lua
 -- draws the other three tabs. The rules are Kitchen.lua, the numbers KitchenData.lua. Every texture is
 -- made once (pools); nothing is created while a shift runs.
 --
@@ -13,8 +13,7 @@
 --   UIK.view           the takeover, once built   UIK.S   the Kitchen scene's state (tests)
 --   UIK.Step(dt)       one logic step of the shift on screen (the Driver calls it 60 times a second)
 --   UIK.Begin()        rings the bell (the shift on screen starts)
---   UIK.HeaderButton(page, win, anchor) -> button   (the Professions page header)
---   TCF.UI.KitchenCookAttach(cookView, win) / TCF.UI.KitchenCookRefresh()   (the Cooking view's button)
+--   UIK.CARD           Rush Hour's card under Cooking's Kitchen (UI_ProfGames.lua UPG.ProfCards)
 local ADDON, TCF = ...
 local floor, min, max, abs = math.floor, math.min, math.max, math.abs
 local sin, cos, pi = math.sin, math.cos, math.pi
@@ -1378,78 +1377,51 @@ do
   end
 end
 
----------------------------------------------------------------- the Professions page header button
-function UIK.HeaderButton(page, win, anchor)
-  local Ui = U()
-  local btn = CreateFrame("Button", nil, page)
-  btn:SetSize(24, 24)
-  btn:SetPoint("LEFT", anchor, "RIGHT", 6, 0)
-  level(btn, page, 6)
-  btn.tex = tex(btn, "ARTWORK", TCF.Icon("INV_Misc_Food_15")); btn.tex:SetAllPoints(); btn.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  btn.ring = tex(btn, "OVERLAY", KIT .. "ring"); btn.ring:SetPoint("TOPLEFT", -9, 9); btn.ring:SetPoint("BOTTOMRIGHT", 9, -9)
-  btn.ring:SetVertexColor(1, 0.75, 0.3); add(btn.ring)
-  btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-  btn:SetScript("OnClick", function() TCF:PlaySound("click"); UIK.Open() end)
-  Ui.Tip(btn, function(tt)
-    tt:AddLine("Rush Hour at the Lion's Pride", 1, 0.82, 0)
-    if TCF:KitchenOpen() then
-      local n, mx = TCF:PGCharges(KD().KEY)
-      tt:AddLine("Run the busiest kitchen in Goldshire for Kitchen Stars, Trade Gold tips, Cooking skill and Chef's Specials.", 1, 1, 1, true)
-      tt:AddLine(string.format("%d of %d Fresh shifts ready.", n, mx), 0.6, 1, 0.6)
-      local st = TCF:KitchenState()
-      if st.shifts > 0 or st.toques > 0 then
-        local rank, row = TCF:KitchenRank(st)
-        tt:AddLine(string.format("Kitchen rank %d (%s), %s Kitchen Stars.", rank, row.name, big(st.stars)), 0.8, 0.8, 0.8)
-      end
-    else
-      tt:AddLine("The Cooking mini-game. It opens with Cooking, and every cat can try one free practice shift first.", 1, 1, 1, true)
-    end
-  end)
-  page.kitchenBtn = btn
-  return btn
-end
-function UIK.HeaderRefresh(page)
-  local b = page and page.kitchenBtn
-  if not b then return end
+---------------------------------------------------------------- the card under Cooking's Kitchen
+-- Rush Hour's card on the Professions page (UI_ProfGames.lua UPG.ProfCards): at the bottom of Cooking's
+-- Kitchen, and the free practice shift on Cooking's locked card for a cat that hasn't learned it
+function UIK.CardState()
   local st = TCF:KitchenState()
-  local open = TCF:KitchenOpen()
-  local show = open or not st.freeTry
-  setShown(b, show)
-  if show and open then setShown(b.ring, TCF:PGCharges(KD().KEY) > 0) else b.ring:Hide() end
+  local s = {}
+  s.status, s.ready = TCF.UI.PG.CardCharges(KD().KEY, "shifts")
+  -- the Night Crew's Kitchen Stars, waiting for you to open the kitchen (it glows once the crew stops: full)
+  if (st.up.crew or 0) >= 1 then
+    local cart = TCF:PGIdleCart(KD().KEY)
+    if cart.amt >= 1 then
+      s.note = string.format("Night Crew: %s Stars waiting", big(cart.amt))
+      if cart.full then s.ready = true end
+    end
+  end
+  return s
 end
-TCF.UI.PROF_HEADER = TCF.UI.PROF_HEADER or {}
+TCF.UI.PROF_CARDS = TCF.UI.PROF_CARDS or {}
+UIK.CARD = {
+  key = "kitchen", view = "cook", prof = "cooking",
+  name = "Rush Hour at the Lion's Pride", desc = "Cook, plate and serve for 75 seconds.",
+  learn = "Learn Cooking to play Rush Hour every day. You can try one practice round now.",
+  icon = TCF.Icon("INV_Misc_Food_15"), coords = { 0.07, 0.93, 0.07, 0.93 },
+  practice = function() return not TCF:KitchenOpen() and not TCF:KitchenState().freeTry end,
+  state = function() return UIK.CardState() end,
+  play = function() UIK.Open() end,
+  tip = function(tt, mode)
+    if mode == "practice" then
+      tt:AddLine("The Cooking mini-game: run the Lion's Pride kitchen in Goldshire for a 75 second shift. It opens with Cooking, and every cat can try one free practice shift first.", 1, 1, 1, true)
+      return
+    end
+    tt:AddLine("Run the busiest kitchen in Goldshire for Kitchen Stars, Trade Gold tips, Cooking skill and Chef's Specials. Dishes you serve there teach Cooking without using your ingredients.", 1, 1, 1, true)
+    local n, mx = TCF:PGCharges(KD().KEY)
+    tt:AddLine(string.format("%d of %d Fresh shifts ready.", n, mx), 0.6, 1, 0.6)
+    local st = TCF:KitchenState()
+    if st.shifts > 0 or st.toques > 0 then
+      local rank, row = TCF:KitchenRank(st)
+      tt:AddLine(string.format("Kitchen rank %d (%s), %s Kitchen Stars.", rank, row.name, big(st.stars)), 0.8, 0.8, 0.8)
+    end
+  end,
+}
 do
   local have = false
-  for _, h in ipairs(TCF.UI.PROF_HEADER) do if h.key == "kitchen" then have = true end end
-  if not have then
-    table.insert(TCF.UI.PROF_HEADER, { key = "kitchen", build = UIK.HeaderButton, refresh = UIK.HeaderRefresh })
-  end
-end
-
----------------------------------------------------------------- the Cooking view's button (UI_Professions.lua hook)
-function TCF.UI.KitchenCookAttach(cookView, win)
-  local Ui = U()
-  local b = Ui.Button(cookView, "Rush Hour", 190, 22, function() TCF:PlaySound("click"); UIK.Open() end)
-  b:SetPoint("TOPLEFT", 340, -50)
-  b.ring = tex(b, "BACKGROUND", KIT .. "glow"); b.ring:SetPoint("TOPLEFT", -12, 10); b.ring:SetPoint("BOTTOMRIGHT", 12, -10)
-  b.ring:SetVertexColor(1, 0.7, 0.3); add(b.ring); b.ring:SetAlpha(0.6); b.ring:Hide()
-  Ui.Tip(b, function(tt)
-    tt:AddLine("Rush Hour at the Lion's Pride", 1, 0.82, 0)
-    tt:AddLine("The Cooking mini-game: run the Lion's Pride kitchen in Goldshire for a 75 second shift. Dishes you serve there teach Cooking without using your ingredients.", 1, 1, 1, true)
-    if TCF:KitchenOpen() then
-      local n, mx = TCF:PGCharges(KD().KEY)
-      tt:AddLine(string.format("%d of %d Fresh shifts ready.", n, mx), 0.6, 1, 0.6)
-    end
-  end)
-  UIK.cookBtn = b
-end
-function TCF.UI.KitchenCookRefresh()
-  local b = UIK.cookBtn
-  if not b then return end
-  local open = TCF:KitchenOpen()
-  local n = open and TCF:PGCharges(KD().KEY) or 0
-  b:SetText(open and string.format("Rush Hour  (%d Fresh)", n) or "Rush Hour")
-  setShown(b.ring, n > 0)
+  for i, c in ipairs(TCF.UI.PROF_CARDS) do if c.key == "kitchen" then have = true; TCF.UI.PROF_CARDS[i] = UIK.CARD end end
+  if not have then table.insert(TCF.UI.PROF_CARDS, UIK.CARD) end
 end
 
 ---------------------------------------------------------------- test tools

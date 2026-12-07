@@ -12,7 +12,7 @@
 --   UIH.StartTrail()    starts a Cold Trail
 --   UIH.Press(button) / UIH.Lift() / UIH.Step(dt) / UIH.Render(e)   (the mouse and the loop)
 --   UIH.CursorOverride  fn() -> x, y in field units (tests)
---   UIH.HeaderButton(page, win, anchor) -> button   (the Professions page header)
+--   UIH.CARD           The Rare Hunt's card in the Hunting Grounds (UI_ProfGames.lua UPG.ProfCards)
 local ADDON, TCF = ...
 local floor, min, max, abs, sqrt = math.floor, math.min, math.max, math.abs, math.sqrt
 local sin, cos, pi = math.sin, math.cos, math.pi
@@ -1276,58 +1276,68 @@ do
   end
 end
 
----------------------------------------------------------------- the Professions page header button
-function UIH.HeaderButton(page, win, anchor)
-  local Ui = U()
-  local btn = CreateFrame("Button", nil, page)
-  btn:SetSize(24, 24)
-  btn:SetPoint("LEFT", anchor, "RIGHT", 6, 0)
-  if btn.SetFrameLevel and page.GetFrameLevel and page:GetFrameLevel() then btn:SetFrameLevel(page:GetFrameLevel() + 6) end
-  btn.tex = tex(btn, "ARTWORK", TCF.Icon("INV_Misc_Pelt_Wolf_01")); btn.tex:SetAllPoints(); btn.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  btn.ring = tex(btn, "OVERLAY", ART .. "mark"); btn.ring:SetPoint("TOPLEFT", -6, 6); btn.ring:SetPoint("BOTTOMRIGHT", 6, -6)
-  btn.ring:SetVertexColor(1, 0.85, 0.3)
-  btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-  btn:SetScript("OnClick", function() TCF:PlaySound("click"); UIH.Open() end)
-  Ui.Tip(btn, function(tt)
-    tt:AddLine("The Rare Hunt", 1, 0.82, 0)
-    if TCF:HuntOpen() then
-      local n, mx = TCF:HuntLeads()
-      tt:AddLine("Track, stalk and skin the rarest beasts of Azeroth for Spoor, Trade Gold, leather and trophies.", 1, 1, 1, true)
-      local ok, why = TCF:HuntReady()
-      if ok then tt:AddLine(string.format("%d of %d leads ready, %d hunts left today.", n, mx, TCF:HuntsLeft()), 0.6, 1, 0.6)
-      else tt:AddLine(why, 1, 0.6, 0.5, true) end
-    else
-      tt:AddLine("The Skinning game of Rogue, Druid, Hunter and Shaman cats. Every other cat can try one free practice hunt.", 1, 1, 1, true)
-    end
-  end)
-  page.huntBtn = btn
-  return btn
-end
--- (every Professions page refresh: reads the cat's hunt table as it is, never makes one, so a cat
--- that never opened the game keeps no hunt save; a cat with no table has every lead and hunt ready)
-function UIH.HeaderRefresh(page)
-  local b = page and page.huntBtn
-  if not b then return end
+---------------------------------------------------------------- the card in the Hunting Grounds
+-- The Rare Hunt's card on the Professions page (UI_ProfGames.lua UPG.ProfCards): in a leather cat's
+-- Hunting Grounds, in the sixth spot row's place. A cat of another family finds the free practice hunt
+-- in the same place of its own spots (Veins, Cloth Spots) until it has tried it.
+-- (every Professions page refresh: reads the cat's hunt table as it is, never makes one, so a cat that
+-- never opened the game keeps no hunt save; a cat with no table has every lead and hunt ready)
+local function huntTable()
   local s = TCF:ProfState()
-  local st = type(s) == "table" and type(s.hunt) == "table" and s.hunt or nil
-  local open = TCF:HuntOpen()
-  local show = open or not (st and st.freeTry)
-  setShown(b, show)
-  if show and open then
-    -- (Fresh Tracks: two hunting grounds owned once, read without making a save)
-    local H_ = H()
-    local ready = math.max(H_.OwnedTop(s), tonumber(s.huntReach) or 0, st and tonumber(st.reach) or 0) >= H_.READY_GROUND
-    if st and ready then ready = (TCF:HuntLeads()) > 0 and TCF:HuntsLeft() > 0 end
-    setShown(b.ring, ready)
-  else b.ring:Hide() end
+  return s, type(s) == "table" and type(s.hunt) == "table" and s.hunt or nil
 end
-TCF.UI.PROF_HEADER = TCF.UI.PROF_HEADER or {}
+function UIH.CardState()
+  local s, st = huntTable()
+  local H_ = H()
+  -- (Fresh Tracks: two hunting grounds owned once, read without making a save)
+  local reach = math.max(H_.OwnedTop(s), tonumber(s.huntReach) or 0, st and tonumber(st.reach) or 0)
+  if reach < H_.READY_GROUND then return { status = "Needs two hunting grounds" } end
+  if not st then return { status = "|cff60ff60Leads ready|r", ready = true } end
+  local n, mx, nextIn = TCF:HuntLeads()
+  local left = TCF:HuntsLeft()
+  local out = {}
+  if left <= 0 then out.status = "No hunts left today"
+  elseif n > 0 then out.status = string.format("|cff60ff60%d of %d leads ready|r", n, mx); out.ready = true
+  else out.status = "Next lead in " .. TCF.PG.Clock(nextIn) end
+  -- the Camp Scouts' Spoor, banked when you open the Hunt (a glow once their cache is full)
+  if (st.up and st.up.scouts or 0) >= 1 then
+    local cart = TCF:PGIdleCart("hunt")
+    if cart.amt >= 1 then
+      out.note = string.format("Scouts: %s Spoor waiting", big(cart.amt))
+      if cart.full then out.ready = true end
+    end
+  end
+  return out
+end
+TCF.UI.PROF_CARDS = TCF.UI.PROF_CARDS or {}
+UIH.CARD = {
+  key = "hunt", view = "spots", fam = "skinning",
+  name = "The Rare Hunt", desc = "Track, stalk and skin rare beasts.",
+  learn = "The Rare Hunt is the Skinning game of Rogue, Druid, Hunter and Shaman cats. You can try one practice hunt now.",
+  icon = TCF.Icon("INV_Misc_Pelt_Wolf_01"), coords = { 0.07, 0.93, 0.07, 0.93 },
+  practice = function()
+    local _, st = huntTable()
+    return not TCF:HuntOpen() and not (st and st.freeTry)
+  end,
+  state = function() return UIH.CardState() end,
+  play = function() UIH.Open() end,
+  tip = function(tt, mode)
+    if mode == "practice" then
+      tt:AddLine("The Skinning game of Rogue, Druid, Hunter and Shaman cats: track, stalk and skin a rare beast. Every other cat can try one free practice hunt.", 1, 1, 1, true)
+      return
+    end
+    tt:AddLine("Track, stalk and skin the rarest beasts of Azeroth for Spoor, Trade Gold, leather and trophies.", 1, 1, 1, true)
+    local ok, why = TCF:HuntReady()
+    if ok then
+      local n, mx = TCF:HuntLeads()
+      tt:AddLine(string.format("%d of %d leads ready, %d hunts left today.", n, mx, TCF:HuntsLeft()), 0.6, 1, 0.6)
+    else tt:AddLine(why, 1, 0.6, 0.5, true) end
+  end,
+}
 do
   local have = false
-  for _, h in ipairs(TCF.UI.PROF_HEADER) do if h.key == "hunt" then have = true end end
-  if not have then
-    table.insert(TCF.UI.PROF_HEADER, { key = "hunt", build = UIH.HeaderButton, refresh = UIH.HeaderRefresh })
-  end
+  for i, c in ipairs(TCF.UI.PROF_CARDS) do if c.key == "hunt" then have = true; TCF.UI.PROF_CARDS[i] = UIH.CARD end end
+  if not have then table.insert(TCF.UI.PROF_CARDS, UIH.CARD) end
 end
 
 ---------------------------------------------------------------- test tools

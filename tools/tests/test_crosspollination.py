@@ -1,7 +1,7 @@
 # 1.8.0 Cross-Pollination, the Herbalism mini-game, and the Grove, its incremental layer (GroveData.lua,
 # GroveBed.lua, Grove.lua, GroveArt.lua, UI_Grove.lua, UI_GroveHub.lua) and its hooks (the kit's
 # function-valued charge interval and overflow charges, the garden's growth and harvest hooks, the
-# Professions header buttons, the garden's Bless button, the Compendium's source lines).
+# Professions page card under the garden, the garden's Bless button, the Compendium's source lines).
 # Data: 5 beds with growable flowers, 12 hybrids (9 secret, 3 triples) whose flowers grow in their bed,
 # 14 upgrades and their prices, Grove Mastery ranks, every texture on disk.
 # The bed: a bot that flies like a quick player reaches an S on every bed with the upgrades, the same
@@ -15,7 +15,7 @@
 # (gain, minimum, keeps, resets), Grove Mastery (perks, titles, items, TapCoins once per account),
 # milestones, the garden's growth and Blessed Seeds, a sale giving blessings back, merge, repair of broken
 # saves, the Trade Quest counter, the Apiarist perk, test boosts.
-# UI: the header button, the takeover and its four tabs, flying the bee with the cursor, the result card,
+# UI: the card under the garden (Fresh rounds, Nectar, the hive), the Grove readout beside Renown, the takeover and its four tabs, flying the bee with the cursor, the result card,
 # buying, the Swarm card, the locked card and the free round, no new textures once warm, the garden's
 # Bless button. Plain text: no exclamation marks or em dashes in player-facing strings and the notes.
 import os, re
@@ -41,7 +41,7 @@ def check(seed, load_addon):
           "free round, Fresh gold in income seconds with Renown once, Nectar, seeds, reputation, TapCoins, skill, "
           "caps per cat and per account; hybrids, Swiftthistle, Wildvine, Black Lotus and pity, lore; upgrades, "
           "hive warm, cold and Cellar, auto rounds, Swarm, Mastery, milestones; garden growth and blessings, "
-          "merge, repair, quests, perk, boosts; the leaderboard's Grove Mastery field and board; header button, takeover, flying, tabs, locked card, pools, "
+          "merge, repair, quests, perk, boosts; the leaderboard's Grove Mastery field and board; the garden's card, takeover, flying, tabs, locked card, pools, "
           "Bless button; plain text): all checks passed")
 
 
@@ -843,11 +843,17 @@ def _ui(seed, load_addon):
   win:SelectTab(win.TAB_PROFESSIONS)
   win:Refresh()
   local page = win.parts.pages[win.TAB_PROFESSIONS]
-  ck(page.groveBtn and page.groveBtn:IsShown(), "header button")
+  ck(not page.groveBtn and not page.gamesBtn, "no header button")
   ck(page.headerRefresh, "the header refresh")
+  -- the card under the garden
+  win.profSel, win.profView = "herbalism", "main"
+  win:Refresh()
+  local card = page.gameCards and page.gameCards.grove
+  ck(card and card:IsShown() and page.gameCard == card and card.mode == "play", "the card under the garden")
+  ck(card and card.status:GetText():find("of 4 Fresh rounds ready", 1, true) and card.glow:IsShown(), "Fresh rounds ready, glowing: " .. tostring(card and card.status:GetText()))
   -- the Grove beside the Renown line: hidden until the cat has made Nectar
   ck(page.groveInfo and not page.groveInfo:IsShown(), "no Grove readout before any Nectar")
-  ck(not page.groveBtn.count:IsShown() and not page.groveBtn.jelly:IsShown(), "no count on the button before any Nectar")
+  ck(card.note:GetText() == "", "no Nectar on the card before any Nectar")
   local gst = T:GroveState()
   gst.nectar, gst.ever = 1234, 1234
   win:Refresh()
@@ -867,16 +873,20 @@ def _ui(seed, load_addon):
   renownW = 160
   win:Refresh()
   ck(not page.groveInfo:IsShown(), "no room beside a long Renown line: hidden")
-  -- the short form on the Herbalism button always shows: the Nectar count and the Mastery pip
-  ck(page.groveBtn.count:IsShown() and page.groveBtn.count:GetText() == "1.2K", "the Nectar count on the button: " .. tostring(page.groveBtn.count:GetText()))
-  ck(page.groveBtn.jelly:IsShown() and page.groveBtn.jelly.text:GetText() == "10", "the Grove Mastery pip on the button")
+  -- the card always has the short form: the Nectar and the Mastery
+  ck(card.note:GetText() == "Nectar 1.2K, Grove Mastery 10", "Nectar and Mastery on the card: " .. tostring(card.note:GetText()))
   ck(UI.ShortCount(950) == "950" and UI.ShortCount(12345) == "12K" and UI.ShortCount(3.46e6) == "3.4M" and UI.ShortCount(1.25e9) == "1.2B", "short counts")
-  -- the Herbalism button's tooltip always has both
+  -- the card's tooltip has both
   local tipped = false
   GameTooltip.AddLine = function(_, t) if tostring(t):find("Grove Mastery 10", 1, true) then tipped = true end end
-  page.groveBtn.scripts.OnEnter(page.groveBtn)
+  card.scripts.OnEnter(card)
   GameTooltip.AddLine = nil
-  ck(tipped, "the button's tooltip has Nectar and Grove Mastery")
+  ck(tipped, "the card's tooltip has Nectar and Grove Mastery")
+  -- the hive's Nectar waiting, and the Bless mode hint
+  gst.up.hive, gst.honey = 1, 5000
+  win:Refresh()
+  ck(card.note:GetText() == "Hive: 5.0K Nectar waiting", "the hive on the card: " .. tostring(card.note:GetText()))
+  gst.up.hive, gst.honey = 0, 0
   page.renownText.GetStringWidth = nil
   page.groveInfo.text.GetStringWidth = nil
   win:Refresh()
@@ -898,7 +908,7 @@ def _ui(seed, load_addon):
   T:PGAccount("grove").rankPaid = 0
   gst.nectar, gst.ever, gst.rj = 0, 0, 0
   win:Refresh()
-  page.groveBtn.scripts.OnClick(page.groveBtn)
+  card.play.scripts.OnClick(card.play)
   local S = UI.S
   ck(UI.view and UI.view:IsShown() and win:Takeover() == UI.view, "opens as a takeover")
   ck(UI.view.help:IsShown(), "the help card the first time")
@@ -1138,7 +1148,10 @@ def _ui(seed, load_addon):
   setHerb(false)
   T:SetClass("WARRIOR")
   win:Refresh()
-  ck(page.groveBtn:IsShown(), "the button for the free round")
+  win.profSel, win.profView = "herbalism", "main"
+  win:Refresh()
+  local pcard = page.gameCards.grove
+  ck(pcard:IsShown() and pcard.mode == "practice" and pcard.desc:GetText() == "Learn Herbalism to play Cross-Pollination every day. You can try one practice round now.", "the free round on Herbalism's locked card")
   UI.Open("play")
   ck(S.locked:IsShown(), "the locked card")
   S.locked.try.scripts.OnClick(S.locked.try)
@@ -1147,7 +1160,7 @@ def _ui(seed, load_addon):
   ck(S.round.done and S.res.nectar == 0 and S.res.free, "nothing paid")
   UI.view:Close()
   win:Refresh()
-  ck(not page.groveBtn:IsShown(), "no button once the free round is used")
+  ck(not pcard:IsShown() and not page.gameCard, "no offer once the free round is used")
   UI.Open("play")
   ck(S.locked:IsShown() and not S.locked.try:IsShown(), "the locked card, no free round")
   UI.view:Close()

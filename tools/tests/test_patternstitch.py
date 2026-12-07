@@ -1,6 +1,6 @@
 # 1.8.0 Pattern Stitch, the Tailoring mini-game (PatternStitchData.lua, PatternStitch.lua,
 # PatternStitchArt.lua, UI_PatternStitch.lua) and its hooks (the kit's function-valued idle.offline,
-# the Masterwork bonus and used lists, the Professions header buttons, the Compendium's source lines).
+# the Masterwork bonus and used lists, the Professions page card in Tailoring, the Compendium's source lines).
 # Data: 18 patterns, 3 a cloth tier, every one inside the cloth and sewable to an S at a fair pace,
 # pins and glints where they belong, the Twin Needle's half-size copy.
 # Rules: who plays (cloth cats) and the one free practice round for the rest; Fresh rounds pay seconds
@@ -15,7 +15,7 @@
 # crest per class, paid at the best cloth tier) and the Twin Needle; the Silver Thimble hand tool; Season close (gain, minimum, keeps, a weekly spool, no caps refilled); milestones
 # (items once per cat, TapCoins once per account, titles, Bobbin); merge; repair of broken saves; the
 # Trade Quest counter; the Nimble Needle perk (cloth cats only); test boosts.
-# UI: the header button, the takeover and its four tabs, sewing with the cursor, the result card,
+# UI: the card in the Tailoring view (and the free round's offer in Blacksmithing), the takeover and its four tabs, sewing with the cursor, the result card,
 # buying, closing a Season, the locked card and the free round, no new textures once warm, the
 # result card's room for every line (after the grade stamp), the Workroom wall in the Guild view,
 # a class switch on another tab, the free round's card, the kittens' basket on opening, compact.
@@ -36,7 +36,7 @@ def check(seed, load_addon):
     print("pattern stitch section (patterns and seams, who plays, Fresh gold in income seconds with Renown once, "
           "caps per cat and per account, spools and the Tailor's Eye, rare finds, skill, upgrades and Workroom "
           "tiers, kittens and the Spool Winder, Bolts, Monograms, Twin Needle, Seasons, milestones, merge, repair, "
-          "quests, perk, boosts; header button, takeover, sewing, tabs, locked card, pools; plain text): "
+          "quests, perk, boosts; the Tailoring card, takeover, sewing, tabs, locked card, pools; plain text): "
           "all checks passed")
 
 
@@ -706,8 +706,19 @@ def _ui(seed, load_addon):
   win:SelectTab(win.TAB_PROFESSIONS)
   win:Refresh()
   local page = win.parts.pages[win.TAB_PROFESSIONS]
-  ck(page.psBtn and page.psBtn:IsShown(), "header button")
-  page.psBtn.scripts.OnClick(page.psBtn)
+  ck(not page.psBtn and not page.gamesBtn, "no header button")
+  -- the card in the Tailoring view, in the seventh recipe row's place
+  win.profSel, win.profView = nil, "craft"
+  win:Refresh()
+  local card = page.gameCards and page.gameCards.ps
+  ck(card and card:IsShown() and page.gameCard == card and card.mode == "play" and win.craftRows == 6, "the card in Tailoring, 6 recipes a page")
+  ck(card and card.status:GetText():find("of 4 Fresh rounds ready", 1, true) and card.glow:IsShown(), "Fresh rounds, glowing: " .. tostring(card and card.status:GetText()))
+  win.profView = "main"
+  win:Refresh()
+  ck(not card:IsShown() and not win.craftRows, "not in the Cloth Spots")
+  win.profView = "craft"
+  win:Refresh()
+  card.play.scripts.OnClick(card.play)
   local S = UI.S
   ck(UI.view and UI.view:IsShown() and win:Takeover() == UI.view, "opens as a takeover")
   ck(UI.view.help:IsShown(), "the help card the first time")
@@ -844,7 +855,11 @@ def _ui(seed, load_addon):
   -- a warrior: the locked card and the free round
   T:SetClass("WARRIOR")
   win:Refresh()
-  ck(page.psBtn:IsShown(), "the button for the free round")
+  win.profSel, win.profView = nil, "craft"
+  win:Refresh()
+  local pcard = page.gameCards.ps
+  ck(pcard:IsShown() and pcard.mode == "practice" and win.craftRows == 6, "the free round in Blacksmithing")
+  ck(pcard.desc:GetText() == "Pattern Stitch is the Tailoring game of Mage, Priest and Warlock cats. You can try one practice round now.", "its line")
   UI.Open("sew")
   ck(S.locked:IsShown(), "the locked card")
   S.locked.try.scripts.OnClick(S.locked.try)
@@ -857,7 +872,7 @@ def _ui(seed, load_addon):
   ck(S.locked:IsShown() and not S.locked.try:IsShown(), "the locked card comes back")
   UI.view:Close()
   win:Refresh()
-  ck(not page.psBtn:IsShown(), "no button once the free round is used")
+  ck(not pcard:IsShown() and not win.craftRows, "no offer once the free round is used: 7 recipes a page again")
   UI.Open("sew")
   ck(S.locked:IsShown() and not S.locked.try:IsShown(), "the locked card, no free round")
   UI.view:Close()
