@@ -4,7 +4,7 @@ The Darkmoon Faire, a mine to dig down to Ragnaros, four profession mini-games a
 **The Darkmoon Faire is in town**
 - Open it from the Darkmoon Faire button on the Quests page or the ticket at the top of the window. It runs on Prize Tickets, earned only by playing, and every account gets 100 to start: 10 free draws.
 - Spend 10 tickets to draw from Sayge's Darkmoon Deck. A draw can be one of 32 real Darkmoon cards in four decks, a Faire prize or the featured Legendary, which changes every other Tuesday. Draw one, a Spread of Five or up to 100 at once, and Sayge gives you a free card every day.
-- You can always see the odds. You're sure to get a Rare or better at least every 10 draws, an Epic within 30 and a Legendary within 89.
+- You can always see the odds. You're sure to get a Rare or better at least every 10 draws, an Epic within 30 and a Legendary within 89. Sayge's Promise shows how close you are, and after a big deal it tells you how many cards after your Legendary already count toward the next one.
 - Every card is turned over on the table with a glow that climbs to its true colour, and a Legendary gets a big moment of its own. Turn off "Full reveals" in Settings to see them all at once.
 - A second copy makes a card Gilded. Lhara's Curios trades extra copies for Faire Tokens and sells cards you're missing, and a full deck turned in to Professor Paleo pays a Heroic Cache, 1,000 TapCoins and a title.
 - Prizes include gear for the cat you pick, Trade Gold and Sayge's Dark Fortunes: 10% more damage, health or attack speed for 2 hours, kept until you use them.
@@ -38,7 +38,7 @@ The Darkmoon Faire, a mine to dig down to Ragnaros, four profession mini-games a
 - The statue button next to Bag on the Professions page opens the Tycoon's Monument, a statue of your cat that all your cats build together with Trade Gold. Selling a business never takes it down.
 - Each tier gives every cat 1% more Trade Gold and a one-time TapCoin reward: 50 TapCoins per tier number, up to 1,000. Tier 1 costs 120,000 Trade Gold.
 - It turns bronze at tier 5, silver at 10, gold at 15, mithril at 20 and diamond at 30, with the titles Tycoon, Trade Prince and Magnate along the way.
-- From tier 1, a goblin goldsmith sells you TapCoins for Trade Gold, up to 300 a week for your whole account. The Leaderboard has a new Tycoons board.
+- From tier 1, a goblin goldsmith sells you TapCoins for Trade Gold, up to 5,000 a week for your whole account. Each coin costs a little more than the last, and the prices start fresh every week. The Leaderboard has a new Tycoons board.
 
 <!-- message break -->
 
@@ -99,5 +99,6 @@ The Darkmoon Faire, a mine to dig down to Ragnaros, four profession mini-games a
 - Titles in party profiles: click a party member's cat to see the title they picked, and yours shows to them too. Friends who haven't updated yet just won't show a title.
 
 **Fixes**
+- A real dungeon's set, companion and rare skins now come only from defeating its last boss, such as Edwin VanCleef in the Deadmines. Wiping and leaving no longer counts. In dungeons with wings, like Scarlet Monastery and Dire Maul, each wing's last boss finishes that wing. Every boss still gives its TapCoins, and anything you already earned stays yours.
 - The walking companion no longer slowly grows and sinks the longer you play.
 - Your cat's face changes smoothly, without a flash.
