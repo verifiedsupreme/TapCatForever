@@ -19,6 +19,7 @@ SALT, SALT2 = "#f7f4ea", "#d9d3c2"
 AMBER, AMBER2, AMBERL = "#ffb63a", "#e07c18", "#ffe6a0"
 CROC, CROC2, CROCL = "#5f8f5a", "#3f6a44", "#8dbb7a"
 RAPT, RAPT2, RAPTL = "#d2924a", "#8a4e26", "#f0c286"
+HIDE, HIDE2, HIDEL = "#8f8a4e", "#4a3220", "#b9b47c"  # olive-khaki raptor hide, no fur shares it
 RUSSET = "#b4552e"
 WOOD, WOOD2 = "#7a5232", "#a2734a"
 DMAW = "#b83a2c"
@@ -35,12 +36,14 @@ def poly(pts):
     return "M " + " L ".join("%.1f %.1f" % p for p in pts) + " Z"
 
 def rune(x, y, r, col=TEAL, w=2.2):
-    """a small titan rune: a ring with a notch and a bar"""
-    return ('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="none" stroke="%s" stroke-width="%s"/>' % (x, y, r, col, w)
-            + LN("M %.1f %.1f L %.1f %.1f" % (x, y - r * 1.5, x, y + r * 0.4), col, w))
+    """a small titan rune: a diamond crossed by a level bar, with a dot above and below"""
+    d = r * 1.25
+    return (LN("M %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (x, y - d, x + d, y, x, y + d, x - d, y), col, w)
+            + LN("M %.1f %.1f L %.1f %.1f" % (x - d - 2.5, y, x + d + 2.5, y), col, w)
+            + CI(x, y - d - 3.6, 1.5, col, 0) + CI(x, y + d + 3.6, 1.5, col, 0))
 
 # ---------------------------------------------------------------- helm: Relic Guardian's Titan Visor (head space)
-DOME = "M 40 108 Q 30 18 128 12 Q 226 18 216 108 L 208 146 Q 194 156 182 146 L 184 106 Q 128 92 72 106 L 74 146 Q 62 156 48 146 Z"
+DOME = "M 40 108 Q 24 10 128 12 Q 232 10 216 108 L 208 146 Q 194 156 182 146 L 184 106 Q 128 92 72 106 L 74 146 Q 62 156 48 146 Z"
 SLIT = "M 64 90 Q 128 72 192 90 L 188 101 Q 128 85 68 101 Z"
 DIAL = (128, 42, 20)
 
@@ -146,7 +149,7 @@ def pauldron():
     rim = "M %d %d Q %d %d %d %d" % (cx - 34, cy + 8, cx - 4, cy + 26, cx + 30, cy + 10)
     s += LN(rim, INK, 10) + LN(rim, SALT2, 6) + LN(rim, SALT, 2.5)
     cx, cy = SH_C
-    s += '<g transform="translate(%d %d) scale(1.2) translate(%d %d)">%s</g>' % (cx - 4, cy + 2, -cx, -cy, croc_head())
+    s += '<g transform="translate(%d %d) scale(1.2) translate(%d %d)">%s</g>' % (cx + 12, cy + 2, -cx, -cy, croc_head())
     return BOTH(s)
 
 def pauldron_mask():
@@ -163,12 +166,14 @@ def slash(i, w):
 NECK_Y = 132
 
 def chest():
-    s = P(BODY_OUT, RAPT, 5)
+    s = P(BODY_OUT, HIDE, 5)
     stripes = ""
     for i, x in enumerate(range(64, 206, 22)):
         stripes += P("M %d 112 Q %d 150 %d 162 Q %d 190 %d 216 L %d 216 Q %d 186 %d 160 Q %d 146 %d 112 Z" % (
-            x, x - 8, x + 2, x - 6, x + 2, x + 10, x + 4, x + 10, x + 2, x + 8), RAPT2, 0)
-    stripes += P("M 60 170 Q 128 186 200 170 L 200 216 L 60 216 Z", RAPTL, 0)
+            x, x - 8, x + 2, x - 6, x + 2, x + 10, x + 4, x + 10, x + 2, x + 8), HIDE2, 0)
+    stripes += P("M 60 170 Q 128 186 200 170 L 200 216 L 60 216 Z", HIDEL, 0)
+    # a thick dark leather trim just inside the edge, so the vest reads as a garment on every fur
+    stripes += LN(BODY_OUT, PEAT2, 16)
     s += '<defs><clipPath id="exbody"><path d="%s"/></clipPath></defs><g clip-path="url(#exbody)">%s</g>' % (BODY_OUT, stripes)
     s += P(BODY_OUT, "none", 5)
     # the front opening with leather lacing
@@ -230,7 +235,7 @@ def cape_quills(k):
         pts = qpts(*side, n=8)
         sg = -1 if pts[0][0] < 128 else 1
         for i, (x, y) in enumerate(pts[2::2]):
-            ang = sg * (55 + i * 4 + (rnd.random() - 0.5) * 16 + (k - 1) * 6)
+            ang = sg * (55 + i * 4 + (rnd.random() - 0.5) * 16 + (k - 1) * 12)
             col = RUSSET if i % 2 else MOSS
             s += quill(x, y, ang, 22 + i * 1.5, 7, col, RAPTL if col == RUSSET else MOSSL, 2.6)
     return s
@@ -271,7 +276,8 @@ def staff_chips(k):
     for j in range(3):
         a = math.radians(j * 120 + k * 30)
         x, y = math.cos(a) * 26, -166 + math.sin(a) * 9
-        s += P(poly([(x, y - 6), (x + 4, y), (x, y + 6), (x - 4, y)]), TEALL if j else TEAL, 2.2)
+        chip = poly([(x, y - 8), (x + 5.2, y), (x, y + 8), (x - 5.2, y)])
+        s += blur(CI(x, y, 9, TEAL, 0)) + LN(chip, TEAL2, 1) + '<path d="%s" fill="%s"/>' % (chip, TEALL if j else TEAL)
     return RHAND(s)
 
 # ---------------------------------------------------------------- aura: Highland Horror's Timeless Mist
@@ -292,7 +298,7 @@ def roots(k):
             s += EL(tx + sg * 3, ty - 2, 6, 3.5, MOSSL, 2.2, -sg * 30)
     return s
 
-MISTC = [0.55, 1.0, 0.9]
+MISTC = [0.85, 1.0, 0.95]
 SET = {
     "key": "excav", "name": "Excavation Site", "foreverDungeon": "excav", "lua": "ExcavationSite", "file": "excavation_site",
     "about": "Excavation Site set: a Titan dig site in the Wetlands frozen in time, titan steel and teal rune light, crocolisk and raptor hide, given whole for finishing Excavation Site: Wetlands in WoW.",
@@ -305,8 +311,10 @@ SET = {
              {"kind": "pulse", "key": K(A("visor"), "eye"), "a": [0.25, 1.0], "speed": 2.0, "blend": "ADD"},
              {"kind": "pulse", "key": K(A("visor"), "dial"), "a": [0.1, 0.6], "speed": 1.0, "blend": "ADD"},
              {"kind": "flip", "keys": [K(A("visor"), "fl%d" % i) for i in range(1, 5)], "fps": 1.5},
-             {"kind": "particles", "sprite": "t_sparkle", "n": 4, "box": [100, 10, 412, 250], "vx": [-4, 4], "vy": [-4, 4], "life": [2.5, 3.5],
-              "size": [24, 34], "color": TEALC, "at": "front"},
+         ] + [
+             {"kind": "particles", "sprite": "t_sparkle", "n": n, "box": box, "vx": [-4, 4], "vy": [-4, 4], "life": [2.5, 3.5],
+              "size": [24, 34], "color": TEALC, "at": "front"}
+             for n, box in ((2, [60, 0, 452, 80]), (1, [40, 60, 120, 240]), (1, [392, 60, 472, 240]))
          ]},
         {"id": "set_excav_shoulders", "slot": "shoulder", "kind": "shoulder", "art": A("shoulders"), "name": "Saltspine Crocscale Pauldrons", "rarity": 4,
          "icon": "INV_Shoulder_14", "boss": "Saltspine", "word": "shoulders",
@@ -332,9 +340,9 @@ SET = {
          "anim": [
              {"kind": "flip", "keys": [K(A("cape"), "fl%d" % i) for i in range(1, 4)], "fps": 4},
              {"kind": "particles", "sprite": "a_glow", "n": 3, "box": [40, 260, 110, 400], "vx": [-30, -14], "vy": [-8, 6], "life": [1.6, 2.4],
-              "size": [12, 20], "color": [0.7, 1.0, 0.4], "sway": 6, "blend": "ADD", "at": "behind"},
+              "size": [20, 30], "color": [0.8, 1.0, 0.5], "sway": 6, "blend": "ADD", "at": "behind"},
              {"kind": "particles", "sprite": "a_glow", "n": 3, "box": [402, 260, 472, 400], "vx": [14, 30], "vy": [-8, 6], "life": [1.6, 2.4],
-              "size": [12, 20], "color": [0.7, 1.0, 0.4], "sway": 6, "blend": "ADD", "at": "behind"},
+              "size": [20, 30], "color": [0.8, 1.0, 0.5], "sway": 6, "blend": "ADD", "at": "behind"},
          ]},
         {"id": "set_excav_staff", "slot": "main", "kind": "weapon", "art": A("staff"), "name": "Dragonmaw Relic-Shard Staff", "rarity": 5,
          "icon": "INV_Staff_13", "boss": "Relic Guardian", "word": "staff",
@@ -352,14 +360,15 @@ SET = {
          "layers": dict(frames(3, roots), mist=mist_mask()),
          "anim": [
              {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [0.3, 0.95, 0.85], "a": [0.15, 0.4], "speed": 1.0, "blend": "ADD", "at": "behind"},
-             {"kind": "glint", "sprite": "a_glow", "n": 2, "spots": [[40, 60, 200, 260], [312, 60, 472, 260]], "size": [240, 340], "life": 0.6, "gap": [1.0, 2.4],
-              "color": [0.9, 1.0, 1.0], "blend": "ADD", "at": "behind"},
-             {"kind": "glint", "sprite": "a_spark", "n": 2, "spots": [[30, 40, 170, 220], [342, 40, 482, 220]], "size": [100, 150], "life": 0.5, "gap": [0.9, 2.2],
+             {"kind": "glint", "sprite": "a_glow", "n": 2, "spots": [[0, 0, 140, 200], [372, 0, 512, 200]], "size": [240, 340], "life": 0.35, "gap": [1.5, 3.0],
+              "color": [1, 1, 1], "blend": "ADD", "at": "behind"},
+             {"kind": "glint", "sprite": "a_catglow", "n": 1, "spots": [[256, 256, 256, 256]], "size": [512, 512], "life": 0.25, "gap": [3.0, 5.0],
               "color": [1, 1, 1], "blend": "ADD", "at": "behind"},
              {"kind": "flip", "keys": [K("fx_excav_mist", "fl%d" % i) for i in range(1, 4)], "fps": 2, "at": "behind"},
-             {"kind": "scroll", "sprite": "a_nebula", "mask": K("fx_excav_mist", "mist"), "scale": 160, "vx": 12, "vy": 0, "color": MISTC, "alpha": 0.85, "at": "front"},
-             {"kind": "particles", "sprite": "t_sparkle", "n": 6, "box": [40, 80, 472, 440], "vx": [-3, 3], "vy": [-3, 3], "life": [3.0, 4.5],
-              "size": [18, 28], "color": TEALC, "at": "front"},
+             {"kind": "scroll", "sprite": "a_glow", "mask": K("fx_excav_mist", "mist"), "scale": 110, "vx": 12, "vy": 0, "color": MISTC, "alpha": 0.6, "at": "front"},
+             # motes hang still in the mist behind the cat, around its outline, never on its face
+             {"kind": "particles", "sprite": "t_sparkle", "n": 7, "box": [20, 40, 492, 450], "vx": [-3, 3], "vy": [-3, 3], "life": [3.0, 4.5],
+              "size": [18, 28], "color": TEALC, "at": "behind"},
          ]},
     ],
 }
