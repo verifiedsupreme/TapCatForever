@@ -11,6 +11,7 @@ SETS = {
     "mc": "Ragnaros", "sm": "High Inquisitor Whitemane", "uld": "Archaedas", "zf": "Chief Ukorz Sandscalp",
     "mara": "Princess Theradras", "st": "Shade of Eranikus", "brd": "Emperor Dagran Thaurissan",
     "brs": "General Drakkisath", "dim": "Immol'thar", "scholo": "Darkmaster Gandling", "strat": "Baron Rivendare",
+    "gnomer": "Mekgineer Thermaplugg",
 }
 
 
@@ -96,7 +97,9 @@ def check(seed, load_addon):
       end
       local nDungeon = 0
       for _, d in ipairs(T.COSMETIC_SETS) do if not d.prof and not d.chest and not d.faire and not d.deepdelve then nDungeon = nDungeon + 1 end end   -- (1.8.0) the Darkmoon Carnival set is the Faire's, the Deepdelve sets Deepdelve's
-      ck(nSets == 11 and nDungeon == 11, "11 dungeon sets: " .. nSets .. " / " .. nDungeon)
+      local nWant = 0
+      for _ in pairs(WANT) do nWant = nWant + 1 end
+      ck(nSets == nWant and nDungeon == nWant, nWant .. " dungeon sets: " .. nSets .. " / " .. nDungeon)
       local nBoss = 0
       for b, list in pairs(T.BOSS_COSMETICS) do nBoss = nBoss + 1; ck(#list >= 1, "boss list not empty: " .. b) end
       ck(nBoss == 6, "6 Molten Core bosses give a set piece in Adventure: " .. nBoss)
@@ -190,5 +193,5 @@ def check(seed, load_addon):
     if r:
         raise AssertionError("art sets section:\n" + r)
     g = lua.globals()
-    print("art sets section (11 sets x 6 pieces, 10 from real dungeons and Molten Core's 6 bosses in BOSS_COSMETICS, Compendium set lines, budget, most textures: %s; %d shoulder icons with drawings for %d items, Gear page cat): all checks passed"
-          % (g.__worst, g.__nShoulderIcons, g.__nShoulderItems))
+    print("art sets section (%d sets x 6 pieces, %d from real dungeons and Molten Core's 6 bosses in BOSS_COSMETICS, Compendium set lines, budget, most textures: %s; %d shoulder icons with drawings for %d items, Gear page cat): all checks passed"
+          % (len(SETS), len(SETS) - 1, g.__worst, g.__nShoulderIcons, g.__nShoulderItems))

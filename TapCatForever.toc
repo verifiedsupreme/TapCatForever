@@ -38,6 +38,7 @@ Sets\BlackrockSpire.lua
 Sets\DireMaul.lua
 Sets\Scholomance.lua
 Sets\Stratholme.lua
+Sets\Gnomeregan.lua
 Sets\MoonclothRegalia.lua
 Sets\FelweaveShroud.lua
 Sets\Spellfire.lua
