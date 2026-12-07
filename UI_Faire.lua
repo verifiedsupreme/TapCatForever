@@ -543,7 +543,11 @@ local function buildPity(v, p)
         tt:AddLine(string.format("Every %dth draw without a Rare or better is Rare or better for sure (Rare or Epic at the base odds' ratio).", F.RARE_EVERY), 1, 1, 1, true)
       end
       tt:AddLine(string.format("Draws since the last one: %d.", pz[r.key] or 0), 0.4, 1, 0.4)
+      -- a Legendary (or Epic or better) part way through a deal: the cards after it already count
+      local since = r.key ~= "r" and TCF.FaireSinceText(pz, r.key)
+      if since then tt:AddLine(since, 1, 0.82, 0, true) end
     end)
+    bar.hot = hot
     m.bars[i] = bar
   end
   m.line = Text(m, "GameFontHighlightSmall", nil, "LEFT"); m.line:SetPoint("TOPLEFT", 12, -86); m.line:SetWidth(512)
@@ -564,7 +568,9 @@ local function buildPity(v, p)
         bar.txt:SetText(string.format("%d of %d, sure in %d", n, r.hard, left))
       end
     end
-    self.line:SetText(o.line)
+    -- after a deal with a Legendary part way through, the line says why the count isn't 0 (the bars
+    -- already show the next draw's chances)
+    self.line:SetText(o.legSince and (o.legSince .. " " .. o.featured) or o.line)
   end
   return m
 end

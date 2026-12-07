@@ -143,6 +143,16 @@ local function repair(self, f)
   local p = tbl(f.pity)
   p.l, p.e, p.r = int(p.l, 0, F.LEG_HARD - 1), int(p.e, 0, F.EPIC_HARD - 1), int(p.r, 0, F.RARE_EVERY - 1)
   p.guar = p.guar and true or nil
+  -- where the last Legendary and the last Epic or better landed: card `at` of an `of`-card deal
+  for _, k in ipairs({ "lastLeg", "lastEpic" }) do
+    local s = p[k]
+    if type(s) == "table" and tonumber(s.at) and tonumber(s.of) then
+      local of = int(s.of, 1, F.DEAL_MAX)
+      p[k] = { at = int(s.at, 1, of), of = of, t = int(s.t, 0) }
+    else
+      p[k] = nil
+    end
+  end
   f.pity = p
   local jar = tbl(f.jar)
   jar.day = type(jar.day) == "string" and jar.day or ""
@@ -375,6 +385,30 @@ function TCF.FaireAdvancePity(p, r, rnd)
   return false
 end
 
+-- Sayge's Promise counts every card after the last Legendary (key "l") or Epic or better ("e"), the rest
+-- of that deal included. When that card had more after it in its deal and nothing has been drawn since,
+-- this gives at, of, after (card `at` of an `of`-card deal, `after` cards counted since); else nil.
+function TCF.FaireSinceLast(p, key)
+  local s = type(p) == "table" and p[key == "e" and "lastEpic" or "lastLeg"]
+  if type(s) ~= "table" or not (tonumber(s.at) and tonumber(s.of)) then return nil end
+  local after = s.of - s.at
+  if after < 1 or p[key == "e" and "e" or "l"] ~= after then return nil end
+  return s.at, s.of, after
+end
+
+-- the words for it (nil: nothing to say). short: the line under a deal
+function TCF.FaireSinceText(p, key, short)
+  local at, of, after = TCF.FaireSinceLast(p, key)
+  if not at then return nil end
+  local name = key == "e" and "Epic or better" or "Legendary"
+  if short then
+    if key == "e" then return string.format("%d %s since your last one", after, after == 1 and "card" or "cards") end
+    return string.format("Sayge's Promise starts again from your Legendary: %d %s since.", after, after == 1 and "card" or "cards")
+  end
+  return string.format("Your last %s was card %d of a %d-card deal, so %s after it already %s toward the next one.",
+    name, at, of, after == 1 and "the card" or string.format("the %d cards", after), after == 1 and "counts" or "count")
+end
+
 local function pct(x)
   x = x * 100
   if x > 0 and x < 0.1 then return string.format("%.2f%%", x) end
@@ -400,9 +434,27 @@ function TCF:FaireOdds(mode)
   else bits[#bits + 1] = string.format("Epic or better within %d draws", epicIn) end
   if p.guar then bits[#bits + 1] = "your next Legendary is the featured prize"
   else bits[#bits + 1] = "your next Legendary has a 50% chance to be the featured prize" end
+  -- the line under a deal (the reveal has no meter): after a Legendary with more cards behind it, where
+  -- Sayge's Promise starts again takes the place of the next draw's Legendary chance while that chance is
+  -- the base one; once the cards since reach the climb, the chance stays and a few words say how many
+  -- already count (as after an Epic or better with more cards behind it)
+  local legSince, epicSince = TCF.FaireSinceText(p, "l", true), TCF.FaireSinceText(p, "e", true)
+  local dealLine
+  if legSince and o[5] > F.BASE[5] then
+    local n = p.l
+    dealLine = table.concat({ string.format("Next draw: Legendary %s (%d %s since your last one)", pct(o[5]), n, n == 1 and "card" or "cards"),
+      bits[2], bits[3] }, ", ") .. "."
+  elseif legSince then
+    dealLine = legSince .. " " .. table.concat(bits, ", ", 2) .. "."
+  elseif epicSince and not (mode == "box" or epicIn <= 1) then
+    dealLine = table.concat({ bits[1], bits[2] .. " (" .. epicSince .. ")", bits[3] }, ", ") .. "."
+  end
   return {
     odds = o, rows = rows, legIn = legIn, epicIn = epicIn, rareIn = rareIn, featuredSure = p.guar and true or false,
     line = table.concat(bits, ", ") .. ".",
+    dealLine = dealLine or (table.concat(bits, ", ") .. "."),
+    legSince = TCF.FaireSinceText(p, "l"), epicSince = TCF.FaireSinceText(p, "e"),
+    featured = p.guar and "Your next Legendary is the featured prize." or "Your next Legendary has a 50% chance to be the featured prize.",
     longrun = string.format("Over many draws: Legendary 1 in %d draws, Epic or better 1 in %d. A Legendary is certain by the %dth draw since the last one, Epic or better by the %dth, Rare or better on every %dth.",
       F.LONGRUN_LEG_EVERY, F.LONGRUN_EPIC_EVERY, F.LEG_HARD, F.EPIC_HARD, F.RARE_EVERY),
   }
@@ -767,11 +819,18 @@ end
 
 -- One card: the rarity from the odds table, the pity counters, then what it holds, given at once.
 -- Every number comes from rnd (the card's own stream, TCF.FaireCardStream), in the same order every time.
-local function drawOne(self, f, rnd, class, mode)
+-- at, of: the card's place in its deal (a Reading or a Deck Box is card 1 of 1), kept for the last Legendary
+-- and the last Epic or better so Sayge's Promise can say where its count starts again
+local function drawOne(self, f, rnd, class, mode, at, of)
   local o = TCF.FaireOddsFor(f.pity, mode == "box" and "box" or nil)
   local r = TCF.FaireRollRarity(o, rnd())
   local featured = TCF.FaireAdvancePity(f.pity, r, rnd)
   local res = { r = r, t = time(), cls = class, src = mode }
+  if r >= 4 then
+    local where = { at = at or 1, of = of or 1, t = res.t }
+    f.pity.lastEpic = where
+    if r == 5 then f.pity.lastLeg = { at = where.at, of = where.of, t = where.t } end
+  end
   if r == 5 then rollLegendary(self, f, rnd, class, featured, res)
   elseif r == 4 then rollEpic(self, f, rnd, class, res)
   elseif r >= 2 then addCard(self, f, pickCard(f, rnd, F.CARDS_BY_RARITY[r]), res)
@@ -822,7 +881,7 @@ function TCF:FaireDraw(n, class)
     for i = 1, n do
       f.tickets = f.tickets - cost
       f.stats.spent = f.stats.spent + cost
-      out[i] = drawOne(self, f, cardStream(f, "seed"), class, "draw")
+      out[i] = drawOne(self, f, cardStream(f, "seed"), class, "draw", i, n)
     end
   end)
   if not ok then
