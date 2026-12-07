@@ -257,6 +257,9 @@ function TCF.CosmeticSetTag(def)
   if def.chest then return "Chests" end   -- (1.7.12)
   if def.faire then return "Faire" end   -- (1.8.0) the Darkmoon Carnival set (FaireContent.lua)
   local z = TCF.TIER_SHORT and TCF.TIER_SHORT[def.zone] or def.zone or ""
+  -- (1.8.x) a WoW: Forever dungeon's set (RealDungeons.lua)
+  local fd = def.foreverDungeon and TCF.FOREVER_DUNGEON_BY_KEY and TCF.FOREVER_DUNGEON_BY_KEY[def.foreverDungeon]
+  if fd then z = fd.short or fd.name end
   if def.realDungeon then return "WoW: " .. z end   -- (1.7.12) earned in the real dungeon
   return z
 end
@@ -283,7 +286,7 @@ function TCF:CosmeticSetTooltip(tt, def)
     local zone
     for _, t in ipairs(TCF.TIERS or {}) do if t.key == def.zone then zone = t.name end end
     tt:AddLine(string.format("In WoW: defeat %s with TapCatForever on and the whole set is yours at once.",
-      TCF.DungeonFinishText and TCF.DungeonFinishText(def.zone) or ("the last boss of " .. (zone or def.name))), 0.45, 0.75, 1, true)
+      TCF.DungeonFinishText and TCF.DungeonFinishText(def.realDungeon) or ("the last boss of " .. (zone or def.name))), 0.45, 0.75, 1, true)
   else
     local zone
     for _, t in ipairs(TCF.TIERS or {}) do if t.key == def.zone then zone = t.name end end

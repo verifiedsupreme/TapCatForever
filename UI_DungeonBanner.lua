@@ -36,10 +36,8 @@ function TCF:DungeonBannerLines()
   local gives = self:DungeonBannerGives(here)
   -- (1.7.17 hotfix) the run is finished by its last boss
   local t = TCF.RealDungeonTier and TCF.RealDungeonTier(here)
+  -- (1.8.x) a WoW: Forever dungeon (RealDungeons.lua TCF.FOREVER_DUNGEONS) is a place with a last boss too
   local finish = t and TCF.DungeonFinishText and TCF.DungeonFinishText(t.key)
-  -- a WoW: Forever dungeon with no Adventure zone has a last boss too (RealDungeons.lua)
-  local other = not t and TCF.DUNGEON_OTHER_FINAL and TCF.DUNGEON_OTHER_FINAL[here.id]
-  if other then finish = other[2] end
   local line2
   if finish and #gives > 0 then
     line2 = string.format("Defeat %s for %s. Each boss gives %d TapCoins.", finish, table.concat(gives, " and "), coins)
@@ -87,13 +85,15 @@ function TCF:DungeonBannerShort()
   local t = TCF.RealDungeonTier and TCF.RealDungeonTier(here)
   local list = t and TCF.DUNGEON_FINAL_BOSSES and TCF.DUNGEON_FINAL_BOSSES[t.key]
   local boss = list and (#list == 1 and list[1].name or "a wing's last boss")
-  local other = not t and TCF.DUNGEON_OTHER_FINAL and TCF.DUNGEON_OTHER_FINAL[here.id]
-  if other then boss = other[2] end
+  -- what it gives, short: a Forever dungeon has a set and no companion
+  local r = t and self.RealDungeonRewards and self:RealDungeonRewards(t.key)
+  local what = (r and r.set and #r.companions == 0) and "its set" or (r and not r.set and #r.companions > 0) and "its companion"
+    or "its set and companion"
   local tries = {}
   if boss and #new > 0 then
-    tries = { string.format("Defeat %s for %s.", boss, new[1]), string.format("Defeat %s for its set and companion.", boss) }
+    tries = { string.format("Defeat %s for %s.", boss, new[1]), string.format("Defeat %s for %s.", boss, what) }
   elseif #new > 0 then
-    tries = { string.format("Finish it for %s.", new[1]), "Finish it for its set and companion." }
+    tries = { string.format("Finish it for %s.", new[1]), string.format("Finish it for %s.", what) }
   end
   if list and #list > 1 then tries[#tries + 1] = "A wing's last boss finishes the run."
   elseif boss then tries[#tries + 1] = string.format("Last boss: %s. %d TapCoins a boss.", boss, coins); tries[#tries + 1] = string.format("Last boss: %s.", boss) end

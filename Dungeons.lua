@@ -3,7 +3,8 @@
 -- A run starts when you enter a dungeon/raid instance. Every boss kill
 -- (ENCOUNTER_END with success) pays a few TapCoins. The run counts as finished
 -- when its last boss dies (1.7.17 hotfix: RealDungeons.lua TCF.DUNGEON_FINAL_BOSSES; a place with
--- wings that WoW runs as separate instances, like Scarlet Monastery, has one per wing), or when the
+-- wings that WoW runs as separate instances, like Scarlet Monastery, has one per wing; 1.8.x: WoW:
+-- Forever's own dungeons too, TCF.FOREVER_DUNGEONS, each with its own set), or when the
 -- group finder reports completion (LFG_COMPLETION_REWARD). Until 1.7.17 leaving after 2 boss kills
 -- (3 in a raid) and 5 minutes also counted, so a group that wiped early and left still got the set.
 -- (1.7.12) Finishing gives looks, not gear (gear is farmed in Adventure): the dungeon's cosmetic set
@@ -161,16 +162,10 @@ function TCF:DungeonBossKilled(run, encounterID, encounterName)
   self:AddCoins(coins)
   -- the boss units once more (a boss that appears late), then the last boss check
   if self.RealBossScanBossUnits then self:RealBossScanBossUnits() end
+  -- (1.8.x) a WoW: Forever dungeon is a place too (RealDungeons.lua TCF.FOREVER_DUNGEONS), with its own last boss
   local tier = TCF.RealDungeonTier and TCF.RealDungeonTier(run)
   local last = self.DungeonFinalBossKill and self:DungeonFinalBossKill(tier and tier.key, encounterID, encounterName,
     TCF.EncounterNpcsSeen and TCF.EncounterNpcsSeen(), TCF.EncountersActive and TCF.EncountersActive())
-  -- a WoW: Forever dungeon with no Adventure zone: the last boss of its own (RealDungeons.lua)
-  local other = not last and not tier and TCF.DungeonOtherFinalKill and TCF.DungeonOtherFinalKill(run.id, encounterID)
-  if other and not run.rewarded then
-    self:Print(string.format("%s defeated: +%d TapCoins. That was the last boss, so this run is finished.", other.name, coins))
-    self:DungeonComplete(run, "boss")
-    return true
-  end
   if last and not run.rewarded then
     -- a place that couldn't be told (a hidden map ID and name) is the one this last boss belongs to
     if not tier then run.tierKey = last.tier end
@@ -179,9 +174,6 @@ function TCF:DungeonBossKilled(run, encounterID, encounterName)
     return true
   end
   local short = not run.rewarded and tier and TCF.DungeonFinishShort and TCF.DungeonFinishShort(tier.key)
-  if not short and not run.rewarded and not tier and type(run.id) == "number" and TCF.DUNGEON_OTHER_FINAL and TCF.DUNGEON_OTHER_FINAL[run.id] then
-    short = TCF.DUNGEON_OTHER_FINAL[run.id][2]
-  end
   self:Print(string.format("Boss defeated: +%d TapCoins (%d boss%s this run).%s", coins, run.bosses, run.bosses == 1 and "" or "es",
     short and (" Defeat " .. short .. " to finish the run.") or ""))
   return false

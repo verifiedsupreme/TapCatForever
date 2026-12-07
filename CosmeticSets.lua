@@ -42,7 +42,7 @@ TCF.VEC_ANIM = TCF.VEC_ANIM or {}
 -- what the Compendium calls each slot in a set line
 local PIECE_WORD = { head = "helm", shoulder = "shoulders", chest = "chest", back = "cape", main = "weapon", off = "off hand", effect = "aura" }
 
--- def = { key, name, zone (Adventure tier key), vec = { [VEC key] = entry }, pieces = {
+-- def = { key, name, zone (Adventure tier key) or foreverDungeon (a WoW: Forever dungeon's key, 1.8.x), vec = { [VEC key] = entry }, pieces = {
 --   { id, slot, art, name, rarity, icon, boss, word, anim = { layers }, fx = { layer, anim } } } }
 function TCF.AddCosmeticSet(def)
   -- loading a set again (a preview of a new build) replaces it
@@ -63,6 +63,9 @@ function TCF.AddCosmeticSet(def)
   local tier
   for _, t in ipairs(TCF.TIERS or {}) do if t.key == def.zone then tier = t end end
   def.realDungeon = (tier and not tier.raid) and def.zone or nil
+  -- (1.8.x) a WoW: Forever dungeon's set (RealDungeons.lua TCF.FOREVER_DUNGEONS): no Adventure zone, given
+  -- whole for finishing that dungeon; its pieces name that dungeon's real bosses (only shown as flavour)
+  if def.foreverDungeon then def.realDungeon = def.foreverDungeon end
   def.items = {}
   for _, p in ipairs(def.pieces) do
     assert(not TCF.ITEMS[p.id], "duplicate item " .. p.id)
@@ -126,6 +129,8 @@ function TCF:CosmeticSetLines(it)
   if not def then return {} end
   local zone
   for _, t in ipairs(TCF.TIERS or {}) do if t.key == def.zone then zone = t.name end end
+  local fd = def.foreverDungeon and TCF.FOREVER_DUNGEON_BY_KEY and TCF.FOREVER_DUNGEON_BY_KEY[def.foreverDungeon]
+  if fd then zone = fd.name end
   local out = {}
   -- (1.8.0) the Darkmoon Carnival set: featured Epics from Sayge's Darkmoon Deck (FaireContent.lua)
   if def.faire and self.FaireSetLines then return self:FaireSetLines(it, def) end
@@ -134,7 +139,7 @@ function TCF:CosmeticSetLines(it)
     local have, total = self:CosmeticSetProgress(def.key)
     -- (1.7.17 hotfix) only the last boss finishes a run
     out[1] = string.format("In WoW: defeat %s with TapCatForever on to get the whole set at once",
-      TCF.DungeonFinishText and TCF.DungeonFinishText(def.zone) or ("the last boss of " .. (zone or def.name)))
+      TCF.DungeonFinishText and TCF.DungeonFinishText(def.realDungeon) or ("the last boss of " .. (zone or def.name)))
     local words = {}
     for _, p in ipairs(def.items) do
       words[#words + 1] = (self.db and self.db.owned[p.id] and "|cff40ff40" or "") .. p.word .. (self.db and self.db.owned[p.id] and "|r" or "")

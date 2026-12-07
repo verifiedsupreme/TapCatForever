@@ -231,6 +231,147 @@ def check(seed, load_addon):
       kill(3479, "Min'loth the Serpent")
       ck(db.dungeonRun.rewarded, "Min'loth finishes it")
       leave(true)
+
+      -- 12. (1.8.x) WoW: Forever's own dungeons: each has a key, map IDs, levels and a last boss with
+      -- encounter IDs (most with NPC IDs too), and a set for one (foreverDungeon) is given whole for finishing it
+      local fkeys, fmaps, tierKeys = {}, {}, {}
+      for _, t in ipairs(T.TIERS) do tierKeys[t.key] = true end
+      for _, d in ipairs(T.FOREVER_DUNGEONS) do
+        ck(d.key and d.name and d.forever and #d.maps >= 1 and d.last and d.last.name and #d.last.enc >= 1 and #d.bosses >= 2, "a Forever dungeon: " .. tostring(d.key))
+        ck(not fkeys[d.key] and not tierKeys[d.key], "a Forever dungeon's key is its own: " .. tostring(d.key)); fkeys[d.key] = true
+        ck(d.unreleased or (#d.last.npc >= 1 and d.levels and d.zone), d.key .. ": NPC IDs, levels and zone")
+        local inList = false
+        for _, n in ipairs(d.bosses) do if n == d.last.name then inList = true end end
+        ck(inList and d.bosses[#d.bosses] == d.last.name, d.key .. ": the last boss ends its boss list")
+        for _, m in ipairs(d.maps) do ck(not fmaps[m] and not T.INSTANCE_TIER[m], d.key .. ": map " .. m); fmaps[m] = true end
+        ck(T.DUNGEON_FINAL_BOSSES[d.key] and T.DUNGEON_FINAL_BOSSES[d.key][1] == d.last and d.last.tier == d.key, d.key .. ": matched like the Classic last bosses")
+        ck(T.RealDungeonTier({ id = d.maps[1], name = "?" }) == d, d.key .. ": found by its map ID")
+        ck(T.RealDungeonTier({ id = -1, name = d.name }) == d, d.key .. ": found by its name")
+        ck(T.DUNGEON_OTHER_FINAL[d.maps[1]] and T.DUNGEON_OTHER_FINAL[d.maps[1]][1] == d.last.enc[1], d.key .. ": the old table still reads")
+      end
+      ck(#T.FOREVER_DUNGEONS == 10, "ten Forever dungeons: " .. #T.FOREVER_DUNGEONS)
+      local FD = T.FOREVER_DUNGEON_BY_KEY
+      ck(FD.blackmaw.last.name == "Varrox Bleakhoof" and FD.blackmaw.last.enc[1] == 3334, "Blackmaw Hold ends on Varrox Bleakhoof, not the Unbound Spirit")
+      ck(FD.kroldok.last.name == "Overlord Mugg" and FD.alcaz.last.name == "Blazeroar", "Krol'dok and Alcaz last bosses")
+      ck(T.RealDungeonTier({ id = -1, name = "Excavation Site: Wetlands" }) == FD.excav, "the Excavation Site isn't the Wetlands zone")
+      ck(T.DungeonFinishText("kroldok") == "the last boss of Krol'dok Stronghold (Overlord Mugg)", "the Krol'dok text: " .. tostring(T.DungeonFinishText("kroldok")))
+
+      -- a stand-in set for Krol'dok Stronghold (the drawings of the Scholomance set)
+      local arts = {}
+      for _, it in ipairs(T.COSMETIC_SET_BY_KEY.scholo.items) do arts[it.slot] = it.art end
+      local function piece(slot, boss, icon) return { id = "set_fdkrol_" .. slot, slot = slot, art = arts[slot], name = "Mugg's Test " .. slot, rarity = 4, icon = icon, boss = boss } end
+      local kset = T.AddCosmeticSet({ key = "fdkrol", name = "Ogre Test", foreverDungeon = "kroldok", pieces = {
+        piece("head", "Overlord Mugg", "INV_Helmet_01"), piece("shoulder", "Slavecrusher Grox", "INV_Shoulder_02"), piece("chest", "Nar'gurk", "INV_Chest_Plate01"),
+        piece("back", "War Handler Ashka", "INV_Misc_Cape_01"), piece("main", "Bossman Toof", "INV_Hammer_01"), piece("effect", "Twilight Commander Zarmok", "Spell_Fire_Fire") } })
+      local function hasSet() for _, it in ipairs(kset.items) do if not T.db.owned[it.id] then return false end end return true end
+      local function hasAny() for _, it in ipairs(kset.items) do if T.db.owned[it.id] then return true end end return false end
+      ck(kset.realDungeon == "kroldok" and not kset.zone and kset.items[1].realDungeon == "kroldok" and not T.BOSS_COSMETICS["Overlord Mugg"], "a Forever set is a real dungeon set with no Adventure zone")
+      ck(T:RealDungeonRewards("kroldok").set == kset, "Krol'dok's rewards: its set")
+      local g0 = grants
+      -- a wipe on its last boss, then leaving: nothing
+      db.dungeonDay = nil
+      enter("Krol'dok Stronghold", 3039)
+      kill(3450, "Slavecrusher Grox")
+      kill(3451, "Overlord Mugg", 258968, 0)
+      leave(true)
+      ck(grants == g0 and not hasAny(), "a wipe on Mugg and leaving gives nothing")
+      -- other bosses and leaving after a while: nothing
+      enter("Krol'dok Stronghold", 3039)
+      kill(3450, "Slavecrusher Grox"); kill(3452, "Twilight Commander Zarmok"); kill(3449, "Nar'gurk")
+      db.dungeonRun.start = db.dungeonRun.start - 4000
+      leave(true)
+      ck(grants == g0 and not hasAny(), "three bosses and leaving gives nothing")
+      -- the banner names the last boss and the set
+      enter("Krol'dok Stronghold", 3039)
+      local kb = T:DungeonBannerShort() or {}
+      local kl = table.concat(T:DungeonBannerLines() or {}, " / ")
+      ck((kb[2] or ""):find("Overlord Mugg", 1, true) and #(kb[2] or "") <= 52, "the banner names Mugg: " .. tostring(kb[2]))
+      ck(kl:find("Defeat the last boss of Krol'dok Stronghold (Overlord Mugg) for the Ogre Test set", 1, true) and not kl:find("companion", 1, true), "the banner's tooltip: " .. kl)
+      -- the last boss: the whole set, a reward box
+      kill(3451, "Overlord Mugg", 258968)
+      ck(grants == g0 + 1 and hasSet() and db.dungeonRun.rewarded, "Mugg finishes Krol'dok: the whole set")
+      box = T.dungeonRewardWin
+      ck(box and box:IsShown() and box.title:GetText() == "You completed Krol'dok Stronghold" and box.note:GetText():find("Overlord Mugg", 1, true), "the reward box: " .. tostring(box and box.note:GetText()))
+      if box then box:Hide() end
+      leave(true)
+      -- again with the same cat: nothing new, no box
+      enter("Krol'dok Stronghold", 3039)
+      kill(3451, "Overlord Mugg", 258968)
+      ck(grants == g0 + 2 and not (T.dungeonRewardWin and T.dungeonRewardWin:IsShown()), "the same cat gets it once")
+      leave(true)
+      -- another cat, a hidden encounter ID and the encounter table's name: by Mugg's NPC ID
+      -- five more cats, none of them the one that just finished it
+      local cls0 = T.db.class
+      local cats = {}
+      for _, c in ipairs(T.CLASSES) do if c.key ~= cls0 and #cats < 5 then cats[#cats + 1] = c.key end end
+      T:SetClass(cats[1])
+      ck(not hasAny(), "another cat doesn't have the set yet")
+      enter("Krol'dok Stronghold", 3039)
+      kill(_SECRET, "Overseer Mugg", 258968)
+      ck(grants == g0 + 3 and hasSet(), "another cat: Mugg by NPC ID")
+      leave(true)
+      -- a third cat: the other name alone, with an unknown encounter ID and no boss units
+      T:SetClass(cats[2])
+      enter("Krol'dok Stronghold", 3039)
+      kill(999004, "Overseer Mugg")
+      ck(grants == g0 + 4 and hasSet(), "Mugg by the encounter table's name")
+      leave(true)
+      -- a fourth cat: a hidden place, Mugg's encounter ID says where it was
+      T:SetClass(cats[3])
+      enter(_SECRET, _SECRET)
+      kill(3451, "Overlord Mugg")
+      ck(grants == g0 + 5 and hasSet() and db.dungeonRun.tierKey == "kroldok", "a hidden place: Mugg names it")
+      leave(true)
+      -- a fifth cat: the group finder's completion
+      T:SetClass(cats[4])
+      enter("Krol'dok Stronghold", 3039)
+      _fire("LFG_COMPLETION_REWARD")
+      ck(grants == g0 + 6 and hasSet(), "the group finder's completion gives the set")
+      leave(true)
+      -- an old save: a run there from 1.8.0 (no tierKey), left a minute ago, carries on and Mugg finishes it
+      T:SetClass(cats[5])
+      db.dungeonRun = { id = 3039, name = "Krol'dok Stronghold", type = "party", bosses = 3, start = time() - 1200, rewarded = false, leftAt = time() - 60 }
+      enter("Krol'dok Stronghold", 3039)
+      ck(db.dungeonRun.bosses == 3 and not db.dungeonRun.leftAt and not hasAny(), "the old Krol'dok run carries on")
+      kill(3451, "Overlord Mugg")
+      ck(grants == g0 + 7 and hasSet(), "Mugg finishes the old run")
+      leave(true)
+      -- Blackmaw Hold: the Unbound Spirit no longer ends it, Varrox Bleakhoof does
+      enter("Blackmaw Hold", 2974)
+      kill(3336, "Unbound Spirit")
+      ck(not db.dungeonRun.rewarded, "the Unbound Spirit doesn't finish Blackmaw Hold")
+      kill(3334, "Varrox Bleakhoof")
+      ck(db.dungeonRun.rewarded, "Varrox Bleakhoof does")
+      leave(true)
+      T:SetClass(cls0)
+      -- what players read: the item's source, the set's tooltip, the Item Sets tag, the Compendium row
+      local khow = table.concat(T:HowToGet(kset.items[1]), " / ")
+      ck(khow:find("In WoW: defeat the last boss of Krol'dok Stronghold (Overlord Mugg)", 1, true) and khow:find("Ogre Test set (", 1, true), "the piece's source: " .. khow)
+      local tl = {}
+      T:CosmeticSetTooltip({ AddLine = function(_, l) tl[#tl + 1] = l end }, kset)
+      local ktip = table.concat(tl, " / ")
+      ck(ktip:find("defeat the last boss of Krol'dok Stronghold (Overlord Mugg)", 1, true), "the set's tooltip: " .. ktip)
+      ck(T.CosmeticSetTag(kset) == "WoW: Krol'dok", "the Item Sets tag: " .. tostring(T.CosmeticSetTag(kset)))
+      local cf = T:CreateCompendium(); cf:Show()
+      cf.cat = "real"; cf.filter = "all"; cf:Refresh()
+      local krow
+      for _, rw in ipairs(cf.realView and cf.realView.rows or {}) do if rw:IsShown() and rw.tierKey == "kroldok" then krow = rw end end
+      ck(krow and krow.name:GetText() == "Krol'dok Stronghold" and krow.icons[1].item == kset.items[1] and krow.icons[6].item == kset.items[6]
+        and not krow.icons[7]:IsShown(), "the Compendium's Real Dungeons page lists Krol'dok with its set")
+      local rtip = {}
+      local G1 = GameTooltip
+      GameTooltip = { AddLine = function(_, l) rtip[#rtip + 1] = l end, SetOwner = function() end, Show = function() end }
+      if krow then krow.scripts.OnEnter(krow) end
+      GameTooltip = G1
+      local rt = table.concat(rtip, " / ")
+      ck(rt:find("Overlord Mugg", 1, true) and rt:find("Riverglades", 1, true), "the row's tooltip names the last boss: " .. rt)
+      local others = 0
+      for _, rw in ipairs(cf.realView and cf.realView.rows or {}) do if rw:IsShown() and T.FOREVER_DUNGEON_BY_KEY[rw.tierKey or ""] then others = others + 1 end end
+      ck(others == 1, "Forever dungeons without a set aren't listed: " .. others)
+      cf:Hide()
+      for _, s in ipairs({ khow, ktip, kl, kb[2] or "", rt }) do
+        ck(not s:find("!", 1, true) and not s:find("\226\128\148", 1, true), "plain text: " .. s)
+      end
       UnitGUID = function(u) if u == "boss1" and bossNpc then return "Creature-0-1-2-3-" .. bossNpc .. "-0001" end return nil end
 
       -- 8. what players read: the last boss, by name

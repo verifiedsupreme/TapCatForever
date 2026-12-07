@@ -98,3 +98,57 @@ Reference set: `molten_core.py` (Molten Core, animated fire).
 
 Every dungeon has exactly 6 bosses, one per piece. Majordomo Executus is not in Adventure's Molten
 Core, so Lucifron drops the hammer.
+
+## A set for a WoW: Forever dungeon
+WoW: Forever's own dungeons (The Hall of Thanes, Krol'dok Stronghold and the rest) have no Adventure
+zone, but each can have a set. It works like the Classic dungeons' sets: the whole set is given at
+once, in the reward box, the first time each cat finishes that dungeon in WoW (its last boss, or the
+group finder's completion), and the Compendium's Real Dungeons page lists it with its last boss.
+The dungeons are `TCF.FOREVER_DUNGEONS` in `RealDungeons.lua` (key, name, map IDs, levels, zone,
+bosses, last boss with its encounter and NPC IDs).
+
+What changes in `SET`:
+- No `zone`. Put `"foreverDungeon": "<key>"` instead (a key from the table below). A set with both
+  is refused by `tools/setlib.py`.
+- Each piece's `boss` is one of that dungeon's bosses, spelled exactly as in the table. They are
+  flavour only (nothing drops in Adventure), but the art tests check them:
+  - the helm (`head`) names the last boss;
+  - the pieces use as many different bosses as the dungeon has, up to 6. A dungeon with fewer than
+    6 bosses (Thanes, Excavation Site, Alcaz, Half-Pint) repeats some.
+- Everything else is the same: `key`, `name`, `lua`, `file`, `about`, `preview_fur` or
+  `preview_skin`, 6 pieces in the 6 slots, the animation budget, plain names with no exclamation
+  marks, one `Sets\<Lua>.lua` line in the TOC.
+
+```python
+SET = {
+    "key": "kroldok", "name": "Krol'dok Warlord", "foreverDungeon": "kroldok",
+    "lua": "KroldokWarlord", "file": "kroldok_warlord", "about": "...",
+    "pieces": [
+        {"id": "set_kroldok_helm", "slot": "head", "kind": "head", "boss": "Overlord Mugg", ...},
+        {"id": "set_kroldok_shoulder", "slot": "shoulder", "kind": "shoulder", "boss": "Slavecrusher Grox", ...},
+        ...
+    ],
+}
+```
+
+Players then read "In WoW: defeat the last boss of Krol'dok Stronghold (Overlord Mugg) with
+TapCatForever on to get the whole set at once", and the Item Sets list tags it "WoW: Krol'dok".
+`tools/tests/test_art_sets.py` checks every `foreverDungeon` set by itself (do not add it to its
+`SETS` table, which is for the Classic dungeons).
+
+| Key | Dungeon (levels, zone) | Bosses a piece can name | Last boss (the helm) |
+|---|---|---|---|
+| thanes | The Hall of Thanes (13-18, Dun Morogh) | Faldrim Anvilmar, Magmatus, Plunder | Durgen Dirgehammer |
+| lordaeron | Ruins of Lordaeron (15-20, Tirisfal Glades) | Witherfang, The Baron, Viktor the Vile, The Abandoned, Bjork | Rath'mael |
+| excav | Excavation Site: Wetlands (24-29, Wetlands) | Saltspine, Shadetooth, Highland Horror | Relic Guardian |
+| dalaran | City of Dalaran (28-33, Alterac Mountains) | Atrexis the Grave Knight, Arcane Anomaly, Arcanic Enigma, Unstable Sentinel, Fel Ancient, Mana Devourer, Lyn the Ignored | Shade of the Archmage |
+| drowned | The Drowned City (35-40, Stranglethorn Vale) | Zul'Alai, Var'Taka, Primeval Elemental, Captain Dreadrise, Deathless Marrow | Min'loth the Serpent |
+| kroldok | Krol'dok Stronghold (40-45, Riverglades) | Slavecrusher Grox, Twilight Commander Zarmok, War Handler Ashka, Nar'gurk, Bossman Toof | Overlord Mugg |
+| alcaz | Alcaz Prison (48-53, Dustwallow Marsh) | Tidemistress Ca'zass, Overseer Wrex, The Questioner, Katerina the Cleaner | Blazeroar (Zarla Ober's dragon form; "Zarla Ober" is also accepted) |
+| blackmaw | Blackmaw Hold (55-60, Azshara) | Impaan the Imprisoner, Bonesnout the Unbroken, Withermaw, Elder Shaman Bloodmane, Clawbert, Blackmaw Behemoth, Unbound Spirit | Varrox Bleakhoof |
+| shapers | The Shaper's Terrace (58-60, Un'Goro Crater) | Titanosaur, Izha'Rel, Tor'Rel, Thunderhoof, Venomridge, Direhorn Matriarch, Cinder, Snowtalon, Bolt, Vitrix | Nanaya |
+| halfpint | Half-Pint Tavern (not out yet) | Deathulus | Crushfist Bloodbreaker |
+
+Krol'dok's last boss is also matched as "Overseer Mugg" (the encounter table's name); use
+"Overlord Mugg" in a set. Half-Pint Tavern is datamined only, so its last boss is a guess from the
+encounter order; hold its set until it ships.

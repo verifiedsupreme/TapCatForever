@@ -6,7 +6,9 @@
 --  * the dungeon's companion cat (Companions.lua, a companion whose tier is the dungeon), once
 --  * its real bosses' cosmetics (RealBosses.lua) and the rare run skins (Dungeons.lua), as before
 -- A box pops up: "You completed Scarlet Monastery. Here's your reward", with the cat wearing the set.
--- A run is matched to its Adventure zone by the instance's map ID, then by its name.
+-- A run is matched to its Adventure zone by the instance's map ID, then by its name. (1.8.x) WoW:
+-- Forever's own dungeons (TCF.FOREVER_DUNGEONS below) have no Adventure zone but are places too: a
+-- set naming one (foreverDungeon) is given the same way when its last boss dies.
 local ADDON, TCF = ...
 
 -- Classic map IDs (GetInstanceInfo's 8th value) -> Adventure tier key
@@ -35,7 +37,8 @@ TCF.TierByKey = tierByKey
 -- Deadly Boss Mods' Classic modules (which list the same encounter IDs).
 -- Places whose wings WoW runs as separate instances list one last boss per wing, and any of them
 -- finishes a run there (each wing is a full run in WoW).
-local function fb(name, npc, enc, wing) return { name = name, npc = npc, enc = enc, wing = wing } end
+-- alt: other names the game uses for the boss (matched like its English name)
+local function fb(name, npc, enc, wing, alt) return { name = name, npc = npc, enc = enc, wing = wing, alt = alt } end
 TCF.DUNGEON_FINAL_BOSSES = {
   rfc    = { fb("Bazzalan", { 11519 }, { 2735 }) },
   wc     = { fb("Mutanus the Devourer", { 3654 }, { 592 }) },
@@ -67,25 +70,92 @@ TCF.DUNGEON_FINAL_BOSSES = {
   aq40   = { fb("C'Thun", { 15589, 15727 }, { 717 }) },
   naxx   = { fb("Kel'Thuzad", { 15990 }, { 1114 }) },
 }
--- (1.7.17 hotfix) WoW: Forever's own dungeons (not in TCF.INSTANCE_TIER: no Adventure zone, set or
--- companion): map ID -> the encounter ID and English name of their last boss (the encounter with the
--- highest OrderIndex for that map in Forever's DungeonEncounter table). Killing it finishes a run
--- there (the dungeons stat, quests, achievements and the rare skin roll).
-TCF.DUNGEON_OTHER_FINAL = {
-  [2959] = { 3303, "Shade of the Archmage" }, [2970] = { 3479, "Min'loth the Serpent" }, [2974] = { 3336, "Unbound Spirit" },
-  [2994] = { 3409, "Blazeroar" }, [2998] = { 3482, "Relic Guardian" }, [2999] = { 3354, "Rath'mael" },
-  [3001] = { 3502, "Nanaya" }, [3002] = { 3371, "Crushfist Bloodbreaker" }, [3039] = { 3451, "Overseer Mugg" },
-  [3065] = { 3496, "Durgen Dirgehammer" },
+---------------------------------------------------------------- WoW: Forever's own dungeons
+-- (1.8.x) WoW: Forever's own dungeons have no Adventure zone, but each can have a cosmetic set of its
+-- own (a set whose SET has foreverDungeon = "<key>", tools/sets/README.md), given whole for finishing
+-- it, like the Classic dungeons' sets. Each: key, name, short (the Item Sets list's source column),
+-- its map IDs (GetInstanceInfo's 8th value), level range and WoW zone, the bosses a set piece can
+-- name (run order where known; optional and event bosses included) and its last boss: English name
+-- (other names the game uses in alt), NPC IDs and encounter IDs. A run there is finished by its last
+-- boss (matched like the Classic ones: encounter ID, the boss units' NPC IDs, the English name) or
+-- by the group finder's completion. Sources: Forever's DungeonEncounter table, Method's guides,
+-- Deadly Boss Mods. OrderIndex is not run order in several of them, so the last bosses are the ones
+-- the guides name as final:
+--  * Blackmaw Hold ends on Varrox Bleakhoof (3334), not the Unbound Spirit (3336, an event boss with
+--    the highest OrderIndex, which 1.7.17 took for the last one)
+--  * Krol'dok's last boss is Overlord Mugg in game, "Overseer Mugg" in the encounter table
+--  * Alcaz Prison's last fight is Zarla Ober, who turns into Blazeroar (one encounter, 3409)
+--  * Half-Pint Tavern (map 3002) is datamined and not out yet: only its encounter order is known
+TCF.FOREVER_DUNGEONS = {
+  { key = "thanes", name = "The Hall of Thanes", short = "Thanes", maps = { 3065 }, levels = "13-18", zone = "Dun Morogh",
+    bosses = { "Faldrim Anvilmar", "Magmatus", "Plunder", "Durgen Dirgehammer" },
+    last = fb("Durgen Dirgehammer", { 261319 }, { 3496 }) },
+  { key = "lordaeron", name = "Ruins of Lordaeron", short = "Lordaeron", maps = { 2999 }, levels = "15-20", zone = "Tirisfal Glades",
+    bosses = { "Witherfang", "The Baron", "Viktor the Vile", "The Abandoned", "Bjork", "Rath'mael" },
+    last = fb("Rath'mael", { 250657 }, { 3354 }) },
+  { key = "excav", name = "Excavation Site: Wetlands", short = "Excavation", maps = { 2998 }, levels = "24-29", zone = "Wetlands",
+    bosses = { "Saltspine", "Shadetooth", "Highland Horror", "Relic Guardian" },
+    last = fb("Relic Guardian", { 260326 }, { 3482 }) },
+  { key = "dalaran", name = "City of Dalaran", short = "Dalaran", maps = { 2959 }, levels = "28-33", zone = "Alterac Mountains",
+    bosses = { "Atrexis the Grave Knight", "Arcane Anomaly", "Arcanic Enigma", "Unstable Sentinel", "Fel Ancient", "Mana Devourer",
+      "Lyn the Ignored", "Shade of the Archmage" },
+    last = fb("Shade of the Archmage", { 246020 }, { 3303 }) },
+  { key = "drowned", name = "The Drowned City", short = "Drowned", maps = { 2970 }, levels = "35-40", zone = "Stranglethorn Vale",
+    bosses = { "Zul'Alai", "Var'Taka", "Primeval Elemental", "Captain Dreadrise", "Deathless Marrow", "Min'loth the Serpent" },
+    last = fb("Min'loth the Serpent", { 260243 }, { 3479 }) },
+  { key = "kroldok", name = "Krol'dok Stronghold", short = "Krol'dok", maps = { 3039 }, levels = "40-45", zone = "Riverglades",
+    bosses = { "Slavecrusher Grox", "Twilight Commander Zarmok", "War Handler Ashka", "Nar'gurk", "Bossman Toof", "Overlord Mugg" },
+    last = fb("Overlord Mugg", { 258968 }, { 3451 }, nil, { "Overseer Mugg" }) },
+  { key = "alcaz", name = "Alcaz Prison", short = "Alcaz", maps = { 2994 }, levels = "48-53", zone = "Dustwallow Marsh",
+    bosses = { "Tidemistress Ca'zass", "Overseer Wrex", "The Questioner", "Katerina the Cleaner", "Blazeroar" },
+    last = fb("Blazeroar", { 255702 }, { 3409 }, nil, { "Zarla Ober" }) },
+  { key = "blackmaw", name = "Blackmaw Hold", short = "Blackmaw", maps = { 2974 }, levels = "55-60", zone = "Azshara",
+    bosses = { "Impaan the Imprisoner", "Bonesnout the Unbroken", "Withermaw", "Elder Shaman Bloodmane", "Clawbert", "Blackmaw Behemoth",
+      "Unbound Spirit", "Varrox Bleakhoof" },
+    last = fb("Varrox Bleakhoof", { 247234 }, { 3334 }) },
+  { key = "shapers", name = "The Shaper's Terrace", short = "Shaper's", maps = { 3001 }, levels = "58-60", zone = "Un'Goro Crater",
+    bosses = { "Titanosaur", "Izha'Rel", "Tor'Rel", "Thunderhoof", "Venomridge", "Direhorn Matriarch", "Cinder", "Snowtalon", "Bolt",
+      "Vitrix", "Nanaya" },
+    last = fb("Nanaya", { 261809 }, { 3502 }) },
+  { key = "halfpint", name = "Half-Pint Tavern", short = "Half-Pint", maps = { 3002 }, unreleased = true,
+    bosses = { "Deathulus", "Crushfist Bloodbreaker" },
+    last = fb("Crushfist Bloodbreaker", {}, { 3371 }) },
 }
-local OTHER_BY_ENC = {}
-for mapId, e in pairs(TCF.DUNGEON_OTHER_FINAL) do OTHER_BY_ENC[e[1]] = { name = e[2], map = mapId } end
--- The last boss of a Forever-only dungeon behind a won encounter ({ name, map }), or nil. mapId: the
--- run's map ID (nil or -1 when hidden: then the encounter ID alone decides).
+TCF.FOREVER_DUNGEON_BY_KEY, TCF.FOREVER_DUNGEON_BY_MAP = {}, {}
+for _, d in ipairs(TCF.FOREVER_DUNGEONS) do
+  d.forever = true
+  TCF.FOREVER_DUNGEON_BY_KEY[d.key] = d
+  for _, m in ipairs(d.maps) do TCF.FOREVER_DUNGEON_BY_MAP[m] = d end
+  -- its last boss is matched with the Classic ones (TCF:DungeonFinalBossKill below)
+  TCF.DUNGEON_FINAL_BOSSES[d.key] = { d.last }
+end
+-- (1.7.17 hotfix, kept for older callers) map ID -> { last boss encounter ID, English name }
+TCF.DUNGEON_OTHER_FINAL = {}
+for _, d in ipairs(TCF.FOREVER_DUNGEONS) do
+  for _, m in ipairs(d.maps) do TCF.DUNGEON_OTHER_FINAL[m] = { d.last.enc[1], d.last.name } end
+end
+-- The last boss of a Forever dungeon behind a won encounter ({ name, map, key }), or nil, by plain
+-- encounter ID. mapId: the run's map ID (nil or -1 when hidden: then the encounter ID alone decides).
 function TCF.DungeonOtherFinalKill(mapId, encounterID)
   if type(encounterID) ~= "number" or TCF.IsSecret(encounterID) then return nil end
-  local e = OTHER_BY_ENC[encounterID]
-  if e and (type(mapId) ~= "number" or mapId == -1 or mapId == e.map) then return e end
+  for _, d in ipairs(TCF.FOREVER_DUNGEONS) do
+    for _, id in ipairs(d.last.enc) do
+      if id == encounterID then
+        local here = type(mapId) ~= "number" or mapId == -1
+        for _, m in ipairs(d.maps) do if m == mapId then here = true end end
+        if here then return { name = d.last.name, map = d.maps[1], key = d.key } end
+      end
+    end
+  end
 end
+
+-- an Adventure tier or a Forever dungeon by its key (both have key and name; a Forever one has forever = true)
+local function placeByKey(key)
+  local t = tierByKey(key)
+  if t then return t end
+  return key and TCF.FOREVER_DUNGEON_BY_KEY[key]
+end
+TCF.RealDungeonPlace = placeByKey
 
 local function normName(s) return (tostring(s):lower():gsub("[^%w]", "")) end
 local FINAL_BY_ENC, FINAL_BY_NPC, FINAL_BY_NAME = {}, {}, {}
@@ -95,6 +165,7 @@ for key, list in pairs(TCF.DUNGEON_FINAL_BOSSES) do
     for _, id in ipairs(b.enc) do FINAL_BY_ENC[id] = b end
     for _, id in ipairs(b.npc) do FINAL_BY_NPC[id] = b end
     FINAL_BY_NAME[normName(b.name)] = b
+    for _, n in ipairs(b.alt or {}) do FINAL_BY_NAME[normName(n)] = b end
   end
 end
 
@@ -129,7 +200,7 @@ end
 -- with no known last boss.
 function TCF.DungeonFinishText(tierKey, noWings)
   local list = tierKey and TCF.DUNGEON_FINAL_BOSSES[tierKey]
-  local t = list and tierByKey(tierKey)
+  local t = list and placeByKey(tierKey)
   if not t then return nil end
   if #list == 1 then return string.format("the last boss of %s (%s)", t.name, list[1].name) end
   if noWings then return string.format("the last boss of a %s wing", t.name) end
@@ -146,16 +217,24 @@ function TCF.DungeonFinishShort(tierKey)
   return #list == 1 and list[1].name or "a wing's last boss"
 end
 
--- the Adventure tier of a real run ({ id, name, type } from Dungeons.lua), or nil
+-- the place of a real run ({ id, name, type } from Dungeons.lua), or nil: its Adventure tier, or
+-- (1.8.x) the WoW: Forever dungeon it is (TCF.FOREVER_DUNGEONS, forever = true, no tier index)
 function TCF.RealDungeonTier(run)
   if not run then return nil end
   -- (1.7.17 hotfix) a run whose place was unknown takes it from the last boss it killed (Dungeons.lua)
   local key = (type(run.tierKey) == "string" and run.tierKey) or (type(run.id) == "number" and TCF.INSTANCE_TIER[run.id])
-  if key then return tierByKey(key) end
+  if key then return tierByKey(key) or TCF.FOREVER_DUNGEON_BY_KEY[key] end
+  local fd = type(run.id) == "number" and TCF.FOREVER_DUNGEON_BY_MAP[run.id]
+  if fd then return fd end
   local name = type(run.name) == "string" and not TCF.IsSecret(run.name) and run.name:lower() or nil
   if not name then return nil end
   if ALIASES[name] then return tierByKey(ALIASES[name]) end
   for i, t in ipairs(TCF.TIERS or {}) do if t.name:lower() == name then return t, i end end
+  -- a Forever dungeon by its name ("Excavation Site: Wetlands" before the Wetlands zone, "Dalaran")
+  for _, d in ipairs(TCF.FOREVER_DUNGEONS) do
+    local dn = d.name:lower()
+    if dn == name or (#name >= 6 and (name:find(dn, 1, true) or dn:find(name, 1, true))) then return d end
+  end
   -- "Scarlet Monastery Library", "Dire Maul - East"
   for i, t in ipairs(TCF.TIERS or {}) do
     local tn = t.name:lower()
@@ -164,14 +243,15 @@ function TCF.RealDungeonTier(run)
 end
 
 -- everything a real dungeon gives: { tier, set (a COSMETIC_SETS def), companions = {}, bossItems = { { item, boss, chance } } }
+-- (1.8.x) tierKey can be a Forever dungeon's key too (tier is then that dungeon: no companions)
 function TCF:RealDungeonRewards(tierKey)
-  local t = tierByKey(tierKey)
+  local t = placeByKey(tierKey)
   if not t then return nil end
   local r = { tier = t, companions = {}, bossItems = {} }
   for _, def in ipairs(TCF.COSMETIC_SETS or {}) do
     if def.realDungeon == t.key then r.set = def end
   end
-  if not t.raid then
+  if not t.raid and not t.forever then
     for _, c in ipairs(TCF.COMPANIONS or {}) do if c.tier == t.key then r.companions[#r.companions + 1] = c end end
   end
   for _, b in ipairs(TCF.REAL_BOSSES or {}) do
@@ -185,12 +265,17 @@ function TCF:RealDungeonRewards(tierKey)
   return r
 end
 
--- every real dungeon (and Elwynn Forest's Hogger) with something to earn, in Adventure order
+-- every real dungeon (and Elwynn Forest's Hogger) with something to earn, in Adventure order, then
+-- (1.8.x) WoW: Forever's own dungeons in level order
 function TCF:RealDungeonList()
   local out = {}
   for _, t in ipairs(TCF.TIERS or {}) do
     local r = self:RealDungeonRewards(t.key)
     if r and (r.set or #r.companions > 0 or #r.bossItems > 0) then out[#out + 1] = r end
+  end
+  for _, d in ipairs(TCF.FOREVER_DUNGEONS) do
+    local r = self:RealDungeonRewards(d.key)
+    if r and (r.set or #r.bossItems > 0) then out[#out + 1] = r end
   end
   return out
 end
@@ -228,7 +313,7 @@ function TCF:GrantRealDungeonReward(run)
       end
     end
   end
-  local comps = (self.CompanionEarnFromClear and not t.raid) and self:CompanionEarnFromClear(t.key, true, true) or {}
+  local comps = (self.CompanionEarnFromClear and not t.raid and not t.forever) and self:CompanionEarnFromClear(t.key, true, true) or {}
   if #got == 0 and #comps == 0 then
     if r.set then self:Print(string.format("You completed %s. This cat already has the whole %s set.", t.name, r.set.name), true) end
     return false
@@ -344,6 +429,12 @@ function TCF:RefreshCompendiumReal(f, ctx)
         if not how then return end
         GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
         GameTooltip:AddLine(s.tierName or "", 1, 0.82, 0)
+        -- (1.8.x) a WoW: Forever dungeon: where it is and its levels
+        local fd = TCF.FOREVER_DUNGEON_BY_KEY[s.tierKey]
+        if fd then
+          GameTooltip:AddLine(fd.zone and string.format("A WoW: Forever dungeon in %s, levels %s.", fd.zone, fd.levels or "?")
+            or "A WoW: Forever dungeon.", 0.8, 0.8, 0.8, true)
+        end
         GameTooltip:AddLine("In WoW: defeat " .. how .. " with TapCatForever on. Only the last boss finishes a run.", 1, 1, 1, true)
         GameTooltip:Show()
       end)
