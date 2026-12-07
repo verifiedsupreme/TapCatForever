@@ -1,9 +1,12 @@
 # Deepdelve geodes, relics and the Cabinet (1.8.0 flagship mini-game), milestone M5 (design 4.1, 4.3, 6.4).
 # 1 Geode Seams on its own: seams by tier (3, 4, 5, never crossing, 3 to 5 parts), Y-seams from Solid
 #   geodes, a two-strike seam from Dense ones, red fault points from Dark Iron ones (never on a seam);
-#   the same seed gives the same geode; listening is loudest on a seam; the 0.5 s strike cooldown; a
-#   miss adds 1 Stress, a fault 2, 3 Stress shatters (4 with Geologist's Ear 3); the lantern (25 s down
-#   to 15 s) shatters it too; Perfect needs no Stress and a quick open, Clean 1 Stress, Rough more;
+#   the same seed gives the same geode; the first seam (two of five) shows its first part from the
+#   start; listening falls off as (1 - d / radius) squared and is "on" within the 10 unit strike
+#   radius; the 0.5 s strike cooldown; a miss adds 1 Stress and shows the nearest hidden seam, a fault 2,
+#   3 Stress shatters (4 with Geologist's Ear 3); with nothing to follow for 5 s the nearest hidden seam
+#   shows; the help card holds the geode in its intro; the help card once an account; the lantern (25 s
+#   down to 22 s) shatters it too; Perfect needs no Stress and a quick open, Clean 1 Stress, Rough more;
 #   crystals glow 4 s + 1 s an Ear level and pay per crystal; the loot by grade; the rare roll only from
 #   the Flooded Deadmines down while the day has finds; the Cabinet roll only on Perfect, only a crystal
 #   of its tier the cat hasn't found, about 1 in 8.
@@ -19,7 +22,10 @@
 #   rows of 6 crystals and 4 and 8 relics give their cosmetics (when the item is in the game) and all 18
 #   crystals the title; save repair drops junk, merging two cats unions the Cabinet.
 # Also: test boosts (registered under Deepdelve, and what each dive boost does), the overlay and the
-# Cabinet tab on screen (full and compact), no listening or strikes while the dive is paused, the
+# Cabinet tab on screen (full and compact), the first geode's help card (the lantern waits for "Got it"),
+# what a click that does nothing says, the result staying a moment before a click on the stone closes
+# it, a click where a seam part is drawn strikes that part (full window and compact, where the box is
+# drawn 1.5 times bigger), no listening or strikes while the dive is paused, the
 # "Head up?" box waits for the geode, the right column fits, the Records tab's geode stats, the report
 # lines (the Kit's lines are kept), a bomb that knocks the cat out keeps what it dug, the chamber's
 # Ember, the Deepdelve source name, the art, and plain player-facing text.
@@ -142,8 +148,41 @@ def _game(seed, load_addon):
   local same = #a.segs == #b.segs
   for i, s in ipairs(a.segs) do same = same and near(s.x1, b.segs[i].x1) and near(s.y2, b.segs[i].y2) end
   ck(same, "the same seed gives the same geode")
-  -- the lantern: 25 s at the top, 15 s for the Obsidian Egg
-  ck(near(DD.GeodeTime(1), 25) and near(DD.GeodeTime(9), 15) and DD.GeodeTime(5) < DD.GeodeTime(4), "the lantern by tier")
+  -- the lantern: 25 s at the top, 22 s for the Obsidian Egg
+  ck(near(DD.GeodeTime(1), 25) and near(DD.GeodeTime(9), 22) and DD.GeodeTime(5) < DD.GeodeTime(4), "the lantern by tier")
+
+  -- the first strike is never blind: the first seam shows its first part (two seams in a geode of 5)
+  local function shownSeams(h)
+    local n = 0
+    for _, sm in ipairs(h.seams) do
+      for _, sg in ipairs(sm) do if sg.hint or sg.cracked or (sg.hits or 0) > 0 then n = n + 1; break end end
+    end
+    return n
+  end
+  for tier = 1, 9 do
+    for k = 1, 10 do
+      local h = DD.NewGeode(PG.Hash(base, "start", tier, k), tier, {})
+      local starts = 0
+      for _, sm in ipairs(h.seams) do if sm[1].start and sm[1].hint then starts = starts + 1 end end
+      local want = (#h.seams >= 5) and 2 or 1
+      ck(shownSeams(h) == want and starts == want and h:Following(), "tier " .. tier .. ": " .. shownSeams(h) .. " seams show from the start")
+    end
+  end
+  -- listening: (1 - d / radius) squared by the nearest part still to crack, "on" within the strike radius
+  ck(near(N.GEO_STRIKE, 10) and near(N.GEO_LISTEN, 44), "the strike and listening radius")
+  local lc = DD.NewGeode(PG.Hash(base, "curve"), 1, {})
+  while lc.phase == "intro" do lc:Step(0.05) end
+  local curveOk, faint = true, 0
+  for yy = 20, 180, 8 do
+    for xx = 20, 180, 8 do
+      local dmin = math.huge
+      for _, sg in ipairs(lc.segs) do dmin = math.min(dmin, DD.SegDist(sg, xx, yy)) end
+      local l, o = lc:Listen(xx, yy)
+      if not near(l, math.max(0, 1 - dmin / lc.listenR) ^ 2, 1e-9) or o ~= (dmin <= lc.strikeR) then curveOk = false end
+      if dmin >= 30 and l > 0.11 then faint = faint + 1 end
+    end
+  end
+  ck(curveOk and faint == 0, "listening falls off fast: " .. faint)
 
   -- listening: loudest on a seam, a tink only right on one
   local g = DD.NewGeode(PG.Hash(base, "listen"), 1, {})
@@ -164,6 +203,59 @@ def _game(seed, load_addon):
   for _ = 1, 10 do g:Step(0.05) end
   ck(g:Strike(500, 500) == "outside" and g.stress == 0, "outside the stone is nothing")
   ck(g:Strike(mx, my) == "miss" and g.stress == 1, "a miss adds 1 Stress")
+
+  -- a miss shows the nearest hidden seam (a geode of 4 seams: 1 shows, 3 hidden)
+  local rv = DD.NewGeode(PG.Hash(base, "reveal"), 4, {})
+  local evs = {}
+  rv.emitFn = function(kind, a) evs[#evs + 1] = { kind = kind, a = a }; return a end
+  while rv.phase == "intro" do rv:Step(0.05) end
+  ck(shownSeams(rv) == 1, "one seam shows")
+  local function nearestHidden(h, x, y)
+    local want, wd
+    for _, sm in ipairs(h.seams) do
+      local hid = true
+      for _, sg in ipairs(sm) do if sg.hint or sg.cracked then hid = false end end
+      if hid then for _, sg in ipairs(sm) do local dd = DD.SegDist(sg, x, y); if not wd or dd < wd then want, wd = sg, dd end end end
+    end
+    return want
+  end
+  local rx, ry = missAt(rv)
+  local want = nearestHidden(rv, rx, ry)
+  ck(rv:Strike(rx, ry) == "miss" and rv.stress == 1 and want and want.hint and shownSeams(rv) == 2, "a miss shows the nearest hidden seam")
+  local revEv
+  for _, e in ipairs(evs) do if e.kind == "geoReveal" then revEv = e.a end end
+  ck(revEv and revEv.seg == want and revEv.why == "miss", "and says so (geoReveal)")
+  for _, sm in ipairs(rv.seams) do sm[1].hint = true end
+  ck(rv:Reveal(100, 100, "miss") == nil, "every seam showing: nothing more to show")
+  -- with no crack to follow for 5 s, the nearest hidden seam to the last strike shows by itself
+  local q = DD.NewGeode(PG.Hash(base, "quiet"), 1, {})
+  while q.phase == "intro" do q:Step(0.05) end
+  for _, sg in ipairs(q.seams[1]) do
+    while not sg.cracked and q.phase == "play" do q:Strike(mid(sg)); for _ = 1, 10 do q:Step(0.05) end end
+  end
+  ck(not q:Following() and shownSeams(q) == 1, "the first seam cracked, nothing to follow")
+  local qwant = nearestHidden(q, q.lx, q.ly)
+  for _ = 1, 80 do q:Step(0.05) end
+  ck(shownSeams(q) == 1, "not before 5 s")
+  for _ = 1, 12 do q:Step(0.05) end
+  ck(shownSeams(q) == 2 and qwant.hint and q:Following(), "then the nearest hidden seam shows")
+  -- the help card holds the geode in its intro: the lantern waits
+  local hg = DD.NewGeode(PG.Hash(base, "hold"), 1, {})
+  ck(hg:Hold(true), "hold")
+  for _ = 1, 100 do hg:Step(0.05) end
+  ck(hg.phase == "intro" and hg.t == 0, "the lantern waits for the help card")
+  hg:Hold(false)
+  for _ = 1, 13 do hg:Step(0.05) end
+  ck(hg.phase == "play" and not hg:Hold(true), "then it lights, and no hold once it plays")
+  -- the help card: once an account, off with the first-time hints, back with "show the hints again"
+  T.db.ui.ddHints = nil
+  T:DeepdelveTutorialReset()
+  ck(T:DeepdelveGeodeHelp() and not T:DeepdelveGeodeHelp(), "the help card once an account")
+  T:DeepdelveTutorialReset()
+  T.db.ui.ddHints = false
+  ck(not T:DeepdelveGeodeHelp(), "not with the first-time hints off")
+  T.db.ui.ddHints = nil
+  ck(T:DeepdelveGeodeHelp(), "back after the hints are shown again")
 
   -- Stress: 3 shatters, 4 with Geologist's Ear 3
   for _, ear in ipairs({ 0, 2, 3, 6 }) do
@@ -656,7 +748,7 @@ def _ui(seed, load_addon):
   ck(#U.RecordLines("stats") <= U.REC_LINES and 32 + U.REC_LINES * U.REC_LINE_H <= U.REC_BOX_H, "the stats fit their box")
   -- the overlay's right column: its labels fit on one line
   local CW = U.GEO_W - U.GEO_COL - 10
-  for _, t in ipairs({ U.GeodeCrackedText(18, 18), U.GeodeCrackedText(30, 30), "Crystals glow", "Lantern", "Stress" }) do
+  for _, t in ipairs({ U.GeodeCrackedText(18, 18), U.GeodeCrackedText(30, 30), "Crystals glow", "Lantern 25 s", "Stress 4 of 4" }) do
     ck(#t * 6.5 <= CW, "fits the right column: " .. t)
   end
 
@@ -671,8 +763,17 @@ def _ui(seed, load_addon):
   local O = v.geoO
   ck(O and O.g == d.geo and O:IsOpen(), "the overlay opens")
   ck(O.title.text == d.geo.def.name, "its name: " .. tostring(O.title.text))
+  -- the account's first geode: the help card, and the lantern waits for it
+  ck(O.help:IsShown() and d.geo.hold and (O.help.lines[1].text or ""):find("first seam", 1, true)
+    and (O.help.lines[3].text or ""):find("3 Stress", 1, true), "the help card: " .. tostring(O.help.lines[3].text))
+  for _ = 1, 40 do frame(0.05) end
+  ck(d.geo.phase == "intro" and d.geo.t == 0, "the lantern waits for Got it")
+  O.help.ok.scripts.OnClick(O.help.ok)
+  ck(not O.help:IsShown() and not d.geo.hold, "Got it")
   for _ = 1, 20 do frame(0.05) end
   ck(d.geo.phase == "play", "the lantern lit")
+  ck(O.lanternL.text == "Lantern 25 s" and O.stressL.text == "Stress 0 of 3", "the plain labels: " .. tostring(O.lanternL.text) .. ", " .. tostring(O.stressL.text))
+  ck(O.hint.text == U.GEO_HINT.play and O.pulseN == 1, "a crack to follow: " .. tostring(O.hint.text))
   ck((O.perfL.text or ""):match("^Perfect: %d+ s$") and O.perfTick:IsShown(), "the geode's own Perfect clock: " .. tostring(O.perfL.text))
   ck(U.HintLine(d):find("Geode Seams", 1, true), "the status strip")
   -- the cursor over the geode: listening, a tink, a strike
@@ -681,9 +782,24 @@ def _ui(seed, load_addon):
   T.UI.PG.CursorIn = function(f) if f == O.area then return cx, cy, true end return realIn(f) end
   local s1 = d.geo.segs[1]
   cx, cy = (s1.x1 + s1.x2) / 2 * U.GEO_S, (s1.y1 + s1.y2) / 2 * U.GEO_S
+  local played = {}
+  local realPS = T.PlaySound
+  T.PlaySound = function(self, k) played[#played + 1] = k end
+  local earCol
+  O.ear.SetVertexColor = function(_, r, g, b) earCol = { r, g, b } end
   frame(0.05)
+  T.PlaySound = realPS
   ck(O.onSeam and O.loud > 0.8 and O.tinks == 1, "on a seam: loud, a tink")
-  frame(0.1); frame(0.1)
+  ck(played[#played] == "tink", "the tink has its own sound: " .. tostring(played[#played]))
+  ck(O.ear:IsShown() and O.ready and earCol and earCol[1] == 1 and earCol[3] < 0.5, "the glow turns gold right on a seam (sounds on or off)")
+  local mx0, my0 = missAt(d.geo)
+  cx, cy = mx0 * U.GEO_S, my0 * U.GEO_S
+  frame(0.05)
+  ck(not O.onSeam and earCol[3] > 0.5 and O.loud < 0.6, "and not off it: " .. tostring(O.loud))
+  cx, cy = (s1.x1 + s1.x2) / 2 * U.GEO_S, (s1.y1 + s1.y2) / 2 * U.GEO_S
+  frame(0.05)
+  O.ear.SetVertexColor = nil
+  frame(0.1)
   ck(O.tinks == 1, "the tink waits 0.3 s")
   frame(0.15)
   ck(O.tinks == 2, "then tinks again")
@@ -704,6 +820,18 @@ def _ui(seed, load_addon):
   ck(not U.CanHeadUp(d), "the panel's Head Up waits too")
   frame(0.35)
   ck(U.GeodeClick() == "crack" and s1.cracked, "a click strikes")
+  -- a click that does nothing says why, and costs nothing
+  local said = {}
+  local fAdd = O.F.Add
+  O.F.Add = function(self, t, ...) said[#said + 1] = t; return fAdd(self, t, ...) end
+  cx, cy = s1.x1 * U.GEO_S, s1.y1 * U.GEO_S
+  ck(U.GeodeClick() == "wait" and said[#said] == "Too quick", "too soon: " .. tostring(said[#said]))
+  frame(0.05)
+  ck(not O.ready and O.ear:IsShown(), "the glow is grey while the pick is not ready")
+  for _ = 1, 10 do frame(0.05) end
+  ck(O.ready, "then ready again")
+  ck(U.GeodeClick() == "cracked" and said[#said] == "Already open" and d.geo.stress == 0, "on an open seam: " .. tostring(said[#said]))
+  O.F.Add = fAdd
   frame(0.05)
   ck(U.DrawSeams(O) >= 1, "the cracked seam is drawn")
   -- play it out
@@ -760,9 +888,90 @@ def _ui(seed, load_addon):
   T:TestBoost("dd_geode_play")
   frame(0.05)
   ck(v.geoO.g == d2.geo, "the overlay for the next geode")
+  ck(not v.geoO.help:IsShown(), "the help card only for the first geode")
   T:DeepdelveForceBank()
   frame(0.05); frame(0.3)
   ck(d2.done and d2.geo == nil and not v.geoO.g, "a logout closes it")
+
+  -- a geode shattered by clicking: the result stays a moment before a click on the stone closes it
+  U.ToHub()
+  local ds = U.StartDive(1)
+  for _ = 1, 30 do frame(0.05) end
+  T:TestBoost("dd_geode_play")
+  for _ = 1, 20 do frame(0.05) end
+  local gs = ds.geo
+  local OS = v.geoO
+  T.UI.PG.CursorIn = function(f) if f == OS.area then return cx, cy, true end return realIn(f) end
+  while gs.phase == "play" do
+    local mx, my = missAt(gs)
+    cx, cy = mx * U.GEO_S, my * U.GEO_S
+    U.GeodeClick()
+    for _ = 1, 10 do frame(0.05) end
+  end
+  ck(gs.phase == "result" and gs.why == "stress" and OS.loot.text:find("Too much Stress", 1, true), "shattered by Stress: " .. tostring(OS.loot.text))
+  ck(U.GeodeClick() == nil and ds.geo == gs and OS.g == gs, "a click right after does not hide the result")
+  for _ = 1, 16 do frame(0.05) end
+  ck(U.GeodeClick() == true and ds.geo == nil, "a click a moment later closes it")
+  T.UI.PG.CursorIn = realIn
+  ds:Finish("headup")
+  frame(0.05); frame(0.3)
+
+  -- screen to geode: a click where a seam part is drawn strikes that part, in the full window and in
+  -- compact mode (there the box is drawn 1.5 times bigger: about as big on screen as in the full window)
+  local K = 438 / 888   -- the compact window's scale (UI_Window.lua: its page width over the Casino's)
+  local perUnit = {}
+  for _, compact in ipairs({ false, true }) do
+    win:SetCompact(compact)
+    U.ToHub()
+    local dm = U.StartDive(1)
+    for _ = 1, 30 do frame(0.05) end
+    T:TestBoost("dd_geode_play")
+    for _ = 1, 20 do frame(0.05) end
+    local gm, OM = dm.geo, v.geoO
+    ck(v.compact == compact and near(OM.boxScale, compact and U.GEO_COMPACT_BOX or 1), "the box's scale, compact " .. tostring(compact) .. ": " .. tostring(OM.boxScale))
+    -- where DrawSeams draws each line (the area's units: x right, y up from its top left)
+    local drawn = {}
+    for i, l in ipairs(OM.lines) do
+      l.SetPoint = function(_, pt, rel, rp, x, y) drawn[i] = { x, y } end
+      l.SetStartPoint = function(_, pt, rel, x, y) drawn[i] = drawn[i] or {}; drawn[i].sx, drawn[i].sy = x, y end
+      l.SetEndPoint = function(_, pt, rel, x, y) drawn[i] = drawn[i] or {}; drawn[i].ex, drawn[i].ey = x, y end
+    end
+    U.DrawSeams(OM)
+    local sp = gm.segs[1]
+    local at = drawn[1]
+    local px, py = at and (at[1] or (at.sx + at.ex) / 2), at and (at[2] or (at.sy + at.ey) / 2)
+    -- the area on screen: its top left at (200, 700) in its own units, the scales of the window, the
+    -- playfield and the box above it
+    local es = (compact and v.fs * K or 1) * OM.boxScale
+    perUnit[#perUnit + 1] = es * U.GEO_S
+    OM.area.GetLeft = function() return 200 end
+    OM.area.GetTop = function() return 700 end
+    OM.area.GetWidth = function() return 200 * U.GEO_S end
+    OM.area.GetHeight = function() return 200 * U.GEO_S end
+    OM.area.GetEffectiveScale = function() return es end
+    local realPos = GetCursorPosition
+    GetCursorPosition = function() return (200 + (px or 0)) * es, (700 + (py or 0)) * es end
+    local x, y = T.UI.PG.CursorIn(OM.area)
+    local mx, my = (sp.x1 + sp.x2) / 2, (sp.y1 + sp.y2) / 2
+    ck(px and near(x / U.GEO_S, mx, 1e-6) and near(y / U.GEO_S, my, 1e-6), "the drawn seam maps back to the geode, compact " .. tostring(compact))
+    ck(U.GeodeClick() == "crack" and sp.cracked, "a click on the drawn seam strikes it, compact " .. tostring(compact))
+    -- a click a little off the line (inside the strike radius) still strikes the next part
+    local nx = sp.next
+    if nx then
+      for _ = 1, 12 do frame(0.05) end
+      local qx, qy = ((nx.x1 + nx.x2) / 2 + 6) * U.GEO_S, ((nx.y1 + nx.y2) / 2) * U.GEO_S
+      GetCursorPosition = function() return (200 + qx) * es, (700 - qy) * es end
+      local r2 = U.GeodeClick()
+      ck(r2 == "crack" or r2 == "chip" or DD.SegDist(nx, (nx.x1 + nx.x2) / 2 + 6, (nx.y1 + nx.y2) / 2) > gm.strikeR, "6 units off the line still strikes, compact " .. tostring(compact) .. ": " .. tostring(r2))
+    end
+    GetCursorPosition = realPos
+    OM.area.GetLeft, OM.area.GetTop, OM.area.GetWidth, OM.area.GetHeight, OM.area.GetEffectiveScale = nil, nil, nil, nil, nil
+    for _, l in ipairs(OM.lines) do l.SetPoint, l.SetStartPoint, l.SetEndPoint = nil, nil, nil end
+    dm:Finish("headup")
+    frame(0.05); frame(0.3)
+  end
+  win:SetCompact(false)
+  ck(perUnit[2] >= perUnit[1] * 0.9, string.format("compact draws the geode about as big on screen: %.3f vs %.3f px a unit", perUnit[2], perUnit[1]))
 
   -- the boosts run
   U.ToHub()

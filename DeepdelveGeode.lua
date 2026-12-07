@@ -7,15 +7,20 @@
 --   liquids). The geode is an object of its own, so the harness can play one without a dive:
 --     local G = TCF.DD.NewGeode(seed, tier, { ear = 0, v = 2, ore = "copper", biome = 1, ... })
 --     G:Step(dt)  G:Listen(x, y) -> 0..1, on  G:Strike(x, y) -> what  G:Collect(x, y)  G:Abort()
---     G:Done()    G.phase: "intro" "play" "open" "crystals" "result" "gone"
+--     G:Done()  G:Hold(on) (the help card keeps it in its intro)  G:Reveal(x, y, why)  G:Following()
+--     G.phase: "intro" "play" "open" "crystals" "result" "gone"
 --   Geode space is 200 x 200 with the centre at (100, 100); the shell's radius is 92.
---   Seams (3, 4 or 5 by tier) are hidden lines of 3 to 5 parts. Hover to listen: the dust sparkles
---   brighter near a seam and it tinks right on one. A strike (0.5 s apart) on a part cracks it and
---   shows a hairline toward its neighbours; a miss adds 1 Stress, a red fault point 2. 3 Stress
---   (4 with Geologist's Ear 3) or the lantern running out shatters it. Twists by tier: Y-seams from
---   Solid geodes, a two-strike seam from Dense ones, red fault points from Dark Iron ones. Opened, the
---   shell slides apart and, for a Perfect or Clean geode, crystal clusters glow for 4 s (+1 s an Ear
---   level): click them for more.
+--   Seams (3, 4 or 5 by tier) are hidden lines of 3 to 5 parts. The first seam shows its first part
+--   from the start (two in a geode of 5 seams, so at most 3 stay hidden): the first strike is never a
+--   guess. Hover to listen: the glow under the cursor brightens near a hidden seam and turns gold (a
+--   tink) right on one. A strike (0.5 s apart) within 10 units of a part cracks it and shows a hairline
+--   toward its neighbours. A miss adds 1 Stress and shows a hairline on the nearest hidden seam, so
+--   every miss teaches something; a red fault point adds 2. With no crack to follow for 5 s, the
+--   nearest hidden seam shows by itself. 3 Stress (4 with Geologist's Ear 3) or the lantern (25 s
+--   down to 22 s) running out shatters it. The first geode on an account shows a help card first.
+--   Twists by tier: Y-seams from Solid geodes, a two-strike seam from Dense ones, red fault points from
+--   Dark Iron ones. Opened, the shell slides apart and, for a Perfect or Clean geode, crystal clusters
+--   glow for 4 s (+1 s an Ear level): click them for more.
 --   Grades: Perfect (no Stress, open in under 12 s, plus 0.4 s a strike past 12 for a long geode: the
 --   overlay shows each geode's own time), Clean (1 Stress or less), Rough, Shattered.
 --   Loot goes into the Lockbox, never lost: Glimmer, the biome's ore, Trade Gold seconds (counted in
@@ -48,12 +53,16 @@ local function num(v, d) v = tonumber(v); if not v or v ~= v or v == math.huge o
 ---------------------------------------------------------------- numbers
 N.GEO_EVERY, N.GEO_MINING = 70, 1.5          -- 1 geode a 70 plain rock cells; Mining cats x 1.5
 N.GEO_SIZE, N.GEO_R, N.GEO_SEAM_R = 200, 92, 74
-N.GEO_STRIKE, N.GEO_LISTEN, N.GEO_EAR = 9, 44, 0.15   -- strike and listen radius; Geologist's Ear: listening +15% a level
+N.GEO_STRIKE, N.GEO_LISTEN, N.GEO_EAR = 10, 44, 0.15  -- strike and listen radius; Geologist's Ear: listening +15% a level
+N.GEO_LOUD_POW = 2                            -- listening falls off as (1 - d / radius) ^ 2: faint away from a seam, loud on one
+N.GEO_START, N.GEO_HIDDEN = 1, 3              -- seams that show their first part from the start (the first strike is never
+                                              -- blind), more in a big geode so at most 3 stay hidden
+N.GEO_QUIET = 5                               -- seconds with no crack to follow before the nearest hidden seam shows its start
 N.GEO_CD = 0.5                                -- seconds between strikes
 N.GEO_STRESS, N.GEO_EAR_PIP = 3, 3            -- Stress that shatters; the Ear level of the 4th pip
 N.GEO_FAULT_R, N.GEO_FAULT_STRESS = 7, 2
 N.GEO_PERFECT_T, N.GEO_PERFECT_EXTRA = 12, 0.4
-N.GEO_TIME_TOP, N.GEO_TIME_BOTTOM = 25, 15    -- the lantern: 25 s for a Rough geode down to 15 s for an Obsidian Egg
+N.GEO_TIME_TOP, N.GEO_TIME_BOTTOM = 25, 22    -- the lantern: 25 s for a Rough geode down to 22 s for an Obsidian Egg
 N.GEO_INTRO, N.GEO_OPEN, N.GEO_CRYSTAL, N.GEO_RESULT = 0.6, 0.6, 4, 6
 N.GEO_CRYSTAL_R = 14
 N.GEO_CAB = 1 / 8                             -- a Perfect geode's chance of an unfound crystal of its tier
@@ -236,6 +245,12 @@ function DD.NewGeode(seed, tier, opts)
   g.perfectT = N.GEO_PERFECT_T + N.GEO_PERFECT_EXTRA * max(0, g.strikes - 12)
   g.faults = genFaults(rng, tier, g.segs, g.strikeR)
   g.rng = newRNG(PG.Hash(seed, "loot"))
+  -- the first seam (or seams) shows its first part, so the first strike is never a guess
+  for k = 1, min(#g.seams, max(N.GEO_START, #g.seams - N.GEO_HIDDEN)) do
+    local sg = g.seams[k][1]
+    if sg then sg.hint, sg.start = true, true end
+  end
+  g.quiet = 0
   return g
 end
 
@@ -271,10 +286,16 @@ function Geode:Step(dt)
   local ph = self.phase
   self.pt = self.pt + dt
   if ph == "intro" then
-    if self.pt >= N.GEO_INTRO then self:Go("play") end
+    if self.hold then self.pt = 0 elseif self.pt >= N.GEO_INTRO then self:Go("play") end
   elseif ph == "play" then
     self.t = self.t + dt
-    if self.t >= self.timeMax then self.t = self.timeMax; self:Shatter("time") end
+    if self.t >= self.timeMax then self.t = self.timeMax; self:Shatter("time"); return end
+    -- nothing left to follow for a while: the nearest hidden seam shows its start
+    if self:Following() then self.quiet = 0
+    else
+      self.quiet = (self.quiet or 0) + dt
+      if N.GEO_QUIET > 0 and self.quiet >= N.GEO_QUIET then self.quiet = 0; self:Reveal(self.lx, self.ly, "quiet") end
+    end
   elseif ph == "open" then
     if self.pt >= N.GEO_OPEN then
       if #self.crystals > 0 then self:Go("crystals") else self:Finalize() end
@@ -286,8 +307,55 @@ function Geode:Step(dt)
   end
 end
 
--- how loud the rock sings at (x, y): 0 to 1 by the nearest seam part still to crack, and whether a
--- strike there would land on it (the tink)
+-- the first-time help card holds the geode in its intro (the lantern waits) until the player is ready
+function Geode:Hold(on)
+  if on and self.phase ~= "intro" then return false end
+  self.hold = on and true or nil
+  return true
+end
+
+-- a part the player can see and still has to crack: a hairline or a chipped part
+local function showing(s) return not s.cracked and (s.hint or (s.hits or 0) > 0) end
+-- true while some crack is there to follow
+function Geode:Following()
+  for _, s in ipairs(self.segs) do if showing(s) then return true end end
+  return false
+end
+-- a seam with nothing on show yet (no hairline, chip or crack)
+local function hidden(g, seam)
+  for _, s in ipairs(g.segs) do
+    if s.seam == seam and (s.cracked or s.hint or (s.hits or 0) > 0) then return false end
+  end
+  return true
+end
+-- a hairline on the part nearest (x, y) of a seam with nothing on show (no point: the first part of the
+-- first such seam). why: "miss" or "quiet". The part, or nil when every seam already shows.
+function Geode:Reveal(x, y, why)
+  if self.phase ~= "play" then return nil end
+  local best, bd = nil, huge
+  x, y = num(x, nil), num(y, nil)
+  for _, seam in ipairs(self.seams) do
+    local s1 = seam[1]
+    if s1 and hidden(self, s1.seam) then
+      if not x then
+        if not best then best = s1 end
+      else
+        for _, s in ipairs(seam) do
+          local d = segDist(s, x, y)
+          if d < bd then best, bd = s, d end
+        end
+      end
+    end
+  end
+  if not best then return nil end
+  best.hint = true
+  self.quiet = 0
+  self:Emit("geoReveal", { seg = best, why = why })
+  return best
+end
+
+-- how loud the rock sings at (x, y): 0 to 1 by the nearest seam part still to crack (falling off as
+-- (1 - d / radius) ^ N.GEO_LOUD_POW), and whether a strike there would land on it (the tink)
 function Geode:Listen(x, y)
   if self.phase ~= "play" then return 0, false end
   x, y = num(x, -999), num(y, -999)
@@ -299,7 +367,7 @@ function Geode:Listen(x, y)
     end
   end
   if best == huge then return 0, false end
-  return max(0, 1 - best / self.listenR), best <= self.strikeR
+  return max(0, 1 - best / self.listenR) ^ N.GEO_LOUD_POW, best <= self.strikeR
 end
 
 -- the parts next to s along its seam (and a branch) get a hairline
@@ -319,6 +387,7 @@ function Geode:Strike(x, y)
   if not inside(x, y, N.GEO_R) then return "outside" end
   if self.t - self.lastStrike < N.GEO_CD - 1e-9 then return "wait" end
   self.lastStrike = self.t
+  self.lx, self.ly = x, y
   for k, f in ipairs(self.faults) do
     if (f.x - x) ^ 2 + (f.y - y) ^ 2 <= N.GEO_FAULT_R * N.GEO_FAULT_R then
       self.stress = self.stress + N.GEO_FAULT_STRESS
@@ -352,7 +421,8 @@ function Geode:Strike(x, y)
   end
   self.stress = self.stress + 1
   self:Emit("geoMiss", { x = x, y = y, stress = self.stress })
-  if self.stress >= self.stressMax then self:Shatter("stress") end
+  if self.stress >= self.stressMax then self:Shatter("stress")
+  else self:Reveal(x, y, "miss") end   -- the miss sends a hairline to the nearest hidden seam
   return "miss"
 end
 
@@ -448,6 +518,18 @@ function Geode:Abort()
   end
   self:Done()
   return self.result
+end
+
+-- the first-time help card: true once per account, for the first geode (the Deepdelve hints setting turns
+-- it off with the other first-time hints; "show the first-time hints again" brings it back)
+DD.GEODE_HELP = "geode"
+function TCF:DeepdelveGeodeHelp()
+  if not self.db or (self.db.ui and self.db.ui.ddHints == false) or not self.DeepdelveAccount then return false end
+  local a = self:DeepdelveAccount()
+  if type(a.tutorial) ~= "table" then a.tutorial = {} end
+  if a.tutorial[DD.GEODE_HELP] then return false end
+  a.tutorial[DD.GEODE_HELP] = true
+  return true
 end
 
 ---------------------------------------------------------------- the dive: placing geodes and the relic

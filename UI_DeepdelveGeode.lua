@@ -3,10 +3,15 @@
 -- only draws the geode it is given (TCF.ddDive.geo) and reads the dive's events.
 --   The overlay: 360 x 260 over the playfield, on a stone table with a lantern. The geode is drawn at
 --   0.95 of its 200 x 200 space on the left; the lantern bar, the Stress pips, the seams left and a
---   hint line are on the right. Hovering makes the dust sparkle brighter near a seam (a "tink" when
---   right on one, at most every 0.3 s); a click strikes. Cracked seams glow in the tier's colour and a
---   hairline shows toward the next part. Opened, the shell slides apart and the crystal clusters glow
---   until their time runs out; then the grade stamp and the loot, and Back to digging.
+--   hint line are on the right. In compact mode the box is drawn 1.5 times bigger, so the geode is
+--   about as big on screen as in the full window. Hovering lights a glow under the cursor: brighter
+--   near a hidden seam, gold right on one (with a "tink" when sounds are on, at most every 0.3 s), grey
+--   while the pick is not ready. A click strikes. Cracked seams glow in the tier's colour; parts still
+--   to crack show as a pulsing hairline (dark on a light shell, light on a dark one). A miss puffs,
+--   shakes the stone and floats "+1 Stress"; a click too soon or on an open seam says so. Opened, the
+--   shell slides apart and the crystal clusters glow until their time runs out; then the grade stamp
+--   and the loot, and Back to digging (a click on the stone only closes it after 1.2 s, so the result
+--   is seen). The first geode on an account opens with a help card and the lantern waits for it.
 --   Seam lines use the client's line widget when it has one, else a rotated texture.
 local ADDON, TCF = ...
 local floor, min, max, sqrt, sin, abs = math.floor, math.min, math.max, math.sqrt, math.sin, math.abs
@@ -25,8 +30,13 @@ UD.GEO_X, UD.GEO_Y = 8, -50           -- the geode's top left in the game area
 UD.GEO_COL = 214                      -- the right column
 UD.GEO_TINK = 0.3                     -- the tink's throttle
 UD.GEO_LINES, UD.GEO_CRYSTALS, UD.GEO_FAULTS = 32, 8, 6
+UD.GEO_COMPACT_BOX = 1.5              -- the box's scale in compact mode (the playfield there is 0.67 of full size)
+UD.GEO_RESULT_LOCK = 1.2              -- seconds the result shows before a click on the stone closes it
 
 local GOLDC, RED, GREY = { 1, 0.85, 0.3 }, { 1, 0.4, 0.35 }, { 0.8, 0.8, 0.8 }
+local SOFT = { 0.92, 0.9, 0.85 }
+-- what a click that does nothing says (no Stress for any of these)
+local CLICK_SAY = { wait = "Too quick", cracked = "Already open", outside = "Strike the stone" }
 -- the listening sparkles' options, reused every emit (no tables a frame)
 local DUST = { color = { 1, 0.95, 0.7 }, size = 0.6 }
 
@@ -142,7 +152,52 @@ function UD.BuildGeode(v)
   O.stamp = UPG.GradeStamp(c, 84); O.stamp:SetPoint("CENTER", area, "CENTER", 0, 0)
   O.P = UPG.Particles(c, { max = 48, level = 30 })
   O.F = UPG.Floats(c, { max = 6, level = 32 })
+  O.pulse, O.pulseN = {}, 0
+  UD.BuildGeodeHelp(O, c)
   return O
+end
+
+-- the first-time help card: three short lines over the game, and the lantern waits until "Got it"
+function UD.BuildGeodeHelp(O, c)
+  local U, UPG = TCF.UI, TCF.UI.PG
+  local h = CreateFrame("Frame", nil, c)
+  h:SetAllPoints(c)
+  UPG.Level(h, c, 40)
+  h:EnableMouse(true)
+  local bg = h:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.04, 0.03, 0.02, 0.9)
+  local W = UD.GEO_W - 40
+  local title = U.Text(h, "GameFontNormalLarge", "How to crack a geode", "LEFT"); title:SetPoint("TOPLEFT", 20, -18)
+  title:SetTextColor(1, 0.86, 0.45)
+  h.lines = {}
+  local y = -50
+  for i = 1, 3 do
+    local l = U.Text(h, "GameFontHighlight", "", "LEFT"); l:SetPoint("TOPLEFT", 20, y); l:SetWidth(W)
+    h.lines[i] = l
+    y = y - 52
+  end
+  h.ok = U.Button(h, "Got it", 120, 24, function() UD.GeodeHelpDone() end)
+  h.ok:SetPoint("BOTTOM", h, "BOTTOM", 0, 14)
+  h:Hide()
+  O.help = h
+end
+function UD.GeodeHelpLines(g)
+  return "1. Crack every hidden seam to open the geode. The first seam already shows a crack: click it.",
+    "2. Each part you crack shows where its seam goes next. For the next seam, move over the stone: the glow turns gold over one.",
+    string.format("3. A miss adds 1 Stress and shows you the nearest seam. %d Stress, or the lantern running out, shatters the geode.", g and g.stressMax or 3)
+end
+function UD.ShowGeodeHelp(O, g)
+  local a, b, c = UD.GeodeHelpLines(g)
+  setText(O.help.lines[1], a); setText(O.help.lines[2], b); setText(O.help.lines[3], c)
+  g:Hold(true)
+  O.help:Show()
+end
+function UD.GeodeHelpDone()
+  local v = UD.v
+  local O = v and v.geoO
+  if not (O and O.help) then return false end
+  O.help:Hide()
+  if O.g then O.g:Hold(false) end
+  return true
 end
 
 -- the Perfect clock: this geode's own limit at the right of the lantern's label, and a gold tick on the
@@ -176,6 +231,7 @@ function UD.GeodeStressTip(tt)
   local N = TCF.DD.N
   tt:AddLine("Stress", 1, 0.82, 0)
   tt:AddLine("A strike that misses every seam adds 1 Stress, a red fault point 2. Too much and the geode shatters.", 1, 1, 1, true)
+  tt:AddLine("A miss also shows you the nearest hidden seam.", 1, 1, 1, true)
   tt:AddLine(string.format("Geologist's Ear level %d adds a 4th pip.", N.GEO_EAR_PIP), 0.8, 0.8, 0.8, true)
 end
 
@@ -209,8 +265,12 @@ function UD.OpenGeode(v, d)
   for _, l in ipairs({ O.lanternL, O.stressL, O.seamsL, O.hint }) do l:Show() end
   O.barBg:Show(); O.bar:Show()
   O.P:Clear(); O.F:Clear()
-  O.shake, O.lastPhase, O.tinkAt = 0, nil, -1
+  O.shake, O.lastPhase, O.tinkAt, O.lanSecs, O.listenAcc = 0, nil, -1, nil, 0
   O.dirty = true
+  O.boxScale = v.compact and UD.GEO_COMPACT_BOX or 1
+  if O.box.SetScale then O.box:SetScale(O.boxScale) end
+  O.help:Hide()
+  if g.phase == "intro" and TCF.DeepdelveGeodeHelp and TCF:DeepdelveGeodeHelp() then UD.ShowGeodeHelp(O, g) end
   if not O:IsOpen() then O:Open() end
   UD.RenderGeode(0)
 end
@@ -219,27 +279,40 @@ function UD.CloseGeode(v)
   local O = v and v.geoO
   if not O then return end
   O.g, O.d = nil, nil
-  O.ear:Hide()
+  O.ear:Hide(); O.help:Hide()
   O:Close()
 end
 
--- the seams as they are now: cracked parts glow, hinted parts show a hairline, the rest are hidden
+-- a hairline's colour: dark on a light shell, light on a dark one, so it shows on every tier
+local HAIR_DARK, HAIR_LIGHT = { 0.14, 0.09, 0.05 }, { 1, 0.95, 0.85 }
+function UD.GeoHairColor(def)
+  local sh = def and def.shell or GREY
+  return (0.3 * sh[1] + 0.59 * sh[2] + 0.11 * sh[3] >= 0.55) and HAIR_DARK or HAIR_LIGHT
+end
+-- the seams as they are now: cracked parts glow, parts to crack next show a pulsing hairline (thicker
+-- once chipped), the rest are hidden. O.pulse lists the hairlines RenderGeode pulses.
 function UD.DrawSeams(O)
   local g = O.g
   local col = g.def.glow
-  local n = 0
+  local hair = UD.GeoHairColor(g.def)
+  local n, np = 0, 0
   for _, s in ipairs(g.segs) do
     local hit = (s.hits or 0) > 0
     if s.cracked or s.hint or hit then
       n = n + 1
       local l = O.lines[n]
       if l then
-        if s.cracked then setLine(l, O.area, s.x1, s.y1, s.x2, s.y2, 3, col, 1)
-        else setLine(l, O.area, s.x1, s.y1, s.x2, s.y2, hit and 2 or 1, { 1, 0.95, 0.85 }, hit and 0.7 or 0.32) end
+        if s.cracked then setLine(l, O.area, s.x1, s.y1, s.x2, s.y2, 3, col, 1); l:SetAlpha(1)
+        else
+          setLine(l, O.area, s.x1, s.y1, s.x2, s.y2, hit and 3 or 2, hair, 1)
+          np = np + 1; O.pulse[np] = l
+        end
       end
     end
   end
   for i = n + 1, #O.lines do O.lines[i]:Hide() end
+  for i = np + 1, #O.pulse do O.pulse[i] = nil end
+  O.pulseN = np
   return n
 end
 
@@ -248,10 +321,18 @@ function UD.GeodeCrackedText(n, all) return string.format("Cracked %d of %d", n 
 
 local HINT = {
   intro = "The lantern flickers on.",
-  play = "Hover over the stone and listen. Where the dust sparkles brightest and it tinks, strike.",
+  play = "Click the crack to strike it. Each crack shows where its seam goes next.",
+  listen = "Move over the stone. The glow turns gold over a hidden seam: strike there.",
   open = "The shell slides apart.",
   crystals = "Click the glowing crystals before they fade.",
 }
+UD.GEO_HINT = HINT
+-- the right column's hint: in play it depends on whether a crack is there to follow
+function UD.GeodeHint(g)
+  local ph = g.phase
+  if ph == "play" and not g:Following() then return HINT.listen end
+  return HINT[ph] or ""
+end
 
 function UD.RenderGeode(e)
   local v = UD.v
@@ -277,13 +358,14 @@ function UD.RenderGeode(e)
   if O.dirty then
     O.dirty = false
     UD.DrawSeams(O)
-    setText(O.hint, HINT[ph] or "")
+    setText(O.hint, UD.GeodeHint(g))
     setText(O.seamsL, UD.GeodeCrackedText(g.cracked, #g.segs))
     local sub = over and "" or
       (g.tier >= 6 and "Red points are faults: a strike there costs 2 Stress." or
        g.tier >= 5 and "One seam is tough: each of its parts needs two strikes." or
-       g.tier >= 4 and "One seam splits in two like a Y." or "Follow each crack to its end.")
+       g.tier >= 4 and "One seam splits in two like a Y." or "Crack every seam to open the geode.")
     setText(O.sub, sub)
+    setText(O.stressL, string.format("Stress %d of %d", min(g.stress, g.stressMax), g.stressMax))
     if not over then
       for i, p in ipairs(O.pips) do
         p:SetShown(i <= g.stressMax)
@@ -312,12 +394,15 @@ function UD.RenderGeode(e)
     local p = (ph == "play") and max(0, g:Left() / g.timeMax) or 1
     O.bar:SetWidth(max(1, O.barW * p))
     O.bar:SetColorTexture(1, 0.45 + 0.4 * p, 0.2 + 0.1 * p, 1)
-    setText(O.lanternL, "Lantern")
+    -- (the label only changes once a second: no new string a frame)
+    local secs = math.ceil(g:Left() - 1e-6)
+    if secs ~= O.lanSecs then O.lanSecs = secs; setText(O.lanternL, string.format("Lantern %d s", secs)) end
     UD.DrawGeodePerfect(O, g)
   elseif ph == "crystals" then
     setText(O.perfL, ""); O.perfTick:Hide()
     local p = max(0, g:Left() / g.crystalT)
     O.bar:SetWidth(max(1, O.barW * p)); O.bar:SetColorTexture(0.6, 0.85, 1, 1)
+    O.lanSecs = nil
     setText(O.lanternL, "Crystals glow")
   end
   -- the crystals while they glow
@@ -336,27 +421,39 @@ function UD.RenderGeode(e)
     else tx:Hide() end
   end
   O.glow:SetAlpha(0.18 + 0.1 * sin(t * 2) + 0.4 * open)
-  -- listening: the dust sparkles brighter near a seam, a tink right on one (never while the dive is
-  -- paused or the "Head up?" box is open: the lantern's clock is stopped then)
+  -- the hairlines still to crack pulse, so the eye finds them
+  if ph == "play" or ph == "intro" then
+    local pa = 0.55 + 0.4 * (0.5 + 0.5 * sin(t * 5))
+    for i = 1, O.pulseN do O.pulse[i]:SetAlpha(pa) end
+  end
+  -- listening: the glow under the cursor brightens near a hidden seam and turns gold right on one (a
+  -- tink with sounds on), grey while the pick is not ready (never while the dive is paused or the
+  -- "Head up?" box is open: the lantern's clock is stopped then)
   local d = O.d
   local x, y, inside
   if ph == "play" and d and not d.paused and not d.done and not v.blocked then x, y, inside = TCF.UI.PG.CursorIn(O.area) end
   if x and inside then
     local loud, on = d:GeodeListen(x / UD.GEO_S, y / UD.GEO_S)
+    local ready = g.t - (g.lastStrike or -99) >= DD.N.GEO_CD - 1e-6
     O.ear:ClearAllPoints(); O.ear:SetPoint("CENTER", O.area, "TOPLEFT", x, -y)
-    O.ear:SetAlpha(0.12 + 0.75 * loud); O.ear:SetSize(22 + 24 * loud, 22 + 24 * loud); O.ear:Show()
-    O.listenAcc = (O.listenAcc or 0) + e * (2 + 26 * loud)
+    local sz = on and 58 or (20 + 26 * loud)
+    O.ear:SetSize(sz, sz)
+    if not ready then O.ear:SetVertexColor(0.55, 0.55, 0.55); O.ear:SetAlpha(0.3)
+    elseif on then O.ear:SetVertexColor(1, 0.78, 0.15); O.ear:SetAlpha(0.85 + 0.15 * sin(t * 14))
+    else O.ear:SetVertexColor(0.8, 0.9, 1); O.ear:SetAlpha(0.1 + 0.6 * loud) end
+    O.ear:Show()
+    O.listenAcc = min(3, (O.listenAcc or 0) + e * (2 + 26 * loud))
     if O.listenAcc >= 1 then
-      O.listenAcc = 0
+      O.listenAcc = O.listenAcc - 1
       DUST.size = 0.6 + loud
       O.P:Emit(UD.GEO_X + x, -UD.GEO_Y + y, 1, "pollen", DUST)
     end
     if on and t - (O.tinkAt or -1) >= UD.GEO_TINK - 1e-6 then
       O.tinkAt = t
       O.tinks = (O.tinks or 0) + 1
-      TCF:PlaySound("click")
+      TCF:PlaySound("tink")
     end
-    O.loud, O.onSeam = loud, on
+    O.loud, O.onSeam, O.ready = loud, on, ready
   else
     O.ear:Hide()
     O.loud, O.onSeam = 0, false
@@ -373,9 +470,18 @@ function UD.GeodeClick()
   if not (x and inside) then return nil end
   local gx, gy = x / UD.GEO_S, y / UD.GEO_S
   local ph = O.g.phase
-  if ph == "play" then return d:GeodeStrike(gx, gy) end
+  if ph == "play" then
+    local res = d:GeodeStrike(gx, gy)
+    local say = res and CLICK_SAY[res]
+    if say then
+      local cx, cy = toContent(gx, gy)
+      O.F:Add(say, cx, cy - 8, SOFT)
+    end
+    return res
+  end
   if ph == "crystals" or ph == "open" then return d:GeodeCollect(gx, gy) end
-  if ph == "result" then return UD.GeodeBack() end
+  -- (a click right after the geode shatters must not hide why: the result stays a moment first)
+  if ph == "result" and (O.g.pt or 0) >= UD.GEO_RESULT_LOCK then return UD.GeodeBack() end
   return nil
 end
 function UD.GeodeBack()
@@ -407,8 +513,21 @@ ON.geoCrack = function(v, d, ev)
   local x, y = toContent((s.x1 + s.x2) / 2, (s.y1 + s.y2) / 2)
   O.P:Emit(x, y, 6, "shards", { color = O.g.def.glow, size = 0.6 })
   O.P:Emit(x, y, 4, "sparks")
+  local x1, y1 = toContent(s.x1, s.y1)
+  local x2, y2 = toContent(s.x2, s.y2)
+  O.P:Emit(x1, y1, 2, "sparkle", { color = O.g.def.glow }); O.P:Emit(x2, y2, 2, "sparkle", { color = O.g.def.glow })
   O.dirty = true
   UD.Sound("click")
+end
+-- a hidden seam shows (after a miss, or with nothing to follow for a while)
+ON.geoReveal = function(v, d, ev)
+  local O = geoO()
+  if not (O and O.g) then return end
+  local s = ev.seg
+  local x, y = toContent((s.x1 + s.x2) / 2, (s.y1 + s.y2) / 2)
+  O.P:Emit(x, y, 6, "sparkle", { color = SOFT })
+  O.F:Add("A seam", x, y - 8, SOFT)
+  O.dirty = true
 end
 ON.geoChip = function(v, d, ev)
   local O = geoO()
@@ -424,9 +543,11 @@ ON.geoMiss = function(v, d, ev)
   if not (O and O.g) then return end
   local x, y = toContent(ev.x, ev.y)
   O.P:Emit(x, y, 6, "chips", { color = O.g.def.shell })
+  O.P:Emit(x, y, 3, "dust", { color = O.g.def.shell })
   O.F:Add("+1 Stress", x, y - 8, RED)
   O.shake = 0.25
   O.dirty = true
+  UD.Sound("miss")
 end
 ON.geoFault = function(v, d, ev)
   local O = geoO()
@@ -540,6 +661,17 @@ function UD.RenderDive(e)
   if O and O.g then
     if v.d ~= O.d then UD.CloseGeode(v) else UD.RenderGeode(e) end
   end
+end
+
+-- compact mode draws the geode's box bigger (the playfield there is scaled down)
+local layout = UD.Layout
+function UD.Layout(view, mode, k)
+  layout(view, mode, k)
+  local v = UD.v
+  local O = v and v.geoO
+  if not O then return end
+  O.boxScale = v.compact and UD.GEO_COMPACT_BOX or 1
+  if O:IsShown() and O.box.SetScale then O.box:SetScale(O.boxScale) end
 end
 
 local attach = UD.Attach
