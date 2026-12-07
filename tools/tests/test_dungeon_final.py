@@ -354,20 +354,31 @@ def check(seed, load_addon):
       ck(T.CosmeticSetTag(kset) == "WoW: Krol'dok", "the Item Sets tag: " .. tostring(T.CosmeticSetTag(kset)))
       local cf = T:CreateCompendium(); cf:Show()
       cf.cat = "real"; cf.filter = "all"; cf:Refresh()
-      local krow
-      for _, rw in ipairs(cf.realView and cf.realView.rows or {}) do if rw:IsShown() and rw.tierKey == "kroldok" then krow = rw end end
-      ck(krow and krow.name:GetText() == "Krol'dok Stronghold" and krow.icons[1].item == kset.items[1] and krow.icons[6].item == kset.items[6]
-        and not krow.icons[7]:IsShown(), "the Compendium's Real Dungeons page lists Krol'dok with its set")
-      local rtip = {}
-      local G1 = GameTooltip
-      GameTooltip = { AddLine = function(_, l) rtip[#rtip + 1] = l end, SetOwner = function() end, Show = function() end }
-      if krow then krow.scripts.OnEnter(krow) end
-      GameTooltip = G1
-      local rt = table.concat(rtip, " / ")
+      -- (the page lists every shipped Forever set too, so Krol'dok may be on a later page: walk the pages)
+      local krow, rt, others = nil, "", 0
+      local expect = 0
+      for _, d in ipairs(T.COSMETIC_SETS) do if d.foreverDungeon then expect = expect + 1 end end
+      for p = 1, 6 do
+        cf.page = p; cf:Refresh()
+        if cf.page ~= p then break end
+        for _, rw in ipairs(cf.realView and cf.realView.rows or {}) do
+          if rw:IsShown() and T.FOREVER_DUNGEON_BY_KEY[rw.tierKey or ""] then others = others + 1 end
+          if rw:IsShown() and rw.tierKey == "kroldok" and not krow then
+            krow = rw
+            ck(krow.name:GetText() == "Krol'dok Stronghold" and krow.icons[1].item == kset.items[1] and krow.icons[6].item == kset.items[6]
+              and not krow.icons[7]:IsShown(), "the Compendium's Real Dungeons page lists Krol'dok with its set")
+            local rtip = {}
+            local G1 = GameTooltip
+            GameTooltip = { AddLine = function(_, l) rtip[#rtip + 1] = l end, SetOwner = function() end, Show = function() end }
+            krow.scripts.OnEnter(krow)
+            GameTooltip = G1
+            rt = table.concat(rtip, " / ")
+          end
+        end
+      end
+      ck(krow, "the Compendium's Real Dungeons page lists Krol'dok")
       ck(rt:find("Overlord Mugg", 1, true) and rt:find("Riverglades", 1, true), "the row's tooltip names the last boss: " .. rt)
-      local others = 0
-      for _, rw in ipairs(cf.realView and cf.realView.rows or {}) do if rw:IsShown() and T.FOREVER_DUNGEON_BY_KEY[rw.tierKey or ""] then others = others + 1 end end
-      ck(others == 1, "Forever dungeons without a set aren't listed: " .. others)
+      ck(others == expect, "Forever dungeons without a set aren't listed: " .. others .. " rows for " .. expect .. " sets")
       cf:Hide()
       for _, s in ipairs({ khow, ktip, kl, kb[2] or "", rt }) do
         ck(not s:find("!", 1, true) and not s:find("\226\128\148", 1, true), "plain text: " .. s)
