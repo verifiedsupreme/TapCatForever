@@ -76,10 +76,11 @@ def crown_shape():
     return BAND + " " + " ".join(spire_path(*sp) for sp in SPIRES)
 
 CRACKS = [
-    "M 128 10 L 124 24 L 131 36 L 125 50 L 130 62 L 124 76",
-    "M 98 22 L 101 36 L 96 48 L 100 62",
-    "M 72 52 L 76 64 L 70 76 L 74 90",
-    "M 188 70 L 180 76 L 184 84 L 176 90",
+    "M 129 38 L 125 46 L 131 54 L 126 63",            # up from the gem into the wide base of the middle point
+    "M 99 34 L 96 44 L 101 54 L 97 65 L 101 74",
+    "M 73 48 L 75 58 L 71 68 L 75 78 L 72 88",
+    "M 184 70 L 178 76 L 182 83 L 175 89",
+    "M 142 84 L 150 80 L 154 87 L 160 84",            # across the band, out of the gem's right claw
 ]
 
 def crown():
@@ -102,9 +103,8 @@ def crown():
     for x, tip, w in SPIRES:
         if x in (98, 128, 158): s += fleur(x, tip + 1, 1.3 if x == 128 else 1.15, GOLD2)
         else: s += CI(x, tip + 3, 6, GOLD2, 3) + CI(x - 1.5, tip + 1.5, 2, GOLDL, 0)
-    # the cracks: violet seams
-    for c in CRACKS:
-        s += LN(c, INK, 7) + LN(c, NECRO2, 4) + LN(c, NECRO, 1.6)
+    # the cracks: thin violet seams split into the gold, never past its edge
+    s += clip(crown_shape(), "".join(LN(c, INK, 4.5) + LN(c, NECRO2, 2.6) + LN(c, NECRO, 1.2) for c in CRACKS))
     # Lordaeron sapphires on the band, one long gone (an empty socket)
     s += GEM(92, 79, 6.5, ROYAL) + EL(164, 79, 6.5, 7, SOOT, 3) + EL(165, 81, 2.8, 2.8, "#141018", 0)
     # the necromancer's violet gem, pushed into the band with crude iron claws
@@ -118,7 +118,7 @@ def crown():
     return HEAD(s)
 
 def crown_cracks():
-    return HEAD("".join(LN(c, "#ffffff", 6) for c in CRACKS))
+    return HEAD(clip(crown_shape(), "".join(LN(c, "#ffffff", 3.2) for c in CRACKS)))
 
 def crown_gold():
     return HEAD(P(crown_shape(), "#ffffff", 0))
@@ -192,8 +192,9 @@ def pauldron_stitch_glow():
     return BOTH(s)
 
 # ---------------------------------------------------------------- chest (body space)
+# the left edge has a ragged notch torn out of it above the paw
 TABARD = ("M 76 116 Q 128 128 180 116 Q 202 160 196 210 L 190 210 L 184 200 L 178 210 L 82 210 L 76 198 L 72 206 L 66 196 "
-          "L 62 210 L 60 210 Q 54 160 76 116 Z")
+          "L 62 210 L 60 210 Q 56 190 57 176 L 66 172 L 61 167 L 69 162 L 59 156 Q 61 134 76 116 Z")
 SHIELD = "M 102 130 Q 128 124 154 130 L 154 152 Q 154 174 128 184 Q 102 174 102 152 Z"
 def lion(cx, cy, r):
     """a gold lion's head, front on: a spiky mane, round face, ears, eyes, a nose and a frown"""
@@ -219,19 +220,25 @@ def chest():
              '<path d="M 216 120 L 166 120 Q 172 160 168 214 L 216 214 Z" fill="%s"/>' % ROYAL2 +
              LN("M 90 124 Q 84 160 88 214", INK, 8) + LN("M 166 124 Q 172 160 168 214", INK, 8) +
              LN("M 90 124 Q 84 160 88 214", GOLD, 4.5) + LN("M 166 124 Q 172 160 168 214", GOLD, 4.5) +
-             # ash and scorch on the cloth
-             '<ellipse cx="74" cy="196" rx="18" ry="12" fill="%s" opacity=".5"/>' % SOOT +
-             '<ellipse cx="182" cy="150" rx="10" ry="16" fill="%s" opacity=".35"/>' % SOOT +
+             # ash and scorch on the cloth: around the notch and the burned rip
+             '<ellipse cx="66" cy="166" rx="12" ry="16" fill="%s" opacity=".45"/>' % SOOT +
+             '<ellipse cx="176" cy="152" rx="15" ry="22" fill="%s" opacity=".45"/>' % SOOT +
              LN("M 112 128 Q 128 134 144 128", ROYALL, 3))
     s += clip(TABARD, inner)
     s += P(TABARD, "none", 5)
-    # a burned rip near the hem
-    s += P("M 150 196 Q 156 186 162 192 Q 160 200 152 202 Z", "#16203a", 2.5) + LN("M 150 196 Q 156 186 162 192", "#e08a3a", 1.4, 0.8)
+    # a burned rip in the right panel, beside the crest, its edge still glowing
+    rip = "M 170 142 L 176 140 L 179 147 L 183 151 L 179 156 L 181 163 L 174 165 L 171 158 L 167 155 L 170 149 Z"
+    s += P(rip, "#121a30", 2.8) + LN("M 176 140 L 179 147 L 183 151 L 179 156 L 181 163", "#e08a3a", 1.4, 0.85)
+    s += LN("M 172 152 L 177 150", "#2a3456", 1.4)
     # the gold crest: a shield with a lion's head
     s += P(SHIELD, GOLD, 4.5) + P("M 109 136 Q 128 131 147 136 L 147 152 Q 147 168 128 177 Q 109 168 109 152 Z", ROYAL2, 2.5)
     s += lion(128, 153, 18)
     # a gold collar trim at the neck
     s += LN("M 82 122 Q 128 134 174 122", INK, 9) + LN("M 82 122 Q 128 134 174 122", GOLD, 5)
+    # scorch smeared over the collar's left end and the shield's top corner
+    s += blur('<path d="M 88 124 Q 106 122 116 132 Q 122 142 118 156 Q 108 154 103 144 Q 94 140 88 138 Q 82 130 88 124 Z" '
+              'fill="#1a161e" opacity=".9"/>', 1.2)
+    s += LN("M 96 131 Q 104 132 110 140", "#4a3024", 2, 0.7) + LN("M 100 138 Q 106 141 109 147", "#4a3024", 1.5, 0.6)
     return s
 
 def chest_crest_mask():
@@ -262,6 +269,8 @@ CAPE_IN_L = "M 76 116 Q 28 156 24 198 Q 40 208 58 204 Q 58 168 92 124 Z"
 def both_sides(fn):
     return fn() + mirror(fn(), 128)
 
+BORDER_SEGS = [(2, 6), (9, 11), (14, 16)]   # runs of edge points (of 16) the royal border still covers
+
 def cape_side():
     s = P(CAPE_L, ASH, 5) + P(CAPE_IN_L, ASH2, 3)
     # a spider web woven into the silk, spun from the shoulder
@@ -277,10 +286,32 @@ def cape_side():
         web += LN(d, ASHL, 1.5)
     s += clip(CAPE_L, web)
     s += P(CAPE_L, "none", 5)
-    # the blue-and-gold royal border along the outer edge
-    pts = qpts(*CAPE_EDGE, n=8)
-    for off, col, w in ((6, INK, 11), (6, ROYAL, 7.5), (6, ROYALL, 1.6), (13, INK, 5.5), (13, GOLD, 3)):
-        s += LN("M " + " L ".join("%.1f %.1f" % (x + off, y) for x, y in pts[1:]), col, w)
+    # the royal border along the outer edge: a blue band with gold studs, a thin dashed gold trim inside it,
+    # and two places where the hem has torn away and the web shows through
+    pts = qpts(*CAPE_EDGE, n=16)
+    for seg in BORDER_SEGS:
+        sp = pts[seg[0]:seg[1] + 1]
+        band = "M " + " L ".join("%.1f %.1f" % (x + 6, y) for x, y in sp)
+        s += LN(band, INK, 11) + LN(band, ROYAL, 7.5) + LN(band, ROYALL, 1.4, 0.8)
+        trim = "M " + " L ".join("%.1f %.1f" % (x + 13, y) for x, y in sp)
+        s += ('<path d="%s" fill="none" stroke="%s" stroke-width="4" stroke-linecap="round" stroke-dasharray="5 5"/>' % (trim, INK) +
+              '<path d="%s" fill="none" stroke="%s" stroke-width="2" stroke-linecap="round" stroke-dasharray="5 5"/>' % (trim, GOLD))
+        # frayed blue threads where the band is torn off
+        for end, nb in ((seg[0], seg[0] + 1), (seg[1], seg[1] - 1)):
+            if end in (BORDER_SEGS[0][0], BORDER_SEGS[-1][1]): continue
+            (x0, y0), (x1, y1) = pts[end], pts[nb]
+            dx, dy = x0 - x1, y0 - y1
+            n = math.hypot(dx, dy) or 1
+            dx, dy = dx / n, dy / n
+            for k, off in enumerate((2.5, 6, 9.5)):
+                L = (5, 3, 4.5)[k]
+                d = "M %.1f %.1f L %.1f %.1f" % (x0 + off, y0, x0 + off + dx * L + (k - 1) * 0.8, y0 + dy * L)
+                s += LN(d, INK, 3) + LN(d, ROYAL, 1.4)
+    # gold studs along the blue band
+    for i in range(BORDER_SEGS[0][0] + 1, BORDER_SEGS[-1][1]):
+        if any(a < i < b for a, b in BORDER_SEGS):
+            x, y = pts[i]
+            s += CI(x + 6, y, 2.1, GOLD, 1.3) + CI(x + 5.4, y - 0.6, 0.7, GOLDL, 0)
     # poison drips hanging from the hem
     for x, y, L, r in ((16, 206, 14, 4.4), (30, 212, 10, 3.4), (46, 213, 7, 2.8)):
         s += drop(x, y, L, r, PLAGUE)
@@ -290,55 +321,67 @@ def cape():
     return both_sides(cape_side)
 
 def cape_edge_glow():
-    pts = qpts(*CAPE_EDGE, n=8)
-    d = "M " + " L ".join("%.1f %.1f" % (x - 2, y) for x, y in pts[1:])
-    s = blur(LN(d, PLAGUE, 6), 3)
+    """the poison glow gathers at the hem and the drips, not along the whole edge"""
+    pts = qpts(*CAPE_EDGE, n=16)
+    d = "M " + " L ".join("%.1f %.1f" % (x - 1, y) for x, y in pts[13:])
+    s = blur(LN(d, PLAGUE, 5) + LN("M 12 206 Q 30 218 52 212", PLAGUE, 5) +
+             CI(16, 214, 5, PLAGUE, 0) + CI(30, 218, 4, PLAGUE, 0) + CI(46, 217, 3.5, PLAGUE, 0), 3)
     return s + mirror(s, 128)
 
 # ---------------------------------------------------------------- cleaver (right paw)
-BLADE = "M -6 -24 L -8 -130 Q -8 -140 2 -140 L 40 -142 Q 52 -142 52 -130 Q 50 -80 46 -36 Q 44 -24 32 -22 L 6 -22 Z"
-EDGE = "M 40 -140 Q 52 -142 52 -130 Q 50 -80 46 -36 Q 44 -25 36 -23 L 36 -34 Q 40 -80 41 -130 Z"
+# a broad butcher's cleaver: the spine on the left over the handle, the cutting edge on the right, a squared heel.
+# The paw's own tilt is eased a little so the wide blade stays on the canvas.
+CLEAVER_TF = "rotate(-10)"
+BLADE = "M -10 -26 L -10 -118 Q -10 -124 -4 -124 L 60 -124 Q 66 -124 66 -118 L 66 -32 Q 66 -26 60 -26 Z"
+EDGE = "M 52 -124 L 60 -124 Q 66 -124 66 -118 L 66 -32 Q 66 -26 60 -26 L 52 -26 Q 55 -75 52 -124 Z"
+OOZE = ("M 26 -130 Q 42 -134 54 -129 Q 68 -132 72 -120 Q 72 -110 68 -104 Q 69 -92 66 -80 Q 67 -68 63 -60 "
+        "Q 59 -66 59 -76 Q 56 -86 58 -96 Q 52 -104 46 -110 Q 40 -114 38 -120 Q 32 -118 28 -122 Q 22 -126 26 -130 Z")
+DRIPS = [(68, -103, 8), (67, -82, 12), (63, -60, 9), (52, -108, 6)]   # where the ooze runs off the edge: x, y, length
+
 def cleaver():
     s = ""
     # handle: dark wood with brass rivets and a hanging loop
     s += '<circle cx="0" cy="44" r="7" fill="none" stroke="%s" stroke-width="7"/><circle cx="0" cy="44" r="7" fill="none" stroke="%s" stroke-width="3.5"/>' % (INK, STEEL)
     s += RC(-6, -28, 12, 66, WOOD, 4, 4) + LN("M -2 -22 L -2 32", WOOD2, 2)
-    for y in (-10, 16): s += CI(0, y, 3, GOLD, 2)
-    s += RC(-8, -32, 16, 10, STEEL2, 3, 3.5)
+    for y in (-8, 18): s += CI(0, y, 3, GOLD, 2)
     # the blade
     s += P(BLADE, "#8f99aa", 5)
     s += P(EDGE, "#c6cfdb", 0)
-    s += LN("M 38 -132 Q 38 -80 34 -34", STEEL2, 2)
-    s += LN("M -2 -128 L -2 -36", "#c4ccd8", 2.5)
-    # soot: the top blackened like a chimney, and sooty finger smears down the steel
-    soot = ('<defs><linearGradient id="lorsoot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="%s" stop-opacity=".85"/>'
-            '<stop offset="1" stop-color="%s" stop-opacity="0"/></linearGradient></defs>' % (SOOT, SOOT) +
-            '<rect x="-20" y="-150" width="80" height="60" fill="url(#lorsoot)"/>' +
-            LN("M 4 -100 Q 8 -76 4 -52", SOOT, 6, 0.45) + LN("M 16 -104 Q 20 -80 16 -60", SOOT, 5, 0.4) + LN("M 28 -98 Q 30 -84 27 -70", SOOT, 4, 0.35))
+    s += LN("M 51 -120 Q 54 -75 51 -30", STEEL2, 2)
+    s += LN("M -4 -116 L 46 -116", "#c4ccd8", 2.5)
+    # soot: a black band along the spine and the top, like a chimney flue, and sooty finger smears on the face
+    soot = ('<defs><linearGradient id="lorsootl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="%s" stop-opacity=".9"/>'
+            '<stop offset="1" stop-color="%s" stop-opacity="0"/></linearGradient>'
+            '<linearGradient id="lorsoott" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="%s" stop-opacity=".85"/>'
+            '<stop offset="1" stop-color="%s" stop-opacity="0"/></linearGradient></defs>' % (SOOT, SOOT, SOOT, SOOT) +
+            '<rect x="-14" y="-128" width="30" height="104" fill="url(#lorsootl)"/>' +
+            '<rect x="-14" y="-128" width="84" height="26" fill="url(#lorsoott)"/>' +
+            LN("M 20 -96 Q 24 -76 20 -52", SOOT, 6, 0.4) + LN("M 32 -92 Q 35 -74 31 -58", SOOT, 5, 0.35))
     s += clip(BLADE, soot)
     s += P(BLADE, "none", 5)
-    # the hanging hole
-    s += CI(8, -110, 6, "#1c1820", 3.5)
-    # green ooze slopping over the top edge
-    s += P("M -12 -136 Q -8 -148 6 -146 Q 20 -150 32 -144 Q 48 -150 55 -136 Q 52 -126 44 -132 Q 38 -122 30 -132 "
-           "Q 22 -124 16 -134 Q 8 -126 0 -134 Q -6 -126 -12 -136 Z", PLAGUE, 3.5)
-    s += LN("M -2 -143 Q 10 -146 24 -143", PLAGUEL, 2.5)
-    return RHAND(s)
+    # a short steel bolster where the blade meets the handle
+    s += RC(-10, -36, 20, 12, STEEL2, 3, 3.5) + LN("M -6 -32 L 6 -32", STEELL, 1.5)
+    # the hanging hole by the spine
+    s += CI(4, -104, 6, "#1c1820", 3.5)
+    # green ooze splashed over the top corner, running down the cheek to the cutting edge
+    s += P(OOZE, PLAGUE, 3.5)
+    s += LN("M 40 -127 Q 54 -130 64 -124", PLAGUEL, 2.5) + LN("M 64 -110 Q 65 -96 63 -86", PLAGUEL, 2)
+    s += CI(18, -128, 3, PLAGUE, 2.2) + CI(10, -122, 2, PLAGUE, 1.8)
+    return RHAND('<g transform="%s">%s</g>' % (CLEAVER_TF, s))
 
 def cleaver_edge():
-    return RHAND(blur(P(EDGE, PLAGUE, 0), 3))
+    return RHAND('<g transform="%s">%s</g>' % (CLEAVER_TF, blur(P(EDGE, PLAGUE, 0), 3)))
 
 def cleaver_ooze(k):
-    """ooze dripping down the blade: the drips stretch, fall and grow again"""
+    """ooze dripping off the cutting edge: the drips stretch, fall and grow again"""
     s = ""
-    drips = [(0, -132, 8), (16, -132, 12), (30, -130, 6), (44, -132, 10)]
-    for i, (x, y, L) in enumerate(drips):
+    for i, (x, y, L) in enumerate(DRIPS):
         ph = (k + i) % 3
-        Lk = L + ph * 7
-        s += drop(x, y, Lk, 3.2 + ph * 0.4, PLAGUE, 2.2)
+        Lk = L + ph * 6
+        s += drop(x, y, Lk, 3.0 + ph * 0.4, PLAGUE, 2.2)
         if ph == 2:
-            s += CI(x, y + Lk + 12, 2.6, PLAGUE, 1.8)
-    return RHAND(s)
+            s += CI(x, y + Lk + 11, 2.4, PLAGUE, 1.8)
+    return RHAND('<g transform="%s">%s</g>' % (CLEAVER_TF, s))
 
 # ---------------------------------------------------------------- aura: memories of the Abandoned
 def locket():
@@ -357,9 +400,10 @@ def letter():
     return sprite('<g transform="scale(1.8)">%s</g>' % rot(0, 0, -10, s), 64)
 
 def ash_flake():
-    s = P("M -7 -3 L -1 -6 L 7 -2 L 5 4 L -3 6 L -8 2 Z", ASHL, 1.6)
-    s += LN("M -4 1 L 3 -2", ASH, 1.2)
-    return sprite('<g transform="scale(1.7)">%s</g>' % s, 32)
+    """a thin curled sliver of ash: a long narrow crescent, no ink outline, a pale edge along its outer curve"""
+    s = '<path d="M -9.5 3.5 Q -3 -8 9.5 -2.5 Q 1 0.5 -9.5 3.5 Z" fill="%s"/>' % ASH
+    s += '<path d="M -8.6 2.6 Q -3 -6.8 8.6 -2.4" fill="none" stroke="%s" stroke-width="1.3" stroke-linecap="round"/>' % ASHL
+    return sprite('<g transform="scale(1.6)">%s</g>' % s, 32)
 
 SET = {
     "key": "lordaeron", "name": "Ruins of Lordaeron", "foreverDungeon": "lordaeron", "lua": "RuinsOfLordaeron", "file": "ruins_of_lordaeron",
@@ -370,7 +414,7 @@ SET = {
          "icon": "INV_Crown_02", "boss": "Rath'mael", "word": "crown",
          "svg": crown(), "layers": {"cracks": crown_cracks(), "gold": crown_gold(), "gem": crown_gem_glow()},
          "anim": [
-             {"kind": "scroll", "sprite": "a_nebula", "mask": K("lordaeron_crown", "cracks"), "scale": 60, "vx": 4, "vy": -26, "color": VIOLETC, "blend": "ADD"},
+             {"kind": "scroll", "sprite": "a_firetile", "mask": K("lordaeron_crown", "cracks"), "scale": 60, "vx": 4, "vy": -26, "color": VIOLETC, "blend": "ADD"},
              {"kind": "scroll", "sprite": "a_shine", "mask": K("lordaeron_crown", "gold"), "scale": 90, "vx": 40, "vy": 0, "color": [1, 0.9, 0.65], "blend": "ADD", "alpha": 0.7},
              {"kind": "pulse", "key": K("lordaeron_crown", "gem"), "a": [0.3, 0.95], "speed": 1.6, "blend": "ADD"},
              {"kind": "particles", "sprite": "a_glow", "n": 4, "box": [242, 128, 270, 146], "vx": [-10, 10], "vy": [-55, -35], "life": [1.4, 2.0],
@@ -407,8 +451,8 @@ SET = {
          "anim": [
              {"kind": "flip", "keys": [K("lordaeron_cleaver", "fl%d" % i) for i in range(1, 4)], "fps": 4},
              {"kind": "pulse", "key": K("lordaeron_cleaver", "edge"), "a": [0.05, 0.6], "speed": 2.2, "blend": "ADD"},
-             {"kind": "particles", "sprite": "a_ember", "n": 4, "box": [404, 146, 470, 170], "vx": [-4, 12], "vy": [-48, -30], "life": [1.6, 2.2],
-              "size": [30, 40], "grow": 1.8, "sway": 6, "color": [0.5, 0.5, 0.55], "alpha": 0.9, "at": "front"},
+             {"kind": "particles", "sprite": "a_ember", "n": 4, "box": [390, 110, 470, 135], "vx": [-4, 12], "vy": [-48, -30], "life": [1.6, 2.2],
+              "size": [36, 48], "grow": 2.2, "sway": 6, "color": [0.72, 0.72, 0.78], "alpha": 0.75, "at": "front"},
          ]},
         {"id": "set_lordaeron_aura", "slot": "effect", "kind": "effect", "art": "fx_lordaeron_aura", "name": "Memories of the Abandoned", "rarity": 4,
          "icon": "Spell_Shadow_LifeDrain02", "boss": "The Abandoned", "word": "aura", "glow": (0.75, 0.7, 0.95),
@@ -421,7 +465,7 @@ SET = {
              {"kind": "particles", "sprite": "k_fx_lordaeron_aura_letter", "n": 3, "box": [342, 380, 492, 470], "vx": [-8, 8], "vy": [-28, -16], "life": [3.2, 4.2],
               "size": [60, 70], "spin": [-1, 1], "sway": 10, "at": "front"},
              {"kind": "particles", "sprite": "k_fx_lordaeron_aura_ash", "n": 6, "box": [20, -10, 492, 60], "vx": [-14, 6], "vy": [30, 50], "life": [4.0, 6.0],
-              "size": [20, 28], "spin": [-2, 2], "sway": 12, "alpha": 0.9, "at": "front"},
+              "size": [20, 28], "spin": [-2, 2], "sway": 12, "alpha": 0.7, "at": "front"},
              {"kind": "glint", "sprite": "a_spark", "n": 2, "spots": [[40, 300, 472, 460]], "size": [14, 22], "gap": [0.5, 1.4],
               "color": [1, 0.88, 0.5], "blend": "ADD", "at": "front"},
          ]},
