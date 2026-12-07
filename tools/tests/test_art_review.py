@@ -33,7 +33,10 @@ def check(seed, load_addon):
           ck(ok, it.id .. ": comparing it.boss does not error")
         end
       end
-      ck(nSet == 66, "66 set pieces: " .. nSet)
+      -- 6 pieces for every dungeon set (Molten Core and the dungeons)
+      local nDungeonSets = 0
+      for _, d in ipairs(T.COSMETIC_SETS) do if not d.prof and not d.chest and not d.faire and not d.deepdelve then nDungeonSets = nDungeonSets + 1 end end
+      ck(nSet == 6 * nDungeonSets and nSet >= 72, "6 pieces for each of the " .. nDungeonSets .. " dungeon sets: " .. nSet)
 
       -- 2. the boss line once, on its own and with the Adventure track's line for TCF.BOSS_COSMETICS
       local crown = T.ITEMS.set_mc_crown
@@ -150,4 +153,4 @@ def check(seed, load_addon):
     import os
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
     assert os.path.exists(os.path.join(root, "Art", "v", "a_spark.tga")), "art review section: a_spark.tga"
-    print("art review section (boss named once with or without Adventure's line, bossName on 66 set pieces, Animated cosmetics box, resize across the small size, Epic glints, racial slot name): all checks passed")
+    print("art review section (boss named once with or without Adventure's line, bossName on every dungeon set piece, Animated cosmetics box, resize across the small size, Epic glints, racial slot name): all checks passed")
