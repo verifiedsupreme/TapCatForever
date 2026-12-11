@@ -235,6 +235,41 @@ function TCF:QuestDayDue()
   return q.day ~= date("%Y%m%d")
 end
 
+-- A quest whose counter is gone (the 1.8.0 test build's mini-game and Deepdelve quests, taken out before
+-- the release) can't be done: it gives its place to a new quest of the same kind, so the board never shows
+-- it. A claimed one stays claimed (no second reward).
+local function replaceGone(self, db, q)
+  if type(q.daily) ~= "table" or type(q.weekly) ~= "table" then return end
+  local names = {}
+  for _, quest in ipairs(q.daily) do if type(quest) == "table" then names[tostring(quest.name)] = true end end
+  for i, quest in ipairs(q.daily) do
+    if type(quest) ~= "table" or not COUNTERS[quest.counter] then
+      local pool = dailyPool(self, db, names)
+      if #pool > 0 then
+        local tpl = TCF.QUEST_TEMPLATES.daily[pool[random(#pool)]]
+        local new = makeDaily(tpl, db, random(#tpl[4]))
+        new.claimed = type(quest) == "table" and quest.claimed and true or false
+        q.daily[i], names[new.name] = new, true
+      end
+    end
+  end
+  for i, quest in ipairs(q.weekly) do
+    if type(quest) ~= "table" or not COUNTERS[quest.counter] then
+      local wpool = {}
+      for _, w in ipairs(TCF.QUEST_TEMPLATES.weekly) do
+        if not TCF.QuestCounterOpen or TCF:QuestCounterOpen(w[3]) then wpool[#wpool + 1] = w end
+      end
+      if #wpool > 0 then
+        local new = makeQuest(wpool[random(#wpool)], db, 1)
+        new.key, new.kind = "strong", "weekly"
+        new.tickets = TCF.FAIRE and TCF.FAIRE.WEEKLY_TICKETS or nil
+        new.claimed = type(quest) == "table" and quest.claimed and true or false
+        q.weekly[i] = new
+      end
+    end
+  end
+end
+
 function TCF:EnsureQuests()
   local db = self.db
   db.quests = db.quests or { day = "", week = "", daily = {}, weekly = {} }
@@ -288,6 +323,7 @@ function TCF:EnsureQuests()
       if not ok and geterrorhandler then geterrorhandler()(err) end
     end
   end
+  replaceGone(self, db, q)
   if (q.v or 1) < 2 then
     for _, list in ipairs({ q.daily, q.weekly }) do
       for _, quest in ipairs(list) do migrateQuest(quest, db) end
@@ -316,6 +352,7 @@ saver:SetScript("OnUpdate", function(_, elapsed)
 end)
 
 function TCF:QuestProgress(quest)
+  if not COUNTERS[quest.counter] then return 0 end   -- a counter that is gone (see replaceGone)
   local v = COUNTERS[quest.counter](self.db)
   local n = (PER_CHAR[quest.counter] and quest.char) and charProgress(quest, v) or (v - quest.base)
   return math.min(quest.goal, max(0, n))

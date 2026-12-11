@@ -470,9 +470,22 @@ function TCF:EarnTitle(title, quiet)
   if quiet then return end
   self:Print(string.format("New title: |cffffd100%s|r. Click your cat's title in the window to show it.", title), true)
 end
+-- Titles only the 1.8.0 test build gave (its profession mini-games and the first Deepdelve, both taken
+-- out before the release): a test player's save keeps them, but they are never listed or shown.
+-- ("Master Chef" is not one: the Feast of the Ages set gives it too.)
+TCF.RETIRED_TITLES = {
+  ["the Beekeeper"] = true, ["the Royal Apiarist"] = true, ["Keeper of the Grove"] = true,
+  ["Master of the Hunt"] = true, ["the Huntmaster"] = true, ["the Pale Stalker"] = true,
+  ["the Toque"] = true, ["Head Chef of the Lion's Pride"] = true, ["Grand Gourmet"] = true,
+  ["the Needleworker"] = true, ["the Couturier"] = true, ["Royal Tailor"] = true, ["Seamstress of Stormwind"] = true,
+  ["the Deep Delver"] = true, ["Waker of the Firelord"] = true, ["the Geode Whisperer"] = true,
+  ["the Treasure Hunter"] = true, ["the Stratum Delver"] = true, ["of the Deep Strata"] = true,
+}
 function TCF:EarnedTitles()
   local list = {}
-  for t in pairs(type(self.db.titles) == "table" and self.db.titles or {}) do list[#list + 1] = t end
+  for t in pairs(type(self.db.titles) == "table" and self.db.titles or {}) do
+    if not TCF.RETIRED_TITLES[t] then list[#list + 1] = t end
+  end
   table.sort(list)
   return list
 end
