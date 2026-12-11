@@ -36,9 +36,10 @@ def check(seed, load_addon):
         end
       end
       ck(nSet == 66, "66 set pieces: " .. nSet)
-      local nfs = 0
-      for _, d in ipairs(T.COSMETIC_SETS) do if d.foreverDungeon then nfs = nfs + 1 end end
-      ck(nForever == 6 * nfs, "6 pieces in each WoW: Forever dungeon set: " .. nForever .. " for " .. nfs)
+      -- (1.8.x) and every piece of each WoW: Forever dungeon's set (foreverDungeon) names one of its real bosses
+      local nForeverPieces = 0
+      for _, d in ipairs(T.COSMETIC_SETS) do if d.foreverDungeon then nForeverPieces = nForeverPieces + #d.items end end
+      ck(nForever == nForeverPieces, nForeverPieces .. " WoW: Forever set pieces: " .. nForever)
 
       -- 2. the boss line once, on its own and with the Adventure track's line for TCF.BOSS_COSMETICS
       local crown = T.ITEMS.set_mc_crown
@@ -155,4 +156,4 @@ def check(seed, load_addon):
     import os
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
     assert os.path.exists(os.path.join(root, "Art", "v", "a_spark.tga")), "art review section: a_spark.tga"
-    print("art review section (boss named once with or without Adventure's line, bossName on 66 set pieces, Animated cosmetics box, resize across the small size, Epic glints, racial slot name): all checks passed")
+    print("art review section (boss named once with or without Adventure's line, bossName on every boss set piece, Animated cosmetics box, resize across the small size, Epic glints, racial slot name): all checks passed")

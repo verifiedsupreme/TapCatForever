@@ -80,7 +80,7 @@ def check(seed, load_addon):
         if f.page ~= p then break end
         for _, rw in ipairs(f.realView.rows) do if rw:IsShown() then names[#names + 1] = rw.name:GetText() end end
       end
-      f.page = 1
+      f.page = 1; f:Refresh()
       local joined = table.concat(names, ", ")
       ck(joined:find("Scarlet Monastery", 1, true) and joined:find("Stratholme", 1, true) and joined:find("Any real dungeon", 1, true), "its rows: " .. joined)
       f.cat = "cos"; f.slot = "head"; f:Refresh()

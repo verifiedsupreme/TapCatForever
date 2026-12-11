@@ -57,6 +57,7 @@ Sets\DarkmoonFaire.lua
 Sets\TreasureHunter.lua
 Sets\DeepdelversRegalia.lua
 Sets\HallOfThanes.lua
+Sets\RuinsOfLordaeron.lua
 Abilities.lua
 SpellKitData.lua
 CustomGear.lua
