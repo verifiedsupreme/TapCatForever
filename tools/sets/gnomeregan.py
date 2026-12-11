@@ -97,7 +97,14 @@ DOME = "M 42 102 C 32 40 64 12 128 12 C 192 12 224 40 214 102 Z"
 COG_H = (40, 76, 24, 10)            # x, y, radius, teeth: the cog at the left temple
 GOGGLES = ((98, 66), (158, 66))
 ANT = (184, -1)                     # the antenna's bulb
-GAUGE_H = (212, 70)                 # the little pressure gauge at the right
+GAUGE_H = (84, 34)                  # the little pressure gauge on the dome's left shoulder (clear of a wrench in the right paw)
+LED_H = (98, 23)                    # its green indicator light
+
+def head_canvas(x, y):
+    """a head-space point on the 512 canvas (HEAD_TF, then body space x2 with the canvas' 32 offset)"""
+    bx, by = 128 + 0.8 * (x - 128), 16 + 0.8 * (y - 28)
+    return (round(2 * bx, 1), round(2 * by + 32, 1))
+LEDC_H = head_canvas(*LED_H)
 
 def helm():
     s = ""
@@ -141,23 +148,24 @@ def helm():
         s += EL(x - 6, y - 6, 5, 3, "#ffffff", 0, -40) + CI(x + 6, y + 6, 1.8, "#ffffff", 0)
         for a in (40, 140, 220, 320):
             s += CI(x + math.sin(math.radians(a)) * 21, y - math.cos(math.radians(a)) * 21, 1.8, COPPER_L, 0)
-    # the pressure gauge at the right, on a little pipe
+    # the pressure gauge on the dome's left shoulder, fed by a little copper pipe from the crest band
     gx, gy = GAUGE_H
-    s += LN("M 200 80 L %d %d" % (gx - 4, gy + 6), INK, 8) + LN("M 200 80 L %d %d" % (gx - 4, gy + 6), COPPER, 4)
+    pipe = "M %d %d Q %d %d 118 37" % (gx + 12, gy + 3, gx + 22, gy + 6)
+    s += LN(pipe, INK, 8) + LN(pipe, COPPER, 4) + LN(pipe, COPPER_L, 1.3)
     s += CI(gx, gy, 14, STEEL, 4) + CI(gx, gy, 9.5, "#fff6dc", 2)
     for a in (-120, -60, 0, 60, 120):
         r0, r1 = 6.5, 9
         s += LN("M %.1f %.1f L %.1f %.1f" % (gx + math.sin(math.radians(a)) * r0, gy - math.cos(math.radians(a)) * r0,
                                              gx + math.sin(math.radians(a)) * r1, gy - math.cos(math.radians(a)) * r1), INK, 1.4)
     s += LN("M %d %d L %.1f %.1f" % (gx, gy, gx + 6, gy - 4), LED_R, 2.2) + CI(gx, gy, 1.8, INK, 0)
-    s += CI(gx - 9, gy + 12, 4, HAZ_K, 2.5) + CI(gx - 9, gy + 12, 2.4, "#0f3a1a", 0)     # its green indicator light
+    s += CI(LED_H[0], LED_H[1], 5, HAZ_K, 2.5) + CI(LED_H[0], LED_H[1], 3, "#0f3a1a", 0)     # its green indicator light
     # the cog's axle boss at the temple (the cog itself turns in the flip frames)
     s += CI(COG_H[0], COG_H[1], 9, STEEL_DK, 3.5)
     return HEAD(s)
 
 def helm_cog(k):
     x, y, r, n = COG_H
-    return (HEAD(cog(x, y, r, n, k, BRASS, td=7, w=4)), True)
+    return (HEAD(cog(x, y, r, n, k, BRASS, td=8, w=5)), True)
 
 def helm_lenses():
     s = ""
@@ -257,20 +265,27 @@ def chest_needle(k):
     a = math.radians((18, 52, 78)[k])
     tx, ty = gx + math.sin(a) * 17, gy - math.cos(a) * 17
     d = "M %d %d L %.1f %.1f" % (gx, gy, tx, ty)
-    return (LN(d, INK, 5) + LN(d, LED_R, 2.6) + CI(gx, gy, 3.5, BRASS, 2), True)
+    # no cel shading: on a stroke this thin its highlight band washes the red out to pink
+    return LN(d, INK, 5.5) + LN(d, LED_R, 3) + CI(gx, gy, 3.8, BRASS, 2)
 
 def chest_dial():
+    """the glow round the gauge: a blurred ring on the bezel (r 20 to 30) and only a faint tint on the
+    glass, so the green-to-red scale, the ticks and the red needle stay readable while it pulses"""
     gx, gy = GAUGE_C
-    return blur(CI(gx, gy, 26, RAD, 0)) + '<circle cx="%d" cy="%d" r="18" fill="%s" opacity=".55"/>' % (gx, gy, RAD_L)
+    ring = '<circle cx="%d" cy="%d" r="25" fill="none" stroke="%s" stroke-width="10"/>' % (gx, gy, RAD)
+    return blur(ring) + '<circle cx="%d" cy="%d" r="14" fill="%s" opacity=".2"/>' % (gx, gy, RAD_L)
 
 # ---------------------------------------------------------------- cape (side drapes)
-SPLOTCH = [(44, 152, 8, 6, -20), (38, 178, 7, 5.5, 15), (50, 199, 6.5, 5, 0)]
+# Only the outer strip of each drape shows beside the body (about x 30 to 58, left side; mirrored), and in
+# the full set the pauldrons cover it above y 160, so the patchwork, the seam and the fallout sit there.
+# 2 drippy fallout splotches per side: (x, y, rx, ry, turn, drip lengths), inside the hem, not on it
+SPLOTCH = [(52, 143, 7, 5.5, -20, (6, 3)), (49, 192, 7, 5.5, 10, (5,))]
 def splotch_path(x, y, rx, ry, rot, seed):
     rnd = random.Random(seed)
     pts = []
     for i in range(9):
         a = math.radians(i * 40 + rot)
-        f = 0.75 + rnd.random() * 0.45
+        f = 0.7 + rnd.random() * 0.5
         pts.append((x + math.cos(a) * rx * f, y + math.sin(a) * ry * f))
     d = "M %.1f %.1f " % pts[0]
     for i in range(1, 10):
@@ -278,46 +293,76 @@ def splotch_path(x, y, rx, ry, rot, seed):
         d += "Q %.1f %.1f %.1f %.1f " % (p0[0], p0[1], (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
     return d + "Z"
 
+def drips(x, y, ry, lens, k=1.0):
+    """the runs hanging off a splotch: a narrow tongue ending in a round drop"""
+    out = []
+    for j, L in enumerate(lens):
+        dx = x + (-2.5 + 4.5 * j) * k
+        top, end = y + ry * 0.4, y + ry * 0.4 + L * k
+        w = 1.7 * k
+        out.append(("M %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (dx - w, top, dx - w * 0.7, end, dx + w * 0.7, end, dx + w, top), (dx, end, 2.3 * k)))
+    return out
+
+def splotch(X, i, x, y, rx, ry, rot, lens, side, outline=True):
+    blob = splotch_path(X, y, rx, ry, rot, 40 + i + side * 7)
+    runs = drips(X, y, ry, lens)
+    s = ""
+    if outline:     # the outline of the whole shape first, then the fill over it, so blob and runs read as one
+        s += P(blob, RAD_DK, 3) + "".join(P(d, RAD_DK, 3) + CI(cx, cy, r, RAD_DK, 3) for d, (cx, cy, r) in runs)
+    s += P(blob, RAD_DK, 0) + "".join(P(d, RAD_DK, 0) + CI(cx, cy, r, RAD_DK, 0) for d, (cx, cy, r) in runs)
+    s += P(splotch_path(X, y - 0.5, rx * 0.6, ry * 0.6, rot, 50 + i), RAD, 0)
+    s += "".join(CI(cx, cy - 0.4, r * 0.55, RAD, 0) for d, (cx, cy, r) in runs)
+    return s
+
 def cape():
     s = "".join(P(p, HIDE, 5) for p in DRAPE_OUT) + "".join(P(p, HIDE_D, 3) for p in DRAPE_IN)
     clip = '<clipPath id="gndrape"><path d="%s"/><path d="%s"/></clipPath>' % DRAPE_OUT
     pat = ""
-    # scavenged gnome tarp and canvas patches, stitched on with wire
     for side in (0, 1):
-        sg = 1 if side == 0 else -1
         X = lambda x: x if side == 0 else 256 - x
-        for (x0, y0, w, h, col) in ((28, 128, 30, 26, TARP), (24, 166, 26, 24, CANVAS_C), (46, 180, 24, 20, TARP)):
-            pts = [(x0, y0), (x0 + w, y0 + 3), (x0 + w - 2, y0 + h), (x0 + 2, y0 + h - 2)]
-            d = "M " + " L ".join("%.1f %.1f" % (X(x), y) for x, y in pts) + " Z"
-            pat += P(d, col, 3)
-            # wire stitches along the top edge
+        quad = lambda pts: "M " + " L ".join("%.1f %.1f" % (X(x), y) for x, y in pts) + " Z"
+        # a big scavenged gnome tarp patch (blue) and a canvas patch (sand) below it, overlapping a little
+        tarp = [(28, 160), (54, 155), (57, 184), (30, 188)]
+        canv = [(40, 182), (60, 180), (60, 203), (41, 205)]
+        pat += P(quad(tarp), TARP, 3.5)
+        pat += LN("M %.1f 166 L %.1f 181" % (X(37), X(39)), darker(TARP, 0.8), 2.2)            # a fold in the tarp
+        pat += LN("M %.1f 163 L %.1f 162" % (X(33), X(48)), light(TARP, 0.35), 2)               # its shine
+        pat += P(quad(canv), CANVAS_C, 3.5)
+        pat += LN("M %.1f 188 L %.1f 187" % (X(45), X(56)), darker(CANVAS_C, 0.82), 1.8)
+        # one bold wire seam stitching the tarp on: a steel wire along its top and inner edge, with cross stitches
+        seam = [(29, 158.5), (54.5, 153.5), (57.5, 183)]
+        d = "M " + " L ".join("%.1f %.1f" % (X(x), y) for x, y in seam)
+        pat += LN(d, INK, 4.5) + LN(d, STEEL_L, 2.2)
+        for (x0, y0), (x1, y1) in zip(seam, seam[1:]):
+            L = math.hypot(x1 - x0, y1 - y0)
+            nx, ny = -(y1 - y0) / L, (x1 - x0) / L
+            ux, uy = (x1 - x0) / L, (y1 - y0) / L
             for t in (0.2, 0.5, 0.8):
-                x = x0 + w * t
-                pat += LN("M %.1f %.1f L %.1f %.1f" % (X(x - 2), y0 - 3, X(x + 2), y0 + 4), STEEL_L, 1.8)
-        # a long wire seam
-        pat += '<path d="M %.1f 140 Q %.1f 170 %.1f 205" fill="none" stroke="%s" stroke-width="2" stroke-dasharray="4 3"/>' % (X(60), X(46), X(42), STEEL_L)
+                # slanted cross stitches, so it reads as wire stitching, not a ladder
+                cx, cy = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+                ax, ay = nx * 4 + ux * 2, ny * 4 + uy * 2
+                st = "M %.1f %.1f L %.1f %.1f" % (X(cx - ax), cy - ay, X(cx + ax), cy + ay)
+                pat += LN(st, INK, 3.4) + LN(st, STEEL_L, 1.5)
+        # the hazard-striped hem along the bottom edge only (the hide shows above it)
+        hem = qpts((29, 191), (39, 208), (62, 204), 10)
+        dh = "M " + " L ".join("%.1f %.1f" % (X(x), y) for x, y in hem)
+        pat += LN(dh, INK, 9) + LN(dh, HAZ_Y, 6)
+        pat += '<path d="%s" fill="none" stroke="%s" stroke-width="6" stroke-dasharray="4 4"/>' % (dh, HAZ_K)
+        # the lime fallout splotches, dripping
+        for i, (x, y, rx, ry, rot, lens) in enumerate(SPLOTCH):
+            pat += splotch(X(x), i, x, y, rx, ry, rot, lens, side)
     s += clip + '<g clip-path="url(#gndrape)">%s</g>' % pat
     for p in DRAPE_OUT: s += P(p, "none", 5)
-    # the hazard-striped hem along the outer edges
-    for side in DRAPE_EDGE:
-        pts = qpts(*side, n=10)
-        sg = 1 if pts[0][0] < 128 else -1
-        d = "M " + " L ".join("%.1f %.1f" % (x + sg * 4.5, y) for x, y in pts[1:])
-        s += LN(d, INK, 11) + LN(d, HAZ_Y, 7)
-        s += '<path d="%s" fill="none" stroke="%s" stroke-width="7" stroke-dasharray="5 5"/>' % (d, HAZ_K)
-    # the lime fallout splotches
-    for side in (0, 1):
-        for i, (x, y, rx, ry, rot) in enumerate(SPLOTCH):
-            X = x if side == 0 else 256 - x
-            s += P(splotch_path(X, y, rx, ry, rot, 40 + i + side * 7), RAD_DK, 2.5) + P(splotch_path(X, y, rx * 0.55, ry * 0.55, rot, 50 + i), RAD, 0)
     return s
 
 def cape_splotches():
     s = ""
     for side in (0, 1):
-        for i, (x, y, rx, ry, rot) in enumerate(SPLOTCH):
+        for i, (x, y, rx, ry, rot, lens) in enumerate(SPLOTCH):
             X = x if side == 0 else 256 - x
-            s += blur(EL(X, y, rx + 2, ry + 2, RAD, 0)) + P(splotch_path(X, y, rx * 0.6, ry * 0.6, rot, 50 + i), RAD_L, 0)
+            s += blur(EL(X, y + 2, rx + 2, ry + 4, RAD, 0))
+            s += P(splotch_path(X, y - 0.5, rx * 0.6, ry * 0.6, rot, 50 + i), RAD_L, 0)
+            s += "".join(CI(cx, cy - 0.4, r * 0.55, RAD_L, 0) for d, (cx, cy, r) in drips(X, y, ry, lens))
     return s
 
 # ---------------------------------------------------------------- arc wrench (right paw)
@@ -348,33 +393,68 @@ def wrench():
         s += EL(x + sx * 2, y, 4.5, 5.5, COPPER, 2.5) + CI(x + sx * 3, y - 1, 1.6, COPPER_L, 0)
     return RHAND(s)
 
-def zig(rnd, p0, p1, n=4, jag=4):
+def zig(rnd, p0, p1, n=4, jag=4, alt=False):
+    """a jagged line from p0 to p1; alt=True swings it to alternate sides (sharp lightning teeth)"""
     pts = [p0]
     dx, dy = p1[0] - p0[0], p1[1] - p0[1]
     L = math.hypot(dx, dy) or 1
     nx, ny = -dy / L, dx / L
+    sg = rnd.choice((-1, 1))
     for i in range(1, n):
-        t = i / float(n)
-        o = rnd.uniform(-jag, jag)
+        t = (i + (rnd.uniform(-0.3, 0.3) if alt else 0)) / float(n)
+        o = sg * rnd.uniform(0.3, 1.0) * jag if alt else rnd.uniform(-jag, jag)
+        sg = -sg
         pts.append((p0[0] + dx * t + nx * o, p0[1] + dy * t + ny * o))
     pts.append(p1)
     return "M " + " L ".join("%.1f %.1f" % p for p in pts)
 
 def wrench_arc(k):
-    rnd = random.Random(900 + k)
-    a, b = (JAW_L[0] + 5, JAW_L[1]), (JAW_R[0] - 5, JAW_R[1])
-    s = blur(EL((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0 - 6, 16, 18, RAD, 0))
-    main = zig(rnd, a, b, n=4, jag=5)
-    # a second arc bowing up out of the jaw, different every frame
-    top = (rnd.uniform(-6, 8), -186 - rnd.uniform(0, 10))
-    fork = zig(rnd, a, top, n=3, jag=3) + " L " + zig(rnd, top, b, n=3, jag=3)[2:]
-    for d, w in ((main, 3.2), (fork, 2.2)):
-        s += LN(d, RAD_DK, w + 4) + LN(d, RAD, w + 1.5) + LN(d, RAD_L, w)
-    s += CI(a[0], a[1], 3, "#ffffff", 0) + CI(b[0], b[1], 3, "#ffffff", 0)
+    """frame k of the arc: 2 or 3 short, very jagged strands straight across the gap (different every
+    frame), white-hot blobs on the electrodes and a few tiny spark ticks flicking out of the jaw. The
+    ticks are in the frames so they follow the paw with the wrench."""
+    rnd = random.Random(910 + 7 * k)
+    a, b = (JAW_L[0] + 4, JAW_L[1]), (JAW_R[0] - 4, JAW_R[1])
+    s = blur(EL((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0 - 4, 15, 15, RAD, 0))
+    strands = []
+    for j in range((3, 2, 3, 2)[k % 4]):
+        p0 = (a[0], a[1] + rnd.uniform(-3, 3))
+        p1 = (b[0], b[1] + rnd.uniform(-3, 3))
+        strands.append((zig(rnd, p0, p1, n=5, jag=7.5, alt=True), 2.2 if j == 0 else 1.5))
+    # a tiny stray branch flicking outward over a jaw tip (left or right, never up out of the gap)
+    side = (-1, 1, 1, -1)[k % 4]
+    e = a if side < 0 else b
+    t0 = (e[0] + side * 1, e[1] - 3)
+    t1 = (e[0] + side * 5, e[1] - 9)
+    tip = (e[0] + side * 11, e[1] - 6 + rnd.uniform(-2, 2))
+    stray = "M %.1f %.1f L %.1f %.1f L %.1f %.1f" % (t0 + t1 + tip)
+    for d, w in strands + [(stray, 1.3)]:
+        s += LN(d, RAD_DK, w + 2.6) + LN(d, RAD, w + 1) + LN(d, RAD_L, w)
+    # white-hot blobs on the electrodes
+    for (x, y) in (a, b):
+        s += CI(x, y, 5, RAD_L, 0) + CI(x, y, 3.4, "#ffffff", 0)
+    # spark ticks: short white-lime dashes popping off round the jaw tips, different every frame
+    for sx in (-1, 1):
+        cx, cy = sx * rnd.uniform(15, 24), -172 - rnd.uniform(0, 8)
+        ang = math.atan2(cy + 166, cx) + rnd.uniform(-0.4, 0.4)
+        L = rnd.uniform(4, 6.5)
+        d = "M %.1f %.1f L %.1f %.1f" % (cx, cy, cx + math.cos(ang) * L, cy + math.sin(ang) * L)
+        s += LN(d, RAD, 3.2) + LN(d, "#ffffff", 1.6)
     return RHAND(s)
 
 # ---------------------------------------------------------------- aura: the clockwork heart of Gnomeregan
 RING = (128, 128, 98, 18)       # centre, radius, teeth: a big cog ring behind the cat
+# warning lamps fixed on the ring's teeth (the ring turns under them): two at the sides, below the
+# pauldrons and outside the cape, and one at the bottom, below the paws. Body space; the blink glints sit
+# on their canvas points exactly, so a light only ever comes on in a lamp.
+LAMPS = []
+for _deg in (-108, 108, 180):
+    LAMPS.append((round(128 + 106 * math.sin(math.radians(_deg)), 1), round(128 - 106 * math.cos(math.radians(_deg)), 1)))
+LAMPS_C = [(2 * x, 2 * y + 32) for x, y in LAMPS]
+
+def lamp(x, y):
+    """a warning lamp: a dark socket with a brass bezel and dark red glass (the glint lights it)"""
+    return (CI(x, y, 8, BRASS_D, 3) + CI(x, y, 5.6, HAZ_K, 0) + CI(x, y, 4.2, "#7a1515", 0)
+            + CI(x - 1.4, y - 1.6, 1.3, "#d07070", 0))
 def aura_ring(k):
     cx, cy, r, n = RING
     rot = k * (360.0 / n) / 4.0
@@ -389,6 +469,7 @@ def aura_ring(k):
     for i in range(n):
         ang = math.radians(rot + (i + 0.5) * 360.0 / n)
         s += CI(cx + math.sin(ang) * (r - 8), cy - math.cos(ang) * (r - 8), 2.6, STEEL_L, 1.6)
+    s += "".join(lamp(x, y) for x, y in LAMPS)
     # a soft lime haze on the inner edge (radiation leaking from the core)
     s = blur('<circle cx="%d" cy="%d" r="%.1f" fill="none" stroke="%s" stroke-width="10" opacity=".6"/>' % (cx, cy, hole + 2, RAD)) + s
     return (s, True)
@@ -406,7 +487,7 @@ SET = {
              {"kind": "pulse", "key": K("gnomer_helm", "lenses"), "a": [0.3, 1.0], "speed": 2.4, "color": C_RAD, "blend": "ADD"},
              {"kind": "glint", "sprite": LED, "n": 1, "spots": [[344, 15, 348, 20]], "size": [56, 66], "life": 0.3, "gap": [0.4, 0.6],
               "color": C_LED_R, "blend": "ADD", "at": "front"},
-             {"kind": "glint", "sprite": LED, "n": 1, "spots": [[374, 148, 378, 152]], "size": [30, 38], "life": 0.3, "gap": [0.7, 1.1],
+             {"kind": "glint", "sprite": LED, "n": 1, "spots": [[LEDC_H[0] - 2, LEDC_H[1] - 2, LEDC_H[0] + 2, LEDC_H[1] + 2]], "size": [42, 52], "life": 0.3, "gap": [0.7, 1.1],
               "color": C_LED_G, "blend": "BLEND", "at": "front"},
          ]},
         {"id": "set_gnomer_shoulders", "slot": "shoulder", "kind": "shoulder", "art": "gnomer_shoulders", "name": "Pummeler's Piston Pauldrons", "rarity": 4,
@@ -421,8 +502,9 @@ SET = {
          "icon": "INV_Chest_Chain_13", "boss": "Dark Iron Ambassador", "word": "vest",
          "svg": chest(), "layers": dict(frames("needle", 3, chest_needle), dial=chest_dial()),
          "anim": [
-             {"kind": "pulse", "key": K("gnomer_chest", "dial"), "a": [0.25, 0.95], "speed": 2, "color": C_RAD, "blend": "ADD", "flicker": True},
-             {"kind": "flip", "keys": [K("gnomer_chest", "needle%d" % i) for i in range(1, 4)], "fps": 5},
+             {"kind": "pulse", "key": K("gnomer_chest", "dial"), "a": [0.25, 0.9], "speed": 2, "color": C_RAD, "blend": "ADD", "flicker": True},
+             # the needle on its own level just above the vest's layers (the belt's), so the glow never covers it
+             {"kind": "flip", "keys": [K("gnomer_chest", "needle%d" % i) for i in range(1, 4)], "fps": 5, "at": "belt"},
          ]},
         {"id": "set_gnomer_cape", "slot": "back", "kind": "back", "art": "gnomer_cape", "name": "Grubbis' Fallout Drape", "rarity": 4,
          "icon": "INV_Misc_Cape_07", "boss": "Grubbis", "word": "cape",
@@ -436,11 +518,9 @@ SET = {
          ]},
         {"id": "set_gnomer_wrench", "slot": "main", "kind": "weapon", "art": "gnomer_wrench", "name": "Electrocutioner's Arc Wrench", "rarity": 5,
          "icon": "INV_Misc_Wrench_01", "boss": "Electrocutioner 6000", "word": "wrench",
-         "svg": wrench(), "layers": frames("arc", 3, wrench_arc),
+         "svg": wrench(), "layers": frames("arc", 4, wrench_arc),
          "anim": [
-             {"kind": "flip", "keys": [K("gnomer_wrench", "arc%d" % i) for i in range(1, 4)], "fps": 10},
-             {"kind": "glint", "sprite": "a_spark", "n": 2, "spots": [[395, 55, 432, 115]], "size": [14, 20], "life": 0.3, "gap": [0.2, 0.7],
-              "color": [0.85, 1, 0.5], "blend": "ADD", "at": "front"},
+             {"kind": "flip", "keys": [K("gnomer_wrench", "arc%d" % i) for i in range(1, 5)], "fps": 10},
          ]},
         {"id": "set_gnomer_aura", "slot": "effect", "kind": "effect", "art": "fx_gnomer_fallout", "name": "Viscous Fallout's Radiance", "rarity": 4,
          "icon": "INV_Misc_Gear_01", "boss": "Viscous Fallout", "word": "aura", "glow": (0.7, 1.0, 0.2),
@@ -453,8 +533,8 @@ SET = {
               "size": [8, 13], "color": [0.85, 1, 0.35], "color2": [0.4, 0.9, 0.15], "blend": "ADD", "at": "front"},
              {"kind": "particles", "sprite": "a_glow", "n": 4, "box": [60, 200, 452, 440], "vx": [-6, 6], "vy": [-24, -10], "life": [1.4, 2.2],
               "size": [16, 26], "grow": 0.6, "color": C_RAD, "alpha": 0.6, "blend": "ADD", "at": "behind"},
-             {"kind": "glint", "sprite": LED, "n": 3, "spots": [[40, 200, 80, 380], [432, 200, 472, 380], [190, 470, 322, 490]], "size": [36, 46], "life": 0.25, "gap": [0.3, 0.9],
-              "color": C_LED_R, "blend": "BLEND", "at": "front"},
+             {"kind": "glint", "sprite": LED, "n": 3, "spots": [[x - 2, y - 2, x + 2, y + 2] for x, y in LAMPS_C], "size": [34, 42], "life": 0.25, "gap": [0.3, 0.9],
+              "color": C_LED_R, "blend": "ADD", "at": "front"},
          ]},
     ],
 }
