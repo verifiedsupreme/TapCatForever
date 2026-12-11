@@ -61,6 +61,7 @@ Sets\RuinsOfLordaeron.lua
 Sets\ExcavationSite.lua
 Sets\CityOfDalaran.lua
 Sets\DrownedCity.lua
+Sets\KroldokStronghold.lua
 Abilities.lua
 SpellKitData.lua
 CustomGear.lua
