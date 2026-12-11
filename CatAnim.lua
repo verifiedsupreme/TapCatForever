@@ -6,7 +6,8 @@
 --   scroll     { kind = "scroll", sprite = "a_stars", mask = VEC key | regions = { "body", "head", "paws" },
 --                scale, vx, vy }                                               a tile drifting inside a shape
 --   particles  { kind = "particles", sprite, n, box = { x0, y0, x1, y1 }, vx = { lo, hi }, vy = { lo, hi },
---                life = { lo, hi }, size = { lo, hi }, color2, sway, spin, grow }  rising embers, snow, leaves...
+--                life = { lo, hi }, size = { lo, hi }, color2, sway, spin, grow, fade }  rising embers, snow, leaves...
+--                (fade: the last part of its life a particle fades over, 0.4 when not given)
 --   glint      { kind = "glint", sprite, n, spots = { { x0, y0, x1, y1 }, ... }, life, size, gap = { lo, hi } }
 --   hue        { kind = "hue", target = "fur" | "pattern", speed }               colour cycling
 -- Every layer may also have color = { r, g, b } (or rainbow = true), alpha, blend ("ADD" or "BLEND") and
@@ -247,7 +248,8 @@ KIND.particles = function(self, L, ctx)
         p.t:ClearAllPoints()
         p.t:SetSize(sz * s, sz * s)
         p.t:SetPoint("CENTER", self.vec, "TOPLEFT", x * s, -y * s)
-        local a = k < 0.15 and k / 0.15 or (k > 0.6 and (1 - k) / 0.4 or 1)
+        local fo = L.fade or 0.4
+        local a = k < 0.15 and k / 0.15 or (k > 1 - fo and (1 - k) / fo or 1)
         p.t:SetAlpha((L.alpha or 1) * a)
         if c2 then p.t:SetVertexColor(c1[1] + (c2[1] - c1[1]) * k, c1[2] + (c2[2] - c1[2]) * k, c1[3] + (c2[3] - c1[3]) * k)
         elseif L.rainbow then p.t:SetVertexColor(hsv((now * 0.15 + p.ph) % 1)) end
