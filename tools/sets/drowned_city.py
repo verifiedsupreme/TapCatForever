@@ -73,6 +73,10 @@ def bolt_path(rnd, x0, y0, x1, y1, n=4, jag=6):
     pts.append((x1, y1))
     return "M " + " L ".join("%.1f %.1f" % p for p in pts)
 
+def zap_crisp(d, w=3):
+    """zap() with a faint unblurred halo, for crackles near the canvas top (a blur would be cut off flat)"""
+    return LN(d, "#8fc8ff", w + 5, 0.45) + LN(d, INK, w + 1.8) + LN(d, BOLT, w) + LN(d, BOLTL, max(1, w - 1.4))
+
 def zap(d, w=3):
     """a little crackle of lightning: a pale blue halo, a thin ink edge, white-yellow, white core"""
     return blur(LN(d, "#8fc8ff", w + 7)) + LN(d, INK, w + 1.8) + LN(d, BOLT, w) + LN(d, BOLTL, max(1, w - 1.4))
@@ -80,7 +84,7 @@ def zap(d, w=3):
 # ---------------------------------------------------------------- shared sprites (rain streak, splash, bolt)
 def rain_sprite():
     """a falling rain streak, leaning a little left (the wind), with a round drop at its foot"""
-    d = "M 2.4 -15 L -2.4 15"
+    d = "M 2 -12 L -2 12"
     return sprite(LN(d, INK, 5) + LN(d, "#ffffff", 2.8))
 
 def splash_sprite():
@@ -91,12 +95,20 @@ def splash_sprite():
     s += P("M -6 8 Q -4 0 0 -2 Q 4 0 6 8 Z", "#ffffff", 1.6)
     return sprite(s)
 
-def bolt_sprite():
-    """a forked lightning bolt striking down (a big sprite, so it stays crisp drawn large)"""
-    d = "M 6 -30 L -4 -10 L 5 -8 L -6 12 L 2 13 L -8 30"
-    fork = "M -4 -10 L -16 -2 L -12 6"
-    s = blur(LN(d, BOLT, 9)) + zap(fork, 2.6) + zap(d, 4)
-    return sprite(s, 64)
+# fixed bolts striking from the cloud's belly down past each side of the cat to about head height
+# (aura space: the 256 canvas). Flipped in place with a blank frame between, so they flash, not spin.
+BOLTS = [("M 38 44 L 27 66 L 37 69 L 21 93 L 32 95 L 16 124", "M 27 66 L 14 76 L 16 86", (36, 46)),
+         ("M 218 44 L 230 63 L 220 67 L 237 90 L 226 93 L 240 120", "M 237 90 L 243 99", (220, 46))]
+
+def bolt_layer(i):
+    d, fork, (gx, gy) = BOLTS[i]
+    # the cloud lit from inside where the bolt leaves it
+    s = blur(EL(gx, gy - 2, 20, 9, BOLT, 0)) + blur(LN(d, BOLT, 9)) + zap(fork, 3) + zap(d, 5)
+    return s
+
+def blank_layer():
+    """an empty flipbook frame (one faint pixel, so it still makes a texture)"""
+    return '<rect x="128" y="40" width="1" height="1" fill="#fff" opacity=".03"/>'
 
 # ---------------------------------------------------------------- helm: Min'loth's Serpent Mask (head space)
 MASK = ("M 44 104 Q 34 54 70 34 Q 128 12 186 34 Q 222 54 212 104 Q 198 112 186 104 Q 160 96 142 104 L 128 114 "
@@ -203,6 +215,13 @@ def skull_dome():
         cx + 24, cy + 6, cx + 26, cy - 28, cx - 6, cy - 28, cx - 38, cy - 26, cx - 36, cy + 8, cx - 6, cy + 18, cx + 24, cy + 6)
 
 SOCKETS = [(-20, -4), (2, -4)]
+# the skull is drawn a size smaller than the plate it sits on (shrunk toward its jaw), so more of the
+# coral and barnacle crust shows round it: an overgrown wreck more than a plain skull pauldron
+SKULL_S = 0.85
+
+def skull_tf(s):
+    px, py = SH_C[0] - 6, SH_C[1] + 14
+    return '<g transform="translate(%d %d) scale(%s) translate(%d %d)">%s</g>' % (px, py, SKULL_S, -px, -py, s)
 
 def pauldron():
     cx, cy = SH_C
@@ -221,25 +240,33 @@ def pauldron():
     s += P(plate, JADE2, 4.5)
     rim = "M %d %d Q %d %d %d %d" % (cx - 42, cy + 16, cx - 6, cy + 34, cx + 28, cy + 18)
     s += LN(rim, INK, 9) + LN(rim, GOLD, 5) + LN(rim, GOLDL, 1.8)
+    # more crust on the plate's outer edge: a coral sprig and barnacles
+    s += branch(cx - 40, cy + 2, [(-10, -10), (-12, -22)], CORAL) + CI(cx - 52, cy - 21, 3.6, CORALL, 2.2)
+    for x, y, r, a in ((cx - 42, cy + 8, 4.6, -40), (cx - 16, cy + 24, 3.8, 0), (cx + 4, cy + 25, 3.4, 15), (cx + 26, cy + 12, 3.8, 30)):
+        s += barnacle(x, y, r, a)
     # the skull
     dome = skull_dome()
-    s += P(dome, BONE, 4.5)
-    s += '<defs><clipPath id="drskull"><path d="%s"/></clipPath></defs>' % dome
-    s += '<g clip-path="url(#drskull)">%s</g>' % P("M %d %d Q %d %d %d %d L %d %d L %d %d Z" % (
+    sk = P(dome, BONE, 4.5)
+    sk += '<defs><clipPath id="drskull"><path d="%s"/></clipPath></defs>' % dome
+    sk += '<g clip-path="url(#drskull)">%s</g>' % P("M %d %d Q %d %d %d %d L %d %d L %d %d Z" % (
         cx - 40, cy + 2, cx - 6, cy + 16, cx + 28, cy + 2, cx + 28, cy + 30, cx - 40, cy + 30), BONE2, 0)
-    s += P(dome, "none", 4.5)
-    s += LN("M %d %d Q %d %d %d %d" % (cx - 26, cy - 22, cx - 12, cy - 26, cx + 6, cy - 24), "#fff8e2", 3)
+    sk += P(dome, "none", 4.5)
+    sk += LN("M %d %d Q %d %d %d %d" % (cx - 26, cy - 22, cx - 12, cy - 26, cx + 6, cy - 24), "#fff8e2", 3)
     # eye sockets, a nose hole and a crack
     for dx, dy in SOCKETS:
-        s += EL(cx + dx, cy + dy, 8, 7, INK, 0) + EL(cx + dx, cy + dy, 8, 7, "#2a1418", 2)
-    s += P("M %d %d L %d %d L %d %d Z" % (cx - 9, cy + 4, cx - 12, cy + 10, cx - 6, cy + 10), INK, 1.4)
-    s += LN("M %d %d L %d %d L %d %d" % (cx + 14, cy - 22, cx + 8, cy - 15, cx + 13, cy - 10), BONE2, 2)
+        sk += EL(cx + dx, cy + dy, 8, 7, INK, 0) + EL(cx + dx, cy + dy, 8, 7, "#2a1418", 2)
+    sk += P("M %d %d L %d %d L %d %d Z" % (cx - 9, cy + 4, cx - 12, cy + 10, cx - 6, cy + 10), INK, 1.4)
+    sk += LN("M %d %d L %d %d L %d %d" % (cx + 14, cy - 22, cx + 8, cy - 15, cx + 13, cy - 10), BONE2, 2)
     # teeth along the bottom of the skull
     for i in range(5):
         x = cx - 24 + i * 7
-        s += RC(x, cy + 11 - abs(i - 2) * 0.6, 6, 7, "#fffaea", 1.5, 1.6)
-    # barnacles crusting the skull's crown and the plate, kelp hanging off it
-    for x, y, r, a in ((cx + 14, cy - 18, 5, 20), (cx + 20, cy - 8, 4, 30), (cx - 34, cy - 10, 4.2, -30), (cx - 30, cy + 22, 4.4, -10), (cx + 18, cy + 22, 4, 10)):
+        sk += RC(x, cy + 11 - abs(i - 2) * 0.6, 6, 7, "#fffaea", 1.5, 1.6)
+    # barnacles crusting the skull's crown
+    for x, y, r, a in ((cx + 14, cy - 18, 5.5, 20), (cx + 20, cy - 8, 4.6, 30), (cx - 34, cy - 10, 4.8, -30), (cx - 22, cy - 22, 3.8, -15)):
+        sk += barnacle(x, y, r, a)
+    s += skull_tf(sk)
+    # barnacles on the plate, kelp hanging off it
+    for x, y, r, a in ((cx - 30, cy + 22, 4.4, -10), (cx + 18, cy + 22, 4, 10)):
         s += barnacle(x, y, r, a)
     s += kelp("M %d %d Q %d %d %d %d Q %d %d %d %d" % (cx - 40, cy + 14, cx - 48, cy + 26, cx - 42, cy + 34, cx - 36, cy + 42, cx - 44, cy + 50), 4)
     return BOTH(s)
@@ -249,7 +276,7 @@ def pauldron_eyes():
     s = ""
     for dx, dy in SOCKETS:
         s += blur(EL(cx + dx, cy + dy, 9, 8, BLOOD, 0)) + CI(cx + dx, cy + dy + 1, 2.8, BLOODL, 0)
-    return BOTH(s)
+    return BOTH(skull_tf(s))
 
 # ---------------------------------------------------------------- chest: Zul'Alai's Barnacled Breastplate (body space)
 RUNE = (128, 168)
@@ -322,7 +349,7 @@ def cape():
         inner += RC(px - 8, 172, 16, 14, SAILD, 1, 2) + LN("M %d 174 L %d 184 M %d 174 L %d 184" % (px - 5, px - 5, px + 5, px + 5), SAIL, 1.4)
         s += '<defs><clipPath id="%s"><path d="%s"/></clipPath></defs><g clip-path="url(#%s)">%s</g>' % (cid, p, cid, inner) + P(p, "none", 5)
         # a torn hole with the storm showing through
-        hx, hy = 128 + sg * 86, 136
+        hx, hy = 128 + sg * 76, 152
         s += P("M %d %d L %d %d L %d %d L %d %d L %d %d Z" % (hx - 5, hy - 6, hx + 4, hy - 8, hx + 7, hy + 1, hx + 1, hy + 9, hx - 6, hy + 4), SLATE2, 2.4)
         # rope lacing down the inner edge
         for k, (x, y) in enumerate(qpts((128 + sg * 52, 112), (128 + sg * 38, 150), (128 + sg * 66, 206), 6)[1:]):
@@ -398,7 +425,7 @@ def harpoon():
     s += CI(30, 8, 3.5, ROPE2, 2.4)
     # the barbed head: slate steel with two swept-back barbs and a gold collar
     head = "M 0 -212 L 11 -186 L 7 -184 L 9 -170 L 22 -160 L 8 -164 L 8 -152 L -8 -152 L -8 -164 L -22 -160 L -9 -170 L -7 -184 L -11 -186 Z"
-    s += P(head, STEEL, 4)
+    s += P(head, STEEL, 5)
     s += P("M 0 -208 L 6 -188 L 0 -184 Z", STEELL, 0)
     s += LN("M 0 -204 L 0 -156", STEEL2, 2)
     s += RC(-10, -156, 20, 10, GOLD, 2, 3.5) + CI(0, -151, 2.6, JADE, 1.6)
@@ -409,23 +436,34 @@ def harpoon():
 
 def harpoon_glow():
     x, y = TIP
-    return RHAND(blur(CI(x, y + 14, 22, "#9fd4ff", 0)) + blur(CI(x, y + 8, 10, BOLTL, 0)))
+    # a small spark at the very point, so the barbed steel head still shows under it. A radial gradient,
+    # not a blur: the point is at the top of the canvas and a blur would be cut off flat there
+    g = ('<defs><radialGradient id="drtip"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#e6f4ff"/>'
+         '<stop offset=".6" stop-color="#9fd4ff" stop-opacity=".55"/><stop offset="1" stop-color="#9fd4ff" stop-opacity="0"/></radialGradient></defs>')
+    return RHAND(g + '<circle cx="%d" cy="%d" r="11" fill="url(#drtip)"/>' % (x, y - 2))
 
 def harpoon_zap(k):
     rnd = random.Random(90 + k)
     x, y = TIP
     s = ""
+    # crackles forking out sideways from the very point (off the steel, so the barbed head still reads;
+    # not straight up, the point is near the top of the canvas)
     for j in range(2):
-        a = math.radians((-1 if (j + k) % 2 else 1) * rnd.uniform(40, 110))
-        L = rnd.uniform(20, 28)
-        ex, ey = x + math.sin(a) * L, y + 14 - math.cos(a) * L
-        s += zap(bolt_path(rnd, x, y + 10, ex, ey, n=4, jag=5), 2.2)
-    # an arc jumping between the barbs
-    s += zap(bolt_path(rnd, -21, -160, 21, -160, n=5, jag=6), 2.0)
+        a = math.radians((-1 if (j + k) % 2 else 1) * rnd.uniform(70, 110))
+        L = rnd.uniform(16, 22)
+        ex, ey = x + math.sin(a) * L, y - 2 - math.cos(a) * L
+        s += zap_crisp(bolt_path(rnd, x, y - 2, ex, ey, n=4, jag=5), 2.2)
+    # sparks jumping off the barb tips, outward
+    for sg in (-1, 1):
+        if (k + (sg > 0)) % 3 == 2: continue
+        L = rnd.uniform(10, 15)
+        s += zap_crisp(bolt_path(rnd, sg * 23, -159, sg * (23 + L), -159 + rnd.uniform(-4, 8), n=3, jag=3), 1.8)
     return RHAND(s)
 
 # ---------------------------------------------------------------- aura: Primeval Squall
-CLOUD_PUFFS = [(18, 30, 20), (44, 22, 24), (74, 14, 22), (104, 10, 20), (152, 10, 20), (182, 14, 22), (212, 22, 24), (238, 30, 20)]
+# one continuous lumpy band: the centre puff joins the two inner ones (no lone round puffs: they read as bubbles)
+CLOUD_PUFFS = [(18, 30, 20), (44, 22, 24), (74, 14, 22), (104, 10, 20), (128, 16, 24), (152, 10, 20), (182, 14, 22), (212, 22, 24), (238, 30, 20)]
+CLOUD_LIT = [(44, 22, 24), (74, 14, 22), (182, 14, 22), (212, 22, 24)]   # the outer puffs catch a highlight
 
 def cloud_shape(col, w):
     s = ""
@@ -438,7 +476,7 @@ def cloud():
     """the storm cloud band behind the head: dark slate puffs with a darker belly"""
     s = cloud_shape(SLATE, 5) + cloud_shape(SLATE, 0)
     s += P("M 2 36 Q 128 52 254 36 L 254 46 Q 128 58 2 46 Z", SLATE2, 0)
-    for x, y, r in CLOUD_PUFFS[1:3] + CLOUD_PUFFS[5:7]:
+    for x, y, r in CLOUD_LIT:
         s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (x - r * 0.6, y - r * 0.2, x - r * 0.3, y - r * 0.75, x + r * 0.3, y - r * 0.8), SLATEL, 3)
     return s
 
@@ -455,7 +493,7 @@ SET = {
          "svg": helm(), "layers": {"flash": helm_flash(), "eye": helm_eye()},
          "anim": [
              {"kind": "pulse", "key": K(A("mask"), "flash"), "a": [0.0, 0.55], "speed": 2.6, "flicker": True, "blend": "ADD"},
-             {"kind": "glint", "sprite": "a_glow", "n": 1, "spots": [[220, 60, 292, 110]], "size": [300, 360], "life": 0.22, "gap": [1.4, 3.0],
+             {"kind": "glint", "sprite": "a_glow", "n": 1, "spots": [[220, 60, 292, 110]], "size": [160, 200], "life": 0.22, "gap": [1.4, 3.0],
               "color": BOLTC, "blend": "ADD", "alpha": 0.8, "at": "front"},
              {"kind": "pulse", "key": K(A("mask"), "eye"), "a": [0.4, 1.0], "speed": 3.0, "blend": "ADD"},
              {"kind": "glint", "sprite": "a_spark", "n": 1, "spots": [list(hs(SERP_EYE[0] - 3, SERP_EYE[1] - 3) + hs(SERP_EYE[0] + 3, SERP_EYE[1] + 3))],
@@ -495,20 +533,20 @@ SET = {
          "icon": "INV_Spear_04", "boss": "Var'Taka", "word": "harpoon",
          "svg": harpoon(), "layers": dict(frames(3, harpoon_zap), glow=harpoon_glow()),
          "anim": [
-             {"kind": "pulse", "key": K(A("harpoon"), "glow"), "a": [0.35, 1.0], "speed": 3.2, "flicker": True, "blend": "ADD"},
+             {"kind": "pulse", "key": K(A("harpoon"), "glow"), "a": [0.0, 0.7], "speed": 3.2, "flicker": True, "blend": "ADD"},
              {"kind": "flip", "keys": [K(A("harpoon"), "fl%d" % i) for i in range(1, 4)], "fps": 10},
              {"kind": "glint", "sprite": "a_spark", "n": 1, "spots": "piece", "size": [24, 34], "gap": [0.6, 1.4], "color": BOLTC, "blend": "ADD", "at": "front"},
          ]},
         {"id": "set_drowned_aura", "slot": "effect", "kind": "effect", "art": FX, "name": "Primeval Squall", "rarity": 4,
          "icon": "Spell_Nature_CallStorm", "boss": "Primeval Elemental", "word": "aura", "glow": (0.55, 0.75, 0.95),
          "fx": {"layer": "back", "anim": "flicker"},
-         "layers": {"cloud": cloud(), "mask": cloud_mask(), "rain": rain_sprite(), "splash": splash_sprite(), "bolt": bolt_sprite()},
+         "layers": {"cloud": cloud(), "mask": cloud_mask(), "rain": rain_sprite(), "splash": splash_sprite(),
+                    "bolt1": bolt_layer(0), "bolt2": bolt_layer(1), "nobolt": blank_layer()},
          "anim": [
              {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": STORMC, "a": [0.15, 0.5], "speed": 2.0, "flicker": True, "blend": "ADD", "at": "behind"},
              {"kind": "pulse", "key": K(FX, "cloud"), "a": [0.9, 1.0], "speed": 1.0, "at": "behind"},
              {"kind": "scroll", "sprite": "a_nebula", "mask": K(FX, "mask"), "scale": 140, "vx": -18, "vy": 0, "color": [0.35, 0.42, 0.55], "alpha": 0.8, "at": "behind"},
-             {"kind": "glint", "sprite": "k_" + FX + "_bolt", "n": 2, "spots": [[50, 110, 120, 160], [392, 110, 462, 160]], "size": [160, 200], "life": 0.3,
-              "gap": [0.8, 2.2], "color": [1, 1, 1], "at": "behind"},
+             {"kind": "flip", "keys": [K(FX, "bolt1"), K(FX, "nobolt"), K(FX, "bolt2"), K(FX, "nobolt")], "fps": 3, "at": "behind"},
              {"kind": "particles", "sprite": "k_" + FX + "_rain", "n": 8, "box": [10, 40, 500, 380], "vx": [-40, -20], "vy": [240, 300], "life": [0.35, 0.55],
               "size": [56, 68], "color": RAINC, "at": "front"},
              {"kind": "particles", "sprite": "k_" + FX + "_splash", "n": 4, "box": [90, 440, 422, 460], "vx": [-6, 6], "vy": [-30, -12], "life": [0.3, 0.45],
