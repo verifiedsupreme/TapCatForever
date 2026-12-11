@@ -103,20 +103,24 @@ COWL = ("M 34 148 Q 28 112 40 80 L 46 72 Q 68 66 92 56 Q 128 32 164 56 Q 188 66 
 BAND = "M 42 82 Q 128 60 214 82 L 214 98 Q 128 78 42 98 Z"
 BRIM = ("M 44 94 Q 128 76 212 94 L 212 106 Q 192 108 174 104 Q 158 86 142 104 Q 135 108 128 109 Q 121 108 114 104 "
         "Q 98 86 82 104 Q 64 108 44 106 Z")
-KNOT = (212, 88)
+KNOT = (44, 88)
+SEAM = "#3e3430"           # dark seam stitching on the black leather
+COWL_HEM = ("M 36 146 Q 45 140 50 128 Q 52 112 56 99", "M 220 146 Q 211 140 206 128 Q 204 112 200 99")
 
 
 def helm():
     s = P(COWL, LEATHER_BK, 5)
     # leather sheen and seams on the cowl
-    s += LN("M 70 72 Q 96 50 126 44", LEATHER_BK2, 5)
-    s += DASH("M 128 42 Q 130 58 128 74", "#6a5a52", 1.8, 3, 3)
-    s += DASH("M 96 62 Q 104 70 104 80", "#6a5a52", 1.6, 3, 3) + DASH("M 160 62 Q 152 70 152 80", "#6a5a52", 1.6, 3, 3)
+    s += LN("M 70 72 Q 96 50 126 44", LEATHER_BK2, 5, 0.5)
+    s += DASH("M 128 42 Q 130 58 128 74", SEAM, 1.8, 3, 3)
+    s += DASH("M 96 62 Q 104 70 104 80", SEAM, 1.6, 3, 3) + DASH("M 160 62 Q 152 70 152 80", SEAM, 1.6, 3, 3)
+    # a thin brown leather hem along the lower edge of each side flap
+    for d in COWL_HEM: s += OUTLN(d, LEATHER_BR, 3) + DASH(d, LEATHER_BR2, 1.1, 2, 2.5)
     # the slits the ears come through: a rolled brown hem along each ear's base
     for d in ("M 44 74 Q 68 68 92 56", "M 164 56 Q 188 68 212 74"):
         s += OUTLN(d, LEATHER_BR, 4) + DASH(d, LEATHER_BR2, 1.3, 2, 2.5)
     # side flaps' stitching
-    s += DASH("M 44 104 Q 40 122 40 138", "#6a5a52", 1.6, 3, 3) + DASH("M 212 104 Q 216 122 216 138", "#6a5a52", 1.6, 3, 3)
+    s += DASH("M 44 104 Q 40 122 40 138", SEAM, 1.6, 3, 3) + DASH("M 212 104 Q 216 122 216 138", SEAM, 1.6, 3, 3)
     # the mask brim above the eyes (never over them), with eye notches and a stitched hem
     s += P(BRIM, DEFIAS_DK, 4)
     s += DASH("M 50 101 Q 64 103 80 100 M 116 101 Q 128 105 140 101 M 176 100 Q 192 103 206 101", DEFIAS_LT, 1.4, 2.5, 2.5)
@@ -157,9 +161,10 @@ def dagger(cx, cy, ang, L=17):
 
 
 def helm_tails(k):
-    """the knot at the right side with its two long tails (fluttering), and the crossed-daggers pin"""
+    """the knot at the left side (viewer's left, away from the mallet) with its two long tails (fluttering),
+    and the crossed-daggers pin"""
     ph = k * 2.1
-    s = tail(214, 90, 236, 152, 11, 8, ph, 6) + tail(210, 84, 248, 132, 11, 8, ph + 1.3, 5)
+    s = tail(42, 90, 20, 152, 11, 8, ph, 6) + tail(46, 84, 8, 132, 11, 8, ph + 1.3, 5)
     kx, ky = KNOT
     s += EL(kx, ky, 12, 10, DEFIAS, 4) + LN("M %d %d Q %d %d %d %d" % (kx - 7, ky - 5, kx, ky - 1, kx + 6, ky - 6), DEFIAS_DK, 2)
     s += LN("M %d %d Q %d %d %d %d" % (kx - 6, ky + 5, kx + 1, ky + 1, kx + 7, ky + 5), DEFIAS_DK, 2)
@@ -226,7 +231,9 @@ def shoulders_blast():
 
 
 # ---------------------------------------------------------------- chest: Smite's Blackened Jerkin (body space)
-SASH = "M 74 118 L 100 116 L 204 192 L 200 216 Z"
+SASH_A, SASH_B = (87, 116), (151, 147)    # the bandana sash: right shoulder down to a knot above the paw
+SASH_KNOT = (154, 150)
+JERKIN_STITCH = "M 78 124 Q 61 160 63 207 M 178 124 Q 197 160 191 207"
 ANCHOR = (128, 184)
 HORN = (176, 136)
 
@@ -260,6 +267,48 @@ def horn_caps(col, w):
             + P("M %d %d L %d %d L %d %d Z" % (x + 5, y + 30, x + 13, y + 29, x + 9, y + 38), col, w))
 
 
+def sash_edges():
+    """the bandana sash as soft cloth: its two edges bulge between three pinched folds"""
+    (x0, y0), (x1, y1) = SASH_A, SASH_B
+    dx, dy = x1 - x0, y1 - y0
+    L = math.hypot(dx, dy); px, py = -dy / L, dx / L
+    up, lo = [], []
+    n = 18
+    for i in range(n + 1):
+        t = i / float(n)
+        w = 12.5 + 2.2 * abs(math.sin(t * math.pi * 3)) - 3.5 * t
+        cx, cy = x0 + dx * t, y0 + dy * t
+        up.append((cx - px * w, cy - py * w)); lo.append((cx + px * w, cy + py * w))
+    return up, lo
+
+
+def sash():
+    up, lo = sash_edges()
+    s = P(poly(up + lo[::-1]), DEFIAS, 4)
+    # the darker underside along the lower edge, a light fold along the top
+    inner_lo = [(a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75) for a, b in zip(up, lo)]
+    s += P(poly(inner_lo[1:] + lo[1:][::-1]), DEFIAS_DK, 0)
+    mid = [((a[0] * 0.8 + b[0] * 0.2), (a[1] * 0.8 + b[1] * 0.2)) for a, b in zip(up, lo)][1:-1]
+    s += LN("M " + " L ".join("%.1f %.1f" % q for q in mid), DEFIAS_LT, 1.6, 0.7)
+    # pinched folds: short creases across the cloth where the bulges meet
+    for t in (1 / 3.0, 2 / 3.0):
+        i = int(round(t * (len(up) - 1)))
+        a, b = up[i], lo[i]
+        s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (a[0] + 2, a[1], (a[0] + b[0]) / 2 + 3, (a[1] + b[1]) / 2 - 1, b[0], b[1] - 1), DEFIAS_DK, 1.8)
+    s += P(poly(up + lo[::-1]), "none", 4)
+    return s
+
+
+def sash_knot():
+    """the hip knot with two short tails, like the helm's"""
+    kx, ky = SASH_KNOT
+    s = tail(kx - 3, ky + 3, kx - 13, ky + 19, 11, 8, 0.6, 2) + tail(kx + 3, ky + 3, kx + 8, ky + 21, 11, 8, 2.2, 2)
+    s += EL(kx, ky, 9, 7.5, DEFIAS, 3.5, -30)
+    s += LN("M %d %d Q %d %d %d %d" % (kx - 5, ky - 4, kx, ky - 1, kx + 5, ky - 5), DEFIAS_DK, 1.8)
+    s += LN("M %d %d Q %d %d %d %d" % (kx - 5, ky + 4, kx + 1, ky + 1, kx + 6, ky + 3), DEFIAS_DK, 1.8)
+    return s
+
+
 def chest():
     s = P(BODY_OUT, LEATHER_BK, 5)
     inner = ""
@@ -271,16 +320,15 @@ def chest():
     inner += LN("M 128 124 L 128 214", "#1a1513", 3)
     for y in range(134, 176, 9):
         inner += LN("M 123 %d L 133 %d M 133 %d L 123 %d" % (y, y + 6, y, y + 6), ROPE, 1.8)
-    inner += DASH("M 66 132 Q 60 170 64 210", "#6a5a52", 1.8, 3.5, 3) + DASH("M 190 132 Q 196 170 192 210", "#6a5a52", 1.8, 3.5, 3)
-    inner += LN("M 104 128 Q 112 150 108 168", LEATHER_BK2, 4, 0.9) + LN("M 150 128 Q 146 146 150 160", LEATHER_BK2, 3, 0.7)
-    # the crimson sash, right shoulder to left hip
-    inner += P(SASH, DEFIAS, 4)
-    inner += LN("M 90 122 L 198 200", DEFIAS_DK, 2.2) + LN("M 80 122 L 196 208", DEFIAS_LT, 1.6, 0.7)
-    for t in (0.3, 0.55, 0.8):
-        x, y = 74 + (204 - 74) * t, 118 + (192 - 118) * t
-        inner += LN("M %.1f %.1f L %.1f %.1f" % (x + 2, y - 2, x - 3, y + 8), DEFIAS_DK, 1.8)
-    # the belt
+    inner += LN("M 104 128 Q 112 150 108 168", "#5c4f49", 5) + LN("M 150 128 Q 146 146 150 160", "#5c4f49", 4, 0.85)
+    # a stitched brown leather hem round the jerkin's edge, so its shape reads on a dark background
+    inner += LN(BODY_OUT, LEATHER_BR, 15)
+    inner += DASH(JERKIN_STITCH, "#c09060", 1.4, 2.5, 2.5)
+    # the crimson bandana sash, right shoulder to a knot at the left hip
+    inner += sash()
+    # the belt, then the sash's knot over it
     inner += RC(56, 196, 144, 14, LEATHER_BR, 3, 3.5) + DASH("M 60 199 L 196 199 M 60 207 L 196 207", "#c09060", 1.3, 2.5, 2.5)
+    inner += sash_knot()
     s += '<defs><clipPath id="dmbody"><path d="%s"/></clipPath></defs><g clip-path="url(#dmbody)">%s</g>' % (BODY_OUT, inner)
     s += P(BODY_OUT, "none", 5)
     # the powder horn on its cord at the side
@@ -371,11 +419,14 @@ def cape():
         d = smooth(fuse_pts(side))
         s += LN(d, INK, 6.5) + LN(d, "#4a3a30", 3.8) + DASH(d, "#8a7258", 3.8, 1.2, 3.2)
         s += dynamite(side)
+        # a glowing ember where the fuse enters the bundle
+        ex, ey = fuse_pts(side)[-1]
+        s += CI(ex, ey, 3.6, FLASH, 1.8) + CI(ex - 0.8, ey - 0.8, 1.4, FLASH_LT, 0)
     return s
 
 
 def cape_fuse():
-    return "".join(LN(smooth(fuse_pts(side)), "#ffffff", 7) for side in (0, 1))
+    return "".join(LN(smooth(fuse_pts(side)), "#ffffff", 10) for side in (0, 1))
 
 
 def fuse_spots(side):
@@ -490,10 +541,10 @@ SET = {
               "gap": [1.4, 3.0], "at": "front"},
              {"kind": "glint", "sprite": "k_dm_shoulders_blast", "n": 1, "spots": [box(MUZZLE_R, 4)], "size": [72, 96], "life": 0.4,
               "gap": [1.4, 3.0], "at": "front"},
-             {"kind": "particles", "sprite": "t_puff", "n": 3, "box": box(MUZZLE_L, 10), "vx": [-30, -12], "vy": [-30, -14], "life": [1.0, 1.6],
-              "size": [26, 38], "grow": 1.3, "color": SMOKEC, "alpha": 0.85, "at": "front"},
-             {"kind": "particles", "sprite": "t_puff", "n": 3, "box": box(MUZZLE_R, 10), "vx": [12, 30], "vy": [-30, -14], "life": [1.0, 1.6],
-              "size": [26, 38], "grow": 1.3, "color": SMOKEC, "alpha": 0.85, "at": "front"},
+             {"kind": "particles", "sprite": "t_puff", "n": 2, "box": box(MUZZLE_L, 10), "vx": [-30, -12], "vy": [-30, -14], "life": [1.0, 1.6],
+              "size": [14, 22], "grow": 1.2, "color": SMOKEC, "alpha": 0.75, "at": "front"},
+             {"kind": "particles", "sprite": "t_puff", "n": 2, "box": box(MUZZLE_R, 10), "vx": [12, 30], "vy": [-30, -14], "life": [1.0, 1.6],
+              "size": [14, 22], "grow": 1.2, "color": SMOKEC, "alpha": 0.75, "at": "front"},
          ]},
         {"id": "set_dm_chest", "slot": "chest", "kind": "chest", "art": "dm_chest", "name": "Smite's Blackened Jerkin", "rarity": 4,
          "icon": "INV_Chest_Leather_08", "boss": "Mr. Smite", "word": "jerkin",
@@ -507,7 +558,7 @@ SET = {
          "icon": "INV_Misc_Cape_08", "boss": "Miner Johnson", "word": "cape",
          "svg": cape(), "layers": {"fuse": cape_fuse()},
          "anim": [
-             {"kind": "scroll", "sprite": "a_shine", "mask": K("dm_cape", "fuse"), "scale": 60, "vx": 0, "vy": 45, "color": [1, 0.7, 0.25], "blend": "ADD"},
+             {"kind": "scroll", "sprite": "a_shine", "mask": K("dm_cape", "fuse"), "scale": 40, "vx": 0, "vy": 45, "color": [1, 0.7, 0.25], "blend": "ADD"},
              {"kind": "glint", "sprite": "a_spark", "n": 2, "spots": fuse_spots(0), "size": [14, 22], "gap": [0.1, 0.4],
               "color": [1, 0.8, 0.35], "blend": "ADD", "at": "front"},
              {"kind": "glint", "sprite": "a_spark", "n": 2, "spots": fuse_spots(1), "size": [14, 22], "gap": [0.1, 0.4],
@@ -529,12 +580,14 @@ SET = {
          "anim": [
              {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [1, 0.55, 0.15], "a": [0.1, 0.35], "speed": 3,
               "flicker": True, "blend": "ADD", "at": "behind"},
-             {"kind": "glint", "sprite": "k_fx_dm_broadside_blast", "n": 3, "spots": [[0, 170, 80, 290], [432, 170, 512, 290], [170, 0, 342, 50]],
-              "size": [84, 116], "life": 0.45, "gap": [0.8, 2.2], "at": "front"},
-             {"kind": "particles", "sprite": "t_puff", "n": 7, "box": [20, 150, 492, 300], "vx": [-14, 14], "vy": [-26, -10], "life": [2.2, 3.2],
-              "size": [32, 48], "grow": 1.6, "sway": 6, "color": [0.78, 0.76, 0.73], "alpha": 0.55, "at": "behind"},
-             {"kind": "particles", "sprite": "a_spark", "n": 6, "box": [30, 160, 482, 320], "vx": [-60, 60], "vy": [-60, -20], "life": [0.3, 0.6],
-              "size": [8, 12], "color": [1, 0.75, 0.3], "blend": "ADD", "at": "behind"},
+             {"kind": "glint", "sprite": "k_fx_dm_broadside_blast", "n": 3, "spots": [[0, 150, 60, 230], [452, 150, 512, 230], [150, 30, 362, 110]],
+              "size": [84, 116], "life": 0.45, "gap": [0.8, 2.2], "at": "behind"},
+             {"kind": "particles", "sprite": "t_puff", "n": 7, "box": [0, 280, 512, 440], "vx": [-14, 14], "vy": [-26, -10], "life": [2.2, 3.2],
+              "size": [40, 64], "grow": 1.6, "sway": 6, "color": [0.78, 0.76, 0.73], "alpha": 0.6, "at": "behind"},
+             {"kind": "particles", "sprite": "a_spark", "n": 3, "box": [30, 200, 140, 380], "vx": [-60, 20], "vy": [-60, -20], "life": [0.3, 0.6],
+              "size": [8, 12], "color": [1, 0.75, 0.3], "blend": "ADD", "at": "front"},
+             {"kind": "particles", "sprite": "a_spark", "n": 3, "box": [372, 200, 482, 380], "vx": [-20, 60], "vy": [-60, -20], "life": [0.3, 0.6],
+              "size": [8, 12], "color": [1, 0.75, 0.3], "blend": "ADD", "at": "front"},
          ]},
     ],
 }
