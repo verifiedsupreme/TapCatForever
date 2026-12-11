@@ -128,7 +128,6 @@ TCF.UI.Builders.professions = function(page, win)
   local skillBar = Bar(page, 160, 12, 0.2, 0.5, 0.95); skillBar:SetPoint("TOPLEFT", 200, -30)
   local goldText = Text(page, "GameFontHighlightLarge", nil, "RIGHT"); goldText:SetPoint("TOPRIGHT", -14, -10)
   local renownText = Text(page, "GameFontHighlightSmall", nil, "RIGHT"); renownText:SetPoint("TOPRIGHT", -14, -30)
-  page.renownText = renownText   -- (1.8.0) mini-games show a readout beside it (UI_Grove.lua)
   -- hover the gold and Renown for whose they are
   local goldHover = CreateFrame("Frame", nil, page); goldHover:SetSize(180, 36); goldHover:SetPoint("TOPRIGHT", -10, -6)
   goldHover:EnableMouse(true)
@@ -355,8 +354,6 @@ TCF.UI.Builders.professions = function(page, win)
   end)
   local spotHint = Text(spotView, "GameFontDisableSmall", nil, "LEFT")
   spotHint:SetPoint("TOPLEFT", toolBtn, "BOTTOMLEFT", 2, -4); spotHint:SetWidth(520)
-  -- (1.8.0) Enter Fargodeep Mine, beside the tool on a Mining cat's Veins (UI_DeepdelveHub.lua)
-  if TCF.UI.DeepdelveVeinsCard then TCF.UI.DeepdelveVeinsCard(spotView, toolBtn, win) end
   Tip(toolBtn, function(tt)
     local fam, f = FAM(), FT()
     tt:AddLine("Upgrade your " .. f.toolNoun:lower(), 1, 0.82, 0)
@@ -435,14 +432,12 @@ TCF.UI.Builders.professions = function(page, win)
   local function placeRows(fam, force)
     local f = TCF.FAMILIES[fam]
     -- (1.7.4) whole pages (1-6, then 7-9), never overlapping; rows past the last spot are hidden
-    -- (1.8.0) win.spotRows: 5 while a mini-game's card takes the sixth row's place (UI_ProfGames.lua)
-    local per = win.spotRows or SPOT_ROWS
-    local lastPage = floor((max(1, spotTotal()) - 1) / per) * per
-    local off = min(max(0, floor((win.spotScroll or 0) / per + 0.5) * per), lastPage)
+    local lastPage = floor((max(1, spotTotal()) - 1) / SPOT_ROWS) * SPOT_ROWS
+    local off = min(max(0, floor((win.spotScroll or 0) / SPOT_ROWS + 0.5) * SPOT_ROWS), lastPage)
     win.spotScroll = off
     for k, r in ipairs(rows) do
       local i = off + k
-      if k > per or i > spotTotal() then r.spot = nil; vis(r, false)
+      if i > spotTotal() then r.spot = nil; vis(r, false)
       elseif force or r.spot ~= i or r.spotFam ~= fam then
         vis(r, true)
         r.spot, r.spotFam = i, fam
@@ -453,8 +448,8 @@ TCF.UI.Builders.professions = function(page, win)
     end
   end
   local spotPage = Text(spotView, "GameFontHighlightSmall", nil, "CENTER")
-  local spotUp = Button(spotView, "<", 26, 22, function() win.spotScroll = (win.spotScroll or 0) - (win.spotRows or SPOT_ROWS); TCF:PlaySound("click"); win:Refresh() end)
-  local spotDown = Button(spotView, ">", 26, 22, function() win.spotScroll = (win.spotScroll or 0) + (win.spotRows or SPOT_ROWS); TCF:PlaySound("click"); win:Refresh() end)
+  local spotUp = Button(spotView, "<", 26, 22, function() win.spotScroll = (win.spotScroll or 0) - SPOT_ROWS; TCF:PlaySound("click"); win:Refresh() end)
+  local spotDown = Button(spotView, ">", 26, 22, function() win.spotScroll = (win.spotScroll or 0) + SPOT_ROWS; TCF:PlaySound("click"); win:Refresh() end)
   spotDown:SetPoint("TOPRIGHT", spotView, "TOPRIGHT", -14, -6 * 61 - 2)
   spotPage:SetPoint("RIGHT", spotDown, "LEFT", -4, 0); spotPage:SetWidth(64)
   spotUp:SetPoint("RIGHT", spotPage, "LEFT", -4, 0)
@@ -465,14 +460,14 @@ TCF.UI.Builders.professions = function(page, win)
     end)
   end
   spotView:EnableMouseWheel(true)
-  spotView:SetScript("OnMouseWheel", function(_, d) win.spotScroll = (win.spotScroll or 0) - d * (win.spotRows or SPOT_ROWS); win:Refresh() end)
+  spotView:SetScript("OnMouseWheel", function(_, d) win.spotScroll = (win.spotScroll or 0) - d * SPOT_ROWS; win:Refresh() end)
   local function enterSpots(fam)
     local f = TCF.FAMILIES[fam]
     -- open on the newest spot this cat owns
     local s, top = TCF:ProfState(), 1
     for i = 1, spotTotal() do if s.ops[fam][i] and s.ops[fam][i].n > 0 then top = i end end
     if top < spotTotal() and TCF:SpotUnlocked(fam, top + 1) then top = top + 1 end
-    win.spotScroll = floor((top - 1) / (win.spotRows or SPOT_ROWS)) * (win.spotRows or SPOT_ROWS)   -- the page with your newest spot
+    win.spotScroll = floor((top - 1) / SPOT_ROWS) * SPOT_ROWS   -- the page with your newest spot
     placeRows(fam, true)
     spotView.clickHint = f.clickHint or ""
   end
@@ -506,10 +501,9 @@ TCF.UI.Builders.professions = function(page, win)
     local gskill = TCF:ProfSkill(fam)
     placeRows(fam)
     local total = spotTotal()
-    local per = win.spotRows or SPOT_ROWS
-    vis(spotPage, total > per); vis(spotUp, total > per); vis(spotDown, total > per)
-    spotPage:SetText(string.format("%d-%d of %d", win.spotScroll + 1, min(total, win.spotScroll + per), total))
-    spotUp:SetEnabled(win.spotScroll > 0); spotDown:SetEnabled(win.spotScroll + per < total)
+    vis(spotPage, total > SPOT_ROWS); vis(spotUp, total > SPOT_ROWS); vis(spotDown, total > SPOT_ROWS)
+    spotPage:SetText(string.format("%d-%d of %d", win.spotScroll + 1, min(total, win.spotScroll + SPOT_ROWS), total))
+    spotUp:SetEnabled(win.spotScroll > 0); spotDown:SetEnabled(win.spotScroll + SPOT_ROWS < total)
     local glitch = TCF:Glitch()
     -- (1.7.0) glints and spot events while the page is open (Workshop.lua)
     local shown = {}
@@ -697,8 +691,6 @@ TCF.UI.Builders.professions = function(page, win)
     p:SetScript("OnClick", function(_, button)
       local g = TCF:GardenState()
       local ok, why
-      -- (1.8.0) Cross-Pollination's Bless mode takes the click (UI_GroveHub.lua)
-      if TCF.UI.GroveBlessClick and TCF.UI.GroveBlessClick(i, button) then win:Refresh(); return end
       if i == g.n + 1 then
         ok = TCF:BuyPlot()
         if not ok then why = "Not enough Trade Gold for this plot (" .. TCF.GoldStr(TCF:PlotCost(g.n + 1)) .. ")." end
@@ -730,7 +722,6 @@ TCF.UI.Builders.professions = function(page, win)
       if want and (not sd or want ~= sd) then
         tt:AddLine(string.format("Grows %s next%s.", want[2], TCF:GardenerLevel() >= 1 and " (Bramble plants it)" or ""), 0.4, 1, 0.4, true)
       end
-      if TCF.UI.GrovePlotTip then TCF.UI.GrovePlotTip(tt, i) end   -- (1.8.0) a Blessed Seed on this plot
       local sel = TCF.SEED_BY_KEY[win.seedSel]
       tt:AddLine(sd and "Click: water it, or harvest it when it's ripe." or ("Click: plant " .. (sel and sel[2] or "the seed you picked") .. "."), 1, 1, 1, true)
       if sel then
@@ -756,10 +747,7 @@ TCF.UI.Builders.professions = function(page, win)
   gardenerLine:SetPoint("LEFT", plantAll, "RIGHT", 10, 0); gardenerLine:SetWidth(258)
   -- rare herbs and the potion you're under
   local rareLine = Text(gardenView, "GameFontHighlightSmall", nil, "LEFT"); rareLine:SetPoint("TOPLEFT", 12, -324); rareLine:SetWidth(520)
-  -- (1.8.0) the potion line leaves room on its right for Bless a plot (UI_GroveHub.lua), and Cross-Pollination's
-  -- card sits under it (UI_ProfGames.lua UPG.CARD_SLOTS.garden)
-  local gardenNote = Text(gardenView, "GameFontHighlightSmall", nil, "LEFT"); gardenNote:SetPoint("TOPLEFT", 12, -344); gardenNote:SetWidth(370)
-  if TCF.UI.GroveGardenAttach then TCF.UI.GroveGardenAttach(gardenView, plots, win) end   -- (1.8.0) Bless a plot (UI_GroveHub.lua)
+  local gardenNote = Text(gardenView, "GameFontHighlightSmall", nil, "LEFT"); gardenNote:SetPoint("TOPLEFT", 12, -344); gardenNote:SetWidth(520)
   local function refreshGarden()
     local g, s = TCF:GardenState()
     local skill = TCF:ProfSkill("herbalism")
@@ -817,7 +805,6 @@ TCF.UI.Builders.professions = function(page, win)
     rareLine:SetText("Rare herbs:  " .. table.concat(parts, "   "))
     local pot = TCF:PotionLine()
     gardenNote:SetText(pot and ("|cff20ff20" .. pot .. "|r") or "|cff999999Brew potions from your herbs in Crafting.|r")
-    if TCF.UI.GroveGardenRefresh then TCF.UI.GroveGardenRefresh(plots) end
   end
 
   ------------------------------------------------ Herbalism: the gardener and the garden upgrades (1.6.7)
@@ -1221,27 +1208,22 @@ TCF.UI.Builders.professions = function(page, win)
   cookBtn:SetPoint("TOPLEFT", 140, -76)
   local clearBtn = Button(cookView, "Empty pot", 80, 26, function() TCF:PotClear(); win:Refresh() end); clearBtn:SetPoint("LEFT", cookBtn, "RIGHT", 6, 0)
   local cookResult = Text(cookView, "GameFontHighlight", nil, "LEFT"); cookResult:SetPoint("LEFT", clearBtn, "RIGHT", 10, 0); cookResult:SetWidth(220)
-  local buffText = Text(cookView, "GameFontNormalSmall", nil, "LEFT"); buffText:SetPoint("TOPLEFT", 12, -110); buffText:SetWidth(520)
-  -- (1.8.0) the recipes 17 apart (were 19, from 128 down) and the upgrades under them at 349 (were at 384):
-  -- Rush Hour's card sits under them (UI_ProfGames.lua UPG.CARD_SLOTS.cook)
+  local buffText = Text(cookView, "GameFontNormalSmall", nil, "LEFT"); buffText:SetPoint("TOPLEFT", 12, -112); buffText:SetWidth(520)
   local crows = {}
   for i, r in ipairs(TCF.COOK_RECIPES) do
-    local row = CreateFrame("Frame", nil, cookView); row:SetSize(532, 17); row:SetPoint("TOPLEFT", 6, -124 - (i - 1) * 17)
-    row.icon = row:CreateTexture(nil, "ARTWORK"); row.icon:SetSize(16, 16); row.icon:SetPoint("LEFT", 4, 0)
+    local row = CreateFrame("Frame", nil, cookView); row:SetSize(532, 18); row:SetPoint("TOPLEFT", 6, -128 - (i - 1) * 19)
+    row.icon = row:CreateTexture(nil, "ARTWORK"); row.icon:SetSize(18, 18); row.icon:SetPoint("LEFT", 4, 0)
     row.name = Text(row, "GameFontHighlightSmall", nil, "LEFT"); row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0); row.name:SetWidth(300)
-    if row.name.SetWordWrap then row.name:SetWordWrap(false) end   -- one line a row (17 apart); the hint is in the tooltip too
-    if row.name.SetMaxLines then row.name:SetMaxLines(1) end
     row.count = Text(row, "GameFontNormalSmall", nil, "RIGHT"); row.count:SetPoint("RIGHT", -184, 0)
-    row.eat = Button(row, "Eat", 44, 16, function() TCF:EatDish(r[1]); win:Refresh() end); row.eat:SetPoint("RIGHT", -132, 0)
-    row.cook = Button(row, "Cook", 52, 16, function() TCF:CookKnown(r[1]); win:Refresh() end); row.cook:SetPoint("RIGHT", -74, 0)
-    row.chef = Button(row, "Chef", 64, 16, function() TCF:CookState().chefRecipe = r[1]; win:Refresh() end); row.chef:SetPoint("RIGHT", -4, 0)
+    row.eat = Button(row, "Eat", 44, 18, function() TCF:EatDish(r[1]); win:Refresh() end); row.eat:SetPoint("RIGHT", -132, 0)
+    row.cook = Button(row, "Cook", 52, 18, function() TCF:CookKnown(r[1]); win:Refresh() end); row.cook:SetPoint("RIGHT", -74, 0)
+    row.chef = Button(row, "Chef", 64, 18, function() TCF:CookState().chefRecipe = r[1]; win:Refresh() end); row.chef:SetPoint("RIGHT", -4, 0)
     Tip(row.chef, function(tt) tt:AddLine("Sous-chef recipe", 1, 0.82, 0); tt:AddLine("Your sous-chef keeps cooking this one (needs the Sous-Chef upgrade).", 1, 1, 1, true) end)
     row.r = r
     row:EnableMouse(true)
     Tip(row, function(tt)
       local sk = TCF:ProfSkill("cooking")
       tt:AddLine(TCF:CookState().known[r[1]] and r[2] or "Unknown recipe", 1, 0.82, 0)
-      if not TCF:CookState().known[r[1]] then tt:AddLine(string.format("%d ingredients: %s", #r[4], r[9]), 1, 1, 1, true) end
       if sk < r[5] then tt:AddLine("Needs Cooking " .. r[5], 1, 0.3, 0.3) else addTeachLine(tt, sk, r.teach or r[5]) end
     end)
     crows[i] = row
@@ -1250,7 +1232,7 @@ TCF.UI.Builders.professions = function(page, win)
   for i, u in ipairs(TCF.COOK_UPGRADES) do
     local b = UpgradeButton(cookView, 258, function() return u end, function() TCF:BuyCookUpgrade(u.key); win:Refresh() end,
       function() return TCF:CookState().up[u.key] end)
-    b:SetPoint("TOPLEFT", 12 + (i - 1) * 264, -349)
+    b:SetPoint("TOPLEFT", 12 + (i - 1) * 264, -384)
     cUps[i] = b
   end
   local function refreshCooking()
@@ -1284,7 +1266,7 @@ TCF.UI.Builders.professions = function(page, win)
       if known then
         row.name:SetText(string.format("%s%s|r  |cff999999+%d%% %s, %dm|r", skill >= r[5] and skillColor(skill, r.teach or r[5]) or "|cff888888", r[2], r[7] * 100, TCF.BUFF_TEXT[r[6]], r[8]))
       else
-        row.name:SetText(string.format("|cff888888??? (skill %d): %s|r", r[5], r[9]))
+        row.name:SetText(string.format("|cff888888??? (%d ingredients, skill %d): %s|r", #r[4], r[5], r[9]))
       end
       row.count:SetText((s.mats[r[1]] or 0) > 0 and ("x" .. s.mats[r[1]]) or "")
       row.eat:SetEnabled((s.mats[r[1]] or 0) > 0)
@@ -1446,9 +1428,9 @@ TCF.UI.Builders.professions = function(page, win)
     crafts[i] = r
   end
   local craftPage = Text(craftView, "GameFontHighlightSmall"); craftPage:SetPoint("TOP", 0, -22 - CROWS * 50 - 6)
-  local craftUp = Button(craftView, "<", 28, 20, function() win.craftScroll = max(0, (win.craftScroll or 0) - (win.craftRows or CROWS)); win:Refresh() end)
+  local craftUp = Button(craftView, "<", 28, 20, function() win.craftScroll = max(0, (win.craftScroll or 0) - CROWS); win:Refresh() end)
   craftUp:SetPoint("RIGHT", craftPage, "LEFT", -10, 0)
-  local craftDown = Button(craftView, ">", 28, 20, function() win.craftScroll = (win.craftScroll or 0) + (win.craftRows or CROWS); win:Refresh() end)
+  local craftDown = Button(craftView, ">", 28, 20, function() win.craftScroll = (win.craftScroll or 0) + CROWS; win:Refresh() end)
   craftDown:SetPoint("LEFT", craftPage, "RIGHT", 10, 0)
   -- (1.7.4) search the recipes by name
   local search = CreateFrame("EditBox", nil, craftView, "InputBoxTemplate")
@@ -1530,7 +1512,7 @@ TCF.UI.Builders.professions = function(page, win)
   -- opening the list scrolls to your newest recipes and the next ones to unlock
   local function enterCraft(key)
     local open = buildCraftList(key)
-    win.craftScroll = starterFirst(key) and 0 or max(0, open - ((win.craftRows or CROWS) - 2))
+    win.craftScroll = starterFirst(key) and 0 or max(0, open - (CROWS - 2))
   end
 
   local function refreshCraft(key)
@@ -1568,14 +1550,12 @@ TCF.UI.Builders.professions = function(page, win)
       end
     end
     fitText(craftHead)
-    -- (1.8.0) win.craftRows: 6 while Pattern Stitch's card takes the seventh row's place (UI_ProfGames.lua)
-    local per = win.craftRows or CROWS
-    local maxScroll = max(0, #craftList - per)
+    local maxScroll = max(0, #craftList - CROWS)
     win.craftScroll = min(max(0, win.craftScroll or 0), maxScroll)
     local off = win.craftScroll
     local level = TCF:CD().level
     for i, r in ipairs(crafts) do
-      local e = i <= per and craftList[off + i] or nil
+      local e = craftList[off + i]
       local rec = e and e.rec
       r.recipe = rec
       vis(r, rec)
@@ -1658,7 +1638,7 @@ TCF.UI.Builders.professions = function(page, win)
     end
     if #craftList == 0 then craftPage:SetText((win.craftSearch or "") ~= "" and "|cff888888No recipe matches.|r" or "|cff888888No recipes yet.|r")
     else
-      craftPage:SetText(string.format("Recipes %d-%d of %d", off + 1, min(#craftList, off + per), #craftList))
+      craftPage:SetText(string.format("Recipes %d-%d of %d", off + 1, min(#craftList, off + CROWS), #craftList))
     end
     craftUp:SetEnabled(off > 0); craftDown:SetEnabled(off < maxScroll)
   end
@@ -1710,7 +1690,6 @@ TCF.UI.Builders.professions = function(page, win)
       local rank = TCF:RenownPerk(p.key)
       tt:AddLine(string.format("%s (rank %d of %d)", p.name, rank, #p.costs), 1, 0.82, 0)
       tt:AddLine(p.text, 1, 1, 1, true)
-      if p.can and not p.can(TCF) then tt:AddLine(p.cantWhy or "This cat can't use that perk.", 1, 0.5, 0.3, true) end
       local cost = p.costs[rank + 1]
       if cost then tt:AddLine(string.format("Next rank: %s Renown points (you have %s).", TCF.BigInt(cost), TCF.BigInt(TCF:RenownPoints())), 0.4, 1, 0.4) end
       tt:AddLine("Perks stay when you sell the business.", 0.7, 0.7, 0.7, true)
@@ -1724,8 +1703,7 @@ TCF.UI.Builders.professions = function(page, win)
       local p = b.perk
       local rank = TCF:RenownPerk(p.key)
       local cost = p.costs[rank + 1]
-      if p.can and not p.can(TCF) then b:SetText(string.format("|cff888888%s (%s)|r", p.name, p.cantShort or "not for this cat")); b:SetEnabled(false)
-      elseif cost then b:SetText(string.format("%s %d/%d  |cffffd100%s|r", p.name, rank, #p.costs, TCF.BigInt(cost))); b:SetEnabled(TCF:RenownPoints() >= cost)
+      if cost then b:SetText(string.format("%s %d/%d  |cffffd100%s|r", p.name, rank, #p.costs, TCF.BigInt(cost))); b:SetEnabled(TCF:RenownPoints() >= cost)
       else b:SetText(string.format("|cff20ff20%s %d/%d|r", p.name, rank, #p.costs)); b:SetEnabled(false) end
       fitText(b)
     end
@@ -1747,7 +1725,6 @@ TCF.UI.Builders.professions = function(page, win)
     tt:AddLine("Every point of reputation also gives a Guild Mark to spend at the Quartermaster, past Grand Master too.", 1, 0.82, 0, true)
   end)
   if TCF.UI.QuartermasterAttach then TCF.UI.QuartermasterAttach(gHead, win) end   -- (1.7.17) UI_Quartermaster.lua
-  if TCF.UI.PSGuildAttach then TCF.UI.PSGuildAttach(gHead) end   -- (1.8.0) Pattern Stitch's Workroom wall (UI_PatternStitch.lua)
   -- specialization
   local gSpec = Panel(guildView, 532, 44, 0.85); gSpec:SetPoint("TOP", 0, -60)
   gSpec.text = Text(gSpec, "GameFontHighlightSmall", nil, "LEFT"); gSpec.text:SetPoint("LEFT", 10, 0); gSpec.text:SetWidth(512)
@@ -1910,7 +1887,6 @@ TCF.UI.Builders.professions = function(page, win)
       end
     end
     if TCF.UI.QuartermasterGuildRefresh then TCF.UI.QuartermasterGuildRefresh(gHead, orderRows, #orders) end
-    if TCF.UI.PSGuildRefresh then TCF.UI.PSGuildRefresh(gHead) end
     -- rare finds
     local parts = {}
     for _, rf in ipairs(TCF.RARE_FINDS[fam] or {}) do parts[#parts + 1] = string.format("%s |cffa335ee%d|r", rf.name, s.mats[rf.key] or 0) end
@@ -1943,10 +1919,10 @@ TCF.UI.Builders.professions = function(page, win)
 
   ------------------------------------------------ "How it works" guide (opens by itself the first time)
   local GUIDE_OTHER = {
-    herbalism = "|cffffd100Grow|r: pick a seed and plant it in your garden plots. Herbs grow in real time, even while you're offline. Right-click a plot to grow the seed you picked there next, so each plot can grow something different.\n\n|cffffd100Gardener|r: hire Bramble to harvest and replant for you, then train it from Apprentice to Master for faster growth, free seeds, more herbs and more rare herbs.\n\n|cffffd100Use|r: every harvest pays Trade Gold. Brew herbs into potions in Crafting and drink them for buffs, cook with them, or craft herbal cosmetics (cosmetic only, no stats).\n\n|cffffd100Play|r: the Cross-Pollination card under your garden opens the Herbalism mini-game.",
+    herbalism = "|cffffd100Grow|r: pick a seed and plant it in your garden plots. Herbs grow in real time, even while you're offline. Right-click a plot to grow the seed you picked there next, so each plot can grow something different.\n\n|cffffd100Gardener|r: hire Bramble to harvest and replant for you, then train it from Apprentice to Master for faster growth, free seeds, more herbs and more rare herbs.\n\n|cffffd100Use|r: every harvest pays Trade Gold. Brew herbs into potions in Crafting and drink them for buffs, cook with them, or craft herbal cosmetics (cosmetic only, no stats).",
     firstaid = "|cffffd100Make bandages|r: turn cloth into bandages. Cloth drops from enemies in Adventure and can be bought from the cloth merchant.\n\n|cffffd100Use|r: in Adventure your cat uses its best bandage when it gets hurt. Crafting has First Aid cosmetics (cosmetic only, no stats).",
     fishing = "|cffffd100Fish|r: cast and click when the bobber dips. A fishing buddy sits on the dock and catches fish for you, even while you're offline.\n\n|cffffd100Use|r: fish go into Cooking, sell for Trade Gold, and rare catches unlock fishing cosmetics in Crafting (cosmetic only, no stats).",
-    cooking = "|cffffd100Cook|r: combine ingredients (meat, fish, herbs, spices) to discover recipes. Dishes give your cat a Well Fed buff, such as more Adventure damage or more cat XP.\n\n|cffffd100Use|r: eat dishes for buffs, or craft chef cosmetics in Crafting (cosmetic only, no stats).\n\n|cffffd100Play|r: the Rush Hour card at the bottom of the Kitchen opens the Cooking mini-game.",
+    cooking = "|cffffd100Cook|r: combine ingredients (meat, fish, herbs, spices) to discover recipes. Dishes give your cat a Well Fed buff, such as more Adventure damage or more cat XP.\n\n|cffffd100Use|r: eat dishes for buffs, or craft chef cosmetics in Crafting (cosmetic only, no stats).",
   }
   local guide = CreateFrame("Frame", nil, page, U.BT)
   guide:SetPoint("TOPLEFT", 10, -74); guide:SetPoint("BOTTOMRIGHT", -10, 10)
@@ -2110,17 +2086,6 @@ TCF.UI.Builders.professions = function(page, win)
   TCF.ShowProfessionGuide = function(_, prof) showGuide(prof or win.profSel or TCF:MainProf()) end
   -- (1.7.17) the Tycoon's Monument button and panel (UI_Monument.lua; no new locals here)
   if TCF.UI.MonumentHeader then TCF.UI.MonumentHeader(page, win, bagBtn) end
-  -- (1.8.0) the Deepdelve button (UI_DeepdelveHub.lua; no new locals here)
-  if TCF.UI.DeepdelveHeader then TCF.UI.DeepdelveHeader(page, win, page.monumentBtn or bagBtn) end
-  -- (1.8.0) the header's extras and whether the row reaches the Trade Gold, measured from these
-  -- (UI_ProfGames.lua; no new locals here). The mini-games have no button up here: each has a card in
-  -- its own profession's view (UPG.ProfCards: Kitchen, garden, Tailoring, Hunting Grounds, and the
-  -- practice offers on the locked cards and the other families' views).
-  page.profName, page.goldText, page.helpBtn, page.bagBtn = profName, goldText, helpBtn, bagBtn
-  if TCF.UI.PG and TCF.UI.PG.Header then TCF.UI.PG.Header(page, win) end
-  if TCF.UI.PG and TCF.UI.PG.ProfCards then
-    TCF.UI.PG.ProfCards(page, win, { locked = locked, spots = spotView, craft = craftView, cook = cookView, garden = gardenView })
-  end
 
   local shownKey
   refresh = function()
@@ -2154,15 +2119,10 @@ TCF.UI.Builders.professions = function(page, win)
     local skillName = skillProf.skillName or skillProf.name   -- "Cloth Scavenging", not a second "Tailoring"
     local skill = TCF:ProfSkill(skillKey)
     skillBar:SetMinMaxValues(0, 300); skillBar:SetValue(skill); skillBar.text:SetText(skillName .. " " .. skill .. " / 300")
-    if goldText.small then goldText:SetFontObject("GameFontHighlightLarge"); goldText.small = nil end
     goldText:SetText(TCF.GoldStr(s.gold, 16))
     renownText:SetText(string.format("%s: Renown %s (+%s%%)", className(), TCF.BigInt(s.renown), TCF.BigInt(s.renown * 2)))
     buyMode:SetText(s.buy == "max" and "Buy Max" or ("Buy x" .. s.buy))
     if page.monumentRefresh then page.monumentRefresh() end
-    if page.headerRefresh then page.headerRefresh() end
-    -- (1.8.0) a header row that reaches the Trade Gold (a long name, a long amount): the gold in its
-    -- smaller font, so nothing covers it
-    if page.headerCrowded then goldText:SetFontObject("GameFontHighlight"); goldText:SetText(TCF.GoldStr(s.gold, 12)); goldText.small = true end
     vis(buyMode, fam and view == "main" and unlocked)
     vbtns[1]:SetText(fam and fam.spotsTitle or MAIN[prof][3])
     vbtns[3]:SetText(fam and fam.craftName or "Crafting")
@@ -2182,8 +2142,6 @@ TCF.UI.Builders.professions = function(page, win)
     elseif view == "guild" then target = guildView
     elseif view == "craft" then target, enter = craftView, function() enterCraft(fam and fam.craft or prof) end
     else target = renView end
-    -- (1.8.0) the view's mini-game card, before the view draws (its list may give up a row for it)
-    if page.cardsRefresh then page.cardsRefresh(prof, fam, target) end
     local key = prof .. ":" .. view .. ":" .. (unlocked and "1" or "0")
     if key ~= shownKey then
       shownKey = key

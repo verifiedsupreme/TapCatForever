@@ -48,8 +48,7 @@ local FOLLOW = { paw_L_t = "L", paw_L = "L", patPL = "L", paw_L_x = "L", ring = 
 for _, p in ipairs({ "_a", "_b", "_f", "_x" }) do FOLLOW["off" .. p] = "L"; FOLLOW["offw" .. p] = "L"; FOLLOW["main" .. p] = "R" end
 TCF.VEC_FOLLOW = FOLLOW
 -- face accessories draw over the racial accessory, neck accessories under it
-local FACE_ACC = { acc_shades = true, acc_monocle = true, acc_eyepatch = true, acc_mustache = true, acc_flower = true,
-  thunt_eyepatch = true }
+local FACE_ACC = { acc_shades = true, acc_monocle = true, acc_eyepatch = true, acc_mustache = true, acc_flower = true }
 local ANIM_ONLY = { body_x = true, body_x2 = true, head_x = true, head_x2 = true, paw_L_x = true, paw_R_x = true, hat_x = true,
   behind = true, front = true, back_x = true, chest_x = true, shoulder_x = true, main_x = true, offw_x = true, off_x = true }
 

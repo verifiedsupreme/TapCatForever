@@ -39,7 +39,7 @@
 --     TCF:StarterSet(craft) / TCF:StarterProgress(craft)   the white starter sets (CraftData.lua)
 --     TCF:EarnGold(n) / TCF:SpendGold(n)   Trade Gold (EarnGold applies Renown)
 --   Gathering spots (veins / hunting grounds / cloth spots), i = 1..9 (1.6: 7-9 open later)
---     TCF:SpotCount()  TCF:SpotUnlocked(prof, i, noLadder) -> ok, reason, kind   TCF.SPOT_UNLOCKS[i]
+--     TCF:SpotCount()  TCF:SpotUnlocked(prof, i) -> ok, reason   TCF.SPOT_UNLOCKS[i]
 --     TCF.SpotDifficulty(i)  skill-up difficulty of a spot worked by hand
 --     TCF:Glitch() / TCF:GlitchClick(prof, i) / TCF:GlitchTick()   the 1.6 patch secret (see below)
 --     TCF:OpCost(prof, i, count)   TCF:OpMaxBuy(prof, i)   TCF:BuyOp(prof, i, count|"max")
@@ -569,8 +569,6 @@ local function mergeTrade(src, dst)
       if type(a.gl) == "number" then b.gl = max(b.gl or 0, a.gl) end   -- (1.6.7) the gardener's rank
     end
   end
-  -- (1.8.0) the mini-games merge their own tables (ProfGames.lua registers one merger for them all)
-  for _, merge in ipairs(TCF.TRADE_MERGERS or {}) do pcall(merge, src, dst) end
 end
 
 -- db: TCF.db, or (AccountCats.lua, an older character merged in) a stand-in with that
@@ -837,9 +835,7 @@ end
 -- how many spots a family has (TCF.PROF_SPOTS_CAP: a simulation can play with fewer)
 function TCF:SpotCount() return min(#OPS, TCF.PROF_SPOTS_CAP or #OPS) end
 -- Is spot i open for this cat? Returns ok, and a plain reason when it is not.
--- noLadder: skip the ladder and check only the lasting gates (the Rare Hunt's grounds stay reached
--- after the business is sold)
-function TCF:SpotUnlocked(prof, i, noLadder)
+function TCF:SpotUnlocked(prof, i)
   if not OPS[i] or i > self:SpotCount() then return false, "Not available." end
   -- (1.7.4) test tools: every spot open, or only the first
   local forced = self.TestForced and self:TestForced("spots")
@@ -847,7 +843,7 @@ function TCF:SpotUnlocked(prof, i, noLadder)
   local s = S(self)
   local fam = famOf(self, prof)
   -- (1.7.4) a ladder: a spot opens once you own one of the spot before it (a spot you own stays open)
-  if i > 1 and not noLadder then
+  if i > 1 then
     local ops = s.ops and s.ops[fam]
     local mine = ops and ops[i] and (ops[i].n or 0) > 0
     local prev = ops and ops[i - 1] and (ops[i - 1].n or 0) > 0
@@ -1785,12 +1781,7 @@ function TCF:Craft(r)
   elseif r.gear then
     local it = self:RecipeItem(r)
     -- (1.7.0) sometimes a Masterwork version (ProfDepth.lua)
-    local mwRoll = self.MasterworkChance and not r.starter and random() < self:MasterworkChance(r)
-    -- (1.8.0) a one-craft Masterwork bonus is used up by the roll (Pattern Stitch's Gold Thread)
-    if self.MasterworkChance and not r.starter and TCF.MASTERWORK_USED then
-      for _, fn in ipairs(TCF.MASTERWORK_USED) do pcall(fn, self, r) end
-    end
-    if mwRoll then
+    if self.MasterworkChance and not r.starter and random() < self:MasterworkChance(r) then
       local mw = TCF.MasterworkGear(r.gear)
       if mw then
         it = mw
@@ -1819,7 +1810,7 @@ function TCF:SellMat(key, n)
   local s = S(self)
   local m = TCF.MAT_BY_KEY[key]
   n = min(n or 1, s.mats[key] or 0)
-  if not m or m.noSell or n <= 0 then return 0 end
+  if not m or n <= 0 then return 0 end
   s.mats[key] = s.mats[key] - n
   local g = self:EarnGold(m.value * n, TCF.MatSellsPlain(m))
   self:MarkDirty()

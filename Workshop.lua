@@ -95,8 +95,6 @@ local function giveFind(self, r)
   self.lastRareFind = { key = r.key, at = now() }
   self:Print(string.format("Rare find: |cffa335ee%s|r. It goes into your profession's best recipes and work orders.", r.name), true)
   self:PlaySound("rare")
-  -- (1.8.0) other systems hear of a find made by hand (The Rare Hunt: a new lead)
-  for _, fn in ipairs(TCF.RARE_FIND_HOOKS or {}) do pcall(fn, self, r) end
 end
 
 ---------------------------------------------------------------- glints and spot events

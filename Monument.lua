@@ -46,7 +46,6 @@
 --                                  -> ok, why not (nil when it worked), tiers gained, TapCoins paid
 --   TCF.MonumentLook(tier)         the statue look row { tier, key, name, icon, art, color }
 --   TCF.MonumentNextLook(tier) / TCF.MonumentNextTitle(tier)
---   TCF.MonumentAddDecor(d) / TCF:MonumentDecorOn(d)   decorations around the statue (TCF.MONUMENT_DECOR)
 --   TCF:ExchangeState()            { week (start, server seconds), bought } for this week (resets itself)
 --   TCF.ExchangeWeekKey()          when the current week started (server seconds)
 --   TCF:ExchangeRemember()         keep the current cat's income as its best (PrestigeTrade calls it)
@@ -89,19 +88,6 @@ for _, l in ipairs(TCF.MONUMENT_LOOKS) do
   l.art = ART .. "mon_" .. l.key         -- 128 x 128, the Monument panel
 end
 TCF.MONUMENT_TITLES = { { tier = 10, title = "Tycoon" }, { tier = 20, title = "Trade Prince" }, { tier = 30, title = "Magnate" } }
--- Decorations other systems put around the statue (cosmetic only; UI_Monument.lua draws them in the
--- panel): { key, name, art, w, h, x, y (from the statue's centre, y up), how, test = fn(self) -> bool }.
--- Cross-Pollination (Grove.lua) adds a beehive at Grove Mastery 10 and a flower wreath at 20.
-TCF.MONUMENT_DECOR = TCF.MONUMENT_DECOR or {}
-function TCF.MonumentAddDecor(d)
-  for i, e in ipairs(TCF.MONUMENT_DECOR) do if e.key == d.key then TCF.MONUMENT_DECOR[i] = d; return d end end
-  TCF.MONUMENT_DECOR[#TCF.MONUMENT_DECOR + 1] = d
-  return d
-end
-function TCF:MonumentDecorOn(d)
-  local ok, on = pcall(d.test, self)
-  return ok and on and true or false
-end
 
 local function num(v)
   v = tonumber(v)

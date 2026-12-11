@@ -140,8 +140,7 @@ def build(SET, out=None, work=None):
         # (1.7.0) a crafted set (a profession's long chase): no zone or bosses, its recipes are in ProfSets.lua
         # (1.7.12) a chest set: no zone, bosses or recipes; chests of its rarity drop its pieces (Core.lua TCF:RollItem)
         # (1.8.0) a Faire set: Sayge's Darkmoon Deck gives its pieces (Faire.lua, FaireContent.lua)
-        # (1.8.0) a Deepdelve set: no zone, bosses, recipes or chests; Deepdelve gives its pieces (DeepdelveMaps.lua)
-        for k in ("prof", "spec", "title", "chest", "faire", "deepdelve"):
+        for k in ("prof", "spec", "title", "chest", "faire"):
             if SET.get(k): body[k] = SET[k]
         f.write("TCF.AddCosmeticSet(%s)\n" % lua(body))
     print("set %s: %d pieces, %d textures -> %s" % (SET["key"], len(pieces), len(vec), path))

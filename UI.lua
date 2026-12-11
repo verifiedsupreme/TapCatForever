@@ -1549,7 +1549,7 @@ function TCF:CreateWindow()
       TCF.Commas(db.taps), TCF.Commas(db.coinsEarned), db.daily.streak, db.daily.best))
     if self.tab == TAB_ACH then self:RefreshAchievements()
     elseif self.tab == TAB_QUESTS then self:RefreshQuests()
-    elseif pageRefresh[self.tab] and not (self.Takeover and self:Takeover()) then pageRefresh[self.tab](true) end   -- (a takeover covers the page)
+    elseif pageRefresh[self.tab] then pageRefresh[self.tab](true) end
     local ready = TCF:QuestsReady()
     tabs[TAB_QUESTS]:SetText(ready > 0 and ("Quests |cff20ff20(" .. ready .. ")|r") or "Quests")
   end
@@ -1566,7 +1566,7 @@ function TCF:CreateWindow()
     for i, b in ipairs(classBtns) do b.away:SetShown(TCF:IsOnExpedition(TCF.CLASSES[i].key) and true or false) end
     if self.tab == TAB_WARDROBE then self:RefreshWardrobe()
     elseif self.tab == TAB_SETTINGS then self:RefreshSettings()
-    elseif pageRefresh[self.tab] and not (self.Takeover and self:Takeover()) then pageRefresh[self.tab](false) end   -- (a takeover covers the page)
+    elseif pageRefresh[self.tab] then pageRefresh[self.tab](false) end
     self:RefreshLight()
   end
 

@@ -3,11 +3,7 @@
 -- a small statue button in the header (its picture is the Monument's current look) that opens the
 -- Monument panel over the page, like the Profession Bag. Every page refresh calls
 -- page.monumentRefresh(), which only redraws the panel while it is open.
--- Friezes: other systems carve cosmetic friezes into the plinth. TCF.MONUMENT_FRIEZES is a list of
--- fn(self) -> { { icon, name, text }, ... } (looks only); the panel shows them under the statue.
 local ADDON, TCF = ...
-TCF.MONUMENT_FRIEZES = TCF.MONUMENT_FRIEZES or {}
-local FRIEZE_MAX = 7
 local floor, max, min = math.floor, math.max, math.min
 
 local CONFIRM_SECONDS = 5
@@ -79,54 +75,6 @@ function TCF.UI.MonumentHeader(page, win, anchor)
   local statue = f:CreateTexture(nil, "ARTWORK"); statue:SetSize(128, 128); statue:SetPoint("TOPLEFT", 18, -40)
   local lookName = Text(f, "GameFontNormal", nil, "CENTER"); lookName:SetPoint("TOP", statue, "BOTTOM", 0, -2); lookName:SetWidth(150)
   local tierText = Text(f, "GameFontHighlightSmall", nil, "CENTER"); tierText:SetPoint("TOP", lookName, "BOTTOM", 0, -2); tierText:SetWidth(150)
-  -- the friezes carved into the plinth (pooled: made the first time one shows)
-  local friezeRow = CreateFrame("Frame", nil, f); friezeRow:SetSize(150, 18); friezeRow:SetPoint("TOP", tierText, "BOTTOM", 0, -4)
-  local friezes = {}
-  local function frieze(i)
-    local b = friezes[i]
-    if b then return b end
-    b = CreateFrame("Frame", nil, friezeRow); b:SetSize(18, 18); b:EnableMouse(true)
-    b.edge = b:CreateTexture(nil, "BACKGROUND"); b.edge:SetPoint("TOPLEFT", -1, 1); b.edge:SetPoint("BOTTOMRIGHT", 1, -1)
-    b.edge:SetColorTexture(0.85, 0.7, 0.35, 0.8)
-    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    Tip(b, function(tt, self)
-      local e = self.entry
-      if not e then return end
-      tt:AddLine(e.name or "A frieze", 1, 0.82, 0)
-      if e.text then tt:AddLine(e.text, 1, 1, 1, true) end
-      tt:AddLine("A frieze on your Monument: a look only, it gives no bonus.", 0.8, 0.8, 0.8, true)
-    end)
-    friezes[i] = b
-    return b
-  end
-  local function drawFriezes()
-    local list = {}
-    for _, fn in ipairs(TCF.MONUMENT_FRIEZES) do
-      local ok, got = pcall(fn, TCF)
-      if ok and type(got) == "table" then
-        for _, e in ipairs(got) do if #list < FRIEZE_MAX and type(e) == "table" and e.icon then list[#list + 1] = e end end
-      end
-    end
-    local n = #list
-    for i = 1, max(n, #friezes) do
-      local e = list[i]
-      if e then
-        local b = frieze(i)
-        b.entry = e
-        b.icon:SetTexture(TCF.Icon(e.icon))
-        b:ClearAllPoints(); b:SetPoint("LEFT", friezeRow, "CENTER", (i - 1) * 21 - (n * 21 - 3) / 2, 0)
-        b:Show()
-      elseif friezes[i] then friezes[i].entry = nil; friezes[i]:Hide() end
-    end
-  end
-
-  -- decorations other systems add (TCF.MONUMENT_DECOR, e.g. Cross-Pollination's beehive and wreath)
-  local decor = {}
-  for i, d in ipairs(TCF.MONUMENT_DECOR or {}) do
-    local t = f:CreateTexture(nil, "OVERLAY"); t:SetTexture(d.art); t:SetSize(d.w or 32, d.h or d.w or 32)
-    t:SetPoint("CENTER", statue, "CENTER", d.x or 0, d.y or 0); t:Hide()
-    decor[i] = { d = d, t = t }
-  end
   local statueHover = CreateFrame("Frame", nil, f); statueHover:SetAllPoints(statue); statueHover:EnableMouse(true)
   Tip(statueHover, function(tt)
     tt:AddLine("Statue looks", 1, 0.82, 0)
@@ -134,14 +82,6 @@ function TCF.UI.MonumentHeader(page, win, anchor)
       if l.tier > 0 then tt:AddLine(string.format("Tier %d: %s", l.tier, l.name), l.color[1], l.color[2], l.color[3]) end
     end
     tt:AddLine("Party friends see your statue's look and tier in your cat's profile.", 0.8, 0.8, 0.8, true)
-    if #decor > 0 then
-      tt:AddLine(" ")
-      tt:AddLine("Decorations", 1, 0.82, 0)
-      for _, e in ipairs(decor) do
-        local on = TCF:MonumentDecorOn(e.d)
-        tt:AddLine(string.format("%s: %s", e.d.name, on and "on your Monument" or e.d.how), on and 0.4 or 0.6, on and 1 or 0.6, on and 0.4 or 0.6, true)
-      end
-    end
   end)
 
   local X = 166
@@ -252,12 +192,10 @@ function TCF.UI.MonumentHeader(page, win, anchor)
       statue:SetTexture(look.art)
     end
     if not f:IsShown() then armedAt = nil; return end
-    for _, e in ipairs(decor) do if TCF:MonumentDecorOn(e.d) then e.t:Show() else e.t:Hide() end end
     local m = TCF:MonumentState()
     local s = TCF:ProfState()
     lookName:SetText(hex(look.color) .. look.name .. "|r")
     tierText:SetText(tier > 0 and string.format("Tier %d", tier) or "Not built yet")
-    drawFriezes()
     bonus:SetText(tier > 0 and string.format("Every cat on your account earns |cff20ff20+%d%%|r Trade Gold.", pct(tier)) or
       "Raise the first tier and every cat on your account earns 1% more Trade Gold.")
     local need = TCF:MonumentNeed()

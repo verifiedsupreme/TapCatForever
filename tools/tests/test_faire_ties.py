@@ -4,7 +4,7 @@
 #   the Guild Marks Quartermasters sell a Darkmoon Deck Box once a week for the whole account, for marks only
 #   Trade Quests' Master Artisan weekly pays x2 TapCoins and 50 tickets with its Strongbox
 #   the Faire's looks and companions work with Dye Vats and Companion Treats
-#   Deepdelve's AddTickets(n, "deepdelve", true) fills the Jar; the idle bounty set is open to other features
+#   an idle source's AddTickets(n, source, true) fills the Jar; the idle bounty set is open to other features
 #   every test boost the design lists is registered (All only where it should be) and "New day" resets the
 #     Jar, Sayge's Reading, the free reroll, the bottle cap and the Purse
 import os
@@ -200,14 +200,14 @@ def check(seed, load_addon):
       ck(ok and T:CompanionFondness("dmprowler") > 0, "the Prowler eats a treat: " .. tostring(why))
     ''')
 
-    # ---------------------------------------------------------------- Deepdelve and later features
+    # ---------------------------------------------------------------- idle sources and later features
     run(lua, r'''
       local f = T:FaireState()
       f.jar.day, f.jar.n = "", 0
-      local g, c = T:AddTickets(10, "deepdelve", true)
-      ck(g == 10 and c == 0 and T:FaireJar() == 10 and earned("deepdelve") == 10, "Deepdelve's stray card fills the Jar")
+      local g, c = T:AddTickets(10, "idle", true)
+      ck(g == 10 and c == 0 and T:FaireJar() == 10 and earned("idle") == 10, "an idle source's tickets fill the Jar")
       f.jar.n = F.JAR_CAP
-      g, c = T:AddTickets(10, "deepdelve", true)
+      g, c = T:AddTickets(10, "idle", true)
       ck(g == 0 and c == F.JAR_OVERFLOW_COINS, "and pays TapCoins once the Jar is full")
       ck(type(T.QUEST_IDLE) == "table" and type(T.QUEST_COUNTERS) == "table", "later features can add idle bounties")
     ''')
@@ -255,4 +255,4 @@ def check(seed, load_addon):
     if fails:
         raise AssertionError("faire ties: " + "; ".join(fails))
     print("faire ties section (Weekly Commissions pay 20/40/60 tickets in full and the board says so, the Quartermasters' weekly Deck Box for marks, "
-          "Master Artisan x2 with 50 tickets, Carnival looks take dyes, Faire companions eat treats, Deepdelve's Jar tickets, every design test boost and the New day reset): all checks passed")
+          "Master Artisan x2 with 50 tickets, Carnival looks take dyes, Faire companions eat treats, idle tickets into the Jar, every design test boost and the New day reset): all checks passed")
