@@ -95,7 +95,7 @@ def tentacle(x0, y0, a0, L, bend, curl, w0, w1=1.5, fill=TEAL, belly=TEAL_LT, su
 # ---------------------------------------------------------------- hydra crown (head space)
 BAND = "M 46 96 Q 40 70 60 62 Q 128 46 196 62 Q 216 70 210 96 Q 128 80 46 96 Z"
 HEADS = [   # (neck base, control, head point, phase, front-facing)
-    ((128, 56), (118, 46), (128, 34), 0.0, True),
+    ((128, 56), (116, 44), (128, 28), 0.0, True),
     ((82, 62), (50, 64), (36, 32), 0.33, False),
     ((174, 62), (206, 64), (220, 32), 0.66, False),
 ]
@@ -138,16 +138,25 @@ SIDE_EYE = (11, -6)
 
 
 def front_head():
-    """the centre head looking forward, the neck joining at (0, 0)"""
-    s = P("M -10 -4 L -30 -10 L -23 -17 L -28 -27 L -14 -24 L -10 -34 L 0 -26 L 10 -34 L 14 -24 L 28 -27 L 23 -17 L 30 -10 L 10 -4 Z", TEAL_LT, 3)
-    s += LN("M -8 -9 L -23 -13 M -6 -13 L -21 -23 M -4 -17 L -9 -29 M 4 -17 L 9 -29 M 6 -13 L 21 -23 M 8 -9 L 23 -13", TEAL, 1.6)
-    s += P("M -16 -6 Q -19 -27 0 -29 Q 19 -27 16 -6 Q 14 8 0 13 Q -14 8 -16 -6 Z", TEAL, 3.5)
-    s += LN("M -10 -21 Q 0 -26 10 -21", TEAL_LT, 2.2)
-    s += EL(0, 4, 8, 5, ABYSS, 2.5)
-    s += P("M -5 0 L -3 6 L -1 0 Z", PEARL, 1) + P("M 1 0 L 3 6 L 5 0 Z", PEARL, 1)
+    """the centre head looking forward and a little down: a short snout and an open muzzle, the neck joining at (0, 0)"""
+    # the fin frill swept out and back on both sides, like the profile heads' frills
+    s = ""
+    for sx in (-1, 1):
+        fr = "M %d -8 L %d -22 L %d -18 L %d -32 L %d -20 L %d -30 L %d -12 Z" % (sx * 10, sx * 30, sx * 22, sx * 24, sx * 14, sx * 10, sx * 4)
+        s += P(fr, TEAL_LT, 3) + LN("M %d -11 L %d -20 M %d -15 L %d -29 M %d -16 L %d -27" % (sx * 10, sx * 26, sx * 9, sx * 22, sx * 6, sx * 10), TEAL, 1.6)
+    # the lower jaw hanging open, the dark mouth inside
+    s += P("M -11 6 Q -12 22 0 25 Q 12 22 11 6 Z", TEAL, 3)
+    s += P("M -8 8 L 8 8 Q 8 17 0 19 Q -8 17 -8 8 Z", ABYSS, 0)
+    for tx in (-5, 5):
+        s += P("M %.1f 18 L %d 12 L %.1f 18 Z" % (tx - 2, tx, tx + 2), PEARL, 1)
+    # skull and the short upper jaw pointing down-forward
+    s += P("M -15 -6 Q -18 -27 0 -28 Q 18 -27 15 -6 Q 13 2 11 4 Q 12 12 8 14 Q 0 16 -8 14 Q -12 12 -11 4 Q -13 2 -15 -6 Z", TEAL, 3.5)
+    s += LN("M -9 -21 Q 0 -25 9 -21", TEAL_LT, 2.2) + LN("M 0 -6 L 0 6", TEAL_LT, 2)
+    for tx in (-6, -2.5, 2.5, 6):
+        s += P("M %.1f 12.5 L %.1f 18 L %.1f 12.5 Z" % (tx - 1.8, tx, tx + 1.8), PEARL, 1)
+    s += CI(-3, 9, 1, INK, 0) + CI(3, 9, 1, INK, 0)
     for sx in (-1, 1):
         s += EL(sx * 8, -13, 5, 3.6, BIO, 1.8, sx * 20) + EL(sx * 8, -13, 1.3, 3, INK, 0, sx * 20)
-    s += CI(-3, -4, 0.9, INK, 0) + CI(3, -4, 0.9, INK, 0)
     return s
 FRONT_EYES = ((-8, -13), (8, -13))
 
@@ -181,10 +190,10 @@ def crown_heads(k):
         s += LN("M " + " L ".join("%.1f %.1f" % (x + 2.6, y) for x, y in pts[1:9]), TEAL_LT, 2.6)
         for x, y in pts[2:9:3]:
             s += bio(x - 2.5, y, 2)
+        # the shell socket the neck rises out of: a teal ring with a bio-dot
+        s += EL(bx, by + 2, 13, 6, TEAL_D, 3.5) + EL(bx, by + 1, 8.5, 3, TEAL, 0) + bio(bx, by + 2, 2.2)
         s += at(hx, hy, rot, front_head() if HEADS[i][4] else side_head(), FRONT_SC if HEADS[i][4] else HEAD_SC, flipx=flip)
-        # the shell socket the neck rises out of
-        s += EL(bx, by + 2, 15, 7.5, ABYSS2, 3.5) + EL(bx, by + 1, 9, 3, TEAL_D, 0)
-    return (HEAD(s), True)
+    return HEAD(s)
 
 
 def crown_eyes():
@@ -203,10 +212,15 @@ def jaw_rim(cx, cy):
 def pauldron():
     cx, cy = SH_C
     s = ""
-    # dorsal fin: a classic shark fin rising off the dome, swept back toward the arm
-    fin = "M %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx + 6, cy - 20, cx - 2, cy - 40, cx - 22, cy - 54,
-        cx - 18, cy - 40, cx - 24, cy - 30, cx - 26, cy - 22, cx - 22, cy - 20)
-    s += P(fin, SHARK, 4) + LN("M %d %d Q %d %d %d %d" % (cx + 2, cy - 22, cx - 6, cy - 38, cx - 18, cy - 48), light(SHARK, 0.45), 2.2)
+    # dorsal fin: a classic shark fin rising off the dome, tall and swept back toward the arm, the
+    # trailing edge curved in, the back half in the darker grey
+    fin = "M %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx + 8, cy - 18, cx + 4, cy - 52, cx - 32, cy - 66,
+        cx - 14, cy - 40, cx - 26, cy - 18)
+    s += '<defs><clipPath id="bfdfin"><path d="%s"/></clipPath></defs>' % fin
+    s += P(fin, SHARK, 0)
+    s += '<g clip-path="url(#bfdfin)">%s</g>' % P("M %d %d Q %d %d %d %d L %d %d L %d %d Z" % (cx - 2, cy - 16, cx - 4, cy - 46, cx - 34, cy - 68,
+        cx - 50, cy - 60, cx - 40, cy - 10), darker(SHARK, 0.72), 0)
+    s += P(fin, "none", 4) + LN("M %d %d Q %d %d %d %d" % (cx + 4, cy - 22, cx + 1, cy - 48, cx - 24, cy - 61), light(SHARK, 0.45), 2.2)
     dome = "M %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx + 32, cy + 6, cx + 28, cy - 24, cx - 4, cy - 24,
         cx - 38, cy - 22, cx - 40, cy + 10, cx - 4, cy + 26, cx + 32, cy + 6)
     s += P(dome, SHARK, 5)
@@ -276,6 +290,10 @@ def chest():
         inner += EL(x0 + 5, 214 - h * 0.55, 4.5, 2.2, TEAL_LT, 1.4, -30 + ph * 20)
     s += '<g clip-path="url(#bfdbody)">%s</g>' % inner
     s += P(BODY_OUT, "none", 5)
+    # the hood thrown back: its folds rise behind the neck on both sides of the head, dusk-edged
+    fold = "M 62 128 Q 50 104 64 88 Q 74 80 88 84 Q 72 96 76 124 Z"
+    fold_s = P(fold, darker(TWI_D, 0.85), 4.5) + LN("M 60 118 Q 54 100 66 90 Q 74 84 84 85", DUSK, 2.6) + LN("M 72 120 Q 68 102 78 92", TWILIGHT, 2.2)
+    s += fold_s + mirror(fold_s, 128)
     # the high hooded collar
     hood = "M 66 124 Q 62 100 84 96 Q 128 120 172 96 Q 194 100 190 124 Q 128 142 66 124 Z"
     s += P(hood, TWI_D, 4.5) + LN("M 72 120 Q 128 136 184 120", DUSK, 3.5)
@@ -307,24 +325,30 @@ FIN_EDGE = ((74, 108), (30, 150), (28, 186))
 def cape():
     left = ""
     pts = qpts(*FIN_EDGE, n=7)
-    # the fin membrane past the outer edge, between bony spines, scalloped
-    tips = [(x - 11 - i * 0.6, y + 11 + i * 0.4) for i, (x, y) in enumerate(pts[1:7])]
-    mem = "M %.1f %.1f L %.1f %.1f " % (pts[0][0] - 1, pts[0][1] + 2, tips[0][0], tips[0][1])
+    # the fin membrane stretched past the outer edge between thin spines, its scalloped edge lit
+    tips = []
+    for i in range(1, 7):
+        (x, y), (ax, ay) = pts[i], pts[i - 1]
+        tx, ty = x - ax, y - ay
+        n = math.hypot(tx, ty); tx, ty = tx / n, ty / n          # along the edge, downward
+        out = 16 + i * 0.4                                        # out past the edge, swept down a little
+        tips.append((x + (-ty * 0.9 + tx * 0.45) * out, y + (tx * 0.9 + ty * 0.45) * out))
+    scal = ""
     for i in range(1, len(tips)):
         (px, py), (tx, ty) = tips[i - 1], tips[i]
-        mem += "Q %.1f %.1f %.1f %.1f " % ((px + tx) / 2 + 5, (py + ty) / 2 - 3, tx, ty)
-    mem += "L %.1f %.1f Z" % (pts[6][0] + 2, pts[6][1])
+        scal += "Q %.1f %.1f %.1f %.1f " % ((px + tx) / 2 + 8, (py + ty) / 2 - 1, tx, ty)   # scalloped in toward the drape
+    mem = "M %.1f %.1f L %.1f %.1f %sL %.1f %.1f Z" % (pts[0][0] - 1, pts[0][1] + 2, tips[0][0], tips[0][1], scal, pts[6][0] + 2, pts[6][1])
     left += P(mem, TEAL_LT, 3.5)
-    for (x, y), (tx, ty) in zip(pts[1:7], tips):
-        left += LN("M %.1f %.1f L %.1f %.1f" % (x + 4, y - 1, (x + tx) / 2 + 1, (y + ty) / 2 + 1), TEAL, 1.5)
+    rimd = "M %.1f %.1f %s" % (tips[0][0], tips[0][1], scal)
+    left += '<g transform="translate(2.4 0.6)">%s</g>' % LN(rimd, BIO, 2.4, 0.9)
     left += P(FIN_OUT, TEAL, 5) + P(FIN_IN, TEAL_D, 0)
     left += '<g clip-path="url(#bfdcapeL)">%s</g>' % scales(20, 104, 100, 150, ABYSS2, 9, None, 2.2)
     left += LN("M 70 128 Q 46 156 44 184", TEAL_LT, 2.2, 0.8)
     left += P(FIN_OUT, "none", 5)
-    # bony spines through the membrane, each tipped past the edge
+    # thin dark spines through the membrane, out to the scalloped tips
     for (x, y), (tx, ty) in zip(pts[1:7], tips):
-        d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (x + 7, y - 5, x - 1, y + 2, tx, ty)
-        left += LN(d, INK, 5.5) + LN(d, BARNACLE, 2.6) + CI(tx, ty, 2, PEARL, 1.5)
+        d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (x + 7, y - 5, x - 2, y + 3, tx, ty)
+        left += LN(d, INK, 3.8) + LN(d, TEAL, 1.8)
     for x, y in ((60, 138), (52, 152), (46, 168), (56, 176), (66, 150)):
         left += bio(x, y, 2.1)
     # a pearl clasp at the shoulder
@@ -341,7 +365,7 @@ def cape_tentacles(k):
         a0 = (196, 184, 172)[i] + sw * 7
         s += tentacle(x, y, a0, L, bend=16 + sw * 12, curl=(150, 130, -140)[i] + sw * 45, w0=w, w1=2.5,
                       fill=TEAL, belly=TEAL_LT, side=1 if i < 2 else -1)
-    return (s + mirror(s, 128), True)
+    return s + mirror(s, 128)
 
 
 # ---------------------------------------------------------------- glowlure rod (right paw)
@@ -380,7 +404,7 @@ def lure_frame(k):
     s += CI(lx, ly, 10, BIO, 3) + CI(lx - 3, ly - 3, 3, WHITE, 0)
     hook = "M %.1f %.1f L %.1f %.1f Q %.1f %.1f %.1f %.1f" % (lx, ly + 10, lx, ly + 17, lx, ly + 23, lx - 5, ly + 19)
     s += LN(hook, INK, 4.5) + LN(hook, SHARK, 2.2)
-    return (RHAND(s), True)
+    return RHAND(s)
 
 def lure_glow():
     lx, ly = TIP[0], TIP[1] + LURE_L
@@ -389,16 +413,18 @@ def lure_glow():
 
 # ---------------------------------------------------------------- aura: abyssal drift
 def rays_mask():
-    """four slanted shafts of light fanning down from the far-off surface (top edge)"""
-    s = '<defs><linearGradient id="bfdray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="1"/>' \
-        '<stop offset="0.65" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>'
+    """four slanted shafts of light from the far-off surface, leaning like the shine band ('/') so the
+    scrolling band lights them one at a time; they fade in below the top edge"""
+    s = '<defs><linearGradient id="bfdray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/>' \
+        '<stop offset="0.12" stop-color="#fff" stop-opacity="1"/><stop offset="0.65" stop-color="#fff" stop-opacity=".7"/>' \
+        '<stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>'
     shafts = ""
-    for x, w0, w1, dx, h in ((30, 12, 26, 26, 200), (86, 9, 20, 36, 180), (156, 13, 28, 46, 210), (214, 9, 20, 56, 170)):
+    for x, w0, w1, dx, h in ((64, 12, 24, -30, 200), (122, 9, 18, -38, 180), (184, 13, 26, -46, 210), (236, 9, 18, -54, 170)):
         shafts += "<path d=\"M %d -16 L %d -16 L %d %d L %d %d Z\" fill=\"url(#bfdray)\"/>" % (x - w0, x + w0, x + dx + w1, h, x + dx - w1, h)
     return s + '<g filter="url(#blur)">%s</g>' % shafts
 
-AURA_TENTS = [((18, 256), 2, 176, 10, 120, 0.0, 1), ((54, 256), -14, 100, -8, -110, 0.45, 1),
-              ((238, 256), -2, 180, -10, -120, 0.2, -1), ((202, 256), 14, 96, 8, 110, 0.7, -1)]   # root, heading, length, bend, curl, phase, side
+AURA_TENTS = [((10, 246), 2, 176, 10, 120, 0.0, 1), ((46, 248), -14, 100, -8, -110, 0.45, 1),
+              ((246, 246), -2, 180, -10, -120, 0.2, -1), ((210, 248), 14, 96, 8, 110, 0.7, -1)]   # root, heading, length, bend, curl, phase, side
 
 def aura_tentacles(k):
     s = ""
@@ -406,7 +432,12 @@ def aura_tentacles(k):
         sw = math.sin(2 * math.pi * (k / 3.0 + ph))
         s += tentacle(x, y, a0 + sw * 5, L, bend=bend + sw * 8, curl=curl + sw * 35, w0=26 if L > 120 else 20, w1=3,
                       fill=TWI_D, belly=TWILIGHT, sucker=light(TWILIGHT, 0.55), ink=3.5, side=-d, n=30)
-    return s
+    # the roots sink into the dark instead of stopping on the texture's bottom edge (body space: the
+    # texture ends at y 240)
+    fade = '<defs><linearGradient id="bfdsink" gradientUnits="userSpaceOnUse" x1="0" y1="200" x2="0" y2="240">' \
+        '<stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' \
+        '<mask id="bfdsinkm" maskUnits="userSpaceOnUse" x="0" y="-16" width="256" height="272"><rect x="0" y="-16" width="256" height="272" fill="url(#bfdsink)"/></mask></defs>'
+    return fade + '<g mask="url(#bfdsinkm)">%s</g>' % s
 
 
 GLOWC, VIOLET = [0.45, 1.0, 0.9], [0.6, 0.4, 1.0]
@@ -464,9 +495,11 @@ SET = {
          "layers": {"rays": rays_mask(), "tent1": aura_tentacles(0), "tent2": aura_tentacles(1), "tent3": aura_tentacles(2)},
          "anim": [
              {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [0.1, 0.45, 0.6], "a": [0.12, 0.32], "speed": 0.8, "blend": "ADD", "at": "behind"},
-             {"kind": "scroll", "sprite": "a_shine", "mask": K("fx_bfd_drift", "rays"), "scale": 120, "vx": 8, "vy": 0, "color": [0.6, 1.0, 0.95], "alpha": 0.5, "blend": "ADD", "at": "behind"},
+             {"kind": "scroll", "sprite": "a_shine", "mask": K("fx_bfd_drift", "rays"), "scale": 448, "vx": 40, "vy": 0, "color": [0.6, 1.0, 0.95], "alpha": 0.35, "blend": "ADD", "at": "behind"},
              {"kind": "flip", "keys": [K("fx_bfd_drift", "tent%d" % i) for i in range(1, 4)], "fps": 2, "alpha": 0.7, "at": "behind"},
-             dict(SINK, n=8, box=[40, 0, 472, 300], vx=[-6, 6], vy=[10, 28], life=[3.0, 4.5], size=[26, 40], sway=10, color2=VIOLET, at="front"),
+             # the front motes sink beside the face, not over it (an ADD mote on the fur goes white)
+             dict(SINK, n=4, box=[28, 0, 118, 280], vx=[-6, 6], vy=[10, 28], life=[3.0, 4.5], size=[30, 46], sway=10, color2=VIOLET, at="front"),
+             dict(SINK, n=4, box=[394, 0, 484, 280], vx=[-6, 6], vy=[10, 28], life=[3.0, 4.5], size=[30, 46], sway=10, color2=VIOLET, at="front"),
              dict(SINK, n=6, box=[40, 100, 472, 420], vx=[-4, 4], vy=[8, 20], life=[3.0, 4.5], size=[36, 56], alpha=0.5, color=[0.3, 0.7, 0.9], at="behind"),
          ]},
     ],
