@@ -64,6 +64,7 @@ Sets\DrownedCity.lua
 Sets\KroldokStronghold.lua
 Sets\AlcazMasquerade.lua
 Sets\BlackmawHold.lua
+Sets\ShapersTerrace.lua
 Abilities.lua
 SpellKitData.lua
 CustomGear.lua
