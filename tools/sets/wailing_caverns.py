@@ -14,6 +14,7 @@ FANG, FANG_DK, JADE, SCALE_LT = "#3d8a4e", "#22472e", "#63d98f", "#9fe6b6"
 VIOLET, VIOLET_LT, LEATHER, BONE, VENOM = "#7b4fc0", "#b79cf0", "#6b4a2e", "#f2e8cc", "#c4ff4a"
 FANG_MID, LEATHER_DK, SCLERA, MOUTH = "#4f9f5f", "#4a321e", "#efe6ff", "#3a1f4f"
 OLIVE, OLIVE_LT, MOSS = "#7d8c3c", "#b9c770", "#86c25a"
+SHELL = "#6f7a34"        # the turtle shell's olive plates (with FANG_DK ones), pale SCALE_LT rims
 WHITE = "#ffffff"
 
 
@@ -42,7 +43,7 @@ def almond(cx, cy, rx, ry):
     return "M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (cx - rx, cy, cx, cy - 2 * ry, cx + rx, cy, cx, cy + 2 * ry, cx - rx, cy)
 
 
-def nm_eye(cx, cy, rx, ry, state, cid, ink=3.2, lid=FANG):
+def nm_eye(cx, cy, rx, ry, state, cid, ink=3.2, lid=FANG, crease=VIOLET_LT):
     """a Nightmare eye: 0 closed, 1 half open, 2 open, 3 open and staring (a thinner pupil, a brighter ring)"""
     alm = almond(cx, cy, rx, ry)
     s = P(alm, SCLERA, 0)
@@ -54,10 +55,10 @@ def nm_eye(cx, cy, rx, ry, state, cid, ink=3.2, lid=FANG):
     s += clipped(cid, alm, iris)
     if state == 1:
         d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (cx - rx, cy, cx, cy - 2 * ry, cx + rx, cy, cx, cy + ry * 0.25, cx - rx, cy)
-        s += clipped(cid + "l", alm, P(d, lid, ink * 0.8) + LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (cx - rx * 0.6, cy - ry * 0.55, cx, cy - ry * 0.9, cx + rx * 0.6, cy - ry * 0.55), SCALE_LT, 1.6, .7))
+        s += clipped(cid + "l", alm, P(d, lid, ink * 0.8) + LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (cx - rx * 0.6, cy - ry * 0.55, cx, cy - ry * 0.9, cx + rx * 0.6, cy - ry * 0.55), crease, 1.8, .9))
     elif state == 0:
         s += P(alm, lid, 0)
-        s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (cx - rx * 0.6, cy - ry * 0.45, cx, cy - ry * 0.85, cx + rx * 0.6, cy - ry * 0.45), SCALE_LT, 1.6, .7)
+        s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (cx - rx * 0.6, cy - ry * 0.45, cx, cy - ry * 0.85, cx + rx * 0.6, cy - ry * 0.45), crease, 1.8, .9)
         s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (cx - rx, cy, cx, cy + ry * 1.1, cx + rx, cy), INK, ink * 0.9)
         for f in (-0.45, 0, 0.45):
             x = cx + rx * f
@@ -147,10 +148,10 @@ BAND = "M 46 102 Q 128 80 210 102 L 206 74 Q 128 54 50 74 Z"
 EYE_C = (128, 48)
 EYE_R = (28, 15)
 LID = "#4b2f7a"          # the Nightmare eye's lid: violet, so a shut eye still reads against the jade
-# a cobra rises from each temple, curves up outside the ear and arches over it toward the eye
-COBRA_L = "M 60 94 C 30 88 20 64 28 44 C 34 28 46 16 58 13"
-COBRA_W = 15
-HEAD_L = (72, 25, 46, 1.3)  # x, y, angle, scale
+# a cobra rises from each temple close beside the ear, and its head looks in over the ear tip toward the eye
+COBRA_L = "M 58 96 C 40 92 33 74 35 56 C 36 42 40 30 48 20"
+COBRA_W = 14
+HEAD_L = (62, 13, 4, 1.15)  # x, y, angle, scale
 
 
 def crown_cobras(mask=False):
@@ -162,7 +163,7 @@ def crown_cobras(mask=False):
 
 def crown_heads():
     x, y, a, sc = HEAD_L
-    one = cobra_head(x, y, a, sc, gape=30)
+    one = cobra_head(x, y, a, sc, gape=24)
     return one + mirror(one, 128)
 
 
@@ -184,10 +185,9 @@ def crown():
     s += P(BAND, FANG, 5)
     s += clipped("wcband", BAND, scale_rows(40, 216, 50, 100, w=13, h=11, chevron=-0.18))
     s += P(BAND, "none", 5)
-    # leather rims with bone stitches
-    for d in ("M 50 76 Q 128 56 206 76", "M 46 100 Q 128 78 210 100"):
-        s += LN(d, INK, 9) + LN(d, LEATHER, 5)
-    s += '<path d="M 50 76 Q 128 56 206 76" fill="none" stroke="%s" stroke-width="1.6" stroke-dasharray="3 4"/>' % BONE
+    # a crisp bone rim along the top, a leather rim along the bottom
+    s += LN("M 46 100 Q 128 78 210 100", INK, 9) + LN("M 46 100 Q 128 78 210 100", LEATHER, 5)
+    s += LN("M 50 75 Q 128 55 206 75", INK, 11) + LN("M 50 75 Q 128 55 206 75", BONE, 6)
     for x in (70, 186):
         y = 89 - (abs(x - 128) - 58) * 0.1
         s += P("M %d %d L %d %d L %d %d L %d %d Z" % (x, y - 8, x + 6, y, x, y + 8, x - 6, y), JADE, 2.6) + CI(x, y, 2, VIOLET, 0)
@@ -206,49 +206,48 @@ def crown_scales():
 
 
 # ================================================================ 2. shoulders (body space)
+HOOD_VIOLET = "#5b3a96"   # the hood's underside: Nightmare violet, so the pauldrons are not one more wall of green
+
+
 def sh_parts():
+    """the coils on the shoulder, the neck rising at the outer edge, and the flared spade hood behind the head"""
     cx, cy = SH_C
-    coils = [("M %d %d Q %d %d %d %d" % (cx - 40, cy + 10, cx - 4, cy + 32, cx + 32, cy + 8), 15),
-             ("M %d %d Q %d %d %d %d" % (cx - 36, cy - 2, cx - 6, cy + 18, cx + 26, cy - 4), 14),
-             ("M %d %d Q %d %d %d %d" % (cx - 28, cy - 14, cx - 6, cy + 2, cx + 16, cy - 16), 13)]
-    neck = "M %d %d Q %d %d %d %d" % (cx - 40, cy + 10, cx - 50, cy - 6, cx - 36, cy - 26)
-    hx, hy = cx - 28, cy - 42
-    # the flared hood seen from the side: a fan behind the head, its front edge the pale belly
-    hood = ("M %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Z" % (
-        hx - 8, hy + 24, hx - 15, hy, hx - 12, hy - 16, hx - 4, hy - 34, hx + 12, hy - 26,
-        hx + 28, hy - 12, hx + 22, hy + 6, hx + 14, hy + 18, hx + 4, hy + 24))
+    coils = [("M %d %d Q %d %d %d %d" % (cx - 38, cy + 8, cx - 4, cy + 26, cx + 30, cy + 6), 14),
+             ("M %d %d Q %d %d %d %d" % (cx - 34, cy - 3, cx - 6, cy + 14, cx + 24, cy - 5), 13),
+             ("M %d %d Q %d %d %d %d" % (cx - 26, cy - 14, cx - 6, cy + 0, cx + 14, cy - 15), 12)]
+    hx, hy = cx - 38, cy - 15
+    neck = "M %d %d Q %d %d %d %d" % (cx - 38, cy + 8, cx - 46, cy - 2, hx, hy + 14)
+    # a wide spade: pointed crown, flaring sides, narrowing into the neck
+    hood = ("M %d %d C %d %d %d %d %d %d C %d %d %d %d %d %d L %d %d C %d %d %d %d %d %d C %d %d %d %d %d %d Z" % (
+        hx, hy - 28, hx + 10, hy - 26, hx + 24, hy - 14, hx + 23, hy + 2, hx + 22, hy + 14, hx + 10, hy + 18, hx + 6, hy + 24,
+        hx - 6, hy + 24, hx - 10, hy + 18, hx - 22, hy + 14, hx - 23, hy + 2, hx - 24, hy - 14, hx - 10, hy - 26, hx, hy - 28))
     return coils, neck, hood, (hx, hy)
 
 
-SH_HEAD = (-7, -24, 42, 1.05)   # head on top of the hood (relative to the hood centre), facing out
+SH_HEAD = (-6, -24, 38, 0.95)   # head on top of the hood (relative to the hood centre), facing out
 
 
 def pauldron():
     cx, cy = SH_C
     coils, neck, hood, (hx, hy) = sh_parts()
-    dome = "M %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx + 34, cy + 10, cx + 28, cy - 26, cx - 6, cy - 24,
-        cx - 40, cy - 20, cx - 44, cy + 14, cx - 4, cy + 28, cx + 34, cy + 10)
+    dome = "M %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx + 32, cy + 8, cx + 26, cy - 26, cx - 6, cy - 24,
+        cx - 38, cy - 20, cx - 42, cy + 12, cx - 4, cy + 24, cx + 32, cy + 8)
     s = P(dome, FANG_DK, 5)
     for d, w in coils: s += tube(d, w, ink=8)
-    s += CI(cx - 6, cy - 14, 7, FANG, 3.5) + CI(cx - 6, cy - 14, 2.5, FANG_DK, 0)      # the coil's centre
-    s += tube(neck, 14, ink=8)
-    s += P(hood, FANG_DK, 5)
-    inner = P("M %d %d Q %d %d %d %d Q %d %d %d %d Z" % (hx - 4, hy + 22, hx + 2, hy - 22, hx + 12, hy - 20, hx + 22, hy - 4, hx + 4, hy + 22), FANG_MID, 0)
-    for k in range(4):
-        inner += LN("M %d %d Q %d %d %d %d" % (hx - 6, hy + 18 - k * 11, hx + 6, hy + 10 - k * 12, hx + 22 - k, hy + 4 - k * 9), FANG_DK, 1.6, .8)
-    inner += LN("M %d %d Q %d %d %d %d" % (hx - 13, hy + 26, hx - 20, hy - 2, hx - 12, hy - 20), SCALE_LT, 9)
-    for y in range(-14, 24, 6):
-        inner += LN("M %d %d l 6 1" % (hx - 17 + abs(y) * 0.12, hy + y), FANG_MID, 1.4)
-    s += clipped("wcshood", hood, inner)
-    s += P(hood, "none", 5)
-    # two violet eye-spots on the hood
-    for ex, ey in ((6, -12), (12, 4)):
-        s += EL(hx + ex, hy + ey, 5, 6, VIOLET_LT, 2.4) + EL(hx + ex, hy + ey, 2.6, 3.4, VIOLET, 0) + CI(hx + ex, hy + ey, 1.2, INK, 0)
-    # bone fangs where the coils meet the shoulder
-    for t in (0.25, 0.5, 0.75):
-        x = (1 - t) ** 2 * (cx - 40) + 2 * (1 - t) * t * (cx - 4) + t * t * (cx + 32)
-        y = (1 - t) ** 2 * (cy + 10) + 2 * (1 - t) * t * (cy + 32) + t * t * (cy + 8) + 7
-        s += P("M %.1f %.1f Q %.1f %.1f %.1f %.1f L %.1f %.1f Z" % (x - 3.5, y, x - 2, y + 7, x + 1, y + 11, x + 3.5, y), BONE, 2.2)
+    s += CI(cx - 6, cy - 14, 6.5, FANG, 3.5) + CI(cx - 6, cy - 14, 2.4, FANG_DK, 0)      # the coil's centre
+    s += tube(neck, 13, ink=8)
+    # the hood: green on its back (the rim), violet on the face with pale ribs and two eye-spots
+    s += P(hood, FANG, 5)
+    face = ("M %d %d C %d %d %d %d %d %d C %d %d %d %d %d %d L %d %d C %d %d %d %d %d %d C %d %d %d %d %d %d Z" % (
+        hx, hy - 22, hx + 8, hy - 20, hx + 18, hy - 11, hx + 17, hy + 2, hx + 16, hy + 11, hx + 7, hy + 15, hx + 4, hy + 20,
+        hx - 4, hy + 20, hx - 7, hy + 15, hx - 16, hy + 11, hx - 17, hy + 2, hx - 18, hy - 11, hx - 8, hy - 20, hx, hy - 22))
+    ribs = ""
+    for k in (-2, -1, 1, 2):
+        ribs += LN("M %d %d Q %d %d %d %d" % (hx + k * 2, hy + 16, hx + k * 6, hy, hx + k * 8, hy - 16), VIOLET, 2, .9)
+    s += P(face, HOOD_VIOLET, 2.4) + clipped("wcshood", face, ribs + LN("M %d %d L %d %d" % (hx, hy + 20, hx, hy - 20), VIOLET, 2.4, .9))
+    for sx in (-1, 1):
+        ex, ey = hx + sx * 9, hy + 1
+        s += EL(ex, ey, 5.2, 5.8, BONE, 2.2) + EL(ex, ey, 3.4, 4, VIOLET_LT, 0) + CI(ex, ey, 1.6, INK, 0)
     return s
 
 
@@ -268,7 +267,7 @@ def sh_tongue(k):
 
 def sh_hood_mask():
     coils, neck, hood, _ = sh_parts()
-    return BOTH(P(hood, WHITE, 0) + "".join(tube_mask(d, w) for d, w in coils) + tube_mask(neck, 14))
+    return BOTH("".join(tube_mask(d, w) for d, w in coils) + tube_mask(neck, 13))
 
 
 def sh_fang_tip():
@@ -279,37 +278,44 @@ def sh_fang_tip():
 
 # ================================================================ 3. jerkin (body space)
 PANEL = "M 90 120 Q 128 132 166 120 L 174 214 L 82 214 Z"
-CORD = ((84, 130), (128, 178), (172, 130))
-SIGIL_C = (128, 178)
+CORD = ((82, 128), (128, 156), (174, 128))   # the fang necklace: a cord arc the sigil hangs from
+SIGIL_C = (128, 158)                          # at the sternum, above the paws
+JERKIN, JERKIN_DK = "#4a3220", "#33221a"      # darker than chocolate fur, so the jerkin's outline shows
 
 
 def sigil(cx, cy, eye_state=2):
-    head = "M %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Z" % (
-        cx, cy - 15, cx + 18, cy - 14, cx + 16, cy + 1, cx + 11, cy + 13, cx, cy + 16, cx - 11, cy + 13, cx - 16, cy + 1, cx - 18, cy - 14, cx, cy - 15)
-    s = P("M %d %d Q %d %d %d %d" % (cx, cy - 30, cx - 2, cy - 22, cx, cy - 15), "none", 3)
-    s += P("M %d %d L %d %d L %d %d Z" % (cx - 7, cy + 10, cx - 4, cy + 22, cx - 1, cy + 12), BONE, 2.2)
-    s += P("M %d %d L %d %d L %d %d Z" % (cx + 7, cy + 10, cx + 4, cy + 22, cx + 1, cy + 12), BONE, 2.2)
-    s += P(head, JADE, 4)
-    s += P("M %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx - 11, cy - 10, cx, cy - 15, cx + 11, cy - 10, cx, cy - 5, cx - 11, cy - 10), SCALE_LT, 0)
-    s += nm_eye(cx, cy + 2, 9, 5.2, eye_state, "wcsig", ink=2.4, lid=LID)
+    """the Fang sigil: a jade serpent's head seen from the front, broad brows, a wedge snout, two fangs"""
+    head = ("M %d %d Q %d %d %d %d Q %d %d %d %d L %d %d Q %d %d %d %d L %d %d Q %d %d %d %d Q %d %d %d %d Z" % (
+        cx, cy - 14, cx + 14, cy - 15, cx + 19, cy - 8, cx + 21, cy + 1, cx + 13, cy + 7, cx + 6, cy + 18,
+        cx, cy + 22, cx - 6, cy + 18, cx - 13, cy + 7, cx - 21, cy + 1, cx - 19, cy - 8, cx - 14, cy - 15, cx, cy - 14))
+    s = P(head, JADE, 4)
+    s += P("M %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx - 13, cy - 9, cx, cy - 15, cx + 13, cy - 9, cx, cy - 6, cx - 13, cy - 9), SCALE_LT, 0)
+    s += LN("M %d %d Q %d %d %d %d" % (cx - 9, cy + 9, cx, cy + 6, cx + 9, cy + 9), FANG_DK, 1.8, .8)     # the snout's ridge
+    s += CI(cx - 3, cy + 14, 1.1, INK, 0) + CI(cx + 3, cy + 14, 1.1, INK, 0)                          # nostrils
+    s += nm_eye(cx, cy - 1, 10, 5.2, eye_state, "wcsig", ink=2.4, lid=LID)
+    for sx in (-1, 1):   # two fangs from the upper jaw, either side of the snout
+        s += P("M %d %d Q %d %d %d %d L %d %d Z" % (cx + sx * 9, cy + 13, cx + sx * 9, cy + 22, cx + sx * 7, cy + 28, cx + sx * 5, cy + 16), BONE, 2.2)
     return s
 
 
 def fang_pts():
-    """seven bone fangs along the cord, the middle ones longest"""
+    """six bone fangs on the cord, three each side of the sigil, the inner ones longest"""
     p0, p1, p2 = CORD
     out = []
-    for i in range(7):
-        t = 0.2 + i * 0.1
+    for i, t in enumerate((0.05, 0.13, 0.21, 0.79, 0.87, 0.95)):
         x = (1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0]
         y = (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]
-        out.append((x, y, 1.0 - abs(i - 3) * 0.1))
+        out.append((x, y, 0.75 + 0.1 * (i if i < 3 else 5 - i)))
     return out
 
 
 def jerkin():
-    s = P(BODY_OUT, LEATHER, 5)
-    s += clipped("wcbody", BODY_OUT, LN("M 70 130 Q 64 170 66 214", LEATHER_DK, 6, .6) + LN("M 186 130 Q 192 170 190 214", LEATHER_DK, 6, .6))
+    s = P(BODY_OUT, JERKIN, 5)
+    # a bone-stitched edge just inside the outline
+    edge = '<path d="%s" fill="none" stroke="%s" stroke-width="5"/>' % (BODY_OUT, FANG_DK)
+    edge += '<path d="%s" fill="none" stroke="%s" stroke-width="1.6" stroke-dasharray="4 4" transform="translate(0 0)"/>' % (BODY_OUT, BONE)
+    s += clipped("wcbody", BODY_OUT, LN("M 70 130 Q 64 170 66 214", JERKIN_DK, 6, .6) + LN("M 186 130 Q 192 170 190 214", JERKIN_DK, 6, .6)
+                 + '<g transform="translate(128 165) scale(.95) translate(-128 -165)">%s</g>' % edge)
     s += P(PANEL, FANG, 4)
     s += clipped("wcpanel", PANEL, scale_rows(80, 176, 112, 214, w=13, h=11, chevron=0.32))
     s += P(PANEL, "none", 4)
@@ -323,28 +329,29 @@ def jerkin():
             e = "M %.1f %.1f L %.1f %.1f" % (x - 5, y + 3, x + 5, y - 3)
             s += LN(d, INK, 4) + LN(e, INK, 4) + LN(d, "#d9c9a0", 1.8) + LN(e, "#d9c9a0", 1.8)
     # belt
-    s += clipped("wcbody2", BODY_OUT, RC(50, 204, 156, 12, LEATHER_DK, 3, 4))
+    s += clipped("wcbody2", BODY_OUT, RC(50, 204, 156, 12, JERKIN_DK, 3, 4))
     # necklace of bone fangs with the jade Fang sigil hanging at its middle
     (a, b), (c, d), (e, f) = CORD
     cord = "M %d %d Q %d %d %d %d" % (a, b, c, d, e, f)
-    s += LN(cord, INK, 5.5) + LN(cord, LEATHER, 2.6)
+    s += LN(cord, INK, 6) + LN(cord, "#d9c9a0", 3)
     for x, y, k in fang_pts():
         L = 16 * k
         s += P("M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (x - 4.5 * k, y, x - 3 * k, y + L * 0.6, x + 1.5 * k, y + L, x + 1 * k, y + L * 0.5, x + 4.5 * k, y), BONE, 2.4)
-        s += CI(x, y, 2.2, LEATHER, 1.6)
+        s += CI(x, y, 2.2, JERKIN, 1.6)
     s += sigil(*SIGIL_C)
     return s
 
 
 def jerkin_scales():
-    return P(PANEL, WHITE, 0)
+    """the scales the shimmer drifts over (not the belt)"""
+    return ('<defs><clipPath id="wcabovebelt"><rect x="0" y="0" width="256" height="204"/></clipPath></defs><g clip-path="url(#wcabovebelt)">%s</g>' % P(PANEL, WHITE, 0))
 
 
 def jerkin_sigil():
     """the glow round the sigil (a violet ring, so its jade face stays jade) and its eye"""
     cx, cy = SIGIL_C
-    ring = EL(cx, cy + 1, 22, 21, "none", 0).replace('stroke-width="0"', 'stroke-width="7"').replace('stroke="%s"' % INK, 'stroke="#ffffff"')
-    return blur(ring, .9) + blur(EL(cx, cy + 2, 7, 4, WHITE, 0), .9) + EL(cx, cy + 2, 3, 2, WHITE, 0)
+    ring = EL(cx, cy + 3, 24, 24, "none", 0).replace('stroke-width="0"', 'stroke-width="7"').replace('stroke="%s"' % INK, 'stroke="#ffffff"')
+    return blur(ring, .9) + blur(EL(cx, cy - 1, 7, 4, WHITE, 0), .9) + EL(cx, cy - 1, 3, 2, WHITE, 0)
 
 
 # ================================================================ 4. cape (side drapes)
@@ -375,15 +382,14 @@ def shell_plates():
     for j, (x, y, pts) in enumerate(hexes(*HEX_FIELD, HEX_R)):
         inner = [(x + (px - x) * 0.84, y + (py - y) * 0.84) for px, py in pts]
         d = "M " + " L ".join("%.1f %.1f" % p for p in inner) + " Z"
-        col = (OLIVE, "#5b7a36", FANG)[rnd.randrange(3)]
-        s += P(d, col, 0) + '<path d="%s" fill="none" stroke="%s" stroke-width="2.4" stroke-linejoin="round"/>' % (d, OLIVE_LT)
+        col = (SHELL, SHELL, FANG_DK)[rnd.randrange(3)]
+        s += P(d, col, 0) + '<path d="%s" fill="none" stroke="%s" stroke-width="2" stroke-linejoin="round" opacity=".6"/>' % (d, SCALE_LT)
         core = [(x + (px - x) * 0.46, y + (py - y) * 0.46) for px, py in pts]
         s += P("M " + " L ".join("%.1f %.1f" % p for p in core) + " Z", darker(col, 0.8), 0)
-        s += LN("M %.1f %.1f L %.1f %.1f" % (inner[3][0] + 2, inner[3][1] + 1, inner[4][0] + 1, inner[4][1] + 2), "#ffffff", 1.6, .45)
         # moss tufts in some of the seams
         if rnd.random() < 0.35:
             vx, vy = pts[rnd.randrange(6)]
-            s += CI(vx - 1.8, vy, 2.6, MOSS, 0) + CI(vx + 1.8, vy - 1.2, 2.2, JADE, 0) + CI(vx, vy + 1.8, 2, MOSS, 0)
+            s += CI(vx - 1.8, vy, 2.6, FANG, 0) + CI(vx + 1.8, vy - 1.2, 2.2, FANG_MID, 0) + CI(vx, vy + 1.8, 2, FANG, 0)
     return s
 
 
@@ -431,45 +437,54 @@ def cape_seams():
 
 
 # ================================================================ 5. fang-staff (right paw)
-POD = (0, -144)
+TOP_X = 6          # the shaft leans a little to the right as it rises, so the top clears the crown's cobra
+POD = (TOP_X, -146)
 POD_R = (18, 22)
 POD_EYE = (12.5, 7.5)
-# the serpent roots: from the shaft's top they curve out round the pod, and their heads meet over it
-ROOT_L = "M -3 -106 C -32 -108 -42 -140 -37 -164 C -34 -180 -26 -190 -18 -188"
-ROOT_HEAD = (-17, -186, 66, 0.95)
+# two serpent roots split from the shaft's top and rise either side of the pod, their jaws closing on its sides
+# (each drawn for the left side and mirrored about the shaft; the outer one rises steeper, so it stays on the canvas)
+ROOT_L = "M %d -100 C %d -102 %d -102 %d -116" % (TOP_X - 2, TOP_X - 16, TOP_X - 32, TOP_X - 36)
+ROOT_HEAD = (TOP_X - 27, -134, -50, 1.3)
+ROOT_R = "M %d -100 C %d -102 %d -102 %d -116" % (TOP_X - 2, TOP_X - 16, TOP_X - 32, TOP_X - 36)
+ROOT_HEAD_R = (TOP_X - 25, -133, -62, 1.3)
+SHAFT_W = 9.5
 
 
-def staff_root(mask=False):
-    if mask: return tube_mask(ROOT_L, 10)
+def staff_root(d):
     # living root: bark brown with a jade vein, turning into a Fang serpent's neck near the head
-    s = LN(ROOT_L, INK, 18) + LN(ROOT_L, LEATHER, 10)
-    s += '<path d="%s" fill="none" stroke="%s" stroke-width="9" stroke-dasharray="2 6" opacity=".7"/>' % (ROOT_L, LEATHER_DK)
-    s += '<g transform="translate(-2 -2)">%s</g>' % LN(ROOT_L, JADE, 2.2, .9)
+    s = LN(d, INK, 21) + LN(d, LEATHER_DK, 13)
+    s += '<g transform="translate(-1.5 -1.5)">%s</g>' % LN(d, LEATHER, 6)
+    s += '<g transform="translate(-2 -2)">%s</g>' % LN(d, JADE, 2.2, .9)
     return s
+
+
+def staff_heads():
+    x, y, a, sc = ROOT_HEAD
+    xr, yr, ar, scr = ROOT_HEAD_R
+    return cobra_head(x, y, a, sc, gape=26) + mirror(cobra_head(xr, yr, ar, scr, gape=26), TOP_X)
 
 
 def staff():
     s = ""
-    # two root strands twisting round each other
+    # two root strands twisting round each other, leaning right toward the top
     def strand(ph):
         pts = []
         for i in range(0, 39):
             y = 44 - i * 4.1
-            pts.append((3.6 * math.sin(y / 11.0 + ph), y))
+            pts.append((4.6 * math.sin(y / 11.0 + ph) + TOP_X * (44 - y) / 150.0, y))
         return "M " + " L ".join("%.1f %.1f" % p for p in pts)
     for ph, col in ((math.pi, LEATHER_DK), (0, LEATHER)):
         d = strand(ph)
-        s += LN(d, INK, 12) + LN(d, col, 6.5)
-    s += LN(strand(0), "#9a7048", 1.8, .9)
-    s += CI(0, 46, 6.5, LEATHER, 3.4)
+        s += LN(d, INK, SHAFT_W + 7) + LN(d, col, SHAFT_W)
+    s += LN(strand(0), "#9a7048", 2.4, .9)
+    s += CI(0, 46, 8, LEATHER, 3.6)
     # little leaf sprouts
     for y, sg in ((-24, 1), (-60, -1), (-92, 1)):
         leaf = "M 0 0 Q %d -9 %d -18 Q %d -2 0 0 Z" % (sg * 6, sg * 21, sg * 18)
-        s += '<g transform="translate(%d %d)">%s</g>' % (sg * 4, y, P(leaf, JADE, 3) + LN("M 1 -1 L %d -13" % (sg * 15), FANG_DK, 1.6))
-    s += staff_root() + mirror(staff_root(), 0)
+        s += '<g transform="translate(%.1f %d)">%s</g>' % (sg * 6 + TOP_X * (44 - y) / 150.0, y, P(leaf, JADE, 3) + LN("M 1 -1 L %d -13" % (sg * 15), FANG_DK, 1.6))
+    s += staff_root(ROOT_L) + mirror(staff_root(ROOT_R), TOP_X)
     s += pod(2)
-    x, y, a, sc = ROOT_HEAD
-    s += cobra_head(x, y, a, sc, gape=30) + mirror(cobra_head(x, y, a, sc, gape=30), 0)
+    s += staff_heads()
     return RHAND(s)
 
 
@@ -484,65 +499,80 @@ def pod(eye_state):
     s += LN("M %d %d Q %d %d %d %d" % (cx - 13, cy - ry + 7, cx - 17, cy - 6, cx - 15, cy + 2), SCALE_LT, 2.2, .85)
     s += P(almond(cx, cy + 1, POD_EYE[0] + 5, POD_EYE[1] + 4.5), JADE, 3)
     s += P(almond(cx, cy + 1, POD_EYE[0] + 2, POD_EYE[1] + 2), FANG_DK, 0)
-    s += nm_eye(cx, cy + 1, POD_EYE[0], POD_EYE[1], eye_state, "wcpod%d" % eye_state, ink=2.6, lid=LID)
+    s += nm_eye(cx, cy + 1, POD_EYE[0], POD_EYE[1], eye_state, "wcpod%d" % eye_state, ink=2.6, lid=VIOLET)
     return s
 
 
 def staff_pod(k):
     cx, cy = POD
-    return RHAND(nm_eye(cx, cy + 1, POD_EYE[0], POD_EYE[1], (0, 1, 2, 3)[k], "wcpe%d" % k, ink=2.6, lid=LID))
+    return RHAND(nm_eye(cx, cy + 1, POD_EYE[0], POD_EYE[1], (0, 1, 2, 3)[k], "wcpe%d" % k, ink=2.6, lid=VIOLET))
 
 
 def staff_glow():
+    """a soft glow just round the pod (about 1.1 times its size), so the eye stays clear"""
     cx, cy = POD
-    return RHAND(blur(CI(cx, cy, 30, WHITE, 0), .7))
+    return RHAND(blur(EL(cx, cy, POD_R[0] - 2, POD_R[1] - 2, WHITE, 0), .7))
 
 
 def staff_fang_tips():
-    x, y, a, sc = ROOT_HEAD
-    tip = head_fang_tip(x, y, a, sc)
-    return tip, (-tip[0], tip[1])
+    tip = head_fang_tip(*ROOT_HEAD)
+    tr = head_fang_tip(*ROOT_HEAD_R)
+    return tip, (2 * TOP_X - tr[0], tr[1])
 
 
 # ================================================================ 6. aura: a Fang serpent coiled round the feet
-RING_C, RING_R = (128, 208), (90, 13)
-HEAD_POS = (34, 158)
+RING_C = (128, 208)
 
 
-def ring_pt(t):
+def ring_pt(t, f):
+    """a point on the coil: t the angle in degrees, f how far along the body (0 tail, 1 neck); the spiral
+    tightens as it goes, so the body's second pass at the front lies just inside the first"""
     a = math.radians(t)
-    return RING_C[0] + RING_R[0] * math.cos(a), RING_C[1] + RING_R[1] * math.sin(a)
+    return RING_C[0] + (100 - 20 * f) * math.cos(a), RING_C[1] + (19 - 8 * f) * math.sin(a)
 
 
 def coil(k):
-    """the serpent lies in a ring round the feet, the tail tip at the front left, and rears up at the
-    left side beside the cat; its head sways and its tongue flicks from frame to frame"""
+    """the serpent lies coiled round the feet: the thin tail tip at the front left, one and a bit turns
+    (the body crossing over its own tail at the front), and it rears up at the front right, clear of the
+    cape, its head swaying and its tongue flicking from frame to frame"""
     sway = (0, -3, 2)[k]
-    pts = [ring_pt(t) for t in range(150, -186, -6)]
-    n = len(pts)
-    ws = [14 * min(1.0, 0.18 + i / (n * 0.3)) for i in range(n)]
+    ts = list(range(150, -324, -6))
+    n = len(ts)
+    pts = [ring_pt(t, i / (n - 1.0)) for i, t in enumerate(ts)]
+    ws = [14 * min(1.0, 0.15 + i / (n * 0.25)) for i in range(n)]
     s = ""
+    # segment by segment (ink then colour), so the later turn lies over the tail where they cross
     for i in range(n - 1):
-        s += LN("M %.1f %.1f L %.1f %.1f" % (pts[i] + pts[i + 1]), INK, ws[i] + 7)
-    for i in range(n - 1):
-        s += LN("M %.1f %.1f L %.1f %.1f" % (pts[i] + pts[i + 1]), FANG if (i // 2) % 2 else FANG_MID, ws[i])
+        d = "M %.1f %.1f L %.1f %.1f" % (pts[i] + pts[i + 1])
+        s += LN(d, INK, ws[i] + 7)
+        if i: s += LN("M %.1f %.1f L %.1f %.1f" % (pts[i - 1] + pts[i]), FANG if ((i - 1) // 2) % 2 else FANG_MID, ws[i - 1])
+        s += LN(d, FANG if (i // 2) % 2 else FANG_MID, ws[i])
     for i in range(3, n - 1, 4):
         x, y = pts[i]
         s += P("M %.1f %.1f l %.1f %.1f l %.1f %.1f l %.1f %.1f Z" % (x - ws[i] * 0.3, y, ws[i] * 0.3, -ws[i] * 0.22, ws[i] * 0.3, ws[i] * 0.22, -ws[i] * 0.3, ws[i] * 0.22),
                VIOLET_LT, 0)
-    # the neck rising from the ring's left end, then the head looking out
+    # the neck rising from the coil's front right, then the head looking out
     x0, y0 = pts[-1]
     hx, hy = HEAD_POS[0] + sway, HEAD_POS[1] + abs(sway) * 0.5
-    neck = "M %.1f %.1f C %.1f %.1f %.1f %.1f %.1f %.1f" % (x0, y0, x0 - 18, y0 - 4, hx + 12, hy + 34, hx + 6, hy + 10)
-    s += tube(neck, 14, ink=7)
-    s += cobra_head(hx, hy, -58 + sway * 2, 1.15, gape=14 if k == 0 else 26, tongue=("in", "out", "flick")[k])
+    neck = "M %.1f %.1f C %.1f %.1f %.1f %.1f %.1f %.1f" % (x0, y0, x0 + 8, y0 + 2, hx - 18, hy + 6, hx - 10, hy + 2)
+    s += tube(neck, 12, ink=7)
+    s += cobra_head(hx, hy, -12 + sway * 2, 1.0, gape=14 if k == 0 else 26, tongue=("in", "out", "flick")[k], tlen=24)
     return s
+
+
+HEAD_POS = (204, 217)     # in front of the coil at the front right, below the cape's hem
 
 
 # particles: the venom drop sprites (tinted green to violet), and the dreamy motes
 def VENOM_DRIP(art, box, n=2, life=(0.9, 1.4)):
     return {"kind": "particles", "sprite": "k_%s_venom" % art, "n": n, "box": box, "vx": [-3, 3], "vy": [30, 60], "life": list(life),
             "size": [8, 12], "color": [0.55, 1.0, 0.45], "color2": [0.6, 0.4, 0.95], "at": "front"}
+
+
+def SHIMMER(mask, vx, vy, alpha=0.35):
+    """the oily Deviate shimmer: a wide soft wash of colour drifting over the scales (the engine tints a
+    rainbow scroll one hue at a time, so a broad soft tile reads as an oil slick, a thin streak as scratches)"""
+    return {"kind": "scroll", "sprite": "a_nebula", "mask": mask, "scale": 220, "vx": vx, "vy": vy, "rainbow": True, "blend": "ADD", "alpha": alpha}
 
 
 def c512(pt, tf):
@@ -583,7 +613,7 @@ SET = {
          "svg": crown(), "layers": dict({"eye%d" % (k + 1): crown_eye(k) for k in range(4)}, scales=crown_scales(), venom=venom_drop()),
          "anim": [
              {"kind": "flip", "keys": [K("wc_crown", "eye%d" % i) for i in range(1, 5)], "fps": 2},
-             {"kind": "scroll", "sprite": "a_shine", "mask": K("wc_crown", "scales"), "scale": 90, "vx": 20, "vy": -10, "rainbow": True, "blend": "ADD", "alpha": 0.35},
+             SHIMMER(K("wc_crown", "scales"), 20, -10),
              dict(VENOM_DRIP("wc_crown", CROWN_DRIP_L, 2)),
              dict(VENOM_DRIP("wc_crown", CROWN_DRIP_R, 2)),
          ]},
@@ -592,7 +622,7 @@ SET = {
          "svg": shoulders(), "layers": dict({"tongue%d" % (k + 1): sh_tongue(k) for k in range(3)}, hood=sh_hood_mask(), venom=venom_drop()),
          "anim": [
              {"kind": "flip", "keys": [K("wc_shoulders", "tongue%d" % i) for i in (1, 1, 2, 3)], "fps": 5},
-             {"kind": "scroll", "sprite": "a_shine", "mask": K("wc_shoulders", "hood"), "scale": 80, "vx": 18, "vy": -12, "rainbow": True, "blend": "ADD", "alpha": 0.3},
+             SHIMMER(K("wc_shoulders", "hood"), 18, -12),
              VENOM_DRIP("wc_shoulders", SH_DRIP_L),
              VENOM_DRIP("wc_shoulders", SH_DRIP_R),
          ]},
@@ -600,8 +630,8 @@ SET = {
          "icon": "INV_Chest_Leather_05", "boss": "Lord Serpentis", "word": "jerkin",
          "svg": jerkin(), "layers": {"scales": jerkin_scales(), "sigil": jerkin_sigil()},
          "anim": [
-             {"kind": "scroll", "sprite": "a_shine", "mask": K("wc_chest", "scales"), "scale": 90, "vx": 14, "vy": 18, "rainbow": True, "blend": "ADD", "alpha": 0.35},
-             {"kind": "pulse", "key": K("wc_chest", "sigil"), "a": [0.2, 0.9], "speed": 1.4, "color": [0.62, 0.42, 1.0], "blend": "ADD"},
+             SHIMMER(K("wc_chest", "scales"), 14, 18, 0.3),
+             {"kind": "pulse", "key": K("wc_chest", "sigil"), "a": [0.15, 0.65], "speed": 1.4, "color": [0.62, 0.42, 1.0], "blend": "ADD"},
              {"kind": "glint", "sprite": "t_sparkle", "n": 2, "spots": [FANGS_BOX], "size": [12, 18], "gap": [0.5, 1.4],
               "color": [0.85, 1.0, 0.9], "at": "front"},
          ]},
@@ -609,29 +639,30 @@ SET = {
          "icon": "INV_Misc_Cape_02", "boss": "Kresh", "word": "cape",
          "svg": cape(), "layers": {"seams": cape_seams()},
          "anim": [
-             {"kind": "pulse", "key": K("wc_cape", "seams"), "a": [0.08, 0.5], "speed": 1.2, "color": [0.39, 0.85, 0.56], "blend": "ADD"},
+             {"kind": "pulse", "key": K("wc_cape", "seams"), "a": [0.05, 0.35], "speed": 1.2, "color": [0.39, 0.85, 0.56], "blend": "ADD"},
              {"kind": "glint", "sprite": "t_sparkle", "n": 2, "spots": [[44, 250, 110, 420], [402, 250, 468, 420]], "size": [18, 26], "gap": [0.6, 1.5],
               "color": [0.75, 1.0, 0.9], "at": "front"},
              {"kind": "particles", "sprite": "a_glow", "n": 2, "box": [30, 280, 100, 420], "vx": [-6, 2], "vy": [-20, -8], "life": [1.8, 2.6],
-              "size": [18, 26], "color": [0.7, 0.55, 1.0], "blend": "ADD", "alpha": 0.6, "sway": 6, "at": "behind"},
+              "size": [22, 30], "color": [0.7, 0.55, 1.0], "blend": "ADD", "alpha": 0.8, "sway": 6, "at": "front"},
              {"kind": "particles", "sprite": "a_glow", "n": 2, "box": [412, 280, 482, 420], "vx": [-2, 6], "vy": [-20, -8], "life": [1.8, 2.6],
-              "size": [18, 26], "color": [0.7, 0.55, 1.0], "blend": "ADD", "alpha": 0.6, "sway": 6, "at": "behind"},
+              "size": [22, 30], "color": [0.7, 0.55, 1.0], "blend": "ADD", "alpha": 0.8, "sway": 6, "at": "front"},
          ]},
         {"id": "set_wc_staff", "slot": "main", "kind": "weapon", "art": "wc_staff", "name": "Verdan's Everliving Fang-Staff", "rarity": 5,
          "icon": "INV_Staff_06", "boss": "Verdan the Everliving", "word": "staff",
          "svg": staff(), "layers": dict({"pod%d" % (k + 1): staff_pod(k) for k in range(4)}, podglow=staff_glow(), venom=venom_drop()),
          "anim": [
-             {"kind": "pulse", "key": K("wc_staff", "podglow"), "a": [0.2, 1.0], "speed": 2, "color": [0.39, 0.85, 0.56], "blend": "ADD", "at": "behind"},
+             {"kind": "pulse", "key": K("wc_staff", "podglow"), "a": [0.15, 0.7], "speed": 2, "color": [0.39, 0.85, 0.56], "blend": "ADD", "at": "behind"},
              {"kind": "flip", "keys": [K("wc_staff", "pod%d" % i) for i in range(1, 5)], "fps": 2},
              VENOM_DRIP("wc_staff", STAFF_DRIP, 2, (0.7, 1.0)),
          ]},
         {"id": "set_wc_aura", "slot": "effect", "kind": "effect", "art": "fx_wc_dream", "name": "Deviate Faerie Dragon's Dreamshimmer", "rarity": 4,
-         "icon": "Spell_Nature_Sleep", "boss": "Deviate Faerie Dragon", "word": "aura", "glow": (0.45, 0.95, 0.65),
+         "icon": "Spell_Nature_Sleep", "boss": "Deviate Faerie Dragon", "word": "aura", "glow": (0.6, 0.45, 1.0),
          "fx": {"layer": "back", "anim": "float"},
          "layers": {"coil%d" % (k + 1): coil(k) for k in range(3)},
          "anim": [
-             {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [0.55, 0.4, 1.0], "a": [0.25, 0.6], "speed": 0.9, "blend": "ADD", "at": "behind"},
-             {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [0.3, 1.0, 0.55], "a": [0.05, 0.3], "speed": 1.5, "phase": 2, "blend": "ADD", "at": "behind"},
+             # lavender and jade take turns (the same speed, half a cycle apart), so the glow drifts between them
+             {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [0.55, 0.4, 1.0], "a": [0.1, 0.6], "speed": 1.1, "blend": "ADD", "at": "behind"},
+             {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [0.3, 1.0, 0.55], "a": [0.1, 0.65], "speed": 1.1, "phase": 3.1416, "blend": "ADD", "at": "behind"},
              {"kind": "flip", "keys": [K("fx_wc_dream", "coil%d" % i) for i in (1, 2, 3, 2)], "fps": 3, "at": "behind"},
              {"kind": "glint", "sprite": "t_sparkle", "n": 5, "spots": [[40, 40, 472, 440]], "size": [18, 30], "gap": [0.2, 0.9], "rainbow": True, "at": "front"},
              {"kind": "particles", "sprite": "a_glow", "n": 4, "box": [60, 200, 452, 440], "vx": [-6, 6], "vy": [-18, -8], "life": [2.0, 3.0],
