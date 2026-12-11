@@ -62,6 +62,7 @@ Sets\ExcavationSite.lua
 Sets\CityOfDalaran.lua
 Sets\DrownedCity.lua
 Sets\KroldokStronghold.lua
+Sets\AlcazMasquerade.lua
 Abilities.lua
 SpellKitData.lua
 CustomGear.lua
