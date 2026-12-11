@@ -34,12 +34,9 @@ def sprite(inner, S=32):
             '<rect x="%d" y="%d" width="1" height="1" fill="#fff" opacity=".03"/>' % (1 + S, 1 + S))
     return '<g transform="translate(%.1f %.1f)">%s</g>%s' % (2 + S / 2.0, 2 + S / 2.0, inner, dots)
 
-# canvas helpers: a point in head space / body space / the right paw -> the 512 canvas (for glint spots)
+# canvas helpers: a point in head space / body space -> the 512 canvas (for glint spots)
 def hc(x, y): return [round(2 * (128 + (x - 128) * 0.8)), round(2 * (16 + (y - 28) * 0.8 + 16))]
 def bc(x, y): return [round(2 * x), round(2 * (y + 16))]
-def rc(x, y):
-    a = math.radians(14)
-    return bc(166 + x * math.cos(a) - y * math.sin(a), 200 + x * math.sin(a) + y * math.cos(a))
 def box(p, q, pad=0): return [min(p[0], q[0]) - pad, min(p[1], q[1]) - pad, max(p[0], q[0]) + pad, max(p[1], q[1]) + pad]
 def swung(hx, hy, ang, dx, dy):
     """where a point (dx, dy) below a hang point lands when the pendulum is turned by ang degrees"""
@@ -68,14 +65,42 @@ def chain_down(n, L, w, sw=2.4, start=0):
         s += rot(0, y, 0, link((i + start) % 2 == 0, L, w, sw))
     return s, L * 0.5 + (n - 1) * L * 0.78 + L * 0.5
 
-def chain_along(pts, L, w, sw=2.2):
-    """links laid along a polyline (for the swags on the drape)"""
-    s = ""
-    for i in range(len(pts) - 1):
-        (x0, y0), (x1, y1) = pts[i], pts[i + 1]
+HOLE = "#1b1a1f"
+def olink(face, L, w, sw=2.2, col=IRON):
+    """a chunkier link along +y for chains that must read at game size: face-on an oval with a dark hole,
+    edge-on a narrow bar with a bright edge"""
+    if face:
+        return (EL(0, 0, w, L * 0.6, col, sw) + EL(0, 0, w * 0.42, L * 0.34, HOLE, 0)
+                + LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (-w * 0.7, -L * 0.3, -w * 0.9, 0, -w * 0.7, L * 0.3), IRON_LT, 1.2))
+    return RC(-w * 0.36, -L * 0.6, w * 0.72, L * 1.2, IRON_DK, w * 0.36, sw) + LN("M %.1f %.1f L %.1f %.1f" % (-w * 0.05, -L * 0.38, -w * 0.05, L * 0.38), IRON_LT, 1.1)
+
+def curve_pts(p0, c, p1, n=40):
+    return [((1 - u) ** 2 * p0[0] + 2 * (1 - u) * u * c[0] + u * u * p1[0], (1 - u) ** 2 * p0[1] + 2 * (1 - u) * u * c[1] + u * u * p1[1]) for u in (k / float(n) for k in range(n + 1))]
+
+def chain_curve(p0, c, p1, L, w, sw=2.2, step=0.78, start=0):
+    """distinct links laid along a quadratic curve from p0 to p1, alternating face-on and edge-on;
+    returns (svg, number of links)"""
+    pts = curve_pts(p0, c, p1)
+    acc = [0.0]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]): acc.append(acc[-1] + math.hypot(x1 - x0, y1 - y0))
+    total = acc[-1]
+    n = max(2, int(round((total - L * 0.2) / (L * step))))
+    links = []
+    for i in range(n):
+        d = L * 0.5 + i * (total - L) / max(1, n - 1)
+        j = next((k for k in range(1, len(acc)) if acc[k] >= d), len(acc) - 1)
+        (x0, y0), (x1, y1) = pts[j - 1], pts[j]
+        t = (d - acc[j - 1]) / max(1e-6, acc[j] - acc[j - 1])
         ang = math.degrees(math.atan2(x1 - x0, y1 - y0))
-        s += rot((x0 + x1) / 2, (y0 + y1) / 2, -ang, link(i % 2 == 0, L, w, sw))
-    return s
+        links.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, -ang, (i + start) % 2 == 0))
+    # edge-on links first, face-on links over them, so each oval sits over its neighbours' ends
+    s = "".join(rot(x, y, a, olink(f, L, w, sw)) for x, y, a, f in links if not f)
+    s += "".join(rot(x, y, a, olink(f, L, w, sw)) for x, y, a, f in links if f)
+    return s, n
+
+def stud(x, y, r=3.6):
+    """a dark iron stud: the anchor a chain hangs from"""
+    return CI(x, y, r, IRON_DK, 2) + CI(x, y, r * 0.45, IRON, 0) + CI(x - r * 0.35, y - r * 0.35, r * 0.25, IRON_LT, 0)
 
 def rivet(x, y, r=3.2):
     return CI(x, y, r, IRON_LT, 1.8) + CI(x - r * 0.3, y - r * 0.3, r * 0.35, "#ffffff", 0)
@@ -84,15 +109,15 @@ def rust_streak(x, y, L, w=3):
     return P("M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (
         x - w, y, x - w * 0.6, y + L * 0.6, x, y + L, x + w * 0.5, y + L * 0.5, x + w, y), RUST, 0, ' opacity=".85"')
 
-def padlock(cx, cy, s=1.0, open_=False):
-    """a padlock: its shackle loop on top, an iron body with a keyhole; cy is the top of the shackle"""
+def padlock(cx, cy, s=1.0, open_=False, body=IRON, hi=IRON_LT):
+    """a padlock: its shackle loop on top, an iron (or brass) body with a keyhole; cy is the top of the shackle"""
     w, h = 22 * s, 18 * s
     by = cy + 9 * s
     sh = "M %.1f %.1f L %.1f %.1f A %.1f %.1f 0 0 1 %.1f %.1f L %.1f %.1f" % (
         cx - 6.5 * s, by + 2, cx - 6.5 * s, cy + 6 * s, 6.5 * s, 6.5 * s, cx + 6.5 * s, cy + 6 * s, cx + 6.5 * s, by + (-3 * s if open_ else 2))
     out = LN(sh, INK, 6.5 * s) + LN(sh, IRON_LT, 3.2 * s)
-    out += RC(cx - w / 2, by, w, h, IRON, 4 * s, 3 * s)
-    out += RC(cx - w / 2 + 3 * s, by + 2.5 * s, w - 6 * s, 3 * s, IRON_LT, 1.5 * s, 0)
+    out += RC(cx - w / 2, by, w, h, body, 4 * s, 3 * s)
+    out += RC(cx - w / 2 + 3 * s, by + 2.5 * s, w - 6 * s, 3 * s, hi, 1.5 * s, 0)
     out += CI(cx, by + h * 0.48, 2.6 * s, STRIPE_DK, 0) + P("M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (
         cx - 1.6 * s, by + h * 0.5, cx + 1.6 * s, by + h * 0.5, cx, by + h * 0.8), STRIPE_DK, 0)
     out += P("M %.1f %.1f Q %.1f %.1f %.1f %.1f L %.1f %.1f Z" % (
@@ -128,9 +153,14 @@ def spiked_ball(cx, cy, r):
         tip = (cx + math.cos(a) * r * 1.5, cy + math.sin(a) * r * 1.5)
         s += P("M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (b0 + tip + b1), IRON_LT, r * 0.16)
     s += CI(cx, cy, r, IRON, r * 0.2)
-    s += P("M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (
-        cx + r * 0.1, cy + r * 0.35, cx + r * 0.55, cy + r * 0.15, cx + r * 0.6, cy + r * 0.55, cx + r * 0.3, cy + r * 0.8, cx + r * 0.1, cy + r * 0.35), RUST, 0)
-    s += EL(cx - r * 0.45, cy - r * 0.1, r * 0.2, r * 0.13, RUST_LT, 0, 30)
+    # rust blotches with ragged edges (not a level band, which reads as liquid in a glass ball)
+    blot = lambda ox, oy, sc: P("M %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % tuple(
+        v for q in ((-0.5, -0.3), (0.05, -0.55), (0.2, -0.2), (0.6, -0.35), (0.5, 0.25), (0.0, 0.5), (-0.45, 0.3))
+        for v in (cx + (ox + q[0] * sc) * r, cy + (oy + q[1] * sc) * r)), RUST, 0)
+    s += blot(0.3, 0.38, 0.9) + blot(-0.5, 0.15, 0.5) + blot(0.05, -0.35, 0.32)
+    s += CI(cx + r * 0.28, cy + r * 0.3, r * 0.14, RUST_LT, 0) + CI(cx - r * 0.55, cy + r * 0.1, r * 0.1, RUST_LT, 0)
+    # the riot-light catching its upper rim
+    s += LN("M %.1f %.1f A %.1f %.1f 0 0 1 %.1f %.1f" % (cx - r * 0.78, cy - r * 0.38, r * 0.86, r * 0.86, cx + r * 0.62, cy - r * 0.58), LANTERN, r * 0.16, 0.9)
     s += EL(cx - r * 0.3, cy - r * 0.45, r * 0.32, r * 0.18, IRON_LT, 0, -35) + CI(cx - r * 0.38, cy - r * 0.5, r * 0.1, "#ffffff", 0)
     s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (cx + r * 0.75, cy - r * 0.2, cx + r * 0.6, cy + r * 0.5, cx + r * 0.05, cy + r * 0.78), IRON_DK, r * 0.14)
     return s
@@ -154,20 +184,30 @@ BUCKET = "M 46 102 L 52 32 Q 128 14 204 32 L 210 102 Q 128 88 46 102 Z"
 BAND = "M 47 80 Q 128 68 209 80 L 211 104 Q 128 90 45 104 Z"
 HELM_HANG = (42, 96)          # the cat's right side (the viewer's left), clear of the flail
 def lion_stamp(cx, cy, r):
-    """the gold Stormwind lion stamped on the band, half of it scratched off"""
-    s = CI(cx, cy, r, SW_GOLD, 2.6)
-    mane = ""
-    for i in range(10):
-        a = math.radians(i * 36)
-        mane += CI(cx + math.cos(a) * r * 0.62, cy + math.sin(a) * r * 0.62, r * 0.24, "#c99a2e", 0)
-    s += mane + CI(cx, cy + r * 0.05, r * 0.48, SW_GOLD, 1.6)
-    s += CI(cx - r * 0.18, cy - r * 0.05, r * 0.07, INK, 0) + CI(cx + r * 0.18, cy - r * 0.05, r * 0.07, INK, 0)
-    s += P("M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (cx - r * 0.12, cy + r * 0.15, cx + r * 0.12, cy + r * 0.15, cx, cy + r * 0.28), INK, 0)
-    # scratched off on the right half: the blue band showing through in rough strokes
-    for i, (dx, dy, L) in enumerate(((0.15, -0.7, 0.8), (0.35, -0.35, 0.9), (0.3, 0.1, 0.9), (0.45, 0.5, 0.7))):
-        x, y = cx + dx * r, cy + dy * r
-        s += LN("M %.1f %.1f L %.1f %.1f" % (x, y, x + L * r * 0.7, y + L * r * 0.35), SW_BLUE, r * 0.22)
-    s += LN("M %.1f %.1f L %.1f %.1f" % (cx - r * 0.1, cy - r * 0.85, cx + r * 1.1, cy - r * 0.1), "#f6e2a0", 1.0)
+    """the gold Stormwind lion's head stamped on the band (a spiky mane round a face with a muzzle bump),
+    half of it scratched through to bare iron"""
+    pt = lambda dx, dy: (cx + dx * r, cy + dy * r)
+    mane = []
+    for i in range(22):
+        a = math.radians(i * 360 / 22.0 - 90)
+        rr = 1.0 if i % 2 == 0 else 0.74
+        mane.append(pt(math.cos(a) * rr * 1.08, math.sin(a) * rr + 0.05))
+    s = P("M " + " L ".join("%.1f %.1f" % q for q in mane) + " Z", "#c99a2e", 2.4)
+    # ears, then the face: broad brow narrowing to the muzzle bump
+    for sg in (-1, 1):
+        s += P("M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (pt(sg * 0.28, -0.42) + pt(sg * 0.5, -0.72) + pt(sg * 0.58, -0.3)), SW_GOLD, 1.4)
+    face = "M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (
+        pt(-0.55, -0.35) + pt(0, -0.62) + pt(0.55, -0.35) + pt(0.6, 0.1) + pt(0.3, 0.42) + pt(0.36, 0.82) + pt(0, 0.82)
+        + pt(-0.36, 0.82) + pt(-0.3, 0.42) + pt(-0.6, 0.1) + pt(-0.55, -0.35))
+    s += P(face, SW_GOLD, 1.6)
+    s += EL(*(pt(0, 0.5) + (r * 0.3, r * 0.24, "#f2d272", 0)))
+    s += P("M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (pt(-0.15, 0.28) + pt(0.15, 0.28) + pt(0, 0.44)), INK, 0)
+    s += LN("M %.1f %.1f L %.1f %.1f M %.1f %.1f L %.1f %.1f" % (pt(-0.4, -0.08) + pt(-0.14, 0.02) + pt(0.4, -0.08) + pt(0.14, 0.02)), INK, r * 0.12)
+    s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (pt(-0.5, -0.55) + pt(0, -1.1) + pt(0.5, -0.55)), "#f6e2a0", 1.0)
+    # scratched through on the right half: a few thin bare-iron strokes
+    for dx, dy, L in ((0.1, -0.75, 0.9), (0.2, -0.3, 1.0), (0.3, 0.15, 0.85), (0.15, 0.55, 0.7)):
+        x, y = pt(dx, dy)
+        s += LN("M %.1f %.1f L %.1f %.1f" % (x, y, x + L * r * 0.85, y + L * r * 0.3), IRON_LT, 0.9)
     return s
 
 def helm():
@@ -176,19 +216,20 @@ def helm():
     s = clip
     for sg in (-1, 1):
         x = 128 + sg * 80
-        s += LN("M %d 60 L %d 10" % (x - sg, 128 + sg * 56), INK, 11) + LN("M %d 60 L %d 10" % (x - sg, 128 + sg * 56), IRON, 6)
-    vis = "M 70 -4 Q 128 -14 186 -4 L 182 26 Q 128 18 74 26 Z"
+        s += LN("M %d 60 L %d 16" % (x - sg, 128 + sg * 56), INK, 11) + LN("M %d 60 L %d 16" % (x - sg, 128 + sg * 56), IRON, 6)
+    vis = "M 70 4 Q 128 -6 186 4 L 182 26 Q 128 18 74 26 Z"
     s += P(vis, IRON, 5)
     s += '<defs><clipPath id="stvisor"><path d="%s"/></clipPath></defs>' % vis
     slots = ""
     for i in range(6):
         x = 82 + i * 17.5
-        slots += RC(x, -10, 9, 34, STRIPE_DK, 3, 0)
+        slots += RC(x, -2, 9, 28, STRIPE_DK, 3, 0)
     s += '<g clip-path="url(#stvisor)">%s</g>' % slots + P(vis, "none", 5)
     for i in range(7):
         x = 77.5 + i * 17.5
-        s += LN("M %.1f -6 L %.1f 23" % (x, x), IRON_LT, 2)
-    s += rivet(76, 0, 2.6) + rivet(180, 0, 2.6)
+        s += LN("M %.1f 2 L %.1f 23" % (x, x), IRON_LT, 2)
+    s += LN("M 72 3 Q 128 -6.5 184 3", LANTERN, 2.2, 0.9)          # riot-light catching the top rail
+    s += rivet(76, 8, 2.6) + rivet(180, 8, 2.6)
     # the bucket
     s += P(BUCKET, IRON, 5)
     body = ""
@@ -199,16 +240,19 @@ def helm():
     body += EL(96, 60, 9, 6, IRON_DK, 0, 10) + LN("M 88 57 Q 96 53 105 57", IRON_LT, 2)
     body += LN("M 118 38 L 132 46 M 172 64 L 186 58", IRON_LT, 1.6)
     # rust streaks running down from the rivets
-    for x, L in ((70, 18), (128, 12), (186, 22)): body += rust_streak(x, 46, L)
+    for x, L in ((70, 22), (128, 14), (186, 26)): body += rust_streak(x, 46, L, 4)
+    # rust eating along the lower rim above the band, at both corners
+    body += P("M 44 80 Q 50 66 62 70 Q 70 62 80 70 Q 90 68 92 78 Z", RUST, 0, ' opacity=".9"') + LN("M 52 72 Q 62 66 72 70", RUST_LT, 2)
+    body += P("M 212 80 Q 206 68 196 72 Q 186 64 176 72 L 174 80 Z", RUST, 0, ' opacity=".9"') + LN("M 198 72 Q 190 68 182 72", RUST_LT, 2)
     body += P(BAND, SW_BLUE, 0) + LN("M 47 83 Q 128 71 209 83", "#5578b8", 2)
     body += P("M 166 82 Q 184 80 198 84 L 200 96 Q 186 94 170 93 Z", IRON, 0) + LN("M 166 82 Q 184 80 198 84", IRON_LT, 1.2)    # blue paint chipped off the band
     s += '<g clip-path="url(#stbucket)">%s</g>' % body
     s += P(BUCKET, "none", 5) + LN("M 47 80 Q 128 68 209 80", INK, 3)
-    s += LN("M 50 34 Q 128 16 206 34", IRON_LT, 2.5)
+    s += LN("M 50 34 Q 128 16 206 34", LANTERN, 2.8, 0.9)          # warm riot-light along the rim
     for x in (58, 84, 172, 198):
         s += rivet(x, 85.5 + 6.5 * ((x - 128) / 82.0) ** 2, 3)
     for x in (70, 128, 186): s += rivet(x, 44, 3)
-    s += lion_stamp(128, 84, 13)
+    s += lion_stamp(128, 83, 15)
     # visor hinge pivots on the sides
     for x in (49, 207): s += CI(x, 60, 6, IRON_LT, 3) + CI(x, 60, 2, INK, 0)
     # the iron eye of the snapped shackle on the right side
@@ -217,8 +261,8 @@ def helm():
 
 HELM_SWING = 20
 def helm_chain_body():
-    """3 links and a snapped shackle ring hanging straight down from 0, 0"""
-    s, y = chain_down(3, 11, 4.4, 2.6)
+    """2 links and a snapped shackle ring hanging straight down from 0, 0 (short, so it ends above the pauldron)"""
+    s, y = chain_down(2, 11, 4.4, 2.6)
     # the snapped shackle: a ring with a broken gap at the bottom, its jagged ends bright
     r, cy = 9, y + 7
     pt = lambda deg: (r * math.cos(math.radians(deg)), cy + r * math.sin(math.radians(deg)))
@@ -243,7 +287,13 @@ def dome_path(cx, cy):
     return "M %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx + 32, cy + 8, cx + 28, cy - 24, cx - 4, cy - 24,
         cx - 38, cy - 22, cx - 40, cy + 12, cx - 4, cy + 24, cx + 32, cy + 8)
 
-SH_HANG = (SH_C[0] - 37, SH_C[1] + 12)
+SH_SCALE, SH_LIFT = 0.9, 4      # the dome a little smaller and higher, so its top meets the neckline
+def sh_tf(x, y):
+    """a point of the pauldron drawing -> body space (scaled about the dome's top, then raised)"""
+    cx, cy = SH_C
+    return cx + (x - cx) * SH_SCALE, cy - 24 - SH_LIFT + (y - (cy - 24)) * SH_SCALE
+
+SH_HANG = sh_tf(SH_C[0] - 37, SH_C[1] + 12)
 def pauldron():
     cx, cy = SH_C
     dome = dome_path(cx, cy)
@@ -251,21 +301,34 @@ def pauldron():
     # a lower lame peeking out under the dome
     lame = "M %d %d Q %d %d %d %d L %d %d Q %d %d %d %d Z" % (cx - 42, cy + 6, cx - 6, cy + 26, cx + 30, cy + 8, cx + 28, cy + 20, cx - 6, cy + 36, cx - 38, cy + 20)
     s += P(lame, IRON_DK, 4.5)
+    s += LN("M %d %d Q %d %d %d %d" % (cx - 38, cy + 24, cx - 6, cy + 38, cx + 26, cy + 22), RUST, 3, 0.85)
     for x in (cx - 30, cx - 6, cx + 18): s += rivet(x, cy + 24 - abs(x - cx + 6) * 0.2, 2.6)
     s += P(dome, IRON, 5)
     inner = P("M %d %d Q %d %d %d %d L %d %d Z" % (cx - 40, cy + 12, cx - 36, cy - 20, cx - 6, cy - 24, cx - 20, cy + 16), IRON_LT, 0, ' opacity=".45"')
     inner += EL(cx + 10, cy - 8, 9, 6, IRON_DK, 0, 20) + LN("M %d %d Q %d %d %d %d" % (cx + 3, cy - 12, cx + 10, cy - 16, cx + 18, cy - 10), IRON_LT, 1.8)
-    for x, L in ((cx - 24, 22), (cx + 2, 16), (cx + 20, 20)): inner += rust_streak(x, cy - 14, L, 2.6)
+    # big rust patches eating the dome, and streaks running down from the rivets
+    inner += P("M %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Z" % (
+        cx - 42, cy - 2, cx - 34, cy - 10, cx - 24, cy - 4, cx - 18, cy + 4, cx - 22, cy + 12, cx - 30, cy + 16, cx - 42, cy + 12, cx - 46, cy + 4, cx - 42, cy - 2), RUST, 0, ' opacity=".9"')
+    inner += LN("M %d %d Q %d %d %d %d" % (cx - 38, cy - 2, cx - 32, cy - 6, cx - 25, cy - 2), RUST_LT, 2.2)
+    inner += P("M %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Z" % (
+        cx + 16, cy - 2, cx + 26, cy - 8, cx + 34, cy, cx + 30, cy + 10, cx + 20, cy + 10, cx + 12, cy + 6, cx + 16, cy - 2), RUST, 0, ' opacity=".9"')
+    inner += LN("M %d %d Q %d %d %d %d" % (cx + 18, cy - 2, cx + 24, cy - 6, cx + 30, cy - 2), RUST_LT, 1.8)
+    for x, L in ((cx - 24, 22), (cx + 2, 16), (cx + 20, 20)): inner += rust_streak(x, cy - 14, L, 3.4)
+    # the riot-light catching the top of the dome
+    inner += LN("M %d %d Q %d %d %d %d Q %d %d %d %d" % (cx - 36, cy + 2, cx - 34, cy - 18, cx - 4, cy - 20, cx + 22, cy - 20, cx + 28, cy - 4), LANTERN, 3, 0.9)
     s += '<g clip-path="url(#stdome)">%s</g>' % inner + P(dome, "none", 5)
     rim = "M %d %d Q %d %d %d %d" % (cx - 38, cy + 8, cx - 6, cy + 22, cx + 30, cy + 6)
-    s += LN(rim, INK, 9) + LN(rim, IRON_LT, 5)
+    s += LN(rim, INK, 9) + LN(rim, RUST, 5) + LN("M %d %d Q %d %d %d %d" % (cx - 34, cy + 7, cx - 6, cy + 19, cx + 26, cy + 5), RUST_LT, 1.6)
     for x in (cx - 30, cx - 18, cx - 6, cx + 6, cx + 18): s += rivet(x, cy + 13 + (2 if abs(x - cx + 6) < 14 else 0) - abs(x - cx) * 0.05, 2.4)
     for x, y in ((cx - 28, cy - 12), (cx - 10, cy - 19), (cx + 12, cy - 18)): s += rivet(x, y, 2.6)
-    # the padlock hasp on the front of the dome
-    s += RC(cx - 12, cy - 6, 14, 16, IRON_DK, 2, 2.6) + RC(cx - 9, cy - 3, 8, 3, IRON_LT, 1, 0)
-    s += padlock(cx - 5, cy + 2, 0.55)
+    # a small brass hasp and padlock, off to the outer side so the dome reads first
+    hx, hy = cx - 24, cy - 2
+    s += RC(hx - 5, hy - 4, 10, 11, "#b8902e", 2, 2.2) + RC(hx - 3, hy - 2, 6, 2, "#f2d272", 1, 0)
+    s += padlock(hx, hy + 1, 0.4, body=SW_GOLD, hi="#f6e2a0")
     # the iron eye on the outer edge the chain hangs from
-    s += CI(SH_HANG[0], SH_HANG[1], 4.5, IRON_LT, 2.6) + CI(SH_HANG[0], SH_HANG[1], 1.8, IRON_DK, 0)
+    ex, ey = SH_C[0] - 37, SH_C[1] + 12
+    s += CI(ex, ey, 4.5, IRON_LT, 2.6) + CI(ex, ey, 1.8, IRON_DK, 0)
+    s = '<g transform="translate(%.2f %.2f) scale(%.3f) translate(%.2f %.2f)">%s</g>' % (cx, cy - 24 - SH_LIFT, SH_SCALE, -cx, -(cy - 24), s)
     return BOTH(s)
 
 SH_SWING = 22
@@ -341,8 +404,9 @@ def chest_tag_mask():
 
 # ---------------------------------------------------------------- cape: the prison-blanket drape (side drapes)
 def drape_rivets(side):
-    pts = qpts(*side, n=6)
-    return [pts[i] for i in (1, 2, 3, 4)]
+    """three studs down each outer edge: two loops of chain hang between them"""
+    pts = qpts(*side, n=20)
+    return [pts[i] for i in (3, 9, 15)]
 
 def stencil_s(cx, cy, sc):
     d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f" % (
@@ -357,14 +421,14 @@ def cape():
         pts = qpts(*side, n=8)
         sg = 1 if pts[0][0] < 128 else -1
         d = "M " + " L ".join("%.1f %.1f" % (x + sg * 9, y) for x, y in pts[1:])
-        s += LN(d, STRIPE_DK, 4) + LN("M " + " L ".join("%.1f %.1f" % (x + sg * 15, y) for x, y in pts[2:]), WOOL_LT, 2)
+        s += LN(d, INK, 6.5) + LN(d, SW_BLUE, 4.2) + LN("M " + " L ".join("%.1f %.1f" % (x + sg * 15, y) for x, y in pts[2:]), WOOL_LT, 2)
     # patches, stencilled S marks
     s += RC(36, 158, 14, 12, SW_BLUE, 2, 2.4) + LN("M 38 160 L 48 168 M 48 160 L 38 168", "#6a8acb", 1.2)
     s += RC(208, 172, 13, 13, WOOL_LT, 2, 2.4) + LN("M 210 175 L 219 175 M 210 182 L 219 182", WOOL_DK, 1.2)
     s += stencil_s(47, 186, 0.7) + stencil_s(212, 150, 0.7)
-    # rivets the chain loops hang between
+    # dark iron studs the chain loops hang between
     for side in DRAPE_EDGE:
-        for x, y in drape_rivets(side): s += rivet(x, y, 3.4)
+        for x, y in drape_rivets(side): s += stud(x, y)
     # the eyes at the drape tips the balls hang from
     for x, y in CAPE_BALL_HANG: s += CI(x, y, 3.5, IRON_LT, 2.2)
     return s
@@ -372,14 +436,10 @@ def cape():
 CAPE_BALL_HANG = [(34, 202), (222, 202)]
 CAPE_SWING = 20
 def swag(p0, p1, sag, k):
-    """a loop of chain hanging between two rivets, its low point swaying sideways"""
-    mx, my = (p0[0] + p1[0]) / 2.0, (p0[1] + p1[1]) / 2.0
-    ctrl = (mx - 12 + SWING[k] * 6, my + sag)          # sags outward (left of the edge) and down
-    pts = []
-    for i in range(5):
-        u = i / 4.0
-        pts.append(((1 - u) ** 2 * p0[0] + 2 * (1 - u) * u * ctrl[0] + u * u * p1[0], (1 - u) ** 2 * p0[1] + 2 * (1 - u) * u * ctrl[1] + u * u * p1[1]))
-    return pts
+    """the control point of a loop of chain hanging between two studs: well below the line between them,
+    a little outward, its low point swaying sideways"""
+    mx = (p0[0] + p1[0]) / 2.0
+    return (mx - 28 + SWING[k] * 7, max(p0[1], p1[1]) + sag)
 
 def cape_ball_body():
     s, y = chain_down(3, 8, 3.4, 2.2)
@@ -392,15 +452,16 @@ def cape_chains(k):
         right = rv[0][0] > 128
         for a, b in zip(rv, rv[1:]):
             if right: a, b = (256 - a[0], a[1]), (256 - b[0], b[1])
-            pts = swag(a, b, 12, k)
-            if right: pts = [(256 - x, y) for x, y in pts]
-            s += chain_along(pts, 9, 3.8, 2.2)
+            c = swag(a, b, 12, k)
+            if right: a, b, c = [(256 - x, y) for x, y in (a, b, c)]
+            s += chain_curve(a, c, b, 10, 4.6, 2.4)[0]
     for x, y in CAPE_BALL_HANG:
         s += rot(x, y, -CAPE_SWING * SWING[k], cape_ball_body()[0])
-    # the rivet heads go back on top of the loops
+    # the studs go back on top of the loops
     for side in DRAPE_EDGE:
-        for x, y in drape_rivets(side): s += rivet(x, y, 3.4)
-    return (s, True)
+        for x, y in drape_rivets(side): s += stud(x, y)
+    # no cel shading here: on thin links running down-left its rim light washes the whole chain pale
+    return s
 
 def cape_spots():
     end = cape_ball_body()[1] - 6
@@ -411,60 +472,87 @@ def cape_spots():
     return out
 
 # ---------------------------------------------------------------- weapon: the ball and chain (right paw)
-FL_TOP = (0, -88)
-FL_ANG = (-12, 14, 36)          # left-high, top, right-high (frames 1, 2, 3)
+# a short handle tipped a little outward in the paw; the chain swings the ball through an arc above the paw
+# and the shoulder, about vertical in the world (the paw itself is turned 14 degrees)
+FL_TILT = 44                    # the handle's tilt in the paw: held out to the side, so the arc sits over the shoulder, clear of the face
+FL_EYE = (0, -36)               # the iron eye at the handle's top, in the handle's own space
+FL_ANG = (-4, 11, 26)           # world swing of the chain about vertical: left-high, top, right-high (frames 1, 2, 3); further left would cover the face
+FL_R, FL_D = 13, 76             # the ball's radius and its centre's distance from the eye
+
+def paw_to_body(x, y, extra=0):
+    """a point in the handle's space -> body space (the handle tilt, then RIGHT_HAND)"""
+    a = math.radians(extra)
+    x, y = x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)
+    t = math.radians(14)
+    return 166 + x * math.cos(t) - y * math.sin(t), 200 + x * math.sin(t) + y * math.cos(t)
+
+FL_PIVOT = paw_to_body(FL_EYE[0], FL_EYE[1] - 2, FL_TILT)
+
 def flail():
     s = ""
     # the leather wrist loop
-    loop = "M -4 14 Q -17 24 -4 31 Q 9 32 5 14"
+    loop = "M -4 10 Q -17 20 -4 27 Q 9 28 5 10"
     s += LN(loop, INK, 7.5) + LN(loop, "#7a4a2a", 4)
-    s += RC(-6, -82, 12, 102, WOOD, 4, 4) + LN("M -2 -76 L -2 14", "#a87444", 2)
-    s += LN("M 2 -60 L 3 -50 M 1 -30 L 2 -18", WOOD_DK, 1.6)
-    for y, hh in ((-86, 12), (-50, 8), (-14, 8), (14, 9)): s += RC(-8, y, 16, hh, IRON, 2.5, 3) + rivet(0, y + hh / 2.0, 1.8)
-    s += CI(FL_TOP[0], FL_TOP[1] - 2, 5, IRON_LT, 3) + CI(FL_TOP[0], FL_TOP[1] - 2, 2, IRON_DK, 0)
-    return RHAND(s)
+    # a short iron-banded wooden grip
+    s += RC(-6, -32, 12, 44, WOOD, 4, 4) + LN("M -2 -28 L -2 8", "#a87444", 2)
+    s += LN("M 2 -20 L 3 -12", WOOD_DK, 1.6)
+    for y, hh in ((-34, 9), (6, 8)): s += RC(-8, y, 16, hh, IRON, 2.5, 3) + rivet(0, y + hh / 2.0, 1.8)
+    s += LN("M -6 -33 L 6 -33", LANTERN, 1.4, 0.9)
+    s += CI(FL_EYE[0], FL_EYE[1] - 2, 5, IRON_LT, 3) + CI(FL_EYE[0], FL_EYE[1] - 2, 2, IRON_DK, 0)
+    return RHAND(rot(0, 0, FL_TILT, s))
 
-def flail_body():
-    """the chain and spiked ball pointing straight up from the handle's eye (0, 0)"""
-    s, y = chain_down(6, 10, 3.8, 2.4)
-    s += spiked_ball(0, y + 12, 14)
-    return '<g transform="scale(1,-1)">%s</g>' % s, y + 12
+def flail_ball_pos(ang):
+    a = math.radians(ang)
+    return FL_PIVOT[0] + math.sin(a) * FL_D, FL_PIVOT[1] - math.cos(a) * FL_D
 
 def flail_ball(k):
-    a = FL_ANG[(0, 1, 2, 1)[k]]
-    return (RHAND(rot(FL_TOP[0], FL_TOP[1] - 4, a, flail_body()[0])), True)
+    """the chain, distinct links sagging in a curve, and the rusty spiked ball at one point of the swing"""
+    ang = FL_ANG[(0, 1, 2, 1)[k]]
+    a = math.radians(ang)
+    px, py = FL_PIVOT
+    bx, by = flail_ball_pos(ang)
+    ex, ey = px + math.sin(a) * (FL_D - FL_R * 0.8), py - math.cos(a) * (FL_D - FL_R * 0.8)
+    # the middle sags below the line from the eye to the ball (to the right when it stands straight up)
+    nx, ny = (-math.cos(a), -math.sin(a)) if ang < 0 else (math.cos(a), math.sin(a))
+    bow = 4 + 9 * abs(math.sin(a))
+    c = ((px + ex) / 2.0 + nx * bow, (py + ey) / 2.0 + ny * bow)
+    s = chain_curve((px, py), c, (ex, ey), 11, 4.8, 2.4)[0]
+    s += spiked_ball(bx, by, FL_R)
+    # no cel shading: its rim light washes thin links pale
+    return s
 
 def flail_spots():
-    R = flail_body()[1]
     out = []
     for a in (FL_ANG[0], FL_ANG[2]):
-        x = FL_TOP[0] + math.sin(math.radians(a)) * R
-        y = FL_TOP[1] - 4 - math.cos(math.radians(a)) * R
-        p = rc(x, y)
+        p = bc(*flail_ball_pos(a))
         out.append([p[0] - 22, p[1] - 22, p[0] + 22, p[1] + 22])
     return out
 
 # ---------------------------------------------------------------- aura: the jailbreak (custom sprites)
 def key_sprite():
+    """a brass jail key: warm, so it shows against grey iron and the dark night alike"""
     k = ""
-    KEY = "#b4b9c2"
+    KEY = SW_GOLD
     k += P("M 7 2 L 7 8 L 10 8 L 10 5.5 L 12 5.5 L 12 9.5 L 14.5 9.5 L 14.5 2 Z", KEY, 2.4)
     k += P("M -2 -2.6 L 14.5 -2.6 L 14.5 2.6 L -2 2.6 Z", KEY, 2.4)
     k += '<path d="%s" transform="translate(-8 0)" fill="%s" fill-rule="evenodd" stroke="%s" stroke-width="2.4"/>' % (ring_path(7.5, 7.5, 3.6), KEY, INK)
-    k += LN("M -12 -3 Q -11 -6 -7 -6", "#ffffff", 1.2) + LN("M 0 -1 L 11 -1", "#ffffff", 0.9, 0.7)
+    # the shaded underside in rusty brass, a bright edge on top
+    k += LN("M 0 1.4 L 13.5 1.4", RUST_LT, 1.6) + LN("M -13.2 2 Q -12 6.2 -8 6.4 Q -4 6.2 -2.8 2", RUST_LT, 1.6)
+    k += LN("M -12 -3 Q -11 -6 -7 -6", "#fff6d8", 1.3) + LN("M 0 -1.2 L 11 -1.2", "#fff6d8", 0.9, 0.8)
     return sprite(rot(0, 0, -28, k), 32)
 
 def poster_sprite():
     p = ""
     p += P("M -10 -13 L 10 -13 L 10 7 L 6 13 L -10 13 Z", PARCH, 2)
     p += P("M 10 7 L 5 8 L 6 13 Z", "#c9b27a", 1.4)
-    p += RC(-8, -11, 16, 6, RED, 1, 0)
-    p += LN("M -6 -8 L -4.5 -8 M -3 -8 L -1 -8 M 0.5 -8 L 2 -8 M 3.5 -8 L 6 -8", PARCH, 1.4)
+    p += RC(-9, -12, 18, 8, RED, 1, 0)
+    p += LN("M -7 -8 L -5 -8 M -3.4 -8 L -1 -8 M 0.6 -8 L 2.6 -8 M 4.2 -8 L 7 -8", PARCH, 1.7)
     p += EL(0, 4, 3.4, 2.9, INK, 0) + "".join(CI(x, y, 1.3, INK, 0) for x, y in ((-3.6, -0.6), (-1.2, -2.2), (1.2, -2.2), (3.6, -0.6)))
     p += LN("M -6 10 L 3 10", "#b49a63", 1)
     return sprite(rot(0, 0, 8, p), 32)
 
 ART = "fx_stocks_jailbreak"
+LANTERN_GLOW = [-100, 250, 440, 300]
 SPARKC = [1, 0.8, 0.45]
 SET = {
     "key": "stocks", "name": "The Stockade", "zone": "stocks", "lua": "Stockade", "file": "stockade",
@@ -492,13 +580,13 @@ SET = {
          "svg": chest(), "layers": dict({"lock%d" % (k + 1): chest_lock(k) for k in range(3)}, tag=chest_tag_mask()),
          "anim": [
              {"kind": "flip", "keys": [K("stocks_chest", "lock%d" % i) for i in (1, 2, 3, 2)], "fps": 4},
-             {"kind": "scroll", "sprite": "a_shine", "mask": K("stocks_chest", "tag"), "scale": 60, "vx": 40, "vy": 0, "color": [1, 0.95, 0.8], "blend": "ADD", "alpha": 0.8},
+             {"kind": "scroll", "sprite": "a_shine", "mask": K("stocks_chest", "tag"), "scale": 44, "vx": 40, "vy": 0, "color": [1, 0.95, 0.8], "blend": "ADD", "alpha": 0.55},
          ]},
         {"id": "set_stocks_cape", "slot": "back", "kind": "back", "art": "stocks_cape", "name": "Ironknuckle's Chain-Hem Drape", "rarity": 4,
          "icon": "INV_Misc_Cape_04", "boss": "Bruegal Ironknuckle", "word": "cape",
          "svg": cape(), "layers": {"chains%d" % (k + 1): cape_chains(k) for k in range(3)},
          "anim": [
-             {"kind": "flip", "keys": [K("stocks_cape", "chains%d" % i) for i in (1, 2, 3, 2)], "fps": 5},
+             {"kind": "flip", "keys": [K("stocks_cape", "chains%d" % i) for i in (2, 3, 2, 1)], "fps": 5},   # a frame behind the pauldrons' swing
              {"kind": "glint", "sprite": "a_spark", "n": 2, "spots": cape_spots(), "size": [14, 22], "gap": [0.8, 2.2],
               "color": SPARKC, "blend": "ADD", "at": "front"},
          ]},
@@ -511,16 +599,23 @@ SET = {
               "color": [1, 0.8, 0.4], "blend": "ADD"},
          ]},
         {"id": "set_stocks_aura", "slot": "effect", "kind": "effect", "art": ART, "name": "Thredd's Jailbreak", "rarity": 4,
-         "icon": "INV_Misc_Key_14", "boss": "Bazil Thredd", "word": "aura", "glow": (1.0, 0.78, 0.35),
+         "icon": "INV_Misc_Key_14", "boss": "Bazil Thredd", "word": "aura", "glow": (1.0, 0.5, 0.2),
          "fx": {"layer": "back", "anim": "flicker"},
          "layers": {"key": key_sprite(), "poster": poster_sprite()},
          "anim": [
-             {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [1, 0.7, 0.3], "a": [0.15, 0.45], "speed": 4, "flicker": True,
+             # a dropped lantern's fire-orange light, low and off to one side (rect is x, y, w, h)
+             {"kind": "pulse", "sprite": "a_glow", "rect": LANTERN_GLOW, "color": [1, 0.55, 0.22], "a": [0.55, 1.0], "speed": 4, "flicker": True,
               "blend": "ADD", "at": "behind"},
-             {"kind": "particles", "sprite": "k_%s_key" % ART, "n": 4, "box": [100, 370, 412, 440], "vx": [-50, 50], "vy": [-80, -45], "life": [1.0, 1.6],
-              "size": [34, 44], "spin": [-5, 5], "at": "front"},
-             {"kind": "particles", "sprite": "k_%s_poster" % ART, "n": 4, "box": [40, 0, 472, 40], "vx": [-10, 10], "vy": [30, 50], "life": [3.0, 4.2],
-              "size": [40, 52], "spin": [-1, 1], "sway": 14, "at": "front"},
+             # keys flung up from the floor on both sides, arcing out against the dark
+             {"kind": "particles", "sprite": "k_%s_key" % ART, "n": 2, "box": [30, 400, 130, 450], "vx": [-70, -25], "vy": [-120, -70], "life": [1.0, 1.6],
+              "size": [54, 68], "spin": [-5, 5], "at": "front"},
+             {"kind": "particles", "sprite": "k_%s_key" % ART, "n": 2, "box": [382, 400, 482, 450], "vx": [25, 70], "vy": [-120, -70], "life": [1.0, 1.6],
+              "size": [54, 68], "spin": [-5, 5], "at": "front"},
+             # wanted posters fluttering down two side lanes, clear of the helm
+             {"kind": "particles", "sprite": "k_%s_poster" % ART, "n": 2, "box": [10, 0, 100, 40], "vx": [-8, 4], "vy": [30, 50], "life": [3.0, 4.2],
+              "size": [40, 52], "spin": [-2, 2], "sway": 24, "at": "front"},
+             {"kind": "particles", "sprite": "k_%s_poster" % ART, "n": 2, "box": [412, 0, 502, 40], "vx": [-4, 8], "vy": [30, 50], "life": [3.0, 4.2],
+              "size": [40, 52], "spin": [-2, 2], "sway": 24, "at": "front"},
              {"kind": "glint", "sprite": "a_spark", "n": 3, "spots": [[60, 420, 452, 470]], "size": [14, 22], "gap": [0.4, 1.2],
               "color": SPARKC, "blend": "ADD", "at": "front"},
          ]},
