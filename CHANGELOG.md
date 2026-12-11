@@ -23,31 +23,14 @@
 - Daily quests are Faire Bounties now, paying twice their old TapCoins plus tickets. One bounty fills up on its own while your cat fights, your first reroll each day is free, and if you forget to claim a finished bounty you still get it the next day.
 - Claim all three for Silas's Purse: TapCoins, tickets, a Time-Lock Coffer that pays more the longer you wait, and a stamp on your weekly punch card.
 
-**Deepdelve: dig from the Fargodeep Mine down to Ragnaros**
-- Every cat can dive. Open the mine with the pick button in the Professions header or with /tcf delve, and your cat puts on a candle helmet and digs down from Elwynn Forest. Click a block to swing, hold to keep digging.
-- Each dive lasts as long as your lantern oil. Press Head Up to climb out and turn your haul into Glimmer, the mine's own currency.
-- Ten layers, from the Flooded Deadmines and Uldaman to Blackrock Depths and the Molten Core, with falling rock, floods, lava and creatures from kobolds to Molten Giants to bonk.
-- Break into Ragnaros's chamber and the Firelord wakes up shouting "TOO SOON". Dig his Sulfuron veins and last the 30 seconds while he throws your cat about, for 25% more haul and the title Waker of the Firelord.
-- Crack geodes, follow treasure maps, collect the Deepdelver's Regalia set, and spend Glimmer on a better pickaxe, a Mine Cart and a Drill Rig that digs while you're away.
-- Dives bring ore, Trade Gold, rare finds and a few TapCoins a day. Selling your business never resets the mine.
-
 **The Tycoon's Monument and the Goldsmith's Exchange**
 - The statue button next to Bag on the Professions page opens the Tycoon's Monument, a statue of your cat that all your cats build together with Trade Gold. Selling a business never takes it down.
 - Each tier gives every cat 1% more Trade Gold and a one-time TapCoin reward: 50 TapCoins per tier number, up to 1,000. Tier 1 costs 120,000 Trade Gold.
 - It turns bronze at tier 5, silver at 10, gold at 15, mithril at 20 and diamond at 30, with the titles Tycoon, Trade Prince and Magnate along the way.
 - From tier 1, a goblin goldsmith sells you TapCoins for Trade Gold, up to 5,000 a week for your whole account. Each coin costs a little more than the last, and the prices start fresh every week. The Leaderboard has a new Tycoons board.
 
-**Four profession mini-games**
-- Each game has its own card in its profession's tab: Rush Hour in Cooking, Cross-Pollination in Herbalism, Pattern Stitch in Tailoring and The Rare Hunt in your skinning grounds. The card shows how many rounds are ready and glows when something is waiting.
-- Rounds come back over time and pay Trade Gold and guild reputation, and most pay a few TapCoins a day. Every game has upgrades, helpers who work while you're away, and titles and looks to earn.
-- A cat that can't play a game yet can try one free practice round from that profession's tab.
-- Pattern Stitch (Tailoring), for Mage, Priest and Warlock cats: follow the chalk line across the cloth, dodge the pins and sew through glints. There are 18 Classic patterns with 3 stars each, titles up to Royal Tailor and Bobbin, a white cat companion.
-- The Rare Hunt (Skinning), for Rogue, Druid, Hunter and Shaman cats once they own two hunting grounds: track the freshest prints, creep up and freeze when the beast looks your way, then skin it cleanly. New leads turn up every few hours. There are nine rare beasts, from Humar the Pridelord to Magmadar and Princess Huhuran, and every hunt plays a little differently. A beast's first Perfect hunt earns its trophy and some TapCoins, and Spoor, the tracks you collect, builds your Hunting Camp.
-- Cross-Pollination (Herbalism), once your cat has learned Herbalism: fly a fuzzy bee with your mouse and carry pollen between glowing flowers of the same colour, with no clicking. Cross two colours to breed one of 12 hybrids, 9 of them secret. Every 3 you find makes your garden grow faster, and a lucky pair can breed a Black Lotus. Look out for a Flower Crown and a Tiny Bumblebee.
-- Rush Hour at the Lion's Pride (Cooking), once your cat has learned Cooking: run the Goldshire kitchen for 75 seconds. Cook, plate while the pot glows gold and serve each order. VIPs tip double. Dishes you serve can raise your Cooking skill without using your ingredients, and you rise from Dishwasher to Head Chef for a Lion's Pride Apron and a Golden Ladle.
-
 **Trade Quests and Weekly Commissions**
-- New daily quests for your professions: work orders, crafting, glints, your garden, fishing, cooking, bandages, Deepdelve dives and the mini-games. A weekly Master Artisan quest too.
+- New daily quests for your professions: work orders, crafting, glints, your garden, fishing, cooking and bandages. A weekly Master Artisan quest too.
 - Once a cat has opened its third spot, the Quests tab posts Weekly Commissions every Tuesday. They need ore, leather and cloth, so your cats work together.
 - They pay TapCoins, a chest and Commission Seals for the Grand Artisan title and three new companion cats.
 - Weekly Commissions and weekly quests pay Prize Tickets too.

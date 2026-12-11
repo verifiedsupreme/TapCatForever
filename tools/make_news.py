@@ -12,7 +12,7 @@ import os, re
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
 HIGHLIGHTS = {
-    "1.8.0": "The Darkmoon Faire, a mine to dig down to Ragnaros, four profession mini-games and the Tycoon's Monument, plus Trade Quests, enchanting, dyes and more.",
+    "1.8.0": "The Darkmoon Faire and the Tycoon's Monument, plus Trade Quests, the Hall of Renown, enchanting, dyes, companion treats and more.",
     "1.7.13": "Renown fixes: boosted clicks no longer count Renown twice, the Professions page can't get stuck, and changing your computer's clock no longer pays out.",
     "1.7.12": "Real dungeons now give looks: finish one in WoW for its whole cosmetic set and companion. Gear comes from Adventure, and the Casino has lucky odds.",
     "1.7.11": "Join the TapCat Discord: find the link at the top of Settings, and claim 3 Heroic Caches as a thank you for joining.",

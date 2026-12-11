@@ -18,7 +18,7 @@ Dress it up
 Hundreds of hats, capes, skins and tap effects, eleven animated dungeon sets with flames, frost and stars, and real gear that shows on your cat. Shift-click anything to try it on first. The rarest skins drop from Ragnaros, Nefarian and Kel'Thuzad, and the Darkmoon Faire deals out prizes of its own.
 
 Run a business
-Mining, skinning or tailoring for your class, with spots, helpers and upgrades that work even while you're offline. Craft real gear, unlock herbalism, first aid, fishing and cooking, and sell up for Renown to grow even faster. Play a mini-game for your trade, dig down to Ragnaros in Deepdelve and build a Tycoon's Monument with your Trade Gold.
+Mining, skinning or tailoring for your class, with spots, helpers and upgrades that work even while you're offline. Craft real gear, unlock herbalism, first aid, fishing and cooking, and sell up for Renown to grow even faster. Then build a Tycoon's Monument with your Trade Gold.
 
 Grow a garden
 26 real Classic herbs from Peacebloom to Icecap, a different seed in every plot, and Bramble the gardener, who harvests and replants while you're away and trains from Apprentice to Master. Lucky harvests bring Swiftthistle, Wildvine and Black Lotus.
@@ -38,8 +38,6 @@ A big window with your cat and its gear, fold the character panel away, or switc
 WHAT'S NEW IN 1.8
 
 • The Darkmoon Faire: earn Prize Tickets by playing and draw real Darkmoon cards from Sayge's deck. The odds are always shown. Complete Gilded decks, collect the Darkmoon Carnival set and chase a new featured Legendary every two weeks.
-• Deepdelve: your cat puts on a candle helmet and digs from the Fargodeep Mine through ten layers of Azeroth, all the way down to Ragnaros's chamber, for ore, geodes, treasure maps and a new set.
-• Four profession mini-games: Pattern Stitch for Tailoring, The Rare Hunt for Skinning, Cross-Pollination for Herbalism and Rush Hour at the Lion's Pride for Cooking, each with its own upgrades, titles and looks.
 • The Tycoon's Monument: a statue of your cat that all your cats build together with Trade Gold, from stone to diamond, with a goblin goldsmith who trades your Trade Gold for TapCoins.
 • And lots more: profession quests and weekly commissions, a satchel of potions and food your cat uses in battle, enchanting, dyes for your cat's gear, treats for your companions, the Hall of Renown and a fairer Renown pace.
 • Earlier in 1.7: Professions 2.0 with rare finds, named helpers, guilds and work orders, Masterwork gear, a Renown shop and 11 legendary crafted sets.
