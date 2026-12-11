@@ -63,6 +63,7 @@ Sets\CityOfDalaran.lua
 Sets\DrownedCity.lua
 Sets\KroldokStronghold.lua
 Sets\AlcazMasquerade.lua
+Sets\BlackmawHold.lua
 Abilities.lua
 SpellKitData.lua
 CustomGear.lua
