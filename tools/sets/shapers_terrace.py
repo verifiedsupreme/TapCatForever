@@ -21,13 +21,15 @@ IVORY, IVORY2 = "#f3e8c8", "#cdbd94"
 VINE, VINE2 = "#6b7a2c", "#4a5520"
 # the crystals: (base, light, dark)
 RED = ("#ff4636", "#ffb4a6", "#b81e1a")
-BLUE = ("#2f9bff", "#b6e2ff", "#1458b8")
+BLUE = ("#2a74ff", "#a8c4ff", "#1440b8")
 YEL = ("#ffd21f", "#fff4a6", "#c48a00")
 GRN = ("#35d65e", "#b8ffc6", "#13893a")
 HEART = ("#ff3f7c", "#ffc0d4", "#b0164a")
 # the light each crystal adds when it is lit (drawn with ADD, so deep colours stay their own hue)
-LIT = {RED: "#d0200c", BLUE: "#0a3cf0", YEL: "#b08800", GRN: "#0aa02c"}
+LIT = {RED: "#d0200c", BLUE: "#0018ff", YEL: "#b08800", GRN: "#0aa02c"}
 CRYSTALS = (RED, BLUE, YEL, GRN)
+# the bright core of a lit crystal (blue gets a violet-white one: a cyan core turned it teal next to the green)
+CORE = {BLUE: "#7d8cff"}
 RGB = {RED: [1.0, 0.32, 0.24], BLUE: [0.3, 0.66, 1.0], YEL: [1.0, 0.86, 0.22], GRN: [0.32, 1.0, 0.45]}
 
 def A(part): return "shapers_" + part
@@ -70,7 +72,7 @@ def crystal_glow(x, y, w, h, col, ang=0, r=None):
     lit = LIT.get(col, base)
     r = r or max(w, h) * 0.75
     return blur(CI(x, y, r, lit, 0)) + P(pts_d(crystal_pts(x, y, w * 0.85, h * 0.85, ang)), lit, 0) + \
-        P(pts_d(crystal_pts(x, y, w * 0.35, h * 0.4, ang)), li, 0)
+        P(pts_d(crystal_pts(x, y, w * 0.35, h * 0.4, ang)), CORE.get(col, li), 0)
 
 def glyph(x, y, r, col, w=2):
     """a small titan glyph: a ring cut by a bar, two ticks"""
@@ -79,8 +81,8 @@ def glyph(x, y, r, col, w=2):
             LN("M %.1f %.1f L %.1f %.1f M %.1f %.1f L %.1f %.1f" % (x - r * 1.6, y, x - r * 1.1, y, x + r * 1.1, y, x + r * 1.6, y), col, w))
 
 # ---------------------------------------------------------------- crown: Nanaya's Four-Crystal Crown (head space)
-CROWN_X = (78, 104, 152, 178)
-CROWN_CY = (46, 40, 40, 46)
+CROWN_X = (88, 109, 147, 168)   # close to the centre, so the hammer head never covers the green one
+CROWN_CY = (45, 39, 39, 45)
 CROWN_W, CROWN_H = (17, 19, 19, 17), (30, 36, 36, 30)
 BAND = "M 48 100 Q 128 80 208 100 L 206 74 Q 128 54 50 74 Z"
 
@@ -105,16 +107,16 @@ def crown():
         s += LN(setting(x, w - 2, sh - 6).replace(" Z", ""), GOLD, 2.2)
     # the tall centre spike with a titan glyph
     cx = 128
-    spike = pts_d([(cx - 13, 62), (cx - 13, 34), (cx - 6, 22), (cx, 6), (cx + 6, 22), (cx + 13, 34), (cx + 13, 62)])
+    spike = pts_d([(cx - 11, 62), (cx - 11, 34), (cx - 5, 22), (cx, 6), (cx + 5, 22), (cx + 11, 34), (cx + 11, 62)])
     s += P(spike, GOLD, 4) + LN("M %d 58 L %d 36 L %d 18" % (cx - 7, cx - 7, cx - 2), GOLDL, 2.2)
     s += glyph(cx, 40, 4.5, BRZ2, 2.2)
     # the band: bronze with gold rims and stepped titan plates
     s += P(BAND, BRZ, 5)
     s += LN("M 52 79 Q 128 59 204 79", GOLD, 3.5) + LN("M 50 95 Q 128 75 206 95", GOLD, 3.5)
-    for x in (64, 90, 116, 140, 166, 192):
+    for x in (66, 98, 158, 190):
         yt = band_top(x)
         s += LN("M %d %.1f L %d %.1f" % (x, yt + 8, x, yt + 19), BRZ2, 2.4)
-    for x in (77, 103, 153, 179):
+    for x in CROWN_X:
         yt = band_top(x)
         s += P(pts_d([(x - 6, yt + 13.5), (x, yt + 9), (x + 6, yt + 13.5), (x, yt + 18)]), GOLD, 2)
     s += RC(cx - 9, band_top(cx) + 6, 18, 14, GOLD, 2, 2.5) + glyph(cx, band_top(cx) + 13, 3, BRZ2, 1.8)
@@ -129,14 +131,15 @@ def crown_glow(i):
 
 # ---------------------------------------------------------------- shoulders: Titanosaur Back-Plate Pauldrons (body space)
 def plate_d(bx, by, ang, L, W, s=1.0):
-    """a dinosaur back plate rising from (bx, by), leaning ang degrees, scaled by s about its base"""
-    pts = [(-W * 0.5, 0), (-W * 0.62, -L * 0.42), (-W * 0.3, -L * 0.85), (0, -L), (W * 0.36, -L * 0.8), (W * 0.6, -L * 0.38), (W * 0.5, 0)]
+    """a pointed stegosaur back plate rising from (bx, by), leaning ang degrees, scaled by s about its base"""
+    pts = [(-W * 0.5, 0), (-W * 0.6, -L * 0.36), (-W * 0.34, -L * 0.72), (0, -L), (W * 0.34, -L * 0.72), (W * 0.6, -L * 0.36), (W * 0.5, 0)]
     pts = [rot((bx + x * s, by + y * s), ang, (bx, by)) for x, y in pts]
     p = pts
-    return ("M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" %
+    return ("M %.1f %.1f Q %.1f %.1f %.1f %.1f L %.1f %.1f L %.1f %.1f Q %.1f %.1f %.1f %.1f Z" %
             (p[0] + p[1] + p[2] + p[3] + p[4] + p[5] + p[6]))
 
-PLATES = [(-32, -6, -78, 40, 30), (-20, -16, -48, 54, 36), (-2, -20, -16, 46, 32)]   # dx, dy, lean, length, width
+PLATES = [(-22, -6, -60, 46, 30), (-12, -16, -34, 72, 38), (2, -20, -10, 62, 32)]   # dx, dy, lean, length, width
+PLATE, PLATE2 = "#a8632c", "#6e3c1a"   # the plates' deep bronze and their scale lines
 
 def dome_d():
     cx, cy = SH_C
@@ -149,18 +152,22 @@ def pauldron():
     for dx, dy, a, L, W in PLATES:
         bx, by = cx + dx, cy + dy
         s += P(plate_d(bx, by, a, L, W), GOLD, 4.5)
-        s += P(plate_d(bx, by, a, L, W, 0.74), JUN, 0)
-        # scaly ridges across the plate
-        for f in (0.25, 0.45, 0.62):
-            p0 = rot((bx - W * 0.28, by - L * f), a, (bx, by)); p1 = rot((bx, by - L * f - 5), a, (bx, by)); p2 = rot((bx + W * 0.28, by - L * f), a, (bx, by))
-            s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (p0 + p1 + p2), JUN2, 2.2)
-        hi0, hi1 = rot((bx - W * 0.2, by - L * 0.2), a, (bx, by)), rot((bx - W * 0.12, by - L * 0.58), a, (bx, by))
-        s += LN("M %.1f %.1f L %.1f %.1f" % (hi0 + hi1), JUNL, 2.4, .9)
-        s += P(plate_d(bx, by, a, L, W, 0.74), "none", 1.6)
+        s += P(plate_d(bx, by, a, L, W, 0.78), PLATE, 0)
+        # scale lines across the plate and a dark ridge up its middle
+        for f in (0.22, 0.4, 0.56):
+            p0 = rot((bx - W * 0.26, by - L * f), a, (bx, by)); p1 = rot((bx, by - L * f - 5), a, (bx, by)); p2 = rot((bx + W * 0.26, by - L * f), a, (bx, by))
+            s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (p0 + p1 + p2), PLATE2, 2)
+        r0, r1 = rot((bx, by), a, (bx, by)), rot((bx, by - L * 0.74), a, (bx, by))
+        s += LN("M %.1f %.1f L %.1f %.1f" % (r0 + r1), TAR, 3.2)
+        hi0, hi1 = rot((bx - W * 0.2, by - L * 0.16), a, (bx, by)), rot((bx - W * 0.14, by - L * 0.52), a, (bx, by))
+        s += LN("M %.1f %.1f L %.1f %.1f" % (hi0 + hi1), BRZL, 2.4, .9)
+        s += P(plate_d(bx, by, a, L, W, 0.78), "none", 1.6)
     # the bronze titan cup, its rim and a glyph
     s += P(dome_d(), BRZ, 5)
-    for dx in (-26, -10, 8):
-        s += LN("M %d %d L %d %d L %d %d" % (cx + dx - 6, cy - 4, cx + dx, cy - 12, cx + dx + 6, cy - 4), BRZ2, 2.4)
+    for k, dy in enumerate((-12, -2)):
+        s += LN("M %d %d Q %d %d %d %d" % (cx - 34, cy + dy + 4, cx - 6, cy + dy - 8, cx + 26, cy + dy + 2), BRZ2, 2.4)
+    for dx in (-22, 10):
+        s += CI(cx + dx, cy - 14, 2.6, GOLD, 1.6)
     s += LN("M %d %d Q %d %d %d %d" % (cx - 30, cy - 16, cx - 14, cy - 22, cx + 4, cy - 21), BRZL, 2.4, .9)
     rim = "M %d %d Q %d %d %d %d" % (cx - 38, cy + 8, cx - 6, cy + 22, cx + 30, cy + 6)
     s += LN(rim, INK, 12) + LN(rim, GOLD, 8) + LN(rim, GOLDL, 2)
@@ -173,7 +180,7 @@ def pauldron_mask():
     s = ""
     for dx, dy, a, L, W in PLATES:
         bx, by = cx + dx, cy + dy
-        s += '<path d="%s %s" fill="#ffffff" fill-rule="evenodd"/>' % (plate_d(bx, by, a, L, W), plate_d(bx, by, a, L, W, 0.74))
+        s += '<path d="%s %s" fill="#ffffff" fill-rule="evenodd"/>' % (plate_d(bx, by, a, L, W), plate_d(bx, by, a, L, W, 0.78))
     s += P(dome_d(), "#000000", 0)   # the cup hides the plates' feet
     rim = "M %d %d Q %d %d %d %d" % (cx - 38, cy + 8, cx - 6, cy + 22, cx + 30, cy + 6)
     s += LN(rim, "#ffffff", 9) + CI(cx - 6, cy + 4, 7, "#ffffff", 0)
@@ -200,7 +207,10 @@ def frill_clip():
 
 def chest():
     s = P(BODY_OUT, TAR, 5)
-    s += LN("M 94 128 Q 86 170 92 212", TAR3, 2.5) + LN("M 162 128 Q 170 170 164 212", TAR3, 2.5)
+    # a bronze trim along the tar vest's edge, so the tar black reads on dark fur
+    s += frill_clip() + '<g clip-path="url(#shfrill)">%s</g>' % (LN(BODY_OUT.replace(" Z", ""), BRZ, 14) + LN(BODY_OUT.replace(" Z", ""), INK, 3.5).replace('opacity="1"', 'opacity=".8"'))
+    s += P(BODY_OUT, "none", 5)
+    s += LN("M 96 132 Q 88 170 94 210", TAR3, 2.5) + LN("M 160 132 Q 168 170 162 210", TAR3, 2.5)
     fr = ""
     # horn spikes at the frill's spokes (behind the frill)
     for i, (x, y) in enumerate(frill_pts(62)):
@@ -209,17 +219,17 @@ def chest():
         tip = (FRILL_C[0] + math.cos(a) * 78 * 1.08, FRILL_C[1] + math.sin(a) * 78)
         side = (math.cos(a + 1.57) * 5, math.sin(a + 1.57) * 5)
         fr += P(pts_d([(x + side[0], y + side[1]), tip, (x - side[0], y - side[1])]), IVORY, 3)
-    fr += P(frill_d(), JUN, 4.5)
-    # alternating lobes and ribs
+    # the frill: bronze, with a gold scalloped edge and green scale spots inside the lobes
+    fr += P(frill_d(), BRZ, 4.5)
+    fr += LN(frill_d(), GOLD, 12) + LN(frill_d(r=55), BRZ2, 2.2)
     for i in range(7):
         a = math.radians(192 + 156.0 * (i + 0.5) / 7)
-        x1, y1 = FRILL_C[0] + math.cos(a) * 68 * 1.08, FRILL_C[1] + math.sin(a) * 68
-        if i % 2 == 0:
-            fr += EL(FRILL_C[0] + math.cos(a) * 50 * 1.08, FRILL_C[1] + math.sin(a) * 50, 6, 4, JUNL, 0, math.degrees(a) + 90)
-        fr += LN("M %.1f %.1f L %.1f %.1f" % (FRILL_C[0] + math.cos(a) * 24, FRILL_C[1] + math.sin(a) * 22, x1, y1), JUN2, 2.4)
+        for rr, sz in ((46, 5.5), (32, 4)):
+            fr += EL(FRILL_C[0] + math.cos(a) * rr * 1.08, FRILL_C[1] + math.sin(a) * rr, sz, sz * 0.7, JUN, 1.8, math.degrees(a) + 90)
     for i, (x, y) in enumerate(frill_pts(62)):
         if i in (0, 7): continue
-        fr += LN("M %.1f %.1f L %.1f %.1f" % (FRILL_C[0] + (x - FRILL_C[0]) * 0.4, FRILL_C[1] + (y - FRILL_C[1]) * 0.4, x, y), JUN2, 3)
+        fr += LN("M %.1f %.1f L %.1f %.1f" % (FRILL_C[0] + (x - FRILL_C[0]) * 0.4, FRILL_C[1] + (y - FRILL_C[1]) * 0.4, x, y), BRZ2, 3)
+        fr += LN("M %.1f %.1f L %.1f %.1f" % (FRILL_C[0] + (x - FRILL_C[0]) * 0.45 - 2, FRILL_C[1] + (y - FRILL_C[1]) * 0.45, x - 2, y + 1), BRZL, 1.4, .7)
     # the titan gold collar ring around the heart
     fr += '<path d="M %d %d A 34 30 0 0 1 %d %d" fill="none" stroke="%s" stroke-width="12"/>' % (FRILL_C[0] - 34, FRILL_C[1], FRILL_C[0] + 34, FRILL_C[1], INK)
     fr += '<path d="M %d %d A 34 30 0 0 1 %d %d" fill="none" stroke="%s" stroke-width="7"/>' % (FRILL_C[0] - 34, FRILL_C[1], FRILL_C[0] + 34, FRILL_C[1], GOLD)
@@ -249,12 +259,16 @@ def chest_heart():
     return blur(CI(128, 180, 20, HEART[0], 0)) + CI(128, 180, 9, HEART[1], 0) + CI(128, 180, 4, "#ffffff", 0)
 
 # ---------------------------------------------------------------- cape: Vitrix's Regrowth Drape (side drapes)
-def leaf(x, y, ang, L, col, ink=2.5):
+SHARD_W, SHARD_H = 13, 27
+VINEK = "#2f3a16"   # the vine: a dark olive, so it reads on the green drape
+
+def leaf(x, y, ang, L, col, ink=3.5):
+    """a broad leaf: wide enough that the cel shading's light rim stays a rim, not a halo"""
     tip = (x + math.sin(math.radians(ang)) * L, y - math.cos(math.radians(ang)) * L)
-    n = (math.cos(math.radians(ang)) * L * 0.5, math.sin(math.radians(ang)) * L * 0.5)
+    n = (math.cos(math.radians(ang)) * L * 0.62, math.sin(math.radians(ang)) * L * 0.62)
     mx, my = (x + tip[0]) / 2, (y + tip[1]) / 2
     d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (x, y, mx + n[0], my + n[1], tip[0], tip[1], mx - n[0], my - n[1], x, y)
-    return P(d, col, ink) + LN("M %.1f %.1f L %.1f %.1f" % (x, y, mx * 0.4 + tip[0] * 0.6, my * 0.4 + tip[1] * 0.6), JUN2, 1.4)
+    return P(d, col, ink) + LN("M %.1f %.1f L %.1f %.1f" % (x, y, mx * 0.4 + tip[0] * 0.6, my * 0.4 + tip[1] * 0.6), JUN2, 2)
 
 def vine_pts(side):
     pts = qpts(*side, n=9)
@@ -270,82 +284,104 @@ def shard_spots():
         vp, sg = vine_pts(side)
         for i in (3, 5, 7):
             x, y = vp[i]
-            spots.append((x + sg * 4, y, -sg * 18 if i != 5 else sg * 14))
+            spots.append((x + sg * 3, y, -sg * 16 if i != 5 else sg * 12))
     return spots
+
+def clasp(x, y):
+    """a titan-gold clasp: a gold diamond with a bronze glyph, pinned at the top of a drape"""
+    return (P(pts_d([(x - 12, y), (x, y - 11), (x + 12, y), (x, y + 11)]), GOLD, 3.5) +
+            LN("M %d %d L %d %d" % (x - 6, y - 3, x, y - 8), GOLDL, 2, .9) + glyph(x, y, 2.6, BRZ2, 1.6))
 
 def cape():
     s = "".join(P(p, JUN, 5) for p in DRAPE_OUT) + "".join(P(p, JUN2, 3) for p in DRAPE_IN)
     for side in DRAPE_EDGE:
         pts = qpts(*side, n=9)
         sg = 1 if pts[0][0] < 128 else -1
-        # leaves along the outer edge, pointing out and down
-        for i, (x, y) in enumerate(qpts(*side, n=6)[1:]):
-            s += leaf(x - sg * 4, y, -sg * (62 + i * 16), 22 + (i % 2) * 4, JUN if i % 2 else "#7cc94e", 3)
+        # broad leaves along the outer edge, overlapping one another, their bases tucked into the drape
+        for i, (x, y) in enumerate(qpts(*side, n=7)[1:]):
+            s += leaf(x + sg * 5, y, -sg * (64 + i * 13), 26 + (i % 2) * 4, JUN if i % 2 else "#6cbd45", 4.2)
         # the vine winding down, with small leaves
         vp, _ = vine_pts(side)
         d = "M %.1f %.1f" % vp[0] + "".join(" L %.1f %.1f" % p for p in vp[1:])
-        s += LN(d, INK, 6) + LN(d, VINE, 3.5)
+        s += LN(d, INK, 7.5) + LN(d, VINEK, 4.5)
         for i in (2, 4, 6, 8):
             x, y = vp[i]
-            s += leaf(x, y, sg * (40 if i % 4 else -30) + (0 if sg > 0 else 0), 11, JUNL, 2)
-    # green crystal shards threaded on the vine
+            s += leaf(x, y, sg * (40 if i % 4 else -30), 12, JUNL, 2.4)
+    # green crystal shards threaded on the vine: big, ink-outlined, with a light facet
     for x, y, a in shard_spots():
-        s += crystal(x, y, 9, 20, GRN, a, 2.8)
-    # titan gold clasps at the top
-    for x in (80, 176):
-        s += P(pts_d([(x - 9, 114), (x, 106), (x + 9, 114), (x, 122)]), GOLD, 3)
+        s += crystal(x, y, SHARD_W, SHARD_H, GRN, a, 3.4)
+    # titan gold clasps at the top of each drape
+    for x in (58, 198):
+        s += clasp(x, 128)
     return s
 
 def cape_shards():
-    return "".join(crystal_glow(x, y, 9, 20, GRN, a, r=14) for x, y, a in shard_spots())
+    return "".join(crystal_glow(x, y, SHARD_W, SHARD_H, GRN, a, r=11) for x, y, a in shard_spots())
 
 # ---------------------------------------------------------------- hammer: Thunderhoof's Thundering Hammer (right paw)
-HEAD_Y = -150
+HEAD_Y = -156
+HX, HS = 12, 0.8   # the head sits a little right of the haft and is drawn at 0.8, so it clears the crown's crystals
+KER, KER2, KERL = "#4a3328", "#2e1f1a", "#7a5a44"   # hoof keratin
+
+def head_tf(s):
+    return '<g transform="translate(%d %d) scale(%s)">%s</g>' % (HX, HEAD_Y, HS, s)
+
 def hammer():
-    s = RC(-5, -128, 10, 166, BRZ2, 4, 4)
-    s += LN("M -2 -122 L -2 32", BRZL, 2, .8)
-    for y in (-100, -54, -8): s += RC(-8, y, 16, 8, GOLD, 2, 3)
+    top = HEAD_Y + 12
+    s = RC(-5, top, 10, 38 - top, BRZ2, 4, 4)
+    s += LN("M -2 %d L -2 32" % (top + 6), BRZL, 2, .8)
+    s += RC(-8, -110, 16, 8, GOLD, 2, 3)
+    # dark tar grip wraps over the lower haft, between two gold rings
+    s += RC(-7, -64, 14, 86, TAR, 3, 3.5)
+    for y in range(-58, 18, 10):
+        s += LN("M -6 %d L 6 %d" % (y + 6, y), TAR3, 2.6)
+    for y in (-72, 22): s += RC(-8, y, 16, 8, GOLD, 2, 3)
     s += P(pts_d([(-7, 34), (7, 34), (10, 42), (0, 52), (-10, 42)]), GOLD, 3.5)
-    y = HEAD_Y
-    # the hoof end: a rounded titan-bronze hoof with ivory toenails on its face
-    hoof = "M -20 %d Q -60 %d -60 %d Q -60 %d -20 %d Z" % (y - 30, y - 30, y, y + 30, y + 30)
-    s += P(hoof, BRZ, 4.5)
-    s += LN("M -26 %d Q -50 %d -50 %d" % (y - 22, y - 20, y - 4), BRZL, 2.6, .9)
-    for ty in (-17, 0, 17):
-        s += P("M -50 %d Q -66 %d -50 %d Z" % (y + ty - 8, y + ty, y + ty + 8), IVORY, 3)
-        s += LN("M -54 %d Q -58 %d -54 %d" % (y + ty - 4, y + ty, y + ty + 4), IVORY2, 1.4)
+    h = ""
+    # the hoof end: a cloven keratin hoof whose two toes face the viewer, each capped with a big ivory toenail
+    hoof = "M -22 -26 L -44 -32 Q -62 -30 -64 -14 L -56 -2 L -64 10 Q -62 30 -44 32 L -22 26 Z"
+    h += P(hoof, KER, 4.5)
+    h += LN("M -28 -22 Q -42 -26 -52 -22", KERL, 2.6, .9)
+    h += LN("M -60 -2 L -40 -1", KER2, 3.5)   # the cleft between the toes
+    for ty, sg in ((-15, -1), (15, 1)):
+        nail = "M -46 %d Q -66 %d -66 %d Q -66 %d -46 %d Q -54 %d -46 %d Z" % (ty - 11, ty - 12, ty, ty + 12, ty + 11, ty, ty - 11)
+        h += P(nail, IVORY, 3.5)
+        h += LN("M -60 %d Q -62 %d -60 %d" % (ty - 6, ty, ty + 6), "#ffffff", 2, .8)
+        h += LN("M -51 %d Q -55 %d -51 %d" % (ty - 6, ty, ty + 6), IVORY2, 1.8)
+    h += RC(-28, -30, 9, 60, GOLD, 2, 3.5)   # the gold cuff where the hoof meets the head
     # the block and the titan-gold striking face
-    s += P(pts_d([(-24, y - 28), (24, y - 28), (32, y - 20), (32, y + 20), (24, y + 28), (-24, y + 28)]), BRZ, 4.5)
-    s += P(pts_d([(30, y - 32), (44, y - 24), (44, y + 24), (30, y + 32)]), GOLD, 4)
-    s += LN("M 35 %d L 35 %d" % (y - 22, y + 20), GOLDL, 2.2)
-    s += RC(-24, y - 32, 8, 64, GOLD, 2, 3.5)
-    for gy in (-18, 18): s += glyph(14, y + gy, 3, BRZ2, 1.8)
+    h += P(pts_d([(-20, -28), (20, -28), (28, -20), (28, 20), (20, 28), (-20, 28)]), BRZ, 4.5)
+    h += P(pts_d([(26, -32), (40, -24), (40, 24), (26, 32)]), GOLD, 4)
+    h += LN("M 31 -22 L 31 20", GOLDL, 2.2)
+    for gy in (-18, 18): h += glyph(14, gy, 3, BRZ2, 1.8)
     # the yellow crystal set in the head
-    s += P(pts_d(crystal_pts(4, y, 22, 38)), GOLD, 3.5)
-    s += crystal(4, y, 16, 30, YEL, 0, 3)
-    return RHAND(s)
+    h += P(pts_d(crystal_pts(2, 0, 22, 38)), GOLD, 3.5)
+    h += crystal(2, 0, 16, 30, YEL, 0, 3)
+    return RHAND(s + head_tf(h))
 
 def hammer_glow():
-    return RHAND(crystal_glow(4, HEAD_Y, 16, 30, YEL, r=26))
+    return RHAND(head_tf(crystal_glow(2, 0, 16, 30, YEL, r=26)))
 
 def crackle(k):
+    """bolts from the head out to the right and up, away from the cat's head and crown"""
     rnd = random.Random(70 + k * 13)
     s = ""
     for j in range(3):
-        a = math.radians(rnd.uniform(0, 360) + j * 120)
-        r0, r1 = 26, 50 + rnd.random() * 10
+        a = math.radians(-110 + 50 * j + rnd.uniform(0, 50))
+        r0, r1 = 30, 54 + rnd.random() * 10
         pts = []
         for t in range(6):
             rr = r0 + (r1 - r0) * t / 5.0
-            aa = a + (rnd.random() - 0.5) * 0.5
-            pts.append((4 + math.cos(aa) * rr * 1.2, HEAD_Y + math.sin(aa) * rr))
+            aa = a + (rnd.random() - 0.5) * 0.4
+            pts.append((math.cos(aa) * rr * 1.2, math.sin(aa) * rr))
         d = "M %.1f %.1f" % pts[0] + "".join(" L %.1f %.1f" % p for p in pts[1:])
         s += LN(d, INK, 5.5) + LN(d, YEL[0], 3.2) + LN(d, "#ffffff", 1.2)
         s += CI(pts[-1][0], pts[-1][1], 3, YEL[1], 1.8)
-    return RHAND(s)
+    return RHAND('<g transform="translate(%d %d)">%s</g>' % (HX + 2 * HS, HEAD_Y, s))
 
 # ---------------------------------------------------------------- aura: Bolt's Console Overload
-def hex_ring(cx=128, cy=222, rx=122, ry=17):
+RING_CY = 216   # the ring sits on the floor line, its front edge inside the canvas
+def hex_ring(cx=128, cy=RING_CY, rx=122, ry=17):
     return [(cx + math.cos(math.radians(i * 60)) * rx, cy + math.sin(math.radians(i * 60)) * ry) for i in range(6)]
 
 def ring_mask():
@@ -354,14 +390,33 @@ def ring_mask():
     # glyph ticks across the ring
     for i in range(12):
         a = math.radians(i * 30 + 15)
-        x0, y0 = 128 + math.cos(a) * 102, 222 + math.sin(a) * 11
-        x1, y1 = 128 + math.cos(a) * 120, 222 + math.sin(a) * 16
+        x0, y0 = 128 + math.cos(a) * 102, RING_CY + math.sin(a) * 11
+        x1, y1 = 128 + math.cos(a) * 120, RING_CY + math.sin(a) * 16
         s += LN("M %.1f %.1f L %.1f %.1f" % (x0, y0, x1, y1), "#ffffff", 3)
     return s
 
-def motes(col, box, at, vx):
-    return {"kind": "particles", "sprite": "t_sparkle", "n": 3, "box": box, "vx": vx, "vy": [-75, -50], "life": [1.6, 2.4],
-            "size": [36, 50], "color": RGB[col], "sway": 26, "spin": [-1.5, 1.5], "at": at}
+def ring_base():
+    """the titan glyph ring itself, in gold: an outer hexagon, a thin inner one, glyph ticks across them and
+    the four power crystals set in its front corners (red, blue, yellow, green, left to right)"""
+    outer, inner = pts_d(hex_ring()), pts_d(hex_ring(rx=104, ry=12))
+    s = '<path d="%s" fill="none" stroke="%s" stroke-width="16" stroke-linejoin="miter"/>' % (outer, INK)
+    s += '<path d="%s" fill="none" stroke="%s" stroke-width="10" stroke-linejoin="miter"/>' % (outer, GOLD)
+    s += '<path d="%s" fill="none" stroke="%s" stroke-width="2.5" stroke-linejoin="miter"/>' % (outer, GOLDL)
+    s += '<path d="%s" fill="none" stroke="%s" stroke-width="5.5"/>' % (inner, INK)
+    s += '<path d="%s" fill="none" stroke="%s" stroke-width="2.5"/>' % (inner, GOLD2)
+    for i in range(12):
+        a = math.radians(i * 30 + 15)
+        x0, y0 = 128 + math.cos(a) * 102, RING_CY + math.sin(a) * 11
+        x1, y1 = 128 + math.cos(a) * 120, RING_CY + math.sin(a) * 16
+        s += LN("M %.1f %.1f L %.1f %.1f" % (x0, y0, x1, y1), INK, 5) + LN("M %.1f %.1f L %.1f %.1f" % (x0, y0, x1, y1), GOLD2, 2.4)
+    hx = hex_ring()
+    for (x, y), col in zip((hx[3], hx[2], hx[1], hx[0]), CRYSTALS):
+        s += crystal(x, y - 3, 11, 19, col, 0, 3)
+    return s
+
+def motes(col, box, vx):
+    return {"kind": "particles", "sprite": "t_sparkle", "n": 4, "box": box, "vx": vx, "vy": [-75, -50], "life": [1.6, 2.4],
+            "size": [48, 64], "color": RGB[col], "sway": 22, "spin": [-1.5, 1.5], "at": "front"}
 
 SET = {
     "key": "shapers", "name": "Shaper's Terrace", "foreverDungeon": "shapers", "lua": "ShapersTerrace", "file": "shapers_terrace",
@@ -372,7 +427,7 @@ SET = {
          "icon": "INV_Crown_02", "boss": "Nanaya", "word": "crown",
          "svg": crown(), "layers": {"c%d" % (i + 1): crown_glow(i) for i in range(4)},
          "anim": [
-             {"kind": "pulse", "key": K(A("crown"), "c%d" % (i + 1)), "a": [0.0, 1.0], "speed": 2.2, "phase": round(-i * math.pi / 2, 3), "blend": "ADD"}
+             {"kind": "pulse", "key": K(A("crown"), "c%d" % (i + 1)), "a": [0.0, 0.8 if i == 1 else 1.0], "speed": 2.2, "phase": round(-i * math.pi / 2, 3), "blend": "ADD"}
              for i in range(4)
          ] + [
              {"kind": "glint", "sprite": "a_spark", "n": 2, "spots": [[150, 140, 362, 170]], "size": [18, 26], "gap": [0.5, 1.3],
@@ -390,18 +445,18 @@ SET = {
          "icon": "INV_Chest_Plate06", "boss": "Direhorn Matriarch", "word": "chest",
          "svg": chest(), "layers": {"mask": chest_mask(), "heart": chest_heart()},
          "anim": [
-             {"kind": "scroll", "sprite": "a_shine", "mask": K(A("chest"), "mask"), "scale": 90, "vx": 50, "vy": 0, "color": [0.8, 1.0, 0.6], "blend": "ADD", "alpha": 0.8},
+             {"kind": "scroll", "sprite": "a_shine", "mask": K(A("chest"), "mask"), "scale": 90, "vx": 50, "vy": 0, "color": [1.0, 0.9, 0.6], "blend": "ADD", "alpha": 0.7},
              {"kind": "pulse", "key": K(A("chest"), "heart"), "a": [0.15, 1.0], "speed": 2.6, "blend": "ADD"},
          ]},
         {"id": "set_shapers_cape", "slot": "back", "kind": "back", "art": A("cape"), "name": "Vitrix's Regrowth Drape", "rarity": 4,
          "icon": "INV_Misc_Cape_16", "boss": "Vitrix", "word": "cape",
          "svg": cape(), "layers": {"shards": cape_shards()},
          "anim": [
-             {"kind": "pulse", "key": K(A("cape"), "shards"), "a": [0.1, 0.95], "speed": 2.0, "blend": "ADD"},
-             {"kind": "particles", "sprite": "a_glow", "n": 3, "box": [56, 300, 116, 440], "vx": [-8, 4], "vy": [-34, -18], "life": [1.6, 2.4],
-              "size": [24, 36], "color": RGB[GRN], "blend": "ADD", "alpha": 0.8, "sway": 6, "at": "behind"},
-             {"kind": "particles", "sprite": "a_glow", "n": 3, "box": [396, 300, 456, 440], "vx": [-4, 8], "vy": [-34, -18], "life": [1.6, 2.4],
-              "size": [24, 36], "color": RGB[GRN], "blend": "ADD", "alpha": 0.8, "sway": 6, "at": "behind"},
+             {"kind": "pulse", "key": K(A("cape"), "shards"), "a": [0.05, 0.7], "speed": 2.0, "blend": "ADD"},
+             {"kind": "particles", "sprite": "a_glow", "n": 3, "box": [66, 300, 112, 420], "vx": [-6, 4], "vy": [-30, -16], "life": [1.6, 2.4],
+              "size": [22, 32], "color": RGB[GRN], "blend": "ADD", "alpha": 0.45, "sway": 5, "at": "front"},
+             {"kind": "particles", "sprite": "a_glow", "n": 3, "box": [400, 300, 446, 420], "vx": [-4, 6], "vy": [-30, -16], "life": [1.6, 2.4],
+              "size": [22, 32], "color": RGB[GRN], "blend": "ADD", "alpha": 0.45, "sway": 5, "at": "front"},
          ]},
         {"id": "set_shapers_hammer", "slot": "main", "kind": "weapon", "art": A("hammer"), "name": "Thunderhoof's Thundering Hammer", "rarity": 5,
          "icon": "INV_Hammer_10", "boss": "Thunderhoof", "word": "hammer",
@@ -413,16 +468,18 @@ SET = {
               "color": [1, 0.95, 0.7], "blend": "ADD", "at": "front"},
          ]},
         {"id": "set_shapers_aura", "slot": "effect", "kind": "effect", "art": "fx_shapers_aura", "name": "Bolt's Console Overload", "rarity": 4,
-         "icon": "Spell_Nature_Lightning", "boss": "Bolt", "word": "aura", "glow": (1.0, 0.9, 0.4),
+         "icon": "Spell_Nature_Lightning", "boss": "Bolt", "word": "aura", "glow": (0.8, 0.8, 0.86),
          "fx": {"layer": "back", "anim": "pulse"},
-         "layers": {"ring": ring_mask()},
+         "layers": {"ring": ring_mask(), "base": ring_base()},
          "anim": [
-             {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [1.0, 0.78, 0.32], "a": [0.2, 0.55], "speed": 1.2, "blend": "ADD", "at": "behind"},
-             {"kind": "scroll", "sprite": "a_shine", "mask": K("fx_shapers_aura", "ring"), "scale": 72, "vx": 90, "vy": 0, "color": [1.0, 0.85, 0.4], "blend": "ADD", "alpha": 1.0, "at": "behind"},
-             motes(RED, [40, 330, 220, 480], "front", [-10, 20]),
-             motes(BLUE, [292, 330, 472, 480], "behind", [-20, 10]),
-             motes(YEL, [292, 300, 472, 460], "front", [-20, 10]),
-             motes(GRN, [40, 300, 220, 460], "behind", [-10, 20]),
+             # the gold glyph ring on the floor, breathing, with a shine sweeping round it; the four crystal colours
+             # rise beside the cat as motes, so they carry the aura rather than a gold halo
+             {"kind": "pulse", "key": K("fx_shapers_aura", "base"), "a": [0.5, 0.85], "speed": 1.2, "at": "behind"},
+             {"kind": "scroll", "sprite": "a_shine", "mask": K("fx_shapers_aura", "ring"), "scale": 128, "vx": 90, "vy": 0, "color": [1.0, 0.85, 0.4], "blend": "ADD", "alpha": 1.0, "at": "behind"},
+             motes(RED, [26, 300, 108, 470], [-12, 8]),
+             motes(GRN, [34, 240, 112, 420], [-12, 8]),
+             motes(BLUE, [404, 300, 486, 470], [-8, 12]),
+             motes(YEL, [400, 240, 478, 420], [-8, 12]),
          ]},
     ],
 }
