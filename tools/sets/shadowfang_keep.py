@@ -72,7 +72,7 @@ def claw_paths(cx, cy, size, w, spread=0.34, bow=0.12):
 
 def slash_sprite(S=60):
     """the signature effect: three claw slashes, white core and violet edges, no ink (reads well with ADD)"""
-    marks = claw_paths(-S * 0.04, -S * 0.04, S * 0.58, S * 0.12, spread=0.32)
+    marks = claw_paths(-S * 0.004, -S * 0.004, S * 0.75, S * 0.12, spread=0.32)      # bounding box centred, so it turns in place
     glow = "".join(P(stroke_shape(p0, c, p1, w * 2.0), VIOLET, 0) for p0, c, p1, w in marks)
     edge = "".join(P(stroke_shape(p0, c, p1, w * 1.25), VIOLET_LT, 0) for p0, c, p1, w in marks)
     core = "".join(P(stroke_shape(p0, c, p1, w * 0.55), "#ffffff", 0) for p0, c, p1, w in marks)
@@ -96,11 +96,14 @@ EG_OUT = "M 30 98 Q 20 46 34 2 Q 80 22 114 56 L 104 80 Z"     # the left ear-gua
 EG_IN = "M 44 88 Q 40 50 50 18 Q 80 36 100 60 L 96 76 Z"
 def ear_guard():
     s = '<path d="%s %s" fill="%s" fill-rule="evenodd" stroke="%s" stroke-width="5" stroke-linejoin="round"/>' % (EG_OUT, EG_IN, SILVER, INK)
+    # a navy lining along the inner rim, so the frame reads as solid armour
+    s += '<path d="%s" fill="none" stroke="%s" stroke-width="8" stroke-linejoin="round"/>' % (EG_IN, INK)
+    s += '<path d="%s" fill="none" stroke="%s" stroke-width="3.6" stroke-linejoin="round"/>' % (EG_IN, NAVY)
     s += LN("M 30 80 Q 24 44 34 8", SILVER_LT, 2.5) + LN("M 40 6 Q 76 28 106 58", SILVER_DK, 2)
     s += CI(36, 64, 3.2, NAVY, 1.8) + CI(76, 34, 3, NAVY, 1.8)
     return s
 
-WG_TF = 'transform="translate(128 58) scale(1.18) translate(-128 -58)"'
+WG_TF = 'transform="translate(128 58) scale(1.35) translate(-128 -58)"'
 def WG(x): return "<g %s>%s</g>" % (WG_TF, x)
 
 def worgen_head(eyes=True):
@@ -111,7 +114,7 @@ def worgen_head(eyes=True):
     s += P("M 109 40 L 102 22 L 116 35 Z", SILVER_DK, 0) + mirror(P("M 109 40 L 102 22 L 116 35 Z", SILVER_DK, 0), 128)
     # shaggy cheek ruff behind the face
     ruff = "M 104 44 Q 90 58 96 72 L 102 70 Q 98 82 108 88 L 112 82 L 118 90 L 138 90 L 144 82 L 148 88 Q 158 82 154 70 L 160 72 Q 166 58 152 44 Z"
-    s += P(ruff, SILVER_DK, 3.5)
+    s += P(ruff, PELT_DK, 3.5)
     skull = "M 106 42 Q 128 30 150 42 Q 156 54 148 64 L 140 70 L 116 70 L 108 64 Q 100 54 106 42 Z"
     s += P(skull, SILVER, 3.5)
     s += LN("M 112 44 Q 128 36 144 44", SILVER_LT, 2.2)
@@ -120,11 +123,11 @@ def worgen_head(eyes=True):
     s += LN("M 120 66 Q 123 64 125 67 M 136 66 Q 133 64 131 67 M 121 72 Q 124 70 126 73 M 135 72 Q 132 70 130 73", SILVER_DK, 1.4)
     s += P("M 122 76 Q 128 73 134 76 Q 132 81 128 82 Q 124 81 122 76 Z", NAVY_DK, 1.8)
     # open jaws, fangs bared
-    s += P("M 113 82 Q 128 86 143 82 Q 139 98 128 99 Q 117 98 113 82 Z", NAVY_DK, 3)
+    s += P("M 113 82 Q 128 86 143 82 Q 139 98 128 99 Q 117 98 113 82 Z", "#2a1640", 3)
     for x, d in ((118, 1), (138, -1)):
-        s += P("M %d 83 L %d 84 L %d 93 Z" % (x - 3, x + 3, x + d), FANG, 1.6)
+        s += P("M %.1f 83 L %.1f 84 L %.1f 96.5 Z" % (x - 4, x + 4, x + d * 1.5), FANG, 1.6)
     for x in (123, 133):
-        s += P("M %.1f 97 L %.1f 97 L %d 90 Z" % (x - 2.4, x + 2.4, x), FANG, 1.4)
+        s += P("M %.1f 97.5 L %.1f 97.5 L %d 87 Z" % (x - 3.4, x + 3.4, x), FANG, 1.4)
     s += LN("M 115 94 Q 128 102 141 94", INK, 2.6)
     # angry brows and deep-set eyes (dim; the eyes layers light them)
     s += LN("M 109 52 L 123 57", INK, 3) + LN("M 147 52 L 133 57", INK, 3)
@@ -160,7 +163,7 @@ def diadem_eyes(k):
     return HEAD(WG(s + mirror(s, 128)))
 
 # ---------------------------------------------------------------- wolfpelt mantle (body space)
-FUR, FUR_LT = "#8a8592", "#b7b3bf"
+FUR_LT, MUZ = "#b7b3bf", "#d2cfd9"
 def mantle_one():
     """a worgen pelt over the shoulder, capped by the wolf's head looking out, fangs over the front edge"""
     cx, cy = SH_C
@@ -181,17 +184,20 @@ def mantle_one():
         s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (xs[i] - 3, cy + 18, xs[i] - 2, cy + 24, xs[i] - 5, cy + 27), PELT_DK, 1.6)
     # ears
     for ex, tip, ix in ((cx - 26, (cx - 38, cy - 44), cx - 10), (cx + 4, (cx + 16, cy - 44), cx + 20)):
-        s += P("M %d %d L %d %d L %d %d Z" % (ex, cy - 18, tip[0], tip[1], ix, cy - 22), FUR, 4)
+        s += P("M %d %d L %d %d L %d %d Z" % (ex, cy - 18, tip[0], tip[1], ix, cy - 22), PELT, 4)
         s += P("M %d %d L %d %d L %d %d Z" % (ex + 3, cy - 20, tip[0] + (3 if tip[0] < ex else -3), tip[1] + 9, ix - 3, cy - 22), PELT_DK, 0)
     # the head: a broad furred dome
     dome = "M %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx + 30, cy + 6, cx + 28, cy - 26, cx - 6, cy - 26,
         cx - 40, cy - 26, cx - 40, cy + 8, cx - 6, cy + 14, cx + 30, cy + 6)
-    s += P(dome, FUR, 5)
-    s += LN("M %d %d Q %d %d %d %d" % (cx - 26, cy - 17, cx - 8, cy - 23, cx + 12, cy - 19), FUR_LT, 3.5)
+    s += P(dome, PELT, 5)
+    s += LN("M %d %d Q %d %d %d %d" % (cx - 26, cy - 17, cx - 8, cy - 23, cx + 12, cy - 19), PELT_LT, 3.5)
+    # a dark brow and eye-socket band, so the snarl reads
+    s += P("M %d %d Q %d %d %d %d Q %d %d %d %d L %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx - 36, cy - 11, cx - 22, cy - 20, cx - 6, cy - 14,
+           cx + 10, cy - 20, cx + 24, cy - 11, cx + 22, cy - 3, cx + 8, cy - 7, cx - 6, cy - 3, cx - 20, cy - 7, cx - 34, cy - 3), PELT_DK, 0)
     # cheek tufts
     for sx in (-1, 1):
         x0 = cx - 6 + sx * 30
-        s += P("M %d %d L %d %d L %d %d L %d %d Z" % (x0, cy - 8, x0 + sx * 10, cy - 2, x0 + sx * 3, cy + 2, x0 + sx * 8, cy + 8), FUR, 3)
+        s += P("M %d %d L %d %d L %d %d L %d %d Z" % (x0, cy - 8, x0 + sx * 10, cy - 2, x0 + sx * 3, cy + 2, x0 + sx * 8, cy + 8), PELT, 3)
     # violet eyes
     for ex in (cx - 20, cx + 8):
         sg = -1 if ex < cx - 6 else 1
@@ -199,7 +205,9 @@ def mantle_one():
         s += CI(ex + sg * 1, cy - 9, 1.8, VIOLET_LT, 0)
     # the muzzle, nose and upper jaw
     muz = "M %d %d Q %d %d %d %d L %d %d Q %d %d %d %d Z" % (cx - 16, cy - 6, cx - 6, cy - 10, cx + 4, cy - 6, cx + 6, cy + 12, cx - 6, cy + 17, cx - 18, cy + 12)
-    s += P(muz, FUR_LT, 3.5)
+    # the open mouth: a dark gap behind the fangs
+    s += P("M %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx - 32, cy + 7, cx - 6, cy + 20, cx + 20, cy + 8, cx - 6, cy + 30, cx - 32, cy + 7), "#2a1640", 2.5)
+    s += P(muz, MUZ, 3.5)
     s += P("M %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx - 12, cy + 1, cx - 6, cy - 2, cx, cy + 1, cx - 6, cy + 7, cx - 12, cy + 1), NAVY_DK, 1.6)
     s += LN("M %d %d Q %d %d %d %d" % (cx - 14, cy - 4, cx - 11, cy - 6, cx - 9, cy - 3), PELT, 1.4)
     # fangs hanging over the front edge
@@ -215,20 +223,27 @@ def mantle_tufts(k):
     cx, cy = SH_C
     rnd = random.Random(900 + k)
     s = ""
-    rim = [(cx - 46, cy + 12, 215, PELT), (cx - 42, cy - 2, 252, FUR), (cx - 34, cy + 22, 200, PELT)]
-    for i, (x, y, a, col) in enumerate(rim):
-        a = math.radians(a + (k - 1) * 14 * (1 if i % 2 else -1) + rnd.uniform(-5, 5))
-        L = 10 + rnd.uniform(0, 3)
-        tx, ty = x + math.sin(a) * L, y - math.cos(a) * L
-        nx, ny = math.cos(a) * 4, math.sin(a) * 4
-        bend = (k - 1) * 2.5
-        s += P("M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (x - nx, y - ny, (x + tx) / 2 - nx * 0.3 + bend, (y + ty) / 2 - ny * 0.3,
-               tx, ty, (x + tx) / 2 + nx * 0.5 + bend, (y + ty) / 2 + ny * 0.5, x + nx, y + ny), col, 2)
+    # (x, y, angle: 0 is up, 270 is out to the left, curl side, length)
+    rim = [(cx - 12, cy - 19, 345, 1, 16), (cx - 36, cy - 14, 300, -1, 22), (cx - 43, cy + 1, 266, 1, 22), (cx - 44, cy + 15, 236, -1, 20)]
+    for i, (x, y, a, side, L) in enumerate(rim):
+        a = math.radians(a + (k - 1) * 12 * (1 if i % 2 else -1) + rnd.uniform(-4, 4))
+        L = L + rnd.uniform(0, 3)
+        dx, dy = math.sin(a), -math.cos(a)            # outwards
+        px, py = math.cos(a), math.sin(a)             # across
+        n = 3.0                                        # half width at the root: a lock about 6 wide
+        curl = side * (3 + (k - 1) * 3)
+        mx, my = x + dx * L * 0.5, y + dy * L * 0.5
+        tx, ty = x + dx * L + px * curl * 0.9, y + dy * L + py * curl * 0.9
+        s += P("M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (
+               x - px * n, y - py * n, mx - px * (n * 1.1 - curl), my - py * (n * 1.1 - curl), tx, ty,
+               mx + px * (n * 1.1 + curl), my + py * (n * 1.1 + curl), x + px * n, y + py * n), FUR_LT, 2)
+        s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (x + dx * 3, y + dy * 3, mx + px * curl * 0.6, my + py * curl * 0.6,
+                x + dx * L * 0.8 + px * curl * 0.7, y + dy * L * 0.8 + py * curl * 0.7), PELT_LT, 1.2)
     return BOTH(s)
 
 # ---------------------------------------------------------------- breastplate (body space)
 CREST = "M 110 134 L 146 134 Q 148 158 128 172 Q 108 158 110 134 Z"
-GOUGES = claw_paths(98, 160, 62, 8.5, spread=0.33, bow=0.1)
+GOUGES = claw_paths(83, 166, 54, 8.5, spread=0.33, bow=0.1)
 def breastplate():
     s = P(BODY_OUT, STEELD, 5)
     # silver-trimmed plates: a gorget at the neck, side plates, a fauld at the waist
@@ -332,8 +347,8 @@ def blade():
     s += P("M 22 -48 L 34 -66 L 34 -44 Z", SILVER, 3.5) + P("M 24 -48 L 32 -60 L 32 -46 Z", SILVER_DK, 0)
     s += P(head, SILVER, 4)
     # mane tufts on the back of the head (a quillon)
-    s += P("M 34 -40 L 46 -38 L 38 -30 L 46 -24 L 34 -20 Z", SILVER_DK, 3)
-    s += LN("M 2 -42 Q 16 -48 28 -42", SILVER_LT, 2.2)
+    s += P("M 34 -40 L 46 -38 L 38 -30 L 46 -24 L 34 -20 Z", NAVY, 3)
+    s += LN("M 2 -42 Q 16 -48 28 -42", SILVER_LT, 2.2) + LN("M 26 -44 Q 36 -40 36 -28", SILVER_LT, 2) + LN("M -20 -40 L 0 -36", SILVER_LT, 1.6)
     s += EL(-26, -42, 3.2, 2.6, NAVY_DK, 1.6)
     s += P("M 10 -40 Q 15 -43 20 -39 Q 15 -37 10 -40 Z", VIOLET, 1.4)
     # fangs closing on the blade
@@ -393,7 +408,7 @@ SET = {
          "icon": "INV_Misc_Cape_10", "boss": "Baron Silverlaine", "word": "cape",
          "svg": drape(), "layers": {"trim": drape_trim(), "slash": slash_sprite()},
          "anim": [
-             {"kind": "pulse", "key": K("sfk_cape", "trim"), "a": [0.1, 0.55], "speed": 1.0, "color": [0.9, 0.93, 1.0], "blend": "ADD"},
+             {"kind": "pulse", "key": K("sfk_cape", "trim"), "a": [0.1, 0.45], "speed": 1.0, "color": [0.8, 0.84, 0.95], "blend": "ADD"},
              {"kind": "glint", "sprite": "k_sfk_cape_slash", "n": 2, "spots": [[40, 290, 124, 430], [388, 290, 472, 430]], "size": [64, 84],
               "life": 0.45, "gap": [1.0, 2.4], "color": [0.85, 0.7, 1.0], "blend": "ADD", "at": "front"},
              {"kind": "particles", "sprite": "a_wisp", "n": 2, "box": [36, 420, 110, 490], "vx": [-14, -4], "vy": [-30, -15], "life": [1.2, 2.0],
@@ -407,8 +422,8 @@ SET = {
          "anim": [
              {"kind": "pulse", "key": K("sfk_blade", "runes"), "a": [0.2, 1.0], "speed": 2.6, "blend": "ADD"},
              {"kind": "scroll", "sprite": "a_shine", "mask": K("sfk_blade", "edge"), "scale": 70, "vx": 10, "vy": -60, "color": [0.85, 0.8, 1.0], "blend": "ADD", "alpha": 0.8},
-             {"kind": "glint", "sprite": "k_sfk_blade_slash", "n": 1, "spots": [[392, 70, 462, 170]], "size": [64, 80],
-              "life": 0.45, "gap": [1.6, 3.0], "color": [0.85, 0.7, 1.0], "blend": "ADD", "at": "front"},
+             {"kind": "glint", "sprite": "k_sfk_blade_slash", "n": 1, "spots": [[440, 30, 505, 130]], "size": [64, 80],
+              "life": 0.45, "gap": [1.6, 3.0], "color": [0.7, 0.45, 1.0], "blend": "ADD", "at": "front"},
          ]},
         {"id": "set_sfk_aura", "slot": "effect", "kind": "effect", "art": "fx_sfk_frenzy", "name": "Razorclaw's Moonlit Frenzy", "rarity": 4,
          "icon": "Ability_Druid_Rake", "boss": "Razorclaw the Butcher", "word": "aura", "glow": (0.62, 0.42, 1.0),
@@ -417,8 +432,8 @@ SET = {
          "anim": [
              {"kind": "pulse", "key": K("fx_sfk_frenzy", "moon"), "a": [0.65, 0.95], "speed": 0.6, "at": "behind"},
              {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [0.6, 0.35, 1.0], "a": [0.15, 0.4], "speed": 1.6, "blend": "ADD", "at": "behind"},
-             {"kind": "glint", "sprite": "k_fx_sfk_frenzy_slash", "n": 4, "spots": [[20, 60, 200, 260], [312, 60, 492, 260], [60, 260, 452, 440]],
-              "size": [100, 140], "life": 0.45, "gap": [0.5, 1.4], "color": [0.85, 0.7, 1.0], "blend": "ADD", "at": "front"},
+             {"kind": "glint", "sprite": "k_fx_sfk_frenzy_slash", "n": 4, "spots": [[440, 10, 500, 160], [0, 200, 50, 300], [0, 330, 50, 470], [462, 200, 512, 470]],
+              "size": [130, 170], "life": 0.45, "gap": [0.5, 1.4], "color": [0.85, 0.7, 1.0], "blend": "ADD", "at": "front"},
              {"kind": "particles", "sprite": "a_wisp", "n": 5, "box": [60, 300, 452, 460], "vx": [-10, 10], "vy": [-40, -20], "life": [1.4, 2.2],
               "size": [26, 40], "color": [0.45, 0.25, 0.8], "alpha": 0.55, "grow": 0.8, "blend": "ADD", "at": "behind"},
          ]},
