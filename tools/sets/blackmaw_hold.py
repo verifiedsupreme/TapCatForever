@@ -135,7 +135,7 @@ def skull_bear(cx, cy, sc=1.0):
             T(side * 3, -7) + T(side * 18, -11) + T(side * 19, 0) + T(side * 10, 1) + T(side * 3, 0) + T(side * 3, -7))
         s += P(d, EBONY2, 2.6)
         x, y = T(side * 11, -4)
-        s += CI(x, y, 2.8 * sc, NMVL, 0) + CI(x, y, 1.2 * sc, WHITE, 0)
+        s += CI(x, y, 3.2 * sc, TEAL, 0) + CI(x, y, 1.3 * sc, TEALL, 0)          # teal Nightmare eye-glow
     # nose cavity: an upside-down heart
     s += P("M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (
         T(0, 6) + T(-3, 3) + T(-5, 6) + T(-5, 10) + T(0, 14) + T(5, 10) + T(5, 6) + T(3, 3) + T(0, 6)), EBONY2, 0)
@@ -148,11 +148,11 @@ def skull_bear(cx, cy, sc=1.0):
     s += LN("M %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f" % (T(-17, -22) + T(-13, -16) + T(-17, -13) + T(-14, -9)), BONED, 1.8)
     return s
 
-MARK = (128, 56)   # the Mark of Xavius on the skull's brow
+MARK = (128, 50)   # the Mark of Xavius on the skull's brow
 def mark_of_xavius(x, y, r):
     """a crimson gem cut like an eye with a slit pupil"""
     d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (x - r * 1.5, y, x, y - r * 1.8, x + r * 1.5, y, x, y + r * 1.8, x - r * 1.5, y)
-    s = P(d, CRIM, 3.2)
+    s = P(d, CRIMD, 4.2) + P(d, CRIM, 0, ' transform="translate(%.1f %.1f) scale(.78) translate(%.1f %.1f)"' % (x, y, -x, -y))
     s += EL(x, y, r * 0.35, r * 0.95, CRIMD, 0)
     s += EL(x - r * 0.6, y - r * 0.35, r * 0.35, r * 0.2, CRIML, 0, -20)
     return s
@@ -177,7 +177,7 @@ def helm():
         u = (x - 128) / 70.0
         s += CI(x, 95 - 14 * (1 - u * u), 3.6, NMV, 2.2)
     s += skull_bear(128, 72, 1.05)
-    s += mark_of_xavius(MARK[0], MARK[1], 6)
+    s += mark_of_xavius(MARK[0], MARK[1], 8)
     return HEAD(s)
 
 def helm_mask():
@@ -188,7 +188,8 @@ def helm_veins():
 
 def helm_gem():
     x, y = MARK
-    return HEAD(blur(CI(x, y, 15, CRIM, 0)) + blur(CI(x, y, 8, CRIML, 0)) + CI(x, y, 2.6, WHITE, 0))
+    # a red glow around the gem and a glint on its upper left, leaving the slit pupil dark
+    return HEAD(blur(CI(x, y - 2, 12, CRIM, 0)) + EL(x - 5, y - 3.5, 2.6, 1.6, CRIML, 0, -20) + CI(x - 5.5, y - 4, 1.1, WHITE, 0))
 
 def head512(x, y):
     """head space -> the 512 canvas"""
@@ -213,37 +214,41 @@ RUNES = [(42, 146), (70, 150)]   # the left pauldron's two runes (mirrored for t
 def rune_glyph(x, y, col, w=2.2):
     return LN("M %.1f %.1f L %.1f %.1f L %.1f %.1f M %.1f %.1f L %.1f %.1f" % (x - 3, y - 4.5, x + 2, y - 0.5, x - 2.5, y + 4.5, x + 3, y - 4, x + 1, y - 1), col, w)
 
-def tusk(x0, y0, x1, y1, bend, w):
-    """a tapering ivory tusk from (x0, y0) to its tip (x1, y1)"""
+def tusk(x0, y0, x1, y1, bend, w, tip=3.4):
+    """a tapering ivory tusk from (x0, y0) to its tip (x1, y1), solid to the tip"""
     mx, my = (x0 + x1) / 2 + bend[0], (y0 + y1) / 2 + bend[1]
     pts = qpts((x0, y0), (mx, my), (x1, y1), 16)
-    L, R = ribbon(pts, w, 1.5, 1.8)
-    s = P(ribbon_d(L, R), BONE, 3.8)
+    L, R = ribbon(pts, w, tip, 1.4)
+    s = P(ribbon_d(L, R), BONE, 3.4)
     s += P(pts_path(L[:12] + [(a[0] * 0.45 + b[0] * 0.55, a[1] * 0.45 + b[1] * 0.55) for a, b in zip(L[:12], R[:12])][::-1]), BONE2, 0)
-    s += LN(pts_path([(a[0] * 0.3 + b[0] * 0.7, a[1] * 0.3 + b[1] * 0.7) for a, b in zip(L[2:12], R[2:12])], False), "#ffffff", 2, 0.8)
-    for i in (3, 6):   # growth rings near the root
+    s += LN(pts_path([(a[0] * 0.3 + b[0] * 0.7, a[1] * 0.3 + b[1] * 0.7) for a, b in zip(L[2:13], R[2:13])], False), "#ffffff", 1.8, 0.8)
+    for i in (2, 4):   # growth rings near the root
         s += LN("M %.1f %.1f L %.1f %.1f" % (L[i] + R[i]), BONED, 1.6)
     return s
 
-TUSK_TIP = (36, 76)
+TUSK_TIP = (5, 108)
 def boar_skull():
-    """a boar skull in profile on top of the pauldron, snout to the outside, with two huge tusks"""
-    s = tusk(52, 128, 54, 84, (-22, 4), 11)          # the far tusk, behind the skull
-    skull = ("M 86 116 Q 86 98 68 96 Q 52 95 44 106 L 30 112 Q 22 115 23 123 Q 25 131 33 130 "
-             "L 50 130 Q 70 133 84 126 Z")
-    s += P(skull, BONE, 4.5)
-    s += P("M 44 124 L 50 130 Q 70 133 84 126 L 84 120 Q 66 126 44 124 Z", BONE2, 0)          # jaw shade
-    s += EL(24.5, 122, 4, 7, BONE2, 3)                                                       # snout plate
-    s += EL(24, 119.5, 1.4, 2, EBONY2, 0) + EL(24, 124.5, 1.4, 2, EBONY2, 0)
-    s += P("M 56 105 Q 63 100 71 104 Q 69 111 63 112 Q 57 111 56 105 Z", EBONY2, 2.6)         # eye socket
-    s += CI(63.5, 106.5, 2.4, NMVL, 0) + CI(63.5, 106.5, 1, WHITE, 0)
-    s += LN("M 30 112 Q 40 106 50 104", BONED, 2)                                           # nose ridge
-    s += LN("M 50 101 Q 60 95 74 99", INK, 2.6)                                              # brow
-    s += LN("M 78 102 L 76 110 L 81 114", BONED, 1.8)                                        # crack
-    s += LN("M 34 130 L 36 126 L 39 130 L 42 126 L 45 130", INK, 1.6)                        # teeth
-    s += tusk(36, 130, TUSK_TIP[0], TUSK_TIP[1], (-34, 2), 16)                               # the near tusk, curling up
+    """a boar skull in profile on top of the pauldron, its snout pointing out and a little down, the tusks
+    growing from the lower jaw and curling up beside the snout"""
+    s = tusk(40, 138, 27, 114, (-7, 3), 9)                                                 # the far tusk, behind
+    s += P("M 23 134 Q 24 143 33 144 L 54 139 L 60 130 Z", BONE2, 3.8)                    # lower jaw
+    s += LN("M 30 141 L 32 138 L 35 141 L 38 138 L 41 141", INK, 1.4)                     # lower teeth
+    skull = "M 66 99 Q 52 94 42 102 L 18 120 Q 12 125 14 132 L 24 134 Q 40 133 52 131 L 66 128 Z"
+    s += P(skull, BONE, 4.2)
+    s += P("M 24 134 Q 40 133 52 131 L 66 128 L 66 122 Q 46 128 24 130 Z", BONE2, 0)      # cheek shade
+    s += LN("M 24 134 Q 40 133 52 131 L 64 128", INK, 2.4)                                 # the jaw line
+    s += LN("M 27 133 L 29 136 L 32 133 L 35 136 L 38 133 L 41 136 L 44 132", INK, 1.4)   # upper teeth
+    s += tusk(32, 141, TUSK_TIP[0], TUSK_TIP[1], (-14, 18), 14, 4.2)                       # the near tusk, curling up
+    s += EL(16, 126, 5, 8.5, "#e6cfa6", 3.2, 22)                                           # the flat snout disc
+    s += EL(14.6, 123, 1.6, 2.4, INK, 0, 22) + EL(17.4, 129.6, 1.6, 2.4, INK, 0, 22)      # nostrils
+    s += LN("M 22 118 Q 32 110 44 106", BONED, 2)                                          # nose ridge
+    s += P("M 41 111 Q 47 105 55 108 Q 54 115 48 117 Q 42 116 41 111 Z", EBONY2, 2.4)     # eye socket
+    s += CI(48.5, 111.5, 2.4, NMVL, 0) + CI(48.5, 111.5, 1, WHITE, 0)
+    s += LN("M 38 106 Q 46 99 58 101", INK, 2.6)                                           # brow
+    s += LN("M 60 104 L 58 111 L 62 115", BONED, 1.6)                                      # crack
     return s
 
+RIM, RIML = "#a0452a", "#c26a4a"
 def pauldron():
     cx, cy = SH_C
     s = ""
@@ -261,7 +266,7 @@ def pauldron():
         s += LN("M %d %d q 4 -6 8 0" % (x, y), CHEST2, 2.2)
     # red-ochre rim with the profane runes
     rim = "M %d %d Q %d %d %d %d" % (cx - 40, cy + 10, cx - 6, cy + 26, cx + 30, cy + 10)
-    s += LN(rim, INK, 13) + LN(rim, OCHRE, 9) + LN(rim, OCHREL, 2)
+    s += LN(rim, INK, 13) + LN(rim, RIM, 9) + LN(rim, RIML, 2)
     for x, y in RUNES:
         s += CI(x, y, 7.5, EBONY, 3) + rune_glyph(x, y, NMVD, 2)
     s += boar_skull()
@@ -275,7 +280,7 @@ def pauldron_rune(i):
     return mirror(s, 128) if side == 1 else s
 
 # ---------------------------------------------------------------- chest: the Behemoth's totem harness
-TOTEM_C = (128, 156)
+TOTEM_C = (128, 146)
 def strap(x0, y0, x1, y1, w=12):
     d = "M %.1f %.1f L %.1f %.1f" % (x0, y0, x1, y1)
     s = LN(d, INK, w + 4) + LN(d, "#4e3022", w) + LN(d, "#6b4630", 2.5)
@@ -335,14 +340,15 @@ def chest():
         L = 16 + (i % 3) * 4
         inner += P("M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (x - 7, y - 14, x - 5, y + L * 0.5, x, y + L, x + 5, y + L * 0.5, x + 7, y - 14),
                    EBONY if i % 2 else EBONYL, 2.6)
+    # crossed straps and a bone-buckled belt, kept inside the body so nothing hangs below it
+    inner += strap(84, 124, 178, 214) + strap(172, 124, 78, 214)
+    inner += RC(60, 198, 136, 13, "#4e3022", 3, 4)
+    for x in (72, 96, 160, 184): inner += CI(x, 204.5, 2.6, BONE, 1.6)
     s += '<g clip-path="url(#bmbody)">%s</g>' % inner
-    s += strap(84, 124, 178, 214) + strap(172, 124, 78, 214)
-    # a bone-buckled belt
-    s += RC(60, 198, 136, 13, "#4e3022", 3, 4)
-    for x in (72, 96, 160, 184): s += CI(x, 204.5, 2.6, BONE, 1.6)
+    s += LN(BODY_OUT, INK, 5)
     s += RC(118, 195, 20, 19, BONE, 4, 3.5) + RC(124, 200, 8, 9, "#4e3022", 2, 0)
     s += bear_face(TOTEM_C[0], TOTEM_C[1], 20)
-    s += clawbert(80, 156, 94, 134)
+    s += clawbert(80, 144, 88, 128)
     return s
 
 def chest_totem_mask():
@@ -359,51 +365,87 @@ def lightning(x0, y0, x1, y1, seed, n=6, jit=8):
 
 def chest_veins():
     """Thunder Roar: blue lightning crawling through the fur"""
-    bolts = [lightning(76, 136, 70, 194, 1), lightning(180, 136, 186, 194, 3), lightning(90, 186, 76, 160, 2, 3, 5),
-             lightning(166, 186, 180, 160, 4, 3, 5)]
+    bolts = [lightning(98, 132, 92, 194, 1), lightning(158, 132, 164, 194, 3), lightning(104, 172, 74, 182, 2, 3, 5),
+             lightning(152, 172, 182, 182, 4, 3, 5), lightning(84, 150, 108, 160, 5, 3, 4), lightning(172, 150, 148, 160, 6, 3, 4)]
     s = ""
-    for d in bolts: s += blur(LN(d, "#3a8cff", 6))
-    for d in bolts: s += LN(d, "#8fd2ff", 2.6) + LN(d, WHITE, 1)
+    for d in bolts: s += blur(LN(d, "#2a6cff", 7))
+    for d in bolts: s += LN(d, "#5ab0ff", 3) + LN(d, "#a8d8ff", 1.2)
     return '<defs><clipPath id="bmveins"><path d="%s"/></clipPath></defs><g clip-path="url(#bmveins)">%s</g>' % (BODY_OUT, s)
 
 # ---------------------------------------------------------------- cape: Bloodmane's spirit-wolf cloak
-def wolf_head(x, y, sg, sc=1.35):
-    """a wolf head worn as the pelt's top, looking outward (sg -1 left, 1 right)"""
-    def T(dx, dy): return x + dx * sg * sc, y + dy * sc
-    s = P("M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (T(2, -8) + T(6, -22) + T(12, -6)), WOLF2, 3)       # ear
-    s += P("M %.1f %.1f Q %.1f %.1f %.1f %.1f L %.1f %.1f Q %.1f %.1f %.1f %.1f L %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (
-        T(16, -6) + T(10, -16) + T(-2, -10) + T(-20, -4) + T(-24, 0) + T(-20, 4) + T(-4, 8) + T(14, 12) + T(16, -6)), WOLF, 3.5)
-    s += P("M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (T(-2, -10) + T(-20, -4) + T(-6, -3)), WOLFL, 0)
-    s += P("M %.1f %.1f Q %.1f %.1f %.1f %.1f L %.1f %.1f Z" % (T(-20, 4) + T(-8, 9) + T(10, 10) + T(-4, 6)), "#d8d4dc", 0)
-    s += CI(*T(-23, -1), r=2.8, fill=INK, w=0)
-    s += P("M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (T(-6, -7) + T(0, -9) + T(-2, -5)), SPIRITL, 1.6)   # eye
-    s += LN("M %.1f %.1f L %.1f %.1f L %.1f %.1f" % (T(-20, 4) + T(-17, 7) + T(-14, 4)), WHITE, 1.6)          # fang
+# the left pelt (the right one is its mirror): wider than the stock drapes, so it shows well past the body,
+# topped by a wolf head sitting above the shoulder line
+PELT_OUT = "M 84 106 Q 48 96 30 114 Q 10 146 13 200 Q 26 220 62 212 Q 60 170 96 120 Z"
+PELT_IN = "M 80 116 Q 46 112 34 126 Q 21 154 23 198 Q 35 210 60 204 Q 60 168 92 124 Z"
+PELT_EDGE = ((30, 114), (10, 146), (13, 200))
+WOLF_HEAD = (36, 104)                    # the left wolf head (mirrored for the right)
+WOLF_EYES = ((-6.5, -5), (6, -6.5))      # its two eyes, near and far, in wolf_head units
+WOLF_SC = 1.3
+
+def wolf_head(x, y, sc=WOLF_SC):
+    """a wolf head worn as the pelt's top, turned three-quarters toward the viewer, its muzzle leaning out (left)"""
+    def T(dx, dy): return x + dx * sc, y + dy * sc
+    def path(*pts):
+        out, first = "", True
+        for p in pts:
+            if isinstance(p, str): out += " " + p; continue
+            out += (" M" if first else "") + " %.1f %.1f" % T(*p); first = False
+        return out + " Z"
+    face, cheek, pale = "#a7a0ae", WOLFL, "#ece8f0"
+    s = ""
+    # a scruff of fur under the head, joining it to the pelt
+    for dx, dy in ((-10, 12), (0, 15), (10, 12), (16, 4)):
+        s += P(path((dx - 6, dy - 4), "Q", (dx - 3, dy + 8), (dx, dy + 11), "Q", (dx + 4, dy + 6), (dx + 6, dy - 4)), WOLF, 2.6)
+    # ears: the far one behind, the near one in front of the head
+    s += P(path((4, -12), "L", (13, -29), "L", (17, -8)), WOLF2, 3) + P(path((8, -13), "L", (13, -23), "L", (14, -10)), "#5a4c5c", 0)
+    s += P(path((-12, -9), "L", (-14, -28), "L", (-1, -14)), face, 3) + P(path((-10, -11), "L", (-12, -22), "L", (-4, -14)), "#6a5868", 0)
+    # the head and its muzzle
+    s += P(path((-6, -15), "Q", (6, -19), (15, -11), "Q", (21, -1), (15, 9), "Q", (8, 17), (-3, 16), "L", (-15, 12),
+                "Q", (-23, 10), (-23, 4), "Q", (-22, -1), (-15, -3), "Q", (-11, -9), (-6, -15)), face, 3.5)
+    # pale cheeks and the underside of the muzzle
+    s += P(path((-22, 6), "Q", (-12, 15), (0, 15), "Q", (11, 13), (13, 4), "Q", (4, 9), (-6, 7), "Q", (-15, 5), (-22, 6)), cheek, 0)
+    s += P(path((-20, 8), "Q", (-12, 13), (-2, 13), "Q", (-8, 10), (-20, 8)), pale, 0)
+    # a darker brow line and the bridge of the nose
+    s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (T(-14, -3) + T(-8, -8) + T(-2, -10)), WOLF2, 2.2)
+    s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (T(1, -11) + T(6, -12) + T(11, -9)), WOLF2, 2.2)
+    # glowing spirit eyes, slanted
+    for (ex, ey), w in zip(WOLF_EYES, (1.0, 0.8)):
+        s += P(path((ex - 3.5 * w, ey + 1), "L", (ex + 3.2 * w, ey - 1.6), "L", (ex + 1.5 * w, ey + 2.2)), SPIRITL, 1.6)
+    # nose and mouth
+    s += EL(*T(-21.5, 3), rx=3.4 * sc, ry=2.6 * sc, fill=INK, w=0) + CI(*T(-22.5, 2.2), r=0.9 * sc, fill="#8a8494", w=0)
+    s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (T(-20, 9) + T(-12, 12) + T(-4, 10)), INK, 2)
+    s += P(path((-13, 11), "L", (-11.5, 15), "L", (-10, 11)), WHITE, 1.2)          # a fang
     return s
 
-WOLF_HEADS = [(44, 150, -1), (212, 150, 1)]
-def cape():
-    s = "".join(P(p, WOLF, 5) for p in DRAPE_OUT) + "".join(P(p, WOLF2, 3) for p in DRAPE_IN)
+def pelt():
+    s = P(PELT_OUT, WOLF, 5) + P(PELT_IN, WOLF2, 3)
     rnd = random.Random(31)
-    for side in DRAPE_EDGE:
-        pts = qpts(*side, n=10)
-        sg = -1 if pts[0][0] < 128 else 1
-        # a darker stripe down the pelt's back
-        s += LN("M " + " L ".join("%.1f %.1f" % (x - sg * 9, y) for x, y in pts[2:]), WOLF2, 4)
-        # shaggy fur tufts along the outer edge
-        for i, (x, y) in enumerate(pts[1:]):
-            L = 9 + rnd.random() * 5
-            s += P("M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (x, y - 6, x + sg * L * 0.6, y - 2, x + sg * L, y + 4, x + sg * L * 0.3, y + 4, x, y + 6),
-                   WOLFL if i % 2 else WOLF, 2.6)
-        # red-ochre bead strings
-        bx, by = pts[6]
-        s += LN("M %.1f %.1f L %.1f %.1f" % (bx - sg * 10, by - 4, bx - sg * 10, by + 14), BONED, 1.6)
-        s += CI(bx - sg * 10, by + 6, 2.8, OCHRE, 1.6) + CI(bx - sg * 10, by + 13, 2.4, BONE, 1.6)
-    for x, y, sg in WOLF_HEADS: s += wolf_head(x, y, sg)
+    pts = qpts(*PELT_EDGE, n=10)
+    # a darker stripe down the pelt's back
+    s += LN("M " + " L ".join("%.1f %.1f" % (x + 12, y) for x, y in pts[2:]), "#57525f", 5)
+    # shaggy fur tufts along the outer edge, pointing out
+    for i, (x, y) in enumerate(pts[1:]):
+        L = 8 + rnd.random() * 4
+        s += P("M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (x, y - 7, x - L * 0.6, y - 2, x - L, y + 5, x - L * 0.3, y + 5, x, y + 7),
+               WOLFL if i % 2 else WOLF, 2.6)
+    # a few fur strokes on the pelt
+    for x, y in ((30, 150), (24, 172), (38, 186), (40, 140)):
+        s += LN("M %d %d q -3 6 -1 11" % (x, y), "#57525f", 2)
+    # red-ochre bead strings hanging from the pelt
+    for x, y in ((42, 128), (22, 146), (34, 194)):
+        s += LN("M %.1f %.1f L %.1f %.1f" % (x, y - 4, x, y + 15), BONED, 1.8)
+        s += CI(x, y + 3, 3.2, OCHRE, 1.8) + CI(x, y + 9, 2.4, BONE, 1.6) + CI(x, y + 15, 3, OCHRE, 1.8)
+    s += wolf_head(*WOLF_HEAD)
     return s
 
-WOLF_BODY = [(-16, -4), "Q", (-4, -9), (10, -7), "Q", (16, -9), (19, -14), "L", (21, -17), "L", (22, -25), "L", (26, -18),
-             "Q", (30, -17), (34, -13), "L", (38, -11), "Q", (36, -7), (28, -7), "Q", (24, -4), (21, 0), "Q", (18, 6), (12, 6),
-             "Q", (0, 3), (-8, 6), "Q", (-17, 6), (-18, 0)]
+def cape():
+    s = pelt()
+    return s + mirror(s, 128)
+
+# a running wolf facing right: a deep chest, a pointed muzzle with small ears; legs and a bushy tail are added
+WOLF_BODY = [(-18, -6), "Q", (-6, -11), (6, -11), "L", (9, -14), "L", (12, -12), "L", (15, -16), "L", (18, -14), "L", (21, -18),
+             "L", (23.5, -22), "L", (26.5, -18), "Q", (31, -17), (34, -15), "L", (42, -11), "Q", (40, -7), (33, -6), "Q", (28, -4), (26, 0),
+             "Q", (24, 7), (15, 8), "Q", (4, 5), (-6, 5), "Q", (-16, 7), (-20, 1), "Q", (-21, -4), (-18, -6)]
 # gallop: (front leg angles, back leg angles), degrees from straight down, positive = forward
 GAIT = [((55, 38), (-50, -35)), ((-12, 6), (18, 30)), ((24, 8), (-18, -4))]
 
@@ -411,42 +453,43 @@ def spirit_wolf(x, y, k, sg, sc=1.0):
     """a ghostly blue wolf galloping along the hem, frame k of 3 (sg -1 runs left, 1 right)"""
     y += (0, -2.5, -1)[k] * sc
     def T(dx, dy): return x + dx * sg * sc, y + dy * sc
-    d, first = "", True
-    for p in WOLF_BODY:
-        if isinstance(p, str): d += " " + p; continue
-        d += (" M" if first else "") + " %.1f %.1f" % T(*p); first = False
-    body = d + " Z"
-    tail = "M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (T(-15, -3) + T(-24, -10 + 2 * k) + T(-31, -6 + 3 * k))
+    def path(pts):
+        d, first = "", True
+        for p in pts:
+            if isinstance(p, str): d += " " + p; continue
+            d += (" M" if first else "") + " %.1f %.1f" % T(*p); first = False
+        return d + " Z"
+    body = path(WOLF_BODY)
+    sw = (-1.5, 1, 2.5)[k]
+    tail = path([(-17, -5), "Q", (-27, -8 + sw), (-35, -1 + sw), "Q", (-31, 3 + sw), (-25, 3 + sw * 0.5), "Q", (-21, 1), (-18, 0)])
     (f1, f2), (b1, b2) = GAIT[k]
     legs = ""
-    for (ax, ay), ang, knee in (((13, 4), f1, 1), ((9, 4), f2, 1), ((-11, 3), b1, -1), ((-7, 4), b2, -1)):
+    for (ax, ay), ang, knee in (((15, 5), f1, 1), ((10, 5), f2, 1), ((-13, 3), b1, -1), ((-8, 4), b2, -1)):
         a = math.radians(ang)
-        kx, ky = ax + math.sin(a) * 7, ay + math.cos(a) * 7
+        kx, ky = ax + math.sin(a) * 6, ay + math.cos(a) * 6
         a2 = a - knee * math.radians(35)
-        fx, fy = kx + math.sin(a2) * 7, ky + math.cos(a2) * 7
+        fx, fy = kx + math.sin(a2) * 5, ky + math.cos(a2) * 5
         legs += "M %.1f %.1f L %.1f %.1f L %.1f %.1f " % (T(ax, ay) + T(kx, ky) + T(fx, fy))
     glow = "#1f6fe0"
-    s = blur('<path d="%s %s %s" fill="%s" stroke="%s" stroke-width="%.1f" stroke-linejoin="round" stroke-linecap="round"/>' % (body, tail, legs, glow, glow, 6 * sc))
-    s += '<path d="%s" fill="none" stroke="%s" stroke-width="%.1f" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>' % (legs, SPIRIT, 3.6 * sc)
-    s += '<path d="%s" fill="none" stroke="%s" stroke-width="%.1f" stroke-linecap="round" opacity=".9"/>' % (tail, SPIRIT, 5 * sc)
+    s = blur('<path d="%s %s %s" fill="%s" stroke="%s" stroke-width="%.1f" stroke-linejoin="round" stroke-linecap="round"/>' % (body, tail, legs, glow, glow, 3 * sc))
+    s += '<path d="%s" fill="none" stroke="%s" stroke-width="%.1f" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>' % (legs, SPIRIT, 4.6 * sc)
+    s += '<path d="%s" fill="%s" opacity=".8"/>' % (tail, SPIRIT)
     s += '<path d="%s" fill="%s" opacity=".75"/>' % (body, SPIRIT)
-    s += '<path d="%s %s" fill="none" stroke="%s" stroke-width="%.1f" stroke-linejoin="round" stroke-linecap="round"/>' % (body, legs, SPIRITL, 1.8 * sc)
-    s += CI(*T(27, -13), r=1.5 * sc, fill=WHITE, w=0)
+    s += '<path d="%s %s %s" fill="none" stroke="%s" stroke-width="%.1f" stroke-linejoin="round" stroke-linecap="round"/>' % (body, tail, legs, SPIRITL, 1.6 * sc)
+    s += CI(*T(31, -13.5), r=1.5 * sc, fill=WHITE, w=0)
     return s
 
+WOLF_RUN = (44, 178, 0.85)   # one spirit wolf per side, running out along the hem
 def cape_wolves(k):
-    s = ""
-    # one wolf on each side, running down the hem, and a smaller one chasing it
-    s += spirit_wolf(44, 200, k, -1, 1.05) + spirit_wolf(212, 200, k, 1, 1.05)
-    s += spirit_wolf(36, 172, (k + 1) % 3, -1, 0.75) + spirit_wolf(220, 172, (k + 1) % 3, 1, 0.75)
-    return s
+    x, y, sc = WOLF_RUN
+    return spirit_wolf(x, y, k, -1, sc) + spirit_wolf(256 - x, y, k, 1, sc)
 
 def cape_eyes():
     s = ""
-    for x, y, sg in WOLF_HEADS:
-        ex, ey = x - 2.7 * sg, y - 9.5
-        s += blur(CI(ex, ey, 7, SPIRIT, 0)) + CI(ex, ey, 2.4, WHITE, 0)
-    return s
+    for ex, ey in WOLF_EYES:
+        x, y = WOLF_HEAD[0] + ex * WOLF_SC, WOLF_HEAD[1] + ey * WOLF_SC
+        s += blur(CI(x, y, 6, SPIRIT, 0)) + CI(x, y, 2, WHITE, 0)
+    return s + mirror(s, 128)
 
 # ---------------------------------------------------------------- staff: the Unbound Spirit's profane totem
 TOTEMS = [(-62, "bear"), (-88, "owl"), (-114, "boar")]   # (y, face) of the three carved heads
@@ -467,8 +510,10 @@ def totem_head(y, face):
     return s
 
 def staff():
-    s = RC(-5, -136, 10, 178, WOOD2, 4, 4)
-    s += LN("M -2 -128 L -2 36", WOODL, 2)
+    # a warm brown wooden shaft with a lighter grain line and a darker side
+    s = RC(-6, -136, 12, 178, "#8a5a34", 4, 4)
+    s += LN("M 3 -130 L 3 38", "#6b4428", 3.5)
+    s += LN("M -2 -128 L -2 -60 M -1.5 -40 L -1.5 36", "#b98252", 1.8)
     for y in (-30, -8, 14): s += RC(-7, y, 14, 7, "#4e3022", 2, 2.6)
     s += LN("M 5 -22 Q 14 -18 12 -6", BONED, 1.8) + CI(12, -4, 3, OCHRE, 1.6) + CI(11, 3, 2.6, BONE, 1.4)
     s += CI(0, 44, 6, BONE, 3)
@@ -503,7 +548,7 @@ def spirit_face(k):
     eye_h = (3.6, 2.2, 4.2)[k]
     for sg in (-1, 1):
         s += P("M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (x + sg * 1.5, y + 1, x + sg * 9, y + 0.5 - eye_h, x + sg * 8, y + 4), "#6a1800", 0)
-        s += CI(x + sg * 6.5, y + 2, 1.2, FIREL, 0)
+        s += LN("M %.1f %.1f L %.1f %.1f" % (x + sg * 1, y - 2.5, x + sg * 10.5, y - 3.5 - eye_h), "#6a1800", 2.6)   # angry brows
     mouth = ("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (x - 6, y + 9, x, y + 14, x + 6, y + 9),
              "M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (x - 5, y + 8, x, y + 17, x + 5, y + 8, x, y + 10, x - 5, y + 8),
              "M %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f" % (x - 6, y + 10, x - 2, y + 13, x + 2, y + 10, x + 6, y + 13))[k]
@@ -527,8 +572,9 @@ def hand512(x, y):
     return 2 * bx, 2 * (by + 16)
 
 def flame_box():
-    x, y = hand512(FLAME[0], FLAME[1] - 14)
-    return [round(x - 18), round(y - 14), round(x + 18), round(y + 10)]
+    """above the spirit's face, among its flame tongues, so the sparks rise off the top and never sit on the face"""
+    x, y = hand512(FLAME[0], FLAME[1] - 40)
+    return [round(x - 16), round(y - 10), round(x + 16), round(y + 8)]
 
 # ---------------------------------------------------------------- aura: Impaan's imp parade
 def imp():
@@ -567,11 +613,14 @@ SET = {
          "icon": "INV_Helmet_62", "boss": "Varrox Bleakhoof", "word": "horns",
          "svg": helm(), "layers": {"gem": helm_gem(), "veins": helm_veins(), "mask": helm_mask()},
          "anim": [
-             {"kind": "pulse", "key": K("blackmaw_horns", "gem"), "a": [0.25, 1.0], "speed": 2.6, "blend": "ADD"},
+             {"kind": "pulse", "key": K("blackmaw_horns", "gem"), "a": [0.15, 0.75], "speed": 2.6, "blend": "ADD"},
              {"kind": "pulse", "key": K("blackmaw_horns", "veins"), "a": [0.3, 1.0], "speed": 1.7, "blend": "ADD", "flicker": True},
              {"kind": "scroll", "sprite": "a_nebula", "mask": K("blackmaw_horns", "mask"), "scale": 120, "vx": 0, "vy": 22, "color": [0.75, 0.5, 1.0], "blend": "ADD", "alpha": 0.45},
-             {"kind": "particles", "sprite": "a_wisp", "n": 4, "box": [60, 0, 452, 80], "vx": [-8, 8], "vy": [20, 40], "life": [1.6, 2.2],
-              "size": [40, 56], "color": [0.7, 0.45, 1.0], "color2": [0.25, 1.0, 0.85], "sway": 6, "blend": "ADD"},
+             # Nightmare wisps that sink instead of rising: they drip from inside the horn curls down past the ears
+             {"kind": "particles", "sprite": "a_wisp", "n": 3, "box": [60, 30, 180, 150], "vx": [-8, 8], "vy": [22, 42], "life": [2.4, 3.2],
+              "size": [80, 104], "grow": 0.3, "color": [0.9, 0.65, 1.0], "color2": [0.4, 1.0, 0.92], "sway": 6, "blend": "ADD"},
+             {"kind": "particles", "sprite": "a_wisp", "n": 3, "box": [332, 30, 452, 150], "vx": [-8, 8], "vy": [22, 42], "life": [2.4, 3.2],
+              "size": [80, 104], "grow": 0.3, "color": [0.9, 0.65, 1.0], "color2": [0.4, 1.0, 0.92], "sway": 6, "blend": "ADD"},
              {"kind": "glint", "sprite": "a_spark", "n": 2, "spots": tip_spots(), "size": [18, 26], "gap": [0.4, 1.2],
               "color": [0.8, 0.7, 1.0], "blend": "ADD", "at": "front"},
          ]},
@@ -582,7 +631,7 @@ SET = {
              {"kind": "pulse", "key": K("blackmaw_shoulders", "rune%d" % (i + 1)), "a": [0.05, 1.0], "speed": 2.0, "phase": -i * 0.9, "blend": "ADD"}
              for i in range(4)
          ] + [
-             {"kind": "glint", "sprite": "a_spark", "n": 2, "spots": [[24, 176, 64, 216], [448, 176, 488, 216]], "size": [16, 24],
+             {"kind": "glint", "sprite": "a_spark", "n": 2, "spots": [[6, 240, 36, 272], [476, 240, 506, 272]], "size": [16, 24],
               "gap": [0.5, 1.4], "color": [1, 0.96, 0.85], "blend": "ADD", "at": "front"},
          ]},
         {"id": "set_blackmaw_chest", "slot": "chest", "kind": "chest", "art": "blackmaw_chest", "name": "Behemoth's Totem Harness", "rarity": 4,
@@ -590,13 +639,13 @@ SET = {
          "svg": chest(), "layers": {"veins": chest_veins(), "mask": chest_totem_mask()},
          "anim": [
              {"kind": "pulse", "key": K("blackmaw_chest", "veins"), "a": [0.0, 1.0], "speed": 3.2, "blend": "ADD", "flicker": True},
-             {"kind": "scroll", "sprite": "a_shine", "mask": K("blackmaw_chest", "mask"), "scale": 80, "vx": 45, "vy": 0, "color": [1, 0.9, 0.7], "blend": "ADD", "alpha": 0.8},
+             {"kind": "scroll", "sprite": "a_shine", "mask": K("blackmaw_chest", "mask"), "scale": 140, "vx": 45, "vy": 0, "color": [1, 0.9, 0.7], "blend": "ADD", "alpha": 0.45},
          ]},
         {"id": "set_blackmaw_cape", "slot": "back", "kind": "back", "art": "blackmaw_cape", "name": "Bloodmane's Spirit-Wolf Cloak", "rarity": 4,
          "icon": "INV_Misc_Cape_19", "boss": "Elder Shaman Bloodmane", "word": "cape",
          "svg": cape(), "layers": dict(frames(3, cape_wolves), eyes=cape_eyes()),
          "anim": [
-             {"kind": "flip", "keys": [K("blackmaw_cape", "fl%d" % i) for i in range(1, 4)], "fps": 9, "blend": "ADD"},
+             {"kind": "flip", "keys": [K("blackmaw_cape", "fl%d" % i) for i in range(1, 4)], "fps": 9, "blend": "ADD", "alpha": 0.7},
              {"kind": "pulse", "key": K("blackmaw_cape", "eyes"), "a": [0.3, 1.0], "speed": 2.4, "blend": "ADD"},
              {"kind": "particles", "sprite": "a_spark", "n": 3, "box": [30, 300, 80, 420], "vx": [-130, -80], "vy": [-30, 30], "life": [0.35, 0.6],
               "size": [10, 16], "color": [0.6, 0.85, 1.0], "blend": "ADD", "at": "behind"},
@@ -614,20 +663,25 @@ SET = {
              for i in range(3)
          ] + [
              {"kind": "particles", "sprite": "a_flame", "n": 4, "box": flame_box(), "vx": [-12, 12], "vy": [-60, -35], "life": [0.6, 1.0],
-              "size": [14, 22], "color": [1.0, 0.6, 0.15], "color2": [0.45, 1.0, 0.2], "blend": "ADD", "at": "front"},
+              "size": [22, 34], "color": [1.0, 0.6, 0.15], "color2": [0.45, 1.0, 0.2], "blend": "ADD", "at": "front"},
          ]},
         {"id": "set_blackmaw_aura", "slot": "effect", "kind": "effect", "art": "fx_blackmaw_aura", "name": "Impaan's Imp Parade", "rarity": 4,
-         "icon": "Spell_Shadow_SummonImp", "boss": "Impaan the Imprisoner", "word": "aura", "glow": (0.55, 1.0, 0.35),
+         "icon": "Spell_Shadow_SummonImp", "boss": "Impaan the Imprisoner", "word": "aura", "glow": (0.46, 0.6, 0.1),
          "fx": {"layer": "back", "anim": "flicker"},
          "layers": {"imp": imp_sprite()},
          "anim": [
-             {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [0.45, 1.0, 0.25], "a": [0.2, 0.5], "speed": 1.8, "blend": "ADD", "at": "behind"},
+             # a fel-fire glow on the ground at the feet, flickering slowly in the imps' warm fel yellow
+             {"kind": "pulse", "sprite": "a_glow", "rect": [0, 392, 512, 130], "color": [0.7, 1.0, 0.2], "a": [0.6, 1.0], "speed": 1.1, "flicker": True,
+              "blend": "ADD", "at": "behind"},
+             {"kind": "pulse", "sprite": "a_glow", "rect": [70, 424, 372, 76], "color": [0.85, 1.0, 0.35], "a": [0.4, 1.0], "speed": 1.7, "phase": 1.3,
+              "blend": "ADD", "at": "behind"},
              {"kind": "particles", "sprite": "a_flame", "n": 5, "box": [0, 260, 512, 470], "vx": [-8, 8], "vy": [-90, -50], "life": [0.8, 1.3],
               "size": [34, 50], "color": [0.55, 1.0, 0.25], "color2": [0.2, 0.6, 0.1], "blend": "ADD", "at": "behind"},
-             {"kind": "particles", "sprite": "k_fx_blackmaw_aura_imp", "n": 2, "box": [40, 330, 200, 470], "vx": [30, 60], "vy": [-80, -50], "life": [0.9, 1.3],
-              "size": [70, 88], "spin": [-0.4, 0.4], "sway": 12, "at": "front"},
-             {"kind": "particles", "sprite": "k_fx_blackmaw_aura_imp", "n": 2, "box": [312, 330, 472, 470], "vx": [-60, -30], "vy": [-80, -50], "life": [0.9, 1.3],
-              "size": [70, 88], "spin": [-0.4, 0.4], "sway": 12, "at": "behind"},
+             # the imps hop up and away from the cat on both sides, always in front
+             {"kind": "particles", "sprite": "k_fx_blackmaw_aura_imp", "n": 2, "box": [0, 330, 124, 470], "vx": [-60, -20], "vy": [-80, -50], "life": [0.9, 1.3],
+              "size": [90, 110], "spin": [-0.4, 0.4], "sway": 12, "at": "front"},
+             {"kind": "particles", "sprite": "k_fx_blackmaw_aura_imp", "n": 2, "box": [388, 330, 512, 470], "vx": [20, 60], "vy": [-80, -50], "life": [0.9, 1.3],
+              "size": [90, 110], "spin": [-0.4, 0.4], "sway": 12, "at": "front"},
              {"kind": "glint", "sprite": "a_glow", "n": 2, "spots": [[40, 160, 140, 420], [372, 160, 472, 420]], "size": [50, 80], "gap": [0.4, 1.0],
               "color": FELC, "blend": "ADD", "at": "behind"},
          ]},
