@@ -18,6 +18,11 @@ local COUNTERS = {
   stages    = function(db) local n = 0; for _, cd in pairs(db.classData) do n = n + (cd.adv.newStages or 0) end; return n end,
   -- (1.8.0) seconds the cat you play has spent fighting in Adventure (Adventure.lua AdvTick)
   advFight  = function(db) return tonumber(db.stats.advFight) or 0 end,
+  -- (1.9.0) days Silas's Purse was filled (FaireBounties.lua, the account's count, once a server day)
+  purses    = function(db)
+    local f = type(db.faire) == "table" and db.faire.bounty
+    return type(f) == "table" and tonumber(f.purses) or 0
+  end,
 }
 -- (1.8.0) Faire Bounties: counters that fill by themselves while the cat fights in Adventure, so one of
 -- the three daily bounties always fills during a flight or a crafting queue. (Expeditions count only the
@@ -32,7 +37,16 @@ local PER_CHAR = {}
 
 -- name, description (%s = goal), counter, goals, coin reward per goal step, icon, and optionally what the
 -- goal is shown in (a divisor and its word: Battle Hardened counts seconds and shows minutes).
--- (1.8.0) Faire Bounties pay these TapCoins x2 (FaireData.lua F.BOUNTY_COIN_MULT).
+-- (1.8.0) Faire Bounties pay these TapCoins x3 since 1.9.0 (FaireData.lua F.BOUNTY_COIN_MULT, x2 in 1.8.0).
+--
+-- (1.9.0) Weekly quests: the player picks one each week from those they can do (TCF:WeeklyChoices, a
+-- counter that TCF:QuestCounterOpen allows); until they pick, nothing counts, and a picked one stays for
+-- the week. Every weekly pays a flat TCF.WEEKLY_QUEST_COINS (no Faire multiplier), once per account, with
+-- a Strongbox, 50 Prize Tickets and the Quest-Giver Cat roll. A weekly's reward column is unused (nil).
+-- To add one (the mine branch's "Claim Foreman"), it takes a weekly entry and a counter:
+--   table.insert(TCF.QUEST_TEMPLATES.weekly, { "Claim Foreman", "Claim %s ... this week.", "mineClaims", { 5 }, nil, "icon" })
+--   TCF.QUEST_COUNTERS.mineClaims = function(db) return ever-increasing number end
+-- and optionally TCF.QUEST_COUNTER_OPEN.mineClaims = function(self) return can this account do it now end.
 TCF.QUEST_TEMPLATES = {
   daily = {
     { "Paws of Fury",        "Tap %s times.",                          "taps",     { 4000, 8000, 12000 }, { 30, 50, 75 }, "Ability_Druid_Dash" },
@@ -48,13 +62,17 @@ TCF.QUEST_TEMPLATES = {
     { "Send Them Off",       "Send %s expedition(s).",                  "expeditions", { 1, 2 },          { 30, 55 },      "INV_Misc_Map_01" },
     { "Into the Unknown",    "Clear %s new Adventure stage(s).",        "stages",   { 3, 6 },             { 30, 55 },      "INV_Misc_Map_01" },
   },
+  -- (1.9.0) Adventurer's Week replaces Dungeon Delver (100 bosses) and Seasoned Adventurer (300 enemies),
+  -- which filled within the first hour of play; fight time is the same effort at every level. Tireless
+  -- Tapper was 100,000 taps. Master Artisan (15 work orders) is TradeQuests.lua's.
   weekly = {
-    { "Tireless Tapper",     "Tap %s times this week.",                "taps",     { 100000 },           { 400 },         "Ability_Druid_Ravage" },
-    { "Dungeon Delver",      "Defeat %s Adventure bosses this week.",   "bosses",   { 100 },              { 400 },         "INV_Misc_Bone_HumanSkull_01" },
-    { "Seasoned Adventurer", "Defeat %s enemies this week.",            "kills",    { 300 },              { 350 },         "Ability_Warrior_BattleShout" },
+    { "Tireless Tapper",     "Tap %s times this week.",                    "taps",     { 25000 },  nil, "Ability_Druid_Ravage" },
+    { "Adventurer's Week",   "Fight in Adventure for %s hours this week.", "advFight", { 21600 },  nil, "Ability_Warrior_BattleShout", 3600, "hours" },
+    { "Faire Regular",       "Fill Silas's Purse on %s days this week.",   "purses",   { 4 },      nil, "Interface\\AddOns\\TapCatForever\\Art\\faire\\purse" },
   },
 }
 TCF.QUEST_COUNTERS = COUNTERS
+TCF.WEEKLY_QUEST_COINS = 50000   -- (1.9.0) every weekly quest, flat (was 350 to 400, x2 at the Faire)
 
 -- (1.9.0) The quest week is the realm's week: it starts at the realm's weekly reset on the server's clock
 -- (Monument.lua TCF.ExchangeWeekKey, the Goldsmith's Exchange's week, in server seconds), never the
@@ -101,13 +119,14 @@ end
 TCF.QuestWeekNum = weekNum
 
 -- The week a saved one moves on to: cur (default this week) when a later week has started, or when none
--- was saved, or when the saved one is more than a week ahead of the server's (only an older save written
--- with a moved clock has that); nil while it is still the same week (a start that moved by hours, like
--- the old Tuesday key against the realm's reset, is the same week).
+-- was saved, or when a "YYYYMMDD" saved before 1.9.0 is more than a week ahead of the server's (only a
+-- save written with a moved computer clock has that); nil while it is still the same week (a start that
+-- moved by hours, like the old Tuesday key against the realm's reset, is the same week). A week saved
+-- since 1.9.0 never moves back.
 function TCF.QuestWeekNew(saved, cur)
   cur = weekNum(cur or TCF.QuestWeekKey()) or weekKey()
   local w = weekNum(saved)
-  if not w or cur >= w + WEEK / 2 or w > cur + WEEK then return cur end
+  if not w or cur >= w + WEEK / 2 or (type(saved) == "string" and w > cur + WEEK) then return cur end
   return nil
 end
 -- do two saved weeks name the same week?
@@ -129,6 +148,22 @@ local function makeQuest(tpl, db, tier)
     char = PER_CHAR[counter] and TCF.charKey or nil,  -- whose counter "base" was read from
   }
 end
+
+-- (1.9.0) a picked weekly quest from template tpl: a flat TCF.WEEKLY_QUEST_COINS, a Strongbox and 50 Prize
+-- Tickets; it counts from now (base), so nothing done before the pick counts
+local function makeWeekly(tpl, db)
+  local goal = tpl[4][1]
+  local unit = tonumber(tpl[7])
+  return {
+    name = tpl[1], desc = string.format(tpl[2], TCF.Commas(unit and math.floor(goal / unit) or goal)), counter = tpl[3],
+    goal = goal, reward = TCF.WEEKLY_QUEST_COINS, icon = tpl[6], tier = 1,
+    unit = unit, unitName = unit and tpl[8] or nil,
+    base = COUNTERS[tpl[3]](db), claimed = false,
+    key = "strong", kind = "weekly", picked = true, flat = true,
+    tickets = TCF.FAIRE and TCF.FAIRE.WEEKLY_TICKETS or nil,
+  }
+end
+TCF.QuestMakeWeekly = makeWeekly
 
 -- (1.8.0) a new daily bounty from template tpl at goal tier "tier": its Prize Tickets come from the tier
 -- (6, 8 or 10)
@@ -304,21 +339,50 @@ local function replaceGone(self, db, q)
       end
     end
   end
-  for i, quest in ipairs(q.weekly) do
-    if type(quest) ~= "table" or not COUNTERS[quest.counter] then
-      local wpool = {}
-      for _, w in ipairs(TCF.QUEST_TEMPLATES.weekly) do
-        if not TCF.QuestCounterOpen or TCF:QuestCounterOpen(w[3]) then wpool[#wpool + 1] = w end
-      end
-      if #wpool > 0 then
-        local new = makeQuest(wpool[random(#wpool)], db, 1)
-        new.key, new.kind = "strong", "weekly"
-        new.tickets = TCF.FAIRE and TCF.FAIRE.WEEKLY_TICKETS or nil
-        new.claimed = type(quest) == "table" and quest.claimed and true or false
-        q.weekly[i] = new
-      end
+  -- (1.9.0) an unclaimed weekly that can't be done any more is taken off, so the week's pick is open again;
+  -- a claimed one stays (no second reward)
+  for i = #q.weekly, 1, -1 do
+    local quest = q.weekly[i]
+    if type(quest) ~= "table" or (not COUNTERS[quest.counter] and not quest.claimed) then table.remove(q.weekly, i) end
+  end
+end
+
+-- (1.9.0) the weekly quests the account can pick now (templates; an open counter: a profession weekly only
+-- when a cat has that trade)
+function TCF:WeeklyChoices()
+  local out = {}
+  for _, w in ipairs(TCF.QUEST_TEMPLATES.weekly) do
+    if COUNTERS[w[3]] and type(w[4]) == "table" and tonumber(w[4][1]) and (not TCF.QuestCounterOpen or self:QuestCounterOpen(w[3])) then
+      out[#out + 1] = w
     end
   end
+  return out
+end
+
+-- this week's weekly quest (nil while none is picked)
+function TCF:WeeklyQuest()
+  self:EnsureQuests()
+  local w = self.db.quests.weekly
+  return type(w) == "table" and w[1] or nil
+end
+
+-- (1.9.0) picks this week's weekly quest by name. It counts from now and can't be changed until the weekly
+-- reset. Returns true and the quest, or false and why.
+function TCF:PickWeekly(name)
+  self:EnsureQuests()
+  local q = self.db.quests
+  if q.weekly[1] then return false, "You already have this week's quest. You can pick a new one after the weekly reset." end
+  local tpl
+  for _, w in ipairs(self:WeeklyChoices()) do if w[1] == name then tpl = w end end
+  if not tpl then return false, "That weekly quest can't be picked right now." end
+  local quest = makeWeekly(tpl, self.db)
+  q.weekly = { quest }
+  self:Print(string.format("This week's quest: |cffffd100%s|r. %s It pays %s TapCoins, an Adventurer's Strongbox and %s Prize Tickets.",
+    quest.name, quest.desc, TCF.Commas(quest.reward), TCF.Commas(quest.tickets or 0)), true)
+  self:PlaySound("click")
+  self:MarkDirty()
+  self:RefreshAll()
+  return true, quest
 end
 
 function TCF:EnsureQuests()
@@ -361,15 +425,8 @@ function TCF:EnsureQuests()
   if wk then
     local oldWeek = q.weekly
     q.week = wk
-    local wpool = {}
-    for _, w in ipairs(TCF.QUEST_TEMPLATES.weekly) do
-      if not TCF.QuestCounterOpen or TCF:QuestCounterOpen(w[3]) then wpool[#wpool + 1] = w end
-    end
-    local tpl = wpool[random(#wpool)]
-    q.weekly = { makeQuest(tpl, db, 1) }
-    q.weekly[1].key = "strong"   -- weekly quests also give a free Strongbox key
-    q.weekly[1].kind = "weekly"
-    q.weekly[1].tickets = TCF.FAIRE and TCF.FAIRE.WEEKLY_TICKETS or nil   -- (1.8.0) and 50 Prize Tickets
+    -- (1.9.0) the player picks the new week's quest (TCF:PickWeekly); until then there is none
+    q.weekly = {}
     -- (1.8.0) a finished weekly quest nobody claimed is paid out now
     if self.FaireBountyPayout and type(oldWeek) == "table" then
       local ok, err = pcall(self.FaireBountyPayout, self, oldWeek)
@@ -377,6 +434,14 @@ function TCF:EnsureQuests()
     end
   end
   replaceGone(self, db, q)
+  -- (1.9.0) this week's weekly rolled before the picker (an older version) is this week's pick, and if it
+  -- isn't claimed yet it pays the new flat amount (the reward was saved when it was rolled)
+  for _, quest in ipairs(q.weekly) do
+    if type(quest) == "table" and not quest.flat then
+      quest.flat, quest.kind = true, "weekly"
+      if not quest.claimed then quest.reward = TCF.WEEKLY_QUEST_COINS end
+    end
+  end
   if (q.v or 1) < 2 then
     for _, list in ipairs({ q.daily, q.weekly }) do
       for _, quest in ipairs(list) do migrateQuest(quest, db) end
@@ -436,7 +501,7 @@ function TCF:ClaimQuest(quest, quiet)
   if chest then extra = extra .. " and " .. TCF.WithArticle(chest.name) end
   self.db.stats.questsDone = (self.db.stats.questsDone or 0) + 1
   if not quiet then
-    self:Print(string.format("Quest complete: |cffffd100%s|r. +%d TapCoins%s.", quest.name, quest.reward, extra), true)
+    self:Print(string.format("Quest complete: |cffffd100%s|r. +%s TapCoins%s.", quest.name, TCF.Commas(quest.reward), extra), true)
     if self.cat then self.cat:Celebrate(quest.name, 1, 0.82, 0.1, "Quest complete") end
     self:PlaySound("ach")
   end
@@ -466,4 +531,28 @@ function TCF:QuestsReady()
     for _, q in ipairs(list) do if not q.claimed and self:QuestProgress(q) >= q.goal then n = n + 1 end end
   end
   return n
+end
+
+---------------------------------------------------------------- test boosts (TestTools.lua, test mode only)
+if TCF.RegisterTestBoost then
+  local R = TCF.RegisterTestBoost
+  -- (1.9.0) this week's weekly quest is finished (the first choice is picked first when none is)
+  R("Quests", "weeklydone", "Finish the weekly quest", function(self)
+    self:EnsureQuests()
+    local q = self.db.quests
+    if not q.weekly[1] then
+      local first = self:WeeklyChoices()[1]
+      if not (first and self:PickWeekly(first[1])) then return false end
+    end
+    local quest = q.weekly[1]
+    if quest.claimed or not COUNTERS[quest.counter] then return false end
+    quest.base = COUNTERS[quest.counter](self.db) - quest.goal
+    quest.char, quest.others = nil, nil
+  end, { all = true })
+  -- (1.9.0) this week's pick is taken back, so the picker shows again
+  R("Quests", "weeklyrepick", "Pick the weekly again", function(self)
+    self:EnsureQuests()
+    if not self.db.quests.weekly[1] then return false end
+    self.db.quests.weekly = {}
+  end)
 end

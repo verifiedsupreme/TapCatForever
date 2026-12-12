@@ -405,3 +405,92 @@ function TCF.UI.BountyStrip(qp, win)
   s:SetScript("OnShow", function(self) self:Update() end)
   return s
 end
+
+---------------------------------------------------------------- (1.9.0) the weekly quest picker
+-- The weekly row (UI.lua's fourth quest row) has no quest until the player picks one: the row then says so
+-- with a Choose button, which opens a panel over the Quests page with every weekly the account can do,
+-- each with its goal and what it pays. Picking asks first, since it can't be changed until the weekly reset.
+function TCF.UI.WeeklyPicker(qp, row)
+  local U = TCF.UI
+  local Text, Button = U.Text, U.Button
+  local MAXC = 6
+  local panel = U.Panel(qp, 508, 380, 0.97)
+  panel:SetPoint("TOP", 0, -40)
+  if panel.SetFrameLevel and qp.GetFrameLevel then panel:SetFrameLevel((qp:GetFrameLevel() or 1) + 20) end
+  if panel.SetBackdropBorderColor then panel:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 1) end
+  panel:EnableMouse(true)
+  panel:Hide()
+  local title = Text(panel, "GameFontNormalLarge", "Pick this week's quest", "LEFT"); title:SetPoint("TOPLEFT", 16, -14)
+  local sub = Text(panel, "GameFontHighlightSmall", nil, "LEFT"); sub:SetPoint("TOPLEFT", 16, -38); sub:SetWidth(476)
+  local close = Button(panel, "Close", 80, 22, function() panel:Hide() end)
+  close:SetPoint("TOPRIGHT", -10, -10)
+  local opts = {}
+  for k = 1, MAXC do
+    local o = U.Panel(panel, 484, 46, 0.85)
+    o:SetPoint("TOP", 0, -78 - (k - 1) * 50)
+    o.icon = o:CreateTexture(nil, "ARTWORK"); o.icon:SetSize(34, 34); o.icon:SetPoint("LEFT", 8, 0)
+    o.name = Text(o, "GameFontNormal", nil, "LEFT"); o.name:SetPoint("TOPLEFT", o.icon, "TOPRIGHT", 8, -1)
+    o.goal = Text(o, "GameFontHighlightSmall", nil, "LEFT"); o.goal:SetPoint("BOTTOMLEFT", o.icon, "BOTTOMRIGHT", 8, 1)
+    o.goal:SetWidth(300)
+    o.pick = Button(o, "Pick", 70, 22, function()
+      local tpl = o.tpl
+      if not tpl then return end
+      confirm(string.format("Pick %s for this week? %s You can't change it until the weekly reset.", tpl[1], o.goalText or ""), function()
+        local ok, why = TCF:PickWeekly(tpl[1])
+        if ok then panel:Hide() elseif why then TCF:Print(why, true) end
+      end)
+    end)
+    o.pick:SetPoint("RIGHT", -8, 0)
+    o.pays = Text(o, "GameFontHighlightSmall", nil, "RIGHT"); o.pays:SetPoint("RIGHT", o.pick, "LEFT", -8, 0)
+    opts[k] = o
+  end
+
+  local p = { panel = panel }
+  -- what a weekly pays, as the row and the panel show it
+  local function paysText()
+    local tk = TCF.FAIRE and TCF.FAIRE.WEEKLY_TICKETS or 0
+    return string.format("%s  |T%s:14:14|t%d  |T%s:14:14|t", TCF.Commas(TCF.WEEKLY_QUEST_COINS),
+      TCF.Icon(TCF.FAIRE and TCF.FAIRE.TICKET_ICON or "INV_Misc_Ticket_Darkmoon_01"), tk, TCF.Icon(TCF.CHEST_BY_KEY.strong.icon))
+  end
+  function p:Refresh()
+    local list = TCF:WeeklyChoices()
+    local tk = TCF.FAIRE and TCF.FAIRE.WEEKLY_TICKETS or 0
+    sub:SetText(string.format("Each one pays %s TapCoins, an Adventurer's Strongbox and %d Prize Tickets, once for your account. Only the quest you pick counts, from the moment you pick it, and it stays your quest until the weekly reset.",
+      TCF.Commas(TCF.WEEKLY_QUEST_COINS), tk))
+    for k, o in ipairs(opts) do
+      local tpl = list[k]
+      o.tpl = tpl
+      if tpl then
+        local goal, unit = tpl[4][1], tonumber(tpl[7])
+        o.goalText = string.format(tpl[2], TCF.Commas(unit and floor(goal / unit) or goal))
+        o.icon:SetTexture(TCF.Icon(tpl[6]))
+        o.name:SetText(tpl[1])
+        o.goal:SetText(o.goalText)
+        o.pays:SetText(paysText())
+        o:Show()
+      else
+        o:Hide()
+      end
+    end
+  end
+  function p:Open() self:Refresh(); panel:Show() end
+  -- the weekly row while nothing is picked
+  function p:ShowRow()
+    row.quest = nil
+    row:Show()
+    row.icon:SetTexture(TCF.Icon("INV_Misc_QuestionMark")); row.icon:SetDesaturated(false)
+    row.name:SetText("Weekly quest: pick one")
+    row.desc:SetText("Choose this week's quest. Nothing counts until you pick.")
+    row.bar:SetMinMaxValues(0, 1); row.bar:SetValue(0)
+    row.barText:SetText(#TCF:WeeklyChoices() .. " to choose from")
+    row.reward:SetText(paysText())
+    row.claim:SetEnabled(true)
+    row.claim:SetText("Choose")
+  end
+  -- the row's button: Claim for a picked quest, Choose while none is picked
+  local claim = row.claim:GetScript("OnClick")
+  row.claim:SetScript("OnClick", function(...)
+    if row.quest then if claim then return claim(...) end else p:Open() end
+  end)
+  return p
+end

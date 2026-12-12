@@ -1148,6 +1148,9 @@ function TCF:CreateWindow()
   end
   for i = 1, 3 do QuestRow(-40 - (i - 1) * 62) end
   QuestRow(-312)
+  -- (1.9.0) the weekly row asks the player to pick this week's quest until they do (UI_FaireBounties.lua)
+  local picker = TCF.UI.WeeklyPicker and TCF.UI.WeeklyPicker(qp, qRows[4])
+  win.weeklyPicker = picker
   -- (1.8.0) Faire Bounties: a reroll on each daily row, and Silas's Purse, the Time-Lock Coffer and the
   -- Faire Week punch card between the dailies and the weekly (UI_FaireBounties.lua)
   if TCF.UI.BountyRow then for i = 1, 3 do TCF.UI.BountyRow(qRows[i], i) end end
@@ -1157,14 +1160,16 @@ function TCF:CreateWindow()
   local commPanel = TCF.UI.CommissionPanel and TCF.UI.CommissionPanel(qp, win)
   if commPanel then commPanel:ClearAllPoints(); commPanel:SetPoint("TOP", 0, -374) end
   local qHelp = Text(qp, "GameFontDisableSmall", nil, "LEFT"); qHelp:SetPoint("BOTTOMLEFT", 16, 12); qHelp:SetWidth(500)
-  qHelp:SetText("Faire Bounties are your main source of TapCoins and Prize Tickets. One of the three always fills while your cat fights in Adventure, and finished bounties are paid out for you at the daily reset. The weekly quest comes every Tuesday.")
+  qHelp:SetText("Faire Bounties are your main source of TapCoins and Prize Tickets. One of the three always fills while your cat fights in Adventure, and finished bounties are paid out for you at the daily reset. Each week you pick one weekly quest worth " .. TCF.Commas(TCF.WEEKLY_QUEST_COINS or 0) .. " TapCoins.")
 
   function win:RefreshQuests()
     TCF:EnsureQuests()
     local q = TCF.db.quests
     local secs = TCF:SecondsUntilReset()
     qReset:SetText(string.format("new bounties in %dh %dm", floor(secs / 3600), floor(secs % 3600 / 60)))
-    wReset:SetText("resets on Tuesday")
+    -- (1.9.0) the realm's weekly reset, on the server's clock
+    local wleft = max(0, (TCF.QuestWeekNum(q.week) or TCF.QuestWeekKey()) + TCF.QUEST_WEEK - (TCF.ProfNow and TCF.ProfNow() or time()))
+    wReset:SetText(string.format("new pick in %dd %dh", floor(wleft / 86400), floor(wleft % 86400 / 3600)))
     local list = { q.daily[1], q.daily[2], q.daily[3], q.weekly[1] }
     for i, r in ipairs(qRows) do
       local quest = list[i]
@@ -1187,6 +1192,8 @@ function TCF:CreateWindow()
         r.claim:SetEnabled(done and not quest.claimed)
         r.claim:SetText(quest.claimed and "Done" or "Claim")
         if r.BountyUpdate then r:BountyUpdate(quest, prog) end
+      elseif i == 4 and picker then
+        picker:ShowRow()
       else
         r:Hide()
       end

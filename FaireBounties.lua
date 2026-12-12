@@ -96,7 +96,7 @@ function TCF.FaireRepairBounties(self, f)
     local n = TCF.QuestWeekNum(w)
     return n and n >= 1e8 and n or nil
   end
-  p.week = week(p.week) or ""
+  p.week = week(p.week) and p.week or ""   -- (an old "YYYYMMDD" stays one until FairePunch reads it)
   p.n = int(p.n, 0, F.PUNCH_SLOTS)
   local l = p.last
   local lw = type(l) == "table" and week(l.week)
@@ -178,7 +178,8 @@ function TCF:FairePunch(week)
   local cur = TCF.QuestWeekNum(TCF.QuestWeekKey()) or 0
   local wk = TCF.QuestWeekNum(week) or cur
   local pw = TCF.QuestWeekNum(p.week)
-  if pw and pw > cur + TCF.QUEST_WEEK then pw = nil end   -- only an older save written with a moved clock
+  -- a "YYYYMMDD" from before 1.9.0 far ahead: only a save written with a moved computer clock has that
+  if pw and type(p.week) == "string" and pw > cur + TCF.QUEST_WEEK then pw = nil end
   if pw and TCF.QuestSameWeek(pw, wk) then p.week = pw; return p end
   if not pw or wk > pw then
     p.last = pw and { week = pw, n = p.n } or nil

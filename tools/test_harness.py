@@ -312,8 +312,10 @@ TEST = r'''
     local questTk = TCF:FaireState().earnedBy.quest or 0
     local wantTk = 0
     for _, q in ipairs(TCF.db.quests.daily) do q.base = -1e9; wantTk = wantTk + (TCF.QuestTickets(q) or 0) end
-    TCF.db.quests.weekly[1].base = -1e9
+    -- (1.9.0) the weekly quest is picked (the Quests page shows the picker until then)
     win:SelectTab(7)
+    assert(TCF.db.quests.weekly[1] or TCF:PickWeekly(TCF:WeeklyChoices()[1][1]), "pick a weekly quest")
+    TCF.db.quests.weekly[1].base = -1e9
     for _, q in ipairs(TCF.db.quests.daily) do TCF:ClaimQuest(q) end
     TCF:ClaimQuest(TCF.db.quests.weekly[1])
     -- (1.8.0) daily quests pay 6 to 10 Prize Tickets each instead of a pouch

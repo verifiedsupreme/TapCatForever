@@ -39,8 +39,9 @@ local DAILY = {
   { "Kitchen Duty",     "Cook %s dish(es) by hand.",                    "dishesCooked",   { 5, 10 },    { 25, 45 },     "INV_Misc_Food_15" },
   { "Field Medic",      "Use %s bandage(s) in Adventure.",              "bandagesUsed",   { 15, 30 },   { 30, 50 },     "INV_Misc_Bandage_15" },
 }
+-- (1.9.0) a weekly pays the flat TCF.WEEKLY_QUEST_COINS (Quests.lua), so its reward column is nil
 local WEEKLY = {
-  { "Master Artisan",   "Fill %s work orders this week.",               "ordersFilled",   { 15 },       { 400 },        "INV_Hammer_20" },
+  { "Master Artisan",   "Fill %s work orders this week.",               "ordersFilled",   { 15 },       nil,            "INV_Hammer_20" },
 }
 for _, t in ipairs(DAILY) do table.insert(TCF.QUEST_TEMPLATES.daily, t) end
 for _, t in ipairs(WEEKLY) do table.insert(TCF.QUEST_TEMPLATES.weekly, t) end
@@ -109,7 +110,7 @@ if TCF.RegisterTestBoost then
       local tpl = table.remove(pool, math.random(#pool))
       q.daily[n] = testQuest(self, tpl, 1, "daily")
     end
-    q.weekly = { testQuest(self, WEEKLY[1], 1, "weekly") }
+    q.weekly = { TCF.QuestMakeWeekly(WEEKLY[1], self.db) }
     return true
   end)
   -- every open trade quest (daily and weekly) is done and ready to claim

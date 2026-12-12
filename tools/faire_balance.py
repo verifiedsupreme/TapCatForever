@@ -103,13 +103,17 @@ for day = 1, days do
     end
     -- the evening: the bounties (the third one brings Silas's Purse, a coffer and a stamp)
     clock = clock + 13 * 3600
+    -- (1.9.0) the week's quest is picked on its first evening (the week starts at the realm's reset, here
+    -- Tuesday 15:00 UTC): Faire Regular, the one every player can do, filled by four of the week's Purses
+    T:EnsureQuests()
+    if not db.quests.weekly[1] then T:PickWeekly("Faire Regular") end
     for i, q in ipairs(db.quests.daily) do
       finish(q)
       book(i < 3 and "bounties" or "bounty3", function() T:ClaimQuest(q) end)
     end
     if dow == 4 then
       local w = db.quests.weekly[1]
-      if w and not w.claimed then finish(w); book("weekly", function() T:ClaimQuest(w) end) end
+      if w and not w.claimed and T:QuestProgress(w) >= w.goal then book("weekly", function() T:ClaimQuest(w) end) end
     end
     if heavy and dow == 4 then
       -- a Journeyman, a Master and a Grand commission, every part in

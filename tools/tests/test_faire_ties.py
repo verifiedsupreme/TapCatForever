@@ -2,7 +2,7 @@
 #   Weekly Commissions pay 20 / 40 / 60 Prize Tickets (Journeyman, Master, Grand) in full on top of their
 #     reward, once per commission (the board is the account's), and the board says so
 #   the Guild Marks Quartermasters sell a Darkmoon Deck Box once a week for the whole account, for marks only
-#   Trade Quests' Master Artisan weekly pays x2 TapCoins and 50 tickets with its Strongbox
+#   Trade Quests' Master Artisan weekly (1.9.0: picked) pays 50,000 TapCoins and 50 tickets with its Strongbox
 #   the Faire's looks and companions work with Dye Vats and Companion Treats
 #   an idle source's AddTickets(n, source, true) fills the Jar; the idle bounty set is open to other features
 #   every test boost the design lists is registered (All only where it should be) and "New day" resets the
@@ -157,21 +157,21 @@ def check(seed, load_addon):
     run(lua, r'''
       local realOpen = T.QuestCounterOpen
       T.QuestCounterOpen = function() return true end
-      local w
-      for _ = 1, 200 do
-        db.quests.week = ""
-        T:EnsureQuests()
-        w = db.quests.weekly[1]
-        if w.name == "Master Artisan" then break end
-      end
+      db.quests.week = ""
+      T:EnsureQuests()
+      local found = false
+      for _, tpl in ipairs(T:WeeklyChoices()) do if tpl[1] == "Master Artisan" then found = true end end
+      ck(found, "Master Artisan is one of the weekly choices while a cat has a trade")
+      ck(T:PickWeekly("Master Artisan"), "and can be picked")
+      local w = db.quests.weekly[1]
       T.QuestCounterOpen = realOpen
-      ck(w and w.name == "Master Artisan", "Master Artisan turns up as the weekly")
+      ck(w and w.name == "Master Artisan", "Master Artisan is the weekly")
       if w and w.name == "Master Artisan" then
-        ck(w.reward == 800 and w.tickets == F.WEEKLY_TICKETS and w.key == "strong" and w.kind == "weekly", "Master Artisan: 800 TapCoins, 50 tickets and a Strongbox")
+        ck(w.reward == 50000 and w.goal == 15 and w.tickets == F.WEEKLY_TICKETS and w.key == "strong" and w.kind == "weekly", "Master Artisan: 15 orders, 50,000 TapCoins, 50 tickets and a Strongbox")
         w.base = T.QUEST_COUNTERS[w.counter](db) - w.goal; w.char, w.others = nil, nil
         local t0, c0, s0 = tickets(), db.coins, T:ChestsOf("strong")
         T:ClaimQuest(w)
-        ck(tickets() == t0 + 50 and db.coins == c0 + 800 and T:ChestsOf("strong") == s0 + 1, "and pays them")
+        ck(tickets() == t0 + 50 and db.coins == c0 + 50000 and T:ChestsOf("strong") == s0 + 1, "and pays them")
       end
     ''')
 
@@ -255,4 +255,4 @@ def check(seed, load_addon):
     if fails:
         raise AssertionError("faire ties: " + "; ".join(fails))
     print("faire ties section (Weekly Commissions pay 20/40/60 tickets in full and the board says so, the Quartermasters' weekly Deck Box for marks, "
-          "Master Artisan x2 with 50 tickets, Carnival looks take dyes, Faire companions eat treats, idle tickets into the Jar, every design test boost and the New day reset): all checks passed")
+          "Master Artisan picked for 50,000 with 50 tickets, Carnival looks take dyes, Faire companions eat treats, idle tickets into the Jar, every design test boost and the New day reset): all checks passed")

@@ -49,7 +49,11 @@ def check(seed, load_addon):
     # from bounties, the Purse, the coffer, deck turn-ins and draws alone
     daily = coins(c, ("weekly",))
     ck(570 <= daily <= 690, "casual TapCoins a day before the weekly: %.0f" % daily)
-    ck(700 <= coins(c) <= 860, "casual TapCoins a day with the weekly (the design's about 700): %.0f" % coins(c))
+    # (1.9.0) the weekly quest, Faire Regular picked each week and filled by four of its Purses: 50,000 a week
+    ck(res["casual"].get("c_weekly", 0) == 50000 * (DAYS // 7), "casual: Faire Regular paid 50,000 every week: %d" % res["casual"].get("c_weekly", 0))
+    ck(res["heavy"].get("c_weekly", 0) == 50000 * (DAYS // 7), "heavy: Faire Regular paid 50,000 every week: %d" % res["heavy"].get("c_weekly", 0))
+    ck(abs(c.get("c_weekly", 0) - 10000) < 1, "50,000 a week is 10,000 a casual playing day: %.0f" % c.get("c_weekly", 0))
+    ck(daily + 9900 <= coins(c) <= daily + 10100, "casual TapCoins a day with the weekly: %.0f" % coins(c))
     per_draw = c.get("c_draws", 0) / c["draws"]
     ck(8 <= per_draw <= 15, "draws pay about 11 TapCoins each by the prize table: %.1f" % per_draw)
     ck(c.get("c_jar", 0) == 0, "a casual Jar never overflows: %.1f" % c.get("c_jar", 0))

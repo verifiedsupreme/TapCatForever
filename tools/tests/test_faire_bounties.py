@@ -5,7 +5,7 @@
 # included; Silas's Purse (100 TapCoins, 20 tickets, a Time-Lock Coffer, a punch stamp) once a day; the coffer
 # ripens on the clock (Unripe 50, Ripe at 4 h 75 + 5, Golden at 8 h 75 + 10) and a new one opens the old one
 # first; the Faire Week punch card (2: 25 tickets, 4: Strongbox + 25, 6: Deck Box, 7: 40) starts over on
-# Tuesday; the weekly quest pays x2 with 50 tickets and keeps its Strongbox. Older saves load and junk is
+# Tuesday; the weekly quest (1.9.0: picked) pays a flat 50,000 with 50 tickets and keeps its Strongbox. Older saves load and junk is
 # cleaned, the test boosts work, and the quest page shows it all and animates without errors.
 import os
 
@@ -150,21 +150,20 @@ def check(seed, load_addon):
       for _, x in ipairs(q.daily) do finish(x); T:ClaimQuest(x) end
       ck(b.purses == pu9, "a day's Purse once, even when its quests are rolled again")
 
-      -- the weekly quest: x2, its Strongbox and 50 tickets
-      for _ = 1, 30 do
+      -- (1.9.0) the weekly quest: picked, a flat 50,000 (no x2), its Strongbox and 50 tickets
+      for _, tpl in ipairs(T:WeeklyChoices()) do
         q.week = ""
         T:EnsureQuests()
+        ck(q.weekly[1] == nil, "a new week has no weekly until one is picked")
+        ck(T:PickWeekly(tpl[1]), "pick " .. tpl[1])
         local w = q.weekly[1]
-        local tpl
-        for _, t in ipairs(T.QUEST_TEMPLATES.weekly) do if t[1] == w.name then tpl = t end end
-        ck(w.reward == tpl[5][1] * 2 and w.reward >= 700 and w.reward <= 800, "weekly x2: " .. w.reward)
-        ck(w.key == "strong" and w.tickets == F.WEEKLY_TICKETS and w.kind == "weekly", "weekly Strongbox and 50 tickets")
+        ck(w.reward == 50000 and w.key == "strong" and w.tickets == F.WEEKLY_TICKETS and w.kind == "weekly", "weekly 50,000, Strongbox and 50 tickets: " .. w.reward)
       end
       local w = q.weekly[1]
       finish(w)
       local c1, t1, sb = db.coins, tickets(), T:ChestsOf("strong")
       T:ClaimQuest(w)
-      ck(db.coins == c1 + w.reward and tickets() == t1 + 50 and T:ChestsOf("strong") == sb + 1, "the weekly pays x2, 50 tickets and a Strongbox")
+      ck(db.coins == c1 + 50000 and tickets() == t1 + 50 and T:ChestsOf("strong") == sb + 1, "the weekly pays 50,000, 50 tickets and a Strongbox")
       ck(earned("weekly") >= 50, "weekly tickets are counted as their own source")
     ''')
 
@@ -276,12 +275,13 @@ def check(seed, load_addon):
       newDay()
       ck(list2[1].claimed, "paid past junk")
       -- the weekly at the week's reset
+      q.week = ""; T:EnsureQuests(); T:PickWeekly(T:WeeklyChoices()[1][1])
       local w = q.weekly[1]
       finish(w)
       local sb, t2 = T:ChestsOf("strong"), tickets()
       q.week = ""
       T:EnsureQuests()
-      ck(w.claimed and T:ChestsOf("strong") == sb + 1 and tickets() == t2 + 50 and q.weekly[1] ~= w, "a finished weekly is paid at the week's reset")
+      ck(w.claimed and T:ChestsOf("strong") == sb + 1 and tickets() == t2 + 50 and q.weekly[1] == nil, "a finished weekly is paid at the week's reset")
       -- a session that runs past midnight: the ticker pays without the window
       newDay()
       local list3 = q.daily
@@ -476,8 +476,9 @@ def check(seed, load_addon):
       T:FaireState().coffer = nil
       ck(T:TestBoost("fairecoffer") and select(2, T:FaireCoffer()) == 3, "coffer to Golden")
       ck(T:TestBoost("fairepunch5") and T:FairePunch().n >= 5, "punch card to 5")
+      if not db.quests.weekly[1] then T:PickWeekly(T:WeeklyChoices()[1][1]) end
       local wk = db.quests.weekly[1]
-      ck(T:TestBoost("faireweek") and T:FairePunch().n == 0 and db.quests.weekly[1] ~= wk, "a new week")
+      ck(wk and T:TestBoost("faireweek") and T:FairePunch().n == 0 and db.quests.weekly[1] == nil, "a new week")
       T:FaireBountyState().freeDay = date("%Y%m%d")
       T:TestNewDay()
       ck(T:BountyRerollCost() == 0, "the day reset frees the reroll")
