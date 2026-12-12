@@ -12,7 +12,8 @@ from setlib import *
 
 # palette: bramble wood, ivory thorn and bone, green vine, red-brown hide, red ochre, amber earth magic
 BRAMBLE, BRAMBLE_DK = "#5e4127", "#36251a"
-THORN, THORN_SH = "#eadfc2", "#b9ab8c"
+THORN, THORN_SH = "#e2cc9f", "#b0976b"     # the drawn bone and quills: a warm, aged ivory
+POP, POP_SH = "#fffaee", "#dcd0b2"         # the popping thorns: the brightest ivory in the set
 VINE = "#6f7d34"
 HIDE, HIDE_DK = "#9a4e32", "#5d2d1c"
 OCHRE = "#c9562e"
@@ -53,16 +54,16 @@ def spike_d(bx, by, ang, L, W, bend=0.0):
     bl, br, tip, cl, cr = spike_pts(bx, by, ang, L, W, bend)[:5]
     return "M %s Q %s %s Q %s %s Z" % (pt(bl), pt(cl), pt(tip), pt(cr), pt(br))
 
-def quill(bx, by, ang, L, W, ink=3.5, bands=True, bend=0.0, col=THORN, shade=DUST):
+def quill(bx, by, ang, L, W, ink=3.5, bands=True, bend=0.0, col=THORN, shade=DUST, band_at=(0.24,), band_w=0.2):
     """an ivory bone quill: a tapered spike with a shaded side and dark porcupine bands near its base"""
     bl, br, tip, cl, cr, cc, (ux, uy), (vx, vy) = spike_pts(bx, by, ang, L, W, bend)
     s = P(spike_d(bx, by, ang, L, W, bend), col, ink)
     s += P("M %.1f %.1f Q %s %s Q %s %s Z" % (bx, by, pt(cc), pt(tip), pt(cr), pt(br)), shade, 0)
     if bands:
-        for t in (0.24,):
+        for t in band_at:
             hw = W / 2.0 * (1 - t * 0.9) - 0.6
             cx, cy = bx + ux * L * t + vx * bend * t * t, by + uy * L * t + vy * bend * t * t
-            s += LN("M %.1f %.1f L %.1f %.1f" % (cx - vx * hw, cy - vy * hw, cx + vx * hw, cy + vy * hw), BRAMBLE_DK, max(2.0, W * 0.2))
+            s += LN("M %.1f %.1f L %.1f %.1f" % (cx - vx * hw, cy - vy * hw, cx + vx * hw, cy + vy * hw), BRAMBLE_DK, max(2.0, W * band_w))
     # a glint of light along the lit side
     t0, t1 = 0.4, 0.78
     p0 = (bx + ux * L * t0 - vx * W * 0.16, by + uy * L * t0 - vy * W * 0.16)
@@ -82,7 +83,7 @@ def normals(pts):
 
 def poly(pts): return "M " + " L ".join(pt(p) for p in pts)
 
-def braid(p0, p1, p2, w=6, amp=4.0, waves=5, thorns=6, thorn_len=8, leaves=(), seed=1, ink=3):
+def braid(p0, p1, p2, w=6, amp=4.0, waves=5, thorns=6, thorn_len=8, leaves=(), seed=1, ink=3, thorn_t=None):
     """a twisted bramble vine along a quadratic curve: a dark core, two strands winding round each other,
     small ivory thorns poking out on alternating sides and a few green leaves"""
     rnd = random.Random(seed)
@@ -91,8 +92,8 @@ def braid(p0, p1, p2, w=6, amp=4.0, waves=5, thorns=6, thorn_len=8, leaves=(), s
     s = LN(poly(pts), INK, w + 2 * amp + ink * 2)
     s += LN(poly(pts), BRAMBLE_DK, w + 2 * amp)
     # thorns (drawn over the core, under the strands, so they grow out of the vine)
-    for k in range(thorns):
-        i = int((k + 0.5) * 60 / thorns)
+    for k, tt in enumerate(thorn_t or [(k + 0.5) / thorns for k in range(thorns)]):
+        i = min(59, int(tt * 60))
         x, y = pts[i]; nx, ny = nrm[i]
         side = 1 if k % 2 == 0 else -1
         ang = math.degrees(math.atan2(nx * side, -ny * side))   # 0 = up
@@ -133,30 +134,51 @@ def crescent(b1, b2, tip, co, ci, ink=4, col=THORN, shade=THORN_SH):
     return s, d
 
 # ---------------------------------------------------------------- the thorn sprites (glints)
-TILT = 23   # a glint turns 0.8 rad while it lives: drawn leaning the other way, it stands upright at its peak
+SPIN = 0.15                              # a glint turns only this far (radians) while it lives: it bursts straight up
+TILT = round(math.degrees(SPIN / 2))     # drawn leaning back by half of that, so it stands upright at its peak
+KNOT = 24 / 64.0                         # the knot sits this far (of the sprite's size) below the sprite's centre
 
 def thorn_spike(bx, by, ang, L, W, bend, ink):
-    return quill(bx, by, ang, L, W, ink=ink, bands=False, bend=bend)
+    return quill(bx, by, ang, L, W, ink=ink, bands=False, bend=bend, col=POP, shade=POP_SH)
 
 def thorn_sprite():
-    """one curved ivory thorn pointing up out of a small bramble knot"""
-    s = thorn_spike(0, 18, 4, 50, 22, 7, 3.6)
-    s += EL(0, 20, 19, 9, BRAMBLE, 3.4) + EL(-7, 22.5, 6, 3.4, BRAMBLE_DK, 0) + LN("M -12 19 Q -2 14 10 19", BRAMBLE_HL, 2.6)
-    s += leaf(15, 19, 76, 11, 1.8)
+    """one long curved ivory thorn shooting up out of a small bramble knot"""
+    s = thorn_spike(0, 22, -5, 52, 20, 5, 3.6)
+    s += EL(0, 24, 13, 6, BRAMBLE, 3) + EL(-5, 25.5, 4, 2.2, BRAMBLE_DK, 0) + LN("M -8 22.5 Q -1 19.5 7 22.5", BRAMBLE_HL, 2)
+    s += leaf(11, 23, 76, 9, 1.6)
     return sprite('<g transform="rotate(%d)">%s</g>' % (TILT, s), S=64)
 
 def thorn_cluster():
     """the aura's bigger cluster: three thorns bursting out of one bramble knot"""
-    s = thorn_spike(-11, 15, -34, 30, 11, -3, 2.8)
-    s += thorn_spike(12, 15, 30, 27, 10, 3, 2.8)
-    s += thorn_spike(0, 14, 2, 44, 15, 4, 3.0)
-    s += EL(0, 18, 21, 8, BRAMBLE, 3) + EL(-9, 21, 7, 4, BRAMBLE_DK, 0) + LN("M -14 16 Q -2 12 13 16", BRAMBLE_HL, 2.4)
-    s += leaf(16, 17, 72, 10, 1.6)
+    s = thorn_spike(-10, 21, -32, 30, 12, -3, 3.0)
+    s += thorn_spike(11, 21, 28, 27, 11, 3, 3.0)
+    s += thorn_spike(0, 20, 2, 48, 17, 4, 3.2)
+    s += EL(0, 24, 19, 7, BRAMBLE, 3) + EL(-8, 26, 6, 3.4, BRAMBLE_DK, 0) + LN("M -13 22 Q -2 18 12 22", BRAMBLE_HL, 2.2)
+    s += leaf(15, 23, 72, 10, 1.6)
     return sprite('<g transform="rotate(%d)">%s</g>' % (TILT, s), S=64)
+
+def canvas_pt(x, y):
+    """a body-space point on the 512 canvas"""
+    return 2.0 * x, 2.0 * (y + 16)
+
+def head_pt(x, y):
+    """a head-space point on the 512 canvas (HEAD_TF)"""
+    return canvas_pt(128 + 0.8 * (x - 128), 16 + 0.8 * (y - 28))
+
+def pop_spots(base_pts, size, r=3):
+    """tiny spots that put a thorn sprite's knot on each base point (canvas), at the sprite's mid size"""
+    k = KNOT * (size[0] + size[1]) / 2.0
+    return [[round(x - r), round(y - k - r), round(x + r), round(y - k + r)] for x, y in base_pts]
+
+def both_sides(pts):
+    pts = list(pts)
+    return pts + [(512 - x, y) for x, y in pts]
 
 # ---------------------------------------------------------------- headdress (head space)
 RING = ((48, 86), (128, 58), (208, 86))
-QUILLS = [-62, -41, -20, 0, 20, 41, 62]
+QUILLS = [-45, -22, 0, 22, 45]
+RING_THORNS = (0.07, 0.26, 0.74, 0.93)     # where the ring's own thorns grow
+RING_POPS = (0.15, 0.19, 0.81, 0.85)       # where the popping thorns burst out, in the gaps
 SKULL = (128, 74)
 SKULL_K = 1.2
 STONE = (128, 74 - 14 * 1.2)
@@ -165,10 +187,12 @@ def helm():
     s = ""
     # the fan of long bone quills behind the ring
     for i, a in enumerate(sorted(QUILLS, key=abs, reverse=True)):
-        L = 44 + 30 * (1 - abs(a) / 62.0)
-        bx = 128 + a * 1.1
-        by = 82 - 16 * (1 - abs(a) / 62.0)
-        s += quill(bx, by, a, L, 23 - abs(a) / 12.0, ink=4, bands=(QUILLS.index(a) % 2 == 1), bend=(-4 if a < 0 else 4) * (abs(a) > 10))
+        f = 1 - abs(a) / 45.0
+        L = 50 + 24 * f
+        bx = 128 + a * 1.25
+        by = 80 - 14 * f
+        s += quill(bx, by, a, L, 26 + 4 * f, ink=4, bands=(QUILLS.index(a) % 2 == 1), bend=(-4 if a < 0 else 4) * (abs(a) > 10),
+                   band_at=(0.5,), band_w=0.32)
     # a feather and bead strand hanging by the left ear (drawn before the ring, which holds it)
     s += LN("M 53 84 Q 46 102 47 122", INK, 5.5) + LN("M 53 84 Q 46 102 47 122", BRAMBLE_L, 2.6)
     feather = "M 47 118 Q 29 140 39 172 Q 47 163 51 152 Q 61 134 47 118 Z"
@@ -180,7 +204,7 @@ def helm():
         s += CI(x, y, r, c, 2.5)
     s += P(feather, "none", 3)
     # the twisted bramble ring
-    s += braid(*RING, w=9, amp=5.5, waves=7, thorns=10, thorn_len=11, seed=11,
+    s += braid(*RING, w=9, amp=5.5, waves=7, thorn_t=RING_THORNS, thorn_len=11, seed=11,
                leaves=((0.16, 1, 11), (0.34, -1, 9), (0.66, -1, 9), (0.84, 1, 11)))
     # the boar skull at the front: ivory tusks, red-ochre stripes, an amber earth-stone in its brow
     s += '<g transform="translate(%d %d) scale(%.2f)">%s</g>' % (SKULL[0], SKULL[1], SKULL_K, boar_skull())
@@ -212,17 +236,21 @@ def helm_stone():
     return HEAD(blur(CI(x, y, 11, EARTH, 0)) + blur(CI(x, y, 6, EARTH_GLOW, 0)) + EL(x, y + 1, 3.5, 4.5, "#fff3c4", 0))
 
 # ---------------------------------------------------------------- shoulders (body space)
+TUSK_TIP = (SH_C[0] - 44, SH_C[1] - 52)
+SH_POPS = ((SH_C[0] - 36, SH_C[1] - 4), (SH_C[0] - 22, SH_C[1] - 24), (SH_C[0] + 10, SH_C[1] - 24))   # along the dome's quill rim
+
 def pauldron():
     cx, cy = SH_C
     s = ""
-    # the great tusk sweeping up and out (behind the dome, its root bound with bramble)
-    t, _ = crescent((cx - 30, cy + 2), (cx - 12, cy - 12), (cx - 30, cy - 66), (cx - 62, cy - 26), (cx - 32, cy - 30), ink=4.5)
-    s += t
     dome = "M %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx + 32, cy + 8, cx + 26, cy - 24, cx - 4, cy - 24,
         cx - 38, cy - 22, cx - 40, cy + 12, cx - 4, cy + 26, cx + 32, cy + 8)
     # short quills along the rim (behind the dome's edge)
     for (dx, dy, a, L) in ((-36, -4, -84, 16), (-34, -16, -58, 18), (-22, -24, -28, 18), (-6, -26, -6, 17), (10, -24, 16, 15), (24, -18, 38, 13)):
         s += quill(cx + dx, cy + dy, a, L + 4, 8.5, ink=2.4, bands=False)
+    # the great tusk sweeping out and up (behind the dome, its root bound with bramble), its tip kept below and
+    # outside the whiskers; drawn over the rim quills so their outlines don't scratch across its ivory
+    t, _ = crescent((cx - 30, cy + 2), (cx - 12, cy - 12), TUSK_TIP, (cx - 72, cy - 16), (cx - 36, cy - 22), ink=4.5)
+    s += t
     s += P(dome, HIDE, 5)
     clip = '<defs><clipPath id="rfkdome"><path d="%s"/></clipPath></defs>' % dome
     inner = ""
@@ -251,22 +279,21 @@ def pauldron():
 # ---------------------------------------------------------------- jerkin (body space)
 NECK = ((92, 138), (128, 192), (164, 138))
 BEAD = (128, 170)
-LEATHER = "#4a3022"    # bat-wing leather, between BRAMBLE and BRAMBLE_DK
+LEATHER, LEATHER_L = "#3a261c", "#4e3324"    # bat-wing leather, darker than the hide
 
 def bat_panel():
-    """a dark bat-wing leather panel on the left side: ivory finger-bones fan out from a clawed knuckle,
+    """a big dark bat-wing leather panel on the left side: two thin, low finger-bones from a clawed knuckle,
     with the scalloped membrane between them"""
-    k = (66, 136)
-    tips = [(106, 150), (108, 178), (98, 206)]
-    d = "M 60 128 L %s Q 98 160 %s Q 96 188 %s Q 84 202 76 220 L 50 220 Z" % (pt(tips[0]), pt(tips[1]), pt(tips[2]))
+    k = (64, 132)
+    tips = [(112, 152), (104, 196)]
+    d = "M 54 122 L %s Q 100 166 %s Q 92 206 80 224 L 44 224 Z" % (pt(tips[0]), pt(tips[1]))
     s = P(d, LEATHER, 4)
-    s += P("M 66 136 L %s Q 98 160 %s Z" % (pt(tips[0]), pt(tips[1])), BRAMBLE, 0)
+    s += P("M 64 132 L %s Q 100 166 %s Z" % (pt(tips[0]), pt(tips[1])), LEATHER_L, 0)
     for t in tips:
-        dd = "M %s L %s" % (pt(k), pt(t))
-        s += LN(dd, INK, 6) + LN(dd, THORN, 3)
+        s += LN("M %s L %s" % (pt(k), pt(t)), THORN_SH, 2)
     s += P(d, "none", 4)
-    s += P("M 62 140 Q 56 128 66 122 Q 64 130 70 134 Z", THORN, 2.4)     # the wing's thumb claw
-    s += CI(k[0], k[1], 5, THORN, 2.5)
+    s += P("M 60 136 Q 54 124 64 118 Q 62 126 68 130 Z", THORN, 2.4)     # the wing's thumb claw
+    s += CI(k[0], k[1], 4.5, THORN_SH, 2.2)
     return s
 
 def hand_print(x, y, r=1.0, rot=-12):
@@ -292,27 +319,23 @@ def chest():
         inner += LN("M %d %.1f L %d %.1f" % (x, yy - 8, x + 2, yy + 2), HIDE_DK, 2.2)
     s += '<g clip-path="url(#rfkbody)">%s</g>' % inner
     s += P(BODY_OUT, "none", 5)
-    # the necklace of fangs and quills round an amber totem bead
+    # the necklace: big ivory fangs hanging from a bramble cord round a smooth amber earth-stone
     cord = "M %s Q %s %s" % (pt(NECK[0]), pt(NECK[1]), pt(NECK[2]))
     pts = qpts(*NECK, n=12)
-    nrm = normals(pts)
     hang = ""
-    for i in range(1, 12):
-        if i in (5, 6, 7): continue
-        x, y = pts[i]; nx, ny = nrm[i]
-        if ny < 0: nx, ny = -nx, -ny
-        ang = math.degrees(math.atan2(nx, -ny))
-        if i % 2: hang += quill(x, y, ang, 20, 5.5, ink=2.2, bands=True)
-        else: hang += quill(x, y, ang, 12, 7, ink=2.4, bands=False, bend=(-2 if x < 128 else 2))
-    s += hang + LN(cord, INK, 5) + LN(cord, BRAMBLE_DK, 2.6)
-    for i in (3, 9):
+    for i in (2, 3, 4, 8, 9, 10):
+        x, y = pts[i]
+        lean = (x - 128) * 0.35
+        hang += quill(x, y + 1, 180 - lean, 22 if i in (4, 8) else 19, 9, ink=2.8, bands=False, bend=(2 if x < 128 else -2))
+    s += LN(cord, INK, 5.5) + LN(cord, BRAMBLE_DK, 3) + hang
+    for i in (1, 11):
         x, y = pts[i]; s += CI(x, y, 3.6, OCHRE, 2)
     for i in (5, 7):
         x, y = pts[i]; s += CI(x, y, 3.4, VINE, 2)
     bx, by = BEAD
     s += EL(bx, by, 10.5, 12.5, EARTH, 3.5)
-    s += LN("M %d %d Q %d %d %d %d" % (bx - 9, by - 3, bx, by + 1, bx + 9, by - 3), HIDE_DK, 2) + LN("M %d %d Q %d %d %d %d" % (bx - 9, by + 4, bx, by + 8, bx + 9, by + 4), HIDE_DK, 2)
-    s += EL(bx - 3.5, by - 5, 2.6, 3.4, EARTH_GLOW, 0) + CI(bx - 4, by - 6, 1.2, "#ffffff", 0)
+    s += EL(bx + 2, by + 3, 7, 8, darker(EARTH, .85), 0) + EL(bx - 1, by - 1, 6.5, 8, EARTH_GLOW, 0)
+    s += EL(bx - 3.5, by - 5, 2.6, 3.4, "#fff3c4", 0) + CI(bx - 4, by - 6, 1.2, "#ffffff", 0)
     return s
 
 def chest_bead():
@@ -320,21 +343,31 @@ def chest_bead():
     return blur(CI(x, y, 13, EARTH, 0)) + blur(CI(x, y, 7, EARTH_GLOW, 0)) + EL(x - 2, y - 3, 3, 4, "#fff3c4", 0)
 
 # ---------------------------------------------------------------- drape (side drapes)
+EDGE_PTS = qpts(*DRAPE_EDGE[0], n=40)
+EDGE_N = normals(EDGE_PTS)
+# three bristly tufts of thick quills along the outer edge, gaps between them: (where on the edge, [(turn, length, width)])
+TUFTS = ((0.18, ((-0.03, -24, 24, 15), (0.03, 4, 30, 15))), (0.5, ((-0.03, -20, 32, 15), (0.03, 10, 24, 14))),
+         (0.82, ((-0.03, -16, 26, 14), (0.03, 14, 22, 13))))
+CAPE_POPS = (0.36, 0.64, 0.94)      # the popping thorns burst out of the gaps
+
+def edge_at(t, inward=0.0):
+    """a point on the left drape's outer edge (body space), moved inward, and the edge's outward angle"""
+    i = min(len(EDGE_PTS) - 1, int(round(t * (len(EDGE_PTS) - 1))))
+    (x, y), (nx, ny) = EDGE_PTS[i], EDGE_N[i]
+    return (x - nx * inward, y - ny * inward), math.degrees(math.atan2(nx, -ny))
+
 def drape_one():
-    edge = DRAPE_EDGE[0]
-    pts = qpts(*edge, n=10)
     s = ""
     # the frayed hem (behind the drape)
     hem = qpts((30, 196), (40, 214), (62, 210), 7)
     for i, (x, y) in enumerate(hem[:-1]):
         L = 9 + (i % 3) * 3
         s += P("M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (x - 4, y - 4, x - 1 + (i % 2) * 2, y + L, x + 5, y - 3), HIDE_DK, 2.2)
-    # a row of tall bone quills along the outer edge, porcupine-style
-    for i in range(1, 10):
-        x, y = pts[i]
-        ang = -38 - i * 7.5
-        L = 24 + 8 * math.sin(math.pi * i / 10.0)
-        s += quill(x + 3, y, ang, L, 7.5, ink=2.6, bands=(i % 2 == 1), bend=-2)
+    # tufts of thick banded bone quills, porcupine-style, swept back and up
+    for t, tuft in TUFTS:
+        for dt, turn, L, W in tuft:
+            (x, y), ang = edge_at(t + dt, 5)
+            s += quill(x, y, ang + 14 + turn, L + 4, W, ink=3.5, bands=True, bend=-3, band_at=(0.42,), band_w=0.3)
     s += P(DRAPE_OUT[0], HIDE_DK, 5) + P(DRAPE_IN[0], HIDE, 3)
     clip = '<defs><clipPath id="rfkdrape"><path d="%s"/></clipPath></defs>' % DRAPE_IN[0]
     inner = ""
@@ -343,9 +376,9 @@ def drape_one():
         x, y = rnd.uniform(38, 96), rnd.uniform(118, 206)
         inner += LN("M %.1f %.1f l %.1f %.1f" % (x, y, -3 - rnd.random() * 2, 5 + rnd.random() * 3), HIDE_DK, 1.8)
     # the dark ridge stripe down the drape, laced with bramble cord
-    ridge = ((86, 120), (52, 156), (50, 206))
+    ridge = ((80, 118), (45, 154), (45, 206))
     rd = "M %s Q %s %s" % (pt(ridge[0]), pt(ridge[1]), pt(ridge[2]))
-    inner += LN(rd, BRAMBLE_DK, 11)
+    inner += LN(rd, BRAMBLE_DK, 17)
     rp = qpts(*ridge, n=40)
     for i in range(0, 40, 3):
         x, y = rp[i]
@@ -362,8 +395,19 @@ def cape():
     return drape_one() + mirror(drape_one().replace("rfkdrape", "rfkdrape2"), 128)
 
 # ---------------------------------------------------------------- thornwood spear (right paw)
-SPEAR_K = 0.92   # the whole spear, scaled about the grip so the tusk tip stays inside the canvas
+SPEAR_K = 0.9    # the whole spear, scaled about the grip so the tusk tip stays inside the canvas
 TUSK = ((-10, -160), (10, -158), (6, -222), (-20, -196), (2, -190))
+LEAN, SHIFT = 4, 12    # held at the paw's outer side and leaning a little further out, so the shaft clears the cheek
+SPEAR_TF = "translate(%d 0) rotate(%d) scale(%.2f)" % (SHIFT, LEAN, SPEAR_K)
+SPEAR_POPS = (-30, -70, -108)    # where on the shaft (spear space) the popping thorns burst out
+
+def spear_pt(x, y):
+    """a spear-space point on the 512 canvas (SPEAR_TF, then RIGHT_HAND: translate(166 200) rotate(14))"""
+    b = math.radians(LEAN)
+    x, y = x * SPEAR_K, y * SPEAR_K
+    x, y = x * math.cos(b) - y * math.sin(b) + SHIFT, x * math.sin(b) + y * math.cos(b)
+    a = math.radians(14)
+    return canvas_pt(166 + x * math.cos(a) - y * math.sin(a), 200 + x * math.sin(a) + y * math.cos(a))
 
 def spear():
     s = ""
@@ -371,7 +415,7 @@ def spear():
     for d in ("M -6 -154 Q -20 -138 -18 -114 L -11 -116 Q -12 -136 -2 -150 Z", "M -4 -150 Q -10 -132 -4 -112 L 2 -116 Q -4 -132 2 -148 Z"):
         s += P(d, OCHRE, 2.6)
     # the twisted bramble shaft
-    s += braid((0, 30), (0, -60), (0, -152), w=7, amp=2.8, waves=7, thorns=5, thorn_len=10, seed=31, ink=3,
+    s += braid((0, 30), (0, -60), (0, -152), w=10, amp=3.5, waves=6, thorns=5, thorn_len=10, seed=31, ink=3.5,
                leaves=((0.42, 1, 9), (0.7, -1, 8)))
     s += CI(0, 32, 6, THORN, 3) + CI(-1.5, 30.5, 1.6, IVORY_L, 0)
     # the leather grip
@@ -391,15 +435,15 @@ def spear():
     s += P("M 13 -126 Q 13 -134 20 -134 Q 27 -134 27 -126 Q 27 -121 23 -119 L 23 -116 L 17 -116 L 17 -119 Q 13 -121 13 -126 Z", THORN, 2.4)
     s += CI(17.6, -126, 2, BRAMBLE_DK, 0) + CI(22.4, -126, 2, BRAMBLE_DK, 0)
     s += CI(-1, -126, 3.4, VINE, 2) + CI(3, -134, 3, OCHRE, 2)
-    return RHAND('<g transform="scale(%.2f)">%s</g>' % (SPEAR_K, s))
+    return RHAND('<g transform="%s">%s</g>' % (SPEAR_TF, s))
 
 def spear_tusk():
     d = "M %s Q %s %s Q %s %s Z" % (pt(TUSK[0]), pt(TUSK[3]), pt(TUSK[2]), pt(TUSK[4]), pt(TUSK[1]))
-    return RHAND('<g transform="scale(%.2f)">%s</g>' % (SPEAR_K, P(d, "#ffffff", 0)))
+    return RHAND('<g transform="%s">%s</g>' % (SPEAR_TF, P(d, "#ffffff", 0)))
 
 # ---------------------------------------------------------------- the glints and the dust
 def glint(art, n, spots, size, gap, life=0.7, at=None):
-    g = {"kind": "glint", "sprite": "k_%s_thorn" % art, "n": n, "spots": spots, "size": size, "life": life, "gap": gap}
+    g = {"kind": "glint", "sprite": "k_%s_thorn" % art, "n": n, "spots": spots, "size": size, "life": life, "gap": gap, "spin": SPIN}
     if at: g["at"] = at
     return g
 
@@ -417,26 +461,26 @@ SET = {
          "svg": helm(), "layers": {"stone": helm_stone(), "thorn": thorn_sprite()},
          "anim": [
              {"kind": "pulse", "key": K("rfk_headdress", "stone"), "a": [0.3, 1.0], "speed": 1.6, "blend": "ADD", "color": AMBERC},
-             glint("rfk_headdress", 3, [[130, 108, 214, 132], [298, 108, 382, 132]], [52, 68], [0.4, 1.4], life=0.75),
+             glint("rfk_headdress", 3, pop_spots([head_pt(*qpts(*RING, n=100)[int(t * 99)]) for t in RING_POPS], [64, 84]), [64, 84], [0.4, 1.4], life=0.75),
          ]},
         {"id": "set_rfk_shoulders", "slot": "shoulder", "kind": "shoulder", "art": "rfk_shoulders", "name": "Ramtusk's Great-Tusk Pauldrons", "rarity": 4,
          "icon": "INV_Shoulder_12", "boss": "Overlord Ramtusk", "word": "shoulders",
          "svg": pauldron(), "layers": {"thorn": thorn_sprite()},
          "anim": [
-             glint("rfk_shoulders", 2, [[60, 208, 110, 236], [402, 208, 452, 236]], [44, 58], [0.6, 1.6]),
+             glint("rfk_shoulders", 2, pop_spots(both_sides(canvas_pt(*p) for p in SH_POPS), [56, 72]), [56, 72], [0.6, 1.6]),
          ]},
         {"id": "set_rfk_chest", "slot": "chest", "kind": "chest", "art": "rfk_chest", "name": "Blind Hunter's Leatherwing Jerkin", "rarity": 4,
          "icon": "INV_Chest_Leather_09", "boss": "Blind Hunter", "word": "jerkin",
          "svg": chest(), "layers": {"bead": chest_bead(), "thorn": thorn_sprite()},
          "anim": [
              {"kind": "pulse", "key": K("rfk_chest", "bead"), "a": [0.25, 0.9], "speed": 1.3, "blend": "ADD", "color": AMBERC},
-             glint("rfk_chest", 1, [[192, 318, 222, 346], [290, 318, 320, 346]], [36, 46], [0.5, 1.4]),
+             glint("rfk_chest", 1, pop_spots(both_sides([canvas_pt(96, 150), canvas_pt(90, 168)]), [48, 60]), [48, 60], [0.5, 1.4]),
          ]},
         {"id": "set_rfk_cape", "slot": "back", "kind": "back", "art": "rfk_cape", "name": "Agathelos' Bristleback Drape", "rarity": 4,
          "icon": "INV_Misc_Cape_19", "boss": "Agathelos the Raging", "word": "cape",
          "svg": cape(), "layers": {"thorn": thorn_sprite()},
          "anim": [
-             glint("rfk_cape", 3, [[20, 240, 100, 420], [412, 240, 492, 420]], [36, 50], [0.4, 1.2]),
+             glint("rfk_cape", 3, pop_spots(both_sides(canvas_pt(*edge_at(t, 3)[0]) for t in CAPE_POPS), [72, 92]), [72, 92], [0.4, 1.2]),
              dust(2, [26, 432, 96, 462], [-12, 0], [-14, -4], [1.4, 2.0], [28, 40], alpha=0.6, at="front"),
              dust(2, [416, 432, 486, 462], [0, 12], [-14, -4], [1.4, 2.0], [28, 40], alpha=0.6, at="front"),
          ]},
@@ -444,17 +488,17 @@ SET = {
          "icon": "INV_Spear_03", "boss": "Death Speaker Jargba", "word": "spear",
          "svg": spear(), "layers": {"thorn": thorn_sprite(), "tusk": spear_tusk()},
          "anim": [
-             glint("rfk_spear", 2, [[340, 330, 362, 370], [360, 256, 382, 296], [380, 180, 400, 220]], [40, 52], [0.5, 1.5]),
+             glint("rfk_spear", 2, pop_spots([spear_pt(0, y) for y in SPEAR_POPS], [40, 52], r=5), [40, 52], [0.5, 1.5]),
              {"kind": "scroll", "sprite": "a_shine", "mask": K("rfk_spear", "tusk"), "scale": 80, "vx": 0, "vy": -50, "color": [1, 0.95, 0.8], "blend": "ADD", "alpha": 0.85},
          ]},
         {"id": "set_rfk_aura", "slot": "effect", "kind": "effect", "art": "fx_rfk_ward", "name": "Halmgar's Bramble Ward", "rarity": 4,
-         "icon": "Spell_Nature_Thorns", "boss": "Earthcaller Halmgar", "word": "aura", "glow": (0.85, 0.65, 0.3),
+         "icon": "Spell_Nature_Thorns", "boss": "Earthcaller Halmgar", "word": "aura", "glow": (0.32, 0.38, 0.15),
          "fx": {"layer": "back", "anim": "pulse"},
          "layers": {"thorn": thorn_cluster()},
          "anim": [
-             {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [0.9, 0.65, 0.25], "a": [0.15, 0.45], "speed": 1.2, "blend": "ADD", "at": "behind"},
+             {"kind": "pulse", "sprite": "a_glow", "rect": [40, 405, 432, 100], "color": [0.55, 0.6, 0.25], "a": [0.2, 0.5], "speed": 1.2, "blend": "ADD", "at": "behind"},
              glint("fx_rfk_ward", 4, [[30, 405, 175, 465], [337, 405, 482, 465]], [84, 110], [0.2, 0.8], life=0.9, at="front"),
-             glint("fx_rfk_ward", 4, [[20, 330, 140, 430], [372, 330, 492, 430]], [104, 136], [0.25, 0.9], life=0.9, at="behind"),
+             glint("fx_rfk_ward", 4, [[10, 420, 105, 465], [407, 420, 502, 465]], [104, 136], [0.25, 0.9], life=0.9, at="behind"),
              dust(5, [40, 446, 472, 478], [-14, 14], [-26, -10], [1.6, 2.4], [40, 60], grow=1.2, alpha=0.7, at="front"),
          ]},
     ],

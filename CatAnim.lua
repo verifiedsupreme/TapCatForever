@@ -301,7 +301,8 @@ KIND.glint = function(self, L, ctx)
         local lift = (ctx.side and not (self.pawState and self.pawState[ctx.side])) and LIFT or 0
         p.t:SetPoint("CENTER", self.vec, "TOPLEFT", p.x * s, -(p.y - lift) * s)
         p.t:SetAlpha((L.alpha or 1) * g)
-        if p.t.SetRotation then p.t:SetRotation(k * 0.8) end
+        -- (1.8.0) spin: how far it turns over its life (radians, default 0.8); 0 keeps a sprite upright
+        if p.t.SetRotation then p.t:SetRotation(k * (L.spin or 0.8)) end
         p.t:Show()
       end
     end
