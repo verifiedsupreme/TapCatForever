@@ -114,6 +114,13 @@ def check(seed, load_addon):
       local plainKit = find(T.SUPPLY_RECIPES, function(x) return x.supply == "s_kit1" end)
       local function sum(m, skip) local n = 0; for k, v in pairs(m) do if k ~= skip then n = n + v end end; return n end
       ck(kit and kit.title == "Salted Armor Kit" and kit.mats.mn_salt == 25, "the Salted Armor Kit takes 25 Rock Salt")
+      -- (M5 review) its need line names the Rock Salt first (a long line loses its end)
+      do
+        local keys = {}
+        for k in pairs(kit and kit.mats or {}) do keys[#keys + 1] = k end
+        table.sort(keys, T.MatOrderMineFirst)
+        ck(keys[1] == "mn_salt" and keys[2] == "heavyleather", "the mine good first, then the rest by name: " .. table.concat(keys, ","))
+      end
       ck(kit and math.abs(sum(kit.mats, "mn_salt") - sum(plainKit.mats) * 2 / 3) <= 5, "in place of a third of the leather: " .. sum(kit.mats, "mn_salt") .. " of " .. sum(plainKit.mats))
       s.skill.leatherworking = 125
       for k, n in pairs(kit.mats) do s.mats[k] = n end

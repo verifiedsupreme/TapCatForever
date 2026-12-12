@@ -46,6 +46,14 @@ function TCF.DishUsesMine(r)
   return false
 end
 TCF.MINE_BADGE_ICON = "INV_Pick_02"
+-- (M5 review) a recipe's materials in its need line: the mine goods first, then by key (UI_Professions.lua),
+-- so a long line ("130/130 Heavy Leather, 200/200 Light Leather, ...") never cuts off the mine good
+function TCF.MatOrderMineFirst(a, b)
+  local ma, mb = TCF.MAT_BY_KEY[a], TCF.MAT_BY_KEY[b]
+  local xa, xb = ma and ma.prof == "mine" or false, mb and mb.prof == "mine" or false
+  if xa ~= xb then return xa end
+  return a < b
+end
 
 ---------------------------------------------------------------- supplies and cosmetics
 -- the same Satchel supplies (Satchel.lua), made with mine goods. title: the recipe's own name in the list

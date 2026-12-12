@@ -1068,9 +1068,10 @@ end
 function UM.HeaderFit(page)
   local gold, name, btn = page.goldText, page.profName, page.mineBtn
   if not (gold and name and btn and gold.GetStringWidth and name.GetStringWidth) then return 0 end
-  local pw = tonumber(page.GetWidth and page:GetWidth())
+  -- (the extra brackets: a method that returns nothing reads as nil)
+  local pw = page.GetWidth and tonumber((page:GetWidth())) or nil
   local function crowded(step)
-    local gw, nw = tonumber(gold:GetStringWidth()), tonumber(name:GetStringWidth())
+    local gw, nw = tonumber((gold:GetStringWidth())), tonumber((name:GetStringWidth()))
     if not (gw and nw and pw) then return false end
     local right = 200 + nw + 8 + (step >= 3 and 40 or 54) + 4 + 48 + (page.monumentBtn and 30 or 0) + (6 + HEADER_W) * (step >= 4 and 0.75 or 1)
     return right + UM.HEADER_GAP > pw - 14 - gw

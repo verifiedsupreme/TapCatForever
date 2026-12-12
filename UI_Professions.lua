@@ -1637,7 +1637,8 @@ TCF.UI.Builders.professions = function(page, win)
         -- materials: have / need, then why it can't be made yet
         local keys, parts, plain = {}, {}, {}
         for mk in pairs(rec.mats) do keys[#keys + 1] = mk end
-        table.sort(keys)
+        -- (1.9.0) a recipe's mine goods first, so the end of a long line never hides them (MineUses.lua)
+        table.sort(keys, TCF.MatOrderMineFirst)
         for _, mk in ipairs(keys) do
           local need, have = rec.mats[mk], s.mats[mk] or 0
           local m = TCF.MAT_BY_KEY[mk]

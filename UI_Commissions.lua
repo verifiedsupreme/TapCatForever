@@ -201,13 +201,16 @@ function TCF:CreateCommissionWindow()
   -- (1.9.0) Building materials (any tier, once the mine camp makes them)
   local bv = Panel(cv, W - 40, 50, 0.85); bv:SetPoint("TOP", 0, -78 - 3 * 70)
   bv.title = Text(bv, "GameFontNormalSmall", "Building materials (optional)", "LEFT"); bv.title:SetPoint("TOPLEFT", 10, -6)
-  bv.note = Text(bv, "GameFontDisableSmall", "+1 Seal, +25% TapCoins", "LEFT"); bv.note:SetPoint("BOTTOMLEFT", 10, 7); bv.note:SetWidth(150)
+  bv.note = Text(bv, "GameFontDisableSmall", "+1 Seal, +25% TapCoins", "LEFT"); bv.note:SetPoint("BOTTOMLEFT", 10, 7); bv.note:SetWidth(128)
   bv.items = {}
+  -- (M5 review) 88 apart from x 140, so a name gets 61 px in the 9 pt font ("Thorium Bars" fits; it was 58 px
+  -- in the small font); the fourth ends at 490, short of the Give button
   for i = 1, 4 do
-    local it = CreateFrame("Frame", nil, bv); it:SetSize(82, 40); it:SetPoint("LEFT", 150 + (i - 1) * 84, 0)
+    local it = CreateFrame("Frame", nil, bv); it:SetSize(86, 40); it:SetPoint("LEFT", 140 + (i - 1) * 88, 0)
     it.icon = it:CreateTexture(nil, "ARTWORK"); it.icon:SetSize(22, 22); it.icon:SetPoint("LEFT", 0, 0)
-    it.text = Text(it, "GameFontHighlightSmall", nil, "LEFT"); it.text:SetPoint("TOPLEFT", 25, -3); it.text:SetWidth(58)
-    it.name = Text(it, "GameFontDisableSmall", nil, "LEFT"); it.name:SetPoint("TOPLEFT", 25, -17); it.name:SetWidth(58)
+    it.text = Text(it, "GameFontHighlightSmall", nil, "LEFT"); it.text:SetPoint("TOPLEFT", 25, -3); it.text:SetWidth(61)
+    it.name = Text(it, "GameFontDisableSmall", nil, "LEFT"); it.name:SetPoint("TOPLEFT", 25, -17); it.name:SetWidth(61)
+    if it.name.SetFont then it.name:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 9, "") end
     for _, fs in ipairs({ it.text, it.name }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
     bv.items[i] = it
   end
