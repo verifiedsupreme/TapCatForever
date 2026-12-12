@@ -13,6 +13,7 @@ SETS = {
     "brs": "General Drakkisath", "dim": "Immol'thar", "scholo": "Darkmaster Gandling", "strat": "Baron Rivendare",
     "rfc": "Taragaman the Hungerer",
     "wc": "Mutanus the Devourer",
+    "dm": "Edwin VanCleef",
 }
 
 
