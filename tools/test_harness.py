@@ -2321,10 +2321,10 @@ TEST = r'''
       check((TCF:GearUpgrade(wChest, "WARRIOR") or 0) < 0, "the white is worse than the suffix piece")
       _, tip = tipLines(function() TCF:GearTooltip(GameTooltip, wChest, "WARRIOR") end)   -- with the side-by-side compare
       check(tip:find("Compared with what you're wearing", 1, true), "a white's full tooltip compares: " .. tip)
-      -- sell: whites are worth a little, suffix greens a little more
+      -- sell: whites are worth a little, suffix greens a little more (1.9.0: twice the old value)
       local vw, cw = TCF:GearSellValue(wChest)
       local vs, cs = TCF:GearSellValue(sChest)
-      check(cw == "coins" and cs == "coins" and vw >= 1 and vw <= math.max(1, math.floor(wChest.ilvl * 0.05)) and vs > vw, "sell values " .. vw .. " " .. vs)
+      check(cw == "coins" and cs == "coins" and vw == 2 * math.max(1, math.floor(wChest.ilvl * 0.05)) and vs > vw, "sell values " .. vw .. " " .. vs)
       wbag[wChest.id] = (wbag[wChest.id] or 0) + 1
       local coins0 = TCF.db.coins
       local paidC = TCF:SellGear(wChest.id)
@@ -3635,7 +3635,7 @@ TEST = r'''
         local start = _clock
         for i = 0, rate * secs - 1 do _clock = start + i / rate; TCF:Tap() end
         _clock = start + secs
-        return math.floor((value() - v0) / 0.02 + 0.5), TCF.db.taps - t0
+        return math.floor((value() - v0) / 0.04 + 0.5), TCF.db.taps - t0   -- (1.9.0) a TapCoin per 25 taps
       end
       local p12, t12 = run(12, 10)
       check(p12 >= 99 and p12 <= 100 and t12 == 120, "12 taps a second: about 10 a second earn, all count: " .. p12 .. ", " .. t12)
