@@ -173,12 +173,26 @@ def check(seed, load_addon):
       end
       ck(ran >= 25 and #failed == 0, "every mine boost runs (" .. ran .. "): " .. table.concat(failed, "; "))
       ck(T:TestBoost("minefresh") and next(T:MineState().dug) == nil, "and start over once more")
+      -- from right over the kobold burrow's chest: the shaft goes down beside the burrow and leaves its chest,
+      -- and a room dug by the boost leaves it too
+      local m3 = T:Miner()
+      local lm = MN.LANDMARKS[1]
+      local chR, chC = lm.r + lm.chest[1], lm.c + lm.chest[2]
+      ck(m3.claim:Cell(chR, chC) == MN.B.chest, "the burrow's chest is there again")
+      m3:Teleport(-1, chC)
+      ck(T:TestBoost("minebottom") and m3.claim:LayerAt(m3.r, m3.c) == #MN.LAYERS and m3:Supported(m3.r, m3.c), "boost: down to Blackrock Depths from over the burrow")
+      ck(m3.claim:Cell(chR, chC) == MN.B.chest and (m3.c < lm.c - 1 or m3.c > lm.c + lm.w), "the shaft goes past the burrow and leaves its chest: column " .. m3.c)
+      m3:Teleport(chR, chC - 1)
+      ck(T:TestBoost("mineroom") and m3.claim:Cell(chR, chC) == MN.B.chest, "a room dug by the boost leaves a chest")
+      ck(T:TestBoost("minefresh"), "and start over")
       v:Close()
 
       ------------------------------------------------ the player text this milestone added
       local texts = { U.HINTS.badge, MN.USES.mn_flint, MN.USES.mn_worm, MN.USES.mn_brimstone, MN.USES.mn_darkiron, MN.USES.mn_arcane,
         MN.USES.mn_mossagate, MN.ABOUT.mn_candle, MN.ABOUT.mn_lantern, MN.USES_SHORT.mn_candle, MN.USES_SHORT.mn_lantern }
       for _, b in ipairs(T.TEST_BOOSTS) do if b.group == "Mine" then texts[#texts + 1] = b.label end end
+      for _, k in ipairs({ "dye_moonstone", "dye_citrine", "dye_arcane", "dye_diamond", "dye_darkiron" }) do texts[#texts + 1] = T.DYE_BY_KEY[k].name end
+      for _, k in ipairs({ "mn_moonstone", "mn_citrine", "mn_diamond", "mn_candle", "mn_lantern" }) do texts[#texts + 1] = MN.USES[k]; texts[#texts + 1] = U.CardLine(k) end
       for _, t in ipairs(texts) do
         ck(type(t) == "string" and not t:find("!", 1, true) and not t:find("\226\128\148", 1, true), "plain text: " .. tostring(t))
       end

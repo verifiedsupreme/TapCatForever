@@ -692,6 +692,31 @@ end
 ---------------------------------------------------------------- test mode boosts (TestTools.lua)
 if TCF.RegisterTestBoost then
   local R = TCF.RegisterTestBoost
+  -- (M5 review) the boosts that dig never take a chest, a rare node or a landmark's room: those are once per
+  -- world, and the first-time experience needs the kobold burrow as it was
+  local function kept(claim, r, c)
+    local d = BLOCKS[claim:Cell(r, c)]
+    if d and (d.kind == "chest" or d.kind == "rare") then return true end
+    for _, lm in ipairs(MN.LANDMARKS) do
+      if r >= lm.r - 1 and r <= lm.r + lm.h and c >= lm.c - 1 and c <= lm.c + lm.w then return true end
+    end
+    return false
+  end
+  -- the nearest column to c whose rows r0..r1 hold nothing kept
+  local function clearColumn(claim, c, r0, r1)
+    for d = 0, 60 do
+      for s = -1, 1, 2 do
+        local cc = c + d * s
+        if cc >= COL_MIN + 1 and cc <= COL_MAX - 1 then
+          local ok = true
+          for r = max(0, r0), r1 do if kept(claim, r, cc) then ok = false; break end end
+          if ok then return cc end
+        end
+        if d == 0 then break end
+      end
+    end
+    return c
+  end
   R("Mine", "minegoods", "+5,000 of every mine good", function(self)
     local s = self:ProfState()
     for _, m in ipairs(MN.MATS) do s.mats[m.key] = (s.mats[m.key] or 0) + 5000 end
@@ -713,6 +738,8 @@ if TCF.RegisterTestBoost then
     local tops = m.claim.world.tops
     local c = m.c
     local r = L + 1 >= 2 and tops[L + 1][c] + 1 or 1
+    c = clearColumn(m.claim, c, r - 1, r)
+    r = L + 1 >= 2 and tops[L + 1][c] + 1 or 1
     for dr = -1, 0 do m.claim:SetDug(r + dr, c, true); m.claim:SetItem(r + dr, c, nil) end
     m:Teleport(r, c)
   end)
@@ -720,7 +747,7 @@ if TCF.RegisterTestBoost then
     local m = self:Miner()
     for r = max(0, m.r - 4), max(0, m.r + 4) do
       for c = m.c - 7, m.c + 7 do
-        if MN.Diggable(m.claim:Cell(r, c)) then m.claim:SetDug(r, c, true); m.claim:SetItem(r, c, nil) end
+        if MN.Diggable(m.claim:Cell(r, c)) and not kept(m.claim, r, c) then m.claim:SetDug(r, c, true); m.claim:SetItem(r, c, nil) end
       end
     end
     m:Settle()
@@ -730,11 +757,13 @@ if TCF.RegisterTestBoost then
     self.db.mine = MN.SaveDefaults(type(old) == "table" and tonumber(old.seed) or nil)
     self:MineForget()
   end)
-  -- (M5) the cat goes straight to the top of Blackrock Depths, on a dug and laddered shaft
+  -- (M5) the cat goes straight to the top of Blackrock Depths, on a dug and laddered shaft (in the nearest
+  -- column with no chest, rare node or landmark in its way)
   R("Mine", "minebottom", "Mine: down to Blackrock Depths", function(self)
     local m = self:Miner()
-    local c = m.c
-    local r = m.claim.world.tops[#MN.LAYERS][c] + 1
+    local tops = m.claim.world.tops[#MN.LAYERS]
+    local c = clearColumn(m.claim, max(COL_MIN + 1, min(COL_MAX - 1, m.c)), 0, tops[m.c] + 1 + 2)
+    local r = tops[c] + 1
     for dr = 0, r do m.claim:SetDug(dr, c, true); m.claim:SetItem(dr, c, nil); m.claim:SetLadder(dr, c, true) end
     m:Teleport(r, c)
   end)
