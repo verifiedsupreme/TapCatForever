@@ -149,6 +149,19 @@ def check(seed, load_addon):
       for k, n in pairs(pot.mats) do s.mats[k] = n * 3 end
       local p0 = s.mats[pot.potion] or 0
       ck(T:Craft(pot) and s.mats[pot.potion] == p0 + 2 and T:MineVialsLeft() == 9, "a brew with a vial makes one more potion")
+      -- (M5 review) the vial's potion doesn't sell (it would turn the herbs into twice their Trade Gold)
+      ck(T:MineMadeHeld(pot.potion, s) == 1 and T:MatSellCount(pot.potion, s) == p0 + 1, "the vial's potion is kept out of the sale: " .. T:MatSellCount(pot.potion, s))
+      do
+        local held = s.mats[pot.potion]
+        local sold = 0
+        for _ = 1, held + 2 do sold = sold + (T:SellMat(pot.potion, 1) > 0 and 1 or 0) end
+        ck(sold == held - 1 and s.mats[pot.potion] == 1, "selling them all leaves the vial's potion: " .. sold .. " sold, " .. s.mats[pot.potion] .. " left")
+        local said = false
+        for _, line in ipairs(_chat) do if line:find("came from Crystal Vials", 1, true) then said = true end end
+        ck(said, "and says why")
+        ck(T:DrinkPotion(pot.potion) and s.mats[pot.potion] == 0 and T:MineMadeHeld(pot.potion, s) == 0, "a vial's potion still drinks")
+        s.mats[pot.potion] = p0 + 2
+      end
       T:AlchemyState().vials = 1
       T:Craft(pot)
       ck(T:MineVialsLeft() == 0 and s.mats[pot.potion] == p0 + 4, "the last vial")

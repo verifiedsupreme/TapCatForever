@@ -6,7 +6,8 @@
 --   Leatherworking   the Salted Armor Kit: the Heavy Armor Kit with Rock Salt in place of a third of the leather
 --   Tailoring        Moonstone Spellthread (Silken Spellthread with Lesser Moonstones in place of silk) and the
 --                    Gem-Studded Hat (a cosmetic)
---   Herbalism        Crystal Vials (the next 10 brews make one more potion each), Transmute: Iron to Gold, and
+--   Herbalism        Crystal Vials (the next 10 brews make one more potion each, kept out of the plain sale
+--                    like mine-made supplies), Transmute: Iron to Gold, and
 --                    Potting Soil for a garden plot (its next 5 harvests give one more herb each, Herbalism.lua)
 --   Dye Vats         ten mineral dyes (Dyes.lua: Clay Ochre, Coal Black, Malachite Green, Sapphire Blue, Gold Leaf; M5: Moonstone Silver,
 --                    Citrine Lemon, Arcane Lilac, Diamond Ice, Dark Iron Red)
@@ -82,11 +83,21 @@ function TCF:MineMadeHeld(key, s)
   t[key] = n
   return n
 end
--- how many of a material the plain sale may sell from a cat's Bag
+-- counts n more of a good in a cat's Bag as made from mine goods (after they were added to the Bag)
+function TCF:MineMadeAdd(key, s, n)
+  s = s or self:ProfState()
+  local k = self:MineMadeHeld(key, s) + (n or 1)
+  if type(s.mineMade) ~= "table" then s.mineMade = {} end
+  s.mineMade[key] = k
+  self:MineMadeHeld(key, s)
+end
+-- how many of a material the plain sale may sell from a cat's Bag. (M5 review) The extra potion a Crystal
+-- Vial gives is counted the same way: a potion sells for 1.2 times its herbs, so a sold vial potion would
+-- turn 2 Glass into Trade Gold far past what mine goods earn.
 function TCF:MatSellCount(key, s)
   s = s or self:ProfState()
   local have = tonumber(s.mats[key]) or 0
-  if TCF.SUPPLY_BY_KEY[key] then return max(0, floor(have) - self:MineMadeHeld(key, s)) end
+  if TCF.SUPPLY_BY_KEY[key] or (TCF.POTION_BY_KEY and TCF.POTION_BY_KEY[key]) then return max(0, floor(have) - self:MineMadeHeld(key, s)) end
   return have
 end
 -- the satchel is about to take one supply from the Bag: a mine-made one when there is one
@@ -96,6 +107,11 @@ function TCF:MineMadeUsed(key, s)
 end
 -- the plain sale found only mine-made supplies to sell
 function TCF:MineMadeNoSale(key)
+  local pot = TCF.POTION_BY_KEY and TCF.POTION_BY_KEY[key]
+  if pot then
+    self:Print(string.format("Your %s came from Crystal Vials, so they don't sell. Drink them instead.", pot.name), true)
+    return
+  end
   local sp = TCF.SUPPLY_BY_KEY[key]
   self:Print(string.format("Your %s were made from mine goods, so they don't sell. Pack them in the satchel instead.",
     sp and sp.name or "supplies"), true)
@@ -105,11 +121,7 @@ do
   if crafted then
     function TCF:SupplyCrafted(r, s)
       crafted(self, r, s)
-      if r.mineSupply then
-        local n = self:MineMadeHeld(r.supply, s) + (r.n or 1)
-        if type(s.mineMade) ~= "table" then s.mineMade = {} end
-        s.mineMade[r.supply] = n
-      end
+      if r.mineSupply then self:MineMadeAdd(r.supply, s, r.n or 1) end
     end
   end
   local tip = TCF.SupplyTooltip
@@ -140,7 +152,7 @@ end
 -- rows the Crafting list shows like items: id, name, icon, rarity, about. Each recipe is { mineUse = key }.
 TCF.MINE_USES = {
   { id = "mu_vials",     name = "Crystal Vials", icon = "INV_Drink_06", rarity = 2, prof = "herbalism", skill = 50,
-    mats = { mn_glass = 2 }, about = "Your next 10 brews each make one more potion.", vials = 10 },
+    mats = { mn_glass = 2 }, about = "Your next 10 brews each make one more potion. That one is for drinking: it doesn't sell.", vials = 10 },
   { id = "mu_transmute", name = "Transmute: Iron to Gold", icon = "INV_Ingot_03", rarity = 3, prof = "herbalism", skill = 170,
     mats = { mn_bar_iron = 1, goldthorn = 1 }, about = "Turns an Iron Bar into a Gold Bar, for the camp or the Dye Vat.", makes = "mn_bar_gold" },
   { id = "mu_soil",      name = "Potting Soil", icon = "INV_Misc_Dust_01", rarity = 2, prof = "herbalism", skill = 25,

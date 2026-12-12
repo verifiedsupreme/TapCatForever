@@ -1779,7 +1779,10 @@ function TCF:Craft(r)
   if r.potion then
     -- (1.6.7) a potion: into this cat's stock (Herbalism), and brewing teaches Herbalism
     -- (1.9.0) Crystal Vials (MineUses.lua): one more potion from the brew
-    s.mats[r.potion] = (s.mats[r.potion] or 0) + 1 + (self.MineVialBrew and self:MineVialBrew(s) or 0)
+    -- (M5 review) the vial's potion doesn't sell: it would turn the herbs into twice their Trade Gold
+    local vial = self.MineVialBrew and self:MineVialBrew(s) or 0
+    s.mats[r.potion] = (s.mats[r.potion] or 0) + 1 + vial
+    if vial > 0 and self.MineMadeAdd then self:MineMadeAdd(r.potion, s, vial) end
     self:ProfSkillUp("herbalism", r.teach or r.skill or 1)
     local it = self:RecipeItem(r)
     self:Print(string.format("Brewed %s (you have %d). Drink it from Crafting.", it and it.name or "a potion", s.mats[r.potion]))

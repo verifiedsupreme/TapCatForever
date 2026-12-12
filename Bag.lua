@@ -65,8 +65,8 @@ function TCF:MatBagTrim()
       end
       local limit = keep and max(cap, keep) or cap
       local m = TCF.MAT_BY_KEY[k]
-      -- (1.9.0) supplies made from mine goods never sell (MineUses.lua)
-      if self.MineMadeHeld and TCF.SUPPLY_BY_KEY and TCF.SUPPLY_BY_KEY[k] then limit = max(limit, self:MineMadeHeld(k, s)) end
+      -- (1.9.0) supplies made from mine goods, and the potions Crystal Vials add, never sell (MineUses.lua)
+      if self.MineMadeHeld then limit = max(limit, self:MineMadeHeld(k, s)) end
       if n > limit and (not m or TCF.MatSellable(m)) then
         local extra = n - limit
         s.mats[k] = limit
