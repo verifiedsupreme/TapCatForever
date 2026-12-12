@@ -195,9 +195,11 @@ function TCF.UI.MineBagRefresh(bagFrame, win, cells, bagPage, bagPrev, bagNext, 
   for _, c in ipairs(cells) do c:Hide() end
   bagPage:Hide(); bagPrev:Hide(); bagNext:Hide()
   mb:Show()
-  -- (M5) the Bag's Mine tab seen: the hint that points here is done
+  -- (M5) the Bag's Mine tab seen once the Miner's Pick is made: the hint that points here is done. Opened
+  -- before the pick, it doesn't count, so the hint still comes (design 9.6).
   local sv = TCF.db and TCF.db.mine
-  if type(sv) == "table" and not (type(sv.tips) == "table" and sv.tips.bag) then
+  if type(sv) == "table" and not (type(sv.tips) == "table" and sv.tips.bag)
+    and (tonumber(type(sv.up) == "table" and sv.up.pick) or 1) >= 2 then
     if type(sv.tips) ~= "table" then sv.tips = {} end
     sv.tips.bag = true
   end

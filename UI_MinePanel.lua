@@ -743,7 +743,10 @@ function UM.OpenBag()
   if win.profBag then win.profBag:Show() end
   if win.profMonument then win.profMonument:Hide() end
   if win.Refresh then win:Refresh() end
-  UM.Tip(TCF:Miner(), "bag")
+  -- the badge hint is done only once it could show (the Miner's Pick made); the Bag opened before that
+  -- leaves it to come
+  local m = TCF:Miner()
+  if (tonumber(m.sv.up and m.sv.up.pick) or 1) >= 2 then UM.Tip(m, "bag") end
 end
 
 ---------------------------------------------------------------- the Map: the whole mine scaled to fit

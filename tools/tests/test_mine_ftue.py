@@ -128,6 +128,12 @@ def check(seed, load_addon):
       ck((v.nextBars[1].text:GetText() or ""):find(string.format("/ %%s", T.Commas(mp.mn_rough)), 1, true)
         or (v.nextBars[2].text:GetText() or ""):find(string.format("/ %%s", T.Commas(mp.mn_rough)), 1, true), "the Miner's Pick's real cost on its bars")
       ck(v.hintText == "", "no badge hint before the pick")
+      -- the Bag's Mine tab opened before the pick doesn't count: the hint still comes after it
+      v.btnBag.scripts.OnClick(v.btnBag)
+      ck(win.bagTab == "mine" and not (sv.tips and sv.tips.bag), "the Bag opened before the pick leaves the badge hint to come: "
+        .. tostring(win.bagTab) .. " " .. tostring(sv.tips and sv.tips.bag) .. " pick " .. tostring(sv.up.pick))
+      SlashCmdList.TAPCATFOREVER("mine")
+      run(0.5)
       T:TestBoost("minenextgoods")
       run(1.2)
       v.nextHand.scripts.OnClick(v.nextHand)
