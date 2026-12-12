@@ -24,6 +24,12 @@
 - Ten decor pieces dress up the camp, from lamp posts (made with Silver Bars) and paths to a fish pond and a Miner's Statue that looks just like your cat, and keeps up when your cat changes its look. Some need a blueprint from an old chest in the mine. Decor is for looks only.
 - The Bag has a Mine tab. It sorts your mine goods into Earth, Stone, Ore, Bars and goods, and Gems, and says what each one is for. Dug ore keeps its "(dug)" there and at the camp, so you can tell it from vein ore. Send moves a mine good to another of your cats for free.
 - The panel always shows the next build or pick and how much of it you have. A cat left by the campfire for a while takes a nap.
+- What you dig is useful outside the mine too. Recipes that use mine goods wear a little pick badge in every Crafting list: Sharpening Stones from mine stone and a Miner's Lamp Helm with a glowing lamp (Blacksmithing), a Salted Armor Kit (Leatherworking), Moonstone Spellthread and a Gem-Studded Hat (Tailoring), Crystal Vials and Transmute: Iron to Gold (Alchemy), Potting Soil for a garden plot, Earthworm Bait and Shiny Baubles (Fishing), and five mineral dyes for the Dye Vat.
+- Rock Salt counts as Mild Spices in cooking, and two new salted dishes are waiting to be found in the pot.
+- Click a good in the Bag's Mine tab to sell it. Goods sell for a few seconds of that cat's income each, so they are worth more as your business grows. Keep sets how many stay in the Bag. Sell leftovers sells what nothing in the game needs right now and keeps the rest.
+- New daily quests ask for mine goods once your camp can make them: Stonemason's Order, Kiln Day, Smelter's Shift and Deep Haul. The quest shows how many you hold, and claiming it hands them over. The weekly Claim Foreman asks for a crate of bricks, bars and gems.
+- Weekly Commissions can take an extra crate of building materials for one more Seal and a quarter more TapCoins, and guild work orders now and then ask for mine goods.
+- The Leaderboard has two new boards: the deepest row in your mine and the blocks you dug. Each layer you reach also earns an achievement.
 
 ## For the developer
 
@@ -194,3 +200,83 @@ Build the whole camp (and every blueprint), finish the next build or pick, every
 - Silver Bars had no use in the design's camp; lamp posts take 2 each, so Silver Bars have a use until the profession recipes come.
 - Go to camp opens the camp card as the cat walks up, so a trip to camp is one click.
 - Selling mine goods (design 7.3) is not part of M3; the Mine tab has no Sell yet.
+- Selling mine goods (design 7.3) is not part of M3; the Mine tab has no Sell yet (M4 adds it).
+
+### Milestone M4: uses outside the mine and the economy ties
+
+Spec: `mine_design.md` sections 7.2, 7.3, 7.4 and 8, `approved.md`.
+
+#### Files (TOC: `MineUses.lua` after `Satchel.lua`, `MineTrade.lua` after `Leaderboard.lua`)
+
+- `MineUses.lua`: the profession recipes (design 7.2). `TCF.RecipeUsesMine(r)` and `TCF.DishUsesMine(dish)` (the pick badge, worked out once per recipe), `TCF.MINE_BADGE_ICON`; the mine versions of the Satchel supplies (`TCF.MINE_SUPPLY_RECIPES`, each with a `title`); the two cosmetics' recipes; the "use" recipes `TCF.MINE_USES` (`{ mineUse = id }` in a Crafting list: Crystal Vials, Transmute: Iron to Gold, Potting Soil, Earthworm Bait, Shiny Bauble) with `TCF:MineUseCrafted`, `TCF:MineUseBlocked`, `TCF:MineUseSummary`, `TCF:MineUseTooltip`, `TCF.MineUseInfo`; `TCF:MineVialBrew(s)`, `TCF:MineVialsLeft()`, `TCF:MineSoilPlot()`, `TCF:FishBaitCast(f, spot, key, kind)`, `TCF:FishBaitLeft()`; test boosts.
+- `MineTrade.lua`: selling (`MN.SellSecs`, `TCF:MineSellIncome`, `TCF:MineSellValue`, `TCF:MineKeep`/`MineSetKeep`, `TCF:MineAsked`, `TCF:MineLeftover`, `TCF:MineLeftoverPreview`, `TCF:MineSellGood`, `TCF:MineSellLeftovers`); the delivery quests (`TCF.QUEST_DELIVERY`, the templates, `TCF:MineCrate`); the Commission part (`TCF:CommissionBuildFor`, `CommissionBuildAdd`, `CommissionBuildDone`, `CommissionBuildNeed`, `CommissionBuildGiver`, `CommissionBuildGive`); `TCF:MineWorkOrder`; `TCF:MineLeaderStats`; the layer achievements (`MN.ACHIEVEMENTS`, stat `mineLayer`); `MN.BAR_TIERS`, `MN.LAYER_GEM`; test boosts (group "Mine trade").
+- Hooks, each a few lines: `Professions.lua` (`RecipeItem`, `CraftBlocked`, `Craft`, `CraftAll` know `r.mineUse`; a brew asks `MineVialBrew`), `Herbalism.lua` (a soiled plot's harvest), `Fishing.lua` (`FishBaitCast` on a catch reeled in by hand), `Cooking.lua` (`TCF.COOK_STANDS_IN`, two dishes), `Dyes.lua` (five dyes, kind "mineral", codes 23 to 27), `Data.lua` and `CosmeticFX.lua` (the two cosmetics, the helm's lamp glows), `Quests.lua` (delivery quests), `Commissions.lua` (the part and its bonus), `ProfDepth.lua` (mine orders), `Leaderboard.lua` (the seventh L2 field and two boards), `Mine.lua` (layer TapCoins once per account), `Core.lua` and `UI.lua` (an achievement with no TapCoins says nothing about TapCoins).
+- Screens: `UI_Professions.lua` (the badge over a recipe's picture, the use rows and tooltips, Rock Salt in the cook pot, the cook book's badge; the cook book's rows are 17 px apart to fit 15 dishes), `UI_Satchel.lua` (a supply row shows its recipe's title), `UI_MineBag.lua` (the sale card, Sell leftovers, `TCF.UI.MineUseRecipeRow`), `UI_Commissions.lua` (the Building materials panel; the window is 556 tall), `UI_Leaderboard.lua` (the two boards; twelve board buttons 28 px apart).
+
+#### The recipes (design 7.2)
+
+| Profession | Recipe | Skill | Takes | Does |
+|---|---|---|---|---|
+| Blacksmithing | Heavy Sharpening Stone (from mine stone) | 125 | 150 Heavy Stone, 20 Iron Bars | the Satchel supply `s_stone1` |
+| Blacksmithing | Solid Sharpening Stone (from mine stone) | 200 | 200 Solid Stone, 20 Mithril Bars | `s_stone2` |
+| Blacksmithing | Miner's Lamp Helm | 175 | 20 Steel Bars, 4 Glass, 1 Citrine | a head cosmetic, its lamp glows |
+| Leatherworking | Salted Armor Kit | 125 | 200 light, 200 medium, 130 heavy leather, 100 Rock Salt | `s_kit1` (the plain kit takes 800 leather) |
+| Tailoring | Moonstone Spellthread | 125 | 300 linen, 300 wool, 100 silk, 2 Lesser Moonstones | `s_thread1` (100 silk less) |
+| Tailoring | Gem-Studded Hat | 150 | 300 silk, 2 Tigerseye, 2 Moss Agate, 2 Jade | a head cosmetic |
+| Herbalism (Alchemy) | Crystal Vials | 50 | 2 Glass | the next 10 brews each make 1 more potion (`trade.alch.vials`) |
+| Herbalism (Alchemy) | Transmute: Iron to Gold | 170 | 1 Iron Bar, 2 Goldthorn | 1 Gold Bar |
+| Herbalism | Potting Soil | 25 | 1 Potting Soil | the plot with the least soil: its next 5 harvests give 1 more herb each (`garden.soil[plot]`) |
+| Dye Vats | Clay Ochre, Coal Black, Malachite Green, Sapphire Blue, Gold Leaf | 25 to 225 | Clay and Gravel, Coal, Malachite and Clay, a Blue Sapphire, 2 Gold Bars | 10 dyes a brew |
+| Fishing | Earthworm Bait | 1 | 5 Earthworms | 20 casts at 15% for the spot's best fish |
+| Fishing | Shiny Bauble | 100 | 1 Tin Bar, 1 Malachite | 40 casts at 25% |
+| Cooking | Rock Salt | | | counts as Mild Spices; Salt-Crusted Snapper (60) and Salted Raptor Jerky (160) need two |
+
+- The badge: a recipe whose materials include any good with `prof = "mine"`. 16 recipes carry it, plus the two salted dishes in the cook book.
+- The supply versions are the same items, so they give the same Satchel buff and teach no skill, like the other supplies. The Quartermaster refill uses only the plain recipes (`TCF.SUPPLY_RECIPES`), so it never spends mine goods on its own.
+- The cosmetic recipes are added after `Professions.lua` scales the old cosmetic recipes up, so their amounts are the design's.
+- Bait: a cast reeled in by hand (never the fishing buddy's) uses one cast of the best bait on, junk and treasure too; with its chance a fish becomes the spot's last-listed fish.
+- Rock Salt in the pot: a recipe that asks for salt itself is found first, then the pot is read again with salt as Mild Spices. A known dish uses salt only when Mild Spices run out. The salted dishes take two salt so they never take the place of a spiced dish.
+
+#### Selling (design 7.3)
+
+- Each good's seconds are the design's (`secs` in `MN.MATS`). Bars and goods: 1.25 times what went in, from the cheapest recipe that makes them (Cut Stone from Heavy Stone: 0.625 s).
+- Price = seconds x the selling cat's `TCF:GatherIncome()` (before Renown), at least `MN.SELL_FLOOR` (2 Trade Gold a second), paid with one `TCF:EarnGold`, which adds Renown (and the Monument) once. No TapCoins, no cap, no window.
+- Keep N: `db.mine.keep[good]` (for the account; 0 clears it). The sale card's - and + step through 0, 5, 10, 20, 50 ... 5,000.
+- Sell leftovers (`TCF:MineAsked`): it keeps the rest of every camp build and pick not done and of each upgrade line's next rank (after what was handed in), the goods of open delivery quests, this week's Building materials parts and this cat's work orders; then what makes what is still short, through each product's first refining recipe (Bronze Bars short: their Copper and Tin Bars, then that ore). It never sells lamps, keeps 20 Dirt unless a Keep says otherwise, and keeps each good's Keep amount. Profession recipes don't count as asking (a player who wants gems for a hat sets a Keep).
+
+#### Quests, Commissions and work orders (design 7.4)
+
+- Delivery quests: `TCF.QUEST_DELIVERY[counter] = { setup, progress, take, text }`, read by `Quests.lua`. A delivery quest gets its goods (`quest.deliver = { { good, n }, ... }`, `goal`, `desc`) the first time it is read, so a quest made any other way (the 1.9.0 weekly picker's `makeWeekly`) works too. Progress is what the cat you play holds; `TCF:ClaimQuest` takes the goods before it pays. The payout at the reset (`quiet`) never takes goods, so an unclaimed delivery lapses and the goods stay in the Bag. Their counters (`mineCut`, `mineKiln`, `mineBars`, `mineHaul`, `mineCrate`) always read 0.
+- Stonemason's Order: 15/30/45 Cut Stone (Mason's Bench). Kiln Day: 40/80/120 Bricks or 20/40/60 Glass (Kiln). Smelter's Shift: 20/30/40 bars (half for Silver, Gold and Truesilver, 1.5 times for Copper and Tin) of one of the three best kinds the Smelter makes from layers reached. Deep Haul: 60/100/150 of the deepest layer's stone (from the Copper Seams). They pay like the other dailies (30/50/70, the Faire's multiplier on top).
+- Claim Foreman (weekly, the same shape as the 1.9.0 weekly pool: a template entry and a counter, `{ "Claim Foreman", ..., "mineCrate", { 3 }, { 400 }, icon }`): a crate of Bricks (60 + 30 per layer), the best bars the Smelter makes (15 + 5 per layer) and the deepest layer's gem (`MN.LAYER_GEM`, 1 + layer / 2). Progress is the crate's lines packed (of 3). Offered once the account has a Kiln, has smelted from a dug layer and reached the Copper Seams. **For the economy branch:** it needs nothing else; `TCF.WEEKLY_EFFORT["Claim Foreman"]` is set when that table exists, and on that branch it pays the flat weekly amount. On this branch it is one of the random weeklies at 400.
+- Weekly Commissions: `cm.build = { mats = { Cut Stone, Bricks, Glass, bars }, done, by }`: Journeyman 40/80/20 and 30 Bronze Bars, Master 100/200/50 and 40 Steel Bars, Grand 200/400/100 and 60 Thorium Bars. Offered when the camp has a Mason's Bench, a Kiln and the Smelter and layer for the bars; a commission posted before that gets it once it can. One cat that holds all of it gives it (the cat you play first); no fee. Each optional part in adds a Seal and 25% of the TapCoins (both: +2 Seals, +50%).
+- Work orders (`ProfDepth.lua` newOrder): about 12% of new orders, when the account can get the goods. Thorium Brotherhood: the three best bars the account makes (30), Cut Stone (30), Brimstone (20, the Cauldron) and Dark Iron Ore (20, Blackrock Depths). Hide and Hunt Lodge: 40 Rock Salt (the Deadmines). Silken Thread: 20 Glass and the deepest layer's gem. They pay as orders pay now (ten minutes of the cat's income, reputation).
+
+#### The economy (design 8)
+
+- TapCoins: only the first time the account reaches layers 2 to 7 (2,000 to 18,000, 50,000 in all) and the quests and Commission part above. `db.mineLayerCoins` keeps which layers have paid, outside `db.mine`, so a mine started over (the test reset, or a future one) never pays again. Nothing per block, ore or sale.
+- Achievements: one per layer (`mine_l1` Breaking Ground for the first block, then the six layers), stat `mineLayer` (the deepest layer the account reached; 0 before any digging). They pay no TapCoins: reaching the layer already paid. `Core.lua` says "Achievement earned: X." without a reward then, and the Achievements page shows no coin.
+- The Leaderboard (`Leaderboard.lua`): an optional seventh L2 field `<deepest row>.<blocks dug>` (`x.dig`; `x.m` was the 1.8.0 test build's mini-game numbers, which saved boards may still hold), always after a sixth field (all zeros when there are no Tycoon numbers), so a 1.7.17 to 1.8.0 client reads the sixth as it always did and stops at the next ";", and an older one stops earlier. More numbers in the field from a later version are skipped. Two boards in the Professions section: Mine depth and Blocks dug.
+
+#### Test boosts
+
+Group "Mine trade": camp and layers for every ask, mine quests up, the goods for them, Commissions: building materials in, a mine work order, the layer TapCoins and achievements again, no Keep amounts. Group "Mine": the skills for the mine recipes (and their other materials), no vials, soil or bait.
+
+#### Tests
+
+`tools/tests/test_mine_uses.py`, `test_mine_trade.py`. Older tests that changed with M4: `test_satchel.py` counts the plain supply recipes only; `test_companiontreats.py` counts 26 treats (every dish is one, the salted dishes too); `test_merge180_review.py` expects 12 Leaderboard boards and the cook book's 15 rows 17 apart and 16 high (still above the upgrades at 384); the harness's family-materials check allows mine goods in a supply or cosmetic recipe, and its Professions boards check counts 12.
+
+#### Where M4 differs from the design, and why
+
+- "Crystal Vials, Transmute" are Alchemy: in this game Alchemy is brewing in Herbalism's Crafting list, so they are there.
+- Transmute: Iron to Gold takes 2 Goldthorn as its herb (the design says "a herb").
+- The Salted Armor Kit replaces a third of the leather with salt and is otherwise the Heavy Armor Kit (530 leather and 100 salt against 800 leather).
+- Mineral dyes: Clay Ochre (30 Clay, 10 Gravel), Coal Black (20 Coal), Malachite Green (3 Malachite, 10 Clay), Sapphire Blue (1 Blue Sapphire), Gold Leaf (2 Gold Bars), 10 a brew like the herb dyes; any cat with a garden brews them.
+- The salted dishes are a snapper and a raptor jerky, not a trout: trout isn't one of the cook pot's ingredients.
+- Bait counts casts reeled in by hand; the buddy's catches never use it, so bait is something to play with.
+- Sale prices for bars and goods use their cheapest recipe, so cutting deep stone into Cut Stone is never a way to make money.
+- Sell leftovers keeps what the camp, quests, Commissions and work orders ask for, but not what a profession recipe might use (that would keep almost everything); Keep covers those.
+- Sell is on a click on the Bag's row (a sale card with Keep), not a second button on each row: the rows have no room for one without cutting the names of dug ore.
+- The weekly Claim Foreman pays 400 on this branch, like the other weeklies here, and the flat 1.9.0 amount once merged with the economy branch.
+- Layer achievements pay no TapCoins of their own, so the mine's TapCoins stay the fixed sources the design lists.
+- Some Used for lines changed to the real uses: gems for the hat, the crates and the orders, Brimstone and Dark Iron Ore for work orders, Flint as a leftover.
