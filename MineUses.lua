@@ -48,8 +48,9 @@ TCF.MINE_BADGE_ICON = "INV_Pick_02"
 ---------------------------------------------------------------- supplies and cosmetics
 -- the same Satchel supplies (Satchel.lua), made with mine goods. title: the recipe's own name in the list
 local SUPPLIES = {
-  { supply = "s_stone1",  skill = 125, title = "Heavy Sharpening Stone (from mine stone)", mats = { mn_heavy = 150, mn_bar_iron = 20 } },
-  { supply = "s_stone2",  skill = 200, title = "Solid Sharpening Stone (from mine stone)", mats = { mn_solid = 200, mn_bar_mithril = 20 } },
+  -- (M5) about 15 minutes of digging each at the rate tools/mine_sim.py measures with the pick of that layer
+  { supply = "s_stone1",  skill = 125, title = "Heavy Sharpening Stone (from mine stone)", mats = { mn_heavy = 300, mn_bar_iron = 40 } },
+  { supply = "s_stone2",  skill = 200, title = "Solid Sharpening Stone (from mine stone)", mats = { mn_solid = 300, mn_bar_mithril = 40 } },
   { supply = "s_kit1",    skill = 125, title = "Salted Armor Kit",
     mats = { lightleather = 200, mediumleather = 200, heavyleather = 130, mn_salt = 100 } },
   { supply = "s_thread1", skill = 125, title = "Moonstone Spellthread", mats = { linen = 300, wool = 300, silk = 100, mn_moonstone = 2 } },

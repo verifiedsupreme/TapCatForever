@@ -73,7 +73,7 @@ MN.DECOR = {
   { key = "lamp_post",      name = "Lamp Post",        station = "mason", lvl = 1, cost = { mn_bar_iron = 6, mn_bar_silver = 2, mn_lantern = 1 } },
   { key = "brick_path",     name = "Brick Path",       station = "kiln",  lvl = 2, bp = "brick_path",
     cost = { mn_brick = 30, mn_tile = 6, mn_mortar = 4 } },
-  { key = "flagstone_path", name = "Flagstone Path",   station = "mason", lvl = 1, bp = "flagstone_path", cost = { mn_cutstone = 20, mn_mortar = 6 } },
+  { key = "flagstone_path", name = "Flagstone Path",   station = "mason", lvl = 1, bp = "flagstone_path", cost = { mn_cutstone = 20, mn_mortar = 6, mn_flint = 10 } },
   { key = "cart_planter",   name = "Ore-Cart Planter", station = "mason", lvl = 1, bp = "cart_planter",
     cost = { mn_bar_iron = 10, mn_soil = 4, mn_fibre = 10 } },
   { key = "anvil",          name = "Anvil",            station = "smelter", lvl = 2, bp = "anvil", cost = { mn_bar_iron = 30, mn_bar_steel = 6 } },
@@ -83,7 +83,7 @@ MN.DECOR = {
   { key = "flower_bed",     name = "Flower Bed",       station = "mason", lvl = 1,
     cost = { mn_soil = 4, mn_brick = 10, peacebloom = 10, silverleaf = 10 } },
   { key = "fish_pond",      name = "Fish Pond",        station = "kiln",  lvl = 2, bp = "fish_pond",
-    cost = { mn_clay = 40, mn_glass = 10, mn_tile = 10, smallfish = 5 } },
+    cost = { mn_clay = 40, mn_glass = 10, mn_tile = 10, mn_worm = 10, smallfish = 5 } },
   { key = "miner_statue",   name = "Miner's Statue",   station = "mason", lvl = 2, max = 1, art = "plinth",
     cost = { mn_bar_gold = 20, mn_diamond = 1, mn_cutstone = 40 } },
 }
@@ -432,6 +432,17 @@ if TCF.RegisterTestBoost then
     if not def then return false end
     sv.paid[pkey] = nil
     finish(self, sv, def)
+  end)
+  -- (M5) what the next build or pick still needs, into this cat's Bag
+  R("Mine", "minenextgoods", "Mine: the goods for the next build or pick", function(self)
+    local sv = self:MineState()
+    local _, cost, _, _, pkey = MN.NextGoal(sv)
+    if not cost then return false end
+    local mats = bag(self)
+    for mat, need in pairs(cost) do
+      local left = need - MN.Paid(sv, pkey, mat)
+      if left > 0 and (mats[mat] or 0) < left then mats[mat] = left end
+    end
   end)
   R("Mine", "minedecor", "Mine: every decor piece and blueprint", function(self)
     local sv = self:MineState()

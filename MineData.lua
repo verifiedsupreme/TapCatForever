@@ -66,39 +66,39 @@ mat("mn_gravel",  "Gravel",        "INV_Stone_05",        "earth", 0.1)
 mat("mn_flint",   "Flint",         "INV_Stone_14",        "earth", 0.2)
 mat("mn_sand",    "Sand",          "INV_Misc_Dust_04",    "earth", 0.1)
 -- stone (real Classic names; Blackrock Chunk follows them)
-mat("mn_rough",   "Rough Stone",     "INV_Stone_04", "stone", 0.2)
-mat("mn_coarse",  "Coarse Stone",    "INV_Stone_02", "stone", 0.3)
-mat("mn_heavy",   "Heavy Stone",     "INV_Stone_07", "stone", 0.5)
-mat("mn_solid",   "Solid Stone",     "INV_Stone_10", "stone", 0.8)
-mat("mn_dense",   "Dense Stone",     "INV_Stone_09", "stone", 1.3)
-mat("mn_blackrock", "Blackrock Chunk", "INV_Stone_15", "stone", 2)
+mat("mn_rough",   "Rough Stone",     "INV_Stone_04", "stone", 0.15)
+mat("mn_coarse",  "Coarse Stone",    "INV_Stone_02", "stone", 0.15)
+mat("mn_heavy",   "Heavy Stone",     "INV_Stone_07", "stone", 0.15)
+mat("mn_solid",   "Solid Stone",     "INV_Stone_10", "stone", 0.15)
+mat("mn_dense",   "Dense Stone",     "INV_Stone_09", "stone", 0.15)
+mat("mn_blackrock", "Blackrock Chunk", "INV_Stone_15", "stone", 0.15)
 -- seams and ore
-mat("mn_coal",      "Coal",           "INV_Misc_Orb_01",  "ore", 0.5)
-mat("mn_salt",      "Rock Salt",      "INV_Misc_Dust_06", "ore", 2)
-mat("mn_brimstone", "Brimstone",      "INV_Misc_Dust_05", "ore", 2)
+mat("mn_coal",      "Coal",           "INV_Misc_Orb_01",  "ore", 0.3)
+mat("mn_salt",      "Rock Salt",      "INV_Misc_Dust_06", "ore", 0.6)
+mat("mn_brimstone", "Brimstone",      "INV_Misc_Dust_05", "ore", 0.3)
 mat("mn_copper",    "Copper Ore (dug)",     "INV_Ore_Copper_01",       "ore", 0.5, { dug = "copper" })
-mat("mn_tin",       "Tin Ore (dug)",        "INV_Ore_Tin_01",          "ore", 1,   { dug = "tin" })
-mat("mn_silver",    "Silver Ore (dug)",     "INV_Stone_16",            "ore", 2,   { dug = "silver" })
-mat("mn_iron",      "Iron Ore (dug)",       "INV_Ore_Iron_01",         "ore", 2,   { dug = "iron" })
-mat("mn_gold",      "Gold Ore (dug)",       "INV_Ore_Copper_01",       "ore", 4,   { dug = "gold" })
-mat("mn_mithril",   "Mithril Ore (dug)",    "INV_Ore_Mithril_02",      "ore", 4,   { dug = "mithril" })
-mat("mn_truesilver", "Truesilver Ore (dug)", "INV_Ore_Truesilver_01",  "ore", 7,   { dug = "truesilver" })
-mat("mn_thorium",   "Thorium Ore (dug)",    "INV_Ore_Thorium_02",      "ore", 7,   { dug = "thorium" })
-mat("mn_darkiron",  "Dark Iron Ore (dug)",  "INV_Ore_Mithril_01",      "ore", 12,  { dug = "darkiron" })
-mat("mn_arcane",    "Arcane Crystal (dug)", "INV_Misc_Gem_Crystal_01", "ore", 60,  { dug = "arcane" })
+mat("mn_tin",       "Tin Ore (dug)",        "INV_Ore_Tin_01",          "ore", 0.5,   { dug = "tin" })
+mat("mn_silver",    "Silver Ore (dug)",     "INV_Stone_16",            "ore", 0.65,   { dug = "silver" })
+mat("mn_iron",      "Iron Ore (dug)",       "INV_Ore_Iron_01",         "ore", 0.5,   { dug = "iron" })
+mat("mn_gold",      "Gold Ore (dug)",       "INV_Ore_Copper_01",       "ore", 0.65,   { dug = "gold" })
+mat("mn_mithril",   "Mithril Ore (dug)",    "INV_Ore_Mithril_02",      "ore", 0.5,   { dug = "mithril" })
+mat("mn_truesilver", "Truesilver Ore (dug)", "INV_Ore_Truesilver_01",  "ore", 0.7,   { dug = "truesilver" })
+mat("mn_thorium",   "Thorium Ore (dug)",    "INV_Ore_Thorium_02",      "ore", 0.5,   { dug = "thorium" })
+mat("mn_darkiron",  "Dark Iron Ore (dug)",  "INV_Ore_Mithril_01",      "ore", 0.5,  { dug = "darkiron" })
+mat("mn_arcane",    "Arcane Crystal (dug)", "INV_Misc_Gem_Crystal_01", "ore", 4,  { dug = "arcane" })
 -- gems
-mat("mn_malachite",  "Malachite",          "INV_Misc_Gem_Emerald_03",  "gems", 3)
-mat("mn_tigerseye",  "Tigerseye",          "INV_Misc_Gem_Opal_03",     "gems", 5)
-mat("mn_shadowgem",  "Shadowgem",          "INV_Misc_Gem_Amethyst_01", "gems", 8)
-mat("mn_mossagate",  "Moss Agate",         "INV_Misc_Gem_Emerald_02",  "gems", 10)
-mat("mn_moonstone",  "Lesser Moonstone",   "INV_Misc_Gem_Pearl_03",    "gems", 15)
-mat("mn_jade",       "Jade",               "INV_Misc_Gem_Emerald_01",  "gems", 20)
-mat("mn_citrine",    "Citrine",            "INV_Misc_Gem_Opal_01",     "gems", 30)
-mat("mn_aquamarine", "Aquamarine",         "INV_Misc_Gem_Crystal_02",  "gems", 40)
-mat("mn_opal",       "Large Opal",         "INV_Misc_Gem_Opal_02",     "gems", 60)
-mat("mn_emerald",    "Huge Emerald",       "INV_Misc_Gem_Emerald_01",  "gems", 80)
-mat("mn_sapphire",   "Blue Sapphire",      "INV_Misc_Gem_Sapphire_02", "gems", 80)
-mat("mn_diamond",    "Azerothian Diamond", "INV_Misc_Gem_Diamond_01",  "gems", 100)
+mat("mn_malachite",  "Malachite",          "INV_Misc_Gem_Emerald_03",  "gems", 2)
+mat("mn_tigerseye",  "Tigerseye",          "INV_Misc_Gem_Opal_03",     "gems", 3)
+mat("mn_shadowgem",  "Shadowgem",          "INV_Misc_Gem_Amethyst_01", "gems", 3)
+mat("mn_mossagate",  "Moss Agate",         "INV_Misc_Gem_Emerald_02",  "gems", 3)
+mat("mn_moonstone",  "Lesser Moonstone",   "INV_Misc_Gem_Pearl_03",    "gems", 4)
+mat("mn_jade",       "Jade",               "INV_Misc_Gem_Emerald_01",  "gems", 4)
+mat("mn_citrine",    "Citrine",            "INV_Misc_Gem_Opal_01",     "gems", 5)
+mat("mn_aquamarine", "Aquamarine",         "INV_Misc_Gem_Crystal_02",  "gems", 5)
+mat("mn_opal",       "Large Opal",         "INV_Misc_Gem_Opal_02",     "gems", 6)
+mat("mn_emerald",    "Huge Emerald",       "INV_Misc_Gem_Emerald_01",  "gems", 7)
+mat("mn_sapphire",   "Blue Sapphire",      "INV_Misc_Gem_Sapphire_02", "gems", 7)
+mat("mn_diamond",    "Azerothian Diamond", "INV_Misc_Gem_Diamond_01",  "gems", 8)
 -- bars and goods (made at the camp from mine goods only, MineCamp.lua; their price comes from what went in)
 mat("mn_bar_copper",     "Copper Bar",     "INV_Ingot_02",          "bars")
 mat("mn_bar_tin",        "Tin Bar",        "INV_Ingot_05",          "bars")
@@ -351,15 +351,15 @@ end
 MN.PICKS = {
   { key = "kobold",  name = "Old Kobold Pick",   power = 1,   home = 2, stone = "mn_rough" },
   { key = "miner",   name = "Miner's Pick",      power = 1.8, home = 3, stone = "mn_coarse", smelter = 1,
-    cost = { mn_bar_bronze = 40, mn_rough = 30 } },
+    cost = { mn_bar_bronze = 160, mn_rough = 120 } },
   { key = "tunnel",  name = "Tunneler's Pick",   power = 3.2, home = 4, stone = "mn_heavy", smelter = 2,
-    cost = { mn_bar_iron = 120, mn_bar_steel = 20, mn_coarse = 80 } },
+    cost = { mn_bar_iron = 1100, mn_bar_steel = 200, mn_coarse = 500 } },
   { key = "dwarven", name = "Dwarven Pick",      power = 6,   home = 5, stone = "mn_solid", smelter = 2,
-    cost = { mn_bar_mithril = 240, mn_bar_steel = 40, mn_bar_gold = 10, mn_heavy = 120 } },
+    cost = { mn_bar_mithril = 1550, mn_bar_steel = 300, mn_bar_gold = 140, mn_heavy = 2000 } },
   { key = "titan",   name = "Titan-Forged Pick", power = 11,  home = 6, stone = "mn_dense", smelter = 3,
-    cost = { mn_bar_thorium = 320, mn_bar_truesilver = 20, mn_solid = 160 } },
+    cost = { mn_bar_thorium = 1450, mn_bar_truesilver = 130, mn_solid = 2850 } },
   { key = "shadow",  name = "Shadowforge Pick",  power = 20,  home = 7, stone = "mn_blackrock", smelter = 3,
-    cost = { mn_arcane = 12, mn_bar_thorium = 200, mn_dense = 200 } },
+    cost = { mn_arcane = 44, mn_darkiron = 950, mn_bar_thorium = 875, mn_dense = 7500 } },
 }
 -- (smelter: the Smelter level a pick is made at, the one that makes its bars)
 -- the other lines, on the camp's Upgrades card. station: the camp building that makes them (the Whetstone at
@@ -368,16 +368,16 @@ MN.UPGRADES = {
   { key = "whet", name = "Whetstone", ranks = 5, perPick = true, station = "mason",
     cost = function(rank, pick) return MN.WHET_COSTS[pick.key][rank] end },
   { key = "lamp", name = "Helmet Lamp", ranks = 3, station = "kiln",
-    costs = { { mn_glass = 10, mn_coal = 20, mn_moonstone = 1 }, { mn_glass = 25, mn_coal = 40, mn_citrine = 1 },
-              { mn_glass = 50, mn_coal = 80, mn_diamond = 1 } } },
+    costs = { { mn_glass = 30, mn_coal = 60, mn_moonstone = 1 }, { mn_glass = 75, mn_coal = 120, mn_citrine = 1 },
+              { mn_glass = 150, mn_coal = 240, mn_diamond = 1 } } },
   { key = "haft", name = "Strong Haft", ranks = 3, station = "smelter",
-    costs = { { mn_bar_bronze = 30 }, { mn_bar_steel = 40 }, { mn_bar_thorium = 60 } } },
+    costs = { { mn_bar_bronze = 120 }, { mn_bar_steel = 160 }, { mn_bar_thorium = 240 } } },
 }
--- the Whetstone's cost tables, made once (40/80/120/160/200 of the pick's home stone)
+-- the Whetstone's cost tables, made once (100/200/300/400/500 of the pick's home stone)
 MN.WHET_COSTS = {}
 for _, p in ipairs(MN.PICKS) do
   local t = {}
-  for r = 1, MN.N.WHET_MAX do t[r] = { [p.stone] = 40 * r } end
+  for r = 1, MN.N.WHET_MAX do t[r] = { [p.stone] = 100 * r } end
   MN.WHET_COSTS[p.key] = t
 end
 MN.UPGRADE_BY_KEY = {}
@@ -446,19 +446,20 @@ MN.STREAK = {
 -- one short "Used for" line per good, from the design's camp stations, recipes, picks and builds (design
 -- 5, 7.1, 7.2, 7.5). The Bag's Mine section (UI_MineBag.lua) lists the same lines.
 MN.USES = {
-  mn_dirt = "Fill with Dirt, Potting Soil", mn_worm = "Earthworm Bait for fishing", mn_fibre = "Potting Soil, the ore-cart planter",
+  mn_dirt = "Fill with Dirt, Potting Soil", mn_worm = "Earthworm Bait for fishing, the fish pond", mn_fibre = "Potting Soil, the ore-cart planter",
   mn_clay = "Bricks, candles, Mortar, the Clay Furnace and the Kiln, the fish pond, Clay Ochre dye", mn_gravel = "Mortar, Clay Ochre dye",
+  mn_flint = "the flagstone path, Hide and Hunt Lodge work orders",
   mn_sand = "Glass, Mortar", mn_rough = "Cut Stone, the camp's first buildings, the Miner's Pick, the first Whetstone",
   mn_coarse = "Cut Stone, the Tunneler's Pick, the Brick Furnace, the Whetstone", mn_heavy = "Cut Stone, Heavy Sharpening Stones, the Dwarven Pick, the Whetstone",
   mn_solid = "Cut Stone, Solid Sharpening Stones, the Titan-Forged Pick, the Titan Pillar, the Whetstone", mn_dense = "Cut Stone, the Shadowforge Pick, the Whetstone",
   mn_blackrock = "Cut Stone, the Whetstone of the Shadowforge Pick",
   mn_coal = "Steel Bars, Bricks, Glass, candles, Coal Black dye", mn_salt = "Salted Armor Kits, salted dishes, spices, work orders",
-  mn_brimstone = "Thorium Brotherhood work orders",
+  mn_brimstone = "the Dwarven Forge, Thorium Brotherhood work orders",
   mn_copper = "Copper and Bronze Bars", mn_tin = "Tin and Bronze Bars", mn_silver = "Silver Bars", mn_iron = "Iron and Steel Bars",
   mn_gold = "Gold Bars", mn_mithril = "Mithril Bars", mn_truesilver = "Truesilver Bars", mn_thorium = "Thorium Bars",
-  mn_darkiron = "Thorium Brotherhood work orders", mn_arcane = "the Shadowforge Pick",
+  mn_darkiron = "the Shadowforge Pick, Thorium Brotherhood work orders", mn_arcane = "the Shadowforge Pick, work orders",
   mn_malachite = "Malachite Green dye, Shiny Baubles, work orders", mn_tigerseye = "the Gem-Studded Hat, the claim foreman's crates",
-  mn_shadowgem = "work orders, the claim foreman's crates", mn_mossagate = "the Gem-Studded Hat",
+  mn_shadowgem = "work orders, the claim foreman's crates", mn_mossagate = "the Gem-Studded Hat, work orders",
   mn_moonstone = "Moonstone Spellthread, the Helmet Lamp", mn_jade = "the Gem-Studded Hat, work orders, crates",
   mn_citrine = "the Miner's Lamp Helm, the Helmet Lamp", mn_aquamarine = "work orders, the claim foreman's crates",
   mn_opal = "work orders, the claim foreman's crates", mn_emerald = "work orders, the claim foreman's crates",
@@ -490,16 +491,19 @@ MN.USES_SHORT = {
   mn_bar_thorium = "the last two picks, the Strong Haft",
   mn_glass = "the Helmet Lamp, Lanterns, Tiles, Vials",
   mn_cutstone = "the Stone Lodge, statues, paths",
-  mn_candle = "lighting your tunnels",
+  mn_flint = "the flagstone path, work orders",
+  mn_worm = "Earthworm Bait, the fish pond",
+  mn_brimstone = "the Dwarven Forge, work orders",
+  mn_darkiron = "the Shadowforge Pick, work orders",
+  mn_candle = "lighting tunnels, the Kobold Statue, Kiln Day",
   mn_clay = "Bricks, candles, Mortar, builds, Ochre dye",
   mn_salt = "Armor Kits, salted dishes, spices, orders",
-  mn_lantern = "lighting your tunnels, lamp posts",
+  mn_lantern = "lighting tunnels, lamp posts, work orders",
 }
 -- goods better told in a sentence of their own
 MN.ABOUT = {
-  mn_candle = "Lights your tunnels. Right-click near your cat to place one. Lamps stay lit and show ore.",
-  mn_lantern = "A bright lamp. Right-click near your cat to place one. It lights more than a candle.",
-  mn_flint = "Sharp stone from the gravel. It sells as a leftover.",
+  mn_candle = "Lights your tunnels. Right-click near your cat to place one. Lamps stay lit and show ore. Also for the Kobold Statue and Kiln Day.",
+  mn_lantern = "A bright lamp. Right-click near your cat to place one. It lights more than a candle. Also for lamp posts and work orders.",
 }
 function MN.UseLine(key)
   local a = MN.ABOUT[key]
@@ -516,25 +520,25 @@ end
 MN.CAMP = {
   { key = "home", name = "Home", start = 1, levels = {
     { name = "Tent", slots = 4, art = "tent", about = "4 decor slots." },
-    { name = "Timber Cabin", slots = 10, art = "cabin", about = "10 decor slots.", cost = { mn_rough = 120, mn_brick = 40 } },
+    { name = "Timber Cabin", slots = 10, art = "cabin", about = "10 decor slots.", cost = { mn_rough = 160, mn_brick = 80 } },
     { name = "Stone Lodge", slots = 16, art = "lodge", about = "16 decor slots.",
-      cost = { mn_brick = 300, mn_cutstone = 150, mn_glass = 40, mn_bar_iron = 30 } } } },
+      cost = { mn_brick = 600, mn_cutstone = 300, mn_glass = 100, mn_bar_iron = 100 } } } },
   { key = "smelter", name = "Smelter", start = 0, levels = {
     { name = "Clay Furnace", art = "furnace_clay", about = "Smelts Copper, Tin and Bronze Bars, and makes the Miner's Pick.",
-      cost = { mn_rough = 30, mn_clay = 20 } },
+      cost = { mn_rough = 60, mn_clay = 40 } },
     { name = "Brick Furnace", art = "furnace_brick", about = "Smelts Silver, Iron, Steel, Gold, Mithril and Truesilver Bars.",
-      cost = { mn_brick = 120, mn_coarse = 60, mn_bar_bronze = 10 } },
+      cost = { mn_brick = 300, mn_coarse = 150, mn_bar_bronze = 20 } },
     { name = "Dwarven Forge", art = "forge", about = "Smelts Thorium Bars, for the deepest picks.",
-      cost = { mn_brick = 250, mn_solid = 120, mn_bar_mithril = 40 } } } },
+      cost = { mn_brick = 500, mn_solid = 300, mn_bar_mithril = 100, mn_brimstone = 20 } } } },
   { key = "kiln", name = "Kiln", start = 0, levels = {
-    { name = "Kiln", art = "kiln", about = "Fires Bricks, Glass and Kobold Candles.", cost = { mn_clay = 40, mn_rough = 20 } },
+    { name = "Kiln", art = "kiln", about = "Fires Bricks, Glass and Kobold Candles.", cost = { mn_clay = 80, mn_rough = 40 } },
     { name = "Kiln, level 2", art = "kiln2", about = "Fires Glazed Tiles, for the brick path and the fish pond.",
-      cost = { mn_brick = 80, mn_coarse = 40 } } } },
+      cost = { mn_brick = 200, mn_coarse = 100 } } } },
   { key = "mason", name = "Mason's Bench", start = 0, levels = {
     { name = "Mason's Bench", art = "bench", about = "Cuts stone and makes Mortar, Potting Soil and Iron Lanterns.",
-      cost = { mn_rough = 20, mn_bar_copper = 4 } },
+      cost = { mn_rough = 40, mn_bar_copper = 10 } },
     { name = "Mason's Bench, level 2", art = "bench2", about = "Carves statues: the Kobold Statue, the Titan Pillar and the Miner's Statue.",
-      cost = { mn_cutstone = 120, mn_bar_steel = 20 } } } },
+      cost = { mn_cutstone = 300, mn_bar_steel = 60 } } } },
 }
 MN.CAMP_BY_KEY = {}
 for _, b in ipairs(MN.CAMP) do MN.CAMP_BY_KEY[b.key] = b end

@@ -314,7 +314,7 @@ for _, c in ipairs({ "mineCut", "mineKiln", "mineBars", "mineHaul", "mineCrate" 
 -- bar, so their texts carry no number.
 local DAILY = {
   { "Stonemason's Order", "Bring %s Cut Stone to the stonemason.", "mineCut", { 15, 30, 45 }, { 30, 50, 70 }, "INV_Misc_StoneTablet_05" },
-  { "Kiln Day", "Fire Bricks or Glass at your Kiln and bring them in.", "mineKiln", { 1, 2, 3 }, { 30, 50, 70 }, "INV_Misc_StoneTablet_04" },
+  { "Kiln Day", "Fire Bricks, Glass or Kobold Candles at your Kiln and bring them in.", "mineKiln", { 1, 2, 3 }, { 30, 50, 70 }, "INV_Misc_StoneTablet_04" },
   { "Smelter's Shift", "Smelt bars at your Smelter and bring them in.", "mineBars", { 20, 30, 40 }, { 30, 50, 70 }, "INV_Ingot_Iron" },
   { "Deep Haul", "Haul %s stone up from your deepest layer.", "mineHaul", { 60, 100, 150 }, { 30, 50, 70 }, "INV_Stone_07" },
 }
@@ -347,7 +347,8 @@ function TCF:MineCrate(L)
   L = max(2, min(#MN.LAYERS, L or deepest(self)))
   local list, n = barsReached(self)
   local bar = n > 0 and list[n].key or "mn_bar_copper"
-  return { { "mn_brick", tidy(60 + 30 * L) }, { bar, tidy(15 + 5 * L) }, { layerGem(L), 1 + floor(L / 2) } }
+  -- (M5) about three quarters of an hour of digging and smelting at the rates tools/mine_sim.py measures
+  return { { "mn_brick", tidy(180 + 90 * L) }, { bar, tidy(45 + 15 * L) }, { layerGem(L), 1 + floor(L / 2) } }
 end
 
 -- a list of { good, n } lines, each amount made a whole number as it is read (a junk save could hold "5")
@@ -375,9 +376,11 @@ local function setup(self, quest)
     d = { { "mn_cutstone", tonumber(quest.goal) or 15 } }
     quest.desc = string.format("Bring %s to the stonemason.", lineText(d))
   elseif c == "mineKiln" then
-    local glass = random() < 0.5
-    local goals = glass and { 20, 40, 60 } or { 40, 80, 120 }
-    d = { { glass and "mn_glass" or "mn_brick", goals[max(1, min(3, tier))] } }
+    -- Bricks, Glass or Kobold Candles, all fired at the Kiln
+    local x = random()
+    local good, goals = "mn_brick", { 40, 80, 120 }
+    if x < 0.35 then good, goals = "mn_glass", { 20, 40, 60 } elseif x < 0.6 then good, goals = "mn_candle", { 20, 40, 60 } end
+    d = { { good, goals[max(1, min(3, tier))] } }
     quest.desc = string.format("Fire %s at your Kiln and bring them in.", lineText(d))
   elseif c == "mineBars" then
     local list, n = barsReached(self)
@@ -488,8 +491,9 @@ function TCF:CommissionBuildGive(id)
 end
 
 ---------------------------------------------------------------- guild work orders (design 7.4)
--- Thorium Brotherhood (Blacksmithing): bars and Cut Stone (grinding stones), Brimstone and dark iron once
--- reached. Hide and Hunt Lodge (Leatherworking): Rock Salt. Silken Thread (Tailoring): Glass beads and gems.
+-- Thorium Brotherhood (Blacksmithing): bars and Cut Stone (grinding stones), Iron Lanterns, Brimstone, Arcane
+-- Crystals and dark iron once reached. Hide and Hunt Lodge (Leatherworking): Flint (hide scrapers) and Rock Salt.
+-- Silken Thread (Tailoring): Glass beads and gems (the deepest layer's, and Moss Agate).
 -- An order pays as orders pay now. Only goods the account can already get are asked for.
 local POOL = {}
 function TCF:MineWorkOrder(craft, who, inc)
@@ -500,13 +504,16 @@ function TCF:MineWorkOrder(craft, who, inc)
     local list, nb = barsReached(self)
     for i = max(1, nb - 2), nb do add(list[i].key, tidy(30 * list[i].scale), 60) end
     if campLv(self, "mason") >= 1 then add("mn_cutstone", 30, 50) end
-    if L >= 6 then add("mn_brimstone", 20, 70) end
+    if campLv(self, "mason") >= 1 and campLv(self, "smelter") >= 2 and L >= 4 then add("mn_lantern", 10, 60) end
+    if L >= 6 then add("mn_brimstone", 20, 70); add("mn_arcane", 2, 90) end
     if L >= 7 then add("mn_darkiron", 20, 80) end
   elseif craft == "leatherworking" then
+    if L >= 1 then add("mn_flint", 20, 50) end
     if L >= 3 then add("mn_salt", 40, 60) end
   elseif craft == "tailoring" then
     if campLv(self, "kiln") >= 1 then add("mn_glass", 20, 50) end
     if L >= 1 then add(layerGem(max(1, L)), L >= 5 and 1 or 2, 70) end
+    if L >= 3 then add("mn_mossagate", 2, 70) end
   end
   if n == 0 then return nil end
   local e = POOL[random(n)]
