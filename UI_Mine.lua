@@ -554,7 +554,7 @@ function UM.Readout(m, r, c, lit)
   elseif kind == "rare" then
     out = out .. ", holds a rare find for your cat's profession"
   elseif kind == "chest" then
-    out = out .. ", holds a chest of this layer's goods"
+    out = out .. ", holds a handful of this layer's goods"
   elseif kind == "fill" then
     out = out .. ", gives its Dirt back"
   elseif d.drop then
@@ -567,6 +567,11 @@ function UM.Readout(m, r, c, lit)
   return out
 end
 
+local function slotAt(v, r, c)
+  local j, i = r - v.baseR, c - v.baseC
+  if j < 0 or j >= SR or i < 0 or i >= SC then return nil end
+  return v.slots[j * SC + i + 1]
+end
 UM.UNSEEN = "Not seen yet. Dig toward it or light it with a lamp to see what is there."
 function UM.UpdateHover(force)
   local v = UM.v
@@ -582,7 +587,7 @@ function UM.UpdateHover(force)
     UM.PlaceHover()
   end
   -- the readout changes with the cell, its damage and its light (worked out again only then)
-  local s = v.slots[(r - v.baseR) * SC + (c - v.baseC) + 1]
+  local s = slotAt(v, r, c)
   local fa = s and s.fa or 1
   local lit = fa <= 0.3
   local dmg = (m.dmgR == r and m.dmgC == c) and m.dmg or 0
@@ -825,11 +830,6 @@ local O_GOLD = { color = { 1, 0.85, 0.35 } }
 local GOLDC, GREY, WHITE, GREEN = { 1, 0.85, 0.3 }, { 0.82, 0.8, 0.78 }, { 1, 1, 1 }, { 0.55, 1, 0.55 }
 UM.GOLDC, UM.GREY = GOLDC, GREY
 local function tintOf(id) local d = MN.BLOCKS[id]; return d and d.tint or GREY end
-local function slotAt(v, r, c)
-  local j, i = r - v.baseR, c - v.baseC
-  if j < 0 or j >= SR or i < 0 or i >= SC then return nil end
-  return v.slots[j * SC + i + 1]
-end
 function UM.Float(text, r, c, col, big)
   local v = UM.v
   local x, y = UM.CellXY(r, c)
