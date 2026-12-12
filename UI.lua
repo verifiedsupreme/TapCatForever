@@ -48,6 +48,53 @@ local function Tip(owner, fn)
   owner:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
+-- A quiet tooltip, for a control players click over and over (a gathering spot and its hand
+-- tool, a garden plot): no box while they click, so it never covers the page. Holding Shift while
+-- pointing at it shows the box, and it comes and goes as Shift is pressed or let go. always(owner),
+-- when given and true, shows the box without Shift (a locked spot or a plot to buy: nobody clicks
+-- those over and over). The keys are checked only while the mouse is over such a control.
+local quietOwner, quietShown, quietT = nil, false, 0
+local quietWatch = CreateFrame("Frame")
+quietWatch:Hide()
+local function quietWant(o)
+  if IsShiftKeyDown and IsShiftKeyDown() then return true end
+  return (o.quietAlways and o.quietAlways(o)) and true or false
+end
+local function quietDraw(o)
+  local want = quietWant(o)
+  if want then
+    GameTooltip:SetOwner(o, "ANCHOR_RIGHT"); o.quietTip(GameTooltip, o); GameTooltip:Show()
+  elseif quietShown then
+    GameTooltip:Hide()
+  end
+  quietShown = want
+end
+quietWatch:SetScript("OnUpdate", function(self, e)
+  local o = quietOwner
+  if not o or (o.IsVisible and not o:IsVisible()) then
+    if quietShown then GameTooltip:Hide() end
+    quietOwner, quietShown = nil, false; self:Hide(); return
+  end
+  quietT = quietT + (e or 0)
+  if quietT < 0.05 then return end
+  quietT = 0
+  if quietWant(o) ~= quietShown then quietDraw(o) end
+end)
+local function QuietTip(owner, fn, always)
+  owner.quietTip, owner.quietAlways = fn, always
+  owner:SetScript("OnEnter", function(self)
+    quietOwner, quietShown, quietT = self, false, 0
+    quietDraw(self)
+    quietWatch:Show()
+  end)
+  owner:SetScript("OnLeave", function(self)
+    if quietOwner == self then
+      if quietShown then GameTooltip:Hide() end
+      quietOwner, quietShown = nil, false; quietWatch:Hide()
+    end
+  end)
+end
+
 -- noSource: leave out the "how to get" lines (the Compendium adds its own section)
 function TCF:ItemTooltip(tt, it, noSource)
   local col = TCF.RARITY[it.rarity].color
@@ -324,6 +371,7 @@ end
 -- shared with the page files (UI_*.lua)
 TCF.UI = TCF.UI or {}
 TCF.UI.Panel, TCF.UI.Text, TCF.UI.Button, TCF.UI.Tip = Panel, Text, Button, Tip
+TCF.UI.QuietTip = QuietTip
 
 -- (1.7.11) Call back a party before it's home (Expeditions tab, Solo and Party): asks first.
 -- name: where they went; xp: what each cat brings home; onAccept: does it
