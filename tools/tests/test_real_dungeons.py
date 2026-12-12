@@ -42,10 +42,13 @@ def check(seed, load_addon):
       box:Hide()
       T:DungeonComplete({ id = 189, name = "Scarlet Monastery", type = "party", kills = 4 })
       ck(not box:IsShown(), "a second run: no box")
-      -- a dungeon with only a companion (Deadmines) shows the box too
+      -- (1.8.0) the Deadmines gives its set as well as its companion; a set named "The ..." reads
+      -- "The Deadmines set", not "The The Deadmines set"
       T:DungeonComplete({ id = 36, name = "The Deadmines", type = "party", kills = 5 })
       ck(T:CompanionOwned("alleycat") and box:IsShown() and box.title:GetText() == "You completed The Deadmines", "Deadmines: Alley Cat")
-      ck(not box.wear:IsShown(), "no set: no Wear button")
+      ck(box.wear:IsShown() and T.db.owned[T.COSMETIC_SET_BY_KEY.dm.items[1].id], "Deadmines: its set, with a Wear button")
+      local note = box.note:GetText() or ""
+      ck(note:find("The Deadmines set is cosmetic only", 1, true) and not note:find("The The", 1, true), "Deadmines note: " .. note)
       box:Hide()
       -- another cat gets the set by finishing it with that cat
       local other = db.class == "MAGE" and "WARRIOR" or "MAGE"
@@ -73,9 +76,17 @@ def check(seed, load_addon):
       local f = T:CreateCompendium(); f:Show()
       f.cat = "real"; f.filter = "all"; f:Refresh()
       ck(f.realView and f.realView:IsShown(), "Real Dungeons page")
+      -- (1.8.0) every dungeon has a set now, so the rows run onto a second page
       local names = {}
-      for _, rw in ipairs(f.realView.rows) do if rw:IsShown() then names[#names + 1] = rw.name:GetText() end end
+      for page = 1, 3 do
+        f.page = page; f:Refresh()
+        if f.page == page then
+          for _, rw in ipairs(f.realView.rows) do if rw:IsShown() then names[#names + 1] = rw.name:GetText() end end
+        end
+      end
+      f.page = 1; f:Refresh()
       local joined = table.concat(names, ", ")
+      ck(joined:find("Ragefire Chasm", 1, true) and joined:find("Razorfen Downs", 1, true), "the new dungeon sets have rows: " .. joined)
       ck(joined:find("Scarlet Monastery", 1, true) and joined:find("Stratholme", 1, true) and joined:find("Any real dungeon", 1, true), "its rows: " .. joined)
       f.cat = "cos"; f.slot = "head"; f:Refresh()
       return table.concat(fails, "; ")
