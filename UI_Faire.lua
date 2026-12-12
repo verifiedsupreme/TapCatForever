@@ -385,7 +385,7 @@ local function buildBanner(v, p)
   Tip(hot, function(tt)
     local nb = TCF:FaireBanner(1)
     tt:AddLine("The featured banner", 1, 0.82, 0)
-    tt:AddLine("The featured Legendary and two featured Epics change every second Tuesday. Prizes you miss are never gone: Lhara sells them once their fortnight has passed.", 1, 1, 1, true)
+    tt:AddLine("The featured Legendary and two featured Epics change at every second weekly reset. Prizes you miss are never gone: Lhara sells them once their fortnight has passed.", 1, 1, 1, true)
     tt:AddLine(string.format("Next banner: %s, with %s and %s.", nb.legendary.name, nb.epics[1].name, nb.epics[2].name), 0.88, 0.66, 1, true)
   end)
 

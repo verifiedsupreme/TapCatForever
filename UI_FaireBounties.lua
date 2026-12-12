@@ -240,7 +240,7 @@ function TCF.UI.BountyStrip(qp, win)
   end)
   Tip(punchHot, function(tt)
     tt:AddLine("Faire Week punch card", 1, 0.82, 0)
-    tt:AddLine("Each day's Purse adds one stamp. The days don't need to be in a row, and the card starts over every Tuesday, so four days a week still earn two prizes.", 1, 1, 1, true)
+    tt:AddLine("Each day's Purse adds one stamp. The days don't need to be in a row, and the card starts over at the weekly reset, so four days a week still earn two prizes.", 1, 1, 1, true)
     for k = 1, F.PUNCH_SLOTS do
       local t = TCF.FairePunchText(k)
       if t then tt:AddLine(string.format("Stamp %d: %s", k, t), 0.88, 0.66, 1, true) end
