@@ -109,7 +109,7 @@ function TCF.UI.MineBagBuild(bagFrame, win)
   mb.left = U.Button(mb, "Sell leftovers", 124, 20, function() TCF.UI.MineSellOpen(nil) end); mb.left:SetPoint("TOPLEFT", 384, -212)
   U.Tip(mb.left, function(tt)
     tt:AddLine("Sell leftovers", 1, 0.82, 0)
-    tt:AddLine("Sells the mine goods in this cat's Bag that nothing asks for now. It keeps what your camp's builds, picks and upgrades, your mine quests, Commissions and work orders still need, the goods that make them, your lamps and each good's Keep amount.", 1, 1, 1, true)
+    tt:AddLine("Sells the mine goods in this cat's Bag that nothing asks for now. It keeps what your camp's builds, picks, upgrades and new decor, your mine quests, Commissions and work orders still need, the goods that make them, enough for one of each recipe and dish that uses mine goods, your lamps, your Mortar, Glazed Tile and Potting Soil, and each good's Keep amount.", 1, 1, 1, true)
     tt:AddLine("Goods sell for a few seconds of this cat's income each, so they are worth more as your business grows.", 0.6, 0.8, 1, true)
   end)
   mb.prev = U.Button(mb, "<", 26, 20, function() win.mineBagScroll = max(0, (win.mineBagScroll or 0) - 1); win:Refresh() end)
@@ -324,12 +324,9 @@ function TCF.UI.MineSendTo(i)
 end
 
 ---------------------------------------------------------------- selling (M4, MineTrade.lua)
--- what n of a good brings now, with this cat's Renown and Monument as TCF:EarnGold adds them (once)
+-- what n of a good brings now, with this cat's Renown, Monument and Hall of Renown as TCF:EarnGold adds them (once)
 function TCF.UI.MineSellPreview(key, n)
-  local s = TCF:ProfState()
-  local mult = 1 + 0.02 * (tonumber(s.renown) or 0)
-  if TCF.MonumentMult then mult = mult * TCF:MonumentMult() end
-  return TCF:MineSellValue(key, n) * mult
+  return TCF:MineSellValue(key, n) * TCF:MineSellMult()
 end
 -- "0.5", "2", "1.25"
 function TCF.UI.MineSecsText(v)
@@ -388,14 +385,12 @@ function TCF.UI.MineSellRefresh()
     sc.sell:SetEnabled(n > 0)
   else
     local n, g = TCF:MineLeftoverPreview()
-    local s = TCF:ProfState()
-    local mult = 1 + 0.02 * (tonumber(s.renown) or 0)
-    if TCF.MonumentMult then mult = mult * TCF:MonumentMult() end
+    local mult = TCF:MineSellMult()
     setText(sc.title, "Sell leftovers")
     setText(sc.have, "Goods nothing in the game asks for now.")
     for _, b in ipairs({ sc.keepLabel, sc.less, sc.more, sc.none }) do b:Hide() end
-    setText(sc.text, n > 0 and string.format("Sells %s goods for about %s Trade Gold. Your camp's next builds, picks and upgrades, your quests, Commissions, work orders, lamps and Keep amounts stay.",
-      TCF.Commas(n), TCF.GoldStr(g * mult, 10)) or "Nothing to sell: your camp, quests and orders still need everything here, or you keep it.")
+    setText(sc.text, n > 0 and string.format("Sells %s goods for about %s Trade Gold. What your camp, quests, Commissions and work orders still need stays, with enough for one of each recipe, your lamps and Keep amounts.",
+      TCF.Commas(n), TCF.GoldStr(g * mult, 10)) or "Nothing to sell: your camp, quests, orders and recipes still need everything here, or you keep it.")
     sc.sell:SetText("Sell")
     sc.sell:SetEnabled(n > 0)
   end

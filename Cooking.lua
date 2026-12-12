@@ -163,10 +163,11 @@ function TCF:CookKnown(key, auto)
   if not r or not c.known[key] then return false end
   local need = {}
   for _, k in ipairs(r[4]) do need[k] = (need[k] or 0) + 1 end
-  -- (1.9.0) out of Mild Spices: Rock Salt stands in, one for one (TCF.COOK_STANDS_IN)
+  -- (1.9.0) out of Mild Spices: Rock Salt stands in, one for one (TCF.COOK_STANDS_IN). Only when you cook by
+  -- hand: the sous-chef (auto, also offline) never spends salt kept for kits, salted dishes or work orders
   local stand = {}
   for k, n in pairs(need) do
-    local short = n - (s.mats[k] or 0)
+    local short = auto and 0 or n - (s.mats[k] or 0)
     if short > 0 then
       for alt, as in pairs(TCF.COOK_STANDS_IN) do
         if as == k and not need[alt] and (s.mats[alt] or 0) >= short then stand[alt], need[k] = short, n - short end

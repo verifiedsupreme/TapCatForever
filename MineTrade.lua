@@ -2,7 +2,8 @@
 --   Selling (the Bag's Mine section, UI_MineBag.lua): a good sells for seconds of the selling cat's own income
 --     (TCF:GatherIncome, before Renown; MN.SELL_FLOOR for a cat with none yet), paid through one TCF:EarnGold,
 --     so Renown counts once. Bars and goods are worth 1.25 times what went into them. "Keep N" on a row sells
---     everything but N; "Sell leftovers" sells what nothing in the game asks for now (TCF:MineAsked).
+--     everything but N; "Sell leftovers" sells what nothing in the game asks for now (TCF:MineAsked: the camp,
+--     decor not made yet, quests, Commissions, work orders and one craft of each recipe and dish).
 --   Delivery quests (Quests.lua's TCF.QUEST_DELIVERY): daily Stonemason's Order, Kiln Day, Smelter's Shift and
 --     Deep Haul, and the weekly Claim Foreman. Progress is what the cat you play holds; claiming takes the
 --     goods. Each is offered only once the account has the station or the layer (TCF.QUEST_COUNTER_OPEN).
@@ -109,6 +110,15 @@ function TCF:MineSellIncome()
 end
 -- what n of a good sells for before Renown (EarnGold adds Renown once)
 function TCF:MineSellValue(key, n) return MN.SellSecs(key) * (n or 1) * self:MineSellIncome() end
+-- what TCF:EarnGold multiplies a sale by for the cat you play: Renown, the Monument and the Hall of Renown's
+-- Prosperity (for the sale card's "about X Trade Gold")
+function TCF:MineSellMult()
+  local s = self:ProfState()
+  local m = 1 + 0.02 * (tonumber(s.renown) or 0)
+  if self.MonumentMult then m = m * self:MonumentMult() end
+  if self.HallGoldMult then m = m * self:HallGoldMult() end
+  return m
+end
 
 -- the account's "Keep N" per good (db.mine.keep), repaired as it is read
 function TCF:MineKeep(key)
@@ -127,23 +137,59 @@ function TCF:MineSetKeep(key, n)
 end
 
 -- What the game asks for now, of each mine good (key -> n, a reused table): the rest of every camp build and
--- pick not done yet and of each upgrade line's next rank, open delivery quests, this week's Building
--- materials parts and this cat's work orders. Goods that make what is asked are asked for too, as far as
--- this cat doesn't hold the product (Bronze Bars asked: their Copper and Tin Bars, then that ore).
+-- pick not done yet and of each upgrade line's next rank, each decor piece the camp has none of yet (or has
+-- started), open delivery quests, this week's Building materials parts and this cat's work orders. Goods
+-- that make what is asked are asked for too, as far as this cat doesn't hold the product (Bronze Bars
+-- asked: their Copper and Tin Bars, then that ore). Last, one craft's worth for each profession recipe and
+-- dish that takes mine goods (MN.RecipeAsks), without the goods that make them.
 local ASKED = {}
 local function ask(key, n) if n > 0 and MN.MAT[key] then ASKED[key] = (ASKED[key] or 0) + n end end
 local CHAIN
+-- goods only ever made on purpose at the camp, for decor and Potting Soil: never sold as leftovers
+MN.NEVER_LEFTOVER = { mn_soil = true, mn_mortar = true, mn_tile = true }
+-- the mine goods one craft of each profession recipe (TCF.RECIPES) and dish (TCF.COOK_RECIPES) takes,
+-- added up (key -> n; worked out once, the recipes never change while playing)
+local RECIPE_ASKS
+function MN.RecipeAsks()
+  if RECIPE_ASKS then return RECIPE_ASKS end
+  RECIPE_ASKS = {}
+  local function add(key, n)
+    if MN.MAT[key] and (tonumber(n) or 0) > 0 then RECIPE_ASKS[key] = (RECIPE_ASKS[key] or 0) + n end
+  end
+  for _, list in pairs(TCF.RECIPES or {}) do
+    for _, r in ipairs(type(list) == "table" and list or {}) do
+      for k, n in pairs(type(r) == "table" and type(r.mats) == "table" and r.mats or {}) do add(k, n) end
+    end
+  end
+  for _, r in ipairs(TCF.COOK_RECIPES or {}) do
+    for _, k in ipairs(type(r[4]) == "table" and r[4] or {}) do add(k, 1) end
+  end
+  return RECIPE_ASKS
+end
+local function paidAny(sv, pkey)
+  local p = type(sv.paid) == "table" and sv.paid[pkey]
+  if type(p) ~= "table" then return false end
+  for _, n in pairs(p) do if (tonumber(n) or 0) > 0 then return true end end
+  return false
+end
 function TCF:MineAsked()
   for k in pairs(ASKED) do ASKED[k] = nil end
   local sv = mineSv(self)
   if sv then
     for pkey, def in pairs(MN.PROJECTS or {}) do
-      if def.kind == "build" or def.kind == "pick" or def.kind == "upgrade" then
-        local _, why = MN.Project(sv, pkey)
-        local next = def.kind ~= "upgrade" or (MN.RankOf(sv, def.up.key) + 1 == def.rank)
-        if why ~= "done" and next then
-          for mat, n in pairs(MN.ProjectCost(sv, def) or {}) do ask(mat, n - MN.Paid(sv, pkey, mat)) end
-        end
+      local k = def.kind
+      local _, why = MN.Project(sv, pkey)
+      local want
+      if k == "build" or k == "pick" then want = true
+      elseif k == "upgrade" then want = MN.RankOf(sv, def.up.key) + 1 == def.rank
+      elseif k == "decor" then
+        -- a piece the camp has none of yet, or one started: unless its blueprint is still in a chest
+        local d = def.decor
+        local bp = not d.bp or (type(sv.bp) == "table" and sv.bp[d.bp])
+        want = (MN.DecorOwned(sv, d.key) <= 0 and bp) or paidAny(sv, pkey)
+      end
+      if want and why ~= "done" then
+        for mat, n in pairs(MN.ProjectCost(sv, def) or {}) do ask(mat, n - MN.Paid(sv, pkey, mat)) end
       end
     end
   end
@@ -186,14 +232,15 @@ function TCF:MineAsked()
       for k, n in pairs(r.ins) do ask(k, n * batches) end
     end
   end
+  for k, n in pairs(MN.RecipeAsks()) do ask(k, n) end
   return ASKED
 end
 
 -- how many of a good "Sell leftovers" sells from this cat's Bag now (lamps are never leftovers: they light
--- your tunnels)
+-- your tunnels; nor are the goods made only on purpose, MN.NEVER_LEFTOVER)
 function TCF:MineLeftover(key, asked)
   local m = MN.MAT[key]
-  if not m or m.lamp then return 0 end
+  if not m or m.lamp or MN.NEVER_LEFTOVER[key] then return 0 end
   asked = asked or self:MineAsked()
   local keep = self:MineKeep(key) or MN.KEEP_DEFAULT[key] or 0
   return max(0, have(self, key) - max(keep, asked[key] or 0))
@@ -262,11 +309,13 @@ local COUNTERS = TCF.QUEST_COUNTERS
 local function zero() return 0 end
 for _, c in ipairs({ "mineCut", "mineKiln", "mineBars", "mineHaul", "mineCrate" }) do COUNTERS[c] = zero end
 
--- name, description (%s = goal; the goods are filled in when the quest is set up), counter, goals, coins, icon
+-- name, description (%s = goal; the real goods and amount are filled in when the quest is made, Quests.lua
+-- makeQuest), counter, goals, coins, icon. Kiln Day's goals are tiers and Smelter's Shift's are scaled by the
+-- bar, so their texts carry no number.
 local DAILY = {
   { "Stonemason's Order", "Bring %s Cut Stone to the stonemason.", "mineCut", { 15, 30, 45 }, { 30, 50, 70 }, "INV_Misc_StoneTablet_05" },
-  { "Kiln Day", "Fire %s Bricks or Glass at your Kiln and bring them in.", "mineKiln", { 1, 2, 3 }, { 30, 50, 70 }, "INV_Misc_StoneTablet_04" },
-  { "Smelter's Shift", "Smelt %s bars and bring them in.", "mineBars", { 20, 30, 40 }, { 30, 50, 70 }, "INV_Ingot_Iron" },
+  { "Kiln Day", "Fire Bricks or Glass at your Kiln and bring them in.", "mineKiln", { 1, 2, 3 }, { 30, 50, 70 }, "INV_Misc_StoneTablet_04" },
+  { "Smelter's Shift", "Smelt bars at your Smelter and bring them in.", "mineBars", { 20, 30, 40 }, { 30, 50, 70 }, "INV_Ingot_Iron" },
   { "Deep Haul", "Haul %s stone up from your deepest layer.", "mineHaul", { 60, 100, 150 }, { 30, 50, 70 }, "INV_Stone_07" },
 }
 -- the weekly: the same shape the 1.9.0 pick-one weekly system reads (a template entry and a counter, Quests.lua)
@@ -301,10 +350,13 @@ function TCF:MineCrate(L)
   return { { "mn_brick", tidy(60 + 30 * L) }, { bar, tidy(15 + 5 * L) }, { layerGem(L), 1 + floor(L / 2) } }
 end
 
+-- a list of { good, n } lines, each amount made a whole number as it is read (a junk save could hold "5")
 local function validLines(d)
   if type(d) ~= "table" or #d == 0 then return false end
   for _, line in ipairs(d) do
-    if type(line) ~= "table" or not MN.MAT[line[1]] or not tonumber(line[2]) or line[2] < 1 then return false end
+    local n = type(line) == "table" and tonumber(line[2])
+    if not n or n ~= n or n < 1 or not MN.MAT[line[1]] then return false end
+    line[2] = floor(min(n, 1e9))
   end
   return true
 end
@@ -313,7 +365,8 @@ local function lineText(d)
   for i, line in ipairs(d) do parts[i] = TCF.Commas(line[2]) .. " " .. matName(line[1], line[2]) end
   return MN.JoinAnd(parts)
 end
--- sets a delivery quest's goods the first time it is read: quest.deliver = { { good, n }, ... }
+-- sets a delivery quest's goods when it is made (Quests.lua makeQuest), or when it is read without valid ones:
+-- quest.deliver = { { good, n }, ... }
 local function setup(self, quest)
   if validLines(quest.deliver) then return end
   local c, tier = quest.counter, tonumber(quest.tier) or 1
@@ -476,12 +529,12 @@ end
 -- account reaches a layer already pays them (Mine.lua), once.
 MN.ACHIEVEMENTS = {
   { id = "mine_l1", layer = 1, name = "Breaking Ground", icon = "INV_Pick_02", desc = "Dig your first block in the Fargodeep Claim." },
-  { id = "mine_l2", layer = 2, name = "Copper Country", icon = "INV_Ore_Copper_01", desc = "Reach the Fargodeep Copper Seams in the mine." },
-  { id = "mine_l3", layer = 3, name = "Deeper and Damper", icon = "INV_Misc_Fish_09", desc = "Reach the Flooded Deadmines in the mine." },
-  { id = "mine_l4", layer = 4, name = "Silver Lining", icon = "INV_Stone_16", desc = "Reach the Silver Stream Mine in the mine." },
-  { id = "mine_l5", layer = 5, name = "Titan's Doorstep", icon = "INV_Ore_Mithril_02", desc = "Reach the Uldaman Excavation in the mine." },
-  { id = "mine_l6", layer = 6, name = "Into the Cauldron", icon = "INV_Ore_Thorium_02", desc = "Reach the Cauldron in the mine." },
-  { id = "mine_l7", layer = 7, name = "Dark Iron Depths", icon = "INV_Ore_Mithril_01", desc = "Reach Blackrock Depths in the mine." },
+  { id = "mine_l2", layer = 2, name = "Copper Country", icon = "INV_Ore_Copper_01", desc = "Dig down to the Fargodeep Copper Seams." },
+  { id = "mine_l3", layer = 3, name = "Deeper and Damper", icon = "INV_Misc_Fish_09", desc = "Dig down to the Flooded Deadmines." },
+  { id = "mine_l4", layer = 4, name = "Silver Lining", icon = "INV_Stone_16", desc = "Dig down to the Silver Stream Mine." },
+  { id = "mine_l5", layer = 5, name = "Titan's Doorstep", icon = "INV_Ore_Mithril_02", desc = "Dig down to the Uldaman Excavation." },
+  { id = "mine_l6", layer = 6, name = "Into the Cauldron", icon = "INV_Ore_Thorium_02", desc = "Dig down to the Cauldron." },
+  { id = "mine_l7", layer = 7, name = "Dark Iron Depths", icon = "INV_Ore_Mithril_01", desc = "Dig down to Blackrock Depths." },
 }
 do
   local function add(a)

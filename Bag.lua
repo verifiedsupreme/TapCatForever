@@ -65,6 +65,8 @@ function TCF:MatBagTrim()
       end
       local limit = keep and max(cap, keep) or cap
       local m = TCF.MAT_BY_KEY[k]
+      -- (1.9.0) supplies made from mine goods never sell (MineUses.lua)
+      if self.MineMadeHeld and TCF.SUPPLY_BY_KEY and TCF.SUPPLY_BY_KEY[k] then limit = max(limit, self:MineMadeHeld(k, s)) end
       if n > limit and (not m or TCF.MatSellable(m)) then
         local extra = n - limit
         s.mats[k] = limit
@@ -141,6 +143,11 @@ function TCF:SellMatStack(key)
   local n = floor(s.mats[key] or 0)
   local m = TCF.MAT_BY_KEY[key]
   if n <= 0 or (m and not TCF.MatSellable(m)) then return 0 end
+  -- (1.9.0) supplies made from mine goods don't sell (MineUses.lua)
+  if self.MatSellCount then
+    n = floor(self:MatSellCount(key, s))
+    if n <= 0 then if self.MineMadeNoSale then self:MineMadeNoSale(key) end; return 0 end
+  end
   s.mats[key] = s.mats[key] - n
   local g = self:EarnGold(n * ((m and m.value) or 1), TCF.MatSellsPlain and TCF.MatSellsPlain(m))
   self:Print(string.format("Sold %s %s for %s.", TCF.Commas(n), m and m.name or key, TCF.GoldStr(g)), true)

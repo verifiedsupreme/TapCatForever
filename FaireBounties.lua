@@ -281,15 +281,21 @@ function TCF:FaireBountyPayout(list, key, sday, lday)
   local db = self.db
   local f = self:FaireState()
   local c0, t0 = db.coinsEarned or 0, f.stats.earned
-  local names = {}
+  local names, lapsed = {}, {}
   for _, quest in ipairs(list) do
     if type(quest) == "table" and not quest.claimed and TCF.QUEST_COUNTERS[quest.counter] and tonumber(quest.goal) then
       local ok, prog = pcall(self.QuestProgress, self, quest)
       if ok and prog >= quest.goal then
         local ok2, done = pcall(self.ClaimQuest, self, quest, true)
-        if ok2 and done then names[#names + 1] = "|cffffd100" .. tostring(quest.name) .. "|r" end
+        if ok2 and done then names[#names + 1] = "|cffffd100" .. tostring(quest.name) .. "|r"
+        elseif TCF.QUEST_DELIVERY and TCF.QUEST_DELIVERY[quest.counter] then lapsed[#lapsed + 1] = "|cffffd100" .. tostring(quest.name) .. "|r" end
       end
     end
+  end
+  -- (1.9.0) a delivery the cat held the goods for lapses: the reset never takes goods on its own
+  if #lapsed > 0 then
+    self:Print(string.format("%s lapsed at the reset: a delivery is paid only when you claim it and hand the goods over. The goods stay in your Bag.",
+      andList(lapsed)), true)
   end
   local purse, _, extra = false, nil, nil
   if key then purse, _, extra = self:FairePurseCheck(list, key, true, sday, lday) end

@@ -1176,7 +1176,7 @@ TCF.UI.Builders.professions = function(page, win)
     Tip(b, function(tt)
       tt:AddLine(TCF.MAT_BY_KEY[k].name, 1, 1, 1); tt:AddLine("Click to put it in the pot.", 0, 1, 0)
       local as = TCF.COOK_STANDS_IN and TCF.COOK_STANDS_IN[k]
-      if as then tt:AddLine("Dug in the mine. It counts as " .. TCF.MAT_BY_KEY[as].name .. " in any dish, and a few dishes ask for it.", 0.85, 0.7, 0.45, true) end
+      if as then tt:AddLine("Dug in the mine. It counts as " .. TCF.MAT_BY_KEY[as].name .. " in any dish you cook yourself (never the sous-chef's), and a few dishes ask for it.", 0.85, 0.7, 0.45, true) end
     end)
     ingBtns[i] = b
   end

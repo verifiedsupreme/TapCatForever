@@ -59,9 +59,66 @@ for _, e in ipairs(SUPPLIES) do
   local sp = TCF.SUPPLY_BY_KEY and TCF.SUPPLY_BY_KEY[e.supply]
   local list = sp and TCF.RECIPES[sp.craft]
   if list then
-    local r = { supply = e.supply, skill = e.skill, n = 1, mats = e.mats, prof = sp.craft, title = e.title }
+    local r = { supply = e.supply, skill = e.skill, n = 1, mats = e.mats, prof = sp.craft, title = e.title, mineSupply = true }
     list[#list + 1] = r
     TCF.MINE_SUPPLY_RECIPES[#TCF.MINE_SUPPLY_RECIPES + 1] = r
+  end
+end
+-- A mine-made supply is the same item as the plain one, but the plain sale prices a supply from the ore,
+-- leather or cloth of its plain recipe (Satchel.lua: 126,000 Trade Gold for a Solid Sharpening Stone), far
+-- more than its mine goods sell for in the mine's own sale. So each cat counts the supplies it made from mine
+-- goods (its trade's mineMade[supply]): the plain sale (TCF:SellMat, TCF:SellMatStack, the stack trim) sells
+-- only the others, and the satchel loads the mine-made ones first.
+-- how many of a supply in a cat's Bag (s: its trade) were made from mine goods, never more than it holds
+function TCF:MineMadeHeld(key, s)
+  s = s or self:ProfState()
+  local t = type(s.mineMade) == "table" and s.mineMade
+  if not t then return 0 end
+  local n = tonumber(t[key])
+  if n and n == n then n = floor(min(n, floor(tonumber(s.mats[key]) or 0))) end
+  if not n or n ~= n or n <= 0 then t[key] = nil; return 0 end
+  t[key] = n
+  return n
+end
+-- how many of a material the plain sale may sell from a cat's Bag
+function TCF:MatSellCount(key, s)
+  s = s or self:ProfState()
+  local have = tonumber(s.mats[key]) or 0
+  if TCF.SUPPLY_BY_KEY[key] then return max(0, floor(have) - self:MineMadeHeld(key, s)) end
+  return have
+end
+-- the satchel is about to take one supply from the Bag: a mine-made one when there is one
+function TCF:MineMadeUsed(key, s)
+  local n = self:MineMadeHeld(key, s)
+  if n > 0 then s.mineMade[key] = n > 1 and n - 1 or nil end
+end
+-- the plain sale found only mine-made supplies to sell
+function TCF:MineMadeNoSale(key)
+  local sp = TCF.SUPPLY_BY_KEY[key]
+  self:Print(string.format("Your %s were made from mine goods, so they don't sell. Pack them in the satchel instead.",
+    sp and sp.name or "supplies"), true)
+end
+do
+  local crafted = TCF.SupplyCrafted
+  if crafted then
+    function TCF:SupplyCrafted(r, s)
+      crafted(self, r, s)
+      if r.mineSupply then
+        local n = self:MineMadeHeld(r.supply, s) + (r.n or 1)
+        if type(s.mineMade) ~= "table" then s.mineMade = {} end
+        s.mineMade[r.supply] = n
+      end
+    end
+  end
+  local tip = TCF.SupplyTooltip
+  if tip then
+    function TCF:SupplyTooltip(tt, key, opts)
+      tip(self, tt, key, opts)
+      local n = self:MineMadeHeld(key)
+      if n > 0 and not (opts and opts.noCount) then
+        tt:AddLine(string.format("%s of them were made from mine goods. Those are for the satchel and don't sell.", TCF.Commas(n)), 0.85, 0.7, 0.45, true)
+      end
+    end
   end
 end
 -- cosmetics (Data.lua's craft list). Added after Professions.lua scaled the other cosmetic recipes up, so
@@ -83,7 +140,7 @@ TCF.MINE_USES = {
   { id = "mu_vials",     name = "Crystal Vials", icon = "INV_Drink_06", rarity = 2, prof = "herbalism", skill = 50,
     mats = { mn_glass = 2 }, about = "Your next 10 brews each make one more potion.", vials = 10 },
   { id = "mu_transmute", name = "Transmute: Iron to Gold", icon = "INV_Ingot_03", rarity = 3, prof = "herbalism", skill = 170,
-    mats = { mn_bar_iron = 1, goldthorn = 2 }, about = "Turns an Iron Bar into a Gold Bar, for the camp or the Dye Vat.", makes = "mn_bar_gold" },
+    mats = { mn_bar_iron = 1, goldthorn = 1 }, about = "Turns an Iron Bar into a Gold Bar, for the camp or the Dye Vat.", makes = "mn_bar_gold" },
   { id = "mu_soil",      name = "Potting Soil", icon = "INV_Misc_Dust_01", rarity = 2, prof = "herbalism", skill = 25,
     mats = { mn_soil = 1 }, about = "Goes on the plot with the least soil: its next 5 harvests each give one more herb.", soil = 5 },
   { id = "mu_worms",     name = "Earthworm Bait", icon = "INV_Misc_MonsterTail_03", rarity = 1, prof = "fishing", skill = 1,
@@ -249,6 +306,16 @@ if TCF.RegisterTestBoost then
     end
     s.skill.cooking = max(tonumber(s.skill.cooking) or 1, 160)
   end, { all = true })
+  -- every cat's supplies count as made the plain way again (they sell at the plain price)
+  R("Mine", "minemadereset", "Mine: forget which supplies were made from mine goods", function(self)
+    local n = 0
+    local list = TCF.TradeClasses and TCF.TradeClasses(self) or { self.db.class }
+    for _, cl in ipairs(list) do
+      local s = self:ProfState(cl)
+      if s.mineMade ~= nil then s.mineMade = nil; n = n + 1 end
+    end
+    return n > 0
+  end)
   -- vials, soil and bait used up again
   R("Mine", "mineusereset", "Mine: no vials, soil or bait left", function(self)
     local a = self.AlchemyState and self:AlchemyState()

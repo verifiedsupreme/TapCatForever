@@ -70,17 +70,21 @@ local function makeQuest(tpl, db, tier)
   local counter = tpl[3]
   local unit = tonumber(tpl[7])
   local mult = TCF.FAIRE and TCF.FAIRE.BOUNTY_COIN_MULT or 1   -- (1.8.0) Faire Bounties pay x2
-  return {
+  local quest = {
     name = tpl[1], desc = string.format(tpl[2], TCF.Commas(unit and math.floor(tpl[4][tier] / unit) or tpl[4][tier])), counter = counter,
     goal = tpl[4][tier], reward = tpl[5][tier] * mult, icon = tpl[6], tier = tier,
     unit = unit, unitName = unit and tpl[8] or nil,
     base = COUNTERS[counter](db), claimed = false,
     char = PER_CHAR[counter] and TCF.charKey or nil,  -- whose counter "base" was read from
   }
+  -- (1.9.0) a delivery quest gets its goods, goal and text now, so a reroll's chat line names the real ask
+  local dv = TCF.QUEST_DELIVERY and TCF.QUEST_DELIVERY[counter]
+  if dv and dv.setup then dv.setup(TCF, quest) end
+  return quest
 end
 -- (1.9.0) a delivery quest (TCF.QUEST_DELIVERY[counter], MineTrade.lua): its progress is what the cat you
--- play holds of the goods it asks for, and claiming it takes them. It is set up when it is first read, so a
--- quest made any other way (the weekly picker) gets its goods too.
+-- play holds of the goods it asks for, and claiming it takes them. It is set up when it is made (makeQuest),
+-- and again when it is read if its goods are missing, so a quest made any other way gets its goods too.
 local function delivery(self, quest)
   local dv = TCF.QUEST_DELIVERY and type(quest) == "table" and TCF.QUEST_DELIVERY[quest.counter]
   if dv and dv.setup then dv.setup(self, quest) end

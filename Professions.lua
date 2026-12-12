@@ -1823,8 +1823,13 @@ function TCF.MatSellable(m) return m ~= nil and m.prof ~= "mine" end
 function TCF:SellMat(key, n)
   local s = S(self)
   local m = TCF.MAT_BY_KEY[key]
-  n = min(n or 1, s.mats[key] or 0)
-  if not TCF.MatSellable(m) or n <= 0 then return 0 end
+  -- (1.9.0) supplies made from mine goods don't sell (MineUses.lua)
+  local can = self.MatSellCount and self:MatSellCount(key, s) or (s.mats[key] or 0)
+  n = min(n or 1, can)
+  if not TCF.MatSellable(m) or n <= 0 then
+    if TCF.MatSellable(m) and can <= 0 and (s.mats[key] or 0) >= 1 and self.MineMadeNoSale then self:MineMadeNoSale(key) end
+    return 0
+  end
   s.mats[key] = s.mats[key] - n
   local g = self:EarnGold(m.value * n, TCF.MatSellsPlain(m))
   self:MarkDirty()
