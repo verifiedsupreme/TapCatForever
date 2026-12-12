@@ -364,8 +364,9 @@ def check(seed, load_addon):
         if o then seenO[o.key] = true; ck(o.kind == "mat" and o.n > 0 and o.coins == 0 and o.gold == 6000, "an order pays as orders pay") end
       end
       ck(seenO.mn_cutstone and (seenO.mn_bar_bronze or seenO.mn_bar_iron or seenO.mn_bar_steel), "the Thorium Brotherhood wants bars and Cut Stone")
-      local lw = T:MineWorkOrder("leatherworking", "a hunter", 10)
-      ck(lw and lw.key == "mn_salt", "the Hide and Hunt Lodge wants Rock Salt")
+      local seenL = {}
+      for _ = 1, 40 do local o = T:MineWorkOrder("leatherworking", "a hunter", 10); if o then seenL[o.key] = true end end
+      ck(seenL.mn_salt and seenL.mn_flint, "the Hide and Hunt Lodge wants Flint and Rock Salt")
       local seenT = {}
       for _ = 1, 40 do local o = T:MineWorkOrder("tailoring", "a noble", 10); if o then seenT[T.MAT_BY_KEY[o.key].group] = true end end
       ck(seenT.bars and seenT.gems, "the Silken Thread wants Glass and gems")
