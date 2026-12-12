@@ -71,9 +71,9 @@ def check(seed, load_addon):
       end
       ck(MN.CampSlots({ camp = { home = 1 } }) == 4 and MN.CampSlots({ camp = { home = 2 } }) == 10 and MN.CampSlots({ camp = { home = 3 } }) == 16,
         "the Home's slots: 4, 10, 16")
-      local PICKS = { nil, { mn_bar_bronze = 160, mn_rough = 120 }, { mn_bar_iron = 1100, mn_bar_steel = 200, mn_coarse = 500 },
-        { mn_bar_mithril = 1550, mn_bar_steel = 300, mn_bar_gold = 140, mn_heavy = 2000 }, { mn_bar_thorium = 1450, mn_bar_truesilver = 130, mn_solid = 2850 },
-        { mn_arcane = 44, mn_darkiron = 950, mn_bar_thorium = 875, mn_dense = 7500 } }
+      local PICKS = { nil, { mn_bar_bronze = 160, mn_rough = 120 }, { mn_bar_iron = 1200, mn_bar_steel = 215, mn_coarse = 540 },
+        { mn_bar_mithril = 1550, mn_bar_steel = 300, mn_bar_gold = 140, mn_heavy = 2000 }, { mn_bar_thorium = 1350, mn_bar_truesilver = 120, mn_solid = 2650 },
+        { mn_arcane = 26, mn_darkiron = 780, mn_bar_thorium = 700, mn_dense = 6000 } }
       local POWER = { 1, 1.8, 3.2, 6, 11, 20 }
       for i, p in ipairs(MN.PICKS) do
         ck(p.power == POWER[i], "pick power " .. i)

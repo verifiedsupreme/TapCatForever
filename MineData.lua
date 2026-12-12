@@ -353,13 +353,13 @@ MN.PICKS = {
   { key = "miner",   name = "Miner's Pick",      power = 1.8, home = 3, stone = "mn_coarse", smelter = 1,
     cost = { mn_bar_bronze = 160, mn_rough = 120 } },
   { key = "tunnel",  name = "Tunneler's Pick",   power = 3.2, home = 4, stone = "mn_heavy", smelter = 2,
-    cost = { mn_bar_iron = 1100, mn_bar_steel = 200, mn_coarse = 500 } },
+    cost = { mn_bar_iron = 1200, mn_bar_steel = 215, mn_coarse = 540 } },
   { key = "dwarven", name = "Dwarven Pick",      power = 6,   home = 5, stone = "mn_solid", smelter = 2,
     cost = { mn_bar_mithril = 1550, mn_bar_steel = 300, mn_bar_gold = 140, mn_heavy = 2000 } },
   { key = "titan",   name = "Titan-Forged Pick", power = 11,  home = 6, stone = "mn_dense", smelter = 3,
-    cost = { mn_bar_thorium = 1450, mn_bar_truesilver = 130, mn_solid = 2850 } },
+    cost = { mn_bar_thorium = 1350, mn_bar_truesilver = 120, mn_solid = 2650 } },
   { key = "shadow",  name = "Shadowforge Pick",  power = 20,  home = 7, stone = "mn_blackrock", smelter = 3,
-    cost = { mn_arcane = 44, mn_darkiron = 950, mn_bar_thorium = 875, mn_dense = 7500 } },
+    cost = { mn_arcane = 26, mn_darkiron = 780, mn_bar_thorium = 700, mn_dense = 6000 } },
 }
 -- (smelter: the Smelter level a pick is made at, the one that makes its bars)
 -- the other lines, on the camp's Upgrades card. station: the camp building that makes them (the Whetstone at

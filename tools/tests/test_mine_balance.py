@@ -202,6 +202,7 @@ def check(seed, load_addon):
         if S.log[i].what == "built Miner's Pick":
             first = S.log[i]
     ratio = first.secs / first.t
-    assert 0.15 <= ratio <= 0.6, "the dug goods sell for about a third of the cat's income per active minute: %.2f" % ratio
+    # (the careful bot's first session measures 0.26 to 0.31; a third, give or take a quarter of it)
+    assert 0.24 <= ratio <= 0.42, "the dug goods sell for about a third of the cat's income per active minute: %.2f" % ratio
     print("mine balance (two uses outside the mine for every good, sale prices, the first session: Clay Furnace %.0f min, "
           "Miner's Pick %.0f min, sells for %.2f x income): all checks passed" % (furnace / 60, miner / 60, ratio))

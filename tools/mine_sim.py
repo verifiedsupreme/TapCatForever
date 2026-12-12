@@ -2,12 +2,14 @@
 """The Fargodeep Claim's pace (1.9.0, design section 6), measured on the real addon code (mocked WoW API,
 see test_harness.py): a bot plays the mine the way a player does and the clock counts its active time.
 
-  python3 tools/mine_sim.py [--seeds 1,2,3] [--class MAGE] [--hours 40] [--overhead 25] [--click 3] [--trace]
+  python3 tools/mine_sim.py [--seeds 1,2,3] [--class MAGE] [--hours 40] [--overhead 25] [--click 3] [--player 1] [--trace]
       The progression run, one per seed. The bot:
         - digs with single clicks (one click is one swing, as holding is), walks, climbs and falls with the
           real Miner (Mine.lua), so walking, climbing, ladders and falls cost the real time;
         - strip-mines the layer it chose: tunnels a light diameter apart (2 x the helmet lamp's radius + 1),
-          back and forth, so every cell is seen once;
+          back and forth, so every cell is seen once, and stays above the next layer's wavy top: it goes to
+          a new layer only when its goal needs that layer's goods (so a layer's day is when a goal takes the
+          bot there; a player who digs down for a look reaches it sooner);
         - sees what a player sees: cells in the helmet lamp's light (and the lit kobold burrow), and digs
           over to every ore, seam, gem, rare node and chest in the light that takes at most 12 hits, and
           to the Clay and Gravel blocks while a goal still needs them, then on along each vein;
@@ -17,7 +19,11 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
         - makes the Whetstone, Helmet Lamp and Strong Haft ranks when its Bag can pay for them on top of
           the next goal (on a camp visit, or a visit of their own at most every 5 minutes);
         - pays --overhead seconds of player time a camp visit (opening the card, reading) and --click
-          seconds a click there (Make all, Hand in).
+          seconds a click there (Make all, Hand in);
+        - with --player p below 1, plays like a player who is not a perfect strip-miner: it notices only a
+          share p of the ore, seams and gems its light shows (fixed per cell), and spends (1 - p) more time
+          on top of all it does (stopping, looking around). The notes quote p = 1 (the careful bot) and
+          p = 0.85 (a typical player).
       Prints the active time (and days at 40 minutes a day) of each goal, pick, upgrade and new layer,
       and the Trade Gold the dug goods sell for, in seconds of the cat's income per active second
       (design 7.3: about a third).
@@ -204,10 +210,15 @@ end
 ---------------------------------------------------------------- what the bot wants and sees
 S.want = {}     -- goods a goal is short of (from the expansion below)
 local HITS_MAX = 12
+local NOTICE = O.player or 1
 local function wanted(r, c)
   local id = cl:Cell(r, c)
   local d = BLOCKS[id]
   if not d or id == 0 then return false end
+  -- it digs for its goal's layer: what lies in a deeper layer waits until a goal takes it there
+  if S.layer and cl:LayerAt(r, c) > S.layer then return false end
+  -- a player who isn't a perfect strip-miner walks past some of what the light shows (fixed per cell)
+  if NOTICE < 1 and MN.Hash(O.seed, "notice", r, c) % 1000 >= NOTICE * 1000 then return false end
   local k = d.kind
   if k == "ore" or k == "seam" or k == "gem" or k == "rare" or k == "chest" then
     return m:HitsAt(r, c) <= HITS_MAX
@@ -434,7 +445,8 @@ local function bandFor(L)
   local rows = {}
   local r = lay.top + m:LightRadius() + 1
   if L == 1 then r = 4 end
-  while r <= lay.bottom - 1 do rows[#rows + 1] = r; r = r + sp end
+  -- (the next layer's wavy top can come up to its top - 2: the tunnels stay above it)
+  while r <= lay.bottom - 2 do rows[#rows + 1] = r; r = r + sp end
   if #rows == 0 then rows[1] = floor((lay.top + lay.bottom) / 2) end
   b = { rows = rows, i = 1, k = 0, lo = -60, hi = 60, dir = 1, x = 0, sp = sp }
   S.bands[L] = b
@@ -459,7 +471,7 @@ local function nextBand(b)
     b.rows = {}
     local r = lay.top + m:LightRadius() + 1 + (b.shift or 0) * floor(sp / 2)
     if S.layer == 1 then r = 4 end
-    while r <= lay.bottom - 1 do b.rows[#b.rows + 1] = r; r = r + sp end
+    while r <= lay.bottom - 2 do b.rows[#b.rows + 1] = r; r = r + sp end
     if #b.rows == 0 then b.rows[1] = floor((lay.top + lay.bottom) / 2) end
   end
 end
@@ -553,8 +565,17 @@ function SIM_RUN()
   local name, pkey, short, steps = think()
   S.layer = 1
   local iter = 0
+  -- a player who isn't perfect also stops, looks around and thinks: (1 - player) more time on top
+  local idleF = 1 - (O.player or 1)
+  local lastC = S.clock
+  S.idle = 0
   while S.clock < limit do
     iter = iter + 1
+    if idleF > 0 then
+      local d = S.clock - lastC
+      S.clock, S.idle = S.clock + d * idleF, S.idle + d * idleF
+      lastC = S.clock
+    end
     if iter % 8 == 0 or S.clock - lastThink > 30 then
       name, pkey, short, steps = think()
       lastThink = S.clock
@@ -656,11 +677,11 @@ def lua_table_to_dict(t):
     return {k: lua_table_to_dict(t[k]) for k in keys}
 
 
-def new_bot(seed, cls, overhead=25, click=3, hours=40, trace=False, lua=None):
+def new_bot(seed, cls, overhead=25, click=3, hours=40, trace=False, lua=None, player=1.0):
     """A fresh addon (or the given one) with the bot loaded: lua.globals().SIM_RUN() / SIM_SELL(...)."""
     lua = lua or H.load_addon()
     lua.execute("math.randomseed(%d)" % seed)
-    opts = lua.table_from({"seed": seed, "class": cls, "overhead": overhead, "click": click, "hours": hours,
+    opts = lua.table_from({"seed": seed, "class": cls, "overhead": overhead, "click": click, "hours": hours, "player": player,
                            "trace": trace, "debugFrom": float(os.environ.get("MINE_SIM_DEBUG", 0)) * 3600 or None})
     if os.environ.get("MINE_SIM_PRE"):
         lua.execute(os.environ["MINE_SIM_PRE"])
@@ -672,11 +693,11 @@ PICKS = ["Old Kobold Pick", "Miner's Pick", "Tunneler's Pick", "Dwarven Pick", "
 
 
 def progression(seed, cls, args):
-    lua = new_bot(seed, cls, args["overhead"], args["click"], args["hours"], args["trace"])
+    lua = new_bot(seed, cls, args["overhead"], args["click"], args["hours"], args["trace"], player=args["player"])
     t0 = time.time()
     S = lua.globals().SIM_RUN()
     log = [lua_table_to_dict(S.log[i]) for i in range(1, len(S.log) + 1)]
-    res = {"seed": seed, "clock": S.clock, "dig": S.dig, "walk": S.walk, "camp": S.camp, "visits": S.visits,
+    res = {"seed": seed, "clock": S.clock, "dig": S.dig, "walk": S.walk, "camp": S.camp, "idle": S.idle or 0, "visits": S.visits,
            "blocks": S.blocksDug, "secs": S.secs, "log": log, "wall": time.time() - t0,
            "stuck": S.stuck or 0, "watchdog": S.watchdog or 0, "miss": S.miss or 0, "nopath": S.noPath or 0, "spotint": S.spotInt or 0, "fail": S.fail or 0}
     return res
@@ -692,7 +713,7 @@ def fmt_t(sec):
 def main():
     argv = sys.argv[1:]
     args = {"seeds": [1, 2, 3], "class": "MAGE", "hours": 40.0, "overhead": 25.0, "click": 3.0, "trace": False,
-            "sell": False, "minutes": 20.0}
+            "sell": False, "minutes": 20.0, "player": 1.0}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -702,6 +723,7 @@ def main():
         elif a == "--overhead": args["overhead"] = float(argv[i + 1]); i += 1
         elif a == "--click": args["click"] = float(argv[i + 1]); i += 1
         elif a == "--minutes": args["minutes"] = float(argv[i + 1]); i += 1
+        elif a == "--player": args["player"] = float(argv[i + 1]); i += 1
         elif a == "--trace": args["trace"] = True
         elif a == "--sell": args["sell"] = True
         else:
@@ -714,10 +736,10 @@ def main():
     for seed in args["seeds"]:
         r = progression(seed, args["class"], args)
         results.append(r)
-        print("== seed %d (%s): %.1f active hours, %d blocks, %d camp visits, %.0f s wall" % (
-            seed, args["class"], r["clock"] / 3600, r["blocks"], r["visits"], r["wall"]))
-        print("   time: digging %.0f%%, walking and climbing %.0f%%, at the camp %.0f%%; %d tunnel cells skipped, %d targets missed (%d no way, %d fell), %d restarts" % (
-            100 * r["dig"] / r["clock"], 100 * r["walk"] / r["clock"], 100 * r["camp"] / r["clock"], r["stuck"], r["miss"], r["nopath"], r["fail"], r["watchdog"]))
+        print("== seed %d (%s, player %.2f): %.1f active hours, %d blocks, %d camp visits, %.0f s wall" % (
+            seed, args["class"], args["player"], r["clock"] / 3600, r["blocks"], r["visits"], r["wall"]))
+        print("   time: digging %.0f%%, walking and climbing %.0f%%, at the camp %.0f%%, looking around %.0f%%; %d tunnel cells skipped, %d targets missed (%d no way, %d fell), %d restarts" % (
+            100 * r["dig"] / r["clock"], 100 * r["walk"] / r["clock"], 100 * r["camp"] / r["clock"], 100 * r["idle"] / r["clock"], r["stuck"], r["miss"], r["nopath"], r["fail"], r["watchdog"]))
         prev = None
         for e in r["log"]:
             t = e["t"]
