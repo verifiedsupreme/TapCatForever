@@ -275,6 +275,8 @@ def check(seed, load_addon):
       ck(not db.dungeonRun.rewarded and not table.concat(said, " / "):find("Crushfist", 1, true), "a boss there doesn't point at a guessed last boss: " .. table.concat(said, " / "))
       kill(3371, "Crushfist Bloodbreaker")
       ck(db.dungeonRun.rewarded, "its last encounter still finishes a run there")
+      local after = table.concat(said, " / ")
+      ck(not after:find("Crushfist", 1, true) and not after:find("last boss", 1, true), "chat doesn't call the guessed boss the last one: " .. after)
       T.Print = pr
       leave(true)
 

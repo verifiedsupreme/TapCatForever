@@ -169,7 +169,13 @@ function TCF:DungeonBossKilled(run, encounterID, encounterName)
   if last and not run.rewarded then
     -- a place that couldn't be told (a hidden map ID and name) is the one this last boss belongs to
     if not tier then run.tierKey = last.tier end
-    self:Print(string.format("%s defeated: +%d TapCoins. That was the last boss, so this run is finished.", last.name, coins))
+    -- (1.8.0) an unreleased place's last boss is only a guess (Half-Pint Tavern): chat doesn't name it as one
+    local place = TCF.RealDungeonPlace and TCF.RealDungeonPlace(last.tier)
+    if place and place.unreleased then
+      self:Print(string.format("Boss defeated: +%d TapCoins. This run is finished.", coins))
+    else
+      self:Print(string.format("%s defeated: +%d TapCoins. That was the last boss, so this run is finished.", last.name, coins))
+    end
     self:DungeonComplete(run, "boss")
     return true
   end
