@@ -463,7 +463,7 @@ MN.USES = {
   mn_moonstone = "Moonstone Spellthread, Moonstone Silver dye, the Helmet Lamp", mn_jade = "the Gem-Studded Hat, work orders, crates",
   mn_citrine = "the Miner's Lamp Helm, Citrine Lemon dye, the Helmet Lamp", mn_aquamarine = "work orders, the claim foreman's crates",
   mn_opal = "work orders, the claim foreman's crates", mn_emerald = "work orders, the claim foreman's crates",
-  mn_sapphire = "Sapphire Blue dye", mn_diamond = "the Miner's Statue, Diamond Ice dye, the Helmet Lamp",
+  mn_sapphire = "Sapphire Blue dye, Silken Thread work orders", mn_diamond = "the Miner's Statue, Diamond Ice dye, the Helmet Lamp",
   mn_bar_copper = "Bronze Bars, the Mason's Bench", mn_bar_tin = "Bronze Bars, Shiny Baubles",
   mn_bar_bronze = "the Miner's Pick, the Brick Furnace, the Strong Haft",
   mn_bar_iron = "Steel Bars, Iron Lanterns, the Tunneler's Pick, the Stone Lodge, Heavy Sharpening Stones, lamp posts, the anvil",

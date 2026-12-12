@@ -3,7 +3,7 @@
 #   - about fifteen recipes, each skill-gated, in its own profession's Crafting list, with the pick badge
 #   - Blacksmithing: Heavy and Solid Sharpening Stones from mine stone (the same Satchel supplies), the Miner's
 #     Lamp Helm (a head cosmetic with a glowing lamp)
-#   - Leatherworking: the Salted Armor Kit (100 Rock Salt in place of a third of the Heavy Armor Kit's leather)
+#   - Leatherworking: the Salted Armor Kit (25 Rock Salt in place of a third of the Heavy Armor Kit's leather)
 #   - Tailoring: Moonstone Spellthread (2 Lesser Moonstones in place of 100 silk), the Gem-Studded Hat
 #   - Alchemy: Crystal Vials (the next 10 brews make one more potion each), Transmute: Iron to Gold
 #   - Herbalism: Potting Soil on a plot (its next 5 harvests give one more herb each)
@@ -113,7 +113,7 @@ def check(seed, load_addon):
       local kit = find(T.RECIPES.leatherworking, function(x) return x.supply == "s_kit1" and T.RecipeUsesMine(x) end)
       local plainKit = find(T.SUPPLY_RECIPES, function(x) return x.supply == "s_kit1" end)
       local function sum(m, skip) local n = 0; for k, v in pairs(m) do if k ~= skip then n = n + v end end; return n end
-      ck(kit and kit.title == "Salted Armor Kit" and kit.mats.mn_salt == 100, "the Salted Armor Kit takes 100 Rock Salt")
+      ck(kit and kit.title == "Salted Armor Kit" and kit.mats.mn_salt == 25, "the Salted Armor Kit takes 25 Rock Salt")
       ck(kit and math.abs(sum(kit.mats, "mn_salt") - sum(plainKit.mats) * 2 / 3) <= 5, "in place of a third of the leather: " .. sum(kit.mats, "mn_salt") .. " of " .. sum(plainKit.mats))
       s.skill.leatherworking = 125
       for k, n in pairs(kit.mats) do s.mats[k] = n end

@@ -320,7 +320,7 @@ local DAILY = {
 }
 -- the weekly: the same shape the 1.9.0 pick-one weekly system reads (a template entry and a counter, Quests.lua)
 local WEEKLY = {
-  { "Claim Foreman", "Pack a crate of bricks, bars and gems for the claim foreman.", "mineCrate", { 3 }, { 400 }, "INV_Crate_01" },
+  { "Claim Foreman", "Pack a crate of cut stone, bars and gems for the claim foreman.", "mineCrate", { 3 }, { 400 }, "INV_Crate_01" },
 }
 for _, t in ipairs(DAILY) do table.insert(TCF.QUEST_TEMPLATES.daily, t) end
 for _, t in ipairs(WEEKLY) do table.insert(TCF.QUEST_TEMPLATES.weekly, t) end
@@ -335,20 +335,31 @@ TCF.QUEST_COUNTER_OPEN.mineBars = function(self) local _, n = barsReached(self);
 TCF.QUEST_COUNTER_OPEN.mineHaul = function(self) return deepest(self) >= 2 end
 TCF.QUEST_COUNTER_OPEN.mineCrate = function(self)
   local _, n = barsReached(self)
-  return n > 0 and campLv(self, "kiln") >= 1 and deepest(self) >= 2
+  return n > 0 and campLv(self, "mason") >= 1 and deepest(self) >= 2
 end
 
 -- the gem of a layer the claim foreman and the Silken Thread want (one each layer, never the rarest)
 MN.LAYER_GEM = { "mn_malachite", "mn_tigerseye", "mn_shadowgem", "mn_jade", "mn_aquamarine", "mn_opal", "mn_emerald" }
 local function layerGem(L) return MN.LAYER_GEM[max(1, min(#MN.LAYER_GEM, L or 1))] end
--- the crate for a tier (the deepest layer reached, 2..7): Bricks, the best bars the Smelter makes from what
--- was reached, and that layer's gems
+-- the crate for a tier (the deepest layer reached, 2..7): Cut Stone, the best plentiful bar the Smelter makes
+-- from what was reached, and that layer's gem. (M5 review) The world never refills, so a weekly ask takes
+-- what the deep layers hold plenty of: Cut Stone (any stone, a whole layer of it) rather than Bricks (Clay
+-- and Coal, only in the upper layers), and a bar of a common ore (scale 1 or more, never Steel, which
+-- burns Coal; not the rare silver, gold or truesilver), times its scale. test_mine_balance.py checks that
+-- every weekly and daily ask at the top tier leaves the world's goods for a year or more.
+local function crateBar(self)
+  local list, n = barsReached(self)
+  for i = n, 1, -1 do
+    local b = list[i]
+    if b.scale >= 1 and b.key ~= "mn_bar_steel" then return b end
+  end
+  return MN.BAR_TIERS[1]
+end
 function TCF:MineCrate(L)
   L = max(2, min(#MN.LAYERS, L or deepest(self)))
-  local list, n = barsReached(self)
-  local bar = n > 0 and list[n].key or "mn_bar_copper"
+  local b = crateBar(self)
   -- (M5) about three quarters of an hour of digging and smelting at the rates tools/mine_sim.py measures
-  return { { "mn_brick", tidy(180 + 90 * L) }, { bar, tidy(45 + 15 * L) }, { layerGem(L), 1 + floor(L / 2) } }
+  return { { "mn_cutstone", tidy(120 + 60 * L) }, { b.key, tidy((30 + 10 * L) * b.scale) }, { layerGem(L), 1 + floor(L / 2) } }
 end
 
 -- a list of { good, n } lines, each amount made a whole number as it is read (a junk save could hold "5")
@@ -378,8 +389,9 @@ local function setup(self, quest)
   elseif c == "mineKiln" then
     -- Bricks, Glass or Kobold Candles, all fired at the Kiln
     local x = random()
-    local good, goals = "mn_brick", { 40, 80, 120 }
-    if x < 0.35 then good, goals = "mn_glass", { 20, 40, 60 } elseif x < 0.6 then good, goals = "mn_candle", { 20, 40, 60 } end
+    -- (M5 review: half what they were, Clay and Coal are only in the upper layers and never come back)
+    local good, goals = "mn_brick", { 20, 40, 60 }
+    if x < 0.35 then good, goals = "mn_glass", { 10, 20, 30 } elseif x < 0.6 then good, goals = "mn_candle", { 10, 20, 30 } end
     d = { { good, goals[max(1, min(3, tier))] } }
     quest.desc = string.format("Fire %s at your Kiln and bring them in.", lineText(d))
   elseif c == "mineBars" then
@@ -427,11 +439,13 @@ end
 
 ---------------------------------------------------------------- Weekly Commissions: Building materials (design 7.4)
 -- by commission tier: Cut Stone, Bricks, Glass and the tier's bars. Offered when the account's camp makes them
--- all (the Mason's Bench, the Kiln, and the Smelter and layer for the bars).
+-- all (the Mason's Bench, the Kiln, and the Smelter and layer for the bars). (M5 review) Mostly Cut Stone,
+-- with a few Bricks and Glass, and Iron Bars rather than Steel: three parts a week asked 680 Bricks and 170
+-- Glass, which used up every Clay block in the mine in about seven weeks.
 MN.COMMISSION_BUILD = {
-  { bar = "mn_bar_bronze",  cut = 40,  brick = 80,  glass = 20,  bars = 30 },
-  { bar = "mn_bar_steel",   cut = 100, brick = 200, glass = 50,  bars = 40 },
-  { bar = "mn_bar_thorium", cut = 200, brick = 400, glass = 100, bars = 60 },
+  { bar = "mn_bar_bronze",  cut = 80,  brick = 20, glass = 10, bars = 30 },
+  { bar = "mn_bar_iron",    cut = 200, brick = 30, glass = 15, bars = 40 },
+  { bar = "mn_bar_thorium", cut = 400, brick = 40, glass = 20, bars = 20 },
 }
 TCF.COMMISSION_BUILD_BONUS = 0.25
 function TCF:CommissionBuildFor(tier)
@@ -493,7 +507,7 @@ end
 ---------------------------------------------------------------- guild work orders (design 7.4)
 -- Thorium Brotherhood (Blacksmithing): bars and Cut Stone (grinding stones), Iron Lanterns, Brimstone, Arcane
 -- Crystals and dark iron once reached. Hide and Hunt Lodge (Leatherworking): Flint (hide scrapers) and Rock Salt.
--- Silken Thread (Tailoring): Glass beads and gems (the deepest layer's, and Moss Agate).
+-- Silken Thread (Tailoring): Glass beads and gems (the deepest layer's, Moss Agate and, deep down, Blue Sapphire).
 -- An order pays as orders pay now. Only goods the account can already get are asked for.
 local POOL = {}
 function TCF:MineWorkOrder(craft, who, inc)
@@ -508,12 +522,15 @@ function TCF:MineWorkOrder(craft, who, inc)
     if L >= 6 then add("mn_brimstone", 20, 70); add("mn_arcane", 2, 90) end
     if L >= 7 then add("mn_darkiron", 20, 80) end
   elseif craft == "leatherworking" then
-    if L >= 1 then add("mn_flint", 20, 50) end
-    if L >= 3 then add("mn_salt", 40, 60) end
+    -- (M5 review: Rock Salt is about 1,300 in the whole mine)
+    if L >= 1 then add("mn_flint", 10, 50) end
+    if L >= 3 then add("mn_salt", 10, 60) end
   elseif craft == "tailoring" then
     if campLv(self, "kiln") >= 1 then add("mn_glass", 20, 50) end
     if L >= 1 then add(layerGem(max(1, L)), L >= 5 and 1 or 2, 70) end
     if L >= 3 then add("mn_mossagate", 2, 70) end
+    -- (M5 review) Blue Sapphire, from the two deepest layers, for beads too (its other use is a dye)
+    if L >= 6 then add("mn_sapphire", 1, 80) end
   end
   if n == 0 then return nil end
   local e = POOL[random(n)]

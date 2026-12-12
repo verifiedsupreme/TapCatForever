@@ -54,7 +54,7 @@ local SUPPLIES = {
   { supply = "s_stone1",  skill = 125, title = "Heavy Sharpening Stone (from mine stone)", mats = { mn_heavy = 300, mn_bar_iron = 40 } },
   { supply = "s_stone2",  skill = 200, title = "Solid Sharpening Stone (from mine stone)", mats = { mn_solid = 300, mn_bar_mithril = 40 } },
   { supply = "s_kit1",    skill = 125, title = "Salted Armor Kit",
-    mats = { lightleather = 200, mediumleather = 200, heavyleather = 130, mn_salt = 100 } },
+    mats = { lightleather = 200, mediumleather = 200, heavyleather = 130, mn_salt = 25 } },
   { supply = "s_thread1", skill = 125, title = "Moonstone Spellthread", mats = { linen = 300, wool = 300, silk = 100, mn_moonstone = 2 } },
 }
 TCF.MINE_SUPPLY_RECIPES = {}

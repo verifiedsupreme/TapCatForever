@@ -141,7 +141,7 @@ def check(seed, load_addon):
           "Mortar, Glazed Tile and Potting Soil are made on purpose: never leftovers")
         ck((asked.mn_diamond or 0) >= 1 and T:MineLeftover("mn_diamond") == 8, "a Miner's Statue not built yet keeps its Diamond (and Diamond Ice one): " .. T:MineLeftover("mn_diamond"))
         ck(ra.mn_citrine == 2 and T:MineLeftover("mn_citrine") == 8, "the Miner's Lamp Helm and Citrine Lemon keep a Citrine each")
-        ck(ra.mn_salt >= 100 and T:MineLeftover("mn_salt") == 0, "the Salted Armor Kit and the salted dishes keep Rock Salt")
+        ck(ra.mn_salt >= 25 and T:MineLeftover("mn_salt") == 0, "the Salted Armor Kit and the salted dishes keep Rock Salt")
         ck(ra.mn_worm == 5 and T:MineLeftover("mn_worm") == 5, "Earthworm Bait keeps one bait's worth of Earthworms")
         ck(ra.mn_moonstone == 4 and (asked.mn_moonstone or 0) >= 2 and T:MineLeftover("mn_moonstone") == 10 - asked.mn_moonstone, "Moonstone Spellthread and Moonstone Silver keep two Lesser Moonstones each")
         ck(ra.mn_sapphire == 1 and T:MineLeftover("mn_sapphire") == 9, "Sapphire Blue keeps a Blue Sapphire")
@@ -246,11 +246,29 @@ def check(seed, load_addon):
         w = { name = fore[1], desc = fore[2], counter = fore[3], goal = fore[4][1], reward = fore[5][1], icon = fore[6], tier = 1, base = 0, claimed = false, kind = "weekly" }
       end
       T:QuestProgress(w)
-      ck(#w.deliver == 3 and w.goal == 3, "the crate: bricks, bars and gems")
-      ck(w.deliver[1][1] == "mn_brick" and T.MAT_BY_KEY[w.deliver[2][1]].group == "bars" and T.MAT_BY_KEY[w.deliver[3][1]].group == "gems", "a crate of bricks, bars and gems")
+      ck(#w.deliver == 3 and w.goal == 3, "the crate: cut stone, bars and gems")
+      ck(w.deliver[1][1] == "mn_cutstone" and T.MAT_BY_KEY[w.deliver[2][1]].group == "bars" and T.MAT_BY_KEY[w.deliver[3][1]].group == "gems", "a crate of cut stone, bars and gems")
+      -- (M5 review) the crate's bar is a common one, times its scale: never the scarce silver, gold or
+      -- truesilver at full count, and never Steel (it burns Coal)
+      do
+        local camp0, reached0, deep0 = sv.camp.smelter, sv.reached, sv.stats.deepest
+        local want = { [3] = "mn_bar_bronze", [4] = "mn_bar_iron", [5] = "mn_bar_mithril", [6] = "mn_bar_thorium", [7] = "mn_bar_thorium" }
+        for L = 3, 7 do
+          sv.camp.smelter = L >= 6 and 3 or 2
+          sv.reached = {}
+          for k = 1, L do sv.reached[k] = true end
+          sv.stats.deepest = MN.LAYERS[L].top + 1
+          local c = T:MineCrate(L)
+          ck(c[2][1] == want[L] and c[2][2] <= 30 + 10 * L, "the crate of layer " .. L .. " asks for " .. c[2][2] .. " " .. c[2][1])
+        end
+        sv.camp.smelter = 2
+        sv.reached = { true, true, true, true, true, true }
+        ck(T:MineCrate(6)[2][1] == "mn_bar_mithril", "without the Dwarven Forge: Mithril, not Truesilver")
+        sv.camp.smelter, sv.reached, sv.stats.deepest = camp0, reached0, deep0
+      end
       ck(T.QuestProgressText(w, 0) == "0 / 3 packed", "its progress")
       for _, line in ipairs(w.deliver) do s.mats[line[1]] = line[2] end
-      ck(T:QuestProgress(w) == 3 and T:ClaimQuest(w) and (s.mats.mn_brick or 0) == 0, "the crate is packed and taken")
+      ck(T:QuestProgress(w) == 3 and T:ClaimQuest(w) and (s.mats.mn_cutstone or 0) == 0, "the crate is packed and taken")
       -- a junk save: the goods are set up again
       local junk = mk("Stonemason's Order"); junk.deliver = { { "nothing", -3 } }
       T:QuestProgress(junk)
@@ -324,7 +342,7 @@ def check(seed, load_addon):
         local nq = db.quests.daily[1]
         ck(okR and nq.name == "Kiln Day", "rerolled into Kiln Day: " .. tostring(nq.name) .. " " .. tostring(saidR[#saidR]))
         local line = saidR[#saidR] or ""
-        ck(nq.deliver and line:find(T.Commas(nq.deliver[1][2]) .. " ", 1, true) and nq.deliver[1][2] >= 20, "the reroll line names the real amount: " .. line)
+        ck(nq.deliver and line:find(T.Commas(nq.deliver[1][2]) .. " ", 1, true) and nq.deliver[1][2] >= 10, "the reroll line names the real amount: " .. line)
       end
 
       ------------------------------------------------ Weekly Commissions: Building materials
@@ -337,10 +355,10 @@ def check(seed, load_addon):
       local cm = list[1]
       ck(cm.build and cm.build.mats[1][1] == "mn_cutstone" and cm.build.mats[2][1] == "mn_brick" and cm.build.mats[3][1] == "mn_glass"
         and cm.build.mats[4][1] == "mn_bar_bronze", "a Journeyman commission takes Cut Stone, Bricks, Glass and Bronze Bars")
-      ck(list[2] == nil or list[2].build == nil, "a Master one waits until the camp smelts steel")
+      ck(list[2] == nil or list[2].build == nil, "a Master one waits until the camp smelts iron")
       sv.camp.smelter = 2; sv.reached[4] = true
       list = T:CommissionBoard()
-      ck(list[2] == nil or (list[2].build and list[2].build.mats[4][1] == "mn_bar_steel"), "the Master part comes once steel can be made")
+      ck(list[2] == nil or (list[2].build and list[2].build.mats[4][1] == "mn_bar_iron"), "the Master part comes once iron can be smelted")
       local T1 = T:CommissionTier(cm)
       local coins, _, seals = T:CommissionReward(cm)
       ck(coins == T1.coins and seals == T1.seals, "no bonus without the part")
@@ -370,6 +388,15 @@ def check(seed, load_addon):
       local seenT = {}
       for _ = 1, 40 do local o = T:MineWorkOrder("tailoring", "a noble", 10); if o then seenT[T.MAT_BY_KEY[o.key].group] = true end end
       ck(seenT.bars and seenT.gems, "the Silken Thread wants Glass and gems")
+      do
+        local reached0, deep0 = sv.reached, sv.stats.deepest
+        sv.reached = { true, true, true, true, true, true, true }
+        sv.stats.deepest = MN.LAYERS[7].top + 1
+        local sap = false
+        for _ = 1, 200 do local o = T:MineWorkOrder("tailoring", "a noble", 10); if o and o.key == "mn_sapphire" then sap = true end end
+        ck(sap, "deep down, the Silken Thread wants Blue Sapphire too")
+        sv.reached, sv.stats.deepest = reached0, deep0
+      end
       T:SetClass("WARRIOR")
       local ws = T:ProfState()
       ck(T:TestBoost("mineorder"), "boost: a mine work order")
@@ -395,6 +422,8 @@ def check(seed, load_addon):
         local rr = L >= 2 and tops[L][c] + 2 or 2
         for dr = -1, 0 do m.claim:SetDug(rr + dr, c, true) end
         m:Teleport(rr, c)
+        -- (a cave under the cell: the cat lands first, and the layer pays then)
+        for _ = 1, 400 do if not m.moving then break end; m:Step(0.05) end
       end
       c0 = db.coins
       local total = 0

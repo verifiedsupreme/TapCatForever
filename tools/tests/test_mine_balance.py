@@ -34,9 +34,12 @@ for pkey, def in pairs(MN.PROJECTS) do
   end
 end
 -- the professions: every Crafting list, the Dye Vats, the cook pot
+-- (M5 review) Dyes.lua lists each dye in Herbalism's Crafting list too: a dye counts once, from T.DYES
 for prof, list in pairs(T.RECIPES) do
   for i, r in ipairs(list) do
-    for g in pairs(type(r.mats) == "table" and r.mats or {}) do add(g, "recipe " .. prof .. " " .. tostring(r.mineUse or r.item or r.supply or i)) end
+    if not r.dye then
+      for g in pairs(type(r.mats) == "table" and r.mats or {}) do add(g, "recipe " .. prof .. " " .. tostring(r.mineUse or r.item or r.supply or i)) end
+    end
   end
 end
 for _, d in ipairs(T.DYES) do for g in pairs(d.mats or {}) do add(g, "dye " .. d.key) end end
@@ -98,13 +101,19 @@ end
 -- the world is finite: everything the camp, the picks and the upgrades ask for (once each, every pick's
 -- Whetstone) takes well under half of the ore the whole mine holds, so a mine never runs dry
 local world = MN.NewWorld(5)
-local held = {}
+local held, all = {}, {}
+local function addAll(k, n) all[k] = (all[k] or 0) + n end
 for cy = 0, MN.CY_MAX do
   for cx = MN.CX_MIN, MN.CX_MAX do
     local ch = world:Chunk(cx, cy)
     for i = 0, MN.CHUNK * MN.CHUNK - 1 do
       local d = MN.BLOCKS[ch.cells[i]]
       if d and (d.kind == "ore" or d.kind == "seam") then held[d.drop[1]] = (held[d.drop[1]] or 0) + 1.35 end
+      if d and d.drop then
+        addAll(d.drop[1], (d.kind == "ore" or d.kind == "seam") and 1.35 or (d.drop[2] or 1))
+        if d.drop2 then addAll(d.drop2[1], d.drop2[2]) end
+        if d.extra then addAll(d.extra[1], d.extra[2]) end
+      end
     end
   end
 end
@@ -129,6 +138,47 @@ for k, n in pairs(need) do
   if m and (m.group == "ore") and held[k] then
     ck(n <= 0.45 * held[k], string.format("%s: the camp and the picks take %d of the %d in the mine (%.0f%%%%)", k, n, held[k], 100 * n / held[k]))
   end
+end
+-- (M5 review) the asks that come back every week, at the top tier, leave the world's goods for a year and
+-- more after the one-time projects: the three Commission parts a week, the Claim Foreman crate as often as
+-- it is rolled (one weekly of the templates), each mine daily about 1.5 times a week (3 of the dailies a
+-- day) at its top goal, and three mine work orders a week. The world never refills: before this, the
+-- crate and the Commission parts used up every Clay block in about seven weeks.
+do
+  local week = {}
+  local function wantW(k, n, depth)
+    local r = FIRST[k]
+    if r and k ~= "mn_cutstone" and depth < 6 then
+      for i, x in pairs(r.ins) do wantW(i, n * x / r.n, depth + 1) end
+    else week[k] = (week[k] or 0) + n end
+  end
+  local function lines(d, f) for _, line in ipairs(d or {}) do wantW(line[1], line[2] * f, 0) end end
+  sv.reached = {}
+  for k = 1, #MN.LAYERS do sv.reached[k] = true end
+  sv.stats.deepest = MN.LAYERS[#MN.LAYERS].top + 1
+  lines(T:MineCrate(#MN.LAYERS), 1 / #T.QUEST_TEMPLATES.weekly)
+  for tier = 1, 3 do local b = T:CommissionBuildFor(tier); ck(b, "the Commission part of tier " .. tier); lines(b and b.mats, 1) end
+  for _, tpl in ipairs(T.MINE_QUEST_DAILY) do
+    local N = 300
+    for _ = 1, N do
+      local quest = { counter = tpl[3], tier = #tpl[4], goal = tpl[4][#tpl[4]] }
+      T.QUEST_DELIVERY[tpl[3]].setup(T, quest)
+      lines(quest.deliver, 1.5 / N)
+    end
+  end
+  for _, craft in ipairs({ "blacksmithing", "leatherworking", "tailoring" }) do
+    local N = 300
+    for _ = 1, N do local o = T:MineWorkOrder(craft, "MAGE", 1); if o then wantW(o.key, o.n / N, 0) end end
+  end
+  local short = 1e9
+  for k, n in pairs(week) do
+    if all[k] and n > 0 then
+      local weeks = (all[k] - (need[k] or 0)) / n
+      short = math.min(short, weeks)
+      ck(weeks >= 52, string.format("%s: the weekly asks at the top tier (%.1f a week) leave it for only %.0f weeks", k, n, weeks))
+    end
+  end
+  ck(short < 1e9, "the weekly asks were counted")
 end
 -- the uses this milestone added are real asks
 ck(MN.DECOR_BY_KEY.fish_pond.cost.mn_worm and MN.DECOR_BY_KEY.flagstone_path.cost.mn_flint, "the fish pond takes Earthworms, the flagstone path Flint")
