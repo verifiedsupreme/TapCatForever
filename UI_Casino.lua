@@ -251,8 +251,8 @@ local function SlotsView(box, cv)
     tt:AddDoubleLine("One cat", string.format("%dx   (1 in %d)", TCF.SLOT_PAY_ONE_CAT, floor(n / max(1, count.onecat or 1) + 0.5)), 1, 1, 1, 1, 0.82, 0)
     tt:AddLine(" ")
     tt:AddLine(string.format("On the house's usual odds the machine pays back about %.1f%% of what is bet.", rtp * 100), 0.8, 0.8, 0.8, true)
-    tt:AddLine("On lucky odds every win pays 10% more.", 0.4, 1, 0.4, true)
-    tt:AddLine(string.format("Lucky Respin (%s TapCoins, once): while lucky odds last, a spin that pays nothing spins again on its own %d%% of the time.",
+    tt:AddLine("On lucky odds a win pays 10% more on the part of the bet that plays at lucky odds.", 0.4, 1, 0.4, true)
+    tt:AddLine(string.format("Lucky Respin (%s TapCoins, once): a spin that pays nothing spins again on its own up to %d%% of the time, only within lucky play: a bet that plays at lucky odds in full gets the whole chance, one that does in part gets that part of it.",
       TCF.Commas(TCF.SLOTS_RESPIN_PRICE), floor(TCF.CASINO_LUCKY.slots_respin * 100 + 0.5)), 0.4, 1, 0.4, true)
     tt:AddLine(TCF:CasinoLuckyText(), 0.4, 1, 0.4, true)
     tt:AddLine("The pays include your bet: 2x on a bet of 50 hands back 100, so you win 50.", 0.8, 0.8, 0.8, true)
@@ -300,7 +300,7 @@ local function SlotsView(box, cv)
   S.respinNote = respinNote
   U.Tip(respin, function(tt)
     tt:AddLine("Lucky Respin", 1, 0.82, 0)
-    tt:AddLine(string.format("While lucky odds last, a spin that pays nothing spins again on its own %d%% of the time. Bought once, for good.",
+    tt:AddLine(string.format("Only within lucky play: a spin that pays nothing spins again on its own up to %d%% of the time, the share of the bet that plays at lucky odds of that. Bought once, for good.",
       floor(TCF.CASINO_LUCKY.slots_respin * 100 + 0.5)), 1, 1, 1, true)
   end)
 
@@ -579,7 +579,7 @@ local function BlackjackView(box, cv)
     for _, l in ipairs({
       "Get closer to 21 than the dealer without going over. Picture cards count 10, aces 1 or 11.",
       "A win pays 1 to 1. A blackjack (an ace and a 10 card as your first two cards) pays 3 to 2 (half a TapCoin is rounded down).",
-      "A tie is a push: you get your bet back. On lucky odds a tie goes to you, and a blackjack pays 2 to 1.",
+      "A tie is a push: you get your bet back. On lucky odds a tie goes to you, and a blackjack pays 2 to 1, on the part of the bet that plays at lucky odds.",
       "The dealer draws to 17 and stands on every 17, soft 17 too. The dealer checks for blackjack first.",
       "Double: double your bet on your first two cards and take one more card.",
       "Split: split a pair into two hands once. Split aces get one card each.",

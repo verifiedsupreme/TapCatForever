@@ -96,9 +96,13 @@ local function validRange(r)
   return false
 end
 
-function DR.Payout(bet, lucky)
-  local n = lucky and TCF.CASINO_LUCKY and TCF.CASINO_LUCKY.pay_num or DR.PAY_NUM
-  return floor(bet * n / DR.PAY_DEN + 0.5)
+-- what a win pays back. luck (1.9.0): the part of the bet that plays at lucky odds (a number), or true for
+-- all of it (a game saved before 1.9.0); the rest pays house odds. Also returns the lucky part's share.
+function DR.Payout(bet, luck)
+  local L = luck == true and bet or math.max(0, math.min(bet, tonumber(luck) or 0))
+  local n = TCF.CASINO_LUCKY and TCF.CASINO_LUCKY.pay_num or DR.PAY_NUM
+  local back = L > 0 and floor(L * n / DR.PAY_DEN + 0.5) or 0
+  return back + floor((bet - L) * DR.PAY_NUM / DR.PAY_DEN + 0.5), back
 end
 -- what the winner of a duel gets: the loser's bet less the table's fee (none while DR.DUEL_FEE is 0)
 function DR.DuelWin(bet)
@@ -392,11 +396,13 @@ local function soloRoll(who, v)
   g.n = (g.n or 0) + 1
   if v == 1 then
     g.over, g.loser = true, who
-    local paid = 0
+    local paid, back = 0, 0
     if who == "house" then
-      paid = DR.Payout(g.bet, g.lucky)
+      paid, back = DR.Payout(g.bet, g.luck or g.lucky)
       if TCF.CasinoPay then TCF:CasinoPay(paid, GAME, g.bet) else TCF:AddCoins(paid) end
     end
+    -- (1.9.0) the lucky part's result goes to today's lucky play (a game from before 1.9.0 has none)
+    if TCF.CasinoLuckSettle and tonumber(g.luck) then TCF:CasinoLuckSettle(g.luck, back) end
     g.paid = paid
     local st = store()
     st.soloPlayed = (st.soloPlayed or 0) + 1
@@ -426,11 +432,12 @@ function TCF:DeathRollSoloStart(bet, range)
     if hi < lo then return false, string.format("You need at least %d TapCoins to play.", lo * 2) end
     return false, string.format("Bets go from %s to %s TapCoins right now.", TCF.Commas(lo), TCF.Commas(hi))
   end
-  local lucky = self.CasinoLucky and self:CasinoLucky() or false
-  local ok = self.CasinoBet and self:CasinoBet(bet, GAME) or (not self.CasinoBet and self:SpendCoins(bet))
+  -- (1.9.0) only the part of the bet that fits under today's lucky play plays at lucky odds
+  local lp = self.CasinoLuckyPart and self:CasinoLuckyPart(bet) or 0
+  local ok = self.CasinoBet and self:CasinoBet(bet, GAME, nil, lp) or (not self.CasinoBet and self:SpendCoins(bet))
   if not ok then return false, "That bet can't be placed right now." end
   solo = { bet = bet, range = range, cur = range, rolls = {}, n = 0, house = pickHouse(),
-           turn = random(2) == 1 and "me" or "house", lucky = lucky }
+           turn = random(2) == 1 and "me" or "house", lucky = lp > 0, luck = lp }
   if solo.turn == "house" then solo.houseAt = now() + DR.HOUSE_DELAY end
   lastSolo = nil
   soloSave()
@@ -443,7 +450,9 @@ function TCF:DeathRollSoloRoll()
   if not g or g.over or g.turn ~= "me" then return false end
   local v = random(1, g.cur)
   -- (1.7.12) lucky odds: sometimes your roll is the higher of two, so you roll a 1 less often
-  if g.lucky and random() < TCF.CASINO_LUCKY.dr_roll then v = max(v, random(1, g.cur)) end
+  -- (1.9.0: as often as the lucky part's share of the bet allows)
+  local share = g.luck and (g.bet > 0 and g.luck / g.bet or 0) or (g.lucky and 1 or 0)
+  if share > 0 and random() < TCF.CASINO_LUCKY.dr_roll * share then v = max(v, random(1, g.cur)) end
   soloRoll("me", v)
   return true
 end
