@@ -572,6 +572,13 @@ function TCF:AddCoins(n, silent)
   self:MarkDirty()
 end
 
+-- the TapCoins the header and the screen cat show: yours, less a Casino win the game hasn't shown yet
+-- (TCF:CasinoShownCoins, Casino.lua)
+function TCF:ShownCoins()
+  if self.CasinoShownCoins then return self:CasinoShownCoins() end
+  return self.db.coins or 0
+end
+
 function TCF:SpendCoins(n)
   if self.db.coins < n then return false end
   self.db.coins = self.db.coins - n
@@ -590,10 +597,11 @@ function TCF:LevelPaid(class)
 end
 
 -- The level-up rewards: TapCoins, and a chest every 5 levels (a Heroic Cache every 20)
+-- (1.9.0: 25 + 5 x level TapCoins, 325 at 60; was 10 + 2 x level)
 function TCF.LevelReward(level)
   local chest
   if level % 20 == 0 then chest = "heroic" elseif level % 5 == 0 then chest = "strong" end
-  return 10 + 2 * level, chest
+  return 25 + 5 * level, chest
 end
 
 function TCF:LevelUp(class)
@@ -639,7 +647,7 @@ end
 local TAP_CAP = 20          -- max counted taps per second (anti-macro)
 local FRENZY_TPS = 7        -- taps/second to trigger frenzy face
 local DROP_CHANCE = 1 / 3000
-local COINS_PER_TAP = 0.02  -- 1 TapCoin per 50 taps (quests and Adventure are the main income)
+local COINS_PER_TAP = 0.04  -- 1 TapCoin per 25 taps (1.9.0; was 1 per 50)
 TCF.TAP_COIN_CAP = 10       -- at most this many taps in any one second earn TapCoins; the rest still count (up to TAP_CAP)
 
 local recent, recentHead = {}, 0     -- ring buffer of tap times
@@ -1644,6 +1652,14 @@ end
 
 ---------------------------------------------------------------- daily shop
 local function today() return date("%Y%m%d") end
+-- (1.9.0) the Daily Wares' day and the Skin of the Day's are the server's (Faire.lua TCF.FaireNewDay): only a
+-- later server day starts them over, so moving the computer's clock doesn't bring back the 200 TapCoin New
+-- Stock or pick another Skin of the Day. Returns the new day, or nil while the saved one is still today.
+local function shopNewDay(saved)
+  if TCF.FaireNewDay then return TCF.FaireNewDay(saved) end
+  local d = today()
+  if saved ~= d then return d end
+end
 
 local function seededRandom(seed)
   local s = seed % 2147483647
@@ -1659,7 +1675,8 @@ function TCF:SecondsUntilReset()
   return (23 - t.hour) * 3600 + (59 - t.min) * 60 + (60 - t.sec)
 end
 
-function TCF:RerollCost() return 50 * (2 ^ min(self.db.shop.rerolls, 5)) end
+-- (1.9.0) the Daily Wares' New Stock: 200, 400, 800, 1,600, then 3,200 each (was 50 doubling up to 1,600)
+function TCF:RerollCost() return 200 * (2 ^ min(self.db.shop.rerolls, 4)) end
 
 -- Skin of the Day: one shop skin the cat doesn't own yet, a fifth off for the day. Each class cat
 -- gets its own pick (skins belong to the cat), fixed for the day: buying it or rerolling the Daily
@@ -1669,10 +1686,11 @@ function TCF:FeaturedSkin(class)
   local shop = self.db and self.db.shop
   if not shop then return nil end
   class = class or self.db.class
-  local day = today()
-  if shop.featuredDay ~= day or type(shop.featured) ~= "table" then
-    shop.featured, shop.featuredDay = {}, day
+  local nd = shopNewDay(shop.featuredDay)
+  if nd or type(shop.featured) ~= "table" then
+    shop.featured, shop.featuredDay = {}, nd or shop.featuredDay
   end
+  local day = shop.featuredDay
   local id = class and shop.featured[class]
   if class and id == nil then
     local pool = {}
@@ -1681,7 +1699,7 @@ function TCF:FeaturedSkin(class)
     end
     local ci = 0
     for i, cl in ipairs(TCF.CLASSES) do if cl.key == class then ci = i end end
-    local rnd = seededRandom(tonumber(day) * 31 + ci)
+    local rnd = seededRandom((tonumber(day) or 0) * 31 + ci)
     id = #pool > 0 and pool[rnd(#pool)].id or false
     shop.featured[class] = id
   end
@@ -1699,13 +1717,14 @@ end
 
 function TCF:BuildShop(force)
   local shop = self.db.shop
-  local day = today()
-  if shop.day ~= day then
-    shop.day = day; shop.rerolls = 0; force = true
+  local nd = shopNewDay(shop.day)
+  if nd then
+    shop.day = nd; shop.rerolls = 0; force = true
   end
+  local day = shop.day
   self:FeaturedSkin()
   if not force and #shop.stock > 0 then return end
-  local seed = tonumber(day) * 7 + shop.rerolls * 7919 + (self.db.taps % 997)
+  local seed = (tonumber(day) or 0) * 7 + shop.rerolls * 7919 + (self.db.taps % 997)
   local rnd = seededRandom(seed)
   local weights = { 30, 30, 22, 13, 5 }
   local stock, used = {}, {}
@@ -1791,18 +1810,44 @@ function TCF:BuyRaceAccessory()
   return true
 end
 
+-- (1.9.0) The login treat's day is the server's (Faire.lua TCF.FaireNewDay): only a later server day gives
+-- the next one, so moving the computer's clock back and forth can't. (Before, any change of the
+-- computer's date gave another treat.)
+local function serverNow()
+  if GetServerTime then
+    local ok, t = pcall(GetServerTime)
+    if ok and type(t) == "number" and not TCF.IsSecret(t) and t > 0 then return t end
+  end
+  return time()
+end
+
+-- the login treat: 50 TapCoins and 10 more for each day of the streak, up to 10 days (60 to 150; 1.9.0,
+-- was 15 + 3 a day)
+function TCF.DailyTreat(streak) return 50 + 10 * min(max(1, tonumber(streak) or 1), 10) end
+
+-- the server's day before today, "YYYYMMDD": noon of the previous calendar day, so 23/25-hour DST days
+-- can't skip or repeat a day
+function TCF.DailyYesterday()
+  local y = date("*t", serverNow())
+  y.day, y.hour, y.min, y.sec, y.isdst = y.day - 1, 12, 0, 0, nil
+  return date("%Y%m%d", time(y))
+end
+
 function TCF:CheckDaily()
   local d = self.db.daily
-  local t = today()
-  if d.last == t then return end
-  -- noon of the previous calendar day, so 23/25-hour DST days can't skip or repeat a day
-  local y = date("*t")
-  y.day, y.hour, y.min, y.sec, y.isdst = y.day - 1, 12, 0, 0, nil
-  local yesterday = date("%Y%m%d", time(y))
+  local t
+  if TCF.FaireNewDay then
+    t = TCF.FaireNewDay(d.last)
+    if not t then return end
+  else
+    t = today()
+    if d.last == t then return end
+  end
+  local yesterday = TCF.DailyYesterday()
   d.streak = (d.last == yesterday) and (d.streak + 1) or 1
   d.best = max(d.best, d.streak)
   d.last = t
-  local bonus = 15 + 3 * min(d.streak, 10)
+  local bonus = TCF.DailyTreat(d.streak)
   self:AddCoins(bonus)
   self:Print(string.format("Daily treat: +%d TapCoins (streak: %d day%s).", bonus, d.streak, d.streak == 1 and "" or "s"))
 end

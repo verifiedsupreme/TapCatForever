@@ -132,7 +132,7 @@ TCF.UI.Builders.expeditions = function(page, win)
       local function an(n) return (n:match("^[AEIOUaeiou]") and "an " or "a ") .. n end
       -- (1.8.0) a pouch is Prize Tickets for the Ticket Jar now (FairePouches.lua)
       local rewards = string.format("Rewards: %d XP for each cat, about %d TapCoins and a %d%% chance of %s.",
-        floor(e.dur / 60 * 5), floor(e.coins * 0.5), floor(e.chest[2] * 100 + 0.5), TCF.ChestRewardText(e.chest[1], "expedition"))
+        floor(e.dur / 60 * 5), floor(e.coins * TCF.EXPEDITION_WIN_SHARE), floor(e.chest[2] * 100 + 0.5), TCF.ChestRewardText(e.chest[1], "expedition"))
       if e.rolls > 0 then
         rewards = rewards .. string.format(" Also %d bonus roll%s with a %d%% chance each of %s.", e.rolls, e.rolls == 1 and "" or "s",
           floor(TCF.ExpeditionBonusChance(e) * 100 + 0.5), TCF.ChestRewardText(e.chest[1] == "heroic" and "strong" or "pouch", "expedition"))

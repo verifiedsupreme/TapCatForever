@@ -13,7 +13,7 @@
 -- at most DUNGEON_CHESTS_PER_DAY dungeons a day roll them, so repeat runs can't farm skins.
 local ADDON, TCF = ...
 
-local BOSS_COINS = { party = 5, raid = 10 }
+local BOSS_COINS = { party = 15, raid = 30 }   -- (1.9.0, was 5 / 10)
 local RESUME_SECONDS = 30 * 60    -- coming back within this keeps the run (bosses and time) going
 local DUNGEON_REPEAT = 18 * 3600  -- the same dungeon pays its chest again after this
 local WEEK = 7 * 86400

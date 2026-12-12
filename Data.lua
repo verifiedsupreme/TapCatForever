@@ -10,9 +10,11 @@ TCF.ICON = "Interface\\Icons\\"
 TCF.RARITY = {
   { name = "Common",    color = c(1.00, 1.00, 1.00), hex = "ffffffff", price = 60,   salvage = 15 },
   { name = "Uncommon",  color = c(0.12, 1.00, 0.00), hex = "ff1eff00", price = 180,  salvage = 45 },
-  { name = "Rare",      color = c(0.00, 0.44, 0.87), hex = "ff0070dd", price = 500,  salvage = 120 },
-  { name = "Epic",      color = c(0.64, 0.21, 0.93), hex = "ffa335ee", price = 1500, salvage = 350 },
-  { name = "Legendary", color = c(1.00, 0.50, 0.00), hex = "ffff8000", price = 5000, salvage = 1000 },
+  -- (1.9.0) Daily Wares: Rare 1,000, Epic 3,000, Legendary 12,500 (was 500 / 1,500 / 5,000); Common and
+  -- Uncommon stay cheap for new players, salvage stays
+  { name = "Rare",      color = c(0.00, 0.44, 0.87), hex = "ff0070dd", price = 1000,  salvage = 120 },
+  { name = "Epic",      color = c(0.64, 0.21, 0.93), hex = "ffa335ee", price = 3000,  salvage = 350 },
+  { name = "Legendary", color = c(1.00, 0.50, 0.00), hex = "ffff8000", price = 12500, salvage = 1000 },
 }
 
 ---------------------------------------------------------------- slots
@@ -488,6 +490,8 @@ TCF.RACE_ITEM = {
 --   { kind = "craft", prof, mats = { [mat] = n }, skill }           a profession recipe
 -- overlay art "pat_<name>" draws fur pattern <name> from tools/make_vector.py (PAT).
 -- { id, name, rarity, fur, alpha, overlay {art, c1, c2}, eyes, mane, price, icon, drop, display3d, ach, get }
+-- (1.9.0) shop prices: Rare skins x2 (3,600 to 5,000), Epic and Legendary x2.5 (15,000 to 30,000); Common and
+-- Uncommon stay as they were (300 to 800). Skins a cat already owns stay owned.
 local SKINS = {
   { "skin_orange",       "Orange Tabby",            1, c(1.00, 0.66, 0.32), 1,   { "pat_tabby", c(0.75, 0.40, 0.15) },   nil,                 nil, nil,  "INV_Box_PetCarrier_01", nil, 5554 },
   { "skin_silvertabby",  "Silver Tabby",            1, c(0.78, 0.80, 0.85), 1,   { "pat_tabby", c(0.40, 0.42, 0.48) },   nil,                 nil, 350,  "INV_Box_PetCarrier_01", nil, 5555 },
@@ -496,19 +500,19 @@ local SKINS = {
   { "skin_siamese",      "Siamese",                 2, c(0.96, 0.90, 0.80), 1,   { "pat_points", c(0.40, 0.28, 0.22) },  c(0.40, 0.70, 1.00), nil, 600,  "INV_Box_PetCarrier_01", nil, 5585 },
   { "skin_cornishrex",   "Cornish Rex",             2, c(0.86, 0.76, 0.66), 1,   nil,                                    nil,                 nil, 500,  "INV_Box_PetCarrier_01", nil, 5586 },
   { "skin_whitekitten",  "White Kitten",            2, c(1.00, 1.00, 1.00), 1,   nil,                                    c(0.45, 0.75, 1.00), nil, 600,  "INV_Box_PetCarrier_01", nil, 9990 },
-  { "skin_calico",       "Calico",                  3, c(1.00, 0.96, 0.90), 1,   { "pat_calico", c(0.95, 0.58, 0.25), c(0.22, 0.20, 0.22) }, nil, nil, 1800, "INV_Box_PetCarrier_01", nil, 11709 },
-  { "skin_frostsaber",   "Striped Frostsaber",      3, c(0.95, 0.97, 1.00), 1,   { "skin_stripes", c(0.55, 0.62, 0.75) }, c(0.50, 0.80, 1.00), nil, 1800, "Ability_Mount_WhiteTiger", nil, 6080 },
-  { "skin_nightsaber",   "Striped Nightsaber",      3, c(0.36, 0.28, 0.46), 1,   { "skin_stripes", c(0.16, 0.12, 0.22) }, c(0.80, 0.60, 1.00), nil, 1800, "Ability_Mount_BlackPanther", nil, 6448 },
-  { "skin_spotted",      "Spotted Frostsaber",      3, c(0.95, 0.97, 1.00), 1,   { "pat_leopard", c(0.55, 0.60, 0.72) },  c(0.50, 0.80, 1.00), nil, 2000, "Ability_Mount_WhiteTiger", nil, 6444 },
-  { "skin_panther",      "Black Nightsaber",        3, c(0.16, 0.15, 0.18), 1,   nil,                                     c(1.00, 0.85, 0.20), nil, 1800, "Ability_Mount_BlackPanther", nil, 9991 },
-  { "skin_darkmoon",     "Darkmoon Kitty",          3, c(0.92, 0.58, 0.88), 1,   { "skin_stars", c(1.00, 1.00, 0.70) },   nil,                 nil, 2500, "INV_Misc_Ticket_Darkmoon_01", nil, 94713 },
-  { "skin_winterspring", "Winterspring Frostsaber", 4, c(0.82, 0.92, 1.00), 1,   { "skin_stripes", c(0.62, 0.80, 1.00) }, c(0.40, 0.90, 1.00), nil, 7000, "Ability_Mount_PinkTiger", nil, 10426 },
-  { "skin_mech",         "X-995 Mechanocat",        4, c(0.60, 0.63, 0.68), 1,   { "skin_plates", c(0.35, 0.37, 0.42), c(0.95, 0.80, 0.40) }, c(1.00, 0.30, 0.20), nil, 6000, "INV_Gizmo_01", nil, 92666 },
-  { "skin_fel",          "Felsaber",                4, c(0.38, 0.85, 0.30), 1,   { "skin_stripes", c(0.15, 0.42, 0.10) }, c(0.90, 1.00, 0.30), nil, 7000, "Spell_Shadow_SummonFelHunter", nil, 67575 },
-  { "skin_lion",         "Golden War Lion",         4, c(1.00, 0.82, 0.42), 1,   nil,                                     nil, c(0.78, 0.46, 0.16), 12000, "INV_Misc_Head_Dragon_Bronze", nil, 73817 },
-  { "skin_lynx",         "Vermillion Lynx",         4, c(0.95, 0.40, 0.25), 1,   { "skin_stripes", c(0.55, 0.15, 0.10) }, c(1.00, 0.85, 0.30), nil, 6500, "Ability_Mount_JungleTiger", nil, 119544 },
-  { "skin_manasaber",    "Arcanist's Manasaber",    4, c(0.45, 0.40, 0.85), 1,   { "skin_stars", c(0.70, 0.90, 1.00) },   c(0.60, 0.90, 1.00), nil, 8000, "Spell_Holy_MagicalSentry", nil, 81468 },
-  { "skin_spectral",     "Spectral Tiger",          5, c(0.45, 1.00, 0.90), 0.6, { "skin_stripes", c(0.20, 0.60, 0.60) }, c(0.60, 1.00, 1.00), nil, 12000, "Ability_Mount_JungleTiger", nil, 21973 },
+  { "skin_calico",       "Calico",                  3, c(1.00, 0.96, 0.90), 1,   { "pat_calico", c(0.95, 0.58, 0.25), c(0.22, 0.20, 0.22) }, nil, nil, 3600, "INV_Box_PetCarrier_01", nil, 11709 },
+  { "skin_frostsaber",   "Striped Frostsaber",      3, c(0.95, 0.97, 1.00), 1,   { "skin_stripes", c(0.55, 0.62, 0.75) }, c(0.50, 0.80, 1.00), nil, 3600, "Ability_Mount_WhiteTiger", nil, 6080 },
+  { "skin_nightsaber",   "Striped Nightsaber",      3, c(0.36, 0.28, 0.46), 1,   { "skin_stripes", c(0.16, 0.12, 0.22) }, c(0.80, 0.60, 1.00), nil, 3600, "Ability_Mount_BlackPanther", nil, 6448 },
+  { "skin_spotted",      "Spotted Frostsaber",      3, c(0.95, 0.97, 1.00), 1,   { "pat_leopard", c(0.55, 0.60, 0.72) },  c(0.50, 0.80, 1.00), nil, 4000, "Ability_Mount_WhiteTiger", nil, 6444 },
+  { "skin_panther",      "Black Nightsaber",        3, c(0.16, 0.15, 0.18), 1,   nil,                                     c(1.00, 0.85, 0.20), nil, 3600, "Ability_Mount_BlackPanther", nil, 9991 },
+  { "skin_darkmoon",     "Darkmoon Kitty",          3, c(0.92, 0.58, 0.88), 1,   { "skin_stars", c(1.00, 1.00, 0.70) },   nil,                 nil, 5000, "INV_Misc_Ticket_Darkmoon_01", nil, 94713 },
+  { "skin_winterspring", "Winterspring Frostsaber", 4, c(0.82, 0.92, 1.00), 1,   { "skin_stripes", c(0.62, 0.80, 1.00) }, c(0.40, 0.90, 1.00), nil, 17500, "Ability_Mount_PinkTiger", nil, 10426 },
+  { "skin_mech",         "X-995 Mechanocat",        4, c(0.60, 0.63, 0.68), 1,   { "skin_plates", c(0.35, 0.37, 0.42), c(0.95, 0.80, 0.40) }, c(1.00, 0.30, 0.20), nil, 15000, "INV_Gizmo_01", nil, 92666 },
+  { "skin_fel",          "Felsaber",                4, c(0.38, 0.85, 0.30), 1,   { "skin_stripes", c(0.15, 0.42, 0.10) }, c(0.90, 1.00, 0.30), nil, 17500, "Spell_Shadow_SummonFelHunter", nil, 67575 },
+  { "skin_lion",         "Golden War Lion",         4, c(1.00, 0.82, 0.42), 1,   nil,                                     nil, c(0.78, 0.46, 0.16), 30000, "INV_Misc_Head_Dragon_Bronze", nil, 73817 },
+  { "skin_lynx",         "Vermillion Lynx",         4, c(0.95, 0.40, 0.25), 1,   { "skin_stripes", c(0.55, 0.15, 0.10) }, c(1.00, 0.85, 0.30), nil, 16250, "Ability_Mount_JungleTiger", nil, 119544 },
+  { "skin_manasaber",    "Arcanist's Manasaber",    4, c(0.45, 0.40, 0.85), 1,   { "skin_stars", c(0.70, 0.90, 1.00) },   c(0.60, 0.90, 1.00), nil, 20000, "Spell_Holy_MagicalSentry", nil, 81468 },
+  { "skin_spectral",     "Spectral Tiger",          5, c(0.45, 1.00, 0.90), 0.6, { "skin_stripes", c(0.20, 0.60, 0.60) }, c(0.60, 1.00, 1.00), nil, 30000, "Ability_Mount_JungleTiger", nil, 21973 },
   -- rare boss drops
   { "skin_zulian",       "Swift Zulian Tiger",      5, c(1.00, 0.55, 0.15), 1,   { "skin_stripes", c(0.12, 0.08, 0.05) }, c(0.40, 1.00, 0.40), nil, nil,  "Ability_Mount_JungleTiger", { "High Priest Thekal", 0.03 }, 15290 },
   { "skin_skeletal",     "Skeletal Cat",            5, c(0.24, 0.22, 0.27), 1,   { "skin_bones", c(0.92, 0.90, 0.82) },   c(0.40, 1.00, 0.60), nil, nil,  "Ability_Mount_Undeadhorse", { "Baron Rivendare", 0.03 }, 94713 },
@@ -528,9 +532,9 @@ local SKINS = {
   { "skin_dalmatian",    "Dalmatian Cat",           2, c(0.98, 0.98, 0.97), 1,   { "pat_dalmatian", c(0.14, 0.13, 0.15) }, c(0.40, 0.70, 1.00), nil, 700, "INV_Box_PetCarrier_01", nil, nil, nil, nil },
   { "skin_tortie",       "Tortoiseshell",           2, c(0.24, 0.17, 0.13), 1,   { "pat_tortie", c(0.90, 0.48, 0.18), c(1.00, 0.82, 0.55) }, c(1.00, 0.75, 0.25), nil, 800, "Ability_Druid_CatForm", nil, nil, nil, nil },
   { "skin_snowshoe",     "Snowshoe",                2, c(0.98, 0.95, 0.90), 1,   { "pat_snowshoe", c(0.42, 0.32, 0.26), c(1.00, 1.00, 1.00) }, c(0.40, 0.70, 1.00), nil, 800, "INV_Box_PetCarrier_01", nil, nil, nil, nil },
-  { "skin_bengal",       "Bengal",                  3, c(0.95, 0.68, 0.32), 1,   { "pat_bengal", c(0.30, 0.18, 0.10), c(0.80, 0.42, 0.12) }, c(0.55, 0.85, 0.35), nil, 2000, "Ability_Mount_JungleTiger", nil, nil, nil, nil },
-  { "skin_mainecoon",    "Maine Coon",              3, c(0.62, 0.45, 0.30), 1,   { "pat_tabby", c(0.32, 0.22, 0.14) },   c(1.00, 0.80, 0.30), c(0.72, 0.56, 0.40), 2500, "INV_Chest_Fur", nil, nil, nil, nil },
-  { "skin_strawberry",   "Strawberry Sweetheart",   3, c(0.96, 0.40, 0.48), 1,   { "pat_hearts", c(1.00, 0.96, 0.97), c(0.35, 0.80, 0.30) }, nil, nil, 2500, "INV_ValentinesCandy", nil, nil, nil, nil },
+  { "skin_bengal",       "Bengal",                  3, c(0.95, 0.68, 0.32), 1,   { "pat_bengal", c(0.30, 0.18, 0.10), c(0.80, 0.42, 0.12) }, c(0.55, 0.85, 0.35), nil, 4000, "Ability_Mount_JungleTiger", nil, nil, nil, nil },
+  { "skin_mainecoon",    "Maine Coon",              3, c(0.62, 0.45, 0.30), 1,   { "pat_tabby", c(0.32, 0.22, 0.14) },   c(1.00, 0.80, 0.30), c(0.72, 0.56, 0.40), 5000, "INV_Chest_Fur", nil, nil, nil, nil },
+  { "skin_strawberry",   "Strawberry Sweetheart",   3, c(0.96, 0.40, 0.48), 1,   { "pat_hearts", c(1.00, 0.96, 0.97), c(0.35, 0.80, 0.30) }, nil, nil, 5000, "INV_ValentinesCandy", nil, nil, nil, nil },
   -- more Adventure boss drops
   { "skin_ragefire",     "Ragefire Cinder Cat",     3, c(0.24, 0.21, 0.22), 1,   { "pat_lava", c(1.00, 0.50, 0.12), c(1.00, 0.85, 0.30) }, c(1.00, 0.60, 0.15), nil, nil, "Spell_Fire_Immolation", { "Taragaman the Hungerer", 0.05 }, nil, nil, nil },
   { "skin_defias",       "Defias Bandit Cat",       3, c(0.58, 0.52, 0.48), 1,   { "pat_bandit", c(0.80, 0.14, 0.12), c(0.36, 0.24, 0.16) }, c(1.00, 0.85, 0.30), nil, nil, "INV_Misc_Bandana_03", { "Edwin VanCleef", 0.04 }, nil, nil, nil },
@@ -719,17 +723,18 @@ end
 
 ---------------------------------------------------------------- chests
 -- coins: TapCoins a chest sometimes holds on top of its contents (TCF:RollChestCoins in Core.lua):
--- about 60% of chests none, 35% a tiny amount, 5% a big handful
+-- about 60% of chests none, 35% a tiny amount, 5% a big handful (1.9.0: every range doubled)
 TCF.CHESTS = {
   -- (1.8.0) legacy: no longer drops or sells (Prize Tickets instead, FairePouches.lua). Old ones still
   -- open, and Silas Darkmoon trades or bundles them.
   { key = "pouch",  name = "Cat Treat Pouch",        plural = "Cat Treat Pouches",        legacy = true, icon = "INV_Misc_Bag_10",
-    weights = { 62, 28, 9, 1, 0 },  coins = { tiny = { 2, 5 }, big = { 40, 80 } },
+    weights = { 62, 28, 9, 1, 0 },  coins = { tiny = { 4, 10 }, big = { 80, 160 } },
     desc = "An old pouch from before the Darkmoon Faire. Mostly Uncommon. Sometimes Rare, rarely Epic." },
-  { key = "strong", name = "Adventurer's Strongbox", plural = "Adventurer's Strongboxes", cost = 450,  icon = "INV_Box_02",
-    weights = { 0, 55, 33, 10, 2 }, coins = { tiny = { 3, 8 }, big = { 80, 150 } }, desc = "Uncommon or better, with some Epics." },
-  { key = "heroic", name = "Heroic Cache",           plural = "Heroic Caches",            cost = 1600, icon = "INV_Box_04",
-    weights = { 0, 0, 54, 38, 8 },  legendary = 0.002, coins = { tiny = { 5, 15 }, big = { 150, 300 } },
+  -- (1.9.0) Strongbox 800 and Heroic Cache 2,500 (was 450 / 1,600)
+  { key = "strong", name = "Adventurer's Strongbox", plural = "Adventurer's Strongboxes", cost = 800,  icon = "INV_Box_02",
+    weights = { 0, 55, 33, 10, 2 }, coins = { tiny = { 6, 16 }, big = { 160, 300 } }, desc = "Uncommon or better, with some Epics." },
+  { key = "heroic", name = "Heroic Cache",           plural = "Heroic Caches",            cost = 2500, icon = "INV_Box_04",
+    weights = { 0, 0, 54, 38, 8 },  legendary = 0.002, coins = { tiny = { 10, 30 }, big = { 300, 600 } },
     desc = "Rare or Epic gear for your level. At level 60, a tiny chance of a real Legendary.",
     -- what its opening reel shows besides the prize (ChestReel.lua): big prizes (chase, locked
     -- below the level they need), shop skins, Epic or better cosmetics, Epic and Rare gear
@@ -739,12 +744,12 @@ TCF.CHESTS = {
   -- a little Epic, never a Legendary. Comes from finishing dungeons (Adventure and real WoW)
   -- and from dungeon expeditions.
   { key = "dungeon", name = "Dungeon Chest",       plural = "Dungeon Chests",                        icon = "INV_Box_01",
-    weights = { 0, 25, 67, 8, 0 },  gearOnly = true, dungeonLoot = true, coins = { tiny = { 3, 8 }, big = { 80, 150 } },
+    weights = { 0, 25, 67, 8, 0 },  gearOnly = true, dungeonLoot = true, coins = { tiny = { 6, 16 }, big = { 160, 300 } },
     desc = "Dungeon boss gear near your level. Mostly Rare, some Uncommon, a little Epic." },
   -- raid-only: never sold (no cost), always gear (gearOnly): Epic boss loot from the raids the
   -- cat has reached in Adventure (raidLoot), and now and then a real Legendary
   { key = "raid",   name = "Raider's Hoard",         plural = "Raider's Hoards",                       icon = "INV_Box_03",
-    weights = { 0, 0, 0, 1, 0 },    legendary = 0.01, gearOnly = true, raidLoot = true, coins = { tiny = { 5, 15 }, big = { 150, 300 } },
+    weights = { 0, 0, 0, 1, 0 },    legendary = 0.01, gearOnly = true, raidLoot = true, coins = { tiny = { 10, 30 }, big = { 300, 600 } },
     desc = "Epic raid boss gear. A small chance of a real Legendary." },
 }
 TCF.CHEST_BY_KEY = {}

@@ -35,7 +35,7 @@ def check(seed, load_addon):
       local chat0 = #_chat
       login("Kittyhawk")
       -- (the daily treat comes on top)
-      ck(T.db.coins >= 1000 + T.CARE_COINS and T.db.coins < 1000 + T.CARE_COINS + 60, "150 TapCoins once per account: " .. T.db.coins)
+      ck(T.db.coins >= 1000 + T.CARE_COINS and T.db.coins <= 1000 + T.CARE_COINS + T.DailyTreat(10), "150 TapCoins once per account: " .. T.db.coins)
       local whites, worn = 0, 0
       local eq = T:GearEquipped("MAGE")
       for id, n in pairs(T:Bag("MAGE")) do

@@ -20,6 +20,9 @@ local CONFETTI = 36
 local CONF_COLORS = { { 1, 0.36, 0.36 }, { 1, 0.8, 0.2 }, { 0.35, 0.75, 1 }, { 0.5, 0.9, 0.4 }, { 1, 0.55, 0.85 }, { 0.75, 0.55, 1 } }
 local HOW_W = 356   -- the How to play box: as wide as the gap between the two cats' roll bubbles
 local NOTE_ROLL = "Rolls with a friend use the game's /roll, so they also show in chat for your group like a normal /roll."
+-- the last roll lands this long after it pops up: the loser flops, the winner jumps, and only then do the
+-- result line, the Casino's stats line and the TapCoins on screen show how it went (TCF:CasinoVeil)
+local LAND = 0.7
 
 local function now() return GetTime and GetTime() or 0 end
 local function coins(n) return TCF.UI.coinStr(n, 13) end
@@ -266,7 +269,7 @@ function TCF.UI.CasinoDeathRoll(container, win)
   v.modeFriend:SetPoint("LEFT", v.modeHouse, "RIGHT", 4, 0)
   U.Tip(v.modeHouse, function(tt)
     tt:AddLine("Against the house cat", 1, 0.82, 0)
-    tt:AddLine("A coin flip decides who rolls first. Win and you get " .. TCF:CasinoHousePayText() .. " times your bet back.", 1, 1, 1, true)
+    tt:AddLine("A coin flip decides who rolls first. Win and you get " .. TCF:CasinoHousePayText() .. " times your bet back" .. TCF:CasinoLuckyPayClause() .. ".", 1, 1, 1, true)
     tt:AddLine(TCF:CasinoLuckyText(), 0.4, 1, 0.4, true)
   end)
   U.Tip(v.modeFriend, function(tt)
@@ -423,9 +426,11 @@ function Scene:SetGame(g)
   self:Refresh(true)
 end
 
--- a game is running (either game): the mode and the game can't change
+-- a game is running (either game), or rock paper scissors is still showing its last signs: the mode, the
+-- game and the bet can't change
 function Scene:Locked()
   if DR.Busy() then return true end
+  if self.RPSAnimating and self:RPSAnimating() then return true end
   local R = TCF.RPS
   return R and R.Busy() or false
 end
@@ -667,6 +672,8 @@ function Scene:Refresh(full)
     btn, btnOn = "Start", hi >= lo
   end
   if hi < lo and not kind then status = string.format("You need at least %s to play.", coins(lo * 2)) end
+  -- the last roll is still landing: the result line waits for it (and a new game for the result)
+  if self.unveilAt and ((kind == "solo" and g.over) or (kind == "duel" and g.state == "over")) then status, btnOn = "", false end
   if self.msg then status = "|cffff8080" .. self.msg .. "|r" end
   if DR.refunded and DR.refunded > 0 then
     status = string.format("Your game with a friend was called off by the reload. Your %s bet came back.", coins(DR.refunded))
@@ -681,8 +688,8 @@ function Scene:Refresh(full)
     self.note:SetText(NOTE_ROLL)
     self.note2:SetText("Each turn has 60 seconds: if you don't roll in time, you lose. A reload or leaving the group calls the duel off.")
   else
-    self.note:SetText("Who rolls first is a coin flip. Win and you get " .. TCF:CasinoHousePayText() .. " times your bet back.")
-    self.note2:SetText(TCF:CasinoLuckyText())
+    self.note:SetText("Who rolls first is a coin flip. Win and you get " .. TCF:CasinoHousePayText() .. " times your bet back" .. TCF:CasinoLuckyPayClause() .. ".")
+    self.note2:SetText(TCF:CasinoLuckyShortText())
   end
 end
 
@@ -698,7 +705,7 @@ function Scene:HowTo()
   return { "1. You and the house cat bet the same amount.",
            "2. A coin flip picks who rolls first: 1 to 1,000 (or the start you picked).",
            "3. Each next roll is 1 to the number just rolled.",
-           "4. Whoever rolls a 1 loses. Beat the house cat and you get " .. TCF:CasinoHousePayText() .. " times your bet back.",
+           "4. Whoever rolls a 1 loses. Beat the house cat and you get " .. TCF:CasinoHousePayText() .. " times your bet back" .. TCF:CasinoLuckyPayClause() .. ".",
            TCF:CasinoLuckyText() }
 end
 
@@ -726,6 +733,7 @@ function Scene:ResetAnims()
   end
   for _, c in ipairs(self.conf) do c.on = false; c.tex:Hide() end
   self.rangeTween = nil
+  self.unveilAt, self.unveilGame = nil, nil   -- (a veil left on comes off with the Casino page's next update)
   if self.ResetRPS then self:ResetRPS() end
 end
 
@@ -750,15 +758,19 @@ end
 
 -- the end: loser flops, winner jumps in confetti
 function Scene:OnEnd(loserSide)
-  local t = now() + 0.7    -- after the last number has popped
+  local t = now() + LAND    -- after the last number has popped
   local loser = loserSide == "L" and self.L or self.R
   local winner = loserSide == "L" and self.R or self.L
   loser.defeatT = t
   local r, g, b = furColor(loser.look)
   loser.flop[1]:SetVertexColor(r, g, b)
   winner.winT = t
-  self.confAt, self.confSide = t, winner
-  if winner == self.L then TCF:PlaySound("loot") end
+  self.confAt, self.confSide = t, winner   -- (the win sound plays with the confetti, not before)
+end
+
+-- the result is in: the result line, the stats line and the TapCoins wait until the last roll lands
+function Scene:Landing(game)
+  self.unveilAt, self.unveilGame = now() + LAND, game
 end
 
 local function burst(v, s)
@@ -870,7 +882,16 @@ function Scene:Animate(e)
   end
   if self.confAt and t >= self.confAt then
     burst(self, self.confSide)
+    if self.confSide == self.L then TCF:PlaySound("loot") end
     self.confAt = nil
+  end
+  if self.unveilAt and t >= self.unveilAt then
+    local game = self.unveilGame
+    self.unveilAt, self.unveilGame = nil, nil
+    if TCF.CasinoUnveil then TCF:CasinoUnveil(game) end
+    self:Refresh(true)
+    local cv = TCF.casinoView
+    if cv and cv.Refresh then cv:Refresh(true) end
   end
   local h = self.ch
   for _, c in ipairs(self.conf) do
@@ -900,9 +921,9 @@ DR.OnChange = function(ev, kind, a, b, c)
     if ev == "roll" and showing == kind and visible then
       v:OnRoll(a, b, c)
     elseif ev == "end" and showing == kind and visible then
-      if kind == "solo" then v:OnEnd(a == "me" and "R" or "L")
-      elseif a == "win" then v:OnEnd("R")
-      elseif a == "lose" then v:OnEnd("L") end
+      if kind == "solo" then v:OnEnd(a == "me" and "R" or "L"); v:Landing("deathroll")
+      elseif a == "win" then v:OnEnd("R"); v:Landing("deathroll")
+      elseif a == "lose" then v:OnEnd("L"); v:Landing("deathroll") end
     elseif ev == "start" or ev == "invite" then
       if ev == "start" then v:ResetAnims() end
     end
@@ -915,6 +936,12 @@ end
 DR.UI = { Scene = Scene, views = views, coins = coins, shortName = shortName, safeName = safeName, now = now,
           ART = ART, FONT = FONT, furColor = furColor, pendingInvite = pendingInvite, answer = answer,
           updatePrompt = updatePrompt, burst = burst }
+-- a death roll is still on its way to its result on screen (the Casino keeps its veil on until it lands)
+function DR.Revealing()
+  for _, v in ipairs(views) do if v.unveilAt and v.unveilGame == "deathroll" then return true end end
+  local _, running = TCF:DeathRollSolo()
+  return running and true or false
+end
 -- the game the Death roll view shows, for the Casino's stats line: "deathroll" or "rps"
 function DR.ViewGame()
   local v = views[1]

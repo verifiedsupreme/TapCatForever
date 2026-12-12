@@ -59,9 +59,13 @@ local function now() return GetTime and GetTime() or 0 end
 local function send(kind, ...) return DR.Send(kind, ...) end
 local base, isMe, inGroup = DR.Base, DR.IsMe, DR.InGroup
 
-function R.Payout(bet, lucky)
-  local n = lucky and TCF.CASINO_LUCKY and TCF.CASINO_LUCKY.pay_num or R.PAY_NUM
-  return floor(bet * n / R.PAY_DEN + 0.5)
+-- what a win pays back. luck (1.9.0): the part of the bet that plays at lucky odds (a number), or true for
+-- all of it (a game saved before 1.9.0); the rest pays house odds. Also returns the lucky part's share.
+function R.Payout(bet, luck)
+  local L = luck == true and bet or math.max(0, math.min(bet, tonumber(luck) or 0))
+  local n = TCF.CASINO_LUCKY and TCF.CASINO_LUCKY.pay_num or R.PAY_NUM
+  local back = L > 0 and floor(L * n / R.PAY_DEN + 0.5) or 0
+  return back + floor((bet - L) * R.PAY_NUM / R.PAY_DEN + 0.5), back
 end
 -- (1.6.7) best of 1, 3 or 5: the first to win 1, 2 or 3 rounds takes the game (ties don't count)
 R.BEST = { 1, 3, 5 }
@@ -161,16 +165,25 @@ function TCF:RPSSoloPlay(sign, bet, bo)
       if hi < lo then return false, string.format("You need at least %d TapCoins to play.", lo * 2) end
       return false, string.format("Bets go from %s to %s TapCoins right now.", TCF.Commas(lo), TCF.Commas(hi))
     end
-    local lucky = self.CasinoLucky and self:CasinoLucky() or false
-    local ok = self.CasinoBet and self:CasinoBet(bet, GAME) or (not self.CasinoBet and self:SpendCoins(bet))
-    if not ok then return false, "That bet can't be placed right now." end
+    -- (1.9.0) only the part of the bet that fits under today's lucky play plays at lucky odds
+    local lp = self.CasinoLuckyPart and self:CasinoLuckyPart(bet) or 0
+    -- the Casino's stats line shows this game when its result is on screen (TCF:CasinoVeil)
+    local veiled = self.CasinoVeil and self:CasinoVeil(GAME, true)
+    local ok = self.CasinoBet and self:CasinoBet(bet, GAME, nil, lp) or (not self.CasinoBet and self:SpendCoins(bet))
+    if not ok then
+      if veiled then self:CasinoUnveil(GAME) end
+      return false, "That bet can't be placed right now."
+    end
     bo = R.ValidBest(bo) and tonumber(bo) or 1
-    g = { bet = bet, house = DR.PickHouse(), round = 1, rounds = {}, bo = bo, wins = { me = 0, opp = 0 }, lucky = lucky }
+    g = { bet = bet, house = DR.PickHouse(), round = 1, rounds = {}, bo = bo, wins = { me = 0, opp = 0 }, lucky = lp > 0, luck = lp }
     solo, lastSolo = g, nil
   end
   local house = R.SIGNS[random(3)]
   -- (1.7.12) lucky odds: a tie a third of the time as usual, and of the rest you win 55%
-  if g.lucky then
+  -- (1.9.0: a round plays lucky as often as the lucky part's share of the bet)
+  local gl = tonumber(g.luck)   -- (a saved game's luck may be junk)
+  local share = gl and (g.bet > 0 and math.max(0, math.min(1, gl / g.bet)) or 0) or (g.lucky and 1 or 0)
+  if share > 0 and random() < share then
     local want
     local r = random()
     if r < 1 / 3 then want = "tie" elseif r < 1 / 3 + (2 / 3) * TCF.CASINO_LUCKY.rps_win then want = "win" else want = "lose" end
@@ -197,11 +210,13 @@ function TCF:RPSSoloPlay(sign, bet, bo)
     return true
   end
   g.over, g.result = true, res
-  local paid = 0
+  local paid, back = 0, 0
   if res == "win" then
-    paid = R.Payout(g.bet, g.lucky)
+    paid, back = R.Payout(g.bet, g.luck or g.lucky)
     if self.CasinoHold then self:CasinoHold(paid, GAME, nil, g.bet) else self:AddCoins(paid) end
   end
+  -- (1.9.0) the lucky part's result goes to today's lucky play (a game from before 1.9.0 has none)
+  if self.CasinoLuckSettle and tonumber(g.luck) then self:CasinoLuckSettle(g.luck, back) end
   g.paid = paid
   local st = store()
   st.rpsPlayed = (st.rpsPlayed or 0) + 1
@@ -279,10 +294,14 @@ local function settle(d)
   if d.settled or d.state == "over" then return end
   d.settled = true
   local won = d.loser == "opp"
+  -- what the scene hasn't shown yet stays off the screen until the picks are shown (TCF:CasinoVeil)
+  local veiled = TCF.CasinoVeil and TCF:CasinoVeil(GAME)
+  local before = TCF.db.coins or 0
   DR.Release(d.id)
   local delta = won and d.bet or -d.bet
   if TCF.CasinoSettleDuel then TCF:CasinoSettleDuel(delta, d.opp, d.bet, GAME)
   elseif delta > 0 then TCF:AddCoins(delta) else TCF:SpendCoins(-delta) end
+  if veiled then TCF:CasinoVeilCoins(GAME, (TCF.db.coins or 0) - before) end
   local st = store()
   st.rpsDuels = (st.rpsDuels or 0) + 1
   if won then st.rpsDuelsWon = (st.rpsDuelsWon or 0) + 1 end

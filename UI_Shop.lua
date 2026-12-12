@@ -293,7 +293,7 @@ TCF.UI.Builders.shop = function(page, win)
   reroll:SetPoint("TOPRIGHT", -14, -206)
   Tip(reroll, function(tt)
     tt:AddLine("Refresh the daily wares", 1, 0.82, 0)
-    tt:AddLine("The price doubles with each refresh, and resets at midnight.", 1, 1, 1, true)
+    tt:AddLine("The first refresh of the day costs 200 TapCoins. The price doubles with each one after that, up to 3,200, and resets at midnight.", 1, 1, 1, true)
   end)
   local cards = {}
   for i = 1, 3 do

@@ -105,16 +105,16 @@ def check(seed, load_addon):
       T.db.faire = nil
       f = T:FaireState()
 
-      -- Prize Tickets: direct sources pay in full, the Jar holds 30 a day, then 10 TapCoins a drop
+      -- Prize Tickets: direct sources pay in full, the Jar holds 30 a day, then 20 TapCoins a drop (1.9.0)
       local coins0 = T.db.coins
       ck(T:AddTickets(10, "quest") == 10 and f.tickets == 10, "direct tickets")
       ck(T:AddTickets(0, "x") == 0 and T:AddTickets(-5, "x") == 0 and T:AddTickets(0 / 0, "x") == 0 and f.tickets == 10, "no tickets from nothing")
       for i = 1, 9 do T:AddTickets(3, "adventure", true) end
       ck(f.tickets == 37 and T:FaireJar() == 27, "jar: 27 of 30")
       local g, c = T:AddTickets(5, "adventure", true)
-      ck(g == 3 and c == 10 and f.tickets == 40 and T:FaireJar() == 30, "jar: the last 3 fit, the rest pays 10 TapCoins")
+      ck(g == 3 and c == 20 and f.tickets == 40 and T:FaireJar() == 30, "jar: the last 3 fit, the rest pays 20 TapCoins")
       g, c = T:AddTickets(3, "adventure", true)
-      ck(g == 0 and c == 10 and f.tickets == 40 and T.db.coins == coins0 + 20, "a full jar pays 10 TapCoins a drop")
+      ck(g == 0 and c == 20 and f.tickets == 40 and T.db.coins == coins0 + 40, "a full jar pays 20 TapCoins a drop")
       ck(T:AddTickets(10, "quest") == 10 and f.tickets == 50, "a full jar never stops direct tickets")
       f.jar.day = "19990101"
       ck(T:FaireJar() == 0, "the jar empties on a new day")

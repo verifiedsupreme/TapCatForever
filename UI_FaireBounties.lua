@@ -73,9 +73,11 @@ function TCF.UI.BountyRow(r, i)
   U.Tip(r.reroll, function(tt)
     tt:AddLine("Reroll this bounty", 1, 0.82, 0)
     tt:AddLine("Swap it for a different bounty with the same goal tier, so it pays the same Prize Tickets. A bounty that fills while your cat fights is swapped for another one that does, if it was the only one.", 1, 1, 1, true)
-    tt:AddLine(string.format("Your first reroll each day is free. After that each one costs %d TapCoins.", F.REROLL_COST), 1, 1, 1, true)
+    local rc = F.REROLL_COSTS
+    tt:AddLine(string.format("Your first reroll each day is free. After that they cost %s, %s, then %s TapCoins each.",
+      TCF.Commas(rc[1]), TCF.Commas(rc[2]), TCF.Commas(rc[#rc])), 1, 1, 1, true)
     local cost = TCF:BountyRerollCost()
-    tt:AddLine(cost > 0 and string.format("Next reroll: %d TapCoins", cost) or "Next reroll: free", 0.4, 1, 0.4)
+    tt:AddLine(cost > 0 and string.format("Next reroll: %s TapCoins", TCF.Commas(cost)) or "Next reroll: free", 0.4, 1, 0.4)
     local ok, why = TCF:CanRerollBounty(i)
     if not ok and WHY[why] then tt:AddLine(WHY[why], 1, 0.4, 0.4, true) end
   end)
@@ -238,7 +240,7 @@ function TCF.UI.BountyStrip(qp, win)
   end)
   Tip(punchHot, function(tt)
     tt:AddLine("Faire Week punch card", 1, 0.82, 0)
-    tt:AddLine("Each day's Purse adds one stamp. The days don't need to be in a row, and the card starts over every Tuesday, so four days a week still earn two prizes.", 1, 1, 1, true)
+    tt:AddLine("Each day's Purse adds one stamp. The days don't need to be in a row, and the card starts over at the weekly reset, so four days a week still earn two prizes.", 1, 1, 1, true)
     for k = 1, F.PUNCH_SLOTS do
       local t = TCF.FairePunchText(k)
       if t then tt:AddLine(string.format("Stamp %d: %s", k, t), 0.88, 0.66, 1, true) end
@@ -404,4 +406,116 @@ function TCF.UI.BountyStrip(qp, win)
   end)
   s:SetScript("OnShow", function(self) self:Update() end)
   return s
+end
+
+---------------------------------------------------------------- (1.9.0) the weekly quest picker
+-- The weekly row (UI.lua's fourth quest row) has no quest until the player picks one: the row then says so
+-- with a Choose button, which opens a panel over the Quests page with every weekly the account can do,
+-- each with its goal and what it pays. Picking asks first, since it can't be changed until the weekly reset.
+function TCF.UI.WeeklyPicker(qp, row)
+  local U = TCF.UI
+  local Text, Button = U.Text, U.Button
+  local MAXC = 6
+  local panel = U.Panel(qp, 508, 380, 0.97)
+  panel:SetPoint("TOP", 0, -40)
+  if panel.SetFrameLevel and qp.GetFrameLevel then panel:SetFrameLevel((qp:GetFrameLevel() or 1) + 20) end
+  if panel.SetBackdropBorderColor then panel:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 1) end
+  panel:EnableMouse(true)
+  panel:Hide()
+  local title = Text(panel, "GameFontNormalLarge", "Pick this week's quest", "LEFT"); title:SetPoint("TOPLEFT", 16, -14)
+  local sub = Text(panel, "GameFontHighlightSmall", nil, "LEFT"); sub:SetPoint("TOPLEFT", 16, -38); sub:SetWidth(476)
+  local close = Button(panel, "Close", 80, 22, function() panel:Hide() end)
+  close:SetPoint("TOPRIGHT", -10, -10)
+  local opts = {}
+  for k = 1, MAXC do
+    local o = U.Panel(panel, 484, 46, 0.85)
+    o:SetPoint("TOP", 0, -78 - (k - 1) * 50)
+    o.icon = o:CreateTexture(nil, "ARTWORK"); o.icon:SetSize(34, 34); o.icon:SetPoint("LEFT", 8, 0)
+    o.name = Text(o, "GameFontNormal", nil, "LEFT"); o.name:SetPoint("TOPLEFT", o.icon, "TOPRIGHT", 8, -1)
+    -- (the goal line has the whole width up to the Pick button: what it pays sits on the name's line)
+    o.goal = Text(o, "GameFontHighlightSmall", nil, "LEFT"); o.goal:SetPoint("BOTTOMLEFT", o.icon, "BOTTOMRIGHT", 8, 1)
+    o.goal:SetWidth(340)
+    if o.goal.SetWordWrap then o.goal:SetWordWrap(false) end
+    o.pick = Button(o, "Pick", 70, 22, function()
+      local tpl = o.tpl
+      if not tpl then return end
+      confirm(string.format("Pick %s for this week? %s Only what you do from now counts, and you can't change it until the weekly reset.", tpl[1], o.goalText or ""), function()
+        local ok, why = TCF:PickWeekly(tpl[1])
+        if ok then panel:Hide() elseif why then TCF:Print(why, true) end
+      end)
+    end)
+    o.pick:SetPoint("RIGHT", -8, 0)
+    o.pays = Text(o, "GameFontHighlightSmall", nil, "RIGHT"); o.pays:SetPoint("TOPRIGHT", o, "TOPRIGHT", -86, -7)
+    -- the whole story on hover: the goal, about how long it takes, and why it can't be picked now
+    U.Tip(o, function(tt)
+      if not o.tpl then return end
+      tt:AddLine(o.tpl[1], 1, 0.82, 0)
+      tt:AddLine(o.goalText or "", 1, 1, 1, true)
+      if o.effort then tt:AddLine("That takes " .. o.effort .. ".", 0.8, 0.8, 0.8, true) end
+      if o.block then tt:AddLine(o.block, 1, 0.4, 0.4, true) end
+    end)
+    o:EnableMouse(true)
+    opts[k] = o
+  end
+
+  local p = { panel = panel }
+  -- what a weekly pays, as the row and the panel show it
+  local function paysText()
+    local tk = TCF.FAIRE and TCF.FAIRE.WEEKLY_TICKETS or 0
+    return string.format("%s  |T%s:14:14|t%d  |T%s:14:14|t", TCF.Commas(TCF.WEEKLY_QUEST_COINS),
+      TCF.Icon(TCF.FAIRE and TCF.FAIRE.TICKET_ICON or "INV_Misc_Ticket_Darkmoon_01"), tk, TCF.Icon(TCF.CHEST_BY_KEY.strong.icon))
+  end
+  function p:Refresh()
+    local list = TCF:WeeklyChoices()
+    local tk = TCF.FAIRE and TCF.FAIRE.WEEKLY_TICKETS or 0
+    local q = TCF.db.quests
+    local wleft = max(0, TCF.QuestWeekEnd(q and q.week) - (TCF.ProfNow and TCF.ProfNow() or time()))
+    sub:SetText(string.format("Each pays %s TapCoins, an Adventurer's Strongbox and %d Prize Tickets, once for your account. Only the quest you pick counts, from the moment you pick it, and it stays until the weekly reset. %dd %dh left this week.",
+      TCF.Commas(TCF.WEEKLY_QUEST_COINS), tk, floor(wleft / 86400), floor(wleft % 86400 / 3600)))
+    for k, o in ipairs(opts) do
+      local tpl = list[k]
+      o.tpl = tpl
+      if tpl then
+        local goal, unit = tpl[4][1], tonumber(tpl[7])
+        o.goalText = string.format(tpl[2], TCF.Commas(unit and floor(goal / unit) or goal))
+        o.effort = TCF.WEEKLY_EFFORT and TCF.WEEKLY_EFFORT[tpl[1]] or nil
+        o.block = TCF:WeeklyPickBlock(tpl)
+        o.icon:SetTexture(TCF.Icon(tpl[6]))
+        o.icon:SetDesaturated(o.block and true or false)
+        o.name:SetText(tpl[1])
+        if o.block then
+          o.goal:SetText(o.goalText .. " |cffff6060(not enough days left)|r")
+        elseif o.effort then
+          o.goal:SetText(o.goalText .. " |cffaaaaaa(" .. o.effort .. ")|r")
+        else
+          o.goal:SetText(o.goalText)
+        end
+        o.pick:SetEnabled(not o.block)
+        o.pays:SetText(paysText())
+        o:Show()
+      else
+        o:Hide()
+      end
+    end
+  end
+  function p:Open() self:Refresh(); panel:Show() end
+  -- the weekly row while nothing is picked
+  function p:ShowRow()
+    row.quest = nil
+    row:Show()
+    row.icon:SetTexture(TCF.Icon("INV_Misc_QuestionMark")); row.icon:SetDesaturated(false)
+    row.name:SetText("Weekly quest: pick one")
+    row.desc:SetText("Choose this week's quest. Nothing counts until you pick.")
+    row.bar:SetMinMaxValues(0, 1); row.bar:SetValue(0)
+    row.barText:SetText(#TCF:WeeklyChoices() .. " to choose from")
+    row.reward:SetText(paysText())
+    row.claim:SetEnabled(true)
+    row.claim:SetText("Choose")
+  end
+  -- the row's button: Claim for a picked quest, Choose while none is picked
+  local claim = row.claim:GetScript("OnClick")
+  row.claim:SetScript("OnClick", function(...)
+    if row.quest then if claim then return claim(...) end else p:Open() end
+  end)
+  return p
 end

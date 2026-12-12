@@ -28,8 +28,8 @@ def check(seed, load_addon):
       ck(T:TestBoostAll() >= 8, "boost everything")
       T.Print = realPrint
       -- New day: the casino's lucky odds start over
-      T:CasinoLuck().net = 99999
-      ck(T:TestNewDay() >= 2 and T:CasinoLuck().net == 0, "new day resets the lucky odds")
+      T:CasinoLuck().net = 99999; T:CasinoLuck().used = 1000
+      ck(T:TestNewDay() >= 2 and T:CasinoLuck().net == 0 and T:CasinoLuckyLeft() == 1000, "new day resets the lucky odds")
       -- the window: every group heading shows somewhere as you scroll
       ck(T:ToggleTestBoosts(), "opens")
       local f = T.testBoosts

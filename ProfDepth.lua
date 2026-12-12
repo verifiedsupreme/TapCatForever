@@ -211,6 +211,10 @@ function TCF:OrderMatCap(key)
   return max(10, floor(cap * TCF.ORDER_BAG_SHARE / 10) * 10)
 end
 
+-- (1.9.0) TapCoins an order pays on top of its gold: a daily material, a rare find, or crafted gear (that one
+-- 30% of the time); was 25 / 20 / 10
+TCF.ORDER_COINS = { daily = 50, rare = 40, gear = 20 }
+
 -- a new order this cat can fill with work: materials it gathers, gear it can craft, a rare find or
 -- a daily material once it has them
 local function newOrder(self, craft)
@@ -226,13 +230,13 @@ local function newOrder(self, craft)
   local spec = self:Spec(craft)
   if spec and roll < 0.12 then
     local dm = TCF.DAILY_MATS[spec.daily]
-    return { kind = "mat", key = spec.daily, n = 1, who = who, rep = 300, gold = inc * 1800, coins = 25 }
+    return { kind = "mat", key = spec.daily, n = 1, who = who, rep = 300, gold = inc * 1800, coins = TCF.ORDER_COINS.daily }
   end
   local finds = {}
   for _, r in ipairs(TCF.RARE_FINDS[f] or {}) do if (s.mats[r.key] or 0) > 0 or (s.ws and (s.ws.found or 0) > 0) then finds[#finds + 1] = r end end
   if #finds > 0 and roll < 0.25 then
     local r = finds[random(#finds)]
-    return { kind = "mat", key = r.key, n = 1, who = who, rep = 250, gold = inc * 1200, coins = 20 }
+    return { kind = "mat", key = r.key, n = 1, who = who, rep = 250, gold = inc * 1200, coins = TCF.ORDER_COINS.rare }
   end
   -- crafted gear this cat can make now
   local gear = {}
@@ -244,7 +248,7 @@ local function newOrder(self, craft)
     local n = random(1, 2)
     local worth = 0
     for m, k in pairs(r.mats) do worth = worth + k end
-    return { kind = "gear", key = r.gear, n = n, who = who, rep = 60 + 40 * n, gold = inc * 300 * n, coins = random() < 0.3 and 10 or 0 }
+    return { kind = "gear", key = r.gear, n = n, who = who, rep = 60 + 40 * n, gold = inc * 300 * n, coins = random() < 0.3 and TCF.ORDER_COINS.gear or 0 }
   end
   if best then
     local op = fam.ops[best]

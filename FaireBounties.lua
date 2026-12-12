@@ -1,9 +1,9 @@
--- TapCatForever: Faire Bounties (1.8.0). The daily quests (Quests.lua) are Faire Bounties: TapCoins x2,
+-- TapCatForever: Faire Bounties (1.8.0). The daily quests (Quests.lua) are Faire Bounties: TapCoins x3 (1.9.0),
 -- 6 / 8 / 10 Prize Tickets by goal tier, one of the three always fills while the cat fights, and one free
--- reroll a day (then 100 TapCoins). Claiming all three gives Silas's Purse: 100 TapCoins, 20 tickets,
+-- reroll a day (then 100, 250, then 500 TapCoins, 1.9.0). Claiming all three gives Silas's Purse: 150 TapCoins, 20 tickets,
 -- Yebb Neblegear's Time-Lock Coffer and a stamp on the Faire Week punch card. Finished bounties nobody
 -- claimed are paid out at the daily reset, Purse included, so a cat that fought all day still gets paid.
--- The weekly quest pays x2 with 50 tickets on top of its Strongbox. Everything here is the account's
+-- The weekly quest (picked, 1.9.0) pays 50,000 with 50 tickets on top of its Strongbox. Everything here is the account's
 -- (db.faire.bounty, db.faire.coffer, db.faire.punch). The quest page's rows are UI_FaireBounties.lua.
 --
 --   TCF:RerollBounty(i)            swaps today's bounty i for another of the same tier
@@ -78,6 +78,9 @@ function TCF.FaireRepairBounties(self, f)
   b.purseFor = type(b.purseFor) == "string" and b.purseFor or ""
   b.purseDay = type(b.purseDay) == "string" and b.purseDay or ""
   b.purses, b.rerolls, b.paidOut = int(b.purses, 0), int(b.rerolls, 0), int(b.paidOut, 0)
+  -- (1.9.0) the paid rerolls of a server day, for their rising price
+  b.paidDay = type(b.paidDay) == "string" and b.paidDay or ""
+  b.paidN = int(b.paidN, 0)
   f.bounty = b
   local c = f.coffer
   if c ~= nil then
@@ -90,10 +93,17 @@ function TCF.FaireRepairBounties(self, f)
     f.coffer = c
   end
   local p = type(f.punch) == "table" and f.punch or {}
-  p.week = type(p.week) == "string" and p.week or ""
+  -- (1.9.0) a card's week is the quest week's start in server seconds ("YYYYMMDD" before 1.9.0, still read;
+  -- a number that can't be a server time is junk)
+  local function week(w)
+    local n = TCF.QuestWeekNum(w)
+    return n and n >= 1e8 and n or nil
+  end
+  p.week = week(p.week) and p.week or ""   -- (an old "YYYYMMDD" stays one until FairePunch reads it)
   p.n = int(p.n, 0, F.PUNCH_SLOTS)
   local l = p.last
-  if type(l) == "table" and type(l.week) == "string" and l.week ~= "" then l.n = int(l.n, 0, F.PUNCH_SLOTS) else p.last = nil end
+  local lw = type(l) == "table" and week(l.week)
+  if lw then l.week, l.n = lw, int(l.n, 0, F.PUNCH_SLOTS) else p.last = nil end
   f.punch = p
   f.coffers = int(f.coffers, 0)
 end
@@ -121,7 +131,7 @@ function TCF:FaireCofferNext()
   return (g == 1 and F.COFFER_RIPE or F.COFFER_GOLDEN) - el, F.COFFER_GRADES[g + 1]
 end
 
--- what a grade pays, in words: "75 TapCoins and 10 Prize Tickets"
+-- what a grade pays, in words: "100 TapCoins and 10 Prize Tickets"
 function TCF.FaireCofferPays(g)
   local gr = F.COFFER_GRADES[g] or F.COFFER_GRADES[1]
   if gr.tickets > 0 then return coins(gr.coins) .. " and " .. tickets(gr.tickets) end
@@ -160,23 +170,28 @@ function TCF:FaireAddCoffer()
 end
 
 ---------------------------------------------------------------- the Faire Week punch card
--- One stamp for each day's Purse; it starts over on Tuesday (the quest week). 2nd: 25 tickets, 4th: an
--- Adventurer's Strongbox and 25 tickets, 6th: a Darkmoon Deck Box, 7th: 40 tickets.
--- week: the card of that quest week (default this one). The card only starts over for a later week, so a
--- clock moved back and forth can't clear it; the card before it is kept (p.last) for a Purse paid at the
--- Tuesday reset, which stamps the week it was earned in.
+-- One stamp for each day's Purse; it starts over at the weekly reset (the quest week, TCF.QuestWeekKey: the
+-- realm's reset on the server's clock). 2nd: 25 tickets, 4th: an Adventurer's Strongbox and 25 tickets, 6th: a
+-- Darkmoon Deck Box, 7th: 40 tickets.
+-- week: the card of that quest week (default this one; a "YYYYMMDD" from before 1.9.0 is read too). The card
+-- only starts over for a later week, so no clock can clear it; the card before it is kept (p.last) for a
+-- Purse paid at the reset, which stamps the week it was earned in.
 function TCF:FairePunch(week)
   local p = self:FaireState().punch
-  local wk = (week ~= nil and week ~= "") and week or (TCF.QuestWeekKey and TCF.QuestWeekKey()) or ""
-  if wk == "" or p.week == wk then return p end
-  if p.week == "" or wk > p.week then
-    p.last = p.week ~= "" and { week = p.week, n = p.n } or nil
+  local cur = TCF.QuestWeekNum(TCF.QuestWeekKey()) or 0
+  local wk = TCF.QuestWeekNum(week) or cur
+  local pw = TCF.QuestWeekNum(p.week)
+  -- a "YYYYMMDD" from before 1.9.0 far ahead: only a save written with a moved computer clock has that
+  if pw and type(p.week) == "string" and pw > cur + TCF.QUEST_WEEK then pw = nil end
+  if pw and TCF.QuestSameWeek(pw, wk) then p.week = pw; return p end
+  if not pw or wk > pw then
+    p.last = pw and { week = pw, n = p.n } or nil
     p.week, p.n = wk, 0
     return p
   end
   local l = p.last
-  if type(l) == "table" and l.week == wk then return l end
-  return p   -- an older week (the clock went back): the newest card
+  if type(l) == "table" and TCF.QuestSameWeek(l.week, wk) then return l end
+  return p   -- an older week: the newest card
 end
 
 -- what a stamp pays, in words (nil: nothing)
@@ -237,12 +252,13 @@ end
 -- Silas's Purse for a day whose three bounties are all claimed, once (list, key: that day; default today).
 -- quiet: no chat line or sound (the reset payout says it). sday: the server's day the list was rolled on
 -- (Quests.lua q.sday; nil: unknown), one Purse each, so moving the computer's clock can't add more.
--- lday: the list's local day, whose week's punch card gets the stamp. Returns true when given.
-function TCF:FairePurseCheck(list, key, quiet, sday, lday)
+-- lday: the list's local day; wk: the quest week it was rolled in (Quests.lua q.wk, 1.9.0), whose punch
+-- card gets the stamp (a list from before 1.9.0: lday's week). Returns true when given.
+function TCF:FairePurseCheck(list, key, quiet, sday, lday, wk)
   if not list then
     local q = self.db.quests
     if type(q) ~= "table" then return false end
-    list, key, sday, lday = q.daily, dayKey(q), q.sday, q.day
+    list, key, sday, lday, wk = q.daily, dayKey(q), q.sday, q.day, q.wk
   end
   if type(list) ~= "table" or claimedOf(list) < 3 then return false end
   local b = self:FaireBountyState()
@@ -260,7 +276,7 @@ function TCF:FairePurseCheck(list, key, quiet, sday, lday)
   self:AddCoins(F.PURSE_COINS)
   if self.AddTickets then self:AddTickets(F.PURSE_TICKETS, "purse") end
   self:FaireAddCoffer()
-  local n, extra = self:FaireStamp(lday and weekOfDay(lday) or nil)
+  local n, extra = self:FaireStamp(TCF.QuestWeekNum(wk) or (lday and weekOfDay(lday)) or nil)
   if not quiet then
     self:Print(string.format("Silas's Purse: +%s, %s, Yebb Neblegear's Time-Lock Coffer and a stamp on your Faire Week punch card (%d of %d)%s.",
       coins(F.PURSE_COINS), tickets(F.PURSE_TICKETS), n, F.PUNCH_SLOTS, extra and (". The stamp gives " .. extra) or ""), true)
@@ -277,7 +293,7 @@ end
 -- server and local days) or week (no key) starts: finished bounties nobody claimed are claimed with their
 -- full rewards, then the Purse is given if all three were finished, its stamp on the card of the week it
 -- was earned in. Unfinished ones lapse.
-function TCF:FaireBountyPayout(list, key, sday, lday)
+function TCF:FaireBountyPayout(list, key, sday, lday, wk)
   local db = self.db
   local f = self:FaireState()
   local c0, t0 = db.coinsEarned or 0, f.stats.earned
@@ -292,7 +308,7 @@ function TCF:FaireBountyPayout(list, key, sday, lday)
     end
   end
   local purse, _, extra = false, nil, nil
-  if key then purse, _, extra = self:FairePurseCheck(list, key, true, sday, lday) end
+  if key then purse, _, extra = self:FairePurseCheck(list, key, true, sday, lday, wk) end
   if #names == 0 and not purse then return 0 end
   local b = self:FaireBountyState()
   b.paidOut = b.paidOut + #names
@@ -312,10 +328,13 @@ function TCF:FaireBountyPayout(list, key, sday, lday)
 end
 
 ---------------------------------------------------------------- rerolls
--- the free reroll of the day, then 100 TapCoins each (the day by the server's clock, and only a later
--- day frees it again, so moving the computer's clock back and forth doesn't)
+-- the free reroll of the day, then 100, 250, then 500 TapCoins each (1.9.0; the day by the server's clock, and
+-- only a later day frees it or lowers the price again, so moving the computer's clock back and forth doesn't)
 function TCF:BountyRerollCost()
-  return newDay(self:FaireBountyState().freeDay) and 0 or F.REROLL_COST
+  local b = self:FaireBountyState()
+  if newDay(b.freeDay) then return 0 end
+  local paid = newDay(b.paidDay) and 0 or b.paidN
+  return F.REROLL_COSTS[min(paid + 1, #F.REROLL_COSTS)]
 end
 
 -- a bounty's goal tier (bounties from before 1.8.0 don't save it: from its goal, or its tickets)
@@ -369,7 +388,7 @@ local function rerollChoices(self, q, i, tier)
 end
 
 -- Swaps today's unclaimed, unfinished bounty i for another with the same goal tier (so the same tickets).
--- The first reroll of the day is free, then each costs 100 TapCoins. Returns true and the new bounty, or
+-- The first reroll of the day is free, then 100, 250, then 500 TapCoins each. Returns true and the new bounty, or
 -- false and why.
 function TCF:RerollBounty(i)
   self:EnsureQuests()
@@ -383,7 +402,11 @@ function TCF:RerollBounty(i)
   local cost = self:BountyRerollCost()
   if cost > 0 and not self:SpendCoins(cost) then return false, "coins" end
   local b = self:FaireBountyState()
-  if cost == 0 then b.freeDay = serverDay() end
+  if cost == 0 then b.freeDay = serverDay()
+  else
+    if newDay(b.paidDay) then b.paidDay, b.paidN = serverDay(), 0 end
+    b.paidN = b.paidN + 1
+  end
   b.rerolls = b.rerolls + 1
   local tpl = TCF.QUEST_TEMPLATES.daily[choices[random(#choices)]]
   local nq = TCF.QuestMakeDaily(tpl, self.db, tier)
@@ -449,7 +472,7 @@ end
 if TCF.RegisterTestDayReset then
   TCF.RegisterTestDayReset("fairebounties", function(self)
     local b = self:FaireBountyState()
-    b.freeDay, b.purseDay = "", ""
+    b.freeDay, b.purseDay, b.paidDay = "", "", ""
   end)
 end
 if TCF.RegisterTestWeekReset then

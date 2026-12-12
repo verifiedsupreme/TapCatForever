@@ -523,8 +523,8 @@ end
 -- crafted gear: half its material value, so TapCoins stay scarce and crafting is no exploit)
 function TCF:GearSellValue(it)
   if it.crafted then return max(1, floor(craftMatValue(it) * 0.5)), "gold" end
-  -- vendor-style value in TapCoins; deliberately small
-  return max(1, floor(it.ilvl * (it.q <= 1 and 0.05 or it.q == 2 and 0.15 or it.q == 3 and 0.35 or it.q == 4 and 1.0 or 3) )), "coins"
+  -- vendor-style value in TapCoins; deliberately small (1.9.0: doubled)
+  return 2 * max(1, floor(it.ilvl * (it.q <= 1 and 0.05 or it.q == 2 and 0.15 or it.q == 3 and 0.35 or it.q == 4 and 1.0 or 3) )), "coins"
 end
 
 -- "1,234 TapCoins" / "1,234 Trade Gold"

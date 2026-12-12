@@ -286,10 +286,10 @@ def check(seed, load_addon):
       if open then open.scripts.OnClick(open) end
       ck(asked and f.coffer and db.coins == c0, "an Unripe coffer asks first")
       local tx = asked and asked.text or ""
-      ck(tx:find("Unripe", 1, true) and tx:find("50 TapCoins", 1, true) and tx:find("Golden", 1, true) and tx:find("7h 00m", 1, true), "it says what waiting pays: " .. tx)
+      ck(tx:find("Unripe", 1, true) and tx:find("75 TapCoins", 1, true) and tx:find("Golden", 1, true) and tx:find("7h 00m", 1, true), "it says what waiting pays: " .. tx)
       ck(not tx:find("!", 1, true), "plain words")
       if asked then StaticPopupDialogs[asked.name].OnAccept(asked, asked.data) end
-      ck(not f.coffer and db.coins == c0 + 50, "Yes opens it")
+      ck(not f.coffer and db.coins == c0 + 75, "Yes opens it")
       asked = nil
       f.coffer = { t = time() - 5 * 3600 }
       if open then open.scripts.OnClick(open) end
@@ -298,7 +298,7 @@ def check(seed, load_addon):
       f.coffer = { t = time() - 9 * 3600 }
       c0 = db.coins
       if open then open.scripts.OnClick(open) end
-      ck(not asked and not f.coffer and db.coins == c0 + 75, "a Golden coffer opens at once")
+      ck(not asked and not f.coffer and db.coins == c0 + 100, "a Golden coffer opens at once")
       StaticPopupDialogs, StaticPopup_Show = nil, nil
     ''')
 

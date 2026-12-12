@@ -1,6 +1,6 @@
 -- TapCatForever: Prize Tickets instead of the Cat Treat Pouch (1.8.0). The pouch no longer drops or sells.
 -- Every source that gave one pays Prize Tickets (FaireData.lua F.SOURCES): one-time and hand sources in
--- full, idle and per-cat sources into the account's Ticket Jar (30 a day, then 10 TapCoins each instead).
+-- full, idle and per-cat sources into the account's Ticket Jar (30 a day, then 20 TapCoins each instead).
 -- Every 5th Adventure clock drop for a cat is an Adventurer's Strongbox. TCF:AwardChest("pouch") from
 -- anything else goes to the Jar too (Core.lua), so no new pouch ever reaches a bag.
 --
@@ -162,7 +162,7 @@ function TCF:FaireClockDrop(m)
     local label = got > 0 and string.format("%d %s from %s", got, plural(got, "Prize Ticket", "Prize Tickets"), name)
       or string.format("TapCoins from %s", name)
     pcall(self.ShowLootToast, self, { info = true, name = label, icon = F.TICKET_ICON, rarity = 2, sub = sub,
-      tip = { "Prize Tickets", "Adventure boss kills on the fighting clock fill your Ticket Jar: 3 tickets each, up to 30 a day for your account. Once the Jar is full they pay 10 TapCoins instead. Every 5th drop for a cat is an Adventurer's Strongbox.", "10 tickets buy a draw from Sayge's Darkmoon Deck." } })
+      tip = { "Prize Tickets", "Adventure boss kills on the fighting clock fill your Ticket Jar: 3 tickets each, up to 30 a day for your account. Once the Jar is full they pay " .. F.JAR_OVERFLOW_COINS .. " TapCoins instead. Every 5th drop for a cat is an Adventurer's Strongbox.", "10 tickets buy a draw from Sayge's Darkmoon Deck." } })
   end
   return short
 end

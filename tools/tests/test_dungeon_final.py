@@ -63,9 +63,9 @@ def check(seed, load_addon):
       kill(2741, "Rhahk'Zor")
       kill(2742, "Sneed")
       db.ui.chat = chat0
-      ck(db.dungeonRun.bosses == 2 and db.coins == coins0 + 10, "two bosses: 2 in the run and 10 TapCoins")
+      ck(db.dungeonRun.bosses == 2 and db.coins == coins0 + 30, "two bosses: 2 in the run and 30 TapCoins (1.9.0: 15 a boss)")
       local said = false
-      for _, l in ipairs(_chat) do if l:find("Boss defeated: +5 TapCoins (2 bosses this run). Defeat Edwin VanCleef to finish the run.", 1, true) then said = true end end
+      for _, l in ipairs(_chat) do if l:find("Boss defeated: +15 TapCoins (2 bosses this run). Defeat Edwin VanCleef to finish the run.", 1, true) then said = true end end
       ck(said, "the chat line says which boss finishes the run")
       db.dungeonRun.start = db.dungeonRun.start - 400
       leave(false)

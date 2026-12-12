@@ -12,7 +12,7 @@ F.SPREAD = 5                -- a Spread of Five is exactly five single draws
 F.DEAL_MAX = 100            -- "Deal everything" deals at most 100 cards a click
 F.TOKENS_PER_DRAW = 1       -- every draw also gives a Faire Token
 F.JAR_CAP = 30              -- idle and per-cat ticket sources share this many tickets a day (the Ticket Jar)
-F.JAR_OVERFLOW_COINS = 10   -- what a Jar source pays instead once the Jar is full for the day
+F.JAR_OVERFLOW_COINS = 20   -- what a Jar source pays instead once the Jar is full for the day (1.9.0, was 10)
 F.HISTORY = 100             -- the last results kept in History
 
 ---------------------------------------------------------------- odds and pity (Sayge's Promise)
@@ -166,7 +166,7 @@ F.TICKET_ICON = "INV_Misc_Ticket_Darkmoon_01"
 ---------------------------------------------------------------- Prize Tickets instead of the Cat Treat Pouch
 -- The Cat Treat Pouch no longer drops or sells (FairePouches.lua). Every source that gave one pays Prize
 -- Tickets instead. n: tickets; jar: an idle or per-cat source, paid into the Ticket Jar (30 a day for the
--- account, then 10 TapCoins each instead); daily: paid in full this many times a day for the account,
+-- account, then 20 TapCoins each instead); daily: paid in full this many times a day for the account,
 -- then as the "after" source.
 F.SOURCES = {
   clock      = { n = 3,  jar = true, name = "Adventure boss kills" },    -- Adventure's chest clock (zones and dungeons)
@@ -193,22 +193,25 @@ F.BUNDLE_CHEST = "strong"
 F.WELCOME_TICKETS = 100      -- every account, once, on its first login with the Faire
 
 ---------------------------------------------------------------- Faire Bounties (the daily and weekly quests)
--- Daily quests are Faire Bounties: their TapCoins x2 (no level factor), Prize Tickets by goal tier
--- (QUEST_TICKETS above), one free reroll a day then 100 TapCoins, and the weekly quest x2 with 50 tickets
--- on top of its Strongbox. The rules are in Quests.lua and FaireBounties.lua.
-F.BOUNTY_COIN_MULT = 2
+-- Daily quests are Faire Bounties: their TapCoins x3 (1.9.0, was x2; no level factor), Prize Tickets by goal
+-- tier (QUEST_TICKETS above), one free reroll a day then 100, 250 and 500 TapCoins, and the weekly quest (picked, a flat 50,000 since 1.9.0) with 50 tickets on top
+-- of its Strongbox. The rules are in Quests.lua and FaireBounties.lua.
+F.BOUNTY_COIN_MULT = 3
 F.WEEKLY_TICKETS = 50
-F.REROLL_COST = 100          -- TapCoins for each reroll after the free one of the day (a sink)
+-- TapCoins for the paid rerolls of a day after the free one (a sink): 100, 250, then 500 each (1.9.0, was 100 each)
+F.REROLL_COSTS = { 100, 250, 500 }
+F.REROLL_COST = F.REROLL_COSTS[1]   -- the first paid one
 -- Silas's Purse: all three of the day's bounties claimed
-F.PURSE_COINS, F.PURSE_TICKETS = 100, 20
+F.PURSE_COINS, F.PURSE_TICKETS = 150, 20   -- (1.9.0: 150 TapCoins, was 100)
 F.PURSE_ICON = "Interface\\AddOns\\TapCatForever\\Art\\faire\\purse"
 -- Yebb Neblegear's Time-Lock Coffer: one at a time, ripening on the clock (offline too)
 F.COFFER_RIPE = 4 * 3600
 F.COFFER_GOLDEN = 8 * 3600
 F.COFFER_GRADES = {
-  { key = "unripe", name = "Unripe", coins = 50, tickets = 0 },
-  { key = "ripe",   name = "Ripe",   coins = 75, tickets = 5 },
-  { key = "golden", name = "Golden", coins = 75, tickets = 10 },
+  -- (1.9.0: 75 / 100 / 100 TapCoins, was 50 / 75 / 75)
+  { key = "unripe", name = "Unripe", coins = 75,  tickets = 0 },
+  { key = "ripe",   name = "Ripe",   coins = 100, tickets = 5 },
+  { key = "golden", name = "Golden", coins = 100, tickets = 10 },
 }
 F.COFFER_ICON = "Interface\\AddOns\\TapCatForever\\Art\\faire\\coffer"
 F.COFFER_GOLD_ICON = "Interface\\AddOns\\TapCatForever\\Art\\faire\\coffer_gold"

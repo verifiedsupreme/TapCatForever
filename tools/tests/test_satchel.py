@@ -3,7 +3,7 @@
 # and drinks its potion whenever the old buff has run out (never stacking, never replacing a buff early).
 # Supplies are crafted in each craft's Crafting list, give 25 charges each, use one charge per pack, work
 # at most at the tier the zone and the cat's level allow, fall back to the best other supply, and the
-# Quartermaster refill re-crafts them for 50 TapCoins (nothing paid when it can't make any). Old saves load.
+# Quartermaster refill re-crafts them for 200 TapCoins (1.9.0) (nothing paid when it can't make any). Old saves load.
 # Supplies sell plain (no Renown bonus, like the ore, leather and cloth they are made from), teach no
 # crafting skill, cost a real share of a gear craft, and a pocket only ever holds its own kind.
 # Run on its own:  python3 tools/tests/test_satchel.py [seed]
@@ -191,20 +191,20 @@ def check(seed, load_addon):
       for _, l in ipairs(T.advLog) do if l:find("out of Dense Sharpening Stone", 1, true) then outLines = outLines + 1 end end
       ck(outLines == 1, "the empty satchel is said once: " .. outLines)
 
-      -- Quartermaster refill: 50 TapCoins, crafted from the cat's own materials
+      -- Quartermaster refill: 200 TapCoins (1.9.0), crafted from the cat's own materials
       T:SatchelSetRefill(true)
       T:SatchelSet("supply", "s_stone1")
       s.mats.copper, s.mats.tin, s.mats.iron = 0, 0, 0
-      T.db.coins = 100
+      T.db.coins = 250
       T:AdvSpawn()
-      ck(T.db.coins == 100 and run.supply == nil, "no materials: nothing made, nothing paid")
+      ck(T.db.coins == 250 and run.supply == nil, "no materials: nothing made, nothing paid")
       s.mats.copper, s.mats.tin, s.mats.iron = 10000, 10000, 10000
       T:AdvSpawn()
       ck(T.db.coins == 50 and run.supply and run.supply.key == "s_stone1" and s.mats.s_stone1 == 9 and s.mats.copper == 7000,
-        "a refill: 50 TapCoins, 10 stones crafted, one loaded (" .. tostring(s.mats.s_stone1) .. ", " .. tostring(s.mats.copper) .. ")")
+        "a refill: 200 TapCoins, 10 stones crafted, one loaded (" .. tostring(s.mats.s_stone1) .. ", " .. tostring(s.mats.copper) .. ")")
       T.db.coins = 10
       local n, why2 = T:SatchelRefill("s_stone1")
-      ck(n == 0 and why2:find("50", 1, true) and s.mats.copper == 7000, "not enough TapCoins: no refill")
+      ck(n == 0 and why2:find("200", 1, true) and s.mats.copper == 7000, "not enough TapCoins: no refill")
       T:SatchelSetRefill(false)
 
       -- an armor kit cuts damage taken; spellthread does a bit of both

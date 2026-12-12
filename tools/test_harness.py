@@ -312,8 +312,10 @@ TEST = r'''
     local questTk = TCF:FaireState().earnedBy.quest or 0
     local wantTk = 0
     for _, q in ipairs(TCF.db.quests.daily) do q.base = -1e9; wantTk = wantTk + (TCF.QuestTickets(q) or 0) end
-    TCF.db.quests.weekly[1].base = -1e9
+    -- (1.9.0) the weekly quest is picked (the Quests page shows the picker until then)
     win:SelectTab(7)
+    assert(TCF.db.quests.weekly[1] or TCF:PickWeekly(TCF:WeeklyChoices()[1][1]), "pick a weekly quest")
+    TCF.db.quests.weekly[1].base = -1e9
     for _, q in ipairs(TCF.db.quests.daily) do TCF:ClaimQuest(q) end
     TCF:ClaimQuest(TCF.db.quests.weekly[1])
     -- (1.8.0) daily quests pay 6 to 10 Prize Tickets each instead of a pouch
@@ -2319,10 +2321,10 @@ TEST = r'''
       check((TCF:GearUpgrade(wChest, "WARRIOR") or 0) < 0, "the white is worse than the suffix piece")
       _, tip = tipLines(function() TCF:GearTooltip(GameTooltip, wChest, "WARRIOR") end)   -- with the side-by-side compare
       check(tip:find("Compared with what you're wearing", 1, true), "a white's full tooltip compares: " .. tip)
-      -- sell: whites are worth a little, suffix greens a little more
+      -- sell: whites are worth a little, suffix greens a little more (1.9.0: twice the old value)
       local vw, cw = TCF:GearSellValue(wChest)
       local vs, cs = TCF:GearSellValue(sChest)
-      check(cw == "coins" and cs == "coins" and vw >= 1 and vw <= math.max(1, math.floor(wChest.ilvl * 0.05)) and vs > vw, "sell values " .. vw .. " " .. vs)
+      check(cw == "coins" and cs == "coins" and vw == 2 * math.max(1, math.floor(wChest.ilvl * 0.05)) and vs > vw, "sell values " .. vw .. " " .. vs)
       wbag[wChest.id] = (wbag[wChest.id] or 0) + 1
       local coins0 = TCF.db.coins
       local paidC = TCF:SellGear(wChest.id)
@@ -3005,16 +3007,18 @@ TEST = r'''
       local v0, taps0, xp0 = value(), TCF.db.taps, TCF:CD().xp
       for i = 1, 30 do TCF:Tap() end
       check(TCF.db.taps - taps0 == 20, "20 taps count in one second")
-      check(math.abs(value() - v0 - 10 * 0.02) < 1e-9, "only 10 of them earn TapCoins: " .. (value() - v0))
+      -- (1.9.0) a TapCoin per 25 taps (was per 50)
+      check(math.abs(value() - v0 - 10 * 0.04) < 1e-9, "only 10 of them earn TapCoins: " .. (value() - v0))
       _clock = _clock + 5
       v0 = value()
       for s = 1, 5 do for i = 1, 8 do TCF:Tap(); _clock = _clock + 0.125 end end
-      check(math.abs(value() - v0 - 40 * 0.02) < 1e-9, "8 taps a second all earn: " .. (value() - v0))
+      check(math.abs(value() - v0 - 40 * 0.04) < 1e-9, "8 taps a second all earn: " .. (value() - v0))
       check(TCF.TAP_COIN_CAP == 10, "the TapCoin cap")
 
       -- 5. chest coins: mostly none, often tiny, rarely a big handful
-      local SPEC = { pouch = { { 2, 5 }, { 40, 80 } }, strong = { { 3, 8 }, { 80, 150 } }, dungeon = { { 3, 8 }, { 80, 150 } },
-        heroic = { { 5, 15 }, { 150, 300 } }, raid = { { 5, 15 }, { 150, 300 } } }
+      -- (1.9.0) every range doubled
+      local SPEC = { pouch = { { 4, 10 }, { 80, 160 } }, strong = { { 6, 16 }, { 160, 300 } }, dungeon = { { 6, 16 }, { 160, 300 } },
+        heroic = { { 10, 30 }, { 300, 600 } }, raid = { { 10, 30 }, { 300, 600 } } }
       local avgCoins = {}
       for _, ch in ipairs(TCF.CHESTS) do
         local sp = SPEC[ch.key]
@@ -3034,12 +3038,14 @@ TEST = r'''
         avgCoins[ch.key] = sum / N
       end
       -- a typical day of a 2 hours a day player (a 30-day TapCoin pace simulation of the real addon:
-      -- about 11 chests a day, mostly Pouches) next to the about 750 TapCoins a day from everything
-      -- that repeats. In that simulation chest coins came to 47-57 a day in days 8-30 (5-7%).
+      -- about 11 chests a day, mostly Pouches) next to the TapCoins a day from everything that repeats.
+      -- (1.9.0) Chest coins doubled with the rest of the income: the economy proposal puts a casual play day
+      -- at about 1,500 TapCoins of regular income (it was about 750 then 1,000), so chest coins, about 100
+      -- a day now, stay under 10% of it.
       local DAY = { pouch = 7.9, strong = 2.0, dungeon = 0.9, heroic = 0.45, raid = 0.1 }
       local perDay = 0
       for k, n in pairs(DAY) do perDay = perDay + n * avgCoins[k] end
-      check(perDay < 0.1 * 750, string.format("chest coins add under 10%% of a day's TapCoins: %.0f a day", perDay))
+      check(perDay < 0.1 * 1500, string.format("chest coins add under 10%% of a day's TapCoins: %.0f a day", perDay))
       -- the opening: the loot box can see the coins while it opens, then TCF.lastChest.coins
       local roll, grant = TCF.RollChestCoins, TCF.GrantGear
       local during
@@ -3629,7 +3635,7 @@ TEST = r'''
         local start = _clock
         for i = 0, rate * secs - 1 do _clock = start + i / rate; TCF:Tap() end
         _clock = start + secs
-        return math.floor((value() - v0) / 0.02 + 0.5), TCF.db.taps - t0
+        return math.floor((value() - v0) / 0.04 + 0.5), TCF.db.taps - t0   -- (1.9.0) a TapCoin per 25 taps
       end
       local p12, t12 = run(12, 10)
       check(p12 >= 99 and p12 <= 100 and t12 == 120, "12 taps a second: about 10 a second earn, all count: " .. p12 .. ", " .. t12)

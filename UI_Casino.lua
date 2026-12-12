@@ -7,6 +7,8 @@
 --   lever pulls, the bulbs chase, and a win glows on the line and bursts coins (a big win does a
 --   bigger show, inside the window only). Blackjack: cards slide from the shoe, the hole card flips.
 --   Winnings are paid when the animation ends (TCF:CasinoCollect), or at once if the tab closes.
+--   The stats line and the TapCoins on screen wait for the result too (TCF:CasinoVeil, Casino.lua): each
+--   game lifts its veil when its reveal ends, and the page lifts them all when it closes or changes game.
 local ADDON, TCF = ...
 local floor, min, max, random = math.floor, math.min, math.max, math.random
 local sin, cos, abs, pi = math.sin, math.cos, math.abs, math.pi
@@ -98,7 +100,7 @@ function TCF.UI.CasinoBetChooser(parent, onChange)
   local quick = {}
   for i, q in ipairs({ 10, 50, 100, "Max" }) do
     local b = U.Button(f, tostring(q), 54, 22, function()
-      if q == "Max" then local _, hi = TCF:CasinoLimits(); set(hi) else set(q) end
+      if q == "Max" then local _, hi = TCF:CasinoShownLimits(); set(hi) else set(q) end
     end)
     b:SetPoint("TOPLEFT", (i - 1) * 58, -30)
     b.q = q
@@ -108,9 +110,11 @@ function TCF.UI.CasinoBetChooser(parent, onChange)
   function f:SetLocked(v) self.locked = v; self:Refresh() end
   function f:Refresh()
     local c = TCF:CasinoData()
-    local lo, hi = TCF:CasinoLimits()
+    local rlo, rhi = TCF:CasinoLimits()
+    if rhi >= rlo then c.bet = TCF:CasinoClampBet(c.bet or rlo) end
+    -- what can be picked follows the TapCoins on screen (a win still on its way isn't counted yet)
+    local lo, hi = TCF:CasinoShownLimits()
     local ok = hi >= lo and not self.locked
-    if hi >= lo then c.bet = TCF:CasinoClampBet(c.bet or lo) end
     local bet = c.bet or lo
     val:SetText(hi >= lo and ("|T" .. TCF.ART_PATH .. "ui_coin:16:16|t " .. TCF.CasinoShortBet(bet)) or "|cff888888-|r")
     local function en(b, v) if v then b:Enable() else b:Disable() end end
@@ -251,8 +255,8 @@ local function SlotsView(box, cv)
     tt:AddDoubleLine("One cat", string.format("%dx   (1 in %d)", TCF.SLOT_PAY_ONE_CAT, floor(n / max(1, count.onecat or 1) + 0.5)), 1, 1, 1, 1, 0.82, 0)
     tt:AddLine(" ")
     tt:AddLine(string.format("On the house's usual odds the machine pays back about %.1f%% of what is bet.", rtp * 100), 0.8, 0.8, 0.8, true)
-    tt:AddLine("On lucky odds every win pays 10% more.", 0.4, 1, 0.4, true)
-    tt:AddLine(string.format("Lucky Respin (%s TapCoins, once): while lucky odds last, a spin that pays nothing spins again on its own %d%% of the time.",
+    tt:AddLine("On lucky odds a win pays 10% more on the part of the bet that plays at lucky odds.", 0.4, 1, 0.4, true)
+    tt:AddLine(string.format("Lucky Respin (%s TapCoins, once): a spin that pays nothing spins again on its own up to %d%% of the time, only within lucky play: a bet that plays at lucky odds in full gets the whole chance, one that does in part gets that part of it.",
       TCF.Commas(TCF.SLOTS_RESPIN_PRICE), floor(TCF.CASINO_LUCKY.slots_respin * 100 + 0.5)), 0.4, 1, 0.4, true)
     tt:AddLine(TCF:CasinoLuckyText(), 0.4, 1, 0.4, true)
     tt:AddLine("The pays include your bet: 2x on a bet of 50 hands back 100, so you win 50.", 0.8, 0.8, 0.8, true)
@@ -300,7 +304,7 @@ local function SlotsView(box, cv)
   S.respinNote = respinNote
   U.Tip(respin, function(tt)
     tt:AddLine("Lucky Respin", 1, 0.82, 0)
-    tt:AddLine(string.format("While lucky odds last, a spin that pays nothing spins again on its own %d%% of the time. Bought once, for good.",
+    tt:AddLine(string.format("Only within lucky play: a spin that pays nothing spins again on its own, %d%% of the time when the whole bet plays at lucky odds and less when only part of it does. Bought once, for good.",
       floor(TCF.CASINO_LUCKY.slots_respin * 100 + 0.5)), 1, 1, 1, true)
   end)
 
@@ -388,6 +392,7 @@ local function SlotsView(box, cv)
     local res = self.res
     for r = 1, 3 do self.pos[r] = res.stops[r]; drawReel(r) end
     local paid = TCF:CasinoCollect("slots")
+    TCF:CasinoUnveil("slots")   -- the stats line and the TapCoins show the spin now, with its result
     local win = res.win
     if win > 0 then
       local s1 = res.symbols[1]
@@ -481,7 +486,7 @@ local function SlotsView(box, cv)
     local has = TCF:HasSlotsRespin()
     respin:SetShown(not has); respinNote:SetShown(has)
     if has then
-      respinNote:SetText(TCF:CasinoLucky() and "|cff40ff40Lucky Respin is on|r" or "|cffaaaaaaLucky Respin: back with lucky odds tomorrow|r")
+      respinNote:SetText(TCF:CasinoShownLuckyLeft() > 0 and "|cff40ff40Lucky Respin is on|r" or "|cffaaaaaaLucky Respin: back with lucky odds tomorrow|r")
     else
       respin:SetText("Lucky Respin: " .. TCF.Commas(TCF.SLOTS_RESPIN_PRICE))
       respin:SetEnabled((tonumber(TCF.db.coins) or 0) >= TCF.SLOTS_RESPIN_PRICE and not self.spinning)
@@ -579,7 +584,7 @@ local function BlackjackView(box, cv)
     for _, l in ipairs({
       "Get closer to 21 than the dealer without going over. Picture cards count 10, aces 1 or 11.",
       "A win pays 1 to 1. A blackjack (an ace and a 10 card as your first two cards) pays 3 to 2 (half a TapCoin is rounded down).",
-      "A tie is a push: you get your bet back. On lucky odds a tie goes to you, and a blackjack pays 2 to 1.",
+      "A tie is a push: you get your bet back. On lucky odds a tie goes to you, and a blackjack pays 2 to 1, on the part of the bet that plays at lucky odds.",
       "The dealer draws to 17 and stands on every 17, soft 17 too. The dealer checks for blackjack first.",
       "Double: double your bet on your first two cards and take one more card.",
       "Split: split a pair into two hands once. Split aces get one card each.",
@@ -722,6 +727,7 @@ local function BlackjackView(box, cv)
     local st = TCF:BJState()
     if not st then return end
     TCF:CasinoCollect("blackjack")
+    TCF:CasinoUnveil("blackjack")   -- the stats line shows the hand now, with its result
     self.resultShown = true
     local net = (st.pay or 0) - (st.staked or 0)
     result:SetText(st.text or "")
@@ -787,7 +793,7 @@ local function BlackjackView(box, cv)
     local st = TCF:BJDeal(TCF:CasinoClampBet(c.bet or lo))
     if not st then result:SetText("That bet can't be taken right now."); result:SetTextColor(1, 0.55, 0.5); return end
     self:Sync(true)
-    if st.shuffled and not st.text then result:SetText("A fresh shoe."); result:SetTextColor(0.8, 0.95, 0.85) end
+    if st.shuffled then result:SetText("A fresh shoe."); result:SetTextColor(0.8, 0.95, 0.85) end
     cv:Refresh(true)
   end
 
@@ -862,10 +868,15 @@ local function BlackjackView(box, cv)
     self.bet:SetLocked(inPlay or busy)
     self.bet:Refresh()
     local lo, hi = TCF:CasinoLimits()
-    deal:SetShown(not inPlay)
+    -- a hand that ended at once (a blackjack on the deal) or on a hit (a bust) keeps its buttons, greyed out,
+    -- until its cards are on the table and the result shows: they never tell the result first
+    local st = TCF:BJState()
+    local ending = busy and not self.resultShown and st and st.phase == "done" or false
+    local onTable = inPlay or ending
+    deal:SetShown(not onTable)
     if not busy and hi >= lo then deal:Enable() else deal:Disable() end
     for a, b in pairs(btns) do
-      b:SetShown(inPlay)
+      b:SetShown(onTable)
       local can = not busy and (a == "hit" and TCF:BJCanHit() or a == "stand" and inPlay or a == "double" and TCF:BJCanDouble() or a == "split" and TCF:BJCanSplit())
       if can then b:Enable() else b:Disable() end
     end
@@ -876,6 +887,20 @@ local function BlackjackView(box, cv)
 end
 
 ---------------------------------------------------------------- the tab
+-- Is the Casino showing game on screen right now (so a round of it plays its reveal there)? Casino.lua
+-- only veils a round's numbers then (TCF:CasinoVeil).
+function TCF.CasinoWatching(game)
+  local cv, win = TCF.casinoView, TCF.window
+  if not (cv and win and win:IsShown() and cv:IsVisible()) then return false end
+  if win.IsCasinoTab and not win:IsCasinoTab() then return false end
+  local v = cv.view
+  if v == "deathroll" then
+    local shown = TCF.DR and TCF.DR.ViewGame and TCF.DR.ViewGame() or "deathroll"
+    return (game == "deathroll" or game == "rps") and cv.deathroll:IsShown() and game == shown
+  end
+  return v == game and (v == "slots" and cv.slotsBox or cv.bjBox):IsShown() or false
+end
+
 TCF.UI.Builders.casino = function(page, win)
   local U = TCF.UI
   -- the page covers the whole window under the tabs, the profile column too
@@ -952,7 +977,9 @@ TCF.UI.Builders.casino = function(page, win)
     if not boxes[v] then v = "slots" end
     -- leaving a game mid-animation finishes it (and pays)
     if self.view ~= v then
-      if self.view == "slots" then self.slots:Finish() elseif self.view == "blackjack" then self.bj:Finish() end
+      if self.view == "slots" then self.slots:Finish() elseif self.view == "blackjack" then self.bj:Finish()
+      elseif self.view == "deathroll" then TCF:CasinoCollect("rps") end   -- a win whose signs were still showing
+      TCF:CasinoUnveil()   -- the game left behind is up to date when it shows again
     end
     self.view = v
     TCF:CasinoData().view = v
@@ -969,8 +996,33 @@ TCF.UI.Builders.casino = function(page, win)
     if dir > 0 then local s = stepFor(b); self:SetBet(floor(b / s) * s + s)
     else local s = stepFor(b - 1); self:SetBet(math.ceil(b / s) * s - s) end
   end
+  -- a round still running in the game on screen when the page shows it again (after changing game, closing
+  -- and opening the window, or a /reload) is veiled as it was before the round, like one played here: its
+  -- bet doesn't show as lost before it ends (TCF:CasinoVeilRunning). Returns true when it veiled one now.
+  local function veilRunning()
+    local key = cv.view
+    if key == "deathroll" and TCF.DR and TCF.DR.ViewGame then key = TCF.DR.ViewGame() end
+    if TCF:CasinoVeiled(key) then return false end
+    local stake, luck
+    if key == "blackjack" then
+      local st = TCF:BJInPlay() and TCF:BJState()
+      if st then
+        stake, luck = 0, 0
+        for _, h in ipairs(st.hands) do
+          local b = tonumber(h.bet) or 0
+          stake, luck = stake + b, luck + max(0, min(b, tonumber(h.luck) or 0))
+        end
+      end
+    elseif key == "deathroll" or key == "rps" then
+      local g, running
+      if key == "deathroll" then g, running = TCF:DeathRollSolo() else g, running = TCF:RPSSolo() end
+      if running and g then stake, luck = g.bet, g.luck end
+    end
+    return stake ~= nil and TCF:CasinoVeilRunning(key, stake, luck)
+  end
   function cv:Refresh(light)
-    local lo, hi = TCF:CasinoLimits()
+    veilRunning()
+    local lo, hi = TCF:CasinoShownLimits()
     if hi >= lo then
       limits:SetText(string.format("Bets: %s to %s TapCoins |cff999999(at most half your TapCoins)|r", lo, TCF.Commas(hi)))
     else
@@ -988,9 +1040,28 @@ TCF.UI.Builders.casino = function(page, win)
   cv:SetScript("OnHide", function()
     cv.slots:Finish(); cv.bj:Finish()
     TCF:CasinoCollect("slots"); TCF:CasinoCollect("blackjack"); TCF:CasinoCollect("rps")
+    TCF:CasinoUnveil()   -- and everything on the page is up to date the next time it shows
   end)
+  cv:SetScript("OnShow", function() cv:Refresh(true) end)
+  -- a game whose reveal is still playing on screen (its veil stays on until it ends)
+  local function revealing(game)
+    if game == "slots" then return cv.slots.spinning and true or false
+    elseif game == "blackjack" then return cv.bj:Busy() or TCF:BJInPlay()
+    elseif game == "deathroll" then return TCF.DR and TCF.DR.Revealing and TCF.DR.Revealing() or false
+    elseif game == "rps" then return TCF.RPS and TCF.RPS.Revealing and TCF.RPS.Revealing() or false end
+    return false
+  end
   cv:SetScript("OnUpdate", function(_, e)
     cv.clock = (cv.clock or 0) + e
+    -- a veil whose game isn't on screen or isn't showing a round any more comes off (the games lift their
+    -- own when the reveal ends; this catches the rest)
+    for game in pairs(TCF.casinoVeils) do
+      if not (TCF.CasinoWatching(game) and revealing(game)) then
+        TCF:CasinoCollect(game)   -- a win its game was still holding for the reveal (a reveal cut short)
+        TCF:CasinoUnveil(game); cv:Refresh(true)
+      end
+    end
+    if veilRunning() then cv:Refresh(true) end
     for i, b in ipairs(signBulbs) do
       if (i + floor(cv.clock * 2.5)) % 2 == 0 then b:SetVertexColor(1, 0.86, 0.3) else b:SetVertexColor(0.55, 0.32, 0.3) end
     end

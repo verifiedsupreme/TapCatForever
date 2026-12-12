@@ -1,5 +1,6 @@
-# 1.7.12 Lucky odds: games against the house lean toward the player until they are 50,000 TapCoins
-# ahead of the house that day, then the usual house odds until the next day.
+# 1.7.12 Lucky odds: games against the house lean toward the player. (1.9.0) Lucky play is 1,000 a day for
+# real: only the part of a bet that fits under what is left today plays at lucky odds, the rest at house
+# odds; the day is the server's.
 #   Death roll: about 55% of games won (a lucky roll is the higher of two), a win pays 2.1x.
 #   Rock paper scissors: ties a third of the time, 55% of the rest won, a win pays 2.1x.
 #   Slots: a spin that pays nothing spins again 15% of the time, and wins pay 10% more.
@@ -88,30 +89,158 @@ def check(seed, load_addon):
     ck(st.hands[1].result == "win" and st.pay == 200 and "tie goes to you" in st.text, "18 against 18: the tie goes to you: " + st.text)
     st = deal([1, 1 + 13, 13, 12])
     ck(st.natural == "both" and st.pay == 200, "both blackjack: yours (%s)" % st.pay)
-    # the cap: 50,000 ahead of the house today, then house odds until tomorrow
-    ex("T.CASINO_LUCKY_CAP = 50000; C.luck = nil")
-    ck(ev("T:CasinoLucky()") and ev("T:CasinoLuckyLeft()") == 50000, "a new day: lucky odds")
-    ck("Lucky odds: " in ev("T:CasinoStatsLine()") and "left today" in ev("T:CasinoStatsLine()"), "the stats line says so")
-    ex("T.db.coins = 1e6; T:CasinoBet(100, 'slots'); T:CasinoPay(50200, 'slots', 100)")
-    ck(not ev("T:CasinoLucky()") and ev("T:CasinoLuckyLeft()") == 0, "50,000 ahead: house odds")
-    ck("back tomorrow" in ev("T:CasinoStatsLine()"), "the stats line says lucky odds are back tomorrow")
-    st = deal([1, 9, 13, 7])
-    ck(st.pay == 250, "house odds: blackjack pays 3 to 2 again (%s)" % st.pay)
-    # keep the day's net far past the cap while measuring: losing back under it brings lucky odds back,
-    # and a run that dipped under it mixed lucky spins into the house-odds rate (a flaky 0.303 hit rate)
-    ex("C.slots.wagered, C.slots.won = 0, 0; C.luck.net = 1e12")
-    rtpH, hitH = ev("{_slots(30000, 10)}").values()
-    ck(0.28 < hitH < 0.302 and ev("(T:SlotsExactRTP())") < 1, "house odds: Lucky Respin is off, lines pay as often as without it (%.4f, hits %.4f)" % (rtpH, hitH))
-    ex("C.luck.net = 50000")
-    ex("T.db.coins = 1e6; assert(T:DeathRollSoloStart(100, 1000))")
-    ck(not ev("T:DeathRollSolo().lucky"), "house odds: the death roll isn't lucky")
+    # (1.9.0) the cap: 1,000 of lucky play a day, for real. Only the part of a bet that fits under what is left
+    # plays at lucky odds, and the lucky parts staked in a day add up to at most 1,000, win or lose
+    ex("T.CASINO_LUCKY_CAP = 1000; C.luck = nil")
+    ck(ev("T:CasinoLucky()") and ev("T:CasinoLuckyLeft()") == 1000, "a new day: 1,000 of lucky play")
+    ck("Lucky play left today: " + ev("T.Commas(1000)") in ev("T:CasinoStatsLine()"), "the stats line says how much lucky play is left: " + ev("T:CasinoStatsLine()"))
+    ck(ev("T:CasinoLuckyPart(250000)") == 1000 and ev("T:CasinoLuckyPart(400)") == 400, "the lucky part of a bet: what fits under what is left")
+    # a 250,000 death roll: 1,000 of it on lucky odds, the rest on house odds
+    ex("T.db.coins = 1e7; assert(T:DeathRollSoloStart(250000, 1000))")
+    ck(ev("T:DeathRollSolo().luck") == 1000 and ev("T:DeathRollSolo().lucky"), "a 250,000 death roll plays 1,000 at lucky odds")
+    ck(ev("T:CasinoLuckyLeft()") == 0 and ev("T:CasinoLuckyPart(500)") == 0, "while it plays, its lucky part is used")
     ex("while true do local cur, running = T:DeathRollSolo(); if not running then break end; if cur.turn == 'me' then T:DeathRollSoloRoll() else _clock = _clock + 2; T.DR.Tick() end end")
-    ex("C.luck.day = 'yesterday'")
-    ck(ev("T:CasinoLucky()") and ev("T:CasinoLuckyLeft()") == 50000, "the next day: lucky odds again")
+    won = ev("T:DeathRollSolo().loser") == "house"
+    if won:
+        ck(ev("T:DeathRollSolo().paid") == 2100 + 473100, "a win pays 2.1x on the lucky 1,000 and 1.9x on the rest: %s" % ev("T:DeathRollSolo().paid"))
+    else:
+        ck(ev("T:DeathRollSolo().paid") == 0, "a loss pays nothing")
+    ck(ev("T:CasinoLuckyLeft()") == 0 and ev("T:CasinoLuckyPart(250000)") == 0, "won or lost, the lucky 1,000 is used up (%s)" % ev("T:CasinoLuckyLeft()"))
+    ck("back tomorrow" in ev("T:CasinoStatsLine()"), "the stats line says lucky play is back tomorrow")
+    ck("used up" in ev("T:CasinoLuckyText()") and "used up" in ev("T:CasinoLuckyShortText()"), "the lines say it is used up: " + ev("T:CasinoLuckyText()"))
+    # a day that is behind gets no more lucky play: 300 death rolls of 100 a day, losses and all, stake only
+    # 1,000 on lucky odds in all, and 300 days of big bets never win much more than that on lucky odds
+    ex("C.luck = nil")
+    ex("""
+      _lucky, _games = 0, 0
+      for i = 1, 300 do
+        T.db.coins = 1e9
+        assert(T:DeathRollSoloStart(100, 1000))
+        _lucky = _lucky + (T:DeathRollSolo().luck or 0)
+        while true do local cur, running = T:DeathRollSolo(); if not running then break end; if cur.turn == 'me' then T:DeathRollSoloRoll() else _clock = _clock + 2; T.DR.Tick() end end
+      end
+    """)
+    ck(ev("_lucky") == 1000, "300 death rolls of 100 in a day: 1,000 of them on lucky odds in all, however many were lost (%s)" % ev("_lucky"))
+    ex("""
+      _maxNet, _bonus = -1e18, 0
+      for d = 1, 300 do
+        C.luck = nil
+        for i = 1, 5 do
+          T.db.coins = 1e9
+          assert(T:DeathRollSoloStart(100000, 1000))
+          while true do local cur, running = T:DeathRollSolo(); if not running then break end; if cur.turn == 'me' then T:DeathRollSoloRoll() else _clock = _clock + 2; T.DR.Tick() end end
+        end
+        if C.luck.net > _maxNet then _maxNet = C.luck.net end
+        _bonus = _bonus + C.luck.net
+      end
+    """)
+    ck(ev("_maxNet") <= 1100, "a day of big death rolls: lucky odds never win more than 1,100 (%s)" % ev("_maxNet"))
+    # the lucky 1,000 is worth about 1,000 x (0.55 x 2.1 - 1) = +155 a day on average (the rest is house odds)
+    ck(-200 < ev("_bonus") / 300 < 500, "lucky play is worth a few hundred a day on average (%.0f)" % (ev("_bonus") / 300))
+
+    # blackjack: a 1,000 bet with 300 of lucky play left
+    def deal_left(left, cards, bet=1000):
+        ex("T:CasinoCollect(); T.db.coins = 100000; C.bj = nil; C.shoe = nil; C.luck = nil; T:CasinoLuck().used = %d" % (1000 - left))
+        return ev("T:BJDeal(%d, { %s })" % (bet, ", ".join(map(str, cards))))
+    st = deal_left(300, [1, 9, 13, 7])
+    ck(st.natural == "player" and st.pay == 300 * 3 + 700 + 1050, "blackjack: 2 to 1 on the lucky 300, 3 to 2 on the other 700 (%s)" % st.pay)
+    ck(ev("T:CasinoLuckyLeft()") == 0, "and the lucky part is used up")
+    st = deal_left(300, [10, 10 + 13, 8, 8 + 13])
+    ex("T:BJStand()")
+    ck(st.pay == 1300 and "tie goes to you" in st.text, "18 against 18: the tie goes to you on the lucky 300, a push on the rest (%s): %s" % (st.pay, st.text))
+    st = deal_left(0, [1, 9, 13, 7])
+    ck(st.pay == 2500, "no lucky play left: blackjack pays 3 to 2 (%s)" % st.pay)
+    # a double's stake has its own lucky part (what is left of lucky play then)
+    st = deal_left(1000, [6, 10, 5, 9], 400)
+    ck(ev("C.bj.hands[1].luck") == 400 and ev("T:CasinoLuckyLeft()") == 600, "dealt 400 on lucky odds")
+    ex("T:BJDouble()")
+    ck(ev("C.bj.hands[1].luck") == 800 and ev("C.bj.hands[1].bet") == 800, "doubled: 800, all of it lucky")
+
+    # slots: a 1,000 spin with 500 left: two cats pay 5x on the house half and 5.5x on the lucky half
+    ex("T:CasinoCollect(); T.db.coins = 100000; C.luck = nil; T:CasinoLuck().used = 500")
+    r = ev("T:SlotsSpin(1000, { 1, 5, 1 })")
+    ck(r.mult == 5 and r.win == 2500 + 2750 and r.luckyPart == 500, "slots: 5x on the house 500 and 5.5x on the lucky 500 (%s)" % r.win)
+    ex("T:CasinoCollect()")
+    ck(ev("T:CasinoLuckyLeft()") == 0, "the lucky 500 is used up")
+    # Lucky Respin only within lucky play: none on house odds, about half the chance on a half-lucky bet
+    ex("""
+      _resp, _loss = 0, 0
+      for i = 1, 20000 do
+        T.db.coins = 1e6
+        T:CasinoLuck().used = 1000 - 5          -- 5 of lucky play left: a bet of 10 is half lucky
+        local r = T:SlotsSpin(10)
+        if r.respun then _resp = _resp + 1 end
+        if r.respun or r.mult == 0 then _loss = _loss + 1 end
+        T:CasinoCollect("slots")
+      end
+      _hresp = 0
+      for i = 1, 5000 do
+        T.db.coins = 1e6
+        T:CasinoLuck().used = 1e9
+        if T:SlotsSpin(10).respun then _hresp = _hresp + 1 end
+        T:CasinoCollect("slots")
+      end
+    """)
+    rate = ev("_resp") / max(1, ev("_loss"))
+    ck(0.055 < rate < 0.095, "a half-lucky spin respins about 7.5%% of its losing spins (%.4f)" % rate)
+    ck(ev("_hresp") == 0, "house odds: Lucky Respin never spins")
+
+    # rock paper scissors: the same rule
+    ex("C.luck = nil; T.db.coins = 1e7; assert(T:RPSSoloPlay('rock', 250000, 1))")
+    g_luck = ev("(function() local g = T:RPSSolo(); return g.luck end)()")
+    ck(g_luck == 1000, "rock paper scissors: 1,000 of a 250,000 bet on lucky odds (%s)" % g_luck)
+    ex("while true do local g = T:RPSSolo(); if not g or g.over then break end; T:RPSSoloPlay('rock') end; T:CasinoCollect('rps')")
+
+    # the day is the server's: the computer's clock doesn't bring lucky odds back, the server's next day does
+    ex("""
+      _realGST, _realTime = GetServerTime, time
+      _srv = 2000000000
+      GetServerTime = function() return _srv end
+      C.luck = nil
+      T:CasinoLuck().used = 1000
+    """)
+    ck(ev("T:CasinoLuckyLeft()") == 0, "used up today")
+    for s in (86400, -86400, 7 * 86400, 0):
+        ex("time = function(t) if t then return _realTime(t) end return _srv + %d end" % s)
+        ck(ev("T:CasinoLuckyLeft()") == 0, "a computer clock moved %d days doesn't bring lucky odds back" % (s // 86400))
+    ex("_srv = _srv + 86400; time = _realTime")
+    ck(ev("T:CasinoLuckyLeft()") == 1000, "the server's next day does")
+    ex("C.luck.day = '2026-12-12'")
+    ck(ev("T:CasinoLuckyLeft()") == 1000, "a day saved before 1.9.0 reads as an earlier day")
+    ex("GetServerTime = _realGST")
+    # a saved game whose luck is junk (a table, a word) still plays on, at house odds
+    ok = ev("""(function()
+      C.luck = nil; T.db.coins = 1e7
+      assert(T:DeathRollSoloStart(1000, 1000)); T:DeathRollSolo().luck = {}
+      local ok = pcall(function()
+        while true do local cur, running = T:DeathRollSolo(); if not running then break end; if cur.turn == 'me' then T:DeathRollSoloRoll() else _clock = _clock + 2; T.DR.Tick() end end
+      end)
+      if not ok then return false end
+      assert(T:RPSSoloPlay('rock', 1000, 5)); local g = T:RPSSolo(); if g and not g.over then g.luck = "lots" end
+      return pcall(function()
+        while true do local g = T:RPSSolo(); if not g or g.over then break end; T:RPSSoloPlay('rock') end
+        T:CasinoCollect('rps')
+      end)
+    end)()""")
+    ck(ok, "a saved death roll or rock paper scissors game with junk luck plays on")
     # duels with friends are not house games: they don't count
     ex("C.luck = nil; T.db.coins = 1000; T:CasinoSettleDuel(500, 'Friend', 500, 'deathroll')")
-    ck(ev("T:CasinoLuckyLeft()") == 50000, "a duel win doesn't count toward the cap")
+    ck(ev("T:CasinoLuckyLeft()") == 1000, "a duel win doesn't count toward the cap")
+    # every text that says how lucky odds work
+    for e in ("T:CasinoLuckyText()", "T:CasinoLuckyShortText()", "T:CasinoStatsLine()", "T:CasinoLuckyPayClause()"):
+        t = ev(e)
+        ck("!" not in t and "—" not in t and "test mode" not in t.lower(), "plain text: " + t)
+    ex("C.luck = nil")
+    ck(ev("T.Commas(1000)") in ev("T:CasinoLuckyText()"), "the lucky odds line names the 1,000 a day: " + ev("T:CasinoLuckyText()"))
+    ck(len(ev("T:CasinoLuckyShortText()")) <= 110, "the scenes' line is short: " + ev("T:CasinoLuckyShortText()"))
+    # the day's lucky play in slots: 1,000 of spins, then house odds, also after a run of losses
+    ex("""
+      C.luck = nil; _sl = 0
+      for i = 1, 400 do T.db.coins = 1e9; local r = T:SlotsSpin(100); _sl = _sl + r.luckyPart; T:CasinoCollect("slots") end
+    """)
+    ck(ev("_sl") == 1000, "400 spins of 100 in a day: 1,000 of them on lucky odds in all (%s)" % ev("_sl"))
     if fails:
         raise AssertionError("lucky odds: " + "; ".join(fails))
     print("lucky odds section (death roll and rock paper scissors 55%% won at 2.1x, slots with Lucky Respin %.1f%% back (bought for 100,000, lucky odds only), "
-          "blackjack ties go to you and pays 2 to 1, 50,000 a day then house odds, a new day, duels don't count): all checks passed" % (rtp * 100))
+          "blackjack ties go to you and pays 2 to 1; 1,000 of lucky play a day, win or lose: only the part of a bet that fits, in death roll, rock paper scissors, "
+          "slots and blackjack, respins only within it, the server's day; duels don't count): all checks passed" % (rtp * 100))

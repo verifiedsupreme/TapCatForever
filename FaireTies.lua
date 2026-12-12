@@ -7,7 +7,7 @@
 --   Guild Quartermasters a Darkmoon Deck Box (one card, always Epic or better) once a week for the whole
 --                        account, for Guild Marks only (GuildMarks.lua TCF.RegisterQuartermasterGood).
 -- The other features tie in where they are: Trade Quests' Master Artisan shares the weekly quest list
--- (Quests.lua: x2 TapCoins and 50 tickets), the Hall of Renown's Tradesman milestone is a class achievement
+-- (Quests.lua: 1.9.0, a flat 50,000 TapCoins and 50 tickets, picked like the others), the Hall of Renown's Tradesman milestone is a class achievement
 -- whose old pouch is 10 tickets (ClassAchievements.lua), Companion Treats presents and the Lucky Charm Sack
 -- (Provisions.lua) pay into the Ticket Jar (FairePouches.lua), and the Trade Gold prize is paid through
 -- TCF:EarnGold, so Renown, Prosperity and the Monument count once.

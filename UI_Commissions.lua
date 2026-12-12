@@ -195,7 +195,7 @@ function TCF:CreateCommissionWindow()
   f.prov = pv
 
   f.help = Text(cv, "GameFontDisableSmall", nil, "LEFT"); f.help:SetPoint("BOTTOMLEFT", 24, 18); f.help:SetWidth(W - 48)
-  f.help:SetText("New commissions are posted every Tuesday, and unclaimed ones leave with them. Each cat can only give from its own bags, so your Mining, Skinning and Tailoring cats work together. Amounts grow with your best Renown in each family.")
+  f.help:SetText("New commissions are posted at each weekly reset, and unclaimed ones leave with them. Each cat can only give from its own bags, so your Mining, Skinning and Tailoring cats work together. Amounts grow with your best Renown in each family.")
 
   ------------------------------------------------ the Seal shop
   local sv = CreateFrame("Frame", nil, f); sv:SetPoint("TOPLEFT", 0, -92); sv:SetSize(W, H - 92)
@@ -238,7 +238,7 @@ function TCF:CreateCommissionWindow()
 
   function f:Refresh()
     local list, st = TCF:CommissionBoard()
-    self.sub:SetText(string.format("Posted every Tuesday for your whole account.  Commission Seals: %s", sealStr(st.seals, 14)))
+    self.sub:SetText(string.format("Posted each week for your whole account.  Commission Seals: %s", sealStr(st.seals, 14)))
     if self.tab ~= 4 and not list[self.tab] then self.tab = #list > 0 and 1 or 4 end
     for i = 1, 3 do
       local b, cm = self.tabs[i], list[i]
@@ -351,7 +351,7 @@ function TCF.UI.CommissionPanel(qp, win)
   p:EnableMouse(true)
   U.Tip(p, function(tt)
     tt:AddLine("Weekly Commissions", 1, 0.82, 0)
-    tt:AddLine("Every Tuesday the Guildhall posts big commissions that need ore, leather and cloth. Each of your cats can only give from its own bags, so your Mining, Skinning and Tailoring cats work together on them. A cat of another family can hire a courier instead.", 1, 1, 1, true)
+    tt:AddLine("At each weekly reset the Guildhall posts big commissions that need ore, leather and cloth. Each of your cats can only give from its own bags, so your Mining, Skinning and Tailoring cats work together on them. A cat of another family can hire a courier instead.", 1, 1, 1, true)
     tt:AddLine("A finished commission pays TapCoins, a chest, Commission Seals and Prize Tickets (20, 40 or 60 by tier) for your whole account. Seals buy a title and companion cats you can't get anywhere else.", 0.4, 1, 0.4, true)
   end)
   function p:Update()

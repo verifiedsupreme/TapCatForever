@@ -1,11 +1,11 @@
 # 1.8.0 step 3: Faire Bounties (Quests.lua, FaireBounties.lua, UI_FaireBounties.lua). Daily bounties pay their
-# template's TapCoins x2 and 6 / 8 / 10 Prize Tickets by goal tier; Battle Hardened (fight seconds of the cat
+# template's TapCoins x3 (1.9.0, was x2) and 6 / 8 / 10 Prize Tickets by goal tier; Battle Hardened (fight seconds of the cat
 # you play) replaces Treasure Seeker, whose old quests still finish; one of the three is always idle-friendly;
 # one free reroll a day keeps the tier, then 100 TapCoins; finished bounties are paid at the reset, Purse
-# included; Silas's Purse (100 TapCoins, 20 tickets, a Time-Lock Coffer, a punch stamp) once a day; the coffer
-# ripens on the clock (Unripe 50, Ripe at 4 h 75 + 5, Golden at 8 h 75 + 10) and a new one opens the old one
+# included; Silas's Purse (150 TapCoins since 1.9.0, 20 tickets, a Time-Lock Coffer, a punch stamp) once a day; the coffer
+# ripens on the clock (1.9.0: Unripe 75, Ripe at 4 h 100 + 5, Golden at 8 h 100 + 10) and a new one opens the old one
 # first; the Faire Week punch card (2: 25 tickets, 4: Strongbox + 25, 6: Deck Box, 7: 40) starts over on
-# Tuesday; the weekly quest pays x2 with 50 tickets and keeps its Strongbox. Older saves load and junk is
+# Tuesday; the weekly quest (1.9.0: picked) pays a flat 50,000 with 50 tickets and keeps its Strongbox. Older saves load and junk is
 # cleaned, the test boosts work, and the quest page shows it all and animates without errors.
 import os
 
@@ -47,7 +47,7 @@ def check(seed, load_addon):
       ck(not tplOf("Treasure Seeker"), "Treasure Seeker is retired")
       local bh = tplOf("Battle Hardened")
       ck(bh and bh[3] == "advFight" and bh[4][1] == 1800 and bh[4][2] == 3600 and bh[5][1] == 60 and bh[5][2] == 110 and bh[7] == 60,
-        "Battle Hardened: 30 / 60 minutes of fighting for 60 / 110 TapCoins before x2")
+        "Battle Hardened: 30 / 60 minutes of fighting for 60 / 110 TapCoins before x3")
       ck(T.QUEST_COUNTERS.chests and T.QUEST_COUNTERS.advFight, "the old chests counter stays for Treasure Seekers in flight")
       for _, k in ipairs({ "kills", "bosses", "stages", "advFight" }) do ck(T.QUEST_IDLE[k], "idle set: " .. k) end
       ck(not T.QUEST_IDLE.taps and not T.QUEST_IDLE.pets, "tapping and petting are not idle")
@@ -76,7 +76,7 @@ def check(seed, load_addon):
           ck(not names[b.name], "three different bounties: " .. b.name)
           names[b.name] = true
           local tpl = tplOf(b.name)
-          ck(tpl and b.reward == tpl[5][b.tier] * 2, "TapCoins x2: " .. b.name .. " " .. tostring(b.reward))
+          ck(tpl and b.reward == tpl[5][b.tier] * 3 and F.BOUNTY_COIN_MULT == 3, "TapCoins x3: " .. b.name .. " " .. tostring(b.reward))
           ck(b.tickets == F.QUEST_TICKETS[b.tier] and b.kind == "daily" and b.key == nil, "tickets by tier: " .. tostring(b.tickets))
           ck(b.goal == tpl[4][b.tier], "goal of its tier")
           if b.name == "Battle Hardened" then
@@ -92,7 +92,7 @@ def check(seed, load_addon):
       ck(T.QuestProgressText({ goal = 70 }, 40) == "40 / 70", "plain progress text")
       -- the row text the design shows: "Monster Hunter ... 140 TapCoins, 10 Prize Tickets"
       local mh = T.QuestMakeDaily(tplOf("Monster Hunter"), db, 3)
-      ck(mh.reward == 140 and mh.tickets == 10 and mh.goal == 70, "Monster Hunter tier 3: 140 TapCoins and 10 tickets")
+      ck(mh.reward == 210 and mh.tickets == 10 and mh.goal == 70, "Monster Hunter tier 3: 210 TapCoins and 10 tickets")
 
       -- Battle Hardened counts the playing cat's fight seconds (AdvTick)
       local f0 = db.stats.advFight or 0
@@ -136,7 +136,7 @@ def check(seed, load_addon):
       finish(x)
       local c0, t0, purses = db.coins, tickets(), b.purses
       T:ClaimQuest(x)
-      ck(db.coins == c0 + x.reward + F.PURSE_COINS, "the Purse: +100 TapCoins")
+      ck(F.PURSE_COINS == 150 and db.coins == c0 + x.reward + F.PURSE_COINS, "the Purse: +150 TapCoins")
       ck(tickets() == t0 + x.tickets + F.PURSE_TICKETS + (F.PUNCH[p0 + 1] and F.PUNCH[p0 + 1].tickets or 0), "the Purse: +20 tickets")
       ck(T:FaireCoffer() and T:FairePunch().n == p0 + 1 and b.purses == purses + 1, "the Purse: a coffer and a stamp")
       ck(T:FairePurseGiven(), "given today")
@@ -150,21 +150,23 @@ def check(seed, load_addon):
       for _, x in ipairs(q.daily) do finish(x); T:ClaimQuest(x) end
       ck(b.purses == pu9, "a day's Purse once, even when its quests are rolled again")
 
-      -- the weekly quest: x2, its Strongbox and 50 tickets
-      for _ = 1, 30 do
+      -- (1.9.0) the weekly quest: picked, a flat 50,000 (no x2), its Strongbox and 50 tickets (on any weekday:
+      -- the days left for Faire Regular are test_econ_clock's)
+      local pickCheck = T.WEEKLY_PICK_CHECK; T.WEEKLY_PICK_CHECK = {}
+      for _, tpl in ipairs(T:WeeklyChoices()) do
         q.week = ""
         T:EnsureQuests()
+        ck(q.weekly[1] == nil, "a new week has no weekly until one is picked")
+        ck(T:PickWeekly(tpl[1]), "pick " .. tpl[1])
         local w = q.weekly[1]
-        local tpl
-        for _, t in ipairs(T.QUEST_TEMPLATES.weekly) do if t[1] == w.name then tpl = t end end
-        ck(w.reward == tpl[5][1] * 2 and w.reward >= 700 and w.reward <= 800, "weekly x2: " .. w.reward)
-        ck(w.key == "strong" and w.tickets == F.WEEKLY_TICKETS and w.kind == "weekly", "weekly Strongbox and 50 tickets")
+        ck(w.reward == 50000 and w.key == "strong" and w.tickets == F.WEEKLY_TICKETS and w.kind == "weekly", "weekly 50,000, Strongbox and 50 tickets: " .. w.reward)
       end
+      T.WEEKLY_PICK_CHECK = pickCheck
       local w = q.weekly[1]
       finish(w)
       local c1, t1, sb = db.coins, tickets(), T:ChestsOf("strong")
       T:ClaimQuest(w)
-      ck(db.coins == c1 + w.reward and tickets() == t1 + 50 and T:ChestsOf("strong") == sb + 1, "the weekly pays x2, 50 tickets and a Strongbox")
+      ck(db.coins == c1 + 50000 and tickets() == t1 + 50 and T:ChestsOf("strong") == sb + 1, "the weekly pays 50,000, 50 tickets and a Strongbox")
       ck(earned("weekly") >= 50, "weekly tickets are counted as their own source")
     ''')
 
@@ -276,12 +278,13 @@ def check(seed, load_addon):
       newDay()
       ck(list2[1].claimed, "paid past junk")
       -- the weekly at the week's reset
+      q.week = ""; T:EnsureQuests(); T:PickWeekly(T:WeeklyChoices()[1][1])
       local w = q.weekly[1]
       finish(w)
       local sb, t2 = T:ChestsOf("strong"), tickets()
       q.week = ""
       T:EnsureQuests()
-      ck(w.claimed and T:ChestsOf("strong") == sb + 1 and tickets() == t2 + 50 and q.weekly[1] ~= w, "a finished weekly is paid at the week's reset")
+      ck(w.claimed and T:ChestsOf("strong") == sb + 1 and tickets() == t2 + 50 and q.weekly[1] == nil, "a finished weekly is paid at the week's reset")
       -- a session that runs past midnight: the ticker pays without the window
       newDay()
       local list3 = q.daily
@@ -306,27 +309,27 @@ def check(seed, load_addon):
       local _, g = T:FaireCoffer()
       ck(g == 1, "a new coffer is Unripe")
       local c0, t0 = db.coins, tickets()
-      ck(T:FaireOpenCoffer() == 1 and db.coins == c0 + 50 and tickets() == t0, "Unripe: 50 TapCoins")
+      ck(T:FaireOpenCoffer() == 1 and db.coins == c0 + 75 and tickets() == t0, "Unripe: 75 TapCoins")
       ck(not T:FaireCoffer(), "opened")
       T:FaireAddCoffer()
       setClock(2000000000 + 4 * 3600 - 1)
       ck(select(2, T:FaireCoffer()) == 1 and T:FaireCofferNext() == 1, "a second short of Ripe")
       setClock(2000000000 + 4 * 3600)
       c0, t0 = db.coins, tickets()
-      ck(T:FaireOpenCoffer() == 2 and db.coins == c0 + 75 and tickets() == t0 + 5, "Ripe at 4 hours: 75 TapCoins and 5 tickets")
+      ck(T:FaireOpenCoffer() == 2 and db.coins == c0 + 100 and tickets() == t0 + 5, "Ripe at 4 hours: 100 TapCoins and 5 tickets")
       T:FaireAddCoffer()
       setClock(clock + 8 * 3600)
       local _, g3 = T:FaireCoffer()
       ck(g3 == 3 and T:FaireCofferNext() == nil, "Golden at 8 hours")
       c0, t0 = db.coins, tickets()
-      ck(T:FaireOpenCoffer() == 3 and db.coins == c0 + 75 and tickets() == t0 + 10, "Golden: 75 TapCoins and 10 tickets")
+      ck(T:FaireOpenCoffer() == 3 and db.coins == c0 + 100 and tickets() == t0 + 10, "Golden: 100 TapCoins and 10 tickets")
       -- a new coffer while one waits: the old one opens itself at its grade first
       T:FaireAddCoffer()
       local t5 = clock
       setClock(clock + 5 * 3600)
       c0, t0 = db.coins, tickets()
       T:FaireAddCoffer()
-      ck(db.coins == c0 + 75 and tickets() == t0 + 5, "the waiting Ripe coffer opened itself")
+      ck(db.coins == c0 + 100 and tickets() == t0 + 5, "the waiting Ripe coffer opened itself")
       local cf, g4, el = T:FaireCoffer()
       ck(cf and g4 == 1 and el == 0 and cf.t == clock, "the new coffer starts now")
       -- the clock went back: it counts from now, never ahead
@@ -359,7 +362,9 @@ def check(seed, load_addon):
           f.coffer = nil
           for _, x in ipairs(q.daily) do finish(x) end
           local boxes, purses = f.deckBoxes, b.purses
-          setClock(sun + 2 * 86400 - 11 * 3600)                       -- Tuesday, 01:00
+          -- (1.9.0) the week turns at the realm's weekly reset on the server's clock (here: Tuesday 15:00 UTC)
+          ck(T.QuestWeekKey() == oldWk and oldWk + 7 * 86400 > clock, "Monday is still the old week")
+          setClock(oldWk + 7 * 86400 + 3600)                            -- Tuesday, an hour after the reset
           local newWk = T.QuestWeekKey()
           ck(newWk > oldWk, "a new quest week")
           if uiFirst then T:FairePunch() end                          -- the quest page drew the new card first
@@ -379,7 +384,8 @@ def check(seed, load_addon):
       date = function(f, t) return realDate(f, t or clock) end
       GetServerTime = nil
       local f, b = T:FaireState(), T:FaireBountyState()
-      local tue = realTime({ year = 2033, month = 6, day = 7, hour = 12 })
+      -- (1.9.0: in the evening, after the realm's weekly reset, here Tuesday 15:00 UTC, as the card's week)
+      local tue = realTime({ year = 2033, month = 6, day = 7, hour = 20 })
       ck(realDate("%w", tue) == "2", "the test's Tuesday")
       setClock(tue - 86400); newDay()
       setClock(tue); T:EnsureQuests()
@@ -473,8 +479,9 @@ def check(seed, load_addon):
       T:FaireState().coffer = nil
       ck(T:TestBoost("fairecoffer") and select(2, T:FaireCoffer()) == 3, "coffer to Golden")
       ck(T:TestBoost("fairepunch5") and T:FairePunch().n >= 5, "punch card to 5")
+      if not db.quests.weekly[1] then T:PickWeekly(T:WeeklyChoices()[1][1]) end
       local wk = db.quests.weekly[1]
-      ck(T:TestBoost("faireweek") and T:FairePunch().n == 0 and db.quests.weekly[1] ~= wk, "a new week")
+      ck(wk and T:TestBoost("faireweek") and T:FairePunch().n == 0 and db.quests.weekly[1] == nil, "a new week")
       T:FaireBountyState().freeDay = date("%Y%m%d")
       T:TestNewDay()
       ck(T:BountyRerollCost() == 0, "the day reset frees the reroll")
@@ -518,7 +525,7 @@ def check(seed, load_addon):
       end
       local all = table.concat(lines, "\n")
       ck(all:find("Silas's Purse", 1, true) and all:find("Time-Lock Coffer", 1, true) and all:find("punch card", 1, true) and all:find("Reroll this bounty", 1, true), "tooltips")
-      ck(all:find("From 8 hours: Golden, 75 TapCoins", 1, true), "the coffer's grades are explained")
+      ck(all:find("From 8 hours: Golden, 100 TapCoins", 1, true), "the coffer's grades are explained")
       ck(not all:find("!", 1, true), "no exclamation marks in the tooltips")
       GameTooltip.AddLine = nil
     ''')
@@ -566,4 +573,4 @@ def check(seed, load_addon):
                 fails.append("power of two art: " + name)
 
     assert not fails, "faire bounties:\n  " + "\n  ".join(fails[:40])
-    print("faire bounties section (x2 TapCoins and 6/8/10 tickets, Battle Hardened, the idle bounty, rerolls, the reset payout, Silas's Purse, the Time-Lock Coffer, the punch card, the weekly, boosts, the quest page, older saves): all checks passed")
+    print("faire bounties section (x3 TapCoins and 6/8/10 tickets, Battle Hardened, the idle bounty, rerolls, the reset payout, Silas's Purse, the Time-Lock Coffer, the punch card, the weekly, boosts, the quest page, older saves): all checks passed")

@@ -294,9 +294,10 @@ def _save(seed, load_addon):
     ck(type(it) ~= "table" or T.ITEMS[it.id] or tostring(it.id):find("^gear:"), "an unknown cosmetic worn: " .. slot)
   end
   ck(T:Companion("MAGE") == nil, "Bobbin isn't drawn")
-  -- their quests gave their places to new ones (three dailies and the weekly, all doable)
+  -- their quests gave their places to new ones (three dailies, all doable); their weekly can't be done, so
+  -- (1.9.0) the week's pick is open again
   local q = T.db.quests
-  ck(#q.daily == 3 and #q.weekly == 1, "a full board: " .. #q.daily .. " and " .. #q.weekly)
+  ck(#q.daily == 3 and #q.weekly == 0 and #T:WeeklyChoices() >= 3, "a full board: " .. #q.daily .. " and " .. #q.weekly)
   for _, list in ipairs({ q.daily, q.weekly }) do
     for _, quest in ipairs(list) do
       ck(T.QUEST_COUNTERS[quest.counter] and not badText(quest.name) and not badText(quest.desc), "a quest of theirs on the board: " .. tostring(quest.name))

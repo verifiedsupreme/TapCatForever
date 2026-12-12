@@ -91,7 +91,7 @@ def _house(seed, load_addon, rnd):
         ck(abs(n / rounds - 1 / 3) < 0.02, "the house cat picks %s a third of the time (%.4f)" % (k, n / rounds))
     ck(free, "a tie replays for free")
     ck(paid == wins * 190, "a win pays 1.9x")
-    ck(lua.eval("TapCatForever.RPS.Payout(15)") == 29 and lua.eval("TapCatForever.RPS.Payout(11)") == 21, "payout rounded to the nearest TapCoin")
+    ck(lua.eval("(TapCatForever.RPS.Payout(15))") == 29 and lua.eval("(TapCatForever.RPS.Payout(11))") == 21, "payout rounded to the nearest TapCoin")
     p0, w0, won0 = map(int, c0.split(","))
     c1 = ev("(function() local c = TapCatForever:CasinoData().rps; return c.played .. ',' .. c.wagered .. ',' .. c.won end)()")
     p1, w1, won1 = map(int, c1.split(","))

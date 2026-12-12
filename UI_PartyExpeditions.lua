@@ -282,7 +282,7 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
       "More players: +10% XP and TapCoins for every other player, and one more chest roll with 3 or more. A failure brings half the XP and a few TapCoins.",
     }
     if main == "pouch" then
-      lines[#lines + 1] = "Prize Tickets go to your Ticket Jar: 30 a day for your account, then 10 TapCoins each instead."
+      lines[#lines + 1] = "Prize Tickets go to your Ticket Jar: 30 a day for your account, then " .. TCF.FAIRE.JAR_OVERFLOW_COINS .. " TapCoins each instead."
     end
     info:SetText(table.concat(lines, "\n"))
     -- the Invite button

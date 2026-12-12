@@ -32,7 +32,7 @@ function TCF:DungeonBannerLines()
   local here = TCF.CurrentInstance and TCF.CurrentInstance()
   if not here or not self.db then return nil end
   local raid = here.type == "raid"
-  local coins = TCF.DUNGEON_BOSS_COINS and TCF.DUNGEON_BOSS_COINS[here.type] or (raid and 10 or 5)
+  local coins = TCF.DUNGEON_BOSS_COINS and TCF.DUNGEON_BOSS_COINS[here.type] or (raid and 30 or 15)
   local name = here.name or (raid and "a raid" or "a dungeon")
   local gives = self:DungeonBannerGives(here)
   -- (1.7.17 hotfix) the run is finished by its last boss
@@ -77,7 +77,7 @@ function TCF:DungeonBannerShort()
   local here = TCF.CurrentInstance and TCF.CurrentInstance()
   if not here or not self.db then return nil end
   local raid = here.type == "raid"
-  local coins = TCF.DUNGEON_BOSS_COINS and TCF.DUNGEON_BOSS_COINS[here.type] or (raid and 10 or 5)
+  local coins = TCF.DUNGEON_BOSS_COINS and TCF.DUNGEON_BOSS_COINS[here.type] or (raid and 30 or 15)
   local name = here.name or (raid and "a raid" or "a dungeon")
   local l1 = "|cffffd100" .. string.format("You're in %s.", name) .. "|r"
   -- which boss finishes the run, and the first thing still to earn here (short: the full lists are in
