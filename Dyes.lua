@@ -58,11 +58,22 @@ TCF.DYES = {
   { key = "dye_teal",     code = 19, name = "Zandalari Teal",  icon = "INV_Potion_28",           color = c(0.10, 0.70, 0.66), kind = "tier", makes = 10, skill = 250, mats = { primalbat = 2000 }, gold = 2.5e8, fam = "skinning" },
   { key = "dye_silk",     code = 20, name = "Silkweb White",   icon = "INV_Misc_Gem_Pearl_02",   color = c(0.97, 0.97, 1.00), kind = "tier", makes = 10, skill = 250, mats = { ironweb = 2000 },   gold = 2.5e8, fam = "cloth" },
   { key = "dye_plague",   code = 21, name = "Plague Grey",     icon = "INV_Misc_Gem_Diamond_02", color = c(0.56, 0.60, 0.50), kind = "tier", makes = 10, skill = 250, mats = { wartorn = 2000 },   gold = 2.5e8, fam = "cloth" },
+  -- (1.9.0) mineral dyes: goods dug in the mine or made at its camp (any cat with a garden)
+  { key = "dye_ochre",    code = 23, name = "Clay Ochre",      icon = "INV_Misc_Dust_03",         color = c(0.78, 0.52, 0.24), kind = "mineral", makes = 10, skill = 25,  mats = { mn_clay = 30, mn_gravel = 10 } },
+  { key = "dye_coal",     code = 24, name = "Coal Black",      icon = "INV_Misc_Orb_01",          color = c(0.09, 0.09, 0.10), kind = "mineral", makes = 10, skill = 75,  mats = { mn_coal = 20 } },
+  { key = "dye_malachite", code = 25, name = "Malachite Green", icon = "INV_Misc_Gem_Emerald_03", color = c(0.16, 0.62, 0.40), kind = "mineral", makes = 10, skill = 100, mats = { mn_malachite = 3, mn_clay = 10 } },
+  { key = "dye_sapphire", code = 26, name = "Sapphire Blue",   icon = "INV_Misc_Gem_Sapphire_02", color = c(0.16, 0.34, 0.92), kind = "mineral", makes = 10, skill = 225, mats = { mn_sapphire = 1 } },
+  { key = "dye_goldleaf", code = 27, name = "Gold Leaf",       icon = "INV_Ingot_03",             color = c(1.00, 0.78, 0.28), kind = "mineral", makes = 10, skill = 175, mats = { mn_bar_gold = 2 } },
+  { key = "dye_moonstone", code = 28, name = "Moonstone Silver", icon = "INV_Misc_Gem_Pearl_03",  color = c(0.78, 0.82, 0.90), kind = "mineral", makes = 10, skill = 125, mats = { mn_moonstone = 2 } },
+  { key = "dye_citrine",  code = 29, name = "Citrine Lemon",   icon = "INV_Misc_Gem_Opal_01",     color = c(0.92, 0.92, 0.32), kind = "mineral", makes = 10, skill = 160, mats = { mn_citrine = 1 } },
+  { key = "dye_arcane",   code = 30, name = "Arcane Lilac",    icon = "INV_Misc_Gem_Crystal_01",  color = c(0.80, 0.56, 1.00), kind = "mineral", makes = 10, skill = 240, mats = { mn_arcane = 1 } },
+  { key = "dye_diamond",  code = 31, name = "Diamond Ice",     icon = "INV_Misc_Gem_Diamond_01",  color = c(0.80, 0.95, 0.98), kind = "mineral", makes = 10, skill = 250, mats = { mn_diamond = 1 } },
+  { key = "dye_darkiron", code = 32, name = "Dark Iron Red",   icon = "INV_Ore_Mithril_01",       color = c(0.50, 0.16, 0.12), kind = "mineral", makes = 10, skill = 260, mats = { mn_darkiron = 10 } },
   -- Prismatic Dye: one of each of the family's rare finds and one daily material (recipes below)
   { key = "dye_prism", code = 22, name = "Prismatic Dye", icon = "INV_Misc_Gem_Variety_02", color = c(1.00, 0.70, 0.95), kind = "prism", makes = 5, skill = 275, special = "rainbow" },
 }
 TCF.DYE_BY_KEY, TCF.DYE_BY_CODE = {}, {}
-local KIND_TEXT = { herb = "Herb dye", gem = "Gem dye", tier = "Rare dye", prism = "Prismatic dye" }
+local KIND_TEXT = { herb = "Herb dye", gem = "Gem dye", tier = "Rare dye", prism = "Prismatic dye", mineral = "Mineral dye" }
 for _, d in ipairs(TCF.DYES) do
   d.id, d.rarity, d.dye = d.key, (d.kind == "prism" and 5) or (d.kind == "tier" and 4) or (d.kind == "gem" and 3) or 2, true
   d.kindText = KIND_TEXT[d.kind]

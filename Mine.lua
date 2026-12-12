@@ -1,0 +1,788 @@
+-- TapCatForever: the Fargodeep Claim's rules (1.9.0). Frame-free: the mine screen (UI_Mine.lua, later)
+-- draws what this file decides and never decides a rule itself.
+--   TCF:MineState()    the account's mine (db.mine, made the first time it is needed; old saves are fine)
+--   TCF:MineClaim()    the world with what was dug (MineSave.lua's claim)
+--   TCF:Miner()        the cat in the mine: M:Press(r, c, "left" | "right")  M:Release()  M:Step(dt)
+--                      M:GoCamp()  M:BackToFace()  M:Place(key, r, c)  M:PickUp(r, c)  M:Select(key)
+--                      M:CatPos() -> r, c (fractional while it moves)  M:PopEvents() -> list, n
+--                      M:Power()  M:SwingTime()  M:HitsAt(r, c)  M:Describe(r, c)  M:LightRadius()
+-- The rules (design section 2): a left-click on a block next to the cat is one swing; holding keeps
+-- swinging, and when the block breaks the cat steps in and keeps going the same way (down sinks a shaft,
+-- sideways drives a tunnel, up hangs a ladder in every cell), at most 12 blocks a press. A click further
+-- away walks there along the tunnels first. Right-click within 2 cells places the selected thing (a
+-- ladder, free and unlimited; a lamp; Fill with Dirt) or picks a placed one up again with a full refund.
+-- Falls are free and do no harm. Hits = ceil(H / power), one swing takes 0.40 s (Strong Haft: down to
+-- 0.32 s), Mining-family cats swing 10% faster. Every block drops something into the digging cat's own
+-- Bag (s.mats), with extras fixed per cell by the seed; rare nodes give that cat's family a rare find.
+-- There is no timer, energy, hazard, creature or daily cap.
+local ADDON, TCF = ...
+local MN = TCF.MINE
+local N = MN.N
+local floor, min, max, abs, huge = math.floor, math.min, math.max, math.abs, math.huge
+local BLOCKS, B = MN.BLOCKS, MN.B
+local COL_MIN, COL_MAX, SURFACE = MN.COL_MIN, MN.COL_MAX, MN.SURFACE
+
+---------------------------------------------------------------- the account's mine
+function TCF:MineState()
+  local db = self.db
+  if type(db.mine) ~= "table" then db.mine = MN.SaveDefaults() end
+  local sv = db.mine
+  if self.mineRepaired ~= sv then
+    MN.SaveRepair(sv)
+    self.mineRepaired = sv
+  end
+  return sv
+end
+function TCF:MineClaim()
+  local sv = self:MineState()
+  local cl = self.mineClaim
+  if not cl or cl.sv ~= sv or cl.world.seed ~= sv.seed then
+    cl = MN.NewClaim(sv)
+    self.mineClaim, self.miner = cl, nil
+  end
+  return cl
+end
+function TCF:Miner()
+  local cl = self:MineClaim()
+  if not self.miner or self.miner.claim ~= cl then self.miner = MN.NewMiner(self, cl) end
+  return self.miner
+end
+-- forgets the cached world and cat (a reset, a test that swaps db.mine)
+function TCF:MineForget() self.mineClaim, self.miner, self.mineRepaired = nil, nil, nil end
+
+---------------------------------------------------------------- the miner
+local Miner = {}
+Miner.__index = Miner
+MN.Miner = Miner
+
+function MN.NewMiner(T, claim)
+  local sv = claim.sv
+  local m = setmetatable({
+    T = T, claim = claim, sv = sv,
+    r = sv.pos[1], c = sv.pos[2],
+    pathR = {}, pathC = {}, pathN = 0, pathI = 0, stepT = 0, stepDur = 0, fromR = 0, fromC = 0, moving = false, travel = false,
+    swinging = false, sr = 0, sc = 0, swingT = 0, swingDur = 0,
+    dmgR = nil, dmgC = nil, dmg = 0,
+    held = false, fresh = false, holdCount = 0, dirR = 0, dirC = 0, replans = 0,
+    iKind = nil, iR = 0, iC = 0,
+    selected = "ladder",
+    ev = {}, evN = 0,
+  }, Miner)
+  -- a cat saved inside rock (a broken save) goes back to the camp
+  if not m:Passable(m.r, m.c) then m.r, m.c = SURFACE, MN.CAMP_COL end
+  return m
+end
+
+---------------------------------------------------------------- events for the screen (a pool, no garbage)
+local EV_MAX = 64
+function Miner:Emit(kind, r, c, a, b)
+  local n = min(EV_MAX, self.evN + 1)
+  self.evN = n
+  local e = self.ev[n]
+  if not e then e = {}; self.ev[n] = e end
+  e.kind, e.r, e.c, e.a, e.b = kind, r, c, a, b
+end
+function Miner:PopEvents()
+  local n = self.evN
+  self.evN = 0
+  return self.ev, n
+end
+
+---------------------------------------------------------------- the world around the cat
+function Miner:Cell(r, c) return self.claim:Cell(r, c) end
+function Miner:Passable(r, c)
+  if r < SURFACE or c < COL_MIN or c > COL_MAX then return false end
+  return MN.Passable(self.claim:Cell(r, c))
+end
+-- the cat stands here: on something solid, on a ladder, or on top of one
+function Miner:Supported(r, c)
+  local cl = self.claim
+  return MN.Solid(cl:Cell(r + 1, c)) or cl:Ladder(r, c) or cl:Ladder(r + 1, c)
+end
+function Miner:Up() return self.sv.up end
+function Miner:Pick() return MN.PICKS[self.sv.up.pick] or MN.PICKS[1] end
+function Miner:Power() local up = self.sv.up; return MN.Power(up.pick, up.whet) end
+-- seconds a swing: the Strong Haft, and 10% faster for a Mining-family cat (Warrior, Paladin)
+function Miner:SwingTime()
+  local t = N.HAFT[(self.sv.up.haft or 0) + 1] or N.SWING
+  local T = self.T
+  if T.MainProf and T:MainProf() == "mining" then t = t * N.FAMILY end
+  return t
+end
+function Miner:LightRadius() return N.LIGHT[(self.sv.up.lamp or 0) + 1] or N.LIGHT[1] end
+function Miner:HitsAt(r, c)
+  local id = self.claim:Cell(r, c)
+  return MN.Hits(MN.BlockH(id, r, self.claim:LayerAt(r, c)), self:Power())
+end
+-- what the panel says about a cell: name, hits (nil when it can't be dug), too hard for the pick
+function Miner:Describe(r, c)
+  local id = self.claim:Cell(r, c)
+  local d = BLOCKS[id]
+  local placed = self.claim:Item(r, c)
+  if not MN.Diggable(id) then
+    local name = d and d.name or "?"
+    if self.claim:Ladder(r, c) then name = "Ladder" end
+    if placed and MN.PLACE_BY_CODE[placed] then name = MN.PLACE_BY_CODE[placed].name end
+    return name, nil, false
+  end
+  local hits = self:HitsAt(r, c)
+  return d.name, hits, hits >= N.TOO_HARD
+end
+-- the cat's place on screen: fractional while a step is under way
+function Miner:CatPos()
+  if not self.moving then return self.r, self.c end
+  local t = self.stepDur > 0 and min(1, self.stepT / self.stepDur) or 1
+  local tr, tc = self.pathR[self.pathI], self.pathC[self.pathI]
+  return self.fromR + (tr - self.fromR) * t, self.fromC + (tc - self.fromC) * t
+end
+function Miner:Busy() return self.moving or self.swinging end
+
+---------------------------------------------------------------- paths along the tunnels
+-- a breadth-first search over the cells the cat can reach: walking, climbing ladders, hopping up one
+-- cell or across a hole one cell wide, and falling (an unsupported cell can only be fallen through).
+-- The tables are reused and emptied after every search, so they never hold more than one search's
+-- cells (at most N.PATH_MAX), and a search that looked at many cells drops them for new ones (garbage
+-- once a click, never a frame). cell: each cell the search looked at, looked up once (claim:Way): 0 the
+-- cat can't go there, 1 open, 2 open with a ladder.
+local qR, qC, par, seen, cell, probed, nProbed = {}, {}, {}, {}, {}, {}, 0
+local tmpR, tmpC = {}, {}
+local BIG = 4096
+local function nkey(r, c) return (r + 2) * 1100 + (c - COL_MIN + 2) end
+local NB = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 }, { -1, -1 }, { -1, 1 }, { 0, -2 }, { 0, 2 } }
+local function info(m, r, c)
+  local k = (r + 2) * 1100 + (c - COL_MIN + 2)
+  local v = cell[k]
+  if not v then
+    v = m.claim:Way(r, c)
+    cell[k] = v
+    nProbed = nProbed + 1
+    probed[nProbed] = k
+  end
+  return v
+end
+-- Miner:Supported through the cache: something solid below, a ladder here or below
+local function holds(m, r, c)
+  local k = (r + 2) * 1100 + (c - COL_MIN + 2)
+  local b = cell[k + 1100] or info(m, r + 1, c)
+  return b ~= 1 or (cell[k] or info(m, r, c)) == 2
+end
+local function forget(tail)
+  if tail > BIG or nProbed > BIG then
+    qR, qC, par, seen, cell, probed = {}, {}, {}, {}, {}, {}
+  else
+    for i = 1, tail do
+      local k = nkey(qR[i], qC[i])
+      seen[k], par[k] = nil, nil
+    end
+    for i = 1, nProbed do cell[probed[i]] = nil end
+  end
+  nProbed = 0
+end
+
+-- mode "at": reach (tr, tc); "dig": stand next to (tr, tc) on something; nearest: settle for the cell
+-- closest to the target when it can't be reached. Returns the path's length (0: already there) or nil.
+function Miner:Search(r0, c0, tr, tc, mode, nearest)
+  if mode == "dig" then
+    -- a block with nowhere to stand beside it (deep in the rock) can't be reached: no search at all
+    local any = false
+    for j = 1, 4 do
+      local nr, nc = tr + NB[j][1], tc + NB[j][2]
+      if self:Passable(nr, nc) and self:Supported(nr, nc) then any = true; break end
+    end
+    if not any then return nil end
+  end
+  local head, tail = 1, 1
+  qR[1], qC[1] = r0, c0
+  local k0 = nkey(r0, c0)
+  seen[k0], par[k0] = true, false
+  local found, bestK, bestD = nil, nil, huge
+  local cap = N.PATH_MAX
+  while head <= tail do
+    local r, c = qR[head], qC[head]
+    head = head + 1
+    local k = nkey(r, c)
+    local sup = holds(self, r, c)
+    local d = abs(r - tr) + abs(c - tc)
+    if mode == "dig" then
+      if d == 1 and sup then found = k; break end
+    elseif d == 0 then
+      found = k; break
+    end
+    if nearest and sup and d < bestD then bestD, bestK = d, k end
+    if tail < cap then
+      for j = 1, sup and #NB or 0 do
+        local dr, dc = NB[j][1], NB[j][2]
+        local nr, nc = r + dr, c + dc
+        local nk = nkey(nr, nc)
+        local nv = not seen[nk] and (cell[nk] or info(self, nr, nc)) or 0
+        if nv ~= 0 then
+          local ok = true
+          if dr == -1 and dc == 0 then
+            ok = nv == 2 or info(self, r, c) == 2
+          elseif dr == -1 then
+            -- a hop up one cell: room above the cat, and somewhere to stand
+            ok = info(self, r - 1, c) ~= 0 and holds(self, nr, nc)
+          elseif dc == 2 or dc == -2 then
+            -- a hop across a hole one cell wide
+            local mc = c + dc / 2
+            ok = info(self, r, mc) ~= 0 and not holds(self, r, mc) and holds(self, nr, nc)
+          end
+          if ok then
+            seen[nk], par[nk] = true, k
+            tail = tail + 1
+            qR[tail], qC[tail] = nr, nc
+          end
+        end
+      end
+      if not sup then
+        local nr = r + 1
+        local nk = nkey(nr, c)
+        if not seen[nk] and info(self, nr, c) ~= 0 then
+          seen[nk], par[nk] = true, k
+          tail = tail + 1
+          qR[tail], qC[tail] = nr, c
+        end
+      end
+    end
+  end
+  local k = found or (nearest and bestK) or nil
+  local n
+  if k then
+    -- walk back to the start
+    n = 0
+    while par[k] do
+      n = n + 1
+      local r = floor(k / 1100) - 2
+      tmpR[n], tmpC[n] = r, k - (r + 2) * 1100 + COL_MIN - 2
+      k = par[k]
+    end
+  end
+  forget(tail)
+  return n
+end
+
+-- seconds the step from (r, c) to (nr, nc) takes
+function Miner:StepDur(r, c, nr, nc)
+  local t
+  if nr > r and not self.claim:Ladder(nr, nc) then t = N.FALL
+  elseif nr ~= r then t = N.CLIMB
+  else t = N.WALK end
+  if self.travel then t = min(t, self.travelStep or t) end
+  return t
+end
+-- the found path (tmpR/tmpC, n cells, last first) after the cell the cat is at or stepping into
+function Miner:FollowFound(n)
+  local base
+  if self.moving then base = self.pathI else base = 0 end
+  for i = 1, n do
+    self.pathR[base + i], self.pathC[base + i] = tmpR[n - i + 1], tmpC[n - i + 1]
+  end
+  self.pathN = base + n
+  if not self.moving and n > 0 then self:BeginStep(1) end
+end
+function Miner:BeginStep(i)
+  local fr, fc
+  if i == 1 then fr, fc = self.r, self.c else fr, fc = self.pathR[i - 1], self.pathC[i - 1] end
+  self.pathI, self.fromR, self.fromC = i, fr, fc
+  self.stepT = 0
+  self.stepDur = self:StepDur(fr, fc, self.pathR[i], self.pathC[i])
+  self.moving = true
+end
+-- plans a path from where the cat is (or is stepping into) and follows it
+function Miner:PathTo(tr, tc, mode, nearest)
+  local r0, c0 = self.r, self.c
+  if self.moving then r0, c0 = self.pathR[self.pathI], self.pathC[self.pathI] end
+  local n = self:Search(r0, c0, tr, tc, mode, nearest)
+  if not n then return false end
+  if self.moving then self.pathN = self.pathI end
+  self:FollowFound(n)
+  return true
+end
+-- one step straight to a neighbouring cell (stepping into a broken block)
+function Miner:Walk1(r, c)
+  tmpR[1], tmpC[1] = r, c
+  self:FollowFound(1)
+end
+-- falls straight down to the first cell that holds it (free, no harm)
+function Miner:Settle()
+  if self.moving or self:Supported(self.r, self.c) then return end
+  local r, n = self.r, 0
+  while not self:Supported(r, self.c) and self:Passable(r + 1, self.c) and n < 400 do
+    r = r + 1
+    n = n + 1
+    tmpR[n], tmpC[n] = r, self.c
+  end
+  if n == 0 then return end
+  -- tmp holds the cells first to last; FollowFound wants last first
+  for i = 1, floor(n / 2) do
+    tmpR[i], tmpR[n - i + 1] = tmpR[n - i + 1], tmpR[i]
+  end
+  self:FollowFound(n)
+  self:Emit("fall", self.r, self.c, n)
+end
+
+---------------------------------------------------------------- the clock (the screen calls Step every frame)
+function Miner:Step(dt)
+  local budget = tonumber(dt) or 0
+  if budget ~= budget or budget < 0 then budget = 0 end
+  for _ = 1, 400 do
+    if self.moving then
+      local need = self.stepDur - self.stepT
+      if budget < need then self.stepT = self.stepT + budget; return end
+      budget = budget - need
+      self:EndStep()
+    elseif self.swinging then
+      local need = self.swingDur - self.swingT
+      if budget < need then self.swingT = self.swingT + budget; return end
+      budget = budget - need
+      self:LandSwing()
+    else
+      return
+    end
+  end
+end
+function Miner:EndStep()
+  local i = self.pathI
+  self.r, self.c = self.pathR[i], self.pathC[i]
+  if i < self.pathN and self:Passable(self.pathR[i + 1], self.pathC[i + 1]) then
+    self:BeginStep(i + 1)
+    return
+  end
+  self.moving, self.travel, self.pathN, self.pathI = false, false, 0, 0
+  self:Arrive()
+end
+-- the cat stands somewhere new: it falls if nothing holds it, the save learns where it is, then it does
+-- what it was asked to do next
+function Miner:Arrive()
+  self:Settle()
+  if self.moving then return end
+  local sv = self.sv
+  sv.pos[1], sv.pos[2] = self.r, self.c
+  if self.r > sv.stats.deepest then sv.stats.deepest = self.r end
+  if self.r >= 0 then
+    local L = self.claim:LayerAt(self.r, self.c)
+    if not sv.reached[L] then self:Reach(L) end
+  end
+  self:Act()
+end
+-- the first time the account reaches a layer: TapCoins once ever (design 8). (M4) Which layers have paid is
+-- kept on the account (db.mineLayerCoins), outside the mine's own save, so a mine started over never pays again.
+function Miner:Reach(L)
+  self.sv.reached[L] = true
+  local coins = MN.LAYER_COINS[L] or 0
+  local T = self.T
+  local db = T.db
+  if coins > 0 and type(db) == "table" then
+    if type(db.mineLayerCoins) ~= "table" then db.mineLayerCoins = {} end
+    if db.mineLayerCoins[L] then coins = 0 else db.mineLayerCoins[L] = true end
+  end
+  if coins > 0 and T.AddCoins then T:AddCoins(coins, true) end
+  self:Emit("layer", self.r, self.c, L, coins)
+  if T.Print then
+    T:Print(string.format("Your cat reached %s for the first time%s.", MN.LayerInText(L),
+      coins > 0 and (": +" .. TCF.Commas(coins) .. " TapCoins") or ""), true)
+  end
+end
+
+---------------------------------------------------------------- input
+-- what the cat was asked to do: "dig" (a block), "dir" (keep digging the held way), "walk" (to a cell)
+function Miner:Press(r, c, button)
+  r, c = floor(tonumber(r) or 0), floor(tonumber(c) or 0)
+  if button == "right" then return self:RightClick(r, c) end
+  self.held, self.fresh, self.holdCount, self.replans = true, true, 0, 0
+  local id = self.claim:Cell(r, c)
+  if MN.Diggable(id) then
+    self.iKind, self.iR, self.iC = "dig", r, c
+  elseif self:Passable(r, c) then
+    self.iKind, self.iR, self.iC = "walk", r, c
+  else
+    self.iKind = nil
+    self:Emit("cant", r, c)
+    return false
+  end
+  if self.moving and self.iKind then
+    -- re-plan from the step under way (a click ends Go to camp's quick travel too)
+    self.travel = false
+    if self.iKind == "walk" then
+      self.iKind = nil
+      if not self:PathTo(r, c, "at", true) then self:Emit("nopath", r, c) end
+    elseif abs(r - self.pathR[self.pathI]) + abs(c - self.pathC[self.pathI]) == 1 then
+      self.pathN = self.pathI   -- it digs once this step ends
+    elseif not self:PathTo(r, c, "dig") then
+      self.iKind = nil
+      self:Emit("nopath", r, c)
+    end
+    return true
+  end
+  self:Act()
+  return true
+end
+function Miner:Release() self.held = false end
+
+-- starts on what the cat was asked to do, when it is free to
+function Miner:Act()
+  local k = self.iKind
+  if not k or self.moving or self.swinging then return end
+  if not self:Supported(self.r, self.c) then self:Settle(); return end
+  local r, c = self.iR, self.iC
+  if k == "dir" then r, c = self.r + self.dirR, self.c + self.dirC end
+  if k == "dig" or k == "dir" then
+    if not MN.Diggable(self.claim:Cell(r, c)) then self.iKind = nil; return end
+    if abs(r - self.r) + abs(c - self.c) == 1 then
+      if k == "dig" then self.dirR, self.dirC = r - self.r, c - self.c end
+      self:StartSwing(r, c)
+    elseif k == "dig" and self.replans < 3 then
+      self.replans = self.replans + 1
+      if not self:PathTo(r, c, "dig") then self.iKind = nil; self:Emit("nopath", r, c) end
+    else
+      self.iKind = nil
+    end
+  elseif k == "walk" then
+    self.iKind = nil
+    if self.r ~= r or self.c ~= c then
+      if not self:PathTo(r, c, "at", true) then self:Emit("nopath", r, c) end
+    end
+  end
+end
+
+---------------------------------------------------------------- swinging and breaking
+function Miner:StartSwing(r, c)
+  self.swinging, self.sr, self.sc, self.swingT = true, r, c, 0
+  self.swingDur = self:SwingTime()
+  self.fresh = false
+  self:Emit("swing", r, c)
+end
+function Miner:LandSwing()
+  self.swinging = false
+  local r, c = self.sr, self.sc
+  local id = self.claim:Cell(r, c)
+  local same = (self.iKind == "dig" and self.iR == r and self.iC == c)
+    or (self.iKind == "dir" and self.r + self.dirR == r and self.c + self.dirC == c)
+  if not MN.Diggable(id) or abs(r - self.r) + abs(c - self.c) ~= 1 then
+    if same then self.iKind = nil end
+    self:Act()
+    return
+  end
+  if self.dmgR ~= r or self.dmgC ~= c then self.dmgR, self.dmgC, self.dmg = r, c, 0 end
+  self.dmg = self.dmg + 1
+  local hits = MN.Hits(MN.BlockH(id, r, self.claim:LayerAt(r, c)), self:Power())
+  self:Emit("hit", r, c, self.dmg, hits)
+  if self.dmg < hits then
+    -- held, or clicked again during the swing: another swing (at whatever was clicked last)
+    if not (self.held or self.fresh) and same then self.iKind = nil end
+    self:Act()
+    return
+  end
+  self.dmgR, self.dmgC, self.dmg = nil, nil, 0
+  self:Break(r, c, id)
+  if same and self.held then
+    self.holdCount = self.holdCount + 1
+    if self.holdCount < N.HOLD_MAX then
+      -- the cat steps in and keeps going the same way
+      self.iKind = "dir"
+      if self.dirR == -1 then
+        self.claim:SetLadder(self.r, self.c, true)
+        self.claim:SetLadder(r, c, true)
+        self:Walk1(r, c)
+      elseif self.dirR == 0 or self:Supported(self.r, self.c) then
+        -- sideways, or down from a ladder that still holds the cat: it steps into the hole
+        self:Walk1(r, c)
+      else
+        self:Settle()
+      end
+      if not self.moving then self:Act() end
+      return
+    end
+    self:Emit("holdmax", r, c, N.HOLD_MAX)
+  end
+  if same then self.iKind = nil end
+  self:Settle()
+  if not self.moving then self:Act() end
+end
+
+-- what a block drops into the digging cat's own Bag. The extras roll from the seed per cell, so a
+-- reload never rerolls them.
+function Miner:Give(key, n, r, c)
+  if not key or n <= 0 then return end
+  local s = self.T:ProfState()
+  s.mats[key] = (s.mats[key] or 0) + n
+  self:Emit("drop", r, c, key, n)
+end
+function Miner:Break(r, c, id)
+  local d = BLOCKS[id]
+  local cl, sv = self.claim, self.sv
+  local seed = sv.seed
+  if d.kind == "fill" then
+    cl:SetItem(r, c, nil)
+  else
+    cl:SetDug(r, c, true)
+  end
+  -- a filled cell only gives its Dirt back: it never counts as a block dug (fill and dig is no farm)
+  if d.kind ~= "fill" then sv.stats.blocks = sv.stats.blocks + 1 end
+  self:Emit("break", r, c, id)
+  local L = cl:LayerAt(r, c)
+  if d.kind == "chest" then
+    self:OpenChest(r, c)
+  elseif d.kind == "rare" then
+    self:RareFind(d, r, c)
+  elseif d.kind == "ore" then
+    local _, rich = cl.world:Base(r, c)
+    local double = rich and MN.ORE_DOUBLE_RICH or MN.ORE_DOUBLE
+    self:Give(d.drop[1], MN.CellRoll(seed, r, c, 1) < double and 2 or 1, r, c)
+    if MN.CellRoll(seed, r, c, 2) < MN.ORE_STONE then self:Give(MN.LAYERS[L].stone, 1, r, c) end
+  else
+    if d.drop then self:Give(d.drop[1], d.drop[2], r, c) end
+    if d.drop2 then self:Give(d.drop2[1], d.drop2[2], r, c) end
+    if d.kind ~= "fill" then
+      if d.extra and MN.CellRoll(seed, r, c, 3) < d.extra[2] then self:Give(d.extra[1], 1, r, c) end
+      if d.worm then
+        local chance = 0.08 + 0.07 * min(1, max(0, r / 15))
+        if MN.CellRoll(seed, r, c, 4) < chance then self:Give("mn_worm", 1, r, c) end
+      end
+    end
+  end
+  if self.T.MarkDirty then self.T:MarkDirty() end
+end
+
+-- a landmark chest: a handful of the layer's goods and a decor blueprint for the camp
+function Miner:OpenChest(r, c)
+  local lm = MN.ChestAt(r, c)
+  if not lm then return end
+  for _, l in ipairs(lm.loot) do self:Give(l[1], l[2], r, c) end
+  local sv = self.sv
+  sv.stats.chests = sv.stats.chests + 1
+  if lm.blueprint then sv.bp[lm.blueprint] = true end
+  self:Emit("chest", r, c, lm.key)
+  local T = self.T
+  if T.Print then T:Print(string.format("Your cat opens the old chest %s.", lm.at or ("in the " .. lm.name)), true) end
+end
+
+-- a rare node: the rare find of that tier for the digging cat's own profession family. The node is part
+-- of the world and never comes back, so there is no daily cap.
+function Miner:RareFind(d, r, c)
+  local T = self.T
+  local fam = (T.MainProf and T:MainProf()) or "mining"
+  local find
+  for _, x in ipairs(TCF.RARE_FINDS and TCF.RARE_FINDS[fam] or {}) do if x.spot == d.spot then find = x end end
+  if not find then return end
+  self:Give(find.key, 1, r, c)
+  self.sv.stats.rare = self.sv.stats.rare + 1
+  if T.WorkshopState then
+    local ws = T:WorkshopState()
+    ws.found = (ws.found or 0) + 1
+  end
+  T.lastRareFind = { key = find.key, at = GetTime and GetTime() or 0 }
+  self:Emit("rare", r, c, find.key)
+  if T.Print then
+    T:Print(string.format("Rare find in the mine: |cffa335ee%s|r. It goes into your profession's best recipes and work orders.", find.name), true)
+  end
+  if T.PlaySound then T:PlaySound("rare") end
+end
+
+---------------------------------------------------------------- placing and picking up (right-click)
+function Miner:Select(key) if MN.PLACE_BY_KEY[key] then self.selected = key; return true end return false end
+local function near(self, r, c) return max(abs(r - self.r), abs(c - self.c)) <= N.PLACE end
+-- something a cat placed: "ladder", or the place row of a lamp or filled cell
+function Miner:PlacedAt(r, c)
+  local code = self.claim:Item(r, c)
+  if code then return MN.PLACE_BY_CODE[code] end
+  if self.claim:Ladder(r, c) then return MN.PLACE_BY_KEY.ladder end
+end
+function Miner:RightClick(r, c)
+  if not near(self, r, c) then self:Emit("far", r, c); return false end
+  if self:PlacedAt(r, c) then return self:PickUp(r, c) end
+  return self:Place(self.selected, r, c)
+end
+-- why something can't go here (nil when it can)
+function Miner:CantPlace(key, r, c)
+  local p = MN.PLACE_BY_KEY[key]
+  if not p then return "nothing" end
+  if not MN.Inside(r, c) then return "outside" end
+  if not near(self, r, c) then return "far" end
+  if self.claim:Cell(r, c) ~= 0 then return "blocked" end
+  if self:PlacedAt(r, c) then return "taken" end
+  if key == "fill" then
+    if (r == self.r and c == self.c) or (self.moving and r == self.pathR[self.pathI] and c == self.pathC[self.pathI]) then return "cat" end
+  end
+  if p.mat then
+    local s = self.T:ProfState()
+    if (s.mats[p.mat] or 0) < 1 then return "none" end
+  end
+  return nil
+end
+function Miner:Place(key, r, c)
+  local why = self:CantPlace(key, r, c)
+  if why then self:Emit("cantplace", r, c, why, key); return false end
+  local p = MN.PLACE_BY_KEY[key]
+  if p.mat then
+    local s = self.T:ProfState()
+    s.mats[p.mat] = s.mats[p.mat] - 1
+  end
+  if key == "ladder" then self.claim:SetLadder(r, c, true) else self.claim:SetItem(r, c, p.code) end
+  self:Emit("place", r, c, key)
+  if self.T.MarkDirty then self.T:MarkDirty() end
+  return true
+end
+-- picks a placed thing up again and gives back everything it cost
+function Miner:PickUp(r, c)
+  if not near(self, r, c) then self:Emit("far", r, c); return false end
+  local p = self:PlacedAt(r, c)
+  if not p then return false end
+  if p.key == "ladder" then
+    self.claim:SetLadder(r, c, false)
+  else
+    self.claim:SetItem(r, c, nil)
+  end
+  if p.mat then
+    local s = self.T:ProfState()
+    s.mats[p.mat] = (s.mats[p.mat] or 0) + 1
+  end
+  self:Emit("pickup", r, c, p.key)
+  if self.T.MarkDirty then self.T:MarkDirty() end
+  self:Settle()
+  return true
+end
+
+---------------------------------------------------------------- Go to camp / Back to the face
+-- free; the cat travels along its own tunnels, sped up to at most 2 seconds. A cat walled in (or a
+-- mine too dug out to search) is simply there at the end of it.
+function Miner:Travel(tr, tc)
+  self.swinging, self.iKind, self.held = false, nil, false
+  if self.moving then
+    -- finish where the step under way ends, then go
+    self.r, self.c = self.pathR[self.pathI], self.pathC[self.pathI]
+    self.moving, self.pathN, self.pathI = false, 0, 0
+  end
+  local n = self:Search(self.r, self.c, tr, tc, "at", false)
+  if not n then
+    tmpR[1], tmpC[1] = tr, tc
+    n = 1
+    self.travelStep = N.TRAVEL
+  else
+    self.travelStep = n > 0 and N.TRAVEL / n or N.TRAVEL
+  end
+  if n == 0 then return true end
+  self.travel = true
+  self:FollowFound(n)
+  self:Emit("travel", tr, tc, n)
+  return true
+end
+function Miner:GoCamp()
+  if self.r >= 0 then
+    local f = self.sv.face or {}
+    f[1], f[2] = self.r, self.c
+    self.sv.face = f
+  end
+  return self:Travel(SURFACE, MN.CAMP_COL)
+end
+function Miner:BackToFace()
+  local f = self.sv.face
+  if not f then return false end
+  if not self:Passable(f[1], f[2]) then return false end
+  return self:Travel(f[1], f[2])
+end
+-- (tests and test boosts) puts the cat straight on a cell
+function Miner:Teleport(r, c)
+  self.swinging, self.moving, self.travel, self.iKind, self.held = false, false, false, nil, false
+  self.pathN, self.pathI = 0, 0
+  self.r, self.c = r, c
+  self:Arrive()
+end
+
+---------------------------------------------------------------- test mode boosts (TestTools.lua)
+if TCF.RegisterTestBoost then
+  local R = TCF.RegisterTestBoost
+  -- (M5 review) the boosts that dig never take a chest, a rare node or a landmark's room: those are once per
+  -- world, and the first-time experience needs the kobold burrow as it was
+  local function kept(claim, r, c)
+    local d = BLOCKS[claim:Cell(r, c)]
+    if d and (d.kind == "chest" or d.kind == "rare") then return true end
+    for _, lm in ipairs(MN.LANDMARKS) do
+      if r >= lm.r - 1 and r <= lm.r + lm.h and c >= lm.c - 1 and c <= lm.c + lm.w then return true end
+    end
+    return false
+  end
+  -- the nearest column to c whose rows r0..r1 hold nothing kept
+  local function clearColumn(claim, c, r0, r1)
+    for d = 0, 60 do
+      for s = -1, 1, 2 do
+        local cc = c + d * s
+        if cc >= COL_MIN + 1 and cc <= COL_MAX - 1 then
+          local ok = true
+          for r = max(0, r0), r1 do if kept(claim, r, cc) then ok = false; break end end
+          if ok then return cc end
+        end
+        if d == 0 then break end
+      end
+    end
+    return c
+  end
+  R("Mine", "minegoods", "+5,000 of every mine good", function(self)
+    local s = self:ProfState()
+    for _, m in ipairs(MN.MATS) do s.mats[m.key] = (s.mats[m.key] or 0) + 5000 end
+  end, { all = true })
+  R("Mine", "minepicks", "Mine: every pick and upgrade", function(self)
+    local up = self:MineState().up
+    up.pick, up.whet, up.lamp, up.haft = #MN.PICKS, N.WHET_MAX, #N.LIGHT - 1, #N.HAFT - 1
+  end, { all = true })
+  R("Mine", "minepicknext", "Mine: next pick", function(self)
+    local up = self:MineState().up
+    if up.pick >= #MN.PICKS then return false end
+    up.pick, up.whet = up.pick + 1, 0
+  end)
+  -- the cat goes down to the top of the next layer (from the deepest, back to the camp)
+  R("Mine", "minedeeper", "Mine: next layer down", function(self)
+    local m = self:Miner()
+    local L = m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 0
+    if L >= #MN.LAYERS then m:Teleport(SURFACE, MN.CAMP_COL); return end
+    local tops = m.claim.world.tops
+    local c = m.c
+    local r = L + 1 >= 2 and tops[L + 1][c] + 1 or 1
+    c = clearColumn(m.claim, c, r - 1, r)
+    r = L + 1 >= 2 and tops[L + 1][c] + 1 or 1
+    for dr = -1, 0 do m.claim:SetDug(r + dr, c, true); m.claim:SetItem(r + dr, c, nil) end
+    m:Teleport(r, c)
+  end)
+  R("Mine", "mineroom", "Mine: dig a room around the cat", function(self)
+    local m = self:Miner()
+    for r = max(0, m.r - 4), max(0, m.r + 4) do
+      for c = m.c - 7, m.c + 7 do
+        if MN.Diggable(m.claim:Cell(r, c)) and not kept(m.claim, r, c) then m.claim:SetDug(r, c, true); m.claim:SetItem(r, c, nil) end
+      end
+    end
+    m:Settle()
+  end)
+  R("Mine", "minereset", "Mine: reset the mine", function(self)
+    local old = self.db.mine
+    self.db.mine = MN.SaveDefaults(type(old) == "table" and tonumber(old.seed) or nil)
+    self:MineForget()
+  end)
+  -- (M5) the cat goes straight to the top of Blackrock Depths, on a dug and laddered shaft (in the nearest
+  -- column with no chest, rare node or landmark in its way)
+  R("Mine", "minebottom", "Mine: down to Blackrock Depths", function(self)
+    local m = self:Miner()
+    local tops = m.claim.world.tops[#MN.LAYERS]
+    local c = clearColumn(m.claim, max(COL_MIN + 1, min(COL_MAX - 1, m.c)), 0, tops[m.c] + 1 + 2)
+    local r = tops[c] + 1
+    for dr = 0, r do m.claim:SetDug(dr, c, true); m.claim:SetItem(dr, c, nil); m.claim:SetLadder(dr, c, true) end
+    m:Teleport(r, c)
+  end)
+  -- (M5) the whole first-time experience again, as a new player sees it: a mine nobody dug (the same world),
+  -- a tent and the Old Kobold Pick, every hint and first-time card, the layer TapCoins and achievements, and no
+  -- mine goods in any cat's Bag
+  R("Mine", "minefresh", "Mine: start over as a new player", function(self)
+    local db = self.db
+    local old = db.mine
+    db.mine = MN.SaveDefaults(type(old) == "table" and tonumber(old.seed) or nil)
+    db.mineLayerCoins = nil
+    for _, a in ipairs(MN.ACHIEVEMENTS or {}) do if type(db.achievements) == "table" then db.achievements[a.id] = nil end end
+    local classes = { db.class }
+    for cls in pairs(type(db.classData) == "table" and db.classData or {}) do classes[#classes + 1] = cls end
+    for _, cls in ipairs(classes) do
+      local mats = self:ProfState(cls).mats
+      for k in pairs(mats) do if MN.MAT[k] then mats[k] = nil end end
+    end
+    self:MineForget()
+    TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
+  end)
+end

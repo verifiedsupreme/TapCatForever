@@ -1,0 +1,258 @@
+# 1.9.0 the Fargodeep Claim, M1 (MineData.lua, MineGen.lua): the world.
+#   - chunks built in any order come out the same (and a fresh GenChunk matches the cached one)
+#   - the generator is frozen: one fixed seed always makes exactly the same mine (a digest of all of it)
+#   - the shape: grass at row 0, bedrock from row 306 and past the columns, wavy layer borders within
+#     2 rows of the table, ore in veins with richer middles, a few small caves, a landmark with its chest
+#     in each layer, the copper streak under the mouth, rare nodes about 1 per 6 chunks in layers 4 to 7
+#     only, still water / lava only where the layers have them
+#   - every block that can be dug drops something into the Bag (and the right thing)
+#   - the hit bands per layer and pick match the design table; ore takes 5-6 hits at home; the panel
+#     says "too hard" two layers too deep and never one layer too deep
+#   - mine goods are Bag materials (prof "mine") that say where they come from; the dug ores are their
+#     own items, never a Mining cat's vein ore
+
+FROZEN_SEED = 424242
+FROZEN_DIGEST = 1347041303   # the whole mine of FROZEN_SEED (generator version 1). Never change it: a new digest means dug tunnels would move
+
+def check(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    r = lua.execute(r'''
+      local T = TapCatForever
+      local MN = T.MINE
+      local B, BLOCKS = MN.B, MN.BLOCKS
+      local fails = {}
+      local function ck(c, m) if not c then fails[#fails + 1] = m end end
+      local wseed = %d
+
+      -- 1. any order
+      local function digest(ch)
+        local t = {}
+        for i = 0, 255 do t[#t + 1] = ch.cells[i] .. (ch.rich[i] and "r" or "") end
+        return table.concat(t, ",")
+      end
+      local order = {}
+      for cy = 0, MN.CY_MAX do for cx = MN.CX_MIN, MN.CX_MAX do order[#order + 1] = { cx, cy } end end
+      local A = MN.NewWorld(wseed)
+      local dA = {}
+      for _, o in ipairs(order) do dA[o[1] .. ":" .. o[2]] = digest(A:Chunk(o[1], o[2])) end
+      local W2 = MN.NewWorld(wseed)
+      local rng = MN.NewRNG(wseed + 1)
+      for i = #order, 2, -1 do local j = rng:Int(1, i); order[i], order[j] = order[j], order[i] end
+      local same = 0
+      for _, o in ipairs(order) do if digest(W2:Chunk(o[1], o[2])) == dA[o[1] .. ":" .. o[2]] then same = same + 1 end end
+      ck(same == #order, "chunks built in a shuffled order are the same: " .. same .. "/" .. #order)
+      ck(digest(MN.GenChunk(wseed, 5, 7, MN.GEN)) == dA["5:7"], "a fresh chunk matches the cached one")
+      local other = MN.NewWorld(wseed + 99)
+      local differ = 0
+      for cy = 2, 6 do for cx = -3, 3 do if digest(other:Chunk(cx, cy)) ~= dA[cx .. ":" .. cy] then differ = differ + 1 end end end
+      ck(differ >= 30, "another seed makes another mine: " .. differ)
+
+      -- 2. the shape (whole world of this seed)
+      local cnt, where, layerOf = {}, {}, {}
+      local airCells, chunksWithAir = 0, 0
+      local nodeChunks, deepChunks = 0, 0
+      local badNode, badWater, badLava = 0, 0, 0
+      for cy = 0, MN.CY_MAX do
+        for cx = MN.CX_MIN, MN.CX_MAX do
+          local hasNode, deep = false, false
+          for i = 0, 255 do
+            local r, c = cy * 16 + math.floor(i / 16), cx * 16 + i %% 16
+            if r <= MN.ROW_MAX then
+              local id = A:Base(r, c)
+              local L = A:LayerAt(r, c)
+              local d = BLOCKS[id]
+              cnt[id] = (cnt[id] or 0) + 1
+              if not where[id] and MN.Diggable(id) and not MN.LandmarkAt(r, c) then where[id] = { r, c } end
+              if L >= 4 then deep = true end
+              if d.kind == "rare" then hasNode = true; if L < 4 or L < d.from then badNode = badNode + 1 end end
+              if id == B.water and not MN.LandmarkAt(r, c) and MN.LAYERS[L].water == 0 and MN.LAYERS[A:LayerAt(r - 1, c)].water == 0 then badWater = badWater + 1 end
+              if id == B.lava and not MN.LandmarkAt(r, c) and MN.LAYERS[L].lava == 0 and MN.LAYERS[A:LayerAt(r - 1, c)].lava == 0 then badLava = badLava + 1 end
+            end
+          end
+          if deep then deepChunks = deepChunks + 1 end
+          if hasNode then nodeChunks = nodeChunks + 1 end
+        end
+      end
+      local share = nodeChunks / deepChunks
+      ck(share > 0.1 and share < 0.25, "about one rare node per 6 chunks of layers 4-7: " .. nodeChunks .. "/" .. deepChunks)
+      ck(badNode == 0, "rare nodes only in layers 4 to 7 (and from their own layer): " .. badNode)
+      ck((cnt[B.r_bloodmountain] or 0) >= 3 and (cnt[B.r_starruby] or 0) >= 5, "every mine holds several of the best nodes: " .. tostring(cnt[B.r_bloodmountain]) .. " Blood of the Mountain, " .. tostring(cnt[B.r_starruby]) .. " Star Ruby")
+      ck(badWater == 0 and badLava == 0, "still water and lava only in the layers that have them: " .. badWater .. " " .. badLava)
+      ck((cnt[B.air] or 0) / (1024 * 306) < 0.03 and (cnt[B.air] or 0) > 1000, "a few small caves: " .. tostring(cnt[B.air]))
+      local grassRow, bedrock = true, true
+      for c = MN.COL_MIN, MN.COL_MAX do
+        if A:Base(0, c) ~= B.grass then grassRow = false end
+        if A:Base(306, c) ~= B.bedrock or A:Base(400, c) ~= B.bedrock then bedrock = false end
+      end
+      ck(grassRow, "row 0 is the grass line")
+      ck(bedrock and A:Base(100, 512) == B.bedrock and A:Base(100, -513) == B.bedrock, "bedrock below row 305 and past the columns")
+      -- wavy borders: within 2 rows of the table, never flat
+      for i = 2, #MN.LAYERS do
+        local lo, hi, vals, n = 999, -999, {}, 0
+        for c = MN.COL_MIN, MN.COL_MAX do
+          local t = A.tops[i][c]
+          lo, hi = math.min(lo, t), math.max(hi, t)
+          if not vals[t] then vals[t] = true; n = n + 1 end
+        end
+        ck(lo >= MN.LAYERS[i].top - 2 and hi <= MN.LAYERS[i].top + 2 and n >= 3, "layer " .. i .. "'s wavy top: " .. lo .. ".." .. hi)
+      end
+      -- ore comes in veins: most ore cells touch another of their kind, and the middles are rich
+      local touching, ores, rich = 0, 0, 0
+      for r = 1, MN.ROW_MAX do
+        for c = -200, 200 do
+          local id, rch = A:Base(r, c)
+          if BLOCKS[id].kind == "ore" and id ~= B.o_arcane then
+            ores = ores + 1
+            if rch then rich = rich + 1 end
+            if A:Base(r - 1, c) == id or A:Base(r + 1, c) == id or A:Base(r, c - 1) == id or A:Base(r, c + 1) == id then touching = touching + 1 end
+          end
+        end
+      end
+      ck(touching / ores > 0.8, "ore in veins: " .. touching .. "/" .. ores)
+      ck(rich / ores > 0.15 and rich / ores < 0.6, "vein middles are rich: " .. rich .. "/" .. ores)
+      -- the copper streak and the landmarks
+      local streak = 0
+      for _, s in ipairs(MN.STREAK) do if A:Base(s[1], s[2]) == B.o_copper then streak = streak + 1 end end
+      ck(streak == #MN.STREAK and select(2, A:Base(4, 0)), "the copper streak 3 to 5 rows under the mouth")
+      ck(#MN.LANDMARKS == #MN.LAYERS, "a landmark in each layer")
+      for i, lm in ipairs(MN.LANDMARKS) do
+        local L = MN.LAYERS[lm.layer]
+        ck(lm.layer == i and lm.r >= L.top + 2 and lm.r + lm.h <= L.bottom - 2, lm.name .. " lies inside its layer")
+        ck(A:Base(lm.r + lm.chest[1], lm.c + lm.chest[2]) == B.chest and MN.ChestAt(lm.r + lm.chest[1], lm.c + lm.chest[2]) == lm, lm.name .. ": its chest")
+        local open = 0
+        for dr = 0, lm.h - 1 do for dc = 0, lm.w - 1 do if MN.Passable(A:Base(lm.r + dr, lm.c + dc)) then open = open + 1 end end end
+        ck(open >= lm.w * lm.h - 1 - #(lm.lava or {}), lm.name .. ": an open room")
+        ck(#lm.loot >= 1 and lm.blueprint, lm.name .. ": goods and a blueprint")
+      end
+      ck(A:Base(6, 9) == B.chest and A:Base(6, 4) == 0, "the kobold burrow at row 6")
+
+      -- 3. every block that can be dug drops something, into the digging cat's Bag
+      T:SetClass("WARRIOR")
+      T.db.mine = MN.SaveDefaults(wseed)
+      T:MineForget()
+      local m = T:Miner()
+      local s = T:ProfState()
+      local function total() local n = 0; for _, mt in ipairs(MN.MATS) do n = n + (s.mats[mt.key] or 0) end; for k in pairs(T.RARE_FIND_BY_KEY) do n = n + (s.mats[k] or 0) end; return n end
+      for id = 1, #BLOCKS do
+        if MN.Diggable(id) and id ~= B.fill and id ~= B.chest then
+          local p = where[id]
+          ck(p ~= nil, "the world holds some " .. BLOCKS[id].key)
+          if p then
+            local before = total()
+            m:Break(p[1], p[2], id)
+            ck(total() > before, BLOCKS[id].key .. " drops something")
+            ck(m.claim:Cell(p[1], p[2]) == 0, BLOCKS[id].key .. " is gone once dug")
+          end
+        end
+      end
+      -- the right goods
+      local function gives(id, key)
+        for r = 1, MN.ROW_MAX do for c = 100, 300 do
+          if A:Base(r, c) == id and m.claim:Cell(r, c) == id then
+            local n0 = s.mats[key] or 0
+            m:Break(r, c, id)
+            return (s.mats[key] or 0) > n0
+          end
+        end end
+        return false
+      end
+      for _, g in ipairs({ { "dirt", "mn_dirt" }, { "roots", "mn_fibre" }, { "clay", "mn_clay" }, { "gravel", "mn_gravel" },
+                           { "sandstone", "mn_sand" }, { "stone", "mn_coarse" }, { "granite", "mn_heavy" }, { "slate", "mn_solid" },
+                           { "basalt", "mn_dense" }, { "blackrock", "mn_blackrock" }, { "s_coal", "mn_coal" }, { "s_salt", "mn_salt" },
+                           { "s_brimstone", "mn_brimstone" }, { "o_copper", "mn_copper" }, { "o_thorium", "mn_thorium" },
+                           { "g_citrine", "mn_citrine" } }) do
+        ck(gives(B[g[1]], g[2]), g[1] .. " gives " .. g[2])
+      end
+      -- ore: 1 (30%% two, 50%% in a vein's middle) and 25%% the layer's stone
+      local plain2, plainN, rich2, richN, stone, oreN = 0, 0, 0, 0, 0, 0
+      for r = 16, 105 do for c = -400, 400 do
+        local id, rch = A:Base(r, c)
+        if id == B.o_copper or id == B.o_tin then
+          local key = BLOCKS[id].drop[1]
+          local L = A:LayerAt(r, c)
+          local n0, st0 = s.mats[key] or 0, s.mats[MN.LAYERS[L].stone] or 0
+          m:Break(r, c, id)
+          local got = (s.mats[key] or 0) - n0
+          oreN = oreN + 1
+          if (s.mats[MN.LAYERS[L].stone] or 0) > st0 then stone = stone + 1 end
+          if rch then richN = richN + 1; if got == 2 then rich2 = rich2 + 1 end
+          else plainN = plainN + 1; if got == 2 then plain2 = plain2 + 1 end end
+        end
+      end end
+      ck(math.abs(plain2 / plainN - 0.30) < 0.05, "30%% of ore gives two: " .. plain2 .. "/" .. plainN)
+      ck(math.abs(rich2 / richN - 0.50) < 0.07, "50%% in a vein's middle: " .. rich2 .. "/" .. richN)
+      ck(math.abs(stone / oreN - 0.25) < 0.05, "25%% of ore also gives the layer's stone: " .. stone .. "/" .. oreN)
+
+      -- 4. hit bands (design section 6), the main rock of each layer, top to bottom, per pick
+      local WANT = {
+        [2] = { "3-4", "2-3", "1-2", "1", "1", "1" },
+        [3] = { "6-8", "4-5", "2-3", "1-2", "1", "1" },
+        [4] = { "11-14", "7-8", "4-5", "2-3", "1-2", "1" },
+        [5] = { "20-25", "12-14", "7-8", "4-5", "2-3", "1-2" },
+        [6] = { "36-45", "20-25", "12-15", "6-8", "4-5", "2-3" },
+        [7] = { "65-81", "37-45", "21-26", "11-14", "6-8", "4-5" },
+      }
+      local function band(id, L, p, whet, ore)
+        local lo, hi = 1e9, 0
+        local Ld = MN.LAYERS[L]
+        for r = Ld.top, Ld.bottom do
+          local H = ore and MN.N.ORE_H * MN.LayerH(L, r) or MN.BlockH(id, r, L)
+          local h = MN.Hits(H, MN.Power(p, whet))
+          lo, hi = math.min(lo, h), math.max(hi, h)
+        end
+        return lo == hi and tostring(lo) or (lo .. "-" .. hi), lo, hi
+      end
+      for L = 2, 7 do
+        local rockId = MN.LAYERS[L].rockIds[1][1]
+        for p = 1, #MN.PICKS do
+          local got = band(rockId, L, p, 0)
+          ck(got == WANT[L][p], "layer " .. L .. " pick " .. p .. ": " .. got .. " hits, the table says " .. WANT[L][p])
+        end
+        local home = L - 1
+        local _, lo, hi = band(nil, L, home, 0, true)
+        ck(lo >= (L == 2 and 4 or 5) and hi <= (L == 2 and 5 or 6), "ore at home takes 5-6 hits (4-5 in the Copper Seams), layer " .. L .. ": " .. lo .. "-" .. hi)
+        local _, wlo, whi = band(rockId, L, home, MN.N.WHET_MAX)
+        if L >= 3 then ck(wlo >= 3 and whi <= 4, "a full Whetstone at home: 3-4 hits, layer " .. L .. ": " .. wlo .. "-" .. whi) end
+        -- too hard: two layers too deep always, one layer too deep never
+        if home - 1 >= 1 then local _, lo1, hi1 = band(rockId, L, home - 1, 0); ck(hi1 < MN.N.TOO_HARD, "one layer too deep is slow, not too hard: layer " .. L) end
+        if home - 2 >= 1 then local _, lo2 = band(rockId, L, home - 2, 0); ck(lo2 >= MN.N.TOO_HARD, "two layers too deep says too hard: layer " .. L) end
+      end
+      ck(MN.Hits(MN.BlockH(B.dirt, 5, 1), 1) == 1 and MN.Hits(MN.BlockH(B.grass, 0, 1), 1) == 1 and MN.Hits(MN.BlockH(B.clay, 20, 2), 1) == 2
+         and MN.Hits(MN.BlockH(B.gravel, 5, 1), 1) == 2 and MN.Hits(MN.BlockH(B.o_copper, 4, 1), 1) == 2 and MN.Hits(MN.BlockH(B.chest, 280, 7), 1) == 1,
+         "Topsoil: dirt and grass 1 hit, clay and gravel 2, its copper 2, a chest 1")
+      local flat = MN.LayerH(1, 0) == MN.LayerH(1, 15)
+      ck(flat and math.abs(MN.LayerH(3, 105) / MN.LayerH(3, 56) - 1.25) < 1e-9, "rock gets 25%% harder top to bottom, the Topsoil stays flat")
+      ck(MN.Hits(1e9, 20) > 1000 and not MN.Diggable(B.water) and not MN.Diggable(B.lava) and not MN.Diggable(B.bedrock), "water, lava and bedrock can't be dug")
+
+      -- 5. mine goods in the Bag
+      for _, mt in ipairs(MN.MATS) do
+        local row = T.MAT_BY_KEY[mt.key]
+        ck(row and row.prof == "mine" and T:MatSource(mt.key), mt.key .. ": a Bag material that says where it comes from")
+      end
+      for _, o in ipairs(MN.ORE_BLOCKS) do
+        local key = o.drop[1]
+        ck(key:find("^mn_") and T.MAT_BY_KEY[key].name:find("(dug)", 1, true) and T.MAT_BY_KEY[key].dug, o.key .. ": the dug ore is its own item")
+      end
+      ck(T.MAT_BY_KEY.copper.prof == "mining" and T.MAT_BY_KEY.mn_copper ~= T.MAT_BY_KEY.copper, "vein ore stays separate")
+      return table.concat(fails, "; ")
+    ''' % (seed * 7919 + 13))
+    if r:
+        raise AssertionError("mine world: " + r)
+
+    # the generator is frozen: the whole mine of one fixed seed, digested
+    d = lua.execute(r'''
+      local MN = TapCatForever.MINE
+      local w = MN.NewWorld(%d)
+      local code = {}   -- by the block's key, so new blocks may be added anywhere in MN.BLOCKS
+      for id = 0, #MN.BLOCKS do code[id] = MN.Hash(MN.BLOCKS[id].key) %% 1000 end
+      local h = 0
+      for cy = 0, MN.CY_MAX do for cx = MN.CX_MIN, MN.CX_MAX do
+        local ch = w:Chunk(cx, cy)
+        for i = 0, 255 do h = (h * 31 + code[ch.cells[i]] + (ch.rich[i] and 1000 or 0)) %% 2147483647 end
+      end end
+      return h
+    ''' % FROZEN_SEED)
+    if FROZEN_DIGEST is not None and d != FROZEN_DIGEST:
+        raise AssertionError("mine world: the frozen generator changed (digest %d, was %d): dug tunnels would move" % (d, FROZEN_DIGEST))
+    print("mine world section (chunks in any order, frozen generator, grass, bedrock, wavy borders, veins, caves, landmarks, copper streak, rare nodes, every block drops, hit bands, mine goods in the Bag): all checks passed")

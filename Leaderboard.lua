@@ -39,6 +39,9 @@
 --   (1.7.17) an optional sixth field, the Tycoon numbers: <m>.<rn>.<mw>.<gr>.<st> (Monument tier, best
 --   Renown (the Renown board reads it), Masterworks crafted, best guild rank, profession sets finished; Monument.lua TCF:TycoonStats).
 --   Older clients skip it; a sixth field this version can't read is skipped too.
+--   (1.9.0) an optional seventh field, the mine: <deepest row>.<blocks dug> (the account's Fargodeep Claim,
+--   MineTrade.lua TCF:MineLeaderStats; x.dig, as the 1.8.0 test build kept its own x.m). It always comes after a sixth field (all zeros when there are no
+--   Tycoon numbers), so a client that reads only six fields never takes it for the Tycoon numbers.
 -- A later version may add more numbers to a list or more fields at the end; they are skipped.
 local ADDON, TCF = ...
 local floor, min, max, random = math.floor, math.min, math.max, math.random
@@ -217,10 +220,13 @@ local function validList(l, n, hi)
 end
 -- (1.7.17) x.y = { Monument tier, best Renown, Masterworks, best guild rank, sets finished } (optional)
 local TYCOON_N, TYCOON_MAX = 5, 999999999
+-- (1.9.0) x.dig = { deepest row in the mine, blocks dug } (optional)
+local MINE_N = 2
 local function validExtra(x)
   return type(x) == "table" and validList(x.lv, #LB_CLASSES, 200) and validList(x.sk, #LB_SKILLS, 999)
     and type(x.g) == "number" and x.g >= 0 and x.g < MAX_GOLD and x.g == x.g
     and (x.y == nil or validList(x.y, TYCOON_N, TYCOON_MAX))
+    and (x.dig == nil or validList(x.dig, MINE_N, TYCOON_MAX))
 end
 TCF.LeaderboardValidExtra = validExtra
 
@@ -329,11 +335,16 @@ local function extraText(e)
   for i = 1, #LB_CLASSES do lv[i] = numStr(x.lv[i]) end
   for i = 1, #LB_SKILLS do sk[i] = numStr(x.sk[i]) end
   local text = "L2;" .. e.n .. ";" .. numStr(e.xts) .. ";" .. table.concat(lv, ".") .. ";" .. bigText(x.g) .. ";" .. table.concat(sk, ".")
-  if x.y then
+  if x.y or x.dig then
     local y = {}
-    for i = 1, TYCOON_N do y[i] = numStr(x.y[i]) end
+    for i = 1, TYCOON_N do y[i] = x.y and numStr(x.y[i]) or "0" end
     local more = text .. ";" .. table.concat(y, ".")
-    if #more <= 250 then return more end
+    -- (1.9.0) the mine's two numbers after the Tycoon ones
+    if x.dig then
+      local mm = more .. ";" .. numStr(x.dig[1]) .. "." .. numStr(x.dig[2])
+      if #mm <= 250 then return mm end
+    end
+    if x.y and #more <= 250 then return more end
   end
   return #text <= 250 and text or nil
 end
@@ -373,6 +384,19 @@ local function parseExtra(text)
       y[#y + 1] = tonumber(part)
     end
     if y and #y == TYCOON_N then x.y = y end
+    -- (1.9.0) the mine's numbers, when the seventh field is ours (they come after a sixth field we could read)
+    if x.y then
+      local mt = rest:match("^;[%d%.]+;([%d%.]+)")
+      if mt and #mt <= 120 then
+        local m = {}
+        for part in (mt .. "."):gmatch("([^%.]*)%.") do
+          if #m >= MINE_N then break end
+          if not part:find("^%d+$") or #part > 9 then m = nil; break end
+          m[#m + 1] = tonumber(part)
+        end
+        if m and #m == MINE_N then x.dig = m end
+      end
+    end
   end
   ts = tonumber(ts)
   if not ts or ts <= 0 or not validExtra(x) then return nil end
@@ -546,7 +570,15 @@ function TCF:LeaderboardOwnExtra()
     for i = 1, TYCOON_N do if y and (type(y[i]) ~= "number" or y[i] ~= y[i]) then y = nil end end
     if y then for i = 1, TYCOON_N do y[i] = max(0, min(TYCOON_MAX, floor(y[i]))) end end
   end
-  return { lv = lv, g = min(g, MAX_GOLD * 0.99), sk = sk, y = y }
+  -- (1.9.0) the mine: the deepest row and the blocks dug (MineTrade.lua)
+  local m
+  if self.MineLeaderStats then
+    local ok, deep, blocks = pcall(self.MineLeaderStats, self)
+    if ok and type(deep) == "number" and type(blocks) == "number" and deep == deep and blocks == blocks then
+      m = { max(0, min(TYCOON_MAX, floor(deep))), max(0, min(TYCOON_MAX, floor(blocks))) }
+    end
+  end
+  return { lv = lv, g = min(g, MAX_GOLD * 0.99), sk = sk, y = y, dig = m }
 end
 
 ---------------------------------------------------------------- sending
@@ -1118,6 +1150,9 @@ local PROF_BOARDS = {
   { "renown", "Renown", "Best Renown of one cat", "INV_Crown_01", "The highest Renown any one of a player's cats has reached. Renown comes from selling a cat's business in Professions." },
   -- (1.7.17) the Tycoons: Monument tier (Monument.lua), ties to the best Renown
   { "tycoon", "Tycoons", "Tycoons: highest Monument tier", "Interface\\AddOns\\TapCatForever\\Art\\v\\ic_mon_gold" },
+  -- (1.9.0) the Fargodeep Claim (MineTrade.lua): how deep the account's mine goes, and how much was dug
+  { "minedeep", "Mine depth", "Deepest row in the mine", "INV_Pick_02", "The deepest row any of a player's cats has reached in their mine, the Fargodeep Claim. Row 0 is the grass, Blackrock Depths starts at row 256." },
+  { "mineblocks", "Blocks dug", "Blocks dug in the mine", "INV_Stone_04", "How many blocks a player's cats have dug in their mine, all cats together." },
 }
 TCF.LB_PROF_BOARDS = PROF_BOARDS
 
@@ -1136,8 +1171,10 @@ local function sectionValue(e, section, sub)
     if sub == "gold" then v = e.x and e.x.g
     elseif sub == "renown" then v = e.x and e.x.y and e.x.y[2]   -- (1.7.17) the Hall of Renown: the best Renown, from the Tycoon numbers
     elseif sub == "tycoon" then v = e.x and e.x.y and e.x.y[1]
+    elseif sub == "minedeep" then v = e.x and e.x.dig and e.x.dig[1]   -- (1.9.0) the mine
+    elseif sub == "mineblocks" then v = e.x and e.x.dig and e.x.dig[2]
     else local i = SKILL_INDEX[sub]; v = i and e.x and e.x.sk[i] end
-    local low = (sub == "gold" or sub == "renown" or sub == "tycoon") and 0 or 1
+    local low = (sub == "gold" or sub == "renown" or sub == "tycoon" or sub == "minedeep" or sub == "mineblocks") and 0 or 1
     if v and (v > low or e.self) then return v end
     return e.self and low or nil
   end
@@ -1156,7 +1193,7 @@ function TCF:LeaderboardSection(section, sub)
   if section ~= "class" and section ~= "prof" then section = "taps" end
   if section == "taps" and not SORTS[sub] then sub = "taps" end
   if section == "class" and not CLASS_INDEX[sub] then sub = self.db.class end
-  if section == "prof" and sub ~= "gold" and sub ~= "renown" and sub ~= "tycoon" and not SKILL_INDEX[sub] then sub = "gold" end
+  if section == "prof" and sub ~= "gold" and sub ~= "renown" and sub ~= "tycoon" and sub ~= "minedeep" and sub ~= "mineblocks" and not SKILL_INDEX[sub] then sub = "gold" end
   local mine, st = myKey(), serverNow()
   local function add(e, isSelf)
     local r = { n = e.n, c = e.c, l = e.l, t = e.t, a = e.a, z = e.z, v = e.v, ts = e.ts, x = e.x, self = isSelf }

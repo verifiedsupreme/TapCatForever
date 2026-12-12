@@ -224,6 +224,12 @@ local function harvest(self, g, s, i)
   local n = 1 + floor(self:ProfSkill("herbalism") / 100)
   if (g.gl or 0) >= 4 then n = n + 1 end
   if g.up.greenhouse then n = n * 2 end
+  -- (1.9.0) Potting Soil from the mine (MineUses.lua): one more herb from each of the plot's next harvests
+  local soil = type(g.soil) == "table" and tonumber(g.soil[i]) or 0
+  if soil > 0 then
+    n = n + 1
+    g.soil[i] = soil > 1 and floor(soil) - 1 or nil
+  end
   s.mats[sd[1]] = (s.mats[sd[1]] or 0) + n
   self:EarnGold(sd[6] * n)
   local rare = sd.rare

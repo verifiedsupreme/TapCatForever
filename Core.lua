@@ -1988,7 +1988,7 @@ function TCF:CheckAchievements()
   for _, a in ipairs(TCF.ACHIEVEMENTS) do
     if not db.achievements[a.id] and self:GetStat(a.stat) >= a.goal then
       db.achievements[a.id] = time()
-      self:AddCoins(a.coins)
+      if (a.coins or 0) > 0 then self:AddCoins(a.coins) end
       local extra = ""
       if a.item and TCF.ITEMS[a.item] and not db.owned[a.item] then
         db.owned[a.item] = 1
@@ -2001,7 +2001,12 @@ function TCF:CheckAchievements()
         extra = extra .. " and the " .. TCF.ItemLink(TCF.ITEMS[a.skin]) .. " cat"
         if self.ShowLootReveal then self:ShowLootReveal(TCF.ITEMS[a.skin], true, 0, a.name) end
       end
-      self:Print(string.format("Achievement earned: |cffffd100%s|r. Reward: %d TapCoins%s.", a.name, a.coins, extra))
+      -- (1.9.0) the mine's layer achievements pay nothing of their own (reaching the layer paid its TapCoins)
+      if (a.coins or 0) > 0 or extra ~= "" then
+        self:Print(string.format("Achievement earned: |cffffd100%s|r. Reward: %d TapCoins%s.", a.name, a.coins or 0, extra))
+      else
+        self:Print(string.format("Achievement earned: |cffffd100%s|r.", a.name))
+      end
       if self.cat then self.cat:Celebrate(a.name, 1, 0.82, 0.1, "Achievement earned") end
       self:PlaySound("ach")
       self:RefreshAll()
@@ -2188,6 +2193,7 @@ SlashCmdList.TAPCATFOREVER = function(msg)
   elseif cmd == "scale" and tonumber(arg) then
     ui.scale = max(0.3, min(3, tonumber(arg))); TCF.hud:ApplySettings()
   elseif cmd == "bag" then TCF:ToggleBag()
+  elseif cmd == "mine" then TCF:OpenMine()   -- (1.9.0) the Fargodeep Claim
   elseif cmd == "companions" or cmd == "companion" or cmd == "pets" then TCF:ToggleCompanions()
   elseif cmd == "compcam" then TCF:CompanionCamReport()   -- (1.7.17) the walking companion's camera numbers
   elseif cmd == "tools" and TCF:TestModeOn() then TCF:ToggleTestTools()
@@ -2196,7 +2202,7 @@ SlashCmdList.TAPCATFOREVER = function(msg)
   elseif cmd == "testmode" then
     -- on any other character it can only be turned off (a save from before 1.7.0 may have it on)
     if not isDevCharacter() and not ui.testMode then
-      TCF:Print("/tapcat - open window | bag | companions | welcome | show | hide | toggle | lock | unlock | reset | scale <0.3-3> | stats", true)
+      TCF:Print("/tapcat - open window | bag | mine | companions | welcome | show | hide | toggle | lock | unlock | reset | scale <0.3-3> | stats", true)
       return
     end
     ui.testMode = not ui.testMode
@@ -2215,7 +2221,7 @@ SlashCmdList.TAPCATFOREVER = function(msg)
     TCF:Print(string.format("Level %d (%s), %s lifetime taps, %s TapCoins, %d/%d cosmetics.",
       TCF:CD().level, TCF:GetTitle(), TCF.Commas(TCF.db.taps), TCF.Commas(TCF.db.coins), n, total), true)
   else
-    TCF:Print("/tapcat - open window | bag | companions | welcome | show | hide | toggle | lock | unlock | reset | scale <0.3-3> | stats", true)
+    TCF:Print("/tapcat - open window | bag | mine | companions | welcome | show | hide | toggle | lock | unlock | reset | scale <0.3-3> | stats", true)
   end
 end
 

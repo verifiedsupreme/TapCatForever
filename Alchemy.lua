@@ -78,6 +78,7 @@ function TCF:DrinkPotion(key)
   local a, s = A(self)
   local it = TCF.POTION_BY_KEY[key]
   if not it or (s.mats[key] or 0) < 1 then return false, "You don't have one." end
+  if self.MineMadeUsed then self:MineMadeUsed(key, s) end   -- (1.9.0) a Crystal Vial's potion first (MineUses.lua)
   s.mats[key] = s.mats[key] - 1
   local mins = self:PotionMinutes(it)
   a.buff = { key = key, kind = it.kind, value = it.value, ["until"] = time() + mins * 60 }

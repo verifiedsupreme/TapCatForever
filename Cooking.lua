@@ -28,9 +28,11 @@ TCF.COOK_RECIPES = {
   { "d_wolf",    "Spiced Wolf Meat",     "INV_Misc_Food_14", { "mildspice", "wolfmeat" },                 1,   "dmg",     0.05, 30,  "Something with wolf and a pinch of spice." },
   { "d_smallfish","Brilliant Smallfish", "INV_Misc_Fish_02", { "smallfish", "smallfish" },                1,   "xp",      0.10, 30,  "Two of the smallest fish there are." },
   { "d_snapper", "Longjaw Mud Snapper",  "INV_Misc_Fish_04", { "longjaw", "mildspice" },                  50,  "mining",  0.25, 30,  "A muddy snapper, lightly spiced." },
+  { "d_saltsnapper", "Salt-Crusted Snapper", "INV_Misc_Fish_04", { "longjaw", "mn_salt", "mn_salt" },     60,  "xp",      0.12, 60,  "A mud snapper baked in a crust of rock salt from the mine." },   -- (1.9.0) Rock Salt from the mine
   { "d_stew",    "Westfall Stew",        "INV_Misc_Food_15", { "boarmeat", "mildspice", "wolfmeat" },     75,  "hp",      0.10, 30,  "Two kinds of meat in one pot." },
   { "d_egg",     "Herb Baked Egg",       "INV_Misc_Food_57", { "egg", "peacebloom" },                     90,  "garden",  0.25, 60,  "An egg and a flower." },
   { "d_raptor",  "Roast Raptor",         "INV_Misc_Food_06", { "hotspice", "raptor" },                    150, "dmg",     0.08, 30,  "A raptor steak with a bit of heat." },
+  { "d_saltjerky", "Salted Raptor Jerky", "INV_Misc_Food_06", { "mn_salt", "mn_salt", "raptor" },         160, "hp",      0.12, 60,  "A raptor steak and a good deal of rock salt from the mine." },   -- (1.9.0) two Rock Salt, so no spiced dish is cooked by mistake
   { "d_cod",     "Rockscale Cod",        "INV_Misc_Fish_16", { "hotspice", "rockscale" },                 175, "dmg",     0.10, 30,  "A cod from Stranglethorn, with heat." },
   { "d_chili",   "Dragonbreath Chili",   "INV_Misc_Food_49", { "hotspice", "kingsblood", "mystery" },     200, "dmg",     0.15, 60,  "Mysterious meat, a royal herb and fire." },
   { "d_soup",    "Nightfin Soup",        "INV_Drink_17",     { "mageroyal", "nightfin" },                 225, "mining",  0.50, 60,  "A Feralas fish with a mage's herb." },
@@ -47,6 +49,9 @@ for _, r in ipairs(TCF.COOK_RECIPES) do
 end
 -- 1.6: skill-ups use each dish's teach level (Professions.lua TCF.SetTeachLevels)
 TCF.SetTeachLevels(TCF.COOK_RECIPES, function(r) return r[5] end, function(r, t) r.teach = t end)
+-- (1.9.0) Rock Salt from the mine counts as Mild Spices, one for one: in the pot it is read as Mild Spices
+-- when no recipe asks for salt itself, and a dish you know uses it when you are out of Mild Spices
+TCF.COOK_STANDS_IN = { mn_salt = "mildspice" }
 TCF.BUFF_TEXT = { dmg = "Adventure damage", hp = "Adventure health", xp = "cat XP from key presses", mining = "gathering profits",
   garden = "garden growth", fishing = "rare catch chance", all = "Adventure damage and health" }
 
@@ -91,13 +96,22 @@ function TCF:PotClear() C(self).pot = {} end
 
 local function matchRecipe(list)
   local sorted = {}
-  for i, k in ipairs(list) do sorted[i] = k end
-  table.sort(sorted)
-  local sig = table.concat(sorted, "+")
-  for _, r in ipairs(TCF.COOK_RECIPES) do
-    if table.concat(r[4], "+") == sig then return r end
+  for pass = 1, 2 do
+    local swapped = false
+    for i, k in ipairs(list) do
+      local as = pass == 2 and TCF.COOK_STANDS_IN[k]
+      if as then swapped = true end
+      sorted[i] = as or k
+    end
+    if pass == 2 and not swapped then return nil end
+    table.sort(sorted)
+    local sig = table.concat(sorted, "+")
+    for _, r in ipairs(TCF.COOK_RECIPES) do
+      if table.concat(r[4], "+") == sig then return r end
+    end
   end
 end
+TCF.CookMatch = matchRecipe
 
 local function consume(s, list)
   for _, k in ipairs(list) do s.mats[k] = max(0, (s.mats[k] or 0) - 1) end
@@ -149,6 +163,17 @@ function TCF:CookKnown(key, auto)
   if not r or not c.known[key] then return false end
   local need = {}
   for _, k in ipairs(r[4]) do need[k] = (need[k] or 0) + 1 end
+  -- (1.9.0) out of Mild Spices: Rock Salt stands in, one for one (TCF.COOK_STANDS_IN). Only when you cook by
+  -- hand: the sous-chef (auto, also offline) never spends salt kept for kits, salted dishes or work orders
+  local stand = {}
+  for k, n in pairs(need) do
+    local short = auto and 0 or n - (s.mats[k] or 0)
+    if short > 0 then
+      for alt, as in pairs(TCF.COOK_STANDS_IN) do
+        if as == k and not need[alt] and (s.mats[alt] or 0) >= short then stand[alt], need[k] = short, n - short end
+      end
+    end
+  end
   for k, n in pairs(need) do
     if (s.mats[k] or 0) < n then
       local isSpice
@@ -157,7 +182,8 @@ function TCF:CookKnown(key, auto)
       else return false end
     end
   end
-  consume(s, r[4])
+  for alt, n in pairs(stand) do s.mats[alt] = (s.mats[alt] or 0) - n end
+  for k, n in pairs(need) do s.mats[k] = max(0, (s.mats[k] or 0) - n) end
   s.mats[key] = (s.mats[key] or 0) + 1
   if not auto then self.db.stats.dishesCooked = (self.db.stats.dishesCooked or 0) + 1 end   -- (1.7.17) not the sous-chef's
   self:ProfSkillUp("cooking", r.teach or r[5])

@@ -11,7 +11,8 @@
 -- courier pays the reputation but no Renown points (only a cat of the part's own family earns those), so
 -- TapCoins never buy Renown shop perks.
 -- Master and Grand commissions also take an optional crate of provisions (dishes, bandages, potions) for an
--- extra Seal and a quarter more TapCoins.
+-- extra Seal and a quarter more TapCoins. (1.9.0) Every tier can also take an optional Building materials
+-- part (Cut Stone, Bricks, Glass and the tier's bars from the mine camp, MineTrade.lua) for the same again.
 -- When the three parts are in, the account claims the reward: TapCoins, a chest, Commission Seals and (1.8.0,
 -- FaireTies.lua) 20 / 40 / 60 Prize Tickets by tier. Seals
 -- buy the Grand Artisan title and three companion cats found nowhere else (TCF.COMMISSION_SHOP).
@@ -266,6 +267,8 @@ local function rollOne(self, tpl, tierIdx)
     cm.prov = {}
     for kind, n in pairs(T.prov) do cm.prov[kind] = { n = n, done = false } end
   end
+  -- (1.9.0) the optional Building materials part, once the account's mine camp makes them (MineTrade.lua)
+  if self.CommissionBuildFor then cm.build = self:CommissionBuildFor(tierIdx) end
   return cm
 end
 
@@ -321,6 +324,10 @@ function TCF:CommissionBoard(noNew)
   for i = #c.list, 1, -1 do
     local cm = c.list[i]
     if type(cm) ~= "table" or not TCF.COMMISSIONS[cm.tpl or 0] or type(cm.parts) ~= "table" then table.remove(c.list, i) end
+  end
+  -- (1.9.0) a commission posted before the mine camp could make its Building materials gets them now
+  if not noNew and self.CommissionBuildAdd then
+    for _, cm in ipairs(c.list) do self:CommissionBuildAdd(cm) end
   end
   -- a tier reached during the week is posted now (still one commission per tier a week)
   if not noNew and #c.list < #TCF.COMMISSION_TIERS then
@@ -521,10 +528,11 @@ end
 function TCF:CommissionReward(cm)
   local T = self:CommissionTier(cm)
   local coins, seals = T.coins, T.seals
-  if self:CommissionProvDone(cm) then
-    coins = floor(coins * (1 + TCF.COMMISSION_PROV_BONUS) + 0.5)
-    seals = seals + 1
-  end
+  -- each optional part in (the provisions; (1.9.0) the Building materials) adds a Seal and a quarter of the TapCoins
+  local bonus = 0
+  if self:CommissionProvDone(cm) then bonus, seals = bonus + TCF.COMMISSION_PROV_BONUS, seals + 1 end
+  if self.CommissionBuildDone and self:CommissionBuildDone(cm) then bonus, seals = bonus + (TCF.COMMISSION_BUILD_BONUS or 0.25), seals + 1 end
+  if bonus > 0 then coins = floor(coins * (1 + bonus) + 0.5) end
   return coins, T.chest, seals, TCF.FaireCommissionTickets and TCF.FaireCommissionTickets(cm) or 0
 end
 function TCF:CommissionClaim(id)

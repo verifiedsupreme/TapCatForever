@@ -331,6 +331,7 @@ function TCF:SatchelSpawn(run)
       key = other
     end
     if (b.charges[key] or 0) <= 0 then
+      if self.MineMadeUsed then self:MineMadeUsed(key, s) end   -- (1.9.0) a mine-made one first (MineUses.lua)
       s.mats[key] = s.mats[key] - 1
       b.charges[key] = TCF.SATCHEL_CHARGES
     end

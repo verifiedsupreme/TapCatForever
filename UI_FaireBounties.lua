@@ -92,7 +92,12 @@ function TCF.UI.BountyRow(r, i)
     if TCF.QUEST_IDLE[q.counter] then
       tt:AddLine("This one fills by itself while your cat fights in Adventure, even during a flight or a crafting queue.", 0.55, 0.8, 1, true)
     end
-    tt:AddLine("Finished but not claimed at the daily reset? It is paid out for you then, with its full rewards.", 0.7, 0.7, 0.7, true)
+    if TCF.QUEST_DELIVERY and TCF.QUEST_DELIVERY[q.counter] then
+      -- (1.9.0) a delivery is never paid at the reset: it would have to take goods nobody handed over
+      tt:AddLine("Claim it to hand the goods over. A delivery is not paid out at the daily reset, and the goods stay in your Bag.", 1, 0.7, 0.4, true)
+    else
+      tt:AddLine("Finished but not claimed at the daily reset? It is paid out for you then, with its full rewards.", 0.7, 0.7, 0.7, true)
+    end
   end)
   r.rowIndex = i
   function r:BountyUpdate(quest, prog)
@@ -143,7 +148,7 @@ function TCF.UI.BountyStrip(qp, win)
     tt:AddLine("Silas's Purse", 1, 0.82, 0)
     tt:AddLine(string.format("Claim all three of the day's Faire Bounties and Silas Darkmoon hands you his Purse: %d TapCoins, %d Prize Tickets, Yebb Neblegear's Time-Lock Coffer and a stamp on your Faire Week punch card.",
       F.PURSE_COINS, F.PURSE_TICKETS), 1, 1, 1, true)
-    tt:AddLine("Finished bounties you haven't claimed are paid out for you at the daily reset, Purse included, so a day of fighting is never lost.", 0.4, 1, 0.4, true)
+    tt:AddLine("Finished bounties you haven't claimed are paid out for you at the daily reset, Purse included, so a day of fighting is never lost. Deliveries of mine goods are the one exception: claim them yourself.", 0.4, 1, 0.4, true)
     local q = TCF.db.quests
     local n = TCF.FaireBountiesClaimed(q and q.daily)
     tt:AddLine(TCF:FairePurseGiven() and "Today's Purse: given." or string.format("Today: %d of 3 claimed.", n), 0.88, 0.66, 1)

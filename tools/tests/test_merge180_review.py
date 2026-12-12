@@ -61,7 +61,7 @@ def _gone(seed, load_addon):
     lua.execute("math.randomseed(%d)" % seed)
     _run(lua, r"""
   -- their code and data
-  for _, k in ipairs({ "DD", "PG", "PS", "HUNT", "GROVE", "KITCHEN", "TAKEOVERS", "LB_GAME_STATS", "LB_GAME_BOARD",
+  for _, k in ipairs({ "DD", "PG", "PS", "HUNT", "GROVE", "KITCHEN", "LB_GAME_STATS", "LB_GAME_BOARD",
       "LeaderboardAddGameStat", "MONUMENT_DECOR", "MONUMENT_FRIEZES", "MonumentAddDecor", "TRADE_MERGERS", "ITEM_SOURCE_LINES",
       "GARDEN_SPEED_HOOKS", "GARDEN_HARVEST_HOOKS", "MASTERWORK_BONUS", "MASTERWORK_USED", "RARE_FIND_HOOKS",
       "DeepdelveState", "PGState", "OpenCrossPollination" }) do
@@ -88,19 +88,27 @@ def _gone(seed, load_addon):
   end
   for _, g in ipairs(T.TEST_BOOST_GROUPS) do ck(not badText(g) and g ~= "The Rare Hunt" and g ~= "Mini-games", "a test boost group: " .. g) end
   for _, b in ipairs(T.TEST_BOOSTS) do ck(not badText(b.label), "a test boost: " .. tostring(b.label)) end
-  -- their Leaderboard boards: the 10 Professions boards (Trade Gold, Renown, Tycoons and 7 skills)
-  ck(#T.LB_PROF_BOARDS == 10, "10 Professions boards: " .. #T.LB_PROF_BOARDS)
+  -- their Leaderboard boards: the 10 Professions boards (Trade Gold, Renown, Tycoons and 7 skills), and (1.9.0)
+  -- the new mine's two (deepest row and blocks dug)
+  ck(#T.LB_PROF_BOARDS == 12 and T.LB_PROF_BOARDS[11][1] == "minedeep" and T.LB_PROF_BOARDS[12][1] == "mineblocks", "12 Professions boards: " .. #T.LB_PROF_BOARDS)
   for _, pb in ipairs(T.LB_PROF_BOARDS) do ck(pb[1] ~= "delve" and not pb.stat, "a game board: " .. tostring(pb[1])) end
   -- the slash command
   local was = #printed
   SlashCmdList.TAPCATFOREVER("delve")
   local said = table.concat(printed, " ", was + 1)
   ck(said:find("/tapcat - open window", 1, true) and not said:find("delve", 1, true), "/tcf delve only shows the commands: " .. said)
-  -- the window: no take-over views, the Casino's wide view only
+  -- the window: no take-over views of theirs (1.9.0 brings the plumbing back for the mine screen only),
+  -- checked once the window and the mine screen are made
   T:CreateWindow()
   local win = T.window
   win:Show()
-  ck(rawget(win, "Takeover") == nil and rawget(win, "SyncTakeovers") == nil and rawget(win, "IsWideView") == nil, "no take-over views")
+  local mineA = #_frames
+  ck(T:OpenMine(), "the mine screen opens")
+  local mineB = #_frames   -- (the mine's own frames: its texts name the Fargodeep Claim)
+  ck(#(T.TAKEOVERS or {}) >= 1, "the mine's take-over view is made")
+  for _, v in ipairs(T.TAKEOVERS or {}) do ck(v.key == "mine", "a take-over view of theirs: " .. tostring(v.key)) end
+  T.mineView:Close()
+  ck(not win.Takeover or win:Takeover() == nil, "no take-over view open")
   win:SelectTab(win.TAB_PROFESSIONS)
   local page = win.parts.pages[win.TAB_PROFESSIONS]
   ck(page.deepdelveBtn == nil and page.monumentBtn, "the header: the Monument, no Deepdelve")
@@ -122,9 +130,11 @@ def _gone(seed, load_addon):
     end
   end
   for i = 1, 14 do if win.parts.pages[i] then pcall(win.SelectTab, win, i); pcall(win.Refresh, win) end end
-  for _, f in ipairs(_frames) do
-    local w = badText(f.text)
-    ck(not w, "a text with '" .. tostring(w) .. "': " .. tostring(f.text))
+  for i, f in ipairs(_frames) do
+    if i <= mineA or i > mineB then
+      local w = badText(f.text)
+      ck(not w, "a text with '" .. tostring(w) .. "': " .. tostring(f.text))
+    end
   end
 """, "nothing left")
 
@@ -178,18 +188,22 @@ def _views(seed, load_addon):
   local big = false
   for _, f in ipairs(_frames) do if f.text == T.GoldStr(s.gold, 16) then big = true end end
   ck(big, "the Trade Gold in its big font")
-  -- the Kitchen: a row every 19 from 128, 18 high, Eat, Cook and Chef 18 high, the upgrades at 384
+  -- the Kitchen: a row every 19 from 128, 18 high, Eat, Cook and Chef 18 high, the upgrades at 384. (1.9.0) The
+  -- mine's two salted dishes make fifteen, so the rows are 17 apart and 16 high (buttons too) to end above the
+  -- upgrades, which stay at 384
   local rows, eat, ups = 0, 0, 0
+  local GAP, RH = 17, 16
   for _, f in ipairs(_frames) do
-    if f.kind == "Frame" and f._w == 532 and f._h == 18 then
-      for i = 1, #T.COOK_RECIPES do if at(f, 6, -128 - (i - 1) * 19) then rows = rows + 1 end end
+    if f.kind == "Frame" and f._w == 532 and f._h == RH then
+      for i = 1, #T.COOK_RECIPES do if at(f, 6, -128 - (i - 1) * GAP) then rows = rows + 1 end end
     end
-    if f.kind == "Button" and (f.text == "Eat" or f.text == "Cook" or f.text == "Chef") and f._h == 18 then eat = eat + 1 end
+    if f.kind == "Button" and (f.text == "Eat" or f.text == "Cook" or f.text == "Chef") and f._h == RH then eat = eat + 1 end
     if at(f, 12, -384) or at(f, 276, -384) then ups = ups + 1 end
     ck(not (f._w == 532 and f._h == 17), "no 17-high Kitchen rows")
   end
-  ck(rows == #T.COOK_RECIPES, "the Kitchen's recipes 19 apart from 128: " .. rows .. " of " .. #T.COOK_RECIPES)
-  ck(eat == 3 * #T.COOK_RECIPES, "Eat, Cook and Chef 18 high: " .. eat)
+  ck(#T.COOK_RECIPES == 15 and 128 + 14 * GAP + RH <= 384, "fifteen dishes end above the upgrades")
+  ck(rows == #T.COOK_RECIPES, "the Kitchen's recipes 17 apart from 128: " .. rows .. " of " .. #T.COOK_RECIPES)
+  ck(eat == 3 * #T.COOK_RECIPES, "Eat, Cook and Chef as high as the rows: " .. eat)
   ck(ups == #T.COOK_UPGRADES, "the Kitchen's upgrades at 384: " .. ups)
   -- an unknown recipe's line says how many ingredients
   win.profSel, win.profView = "cooking", "main"; win:Refresh()

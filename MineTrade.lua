@@ -1,0 +1,668 @@
+-- TapCatForever: the Fargodeep Claim and the economy (1.9.0, milestone M4, design 7.3, 7.4 and 8). Frame-free.
+--   Selling (the Bag's Mine section, UI_MineBag.lua): a good sells for seconds of the selling cat's own income
+--     (TCF:GatherIncome, before Renown; MN.SELL_FLOOR for a cat with none yet), paid through one TCF:EarnGold,
+--     so Renown counts once. Bars and goods are worth 1.25 times what went into them. "Keep N" on a row sells
+--     everything but N; "Sell leftovers" sells what nothing in the game asks for now (TCF:MineAsked: the camp,
+--     decor not made yet, quests, Commissions, work orders and one craft of each recipe and dish).
+--   Delivery quests (Quests.lua's TCF.QUEST_DELIVERY): daily Stonemason's Order, Kiln Day, Smelter's Shift and
+--     Deep Haul, and the weekly Claim Foreman. Progress is what the cat you play holds; claiming takes the
+--     goods. Each is offered only once the account has the station or the layer (TCF.QUEST_COUNTER_OPEN).
+--   Weekly Commissions (Commissions.lua): an optional Building materials part for one more Seal and a quarter
+--     more TapCoins, like the provisions crate.
+--   Guild work orders (ProfDepth.lua): mine goods for each guild.
+--   TapCoins: only the first time the account reaches layers 2 to 7 (Mine.lua) and the quests and Commission
+--     part above. Nothing per block, ore or sale.
+--   The Leaderboard's two mine numbers (Leaderboard.lua) and one achievement per layer.
+-- Nothing here creates db.mine: an account that never opened the mine reads as having no camp.
+local ADDON, TCF = ...
+local MN = TCF.MINE
+local floor, min, max, ceil, random = math.floor, math.min, math.max, math.ceil, math.random
+
+---------------------------------------------------------------- the account's mine, read only
+local function mineSv(self)
+  local sv = self.db and self.db.mine
+  return type(sv) == "table" and sv or nil
+end
+local function campLv(self, key)
+  local sv = mineSv(self)
+  return sv and MN.CampLevel(sv, key) or 0
+end
+-- the deepest layer the account has reached (0: never dug)
+local function deepest(self)
+  local sv = mineSv(self)
+  if not sv then return 0 end
+  local st = type(sv.stats) == "table" and sv.stats or {}
+  if (tonumber(st.blocks) or 0) <= 0 and (tonumber(st.deepest) or -1) < 0 then return 0 end
+  local L = 1
+  if type(sv.reached) == "table" then
+    for k, v in pairs(sv.reached) do
+      if v == true and type(k) == "number" and MN.LAYERS[k] and k > L then L = k end
+    end
+  end
+  return L
+end
+TCF.MineDeepestLayer = function(self) return deepest(self or TCF) end
+-- the bars by tier: the Smelter level that makes them and the layer whose ore they need
+MN.BAR_TIERS = {
+  { key = "mn_bar_copper", smelter = 1, layer = 1, scale = 1.5 },
+  { key = "mn_bar_tin", smelter = 1, layer = 2, scale = 1.5 },
+  { key = "mn_bar_bronze", smelter = 1, layer = 2, scale = 1 },
+  { key = "mn_bar_silver", smelter = 2, layer = 3, scale = 0.5 },
+  { key = "mn_bar_iron", smelter = 2, layer = 4, scale = 1 },
+  { key = "mn_bar_steel", smelter = 2, layer = 4, scale = 1 },
+  { key = "mn_bar_gold", smelter = 2, layer = 4, scale = 0.5 },
+  { key = "mn_bar_mithril", smelter = 2, layer = 5, scale = 1 },
+  { key = "mn_bar_truesilver", smelter = 2, layer = 5, scale = 0.5 },
+  { key = "mn_bar_thorium", smelter = 3, layer = 6, scale = 1 },
+}
+-- the bars the account can make from the layers it reached, lowest tier first (a reused list)
+local BARS = {}
+local function barsReached(self)
+  local sm, L, n = campLv(self, "smelter"), deepest(self), 0
+  for _, b in ipairs(MN.BAR_TIERS) do
+    if sm >= b.smelter and L >= b.layer then n = n + 1; BARS[n] = b end
+  end
+  for i = n + 1, #BARS do BARS[i] = nil end
+  return BARS, n
+end
+TCF.MineBarsReached = function(self) local list, n = barsReached(self or TCF); local out = {}; for i = 1, n do out[i] = list[i].key end; return out end
+local function tidy(n)
+  if n < 20 then return max(1, floor(n + 0.5)) end
+  return floor(n / 5 + 0.5) * 5
+end
+local function matName(key, n) return MN.MatName and MN.MatName(key, n) or key end
+local function have(self, key) return floor(tonumber(self:ProfState().mats[key]) or 0) end
+
+---------------------------------------------------------------- selling (design 7.3)
+MN.SELL_FLOOR = 2       -- Trade Gold a second: a cat with no income yet still gets something for its goods
+MN.SELL_MULT = 1.25     -- bars and goods: 1.25 times what went into them
+MN.KEEP_DEFAULT = { mn_dirt = 20 }   -- Sell leftovers keeps a little Dirt for Fill with Dirt unless a row says otherwise
+local SECS = {}
+local function secsOf(key, depth)
+  local v = SECS[key]
+  if v then return v end
+  local m = MN.MAT[key]
+  if not m then return 0 end
+  if m.secs then SECS[key] = m.secs; return m.secs end
+  if depth > 8 then return 0 end
+  local best
+  for _, r in ipairs(MN.REFINE or {}) do
+    if r.out == key then
+      local s = 0
+      for _, x in ipairs(MN.MATS) do
+        local n = r.ins[x.key]
+        if n then s = s + secsOf(x.key, depth + 1) * n end
+      end
+      s = s * MN.SELL_MULT / r.n
+      if not best or s < best then best = s end
+    end
+  end
+  SECS[key] = best or 0
+  return SECS[key]
+end
+-- seconds of income one of a good sells for (bars and goods from their cheapest recipe)
+function MN.SellSecs(key) return secsOf(key, 0) end
+-- Trade Gold a second the cat you play earns, before Renown, never under the floor
+function TCF:MineSellIncome()
+  local g = tonumber(self:GatherIncome()) or 0
+  if g ~= g then g = 0 end
+  return max(MN.SELL_FLOOR, g)
+end
+-- what n of a good sells for before Renown (EarnGold adds Renown once)
+function TCF:MineSellValue(key, n) return MN.SellSecs(key) * (n or 1) * self:MineSellIncome() end
+-- what TCF:EarnGold multiplies a sale by for the cat you play: Renown, the Monument and the Hall of Renown's
+-- Prosperity (for the sale card's "about X Trade Gold")
+function TCF:MineSellMult()
+  local s = self:ProfState()
+  local m = 1 + 0.02 * (tonumber(s.renown) or 0)
+  if self.MonumentMult then m = m * self:MonumentMult() end
+  if self.HallGoldMult then m = m * self:HallGoldMult() end
+  return m
+end
+
+-- the account's "Keep N" per good (db.mine.keep), repaired as it is read
+function TCF:MineKeep(key)
+  local sv = mineSv(self)
+  local k = sv and type(sv.keep) == "table" and tonumber(sv.keep[key])
+  if not k or k ~= k or k < 0 then return nil end
+  return floor(min(k, 1e9))
+end
+function TCF:MineSetKeep(key, n)
+  if not MN.MAT[key] then return false end
+  local sv = self:MineState()
+  if type(sv.keep) ~= "table" then sv.keep = {} end
+  n = tonumber(n)
+  sv.keep[key] = (n and n == n and n > 0) and floor(min(n, 1e9)) or nil
+  return true
+end
+
+-- What the game asks for now, of each mine good (key -> n, a reused table): the rest of every camp build and
+-- pick not done yet and of each upgrade line's next rank, each decor piece the camp has none of yet (or has
+-- started), open delivery quests, this week's Building materials parts and this cat's work orders. Goods
+-- that make what is asked are asked for too, as far as this cat doesn't hold the product (Bronze Bars
+-- asked: their Copper and Tin Bars, then that ore). Last, one craft's worth for each profession recipe and
+-- dish that takes mine goods (MN.RecipeAsks), without the goods that make them.
+local ASKED = {}
+local function ask(key, n) if n > 0 and MN.MAT[key] then ASKED[key] = (ASKED[key] or 0) + n end end
+local CHAIN
+-- goods only ever made on purpose at the camp, for decor and Potting Soil: never sold as leftovers
+MN.NEVER_LEFTOVER = { mn_soil = true, mn_mortar = true, mn_tile = true }
+-- the mine goods one craft of each profession recipe (TCF.RECIPES) and dish (TCF.COOK_RECIPES) takes,
+-- added up (key -> n; worked out once, the recipes never change while playing)
+local RECIPE_ASKS
+function MN.RecipeAsks()
+  if RECIPE_ASKS then return RECIPE_ASKS end
+  RECIPE_ASKS = {}
+  local function add(key, n)
+    if MN.MAT[key] and (tonumber(n) or 0) > 0 then RECIPE_ASKS[key] = (RECIPE_ASKS[key] or 0) + n end
+  end
+  for _, list in pairs(TCF.RECIPES or {}) do
+    for _, r in ipairs(type(list) == "table" and list or {}) do
+      for k, n in pairs(type(r) == "table" and type(r.mats) == "table" and r.mats or {}) do add(k, n) end
+    end
+  end
+  for _, r in ipairs(TCF.COOK_RECIPES or {}) do
+    for _, k in ipairs(type(r[4]) == "table" and r[4] or {}) do add(k, 1) end
+  end
+  return RECIPE_ASKS
+end
+local function paidAny(sv, pkey)
+  local p = type(sv.paid) == "table" and sv.paid[pkey]
+  if type(p) ~= "table" then return false end
+  for _, n in pairs(p) do if (tonumber(n) or 0) > 0 then return true end end
+  return false
+end
+function TCF:MineAsked()
+  for k in pairs(ASKED) do ASKED[k] = nil end
+  local sv = mineSv(self)
+  if sv then
+    for pkey, def in pairs(MN.PROJECTS or {}) do
+      local k = def.kind
+      local _, why = MN.Project(sv, pkey)
+      local want
+      if k == "build" or k == "pick" then want = true
+      elseif k == "upgrade" then want = MN.RankOf(sv, def.up.key) + 1 == def.rank
+      elseif k == "decor" then
+        -- a piece the camp has none of yet, or one started: unless its blueprint is still in a chest
+        local d = def.decor
+        local bp = not d.bp or (type(sv.bp) == "table" and sv.bp[d.bp])
+        want = (MN.DecorOwned(sv, d.key) <= 0 and bp) or paidAny(sv, pkey)
+      end
+      if want and why ~= "done" then
+        for mat, n in pairs(MN.ProjectCost(sv, def) or {}) do ask(mat, n - MN.Paid(sv, pkey, mat)) end
+      end
+    end
+  end
+  local q = self.db.quests
+  for _, list in ipairs({ type(q) == "table" and q.daily or {}, type(q) == "table" and q.weekly or {} }) do
+    for _, quest in ipairs(list) do
+      if type(quest) == "table" and not quest.claimed and type(quest.deliver) == "table" then
+        for _, line in ipairs(quest.deliver) do ask(line[1], tonumber(line[2]) or 0) end
+      end
+    end
+  end
+  local cs = type(self.db.commissions) == "table" and self.db.commissions
+  for _, cm in ipairs(cs and type(cs.list) == "table" and cs.list or {}) do
+    if type(cm) == "table" and not cm.claimed and type(cm.build) == "table" and not cm.build.done then
+      for _, line in ipairs(cm.build.mats or {}) do ask(line[1], tonumber(line[2]) or 0) end
+    end
+  end
+  local s = self:ProfState()
+  local d = type(s.depth) == "table" and s.depth
+  for _, list in pairs(d and type(d.orders) == "table" and d.orders or {}) do
+    for _, o in ipairs(type(list) == "table" and list or {}) do
+      if type(o) == "table" and o.kind == "mat" then ask(o.key, (tonumber(o.n) or 0) - (tonumber(o.got) or 0)) end
+    end
+  end
+  -- what makes the products asked for: each product from its first recipe, the last-made ones first
+  if not CHAIN then
+    CHAIN = {}
+    local first = {}
+    for _, r in ipairs(MN.REFINE) do if not first[r.out] then first[r.out] = r end end
+    for i = #MN.REFINE, 1, -1 do
+      local r = MN.REFINE[i]
+      if first[r.out] == r then CHAIN[#CHAIN + 1] = r end
+    end
+  end
+  local mats = s.mats
+  for _, r in ipairs(CHAIN) do
+    local short = (ASKED[r.out] or 0) - floor(tonumber(mats[r.out]) or 0)
+    if short > 0 then
+      local batches = ceil(short / r.n)
+      for k, n in pairs(r.ins) do ask(k, n * batches) end
+    end
+  end
+  for k, n in pairs(MN.RecipeAsks()) do ask(k, n) end
+  return ASKED
+end
+
+-- how many of a good "Sell leftovers" sells from this cat's Bag now (lamps are never leftovers: they light
+-- your tunnels; nor are the goods made only on purpose, MN.NEVER_LEFTOVER)
+function TCF:MineLeftover(key, asked)
+  local m = MN.MAT[key]
+  if not m or m.lamp or MN.NEVER_LEFTOVER[key] then return 0 end
+  asked = asked or self:MineAsked()
+  local keep = self:MineKeep(key) or MN.KEEP_DEFAULT[key] or 0
+  return max(0, have(self, key) - max(keep, asked[key] or 0))
+end
+
+-- sells amounts (key -> n) from this cat's Bag through one EarnGold. -> Trade Gold earned, goods sold
+local SELL = {}
+local function sell(self, amounts)
+  local s = self:ProfState()
+  local total, count = 0, 0
+  for key, n in pairs(amounts) do
+    n = min(floor(tonumber(n) or 0), floor(tonumber(s.mats[key]) or 0))
+    if n > 0 and MN.MAT[key] then
+      total = total + self:MineSellValue(key, n)
+      count = count + n
+      s.mats[key] = s.mats[key] - n
+    end
+  end
+  if count <= 0 then return 0, 0 end
+  local gold = self:EarnGold(total)
+  self.db.stats.mineSold = (tonumber(self.db.stats.mineSold) or 0) + count
+  TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
+  if self.MarkDirty then self:MarkDirty() end
+  return gold, count
+end
+-- sells all of one good but keep (nil: the row's Keep N, else none). -> gold, sold
+function TCF:MineSellGood(key, keep)
+  if not MN.MAT[key] then return 0, 0 end
+  keep = tonumber(keep) or self:MineKeep(key) or 0
+  for k in pairs(SELL) do SELL[k] = nil end
+  SELL[key] = max(0, have(self, key) - max(0, floor(keep)))
+  local gold, n = sell(self, SELL)
+  if n > 0 then
+    self:Print(string.format("Sold %s %s for %s Trade Gold.", TCF.Commas(n), matName(key, n), TCF.GoldStr(gold)), true)
+    self:PlaySound("loot")
+  end
+  return gold, n
+end
+-- what Sell leftovers would sell now: goods sold, Trade Gold before Renown
+function TCF:MineLeftoverPreview()
+  local asked = self:MineAsked()
+  local n, g = 0, 0
+  for _, m in ipairs(MN.MATS) do
+    local k = self:MineLeftover(m.key, asked)
+    if k > 0 then n = n + k; g = g + self:MineSellValue(m.key, k) end
+  end
+  return n, g
+end
+function TCF:MineSellLeftovers()
+  local asked = self:MineAsked()
+  for k in pairs(SELL) do SELL[k] = nil end
+  for _, m in ipairs(MN.MATS) do
+    local k = self:MineLeftover(m.key, asked)
+    if k > 0 then SELL[m.key] = k end
+  end
+  local gold, n = sell(self, SELL)
+  if n > 0 then
+    self:Print(string.format("Sold %s leftover mine goods for %s Trade Gold.", TCF.Commas(n), TCF.GoldStr(gold)), true)
+    self:PlaySound("loot")
+  end
+  return gold, n
+end
+
+---------------------------------------------------------------- delivery quests (design 7.4)
+local COUNTERS = TCF.QUEST_COUNTERS
+local function zero() return 0 end
+for _, c in ipairs({ "mineCut", "mineKiln", "mineBars", "mineHaul", "mineCrate" }) do COUNTERS[c] = zero end
+
+-- name, description (%s = goal; the real goods and amount are filled in when the quest is made, Quests.lua
+-- makeQuest), counter, goals, coins, icon. Kiln Day's goals are tiers and Smelter's Shift's are scaled by the
+-- bar, so their texts carry no number.
+local DAILY = {
+  { "Stonemason's Order", "Bring %s Cut Stone to the stonemason.", "mineCut", { 15, 30, 45 }, { 30, 50, 70 }, "INV_Misc_StoneTablet_05" },
+  { "Kiln Day", "Fire Bricks, Glass or Kobold Candles at your Kiln and bring them in.", "mineKiln", { 1, 2, 3 }, { 30, 50, 70 }, "INV_Misc_StoneTablet_04" },
+  { "Smelter's Shift", "Smelt bars at your Smelter and bring them in.", "mineBars", { 20, 30, 40 }, { 30, 50, 70 }, "INV_Ingot_Iron" },
+  { "Deep Haul", "Haul %s stone up from your deepest layer.", "mineHaul", { 60, 100, 150 }, { 30, 50, 70 }, "INV_Stone_07" },
+}
+-- the weekly: the same shape the 1.9.0 pick-one weekly system reads (a template entry and a counter, Quests.lua)
+local WEEKLY = {
+  { "Claim Foreman", "Pack a crate of cut stone, bars and gems for the claim foreman.", "mineCrate", { 3 }, { 400 }, "INV_Crate_01" },
+}
+for _, t in ipairs(DAILY) do table.insert(TCF.QUEST_TEMPLATES.daily, t) end
+for _, t in ipairs(WEEKLY) do table.insert(TCF.QUEST_TEMPLATES.weekly, t) end
+TCF.MINE_QUEST_DAILY, TCF.MINE_QUEST_WEEKLY = DAILY, WEEKLY
+if type(TCF.WEEKLY_EFFORT) == "table" then TCF.WEEKLY_EFFORT["Claim Foreman"] = "about an hour in the mine" end
+
+-- offered only once the account has the station or the layer
+TCF.QUEST_COUNTER_OPEN = TCF.QUEST_COUNTER_OPEN or {}
+TCF.QUEST_COUNTER_OPEN.mineCut = function(self) return campLv(self, "mason") >= 1 end
+TCF.QUEST_COUNTER_OPEN.mineKiln = function(self) return campLv(self, "kiln") >= 1 end
+TCF.QUEST_COUNTER_OPEN.mineBars = function(self) local _, n = barsReached(self); return n > 0 end
+TCF.QUEST_COUNTER_OPEN.mineHaul = function(self) return deepest(self) >= 2 end
+TCF.QUEST_COUNTER_OPEN.mineCrate = function(self)
+  local _, n = barsReached(self)
+  return n > 0 and campLv(self, "mason") >= 1 and deepest(self) >= 2
+end
+
+-- the gem of a layer the claim foreman and the Silken Thread want (one each layer, never the rarest)
+MN.LAYER_GEM = { "mn_malachite", "mn_tigerseye", "mn_shadowgem", "mn_jade", "mn_aquamarine", "mn_opal", "mn_emerald" }
+local function layerGem(L) return MN.LAYER_GEM[max(1, min(#MN.LAYER_GEM, L or 1))] end
+-- the crate for a tier (the deepest layer reached, 2..7): Cut Stone, the best plentiful bar the Smelter makes
+-- from what was reached, and that layer's gem. (M5 review) The world never refills, so a weekly ask takes
+-- what the deep layers hold plenty of: Cut Stone (any stone, a whole layer of it) rather than Bricks (Clay
+-- and Coal, only in the upper layers), and a bar of a common ore (scale 1 or more, never Steel, which
+-- burns Coal; not the rare silver, gold or truesilver), times its scale. test_mine_balance.py checks that
+-- every weekly and daily ask at the top tier leaves the world's goods for a year or more.
+local function crateBar(self)
+  local list, n = barsReached(self)
+  for i = n, 1, -1 do
+    local b = list[i]
+    if b.scale >= 1 and b.key ~= "mn_bar_steel" then return b end
+  end
+  return MN.BAR_TIERS[1]
+end
+function TCF:MineCrate(L)
+  L = max(2, min(#MN.LAYERS, L or deepest(self)))
+  local b = crateBar(self)
+  -- (M5) about three quarters of an hour of digging and smelting at the rates tools/mine_sim.py measures
+  return { { "mn_cutstone", tidy(120 + 60 * L) }, { b.key, tidy((30 + 10 * L) * b.scale) }, { layerGem(L), 1 + floor(L / 2) } }
+end
+
+-- a list of { good, n } lines, each amount made a whole number as it is read (a junk save could hold "5")
+local function validLines(d)
+  if type(d) ~= "table" or #d == 0 then return false end
+  for _, line in ipairs(d) do
+    local n = type(line) == "table" and tonumber(line[2])
+    if not n or n ~= n or n < 1 or not MN.MAT[line[1]] then return false end
+    line[2] = floor(min(n, 1e9))
+  end
+  return true
+end
+local function lineText(d)
+  local parts = {}
+  for i, line in ipairs(d) do parts[i] = TCF.Commas(line[2]) .. " " .. matName(line[1], line[2]) end
+  return MN.JoinAnd(parts)
+end
+-- sets a delivery quest's goods when it is made (Quests.lua makeQuest), or when it is read without valid ones:
+-- quest.deliver = { { good, n }, ... }
+local function setup(self, quest)
+  if validLines(quest.deliver) then return end
+  local c, tier = quest.counter, tonumber(quest.tier) or 1
+  local d
+  if c == "mineCut" then
+    d = { { "mn_cutstone", tonumber(quest.goal) or 15 } }
+    quest.desc = string.format("Bring %s to the stonemason.", lineText(d))
+  elseif c == "mineKiln" then
+    -- Bricks, Glass or Kobold Candles, all fired at the Kiln
+    local x = random()
+    -- (M5 review: half what they were, Clay and Coal are only in the upper layers and never come back)
+    local good, goals = "mn_brick", { 20, 40, 60 }
+    if x < 0.35 then good, goals = "mn_glass", { 10, 20, 30 } elseif x < 0.6 then good, goals = "mn_candle", { 10, 20, 30 } end
+    d = { { good, goals[max(1, min(3, tier))] } }
+    quest.desc = string.format("Fire %s at your Kiln and bring them in.", lineText(d))
+  elseif c == "mineBars" then
+    local list, n = barsReached(self)
+    local pick = n > 0 and list[max(1, n - random(0, min(2, n - 1)))] or MN.BAR_TIERS[1]
+    d = { { pick.key, tidy((tonumber(quest.goal) or 20) * pick.scale) } }
+    quest.desc = string.format("Smelt %s and bring them in.", lineText(d))
+  elseif c == "mineHaul" then
+    local L = max(2, deepest(self))
+    d = { { MN.LAYERS[L].stone, tonumber(quest.goal) or 60 } }
+    quest.desc = string.format("Haul %s up from %s.", lineText(d), MN.LayerInText(L))
+  else
+    d = self:MineCrate()
+    quest.desc = string.format("A crate of %s.", lineText(d))
+  end
+  quest.deliver = d
+  if c == "mineCrate" then quest.goal = #d else quest.goal = d[1][2] end
+  quest.unit, quest.unitName = nil, nil
+end
+local function progress(self, quest)
+  local d = quest.deliver
+  if quest.counter == "mineCrate" then
+    local n = 0
+    for _, line in ipairs(d) do if have(self, line[1]) >= line[2] then n = n + 1 end end
+    return n
+  end
+  return min(d[1][2], have(self, d[1][1]))
+end
+local function take(self, quest)
+  local d = quest.deliver
+  for _, line in ipairs(d) do if have(self, line[1]) < line[2] then return false end end
+  local mats = self:ProfState().mats
+  for _, line in ipairs(d) do mats[line[1]] = mats[line[1]] - line[2] end
+  TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
+  return true
+end
+local function text(quest, prog)
+  if quest.counter == "mineCrate" then return string.format("%d / %d packed", prog, quest.goal) end
+  return TCF.Commas(prog) .. " / " .. TCF.Commas(quest.goal) .. " held"
+end
+TCF.QUEST_DELIVERY = TCF.QUEST_DELIVERY or {}
+for _, c in ipairs({ "mineCut", "mineKiln", "mineBars", "mineHaul", "mineCrate" }) do
+  TCF.QUEST_DELIVERY[c] = { setup = setup, progress = progress, take = take, text = text }
+end
+
+---------------------------------------------------------------- Weekly Commissions: Building materials (design 7.4)
+-- by commission tier: Cut Stone, Bricks, Glass and the tier's bars. Offered when the account's camp makes them
+-- all (the Mason's Bench, the Kiln, and the Smelter and layer for the bars). (M5 review) Mostly Cut Stone,
+-- with a few Bricks and Glass, and Iron Bars rather than Steel: three parts a week asked 680 Bricks and 170
+-- Glass, which used up every Clay block in the mine in about seven weeks.
+MN.COMMISSION_BUILD = {
+  { bar = "mn_bar_bronze",  cut = 80,  brick = 20, glass = 10, bars = 30 },
+  { bar = "mn_bar_iron",    cut = 200, brick = 30, glass = 15, bars = 40 },
+  { bar = "mn_bar_thorium", cut = 400, brick = 40, glass = 20, bars = 20 },
+}
+TCF.COMMISSION_BUILD_BONUS = 0.25
+function TCF:CommissionBuildFor(tier)
+  local e = MN.COMMISSION_BUILD[tier]
+  if not e or campLv(self, "mason") < 1 or campLv(self, "kiln") < 1 then return nil end
+  local ok = false
+  local list, n = barsReached(self)
+  for i = 1, n do if list[i].key == e.bar then ok = true end end
+  if not ok then return nil end
+  return { mats = { { "mn_cutstone", e.cut }, { "mn_brick", e.brick }, { "mn_glass", e.glass }, { e.bar, e.bars } }, done = false }
+end
+-- a commission posted before the camp could make the goods gets its part once it can (Commissions.lua)
+function TCF:CommissionBuildAdd(cm)
+  if type(cm) ~= "table" or cm.claimed or cm.build ~= nil then return end
+  cm.build = self:CommissionBuildFor(tonumber(cm.tier) or 1)
+end
+local function buildOk(b) return type(b) == "table" and validLines(b.mats) end
+function TCF:CommissionBuildDone(cm) return type(cm) == "table" and buildOk(cm.build) and cm.build.done == true end
+-- how much of each good a cat holds: { { key, n, have, name }, ... }
+function TCF:CommissionBuildNeed(cm, giver)
+  local out = {}
+  if not (type(cm) == "table" and buildOk(cm.build)) then return out end
+  local mats = self:ProfState(giver or self.db.class).mats
+  for i, line in ipairs(cm.build.mats) do
+    out[i] = { key = line[1], n = line[2], have = floor(tonumber(mats[line[1]]) or 0), name = matName(line[1], line[2]) }
+  end
+  return out
+end
+-- the cat that brings it: one that holds all of it (the cat you play first), else the cat you play
+function TCF:CommissionBuildGiver(cm)
+  local function full(cl)
+    for _, e in ipairs(self:CommissionBuildNeed(cm, cl)) do if e.have < e.n then return false end end
+    return true
+  end
+  if full(self.db.class) then return self.db.class, true end
+  for _, cl in ipairs(TCF.TradeClasses and TCF.TradeClasses(self) or {}) do if full(cl) then return cl, true end end
+  return self.db.class, false
+end
+function TCF:CommissionBuildGive(id)
+  local list = self:CommissionBoard(true)
+  local cm = list[id]
+  if not cm then return false, "That commission is gone." end
+  if not buildOk(cm.build) then return false, "This commission takes no building materials." end
+  if cm.build.done then return false, "The building materials are already in." end
+  if cm.claimed then return false, "That commission is finished." end
+  local who, ok = self:CommissionBuildGiver(cm)
+  if not ok then return false, "One of your cats needs all of the building materials in its Bag. Send to cat moves mine goods for free." end
+  local mats = self:ProfState(who).mats
+  for _, line in ipairs(cm.build.mats) do mats[line[1]] = mats[line[1]] - line[2] end
+  cm.build.done, cm.build.by = true, who
+  TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
+  self:Print(string.format("%s: building materials delivered.", TCF.COMMISSIONS[cm.tpl] and TCF.COMMISSIONS[cm.tpl].name or "Commission"), true)
+  self:PlaySound("loot")
+  self:MarkDirty()
+  if self.RefreshAll then self:RefreshAll() end
+  return true
+end
+
+---------------------------------------------------------------- guild work orders (design 7.4)
+-- Thorium Brotherhood (Blacksmithing): bars and Cut Stone (grinding stones), Iron Lanterns, Brimstone, Arcane
+-- Crystals and dark iron once reached. Hide and Hunt Lodge (Leatherworking): Flint (hide scrapers) and Rock Salt.
+-- Silken Thread (Tailoring): Glass beads and gems (the deepest layer's, Moss Agate and, deep down, Blue Sapphire).
+-- An order pays as orders pay now. Only goods the account can already get are asked for.
+local POOL = {}
+function TCF:MineWorkOrder(craft, who, inc)
+  local n = 0
+  local L = deepest(self)
+  local function add(key, amount, rep) n = n + 1; POOL[n] = POOL[n] or {}; POOL[n][1], POOL[n][2], POOL[n][3] = key, amount, rep end
+  if craft == "blacksmithing" then
+    local list, nb = barsReached(self)
+    for i = max(1, nb - 2), nb do add(list[i].key, tidy(30 * list[i].scale), 60) end
+    if campLv(self, "mason") >= 1 then add("mn_cutstone", 30, 50) end
+    if campLv(self, "mason") >= 1 and campLv(self, "smelter") >= 2 and L >= 4 then add("mn_lantern", 10, 60) end
+    if L >= 6 then add("mn_brimstone", 20, 70); add("mn_arcane", 2, 90) end
+    if L >= 7 then add("mn_darkiron", 20, 80) end
+  elseif craft == "leatherworking" then
+    -- (M5 review: Rock Salt is about 1,300 in the whole mine)
+    if L >= 1 then add("mn_flint", 10, 50) end
+    if L >= 3 then add("mn_salt", 10, 60) end
+  elseif craft == "tailoring" then
+    if campLv(self, "kiln") >= 1 then add("mn_glass", 20, 50) end
+    if L >= 1 then add(layerGem(max(1, L)), L >= 5 and 1 or 2, 70) end
+    if L >= 3 then add("mn_mossagate", 2, 70) end
+    -- (M5 review) Blue Sapphire, from the two deepest layers, for beads too (its other use is a dye)
+    if L >= 6 then add("mn_sapphire", 1, 80) end
+  end
+  if n == 0 then return nil end
+  local e = POOL[random(n)]
+  return { kind = "mat", key = e[1], n = e[2], who = who, rep = e[3], gold = (inc or 1) * 600, coins = 0, mine = true }
+end
+
+---------------------------------------------------------------- the Leaderboard (Leaderboard.lua) and achievements
+-- the account's two mine numbers: the deepest row reached and the blocks dug, or nil before any digging
+function TCF:MineLeaderStats()
+  local sv = mineSv(self)
+  local st = sv and type(sv.stats) == "table" and sv.stats
+  if not st then return nil end
+  local deep, blocks = tonumber(st.deepest) or -1, tonumber(st.blocks) or 0
+  if deep ~= deep or blocks ~= blocks then return nil end
+  if blocks <= 0 and deep < 0 then return nil end
+  return max(0, floor(min(deep, 999999999))), max(0, floor(min(blocks, 999999999)))
+end
+
+-- one achievement per layer: reached by any of the account's cats. No TapCoins here: the first time the
+-- account reaches a layer already pays them (Mine.lua), once.
+MN.ACHIEVEMENTS = {
+  { id = "mine_l1", layer = 1, name = "Breaking Ground", icon = "INV_Pick_02", desc = "Dig your first block in the Fargodeep Claim." },
+  { id = "mine_l2", layer = 2, name = "Copper Country", icon = "INV_Ore_Copper_01", desc = "Dig down to the Fargodeep Copper Seams." },
+  { id = "mine_l3", layer = 3, name = "Deeper and Damper", icon = "INV_Misc_Fish_09", desc = "Dig down to the Flooded Deadmines." },
+  { id = "mine_l4", layer = 4, name = "Silver Lining", icon = "INV_Stone_16", desc = "Dig down to the Silver Stream Mine." },
+  { id = "mine_l5", layer = 5, name = "Titan's Doorstep", icon = "INV_Ore_Mithril_02", desc = "Dig down to the Uldaman Excavation." },
+  { id = "mine_l6", layer = 6, name = "Into the Cauldron", icon = "INV_Ore_Thorium_02", desc = "Dig down to the Cauldron." },
+  { id = "mine_l7", layer = 7, name = "Dark Iron Depths", icon = "INV_Ore_Mithril_01", desc = "Dig down to Blackrock Depths." },
+}
+do
+  local function add(a)
+    for _, x in ipairs(TCF.ACHIEVEMENTS or {}) do if x.id == a.id then return end end
+    table.insert(TCF.ACHIEVEMENTS, a)
+  end
+  if TCF.ACHIEVEMENTS then
+    for _, a in ipairs(MN.ACHIEVEMENTS) do
+      add({ id = a.id, name = a.name, stat = "mineLayer", goal = a.layer, coins = 0, icon = a.icon, desc = a.desc })
+    end
+  end
+  local getStat = TCF.GetStat
+  if getStat then
+    function TCF:GetStat(stat)
+      if stat == "mineLayer" then return deepest(self) end
+      return getStat(self, stat)
+    end
+  end
+end
+
+---------------------------------------------------------------- test boosts (TestTools.lua, test mode only)
+local function questFrom(self, tpl, kind)
+  local q = self.db.quests
+  local quest = { name = tpl[1], desc = string.format(tpl[2], TCF.Commas(tpl[4][1])), counter = tpl[3], goal = tpl[4][1],
+    reward = tpl[5] and tpl[5][1] or TCF.WEEKLY_QUEST_COINS or 400, icon = tpl[6], tier = 1, base = 0, claimed = false, kind = kind,
+    key = kind == "weekly" and "strong" or nil, tickets = kind == "weekly" and TCF.FAIRE and TCF.FAIRE.WEEKLY_TICKETS or nil,
+    picked = kind == "weekly" or nil, flat = kind == "weekly" and TCF.WEEKLY_QUEST_COINS and true or nil }
+  return quest
+end
+if TCF.RegisterTestBoost then
+  local R = TCF.RegisterTestBoost
+  -- the camp can make everything, so every mine quest, Commission part and work order is offered
+  R("Mine trade", "minetradeopen", "Mine: camp and layers for every ask", function(self)
+    local sv = self:MineState()
+    sv.camp.smelter, sv.camp.kiln, sv.camp.mason = 3, 2, 2
+    for L = 1, #MN.LAYERS do sv.reached[L] = true end
+    sv.stats.blocks = max(sv.stats.blocks, 1)
+    sv.stats.deepest = max(sv.stats.deepest, MN.LAYERS[#MN.LAYERS].top)
+  end, { all = true })
+  -- today's dailies become the four delivery quests (three of them) and this week's weekly the Claim Foreman
+  R("Mine trade", "minequests", "Mine quests up", function(self)
+    if not self.EnsureQuests then return false end
+    self:EnsureQuests()
+    local q = self.db.quests
+    local pool = {}
+    for _, t in ipairs(DAILY) do if self:QuestCounterOpen(t[3]) then pool[#pool + 1] = t end end
+    if #pool == 0 then return false end
+    q.daily = {}
+    for i = 1, min(3, #pool) do q.daily[i] = questFrom(self, table.remove(pool, random(#pool)), "daily") end
+    if self:QuestCounterOpen("mineCrate") then q.weekly = { questFrom(self, WEEKLY[1], "weekly") } end
+    for _, list in ipairs({ q.daily, q.weekly }) do for _, quest in ipairs(list) do self:QuestProgress(quest) end end
+  end)
+  -- the cat you play gets the goods every open delivery quest asks for
+  R("Mine trade", "minequestgoods", "Mine quests: the goods for them", function(self)
+    if not self.EnsureQuests then return false end
+    self:EnsureQuests()
+    local q, n = self.db.quests, 0
+    local mats = self:ProfState().mats
+    for _, list in ipairs({ q.daily or {}, q.weekly or {} }) do
+      for _, quest in ipairs(list) do
+        if type(quest) == "table" and not quest.claimed and TCF.QUEST_DELIVERY[quest.counter] then
+          self:QuestProgress(quest)
+          for _, line in ipairs(quest.deliver or {}) do mats[line[1]] = max(mats[line[1]] or 0, line[2]); n = n + 1 end
+        end
+      end
+    end
+    return n > 0
+  end)
+  -- this week's commissions get their Building materials part, and it is in
+  R("Mine trade", "minecommbuild", "Commissions: building materials in", function(self)
+    if not self.CommissionBoard then return false end
+    local n = 0
+    for _, cm in ipairs((self:CommissionBoard())) do
+      if not cm.claimed then
+        cm.build = cm.build or self:CommissionBuildFor(tonumber(cm.tier) or 1) or false
+        if buildOk(cm.build) and not cm.build.done then cm.build.done, cm.build.by = true, self.db.class; n = n + 1 end
+      end
+    end
+    return n > 0
+  end)
+  -- a mine work order on this cat's board (its craft's guild)
+  R("Mine trade", "mineorder", "A mine work order", function(self)
+    if not (self.WorkOrders and self.CraftProf) then return false end
+    local craft = self:CraftProf()
+    local o = self:MineWorkOrder(craft, "the claim foreman", self:GatherIncome())
+    if not o then return false end
+    local list = self:WorkOrders(craft)
+    local d = self:DepthState()
+    o.expires = time() + TCF.ORDER_LIFE
+    o.id = (d.orderSeq or 0) + 1; d.orderSeq = o.id
+    if #list >= self:OrderSlots() then table.remove(list, 1) end
+    list[#list + 1] = o
+  end)
+  -- the layer TapCoins can be paid again, and the layer achievements earned again
+  R("Mine trade", "minecoinreset", "Mine: layer TapCoins and achievements again", function(self)
+    self.db.mineLayerCoins = nil
+    for _, a in ipairs(MN.ACHIEVEMENTS) do self.db.achievements[a.id] = nil end
+    local sv = mineSv(self)
+    if sv then sv.reached = { [1] = true } end
+  end)
+  -- every row's Keep N goes back to none
+  R("Mine trade", "minekeepreset", "Mine: no Keep amounts", function(self)
+    local sv = mineSv(self)
+    if not sv or sv.keep == nil then return false end
+    sv.keep = nil
+  end)
+end

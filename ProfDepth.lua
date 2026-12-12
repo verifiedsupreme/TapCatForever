@@ -238,6 +238,12 @@ local function newOrder(self, craft)
     local r = finds[random(#finds)]
     return { kind = "mat", key = r.key, n = 1, who = who, rep = 250, gold = inc * 1200, coins = TCF.ORDER_COINS.rare }
   end
+  -- (1.9.0) goods from the mine this account can already get (MineTrade.lua): bars and Cut Stone for the
+  -- Thorium Brotherhood, Rock Salt for the Hide and Hunt Lodge, Glass and gems for the Silken Thread
+  if roll >= 0.25 and roll < 0.37 and self.MineWorkOrder then
+    local mo = self:MineWorkOrder(craft, who, inc)
+    if mo then return mo end
+  end
   -- crafted gear this cat can make now
   local gear = {}
   for _, r in ipairs(TCF.RECIPES[craft] or {}) do

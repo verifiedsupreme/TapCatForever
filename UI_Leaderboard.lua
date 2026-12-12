@@ -159,6 +159,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
           ("The best " .. pb[2] .. " skill of any of a player's cats."), 1, 1, 1, true)
       end)
     b.board = pb[1]
+    -- (1.9.0) twelve boards: a little closer together, so the heading beside them still fits
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", 16 + (i - 1) * 28, -70)
     page.profBtns[i] = b
   end
 
@@ -233,6 +235,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
       if sec == "prof" and sub == "gold" then return TCF.FormatBig(e.val) end
       if sec == "prof" and sub == "renown" then return TCF.Commas(e.val) end
       if sec == "prof" and sub == "tycoon" then return "Tier " .. e.val end
+      if sec == "prof" and sub == "minedeep" then return "Row " .. TCF.Commas(e.val) end   -- (1.9.0) the mine
+      if sec == "prof" and sub == "mineblocks" then return TCF.Commas(e.val) end
       return e.val
     elseif field == "playing" then
       local cl = TCF.CLASS_BY_KEY[e.c]
@@ -250,6 +254,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
     class = " Ties go to the player with more taps. Players on an older version of the addon only show under the class they play.",
     prof = " Trade Gold counts all of a player's cats, and a skill or Renown is the best of any of their cats. Players on an older version of the addon only show under Total taps, and players before 1.7.17 don't show under Renown.",
     tycoon = " Tycoons ranks the Monument every player's cats build together. Players on an older version of the addon don't show here.",
+    mine = " The mine boards count all of a player's cats in their own mine. Players on an older version of the addon don't show here.",
   }
 
   -- 1.5.3.3: any error while drawing shows on the page (and once in chat) instead of an empty board
@@ -306,7 +311,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
       subLabel:SetPoint("TOPLEFT", 16 + #page.classBtns * 30 + 6, -76)
       subLabel:SetText(hex(cl.color) .. cl.name .. "|r cats by cat level")
     elseif sec == "prof" then
-      subLabel:SetPoint("TOPLEFT", 16 + #page.profBtns * 30 + 6, -76)
+      subLabel:SetPoint("TOPLEFT", 16 + #page.profBtns * 28 + 6, -76)
       subLabel:SetText(pbHead or "")
     else
       subLabel:SetPoint("TOPLEFT", 16, -76)
@@ -360,6 +365,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
       elseif sec == "prof" then
         page.empty:SetText(win.lbProf == "gold" and "No other players with Trade Gold yet." or win.lbProf == "renown" and "No other players with Renown yet." or
           win.lbProf == "tycoon" and "No other players have raised a Monument yet." or
+          (win.lbProf == "minedeep" or win.lbProf == "mineblocks") and "No other players have dug in their mine yet." or
           ("No other players with " .. (pbName or "this") .. " skill yet."))
       else
         page.empty:SetText("No other players yet. Group up or be in a guild with friends who joined, " ..
@@ -367,7 +373,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
       end
     end
     page.empty:SetShown(others <= 0)
-    page.note:SetText(NOTE .. ((sec == "prof" and win.lbProf == "tycoon" and SECTION_NOTE.tycoon) or SECTION_NOTE[sec] or ""))
+    page.note:SetText(NOTE .. ((sec == "prof" and win.lbProf == "tycoon" and SECTION_NOTE.tycoon) or
+      (sec == "prof" and (win.lbProf == "minedeep" or win.lbProf == "mineblocks") and SECTION_NOTE.mine) or SECTION_NOTE[sec] or ""))
   end
 
   local acc = 0

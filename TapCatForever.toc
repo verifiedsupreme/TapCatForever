@@ -91,6 +91,11 @@ ProfDepth.lua
 GuildMarks.lua
 ProfSets.lua
 Bag.lua
+MineData.lua
+MineGen.lua
+MineSave.lua
+Mine.lua
+MineCamp.lua
 Monument.lua
 Dyes.lua
 Companions.lua
@@ -115,6 +120,7 @@ ItemSets.lua
 MatLibrary.lua
 Enchanting.lua
 Satchel.lua
+MineUses.lua
 ItemSources.lua
 LootToast.lua
 Party.lua
@@ -135,6 +141,7 @@ UI_Faire.lua
 FaireTies.lua
 DevView.lua
 Leaderboard.lua
+MineTrade.lua
 Casino.lua
 DeathRoll.lua
 RPS.lua
@@ -158,6 +165,11 @@ UI_Commissions.lua
 UI_Quartermaster.lua
 UI_HallOfRenown.lua
 UI_Monument.lua
+UI_MineKit.lua
+UI_Mine.lua
+UI_MinePanel.lua
+UI_MineCamp.lua
+UI_MineBag.lua
 UI_Leaderboard.lua
 UI_Casino.lua
 UI_Window.lua

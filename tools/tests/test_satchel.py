@@ -41,9 +41,11 @@ def check(seed, load_addon):
       -- the supplies and their recipes
       ck(#T.SUPPLIES == 10, "ten supplies")
       local bsCount, lwCount, tlCount = 0, 0, 0
-      for _, r in ipairs(T.RECIPES.blacksmithing) do if r.supply then bsCount = bsCount + 1 end end
-      for _, r in ipairs(T.RECIPES.leatherworking) do if r.supply then lwCount = lwCount + 1 end end
-      for _, r in ipairs(T.RECIPES.tailoring) do if r.supply then tlCount = tlCount + 1 end end
+      -- (1.9.0) the mine's versions of the same supplies (MineUses.lua) are counted in test_mine_uses.py
+      local function plain(r) return r.supply and not (T.RecipeUsesMine and T.RecipeUsesMine(r)) end
+      for _, r in ipairs(T.RECIPES.blacksmithing) do if plain(r) then bsCount = bsCount + 1 end end
+      for _, r in ipairs(T.RECIPES.leatherworking) do if plain(r) then lwCount = lwCount + 1 end end
+      for _, r in ipairs(T.RECIPES.tailoring) do if plain(r) then tlCount = tlCount + 1 end end
       ck(bsCount == 4 and lwCount == 4 and tlCount == 5, "supply recipes in each craft: " .. bsCount .. ", " .. lwCount .. ", " .. tlCount)
       for _, sp in ipairs(T.SUPPLIES) do
         ck(T.MAT_BY_KEY[sp.key] and T.MAT_BY_KEY[sp.key].name == sp.name, sp.key .. " is a material")

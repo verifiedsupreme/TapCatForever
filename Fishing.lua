@@ -78,6 +78,8 @@ function TCF:CatchFish(byBuddy, bag)
   elseif r < pPinchy + pTreasure then kind = "treasure"
   elseif r < 0.10 then key, kind = "boot", "junk"
   else key, kind = spot.fish[random(#spot.fish)], "fish" end
+  -- (1.9.0) bait from the mine (MineUses.lua): reeled in by hand, a cast with bait on may land the spot's best fish
+  if not byBuddy and not bag and self.FishBaitCast then key = self:FishBaitCast(f, spot, key, kind) end
   if key then s.mats[key] = (s.mats[key] or 0) + 1 end
   self:ProfSkillUp("fishing", spot.teach or spot.skill)
   if kind == "treasure" then

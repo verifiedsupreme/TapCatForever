@@ -64,10 +64,12 @@ function TCF:MatBagTrim()
         if keep <= cap then s.bagKeep[k] = nil; keep = nil end
       end
       local limit = keep and max(cap, keep) or cap
-      if n > limit then
+      local m = TCF.MAT_BY_KEY[k]
+      -- (1.9.0) supplies made from mine goods, and the potions Crystal Vials add, never sell (MineUses.lua)
+      if self.MineMadeHeld then limit = max(limit, self:MineMadeHeld(k, s)) end
+      if n > limit and (not m or TCF.MatSellable(m)) then
         local extra = n - limit
         s.mats[k] = limit
-        local m = TCF.MAT_BY_KEY[k]
         sold = sold + self:EarnGold(extra * ((m and m.value) or 1), TCF.MatSellsPlain and TCF.MatSellsPlain(m))
         s.bagSoldN = (s.bagSoldN or 0) + extra
       end
@@ -79,6 +81,7 @@ end
 ---------------------------------------------------------------- tabs and uses
 TCF.BAG_TABS = {
   { key = "gathered", name = "Gathered" },
+  { key = "mine",     name = "Mine" },
   { key = "rare",     name = "Rare" },
   { key = "daily",    name = "Daily" },
   { key = "herbs",    name = "Herbs" },
@@ -90,6 +93,8 @@ function TCF.MatTab(key)
   if not m then return nil end
   if (TCF.RARE_FIND_BY_KEY and TCF.RARE_FIND_BY_KEY[key]) or (TCF.RARE_BY_KEY and TCF.RARE_BY_KEY[key]) or key == "pinchy" then return "rare" end
   if TCF.DAILY_MATS and TCF.DAILY_MATS[key] then return "daily" end
+  -- (1.9.0) goods dug in the mine or made at its camp: the Mine section (UI_MineBag.lua)
+  if m.prof == "mine" then return "mine" end
   if m.prof == "herbalism" then return "herbs" end
   if m.prof == "fishing" or m.prof == "cooking" then return "food" end
   if m.prof == "firstaid" then return "bandages" end
@@ -136,8 +141,13 @@ end
 function TCF:SellMatStack(key)
   local s = self:ProfState()
   local n = floor(s.mats[key] or 0)
-  if n <= 0 then return 0 end
   local m = TCF.MAT_BY_KEY[key]
+  if n <= 0 or (m and not TCF.MatSellable(m)) then return 0 end
+  -- (1.9.0) supplies made from mine goods don't sell (MineUses.lua)
+  if self.MatSellCount then
+    n = floor(self:MatSellCount(key, s))
+    if n <= 0 then if self.MineMadeNoSale then self:MineMadeNoSale(key) end; return 0 end
+  end
   s.mats[key] = s.mats[key] - n
   local g = self:EarnGold(n * ((m and m.value) or 1), TCF.MatSellsPlain and TCF.MatSellsPlain(m))
   self:Print(string.format("Sold %s %s for %s.", TCF.Commas(n), m and m.name or key, TCF.GoldStr(g)), true)

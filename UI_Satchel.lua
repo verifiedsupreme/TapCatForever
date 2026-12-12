@@ -16,7 +16,7 @@ function TCF.UI.SupplyRecipeRow(r, rec, it, s, lockedRow, skillTxt)
   local have = floor(s.mats[it.id] or 0)
   r.pot.count:SetText(have > 0 and have or "")
   local col = lockedRow and "|cff888888" or ("|c" .. TCF.RARITY[it.rarity].hex)
-  r.name:SetText(col .. it.name .. "|r" .. (skillTxt or "") .. ((rec.n or 1) > 1 and ("  |cffaaaaaa(makes " .. rec.n .. ")|r") or ""))
+  r.name:SetText(col .. (rec.title or it.name) .. "|r" .. (skillTxt or "") .. ((rec.n or 1) > 1 and ("  |cffaaaaaa(makes " .. rec.n .. ")|r") or ""))
   r.info:SetText(string.format("|cff66ccffSatchel supply|r  |cffcccccc%s for %d packs|r", TCF.SupplyEffectText(it.id), TCF.SATCHEL_CHARGES))
   r.delta:SetText("")
 end

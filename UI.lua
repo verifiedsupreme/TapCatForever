@@ -761,7 +761,7 @@ function TCF:CreateWindow()
                         [TAB_LEADERBOARD] = "leaderboard", [TAB_CASINO] = "casino", [TAB_SHOP] = "shop" }
   local pageRefresh = {}
   win.TAB_GEAR, win.TAB_LEADERBOARD, win.TAB_CASINO, win.TAB_SETTINGS = TAB_GEAR, TAB_LEADERBOARD, TAB_CASINO, TAB_SETTINGS
-  win.TAB_ACH, win.TAB_PROFESSIONS = TAB_ACH, TAB_PROFESSIONS
+  win.TAB_ACH, win.TAB_PROFESSIONS, win.TAB_QUESTS = TAB_ACH, TAB_PROFESSIONS, TAB_QUESTS
   win.tabNames = tabNames
   -- 1.6.0: where each text tab sits in the two rows of five (the tab numbers stay as they were):
   -- the Casino takes Achievements' place, Achievements is a round icon by the title
@@ -1216,13 +1216,14 @@ function TCF:CreateWindow()
   -- (1.8.0) Faire Bounties: a reroll on each daily row, and Silas's Purse, the Time-Lock Coffer and the
   -- Faire Week punch card between the dailies and the weekly (UI_FaireBounties.lua)
   if TCF.UI.BountyRow then for i = 1, 3 do TCF.UI.BountyRow(qRows[i], i) end end
+  win.questRows = qRows
   win.bountyStrip = TCF.UI.BountyStrip and TCF.UI.BountyStrip(qp, win)
   if win.bountyStrip then win.bountyStrip:SetPoint("TOP", 0, -228) end
   -- (1.7.17) the Weekly Commissions (UI_Commissions.lua)
   local commPanel = TCF.UI.CommissionPanel and TCF.UI.CommissionPanel(qp, win)
   if commPanel then commPanel:ClearAllPoints(); commPanel:SetPoint("TOP", 0, -374) end
   local qHelp = Text(qp, "GameFontDisableSmall", nil, "LEFT"); qHelp:SetPoint("BOTTOMLEFT", 16, 12); qHelp:SetWidth(500)
-  qHelp:SetText("Faire Bounties are your main daily source of TapCoins and Prize Tickets. One of the three always fills while your cat fights in Adventure, and finished bounties are paid out for you at the daily reset. Each week you pick one weekly quest worth " .. TCF.Commas(TCF.WEEKLY_QUEST_COINS or 0) .. " TapCoins.")
+  qHelp:SetText("Faire Bounties are your main daily source of TapCoins and Prize Tickets. One of the three always fills while your cat fights in Adventure, and finished bounties are paid out for you at the daily reset (claim deliveries yourself). Each week you pick one weekly quest worth " .. TCF.Commas(TCF.WEEKLY_QUEST_COINS or 0) .. " TapCoins.")
 
   function win:RefreshQuests()
     TCF:EnsureQuests()
@@ -1313,9 +1314,9 @@ function TCF:CreateWindow()
         r.bar:SetMinMaxValues(0, a.goal); r.bar:SetValue(cur)
         r.bar:SetStatusBarColor(got and 0.2 or 0.15, got and 0.8 or 0.45, got and 0.2 or 0.9)
         r.barText:SetText(got and "Complete" or (TCF.Commas(cur) .. " / " .. TCF.Commas(a.goal)))
-        local rw = coinStr(a.coins, 12)
+        local rw = (a.coins or 0) > 0 and coinStr(a.coins, 12) or ""
         local rid = a.item or a.skin
-        if rid and TCF.ITEMS[rid] then rw = rw .. " + " .. TCF.ItemLink(TCF.ITEMS[rid]) end
+        if rid and TCF.ITEMS[rid] then rw = (rw ~= "" and (rw .. " + ") or "") .. TCF.ItemLink(TCF.ITEMS[rid]) end
         r.reward:SetText(rw)
         if r.SetBackdropBorderColor then
           if got then r:SetBackdropBorderColor(1, 0.82, 0.2, 1) else r:SetBackdropBorderColor(0.45, 0.40, 0.55, 1) end
@@ -1623,7 +1624,7 @@ function TCF:CreateWindow()
       TCF.Commas(db.taps), TCF.Commas(db.coinsEarned), db.daily.streak, db.daily.best))
     if self.tab == TAB_ACH then self:RefreshAchievements()
     elseif self.tab == TAB_QUESTS then self:RefreshQuests()
-    elseif pageRefresh[self.tab] then pageRefresh[self.tab](true) end
+    elseif pageRefresh[self.tab] and not (self.Takeover and self:Takeover()) then pageRefresh[self.tab](true) end   -- (a takeover covers the page)
     local ready = TCF:QuestsReady()
     tabs[TAB_QUESTS]:SetText(ready > 0 and ("Quests |cff20ff20(" .. ready .. ")|r") or "Quests")
   end
@@ -1640,7 +1641,7 @@ function TCF:CreateWindow()
     for i, b in ipairs(classBtns) do b.away:SetShown(TCF:IsOnExpedition(TCF.CLASSES[i].key) and true or false) end
     if self.tab == TAB_WARDROBE then self:RefreshWardrobe()
     elseif self.tab == TAB_SETTINGS then self:RefreshSettings()
-    elseif pageRefresh[self.tab] then pageRefresh[self.tab](false) end
+    elseif pageRefresh[self.tab] and not (self.Takeover and self:Takeover()) then pageRefresh[self.tab](false) end   -- (a takeover covers the page)
     self:RefreshLight()
   end
 

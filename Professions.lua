@@ -1644,6 +1644,7 @@ function TCF:RecipeItem(r)
   if r.potion then return TCF.POTION_BY_KEY and TCF.POTION_BY_KEY[r.potion] end
   if r.supply then return TCF.SUPPLY_BY_KEY and TCF.SUPPLY_BY_KEY[r.supply] end   -- (1.7.17) Satchel.lua
   if r.dye then return self.DyeRecipeItem and self:DyeRecipeItem(r) or nil end   -- (1.7.17) Dyes.lua
+  if r.mineUse then return TCF.MINE_USE_BY_KEY and TCF.MINE_USE_BY_KEY[r.mineUse] end   -- (1.9.0) MineUses.lua
   return TCF.ITEMS[r.item]
 end
 
@@ -1677,6 +1678,11 @@ function TCF:CraftBlocked(r)
   if r.skill and r.prof and self:ProfSkill(r.prof) < r.skill then
     local p = TCF.PROF_BY_KEY[r.prof]
     return string.format("Needs %s %d.", p and p.name or r.prof, r.skill)
+  end
+  -- (1.9.0) a use for mine goods (MineUses.lua): a garden plot to put the soil on
+  if r.mineUse and self.MineUseBlocked then
+    local why = self:MineUseBlocked(r)
+    if why then return why end
   end
   -- (1.7.17) dyes: the Prismatic Vat, Trade Gold (Dyes.lua)
   if r.dye and self.DyeBlocked then
@@ -1743,7 +1749,9 @@ function TCF:CraftAll(r)
     local gained = r.prof and (self:ProfSkill(r.prof) - skill0) or 0
     local skillUp = gained > 0 and string.format(", skill +%d", gained) or ""
     local dye = r.dye and TCF.DYE_BY_KEY and TCF.DYE_BY_KEY[r.dye]
-    if dye then
+    if r.mineUse and self.MineUseSummary then
+      self:Print(self:MineUseSummary(r, made) .. skillUp .. ".", true)   -- (1.9.0) MineUses.lua
+    elseif dye then
       -- (1.7.17) one brew makes a batch of dyes (Dyes.lua): count the dyes, they sit in the bag's Herbs tab
       self:Print(string.format("Brewed %d %s (%d %s, in your bag's Herbs tab)%s.", made * (dye.makes or 1), dye.name,
         made, made == 1 and "brew" or "brews", skillUp), true)
@@ -1770,7 +1778,11 @@ function TCF:Craft(r)
   end
   if r.potion then
     -- (1.6.7) a potion: into this cat's stock (Herbalism), and brewing teaches Herbalism
-    s.mats[r.potion] = (s.mats[r.potion] or 0) + 1
+    -- (1.9.0) Crystal Vials (MineUses.lua): one more potion from the brew
+    -- (M5 review) the vial's potion doesn't sell: it would turn the herbs into twice their Trade Gold
+    local vial = self.MineVialBrew and self:MineVialBrew(s) or 0
+    s.mats[r.potion] = (s.mats[r.potion] or 0) + 1 + vial
+    if vial > 0 and self.MineMadeAdd then self:MineMadeAdd(r.potion, s, vial) end
     self:ProfSkillUp("herbalism", r.teach or r.skill or 1)
     local it = self:RecipeItem(r)
     self:Print(string.format("Brewed %s (you have %d). Drink it from Crafting.", it and it.name or "a potion", s.mats[r.potion]))
@@ -1778,6 +1790,8 @@ function TCF:Craft(r)
     if self.SupplyCrafted then self:SupplyCrafted(r, s) end   -- (1.7.17) a satchel supply (Satchel.lua)
   elseif r.dye then
     self:DyeBrewed(r, s)   -- (1.7.17) a batch of dyes (Dyes.lua)
+  elseif r.mineUse then
+    self:MineUseCrafted(r, s)   -- (1.9.0) a use for mine goods (MineUses.lua)
   elseif r.gear then
     local it = self:RecipeItem(r)
     -- (1.7.0) sometimes a Masterwork version (ProfDepth.lua)
@@ -1806,11 +1820,19 @@ end
 -- they are made from those materials, so crafting and selling them never doubles Renown
 local PLAIN_SALE = { mining = true, skinning = true, cloth = true, firstaid = true, supply = true }
 function TCF.MatSellsPlain(m) return m ~= nil and PLAIN_SALE[m.prof] == true end
+-- (1.9.0) whether the plain sale (and the Bag's stack trim) may sell it: mine goods sell for seconds of
+-- the cat's income in the mine's own Bag section, never at a flat price
+function TCF.MatSellable(m) return m ~= nil and m.prof ~= "mine" end
 function TCF:SellMat(key, n)
   local s = S(self)
   local m = TCF.MAT_BY_KEY[key]
-  n = min(n or 1, s.mats[key] or 0)
-  if not m or n <= 0 then return 0 end
+  -- (1.9.0) supplies made from mine goods don't sell (MineUses.lua)
+  local can = self.MatSellCount and self:MatSellCount(key, s) or (s.mats[key] or 0)
+  n = min(n or 1, can)
+  if not TCF.MatSellable(m) or n <= 0 then
+    if TCF.MatSellable(m) and can <= 0 and (s.mats[key] or 0) >= 1 and self.MineMadeNoSale then self:MineMadeNoSale(key) end
+    return 0
+  end
   s.mats[key] = s.mats[key] - n
   local g = self:EarnGold(m.value * n, TCF.MatSellsPlain(m))
   self:MarkDirty()
