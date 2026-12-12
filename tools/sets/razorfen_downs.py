@@ -18,7 +18,7 @@ RIME, ICE, ICE_DK, LICH = "#d9f3ff", "#73c6ff", "#3f86b8", "#9b8cff"
 FOG, FOG_LT, FOG_SH = "#d8e6f3", "#eef5fb", "#a9bccd"
 EMBER, EMBER_LT = "#ff8a3a", "#ffe0a0"
 CARA, CARA_LT = "#23202a", "#4b4658"
-FOGC = [0.85, 0.9, 0.95]
+FOGC = [0.93, 0.96, 0.98]
 RIMEC = [0.85, 0.95, 1.0]
 ICEC = [0.45, 0.78, 1.0]
 
@@ -53,25 +53,35 @@ def bone_spike(bx, by, ang, L, W, jag=0.18, ink=4, fill=BONE, shade=BONE_SH):
     return s
 
 def rime_cap(bx, by, ang, L, W, frac=0.25, col=RIME, ink=2.5, drip=True):
-    """a white crust on a spike's tip: covers the top frac of it, with a lumpy lower edge and an icicle"""
+    """a white crust on a spike's tip: it hugs the spike (no wider than the spike where it starts), with a
+    rounded top, a lumpy lower edge and one or two short drips down the sides"""
     pts, pt, L = spike_pts(bx, by, ang, L, W)
     t0 = L * (1 - frac)
-    w0 = W * 0.5 * (1 - (1 - frac) * 0.35) + 1.5
-    d = "M %.1f %.1f L %.1f %.1f L %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (
-        pt(t0, -w0) + pt(L + 1.5, 0) + pt(t0, w0) + pt(t0 - 3, w0 * 0.5) + pt(t0 + 1, 0) + pt(t0 - 3, -w0 * 0.5) + pt(t0, -w0))
-    s = P(d, col, ink)
+    w0 = W * 0.2 + 0.8
+    s = ""
     if drip:
-        s += P("M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (pt(t0 + 1, w0 * 0.2) + pt(t0 - 7, w0 * 0.35) + pt(t0 + 1, w0 * 0.75)), col, ink * 0.7)
+        # a short rounded drip down the right side, and one down the left on the long spikes
+        s += P("M %.1f %.1f L %.1f %.1f Q %.1f %.1f %.1f %.1f L %.1f %.1f Z" % (
+            pt(t0 + 1, w0 * 1.02) + pt(t0 - 5, w0 * 1.05) + pt(t0 - 9, w0 * 0.8) + pt(t0 - 5, w0 * 0.5) + pt(t0 + 1, w0 * 0.45)), col, ink * 0.8)
+        if L > 50:
+            s += P("M %.1f %.1f L %.1f %.1f Q %.1f %.1f %.1f %.1f L %.1f %.1f Z" % (
+                pt(t0 + 1, -w0 * 1.02) + pt(t0 - 3, -w0 * 1.05) + pt(t0 - 6, -w0 * 0.82) + pt(t0 - 3, -w0 * 0.55) + pt(t0 + 1, -w0 * 0.5)), col, ink * 0.8)
+    m = t0 + (L - t0) * 0.88
+    d = ("M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (
+        pt(t0, -w0) + pt(m, -w0 * 0.7) + pt(L + 1.2, 0) + pt(m, w0 * 0.7) + pt(t0, w0)
+        + pt(t0 - 3.5, w0 * 0.7) + pt(t0 - 0.5, w0 * 0.2) + pt(t0 - 4, -w0 * 0.25) + pt(t0 - 0.5, -w0 * 0.55) + pt(t0 - 2.5, -w0 * 0.9) + pt(t0, -w0)))
+    s += P(d, col, ink)
     return s
 
 def rime_glow_cap(bx, by, ang, L, W, frac=0.27):
     """the rime layer's version of a cap: a soft halo plus a crisp white crust"""
     pts, pt, L = spike_pts(bx, by, ang, L, W)
     tip = pt(L * (1 - frac * 0.45), 0)
-    return blur('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#ffffff" opacity=".5"/>' % (tip[0], tip[1], W * 0.4 + 2)) + rime_cap(bx, by, ang, L, W, frac, "#ffffff", 0, drip=False)
+    return blur('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#ffffff" opacity=".45"/>' % (tip[0], tip[1], W * 0.28 + 2)) + rime_cap(bx, by, ang, L, W, frac, "#ffffff", 0, drip=False)
 
 def thorn_branch(d, w=5, col=DEADTHORN):
-    return LN(d, INK, w + 4) + LN(d, col, w) + LN(d, DEADTHORN_LT, max(1.2, w * 0.3))
+    hi = "#b3aaa0" if col == DEADTHORN_LT else DEADTHORN_LT
+    return LN(d, INK, w + 4) + LN(d, col, w) + LN(d, hi, max(1.2, w * 0.3))
 
 def barb(x, y, ang, L=8, col=DEADTHORN, ink=2.2):
     """a small hooked thorn sticking out of a branch"""
@@ -90,40 +100,87 @@ def sprite(inner, S=64):
     return '<g transform="translate(%.1f %.1f)">%s</g>%s' % (2 + S / 2.0, 2 + S / 2.0, inner, dots)
 
 def fog_bank():
-    """the grave fog: a low, wide bank of lumpy mist (white, tinted in game), flat so it reads as rolling sideways"""
-    lumps = [(-13, 3, 11, 7), (0, -2, 13, 9), (13, 3, 11, 6), (0, 8, 22, 5), (-7, -6, 8, 6), (8, -5, 8, 6)]
-    body = "".join('<ellipse cx="%d" cy="%d" rx="%d" ry="%d" fill="#ffffff" opacity=".95"/>' % l for l in lumps)
-    return sprite('<g filter="url(#fblur)">%s</g>' % body)
-FOGBLUR = '<defs><filter id="fblur" filterUnits="userSpaceOnUse" x="-400" y="-400" width="1100" height="1100"><feGaussianBlur stdDeviation="2.6"/></filter></defs>'
+    """the grave fog: one wide, soft, flat bank of mist (white, tinted in game) filling its box, with a
+    flat lower edge, so a row of them reads as one band rolling sideways along the ground"""
+    d = ('<defs><radialGradient id="fogg" cx="0.5" cy="0.5" r="0.5">'
+         '<stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="0.45" stop-color="#fff" stop-opacity=".92"/>'
+         '<stop offset="0.75" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
+         '<linearGradient id="fogm" gradientUnits="userSpaceOnUse" x1="0" y1="-32" x2="0" y2="32">'
+         '<stop offset="0" stop-color="#fff"/><stop offset="0.6" stop-color="#fff"/><stop offset="0.74" stop-color="#000"/></linearGradient>'
+         '<mask id="fogmask" maskUnits="userSpaceOnUse" x="-32" y="-32" width="64" height="64">'
+         '<rect x="-32" y="-32" width="64" height="64" fill="url(#fogm)"/></mask></defs>')
+    body = ('<g mask="url(#fogmask)"><ellipse cx="0" cy="2" rx="31" ry="17" fill="url(#fogg)"/>'
+            '<ellipse cx="-5" cy="-2" rx="18" ry="11" fill="url(#fogg)" opacity=".6"/></g>')
+    return sprite(d + body)
 FOG_SPRITE = "k_fx_rfd_gravefrost_fog"
 
 # ---------------------------------------------------------------- crown (head space)
-# bone spikes standing on the band: (x, y, lean, length, width)
-CROWN = [(68, 78, -36, 40, 18), (188, 78, 36, 40, 18), (88, 70, -20, 58, 20), (168, 70, 20, 58, 20),
-         (108, 66, -8, 46, 18), (148, 66, 8, 46, 18), (128, 64, 0, 74, 24)]
-# dead thorn spikes between them (darker, crooked)
-THORNS = [(78, 74, -30, 34, 10), (178, 74, 30, 34, 10), (98, 67, -14, 32, 9), (158, 67, 14, 32, 9), (118, 64, -5, 30, 8), (138, 64, 5, 30, 8)]
+# bone spikes standing on the band: (x, y, lean, length, width); the two outer ones are boar tusks (TUSK)
+CROWN = [(88, 70, -20, 58, 20), (168, 70, 20, 58, 20), (108, 66, -8, 46, 18), (148, 66, 8, 46, 18), (128, 64, 0, 70, 24)]
+# dead thorn spikes between them (grey, crooked); the THORNS_FRONT ones stand in front of the bone
+THORNS = [(78, 74, -30, 34, 10), (178, 74, 30, 34, 10), (118, 64, -5, 30, 8), (138, 64, 5, 30, 8)]
+THORNS_FRONT = [(99, 70, -15, 36, 10), (157, 70, 15, 36, 10)]
+# the left tusk (mirrored for the right): outer edge base -> tip, inner edge tip -> base, both quadratic
+TUSK_OUT = ((54, 92), (22, 72), (40, 34))
+TUSK_IN = ((40, 34), (46, 64), (76, 80))
 BAND_TOP = "M 56 80 Q 128 56 200 80"
 BAND = "M 56 80 Q 128 56 200 80 L 204 100 Q 128 76 52 100 Z"
 GEM_C = (128, 86)
 
+def tusk_cap_d(frac=0.24):
+    """the rime crust on the tusk's tip: the top frac of both edges, closed by a lumpy lower edge"""
+    o = qpts(*TUSK_OUT, n=24)
+    i = qpts(*TUSK_IN, n=24)
+    k = int(round(24 * (1 - frac)))
+    top = o[k:] + i[1:24 - k + 1]
+    a, b = top[0], top[-1]
+    mx, my = (a[0] + b[0]) / 2.0 + 1.5, (a[1] + b[1]) / 2.0 + 2.5
+    d = "M " + " L ".join("%.1f %.1f" % p for p in top)
+    d += " Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (b[0] - 0.5, b[1] + 4, mx, my, a[0] + 2.5, a[1] + 3.5, a[0], a[1])
+    return d, a
+
+def tusk():
+    """a curved, yellowed boar tusk rising off the band's end, with a plum binding and a rime tip"""
+    d = "M %d %d Q %d %d %d %d Q %d %d %d %d Z" % (TUSK_OUT[0] + TUSK_OUT[1] + TUSK_OUT[2] + TUSK_IN[1] + TUSK_IN[2])
+    s = P(d, "#efe5c8", 4.5)
+    # the shaded inner curve and growth ridges
+    s += P("M 40 34 Q 46 64 76 80 Q 60 78 50 64 Q 44 52 40 34 Z", BONE_SH, 0)
+    for u in (0.3, 0.45):
+        a = qpts(*TUSK_OUT, n=20)[int(u * 20)]
+        b = qpts(*TUSK_IN, n=20)[20 - int(u * 20)]
+        s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (a[0], a[1], (a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0 + 3, b[0], b[1]), BONE_SH, 1.8)
+    # a plum cord binding it to the band
+    a = qpts(*TUSK_OUT, n=20)[3]; b = qpts(*TUSK_IN, n=20)[17]
+    s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (a[0] - 1, a[1], (a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0 + 4, b[0] + 1, b[1]), INK, 8.5)
+    s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (a[0] - 1, a[1], (a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0 + 4, b[0] + 1, b[1]), PLUM_LT, 4.5)
+    s += P(d, "none", 4.5)
+    cap, a = tusk_cap_d()
+    s += P("M %.1f %.1f L %.1f %.1f Q %.1f %.1f %.1f %.1f L %.1f %.1f Z" % (a[0] + 1, a[1] - 1, a[0] - 1, a[1] + 5, a[0] + 0.5, a[1] + 9, a[0] + 3, a[1] + 5, a[0] + 4, a[1]), RIME, 2)
+    s += P(cap, RIME, 2.5)
+    return s
+
+def thorn_spike(c):
+    return bone_spike(*c, jag=0.3, ink=3.5, fill=DEADTHORN_LT, shade=DEADTHORN)
+
 def crown():
     s = ""
-    for c in THORNS: s += bone_spike(*c, jag=0.3, ink=3, fill=DEADTHORN, shade=DEADTHORN_DK)
+    for c in THORNS: s += thorn_spike(c)
     for c in THORNS: s += rime_cap(*c, frac=0.24, ink=2, drip=False)
+    s += tusk() + mirror(tusk(), 128)
     for c in CROWN: s += bone_spike(*c)
     for c in CROWN: s += rime_cap(*c)
+    for c in THORNS_FRONT: s += thorn_spike(c) + rime_cap(*c, frac=0.24, ink=2, drip=False)
     # the plum cloth band, wrapped round and stitched
     s += P(BAND, PLUM, 5)
     s += LN("M 60 88 Q 128 66 196 88", PLUM_LT, 3)
     for x in (70, 90, 166, 186):
         y = 80 - (1 - ((x - 128) / 72.0) ** 2) * 12 + 9
         s += LN("M %d %.1f L %d %.1f" % (x - 4, y - 4, x + 4, y + 4), BONE_SH, 2) + LN("M %d %.1f L %d %.1f" % (x + 4, y - 4, x - 4, y + 4), BONE_SH, 2)
-    # dead thorn branches woven along the band, with barbs
+    # dead thorn branches woven along the band, with barbs (pale grey, so they stand out on the plum)
     br = "M 50 92 Q 70 70 92 86 Q 110 98 128 78 Q 146 98 164 86 Q 186 70 206 92"
-    s += thorn_branch(br, 4.5)
+    s += thorn_branch(br, 4.5, DEADTHORN_LT)
     for x, y, a in ((60, 82, -40), (80, 78, 10), (100, 92, 160), (114, 86, -20), (142, 86, 20), (156, 92, 200), (176, 78, -10), (196, 82, 40)):
-        s += barb(x, y, a)
+        s += barb(x, y, a, 8, DEADTHORN_LT, 2.4)
     # small icicles hanging under the band
     for x in (64, 78, 96, 160, 178, 192):
         yb = 100 - (1 - ((x - 128) / 76.0) ** 2) * 24 + 1
@@ -146,7 +203,10 @@ def crown():
     return HEAD(s)
 
 def crown_rime():
-    s = "".join(rime_glow_cap(*c) for c in CROWN) + "".join(rime_glow_cap(*c, frac=0.25) for c in THORNS)
+    s = "".join(rime_glow_cap(*c) for c in CROWN) + "".join(rime_glow_cap(*c, frac=0.25) for c in THORNS + THORNS_FRONT)
+    cap, a = tusk_cap_d()
+    t = blur('<circle cx="%.1f" cy="%.1f" r="7" fill="#ffffff" opacity=".45"/>' % TUSK_OUT[2]) + P(cap, "#ffffff", 0)
+    s += t + mirror(t, 128)
     return HEAD(s)
 
 def crown_gem():
@@ -221,19 +281,29 @@ def pauldron():
 def pauldron_rime():
     cx, cy = SH_C
     r = rime_ridge(cx, cy)
-    s = blur('<path d="%s" fill="#ffffff" opacity=".6"/>' % r) + P(r, "#ffffff", 0)
+    s = blur('<path d="%s" fill="#ffffff" opacity=".35"/>' % r) + P(r, "#ffffff", 0)
     web, beads = web_strands(cx, cy, "#ffffff", 1.6, 1)
     s += web + "".join(CI(x, y, 2.6, "#ffffff", 0) for x, y in beads)
     return BOTH(s)
 
 # ---------------------------------------------------------------- stitched hide vest (body space)
-PATCHES = [("M 40 100 L 112 112 L 104 158 L 40 150 Z", "#cbbd9f"),
-           ("M 112 112 L 150 110 L 156 150 L 104 158 Z", "#ddd2ba"),
-           ("M 150 110 L 220 100 L 220 160 L 156 150 Z", "#b9aa8c"),
-           ("M 40 150 L 104 158 L 98 230 L 40 230 Z", "#a99a7e"),
-           ("M 104 158 L 156 150 L 160 230 L 98 230 Z", "#d3c7ad"),
-           ("M 156 150 L 220 160 L 220 230 L 160 230 Z", "#c4b597")]
+# darker, mottled boar hides, so the vest stands off the cream belly
+PATCHES = [("M 40 100 L 112 112 L 104 158 L 40 150 Z", "#8f7f66"),
+           ("M 112 112 L 150 110 L 156 150 L 104 158 Z", "#a3916f"),
+           ("M 150 110 L 220 100 L 220 160 L 156 150 Z", "#7a6a55"),
+           ("M 40 150 L 104 158 L 98 230 L 40 230 Z", "#9a886a"),
+           ("M 104 158 L 156 150 L 160 230 L 98 230 Z", "#85745c"),
+           ("M 156 150 L 220 160 L 220 230 L 160 230 Z", "#a3916f")]
+MOTTLE = [(72, 132, 9, 5, "#7a6a55"), (130, 128, 7, 4, "#8f7f66"), (188, 138, 8, 5, "#665845"), (64, 192, 8, 6, "#85745c"),
+          (128, 196, 9, 5, "#a3916f"), (192, 196, 7, 5, "#8f7f66"), (88, 216, 6, 4, "#7a6a55"), (170, 172, 6, 4, "#9a886a")]
 SEAMS = ["M 108 112 L 101 158 L 96 214", "M 152 110 L 157 150 L 162 214", "M 60 152 L 101 158 L 157 150 L 196 156"]
+# the vest's open front edges and the rime down its outer sides and over the shoulder seams
+COLLAR = "M 70 110 Q 128 134 186 110 L 190 122 Q 128 148 66 122 Z"
+# patchy crusts along the left edge (mirrored for the right), each with a lumpy inner edge
+SIDE_RIME = ["M 72 122 Q 66 132 63 142 Q 68 141 70 137 Q 72 140 75 136 Q 74 131 78 128 Q 75 124 79 121 Z",
+             "M 60 152 Q 58 162 58 174 Q 62 172 64 168 Q 67 170 68 165 Q 65 161 68 157 Q 64 155 66 150 Z",
+             "M 58 186 Q 58 194 59 200 Q 63 199 64 195 Q 67 196 67 191 Q 64 189 66 185 Z"]
+SHOULDER_RIME = "M 74 112 Q 84 108 96 114 Q 92 120 86 118 Q 82 124 78 120 Q 74 124 72 118 Z"
 
 def stitches_on(d, n, col=PLUM, w=2.8, size=3.6):
     """crude x-stitches along a seam (a polyline path 'M x y L x y ...')"""
@@ -254,6 +324,10 @@ def stitches_on(d, n, col=PLUM, w=2.8, size=3.6):
             t -= L
     return s
 
+def thread(d, n):
+    """thick plum thread: inked x-stitches"""
+    return stitches_on(d, n, INK, 5.6, 3) + stitches_on(d, n, "#5c4071", 2.8, 3)
+
 def needle(x, y, ang, L=26):
     a = math.radians(ang)
     tx, ty = x + math.sin(a) * L, y - math.cos(a) * L
@@ -261,74 +335,91 @@ def needle(x, y, ang, L=26):
     s += CI(tx, ty, 3.6, BONE, 2.2) + CI(tx, ty, 1.2, INK, 0)
     return s
 
-RIB_C = (128, 166)
-def ribcage(col=BONE_LT, ink=3.5):
+RIB_C = (128, 140)
+def ribcage(col=BONE_LT, ink=3):
+    """the clasp at the collar: a small bone spine with two rib bars each side, over the closure"""
     cx, cy = RIB_C
     s = ""
-    for i, (dy, w) in enumerate(((-10, 17), (-1, 20), (8, 18))):
+    for dy, w in ((-4, 9), (3, 10)):
         for sx in (-1, 1):
-            d = "M %d %d Q %d %d %d %d" % (cx + sx * 4, cy + dy, cx + sx * (w + 4), cy + dy - 4, cx + sx * w, cy + dy + 9)
-            s += LN(d, INK, 7.5) + LN(d, col, 4)
-    s += RC(cx - 5, cy - 18, 10, 38, col, 4, ink)
-    for y in (-7, 2, 11): s += LN("M %d %d L %d %d" % (cx - 4, cy + y, cx + 4, cy + y), BONE_SH, 1.8)
+            d = "M %d %d Q %d %d %d %d" % (cx + sx * 2, cy + dy, cx + sx * (w + 2), cy + dy - 2, cx + sx * w, cy + dy + 5)
+            s += LN(d, INK, 6) + LN(d, col, 3)
+    s += RC(cx - 3, cy - 9, 6, 19, col, 3, ink)
+    for y in (-3, 4): s += LN("M %d %d L %d %d" % (cx - 2, cy + y, cx + 2, cy + y), BONE_SH, 1.4)
     return s
 
 def vest():
     clip = '<defs><clipPath id="rfdbody"><path d="%s"/></clipPath></defs>' % BODY_OUT
-    s = clip + P(BODY_OUT, BONE, 5)
+    s = clip + P(BODY_OUT, PLUM, 5)
     inner = ""
     for d, c in PATCHES: inner += P(d, c, 0)
-    # hair tufts and scars on the hides
-    for x, y in ((70, 128), (182, 126), (66, 178), (190, 182), (124, 132), (146, 190)):
-        inner += LN("M %d %d l 4 -6 M %d %d l 6 -4 M %d %d l 2 -7" % (x, y, x + 6, y + 2, x - 6, y + 2), "#8a7c62", 1.8)
-    inner += LN("M 178 190 Q 186 196 194 192", BONE_SH, 2) + LN("M 64 196 Q 72 190 80 196", BONE_SH, 2)
-    for d in SEAMS: inner += LN(d, INK, 3) + LN(d, "#8a7c62", 1.2)
-    inner += stitches_on(SEAMS[0], 5) + stitches_on(SEAMS[1], 5) + stitches_on(SEAMS[2], 8)
-    # rime along the neckline and the hem
-    inner += P("M 60 118 Q 128 136 196 118 L 196 112 L 60 112 Z", RIME, 0)
-    inner += P("M 56 214 L 56 204 Q 64 210 72 204 Q 82 212 92 205 Q 104 213 116 205 Q 128 213 140 205 Q 152 213 164 205 Q 174 212 184 204 Q 192 210 200 204 L 200 214 Z", RIME, 2.5)
+    for x, y, rx, ry, c in MOTTLE: inner += EL(x, y, rx, ry, c, 0)
+    # bristle tufts and scars on the hides
+    for x, y in ((70, 128), (182, 126), (66, 178), (190, 182), (124, 132), (146, 190), (112, 206), (84, 150)):
+        inner += LN("M %d %d l 4 -6 M %d %d l 6 -4 M %d %d l 2 -7" % (x, y, x + 6, y + 2, x - 6, y + 2), DEADTHORN_DK, 2.5)
+    inner += LN("M 178 190 Q 186 196 194 192", "#5e5040", 2) + LN("M 64 196 Q 72 190 80 196", "#5e5040", 2)
+    for d in SEAMS: inner += LN(d, INK, 3)
+    inner += thread(SEAMS[0], 4) + thread(SEAMS[1], 4) + thread(SEAMS[2], 6)
+    # a plum edge all round (the cloth the hides are sewn onto) and a plum collar
+    inner += LN(BODY_OUT, PLUM, 16)
+    inner += '<g transform="translate(128 165) scale(.93) translate(-128 -165)">%s</g>' % LN(BODY_OUT, PLUM_LT, 2.5, 0.9)
+    inner += P(COLLAR, PLUM, 4) + LN("M 72 116 Q 128 140 184 116", PLUM_LT, 2.5)
+    # rime down the outer sides and over the shoulder seams
+    for part in SIDE_RIME + [SHOULDER_RIME]: inner += P(part, RIME, 2.2) + mirror(P(part, RIME, 2.2), 128)
     s += '<g clip-path="url(#rfdbody)">%s</g>' % inner
-    s += needle(80, 168, 35) + needle(176, 140, -40, 22)
+    s += needle(80, 172, 35) + needle(176, 150, -40, 22)
     s += ribcage()
     # frost on the clasp
     cx, cy = RIB_C
-    s += P("M %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx - 7, cy - 18, cx - 6, cy - 24, cx, cy - 24, cx + 6, cy - 24, cx + 7, cy - 18, cx, cy - 15, cx - 7, cy - 18), RIME, 2)
+    s += P("M %d %d Q %d %d %d %d Q %d %d %d %d Q %d %d %d %d Z" % (cx - 5, cy - 9, cx - 4, cy - 14, cx, cy - 14, cx + 4, cy - 14, cx + 5, cy - 9, cx, cy - 7, cx - 5, cy - 9), RIME, 2)
     s += P(BODY_OUT, "none", 5)
     return s
 
 def vest_stitches():
     s = ""
-    for d, n in ((SEAMS[0], 5), (SEAMS[1], 5), (SEAMS[2], 8)):
-        s += blur('<g opacity=".7">%s</g>' % stitches_on(d, n, "#ffffff", 4.5, 4)) + stitches_on(d, n, "#ffffff", 2.2, 3.6)
+    for d, n in ((SEAMS[0], 4), (SEAMS[1], 4), (SEAMS[2], 6)):
+        s += blur('<g opacity=".5">%s</g>' % stitches_on(d, n, "#ffffff", 4, 3)) + stitches_on(d, n, "#ffffff", 2.2, 3)
     return '<defs><clipPath id="rfdbody2"><path d="%s"/></clipPath></defs><g clip-path="url(#rfdbody2)">%s</g>' % (BODY_OUT, s)
 
 def vest_rime():
-    s = P("M 60 120 Q 128 138 196 120 L 196 112 L 60 112 Z", "#ffffff", 0)
-    s += P("M 56 214 L 56 204 Q 64 210 72 204 Q 82 212 92 205 Q 104 213 116 205 Q 128 213 140 205 Q 152 213 164 205 Q 174 212 184 204 Q 192 210 200 204 L 200 214 Z", "#ffffff", 0)
-    s = blur(s) + s
-    cx, cy = RIB_C
-    s += blur('<g opacity=".6">%s</g>' % ribcage("#ffffff", 0))
+    s = "".join(P(part, "#ffffff", 0) for part in SIDE_RIME + [SHOULDER_RIME])
+    s = blur('<g opacity=".4">%s</g>' % s) + s
+    s += mirror(s, 128)
     return '<defs><clipPath id="rfdbody3"><path d="%s"/></clipPath></defs><g clip-path="url(#rfdbody3)">%s</g>' % (BODY_OUT, s)
 
 # ---------------------------------------------------------------- banshee shroud (side drapes)
+# a wide plum lining (only a thin band of the sheer fog-white outer cloth shows outside it)
+LINING = ("M 76 113 Q 37 152 37 195 Q 46 207 60 204 Q 60 168 93 123 Z",
+          "M 180 113 Q 219 152 219 195 Q 210 207 196 204 Q 196 168 163 123 Z")
+
 def shroud():
-    s = "".join(P(p, FOG, 5, ' fill-opacity="0.9"') for p in DRAPE_OUT) + "".join(P(p, PLUM, 3) for p in DRAPE_IN)
-    # soft folds of the sheer cloth along the outer drape
+    s = "".join(P(p, FOG, 5, ' fill-opacity="0.92"') for p in DRAPE_OUT) + "".join(P(p, PLUM, 3) for p in LINING)
     for side in DRAPE_EDGE:
         pts = qpts(*side, n=8)
         sg = 1 if pts[0][0] < 128 else -1
-        d = "M " + " L ".join("%.1f %.1f" % (x + sg * 6, y) for x, y in pts[1:])
-        s += LN(d, FOG_LT, 4)
-        d2 = "M " + " L ".join("%.1f %.1f" % (x + sg * 12, y + 2) for x, y in pts[2:])
-        s += LN(d2, FOG_SH, 2)
-        # rime on the top folds by the shoulders
-        x0, y0 = pts[0]; x1, y1 = pts[2]
-        s += P("M %.1f %.1f Q %.1f %.1f %.1f %.1f L %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (
-            x0 + sg * 2, y0 + 2, x0 - sg * 14, y0 + 10, x1 - sg * 2, y1 + 6, x1 + sg * 10, y1 + 10, x0 + sg * 2, y0 + 18, x0 + sg * 14, y0 + 10), RIME, 2.5)
+        # a soft highlight on the sheer outer band, and folds in the plum lining
+        d = "M " + " L ".join("%.1f %.1f" % (x + sg * 3, y) for x, y in pts[2:])
+        s += LN(d, FOG_LT, 2.2)
+        d2 = "M " + " L ".join("%.1f %.1f" % (x + sg * 14, y + 2) for x, y in pts[2:7])
+        s += LN(d2, PLUM_LT, 2.5)
+        d3 = "M " + " L ".join("%.1f %.1f" % (x + sg * 20, y + 6) for x, y in pts[3:7])
+        s += LN(d3, PLUM_DK, 2.2)
+        # a rime crust on the fold at mid-drape, straddling the outer band and the lining, with two drips
+        ep = qpts(*side, n=40)[18:32]
+        outer = [(x - sg * 1.5, y) for x, y in ep]
+        inner = [(x + sg * (13 + 3 * math.sin(j * 1.7)), y + 1) for j, (x, y) in enumerate(ep)][::-1]
+        c = "M " + " L ".join("%.1f %.1f" % p for p in outer) + " L %.1f %.1f" % inner[0]
+        for j in range(0, len(inner) - 1, 2):
+            a0 = inner[j]; a1 = inner[min(j + 2, len(inner) - 1)]
+            c += " Q %.1f %.1f %.1f %.1f" % (a0[0] + sg * 3, (a0[1] + a1[1]) / 2.0, a1[0], a1[1])
+        c += " Z"
+        s += P(c, RIME, 2.5)
+        bx, by = ep[-1]
+        s += icicle(bx + sg * 4, by - 1, 8, 4.5, RIME, 2) + icicle(bx + sg * 10, by - 3, 6, 4, RIME, 2)
     return s
 
 def hem(k):
-    """the torn hem: long fraying strips hanging from the bottom of each drape, rippling (k = frame)"""
+    """the torn hem: frayed grey strips of uneven length hanging from the bottom of each drape, rippling (k = frame)"""
     rnd = random.Random(70)
     s = ""
     for sg, x0, x1 in ((1, 33, 62), (-1, 223, 194)):
@@ -337,17 +428,18 @@ def hem(k):
             u = (i + 0.5) / n
             x = x0 + (x1 - x0) * u
             y = 198 + 10 * u
-            L = 20 + (1 - u) * 12 + rnd.random() * 4
+            L = 20 + (1 - u) * 10 + (rnd.random() * 2 - 1) * 10
             sway = math.sin(k * 2.1 + i * 1.9) * 4.5
-            w = 6.5 - u * 1.5
-            tx, ty = x + sway - sg * 5, min(y + L, 236)
+            w = 5.5 - u * 1.2 + rnd.random() * 1.5
+            tx, ty = x + sway - sg * 5, min(y + L, 238)
             mx, my = x + sway * 0.4 - sg * 2, (y + ty) / 2
-            # a strip with a forked, frayed end
+            # a strip with a ragged, unevenly torn end
+            j1, j2 = rnd.random() * 4, rnd.random() * 5
             d = ("M %.1f %.1f Q %.1f %.1f %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (
-                x - w, y - 8, mx - w * 0.9, my, tx - w * 0.8, ty - 5, tx - w * 0.55, ty, tx, ty - 4, tx + w * 0.45, ty + 1, tx + w * 0.8, ty - 6,
-                mx + w * 0.9, my - 2, x + w, y - 8))
-            s += P(d, FOG if i % 2 else FOG_LT, 2.5)
-            s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (x + sg * 1.5, y - 2, mx, my, tx - sg * 1, ty - 7), FOG_SH, 1.6)
+                x - w, y - 8, mx - w * 0.9, my, tx - w * 0.8, ty - 4 - j1, tx - w * 0.5, ty, tx - w * 0.1, ty - 5, tx + w * 0.3, ty + 1 - j2 * 0.4,
+                tx + w * 0.8, ty - 3 - j2, mx + w * 0.9, my - 2, x + w, y - 8))
+            s += P(d, FOG_SH if i % 2 else "#8e9cab", 1.8)
+            s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (x + sg * 1.5, y - 2, mx, my, tx - sg * 1, ty - 7), "#7b8898", 1.2)
     return s
 
 # ---------------------------------------------------------------- gazing skull staff (right paw)
@@ -365,96 +457,129 @@ def femur(y0, y1):
 
 def staff():
     s = femur(36, -8) + femur(-8, -62) + femur(-62, -116)
+    # the skull sits up and out from the staff's top: a short thorn stalk bridges the gap
+    s += thorn_branch("M 0 -112 Q 4 -122 10 -126", 4)
     for y in (-8, -62): s += RC(-9, y - 4, 18, 8, PLUM, 2, 3) + LN("M -7 %d L 7 %d" % (y, y), PLUM_LT, 1.6)
     # a dead thorn cage holding the skull (the skull and cage are drawn 1.3x around its centre)
     s += SKULL_TF % skull()
     return RHAND(s)
 
-SKULL_TF = '<g transform="translate(0 -150) scale(1.3) translate(0 150)">%s</g>'
+SKULL_TF = '<g transform="translate(10 -10) translate(0 -150) scale(1.05) translate(0 150)">%s</g>'
+# Mordresh's eye: a small teardrop flame licking up out of the left socket
+def eye_flame(x, y, k=1.0):
+    return ("M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (
+        x + 1 * k, y - 18 * k, x + 1 * k, y - 11 * k, x + 5 * k, y - 5 * k, x + 7.5 * k, y + 1 * k, x + 2 * k, y + 4 * k,
+        x - 3.5 * k, y + 5.5 * k, x - 6.5 * k, y + 1 * k, x - 7 * k, y - 4 * k, x - 3 * k, y - 8 * k, x - 1 * k, y - 11 * k, x + 1 * k, y - 18 * k))
+
+def frost_crust(ex, ey):
+    """the frost crusted over the upper part of the right socket, with a jagged lower edge"""
+    return ("M %d %d Q %d %d %d %d Q %d %d %d %d L %d %d L %d %d L %d %d L %d %d L %d %d L %d %d L %d %d Z" % (
+        ex - 8.5, ey, ex - 9, ey - 8.5, ex, ey - 8.5, ex + 9, ey - 8.5, ex + 8.5, ey, ex + 6, ey - 1, ex + 3, ey + 2, ex + 1, ey - 2,
+        ex - 1, ey + 1, ex - 3, ey - 1, ex - 5, ey + 2, ex - 7, ey - 2))
+
 def skull():
     s = ""
-    # the dead thorn cage: two branches climbing from the staff round both sides of the skull to meet over the brow
-    cage = ["M -4 -116 Q -30 -122 -30 -150 Q -30 -176 -14 -186 Q -4 -192 4 -194", "M 4 -116 Q 30 -122 30 -150 Q 30 -176 14 -186 Q 4 -192 -4 -194"]
+    # the dead thorn cage: two branches climbing from the staff round both sides of the skull, ending open
+    # above the brow in three crooked prongs
+    cage = ["M -4 -116 Q -29 -122 -29 -150 Q -29 -176 -16 -188 Q -20 -194 -23 -201",
+            "M 4 -116 Q 29 -122 29 -150 Q 29 -176 16 -188 Q 21 -195 18 -202",
+            "M -16 -188 Q -8 -191 -6 -196 Q -4 -200 1 -201"]
     for d in cage: s += thorn_branch(d, 3.5)
-    for x, y, a in ((-31, -140, -95), (-30, -162, -70), (-20, -182, -35), (31, -140, 95), (30, -162, 70), (20, -182, 35), (-24, -124, -130), (24, -124, 130)):
+    for x, y, a in ((-31, -140, -95), (-30, -162, -70), (30, -141, 150), (29, -162, 35), (-24, -124, -130), (24, -124, 130), (-20, -194, -60), (19, -195, 40)):
         s += barb(x, y, a, 7)
     # the quilboar skull: broad brow, long snout, tusks curving up
     head = ("M -24 -170 Q -26 -184 0 -186 Q 26 -184 24 -170 Q 26 -156 18 -146 Q 14 -132 12 -124 "
             "Q 0 -118 -12 -124 Q -14 -132 -18 -146 Q -26 -156 -24 -170 Z")
     s += P(head, BONE, 4.5)
-    s += P("M 4 -184 Q 22 -182 22 -168 Q 22 -156 14 -146 Q 10 -134 10 -126 Q 4 -124 2 -126 Z", BONE_SH, 0)
+    # shading only on the outer right cheek and under the brow
+    s += P("M 16 -180 Q 27 -170 21 -152 Q 17 -140 12 -126 Q 13 -140 15 -150 Q 20 -165 16 -180 Z", BONE_SH, 0)
+    s += P("M -20 -167 Q -9 -171 0 -167 Q 9 -171 20 -167 Q 9 -168 0 -165 Q -9 -168 -20 -167 Z", BONE_SH, 0)
     s += P(head, "none", 4.5)
     # brow ridge cracks
     s += LN("M -6 -182 L -3 -176 L -6 -172", BONE_SH, 1.6)
     # sockets
     for (ex, ey) in (EYE_F, EYE_I):
         s += EL(ex, ey, 8, 7, DEADTHORN_DK, 3)
-    s += CI(EYE_F[0], EYE_F[1], 3.5, EMBER, 0) + CI(EYE_F[0] - 0.5, EYE_F[1] - 0.5, 1.6, EMBER_LT, 0)
-    # the right socket frosted over
+    # the fire eye: a flame licking up out of the left socket
+    ex, ey = EYE_F
+    s += P(eye_flame(ex, ey), EMBER, 2) + P(eye_flame(ex + 0.3, ey + 1.5, 0.55), EMBER_LT, 0)
+    # the right socket crusted over with frost: a jagged white crust over the dark hollow, two icicles
     ex, ey = EYE_I
-    s += P("M %d %d L %d %d L %d %d L %d %d L %d %d Z" % (ex - 6, ey - 1, ex - 2, ey - 6, ex + 5, ey - 4, ex + 6, ey + 3, ex - 1, ey + 5), ICE, 2)
-    s += P("M %d %d L %d %d L %d %d Z" % (ex - 6, ey - 1, ex - 2, ey - 6, ex, ey), RIME, 0)
+    s += P(frost_crust(ex, ey), RIME, 2)
+    s += icicle(ex + 3, ey + 1, 4.5, 3, RIME, 1.4) + icicle(ex - 3, ey + 1.5, 3.5, 2.6, RIME, 1.2)
+    s += LN("M %d %d L %d %d M %d %d L %d %d" % (ex - 4, ey - 6, ex - 2, ey - 4, ex + 2, ey - 6, ex + 4, ey - 3), "#ffffff", 1.2)
     # snout and nostrils
     s += EL(0, -128, 10, 6, BONE_SH, 3) + EL(-3.5, -128, 2, 2.6, DEADTHORN_DK, 0) + EL(3.5, -128, 2, 2.6, DEADTHORN_DK, 0)
     # tusks curving up from the snout, rime on their tips
     tusk = "M -10 -132 Q -26 -134 -30 -152 Q -22 -144 -12 -140 Z"
     s += P(tusk, BONE_LT, 3) + mirror(P(tusk, BONE_LT, 3), 0)
     s += P("M -27 -146 L -30 -152 L -24 -148 Z", RIME, 2) + mirror(P("M -27 -146 L -30 -152 L -24 -148 Z", RIME, 2), 0)
-    # cheek hollows under the sockets, and the two thorn ends gripping the snout
-    s += EL(-13, -145, 4, 2.5, BONE_SH, 0) + EL(13, -145, 4, 2.5, BONE_SH, 0)
+    # the two thorn ends gripping the snout
     for sx in (-1, 1):
         d = "M %d -124 Q %d -134 %d -140" % (sx * 26, sx * 16, sx * 12)
         s += thorn_branch(d, 2.8)
-    # rime on the cage and brow
+    # rime on the brow and the prong tips
     s += P("M -16 -184 Q 0 -192 16 -184 Q 8 -182 0 -184 Q -8 -182 -16 -184 Z", RIME, 2)
-    s += P("M -4 -188 L 0 -196 L 4 -188 Z", RIME, 2)
+    for x, y in ((-23, -201), (18, -202), (1, -201)):
+        s += CI(x, y, 2.6, RIME, 1.6)
     return s
 
 def staff_fire():
     x, y = EYE_F
-    return RHAND(SKULL_TF % (blur(CI(x, y, 10, EMBER, 0)) + CI(x, y, 4.5, EMBER, 0) + CI(x - 0.5, y - 0.5, 2.4, EMBER_LT, 0)))
+    g = blur(P(eye_flame(x, y - 1, 1.5), EMBER, 0)) + P(eye_flame(x, y), EMBER, 0) + P(eye_flame(x + 0.3, y + 1.5, 0.6), EMBER_LT, 0)
+    return RHAND(SKULL_TF % g)
 
 def staff_ice():
     x, y = EYE_I
-    return RHAND(SKULL_TF % (blur(CI(x, y, 9, ICE, 0)) + CI(x, y, 3, "#ffffff", 0)))
+    # a cold gleam on the frost crust only, so the socket stays dark underneath
+    return RHAND(SKULL_TF % (blur('<g opacity=".6">%s</g>' % P(frost_crust(x, y - 1), "#ffffff", 0)) + P(frost_crust(x, y), "#ffffff", 0)))
 
 # ---------------------------------------------------------------- aura: grave frost (body space)
 def gravefrost(k):
-    """frost creeping across the ground under the paws: dead thorn sprigs and rime crystals spreading
-    from small (k = 0) to large (k = 2); taller towards the edges, where they show beside the cat"""
+    """a flat floor of frost under the paws: rime patches, dead thorn sprigs lying on the ground and low
+    crystals. Every frame has the same footprint; only which crystals stand, their height and the
+    glints change, so playing the frames 1-2-3-2 shimmers instead of growing and snapping back"""
     rnd = random.Random(19)
-    reach = (66, 96, 118)[k]
-    gy = 222
-    s = blur('<ellipse cx="128" cy="%d" rx="%d" ry="%d" fill="%s" opacity=".85"/>' % (gy, reach + 8, 8 + k * 2, RIME))
-    s += '<ellipse cx="128" cy="%d" rx="%d" ry="%.1f" fill="%s" stroke="%s" stroke-width="2.5"/>' % (gy, reach, 6 + k * 1.5, RIME, INK)
-    s += '<ellipse cx="128" cy="%d" rx="%d" ry="%.1f" fill="%s"/>' % (gy + 1, reach * 0.8, 3 + k, "#ffffff")
-    items = []
-    for i in range(26):
-        u = (i + 0.5) / 26
-        x = 128 + (u - 0.5) * 2 * 118
-        items.append((x, rnd.random(), rnd.random(), i))
+    reach, gy = 104, 222
+    s = blur('<ellipse cx="128" cy="%d" rx="%d" ry="9" fill="%s" opacity=".75"/>' % (gy, reach + 6, RIME))
+    s += '<ellipse cx="128" cy="%d" rx="%d" ry="7" fill="%s" stroke="%s" stroke-width="2.5"/>' % (gy, reach, RIME, INK)
+    s += '<ellipse cx="128" cy="%d" rx="%d" ry="3.5" fill="%s"/>' % (gy + 1, reach * 0.8, "#ffffff")
+    # rime patches: lumpy flat crusts spilling past the ring's edge (the same in every frame)
+    for x0, w in ((34, 22), (74, 18), (182, 18), (222, 22)):
+        d = "M %.1f %.1f" % (x0 - w / 2.0, gy + 1)
+        for j in range(4):
+            xa = x0 - w / 2.0 + w * (j + 0.5) / 4.0; xb = x0 - w / 2.0 + w * (j + 1) / 4.0
+            d += " Q %.1f %.1f %.1f %.1f" % (xa, gy - 4 - (j % 2) * 1.5, xb, gy + 1)
+        d += " Q %.1f %.1f %.1f %.1f Z" % (x0, gy + 6, x0 - w / 2.0, gy + 1)
+        s += P(d, "#ffffff", 0)
+    # dead thorn sprigs lying along the ground, frosted (the same in every frame)
+    for x, dirn, L in ((28, 1, 26), (228, -1, 26)):
+        y = gy + 2
+        tx = x + dirn * L
+        d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (x, y, (x + tx) / 2.0, y - 5, tx, y - 2)
+        s += LN(d, INK, 5) + LN(d, DEADTHORN_LT, 2.8)
+        s += barb(x + dirn * L * 0.35, y - 3.5, dirn * 35, 6, DEADTHORN_LT, 1.8)
+        s += barb(x + dirn * L * 0.7, y - 3.5, -dirn * 30, 5, DEADTHORN_LT, 1.6)
+        s += P("M %.1f %.1f q %.1f -4 %.1f -1 Z" % (x + dirn * L * 0.45, y - 3, dirn * 5, dirn * 9), RIME, 1.4)
+    # low rime crystals: at most 8 tall; each frame shows a different set at different heights
     out = ""
-    for x, r1, r2, i in sorted(items, key=lambda t: t[1]):
-        if abs(x - 128) > reach - 4: continue
-        e = abs(x - 128) / 118.0
-        ry = 6 + k * 1.5
-        y = gy - ry * math.sqrt(max(0.0, 1 - ((x - 128) / float(reach)) ** 2)) * (0.2 + r1 * 0.9) + 3
-        h = (10 + r2 * 10) * (0.75 + 0.9 * e) * (0.8 + 0.12 * k)
-        if i % 3 == 0:
-            # a dead thorn sprig
-            lean = (x - 128) * 0.12
-            d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (x, y, x + lean * 0.3, y - h * 0.6, x + lean, y - h * 1.15)
-            out += LN(d, INK, 5.5) + LN(d, DEADTHORN, 3)
-            out += barb(x + lean * 0.2, y - h * 0.45, 55 if lean >= 0 else -55, 6, DEADTHORN, 1.8)
-            out += barb(x + lean * 0.5, y - h * 0.8, -50 if lean >= 0 else 50, 5, DEADTHORN, 1.6)
-            out += P("M %.1f %.1f l -3 2.5 l 6 0 Z" % (x + lean, y - h * 1.15), RIME, 1.6)
-        else:
-            # a rime crystal, leaning outward
-            w = 3.5 + r2 * 3
-            ang = (x - 128) * 0.22
-            body = P("M %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (x - w, y, x - w * 0.3, y - h * 0.8, x, y - h, x + w * 0.7, y), RIME if i % 2 else FOG_LT, 2.2)
-            body += LN("M %.1f %.1f L %.1f %.1f" % (x - w * 0.2, y - 1, x - w * 0.15, y - h * 0.75), "#ffffff", 1.4)
-            out += '<g transform="rotate(%.1f %.1f %.1f)">%s</g>' % (ang, x, y, body)
+    for i in range(22):
+        x = 128 + ((i + 0.5) / 22 - 0.5) * 2 * (reach - 8)
+        r1, r2, r3 = rnd.random(), rnd.random(), rnd.random()
+        if int(r3 * 3) == k: continue
+        y = gy + 1 + r1 * 2
+        h = 4 + 4 * (0.5 + 0.5 * math.sin(r2 * 6.28 + k * 2.1))
+        w = 2.5 + r2 * 2
+        lean = max(-8.0, min(8.0, (x - 128) * 0.08))
+        x = max(10.0, min(246.0, x))
+        out += '<path d="M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" fill="%s" stroke="%s" stroke-width="1.1" stroke-linejoin="round"/>' % (
+            x - w, y, x + lean * 0.4, y - h, x + w, y, RIME if i % 2 else "#ffffff", ICE_DK)
+    # glints that move from frame to frame
+    for j in range(5):
+        x = 30 + ((j * 47 + k * 61) % 196)
+        y = gy - 2 + ((j + k) % 3)
+        out += P("M %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (x, y - 4.5, x + 1.3, y, x, y + 4.5, x - 1.3, y), "#ffffff", 0)
+        out += P("M %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (x - 4.5, y, x, y - 1.3, x + 4.5, y, x, y + 1.3), "#ffffff", 0)
     return s + out
 
 SET = {
@@ -466,16 +591,16 @@ SET = {
          "icon": "INV_Helmet_62", "boss": "Amnennar the Coldbringer", "word": "crown",
          "svg": crown(), "layers": {"rime": crown_rime(), "gem": crown_gem()},
          "anim": [
-             {"kind": "pulse", "key": K("rfd_crown", "rime"), "a": [0.3, 1.0], "speed": 0.7, "color": RIMEC, "blend": "ADD"},
+             {"kind": "pulse", "key": K("rfd_crown", "rime"), "a": [0.25, 0.75], "speed": 0.7, "color": RIMEC, "blend": "ADD"},
              {"kind": "pulse", "key": K("rfd_crown", "gem"), "a": [0.3, 1.0], "speed": 2, "color": ICEC, "blend": "ADD"},
-             {"kind": "particles", "sprite": FOG_SPRITE, "n": 3, "box": [180, 40, 332, 90], "vx": [-40, 40], "vy": [-6, 4], "life": [1.6, 2.4],
-              "size": [30, 40], "grow": 0.8, "color": FOGC, "alpha": 0.5, "blend": "BLEND", "at": "front"},
+             {"kind": "particles", "sprite": FOG_SPRITE, "n": 3, "box": [110, 60, 402, 110], "vx": [-40, 40], "vy": [-8, 2], "life": [1.8, 2.6],
+              "size": [50, 70], "grow": 0.7, "color": FOGC, "alpha": 0.6, "blend": "BLEND", "at": "front"},
          ]},
         {"id": "set_rfd_shoulders", "slot": "shoulder", "kind": "shoulder", "art": "rfd_shoulders", "name": "Tuten'kash's Web-Frost Spaulders", "rarity": 4,
          "icon": "INV_Misc_MonsterSpiderCarapace_01", "boss": "Tuten'kash", "word": "shoulders",
          "svg": pauldron(), "layers": {"rime": pauldron_rime()},
          "anim": [
-             {"kind": "pulse", "key": K("rfd_shoulders", "rime"), "a": [0.2, 0.9], "speed": 0.9, "color": RIMEC, "blend": "ADD"},
+             {"kind": "pulse", "key": K("rfd_shoulders", "rime"), "a": [0.15, 0.65], "speed": 0.9, "color": RIMEC, "blend": "ADD"},
              {"kind": "glint", "sprite": "t_sparkle", "n": 2, "spots": [[70, 236, 160, 300], [352, 236, 442, 300]], "size": [14, 20],
               "gap": [0.5, 1.4], "color": [0.85, 0.95, 1.0], "at": "front"},
          ]},
@@ -483,7 +608,7 @@ SET = {
          "icon": "INV_Chest_Leather_01", "boss": "Glutton", "word": "vest",
          "svg": vest(), "layers": {"stitches": vest_stitches(), "rime": vest_rime()},
          "anim": [
-             {"kind": "pulse", "key": K("rfd_chest", "stitches"), "a": [0.15, 0.8], "speed": 1.4, "color": [0.61, 0.55, 1.0], "blend": "ADD"},
+             {"kind": "pulse", "key": K("rfd_chest", "stitches"), "a": [0.1, 0.55], "speed": 1.4, "color": [0.61, 0.55, 1.0], "blend": "ADD"},
              {"kind": "pulse", "key": K("rfd_chest", "rime"), "a": [0.2, 0.8], "speed": 0.7, "phase": 1.5, "color": RIMEC, "blend": "ADD"},
          ]},
         {"id": "set_rfd_cape", "slot": "back", "kind": "back", "art": "rfd_cape", "name": "Falther'ess' Banshee Shroud", "rarity": 4,
@@ -492,30 +617,30 @@ SET = {
          "anim": [
              {"kind": "flip", "keys": [K("rfd_cape", "hem%d" % i) for i in range(1, 4)], "fps": 4},
              {"kind": "particles", "sprite": FOG_SPRITE, "n": 3, "box": [20, 380, 100, 430], "vx": [-45, -20], "vy": [-6, 6], "life": [2.0, 3.0],
-              "size": [40, 54], "grow": 0.9, "color": FOGC, "alpha": 0.5, "blend": "BLEND", "at": "behind"},
+              "size": [70, 100], "grow": 0.6, "color": FOGC, "alpha": 0.65, "blend": "BLEND", "at": "behind"},
              {"kind": "particles", "sprite": FOG_SPRITE, "n": 3, "box": [412, 380, 492, 430], "vx": [20, 45], "vy": [-6, 6], "life": [2.0, 3.0],
-              "size": [40, 54], "grow": 0.9, "color": FOGC, "alpha": 0.5, "blend": "BLEND", "at": "behind"},
+              "size": [70, 100], "grow": 0.6, "color": FOGC, "alpha": 0.65, "blend": "BLEND", "at": "behind"},
          ]},
         {"id": "set_rfd_staff", "slot": "main", "kind": "weapon", "art": "rfd_staff", "name": "Mordresh's Gazing Skull Staff", "rarity": 5,
          "icon": "INV_Staff_18", "boss": "Mordresh Fire Eye", "word": "staff",
          "svg": staff(), "layers": {"fire_eye": staff_fire(), "ice_eye": staff_ice()},
          "anim": [
              {"kind": "pulse", "key": K("rfd_staff", "fire_eye"), "a": [0.4, 1.0], "speed": 4, "flicker": True, "color": [1.0, 0.54, 0.23], "blend": "ADD"},
-             {"kind": "pulse", "key": K("rfd_staff", "ice_eye"), "a": [0.3, 0.9], "speed": 1, "color": ICEC, "blend": "ADD"},
-             {"kind": "particles", "sprite": FOG_SPRITE, "n": 2, "box": [378, 110, 432, 160], "vx": [-30, 30], "vy": [-6, 4], "life": [1.6, 2.4],
-              "size": [24, 34], "grow": 0.8, "color": FOGC, "alpha": 0.45, "blend": "BLEND"},
+             {"kind": "pulse", "key": K("rfd_staff", "ice_eye"), "a": [0.2, 0.7], "speed": 1, "color": RIMEC, "blend": "ADD"},
+             {"kind": "particles", "sprite": FOG_SPRITE, "n": 2, "box": [320, 100, 400, 170], "vx": [-30, 30], "vy": [-8, 2], "life": [1.8, 2.6],
+              "size": [40, 60], "grow": 0.7, "color": FOGC, "alpha": 0.6, "blend": "BLEND", "at": "behind"},
          ]},
         {"id": "set_rfd_aura", "slot": "effect", "kind": "effect", "art": "fx_rfd_gravefrost", "name": "Ragglesnout's Grave Frost", "rarity": 4,
-         "icon": "Spell_Frost_FrostArmor02", "boss": "Ragglesnout", "word": "aura", "glow": (0.72, 0.85, 1.0),
+         "icon": "Spell_Frost_FrostArmor02", "boss": "Ragglesnout", "word": "aura", "glow": (0.4, 0.38, 0.5),
          "fx": {"layer": "back", "anim": "float"},
-         "layers": dict(frames(3, gravefrost, "rime"), fog=FOGBLUR + fog_bank()),
+         "layers": dict(frames(3, gravefrost, "rime"), fog=fog_bank()),
          "anim": [
-             {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [0.55, 0.7, 1.0], "a": [0.15, 0.4], "speed": 0.9, "blend": "ADD", "at": "behind"},
-             {"kind": "flip", "keys": [K("fx_rfd_gravefrost", "rime%d" % i) for i in range(1, 4)], "fps": 1.5, "at": "behind"},
-             {"kind": "particles", "sprite": FOG_SPRITE, "n": 8, "box": [0, 425, 512, 490], "vx": [-50, 50], "vy": [-4, 4], "life": [3.0, 4.5],
-              "size": [70, 100], "grow": 0.6, "color": FOGC, "alpha": 0.5, "blend": "BLEND", "at": "front"},
-             {"kind": "particles", "sprite": FOG_SPRITE, "n": 6, "box": [0, 300, 512, 440], "vx": [-35, 35], "vy": [-6, 2], "life": [3.0, 4.5],
-              "size": [80, 100], "grow": 0.6, "color": [0.75, 0.8, 1.0], "alpha": 0.4, "blend": "BLEND", "at": "behind"},
+             {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [0.7, 0.66, 0.85], "a": [0.08, 0.22], "speed": 0.9, "blend": "ADD", "at": "behind"},
+             {"kind": "flip", "keys": [K("fx_rfd_gravefrost", "rime%d" % i) for i in (1, 2, 3, 2)], "fps": 1.5, "at": "behind"},
+             {"kind": "particles", "sprite": FOG_SPRITE, "n": 8, "box": [0, 430, 512, 480], "vx": [-45, 45], "vy": [-3, 3], "life": [3.0, 4.5],
+              "size": [110, 160], "grow": 0.4, "color": FOGC, "alpha": 0.65, "blend": "BLEND", "at": "front"},
+             {"kind": "particles", "sprite": FOG_SPRITE, "n": 6, "box": [10, 395, 502, 445], "vx": [-35, 35], "vy": [-4, 2], "life": [3.0, 4.5],
+              "size": [130, 170], "grow": 0.4, "color": [0.84, 0.84, 0.93], "alpha": 0.55, "blend": "BLEND", "at": "behind"},
          ]},
     ],
 }
