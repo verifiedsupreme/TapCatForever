@@ -34,6 +34,9 @@ Sets\Deadmines.lua
 Sets\ShadowfangKeep.lua
 Sets\BlackfathomDeeps.lua
 Sets\Stockade.lua
+Sets\Gnomeregan.lua
+Sets\RazorfenKraul.lua
+Sets\RazorfenDowns.lua
 Sets\ScarletMonastery.lua
 Sets\Uldaman.lua
 Sets\ZulFarrak.lua
@@ -44,7 +47,6 @@ Sets\BlackrockSpire.lua
 Sets\DireMaul.lua
 Sets\Scholomance.lua
 Sets\Stratholme.lua
-Sets\Gnomeregan.lua
 Sets\MoonclothRegalia.lua
 Sets\FelweaveShroud.lua
 Sets\Spellfire.lua
@@ -63,7 +65,6 @@ Sets\Vaultkeeper.lua
 Sets\DarkmoonFaire.lua
 Sets\TreasureHunter.lua
 Sets\DeepdelversRegalia.lua
-Sets\RazorfenKraul.lua
 Abilities.lua
 SpellKitData.lua
 CustomGear.lua
