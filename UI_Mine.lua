@@ -272,10 +272,10 @@ function UM.BuildField(v)
   stripF:SetSize(FIELD_W, STATUS_H); stripF:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -FIELD_H); level(stripF, field, 30)
   local strip = stripF:CreateTexture(nil, "BACKGROUND"); strip:SetColorTexture(0.07, 0.055, 0.045, 1); strip:SetAllPoints()
   local status = TCF.UI.Text(stripF, "GameFontHighlightSmall", "", "LEFT")
-  status:SetPoint("LEFT", stripF, "LEFT", 6, 0); status:SetWidth(FIELD_W - 230)
+  status:SetPoint("LEFT", stripF, "LEFT", 6, 0); status:SetWidth(FIELD_W - 12)
   if status.SetWordWrap then status:SetWordWrap(false) end
   local hint = TCF.UI.Text(stripF, "GameFontNormalSmall", "", "RIGHT")
-  hint:SetPoint("RIGHT", stripF, "RIGHT", -6, 0); hint:SetWidth(240)
+  hint:SetPoint("RIGHT", stripF, "RIGHT", -6, 0); hint:SetWidth(1)
   if hint.SetWordWrap then hint:SetWordWrap(false) end
   v.status, v.statusText, v.hintText, v.hint, v.statusFrame = status, "", "", hint, stripF
   if not v.clips then
@@ -290,13 +290,19 @@ function UM.BuildField(v)
 end
 
 ---------------------------------------------------------------- re-skinning the slots
-UM.LAMPS_MAX = 16
+UM.LAMPS_MAX = 32     -- lamp glows drawn at once (the light itself has no cap)
+UM.LAMP_REACH = 6     -- the largest lamp radius plus its dim ring
 UM.DIM = 1.5          -- the dim ring outside the light (cells)
 UM.SEEN_FOG = 0.65    -- a seen cell out of the light
 -- the view's cells one wider each way: block ids and whether they were dug (made once, reused)
 local W2 = SC + 2
 local VID, VDUG = {}, {}
+-- every lamp near the view (no cap: their light is baked per cell into LAMPA, 1 = no lamp light), and
+-- the first UM.LAMPS_MAX of them, the ones in view first, get a glow
 local lampR, lampC, lampRad, nLamps = {}, {}, {}, 0
+local LAMPA = {}
+for k = 1, SR * SC do LAMPA[k] = 1 end
+local glowK, nGlow = {}, 0
 UM.seen = {}   -- cells lit this session (they stay drawn); dug cells and the cells beside them always are
 local function seenKey(r, c) return r * 1100 + c end
 
@@ -310,14 +316,8 @@ local function fogAt(m, r, c, j, i)
   if d <= lr - 0.75 then a = 0
   elseif d <= lr then a = (d - (lr - 0.75)) / 0.75 * 0.25
   elseif d <= lr + UM.DIM then a = 0.4 + 0.3 * (d - lr) / UM.DIM end
-  for k = 1, nLamps do
-    if a <= 0 then break end
-    local lr2 = lampRad[k]
-    local er, ec = r - lampR[k], c - lampC[k]
-    local e2 = sqrt(er * er + ec * ec)
-    local b = (e2 <= lr2 - 0.5 and 0) or (e2 <= lr2 and 0.2) or (e2 <= lr2 + 1 and 0.45) or 1
-    if b < a then a = b end
-  end
+  local b = LAMPA[j * SC + i + 1]
+  if b < a then a = b end
   -- the kobolds' lit burrow, and daylight in the first rows under the grass
   local bur = UM.litRoom
   if bur and r >= bur.r - 1 and r <= bur.r + bur.h and c >= bur.c - 1 and c <= bur.c + bur.w and a > 0.1 then a = 0.1 end
@@ -344,23 +344,52 @@ local function fogAt(m, r, c, j, i)
 end
 UM.FogAt = fogAt
 
--- the lamps a cat placed near the view (they light their cells forever)
+-- the lamps a cat placed near the view (they light their cells forever): bake their light into LAMPA
+local function lampLight(k, bR, bC)
+  local lr2, lr, lc = lampRad[k], lampR[k], lampC[k]
+  local reach = lr2 + 1
+  for j = max(0, lr - reach - bR), min(SR - 1, lr + reach - bR) do
+    local er = bR + j - lr
+    for i = max(0, lc - reach - bC), min(SC - 1, lc + reach - bC) do
+      local ec = bC + i - lc
+      local e2 = sqrt(er * er + ec * ec)
+      local b = (e2 <= lr2 - 0.5 and 0) or (e2 <= lr2 and 0.2) or (e2 <= lr2 + 1 and 0.45) or 1
+      local idx = j * SC + i + 1
+      if b < LAMPA[idx] then LAMPA[idx] = b end
+    end
+  end
+end
 local function findLamps(m, bR, bC)
   nLamps = 0
+  for k = 1, SR * SC do LAMPA[k] = 1 end
   local items = m.sv.items
-  local r0, r1 = max(0, bR - 6), min(MN.ROW_MAX, bR + SR + 6)
-  local c0, c1 = max(MN.COL_MIN, bC - 6), min(MN.COL_MAX, bC + SC + 6)
+  local reach = UM.LAMP_REACH
+  local r0, r1 = max(0, bR - reach), min(MN.ROW_MAX, bR + SR - 1 + reach)
+  local c0, c1 = max(MN.COL_MIN, bC - reach), min(MN.COL_MAX, bC + SC - 1 + reach)
   for r = r0, r1 do
     local base = r * 1024 - MN.COL_MIN
     for c = c0, c1 do
       local code = items[base + c]
-      if (code == "c" or code == "n") and nLamps < UM.LAMPS_MAX then
+      if code == "c" or code == "n" then
         nLamps = nLamps + 1
         lampR[nLamps], lampC[nLamps] = r, c
         lampRad[nLamps] = MN.PLACE_BY_CODE[code].lamp
+        lampLight(nLamps, bR, bC)
       end
     end
   end
+  -- the glows: the lamps in view first, then the ones just outside it
+  nGlow = 0
+  local cap = UM.LAMPS_MAX
+  for pass = 1, 2 do
+    for k = 1, nLamps do
+      if nGlow >= cap then break end
+      local r, c = lampR[k], lampC[k]
+      local inView = r >= bR and r < bR + SR and c >= bC and c < bC + SC
+      if inView == (pass == 1) then nGlow = nGlow + 1; glowK[nGlow] = k end
+    end
+  end
+  UM.nLamps, UM.nLampGlows = nLamps, nGlow
 end
 
 function UM.Reskin()
@@ -470,9 +499,10 @@ function UM.AnchorWorld()
     v.wall2:SetTexCoord(0, SC * CELL / 256, 0, h / 256); v.wall2:Show()
   else v.wall2:Hide() end
   -- the lamps' light
-  for k = 1, UM.LAMPS_MAX do
-    local g = v.lampGlows[k]
-    if k <= nLamps then
+  for n = 1, UM.LAMPS_MAX do
+    local g = v.lampGlows[n]
+    if n <= nGlow then
+      local k = glowK[n]
       local sz = (lampRad[k] * 2 + 1.5) * CELL
       g:ClearAllPoints(); g:SetPoint("CENTER", grid, "TOPLEFT", (lampC[k] - bC + 0.5) * CELL, -(lampR[k] - bR + 0.5) * CELL)
       g:SetSize(sz, sz); g:Show()
@@ -496,10 +526,26 @@ function UM.SetStatus(text)
   text = text or ""
   if text ~= v.statusText then v.statusText = text; v.status:SetText(text) end
 end
+-- the hint takes the width its text needs (up to UM.HINT_MAX) and the readout the rest, so they never meet
+UM.HINT_MAX = 340
 function UM.SetHint(text)
   local v = UM.v
   text = text or ""
-  if text ~= v.hintText then v.hintText = text; v.hint:SetText(text) end
+  if text == v.hintText then return end
+  v.hintText = text
+  local hint = v.hint
+  hint:SetWidth(0)   -- (unbounded while it is measured)
+  hint:SetText(text)
+  local w = 0
+  if text ~= "" then
+    w = tonumber(hint.GetUnboundedStringWidth and hint:GetUnboundedStringWidth())
+      or tonumber(hint.GetStringWidth and hint:GetStringWidth()) or #text * 5.4
+    w = min(ceil(w) + 4, UM.HINT_MAX)
+  end
+  hint:SetWidth(max(1, w))
+  v.hintW = w
+  v.statusW = FIELD_W - 12 - (w > 0 and w + 14 or 0)
+  v.status:SetWidth(v.statusW)
 end
 function UM.HoverOff()
   local v = UM.v
@@ -927,7 +973,7 @@ ON.cantplace = function(v, m, ev) UM.Float(CANT_PLACE[ev.a] or CANT_PLACE.outsid
 ON.far = function(v, m, ev) UM.Float(CANT_PLACE.far, ev.r, ev.c, GREY) end
 ON.nopath = function(v, m, ev) UM.Float("Your cat can't get there yet.", ev.r, ev.c, GREY) end
 ON.holdmax = function(v, m, ev) UM.Float("12 blocks a press. Press again to go on.", m.r, m.c, WHITE) end
-ON.travel = function(v, m, ev) v.dirty = true end
+ON.travel = function(v, m, ev) v.dirty = true; if UM.OnTravel then UM.OnTravel(v, m, ev) end end
 
 function UM.HandleEvents(m)
   local v = UM.v
@@ -952,18 +998,26 @@ function UM.Attach(m)
   if m then
     local rowF, colF = m:CatPos()
     v.camR, v.camC = UM.CamTarget(v, rowF, colF)
-    -- the cat wears its looks, with the candle helmet in place of a hat
-    local ok, look = pcall(TCF.GetAppearance, TCF)
-    if ok and type(look) == "table" then
-      local l = {}
-      for k, x in pairs(look) do l[k] = x end
-      l.head = nil
-      pcall(v.cat.ApplyAppearance, v.cat, l)
-    end
+    UM.ApplyLook()
     UM.TintPick()
   end
   v.panelDirty = true
   if UM.OnAttach then UM.OnAttach(v, m) end
+end
+-- the cat wears this cat's looks, with the candle helmet in place of a hat and the pick in place of
+-- its weapons (again when another cat is picked while the mine is open, and each time the view shows)
+UM.MINE_BARE = { "head", "main", "off" }
+function UM.ApplyLook()
+  local v = UM.v
+  if not v then return end
+  v.lookClass = TCF.db and TCF.db.class
+  local ok, look = pcall(TCF.GetAppearance, TCF)
+  if ok and type(look) == "table" then
+    local l = {}
+    for k, x in pairs(look) do l[k] = x end
+    for _, k in ipairs(UM.MINE_BARE) do l[k] = nil end
+    pcall(v.cat.ApplyAppearance, v.cat, l)
+  end
 end
 function UM.TintPick()
   local v = UM.v
@@ -982,16 +1036,21 @@ function UM.OnUpdate(view, e)
   e = tonumber(e) or 0
   if e < 0 then e = 0 elseif e > UM.MAX_STEP then e = UM.MAX_STEP end
   local m = TCF:Miner()
-  if m ~= v.m then UM.Attach(m) end
+  if m ~= v.m then UM.Attach(m)
+  elseif v.lookClass ~= TCF.db.class then UM.ApplyLook(); v.panelDirty = true end
   -- a release missed outside the playfield never leaves the cat swinging
   if v.pressed and IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then UM.Lift() end
   m:Step(e)
   UM.HandleEvents(m)
   UM.Render(e)
+  -- the panel: at once after an event that changes it, and once a second when anything it shows has changed
+  -- (a number made from what it reads: the once-a-second look makes no garbage)
   v.panelT = (v.panelT or 0) - e
-  if v.panelDirty or v.panelT <= 0 then
+  if v.panelDirty or (v.panelT <= 0 and UM.PanelChanged and UM.PanelChanged(v, m)) then
     v.panelT, v.panelDirty = 1, nil
     if UM.RefreshPanel then UM.RefreshPanel() end
+  elseif v.panelT <= 0 then
+    v.panelT = 1
   end
 end
 
@@ -1010,7 +1069,7 @@ end
 
 function UM.Build(win)
   local v = MK.Takeover(win, {
-    key = "mine", title = "The Fargodeep Claim", sub = "", icon = "INV_Pick_02",
+    key = "mine", title = "The Fargodeep Claim", sub = "", wideSub = true,
     backTip = "Back to the Professions page. Your cat stays right where it is, and you can come back at any time.",
     onOpen = function(view) UM.OnOpened(view) end,
     onClose = function(view) UM.OnClosed(view) end,
@@ -1022,6 +1081,7 @@ function UM.Build(win)
   if UM.BuildPanel then UM.BuildPanel(v) end
   v:SetScript("OnUpdate", function(self, e) UM.OnUpdate(self, e) end)
   v:SetScript("OnHide", function() UM.Lift() end)
+  v:SetScript("OnShow", function() if UM.v and UM.v.m then UM.ApplyLook(); UM.v.panelDirty = true end end)
   return v
 end
 

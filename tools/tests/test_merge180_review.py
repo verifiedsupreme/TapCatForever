@@ -96,11 +96,17 @@ def _gone(seed, load_addon):
   SlashCmdList.TAPCATFOREVER("delve")
   local said = table.concat(printed, " ", was + 1)
   ck(said:find("/tapcat - open window", 1, true) and not said:find("delve", 1, true), "/tcf delve only shows the commands: " .. said)
-  -- the window: no take-over views of theirs (1.9.0 brings the plumbing back for the mine screen only)
-  for _, v in ipairs(T.TAKEOVERS or {}) do ck(v.key == "mine", "a take-over view of theirs: " .. tostring(v.key)) end
+  -- the window: no take-over views of theirs (1.9.0 brings the plumbing back for the mine screen only),
+  -- checked once the window and the mine screen are made
   T:CreateWindow()
   local win = T.window
   win:Show()
+  local mineA = #_frames
+  ck(T:OpenMine(), "the mine screen opens")
+  local mineB = #_frames   -- (the mine's own frames: its texts name the Fargodeep Claim)
+  ck(#(T.TAKEOVERS or {}) >= 1, "the mine's take-over view is made")
+  for _, v in ipairs(T.TAKEOVERS or {}) do ck(v.key == "mine", "a take-over view of theirs: " .. tostring(v.key)) end
+  T.mineView:Close()
   ck(not win.Takeover or win:Takeover() == nil, "no take-over view open")
   win:SelectTab(win.TAB_PROFESSIONS)
   local page = win.parts.pages[win.TAB_PROFESSIONS]
@@ -123,9 +129,11 @@ def _gone(seed, load_addon):
     end
   end
   for i = 1, 14 do if win.parts.pages[i] then pcall(win.SelectTab, win, i); pcall(win.Refresh, win) end end
-  for _, f in ipairs(_frames) do
-    local w = badText(f.text)
-    ck(not w, "a text with '" .. tostring(w) .. "': " .. tostring(f.text))
+  for i, f in ipairs(_frames) do
+    if i <= mineA or i > mineB then
+      local w = badText(f.text)
+      ck(not w, "a text with '" .. tostring(w) .. "': " .. tostring(f.text))
+    end
   end
 """, "nothing left")
 

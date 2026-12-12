@@ -11,7 +11,11 @@
 #     the cat (dig, hold, lamp)
 #   - the readout names the hovered block, its hits (and hits left) and its drops
 #   - the side panel: NEXT (Clay Furnace first), the pick card, the depth bar and the things to place
-#   - the Map draws the dug tunnels as runs (a shaft is one piece a chunk) and zooms with the wheel
+#   - the Map draws the dug tunnels as rectangles (a shaft is one piece), never leaves a tunnel out (a
+#     40,000-cell dig, and a coarser map past the cap), and zooms with the wheel
+#   - more lamps than glows near the view: every lamp still lights its cells
+#   - the sign has room for its title and "where, Deepest" line; the readout and the hint never meet
+#   - the mine cat holds the pick, not its weapons, and changes with the cat picked while it is open
 #   - the mouse wheel looks around, and the view drifts back once the cat moves
 #   - no frame or texture is made per dig after a warm-up, and frames of a standing or walking cat make
 #     no garbage
@@ -54,6 +58,21 @@ def check(seed, load_addon):
       ck(v.m == m and v.baseR == U.CAM_MIN, "the view shows the cat at the mouth, the sky above: " .. tostring(v.baseR))
       ck(#v.slots == U.SC * U.SR and U.SC * U.CELL >= U.FIELD_W and U.SR * U.CELL >= U.FIELD_H, "17 x 11 slots cover the playfield")
       ck((v.signSub or ""):find("Deepest", 1, true) ~= nil, "the sign says where the cat is: " .. tostring(v.signSub))
+      -- the title beside Back, the "where, Deepest" line under both at the sign's whole width (Friz at 10 px:
+      -- about 5.4 px a letter)
+      ck(v.sign.titleW >= 160 and v.sign.subW >= 270, "the sign has room: " .. v.sign.titleW .. " " .. v.sign.subW)
+      ck(#"Fargodeep Copper Seams, row 55. Deepest: row 305" * 5.4 <= v.sign.subW, "the longest sign line fits")
+      -- the mine cat: the pick in its paws, not its own weapons
+      T:SetClass("WARRIOR")
+      for _ = 1, 3 do frame(0.05) end
+      ck(v.lookClass == "WARRIOR", "the look follows the cat picked while the mine is open: " .. tostring(v.lookClass))
+      local tex = v.cat.tex or {}
+      ck(not (tex.main_a and tex.main_a:IsShown()) and not (tex.off_a and tex.off_a:IsShown()) and not (tex.offw_a and tex.offw_a:IsShown()),
+        "the mine cat holds no weapon or shield")
+      ck(v.pick[1]:IsShown() and v.pick[2]:IsShown(), "it holds the pick")
+      T:SetClass("MAGE")
+      for _ = 1, 3 do frame(0.05) end
+      ck(v.lookClass == "MAGE", "and back")
       v.back.scripts.OnClick(v.back)
       ck(not v:IsOpen() and not v:IsShown() and page:IsShown(), "Back closes it and the page comes back")
       SlashCmdList.TAPCATFOREVER("mine")
@@ -169,6 +188,44 @@ def check(seed, load_addon):
           cl:SetItem(lr, lc, nil)
         end
       end
+      -- more lamps than glows: candles all over the rows above the view and lanterns every 4 cells in it;
+      -- every lantern in view still lights the cells beside it (the light has no cap)
+      do
+        local cl = m.claim
+        m:Teleport(-1, 300)
+        v.snap = true
+        for _ = 1, 3 do frame(0.05) end
+        local placed = {}
+        local function put(r, c, code) cl:SetItem(r, c, code); placed[#placed + 1] = { r, c } end
+        local top = 120
+        for r = top - 6, top - 1 do for c = 290, 330, 2 do put(r, c, "c") end end
+        local lanterns = {}
+        for r = top + 2, top + 8, 4 do
+          for c = 292, 308, 4 do put(r, c, "n"); lanterns[#lanterns + 1] = { r, c } end
+        end
+        m:Teleport(top - 1, 300)
+        cl:SetDug(top - 1, 300, true)
+        v.snap = true
+        for _ = 1, 3 do frame(0.05) end
+        ck(U.nLamps > U.LAMPS_MAX, "more lamps near the view than glows: " .. tostring(U.nLamps))
+        local dark = 0
+        for _, p in ipairs(lanterns) do
+          local j, i = p[1] - v.baseR, p[2] - v.baseC + 1
+          if j >= 0 and j < U.SR and i >= 0 and i < U.SC then
+            local sl = v.slots[j * U.SC + i + 1]
+            if not (sl and sl.fa <= 0.2) then dark = dark + 1 end
+          end
+        end
+        ck(dark == 0, "every lantern in view lights the cell beside it: " .. dark .. " dark")
+        local glowsShown = 0
+        for k = 1, U.LAMPS_MAX do if v.lampGlows[k]:IsShown() then glowsShown = glowsShown + 1 end end
+        ck(glowsShown == U.LAMPS_MAX, "the glows are all in use: " .. glowsShown)
+        for _, p in ipairs(placed) do cl:SetItem(p[1], p[2], nil) end
+        cl:SetDug(top - 1, 300, false)
+        m:Teleport(-1, 0)
+        v.snap = true
+        for _ = 1, 3 do frame(0.05) end
+      end
       -- dug tunnels stay drawn (dim) once the cat is gone
       m:Teleport(-1, 0)
       v.snap = true
@@ -215,6 +272,8 @@ def check(seed, load_addon):
         ck(v.haul[1] == "mn_malachite" and v.trip == trip0 + 1, "the gem landed and counts")
         local s = v.haulSlots[1]
         ck(s:IsShown() and s.count:GetText() == tostring(T:ProfState().mats.mn_malachite) and s.label:GetText() == "Malachite", "its haul slot shows the Bag's count")
+        -- the names under the slots get the slot's whole step and two lines, and the slots end before the buttons
+        ck(U.HAUL_STEP - 2 >= 54 and U.HAUL_X + (U.HAUL_N - 1) * U.HAUL_STEP + U.HAUL_SLOT <= 512, "the haul slots and their names fit")
         ch.cells[i] = was
         -- Simple drops: no flight, the count goes straight up
         T.db.ui.mineSimpleDrops = true
@@ -243,12 +302,24 @@ def check(seed, load_addon):
         "NEXT: the Clay Furnace with its two materials: " .. tostring(v.nextTitle:GetText()))
       ck((v.nextBars[1].text:GetText() or ""):find("Clay", 1, true) or (v.nextBars[1].text:GetText() or ""):find("Rough Stone", 1, true), "a material bar: " .. tostring(v.nextBars[1].text:GetText()))
       ck(v.pickName:GetText() == "Old Kobold Pick" and (v.hitsBelow:GetText() or ""):find("hits", 1, true), "the pick card: " .. tostring(v.hitsBelow:GetText()))
+      ck((v.hitsWarn:GetText() or "") == "", "no warning in the Topsoil")
+      ck((v.hudPick:GetText() or ""):find("Dirt 1 hit,", 1, true) and not (v.hudPick:GetText() or ""):find(" 1 hits", 1, true), "the HUD says 1 hit: " .. tostring(v.hudPick:GetText()))
+      -- design 9.6: the Miner's Pick comes right after the Clay Furnace
+      ck(MN.NextGoal({ camp = { smelter = 1 }, up = { pick = 1 } }) == "Miner's Pick", "after the Clay Furnace: the Miner's Pick")
       m.sv.up.pick = 1
       m:Teleport(150, 0)
       m.claim:SetDug(150, 0, true)
       m:Teleport(150, 0)
       U.RefreshPanel()
-      ck((v.hitsHere:GetText() or ""):find("Too hard for your pick", 1, true), "two layers too deep: too hard: " .. tostring(v.hitsHere:GetText()))
+      ck((v.hitsWarn:GetText() or ""):find("Too hard for your pick", 1, true) and (v.hitsHere:GetText() or ""):find("Granite here: %d+ hits"),
+        "two layers too deep: too hard, on a line of its own: " .. tostring(v.hitsHere:GetText()) .. " / " .. tostring(v.hitsWarn:GetText()))
+      -- the hit lines use the short layer names, so they fit 200 px (about 5.4 px a letter)
+      for i = 1, #MN.LAYERS - 1 do
+        local L, nb = MN.LAYERS[i], MN.LAYERS[i + 1]
+        local rock = MN.BLOCKS[MN.B[L.rock[1][1]]].name
+        ck(#(rock .. " here: 99 hits") * 5.4 <= 200 and #(nb.short .. " below: 99-99 hits") * 5.4 <= 200, "the hit lines fit: layer " .. i)
+      end
+      ck(#"Too hard for your pick below" * 5.4 <= 200, "the warning fits")
       ck((v.depthText:GetText() or ""):find("layer 4 of 7", 1, true), "the depth bar: " .. tostring(v.depthText:GetText()))
       m:Teleport(-1, 0)
       ck(T:TestBoost("minepicks"), "every pick")
@@ -267,7 +338,7 @@ def check(seed, load_addon):
         v.btnMap.scripts.OnClick(v.btnMap)
         local mp = v.map
         ck(v.mapShown and mp.frame:IsShown(), "Map opens")
-        ck(mp.nRuns >= 3 and mp.nRuns <= 8, "a shaft is one piece a chunk, a tunnel a piece a chunk: " .. mp.nRuns)
+        ck(mp.nRuns >= 3 and mp.nRuns <= 8 and mp.grain == 1, "a shaft is one piece, the tunnel another: " .. mp.nRuns)
         ck(mp.catPin:IsShown(), "the cat's pin")
         local z0 = mp.zoom
         mp.frame.scripts.OnMouseWheel(mp.frame, 1)
@@ -277,9 +348,75 @@ def check(seed, load_addon):
         ck(m.sv.stats.blocks == cb and not m.swinging, "clicks don't dig through the map")
         mp.frame.scripts.OnMouseDown(mp.frame, "LeftButton")
         ck(not v.mapShown, "a click closes it")
+        -- a big mine: 40,000 cells dug like a player following ore (a random walk); every one is drawn
+        local cl = m.claim
+        local touched, cells = {}, {}
+        math.randomseed(3)
+        local r, c, dr, dc, n = 0, 0, 1, 0, 0
+        local dugSet = {}
+        while n < 40000 do
+          local key = r * 2048 + c
+          if not dugSet[key] then
+            dugSet[key] = true
+            n = n + 1
+            cells[n] = key
+            local cy, cx = math.floor(r / 16), math.floor(c / 16)
+            local ck2 = cy * 64 + (cx - MN.CX_MIN)
+            cl:Bits("dug", ck2)[(r - cy * 16) * 16 + (c - cx * 16)] = true
+            touched[ck2] = true
+          end
+          local x = math.random()
+          if x < 0.15 then dr, dc = 0, (math.random() < 0.5 and 1 or -1)
+          elseif x < 0.22 then dr, dc = 1, 0
+          elseif x < 0.25 then dr, dc = -1, 0 end
+          r, c = math.max(0, math.min(300, r + dr)), math.max(-500, math.min(500, c + dc))
+        end
+        for k2 in pairs(touched) do cl:Write("dug", k2) end
+        local function covered(grain)
+          local cov = {}
+          for k2 = 1, mp.nRuns do
+            local t = mp.runs[k2]
+            ck(t:IsShown(), "a map piece in use shows")
+          end
+          -- the rectangles, back in cells (U.MapRect gives the k-th one in cells)
+          for k2 = 1, mp.nRuns do
+            local r0, c0, w, h = U.MapRect(k2)
+            for rr = r0, r0 + h - 1 do for cc = c0, c0 + w - 1 do cov[rr * 2048 + cc] = true end end
+          end
+          local miss = 0
+          for k2 = 1, n do if not cov[cells[k2]] then miss = miss + 1 end end
+          return miss
+        end
+        m.sv.stats.blocks = m.sv.stats.blocks + n
+        U.OpenMap()
+        ck(mp.grain == 1 and mp.nRuns <= U.MAP_MAX, "a 40,000-cell mine fits the map at full detail: " .. mp.nRuns .. " pieces")
+        ck(covered() == 0, "every dug cell of it is on the map")
+        U.CloseMap()
+        -- past the cap the map is made coarser, and still leaves nothing out
+        local cap = U.MAP_MAX
+        U.MAP_MAX = 300
+        m.sv.stats.blocks = m.sv.stats.blocks + 1
+        U.OpenMap()
+        ck(mp.grain > 1 and mp.nRuns <= 300, "past the cap: a coarser map: grain " .. mp.grain .. ", " .. mp.nRuns .. " pieces")
+        ck(covered() == 0, "the coarser map still shows every dug cell")
+        U.CloseMap()
+        U.MAP_MAX = cap
+        T:TestBoost("minereset")
+        for _ = 1, 3 do frame(0.05) end
+        m = v.m
       end
 
       ------------------------------------------------ compact: the panel folds into the HUD, the cursor still maps
+      -- record the scales and points the code sets (the harness keeps none)
+      for _, f in ipairs({ win, v, v.holder }) do
+        local orig = f.SetScale
+        f.SetScale = function(self, sc) self._sc = sc; if orig then return orig(self, sc) end end
+      end
+      for _, f in ipairs({ v.grid, v.holder }) do
+        local orig = f.SetPoint
+        f.SetPoint = function(self, a, rel, b, x, y) self._pt = { x or 0, y or 0 }; if orig then return orig(self, a, rel, b, x, y) end end
+      end
+      v.fR, v.fC = nil, nil   -- (the grid is placed again on the next frame)
       win:SetCompact(true)
       ck(v.compact and v.fs == U.COMPACT_SCALE and v.hud:IsShown() and not v.panel:IsShown(), "compact: the HUD row, no side panel")
       m:Teleport(-1, 5)
@@ -287,11 +424,21 @@ def check(seed, load_addon):
       for _ = 1, 3 do frame(0.05) end
       local C = T.WIN_COMPACT
       local k = C.CW / 888
-      ES = U.COMPACT_SCALE * k
+      -- the field's scale is the window's, the view's and the holder's, as they were set
+      ES = (win._sc or 1) * (v._sc or 1) * (v.holder._sc or 1)
+      ck(math.abs(ES - (win._sc or 1) * k * U.COMPACT_SCALE) < 1e-6, "compact: the view is scaled by k and the playfield to the width: " .. ES)
       L0, T0 = 50 / ES, 500 / ES
-      cursorAt(m.r + 1, m.c + 1)
+      -- put the cursor on the middle of the texture that draws a cell (the slot's place on the grid, and the
+      -- grid's place as it was set), and the cursor must find that cell
+      local function drawnAt(r, c)
+        local sl = v.slots[(r - v.baseR) * U.SC + (c - v.baseC) + 1]
+        local gp = v.grid._pt
+        return gp[1] + sl.x + U.CELL / 2, -(gp[2] + sl.y) + U.CELL / 2
+      end
+      local dx, dy = drawnAt(m.r + 1, m.c + 1)
+      GetCursorPosition = function() return (L0 + dx) * ES, (T0 - dy) * ES end
       cr, cc, inside = U.CursorCell()
-      ck(inside and cr == m.r + 1 and cc == m.c + 1, "compact: the cursor finds its cell: " .. tostring(cr) .. "," .. tostring(cc))
+      ck(inside and cr == m.r + 1 and cc == m.c + 1, "compact: the cursor finds the cell drawn under it: " .. tostring(cr) .. "," .. tostring(cc))
       held = true
       cursorAt(m.r + 1, m.c)
       v.hit.scripts.OnMouseDown(v.hit, "LeftButton")
@@ -302,7 +449,11 @@ def check(seed, load_addon):
       -- a drop from a cell flies from where it is drawn: the root point of a cell is the playfield's, scaled
       local gx, gy = U.CellXY(m.r, m.c)
       local rx, ry = U.GridToRoot(gx, gy)
-      ck(math.abs(ry - (U.HUD_H + gy - v.fR * U.CELL) * v.fs) < 1e-6 and math.abs(rx - (gx - v.fC * U.CELL) * v.fs) < 1e-6, "compact: drops start where the block is drawn")
+      local hx, hy = drawnAt(m.r, m.c)
+      local hp = v.holder._pt
+      local fsc = v.holder._sc or 1
+      ck(math.abs(rx - (hp[1] + hx) * fsc) < 1e-6 and math.abs(ry - (-hp[2] + hy) * fsc) < 1e-6,
+        "compact: drops start where the block is drawn: " .. rx .. "," .. ry .. " vs " .. (hp[1] + hx) * fsc .. "," .. (-hp[2] + hy) * fsc)
       ck(math.abs(v.bagY - (U.HUD_H + U.FIELD_H + U.STATUS_H + 4 + 30) * v.fs) < 1e-6, "compact: the Bag is under the playfield")
       ck(-C.PAGE_Y + (60 + U.COMPACT_VIEW_H) * k <= -C.PAGE_BOTTOM + 8, "compact: the mine fits above the level line: " .. (-C.PAGE_Y + (60 + U.COMPACT_VIEW_H) * k) .. " <= " .. (-C.PAGE_BOTTOM + 8))
       win:SetCompact(false)
@@ -331,8 +482,8 @@ def check(seed, load_addon):
         local dug = m.sv.stats.blocks
         ck(dug >= 15, "dug a good stretch: " .. dug)
         ck(#_frames == n0, "no frame or texture made while digging: " .. (#_frames - n0) .. " new")
-        -- garbage: a cat standing, then walking, with the cursor over the mine
-        v.panelT = 1e9
+        -- garbage: a cat standing, then walking, with the cursor over the mine (the panel still refreshes
+        -- once a second)
         cursorAt(m.r, m.c + 1)
         for _ = 1, 20 do frame(0.05) end
         collectgarbage("collect")
@@ -347,8 +498,9 @@ def check(seed, load_addon):
         kb0 = collectgarbage("count")
         for _ = 1, 40 do frame(0.033) end
         kb1 = collectgarbage("count")
-        ck(kb1 - kb0 < 4, string.format("a walking cat makes (almost) no garbage: %.2f KB", kb1 - kb0))
-        v.panelT = 0
+        -- (4 KB for the readout as the hovered cell changes, and up to 1 KB for the panel's refresh once a
+        -- second while the cat's place changes what it says)
+        ck(kb1 - kb0 < 5, string.format("a walking cat makes (almost) no garbage: %.2f KB", kb1 - kb0))
       end
 
       ------------------------------------------------ hints and cards: once, and the boost brings them back
@@ -357,11 +509,27 @@ def check(seed, load_addon):
         sv.tips = { dig = true, hold = true, chest = true }
         frame(0.3)
         ck(v.hintText == U.HINTS.lamp, "after the kobold chest: the lamp hint: " .. tostring(v.hintText))
+        ck(v.hintW >= #U.HINTS.lamp * 5.4 and v.statusW + v.hintW + 14 <= U.FIELD_W - 12, "the lamp hint gets its width, the readout the rest: " .. v.hintW .. " " .. v.statusW)
         U.Tip(m, "lamp")
         frame(0.3)
         ck(v.hintText ~= U.HINTS.lamp, "placing a lamp ends it")
         ck(sv.seenMats and sv.seenMats.mn_dirt, "the goods whose card was shown are remembered")
         ck(T:TestBoost("minetips") and sv.tips == nil and sv.seenMats == nil, "the boost shows them again")
+        -- Go to camp ends the climbing hint (a cat that never climbs would see it for good)
+        sv.tips = { dig = true, hold = true, vein = true, chest = true, lamp = true }
+        m:Teleport(10, 0); m.claim:SetDug(10, 0, true); m:Teleport(10, 0)
+        frame(0.3)
+        ck(v.hintText == U.HINTS.climb, "deep down: the climbing hint: " .. tostring(v.hintText))
+        m:GoCamp()
+        for _ = 1, 50 do frame(0.05) end
+        ck(sv.tips.climb and v.hintText == "", "after Go to camp it is done: " .. tostring(v.hintText))
+        sv.tips, sv.seenMats = nil, nil
+        -- the first-time cards say something for every good the camp makes, and the burrow's candles
+        ck(MN.UseLine("mn_candle") and MN.UseLine("mn_candle"):find("Right-click", 1, true), "the candle's card says how to place one")
+        ck(not (MN.UseLine("mn_flint") or ""):find("Mortar", 1, true), "Flint is not used for Mortar")
+        for _, mt in ipairs(MN.MATS) do
+          if mt.group == "bars" and mt.key ~= "mn_bar_silver" and mt.key ~= "mn_mortar" then ck(MN.UseLine(mt.key), "a card line for " .. mt.key) end
+        end
         ck(T:TestBoost("minesimple") and T.db.ui.mineSimpleDrops and T:TestBoost("minesimple") and not T.db.ui.mineSimpleDrops, "the Simple drops boost")
       end
 

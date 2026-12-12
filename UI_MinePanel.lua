@@ -24,9 +24,12 @@ local ART = UM.ART
 
 local HAUL_N = 6
 UM.HAUL_N = HAUL_N
+-- the haul slots: 36 px, 56 apart from x 188 (the last ends at 504, before the buttons at 520); a name
+-- gets the slot's whole step and two lines of 9 px under it, inside the bar's 60 px
+UM.HAUL_SLOT, UM.HAUL_X, UM.HAUL_STEP, UM.HAUL_STEP_COMPACT = 36, 188, 56, 46
 UM.FLY_N, UM.FLY_DUR, UM.FLY_ARC = 12, 0.45, 70
 UM.CARD_SECS = 2
-UM.MAP_MAX = 2500   -- map tunnel pieces at most (a run of dug cells each)
+UM.MAP_MAX = 6000   -- map pieces at most (a rectangle of dug cells each; past it the map is made coarser)
 
 local function level(f, parent, plus) MK.Level(f, parent, plus) end
 local function setText(fs, t)
@@ -135,9 +138,12 @@ function UM.BuildPanel(v)
   v.pickIcon = pickIcon
   v.pickName = Text(panel, "GameFontNormal", "", "LEFT"); v.pickName:SetPoint("TOPLEFT", 48, -194); v.pickName:SetWidth(160)
   v.pickSub = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.pickSub:SetPoint("TOPLEFT", 48, -212); v.pickSub:SetWidth(160)
-  v.hitsHere = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.hitsHere:SetPoint("TOPLEFT", 8, -236); v.hitsHere:SetWidth(200)
-  v.hitsBelow = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.hitsBelow:SetPoint("TOPLEFT", 8, -252); v.hitsBelow:SetWidth(200)
-  for _, fs in ipairs({ v.pickName, v.pickSub, v.hitsHere, v.hitsBelow }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
+  v.hitsHere = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.hitsHere:SetPoint("TOPLEFT", 8, -233); v.hitsHere:SetWidth(200)
+  v.hitsBelow = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.hitsBelow:SetPoint("TOPLEFT", 8, -246); v.hitsBelow:SetWidth(200)
+  -- "Too hard for your pick" gets its own line (the hit lines use the layers' short names)
+  v.hitsWarn = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.hitsWarn:SetPoint("TOPLEFT", 8, -259); v.hitsWarn:SetWidth(200)
+  v.hitsWarn:SetTextColor(1, 0.56, 0.31)
+  for _, fs in ipairs({ v.pickName, v.pickSub, v.hitsHere, v.hitsBelow, v.hitsWarn }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
   -- the layers, top to bottom, with a mark under the one the cat is in
   v.depthSegs = {}
   local segW = floor(198 / #MN.LAYERS)
@@ -220,12 +226,15 @@ function UM.BuildHaul(v)
   v.haulSlots = {}
   for i = 1, HAUL_N do
     local s = CreateFrame("Frame", nil, haul)
-    s:SetSize(40, 40)
+    s:SetSize(UM.HAUL_SLOT, UM.HAUL_SLOT)
     local bg = s:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.12, 0.1, 0.12, 0.9)
     s.icon = s:CreateTexture(nil, "ARTWORK"); s.icon:SetPoint("TOPLEFT", 2, -2); s.icon:SetPoint("BOTTOMRIGHT", -2, 2); s.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     s.count = Text(s, "NumberFontNormal", "", "RIGHT"); s.count:SetPoint("BOTTOMRIGHT", -2, 2)
-    s.label = Text(s, "GameFontHighlightSmall", "", "CENTER"); s.label:SetPoint("TOP", s, "BOTTOM", 0, -1); s.label:SetWidth(52)
-    if s.label.SetWordWrap then s.label:SetWordWrap(false) end
+    -- the name under the slot: a smaller font, and two lines for the long ones ("Azerothian / Diamond")
+    s.label = Text(s, "GameFontHighlightSmall", "", "CENTER"); s.label:SetPoint("TOP", s, "BOTTOM", 0, -1); s.label:SetWidth(UM.HAUL_STEP - 2)
+    if s.label.SetFont then s.label:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 9, "") end
+    if s.label.SetWordWrap then s.label:SetWordWrap(true) end
+    if s.label.SetMaxLines then s.label:SetMaxLines(2) end
     s.badge = Text(s, "GameFontNormalSmall", "", "CENTER"); s.badge:SetPoint("TOPRIGHT", 6, 6); s.badge:SetTextColor(0.6, 1, 0.6)
     s.badge:Hide()
     s:EnableMouse(true)
@@ -301,9 +310,11 @@ function UM.LayoutPanel(compact)
   -- the Bag button's centre in the root's units (where the drops fly to)
   v.bagX, v.bagY = 30 * fs, (hy + 30) * fs
   local shownSlots = compact and 4 or HAUL_N
-  local sx = compact and 58 or 196
+  local sx = compact and 58 or UM.HAUL_X
+  local step = compact and UM.HAUL_STEP_COMPACT or UM.HAUL_STEP
   for i, s in ipairs(v.haulSlots) do
-    s:ClearAllPoints(); s:SetPoint("TOPLEFT", haul, "TOPLEFT", sx + (i - 1) * (compact and 46 or 52), -4)
+    s:ClearAllPoints(); s:SetPoint("TOPLEFT", haul, "TOPLEFT", sx + (i - 1) * step, -3)
+    s.label:SetWidth(step - 2)
     s.allowed = i <= shownSlots
   end
   setShown(v.bagLabel, not compact); setShown(v.tripText, not compact)
@@ -502,8 +513,11 @@ end
 function UM.OnBreak(v, m, ev, d)
   UM.Tip(m, "dig")
   if (m.holdCount or 0) >= 2 or m.sv.stats.blocks >= 20 then UM.Tip(m, "hold") end
-  if ev.r < m.r or m.claim:Ladder(ev.r, ev.c) then UM.Tip(m, "climb") end
+  if ev.r < m.r or m.claim:Ladder(ev.r, ev.c) or m.sv.stats.blocks >= UM.CLIMB_DONE then UM.Tip(m, "climb") end
 end
+-- a cat that comes back up with Go to camp knows its way: the climbing hint goes too
+UM.CLIMB_DONE = 150   -- (and after this many blocks, however the cat got around)
+function UM.OnTravel(v, m, ev) UM.Tip(m, "climb") end
 function UM.OnChest(v, m, ev)
   if ev.a == "burrow" then
     UM.Tip(m, "chest")
@@ -583,6 +597,21 @@ function UM.HintNow(v, m)
 end
 
 ---------------------------------------------------------------- the side panel
+-- what the panel reads, as one number (the cat's row, the deepest row, the pick and upgrades, the camp,
+-- every mine good in the Bag)
+function UM.PanelSig(m)
+  local sv = m.sv
+  local up = sv.up
+  local s = m.r * 131 + m.c * 0.0137 + (sv.stats.deepest or 0) * 7 + (up.pick or 1) * 1009 + (up.whet or 0) * 10007 + (up.lamp or 0) * 3 + (up.haft or 0) * 5
+  local camp = type(sv.camp) == "table" and sv.camp or nil
+  if camp then for i, b in ipairs(MN.CAMP) do s = s + (tonumber(camp[b.key]) or 0) * (i * 100003) end end
+  local mats = bag()
+  for i, mt in ipairs(MN.MATS) do s = s + (mats[mt.key] or 0) * (i + 0.5) end
+  return s
+end
+function UM.PanelChanged(v, m)
+  return UM.PanelSig(m) ~= v.panelSig or m.selected ~= v.panelSel or bag() ~= v.panelMats
+end
 local costRows = {}
 function UM.RefreshPanel()
   local v = UM.v
@@ -628,24 +657,25 @@ function UM.RefreshPanel()
   local rockId = MN.B[here.rock[1][1]]
   local rockName = MN.BLOCKS[rockId].name
   local hHere = MN.Hits(MN.BlockH(rockId, max(here.top, m.r), Lh), power)
-  if hHere >= MN.N.TOO_HARD then
-    setText(v.hitsHere, string.format("|cffff9050%s here: %d hits. Too hard for your pick|r", rockName, hHere))
-  else
-    setText(v.hitsHere, string.format("|cff70e070%s here: %d %s|r", rockName, hHere, hHere == 1 and "hit" or "hits"))
-  end
+  local hitWord = hHere == 1 and "hit" or "hits"
+  local hardHere = hHere >= MN.N.TOO_HARD
+  setText(v.hitsHere, string.format("%s%s here: %d %s|r", hardHere and "|cffff9050" or "|cff70e070", rockName, hHere, hitWord))
   local below = MN.LAYERS[Lh + 1]
-  local hudPick = string.format("%s: %s %d hits", pick.name, rockName, hHere)
+  local hardBelow = false
+  local hudPick = string.format("%s: %s %d %s", pick.name, rockName, hHere, hitWord)
   if below then
     local bid = MN.B[below.rock[1][1]]
     local a = MN.Hits(MN.LayerH(Lh + 1, below.top), power)
     local b = MN.Hits(MN.LayerH(Lh + 1, below.bottom), power)
     local range = a == b and tostring(a) or (a .. "-" .. b)
-    local col = b >= MN.N.TOO_HARD and "|cffff9050" or "|cffbbbbbb"
-    setText(v.hitsBelow, string.format("%s%s below: %s hits%s|r", col, below.name, range, b >= MN.N.TOO_HARD and ". Too hard for your pick" or ""))
+    hardBelow = b >= MN.N.TOO_HARD
+    setText(v.hitsBelow, string.format("%s%s below: %s %s|r", hardBelow and "|cffff9050" or "|cffbbbbbb", below.short or below.name, range,
+      b == 1 and "hit" or "hits"))
     hudPick = hudPick .. string.format(", %s below %s", MN.BLOCKS[bid].name, range)
   else
     setText(v.hitsBelow, "|cffbbbbbbBedrock below.|r")
   end
+  setText(v.hitsWarn, hardHere and "Too hard for your pick here" or (hardBelow and "Too hard for your pick below" or ""))
   setText(v.hudPick, hudPick .. string.format(".  Layer %d of %d", Lh, #MN.LAYERS))
   -- the depth bar
   for i, t in ipairs(v.depthSegs) do t:SetAlpha(sv.reached[i] and 1 or 0.35) end
@@ -656,6 +686,7 @@ function UM.RefreshPanel()
   refreshItems(v.hudItems, m)
   v.haulDirty = true
   UM.TintPick()
+  v.panelSig, v.panelSel, v.panelMats = UM.PanelSig(m), m.selected, mats
 end
 
 function UM.NextTip(tt)
@@ -740,24 +771,87 @@ function UM.BuildMap(v)
   v.map = mapv
 end
 
--- the dug cells as runs (one texture each, from a pool that only grows when the mine does): within each
--- chunk, single cells that stack form a column run (a shaft is one piece a chunk), the rest row runs
-local VERT = {}
--- a dug cell of a chunk with no dug cell beside it in its row
-local function single(bits, rr, lc, CH)
-  local i = rr * CH + lc
-  return bits[i] and not (lc > 0 and bits[i - 1]) and not (lc < CH - 1 and bits[i + 1])
+-- the dug cells as rectangles (one texture each, from a pool that only grows when the mine does): each
+-- row's runs go across chunks, and a run with the same ends as the one in the row above makes that
+-- rectangle a row taller (a shaft is one piece, a wide room one piece). Nothing is ever left out: when a
+-- mine would need more than UM.MAP_MAX pieces, the map is made again from 2 x 2 cells (then 4 x 4 ...),
+-- each drawn when any of its cells was dug (at the Map's own size a cell is under a pixel anyway).
+local RR, RC, RW, RH = {}, {}, {}, {}
+local PA, PB, PK, CA, CB, CK = {}, {}, {}, {}, {}, {}
+local PRES, PBITS = {}, {}
+local function mapRects(sv, cl, g)
+  local CH = MN.CHUNK
+  local n, np = 0, 0
+  for cy = 0, MN.CY_MAX do
+    local nPres = 0
+    for ix = 0, 63 do
+      local ck = cy * 64 + ix
+      if sv.dug[ck] then nPres = nPres + 1; PRES[nPres] = ix; PBITS[nPres] = cl:Bits("dug", ck) end
+    end
+    for lr = 0, CH - 1, g do
+      local r = cy * CH + lr
+      if r > MN.ROW_MAX then break end
+      -- this row's runs (in units of g cells), left to right
+      local nc, runA, runB = 0, nil, nil
+      for p = 1, nPres do
+        local ix, bits = PRES[p], PBITS[p]
+        for lc = 0, CH - 1, g do
+          local lit = false
+          for dr = 0, g - 1 do
+            local b = (lr + dr) * CH + lc
+            for dc = 0, g - 1 do if bits[b + dc] then lit = true; break end end
+            if lit then break end
+          end
+          if lit then
+            local sc = (ix * CH + lc) / g
+            if runB and runB == sc - 1 then runB = sc
+            else
+              if runA then nc = nc + 1; CA[nc], CB[nc] = runA, runB end
+              runA, runB = sc, sc
+            end
+          end
+        end
+      end
+      if runA then nc = nc + 1; CA[nc], CB[nc] = runA, runB end
+      -- a run with the same ends as one in the row above grows that rectangle
+      local q = 1
+      for k = 1, nc do
+        local a, b = CA[k], CB[k]
+        while q <= np and PB[q] < a do q = q + 1 end
+        if q <= np and PA[q] == a and PB[q] == b then
+          local id = PK[q]
+          RH[id] = RH[id] + 1
+          CK[k] = id
+        else
+          n = n + 1
+          RR[n], RC[n], RW[n], RH[n] = r / g, a, b - a + 1, 1
+          CK[k] = n
+        end
+      end
+      for k = 1, nc do PA[k], PB[k], PK[k] = CA[k], CB[k], CK[k] end
+      np = nc
+    end
+    if nPres == 0 then np = 0 end
+  end
+  return n
+end
+-- the k-th map piece in cells: row, column, width, height (for the tests)
+function UM.MapRect(k)
+  local g = UM.v.map.grain or 1
+  return RR[k] * g, RC[k] * g + MN.COL_MIN, RW[k] * g, RH[k] * g
 end
 function UM.BuildMapRuns()
   local v = UM.v
   local mp = v.map
   local cl = v.m.claim
   local sv = v.m.sv
-  local CH = MN.CHUNK
-  local k = 0
-  local function add(r, c, w, h)
-    if k >= UM.MAP_MAX then return end
-    k = k + 1
+  local g, n = 1, 0
+  while true do
+    n = mapRects(sv, cl, g)
+    if n <= UM.MAP_MAX or g >= MN.CHUNK then break end
+    g = g * 2
+  end
+  for k = 1, n do
     local t = mp.runs[k]
     if not t then
       t = mp.content:CreateTexture(nil, "ARTWORK")
@@ -765,53 +859,14 @@ function UM.BuildMapRuns()
       mp.runs[k] = t
     end
     t:ClearAllPoints()
-    t:SetPoint("TOPLEFT", mp.content, "TOPLEFT", c - MN.COL_MIN - 0.2, -(r - UM.CAM_MIN) + 0.2)
-    t:SetSize(w + 0.4, h + 0.4)
+    t:SetPoint("TOPLEFT", mp.content, "TOPLEFT", RC[k] * g - 0.2, -(RR[k] * g - UM.CAM_MIN) + 0.2)
+    t:SetSize(RW[k] * g + 0.4, RH[k] * g + 0.4)
     t:Show()
   end
-  for ck in pairs(sv.dug) do
-    local bits = cl:Bits("dug", ck)
-    local cy = floor(ck / 64)
-    local cx = ck - cy * 64 + MN.CX_MIN
-    local r0, c0 = cy * CH, cx * CH
-    for i = 0, CH * CH - 1 do VERT[i] = nil end
-    -- single cells that stack: column runs
-    for lc = 0, CH - 1 do
-      local lr = 0
-      while lr < CH do
-        if single(bits, lr, lc, CH) then
-          local e = lr
-          while e + 1 < CH and single(bits, e + 1, lc, CH) do e = e + 1 end
-          if e > lr then
-            for rr = lr, e do VERT[rr * CH + lc] = true end
-            add(r0 + lr, c0 + lc, 1, e - lr + 1)
-          end
-          lr = e + 1
-        else
-          lr = lr + 1
-        end
-      end
-    end
-    -- the rest: row runs
-    for lr = 0, CH - 1 do
-      local lc = 0
-      while lc < CH do
-        local i = lr * CH + lc
-        if bits[i] and not VERT[i] then
-          local e = lc
-          while e + 1 < CH and bits[i + (e + 1 - lc)] and not VERT[i + (e + 1 - lc)] do e = e + 1 end
-          add(r0 + lr, c0 + lc, e - lc + 1, 1)
-          lc = e + 1
-        else
-          lc = lc + 1
-        end
-      end
-    end
-  end
-  for i = k + 1, mp.nRuns do mp.runs[i]:Hide() end
-  mp.nRuns = k
+  for i = n + 1, mp.nRuns do mp.runs[i]:Hide() end
+  mp.nRuns, mp.grain = n, g
   mp.blocks = sv.stats.blocks
-  return k
+  return n, g
 end
 
 -- places the map for its zoom, the cat in the middle where it can be

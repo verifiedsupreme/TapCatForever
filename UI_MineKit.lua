@@ -288,18 +288,22 @@ function MK.Takeover(win, opts)
     ic:SetTexture(TCF.Icon and TCF.Icon(opts.icon) or opts.icon); ic:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     sign.icon = ic
   end
-  sign.title = U.Text(sign, "GameFontNormalLarge", opts.title or "", "LEFT"); sign.title:SetPoint("TOPLEFT", textX, -12)
+  -- wideSub: the Back button sits top right beside the title, and the line under them gets the sign's
+  -- whole width (the mine's "where you are, and the deepest row" line)
+  sign.title = U.Text(sign, "GameFontNormalLarge", opts.title or "", "LEFT"); sign.title:SetPoint("TOPLEFT", textX, opts.wideSub and -11 or -12)
   sign.title:SetTextColor(1, 0.86, 0.45)
   sign.sub = U.Text(sign, "GameFontHighlightSmall", opts.sub or "", "LEFT"); sign.sub:SetPoint("TOPLEFT", sign.title, "BOTTOMLEFT", 0, -2)
   sign.sub:SetTextColor(0.95, 0.88, 0.75)
   local backText = opts.backText or (cv.homeTab == win.TAB_PROFESSIONS and "Back to Professions" or "Back")
   cv.back = U.Button(sign, backText, MK.BACK_W, 22, function() cv:Close(); TCF:PlaySound("click") end)
-  cv.back:SetPoint("RIGHT", sign, "RIGHT", -14, 0)
+  if opts.wideSub then cv.back:SetPoint("TOPRIGHT", sign, "TOPRIGHT", -14, -8) else cv.back:SetPoint("RIGHT", sign, "RIGHT", -14, 0) end
   if cv.back.SetNormalFontObject then cv.back:SetNormalFontObject("GameFontNormalSmall"); cv.back:SetHighlightFontObject("GameFontHighlightSmall") end
   level(cv.back, sign, 2)
   sign.back = cv.back
   local textW = 316 - textX - MK.BACK_W - 20
-  sign.title:SetWidth(textW); sign.sub:SetWidth(textW)
+  sign.titleW, sign.subW = textW, opts.wideSub and (316 - textX - 18) or textW
+  sign.title:SetWidth(sign.titleW); sign.sub:SetWidth(sign.subW)
+  if opts.wideSub then sign.sub:ClearAllPoints(); sign.sub:SetPoint("TOPLEFT", sign, "TOPLEFT", textX, -36) end
   if sign.title.SetWordWrap then sign.title:SetWordWrap(false); sign.sub:SetWordWrap(false) end
   cv.top = CreateFrame("Frame", nil, cv); cv.top:SetSize(870, 26); cv.top:SetPoint("TOPLEFT", 9, -4)
   cv.area = CreateFrame("Frame", nil, cv); cv.area:SetSize(870, 456); cv.area:SetPoint("TOPLEFT", 9, -32)
