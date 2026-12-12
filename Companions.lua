@@ -176,6 +176,12 @@ function TCF.CompanionGuildText(c)
 end
 
 function TCF:CompanionOwned(key) return self:CompanionState().owned[key] and true or false end
+-- (1.9.0) the companion of a tier that isn't out yet (Zul'Gurub's Swift Zulian Panther): not listed,
+-- counted or given until it is (TCF.TierHidden, Adventure.lua). Owning one keeps it on the list.
+function TCF:CompanionHidden(c)
+  if not (c and c.tier and TCF.TierHidden and TCF.TierHidden(c.tier)) then return false end
+  return not self:CompanionOwned(c.key)
+end
 function TCF:CompanionMissing(key) return TCF.companionMissing and TCF.companionMissing[key] and true or false end
 
 -- the companion this class's cat has chosen (nil: none)
@@ -271,6 +277,7 @@ function TCF:CompanionEarnFromClear(tierIdx, real, quiet)
   if not t and type(tierIdx) == "string" then for _, x in ipairs(TCF.TIERS or {}) do if x.key == tierIdx then t = x end end end
   if not (self.db and t) then return {} end
   if not t.raid and not real then return {} end
+  if t.advHidden and not real then return {} end   -- (1.9.0) not out yet in Adventure
   local s = self:CompanionState()
   local got = {}
   for _, c in ipairs(TCF.COMPANIONS) do
@@ -303,7 +310,9 @@ end
 -- the companions in the order the window lists them: owned first, then by price, earned ones last
 function TCF:CompanionList()
   local list = {}
-  for _, c in ipairs(TCF.COMPANIONS) do list[#list + 1] = c end
+  for _, c in ipairs(TCF.COMPANIONS) do
+    if not self:CompanionHidden(c) then list[#list + 1] = c end   -- (1.9.0)
+  end
   local owned = self:CompanionState().owned
   table.sort(list, function(a, b)
     local oa, ob = owned[a.key] and 1 or 0, owned[b.key] and 1 or 0

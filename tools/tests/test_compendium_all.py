@@ -51,7 +51,8 @@ def check(seed, load_addon):
         ck(catOf[it.slot] or cosSlots[it.slot], "a cosmetic in a Compendium category: " .. tostring(it.id) .. " (" .. tostring(it.slot) .. ")")
       end
 
-      -- companions: the Companions page lists them all, owned or not
+      -- companions: the Companions page lists them all, owned or not (1.9.0: not one of a zone that
+      -- isn't out yet, TCF:CompanionHidden)
       f.cat = "comp"; f.filter = "all"; f.page = 1; f:Refresh()
       ck(f.compView and f.compView:IsShown(), "the Companions page")
       local seen = {}
@@ -59,7 +60,10 @@ def check(seed, load_addon):
         f.page = p; f:Refresh()
         for _, c in ipairs(f.compView.cells) do if c:IsShown() and c.comp then seen[c.comp.key] = true end end
       end
-      for _, comp in ipairs(T.COMPANIONS) do ck(seen[comp.key], "a companion on the Companions page: " .. comp.name) end
+      for _, comp in ipairs(T.COMPANIONS) do
+        ck(seen[comp.key] or T:CompanionHidden(comp), "a companion on the Companions page: " .. comp.name)
+        ck(not (seen[comp.key] and T:CompanionHidden(comp)), "a companion not out yet off the page: " .. comp.name)
+      end
       -- choosing one you own from there
       T:BuyCompanion("orange"); T:SetCompanion(nil)
       f.page = 1; f:Refresh()

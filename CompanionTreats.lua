@@ -177,7 +177,7 @@ end
 function TCF:CompanionFavouritesFound()
   local n = 0
   for key in pairs(FS(self).favFound) do if TCF.COMPANION_BY_KEY[key] then n = n + 1 end end
-  return n, #TCF.COMPANIONS
+  return n, #self:CompanionList()   -- (1.9.0) not one that isn't out yet (TCF:CompanionHidden)
 end
 function TCF:CompanionFavouriteKnown(key) return FS(self).favFound[key] and true or false end
 

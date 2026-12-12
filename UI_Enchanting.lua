@@ -486,6 +486,7 @@ if TCF.RegisterTestBoost then
     for _, it in ipairs(TCF.GEAR_LIST) do
       local q = it.q or 0
       if not got[q] and TCF.REFORGE[q] and not it.crafted and not it.suffix and not it.retired and not it.custom
+        and not (TCF.GearFromHiddenTier and TCF.GearFromHiddenTier(it))
         and (it.req or 1) <= level and self:GearUsable(it, class) and TCF.ReforgedGear(it.id) then
         got[q] = true
         bag[it.id] = (bag[it.id] or 0) + 1

@@ -820,12 +820,12 @@ TCF.ACHIEVEMENTS = {
   { id = "frenzy100", name = "Button Masher",       stat = "frenzies", goal = 100,       coins = 400,   icon = "Ability_Druid_Berserk", item = "ach_bongo" },
   { id = "tps12",     name = "Speed Demon",         stat = "peakTPS",  goal = 12,        coins = 300,   icon = "Ability_Rogue_Sprint", item = "ach_shades" },
   { id = "pet100",    name = "Good Kitty",          stat = "pets",     goal = 100,       coins = 200,   icon = "INV_ValentinesCandy" },
-  { id = "adv1",      name = "Hogger Down",          stat = "advTier",  goal = 1,         coins = 100,   icon = "Ability_Hunter_Pet_Hyena" },
-  { id = "adv3",      name = "VanCleef's Downfall",  stat = "advTier",  goal = 5,         coins = 300,   icon = "INV_Misc_Bandana_03" },
-  { id = "adv6",      name = "Crusade's End",        stat = "advTier",  goal = 11,        coins = 800,   icon = "INV_Shield_03" },
-  { id = "adv9",      name = "Emperor's Fall",       stat = "advTier",  goal = 17,        coins = 2000,  icon = "INV_Crown_01" },
-  { id = "adv12",     name = "Ragnaros Falls",       stat = "advTier",  goal = 23,        coins = 5000,  icon = "Spell_Fire_Elemental_Totem" },
-  { id = "adv28",     name = "Naxxramas Conquered",  stat = "advTier",  goal = 28,        coins = 15000, icon = "Spell_Shadow_AbominationExplosion" },
+  { id = "adv1",      name = "Hogger Down",          stat = "advTier",  goal = 1,         coins = 100,   icon = "Ability_Hunter_Pet_Hyena", zone = "elwynn" },
+  { id = "adv3",      name = "VanCleef's Downfall",  stat = "advTier",  goal = 5,         coins = 300,   icon = "INV_Misc_Bandana_03", zone = "dm" },
+  { id = "adv6",      name = "Crusade's End",        stat = "advTier",  goal = 11,        coins = 800,   icon = "INV_Shield_03", zone = "sm" },
+  { id = "adv9",      name = "Emperor's Fall",       stat = "advTier",  goal = 17,        coins = 2000,  icon = "INV_Crown_01", zone = "brd" },
+  { id = "adv12",     name = "Ragnaros Falls",       stat = "advTier",  goal = 23,        coins = 5000,  icon = "Spell_Fire_Elemental_Totem", zone = "mc" },
+  { id = "adv28",     name = "Naxxramas Conquered",  stat = "advTier",  goal = 28,        coins = 15000, icon = "Spell_Shadow_AbominationExplosion", zone = "naxx" },
   { id = "boss50",    name = "Boss Slayer",          stat = "bossKills", goal = 50,       coins = 750,   icon = "INV_Misc_Bone_HumanSkull_01" },
   { id = "quest10",   name = "Errand Cat",           stat = "questsDone", goal = 10,      coins = 150,   icon = "INV_Misc_Note_01" },
   { id = "quest100",  name = "Hero of the Realm",    stat = "questsDone", goal = 100,     coins = 1500,  icon = "INV_Misc_Note_02" },
@@ -878,6 +878,9 @@ local STAT_TEXT = {
   casinoBlackjacks = "Get a blackjack in the Casino.", casinoCats = "Line up three cats on the Casino slots.",
   dungeons = "Defeat the last boss of %s real WoW dungeon(s) with the addon on.", raids = "Finish %s raid(s): a real WoW raid (its last boss) or a raid zone in Adventure.",
 }
+TCF.ACH_STAT_TEXT = STAT_TEXT
+-- (1.9.0) an advTier goal with a zone is that zone's place on the path, set once the tiers have loaded
+-- (Adventure.lua: zones that aren't out yet don't count)
 local CLEAR_NAMES = { gnomer = "Gnomeregan", zg = "Zul'Gurub", mc = "Molten Core", bwl = "Blackwing Lair", aq40 = "the Temple of Ahn'Qiraj", naxx = "Naxxramas (defeat Kel'Thuzad)" }
 for _, a in ipairs(TCF.ACHIEVEMENTS) do
   local clear = a.stat:match("^clear:(.+)$")

@@ -4,6 +4,7 @@ local _, TCF = ...
 
 -- Adventure tiers: real zones, dungeons and raids in level order.
 -- { key, name, minLevel, maxLevel, difficulty, raid, artFileID, loreFileID, bosses = {{name, displayID}}, mobs = {{name, displayID}} }
+-- advHidden = true: WoW: Forever doesn't have it yet, so Adventure goes around it (TCF.TierHidden, Adventure.lua)
 TCF.TIERS = {
   { key = "elwynn", name = "Elwynn Forest", min = 1, max = 10, diff = 6, raid = false, art = "bg_elwynn", lore = 0,
     bosses = { {"Morgaine the Sly", 3320}, {"Mother Fang", 2541}, {"Fedfennel", 175}, {"Gruff Swiftbite", 175}, {"Hogger", 384} },
@@ -68,7 +69,7 @@ TCF.TIERS = {
   { key = "strat", name = "Stratholme", min = 58, max = 60, diff = 61, raid = false, art = 608177, lore = 608255,
     bosses = { {"Baroness Anastari", 10698}, {"Ramstein the Gorger", 12818}, {"Nerub'enkan", 9793}, {"Cannon Master Willey", 10674}, {"Maleki the Pallid", 10546}, {"Baron Rivendare", 10729} },
     mobs = { {"Crimson Guardsman", 10492}, {"Plagued Ghoul", 24998}, {"Thuzadin Shadowcaster", 10631}, {"Skeletal Guardian", 9789}, {"Skeletal Berserker", 9784}, {"Mangled Cadaver", 10972}, {"Plague Ghoul", 559}, {"Ravaged Cadaver", 10974}, {"Thuzadin Necromancer", 10539}, {"Ghoul Ravener", 10626}, {"Crimson Gallant", 10512}, {"Thuzadin Acolyte", 10535}, {"Spectral Citizen", 10483}, {"Ghostly Citizen", 10478}, {"Fleshflayer Ghoul", 414} } },
-  { key = "zg", name = "Zul'Gurub", min = 60, max = 60, diff = 63, raid = true, art = 522348, lore = 526416,
+  { key = "zg", name = "Zul'Gurub", min = 60, max = 60, diff = 63, raid = true, art = 522348, lore = 526416, advHidden = true,
     bosses = { {"High Priest Venoxis", 15217}, {"High Priest Thekal", 15216}, {"High Priestess Jeklik", 15219}, {"Jin'do the Hexxer", 11311}, {"Bloodlord Mandokir", 11288}, {"Hakkar", 15295} },
     mobs = { {"Gurubashi Berserker", 14832}, {"Hakkari Priest", 11758}, {"Razzashi Serpent", 15182}, {"Zulian Crocolisk", 833}, {"Bloodseeker Bat", 14562}, {"Zulian Panther", 633}, {"Razzashi Adder", 15150}, {"Gurubashi Blood Drinker", 11080}, {"Zulian Tiger", 11031}, {"Razzashi Raptor", 2571}, {"Hooktooth Frenzy", 15101}, {"Gurubashi Axe Thrower", 11074}, {"Razzashi Venombrood", 14950}, {"Withered Mistress", 14981}, {"Gurubashi Champion", 11100} } },
   { key = "mc", name = "Molten Core", min = 60, max = 60, diff = 66, raid = true, art = 1396460, lore = 1396505,

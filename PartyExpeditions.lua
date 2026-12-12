@@ -95,7 +95,9 @@ local function placeList()
   for ti, t in ipairs(TCF.TIERS or {}) do
     if t.raid or (TCF.IsDungeonTier and TCF.IsDungeonTier(t)) then
       local p = { key = t.key, name = t.name, tier = ti, raid = t.raid and true or false, rec = rec(t.diff or 1) }
-      places[#places + 1] = p
+      -- (1.9.0) a tier that isn't out yet (TCF.TierHidden) can't be picked, but an invite or a party
+      -- expedition already under way from an older version still finds it
+      if not t.advHidden then places[#places + 1] = p end
       placeBy[p.key] = p
     end
   end

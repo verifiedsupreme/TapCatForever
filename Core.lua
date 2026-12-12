@@ -284,6 +284,9 @@ function TCF:InitDB()
     adv.bossKills = adv.bossKills or 0
     adv.cleared = adv.cleared or {}
     adv.newStages = adv.newStages or 0
+    -- (1.9.0) a cat saved in a tier that isn't out yet (Zul'Gurub) goes on to the next zone, its
+    -- progress kept (Adventure.lua)
+    if TCF.AdvLeaveHidden then TCF.AdvLeaveHidden(adv) end
     -- 1.5.3: levels stop at 60. A cat above it becomes 60 and keeps everything else.
     if cd.level >= TCF.MAX_LEVEL then cd.level, cd.xp = TCF.MAX_LEVEL, TCF.XPForLevel(TCF.MAX_LEVEL) end
     -- 1.5.3: the XP curve changed. A cat keeps the same share of its current level (never a full
@@ -1244,7 +1247,9 @@ function TCF:Legendaries()
     local seen = {}
     local function scan(list)
       for _, it in ipairs(list or {}) do
-        if it.q == 5 and not it.crafted and not it.retired and not seen[it] then seen[it] = true; legendaries[#legendaries + 1] = it end
+        if it.q == 5 and not it.crafted and not it.retired and not seen[it] and not (TCF.GearFromHiddenTier and TCF.GearFromHiddenTier(it)) then
+          seen[it] = true; legendaries[#legendaries + 1] = it
+        end
       end
     end
     for _, list in pairs(TCF.WORLD_POOL or {}) do scan(list) end
@@ -1282,7 +1287,7 @@ function TCF:RaidTiers(class, all)
   local upTo = adv and max(floor((adv.best or 0) / 100), adv.tier or 0) or 0
   local list, first = {}, nil
   for ti, t in ipairs(TCF.TIERS or {}) do
-    if t.raid then
+    if t.raid and not t.advHidden then   -- (1.9.0) not a raid that isn't out yet (TCF.TierHidden)
       first = first or ti
       if all or ti <= upTo then list[#list + 1] = ti end
     end
@@ -1307,7 +1312,7 @@ function TCF:DungeonTiers(class)
   local upTo = adv and max(floor((adv.best or 0) / 100), adv.tier or 0) or 0
   local list, first = {}, nil
   for ti, t in ipairs(TCF.TIERS or {}) do
-    if TCF.IsDungeonTier(t) then
+    if TCF.IsDungeonTier(t) and not t.advHidden then
       first = first or ti
       if ti <= upTo then list[#list + 1] = ti end
     end
@@ -1386,7 +1391,7 @@ function TCF:ChestGearPool(class, level, q)
     local hi = level + CHEST_UP
     for b = floor(max(0, lo) / 5), floor(hi / 5) do scan(TCF.WORLD_POOL[b], lo, hi) end
     for ti, t in ipairs(TCF.TIERS or {}) do
-      if not t.raid or level >= 55 then
+      if (not t.raid or level >= 55) and not t.advHidden then   -- (1.9.0) nothing from a tier that isn't out yet
         scan(TCF.TIER_POOL[ti], lo, hi)
         for _, list in pairs(TCF.BOSS_LOOT[ti] or {}) do scan(list, lo, hi) end
       end
@@ -1544,7 +1549,7 @@ function TCF:ChestGear(ch, rarity)
     for _ = 1, 6 do
       local ti = random(max(1, bestTier - 3), bestTier)
       local t = TCF.TIERS[ti]
-      local it = t and (not t.raid or level >= 55) and self:RollBossLoot(ti, random(#t.bosses))
+      local it = t and (not t.raid or level >= 55) and not t.advHidden and self:RollBossLoot(ti, random(#t.bosses))
       if it and it.q == q and (it.req or 0) <= level + CHEST_UP and (it.req or 0) >= level - CHEST_DOWN then gear = it; break end
     end
   end
@@ -1861,7 +1866,8 @@ function TCF:CountOwned(class)
   -- count toward the total only if this cat already owns them.
   local myRace = self:RaceItemForPlayer()
   for _, it in ipairs(TCF.ITEM_LIST) do
-    if it.source ~= "retired" then
+    -- (1.9.0) one only a hidden Adventure tier gives counts only when this cat has it (TCF.ItemFromHiddenTier)
+    if it.source ~= "retired" and not (TCF.ItemFromHiddenTier and TCF.ItemFromHiddenTier(it) and not mine[it.id]) then
       local owned = mine[it.id]
       if it.source ~= "race" or owned or (myRace and myRace.id == it.id) then
         total = total + 1
@@ -1882,6 +1888,9 @@ function TCF:GetStat(stat)
   elseif stat:match("^clear:") then
     local key = stat:sub(7)
     for ti, t in ipairs(TCF.TIERS) do
+      -- (1.9.0) a tier that isn't out yet is passed over, which moves a cat's best stage past it: it
+      -- counts only when it was really cleared (db.zonesCleared, Adventure.lua)
+      if t.key == key and t.advHidden then return (db.zonesCleared and db.zonesCleared[key]) and 1 or 0 end
       if t.key == key then
         local code = ti * 100 + #t.bosses * 2
         for _, cd in pairs(db.classData) do if cd.adv.best >= code then return 1 end end
@@ -1950,6 +1959,8 @@ function TCF:GetStat(stat)
       local b = cd.adv.best
       local bt = floor(b / 100)
       if bt >= 1 and TCF.TIERS[bt] and b < bt * 100 + #TCF.TIERS[bt].bosses * 2 then bt = bt - 1 end
+      -- (1.9.0) zones cleared on the path: a tier that isn't out yet doesn't count (TCF.AdvTierNumber)
+      if TCF.AdvTierNumber then bt = TCF.AdvTierNumber(bt) end
       best = max(best, bt)
       kills = kills + cd.adv.bossKills
     end
@@ -2150,7 +2161,9 @@ function TCF:TestCheat(kind)
     -- (1.7.4) every companion cat and Companion Stroll, for trying them out
     if self.CompanionState then
       local s = self:CompanionState()
-      for _, c in ipairs(TCF.COMPANIONS) do s.owned[c.key] = s.owned[c.key] or time() end
+      for _, c in ipairs(TCF.COMPANIONS) do
+        if not self:CompanionHidden(c) then s.owned[c.key] = s.owned[c.key] or time() end   -- (1.9.0)
+      end
       s.walk, s.walkShown = true, true
       if not self:CD().companion then self:CD().companion = TCF.COMPANIONS[1].key end
       self:Print("Test: every companion cat and Companion Stroll unlocked.", true)

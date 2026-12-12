@@ -1846,7 +1846,8 @@ TEST = r'''
       local oldLevel, oldTier, oldBest = cd.level, cd.adv.tier, cd.adv.best
       cd.level = 60
       local raids, firstRaid = {}, nil
-      for ti, t in ipairs(TCF.TIERS) do if t.raid then raids[ti] = true; firstRaid = firstRaid or ti end end
+      -- (1.9.0) Zul'Gurub isn't out yet: Molten Core is the first raid
+      for ti, t in ipairs(TCF.TIERS) do if t.raid and not t.advHidden then raids[ti] = true; firstRaid = firstRaid or ti end end
       local hoards0 = TCF.db.stats.hoards or 0
       TCF.db.keys.raid = 150
       TCF.openingAll = true
@@ -2003,12 +2004,12 @@ TEST = r'''
       -- (1.8.0) zone bosses: Prize Tickets on the clock (FairePouches.lua), every 5th drop a Strongbox
       local origClock = TCF.FaireClockDrop
       TCF.FaireClockDrop = function(self, m) paid[#paid + 1] = "clock"; return origClock(self, m) end
-      local zg = firstRaid
-      cd.adv.tier, cd.adv.stage = zg, 1
+      local raid1 = firstRaid
+      cd.adv.tier, cd.adv.stage = raid1, 1
       cd.adv.chestClock = 1e6
       -- (adv track: first kills now give their own chests, so these are repeat kills)
-      cd.adv.cleared[TCF.AdvStageCode(zg, 1)], cd.adv.cleared[TCF.AdvStageCode(2, 1)] = true, true
-      TCF:AdvMobKilled({ name = "High Priest Venoxis", boss = 1, level = 63 })
+      cd.adv.cleared[TCF.AdvStageCode(raid1, 1)], cd.adv.cleared[TCF.AdvStageCode(2, 1)] = true, true
+      TCF:AdvMobKilled({ name = TCF.TIERS[raid1].bosses[1][1], boss = 1, level = 63 })
       cd.adv.tier, cd.adv.stage = 2, 1
       cd.adv.chestClock = 1e6
       TCF:AdvMobKilled({ name = "Slark", boss = 1, level = 12 })
@@ -2135,7 +2136,7 @@ TEST = r'''
       local origAward = TCF.AwardChest
       TCF.AwardChest = function(self, key, src, ...) paid[#paid + 1] = key .. "@" .. tostring(src); return origAward(self, key, src, ...) end
       local firstRaid
-      for ti, t in ipairs(TCF.TIERS) do if t.raid and not firstRaid then firstRaid = ti end end
+      for ti, t in ipairs(TCF.TIERS) do if t.raid and not t.advHidden and not firstRaid then firstRaid = ti end end
       local function firstClear(ti)
         local t = TCF.TIERS[ti]
         local stage = TCF:AdvStages(ti)

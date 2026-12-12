@@ -674,6 +674,8 @@ end
 -- Boss loot: mostly items your class can use (80%), like real loot tables.
 function TCF:RollBossLoot(tier, boss, class)
   class = class or self.db.class
+  -- (1.9.0) nothing from a tier that isn't out yet (TCF.TierHidden, Adventure.lua)
+  if TCF.TierHidden and TCF.TierHidden(tonumber(tier) or 0) then return nil end
   local list = TCF.BOSS_LOOT[tier] and TCF.BOSS_LOOT[tier][boss]
   if not list or #list == 0 then list = TCF.TIER_POOL[tier] end
   if not list then return nil end
@@ -719,11 +721,12 @@ function TCF:RollWorldLoot(level, class, weights, tier)
         end
       end
     end
-    if tier then scan(TCF.TIER_POOL[tier]) end
+    -- (1.9.0) never the loot of a tier that isn't out yet (TCF.TierHidden, Adventure.lua)
+    if tier and not (TCF.TierHidden and TCF.TierHidden(tonumber(tier) or 0)) then scan(TCF.TIER_POOL[tier]) end
     for b = floor(max(0, lo) / 5), floor(hi / 5) do scan(TCF.WORLD_POOL[b]) end
     if wide and TCF.TIERS then
       for ti, t in ipairs(TCF.TIERS) do
-        if level >= t.min and level <= t.max then
+        if level >= t.min and level <= t.max and not t.advHidden then
           scan(TCF.TIER_POOL[ti])
           for _, list in pairs(TCF.BOSS_LOOT[ti] or {}) do scan(list) end
         end

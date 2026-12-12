@@ -543,7 +543,9 @@ function TCF:WardTooltip(tt, key, opts)
   tt:AddLine("Wards have their own slot: one at a time, on top of your potion and Well Fed.", 0.8, 0.8, 0.8, true)
   local zones = {}
   for _, t in ipairs(TCF.TIERS or {}) do
-    for _, e in ipairs(TCF.ZoneThreats(t)) do if e.school == it.school then zones[#zones + 1] = t.name end end
+    if not t.advHidden then   -- (1.9.0) not a zone that isn't out yet (TCF.TierHidden)
+      for _, e in ipairs(TCF.ZoneThreats(t)) do if e.school == it.school then zones[#zones + 1] = t.name end end
+    end
   end
   if #zones > 0 then tt:AddLine("Bosses it wards against: " .. table.concat(zones, ", ") .. ".", 0.6, 0.8, 1, true) end
   if not (opts and opts.noCount) then

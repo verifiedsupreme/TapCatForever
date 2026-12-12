@@ -149,7 +149,10 @@ local function zonesCleared(class)
     local adv = TCF:CD(class).adv
     local count = 0
     for i = 1, #(TCF.TIERS or {}) do
-      if (adv.best or 0) >= TCF.AdvStageCode(i, TCF:AdvStages(i)) then count = count + 1 else break end
+      -- (1.9.0) a tier that isn't out yet neither counts nor ends the run of cleared zones
+      if not (TCF.TierHidden and TCF.TierHidden(i)) then
+        if (adv.best or 0) >= TCF.AdvStageCode(i, TCF:AdvStages(i)) then count = count + 1 else break end
+      end
     end
     return count
   end)

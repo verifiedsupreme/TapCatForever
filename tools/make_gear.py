@@ -52,6 +52,10 @@ TIERS = [
     ("naxx",     "Naxxramas",                3456, 60, 60, 78, True,  754, "Kel'Thuzad", ["Patchwork Golem", "Plagued Ghoul", "Crypt Reaver", "Death Knight Captain"]),
 ]
 OUTDOOR_ART = {"elwynn": "bg_elwynn", "westfall": "bg_westfall"}  # pixel scenes in Art/
+# tiers WoW: Forever doesn't have yet: written with advHidden = true, so Adventure goes around them
+# (TCF.TierHidden in Adventure.lua). Take a key out to bring that tier back; tools/tests/test_adv_hidden.py
+# notices and then checks only that it is back.
+ADV_HIDDEN_TIERS = {"zg"}
 MAX_BOSSES = 6
 # bosses missing from the client model table borrow a look-alike's model
 BOSS_STAND_IN = {
@@ -224,6 +228,7 @@ def main():
         f.write("-- Do not edit by hand.\nlocal _, TCF = ...\n\n")
         f.write("-- Adventure tiers: real zones, dungeons and raids in level order.\n")
         f.write("-- { key, name, minLevel, maxLevel, difficulty, raid, artFileID, loreFileID, bosses = {{name, displayID}}, mobs = {{name, displayID}} }\n")
+        f.write("-- advHidden = true: WoW: Forever doesn't have it yet, so Adventure goes around it (TCF.TierHidden, Adventure.lua)\n")
         f.write("TCF.TIERS = {\n")
         missing = []
         for i, t in enumerate(TIERS):
@@ -251,8 +256,9 @@ def main():
                 boss_list.append((b, v))
             bosses = ", ".join("{%s, %d}" % (lua_str(b), v) for b, v in boss_list)
             mobs = ", ".join("{%s, %d}" % (lua_str(m), v) for m, v in mob_list)
-            f.write("  { key = %s, name = %s, min = %d, max = %d, diff = %d, raid = %s, art = %s, lore = %d,\n    bosses = { %s },\n    mobs = { %s } },\n"
-                    % (lua_str(key), lua_str(name), lo, hi, diff, "true" if raid else "false", bg_lua, lore, bosses, mobs))
+            f.write("  { key = %s, name = %s, min = %d, max = %d, diff = %d, raid = %s, art = %s, lore = %d,%s\n    bosses = { %s },\n    mobs = { %s } },\n"
+                    % (lua_str(key), lua_str(name), lo, hi, diff, "true" if raid else "false", bg_lua, lore,
+                       " advHidden = true," if key in ADV_HIDDEN_TIERS else "", bosses, mobs))
         f.write("}\n\n")
         f.write("-- Items: id, name, icon, quality(2-5), itemLevel, reqLevel, slot, type, stats, tier, boss, dropChance(per mille), classes\n")
         f.write("local G = TCF.AddGear\nTCF.GEAR_LIST = {}\n")

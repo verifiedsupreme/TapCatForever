@@ -279,7 +279,8 @@ def check(seed, load_addon):
       T.AdvLog = function(self, msg, ...) logged[#logged + 1] = tostring(msg); return advLog(self, msg, ...) end
       s.alch.buff = nil
       s.mats.w_charm_nature, s.mats.p_gnature = 0, 1
-      cd.adv.tier, cd.adv.stage = ZG, T:AdvStages(ZG)
+      -- (1.9.0) Sunken Temple, a nature zone Adventure goes to (Zul'Gurub isn't out yet: a cat there moves on)
+      cd.adv.tier, cd.adv.stage = tierOf("st"), T:AdvStages(tierOf("st"))
       T:AdvSpawn()
       local said = table.concat(logged, "\n")
       ck(T:WardActive() == nil and s.mats.p_gnature == 1 and T:PotionActive() == nil, "the toggle drinks no nature potion over the potion slot")

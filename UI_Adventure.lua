@@ -590,7 +590,9 @@ TCF.UI.Builders.adventure = function(page, win)
   end)
   local nextTier = Button(page, ">", 26, 22, function()
     local adv = TCF:CD().adv
-    TCF:AdvGoTo(adv.tier + 1, 1); win:Refresh()
+    local nextT = TCF.AdvNextTier(adv.tier)   -- (1.9.0) past a tier that isn't out yet
+    if nextT then TCF:AdvGoTo(nextT, 1) end
+    win:Refresh()
   end)
   nextTier:SetPoint("TOPRIGHT", -12, -12); prevTier:SetPoint("RIGHT", nextTier, "LEFT", -4, 0)
   local tierLabel = Text(page, "GameFontDisableSmall", "Zone", "RIGHT"); tierLabel:SetPoint("RIGHT", prevTier, "LEFT", -6, 0)
@@ -902,14 +904,17 @@ TCF.UI.Builders.adventure = function(page, win)
       short(st.dps), short(st.hp), short(st.armor), st.crit, st.ilvl, known))
     autoCB:SetChecked(adv.auto)
     local n = TCF:AdvStages(adv.tier)
-    prevStage:SetEnabled(adv.stage > 1 or adv.tier > 1)
-    nextStage:SetEnabled(TCF:AdvCanGoTo(adv.stage < n and adv.tier or adv.tier + 1, adv.stage < n and adv.stage + 1 or 1))
-    nextTier:SetEnabled(TCF:AdvCanGoTo(adv.tier + 1, 1))
+    -- (1.9.0) the zones before and after on the path, past a tier that isn't out yet
+    local nextT, prevT = TCF.AdvNextTier(adv.tier), TCF.AdvPrevTier(adv.tier)
+    prevStage:SetEnabled(adv.stage > 1 or prevT ~= nil)
+    if adv.stage < n then nextStage:SetEnabled(TCF:AdvCanGoTo(adv.tier, adv.stage + 1))
+    else nextStage:SetEnabled(nextT ~= nil and TCF:AdvCanGoTo(nextT, 1)) end
+    nextTier:SetEnabled(nextT ~= nil and TCF:AdvCanGoTo(nextT, 1))
     -- say what the next zone needs
-    local nt = TCF.TIERS[adv.tier + 1]
+    local nt = nextT and TCF.TIERS[nextT]
     if not nt then
       tierLabel:SetText("|cffaaaaaaLast zone|r")
-    elseif TCF:AdvCanGoTo(adv.tier + 1, 1) and TCF:CD().level >= TCF:AdvAutoLevel(adv.tier + 1) then
+    elseif TCF:AdvCanGoTo(nextT, 1) and TCF:CD().level >= TCF:AdvAutoLevel(nextT) then
       tierLabel:SetText("|cff20ff20Next: " .. nt.name .. " is open >|r")
     else
       local cleared = adv.best >= TCF.AdvStageCode(adv.tier, TCF:AdvStages(adv.tier))
@@ -920,7 +925,7 @@ TCF.UI.Builders.adventure = function(page, win)
         tierLabel:SetText(string.format("|cffffd100Next: %s (made for level %d, you're %d) >|r", nt.name, nt.min, lvl))
       end
     end
-    prevTier:SetEnabled(adv.tier > 1)
+    prevTier:SetEnabled(prevT ~= nil)
     local gap = TCF.AdvLevelGap and TCF:AdvLevelGap() or 0
     if gap >= TCF.ADV_GAP_WARN then
       gapText:SetText(string.format("Enemies here are %d levels above your cat: it hits much less and takes far more damage.", gap))
