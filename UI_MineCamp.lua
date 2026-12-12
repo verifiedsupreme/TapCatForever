@@ -64,9 +64,32 @@ local function matOf(key) return TCF.MAT_BY_KEY[key] end
 -- a good's name in the camp: dug ore keeps its "(dug)" (a Mining cat's Bag holds vein ore of the same
 -- name), and goods take the plural after a number above 1 (n nil: the plural, for a label)
 local function nameOf(key, n) return MN.MatName(key, n) end
--- "40 Bronze Bars and 30 Rough Stone" from cost rows (Coal last: "1 Iron Bar, 1 Glass and 1 Coal")
+-- (M5 review) about how wide a text is in GameFontNormal (the same estimate as the tests' est_width): the
+-- camp's one-line texts fit their width with it. scale: the font against GameFontNormal (10/12 for the small
+-- fonts). Only when a row or the status line is set, never per frame.
+local EST_NARROW, EST_SLIM = {}, {}
+for ch in ("il.,'|"):gmatch(".") do EST_NARROW[ch:byte()] = true end
+for ch in ("fjrt "):gmatch(".") do EST_SLIM[ch:byte()] = true end
+local function estW(text, scale)
+  local w = 0
+  for i = 1, #text do
+    local b = text:byte(i)
+    if EST_NARROW[b] then w = w + 3.5
+    elseif EST_SLIM[b] then w = w + 4.5
+    elseif b == 109 or b == 119 then w = w + 10          -- m w
+    elseif b == 77 or b == 87 then w = w + 11.5          -- M W
+    elseif b >= 65 and b <= 90 then w = w + 8.5
+    elseif b >= 48 and b <= 57 then w = w + 7
+    else w = w + 6.8 end
+  end
+  return w * (scale or 1)
+end
+UM.EstW = estW
+UM.SMALL = 10 / 12
+-- "40 Bronze Bars and 30 Rough Stone" from cost rows (Coal last: "1 Iron Bar, 1 Glass and 1 Coal"). room:
+-- the width (px, the small font) the list may take; a longer list names what fits, then "and 2 more"
 local PARTS = {}
-local function countList(rows, n)
+local function countList(rows, n, room)
   local k = 0
   for pass = 1, 2 do
     for i = 1, n do
@@ -75,6 +98,12 @@ local function countList(rows, n)
     end
   end
   local out = MN.JoinAnd(PARTS, k)
+  if room and k > 1 and estW(out, UM.SMALL) > room then
+    for keep = k - 1, 1, -1 do
+      out = table.concat(PARTS, ", ", 1, keep) .. string.format(" and %d more", k - keep)
+      if estW(out, UM.SMALL) <= room then break end
+    end
+  end
   for i = 1, k do PARTS[i] = nil end
   return out
 end
@@ -353,6 +382,8 @@ UM.CAMP_TABS = {
   { key = "decor", name = "Decor" },
 }
 UM.CAMP_ROWS, UM.CAMP_ROW_H = 6, 54
+-- (M5 review) a row's two small lines: from x 50 to just short of the buttons (504 - 6 - 96 - 6)
+UM.CAMP_LINE_W = 346
 local ROW_W = 504
 local BAR_W = 146
 -- the rows of every tab, made once: { kind, the thing }
@@ -421,8 +452,8 @@ local function rowFrame(parent, i)
   local bg = r:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.05 or 0.09)
   r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(36, 36); r.icon:SetPoint("TOPLEFT", 6, -8)
   r.name = U.Text(r, "GameFontNormal", "", "LEFT"); r.name:SetPoint("TOPLEFT", 50, -5); r.name:SetWidth(300)
-  r.sub = U.Text(r, "GameFontHighlightSmall", "", "LEFT"); r.sub:SetPoint("TOPLEFT", 50, -22); r.sub:SetWidth(320)
-  r.line = U.Text(r, "GameFontDisableSmall", "", "LEFT"); r.line:SetPoint("TOPLEFT", 50, -36); r.line:SetWidth(320)
+  r.sub = U.Text(r, "GameFontHighlightSmall", "", "LEFT"); r.sub:SetPoint("TOPLEFT", 50, -22); r.sub:SetWidth(UM.CAMP_LINE_W)
+  r.line = U.Text(r, "GameFontDisableSmall", "", "LEFT"); r.line:SetPoint("TOPLEFT", 50, -36); r.line:SetWidth(UM.CAMP_LINE_W)
   for _, fs in ipairs({ r.name, r.sub, r.line }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
   r.bars = {}
   for k = 1, 4 do
@@ -560,7 +591,7 @@ local function projectRow(r, sv, def, why, doneText, lockedLine)
     setText(r.sub, why == "done" and doneText or why)
     if why ~= "done" and lockedLine then setText(r.line, lockedLine)
     else
-      setText(r.line, why == "done" and "" or ("Takes " .. countList(costRows, n) .. "."))
+      setText(r.line, why == "done" and "" or ("Takes " .. countList(costRows, n, UM.CAMP_LINE_W - estW("Takes .", UM.SMALL)) .. "."))
     end
   end
   local left, could = MN.ProjectLeft(TCF, sv, def)
@@ -591,7 +622,9 @@ function UM.RefreshCampRow(r, e, sv, m)
     else
       local n = MN.CostRows(rc.ins, costRows)
       for k = 1, n do local row = costRows[k]; row[2] = floor(mats[row[1]] or 0) end
-      setText(r.line, string.format("You have %s: enough for %s.", countList(costRows, n), can == 1 and "1 batch" or (TCF.Commas(can) .. " batches")))
+      -- (M5 review) the count first: a long list loses its end, never the count
+      local head = string.format("Enough for %s: ", can == 1 and "1 batch" or (TCF.Commas(can) .. " batches"))
+      setText(r.line, head .. countList(costRows, n, UM.CAMP_LINE_W - estW(head .. ".", UM.SMALL)) .. ".")
     end
     r.btnA:SetText("Make"); r.btnA:SetEnabled(not why and can > 0); setShown(r.btnA, true)
     r.btnB:SetText("Make all"); r.btnB:SetEnabled(not why and can > 0); setShown(r.btnB, true)
@@ -697,7 +730,7 @@ end
 
 -- the buttons of a row
 local LEFT = {}
-local function listOut(cost, paidKey, sv)
+local function listOut(cost, paidKey, sv, room)
   local n = MN.CostRows(cost, costRows)
   local k = 0
   for i = 1, n do
@@ -710,7 +743,12 @@ local function listOut(cost, paidKey, sv)
       out[1], out[2] = row[1], left
     end
   end
-  return countList(LEFT, k)
+  return countList(LEFT, k, room)
+end
+-- the status line after a part was handed in (504 px, one line: a long list names what fits, "and 2 more")
+function UM.HandedText(handed, def, sv)
+  local head = string.format("Handed in %s goods. Still to come: ", TCF.Commas(handed))
+  return head .. listOut(MN.ProjectCost(sv, def), def.pkey, sv, ROW_W - 6 - estW(head .. ".", UM.SMALL)) .. "."
 end
 function UM.CampButton(r, which)
   local v = UM.v
@@ -731,7 +769,7 @@ function UM.CampButton(r, which)
     local def = r.def
     local handed, done, why = TCF:MineHandIn(def.pkey)
     if done then msg = string.format("%s: done.", def.name)
-    elseif handed > 0 then msg = string.format("Handed in %s goods. Still to come: %s.", TCF.Commas(handed), listOut(MN.ProjectCost(sv, def), def.pkey, sv))
+    elseif handed > 0 then msg = UM.HandedText(handed, def, sv)
     else msg = why == "none" and "This cat's Bag has none of what it still needs." or why end
     if handed > 0 then UM.Sound("loot") end
   end

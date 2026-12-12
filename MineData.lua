@@ -543,7 +543,7 @@ MN.CAMP = {
   { key = "mason", name = "Mason's Bench", start = 0, levels = {
     { name = "Mason's Bench", art = "bench", about = "Cuts stone and makes Mortar, Potting Soil and Iron Lanterns.",
       cost = { mn_rough = 40, mn_bar_copper = 10 } },
-    { name = "Mason's Bench, level 2", art = "bench2", about = "Carves statues: the Kobold Statue, the Titan Pillar and the Miner's Statue.",
+    { name = "Mason's Bench, level 2", art = "bench2", about = "Carves the Kobold Statue, the Titan Pillar and the Miner's Statue.",
       cost = { mn_cutstone = 300, mn_bar_steel = 60 } } } },
 }
 MN.CAMP_BY_KEY = {}

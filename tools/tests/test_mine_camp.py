@@ -533,7 +533,7 @@ def check(seed, load_addon):
       U.RefreshCamp()
       local cuRow
       for _, rw in ipairs(c.rows) do if rw:IsShown() and rw.recipe and rw.recipe.key == "bar_copper" then cuRow = rw end end
-      ck(cuRow and (cuRow.sub:GetText() or "") == "1 Copper Ore (dug) makes 1 Copper Bar." and (cuRow.line:GetText() or "") == "You have 5 Copper Ore (dug): enough for 5 batches.",
+      ck(cuRow and (cuRow.sub:GetText() or "") == "1 Copper Ore (dug) makes 1 Copper Bar." and (cuRow.line:GetText() or "") == "Enough for 5 batches: 5 Copper Ore (dug).",
         "the Copper Bar row: " .. tostring(cuRow and cuRow.sub:GetText()) .. " / " .. tostring(cuRow and cuRow.line:GetText()))
       cuRow.btnA.scripts.OnClick(cuRow.btnA)
       ck(mats("MAGE").mn_bar_copper == 1 and mats("MAGE").mn_copper == 4, "Make: one bar")
@@ -657,6 +657,50 @@ def check(seed, load_addon):
       ck(zs >= 1, "a cat left by the fire naps: " .. zs)
       v.F.Add = addF
 
+      ------------------------------------------------ (M5 review) every row's lines and the Hand in line, measured below
+      do
+        local camp0 = {}
+        for k, lv in pairs(sv.camp) do camp0[k] = lv end
+        local pick0, bp0, decor0, slots0, paid0 = sv.up.pick, sv.bp, sv.decor, sv.slots, sv.paid
+        local function scan()
+          local c = v.camp
+          for _, tab in ipairs(U.CAMP_TABS) do
+            U.OpenCamp(tab.key)
+            local list = c.entries[tab.key] or {}
+            for page = 0, math.ceil(#list / U.CAMP_ROWS) do
+              c.page[tab.key] = page
+              U.RefreshCamp()
+              for _, rw in ipairs(c.rows) do
+                if rw:IsShown() then
+                  if rw.sub:IsShown() then _out[#_out + 1] = "rowsub\t" .. (rw.sub:GetText() or "") end
+                  if rw.line:IsShown() then _out[#_out + 1] = "rowline\t" .. (rw.line:GetText() or "") end
+                  _out[#_out + 1] = "rowname\t" .. (rw.name:GetText() or "")
+                end
+              end
+            end
+            c.page[tab.key] = 0
+          end
+          U.CloseCamp()
+        end
+        -- a new camp with an empty Bag (every "Takes ..." line), then a Bag of thousands (the refining
+        -- lines' counts), then the whole camp built (the buildings' last lines)
+        clear("MAGE")
+        sv.camp.home, sv.camp.smelter, sv.camp.kiln, sv.camp.mason, sv.up.pick = 1, 0, 0, 0, 1
+        sv.paid = {}
+        scan()
+        sv.camp.smelter, sv.camp.kiln, sv.camp.mason = 1, 1, 1
+        scan()
+        for _, x in ipairs(MN.MATS) do mats("MAGE")[x.key] = 123456 end
+        T:TestBoost("minecampall")
+        scan()
+        clear("MAGE")
+        scan()
+        -- the Hand in line with everything still to come, for every project
+        for _, def in pairs(MN.PROJECTS) do _out[#_out + 1] = "status\t" .. U.HandedText(1234, def, sv) end
+        for k in pairs(sv.camp) do sv.camp[k] = camp0[k] end
+        sv.up.pick, sv.bp, sv.decor, sv.slots, sv.paid = pick0, bp0, decor0, slots0, paid0
+      end
+
       ------------------------------------------------ no frames made, no garbage, with the camp in view
       do
         U.OpenCamp("smelter"); U.CampTab("kiln"); U.CampTab("decor"); U.CampTab("build"); U.CloseCamp()
@@ -732,8 +776,20 @@ def check(seed, load_addon):
         elif kind == "sub":
             w = est_width(t) * 10.0 / 12
             assert w <= 420, "the camp card's subtitle fits its 430 px: %r is about %.0f" % (t, w)
+        elif kind in ("rowsub", "rowline"):
+            w = est_width(t) * 10.0 / 12
+            assert w <= 346, "a camp row's line fits its 346 px: %r is about %.0f" % (t, w)
+        elif kind == "rowname":
+            w = est_width(t)
+            assert w <= 300, "a camp row's name fits its 300 px: %r is about %.0f" % (t, w)
+        elif kind == "status":
+            w = est_width(t) * 10.0 / 12
+            assert w <= 504, "the Hand in line fits its 504 px: %r is about %.0f" % (t, w)
     assert nuse >= 56, "every mine good's Used for line was measured: %d" % nuse
     assert any(k == "next" for k, _ in rows) and any(k == "sub" for k, _ in rows), "the NEXT titles and the subtitle were measured"
+    nrow = sum(1 for k, _ in rows if k == "rowline")
+    assert nrow >= 100 and any(k == "status" for k, _ in rows), "the camp rows and the Hand in lines were measured: %d" % nrow
+    assert any(t.startswith("Takes ") for k, t in rows if k == "rowline") and any(t.startswith("Enough for ") for k, t in rows if k == "rowline"), "both kinds of row line were seen"
     # player text: no exclamation marks, no em dashes, and test mode never named
     for name in ("MineCamp.lua", "UI_MineCamp.lua", "UI_MineBag.lua"):
         text = open(os.path.join(ROOT, name), encoding="utf-8").read()
