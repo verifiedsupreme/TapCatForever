@@ -130,7 +130,7 @@ NOSE = (13, 10)
 MOUTH = (24, 22)
 WROOT = (150, 6)
 # she sits lower than she is drawn (so her wings and horns stay inside the canvas), her head a size up
-SHIFT = 'transform="translate(0 16)"'
+SHIFT = 'transform="translate(0 24)"'
 HEADG = 'transform="translate(76 10) scale(1.3) translate(-76 -10)"'
 def lower(s): return '<g %s>%s</g>' % (SHIFT, s)
 def onhead(s): return HEAD(lower('<g %s>%s</g>' % (HEADG, s)))

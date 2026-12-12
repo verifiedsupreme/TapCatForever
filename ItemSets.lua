@@ -524,7 +524,7 @@ function TCF:RefreshCompendiumSets(f, ctx)
       local def, q = e.set, 1
       for _, it in ipairs(def.items) do q = max(q, it.rarity or 1) end
       r.set, r.cos = def, true
-      r.name:SetText(string.format("|c%s%s|r  |cff999999%s|r", TCF.RARITY[q].hex, def.name, def.prof and "Crafted" or def.realDungeon and "Real dungeon" or "Cosmetic"))
+      r.name:SetText(string.format("|c%s%s|r  |cff999999%s|r", TCF.RARITY[q].hex, def.name, def.prof and "Crafted" or def.realRaid and "Real raid" or def.realDungeon and "Real dungeon" or "Cosmetic"))
       r.tag:SetText(TCF.CosmeticSetTag(def))
       r.num:SetText(string.format("%s%d / %d|r", e.have >= e.total and "|cff20ff20" or "|cffffffff", e.have, e.total))
       r:Show()
