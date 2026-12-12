@@ -35,7 +35,9 @@ TCF.COMMISSION_PROV_BONUS = 0.25        -- provisions: a quarter more TapCoins a
 -- tier asks only for spots within reach (Darkshire, the Journeyman one at spot 3, is the first).
 TCF.COMMISSION_TIERS = {
 -- (1.9.0: coins 450 / 1,050 / 2,250, was 300 / 700 / 1,500; couriers 1,125 / 1,875 / 3,000, was 750 / 1,250 / 2,000,
--- so a courier still costs more than its commission pays)
+-- so a courier still costs more than the base commission pays. With both optional parts in, provisions and the
+-- mine's building materials, a Grand Commission pays 3,375, more than one courier; it is claimed once a week
+-- and the lead decides whether the Grand courier goes up, notes/1.9.0/mine.md "Needs your OK")
   { key = "journeyman", name = "Journeyman Commission", reach = 3, coins = 450,  chest = "strong", seals = 1, rep = 150,  rp = 2,  courier = 1125 },
   { key = "master",     name = "Master Commission",     reach = 6, coins = 1050, chest = "heroic", seals = 2, rep = 400,  rp = 6,  courier = 1875,
     prov = { dish = 40, bandage = 40, potion = 8 } },

@@ -353,10 +353,14 @@ local function layerGem(L) return MN.LAYER_GEM[max(1, min(#MN.LAYER_GEM, L or 1)
 -- burns Coal; not the rare silver, gold or truesilver), times its scale. test_mine_balance.py checks that
 -- every weekly and daily ask at the top tier leaves the world's goods for a year or more.
 -- (1.9.0 merge) The weekly is picked now, so a player can ask for the crate every week (it was one random
--- weekly in four): fewer bars (12 + 3 per layer, was 30 + 10) and gems (1 + layer / 3, was 1 + layer / 2),
--- more Cut Stone (180 + 90 per layer, was 120 + 60), about the same digging. At the top tier that is 810
--- Cut Stone, 35 Thorium Bars and 3 Emeralds a week, which the world holds for more than a year with every
--- other ask (Thorium about 56 weeks, Emeralds about 63).
+-- weekly in four): fewer bars (10 + 3 per layer, was 30 + 10) and gems (1 + layer / 4, was 1 + layer / 2),
+-- more Cut Stone (180 + 90 per layer, was 120 + 60). Stone is what takes the digging at layers 2 to 6, so
+-- there it is about half as much digging again as the M5 crate (layer 2: 1,080 Rough Stone, was 720), and a
+-- little less at layer 7 (far fewer Thorium Bars); at the 30 blocks a minute tools/mine_sim.py measures that
+-- is about 40 to 50 minutes with the camp at layer 2, less deeper, where any stone cuts one for one. At the
+-- top tier the crate is 810 Cut Stone, 30 Thorium Bars and 2 Emeralds a week. Every account digs its own
+-- random world (MN.NewSeed): over 124 world seeds the world holds that with every other ask for 56 weeks
+-- or more (Thorium, the scarcest; Emeralds 74 or more). test_mine_balance.py checks the worst seeds.
 local function crateBar(self)
   local list, n = barsReached(self)
   for i = n, 1, -1 do
@@ -368,8 +372,7 @@ end
 function TCF:MineCrate(L)
   L = max(2, min(#MN.LAYERS, L or deepest(self)))
   local b = crateBar(self)
-  -- about three quarters of an hour of digging and smelting at the rates tools/mine_sim.py measures
-  return { { "mn_cutstone", tidy(180 + 90 * L) }, { b.key, tidy((12 + 3 * L) * b.scale) }, { layerGem(L), 1 + floor(L / 3) } }
+  return { { "mn_cutstone", tidy(180 + 90 * L) }, { b.key, tidy((10 + 3 * L) * b.scale) }, { layerGem(L), 1 + floor(L / 4) } }
 end
 
 -- a list of { good, n } lines, each amount made a whole number as it is read (a junk save could hold "5")
@@ -387,6 +390,9 @@ local function lineText(d)
   for i, line in ipairs(d) do parts[i] = TCF.Commas(line[2]) .. " " .. matName(line[1], line[2]) end
   return MN.JoinAnd(parts)
 end
+-- (1.9.0 merge review) a daily's text has 268 px before the Faire Bounty's Reroll button, so Deep Haul names
+-- the layer short ("the Fargodeep Copper Seams" ran under it)
+local HAUL_FROM = { "the Topsoil", "the Copper Seams", "the Deadmines", "Silver Stream", "Uldaman", "the Cauldron", "Blackrock Depths" }
 -- sets a delivery quest's goods when it is made (Quests.lua makeQuest), or when it is read without valid ones:
 -- quest.deliver = { { good, n }, ... }
 local function setup(self, quest)
@@ -412,10 +418,10 @@ local function setup(self, quest)
   elseif c == "mineHaul" then
     local L = max(2, deepest(self))
     d = { { MN.LAYERS[L].stone, tonumber(quest.goal) or 60 } }
-    quest.desc = string.format("Haul %s up from %s.", lineText(d), MN.LayerInText(L))
+    quest.desc = string.format("Haul %s from %s.", lineText(d), HAUL_FROM[L] or MN.LayerInText(L))
   else
     d = self:MineCrate()
-    quest.desc = string.format("A crate of %s.", lineText(d))
+    quest.desc = string.format("Pack %s.", lineText(d))
   end
   quest.deliver = d
   if c == "mineCrate" then quest.goal = #d else quest.goal = d[1][2] end

@@ -114,7 +114,7 @@ def check(seed, load_addon):
       ck(ok and w == db.quests.weekly[1], "picked")
       ck(w.flat and w.picked and w.kind == "weekly" and w.reward == 50000 and w.key == "strong" and w.tickets == 50, "the flat weekly: 50,000, a Strongbox and 50 tickets")
       ck(type(w.deliver) == "table" and #w.deliver == 3 and w.goal == 3, "the crate is packed when it is picked: three lines")
-      ck(w.desc:find("^A crate of ") and w.desc:find("Cut Stone", 1, true) and not w.desc:find("%s", 1, true), "its text names the goods: " .. w.desc)
+      ck(w.desc:find("^Pack ") and w.desc:find("Cut Stone", 1, true) and not w.desc:find("%s", 1, true), "its text names the goods: " .. w.desc)
       local said = printed[c0 + 1] or ""
       ck(said:find("Cut Stone", 1, true) and said:find(T.Commas(50000), 1, true), "the pick's chat line names the crate and the pay: " .. said)
       clean(said, "pick line")
@@ -214,6 +214,15 @@ def check(seed, load_addon):
           local tt = table.concat(lines, "\n")
           ck(tt:find("hand the goods over", 1, true) and tt:find("not paid out at the weekly reset", 1, true), "the tooltip says the reset never pays a delivery: " .. tt)
           clean(tt, "picker tooltip")
+          -- (merge review) the unpicked weekly row says a crate counts the goods the cat already holds
+          lines = {}
+          local row0 = win.questRows[4]
+          GameTooltip.AddLine = function(_, t) lines[#lines + 1] = tostring(t) end
+          if row0.scripts.OnEnter then row0.scripts.OnEnter(row0) end
+          GameTooltip.AddLine = addLine
+          tt = table.concat(lines, "\n")
+          ck(tt:find("from the moment you pick it (a crate also counts the goods your cat holds)", 1, true), "the unpicked row's tooltip names the crate's exception: " .. tt)
+          clean(tt, "unpicked weekly row tooltip")
           opt.pick.scripts.OnClick(opt.pick)
           local w = db.quests.weekly[1]
           ck(w and w.name == "Claim Foreman" and w.deliver and #w.deliver == 3, "picked from the panel, with its crate")
@@ -272,16 +281,28 @@ def check(seed, load_addon):
       sv.stats.deepest = MN.LAYERS[#MN.LAYERS].top + 1
       local c = T:MineCrate(#MN.LAYERS)
       ck(c[1][1] == "mn_cutstone" and c[1][2] == 810, "the top tier's crate: 810 Cut Stone: " .. c[1][2])
-      ck(c[2][1] == "mn_bar_thorium" and c[2][2] == 35, "35 Thorium Bars (it was 100, picked one week in four): " .. c[2][2])
-      ck(c[3][1] == "mn_emerald" and c[3][2] == 3, "3 Emeralds: " .. c[3][2])
+      -- (merge review: 30 and 2 make the world last a year on every world seed measured, see test_mine_balance)
+      ck(c[2][1] == "mn_bar_thorium" and c[2][2] == 30, "30 Thorium Bars (it was 100, picked one week in four): " .. c[2][2])
+      ck(c[3][1] == "mn_emerald" and c[3][2] == 2, "2 Emeralds: " .. c[3][2])
       -- the picker's goal line at every tier (measured below: 340 px, a small font)
       _goalLines = _goalLines or {}
+      _dailyLines = {}
       for L = 2, #MN.LAYERS do
         for k = 1, #MN.LAYERS do sv.reached[k] = k <= L or nil end
         sv.stats.deepest = MN.LAYERS[L].top + 1
         sv.camp.smelter = L >= 6 and 3 or 2
         local w = T.QuestMakeWeekly(T.MINE_QUEST_WEEKLY[1], db)
         _goalLines[#_goalLines + 1] = w.desc
+        -- (merge review) every mine daily's text at this tier, for the Faire Bounty row (measured below)
+        for _, tpl in ipairs(T.MINE_QUEST_DAILY) do
+          for tier = 1, #tpl[4] do
+            for _ = 1, 12 do
+              local d = { counter = tpl[3], tier = tier, goal = tpl[4][tier] }
+              T.QUEST_DELIVERY[tpl[3]].setup(T, d)
+              _dailyLines[#_dailyLines + 1] = d.desc
+            end
+          end
+        end
       end
       sv.camp.smelter, sv.stats.deepest = camp0, deep0
       for L = 3, #MN.LAYERS do sv.reached[L] = nil end
@@ -297,6 +318,15 @@ def check(seed, load_addon):
         w = est_width(re.sub(r"\|c\w{8}|\|r", "", t)) * 10.0 / 12
         if w > 340:
             fails.append("the picker's goal line fits its 340 px: %r is about %.0f" % (t, w))
+    # (merge review) a daily's text runs from x 60 to the Reroll button at x 328 on a Faire Bounty row
+    dl = lua.globals()._dailyLines
+    dtexts = [dl[i] for i in range(1, len(dl) + 1)] if dl else []
+    if len(dtexts) < 6 * 4 * 3:
+        fails.append("the mine dailies' texts were measured: %d" % len(dtexts))
+    for t in set(dtexts):
+        w = est_width(t) * 10.0 / 12
+        if w > 268:
+            fails.append("a mine daily's text ends before the Reroll button (268 px): %r is about %.0f" % (t, w))
 
     # ---------------------------------------------------------------- mine dailies: the server's day
     run(lua, r'''

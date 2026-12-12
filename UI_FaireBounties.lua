@@ -419,6 +419,16 @@ end
 -- each with its goal and what it pays. Picking asks first, since it can't be changed until the weekly reset.
 -- (a delivery weekly, the mine's Claim Foreman: the reset never takes goods, so it is never paid at the reset)
 local DELIVER_LINE = "Claim it to hand the goods over. A delivery is not paid out at the weekly reset, and the goods stay in your Bag."
+-- "from the moment you pick it", and when a choice is a delivery, that its goods already held count too
+-- (1.9.0 merge review: the picker said only the first while Claim Foreman counts the goods the cat holds)
+local function countsText(list)
+  for _, tpl in ipairs(list or TCF:WeeklyChoices()) do
+    if TCF.QUEST_DELIVERY and TCF.QUEST_DELIVERY[tpl[3]] then
+      return "Only the quest you pick counts, from the moment you pick it (a crate also counts the goods your cat holds)"
+    end
+  end
+  return "Only the quest you pick counts, from the moment you pick it"
+end
 function TCF.UI.WeeklyPicker(qp, row)
   local U = TCF.UI
   local Text, Button = U.Text, U.Button
@@ -480,8 +490,8 @@ function TCF.UI.WeeklyPicker(qp, row)
     local tk = TCF.FAIRE and TCF.FAIRE.WEEKLY_TICKETS or 0
     local q = TCF.db.quests
     local wleft = max(0, TCF.QuestWeekEnd(q and q.week) - (TCF.ProfNow and TCF.ProfNow() or time()))
-    sub:SetText(string.format("Each pays %s TapCoins, an Adventurer's Strongbox and %d Prize Tickets, once for your account. Only the quest you pick counts, from the moment you pick it, and it stays until the weekly reset. %dd %dh left this week.",
-      TCF.Commas(TCF.WEEKLY_QUEST_COINS), tk, floor(wleft / 86400), floor(wleft % 86400 / 3600)))
+    sub:SetText(string.format("Each pays %s TapCoins, an Adventurer's Strongbox and %d Prize Tickets, once for your account. %s, and it stays until the weekly reset. %dd %dh left this week.",
+      TCF.Commas(TCF.WEEKLY_QUEST_COINS), tk, countsText(list), floor(wleft / 86400), floor(wleft % 86400 / 3600)))
     for k, o in ipairs(opts) do
       local tpl = list[k]
       o.tpl = tpl
@@ -530,7 +540,7 @@ function TCF.UI.WeeklyPicker(qp, row)
     local q = row.quest
     if type(q) ~= "table" then
       tt:AddLine("Weekly quest", 1, 0.82, 0)
-      tt:AddLine("Pick one of this week's quests with the Choose button. Only the quest you pick counts, from the moment you pick it.", 1, 1, 1, true)
+      tt:AddLine("Pick one of this week's quests with the Choose button. " .. countsText() .. ".", 1, 1, 1, true)
       return
     end
     tt:AddLine(tostring(q.name), 1, 0.82, 0)

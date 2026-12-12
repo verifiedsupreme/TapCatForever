@@ -171,12 +171,36 @@ do
     local N = 300
     for _ = 1, N do local o = T:MineWorkOrder(craft, "MAGE", 1); if o then wantW(o.key, o.n / N, 0) end end
   end
+  -- (1.9.0 merge review) every account digs its own random world (MN.NewSeed), so this is the worst of
+  -- several: world seed 5 and the four that ran shortest over 124 seeds with the 1.9.0 merge's first crate
+  -- (7, 51 and 83 for Thorium, 56 for Emeralds)
   local short = 1e9
-  for k, n in pairs(week) do
-    if all[k] and n > 0 then
-      local weeks = (all[k] - (need[k] or 0)) / n
-      short = math.min(short, weeks)
-      ck(weeks >= 52, string.format("%s: the weekly asks at the top tier (%.1f a week) leave it for only %.0f weeks", k, n, weeks))
+  for _, wseed in ipairs({ 5, 7, 51, 56, 83 }) do
+    local wAll = all
+    if wseed ~= 5 then
+      wAll = {}
+      local w = MN.NewWorld(wseed)
+      for cy = 0, MN.CY_MAX do
+        for cx = MN.CX_MIN, MN.CX_MAX do
+          local ch = w:Chunk(cx, cy)
+          for i = 0, MN.CHUNK * MN.CHUNK - 1 do
+            local d = MN.BLOCKS[ch.cells[i]]
+            if d and d.drop then
+              local k = d.drop[1]
+              wAll[k] = (wAll[k] or 0) + ((d.kind == "ore" or d.kind == "seam") and 1.35 or (d.drop[2] or 1))
+              if d.drop2 then wAll[d.drop2[1]] = (wAll[d.drop2[1]] or 0) + d.drop2[2] end
+              if d.extra then wAll[d.extra[1]] = (wAll[d.extra[1]] or 0) + d.extra[2] end
+            end
+          end
+        end
+      end
+    end
+    for k, n in pairs(week) do
+      if wAll[k] and n > 0 then
+        local weeks = (wAll[k] - (need[k] or 0)) / n
+        short = math.min(short, weeks)
+        ck(weeks >= 52, string.format("%s: the weekly asks at the top tier (%.1f a week) leave it for only %.0f weeks (world seed %d)", k, n, weeks, wseed))
+      end
     end
   end
   ck(short < 1e9, "the weekly asks were counted")
