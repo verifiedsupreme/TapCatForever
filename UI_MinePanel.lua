@@ -1118,11 +1118,14 @@ function UM.PlaceMap()
   local s = mapScale(mp)
   mp.content:SetScale(s)
   local visW, visH = mp.cw / s, mp.ch / s
-  -- the view's middle stays inside the box
+  -- the view's middle stays inside the box (where the whole box fits, it is centred; the asked-for middle is kept
+  -- for when the view zooms in again)
   local hw, hh = visW / 2, visH / 2
-  if visW >= mp.W then mp.vc = mp.c0 + mp.W / 2 else mp.vc = max(mp.c0 + hw, min(mp.c1 + 1 - hw, mp.vc)) end
-  if visH >= mp.H then mp.vr = mp.r0 + mp.H / 2 else mp.vr = max(mp.r0 + hh, min(mp.r1 + 1 - hh, mp.vr)) end
-  local left, top = mp.vc - hw, mp.vr - hh          -- the cell at the view's top-left corner
+  local vc, vr
+  if visW >= mp.W then vc = mp.c0 + mp.W / 2 else vc = max(mp.c0 + hw, min(mp.c1 + 1 - hw, mp.vc)) end
+  if visH >= mp.H then vr = mp.r0 + mp.H / 2 else vr = max(mp.r0 + hh, min(mp.r1 + 1 - hh, mp.vr)) end
+  mp.dvc, mp.dvr = vc, vr                     -- the middle shown (a drag starts from it)
+  local left, top = vc - hw, vr - hh          -- the cell at the view's top-left corner
   mp.left, mp.top, mp.visW, mp.visH = left, top, visW, visH
   -- the content's origin is the box's top-left cell
   mp.content:ClearAllPoints(); mp.content:SetPoint("TOPLEFT", mp.clip, "TOPLEFT", mp.c0 - left, -(mp.r0 - top))
@@ -1250,7 +1253,7 @@ function UM.MapPan(dx, dy)
   local mp = UM.v and UM.v.map
   if not mp or not mp.base then return end
   local s = mapScale(mp)
-  mp.vc, mp.vr = mp.vc - dx / s, mp.vr - dy / s
+  mp.vc, mp.vr = (mp.dvc or mp.vc) - dx / s, (mp.dvr or mp.vr) - dy / s
   UM.PlaceMap()
 end
 local function cursor(mp)

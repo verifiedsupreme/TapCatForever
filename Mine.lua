@@ -657,6 +657,8 @@ end
 -- reload never rerolls them.
 function Miner:Give(key, n, r, c)
   if not key or n <= 0 then return end
+  -- (v2, step 5) a Deep's good is made a Bag material the first time it drops (MN.MAT builds it once)
+  local _ = MN.MAT[key]
   local s = self.T:ProfState()
   s.mats[key] = (s.mats[key] or 0) + n
   self:Emit("drop", r, c, key, n)
