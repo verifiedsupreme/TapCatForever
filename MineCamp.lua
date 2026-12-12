@@ -8,20 +8,22 @@
 --   Mason's Bench, Helmet Lamp at the Kiln, Strong Haft at the Smelter) and the decor. Any cat hands in
 --   toward a project from its own Bag, in parts, the way Weekly Commissions work: what was handed in
 --   stays with the project (db.mine.paid) until the rest comes, from this cat or another.
---   Refining (design 7.1): one click makes one batch, "Make all" as many as the Bag allows. Any cat, no
+--   Refining (design 7.1): one click makes one batch, "Make all" as many as the Bag allows but what the NEXT
+--   build or pick still needs (M5 review: MN.RefineAll). Any cat, no
 --   skill, no cooldown, no timer.
 --   Decor: ten pieces for looks only, placed in the Home's slots. Some need a blueprint from a landmark
 --   chest, some a station's level 2 (Glazed Tiles at the Kiln, statues at the Mason's Bench).
 --   Send to cat: mine goods (only those) move to another of the account's cats for free.
 --
 --   TCF:MineHandIn(pkey) -> handed, done, why    TCF:MineRefine(rkey, "all" | n) -> batches, why
+--   (Make all keeps what the NEXT build or pick needs: MN.RefineAll)
 --   TCF:MinePlaceDecor(key, slot) -> slot, why    TCF:MineTakeDown(slot)
 --   TCF:MineSendToCat(class, key, n) -> moved, why
 --   MN.Project(sv, pkey) -> def, why ("done", "locked" text or nil when it can be worked on)
 --   MN.ProjectCost(sv, def) -> cost    MN.Paid(sv, pkey, mat)    MN.CampSlots(sv)    MN.RefineReady(sv, r)
 local ADDON, TCF = ...
 local MN = TCF.MINE
-local floor, min, max = math.floor, math.min, math.max
+local floor, min, max, ceil = math.floor, math.min, math.max, math.ceil
 
 ---------------------------------------------------------------- refining (design 7.1)
 -- station and lvl: the building and the level that makes it. ins: what one batch takes; out, n: what it
@@ -295,7 +297,50 @@ function MN.RefineMax(mats, r)
   for mat, k in pairs(r.ins) do n = min(n, floor((mats[mat] or 0) / k)) end
   return n == math.huge and 0 or n
 end
--- one click: one batch ("Make") or as many as the Bag allows ("all"). -> batches made, why
+-- (M5 review) what the NEXT build or pick still needs (key -> n): what is still to hand in, and the inputs
+-- of the goods it is short of (each from its first recipe, the last-made goods first, so Steel adds its Iron
+-- Bars before the Iron Bars add their ore). skip: a good whose own inputs are left out (the one being made).
+local NEED, FIRST = {}, nil
+local function nextNeeds(sv, mats, skip)
+  for k in pairs(NEED) do NEED[k] = nil end
+  local _, cost, _, _, pkey = MN.NextGoal(sv)
+  if not cost then return NEED end
+  for mat, n in pairs(cost) do
+    local left = n - MN.Paid(sv, pkey, mat)
+    if left > 0 then NEED[mat] = left end
+  end
+  if not FIRST then
+    FIRST = {}
+    for _, r in ipairs(MN.REFINE) do if not FIRST[r.out] then FIRST[r.out] = r end end
+  end
+  for i = #MN.REFINE, 1, -1 do
+    local r = MN.REFINE[i]
+    if FIRST[r.out] == r and r.out ~= skip then
+      local short = (NEED[r.out] or 0) - floor(mats[r.out] or 0)
+      if short > 0 then
+        local b = ceil(short / r.n)
+        for k, n in pairs(r.ins) do NEED[k] = (NEED[k] or 0) + n * b end
+      end
+    end
+  end
+  return NEED
+end
+MN.NextNeeds = nextNeeds
+-- how many batches Make all makes: what NEXT is short of this good, and past that only from inputs NEXT
+-- doesn't need (Make all Steel Bars never eats the Iron Bars the Tunneler's Pick takes as they are, and
+-- Make all Bricks leaves the Coal its Steel needs)
+function MN.RefineAll(sv, mats, r)
+  local can = MN.RefineMax(mats, r)
+  if can <= 0 then return 0 end
+  local need = nextNeeds(sv, mats, r.out)
+  local short = (need[r.out] or 0) - floor(mats[r.out] or 0)
+  local forGoal = short > 0 and min(can, ceil(short / r.n)) or 0
+  local spare = can
+  for k, n in pairs(r.ins) do spare = min(spare, floor((floor(mats[k] or 0) - (need[k] or 0)) / n)) end
+  return max(0, min(can, max(forGoal, spare)))
+end
+-- one click: one batch ("Make") or Make all ("all": MN.RefineAll). -> batches made, why ("kept": Make all
+-- made nothing, NEXT needs every input it would use)
 function TCF:MineRefine(rkey, times)
   local r = MN.REFINE_BY_KEY[rkey]
   if not r then return 0, "unknown" end
@@ -304,8 +349,8 @@ function TCF:MineRefine(rkey, times)
   if why then return 0, why end
   local mats = bag(self)
   local can = MN.RefineMax(mats, r)
-  local n = times == "all" and can or min(can, max(1, floor(tonumber(times) or 1)))
-  if n <= 0 then return 0, "none" end
+  local n = times == "all" and MN.RefineAll(sv, mats, r) or min(can, max(1, floor(tonumber(times) or 1)))
+  if n <= 0 then return 0, (times == "all" and can > 0) and "kept" or "none" end
   for mat, k in pairs(r.ins) do mats[mat] = mats[mat] - k * n end
   mats[r.out] = (mats[r.out] or 0) + r.n * n
   sv.stats.made = (tonumber(sv.stats.made) or 0) + r.n * n

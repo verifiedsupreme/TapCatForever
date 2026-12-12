@@ -721,6 +721,7 @@ function UM.CampButton(r, which)
     if n > 0 then
       msg = string.format("Made %s %s.", TCF.Commas(n * r.recipe.n), nameOf(r.recipe.out, n * r.recipe.n))
       UM.Sound("loot")
+    elseif why == "kept" then msg = "Make all keeps what your next build or pick still needs. Make still makes one batch."
     else msg = why == "none" and "This cat's Bag doesn't have enough for that." or why end
   elseif r.def and which == "b" then
     local slot, why = TCF:MinePlaceDecor(r.def.decor.key)
@@ -745,7 +746,7 @@ function UM.CampRowTip(tt, r)
   if not sv or not r.entry then return end
   if r.recipe then
     tt:AddLine(r.recipe.name, 1, 0.82, 0)
-    tt:AddLine(r.recipe.how .. ". One click makes one batch, Make all as many as this cat's Bag allows.", 1, 1, 1, true)
+    tt:AddLine(r.recipe.how .. ". Make makes one batch. Make all makes as many as this cat's Bag allows, but keeps what your next build or pick still needs.", 1, 1, 1, true)
     local use = MN.UseLine(r.recipe.out)
     if use then tt:AddLine(use, 0.8, 0.8, 0.8, true) end
     return

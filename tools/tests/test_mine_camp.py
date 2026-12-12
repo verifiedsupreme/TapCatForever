@@ -157,6 +157,36 @@ def check(seed, load_addon):
       mats("MAGE").mn_bar_copper, mats("MAGE").mn_bar_tin = 5, 3
       ck(T:MineRefine("bar_bronze", "all") == 3 and mats("MAGE").mn_bar_bronze == 6 and mats("MAGE").mn_bar_copper == 2 and mats("MAGE").mn_bar_tin == 0,
         "Bronze: Copper and Tin make 2")
+      -- (M5 review) Make all keeps what the NEXT pick needs: the Tunneler's Pick takes 1,200 Iron Bars and 215
+      -- Steel Bars (Iron Bar + Coal), and 1,420 Iron Ore and 640 Coal are enough for it
+      do
+        local camp0, pick0 = {}, sv.up.pick
+        for k, lv in pairs(sv.camp) do camp0[k] = lv end
+        sv.camp.smelter, sv.camp.kiln, sv.camp.mason, sv.camp.home, sv.up.pick = 2, 1, 1, 2, 2
+        ck(MN.NextGoal(sv) == "Tunneler's Pick", "NEXT is the Tunneler's Pick: " .. tostring(MN.NextGoal(sv)))
+        clear("MAGE")
+        local mt = mats("MAGE")
+        mt.mn_iron, mt.mn_coal, mt.mn_clay = 1420, 640, 2000
+        ck(T:MineRefine("bar_iron", "all") == 1420 and mt.mn_bar_iron == 1420, "Make all Iron Bars smelts all the ore: " .. tostring(mt.mn_bar_iron))
+        local nb = T:MineRefine("brick", "all")
+        ck(nb == 425 and mt.mn_coal == 215, "Make all Bricks leaves the Coal the Steel needs: " .. nb .. ", Coal " .. tostring(mt.mn_coal))
+        local ns = T:MineRefine("bar_steel", "all")
+        ck(ns == 215 and mt.mn_bar_steel == 215 and mt.mn_bar_iron == 1205, "Make all Steel makes the 215 the pick needs and leaves its Iron Bars: " .. ns .. ", Iron Bars " .. tostring(mt.mn_bar_iron))
+        mt.mn_coal = 10
+        local nk, wk = T:MineRefine("candle", "all")
+        ck(nk == 10, "with the Steel made, the Coal is free again: " .. tostring(nk))
+        mt.mn_bar_steel, mt.mn_coal = 0, 215
+        local n0, w0 = T:MineRefine("candle", "all")
+        ck(n0 == 0 and w0 == "kept", "nothing to spare: Make all makes nothing, and says why: " .. tostring(w0))
+        ck(T:MineRefine("candle", 1) == 1, "Make still makes one batch")
+        mt.mn_coal = 300
+        ck(T:MineRefine("bar_steel", "all") == 215 and mt.mn_coal == 85, "Steel again: only the 215 the pick needs")
+        mt.mn_bar_steel, mt.mn_bar_iron, mt.mn_coal = 0, 5000, 1000
+        ck(T:MineRefine("bar_steel", "all") == 1000, "with plenty of everything, Make all uses everything that fits")
+        for k in pairs(sv.camp) do sv.camp[k] = camp0[k] end
+        sv.up.pick = pick0
+        clear("MAGE")
+      end
 
       ------------------------------------------------ picks change the hits; the Whetstone starts again
       local m = T:Miner()
