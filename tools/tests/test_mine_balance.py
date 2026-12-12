@@ -1,0 +1,185 @@
+# 1.9.0 the Fargodeep Claim, M5: balance and polish.
+#   - every mine good has at least two uses outside the mine, not counting selling it or placing it in the
+#     mine: the camp's refining (through what it is made into), builds, picks, upgrades and decor, the
+#     profession recipes, dyes and dishes, the delivery quests, the Commission part and the work orders
+#   - every mine good sells for something, and deeper goods are never worth less than the stone around them
+#   - the pace (tools/mine_sim.py, the bot that digs like a player): the Clay Furnace in the first quarter
+#     hour or so and the Miner's Pick within the first session; the dug goods sell for about a third of
+#     the cat's income per active minute at the start (a short run; the whole run is the sim's own)
+#   - (the costs tools/mine_sim.py was tuned with are pinned in test_mine_camp.py: a change there needs a new sim run)
+import os, sys
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+
+USES = r'''
+local T = TapCatForever
+local MN = T.MINE
+local fails = {}
+local function ck(c, m) if not c then fails[#fails + 1] = m end end
+T.db.ui.testMode = true
+T:SetClass("MAGE")
+T.db.mine = MN.SaveDefaults(5); T:MineForget()
+local sv = T:MineState()
+for _, b in ipairs(MN.CAMP) do sv.camp[b.key] = #b.levels end
+sv.stats.blocks = 10
+local U = {}
+local function add(g, label) if MN.MAT[g] then U[g] = U[g] or {}; U[g][label] = true end end
+-- the camp: refining, builds, picks, upgrades (every pick's Whetstone) and decor
+for _, r in ipairs(MN.REFINE) do for g in pairs(r.ins) do add(g, "refine:" .. r.out) end end
+for pkey, def in pairs(MN.PROJECTS) do
+  if def.kind == "upgrade" and def.up.key == "whet" then
+    for _, t in pairs(MN.WHET_COSTS) do for g in pairs(t[def.rank]) do add(g, "the Whetstone") end end
+  else
+    for g in pairs(def.cost or {}) do add(g, "camp " .. pkey) end
+  end
+end
+-- the professions: every Crafting list, the Dye Vats, the cook pot
+for prof, list in pairs(T.RECIPES) do
+  for i, r in ipairs(list) do
+    for g in pairs(type(r.mats) == "table" and r.mats or {}) do add(g, "recipe " .. prof .. " " .. tostring(r.mineUse or r.item or r.supply or i)) end
+  end
+end
+for _, d in ipairs(T.DYES) do for g in pairs(d.mats or {}) do add(g, "dye " .. d.key) end end
+for _, r in ipairs(T.COOK_RECIPES) do for _, g in ipairs(r[4]) do add(g, "dish " .. r[1]) end end
+for g in pairs(T.COOK_STANDS_IN or {}) do add(g, "cooking spices") end
+-- quests, the Commission part and work orders, for an account that reached each layer in turn
+for L = 1, #MN.LAYERS do
+  sv.reached = {}
+  for k = 1, L do sv.reached[k] = true end
+  sv.stats.deepest = MN.LAYERS[L].top + 1
+  for c, q in pairs(T.QUEST_DELIVERY) do
+    for i = 1, 80 do
+      local quest = { counter = c, tier = 1 + i % 3, goal = 20 }
+      q.setup(T, quest)
+      for _, line in ipairs(quest.deliver or {}) do add(line[1], "quest " .. c) end
+    end
+  end
+  for tier = 1, 3 do
+    local b = T:CommissionBuildFor(tier)
+    for _, line in ipairs(b and b.mats or {}) do add(line[1], "Commission") end
+  end
+  for _, craft in ipairs({ "blacksmithing", "leatherworking", "tailoring" }) do
+    for _ = 1, 400 do local o = T:MineWorkOrder(craft, "MAGE", 1); if o then add(o.key, "work order " .. craft) end end
+  end
+end
+-- a good's uses are its own and those of what the camp makes from it
+local memo = {}
+local function ends(g, depth)
+  if memo[g] then return memo[g] end
+  local out = {}
+  for label in pairs(U[g] or {}) do
+    local p = label:match("^refine:(.+)$")
+    if p then
+      if depth < 6 then for l in pairs(ends(p, depth + 1)) do out[l] = true end end
+    else out[label] = true end
+  end
+  memo[g] = out
+  return out
+end
+local n2 = 0
+for _, m in ipairs(MN.MATS) do
+  local n, list = 0, {}
+  for l in pairs(ends(m.key, 0)) do n = n + 1; list[#list + 1] = l end
+  table.sort(list)
+  ck(n >= 2, m.key .. " has " .. n .. " uses outside the mine: " .. table.concat(list, ", "))
+  if n >= 2 then n2 = n2 + 1 end
+  -- every good sells, and says what it is for
+  ck(MN.SellSecs(m.key) > 0, m.key .. " sells for something")
+  ck(MN.UseLine(m.key), m.key .. " has a Used for line")
+end
+ck(n2 == #MN.MATS, "every good: " .. n2 .. " / " .. #MN.MATS)
+-- a layer's ore is worth more than its stone
+for _, L in ipairs(MN.LAYERS) do
+  for _, o in ipairs(L.ores) do
+    local d = MN.BLOCKS[MN.B[o[1]]]
+    ck(MN.SellSecs(d.drop[1]) > MN.SellSecs(L.stone), d.drop[1] .. " sells for more than " .. L.stone)
+  end
+end
+-- the world is finite: everything the camp, the picks and the upgrades ask for (once each, every pick's
+-- Whetstone) takes well under half of the ore the whole mine holds, so a mine never runs dry
+local world = MN.NewWorld(5)
+local held = {}
+for cy = 0, MN.CY_MAX do
+  for cx = MN.CX_MIN, MN.CX_MAX do
+    local ch = world:Chunk(cx, cy)
+    for i = 0, MN.CHUNK * MN.CHUNK - 1 do
+      local d = MN.BLOCKS[ch.cells[i]]
+      if d and (d.kind == "ore" or d.kind == "seam") then held[d.drop[1]] = (held[d.drop[1]] or 0) + 1.35 end
+    end
+  end
+end
+local need = {}
+local FIRST = {}
+for _, r in ipairs(MN.REFINE) do if not FIRST[r.out] then FIRST[r.out] = r end end
+local function want(k, n, depth)
+  local r = FIRST[k]
+  if r and k ~= "mn_cutstone" and depth < 6 then
+    for i, x in pairs(r.ins) do want(i, n * x / r.n, depth + 1) end
+  else need[k] = (need[k] or 0) + n end
+end
+for pkey, def in pairs(MN.PROJECTS) do
+  if def.kind == "upgrade" and def.up.key == "whet" then
+    for _, t in pairs(MN.WHET_COSTS) do for k, n in pairs(t[def.rank]) do want(k, n, 0) end end
+  else
+    for k, n in pairs(def.cost or {}) do if MN.MAT[k] then want(k, n, 0) end end
+  end
+end
+for k, n in pairs(need) do
+  local m = MN.MAT[k]
+  if m and (m.group == "ore") and held[k] then
+    ck(n <= 0.45 * held[k], string.format("%s: the camp and the picks take %d of the %d in the mine (%.0f%%%%)", k, n, held[k], 100 * n / held[k]))
+  end
+end
+-- the uses this milestone added are real asks
+ck(MN.DECOR_BY_KEY.fish_pond.cost.mn_worm and MN.DECOR_BY_KEY.flagstone_path.cost.mn_flint, "the fish pond takes Earthworms, the flagstone path Flint")
+ck(MN.PICKS[6].cost.mn_darkiron and MN.CAMP_BY_KEY.smelter.levels[3].cost.mn_brimstone, "the Shadowforge Pick takes Dark Iron Ore, the Dwarven Forge Brimstone")
+-- the tuned amounts' bar lines, measured below: NEXT's (the side panel's 198 px bar, a small font) and the
+-- camp card's (136 px, a 9 pt font), with the "(done)" / " in" that a short line gets
+local lines = {}
+for pkey, def in pairs(MN.PROJECTS) do
+  local cost = def.cost
+  if def.kind == "upgrade" and def.up.key == "whet" then cost = MN.WHET_COSTS.shadow[def.rank] end
+  for k, n in pairs(cost or {}) do
+    local name = MN.MatName(k, n)
+    local nx = string.format("%s %s / %s", name, T.Commas(n), T.Commas(n))
+    if #nx <= 27 then nx = nx .. " (done)" end
+    local camp = string.format("%s %s/%s", name, T.Commas(n), T.Commas(n))
+    if #camp <= 25 then camp = camp .. " in" end
+    lines[#lines + 1] = nx .. "\t" .. camp
+  end
+end
+MINE_BAR_LINES = table.concat(lines, "\n")
+return table.concat(fails, "\n")
+'''
+
+
+def check(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    r = lua.execute(USES)
+    assert not r, "mine balance (uses):\n" + r
+    # the bar lines fit (est_width is for GameFontNormal; the small font is about 10/12 of it, 9 pt about 9/12)
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    from test_harness import est_width
+    for ln in lua.globals().MINE_BAR_LINES.split("\n"):
+        nx, camp = ln.split("\t")
+        assert est_width(nx) * 10 / 12 <= 194, "the NEXT bar line fits: %r is about %.0f" % (nx, est_width(nx) * 10 / 12)
+        assert est_width(camp) * 9 / 12 <= 136, "the camp bar line fits: %r is about %.0f" % (camp, est_width(camp) * 9 / 12)
+
+    # the first session, played by the bot (tools/mine_sim.py) on the real rules
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import mine_sim
+    lua = mine_sim.new_bot(seed, "MAGE", hours=1.0, lua=load_addon())
+    S = lua.globals().SIM_RUN()
+    log = {S.log[i].what: S.log[i].t for i in range(1, len(S.log) + 1)}
+    furnace, miner = log.get("built Clay Furnace"), log.get("built Miner's Pick")
+    assert furnace and 6 * 60 <= furnace <= 25 * 60, "the Clay Furnace in about a quarter hour: %s" % furnace
+    assert miner and miner <= 55 * 60, "the Miner's Pick in the first session: %s" % miner
+    first = S.log[2]
+    for i in range(1, len(S.log) + 1):
+        if S.log[i].what == "built Miner's Pick":
+            first = S.log[i]
+    ratio = first.secs / first.t
+    assert 0.15 <= ratio <= 0.6, "the dug goods sell for about a third of the cat's income per active minute: %.2f" % ratio
+    print("mine balance (two uses outside the mine for every good, sale prices, the first session: Clay Furnace %.0f min, "
+          "Miner's Pick %.0f min, sells for %.2f x income): all checks passed" % (furnace / 60, miner / 60, ratio))

@@ -273,7 +273,7 @@ def check(seed, load_addon):
         for _ = 1, 20 do frame(0.05) end
         ck(v.haul[1] == "mn_malachite" and v.trip == trip0 + 1, "the gem landed and counts")
         local s = v.haulSlots[1]
-        ck(s:IsShown() and s.count:GetText() == tostring(T:ProfState().mats.mn_malachite) and s.label:GetText() == "Malachite", "its haul slot shows the Bag's count")
+        ck(s:IsShown() and s.count:GetText() == U.ShortCount(T:ProfState().mats.mn_malachite) and s.label:GetText() == "Malachite", "its haul slot shows the Bag's count")
         -- the names under the slots get the slot's whole step and two lines, and the slots end before the buttons
         ck(U.HAUL_STEP - 2 >= 54 and U.HAUL_X + (U.HAUL_N - 1) * U.HAUL_STEP + U.HAUL_SLOT <= 512, "the haul slots and their names fit")
         ch.cells[i] = was

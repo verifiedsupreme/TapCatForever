@@ -1,6 +1,7 @@
 # 1.9.0 the Fargodeep Claim, M3 (MineCamp.lua, UI_MineCamp.lua, UI_MineBag.lua): the camp and the upgrades.
-#   - the costs are the design's: camp builds (7.5), picks (5), the Whetstone (40/80/120/160/200 of the
-#     pick's home stone), the Helmet Lamp and the Strong Haft; the Home's slots are 4, 10 and 16
+#   - the costs are the design's goods (7.5, 5) at the amounts tools/mine_sim.py tuned them to in M5: camp
+#     builds, picks, the Whetstone (100/200/300/400/500 of the pick's home stone), the Helmet Lamp and the
+#     Strong Haft; the Home's slots are 4, 10 and 16
 #   - builds, picks, upgrades and decor belong to the whole account: any cat hands in from its own Bag, in
 #     parts, and another cat finishes it; a build waits for the level before it, a pick for its Smelter
 #   - refining: one click makes one batch, Make all as many as the Bag allows, at the ratios of design 7.1
@@ -49,13 +50,13 @@ def check(seed, load_addon):
         return true
       end
 
-      ------------------------------------------------ the costs (design 5 and 7.5)
+      ------------------------------------------------ the costs (design 5 and 7.5, the amounts tuned by tools/mine_sim.py)
       local CAMP = {
-        home = { nil, { mn_rough = 120, mn_brick = 40 }, { mn_brick = 300, mn_cutstone = 150, mn_glass = 40, mn_bar_iron = 30 } },
-        smelter = { { mn_rough = 30, mn_clay = 20 }, { mn_brick = 120, mn_coarse = 60, mn_bar_bronze = 10 },
-                    { mn_brick = 250, mn_solid = 120, mn_bar_mithril = 40 } },
-        kiln = { { mn_clay = 40, mn_rough = 20 }, { mn_brick = 80, mn_coarse = 40 } },
-        mason = { { mn_rough = 20, mn_bar_copper = 4 }, { mn_cutstone = 120, mn_bar_steel = 20 } },
+        home = { nil, { mn_rough = 160, mn_brick = 80 }, { mn_brick = 600, mn_cutstone = 300, mn_glass = 100, mn_bar_iron = 100 } },
+        smelter = { { mn_rough = 60, mn_clay = 40 }, { mn_brick = 300, mn_coarse = 150, mn_bar_bronze = 20 },
+                    { mn_brick = 500, mn_solid = 300, mn_bar_mithril = 100, mn_brimstone = 20 } },
+        kiln = { { mn_clay = 80, mn_rough = 40 }, { mn_brick = 200, mn_coarse = 100 } },
+        mason = { { mn_rough = 40, mn_bar_copper = 10 }, { mn_cutstone = 300, mn_bar_steel = 60 } },
       }
       local NAMES = { home = { "Tent", "Timber Cabin", "Stone Lodge" }, smelter = { "Clay Furnace", "Brick Furnace", "Dwarven Forge" } }
       for key, levels in pairs(CAMP) do
@@ -70,9 +71,9 @@ def check(seed, load_addon):
       end
       ck(MN.CampSlots({ camp = { home = 1 } }) == 4 and MN.CampSlots({ camp = { home = 2 } }) == 10 and MN.CampSlots({ camp = { home = 3 } }) == 16,
         "the Home's slots: 4, 10, 16")
-      local PICKS = { nil, { mn_bar_bronze = 40, mn_rough = 30 }, { mn_bar_iron = 120, mn_bar_steel = 20, mn_coarse = 80 },
-        { mn_bar_mithril = 240, mn_bar_steel = 40, mn_bar_gold = 10, mn_heavy = 120 }, { mn_bar_thorium = 320, mn_bar_truesilver = 20, mn_solid = 160 },
-        { mn_arcane = 12, mn_bar_thorium = 200, mn_dense = 200 } }
+      local PICKS = { nil, { mn_bar_bronze = 160, mn_rough = 120 }, { mn_bar_iron = 1100, mn_bar_steel = 200, mn_coarse = 500 },
+        { mn_bar_mithril = 1550, mn_bar_steel = 300, mn_bar_gold = 140, mn_heavy = 2000 }, { mn_bar_thorium = 1450, mn_bar_truesilver = 130, mn_solid = 2850 },
+        { mn_arcane = 44, mn_darkiron = 950, mn_bar_thorium = 875, mn_dense = 7500 } }
       local POWER = { 1, 1.8, 3.2, 6, 11, 20 }
       for i, p in ipairs(MN.PICKS) do
         ck(p.power == POWER[i], "pick power " .. i)
@@ -82,10 +83,10 @@ def check(seed, load_addon):
       for i, p in ipairs(MN.PICKS) do
         for rank = 1, 5 do
           local c = MN.UpgradeCost("whet", rank, i)
-          ck(same(c, { [p.stone] = 40 * rank }), "the Whetstone of the " .. p.name .. " rank " .. rank)
+          ck(same(c, { [p.stone] = 100 * rank }), "the Whetstone of the " .. p.name .. " rank " .. rank)
         end
       end
-      ck(MN.UpgradeCost("lamp", 3, 1).mn_diamond == 1 and MN.UpgradeCost("haft", 2, 1).mn_bar_steel == 40, "the Helmet Lamp and Strong Haft costs")
+      ck(MN.UpgradeCost("lamp", 3, 1).mn_diamond == 1 and MN.UpgradeCost("haft", 2, 1).mn_bar_steel == 160, "the Helmet Lamp and Strong Haft costs")
 
       ------------------------------------------------ hand-ins in parts, across cats
       clear("MAGE"); clear("WARRIOR")
@@ -96,16 +97,16 @@ def check(seed, load_addon):
       ck(w2 and w2:find("Clay Furnace", 1, true), "the Brick Furnace waits for the Clay Furnace: " .. tostring(w2))
       local h0, d0, why0 = T:MineHandIn(pk)
       ck(h0 == 0 and not d0 and why0 == "none", "nothing in the Bag: nothing handed in")
-      mats("MAGE").mn_rough, mats("MAGE").mn_clay = 12, 50
+      mats("MAGE").mn_rough, mats("MAGE").mn_clay = 12, 70
       local h1, d1 = T:MineHandIn(pk)
-      ck(h1 == 32 and not d1, "the Mage hands in a part: " .. h1)
-      ck(MN.Paid(sv, pk, "mn_rough") == 12 and MN.Paid(sv, pk, "mn_clay") == 20, "what was handed in is kept with the build")
+      ck(h1 == 52 and not d1, "the Mage hands in a part: " .. h1)
+      ck(MN.Paid(sv, pk, "mn_rough") == 12 and MN.Paid(sv, pk, "mn_clay") == 40, "what was handed in is kept with the build")
       ck(mats("MAGE").mn_rough == 0 and mats("MAGE").mn_clay == 30, "only what it needs leaves the Bag: " .. mats("MAGE").mn_clay)
       ck(MN.CampLevel(sv, "smelter") == 0, "not built yet")
       T:SetClass("WARRIOR")
-      mats("WARRIOR").mn_rough = 40
+      mats("WARRIOR").mn_rough = 70
       local h2, d2 = T:MineHandIn(pk)
-      ck(h2 == 18 and d2 and MN.CampLevel(sv, "smelter") == 1, "the Warrior finishes it: " .. h2)
+      ck(h2 == 48 and d2 and MN.CampLevel(sv, "smelter") == 1, "the Warrior finishes it: " .. h2)
       ck(mats("WARRIOR").mn_rough == 22 and sv.paid[pk] == nil, "the rest stays in the Warrior's Bag, the hand-ins are cleared")
       ck(select(2, MN.Project(sv, pk)) == "done", "built is done")
       local saidBuilt = false
@@ -168,7 +169,7 @@ def check(seed, load_addon):
       mats("MAGE").mn_rough = 15
       local wkey = MN.UPGRADE_BY_KEY.whet.pkeys[1]
       ck(T:MineHandIn(wkey) == 15 and MN.Paid(sv, wkey, "mn_rough") == 15, "a part of the Whetstone handed in")
-      mats("MAGE").mn_bar_bronze, mats("MAGE").mn_rough = 40, 30
+      mats("MAGE").mn_bar_bronze, mats("MAGE").mn_rough = 160, 120
       local _, dp = T:MineHandIn(MN.PICKS[2].pkey)
       ck(dp and sv.up.pick == 2 and sv.up.whet == 0, "the Miner's Pick is made at the Clay Furnace")
       ck(MN.Paid(sv, wkey, "mn_rough") == 0 and mats("MAGE").mn_rough == 15, "the Whetstone's hand-in comes back with the new pick: " .. tostring(mats("MAGE").mn_rough))
@@ -182,20 +183,20 @@ def check(seed, load_addon):
 
       ------------------------------------------------ upgrades
       clear("MAGE")
-      mats("MAGE").mn_coarse = 40
+      mats("MAGE").mn_coarse = 100
       local p0 = m:Power()
       local _, dw = T:MineHandIn(MN.UPGRADE_BY_KEY.whet.pkeys[1])
-      ck(dw and sv.up.whet == 1 and math.abs(m:Power() - p0 * 1.05) < 1e-9, "Whetstone rank 1: 40 Coarse Stone, +5% power")
+      ck(dw and sv.up.whet == 1 and math.abs(m:Power() - p0 * 1.05) < 1e-9, "Whetstone rank 1: 100 Coarse Stone, +5% power")
       ck(select(2, MN.Project(sv, MN.UPGRADE_BY_KEY.whet.pkeys[3])) ~= nil, "ranks come in order")
       local r0 = m:LightRadius()
       sv.camp.kiln = 0
       ck(select(2, MN.Project(sv, MN.UPGRADE_BY_KEY.lamp.pkeys[1])):find("Kiln", 1, true), "the Helmet Lamp is made at the Kiln")
       sv.camp.kiln = 1
-      mats("MAGE").mn_glass, mats("MAGE").mn_coal, mats("MAGE").mn_moonstone = 10, 20, 1
+      mats("MAGE").mn_glass, mats("MAGE").mn_coal, mats("MAGE").mn_moonstone = 30, 60, 1
       local _, dl = T:MineHandIn(MN.UPGRADE_BY_KEY.lamp.pkeys[1])
       ck(dl and m:LightRadius() == r0 + 1, "the Helmet Lamp lights one cell further: " .. m:LightRadius())
       local s0 = m:SwingTime()
-      mats("MAGE").mn_bar_bronze = 30
+      mats("MAGE").mn_bar_bronze = 120
       local _, dh = T:MineHandIn(MN.UPGRADE_BY_KEY.haft.pkeys[1])
       ck(dh and m:SwingTime() < s0 and math.abs(m:SwingTime() - 0.373) < 1e-9, "the Strong Haft swings faster: " .. m:SwingTime())
 
@@ -428,23 +429,23 @@ def check(seed, load_addon):
         local cabin
         for _, rw in ipairs(c.rows) do if rw:IsShown() and rw.def and rw.def.pkey == MN.CAMP_BY_KEY.home.levels[2].pkey then cabin = rw end end
         local bt = cabin and ((cabin.bars[1].text:GetText() or "") .. " | " .. (cabin.bars[2].text:GetText() or "")) or ""
-        ck(bt:find("Bricks 0/40", 1, true) and bt:find("Rough Stone 0/120", 1, true), "the Timber Cabin's bars name Bricks: " .. bt)
+        ck(bt:find("Bricks 0/80", 1, true) and bt:find("Rough Stone 0/160", 1, true), "the Timber Cabin's bars name Bricks: " .. bt)
         ck(U.CampCountList({ { "mn_diamond", 1 }, { "mn_bar_gold", 20 }, { "mn_coal", 3 } }, 3) == "1 Azerothian Diamond, 20 Gold Bars and 3 Coal", "a list of goods")
       end
       local smRow
       for _, rw in ipairs(c.rows) do if rw:IsShown() and rw.def and rw.def.pkey == MN.CAMP_BY_KEY.smelter.levels[1].pkey then smRow = rw end end
       ck(smRow and smRow.name:GetText() == "Clay Furnace" and smRow.bars[1]:IsShown() and smRow.bars[2]:IsShown() and not smRow.bars[3]:IsShown(),
         "the Clay Furnace row with its two bars")
-      mats("MAGE").mn_rough, mats("MAGE").mn_clay = 10, 20
+      mats("MAGE").mn_rough, mats("MAGE").mn_clay = 10, 40
       U.RefreshCamp()
-      ck((smRow.bars[1].text:GetText() or ""):find("10/30", 1, true) or (smRow.bars[2].text:GetText() or ""):find("10/30", 1, true), "a bar counts the Bag: " .. tostring(smRow.bars[1].text:GetText()))
+      ck((smRow.bars[1].text:GetText() or ""):find("10/60", 1, true) or (smRow.bars[2].text:GetText() or ""):find("10/60", 1, true), "a bar counts the Bag: " .. tostring(smRow.bars[1].text:GetText()))
       smRow.btnA.scripts.OnClick(smRow.btnA)
-      ck(MN.Paid(sv, smRow.def.pkey, "mn_rough") == 10 and c.status:GetText() == "Handed in 30 goods. Still to come: 20 Rough Stone.", "Hand in on the row: " .. tostring(c.status:GetText()))
+      ck(MN.Paid(sv, smRow.def.pkey, "mn_rough") == 10 and c.status:GetText() == "Handed in 50 goods. Still to come: 50 Rough Stone.", "Hand in on the row: " .. tostring(c.status:GetText()))
       ck(smRow.bars[1].paid:IsShown() or smRow.bars[2].paid:IsShown(), "the handed-in part shows in gold")
       -- the NEXT card counts what was handed in and hands in the rest
       U.RefreshPanel()
       local nb = (v.nextBars[1].text:GetText() or "") .. " | " .. (v.nextBars[2].text:GetText() or "")
-      ck(v.nextTitle:GetText() == "NEXT: Clay Furnace" and nb:find("Rough Stone 10 / 30", 1, true) and nb:find("Clay 20 / 20", 1, true),
+      ck(v.nextTitle:GetText() == "NEXT: Clay Furnace" and nb:find("Rough Stone 10 / 60", 1, true) and nb:find("Clay 40 / 40", 1, true),
         "NEXT counts the hand-ins: " .. nb)
       ck(v.nextHand:IsShown(), "NEXT has a Hand in button")
       -- under the bars it has (two for the Clay Furnace), so the title keeps the panel's width; with four
@@ -459,7 +460,7 @@ def check(seed, load_addon):
         ck(U.NextBarY(5) - 1 + 16 <= 194, "under a fourth bar it ends above the pick")
         v.nextHand.SetPoint = sp
       end
-      mats("MAGE").mn_rough = 25
+      mats("MAGE").mn_rough = 55
       v.nextHand.scripts.OnClick(v.nextHand)
       ck(MN.CampLevel(sv, "smelter") == 1, "NEXT's Hand in finishes the Clay Furnace")
       frame(0.05)
@@ -490,7 +491,7 @@ def check(seed, load_addon):
       ck(c.pageText:GetText() == "2 / 2", "the wheel turns the page")
       -- Picks: the Miner's Pick from the row; the pick card follows
       U.CampTab("picks")
-      mats("MAGE").mn_bar_bronze, mats("MAGE").mn_rough = 40, 30
+      mats("MAGE").mn_bar_bronze, mats("MAGE").mn_rough = 160, 120
       U.RefreshCamp()
       local pRow = c.rows[1]
       ck(pRow.def and pRow.def.pkey == MN.PICKS[2].pkey and pRow.btnA:GetText() == "Make it", "the Miner's Pick row: " .. tostring(pRow.btnA:GetText()))

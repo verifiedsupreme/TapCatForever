@@ -49,13 +49,15 @@ def check(seed, load_addon):
       local function clear() for _, m in ipairs(MN.MATS) do s.mats[m.key] = nil end end
 
       ------------------------------------------------ selling: the price
-      ck(MN.SellSecs("mn_dirt") == 0.1 and MN.SellSecs("mn_coarse") == 0.3 and MN.SellSecs("mn_blackrock") == 2 and MN.SellSecs("mn_diamond") == 100,
-        "seconds each, as the design lists them")
-      ck(near(MN.SellSecs("mn_bar_copper"), 0.5 * 1.25), "a Copper Bar is 1.25 times its ore: " .. MN.SellSecs("mn_bar_copper"))
-      ck(near(MN.SellSecs("mn_bar_bronze"), (0.5 * 1.25 + 1 * 1.25) * 1.25 / 2), "Bronze: 1.25 times its two bars, for two")
-      ck(near(MN.SellSecs("mn_bar_steel"), (2 * 1.25 + 0.5) * 1.25), "Steel: an Iron Bar and Coal")
-      ck(near(MN.SellSecs("mn_brick"), (2 * 0.1 + 0.5) * 1.25 / 4) and near(MN.SellSecs("mn_glass"), (3 * 0.1 + 0.5) * 1.25 / 2), "Bricks and Glass")
-      ck(near(MN.SellSecs("mn_cutstone"), math.min(3 * 0.2, 2 * 0.3, 0.5, 0.8, 1.3, 2) * 1.25), "Cut Stone from its cheapest stone: " .. MN.SellSecs("mn_cutstone"))
+      -- (M5) the seconds tools/mine_sim.py tuned so that digging and selling earns about a third of the income
+      ck(MN.SellSecs("mn_dirt") == 0.1 and MN.SellSecs("mn_coarse") == 0.15 and MN.SellSecs("mn_blackrock") == 0.15 and MN.SellSecs("mn_diamond") == 8,
+        "seconds each, as tuned")
+      local function sec(k) return MN.MAT[k].secs end
+      ck(near(MN.SellSecs("mn_bar_copper"), sec("mn_copper") * 1.25), "a Copper Bar is 1.25 times its ore: " .. MN.SellSecs("mn_bar_copper"))
+      ck(near(MN.SellSecs("mn_bar_bronze"), (sec("mn_copper") * 1.25 + sec("mn_tin") * 1.25) * 1.25 / 2), "Bronze: 1.25 times its two bars, for two")
+      ck(near(MN.SellSecs("mn_bar_steel"), (sec("mn_iron") * 1.25 + sec("mn_coal")) * 1.25), "Steel: an Iron Bar and Coal")
+      ck(near(MN.SellSecs("mn_brick"), (2 * sec("mn_clay") + sec("mn_coal")) * 1.25 / 4) and near(MN.SellSecs("mn_glass"), (3 * sec("mn_sand") + sec("mn_coal")) * 1.25 / 2), "Bricks and Glass")
+      ck(near(MN.SellSecs("mn_cutstone"), math.min(3 * sec("mn_rough"), 2 * sec("mn_coarse"), sec("mn_heavy"), sec("mn_solid"), sec("mn_dense"), sec("mn_blackrock")) * 1.25), "Cut Stone from its cheapest stone: " .. MN.SellSecs("mn_cutstone"))
       for _, m in ipairs(MN.MATS) do ck(MN.SellSecs(m.key) > 0, "every mine good sells for something: " .. m.key) end
       local gather = T.GatherIncome
       T.GatherIncome = function() return 100 end
@@ -67,14 +69,14 @@ def check(seed, load_addon):
       local coins0 = db.coins
       local gold, n = T:MineSellGood("mn_coarse")
       ck(n == 10 and (s.mats.mn_coarse or 0) == 0, "all ten sold")
-      ck(near(s.gold - g0, 10 * 0.3 * 100 * 2 * mon) and near(gold, s.gold - g0), "ten Coarse Stone: 10 x 0.3 s x 100 a second, Renown once (x2 at 50): " .. (s.gold - g0))
+      ck(near(s.gold - g0, 10 * 0.15 * 100 * 2 * mon) and near(gold, s.gold - g0), "ten Coarse Stone: 10 x 0.15 s x 100 a second, Renown once (x2 at 50): " .. (s.gold - g0))
       ck(db.coins == coins0, "no TapCoins for a sale")
       -- Renown once: the same sale at Renown 0 is exactly half
       s.renown = 0
       s.mats.mn_coarse = 10
       g0 = s.gold
       T:MineSellGood("mn_coarse")
-      ck(near(s.gold - g0, 10 * 0.3 * 100 * mon), "at Renown 0: " .. (s.gold - g0))
+      ck(near(s.gold - g0, 10 * 0.15 * 100 * mon), "at Renown 0: " .. (s.gold - g0))
       -- the floor: a cat with no income still gets something
       T.GatherIncome = function() return 0 end
       s.mats.mn_dirt = 100
@@ -227,7 +229,7 @@ def check(seed, load_addon):
       ck(k.deliver and k.desc:find(T.Commas(k.deliver[1][2]) .. " ", 1, true) and k.goal == k.deliver[1][2] and k.goal >= 20,
         "Kiln Day is set up when it is made, with its real amount: " .. k.desc)
       T:QuestProgress(k)
-      ck(k.deliver[1][1] == "mn_brick" or k.deliver[1][1] == "mn_glass", "Kiln Day: Bricks or Glass")
+      ck(k.deliver[1][1] == "mn_brick" or k.deliver[1][1] == "mn_glass" or k.deliver[1][1] == "mn_candle", "Kiln Day: Bricks, Glass or Kobold Candles")
       for _, t in ipairs({ daily["Kiln Day"], daily["Smelter's Shift"] }) do
         ck(not t[2]:find("%s", 1, true), "a template whose goal is not the amount has no number: " .. t[2])
       end

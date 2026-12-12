@@ -55,14 +55,14 @@ def check(seed, load_addon):
       local s = T:ProfState()
       local heavy = find(T.RECIPES.blacksmithing, function(x) return x.supply == "s_stone1" and T.RecipeUsesMine(x) end)
       local solid = find(T.RECIPES.blacksmithing, function(x) return x.supply == "s_stone2" and T.RecipeUsesMine(x) end)
-      ck(heavy and heavy.mats.mn_heavy == 150 and heavy.mats.mn_bar_iron == 20, "Heavy Sharpening Stone from 150 Heavy Stone and 20 Iron Bars")
-      ck(solid and solid.mats.mn_solid == 200 and solid.mats.mn_bar_mithril == 20, "Solid Sharpening Stone from 200 Solid Stone and 20 Mithril Bars")
+      ck(heavy and heavy.mats.mn_heavy == 300 and heavy.mats.mn_bar_iron == 40, "Heavy Sharpening Stone from 300 Heavy Stone and 40 Iron Bars")
+      ck(solid and solid.mats.mn_solid == 300 and solid.mats.mn_bar_mithril == 40, "Solid Sharpening Stone from 300 Solid Stone and 40 Mithril Bars")
       s.skill.blacksmithing = 100
       ck(T:CraftBlocked(heavy) == "Needs Blacksmithing 125.", "skill-gated: " .. tostring(T:CraftBlocked(heavy)))
       s.skill.blacksmithing = 200
-      s.mats.mn_heavy, s.mats.mn_bar_iron, s.mats.s_stone1 = 300, 40, 0
+      s.mats.mn_heavy, s.mats.mn_bar_iron, s.mats.s_stone1 = 600, 80, 0
       local sk0 = s.skill.blacksmithing
-      ck(T:Craft(heavy) and s.mats.s_stone1 == 1 and s.mats.mn_heavy == 150 and s.mats.mn_bar_iron == 20, "the same supply, from mine goods")
+      ck(T:Craft(heavy) and s.mats.s_stone1 == 1 and s.mats.mn_heavy == 300 and s.mats.mn_bar_iron == 40, "the same supply, from mine goods")
       ck(s.skill.blacksmithing == sk0, "supplies teach nothing")
       -- a supply made from mine goods never sells at the plain supply's flat price (the ore it never took)
       ck(T:MineMadeHeld("s_stone1") == 1 and T:MatSellCount("s_stone1") == 0, "the mine-made stone is counted")
