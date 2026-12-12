@@ -129,8 +129,7 @@ function UM.NewCampPicture(parent, w, h, decorN)
     p.d[i] = t
   end
   p.ds = ds
-  p.statue = newStatue(f, max(10, floor(ds * 0.6)))
-  if p.statue.frame.SetFrameLevel and f.GetFrameLevel then pcall(p.statue.frame.SetFrameLevel, p.statue.frame, (f:GetFrameLevel() or 1) + 2) end
+  -- (the statue's cat is made the first time a Miner's Statue shows, then kept)
   return p
 end
 -- puts the camp as it is now into the picture (only when it changed)
@@ -160,10 +159,16 @@ function Pic:Refresh(sv, force)
   for i = k + 1, self.decorN do self.d[i]:Hide() end
   local st = self.statue
   if statueAt then
+    if not st then
+      local f = self.frame
+      st = newStatue(f, max(10, floor(self.ds * 0.6)))
+      if st.frame.SetFrameLevel and f.GetFrameLevel then pcall(st.frame.SetFrameLevel, st.frame, (f:GetFrameLevel() or 1) + 2) end
+      self.statue = st
+    end
     st.frame:ClearAllPoints(); st.frame:SetPoint("BOTTOM", statueAt, "BOTTOM", 0, floor(self.ds * 0.28))
     UM.StatueLook(st)
     st.frame:Show()
-  else st.frame:Hide() end
+  elseif st then st.frame:Hide() end
 end
 
 ---------------------------------------------------------------- the camp on the surface (made once)
