@@ -28,7 +28,7 @@ Every keystroke you already make in World of Warcraft earns your cat XP and TapC
 
 - The Darkmoon Faire: earn Prize Tickets by playing and draw real Darkmoon cards from Sayge's deck. The odds are always shown. Complete Gilded decks, collect the Darkmoon Carnival set and chase a new featured Legendary every two weeks.
 - The Tycoon's Monument: a statue of your cat that all your cats build together with Trade Gold, from stone to diamond, with a goblin goldsmith who trades your Trade Gold for TapCoins.
-- And lots more: profession quests and weekly commissions, a satchel of potions and food your cat uses in battle, enchanting, dyes for your cat's gear, treats for your companions, the Hall of Renown and a fairer Renown pace.
+- And lots more: a cosmetic set for every real dungeon, profession quests and weekly commissions, a satchel of potions and food your cat uses in battle, enchanting, dyes for your cat's gear, treats for your companions, the Hall of Renown and a fairer Renown pace.
 - Earlier in 1.7: Professions 2.0 with rare finds, named helpers, guilds and work orders, Masterwork gear, a Renown shop and 11 legendary crafted sets.
 
 Full patch notes are in the game: Settings > Patch notes, or type `/tcf news`.

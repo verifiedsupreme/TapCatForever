@@ -23,6 +23,11 @@
 - Daily quests are Faire Bounties now, paying twice their old TapCoins plus tickets. One bounty fills up on its own while your cat fights, your first reroll each day is free, and if you forget to claim a finished bounty you still get it the next day.
 - Claim all three for Silas's Purse: TapCoins, tickets, a Time-Lock Coffer that pays more the longer you wait, and a stamp on your weekly punch card.
 
+**Dungeon sets**
+- Every real dungeon now has its own cosmetic set: a helm, shoulders, a chest piece, a back piece, a weapon and an animated effect. Defeat a dungeon's last boss with the cat you're playing to earn the whole set at once. They're looks only.
+- Nine new Classic dungeon sets: Ragefire Chasm (cult leathers dripping magma over a fiery fissure), Wailing Caverns (serpent leathers and Nightmare eyes blinking awake), the Deadmines (a Defias mask and cannon pauldrons that really fire), Shadowfang Keep (worgen-torn silver under a rising full moon), Blackfathom Deeps (a hydra crown, sinking deep-sea motes and swaying tentacles), the Stockade (convict stripes, a ball and chain and flying keys), Gnomeregan (brass goggles, turning cogs and a radiation glow), Razorfen Kraul (quilboar tusks and thorns bursting from the ground) and Razorfen Downs (bleached bone and frost in a grave fog).
+- Nine sets for WoW: Forever's own dungeons: Hall of Thanes (a tomb-candle crown and a thane's ghost), Ruins of Lordaeron (tarnished royal blue and gold with drifting keepsakes), Excavation Site (a titan visor and motes frozen in the air), City of Dalaran (a floppy archmage hat and polymorph sheep), The Drowned City (a serpent mask under a storm cloud), Krol'dok Stronghold (an ogre pot helm and Twilight runes), Alcaz Masquerade (prison iron and black dragon wings), Blackmaw Hold (Nightmare horns and an imp parade) and Shaper's Terrace (a titan crystal crown and circling crystal motes). The Compendium's Real Dungeons page names each dungeon's last boss.
+
 **The Tycoon's Monument and the Goldsmith's Exchange**
 - The statue button next to Bag on the Professions page opens the Tycoon's Monument, a statue of your cat that all your cats build together with Trade Gold. Selling a business never takes it down.
 - Each tier gives every cat 1% more Trade Gold and a one-time TapCoin reward: 50 TapCoins per tier number, up to 1,000. Tier 1 costs 120,000 Trade Gold.

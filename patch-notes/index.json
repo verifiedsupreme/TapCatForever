@@ -6,9 +6,20 @@
     {
       "version": "1.8.0",
       "file": "1.8.0.md",
-      "headline": "The Darkmoon Faire and the Tycoon's Monument, plus Trade Quests, the Hall of Renown, enchanting, dyes, companion treats and more.",
-      "messages": 5,
-      "images": []
+      "headline": "The Darkmoon Faire, 18 new dungeon sets and the Tycoon's Monument, plus Trade Quests, the Hall of Renown, enchanting, dyes, companion treats and more.",
+      "messages": 6,
+      "images": [
+        {
+          "file": "media/1.8.0_dungeon_sets.png",
+          "caption": "The nine new Classic dungeon sets",
+          "message": 3
+        },
+        {
+          "file": "media/1.8.0_forever_sets.png",
+          "caption": "The nine sets for WoW: Forever's own dungeons",
+          "message": 3
+        }
+      ]
     },
     {
       "version": "1.7.16",

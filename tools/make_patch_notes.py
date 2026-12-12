@@ -19,6 +19,10 @@ IMAGE_LINE = "<!-- image: %s -->"     # attach this picture (path from patch-not
 # pictures for a version (tools/make_set_showcase.py): file in patch-notes/, caption, and text of the
 # section it goes with (None: the first message)
 IMAGES = {
+    "1.8.0": [
+        ("media/1.8.0_dungeon_sets.png", "The nine new Classic dungeon sets", "Dungeon sets"),
+        ("media/1.8.0_forever_sets.png", "The nine sets for WoW: Forever's own dungeons", "Dungeon sets"),
+    ],
     "1.7.0": [
         ("media/1.7.0_new_sets.png", "11 new legendary sets", None),
         ("media/1.7.0_sets_tailoring.png", "Tailoring sets", "Legendary profession sets"),
