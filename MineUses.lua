@@ -8,7 +8,8 @@
 --                    Gem-Studded Hat (a cosmetic)
 --   Herbalism        Crystal Vials (the next 10 brews make one more potion each), Transmute: Iron to Gold, and
 --                    Potting Soil for a garden plot (its next 5 harvests give one more herb each, Herbalism.lua)
---   Dye Vats         five mineral dyes (Dyes.lua: Clay Ochre, Coal Black, Malachite Green, Sapphire Blue, Gold Leaf)
+--   Dye Vats         ten mineral dyes (Dyes.lua: Clay Ochre, Coal Black, Malachite Green, Sapphire Blue, Gold Leaf; M5: Moonstone Silver,
+--                    Citrine Lemon, Arcane Lilac, Diamond Ice, Dark Iron Red)
 --   Fishing          Earthworm Bait and the Shiny Bauble: a share of the casts you reel in by hand bring the
 --                    spot's best fish (Fishing.lua)
 --   Cooking          Rock Salt counts as Mild Spices, and two salted dishes (Cooking.lua)

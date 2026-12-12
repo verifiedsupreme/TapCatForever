@@ -1,6 +1,7 @@
 # 1.9.0 the Fargodeep Claim, M5: balance and polish.
-#   - every mine good has at least two uses outside the mine, not counting selling it or placing it in the
-#     mine: the camp's refining (through what it is made into), builds, picks, upgrades and decor, the
+#   - every mine good has at least two uses outside the mine, not counting selling it, placing it in the
+#     mine or the mine's own tools (picks and upgrades): the camp's refining (through what it is made
+#     into), builds and decor, the
 #     profession recipes, dyes and dishes, the delivery quests, the Commission part and the work orders
 #   - every mine good sells for something, and deeper goods are never worth less than the stone around them
 #   - the pace (tools/mine_sim.py, the bot that digs like a player): the Clay Furnace in the first quarter
@@ -24,12 +25,11 @@ for _, b in ipairs(MN.CAMP) do sv.camp[b.key] = #b.levels end
 sv.stats.blocks = 10
 local U = {}
 local function add(g, label) if MN.MAT[g] then U[g] = U[g] or {}; U[g][label] = true end end
--- the camp: refining, builds, picks, upgrades (every pick's Whetstone) and decor
+-- the camp: refining (followed through what it makes), builds and decor. The picks and the upgrade lines are
+-- the mine's own tools (design 5), so they are not a use outside the mine.
 for _, r in ipairs(MN.REFINE) do for g in pairs(r.ins) do add(g, "refine:" .. r.out) end end
 for pkey, def in pairs(MN.PROJECTS) do
-  if def.kind == "upgrade" and def.up.key == "whet" then
-    for _, t in pairs(MN.WHET_COSTS) do for g in pairs(t[def.rank]) do add(g, "the Whetstone") end end
-  else
+  if def.kind == "build" or def.kind == "decor" then
     for g in pairs(def.cost or {}) do add(g, "camp " .. pkey) end
   end
 end

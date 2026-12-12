@@ -7,7 +7,7 @@
 #   - Tailoring: Moonstone Spellthread (2 Lesser Moonstones in place of 100 silk), the Gem-Studded Hat
 #   - Alchemy: Crystal Vials (the next 10 brews make one more potion each), Transmute: Iron to Gold
 #   - Herbalism: Potting Soil on a plot (its next 5 harvests give one more herb each)
-#   - Dye Vats: five mineral dyes; Fishing: Earthworm Bait and the Shiny Bauble (a chance of the spot's best
+#   - Dye Vats: ten mineral dyes; Fishing: Earthworm Bait and the Shiny Bauble (a chance of the spot's best
 #     fish on casts reeled in by hand); Cooking: Rock Salt counts as Mild Spices, two salted dishes
 #   - the Crafting list draws the badge and the use rows; the cook book marks the salted dishes
 #   - the test boosts and resets; plain player text
@@ -179,7 +179,7 @@ def check(seed, load_addon):
       for _ = 1, 4 do harvestOnce(1) end
       ck(g.soil[1] == nil and harvestOnce(1) == plain, "after five, back to normal")
 
-      ------------------------------------------------ the Dye Vats: five mineral dyes
+      ------------------------------------------------ the Dye Vats: ten mineral dyes
       local mineral = 0
       for _, d in ipairs(T.DYES) do
         if d.kind == "mineral" then
@@ -189,8 +189,8 @@ def check(seed, load_addon):
           ck(rd and T.RecipeUsesMine(rd) and rd.skill, d.key .. " is brewed from mine goods, skill-gated")
         end
       end
-      ck(mineral == 5, "five mineral dyes: " .. mineral)
-      for _, k in ipairs({ "dye_ochre", "dye_coal", "dye_malachite", "dye_sapphire", "dye_goldleaf" }) do ck(T.DYE_BY_KEY[k], "the dye " .. k) end
+      ck(mineral == 10, "ten mineral dyes: " .. mineral)
+      for _, k in ipairs({ "dye_ochre", "dye_coal", "dye_malachite", "dye_sapphire", "dye_goldleaf", "dye_moonstone", "dye_citrine", "dye_arcane", "dye_diamond", "dye_darkiron" }) do ck(T.DYE_BY_KEY[k], "the dye " .. k) end
       ck(T.DYE_BY_KEY.dye_goldleaf.mats.mn_bar_gold and T.DYE_BY_KEY.dye_coal.mats.mn_coal and T.DYE_BY_KEY.dye_sapphire.mats.mn_sapphire, "Gold Leaf, Coal Black, Sapphire Blue")
       local coal = find(T.RECIPES.herbalism, function(x) return x.dye == "dye_coal" end)
       s.mats.mn_coal = 20

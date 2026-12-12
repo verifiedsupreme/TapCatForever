@@ -6,7 +6,10 @@ local ADDON, TCF = ...
 local floor, min, max = math.floor, math.min, math.max
 
 local COLS, CELL, STEP = 11, 32, 34
-local W, H = 620, 470
+-- (1.9.0) the window grows a little when the dyes need a third row in each colour grid
+local ROWS = math.max(2, math.ceil(#(TCF.DYES or {}) / COLS))
+local W, H = 620, 470 + (ROWS - 2) * 2 * STEP
+local GRID = ROWS * STEP - 2
 
 local function itemName(it)
   if type(it) ~= "table" then return nil end
@@ -119,21 +122,21 @@ function TCF:CreateDyeVatWindow()
   -- main and trim colours
   local px = 232
   f.label1 = Text(f, "GameFontNormal", "Main colour", "LEFT"); f.label1:SetPoint("TOPLEFT", px, -106)
-  f.label2 = Text(f, "GameFontNormal", "Trim colour", "LEFT"); f.label2:SetPoint("TOPLEFT", px, -196)
+  f.label2 = Text(f, "GameFontNormal", "Trim colour", "LEFT"); f.label2:SetPoint("TOPLEFT", px, -124 - GRID - 8)
   f.trimNote = Text(f, "GameFontDisableSmall", nil, "LEFT"); f.trimNote:SetPoint("LEFT", f.label2, "RIGHT", 10, 0); f.trimNote:SetWidth(270)
   f.grid1, f.grid2 = {}, {}
   for i, d in ipairs(TCF.DYES) do
     local col, row = (i - 1) % COLS, floor((i - 1) / COLS)
     local a = DyeCell(f, f, 1); a:SetPoint("TOPLEFT", px + col * STEP, -124 - row * STEP); f.grid1[i] = a
-    local b = DyeCell(f, f, 2); b:SetPoint("TOPLEFT", px + col * STEP, -214 - row * STEP); f.grid2[i] = b
+    local b = DyeCell(f, f, 2); b:SetPoint("TOPLEFT", px + col * STEP, -124 - GRID - 26 - row * STEP); f.grid2[i] = b
   end
-  f.cost = Text(f, "GameFontHighlightSmall", nil, "LEFT"); f.cost:SetPoint("TOPLEFT", px, -290); f.cost:SetWidth(W - px - 24)
+  f.cost = Text(f, "GameFontHighlightSmall", nil, "LEFT"); f.cost:SetPoint("TOPLEFT", px, -124 - 2 * GRID - 34); f.cost:SetWidth(W - px - 24)
   f.apply = Button(f, "Apply dye", 110, 24, function()
     local ok, why = TCF:ApplyDye(f.slot, f.sel1 and f.sel1.key, f.sel2 and f.sel2.key)
     if not ok and why then TCF:Print(why, true) end
     f:Refresh()
   end)
-  f.apply:SetPoint("TOPLEFT", px, -316)
+  f.apply:SetPoint("TOPLEFT", px, -124 - 2 * GRID - 60)
   Tip(f.apply, function(tt)
     tt:AddLine("Apply dye", 1, 0.82, 0)
     tt:AddLine("Colours the slot and uses up the dyes shown above. Your old colours are gone, so a new look always needs new dye.", 1, 1, 1, true)

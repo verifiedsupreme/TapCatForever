@@ -64,6 +64,11 @@ TCF.DYES = {
   { key = "dye_malachite", code = 25, name = "Malachite Green", icon = "INV_Misc_Gem_Emerald_03", color = c(0.16, 0.62, 0.40), kind = "mineral", makes = 10, skill = 100, mats = { mn_malachite = 3, mn_clay = 10 } },
   { key = "dye_sapphire", code = 26, name = "Sapphire Blue",   icon = "INV_Misc_Gem_Sapphire_02", color = c(0.16, 0.34, 0.92), kind = "mineral", makes = 10, skill = 225, mats = { mn_sapphire = 1 } },
   { key = "dye_goldleaf", code = 27, name = "Gold Leaf",       icon = "INV_Ingot_03",             color = c(1.00, 0.78, 0.28), kind = "mineral", makes = 10, skill = 175, mats = { mn_bar_gold = 2 } },
+  { key = "dye_moonstone", code = 28, name = "Moonstone Silver", icon = "INV_Misc_Gem_Pearl_03",  color = c(0.78, 0.82, 0.90), kind = "mineral", makes = 10, skill = 125, mats = { mn_moonstone = 2 } },
+  { key = "dye_citrine",  code = 29, name = "Citrine Lemon",   icon = "INV_Misc_Gem_Opal_01",     color = c(0.92, 0.92, 0.32), kind = "mineral", makes = 10, skill = 160, mats = { mn_citrine = 1 } },
+  { key = "dye_arcane",   code = 30, name = "Arcane Lilac",    icon = "INV_Misc_Gem_Crystal_01",  color = c(0.80, 0.56, 1.00), kind = "mineral", makes = 10, skill = 240, mats = { mn_arcane = 1 } },
+  { key = "dye_diamond",  code = 31, name = "Diamond Ice",     icon = "INV_Misc_Gem_Diamond_01",  color = c(0.80, 0.95, 0.98), kind = "mineral", makes = 10, skill = 250, mats = { mn_diamond = 1 } },
+  { key = "dye_darkiron", code = 32, name = "Dark Iron Red",   icon = "INV_Ore_Mithril_01",       color = c(0.50, 0.16, 0.12), kind = "mineral", makes = 10, skill = 260, mats = { mn_darkiron = 10 } },
   -- Prismatic Dye: one of each of the family's rare finds and one daily material (recipes below)
   { key = "dye_prism", code = 22, name = "Prismatic Dye", icon = "INV_Misc_Gem_Variety_02", color = c(1.00, 0.70, 0.95), kind = "prism", makes = 5, skill = 275, special = "rainbow" },
 }
