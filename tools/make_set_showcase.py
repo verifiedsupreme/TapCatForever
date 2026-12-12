@@ -130,9 +130,9 @@ def onyxia():
         paste(im, cat_image(set_look("onyxia", fur), h, t=0.45), cx, bottom)
     d = ImageDraw.Draw(im)
     text(d, (CW / 2, 100), "ONYXIA'S BROOD", 104, (236, 200, 255), title=True)
-    text(d, (CW / 2, 196), "Wear Onyxia's head, her wings and her Deep Breath", 46, (255, 225, 190))
+    text(d, (CW / 2, 196), "Wear Onyxia's head, her wings, her whelps and her Deep Breath", 46, (255, 225, 190))
     text(d, (CW / 2, CH - 92), "Defeat Onyxia in Onyxia's Lair with TapCatForever on for the whole set", 44, (255, 200, 140), maxw=CW * 0.9)
-    for x, y, sz in ((110, 70, 64), (CW - 180, 90, 60), (CW / 2 - 560, 170, 40), (CW / 2 + 520, 160, 44)):
+    for x, y, sz in ((110, 70, 64), (CW - 180, 90, 60), (CW / 2 - 730, 170, 40), (CW / 2 + 690, 160, 44)):
         im.alpha_composite(sprite("sparkle", sz, (230, 200, 255)), (int(x), int(y)))
     return border(im)
 

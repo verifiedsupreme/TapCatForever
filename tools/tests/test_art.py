@@ -274,6 +274,8 @@ def check(seed, load_addon):
           if L.sprite then out[#out + 1] = "s:" .. L.sprite end
           if L.key then out[#out + 1] = "k:" .. L.key end
           if L.mask then out[#out + 1] = "k:" .. L.mask end
+          if L.puff then out[#out + 1] = "k:" .. L.puff end
+          if L.trail and L.trail.sprite then out[#out + 1] = "s:" .. L.trail.sprite end
           for _, k in ipairs(L.keys or {}) do out[#out + 1] = "k:" .. k end
         end
       end

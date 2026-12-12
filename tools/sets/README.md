@@ -64,6 +64,16 @@ Reference set: `molten_core.py` (Molten Core, animated fire).
      A plain number, `"fade": 0.3`, fades a particle over that last part of its life (the same as
      `[0.15, 0.7]`).
    - `{"kind": "glint", "spots": [[x0, y0, x1, y1]], ...}`: sparkles popping up in place.
+   - `{"kind": "orbit", "keys": [K(art, "wh1"), ...], "n": 3, "center": [x, y], "radius": [rx, ry], "period": 7.5, ...}`:
+     (1.9.0) little fliers circling the piece on a tilted loop, a flipbook each (drawn facing right round
+     `anchor`, shrunk by `scale`): in front (`front`) on the near half of the loop and behind (`back`, e.g.
+     `"hat_back"`: behind the helm, over the cat) on the far half, smaller (`depth`) and darker (`dim`) there,
+     turned the way they fly. On cats of 90 px and up a `trail` of glowing sprites follows each one and now and
+     then it shows `puff` (another drawing round the same anchor); `smallScale` makes them bigger on small cats.
+     Onyxia's Brood: three whelps round the helm.
+   - `{"kind": "swap", "key": K(art, "core")}`: (1.9.0) while animations play the piece shows this drawing
+     instead of its own, so its own drawing (all that shows with animations off) can hold a still pose of what
+     the other layers move (Onyxia's helm: the whelps sit round it).
    - `"at": "front"` or `"behind"` draws a layer in front of everything or behind the whole cat.
    Keep it cheap: at most 6 layers a piece, 8 particles a layer, 4 flipbook frames (the art test checks).
 5. Preview (does not touch Art/v or the addon):

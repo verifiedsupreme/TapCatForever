@@ -47,6 +47,43 @@ def check(seed, load_addon):
       for _, s in ipairs({ "head", "shoulder", "chest", "back", "main", "effect" }) do ck(slots[s], "a " .. s .. " piece") end
       local head = def.items[1]
       ck(head.slot == "head" and T.ITEMS.set_onyxia_helm == head, "the helm is the dragon")
+      -- Onyxian whelps circle the helm: while animations play the helm is drawn alone and three whelps fly
+      -- round it (in front on the near side, behind on the far side, flapping); with animations off the
+      -- helm's own drawing shows them in a still pose
+      local orbit, swap
+      for _, L in ipairs(T.AnimOf(head) or {}) do
+        if L.kind == "orbit" then orbit = L elseif L.kind == "swap" then swap = L end
+      end
+      ck(orbit and orbit.n == 3 and #orbit.keys >= 3 and orbit.back == "hat_back" and T.VEC_ORDER.hat_back, "three whelps circle the helm")
+      ck(swap and T.VEC[swap.key] and T.VEC[orbit and orbit.puff or ""], "the helm alone, and a whelp's puff of fire")
+      for _, k in ipairs(orbit and orbit.keys or {}) do ck(T.VEC[k], "a whelp drawing " .. k) end
+      local wasAnim = db.ui.anim
+      db.ui.anim = true
+      local wcat = T.CreateCat(UIParent, 300, { preview = true })
+      local wlook = { fur = T.ITEMS.fur_cream, head = head }
+      wcat:ApplyAppearance(wlook)
+      ck(wcat.vkey.head_f == "cos:onyxia_helm:core", "animated: the helm without the still whelps (" .. tostring(wcat.vkey.head_f) .. ")")
+      local near, far = {}, {}
+      for i = 1, 40 do
+        _update(0.1)
+        local nn, nf = 0, 0
+        for order, list in pairs(wcat.anim.tex) do
+          for _, t in ipairs(list) do
+            if t:IsShown() and tostring(t.tex):find("k_onyxia_helm_wh", 1, true) then
+              if order == "hat_back" then nf = nf + 1 else nn = nn + 1 end
+            end
+          end
+        end
+        ck(nn + nf == 3, "three whelps in the air at once (" .. (nn + nf) .. ")")
+        near[nn] = true; far[nf] = true
+      end
+      ck(far[1] or far[2], "a whelp passes behind the helm")
+      ck(near[2] or near[3], "and in front of it")
+      T:SetAnimEnabled(false)
+      wcat:ApplyAppearance(wlook)
+      ck(wcat.vkey.head_f == "cos:onyxia_helm:f", "animations off: the helm with the whelps' still pose")
+      T:SetAnimEnabled(true)
+      db.ui.anim = wasAnim
 
       -- never from Adventure: no Adventure boss lists a piece, and Adventure's Onyxia gives nothing
       for boss, list in pairs(T.BOSS_COSMETICS) do

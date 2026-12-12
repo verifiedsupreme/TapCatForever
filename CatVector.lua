@@ -39,6 +39,9 @@ local ORDER = {
 }
 -- animated layers of head gear (the slot name head_x is the skin's head layer in frame 1)
 ORDER.hat_x = { 2, "BORDER", -5 }
+-- (1.9.0) behind the head gear but over the cat, its cape and shoulders: the far side of something circling
+-- the head (CatAnim.lua "orbit", Onyxia's whelps)
+ORDER.hat_back = { 1, "OVERLAY", 0 }
 -- skin glow behind the whole cat, and particles behind it and in front of everything
 ORDER.behind = { 1, "BACKGROUND", -8 }
 ORDER.front = { 2, "OVERLAY", 6 }
@@ -49,7 +52,7 @@ for _, p in ipairs({ "_a", "_b", "_f", "_x" }) do FOLLOW["off" .. p] = "L"; FOLL
 TCF.VEC_FOLLOW = FOLLOW
 -- face accessories draw over the racial accessory, neck accessories under it
 local FACE_ACC = { acc_shades = true, acc_monocle = true, acc_eyepatch = true, acc_mustache = true, acc_flower = true }
-local ANIM_ONLY = { body_x = true, body_x2 = true, head_x = true, head_x2 = true, paw_L_x = true, paw_R_x = true, hat_x = true,
+local ANIM_ONLY = { body_x = true, body_x2 = true, head_x = true, head_x2 = true, paw_L_x = true, paw_R_x = true, hat_x = true, hat_back = true,
   behind = true, front = true, back_x = true, chest_x = true, shoulder_x = true, main_x = true, offw_x = true, off_x = true }
 
 function Cat:VecActive()

@@ -10,6 +10,13 @@ black breastplate with a narrow molten chevron belly, the Broodfang Reaver (an o
 a molten edge, held up at the right, its haft outside the cat's face), and Deep Breath: a pool of
 dragonfire round the cat's feet with a few tall tongues of flame up its sides, embers and dark smoke (and
 the pool still burning, smaller, with animations off).
+Three Onyxian whelps (glossy black, violet wings, glowing orange eyes and bellies) fly a loop round the helm,
+in front of her brow on the near side and behind her horns and snout on the far side, smaller and darker
+there, flapping, trailing embers, with a little puff of fire now and then; with animations off they sit
+round the helm in a still pose (the helm's own drawing; animated, it swaps to the helm alone).
+Glow: molten light leaking round her fangs and from cracks between her scales, a violet vein with runes up
+each horn, a hot rim under the jaw, her throat and eyes pulsing slowly, glowing violet veins in the wings with
+the fire's heat on their trailing edge, a heat halo behind the cat from the pool of fire.
 Three colours: glossy black with a violet rim light, ivory bone (horns, fangs and claws only), molten
 orange and gold. Black pieces skip the cel shading (its white edge turned thin black spikes grey).
 Given whole only for killing Onyxia in WoW with TapCatForever on (RealDungeons.lua), never in Adventure.
@@ -153,6 +160,127 @@ def flame(x, y, h, w, lean=0.0, ink=3.0, cols=FIRE_COLS):
         out += P(d, col, ink if k == 0 else 0)
     return out
 
+# ================================================================ Onyxian whelps (circling the helm)
+# Little black whelps, side view, flying right: a big head with a short snout and two bone horns, a glowing
+# orange eye, a molten belly, a curling tail with a spade tip and bat wings with violet membranes. Drawn in
+# their own units (about 44 wide, 1 unit = 1 body unit at scale 1) round WC, WS times their size so the
+# texture stays crisp; the orbit layer shrinks them back (CatAnim.lua "orbit").
+WC = (128, 112)        # body space: canvas (256, 256), the orbit's anchor
+WS = 3.0
+WSCALE = 1.25          # whelp size on the near side of the loop (body units per whelp unit)
+GWB = GRAD("ogwb", [(0, "#24123f"), (0.55, "#4a2390"), (1, "#7a46e0")], x1=1, y1=1, x2=0, y2=0)
+GWF = GRAD("ogwf", [(0, "#120a20"), (1, "#3a1c70")], x1=1, y1=1, x2=0, y2=0)
+# (angle, distance) from the shoulder of the wrist and the three finger tips, wings up / level / down
+W_UP = [(-104, 12), (-88, 25), (-116, 24), (-142, 19)]
+W_MID = [(-158, 12), (-138, 24), (-162, 23), (176, 17)]
+W_DOWN = [(150, 11), (122, 21), (148, 21), (172, 16)]
+W_POSES = [W_UP, W_MID, W_DOWN]
+W_SH = (1.5, -3.5)
+
+def whelp_wing(pose, far=False):
+    sh = (W_SH[0] + (2.5 if far else 0), W_SH[1] - (1.5 if far else 0))
+    sc = 0.82 if far else 1.0
+    pts = [(sh[0] + r * sc * math.cos(math.radians(a)), sh[1] + r * sc * math.sin(math.radians(a))) for a, r in pose]
+    W, tips = pts[0], pts[1:]
+    back = (sh[0] - 7.5, sh[1] + 2.5)
+    d = "M %.1f %.1f L %.1f %.1f L %.1f %.1f" % (sh + W + tips[0])
+    prev = tips[0]
+    for t in tips[1:] + [back]:
+        mx_, my_ = (prev[0] + t[0]) / 2.0, (prev[1] + t[1]) / 2.0
+        c = (mx_ + (W[0] - mx_) * 0.35, my_ + (W[1] - my_) * 0.35)
+        d += " Q %.1f %.1f %.1f %.1f" % (c + t)
+        prev = t
+    d += " Z"
+    if far:
+        return P(d, url("ogwf"), 1.5) + LN("M %.1f %.1f L %.1f %.1f" % (sh + W), K2, 1.6)
+    s = halo(d, RIM, 1.6, 0.8, 0.7)
+    s += P(d, url("ogwb"), 1.6)
+    # glowing violet veins along the fingers
+    for t in tips:
+        dd = "M %.1f %.1f L %.1f %.1f" % (W + t)
+        s += blur(LN(dd, RIM2, 1.4, .9), 0.5) + LN(dd, "#e2d2ff", 0.55, .95)
+    arm = "M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (sh + ((sh[0] + W[0]) / 2 + 1.2, (sh[1] + W[1]) / 2 - 1.2) + W)
+    s += LN(arm, INK, 2.6) + LN(arm, K2, 1.2) + LN(arm, RIM2, 0.5, .9)
+    s += P("M %.1f %.1f l -1.2 -2.6 l 2.4 0.6 Z" % W, url("ogb"), 0.8)
+    return s
+
+W_BODY = "M -9 2 C -9 -4 -2 -7 4 -6 C 9 -5 11 0 9 4.5 C 6.5 8.5 -4 9 -9 2 Z"
+W_HEAD = ("M 4 -6 C 4 -12 9 -16 14 -14.5 C 17 -13.5 18 -11.5 21.5 -10.5 C 23.5 -10 24 -7.5 22.5 -6.5 "
+          "C 20.5 -5 17 -5 14.5 -3.5 C 11 -1.5 6 -1 4 -6 Z")
+W_TAIL = "M -8 0 C -14 0 -19 -1 -23 -6 C -21.5 -2 -18.5 2.5 -13 4 C -11 4.5 -9 4.5 -7 4 Z"
+W_SPADE = "M -23 -6 L -28.5 -7.5 L -25 -3 L -26.5 1 L -21.6 -3.2 Z"
+W_BELLY = "M 15 -4.5 C 10 -2 7 1 3 5 C -1 7.5 -6 7 -9 3"
+
+def whelp(beat, glow=True):
+    """one whelp, flying right, its wings at pose beat (0 up, 1 level, 2 down); drawn round (0, 0)"""
+    s = DEFS_ALL + GWB + GWF
+    if glow:
+        # a soft violet glow round it and a warm one under its belly, so the black reads on any background
+        s += halo(W_BODY + " " + W_HEAD, RIM, 2.4, 1.3, 0.75)
+        s += blur(LN(W_BELLY, F2, 4.5, .55), 2.2)
+    s += whelp_wing(W_POSES[beat], far=True)
+    s += P(W_TAIL, K1, 1.5) + LN("M -9 0.5 C -14 0.5 -19 -1 -22.5 -5.5", RIM, 0.8, .9)
+    s += P(W_SPADE, K1, 1.4) + LN("M -23.5 -6 L -27.8 -7.2", RIM2, 0.7, .9)
+    # little legs tucked under, bone claws
+    for x in (-3.5, 3.5):
+        s += P("M %.1f 5 C %.1f 9 %.1f 10 %.1f 10.5 L %.1f 9 C %.1f 8 %.1f 7 %.1f 5 Z" % (x - 2, x - 2, x - 0.5, x + 1.5, x + 1.8, x + 1, x + 1, x + 1.5), K1, 1.2)
+    s += gloss(W_BODY, k=(0.7, 0.9), ink=1.7, hi=(-2, -4.5, 5, 2.4))
+    # the molten belly: glowing scale plates along its underside, clipped to the body and neck
+    cid = uid("wb")
+    s += '<defs><clipPath id="%s"><path d="%s"/><path d="%s"/></clipPath></defs>' % (cid, W_BODY, W_HEAD)
+    plates = LN(W_BELLY, "#ff6a18", 5.2) + LN(W_BELLY, F3, 2.4, .9)
+    segs = (((15, -4.5), (10, -2), (7, 1), (3, 5)), ((3, 5), (-1, 7.5), (-6, 7), (-9, 3)))
+    for seg, t in ((0, 0.4), (0, 0.85), (1, 0.3), (1, 0.7)):
+        a, b = cub(*(segs[seg] + (t,))), cub(*(segs[seg] + (t + 0.02,)))
+        nx, ny = -(b[1] - a[1]), b[0] - a[0]
+        ln = math.hypot(nx, ny); nx, ny = nx / ln * 3, ny / ln * 3
+        plates += LN("M %.1f %.1f L %.1f %.1f" % (a[0] - nx, a[1] - ny, a[0] + nx, a[1] + ny), "#a32a0a", 0.7, .8)
+    s += '<g clip-path="url(#%s)">%s</g>' % (cid, plates)
+    s += P(W_BODY, "none", 1.7)
+    # head: horns first, then the head itself
+    for (bx, by), (tx, ty), (qx, qy) in (((8.5, -13.5), (3.5, -19.5), (4.5, -15)), ((12, -14.8), (9.5, -21), (9.5, -17))):
+        s += P("M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (bx - 1.6, by + 0.6, qx, qy, tx, ty, qx + 2.2, qy + 0.6, bx + 1.6, by - 0.2), url("ogb"), 1.1)
+    s += gloss(W_HEAD, k=(0.7, 0.9), ink=1.7, hi=(11, -13, 4, 2))
+    # a molten mouth line and nostril
+    s += LN("M 23 -7 C 20 -6.2 17.5 -5.6 15.5 -4.8", "#ff5a14", 1.1) + CI(21.2, -10.4, 0.7, F3, 0)
+    # the eye: bright gold, glowing, a slit pupil
+    s += blur(CI(15, -10.2, 3.6, F2), 1.0) + blur(CI(15, -10.2, 2.4, GOLD2), 0.6)
+    s += P("M 11.6 -10.4 Q 14.8 -14 18.2 -10.2 Q 14.8 -7.8 11.6 -10.4 Z", url("oge"), 0.9) + CI(13.6, -11, 0.6, "#ffffff", 0)
+    s += EL(15.2, -10.4, 0.6, 1.6, "#3a0a04", 0)
+    s += whelp_wing(W_POSES[beat])
+    return s
+
+def whelp_puff():
+    """a little breath of fire from the whelp's mouth, drawn round the same point as the whelp"""
+    s = blur(EL(28, -8, 7, 3.5, F2, 0), 1.6)
+    s += '<g transform="rotate(100 23.5 -7.5)">%s</g>' % flame(23.5, -7.5, 11, 3.2, ink=1.3)
+    return s
+
+def at_whelp(body, x=WC[0], y=WC[1], sc=WS, flip=False):
+    return '<g transform="translate(%.2f %.2f) scale(%.3f %.3f)">%s</g>' % (x, y, -sc if flip else sc, sc, body)
+
+# the loop round the helm (canvas units, as CatAnim.lua's orbit takes it): centred above her snout, wide enough
+# that a whelp is clear of the head where it changes sides, low enough on the near side to cross her brow and
+# high enough on the far side to pass behind her snout and horn tips
+ORBIT_C, ORBIT_R = (256, 70), (190, 36)
+DEPTH, DIM = (0.6, 1.0), 0.5
+def orbit_pose(th):
+    """where a whelp is at angle th (degrees) of the loop: body-space x, y, its size and whether it is on
+    the near side and flying left (the loop runs left along its near side)"""
+    sn, cs = math.sin(math.radians(th)), math.cos(math.radians(th))
+    cx, cy = ORBIT_C[0] + ORBIT_R[0] * cs, ORBIT_C[1] + ORBIT_R[1] * sn
+    k = 0.5 + 0.5 * sn
+    return cx / 2.0, cy / 2.0 - 16, WSCALE * (DEPTH[0] + (DEPTH[1] - DEPTH[0]) * k), sn >= 0, sn > 0, DIM + (1 - DIM) * k
+STILL = ((28, 0), (104, 2), (202, 1))      # (angle, wing pose) of the three whelps with animations off
+def still_whelps(near):
+    s = ""
+    for th, beat in STILL:
+        x, y, sc, isnear, left, d = orbit_pose(th)
+        if isnear != near: continue
+        w = at_whelp(whelp(beat), x, y, sc, left)
+        s += w if d > 0.97 else '<g style="filter: brightness(%.2f)">%s</g>' % (d, w)
+    return s
+
 # ================================================================ helm: Onyxia's head, jaws wide (body space)
 # The cat sits in Onyxia's open mouth. Her upper jaw is thrown back over its head: from the front you look
 # up into her molten throat and palate, framed by a V of bone fangs that meets at the tip of her snout
@@ -181,7 +309,7 @@ def eye(ex, ey, sx, glow=True):
     d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (ex - sx * 14, ey - 5, ex - sx * 2, ey - 11, ex + sx * 13, ey + 4,
                                                                      ex - sx * 2, ey + 8, ex - sx * 14, ey - 5)
     s = ""
-    if glow: s += blur(EL(ex, ey, 16, 9, GOLD, 0, rot=sx * -18), 3.5)
+    if glow: s += blur(EL(ex, ey, 18, 10, F1, 0, rot=sx * -18), 4) + blur(EL(ex, ey, 14, 7, GOLD, 0, rot=sx * -18), 2.2)
     s += P(d, url("oge"), 3.0)
     s += EL(ex + sx * 0.5, ey, 2.0, 6.2, K0, 0, rot=sx * -8)
     s += CI(ex - sx * 6, ey - 3.5, 2.0, "#ffffff", 0)
@@ -209,30 +337,85 @@ def frill():
     s += spike((48, 80), (52, 92), (38, 86), (30, 98), ink=3.0)
     return s
 
-def helm(static=True):
+# molten cracks between her scales (left side; the helm mirrors them): under each eye, by the horn root and
+# along the bottom of the lower jaw, clear of the cat's face
+CRACKS = ["M 46 53 Q 52 61 60 56", "M 59 57 Q 66 65 74 59",
+          "M 55 19 Q 60 27 68 23",
+          "M 86 127 Q 92 134 100 130", "M 100 131 Q 107 137 115 132"]
+def cracks(width=1.0):
+    s = ""
+    for d in CRACKS:
+        s += LN(d, "#2a0805", 3.2 * width) + LN(d, F1, 1.8 * width) + LN(d, F3, 0.7 * width, .9)
+    return s + mirror(s, 128)
+
+def crack_glow():
+    s = ""
+    for d in CRACKS: s += LN(d, F2, 6)
+    return blur(s + mirror(s, 128), 2.4)
+
+def horn_vein(base_a, base_b, c1, c2, tip):
+    """a glowing violet vein running up the middle of a horn, with three rune marks across it"""
+    mid = [((qb(base_a, c1, tip, t)[0] + qb(tip, c2, base_b, 1 - t)[0]) / 2, (qb(base_a, c1, tip, t)[1] + qb(tip, c2, base_b, 1 - t)[1]) / 2)
+           for t in [0.06 + 0.62 * i / 10.0 for i in range(11)]]
+    d = pts_d(mid)
+    s = blur(LN(d, RIM, 3.6, .9), 1.4) + LN(d, "#4a2a8a", 2.0) + LN(d, RIM2, 1.0) + LN(d, "#f0e6ff", 0.45, .9)
+    for i in (2, 5, 8):
+        (x0, y0), (x1, y1) = mid[i - 1], mid[i + 1]
+        nx, ny = -(y1 - y0), x1 - x0
+        ln = math.hypot(nx, ny); nx, ny = nx / ln * 3.4, ny / ln * 3.4
+        x, y = mid[i]
+        r = "M %.1f %.1f L %.1f %.1f L %.1f %.1f" % (x - nx, y - ny, x + (x1 - x0) * 0.35, y + (y1 - y0) * 0.35, x + nx, y + ny)
+        s += blur(LN(r, RIM, 2.8, .8), 1.0) + LN(r, "#4a2a8a", 1.6) + LN(r, RIM2, 0.8)
+    return s
+
+HORN = ((82, 22), (100, 16), (70, 2), (84, -4), (46, -6))
+UFANGS = ((60, 66, 24, 5.2, 3), (74, 64, 13, 3.6, 1.5))
+LFANGS = ((64, 108, 14, 4.2, 3), (78, 118, 9, 3.2, 2))
+def fang_light():
+    """molten light leaking round her fangs, as if her throat shone through her teeth"""
+    s = ""
+    for x, y, L, w, lean in UFANGS: s += fang(x, y + 1, L + 3, w + 2.6, lean=lean, col=F2, ink=0)
+    for x, y, L, w, lean in LFANGS: s += fang(x, y - 1, L + 3, w + 2.4, down=False, lean=lean, col=F2, ink=0)
+    return blur(s + mirror(s, 128), 2.2)
+
+def helm(static=True, whelps=True):
+    """Onyxia's head; static: the glows the pulse layer brightens are drawn in too (always, now); whelps: the
+    three whelps in their still pose (the helm's own drawing, what shows with animations off), the far one
+    behind her horns and snout"""
     s = DEFS_ALL
-    # a violet glow round the head so the black reads on a dark background, tight to the outline
-    s += halo(HEAD, RIM, 6, 3, 0.55) + halo(UJAW, RIM, 6, 3, 0.6)
-    # the great horns, from her temples, sweeping up and back
-    hn = horn((82, 22), (100, 16), (70, 2), (84, -4), (46, -6), rings=4, ink=3.6)
-    # jaw-hinge spikes and the lower jaw with its fangs, round the cat's face
+    # a violet glow round the head so the black reads on a dark background, and the fire pool's heat under it
+    s += halo(JAW, F1, 7, 4, 0.6) + halo(HEAD, RIM, 6, 3, 0.6) + halo(UJAW, RIM, 6, 3, 0.6)
+    if whelps: s += still_whelps(False)
+    # the great horns, from her temples, sweeping up and back, a violet vein glowing up each one
+    hn = horn(*HORN, rings=2, ink=3.6) + horn_vein(*HORN)
+    # jaw-hinge spikes and the lower jaw with its fangs, round the cat's face; molten light round every fang
     fr = frill()
     s += fr + mirror(fr, 128)
-    for x, y, L, w, lean in ((64, 108, 14, 4.2, 3), (78, 118, 9, 3.2, 2)):
+    s += fang_light()
+    for x, y, L, w, lean in LFANGS:
         s += fang(x, y, L, w, down=False, lean=lean) + fang(256 - x, y, L, w, down=False, lean=-lean)
     s += gloss(JAW, k=(1.8, 2.4), ink=4, hi=(84, 116, 26, 8))
+    # a hot rim along the bottom of the jaw: the fire pool's light from below
+    cid = uid("jr")
+    s += '<defs><clipPath id="%s"><path d="%s"/></clipPath></defs>' % (cid, JAW)
+    s += '<g clip-path="url(#%s)">%s</g>' % (cid, blur(LN("M 46 92 C 52 116 80 136 128 138 C 176 136 204 116 210 92", F1, 6, .9), 2) +
+                                               LN("M 46 92 C 52 116 80 136 128 138 C 176 136 204 116 210 92", F3, 1.6, .8))
     # firelight from her throat on the inside edge of the jaw, so the cat's face stands out from the black
-    s += blur(LN(JAW_IN, F2, 4.5, .9), 1.6) + LN(JAW_IN, F3, 1.4, .8)
+    s += blur(LN(JAW_IN, F2, 5.5, 1), 1.8) + LN(JAW_IN, F3, 1.6, .9)
     # her head: polished black, a thin violet rim, one broad soft highlight on each side
     s += gloss(HEAD, k=(2.4, 2.8), ink=4.5, hi=(70, 24, 26, 12))
     s += '<ellipse cx="186" cy="24" rx="20" ry="9" fill="url(#oghi)" opacity=".6"/>'
+    # molten cracks between her scales
+    s += crack_glow() + cracks()
     # big upper fangs at her jaw hinges, outside the cat's eyes, above the eye line
-    for x, y, L, w, lean in ((60, 66, 24, 5.2, 3), (74, 64, 13, 3.6, 1.5)):
+    for x, y, L, w, lean in UFANGS:
         s += fang(x, y, L, w, lean=lean) + fang(256 - x, y, L, w, lean=-lean)
-    s += blur(LN(BROW_IN, F2, 4, .85), 1.6) + LN(BROW_IN, F3, 1.3, .75)
+    s += blur(LN(BROW_IN, F2, 5, .95), 1.8) + LN(BROW_IN, F3, 1.5, .85)
     s += hn + mirror(hn, 128)
-    # the upper jaw thrown back: black rim, molten palate, a V of fangs meeting at the snout
+    # the upper jaw thrown back: black rim, molten palate, a V of fangs meeting at the snout; its heat spills
+    # over the rim
     s += gloss(UJAW, k=(1.6, 1.8), ink=4.2, hi=(116, 18, 8, 16))
+    s += blur(P(PALATE, F2, 0), 3.2)
     s += palate()
     fg = ""
     for t, L, w in ((0.0, 15, 4.4), (0.28, 11, 3.6), (0.54, 9, 3.0), (0.78, 7, 2.6)):
@@ -248,13 +431,15 @@ def helm(static=True):
     br += LN("M 58 32 C 70 24 86 26 98 36", RIM2, 1.8, .9)
     s += br + mirror(br, 128)
     for sx, (ex, ey) in zip((-1, 1), EYES): s += eye(ex, ey, sx, glow=static)
+    if whelps: s += still_whelps(True)
     return s
 
 def helm_eyes():
-    """the pulse over her eyes, nostrils and throat: a stronger glow (they already glow in the helm)"""
-    s = GE + blur(P(PALATE, F3, 0), 3)
+    """the slow pulse over her eyes, nostrils, throat, cracks and fangs: a stronger glow (they already glow
+    in the helm)"""
+    s = GE + blur(P(PALATE, F3, 0), 3.4) + crack_glow() + fang_light()
     for sx, (ex, ey) in zip((-1, 1), EYES):
-        s += blur(EL(ex, ey, 20, 12, GOLD2, 0, rot=sx * -18), 5) + eye(ex, ey, sx, glow=False)
+        s += blur(EL(ex, ey, 17, 9, F2, 0, rot=sx * -18), 4) + eye(ex, ey, sx, glow=False)
     for (nx, ny), sx in zip(NOSTRILS, (-1, 1)):
         s += blur(EL(nx, ny, 8, 5, F2, 0), 2.5) + EL(nx + sx * 0.4, ny + 0.3, 3.0, 1.3, F4, 0, rot=sx * -30)
     return s
@@ -319,14 +504,24 @@ def wing(lift, scale=1.0):
         p0, p1 = allt[i], allt[i + 1]
         if i % 2 == 0:
             panels += '<path d="M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" fill="url(#ogw2)" opacity=".8"/>' % (W + p0 + p1)
-    # a faint warm glow from the fire below along the trailing edge
-    panels += blur(LN(trail, RIM, 6, .7), 2.5)
+    # glowing violet veins branching from the fingers into the membrane
+    veins = ""
+    for i in range(len(allt) - 1):
+        p0, p1 = allt[i], allt[i + 1]
+        for f in (0.45, 0.72):
+            a = (W[0] + (p0[0] - W[0]) * f, W[1] + (p0[1] - W[1]) * f)
+            b = (W[0] + (p1[0] - W[0]) * (f + 0.12), W[1] + (p1[1] - W[1]) * (f + 0.12))
+            m = ((a[0] + b[0]) / 2 + (W[0] - (a[0] + b[0]) / 2) * 0.18, (a[1] + b[1]) / 2 + (W[1] - (a[1] + b[1]) / 2) * 0.18)
+            veins += "M %.1f %.1f Q %.1f %.1f %.1f %.1f " % (a + m + b)
+    panels += blur(LN(veins, RIM, 3.2, .8), 1.6) + LN(veins, RIM2, 1.1, .85)
+    # the fire pool's heat along the trailing edge, under a violet rim
+    panels += blur(LN(trail, F1, 9, .5), 3.5) + blur(LN(trail, RIM, 5, .7), 2.2)
     s += '<g clip-path="url(#%s)">%s</g>' % (gid, panels)
     s += LN(trail, RIM2, 2.0, .95)
-    # finger bones from the wrist: black, a violet rim
+    # finger bones from the wrist: black, a glowing violet vein along each
     for t in tips:
         dd = "M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (W + ((W[0] + t[0]) / 2 + 3, (W[1] + t[1]) / 2 + 2) + t)
-        s += LN(dd, INK, 6.5) + LN(dd, K2, 3.4) + LN(dd, RIM, 1.5, .95)
+        s += LN(dd, INK, 6.5) + LN(dd, K2, 3.4) + blur(LN(dd, RIM, 4, .9), 1.5) + LN(dd, RIM2, 1.5) + LN(dd, "#f0e6ff", 0.6, .9)
     # the arm along the leading edge, the wrist knuckle and its bone thumb claw
     ad = "M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (R + E + W)
     s += LN(ad, INK, 12) + LN(ad, K2, 7.5) + LN(ad, RIM, 2.2, .95)
@@ -493,15 +688,20 @@ def sheet(x0, x1, y, peaks, depth=8, ink=2.8, cols=FIRE_COLS):
 
 # (x, height, half width, lean sign) of the tall tongues: the tallest on the left, rising beside the
 # spaulder into the gap under the wing; two on the right under the axe head, and a small one on the left
-TONGUES = [(44, 108, 12, -1), (62, 50, 9, -1), (196, 50, 9, 1), (212, 78, 12, 1)]
+TONGUES = [(44, 116, 13, -1), (62, 58, 10, -1), (196, 58, 10, 1), (212, 90, 13, 1)]
 def firepool(rnd, k, scale=1.0):
     """behind the cat: the pool's glow, a sheet of fire and the tall tongues, rising and falling out of step
     (scale shrinks the flames, for the still pool under them)"""
-    s = blur('<ellipse cx="128" cy="204" rx="84" ry="10" fill="%s" opacity=".95"/>' % F1, 4.5)
+    s = ""
+    if scale == 1.0:
+        # the heat of the pool rising behind the cat: a soft orange halo, hottest low down
+        s += blur('<ellipse cx="128" cy="152" rx="64" ry="40" fill="%s" opacity="%.2f"/>' % (F1, 0.5 + 0.06 * math.sin(k * math.pi / 2)), 11)
+        s += blur('<ellipse cx="128" cy="194" rx="66" ry="16" fill="%s" opacity=".55"/>' % F2, 7)
+    s += blur('<ellipse cx="128" cy="204" rx="84" ry="10" fill="%s" opacity=".95"/>' % F1, 4.5)
     s += blur('<ellipse cx="128" cy="206" rx="62" ry="5" fill="%s" opacity=".9"/>' % F3, 3.5)
     ph = k * math.pi / 2
-    pk = [(52, 30 + 8 * math.sin(ph), -3), (74, 22 + 6 * math.sin(ph + 2), -2), (98, 16, 0), (158, 16, 0),
-          (182, 22 + 6 * math.sin(ph + 1), 2), (204, 32 + 8 * math.sin(ph + 3), 3)]
+    pk = [(52, 36 + 8 * math.sin(ph), -3), (74, 27 + 6 * math.sin(ph + 2), -2), (98, 18, 0), (158, 18, 0),
+          (182, 27 + 6 * math.sin(ph + 1), 2), (204, 38 + 8 * math.sin(ph + 3), 3)]
     pk = [(x, h * scale, l) for x, h, l in pk]
     s += sheet(40, 216, 212, pk, depth=7, ink=2.8)
     for i, (x, h, w, sx) in enumerate(TONGUES):
@@ -546,9 +746,18 @@ SET = {
     "pieces": [
         {"id": "set_onyxia_helm", "slot": "head", "kind": "head", "art": A("helm"), "cel": False, "name": "Head of Onyxia", "rarity": 5,
          "icon": "INV_Misc_Head_Dragon_Black", "boss": "Onyxia", "word": "helm",
-         "svg": helm(), "layers": dict(eye=helm_eyes(), **frames(3, nostril_fire, seed=1950, name="nf")),
+         "svg": helm(), "layers": dict(eye=helm_eyes(), core=helm(whelps=False), puff=at_whelp(whelp_puff()),
+                                       **dict(frames(3, nostril_fire, seed=1950, name="nf"), **{"wh%d" % (i + 1): at_whelp(whelp(i)) for i in range(3)})),
          "anim": [
-             {"kind": "pulse", "key": K(A("helm"), "eye"), "a": [0.15, 0.9], "speed": 1.8, "blend": "ADD"},
+             # the helm's own drawing holds the whelps' still pose; while animations play it is the helm alone
+             # and the whelps fly round it
+             {"kind": "swap", "key": K(A("helm"), "core")},
+             {"kind": "orbit", "keys": [K(A("helm"), "wh1"), K(A("helm"), "wh2"), K(A("helm"), "wh3"), K(A("helm"), "wh2")], "fps": 9,
+              "n": 3, "center": list(ORBIT_C), "radius": list(ORBIT_R), "period": 7.5, "anchor": [WC[0] * 2, (WC[1] + 16) * 2],
+              "scale": round(WSCALE / WS, 4), "depth": list(DEPTH), "dim": DIM, "bob": 5, "front": "front", "back": "hat_back",
+              "puff": K(A("helm"), "puff"), "puffGap": [2.5, 5.5],
+              "smallScale": 1.2, "trail": {"sprite": "a_ember", "n": 6, "size": 30, "gap": 0.085, "lead": 2.6, "scatter": 5, "color": [1.0, 0.78, 0.34], "alpha": 1.0}},
+             {"kind": "pulse", "key": K(A("helm"), "eye"), "a": [0.05, 0.6], "speed": 1.3, "blend": "ADD"},
              {"kind": "flip", "keys": [K(A("helm"), "nf%d" % i) for i in range(1, 4)], "fps": 10},
              dict(SMOKE, n=4, box=[226, 30, 286, 44], vx=[-8, 8], vy=[-24, -14], life=[0.8, 1.2], size=[16, 26], sway=6, grow=1.7, fade=[0.2, 0.5]),
          ]},
@@ -562,7 +771,7 @@ SET = {
          "icon": "INV_Chest_Leather_03", "boss": "Onyxia", "word": "chest",
          "svg": chest(), "layers": {"glow": chest_glow()},
          "anim": [
-             {"kind": "pulse", "key": K(A("chest"), "glow"), "a": [0.05, 0.4], "speed": 1.4, "blend": "ADD"},
+             {"kind": "pulse", "key": K(A("chest"), "glow"), "a": [0.2, 0.75], "speed": 1.3, "blend": "ADD"},
          ]},
         {"id": "set_onyxia_cape", "slot": "back", "kind": "back", "art": A("cape"), "cel": False, "name": "Wings of the Broodmother", "rarity": 5,
          "icon": "INV_Misc_Cape_05", "boss": "Onyxia", "word": "wings",
@@ -582,8 +791,8 @@ SET = {
          "fx": {"layer": "back"},
          "layers": dict(frames(4, firepool), **frames(3, frontfire, seed=2000, name="gf")),
          "anim": [
-             {"kind": "pulse", "sprite": "a_glow", "rect": [48, 24, 416, 380], "color": [0.55, 0.3, 1.0], "a": [0.4, 0.65], "speed": 1.1, "blend": "ADD", "at": "behind"},
-             {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [1.0, 0.42, 0.12], "a": [0.5, 0.85], "speed": 1.6, "blend": "ADD", "flicker": True, "at": "behind"},
+             {"kind": "pulse", "sprite": "a_glow", "rect": [48, 24, 416, 380], "color": [0.55, 0.3, 1.0], "a": [0.5, 0.85], "speed": 1.1, "blend": "ADD", "at": "behind"},
+             {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [1.0, 0.42, 0.12], "a": [0.7, 1.0], "speed": 1.6, "blend": "ADD", "flicker": True, "at": "behind"},
              {"kind": "flip", "keys": [K(A("aura"), "fl%d" % i) for i in range(1, 5)], "fps": 7, "at": "behind"},
              {"kind": "flip", "keys": [K(A("aura"), "gf%d" % i) for i in range(1, 4)], "fps": 10, "at": "front"},
              dict(FIRE_P, n=8, box=[60, 240, 452, 440], vx=[-14, 14], vy=[-110, -60], life=[0.9, 1.6], size=[10, 18], sway=10, at="front"),
