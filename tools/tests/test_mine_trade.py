@@ -241,10 +241,9 @@ def check(seed, load_addon):
       T:QuestProgress(h)
       ck(h.deliver[1][1] == "mn_coarse", "Deep Haul: the deepest layer's stone (the Deadmines: Coarse Stone): " .. h.deliver[1][1])
       -- the weekly crate
-      local w = T.QuestMakeWeekly and T.QuestMakeWeekly(fore, db) or nil
-      if not w then
-        w = { name = fore[1], desc = fore[2], counter = fore[3], goal = fore[4][1], reward = fore[5][1], icon = fore[6], tier = 1, base = 0, claimed = false, kind = "weekly" }
-      end
+      -- (made as the weekly picker makes it: the crate is packed when it is made)
+      local w = T.QuestMakeWeekly(fore, db)
+      ck(w.deliver and w.desc:find("Cut Stone", 1, true) and w.reward == T.WEEKLY_QUEST_COINS, "the picker's Claim Foreman: its crate and the flat weekly pay: " .. tostring(w.desc))
       T:QuestProgress(w)
       ck(#w.deliver == 3 and w.goal == 3, "the crate: cut stone, bars and gems")
       ck(w.deliver[1][1] == "mn_cutstone" and T.MAT_BY_KEY[w.deliver[2][1]].group == "bars" and T.MAT_BY_KEY[w.deliver[3][1]].group == "gems", "a crate of cut stone, bars and gems")

@@ -417,6 +417,8 @@ end
 -- The weekly row (UI.lua's fourth quest row) has no quest until the player picks one: the row then says so
 -- with a Choose button, which opens a panel over the Quests page with every weekly the account can do,
 -- each with its goal and what it pays. Picking asks first, since it can't be changed until the weekly reset.
+-- (a delivery weekly, the mine's Claim Foreman: the reset never takes goods, so it is never paid at the reset)
+local DELIVER_LINE = "Claim it to hand the goods over. A delivery is not paid out at the weekly reset, and the goods stay in your Bag."
 function TCF.UI.WeeklyPicker(qp, row)
   local U = TCF.UI
   local Text, Button = U.Text, U.Button
@@ -444,7 +446,9 @@ function TCF.UI.WeeklyPicker(qp, row)
     o.pick = Button(o, "Pick", 70, 22, function()
       local tpl = o.tpl
       if not tpl then return end
-      confirm(string.format("Pick %s for this week? %s Only what you do from now counts, and you can't change it until the weekly reset.", tpl[1], o.goalText or ""), function()
+      -- (a delivery counts the goods the cat you play holds, so "from now" is not said for it)
+      confirm(string.format(o.deliver and "Pick %s for this week? %s You can't change it until the weekly reset."
+        or "Pick %s for this week? %s Only what you do from now counts, and you can't change it until the weekly reset.", tpl[1], o.goalText or ""), function()
         local ok, why = TCF:PickWeekly(tpl[1])
         if ok then panel:Hide() elseif why then TCF:Print(why, true) end
       end)
@@ -457,6 +461,7 @@ function TCF.UI.WeeklyPicker(qp, row)
       tt:AddLine(o.tpl[1], 1, 0.82, 0)
       tt:AddLine(o.goalText or "", 1, 1, 1, true)
       if o.effort then tt:AddLine("That takes " .. o.effort .. ".", 0.8, 0.8, 0.8, true) end
+      if o.deliver then tt:AddLine(DELIVER_LINE, 1, 0.7, 0.4, true) end
       if o.block then tt:AddLine(o.block, 1, 0.4, 0.4, true) end
     end)
     o:EnableMouse(true)
@@ -481,8 +486,10 @@ function TCF.UI.WeeklyPicker(qp, row)
       local tpl = list[k]
       o.tpl = tpl
       if tpl then
-        local goal, unit = tpl[4][1], tonumber(tpl[7])
-        o.goalText = string.format(tpl[2], TCF.Commas(unit and floor(goal / unit) or goal))
+        -- the quest as a pick would make it (a delivery's text names its real goods: the mine's crate)
+        local preview = TCF.QuestMakeWeekly(tpl, TCF.db)
+        o.goalText = preview.desc
+        o.deliver = TCF.QUEST_DELIVERY and TCF.QUEST_DELIVERY[tpl[3]] and true or false
         o.effort = TCF.WEEKLY_EFFORT and TCF.WEEKLY_EFFORT[tpl[1]] or nil
         o.block = TCF:WeeklyPickBlock(tpl)
         o.icon:SetTexture(TCF.Icon(tpl[6]))
@@ -490,9 +497,10 @@ function TCF.UI.WeeklyPicker(qp, row)
         o.name:SetText(tpl[1])
         if o.block then
           o.goal:SetText(o.goalText .. " |cffff6060(not enough days left)|r")
-        elseif o.effort then
+        elseif o.effort and not o.deliver then
           o.goal:SetText(o.goalText .. " |cffaaaaaa(" .. o.effort .. ")|r")
         else
+          -- (a delivery's goal names its goods, which take the whole line; the tooltip says how long)
           o.goal:SetText(o.goalText)
         end
         o.pick:SetEnabled(not o.block)
@@ -517,6 +525,24 @@ function TCF.UI.WeeklyPicker(qp, row)
     row.claim:SetEnabled(true)
     row.claim:SetText("Choose")
   end
+  -- the picked quest on hover: its goal, and whether the reset pays it
+  U.Tip(row, function(tt)
+    local q = row.quest
+    if type(q) ~= "table" then
+      tt:AddLine("Weekly quest", 1, 0.82, 0)
+      tt:AddLine("Pick one of this week's quests with the Choose button. Only the quest you pick counts, from the moment you pick it.", 1, 1, 1, true)
+      return
+    end
+    tt:AddLine(tostring(q.name), 1, 0.82, 0)
+    tt:AddLine(tostring(q.desc or ""), 1, 1, 1, true)
+    if q.claimed then return end
+    if TCF.QUEST_DELIVERY and TCF.QUEST_DELIVERY[q.counter] then
+      tt:AddLine(DELIVER_LINE, 1, 0.7, 0.4, true)
+    else
+      tt:AddLine("Finished but not claimed at the weekly reset? It is paid out for you then.", 0.7, 0.7, 0.7, true)
+    end
+  end)
+  if row.EnableMouse then row:EnableMouse(true) end
   -- the row's button: Claim for a picked quest, Choose while none is picked
   local claim = row.claim:GetScript("OnClick")
   row.claim:SetScript("OnClick", function(...)

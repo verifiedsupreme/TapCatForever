@@ -43,10 +43,14 @@ local PER_CHAR = {}
 -- counter that TCF:QuestCounterOpen allows); until they pick, nothing counts, and a picked one stays for
 -- the week. Every weekly pays a flat TCF.WEEKLY_QUEST_COINS (no Faire multiplier), once per account, with
 -- a Strongbox, 50 Prize Tickets and the Quest-Giver Cat roll. A weekly's reward column is unused (nil).
--- To add one (the mine branch's "Claim Foreman"), it takes a weekly entry and a counter:
---   table.insert(TCF.QUEST_TEMPLATES.weekly, { "Claim Foreman", "Claim %s ... this week.", "mineClaims", { 5 }, nil, "icon" })
---   TCF.QUEST_COUNTERS.mineClaims = function(db) return ever-increasing number end
--- and optionally TCF.QUEST_COUNTER_OPEN.mineClaims = function(self) return can this account do it now end.
+-- To add one, it takes a weekly entry and a counter:
+--   table.insert(TCF.QUEST_TEMPLATES.weekly, { "Name", "Do %s things this week.", "counter", { 5 }, nil, "icon" })
+--   TCF.QUEST_COUNTERS.counter = function(db) return ever-increasing number end
+-- and optionally TCF.QUEST_COUNTER_OPEN.counter = function(self) return can this account do it now end,
+-- TCF.WEEKLY_EFFORT["Name"] (the picker's "about how long") and TCF.WEEKLY_PICK_CHECK.counter. The mine's
+-- Claim Foreman (MineTrade.lua) is one, and a delivery too (TCF.QUEST_DELIVERY: a crate of goods that the
+-- cat you play hands over when it is claimed; offered once the camp has a Mason's Bench and a Smelter and the
+-- account has dug down to the Copper Seams).
 TCF.QUEST_TEMPLATES = {
   daily = {
     { "Paws of Fury",        "Tap %s times.",                          "taps",     { 4000, 8000, 12000 }, { 30, 50, 75 }, "Ability_Druid_Dash" },
@@ -176,11 +180,13 @@ local function delivery(self, quest)
 end
 
 -- (1.9.0) a picked weekly quest from template tpl: a flat TCF.WEEKLY_QUEST_COINS, a Strongbox and 50 Prize
--- Tickets; it counts from now (base), so nothing done before the pick counts
+-- Tickets; it counts from now (base), so nothing done before the pick counts. A delivery weekly (the mine's
+-- Claim Foreman) gets its goods, goal and text now, as makeQuest does, so the pick's chat line and the
+-- picker name the real crate.
 local function makeWeekly(tpl, db)
   local goal = tpl[4][1]
   local unit = tonumber(tpl[7])
-  return {
+  local quest = {
     name = tpl[1], desc = string.format(tpl[2], TCF.Commas(unit and math.floor(goal / unit) or goal)), counter = tpl[3],
     goal = goal, reward = TCF.WEEKLY_QUEST_COINS, icon = tpl[6], tier = 1,
     unit = unit, unitName = unit and tpl[8] or nil,
@@ -188,6 +194,9 @@ local function makeWeekly(tpl, db)
     key = "strong", kind = "weekly", picked = true, flat = true,
     tickets = TCF.FAIRE and TCF.FAIRE.WEEKLY_TICKETS or nil,
   }
+  local dv = TCF.QUEST_DELIVERY and TCF.QUEST_DELIVERY[tpl[3]]
+  if dv and dv.setup then dv.setup(TCF, quest) end
+  return quest
 end
 TCF.QuestMakeWeekly = makeWeekly
 
@@ -511,6 +520,7 @@ function TCF:EnsureQuests()
         if tpl then
           local now = makeWeekly(tpl, db)
           quest.goal, quest.desc, quest.icon, quest.unit, quest.unitName = now.goal, now.desc, now.icon, now.unit, now.unitName
+          quest.deliver = now.deliver   -- (a delivery: the goods its new text names)
           quest.tickets, quest.key = now.tickets or quest.tickets, now.key
           quest.reward = TCF.WEEKLY_QUEST_COINS
         elseif tonumber(quest.goal) and COUNTERS[quest.counter] and tonumber(quest.base) and self:QuestProgress(quest) >= quest.goal then
@@ -630,6 +640,13 @@ if TCF.RegisterTestBoost then
     end
     local quest = q.weekly[1]
     if quest.claimed or not COUNTERS[quest.counter] then return false end
+    -- a delivery (the mine's Claim Foreman) is finished by holding its goods: the cat you play gets them
+    local dv = delivery(self, quest)
+    if dv then
+      if not dv.fill then return false end
+      dv.fill(self, quest)
+      return self:QuestProgress(quest) >= quest.goal
+    end
     quest.base = COUNTERS[quest.counter](self.db) - quest.goal
     quest.char, quest.others = nil, nil
   end, { all = true })

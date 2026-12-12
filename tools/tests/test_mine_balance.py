@@ -140,8 +140,9 @@ for k, n in pairs(need) do
   end
 end
 -- (M5 review) the asks that come back every week, at the top tier, leave the world's goods for a year and
--- more after the one-time projects: the three Commission parts a week, the Claim Foreman crate as often as
--- it is rolled (one weekly of the templates), each mine daily about 1.5 times a week (3 of the dailies a
+-- more after the one-time projects: the three Commission parts a week, the Claim Foreman crate every week
+-- (1.9.0: the player picks the weekly, so it can be the crate every week; it was one random weekly in four
+-- on the mine branch), each mine daily about 1.5 times a week (3 of the dailies a
 -- day) at its top goal, and three mine work orders a week. The world never refills: before this, the
 -- crate and the Commission parts used up every Clay block in about seven weeks.
 do
@@ -156,7 +157,7 @@ do
   sv.reached = {}
   for k = 1, #MN.LAYERS do sv.reached[k] = true end
   sv.stats.deepest = MN.LAYERS[#MN.LAYERS].top + 1
-  lines(T:MineCrate(#MN.LAYERS), 1 / #T.QUEST_TEMPLATES.weekly)
+  lines(T:MineCrate(#MN.LAYERS), 1)
   for tier = 1, 3 do local b = T:CommissionBuildFor(tier); ck(b, "the Commission part of tier " .. tier); lines(b and b.mats, 1) end
   for _, tpl in ipairs(T.MINE_QUEST_DAILY) do
     local N = 300
