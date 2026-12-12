@@ -560,7 +560,9 @@ end
 function UM.CardLine(key)
   local short = not MN.ABOUT[key] and MN.USES_SHORT[key]
   local line = short and ("Used for: " .. short .. ".") or MN.UseLine(key) or "A good from the mine."
-  if TCF.MatSellable(matOf(key)) then line = line .. " Sells for Trade Gold." end
+  -- (every mine good sells in the Bag's Mine section, MineTrade.lua; TCF.MatSellable stays false for them,
+  -- it is the plain flat-price sale)
+  if MN.SellSecs and MN.SellSecs(key) > 0 then line = line .. " Sells for Trade Gold." end
   return line
 end
 function UM.NextCard()

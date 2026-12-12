@@ -158,6 +158,9 @@ def check(seed, load_addon):
       local m2 = T:Miner()
       T:TestBoost("minedeeper")
       ck(T:TestBoost("minedeeper") and m2.r >= 0 and m2.claim:LayerAt(m2.r, m2.c) == 2, "boost: next layer down, twice from the camp: " .. m2.r)
+      -- (a cave under the shaft: the cat falls first, and the layer pays when it lands)
+      for _ = 1, 100 do if not m2.moving then break end; run(0.1) end
+      ck(not m2.moving and m2.claim:LayerAt(m2.r, m2.c) == 2, "the cat stands in the Copper Seams: " .. m2.r)
       ck((T.db.coins or 0) == coins0 + MN.LAYER_COINS[2], "the Copper Seams pay their TapCoins: " .. ((T.db.coins or 0) - coins0))
       ck(T:TestBoost("minebottom") and m2.claim:LayerAt(m2.r, m2.c) == #MN.LAYERS and m2:Supported(m2.r, m2.c), "boost: down to Blackrock Depths")
       local before = T:ProfState().mats.mn_dirt or 0

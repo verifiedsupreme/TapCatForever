@@ -508,8 +508,8 @@ MN.USES_SHORT = {
 -- goods better told in a sentence of their own: the first-time card and the tooltips use it (two lines on the
 -- card, so it stays short); the Bag's Mine tab gives their uses from MN.USES
 MN.ABOUT = {
-  mn_candle = "Lights your tunnels. Right-click near your cat to place one. Lamps stay lit and show ore.",
-  mn_lantern = "A bright lamp. Right-click near your cat to place one. It lights more than a candle.",
+  mn_candle = "Lights your tunnels and shows ore. Right-click near your cat to place one.",
+  mn_lantern = "Lights more than a candle. Right-click near your cat to place one.",
 }
 function MN.UseLine(key)
   local a = MN.ABOUT[key]
