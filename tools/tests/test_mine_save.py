@@ -1,7 +1,9 @@
 # 1.9.0 the Fargodeep Claim, M1 (MineSave.lua): one mine per account that stays dug.
 #   - the cell encoding writes and reads back any set of cells (all, column runs, row runs, bitmask)
 #   - only what changed is saved; a fully dug mine (with ladders, lamps and filled cells) stays under
-#     100 KB, and normal play is far smaller
+#     100 KB; a whole 1.9.0 run dug like a player (winding tunnels with ladders in about half the chunks)
+#     about 60 KB, and every chunk dug in part like that under 160 KB (M5 review: partly dug chunks are the
+#     biggest form)
 #   - a reload keeps every dug cell, ladder, lamp, the cat's place and the upgrades, and never rerolls a
 #     block: the same cell gives the same drops before and after
 #   - a save from before the mine (no db.mine) logs in fine and gets no mine until it is used; a broken
@@ -77,7 +79,47 @@ def check(seed, load_addon):
         cl:SetItem(r, 12, "c"); cl:SetItem(r, -12, "n")
       end
       local normal = MN.SaveSize(T.db.mine)
-      ck(normal < 30000, "normal play saves under 30 KB: " .. normal)
+      ck(normal < 30000, "a laddered shaft and long tunnels save under 30 KB: " .. normal)
+      -- (M5 review) dug the way a player digs: in each chunk a winding tunnel of about 56 cells (the bot's
+      -- average), a ladder on every step up or down. In about half the chunks, as the bot's whole 1.9.0 run
+      -- left it (617 dug chunks, 34,358 blocks, 60.5 KB), then in every chunk: a chunk dug in part takes up
+      -- to 43 letters for its cells and as many for its ladders
+      local function playerDig(share)
+        T.db.mine = MN.SaveDefaults(%d)
+        T:MineForget()
+        local pc = T:MineClaim()
+        math.randomseed(77)
+        for cy = 0, MN.CY_MAX do
+          for cx = MN.CX_MIN, MN.CX_MAX do
+            if math.random() < share then
+              local r, c = cy * 16 + math.random(0, 15), cx * 16 + math.random(0, 15)
+              local dir = math.random() < 0.5 and -1 or 1
+              for step = 1, 56 do
+                -- (four short tunnels and side trips to ore, as the bot leaves a chunk)
+                if step %% 14 == 0 then r, c = cy * 16 + math.random(0, 15), cx * 16 + math.random(0, 15) end
+                if r >= 0 and r <= MN.ROW_MAX then pc:SetDug(r, c, true) end
+                local x = math.random()
+                if x < 0.2 then
+                  if r >= 0 and r <= MN.ROW_MAX then pc:SetLadder(r, c, true) end
+                  r = math.max(cy * 16, math.min(cy * 16 + 15, r + (x < 0.1 and -1 or 1)))
+                  if r <= MN.ROW_MAX then pc:SetLadder(r, c, true) end
+                else
+                  if x > 0.95 then dir = -dir end
+                  c = math.max(cx * 16, math.min(cx * 16 + 15, c + dir))
+                end
+              end
+            end
+          end
+        end
+        return MN.SaveSize(T.db.mine)
+      end
+      local half = playerDig(0.48)
+      ck(half > 30000 and half < 75000, "a whole 1.9.0 run dug like a player saves about 60 KB: " .. half)
+      local touched = playerDig(1)
+      ck(touched < 160000, "every chunk dug in part like a player saves under 160 KB: " .. touched)
+      T.db.mine = MN.SaveDefaults(%d)
+      T:MineForget()
+      cl = T:MineClaim()
       -- everything dug, a ladder every 8 columns all the way down, a lamp in every chunk, 500 filled cells
       for ck_ = 0, 64 * (MN.CY_MAX + 1) - 1 do
         local bits = cl:Bits("dug", ck_)
@@ -96,7 +138,7 @@ def check(seed, load_addon):
       end end
       ck(all, "and every block reads as dug")
       return table.concat(fails, "; "), normal, full
-    ''' % (seed, seed * 31 + 5))
+    ''' % (seed, seed * 31 + 5, seed * 31 + 5, seed * 31 + 5))
     msg, normal, full = r
     if msg:
         raise AssertionError("mine save: " + msg)

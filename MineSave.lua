@@ -1,7 +1,8 @@
 -- TapCatForever: the Fargodeep Claim's save (1.9.0). One mine per account, in TapCatForeverDB.mine. Only
 -- what changed is saved: which cells were dug, the ladders, and the lamps and filled cells a cat placed.
--- The rock itself always comes back from the seed (MineGen.lua), so a save stays small: about 25 KB for
--- normal play and well under 100 KB with the whole mine dug.
+-- The rock itself always comes back from the seed (MineGen.lua), so a save stays small: about 60 KB after
+-- the whole 1.9.0 run (the bot's: 34,358 blocks in 617 chunks, 608 of them with ladders), under 100 KB with
+-- the whole mine dug, and under 160 KB with every chunk dug in part (a partly dug chunk is the biggest form).
 --   db.mine = {
 --     v = save format, gen = generator version (frozen), seed = the world's seed,
 --     dug = { [chunk index] = cells },  lad = { [chunk index] = cells }   (see the encoding below)
