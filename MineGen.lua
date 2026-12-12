@@ -320,11 +320,15 @@ function MN.NewWorld(seed, gen)
   return setmetatable({ seed = seed, gen = gen or MN.GEN, tops = MN.Tops(seed), chunks = {}, n = 0 }, World)
 end
 -- (v2) the chunks are cached by MN.ChunkKey, any chunk at all: outside the 1.9.0 box generator version 1
--- makes bedrock (and never touches its dice there, so the box comes out as it always did)
+-- makes bedrock (and never touches its dice there, so the box comes out as it always did). Past
+-- MN.WORLD_CACHE_MAX chunks the cache starts again (a chunk builds in about 0.16 ms and comes out the same
+-- every time), so a long walk sideways never holds every chunk it passed
+MN.WORLD_CACHE_MAX = 512
 function World:Chunk(cx, cy)
   local k = cy * 131072 + (cx + 65536)
   local ch = self.chunks[k]
   if not ch then
+    if self.n >= MN.WORLD_CACHE_MAX then self.chunks, self.n = {}, 0 end
     ch = MN.GenChunk(self.seed, cx, cy, self.gen)
     self.chunks[k] = ch
     self.n = self.n + 1

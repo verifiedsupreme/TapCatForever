@@ -152,6 +152,18 @@ def check(seed, load_addon):
       ck(mm:DamageAt(500, 500) == 0 and mm:DamageAt(500, 516) == 1 and mm.nWear == 16, "16 blocks remembered, the oldest forgotten: " .. mm.nWear)
       mm:AddWear(500, 510, 0)
       ck(mm:DamageAt(500, 510) == 0 and mm.nWear == 15, "a broken block is forgotten")
+      -- the last 16 hit, strictly: a block hit again is the newest, and after a removal the oldest still goes
+      mm:ForgetWear()
+      for k = 1, 16 do hitOnce(600, k) end
+      mm:AddWear(600, 1, 5)
+      hitOnce(600, 17)
+      ck(mm:DamageAt(600, 1) == 5 and mm:DamageAt(600, 2) == 0 and mm:DamageAt(600, 17) == 1,
+        "a block hit again is kept, the one hit longest ago goes")
+      mm:AddWear(600, 5, 0)
+      hitOnce(600, 18)
+      hitOnce(600, 19)
+      ck(mm.nWear == 16 and mm:DamageAt(600, 18) == 1 and mm:DamageAt(600, 19) == 1 and mm:DamageAt(600, 3) == 0
+        and mm:DamageAt(600, 4) == 1 and mm:DamageAt(600, 1) == 5, "after a removal the free row is used, then the oldest goes")
 
       -- 7. a block of few swings: no ring; breaking a block clears its cracks and the saved one
       mm:ForgetWear()

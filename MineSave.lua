@@ -82,7 +82,9 @@ function MN.SaveRepair(sv)
   local seed = num(sv.seed, nil)
   if not seed or seed < 1 then seed = MN.NewSeed() end
   sv.seed = floor(seed)
-  -- (v2) a save from the first 1.9.0 builds: its keys and chunk strings in the new form
+  -- (v2) a save from the first 1.9.0 builds: its keys and chunk strings in the new form. A save whose v is
+  -- missing or not a number is told by its keys (MN.SaveLooksV1), so a format 2 save never loses its digging
+  if num(sv.v, nil) == nil then v = MN.SaveLooksV1(sv) and 1 or MN.SAVE end
   if v < 2 then MN.SaveConvert1(sv) end
   sv.v = MN.SAVE
   sv.lad = nil
@@ -305,6 +307,32 @@ end
 
 ---------------------------------------------------------------- (v2) save format 1 into format 2
 -- format 1: dug[ck] and lad[ck] with ck = cy * 64 + (cx + 32), items[r * 1024 + (c + 512)], the 1.9.0 box only
+-- (v2) whether a save with no version is format 1: it has the old ladder table, or every chunk key is a
+-- format 1 key (cy * 64 + cx + 32: below (CY_MAX + 1) * 64; a format 2 chunk key is at least 65,504), or,
+-- with no chunks, every lamp is at a format 1 cell key of the 1.9.0 world (below (ROW_MAX + 1) * 1024)
+local V1_CHUNK_MAX = (MN.CY_MAX + 1) * 64
+local V1_CELL_MAX = (MN.ROW_MAX + 1) * 1024
+function MN.SaveLooksV1(sv)
+  if type(sv.lad) == "table" and next(sv.lad) ~= nil then return true end
+  local any = false
+  if type(sv.dug) == "table" then
+    for ck in pairs(sv.dug) do
+      if type(ck) == "number" then
+        if ck >= V1_CHUNK_MAX or ck < 0 then return false end
+        any = true
+      end
+    end
+  end
+  if any then return true end
+  if type(sv.items) ~= "table" then return false end
+  for k in pairs(sv.items) do
+    if type(k) == "number" then
+      if k >= V1_CELL_MAX or k < 0 then return false end
+      any = true
+    end
+  end
+  return any
+end
 function MN.SaveConvert1(sv)
   local dug1 = type(sv.dug) == "table" and sv.dug or {}
   local lad1 = type(sv.lad) == "table" and sv.lad or {}

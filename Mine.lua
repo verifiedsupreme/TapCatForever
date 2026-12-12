@@ -68,7 +68,7 @@ function MN.NewMiner(T, claim)
     swinging = false, sr = 0, sc = 0, swingT = 0, swingDur = 0,
     dmgR = nil, dmgC = nil, dmg = 0,
     -- (v2) the cracks of the last N.WEAR blocks hit this session: a ring of { r, c, n } rows, reused
-    wearR = {}, wearC = {}, wearN = {}, nWear = 0, wearAt = 0,
+    wearR = {}, wearC = {}, wearN = {}, wearT = {}, nWear = 0, wearAt = 0,
     held = false, fresh = false, holdCount = 0, dirR = 0, dirC = 0, replans = 0,
     iKind = nil, iR = 0, iC = 0,
     selected = "ladder",
@@ -151,34 +151,40 @@ function Miner:DamageAt(r, c)
 end
 -- the i-th remembered block: r, c, swings (for the screen)
 function Miner:Wear(i) return self.wearR[i], self.wearC[i], self.wearN[i] end
--- sets the swings block (r, c) has taken (0 forgets it); the oldest of N.WEAR goes when a new one comes
+-- sets the swings block (r, c) has taken (0 forgets it); when N.WEAR are remembered, the block hit longest
+-- ago goes for a new one (wearAt counts the hits: each row keeps the count of its last hit in wearT)
 function Miner:AddWear(r, c, n)
-  local R, C, W = self.wearR, self.wearC, self.wearN
+  local R, C, W, T = self.wearR, self.wearC, self.wearN, self.wearT
   local k = self.nWear
   for i = 1, k do
     if R[i] == r and C[i] == c then
-      if n > 0 then W[i] = n; return end
+      if n > 0 then
+        W[i] = n
+        self.wearAt = self.wearAt + 1
+        T[i] = self.wearAt
+        return
+      end
       -- forgotten: the last row fills its place
-      R[i], C[i], W[i] = R[k], C[k], W[k]
-      R[k], C[k], W[k] = nil, nil, nil
+      R[i], C[i], W[i], T[i] = R[k], C[k], W[k], T[k]
+      R[k], C[k], W[k], T[k] = nil, nil, nil, nil
       self.nWear = k - 1
       return
     end
   end
   if n <= 0 then return end
+  local i
   if k < N.WEAR then
-    k = k + 1
-    self.nWear = k
-    R[k], C[k], W[k] = r, c, n
+    i = k + 1
+    self.nWear = i
   else
-    -- full: the oldest place is taken (wearAt walks round the rows)
-    local i = self.wearAt % N.WEAR + 1
-    self.wearAt = i
-    R[i], C[i], W[i] = r, c, n
+    i = 1
+    for j = 2, k do if T[j] < T[i] then i = j end end
   end
+  self.wearAt = self.wearAt + 1
+  R[i], C[i], W[i], T[i] = r, c, n, self.wearAt
 end
 function Miner:ForgetWear()
-  for i = 1, self.nWear do self.wearR[i], self.wearC[i], self.wearN[i] = nil, nil, nil end
+  for i = 1, self.nWear do self.wearR[i], self.wearC[i], self.wearN[i], self.wearT[i] = nil, nil, nil, nil end
   self.nWear, self.wearAt = 0, 0
   self.dmgR, self.dmgC, self.dmg = nil, nil, 0
   self.sv.wear = nil
@@ -882,10 +888,11 @@ if TCF.RegisterTestBoost then
   -- the cat goes down to the top of the next layer (from the deepest, back to the camp)
   R("Mine", "minedeeper", "Mine: next layer down", function(self)
     local m = self:Miner()
-    local L = m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 0
+    -- (v2) out past the 1.9.0 box (bedrock until generator 2) it starts from the box's nearest column
+    local c = max(COL_MIN + 1, min(COL_MAX - 1, m.c))
+    local L = m.r >= 0 and m.claim:LayerAt(m.r, c) or 0
     if L >= #MN.LAYERS then m:Teleport(SURFACE, MN.CAMP_COL); return end
     local tops = m.claim.world.tops
-    local c = m.c
     local r = L + 1 >= 2 and tops[L + 1][c] + 1 or 1
     c = clearColumn(m.claim, c, r - 1, r)
     r = L + 1 >= 2 and tops[L + 1][c] + 1 or 1
@@ -911,7 +918,8 @@ if TCF.RegisterTestBoost then
   R("Mine", "minebottom", "Mine: down to Blackrock Depths", function(self)
     local m = self:Miner()
     local tops = m.claim.world.tops[#MN.LAYERS]
-    local c = clearColumn(m.claim, max(COL_MIN + 1, min(COL_MAX - 1, m.c)), 0, tops[m.c] + 1 + 2)
+    local c0 = max(COL_MIN + 1, min(COL_MAX - 1, m.c))
+    local c = clearColumn(m.claim, c0, 0, tops[c0] + 1 + 2)
     local r = tops[c] + 1
     for dr = 0, r do m.claim:SetDug(dr, c, true); m.claim:SetItem(dr, c, nil); m.claim:SetLadder(dr, c, true) end
     m:Teleport(r, c)

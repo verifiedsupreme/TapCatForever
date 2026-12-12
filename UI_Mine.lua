@@ -317,6 +317,10 @@ local glowK, nGlow = {}, 0
 -- (v2) the remembered cracks in view: slot index -> swings taken (cleared and refilled each re-skin)
 local WEAR_AT, wearUsed, nWearUsed = {}, {}, 0
 UM.seen = {}   -- cells lit this session (they stay drawn); dug cells and the cells beside them always are
+-- (v2) at most UM.SEEN_MAX cells are remembered: past that the session's seen cells start again (the 1.9.0
+-- world has about 313,000 cells; an endless mine would grow the table without end)
+UM.SEEN_MAX = 200000
+UM.nSeen = 0
 -- (v2) the save's own cell key: any cell of an endless mine (the sky rows too: r * 2^21 stays exact)
 local function seenKey(r, c) return r * 2097152 + (c + 1048576) end
 UM.SeenKey = seenKey
@@ -353,7 +357,12 @@ local function fogAt(m, r, c, j, i)
     end
     a = seen and UM.SEEN_FOG or 1
   else
-    UM.seen[seenKey(r, c)] = true
+    local k = seenKey(r, c)
+    if not UM.seen[k] then
+      local n = UM.nSeen + 1
+      if n > UM.SEEN_MAX then UM.seen, n = {}, 1 end
+      UM.seen[k], UM.nSeen = true, n
+    end
   end
   return floor(a * 20 + 0.5) / 20, lit
 end

@@ -154,12 +154,35 @@ def check(seed, load_addon):
       ck(sr == U.CAM_MIN, "the sky still bounds it: " .. sr)
       -- the surface goes on past the 1.9.0 world's edge; the sky is never a place to stand
       ck(cl:Way(-1, 600000) == 1 and cl:Way(-2, 0) == 0 and cl:Cell(-5, 900000) == 0, "the surface and the sky")
+      -- a long walk sideways never holds every chunk it passed, nor every cell it lit
+      local w = MN.NewWorld(SEEDVAL)
+      local b0, r0 = w:Base(40, 7)
+      for cx = 40, 4040 do w:Base(5, cx * 16) end
+      local b1, r1 = w:Base(40, 7)
+      ck(w.n <= MN.WORLD_CACHE_MAX and MN.WORLD_CACHE_MAX == 512 and b1 == b0 and r1 == r0,
+        "the world's chunk cache starts again past 512 and a chunk comes back the same: " .. w.n)
+      local oldMax, oldLr = U.SEEN_MAX, U.lr
+      U.SEEN_MAX, U.lr = 1000, U.lr or 3
+      U.seen, U.nSeen = {}, 0
+      for c = 1, 5000 do U.FogAt(m, 0, 600000 + c, 0, 0) end
+      local n = 0
+      for _ in pairs(U.seen) do n = n + 1 end
+      ck(n <= 1000 and U.nSeen == n and U.seen[U.SeenKey(0, 605000)], "the seen cells start again past their cap: " .. n)
+      U.SEEN_MAX, U.lr = oldMax, oldLr
+      U.seen, U.nSeen = {}, 0
       -- a search that would run past its keys' span gives up at the cap (12,000 cells) and never wraps:
       -- the cat 20,000 columns along the surface from where it is
       m:Teleport(-1, 0)
       m:Press(-1, 20000, "left"); m:Release()
       for _ = 1, 4000 do if not m:Busy() then break end; m:Step(0.05) end
       ck(m.c > 0 and m.c < 16384 and m.r == -1, "a search stays inside its span: " .. m.c)
+      -- the test boosts that go down start from the 1.9.0 world's nearest column when the cat is past its edge
+      m:Teleport(-1, 600)
+      T:TestBoost("minedeeper")
+      ck(MN.InBox(m.r, m.c) and m:Passable(m.r, m.c) and m.claim:LayerAt(m.r, m.c) == 1, "next layer down from past the edge: " .. m.r .. "," .. m.c)
+      m:Teleport(-1, -700)
+      T:TestBoost("minebottom")
+      ck(MN.InBox(m.r, m.c) and m:Passable(m.r, m.c) and m.claim:LayerAt(m.r, m.c) == #MN.LAYERS, "down to Blackrock Depths from past the edge: " .. m.r .. "," .. m.c)
       m:Teleport(FR, FC + 17)
       _G._far = { FR, FC }
       return table.concat(fails, "; ")
@@ -230,6 +253,36 @@ def check(seed, load_addon):
     D.execute("_fx = assert(loadstring(%r))()" % fx)
     r4 = D.execute(conv)
     assert r4 == "", "mine keys (format 1 save, written and loaded again): " + r4
+    # a save with its v missing or junk is told by its keys: format 2 keeps its digging, format 1 converts
+    r4b = D.execute(r'''
+      local T = TapCatForever
+      local MN = T.MINE
+      local fails = {}
+      local function ck(c, m) if not c then fails[#fails + 1] = m end end
+      local function count(t) local n = 0; for _ in pairs(t) do n = n + 1 end; return n end
+      for _, v in ipairs({ "nil", "junk", "2", "inf" }) do
+        local sv = { seed = 77, dug = { [MN.ChunkKey(0, 1)] = "*", [MN.ChunkKey(1, 0)] = "*", [MN.ChunkKey(-30, 0)] = "*" },
+          items = { [MN.CellKey(20, 3)] = "n" } }
+        if v == "junk" then sv.v = {} elseif v == "2" then sv.v = "2" elseif v == "inf" then sv.v = math.huge end
+        sv = MN.SaveRepair(sv)
+        ck(sv.v == 2 and count(sv.dug) == 3 and sv.dug[MN.ChunkKey(1, 0)] == "*" and sv.items[MN.CellKey(20, 3)] == "n",
+          "a format 2 save with v " .. v .. " keeps its chunks and lamp: " .. count(sv.dug))
+      end
+      local lamps = { seed = 77, items = { [5 * 1024 + 3 + 512] = "n" } }
+      lamps = MN.SaveRepair(lamps)
+      ck(lamps.items[MN.CellKey(5, 3)] == "n", "a format 1 save with only a lamp and no v converts")
+      local v1 = assert(loadstring(%r))().mine
+      v1.v = nil
+      v1 = MN.SaveRepair(v1)
+      local n = count(v1.dug)
+      for ck_ in pairs(v1.dug) do local cx, cy = MN.KeyChunk(ck_); ck(cy >= 0 and cy <= 19 and cx >= -32 and cx <= 31, "converted: " .. ck_) end
+      ck(n > 0 and v1.lad == nil, "the format 1 fixture with no v still converts: " .. n)
+      local v1b = assert(loadstring(%r))().mine
+      v1b.v, v1b.lad = nil, nil
+      ck(MN.SaveLooksV1(v1b), "format 1 keys with no ladders are told by the chunk keys")
+      return table.concat(fails, "; ")
+    ''' % (fx, fx))
+    assert r4b == "", "mine keys (a save with no version): " + r4b
 
     # 6. the guard: a save the size of 1,000 active hours loads and writes in time. About 21 new chunks an
     # active hour (the bot): 21,000 chunks; the guard takes 30,000, each dug in part with ladders (the
@@ -298,7 +351,12 @@ def check(seed, load_addon):
     ''')
     t_play = time.time() - t0
     assert r5 == "", "mine keys (1,000-hour save): " + r5
-    assert t_write < 10 and t_load < 15 and t_play < 15, "a 1,000-hour save in time: write %.1f s, load %.1f s, read and dig %.1f s" % (t_write, t_load, t_play)
+    # (measured about 0.1, 0.3 and 1.3 s: the limits are a few times that, so a slowdown in the save's repair,
+    # the chunk decoder or the caches fails here; the load is counted over an empty save's boot in the same run)
+    t0 = time.time()
+    boot(load_addon, E.eval("(function() local d = TapCatForeverDB; local keep = d.mine; d.mine = nil; local s = _dbString(); d.mine = keep; return s end)()"))
+    t_base = time.time() - t0
+    assert t_write < 1 and t_load - t_base < 1.5 and t_play < 4, "a 1,000-hour save in time: write %.1f s, load %.1f s (an empty save %.1f s), read and dig %.1f s" % (t_write, t_load, t_base, t_play)
     print("mine keys section (chunk and cell keys to their ends, relative path keys, seen keys, a far tunnel dug, walked, saved and reloaded, "
           "the camera and the sky, the chunk string both ladder forms, a format 1 save converted and reloaded, a 1,000-hour save of %.1f MB: "
           "write %.1f s, load %.1f s, read and dig %.1f s): all checks passed" % (nbytes / 1e6, t_write, t_load, t_play))
