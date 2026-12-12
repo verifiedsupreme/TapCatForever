@@ -17,6 +17,13 @@
 - Every drop flies into the Bag on the bar under the mine, and the bar shows the last six kinds you found. The first time you find something, a card says what it is for. Simple drops, on the same bar, skips the flying.
 - The panel on the right shows your camp, the next thing to build or make and what it needs, your pick and how hard the rock is here and below, how deep you are, and what you can place.
 - The Map shows the whole mine with every tunnel you dug. The mouse wheel zooms in.
+- Your camp stands on the grass by the mine mouth, and it belongs to all your cats. Raise a Smelter, a Kiln and a Mason's Bench, and turn your Tent into a Timber Cabin and then a Stone Lodge. Every building looks different at each level.
+- Click a building, the camp picture on the panel or Go to camp to open the camp. Any cat can hand in part of what a build or a pick needs, and another cat can bring the rest later.
+- At the camp, one click smelts, fires or cuts one batch, and Make all uses everything that fits: bars from Copper to Thorium (with Bronze and Steel), Bricks, Glass, Kobold Candles, Glazed Tiles, Cut Stone, Mortar, Potting Soil and Iron Lanterns.
+- Better picks are made at the Smelter, from the Miner's Pick to the Shadowforge Pick, and they break rock in fewer hits. The Whetstone makes your pick stronger, the Helmet Lamp lights further and the Strong Haft swings faster.
+- Ten decor pieces dress up the camp, from lamp posts and paths to a fish pond and a Miner's Statue that looks just like your cat. Some need a blueprint from an old chest in the mine. Decor is for looks only.
+- The Bag has a Mine tab. It sorts your mine goods into Earth, Stone, Ore, Bars and goods, and Gems, and says what each one is for. Send moves a mine good to another of your cats for free.
+- The panel always shows the next build or pick and how much of it you have. A cat left by the campfire for a while takes a nap.
 
 ## For the developer
 
@@ -130,3 +137,56 @@ Open the mine screen; first-time hints and cards again; Simple drops on or off (
 - Hint 6 of design section 9 ("look for the pick badge on recipes") waits for the pick badge.
 - Simple drops is a check on the haul bar, not on the Settings page, so it is where the drops are.
 - The compact haul bar shows 4 kinds, not 6, so it fits the phone-width window.
+
+### Milestone M3: the camp and the upgrades
+
+Spec: `mine_design.md` sections 4, 5, 7.1 and 7.5, the mockup, `approved.md`.
+
+#### Files (TOC: `MineCamp.lua` after `Mine.lua`; `UI_MineCamp.lua` and `UI_MineBag.lua` after `UI_MinePanel.lua`)
+
+- `MineCamp.lua` (frame-free): `MN.REFINE` (the stations' recipes), `MN.DECOR` (the ten pieces), `MN.PROJECTS` (every build level, pick, upgrade rank and decor piece, each with a key made once: `b:smelter:2`, `p:3`, `u:lamp:2`, `d:anvil`), `MN.Project(sv, pkey)` (the project and why it can't be worked on: `"done"` or a sentence), `MN.ProjectCost`, `MN.Paid`, `MN.ProjectLeft`, `MN.CampSlots`, `MN.DecorOwned`/`DecorPlaced`, `MN.RefineReady`/`RefineMax`; `TCF:MineHandIn(pkey)`, `TCF:MineRefine(rkey, n or "all")`, `TCF:MinePlaceDecor(key, slot)`, `TCF:MineTakeDown(slot)`, `TCF:MineSendToCat(class, key, n)`; `MN.CampDefaults`/`MN.CampRepair` (called by `MineSave.lua`); the camp's test boosts. `TCF.mineCampRev` counts every change, so the screen repaints only then.
+- `UI_MineCamp.lua`: the camp on the surface (buildings by level on the grid's effects frame, placed with the view like the lamps' glows), the camp picture (`UM.NewCampPicture(parent, w, h)`), the camp card over the playfield, NEXT's Hand in, napping.
+- `UI_MineBag.lua`: the Bag's Mine section and the Send to cat picker.
+- `MineData.lua`: the camp's levels have `art`, `about` and the Home's `slots`; picks have `smelter` (the level that makes them); the upgrade lines have their `station`; the Whetstone's costs are made once (`MN.WHET_COSTS`); a new good, Glazed Tile (`mn_tile`); `MN.NextGoal` also gives the project key; `MN.CostRows` also lists goods from outside the mine (herbs, fish) for decor; more "Used for" lines.
+- `MineSave.lua`: `camp`, `paid`, `decor`, `slots` in the save (defaults and repair through `MineCamp.lua`); `stats.made`.
+- `Bag.lua`: the Mine tab (`TCF.BAG_TABS`, `TCF.MatTab`). `UI_Professions.lua`: seven tabs 72 wide, and two calls into `UI_MineBag.lua` (no new locals).
+- `UI_Mine.lua`, `UI_MinePanel.lua`: the tent is now the Home's art; the readout and clicks over the camp; the panel's picture is the live camp; NEXT counts what was handed in; Go to camp opens the camp card.
+- Art (`tools/make_mine_art.py`): `camp_build.tga` (4 x 4 cells of 128 px: Tent, Timber Cabin, Stone Lodge, Clay Furnace, Brick Furnace, Dwarven Forge, Kiln, Kiln level 2, Mason's Bench, its level 2 with the statue crane, the empty plot, the campfire, the mine mouth) and `decor.tga` (4 x 4 cells of 64 px: the ten pieces, the statue's plinth and an empty slot), drawn in the same sticker style as the props. The camp picture is put together from them over the old `sky.tga`. The old `camp.tga` (the Hub's mine mouth) is gone.
+
+#### Rules
+
+- The camp belongs to the account (`db.mine.camp`): Home 1-3 (4, 10, 16 decor slots), Smelter 0-3, Kiln 0-2, Mason's Bench 0-2, at the design's costs (7.5). A level waits for the one before it.
+- Projects (builds, picks, upgrades, decor): `TCF:MineHandIn` takes what the playing cat's Bag has toward what is still missing, keeps it in `db.mine.paid[pkey]` and finishes the project when everything is in, so any cat can hand in a part and another finish it. Nothing is taken that the project doesn't need.
+- Picks (design 5 costs) are made at the Smelter level that smelts their bars: the Miner's Pick at the Clay Furnace, the Tunneler's and Dwarven at the Brick Furnace, the Titan-Forged and Shadowforge at the Dwarven Forge; in order. A new pick sets the Whetstone back to 0, and anything handed in toward the old pick's Whetstone goes back to the Bag of the cat that made the pick.
+- Upgrades: the Whetstone (5 ranks, 40/80/120/160/200 of the pick's home stone) at the Mason's Bench, the Helmet Lamp (3 ranks) at the Kiln, the Strong Haft (3 ranks) at the Smelter; ranks in order.
+- Refining (`MN.REFINE`): Smelter level 1 Copper, Tin, Bronze (1 Copper Bar + 1 Tin Bar make 2); level 2 Silver, Iron, Steel (Iron Bar + Coal), Gold, Mithril, Truesilver; level 3 Thorium; ore smelts one for one; no Arcanite. Kiln: Brick (2 Clay + 1 Coal make 4), Glass (3 Sand + 1 Coal make 2), Kobold Candle (Clay + Coal make 2), level 2 Glazed Tile (2 Bricks + 1 Glass make 2). Mason's Bench: Cut Stone from 3 Rough, 2 Coarse or 1 deeper stone, Mortar (Sand + Gravel + Clay), Potting Soil (6 Dirt + 2 Clay + 2 Root Fibre), Iron Lantern (Iron Bar + Glass + Coal). One click makes one batch, "Make all" as many as the Bag allows. Any cat, no skill, no cooldown.
+- Decor (`MN.DECOR`, looks only): Lamp Post, Brick Path, Flagstone Path, Ore-Cart Planter, Anvil, Kobold Statue, Titan Pillar, Flower Bed (Potting Soil, Bricks, Peacebloom, Silverleaf), Fish Pond (Clay, Glass, Glazed Tiles, Raw Brilliant Smallfish), Miner's Statue (Gold Bars, a Diamond, Cut Stone). Seven need the blueprint of a landmark chest; statues need the Mason's Bench level 2, tiled pieces the Kiln level 2, the anvil the Brick Furnace. A piece can be made again (there are more slots than pieces); the Miner's Statue is one of a kind. A made piece goes into the first free slot; the Decor tab takes pieces down and places them again.
+- Send to cat: only goods with `prof = "mine"`, to any other of the account's cats, free; the Bag's picker sends all or half of a stack.
+
+#### On screen
+
+- The surface: the Home at the camp column (-3), the campfire at -5, the Smelter at -7, the Kiln at -10, the Mason's Bench at -13 (an empty plot with a little sign until built), the Home's decor slots in columns 2 to 17, east of the mouth (empty open slots dashed). The Miner's Statue is a gilded vector cat (every texture desaturated and tinted gold, after the cat's own look is put on) on its plinth. 22 textures and one cat, made once, placed when the view crosses a cell or the camp changes.
+- A click on a building (rows -3 to -1 over its picture) opens the camp card on it (a plot opens Build) and the cat walks over; the readout names it. Go to camp and the side panel's picture open the card too; in the compact window the HUD's NEXT line does.
+- The camp card covers the playfield like the Map: tabs Build, Smelter, Kiln, Mason's Bench, Picks, Upgrades, Decor; 6 rows a page (the wheel or the arrows turn pages); a project row has a bar per material (gold: handed in, orange: in this cat's Bag) and Hand in (Build or Make it when the Bag has the rest); a recipe row says what it takes and how many batches the Bag allows, with Make and Make all; the Decor tab has the 16 slots (locked past the Home's) and Place. A line at the bottom says what the last click did.
+- NEXT counts what was handed in plus this cat's Bag, and has its own Hand in.
+- A cat standing by the fire, idle for 6 seconds, closes its eyes and puffs a "z" every 2.4 seconds.
+- The Bag's Mine tab (`UI_MineBag.lua`): 2 columns of 9 rows, the groups' headings as rows, each good with its count, its "Used for" line and Send; the camp's small picture (124 x 58) with its buildings, the next goal and Go to the camp. No text there names the claim (the 1.8.0 removal review checks the Professions page for the old mine's names).
+
+#### Test boosts (group "Mine")
+
+Build the whole camp (and every blueprint), finish the next build or pick, every decor piece and blueprint, reset the camp, back to the Old Kobold Pick with no upgrades, open the camp (with M1's goods, picks, depth, room and mine reset, and M2's screen boosts; the mine reset makes a fresh camp too).
+
+#### Tests
+
+`tools/tests/test_mine_camp.py`.
+
+#### Where M3 differs from the design, and why
+
+- The design leaves some numbers open; these are mine: ore smelts one for one (as in Classic); Mortar, Potting Soil, an Iron Lantern and Cut Stone make 1 a batch; every decor cost except the three materials the design names.
+- "Level 2 makes Glazed Tile decor": the Kiln's level 2 fires a new good, Glazed Tile, that the Brick Path and the Fish Pond need. The ten decor pieces stay the ten the design lists.
+- The design doesn't say where the upgrade lines are made: the Whetstone at the Mason's Bench, the Helmet Lamp at the Kiln, the Strong Haft at the Smelter. Each pick needs the Smelter level that smelts its bars.
+- Upgrades and decor are handed in in parts too, like builds and picks, so every camp project works the same way.
+- Decor can be made more than once, because the Stone Lodge has 16 slots for 10 pieces; the Miner's Statue stays one of a kind.
+- The small camp picture on the Professions page is in the Bag's Mine section: the header has the Fargodeep Claim sign and no room for a picture beside the Trade Gold.
+- Go to camp opens the camp card as the cat walks up, so a trip to camp is one click.
+- Selling mine goods (design 7.3) is not part of M3; the Mine tab has no Sell yet.
