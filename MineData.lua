@@ -475,6 +475,7 @@ MN.USES = {
   mn_cutstone = "the Stone Lodge, the Mason's Bench, statues and paths", mn_soil = "herb plots, flower beds, the ore-cart planter",
   mn_tile = "the brick path and the fish pond", mn_mortar = "the brick and flagstone paths",
   mn_bar_silver = "lamp posts",
+  mn_candle = "lighting tunnels, the Kobold Statue, Kiln Day", mn_lantern = "lighting tunnels, lamp posts, Thorium Brotherhood work orders",
 }
 -- shorter lines for the Bag's Mine rows, which show two lines at most (the tooltip and the cards give the
 -- whole line above)
@@ -495,15 +496,20 @@ MN.USES_SHORT = {
   mn_worm = "Earthworm Bait, the fish pond",
   mn_brimstone = "the Dwarven Forge, work orders",
   mn_darkiron = "the Shadowforge Pick, work orders, a dye",
+  mn_arcane = "the Shadowforge Pick, work orders, a dye",
+  mn_moonstone = "Spellthread, a dye, the Helmet Lamp",
+  mn_citrine = "the Lamp Helm, a dye, the Helmet Lamp",
+  mn_diamond = "the Miner's Statue, a dye, the Helmet Lamp",
   mn_candle = "lighting tunnels, the Kobold Statue, Kiln Day",
   mn_clay = "Bricks, candles, Mortar, builds, Ochre dye",
   mn_salt = "Armor Kits, salted dishes, spices, orders",
   mn_lantern = "lighting tunnels, lamp posts, work orders",
 }
--- goods better told in a sentence of their own
+-- goods better told in a sentence of their own: the first-time card and the tooltips use it (two lines on the
+-- card, so it stays short); the Bag's Mine tab gives their uses from MN.USES
 MN.ABOUT = {
-  mn_candle = "Lights your tunnels. Right-click near your cat to place one. Lamps stay lit and show ore. Also for the Kobold Statue and Kiln Day.",
-  mn_lantern = "A bright lamp. Right-click near your cat to place one. It lights more than a candle. Also for lamp posts and work orders.",
+  mn_candle = "Lights your tunnels. Right-click near your cat to place one. Lamps stay lit and show ore.",
+  mn_lantern = "A bright lamp. Right-click near your cat to place one. It lights more than a candle.",
 }
 function MN.UseLine(key)
   local a = MN.ABOUT[key]

@@ -127,6 +127,8 @@ def check(seed, load_addon):
       local mp = MN.PICKS[2].cost
       ck((v.nextBars[1].text:GetText() or ""):find(string.format("/ %%s", T.Commas(mp.mn_rough)), 1, true)
         or (v.nextBars[2].text:GetText() or ""):find(string.format("/ %%s", T.Commas(mp.mn_rough)), 1, true), "the Miner's Pick's real cost on its bars")
+      local hud = v.hudNext:GetText() or ""
+      ck(hud:find("^NEXT: Miner's Pick  ") and #hud <= 80, "the compact NEXT line names the pick and what it is short of: " .. hud)
       ck(v.hintText == "", "no badge hint before the pick")
       -- the Bag's Mine tab opened before the pick doesn't count: the hint still comes after it
       v.btnBag.scripts.OnClick(v.btnBag)

@@ -555,6 +555,14 @@ function UM.QueueCard(key)
   v.cardQ[v.cardN] = key
   if v.cardT <= 0 then UM.NextCard() end
 end
+-- the first-time card's line (282 px, two lines at most; the tests measure it): the Bag row's shorter
+-- Used for line where there is one (the tooltips give the whole line)
+function UM.CardLine(key)
+  local short = not MN.ABOUT[key] and MN.USES_SHORT[key]
+  local line = short and ("Used for: " .. short .. ".") or MN.UseLine(key) or "A good from the mine."
+  if TCF.MatSellable(matOf(key)) then line = line .. " Sells for Trade Gold." end
+  return line
+end
 function UM.NextCard()
   local v = UM.v
   if v.cardN <= 0 then return end
@@ -565,9 +573,7 @@ function UM.NextCard()
   local m = matOf(key)
   v.card.icon:SetTexture(iconOf(key))
   v.card.title:SetText("New: " .. nameOf(key))
-  local line = MN.UseLine(key) or "A good from the mine."
-  if TCF.MatSellable(m) then line = line .. " Sells for Trade Gold." end
-  v.card.line:SetText(line)
+  v.card.line:SetText(UM.CardLine(key))
   v.card.key = key
   v.card:SetAlpha(0); v.card:Show()
   v.cardT = UM.CARD_SECS + 0.2
@@ -631,6 +637,32 @@ function UM.PanelChanged(v, m)
   return UM.PanelSig(m) ~= v.panelSig or m.selected ~= v.panelSel or bag() ~= v.panelMats
 end
 local costRows = {}
+-- a NEXT bar's line (the tests measure it). The camp's names: plural, and dug ore keeps its "(dug)", as in
+-- the camp card. The bar turns green when done; a long line, "Dark Iron Ore (dug) 1300 / 1300", leaves
+-- "(done)" out to fit.
+function UM.NextBarLine(key, have, need)
+  local line = string.format("%s %s / %s", MN.MatName(key, need), TCF.Commas(min(have, need)), TCF.Commas(need))
+  if have >= need and #line <= 27 then line = line .. " (done)" end
+  return line
+end
+-- the compact view's one NEXT line (440 px, no wrap): only the goods still short, as many as fit, then
+-- "+N more"; "ready to hand in" when nothing is short
+local HUD_CHARS = 64
+local hudKey, hudHave, hudNeed, hudBits = {}, {}, {}, {}
+function UM.HudNextLine(name, n, keys, haves, needs)
+  local head = "NEXT: " .. name
+  if n == 0 then return head .. "  ready to hand in" end
+  local len, k = #head, 0
+  for i = 1, n do
+    local bit = string.format("  %s %s/%s", MN.MatName(keys[i], needs[i]), TCF.Commas(min(haves[i], needs[i])), TCF.Commas(needs[i]))
+    -- the first good always shows; the others while they fit
+    if k > 0 and len + #bit > HUD_CHARS then break end
+    k = k + 1; hudBits[k] = bit; len = len + #bit
+  end
+  local line = head .. table.concat(hudBits, "", 1, k)
+  if k < n then line = line .. string.format("  +%d more", n - k) end
+  return line
+end
 function UM.RefreshPanel()
   local v = UM.v
   local m = v.m
@@ -648,7 +680,7 @@ function UM.RefreshPanel()
   local name, cost, _, _, pkey = MN.NextGoal(sv)
   local n = MN.CostRows(cost, costRows)
   setText(v.nextTitle, name and ("NEXT: " .. name) or "Everything is built.")
-  local hudParts = name and ("NEXT: " .. name) or ""
+  local hudN = 0
   for i, bar in ipairs(v.nextBars) do
     local row = costRows[i]
     if row and i <= n then
@@ -659,19 +691,14 @@ function UM.RefreshPanel()
       bar:SetMinMaxValues(0, need); bar:SetValue(min(have, need))
       local done = have >= need
       bar:SetStatusBarColor(done and 0.3 or 0.85, done and 0.75 or 0.55, done and 0.3 or 0.2)
-      -- (the camp's names: plural, and dug ore keeps its "(dug)", as in the camp card)
-      local label = MN.MatName(row[1], need)
-      -- (the bar turns green when done; a long line, "Dark Iron Ore (dug) 1300 / 1300", leaves "(done)" out to fit)
-      local line = string.format("%s %s / %s", label, TCF.Commas(min(have, need)), TCF.Commas(need))
-      if done and #line <= 27 then line = line .. " (done)" end
-      setText(bar.text, line)
-      hudParts = hudParts .. string.format("  %s %d/%d", label, min(have, need), need)
+      setText(bar.text, UM.NextBarLine(row[1], have, need))
+      if not done then hudN = hudN + 1; hudKey[hudN], hudHave[hudN], hudNeed[hudN] = row[1], have, need end
       setShown(bar, true)
     else
       setShown(bar, false)
     end
   end
-  setText(v.hudNext, hudParts)
+  setText(v.hudNext, name and UM.HudNextLine(name, hudN, hudKey, hudHave, hudNeed) or "")
   if UM.NextHandRefresh then UM.NextHandRefresh(pkey, min(n, #v.nextBars)) end
   -- the pick
   local up = sv.up

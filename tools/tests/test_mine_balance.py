@@ -133,21 +133,38 @@ end
 -- the uses this milestone added are real asks
 ck(MN.DECOR_BY_KEY.fish_pond.cost.mn_worm and MN.DECOR_BY_KEY.flagstone_path.cost.mn_flint, "the fish pond takes Earthworms, the flagstone path Flint")
 ck(MN.PICKS[6].cost.mn_darkiron and MN.CAMP_BY_KEY.smelter.levels[3].cost.mn_brimstone, "the Shadowforge Pick takes Dark Iron Ore, the Dwarven Forge Brimstone")
--- the tuned amounts' bar lines, measured below: NEXT's (the side panel's 198 px bar, a small font) and the
--- camp card's (136 px, a 9 pt font), with the "(done)" / " in" that a short line gets
-local lines = {}
+-- the tuned amounts' bar lines, from the UI's own line builders and measured below: NEXT's (the side panel's
+-- 198 px bar, a small font) and the camp card's (136 px, a 9 pt font), done (the longest: "(done)" / " in"
+-- when it fits) and one short; and the compact view's one NEXT line (440 px, a small font), nothing in yet
+-- and all but one of each good
+local UM = T.UI.MINE
+local lines, huds = {}, {}
+local hk, hh, hn = {}, {}, {}
 for pkey, def in pairs(MN.PROJECTS) do
   local cost = def.cost
   if def.kind == "upgrade" and def.up.key == "whet" then cost = MN.WHET_COSTS.shadow[def.rank] end
-  for k, n in pairs(cost or {}) do
-    local name = MN.MatName(k, n)
-    local nx = string.format("%s %s / %s", name, T.Commas(n), T.Commas(n))
-    if #nx <= 27 then nx = nx .. " (done)" end
-    local camp = string.format("%s %s/%s", name, T.Commas(n), T.Commas(n))
-    if #camp <= 25 then camp = camp .. " in" end
-    lines[#lines + 1] = nx .. "\t" .. camp
+  local n = 0
+  for _, mm in ipairs(MN.MATS) do
+    local need = cost and cost[mm.key]
+    if need then
+      lines[#lines + 1] = UM.NextBarLine(mm.key, need, need) .. "\t" .. UM.CampBarLine(mm.key, need, need, true)
+      lines[#lines + 1] = UM.NextBarLine(mm.key, need - 1, need) .. "\t" .. UM.CampBarLine(mm.key, need - 1, need, false)
+      n = n + 1; hk[n], hn[n] = mm.key, need
+    end
+  end
+  if n > 0 then
+    for i = 1, n do hh[i] = 0 end
+    huds[#huds + 1] = UM.HudNextLine(def.name, n, hk, hh, hn)
+    for i = 1, n do hh[i] = hn[i] - 1 end
+    huds[#huds + 1] = UM.HudNextLine(def.name, n, hk, hh, hn)
+    huds[#huds + 1] = UM.HudNextLine(def.name, 0, hk, hh, hn)
   end
 end
+MINE_HUD_LINES = table.concat(huds, "\n")
+-- every good's first-time card line (282 px, two lines)
+local cards = {}
+for _, mm in ipairs(MN.MATS) do cards[#cards + 1] = UM.CardLine(mm.key) end
+MINE_CARD_LINES = table.concat(cards, "\n")
 MINE_BAR_LINES = table.concat(lines, "\n")
 return table.concat(fails, "\n")
 '''
@@ -165,6 +182,11 @@ def check(seed, load_addon):
         nx, camp = ln.split("\t")
         assert est_width(nx) * 10 / 12 <= 194, "the NEXT bar line fits: %r is about %.0f" % (nx, est_width(nx) * 10 / 12)
         assert est_width(camp) * 9 / 12 <= 136, "the camp bar line fits: %r is about %.0f" % (camp, est_width(camp) * 9 / 12)
+    for ln in lua.globals().MINE_CARD_LINES.split("\n"):
+        # two lines of 282 px, with room for where the wrap falls
+        assert est_width(ln) * 10 / 12 <= 2 * 282 - 40, "the first-time card's line fits two lines: %r is about %.0f" % (ln, est_width(ln) * 10 / 12)
+    for ln in lua.globals().MINE_HUD_LINES.split("\n"):
+        assert est_width(ln) * 10 / 12 <= 440, "the compact NEXT line fits: %r is about %.0f" % (ln, est_width(ln) * 10 / 12)
 
     # the first session, played by the bot (tools/mine_sim.py) on the real rules
     sys.path.insert(0, os.path.join(ROOT, "tools"))

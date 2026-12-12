@@ -394,6 +394,13 @@ local function costBar(parent)
   if bar.text.SetWordWrap then bar.text:SetWordWrap(false) end
   return bar
 end
+-- a cost bar's line (the tests measure it). A long line, "Dark Iron Ore (dug) 1300/1300", leaves " in" out
+-- to fit: the bar is green then.
+function UM.CampBarLine(key, toward, need, done)
+  local line = string.format("%s %s/%s", nameOf(key, need), TCF.Commas(toward), TCF.Commas(need))
+  if done and #line <= 25 then line = line .. " in" end
+  return line
+end
 -- a cost bar: handed in (gold) and in this cat's Bag (orange), out of what it takes
 local function fillBar(bar, key, need, paid, have)
   local toward = min(need, paid + have)
@@ -403,10 +410,7 @@ local function fillBar(bar, key, need, paid, have)
   if paid > 0 and not done then
     bar.paid:SetWidth(max(1, (BAR_W - 6) * paid / need)); bar.paid:Show()
   else bar.paid:Hide() end
-  -- (a long line, "Dark Iron Ore (dug) 1300/1300", leaves " in" out to fit: the bar is green then)
-  local line = string.format("%s %s/%s", nameOf(key, need), TCF.Commas(toward), TCF.Commas(need))
-  if done and #line <= 25 then line = line .. " in" end
-  setText(bar.text, line)
+  setText(bar.text, UM.CampBarLine(key, toward, need, done))
   setShown(bar, true)
 end
 
