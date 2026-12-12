@@ -1,11 +1,12 @@
 -- TapCatForever: the Weekly Commissions board (1.7.17, Commissions.lua). A panel on the Quests page shows
 -- this week's commissions in one line and opens the board: a window with a tab per commission (its three
 -- family parts, which cat brings each, the optional provisions and the reward) and a tab for the Seal shop.
+-- (1.9.0) and the optional Building materials part from the mine camp (MineTrade.lua).
 local ADDON, TCF = ...
 local floor, min, max = math.floor, math.min, math.max
 
 local FAMS = TCF.FAMILY_KEYS
-local W, H = 600, 500
+local W, H = 600, 556
 
 local function className(cl) local c = TCF.CLASS_BY_KEY and TCF.CLASS_BY_KEY[cl]; return c and c.name or cl end
 local function classColor(cl)
@@ -99,6 +100,9 @@ function TCF:CreateCommissionWindow()
     tt:AddLine("It can be claimed once all three parts are in. The chest goes to the cat you are playing.", 0.8, 0.8, 0.8, true)
     if cm.prov and not TCF:CommissionProvDone(cm) then
       tt:AddLine("Deliver the provisions first for one more Seal and a quarter more TapCoins.", 0.4, 1, 0.4, true)
+    end
+    if type(cm.build) == "table" and not TCF:CommissionBuildDone(cm) then
+      tt:AddLine("Deliver the building materials first for one more Seal and a quarter more TapCoins.", 0.4, 1, 0.4, true)
     end
   end)
 
@@ -194,6 +198,41 @@ function TCF:CreateCommissionWindow()
   end
   f.prov = pv
 
+  -- (1.9.0) Building materials (any tier, once the mine camp makes them)
+  local bv = Panel(cv, W - 40, 50, 0.85); bv:SetPoint("TOP", 0, -78 - 3 * 70)
+  bv.title = Text(bv, "GameFontNormalSmall", "Building materials (optional)", "LEFT"); bv.title:SetPoint("TOPLEFT", 10, -6)
+  bv.note = Text(bv, "GameFontDisableSmall", "+1 Seal, +25% TapCoins", "LEFT"); bv.note:SetPoint("BOTTOMLEFT", 10, 7); bv.note:SetWidth(150)
+  bv.items = {}
+  for i = 1, 4 do
+    local it = CreateFrame("Frame", nil, bv); it:SetSize(82, 40); it:SetPoint("LEFT", 150 + (i - 1) * 84, 0)
+    it.icon = it:CreateTexture(nil, "ARTWORK"); it.icon:SetSize(22, 22); it.icon:SetPoint("LEFT", 0, 0)
+    it.text = Text(it, "GameFontHighlightSmall", nil, "LEFT"); it.text:SetPoint("TOPLEFT", 25, -3); it.text:SetWidth(58)
+    it.name = Text(it, "GameFontDisableSmall", nil, "LEFT"); it.name:SetPoint("TOPLEFT", 25, -17); it.name:SetWidth(58)
+    for _, fs in ipairs({ it.text, it.name }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
+    bv.items[i] = it
+  end
+  bv.btn = Button(bv, "Give", 60, 20, function()
+    local ok, why = TCF:CommissionBuildGive(f.tab)
+    if not ok and why then TCF:Print(why, true) end
+    f:Refresh()
+  end)
+  bv.btn:SetPoint("RIGHT", -8, 0)
+  bv:EnableMouse(true)
+  Tip(bv, function(tt)
+    local cm = f.cm
+    if not (cm and type(cm.build) == "table") then return end
+    tt:AddLine("Building materials", 1, 0.82, 0)
+    tt:AddLine("Cut Stone, Bricks, Glass and bars from your mine camp, all from one cat. There is no shipping fee. Send to cat in the Bag's Mine tab moves mine goods between your cats for free.", 1, 1, 1, true)
+    local who = TCF:CommissionBuildGiver(cm)
+    tt:AddLine(string.format("Your %s cat would give them.", className(who)), 0.8, 0.8, 0.8, true)
+    tt:AddLine("With them in, the commission pays one more Seal and a quarter more TapCoins.", 0.4, 1, 0.4, true)
+  end)
+  Tip(bv.btn, function(tt)
+    tt:AddLine("Give the building materials", 1, 0.82, 0)
+    tt:AddLine("Takes them from the cat that has all of them, the cat you play first.", 1, 1, 1, true)
+  end)
+  f.build = bv
+
   f.help = Text(cv, "GameFontDisableSmall", nil, "LEFT"); f.help:SetPoint("BOTTOMLEFT", 24, 18); f.help:SetWidth(W - 48)
   f.help:SetText("New commissions are posted every Tuesday, and unclaimed ones leave with them. Each cat can only give from its own bags, so your Mining, Skinning and Tailoring cats work together. Amounts grow with your best Renown in each family.")
 
@@ -229,7 +268,7 @@ function TCF:CreateCommissionWindow()
     f.shop[i] = r
   end
   sv.help = Text(sv, "GameFontDisableSmall", nil, "LEFT"); sv.help:SetPoint("BOTTOMLEFT", 24, 18); sv.help:SetWidth(W - 48)
-  sv.help:SetText("Commission Seals come only from finished Weekly Commissions: 1 for a Journeyman, 2 for a Master and 3 for a Grand one, plus 1 more with the provisions. They belong to your whole account.")
+  sv.help:SetText("Commission Seals come only from finished Weekly Commissions: 1 for a Journeyman, 2 for a Master and 3 for a Grand one, plus 1 more for each optional part: the provisions and the building materials. They belong to your whole account.")
 
   ------------------------------------------------ refresh
   local acc = 0
@@ -326,6 +365,31 @@ function TCF:CreateCommissionWindow()
           it.btn:SetText("Give"); it.btn:SetEnabled(have >= e.n and not cm.claimed)
         end
       end
+    end
+    -- (1.9.0) Building materials: under the provisions, or in their place
+    local bv = self.build
+    local hasBuild = type(cm.build) == "table" and type(cm.build.mats) == "table"
+    bv:SetShown(hasBuild)
+    if hasBuild then
+      bv:ClearAllPoints(); bv:SetPoint("TOP", 0, -78 - 3 * 70 - (cm.prov and 54 or 0))
+      local done = TCF:CommissionBuildDone(cm)
+      local who = TCF:CommissionBuildGiver(cm)
+      local need = TCF:CommissionBuildNeed(cm, who)
+      for i, it in ipairs(bv.items) do
+        local e = need[i]
+        it:SetShown(e ~= nil)
+        if e then
+          local m = TCF.MAT_BY_KEY[e.key]
+          it.icon:SetTexture(TCF.Icon(m and m.icon or "INV_Misc_QuestionMark"))
+          it.icon:SetDesaturated(done and true or false)
+          if done then it.text:SetText("|cff20ff20" .. TCF.Commas(e.n) .. "|r")
+          else it.text:SetText(string.format("%s%s/%s|r", e.have >= e.n and "|cff20ff20" or "|cffff5050", TCF.FormatBig(min(e.have, e.n)), TCF.FormatBig(e.n))) end
+          it.name:SetText(e.name)
+        end
+      end
+      local _, ok = TCF:CommissionBuildGiver(cm)
+      bv.btn:SetText(done and "Done" or "Give")
+      bv.btn:SetEnabled(not done and ok and not cm.claimed)
     end
   end
   return f

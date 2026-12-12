@@ -120,6 +120,7 @@ ItemSets.lua
 MatLibrary.lua
 Enchanting.lua
 Satchel.lua
+MineUses.lua
 ItemSources.lua
 LootToast.lua
 Party.lua
@@ -140,6 +141,7 @@ UI_Faire.lua
 FaireTies.lua
 DevView.lua
 Leaderboard.lua
+MineTrade.lua
 Casino.lua
 DeathRoll.lua
 RPS.lua

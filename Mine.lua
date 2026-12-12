@@ -365,11 +365,17 @@ function Miner:Arrive()
   end
   self:Act()
 end
--- the first time the account reaches a layer: TapCoins once ever (design 8)
+-- the first time the account reaches a layer: TapCoins once ever (design 8). (M4) Which layers have paid is
+-- kept on the account (db.mineLayerCoins), outside the mine's own save, so a mine started over never pays again.
 function Miner:Reach(L)
   self.sv.reached[L] = true
   local coins = MN.LAYER_COINS[L] or 0
   local T = self.T
+  local db = T.db
+  if coins > 0 and type(db) == "table" then
+    if type(db.mineLayerCoins) ~= "table" then db.mineLayerCoins = {} end
+    if db.mineLayerCoins[L] then coins = 0 else db.mineLayerCoins[L] = true end
+  end
   if coins > 0 and T.AddCoins then T:AddCoins(coins, true) end
   self:Emit("layer", self.r, self.c, L, coins)
   if T.Print then

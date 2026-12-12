@@ -88,8 +88,9 @@ def _gone(seed, load_addon):
   end
   for _, g in ipairs(T.TEST_BOOST_GROUPS) do ck(not badText(g) and g ~= "The Rare Hunt" and g ~= "Mini-games", "a test boost group: " .. g) end
   for _, b in ipairs(T.TEST_BOOSTS) do ck(not badText(b.label), "a test boost: " .. tostring(b.label)) end
-  -- their Leaderboard boards: the 10 Professions boards (Trade Gold, Renown, Tycoons and 7 skills)
-  ck(#T.LB_PROF_BOARDS == 10, "10 Professions boards: " .. #T.LB_PROF_BOARDS)
+  -- their Leaderboard boards: the 10 Professions boards (Trade Gold, Renown, Tycoons and 7 skills), and (1.9.0)
+  -- the new mine's two (deepest row and blocks dug)
+  ck(#T.LB_PROF_BOARDS == 12 and T.LB_PROF_BOARDS[11][1] == "minedeep" and T.LB_PROF_BOARDS[12][1] == "mineblocks", "12 Professions boards: " .. #T.LB_PROF_BOARDS)
   for _, pb in ipairs(T.LB_PROF_BOARDS) do ck(pb[1] ~= "delve" and not pb.stat, "a game board: " .. tostring(pb[1])) end
   -- the slash command
   local was = #printed
@@ -187,18 +188,22 @@ def _views(seed, load_addon):
   local big = false
   for _, f in ipairs(_frames) do if f.text == T.GoldStr(s.gold, 16) then big = true end end
   ck(big, "the Trade Gold in its big font")
-  -- the Kitchen: a row every 19 from 128, 18 high, Eat, Cook and Chef 18 high, the upgrades at 384
+  -- the Kitchen: a row every 19 from 128, 18 high, Eat, Cook and Chef 18 high, the upgrades at 384. (1.9.0) The
+  -- mine's two salted dishes make fifteen, so the rows are 17 apart and 16 high (buttons too) to end above the
+  -- upgrades, which stay at 384
   local rows, eat, ups = 0, 0, 0
+  local GAP, RH = 17, 16
   for _, f in ipairs(_frames) do
-    if f.kind == "Frame" and f._w == 532 and f._h == 18 then
-      for i = 1, #T.COOK_RECIPES do if at(f, 6, -128 - (i - 1) * 19) then rows = rows + 1 end end
+    if f.kind == "Frame" and f._w == 532 and f._h == RH then
+      for i = 1, #T.COOK_RECIPES do if at(f, 6, -128 - (i - 1) * GAP) then rows = rows + 1 end end
     end
-    if f.kind == "Button" and (f.text == "Eat" or f.text == "Cook" or f.text == "Chef") and f._h == 18 then eat = eat + 1 end
+    if f.kind == "Button" and (f.text == "Eat" or f.text == "Cook" or f.text == "Chef") and f._h == RH then eat = eat + 1 end
     if at(f, 12, -384) or at(f, 276, -384) then ups = ups + 1 end
     ck(not (f._w == 532 and f._h == 17), "no 17-high Kitchen rows")
   end
-  ck(rows == #T.COOK_RECIPES, "the Kitchen's recipes 19 apart from 128: " .. rows .. " of " .. #T.COOK_RECIPES)
-  ck(eat == 3 * #T.COOK_RECIPES, "Eat, Cook and Chef 18 high: " .. eat)
+  ck(#T.COOK_RECIPES == 15 and 128 + 14 * GAP + RH <= 384, "fifteen dishes end above the upgrades")
+  ck(rows == #T.COOK_RECIPES, "the Kitchen's recipes 17 apart from 128: " .. rows .. " of " .. #T.COOK_RECIPES)
+  ck(eat == 3 * #T.COOK_RECIPES, "Eat, Cook and Chef as high as the rows: " .. eat)
   ck(ups == #T.COOK_UPGRADES, "the Kitchen's upgrades at 384: " .. ups)
   -- an unknown recipe's line says how many ingredients
   win.profSel, win.profView = "cooking", "main"; win:Refresh()

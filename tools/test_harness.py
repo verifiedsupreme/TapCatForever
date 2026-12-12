@@ -947,7 +947,9 @@ TEST = r'''
         elseif r.supply then
           -- (1.7.17) satchel supplies (Satchel.lua): the family's materials and its daily materials
           check(TCF.SUPPLY_BY_KEY[r.supply] and TCF.SUPPLY_BY_KEY[r.supply].craft == ck and not r.cosmetic, ck .. " supply recipe " .. r.supply)
-          for m in pairs(r.mats) do check(famMats[k][m] or (TCF.DAILY_MATS and TCF.DAILY_MATS[m]), ck .. " supply uses its own family's materials: " .. m) end
+          -- (1.9.0) or goods from the account's mine (MineUses.lua), which any cat can dig
+          local function mine(m) return TCF.MAT_BY_KEY[m] and TCF.MAT_BY_KEY[m].prof == "mine" end
+          for m in pairs(r.mats) do check(famMats[k][m] or (TCF.DAILY_MATS and TCF.DAILY_MATS[m]) or mine(m), ck .. " supply uses its own family's materials: " .. m) end
         elseif r.ward then
           -- (1.7.17) Boss Prep ward charms (BossPrep.lua): the family's own materials
           check(TCF.WARD_BY_KEY[r.ward] and TCF.WARD_BY_KEY[r.ward].charm and not r.cosmetic, ck .. " ward charm recipe " .. r.ward)
@@ -957,6 +959,7 @@ TEST = r'''
           -- (1.7.0) the long-chase set pieces also take the family's daily materials and rare finds
           for m in pairs(r.mats) do
             local ok = famMats[k][m] or (r.longChase and ((TCF.DAILY_MATS and TCF.DAILY_MATS[m]) or (TCF.RARE_FIND_BY_KEY[m] and TCF.RARE_FIND_BY_KEY[m].fam == k)))
+              or (TCF.MAT_BY_KEY[m] and TCF.MAT_BY_KEY[m].prof == "mine")   -- (1.9.0) a mine cosmetic (MineUses.lua)
             check(ok, ck .. " cosmetic uses its own family's materials: " .. m)
           end
           if TCF.ITEMS[r.item].slot == "skin" then skins = skins + 1 else cos = cos + 1 end
@@ -4550,7 +4553,7 @@ def check_leaderboard(seed=1):
     ck(w.classShown == 9 and w.profHidden and w.classHead == "Level" and w.classSorted and w.classTop == 23 and "Mage" in w.classLabel,
        "Per class: 9 class buttons, the Mage board by level (%s, top %s)" % (w.classLabel, w.classTop))
     ck(w.classYouHl, "Per class: your own row highlighted")
-    ck(w.profShown == 10 and w.goldHead == "Trade Gold" and w.goldTop and w.goldSorted, "Professions: the Trade Gold board (8 boards, the 1.7.17 Renown and Tycoons)")
+    ck(w.profShown == 12 and w.goldHead == "Trade Gold" and w.goldTop and w.goldSorted, "Professions: the Trade Gold board (8 boards, the 1.7.17 Renown and Tycoons, the 1.9.0 mine's two)")
     ck(w.profCol4 == "Taps" and w.profTaps, "Professions: a Taps column, not the level of the cat being played (%s)" % w.profCol4)
     ck(w.cookHead == "Cooking" and w.cookSorted and "Cooking" in w.cookLabel and w.profYouHl, "Professions: the Cooking board, your row highlighted")
     ck("!" not in w.profNote and "older version" in w.profNote, "the section notes: " + w.profNote)

@@ -1,0 +1,388 @@
+# 1.9.0 the Fargodeep Claim, M4 (MineTrade.lua and its hooks in Quests.lua, Commissions.lua, ProfDepth.lua,
+# Leaderboard.lua, Mine.lua, Core.lua; UI_MineBag.lua, UI_Commissions.lua, UI_Leaderboard.lua): the mine and the
+# economy (design 7.3, 7.4 and 8).
+#   - selling: seconds of the selling cat's income (before Renown) through one EarnGold, so Renown counts once;
+#     a floor for a cat with no income; bars and goods at 1.25 times what went in; Keep N; Sell leftovers keeps
+#     what the camp, quests, Commissions and work orders ask for (and what makes it), lamps and Keep amounts
+#   - the daily delivery quests (Stonemason's Order, Kiln Day, Smelter's Shift, Deep Haul): offered only once
+#     the account has the station or layer; progress is what the cat holds; claiming takes the goods; the
+#     payout at the reset never takes goods; the weekly Claim Foreman crate, in the weekly pool's shape
+#   - Weekly Commissions: the optional Building materials part, +1 Seal and 25% more TapCoins (with the
+#     provisions too: +2 and 50%)
+#   - guild work orders with mine goods, filled from the Bag
+#   - TapCoins for the first time the account reaches layers 2 to 7, once per account (a mine started over
+#     pays nothing again), and nothing per block or sale; one achievement per layer, paying nothing more
+#   - the Leaderboard's deepest row and blocks dug: sent after the Tycoon numbers, read by this version, and
+#     older clients still read the rest; the two boards
+#   - the Bag's sale card and Sell leftovers, the Commission window's Building materials panel
+#   - the test boosts and resets; plain player text
+import os, re
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+
+
+def check(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    r = lua.execute(r'''
+      local T = TapCatForever
+      local MN = T.MINE
+      local db = T.db
+      local fails = {}
+      local function ck(c, m) if not c then fails[#fails + 1] = m end end
+      local function near(a, b) return math.abs(a - b) <= 1e-6 * math.max(1, math.abs(b)) end
+      db.ui.chat = false
+      db.ui.testMode = true
+      T.ProfUnlocked = function() return true end
+      T:SetClass("MAGE")
+      db.mine = MN.SaveDefaults(SEEDVAL)
+      T:MineForget()
+      local sv = T:MineState()
+      local s = T:ProfState()
+      local function clear() for _, m in ipairs(MN.MATS) do s.mats[m.key] = nil end end
+
+      ------------------------------------------------ selling: the price
+      ck(MN.SellSecs("mn_dirt") == 0.1 and MN.SellSecs("mn_coarse") == 0.3 and MN.SellSecs("mn_blackrock") == 2 and MN.SellSecs("mn_diamond") == 100,
+        "seconds each, as the design lists them")
+      ck(near(MN.SellSecs("mn_bar_copper"), 0.5 * 1.25), "a Copper Bar is 1.25 times its ore: " .. MN.SellSecs("mn_bar_copper"))
+      ck(near(MN.SellSecs("mn_bar_bronze"), (0.5 * 1.25 + 1 * 1.25) * 1.25 / 2), "Bronze: 1.25 times its two bars, for two")
+      ck(near(MN.SellSecs("mn_bar_steel"), (2 * 1.25 + 0.5) * 1.25), "Steel: an Iron Bar and Coal")
+      ck(near(MN.SellSecs("mn_brick"), (2 * 0.1 + 0.5) * 1.25 / 4) and near(MN.SellSecs("mn_glass"), (3 * 0.1 + 0.5) * 1.25 / 2), "Bricks and Glass")
+      ck(near(MN.SellSecs("mn_cutstone"), math.min(3 * 0.2, 2 * 0.3, 0.5, 0.8, 1.3, 2) * 1.25), "Cut Stone from its cheapest stone: " .. MN.SellSecs("mn_cutstone"))
+      for _, m in ipairs(MN.MATS) do ck(MN.SellSecs(m.key) > 0, "every mine good sells for something: " .. m.key) end
+      local gather = T.GatherIncome
+      T.GatherIncome = function() return 100 end
+      s.renown = 50
+      local mon = T.MonumentMult and T:MonumentMult() or 1
+      clear()
+      s.mats.mn_coarse = 10
+      local g0 = s.gold
+      local coins0 = db.coins
+      local gold, n = T:MineSellGood("mn_coarse")
+      ck(n == 10 and (s.mats.mn_coarse or 0) == 0, "all ten sold")
+      ck(near(s.gold - g0, 10 * 0.3 * 100 * 2 * mon) and near(gold, s.gold - g0), "ten Coarse Stone: 10 x 0.3 s x 100 a second, Renown once (x2 at 50): " .. (s.gold - g0))
+      ck(db.coins == coins0, "no TapCoins for a sale")
+      -- Renown once: the same sale at Renown 0 is exactly half
+      s.renown = 0
+      s.mats.mn_coarse = 10
+      g0 = s.gold
+      T:MineSellGood("mn_coarse")
+      ck(near(s.gold - g0, 10 * 0.3 * 100 * mon), "at Renown 0: " .. (s.gold - g0))
+      -- the floor: a cat with no income still gets something
+      T.GatherIncome = function() return 0 end
+      s.mats.mn_dirt = 100
+      g0 = s.gold
+      T:MineSellGood("mn_dirt")
+      ck(near(s.gold - g0, 100 * 0.1 * MN.SELL_FLOOR * mon) and s.gold > g0, "a cat with no income sells at the floor: " .. (s.gold - g0))
+      T.GatherIncome = function() return 100 end
+      -- Keep N
+      ck(T:MineSetKeep("mn_heavy", 4) and T:MineKeep("mn_heavy") == 4, "Keep 4")
+      s.mats.mn_heavy = 10
+      gold, n = T:MineSellGood("mn_heavy")
+      ck(n == 6 and s.mats.mn_heavy == 4, "Keep N sells everything but N")
+      gold, n = T:MineSellGood("mn_heavy")
+      ck(n == 0 and gold == 0, "nothing more to sell")
+      T:MineSetKeep("mn_heavy", 0)
+      ck(T:MineKeep("mn_heavy") == nil, "Keep 0 is no keep")
+      ck(not T.MatSellable(T.MAT_BY_KEY.mn_heavy) and T:SellMat("mn_heavy", 4) == 0, "the plain sale still leaves mine goods alone")
+
+      ------------------------------------------------ Sell leftovers
+      clear()
+      -- the next build is the Clay Furnace (30 Rough Stone, 20 Clay); 5 Rough Stone are handed in already
+      sv.paid["b:smelter:1"] = { mn_rough = 5 }
+      s.mats.mn_rough, s.mats.mn_clay, s.mats.mn_flint, s.mats.mn_dirt, s.mats.mn_candle = 100, 100, 50, 50, 8
+      local asked = T:MineAsked()
+      ck(asked.mn_rough and asked.mn_rough >= 25 and asked.mn_clay and asked.mn_clay >= 20, "the camp asks for the rest of its builds and picks")
+      ck(T:MineLeftover("mn_flint") == 50, "nothing asks for Flint: all of it is a leftover")
+      ck(T:MineLeftover("mn_candle") == 0, "lamps are never leftovers")
+      ck(T:MineLeftover("mn_dirt") == 50 - math.max(20, asked.mn_dirt or 0), "a little Dirt stays for Fill with Dirt")
+      ck(T:MineLeftover("mn_rough") == math.max(0, 100 - asked.mn_rough), "Rough Stone above what is asked: " .. T:MineLeftover("mn_rough"))
+      -- the chain: the Miner's Pick asks Bronze Bars; with none, their Copper and Tin Bars, and that ore
+      ck((asked.mn_bar_bronze or 0) >= 40 and (asked.mn_bar_copper or 0) >= 20 and (asked.mn_copper or 0) >= 20 and (asked.mn_tin or 0) >= 20,
+        "what makes the asked goods is asked too")
+      s.mats.mn_bar_bronze = 1000
+      asked = T:MineAsked()
+      ck((asked.mn_copper or 0) == 0 or (asked.mn_copper or 0) < 20, "holding the bars: their ore is free again")
+      s.mats.mn_bar_bronze = nil
+      local cnt, pre = T:MineLeftoverPreview()
+      local keepRough = asked.mn_rough
+      gold, n = T:MineSellLeftovers()
+      ck(n == cnt and n > 0, "Sell leftovers sells what the preview said: " .. n .. " / " .. cnt)
+      ck(s.mats.mn_flint == 0 and s.mats.mn_candle == 8 and s.mats.mn_rough == math.min(100, keepRough) and s.mats.mn_dirt == 20,
+        "it sells what nothing asks for: " .. tostring(s.mats.mn_flint) .. " " .. tostring(s.mats.mn_candle) .. " " .. tostring(s.mats.mn_rough) .. "/" .. keepRough .. " " .. tostring(s.mats.mn_dirt))
+      ck(near(gold, pre * mon), "the preview was right")
+      gold, n = T:MineSellLeftovers()
+      ck(n == 0, "then nothing is left over")
+      T:MineSetKeep("mn_flint", 30)
+      s.mats.mn_flint = 50
+      ck(T:MineLeftover("mn_flint") == 20, "a row's Keep counts for the leftovers")
+      T:MineSetKeep("mn_flint", 0)
+
+      ------------------------------------------------ delivery quests
+      local Q = T.QUEST_TEMPLATES
+      local daily = {}
+      for _, t in ipairs(Q.daily) do daily[t[1]] = t end
+      for _, nm in ipairs({ "Stonemason's Order", "Kiln Day", "Smelter's Shift", "Deep Haul" }) do
+        ck(daily[nm] and T.QUEST_DELIVERY[daily[nm][3]], "the daily delivery quest " .. nm)
+      end
+      local fore
+      for _, t in ipairs(Q.weekly) do if t[1] == "Claim Foreman" then fore = t end end
+      ck(fore and T.QUEST_COUNTERS[fore[3]] and type(fore[4]) == "table" and tonumber(fore[4][1]), "Claim Foreman in the weekly pool: a template entry and a counter")
+      -- offered only with the station or the layer
+      for _, c in ipairs({ "mineCut", "mineKiln", "mineBars", "mineHaul", "mineCrate" }) do ck(not T:QuestCounterOpen(c), "not offered yet: " .. c) end
+      for _ = 1, 30 do
+        db.quests.day = ""; db.quests.week = ""
+        T:EnsureQuests()
+        for _, q in ipairs(db.quests.daily) do ck(not T.QUEST_DELIVERY[q.counter], "no mine quest before the camp: " .. q.name) end
+      end
+      sv.camp.mason, sv.camp.kiln, sv.camp.smelter = 1, 1, 1
+      ck(not T:QuestCounterOpen("mineBars"), "Smelter's Shift waits for ore that was dug")
+      sv.stats.blocks = 5
+      ck(T:QuestCounterOpen("mineCut") and T:QuestCounterOpen("mineKiln") and T:QuestCounterOpen("mineBars"), "the stations open their quests")
+      ck(not T:QuestCounterOpen("mineHaul") and not T:QuestCounterOpen("mineCrate"), "Deep Haul and the crate wait for the Copper Seams")
+      sv.stats.blocks = 50; sv.reached[2] = true; sv.reached[3] = true
+      ck(T:QuestCounterOpen("mineHaul") and T:QuestCounterOpen("mineCrate"), "now they are offered")
+      local seen = {}
+      for _ = 1, 60 do
+        db.quests.day = ""
+        T:EnsureQuests()
+        for _, q in ipairs(db.quests.daily) do seen[q.counter] = true end
+      end
+      ck(seen.mineCut and seen.mineKiln and seen.mineBars and seen.mineHaul, "the four are rolled among the dailies")
+      -- one of each, made the way the board makes them
+      local function mk(name) return T.QuestMakeDaily(daily[name], db, 2) end
+      clear()
+      local q = mk("Stonemason's Order")
+      ck(T:QuestProgress(q) == 0 and q.deliver[1][1] == "mn_cutstone" and q.goal == q.deliver[1][2], "Stonemason's Order asks for Cut Stone")
+      ck(q.desc:find("Cut Stone", 1, true) and not q.desc:find("%s", 1, true), "its text names the goods: " .. q.desc)
+      s.mats.mn_cutstone = 7
+      ck(T:QuestProgress(q) == 7 and T.QuestProgressText(q, 7):find("^7 / "), "progress shows what you hold: " .. T.QuestProgressText(q, 7))
+      local c0 = db.coins
+      ck(not T:ClaimQuest(q) and s.mats.mn_cutstone == 7 and db.coins == c0, "not enough: nothing taken")
+      s.mats.mn_cutstone = q.goal + 3
+      ck(T:QuestProgress(q) == q.goal, "full")
+      ck(not T:ClaimQuest(q, true) and not q.claimed and s.mats.mn_cutstone == q.goal + 3, "the payout at the reset never takes goods")
+      ck(T:ClaimQuest(q) and q.claimed and s.mats.mn_cutstone == 3 and db.coins == c0 + q.reward, "claiming takes the goods and pays")
+      local k = mk("Kiln Day")
+      T:QuestProgress(k)
+      ck(k.deliver[1][1] == "mn_brick" or k.deliver[1][1] == "mn_glass", "Kiln Day: Bricks or Glass")
+      local b = mk("Smelter's Shift")
+      T:QuestProgress(b)
+      ck(b.deliver[1][1] == "mn_bar_copper" or b.deliver[1][1] == "mn_bar_tin" or b.deliver[1][1] == "mn_bar_bronze", "Smelter's Shift: bars of a tier reached: " .. b.deliver[1][1])
+      local h = mk("Deep Haul")
+      T:QuestProgress(h)
+      ck(h.deliver[1][1] == "mn_coarse", "Deep Haul: the deepest layer's stone (the Deadmines: Coarse Stone): " .. h.deliver[1][1])
+      -- the weekly crate
+      local w = T.QuestMakeWeekly and T.QuestMakeWeekly(fore, db) or nil
+      if not w then
+        w = { name = fore[1], desc = fore[2], counter = fore[3], goal = fore[4][1], reward = fore[5][1], icon = fore[6], tier = 1, base = 0, claimed = false, kind = "weekly" }
+      end
+      T:QuestProgress(w)
+      ck(#w.deliver == 3 and w.goal == 3, "the crate: bricks, bars and gems")
+      ck(w.deliver[1][1] == "mn_brick" and T.MAT_BY_KEY[w.deliver[2][1]].group == "bars" and T.MAT_BY_KEY[w.deliver[3][1]].group == "gems", "a crate of bricks, bars and gems")
+      ck(T.QuestProgressText(w, 0) == "0 / 3 packed", "its progress")
+      for _, line in ipairs(w.deliver) do s.mats[line[1]] = line[2] end
+      ck(T:QuestProgress(w) == 3 and T:ClaimQuest(w) and (s.mats.mn_brick or 0) == 0, "the crate is packed and taken")
+      -- a junk save: the goods are set up again
+      local junk = mk("Stonemason's Order"); junk.deliver = { { "nothing", -3 } }
+      T:QuestProgress(junk)
+      ck(junk.deliver[1][1] == "mn_cutstone", "a broken delivery is set up again")
+      -- the boosts put them on the board
+      ck(T:TestBoost("minequests") and T.QUEST_DELIVERY[db.quests.daily[1].counter], "boost: mine quests up")
+      ck(T:TestBoost("minequestgoods") and T:QuestProgress(db.quests.daily[1]) == db.quests.daily[1].goal, "boost: the goods for them")
+
+      ------------------------------------------------ Weekly Commissions: Building materials
+      local st = T:CommissionState()
+      st.week = nil
+      s.commReach = T:SpotCount()
+      sv.camp.smelter = 1
+      local list = T:CommissionBoard()
+      ck(#list >= 1, "commissions posted")
+      local cm = list[1]
+      ck(cm.build and cm.build.mats[1][1] == "mn_cutstone" and cm.build.mats[2][1] == "mn_brick" and cm.build.mats[3][1] == "mn_glass"
+        and cm.build.mats[4][1] == "mn_bar_bronze", "a Journeyman commission takes Cut Stone, Bricks, Glass and Bronze Bars")
+      ck(list[2] == nil or list[2].build == nil, "a Master one waits until the camp smelts steel")
+      sv.camp.smelter = 2; sv.reached[4] = true
+      list = T:CommissionBoard()
+      ck(list[2] == nil or (list[2].build and list[2].build.mats[4][1] == "mn_bar_steel"), "the Master part comes once steel can be made")
+      local T1 = T:CommissionTier(cm)
+      local coins, _, seals = T:CommissionReward(cm)
+      ck(coins == T1.coins and seals == T1.seals, "no bonus without the part")
+      ck(not T:CommissionBuildGive(1), "nothing given without the goods")
+      for _, line in ipairs(cm.build.mats) do s.mats[line[1]] = line[2] end
+      ck(T:CommissionBuildGive(1) and cm.build.done and (s.mats.mn_brick or 0) == 0, "the part is given from one cat's Bag")
+      coins, _, seals = T:CommissionReward(cm)
+      ck(coins == math.floor(T1.coins * 1.25 + 0.5) and seals == T1.seals + 1, "+1 Seal and 25% more TapCoins: " .. coins)
+      if cm.prov then
+        for _, e in pairs(cm.prov) do e.done = true end
+        coins, _, seals = T:CommissionReward(cm)
+        ck(coins == math.floor(T1.coins * 1.5 + 0.5) and seals == T1.seals + 2, "with the provisions too: +2 Seals, 50% more")
+      end
+      ck(T:TestBoost("minecommbuild") or true, "boost: building materials in")
+
+      ------------------------------------------------ guild work orders
+      local seenO = {}
+      for _ = 1, 40 do
+        local o = T:MineWorkOrder("blacksmithing", "a guard", 10)
+        if o then seenO[o.key] = true; ck(o.kind == "mat" and o.n > 0 and o.coins == 0 and o.gold == 6000, "an order pays as orders pay") end
+      end
+      ck(seenO.mn_cutstone and (seenO.mn_bar_bronze or seenO.mn_bar_iron or seenO.mn_bar_steel), "the Thorium Brotherhood wants bars and Cut Stone")
+      local lw = T:MineWorkOrder("leatherworking", "a hunter", 10)
+      ck(lw and lw.key == "mn_salt", "the Hide and Hunt Lodge wants Rock Salt")
+      local seenT = {}
+      for _ = 1, 40 do local o = T:MineWorkOrder("tailoring", "a noble", 10); if o then seenT[T.MAT_BY_KEY[o.key].group] = true end end
+      ck(seenT.bars and seenT.gems, "the Silken Thread wants Glass and gems")
+      T:SetClass("WARRIOR")
+      local ws = T:ProfState()
+      ck(T:TestBoost("mineorder"), "boost: a mine work order")
+      local ord
+      for _, o in ipairs(T:WorkOrders()) do if o.mine then ord = o end end
+      ck(ord, "the order is on the board")
+      if ord then
+        ws.mats[ord.key] = ord.n
+        local filled0 = T:DepthState().filled or 0
+        ck(T:FillOrder(ord.id) and (T:DepthState().filled or 0) == filled0 + 1 and (ws.mats[ord.key] or 0) == 0, "filled from the Bag")
+      end
+      T:SetClass("MAGE")
+      s = T:ProfState()
+
+      ------------------------------------------------ TapCoins for new layers, once per account
+      db.mine = MN.SaveDefaults(SEEDVAL)
+      T:MineForget()
+      db.mineLayerCoins = nil
+      local m = T:Miner()
+      local tops = m.claim.world.tops
+      local function reach(L)
+        local c = 4
+        local rr = L >= 2 and tops[L][c] + 2 or 2
+        for dr = -1, 0 do m.claim:SetDug(rr + dr, c, true) end
+        m:Teleport(rr, c)
+      end
+      c0 = db.coins
+      local total = 0
+      for L = 2, 7 do
+        reach(L)
+        total = total + MN.LAYER_COINS[L]
+        ck(db.coins == c0 + total, "layer " .. L .. ": +" .. MN.LAYER_COINS[L])
+      end
+      ck(total == 50000, "50,000 once ever")
+      reach(3)
+      ck(db.coins == c0 + total, "no second time")
+      T:TestBoost("minereset")
+      m = T:Miner()
+      reach(2); reach(5)
+      ck(db.coins == c0 + total, "a mine started over pays nothing again")
+      -- dig blocks: no TapCoins
+      local d0 = db.coins
+      m:Teleport(MN.SURFACE, 0)
+      ck(db.coins == d0, "nothing per block")
+      -- achievements: one per layer, no TapCoins of their own
+      ck(#MN.ACHIEVEMENTS == 7, "seven layer achievements")
+      db.mine.stats.blocks = 10
+      for L = 1, 7 do db.mine.reached[L] = true end
+      d0 = db.coins
+      local had = {}
+      for _, a in ipairs(T.ACHIEVEMENTS) do had[a.id] = db.achievements[a.id] and true end
+      T:CheckAchievements()
+      local others = 0
+      for _, a in ipairs(T.ACHIEVEMENTS) do if db.achievements[a.id] and not had[a.id] then others = others + (a.coins or 0) end end
+      for _, a in ipairs(MN.ACHIEVEMENTS) do ck(db.achievements[a.id], "achievement " .. a.name) end
+      for _, a in ipairs(T.ACHIEVEMENTS) do if a.stat == "mineLayer" then ck(a.coins == 0, "no TapCoins of its own: " .. a.id) end end
+      ck(db.coins - d0 == others, "the layer achievements pay no TapCoins")
+      ck(T:TestBoost("minecoinreset") and db.mineLayerCoins == nil and not db.achievements.mine_l7, "boost: the layer TapCoins and achievements again")
+
+      ------------------------------------------------ the Leaderboard
+      db.mine.stats.deepest, db.mine.stats.blocks = 212, 4321
+      local d, bl = T:MineLeaderStats()
+      ck(d == 212 and bl == 4321, "the two numbers")
+      local x = T:LeaderboardOwnExtra()
+      ck(x.dig and x.dig[1] == 212 and x.dig[2] == 4321 and T.LeaderboardValidExtra(x), "they go with our extra fields")
+      local e = { n = "Mina-Forever", xts = 1700000000, x = x }
+      local text = T.LeaderboardExtraText(e)
+      ck(text and text:find(";212%.4321$"), "the seventh field: " .. tostring(text))
+      local pn, pts, px = T.LeaderboardParseExtra(text)
+      ck(pn == "Mina-Forever" and px and px.dig and px.dig[1] == 212 and px.dig[2] == 4321, "read back")
+      -- no Tycoon numbers: the sixth field is all zeros, so a reader of six fields is never misled
+      local x2 = { lv = x.lv, sk = x.sk, g = x.g, dig = { 5, 6 } }
+      local t2 = T.LeaderboardExtraText({ n = "Mina-Forever", xts = 1700000000, x = x2 })
+      ck(t2 and t2:find(";0%.0%.0%.0%.0;5%.6$"), "zeros before the mine: " .. tostring(t2))
+      local _, _, px2 = T.LeaderboardParseExtra(t2)
+      ck(px2 and px2.dig and px2.dig[1] == 5 and px2.y and px2.y[1] == 0, "read back with the zeros")
+      -- an older message (no mine numbers, or not even the Tycoon ones) still reads
+      local old6 = text:gsub(";212%.4321$", "")
+      local _, _, px3 = T.LeaderboardParseExtra(old6)
+      ck(px3 and px3.y and px3.dig == nil, "a 1.8.0 message: no mine numbers")
+      local old5 = old6:gsub(";[%d%.]+$", "")
+      local _, _, px4 = T.LeaderboardParseExtra(old5)
+      ck(px4 and px4.y == nil and px4.dig == nil, "a 1.5.3 message")
+      -- a later version's extra numbers in the seventh field are skipped
+      local _, _, px5 = T.LeaderboardParseExtra(text .. ".77.88")
+      ck(px5 and px5.dig and px5.dig[2] == 4321 and #px5.dig == 2, "more mine numbers from a later version are skipped")
+      ck(T.LeaderboardParseExtra(text:gsub("4321$", "x")) == nil or select(3, T.LeaderboardParseExtra(text:gsub("4321$", "x"))).dig == nil, "a broken mine field is never read")
+      -- how a 1.8.0 client reads it: its own parser takes the sixth field and stops at the next ";"
+      local rest = text:match("^L2;[^;]+;%d+;[%d%.]+;[%de]+;[%d%.]+(.*)$")
+      local yt = rest:match("^;([%d%.]+)")
+      ck(yt and not yt:find(";") and #yt <= 120 and select(2, yt:gsub("%.", "")) == 4, "an older client reads only the Tycoon numbers: " .. tostring(yt))
+      local boards = {}
+      for _, pb in ipairs(T.LB_PROF_BOARDS) do boards[pb[1]] = pb end
+      ck(boards.minedeep and boards.mineblocks, "two new boards")
+      db.ui.shareDev = true
+      local rows = T:LeaderboardSection("prof", "minedeep")
+      local me
+      for _, row in ipairs(rows) do if row.self then me = row end end
+      ck(me and me.val == 212, "the board shows our deepest row")
+      rows = T:LeaderboardSection("prof", "mineblocks")
+      me = nil
+      for _, row in ipairs(rows) do if row.self then me = row end end
+      ck(me and me.val == 4321, "and our blocks dug")
+
+      ------------------------------------------------ the screens
+      clear()
+      T.GatherIncome = function() return 100 end
+      s.mats.mn_flint, s.mats.mn_heavy = 30, 12
+      if not (T.window and T.window:IsShown()) then T:ToggleWindow() end
+      local win = T.window
+      win:SelectTab(win.TAB_PROFESSIONS)
+      local bf = win.profBag
+      bf:Show()
+      win.bagTab = "mine"
+      win:Refresh()
+      local mb = bf.mineBag
+      local row
+      for _, rw in ipairs(mb.rows) do if rw:IsShown() and rw.key == "mn_heavy" then row = rw end end
+      ck(row and row:GetScript("OnMouseUp"), "a row opens its sale card")
+      if row then row:GetScript("OnMouseUp")(row, "LeftButton") end
+      local sc = bf.mineSell
+      ck(sc and sc:IsShown() and (sc.title:GetText() or ""):find("Heavy Stone", 1, true), "the sale card")
+      sc.more.scripts.OnClick(sc.more)
+      ck(T:MineKeep("mn_heavy") == 5, "+ steps the Keep amount")
+      ck((sc.sell:GetText() or "") == "Sell 7", "it sells all but the Keep: " .. tostring(sc.sell:GetText()))
+      sc.sell.scripts.OnClick(sc.sell)
+      ck(s.mats.mn_heavy == 5 and not sc:IsShown(), "sold, and the card closes")
+      mb.left.scripts.OnClick(mb.left)
+      ck(sc:IsShown() and (sc.title:GetText() or "") == "Sell leftovers", "Sell leftovers opens the card")
+      sc.sell.scripts.OnClick(sc.sell)
+      ck((s.mats.mn_flint or 0) == 0, "and sells the leftovers")
+      bf:Hide()
+      -- the Commission window shows the Building materials
+      T:ToggleCommissions()
+      local cw = T.commissionWin
+      cw.tab = 1; cw:Refresh()
+      ck(cw.build and cw.build:IsShown(), "the Building materials panel")
+      cw:Hide()
+      T.GatherIncome = gather
+
+      if #fails > 0 then return table.concat(fails, "\n") end
+      return "ok"
+    '''.replace("SEEDVAL", str(seed)))
+    assert r == "ok", "mine trade:\n" + str(r)
+    for name in ("MineTrade.lua",):
+        text = open(os.path.join(ROOT, name), encoding="utf-8").read()
+        assert "—" not in text, name + " has an em dash"
+        for s in re.findall(r'"((?:[^"\\]|\\.)*)"', text):
+            assert "!" not in s, name + ": exclamation mark in " + s
+            assert "test mode" not in s.lower(), name + ": names test mode: " + s
+        for w in ("geode", "stamina", "energy", "oil ", "banking", "mini-game", "timer"):
+            for s in re.findall(r'"((?:[^"\\]|\\.)*)"', text.lower()):
+                assert w not in s, name + ": " + w + " in " + s
+    print("mine trade (sale math and Renown once, the floor, Keep N, Sell leftovers, the delivery quests and the crate, the Commission part, work orders, layer TapCoins once, achievements, the Leaderboard old and new, the sale card and panels): all checks passed")

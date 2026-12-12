@@ -30,7 +30,7 @@ def check(seed, load_addon):
       ck(TB.smallfish.fond == 1 and TB.whitescale.fond == 10 and TB.eel.fond == 9, "fish 1 to 10")
       ck(TB.d_wolf.fond == 5 and TB.d_mightfish.fond == 50 and TB.d_soup.fond >= 30 and TB.d_soup.fond <= 45, "dishes 5 to 50")
       ck(TB.d_feast.fond == 200 and TB.pinchy.fond == 1000 and TB.boot == nil, "Feast 200, Mr. Pinchy 1,000, no boots")
-      ck(#T.TREATS == 24, "24 treats: " .. #T.TREATS)
+      ck(#T.TREATS == 26, "26 treats (with the 1.9.0 salted dishes): " .. #T.TREATS)
       for _, t in ipairs(T.TREATS) do ck(T.MAT_BY_KEY[t.key], "a treat is a real material: " .. t.key) end
       -- the hearts: rising, 60,000 for all ten
       local H, last, lastStep = T.FONDNESS_HEARTS, 0, 0

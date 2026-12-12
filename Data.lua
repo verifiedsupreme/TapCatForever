@@ -459,6 +459,9 @@ local CRAFT = {
   { "craft_tl_robe",          "chest",  "chest_robe",      "Mageweave Robe",         3, c(0.55, 0.25, 0.65), c(0.95, 0.80, 0.40), "INV_Chest_Cloth_12" },
   { "craft_tl_tophat",        "head",   "head_tophat",     "Runecloth Top Hat",      4, c(0.30, 0.22, 0.45), c(0.55, 0.85, 1.00), "INV_Fabric_PurpleFire_01" },
   { "craft_tl_felwings",      "back",   "back_batwings",   "Felcloth Wings",         5, c(0.35, 0.85, 0.25), c(0.20, 0.15, 0.20), "INV_Fabric_Felrag" },
+  -- (1.9.0) made with goods from the mine (MineUses.lua): a steel helm with a little lamp, a hat set with gems
+  { "craft_mn_lamphelm",      "head",   "head_greathelm",  "Miner's Lamp Helm",      3, c(0.52, 0.55, 0.60), c(1.00, 0.86, 0.42), "INV_Helmet_49" },
+  { "craft_mn_gemhat",        "head",   "head_wizard",     "Gem-Studded Hat",        3, c(0.20, 0.34, 0.30), c(0.55, 0.95, 0.80), "INV_Helmet_31" },
 }
 
 -- Racial heritage accessories: bought in the Shop for the race of the character you're playing

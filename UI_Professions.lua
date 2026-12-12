@@ -1167,13 +1167,17 @@ TCF.UI.Builders.professions = function(page, win)
   local cookView = View()
   local ING = { "smallfish", "longjaw", "rockscale", "nightfin", "eel", "whitescale", "pinchy",
     "wolfmeat", "boarmeat", "raptor", "egg", "mystery", "peacebloom", "mageroyal", "kingsblood", "sungrass", "dreamfoil", "lotus",
-    "mildspice", "hotspice" }
+    "mildspice", "hotspice", "mn_salt" }   -- (1.9.0) Rock Salt from the mine
   local ingBtns = {}
   for i, k in ipairs(ING) do
-    local b = IconButton(cookView, 28); b:SetPoint("TOPLEFT", 12 + ((i - 1) % 10) * 32, -4 - floor((i - 1) / 10) * 32)
+    local b = IconButton(cookView, 28); b:SetPoint("TOPLEFT", 12 + ((i - 1) % 11) * 30, -4 - floor((i - 1) / 11) * 32)
     b.tex:SetTexture(TCF.Icon(TCF.MAT_BY_KEY[k].icon)); b.key = k
     b:SetScript("OnClick", function() TCF:PotAdd(k); win:Refresh() end)
-    Tip(b, function(tt) tt:AddLine(TCF.MAT_BY_KEY[k].name, 1, 1, 1); tt:AddLine("Click to put it in the pot.", 0, 1, 0) end)
+    Tip(b, function(tt)
+      tt:AddLine(TCF.MAT_BY_KEY[k].name, 1, 1, 1); tt:AddLine("Click to put it in the pot.", 0, 1, 0)
+      local as = TCF.COOK_STANDS_IN and TCF.COOK_STANDS_IN[k]
+      if as then tt:AddLine("Dug in the mine. It counts as " .. TCF.MAT_BY_KEY[as].name .. " in any dish, and a few dishes ask for it.", 0.85, 0.7, 0.45, true) end
+    end)
     ingBtns[i] = b
   end
   local spiceBtns = {}
@@ -1211,13 +1215,16 @@ TCF.UI.Builders.professions = function(page, win)
   local buffText = Text(cookView, "GameFontNormalSmall", nil, "LEFT"); buffText:SetPoint("TOPLEFT", 12, -112); buffText:SetWidth(520)
   local crows = {}
   for i, r in ipairs(TCF.COOK_RECIPES) do
-    local row = CreateFrame("Frame", nil, cookView); row:SetSize(532, 18); row:SetPoint("TOPLEFT", 6, -128 - (i - 1) * 19)
-    row.icon = row:CreateTexture(nil, "ARTWORK"); row.icon:SetSize(18, 18); row.icon:SetPoint("LEFT", 4, 0)
+    local row = CreateFrame("Frame", nil, cookView); row:SetSize(532, 16); row:SetPoint("TOPLEFT", 6, -128 - (i - 1) * 17)
+    row.icon = row:CreateTexture(nil, "ARTWORK"); row.icon:SetSize(16, 16); row.icon:SetPoint("LEFT", 4, 0)
+    -- (1.9.0) the pick badge: a dish made with Rock Salt from the mine
+    row.badge = row:CreateTexture(nil, "OVERLAY"); row.badge:SetSize(10, 10); row.badge:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 3, -2)
+    row.badge:SetTexture(TCF.Icon(TCF.MINE_BADGE_ICON or "INV_Pick_02")); row.badge:SetShown(TCF.DishUsesMine and TCF.DishUsesMine(r) or false)
     row.name = Text(row, "GameFontHighlightSmall", nil, "LEFT"); row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0); row.name:SetWidth(300)
     row.count = Text(row, "GameFontNormalSmall", nil, "RIGHT"); row.count:SetPoint("RIGHT", -184, 0)
-    row.eat = Button(row, "Eat", 44, 18, function() TCF:EatDish(r[1]); win:Refresh() end); row.eat:SetPoint("RIGHT", -132, 0)
-    row.cook = Button(row, "Cook", 52, 18, function() TCF:CookKnown(r[1]); win:Refresh() end); row.cook:SetPoint("RIGHT", -74, 0)
-    row.chef = Button(row, "Chef", 64, 18, function() TCF:CookState().chefRecipe = r[1]; win:Refresh() end); row.chef:SetPoint("RIGHT", -4, 0)
+    row.eat = Button(row, "Eat", 44, 16, function() TCF:EatDish(r[1]); win:Refresh() end); row.eat:SetPoint("RIGHT", -132, 0)
+    row.cook = Button(row, "Cook", 52, 16, function() TCF:CookKnown(r[1]); win:Refresh() end); row.cook:SetPoint("RIGHT", -74, 0)
+    row.chef = Button(row, "Chef", 64, 16, function() TCF:CookState().chefRecipe = r[1]; win:Refresh() end); row.chef:SetPoint("RIGHT", -4, 0)
     Tip(row.chef, function(tt) tt:AddLine("Sous-chef recipe", 1, 0.82, 0); tt:AddLine("Your sous-chef keeps cooking this one (needs the Sous-Chef upgrade).", 1, 1, 1, true) end)
     row.r = r
     row:EnableMouse(true)
@@ -1225,6 +1232,7 @@ TCF.UI.Builders.professions = function(page, win)
       local sk = TCF:ProfSkill("cooking")
       tt:AddLine(TCF:CookState().known[r[1]] and r[2] or "Unknown recipe", 1, 0.82, 0)
       if sk < r[5] then tt:AddLine("Needs Cooking " .. r[5], 1, 0.3, 0.3) else addTeachLine(tt, sk, r.teach or r[5]) end
+      if TCF.DishUsesMine and TCF.DishUsesMine(r) then tt:AddLine("The pick badge: it uses Rock Salt from the mine.", 0.85, 0.7, 0.45, true) end
     end)
     crows[i] = row
   end
@@ -1308,6 +1316,8 @@ TCF.UI.Builders.professions = function(page, win)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     if rec.supply then
       TCF:SupplyTooltip(GameTooltip, rec.supply)   -- (1.7.17) a satchel supply (Satchel.lua)
+    elseif rec.mineUse then
+      TCF:MineUseTooltip(GameTooltip, rec)   -- (1.9.0) a use for mine goods (MineUses.lua)
     elseif rec.dye then
       TCF:DyeTooltip(GameTooltip, it)   -- (1.7.17) a dye (Dyes.lua)
     elseif rec.ward or it.ward then
@@ -1324,10 +1334,12 @@ TCF.UI.Builders.professions = function(page, win)
     else
       TCF:ItemTooltip(GameTooltip, it, true)   -- already says "Cosmetic only (no stats)"
     end
-    if not rec.potion and not rec.supply and not rec.dye and not rec.ward then TCF.UI.ShowTryOn(win, it) end
+    if not rec.potion and not rec.supply and not rec.dye and not rec.ward and not rec.mineUse then TCF.UI.ShowTryOn(win, it) end
     local p = TCF.PROF_BY_KEY[rec.prof]
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(string.format("Recipe: %s%s", p and p.name or rec.prof, rec.skill and (" " .. rec.skill) or ""), 1, 0.82, 0)
+    -- (1.9.0) the pick badge: it takes goods dug in the mine or made at its camp
+    if TCF.RecipeUsesMine and TCF.RecipeUsesMine(rec) then GameTooltip:AddLine("The pick badge: it uses goods from the mine.", 0.85, 0.7, 0.45, true) end
     local s = TCF:ProfState()
     for mk, need in pairs(rec.mats) do
       local m = TCF.MAT_BY_KEY[mk]
@@ -1343,6 +1355,7 @@ TCF.UI.Builders.professions = function(page, win)
     if rec.potion or rec.dye then GameTooltip:AddLine("Brewing raises your Herbalism skill.", 0.7, 0.7, 0.7, true)
     elseif rec.supply then GameTooltip:AddLine(string.format("One craft makes %d. Supplies don't raise your skill.", rec.n or 1), 0.7, 0.7, 0.7, true)
     elseif rec.ward then GameTooltip:AddLine("Ward charms don't raise your skill.", 0.7, 0.7, 0.7, true)
+    elseif rec.mineUse then GameTooltip:AddLine("It doesn't raise your skill.", 0.7, 0.7, 0.7, true)
     else TCF.UI.PreviewHint(GameTooltip, win, it) end
     if rec.starter then
       local done, total = TCF:StarterProgress(rec.prof)
@@ -1374,6 +1387,13 @@ TCF.UI.Builders.professions = function(page, win)
     r.need = Text(r, "GameFontHighlightSmall", nil, "LEFT"); r.need:SetPoint("BOTTOMLEFT", 52, 4); r.need:SetWidth(350)
     for _, fs in ipairs({ r.name, r.info, r.need }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
     r.delta = Text(r, "GameFontNormal", nil, "RIGHT"); r.delta:SetPoint("RIGHT", -124, 0)
+    -- (1.9.0) the pick badge on a recipe that uses mine goods, over the corner of its picture
+    r.badge = CreateFrame("Frame", nil, r); r.badge:SetSize(17, 17); r.badge:SetPoint("TOPLEFT", 1, -1)
+    if r.badge.SetFrameLevel and r.GetFrameLevel and r:GetFrameLevel() then r.badge:SetFrameLevel(r:GetFrameLevel() + 6) end
+    r.badge.bg = r.badge:CreateTexture(nil, "ARTWORK"); r.badge.bg:SetAllPoints(); r.badge.bg:SetColorTexture(0, 0, 0, 0.75)
+    r.badge.tex = r.badge:CreateTexture(nil, "OVERLAY"); r.badge.tex:SetPoint("TOPLEFT", 1, -1); r.badge.tex:SetPoint("BOTTOMRIGHT", -1, 1)
+    r.badge.tex:SetTexture(TCF.Icon(TCF.MINE_BADGE_ICON or "INV_Pick_02")); r.badge.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    r.badge:Hide()
     -- (1.6.7) potions: their icon, and a Drink button left of Brew
     r.pot = CreateFrame("Button", nil, r); r.pot:SetSize(40, 40); r.pot:SetPoint("LEFT", 5, 0)
     r.pot.tex = r.pot:CreateTexture(nil, "ARTWORK"); r.pot.tex:SetAllPoints()
@@ -1422,7 +1442,7 @@ TCF.UI.Builders.professions = function(page, win)
       local why = TCF:CraftBlocked(rec)
       if why then tt:AddLine(why, 1, 0.3, 0.3, true)
       elseif not TCF:CanCraft(rec) then tt:AddLine("You don't have enough materials yet.", 1, 0.3, 0.3, true)
-      else tt:AddLine(rec.gear and "Uses the materials and puts the item in your bag." or rec.ward and "Uses the materials and puts the charm in your Profession Bag." or rec.supply and "Uses the materials and puts the supplies in your Profession Bag, ready for the satchel." or rec.dye and "Uses the materials and brews a batch of dyes." or "Uses the materials and adds it to your collection.", 1, 1, 1, true) end
+      else tt:AddLine(rec.gear and "Uses the materials and puts the item in your bag." or rec.mineUse and "Uses the materials. " .. (TCF.MINE_USE_BY_KEY[rec.mineUse] and TCF.MINE_USE_BY_KEY[rec.mineUse].about or "") or rec.ward and "Uses the materials and puts the charm in your Profession Bag." or rec.supply and "Uses the materials and puts the supplies in your Profession Bag, ready for the satchel." or rec.dye and "Uses the materials and brews a batch of dyes." or "Uses the materials and adds it to your collection.", 1, 1, 1, true) end
       if TCF.CRAFT_FAMILY[rec.prof] then addTeachLine(tt, TCF:ProfSkill(rec.prof), rec.skill or 1) end
     end)
     crafts[i] = r
@@ -1491,7 +1511,7 @@ TCF.UI.Builders.professions = function(page, win)
       local match = q == ""
       if it and not match then
         local def = rec.set and TCF.COSMETIC_SET_BY_KEY and TCF.COSMETIC_SET_BY_KEY[rec.set]
-        match = (it.name or ""):lower():find(q, 1, true) or (def and def.name:lower():find(q, 1, true)) and true or false
+        match = (it.name or ""):lower():find(q, 1, true) or (rec.title and rec.title:lower():find(q, 1, true)) or (def and def.name:lower():find(q, 1, true)) and true or false
       end
       -- (1.7.3) the Sets button: only the recipes of sets (the legendary sets too)
       if setsOnly and not rec.set then match = false end
@@ -1566,7 +1586,8 @@ TCF.UI.Builders.professions = function(page, win)
         if rec.skill then
           skillTxt = "  " .. (lockedRow and "|cffff5050" or (isCraft and not rec.supply and not rec.ward and skillColor(skill, rec.skill) or "|cffaaaaaa")) .. "Skill " .. rec.skill .. "|r"
         end
-        vis(r.pot, rec.potion or rec.dye or rec.supply or rec.ward); vis(r.drink, (rec.potion or rec.ward) and (s.mats[rec.potion or rec.ward] or 0) > 0)
+        vis(r.pot, rec.potion or rec.dye or rec.supply or rec.ward or rec.mineUse); vis(r.drink, (rec.potion or rec.ward) and (s.mats[rec.potion or rec.ward] or 0) > 0)
+        vis(r.badge, TCF.RecipeUsesMine and TCF.RecipeUsesMine(rec))
         r.drink:SetText(rec.ward and "Use" or "Drink")
         r.craft:SetText((rec.potion or rec.dye) and "Brew" or "Craft")
         if rec.potion or rec.dye then
@@ -1584,6 +1605,8 @@ TCF.UI.Builders.professions = function(page, win)
           TCF.UI.SupplyRecipeRow(r, rec, it, s, lockedRow, skillTxt)   -- (1.7.17) UI_Satchel.lua
         elseif rec.ward then
           TCF.UI.WardRecipeRow(r, rec, it, s, lockedRow, skillTxt)   -- (1.7.17) UI_BossPrep.lua
+        elseif rec.mineUse then
+          TCF.UI.MineUseRecipeRow(r, rec, it, s, lockedRow, skillTxt)   -- (1.9.0) UI_MineBag.lua
         elseif rec.gear then
           vis(r.cell, false); vis(r.gearBtn, true)
           r.gearBtn:SetGear(it)

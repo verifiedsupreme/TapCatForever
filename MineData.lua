@@ -446,20 +446,23 @@ MN.STREAK = {
 -- one short "Used for" line per good, from the design's camp stations, recipes, picks and builds (design
 -- 5, 7.1, 7.2, 7.5). The Bag's Mine section (UI_MineBag.lua) lists the same lines.
 MN.USES = {
-  mn_dirt = "Fill with Dirt, Potting Soil", mn_worm = "fishing bait", mn_fibre = "Potting Soil, the ore-cart planter",
-  mn_clay = "Bricks, candles, Mortar, the Clay Furnace and the Kiln, the fish pond", mn_gravel = "Mortar",
+  mn_dirt = "Fill with Dirt, Potting Soil", mn_worm = "Earthworm Bait for fishing", mn_fibre = "Potting Soil, the ore-cart planter",
+  mn_clay = "Bricks, candles, Mortar, the Clay Furnace and the Kiln, the fish pond, Clay Ochre dye", mn_gravel = "Mortar, Clay Ochre dye",
   mn_sand = "Glass, Mortar", mn_rough = "Cut Stone, the camp's first buildings, the Miner's Pick, the first Whetstone",
   mn_coarse = "Cut Stone, the Tunneler's Pick, the Brick Furnace, the Whetstone", mn_heavy = "Cut Stone, Heavy Sharpening Stones, the Dwarven Pick, the Whetstone",
   mn_solid = "Cut Stone, Solid Sharpening Stones, the Titan-Forged Pick, the Titan Pillar, the Whetstone", mn_dense = "Cut Stone, the Shadowforge Pick, the Whetstone",
   mn_blackrock = "Cut Stone, the Whetstone of the Shadowforge Pick",
-  mn_coal = "Steel Bars, Bricks, Glass, candles", mn_salt = "Salted Armor Kits, salted dishes", mn_brimstone = "Shadowforge work, dyes",
+  mn_coal = "Steel Bars, Bricks, Glass, candles, Coal Black dye", mn_salt = "Salted Armor Kits, salted dishes, spices, work orders",
+  mn_brimstone = "Thorium Brotherhood work orders",
   mn_copper = "Copper and Bronze Bars", mn_tin = "Tin and Bronze Bars", mn_silver = "Silver Bars", mn_iron = "Iron and Steel Bars",
   mn_gold = "Gold Bars", mn_mithril = "Mithril Bars", mn_truesilver = "Truesilver Bars", mn_thorium = "Thorium Bars",
-  mn_darkiron = "Dark Iron work", mn_arcane = "the Shadowforge Pick",
-  mn_malachite = "dyes, Shiny Baubles", mn_tigerseye = "gem-studded hats", mn_shadowgem = "gem-studded hats",
-  mn_mossagate = "gem-studded hats", mn_moonstone = "Moonstone Spellthread, the Helmet Lamp", mn_jade = "gem-studded hats",
-  mn_citrine = "the Miner's Lamp Helm, the Helmet Lamp", mn_aquamarine = "gem-studded hats", mn_opal = "gem-studded hats",
-  mn_emerald = "gem-studded hats", mn_sapphire = "Sapphire Blue dye", mn_diamond = "the Miner's Statue, the Helmet Lamp",
+  mn_darkiron = "Thorium Brotherhood work orders", mn_arcane = "the Shadowforge Pick",
+  mn_malachite = "Malachite Green dye, Shiny Baubles, work orders", mn_tigerseye = "the Gem-Studded Hat, the claim foreman's crates",
+  mn_shadowgem = "work orders, the claim foreman's crates", mn_mossagate = "the Gem-Studded Hat",
+  mn_moonstone = "Moonstone Spellthread, the Helmet Lamp", mn_jade = "the Gem-Studded Hat, work orders, crates",
+  mn_citrine = "the Miner's Lamp Helm, the Helmet Lamp", mn_aquamarine = "work orders, the claim foreman's crates",
+  mn_opal = "work orders, the claim foreman's crates", mn_emerald = "work orders, the claim foreman's crates",
+  mn_sapphire = "Sapphire Blue dye", mn_diamond = "the Miner's Statue, the Helmet Lamp",
   mn_bar_copper = "Bronze Bars, the Mason's Bench", mn_bar_tin = "Bronze Bars, Shiny Baubles",
   mn_bar_bronze = "the Miner's Pick, the Brick Furnace, the Strong Haft",
   mn_bar_iron = "Steel Bars, Iron Lanterns, the Tunneler's Pick, the Stone Lodge, Heavy Sharpening Stones, lamp posts, the anvil",
@@ -475,7 +478,6 @@ MN.USES = {
 -- shorter lines for the Bag's Mine rows, which show two lines at most (the tooltip and the cards give the
 -- whole line above)
 MN.USES_SHORT = {
-  mn_clay = "Bricks, candles, Mortar, builds, the fish pond",
   mn_rough = "Cut Stone, builds, a pick, the Whetstone",
   mn_coarse = "Cut Stone, a pick, a build, the Whetstone",
   mn_heavy = "Cut Stone, Sharpening Stones, a pick, the Whetstone",
@@ -489,13 +491,15 @@ MN.USES_SHORT = {
   mn_glass = "the Helmet Lamp, Lanterns, Tiles, Vials",
   mn_cutstone = "the Stone Lodge, statues, paths",
   mn_candle = "lighting your tunnels",
+  mn_clay = "Bricks, candles, Mortar, builds, Ochre dye",
+  mn_salt = "Armor Kits, salted dishes, spices, orders",
   mn_lantern = "lighting your tunnels, lamp posts",
 }
 -- goods better told in a sentence of their own
 MN.ABOUT = {
   mn_candle = "Lights your tunnels. Right-click near your cat to place one. Lamps stay lit and show ore.",
   mn_lantern = "A bright lamp. Right-click near your cat to place one. It lights more than a candle.",
-  mn_flint = "Sharp stone from the gravel.",
+  mn_flint = "Sharp stone from the gravel. It sells as a leftover.",
 }
 function MN.UseLine(key)
   local a = MN.ABOUT[key]

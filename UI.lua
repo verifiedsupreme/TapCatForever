@@ -1244,9 +1244,9 @@ function TCF:CreateWindow()
         r.bar:SetMinMaxValues(0, a.goal); r.bar:SetValue(cur)
         r.bar:SetStatusBarColor(got and 0.2 or 0.15, got and 0.8 or 0.45, got and 0.2 or 0.9)
         r.barText:SetText(got and "Complete" or (TCF.Commas(cur) .. " / " .. TCF.Commas(a.goal)))
-        local rw = coinStr(a.coins, 12)
+        local rw = (a.coins or 0) > 0 and coinStr(a.coins, 12) or ""
         local rid = a.item or a.skin
-        if rid and TCF.ITEMS[rid] then rw = rw .. " + " .. TCF.ItemLink(TCF.ITEMS[rid]) end
+        if rid and TCF.ITEMS[rid] then rw = (rw ~= "" and (rw .. " + ") or "") .. TCF.ItemLink(TCF.ITEMS[rid]) end
         r.reward:SetText(rw)
         if r.SetBackdropBorderColor then
           if got then r:SetBackdropBorderColor(1, 0.82, 0.2, 1) else r:SetBackdropBorderColor(0.45, 0.40, 0.55, 1) end

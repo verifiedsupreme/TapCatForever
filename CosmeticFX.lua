@@ -70,6 +70,10 @@ A.ach_crown = { crownGlints({ 1, 0.9, 0.5 }) }
 A.ach_wings = { { kind = "glint", sprite = "a_spark", n = 3, spots = { { 20, 130, 150, 330 }, { 362, 130, 492, 330 } }, size = { 20, 30 }, life = 0.8, gap = { 0.3, 1.4 }, color = { 1, 0.95, 0.7 }, blend = "ADD", at = "front" } }
 A.craft_tl_felwings = { embers({ 0.6, 1, 0.3 }, { 0.2, 0.7, 0.1 }, 4) }
 A.craft_tl_felwings[1].box = { 30, 150, 482, 330 }
+-- (1.9.0) the Miner's Lamp Helm: its little lamp glows and twinkles; the Gem-Studded Hat's gems catch the light
+A.craft_mn_lamphelm = { { kind = "pulse", sprite = "a_catglow", rect = { 218, 54, 76, 76 }, color = { 1, 0.82, 0.4 }, a = { 0.35, 0.85 }, speed = 1.6, blend = "ADD", at = "front" },
+  crownGlints({ 1, 0.9, 0.55 }) }
+A.craft_mn_gemhat = { crownGlints({ 0.6, 1, 0.85 }) }
 A.acc_blacklotus = { { kind = "glint", sprite = "a_spark", n = 2, spots = { { 330, 90, 400, 150 } }, size = { 16, 24 }, life = 0.7, gap = { 0.5, 1.8 }, color = { 0.85, 0.5, 1 }, blend = "ADD", at = "front" } }
 
 -- every other Legendary cosmetic piece (class Legendary looks, crafted Legendaries...): a shine sweeping across it
