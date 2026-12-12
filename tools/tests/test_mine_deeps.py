@@ -300,6 +300,14 @@ def check(seed, load_addon):
       local all = 0
       for _ in pairs(mp.pieces) do all = all + 1 end
       ck(shown >= 1 and shown < all, "only the pieces in view show: " .. shown .. " of " .. all)
+      -- a drag places the Map every frame: no garbage once the names and numbers in view were made
+      for i = 1, 40 do U.MapPan(i % 2 == 0 and 7 or -7, i % 2 == 0 and 5 or -5) end
+      collectgarbage("stop")
+      local kb0 = collectgarbage("count")
+      for i = 1, 200 do U.MapPan(i % 2 == 0 and 7 or -7, i % 2 == 0 and 5 or -5) end
+      local grew = collectgarbage("count") - kb0
+      collectgarbage("restart")
+      ck(grew < 8, string.format("panning makes no garbage: %.1f KB over 200 pans", grew))
       U.CloseMap()
 
       ------------------------------------------------ 11. the save keeps a far Deep's digging; boosts; plain text

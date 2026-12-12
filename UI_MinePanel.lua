@@ -1108,8 +1108,37 @@ function UM.MapZoomMax(mp)
   while mp.base * z * 2 <= UM.MAP_CELL_PX * 1.5 do z = z * 2 end
   return z
 end
+-- the layers' names and the ruler's numbers, made once each and kept (a drag places the Map every frame: no
+-- string is made while it does, past the first time a name or number shows; both caches start again past 512)
+local TITLE, TICK, nTitle, nTick = {}, {}, 0, 0
+local function titleOf(L)
+  local t = TITLE[L]
+  if not t then
+    if nTitle >= 512 then TITLE, nTitle = {}, 0 end
+    t = MN.LayerTitle(L); TITLE[L] = t; nTitle = nTitle + 1
+  end
+  return t
+end
+local function tickOf(r)
+  local t = TICK[r]
+  if not t then
+    if nTick >= 512 then TICK, nTick = {}, 0 end
+    t = UM.Count(r); TICK[r] = t; nTick = nTick + 1
+  end
+  return t
+end
 -- a ruler step that keeps its numbers apart
 local RULER_STEPS = { 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000 }
+-- a found landmark's pin (its chest dug), when it is in view -> the pins used
+local function mapPin(mp, m, lm, np, vr0, vr1, vc0, vc1, pz)
+  local rr, cc = lm.r + lm.chest[1], lm.c + lm.chest[2]
+  if np < UM.MAP_PINS and rr >= vr0 and rr <= vr1 and cc >= vc0 and cc <= vc1 and m.claim:Dug(rr, cc) then
+    np = np + 1
+    local p = mp.pins[np]
+    p:ClearAllPoints(); p:SetPoint("BOTTOM", mp.content, "TOPLEFT", (cc - mp.c0) + 0.5, -(rr + 1 - mp.r0)); p:SetSize(12 * pz, 12 * pz); p:Show()
+  end
+  return np
+end
 -- places the Map for its zoom and pan (the view's middle at mp.vc, mp.vr), showing only what is in view
 function UM.PlaceMap()
   local v = UM.v
@@ -1130,17 +1159,16 @@ function UM.PlaceMap()
   -- the content's origin is the box's top-left cell
   mp.content:ClearAllPoints(); mp.content:SetPoint("TOPLEFT", mp.clip, "TOPLEFT", mp.c0 - left, -(mp.r0 - top))
   mp.content:SetSize(mp.W, mp.H)
-  local function X(c) return c - mp.c0 end
-  local function Y(r) return -(r - mp.r0) end
+  local c0, r0 = mp.c0, mp.r0
   mp.sky:ClearAllPoints(); mp.sky:SetPoint("TOPLEFT", mp.content, "TOPLEFT", 0, 0); mp.sky:SetSize(mp.W, -UM.CAM_MIN)
-  mp.grass:ClearAllPoints(); mp.grass:SetPoint("TOPLEFT", mp.content, "TOPLEFT", 0, Y(0)); mp.grass:SetSize(mp.W, 1)
+  mp.grass:ClearAllPoints(); mp.grass:SetPoint("TOPLEFT", mp.content, "TOPLEFT", 0, -(0 - r0)); mp.grass:SetSize(mp.W, 1)
   -- the pieces in view
   local vr0, vr1, vc0, vc1 = top, top + visH, left, left + visW
   for _, pc in pairs(mp.pieces) do
     local pr0, pc0 = pc.py * PIECE_CELLS, pc.px * PIECE_CELLS
     local on = pr0 < vr1 and pr0 + PIECE_CELLS > vr0 and pc0 < vc1 and pc0 + PIECE_CELLS > vc0
     if on then
-      pc.frame:ClearAllPoints(); pc.frame:SetPoint("TOPLEFT", mp.content, "TOPLEFT", X(pc0), Y(pr0))
+      pc.frame:ClearAllPoints(); pc.frame:SetPoint("TOPLEFT", mp.content, "TOPLEFT", (pc0 - c0), -(pr0 - r0))
     end
     pc.frame:SetShown(on)
   end
@@ -1155,10 +1183,10 @@ function UM.PlaceMap()
       local t = mp.bands[nb]
       local c = lay.color
       t:SetColorTexture(c[1] * 0.45, c[2] * 0.45, c[3] * 0.45, 1)
-      local r0 = max(lay.top, mp.r0 + -UM.CAM_MIN)
-      local r1 = min(lay.bottom, mp.r1)
-      if r1 >= r0 then
-        t:ClearAllPoints(); t:SetPoint("TOPLEFT", mp.content, "TOPLEFT", 0, Y(r0)); t:SetSize(mp.W, r1 - r0 + 1); t:Show()
+      local br0 = max(lay.top, 0)
+      local br1 = min(lay.bottom, mp.r1)
+      if br1 >= br0 then
+        t:ClearAllPoints(); t:SetPoint("TOPLEFT", mp.content, "TOPLEFT", 0, -(br0 - r0)); t:SetSize(mp.W, br1 - br0 + 1); t:Show()
       else t:Hide() end
       -- its name at the middle of what shows of it
       local mid = (max(lay.top, vr0) + min(lay.bottom + 1, vr1)) / 2
@@ -1166,7 +1194,7 @@ function UM.PlaceMap()
       if nl < UM.MAP_LABELS and (lay.bottom - lay.top + 1) * s >= 10 and y > MAP_TOP + 6 and y < UM.FIELD_H - MAP_BOTTOM - 6 then
         nl = nl + 1
         local fs = mp.labels[nl]
-        setText(fs, MN.LayerTitle(i))
+        setText(fs, titleOf(i))
         fs:ClearAllPoints(); fs:SetPoint("RIGHT", mp.frame, "TOPRIGHT", -MAP_PAD - 4, -y); fs:Show()
       end
     end
@@ -1184,7 +1212,7 @@ function UM.PlaceMap()
     local y = MAP_TOP + (r - top) * s
     local t, fs = mp.ticks[nt], mp.tickText[nt]
     t:ClearAllPoints(); t:SetPoint("TOPLEFT", mp.frame, "TOPLEFT", MAP_PAD + MAP_RULER - 7, -y); t:Show()
-    setText(fs, UM.Count(r))
+    setText(fs, tickOf(r))
     fs:ClearAllPoints(); fs:SetPoint("RIGHT", mp.frame, "TOPLEFT", MAP_PAD + MAP_RULER - 9, -y); fs:Show()
     r = r + step
   end
@@ -1192,21 +1220,13 @@ function UM.PlaceMap()
   mp.nTicks, mp.rulerStep = nt, step
   -- the pins: the cat, the camp, and the landmark chests found that are in view
   local pz = 1 / s
-  mp.catPin:ClearAllPoints(); mp.catPin:SetPoint("BOTTOM", mp.content, "TOPLEFT", X(m.c) + 0.5, Y(m.r + 1))
+  mp.catPin:ClearAllPoints(); mp.catPin:SetPoint("BOTTOM", mp.content, "TOPLEFT", (m.c - c0) + 0.5, -(m.r + 1 - r0))
   mp.catPin:SetSize(18 * pz, 18 * pz)
-  mp.campPin:ClearAllPoints(); mp.campPin:SetPoint("BOTTOM", mp.content, "TOPLEFT", X(MN.CAMP_COL) + 0.5, Y(MN.SURFACE + 1))
+  mp.campPin:ClearAllPoints(); mp.campPin:SetPoint("BOTTOM", mp.content, "TOPLEFT", (MN.CAMP_COL - c0) + 0.5, -(MN.SURFACE + 1 - r0))
   mp.campPin:SetSize(14 * pz, 14 * pz)
   local np = 0
-  local function pinAt(lm)
-    local rr, cc = lm.r + lm.chest[1], lm.c + lm.chest[2]
-    if np < UM.MAP_PINS and rr >= vr0 and rr <= vr1 and cc >= vc0 and cc <= vc1 and m.claim:Dug(rr, cc) then
-      np = np + 1
-      local p = mp.pins[np]
-      p:ClearAllPoints(); p:SetPoint("BOTTOM", mp.content, "TOPLEFT", X(cc) + 0.5, Y(rr + 1)); p:SetSize(12 * pz, 12 * pz); p:Show()
-    end
-  end
-  for _, lm in ipairs(MN.LANDMARKS) do pinAt(lm) end
-  for i = max(MN.NAMED + 1, L), Lend do local lm = MN.DeepLandmark(i); if lm then pinAt(lm) end end
+  for _, lm in ipairs(MN.LANDMARKS) do np = mapPin(mp, m, lm, np, vr0, vr1, vc0, vc1, pz) end
+  for i = max(MN.NAMED + 1, L), Lend do local lm = MN.DeepLandmark(i); if lm then np = mapPin(mp, m, lm, np, vr0, vr1, vc0, vc1, pz) end end
   for i = np + 1, UM.MAP_PINS do mp.pins[i]:Hide() end
   mp.nPins = np
 end
