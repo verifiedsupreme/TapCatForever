@@ -40,7 +40,7 @@ MN.N = {
   TOO_HARD = 10,                    -- this many hits or more: "Too hard for your pick" (two layers too deep)
   WALK = 0.15, CLIMB = 0.2, FALL = 0.07,   -- seconds a cell
   TRAVEL = 2.0,                     -- Go to camp / Back to the face take at most this long
-  PATH_MAX = 60000,                 -- cells a path search looks at, at most
+  PATH_MAX = 20000,                 -- cells a path search looks at, at most (a click never stalls the game)
 }
 
 ---------------------------------------------------------------- mine goods (Bag materials, prof = "mine")

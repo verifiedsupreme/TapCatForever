@@ -351,7 +351,8 @@ function Miner:Press(r, c, button)
     return false
   end
   if self.moving and self.iKind then
-    -- re-plan from the step under way
+    -- re-plan from the step under way (a click ends Go to camp's quick travel too)
+    self.travel = false
     if self.iKind == "walk" then
       self.iKind = nil
       if not self:PathTo(r, c, "at", true) then self:Emit("nopath", r, c) end
