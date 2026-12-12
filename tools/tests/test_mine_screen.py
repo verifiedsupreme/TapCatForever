@@ -306,7 +306,8 @@ def check(seed, load_addon):
       ck(v.pickName:GetText() == "Old Kobold Pick" and (v.hitsBelow:GetText() or ""):find("swings.", 1, true), "the pick card: " .. tostring(v.hitsBelow:GetText()))
       ck((v.hitsHere:GetText() or ""):find("Here: 1 swing.", 1, true), "the Topsoil: one swing: " .. tostring(v.hitsHere:GetText()))
       ck(v.hitsWarn == nil, "(v2) no warning line: a block takes its real swings")
-      ck((v.hudPick:GetText() or ""):find("Dirt 1 swing,", 1, true) and not (v.hudPick:GetText() or ""):find(" 1 swings", 1, true), "the HUD says 1 swing: " .. tostring(v.hudPick:GetText()))
+      -- ((v2) "Dirt 1 swing, Sandstone below 3-4"; while a layer's TapCoins wait, the rock below can give way)
+      ck((v.hudPick:GetText() or ""):find("Dirt 1 swing[,.]") and not (v.hudPick:GetText() or ""):find(" 1 swings", 1, true), "the HUD says 1 swing: " .. tostring(v.hudPick:GetText()))
       -- design 9.6: the Miner's Pick comes right after the Clay Furnace
       ck(MN.NextGoal({ camp = { smelter = 1 }, up = { pick = 1 } }) == "Miner's Pick", "after the Clay Furnace: the Miner's Pick")
       m.sv.up.pick = 1

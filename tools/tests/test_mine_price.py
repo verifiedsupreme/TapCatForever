@@ -111,10 +111,17 @@ def check(seed, load_addon):
       T:ToggleWindow(); U.Open(); U.RefreshPanel()
       local line = (U.v.depthText:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
       ck(line == "The Miner's Pick pays the " .. T.Commas(MN.LAYER_COINS[4]) .. " TapCoins for Silver Stream.", "the panel: " .. line)
+      -- the compact HUD says it too, in place of the layer count, and fits its line
+      local hud = (U.v.hudPick:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+      ck(hud:find("%.  Miner's Pick pays 6,?000 TapCoins$") and not hud:find("Layer %d of"), "the HUD: " .. hud)
+      ck(#hud <= U.HUD_LINE_CHARS and U.HUD_LINE_CHARS * 5.4 <= 440, "the HUD line fits: " .. #hud)
       for _, s in ipairs(said) do ck(not s:find("!", 1, true) and not s:find("\226\128\148", 1, true), "plain chat: " .. s) end
       -- digging deeper with it still pays nothing for those layers
       reach(5); reach(6); reach(7)
       ck(db.coins == c0, "down to Blackrock Depths with the Old Kobold Pick: nothing yet")
+      U.RefreshPanel()
+      hud = (U.v.hudPick:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+      ck(hud:find("Miner's Pick pays 6,?000 TapCoins$") and #hud <= U.HUD_LINE_CHARS, "deep down the HUD line still fits: " .. hud)
       -- the Miner's Pick made at the camp: Silver Stream pays the moment it is made, the rest still wait
       local sv = m.sv
       sv.camp.smelter = 1

@@ -676,6 +676,7 @@ function UM.HudNextLine(name, n, keys, haves, needs)
 end
 -- (v2) the swings layer L's own rock takes with power, at its top row and its bottom row
 UM.HIT_LINE_CHARS = 36   -- a hit line's letters that fit in 200 px of the small font
+UM.HUD_LINE_CHARS = 80   -- (v2) the compact HUD's pick line: the letters that fit its 440 px
 function UM.LayerSwings(L, power)
   local lay = MN.LAYERS[L]
   local id = MN.B[lay.rock[1][1]]
@@ -738,7 +739,7 @@ function UM.RefreshPanel()
   -- (v2) the swings the layer's rock takes, top to bottom: a block takes them however many
   local h1, h2 = UM.LayerSwings(Lh, power)
   setText(v.hitsHere, string.format("|cff70e070Here: %s.|r", UM.SwingsRange(h1, h2)))
-  local hudPick = string.format("%s: %s %s", pick.name, rockName, UM.SwingsRange(h1, h2))
+  local hudPick, hudBelow = string.format("%s: %s %s", pick.name, rockName, UM.SwingsRange(h1, h2)), ""
   local below = MN.LAYERS[Lh + 1]
   if below then
     local a, b = UM.LayerSwings(Lh + 1, power)
@@ -746,17 +747,24 @@ function UM.RefreshPanel()
     -- (a long line takes the layer's own first word: "Below, Blackrock: 104-130 swings.")
     if #line > UM.HIT_LINE_CHARS then line = string.format("Below, %s: %s.", (below.short or below.name):match("^(%S+)"), UM.SwingsRange(a, b)) end
     setText(v.hitsBelow, "|cffbbbbbb" .. line .. "|r")
-    hudPick = hudPick .. string.format(", %s below %s", MN.BLOCKS[MN.B[below.rock[1][1]]].name, UM.SwingsRange(a, b, true))
+    hudBelow = string.format(", %s below %s", MN.BLOCKS[MN.B[below.rock[1][1]]].name, UM.SwingsRange(a, b, true))
   else
     setText(v.hitsBelow, "|cffbbbbbbBedrock below.|r")
   end
-  setText(v.hudPick, hudPick .. string.format(".  Layer %d of %d", Lh, #MN.LAYERS))
+  -- (v2) a layer reached before its pick: the pick that pays its TapCoins (the panel's depth line, and in
+  -- the compact HUD in place of the layer count; the rock below gives way when the line would not fit)
+  local wL, wCoins, wPick = TCF:MineLayerCoinsWaiting()
+  if wL then
+    local pays = string.format("%s pays %s TapCoins", wPick.name, TCF.Commas(wCoins))
+    if #hudPick + #hudBelow + 3 + #pays > UM.HUD_LINE_CHARS then hudBelow = "" end
+    setText(v.hudPick, hudPick .. hudBelow .. ".  |cffffd24d" .. pays .. "|r")
+  else
+    setText(v.hudPick, hudPick .. hudBelow .. string.format(".  Layer %d of %d", Lh, #MN.LAYERS))
+  end
   -- the depth bar
   for i, t in ipairs(v.depthSegs) do t:SetAlpha(sv.reached[i] and 1 or 0.35) end
   v.depthMark:ClearAllPoints()
   v.depthMark:SetPoint("TOP", v.depthSegs[Lh], "BOTTOM", 0, -2)
-  -- (v2) a layer reached before its pick: the pick that pays its TapCoins
-  local wL, wCoins, wPick = TCF:MineLayerCoinsWaiting()
   if wL then
     setText(v.depthText, string.format("|cffffd24dThe %s pays the %s TapCoins for %s.|r", wPick.name, TCF.Commas(wCoins), MN.LAYERS[wL].short or MN.LAYERS[wL].name))
   else
