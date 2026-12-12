@@ -32,6 +32,9 @@ Reference set: `molten_core.py` (Molten Core, animated fire).
      drawing), `layers` (extra drawings for the animation: flipbook frames, glows, masks) and `anim`
      (the animated layers, see below). An `effect` piece has no `svg`; give it `glow` (an r, g, b
      colour for the old pixel cat's aura texture) and `fx` (`{"layer": "back", "anim": "flicker"}`).
+     Its base texture (`Art/<art>.tga`, drawn behind the cat at 1.25 times its size, and all that is left
+     of it with animations off) is a soft ring of that colour; with `"glow_draw": fn` the set draws its
+     own instead (`fn(path)` writes the TGA; Onyxia's Brood draws a still pool of fire).
 3. Draw. Everything is SVG in the 256-unit cosmetics canvas of `tools/vector_items.py`, in the
    flat sticker style with thick dark outlines (`INK`): use `P`, `LN`, `CI`, `EL`, `RC`, `GEM`, `GLOW`
    from `tools/setlib.py` (which re-exports them). Where things sit:
@@ -44,6 +47,7 @@ Reference set: `molten_core.py` (Molten Core, animated fire).
      `DRAPE_EDGE` and `qpts` give points along the outer edges for flames, fur and studs.
    - weapon: right paw, wrap in `RHAND(...)`; grip at 0, blade up (negative y), like `draw_mace`.
    - main drawings get the cel shading automatically; `layers` don't unless given as `(svg, True)`.
+     A piece with `"cel": False` skips it (for black pieces that light their own edges, like Onyxia's Brood).
 4. Animate. Layers in `anim` (CatAnim.lua has the full list):
    - `{"kind": "flip", "keys": [K(art, "fl1"), ...], "fps": 9}`: a flipbook of `layers` drawings
      (flickering flames). At most 4 frames.

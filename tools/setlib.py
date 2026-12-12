@@ -99,7 +99,9 @@ def build(SET, out=None, work=None):
     for p in SET["pieces"]:
         art = p["art"]
         if p.get("svg"):
-            open(os.path.join(work, "%s__f.svg" % art), "w").write(V.svg(p["svg"], cel=True))
+            # (1.9.0) "cel": False draws a piece without the cel shading's white top-left edge, for black
+            # pieces that light their own edges (Onyxia's Brood: the white band turned thin black spikes grey)
+            open(os.path.join(work, "%s__f.svg" % art), "w").write(V.svg(p["svg"], cel=p.get("cel", True)))
             jobs.append((art, "f", p["kind"]))
         for name, body in (p.get("layers") or {}).items():
             cel = False
@@ -130,7 +132,11 @@ def build(SET, out=None, work=None):
     pieces = []
     for p in SET["pieces"]:
         art = p["art"]
-        if p["slot"] == "effect":
+        if p["slot"] == "effect" and p.get("glow_draw"):
+            # (1.9.0) an effect that draws its own base texture (Onyxia's Brood: a still pool of fire, what
+            # shows with animations off); glow_draw(path) writes the TGA
+            p["glow_draw"](os.path.join(pix_dir, art + ".tga"))
+        elif p["slot"] == "effect":
             glow_fallback(p.get("glow", (1, 0.6, 0.2)), os.path.join(pix_dir, art + ".tga"), p.get("glow_shape", "ring"))
         elif p.get("svg"):
             pixel_fallback(os.path.join(work, "%s__f.png" % art), os.path.join(pix_dir, art + ".tga"))

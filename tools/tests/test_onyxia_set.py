@@ -24,10 +24,18 @@ def check(seed, load_addon):
       -- the set: 6 pieces in 6 slots, a real raid boss's set with no Adventure zone
       ck(def.name == "Onyxia's Brood" and def.realRaid == "ony" and def.realDungeon == "ony" and def.zone == nil, "a real Onyxia set with no Adventure zone")
       ck(#def.items == 6, "6 pieces")
-      -- her horns and her raised wings stay inside the canvas (a texture starting at y = 0 was cut off flat)
-      for _, k in ipairs({ "helm:f", "cape:w1", "cape:w2", "cape:w3" }) do
-        local e = T.VEC["cos:onyxia_" .. k]
-        ck(e and e[3] > 0, "the " .. k .. " drawing is not cut off at the top")
+      -- every drawing of the set stays inside the canvas with a margin all round, so nothing is cut off
+      -- flat at an edge (wings, fire and glows used to fill the whole canvas and showed as a square)
+      local nvec = 0
+      for k, e in pairs(T.VEC) do
+        if k:find("^cos:onyxia_") then
+          nvec = nvec + 1
+          ck(e[2] >= 8 and e[3] >= 8 and e[2] + e[4] <= 504 and e[3] + e[5] <= 504, k .. " sits inside the canvas margin")
+        end
+      end
+      ck(nvec >= 20, "the set's drawings are loaded (" .. nvec .. ")")
+      for _, k in ipairs({ "helm:f", "cape:f", "cape:w1", "cape:w2", "cape:w3", "aura:fl1", "aura:gf1" }) do
+        ck(T.VEC["cos:onyxia_" .. k], "a " .. k .. " drawing")
       end
       local slots = {}
       for _, it in ipairs(def.items) do
@@ -205,4 +213,37 @@ def check(seed, load_addon):
     ''')
     if r:
         raise AssertionError("onyxia set section:\n" + r)
+    edges()
     print("onyxia set section (Onyxia's Brood: real Onyxia kill by encounter ID, NPC ID and English name, once per cat; wipe, fight in progress, other bosses, group finder, Adventure, chests and shop give nothing; sources, box, chat, notice, boosts): all checks passed")
+
+
+def edges():
+    """the textures themselves fade out before the canvas edge: no layer (helm, wings, fire frames, glows) has
+    more than a faint glow within 16 units of it, and the aura's base texture (drawn at 1.25 times the cat)
+    is empty along its own border"""
+    import os, re
+    from PIL import Image
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    src = open(os.path.join(root, "Sets", "OnyxiasBrood.lua")).read()
+    bad = []
+    rows = re.findall(r'\["(cos:onyxia_[^"]+)"\] = \{ "([^"]+)", (\d+), (\d+), (\d+), (\d+)', src)
+    assert len(rows) >= 20, "the set's drawings in Sets/OnyxiasBrood.lua"
+    for key, tex, x, y, w, h in rows:
+        x, y, w, h = int(x), int(y), int(w), int(h)
+        a = Image.open(os.path.join(root, "Art", "v", tex + ".tga")).convert("RGBA").split()[-1]
+        px = a.load()
+        worst = 0
+        # texture pixels are 2 canvas units; check every pixel whose canvas position is within 16 of an edge
+        for j in range(h // 2):
+            cy = y + 2 * j
+            for i in range(w // 2):
+                cx = x + 2 * i
+                if cx < 16 or cy < 16 or cx >= 496 or cy >= 496:
+                    worst = max(worst, px[i, j])
+        if worst > 40: bad.append("%s is %.2f opaque within 16 units of the canvas edge" % (key, worst / 255.0))
+    a = Image.open(os.path.join(root, "Art", "onyxia_aura.tga")).convert("RGBA").split()[-1]
+    W, H = a.size
+    border = [a.getpixel((i, 0)) for i in range(W)] + [a.getpixel((i, H - 1)) for i in range(W)] + \
+             [a.getpixel((0, j)) for j in range(H)] + [a.getpixel((W - 1, j)) for j in range(H)]
+    if max(border) > 0: bad.append("the aura's base texture reaches its border")
+    if bad: raise AssertionError("onyxia set edges:\n" + "\n".join(bad))

@@ -120,13 +120,14 @@ def promo():
 
 def onyxia():
     """(1.9.0) Onyxia's Brood: one set, worn by three cats, in Onyxia's colours"""
-    im = gradient((40, 18, 62), (10, 6, 16))
-    glow(im, (CW * 0.18, CH * 0.2, CW * 0.82, CH * 1.05), (150, 70, 230), 120, 0.55)
-    glow(im, (CW * 0.25, CH * 0.78, CW * 0.75, CH * 1.1), (255, 100, 30), 90, 0.5)
+    # a dark lair with a low violet haze and her fire below, dark enough for the violet wings to show
+    im = gradient((24, 12, 36), (8, 5, 12))
+    glow(im, (CW * 0.18, CH * 0.2, CW * 0.82, CH * 1.05), (110, 50, 180), 120, 0.35)
+    glow(im, (CW * 0.2, CH * 0.72, CW * 0.8, CH * 1.1), (255, 100, 30), 90, 0.55)
     cats = [(CW * 0.2, 560, "fur_midnight"), (CW * 0.8, 560, "fur_ginger"), (CW * 0.5, 820, "fur_cream")]
     for cx, h, fur in cats:
         bottom = CH - 140
-        paste(im, cat_image(set_look("onyxia", fur), h, t=0.2), cx, bottom)
+        paste(im, cat_image(set_look("onyxia", fur), h, t=0.45), cx, bottom)
     d = ImageDraw.Draw(im)
     text(d, (CW / 2, 100), "ONYXIA'S BROOD", 104, (236, 200, 255), title=True)
     text(d, (CW / 2, 196), "Wear Onyxia's head, her wings and her Deep Breath", 46, (255, 225, 190))

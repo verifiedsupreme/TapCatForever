@@ -1,35 +1,39 @@
-"""Onyxia's Brood set (1.9.0): the Broodmother's trophy. The cat wears Onyxia's own head as a helm: her
-glossy black scaled skull over its brow, her snout between its eyes with a ridge of bone spikes and smoking
-nostrils, her molten gold eyes under angry gold-lit brows, her fangs and spiked jaws framing its face, bone
-horns. Her violet wings spread into the top corners behind the cat, firelit underneath, and beat (folded
-behind the shoulders with animations off); dragonscale spaulders with bone claws and a molten seam, a
-glossy black dragonscale breastplate with a molten belly, a bone-bladed axe with a burning edge held out
-past her jaw, and Deep Breath: her fire rolls up both sides of the cat from behind in four-frame surges
-that break off into fireballs and smoke, over a ragged sea of flames at its feet.
-Three colours: glossy black scale with a violet rim light, ivory bone, molten orange and gold.
+"""Onyxia's Brood set (1.9.0): the Broodmother's trophy, one black dragon from horns to fire.
+The cat sits in Onyxia's open jaws. Her upper jaw is thrown back over its head, so from the front you look
+up into her molten throat, framed by a V of bone fangs meeting at her snout and its two burning nostrils;
+her lower jaw runs round the cat's face to under its chin (never over its eyes or mouth). Her glossy black
+head, lit violet at the edges, covers the top of its head, her molten gold eyes glare from either side of
+the upper jaw, long bone horns sweep up and out, and black spikes break out at her jaw hinges. Her wings
+rise in a V from the cat's shoulder blades, black membrane deepening to violet, and beat; with animations
+off they stay spread. Glossy black spaulders with two bone claws rising from each and one molten seam, a
+black breastplate with a narrow molten chevron belly, the Broodfang Reaver (an obsidian crescent axe with
+a molten edge, held up at the right, its haft outside the cat's face), and Deep Breath: a pool of
+dragonfire round the cat's feet with a few tall tongues of flame up its sides, embers and dark smoke (and
+the pool still burning, smaller, with animations off).
+Three colours: glossy black with a violet rim light, ivory bone (horns, fangs and claws only), molten
+orange and gold. Black pieces skip the cel shading (its white edge turned thin black spikes grey).
 Given whole only for killing Onyxia in WoW with TapCatForever on (RealDungeons.lua), never in Adventure.
   python3 tools/sets/onyxias_brood.py            -> Art/v/k_onyxia_*.tga, Art/onyxia_*.tga, Sets/OnyxiasBrood.lua
   python3 tools/set_preview.py tools/sets/onyxias_brood.py <out>   -> animated preview
 Everything here is drawn in body space (no HEAD wrapper), on the cat as tools/vector_items.py places it:
 ears at (72, 16) and (184, 16), eyes at (104, 82) and (152, 82) (radius 8), nose (128, 94), head sides
-x 60..196, chin y 118, shoulders (74, 120) and (182, 120), paws y 170..200, feet y 214. The canvas runs
-from y -16 to 240 in body space.
+x 60..196, chin y 124, shoulders (74, 120) and (182, 120), paws y 168..198, feet y 214. The canvas runs
+from x 0 to 256 and y -16 to 240 in body space. Nothing comes within 8 canvas units (4 here) of its edges
+and only a faint glow within 16 (test_onyxia_set checks), so the set's outline is its own: horns, snout
+and wing tips on top, wings at the sides, the fire pool narrowing under the feet, never the canvas square.
 """
 import math, os, random, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from setlib import *
 
 # palette: glossy black dragon scale with a violet rim light, ivory bone, molten dragonfire and gold
-K0, K1, K2, K3 = "#0c0911", "#18131f", "#251e31", "#3a3050"
-SHEEN, RIM, RIM2, GLOSS = "#6c56a8", "#a27eff", "#c7aaff", "#efe6ff"
-WARM = "#5a2018"
-BONE, BONE2, BONED = "#f3e8cf", "#d6c6a2", "#8f7f62"
-F0, F1, F2, F3, F4 = "#b0180a", "#ff4a14", "#ff8c1e", "#ffc83a", "#fff4c2"
+K0, K1, K2, K3 = "#09070d", "#141019", "#211a2b", "#33284a"
+RIM, RIM2 = "#9b6bff", "#c3a4ff"
+DEEP, DEEP2 = "#3a1a6e", "#5a2aa8"
+BONE2, BONED = "#d9c7a0", "#8f7a58"
+F1, F2, F3, F4 = "#ff4a14", "#ff8c1e", "#ffc83a", "#fff6cf"
 GOLD, GOLD2, GOLDC = "#ff9a10", "#ffd23c", "#fff3b0"
-MEM0, MEM1, MEM2, MEM3 = "#2c1248", "#4f1c80", "#7a32c0", "#a860f0"
-VIO = "#9a5cff"
-MAW, MAW2 = "#3c0907", "#7a1508"
-SMOKE_C = "#4a3d58"
+MAW = "#3c0907"
 FIRE_COLS = (F1, F2, F3, F4)
 
 def frames(n, fn, seed=1900, name="fl"):
@@ -46,31 +50,37 @@ def blur(s, sd=5):
     return ('<defs><filter id="%s" filterUnits="userSpaceOnUse" x="-400" y="-400" width="1100" height="1100">'
             '<feGaussianBlur stdDeviation="%s"/></filter></defs><g filter="url(#%s)">%s</g>' % (fid, sd, fid, s))
 
-def edgefade(s, m=8, sd=2.5, top=None):
-    """fades a drawing out over the last few units before the canvas edges (body space: the canvas is
-    x 0..256, y -16..240), so a glow or a wing tip never ends in a hard cut"""
-    k, f = uid("ef"), uid("eb")
-    return ('<defs><filter id="%s" filterUnits="userSpaceOnUse" x="-60" y="-80" width="380" height="380"><feGaussianBlur stdDeviation="%.1f"/></filter>'
-            '<mask id="%s" maskUnits="userSpaceOnUse" x="-60" y="-80" width="380" height="380">'
-            '<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="#fff" filter="url(#%s)"/></mask></defs><g mask="url(#%s)">%s</g>'
-            % (f, sd, k, m, m - 16 if top is None else top, 256 - 2 * m, 256 - 2 * m + (m - 16 - top if top is not None else 0), f, k, s))
-
-def halo(d, col, w=10, sd=5, op=0.9):
-    """a soft coloured glow around a shape (drawn behind it), so black reads on a dark background"""
+def halo(d, col, w=8, sd=4, op=0.8):
+    """a soft coloured glow round a shape (drawn behind it), so black reads on a dark background"""
     return blur('<path d="%s" fill="%s" stroke="%s" stroke-width="%s" stroke-linejoin="round" opacity="%s"/>' % (d, col, col, w, op), sd)
 
-def gloss(d, base=K1, rim=RIM, warm=None, k=(3.0, 3.6), ink=4.0, mid=K2):
-    """a glossy black shape: violet rim light along its upper-left edges, an optional warm (firelit) tone
-    along its lower-right edges, a soft inner sheen and the ink outline"""
-    c1, c2 = uid("g"), uid("g")
+def GRAD(gid, stops, x1=0, y1=0, x2=0, y2=1):
+    st = "".join('<stop offset="%s" stop-color="%s"%s/>' % (o, c[0] if isinstance(c, tuple) else c,
+                 (' stop-opacity="%s"' % c[1]) if isinstance(c, tuple) else "") for o, c in stops)
+    return '<defs><linearGradient id="%s" x1="%s" y1="%s" x2="%s" y2="%s">%s</linearGradient></defs>' % (gid, x1, y1, x2, y2, st)
+
+def RGRAD(gid, stops, cx=0.5, cy=0.5, r=0.5):
+    st = "".join('<stop offset="%s" stop-color="%s" stop-opacity="%s"/>' % (o, c, a) for o, c, a in stops)
+    return '<defs><radialGradient id="%s" cx="%s" cy="%s" r="%s">%s</radialGradient></defs>' % (gid, cx, cy, r, st)
+
+GK = GRAD("ogk", [(0, "#3a2c5c"), (0.3, "#1c1530"), (1, "#0a080e")])
+GB = GRAD("ogb", [(0, "#fffaf0"), (0.55, "#efe2c4"), (1, "#c4ad82")], x2=1, y2=1)
+GE = GRAD("oge", [(0, GOLDC), (0.45, GOLD2), (1, GOLD)])
+GHI = RGRAD("oghi", [(0, "#e8dcff", 0.55), (0.5, "#b89cff", 0.18), (1, "#9b6bff", 0)])
+DEFS_ALL = GK + GB + GE + GHI
+def url(gid): return "url(#%s)" % gid
+
+def gloss(d, base="ogk", rim=RIM, k=(2.2, 2.6), ink=4.0, hi=None):
+    """a glossy black shape: a thin violet rim light along its upper-left edges, one broad soft highlight
+    (hi = (cx, cy, rx, ry)) and the ink outline"""
+    c1 = uid("g")
     kx, ky = k
-    s = '<defs><clipPath id="%s"><path d="%s"/></clipPath>' % (c1, d)
-    s += '<clipPath id="%s"><path d="%s" transform="translate(%.1f %.1f)"/></clipPath></defs>' % (c2, d, -kx * 0.8, -ky * 0.8)
+    s = '<defs><clipPath id="%s"><path d="%s"/></clipPath></defs>' % (c1, d)
     s += '<g clip-path="url(#%s)">' % c1
-    s += '<path d="%s" fill="%s"/>' % (d, warm or base)
-    s += '<g clip-path="url(#%s)"><path d="%s" fill="%s"/>' % (c2, d, rim)
-    s += '<path d="%s" fill="%s" transform="translate(%.1f %.1f)"/>' % (d, mid, kx * 0.45, ky * 0.45)
-    s += '<path d="%s" fill="%s" transform="translate(%.1f %.1f)"/></g>' % (d, base, kx * 1.1, ky * 1.1)
+    s += '<path d="%s" fill="%s"/>' % (d, rim)
+    s += '<path d="%s" fill="%s" transform="translate(%.1f %.1f)"/>' % (d, url(base), kx, ky)
+    if hi:
+        s += '<ellipse cx="%.1f" cy="%.1f" rx="%.1f" ry="%.1f" fill="url(#oghi)"/>' % hi
     s += '</g>'
     if ink: s += P(d, "none", ink)
     return s
@@ -91,29 +101,45 @@ def rot(p, c, a):
     ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
     return (c[0] + (p[0] - c[0]) * ca - (p[1] - c[1]) * sa, c[1] + (p[0] - c[0]) * sa + (p[1] - c[1]) * ca)
 
-def smooth(pts, k=3):
-    """a Catmull-Rom curve through pts, k points per span"""
-    out = []
-    P_ = [pts[0]] + list(pts) + [pts[-1]]
-    for i in range(1, len(P_) - 2):
-        p0, p1, p2, p3 = P_[i - 1], P_[i], P_[i + 1], P_[i + 2]
-        for j in range(k):
-            t = j / float(k)
-            t2, t3 = t * t, t * t * t
-            out.append(tuple(0.5 * ((2 * p1[c]) + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2
-                                    + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3) for c in (0, 1)))
-    out.append(pts[-1])
-    return out
+def fang(x, y, L, w, down=True, lean=0.0, col=None, ink=2.6):
+    """a fang hanging from (x, y) (or standing on it if down is False), length L, half-width w"""
+    sg = 1 if down else -1
+    tx, ty = x + lean, y + sg * L
+    d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (x - w, y, x - w * 0.7 + lean * 0.3, y + sg * L * 0.6, tx, ty,
+                                                                     x + w * 0.9 + lean * 0.4, y + sg * L * 0.5, x + w, y)
+    return P(d, col or url("ogb"), ink)
 
-def normals(pts):
-    out = []
-    n = len(pts)
-    for i in range(n):
-        a = pts[max(0, i - 1)]; b = pts[min(n - 1, i + 1)]
-        dx, dy = b[0] - a[0], b[1] - a[1]
-        ln = math.hypot(dx, dy) or 1
-        out.append((-dy / ln, dx / ln, dx / ln, dy / ln))
-    return out
+def horn(base_a, base_b, c1, c2, tip, rings=3, ink=4.0):
+    """a long polished bone horn: base_a -> tip along the outer curve (control c1), tip -> base_b along the
+    inner one (c2); ridges across it, darkening to a black point, a white shine along the outer side"""
+    d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (base_a + c1 + tip + c2 + base_b)
+    s = P(d, url("ogb"), 0)
+    poly = [qb(base_a, c1, tip, 0.72 + 0.28 * i / 8.0) for i in range(9)] + [qb(tip, c2, base_b, 0.28 * i / 8.0) for i in range(1, 9)]
+    s += P(pts_d(poly, True), K2, 0)
+    for k in range(1, rings + 1):
+        t = 0.1 + 0.55 * k / float(rings + 1)
+        a, b = qb(base_a, c1, tip, t), qb(tip, c2, base_b, 1 - t)
+        s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (a + ((a[0] + b[0]) / 2 + 1.5, (a[1] + b[1]) / 2 + 2) + b), BONED, 1.8, .8)
+    g = []
+    for i in range(8):
+        t = 0.08 + 0.55 * i / 7.0
+        o, n = qb(base_a, c1, tip, t), qb(tip, c2, base_b, 1 - t)
+        g.append((o[0] * 0.7 + n[0] * 0.3, o[1] * 0.7 + n[1] * 0.3))
+    s += LN(pts_d(g), "#ffffff", 2.2, .75)
+    return s + P(d, "none", ink)
+
+def spike(base_a, base_b, c, tip, ink=3.4, rim=RIM, claw=0.0):
+    """a curved black spike (frill or claw): base_a -> tip -> base_b, bulging towards c; a violet rim light
+    on its outer side and, with claw > 0, a bone tip over that last part of it"""
+    d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (base_a + c + tip + ((c[0] + base_b[0]) / 2, (c[1] + base_b[1]) / 2) + base_b)
+    s = P(d, K1, 0)
+    s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (base_a + c + tip), rim, 2.2, .95)
+    if claw:
+        pts = [qb(base_a, c, tip, 1 - claw + claw * i / 6.0) for i in range(7)]
+        m = ((c[0] + base_b[0]) / 2, (c[1] + base_b[1]) / 2)
+        pts += [qb(tip, m, base_b, claw * i / 6.0) for i in range(1, 7)]
+        s += P(pts_d(pts, True), url("ogb"), 0)
+    return s + P(d, "none", ink)
 
 def flame(x, y, h, w, lean=0.0, ink=3.0, cols=FIRE_COLS):
     """a sticker flame standing on (x, y): tip h above, base half-width w, tip pushed sideways by lean"""
@@ -127,379 +153,307 @@ def flame(x, y, h, w, lean=0.0, ink=3.0, cols=FIRE_COLS):
         out += P(d, col, ink if k == 0 else 0)
     return out
 
-def dscales(x0, y0, x1, y1, r, fill=K2, rim=K3, clip=None, rims_only=False, rimw=1.8):
-    """rows of pointed dragon scales filling a box; upper rows overlap lower ones"""
-    rows = []
-    y, row = y0, 0
-    while y <= y1:
-        rows.append((y, row)); y += r * 1.0; row += 1
-    s = ""
-    for y, row in reversed(rows):
-        x = x0 + (r if row % 2 else 0)
-        while x <= x1 + r:
-            rd = "M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f" % (x - r * 0.72, y + r * 0.55, x - r * 0.5, y + r * 1.15, x, y + r * 1.36,
-                                                                           x + r * 0.5, y + r * 1.15, x + r * 0.72, y + r * 0.55)
-            if rims_only:
-                s += LN(rd, "#ffffff", rimw)
-            else:
-                d = "M %.1f %.1f L %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f L %.1f %.1f Z" % (
-                    x - r, y, x - r, y + r * 0.5, x - r * 0.7, y + r * 1.3, x, y + r * 1.62, x + r * 0.7, y + r * 1.3, x + r, y + r * 0.5, x + r, y)
-                s += '<path d="%s" fill="%s" stroke="%s" stroke-width="1.6" stroke-linejoin="round"/>' % (d, fill, K0)
-                s += LN(rd, rim, rimw)
-            x += 2 * r
-    if clip: s = '<g clip-path="url(#%s)">%s</g>' % (clip, s)
-    return s
+# ================================================================ helm: Onyxia's head, jaws wide (body space)
+# The cat sits in Onyxia's open mouth. Her upper jaw is thrown back over its head: from the front you look
+# up into her molten throat and palate, framed by a V of bone fangs that meets at the tip of her snout
+# (two flared nostrils on top). Her lower jaw runs round the cat's face to under its chin, fangs up. Her
+# head, black and glossy with a violet rim light, covers the top of the cat's head; her molten gold eyes
+# glare from either side of the upper jaw, long bone horns sweep up and back from her temples and spiked
+# frills break out at her jaw hinges. Nothing covers the cat's eyes or mouth.
+HEAD = ("M 46 70 C 38 54 40 34 52 22 C 62 12 78 8 92 12 C 100 14 104 18 106 22 "
+        "L 150 22 C 152 18 156 14 164 12 C 178 8 194 12 204 22 C 216 34 218 54 210 70 "
+        "C 196 64 180 62 166 63 L 90 63 C 76 62 60 64 46 70 Z")
+# the upper jaw seen from below: the black outer rim, and the palate inside it
+UJAW = ("M 86 64 C 90 46 104 22 116 6 C 119 1 123 -2 128 -2 C 133 -2 137 1 140 6 "
+        "C 152 22 166 46 170 64 C 158 60 142 58 128 58 C 114 58 98 60 86 64 Z")
+PALATE = ("M 98 62 C 102 48 112 30 122 16 C 124 13 126 12 128 12 C 130 12 132 13 134 16 "
+          "C 144 30 154 48 158 62 C 148 60 138 59 128 59 C 118 59 108 60 98 62 Z")
+PAL_L = ((99, 60), (106, 44), (114, 30), (123, 16))   # the left edge of the palate, base to tip
+NOSTRILS = ((122, 4), (134, 4))
+EYES = ((76, 40), (180, 40))
+JAW = ("M 50 64 C 42 78 42 100 52 114 C 66 130 96 138 128 138 C 160 138 190 130 204 114 C 214 100 214 78 206 64 "
+       "C 204 78 202 92 196 102 C 186 118 160 126 128 126 C 96 126 70 118 60 102 C 54 92 52 78 50 64 Z")
+JAW_IN = "M 52 70 C 54 84 56 94 62 103 C 72 118 98 126 128 126 C 158 126 184 118 194 103 C 200 94 202 84 204 70"
+BROW_IN = "M 50 69 C 62 64 76 62 90 63 L 166 63 C 180 62 194 64 206 69"
 
-def fang(x, y, L, w, down=True, lean=0.0, col=BONE):
-    """a fang hanging from (x, y) (or standing on it if down is False), length L, half-width w"""
-    sg = 1 if down else -1
-    tx, ty = x + lean, y + sg * L
-    d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (x - w, y, x - w * 0.7 + lean * 0.3, y + sg * L * 0.6, tx, ty,
-                                                                     x + w * 0.9 + lean * 0.4, y + sg * L * 0.5, x + w, y)
-    return P(d, col, 2.6) + LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (x - w * 0.35, y + sg * 2, x - w * 0.3, y + sg * L * 0.45, tx - w * 0.1, ty - sg * L * 0.2), "#ffffff", 1.4, .7)
-
-# glossy fills: black scale lit from above, polished bone, molten gold
-def GRAD(gid, stops, x2=0, y2=1):
-    st = "".join('<stop offset="%s" stop-color="%s"/>' % (o, c) for o, c in stops)
-    return '<defs><linearGradient id="%s" x1="0" y1="0" x2="%s" y2="%s">%s</linearGradient></defs>' % (gid, x2, y2, st)
-GK = GRAD("gk", [(0, "#4b3d72"), (0.28, "#251d36"), (0.7, "#130f1b"), (1, "#0b0810")])
-GB = GRAD("gb", [(0, "#fffaf0"), (0.55, "#efe2c4"), (1, "#c9b48c")], 1, 1)
-GE = GRAD("ge", [(0, GOLDC), (0.45, GOLD2), (1, GOLD)])
-def gfill(gid): return "url(#%s)" % gid
-
-def bhorn(base_a, base_b, c1, c2, tip, rings=2, ink=4.0, tipcol=K1, tipfrom=0.66):
-    """a long polished bone horn: base_a -> tip along the outer curve (control c1), tip -> base_b along the
-    inner one (c2); a few thin ridges, a black tip, a white shine along the outer side"""
-    d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (base_a + c1 + tip + c2 + base_b)
-    s = P(d, gfill("gb"), 0)
-    poly = [qb(base_a, c1, tip, tipfrom + (1 - tipfrom) * i / 8.0) for i in range(9)] + [qb(tip, c2, base_b, (1 - tipfrom) * i / 8.0) for i in range(1, 9)]
-    s += P(pts_d(poly, True), tipcol, 0)
-    for k in range(1, rings + 1):
-        t = 0.12 + 0.42 * k / float(rings + 1)
-        a, b = qb(base_a, c1, tip, t), qb(tip, c2, base_b, 1 - t)
-        s += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (a + ((a[0] + b[0]) / 2 + 2, (a[1] + b[1]) / 2 + 2) + b), BONED, 1.6, .8)
-    g = []
-    for i in range(8):
-        t = 0.06 + 0.6 * i / 7.0
-        o, n = qb(base_a, c1, tip, t), qb(tip, c2, base_b, 1 - t)
-        g.append((o[0] * 0.72 + n[0] * 0.28, o[1] * 0.72 + n[1] * 0.28))
-    s += LN(pts_d(g), "#ffffff", 2.4, .8)
-    return s + P(d, "none", ink)
-
-# ================================================================ helm: Onyxia's head, worn (body space)
-# Front view of her head: the skull hugs the top of the cat's head, her snout comes down between the cat's
-# eyes to a broad nose with two smoking nostrils, her upper fangs hang beside the cat's eyes and her lower
-# jaw runs round its face from ear to chin, so the cat looks out of her open mouth. Bone horns sweep out
-# and up from her temples; her eyes are molten gold slits under heavy, angry brows.
-SKULL = ("M 50 70 C 42 60 40 46 46 34 C 52 22 64 12 82 8 C 100 4 116 4 124 -2 L 128 -8 L 132 -2 "
-         "C 140 4 156 4 174 8 C 192 12 204 22 210 34 C 216 46 214 60 206 70 "
-         "C 196 66 178 64 164 66 L 150 66 C 148 72 138 75 128 75 C 118 75 108 72 106 66 L 92 66 C 78 64 60 66 50 70 Z")
-EYES = ((84, 38), (172, 38))
-NOSTRILS = ((115, 60), (141, 60))
-# her snout: narrow at the brow, a broad nose pad over the cat's nose bridge
-SNOUT = ("M 120 6 C 124 2 132 2 136 6 L 145 40 C 152 46 155 56 151 66 C 148 73 141 77 134 75 "
-         "C 130 74 126 74 122 75 C 115 77 108 73 105 66 C 101 56 104 46 111 40 Z")
-SNOUT_TOP = "M 121 8 C 125 5 131 5 135 8 L 142 40 C 136 44 120 44 114 40 Z"
-# the lower jaw: from the hinge beside the ear down round the cheek to under the chin
-JAW = ("M 52 62 C 42 74 40 96 48 110 C 60 126 92 132 128 132 C 164 132 196 126 208 110 C 216 96 214 74 204 62 "
-       "C 202 74 200 88 196 98 C 188 114 160 122 128 122 C 96 122 68 114 60 98 C 56 88 54 74 52 62 Z")
-MAWBAND = ("M 52 69 C 62 66 76 66 92 67 L 106 67 L 128 79 L 150 67 L 164 67 C 180 66 194 66 204 69 "
-           "C 194 74 180 74 164 73 L 128 83 L 92 73 C 76 74 62 74 52 69 Z")
-def jaw():
-    s = ""
-    # lower fangs standing up beside the cheeks
-    for x, y, L, w, lean in ((62, 104, 16, 4.4, 3), (76, 114, 10, 3.4, 2), (96, 121, 7, 2.8, 1)):
-        s += fang(x, y, L, w, down=False, lean=lean) + fang(256 - x, y, L, w, down=False, lean=-lean)
-    sp = bhorn((44, 80), (42, 96), (26, 82), (30, 94), (16, 96), rings=0, ink=3.2, tipfrom=0.6) + bhorn((50, 104), (58, 116), (36, 110), (44, 118), (30, 122), rings=0, ink=3.0, tipfrom=0.6)
-    s += sp + mirror(sp, 128)
-    s += gloss(JAW, warm=WARM, k=(2.4, 2.8), ink=4)
-    s += LN("M 47 84 C 47 98 54 112 70 120", RIM2, 2, .9) + LN("M 209 84 C 209 98 202 112 186 120", RIM2, 2, .6)
-    s += LN("M 100 128 C 112 130 122 130 132 130", GLOSS, 2, .35)
-    return s
-
-def eye(ex, ey, sx):
+def eye(ex, ey, sx, glow=True):
     """a molten gold dragon eye, slanting down towards her snout, black slit pupil, white glint"""
-    d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (ex - sx * 16, ey - 4, ex, ey - 12, ex + sx * 15, ey + 5, ex - sx * 2, ey + 9, ex - sx * 16, ey - 4)
-    s = P(d, gfill("ge"), 3.2)
-    s += EL(ex + sx * 1, ey + 0.5, 2.2, 7, K0, 0, rot=sx * -7)
-    s += CI(ex - sx * 6, ey - 3, 2.2, "#ffffff", 0)
+    d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (ex - sx * 14, ey - 5, ex - sx * 2, ey - 11, ex + sx * 13, ey + 4,
+                                                                     ex - sx * 2, ey + 8, ex - sx * 14, ey - 5)
+    s = ""
+    if glow: s += blur(EL(ex, ey, 16, 9, GOLD, 0, rot=sx * -18), 3.5)
+    s += P(d, url("oge"), 3.0)
+    s += EL(ex + sx * 0.5, ey, 2.0, 6.2, K0, 0, rot=sx * -8)
+    s += CI(ex - sx * 6, ey - 3.5, 2.0, "#ffffff", 0)
     return s
 
-def helm():
-    s = GK + GB + GE
-    # a violet glow round her whole head, so the black reads on a dark background
-    s += halo(SKULL, RIM, 10, 6, 0.7) + halo(JAW, RIM, 8, 5, 0.5)
-    # the great horns, behind the skull
-    hn = bhorn((50, 40), (64, 20), (34, 22), (56, 8), (50, -9), rings=2, ink=4.0, tipfrom=0.68)
-    s += hn + mirror(hn, 128)
-    s += jaw()
-    # the molten maw under her upper jaw, between the fangs
-    s += P(MAWBAND, MAW, 0)
-    # upper fangs: big ones outside the cat's eyes, little ones between them
-    for x, y, L, w, lean in ((62, 67, 28, 5.6, 3), (77, 66, 15, 3.8, 1.5), (90, 67, 6, 2.6, 0)):
-        s += fang(x, y, L, w, lean=lean) + fang(256 - x, y, L, w, lean=-lean)
-    # the skull: polished black, violet rim light, firelit from below
-    s += gloss(SKULL, warm=WARM, k=(4, 4.6), ink=4.5)
-    # scales over her skull, the rows catching the violet light
-    s += '<clipPath id="onyskull"><path d="%s"/></clipPath>' % SKULL
-    s += '<g opacity=".8">%s</g>' % dscales(40, -10, 216, 64, 9, fill="none", rim="#3a3050", clip="onyskull", rimw=1.6)
-    s += LN("M 58 28 C 66 18 80 12 98 9", GLOSS, 3, .5)
-    # her snout: the top plane catches the light, the nose pad juts out over the cat's nose bridge
-    s += blur(P("M 104 70 C 112 80 144 80 152 70 L 150 78 C 140 84 116 84 106 78 Z", "#000000", 0), 1.5)
-    s += gloss(SNOUT, base=K2, mid=K3, rim=RIM2, k=(3, 3.4), ink=4)
-    s += P(SNOUT_TOP, "#4b3d72", 0) + LN("M 121 8 L 114 40", RIM2, 2.6, .9) + LN("M 135 8 L 142 40", RIM, 2.2, .7) + LN("M 123 12 L 118 36", GLOSS, 2, .6)
-    for y in (18, 28): s += LN("M %d %d Q 128 %d %d %d" % (121, y, y + 3, 135, y), K3, 1.6)
-    s += LN("M 106 64 C 110 72 120 74 128 72 C 136 74 146 72 150 64", K3, 1.8)
-    # a ridge of bone spikes up the top of her snout
-    for y, w, L in ((38, 5, 12), (24, 4.4, 11), (11, 4, 10)):
-        s += P("M %.1f %.1f Q %.1f %.1f 128 %.1f Q %.1f %.1f %.1f %.1f Z" % (128 - w, y, 127, y - L * 0.4, y - L, 129, y - L * 0.4, 128 + w, y), gfill("gb"), 2.4)
-    for (nx, ny), sx in zip(NOSTRILS, (-1, 1)):
-        s += EL(nx, ny, 6, 2.2, K0, 2.4, rot=sx * -38) + EL(nx, ny + 0.4, 3.4, 0.9, MAW2, 0, rot=sx * -38)
-    # brow ridges, heavy and angry, slanting down to the snout, gold-lit edge
-    br = P("M 52 26 C 68 14 96 12 120 32 L 116 42 C 96 30 74 28 56 34 Z", K1, 3.6)
-    br += LN("M 58 22 C 76 14 98 16 116 32", GOLD2, 2.2, .85) + LN("M 64 20 C 74 16 86 15 94 17", "#ffffff", 1.6, .6)
-    s += br + mirror(br, 128)
-    for sx, (ex, ey) in zip((-1, 1), EYES): s += eye(ex, ey, sx)
-    # rim light along the top of the skull
-    s += LN("M 46 34 C 52 22 64 12 82 8 C 100 4 116 4 124 -2", RIM2, 2.6, .9) + LN("M 132 -2 C 140 4 156 4 174 8 C 192 12 204 22 210 34", RIM2, 2.2, .6)
-    s += LN("M 60 14 C 70 8 84 4 98 3", GLOSS, 2.6, .55)
-    # her glow fades out just under the top of the canvas, so nothing is cut off flat there
-    return edgefade(s, m=4, sd=1.0, top=-12.5)
+def nostril(nx, ny, sx, glow=True):
+    """a flared nostril on the tip of her snout, slanting out, molten inside"""
+    s = ""
+    if glow: s += blur(EL(nx, ny, 7, 4.5, F2, 0, rot=sx * -30), 2.2)
+    s += EL(nx, ny, 4.6, 2.6, MAW, 2.2, rot=sx * -30) + EL(nx + sx * 0.4, ny + 0.3, 3.0, 1.3, F3, 0, rot=sx * -30)
+    return s
 
-def helm_shine():
-    """a white mask of her skull and snout (not her jaw, which runs round the cat's face), for a shine
-    sweeping across them"""
-    return P(SKULL, "#ffffff", 0) + P(SNOUT, "#ffffff", 0)
+GPAL = RGRAD("ogpal", [(0, F4, 1), (0.25, F3, 1), (0.55, F2, 1), (0.8, "#d8360e", 1), (1, "#6e1006", 1)], cx=0.5, cy=0.9, r=0.75)
+def palate(bright=False):
+    """her throat and palate glowing like a forge, ridged, under the V of fangs"""
+    s = GPAL + P(PALATE, url("ogpal"), 0)
+    for y in (24, 34, 44, 53):
+        w = (y - 12) * 0.62
+        s += LN("M %.1f %.1f Q 128 %.1f %.1f %.1f" % (128 - w, y + 2, y - 3, 128 + w, y + 2), "#b02a0a", 1.6, .55 if not bright else .3)
+    return s
+
+def frill():
+    """black spikes breaking out from her left jaw hinge (mirror for the right)"""
+    s = spike((50, 62), (50, 74), (38, 60), (26, 58), ink=3.0)
+    s += spike((48, 80), (52, 92), (38, 86), (30, 98), ink=3.0)
+    return s
+
+def helm(static=True):
+    s = DEFS_ALL
+    # a violet glow round the head so the black reads on a dark background, tight to the outline
+    s += halo(HEAD, RIM, 6, 3, 0.55) + halo(UJAW, RIM, 6, 3, 0.6)
+    # the great horns, from her temples, sweeping up and back
+    hn = horn((82, 22), (100, 16), (70, 2), (84, -4), (46, -6), rings=4, ink=3.6)
+    # jaw-hinge spikes and the lower jaw with its fangs, round the cat's face
+    fr = frill()
+    s += fr + mirror(fr, 128)
+    for x, y, L, w, lean in ((64, 108, 14, 4.2, 3), (78, 118, 9, 3.2, 2)):
+        s += fang(x, y, L, w, down=False, lean=lean) + fang(256 - x, y, L, w, down=False, lean=-lean)
+    s += gloss(JAW, k=(1.8, 2.4), ink=4, hi=(84, 116, 26, 8))
+    # firelight from her throat on the inside edge of the jaw, so the cat's face stands out from the black
+    s += blur(LN(JAW_IN, F2, 4.5, .9), 1.6) + LN(JAW_IN, F3, 1.4, .8)
+    # her head: polished black, a thin violet rim, one broad soft highlight on each side
+    s += gloss(HEAD, k=(2.4, 2.8), ink=4.5, hi=(70, 24, 26, 12))
+    s += '<ellipse cx="186" cy="24" rx="20" ry="9" fill="url(#oghi)" opacity=".6"/>'
+    # big upper fangs at her jaw hinges, outside the cat's eyes, above the eye line
+    for x, y, L, w, lean in ((60, 66, 24, 5.2, 3), (74, 64, 13, 3.6, 1.5)):
+        s += fang(x, y, L, w, lean=lean) + fang(256 - x, y, L, w, lean=-lean)
+    s += blur(LN(BROW_IN, F2, 4, .85), 1.6) + LN(BROW_IN, F3, 1.3, .75)
+    s += hn + mirror(hn, 128)
+    # the upper jaw thrown back: black rim, molten palate, a V of fangs meeting at the snout
+    s += gloss(UJAW, k=(1.6, 1.8), ink=4.2, hi=(116, 18, 8, 16))
+    s += palate()
+    fg = ""
+    for t, L, w in ((0.0, 15, 4.4), (0.28, 11, 3.6), (0.54, 9, 3.0), (0.78, 7, 2.6)):
+        x, y = cub(*(PAL_L + (t,)))
+        # pointing in across the palate and down
+        fg += '<g transform="rotate(%.1f %.1f %.1f)">%s</g>' % (-38 + 30 * t, x, y, fang(x, y, L, w, lean=1.5))
+    s += fg + mirror(fg, 128)
+    s += P(PALATE, "none", 3.0)
+    s += LN("M 115 8 C 106 22 96 40 90 58", RIM2, 1.8, .9) + LN("M 141 8 C 150 22 160 40 166 58", RIM, 1.6, .6)
+    for (nx, ny), sx in zip(NOSTRILS, (-1, 1)): s += nostril(nx, ny, sx, glow=static)
+    # brow ridges, heavy and angry, slanting down to her upper jaw, a violet edge
+    br = P("M 54 34 C 66 24 86 24 100 38 L 94 48 C 84 38 70 36 58 42 Z", K1, 3.2)
+    br += LN("M 58 32 C 70 24 86 26 98 36", RIM2, 1.8, .9)
+    s += br + mirror(br, 128)
+    for sx, (ex, ey) in zip((-1, 1), EYES): s += eye(ex, ey, sx, glow=static)
+    return s
 
 def helm_eyes():
-    s = ""
+    """the pulse over her eyes, nostrils and throat: a stronger glow (they already glow in the helm)"""
+    s = GE + blur(P(PALATE, F3, 0), 3)
     for sx, (ex, ey) in zip((-1, 1), EYES):
-        s += blur(EL(ex, ey, 18, 10, GOLD, 0, rot=sx * -18), 4) + eye(ex, ey, sx)
-    return GE + s
+        s += blur(EL(ex, ey, 20, 12, GOLD2, 0, rot=sx * -18), 5) + eye(ex, ey, sx, glow=False)
+    for (nx, ny), sx in zip(NOSTRILS, (-1, 1)):
+        s += blur(EL(nx, ny, 8, 5, F2, 0), 2.5) + EL(nx + sx * 0.4, ny + 0.3, 3.0, 1.3, F4, 0, rot=sx * -30)
+    return s
 
-def helm_maw():
-    """the molten glow of her throat: along her upper jaw and in her nostrils, not on the cat's face"""
-    s = P(MAWBAND, F2, 0)
-    s += P("M 60 70 C 80 68 104 69 128 80 C 152 69 176 68 196 70 C 176 72 150 73 128 82 C 106 73 80 72 60 70 Z", F3, 0)
+def nostril_fire(rnd, k):
+    """little jets of flame from her nostrils, flickering and leaning out"""
+    s = ""
+    for (nx, ny), sx in zip(NOSTRILS, (-1, 1)):
+        h = 6 + 4 * abs(math.sin(k * 1.9 + sx)) + rnd.uniform(-0.5, 0.5)
+        s += flame(nx + sx * 1.5, ny + 1, h, 3.0, lean=sx * rnd.uniform(4, 7), ink=1.8)
     return s
 
 # ================================================================ cape: Onyxia's wings (behind the cat)
-GW = GRAD("gw", [(0, MEM2), (0.45, MEM1), (0.8, "#5a1a30"), (1, "#b0401a")])
-GW2 = GRAD("gw2", [(0, MEM3), (0.45, MEM2), (0.8, "#7a2a38"), (1, "#d0581c")])
-ROOT = (92, 100)
-def wing_pts(a):
-    """the left wing in pose a (degrees, - lifts it out and up): elbow, wrist, finger tips, where the
-    membrane ends. The wrist sits high out by the canvas corner and the fingers fan down the side."""
-    E, W = (58, 46), (28, 6)
-    tips = [(16, -12), (10, 26), (13, 62), (24, 98)]
-    end = (48, 144)
-    E2, W2 = rot(E, ROOT, a), rot(W, ROOT, a)
-    tips2 = [rot(rot(t, ROOT, a), W2, a * 0.5) for t in tips]
-    return E2, W2, tips2, rot(end, ROOT, a * 0.3)
-
-def trailing(W, tips, end):
+# Rooted at the cat's shoulder blades, rising in a V. The beat lifts the arm and the upper fingers while the
+# lowest finger and the trailing edge stay put, so every beat frame covers the resting pose (the cape's
+# own drawing, which is what shows with animations off: spread, not folded away).
+GW = GRAD("ogw", [(0, "#1a0f2c"), (0.3, "#301858"), (0.7, "#45208a"), (1, "#5a2cb0")], x1=1, y1=1, x2=0, y2=0)
+GW2 = GRAD("ogw2", [(0, (DEEP2, 0)), (0.5, DEEP2), (1, "#7a44d8")], x1=1, y1=1, x2=0, y2=0)
+ROOT = (98, 112)
+END = (64, 150)
+# (angle in degrees, distance from ROOT) of the wrist and the four finger tips, resting and raised. Raised,
+# each finger swings up past where the finger above it rested and reaches further, so every beat frame
+# covers the resting wing
+WING_REST = [(-124, 76), (-128, 100), (-146, 94), (-164, 76), (-182, 60)]
+WING_UP = [(-108, 84), (-112, 116), (-128, 108), (-148, 96), (-172, 82)]
+def wing_pts(lift):
+    """the left wing, lift 0 (resting) .. 1 (raised): wrist and finger tips from the top one down"""
     out = []
-    prev = tips[0]
-    for t in tips[1:] + [end]:
-        mx_, my_ = (prev[0] + t[0]) / 2.0, (prev[1] + t[1]) / 2.0
-        out.append(((mx_ + (W[0] - mx_) * 0.24, my_ + (W[1] - my_) * 0.24), t))
-        prev = t
-    return out
+    for (a0, r0), (a1, r1) in zip(WING_REST, WING_UP):
+        a, r = math.radians(a0 + (a1 - a0) * lift), r0 + (r1 - r0) * lift
+        out.append((ROOT[0] + r * math.cos(a), ROOT[1] + r * math.sin(a)))
+    return out[0], out[1:]
 
-def wing(a):
-    E, W, tips, end = wing_pts(a)
+def wing_outline(W, tips, scale=1.0):
     R = ROOT
-    d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f L %.1f %.1f L %.1f %.1f" % (R + (E[0] + 4, E[1] - 6) + E + W + tips[0])
-    tr = trailing(W, tips, end)
-    for c, t in tr: d += " Q %.1f %.1f %.1f %.1f" % (c + t)
-    d += " L %.1f %.1f Z" % (R[0] + 4, R[1] + 50)
+    sc = lambda p: (R[0] + (p[0] - R[0]) * scale, R[1] + (p[1] - R[1]) * scale)
+    W, tips = sc(W), [sc(t) for t in tips]
+    E = ((R[0] + W[0]) / 2 + 6, (R[1] + W[1]) / 2 - 6)
+    d = "M %.1f %.1f Q %.1f %.1f %.1f %.1f L %.1f %.1f" % (R + E + W + tips[0])
+    trail = "M %.1f %.1f" % tips[0]
+    prev = tips[0]
+    for t in tips[1:] + [END]:
+        mx_, my_ = (prev[0] + t[0]) / 2.0, (prev[1] + t[1]) / 2.0
+        c = (mx_ + (W[0] - mx_) * 0.2, my_ + (W[1] - my_) * 0.2)
+        d += " Q %.1f %.1f %.1f %.1f" % (c + t)
+        trail += " Q %.1f %.1f %.1f %.1f" % (c + t)
+        prev = t
+    d += " L %.1f %.1f Z" % (R[0] - 4, R[1] + 30)
+    return d, W, tips, E, trail
+
+def wing(lift, scale=1.0):
+    d, W, tips, E, trail = wing_outline(*wing_pts(lift), scale=scale)
+    R = ROOT
     gid = uid("wc")
-    s = halo(d, MEM3, 8, 6, 0.75)
-    s += P(d, gfill("gw"), 4.5)
-    s += '<clipPath id="%s"><path d="%s"/></clipPath>' % (gid, d)
-    # lighter panels of membrane between every other pair of fingers, and fine veins
+    s = halo(d, RIM, 7, 3.2, 0.85)
+    s += P(d, url("ogw"), 4.2)
+    s += '<defs><clipPath id="%s"><path d="%s"/></clipPath></defs>' % (gid, d)
+    # lighter violet panels between every other pair of fingers, fading towards the trailing edge
     panels = ""
-    allt = tips + [end]
+    allt = tips + [END]
     for i in range(len(allt) - 1):
         p0, p1 = allt[i], allt[i + 1]
-        c = tr[i][0]
         if i % 2 == 0:
-            panels += '<path d="M %.1f %.1f L %.1f %.1f Q %.1f %.1f %.1f %.1f Z" fill="url(#gw2)" opacity=".9"/>' % (W + p0 + c + p1)
-        vx, vy = (p0[0] + p1[0]) / 2.0 * 0.7 + W[0] * 0.3, (p0[1] + p1[1]) / 2.0 * 0.7 + W[1] * 0.3
-        panels += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (W + ((W[0] + vx) / 2 + 3, (W[1] + vy) / 2) + (vx, vy)), MEM3, 1.2, .6)
+            panels += '<path d="M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" fill="url(#ogw2)" opacity=".8"/>' % (W + p0 + p1)
+    # a faint warm glow from the fire below along the trailing edge
+    panels += blur(LN(trail, RIM, 6, .7), 2.5)
     s += '<g clip-path="url(#%s)">%s</g>' % (gid, panels)
-    # firelight on the membrane along the scalloped trailing edge
-    glow = ""
-    prev = tips[0]
-    for i, (c, t) in enumerate(tr):
-        glow += LN("M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (prev + c + t), F2, 8, 0.45 + 0.12 * i)
-        prev = t
-    s += '<g clip-path="url(#%s)">%s</g>' % (gid, blur(glow, 3))
-    # finger bones from the wrist
+    s += LN(trail, RIM2, 2.0, .95)
+    # finger bones from the wrist: black, a violet rim
     for t in tips:
-        dd = "M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (W + ((W[0] + t[0]) / 2 + 5, (W[1] + t[1]) / 2 - 2) + t)
-        s += LN(dd, INK, 7) + LN(dd, K2, 3.6) + LN(dd, RIM, 1.3, .8)
-    # the arm along the leading edge, knuckles and the thumb claw at the wrist
-    ad = "M %.1f %.1f Q %.1f %.1f %.1f %.1f L %.1f %.1f" % (R + (E[0] + 4, E[1] - 6) + E + W)
-    s += LN(ad, INK, 13) + LN(ad, K2, 8) + LN(ad, RIM, 2.4, .95)
-    s += CI(E[0], E[1], 5.5, K2, 3) + CI(W[0], W[1], 6, K2, 3)
-    th = rot((W[0] + 8, W[1] - 16), W, a * 0.6)
-    s += P("M %.1f %.1f Q %.1f %.1f %.1f %.1f L %.1f %.1f Z" % (W[0] - 4, W[1] - 2, W[0] - 2, W[1] - 12, th[0], th[1], W[0] + 5, W[1] + 1), gfill("gb"), 2.6)
-    # hooked claws on the finger tips
-    for t in tips[1:3]:
-        s += P("M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (t[0] - 3, t[1] - 3, t[0] - 4, t[1] + 7, t[0] + 3, t[1]), gfill("gb"), 2)
-    # the edge glow (drawn outside the cel shading): molten along the trailing edge
-    trail = "M %.1f %.1f" % tips[0]
-    for c, t in tr: trail += " Q %.1f %.1f %.1f %.1f" % (c + t)
-    edge = blur(LN(ad, VIO, 10, .9), 4) + blur(LN(trail, F1, 10, 1), 4) + blur(LN(trail, F3, 3, .9), 1.5)
-    return s, edge
+        dd = "M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (W + ((W[0] + t[0]) / 2 + 3, (W[1] + t[1]) / 2 + 2) + t)
+        s += LN(dd, INK, 6.5) + LN(dd, K2, 3.4) + LN(dd, RIM, 1.5, .95)
+    # the arm along the leading edge, the wrist knuckle and its bone thumb claw
+    ad = "M %.1f %.1f Q %.1f %.1f %.1f %.1f" % (R + E + W)
+    s += LN(ad, INK, 12) + LN(ad, K2, 7.5) + LN(ad, RIM, 2.2, .95)
+    s += CI(W[0], W[1], 5.5, K2, 3)
+    th = (W[0] + 4, W[1] - 13)
+    s += P("M %.1f %.1f Q %.1f %.1f %.1f %.1f L %.1f %.1f Z" % (W[0] - 4, W[1] - 2, W[0] - 3, W[1] - 10, th[0], th[1], W[0] + 4, W[1] - 1), url("ogb"), 2.4)
+    # hooked bone claws on the finger tips
+    for t in tips[:3]:
+        s += P("M %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (t[0] - 2.5, t[1] + 2, t[0] - 1, t[1] - 6, t[0] + 3, t[1] + 1), url("ogb"), 2)
+    return s
 
-def wings(a):
-    gl, el = wing(a)
-    gr, er = wing(a)
-    return GW + GW2 + GB + gl + mirror(gr, 128), el + mirror(er, 128)
+def wings(lift, scale=1.0):
+    return DEFS_ALL + GW + GW2 + wing(lift, scale) + mirror(wing(lift, scale), 128)
 
-def wings_folded():
-    """the cape without animation: her wings folded tight behind the cat's shoulders, a black wing joint with
-    a bone claw and a fold of violet membrane (every beat frame covers it, so it never shows under them)"""
-    s = GW + GW2 + GB
-    d = "M 92 100 C 74 104 62 116 56 132 L 62 133 L 64 141 L 70 137 L 75 143 L 79 135 C 81 122 86 110 94 104 Z"
-    w = P(d, gfill("gw2"), 4)
-    w += LN("M 90 102 C 76 108 64 118 58 130", K2, 4.4) + LN("M 90 102 C 76 108 64 118 58 130", RIM, 1.6, .9)
-    w += LN("M 62 133 L 64 141 L 70 137 L 75 143 L 79 135", F1, 2.2, .9)
-    w += P("M 90 102 L 82 92 L 96 99 Z", gfill("gb"), 2.2)
-    return s + w + mirror(w, 128)
+BEAT = [0.0, 0.55, 1.0]
 
-def wing_frame(a):
-    body, edge = wings(a)
-    return edgefade(edge + '<g filter="url(#cel)">%s</g>' % body)
-
-# ================================================================ shoulders: dragonscale spaulders (body space)
+# ================================================================ shoulders: clawed wing-joint spaulders
 def spaulder_dome():
     cx, cy = SH_C
-    return "M %d %d C %d %d %d %d %d %d C %d %d %d %d %d %d C %d %d %d %d %d %d Z" % (
-        cx + 30, cy + 12, cx + 32, cy - 18, cx + 8, cy - 32, cx - 16, cy - 30,
-        cx - 44, cy - 28, cx - 56, cy - 4, cx - 50, cy + 18, cx - 32, cy + 34, cx + 6, cy + 30, cx + 30, cy + 12)
+    return ("M %d %d C %d %d %d %d %d %d C %d %d %d %d %d %d C %d %d %d %d %d %d Z" % (
+        cx + 26, cy + 10, cx + 28, cy - 14, cx + 8, cy - 24, cx - 10, cy - 22,
+        cx - 30, cy - 20, cx - 40, cy - 4, cx - 36, cy + 12, cx - 26, cy + 28, cx + 4, cy + 28, cx + 26, cy + 10))
 
+def SEAM(cx, cy): return "M %d %d C %d %d %d %d %d %d" % (cx - 32, cy + 8, cx - 20, cy + 2, cx - 4, cy + 6, cx + 16, cy - 4)
 def spaulder():
     cx, cy = SH_C
-    s = GK + GB
     f = lambda p: (cx + p[0], cy + p[1])
-    # two hooked dragon claws curving out from the pauldron
-    s += bhorn(f((-50, 2)), f((-46, -14)), f((-62, 8)), f((-58, -8)), f((-60, 0)), rings=1, ink=3.8, tipfrom=0.7)
-    s += bhorn(f((-34, -24)), f((-20, -30)), f((-50, -36)), f((-30, -42)), f((-52, -50)), rings=1, ink=3.6, tipfrom=0.7)
+    s = DEFS_ALL
+    # two great curved claws rising from the joint, up and out above the shoulder line
+    s += horn(f((-30, -14)), f((-16, -22)), f((-50, -26)), f((-34, -34)), f((-40, -48)), rings=2, ink=3.6)
+    s += horn(f((-40, 0)), f((-34, -14)), f((-58, -6)), f((-44, -16)), f((-50, -28)), rings=1, ink=3.4)
     dome = spaulder_dome()
-    s += gloss(dome, warm=WARM, k=(4, 4.6), ink=0)
-    s += '<clipPath id="onypaul"><path d="%s"/></clipPath>' % dome
-    s += dscales(cx - 60, cy - 36, cx + 34, cy + 32, 8, fill="none", rim="#3a3050", clip="onypaul")
-    s += LN("M %d %d C %d %d %d %d %d %d" % (cx - 46, cy - 10, cx - 38, cy - 24, cx - 18, cy - 30, cx + 4, cy - 26), RIM2, 2.8)
-    s += LN("M %d %d C %d %d %d %d" % (cx - 40, cy - 16, cx - 32, cy - 22, cx - 20, cy - 25), GLOSS, 2.6, .7)
-    # bone rim with fangs and a molten core
-    hem = "M %d %d C %d %d %d %d %d %d" % (cx - 50, cy + 18, cx - 34, cy + 36, cx + 4, cy + 34, cx + 30, cy + 12)
-    s += LN(hem, INK, 10) + LN(hem, BONE2, 6)
-    for t in (0.16, 0.38, 0.6, 0.82):
-        x, y = cub((cx - 50, cy + 18), (cx - 34, cy + 36), (cx + 4, cy + 34), (cx + 30, cy + 12), t)
-        s += fang(x, y + 1, 9, 3)
-    # a molten seam between the scales
-    s += LN("M %d %d C %d %d %d %d %d %d" % (cx - 44, cy + 8, cx - 28, cy + 2, cx - 10, cy + 6, cx + 14, cy - 4), "#2a0a06", 5) + LN("M %d %d C %d %d %d %d %d %d" % (cx - 44, cy + 8, cx - 28, cy + 2, cx - 10, cy + 6, cx + 14, cy - 4), F1, 2.4)
-    s += P(dome, "none", 5)
+    s += halo(dome, RIM, 4, 2.5, 0.45)
+    s += gloss(dome, k=(2.4, 2.8), ink=0, hi=(cx - 14, cy - 12, 16, 8))
+    s += LN("M %d %d C %d %d %d %d %d %d" % (cx - 32, cy - 8, cx - 24, cy - 18, cx - 10, cy - 22, cx + 6, cy - 19), RIM2, 1.8, .9)
+    # one molten seam
+    s += LN(SEAM(cx, cy), "#2a0a06", 5) + LN(SEAM(cx, cy), F1, 2.4) + LN(SEAM(cx, cy), F3, 1.0, .8)
+    # a bone claw hooked over the front edge
+    s += fang(cx - 8, cy + 26, 10, 3.4, lean=-2)
+    s += P(dome, "none", 4.5)
     return BOTH(s)
 
 def spaulder_glow():
     cx, cy = SH_C
-    d = "M %d %d C %d %d %d %d %d %d" % (cx - 44, cy + 8, cx - 28, cy + 2, cx - 10, cy + 6, cx + 14, cy - 4)
-    return BOTH(blur(LN(d, F1, 7), 3) + LN(d, F3, 2))
+    return BOTH(blur(LN(SEAM(cx, cy), F1, 7), 3) + LN(SEAM(cx, cy), F3, 2))
 
-def spaulder_rims():
-    cx, cy = SH_C
-    return BOTH('<clipPath id="onypaulm"><path d="%s"/></clipPath>' % spaulder_dome()
-                + dscales(cx - 60, cy - 36, cx + 34, cy + 32, 8, clip="onypaulm", rims_only=True, rimw=2.4)
-                + LN("M %d %d C %d %d %d %d %d %d" % (cx - 46, cy - 10, cx - 38, cy - 24, cx - 18, cy - 30, cx + 4, cy - 26), "#ffffff", 4))
+# ================================================================ chest: glossy black dragonscale, molten chevrons
+CHEV = [(130, 14), (143, 13), (156, 12), (169, 10.5), (182, 9), (194, 7)]
+def chev(y, hw, dy=6):
+    return "M %.1f %.1f L 128 %.1f L %.1f %.1f L %.1f %.1f L 128 %.1f L %.1f %.1f Z" % (
+        128 - hw, y, y + dy, 128 + hw, y, 128 + hw, y + 9, y + 9 + dy, 128 - hw, y + 9)
 
-# ================================================================ chest: dragonscale with molten belly plates
-PLATES = [(126, 24, 14), (142, 25, 14), (158, 25, 14), (174, 24, 14), (190, 21, 13)]
 def chest():
-    s = GK + P(BODY_OUT, gfill("gk"), 5)
-    s += dscales(54, 108, 206, 216, 8.5, fill="none", rim="#3a2f52", clip="chestclip")
-    # the belly plates down the middle, dark seams between them that glow faintly
-    s += P("M 104 124 L 152 124 L 148 208 L 108 208 Z", "#3a0c08", 0)
-    for y, hw, h in PLATES:
-        d = "M %d %d L %d %d C %d %d %d %d %d %d C %d %d %d %d %d %d Z" % (
-            128 - hw, y, 128 + hw, y, 128 + hw + 1, y + h * 0.7, 128 + hw * 0.5, y + h + 1, 128, y + h + 1,
-            128 - hw * 0.5, y + h + 1, 128 - hw - 1, y + h * 0.7, 128 - hw, y)
-        s += P(d, "#2a2136", 3)
-        s += LN("M %d %d Q %d %d %d %d" % (128 - hw + 5, y + 4, 128, y + 2, 128 + hw - 5, y + 4), SHEEN, 2.2, .9)
-    # rim light down the sides of the breastplate
-    s += LN("M 74 122 Q 58 160 62 210", RIM, 2.4, .8) + LN("M 182 122 Q 198 160 194 210", RIM, 2.4, .5)
-    # collar of fangs at the neck
-    for dx in (-36, -24, -12, 12, 24, 36):
-        s += fang(128 + dx, 120 + abs(dx) * -0.08, 8 - abs(dx) * 0.06, 2.8)
+    s = DEFS_ALL + gloss(BODY_OUT, k=(2.4, 2.8), ink=5, hi=(98, 140, 24, 18))
+    # a few broad scale rows on each side (no fine mesh): soft and low in contrast
+    sc = ""
+    for y in (140, 164, 188):
+        for x0 in (74, 92):
+            sc += LN("M %d %d Q %d %d %d %d" % (x0, y, x0 + 8, y + 9, x0 + 16, y), K3, 2.0, .6)
+    s += sc + mirror(sc, 128)
+    # the molten belly: narrow chevron scales tapering to a point, deep red to orange, glowing seams
+    s += P("M 113 128 L 143 128 L 140 200 L 128 212 L 116 200 Z", "#1c0705", 0)
+    for i, (y, hw) in enumerate(CHEV):
+        t = i / float(len(CHEV) - 1)
+        col = "#%02x%02x%02x" % (int(0x5a + (0x86 - 0x5a) * t), int(0x10 + (0x24 - 0x10) * t), int(0x0c + 0x04 * t))
+        s += P(chev(y, hw), col, 2.2)
+        s += LN("M %.1f %.1f L 128 %.1f L %.1f %.1f" % (128 - hw + 3, y + 2.5, y + 7.5, 128 + hw - 3, y + 2.5), "#ff8a40", 1.0, .35)
+    # a thin violet rim down the sides of the breastplate
+    s += LN("M 76 122 Q 60 160 63 208", RIM, 1.8, .8) + LN("M 180 122 Q 196 160 193 208", RIM, 1.6, .45)
     s += P(BODY_OUT, "none", 5)
     return s
 
-def chest_rims():
-    return dscales(54, 108, 206, 216, 8.5, clip="chestclip", rims_only=True, rimw=2.4)
-
 def chest_glow():
     s = ""
-    for y, hw, h in PLATES:
-        s += LN("M %d %d Q %d %d %d %d" % (128 - hw + 2, y + h - 1, 128, y + h + 4, 128 + hw - 2, y + h - 1), F1, 4)
-    return blur(s, 2.5) + blur(P("M 108 126 L 148 126 L 144 206 L 112 206 Z", F1, 0), 6)
+    for y, hw in CHEV:
+        s += LN("M %.1f %.1f L 128 %.1f L %.1f %.1f" % (128 - hw + 1, y + 10, y + 16, 128 + hw - 1, y + 10), F1, 2.4)
+    return blur(s, 1.6) + blur(P("M 118 130 L 138 130 L 136 198 L 128 206 L 120 198 Z", F1, 0), 5)
 
-# ================================================================ weapon: Broodfang Reaver (right paw, held out wide)
-# gripped at the outer edge of the paw and leaning out, so the haft passes outside her jaw and the blade,
-# a great curved fang of bone with a molten edge, stands out over the right spaulder
-GRIP = 'transform="rotate(-14) translate(32 6) rotate(10)"'
-HAFT_TOP = -116
-BLADE = ("M 4 -116 C 18 -130 32 -122 34 -98 C 28 -86 26 -68 30 -48 C 22 -54 16 -50 13 -42 "
-         "C 10 -48 7 -52 4 -50 Z")
-EDGE = [((34, -98), (28, -86), (26, -68), (30, -48)), ((30, -48), (22, -54), (16, -50), (13, -42))]
+# ================================================================ weapon: Broodfang Reaver (right paw)
+# Held up on the cat's right, leaning out, so the haft runs outside the cat's face and her jaw and the head
+# stands beside the shoulder under the right wing: an obsidian crescent with a molten edge.
+GRIP = 'transform="translate(5 0) rotate(9)"'
+HAFT_TOP = -124
+BLADE = ("M 3 -134 C 18 -134 27 -120 28 -100 C 29 -82 23 -66 11 -58 C 13 -70 12 -80 9 -86 "
+         "C 7 -89 5 -90 3 -90 Z")
+EDGE = (((3, -134), (18, -134), (27, -120), (28, -100)), ((28, -100), (29, -82), (23, -66), (11, -58)))
 def HOLD(s): return '<g %s>%s</g>' % (GRIP, s)
 def axe():
-    s = GB
-    # haft: black, bound in bone
-    s += RC(-5.5, HAFT_TOP, 11, 150, K2, 4, 4)
-    s += LN("M -2 %d L -2 30" % (HAFT_TOP + 8), SHEEN, 1.6, .8)
-    for yy in (-30, -14, 8): s += RC(-7.5, yy, 15, 7, gfill("gb"), 3, 2.6)
-    s += P("M -7 34 L 0 46 L 7 34 Z", gfill("gb"), 2.6)
-    # the blade: polished bone, a black spine, its whole outer edge molten
-    s += P(BLADE, gfill("gb"), 4.5)
-    s += P("M 4 -116 C 13 -125 23 -126 29 -118 C 20 -112 12 -104 4 -96 Z", K1, 0)
-    for a_, b_ in (((10, -98), (26, -94)), ((10, -82), (24, -76)), ((10, -66), (22, -60))):
-        s += LN("M %d %d L %d %d" % (a_ + b_), BONED, 2.2)
+    s = DEFS_ALL
+    # haft: plain black, two wraps
+    s += RC(-4.5, HAFT_TOP, 9, 138, K2, 4, 4)
+    s += LN("M -1.5 %d L -1.5 8" % (HAFT_TOP + 8), RIM, 1.4, .7)
+    for yy in (-50, -12): s += RC(-6.5, yy, 13, 9, BONE2, 2.5, 2.8)
+    s += P("M -6 14 L 0 22 L 6 14 Z", K2, 2.6)
+    # the blade: a big obsidian crescent, glossy, a molten cutting edge
+    s += halo(BLADE, F1, 5, 3, 0.5)
+    s += gloss(BLADE, k=(2.2, 2.2), ink=0, hi=(11, -114, 7, 14))
     for e in EDGE:
         dd = "M %.1f %.1f C %.1f %.1f %.1f %.1f %.1f %.1f" % (e[0] + e[1] + e[2] + e[3])
-        s += LN(dd, F1, 8) + LN(dd, F3, 3.4) + LN(dd, F4, 1.4)
+        s += LN(dd, F1, 6.5) + LN(dd, F3, 2.8) + LN(dd, F4, 1.1)
     s += P(BLADE, "none", 4.5)
-    # a back spike and the fang spike on top
-    s += bhorn((-4, -104), (-4, -86), (-24, -104), (-14, -92), (-32, -86), rings=0, ink=3.2)
-    s += bhorn((-6, HAFT_TOP + 2), (6, HAFT_TOP + 2), (-8, HAFT_TOP - 16), (6, HAFT_TOP - 14), (-2, HAFT_TOP - 30), rings=1, ink=3.4)
-    # the socket: a black claw grip
-    s += RC(-10, HAFT_TOP - 4, 20, 50, K1, 5, 4)
-    s += LN("M -4 %d L -4 %d" % (HAFT_TOP + 2, HAFT_TOP + 40), RIM, 1.8, .8)
+    # a back spike, the top spike and the socket
+    s += spike((-3, -116), (-3, -104), (-13, -114), (-17, -120), ink=3.0)
+    s += spike((-4, HAFT_TOP - 10), (4, HAFT_TOP - 10), (-2, HAFT_TOP - 18), (0, HAFT_TOP - 26), ink=3.0)
+    s += RC(-7.5, HAFT_TOP - 14, 15, 38, K1, 4, 4)
+    s += LN("M -3.5 %d L -3.5 %d" % (HAFT_TOP - 8, HAFT_TOP + 18), RIM, 1.5, .85)
     return RHAND(HOLD(s))
 
 def axe_glow():
     s = ""
-    for e in EDGE: s += LN("M %.1f %.1f C %.1f %.1f %.1f %.1f %.1f %.1f" % (e[0] + e[1] + e[2] + e[3]), F2, 10)
-    return edgefade(RHAND(HOLD(blur(s, 3))))
+    for e in EDGE: s += LN("M %.1f %.1f C %.1f %.1f %.1f %.1f %.1f %.1f" % (e[0] + e[1] + e[2] + e[3]), F2, 8)
+    return RHAND(HOLD(blur(s, 2.5)))
 
 def axe_flames(rnd, k):
     s = ""
-    for t in (0.05, 0.35, 0.65, 0.95):
+    for i, t in enumerate((0.15, 0.5, 0.85)):
         x, y = cub(*(EDGE[0] + (t,)))
-        s += flame(x - 2, y + 4, 20 * (0.7 + rnd.random() * 0.6), 4.6, lean=rnd.uniform(-8, -1), ink=2.4)
-    x, y = cub(*(EDGE[1] + (0.5,)))
-    s += flame(x, y + 4, 13 * (0.7 + rnd.random() * 0.6), 4.4, lean=rnd.uniform(-2, 4), ink=2.4)
-    return edgefade(RHAND(HOLD(s)))
+        s += flame(x - 1, y + 3, 11 * (0.7 + 0.5 * abs(math.sin(k * 1.7 + i * 2.1))) * rnd.uniform(0.9, 1.1), 3.6, lean=rnd.uniform(-5, -1), ink=2.2)
+    return RHAND(HOLD(s))
 
-# ================================================================ aura: a sea of dragonfire around the cat
+# ================================================================ aura: Deep Breath, a pool of dragonfire
 def tongue(x, y, h, w, lean, curl, ink=3.0, cols=FIRE_COLS):
     """a tall tongue of fire: wide at the ground, an S-bend, the tip curling over by curl"""
     out = ""
-    for k, (s, col) in enumerate(zip((1.0, 0.74, 0.5, 0.28), cols)):
+    for k, (s, col) in enumerate(zip((1.0, 0.72, 0.48, 0.26), cols)):
         hh, ww = h * s, w * s
-        by = y - h * (1 - s) * 0.12
+        by = y - h * (1 - s) * 0.1
         tx, ty = x + lean * s + curl * s, by - hh
         d = ("M %.1f %.1f C %.1f %.1f %.1f %.1f %.1f %.1f C %.1f %.1f %.1f %.1f %.1f %.1f "
              "C %.1f %.1f %.1f %.1f %.1f %.1f C %.1f %.1f %.1f %.1f %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (
@@ -512,155 +466,111 @@ def tongue(x, y, h, w, lean, curl, ink=3.0, cols=FIRE_COLS):
         out += P(d, col, ink if k == 0 else 0)
     return out
 
-# ---- Deep Breath: her fire rolls up both sides of the cat from behind, in a four-frame life: it surges
-# up from the ground, swells, rolls over at the top in a curling crest with embers, then the crest breaks
-# off as a fireball that goes up in smoke while the next surge starts low. The two sides run half a cycle
-# apart, so one side roars while the other gathers.
-PLUME = [(48, 236), (34, 212), (24, 182), (20, 150), (22, 124), (32, 104), (46, 92)]
-def stream(pts, w0, w1, wob, rnd, ph):
-    """a flame ribbon along pts, w0 wide at the start to w1 at the end, wobbling edges"""
-    n = len(pts)
-    nm = normals(pts)
-    L, R = [], []
-    for i, ((x, y), (nx, ny, tx, ty)) in enumerate(zip(pts, nm)):
-        t = i / float(max(1, n - 1))
-        w = (w0 + (w1 - w0) * t) / 2.0
-        wl = w * (1 + wob * math.sin(i * 1.7 + ph + rnd.uniform(-.3, .3)))
-        wr = w * (1 + wob * math.sin(i * 2.1 + ph * 1.3 + 1.7 + rnd.uniform(-.3, .3)))
-        L.append((x + nx * wl, y + ny * wl)); R.append((x - nx * wr, y - ny * wr))
-    return pts_d(smooth(L, 2) + smooth(R, 2)[::-1], True)
+def sheet(x0, x1, y, peaks, depth=8, ink=2.8, cols=FIRE_COLS):
+    """a ragged sheet of fire along the ground from x0 to x1: one shape with peaks (x, height, lean) of
+    different heights and shallow valleys between them, in four layers from red to a white-hot core"""
+    out = ""
+    for k, (sc, col) in enumerate(zip((1.0, 0.74, 0.5, 0.26), cols)):
+        cx = (x0 + x1) / 2.0
+        pull = lambda x: cx + (x - cx) * (0.55 + 0.45 * sc)
+        yb = y - (1 - sc) * 3
+        pk = [(pull(px), yb - h * sc, lean * sc, h * sc) for px, h, lean in peaks]
+        start, end = (pull(x0), yb), (pull(x1), yb)
+        d = "M %.1f %.1f" % start
+        prev = start
+        for i, (px, ty, lean, h) in enumerate(pk):
+            if i + 1 < len(pk):
+                nx, nh = pk[i + 1][0], pk[i + 1][3]
+                valley = ((px + nx) / 2.0, yb - min(h, nh) * 0.28)
+            else:
+                valley = end
+            d += " C %.1f %.1f %.1f %.1f %.1f %.1f" % (prev[0] + (px - prev[0]) * 0.55, prev[1], px - lean * 0.4 - 1, ty + h * 0.45, px + lean, ty)
+            d += " C %.1f %.1f %.1f %.1f %.1f %.1f" % (px + lean * 0.2 + 1, ty + h * 0.45, valley[0] - (valley[0] - px) * 0.55, valley[1], valley[0], valley[1])
+            prev = valley
+        d += " Q %.1f %.1f %.1f %.1f Z" % (cx, yb + depth * sc, start[0], start[1])
+        out += P(d, col, ink if k == 0 else 0)
+    return out
 
-def fireball(x, y, r, rnd, ink=3.0):
-    """a round puff of fire with licking edges"""
-    s = ""
-    for k, (sc, col) in enumerate(zip((1.0, 0.76, 0.52, 0.28), (F1, F2, F3, F4))):
-        pts = []
-        for i in range(14):
-            a = i / 14.0 * 2 * math.pi
-            rr = r * sc * (1 + (0.22 if i % 2 == 0 else -0.05) * (1 if k == 0 else 0.5) + rnd.uniform(-0.06, 0.06))
-            pts.append((x + math.cos(a) * rr, y + math.sin(a) * rr - (r * sc * 0.35 if math.sin(a) < -0.3 else 0)))
-        s += P(pts_d(smooth(pts + [pts[0]], 2), True), col, ink if k == 0 else 0)
-    return s
-
-def puff(x, y, r, rnd, col=SMOKE_C, op=0.9):
-    s = ""
-    for i in range(6):
-        a = i / 6.0 * 2 * math.pi + rnd.uniform(-.3, .3)
-        s += '<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s" opacity="%.2f"/>' % (x + math.cos(a) * r * 0.55, y + math.sin(a) * r * 0.45, r * rnd.uniform(0.5, 0.7), col, op)
-    return blur(s, 1.5)
-
-def fire_ribbon(pts, w0, w1, rnd, ph, wob=0.16):
-    s = blur(P(stream(pts, w0 * 1.25, w1 * 1.25, 0.1, rnd, ph), F2, 0), 5)
-    for col, sc in ((F1, 1.0), (F2, 0.74), (F3, 0.48), (F4, 0.22)):
-        s += P(stream(pts, w0 * sc, w1 * sc, wob, rnd, ph), col, 3 if col == F1 else 0)
-    return s
-
-def plume_side(rnd, k):
-    pts = smooth(PLUME, 6)
-    n = len(pts)
-    s = ""
-    if k == 0:      # a low surge from the ground
-        part = pts[: int(n * 0.36)]
-        s += fire_ribbon(part, 34, 16, rnd, 0.0)
-    elif k == 1:    # swelling up the side
-        part = pts[: int(n * 0.7)]
-        s += fire_ribbon(part, 36, 22, rnd, 1.0)
-        e = part[-1]
-        s += fireball(e[0] + 2, e[1], 13, rnd)
-    elif k == 2:    # rolling over at the top: the whole plume, a curling crest, embers flying
-        s += fire_ribbon(pts, 38, 24, rnd, 2.0, wob=0.2)
-        e = pts[-1]
-        s += fireball(e[0], e[1] - 2, 17, rnd)
-        for _ in range(6):
-            i = rnd.randrange(n // 2, n)
-            s += CI(pts[i][0] + rnd.uniform(-16, 16), pts[i][1] + rnd.uniform(-18, 6), rnd.uniform(1.4, 2.4), F3, 0)
-    else:           # the crest breaks off as a fireball and goes up in smoke; the next surge starts low
-        part = pts[: int(n * 0.22)]
-        s += fire_ribbon(part, 30, 18, rnd, 3.0)
-        tail = pts[int(n * 0.55): int(n * 0.85)]
-        for col, sc in ((F1, 1.0), (F2, 0.55)):
-            s += P(stream(tail, 6 * sc, 16 * sc, 0.25, rnd, 3.0), col, 2.4 if col == F1 else 0)
-        e = pts[-1]
-        s += puff(e[0] + 2, e[1] - 16, 20, rnd) + fireball(e[0] + 2, e[1] - 10, 10, rnd, ink=2.4)
-        for _ in range(7):
-            s += CI(e[0] + rnd.uniform(-20, 20), e[1] + rnd.uniform(-36, 4), rnd.uniform(1.2, 2.2), F3, 0)
-    return s
-
-def deep_breath(rnd, k):
-    """frame k: the left plume at phase k, the right one half a cycle on"""
-    left = plume_side(rnd, k)
-    right = plume_side(random.Random(rnd.random()), (k + 2) % 4)
-    return left + mirror(right, 128)
-
-# behind the cat: (x, height, width) of each tongue, tallest at the sides, varied, tilting outwards
-WALL = [(40, 70, 15), (62, 56, 13), (86, 44, 12), (110, 32, 11), (146, 36, 11), (170, 48, 12), (194, 60, 13), (216, 74, 15)]
-def firewall(rnd, k):
-    s = blur('<ellipse cx="128" cy="212" rx="118" ry="16" fill="%s" opacity=".85"/>' % F1, 6)
-    s += blur('<ellipse cx="128" cy="216" rx="90" ry="9" fill="%s" opacity=".9"/>' % F3, 5)
-    s += blur('<ellipse cx="128" cy="180" rx="124" ry="64" fill="%s" opacity=".3"/>' % F1, 14)
+# (x, height, half width, lean sign) of the tall tongues: the tallest on the left, rising beside the
+# spaulder into the gap under the wing; two on the right under the axe head, and a small one on the left
+TONGUES = [(44, 108, 12, -1), (62, 50, 9, -1), (196, 50, 9, 1), (212, 78, 12, 1)]
+def firepool(rnd, k, scale=1.0):
+    """behind the cat: the pool's glow, a sheet of fire and the tall tongues, rising and falling out of step
+    (scale shrinks the flames, for the still pool under them)"""
+    s = blur('<ellipse cx="128" cy="204" rx="84" ry="10" fill="%s" opacity=".95"/>' % F1, 4.5)
+    s += blur('<ellipse cx="128" cy="206" rx="62" ry="5" fill="%s" opacity=".9"/>' % F3, 3.5)
     ph = k * math.pi / 2
-    for i, (x, h, w) in enumerate(WALL):
-        sx = 1 if x > 128 else -1
-        hh = h * (0.86 + 0.16 * math.sin(ph + i * 1.9)) * rnd.uniform(0.94, 1.06)
-        s += tongue(x + rnd.uniform(-2, 2), 224, hh, w, lean=sx * rnd.uniform(4, 14), curl=sx * rnd.uniform(6, 16), ink=3)
-    s += deep_breath(rnd, k)
-    return edgefade(s)
+    pk = [(52, 30 + 8 * math.sin(ph), -3), (74, 22 + 6 * math.sin(ph + 2), -2), (98, 16, 0), (158, 16, 0),
+          (182, 22 + 6 * math.sin(ph + 1), 2), (204, 32 + 8 * math.sin(ph + 3), 3)]
+    pk = [(x, h * scale, l) for x, h, l in pk]
+    s += sheet(40, 216, 212, pk, depth=7, ink=2.8)
+    for i, (x, h, w, sx) in enumerate(TONGUES):
+        hh = h * (0.8 + 0.2 * math.sin(ph + i * 2.3)) * rnd.uniform(0.96, 1.04) * scale
+        s += tongue(x + rnd.uniform(-1, 1), 210, hh, w * (0.6 + 0.4 * scale), lean=sx * rnd.uniform(1, 4), curl=sx * (3 + 6 * abs(math.sin(ph * 0.5 + i))), ink=3)
+    # a flame breaking off the top of the tallest tongue and rising
+    x, h = TONGUES[0][0], TONGUES[0][1]
+    if k < 3 and scale == 1.0: s += flame(x - 1, 210 - h * 0.84 - 8 - k * 7, 13 - k * 3, 4.6 - k, lean=-1, ink=2.2)
+    return s
 
-def groundfire(rnd, k):
-    """in front: a low, ragged lip of flames along the ground, licking higher at the sides"""
-    s = ""
-    for x, hmax in ((22, 46), (36, 30), (220, 30), (234, 46)):
-        h = hmax * rnd.uniform(0.75, 1.1)
-        sx = 1 if x > 128 else -1
-        s += tongue(x + rnd.uniform(-2, 2), 234, h, 8 + h * 0.1, lean=sx * rnd.uniform(2, 8), curl=sx * rnd.uniform(3, 8), ink=2.6)
-    # clusters of flames along the front, big and small, leaning out from the middle, each frame different
-    for x, h0 in ((48, 30), (60, 14), (72, 20), (94, 12), (112, 24), (126, 10), (142, 18), (162, 12), (184, 26), (198, 14), (210, 22)):
-        h = h0 * (0.75 + 0.5 * abs(math.sin(x * 0.37 + k * 2.1))) * rnd.uniform(0.9, 1.1)
-        sx = 1 if x > 128 else -1
-        s += flame(x + rnd.uniform(-3, 3), 236 - rnd.uniform(0, 4), h, 4.5 + h * 0.16, lean=sx * rnd.uniform(0, 7) + rnd.uniform(-2, 2), ink=2.4)
-    return edgefade(s)
+def frontfire(rnd, k):
+    """in front of the cat's feet: a low ragged sheet of flame with white-hot cores, under the paws"""
+    ph = k * 2.1
+    pk = [(56, 30 + 6 * math.sin(ph), -4), (84, 14 + 4 * math.sin(ph + 1.7), -1), (110, 18 + 4 * math.sin(ph + 2.5), 0),
+          (146, 16 + 4 * math.sin(ph + 3.1), 1), (172, 14 + 4 * math.sin(ph + 0.9), 1), (200, 30 + 6 * math.sin(ph + 4), 4)]
+    return blur('<ellipse cx="128" cy="212" rx="74" ry="5" fill="%s" opacity=".85"/>' % F2, 3) + sheet(44, 212, 218, pk, depth=5, ink=2.6)
+
+def aura_base(path):
+    """the aura's base texture, Art/onyxia_aura.tga: Cat.lua draws it behind the cat at 1.25 times its size,
+    with or without animations, under the animated fire. A still pool of fire with smaller tongues than any
+    flipbook frame (so the frames cover them), so Deep Breath still shows with animations off."""
+    import subprocess, tempfile
+    from PIL import Image
+    from make_art import write_tga
+    work = tempfile.mkdtemp(prefix="onyxia_aura_")
+    body = firepool(random.Random(7), 0, scale=0.74)
+    # the texture covers the 512 canvas and 64 units more all round: body x -32..288, y -48..272
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-32 -48 320 320">%s</svg>' % body
+    open(os.path.join(work, "aura.svg"), "w").write(svg)
+    subprocess.check_call(["node", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "render_svg.js"), work, "256"])
+    write_tga(Image.open(os.path.join(work, "aura.png")).convert("RGBA"), path)
 
 def A(part): return "onyxia_" + part
 
 FIRE_P = {"kind": "particles", "sprite": "a_ember", "blend": "ADD", "color": [1.0, 0.75, 0.3], "color2": [1.0, 0.25, 0.05]}
-SMOKE = {"kind": "particles", "sprite": "a_wisp", "color": [0.36, 0.28, 0.44], "color2": [0.14, 0.11, 0.18], "alpha": 0.75}
-BEAT = [8, 0, -8]
+SMOKE = {"kind": "particles", "sprite": "a_glow", "color": [0.16, 0.12, 0.2], "color2": [0.1, 0.08, 0.12], "alpha": 0.55, "blend": "BLEND"}
 
 SET = {
     "key": "onyxia", "name": "Onyxia's Brood", "realRaid": "ony", "lua": "OnyxiasBrood", "file": "onyxias_brood",
-    "about": "Onyxia's Brood set: Onyxia's head worn as a helm, her wings, dragonscale spaulders and a sea of dragonfire, given whole for killing Onyxia in WoW.",
+    "about": "Onyxia's Brood set: Onyxia's head worn as a helm, her wings, dragonscale spaulders and a pool of dragonfire, given whole for killing Onyxia in WoW.",
     "preview_fur": "fur_cream",
     "pieces": [
-        {"id": "set_onyxia_helm", "slot": "head", "kind": "head", "art": A("helm"), "name": "Head of Onyxia", "rarity": 5,
+        {"id": "set_onyxia_helm", "slot": "head", "kind": "head", "art": A("helm"), "cel": False, "name": "Head of Onyxia", "rarity": 5,
          "icon": "INV_Misc_Head_Dragon_Black", "boss": "Onyxia", "word": "helm",
-         "svg": helm(), "layers": dict(eye=helm_eyes(), mouth=helm_maw(), shine=helm_shine()),
+         "svg": helm(), "layers": dict(eye=helm_eyes(), **frames(3, nostril_fire, seed=1950, name="nf")),
          "anim": [
-             {"kind": "scroll", "sprite": "a_shine", "mask": K(A("helm"), "shine"), "scale": 170, "vx": 34, "vy": 10, "color": [0.8, 0.7, 1.0], "blend": "ADD", "alpha": 0.25},
-             {"kind": "pulse", "key": K(A("helm"), "eye"), "a": [0.4, 1.0], "speed": 1.8, "blend": "ADD"},
-             {"kind": "pulse", "key": K(A("helm"), "mouth"), "a": [0.35, 1.0], "speed": 2.6, "blend": "ADD", "flicker": True},
-             dict(SMOKE, n=4, box=[220, 148, 292, 160], vx=[-10, 10], vy=[-44, -26], life=[1.2, 1.9], size=[16, 28], sway=6, grow=1.8, at="front"),
+             {"kind": "pulse", "key": K(A("helm"), "eye"), "a": [0.15, 0.9], "speed": 1.8, "blend": "ADD"},
+             {"kind": "flip", "keys": [K(A("helm"), "nf%d" % i) for i in range(1, 4)], "fps": 10},
+             dict(SMOKE, n=4, box=[226, 30, 286, 44], vx=[-8, 8], vy=[-24, -14], life=[0.8, 1.2], size=[16, 26], sway=6, grow=1.7, fade=[0.2, 0.5]),
          ]},
-        {"id": "set_onyxia_shoulders", "slot": "shoulder", "kind": "shoulder", "art": A("shoulders"), "name": "Broodmother's Claw Spaulders", "rarity": 4,
+        {"id": "set_onyxia_shoulders", "slot": "shoulder", "kind": "shoulder", "art": A("shoulders"), "cel": False, "name": "Broodmother's Claw Spaulders", "rarity": 4,
          "icon": "INV_Shoulder_18", "boss": "Onyxia", "word": "shoulders",
-         "svg": spaulder(), "layers": {"rims": spaulder_rims(), "glow": spaulder_glow()},
+         "svg": spaulder(), "layers": {"glow": spaulder_glow()},
          "anim": [
-             {"kind": "scroll", "sprite": "a_shine", "mask": K(A("shoulders"), "rims"), "scale": 140, "vx": 30, "vy": 12, "color": [0.75, 0.6, 1.0], "blend": "ADD", "alpha": 0.8},
              {"kind": "pulse", "key": K(A("shoulders"), "glow"), "a": [0.3, 1.0], "speed": 1.8, "blend": "ADD"},
          ]},
-        {"id": "set_onyxia_chest", "slot": "chest", "kind": "chest", "art": A("chest"), "name": "Onyxia Scale Breastplate", "rarity": 4,
+        {"id": "set_onyxia_chest", "slot": "chest", "kind": "chest", "art": A("chest"), "cel": False, "name": "Onyxia Scale Breastplate", "rarity": 4,
          "icon": "INV_Chest_Leather_03", "boss": "Onyxia", "word": "chest",
-         "svg": chest(), "layers": {"rims": chest_rims(), "glow": chest_glow()},
+         "svg": chest(), "layers": {"glow": chest_glow()},
          "anim": [
-             {"kind": "scroll", "sprite": "a_shine", "mask": K(A("chest"), "rims"), "scale": 150, "vx": -26, "vy": 14, "color": [0.75, 0.6, 1.0], "blend": "ADD", "alpha": 0.7},
-             {"kind": "pulse", "key": K(A("chest"), "glow"), "a": [0.35, 0.95], "speed": 1.4, "blend": "ADD"},
+             {"kind": "pulse", "key": K(A("chest"), "glow"), "a": [0.05, 0.4], "speed": 1.4, "blend": "ADD"},
          ]},
-        {"id": "set_onyxia_cape", "slot": "back", "kind": "back", "art": A("cape"), "name": "Wings of the Broodmother", "rarity": 5,
+        {"id": "set_onyxia_cape", "slot": "back", "kind": "back", "art": A("cape"), "cel": False, "name": "Wings of the Broodmother", "rarity": 5,
          "icon": "INV_Misc_Cape_05", "boss": "Onyxia", "word": "wings",
-         "svg": wings_folded(), "layers": {"w%d" % (i + 1): wing_frame(a) for i, a in enumerate(BEAT)},
+         "svg": wings(BEAT[0], 0.94), "layers": {"w%d" % (i + 1): wings(a) for i, a in enumerate(BEAT)},
          "anim": [
              {"kind": "flip", "keys": [K(A("cape"), "w1"), K(A("cape"), "w2"), K(A("cape"), "w3"), K(A("cape"), "w2")], "fps": 5},
          ]},
-        {"id": "set_onyxia_axe", "slot": "main", "kind": "weapon", "art": A("axe"), "name": "Broodfang Reaver", "rarity": 5,
+        {"id": "set_onyxia_axe", "slot": "main", "kind": "weapon", "art": A("axe"), "cel": False, "name": "Broodfang Reaver", "rarity": 5,
          "icon": "INV_Axe_09", "boss": "Onyxia", "word": "axe",
          "svg": axe(), "layers": dict(frames(3, axe_flames), edge=axe_glow()),
          "anim": [
@@ -668,15 +578,16 @@ SET = {
              {"kind": "pulse", "key": K(A("axe"), "edge"), "a": [0.35, 1.0], "speed": 2.6, "blend": "ADD"},
          ]},
         {"id": "set_onyxia_aura", "slot": "effect", "kind": "effect", "art": A("aura"), "name": "Onyxia's Deep Breath", "rarity": 5,
-         "icon": "Spell_Fire_Fire", "boss": "Onyxia", "word": "aura", "glow": (1.0, 0.45, 0.12), "glow_shape": "ground",
-         "fx": {"layer": "back", "anim": "flicker"},
-         "layers": dict(frames(4, firewall), **frames(3, groundfire, seed=2000, name="gf")),
+         "icon": "Spell_Fire_Fire", "boss": "Onyxia", "word": "aura", "glow": (1.0, 0.45, 0.12), "glow_draw": aura_base,
+         "fx": {"layer": "back"},
+         "layers": dict(frames(4, firepool), **frames(3, frontfire, seed=2000, name="gf")),
          "anim": [
-             {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [1.0, 0.42, 0.12], "a": [0.45, 0.85], "speed": 1.6, "blend": "ADD", "at": "behind"},
-             {"kind": "flip", "keys": [K(A("aura"), "fl%d" % i) for i in range(1, 5)], "fps": 6, "at": "behind"},
+             {"kind": "pulse", "sprite": "a_glow", "rect": [48, 24, 416, 380], "color": [0.55, 0.3, 1.0], "a": [0.4, 0.65], "speed": 1.1, "blend": "ADD", "at": "behind"},
+             {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [1.0, 0.42, 0.12], "a": [0.5, 0.85], "speed": 1.6, "blend": "ADD", "flicker": True, "at": "behind"},
+             {"kind": "flip", "keys": [K(A("aura"), "fl%d" % i) for i in range(1, 5)], "fps": 7, "at": "behind"},
              {"kind": "flip", "keys": [K(A("aura"), "gf%d" % i) for i in range(1, 4)], "fps": 10, "at": "front"},
-             dict(FIRE_P, n=8, box=[20, 300, 492, 470], vx=[-14, 14], vy=[-120, -60], life=[0.9, 1.6], size=[10, 18], sway=10, at="front"),
-             dict(SMOKE, n=5, box=[20, 60, 492, 300], vx=[-10, 10], vy=[-36, -18], life=[2.0, 3.0], size=[40, 64], sway=10, grow=1.6, at="behind"),
+             dict(FIRE_P, n=8, box=[60, 240, 452, 440], vx=[-14, 14], vy=[-110, -60], life=[0.9, 1.6], size=[10, 18], sway=10, at="front"),
+             dict(SMOKE, n=4, box=[24, 190, 110, 280], vx=[-10, 6], vy=[-34, -18], life=[1.8, 2.6], size=[44, 70], sway=8, grow=1.6, at="behind"),
          ]},
     ],
 }
