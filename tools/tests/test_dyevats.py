@@ -40,7 +40,7 @@ def check(seed, load_addon):
         ck(T.MatUsedInRecipe(k), k .. " has a use now")
       end
       ck(T.DYE_BY_KEY.dye_prism.special == "rainbow" and T.DYE_BY_KEY.dye_ghost.special == "glow", "special dyes")
-      ck(T.DYE_VATS[1].coins == 2500 and T.DYE_VATS[2].coins == 20000 and T.DYE_VATS[3].coins == 75000, "vat prices")
+      ck(T.DYE_VATS[1].coins == 2500 and T.DYE_VATS[2].coins == 40000 and T.DYE_VATS[3].coins == 150000, "vat prices (1.9.0: 2,500 / 40,000 / 150,000)")
 
       ---------------------------------------------------------------- recipes: each cat sees its own
       local rec = {}
@@ -142,8 +142,8 @@ def check(seed, load_addon):
       ck(T:WashDye("head") and T:GetAppearance().head == hat and ps.mats.dye_red == n0, "washed out, free")
       ck(not T:WashDye("head"), "nothing to wash")
       -- two-tone: needs a mordant
-      T.db.coins = 100000
-      ck(T:BuyDyeVat() and T:DyeVat() == 2, "Two-Tone Vat")
+      T.db.coins = 190000
+      ck(T:BuyDyeVat() and T:DyeVat() == 2 and T.db.coins == 150000, "Two-Tone Vat for 40,000")
       for k in pairs(T.DAILY_MATS) do ps.mats[k] = 0 end
       local ok, why = T:CanApplyDye("head", "dye_red", "dye_silk")
       ck(not ok and tostring(why):find("mordant", 1, true), "two-tone needs a mordant: " .. tostring(why))
@@ -153,7 +153,7 @@ def check(seed, load_addon):
       h = T:GetAppearance().head
       ck(near(h.c2[1], T.DYE_BY_KEY.dye_silk.color[1]) and near(h.c1[1], col[1]), "red with Silkweb White trim")
       -- special dyes with the Prismatic Vat
-      ck(T:BuyDyeVat() and T:DyeVat() == 3 and not T:BuyDyeVat(), "Prismatic Vat, and no fourth")
+      ck(T:BuyDyeVat() and T:DyeVat() == 3 and T.db.coins == 0 and not T:BuyDyeVat(), "Prismatic Vat for 150,000, and no fourth")
       ck(T:ApplyDye("head", "dye_prism") and T:GetAppearance().head.dyeAnimA == "rainbow", "a rainbow hat")
       -- a skin hides the pattern: no dye job there (it would use dye and show nothing)
       local skin0, pattern0 = T:LookOf().skin, T:LookOf().pattern

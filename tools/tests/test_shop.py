@@ -34,7 +34,7 @@ def check(seed, load_addon):
       -- the rounding, on known prices
       local today = shop.featuredDay
       shop.featured[T.db.class] = "skin_lion"
-      ck(T:SkinPrice(T.ITEMS.skin_lion) == 9600, "12,000 becomes 9,600: " .. T:SkinPrice(T.ITEMS.skin_lion))
+      ck(T:SkinPrice(T.ITEMS.skin_lion) == 24000, "30,000 becomes 24,000: " .. T:SkinPrice(T.ITEMS.skin_lion))
       shop.featured[T.db.class] = "skin_mittens"
       ck(T:SkinPrice(T.ITEMS.skin_mittens) == 250, "300 becomes 250: " .. T:SkinPrice(T.ITEMS.skin_mittens))
       shop.featured[T.db.class] = f.id
@@ -153,11 +153,11 @@ def check(seed, load_addon):
       -- open a Heroic Cache from the banner
       T.db.coins = 5000
       win:Refresh()
-      ck(S.banner.open:GetText():find("1,600", 1, true) or S.banner.open:GetText():find("1600", 1, true), "Open shows the price: " .. S.banner.open:GetText())
+      ck(S.banner.open:GetText():find("2,500", 1, true) or S.banner.open:GetText():find("2500", 1, true), "Open shows the price: " .. S.banner.open:GetText())
       local n0 = T.db.stats.chests
       S.banner.open:GetScript("OnClick")(S.banner.open)
       -- (a chest can hold a few TapCoins on top)
-      ck(T.db.stats.chests == n0 + 1 and T.db.coins >= 5000 - 1600 and T.db.coins <= 5000 - 1600 + 300, "the banner opens a Heroic Cache: " .. T.db.coins)
+      ck(T.db.stats.chests == n0 + 1 and T.db.coins >= 5000 - 2500 and T.db.coins <= 5000 - 2500 + 600, "the banner opens a Heroic Cache: " .. T.db.coins)
       if T.reel then T.reel:Hide(); T.reel.queue = {}; T.reel.pending = {} end
       -- the Daily Wares buy
       T.db.coins = 1e6

@@ -26,7 +26,7 @@ for _, p in ipairs(TCF.SATCHEL_POCKETS) do TCF.SATCHEL_POCKET_BY_KEY[p.key] = p 
 -- what the 1st, 2nd and 3rd pocket you open cost (TapCoins, once, for all your cats)
 TCF.SATCHEL_POCKET_COINS = { 0, 2500, 10000 }
 TCF.SATCHEL_CHARGES = 25          -- one supply is good for this many packs
-TCF.SATCHEL_REFILL_COINS = 50     -- the Quartermaster refill fee
+TCF.SATCHEL_REFILL_COINS = 200    -- the Quartermaster refill fee (1.9.0, was 50)
 TCF.SATCHEL_REFILL_MAKES = 10     -- a refill crafts until it has made at least this many supplies
 
 ---------------------------------------------------------------- supplies

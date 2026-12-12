@@ -114,8 +114,91 @@ def check(seed, load_addon):
       time = realTime
     ''')
 
+    # ---------------------------------------------------------------- section 4: up the prices
+    run(lua, r"""
+      -- Daily Wares: Rare 1,000, Epic 3,000, Legendary 12,500; Common 60 and Uncommon 180 stay
+      local R = T.RARITY
+      ck(R[1].price == 60 and R[2].price == 180 and R[3].price == 1000 and R[4].price == 3000 and R[5].price == 12500, "Daily Wares prices")
+      ck(R[5].salvage == 1000, "Legendary salvage stays 1,000")
+      local rare
+      for _, it in ipairs(T.ITEM_LIST) do if it.source == "loot" and it.rarity == 3 and not db.owned[it.id] and not rare then rare = it end end
+      ck(rare and rare.price == 1000, "a Rare cosmetic is 1,000")
+      if rare then
+        db.coins = 999
+        ck(not T:BuyItem(rare.id) and not db.owned[rare.id], "999 doesn't buy it")
+        db.coins = 1000
+        ck(T:BuyItem(rare.id) and db.owned[rare.id] and db.coins == 0, "1,000 does")
+      end
+      -- shop skins: Rare x2 (3,600 to 5,000), Epic and Legendary x2.5 (15,000 to 30,000), the rest as they were
+      local lo, hi, total = { }, { }, 0
+      for _, it in ipairs(T.ITEM_LIST) do
+        if it.slot == "skin" and it.skinPrice then
+          local r = it.rarity
+          lo[r] = math.min(lo[r] or 1e9, it.skinPrice); hi[r] = math.max(hi[r] or 0, it.skinPrice)
+          if r >= 4 then total = total + it.skinPrice end
+        end
+      end
+      ck(lo[3] == 3600 and hi[3] == 5000, "Rare skins 3,600 to 5,000: " .. tostring(lo[3]) .. " " .. tostring(hi[3]))
+      ck(math.min(lo[4], lo[5]) == 15000 and math.max(hi[4], hi[5]) == 30000, "Epic and Legendary skins 15,000 to 30,000")
+      ck(total == 146250, "all 7 Epic and Legendary skins: 146,250: " .. total)
+      ck(lo[1] == 300 and hi[2] == 800, "Common and Uncommon skins stay 300 to 800")
+      -- the Skin of the Day is still a fifth off
+      local shop = db.shop
+      T:FeaturedSkin()
+      shop.featured[db.class] = "skin_spectral"
+      ck(T:SkinPrice(T.ITEMS.skin_spectral) == 24000, "Skin of the Day: 30,000 becomes 24,000")
+      -- a skin already owned stays owned and isn't charged again
+      db.owned.skin_lion = 1
+      db.coins = 50000
+      ck(not T:BuySkin("skin_lion") and db.owned.skin_lion and db.coins == 50000, "an owned skin stays owned, nothing charged")
+      -- chests
+      ck(T.CHEST_BY_KEY.strong.cost == 800 and T.CHEST_BY_KEY.heroic.cost == 2500, "Strongbox 800, Heroic Cache 2,500")
+      db.coins = 800
+      local n0 = db.stats.chests
+      T:OpenChest("strong")
+      ck(db.stats.chests == n0 + 1 and db.coins < 800, "a Strongbox for 800")
+      if T.reel then T.reel:Hide(); T.reel.queue = {}; T.reel.pending = {} end
+      -- the Daily Wares' New Stock: 200, 400, 800, 1,600, then 3,200
+      shop.rerolls = 0
+      local want = { 200, 400, 800, 1600, 3200, 3200, 3200 }
+      for k, w in ipairs(want) do
+        ck(T:RerollCost() == w, "New Stock " .. k .. ": " .. w .. " (" .. T:RerollCost() .. ")")
+        shop.rerolls = shop.rerolls + 1
+      end
+      -- the bounty reroll: the first free, then 100, 250, 500 and 500
+      T:EnsureQuests()
+      local b = T:FaireBountyState()
+      b.freeDay, b.paidDay, b.paidN = "", "", 0
+      local costs = {}
+      for k = 1, 5 do
+        db.quests.daily[1] = T.QuestMakeDaily(T.QUEST_TEMPLATES.daily[5], db, 1)   -- an open bounty to reroll
+        db.coins = 10000
+        local c = T:BountyRerollCost()
+        local c0 = db.coins
+        local ok = T:RerollBounty(1)
+        costs[#costs + 1] = c
+        ck(ok and db.coins == c0 - c, "reroll " .. k .. " charged " .. c)
+      end
+      ck(costs[1] == 0 and costs[2] == 100 and costs[3] == 250 and costs[4] == 500 and costs[5] == 500, "rerolls: free, 100, 250, 500, 500: " .. table.concat(costs, ", "))
+      b.paidDay = "19990101"   -- (a later server day starts the price over)
+      b.freeDay = T.FaireServerDay()
+      ck(T:BountyRerollCost() == 100, "the next day's first paid reroll is 100 again")
+      -- Dye Vats: Basic 2,500 (starter), Two-Tone 40,000, Prismatic 150,000
+      ck(T.DYE_VATS[1].coins == 2500 and T.DYE_VATS[2].coins == 40000 and T.DYE_VATS[3].coins == 150000, "Dye Vats 2,500 / 40,000 / 150,000")
+      -- Weekly Commission couriers 1,125 / 1,875 / 3,000, still more than the commission pays
+      local CT = T.COMMISSION_TIERS
+      ck(CT[1].courier == 1125 and CT[2].courier == 1875 and CT[3].courier == 3000, "couriers 1,125 / 1,875 / 3,000")
+      for i = 1, 3 do ck(CT[i].courier > CT[i].coins, "a courier costs more than its commission pays: tier " .. i) end
+      -- the Satchel's Quartermaster refill 200
+      ck(T.SATCHEL_REFILL_COINS == 200, "Satchel refill 200")
+      -- starter items stay cheap: the racial piece 600, Lucky Respin and companions unchanged
+      ck(T.RACE_PRICE == 600 and T.SLOTS_RESPIN_PRICE == 100000, "racial 600, Lucky Respin 100,000")
+    """)
+
     if fails:
         raise AssertionError("econ numbers:\n  " + "\n  ".join(fails))
     print("econ numbers section (taps 1 per 25, login treat 60-150, bounties x3, Purse 150, coffer 75/100/100, solo expeditions 75%/15%, "
           "party 15 an hour, Commissions 450/1,050/2,250, real bosses 15/30, work orders 50/40/20, chest coins and gear sales doubled, "
-          "Jar overflow 20, level-ups 25 + 5 x level): all checks passed")
+          "Jar overflow 20, level-ups 25 + 5 x level; Daily Wares 1,000/3,000/12,500, skins x2 and x2.5 with Skin of the Day 20%% off, "
+          "Strongbox 800, Heroic Cache 2,500, New Stock 200 to 3,200, bounty rerolls free/100/250/500, Dye Vats 40,000 and 150,000, "
+          "couriers 1,125/1,875/3,000, Satchel refill 200, starter prices kept, owned stays owned): all checks passed".replace("%%", "%"))

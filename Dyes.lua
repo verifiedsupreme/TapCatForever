@@ -22,9 +22,9 @@ local floor, min, max, sin = math.floor, math.min, math.max, math.sin
 TCF.DYE_VATS = {
   { name = "Basic Dye Vat",     coins = 2500,  icon = "INV_Misc_Bowl_01",
     desc = "Apply dyes to your cat's cosmetic slots: one colour per slot, with a matching darker trim." },
-  { name = "Two-Tone Dye Vat",  coins = 20000, icon = "INV_Misc_Bowl_01",
+  { name = "Two-Tone Dye Vat",  coins = 40000, icon = "INV_Misc_Bowl_01",
     desc = "Pick the main colour and the trim colour of a slot apart. A two-tone dye job also uses 1 daily material (such as Enchanted Leather or Shadowcloth) as a mordant." },
-  { name = "Prismatic Dye Vat", coins = 75000, icon = "Trade_Alchemy",
+  { name = "Prismatic Dye Vat", coins = 150000, icon = "Trade_Alchemy",
     desc = "Brew Prismatic Dye and apply the special dyes: Prismatic, a slowly shifting rainbow, and Ghostshroom Glow, a soft pulsing light." },
 }
 

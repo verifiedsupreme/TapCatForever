@@ -1660,7 +1660,8 @@ function TCF:SecondsUntilReset()
   return (23 - t.hour) * 3600 + (59 - t.min) * 60 + (60 - t.sec)
 end
 
-function TCF:RerollCost() return 50 * (2 ^ min(self.db.shop.rerolls, 5)) end
+-- (1.9.0) the Daily Wares' New Stock: 200, 400, 800, 1,600, then 3,200 each (was 50 doubling up to 1,600)
+function TCF:RerollCost() return 200 * (2 ^ min(self.db.shop.rerolls, 4)) end
 
 -- Skin of the Day: one shop skin the cat doesn't own yet, a fifth off for the day. Each class cat
 -- gets its own pick (skins belong to the cat), fixed for the day: buying it or rerolling the Daily

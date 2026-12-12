@@ -73,9 +73,11 @@ function TCF.UI.BountyRow(r, i)
   U.Tip(r.reroll, function(tt)
     tt:AddLine("Reroll this bounty", 1, 0.82, 0)
     tt:AddLine("Swap it for a different bounty with the same goal tier, so it pays the same Prize Tickets. A bounty that fills while your cat fights is swapped for another one that does, if it was the only one.", 1, 1, 1, true)
-    tt:AddLine(string.format("Your first reroll each day is free. After that each one costs %d TapCoins.", F.REROLL_COST), 1, 1, 1, true)
+    local rc = F.REROLL_COSTS
+    tt:AddLine(string.format("Your first reroll each day is free. After that they cost %s, %s, then %s TapCoins each.",
+      TCF.Commas(rc[1]), TCF.Commas(rc[2]), TCF.Commas(rc[#rc])), 1, 1, 1, true)
     local cost = TCF:BountyRerollCost()
-    tt:AddLine(cost > 0 and string.format("Next reroll: %d TapCoins", cost) or "Next reroll: free", 0.4, 1, 0.4)
+    tt:AddLine(cost > 0 and string.format("Next reroll: %s TapCoins", TCF.Commas(cost)) or "Next reroll: free", 0.4, 1, 0.4)
     local ok, why = TCF:CanRerollBounty(i)
     if not ok and WHY[why] then tt:AddLine(WHY[why], 1, 0.4, 0.4, true) end
   end)

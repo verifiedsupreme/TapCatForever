@@ -88,10 +88,11 @@ def check(seed, load_addon):
 
       -- Shop prices
       local PRICES = {
-        skin_lion = 12000, skin_spectral = 12000, skin_manasaber = 8000, skin_fel = 7000, skin_winterspring = 7000,
-        skin_lynx = 6500, skin_mech = 6000,
-        skin_strawberry = 2500, skin_darkmoon = 2500, skin_mainecoon = 2500, skin_bengal = 2000, skin_spotted = 2000,
-        skin_calico = 1800, skin_frostsaber = 1800, skin_nightsaber = 1800, skin_panther = 1800,
+        -- (1.9.0) Epic and Legendary x2.5, Rare x2; Common and Uncommon unchanged
+        skin_lion = 30000, skin_spectral = 30000, skin_manasaber = 20000, skin_fel = 17500, skin_winterspring = 17500,
+        skin_lynx = 16250, skin_mech = 15000,
+        skin_strawberry = 5000, skin_darkmoon = 5000, skin_mainecoon = 5000, skin_bengal = 4000, skin_spotted = 4000,
+        skin_calico = 3600, skin_frostsaber = 3600, skin_nightsaber = 3600, skin_panther = 3600,
         skin_snowshoe = 800, skin_tortie = 800, skin_dalmatian = 700, skin_russianblue = 600, skin_siamese = 600,
         skin_whitekitten = 600, skin_bombay = 500, skin_cornishrex = 500, skin_cow = 450, skin_tuxedo = 400,
         skin_blacktabby = 350, skin_silvertabby = 350, skin_mittens = 300,
@@ -107,9 +108,9 @@ def check(seed, load_addon):
       for _ in pairs(PRICES) do want = want + 1 end
       ck(n == want, "shop skins: " .. n .. ", expected " .. want)
       h = how("skin_lion")
-      ck(h:find("Buy in the Shop (Cat Skins) for " .. T.Commas(12000) .. " TapCoins", 1, true), "price line: " .. h)
-      -- Epic and Legendary cosmetics keep their prices
-      ck(T.RARITY[4].price == 1500 and T.RARITY[5].price == 5000, "Epic and Legendary cosmetic prices unchanged")
+      ck(h:find("Buy in the Shop (Cat Skins) for " .. T.Commas(30000) .. " TapCoins", 1, true), "price line: " .. h)
+      -- (1.9.0) Daily Wares: Rare, Epic and Legendary cosmetics cost 1,000 / 3,000 / 12,500
+      ck(T.RARITY[3].price == 1000 and T.RARITY[4].price == 3000 and T.RARITY[5].price == 12500, "Rare, Epic and Legendary cosmetic prices")
 
       for _, sid in ipairs({ "skin_galaxy", "skin_diamond", "skin_emberheart", "skin_lion" }) do
         ck(not how(sid):find("!", 1, true), sid .. ": no exclamation marks")
@@ -118,4 +119,4 @@ def check(seed, load_addon):
     ''')
     if r:
         raise AssertionError("skin moves: " + r)
-    print("skin moves section (Galaxy, Diamond and Emberheart behind raid bosses and General Drakkisath, owners keep them, Rainbow, Golden Treasure and Runebound unchanged, new Shop prices, cosmetic prices unchanged): all checks passed")
+    print("skin moves section (Galaxy, Diamond and Emberheart behind raid bosses and General Drakkisath, owners keep them, Rainbow, Golden Treasure and Runebound unchanged, 1.9.0 Shop prices, cosmetic prices): all checks passed")

@@ -78,6 +78,9 @@ function TCF.FaireRepairBounties(self, f)
   b.purseFor = type(b.purseFor) == "string" and b.purseFor or ""
   b.purseDay = type(b.purseDay) == "string" and b.purseDay or ""
   b.purses, b.rerolls, b.paidOut = int(b.purses, 0), int(b.rerolls, 0), int(b.paidOut, 0)
+  -- (1.9.0) the paid rerolls of a server day, for their rising price
+  b.paidDay = type(b.paidDay) == "string" and b.paidDay or ""
+  b.paidN = int(b.paidN, 0)
   f.bounty = b
   local c = f.coffer
   if c ~= nil then
@@ -325,10 +328,13 @@ function TCF:FaireBountyPayout(list, key, sday, lday, wk)
 end
 
 ---------------------------------------------------------------- rerolls
--- the free reroll of the day, then 100 TapCoins each (the day by the server's clock, and only a later
--- day frees it again, so moving the computer's clock back and forth doesn't)
+-- the free reroll of the day, then 100, 250, then 500 TapCoins each (1.9.0; the day by the server's clock, and
+-- only a later day frees it or lowers the price again, so moving the computer's clock back and forth doesn't)
 function TCF:BountyRerollCost()
-  return newDay(self:FaireBountyState().freeDay) and 0 or F.REROLL_COST
+  local b = self:FaireBountyState()
+  if newDay(b.freeDay) then return 0 end
+  local paid = newDay(b.paidDay) and 0 or b.paidN
+  return F.REROLL_COSTS[min(paid + 1, #F.REROLL_COSTS)]
 end
 
 -- a bounty's goal tier (bounties from before 1.8.0 don't save it: from its goal, or its tickets)
@@ -382,7 +388,7 @@ local function rerollChoices(self, q, i, tier)
 end
 
 -- Swaps today's unclaimed, unfinished bounty i for another with the same goal tier (so the same tickets).
--- The first reroll of the day is free, then each costs 100 TapCoins. Returns true and the new bounty, or
+-- The first reroll of the day is free, then 100, 250, then 500 TapCoins each. Returns true and the new bounty, or
 -- false and why.
 function TCF:RerollBounty(i)
   self:EnsureQuests()
@@ -396,7 +402,11 @@ function TCF:RerollBounty(i)
   local cost = self:BountyRerollCost()
   if cost > 0 and not self:SpendCoins(cost) then return false, "coins" end
   local b = self:FaireBountyState()
-  if cost == 0 then b.freeDay = serverDay() end
+  if cost == 0 then b.freeDay = serverDay()
+  else
+    if newDay(b.paidDay) then b.paidDay, b.paidN = serverDay(), 0 end
+    b.paidN = b.paidN + 1
+  end
   b.rerolls = b.rerolls + 1
   local tpl = TCF.QUEST_TEMPLATES.daily[choices[random(#choices)]]
   local nq = TCF.QuestMakeDaily(tpl, self.db, tier)
@@ -462,7 +472,7 @@ end
 if TCF.RegisterTestDayReset then
   TCF.RegisterTestDayReset("fairebounties", function(self)
     local b = self:FaireBountyState()
-    b.freeDay, b.purseDay = "", ""
+    b.freeDay, b.purseDay, b.paidDay = "", "", ""
   end)
 end
 if TCF.RegisterTestWeekReset then

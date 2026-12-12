@@ -194,11 +194,13 @@ F.WELCOME_TICKETS = 100      -- every account, once, on its first login with the
 
 ---------------------------------------------------------------- Faire Bounties (the daily and weekly quests)
 -- Daily quests are Faire Bounties: their TapCoins x3 (1.9.0, was x2; no level factor), Prize Tickets by goal
--- tier (QUEST_TICKETS above), and the weekly quest (picked, a flat 50,000 since 1.9.0) with 50 tickets on top
+-- tier (QUEST_TICKETS above), one free reroll a day then 100, 250 and 500 TapCoins, and the weekly quest (picked, a flat 50,000 since 1.9.0) with 50 tickets on top
 -- of its Strongbox. The rules are in Quests.lua and FaireBounties.lua.
 F.BOUNTY_COIN_MULT = 3
 F.WEEKLY_TICKETS = 50
-F.REROLL_COST = 100          -- TapCoins for each reroll after the free one of the day (a sink)
+-- TapCoins for the paid rerolls of a day after the free one (a sink): 100, 250, then 500 each (1.9.0, was 100 each)
+F.REROLL_COSTS = { 100, 250, 500 }
+F.REROLL_COST = F.REROLL_COSTS[1]   -- the first paid one
 -- Silas's Purse: all three of the day's bounties claimed
 F.PURSE_COINS, F.PURSE_TICKETS = 150, 20   -- (1.9.0: 150 TapCoins, was 100)
 F.PURSE_ICON = "Interface\\AddOns\\TapCatForever\\Art\\faire\\purse"
