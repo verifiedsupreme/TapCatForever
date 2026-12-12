@@ -254,8 +254,12 @@ function TCF:PlotClick(i, seedKey)
     self.db.stats.herbsHarvested = (self.db.stats.herbsHarvested or 0) + 1   -- (1.7.17) by hand, for the Green Paws quest
     self:MarkDirty(); return true
   end
-  p.grown = min(sd[4], p.grown + 2 * waterMult(g) * self:GardenSpeed())  -- watering
+  p.grown = min(sd[4], p.grown + self:WaterSeconds())  -- watering
   return true
+end
+-- how many seconds of growing one watering click gives a plot (the Help guide says it)
+function TCF:WaterSeconds()
+  return 2 * waterMult(G(self)) * self:GardenSpeed()
 end
 
 -- Every key press in WoW waters the whole garden a little
