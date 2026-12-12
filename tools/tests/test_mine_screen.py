@@ -115,7 +115,9 @@ def check(seed, load_addon):
       for _ = 1, 40 do frame(0.05) end
       ck(m.claim:Cell(0, 0) == 0 and (T:ProfState().mats.mn_dirt or 0) == d0 + 1, "the grass broke and its Dirt is in the Bag")
       ck(v.hintText == U.HINTS.hold, "the next hint: " .. tostring(v.hintText))
-      ck(v.haul[1] == "mn_dirt" and v.trip == 1, "the Dirt flew into the Bag and counts: " .. tostring(v.haul[1]) .. " " .. tostring(v.trip))
+      -- (some seeds turn up an Earthworm with the grass's Dirt: it flies in after it and counts too)
+      local worm = v.haul[1] == "mn_worm" and 1 or 0
+      ck(v.haul[1 + worm] == "mn_dirt" and v.trip == 1 + worm, "the Dirt flew into the Bag and counts: " .. tostring(v.haul[1]) .. " " .. tostring(v.trip))
       ck(v.card:IsShown() and (v.card.title:GetText() or "") == "New: Dirt" and (v.card.line:GetText() or ""):find("Used for", 1, true), "the first-time card for Dirt")
       for _ = 1, 60 do frame(0.05) end
       ck(not v.card:IsShown(), "the card goes after 2 seconds")
@@ -528,7 +530,7 @@ def check(seed, load_addon):
         ck(MN.UseLine("mn_candle") and MN.UseLine("mn_candle"):find("Right-click", 1, true), "the candle's card says how to place one")
         ck(not (MN.UseLine("mn_flint") or ""):find("Mortar", 1, true), "Flint is not used for Mortar")
         for _, mt in ipairs(MN.MATS) do
-          if mt.group == "bars" and mt.key ~= "mn_bar_silver" and mt.key ~= "mn_mortar" then ck(MN.UseLine(mt.key), "a card line for " .. mt.key) end
+          if mt.group == "bars" then ck(MN.UseLine(mt.key), "a card line for " .. mt.key) end
         end
         ck(T:TestBoost("minesimple") and T.db.ui.mineSimpleDrops and T:TestBoost("minesimple") and not T.db.ui.mineSimpleDrops, "the Simple drops boost")
       end
