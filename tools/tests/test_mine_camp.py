@@ -360,6 +360,37 @@ def check(seed, load_addon):
           sv.camp.smelter = lv0
           T.mineCampRev = T.mineCampRev + 1
           win:Refresh()
+          -- (M5 review) the header row never runs the sign into the gold: measured with string widths of
+          -- about 8.4 px a letter in the large fonts and 6.3 in the small ones (the harness has no fonts)
+          do
+            local name, gold, help = hp.profName, hp.goldText, hp.helpBtn
+            local fonts = {}
+            for _, fs in ipairs({ name, gold }) do
+              fs.SetFontObject = function(self, f) fonts[self] = f end
+              fs.GetStringWidth = function(self)
+                local small = fonts[self] == "GameFontNormal" or fonts[self] == "GameFontHighlight"
+                local t = (self.text or ""):gsub("|T.-|t", "")
+                return #t * (small and 6.3 or 8.4) + (self == gold and 18 or 0)
+              end
+            end
+            local hw = 54
+            help.SetWidth = function(_, w) hw = w end
+            local scale = 1
+            hp.mineBtn.SetScale = function(_, sc) scale = sc end
+            hp.GetWidth = function() return 560 end
+            local function rowEnd()
+              return 200 + name:GetStringWidth() + 8 + hw + 4 + 48 + (hp.monumentBtn and 30 or 0) + (6 + 52) * scale
+            end
+            for _, case in ipairs({ { "Mining", "123.45K", 0 }, { "Leatherworking", "123.45K" }, { "Blacksmithing", "987.65M" }, { "Leatherworking", "123.45Qa" } }) do
+              name:SetText(case[1]); gold:SetText(case[2] .. " |TInterface\\Icons\\x:16|t")
+              local step = U.HeaderFit(hp)
+              ck(rowEnd() + 8 <= 560 - 14 - gold:GetStringWidth(), "the header row fits beside the gold: " .. case[1] .. ", " .. case[2] .. " (step " .. step .. ")")
+              if case[3] then ck(step == case[3] and fonts[gold] == "GameFontHighlightLarge" and fonts[name] == "GameFontNormalLarge" and hw == 54, "a short name keeps the big fonts") end
+            end
+            hp.GetWidth, hp.mineBtn.SetScale, help.SetWidth = nil, nil, nil
+            name.SetFontObject, name.GetStringWidth, gold.SetFontObject, gold.GetStringWidth = nil, nil, nil, nil
+            win:Refresh()
+          end
           hp.mineBtn.scripts.OnClick(hp.mineBtn)
           ck(U.v and U.v:IsOpen(), "a click on the picture opens the mine")
           U.v:Close()

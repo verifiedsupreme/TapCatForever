@@ -495,6 +495,7 @@ function UM.OpenCamp(tab)
   if tab then c.tab = tab end
   c.frame:Show()
   v.campShown = true
+  v.hintT = 0   -- (the hint clears on the next frame)
   setText(c.status, "")
   UM.RefreshCamp()
   return true

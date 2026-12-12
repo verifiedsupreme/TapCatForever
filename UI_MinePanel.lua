@@ -599,8 +599,12 @@ function UM.Tip(m, key)
   sv.tips[key] = true
 end
 local NO_TIPS = {}
+-- (M5 review) the pick badge hint steps aside after this many more blocks, for a player who never opens the Bag
+UM.BADGE_BLOCKS = 150
 function UM.HintNow(v, m)
   if not m then return "" end
+  -- (M5 review) nothing to point at while the Map or the camp card covers the playfield
+  if v.mapShown or v.campShown then return "" end
   local sv = m.sv
   local tips = sv.tips or NO_TIPS
   local H = UM.HINTS
@@ -616,7 +620,13 @@ function UM.HintNow(v, m)
     end
   end
   if not tips.climb and m.r >= 3 then return H.climb end
-  if not tips.bag and (tonumber(sv.up and sv.up.pick) or 1) >= 2 then return H.badge end
+  if not tips.bag and (tonumber(sv.up and sv.up.pick) or 1) >= 2 then
+    -- from the first time it shows, for UM.BADGE_BLOCKS blocks or until the Bag's Mine tab opens
+    local blocks = tonumber(sv.stats.blocks) or 0
+    local at = tonumber(tips.badgeAt)
+    if not at then sv.tips.badgeAt = blocks; at = blocks end
+    if blocks - at < UM.BADGE_BLOCKS then return H.badge end
+  end
   return ""
 end
 
@@ -676,7 +686,8 @@ function UM.RefreshPanel()
   local Ld = MN.LAYERS[L]
   local where = Ld and Ld.name or "At the camp"
   v:SetSign(nil, string.format("%s%s. Deepest: row %d", where, m.r >= 0 and (", row " .. m.r) or "", max(0, sv.stats.deepest)))
-  local nb = MN.LAYERS[max(1, L) + 1]
+  -- (M5 review) at the camp (L 0) the layer below is the first one, the Elwynn Topsoil
+  local nb = MN.LAYERS[L + 1]
   setText(v.where, nb and string.format("%s. Below: %s (row %d)", Ld and Ld.name or "The camp", nb.name, nb.top) or (Ld and Ld.name .. ". Bedrock below." or ""))
   -- NEXT
   local name, cost, _, _, pkey = MN.NextGoal(sv)
@@ -980,6 +991,7 @@ function UM.OpenMap()
   UM.PlaceMap()
   mp.frame:Show()
   v.mapShown = true
+  v.hintT = 0   -- (the hint clears on the next frame)
   return true
 end
 function UM.CloseMap()
@@ -1036,16 +1048,41 @@ function TCF.UI.MineHeader(page, win, anchor)
   page.mineRefresh = function()
     -- the camp as it stands (a save from before the camp, or with a level it doesn't have, is repaired once)
     pic:Refresh(type(TCF.db.mine) == "table" and TCF:MineState() or NO_CAMP)
-    local gold = page.goldText
-    if not gold then return end
-    local gl, br = gold.GetLeft and gold:GetLeft(), btn.GetRight and btn:GetRight()
-    local crowded = type(gl) == "number" and type(br) == "number" and br + 8 > gl
-    if crowded ~= page.mineCrowded then
-      page.mineCrowded = crowded
-      if gold.SetFontObject then gold:SetFontObject(crowded and "GameFontHighlight" or "GameFontHighlightLarge") end
-    end
+    UM.HeaderFit(page)
   end
   return btn
+end
+-- (M5 review) the header row: the profession's name (from x 200), Help, Bag, the Monument and the sign run
+-- left to right, and the gold amount is right-aligned at the page's right edge. With a long name
+-- ("Leatherworking") the sign reached over the gold. Worked out from the strings' widths (a frame's own
+-- position can be a frame late): where they would meet, the gold gets the smaller font, then the name, then
+-- Help narrows, and last the sign is drawn at three quarters of its size. -> the step used (0: none)
+UM.HEADER_GAP = 8
+local function headerStep(page, step)
+  local gold, name, help = page.goldText, page.profName, page.helpBtn
+  if gold.SetFontObject then gold:SetFontObject(step >= 1 and "GameFontHighlight" or "GameFontHighlightLarge") end
+  if name and name.SetFontObject then name:SetFontObject(step >= 2 and "GameFontNormal" or "GameFontNormalLarge") end
+  if help and help.SetWidth then help:SetWidth(step >= 3 and 40 or 54) end
+  if page.mineBtn and page.mineBtn.SetScale then page.mineBtn:SetScale(step >= 4 and 0.75 or 1) end
+end
+function UM.HeaderFit(page)
+  local gold, name, btn = page.goldText, page.profName, page.mineBtn
+  if not (gold and name and btn and gold.GetStringWidth and name.GetStringWidth) then return 0 end
+  local pw = tonumber(page.GetWidth and page:GetWidth())
+  local function crowded(step)
+    local gw, nw = tonumber(gold:GetStringWidth()), tonumber(name:GetStringWidth())
+    if not (gw and nw and pw) then return false end
+    local right = 200 + nw + 8 + (step >= 3 and 40 or 54) + 4 + 48 + (page.monumentBtn and 30 or 0) + (6 + HEADER_W) * (step >= 4 and 0.75 or 1)
+    return right + UM.HEADER_GAP > pw - 14 - gw
+  end
+  local step = 0
+  headerStep(page, 0)
+  while step < 4 and crowded(step) do
+    step = step + 1
+    headerStep(page, step)
+  end
+  page.mineStep, page.mineCrowded = step, step > 0
+  return step
 end
 
 ---------------------------------------------------------------- test mode boosts (TestTools.lua)

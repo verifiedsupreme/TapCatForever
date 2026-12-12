@@ -64,6 +64,7 @@ def check(seed, load_addon):
       local function run(sec) for _ = 1, math.floor(sec / 0.05 + 0.5) do frame(0.05) end end
       run(0.5)
       ck(m.r == MN.SURFACE and m.c == MN.MOUTH_COL, "the cat stands at the mine mouth: " .. m.r .. "," .. m.c)
+      ck((v.where:GetText() or ""):find("Below: " .. MN.LAYERS[1].name .. " (row 0)", 1, true), "at the camp, the layer below is the Topsoil: " .. tostring(v.where:GetText()))
       ck(v.hintText == U.HINTS.dig and v.hintText == "Click the grass under your cat.", "hint 1: " .. tostring(v.hintText))
       ck((v.nextTitle:GetText() or "") == "NEXT: Clay Furnace", "NEXT: the Clay Furnace: " .. tostring(v.nextTitle:GetText()))
       local cf = MN.CAMP_BY_KEY.smelter.levels[1].cost
@@ -143,6 +144,16 @@ def check(seed, load_addon):
       ck(sv.up.pick == 2, "the Miner's Pick is made")
       ck(v.hintText == U.HINTS.badge, "then the card points outside the mine: " .. tostring(v.hintText))
       ck(v.hintW >= #U.HINTS.badge * 5.4 and v.statusW + v.hintW + 14 <= U.FIELD_W - 12, "the badge hint fits its line: " .. v.hintW)
+      -- (M5 review) for a player who never opens the Bag, it steps aside after U.BADGE_BLOCKS more blocks
+      do
+        local b0 = sv.stats.blocks
+        sv.stats.blocks = b0 + U.BADGE_BLOCKS
+        run(0.3)
+        ck(v.hintText == "", "the badge hint ends after " .. U.BADGE_BLOCKS .. " blocks: " .. tostring(v.hintText))
+        sv.stats.blocks = b0
+        run(0.3)
+        ck(v.hintText == U.HINTS.badge, "and counts from when it first showed")
+      end
       local badged = 0
       for _, list in pairs(T.RECIPES) do for _, rr in ipairs(list) do if T.RecipeUsesMine(rr) then badged = badged + 1 end end end
       ck(badged >= 15, "there are recipes with the pick badge to find: " .. badged)

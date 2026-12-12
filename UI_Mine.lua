@@ -625,6 +625,11 @@ UM.UNSEEN = "Not seen yet. Dig toward it or light it with a lamp to see what is 
 function UM.UpdateHover(force)
   local v = UM.v
   local m = v.m
+  -- (M5 review) the Map and the camp card cover the playfield: no readout of the cells under them
+  if v.mapShown or v.campShown then
+    if v.hoverOn then UM.HoverOff() end
+    return
+  end
   local r, c, inside = UM.CursorCell()
   if not (r and inside) then
     if v.hoverOn then UM.HoverOff() end

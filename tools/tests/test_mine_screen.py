@@ -348,6 +348,10 @@ def check(seed, load_addon):
         local cb = m.sv.stats.blocks
         v.hit.scripts.OnMouseDown(v.hit, "LeftButton")
         ck(m.sv.stats.blocks == cb and not m.swinging, "clicks don't dig through the map")
+        -- (M5 review) no readout or hint for the cells under the Map
+        cursorAt(m.r + 1, m.c)
+        frame(0.05); frame(0.05)
+        ck(not v.hoverOn and (v.statusText or v.status:GetText() or "") == "" and v.hintText == "", "the Map hides the readout and the hint: " .. tostring(v.status:GetText()) .. " / " .. tostring(v.hintText))
         mp.frame.scripts.OnMouseDown(mp.frame, "LeftButton")
         ck(not v.mapShown, "a click closes it")
         -- a big mine: 40,000 cells dug like a player following ore (a random walk); every one is drawn

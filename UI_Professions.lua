@@ -2114,7 +2114,7 @@ TCF.UI.Builders.professions = function(page, win)
   -- (1.7.17) the Tycoon's Monument button and panel (UI_Monument.lua; no new locals here)
   if TCF.UI.MonumentHeader then TCF.UI.MonumentHeader(page, win, bagBtn) end
   -- (1.9.0) the Fargodeep Claim's sign after it (UI_MinePanel.lua)
-  page.goldText = goldText
+  page.goldText, page.profName, page.helpBtn = goldText, profName, helpBtn
   if TCF.UI.MineHeader then TCF.UI.MineHeader(page, win, page.monumentBtn or bagBtn) end
 
   local shownKey
