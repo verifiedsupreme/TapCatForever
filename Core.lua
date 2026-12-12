@@ -1808,6 +1808,14 @@ end
 -- was 15 + 3 a day)
 function TCF.DailyTreat(streak) return 50 + 10 * min(max(1, tonumber(streak) or 1), 10) end
 
+-- the server's day before today, "YYYYMMDD": noon of the previous calendar day, so 23/25-hour DST days
+-- can't skip or repeat a day
+function TCF.DailyYesterday()
+  local y = date("*t", serverNow())
+  y.day, y.hour, y.min, y.sec, y.isdst = y.day - 1, 12, 0, 0, nil
+  return date("%Y%m%d", time(y))
+end
+
 function TCF:CheckDaily()
   local d = self.db.daily
   local t
@@ -1818,10 +1826,7 @@ function TCF:CheckDaily()
     t = today()
     if d.last == t then return end
   end
-  -- noon of the previous calendar day, so 23/25-hour DST days can't skip or repeat a day
-  local y = date("*t", serverNow())
-  y.day, y.hour, y.min, y.sec, y.isdst = y.day - 1, 12, 0, 0, nil
-  local yesterday = date("%Y%m%d", time(y))
+  local yesterday = TCF.DailyYesterday()
   d.streak = (d.last == yesterday) and (d.streak + 1) or 1
   d.best = max(d.best, d.streak)
   d.last = t

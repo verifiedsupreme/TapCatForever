@@ -484,6 +484,13 @@ R("Casino", "respin", "Own Lucky Respin", function(self)
 end, { all = true })
 
 TCF.RegisterTestDayReset("casino", function(self) if self.CasinoLuck then self:CasinoLuck().net = 0 end end)
+-- (1.9.0) the login treat comes again on New day, and the streak goes on
+TCF.RegisterTestDayReset("dailytreat", function(self)
+  local d = self.db.daily
+  if type(d) ~= "table" or not TCF.DailyYesterday then return end
+  d.last = TCF.DailyYesterday()
+  self:CheckDaily()
+end)
 TCF.RegisterTestDayReset("quests", function(self)
   if self.db.quests then self.db.quests.day = "" end
   if self.EnsureQuests then self:EnsureQuests() end

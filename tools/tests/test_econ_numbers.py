@@ -45,6 +45,12 @@ def check(seed, load_addon):
       local c0 = db.coins
       T:CheckDaily()
       ck(db.coins == c0 + T.DailyTreat(db.daily.streak), "the treat pays it")
+      -- test mode's New day gives the next day's treat, and the streak goes on
+      db.ui.testMode = true
+      local s0, c1 = db.daily.streak, db.coins
+      T:TestNewDay()
+      ck(db.daily.streak == s0 + 1 and db.coins >= c1 + T.DailyTreat(s0 + 1), "New day: the next treat, streak " .. db.daily.streak)
+      db.ui.testMode = false
       -- daily bounties x3, the Purse 150, the coffer 75 / 100 / 100, the Jar's overflow 20
       ck(F.BOUNTY_COIN_MULT == 3, "bounties x3")
       for _, tpl in ipairs(T.QUEST_TEMPLATES.daily) do
