@@ -55,7 +55,8 @@ def check(seed, load_addon):
       -- (v2) times the layer's price, which rises with depth (test_mine_price.py): Coarse Stone is the Deadmines'
       ck(MN.MAT.mn_dirt.secs == 0.1 and MN.MAT.mn_coarse.secs == 0.15 and MN.MAT.mn_solid.secs == 0.2 and MN.MAT.mn_blackrock.secs == 0.25
         and MN.MAT.mn_thorium.secs == 0.8 and MN.MAT.mn_diamond.secs == 8, "seconds each, as tuned")
-      ck(MN.SellSecs("mn_dirt") == 0.1 and near(MN.SellSecs("mn_coarse"), 0.15 * MN.LayerPrice(3)) and near(MN.SellSecs("mn_blackrock"), 0.25 * MN.LayerPrice(7)),
+      -- (the developer's final call: the whole ladder scaled so the cap holds; the Topsoil sells at 0.28 of 1.9.0's price)
+      ck(near(MN.SellSecs("mn_dirt"), 0.1 * MN.LayerPrice(1)) and near(MN.SellSecs("mn_coarse"), 0.15 * MN.LayerPrice(3)) and near(MN.SellSecs("mn_blackrock"), 0.25 * MN.LayerPrice(7)),
         "times the layer's price: " .. MN.SellSecs("mn_coarse"))
       local function sec(k) return MN.SellSecs(k) end
       local COARSE = 0.15 * MN.LayerPrice(3)
@@ -88,7 +89,7 @@ def check(seed, load_addon):
       s.mats.mn_dirt = 100
       g0 = s.gold
       T:MineSellGood("mn_dirt")
-      ck(near(s.gold - g0, 100 * 0.1 * MN.SELL_FLOOR * mon) and s.gold > g0, "a cat with no income sells at the floor: " .. (s.gold - g0))
+      ck(near(s.gold - g0, 100 * 0.1 * MN.LayerPrice(1) * MN.SELL_FLOOR * mon) and s.gold > g0, "a cat with no income sells at the floor: " .. (s.gold - g0))
       T.GatherIncome = function() return 100 end
       -- Keep N
       ck(T:MineSetKeep("mn_heavy", 4) and T:MineKeep("mn_heavy") == 4, "Keep 4")
@@ -404,6 +405,25 @@ def check(seed, load_addon):
         local sap = false
         for _ = 1, 200 do local o = T:MineWorkOrder("tailoring", "a noble", 10); if o and o.key == "mn_sapphire" then sap = true end end
         ck(sap, "deep down, the Silken Thread wants Blue Sapphire too")
+        -- (v2 review) at every depth, every mine order pays more than selling its goods (V1: 20 Dark Iron Ore and 30
+        -- Thorium Bars sold for more than the order paid)
+        local camp0 = sv.camp.smelter
+        sv.camp.smelter = 3
+        for L = 1, #MN.LAYERS do
+          sv.reached = {}
+          for k = 1, L do sv.reached[k] = true end
+          sv.stats.deepest = MN.LAYERS[L].top + 1
+          for _, craft in ipairs({ "blacksmithing", "leatherworking", "tailoring" }) do
+            for _ = 1, 60 do
+              local o = T:MineWorkOrder(craft, "a guard", 10)
+              if o then
+                local sale = MN.SellSecs(o.key) * o.n * 10
+                ck(o.gold >= 6000 and o.gold >= sale * MN.ORDER_OVER_SALE - 1e-6, string.format("layer %d: %d %s pays %.0f, they sell for %.0f", L, o.n, o.key, o.gold, sale))
+              end
+            end
+          end
+        end
+        sv.camp.smelter = camp0
         sv.reached, sv.stats.deepest = reached0, deep0
       end
       T:SetClass("WARRIOR")
@@ -510,7 +530,9 @@ def check(seed, load_addon):
         ck(on == "Mina-Forever" and ots == 1700000000 and ox and ox.y and #ox.y == 5 and ox.dig == nil, "a 1.8.0 client reads the new message, Tycoon numbers and all")
         for i = 1, 5 do ck(ox and ox.y and x.y and ox.y[i] == x.y[i] or not x.y, "the same Tycoon number " .. i) end
         local _, _, ox2 = old.LeaderboardParseExtra(t2)
-        ck(ox2 and ox2.y and ox2.y[1] == 0 and ox2.g == x2.g, "and the one with zeros for Tycoon numbers")
+        -- (the Trade Gold goes as a rounded number: compare with what this version reads, since the floor sale above
+        -- leaves a fraction of a gold since the selling cap scaled the prices)
+        ck(ox2 and ox2.y and ox2.y[1] == 0 and px2 and ox2.g == px2.g and math.abs(ox2.g - x2.g) < 1, "and the one with zeros for Tycoon numbers")
       else
         local rest = text:match("^L2;[^;]+;%d+;[%d%.]+;[%de]+;[%d%.]+(.*)$")
         local yt = rest:match("^;([%d%.]+)")

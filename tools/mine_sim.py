@@ -30,7 +30,7 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
           p = 0.85 (a typical player).
       Prints the active time (and days at 40 minutes a day) of each goal, pick, upgrade and new layer,
       and the Trade Gold the dug goods sell for, in seconds of the cat's income per active second
-      (design 7.3: about a third).
+      (design 7.3 had about a third; since the selling cap, about 0.07 to 0.09 at the start).
 
   python3 tools/mine_sim.py --sell [--seeds 1,2] [--minutes 20]
       For each pick: a bot with that pick (no upgrades) strip-mines its home layer for --minutes and
@@ -43,8 +43,11 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
       Whetstone, Helmet Lamp and Strong Haft): the bot strip-mines each layer from the Topsoil down to the
       pick's home for --minutes. Prints blocks a minute and what the dug goods sell for (x the cat's income
       per active second) in each, and how much more the home layer pays than the best easier layer (the
-      Topsoil is the Old Kobold Pick's home too, so its line has no comparison). MN.SELL_LAYER is set from
-      this: about 1.3 times on average over the seeds, never under 1.1 times.
+      Topsoil is the Old Kobold Pick's home too, so its line has no comparison). (v2, step 4) Every pick,
+      the Magma Halls and the Molten Core too, and each pick one layer past its home. MN.SELL_LAYER is set
+      from this (the developer's final call, "deeper pays more, capped"): home at least as much as any layer
+      above that takes two swings or more for the 1.9.0 world's picks, and the cap, about 1 to 3 times income
+      at home from the Shadowforge Pick on.
 
 The first two modes take about a minute a seed, --layers about 30 s a seed.
 """
@@ -831,21 +834,21 @@ def layers_mode(args):
     print("== each pick in each layer down to its home, %d minutes each: blocks a minute, sells for (x income)" % args["minutes"])
     rows = {}
     for seed in args["seeds"]:
-        for pick in range(1, 7):
-            for L in range(1, pick + 2):
+        for pick in range(1, 9):
+            for L in range(1, min(9, pick + 2) + 1):
                 for cfg, up in (("bare", (0, 0, 0)), ("full", (5, 3, 3))):
                     lua = new_bot(seed, args["class"])
                     t, secs, blocks, _ = lua.globals().SIM_SELL(pick, args["minutes"], L, *up)
                     rows.setdefault((pick, cfg, L), []).append((blocks / (t / 60), secs / t))
     names = {}
     lua = H.load_addon()
-    for pick in range(1, 7):
+    for pick in range(1, 9):
         names[pick] = lua.eval("TapCatForever.MINE.PICKS")[pick].name
-    for pick in range(1, 7):
+    for pick in range(1, 9):
         home = pick + 1
         for cfg in ("bare", "full"):
             parts = []
-            for L in range(1, home + 1):
+            for L in range(1, min(9, home + 1) + 1):
                 r = rows[(pick, cfg, L)]
                 parts.append("L%d %3.0f/min %5.2fx" % (L, sum(x[0] for x in r) / len(r), sum(x[1] for x in r) / len(r)))
             ratios = []

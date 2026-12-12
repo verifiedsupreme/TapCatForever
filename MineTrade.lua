@@ -80,28 +80,28 @@ local function have(self, key) return floor(tonumber(self:ProfState().mats[key])
 MN.SELL_FLOOR = 2       -- Trade Gold a second: a cat with no income yet still gets something for its goods
 MN.SELL_MULT = 1.25     -- bars and goods: 1.25 times what went into them
 MN.KEEP_DEFAULT = { mn_dirt = 20 }   -- Sell leftovers keeps a little Dirt for Fill with Dirt unless a row says otherwise
--- (v2) deeper layers sell for more: a dug good sells for its secs (MineData.lua) times its layer's price
--- (MN.GOOD_LAYER: the layer where it is most common). However easily a pick breaks a layer, its goods keep
--- this price; it rises with depth so that digging at a pick's home layer pays about 1.3 times what any easier
--- layer pays that pick per active minute (an old layer breaks in one swing, about 110 blocks a minute
--- against about 21 at home: tools/mine_sim.py --layers, notes/1.9.0/mine.md). The Topsoil and the Copper
--- Seams are both the Old Kobold Pick's home and keep the 1.9.0 prices.
-MN.SELL_LAYER = { 1, 1, 2.8, 5.2, 14.5, 22.5, 70 }
--- (provisional, for the layers to come: re-measure with the bot when they are made) the Magma Halls and the
--- Molten Core 2.3 times the layer above, as the named layers step on average; every Deep 1.65 times the Deep
--- above (a pick 30% stronger breaks the Deep above in 1.26 times fewer seconds a block, times 1.3)
-MN.SELL_NAMED_STEP, MN.SELL_DEEP_STEP, MN.SELL_NAMED_LAST = 2.3, 1.65, 9
--- (v2 review) the price never runs away: past MN.SELL_PRICE_MAX (under 2^53 Trade Gold for a second of income)
--- it stays flat, long before 1.65 to the power of the Deep number could become infinite (about Deep 1,420)
-MN.SELL_PRICE_MAX = 1e15
+-- (v2, the developer's final call: "deeper pays more, capped") a dug good sells for its secs (MineData.lua)
+-- times its layer's price (MN.GOOD_LAYER: the layer where it is most common). However easily a pick breaks a
+-- layer, its goods keep this price. It rises with depth, about in line with the rock (each step is the least
+-- that makes a pick's home layer pay at least as much per active minute as any layer above it that still
+-- takes more than one swing, measured with tools/mine_sim.py --layers on 6 seeds), until what an active
+-- minute pays would pass the cap: digging pays about 1 to 3 times the cat's income per active second at home
+-- from the Shadowforge Pick on, at any depth, which keeps it under plain gathering clicks by hand at the same
+-- stage (about 8.4 times from day 5). So the Magma Halls and the Molten Core step up only a little, and the
+-- Deeps stop growing (notes/1.9.0/mine.md). The whole ladder is scaled so the Shadowforge Pick's home pays
+-- about 1.4 (no upgrades) to 2.2 (every upgrade); the Topsoil and the Copper Seams sell for 0.28 of the first
+-- 1.9.0 builds' prices (the mine has not shipped).
+MN.SELL_LAYER = { 0.28, 0.28, 0.56, 0.87, 1.95, 2.65, 6.3, 6.5, 6.8 }
+-- the Deeps: 1.3 times the Deep above for MN.SELL_DEEP_GROW Deeps, then flat. 0: the cap is already reached at
+-- the Molten Core (a stronger pick breaks old Deeps in one or two swings, and a one-swing layer at the Molten
+-- Core's price already pays about 7 times income with every upgrade)
+MN.SELL_DEEP_STEP, MN.SELL_DEEP_GROW = 1.3, 0
 function MN.LayerPrice(L)
   L = floor(tonumber(L) or 1)
-  if L < 1 then return 1 end
   local n = #MN.SELL_LAYER
+  if L ~= L or L < 1 then return MN.SELL_LAYER[1] end
   if L <= n then return MN.SELL_LAYER[L] end
-  local named = min(L, MN.SELL_NAMED_LAST) - n
-  local deep = min(max(0, L - MN.SELL_NAMED_LAST), 2000)
-  return min(MN.SELL_PRICE_MAX, MN.SELL_LAYER[n] * MN.SELL_NAMED_STEP ^ named * MN.SELL_DEEP_STEP ^ deep)
+  return MN.SELL_LAYER[n] * MN.SELL_DEEP_STEP ^ min(L - n, MN.SELL_DEEP_GROW)
 end
 -- (v2 review) a good from a layer the account's pick is not yet made for sells at the price of the deepest
 -- layer it is: the pick's home and MN.SELL_AHEAD layer below it (the layer it digs for the next pick, the
@@ -640,6 +640,7 @@ end
 -- Crystals and dark iron once reached, then (v2, step 4) Sulfuron and Elementium Ore and the Fiery and Lava Cores. Hide and Hunt Lodge (Leatherworking): Flint (hide scrapers) and Rock Salt.
 -- Silken Thread (Tailoring): Glass beads and gems (the deepest layer's, Moss Agate and, deep down, Blue Sapphire).
 -- An order pays as orders pay now. Only goods the account can already get are asked for.
+MN.ORDER_OVER_SALE = 1.5
 local POOL = {}
 function TCF:MineWorkOrder(craft, who, inc)
   local n = 0
@@ -668,7 +669,10 @@ function TCF:MineWorkOrder(craft, who, inc)
   end
   if n == 0 then return nil end
   local e = POOL[random(n)]
-  return { kind = "mat", key = e[1], n = e[2], who = who, rep = e[3], gold = (inc or 1) * 600, coins = 0, mine = true }
+  -- (v2 review) an order pays ten minutes of income, and never less than MN.ORDER_OVER_SALE times what its goods
+  -- sell for at their full price (V1 found 20 Dark Iron Ore and 30 Thorium Bars selling for more than the order)
+  local secs = max(600, MN.ORDER_OVER_SALE * MN.SellSecs(e[1]) * e[2])
+  return { kind = "mat", key = e[1], n = e[2], who = who, rep = e[3], gold = (inc or 1) * secs, coins = 0, mine = true }
 end
 
 ---------------------------------------------------------------- the Leaderboard (Leaderboard.lua) and achievements
