@@ -55,6 +55,8 @@ Reference set: `molten_core.py` (Molten Core, animated fire).
    - `{"kind": "particles", "sprite": "a_ember", "n": 6, "box": [x0, y0, x1, y1], "vy": [-80, -45], ...}`: rising
      or falling sprites (box in the 512 canvas). Sprites: a_ember, a_spark, a_flame, a_wisp, a_glow, and
      the ink-outlined t_leaf, t_snow, t_bubble, t_coin, t_star, t_sparkle, t_flame, t_skull.
+     `"fade": [0.15, 0.9]` keeps a particle opaque longer (fade-in end, fade-out start; default
+     [0.15, 0.6]) and `"ease": 0.6` makes `color` reach `color2` by that part of its life.
    - `{"kind": "glint", "spots": [[x0, y0, x1, y1]], ...}`: sparkles popping up in place.
    - `"at": "front"` or `"behind"` draws a layer in front of everything or behind the whole cat.
    Keep it cheap: at most 6 layers a piece, 8 particles a layer, 4 flipbook frames (the art test checks).

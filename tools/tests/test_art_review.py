@@ -33,7 +33,7 @@ def check(seed, load_addon):
           ck(ok, it.id .. ": comparing it.boss does not error")
         end
       end
-      ck(nSet == 66, "66 set pieces: " .. nSet)
+      ck(nSet == 72, "72 set pieces: " .. nSet)
 
       -- 2. the boss line once, on its own and with the Adventure track's line for TCF.BOSS_COSMETICS
       local crown = T.ITEMS.set_mc_crown
