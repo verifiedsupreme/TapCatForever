@@ -24,7 +24,7 @@ local GUIDE = {
     "- Raids: two pieces with a chance of a Raider's Hoard. Final bosses: two or three pieces and a Hoard\n\n" ..
     "|cffffd100Zone clears|r: TapCoins and a chest the first time each cat clears a zone (a quarter of the TapCoins if another of your cats cleared it first).\n\n" ..
     "|cffffd100Rewards for fighting time|r: boss kills can drop 3 Prize Tickets for your Ticket Jar, and every 5th drop for a cat is an Adventurer's Strongbox (raids: a Raider's Hoard). The chance a kill starts at 0% and grows the longer your cat fights, then starts again after a drop. Finishing a dungeon again can give a Dungeon Chest the same way. Hover the zone name to see each chance right now.\n\n" ..
-    "|cffffd100The Ticket Jar|r: idle rewards (fighting, expeditions, fishing buddies, companion presents) share a Jar of 30 Prize Tickets a day for your whole account. Once it is full they pay 10 TapCoins each instead. 10 tickets buy a draw from Sayge's Darkmoon Deck.\n\n" ..
+    "|cffffd100The Ticket Jar|r: idle rewards (fighting, expeditions, fishing buddies, companion presents) share a Jar of 30 Prize Tickets a day for your whole account. Once it is full they pay " .. TCF.FAIRE.JAR_OVERFLOW_COINS .. " TapCoins each instead. 10 tickets buy a draw from Sayge's Darkmoon Deck.\n\n" ..
     "|cffffd100Small finds|r: regular enemies now and then drop plain gear, cloth and meat.\n\n" ..
     "|cffffd100Farming|r: later kills of a boss have a small chance to drop its loot again, at most about 0.3% a kill for a piece, and most are under 0.1% a kill. Bosses and loot shows each chance; press Farm to stay on a boss until the piece drops.\n\n" ..
     "Some bosses also drop cat skins and effects (Cosmetic only)." },

@@ -125,9 +125,9 @@ def check(seed, load_addon):
       local paid, overflow = 0, 0
       for _ = 1, 20 do local g, c = T:FairePouch("buddy", nil, nil, true); paid = paid + g; overflow = overflow + c end
       ck(T:FaireJar() == 30 and paid == 30 - jar, "the Jar stops at 30: " .. T:FaireJar())
-      ck(T.db.coins - coins0 == overflow and overflow >= 10 * 10, "past the cap: 10 TapCoins each: " .. overflow)
+      ck(T.db.coins - coins0 == overflow and overflow >= 10 * 20, "past the cap: 20 TapCoins each (1.9.0): " .. overflow)
       local _, _, text = T:FairePouch("present", "Mittens's present", nil, true)
-      ck(text:find("full for today (30 of 30), so 10 TapCoins instead", 1, true), "full Jar words: " .. text)
+      ck(text:find("full for today (30 of 30), so 20 TapCoins instead", 1, true), "full Jar words: " .. text)
       -- direct sources still pay in full with a full Jar
       local t0 = f.tickets
       T:FairePouch("milestone", "Copper Vein x25")

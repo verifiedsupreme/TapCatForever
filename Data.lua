@@ -719,17 +719,17 @@ end
 
 ---------------------------------------------------------------- chests
 -- coins: TapCoins a chest sometimes holds on top of its contents (TCF:RollChestCoins in Core.lua):
--- about 60% of chests none, 35% a tiny amount, 5% a big handful
+-- about 60% of chests none, 35% a tiny amount, 5% a big handful (1.9.0: every range doubled)
 TCF.CHESTS = {
   -- (1.8.0) legacy: no longer drops or sells (Prize Tickets instead, FairePouches.lua). Old ones still
   -- open, and Silas Darkmoon trades or bundles them.
   { key = "pouch",  name = "Cat Treat Pouch",        plural = "Cat Treat Pouches",        legacy = true, icon = "INV_Misc_Bag_10",
-    weights = { 62, 28, 9, 1, 0 },  coins = { tiny = { 2, 5 }, big = { 40, 80 } },
+    weights = { 62, 28, 9, 1, 0 },  coins = { tiny = { 4, 10 }, big = { 80, 160 } },
     desc = "An old pouch from before the Darkmoon Faire. Mostly Uncommon. Sometimes Rare, rarely Epic." },
   { key = "strong", name = "Adventurer's Strongbox", plural = "Adventurer's Strongboxes", cost = 450,  icon = "INV_Box_02",
-    weights = { 0, 55, 33, 10, 2 }, coins = { tiny = { 3, 8 }, big = { 80, 150 } }, desc = "Uncommon or better, with some Epics." },
+    weights = { 0, 55, 33, 10, 2 }, coins = { tiny = { 6, 16 }, big = { 160, 300 } }, desc = "Uncommon or better, with some Epics." },
   { key = "heroic", name = "Heroic Cache",           plural = "Heroic Caches",            cost = 1600, icon = "INV_Box_04",
-    weights = { 0, 0, 54, 38, 8 },  legendary = 0.002, coins = { tiny = { 5, 15 }, big = { 150, 300 } },
+    weights = { 0, 0, 54, 38, 8 },  legendary = 0.002, coins = { tiny = { 10, 30 }, big = { 300, 600 } },
     desc = "Rare or Epic gear for your level. At level 60, a tiny chance of a real Legendary.",
     -- what its opening reel shows besides the prize (ChestReel.lua): big prizes (chase, locked
     -- below the level they need), shop skins, Epic or better cosmetics, Epic and Rare gear
@@ -739,12 +739,12 @@ TCF.CHESTS = {
   -- a little Epic, never a Legendary. Comes from finishing dungeons (Adventure and real WoW)
   -- and from dungeon expeditions.
   { key = "dungeon", name = "Dungeon Chest",       plural = "Dungeon Chests",                        icon = "INV_Box_01",
-    weights = { 0, 25, 67, 8, 0 },  gearOnly = true, dungeonLoot = true, coins = { tiny = { 3, 8 }, big = { 80, 150 } },
+    weights = { 0, 25, 67, 8, 0 },  gearOnly = true, dungeonLoot = true, coins = { tiny = { 6, 16 }, big = { 160, 300 } },
     desc = "Dungeon boss gear near your level. Mostly Rare, some Uncommon, a little Epic." },
   -- raid-only: never sold (no cost), always gear (gearOnly): Epic boss loot from the raids the
   -- cat has reached in Adventure (raidLoot), and now and then a real Legendary
   { key = "raid",   name = "Raider's Hoard",         plural = "Raider's Hoards",                       icon = "INV_Box_03",
-    weights = { 0, 0, 0, 1, 0 },    legendary = 0.01, gearOnly = true, raidLoot = true, coins = { tiny = { 5, 15 }, big = { 150, 300 } },
+    weights = { 0, 0, 0, 1, 0 },    legendary = 0.01, gearOnly = true, raidLoot = true, coins = { tiny = { 10, 30 }, big = { 300, 600 } },
     desc = "Epic raid boss gear. A small chance of a real Legendary." },
 }
 TCF.CHEST_BY_KEY = {}

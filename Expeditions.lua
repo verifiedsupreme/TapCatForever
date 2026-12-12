@@ -30,6 +30,10 @@ TCF.EXPEDITION_BY_KEY = {}
 for _, e in ipairs(TCF.EXPEDITIONS) do TCF.EXPEDITION_BY_KEY[e.key] = e end
 TCF.MAX_EXPEDITIONS = 2
 
+-- (1.9.0) what a trip pays of its TapCoins (coins above): 75% on a success (give or take a fifth), 15% on a
+-- failure (was 50% and 10%)
+TCF.EXPEDITION_WIN_SHARE, TCF.EXPEDITION_FAIL_SHARE = 0.75, 0.15
+
 -- Chance for each bonus chest roll. It grows with time away (full 50% from 4 hours),
 -- so chests per hour don't reward re-sending short trips over and over.
 function TCF.ExpeditionBonusChance(e)
@@ -122,7 +126,7 @@ function TCF:ClaimExpedition(index)
   end
   local xpText = canLevel and string.format(" and %d XP each", xp) or ""
   if not won then
-    local coins = floor(e.coins * 0.1)
+    local coins = floor(e.coins * TCF.EXPEDITION_FAIL_SHARE)
     self:AddCoins(coins)
     self:Print(string.format("|cffff6060%s failed.|r Your cats limped home with %d TapCoins%s. Stronger gear raises the odds.", e.name, coins, xpText), true)
     if self.ProvisionsClaimSolo then self:ProvisionsClaimSolo(ex, e, false, xp) end
@@ -130,7 +134,7 @@ function TCF:ClaimExpedition(index)
     return false
   end
   self.db.stats.expeditionWins = (self.db.stats.expeditionWins or 0) + 1
-  local coins = floor(e.coins * 0.5 * (0.8 + random() * 0.4))
+  local coins = floor(e.coins * TCF.EXPEDITION_WIN_SHARE * (0.8 + random() * 0.4))
   self:AddCoins(coins)
   self:Print(string.format("|cff20ff20%s succeeded.|r +%d TapCoins%s.", e.name, coins, canLevel and string.format(", +%d XP for each cat", xp) or ""), true)
   -- (1.8.0) a "pouch" is 3 Prize Tickets for the Ticket Jar now (FairePouches.lua)

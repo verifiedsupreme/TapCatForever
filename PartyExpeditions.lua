@@ -50,7 +50,7 @@ GX.DIFFS = {
   { name = "Hard",   req = 1.6, reward = 1.3 },
   { name = "Heroic", req = 2.5, reward = 1.7 },
 }
-GX.COINS_PER_HOUR = 10      -- TapCoins per hour on Normal for one player (TapCoins stay scarce)
+GX.COINS_PER_HOUR = 15      -- TapCoins per hour on Normal for one player (1.9.0, was 10)
 GX.CHEST_CHANCE = 0.15      -- per chest roll on Normal; one roll per hour away (part of one for shorter trips)
 GX.GROUP_BONUS = 0.1        -- +10% XP and TapCoins for every other player
 GX.XP_PER_MIN = 5           -- like the solo expeditions

@@ -15,8 +15,10 @@ from each source, the draws (Sayge's Reading and Deck Boxes included) and the Ta
 Tickets are spent on draws every evening; finished decks are turned in, as a player would.
 Design targets (rewards_design.md): casual about 9 draws and 700 TapCoins an active day, heavy about 12
 draws a day. tools/tests/test_faire_balance.py checks these bands.
-Measured (8 weeks): casual about 9.5 draws and about 620 TapCoins a playing day before the weekly quest,
-about 780 with it. The design's "about 250 from draws" valued a draw at 25 to 30 spendable (tokens, Trade
+Measured (8 weeks, 1.8.0): casual about 9.5 draws and about 620 TapCoins a playing day before the weekly
+quest, about 780 with it. (1.9.0, the economy proposal: bounties x3, the Purse 150, the coffer 75 / 100 / 100,
+the Jar's overflow 20, Commissions 450 / 1,050 / 2,250, and a weekly quest of 50,000 that the player picks:
+about 860 a playing day before the weekly, about 10,860 with it; heavy Commissions about 536 a day.) The design's "about 250 from draws" valued a draw at 25 to 30 spendable (tokens, Trade
 Gold and gear included); in TapCoins alone the prize table pays about 11 a draw, plus deck turn-ins.
 Heavy with every weekly source (three Commissions, the Quartermaster's Deck Box) is about 13.5 draws a
 day, about 1.4 times casual; the design's 12.3 counted 6 Commission tickets a day and no Quartermaster box.
@@ -55,6 +57,36 @@ end
 
 local function finish(q) q.base = T.QUEST_COUNTERS[q.counter](db) - q.goal; q.char, q.others = nil, nil end
 
+-- (1.9.0) the other TapCoins that repeat, through the real code: tapping (n taps at 5 a second, under the
+-- 10-a-second cap; the cat at the top level and lucky finds left out, so only the taps' own TapCoins
+-- count), the login treat, and solo expeditions (a strong party: 90% success)
+local function tapping(n)
+  local cd = T:CD()
+  local lvl, gi = cd.level, T.GrantItem
+  cd.level, T.GrantItem = T.MAX_LEVEL, function() end
+  book("taps", function() for _ = 1, n do T:Tap(); _clock = _clock + 0.2 end end)
+  cd.level, T.GrantItem = lvl, gi
+end
+local CATS = {}
+for _, cl in ipairs(T.CLASSES) do CATS[#CATS + 1] = cl.key end
+for _, k in ipairs(CATS) do T:CD(k).level = T.MAX_LEVEL end   -- (no level-up TapCoins from the trips' XP)
+T:CD().level = 30
+local function expedition(key, slot)
+  local members = { CATS[3 * slot - 2], CATS[3 * slot - 1], CATS[3 * slot] }
+  local lvl = T:CD().level
+  T:CD().level = T.MAX_LEVEL
+  if T:StartExpedition(key, members) then
+    local st = db.expeditions
+    local ex = st.active[#st.active]
+    ex.chance = 0.9
+    local back = clock
+    clock = ex.finish + 1
+    book("expeditions", function() T:ClaimExpedition(#st.active) end)
+    clock = back
+  end
+  T:CD().level = lvl
+end
+
 local draws, gear, active = 0, 0, 0
 local heavy = profile == "heavy"
 local qmBoxes = 0
@@ -82,7 +114,8 @@ for day = 1, days do
   T:EnsureQuests()
   if plays then
     active = active + 1
-    -- the morning: last night's coffer (Golden by now) and Sayge's Reading
+    -- the morning: the login treat, last night's coffer (Golden by now) and Sayge's Reading
+    book("treat", function() T:CheckDaily() end)
     book("coffer", function() if T:FaireCoffer() then T:FaireOpenCoffer() end end)
     book("draws", function()
       local r = T:FaireReading()
@@ -93,6 +126,14 @@ for day = 1, days do
     for _ = 1, drops do book("jar", function() T:FaireClockDrop({ name = "Hogger" }) end) end
     local exp = heavy and 3 or (day % 3 ~= 0 and 1 or 0)
     for _ = 1, exp do book("jar", function() T:FairePouch("expedition", "Expedition", nil, true) end) end
+    -- (1.9.0) taps along while playing (casual about 5,000 a day, heavy about 15,000) and solo expeditions:
+    -- casual one Scarlet Monastery trip a day, heavy both slots on Blackrock Depths twice a day
+    tapping(heavy and 15000 or 5000)
+    if heavy then
+      for _ = 1, 2 do expedition("brd", 1); expedition("brd", 2) end
+    else
+      expedition("sm", 1)
+    end
     if heavy then
       for _ = 1, 3 do book("jar", function() T:FairePouch("buddy", "Fishing buddy", nil, true) end) end
       if dow == 3 then book("bottle", function() T:FairePouch("bottle", "Message in a Bottle", nil, true) end) end

@@ -590,10 +590,11 @@ function TCF:LevelPaid(class)
 end
 
 -- The level-up rewards: TapCoins, and a chest every 5 levels (a Heroic Cache every 20)
+-- (1.9.0: 25 + 5 x level TapCoins, 325 at 60; was 10 + 2 x level)
 function TCF.LevelReward(level)
   local chest
   if level % 20 == 0 then chest = "heroic" elseif level % 5 == 0 then chest = "strong" end
-  return 10 + 2 * level, chest
+  return 25 + 5 * level, chest
 end
 
 function TCF:LevelUp(class)
@@ -639,7 +640,7 @@ end
 local TAP_CAP = 20          -- max counted taps per second (anti-macro)
 local FRENZY_TPS = 7        -- taps/second to trigger frenzy face
 local DROP_CHANCE = 1 / 3000
-local COINS_PER_TAP = 0.02  -- 1 TapCoin per 50 taps (quests and Adventure are the main income)
+local COINS_PER_TAP = 0.04  -- 1 TapCoin per 25 taps (1.9.0; was 1 per 50)
 TCF.TAP_COIN_CAP = 10       -- at most this many taps in any one second earn TapCoins; the rest still count (up to TAP_CAP)
 
 local recent, recentHead = {}, 0     -- ring buffer of tap times
@@ -1802,6 +1803,10 @@ local function serverNow()
   return time()
 end
 
+-- the login treat: 50 TapCoins and 10 more for each day of the streak, up to 10 days (60 to 150; 1.9.0,
+-- was 15 + 3 a day)
+function TCF.DailyTreat(streak) return 50 + 10 * min(max(1, tonumber(streak) or 1), 10) end
+
 function TCF:CheckDaily()
   local d = self.db.daily
   local t
@@ -1819,7 +1824,7 @@ function TCF:CheckDaily()
   d.streak = (d.last == yesterday) and (d.streak + 1) or 1
   d.best = max(d.best, d.streak)
   d.last = t
-  local bonus = 15 + 3 * min(d.streak, 10)
+  local bonus = TCF.DailyTreat(d.streak)
   self:AddCoins(bonus)
   self:Print(string.format("Daily treat: +%d TapCoins (streak: %d day%s).", bonus, d.streak, d.streak == 1 and "" or "s"))
 end

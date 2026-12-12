@@ -139,7 +139,7 @@ local function makeQuest(tpl, db, tier)
   tier = math.min(tier, #tpl[4])
   local counter = tpl[3]
   local unit = tonumber(tpl[7])
-  local mult = TCF.FAIRE and TCF.FAIRE.BOUNTY_COIN_MULT or 1   -- (1.8.0) Faire Bounties pay x2
+  local mult = TCF.FAIRE and TCF.FAIRE.BOUNTY_COIN_MULT or 1   -- (1.8.0) Faire Bounties pay x2 (x3 since 1.9.0)
   return {
     name = tpl[1], desc = string.format(tpl[2], TCF.Commas(unit and math.floor(tpl[4][tier] / unit) or tpl[4][tier])), counter = counter,
     goal = tpl[4][tier], reward = tpl[5][tier] * mult, icon = tpl[6], tier = tier,

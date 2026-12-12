@@ -33,10 +33,11 @@ TCF.COMMISSION_PROV_BONUS = 0.25        -- provisions: a quarter more TapCoins a
 -- reach: the account's furthest open spot that posts this tier (TCF:CommissionReach). Every commission of a
 -- tier asks only for spots within reach (Darkshire, the Journeyman one at spot 3, is the first).
 TCF.COMMISSION_TIERS = {
-  { key = "journeyman", name = "Journeyman Commission", reach = 3, coins = 300,  chest = "strong", seals = 1, rep = 150,  rp = 2,  courier = 750 },
-  { key = "master",     name = "Master Commission",     reach = 6, coins = 700,  chest = "heroic", seals = 2, rep = 400,  rp = 6,  courier = 1250,
+-- (1.9.0: coins 450 / 1,050 / 2,250, was 300 / 700 / 1,500)
+  { key = "journeyman", name = "Journeyman Commission", reach = 3, coins = 450,  chest = "strong", seals = 1, rep = 150,  rp = 2,  courier = 750 },
+  { key = "master",     name = "Master Commission",     reach = 6, coins = 1050, chest = "heroic", seals = 2, rep = 400,  rp = 6,  courier = 1250,
     prov = { dish = 40, bandage = 40, potion = 8 } },
-  { key = "grand",      name = "Grand Commission",      reach = 7, coins = 1500, chest = "raid",   seals = 3, rep = 1000, rp = 15, courier = 2000,
+  { key = "grand",      name = "Grand Commission",      reach = 7, coins = 2250, chest = "raid",   seals = 3, rep = 1000, rp = 15, courier = 2000,
     prov = { dish = 150, bandage = 100, potion = 20 } },
 }
 

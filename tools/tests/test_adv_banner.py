@@ -45,7 +45,7 @@ def check(seed, load_addon):
       b.scripts.OnEnter(b)
       GameTooltip = G0
       local t0 = table.concat(tip0, " / ")
-      ck(t0:find("cosmetic set and companion cat", 1, true) and t0:find("Each boss gives 5 TapCoins", 1, true) and not t0:find("Dungeon Chest", 1, true),
+      ck(t0:find("cosmetic set and companion cat", 1, true) and t0:find("Each boss gives 15 TapCoins", 1, true) and not t0:find("Dungeon Chest", 1, true),
         "the tooltip explains real dungeon rewards: " .. t0)
       -- a dungeon with a set says so
       do
@@ -80,7 +80,7 @@ def check(seed, load_addon):
       T.CurrentInstance = function() local h = CIr(); if h then h.name = "Molten Core"; h.id = 409 end; return h end
       _fire("ZONE_CHANGED_NEW_AREA")
       txt = b.text:GetText()
-      ck(txt:find("10 TapCoins a boss.", 1, true) and not txt:find("Hoard", 1, true), "raid banner: " .. txt)
+      ck(txt:find("30 TapCoins a boss.", 1, true) and not txt:find("Hoard", 1, true), "raid banner: " .. txt)
       T.CurrentInstance = CIr
       -- the window closed: hidden; leaving: hidden
       T.window:Hide()

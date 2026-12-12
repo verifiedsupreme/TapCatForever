@@ -1,9 +1,9 @@
--- TapCatForever: Faire Bounties (1.8.0). The daily quests (Quests.lua) are Faire Bounties: TapCoins x2,
+-- TapCatForever: Faire Bounties (1.8.0). The daily quests (Quests.lua) are Faire Bounties: TapCoins x3 (1.9.0),
 -- 6 / 8 / 10 Prize Tickets by goal tier, one of the three always fills while the cat fights, and one free
--- reroll a day (then 100 TapCoins). Claiming all three gives Silas's Purse: 100 TapCoins, 20 tickets,
+-- reroll a day (then 100, 250, then 500 TapCoins, 1.9.0). Claiming all three gives Silas's Purse: 150 TapCoins, 20 tickets,
 -- Yebb Neblegear's Time-Lock Coffer and a stamp on the Faire Week punch card. Finished bounties nobody
 -- claimed are paid out at the daily reset, Purse included, so a cat that fought all day still gets paid.
--- The weekly quest pays x2 with 50 tickets on top of its Strongbox. Everything here is the account's
+-- The weekly quest (picked, 1.9.0) pays 50,000 with 50 tickets on top of its Strongbox. Everything here is the account's
 -- (db.faire.bounty, db.faire.coffer, db.faire.punch). The quest page's rows are UI_FaireBounties.lua.
 --
 --   TCF:RerollBounty(i)            swaps today's bounty i for another of the same tier
@@ -128,7 +128,7 @@ function TCF:FaireCofferNext()
   return (g == 1 and F.COFFER_RIPE or F.COFFER_GOLDEN) - el, F.COFFER_GRADES[g + 1]
 end
 
--- what a grade pays, in words: "75 TapCoins and 10 Prize Tickets"
+-- what a grade pays, in words: "100 TapCoins and 10 Prize Tickets"
 function TCF.FaireCofferPays(g)
   local gr = F.COFFER_GRADES[g] or F.COFFER_GRADES[1]
   if gr.tickets > 0 then return coins(gr.coins) .. " and " .. tickets(gr.tickets) end

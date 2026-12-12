@@ -212,7 +212,7 @@ end
 
 -- Gives Prize Tickets earned by play. Direct sources (one-time or hand actions) pay in full; jar = true
 -- (idle and per-cat sources) pays into the account's Ticket Jar, up to 30 tickets a day: past that the
--- source pays 10 TapCoins instead. Returns tickets given, TapCoins given.
+-- source pays F.JAR_OVERFLOW_COINS TapCoins instead (20 since 1.9.0). Returns tickets given, TapCoins given.
 -- The Casino never calls this, and nothing sells tickets for TapCoins.
 function TCF:AddTickets(n, source, jar)
   n = int(n, 0, 100000)
