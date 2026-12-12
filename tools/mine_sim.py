@@ -76,7 +76,7 @@ local give = MN.Miner.Give
 MN.Miner.Give = function(self, key, n, r, c)
   if n and n > 0 and MN.MAT[key] then
     S.dugN[key] = (S.dugN[key] or 0) + n
-    S.secs = S.secs + MN.SellSecs(key) * n
+    S.secs = S.secs + MN.SellSecs(key, sv.up.pick) * n   -- (v2 review) what it sells for with the pick it was dug with
     local g = MN.MAT[key].group
     if g == "ore" then S.ore = S.ore + n elseif g == "gems" then S.gems = S.gems + n end
   end
@@ -224,7 +224,7 @@ S.want = {}     -- goods a goal is short of (from the expansion below)
 -- (v2) the bot's own skip rule: the game has no "too hard" any more (a block takes its real swings), but the
 -- bot still walks past a block that takes 2.5 times the swings (or more) of the pick made for its layer
 -- without a Whetstone (two layers too deep), as 1.9.0's label had it, so the measured pace stays put
-local SKIP = 2.5
+local SKIP = O.skip or 2.5   -- (O.skip: a different rule for a measurement, math.huge for none)
 local function tooSlow(id, r, L, hits)
   local d = BLOCKS[id]
   local H = MN.BlockH(id, r, L)
@@ -709,12 +709,16 @@ def lua_table_to_dict(t):
     return {k: lua_table_to_dict(t[k]) for k in keys}
 
 
-def new_bot(seed, cls, overhead=25, click=3, hours=40, trace=False, lua=None, player=1.0):
-    """A fresh addon (or the given one) with the bot loaded: lua.globals().SIM_RUN() / SIM_SELL(...)."""
+def new_bot(seed, cls, overhead=25, click=3, hours=40, trace=False, lua=None, player=1.0, skip=None):
+    """A fresh addon (or the given one) with the bot loaded: lua.globals().SIM_RUN() / SIM_SELL(...).
+    skip: the bot's skip rule (times the swings of the layer's own pick; 1e9 digs whatever it sees)."""
     lua = lua or H.load_addon()
     lua.execute("math.randomseed(%d)" % seed)
-    opts = lua.table_from({"seed": seed, "class": cls, "overhead": overhead, "click": click, "hours": hours, "player": player,
-                           "trace": trace, "debugFrom": float(os.environ.get("MINE_SIM_DEBUG", 0)) * 3600 or None})
+    o = {"seed": seed, "class": cls, "overhead": overhead, "click": click, "hours": hours, "player": player,
+         "trace": trace, "debugFrom": float(os.environ.get("MINE_SIM_DEBUG", 0)) * 3600 or None}
+    if skip is not None:
+        o["skip"] = skip
+    opts = lua.table_from(o)
     if os.environ.get("MINE_SIM_PRE"):
         lua.execute(os.environ["MINE_SIM_PRE"])
     lua.execute("return function(src, o) return assert(loadstring(src, '@mine_sim'))(o) end")(BOT, opts)

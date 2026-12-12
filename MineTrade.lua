@@ -2,7 +2,7 @@
 --   Selling (the Bag's Mine section, UI_MineBag.lua): a good sells for seconds of the selling cat's own income
 --     (TCF:GatherIncome, before Renown; MN.SELL_FLOOR for a cat with none yet), paid through one TCF:EarnGold,
 --     so Renown counts once. (v2) Deeper layers' goods sell for more (MN.LayerPrice), however easily the pick
---     breaks them. Bars and goods are worth 1.25 times what went into them. "Keep N" on a row sells
+--     breaks them; a layer deeper than the account's pick is made for waits for its pick (MN.SellCapLayer). Bars and goods are worth 1.25 times what went into them. "Keep N" on a row sells
 --     everything but N; "Sell leftovers" sells what nothing in the game asks for now (TCF:MineAsked: the camp,
 --     decor not made yet, quests, Commissions, work orders and one craft of each recipe and dish).
 --   Delivery quests (Quests.lua's TCF.QUEST_DELIVERY): daily Stonemason's Order, Kiln Day, Smelter's Shift and
@@ -89,24 +89,39 @@ MN.SELL_LAYER = { 1, 1, 2.8, 5.2, 14.5, 22.5, 70 }
 -- Molten Core 2.3 times the layer above, as the named layers step on average; every Deep 1.65 times the Deep
 -- above (a pick 30% stronger breaks the Deep above in 1.26 times fewer seconds a block, times 1.3)
 MN.SELL_NAMED_STEP, MN.SELL_DEEP_STEP, MN.SELL_NAMED_LAST = 2.3, 1.65, 9
+-- (v2 review) the price never runs away: past MN.SELL_PRICE_MAX (under 2^53 Trade Gold for a second of income)
+-- it stays flat, long before 1.65 to the power of the Deep number could become infinite (about Deep 1,420)
+MN.SELL_PRICE_MAX = 1e15
 function MN.LayerPrice(L)
   L = floor(tonumber(L) or 1)
   if L < 1 then return 1 end
   local n = #MN.SELL_LAYER
   if L <= n then return MN.SELL_LAYER[L] end
   local named = min(L, MN.SELL_NAMED_LAST) - n
-  local deep = max(0, L - MN.SELL_NAMED_LAST)
-  return MN.SELL_LAYER[n] * MN.SELL_NAMED_STEP ^ named * MN.SELL_DEEP_STEP ^ deep
+  local deep = min(max(0, L - MN.SELL_NAMED_LAST), 2000)
+  return min(MN.SELL_PRICE_MAX, MN.SELL_LAYER[n] * MN.SELL_NAMED_STEP ^ named * MN.SELL_DEEP_STEP ^ deep)
 end
-local SECS = {}
-local function secsOf(key, depth)
-  local v = SECS[key]
+-- (v2 review) a good from a layer the account's pick is not yet made for sells at the price of the deepest
+-- layer it is: the pick's home and MN.SELL_AHEAD layer below it (the layer it digs for the next pick, the
+-- same reach as the layer TapCoins, MN.LayerCoinsPick). Its full price comes the moment that pick is made, so
+-- a shaft sunk with an early pick pays no more per swing than the layers the pick was made for, however deep
+-- it goes. Old layers keep their full price with every pick.
+MN.SELL_AHEAD = 1
+function MN.SellCapLayer(pickIndex)
+  local p = MN.PICKS[floor(tonumber(pickIndex) or 1)] or MN.PICKS[1]
+  return p.home + MN.SELL_AHEAD
+end
+local SECS = {}   -- [cap layer, 0 for none] -> { good -> seconds }
+local function secsOf(key, depth, cap, cache)
+  local v = cache[key]
   if v then return v end
   local m = MN.MAT[key]
   if not m then return 0 end
   if m.secs then
-    SECS[key] = m.secs * MN.LayerPrice(MN.GOOD_LAYER[key] or 1)
-    return SECS[key]
+    local L = MN.GOOD_LAYER[key] or 1
+    if cap > 0 and L > cap then L = cap end
+    cache[key] = m.secs * MN.LayerPrice(L)
+    return cache[key]
   end
   if depth > 8 then return 0 end
   local best
@@ -115,18 +130,32 @@ local function secsOf(key, depth)
       local s = 0
       for _, x in ipairs(MN.MATS) do
         local n = r.ins[x.key]
-        if n then s = s + secsOf(x.key, depth + 1) * n end
+        if n then s = s + secsOf(x.key, depth + 1, cap, cache) * n end
       end
       s = s * MN.SELL_MULT / r.n
       if not best or s < best then best = s end
     end
   end
-  SECS[key] = best or 0
-  return SECS[key]
+  cache[key] = best or 0
+  return cache[key]
 end
 -- seconds of income one of a good sells for (dug goods at their layer's price, bars and goods from their
--- cheapest recipe)
-function MN.SellSecs(key) return secsOf(key, 0) end
+-- cheapest recipe). With pickIndex: what it sells for while the account digs with that pick (a layer
+-- deeper than MN.SellCapLayer sells at that layer's price); without: its full price.
+function MN.SellSecs(key, pickIndex)
+  local cap = pickIndex and MN.SellCapLayer(pickIndex) or 0
+  local cache = SECS[cap]
+  if not cache then cache = {}; SECS[cap] = cache end
+  return secsOf(key, 0, cap, cache)
+end
+-- (v2 review) the first pick that sells good key at its full price (nil: every pick does)
+function MN.SellFullPick(key)
+  if MN.SellSecs(key, 1) >= MN.SellSecs(key) then return nil end
+  for i = 2, #MN.PICKS do
+    if MN.SellSecs(key, i) >= MN.SellSecs(key) then return i, MN.PICKS[i] end
+  end
+  return nil
+end
 
 ---------------------------------------------------------------- (v2) deeper layers sell for more
 -- each dug good's layer: where it is most common (a rock's drop by its share of the layer's rock, ore, seams
@@ -176,7 +205,14 @@ function TCF:MineSellIncome()
   return max(MN.SELL_FLOOR, g)
 end
 -- what n of a good sells for before Renown (EarnGold adds Renown once)
-function TCF:MineSellValue(key, n) return MN.SellSecs(key) * (n or 1) * self:MineSellIncome() end
+function TCF:MineSellValue(key, n) return MN.SellSecs(key, self:MineSellPick()) * (n or 1) * self:MineSellIncome() end
+-- (v2 review) the account's pick, for the sale price (the Old Kobold Pick with no mine yet)
+function TCF:MineSellPick()
+  local sv = mineSv(self)
+  local p = sv and type(sv.up) == "table" and tonumber(sv.up.pick)
+  if not p or p ~= p then return 1 end
+  return max(1, min(#MN.PICKS, floor(p)))
+end
 -- what TCF:EarnGold multiplies a sale by for the cat you play: Renown, the Monument and the Hall of Renown's
 -- Prosperity (for the sale card's "about X Trade Gold")
 function TCF:MineSellMult()
@@ -304,10 +340,12 @@ function TCF:MineAsked()
 end
 
 -- how many of a good "Sell leftovers" sells from this cat's Bag now (lamps are never leftovers: they light
--- your tunnels; nor are the goods made only on purpose, MN.NEVER_LEFTOVER)
+-- your tunnels; nor are the goods made only on purpose, MN.NEVER_LEFTOVER; (v2 review) nor a good whose full
+-- price waits for a better pick: it stays until that pick is made)
 function TCF:MineLeftover(key, asked)
   local m = MN.MAT[key]
   if not m or m.lamp or MN.NEVER_LEFTOVER[key] then return 0 end
+  if MN.SellSecs(key, self:MineSellPick()) < MN.SellSecs(key) then return 0 end
   asked = asked or self:MineAsked()
   local keep = self:MineKeep(key) or MN.KEEP_DEFAULT[key] or 0
   return max(0, have(self, key) - max(keep, asked[key] or 0))

@@ -5,6 +5,9 @@
 #     the Magma Halls, the Molten Core and every Deep; bars and goods follow what went into them
 #   - old layers keep their full price however easily the pick breaks them: nothing about the price
 #     follows the pick, its Whetstone or the swings
+#   - (review) a good from deeper than the pick's home and the layer under it sells at that layer's price
+#     until its pick is made (the tooltip and sale card say which pick; Sell leftovers keeps it), so a shaft
+#     sunk with an early pick never pays more a swing; the Deep price is clamped and never infinite
 #   - digging at a pick's home layer pays more per active minute than any easier layer with the same pick
 #     (the bot, tools/mine_sim.py, with no upgrades and with every upgrade: about 1.3 times on average)
 #   - a layer's first-reach TapCoins wait for a pick at most one layer behind: the Old Kobold Pick pays the
@@ -65,20 +68,65 @@ def check(seed, load_addon):
       T.UI.MineBagTip(tt, { key = "mn_bar_bronze" })
       for _, l in ipairs(lines) do ck(not l:find("Mostly found", 1, true), "a bar has no layer line") end
 
-      -- 2. old layers keep their full price, whatever the pick: no price follows the swings
-      local keys = { "mn_rough", "mn_copper", "mn_coarse", "mn_heavy", "mn_blackrock", "mn_bar_bronze" }
-      local before = {}
+      -- 2. old layers keep their full price, whatever the pick: no price follows the swings. (v2 review) A good
+      -- from deeper than the pick's home and the layer under it sells at that layer's price until its pick is made
+      local keys = { "mn_rough", "mn_copper", "mn_coarse", "mn_heavy", "mn_solid", "mn_mithril", "mn_blackrock", "mn_darkiron", "mn_diamond", "mn_bar_bronze", "mn_bar_thorium" }
       local up = T:MineState().up
-      up.pick, up.whet = 1, 0
-      for _, k in ipairs(keys) do before[k] = T:MineSellValue(k, 10) end
+      local inc = T:MineSellIncome()
       for p = 1, #MN.PICKS do
+        local cap = MN.PICKS[p].home + 1
+        ck(MN.SellCapLayer(p) == cap, "pick " .. p .. " sells full down to layer " .. cap)
         for _, w in ipairs({ 0, MN.N.WHET_MAX }) do
           up.pick, up.whet = p, w
-          for _, k in ipairs(keys) do ck(near(T:MineSellValue(k, 10), before[k]), k .. " sells the same with pick " .. p .. " whet " .. w) end
+          for _, k in ipairs(keys) do
+            local got = T:MineSellValue(k, 10)
+            local L = MN.GOOD_LAYER[k]
+            if not MN.MAT[k].secs then
+              if k == "mn_bar_bronze" then ck(near(got, MN.SellSecs(k) * 10 * inc), "Bronze Bars sell at their full price with pick " .. p) end
+            elseif L <= cap then
+              ck(near(got, MN.SellSecs(k) * 10 * inc), k .. " sells at its full price with pick " .. p .. " whet " .. w)
+            else
+              ck(near(got, MN.MAT[k].secs * MN.LayerPrice(cap) * 10 * inc) and got < MN.SellSecs(k) * 10 * inc,
+                k .. " sells at layer " .. cap .. "'s price with pick " .. p .. " whet " .. w)
+            end
+          end
         end
       end
+      ck(near(MN.SellSecs("mn_bar_thorium", 1), MN.SellSecs("mn_thorium", 1) * MN.SELL_MULT) and MN.SellSecs("mn_bar_thorium", 1) < MN.SellSecs("mn_bar_thorium"),
+        "a bar follows its ore's waiting price")
+      local fp = MN.SellFullPick("mn_blackrock")
+      local fp2 = MN.SellFullPick("mn_heavy")
+      ck(fp == 5 and fp2 == 2 and MN.SellFullPick("mn_copper") == nil and MN.SellFullPick("mn_coarse") == nil,
+        "the pick that brings the full price: Blackrock with the Titan-Forged, Heavy Stone with the Miner's: " .. tostring(fp) .. " " .. tostring(fp2))
       ck(MN.SellSecsAt == nil and T.MineSellSecs == nil and T.MineSellWhy == nil and MN.N.SELL_STEP == nil, "no price-follows-the-swings code is left")
+      -- a shaft sunk with the Old Kobold Pick pays no more a swing than the Deadmines, however deep
       up.pick, up.whet = 1, 0
+      for L = 4, #MN.LAYERS do
+        local stone = MN.LAYERS[L].stone
+        ck(MN.SellSecs(stone, 1) / MN.Hits(MN.LAYERS[L].H[1], 1) < MN.SellSecs(MN.LAYERS[3].stone, 1) / MN.Hits(MN.LAYERS[3].H[1], 1),
+          "with the Old Kobold Pick, " .. stone .. " pays less a swing than Coarse Stone")
+      end
+      -- the tooltip and the sale card say so; Sell leftovers keeps such a good
+      local s = T:ProfState()
+      s.mats.mn_blackrock = 30
+      lines = {}
+      T.UI.MineBagTip(tt, { key = "mn_blackrock" })
+      found = false
+      for _, l in ipairs(lines) do if l == "It sells for more once you make the Titan-Forged Pick." then found = true end end
+      ck(found, "the tooltip says which pick brings the full price: " .. table.concat(lines, " / "))
+      lines = {}
+      T.UI.MineBagTip(tt, { key = "mn_coarse" })
+      for _, l in ipairs(lines) do ck(not l:find("sells for more once", 1, true), "an old layer's good has no such line") end
+      ck(T:MineLeftover("mn_blackrock") == 0, "Sell leftovers keeps a good whose full price waits")
+      up.pick = 5
+      ck(T:MineLeftover("mn_blackrock") > 0 or (T:MineAsked().mn_blackrock or 0) >= 30, "with its pick it is a leftover again")
+      up.pick = 1
+      s.mats.mn_blackrock = nil
+      -- (v2 review) the price never runs away: finite and flat far down
+      ck(MN.LayerPrice(1420) < math.huge and MN.LayerPrice(1e7) == MN.SELL_PRICE_MAX and MN.LayerPrice(5000) == MN.SELL_PRICE_MAX
+        and MN.SELL_PRICE_MAX < 2 ^ 53, "the Deep price is clamped: " .. tostring(MN.LayerPrice(1420)))
+      local prev = 0
+      for L = 1, 200 do ck(MN.LayerPrice(L) >= prev, "never less deeper: " .. L); prev = MN.LayerPrice(L) end
 
       -- 3. the layer TapCoins wait for a pick at most one layer behind
       local i2 = MN.LayerCoinsPick(2); local i3 = MN.LayerCoinsPick(3); local i4 = MN.LayerCoinsPick(4); local i7 = MN.LayerCoinsPick(7)

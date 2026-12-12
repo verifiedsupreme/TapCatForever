@@ -262,7 +262,10 @@ function TCF.UI.MineBagTip(tt, r)
   if #uses > 0 then tt:AddLine("Recipes: " .. table.concat(uses, ", ", 1, min(5, #uses)), 0.8, 0.8, 0.8, true) end
   -- (M4) what it sells for, and the row's Keep amount
   local each = TCF.UI.MineSellPreview(key, 1)
-  tt:AddLine(string.format("Sells for %s Trade Gold each (about %s seconds of this cat's income).", TCF.GoldStr(each, 10), TCF.UI.MineSecsText(MN.SellSecs(key))), 1, 0.82, 0.3, true)
+  tt:AddLine(string.format("Sells for %s Trade Gold each (about %s seconds of this cat's income).", TCF.GoldStr(each, 10), TCF.UI.MineSecsText(MN.SellSecs(key, TCF:MineSellPick()))), 1, 0.82, 0.3, true)
+  -- (v2 review) a good from deeper than the pick is made for: its full price waits for that pick
+  local waits = TCF.UI.MineSellWaitPick(key)
+  if waits then tt:AddLine(string.format("It sells for more once you make the %s.", waits.name), 1, 0.82, 0.3, true) end
   -- (v2) a dug good's layer: deeper layers' goods sell for more
   local L = MN.MAT[key] and MN.MAT[key].secs and MN.GOOD_LAYER and MN.GOOD_LAYER[key]
   if L and MN.LAYERS[L] then tt:AddLine(string.format("Mostly found in %s. Goods from deeper layers sell for more.", MN.LayerInText(L)), 0.8, 0.8, 0.8, true) end
@@ -339,6 +342,12 @@ end
 function TCF.UI.MineSellPreview(key, n)
   return TCF:MineSellValue(key, n) * TCF:MineSellMult()
 end
+-- (v2 review) the pick whose making brings a good's full price, while the account's pick sells it for less
+function TCF.UI.MineSellWaitPick(key)
+  if MN.SellSecs(key, TCF:MineSellPick()) >= MN.SellSecs(key) then return nil end
+  local _, pick = MN.SellFullPick(key)
+  return pick
+end
 -- "0.5", "2", "1.25"
 function TCF.UI.MineSecsText(v)
   v = tonumber(v) or 0
@@ -390,7 +399,9 @@ function TCF.UI.MineSellRefresh()
     setText(sc.have, string.format("In this cat's Bag: %s", TCF.Commas(have)))
     setText(sc.keepLabel, string.format("Keep: %s", TCF.Commas(keep)))
     for _, b in ipairs({ sc.keepLabel, sc.less, sc.more, sc.none }) do b:Show() end
-    setText(sc.text, n > 0 and string.format("Sells %s for about %s Trade Gold.", TCF.Commas(n), TCF.GoldStr(TCF.UI.MineSellPreview(key, n), 10))
+    local waits = TCF.UI.MineSellWaitPick(key)
+    setText(sc.text, n > 0 and (string.format("Sells %s for about %s Trade Gold.", TCF.Commas(n), TCF.GoldStr(TCF.UI.MineSellPreview(key, n), 10))
+      .. (waits and string.format(" They sell for more once you make the %s.", waits.name) or ""))
       or "Nothing to sell: the Bag holds no more than you keep.")
     sc.sell:SetText(n > 0 and ("Sell " .. TCF.Commas(n)) or "Sell")
     sc.sell:SetEnabled(n > 0)
@@ -400,7 +411,7 @@ function TCF.UI.MineSellRefresh()
     setText(sc.title, "Sell leftovers")
     setText(sc.have, "Goods nothing in the game asks for now.")
     for _, b in ipairs({ sc.keepLabel, sc.less, sc.more, sc.none }) do b:Hide() end
-    setText(sc.text, n > 0 and string.format("Sells %s goods for about %s Trade Gold. What your camp, quests, Commissions and work orders still need stays, with enough for one of each recipe, your lamps and Keep amounts.",
+    setText(sc.text, n > 0 and string.format("Sells %s goods for about %s Trade Gold. What your camp, quests, Commissions and work orders still need stays, with enough for one of each recipe, your lamps, Keep amounts and goods that sell for more with a better pick.",
       TCF.Commas(n), TCF.GoldStr(g * mult, 10)) or "Nothing to sell: your camp, quests, orders and recipes still need everything here, or you keep it.")
     sc.sell:SetText("Sell")
     sc.sell:SetEnabled(n > 0)

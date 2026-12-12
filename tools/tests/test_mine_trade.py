@@ -136,6 +136,9 @@ def check(seed, load_addon):
       do
         local camp0 = { sv.camp.smelter, sv.camp.kiln, sv.camp.mason }
         sv.camp.smelter, sv.camp.kiln, sv.camp.mason = 2, 2, 1
+        -- (v2 review) the best pick, so no deep good's price waits for one (that keeps a good: test_mine_price.py)
+        local pick0 = sv.up.pick
+        sv.up.pick = #MN.PICKS
         for L = 1, 4 do sv.reached[L] = true end
         sv.stats.blocks = math.max(sv.stats.blocks, 10)
         local goods = { "mn_mortar", "mn_tile", "mn_soil", "mn_salt", "mn_worm", "mn_diamond", "mn_citrine", "mn_moonstone", "mn_sapphire" }
@@ -168,6 +171,7 @@ def check(seed, load_addon):
         ck(s.mats.mn_mortar == 10 and s.mats.mn_tile == 10 and s.mats.mn_soil == 10 and s.mats.mn_salt == 10 and s.mats.mn_diamond == 2
           and s.mats.mn_citrine == 2 and s.mats.mn_worm == 5, "Sell leftovers keeps them: " .. tostring(s.mats.mn_diamond) .. " " .. tostring(s.mats.mn_citrine))
         sv.camp.smelter, sv.camp.kiln, sv.camp.mason = camp0[1], camp0[2], camp0[3]
+        sv.up.pick = pick0
         for L = 2, 4 do sv.reached[L] = nil end
         sv.stats.blocks = 0
         clear()
