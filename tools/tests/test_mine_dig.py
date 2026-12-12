@@ -54,14 +54,14 @@ def check(seed, load_addon):
       ck(cl:Cell(0, 0) == 0 and (mats("MAGE").mn_dirt or 0) == d0 + 1 and (mats("WARRIOR").mn_dirt or 0) == w0, "the grass gives 1 Dirt to the digging cat only")
       ck(m.r >= 0 and m:Supported(m.r, m.c), "the cat drops into the hole and stands")
 
-      -- a block of rock 11 columns wide and 15 rows deep, away from the mouth
+      -- a block of rock 11 columns wide and 15 rows deep, away from the mouth (column +3 goes on to row 27)
       local X
       for c = 20, 480 do
         local ok = true
-        for r = 0, 15 do
+        for r = 0, 27 do
           for dc = 0, 10 do
             local id = cl:Cell(r, c + dc)
-            if not MN.Diggable(id) or id == B.chest then ok = false; break end
+            if (r <= 15 or dc == 3) and (not MN.Diggable(id) or id == B.chest) then ok = false; break end
           end
           if not ok then break end
         end
@@ -103,6 +103,22 @@ def check(seed, load_addon):
       for r = 0, 12 do if cl:Ladder(r, U) then ladders = ladders + 1 end end
       ck(m.sv.stats.blocks - b0 == 12 and cl:Cell(0, U) == 0, "holding up digs 12 blocks, up to the grass")
       ck(ladders == 12 and cl:Ladder(1, U) and cl:Ladder(12, U) and m.r == 1, "a ladder in every cell the cat climbs: " .. ladders .. " ladders, cat at row " .. m.r)
+      -- holding down from the column's bottom ladder: the ladder holds the cat, so it steps into each hole
+      m:Teleport(12, U)
+      ck(m.r == 12 and cl:Ladder(12, U) and not m:Busy(), "the cat stands on the bottom ladder")
+      b0 = m.sv.stats.blocks
+      m:Press(13, U, "left")
+      run(60); m:Release(); run(2)
+      ck(m.sv.stats.blocks - b0 == 12 and m.c == U and m.r >= 24, "holding down from a ladder sinks a 12-block shaft: " .. (m.sv.stats.blocks - b0) .. " blocks, cat at row " .. m.r)
+      -- and from a ladder in the middle of a laddered shaft
+      for r = 13, 24 do cl:SetLadder(r, U, true) end
+      cl:SetDug(25, U, false)
+      m:Teleport(24, U)
+      b0 = m.sv.stats.blocks
+      m:Press(25, U, "left")
+      run(10); m:Release(); run(2)
+      ck(m.sv.stats.blocks - b0 >= 2 and m.r >= 25, "holding down in a laddered shaft keeps going: " .. (m.sv.stats.blocks - b0) .. " blocks, cat at row " .. m.r)
+      for r = 13, 24 do cl:SetLadder(r, U, false) end
       -- sideways from the ladder: a tunnel
       m:Teleport(5, U)
       b0 = m.sv.stats.blocks
@@ -177,6 +193,9 @@ def check(seed, load_addon):
       ck(m.r == fr and m.c == fc and not m.moving, "and back at the face within 2 seconds: " .. m.r .. "," .. m.c)
 
       -- the first time a layer is reached: TapCoins once
+      ck(MN.LayerInText(1) == "the Elwynn Topsoil" and MN.LayerInText(2) == "the Fargodeep Copper Seams" and MN.LayerInText(3) == "the Flooded Deadmines"
+        and MN.LayerInText(4) == "the Silver Stream Mine" and MN.LayerInText(7) == "Blackrock Depths", "layer names read well inside a sentence")
+      for _, lm in ipairs(MN.LANDMARKS) do ck(type(lm.at) == "string" and lm.at:find("^%%l+ the %%a"), lm.key .. ": where it is, inside a sentence") end
       -- (the fall above can already have reached the Copper Seams where its border waves up: the coins
       -- are counted from the start of the test, so they must have come exactly once either way)
       local c0 = coinsStart
@@ -220,9 +239,61 @@ def check(seed, load_addon):
       cl:SetLadder(6, 8, true)
       m:Teleport(6, 8)
       local c1 = mats("MAGE").mn_candle or 0
+      local said
+      local print0 = T.Print
+      T.Print = function(_, msg) said = msg end
       m:Press(6, 9, "left"); m:Release(); run(1)
+      T.Print = print0
+      ck(said == "Your cat opens the old chest in the kobold burrow.", "the chest's line reads well: " .. tostring(said))
       ck((mats("MAGE").mn_candle or 0) == c1 + 10 and m.sv.bp.kobold_statue and m.sv.stats.chests == 1, "the kobold burrow's chest: 10 Kobold Candles and a blueprint")
       ck(cl:Cell(6, 9) == 0, "an opened chest is gone")
+
+      -- the path search. claim:Way is Passable and Ladder in one look (open cells, ladders, a filled cell,
+      -- water, the edges of the mine)
+      cl:SetItem(9, P - 1, "d"); cl:SetLadder(9, P, true)
+      local agree, wrong = true, ""
+      local function cmp(r0, r1, c0, c1)
+        for r = r0, r1 do for c = c0, c1 do
+          local want = m:Passable(r, c) and (cl:Ladder(r, c) and 2 or 1) or 0
+          if cl:Way(r, c) ~= want then agree = false; wrong = r .. "," .. c end
+        end end
+      end
+      cmp(-3, 30, X - 12, X + 22); cmp(76, 86, 54, 76); cmp(-2, 3, MN.COL_MAX - 2, MN.COL_MAX + 2)
+      cmp(MN.ROW_MAX - 1, MN.ROW_MAX + 2, MN.COL_MIN - 2, MN.COL_MIN + 2)
+      ck(agree, "claim:Way agrees with Passable and Ladder: " .. wrong)
+      cl:SetItem(9, P - 1, nil); cl:SetLadder(9, P, false)
+      -- a block deep in the rock: turned down at once, without a search
+      local looks = 0
+      cl.Way = function(self, r, c) looks = looks + 1; return MN.Claim.Way(self, r, c) end
+      local deepR, deepC
+      for r = 20, 50 do for c = X, X + 60 do
+        if not deepR and MN.Diggable(cl:Cell(r, c)) and not (m:Passable(r - 1, c) or m:Passable(r + 1, c) or m:Passable(r, c - 1) or m:Passable(r, c + 1)) then deepR, deepC = r, c end
+      end end
+      m:Teleport(-1, 0)
+      ck(m:Search(m.r, m.c, deepR, deepC, "dig") == nil and looks == 0, "a block with nowhere to stand beside it is turned down without a search: " .. looks)
+      run(3); m:PopEvents()
+      m:Press(deepR, deepC, "left"); m:Release()
+      local ev, n = m:PopEvents()
+      ck(n >= 1 and ev[n].kind == "nopath" and not m:Busy(), "a click on it: nopath, and the cat stays")
+      -- a big laddered network and a cell it can't reach: the search stops at its cap, and its tables
+      -- never keep more than one search's cells
+      for r = 40, 100 do for c = -150, 150, 10 do cl:SetDug(r, c, true); cl:SetLadder(r, c, true) end end
+      for r = 41, 100, 3 do for c = -150, 150 do cl:SetDug(r, c, true) end end
+      cl:SetDug(102, 300, true); cl:SetDug(102, 301, true)
+      m:Teleport(41, 0)
+      looks = 0
+      ck(m:Search(41, 0, 102, 300, "at", false) == nil, "an open cell the cat can't reach: no path")
+      ck(looks <= MN.N.PATH_MAX * 4, "the search looks at a bounded number of cells: " .. looks)
+      collectgarbage("collect")
+      local kb0 = collectgarbage("count")
+      for i = 1, 20 do
+        local r, c = 41 + 3 * (i %% 20), -150 + 15 * i
+        m:Search(r, c, 102, 300 - i %% 2, "at", true)
+      end
+      collectgarbage("collect")
+      local grew = collectgarbage("count") - kb0
+      ck(grew < 256, "20 searches from different places keep no memory: " .. math.floor(grew) .. " KB")
+      cl.Way = nil
 
       -- stepping allocates nothing while the cat walks or stands
       m:Teleport(-1, 0)
@@ -241,6 +312,18 @@ def check(seed, load_addon):
 
       -- the test boosts
       ck(T:TestBoost("minegoods") and (T:ProfState().mats.mn_diamond or 0) >= 500, "boost: mine goods")
+      -- mine goods are priced in seconds of income later: no flat-price selling, no stack trim
+      local sm = T:ProfState().mats
+      local dia, dirt = sm.mn_diamond, sm.mn_dirt
+      ck(T:SellMatStack("mn_diamond") == 0 and T:SellMat("mn_dirt", 10) == 0 and sm.mn_diamond == dia and sm.mn_dirt == dirt, "mine goods don't sell at a flat price")
+      ck(T.MAT_BY_KEY.mn_diamond.value == 0, "no flat price on them")
+      local cap = T:MatStackCap()
+      if cap < math.huge then
+        sm.mn_dirt = cap + 50
+        T:MatBagTrim()
+        ck(sm.mn_dirt == cap + 50, "the stack trim leaves mine goods alone")
+        sm.mn_dirt = dirt
+      end
       ck(T:TestBoost("minepicks") and m.sv.up.pick == #MN.PICKS and m.sv.up.whet == MN.N.WHET_MAX and m.sv.up.lamp == 3, "boost: every pick and upgrade")
       T:MineState().up.pick = 1
       ck(T:TestBoost("minepicknext") and T:MineState().up.pick == 2 and T:MineState().up.whet == 0, "boost: next pick")

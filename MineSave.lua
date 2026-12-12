@@ -15,7 +15,8 @@
 -- letter). Cells that can't be dug (open caves, water, lava, bedrock) count as dug when written, so a fully
 -- dug chunk is one "*".
 --   MN.NewClaim(sv) -> claim: claim:Cell(r, c), claim:Dug(r, c), claim:SetDug(r, c), claim:Ladder(r, c),
---     claim:SetLadder(r, c, on), claim:Item(r, c), claim:SetItem(r, c, code), claim:LayerAt(r, c)
+--     claim:SetLadder(r, c, on), claim:Item(r, c), claim:SetItem(r, c, code), claim:LayerAt(r, c),
+--     claim:Way(r, c) (the path search's quick look: 0 shut, 1 open, 2 open with a ladder)
 --   MN.SaveSize(t) the size in bytes of a table written the way WoW writes saved variables
 local ADDON, TCF = ...
 local MN = TCF.MINE
@@ -303,6 +304,22 @@ function Claim:Cell(r, c)
   return id, rich
 end
 function Claim:LayerAt(r, c) return self.world:LayerAt(r, c) end
+-- (the path search) what the cat finds at (r, c), in one look: 0 it can't go there, 1 open, 2 open with
+-- a ladder. The same as MN.Passable(claim:Cell(r, c)) with claim:Ladder(r, c), only faster.
+local WATER = MN.B.water
+function Claim:Way(r, c)
+  if r < 0 then return (r == MN.SURFACE and c >= MN.COL_MIN and c <= MN.COL_MAX) and 1 or 0 end
+  if r > ROW_MAX or c < MN.COL_MIN or c > MN.COL_MAX then return 0 end
+  if self.sv.items[r * 1024 + (c - MN.COL_MIN)] == "d" then return 0 end
+  local cx, cy = floor(c / CH), floor(r / CH)
+  local ck, i = cy * 64 + (cx - MN.CX_MIN), (r - cy * CH) * CH + (c - cx * CH)
+  local id = self.world:Chunk(cx, cy).cells[i]
+  if id ~= AIR and id ~= WATER then
+    -- a block: open only once it was dug (cells nobody can dig stay what they are)
+    if not (self.dug[ck] or self:Bits("dug", ck))[i] or not MN.Diggable(id) then return 0 end
+  end
+  return (self.lad[ck] or self:Bits("lad", ck))[i] and 2 or 1
+end
 
 ---------------------------------------------------------------- the size of a save
 -- written the way WoW writes SavedVariables: one ["key"] = value, line per entry, tabs for depth

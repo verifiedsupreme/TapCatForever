@@ -40,7 +40,8 @@ MN.N = {
   TOO_HARD = 10,                    -- this many hits or more: "Too hard for your pick" (two layers too deep)
   WALK = 0.15, CLIMB = 0.2, FALL = 0.07,   -- seconds a cell
   TRAVEL = 2.0,                     -- Go to camp / Back to the face take at most this long
-  PATH_MAX = 20000,                 -- cells a path search looks at, at most (a click never stalls the game)
+  PATH_MAX = 12000,                 -- cells a path search takes in, at most (about 35 ms at the cap in the
+                                    -- test Lua; a block deep in the rock is turned down before any search)
 }
 
 ---------------------------------------------------------------- mine goods (Bag materials, prof = "mine")
@@ -126,10 +127,12 @@ MN.MAT_GROUPS = {
 }
 
 -- into the Bag: ordinary s.mats entries, so the Bag, crafting and selling code already works with them.
--- value is a stand-in for the Bag's stack trim; the mine's own selling pays in seconds of income (secs).
+-- value 0: mine goods are priced in seconds of the selling cat's income (secs, design 7.3), not a flat
+-- price, so the Bag's plain selling and stack trim leave them alone (TCF.MatSellable) until the mine's
+-- own selling is there.
 if TCF.AddMat then
   for _, m in ipairs(MN.MATS) do
-    TCF.AddMat(m.key, m.name, m.icon, 1, "mine")
+    TCF.AddMat(m.key, m.name, m.icon, 0, "mine")
     local row = TCF.MAT_BY_KEY[m.key]
     row.group, row.secs, row.dug, row.lamp = m.group, m.secs, m.dug, m.lamp
     if m.group == "bars" then
@@ -238,11 +241,11 @@ function MN.Solid(id) return id ~= 0 and id ~= MN.B.water end
 -- caves: small caves a chunk (min, max). water / lava: the share of caves with still water or lava
 -- in their floor. stone: the layer's stone (ore's 25% extra, the Whetstone's cost).
 MN.LAYERS = {
-  { key = "topsoil", name = "Elwynn Topsoil", top = 0, bottom = 15, H = { 1.6, 1.6 }, stone = "mn_dirt",
+  { key = "topsoil", name = "Elwynn Topsoil", the = true, top = 0, bottom = 15, H = { 1.6, 1.6 }, stone = "mn_dirt",
     rock = { { "dirt", 60 }, { "clay", 18 }, { "gravel", 12 }, { "roots", 10 } },
     ores = { { "o_copper", 0.05 } }, seams = {}, gems = { { "g_malachite", 1 } }, gemRate = 0.006,
     caves = { 0, 1 }, water = 0, lava = 0, tiles = 1, color = { 0.42, 0.68, 0.26 } },
-  { key = "copper", name = "Fargodeep Copper Seams", top = 16, bottom = 55, H = { 3, 3.75 }, stone = "mn_rough",
+  { key = "copper", name = "Fargodeep Copper Seams", the = true, top = 16, bottom = 55, H = { 3, 3.75 }, stone = "mn_rough",
     rock = { { "sandstone", 80 }, { "clay", 11 }, { "gravel", 9 } },
     ores = { { "o_copper", 0.08 }, { "o_tin", 0.02 } }, seams = { { "s_coal", 0.025 } },
     gems = { { "g_malachite", 3 }, { "g_tigerseye", 2 } }, gemRate = 0.008,
@@ -252,12 +255,12 @@ MN.LAYERS = {
     ores = { { "o_tin", 0.06 }, { "o_silver", 0.015 }, { "o_copper", 0.02 } }, seams = { { "s_coal", 0.02 }, { "s_salt", 0.015 } },
     gems = { { "g_shadowgem", 3 }, { "g_mossagate", 2 }, { "g_moonstone", 1 } }, gemRate = 0.008,
     caves = { 0, 2 }, water = 0.5, lava = 0, tiles = 3, color = { 0.52, 0.56, 0.62 } },
-  { key = "silverstream", name = "Silver Stream Mine", top = 106, bottom = 155, H = { 11, 14 }, stone = "mn_heavy",
+  { key = "silverstream", name = "Silver Stream Mine", the = true, top = 106, bottom = 155, H = { 11, 14 }, stone = "mn_heavy",
     rock = { { "granite", 100 } },
     ores = { { "o_iron", 0.07 }, { "o_gold", 0.012 }, { "o_tin", 0.015 } }, seams = { { "s_coal", 0.025 } },
     gems = { { "g_jade", 2 }, { "g_citrine", 1 }, { "g_moonstone", 2 } }, gemRate = 0.008,
     caves = { 0, 2 }, water = 0.2, lava = 0, tiles = 4, color = { 0.45, 0.55, 0.68 } },
-  { key = "uldaman", name = "Uldaman Excavation", top = 156, bottom = 205, H = { 20, 25 }, stone = "mn_solid",
+  { key = "uldaman", name = "Uldaman Excavation", the = true, top = 156, bottom = 205, H = { 20, 25 }, stone = "mn_solid",
     rock = { { "slate", 100 } },
     ores = { { "o_mithril", 0.065 }, { "o_truesilver", 0.012 }, { "o_gold", 0.012 } }, seams = { { "s_coal", 0.02 } },
     gems = { { "g_aquamarine", 3 }, { "g_citrine", 2 } }, gemRate = 0.008,
@@ -281,10 +284,12 @@ function MN.LayerOfRow(r)
   for i = #MN.LAYERS, 1, -1 do if r >= MN.LAYERS[i].top then return i end end
   return 1
 end
--- a layer's name inside a sentence ("the Flooded Deadmines")
+-- a layer's name inside a sentence ("the Flooded Deadmines", "the Silver Stream Mine", "Blackrock Depths")
 function MN.LayerInText(i)
   local L = MN.LAYERS[i]
-  return L and (L.name:gsub("^The ", "the ")) or ""
+  if not L then return "" end
+  if L.the then return "the " .. L.name end
+  return (L.name:gsub("^The ", "the "))
 end
 -- TapCoins the first time the account reaches a layer (design 8: 50k once ever, layers 2 to 7)
 MN.LAYER_COINS = { [2] = 2000, [3] = 4000, [4] = 6000, [5] = 8000, [6] = 12000, [7] = 18000 }
@@ -372,24 +377,24 @@ end
 -- r, c: the top-left cell of the open room; w, h: its size. chest: the chest's cell inside the room
 -- (row and column offsets). water / lava / wall: scenery cells inside or beside it ({ dr, dc } offsets,
 -- wall cells are bedrock). loot: { mat, n } into the opening cat's Bag. blueprint: the camp decor it
--- teaches. lit: the room glows (the kobolds' candles).
+-- teaches. lit: the room glows (the kobolds' candles). at: where it is, inside a sentence.
 MN.LANDMARKS = {
-  { layer = 1, key = "burrow", name = "Kobold burrow", r = 5, c = 2, w = 9, h = 2, chest = { 1, 7 }, lit = true,
+  { layer = 1, key = "burrow", name = "Kobold burrow", at = "in the kobold burrow", r = 5, c = 2, w = 9, h = 2, chest = { 1, 7 }, lit = true,
     loot = { { "mn_candle", 10 } }, blueprint = "kobold_statue" },
-  { layer = 2, key = "cartstop", name = "Jasperlode cart stop", r = 33, c = -46, w = 12, h = 3, chest = { 2, 10 },
+  { layer = 2, key = "cartstop", name = "Jasperlode cart stop", at = "at the Jasperlode cart stop", r = 33, c = -46, w = 12, h = 3, chest = { 2, 10 },
     loot = { { "mn_copper", 20 }, { "mn_tin", 10 }, { "mn_rough", 30 }, { "mn_tigerseye", 1 } }, blueprint = "cart_planter" },
-  { layer = 3, key = "hull", name = "Sunken Defias hull", r = 79, c = 58, w = 14, h = 4, chest = { 2, 2 },
+  { layer = 3, key = "hull", name = "Sunken Defias hull", at = "in the sunken Defias hull", r = 79, c = 58, w = 14, h = 4, chest = { 2, 2 },
     water = { { 3, 5 }, { 3, 6 }, { 3, 7 }, { 3, 8 }, { 3, 9 }, { 3, 10 } },
     loot = { { "mn_tin", 20 }, { "mn_silver", 8 }, { "mn_coarse", 40 }, { "mn_salt", 15 }, { "mn_shadowgem", 2 } }, blueprint = "fish_pond" },
-  { layer = 4, key = "gallery", name = "Dwarven gallery", r = 129, c = -96, w = 16, h = 3, chest = { 2, 14 },
+  { layer = 4, key = "gallery", name = "Dwarven gallery", at = "in the dwarven gallery", r = 129, c = -96, w = 16, h = 3, chest = { 2, 14 },
     loot = { { "mn_iron", 25 }, { "mn_gold", 5 }, { "mn_heavy", 40 }, { "mn_jade", 2 } }, blueprint = "anvil" },
-  { layer = 5, key = "titanwall", name = "Titan wall", r = 178, c = 118, w = 10, h = 5, chest = { 4, 8 },
+  { layer = 5, key = "titanwall", name = "Titan wall", at = "by the Titan wall", r = 178, c = 118, w = 10, h = 5, chest = { 4, 8 },
     wall = { { 0, -1 }, { 1, -1 }, { 2, -1 }, { 3, -1 }, { 4, -1 }, { 0, 10 }, { 1, 10 }, { 2, 10 } },
     loot = { { "mn_mithril", 25 }, { "mn_truesilver", 5 }, { "mn_solid", 40 }, { "mn_aquamarine", 2 } }, blueprint = "titan_pillar" },
-  { layer = 6, key = "slagpits", name = "Slag pits", r = 229, c = -152, w = 14, h = 4, chest = { 3, 1 },
+  { layer = 6, key = "slagpits", name = "Slag pits", at = "in the slag pits", r = 229, c = -152, w = 14, h = 4, chest = { 3, 1 },
     lava = { { 3, 4 }, { 3, 5 }, { 3, 9 }, { 3, 10 } },
     loot = { { "mn_thorium", 20 }, { "mn_brimstone", 15 }, { "mn_dense", 40 }, { "mn_opal", 1 } }, blueprint = "flagstone_path" },
-  { layer = 7, key = "guzzler", name = "Grim Guzzler cellar", r = 279, c = 176, w = 12, h = 4, chest = { 3, 10 },
+  { layer = 7, key = "guzzler", name = "Grim Guzzler cellar", at = "in the Grim Guzzler cellar", r = 279, c = 176, w = 12, h = 4, chest = { 3, 10 },
     loot = { { "mn_darkiron", 15 }, { "mn_thorium", 10 }, { "mn_blackrock", 40 }, { "mn_diamond", 1 } }, blueprint = "brick_path" },
 }
 MN.LANDMARK_BY_KEY = {}

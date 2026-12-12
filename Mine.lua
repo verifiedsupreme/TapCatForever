@@ -140,28 +140,68 @@ function Miner:Busy() return self.moving or self.swinging end
 ---------------------------------------------------------------- paths along the tunnels
 -- a breadth-first search over the cells the cat can reach: walking, climbing ladders, hopping up one
 -- cell or across a hole one cell wide, and falling (an unsupported cell can only be fallen through).
--- Tables reused: no garbage a frame.
-local qR, qC, par, seen, tmpR, tmpC = {}, {}, {}, {}, {}, {}
-local searchGen = 0
+-- The tables are reused and emptied after every search, so they never hold more than one search's
+-- cells (at most N.PATH_MAX), and a search that looked at many cells drops them for new ones (garbage
+-- once a click, never a frame). cell: each cell the search looked at, looked up once (claim:Way): 0 the
+-- cat can't go there, 1 open, 2 open with a ladder.
+local qR, qC, par, seen, cell, probed, nProbed = {}, {}, {}, {}, {}, {}, 0
+local tmpR, tmpC = {}, {}
+local BIG = 4096
 local function nkey(r, c) return (r + 2) * 1100 + (c - COL_MIN + 2) end
 local NB = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 }, { -1, -1 }, { -1, 1 }, { 0, -2 }, { 0, 2 } }
+local function info(m, r, c)
+  local k = (r + 2) * 1100 + (c - COL_MIN + 2)
+  local v = cell[k]
+  if not v then
+    v = m.claim:Way(r, c)
+    cell[k] = v
+    nProbed = nProbed + 1
+    probed[nProbed] = k
+  end
+  return v
+end
+-- Miner:Supported through the cache: something solid below, a ladder here or below
+local function holds(m, r, c)
+  local k = (r + 2) * 1100 + (c - COL_MIN + 2)
+  local b = cell[k + 1100] or info(m, r + 1, c)
+  return b ~= 1 or (cell[k] or info(m, r, c)) == 2
+end
+local function forget(tail)
+  if tail > BIG or nProbed > BIG then
+    qR, qC, par, seen, cell, probed = {}, {}, {}, {}, {}, {}
+  else
+    for i = 1, tail do
+      local k = nkey(qR[i], qC[i])
+      seen[k], par[k] = nil, nil
+    end
+    for i = 1, nProbed do cell[probed[i]] = nil end
+  end
+  nProbed = 0
+end
 
 -- mode "at": reach (tr, tc); "dig": stand next to (tr, tc) on something; nearest: settle for the cell
 -- closest to the target when it can't be reached. Returns the path's length (0: already there) or nil.
 function Miner:Search(r0, c0, tr, tc, mode, nearest)
-  searchGen = searchGen + 1
-  local g = searchGen
+  if mode == "dig" then
+    -- a block with nowhere to stand beside it (deep in the rock) can't be reached: no search at all
+    local any = false
+    for j = 1, 4 do
+      local nr, nc = tr + NB[j][1], tc + NB[j][2]
+      if self:Passable(nr, nc) and self:Supported(nr, nc) then any = true; break end
+    end
+    if not any then return nil end
+  end
   local head, tail = 1, 1
   qR[1], qC[1] = r0, c0
   local k0 = nkey(r0, c0)
-  seen[k0], par[k0] = g, false
+  seen[k0], par[k0] = true, false
   local found, bestK, bestD = nil, nil, huge
   local cap = N.PATH_MAX
   while head <= tail do
     local r, c = qR[head], qC[head]
     head = head + 1
     local k = nkey(r, c)
-    local sup = self:Supported(r, c)
+    local sup = holds(self, r, c)
     local d = abs(r - tr) + abs(c - tc)
     if mode == "dig" then
       if d == 1 and sup then found = k; break end
@@ -174,20 +214,21 @@ function Miner:Search(r0, c0, tr, tc, mode, nearest)
         local dr, dc = NB[j][1], NB[j][2]
         local nr, nc = r + dr, c + dc
         local nk = nkey(nr, nc)
-        if seen[nk] ~= g and self:Passable(nr, nc) then
+        local nv = not seen[nk] and (cell[nk] or info(self, nr, nc)) or 0
+        if nv ~= 0 then
           local ok = true
           if dr == -1 and dc == 0 then
-            ok = self.claim:Ladder(r, c) or self.claim:Ladder(nr, nc)
+            ok = nv == 2 or info(self, r, c) == 2
           elseif dr == -1 then
             -- a hop up one cell: room above the cat, and somewhere to stand
-            ok = self:Passable(r - 1, c) and self:Supported(nr, nc)
+            ok = info(self, r - 1, c) ~= 0 and holds(self, nr, nc)
           elseif dc == 2 or dc == -2 then
             -- a hop across a hole one cell wide
             local mc = c + dc / 2
-            ok = self:Passable(r, mc) and not self:Supported(r, mc) and self:Supported(nr, nc)
+            ok = info(self, r, mc) ~= 0 and not holds(self, r, mc) and holds(self, nr, nc)
           end
           if ok then
-            seen[nk], par[nk] = g, k
+            seen[nk], par[nk] = true, k
             tail = tail + 1
             qR[tail], qC[tail] = nr, nc
           end
@@ -196,8 +237,8 @@ function Miner:Search(r0, c0, tr, tc, mode, nearest)
       if not sup then
         local nr = r + 1
         local nk = nkey(nr, c)
-        if seen[nk] ~= g and self:Passable(nr, c) then
-          seen[nk], par[nk] = g, k
+        if not seen[nk] and info(self, nr, c) ~= 0 then
+          seen[nk], par[nk] = true, k
           tail = tail + 1
           qR[tail], qC[tail] = nr, c
         end
@@ -205,15 +246,18 @@ function Miner:Search(r0, c0, tr, tc, mode, nearest)
     end
   end
   local k = found or (nearest and bestK) or nil
-  if not k then return nil end
-  -- walk back to the start
-  local n = 0
-  while par[k] do
-    n = n + 1
-    local r = floor(k / 1100) - 2
-    tmpR[n], tmpC[n] = r, k - (r + 2) * 1100 + COL_MIN - 2
-    k = par[k]
+  local n
+  if k then
+    -- walk back to the start
+    n = 0
+    while par[k] do
+      n = n + 1
+      local r = floor(k / 1100) - 2
+      tmpR[n], tmpC[n] = r, k - (r + 2) * 1100 + COL_MIN - 2
+      k = par[k]
+    end
   end
+  forget(tail)
   return n
 end
 
@@ -434,7 +478,8 @@ function Miner:LandSwing()
         self.claim:SetLadder(self.r, self.c, true)
         self.claim:SetLadder(r, c, true)
         self:Walk1(r, c)
-      elseif self.dirR == 0 then
+      elseif self.dirR == 0 or self:Supported(self.r, self.c) then
+        -- sideways, or down from a ladder that still holds the cat: it steps into the hole
         self:Walk1(r, c)
       else
         self:Settle()
@@ -503,7 +548,7 @@ function Miner:OpenChest(r, c)
   if lm.blueprint then sv.bp[lm.blueprint] = true end
   self:Emit("chest", r, c, lm.key)
   local T = self.T
-  if T.Print then T:Print(string.format("Your cat opens the old chest in the %s.", lm.name), true) end
+  if T.Print then T:Print(string.format("Your cat opens the old chest %s.", lm.at or ("in the " .. lm.name)), true) end
 end
 
 -- a rare node: the rare find of that tier for the digging cat's own profession family. The node is part
