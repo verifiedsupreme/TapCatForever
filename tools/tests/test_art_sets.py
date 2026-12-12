@@ -21,6 +21,14 @@ SETS = {
     "rfk": "Charlga Razorflank",
     "rfd": "Amnennar the Coldbringer",
 }
+# (1.8.0) the WoW: Forever dungeons' sets that ship: set key -> its dungeon (foreverDungeon). Half-Pint
+# Tavern's set is held back (the dungeon isn't out; the fset/halfpint branch keeps it)
+FOREVER_SETS = {
+    "thanes": "thanes", "lordaeron": "lordaeron", "excav": "excav", "dalaran": "dalaran", "drowned": "drowned",
+    "kroldok": "kroldok", "alcaz": "alcaz", "blackmaw": "blackmaw", "shapers": "shapers",
+}
+# sets taken out of 1.8.0 (the old Deepdelve's two sets, and Half-Pint Tavern's)
+GONE = ("ddreg", "thunt", "halfpint")
 
 
 def check(seed, load_addon):
@@ -35,9 +43,12 @@ def check(seed, load_addon):
     lua = load_addon()
     lua.execute("math.randomseed(%d)" % seed)
     want = "{" + ",".join('["%s"]="%s"' % (k, v.replace('"', '\\"')) for k, v in SETS.items()) + "}"
+    fwant = "{" + ",".join('["%s"]="%s"' % (k, v) for k, v in FOREVER_SETS.items()) + "}"
+    gone = "{" + ",".join('"%s"' % k for k in GONE) + "}"
     r = lua.execute(r'''
       local T = TapCatForever
       local WANT = ''' + want + r'''
+      local FWANT, GONE = ''' + fwant + r''', ''' + gone + r'''
       local fails = {}
       local function ck(ok, msg) if not ok then fails[#fails + 1] = msg end end
       local db, cat = T.db, T.cat
@@ -177,6 +188,18 @@ def check(seed, load_addon):
         T.COSMETIC_SET_BY_KEY.fdtest = nil
       end
       _G.__nForever = nForever
+      -- exactly the shipped Forever sets, and none of the sets taken out of 1.8.0
+      local nWant = 0
+      for key, fdk in pairs(FWANT) do
+        nWant = nWant + 1
+        local def = T.COSMETIC_SET_BY_KEY[key]
+        ck(def and def.foreverDungeon == fdk, "the " .. key .. " set ships for " .. fdk)
+      end
+      ck(nForever == nWant, "the WoW: Forever dungeon sets: " .. nForever .. ", want " .. nWant)
+      for _, key in ipairs(GONE) do
+        ck(not T.COSMETIC_SET_BY_KEY[key], "the " .. key .. " set is not in 1.8.0")
+        for _, d in ipairs(T.COSMETIC_SETS) do ck(d.key ~= key and d.foreverDungeon ~= key, "no set for " .. key .. ": " .. d.key) end
+      end
       local nBoss = 0
       for b, list in pairs(T.BOSS_COSMETICS) do nBoss = nBoss + 1; ck(#list >= 1, "boss list not empty: " .. b) end
       ck(nBoss == 6, "6 Molten Core bosses give a set piece in Adventure: " .. nBoss)
