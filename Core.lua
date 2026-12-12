@@ -572,6 +572,13 @@ function TCF:AddCoins(n, silent)
   self:MarkDirty()
 end
 
+-- the TapCoins the header and the screen cat show: yours, less a Casino win the game hasn't shown yet
+-- (TCF:CasinoShownCoins, Casino.lua)
+function TCF:ShownCoins()
+  if self.CasinoShownCoins then return self:CasinoShownCoins() end
+  return self.db.coins or 0
+end
+
 function TCF:SpendCoins(n)
   if self.db.coins < n then return false end
   self.db.coins = self.db.coins - n

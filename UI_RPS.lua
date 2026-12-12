@@ -263,9 +263,22 @@ function Scene:AnimateRPS(t, e)
       a.collected = true
       -- the house cat's payout waits for the reveal on screen (RPS.lua holds it)
       TCF:CasinoCollect(R.GAME)
+      -- the game's last round: the stats line and the TapCoins on screen show it now (TCF:CasinoVeil)
+      local pd = a.pending
+      if pd and pd.res ~= "tie" and not pd.point and TCF.CasinoUnveil then
+        TCF:CasinoUnveil(R.GAME)
+        local cv = TCF.casinoView
+        if cv and cv.Refresh then cv:Refresh(true) end
+      end
       self:Refresh(true)
     end
   end
+end
+
+-- a game is still on its way to its result on screen (the Casino keeps its veil on until then)
+function R.Revealing()
+  local _, running = TCF:RPSSolo()
+  return running or R.Animating()
 end
 
 -- held back while a visible scene is still showing the reveal
@@ -394,6 +407,10 @@ function Scene:RefreshRPS(kind, g, fm, friends, lo, hi)
     picks, picksOn = true, hi >= lo
   end
   if hi < lo and not kind then status = string.format("You need at least %s to play.", coins(lo * 2)) end
+  -- a game's last round was just shown: the result line waits for the hop and the flop, with the stats
+  -- line and the TapCoins (and a new game waits for it)
+  local pd = a.pending
+  if a.revealT and not a.collected and pd and pd.res ~= "tie" and not pd.point then status, btnOn, picksOn = "", false, false end
   if self.msg then status = "|cffff8080" .. self.msg .. "|r" end
   if DR.refunded and DR.refunded > 0 then
     status = string.format("Your game with a friend was called off by the reload. Your %s bet came back.", coins(DR.refunded))

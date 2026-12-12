@@ -397,6 +397,8 @@ local function soloRoll(who, v)
   if v == 1 then
     g.over, g.loser = true, who
     local paid, back = 0, 0
+    -- the scene shows the result when the last roll lands (UI_DeathRoll.lua lifts the veil)
+    if TCF.CasinoVeil then TCF:CasinoVeil(GAME) end
     if who == "house" then
       paid, back = DR.Payout(g.bet, g.luck or g.lucky)
       if TCF.CasinoPay then TCF:CasinoPay(paid, GAME, g.bet) else TCF:AddCoins(paid) end
@@ -434,8 +436,13 @@ function TCF:DeathRollSoloStart(bet, range)
   end
   -- (1.9.0) only the part of the bet that fits under today's lucky play plays at lucky odds
   local lp = self.CasinoLuckyPart and self:CasinoLuckyPart(bet) or 0
+  -- the Casino's stats line shows this game when it ends on screen (TCF:CasinoVeil)
+  local veiled = self.CasinoVeil and self:CasinoVeil(GAME, true)
   local ok = self.CasinoBet and self:CasinoBet(bet, GAME, nil, lp) or (not self.CasinoBet and self:SpendCoins(bet))
-  if not ok then return false, "That bet can't be placed right now." end
+  if not ok then
+    if veiled then self:CasinoUnveil(GAME) end
+    return false, "That bet can't be placed right now."
+  end
   solo = { bet = bet, range = range, cur = range, rolls = {}, n = 0, house = pickHouse(),
            turn = random(2) == 1 and "me" or "house", lucky = lp > 0, luck = lp }
   if solo.turn == "house" then solo.houseAt = now() + DR.HOUSE_DELAY end
@@ -575,8 +582,12 @@ local function settle(d, reason)
   if d.settled or d.state == "over" then return end
   d.settled = true
   local won = d.loser == "opp"
+  -- what the scene hasn't shown yet stays off the screen until the last roll lands (TCF:CasinoVeil)
+  local veiled = TCF.CasinoVeil and TCF:CasinoVeil(GAME)
+  local before = TCF.db.coins or 0
   release(d.id)            -- the stake comes back first, then the result moves it for real
   settleDuel(won and DR.DuelWin(d.bet) or -d.bet, d.opp, d.bet)
+  if veiled then TCF:CasinoVeilCoins(GAME, (TCF.db.coins or 0) - before) end
   local st = store()
   st.duelsPlayed = (st.duelsPlayed or 0) + 1
   if won then st.duelsWon = (st.duelsWon or 0) + 1 end

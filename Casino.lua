@@ -10,6 +10,8 @@
 --   window or a reload.
 --   Payouts wait in TCF.db.casino.pending until the game's animation ends (UI_Casino.lua collects
 --   them); anything still waiting is paid at login, when the tab closes, or on the next bet.
+--   What the player sees of a round (the stats line, the TapCoins on screen) waits for the game's reveal
+--   too: see TCF:CasinoVeil below.
 local ADDON, TCF = ...
 local floor, min, max, random = math.floor, math.min, math.max, math.random
 
@@ -65,8 +67,9 @@ end
 
 -- Bet limits: at least 10, at most half your TapCoins rounded down to the bet step (no fixed top).
 -- max < min means you can't play right now (fewer than 20 TapCoins).
-function TCF:CasinoLimits()
-  local coins = num(self.db and self.db.coins) or 0
+-- coins: work them out for this many TapCoins instead (the TapCoins on screen, TCF:CasinoShownLimits)
+function TCF:CasinoLimits(coins)
+  coins = num(coins) or num(self.db and self.db.coins) or 0
   local half = floor(max(0, coins) * TCF.CASINO_MAX_SHARE)
   local step = TCF.CasinoBetStep(half)
   return TCF.CASINO_MIN_BET, floor(half / step) * step
@@ -156,23 +159,25 @@ end
 -- house odds, and (1.9.0) the lucky part's pay while some lucky play is left today
 function TCF:CasinoHousePayText() return "1.9" end
 function TCF:CasinoLuckyPayClause()
-  if not self:CasinoLucky() then return "" end
+  if self:CasinoShownLuckyLeft() <= 0 then return "" end
   return " (2.1 times on the part of it that plays at lucky odds)"
 end
 -- one plain line about lucky odds today (tooltips and the How to play steps)
 function TCF:CasinoLuckyText()
   local C = TCF.Commas
-  if self:CasinoLucky() then
+  local left = self:CasinoShownLuckyLeft()
+  if left > 0 then
     return string.format("Lucky odds today: %s TapCoins of lucky play left. The part of a bet that fits in it plays at lucky odds (you win more often and wins pay more), the rest at the usual house odds. Each day brings %s TapCoins of lucky play, and the part of a bet that plays at lucky odds uses it up, win or lose.",
-      C(self:CasinoLuckyLeft()), C(TCF.CASINO_LUCKY_CAP))
+      C(left), C(TCF.CASINO_LUCKY_CAP))
   end
   return "Today's lucky play is used up, so every bet plays at the usual house odds until tomorrow."
 end
 -- the short version, for the death roll and rock paper scissors scenes
 function TCF:CasinoLuckyShortText()
-  if self:CasinoLucky() then
+  local left = self:CasinoShownLuckyLeft()
+  if left > 0 then
     return string.format("Lucky play left today: %s TapCoins. That part of a bet plays at lucky odds, the rest at house odds.",
-      TCF.Commas(self:CasinoLuckyLeft()))
+      TCF.Commas(left))
   end
   return "Today's lucky play is used up, so every bet plays at the usual house odds until tomorrow."
 end
@@ -214,6 +219,7 @@ function TCF:CasinoPay(amount, game, stake)
   local c = self:CasinoData()
   if not GAME_KEY[game] then game = nil end
   self.db.coins = self.db.coins + amount
+  self:CasinoVeilCoins(game, amount)
   local profit = amount - max(0, floor(num(stake) or 0))
   if game then
     addStat(c, game, "won", amount)
@@ -296,13 +302,83 @@ function TCF:CasinoSettleDuel(delta, opponent, stake, game)
   return delta
 end
 
--- One line for the stats bar: a game's numbers, or the account totals (game = nil)
+---------------------------------------------------------------- what the player has seen
+-- A round is settled the moment it is played: the bet, the result and their stats are saved at once, so a
+-- /reload mid-spin never loses or doubles TapCoins. The player only sees the result when the game shows it
+-- (the reels stop, the last card is shown, the last roll lands), so while a round is still on its way the
+-- game is "veiled": the stats line (Played, Total bet, Paid back, Net, Biggest win, lucky play left) shows
+-- the numbers from before the round, and TapCoins a veiled game paid out at once (the death roll, games
+-- with friends) stay out of the TapCoins on screen. A veil is only what is drawn, never saved. It is put on
+-- when a round starts or ends while the Casino shows that game (TCF.CasinoWatching, UI_Casino.lua), the
+-- game's scene lifts it when its reveal ends, and the Casino page lifts every veil when it closes or
+-- shows another game, so the page is up to date the next time it shows.
+local veils, veilSeq = {}, 0
+TCF.casinoVeils = veils
+
+local function statCopy(s) return { played = s.played, wagered = s.wagered, won = s.won, biggest = s.biggest } end
+-- the oldest veil (its totals and lucky play are what the page showed before any veiled round)
+local function firstVeil()
+  local first
+  for _, v in pairs(veils) do if not first or v.seq < first.seq then first = v end end
+  return first
+end
+
+-- game's round starts (fresh = true: a new round, so a veil left from the last one is lifted first) or
+-- ends. Nothing happens unless the Casino shows that game right now. Returns true when it is veiled.
+function TCF:CasinoVeil(game, fresh)
+  if not GAME_KEY[game] then return false end
+  if veils[game] then
+    if not fresh then return true end
+    self:CasinoUnveil(game)
+  end
+  local watching = TCF.CasinoWatching
+  if not (watching and watching(game)) then return false end
+  local c = self:CasinoData()
+  local first = firstVeil()
+  veilSeq = veilSeq + 1
+  veils[game] = { seq = veilSeq, stats = statCopy(c[game]), total = first and first.total or statCopy(c.total),
+                  left = first and first.left or self:CasinoLuckyLeft(), coins = 0 }
+  return true
+end
+function TCF:CasinoVeiled(game) return veils[game] ~= nil end
+-- TapCoins a veiled game moved (paid out, or a duel's stake and result): kept off the TapCoins on screen
+function TCF:CasinoVeilCoins(game, n)
+  local v = game and veils[game]
+  n = num(n)
+  if v and n then v.coins = v.coins + n end
+end
+-- the reveal is over (game = nil: every game): the page shows everything as it is now
+function TCF:CasinoUnveil(game)
+  local any = false
+  for g in pairs(veils) do
+    if game == nil or g == game then veils[g] = nil; any = true end
+  end
+  if any and self.MarkDirty then self:MarkDirty() end   -- the header's TapCoins follow on the next refresh
+  return any
+end
+-- the TapCoins on screen: yours, less what veiled games paid that the game hasn't shown yet
+function TCF:CasinoShownCoins()
+  local coins = num(self.db and self.db.coins) or 0
+  for _, v in pairs(veils) do coins = coins - v.coins end
+  return coins
+end
+function TCF:CasinoShownLimits() return self:CasinoLimits(self:CasinoShownCoins()) end
+function TCF:CasinoShownLuckyLeft()
+  local first = firstVeil()
+  if first then return first.left end
+  return self:CasinoLuckyLeft()
+end
+
+-- One line for the stats bar: a game's numbers, or the account totals (game = nil), as the player has seen them
 function TCF:CasinoStatsLine(game)
   local c = self:CasinoData()
   local s = (game and c[game]) or c.total
+  local first = firstVeil()
+  if game and veils[game] then s = veils[game].stats
+  elseif not game and first then s = first.total end
   local C = TCF.Commas
   local net = s.won - s.wagered
-  local left = self:CasinoLuckyLeft()
+  local left = self:CasinoShownLuckyLeft()
   local luck = left > 0 and string.format("   |cff40ff40Lucky play left today: %s|r", C(left)) or "   |cffaaaaaaLucky play: back tomorrow|r"
   return string.format("Played %s   Total bet %s   Paid back %s   Net %s%s|r   Biggest win %s%s",
     C(s.played), C(s.wagered), C(s.won), net >= 0 and "|cff40ff40+" or "|cffff6060-", C(math.abs(net)), C(s.biggest), luck)
@@ -367,7 +443,11 @@ end
 function TCF:SlotsSpin(bet, stops)
   local lp = self:CasinoLuckyPart(bet)   -- (1.9.0) the part that plays at lucky odds
   local lucky = lp > 0
-  if not self:CasinoBet(bet, "slots", nil, lp) then return nil end
+  local veiled = self:CasinoVeil("slots", true)   -- the stats line waits for the reels (UI_Casino.lua lifts it)
+  if not self:CasinoBet(bet, "slots", nil, lp) then
+    if veiled then self:CasinoUnveil("slots") end
+    return nil
+  end
   local c = self:CasinoData()
   -- stops: tests pass them in; play rolls them
   local function roll()
@@ -605,7 +685,11 @@ function TCF:BJDeal(bet, cards)
   self:CasinoCollect("blackjack")
   local lp = self:CasinoLuckyPart(bet)   -- (1.9.0) the part that plays at lucky odds
   local lucky = lp > 0
-  if not self:CasinoBet(bet, "blackjack", nil, lp) then return nil end
+  local veiled = self:CasinoVeil("blackjack", true)   -- the stats line waits for the hand's result on the table
+  if not self:CasinoBet(bet, "blackjack", nil, lp) then
+    if veiled then self:CasinoUnveil("blackjack") end
+    return nil
+  end
   local c = self:CasinoData()
   local shuffled = false
   if not validShoe(c) or c.shoe.left < SHOE_SIZE * TCF.BJ_RESHUFFLE then newShoe(c); shuffled = true end
@@ -666,6 +750,7 @@ function TCF:BJDouble()
   local st, c = self:BJState(), self:CasinoData()
   local h = st.hands[st.active]
   local lp = self:CasinoLuckyPart(h.bet)   -- (1.9.0) the doubled stake's own lucky part
+  self:CasinoVeil("blackjack")
   if not self:CasinoBet(h.bet, "blackjack", true, lp) then return false end
   h.luck = (handLuck(st, h)) + lp
   h.bet, h.doubled = h.bet * 2, true
@@ -680,6 +765,7 @@ function TCF:BJSplit()
   local st, c = self:BJState(), self:CasinoData()
   local h = st.hands[1]
   local lp = self:CasinoLuckyPart(h.bet)   -- (1.9.0) the second hand's own lucky part
+  self:CasinoVeil("blackjack")
   if not self:CasinoBet(h.bet, "blackjack", true, lp) then return false end
   local aces = cardValue(h.cards[1]) == 11
   h.luck = (handLuck(st, h))

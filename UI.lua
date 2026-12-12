@@ -634,7 +634,7 @@ function TCF:CreateHUD()
     self:RefreshPurr()
     local parts = {}
     if ui.showTaps then parts[#parts + 1] = TCF.Commas(db.taps) .. " taps" end
-    if ui.showCoins then parts[#parts + 1] = coinStr(db.coins, 11) end
+    if ui.showCoins then parts[#parts + 1] = coinStr(TCF:ShownCoins(), 11) end
     self.stats:SetText(table.concat(parts, "   "))
     local n = TCF:ChestCount()
     self.badge:Hide()  -- chests are opened from the window's Treasure Bag button
@@ -1540,7 +1540,7 @@ function TCF:CreateWindow()
   function win:RefreshLight()
     local db = TCF.db
     -- (1.6.2) up to 999,999 in full, then short (1.25M), so the header's buttons always have room
-    local c = db.coins or 0
+    local c = TCF:ShownCoins()
     coins:SetText(c < 1e6 and coinStr(c, 18) or ("|T" .. ART .. "ui_coin:18:18|t " .. TCF.FormatBig(c)))
     local nChests = TCF:ChestCount()
     bagCount:SetText(nChests > 0 and nChests or "")
@@ -1670,7 +1670,7 @@ function TCF:CreateMinimapButton()
   end)
   Tip(b, function(tt)
     tt:AddLine("TapCatForever", 1, 0.72, 0.3)
-    tt:AddLine(string.format("Level %d  |  %s TapCoins", TCF:CD().level, TCF.Commas(TCF.db.coins)), 1, 1, 1)
+    tt:AddLine(string.format("Level %d  |  %s TapCoins", TCF:CD().level, TCF.Commas(TCF:ShownCoins())), 1, 1, 1)
     tt:AddLine("Left-click: open window", 0.8, 0.8, 0.8)
     tt:AddLine("Shift-click: Compendium", 0.8, 0.8, 0.8)
     tt:AddLine("Right-click: show / hide cat", 0.8, 0.8, 0.8)

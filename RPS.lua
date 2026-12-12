@@ -167,8 +167,13 @@ function TCF:RPSSoloPlay(sign, bet, bo)
     end
     -- (1.9.0) only the part of the bet that fits under today's lucky play plays at lucky odds
     local lp = self.CasinoLuckyPart and self:CasinoLuckyPart(bet) or 0
+    -- the Casino's stats line shows this game when its result is on screen (TCF:CasinoVeil)
+    local veiled = self.CasinoVeil and self:CasinoVeil(GAME, true)
     local ok = self.CasinoBet and self:CasinoBet(bet, GAME, nil, lp) or (not self.CasinoBet and self:SpendCoins(bet))
-    if not ok then return false, "That bet can't be placed right now." end
+    if not ok then
+      if veiled then self:CasinoUnveil(GAME) end
+      return false, "That bet can't be placed right now."
+    end
     bo = R.ValidBest(bo) and tonumber(bo) or 1
     g = { bet = bet, house = DR.PickHouse(), round = 1, rounds = {}, bo = bo, wins = { me = 0, opp = 0 }, lucky = lp > 0, luck = lp }
     solo, lastSolo = g, nil
@@ -289,10 +294,14 @@ local function settle(d)
   if d.settled or d.state == "over" then return end
   d.settled = true
   local won = d.loser == "opp"
+  -- what the scene hasn't shown yet stays off the screen until the picks are shown (TCF:CasinoVeil)
+  local veiled = TCF.CasinoVeil and TCF:CasinoVeil(GAME)
+  local before = TCF.db.coins or 0
   DR.Release(d.id)
   local delta = won and d.bet or -d.bet
   if TCF.CasinoSettleDuel then TCF:CasinoSettleDuel(delta, d.opp, d.bet, GAME)
   elseif delta > 0 then TCF:AddCoins(delta) else TCF:SpendCoins(-delta) end
+  if veiled then TCF:CasinoVeilCoins(GAME, (TCF.db.coins or 0) - before) end
   local st = store()
   st.rpsDuels = (st.rpsDuels or 0) + 1
   if won then st.rpsDuelsWon = (st.rpsDuelsWon or 0) + 1 end
