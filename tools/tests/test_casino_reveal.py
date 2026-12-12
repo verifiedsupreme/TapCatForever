@@ -310,7 +310,13 @@ def check(seed, load_addon):
       end
       local out = { bad = {}, picks = 0, ties = 0, points = 0, finals = 0, games = 0 }
       local function bad(m) if #out.bad < 12 then out.bad[#out.bad + 1] = m end end
-      for _, bo in ipairs({ 3, 5, 3, 1, 1, 1, 1 }) do
+      -- (the plan, then more best of 1 games until a tie has been seen: a tie is a one in three chance a round, so
+      -- the plan alone can miss it on some seeds)
+      local plan, gi = { 3, 5, 3, 1, 1, 1, 1 }, 0
+      while true do
+        gi = gi + 1
+        if gi > #plan and (out.ties > 0 or gi > #plan + 40) then break end
+        local bo = plan[gi] or 1
         v.bestOf = bo
         _fresh(5000); C.bet = 100; v.bet = 100
         local stats0 = _shown()
