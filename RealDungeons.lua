@@ -230,7 +230,7 @@ function TCF:GrantRealDungeonReward(run)
   end
   local comps = (self.CompanionEarnFromClear and not t.raid) and self:CompanionEarnFromClear(t.key, true, true) or {}
   if #got == 0 and #comps == 0 then
-    if r.set then self:Print(string.format("You completed %s. This cat already has the whole %s set.", t.name, r.set.name), true) end
+    if r.set then self:Print(string.format("You completed %s. This cat already has the whole %s set.", t.name, (r.set.name:gsub("^The ", ""))), true) end
     return false
   end
   local names = {}
@@ -312,7 +312,7 @@ function TCF:ShowDungeonReward(t, set, items, comps)
   for _, it in ipairs(wear) do look[it.slot] = it end
   f.cat:ApplyAppearance(look)
   f.wear:SetShown(#wear > 0)
-  f.note:SetText(set and string.format("The %s set is cosmetic only. Defeat %s with another cat to give that cat the set too.", set.name,
+  f.note:SetText(set and string.format("The %s set is cosmetic only. Defeat %s with another cat to give that cat the set too.", (set.name:gsub("^The ", "")),
       TCF.DungeonFinishText(t.key, true) or ("the last boss of " .. t.name))
     or "Companion cats are shared by all your cats. Choose one in the Companion Cats window.")
   f:Show()

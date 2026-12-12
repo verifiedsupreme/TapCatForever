@@ -28,6 +28,15 @@ CatAnim.lua
 CosmeticSets.lua
 CosmeticFX.lua
 Sets\MoltenCore.lua
+Sets\RagefireChasm.lua
+Sets\WailingCaverns.lua
+Sets\Deadmines.lua
+Sets\ShadowfangKeep.lua
+Sets\BlackfathomDeeps.lua
+Sets\Stockade.lua
+Sets\Gnomeregan.lua
+Sets\RazorfenKraul.lua
+Sets\RazorfenDowns.lua
 Sets\ScarletMonastery.lua
 Sets\Uldaman.lua
 Sets\ZulFarrak.lua

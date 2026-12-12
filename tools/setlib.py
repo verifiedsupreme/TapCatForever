@@ -68,14 +68,19 @@ def pixel_fallback(png, path):
     im = Image.open(png).convert("RGBA").resize((64, 64), Image.LANCZOS)
     write_tga(im, path)
 
-def glow_fallback(col, path):
-    """an effect's base texture (drawn by Cat.lua behind or over the cat): a soft ring of colour"""
+def glow_fallback(col, path, shape="ring"):
+    """an effect's base texture (drawn by Cat.lua behind or over the cat): a soft ring of colour, or
+    (1.8.0, a piece's "glow_shape": "ground") a wide flat glow low down, on the ground under the paws"""
     import math
     im = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); px = im.load()
     for y in range(64):
         for x in range(64):
-            d = math.hypot(x - 31.5, y - 33.5) / 30
-            a = max(0.0, 1 - abs(d - 0.72) / 0.28) ** 1.6 * 0.75 + max(0.0, 1 - d) ** 2 * 0.25
+            if shape == "ground":
+                d = math.hypot((x - 31.5) / 28.0, (y - 50.5) / 9.0)
+                a = max(0.0, 1 - d) ** 1.2
+            else:
+                d = math.hypot(x - 31.5, y - 33.5) / 30
+                a = max(0.0, 1 - abs(d - 0.72) / 0.28) ** 1.6 * 0.75 + max(0.0, 1 - d) ** 2 * 0.25
             px[x, y] = (int(col[0] * 255), int(col[1] * 255), int(col[2] * 255), int(255 * min(1, a)))
     write_tga(im, path)
 
@@ -124,7 +129,7 @@ def build(SET, out=None, work=None):
     for p in SET["pieces"]:
         art = p["art"]
         if p["slot"] == "effect":
-            glow_fallback(p.get("glow", (1, 0.6, 0.2)), os.path.join(pix_dir, art + ".tga"))
+            glow_fallback(p.get("glow", (1, 0.6, 0.2)), os.path.join(pix_dir, art + ".tga"), p.get("glow_shape", "ring"))
         elif p.get("svg"):
             pixel_fallback(os.path.join(work, "%s__f.png" % art), os.path.join(pix_dir, art + ".tga"))
         piece = {k: p.get(k) for k in ("id", "slot", "art", "name", "rarity", "icon", "boss", "word", "fx", "anim")}

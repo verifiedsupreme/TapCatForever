@@ -14,7 +14,8 @@ function TCF:DungeonBannerGives(here)
   local gives, new = {}, {}
   if r and r.set then
     local have, total = self:CosmeticSetProgress(r.set.key)
-    local s = "the " .. r.set.name .. " set"
+    -- "the Deadmines set", not "the The Deadmines set"
+    local s = "the " .. r.set.name:gsub("^The ", "") .. " set"
     gives[#gives + 1] = s .. (have >= total and " (you have it)" or "")
     if have < total then new[#new + 1] = s end
   end

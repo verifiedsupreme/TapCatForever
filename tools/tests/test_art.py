@@ -179,10 +179,13 @@ def check(seed, load_addon):
         local zoneBosses = {}
         for _, t in ipairs(T.TIERS) do if t.key == def.zone then for _, b in ipairs(t.bosses) do zoneBosses[b[1]] = true end end end
         ck(next(zoneBosses), def.key .. ": zone " .. tostring(def.zone) .. " is an Adventure zone")
-        local seen = {}
+        local seen, nZone = {}, 0
+        for _ in pairs(zoneBosses) do nZone = nZone + 1 end
+        -- one piece per boss; a zone with fewer than 6 Adventure bosses (The Stockade has 3) shares them out evenly
+        local share = nZone > 0 and nZone < 6 and math.ceil(6 / nZone) or 1
         for _, it in ipairs(def.items) do
           ck(it.bossName and zoneBosses[it.bossName], def.key .. ": " .. it.id .. " comes from a boss of the zone (" .. tostring(it.bossName) .. ")")
-          ck(not seen[it.bossName], def.key .. ": one piece per boss"); seen[it.bossName or "?"] = true
+          ck((seen[it.bossName or "?"] or 0) < share, def.key .. ": one piece per boss"); seen[it.bossName or "?"] = (seen[it.bossName or "?"] or 0) + 1
           ck(it.id:find("^set_" .. def.key .. "_"), def.key .. ": item ids start with set_" .. def.key .. "_")
           ck(it.slot == "effect" or T.VEC["cos:" .. it.art .. ":f"], def.key .. ": drawing for " .. it.id)
           ck(not it.name:find("!", 1, true), def.key .. ": plain name " .. it.name)

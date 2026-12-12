@@ -7,6 +7,8 @@
 --                scale, vx, vy }                                               a tile drifting inside a shape
 --   particles  { kind = "particles", sprite, n, box = { x0, y0, x1, y1 }, vx = { lo, hi }, vy = { lo, hi },
 --                life = { lo, hi }, size = { lo, hi }, color2, sway, spin, grow }  rising embers, snow, leaves...
+--                (1.8.0) fade = { in, out }: fade in until that part of the life, fade out after (default { 0.15, 0.6 });
+--                ease = k: the colour reaches color2 at that part of the life and then holds (default 1)
 --   glint      { kind = "glint", sprite, n, spots = { { x0, y0, x1, y1 }, ... }, life, size, gap = { lo, hi } }
 --   hue        { kind = "hue", target = "fur" | "pattern", speed }               colour cycling
 -- Every layer may also have color = { r, g, b } (or rainbow = true), alpha, blend ("ADD" or "BLEND") and
@@ -228,6 +230,8 @@ KIND.particles = function(self, L, ctx)
     list[i] = { t = t, age = -life * (i - 1) / n, life = life }
   end
   local c1, c2 = L.color or { 1, 1, 1 }, L.color2
+  local fin, fout = (L.fade or {})[1] or 0.15, (L.fade or {})[2] or 0.6
+  local ease = L.ease or 1
   return { update = function(st, now, dt)
     local s = self.size / CANVAS
     for _, p in ipairs(list) do
@@ -247,9 +251,11 @@ KIND.particles = function(self, L, ctx)
         p.t:ClearAllPoints()
         p.t:SetSize(sz * s, sz * s)
         p.t:SetPoint("CENTER", self.vec, "TOPLEFT", x * s, -y * s)
-        local a = k < 0.15 and k / 0.15 or (k > 0.6 and (1 - k) / 0.4 or 1)
+        local a = k < fin and k / fin or (k > fout and (1 - k) / (1 - fout) or 1)
         p.t:SetAlpha((L.alpha or 1) * a)
-        if c2 then p.t:SetVertexColor(c1[1] + (c2[1] - c1[1]) * k, c1[2] + (c2[2] - c1[2]) * k, c1[3] + (c2[3] - c1[3]) * k)
+        if c2 then
+          local c = min(1, k / ease)
+          p.t:SetVertexColor(c1[1] + (c2[1] - c1[1]) * c, c1[2] + (c2[2] - c1[2]) * c, c1[3] + (c2[3] - c1[3]) * c)
         elseif L.rainbow then p.t:SetVertexColor(hsv((now * 0.15 + p.ph) % 1)) end
         if p.spin ~= 0 and p.t.SetRotation then p.t:SetRotation(p.spin * p.age) end
         p.t:Show()
@@ -297,9 +303,12 @@ KIND.glint = function(self, L, ctx)
         local g = sin(k * math.pi)
         local sz = p.size * (0.3 + 0.7 * g)
         p.t:ClearAllPoints(); p.t:SetSize(sz * s, sz * s)
-        p.t:SetPoint("CENTER", self.vec, "TOPLEFT", p.x * s, -p.y * s)
+        -- (1.8.0) on a held weapon, the glints follow the paw up and down with the drawing
+        local lift = (ctx.side and not (self.pawState and self.pawState[ctx.side])) and LIFT or 0
+        p.t:SetPoint("CENTER", self.vec, "TOPLEFT", p.x * s, -(p.y - lift) * s)
         p.t:SetAlpha((L.alpha or 1) * g)
-        if p.t.SetRotation then p.t:SetRotation(k * 0.8) end
+        -- (1.8.0) spin: how far it turns over its life (radians, default 0.8); 0 keeps a sprite upright
+        if p.t.SetRotation then p.t:SetRotation(k * (L.spin or 0.8)) end
         p.t:Show()
       end
     end

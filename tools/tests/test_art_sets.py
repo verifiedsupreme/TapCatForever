@@ -11,6 +11,15 @@ SETS = {
     "mc": "Ragnaros", "sm": "High Inquisitor Whitemane", "uld": "Archaedas", "zf": "Chief Ukorz Sandscalp",
     "mara": "Princess Theradras", "st": "Shade of Eranikus", "brd": "Emperor Dagran Thaurissan",
     "brs": "General Drakkisath", "dim": "Immol'thar", "scholo": "Darkmaster Gandling", "strat": "Baron Rivendare",
+    "rfc": "Taragaman the Hungerer",
+    "wc": "Mutanus the Devourer",
+    "dm": "Edwin VanCleef",
+    "sfk": "Archmage Arugal",
+    "bfd": "Aku'mai",
+    "stocks": "Bazil Thredd",
+    "gnomer": "Mekgineer Thermaplugg",
+    "rfk": "Charlga Razorflank",
+    "rfd": "Amnennar the Coldbringer",
 }
 
 
@@ -43,7 +52,8 @@ def check(seed, load_addon):
       local tiers = {}
       for _, t in ipairs(T.TIERS) do tiers[t.key] = t end
 
-      -- 1. every set: 11 of them, 6 pieces in 6 slots from 6 different bosses of its own dungeon
+      -- 1. every set (one per SETS entry), 6 pieces in 6 slots from 6 different bosses of its own dungeon
+      --    (a dungeon with fewer than 6 Adventure bosses shares its pieces out evenly among them)
       local nSets, ids, names, bossesSeen = 0, {}, {}, {}
       for key, finalBoss in pairs(WANT) do
         local def = T.COSMETIC_SET_BY_KEY[key]
@@ -60,7 +70,12 @@ def check(seed, load_addon):
             ck(not ids[it.id], "unique item id " .. it.id); ids[it.id] = true
             ck(not names[it.name], "unique item name " .. it.name); names[it.name] = true
             ck(it.source == "set" and it.set == key, key .. ": " .. it.id .. " is a set piece")
-            ck(not bossesSeen[it.bossName], "a boss gives one set piece: " .. tostring(it.bossName)); bossesSeen[it.bossName or "?"] = true
+            -- a boss gives one set piece; a dungeon with fewer than 6 Adventure bosses (The Stockade has 3)
+            -- shares its pieces out evenly among them, still all from its own set
+            local seen = bossesSeen[it.bossName or "?"]
+            local share = (t and #t.bosses < 6) and math.ceil(6 / #t.bosses) or 1
+            ck(not seen or (seen.set == key and seen.n < share), "a boss gives one set piece: " .. tostring(it.bossName))
+            bossesSeen[it.bossName or "?"] = { set = key, n = (seen and seen.n or 0) + 1 }
             if it.slot == "head" then ck(it.bossName == finalBoss, key .. ": the helm comes from the final boss") end
             -- the hook Adventure reads: the exact boss display name lists this piece (1.7.12: only the
             -- raid's set; a dungeon's set comes all at once from finishing the real dungeon)
@@ -96,7 +111,7 @@ def check(seed, load_addon):
       end
       local nDungeon = 0
       for _, d in ipairs(T.COSMETIC_SETS) do if not d.prof and not d.chest and not d.faire then nDungeon = nDungeon + 1 end end   -- (1.8.0) the Darkmoon Carnival set is the Faire's
-      ck(nSets == 11 and nDungeon == 11, "11 dungeon sets: " .. nSets .. " / " .. nDungeon)
+      ck(nSets == ''' + str(len(SETS)) + r''' and nDungeon == ''' + str(len(SETS)) + r''', "every dungeon set: " .. nSets .. " / " .. nDungeon)
       local nBoss = 0
       for b, list in pairs(T.BOSS_COSMETICS) do nBoss = nBoss + 1; ck(#list >= 1, "boss list not empty: " .. b) end
       ck(nBoss == 6, "6 Molten Core bosses give a set piece in Adventure: " .. nBoss)
@@ -190,5 +205,5 @@ def check(seed, load_addon):
     if r:
         raise AssertionError("art sets section:\n" + r)
     g = lua.globals()
-    print("art sets section (11 sets x 6 pieces, 10 from real dungeons and Molten Core's 6 bosses in BOSS_COSMETICS, Compendium set lines, budget, most textures: %s; %d shoulder icons with drawings for %d items, Gear page cat): all checks passed"
-          % (g.__worst, g.__nShoulderIcons, g.__nShoulderItems))
+    print("art sets section (%d sets x 6 pieces, %d from real dungeons and Molten Core's 6 bosses in BOSS_COSMETICS, Compendium set lines, budget, most textures: %s; %d shoulder icons with drawings for %d items, Gear page cat): all checks passed"
+          % (len(SETS), len(SETS) - 1, g.__worst, g.__nShoulderIcons, g.__nShoulderItems))
