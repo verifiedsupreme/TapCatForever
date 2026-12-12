@@ -340,6 +340,30 @@ function TCF:CasinoVeil(game, fresh)
                   left = first and first.left or self:CasinoLuckyLeft(), coins = 0 }
   return true
 end
+-- a round of game that is still running when the page shows it again (after changing game, closing and
+-- opening the window, or a /reload): veiled as it was before the round, so its bet doesn't show as lost
+-- while the round can still go either way. stake: what the round has bet so far, luck: the part of that
+-- which took lucky play. Nothing happens unless the Casino shows game right now. Returns true when veiled.
+function TCF:CasinoVeilRunning(game, stake, luck)
+  if not GAME_KEY[game] then return false end
+  if veils[game] then return true end
+  local watching = TCF.CasinoWatching
+  if not (watching and watching(game)) then return false end
+  stake = max(0, floor(num(stake) or 0))
+  luck = max(0, min(stake, floor(num(luck) or 0)))
+  local c = self:CasinoData()
+  local function before(s)
+    local b = statCopy(s)
+    b.played = max(0, (num(b.played) or 0) - 1)
+    b.wagered = max(0, (num(b.wagered) or 0) - stake)
+    return b
+  end
+  local first = firstVeil()
+  veilSeq = veilSeq + 1
+  veils[game] = { seq = veilSeq, stats = before(c[game]), total = first and first.total or before(c.total),
+                  left = first and first.left or min(TCF.CASINO_LUCKY_CAP, self:CasinoLuckyLeft() + luck), coins = 0 }
+  return true
+end
 function TCF:CasinoVeiled(game) return veils[game] ~= nil end
 -- TapCoins a veiled game moved (paid out, or a duel's stake and result): kept off the TapCoins on screen
 function TCF:CasinoVeilCoins(game, n)

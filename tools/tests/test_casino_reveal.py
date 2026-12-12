@@ -295,6 +295,284 @@ def check(seed, load_addon):
     bad = list(r.bad.values())
     ck(r.games >= 2 and not bad, "rock paper scissors: the page waits for the signs (%d games, %d won): %r" % (r.games, r.win, bad[:3]))
 
+    # ---------------------------------------------------------------- rock paper scissors: best of 3 and 5, and best of 1
+    # while the paws shake, the top bar (the score, best of, the bet, the mode and game buttons) and the round
+    # on the plate show the game as it was before the pick, whether the round was a tie, a round of a longer
+    # game or the last one
+    r = ex('''
+      local v = T.DR.views[1]
+      cv:SetView("deathroll")
+      v:SetMode("house"); v:SetGame("rps")
+      for i = 1, 12 do _update(0.25) end
+      local on = {}
+      for _, k in ipairs({ "modeHouse", "modeFriend", "gameDR", "gameRPS" }) do
+        v[k].SetEnabled = function(self, x) on[k] = x and true or false end
+      end
+      local out = { bad = {}, picks = 0, ties = 0, points = 0, finals = 0, games = 0 }
+      local function bad(m) if #out.bad < 12 then out.bad[#out.bad + 1] = m end end
+      for _, bo in ipairs({ 3, 5, 3, 1, 1, 1, 1 }) do
+        v.bestOf = bo
+        _fresh(5000); C.bet = 100; v.bet = 100
+        local stats0 = _shown()
+        out.games = out.games + 1
+        local guard = 0
+        repeat
+          local g0, running0 = T:RPSSolo()
+          local round = running0 and g0.round or 1
+          local me, opp = running0 and g0.wins.me or 0, running0 and g0.wins.opp or 0
+          v:Pick("rock")
+          local g = T:RPSSolo()
+          local final = not select(2, T:RPSSolo())
+          if final then out.finals = out.finals + 1 elseif g.res == "tie" then out.ties = out.ties + 1 else out.points = out.points + 1 end
+          out.picks = out.picks + 1
+          local frames = 0
+          _update(0.05)   -- (the shake's first frame draws the plate)
+          while v.rps.shakeT and not v.rps.revealT do
+            local s, h, c = _shown()
+            local tag = string.format("bo%d round %d (%s%s): ", bo, round, g.res, final and ", last" or "")
+            if s ~= stats0 then bad(tag .. "stats line " .. s) end
+            if c ~= 4900 then bad(tag .. "TapCoins " .. c) end
+            if v.bestBtn:IsShown() then bad(tag .. "the Best of button is back") end
+            if not v.rpsInfo:IsShown() then bad(tag .. "the score box went") end
+            local info2 = v.rpsInfo2:GetText() or ""
+            if bo > 1 and not info2:find(string.format("You %d %%- %d ", me, opp)) then bad(tag .. "score " .. info2) end
+            if bo == 1 and info2 ~= "A tie plays again" then bad(tag .. "best of 1 box " .. info2) end
+            if not (v.chooser and v.chooser.locked) then bad(tag .. "the bet chooser unlocked") end
+            for k, x in pairs(on) do if x then bad(tag .. k .. " enabled") end end
+            if v.rangeCap:GetText() ~= "Round " .. round then bad(tag .. "plate " .. tostring(v.rangeCap:GetText())) end
+            if v.status:GetText() ~= "Rock, paper, scissors..." then bad(tag .. "status " .. tostring(v.status:GetText())) end
+            _update(0.05); frames = frames + 1; assert(frames < 200)
+          end
+          while v:RPSAnimating() do _update(0.05); guard = guard + 1; assert(guard < 4000) end
+        until not select(2, T:RPSSolo())
+        local g = T:RPSSolo()
+        local s, h, c = _shown()
+        if c ~= 4900 + (g.paid or 0) or s == stats0 then bad("after the game: " .. s .. " " .. c) end
+      end
+      for k in pairs(on) do v[k].SetEnabled = nil end
+      v:SetGame("dr")
+      return out''')
+    bad = list(r.bad.values())
+    ck(r.ties > 0 and r.points > 0 and r.finals == r.games, "rock paper scissors: ties, rounds and last rounds played (%d, %d, %d)" % (r.ties, r.points, r.finals))
+    ck(not bad, "rock paper scissors: the top bar and the plate wait for the signs: %r" % bad[:4])
+
+    # a best of 3 with a friend: the deciding round's score waits for the signs too
+    r = ex('''
+      local R, v = T.RPS, T.DR.views[1]
+      cv:SetView("deathroll")
+      v:SetGame("rps")
+      R.duel = { id = "abc123", role = "out", opp = "Bob-Forever", oppBase = "bob", bet = 100, state = "done", round = 4, roundAt = _clock,
+                 rounds = { { me = "rock", opp = "scissors", res = "win" } }, bo = 3, wins = { me = 2, opp = 1 }, loser = "opp",
+                 me = "rock", opp_ = "scissors", res = "win" }
+      v:SetMode("friend"); v:ResetAnims(); v:StartShake()
+      v:OnReveal("rock", "scissors", "win", R.duel)
+      v:Refresh(true)
+      local out = { done = v.rpsInfo2:GetText(), doneShown = v.rpsInfo:IsShown() }
+      R.duel.state, R.duel.result = "over", "win"
+      v:Refresh(true)
+      out.over, out.overShown, out.best = v.rpsInfo2:GetText(), v.rpsInfo:IsShown(), v.bestBtn:IsShown()
+      out.locked = v:Locked()
+      for i = 1, 60 do _update(0.05) end
+      out.after = v.rpsInfo:IsShown()
+      v:ResetAnims(); R.duel = nil; v:SetMode("house"); v:SetGame("dr")
+      return out''')
+    ck(r.doneShown and "You 1 - 1" in (r.done or ""), "rock paper scissors with a friend: the deciding round's score waits (%r)" % r.done)
+    ck(r.overShown and not r.best and "You 1 - 1" in (r.over or "") and r.locked, "rock paper scissors with a friend: the game shows as running until the signs (%r)" % r.over)
+    ck(not r.after, "rock paper scissors with a friend: then the game is over on screen")
+
+    # switching away during the result hold: the win is paid then, not left until the window closes
+    r = ex('''
+      local v = T.DR.views[1]
+      local out = { tried = 0 }
+      for _, how in ipairs({ "game", "view", "reset" }) do
+        for game = 1, 40 do
+          cv:SetView("deathroll"); v:SetMode("house"); v:SetGame("rps"); v.bestOf = 1
+          _fresh(5000); C.bet = 100; v.bet = 100
+          v:Pick("rock")
+          while v.rps.shakeT and not v.rps.revealT do _update(0.05) end
+          local g, running = T:RPSSolo()
+          if not running and g.result == "win" then
+            _update(0.1)
+            out.tried = out.tried + 1
+            local paid = g.paid
+            if how == "game" then
+              v:SetGame("dr")
+              out.gameKept = v.game == "rps"   -- no other game while the signs still show
+              for i = 1, 20 do _update(0.05) end
+            elseif how == "view" then
+              cv:SetView("slots"); _update(0.05)
+            else
+              v:ResetAnims(); _update(0.05)
+            end
+            local s, h, c = _shown()
+            -- (an achievement the win earns may add its own TapCoins on top)
+            out[how] = { coins = T.db.coins, shown = c, want = 4900 + paid, pending = C.pending.rps ~= nil, veiled = next(T.casinoVeils) ~= nil }
+            while v:RPSAnimating() do _update(0.05) end
+            break
+          end
+          while v:RPSAnimating() do _update(0.05) end
+        end
+      end
+      cv:SetView("deathroll"); v:SetGame("dr")
+      return out''')
+    ck(r.tried == 3 and r.gameKept, "rock paper scissors: the game can't change while the signs show")
+    for how in ("game", "view", "reset"):
+        x = r[how]
+        ck(x is not None and x.coins >= x.want and x.shown == x.coins and not x.pending and not x.veiled,
+           "rock paper scissors: a win cut short (%s) is paid and shown (%r)" % (how, x and dict(x)))
+
+    # ---------------------------------------------------------------- blackjack: the buttons never tell first
+    # a dealer blackjack, your blackjack and a hit that busts keep Hit and Stand (greyed out) and no Deal
+    # until the result shows, like a hand that goes on
+    r = ex('''
+      local B = cv.bj
+      cv:SetView("blackjack")
+      local out = { bad = {} }
+      local function bad(m) if #out.bad < 12 then out.bad[#out.bad + 1] = m end end
+      local function watch(tag, n, stats0)
+        local f = 0
+        while B:Busy() and not B.resultShown do
+          if not (B.btns.hit:IsShown() and B.btns.stand:IsShown()) then bad(tag .. ": Hit and Stand went before the result") end
+          if B.deal:IsShown() then bad(tag .. ": Deal is back before the result") end
+          local r = B.result:GetText() or ""
+          if r ~= "" and r ~= "A fresh shoe." then bad(tag .. ": result line " .. r) end
+          local s, h, c = _shown()
+          if stats0 and s ~= stats0 then bad(tag .. ": stats line " .. s) end
+          _update(0.05); f = f + 1; assert(f < 400)
+        end
+        return f
+      end
+      for _, case in ipairs({ { "dealer blackjack", { 10, 1, 9, 13 }, "lose" }, { "your blackjack", { 1, 9, 13, 7 }, "win" } }) do
+        _fresh(5000); C.bj = nil; C.bet = 100
+        for i = 1, 5 do _update(0.05) end
+        local stats0 = _shown()
+        T.bjTestStack = case[2]; B:Deal(); T.bjTestStack = nil
+        if T:BJState().phase ~= "done" then bad(case[1] .. ": not settled on the deal") end
+        local f = watch(case[1], 400, stats0)
+        if f < 10 then bad(case[1] .. ": the cards took " .. f .. " frames") end
+        for i = 1, 5 do _update(0.05) end
+        if B.btns.hit:IsShown() or not B.deal:IsShown() then bad(case[1] .. ": the buttons after the result") end
+      end
+      _fresh(5000); C.bj = nil; C.bet = 100
+      for i = 1, 5 do _update(0.05) end
+      T.bjTestStack = { 10, 9, 6, 7 }; B:Deal(); T.bjTestStack = nil
+      watch("deal 16")
+      local stats0 = _shown()
+      T.bjTestStack = { 13 }; B:Action("hit"); T.bjTestStack = nil
+      if T:BJState().phase ~= "done" then bad("the hit didn't bust") end
+      watch("hit that busts", 400, stats0)
+      for i = 1, 5 do _update(0.05) end
+      if B.btns.hit:IsShown() or not B.deal:IsShown() then bad("bust: the buttons after the result") end
+      return out''')
+    bad = list(r.bad.values())
+    ck(not bad, "blackjack: the buttons wait for the result: %r" % bad[:4])
+
+    # ---------------------------------------------------------------- a round still running when the page shows it again
+    # changing game and back, closing and opening the window, and a /reload: a blackjack hand waiting for you,
+    # a death roll and a best of 3 with the house cat keep their bet out of the stats line until they end
+    r = ex('''
+      local out = { bad = {} }
+      local function bad(m) if #out.bad < 12 then out.bad[#out.bad + 1] = m end end
+      local function again(tag, view, stats0)
+        cv:SetView(view == "slots" and "blackjack" or "slots"); _update(0.05); cv:SetView(view); _update(0.05)
+        local s = _shown()
+        if s ~= stats0 then bad(tag .. " after changing game: " .. s) end
+        T.window:Hide(); cv:GetScript("OnHide")(cv); _update(0.05)
+        T.window:Show(); T.window:SelectTab(T.window.TAB_CASINO); _update(0.05)
+        s = _shown()
+        if s ~= stats0 then bad(tag .. " after opening the window again: " .. s) end
+      end
+      -- blackjack: 20 against the dealer's 16, waiting for you
+      _fresh(5000); C.bj = nil; C.bet = 100
+      cv:SetView("blackjack"); for i = 1, 5 do _update(0.05) end
+      local stats0 = _shown()
+      T.bjTestStack = { 10, 9, 13, 7 }; cv.bj:Deal(); T.bjTestStack = nil
+      for i = 1, 40 do _update(0.05) end
+      if not T:BJInPlay() then bad("blackjack: the hand isn't waiting") end
+      again("blackjack", "blackjack", stats0)
+      out.bjStats0 = stats0
+      -- death roll with the house cat
+      local v = T.DR.views[1]
+      cv:SetView("deathroll"); v:SetGame("dr"); v:SetMode("house")
+      for i = 1, 12 do _update(0.25) end
+      _fresh(5000); C.bet = 100; v.bet = 100
+      stats0 = _shown()
+      v:Action()
+      if not select(2, T:DeathRollSolo()) then bad("death roll: no game") end
+      again("death roll", "deathroll", stats0)
+      if not select(2, T:DeathRollSolo()) then bad("death roll: the game ended on its own") end
+      local guard = 0
+      while select(2, T:DeathRollSolo()) do
+        local g = T:DeathRollSolo()
+        if g.turn == "me" then v:Action() else _update(0.3) end
+        guard = guard + 1; assert(guard < 4000)
+      end
+      for i = 1, 10 do _update(0.2) end
+      if _shown() == stats0 then bad("death roll: the stats line never showed the game") end
+      -- rock paper scissors, best of 3, after its first round
+      v:SetGame("rps"); v.bestOf = 3
+      for i = 1, 12 do _update(0.25) end
+      local found = false
+      for game = 1, 20 do
+        _fresh(5000); C.bet = 100; v.bet = 100
+        stats0 = _shown()
+        v:Pick("rock")
+        while v:RPSAnimating() do _update(0.05) end
+        if select(2, T:RPSSolo()) then found = true; break end
+      end
+      if not found then bad("rock paper scissors: no game ran on")
+      else
+        again("rock paper scissors", "deathroll", stats0)
+        if v.game ~= "rps" then bad("rock paper scissors: the scene left the game") end
+        local guard2 = 0
+        while select(2, T:RPSSolo()) do
+          v:Pick("rock")
+          while v:RPSAnimating() do _update(0.05); guard2 = guard2 + 1; assert(guard2 < 4000) end
+        end
+        if _shown() == stats0 then bad("rock paper scissors: the stats line never showed the game") end
+      end
+      v:SetGame("dr")
+      -- a blackjack hand left waiting, for the /reload below
+      _fresh(5000); C.bj = nil; C.bet = 100
+      cv:SetView("blackjack"); for i = 1, 5 do _update(0.05) end
+      out.reloadStats0 = _shown()
+      T.bjTestStack = { 10, 9, 13, 7 }; cv.bj:Deal(); T.bjTestStack = nil
+      for i = 1, 40 do _update(0.05) end
+      out.inPlay = T:BJInPlay()
+      return out''')
+    bad = list(r.bad.values())
+    ck(not bad, "a round still running keeps its bet out of the stats line: %r" % bad[:4])
+    ck(r.inPlay, "blackjack: a hand waits for the /reload")
+    stats0 = r.reloadStats0
+    ser = ex(r'''
+      local function ser(v)
+        local t = type(v)
+        if t == "number" then return string.format("%.17g", v) elseif t == "boolean" then return tostring(v)
+        elseif t == "string" then return string.format("%q", v) elseif t ~= "table" then return "nil" end
+        local out = {}
+        for k, x in pairs(v) do if type(x) ~= "function" then out[#out + 1] = "[" .. ser(k) .. "]=" .. ser(x) end end
+        return "{" .. table.concat(out, ",") .. "}"
+      end
+      local mt = getmetatable(TapCatForeverDB); setmetatable(TapCatForeverDB, nil)
+      local s = ser(TapCatForeverDB)
+      setmetatable(TapCatForeverDB, mt)
+      return s''')
+    lua3 = load_addon(login=False)
+    lua3.execute("TapCatForeverDB = " + ser)
+    lua3.execute('_fire("ADDON_LOADED", "TapCatForever"); _fire("PLAYER_LOGIN")')
+    lua3.execute(HELPERS)
+    r = lua3.execute('''
+      cv:SetView("blackjack"); for i = 1, 20 do _update(0.05) end
+      local out = { inPlay = T:BJInPlay(), stats = (_shown()) }
+      T.bjTestStack = { 2 }; cv.bj:Action("stand"); T.bjTestStack = nil
+      for i = 1, 120 do _update(0.05) end
+      out.after = (_shown())
+      return out''')
+    ck(r.inPlay and r.stats == stats0, "blackjack: after a /reload the hand waiting for you keeps its bet out of the stats line (%r)" % r.stats)
+    import re
+    played0 = int(re.search(r"Played (\d+)", stats0).group(1))
+    ck(r.after != stats0 and ("Played %d " % (played0 + 1)) in r.after, "blackjack: after a /reload the hand's result shows when it ends (%r)" % r.after)
+
     # the new texts stay plain
     for fn in ("UI_Casino.lua", "UI_DeathRoll.lua", "UI_RPS.lua", "Casino.lua"):
         src = open(os.path.join(ROOT, fn), encoding="utf-8").read()

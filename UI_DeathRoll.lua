@@ -426,9 +426,11 @@ function Scene:SetGame(g)
   self:Refresh(true)
 end
 
--- a game is running (either game): the mode and the game can't change
+-- a game is running (either game), or rock paper scissors is still showing its last signs: the mode, the
+-- game and the bet can't change
 function Scene:Locked()
   if DR.Busy() then return true end
+  if self.RPSAnimating and self:RPSAnimating() then return true end
   local R = TCF.RPS
   return R and R.Busy() or false
 end

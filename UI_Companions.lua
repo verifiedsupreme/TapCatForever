@@ -944,7 +944,7 @@ function TCF:CreateCompanionWindow()
 
   -- TapCoins change while it's open: the Buy buttons follow (Core.lua's ticker calls this)
   function f:RefreshLight()
-    if (TCF.db.coins or 0) ~= self.lastCoins then self.lastCoins = TCF.db.coins; self:Refresh() end
+    if TCF:ShownCoins() ~= self.lastCoins then self.lastCoins = TCF:ShownCoins(); self:Refresh() end
   end
 
   function f:Refresh()
@@ -973,7 +973,7 @@ function TCF:CreateCompanionWindow()
         elseif c.price > 0 then
           cell.info:SetText(missing and "|cffff5555Not in your game|r" or string.format("|cffffa040%s TapCoins|r", TCF.Commas(c.price)))
           cell.btn:SetText("Buy")
-          if missing or (TCF.db.coins or 0) < c.price then cell.btn:Disable() else cell.btn:Enable() end
+          if missing or TCF:ShownCoins() < c.price then cell.btn:Disable() else cell.btn:Enable() end
         elseif c.seals then   -- (1.7.17) the Weekly Commissions board's Seal shop
           cell.info:SetText(string.format("|cffffd100%d Commission Seals|r", c.seals))
           cell.btn:SetText("Seal shop"); cell.btn:Disable()
@@ -1002,7 +1002,7 @@ function TCF:CreateCompanionWindow()
       st.text:SetText(string.format("Your companion walks back and forth beside your cat on screen. A huge investment: %s TapCoins, for your whole account.",
         TCF.Commas(TCF.COMPANION_WALK_PRICE)))
       st.buy:SetText(string.format("Buy: %s", TCF.Commas(TCF.COMPANION_WALK_PRICE)))
-      if (TCF.db.coins or 0) < TCF.COMPANION_WALK_PRICE then st.buy:Disable() else st.buy:Enable() end
+      if TCF:ShownCoins() < TCF.COMPANION_WALK_PRICE then st.buy:Disable() else st.buy:Enable() end
     end
   end
   return f

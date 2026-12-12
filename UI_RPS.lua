@@ -178,7 +178,9 @@ end
 function Scene:ResetRPS()
   local a = self.rps
   if not a then return end
-  a.shakeT, a.pending, a.revealT, a.collected = nil, nil, nil, nil
+  -- a reveal cut short (another game picked, the scene shown again): a win it was holding is paid now
+  if a.pending and not a.collected then TCF:CasinoCollect(R.GAME) end
+  a.shakeT, a.pending, a.revealT, a.collected, a.round = nil, nil, nil, nil, nil
   self.rpsLast = nil
   for _, s in ipairs({ self.L, self.R }) do
     if s.sign then s.sign:Hide(); s.sign.shown = nil end
@@ -202,6 +204,11 @@ function Scene:OnReveal(me, opp, res, game, point)
   if not a.shakeT or a.revealT then a.shakeT, a.revealT = nil, nil; self:StartShake() end
   a.pending = { me = me, opp = opp, res = res, point = point == "point" }
   a.game = game
+  -- the round being shown: a game with the house cat has already moved on to the next round after a tie
+  -- or a round of a longer game, and the plate must not tell that before the signs do
+  local r = game and tonumber(game.round)
+  if r and game ~= R.duel and (res == "tie" or point == "point") then r = r - 1 end
+  a.round = r
 end
 
 -- a game is between its first shake and its result on screen
@@ -220,7 +227,7 @@ function Scene:AnimateRPS(t, e)
       local p = (el % BEAT) / BEAT
       local dy = abs(sin(p * pi)) * 20
       placeSign(self, self.L, dy); placeSign(self, self.R, dy)
-      self.rangeCap:SetText(string.format("Round %d", self.rpsRound or 1))
+      self.rangeCap:SetText(string.format("Round %d", a.round or self.rpsRound or 1))
       self.rangeNum:SetText(CHANT[beat]); self.rangeNum:SetTextColor(1, 0.86, 0.35)
     elseif a.pending then
       -- the reveal: both signs pop in
@@ -305,10 +312,20 @@ function Scene:RefreshRPS(kind, g, fm, friends, lo, hi)
   local last = g and g.rounds and g.rounds[#g.rounds]
   self.rpsRound = g and g.round or 1
   local cap, num = "Rock paper scissors", friendMode and ("Best of " .. (self.bestOf or 1)) or "Pick one"
+  -- the picks are known but the paws are still shaking: the top bar, the score and the bet wait for the
+  -- signs, so the game shows as it was before this round (still running, the round not counted yet)
+  local pd = a.pending
+  local shaking = (pd and a.shakeT and not a.revealT and g and a.game == g) and true or false
+  if shaking and a.round then self.rpsRound = a.round end
   -- the score of a longer game ("You 1 - 0 Bob"), or the best-of button before one starts
-  local running = (kind == "solo" and not g.over) or (kind == "duel" and g.state ~= "over")
+  local running = (kind == "solo" and not g.over) or (kind == "duel" and g.state ~= "over") or shaking
   local bo = running and (g.bo or 1) or (self.bestOf or 1)
   local wins = g and g.wins
+  if shaking and wins and (pd.res == "win" or pd.res == "lose") then
+    local side = pd.res == "win" and "me" or "opp"
+    wins = { me = wins.me or 0, opp = wins.opp or 0 }
+    wins[side] = max(0, wins[side] - 1)
+  end
   local scoreText
   if running and bo > 1 and wins then
     local oname = kind == "solo" and safeName(g.house.name) or shortName(g.opp)
@@ -409,7 +426,6 @@ function Scene:RefreshRPS(kind, g, fm, friends, lo, hi)
   if hi < lo and not kind then status = string.format("You need at least %s to play.", coins(lo * 2)) end
   -- a game's last round was just shown: the result line waits for the hop and the flop, with the stats
   -- line and the TapCoins (and a new game waits for it)
-  local pd = a.pending
   if a.revealT and not a.collected and pd and pd.res ~= "tie" and not pd.point then status, btnOn, picksOn = "", false, false end
   if self.msg then status = "|cffff8080" .. self.msg .. "|r" end
   if DR.refunded and DR.refunded > 0 then
