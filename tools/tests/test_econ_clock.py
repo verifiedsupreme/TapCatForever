@@ -5,6 +5,7 @@
 #   gives nothing either.
 # - Dailies (the bounty list, Silas's Purse, the free reroll, the login treat) follow the server's day: a moved
 #   computer clock gives nothing, and switching time zones back and forth gives no extra days.
+# - The Daily Wares' New Stock price and the Skin of the Day follow the server's day too.
 # - At the patch the saved week key ("YYYYMMDD", the computer's Tuesday) carries over: the first login keeps
 #   this week's weekly, Commissions and punch card, and an unclaimed weekly of this week made under the old
 #   rules is raised to 50,000 (a claimed one keeps what it paid; one from an older week is paid as it was).
@@ -188,6 +189,58 @@ def check(seed, load_addon):
       ck(db.daily.last ~= t0 and db.daily.last == T.FaireServerDay(), "the server's next day gives the login treat")
     ''')
 
+    # ---------------------------------------------------------------- Faire Regular: only while 4 Purse days are left
+    run(lua, r'''
+      local q = db.quests
+      local fr
+      for _, w in ipairs(T.QUEST_TEMPLATES.weekly) do if w[1] == "Faire Regular" then fr = w end end
+      local wk = T.QuestWeekKey()
+      E.srv = wk + W + D + 3 * 3600; E.clock = E.srv          -- a Wednesday, 18:00 UTC
+      q.week = ""; T:EnsureQuests()
+      ck(q.weekly[1] == nil and T:WeekPurseDaysLeft() == 7, "Wednesday: 7 Purse days left (" .. T:WeekPurseDaysLeft() .. ")")
+      ck(T:WeeklyPickBlock(fr) == nil, "Faire Regular can be picked on a Wednesday")
+      E.srv = q.week + 4 * D - 3 * 3600; E.clock = E.srv      -- Saturday noon
+      T:EnsureQuests()
+      ck(T:WeekPurseDaysLeft() == 4 and T:WeeklyPickBlock(fr) == nil, "Saturday: 4 days left, it can still be done (" .. T:WeekPurseDaysLeft() .. ")")
+      finishAll(); claimAll()
+      ck(T:FairePurseGiven() and T:WeekPurseDaysLeft() == 3, "today's Purse filled: 3 days left (" .. T:WeekPurseDaysLeft() .. ")")
+      local ok, why = T:PickWeekly("Faire Regular")
+      ck(not ok and type(why) == "string" and why:find("3 more days", 1, true) and not why:find("!", 1, true), "then it can't be picked: " .. tostring(why))
+      ck(q.weekly[1] == nil, "and nothing was picked")
+      E.srv = E.srv + 2 * D; E.clock = E.srv                  -- Monday noon
+      T:EnsureQuests()
+      ck(T:WeekPurseDaysLeft() == 2 and T:WeeklyPickBlock(fr), "Monday: 2 days left, too few (" .. T:WeekPurseDaysLeft() .. ")")
+      ck(T:PickWeekly("Tireless Tapper"), "another weekly can still be picked")
+      E.srv = q.week + W + 60; E.clock = E.srv                 -- the reset: a new week
+      T:EnsureQuests()
+      ck(q.weekly[1] == nil and T:WeekPurseDaysLeft() == 8 and T:PickWeekly("Faire Regular"), "after the reset (Tuesday 15:01 to next Tuesday 15:00: 8 days) it can be picked again (" .. T:WeekPurseDaysLeft() .. ")")
+    ''')
+
+    # ---------------------------------------------------------------- the Daily Wares and the Skin of the Day
+    run(lua, r'''
+      local shop = db.shop
+      db.coins = 1e7
+      E.srv = math.floor(E.srv / D) * D + D + 12 * 3600; E.clock = E.srv
+      T:BuildShop()
+      for i = 1, 4 do ck(T:RerollShop(), "New Stock " .. i) end
+      ck(T:RerollCost() == 3200, "after 4 New Stocks the next costs 3,200: " .. T:RerollCost())
+      local feat = T:FeaturedSkin()
+      for _, s in ipairs({ D, -D, W, 2 * D, -2 * D, 0 }) do
+        E.clock = E.srv + s
+        T:BuildShop()
+        ck(T:RerollCost() == 3200, "computer clock " .. (s / D) .. " days: New Stock still 3,200 (" .. T:RerollCost() .. ")")
+        ck(T:FeaturedSkin() == feat, "computer clock " .. (s / D) .. " days: the same Skin of the Day")
+      end
+      E.clock = E.srv
+      E.srv = E.srv + D; E.clock = E.srv
+      T:BuildShop()
+      ck(T:RerollCost() == 200, "the server's next day: New Stock is back to 200 (" .. T:RerollCost() .. ")")
+      for i = 1, 2 do T:RerollShop() end
+      db.ui.testMode = true
+      ck(T:TestNewDay() >= 1 and T:RerollCost() == 200, "test mode's New day gives a fresh Daily Wares too")
+      db.ui.testMode = nil
+    ''')
+
     if fails:
         raise AssertionError("econ clock:\n  " + "\n  ".join(fails))
 
@@ -213,9 +266,10 @@ def check(seed, load_addon):
       local lastTue = E.realDate("%%Y%%m%%d", E.srv - 9 * 86400)
       local wk = %s
       TapCatForeverDB = {
+        taps = 30000,
         quests = { day = "", week = wk, v = 2, daily = {},
-          weekly = { { name = "Dungeon Delver", desc = "Defeat 100 Adventure bosses this week.", counter = "bosses", goal = 100,
-            reward = 800, icon = "x", base = 0, claimed = %s, key = "strong", kind = "weekly", tickets = 50 } } },
+          weekly = { { name = "Tireless Tapper", desc = "Tap 100,000 times this week.", counter = "taps", goal = 100000,
+            reward = 800, icon = "x", base = 10000, claimed = %s, key = "strong", kind = "weekly", tickets = 50 } } },
         commissions = { week = wk, seals = 5, list = { { tpl = 1, tier = 1, parts = {} } } },
         faire = { punch = { week = wk, n = 3 } },
       }
@@ -224,15 +278,19 @@ def check(seed, load_addon):
       local q = db.quests
       local w = q.weekly[1]
       ck(type(q.week) == "number" and T.QuestSameWeek(q.week, T.QuestWeekKey()), "the old key carries over as this week")
-      ck(w and w.name == "Dungeon Delver" and not w.claimed, "this week's weekly is kept, not rolled again")
+      ck(w and w.name == "Tireless Tapper" and not w.claimed, "this week's weekly is kept, not rolled again")
       ck(w and w.reward == 50000 and w.flat, "and raised to 50,000: " .. tostring(w and w.reward))
-      ck(not T:PickWeekly("Tireless Tapper"), "it counts as this week's pick")
+      ck(w and w.goal == 25000 and w.desc == "Tap " .. T.Commas(25000) .. " times this week.", "with today's goal, 25,000 taps (was 100,000): " .. tostring(w and w.desc))
+      ck(w and w.base == 10000 and T:QuestProgress(w) == 20000, "counted from when it was rolled: " .. tostring(w and T:QuestProgress(w)))
+      ck(not T:PickWeekly("Adventurer's Week"), "it counts as this week's pick")
+      ck(T.QuestWeekEnd(q.week) == T.QuestWeekKey() + 7 * 86400, "the countdown runs to the next realm reset")
       local c = T:CommissionState()
       T:CommissionBoard(true)
       ck(#c.list >= 1 and c.list[1].tpl == 1 and type(c.week) == "number", "this week's Commissions are kept")
       ck(T:FairePunch().n == 3, "this week's punch card keeps its 3 stamps")
       -- finished, it pays the new amount once
-      for _, cd in pairs(db.classData) do cd.adv.bossKills = (cd.adv.bossKills or 0) + 100 end
+      ck(not T:ClaimQuest(w), "not done yet")
+      db.taps = db.taps + 5000
       local c0 = db.coins
       ck(T:ClaimQuest(w) and db.coins == c0 + 50000, "the raised weekly pays 50,000")
       ck(not T:ClaimQuest(w), "once")
@@ -244,7 +302,7 @@ def check(seed, load_addon):
     # already claimed this week under the old rules: it stays as it was, no pick until next week
     patch(SAVE % ("tue", "true"), r'''
       local w = db.quests.weekly[1]
-      ck(w and w.claimed and w.reward == 800, "a claimed weekly keeps what it paid")
+      ck(w and w.claimed and w.reward == 800 and w.goal == 100000, "a claimed weekly keeps what it paid")
       ck(not T:PickWeekly("Tireless Tapper"), "and no second weekly this week")
     ''')
     # a Tuesday morning before the realm's reset: the computer's Tuesday is already the new key
@@ -253,13 +311,35 @@ def check(seed, load_addon):
       _econ.clock = _econ.srv
     ''' + (SAVE % ("tue", "false")).replace("E.srv - 2 * 86400", "E.srv"), r'''
       local q = db.quests
-      ck(q.weekly[1] and q.weekly[1].name == "Dungeon Delver" and q.weekly[1].reward == 50000, "Tuesday before the reset: the weekly is kept and raised")
+      ck(q.weekly[1] and q.weekly[1].name == "Tireless Tapper" and q.weekly[1].reward == 50000, "Tuesday before the reset: the weekly is kept and raised")
+      ck(T.QuestWeekEnd(q.week) == T.QuestWeekKey() + 14 * 86400, "and its countdown runs past today's reset to next week's")
       E.srv = E.srv + 6 * 3600                        -- the realm's reset passes: still the week it started
       T:EnsureQuests()
-      ck(q.weekly[1] and q.weekly[1].name == "Dungeon Delver", "the same week after today's reset (it began at midnight)")
+      ck(q.weekly[1] and q.weekly[1].name == "Tireless Tapper", "the same week after today's reset (it began at midnight)")
+      ck(T.QuestWeekEnd(q.week) == T.QuestWeekKey() + 7 * 86400 and T.QuestWeekEnd(q.week) > E.srv + 6 * 86400, "the countdown: a week from today's reset")
       E.srv = E.srv + 7 * 86400
       T:EnsureQuests()
       ck(q.weekly[1] == nil, "a week later: the picker")
+    ''')
+    # a weekly that is no longer offered (Dungeon Delver, 100 bosses): not done, it is taken off and the
+    # week's pick opens, counting from the pick; done, it stays and pays 50,000
+    DELVER = SAVE.replace('name = "Tireless Tapper", desc = "Tap 100,000 times this week.", counter = "taps", goal = 100000',
+                          'name = "Dungeon Delver", desc = "Defeat 100 Adventure bosses this week.", counter = "bosses", goal = 100')
+    patch(DELVER % ("tue", "false"), r'''
+      local q = db.quests
+      ck(q.weekly[1] == nil and #T:WeeklyChoices() >= 3, "an unfinished Dungeon Delver gives way to the picker")
+      db.taps = 50000
+      ck(T:PickWeekly("Tireless Tapper") and q.weekly[1].base == 50000 and q.weekly[1].goal == 25000, "picked, it counts from now")
+    ''')
+    patch(DELVER.replace("base = 10000", "base = -100") % ("tue", "false"), r'''
+      local w = db.quests.weekly[1]
+      ck(w and w.name == "Dungeon Delver" and w.reward == 50000 and w.goal == 100, "a Dungeon Delver already done stays and pays 50,000")
+      local c0 = db.coins
+      ck(T:ClaimQuest(w) and db.coins == c0 + 50000, "paid once")
+    ''')
+    # a save with no weekly list at all (junk) logs in
+    patch(SAVE.replace("weekly = { {", "junk = { {") % ("tue", "false"), r'''
+      ck(type(db.quests.weekly) == "table" and db.quests.weekly[1] == nil, "no weekly list: an empty one, the picker")
     ''')
     # last week's key: a new week, the old weekly paid as it was if finished
     patch(SAVE % ("lastTue", "false"), r'''

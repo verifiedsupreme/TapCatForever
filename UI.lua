@@ -1160,7 +1160,7 @@ function TCF:CreateWindow()
   local commPanel = TCF.UI.CommissionPanel and TCF.UI.CommissionPanel(qp, win)
   if commPanel then commPanel:ClearAllPoints(); commPanel:SetPoint("TOP", 0, -374) end
   local qHelp = Text(qp, "GameFontDisableSmall", nil, "LEFT"); qHelp:SetPoint("BOTTOMLEFT", 16, 12); qHelp:SetWidth(500)
-  qHelp:SetText("Faire Bounties are your main source of TapCoins and Prize Tickets. One of the three always fills while your cat fights in Adventure, and finished bounties are paid out for you at the daily reset. Each week you pick one weekly quest worth " .. TCF.Commas(TCF.WEEKLY_QUEST_COINS or 0) .. " TapCoins.")
+  qHelp:SetText("Faire Bounties are your main daily source of TapCoins and Prize Tickets. One of the three always fills while your cat fights in Adventure, and finished bounties are paid out for you at the daily reset. Each week you pick one weekly quest worth " .. TCF.Commas(TCF.WEEKLY_QUEST_COINS or 0) .. " TapCoins.")
 
   function win:RefreshQuests()
     TCF:EnsureQuests()
@@ -1168,7 +1168,7 @@ function TCF:CreateWindow()
     local secs = TCF:SecondsUntilReset()
     qReset:SetText(string.format("new bounties in %dh %dm", floor(secs / 3600), floor(secs % 3600 / 60)))
     -- (1.9.0) the realm's weekly reset, on the server's clock
-    local wleft = max(0, (TCF.QuestWeekNum(q.week) or TCF.QuestWeekKey()) + TCF.QUEST_WEEK - (TCF.ProfNow and TCF.ProfNow() or time()))
+    local wleft = max(0, TCF.QuestWeekEnd(q.week) - (TCF.ProfNow and TCF.ProfNow() or time()))
     wReset:SetText(string.format("new pick in %dd %dh", floor(wleft / 86400), floor(wleft % 86400 / 3600)))
     local list = { q.daily[1], q.daily[2], q.daily[3], q.weekly[1] }
     for i, r in ipairs(qRows) do

@@ -432,18 +432,29 @@ function TCF.UI.WeeklyPicker(qp, row)
     o:SetPoint("TOP", 0, -78 - (k - 1) * 50)
     o.icon = o:CreateTexture(nil, "ARTWORK"); o.icon:SetSize(34, 34); o.icon:SetPoint("LEFT", 8, 0)
     o.name = Text(o, "GameFontNormal", nil, "LEFT"); o.name:SetPoint("TOPLEFT", o.icon, "TOPRIGHT", 8, -1)
+    -- (the goal line has the whole width up to the Pick button: what it pays sits on the name's line)
     o.goal = Text(o, "GameFontHighlightSmall", nil, "LEFT"); o.goal:SetPoint("BOTTOMLEFT", o.icon, "BOTTOMRIGHT", 8, 1)
-    o.goal:SetWidth(300)
+    o.goal:SetWidth(340)
+    if o.goal.SetWordWrap then o.goal:SetWordWrap(false) end
     o.pick = Button(o, "Pick", 70, 22, function()
       local tpl = o.tpl
       if not tpl then return end
-      confirm(string.format("Pick %s for this week? %s You can't change it until the weekly reset.", tpl[1], o.goalText or ""), function()
+      confirm(string.format("Pick %s for this week? %s Only what you do from now counts, and you can't change it until the weekly reset.", tpl[1], o.goalText or ""), function()
         local ok, why = TCF:PickWeekly(tpl[1])
         if ok then panel:Hide() elseif why then TCF:Print(why, true) end
       end)
     end)
     o.pick:SetPoint("RIGHT", -8, 0)
-    o.pays = Text(o, "GameFontHighlightSmall", nil, "RIGHT"); o.pays:SetPoint("RIGHT", o.pick, "LEFT", -8, 0)
+    o.pays = Text(o, "GameFontHighlightSmall", nil, "RIGHT"); o.pays:SetPoint("TOPRIGHT", o, "TOPRIGHT", -86, -7)
+    -- the whole story on hover: the goal, about how long it takes, and why it can't be picked now
+    U.Tip(o, function(tt)
+      if not o.tpl then return end
+      tt:AddLine(o.tpl[1], 1, 0.82, 0)
+      tt:AddLine(o.goalText or "", 1, 1, 1, true)
+      if o.effort then tt:AddLine("That takes " .. o.effort .. ".", 0.8, 0.8, 0.8, true) end
+      if o.block then tt:AddLine(o.block, 1, 0.4, 0.4, true) end
+    end)
+    o:EnableMouse(true)
     opts[k] = o
   end
 
@@ -457,17 +468,29 @@ function TCF.UI.WeeklyPicker(qp, row)
   function p:Refresh()
     local list = TCF:WeeklyChoices()
     local tk = TCF.FAIRE and TCF.FAIRE.WEEKLY_TICKETS or 0
-    sub:SetText(string.format("Each one pays %s TapCoins, an Adventurer's Strongbox and %d Prize Tickets, once for your account. Only the quest you pick counts, from the moment you pick it, and it stays your quest until the weekly reset.",
-      TCF.Commas(TCF.WEEKLY_QUEST_COINS), tk))
+    local q = TCF.db.quests
+    local wleft = max(0, TCF.QuestWeekEnd(q and q.week) - (TCF.ProfNow and TCF.ProfNow() or time()))
+    sub:SetText(string.format("Each pays %s TapCoins, an Adventurer's Strongbox and %d Prize Tickets, once for your account. Only the quest you pick counts, from the moment you pick it, and it stays until the weekly reset. %dd %dh left this week.",
+      TCF.Commas(TCF.WEEKLY_QUEST_COINS), tk, floor(wleft / 86400), floor(wleft % 86400 / 3600)))
     for k, o in ipairs(opts) do
       local tpl = list[k]
       o.tpl = tpl
       if tpl then
         local goal, unit = tpl[4][1], tonumber(tpl[7])
         o.goalText = string.format(tpl[2], TCF.Commas(unit and floor(goal / unit) or goal))
+        o.effort = TCF.WEEKLY_EFFORT and TCF.WEEKLY_EFFORT[tpl[1]] or nil
+        o.block = TCF:WeeklyPickBlock(tpl)
         o.icon:SetTexture(TCF.Icon(tpl[6]))
+        o.icon:SetDesaturated(o.block and true or false)
         o.name:SetText(tpl[1])
-        o.goal:SetText(o.goalText)
+        if o.block then
+          o.goal:SetText(o.goalText .. " |cffff6060(not enough days left)|r")
+        elseif o.effort then
+          o.goal:SetText(o.goalText .. " |cffaaaaaa(" .. o.effort .. ")|r")
+        else
+          o.goal:SetText(o.goalText)
+        end
+        o.pick:SetEnabled(not o.block)
         o.pays:SetText(paysText())
         o:Show()
       else

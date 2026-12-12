@@ -107,6 +107,7 @@ def check(seed, load_addon):
         ["Faire Regular"] = function(n) local b = T:FaireBountyState(); b.purses = b.purses + n end,
       }
       local seen = 0
+      local pickCheck = T.WEEKLY_PICK_CHECK; T.WEEKLY_PICK_CHECK = {}   -- any weekday (days left: test_econ_clock)
       for _, tpl in ipairs(T:WeeklyChoices()) do
         newWeek()
         ck(T:PickWeekly(tpl[1]), "pick " .. tpl[1])
@@ -128,6 +129,7 @@ def check(seed, load_addon):
         ck(not T:ClaimQuest(w) and db.coins == c1, tpl[1] .. ": once")
         seen = seen + 1
       end
+      T.WEEKLY_PICK_CHECK = pickCheck
       ck(seen == 4, "four weeklies to pick from with a trade: " .. seen)
       ck(printed[#printed - 0] and true, "chat said so")
       for _, m in ipairs(printed) do clean(m, "chat") end

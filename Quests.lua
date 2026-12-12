@@ -71,6 +71,12 @@ TCF.QUEST_TEMPLATES = {
     { "Faire Regular",       "Fill Silas's Purse on %s days this week.",   "purses",   { 4 },      nil, "Interface\\AddOns\\TapCatForever\\Art\\faire\\purse" },
   },
 }
+-- (1.9.0) about how long each weekly takes, as the picker shows it (by name; a weekly without one shows none)
+TCF.WEEKLY_EFFORT = {
+  ["Tireless Tapper"] = "about 4 to 5 play days",
+  ["Adventurer's Week"] = "about 6 hours logged in",
+  ["Faire Regular"] = "about 4 play days",
+}
 TCF.QUEST_COUNTERS = COUNTERS
 TCF.WEEKLY_QUEST_COINS = 50000   -- (1.9.0) every weekly quest, flat (was 350 to 400, x2 at the Faire)
 
@@ -128,6 +134,14 @@ function TCF.QuestWeekNew(saved, cur)
   local w = weekNum(saved)
   if not w or cur >= w + WEEK / 2 or (type(saved) == "string" and w > cur + WEEK) then return cur end
   return nil
+end
+-- (1.9.0) when the saved week moves on (QuestWeekNew), in server seconds: the first realm reset at least
+-- half a week after it (the week carried over from before 1.9.0 began hours before the realm's reset)
+function TCF.QuestWeekEnd(saved)
+  local n = weekKey() + WEEK
+  local w = weekNum(saved)
+  if w then while n < w + WEEK / 2 do n = n + WEEK end end
+  return n
 end
 -- do two saved weeks name the same week?
 function TCF.QuestSameWeek(a, b)
@@ -359,6 +373,35 @@ function TCF:WeeklyChoices()
   return out
 end
 
+-- (1.9.0) the server days left this week on which Silas's Purse can still be filled: every day from today to
+-- the weekly reset, today only while its Purse isn't filled yet
+function TCF:WeekPurseDaysLeft()
+  local q = self.db and self.db.quests
+  local now = TCF.ProfNow and TCF.ProfNow() or time()
+  local stop = TCF.QuestWeekEnd(type(q) == "table" and q.week or nil)
+  local seen, n = {}, 0
+  local function add(t) local d = date("%Y%m%d", t); if not seen[d] then seen[d] = true; n = n + 1 end end
+  for t = now, stop - 1, 3600 do add(t) end
+  if stop > now then add(stop - 1) end
+  if seen[date("%Y%m%d", now)] and self.FairePurseGiven and self:FairePurseGiven() then n = n - 1 end
+  return max(0, n)
+end
+-- (1.9.0) why a weekly can't be picked now, or nil: one that can no longer be finished this week (Faire
+-- Regular needs a Purse on as many days as its goal, and a pick counts only from then on)
+TCF.WEEKLY_PICK_CHECK = {
+  purses = function(self, goal)
+    local n = self:WeekPurseDaysLeft()
+    if n < goal then
+      return string.format("Silas's Purse can only be filled on %d more day%s this week, and this quest needs %d. It can be picked after the weekly reset.", n, n == 1 and "" or "s", goal)
+    end
+  end,
+}
+function TCF:WeeklyPickBlock(tpl)
+  local f = type(tpl) == "table" and TCF.WEEKLY_PICK_CHECK[tpl[3]]
+  if not f then return nil end
+  return f(self, tonumber(tpl[4] and tpl[4][1]) or 0)
+end
+
 -- this week's weekly quest (nil while none is picked)
 function TCF:WeeklyQuest()
   self:EnsureQuests()
@@ -375,6 +418,8 @@ function TCF:PickWeekly(name)
   local tpl
   for _, w in ipairs(self:WeeklyChoices()) do if w[1] == name then tpl = w end end
   if not tpl then return false, "That weekly quest can't be picked right now." end
+  local why = self:WeeklyPickBlock(tpl)
+  if why then return false, why end
   local quest = makeWeekly(tpl, self.db)
   q.weekly = { quest }
   self:Print(string.format("This week's quest: |cffffd100%s|r. %s It pays %s TapCoins, an Adventurer's Strongbox and %s Prize Tickets.",
@@ -433,13 +478,33 @@ function TCF:EnsureQuests()
       if not ok and geterrorhandler then geterrorhandler()(err) end
     end
   end
+  if type(q.weekly) ~= "table" then q.weekly = {} end   -- (a junk save)
   replaceGone(self, db, q)
   -- (1.9.0) this week's weekly rolled before the picker (an older version) is this week's pick, and if it
-  -- isn't claimed yet it pays the new flat amount (the reward was saved when it was rolled)
-  for _, quest in ipairs(q.weekly) do
+  -- isn't claimed yet it pays the new flat amount (the reward was saved when it was rolled). An unclaimed
+  -- one takes the goal and text of the weekly of the same name now (Tireless Tapper: 25,000 taps, was
+  -- 100,000), counted from when it was rolled. One that is no longer offered (Dungeon Delver, Seasoned
+  -- Adventurer) is taken off unless it is already done, so the week's pick opens (counting from the pick).
+  for i = #q.weekly, 1, -1 do
+    local quest = q.weekly[i]
     if type(quest) == "table" and not quest.flat then
       quest.flat, quest.kind = true, "weekly"
-      if not quest.claimed then quest.reward = TCF.WEEKLY_QUEST_COINS end
+      if not quest.claimed then
+        local tpl
+        for _, w in ipairs(TCF.QUEST_TEMPLATES.weekly) do
+          if w[1] == quest.name and w[3] == quest.counter and type(w[4]) == "table" and tonumber(w[4][1]) then tpl = w end
+        end
+        if tpl then
+          local now = makeWeekly(tpl, db)
+          quest.goal, quest.desc, quest.icon, quest.unit, quest.unitName = now.goal, now.desc, now.icon, now.unit, now.unitName
+          quest.tickets, quest.key = now.tickets or quest.tickets, now.key
+          quest.reward = TCF.WEEKLY_QUEST_COINS
+        elseif tonumber(quest.goal) and COUNTERS[quest.counter] and tonumber(quest.base) and self:QuestProgress(quest) >= quest.goal then
+          quest.reward = TCF.WEEKLY_QUEST_COINS   -- already done: paid as this week's
+        else
+          table.remove(q.weekly, i)
+        end
+      end
     end
   end
   if (q.v or 1) < 2 then

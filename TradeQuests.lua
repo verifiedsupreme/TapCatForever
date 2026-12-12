@@ -46,6 +46,7 @@ local WEEKLY = {
 for _, t in ipairs(DAILY) do table.insert(TCF.QUEST_TEMPLATES.daily, t) end
 for _, t in ipairs(WEEKLY) do table.insert(TCF.QUEST_TEMPLATES.weekly, t) end
 TCF.TRADE_QUEST_DAILY, TCF.TRADE_QUEST_WEEKLY = DAILY, WEEKLY
+if TCF.WEEKLY_EFFORT then TCF.WEEKLY_EFFORT["Master Artisan"] = "about 4 days of orders" end
 
 -- does any of the account's cats pass test(self, class)? (with every profession call on that cat)
 local function anyCat(self, test)

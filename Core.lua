@@ -1645,6 +1645,14 @@ end
 
 ---------------------------------------------------------------- daily shop
 local function today() return date("%Y%m%d") end
+-- (1.9.0) the Daily Wares' day and the Skin of the Day's are the server's (Faire.lua TCF.FaireNewDay): only a
+-- later server day starts them over, so moving the computer's clock doesn't bring back the 200 TapCoin New
+-- Stock or pick another Skin of the Day. Returns the new day, or nil while the saved one is still today.
+local function shopNewDay(saved)
+  if TCF.FaireNewDay then return TCF.FaireNewDay(saved) end
+  local d = today()
+  if saved ~= d then return d end
+end
 
 local function seededRandom(seed)
   local s = seed % 2147483647
@@ -1671,10 +1679,11 @@ function TCF:FeaturedSkin(class)
   local shop = self.db and self.db.shop
   if not shop then return nil end
   class = class or self.db.class
-  local day = today()
-  if shop.featuredDay ~= day or type(shop.featured) ~= "table" then
-    shop.featured, shop.featuredDay = {}, day
+  local nd = shopNewDay(shop.featuredDay)
+  if nd or type(shop.featured) ~= "table" then
+    shop.featured, shop.featuredDay = {}, nd or shop.featuredDay
   end
+  local day = shop.featuredDay
   local id = class and shop.featured[class]
   if class and id == nil then
     local pool = {}
@@ -1683,7 +1692,7 @@ function TCF:FeaturedSkin(class)
     end
     local ci = 0
     for i, cl in ipairs(TCF.CLASSES) do if cl.key == class then ci = i end end
-    local rnd = seededRandom(tonumber(day) * 31 + ci)
+    local rnd = seededRandom((tonumber(day) or 0) * 31 + ci)
     id = #pool > 0 and pool[rnd(#pool)].id or false
     shop.featured[class] = id
   end
@@ -1701,13 +1710,14 @@ end
 
 function TCF:BuildShop(force)
   local shop = self.db.shop
-  local day = today()
-  if shop.day ~= day then
-    shop.day = day; shop.rerolls = 0; force = true
+  local nd = shopNewDay(shop.day)
+  if nd then
+    shop.day = nd; shop.rerolls = 0; force = true
   end
+  local day = shop.day
   self:FeaturedSkin()
   if not force and #shop.stock > 0 then return end
-  local seed = tonumber(day) * 7 + shop.rerolls * 7919 + (self.db.taps % 997)
+  local seed = (tonumber(day) or 0) * 7 + shop.rerolls * 7919 + (self.db.taps % 997)
   local rnd = seededRandom(seed)
   local weights = { 30, 30, 22, 13, 5 }
   local stock, used = {}, {}

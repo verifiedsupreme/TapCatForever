@@ -150,7 +150,9 @@ def check(seed, load_addon):
       for _, x in ipairs(q.daily) do finish(x); T:ClaimQuest(x) end
       ck(b.purses == pu9, "a day's Purse once, even when its quests are rolled again")
 
-      -- (1.9.0) the weekly quest: picked, a flat 50,000 (no x2), its Strongbox and 50 tickets
+      -- (1.9.0) the weekly quest: picked, a flat 50,000 (no x2), its Strongbox and 50 tickets (on any weekday:
+      -- the days left for Faire Regular are test_econ_clock's)
+      local pickCheck = T.WEEKLY_PICK_CHECK; T.WEEKLY_PICK_CHECK = {}
       for _, tpl in ipairs(T:WeeklyChoices()) do
         q.week = ""
         T:EnsureQuests()
@@ -159,6 +161,7 @@ def check(seed, load_addon):
         local w = q.weekly[1]
         ck(w.reward == 50000 and w.key == "strong" and w.tickets == F.WEEKLY_TICKETS and w.kind == "weekly", "weekly 50,000, Strongbox and 50 tickets: " .. w.reward)
       end
+      T.WEEKLY_PICK_CHECK = pickCheck
       local w = q.weekly[1]
       finish(w)
       local c1, t1, sb = db.coins, tickets(), T:ChestsOf("strong")
