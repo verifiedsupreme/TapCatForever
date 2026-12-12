@@ -61,7 +61,7 @@ def _gone(seed, load_addon):
     lua.execute("math.randomseed(%d)" % seed)
     _run(lua, r"""
   -- their code and data
-  for _, k in ipairs({ "DD", "PG", "PS", "HUNT", "GROVE", "KITCHEN", "TAKEOVERS", "LB_GAME_STATS", "LB_GAME_BOARD",
+  for _, k in ipairs({ "DD", "PG", "PS", "HUNT", "GROVE", "KITCHEN", "LB_GAME_STATS", "LB_GAME_BOARD",
       "LeaderboardAddGameStat", "MONUMENT_DECOR", "MONUMENT_FRIEZES", "MonumentAddDecor", "TRADE_MERGERS", "ITEM_SOURCE_LINES",
       "GARDEN_SPEED_HOOKS", "GARDEN_HARVEST_HOOKS", "MASTERWORK_BONUS", "MASTERWORK_USED", "RARE_FIND_HOOKS",
       "DeepdelveState", "PGState", "OpenCrossPollination" }) do
@@ -96,11 +96,12 @@ def _gone(seed, load_addon):
   SlashCmdList.TAPCATFOREVER("delve")
   local said = table.concat(printed, " ", was + 1)
   ck(said:find("/tapcat - open window", 1, true) and not said:find("delve", 1, true), "/tcf delve only shows the commands: " .. said)
-  -- the window: no take-over views, the Casino's wide view only
+  -- the window: no take-over views of theirs (1.9.0 brings the plumbing back for the mine screen only)
+  for _, v in ipairs(T.TAKEOVERS or {}) do ck(v.key == "mine", "a take-over view of theirs: " .. tostring(v.key)) end
   T:CreateWindow()
   local win = T.window
   win:Show()
-  ck(rawget(win, "Takeover") == nil and rawget(win, "SyncTakeovers") == nil and rawget(win, "IsWideView") == nil, "no take-over views")
+  ck(not win.Takeover or win:Takeover() == nil, "no take-over view open")
   win:SelectTab(win.TAB_PROFESSIONS)
   local page = win.parts.pages[win.TAB_PROFESSIONS]
   ck(page.deepdelveBtn == nil and page.monumentBtn, "the header: the Monument, no Deepdelve")
