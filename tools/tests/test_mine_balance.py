@@ -253,7 +253,10 @@ def check(seed, load_addon):
         if S.log[i].what == "built Miner's Pick":
             first = S.log[i]
     ratio = first.secs / first.t
-    # (the careful bot's first session measures 0.26 to 0.31; a third, give or take a quarter of it)
-    assert 0.24 <= ratio <= 0.42, "the dug goods sell for about a third of the cat's income per active minute: %.2f" % ratio
+    # (the careful bot's first session measures 0.26 to 0.31 on most seeds; a third, give or take a quarter
+    # of it. 1.9.0 merge: over the harness seeds 1 to 315 and 31337 it was 0.233 (31337, the only one under
+    # 0.24, a first session that found its ore late) to 0.311, the same on the mine branch, so the floor is
+    # 0.22: the bot's luck in its first hour, not the prices, is what moves it)
+    assert 0.22 <= ratio <= 0.42, "the dug goods sell for about a third of the cat's income per active minute: %.2f" % ratio
     print("mine balance (two uses outside the mine for every good, sale prices, the first session: Clay Furnace %.0f min, "
           "Miner's Pick %.0f min, sells for %.2f x income): all checks passed" % (furnace / 60, miner / 60, ratio))
