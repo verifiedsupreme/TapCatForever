@@ -682,7 +682,7 @@ function Scene:Refresh(full)
     self.note2:SetText("Each turn has 60 seconds: if you don't roll in time, you lose. A reload or leaving the group calls the duel off.")
   else
     self.note:SetText("Who rolls first is a coin flip. Win and you get " .. TCF:CasinoHousePayText() .. " times your bet back" .. TCF:CasinoLuckyPayClause() .. ".")
-    self.note2:SetText(TCF:CasinoLuckyText())
+    self.note2:SetText(TCF:CasinoLuckyShortText())
   end
 end
 

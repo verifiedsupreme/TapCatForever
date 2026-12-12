@@ -477,20 +477,27 @@ end, { all = true })
 R("Casino", "luckreset", "Lucky odds: fresh", function(self)
   if not self.CasinoLuck then return false end
   local l = self:CasinoLuck()
-  l.net, l.inplay = 0, 0
+  l.net, l.used = 0, 0
 end)
 R("Casino", "respin", "Own Lucky Respin", function(self)
   if not self.CasinoData then return false end
   self:CasinoData().respin = time()
 end, { all = true })
 
-TCF.RegisterTestDayReset("casino", function(self) if self.CasinoLuck then local l = self:CasinoLuck(); l.net, l.inplay = 0, 0 end end)
+TCF.RegisterTestDayReset("casino", function(self) if self.CasinoLuck then local l = self:CasinoLuck(); l.net, l.used = 0, 0 end end)
 -- (1.9.0) the login treat comes again on New day, and the streak goes on
 TCF.RegisterTestDayReset("dailytreat", function(self)
   local d = self.db.daily
   if type(d) ~= "table" or not TCF.DailyYesterday then return end
   d.last = TCF.DailyYesterday()
   self:CheckDaily()
+end)
+-- (1.9.0) the Daily Wares' day is the server's now: New day gives a fresh stock at the first New Stock price
+TCF.RegisterTestDayReset("shop", function(self)
+  local shop = self.db.shop
+  if type(shop) ~= "table" then return end
+  shop.day, shop.featuredDay = "", ""
+  if self.BuildShop then self:BuildShop() end
 end)
 TCF.RegisterTestDayReset("quests", function(self)
   if self.db.quests then self.db.quests.day = "" end

@@ -300,7 +300,7 @@ local function SlotsView(box, cv)
   S.respinNote = respinNote
   U.Tip(respin, function(tt)
     tt:AddLine("Lucky Respin", 1, 0.82, 0)
-    tt:AddLine(string.format("Only within lucky play: a spin that pays nothing spins again on its own up to %d%% of the time, the share of the bet that plays at lucky odds of that. Bought once, for good.",
+    tt:AddLine(string.format("Only within lucky play: a spin that pays nothing spins again on its own, %d%% of the time when the whole bet plays at lucky odds and less when only part of it does. Bought once, for good.",
       floor(TCF.CASINO_LUCKY.slots_respin * 100 + 0.5)), 1, 1, 1, true)
   end)
 

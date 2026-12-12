@@ -433,7 +433,7 @@ function Scene:RefreshRPS(kind, g, fm, friends, lo, hi)
     self.note2:SetText("Each pick has 60 seconds. A reload or leaving the group calls the game off, and no TapCoins move.")
   else
     self.note:SetText("A tie plays again for free. Win and you get " .. TCF:CasinoHousePayText() .. " times your bet back" .. TCF:CasinoLuckyPayClause() .. ".")
-    self.note2:SetText(TCF:CasinoLuckyText())
+    self.note2:SetText(TCF:CasinoLuckyShortText())
   end
 end
 

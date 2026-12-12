@@ -83,11 +83,11 @@ end
 -- (1.7.12) Lucky odds: games against the house lean toward you (you win more often and wins pay more).
 -- (1.9.0) Lucky play is TCF.CASINO_LUCKY_CAP a day, for real: only the part of a bet that fits under what
 -- is left today plays at lucky odds (TCF:CasinoLuckyPart), the rest of it at the usual house odds. What is
--- left is the cap less what lucky parts won today (TCF.db.casino.luck.net, paid back less staked, counted from
--- 0 up: a day that is behind leaves the whole cap, never more) and less the lucky parts of games still in
--- play (luck.inplay, counted in full until they end). A lucky part that loses gives its stake back to lucky
--- play, one that wins uses up what it won, so lucky odds can win at most about TCF.CASINO_LUCKY_CAP from the
--- house a day, however much was lost before.
+-- left is the cap less the lucky parts staked today (TCF.db.casino.luck.used, taken when the bet is placed,
+-- win or lose), so the lucky parts of a day's bets add up to at most TCF.CASINO_LUCKY_CAP and lucky odds are
+-- worth only a few hundred TapCoins a day on average. (An earlier 1.9.0 build gave a losing lucky part's
+-- stake back to lucky play, so a day that was behind could keep betting lucky parts without end.)
+-- luck.net (what lucky parts paid back less staked) is kept only to read.
 -- The day is the server's, and only a later one starts over (Faire.lua TCF.FaireNewDay), so moving the
 -- computer's clock doesn't bring lucky odds back. (1.7.12 to 1.8.0: 50,000, checked only when a bet was
 -- placed, so a last bet of half your TapCoins played lucky in full, and the day was the computer's.)
@@ -107,15 +107,16 @@ function TCF:CasinoLuck()
   local nd
   if TCF.FaireNewDay then nd = TCF.FaireNewDay(l.day)
   else local d = (date and date("%Y%m%d")) or "day"; if l.day ~= d then nd = d end end
-  if nd then l.day, l.net, l.inplay = nd, 0, 0 end   -- (a day saved before 1.9.0, "YYYY-MM-DD", reads as an earlier one)
+  if nd then l.day, l.net, l.used = nd, 0, 0 end   -- (a day saved before 1.9.0, "YYYY-MM-DD", reads as an earlier one)
   l.net = num(l.net) or 0
-  l.inplay = max(0, num(l.inplay) or 0)
+  l.used = max(0, num(l.used) or 0)
+  l.inplay = nil   -- (an earlier 1.9.0 build)
   return l
 end
 -- how much lucky play is left today (0: house odds until tomorrow)
 function TCF:CasinoLuckyLeft()
   local l = self:CasinoLuck()
-  return max(0, floor(TCF.CASINO_LUCKY_CAP - max(0, l.net) - l.inplay))
+  return max(0, floor(TCF.CASINO_LUCKY_CAP - l.used))
 end
 function TCF:CasinoLucky() return self:CasinoLuckyLeft() > 0 end
 -- the part of a bet that plays at lucky odds: what fits under what is left today
@@ -124,13 +125,12 @@ function TCF:CasinoLuckyPart(bet)
   if bet <= 0 then return 0 end
   return min(bet, self:CasinoLuckyLeft())
 end
--- when a game ends: its lucky part (stake, held in luck.inplay by TCF:CasinoBet while the game was in play)
--- and what that part paid back
+-- when a game ends: its lucky part (stake, already taken off today's lucky play by TCF:CasinoBet) and what
+-- that part paid back. Only for luck.net: what is left of lucky play doesn't change.
 function TCF:CasinoLuckSettle(stake, back)
   stake, back = max(0, floor(num(stake) or 0)), max(0, floor(num(back) or 0))
   if stake <= 0 and back <= 0 then return end
   local l = self:CasinoLuck()
-  l.inplay = max(0, l.inplay - stake)
   l.net = l.net + back - stake
 end
 
@@ -157,19 +157,24 @@ end
 function TCF:CasinoHousePayText() return "1.9" end
 function TCF:CasinoLuckyPayClause()
   if not self:CasinoLucky() then return "" end
-  return ", and 2.1 times on the part of it that plays at lucky odds"
+  return " (2.1 times on the part of it that plays at lucky odds)"
 end
--- one plain line about lucky odds today
+-- one plain line about lucky odds today (tooltips and the How to play steps)
 function TCF:CasinoLuckyText()
   local C = TCF.Commas
   if self:CasinoLucky() then
-    return string.format("Lucky odds today: %s TapCoins of lucky play left. The part of a bet that fits in it plays at lucky odds (you win more often and wins pay more), the rest at the usual house odds. What lucky play wins comes off what is left, and what it loses comes back, up to %s TapCoins a day.",
+    return string.format("Lucky odds today: %s TapCoins of lucky play left. The part of a bet that fits in it plays at lucky odds (you win more often and wins pay more), the rest at the usual house odds. Each day brings %s TapCoins of lucky play, and the part of a bet that plays at lucky odds uses it up, win or lose.",
       C(self:CasinoLuckyLeft()), C(TCF.CASINO_LUCKY_CAP))
   end
-  if self:CasinoLuck().net < TCF.CASINO_LUCKY_CAP then
-    return "All of today's lucky play is in a game that is still going. Until it ends, bets play at the usual house odds."
+  return "Today's lucky play is used up, so every bet plays at the usual house odds until tomorrow."
+end
+-- the short version, for the death roll and rock paper scissors scenes
+function TCF:CasinoLuckyShortText()
+  if self:CasinoLucky() then
+    return string.format("Lucky play left today: %s TapCoins. That part of a bet plays at lucky odds, the rest at house odds.",
+      TCF.Commas(self:CasinoLuckyLeft()))
   end
-  return string.format("Lucky odds are used up today: you won %s TapCoins on them, so every bet plays at the usual house odds until tomorrow.", C(TCF.CASINO_LUCKY_CAP))
+  return "Today's lucky play is used up, so every bet plays at the usual house odds until tomorrow."
 end
 
 local function addStat(c, game, field, n)
@@ -194,7 +199,7 @@ function TCF:CasinoBet(amount, game, extra, lucky)
   if (num(self.db.coins) or 0) < amount then return false end
   self.db.coins = self.db.coins - amount
   lucky = floor(num(lucky) or 0)
-  if lucky > 0 then local l = self:CasinoLuck(); l.inplay = l.inplay + min(lucky, amount) end   -- in play: used
+  if lucky > 0 then local l = self:CasinoLuck(); l.used = l.used + min(lucky, amount) end   -- used, win or lose
   addStat(c, game, "wagered", amount)
   if not extra then addStat(c, game, "played", 1) end
   self:MarkDirty()

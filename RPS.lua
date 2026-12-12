@@ -176,7 +176,8 @@ function TCF:RPSSoloPlay(sign, bet, bo)
   local house = R.SIGNS[random(3)]
   -- (1.7.12) lucky odds: a tie a third of the time as usual, and of the rest you win 55%
   -- (1.9.0: a round plays lucky as often as the lucky part's share of the bet)
-  local share = g.luck and (g.bet > 0 and g.luck / g.bet or 0) or (g.lucky and 1 or 0)
+  local gl = tonumber(g.luck)   -- (a saved game's luck may be junk)
+  local share = gl and (g.bet > 0 and math.max(0, math.min(1, gl / g.bet)) or 0) or (g.lucky and 1 or 0)
   if share > 0 and random() < share then
     local want
     local r = random()

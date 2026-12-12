@@ -451,7 +451,8 @@ function TCF:DeathRollSoloRoll()
   local v = random(1, g.cur)
   -- (1.7.12) lucky odds: sometimes your roll is the higher of two, so you roll a 1 less often
   -- (1.9.0: as often as the lucky part's share of the bet allows)
-  local share = g.luck and (g.bet > 0 and g.luck / g.bet or 0) or (g.lucky and 1 or 0)
+  local gl = tonumber(g.luck)   -- (a saved game's luck may be junk)
+  local share = gl and (g.bet > 0 and math.max(0, math.min(1, gl / g.bet)) or 0) or (g.lucky and 1 or 0)
   if share > 0 and random() < TCF.CASINO_LUCKY.dr_roll * share then v = max(v, random(1, g.cur)) end
   soloRoll("me", v)
   return true
