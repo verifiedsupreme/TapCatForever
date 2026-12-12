@@ -520,10 +520,17 @@ def check(seed, load_addon):
         m:Teleport(-1, 60)
         m:Press(-1, 75, "left"); m:Release()
         for _ = 1, 5 do frame(0.033) end
+        local seen0 = U.nSeen or 0
         collectgarbage("collect")
         kb0 = collectgarbage("count")
         for _ = 1, 40 do frame(0.033) end
         kb1 = collectgarbage("count")
+        -- (the session's seen cells are one table: when the walk takes it past a power of two, Lua moves it into a
+        -- table twice the size once, and the old part, 40 bytes a cell, is garbage. Seed 1817343718 took it from
+        -- 990 to 1,028 cells here: 41 KB once, not per frame. That one-off growth is not counted)
+        local grow = 0
+        for p = 4, 24 do if seen0 < 2 ^ p and (U.nSeen or 0) >= 2 ^ p then grow = grow + 2 ^ p * 40 / 1024 end end
+        kb1 = kb1 - grow
         -- (measured 0.6 to 3 KB over many seeds: the readout as the hovered cell changes, the panel's refresh
         -- once a second while the cat's place changes what it says, and now and then a chunk made the first
         -- time the view reaches it. The grid's SetPoint recorder above reuses its table, so it adds nothing.)
