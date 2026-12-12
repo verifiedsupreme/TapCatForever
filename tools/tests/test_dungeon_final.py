@@ -256,6 +256,28 @@ def check(seed, load_addon):
       ck(T.RealDungeonTier({ id = -1, name = "Excavation Site: Wetlands" }) == FD.excav, "the Excavation Site isn't the Wetlands zone")
       ck(T.DungeonFinishText("kroldok") == "the last boss of Krol'dok Stronghold (Overlord Mugg)", "the Krol'dok text: " .. tostring(T.DungeonFinishText("kroldok")))
 
+      -- (1.8.0) Half-Pint Tavern isn't out and its last boss is a guess: its row stays, marked unreleased,
+      -- but it has no set and nothing a player sees lists it or names its last boss
+      local hp = FD.halfpint
+      ck(hp and hp.unreleased, "Half-Pint Tavern is marked unreleased")
+      for _, d in ipairs(T.FOREVER_DUNGEONS) do ck(d.unreleased == nil or d.key == "halfpint", d.key .. ": only Half-Pint is unreleased") end
+      for _, s in ipairs(T.COSMETIC_SETS) do ck(s.foreverDungeon ~= "halfpint" and s.realDungeon ~= "halfpint", "no set for Half-Pint Tavern: " .. s.key) end
+      for _, it in ipairs(T.ITEM_LIST) do ck(it.realDungeon ~= "halfpint", "no item from Half-Pint Tavern: " .. it.id) end
+      for _, rw in ipairs(T:RealDungeonList()) do ck(rw.tier.key ~= "halfpint", "Half-Pint Tavern has no Real Dungeons row") end
+      ck(T.DungeonFinishText("halfpint") == nil and T.DungeonFinishShort("halfpint") == nil, "Half-Pint's last boss isn't named")
+      local pr = T.Print
+      local said = {}
+      T.Print = function(self, s, ...) said[#said + 1] = tostring(s); return pr(self, s, ...) end
+      enter("Half-Pint Tavern", 3002)
+      local hb = table.concat(T:DungeonBannerLines() or {}, " / ") .. " / " .. table.concat(T:DungeonBannerShort() or {}, " / ")
+      ck(not hb:find("Crushfist", 1, true) and not hb:find("Deathulus", 1, true) and not hb:find(" set", 1, true), "the banner there doesn't name a last boss or a set: " .. hb)
+      kill(3370, "Deathulus")
+      ck(not db.dungeonRun.rewarded and not table.concat(said, " / "):find("Crushfist", 1, true), "a boss there doesn't point at a guessed last boss: " .. table.concat(said, " / "))
+      kill(3371, "Crushfist Bloodbreaker")
+      ck(db.dungeonRun.rewarded, "its last encounter still finishes a run there")
+      T.Print = pr
+      leave(true)
+
       -- a stand-in set for Krol'dok Stronghold (the drawings of the Scholomance set)
       local arts = {}
       for _, it in ipairs(T.COSMETIC_SET_BY_KEY.scholo.items) do arts[it.slot] = it.art end

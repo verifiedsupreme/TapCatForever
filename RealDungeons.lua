@@ -85,7 +85,10 @@ TCF.DUNGEON_FINAL_BOSSES = {
 --    the highest OrderIndex, which 1.7.17 took for the last one)
 --  * Krol'dok's last boss is Overlord Mugg in game, "Overseer Mugg" in the encounter table
 --  * Alcaz Prison's last fight is Zarla Ober, who turns into Blazeroar (one encounter, 3409)
---  * Half-Pint Tavern (map 3002) is datamined and not out yet: only its encounter order is known
+--  * Half-Pint Tavern (map 3002) is datamined and not out yet: only its encounter order is known, so
+--    its last boss is a low-confidence guess. It is marked unreleased: a run there can still finish
+--    on it, but nothing a player sees names it (no Real Dungeons row, no banner or chat hint about
+--    its last boss, no set: its set waits on the fset/halfpint branch until the dungeon ships)
 TCF.FOREVER_DUNGEONS = {
   { key = "thanes", name = "The Hall of Thanes", short = "Thanes", maps = { 3065 }, levels = "13-18", zone = "Dun Morogh",
     bosses = { "Faldrim Anvilmar", "Magmatus", "Plunder", "Durgen Dirgehammer" },
@@ -197,11 +200,11 @@ end
 
 -- "the last boss of The Deadmines (Edwin VanCleef)"; for a place with wings, each wing's last boss.
 -- noWings: without the list of wings ("the last boss of a Scarlet Monastery wing"). nil for a place
--- with no known last boss.
+-- with no known last boss, or (1.8.0) an unreleased Forever dungeon, whose last boss is only a guess.
 function TCF.DungeonFinishText(tierKey, noWings)
   local list = tierKey and TCF.DUNGEON_FINAL_BOSSES[tierKey]
   local t = list and placeByKey(tierKey)
-  if not t then return nil end
+  if not t or t.unreleased then return nil end
   if #list == 1 then return string.format("the last boss of %s (%s)", t.name, list[1].name) end
   if noWings then return string.format("the last boss of a %s wing", t.name) end
   local parts = {}
@@ -214,6 +217,8 @@ end
 function TCF.DungeonFinishShort(tierKey)
   local list = tierKey and TCF.DUNGEON_FINAL_BOSSES[tierKey]
   if not list then return nil end
+  local fd = TCF.FOREVER_DUNGEON_BY_KEY[tierKey]
+  if fd and fd.unreleased then return nil end
   return #list == 1 and list[1].name or "a wing's last boss"
 end
 
@@ -274,7 +279,8 @@ function TCF:RealDungeonList()
     if r and (r.set or #r.companions > 0 or #r.bossItems > 0) then out[#out + 1] = r end
   end
   for _, d in ipairs(TCF.FOREVER_DUNGEONS) do
-    local r = self:RealDungeonRewards(d.key)
+    -- (1.8.0) not an unreleased one (Half-Pint Tavern): nothing to earn there yet
+    local r = not d.unreleased and self:RealDungeonRewards(d.key)
     if r and (r.set or #r.bossItems > 0) then out[#out + 1] = r end
   end
   return out

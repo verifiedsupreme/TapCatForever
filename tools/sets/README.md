@@ -151,8 +151,10 @@ TapCatForever on to get the whole set at once", and the Item Sets list tags it "
 | alcaz | Alcaz Prison (48-53, Dustwallow Marsh) | Tidemistress Ca'zass, Overseer Wrex, The Questioner, Katerina the Cleaner | Blazeroar (Zarla Ober's dragon form; "Zarla Ober" is also accepted) |
 | blackmaw | Blackmaw Hold (55-60, Azshara) | Impaan the Imprisoner, Bonesnout the Unbroken, Withermaw, Elder Shaman Bloodmane, Clawbert, Blackmaw Behemoth, Unbound Spirit | Varrox Bleakhoof |
 | shapers | The Shaper's Terrace (58-60, Un'Goro Crater) | Titanosaur, Izha'Rel, Tor'Rel, Thunderhoof, Venomridge, Direhorn Matriarch, Cinder, Snowtalon, Bolt, Vitrix | Nanaya |
-| halfpint | Half-Pint Tavern (not out yet) | Deathulus | Crushfist Bloodbreaker |
+| halfpint | Half-Pint Tavern (not out yet, unreleased) | Deathulus | Crushfist Bloodbreaker |
 
 Krol'dok's last boss is also matched as "Overseer Mugg" (the encounter table's name); use
 "Overlord Mugg" in a set. Half-Pint Tavern is datamined only, so its last boss is a guess from the
-encounter order; hold its set until it ships.
+encounter order; hold its set until it ships. Its row is marked `unreleased = true`: it gets no
+Real Dungeons row and the banner and chat don't name its last boss. Its set is kept on the
+`fset/halfpint` branch, not in 1.8.0.

@@ -84,7 +84,8 @@ function TCF:DungeonBannerShort()
   -- the tooltip). The first of these that fits the column.
   local _, new = self:DungeonBannerGives(here)
   local t = TCF.RealDungeonTier and TCF.RealDungeonTier(here)
-  local list = t and TCF.DUNGEON_FINAL_BOSSES and TCF.DUNGEON_FINAL_BOSSES[t.key]
+  -- (1.8.0) an unreleased Forever dungeon's last boss is only a guess, so it isn't named
+  local list = t and not t.unreleased and TCF.DUNGEON_FINAL_BOSSES and TCF.DUNGEON_FINAL_BOSSES[t.key]
   local boss = list and (#list == 1 and list[1].name or "a wing's last boss")
   -- what it gives, short: a Forever dungeon has a set and no companion
   local r = t and self.RealDungeonRewards and self:RealDungeonRewards(t.key)
