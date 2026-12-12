@@ -16,6 +16,7 @@ SETS = {
     "dm": "Edwin VanCleef",
     "sfk": "Archmage Arugal",
     "bfd": "Aku'mai",
+    "stocks": "Bazil Thredd",
 }
 
 
@@ -49,6 +50,7 @@ def check(seed, load_addon):
       for _, t in ipairs(T.TIERS) do tiers[t.key] = t end
 
       -- 1. every set (one per SETS entry), 6 pieces in 6 slots from 6 different bosses of its own dungeon
+      --    (a dungeon with fewer than 6 Adventure bosses shares its pieces out evenly among them)
       local nSets, ids, names, bossesSeen = 0, {}, {}, {}
       for key, finalBoss in pairs(WANT) do
         local def = T.COSMETIC_SET_BY_KEY[key]
@@ -65,7 +67,12 @@ def check(seed, load_addon):
             ck(not ids[it.id], "unique item id " .. it.id); ids[it.id] = true
             ck(not names[it.name], "unique item name " .. it.name); names[it.name] = true
             ck(it.source == "set" and it.set == key, key .. ": " .. it.id .. " is a set piece")
-            ck(not bossesSeen[it.bossName], "a boss gives one set piece: " .. tostring(it.bossName)); bossesSeen[it.bossName or "?"] = true
+            -- a boss gives one set piece; a dungeon with fewer than 6 Adventure bosses (The Stockade has 3)
+            -- shares its pieces out evenly among them, still all from its own set
+            local seen = bossesSeen[it.bossName or "?"]
+            local share = (t and #t.bosses < 6) and math.ceil(6 / #t.bosses) or 1
+            ck(not seen or (seen.set == key and seen.n < share), "a boss gives one set piece: " .. tostring(it.bossName))
+            bossesSeen[it.bossName or "?"] = { set = key, n = (seen and seen.n or 0) + 1 }
             if it.slot == "head" then ck(it.bossName == finalBoss, key .. ": the helm comes from the final boss") end
             -- the hook Adventure reads: the exact boss display name lists this piece (1.7.12: only the
             -- raid's set; a dungeon's set comes all at once from finishing the real dungeon)
