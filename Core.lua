@@ -2143,6 +2143,7 @@ SlashCmdList.TAPCATFOREVER = function(msg)
   elseif cmd == "scale" and tonumber(arg) then
     ui.scale = max(0.3, min(3, tonumber(arg))); TCF.hud:ApplySettings()
   elseif cmd == "bag" then TCF:ToggleBag()
+  elseif cmd == "mine" then TCF:OpenMine()   -- (1.9.0) the Fargodeep Claim
   elseif cmd == "companions" or cmd == "companion" or cmd == "pets" then TCF:ToggleCompanions()
   elseif cmd == "compcam" then TCF:CompanionCamReport()   -- (1.7.17) the walking companion's camera numbers
   elseif cmd == "tools" and TCF:TestModeOn() then TCF:ToggleTestTools()
@@ -2151,7 +2152,7 @@ SlashCmdList.TAPCATFOREVER = function(msg)
   elseif cmd == "testmode" then
     -- on any other character it can only be turned off (a save from before 1.7.0 may have it on)
     if not isDevCharacter() and not ui.testMode then
-      TCF:Print("/tapcat - open window | bag | companions | welcome | show | hide | toggle | lock | unlock | reset | scale <0.3-3> | stats", true)
+      TCF:Print("/tapcat - open window | bag | mine | companions | welcome | show | hide | toggle | lock | unlock | reset | scale <0.3-3> | stats", true)
       return
     end
     ui.testMode = not ui.testMode
@@ -2170,7 +2171,7 @@ SlashCmdList.TAPCATFOREVER = function(msg)
     TCF:Print(string.format("Level %d (%s), %s lifetime taps, %s TapCoins, %d/%d cosmetics.",
       TCF:CD().level, TCF:GetTitle(), TCF.Commas(TCF.db.taps), TCF.Commas(TCF.db.coins), n, total), true)
   else
-    TCF:Print("/tapcat - open window | bag | companions | welcome | show | hide | toggle | lock | unlock | reset | scale <0.3-3> | stats", true)
+    TCF:Print("/tapcat - open window | bag | mine | companions | welcome | show | hide | toggle | lock | unlock | reset | scale <0.3-3> | stats", true)
   end
 end
 

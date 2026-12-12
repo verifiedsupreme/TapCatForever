@@ -405,3 +405,94 @@ MN.STREAK = {
   { 4, -4 }, { 4, -3 }, { 4, -2 }, { 4, -1, true }, { 4, 0, true }, { 4, 1, true }, { 4, 2 }, { 4, 3 },
   { 5, -1 }, { 5, 0 }, { 5, 1 },
 }
+
+---------------------------------------------------------------- what each mine good is for (the screen's first-time cards)
+-- one short "Used for" line per good, from the design's camp stations, recipes, picks and builds (design
+-- 5, 7.1, 7.2, 7.5). The Bag's Mine section (later) lists the same lines.
+MN.USES = {
+  mn_dirt = "Fill with Dirt, Potting Soil", mn_worm = "fishing bait", mn_fibre = "Potting Soil",
+  mn_clay = "Bricks, candles, Mortar, the Clay Furnace and the Kiln", mn_gravel = "Mortar", mn_flint = "Mortar",
+  mn_sand = "Glass, Mortar", mn_rough = "Cut Stone, the camp's first buildings, the Miner's Pick",
+  mn_coarse = "Cut Stone, the Tunneler's Pick, the Brick Furnace", mn_heavy = "Cut Stone, Heavy Sharpening Stones, the Dwarven Pick",
+  mn_solid = "Cut Stone, Solid Sharpening Stones, the Titan-Forged Pick", mn_dense = "Cut Stone, the Shadowforge Pick",
+  mn_blackrock = "Cut Stone, the Whetstone of the Shadowforge Pick",
+  mn_coal = "Steel Bars, Bricks, Glass, candles", mn_salt = "Salted Armor Kits, salted dishes", mn_brimstone = "Shadowforge work, dyes",
+  mn_copper = "Copper and Bronze Bars", mn_tin = "Tin and Bronze Bars", mn_silver = "Silver Bars", mn_iron = "Iron and Steel Bars",
+  mn_gold = "Gold Bars", mn_mithril = "Mithril Bars", mn_truesilver = "Truesilver Bars", mn_thorium = "Thorium Bars",
+  mn_darkiron = "Dark Iron work", mn_arcane = "the Shadowforge Pick",
+  mn_malachite = "dyes, Shiny Baubles", mn_tigerseye = "gem-studded hats", mn_shadowgem = "gem-studded hats",
+  mn_mossagate = "gem-studded hats", mn_moonstone = "Moonstone Spellthread, the Helmet Lamp", mn_jade = "gem-studded hats",
+  mn_citrine = "the Miner's Lamp Helm, the Helmet Lamp", mn_aquamarine = "gem-studded hats", mn_opal = "gem-studded hats",
+  mn_emerald = "gem-studded hats", mn_sapphire = "Sapphire Blue dye", mn_diamond = "the Miner's Statue, the Helmet Lamp",
+}
+function MN.UseLine(key)
+  local u = MN.USES[key]
+  if u then return "Used for: " .. u .. "." end
+  return nil
+end
+
+---------------------------------------------------------------- the camp's buildings and the NEXT card (design 7.5, 9)
+-- level 0 means not built (the Home starts as a Tent, level 1). Building them comes with the camp (later);
+-- the screen already shows the next build or pick with its materials, so every session has a goal.
+MN.CAMP = {
+  { key = "home", name = "Home", start = 1, levels = {
+    { name = "Tent" },
+    { name = "Timber Cabin", cost = { mn_rough = 120, mn_brick = 40 } },
+    { name = "Stone Lodge", cost = { mn_brick = 300, mn_cutstone = 150, mn_glass = 40, mn_bar_iron = 30 } } } },
+  { key = "smelter", name = "Smelter", start = 0, levels = {
+    { name = "Clay Furnace", cost = { mn_rough = 30, mn_clay = 20 } },
+    { name = "Brick Furnace", cost = { mn_brick = 120, mn_coarse = 60, mn_bar_bronze = 10 } },
+    { name = "Dwarven Forge", cost = { mn_brick = 250, mn_solid = 120, mn_bar_mithril = 40 } } } },
+  { key = "kiln", name = "Kiln", start = 0, levels = {
+    { name = "Kiln", cost = { mn_clay = 40, mn_rough = 20 } },
+    { name = "Kiln, level 2", cost = { mn_brick = 80, mn_coarse = 40 } } } },
+  { key = "mason", name = "Mason's Bench", start = 0, levels = {
+    { name = "Mason's Bench", cost = { mn_rough = 20, mn_bar_copper = 4 } },
+    { name = "Mason's Bench, level 2", cost = { mn_cutstone = 120, mn_bar_steel = 20 } } } },
+}
+MN.CAMP_BY_KEY = {}
+for _, b in ipairs(MN.CAMP) do MN.CAMP_BY_KEY[b.key] = b end
+-- the order the NEXT card walks through: { "build", key, level } or { "pick", index }
+MN.GOALS = {
+  { "build", "smelter", 1 }, { "build", "kiln", 1 }, { "pick", 2 }, { "build", "mason", 1 }, { "build", "home", 2 },
+  { "build", "smelter", 2 }, { "pick", 3 }, { "build", "kiln", 2 }, { "build", "mason", 2 }, { "pick", 4 },
+  { "build", "smelter", 3 }, { "build", "home", 3 }, { "pick", 5 }, { "pick", 6 },
+}
+-- the level a camp building has in a save (sv.camp comes with the camp; until then nothing is built)
+function MN.CampLevel(sv, key)
+  local b = MN.CAMP_BY_KEY[key]
+  local lv = type(sv) == "table" and type(sv.camp) == "table" and tonumber(sv.camp[key]) or nil
+  return lv or (b and b.start) or 0
+end
+-- the next goal: name, cost (mat -> n), kind, and the goal row; nil when everything is done
+function MN.NextGoal(sv)
+  for _, g in ipairs(MN.GOALS) do
+    if g[1] == "pick" then
+      local pick = MN.PICKS[g[2]]
+      local have = type(sv) == "table" and type(sv.up) == "table" and tonumber(sv.up.pick) or 1
+      if pick and have < g[2] then return pick.name, pick.cost, "pick", g end
+    else
+      local b = MN.CAMP_BY_KEY[g[2]]
+      local lv = b and b.levels[g[3]]
+      if lv and MN.CampLevel(sv, g[2]) < g[3] then return lv.name, lv.cost, "build", g end
+    end
+  end
+  return nil
+end
+-- a cost table's rows in a fixed order (by MN.MATS order): fills list with { key, n } rows, returns the count
+function MN.CostRows(cost, list)
+  local k = 0
+  if type(cost) == "table" then
+    for _, m in ipairs(MN.MATS) do
+      local n = cost[m.key]
+      if n then
+        k = k + 1
+        local row = list[k]
+        if not row then row = {}; list[k] = row end
+        row[1], row[2] = m.key, n
+      end
+    end
+  end
+  for i = k + 1, #list do list[i] = nil end
+  return k
+end

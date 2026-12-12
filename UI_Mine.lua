@@ -1,0 +1,1066 @@
+-- TapCatForever: the Fargodeep Claim's screen (1.9.0, milestone M2). Mine.lua holds every rule; this file
+-- only draws the mine and reads the miner's events (M:PopEvents()), it never decides one.
+-- UI_MinePanel.lua adds the side panel, the haul bar, the compact HUD, the Map, the first-time cards and
+-- hints, the Professions header sign and /tcf mine.
+--
+-- The view is a takeover (UI_MineKit.lua) that covers the window like the Casino. Inside it, the root
+-- (870 x 482): the playfield (640 x 400, 16 columns x 10 rows of 40 px, clipped) with the hover readout
+-- under it (640 x 18), the side panel (214 x 418) on the right and the haul bar (870 x 60) along the
+-- bottom. In the compact window the side panel folds into a HUD row over the playfield, which is
+-- scaled to the width.
+-- Drawing: 17 x 11 cell slots of 4 pooled textures each (block, crack, glint, fog), anchored ONCE to one
+-- `grid` frame. Looking around moves only that frame (one SetPoint a frame); a new top-left cell
+-- re-skins the slots (cached, so only changed textures are touched), and so does the cat stepping into
+-- a new cell or the mine changing. Only the visible window of the mine is ever looked at. The cat,
+-- its pick, the light, the glints, particles, floats and flying drops are the only things updated every
+-- frame, and none of it makes a table, a string or a frame.
+local ADDON, TCF = ...
+local floor, ceil, min, max, abs, sqrt = math.floor, math.ceil, math.min, math.max, math.abs, math.sqrt
+local sin, pi, rad, random = math.sin, math.pi, math.rad, math.random
+
+TCF.UI = TCF.UI or {}
+local UM = TCF.UI.MINE or {}
+TCF.UI.MINE = UM
+local MK = TCF.UI.MK
+local MN = TCF.MINE
+local ART = TCF.ART_PATH .. "mine\\"
+UM.ART = ART
+
+local CELL, COLS, ROWS = 40, 16, 10
+local SC, SR = COLS + 1, ROWS + 1
+local FIELD_W, FIELD_H, STATUS_H = 640, 400, 18
+local CAM_MIN = -4
+UM.CELL, UM.COLS, UM.ROWS, UM.SC, UM.SR, UM.CAM_MIN = CELL, COLS, ROWS, SC, SR, CAM_MIN
+UM.FIELD_W, UM.FIELD_H, UM.STATUS_H = FIELD_W, FIELD_H, STATUS_H
+UM.ROOT_W, UM.ROOT_H = 870, 482
+UM.PANEL = { x = 656, y = 0, w = 214, h = FIELD_H + STATUS_H }
+UM.HAUL = { y = FIELD_H + STATUS_H + 4, h = 60 }
+UM.HUD_H = 40
+UM.COMPACT_SCALE = 870 / FIELD_W
+UM.SIGN_COL = MN.MOUTH_COL - 1   -- the claim's signpost beside the mouth
+
+---------------------------------------------------------------- art layout (tools/make_mine_art.py)
+-- tiles_<layer>.tga: 8 x 8 cells of 64 px in this order (block key, variants)
+UM.ATLAS = {
+  [1] = { { "dirt", 4 }, { "clay", 2 }, { "gravel", 2 }, { "roots", 2 }, { "grass", 2 }, { "o_copper", 2 }, { "g_malachite", 1 },
+          { "chest", 1 }, { "fill", 2 } },
+  [2] = { { "sandstone", 4 }, { "clay", 2 }, { "gravel", 2 }, { "o_copper", 2 }, { "o_tin", 2 }, { "g_malachite", 1 }, { "g_tigerseye", 1 },
+          { "chest", 1 }, { "s_coal", 2 } },
+  [3] = { { "stone", 4 }, { "o_tin", 2 }, { "o_silver", 2 }, { "o_copper", 2 }, { "g_shadowgem", 1 }, { "g_mossagate", 1 }, { "g_moonstone", 1 },
+          { "chest", 1 }, { "s_coal", 2 }, { "s_salt", 2 } },
+  [4] = { { "granite", 4 }, { "o_iron", 2 }, { "o_gold", 2 }, { "o_tin", 2 }, { "g_jade", 1 }, { "g_citrine", 1 }, { "g_moonstone", 1 },
+          { "r_blackdiamond", 1 }, { "chest", 1 }, { "s_coal", 2 } },
+  [5] = { { "slate", 4 }, { "o_mithril", 2 }, { "o_truesilver", 2 }, { "o_gold", 2 }, { "g_aquamarine", 1 }, { "g_citrine", 1 },
+          { "r_blackdiamond", 1 }, { "r_starruby", 1 }, { "chest", 1 }, { "s_coal", 2 } },
+  [6] = { { "basalt", 4 }, { "o_thorium", 2 }, { "o_truesilver", 2 }, { "o_arcane", 2 }, { "g_opal", 1 }, { "g_emerald", 1 },
+          { "g_sapphire", 1 }, { "g_diamond", 1 }, { "r_blackdiamond", 1 }, { "r_starruby", 1 }, { "chest", 1 }, { "s_brimstone", 2 } },
+  [7] = { { "blackrock", 4 }, { "o_darkiron", 2 }, { "o_thorium", 2 }, { "g_diamond", 1 }, { "g_emerald", 1 }, { "g_sapphire", 1 },
+          { "r_blackdiamond", 1 }, { "r_starruby", 1 }, { "r_bloodmountain", 1 }, { "chest", 1 }, { "s_brimstone", 2 } },
+}
+-- props.tga: 4 x 4 cells of 64 px
+UM.PROPS = { "ladder", "bedrock", "hover", "dot", "glint", "candle", "lantern", "tent", "signpost", "dash", "lampglow", "pin" }
+-- liquid.tga: 8 x 2 cells of 64 px (two frames each: water, the water's top, lava, the lava's top)
+UM.LIQUID = { water = 0, waterTop = 2, lava = 4, lavaTop = 6 }
+UM.TEXTURES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "tiles_7", "wall_1", "wall_2", "wall_3", "wall_4",
+                "wall_5", "wall_6", "wall_7", "props", "cracks", "liquid", "sky", "camp", "cat_helm", "pick_handle", "pick_head",
+                "glow", "ring", "particles" }
+
+local cellCoords = MK.CellCoords
+local TILE_TC, PROP_TC, PROP_I, LIQ_TC = {}, {}, {}, {}
+for i = 0, 63 do TILE_TC[i] = cellCoords(i, 8, 8, 64) end
+for i, name in ipairs(UM.PROPS) do PROP_TC[name] = cellCoords(i - 1, 4, 4, 64); PROP_I[name] = i - 1 end
+for i = 0, 15 do LIQ_TC[i] = cellCoords(i, 8, 2, 64) end
+local CRACK_TC = { cellCoords(0, 4, 1, 64), cellCoords(1, 4, 1, 64), cellCoords(2, 4, 1, 64) }
+UM.PROP_TC, UM.TILE_TC, UM.LIQ_TC, UM.CRACK_TC = PROP_TC, TILE_TC, LIQ_TC, CRACK_TC
+
+-- block id -> { [layer] = list of cells }; HOME[id] = the first layer whose atlas has it
+local TILE, HOME = {}, {}
+UM.TILE, UM.HOME = TILE, HOME
+local function buildTiles()
+  for L, list in pairs(UM.ATLAS) do
+    local i = 0
+    for _, e in ipairs(list) do
+      local id = MN.B[e[1]]
+      local cells = {}
+      for _ = 1, e[2] do cells[#cells + 1] = i; i = i + 1 end
+      if id then
+        TILE[id] = TILE[id] or {}
+        TILE[id][L] = cells
+        if not HOME[id] or L < HOME[id] then HOME[id] = L end
+      end
+    end
+  end
+end
+buildTiles()
+
+-- the files a slot's look comes from (an index, so a slot compares numbers)
+local FILES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "tiles_7", "props", "liquid" }
+local F_PROPS, F_LIQ = 8, 9
+local WALL_FILE = {}
+for i = 1, #MN.LAYERS do WALL_FILE[i] = "wall_" .. i end
+local LAYER_ROCK = {}
+for i, L in ipairs(MN.LAYERS) do LAYER_ROCK[i] = MN.B[L.rock[1][1]] end
+local SHOWS_LIT = { ore = true, gem = true, rare = true, chest = true }
+UM.SHOWS_LIT = SHOWS_LIT
+
+local function level(f, parent, plus) MK.Level(f, parent, plus) end
+local function variant(r, c, n)
+  if n <= 1 then return 1 end
+  return (r * 7919 + c * 104729 + floor(r / 3) * 31) % n + 1
+end
+
+---------------------------------------------------------------- what a cell shows
+-- -> key (a number: the file x 1000 + the cell), file index, coords, alpha, liquid cell; nil: nothing
+-- (open tunnel: the back wall shows). lit: ore, gems, rare nodes and chests show only in the light;
+-- in the dark they look like the layer's rock.
+function UM.Look(cl, r, c, id, lit, L)
+  if id == 0 then
+    if r == MN.SURFACE then
+      if c == MN.CAMP_COL then return F_PROPS * 1000 + PROP_I.tent, F_PROPS, PROP_TC.tent end
+      if c == UM.SIGN_COL then return F_PROPS * 1000 + PROP_I.signpost, F_PROPS, PROP_TC.signpost end
+      return nil
+    end
+    if r < 0 then return nil end
+    local code = cl:Item(r, c)
+    if code == "c" then return F_PROPS * 1000 + PROP_I.candle, F_PROPS, PROP_TC.candle end
+    if code == "n" then return F_PROPS * 1000 + PROP_I.lantern, F_PROPS, PROP_TC.lantern end
+    if cl:Ladder(r, c) then return F_PROPS * 1000 + PROP_I.ladder, F_PROPS, PROP_TC.ladder end
+    return nil
+  end
+  local d = MN.BLOCKS[id]
+  if not d then return nil end
+  local kind = d.kind
+  if kind == "bedrock" then return F_PROPS * 1000 + PROP_I.bedrock, F_PROPS, PROP_TC.bedrock end
+  if kind == "water" or kind == "lava" then
+    local top = cl:Cell(r - 1, c) ~= id
+    local cell = UM.LIQUID[kind .. (top and "Top" or "")]
+    return F_LIQ * 1000 + cell, F_LIQ, LIQ_TC[cell], kind == "water" and 0.78 or 1, cell
+  end
+  if not lit and SHOWS_LIT[kind] then id = LAYER_ROCK[L] or id end
+  local tiles = TILE[id]
+  if not tiles then return F_PROPS * 1000 + PROP_I.bedrock, F_PROPS, PROP_TC.bedrock end
+  local cells = tiles[L]
+  local f = L
+  if not cells then f = HOME[id]; cells = tiles[f] end
+  local k = cells[variant(r, c, #cells)]
+  return f * 1000 + k, f, TILE_TC[k]
+end
+
+---------------------------------------------------------------- sounds (throttled: held digging never machine-guns)
+UM.SOUND_GAP = { click = 0.12, loot = 0.2, rare = 0.5, ach = 1 }
+UM.soundAt = {}
+function UM.Sound(kind)
+  local now = GetTime and GetTime() or 0
+  local last = UM.soundAt[kind]
+  if last and now - last < (UM.SOUND_GAP[kind] or 0.1) - 1e-6 then return false end
+  UM.soundAt[kind] = now
+  TCF:PlaySound(kind)
+  return true
+end
+
+---------------------------------------------------------------- the playfield (made once)
+function UM.BuildField(v)
+  local root = CreateFrame("Frame", nil, v)
+  root:SetSize(UM.ROOT_W, UM.ROOT_H); root:SetPoint("TOPLEFT", 9, -6)
+  v.root = root
+  -- the playfield and the readout under it (scaled together in the compact window)
+  local holder = CreateFrame("Frame", nil, root)
+  holder:SetSize(FIELD_W, FIELD_H + STATUS_H); holder:SetPoint("TOPLEFT", 0, 0)
+  v.holder = holder
+  local field = CreateFrame("Frame", nil, holder)
+  field:SetSize(FIELD_W, FIELD_H); field:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+  v.field = field
+  v.clips = MK.Clip(field)
+  local bg = field:CreateTexture(nil, "BACKGROUND", nil, -2); bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.035, 0.03, 1)
+  -- the back wall: one repeat-wrapped texture over the playfield, slid for parallax
+  local wall = field:CreateTexture(nil, "BACKGROUND", nil, 0); wall:SetAllPoints()
+  wall:SetTexture(ART .. "wall_1", "REPEAT", "REPEAT"); wall:SetVertexColor(0.62, 0.6, 0.62)
+  v.wall, v.wallFile = wall, "wall_1"
+  -- the grid every cell rides on, and behind its cells the next layer's wall and the sky
+  local grid = CreateFrame("Frame", nil, field)
+  grid:SetSize(SC * CELL, SR * CELL); grid:SetPoint("TOPLEFT", field, "TOPLEFT", 0, 0)
+  level(grid, field, 2)
+  v.grid = grid
+  local back = CreateFrame("Frame", nil, field)
+  back:SetAllPoints(grid); level(back, field, 1)
+  local wall2 = back:CreateTexture(nil, "BACKGROUND", nil, 1); wall2:SetVertexColor(0.62, 0.6, 0.62); wall2:Hide()
+  v.wall2 = wall2
+  local sky = back:CreateTexture(nil, "BACKGROUND", nil, 2); sky:SetTexture(ART .. "sky"); sky:Hide()
+  v.sky = sky
+  -- the cell slots: 17 x 11 x 4 textures, made once, anchored once
+  local slots = {}
+  for j = 0, SR - 1 do
+    for i = 0, SC - 1 do
+      local s = { j = j, i = i, x = i * CELL, y = -j * CELL, key = -1, fa = -1 }
+      local t = grid:CreateTexture(nil, "ARTWORK", nil, 0); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y); t:Hide()
+      s.base = t
+      t = grid:CreateTexture(nil, "ARTWORK", nil, 2); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y)
+      t:SetTexture(ART .. "cracks"); t:Hide()
+      s.crack = t
+      t = grid:CreateTexture(nil, "ARTWORK", nil, 4); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y)
+      t:SetTexture(ART .. "props"); local tc = PROP_TC.glint; t:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
+      if t.SetBlendMode then t:SetBlendMode("ADD") end
+      t:Hide()
+      s.glint = t
+      t = grid:CreateTexture(nil, "OVERLAY", nil, 0); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y)
+      t:SetColorTexture(0, 0, 0, 1)
+      s.fog = t
+      slots[j * SC + i + 1] = s
+    end
+  end
+  v.slots = slots
+  v.glints, v.nGlints, v.liqs, v.nLiqs = {}, 0, {}, 0
+  -- things that ride with the grid over the cells: the lamps' light, the hover frame, particles, floats
+  local fx = CreateFrame("Frame", nil, field)
+  fx:SetAllPoints(grid); level(fx, field, 3)
+  v.gridFx = fx
+  local glow = fx:CreateTexture(nil, "BACKGROUND"); glow:SetTexture(ART .. "glow")
+  if glow.SetBlendMode then glow:SetBlendMode("ADD") end
+  glow:SetVertexColor(1, 0.72, 0.35); glow:SetAlpha(0.3)
+  v.lightGlow = glow
+  v.lampGlows = {}
+  for k = 1, UM.LAMPS_MAX do
+    local g = fx:CreateTexture(nil, "BACKGROUND"); g:SetTexture(ART .. "glow")
+    if g.SetBlendMode then g:SetBlendMode("ADD") end
+    g:SetVertexColor(1, 0.75, 0.4); g:SetAlpha(0.28); g:Hide()
+    v.lampGlows[k] = g
+  end
+  local hover = fx:CreateTexture(nil, "OVERLAY", nil, 1); hover:SetTexture(ART .. "props")
+  local tc = PROP_TC.hover; hover:SetTexCoord(tc[1], tc[2], tc[3], tc[4]); hover:SetSize(CELL + 4, CELL + 4); hover:Hide()
+  v.hover = hover
+  -- the cat, its candle helmet and its pick
+  local catHolder = CreateFrame("Frame", nil, field)
+  catHolder:SetSize(48, 48); level(catHolder, field, 5)
+  v.catHolder = catHolder
+  local cat = TCF.CreateCat(catHolder, 48, { preview = true })
+  cat.frame:SetPoint("CENTER")
+  v.cat = cat
+  local over = CreateFrame("Frame", nil, catHolder); over:SetAllPoints(catHolder); level(over, catHolder, 8)
+  local helm = over:CreateTexture(nil, "ARTWORK"); helm:SetTexture(ART .. "cat_helm"); helm:SetAllPoints(cat.frame)
+  v.helm = helm
+  local flame = over:CreateTexture(nil, "OVERLAY"); flame:SetTexture(ART .. "glow"); flame:SetSize(20, 20)
+  if flame.SetBlendMode then flame:SetBlendMode("ADD") end
+  flame:SetVertexColor(1, 0.75, 0.3); flame:SetPoint("CENTER", cat.frame, "TOP", 0, -1)
+  v.flame = flame
+  local handle = over:CreateTexture(nil, "ARTWORK", nil, 3); handle:SetTexture(ART .. "pick_handle"); handle:SetSize(34, 34)
+  local head = over:CreateTexture(nil, "ARTWORK", nil, 4); head:SetTexture(ART .. "pick_head"); head:SetSize(34, 34)
+  v.pick = { handle, head }
+  v.pickA, v.pickFace, v.face = 22, nil, 1
+  -- particles and floats live in the mine (they ride with the grid)
+  v.P = MK.Particles(fx, { max = 72, level = 6 })
+  v.F = MK.Floats(fx, { max = 8, level = 7 })
+  v.S = MK.Shaker()
+  -- the layer under this one, top left of the playfield
+  local plate = CreateFrame("Frame", nil, field); plate:SetSize(370, 20); plate:SetPoint("TOPLEFT", 6, -6); level(plate, field, 9)
+  local pbg = plate:CreateTexture(nil, "BACKGROUND"); pbg:SetAllPoints(); pbg:SetColorTexture(0, 0, 0, 0.55)
+  v.where = TCF.UI.Text(plate, "GameFontHighlightSmall", "", "LEFT"); v.where:SetPoint("LEFT", 6, 0); v.where:SetWidth(360)
+  if v.where.SetWordWrap then v.where:SetWordWrap(false) end
+  v.wherePlate = plate
+  -- input: one mouse frame over the playfield
+  local hit = CreateFrame("Frame", nil, field)
+  hit:SetAllPoints(field); level(hit, field, 12)
+  hit:EnableMouse(true)
+  if hit.EnableMouseWheel then hit:EnableMouseWheel(true) end
+  hit:SetScript("OnMouseDown", function(_, button) UM.Press(button == "RightButton" and "right" or "left") end)
+  hit:SetScript("OnMouseUp", function(_, button) if button ~= "RightButton" then UM.Lift() end end)
+  hit:SetScript("OnMouseWheel", function(_, delta) UM.Wheel(delta) end)
+  hit:SetScript("OnLeave", function() UM.HoverOff() end)
+  v.hit = hit
+  -- the readout under the playfield (its own frame over the playfield's, so a client that can't clip
+  -- draws the spare row behind it)
+  local stripF = CreateFrame("Frame", nil, holder)
+  stripF:SetSize(FIELD_W, STATUS_H); stripF:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -FIELD_H); level(stripF, field, 30)
+  local strip = stripF:CreateTexture(nil, "BACKGROUND"); strip:SetColorTexture(0.07, 0.055, 0.045, 1); strip:SetAllPoints()
+  local status = TCF.UI.Text(stripF, "GameFontHighlightSmall", "", "LEFT")
+  status:SetPoint("LEFT", stripF, "LEFT", 6, 0); status:SetWidth(FIELD_W - 230)
+  if status.SetWordWrap then status:SetWordWrap(false) end
+  local hint = TCF.UI.Text(stripF, "GameFontNormalSmall", "", "RIGHT")
+  hint:SetPoint("RIGHT", stripF, "RIGHT", -6, 0); hint:SetWidth(240)
+  if hint.SetWordWrap then hint:SetWordWrap(false) end
+  v.status, v.statusText, v.hintText, v.hint, v.statusFrame = status, "", "", hint, stripF
+  if not v.clips then
+    -- no clipping: a plate over the strip above the playfield hides the row the camera half shows
+    local mask = CreateFrame("Frame", nil, holder)
+    mask:SetSize(FIELD_W, CELL); mask:SetPoint("BOTTOMLEFT", holder, "TOPLEFT", 0, 0); level(mask, field, 30)
+    local mt = mask:CreateTexture(nil, "BACKGROUND"); mt:SetAllPoints(); mt:SetColorTexture(0.06, 0.05, 0.09, 1)
+    v.topMask = mask
+  end
+  v.camR, v.camC, v.lookR, v.lookC = CAM_MIN, 0, 0, 0
+  return root
+end
+
+---------------------------------------------------------------- re-skinning the slots
+UM.LAMPS_MAX = 16
+UM.DIM = 1.5          -- the dim ring outside the light (cells)
+UM.SEEN_FOG = 0.65    -- a seen cell out of the light
+-- the view's cells one wider each way: block ids and whether they were dug (made once, reused)
+local W2 = SC + 2
+local VID, VDUG = {}, {}
+local lampR, lampC, lampRad, nLamps = {}, {}, {}, 0
+UM.seen = {}   -- cells lit this session (they stay drawn); dug cells and the cells beside them always are
+local function seenKey(r, c) return r * 1100 + c end
+
+-- the fog over (r, c) (0 clear, 1 black) and whether it is lit (ore shows)
+local function fogAt(m, r, c, j, i)
+  if r < 0 then return 0, true end
+  local a = 1
+  local dr, dc = r - m.r, c - m.c
+  local lr = UM.lr
+  local d = sqrt(dr * dr + dc * dc)
+  if d <= lr - 0.75 then a = 0
+  elseif d <= lr then a = (d - (lr - 0.75)) / 0.75 * 0.25
+  elseif d <= lr + UM.DIM then a = 0.4 + 0.3 * (d - lr) / UM.DIM end
+  for k = 1, nLamps do
+    if a <= 0 then break end
+    local lr2 = lampRad[k]
+    local er, ec = r - lampR[k], c - lampC[k]
+    local e2 = sqrt(er * er + ec * ec)
+    local b = (e2 <= lr2 - 0.5 and 0) or (e2 <= lr2 and 0.2) or (e2 <= lr2 + 1 and 0.45) or 1
+    if b < a then a = b end
+  end
+  -- the kobolds' lit burrow, and daylight in the first rows under the grass
+  local bur = UM.litRoom
+  if bur and r >= bur.r - 1 and r <= bur.r + bur.h and c >= bur.c - 1 and c <= bur.c + bur.w and a > 0.1 then a = 0.1 end
+  if r == 0 then a = 0 elseif r == 1 and a > 0.3 then a = 0.3 elseif r == 2 and a > 0.6 then a = 0.6 end
+  local lit = a <= 0.3
+  if a >= 0.75 then
+    -- out of the light: drawn dim when it was seen, black when not
+    local k = seenKey(r, c)
+    local seen = UM.seen[k]
+    if not seen then
+      for dj = -1, 1 do
+        local row = (j + 1 + dj) * W2
+        for di = -1, 1 do
+          if VDUG[row + i + 2 + di] then seen = true; break end
+        end
+        if seen then break end
+      end
+    end
+    a = seen and UM.SEEN_FOG or 1
+  else
+    UM.seen[seenKey(r, c)] = true
+  end
+  return floor(a * 20 + 0.5) / 20, lit
+end
+UM.FogAt = fogAt
+
+-- the lamps a cat placed near the view (they light their cells forever)
+local function findLamps(m, bR, bC)
+  nLamps = 0
+  local items = m.sv.items
+  local r0, r1 = max(0, bR - 6), min(MN.ROW_MAX, bR + SR + 6)
+  local c0, c1 = max(MN.COL_MIN, bC - 6), min(MN.COL_MAX, bC + SC + 6)
+  for r = r0, r1 do
+    local base = r * 1024 - MN.COL_MIN
+    for c = c0, c1 do
+      local code = items[base + c]
+      if (code == "c" or code == "n") and nLamps < UM.LAMPS_MAX then
+        nLamps = nLamps + 1
+        lampR[nLamps], lampC[nLamps] = r, c
+        lampRad[nLamps] = MN.PLACE_BY_CODE[code].lamp
+      end
+    end
+  end
+end
+
+function UM.Reskin()
+  local v = UM.v
+  local m = v.m
+  if not m then return 0 end
+  local cl = m.claim
+  local bR, bC = v.baseR, v.baseC
+  UM.lr = m:LightRadius()
+  -- the window's blocks and dug cells, one wider each way
+  for j = -1, SR do
+    for i = -1, SC do
+      local r, c = bR + j, bC + i
+      local k = (j + 1) * W2 + i + 2
+      VID[k] = cl:Cell(r, c)
+      VDUG[k] = r >= 0 and cl:Dug(r, c) or false
+    end
+  end
+  findLamps(m, bR, bC)
+  -- the lit kobold burrow, when it is near
+  UM.litRoom = nil
+  for _, lm in ipairs(MN.LANDMARKS) do
+    if lm.lit and lm.r + lm.h >= bR - 1 and lm.r <= bR + SR and lm.c + lm.w >= bC - 1 and lm.c <= bC + SC then UM.litRoom = lm end
+  end
+  local n, ng, nl = 0, 0, 0
+  local glints, liqs = v.glints, v.liqs
+  local dmgR, dmgC, dmg = m.dmgR, m.dmgC, m.dmg or 0
+  for _, s in ipairs(v.slots) do
+    local r, c = bR + s.j, bC + s.i
+    local id = VID[(s.j + 1) * W2 + s.i + 2]
+    local changed = false
+    s.id = id
+    local fa, lit = fogAt(m, r, c, s.j, s.i)
+    local L = r >= 0 and cl:LayerAt(r, c) or 1
+    local key, file, tc, alpha, liq = UM.Look(cl, r, c, id, lit, L)
+    if key ~= s.key then
+      s.key = key
+      changed = true
+      if key then
+        local t = s.base
+        if s.file ~= file then t:SetTexture(ART .. FILES[file]); s.file = file end
+        t:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
+        if (alpha or 1) ~= (s.alpha or 1) then s.alpha = alpha; t:SetAlpha(alpha or 1) end
+        s.lf = 0
+        t:Show()
+      else s.base:Hide() end
+    end
+    s.liq = liq
+    if liq then nl = nl + 1; liqs[nl] = s end
+    -- the crack stage of the block the cat is working on
+    local ck
+    if r == dmgR and c == dmgC and dmg > 0 and MN.Diggable(id) then
+      local hits = MN.Hits(MN.BlockH(id, r, L), m:Power())
+      ck = min(3, max(1, ceil(3 * dmg / hits)))
+    end
+    if ck ~= s.ck then
+      s.ck = ck
+      changed = true
+      if ck then local q = CRACK_TC[ck]; s.crack:SetTexCoord(q[1], q[2], q[3], q[4]); s.crack:Show() else s.crack:Hide() end
+    end
+    -- ore, gems, rare nodes and chests glint in the light
+    local d = id ~= 0 and MN.BLOCKS[id]
+    local gl = (lit and d and SHOWS_LIT[d.kind]) and true or false
+    if gl ~= s.gl then
+      s.gl = gl
+      changed = true
+      s.glint:SetShown(gl)
+      if gl then s.phase = (r * 1.7 + c * 2.3) % 6.28 end
+    end
+    if gl then ng = ng + 1; glints[ng] = s end
+    if fa ~= s.fa then
+      s.fa = fa
+      changed = true
+      if fa <= 0 then s.fog:Hide() else s.fog:SetAlpha(fa); s.fog:Show() end
+    end
+    if changed then n = n + 1 end
+  end
+  for k = ng + 1, v.nGlints do glints[k] = nil end
+  for k = nl + 1, v.nLiqs do liqs[k] = nil end
+  v.nGlints, v.nLiqs = ng, nl
+  v.reskins = (v.reskins or 0) + 1
+  v.lastReskin = n
+  UM.AnchorWorld()
+  return n
+end
+
+-- after the view moved a whole cell, or the mine changed: what rides with the grid but is placed by cell
+function UM.AnchorWorld()
+  local v = UM.v
+  local bR, bC = v.baseR, v.baseC
+  local grid = v.grid
+  -- the sky over the grass line
+  if bR < 0 then
+    local rows = -bR
+    v.sky:ClearAllPoints(); v.sky:SetPoint("TOPLEFT", grid, "TOPLEFT", 0, 0); v.sky:SetSize(SC * CELL, rows * CELL)
+    v.sky:SetTexCoord(0, 1, 1 - rows / 4, 1); v.sky:Show()
+  else v.sky:Hide() end
+  -- the next layer's wall, from its top row down
+  local mid = MN.LayerOfRow(max(0, bR + 5))
+  local nb = MN.LAYERS[mid + 1]
+  local top = nb and nb.top - bR
+  if nb and top > 0 and top < SR then
+    local h = (SR - top) * CELL
+    local file = WALL_FILE[mid + 1]
+    if v.wall2File ~= file then v.wall2:SetTexture(ART .. file, "REPEAT", "REPEAT"); v.wall2File = file end
+    v.wall2:ClearAllPoints(); v.wall2:SetPoint("TOPLEFT", grid, "TOPLEFT", 0, -top * CELL); v.wall2:SetSize(SC * CELL, h)
+    v.wall2:SetTexCoord(0, SC * CELL / 256, 0, h / 256); v.wall2:Show()
+  else v.wall2:Hide() end
+  -- the lamps' light
+  for k = 1, UM.LAMPS_MAX do
+    local g = v.lampGlows[k]
+    if k <= nLamps then
+      local sz = (lampRad[k] * 2 + 1.5) * CELL
+      g:ClearAllPoints(); g:SetPoint("CENTER", grid, "TOPLEFT", (lampC[k] - bC + 0.5) * CELL, -(lampR[k] - bR + 0.5) * CELL)
+      g:SetSize(sz, sz); g:Show()
+    else g:Hide() end
+  end
+  UM.PlaceHover()
+end
+
+---------------------------------------------------------------- hover and the readout
+function UM.PlaceHover()
+  local v = UM.v
+  local h = v.hoverOn
+  if h and v.hoverR - v.baseR >= 0 and v.hoverR - v.baseR < SR and v.hoverC - v.baseC >= 0 and v.hoverC - v.baseC < SC then
+    v.hover:ClearAllPoints()
+    v.hover:SetPoint("CENTER", v.grid, "TOPLEFT", (v.hoverC - v.baseC + 0.5) * CELL, -(v.hoverR - v.baseR + 0.5) * CELL)
+    v.hover:Show()
+  else v.hover:Hide() end
+end
+function UM.SetStatus(text)
+  local v = UM.v
+  text = text or ""
+  if text ~= v.statusText then v.statusText = text; v.status:SetText(text) end
+end
+function UM.SetHint(text)
+  local v = UM.v
+  text = text or ""
+  if text ~= v.hintText then v.hintText = text; v.hint:SetText(text) end
+end
+function UM.HoverOff()
+  local v = UM.v
+  if not v or not v.hoverOn then return end
+  v.hoverOn = false
+  UM.PlaceHover()
+  UM.SetStatus("")
+end
+
+-- the cell under the cursor (nil when the cursor is off the playfield)
+function UM.CursorCell()
+  local v = UM.v
+  local x, y, inside = MK.CursorIn(v.field)
+  if not x then return nil end
+  return floor(y / CELL + v.camR), floor(x / CELL + v.camC), inside
+end
+-- a point of the playfield (its own units, y down) as a cell
+function UM.PointCell(x, y)
+  local v = UM.v
+  return floor(y / CELL + v.camR), floor(x / CELL + v.camC)
+end
+
+local function short(name) return (name:gsub(" %(dug%)$", "")) end
+UM.Short = short
+local function matName(key) local m = TCF.MAT_BY_KEY[key]; return m and short(m.name) or key end
+-- what the readout says about a cell: "Iron vein, 5 hits (2 left), drops 1-2 Iron Ore, 25% Heavy Stone"
+function UM.Readout(m, r, c, lit)
+  local cl = m.claim
+  local id = cl:Cell(r, c)
+  local d = MN.BLOCKS[id]
+  if not d then return "" end
+  local L = r >= 0 and cl:LayerAt(r, c) or 1
+  if r >= 0 and not lit and SHOWS_LIT[d.kind] then id = LAYER_ROCK[L] or id; d = MN.BLOCKS[id] end
+  if not MN.Diggable(id) then
+    local name, _ = m:Describe(r, c)
+    if r < 0 then
+      if c == MN.CAMP_COL then return "Your camp. Go to camp brings your cat here." end
+      if c == UM.SIGN_COL then return "The Fargodeep Claim's signpost, by the mine mouth." end
+      return "The grass above the mine."
+    end
+    if d.kind == "air" and not cl:Ladder(r, c) and not cl:Item(r, c) then return "Open tunnel. Click to walk here." end
+    return name or d.name
+  end
+  local hits = MN.Hits(MN.BlockH(id, r, L), m:Power())
+  local out = d.name .. ", " .. hits .. (hits == 1 and " hit" or " hits")
+  if m.dmgR == r and m.dmgC == c and (m.dmg or 0) > 0 then out = out .. " (" .. max(0, hits - m.dmg) .. " left)" end
+  local kind = d.kind
+  if kind == "ore" then
+    out = out .. ", drops 1-2 " .. matName(d.drop[1]) .. ", " .. floor(MN.ORE_STONE * 100 + 0.5) .. "% " .. matName(MN.LAYERS[L].stone)
+  elseif kind == "seam" then
+    out = out .. ", drops 1-2 " .. matName(d.drop[1])
+  elseif kind == "rare" then
+    out = out .. ", holds a rare find for your cat's profession"
+  elseif kind == "chest" then
+    out = out .. ", holds a chest of this layer's goods"
+  elseif kind == "fill" then
+    out = out .. ", gives its Dirt back"
+  elseif d.drop then
+    out = out .. ", drops " .. d.drop[2] .. " " .. matName(d.drop[1])
+    if d.drop2 then out = out .. " and " .. d.drop2[2] .. " " .. matName(d.drop2[1]) end
+    if d.extra then out = out .. ", " .. floor(d.extra[2] * 100 + 0.5) .. "% " .. matName(d.extra[1]) end
+    if d.worm then out = out .. ", sometimes an Earthworm" end
+  end
+  if hits >= MN.N.TOO_HARD then out = out .. ". Too hard for your pick" end
+  return out
+end
+
+UM.UNSEEN = "Not seen yet. Dig toward it or light it with a lamp to see what is there."
+function UM.UpdateHover(force)
+  local v = UM.v
+  local m = v.m
+  local r, c, inside = UM.CursorCell()
+  if not (r and inside) then
+    if v.hoverOn then UM.HoverOff() end
+    return
+  end
+  local moved = not v.hoverOn or v.hoverR ~= r or v.hoverC ~= c
+  if moved then
+    v.hoverOn, v.hoverR, v.hoverC = true, r, c
+    UM.PlaceHover()
+  end
+  -- the readout changes with the cell, its damage and its light (worked out again only then)
+  local s = v.slots[(r - v.baseR) * SC + (c - v.baseC) + 1]
+  local fa = s and s.fa or 1
+  local lit = fa <= 0.3
+  local dmg = (m.dmgR == r and m.dmgC == c) and m.dmg or 0
+  if moved or force or dmg ~= v.hoverDmg or lit ~= v.hoverLit or fa ~= v.hoverFa then
+    v.hoverDmg, v.hoverLit, v.hoverFa = dmg, lit, fa
+    -- a part of the mine nobody has seen tells nothing yet
+    UM.SetStatus(fa >= 1 and UM.UNSEEN or UM.Readout(m, r, c, lit))
+  end
+end
+
+---------------------------------------------------------------- input
+function UM.Press(button)
+  local v = UM.v
+  local m = v and v.m
+  if not m or v.mapShown then return false end
+  local r, c, inside = UM.CursorCell()
+  if not (r and inside) then return false end
+  if button == "right" then return m:Press(r, c, "right") end
+  v.pressed = true
+  return m:Press(r, c, "left")
+end
+function UM.Lift()
+  local v = UM.v
+  if not v then return end
+  v.pressed = false
+  if v.m then v.m:Release() end
+end
+-- the mouse wheel looks around (shift: sideways); the view drifts back to the cat once it moves
+UM.LOOK_MAX_R, UM.LOOK_MAX_C, UM.LOOK_STEP = 40, 24, 2
+function UM.Wheel(delta)
+  local v = UM.v
+  if not v then return end
+  if v.mapShown then if UM.MapWheel then UM.MapWheel(delta) end; return end
+  local d = (tonumber(delta) or 0) > 0 and -1 or 1
+  if IsShiftKeyDown and IsShiftKeyDown() then
+    v.lookC = max(-UM.LOOK_MAX_C, min(UM.LOOK_MAX_C, v.lookC + d * UM.LOOK_STEP))
+  else
+    v.lookR = max(-UM.LOOK_MAX_R, min(UM.LOOK_MAX_R, v.lookR + d * UM.LOOK_STEP))
+  end
+  v.lookCell = v.m and (v.m.r * 1100 + v.m.c) or nil
+end
+
+---------------------------------------------------------------- the camera
+function UM.CamTarget(v, rowF, colF)
+  local tr = rowF - 4 + v.lookR
+  local tc = colF - (COLS - 1) / 2 + v.lookC
+  tr = max(CAM_MIN, min(MN.ROW_MAX + 2 - ROWS, tr))
+  tc = max(MN.COL_MIN - 1, min(MN.COL_MAX + 2 - COLS, tc))
+  return tr, tc
+end
+
+---------------------------------------------------------------- one frame
+function UM.Render(e)
+  local v = UM.v
+  local m = v.m
+  local rowF, colF = m:CatPos()
+  -- looking around eases back once the cat walks off
+  local cellNow = m.r * 1100 + m.c
+  if (v.lookR ~= 0 or v.lookC ~= 0) and v.lookCell and cellNow ~= v.lookCell then
+    local k = max(0, 1 - e * 3)
+    v.lookR, v.lookC = v.lookR * k, v.lookC * k
+    if abs(v.lookR) < 0.05 then v.lookR = 0 end
+    if abs(v.lookC) < 0.05 then v.lookC = 0 end
+  end
+  local tr, tc = UM.CamTarget(v, rowF, colF)
+  local k = min(1, e * 8)
+  if abs(tr - v.camR) > 20 or abs(tc - v.camC) > 20 or v.snap then v.camR, v.camC, v.snap = tr, tc, nil
+  else v.camR, v.camC = v.camR + (tr - v.camR) * k, v.camC + (tc - v.camC) * k end
+  if abs(tr - v.camR) < 0.002 then v.camR = tr end
+  if abs(tc - v.camC) < 0.002 then v.camC = tc end
+  local bR, bC = floor(v.camR), floor(v.camC)
+  local fR, fC = v.camR - bR, v.camC - bC
+  local lrq = m:LightRadius()
+  if bR ~= v.baseR or bC ~= v.baseC then
+    local dr, dc = v.baseR and (bR - v.baseR) or 0, v.baseC and (bC - v.baseC) or 0
+    v.baseR, v.baseC = bR, bC
+    -- particles and floats keep their place in the mine
+    if dr ~= 0 or dc ~= 0 then v.P:Shift(-dc * CELL, -dr * CELL); v.F:Shift(-dc * CELL, -dr * CELL) end
+    UM.Reskin()
+  elseif cellNow ~= v.catCell or lrq ~= v.lightQ or v.dirty then
+    UM.Reskin()
+  end
+  local hoverStale = cellNow ~= v.catCell or v.dirty
+  v.catCell, v.lightQ, v.dirty = cellNow, lrq, nil
+  -- one SetPoint a frame for every cell
+  if fR ~= v.fR or fC ~= v.fC then
+    v.fR, v.fC = fR, fC
+    v.grid:SetPoint("TOPLEFT", v.field, "TOPLEFT", -fC * CELL, fR * CELL)
+  end
+  -- the back wall slides at 0.85 of the camera
+  if v.camR ~= v.wallR or v.camC ~= v.wallC then
+    v.wallR, v.wallC = v.camR, v.camC
+    local L = MN.LayerOfRow(max(0, floor(v.camR + 5)))
+    local file = WALL_FILE[L]
+    if file ~= v.wallFile then v.wall:SetTexture(ART .. file, "REPEAT", "REPEAT"); v.wallFile = file end
+    local u0 = (v.camC * CELL * 0.85 / 256) % 1
+    local v0 = (v.camR * CELL * 0.85 / 256) % 1
+    v.wall:SetTexCoord(u0, u0 + FIELD_W / 256, v0, v0 + FIELD_H / 256)
+  end
+  v.t = (v.t or 0) + e
+  local t = v.t
+  UM.RenderCat(m, e, rowF, colF)
+  -- glints breathe
+  for i = 1, v.nGlints do
+    local s = v.glints[i]
+    s.glint:SetAlpha(0.25 + 0.3 * (0.5 + 0.5 * sin(t * 2.2 + (s.phase or 0))))
+  end
+  -- the liquids' two frames
+  v.liqT = (v.liqT or 0) + e
+  if v.liqT >= 0.4 then
+    v.liqT = v.liqT - 0.4
+    v.liqF = 1 - (v.liqF or 0)
+    for i = 1, v.nLiqs do
+      local s = v.liqs[i]
+      local q = LIQ_TC[s.liq + v.liqF]
+      s.base:SetTexCoord(q[1], q[2], q[3], q[4])
+    end
+  end
+  -- the struck block's little shake
+  local sh = v.struck
+  if sh then
+    sh.t = sh.t - e
+    local s = sh.slot
+    local dx = sh.t > 0 and ((sh.t * 100) % 2 < 1 and 1 or -1) or 0
+    s.base:SetPoint("TOPLEFT", v.grid, "TOPLEFT", s.x + dx, s.y)
+    s.crack:SetPoint("TOPLEFT", v.grid, "TOPLEFT", s.x + dx, s.y)
+    if sh.t <= 0 then v.struck = nil end
+  end
+  v.P:Update(e); v.F:Update(e)
+  -- the screen bump moves the whole playfield
+  local dx, dy = v.S:Update(e)
+  if dx ~= 0 or dy ~= 0 or v.shaking then
+    v.shaking = (dx ~= 0 or dy ~= 0)
+    v.field:ClearAllPoints(); v.field:SetPoint("TOPLEFT", v.holder, "TOPLEFT", dx, dy)
+  end
+  if UM.RenderHaul then UM.RenderHaul(e) end
+  UM.UpdateHover(hoverStale)
+end
+
+-- the struck block's shake ends: its textures back on their own spot
+local STRUCK = { slot = nil, t = 0 }
+function UM.Strike(s)
+  local v = UM.v
+  UM.Unshake()
+  STRUCK.slot, STRUCK.t = s, 0.08
+  v.struck = STRUCK
+end
+function UM.Unshake()
+  local v = UM.v
+  local sh = v.struck
+  if not sh then return end
+  v.struck = nil
+  local s = sh.slot
+  s.base:SetPoint("TOPLEFT", v.grid, "TOPLEFT", s.x, s.y)
+  s.crack:SetPoint("TOPLEFT", v.grid, "TOPLEFT", s.x, s.y)
+end
+
+-- world cell (r, c) centre in grid coordinates (y down)
+function UM.CellXY(r, c)
+  local v = UM.v
+  return (c - (v.baseC or 0) + 0.5) * CELL, (r - (v.baseR or 0) + 0.5) * CELL
+end
+-- a point of the grid (x, y down) in the root's units (where the flying drops are)
+function UM.GridToRoot(x, y)
+  local v = UM.v
+  local fs = v.fs or 1
+  local oy = v.compact and UM.HUD_H or 0
+  return (x - (v.fC or 0) * CELL) * fs, (oy + y - (v.fR or 0) * CELL) * fs
+end
+
+---------------------------------------------------------------- the cat, its light and its pick
+function UM.RenderCat(m, e, rowF, colF)
+  local v = UM.v
+  local x = (colF - v.baseC + 0.5) * CELL
+  local yb = (rowF - v.baseR + 1) * CELL
+  v.catHolder:ClearAllPoints()
+  v.catHolder:SetPoint("BOTTOM", v.grid, "TOPLEFT", x, -yb + 2)
+  -- the helmet lamp's warm light follows the cat
+  local lr = UM.lr or m:LightRadius()
+  local gs = (lr * 2 + 2.2) * CELL
+  local t = v.t or 0
+  local flick = 0.3 + 0.04 * sin(t * 13) * sin(t * 5.3)
+  v.lightGlow:ClearAllPoints(); v.lightGlow:SetPoint("CENTER", v.grid, "TOPLEFT", x, -(yb - CELL / 2))
+  if gs ~= v.glowSize then v.glowSize = gs; v.lightGlow:SetSize(gs, gs) end
+  v.lightGlow:SetAlpha(flick)
+  v.flame:SetAlpha(0.55 + 0.35 * sin(t * 17) * sin(t * 7))
+  UM.RenderPick(m, e)
+end
+
+-- the pick swings around the cat's paw: a wind-up, then the strike over the rest of the swing (an arc
+-- down for a dig below, up for one above), then it springs back to rest. Every swing winds up from
+-- wherever the pick is (held digging: from the end of the last strike), never from a snap to rest.
+UM.PICK_REST = 22
+function UM.RenderPick(m, e)
+  local v = UM.v
+  local face = v.face or 1
+  local cat = v.cat.frame
+  if face ~= v.pickFace then
+    v.pickFace = face
+    for _, tx in ipairs(v.pick) do
+      tx:ClearAllPoints()
+      tx:SetPoint("CENTER", cat, "TOPLEFT", face > 0 and 32 or 16, -37)
+      if face > 0 then tx:SetTexCoord(0, 1, 0, 1) else tx:SetTexCoord(1, 0, 0, 1) end
+    end
+  end
+  local a
+  if m.swinging and not m.moving then
+    local p = min(1, m.swingT / max(0.05, m.swingDur))
+    local A0, A1 = -40, 70
+    local dr = m.sr - m.r
+    if dr == 1 then A0, A1 = -35, 125 elseif dr == -1 then A0, A1 = 60, -20 end
+    local from = v.pickFrom or UM.PICK_REST
+    if p < 0.4 then
+      local q = p / 0.4
+      a = from + (A0 - from) * (1 - (1 - q) * (1 - q))
+    else
+      local q = (p - 0.4) / 0.6
+      a = A0 + (A1 - A0) * q * q
+    end
+    v.pickP = p
+  else
+    v.pickP = nil
+    a = v.pickA + (UM.PICK_REST - v.pickA) * min(1, e * 12)
+  end
+  v.pickA = a
+  local r = (face > 0 and -1 or 1) * rad(a)
+  for _, tx in ipairs(v.pick) do if tx.SetRotation then tx:SetRotation(r) end end
+end
+
+-- the pick head's colour by pick (Old Kobold to Shadowforge)
+UM.PICK_TINT = { { 0.95, 0.6, 0.35 }, { 0.85, 0.62, 0.35 }, { 0.72, 0.74, 0.8 }, { 0.6, 0.9, 0.85 },
+                 { 0.55, 0.85, 0.55 }, { 0.6, 0.32, 0.3 } }
+
+---------------------------------------------------------------- the miner's events
+-- option tables made once (Emit only reads them; colours are set just before each use)
+local O_CHIPS = { color = nil, angle = 0, spread = 1.6 }
+local O_BURST = { color = nil, spread = 2.6 }
+local O_DUST = { color = nil }
+local O_GOLD = { color = { 1, 0.85, 0.35 } }
+local GOLDC, GREY, WHITE, GREEN = { 1, 0.85, 0.3 }, { 0.82, 0.8, 0.78 }, { 1, 1, 1 }, { 0.55, 1, 0.55 }
+UM.GOLDC, UM.GREY = GOLDC, GREY
+local function tintOf(id) local d = MN.BLOCKS[id]; return d and d.tint or GREY end
+local function slotAt(v, r, c)
+  local j, i = r - v.baseR, c - v.baseC
+  if j < 0 or j >= SR or i < 0 or i >= SC then return nil end
+  return v.slots[j * SC + i + 1]
+end
+function UM.Float(text, r, c, col, big)
+  local v = UM.v
+  local x, y = UM.CellXY(r, c)
+  v.F:Add(text, x, y - 10, col, big)
+end
+
+local CANT_PLACE = {
+  outside = "Your cat can't place that there.",
+  far = "Too far. Your cat places things within 2 cells.",
+  blocked = "Only in an open cell.",
+  taken = "Something is already there.",
+  cat = "Not where your cat stands.",
+  none = "None in your Bag.",
+  nothing = "Pick something to place first.",
+}
+UM.CANT_PLACE = CANT_PLACE
+
+local ON = {}
+UM.ON = ON
+ON.swing = function(v, m, ev)
+  v.pickFrom = v.pickA
+  if ev.c ~= m.c then v.face = ev.c > m.c and 1 or -1 end
+end
+ON.hit = function(v, m, ev)
+  local id = m.claim:Cell(ev.r, ev.c)
+  local x, y = UM.CellXY(ev.r, ev.c)
+  local dr, dc = m.r - ev.r, m.c - ev.c
+  O_CHIPS.color = tintOf(id)
+  O_CHIPS.angle = (dr < 0 and pi / 2) or (dr > 0 and -pi / 2) or (dc > 0 and 0.4) or (pi - 0.4)
+  v.P:Emit(x + dc * 16, y + dr * 16, 3 + random(0, 2), "chips", O_CHIPS)
+  local d = MN.BLOCKS[id]
+  if d and SHOWS_LIT[d.kind] then v.P:Emit(x + dc * 14, y + dr * 14, 3, "sparks") end
+  local s = slotAt(v, ev.r, ev.c)
+  if s then UM.Strike(s) end
+  v.dirty = true
+  v.cat:Tap(v.face > 0 and "R" or "L")
+  v.cat:SetFaceFor("focus", 0.5)
+  UM.Sound("click")
+end
+ON["break"] = function(v, m, ev)
+  local d = MN.BLOCKS[ev.a] or {}
+  local x, y = UM.CellXY(ev.r, ev.c)
+  O_DUST.color = d.tint or GREY
+  O_BURST.color = d.tint or GREY
+  v.P:Emit(x, y, 6, "dust", O_DUST)
+  v.P:Emit(x, y, 6, "chips", O_BURST)
+  -- a small screen bump when ore (or a gem, a rare node) breaks
+  if SHOWS_LIT[d.kind] and d.kind ~= "chest" then v.S:Kick(2.5, 0.16) end
+  v.dirty = true
+  v.panelDirty = true
+  UM.brokeAt = v.t
+  if UM.OnBreak then UM.OnBreak(v, m, ev, d) end
+end
+ON.drop = function(v, m, ev) if UM.OnDrop then UM.OnDrop(v, m, ev) end end
+ON.chest = function(v, m, ev)
+  local x, y = UM.CellXY(ev.r, ev.c)
+  v.P:Emit(x, y, 1, "ring"); v.P:Emit(x, y, 14, "sparkle", O_GOLD)
+  local lm = MN.LANDMARK_BY_KEY[ev.a]
+  UM.Float(lm and lm.name or "Old chest", ev.r, ev.c, GOLDC, true)
+  v.cat:SetFaceFor("sparkle", 2.5)
+  UM.Sound("rare")
+  if UM.OnChest then UM.OnChest(v, m, ev) end
+end
+ON.rare = function(v, m, ev)
+  local x, y = UM.CellXY(ev.r, ev.c)
+  v.P:Emit(x, y, 1, "ring"); v.P:Emit(x, y, 18, "sparkle", O_GOLD)
+  local mat = TCF.MAT_BY_KEY[ev.a]
+  UM.Float("Rare find: " .. (mat and mat.name or ""), ev.r, ev.c, { 0.85, 0.55, 1 }, true)
+  v.cat:SetFaceFor("sparkle", 3)
+  v.S:Kick(3, 0.2)
+end
+ON.layer = function(v, m, ev)
+  local L = MN.LAYERS[ev.a]
+  if not L then return end
+  local x, y = UM.CellXY(m.r, m.c)
+  v.P:Emit(x, y, 1, "ring"); v.P:Emit(x, y, 16, "sparkle", O_GOLD)
+  UM.Float(L.name, m.r - 1, m.c, GOLDC, true)
+  if (ev.b or 0) > 0 then UM.Float("+" .. TCF.Commas(ev.b) .. " TapCoins", m.r, m.c, GREEN) end
+  v.cat:SetFaceFor("sparkle", 2.5)
+  UM.Sound("ach")
+  v.panelDirty = true
+end
+ON.fall = function(v, m, ev) v.dirty = true end
+ON.place = function(v, m, ev)
+  local x, y = UM.CellXY(ev.r, ev.c)
+  O_DUST.color = GREY
+  v.P:Emit(x, y + 10, 4, "dust", O_DUST)
+  v.dirty = true
+  v.panelDirty = true
+  if UM.OnPlace then UM.OnPlace(v, m, ev) end
+end
+ON.pickup = function(v, m, ev) v.dirty = true; v.panelDirty = true end
+ON.cant = function(v, m, ev) UM.Float("Your cat can't dig that.", ev.r, ev.c, GREY) end
+ON.cantplace = function(v, m, ev) UM.Float(CANT_PLACE[ev.a] or CANT_PLACE.outside, ev.r, ev.c, GREY) end
+ON.far = function(v, m, ev) UM.Float(CANT_PLACE.far, ev.r, ev.c, GREY) end
+ON.nopath = function(v, m, ev) UM.Float("Your cat can't get there yet.", ev.r, ev.c, GREY) end
+ON.holdmax = function(v, m, ev) UM.Float("12 blocks a press. Press again to go on.", m.r, m.c, WHITE) end
+ON.travel = function(v, m, ev) v.dirty = true end
+
+function UM.HandleEvents(m)
+  local v = UM.v
+  local list, n = m:PopEvents()
+  for i = 1, n do
+    local ev = list[i]
+    local h = ON[ev.kind]
+    if h then h(v, m, ev) end
+  end
+end
+
+---------------------------------------------------------------- the view: open, close, frames
+function UM.Attach(m)
+  local v = UM.v
+  v.m = m
+  v.P:Clear(); v.F:Clear()
+  UM.Unshake()
+  for _, s in ipairs(v.slots) do s.key = -1; s.fa = -1; s.gl = nil; s.ck = nil end
+  v.baseR, v.baseC, v.catCell, v.fR, v.fC, v.wallR, v.wallC = nil, nil, nil, nil, nil, nil, nil
+  v.lookR, v.lookC, v.snap = 0, 0, true
+  v.face, v.pickFace = 1, nil
+  if m then
+    local rowF, colF = m:CatPos()
+    v.camR, v.camC = UM.CamTarget(v, rowF, colF)
+    -- the cat wears its looks, with the candle helmet in place of a hat
+    local ok, look = pcall(TCF.GetAppearance, TCF)
+    if ok and type(look) == "table" then
+      local l = {}
+      for k, x in pairs(look) do l[k] = x end
+      l.head = nil
+      pcall(v.cat.ApplyAppearance, v.cat, l)
+    end
+    UM.TintPick()
+  end
+  v.panelDirty = true
+  if UM.OnAttach then UM.OnAttach(v, m) end
+end
+function UM.TintPick()
+  local v = UM.v
+  local m = v and v.m
+  if not m then return end
+  local col = UM.PICK_TINT[m.sv.up.pick] or UM.PICK_TINT[1]
+  if v.pickTint ~= m.sv.up.pick then
+    v.pickTint = m.sv.up.pick
+    v.pick[2]:SetVertexColor(col[1], col[2], col[3])
+  end
+end
+
+UM.MAX_STEP = 0.25   -- a long frame (a hitch, the window coming back) never runs more than this at once
+function UM.OnUpdate(view, e)
+  local v = UM.v
+  e = tonumber(e) or 0
+  if e < 0 then e = 0 elseif e > UM.MAX_STEP then e = UM.MAX_STEP end
+  local m = TCF:Miner()
+  if m ~= v.m then UM.Attach(m) end
+  -- a release missed outside the playfield never leaves the cat swinging
+  if v.pressed and IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then UM.Lift() end
+  m:Step(e)
+  UM.HandleEvents(m)
+  UM.Render(e)
+  v.panelT = (v.panelT or 0) - e
+  if v.panelDirty or v.panelT <= 0 then
+    v.panelT, v.panelDirty = 1, nil
+    if UM.RefreshPanel then UM.RefreshPanel() end
+  end
+end
+
+function UM.OnOpened(view)
+  local v = UM.v
+  v.trip = 0
+  if UM.ClearHaul then UM.ClearHaul() end
+  UM.Attach(TCF:Miner())
+end
+function UM.OnClosed(view)
+  local v = UM.v
+  UM.Lift()
+  UM.HoverOff()
+  if UM.CloseMap then UM.CloseMap() end
+end
+
+function UM.Build(win)
+  local v = MK.Takeover(win, {
+    key = "mine", title = "The Fargodeep Claim", sub = "", icon = "INV_Pick_02",
+    backTip = "Back to the Professions page. Your cat stays right where it is, and you can come back at any time.",
+    onOpen = function(view) UM.OnOpened(view) end,
+    onClose = function(view) UM.OnClosed(view) end,
+    onLayout = function(view, mode, k) UM.Layout(view, mode, k) end,
+  })
+  UM.v = v
+  TCF.mineView = v
+  UM.BuildField(v)
+  if UM.BuildPanel then UM.BuildPanel(v) end
+  v:SetScript("OnUpdate", function(self, e) UM.OnUpdate(self, e) end)
+  v:SetScript("OnHide", function() UM.Lift() end)
+  return v
+end
+
+-- opens the mine screen (builds it the first time)
+function UM.Open()
+  if not TCF.window and TCF.CreateWindow then TCF:CreateWindow() end
+  local win = TCF.window
+  if not win then return false end
+  if not win:IsShown() then win:Show() end
+  if not UM.v then UM.Build(win) end
+  return UM.v:Open()
+end
+function TCF:OpenMine() return UM.Open() end
+
+---------------------------------------------------------------- layouts: full and narrow, or compact
+-- full: the playfield at 1:1 with the side panel; compact: a HUD row over a playfield scaled to the
+-- width, the view made taller and set at the top of the page area
+UM.VIEW_H = 494
+UM.COMPACT_ROOT_H = floor((UM.HUD_H + FIELD_H + STATUS_H + 4 + UM.HAUL.h) * UM.COMPACT_SCALE + 0.5)
+UM.COMPACT_VIEW_H = 6 + UM.COMPACT_ROOT_H + 8
+function UM.Layout(view, mode, k)
+  local v = UM.v
+  if not v then return end
+  local compact = mode == "compact"
+  v.compact = compact
+  local fs = compact and UM.COMPACT_SCALE or 1
+  v.fs = fs
+  v.holder:SetScale(fs)
+  v.holder:ClearAllPoints()
+  v.holder:SetPoint("TOPLEFT", v.root, "TOPLEFT", 0, compact and -UM.HUD_H or 0)
+  view:SetHeight(compact and UM.COMPACT_VIEW_H or UM.VIEW_H)
+  v.root:SetHeight(compact and UM.COMPACT_ROOT_H or UM.ROOT_H)
+  if compact and TCF.window and TCF.WIN_COMPACT then
+    -- at the top of the page area (the mine is taller than the Casino's table)
+    local C, win = TCF.WIN_COMPACT, TCF.window
+    local top = -C.PAGE_Y
+    view:ClearAllPoints(); view:SetPoint("TOPLEFT", win, "TOPLEFT", C.X / k, -(top + 60 * k) / k)
+    if view.sign then view.sign:ClearAllPoints(); view.sign:SetPoint("TOPLEFT", win, "TOPLEFT", C.X / k, -top / k) end
+  end
+  if UM.LayoutPanel then UM.LayoutPanel(compact) end
+  v.panelDirty = true
+end

@@ -98,6 +98,13 @@ function MN.SaveRepair(sv)
   reached[1] = true
   local bp = tbl(sv, "bp")
   for k, v in pairs(bp) do if type(k) ~= "string" or v ~= true then bp[k] = nil end end
+  -- (the screen) the first-five-minutes hints already done, and the goods whose first-time card was shown
+  for _, k in ipairs({ "tips", "seenMats" }) do
+    if sv[k] ~= nil then
+      local t = tbl(sv, k)
+      for key, v in pairs(t) do if type(key) ~= "string" or v ~= true then t[key] = nil end end
+    end
+  end
   return sv
 end
 
