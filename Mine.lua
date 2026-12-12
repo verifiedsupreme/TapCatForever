@@ -851,6 +851,10 @@ if TCF.RegisterTestBoost then
   local keptAt = kept
   kept = function(claim, r, c)
     if keptAt(claim, r, c) then return true end
+    -- (v2 review) nor a cell no pick can open (the still lava of the deep caves): a shaft through it would
+    -- leave the cat standing in lava, and a reload would send it back to the camp
+    local id = claim:Cell(r, c)
+    if not MN.Passable(id) and not MN.Diggable(id) then return true end
     for dr = -1, 1 do for dc = -1, 1 do if MN.LandmarkAt(r + dr, c + dc) then return true end end end
     return false
   end

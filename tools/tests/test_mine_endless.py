@@ -343,7 +343,16 @@ def check(seed, load_addon):
       local band = math.floor(m.c / 512)
       local slm2 = MN.SideLandmark(8, band)
       ck(slm2 and m.r == slm2.r + slm2.h - 1 and m.claim:Cell(slm2.r + slm2.chest[1], slm2.c + slm2.chest[2]) == B.chest, "the cat beside its chest: " .. m.r .. "," .. m.c)
+      -- (v2 review) the shaft boosts never end in the still lava of the deep caves, wherever the cat is
+      local r0, c0 = m.r, m.c
+      for k = 0, 39 do
+        m:Teleport(-1, -40000 + k * 37)
+        T:TestBoost(k % 2 == 0 and "minecore" or "minemagma")
+        ck(MN.Passable(m.claim:Cell(m.r, m.c)), "the shaft ends in an open cell at column " .. m.c .. ": " .. tostring(m.claim:Cell(m.r, m.c)))
+      end
+      m:Teleport(r0, c0)
       T:TestBoost("minecore")
+      ck(MN.Passable(m.claim:Cell(m.r, m.c)), "the cat stands in an open cell")
       local dug = {}
       for dr = 1, 6 do for dc = -3, 3 do
         local r2, c2 = m.r + dr, m.c + dc
@@ -353,7 +362,7 @@ def check(seed, load_addon):
       local m2 = T:Miner()
       local kept = 0
       for _, p in ipairs(dug) do if m2.claim:Dug(p[1], p[2]) and m2.claim:Cell(p[1], p[2]) == 0 and m2.claim:LayerAt(p[1], p[2]) == 9 then kept = kept + 1 end end
-      ck(#dug == 6 and kept == 6 and m2.c < -39000, "digging far out in the Molten Core is kept: " .. kept .. " of " .. #dug)
+      ck(#dug == 6 and kept == 6 and m2.c < -39000, "digging far out in the Molten Core is kept: " .. kept .. " of " .. #dug .. " at column " .. m2.c)
       ck(MN.Made(405, -40000) and not MN.Made(406, 0) and MN.Made(0, 999999), "made for good: rows 0 to 405 at any column")
 
       ------------------------------------------------ 9. plain player text
