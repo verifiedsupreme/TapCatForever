@@ -24,10 +24,10 @@ def check(seed, load_addon):
       -- the set: 6 pieces in 6 slots, a real raid boss's set with no Adventure zone
       ck(def.name == "Onyxia's Brood" and def.realRaid == "ony" and def.realDungeon == "ony" and def.zone == nil, "a real Onyxia set with no Adventure zone")
       ck(#def.items == 6, "6 pieces")
-      -- her horns and raised wing stay inside the canvas (a texture starting at y = 0 was cut off flat)
-      for _, l in ipairs({ "f", "w1", "w2", "w3" }) do
-        local e = T.VEC["cos:onyxia_helm:" .. l]
-        ck(e and e[3] > 0, "the helm's " .. l .. " drawing is not cut off at the top")
+      -- her horns and her raised wings stay inside the canvas (a texture starting at y = 0 was cut off flat)
+      for _, k in ipairs({ "helm:f", "cape:w1", "cape:w2", "cape:w3" }) do
+        local e = T.VEC["cos:onyxia_" .. k]
+        ck(e and e[3] > 0, "the " .. k .. " drawing is not cut off at the top")
       end
       local slots = {}
       for _, it in ipairs(def.items) do
