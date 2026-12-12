@@ -17,6 +17,7 @@ SETS = {
     "sfk": "Archmage Arugal",
     "bfd": "Aku'mai",
     "stocks": "Bazil Thredd",
+    "gnomer": "Mekgineer Thermaplugg",
 }
 
 
