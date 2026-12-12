@@ -1,6 +1,7 @@
 # 1.9.0 the Fargodeep Claim, M3 (MineCamp.lua, UI_MineCamp.lua, UI_MineBag.lua): the camp and the upgrades.
 #   - the costs are the design's goods (7.5, 5) at the amounts tools/mine_sim.py tuned them to in M5: camp
-#     builds, picks, the Whetstone (100/200/300/400/500 of the pick's home stone), the Helmet Lamp and the
+#     builds, picks, the Whetstone (100/200/300/400/500 of the stone of the layer under the pick's home:
+#     the Old Kobold Pick's is Rough Stone, the Shadowforge Pick's Blackrock), the Helmet Lamp and the
 #     Strong Haft; the Home's slots are 4, 10 and 16
 #   - builds, picks, upgrades and decor belong to the whole account: any cat hands in from its own Bag, in
 #     parts, and another cat finishes it; a build waits for the level before it, a pick for its Smelter
@@ -80,10 +81,12 @@ def check(seed, load_addon):
         if PICKS[i] then ck(same(p.cost, PICKS[i]), "the cost of the " .. p.name) end
         ck(not p.name:find("Pickaxe", 1, true), "not a Pickaxe: " .. p.name)
       end
+      local WHET = { "mn_rough", "mn_heavy", "mn_solid", "mn_dense", "mn_blackrock", "mn_blackrock" }
       for i, p in ipairs(MN.PICKS) do
+        ck(p.whet == WHET[i] and (i == 1 or i == #MN.PICKS or p.whet == MN.LAYERS[p.home + 1].stone), "the Whetstone of the " .. p.name .. " takes " .. tostring(p.whet))
         for rank = 1, 5 do
           local c = MN.UpgradeCost("whet", rank, i)
-          ck(same(c, { [p.stone] = 100 * rank }), "the Whetstone of the " .. p.name .. " rank " .. rank)
+          ck(same(c, { [WHET[i]] = 100 * rank }), "the Whetstone of the " .. p.name .. " rank " .. rank)
         end
       end
       ck(MN.UpgradeCost("lamp", 3, 1).mn_diamond == 1 and MN.UpgradeCost("haft", 2, 1).mn_bar_steel == 160, "the Helmet Lamp and Strong Haft costs")
@@ -213,10 +216,10 @@ def check(seed, load_addon):
 
       ------------------------------------------------ upgrades
       clear("MAGE")
-      mats("MAGE").mn_coarse = 100
+      mats("MAGE").mn_heavy = 100
       local p0 = m:Power()
       local _, dw = T:MineHandIn(MN.UPGRADE_BY_KEY.whet.pkeys[1])
-      ck(dw and sv.up.whet == 1 and math.abs(m:Power() - p0 * 1.05) < 1e-9, "Whetstone rank 1: 100 Coarse Stone, +5% power")
+      ck(dw and sv.up.whet == 1 and math.abs(m:Power() - p0 * 1.05) < 1e-9, "the Miner's Pick's Whetstone rank 1: 100 Heavy Stone, +5% power")
       ck(select(2, MN.Project(sv, MN.UPGRADE_BY_KEY.whet.pkeys[3])) ~= nil, "ranks come in order")
       local r0 = m:LightRadius()
       sv.camp.kiln = 0

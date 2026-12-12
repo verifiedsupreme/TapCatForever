@@ -6,8 +6,10 @@
 #     in each layer, the copper streak under the mouth, rare nodes about 1 per 6 chunks in layers 4 to 7
 #     only, still water / lava only where the layers have them
 #   - every block that can be dug drops something into the Bag (and the right thing)
-#   - the hit bands per layer and pick match the design table; ore takes 5-6 hits at home; the panel
-#     says "too hard" two layers too deep and never one layer too deep
+#   - the hit bands per layer and pick match the table (design section 6, with the deep rock of the
+#     long-game retune: Uldaman, the Cauldron and Blackrock Depths harder); ore at home takes 5-6 hits in
+#     the top layers and more deeper down; the panel says "too hard" (MN.TooHard, relative to the layer's
+#     own pick) two layers too deep and never one layer too deep, for rock and ore at every row
 #   - mine goods are Bag materials (prof "mine") that say where they come from; the dug ores are their
 #     own items, never a Mining cat's vein ore
 
@@ -188,15 +190,19 @@ def check(seed, load_addon):
       ck(math.abs(rich2 / richN - 0.50) < 0.07, "50%% in a vein's middle: " .. rich2 .. "/" .. richN)
       ck(math.abs(stone / oreN - 0.25) < 0.05, "25%% of ore also gives the layer's stone: " .. stone .. "/" .. oreN)
 
-      -- 4. hit bands (design section 6), the main rock of each layer, top to bottom, per pick
+      -- 4. hit bands (design section 6; the long-game retune made Uldaman 1.5, the Cauldron 1.75 and
+      -- Blackrock Depths 1.6 times as hard), the main rock of each layer, top to bottom, per pick
       local WANT = {
         [2] = { "3-4", "2-3", "1-2", "1", "1", "1" },
         [3] = { "6-8", "4-5", "2-3", "1-2", "1", "1" },
         [4] = { "11-14", "7-8", "4-5", "2-3", "1-2", "1" },
-        [5] = { "20-25", "12-14", "7-8", "4-5", "2-3", "1-2" },
-        [6] = { "36-45", "20-25", "12-15", "6-8", "4-5", "2-3" },
-        [7] = { "65-81", "37-45", "21-26", "11-14", "6-8", "4-5" },
+        [5] = { "30-38", "17-21", "10-12", "5-7", "3-4", "2" },
+        [6] = { "63-79", "35-44", "20-25", "11-14", "6-8", "4" },
+        [7] = { "104-130", "58-73", "33-41", "18-22", "10-12", "6-7" },
       }
+      -- ore at home and the rock with a full Whetstone at home, by layer (the deep layers take more)
+      local ORE_HOME = { [2] = { 4, 5 }, [3] = { 5, 6 }, [4] = { 5, 6 }, [5] = { 7, 8 }, [6] = { 8, 9 }, [7] = { 7, 9 } }
+      local WHET_HOME = { [3] = { 3, 4 }, [4] = { 3, 4 }, [5] = { 4, 5 }, [6] = { 5, 6 }, [7] = { 5, 6 } }
       local function band(id, L, p, whet, ore)
         local lo, hi = 1e9, 0
         local Ld = MN.LAYERS[L]
@@ -215,13 +221,28 @@ def check(seed, load_addon):
         end
         local home = L - 1
         local _, lo, hi = band(nil, L, home, 0, true)
-        ck(lo >= (L == 2 and 4 or 5) and hi <= (L == 2 and 5 or 6), "ore at home takes 5-6 hits (4-5 in the Copper Seams), layer " .. L .. ": " .. lo .. "-" .. hi)
+        ck(lo == ORE_HOME[L][1] and hi == ORE_HOME[L][2], "ore at home, layer " .. L .. ": " .. lo .. "-" .. hi)
         local _, wlo, whi = band(rockId, L, home, MN.N.WHET_MAX)
-        if L >= 3 then ck(wlo >= 3 and whi <= 4, "a full Whetstone at home: 3-4 hits, layer " .. L .. ": " .. wlo .. "-" .. whi) end
-        -- too hard: two layers too deep always, one layer too deep never
-        if home - 1 >= 1 then local _, lo1, hi1 = band(rockId, L, home - 1, 0); ck(hi1 < MN.N.TOO_HARD, "one layer too deep is slow, not too hard: layer " .. L) end
-        if home - 2 >= 1 then local _, lo2 = band(rockId, L, home - 2, 0); ck(lo2 >= MN.N.TOO_HARD, "two layers too deep says too hard: layer " .. L) end
+        if L >= 3 then ck(wlo == WHET_HOME[L][1] and whi == WHET_HOME[L][2], "a full Whetstone at home, layer " .. L .. ": " .. wlo .. "-" .. whi) end
+        -- too hard (relative to the layer's own pick): two layers too deep always, one layer too deep never,
+        -- for the rock and the layer's first ore at every row, with no Whetstone and with a full one
+        local Ld = MN.LAYERS[L]
+        local oreId = Ld.oreIds[1][1]
+        for _, id in ipairs({ rockId, oreId }) do
+          for r = Ld.top, Ld.bottom do
+            for p = 1, #MN.PICKS do
+              for _, w in ipairs({ 0, MN.N.WHET_MAX }) do
+                local h = MN.Hits(MN.BlockH(id, r, L), MN.Power(p, w))
+                local hard = MN.TooHard(id, r, L, h)
+                local behind = home - p
+                if behind <= 1 then ck(not hard, "one layer too deep (or better) is not too hard: layer " .. L .. " pick " .. p .. " row " .. r)
+                elseif w == 0 then ck(hard, "two layers too deep says too hard: layer " .. L .. " pick " .. p .. " row " .. r) end
+              end
+            end
+          end
+        end
       end
+      ck(not MN.TooHard(B.chest, 280, 7, 1) and not MN.TooHard(B.fill, 280, 7, 1), "a chest or a filled cell deep down is never too hard (one hit)")
       ck(MN.Hits(MN.BlockH(B.dirt, 5, 1), 1) == 1 and MN.Hits(MN.BlockH(B.grass, 0, 1), 1) == 1 and MN.Hits(MN.BlockH(B.clay, 20, 2), 1) == 2
          and MN.Hits(MN.BlockH(B.gravel, 5, 1), 1) == 2 and MN.Hits(MN.BlockH(B.o_copper, 4, 1), 1) == 2 and MN.Hits(MN.BlockH(B.chest, 280, 7), 1) == 1,
          "Topsoil: dirt and grass 1 hit, clay and gravel 2, its copper 2, a chest 1")

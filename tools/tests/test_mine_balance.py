@@ -133,10 +133,14 @@ for pkey, def in pairs(MN.PROJECTS) do
     for k, n in pairs(def.cost or {}) do if MN.MAT[k] then want(k, n, 0) end end
   end
 end
-for k, n in pairs(need) do
-  local m = MN.MAT[k]
-  if m and (m.group == "ore") and held[k] then
-    ck(n <= 0.45 * held[k], string.format("%s: the camp and the picks take %d of the %d in the mine (%.0f%%%%)", k, n, held[k], 100 * n / held[k]))
+-- (the check itself runs on each of the five world seeds of the year check below: a rarer ore can pass on
+-- one world and not on another)
+local function underHalf(h, wseed)
+  for k, n in pairs(need) do
+    local m = MN.MAT[k]
+    if m and (m.group == "ore") and h[k] then
+      ck(n <= 0.45 * h[k], string.format("%s: the camp and the picks take %d of the %d in the mine (%.0f%%%%, world seed %d)", k, n, h[k], 100 * n / h[k], wseed))
+    end
   end
 end
 -- (M5 review) the asks that come back every week, at the top tier, leave the world's goods for a year and
@@ -176,15 +180,16 @@ do
   -- (7, 51 and 83 for Thorium, 56 for Emeralds)
   local short = 1e9
   for _, wseed in ipairs({ 5, 7, 51, 56, 83 }) do
-    local wAll = all
+    local wAll, wHeld = all, held
     if wseed ~= 5 then
-      wAll = {}
+      wAll, wHeld = {}, {}
       local w = MN.NewWorld(wseed)
       for cy = 0, MN.CY_MAX do
         for cx = MN.CX_MIN, MN.CX_MAX do
           local ch = w:Chunk(cx, cy)
           for i = 0, MN.CHUNK * MN.CHUNK - 1 do
             local d = MN.BLOCKS[ch.cells[i]]
+            if d and (d.kind == "ore" or d.kind == "seam") then wHeld[d.drop[1]] = (wHeld[d.drop[1]] or 0) + 1.35 end
             if d and d.drop then
               local k = d.drop[1]
               wAll[k] = (wAll[k] or 0) + ((d.kind == "ore" or d.kind == "seam") and 1.35 or (d.drop[2] or 1))
@@ -195,6 +200,7 @@ do
         end
       end
     end
+    underHalf(wHeld, wseed)
     for k, n in pairs(week) do
       if wAll[k] and n > 0 then
         local weeks = (wAll[k] - (need[k] or 0)) / n

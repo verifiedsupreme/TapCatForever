@@ -126,7 +126,7 @@ function Miner:Describe(r, c)
     return name, nil, false
   end
   local hits = self:HitsAt(r, c)
-  return d.name, hits, hits >= N.TOO_HARD
+  return d.name, hits, MN.TooHard(id, r, self.claim:LayerAt(r, c), hits)
 end
 -- the cat's place on screen: fractional while a step is under way
 function Miner:CatPos()

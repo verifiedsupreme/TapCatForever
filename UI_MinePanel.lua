@@ -725,7 +725,7 @@ function UM.RefreshPanel()
   local rockName = MN.BLOCKS[rockId].name
   local hHere = MN.Hits(MN.BlockH(rockId, max(here.top, m.r), Lh), power)
   local hitWord = hHere == 1 and "hit" or "hits"
-  local hardHere = hHere >= MN.N.TOO_HARD
+  local hardHere = MN.TooHard(rockId, max(here.top, m.r), Lh, hHere)
   setText(v.hitsHere, string.format("%s%s here: %d %s|r", hardHere and "|cffff9050" or "|cff70e070", rockName, hHere, hitWord))
   local below = MN.LAYERS[Lh + 1]
   local hardBelow = false
@@ -735,7 +735,7 @@ function UM.RefreshPanel()
     local a = MN.Hits(MN.LayerH(Lh + 1, below.top), power)
     local b = MN.Hits(MN.LayerH(Lh + 1, below.bottom), power)
     local range = a == b and tostring(a) or (a .. "-" .. b)
-    hardBelow = b >= MN.N.TOO_HARD
+    hardBelow = MN.TooHard(bid, below.bottom, Lh + 1, b)
     setText(v.hitsBelow, string.format("%s%s below: %s %s|r", hardBelow and "|cffff9050" or "|cffbbbbbb", below.short or below.name, range,
       b == 1 and "hit" or "hits"))
     hudPick = hudPick .. string.format(", %s below %s", MN.BLOCKS[bid].name, range)

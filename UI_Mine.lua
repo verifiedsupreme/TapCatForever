@@ -612,7 +612,7 @@ function UM.Readout(m, r, c, lit)
     if d.extra then out = out .. ", " .. floor(d.extra[2] * 100 + 0.5) .. "% " .. matName(d.extra[1]) end
     if d.worm then out = out .. ", sometimes an Earthworm" end
   end
-  if hits >= MN.N.TOO_HARD then out = out .. ". Too hard for your pick" end
+  if MN.TooHard(id, r, L, hits) then out = out .. ". Too hard for your pick" end
   return out
 end
 

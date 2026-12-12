@@ -11,8 +11,11 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
           a new layer only when its goal needs that layer's goods (so a layer's day is when a goal takes the
           bot there; a player who digs down for a look reaches it sooner);
         - sees what a player sees: cells in the helmet lamp's light (and the lit kobold burrow), and digs
-          over to every ore, seam, gem, rare node and chest in the light that takes at most 12 hits, and
-          to the Clay and Gravel blocks while a goal still needs them, then on along each vein;
+          over to every ore, seam, gem, rare node and chest in the light that the game does not call "Too
+          hard for your pick" (MN.TooHard: two layers too deep, the same rule the panel and readout use),
+          and to the Clay and Gravel blocks while a goal still needs them, then on along each vein; it
+          never picks a layer to dig in whose rock is too hard for its pick (no knobs of its own: a
+          retune of the deep rock needs no change here);
         - works toward the goal the NEXT card shows (MN.NextGoal): it digs in the layer that gives the
           goal's slowest good fastest, goes to camp (Go to camp, 2 s) once the Bag can finish it,
           refines what it needs ("Make all" a recipe), hands it in and goes Back to the face (2 s);
@@ -209,7 +212,11 @@ end
 
 ---------------------------------------------------------------- what the bot wants and sees
 S.want = {}     -- goods a goal is short of (from the expansion below)
-local HITS_MAX = 12
+-- it walks past what the game calls "Too hard for your pick" (MN.TooHard: two layers too deep), as a player does
+local function diggable(r, c)
+  local _, hits, hard = m:Describe(r, c)
+  return hits ~= nil and not hard
+end
 local NOTICE = O.player or 1
 local function wanted(r, c)
   local id = cl:Cell(r, c)
@@ -221,9 +228,9 @@ local function wanted(r, c)
   if NOTICE < 1 and MN.Hash(O.seed, "notice", r, c) % 1000 >= NOTICE * 1000 then return false end
   local k = d.kind
   if k == "ore" or k == "seam" or k == "gem" or k == "rare" or k == "chest" then
-    return m:HitsAt(r, c) <= HITS_MAX
+    return diggable(r, c)
   end
-  if k == "rock" and d.drop and (d.key == "clay" or d.key == "gravel") and S.want[d.drop[1]] then return m:HitsAt(r, c) <= HITS_MAX end
+  if k == "rock" and d.drop and (d.key == "clay" or d.key == "gravel") and S.want[d.drop[1]] then return diggable(r, c) end
   return false
 end
 local function key(r, c) return r * 2000 + c end
@@ -419,14 +426,20 @@ local function layerRates(L)
 end
 local function chooseLayer(short)
   local rates, tRs = {}, {}
-  for L = 1, #MN.LAYERS do rates[L], tRs[L] = layerRates(L) end
+  -- a layer whose rock the game calls too hard for the pick (at its middle row) is not a place to dig
+  local hardAt, power = {}, m:Power()
+  for L = 1, #MN.LAYERS do
+    rates[L], tRs[L] = layerRates(L)
+    local lay = MN.LAYERS[L]
+    local id, mid = MN.B[lay.rock[1][1]], math.floor((lay.top + lay.bottom) / 2)
+    hardAt[L] = MN.TooHard(id, mid, L, MN.Hits(MN.BlockH(id, mid, L), power))
+  end
   local worst, wL, wGood = -1, nil, nil
   for g, n in pairs(short) do
     local bL, bR = nil, 0
     for L = 1, #MN.LAYERS do
-      local swingHits = tRs[L] / m:SwingTime()
       local rr = rates[L][g] or 0
-      if rr > bR * 1.05 and swingHits <= 9.5 then bL, bR = L, rr end
+      if rr > bR * 1.05 and not hardAt[L] then bL, bR = L, rr end
     end
     if bL then
       local t = n / bR

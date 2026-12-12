@@ -315,11 +315,13 @@ def check(seed, load_addon):
       U.RefreshPanel()
       ck((v.hitsWarn:GetText() or ""):find("Too hard for your pick", 1, true) and (v.hitsHere:GetText() or ""):find("Granite here: %d+ hits"),
         "two layers too deep: too hard, on a line of its own: " .. tostring(v.hitsHere:GetText()) .. " / " .. tostring(v.hitsWarn:GetText()))
-      -- the hit lines use the short layer names, so they fit 200 px (about 5.4 px a letter)
+      -- the hit lines use the short layer names, so they fit 200 px (about 5.4 px a letter); since the
+      -- long-game retune an old pick deep down can take over 99 hits (the Old Kobold Pick: 104-130 in
+      -- Blackrock Depths)
       for i = 1, #MN.LAYERS - 1 do
         local L, nb = MN.LAYERS[i], MN.LAYERS[i + 1]
         local rock = MN.BLOCKS[MN.B[L.rock[1][1]]].name
-        ck(#(rock .. " here: 99 hits") * 5.4 <= 200 and #(nb.short .. " below: 99-99 hits") * 5.4 <= 200, "the hit lines fit: layer " .. i)
+        ck(#(rock .. " here: 999 hits") * 5.4 <= 200 and #(nb.short .. " below: 999-999 hits") * 5.4 <= 200, "the hit lines fit: layer " .. i)
       end
       ck(#"Too hard for your pick below" * 5.4 <= 200, "the warning fits")
       ck((v.depthText:GetText() or ""):find("layer 4 of 7", 1, true), "the depth bar: " .. tostring(v.depthText:GetText()))

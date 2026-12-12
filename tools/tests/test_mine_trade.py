@@ -50,8 +50,10 @@ def check(seed, load_addon):
 
       ------------------------------------------------ selling: the price
       -- (M5) the seconds tools/mine_sim.py tuned so that digging and selling earns about a third of the income
-      ck(MN.SellSecs("mn_dirt") == 0.1 and MN.SellSecs("mn_coarse") == 0.15 and MN.SellSecs("mn_blackrock") == 0.15 and MN.SellSecs("mn_diamond") == 8,
-        "seconds each, as tuned")
+      -- (long-game retune) the deep layers' rock takes more hits at home, so fewer blocks a minute: their
+      -- stone and ore sell for more seconds each (Solid 0.2, Dense and Blackrock 0.25, Thorium and Dark Iron 0.8)
+      ck(MN.SellSecs("mn_dirt") == 0.1 and MN.SellSecs("mn_coarse") == 0.15 and MN.SellSecs("mn_solid") == 0.2 and MN.SellSecs("mn_blackrock") == 0.25
+        and MN.SellSecs("mn_thorium") == 0.8 and MN.SellSecs("mn_diamond") == 8, "seconds each, as tuned")
       local function sec(k) return MN.MAT[k].secs end
       ck(near(MN.SellSecs("mn_bar_copper"), sec("mn_copper") * 1.25), "a Copper Bar is 1.25 times its ore: " .. MN.SellSecs("mn_bar_copper"))
       ck(near(MN.SellSecs("mn_bar_bronze"), (sec("mn_copper") * 1.25 + sec("mn_tin") * 1.25) * 1.25 / 2), "Bronze: 1.25 times its two bars, for two")

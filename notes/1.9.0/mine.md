@@ -24,7 +24,7 @@
 - Ten decor pieces dress up the camp, from lamp posts (made with Silver Bars) and paths to a fish pond and a Miner's Statue that looks just like your cat, and keeps up when your cat changes its look. Some need a blueprint from an old chest in the mine. Decor is for looks only.
 - The Bag has a Mine tab. It sorts your mine goods into Earth, Stone, Ore, Bars and goods, and Gems, and says what each one is for. Dug ore keeps its "(dug)" there and at the camp, so you can tell it from vein ore. Send moves a mine good to another of your cats for free.
 - The panel always shows the next build or pick and how much of it you have. A cat left by the campfire for a while takes a nap.
-- Your Clay Furnace takes about a quarter of an hour of digging and your Miner's Pick comes in your first session. After that, a new pick, and the layer below that it opens up, comes about once a week at 40 minutes a day.
+- Your Clay Furnace takes about a quarter of an hour of digging and your Miner's Pick comes in your first session. After that, a new pick, and the layer below that it opens up, comes every week or two at 40 minutes a day, and the deeper layers take longer. The Whetstone ranks of each pick come in between: they take the stone of the layer under the pick's home, where you dig for the next pick.
 - Once your Miner's Pick is made, the hint points you to the Bag, where your goods wait, and to the pick badge on recipes that use them.
 - What you dig is useful outside the mine too. Recipes that use mine goods wear a little pick badge in every Crafting list: Sharpening Stones from mine stone and a Miner's Lamp Helm with a glowing lamp (Blacksmithing), a Salted Armor Kit (Leatherworking), Moonstone Spellthread and a Gem-Studded Hat (Tailoring), Crystal Vials and Transmute: Iron to Gold (Alchemy), Potting Soil for a garden plot, Earthworm Bait and Shiny Baubles (Fishing), and ten mineral dyes for the Dye Vat, from Clay Ochre to Diamond Ice and Dark Iron Red.
 - Rock Salt counts as Mild Spices when you cook by hand (the sous-chef leaves it alone), and two new salted dishes are waiting to be found in the pot.
@@ -86,7 +86,7 @@ Milestone M1: the world and the digging rules, logic only (no mine screen yet). 
 ### Where M1 differs from the design, and why
 
 - Ore is 1.25 times as hard as its rock, not 1.2: with 1.2 the design's "5-6 hits" came out 4-5 in four of the six layers. Now ore at home takes 5-6 hits (4-5 in the Copper Seams).
-- "Too hard for your pick" starts at 10 hits: two layers too deep is 11-15 hits in the design table, one layer too deep at most 8.
+- "Too hard for your pick" starts at 10 hits: two layers too deep is 11-15 hits in the design table, one layer too deep at most 8. (Since the long-game retune it is relative: see the end of these notes.)
 - The cat can hop up a one-cell step and across a one-cell hole. Without it, the first shaft cut the surface in two.
 - The camp is 3 columns west of the mouth, so "Go to camp" doesn't drop the cat back into the first hole it dug.
 - The design names six landmarks for seven layers; the Copper Seams get the Jasperlode cart stop.
@@ -296,13 +296,13 @@ Spec: `mine_design.md` sections 3, 5, 6, 7.3 and 9, `approved.md`.
 
 #### The bot (`tools/mine_sim.py`)
 
-- It runs the real addon code (the harness's mocked WoW API) and plays the mine the way a player who follows ore does: one click a swing, the real Miner's walking, climbing, ladders and falls, so every step and swing costs its real time. It strip-mines the layer it chose with tunnels one light width apart (2 x the Helmet Lamp's radius + 1), so it sees each cell once, and digs over to every ore, seam, gem, rare node and chest in its light that takes at most 12 hits, then on along the vein; it also takes Clay and Gravel while a goal needs them.
+- It runs the real addon code (the harness's mocked WoW API) and plays the mine the way a player who follows ore does: one click a swing, the real Miner's walking, climbing, ladders and falls, so every step and swing costs its real time. It strip-mines the layer it chose with tunnels one light width apart (2 x the Helmet Lamp's radius + 1), so it sees each cell once, and digs over to every ore, seam, gem, rare node and chest in its light that the game does not call "Too hard for your pick" (`MN.TooHard`; it used 12 hits and a 9.5-hit layer cap of its own before the long-game retune), then on along the vein; it also takes Clay and Gravel while a goal needs them.
 - It works toward what the NEXT card shows (`MN.NextGoal`): it digs in the layer that gives the goal's slowest good fastest, goes to camp once the Bag can finish it, refines with Make all, hands in and goes back to the face. It makes Whetstone, Helmet Lamp and Strong Haft ranks when the Bag pays for them on top of the next goal. Each camp visit costs 25 s of player time and each click there 3 s.
 - It goes to a new layer only when its goal needs that layer's goods: its tunnels stay above the next layer's wavy top and it leaves ore in a deeper layer alone. So a layer's day below is the day a goal takes you there. A player who digs down for a look gets there (and its TapCoins) sooner.
 - `--player p` plays a less careful player: it notices only a share p of the ore, seams and gems its light shows (fixed per cell) and spends (1 - p) more time on top of all it does (stopping, looking around). p = 1 is the careful bot, p = 0.85 the typical player the costs are tuned for.
 - `python3 tools/mine_sim.py [--seeds 1,2,3] [--player 0.85]` prints each goal's active time and day (at 40 minutes a day), each pick's stretch (blocks, ore and gems a minute) and what the dug goods sell for. `--sell` puts each pick in its home layer for 20 minutes. About a minute a seed.
 
-#### The measured pace (seeds 1, 2 and 3, a Mage, after the M5 review retune)
+#### The measured pace (seeds 1, 2 and 3, a Mage, after the M5 review retune; the long-game retune at the end of these notes replaces it)
 
 | Goal | Typical player (0.85) | Day | Careful bot (1.0) | Day |
 |---|---|---|---|---|
@@ -409,3 +409,40 @@ New: "Mine: start over as a new player" (the same world with nothing dug, a tent
   - The Commission's building goods have 61 px names in the 9 pt font ("Thorium Bars" was cut).
 - Two tests that teleport a cat into a new layer now let it land first (a cave under the cell made it fall, and the layer paid on landing): it failed on some seeds.
 - The save's size: the stated "about 25 KB for normal play" was the best case. The numbers now quoted in `MineSave.lua` and in "Saving" above are the bot's real run and a player-like dig, and the save test checks a player-like dig too.
+
+### The long-game retune (after the integration review)
+
+The developer: "i think it should take longer to get the last one than 22 hours". The Shadowforge Pick came at 22.6 h for the typical player. It now comes at about 31 h (day 47 or 48 at 40 minutes a day), and at about 27 h for the careful bot. The first session is the same as before.
+
+#### What changed
+
+- **Deeper rock is harder.** Uldaman is 1.5 times as hard (30 to 37.5), the Cauldron 1.75 times (63 to 78.75) and Blackrock Depths 1.6 times (104 to 130). The Topsoil to Silver Stream and every pick's power are the same, so the first session and the first two picks are as before. In its home layer a pick now takes 4-5 hits down to Silver Stream, 5-7 in Uldaman, 6-8 in the Cauldron and 6-7 in Blackrock Depths; one layer too deep takes 10 to 14 in the deep layers (the Titan-Forged Pick in Blackrock Depths: 10-12, a full Whetstone 8-10). `test_mine_world.py` has the new table.
+- **"Too hard for your pick" is relative** (`MN.TooHard`, `MN.HomePick`, `MN.N.TOO_HARD = 2.5`): a block is too hard when it takes 2.5 times the hits (or more) that the pick made for its layer takes there without a Whetstone. Before, it was a fixed 10 hits, and with harder deep rock a player's own pick would have read "Too hard" in its home layer. Now it reads the same in every layer: one layer too deep never, two layers too deep always, for rock and ore at every row (tested), and a one-hit chest never. The readout (`UI_Mine.lua`), the panel's hit lines (`UI_MinePanel.lua`) and `Miner:Describe` use it.
+- **The bot has no knobs of its own.** It used to skip blocks over 12 hits and layers over 9.5 hits a block. Now it skips what the game calls too hard, so a retune of the rock needs no change in `tools/mine_sim.py`. With the old rock it plays exactly as before (seeds 1 to 3: 22.5, 22.4 and 22.9 h, the same to the minute).
+- **The Whetstone of each pick takes the stone of the layer under its home** (`whet` in `MN.PICKS`): the Miner's Pick Heavy Stone, the Tunneler's Solid, the Dwarven Dense, the Titan-Forged and the Shadowforge Blackrock; the Old Kobold Pick keeps Rough Stone (a new cat has nothing else). Still 100/200/300/400/500 a rank. Before, the ranks took the pick's home stone, which the Bag already held, so all five came the minute the pick was made and the stretch to the next pick had nothing to finish for hours. Now they come one by one while the cat digs the next layer for the next pick, where the extra power helps most. Coarse Stone no longer makes a Whetstone; its Used for lines say so, and Blackrock's name both Whetstones.
+- **The deep goods sell for more seconds each**, because harder rock means fewer blocks a minute: Solid Stone 0.2, Dense Stone and Blackrock Chunk 0.25 (were 0.15), Mithril 0.65, Truesilver 0.9, Thorium and Dark Iron 0.8 (were 0.5, 0.7, 0.5, 0.5), Brimstone 0.45 (0.3), Arcane Crystal 6 (4). Bars follow at 1.25 times. The rest is as before.
+- **No cost changed**, and the world is the same. So the year check (Thorium 54 weeks on world seeds 7, 51 and 83, as before) and the 45% check (Iron 39%, Thorium 36% at most) read as before. The 45% check now runs on all five world seeds of the year check, not only seed 5.
+
+#### The measured pace (seeds 1, 2 and 3, a Mage)
+
+| Goal | Typical player (0.85) | Day | Careful bot (1.0) | Day |
+|---|---|---|---|---|
+| Clay Furnace | 13 min | 1 | 12 to 13 min | 1 |
+| Miner's Pick | 28, 33, 28 min | 1 | 26, 29, 27 min | 1 |
+| Silver Stream reached | 77 to 79 min | 2 | 68 to 73 min | 2 |
+| Tunneler's Pick | 5.4, 5.3, 5.4 h | 8 to 9 | 4.5, 4.5, 4.9 h | 7 to 8 |
+| Dwarven Pick | 12.2, 12.7, 12.5 h | 19 to 20 | 10.6, 11.1, 10.9 h | 16 to 17 |
+| The Cauldron reached | 12.3 to 12.9 h | 19 to 20 | 10.7 to 11.2 h | 17 |
+| Titan-Forged Pick | 20.6, 20.7, 20.8 h | 31 to 32 | 17.9, 18.0, 18.1 h | 27 to 28 |
+| Blackrock Depths reached | 21.1, 23.4, 25.7 h | 32 to 39 | 19.0, 21.1, 21.9 h | 29 to 33 |
+| Shadowforge Pick | **31.4, 31.5, 31.2 h** | 47 to 48 | **27.7, 27.3, 27.1 h** | 41 to 42 |
+
+- Was 22.6 h (typical) and 19.7 h (careful). Seeds 4 and 8 at 0.85: 31.8 h and 30.7 h (were 22.6 and 22.4). A slower player (0.7, seed 1): 34.8 h, day 53 (was 25.2 h, day 38).
+- The pick stretches for the typical player: Miner's Pick 4.7 to 5.0 h, Tunneler's 6.9 to 7.4 h, Dwarven 8.0 to 8.3 h, Titan-Forged 10.4 to 10.8 h. Each later pick takes longer, as the developer asked.
+- **Nothing finishing for long:** the longest wait between two things finishing (a build, a pick, an upgrade rank or a new layer) is 2.9 to 3.7 h for the typical player and 2.4 to 4.1 h for the careful bot (seeds 4 and 8: 2.9 and 2.7 h). Before it was 4.2 to 4.6 h. The Whetstone ranks fill the long stretches: with the Titan-Forged Pick, for example, the Strong Haft rank 3 comes about 2.5 h in, then the five Whetstone ranks while digging Blackrock Depths for Dark Iron.
+- **Selling** (x the cat's income per active second, the whole run and each pick's stretch): typical player 0.20 (Miner's 0.19, Tunneler's 0.16 to 0.18, Dwarven 0.20 to 0.21, Titan-Forged 0.22 to 0.23); careful bot 0.25 (0.23, 0.21 to 0.22, 0.24 to 0.26, 0.28). Before: 0.21 and 0.27 on average, the deepest stretch 0.23. The first session is unchanged (`test_mine_balance.py`).
+
+#### Needs your OK before release
+
+- **The Shadowforge Pick takes about 31 active hours, not the design's 20 to 25** (about 7 weeks at 40 minutes a day, not 5 to 6). That is what you asked for ("longer than 22 hours"). A workflow step had aimed at about 60 hours; the reviews showed that the ways there (rarer ore with the design's small costs, or much harder rock) either break the year check on the finite world or make the last stretch a slog of 12 hours with nothing finishing and selling at a tenth of income, so this build stops at about 31. If you want it longer still, the same three numbers (the deep layers' hardness) move it, and the Whetstone ranks keep the waits short; say how long.
+- **The Whetstone takes the next layer's stone.** It is the design's "of that pick's home stone" changed, for the reason above. Say if you would rather keep the home stone (the long stretches then have 6 h and more with nothing to finish).

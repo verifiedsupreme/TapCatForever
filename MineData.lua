@@ -33,11 +33,13 @@ MN.N = {
   FAMILY = 0.9,                     -- Mining-family cats (Warrior, Paladin) swing 10% faster
   HOLD_MAX = 12,                    -- one press digs at most this many blocks in a row
   WHET = 0.05, WHET_MAX = 5,        -- Whetstone: +5% pick power a rank, 5 ranks a pick
-  ORE_H = 1.25,                     -- ore is this much harder than the rock around it (5-6 hits at home)
+  ORE_H = 1.25,                     -- ore is this much harder than the rock around it (5-6 hits at home down
+                                    -- to Silver Stream, 7-9 in the harder deep layers)
   DEEP = 0.25,                      -- rock gets 25% harder from the top of a layer to its bottom
   LIGHT = { 3, 4, 5, 6 },           -- the helmet lamp's light radius by rank (0..3)
   PLACE = 2,                        -- right-click places or picks up this many cells from the cat
-  TOO_HARD = 10,                    -- this many hits or more: "Too hard for your pick" (two layers too deep)
+  TOO_HARD = 2.5,                   -- "Too hard for your pick": a block takes this many times the hits (or more)
+                                    -- that the pick made for its layer takes (two layers too deep, MN.TooHard)
   WALK = 0.15, CLIMB = 0.2, FALL = 0.07,   -- seconds a cell
   TRAVEL = 2.0,                     -- Go to camp / Back to the face take at most this long
   PATH_MAX = 12000,                 -- cells a path search takes in, at most (about 35 ms at the cap in the
@@ -69,23 +71,23 @@ mat("mn_sand",    "Sand",          "INV_Misc_Dust_04",    "earth", 0.1)
 mat("mn_rough",   "Rough Stone",     "INV_Stone_04", "stone", 0.15)
 mat("mn_coarse",  "Coarse Stone",    "INV_Stone_02", "stone", 0.15)
 mat("mn_heavy",   "Heavy Stone",     "INV_Stone_07", "stone", 0.15)
-mat("mn_solid",   "Solid Stone",     "INV_Stone_10", "stone", 0.15)
-mat("mn_dense",   "Dense Stone",     "INV_Stone_09", "stone", 0.15)
-mat("mn_blackrock", "Blackrock Chunk", "INV_Stone_15", "stone", 0.15)
+mat("mn_solid",   "Solid Stone",     "INV_Stone_10", "stone", 0.2)
+mat("mn_dense",   "Dense Stone",     "INV_Stone_09", "stone", 0.25)
+mat("mn_blackrock", "Blackrock Chunk", "INV_Stone_15", "stone", 0.25)
 -- seams and ore
 mat("mn_coal",      "Coal",           "INV_Misc_Orb_01",  "ore", 0.3)
 mat("mn_salt",      "Rock Salt",      "INV_Misc_Dust_06", "ore", 0.6)
-mat("mn_brimstone", "Brimstone",      "INV_Misc_Dust_05", "ore", 0.3)
+mat("mn_brimstone", "Brimstone",      "INV_Misc_Dust_05", "ore", 0.45)
 mat("mn_copper",    "Copper Ore (dug)",     "INV_Ore_Copper_01",       "ore", 0.5, { dug = "copper" })
 mat("mn_tin",       "Tin Ore (dug)",        "INV_Ore_Tin_01",          "ore", 0.5,   { dug = "tin" })
 mat("mn_silver",    "Silver Ore (dug)",     "INV_Stone_16",            "ore", 0.65,   { dug = "silver" })
 mat("mn_iron",      "Iron Ore (dug)",       "INV_Ore_Iron_01",         "ore", 0.5,   { dug = "iron" })
 mat("mn_gold",      "Gold Ore (dug)",       "INV_Ore_Copper_01",       "ore", 0.65,   { dug = "gold" })
-mat("mn_mithril",   "Mithril Ore (dug)",    "INV_Ore_Mithril_02",      "ore", 0.5,   { dug = "mithril" })
-mat("mn_truesilver", "Truesilver Ore (dug)", "INV_Ore_Truesilver_01",  "ore", 0.7,   { dug = "truesilver" })
-mat("mn_thorium",   "Thorium Ore (dug)",    "INV_Ore_Thorium_02",      "ore", 0.5,   { dug = "thorium" })
-mat("mn_darkiron",  "Dark Iron Ore (dug)",  "INV_Ore_Mithril_01",      "ore", 0.5,  { dug = "darkiron" })
-mat("mn_arcane",    "Arcane Crystal (dug)", "INV_Misc_Gem_Crystal_01", "ore", 4,  { dug = "arcane" })
+mat("mn_mithril",   "Mithril Ore (dug)",    "INV_Ore_Mithril_02",      "ore", 0.65,   { dug = "mithril" })
+mat("mn_truesilver", "Truesilver Ore (dug)", "INV_Ore_Truesilver_01",  "ore", 0.9,   { dug = "truesilver" })
+mat("mn_thorium",   "Thorium Ore (dug)",    "INV_Ore_Thorium_02",      "ore", 0.8,   { dug = "thorium" })
+mat("mn_darkiron",  "Dark Iron Ore (dug)",  "INV_Ore_Mithril_01",      "ore", 0.8,  { dug = "darkiron" })
+mat("mn_arcane",    "Arcane Crystal (dug)", "INV_Misc_Gem_Crystal_01", "ore", 6,  { dug = "arcane" })
 -- gems
 mat("mn_malachite",  "Malachite",          "INV_Misc_Gem_Emerald_03",  "gems", 2)
 mat("mn_tigerseye",  "Tigerseye",          "INV_Misc_Gem_Opal_03",     "gems", 3)
@@ -287,17 +289,17 @@ MN.LAYERS = {
     ores = { { "o_iron", 0.07 }, { "o_gold", 0.012 }, { "o_tin", 0.015 } }, seams = { { "s_coal", 0.025 } },
     gems = { { "g_jade", 2 }, { "g_citrine", 1 }, { "g_moonstone", 2 } }, gemRate = 0.008,
     caves = { 0, 2 }, water = 0.2, lava = 0, tiles = 4, color = { 0.45, 0.55, 0.68 } },
-  { key = "uldaman", name = "Uldaman Excavation", short = "Uldaman", the = true, top = 156, bottom = 205, H = { 20, 25 }, stone = "mn_solid",
+  { key = "uldaman", name = "Uldaman Excavation", short = "Uldaman", the = true, top = 156, bottom = 205, H = { 30, 37.5 }, stone = "mn_solid",
     rock = { { "slate", 100 } },
     ores = { { "o_mithril", 0.065 }, { "o_truesilver", 0.012 }, { "o_gold", 0.012 } }, seams = { { "s_coal", 0.02 } },
     gems = { { "g_aquamarine", 3 }, { "g_citrine", 2 } }, gemRate = 0.008,
     caves = { 0, 2 }, water = 0.1, lava = 0, tiles = 5, color = { 0.66, 0.36, 0.26 } },
-  { key = "cauldron", name = "The Cauldron", short = "Cauldron", top = 206, bottom = 255, H = { 36, 45 }, stone = "mn_dense",
+  { key = "cauldron", name = "The Cauldron", short = "Cauldron", top = 206, bottom = 255, H = { 63, 78.75 }, stone = "mn_dense",
     rock = { { "basalt", 100 } },
     ores = { { "o_thorium", 0.065 }, { "o_truesilver", 0.01 }, { "o_arcane", 0.002 } }, seams = { { "s_brimstone", 0.02 } },
     gems = { { "g_opal", 3 }, { "g_emerald", 2 }, { "g_sapphire", 2 }, { "g_diamond", 1 } }, gemRate = 0.008,
     caves = { 0, 2 }, water = 0, lava = 0.35, tiles = 6, color = { 0.3, 0.26, 0.24 } },
-  { key = "brd", name = "Blackrock Depths", short = "Blackrock Depths", top = 256, bottom = 305, H = { 65, 81 }, stone = "mn_blackrock",
+  { key = "brd", name = "Blackrock Depths", short = "Blackrock Depths", top = 256, bottom = 305, H = { 104, 130 }, stone = "mn_blackrock",
     rock = { { "blackrock", 100 } },
     ores = { { "o_darkiron", 0.06 }, { "o_thorium", 0.025 } }, seams = { { "s_brimstone", 0.02 } },
     gems = { { "g_diamond", 1 }, { "g_emerald", 1 }, { "g_sapphire", 1 } }, gemRate = 0.006,
@@ -346,19 +348,21 @@ end
 
 ---------------------------------------------------------------- picks and the upgrade lines (design 5)
 -- Not called "Pickaxe": Professions.lua already has the Copper to Titanium Pickaxe hand tools. home: the
--- layer the pick is made for; stone: its home stone (the Whetstone's cost). cost: made at the camp's
--- Smelter, only from mine goods.
+-- layer the pick is made for; stone: its home stone. whet: the stone its Whetstone takes, the stone of the
+-- layer under its home, where the pick digs for the next pick's ore (the Old Kobold Pick's is its own Rough
+-- Stone, which a new cat has; the Shadowforge Pick has no layer under it). So the ranks come one by one
+-- through each pick's stretch. cost: made at the camp's Smelter, only from mine goods.
 MN.PICKS = {
-  { key = "kobold",  name = "Old Kobold Pick",   power = 1,   home = 2, stone = "mn_rough" },
-  { key = "miner",   name = "Miner's Pick",      power = 1.8, home = 3, stone = "mn_coarse", smelter = 1,
+  { key = "kobold",  name = "Old Kobold Pick",   power = 1,   home = 2, stone = "mn_rough", whet = "mn_rough" },
+  { key = "miner",   name = "Miner's Pick",      power = 1.8, home = 3, stone = "mn_coarse", whet = "mn_heavy", smelter = 1,
     cost = { mn_bar_bronze = 160, mn_rough = 120 } },
-  { key = "tunnel",  name = "Tunneler's Pick",   power = 3.2, home = 4, stone = "mn_heavy", smelter = 2,
+  { key = "tunnel",  name = "Tunneler's Pick",   power = 3.2, home = 4, stone = "mn_heavy", whet = "mn_solid", smelter = 2,
     cost = { mn_bar_iron = 1200, mn_bar_steel = 215, mn_coarse = 540 } },
-  { key = "dwarven", name = "Dwarven Pick",      power = 6,   home = 5, stone = "mn_solid", smelter = 2,
+  { key = "dwarven", name = "Dwarven Pick",      power = 6,   home = 5, stone = "mn_solid", whet = "mn_dense", smelter = 2,
     cost = { mn_bar_mithril = 1550, mn_bar_steel = 300, mn_bar_gold = 140, mn_heavy = 2000 } },
-  { key = "titan",   name = "Titan-Forged Pick", power = 11,  home = 6, stone = "mn_dense", smelter = 3,
+  { key = "titan",   name = "Titan-Forged Pick", power = 11,  home = 6, stone = "mn_dense", whet = "mn_blackrock", smelter = 3,
     cost = { mn_bar_thorium = 1350, mn_bar_truesilver = 120, mn_solid = 2650 } },
-  { key = "shadow",  name = "Shadowforge Pick",  power = 20,  home = 7, stone = "mn_blackrock", smelter = 3,
+  { key = "shadow",  name = "Shadowforge Pick",  power = 20,  home = 7, stone = "mn_blackrock", whet = "mn_blackrock", smelter = 3,
     cost = { mn_arcane = 26, mn_darkiron = 780, mn_bar_thorium = 700, mn_dense = 6000 } },
 }
 -- (smelter: the Smelter level a pick is made at, the one that makes its bars)
@@ -373,11 +377,11 @@ MN.UPGRADES = {
   { key = "haft", name = "Strong Haft", ranks = 3, station = "smelter",
     costs = { { mn_bar_bronze = 120 }, { mn_bar_steel = 160 }, { mn_bar_thorium = 240 } } },
 }
--- the Whetstone's cost tables, made once (100/200/300/400/500 of the pick's home stone)
+-- the Whetstone's cost tables, made once (100/200/300/400/500 of the pick's whet stone)
 MN.WHET_COSTS = {}
 for _, p in ipairs(MN.PICKS) do
   local t = {}
-  for r = 1, MN.N.WHET_MAX do t[r] = { [p.stone] = 100 * r } end
+  for r = 1, MN.N.WHET_MAX do t[r] = { [p.whet] = 100 * r } end
   MN.WHET_COSTS[p.key] = t
 end
 MN.UPGRADE_BY_KEY = {}
@@ -392,6 +396,21 @@ end
 function MN.Power(pickIndex, whet)
   local p = MN.PICKS[pickIndex or 1] or MN.PICKS[1]
   return p.power * (1 + MN.N.WHET * min(MN.N.WHET_MAX, max(0, whet or 0)))
+end
+-- the pick made for layer L (the Old Kobold Pick for the Topsoil and the Copper Seams)
+function MN.HomePick(L)
+  for _, p in ipairs(MN.PICKS) do if p.home >= (L or 1) then return p end end
+  return MN.PICKS[#MN.PICKS]
+end
+-- "Too hard for your pick": block id at row r of layer L takes hits, and that is TOO_HARD times (or more) what
+-- the pick made for its layer takes there without a Whetstone. Relative, so it reads the same in every layer
+-- however hard the deep rock is: one layer too deep never is, two layers too deep always is.
+function MN.TooHard(id, r, L, hits)
+  local d = MN.BLOCKS[id]
+  local H = MN.BlockH(id, r, L)
+  if not d or H == huge or not hits then return false end
+  local home = MN.HomePick(d.kind == "rock" and d.layer or L)
+  return hits >= MN.N.TOO_HARD * MN.Hits(H, home.power)
 end
 
 ---------------------------------------------------------------- things a cat places (right-click)
@@ -450,9 +469,9 @@ MN.USES = {
   mn_clay = "Bricks, candles, Mortar, the Clay Furnace and the Kiln, the fish pond, Clay Ochre dye", mn_gravel = "Mortar, Clay Ochre dye",
   mn_flint = "the flagstone path, Hide and Hunt Lodge work orders",
   mn_sand = "Glass, Mortar", mn_rough = "Cut Stone, the camp's first buildings, the Miner's Pick, the first Whetstone",
-  mn_coarse = "Cut Stone, the Tunneler's Pick, the Brick Furnace, the Whetstone", mn_heavy = "Cut Stone, Heavy Sharpening Stones, the Dwarven Pick, the Whetstone",
+  mn_coarse = "Cut Stone, the Tunneler's Pick, the Brick Furnace, the Kiln", mn_heavy = "Cut Stone, Heavy Sharpening Stones, the Dwarven Pick, the Whetstone",
   mn_solid = "Cut Stone, Solid Sharpening Stones, the Titan-Forged Pick, the Titan Pillar, the Whetstone", mn_dense = "Cut Stone, the Shadowforge Pick, the Whetstone",
-  mn_blackrock = "Cut Stone, the Whetstone of the Shadowforge Pick",
+  mn_blackrock = "Cut Stone, the Whetstone of the Titan-Forged and Shadowforge Picks",
   mn_coal = "Steel Bars, Bricks, Glass, candles, Coal Black dye", mn_salt = "Salted Armor Kits, salted dishes, spices, work orders",
   mn_brimstone = "the Dwarven Forge, Thorium Brotherhood work orders",
   mn_copper = "Copper and Bronze Bars", mn_tin = "Tin and Bronze Bars", mn_silver = "Silver Bars", mn_iron = "Iron and Steel Bars",
@@ -481,11 +500,11 @@ MN.USES = {
 -- whole line above)
 MN.USES_SHORT = {
   mn_rough = "Cut Stone, builds, a pick, the Whetstone",
-  mn_coarse = "Cut Stone, a pick, a build, the Whetstone",
+  mn_coarse = "Cut Stone, a pick, builds",
   mn_heavy = "Cut Stone, Sharpening Stones, a pick, the Whetstone",
   mn_solid = "Cut Stone, a pick, a pillar, the Whetstone",
   mn_dense = "Cut Stone, a pick, the Whetstone",
-  mn_blackrock = "Cut Stone, the last Whetstone",
+  mn_blackrock = "Cut Stone, the last two Whetstones",
   mn_bar_iron = "Steel, Lanterns, a pick, a build, decor",
   mn_bar_steel = "two picks, the Strong Haft, a build, decor",
   mn_bar_mithril = "a pick, the Dwarven Forge, a pillar",
