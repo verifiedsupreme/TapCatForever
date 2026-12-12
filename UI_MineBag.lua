@@ -263,6 +263,9 @@ function TCF.UI.MineBagTip(tt, r)
   -- (M4) what it sells for, and the row's Keep amount
   local each = TCF.UI.MineSellPreview(key, 1)
   tt:AddLine(string.format("Sells for %s Trade Gold each (about %s seconds of this cat's income).", TCF.GoldStr(each, 10), TCF.UI.MineSecsText(MN.SellSecs(key))), 1, 0.82, 0.3, true)
+  -- (v2) a dug good's layer: deeper layers' goods sell for more
+  local L = MN.MAT[key] and MN.MAT[key].secs and MN.GOOD_LAYER and MN.GOOD_LAYER[key]
+  if L and MN.LAYERS[L] then tt:AddLine(string.format("Mostly found in %s. Goods from deeper layers sell for more.", MN.LayerInText(L)), 0.8, 0.8, 0.8, true) end
   local keep = TCF:MineKeep(key)
   if keep then tt:AddLine(string.format("Keep: %s. Selling leaves that many in the Bag.", TCF.Commas(keep)), 0.8, 0.8, 0.8, true) end
   tt:AddLine("Click to sell. Send moves it to another of your cats for free.", 0.6, 0.8, 1, true)
@@ -339,7 +342,7 @@ end
 -- "0.5", "2", "1.25"
 function TCF.UI.MineSecsText(v)
   v = tonumber(v) or 0
-  if v >= 10 or math.abs(v - floor(v + 0.5)) < 0.005 then return tostring(floor(v + 0.5)) end
+  if v >= 10 or math.abs(v - floor(v + 0.5)) < 0.005 then return TCF.Commas(floor(v + 0.5)) end
   return (string.format("%.2f", v):gsub("0+$", ""):gsub("%.$", ""))
 end
 -- the Keep amounts the - and + buttons step through

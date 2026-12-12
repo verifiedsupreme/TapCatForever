@@ -1,7 +1,8 @@
 -- TapCatForever: the Fargodeep Claim and the economy (1.9.0, milestone M4, design 7.3, 7.4 and 8). Frame-free.
 --   Selling (the Bag's Mine section, UI_MineBag.lua): a good sells for seconds of the selling cat's own income
 --     (TCF:GatherIncome, before Renown; MN.SELL_FLOOR for a cat with none yet), paid through one TCF:EarnGold,
---     so Renown counts once. Bars and goods are worth 1.25 times what went into them. "Keep N" on a row sells
+--     so Renown counts once. (v2) Deeper layers' goods sell for more (MN.LayerPrice), however easily the pick
+--     breaks them. Bars and goods are worth 1.25 times what went into them. "Keep N" on a row sells
 --     everything but N; "Sell leftovers" sells what nothing in the game asks for now (TCF:MineAsked: the camp,
 --     decor not made yet, quests, Commissions, work orders and one craft of each recipe and dish).
 --   Delivery quests (Quests.lua's TCF.QUEST_DELIVERY): daily Stonemason's Order, Kiln Day, Smelter's Shift and
@@ -77,13 +78,36 @@ local function have(self, key) return floor(tonumber(self:ProfState().mats[key])
 MN.SELL_FLOOR = 2       -- Trade Gold a second: a cat with no income yet still gets something for its goods
 MN.SELL_MULT = 1.25     -- bars and goods: 1.25 times what went into them
 MN.KEEP_DEFAULT = { mn_dirt = 20 }   -- Sell leftovers keeps a little Dirt for Fill with Dirt unless a row says otherwise
+-- (v2) deeper layers sell for more: a dug good sells for its secs (MineData.lua) times its layer's price
+-- (MN.GOOD_LAYER: the layer where it is most common). However easily a pick breaks a layer, its goods keep
+-- this price; it rises with depth so that digging at a pick's home layer pays about 1.3 times what any easier
+-- layer pays that pick per active minute (an old layer breaks in one swing, about 110 blocks a minute
+-- against about 21 at home: tools/mine_sim.py --layers, notes/1.9.0/mine.md). The Topsoil and the Copper
+-- Seams are both the Old Kobold Pick's home and keep the 1.9.0 prices.
+MN.SELL_LAYER = { 1, 1, 2.8, 5.2, 14.5, 22.5, 70 }
+-- (provisional, for the layers to come: re-measure with the bot when they are made) the Magma Halls and the
+-- Molten Core 2.3 times the layer above, as the named layers step on average; every Deep 1.65 times the Deep
+-- above (a pick 30% stronger breaks the Deep above in 1.26 times fewer seconds a block, times 1.3)
+MN.SELL_NAMED_STEP, MN.SELL_DEEP_STEP, MN.SELL_NAMED_LAST = 2.3, 1.65, 9
+function MN.LayerPrice(L)
+  L = floor(tonumber(L) or 1)
+  if L < 1 then return 1 end
+  local n = #MN.SELL_LAYER
+  if L <= n then return MN.SELL_LAYER[L] end
+  local named = min(L, MN.SELL_NAMED_LAST) - n
+  local deep = max(0, L - MN.SELL_NAMED_LAST)
+  return MN.SELL_LAYER[n] * MN.SELL_NAMED_STEP ^ named * MN.SELL_DEEP_STEP ^ deep
+end
 local SECS = {}
 local function secsOf(key, depth)
   local v = SECS[key]
   if v then return v end
   local m = MN.MAT[key]
   if not m then return 0 end
-  if m.secs then SECS[key] = m.secs; return m.secs end
+  if m.secs then
+    SECS[key] = m.secs * MN.LayerPrice(MN.GOOD_LAYER[key] or 1)
+    return SECS[key]
+  end
   if depth > 8 then return 0 end
   local best
   for _, r in ipairs(MN.REFINE or {}) do
@@ -100,8 +124,51 @@ local function secsOf(key, depth)
   SECS[key] = best or 0
   return SECS[key]
 end
--- seconds of income one of a good sells for (bars and goods from their cheapest recipe)
+-- seconds of income one of a good sells for (dug goods at their layer's price, bars and goods from their
+-- cheapest recipe)
 function MN.SellSecs(key) return secsOf(key, 0) end
+
+---------------------------------------------------------------- (v2) deeper layers sell for more
+-- each dug good's layer: where it is most common (a rock's drop by its share of the layer's rock, ore, seams
+-- and gems by their share of cells, the ore's stone, the extras by their chance; the shallower layer on a tie)
+MN.GOOD_LAYER = {}
+do
+  local score = {}
+  local function add(key, L, x)
+    if not key or x <= 0 then return end
+    local t = score[key]
+    if not t then t = {}; score[key] = t end
+    t[L] = (t[L] or 0) + x
+  end
+  for L, lay in ipairs(MN.LAYERS) do
+    local total = 0
+    for _, e in ipairs(lay.rock) do total = total + e[2] end
+    for _, e in ipairs(lay.rock) do
+      local d = MN.BLOCKS[MN.B[e[1]]]
+      local share = e[2] / total
+      if d.drop then add(d.drop[1], L, share * d.drop[2]) end
+      if d.drop2 then add(d.drop2[1], L, share * d.drop2[2]) end
+      if d.extra then add(d.extra[1], L, share * d.extra[2]) end
+      if d.worm then add("mn_worm", L, share * 0.1) end
+    end
+    for _, e in ipairs(lay.ores) do
+      local d = MN.BLOCKS[MN.B[e[1]]]
+      add(d.drop[1], L, e[2])
+      add(lay.stone, L, e[2] * MN.ORE_STONE)
+    end
+    for _, e in ipairs(lay.seams) do add(MN.BLOCKS[MN.B[e[1]]].drop[1], L, e[2]) end
+    local gsum = 0
+    for _, e in ipairs(lay.gems) do gsum = gsum + e[2] end
+    for _, e in ipairs(lay.gems) do add(MN.BLOCKS[MN.B[e[1]]].drop[1], L, lay.gemRate * e[2] / gsum) end
+  end
+  for key, t in pairs(score) do
+    local best, bL = -1, nil
+    for L = 1, #MN.LAYERS do
+      if t[L] and t[L] > best + 1e-12 then best, bL = t[L], L end
+    end
+    MN.GOOD_LAYER[key] = bL
+  end
+end
 -- Trade Gold a second the cat you play earns, before Renown, never under the floor
 function TCF:MineSellIncome()
   local g = tonumber(self:GatherIncome()) or 0

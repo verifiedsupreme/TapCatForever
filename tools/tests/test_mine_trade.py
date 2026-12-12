@@ -52,9 +52,13 @@ def check(seed, load_addon):
       -- (M5) the seconds tools/mine_sim.py tuned so that digging and selling earns about a third of the income
       -- (long-game retune) the deep layers' rock takes more hits at home, so fewer blocks a minute: their
       -- stone and ore sell for more seconds each (Solid 0.2, Dense and Blackrock 0.25, Thorium and Dark Iron 0.8)
-      ck(MN.SellSecs("mn_dirt") == 0.1 and MN.SellSecs("mn_coarse") == 0.15 and MN.SellSecs("mn_solid") == 0.2 and MN.SellSecs("mn_blackrock") == 0.25
-        and MN.SellSecs("mn_thorium") == 0.8 and MN.SellSecs("mn_diamond") == 8, "seconds each, as tuned")
-      local function sec(k) return MN.MAT[k].secs end
+      -- (v2) times the layer's price, which rises with depth (test_mine_price.py): Coarse Stone is the Deadmines'
+      ck(MN.MAT.mn_dirt.secs == 0.1 and MN.MAT.mn_coarse.secs == 0.15 and MN.MAT.mn_solid.secs == 0.2 and MN.MAT.mn_blackrock.secs == 0.25
+        and MN.MAT.mn_thorium.secs == 0.8 and MN.MAT.mn_diamond.secs == 8, "seconds each, as tuned")
+      ck(MN.SellSecs("mn_dirt") == 0.1 and near(MN.SellSecs("mn_coarse"), 0.15 * MN.LayerPrice(3)) and near(MN.SellSecs("mn_blackrock"), 0.25 * MN.LayerPrice(7)),
+        "times the layer's price: " .. MN.SellSecs("mn_coarse"))
+      local function sec(k) return MN.SellSecs(k) end
+      local COARSE = 0.15 * MN.LayerPrice(3)
       ck(near(MN.SellSecs("mn_bar_copper"), sec("mn_copper") * 1.25), "a Copper Bar is 1.25 times its ore: " .. MN.SellSecs("mn_bar_copper"))
       ck(near(MN.SellSecs("mn_bar_bronze"), (sec("mn_copper") * 1.25 + sec("mn_tin") * 1.25) * 1.25 / 2), "Bronze: 1.25 times its two bars, for two")
       ck(near(MN.SellSecs("mn_bar_steel"), (sec("mn_iron") * 1.25 + sec("mn_coal")) * 1.25), "Steel: an Iron Bar and Coal")
@@ -71,14 +75,14 @@ def check(seed, load_addon):
       local coins0 = db.coins
       local gold, n = T:MineSellGood("mn_coarse")
       ck(n == 10 and (s.mats.mn_coarse or 0) == 0, "all ten sold")
-      ck(near(s.gold - g0, 10 * 0.15 * 100 * 2 * mon) and near(gold, s.gold - g0), "ten Coarse Stone: 10 x 0.15 s x 100 a second, Renown once (x2 at 50): " .. (s.gold - g0))
+      ck(near(s.gold - g0, 10 * COARSE * 100 * 2 * mon) and near(gold, s.gold - g0), "ten Coarse Stone: 10 x its seconds x 100 a second, Renown once (x2 at 50): " .. (s.gold - g0))
       ck(db.coins == coins0, "no TapCoins for a sale")
       -- Renown once: the same sale at Renown 0 is exactly half
       s.renown = 0
       s.mats.mn_coarse = 10
       g0 = s.gold
       T:MineSellGood("mn_coarse")
-      ck(near(s.gold - g0, 10 * 0.15 * 100 * mon), "at Renown 0: " .. (s.gold - g0))
+      ck(near(s.gold - g0, 10 * COARSE * 100 * mon), "at Renown 0: " .. (s.gold - g0))
       -- the floor: a cat with no income still gets something
       T.GatherIncome = function() return 0 end
       s.mats.mn_dirt = 100
@@ -417,6 +421,8 @@ def check(seed, load_addon):
       T:MineForget()
       db.mineLayerCoins = nil
       local m = T:Miner()
+      -- (v2) with the best pick: each layer pays the moment it is reached (test_mine_price.py: they wait for the pick)
+      m.sv.up.pick = #MN.PICKS
       local tops = m.claim.world.tops
       local function reach(L)
         local c = 4
@@ -438,6 +444,7 @@ def check(seed, load_addon):
       ck(db.coins == c0 + total, "no second time")
       T:TestBoost("minereset")
       m = T:Miner()
+      m.sv.up.pick = #MN.PICKS
       reach(2); reach(5)
       ck(db.coins == c0 + total, "a mine started over pays nothing again")
       -- dig blocks: no TapCoins
