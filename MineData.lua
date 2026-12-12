@@ -6,7 +6,9 @@
 -- the mine: only how hard the rock is slows a cat down (notes/1.9.0/mine_design.md).
 --
 -- Coordinates: (r, c) = (row, column). Row 0 is the Elwynn grass line, rows grow downwards, row -1 is
--- the surface the camp stands on. Columns run from -512 to 511, the mine mouth is column 0.
+-- the surface the camp stands on. The mine mouth is column 0. The 1.9.0 world (generator version 1) is
+-- columns -512 to 511 and rows 0 to 305; nothing else in the rules stops there (1.9.0 v2, the endless mine:
+-- the save keys and the path search allow about a million columns each way and millions of rows).
 local ADDON, TCF = ...
 local floor, ceil, max, min, huge = math.floor, math.ceil, math.max, math.min, math.huge
 
@@ -15,16 +17,30 @@ TCF.MINE = MN
 
 ---------------------------------------------------------------- the world's size
 MN.GEN = 1              -- the generator version. Frozen: version 1 always makes the same rows 0..305
-MN.SAVE = 1             -- the save format (MineSave.lua)
+MN.SAVE = 2             -- the save format (MineSave.lua; 1: the first 1.9.0 keys, converted on load)
 MN.CHUNK = 16           -- the world is made 16 x 16 cells at a time
+-- the box generator version 1 makes (the 1.9.0 world); outside it the world is bedrock for now
 MN.COL_MIN, MN.COL_MAX = -512, 511
 MN.ROW_MAX = 305        -- the last row in 1.9.0 (7 layers)
-MN.BEDROCK_ROW = 306    -- bedrock from here down (1.9.1 opens two more layers below, as a new chunk version)
+MN.BEDROCK_ROW = 306    -- bedrock from here down (until the layers below are made)
 MN.SURFACE = -1         -- the row the cat walks on above the grass
 MN.MOUTH_COL = 0        -- the mine mouth: a new cat starts on the grass above it
 MN.CAMP_COL = -3        -- the camp beside the mouth (Go to camp ends here, on the grass)
 MN.CX_MIN, MN.CX_MAX = MN.COL_MIN / MN.CHUNK, (MN.COL_MAX + 1) / MN.CHUNK - 1   -- -32 .. 31
 MN.CY_MAX = floor(MN.ROW_MAX / MN.CHUNK)                                        -- 0 .. 19
+-- (v2) the keys: a chunk is cy * 131072 + (cx + 65536), a cell r * 2097152 + (c + 1048576), both exact in Lua 5.1
+-- doubles. They hold columns -1,048,576 to 1,048,575 (about 44 hours of walking each way) and rows up to
+-- KEY_ROW_MAX; the save keeps the cat inside that, and nothing else bounds the mine but the sky.
+MN.KEY_COL_MIN, MN.KEY_COL_MAX = -1048576, 1048575
+MN.KEY_ROW_MAX = 4194303
+function MN.ChunkKey(cx, cy) return cy * 131072 + (cx + 65536) end
+function MN.KeyChunk(k) local cy = floor(k / 131072); return k - cy * 131072 - 65536, cy end
+function MN.CellKey(r, c) return r * 2097152 + (c + 1048576) end
+function MN.KeyCell(k) local r = floor(k / 2097152); return r, k - r * 2097152 - 1048576 end
+-- a cell the save can hold (rows from the grass line down)
+function MN.Inside(r, c) return r >= 0 and r <= MN.KEY_ROW_MAX and c >= MN.KEY_COL_MIN and c <= MN.KEY_COL_MAX end
+-- a cell of the 1.9.0 world (what generator version 1 makes)
+function MN.InBox(r, c) return r >= 0 and r <= MN.ROW_MAX and c >= MN.COL_MIN and c <= MN.COL_MAX end
 
 ---------------------------------------------------------------- the numbers
 MN.N = {
@@ -38,8 +54,8 @@ MN.N = {
   DEEP = 0.25,                      -- rock gets 25% harder from the top of a layer to its bottom
   LIGHT = { 3, 4, 5, 6 },           -- the helmet lamp's light radius by rank (0..3)
   PLACE = 2,                        -- right-click places or picks up this many cells from the cat
-  TOO_HARD = 2.5,                   -- "Too hard for your pick": a block takes this many times the hits (or more)
-                                    -- that the pick made for its layer takes (two layers too deep, MN.TooHard)
+  RING = 12,                        -- (v2) a block of more swings than this gets a ring and a count while it is dug
+  WEAR = 16,                        -- (v2) the blocks whose cracks the session remembers (the last one is saved)
   WALK = 0.15, CLIMB = 0.2, FALL = 0.07,   -- seconds a cell
   TRAVEL = 2.0,                     -- Go to camp / Back to the face take at most this long
   PATH_MAX = 12000,                 -- cells a path search takes in, at most (about 35 ms at the cap in the
@@ -402,15 +418,13 @@ function MN.HomePick(L)
   for _, p in ipairs(MN.PICKS) do if p.home >= (L or 1) then return p end end
   return MN.PICKS[#MN.PICKS]
 end
--- "Too hard for your pick": block id at row r of layer L takes hits, and that is TOO_HARD times (or more) what
--- the pick made for its layer takes there without a Whetstone. Relative, so it reads the same in every layer
--- however hard the deep rock is: one layer too deep never is, two layers too deep always is.
-function MN.TooHard(id, r, L, hits)
-  local d = MN.BLOCKS[id]
-  local H = MN.BlockH(id, r, L)
-  if not d or H == huge or not hits then return false end
-  local home = MN.HomePick(d.kind == "rock" and d.layer or L)
-  return hits >= MN.N.TOO_HARD * MN.Hits(H, home.power)
+-- (v2) there is no "too hard": a block takes its ceil(H / power) swings, however many.
+-- the pick a layer's first-reach TapCoins wait for: a pick at most one layer behind it (its home layer L - 1
+-- or deeper). The Old Kobold Pick pays the Copper Seams and the Deadmines; Silver Stream waits for the
+-- Miner's Pick, Blackrock Depths for the Titan-Forged Pick.
+function MN.LayerCoinsPick(L)
+  for i, p in ipairs(MN.PICKS) do if p.home >= (L or 1) - 1 then return i, p end end
+  return #MN.PICKS, MN.PICKS[#MN.PICKS]
 end
 
 ---------------------------------------------------------------- things a cat places (right-click)

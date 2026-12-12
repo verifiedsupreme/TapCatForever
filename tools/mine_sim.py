@@ -11,11 +11,12 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
           a new layer only when its goal needs that layer's goods (so a layer's day is when a goal takes the
           bot there; a player who digs down for a look reaches it sooner);
         - sees what a player sees: cells in the helmet lamp's light (and the lit kobold burrow), and digs
-          over to every ore, seam, gem, rare node and chest in the light that the game does not call "Too
-          hard for your pick" (MN.TooHard: two layers too deep, the same rule the panel and readout use),
-          and to the Clay and Gravel blocks while a goal still needs them, then on along each vein; it
-          never picks a layer to dig in whose rock is too hard for its pick (no knobs of its own: a
-          retune of the deep rock needs no change here);
+          over to every ore, seam, gem, rare node and chest in the light that it does not find too slow
+          (its own rule, kept from the 1.9.0 "Too hard for your pick" the game no longer has: a block that
+          takes 2.5 times the swings, or more, of the pick made for its layer, two layers too deep), and
+          to the Clay and Gravel blocks while a goal still needs them, then on along each vein; it never
+          picks a layer to dig in whose rock is that slow for its pick (so the measured pace did not move
+          when the game dropped the label: a block now just takes its real swings);
         - works toward the goal the NEXT card shows (MN.NextGoal): it digs in the layer that gives the
           goal's slowest good fastest, goes to camp (Go to camp, 2 s) once the Bag can finish it,
           refines what it needs ("Make all" a recipe), hands it in and goes Back to the face (2 s);
@@ -37,7 +38,15 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
       goods sell for per active second, raw and with everything that can be smelted, fired or cut
       sold as bars and goods (1.25 x what went in).
 
-Both modes take about a minute a seed.
+  python3 tools/mine_sim.py --layers [--seeds 1,2] [--minutes 15]
+      (v2, deeper layers sell for more) For each pick, with no upgrades and with every upgrade (a full
+      Whetstone, Helmet Lamp and Strong Haft): the bot strip-mines each layer from the Topsoil down to the
+      pick's home for --minutes. Prints blocks a minute and what the dug goods sell for (x the cat's income
+      per active second) in each, and how much more the home layer pays than the best easier layer (the
+      Topsoil is the Old Kobold Pick's home too, so its line has no comparison). MN.SELL_LAYER is set from
+      this: about 1.3 times on average over the seeds, never under 1.1 times.
+
+The first two modes take about a minute a seed, --layers about 30 s a seed.
 """
 import os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -212,10 +221,20 @@ end
 
 ---------------------------------------------------------------- what the bot wants and sees
 S.want = {}     -- goods a goal is short of (from the expansion below)
--- it walks past what the game calls "Too hard for your pick" (MN.TooHard: two layers too deep), as a player does
+-- (v2) the bot's own skip rule: the game has no "too hard" any more (a block takes its real swings), but the
+-- bot still walks past a block that takes 2.5 times the swings (or more) of the pick made for its layer
+-- without a Whetstone (two layers too deep), as 1.9.0's label had it, so the measured pace stays put
+local SKIP = 2.5
+local function tooSlow(id, r, L, hits)
+  local d = BLOCKS[id]
+  local H = MN.BlockH(id, r, L)
+  if not d or H == huge or not hits then return false end
+  local home = MN.HomePick(d.kind == "rock" and d.layer or L)
+  return hits >= SKIP * MN.Hits(H, home.power)
+end
 local function diggable(r, c)
-  local _, hits, hard = m:Describe(r, c)
-  return hits ~= nil and not hard
+  local _, hits = m:Describe(r, c)
+  return hits ~= nil and not tooSlow(cl:Cell(r, c), r, cl:LayerAt(r, c), hits)
 end
 local NOTICE = O.player or 1
 local function wanted(r, c)
@@ -426,13 +445,13 @@ local function layerRates(L)
 end
 local function chooseLayer(short)
   local rates, tRs = {}, {}
-  -- a layer whose rock the game calls too hard for the pick (at its middle row) is not a place to dig
+  -- a layer whose rock is too slow for the pick (the bot's own rule, at its middle row) is not a place to dig
   local hardAt, power = {}, m:Power()
   for L = 1, #MN.LAYERS do
     rates[L], tRs[L] = layerRates(L)
     local lay = MN.LAYERS[L]
     local id, mid = MN.B[lay.rock[1][1]], math.floor((lay.top + lay.bottom) / 2)
-    hardAt[L] = MN.TooHard(id, mid, L, MN.Hits(MN.BlockH(id, mid, L), power))
+    hardAt[L] = tooSlow(id, mid, L, MN.Hits(MN.BlockH(id, mid, L), power))
   end
   local worst, wL, wGood = -1, nil, nil
   for g, n in pairs(short) do
@@ -739,9 +758,12 @@ def main():
         elif a == "--player": args["player"] = float(argv[i + 1]); i += 1
         elif a == "--trace": args["trace"] = True
         elif a == "--sell": args["sell"] = True
+        elif a == "--layers": args["layers"] = True; args["minutes"] = 15.0 if "--minutes" not in argv else args["minutes"]
         else:
             print(__doc__); return 2
         i += 1
+    if args.get("layers"):
+        return layers_mode(args)
     if args["sell"]:
         return sell_mode(args)
     day = 40 * 60
@@ -798,6 +820,37 @@ def main():
                 PICKS[k - 1], avg[4], avg[0], avg[1], avg[2], avg[3]))
     sells = [r["secs"] / max(1, r["clock"]) for r in results]
     print("   sells for (x income per active second)       %.2f" % (sum(sells) / len(sells)))
+    return 0
+
+
+def layers_mode(args):
+    print("== each pick in each layer down to its home, %d minutes each: blocks a minute, sells for (x income)" % args["minutes"])
+    rows = {}
+    for seed in args["seeds"]:
+        for pick in range(1, 7):
+            for L in range(1, pick + 2):
+                for cfg, up in (("bare", (0, 0, 0)), ("full", (5, 3, 3))):
+                    lua = new_bot(seed, args["class"])
+                    t, secs, blocks, _ = lua.globals().SIM_SELL(pick, args["minutes"], L, *up)
+                    rows.setdefault((pick, cfg, L), []).append((blocks / (t / 60), secs / t))
+    names = {}
+    lua = H.load_addon()
+    for pick in range(1, 7):
+        names[pick] = lua.eval("TapCatForever.MINE.PICKS")[pick].name
+    for pick in range(1, 7):
+        home = pick + 1
+        for cfg in ("bare", "full"):
+            parts = []
+            for L in range(1, home + 1):
+                r = rows[(pick, cfg, L)]
+                parts.append("L%d %3.0f/min %5.2fx" % (L, sum(x[0] for x in r) / len(r), sum(x[1] for x in r) / len(r)))
+            ratios = []
+            if pick > 1:
+                for i in range(len(args["seeds"])):
+                    h = rows[(pick, cfg, home)][i][1]
+                    ratios.append(h / max(rows[(pick, cfg, L)][i][1] for L in range(1, home)))
+            tail = ("  home pays x%.2f the best easier layer (lowest seed x%.2f)" % (sum(ratios) / len(ratios), min(ratios))) if ratios else ""
+            print("   %-18s %-4s %s%s" % (names[pick], cfg, "  ".join(parts), tail))
     return 0
 
 

@@ -9,7 +9,7 @@
 #     trail, Simple drops lands them at once; "Last finds this trip" counts them
 #   - the first time a good drops a card says what it is for (once); the first-five-minutes hints follow
 #     the cat (dig, hold, lamp)
-#   - the readout names the hovered block, its hits (and hits left) and its drops
+#   - the readout names the hovered block, its swings (and swings left) and its drops
 #   - the side panel: NEXT (Clay Furnace first), the pick card, the depth bar and the things to place
 #   - the Map draws the dug tunnels as rectangles (a shaft is one piece), never leaves a tunnel out (a
 #     40,000-cell dig, and a coarser map past the cap), and zooms with the wheel
@@ -103,7 +103,7 @@ def check(seed, load_addon):
       local cr, cc, inside = U.CursorCell()
       ck(inside and cr == m.r + 1 and cc == m.c, "the cursor finds the grass under the cat: " .. tostring(cr) .. "," .. tostring(cc))
       frame(0.05)
-      ck((v.statusText or ""):find("Elwynn grass, 1 hit, drops 1 Dirt", 1, true) == 1, "the readout: " .. tostring(v.statusText))
+      ck((v.statusText or ""):find("Elwynn grass, 1 swing, drops 1 Dirt", 1, true) == 1, "the readout: " .. tostring(v.statusText))
       ck(v.hintText == U.HINTS.dig, "the first hint: " .. tostring(v.hintText))
       local held = true
       IsMouseButtonDown = function() return held end
@@ -303,9 +303,10 @@ def check(seed, load_addon):
       ck(v.nextTitle:GetText() == "NEXT: Clay Furnace" and v.nextBars[1]:IsShown() and v.nextBars[2]:IsShown() and not v.nextBars[3]:IsShown(),
         "NEXT: the Clay Furnace with its two materials: " .. tostring(v.nextTitle:GetText()))
       ck((v.nextBars[1].text:GetText() or ""):find("Clay", 1, true) or (v.nextBars[1].text:GetText() or ""):find("Rough Stone", 1, true), "a material bar: " .. tostring(v.nextBars[1].text:GetText()))
-      ck(v.pickName:GetText() == "Old Kobold Pick" and (v.hitsBelow:GetText() or ""):find("hits", 1, true), "the pick card: " .. tostring(v.hitsBelow:GetText()))
-      ck((v.hitsWarn:GetText() or "") == "", "no warning in the Topsoil")
-      ck((v.hudPick:GetText() or ""):find("Dirt 1 hit,", 1, true) and not (v.hudPick:GetText() or ""):find(" 1 hits", 1, true), "the HUD says 1 hit: " .. tostring(v.hudPick:GetText()))
+      ck(v.pickName:GetText() == "Old Kobold Pick" and (v.hitsBelow:GetText() or ""):find("swings.", 1, true), "the pick card: " .. tostring(v.hitsBelow:GetText()))
+      ck((v.hitsHere:GetText() or ""):find("Here: 1 swing.", 1, true), "the Topsoil: one swing: " .. tostring(v.hitsHere:GetText()))
+      ck(v.hitsWarn == nil, "(v2) no warning line: a block takes its real swings")
+      ck((v.hudPick:GetText() or ""):find("Dirt 1 swing,", 1, true) and not (v.hudPick:GetText() or ""):find(" 1 swings", 1, true), "the HUD says 1 swing: " .. tostring(v.hudPick:GetText()))
       -- design 9.6: the Miner's Pick comes right after the Clay Furnace
       ck(MN.NextGoal({ camp = { smelter = 1 }, up = { pick = 1 } }) == "Miner's Pick", "after the Clay Furnace: the Miner's Pick")
       m.sv.up.pick = 1
@@ -313,18 +314,31 @@ def check(seed, load_addon):
       m.claim:SetDug(150, 0, true)
       m:Teleport(150, 0)
       U.RefreshPanel()
-      ck((v.hitsWarn:GetText() or ""):find("Too hard for your pick", 1, true) and (v.hitsHere:GetText() or ""):find("Granite here: %d+ hits"),
-        "two layers too deep: too hard, on a line of its own: " .. tostring(v.hitsHere:GetText()) .. " / " .. tostring(v.hitsWarn:GetText()))
-      -- the hit lines use the short layer names, so they fit 200 px (about 5.4 px a letter); since the
-      -- long-game retune an old pick deep down can take over 99 hits (the Old Kobold Pick: 104-130 in
-      -- Blackrock Depths)
-      for i = 1, #MN.LAYERS - 1 do
-        local L, nb = MN.LAYERS[i], MN.LAYERS[i + 1]
-        local rock = MN.BLOCKS[MN.B[L.rock[1][1]]].name
-        ck(#(rock .. " here: 999 hits") * 5.4 <= 200 and #(nb.short .. " below: 999-999 hits") * 5.4 <= 200, "the hit lines fit: layer " .. i)
+      -- (v2) two layers too deep: just more swings, the range over the layer's rock
+      ck((v.hitsHere:GetText() or ""):find("Here: 11%-14 swings%.") and (v.hitsBelow:GetText() or ""):find("Below, Uldaman: 30%-38 swings%."),
+        "two layers too deep: more swings, no label: " .. tostring(v.hitsHere:GetText()) .. " / " .. tostring(v.hitsBelow:GetText()))
+      -- the hit lines fit 200 px (about 5.4 px a letter, UM.HIT_LINE_CHARS), with an old pick deep down too (the Old
+      -- Kobold Pick: 104-130 in Blackrock Depths; a long line takes the layer's first word)
+      ck(U.HIT_LINE_CHARS * 5.4 <= 200, "the hit line budget fits 200 px")
+      for p = 1, #MN.PICKS do
+        for i = 1, #MN.LAYERS do
+          local hereLine = "Here: " .. U.SwingsRange(U.LayerSwings(i, MN.Power(p, 0))) .. "."
+          ck(#hereLine <= U.HIT_LINE_CHARS, "the here line fits: " .. hereLine)
+        end
       end
-      ck(#"Too hard for your pick below" * 5.4 <= 200, "the warning fits")
-      ck((v.depthText:GetText() or ""):find("layer 4 of 7", 1, true), "the depth bar: " .. tostring(v.depthText:GetText()))
+      m.sv.up.pick = 1
+      m:Teleport(260, 0)
+      m.claim:SetDug(230, 0, true); m:Teleport(230, 0)
+      U.RefreshPanel()
+      local below = (v.hitsBelow:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+      ck(#below <= U.HIT_LINE_CHARS and below:find("104%-130 swings"), "the long below line fits: " .. below)
+      -- the depth line: a layer reached before its pick says which pick pays its TapCoins (two lines at most)
+      ck((v.depthText:GetText() or ""):find("The Miner's Pick pays the 6,?000 TapCoins for Silver Stream%."), "the depth line: " .. tostring(v.depthText:GetText()))
+      local plain = (v.depthText:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+      ck(#plain * 5.4 <= 400, "the TapCoins line takes two lines at most: " .. plain)
+      T.db.mineLayerCoins = { true, true, true, true, true, true, true }
+      U.RefreshPanel()
+      ck((v.depthText:GetText() or ""):find("layer 6 of 7", 1, true), "the depth bar: " .. tostring(v.depthText:GetText()))
       m:Teleport(-1, 0)
       ck(T:TestBoost("minepicks"), "every pick")
       U.RefreshPanel()
@@ -369,7 +383,7 @@ def check(seed, load_addon):
             n = n + 1
             cells[n] = key
             local cy, cx = math.floor(r / 16), math.floor(c / 16)
-            local ck2 = cy * 64 + (cx - MN.CX_MIN)
+            local ck2 = MN.ChunkKey(cx, cy)
             cl:Bits("dug", ck2)[(r - cy * 16) * 16 + (c - cx * 16)] = true
             touched[ck2] = true
           end
@@ -379,7 +393,7 @@ def check(seed, load_addon):
           elseif x < 0.25 then dr, dc = -1, 0 end
           r, c = math.max(0, math.min(300, r + dr)), math.max(-500, math.min(500, c + dc))
         end
-        for k2 in pairs(touched) do cl:Write("dug", k2) end
+        for k2 in pairs(touched) do cl:Write(k2) end
         local function covered(grain)
           local cov = {}
           for k2 = 1, mp.nRuns do

@@ -6,21 +6,25 @@
 --                      M:GoCamp()  M:BackToFace()  M:Place(key, r, c)  M:PickUp(r, c)  M:Select(key)
 --                      M:CatPos() -> r, c (fractional while it moves)  M:PopEvents() -> list, n
 --                      M:Power()  M:SwingTime()  M:HitsAt(r, c)  M:Describe(r, c)  M:LightRadius()
+--                      M:DamageAt(r, c)  M:Wear(i)  M:ForgetWear()
 -- The rules (design section 2): a left-click on a block next to the cat is one swing; holding keeps
 -- swinging, and when the block breaks the cat steps in and keeps going the same way (down sinks a shaft,
 -- sideways drives a tunnel, up hangs a ladder in every cell), at most 12 blocks a press. A click further
 -- away walks there along the tunnels first. Right-click within 2 cells places the selected thing (a
 -- ladder, free and unlimited; a lamp; Fill with Dirt) or picks a placed one up again with a full refund.
--- Falls are free and do no harm. Hits = ceil(H / power), one swing takes 0.40 s (Strong Haft: down to
--- 0.32 s), Mining-family cats swing 10% faster. Every block drops something into the digging cat's own
--- Bag (s.mats), with extras fixed per cell by the seed; rare nodes give that cat's family a rare find.
+-- Falls are free and do no harm. Swings = ceil(H / power), however many (v2: there is no "too hard", a
+-- block far below the pick just takes a lot of swings); one swing takes 0.40 s (Strong Haft: down to
+-- 0.32 s), Mining-family cats swing 10% faster. The cracks are remembered: the last N.WEAR blocks the cat
+-- hit this session keep their swings, and the one it was working on is saved (sv.wear). Every block drops
+-- something into the digging cat's own Bag (s.mats), with extras fixed per cell by the seed; rare nodes give
+-- that cat's family a rare find.
 -- There is no timer, energy, hazard, creature or daily cap.
 local ADDON, TCF = ...
 local MN = TCF.MINE
 local N = MN.N
 local floor, min, max, abs, huge = math.floor, math.min, math.max, math.abs, math.huge
 local BLOCKS, B = MN.BLOCKS, MN.B
-local COL_MIN, COL_MAX, SURFACE = MN.COL_MIN, MN.COL_MAX, MN.SURFACE
+local COL_MIN, COL_MAX, SURFACE = MN.COL_MIN, MN.COL_MAX, MN.SURFACE   -- (the 1.9.0 box: only the boosts use it)
 
 ---------------------------------------------------------------- the account's mine
 function TCF:MineState()
@@ -63,6 +67,8 @@ function MN.NewMiner(T, claim)
     pathR = {}, pathC = {}, pathN = 0, pathI = 0, stepT = 0, stepDur = 0, fromR = 0, fromC = 0, moving = false, travel = false,
     swinging = false, sr = 0, sc = 0, swingT = 0, swingDur = 0,
     dmgR = nil, dmgC = nil, dmg = 0,
+    -- (v2) the cracks of the last N.WEAR blocks hit this session: a ring of { r, c, n } rows, reused
+    wearR = {}, wearC = {}, wearN = {}, nWear = 0, wearAt = 0,
     held = false, fresh = false, holdCount = 0, dirR = 0, dirC = 0, replans = 0,
     iKind = nil, iR = 0, iC = 0,
     selected = "ladder",
@@ -70,17 +76,23 @@ function MN.NewMiner(T, claim)
   }, Miner)
   -- a cat saved inside rock (a broken save) goes back to the camp
   if not m:Passable(m.r, m.c) then m.r, m.c = SURFACE, MN.CAMP_COL end
+  -- the block it was working on when the game last saved keeps its cracks
+  local w = sv.wear
+  if type(w) == "table" and MN.Diggable(claim:Cell(w[1], w[2])) then
+    m:AddWear(w[1], w[2], w[3])
+    m.dmgR, m.dmgC, m.dmg = w[1], w[2], w[3]
+  end
   return m
 end
 
 ---------------------------------------------------------------- events for the screen (a pool, no garbage)
 local EV_MAX = 64
-function Miner:Emit(kind, r, c, a, b)
+function Miner:Emit(kind, r, c, a, b, x)
   local n = min(EV_MAX, self.evN + 1)
   self.evN = n
   local e = self.ev[n]
   if not e then e = {}; self.ev[n] = e end
-  e.kind, e.r, e.c, e.a, e.b = kind, r, c, a, b
+  e.kind, e.r, e.c, e.a, e.b, e.x = kind, r, c, a, b, x
 end
 function Miner:PopEvents()
   local n = self.evN
@@ -91,7 +103,7 @@ end
 ---------------------------------------------------------------- the world around the cat
 function Miner:Cell(r, c) return self.claim:Cell(r, c) end
 function Miner:Passable(r, c)
-  if r < SURFACE or c < COL_MIN or c > COL_MAX then return false end
+  if r < SURFACE then return false end
   return MN.Passable(self.claim:Cell(r, c))
 end
 -- the cat stands here: on something solid, on a ladder, or on top of one
@@ -114,7 +126,7 @@ function Miner:HitsAt(r, c)
   local id = self.claim:Cell(r, c)
   return MN.Hits(MN.BlockH(id, r, self.claim:LayerAt(r, c)), self:Power())
 end
--- what the panel says about a cell: name, hits (nil when it can't be dug), too hard for the pick
+-- what the panel says about a cell: name, swings (nil when it can't be dug)
 function Miner:Describe(r, c)
   local id = self.claim:Cell(r, c)
   local d = BLOCKS[id]
@@ -123,10 +135,53 @@ function Miner:Describe(r, c)
     local name = d and d.name or "?"
     if self.claim:Ladder(r, c) then name = "Ladder" end
     if placed and MN.PLACE_BY_CODE[placed] then name = MN.PLACE_BY_CODE[placed].name end
-    return name, nil, false
+    return name, nil
   end
-  local hits = self:HitsAt(r, c)
-  return d.name, hits, MN.TooHard(id, r, self.claim:LayerAt(r, c), hits)
+  return d.name, self:HitsAt(r, c)
+end
+
+---------------------------------------------------------------- (v2) the cracks the cat leaves
+-- the swings block (r, c) has taken (0: none remembered)
+function Miner:DamageAt(r, c)
+  local R, C = self.wearR, self.wearC
+  for i = 1, self.nWear do
+    if R[i] == r and C[i] == c then return self.wearN[i] end
+  end
+  return 0
+end
+-- the i-th remembered block: r, c, swings (for the screen)
+function Miner:Wear(i) return self.wearR[i], self.wearC[i], self.wearN[i] end
+-- sets the swings block (r, c) has taken (0 forgets it); the oldest of N.WEAR goes when a new one comes
+function Miner:AddWear(r, c, n)
+  local R, C, W = self.wearR, self.wearC, self.wearN
+  local k = self.nWear
+  for i = 1, k do
+    if R[i] == r and C[i] == c then
+      if n > 0 then W[i] = n; return end
+      -- forgotten: the last row fills its place
+      R[i], C[i], W[i] = R[k], C[k], W[k]
+      R[k], C[k], W[k] = nil, nil, nil
+      self.nWear = k - 1
+      return
+    end
+  end
+  if n <= 0 then return end
+  if k < N.WEAR then
+    k = k + 1
+    self.nWear = k
+    R[k], C[k], W[k] = r, c, n
+  else
+    -- full: the oldest place is taken (wearAt walks round the rows)
+    local i = self.wearAt % N.WEAR + 1
+    self.wearAt = i
+    R[i], C[i], W[i] = r, c, n
+  end
+end
+function Miner:ForgetWear()
+  for i = 1, self.nWear do self.wearR[i], self.wearC[i], self.wearN[i] = nil, nil, nil end
+  self.nWear, self.wearAt = 0, 0
+  self.dmgR, self.dmgC, self.dmg = nil, nil, 0
+  self.sv.wear = nil
 end
 -- the cat's place on screen: fractional while a step is under way
 function Miner:CatPos()
@@ -147,10 +202,16 @@ function Miner:Busy() return self.moving or self.swinging end
 local qR, qC, par, seen, cell, probed, nProbed = {}, {}, {}, {}, {}, {}, 0
 local tmpR, tmpC = {}, {}
 local BIG = 4096
-local function nkey(r, c) return (r + 2) * 1100 + (c - COL_MIN + 2) end
+-- (v2) keys relative to where the search starts, so it works anywhere in an endless mine: (dr + 16384) *
+-- 32768 + (dc + 16384), the cell below is k + 32768. N.PATH_MAX (12,000 cells) keeps a search well inside
+-- the 16,384 cells each way the key allows.
+local SPAN, HALF = 32768, 16384
+local LIM = HALF - 4   -- (a search never queues a cell this far from its start: hops across holes go 2 a step)
+local R0, C0 = 0, 0
+local function nkey(r, c) return (r - R0 + HALF) * SPAN + (c - C0 + HALF) end
 local NB = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 }, { -1, -1 }, { -1, 1 }, { 0, -2 }, { 0, 2 } }
 local function info(m, r, c)
-  local k = (r + 2) * 1100 + (c - COL_MIN + 2)
+  local k = (r - R0 + HALF) * SPAN + (c - C0 + HALF)
   local v = cell[k]
   if not v then
     v = m.claim:Way(r, c)
@@ -162,8 +223,8 @@ local function info(m, r, c)
 end
 -- Miner:Supported through the cache: something solid below, a ladder here or below
 local function holds(m, r, c)
-  local k = (r + 2) * 1100 + (c - COL_MIN + 2)
-  local b = cell[k + 1100] or info(m, r + 1, c)
+  local k = (r - R0 + HALF) * SPAN + (c - C0 + HALF)
+  local b = cell[k + SPAN] or info(m, r + 1, c)
   return b ~= 1 or (cell[k] or info(m, r, c)) == 2
 end
 local function forget(tail)
@@ -178,6 +239,7 @@ local function forget(tail)
   end
   nProbed = 0
 end
+MN.PathKey = function(r, c, r0, c0) return (r - r0 + HALF) * SPAN + (c - c0 + HALF) end
 
 -- mode "at": reach (tr, tc); "dig": stand next to (tr, tc) on something; nearest: settle for the cell
 -- closest to the target when it can't be reached. Returns the path's length (0: already there) or nil.
@@ -191,6 +253,7 @@ function Miner:Search(r0, c0, tr, tc, mode, nearest)
     end
     if not any then return nil end
   end
+  R0, C0 = r0, c0
   local head, tail = 1, 1
   qR[1], qC[1] = r0, c0
   local k0 = nkey(r0, c0)
@@ -214,7 +277,7 @@ function Miner:Search(r0, c0, tr, tc, mode, nearest)
         local dr, dc = NB[j][1], NB[j][2]
         local nr, nc = r + dr, c + dc
         local nk = nkey(nr, nc)
-        local nv = not seen[nk] and (cell[nk] or info(self, nr, nc)) or 0
+        local nv = not seen[nk] and abs(nc - C0) < LIM and abs(nr - R0) < LIM and (cell[nk] or info(self, nr, nc)) or 0
         if nv ~= 0 then
           local ok = true
           if dr == -1 and dc == 0 then
@@ -237,7 +300,7 @@ function Miner:Search(r0, c0, tr, tc, mode, nearest)
       if not sup then
         local nr = r + 1
         local nk = nkey(nr, c)
-        if not seen[nk] and info(self, nr, c) ~= 0 then
+        if not seen[nk] and nr - R0 < LIM and info(self, nr, c) ~= 0 then
           seen[nk], par[nk] = true, k
           tail = tail + 1
           qR[tail], qC[tail] = nr, c
@@ -252,8 +315,8 @@ function Miner:Search(r0, c0, tr, tc, mode, nearest)
     n = 0
     while par[k] do
       n = n + 1
-      local r = floor(k / 1100) - 2
-      tmpR[n], tmpC[n] = r, k - (r + 2) * 1100 + COL_MIN - 2
+      local dr = floor(k / SPAN)
+      tmpR[n], tmpC[n] = dr - HALF + R0, k - dr * SPAN - HALF + C0
       k = par[k]
     end
   end
@@ -367,21 +430,86 @@ function Miner:Arrive()
 end
 -- the first time the account reaches a layer: TapCoins once ever (design 8). (M4) Which layers have paid is
 -- kept on the account (db.mineLayerCoins), outside the mine's own save, so a mine started over never pays again.
+-- (v2) They wait for a pick at most one layer behind (MN.LayerCoinsPick): a cat that sinks a shaft with the
+-- Old Kobold Pick sees every layer, and each layer's TapCoins come the moment its pick is made.
 function Miner:Reach(L)
   self.sv.reached[L] = true
-  local coins = MN.LAYER_COINS[L] or 0
   local T = self.T
-  local db = T.db
-  if coins > 0 and type(db) == "table" then
-    if type(db.mineLayerCoins) ~= "table" then db.mineLayerCoins = {} end
-    if db.mineLayerCoins[L] then coins = 0 else db.mineLayerCoins[L] = true end
-  end
-  if coins > 0 and T.AddCoins then T:AddCoins(coins, true) end
-  self:Emit("layer", self.r, self.c, L, coins)
+  local coins = TCF.MineLayerCoinsDue(T, L)
+  local paid = coins > 0 and MN.LayerCoinsReady(self.sv, L) and TCF.MinePayLayer(T, L) or 0
+  self:Emit("layer", self.r, self.c, L, paid, coins > 0 and paid == 0 and coins or nil)
   if T.Print then
-    T:Print(string.format("Your cat reached %s for the first time%s.", MN.LayerInText(L),
-      coins > 0 and (": +" .. TCF.Commas(coins) .. " TapCoins") or ""), true)
+    if coins > 0 and paid == 0 then
+      local _, pick = MN.LayerCoinsPick(L)
+      T:Print(string.format("Your cat reached %s for the first time. Its %s TapCoins come when you make the %s.",
+        MN.LayerInText(L), TCF.Commas(coins), pick.name), true)
+    else
+      T:Print(string.format("Your cat reached %s for the first time%s.", MN.LayerInText(L),
+        paid > 0 and (": +" .. TCF.Commas(paid) .. " TapCoins") or ""), true)
+    end
   end
+end
+-- (v2) the TapCoins layer L still has to pay this account (0: none, or paid already)
+function TCF.MineLayerCoinsDue(T, L)
+  local coins = MN.LAYER_COINS[L] or 0
+  local db = T and T.db
+  if coins > 0 and type(db) == "table" and type(db.mineLayerCoins) == "table" and db.mineLayerCoins[L] then return 0 end
+  return coins
+end
+-- the mine's pick is good enough for layer L's TapCoins
+function MN.LayerCoinsReady(sv, L)
+  local need = MN.LayerCoinsPick(L)
+  local have = type(sv) == "table" and type(sv.up) == "table" and tonumber(sv.up.pick) or 1
+  return have >= need
+end
+-- pays layer L's TapCoins once ever; -> what it paid
+function TCF.MinePayLayer(T, L)
+  local coins = TCF.MineLayerCoinsDue(T, L)
+  if coins <= 0 then return 0 end
+  local db = T.db
+  if type(db) == "table" then
+    if type(db.mineLayerCoins) ~= "table" then db.mineLayerCoins = {} end
+    db.mineLayerCoins[L] = true
+  end
+  if T.AddCoins then T:AddCoins(coins, true) end
+  return coins
+end
+-- the first layer this mine reached whose TapCoins still wait for a better pick: L, coins, the pick (nil: none)
+function TCF:MineLayerCoinsWaiting()
+  local sv = type(self.db) == "table" and type(self.db.mine) == "table" and self.db.mine or nil
+  if not sv or type(sv.reached) ~= "table" then return nil end
+  for L = 2, #MN.LAYERS do
+    if sv.reached[L] == true then
+      local coins = TCF.MineLayerCoinsDue(self, L)
+      if coins > 0 and not MN.LayerCoinsReady(sv, L) then
+        local _, pick = MN.LayerCoinsPick(L)
+        return L, coins, pick
+      end
+    end
+  end
+  return nil
+end
+-- pays every layer this mine reached whose TapCoins were waiting for the pick it has now (the camp calls it
+-- when a pick is made). -> TapCoins paid
+function TCF:MinePayWaitingLayers()
+  local sv = type(self.db) == "table" and type(self.db.mine) == "table" and self.db.mine or nil
+  if not sv or type(sv.reached) ~= "table" then return 0 end
+  local total = 0
+  for L = 2, #MN.LAYERS do
+    if sv.reached[L] == true and MN.LayerCoinsReady(sv, L) then
+      local paid = TCF.MinePayLayer(self, L)
+      if paid > 0 then
+        total = total + paid
+        if self.Print then
+          self:Print(string.format("Your %s pays the TapCoins for %s: +%s TapCoins.", (MN.PICKS[sv.up.pick] or MN.PICKS[1]).name,
+            MN.LayerInText(L), TCF.Commas(paid)), true)
+        end
+        local m = self.miner
+        if m and m.sv == sv then m:Emit("layercoins", m.r, m.c, L, paid) end
+      end
+    end
+  end
+  return total
 end
 
 ---------------------------------------------------------------- input
@@ -463,17 +591,28 @@ function Miner:LandSwing()
     self:Act()
     return
   end
-  if self.dmgR ~= r or self.dmgC ~= c then self.dmgR, self.dmgC, self.dmg = r, c, 0 end
+  -- (v2) the swings this block already took, remembered for the session (and saved for the last one)
+  if self.dmgR ~= r or self.dmgC ~= c then self.dmgR, self.dmgC, self.dmg = r, c, self:DamageAt(r, c) end
   self.dmg = self.dmg + 1
   local hits = MN.Hits(MN.BlockH(id, r, self.claim:LayerAt(r, c)), self:Power())
   self:Emit("hit", r, c, self.dmg, hits)
   if self.dmg < hits then
+    self:AddWear(r, c, self.dmg)
+    local w = self.sv.wear
+    if not w then
+      w = self.wearRow or {}
+      self.wearRow, self.sv.wear = w, w
+    end
+    w[1], w[2], w[3] = r, c, self.dmg
     -- held, or clicked again during the swing: another swing (at whatever was clicked last)
     if not (self.held or self.fresh) and same then self.iKind = nil end
     self:Act()
     return
   end
   self.dmgR, self.dmgC, self.dmg = nil, nil, 0
+  self:AddWear(r, c, 0)
+  local w = self.sv.wear
+  if w and w[1] == r and w[2] == c then self.sv.wear = nil end
   self:Break(r, c, id)
   if same and self.held then
     self.holdCount = self.holdCount + 1
@@ -724,11 +863,21 @@ if TCF.RegisterTestBoost then
   R("Mine", "minepicks", "Mine: every pick and upgrade", function(self)
     local up = self:MineState().up
     up.pick, up.whet, up.lamp, up.haft = #MN.PICKS, N.WHET_MAX, #N.LIGHT - 1, #N.HAFT - 1
+    self:MinePayWaitingLayers()
   end, { all = true })
   R("Mine", "minepicknext", "Mine: next pick", function(self)
     local up = self:MineState().up
     if up.pick >= #MN.PICKS then return false end
     up.pick, up.whet = up.pick + 1, 0
+    self:MinePayWaitingLayers()
+  end)
+  -- (v2) the cracks: every remembered block whole again
+  R("Mine", "minewearreset", "Mine: forget the cracks in the rock", function(self)
+    self:Miner():ForgetWear()
+  end)
+  -- (v2) the layers' first-reach TapCoins can be paid again (they wait for the pick, as for a new player)
+  R("Mine", "minecoinsreset", "Mine: the layer TapCoins can be earned again", function(self)
+    self.db.mineLayerCoins = nil
   end)
   -- the cat goes down to the top of the next layer (from the deepest, back to the camp)
   R("Mine", "minedeeper", "Mine: next layer down", function(self)

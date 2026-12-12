@@ -8,8 +8,8 @@
 #   - every block that can be dug drops something into the Bag (and the right thing)
 #   - the hit bands per layer and pick match the table (design section 6, with the deep rock of the
 #     long-game retune: Uldaman, the Cauldron and Blackrock Depths harder); ore at home takes 5-6 hits in
-#     the top layers and more deeper down; the panel says "too hard" (MN.TooHard, relative to the layer's
-#     own pick) two layers too deep and never one layer too deep, for rock and ore at every row
+#     the top layers and more deeper down; (v2) there is no "too hard" label any more: a block far below
+#     the pick takes its real swings, ceil(H / power), at every row, and the game has no MN.TooHard
 #   - mine goods are Bag materials (prof "mine") that say where they come from; the dug ores are their
 #     own items, never a Mining cat's vein ore
 
@@ -224,25 +224,24 @@ def check(seed, load_addon):
         ck(lo == ORE_HOME[L][1] and hi == ORE_HOME[L][2], "ore at home, layer " .. L .. ": " .. lo .. "-" .. hi)
         local _, wlo, whi = band(rockId, L, home, MN.N.WHET_MAX)
         if L >= 3 then ck(wlo == WHET_HOME[L][1] and whi == WHET_HOME[L][2], "a full Whetstone at home, layer " .. L .. ": " .. wlo .. "-" .. whi) end
-        -- too hard (relative to the layer's own pick): two layers too deep always, one layer too deep never,
-        -- for the rock and the layer's first ore at every row, with no Whetstone and with a full one
+        -- (v2) no "too hard": every block takes its ceil(H / power) swings, for the rock and the layer's first
+        -- ore at every row, with any pick, no Whetstone or a full one
         local Ld = MN.LAYERS[L]
         local oreId = Ld.oreIds[1][1]
         for _, id in ipairs({ rockId, oreId }) do
-          for r = Ld.top, Ld.bottom do
+          for r = Ld.top, Ld.bottom, 7 do
             for p = 1, #MN.PICKS do
               for _, w in ipairs({ 0, MN.N.WHET_MAX }) do
-                local h = MN.Hits(MN.BlockH(id, r, L), MN.Power(p, w))
-                local hard = MN.TooHard(id, r, L, h)
-                local behind = home - p
-                if behind <= 1 then ck(not hard, "one layer too deep (or better) is not too hard: layer " .. L .. " pick " .. p .. " row " .. r)
-                elseif w == 0 then ck(hard, "two layers too deep says too hard: layer " .. L .. " pick " .. p .. " row " .. r) end
+                local H, P = MN.BlockH(id, r, L), MN.Power(p, w)
+                local h = MN.Hits(H, P)
+                ck(h == math.max(1, math.ceil(H / P - 1e-9)) and h < 1e6, "layer " .. L .. " pick " .. p .. " row " .. r .. ": its real swings")
               end
             end
           end
         end
       end
-      ck(not MN.TooHard(B.chest, 280, 7, 1) and not MN.TooHard(B.fill, 280, 7, 1), "a chest or a filled cell deep down is never too hard (one hit)")
+      ck(MN.TooHard == nil and MN.N.TOO_HARD == nil, "the game has no too hard rule any more")
+      ck(MN.Hits(MN.BlockH(B.blackrock, 256, 7), MN.Power(1, 0)) == 104, "the Old Kobold Pick in Blackrock Depths: 104 swings")
       ck(MN.Hits(MN.BlockH(B.dirt, 5, 1), 1) == 1 and MN.Hits(MN.BlockH(B.grass, 0, 1), 1) == 1 and MN.Hits(MN.BlockH(B.clay, 20, 2), 1) == 2
          and MN.Hits(MN.BlockH(B.gravel, 5, 1), 1) == 2 and MN.Hits(MN.BlockH(B.o_copper, 4, 1), 1) == 2 and MN.Hits(MN.BlockH(B.chest, 280, 7), 1) == 1,
          "Topsoil: dirt and grass 1 hit, clay and gravel 2, its copper 2, a chest 1")

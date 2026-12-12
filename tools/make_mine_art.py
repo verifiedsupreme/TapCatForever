@@ -14,6 +14,11 @@ Forge; the Kiln and its glazed level 2; the Mason's Bench and its statue crane),
 stands on, the campfire, the mine mouth and the ten decor pieces.
 
 usage: python3 tools/make_mine_art.py [work_dir] -> Art/mine/<name>.tga
+       python3 tools/make_mine_art.py --ring -> Art/mine/dig_ring.tga only
+
+(v2) dig_ring.tga: the ring round a block of many swings (UI_Mine.lua's UM.PlaceRing), 4 x 4 frames of 64 px,
+frame k filled k / 15 of the way round from the top, clockwise: a dark track, a gold arc with a light edge,
+an ink outline. Drawn with PIL at 4 x and scaled down.
 
 ATLAS below is the block layout of each tiles_<layer>.tga (8 x 8 cells of 64 px, read left to right,
 top to bottom). UI_Mine.lua's UM.ATLAS lists the same; tools/tests/test_mine_screen.py checks that
@@ -605,7 +610,42 @@ def render(svgs, w, h, work):
     return {name: Image.open(os.path.join(d, name + ".png")).convert("RGBA") for name in svgs}
 
 
+def ring_sheet():
+    """the 16 frames of the dig ring (256 x 256)"""
+    from PIL import ImageDraw
+    S = 4
+    sheet = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    for k in range(16):
+        im = Image.new("RGBA", (64 * S, 64 * S), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        c = 32 * S
+        ro, ri = 29 * S, 23 * S
+        box_o = (c - ro, c - ro, c + ro, c + ro)
+        box_i = (c - ri, c - ri, c + ri, c + ri)
+        # ink outline, then the dark track
+        d.ellipse((c - ro - S, c - ro - S, c + ro + S, c + ro + S), fill=(24, 16, 12, 235))
+        d.ellipse(box_o, fill=(58, 44, 34, 225))
+        if k > 0:
+            end = -90 + 360 * k / 15
+            d.pieslice(box_o, -90, end, fill=(236, 178, 62, 255))
+            # a lighter inner edge on the filled part
+            mid = (c - (ro - 2 * S), c - (ro - 2 * S), c + (ro - 2 * S), c + (ro - 2 * S))
+            d.pieslice(mid, -90, end, fill=(255, 216, 112, 255))
+            d.pieslice((c - ri - 2 * S, c - ri - 2 * S, c + ri + 2 * S, c + ri + 2 * S), -90, end, fill=(236, 178, 62, 255))
+        # the hole, with its own ink edge
+        d.ellipse((c - ri - S, c - ri - S, c + ri + S, c + ri + S), fill=(24, 16, 12, 235))
+        d.ellipse(box_i, fill=(0, 0, 0, 0))
+        tile = im.resize((64, 64), Image.LANCZOS)
+        sheet.paste(tile, ((k % 4) * 64, (k // 4) * 64))
+    return sheet
+
+
 def main():
+    if "--ring" in sys.argv:
+        out = os.path.join(ROOT, "Art", "mine")
+        write_tga(ring_sheet(), os.path.join(out, "dig_ring.tga"))
+        print("mine art: dig_ring.tga")
+        return
     work = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
     out = os.path.join(ROOT, "Art", "mine")
     os.makedirs(out, exist_ok=True)
@@ -660,6 +700,8 @@ def main():
     for path, name in COPY:
         write_tga(old_image(path), os.path.join(out, name + ".tga"))
         n += 1
+    write_tga(ring_sheet(), os.path.join(out, "dig_ring.tga"))
+    n += 1
     print("mine art:", n, "files in", out)
 
 

@@ -319,10 +319,10 @@ MN.World = World
 function MN.NewWorld(seed, gen)
   return setmetatable({ seed = seed, gen = gen or MN.GEN, tops = MN.Tops(seed), chunks = {}, n = 0 }, World)
 end
--- chunk index 0..1279 (row of chunks times 64 plus column)
-function MN.ChunkIndex(cx, cy) return cy * 64 + (cx - MN.CX_MIN) end
+-- (v2) the chunks are cached by MN.ChunkKey, any chunk at all: outside the 1.9.0 box generator version 1
+-- makes bedrock (and never touches its dice there, so the box comes out as it always did)
 function World:Chunk(cx, cy)
-  local k = cy * 64 + (cx - MN.CX_MIN)
+  local k = cy * 131072 + (cx + 65536)
   local ch = self.chunks[k]
   if not ch then
     ch = MN.GenChunk(self.seed, cx, cy, self.gen)
@@ -331,10 +331,10 @@ function World:Chunk(cx, cy)
   end
   return ch
 end
--- the generated block at (r, c) (nothing dug), and whether it is the rich middle of a vein
+-- the generated block at (r, c) (nothing dug), and whether it is the rich middle of a vein. No column or
+-- row bound: the generator decides what lies anywhere under the sky.
 function World:Base(r, c)
   if r < 0 then return AIR, false end
-  if r > ROW_MAX or c < COL_MIN or c > COL_MAX then return BEDROCK, false end
   local cx, cy = floor(c / CH), floor(r / CH)
   local ch = self:Chunk(cx, cy)
   local i = (r - cy * CH) * CH + (c - cx * CH)

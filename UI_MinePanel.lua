@@ -143,7 +143,7 @@ function UM.BuildPanel(v)
     v.nextBars[i] = bar
   end
   U.Tip(panel, function(tt) UM.NextTip(tt) end)
-  -- the pick: name, power and Whetstone, hits in this layer and the one below
+  -- the pick: name, power and Whetstone, swings in this layer and the one below
   local pickIcon = panel:CreateTexture(nil, "ARTWORK"); pickIcon:SetSize(34, 34); pickIcon:SetPoint("TOPLEFT", 8, -194)
   pickIcon:SetTexture(TCF.Icon("INV_Pick_02")); pickIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   v.pickIcon = pickIcon
@@ -151,21 +151,20 @@ function UM.BuildPanel(v)
   v.pickSub = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.pickSub:SetPoint("TOPLEFT", 48, -212); v.pickSub:SetWidth(160)
   v.hitsHere = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.hitsHere:SetPoint("TOPLEFT", 8, -233); v.hitsHere:SetWidth(200)
   v.hitsBelow = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.hitsBelow:SetPoint("TOPLEFT", 8, -246); v.hitsBelow:SetWidth(200)
-  -- "Too hard for your pick" gets its own line (the hit lines use the layers' short names)
-  v.hitsWarn = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.hitsWarn:SetPoint("TOPLEFT", 8, -259); v.hitsWarn:SetWidth(200)
-  v.hitsWarn:SetTextColor(1, 0.56, 0.31)
-  for _, fs in ipairs({ v.pickName, v.pickSub, v.hitsHere, v.hitsBelow, v.hitsWarn }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
+  for _, fs in ipairs({ v.pickName, v.pickSub, v.hitsHere, v.hitsBelow }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
   -- the layers, top to bottom, with a mark under the one the cat is in
   v.depthSegs = {}
   local segW = floor(198 / #MN.LAYERS)
   for i, L in ipairs(MN.LAYERS) do
-    local t = panel:CreateTexture(nil, "ARTWORK"); t:SetSize(segW - 2, 12); t:SetPoint("TOPLEFT", 8 + (i - 1) * segW, -276)
+    local t = panel:CreateTexture(nil, "ARTWORK"); t:SetSize(segW - 2, 12); t:SetPoint("TOPLEFT", 8 + (i - 1) * segW, -263)
     t:SetColorTexture(L.color[1], L.color[2], L.color[3], 1)
     v.depthSegs[i] = t
   end
   local mark = panel:CreateTexture(nil, "OVERLAY"); mark:SetSize(10, 6); mark:SetColorTexture(1, 0.82, 0.3, 1)
   v.depthMark, v.depthSegW = mark, segW
-  v.depthText = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.depthText:SetPoint("TOPLEFT", 8, -300); v.depthText:SetWidth(200)
+  -- the depth, or (v2) the pick a layer's waiting TapCoins come with (two lines at most)
+  v.depthText = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.depthText:SetPoint("TOPLEFT", 8, -285); v.depthText:SetWidth(200)
+  if v.depthText.SetJustifyV then v.depthText:SetJustifyV("TOP") end
   -- the things to place
   v.items = {}
   for i, p in ipairs(MN.PLACE) do
@@ -675,6 +674,19 @@ function UM.HudNextLine(name, n, keys, haves, needs)
   if k < n then line = line .. string.format("  +%d more", n - k) end
   return line
 end
+-- (v2) the swings layer L's own rock takes with power, at its top row and its bottom row
+UM.HIT_LINE_CHARS = 36   -- a hit line's letters that fit in 200 px of the small font
+function UM.LayerSwings(L, power)
+  local lay = MN.LAYERS[L]
+  local id = MN.B[lay.rock[1][1]]
+  return MN.Hits(MN.BlockH(id, lay.top, L), power), MN.Hits(MN.BlockH(id, lay.bottom, L), power)
+end
+-- "1 swing", "5-7 swings", "6,017-7,521 swings" (bare: no word, for the HUD)
+function UM.SwingsRange(a, b, bare)
+  local n = a == b and UM.Count(a) or (UM.Count(a) .. "-" .. UM.Count(b))
+  if bare then return n end
+  return n .. ((a == b and a == 1) and " swing" or " swings")
+end
 function UM.RefreshPanel()
   local v = UM.v
   local m = v.m
@@ -723,32 +735,33 @@ function UM.RefreshPanel()
   local here = MN.LAYERS[Lh]
   local rockId = MN.B[here.rock[1][1]]
   local rockName = MN.BLOCKS[rockId].name
-  local hHere = MN.Hits(MN.BlockH(rockId, max(here.top, m.r), Lh), power)
-  local hitWord = hHere == 1 and "hit" or "hits"
-  local hardHere = MN.TooHard(rockId, max(here.top, m.r), Lh, hHere)
-  setText(v.hitsHere, string.format("%s%s here: %d %s|r", hardHere and "|cffff9050" or "|cff70e070", rockName, hHere, hitWord))
+  -- (v2) the swings the layer's rock takes, top to bottom: a block takes them however many
+  local h1, h2 = UM.LayerSwings(Lh, power)
+  setText(v.hitsHere, string.format("|cff70e070Here: %s.|r", UM.SwingsRange(h1, h2)))
+  local hudPick = string.format("%s: %s %s", pick.name, rockName, UM.SwingsRange(h1, h2))
   local below = MN.LAYERS[Lh + 1]
-  local hardBelow = false
-  local hudPick = string.format("%s: %s %d %s", pick.name, rockName, hHere, hitWord)
   if below then
-    local bid = MN.B[below.rock[1][1]]
-    local a = MN.Hits(MN.LayerH(Lh + 1, below.top), power)
-    local b = MN.Hits(MN.LayerH(Lh + 1, below.bottom), power)
-    local range = a == b and tostring(a) or (a .. "-" .. b)
-    hardBelow = MN.TooHard(bid, below.bottom, Lh + 1, b)
-    setText(v.hitsBelow, string.format("%s%s below: %s %s|r", hardBelow and "|cffff9050" or "|cffbbbbbb", below.short or below.name, range,
-      b == 1 and "hit" or "hits"))
-    hudPick = hudPick .. string.format(", %s below %s", MN.BLOCKS[bid].name, range)
+    local a, b = UM.LayerSwings(Lh + 1, power)
+    local line = string.format("Below, %s: %s.", below.short or below.name, UM.SwingsRange(a, b))
+    -- (a long line takes the layer's own first word: "Below, Blackrock: 104-130 swings.")
+    if #line > UM.HIT_LINE_CHARS then line = string.format("Below, %s: %s.", (below.short or below.name):match("^(%S+)"), UM.SwingsRange(a, b)) end
+    setText(v.hitsBelow, "|cffbbbbbb" .. line .. "|r")
+    hudPick = hudPick .. string.format(", %s below %s", MN.BLOCKS[MN.B[below.rock[1][1]]].name, UM.SwingsRange(a, b, true))
   else
     setText(v.hitsBelow, "|cffbbbbbbBedrock below.|r")
   end
-  setText(v.hitsWarn, hardHere and "Too hard for your pick here" or (hardBelow and "Too hard for your pick below" or ""))
   setText(v.hudPick, hudPick .. string.format(".  Layer %d of %d", Lh, #MN.LAYERS))
   -- the depth bar
   for i, t in ipairs(v.depthSegs) do t:SetAlpha(sv.reached[i] and 1 or 0.35) end
   v.depthMark:ClearAllPoints()
   v.depthMark:SetPoint("TOP", v.depthSegs[Lh], "BOTTOM", 0, -2)
-  setText(v.depthText, string.format("Depth: layer %d of %d%s", Lh, #MN.LAYERS, m.r < 0 and " (at the camp)" or ""))
+  -- (v2) a layer reached before its pick: the pick that pays its TapCoins
+  local wL, wCoins, wPick = TCF:MineLayerCoinsWaiting()
+  if wL then
+    setText(v.depthText, string.format("|cffffd24dThe %s pays the %s TapCoins for %s.|r", wPick.name, TCF.Commas(wCoins), MN.LAYERS[wL].short or MN.LAYERS[wL].name))
+  else
+    setText(v.depthText, string.format("Depth: layer %d of %d%s", Lh, #MN.LAYERS, m.r < 0 and " (at the camp)" or ""))
+  end
   refreshItems(v.items, m)
   refreshItems(v.hudItems, m)
   v.haulDirty = true
@@ -763,7 +776,7 @@ function UM.NextTip(tt)
   local name, _, kind = MN.NextGoal(m.sv)
   tt:AddLine(name and ("Next: " .. name) or "Everything is built", 1, 0.82, 0)
   if kind == "pick" then
-    tt:AddLine("A better pick is made at the camp's Smelter from what you dig. Deeper rock breaks in fewer hits with it.", 1, 1, 1, true)
+    tt:AddLine("A better pick is made at the camp's Smelter from what you dig. Deeper rock breaks in fewer swings with it.", 1, 1, 1, true)
   elseif kind == "build" then
     tt:AddLine("The next building for your camp by the mine mouth.", 1, 1, 1, true)
   end
@@ -858,7 +871,7 @@ local function mapRects(sv, cl, g)
   for cy = 0, MN.CY_MAX do
     local nPres = 0
     for ix = 0, 63 do
-      local ck = cy * 64 + ix
+      local ck = MN.ChunkKey(MN.CX_MIN + ix, cy)
       if sv.dug[ck] then nPres = nPres + 1; PRES[nPres] = ix; PBITS[nPres] = cl:Bits("dug", ck) end
     end
     for lr = 0, CH - 1, g do

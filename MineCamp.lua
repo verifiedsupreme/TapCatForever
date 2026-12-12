@@ -223,7 +223,7 @@ local function finish(T, sv, def)
   elseif k == "pick" then
     refundWhet(T, sv)
     sv.up.pick, sv.up.whet = def.pick, 0
-    say = string.format("Your camp's Smelter made the %s. Its rock breaks in fewer hits now.", def.name)
+    say = string.format("Your camp's Smelter made the %s. Its rock breaks in fewer swings now.", def.name)
   elseif k == "upgrade" then
     sv.up[def.up.key] = def.rank
     say = string.format("Your camp made the %s.", def.name)
@@ -235,6 +235,8 @@ local function finish(T, sv, def)
   end
   TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
   if T.Print and say then T:Print(say, true) end
+  -- (v2) the layers whose TapCoins were waiting for this pick pay now
+  if k == "pick" and T.MinePayWaitingLayers then T:MinePayWaitingLayers() end
   if T.PlaySound then T:PlaySound("buy") end
   if T.MarkDirty then T:MarkDirty() end
 end

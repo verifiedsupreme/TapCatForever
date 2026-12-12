@@ -63,7 +63,7 @@ UM.PROPS = { "ladder", "bedrock", "hover", "dot", "glint", "candle", "lantern", 
 UM.LIQUID = { water = 0, waterTop = 2, lava = 4, lavaTop = 6 }
 UM.TEXTURES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "tiles_7", "wall_1", "wall_2", "wall_3", "wall_4",
                 "wall_5", "wall_6", "wall_7", "props", "cracks", "liquid", "sky", "camp_build", "decor", "cat_helm", "pick_handle",
-                "pick_head", "glow", "ring", "particles" }
+                "pick_head", "glow", "ring", "particles", "dig_ring" }
 
 local cellCoords = MK.CellCoords
 local TILE_TC, PROP_TC, PROP_I, LIQ_TC = {}, {}, {}, {}
@@ -71,7 +71,10 @@ for i = 0, 63 do TILE_TC[i] = cellCoords(i, 8, 8, 64) end
 for i, name in ipairs(UM.PROPS) do PROP_TC[name] = cellCoords(i - 1, 4, 4, 64); PROP_I[name] = i - 1 end
 for i = 0, 15 do LIQ_TC[i] = cellCoords(i, 8, 2, 64) end
 local CRACK_TC = { cellCoords(0, 4, 1, 64), cellCoords(1, 4, 1, 64), cellCoords(2, 4, 1, 64) }
-UM.PROP_TC, UM.TILE_TC, UM.LIQ_TC, UM.CRACK_TC = PROP_TC, TILE_TC, LIQ_TC, CRACK_TC
+-- (v2) dig_ring.tga: 4 x 4 frames of 64 px, frame k the ring filled k / 15 (tools/make_mine_art.py)
+local RING_TC = {}
+for k = 0, 15 do RING_TC[k] = cellCoords(k, 4, 4, 64) end
+UM.PROP_TC, UM.TILE_TC, UM.LIQ_TC, UM.CRACK_TC, UM.RING_TC = PROP_TC, TILE_TC, LIQ_TC, CRACK_TC, RING_TC
 
 -- block id -> { [layer] = list of cells }; HOME[id] = the first layer whose atlas has it
 local TILE, HOME = {}, {}
@@ -228,6 +231,14 @@ function UM.BuildField(v)
   local hover = fx:CreateTexture(nil, "OVERLAY", nil, 1); hover:SetTexture(ART .. "props")
   local tc = PROP_TC.hover; hover:SetTexCoord(tc[1], tc[2], tc[3], tc[4]); hover:SetSize(CELL + 4, CELL + 4); hover:Hide()
   v.hover = hover
+  -- (v2) a block of more than N.RING swings: a ring round it that fills, and a count ("31 / 96")
+  local ring = fx:CreateTexture(nil, "OVERLAY", nil, 2); ring:SetTexture(ART .. "dig_ring"); ring:SetSize(CELL + 18, CELL + 18); ring:Hide()
+  v.ring, v.ringFrame = ring, -1
+  local countPlate = fx:CreateTexture(nil, "OVERLAY", nil, 3); countPlate:SetColorTexture(0, 0, 0, 0.62); countPlate:SetSize(CELL + 22, 13); countPlate:Hide()
+  local count = TCF.UI.Text(fx, "GameFontHighlightSmall", "", "CENTER"); count:SetWidth(CELL + 40); count:Hide()
+  if count.SetWordWrap then count:SetWordWrap(false) end
+  if count.SetDrawLayer then count:SetDrawLayer("OVERLAY", 4) end
+  v.count, v.countPlate, v.countText = count, countPlate, ""
   -- the cat, its candle helmet and its pick
   local catHolder = CreateFrame("Frame", nil, field)
   catHolder:SetSize(48, 48); level(catHolder, field, 5)
@@ -303,8 +314,12 @@ local lampR, lampC, lampRad, nLamps = {}, {}, {}, 0
 local LAMPA = {}
 for k = 1, SR * SC do LAMPA[k] = 1 end
 local glowK, nGlow = {}, 0
+-- (v2) the remembered cracks in view: slot index -> swings taken (cleared and refilled each re-skin)
+local WEAR_AT, wearUsed, nWearUsed = {}, {}, 0
 UM.seen = {}   -- cells lit this session (they stay drawn); dug cells and the cells beside them always are
-local function seenKey(r, c) return r * 1100 + c end
+-- (v2) the save's own cell key: any cell of an endless mine (the sky rows too: r * 2^21 stays exact)
+local function seenKey(r, c) return r * 2097152 + (c + 1048576) end
+UM.SeenKey = seenKey
 
 -- the fog over (r, c) (0 clear, 1 black) and whether it is lit (ore shows)
 local function fogAt(m, r, c, j, i)
@@ -364,10 +379,10 @@ local function findLamps(m, bR, bC)
   for k = 1, SR * SC do LAMPA[k] = 1 end
   local items = m.sv.items
   local reach = UM.LAMP_REACH
-  local r0, r1 = max(0, bR - reach), min(MN.ROW_MAX, bR + SR - 1 + reach)
-  local c0, c1 = max(MN.COL_MIN, bC - reach), min(MN.COL_MAX, bC + SC - 1 + reach)
+  local r0, r1 = max(0, bR - reach), bR + SR - 1 + reach
+  local c0, c1 = bC - reach, bC + SC - 1 + reach
   for r = r0, r1 do
-    local base = r * 1024 - MN.COL_MIN
+    local base = r * 2097152 + 1048576
     for c = c0, c1 do
       local code = items[base + c]
       if code == "c" or code == "n" then
@@ -416,7 +431,19 @@ function UM.Reskin()
   end
   local n, ng, nl = 0, 0, 0
   local glints, liqs = v.glints, v.liqs
-  local dmgR, dmgC, dmg = m.dmgR, m.dmgC, m.dmg or 0
+  -- (v2) the remembered cracks in view, by slot
+  for k = 1, nWearUsed do WEAR_AT[wearUsed[k]] = nil end
+  nWearUsed = 0
+  for k = 1, m.nWear or 0 do
+    local wr, wc, wn = m:Wear(k)
+    local j, i = wr - bR, wc - bC
+    if j >= 0 and j < SR and i >= 0 and i < SC then
+      local idx = j * SC + i + 1
+      WEAR_AT[idx] = wn
+      nWearUsed = nWearUsed + 1
+      wearUsed[nWearUsed] = idx
+    end
+  end
   for _, s in ipairs(v.slots) do
     local r, c = bR + s.j, bC + s.i
     local id = VID[(s.j + 1) * W2 + s.i + 2]
@@ -439,9 +466,10 @@ function UM.Reskin()
     end
     s.liq = liq
     if liq then nl = nl + 1; liqs[nl] = s end
-    -- the crack stage of the block the cat is working on
+    -- the crack stage of a block the cat has worked on: the three stages spread over its swings
     local ck
-    if r == dmgR and c == dmgC and dmg > 0 and MN.Diggable(id) then
+    local dmg = WEAR_AT[s.j * SC + s.i + 1]
+    if dmg and MN.Diggable(id) then
       local hits = MN.Hits(MN.BlockH(id, r, L), m:Power())
       ck = min(3, max(1, ceil(3 * dmg / hits)))
     end
@@ -510,6 +538,44 @@ function UM.AnchorWorld()
   end
   if UM.PlaceCamp then UM.PlaceCamp() end
   UM.PlaceHover()
+  UM.PlaceRing()
+end
+
+-- (v2) the ring and the count over the block the cat is working on, when it takes more than N.RING swings
+function UM.PlaceRing()
+  local v = UM.v
+  local m = v.m
+  local r, c, dmg = m.dmgR, m.dmgC, m.dmg or 0
+  local show = false
+  if r and dmg > 0 and r - v.baseR >= 0 and r - v.baseR < SR and c - v.baseC >= 0 and c - v.baseC < SC then
+    local id = m.claim:Cell(r, c)
+    if MN.Diggable(id) then
+      local hits = MN.Hits(MN.BlockH(id, r, m.claim:LayerAt(r, c)), m:Power())
+      if hits > MN.N.RING and dmg < hits then
+        show = true
+        local k = max(1, min(15, floor(15 * dmg / hits)))
+        if k ~= v.ringFrame then
+          v.ringFrame = k
+          local q = RING_TC[k]
+          v.ring:SetTexCoord(q[1], q[2], q[3], q[4])
+        end
+        local x, y = (c - v.baseC + 0.5) * CELL, -(r - v.baseR + 0.5) * CELL
+        v.ring:ClearAllPoints(); v.ring:SetPoint("CENTER", v.grid, "TOPLEFT", x, y)
+        v.countPlate:ClearAllPoints(); v.countPlate:SetPoint("CENTER", v.grid, "TOPLEFT", x, y - CELL / 2 + 7)
+        v.count:ClearAllPoints(); v.count:SetPoint("CENTER", v.grid, "TOPLEFT", x, y - CELL / 2 + 7)
+        -- the text only changes with the swings (made then, never a frame)
+        if v.countDmg ~= dmg or v.countHits ~= hits then
+          v.countDmg, v.countHits = dmg, hits
+          v.countText = UM.Count(dmg) .. " / " .. UM.Count(hits)
+          v.count:SetText(v.countText)
+        end
+      end
+    end
+  end
+  if show ~= v.ringShown then
+    v.ringShown = show
+    v.ring:SetShown(show); v.count:SetShown(show); v.countPlate:SetShown(show)
+  end
 end
 
 ---------------------------------------------------------------- hover and the readout
@@ -572,7 +638,28 @@ end
 local function short(name) return (name:gsub(" %(dug%)$", "")) end
 UM.Short = short
 local function matName(key) local m = TCF.MAT_BY_KEY[key]; return m and short(m.name) or key end
--- what the readout says about a cell: "Iron vein, 5 hits (2 left), drops 1-2 Iron Ore, 25% Heavy Stone"
+-- (v2) a count for the player: "96", "6,017", "2.1 million"
+function UM.Count(n)
+  n = floor(tonumber(n) or 0)
+  if n >= 1e9 then return (string.format("%.1f", n / 1e9):gsub("%.0$", "")) .. " billion" end
+  if n >= 1e6 then return (string.format("%.1f", n / 1e6):gsub("%.0$", "")) .. " million" end
+  return TCF.Commas(n)
+end
+-- "1 swing", "104 swings", "2.1 million swings"
+function UM.SwingsText(n) return UM.Count(n) .. (n == 1 and " swing" or " swings") end
+-- about how long t seconds is: "about 40 s", "about 3 minutes", "about 7 hours", "about 3 days"
+function UM.TimeText(t)
+  t = tonumber(t) or 0
+  if t < 57.5 then return "about " .. max(5, floor(t / 5 + 0.5) * 5) .. " s" end
+  local mins = t / 60
+  if mins < 59.5 then local k = max(1, floor(mins + 0.5)); return "about " .. k .. (k == 1 and " minute" or " minutes") end
+  local h = t / 3600
+  if h < 47.5 then local k = max(1, floor(h + 0.5)); return "about " .. k .. (k == 1 and " hour" or " hours") end
+  return "about " .. UM.Count(floor(h / 24 + 0.5)) .. " days"
+end
+-- what the readout says about a cell: "Iron vein, 5 swings (2 left), drops 1-2 Iron Ore, 25% Heavy Stone".
+-- (v2) A block takes its real swings however many; over N.RING the readout adds about how long the swings
+-- still to go take: "Blackrock, 104 swings (31 left), about 10 s, drops 1 Blackrock Chunk".
 function UM.Readout(m, r, c, lit)
   local cl = m.claim
   local id = cl:Cell(r, c)
@@ -593,8 +680,11 @@ function UM.Readout(m, r, c, lit)
     return name or d.name
   end
   local hits = MN.Hits(MN.BlockH(id, r, L), m:Power())
-  local out = d.name .. ", " .. hits .. (hits == 1 and " hit" or " hits")
-  if m.dmgR == r and m.dmgC == c and (m.dmg or 0) > 0 then out = out .. " (" .. max(0, hits - m.dmg) .. " left)" end
+  local out = d.name .. ", " .. UM.SwingsText(hits)
+  local dmg = m:DamageAt(r, c)
+  local left = max(0, hits - dmg)
+  if dmg > 0 then out = out .. " (" .. UM.Count(left) .. " left)" end
+  if hits > MN.N.RING then out = out .. ", " .. UM.TimeText(left * m:SwingTime()) end
   local kind = d.kind
   if kind == "ore" then
     out = out .. ", drops 1-2 " .. matName(d.drop[1]) .. ", " .. floor(MN.ORE_STONE * 100 + 0.5) .. "% " .. matName(MN.LAYERS[L].stone)
@@ -612,7 +702,6 @@ function UM.Readout(m, r, c, lit)
     if d.extra then out = out .. ", " .. floor(d.extra[2] * 100 + 0.5) .. "% " .. matName(d.extra[1]) end
     if d.worm then out = out .. ", sometimes an Earthworm" end
   end
-  if MN.TooHard(id, r, L, hits) then out = out .. ". Too hard for your pick" end
   return out
 end
 
@@ -644,7 +733,7 @@ function UM.UpdateHover(force)
   local s = slotAt(v, r, c)
   local fa = s and s.fa or 1
   local lit = fa <= 0.3
-  local dmg = (m.dmgR == r and m.dmgC == c) and m.dmg or 0
+  local dmg = m:DamageAt(r, c)
   if moved or force or dmg ~= v.hoverDmg or lit ~= v.hoverLit or fa ~= v.hoverFa then
     v.hoverDmg, v.hoverLit, v.hoverFa = dmg, lit, fa
     -- a part of the mine nobody has seen tells nothing yet
@@ -684,15 +773,15 @@ function UM.Wheel(delta)
   else
     v.lookR = max(-UM.LOOK_MAX_R, min(UM.LOOK_MAX_R, v.lookR + d * UM.LOOK_STEP))
   end
-  v.lookCell = v.m and (v.m.r * 1100 + v.m.c) or nil
+  v.lookCell = v.m and seenKey(v.m.r, v.m.c) or nil
 end
 
 ---------------------------------------------------------------- the camera
+-- (v2) only the sky bounds the camera: the mine has no other edge
 function UM.CamTarget(v, rowF, colF)
   local tr = rowF - 4 + v.lookR
   local tc = colF - (COLS - 1) / 2 + v.lookC
-  tr = max(CAM_MIN, min(MN.ROW_MAX + 2 - ROWS, tr))
-  tc = max(MN.COL_MIN - 1, min(MN.COL_MAX + 2 - COLS, tc))
+  tr = max(CAM_MIN, tr)
   return tr, tc
 end
 
@@ -702,7 +791,7 @@ function UM.Render(e)
   local m = v.m
   local rowF, colF = m:CatPos()
   -- looking around eases back once the cat walks off
-  local cellNow = m.r * 1100 + m.c
+  local cellNow = seenKey(m.r, m.c)
   if (v.lookR ~= 0 or v.lookC ~= 0) and v.lookCell and cellNow ~= v.lookCell then
     local k = max(0, 1 - e * 3)
     v.lookR, v.lookC = v.lookR * k, v.lookC * k
@@ -965,9 +1054,19 @@ ON.layer = function(v, m, ev)
   local x, y = UM.CellXY(m.r, m.c)
   v.P:Emit(x, y, 1, "ring"); v.P:Emit(x, y, 16, "sparkle", O_GOLD)
   UM.Float(L.name, m.r - 1, m.c, GOLDC, true)
-  if (ev.b or 0) > 0 then UM.Float("+" .. TCF.Commas(ev.b) .. " TapCoins", m.r, m.c, GREEN) end
+  if (ev.b or 0) > 0 then UM.Float("+" .. TCF.Commas(ev.b) .. " TapCoins", m.r, m.c, GREEN)
+  elseif (ev.x or 0) > 0 then
+    -- (v2) its TapCoins wait for the pick one layer behind it
+    local _, pick = MN.LayerCoinsPick(ev.a)
+    UM.Float(TCF.Commas(ev.x) .. " TapCoins with the " .. pick.name, m.r, m.c, GREY)
+  end
   v.cat:SetFaceFor("sparkle", 2.5)
   UM.Sound("ach")
+  v.panelDirty = true
+end
+-- (v2) a pick made at the camp pays a layer's waiting TapCoins
+ON.layercoins = function(v, m, ev)
+  UM.Float("+" .. TCF.Commas(ev.b or 0) .. " TapCoins", m.r, m.c, GREEN)
   v.panelDirty = true
 end
 ON.fall = function(v, m, ev) v.dirty = true end

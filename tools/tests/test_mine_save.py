@@ -121,11 +121,12 @@ def check(seed, load_addon):
       T:MineForget()
       cl = T:MineClaim()
       -- everything dug, a ladder every 8 columns all the way down, a lamp in every chunk, 500 filled cells
-      for ck_ = 0, 64 * (MN.CY_MAX + 1) - 1 do
+      for cy = 0, MN.CY_MAX do for cx = MN.CX_MIN, MN.CX_MAX do
+        local ck_ = MN.ChunkKey(cx, cy)
         local bits = cl:Bits("dug", ck_)
         for i = 0, 255 do bits[i] = true end
-        cl:Write("dug", ck_)
-      end
+        cl:Write(ck_)
+      end end
       for c = MN.COL_MIN, MN.COL_MAX, 8 do for r = 0, MN.ROW_MAX do cl:SetLadder(r, c, true) end end
       for cy = 0, MN.CY_MAX do for cx = MN.CX_MIN, MN.CX_MAX do cl:SetItem(cy * 16 + 5, cx * 16 + 5, "n") end end
       for i = 1, 500 do cl:SetItem(100 + i %% 200, -300 + i, "d") end
@@ -217,13 +218,17 @@ def check(seed, load_addon):
     fix = O.execute(r'''
       local T = TapCatForever
       local MN = T.MINE
+      -- (a save with no format is read as format 1, the first 1.9.0 keys: chunk 6 is cx -26, cy 0; cell 70000 is
+      -- row 68, column -144)
       T.db.mine = { seed = 777, dug = { [5] = 12, x = "abc", [6] = "*" }, lad = "no", items = { [3] = "zz", [70000] = "c" },
-                    pos = "here", face = 5, up = { pick = 99, whet = -3, lamp = "a" }, stats = { blocks = "many" }, reached = { [9] = true }, bp = { 4 } }
+                    pos = "here", face = 5, wear = { "x" }, up = { pick = 99, whet = -3, lamp = "a" }, stats = { blocks = "many" }, reached = { [9] = true }, bp = { 4 } }
       T:MineForget()
       local m = T:Miner()
       local sv = T.db.mine
-      local ok = sv.seed == 777 and sv.dug[5] == nil and sv.dug.x == nil and sv.dug[6] == "*" and type(sv.lad) == "table"
-        and sv.items[3] == nil and sv.items[70000] == "c" and sv.pos[1] == -1 and sv.face == nil
+      local n = 0
+      for _ in pairs(sv.dug) do n = n + 1 end
+      local ok = sv.seed == 777 and sv.v == 2 and n == 1 and sv.dug[MN.ChunkKey(-26, 0)] == "*" and sv.lad == nil and sv.wear == nil
+        and sv.items[MN.CellKey(0, -509)] == nil and sv.items[MN.CellKey(68, -144)] == "c" and sv.pos[1] == -1 and sv.face == nil
         and sv.up.pick == #MN.PICKS and sv.up.whet == 0 and sv.up.lamp == 0 and sv.stats.blocks == 0
         and sv.reached[9] == nil and sv.reached[1] and next(sv.bp) == nil and m.r == -1
       m:Press(0, 0, "left"); m:Release(); for _ = 1, 40 do m:Step(0.05) end
