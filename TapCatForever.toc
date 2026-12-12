@@ -28,6 +28,8 @@ CatAnim.lua
 CosmeticSets.lua
 CosmeticFX.lua
 Sets\MoltenCore.lua
+Sets\RagefireChasm.lua
+Sets\WailingCaverns.lua
 Sets\ScarletMonastery.lua
 Sets\Uldaman.lua
 Sets\ZulFarrak.lua
@@ -56,7 +58,6 @@ Sets\Vaultkeeper.lua
 Sets\DarkmoonFaire.lua
 Sets\TreasureHunter.lua
 Sets\DeepdelversRegalia.lua
-Sets\RagefireChasm.lua
 Abilities.lua
 SpellKitData.lua
 CustomGear.lua

@@ -2,6 +2,9 @@
 # the adv track is merged), set pieces keep their boss in it.bossName (it.boss is a number on gear),
 # the "Animated cosmetics" check box on the Appearance tab, particles following a cat resize, the
 # light glints on Epic cosmetics, and the racial slot's short name and own tooltip.
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from test_art_sets import SETS   # the dungeon sets (6 pieces each, every piece names its boss)
 
 
 def check(seed, load_addon):
@@ -33,7 +36,7 @@ def check(seed, load_addon):
           ck(ok, it.id .. ": comparing it.boss does not error")
         end
       end
-      ck(nSet == 72, "72 set pieces: " .. nSet)
+      ck(nSet == ''' + str(6 * len(SETS)) + r''', "''' + str(6 * len(SETS)) + r''' set pieces: " .. nSet)
 
       -- 2. the boss line once, on its own and with the Adventure track's line for TCF.BOSS_COSMETICS
       local crown = T.ITEMS.set_mc_crown
@@ -150,4 +153,4 @@ def check(seed, load_addon):
     import os
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
     assert os.path.exists(os.path.join(root, "Art", "v", "a_spark.tga")), "art review section: a_spark.tga"
-    print("art review section (boss named once with or without Adventure's line, bossName on 66 set pieces, Animated cosmetics box, resize across the small size, Epic glints, racial slot name): all checks passed")
+    print("art review section (boss named once with or without Adventure's line, bossName on %d set pieces, Animated cosmetics box, resize across the small size, Epic glints, racial slot name): all checks passed" % (6 * len(SETS)))
