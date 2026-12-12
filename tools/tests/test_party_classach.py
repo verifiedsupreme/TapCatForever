@@ -83,7 +83,7 @@ check(TCF:ClassStat("dungeons", "MAGE") == 0 and TCF:ClassStat("world", "MAGE") 
 local function clearTo(ti) local t = TCF.TIERS[ti]; cd.adv.best = ti * 100 + #t.bosses * 2 end
 local firstDungeon, firstRaid
 for ti, t in ipairs(TCF.TIERS) do
-  if t.raid and not firstRaid then firstRaid = ti end
+  if t.raid and not t.unreleased and not firstRaid then firstRaid = ti end   -- (1.9.0) not Zul'Gurub while it isn't out
   if TCF.IsDungeonTier(t) and not firstDungeon then firstDungeon = ti end
 end
 clearTo(firstDungeon)

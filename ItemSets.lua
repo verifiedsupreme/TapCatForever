@@ -224,7 +224,7 @@ function TCF:SetSources(set)
         local seen = false
         for _, x in ipairs(byTier[g.tier]) do if x == name then seen = true end end
         if not seen then table.insert(byTier[g.tier], name) end
-        if t.raid then raid = true end
+        if t.raid and not t.unreleased then raid = true end
       elseif g.crafted then
         byTier.crafted = true
       else
@@ -237,6 +237,7 @@ function TCF:SetSources(set)
   for _, ti in ipairs(order) do
     local t = TCF.TIERS[ti]
     lines[#lines + 1] = string.format("Adventure, %s: %s", t.name, table.concat(byTier[ti], ", "))
+    if t.unreleased then lines[#lines + 1] = TCF.HiddenTierNote(t) .. "." end   -- (1.9.0) Zul'Gurub
     tags[#tags + 1] = TCF.TIER_SHORT and TCF.TIER_SHORT[t.key] or t.name
   end
   if raid then lines[#lines + 1] = "Raid pieces also come from Raider's Hoards, and from Heroic Caches from level 55." end

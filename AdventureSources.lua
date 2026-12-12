@@ -12,6 +12,7 @@ local function extraLines(self, it)
     -- real gear: farming it from its Adventure boss
     local t = it.tier and it.tier > 0 and TCF.TIERS[it.tier]
     local b = t and it.boss and it.boss > 0 and t.bosses[it.boss]
+    if t and t.unreleased then b = nil end   -- (1.9.0) no farming a tier that isn't out yet
     if b and self.AdvFarmChance and self.db then
       local p = self:AdvFarmChance(it.tier, it.boss, it.id)
       if p > 0 then
@@ -42,7 +43,7 @@ local OLD_FIRST_KILL = "Each Adventure boss always drops a piece of its own loot
 local function firstKillLine(self, it)
   local t = it.tier and it.tier > 0 and TCF.TIERS[it.tier]
   local b = t and it.boss and it.boss > 0 and t.bosses[it.boss]
-  if not b or not self.AdvFirstKillText then return nil end
+  if not b or not self.AdvFirstKillText or t.unreleased then return nil end
   return string.format("The first time your cat beats %s it gives %s, picked from what your cat's class can use",
     b[1], self:AdvFirstKillText(it.tier, it.boss == #t.bosses))
 end

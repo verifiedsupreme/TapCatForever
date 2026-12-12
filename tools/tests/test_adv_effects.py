@@ -11,7 +11,13 @@ def check(seed, load_addon):
         local it = T.ITEMS[e[1]]
         ck(it and it.slot == "effect" and it.fxLayer == "back" and it.source == "bosseffect", e[1] .. " is a back effect")
         local how = table.concat(T:HowToGet(it), " / ")
-        ck(how:find("In WoW: kill ", 1, true) and how:find("Adventure: beat ", 1, true) and not how:find("!", 1, true), e[1] .. " sources: " .. how)
+        -- (1.9.0) Hakkar's effect has no Adventure line while Zul'Gurub isn't out (TCF.TierHidden)
+        local advBoss
+        for boss, id in pairs(T.ADV_BOSS_EFFECTS) do if id == e[1] then advBoss = boss end end
+        local hidden = false
+        for _, t in ipairs(T.TIERS) do if t.bosses[#t.bosses][1] == advBoss and t.unreleased then hidden = true end end
+        ck(how:find("In WoW: kill ", 1, true) and (hidden and not how:find("Adventure: beat ", 1, true) or not hidden and how:find("Adventure: beat ", 1, true))
+          and not how:find("!", 1, true), e[1] .. " sources: " .. how)
         local lines = {}
         T:ItemTooltip({ AddLine = function(_, l) lines[#lines + 1] = l end }, it)
         ck(table.concat(lines, " "):find("Cosmetic", 1, true), e[1] .. " is labelled cosmetic")

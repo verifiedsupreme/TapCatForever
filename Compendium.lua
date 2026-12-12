@@ -256,6 +256,12 @@ local function gearLines(it, add)
   end
   local t = it.tier and it.tier > 0 and TCF.TIERS and TCF.TIERS[it.tier]
   local b = t and it.boss and it.boss > 0 and t.bosses[it.boss]
+  if t and t.unreleased then
+    -- (1.9.0) a tier that isn't out yet (TCF.TierHidden): nothing drops it for now
+    add(b and string.format("Adventure: dropped by %s in %s", b[1], t.name) or string.format("Adventure: zone loot from %s", t.name))
+    add(TCF.HiddenTierNote(t))
+    return
+  end
   if b then
     add(string.format("Adventure: dropped by %s in %s", b[1], t.name))
     add("Each Adventure boss always drops a piece of its own loot the first time you beat it")
@@ -302,6 +308,7 @@ function TCF:HowToGet(it)
     for _, d in ipairs(skinDrops(it)) do
       local t = zoneOfBoss(d[1])
       add(string.format("Adventure: dropped by %s%s, %s chance", d[1], t and (" in " .. t.name) or "", pct(d[2])))
+      if t and t.unreleased then add(TCF.HiddenTierNote(t)) end   -- (1.9.0) Zul'Gurub
     end
     for _, g in ipairs(getsOf(it)) do
       local a, b = getLine(g)
@@ -309,6 +316,11 @@ function TCF:HowToGet(it)
     end
     local a = achFor("id", it.skinAch) or achFor("skin", it.id)
     if a then add("Achievement reward: " .. a.name .. " (" .. (a.desc:gsub("%.$", "")) .. ")") end
+    -- (1.9.0) its achievement is for a zone that isn't out yet
+    local ak = a and a.stat:match("^clear:(.+)$")
+    if ak and TCF.TierHidden(ak) then
+      for _, t in ipairs(TCF.TIERS) do if t.key == ak then add(TCF.HiddenTierNote(t)) end end
+    end
     if it.skinPrice then add("Or find it in a Heroic Cache (3% chance of a shop skin you don't have yet)") end
     if #out == 0 then
       add(it.id == "skin_orange" and "Every cat starts as an Orange Tabby" or "Not available right now")
@@ -828,7 +840,14 @@ function TCF:CreateCompendium()
     local tiers = TCF.TIERS or {}
     -- zone rows: every Adventure zone, then world drops (index 0), then crafted gear
     local zones = { LEGENDS }
-    for ti in ipairs(tiers) do zones[#zones + 1] = ti end
+    for ti, t in ipairs(tiers) do
+      -- (1.9.0) a tier that isn't out yet only when this cat has some of its loot
+      local show = not t.unreleased
+      if not show then
+        for _, s in ipairs(gearSections(ti)) do if countList(s.list) > 0 then show = true; break end end
+      end
+      if show then zones[#zones + 1] = ti end
+    end
     zones[#zones + 1] = 0
     local hasCrafted = #craftedSections() > 0
     if hasCrafted then zones[#zones + 1] = CRAFTED end

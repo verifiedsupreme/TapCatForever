@@ -59,11 +59,14 @@ function TCF:BossEffectSourceLines(it)
   local out = {}
   for boss, id in pairs(TCF.ADV_BOSS_EFFECTS) do
     if id == it.id then
-      local zone
+      local zone, hidden
       for _, t in ipairs(TCF.TIERS) do
-        if t.bosses[#t.bosses][1] == boss then zone = t.name end
+        if t.bosses[#t.bosses][1] == boss then zone, hidden = t.name, t.unreleased end
       end
-      out[#out + 1] = string.format("Adventure: beat %s%s (the first kill unlocks it)", boss, zone and (" in " .. zone) or "")
+      -- (1.9.0) not a boss of a tier that isn't out yet (Hakkar in Zul'Gurub)
+      if not hidden then
+        out[#out + 1] = string.format("Adventure: beat %s%s (the first kill unlocks it)", boss, zone and (" in " .. zone) or "")
+      end
     end
   end
   if it.source == "bosseffect" then

@@ -453,7 +453,8 @@ function TCF:AdvStatusText()
   end
   local n = self:AdvStages(adv.tier)
   local cleared = adv.best >= TCF.AdvStageCode(adv.tier, n)
-  local nt = TCF.TIERS[adv.tier + 1]
+  local nextT = TCF.AdvNextTier(adv.tier)   -- (1.9.0) past a tier that isn't out yet
+  local nt = nextT and TCF.TIERS[nextT]
   if not cleared then
     local final = t.bosses[#t.bosses][1]
     local s = string.format("Stage %d of %d in %s. Beat the final boss, %s, to clear the zone.", adv.stage, n, t.name, final)
@@ -463,7 +464,7 @@ function TCF:AdvStatusText()
   if not nt then
     return t.name .. " cleared. This is the last zone: your cat keeps fighting here, and its bosses can still drop their loot."
   end
-  local need = self:AdvAutoLevel(adv.tier + 1)
+  local need = self:AdvAutoLevel(nextT)
   if not adv.auto then
     return string.format("%s cleared. Auto-advance is off, so your cat stays on this stage. Turn it on, or use > to go to %s.", t.name, nt.name)
   end

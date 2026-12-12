@@ -439,6 +439,8 @@ function TCF:GearTooltip(tt, it, class)
     local t = TCF.TIERS[it.tier]
     local src = it.boss > 0 and t.bosses[it.boss][1] or "enemies"
     tt:AddLine(string.format("Adventure: drops from %s (%s)%s", src, t.name, it.dc > 0 and string.format(" - %.1f%%", it.dc / 10) or ""), 0.6, 0.8, 1, true)
+    -- (1.9.0) a zone that isn't out yet: nothing drops it for now
+    if t.unreleased and TCF.HiddenTierNote then tt:AddLine(TCF.HiddenTierNote(t) .. ".", 0.7, 0.7, 0.7, true) end
   elseif it.q == 5 then
     -- (1.7.7) Legendaries come only from the Heroic Cache and Raider's Hoard at level 60 (not a world drop)
     tt:AddLine("Legendary: only in a Heroic Cache or Raider's Hoard opened at level 60", 0.6, 0.8, 1, true)
@@ -1226,8 +1228,11 @@ function TCF:CreateWindow()
     if TCF.ClassAchRefresh and TCF:ClassAchRefresh(self) then return end
     local list, done = {}, 0
     for _, a in ipairs(TCF.ACHIEVEMENTS) do
-      list[#list + 1] = a
-      if TCF.db.achievements[a.id] then done = done + 1 end
+      -- (1.9.0) not one for a zone that isn't out yet, unless it was earned (TCF:AchievementHidden)
+      if not (TCF.AchievementHidden and TCF:AchievementHidden(a)) then
+        list[#list + 1] = a
+        if TCF.db.achievements[a.id] then done = done + 1 end
+      end
     end
     acHeader:SetText(string.format("Achievements  |cffffffff%d / %d|r", done, #list))
     local maxScroll = max(0, #list - ROWS_A)
@@ -1919,11 +1924,11 @@ function TCF:ChestOddsTooltip(tt, ch, shop, level)
   end
   if ch.raidLoot then
     local first
-    for _, t in ipairs(TCF.TIERS or {}) do if t.raid then first = t.name; break end end
+    for _, t in ipairs(TCF.TIERS or {}) do if t.raid and not t.unreleased then first = t.name; break end end
     tt:AddLine("Epic loot from the bosses of the raids your cat has reached in Adventure" .. (first and (" (" .. first .. " until it reaches one)") or "") .. ".", 0.8, 0.8, 0.8, true)
   elseif ch.dungeonLoot then
     local first
-    for _, t in ipairs(TCF.TIERS or {}) do if TCF.IsDungeonTier(t) then first = t.name; break end end
+    for _, t in ipairs(TCF.TIERS or {}) do if TCF.IsDungeonTier(t) and not t.unreleased then first = t.name; break end end
     tt:AddLine("Loot from the bosses of the dungeons your cat has reached in Adventure" .. (first and (" (" .. first .. " until it reaches one)") or "") .. ", close to your cat's level and for its class.", 0.8, 0.8, 0.8, true)
     tt:AddLine("When those dungeons have no gear of the rolled quality near its level, you get gear of that quality for its level instead.", 0.7, 0.7, 0.7, true)
   else

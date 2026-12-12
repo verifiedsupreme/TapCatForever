@@ -180,8 +180,8 @@ def check(seed, load_addon):
       ck(S.sotd.buy:GetText() == "Owned" and not S.sotd.badge:IsShown(), "then it reads Owned")
       -- heritage and companions tiles
       ck(S.heritage:IsShown() and S.heritage.title:GetText() == "Orc Heritage", "racial heritage tile: " .. tostring(S.heritage.title:GetText()))
-      local own, total = 0, #T.COMPANIONS
-      for _, c in ipairs(T.COMPANIONS) do if T:CompanionOwned(c.key) then own = own + 1 end end
+      local own, total = 0, #T:CompanionList()   -- (1.9.0) not one of a zone that isn't out yet
+      for _, c in ipairs(T:CompanionList()) do if T:CompanionOwned(c.key) then own = own + 1 end end
       ck(S.companions.owned:GetText() == own .. " / " .. total .. " owned", "companions: " .. tostring(S.companions.owned:GetText()))
       ck(S.companions.cheapest and S.companions.cheapest.price > 0 and not T:CompanionOwned(S.companions.cheapest.key), "the cheapest companion you can buy")
       for _, c in ipairs(T.COMPANIONS) do

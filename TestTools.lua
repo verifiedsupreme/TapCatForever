@@ -159,7 +159,10 @@ function TCF:TestSet(kind)
     local n = #TCF.TIERS
     cd.adv.best = TCF.AdvStageCode(n, self:AdvStages(n))
     -- every dungeon and raid counts as cleared just now: their companion cats join (Companions.lua)
-    if self.CompanionEarnFromClear then for i = 1, n do self:CompanionEarnFromClear(i, true, true) end end
+    -- (1.9.0) not a tier that isn't out yet (TCF.TierHidden): its companion isn't offered
+    if self.CompanionEarnFromClear then
+      for i = 1, n do if not (TCF.TierHidden and TCF.TierHidden(i)) then self:CompanionEarnFromClear(i, true, true) end end
+    end
   elseif kind == "advreset" then
     cd.adv.best = 0; cd.adv.tier, cd.adv.stage = 1, 1
   elseif kind == "compall" then

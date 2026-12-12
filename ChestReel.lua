@@ -21,7 +21,8 @@ local function gearPool(q)
     gearByQ = {}
     local function add(list)
       for _, g in ipairs(list or {}) do
-        if not g.crafted and not g.retired then
+        -- (1.9.0) and never loot of a tier that isn't out yet (TCF.GearFromHiddenTier, Adventure.lua)
+        if not g.crafted and not g.retired and not (TCF.GearFromHiddenTier and TCF.GearFromHiddenTier(g)) then
           gearByQ[g.q] = gearByQ[g.q] or {}; table.insert(gearByQ[g.q], g)
         end
       end

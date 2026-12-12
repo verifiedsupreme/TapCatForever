@@ -76,7 +76,7 @@ local function worldText()
   if worldDesc then return worldDesc end
   local names = {}
   for _, t in ipairs(TCF.TIERS or {}) do
-    if not t.raid and not (TCF.IsDungeonTier and TCF.IsDungeonTier(t)) then names[#names + 1] = t.name end
+    if not t.raid and not t.unreleased and not (TCF.IsDungeonTier and TCF.IsDungeonTier(t)) then names[#names + 1] = t.name end
   end
   local list = #names <= 1 and (names[1] or "every zone")
     or table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names]
@@ -90,7 +90,8 @@ local function tierCounts()
   if counts then return counts end
   counts = { world = 0, dungeons = 0, raids = 0 }
   for _, t in ipairs(TCF.TIERS or {}) do
-    if t.raid then counts.raids = counts.raids + 1
+    if t.unreleased then   -- (1.9.0) a tier that isn't out yet (TCF.TierHidden) isn't one to clear
+    elseif t.raid then counts.raids = counts.raids + 1
     elseif TCF.IsDungeonTier and TCF.IsDungeonTier(t) then counts.dungeons = counts.dungeons + 1
     else counts.world = counts.world + 1 end
   end
@@ -160,7 +161,7 @@ end
 local function clearedCounts(cd)
   local c = { world = 0, dungeons = 0, raids = 0 }
   for ti, t in ipairs(TCF.TIERS or {}) do
-    if cleared(cd, ti, t) then
+    if not t.unreleased and cleared(cd, ti, t) then
       local kind = t.raid and "raids" or ((TCF.IsDungeonTier and TCF.IsDungeonTier(t)) and "dungeons" or "world")
       c[kind] = c[kind] + 1
     end

@@ -129,8 +129,9 @@ TCF.UI.Builders.shop = function(page, win)
     tt:AddLine("Buy and open chests, and see what each one holds.", 1, 1, 1, true)
   end)
   Tip(navBtns[4], function(tt)
-    local owned, total = 0, #(TCF.COMPANIONS or {})
-    for _, c in ipairs(TCF.COMPANIONS or {}) do if TCF:CompanionOwned(c.key) then owned = owned + 1 end end
+    local list = TCF:CompanionList()   -- (1.9.0) not one that isn't out yet (TCF:CompanionHidden)
+    local owned, total = 0, #list
+    for _, c in ipairs(list) do if TCF:CompanionOwned(c.key) then owned = owned + 1 end end
     tt:AddLine("Companions", 1, 0.82, 0)
     tt:AddLine(string.format("Companion cats walk beside your cat. %d of %d owned.", owned, total), 1, 1, 1, true)
   end)
@@ -458,8 +459,9 @@ TCF.UI.Builders.shop = function(page, win)
     end
     -- Companion Cats
     if not light and TCF.COMPANIONS then
-      local owned, total, cheapest = 0, #TCF.COMPANIONS, nil
-      for _, c in ipairs(TCF:CompanionList()) do
+      local list = TCF:CompanionList()   -- (1.9.0) not one that isn't out yet (TCF:CompanionHidden)
+      local owned, total, cheapest = 0, #list, nil
+      for _, c in ipairs(list) do
         if TCF:CompanionOwned(c.key) then owned = owned + 1
         elseif not cheapest and c.price > 0 then cheapest = c end
       end
