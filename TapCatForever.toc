@@ -95,6 +95,7 @@ MineData.lua
 MineGen.lua
 MineSave.lua
 Mine.lua
+MineCamp.lua
 Monument.lua
 Dyes.lua
 Companions.lua
@@ -165,6 +166,8 @@ UI_Monument.lua
 UI_MineKit.lua
 UI_Mine.lua
 UI_MinePanel.lua
+UI_MineCamp.lua
+UI_MineBag.lua
 UI_Leaderboard.lua
 UI_Casino.lua
 UI_Window.lua

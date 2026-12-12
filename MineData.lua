@@ -117,6 +117,7 @@ mat("mn_cutstone",       "Cut Stone",      "INV_Misc_StoneTablet_05", "bars")
 mat("mn_mortar",         "Mortar",         "INV_Misc_Dust_02",      "bars")
 mat("mn_soil",           "Potting Soil",   "INV_Misc_Dust_01",      "bars")
 mat("mn_lantern",        "Iron Lantern",   "INV_Misc_Lantern_01",   "bars", nil, { lamp = "lantern" })
+mat("mn_tile",           "Glazed Tile",    "INV_Misc_StoneTablet_02", "bars")
 
 MN.MAT_GROUPS = {
   { key = "earth", name = "Earth" },
@@ -323,27 +324,36 @@ end
 -- Smelter, only from mine goods.
 MN.PICKS = {
   { key = "kobold",  name = "Old Kobold Pick",   power = 1,   home = 2, stone = "mn_rough" },
-  { key = "miner",   name = "Miner's Pick",      power = 1.8, home = 3, stone = "mn_coarse",
+  { key = "miner",   name = "Miner's Pick",      power = 1.8, home = 3, stone = "mn_coarse", smelter = 1,
     cost = { mn_bar_bronze = 40, mn_rough = 30 } },
-  { key = "tunnel",  name = "Tunneler's Pick",   power = 3.2, home = 4, stone = "mn_heavy",
+  { key = "tunnel",  name = "Tunneler's Pick",   power = 3.2, home = 4, stone = "mn_heavy", smelter = 2,
     cost = { mn_bar_iron = 120, mn_bar_steel = 20, mn_coarse = 80 } },
-  { key = "dwarven", name = "Dwarven Pick",      power = 6,   home = 5, stone = "mn_solid",
+  { key = "dwarven", name = "Dwarven Pick",      power = 6,   home = 5, stone = "mn_solid", smelter = 2,
     cost = { mn_bar_mithril = 240, mn_bar_steel = 40, mn_bar_gold = 10, mn_heavy = 120 } },
-  { key = "titan",   name = "Titan-Forged Pick", power = 11,  home = 6, stone = "mn_dense",
+  { key = "titan",   name = "Titan-Forged Pick", power = 11,  home = 6, stone = "mn_dense", smelter = 3,
     cost = { mn_bar_thorium = 320, mn_bar_truesilver = 20, mn_solid = 160 } },
-  { key = "shadow",  name = "Shadowforge Pick",  power = 20,  home = 7, stone = "mn_blackrock",
+  { key = "shadow",  name = "Shadowforge Pick",  power = 20,  home = 7, stone = "mn_blackrock", smelter = 3,
     cost = { mn_arcane = 12, mn_bar_thorium = 200, mn_dense = 200 } },
 }
--- the other lines, on the camp's Upgrades card
+-- (smelter: the Smelter level a pick is made at, the one that makes its bars)
+-- the other lines, on the camp's Upgrades card. station: the camp building that makes them (the Whetstone at
+-- the Mason's Bench, the Helmet Lamp at the Kiln, the Strong Haft at the Smelter)
 MN.UPGRADES = {
-  { key = "whet", name = "Whetstone", ranks = 5, perPick = true,
-    cost = function(rank, pick) return { [pick.stone] = 40 * rank } end },
-  { key = "lamp", name = "Helmet Lamp", ranks = 3,
+  { key = "whet", name = "Whetstone", ranks = 5, perPick = true, station = "mason",
+    cost = function(rank, pick) return MN.WHET_COSTS[pick.key][rank] end },
+  { key = "lamp", name = "Helmet Lamp", ranks = 3, station = "kiln",
     costs = { { mn_glass = 10, mn_coal = 20, mn_moonstone = 1 }, { mn_glass = 25, mn_coal = 40, mn_citrine = 1 },
               { mn_glass = 50, mn_coal = 80, mn_diamond = 1 } } },
-  { key = "haft", name = "Strong Haft", ranks = 3,
+  { key = "haft", name = "Strong Haft", ranks = 3, station = "smelter",
     costs = { { mn_bar_bronze = 30 }, { mn_bar_steel = 40 }, { mn_bar_thorium = 60 } } },
 }
+-- the Whetstone's cost tables, made once (40/80/120/160/200 of the pick's home stone)
+MN.WHET_COSTS = {}
+for _, p in ipairs(MN.PICKS) do
+  local t = {}
+  for r = 1, MN.N.WHET_MAX do t[r] = { [p.stone] = 40 * r } end
+  MN.WHET_COSTS[p.key] = t
+end
 MN.UPGRADE_BY_KEY = {}
 for _, u in ipairs(MN.UPGRADES) do MN.UPGRADE_BY_KEY[u.key] = u end
 function MN.UpgradeCost(key, rank, pickIndex)
@@ -408,13 +418,13 @@ MN.STREAK = {
 
 ---------------------------------------------------------------- what each mine good is for (the screen's first-time cards)
 -- one short "Used for" line per good, from the design's camp stations, recipes, picks and builds (design
--- 5, 7.1, 7.2, 7.5). The Bag's Mine section (later) lists the same lines.
+-- 5, 7.1, 7.2, 7.5). The Bag's Mine section (UI_MineBag.lua) lists the same lines.
 MN.USES = {
-  mn_dirt = "Fill with Dirt, Potting Soil", mn_worm = "fishing bait", mn_fibre = "Potting Soil",
-  mn_clay = "Bricks, candles, Mortar, the Clay Furnace and the Kiln", mn_gravel = "Mortar",
-  mn_sand = "Glass, Mortar", mn_rough = "Cut Stone, the camp's first buildings, the Miner's Pick",
-  mn_coarse = "Cut Stone, the Tunneler's Pick, the Brick Furnace", mn_heavy = "Cut Stone, Heavy Sharpening Stones, the Dwarven Pick",
-  mn_solid = "Cut Stone, Solid Sharpening Stones, the Titan-Forged Pick", mn_dense = "Cut Stone, the Shadowforge Pick",
+  mn_dirt = "Fill with Dirt, Potting Soil", mn_worm = "fishing bait", mn_fibre = "Potting Soil, the ore-cart planter",
+  mn_clay = "Bricks, candles, Mortar, the Clay Furnace and the Kiln, the fish pond", mn_gravel = "Mortar",
+  mn_sand = "Glass, Mortar", mn_rough = "Cut Stone, the camp's first buildings, the Miner's Pick, the first Whetstone",
+  mn_coarse = "Cut Stone, the Tunneler's Pick, the Brick Furnace, the Whetstone", mn_heavy = "Cut Stone, Heavy Sharpening Stones, the Dwarven Pick, the Whetstone",
+  mn_solid = "Cut Stone, Solid Sharpening Stones, the Titan-Forged Pick, the Titan Pillar, the Whetstone", mn_dense = "Cut Stone, the Shadowforge Pick, the Whetstone",
   mn_blackrock = "Cut Stone, the Whetstone of the Shadowforge Pick",
   mn_coal = "Steel Bars, Bricks, Glass, candles", mn_salt = "Salted Armor Kits, salted dishes", mn_brimstone = "Shadowforge work, dyes",
   mn_copper = "Copper and Bronze Bars", mn_tin = "Tin and Bronze Bars", mn_silver = "Silver Bars", mn_iron = "Iron and Steel Bars",
@@ -426,13 +436,14 @@ MN.USES = {
   mn_emerald = "gem-studded hats", mn_sapphire = "Sapphire Blue dye", mn_diamond = "the Miner's Statue, the Helmet Lamp",
   mn_bar_copper = "Bronze Bars, the Mason's Bench", mn_bar_tin = "Bronze Bars, Shiny Baubles",
   mn_bar_bronze = "the Miner's Pick, the Brick Furnace, the Strong Haft",
-  mn_bar_iron = "Steel Bars, Iron Lanterns, the Tunneler's Pick, Heavy Sharpening Stones",
-  mn_bar_steel = "the Tunneler's and Dwarven Picks, the Strong Haft, the Miner's Lamp Helm",
+  mn_bar_iron = "Steel Bars, Iron Lanterns, the Tunneler's Pick, the Stone Lodge, Heavy Sharpening Stones, lamp posts, the anvil",
+  mn_bar_steel = "the Tunneler's and Dwarven Picks, the Strong Haft, the Mason's Bench, the Miner's Lamp Helm, the anvil",
   mn_bar_gold = "the Dwarven Pick, the Miner's Statue, Gold Leaf dye",
-  mn_bar_mithril = "the Dwarven Pick, the Dwarven Forge, Solid Sharpening Stones",
+  mn_bar_mithril = "the Dwarven Pick, the Dwarven Forge, the Titan Pillar, Solid Sharpening Stones",
   mn_bar_truesilver = "the Titan-Forged Pick", mn_bar_thorium = "the Titan-Forged and Shadowforge Picks, the Strong Haft",
-  mn_brick = "the camp's buildings", mn_glass = "the Helmet Lamp, Iron Lanterns, Crystal Vials, the Stone Lodge",
-  mn_cutstone = "the Stone Lodge, the Mason's Bench", mn_soil = "herb plots, flower beds",
+  mn_brick = "the camp's buildings, Glazed Tiles", mn_glass = "the Helmet Lamp, Iron Lanterns, Glazed Tiles, Crystal Vials, the Stone Lodge",
+  mn_cutstone = "the Stone Lodge, the Mason's Bench, statues and paths", mn_soil = "herb plots, flower beds, the ore-cart planter",
+  mn_tile = "the brick path and the fish pond", mn_mortar = "the brick and flagstone paths",
 }
 -- goods better told in a sentence of their own
 MN.ABOUT = {
@@ -449,23 +460,31 @@ function MN.UseLine(key)
 end
 
 ---------------------------------------------------------------- the camp's buildings and the NEXT card (design 7.5, 9)
--- level 0 means not built (the Home starts as a Tent, level 1). Building them comes with the camp (later);
--- the screen already shows the next build or pick with its materials, so every session has a goal.
+-- level 0 means not built (the Home starts as a Tent, level 1). MineCamp.lua builds them: the whole account
+-- shares the camp, and any cat hands in toward a build from its own Bag, in parts. about: what the level
+-- gives; slots: the Home's decor slots; art: the building's picture at that level (UM.CAMP_ART).
 MN.CAMP = {
   { key = "home", name = "Home", start = 1, levels = {
-    { name = "Tent" },
-    { name = "Timber Cabin", cost = { mn_rough = 120, mn_brick = 40 } },
-    { name = "Stone Lodge", cost = { mn_brick = 300, mn_cutstone = 150, mn_glass = 40, mn_bar_iron = 30 } } } },
+    { name = "Tent", slots = 4, art = "tent", about = "4 decor slots." },
+    { name = "Timber Cabin", slots = 10, art = "cabin", about = "10 decor slots.", cost = { mn_rough = 120, mn_brick = 40 } },
+    { name = "Stone Lodge", slots = 16, art = "lodge", about = "16 decor slots.",
+      cost = { mn_brick = 300, mn_cutstone = 150, mn_glass = 40, mn_bar_iron = 30 } } } },
   { key = "smelter", name = "Smelter", start = 0, levels = {
-    { name = "Clay Furnace", cost = { mn_rough = 30, mn_clay = 20 } },
-    { name = "Brick Furnace", cost = { mn_brick = 120, mn_coarse = 60, mn_bar_bronze = 10 } },
-    { name = "Dwarven Forge", cost = { mn_brick = 250, mn_solid = 120, mn_bar_mithril = 40 } } } },
+    { name = "Clay Furnace", art = "furnace_clay", about = "Smelts Copper, Tin and Bronze Bars, and makes the Miner's Pick.",
+      cost = { mn_rough = 30, mn_clay = 20 } },
+    { name = "Brick Furnace", art = "furnace_brick", about = "Smelts Silver, Iron, Steel, Gold, Mithril and Truesilver Bars.",
+      cost = { mn_brick = 120, mn_coarse = 60, mn_bar_bronze = 10 } },
+    { name = "Dwarven Forge", art = "forge", about = "Smelts Thorium Bars, for the deepest picks.",
+      cost = { mn_brick = 250, mn_solid = 120, mn_bar_mithril = 40 } } } },
   { key = "kiln", name = "Kiln", start = 0, levels = {
-    { name = "Kiln", cost = { mn_clay = 40, mn_rough = 20 } },
-    { name = "Kiln, level 2", cost = { mn_brick = 80, mn_coarse = 40 } } } },
+    { name = "Kiln", art = "kiln", about = "Fires Bricks, Glass and Kobold Candles.", cost = { mn_clay = 40, mn_rough = 20 } },
+    { name = "Kiln, level 2", art = "kiln2", about = "Fires Glazed Tiles, for the brick path and the fish pond.",
+      cost = { mn_brick = 80, mn_coarse = 40 } } } },
   { key = "mason", name = "Mason's Bench", start = 0, levels = {
-    { name = "Mason's Bench", cost = { mn_rough = 20, mn_bar_copper = 4 } },
-    { name = "Mason's Bench, level 2", cost = { mn_cutstone = 120, mn_bar_steel = 20 } } } },
+    { name = "Mason's Bench", art = "bench", about = "Cuts stone and makes Mortar, Potting Soil and Iron Lanterns.",
+      cost = { mn_rough = 20, mn_bar_copper = 4 } },
+    { name = "Mason's Bench, level 2", art = "bench2", about = "Carves statues: the Kobold Statue, the Titan Pillar and the Miner's Statue.",
+      cost = { mn_cutstone = 120, mn_bar_steel = 20 } } } },
 }
 MN.CAMP_BY_KEY = {}
 for _, b in ipairs(MN.CAMP) do MN.CAMP_BY_KEY[b.key] = b end
@@ -482,22 +501,25 @@ function MN.CampLevel(sv, key)
   local lv = type(sv) == "table" and type(sv.camp) == "table" and tonumber(sv.camp[key]) or nil
   return lv or (b and b.start) or 0
 end
--- the next goal: name, cost (mat -> n), kind, and the goal row; nil when everything is done
+-- the next goal: name, cost (mat -> n), kind, the goal row and its project key (MineCamp.lua); nil when
+-- everything is done
 function MN.NextGoal(sv)
   for _, g in ipairs(MN.GOALS) do
     if g[1] == "pick" then
       local pick = MN.PICKS[g[2]]
       local have = type(sv) == "table" and type(sv.up) == "table" and tonumber(sv.up.pick) or 1
-      if pick and have < g[2] then return pick.name, pick.cost, "pick", g end
+      if pick and have < g[2] then return pick.name, pick.cost, "pick", g, pick.pkey end
     else
       local b = MN.CAMP_BY_KEY[g[2]]
       local lv = b and b.levels[g[3]]
-      if lv and MN.CampLevel(sv, g[2]) < g[3] then return lv.name, lv.cost, "build", g end
+      if lv and MN.CampLevel(sv, g[2]) < g[3] then return lv.name, lv.cost, "build", g, lv.pkey end
     end
   end
   return nil
 end
--- a cost table's rows in a fixed order (by MN.MATS order): fills list with { key, n } rows, returns the count
+-- a cost table's rows in a fixed order (by MN.MATS order, then the goods from outside the mine a decor
+-- piece takes, by name): fills list with { key, n } rows, returns the count
+local OTHER = {}
 function MN.CostRows(cost, list)
   local k = 0
   if type(cost) == "table" then
@@ -508,6 +530,22 @@ function MN.CostRows(cost, list)
         local row = list[k]
         if not row then row = {}; list[k] = row end
         row[1], row[2] = m.key, n
+      end
+    end
+    local no = 0
+    for key in pairs(cost) do if not MN.MAT[key] then no = no + 1; OTHER[no] = key end end
+    if no > 0 then
+      for i = 2, no do
+        local x, j = OTHER[i], i - 1
+        while j >= 1 and OTHER[j] > x do OTHER[j + 1] = OTHER[j]; j = j - 1 end
+        OTHER[j + 1] = x
+      end
+      for i = 1, no do
+        k = k + 1
+        local row = list[k]
+        if not row then row = {}; list[k] = row end
+        row[1], row[2] = OTHER[i], cost[OTHER[i]]
+        OTHER[i] = nil
       end
     end
   end

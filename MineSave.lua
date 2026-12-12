@@ -9,6 +9,8 @@
 --     pos = { r, c } where the cat stands, face = { r, c } the spot "Back to the face" returns to,
 --     up = { pick, whet, lamp, haft },  stats = { blocks, deepest, chests, rare },
 --     reached = { [layer] = true },  bp = { [decor key] = true } (blueprints from the landmark chests),
+--     camp = { home, smelter, kiln, mason } (levels), paid = { [project key] = { [mat] = n } } (handed in,
+--     in parts), decor = { [key] = n } (made), slots = { [1..16] = decor key } (placed)   (MineCamp.lua)
 --   }
 -- A chunk's cells are written in the shortest of three forms: "*" (all of them), "~" + column runs or
 -- "=" + row runs (3 letters a run: column or row, start, length - 1), or a 43-letter bitmask (6 cells a
@@ -54,6 +56,13 @@ function MN.SaveDefaults(seed)
     stats = { blocks = 0, deepest = -1, chests = 0, rare = 0 },
     reached = { [1] = true }, bp = {},
   }
+end
+local defaults = MN.SaveDefaults
+function MN.SaveDefaults(seed)
+  local t = defaults(seed)
+  -- (M3) the camp: MineCamp.lua
+  if MN.CampDefaults then MN.CampDefaults(t) end
+  return t
 end
 
 -- fixes bad types in an old or broken save (never rerolls the seed of a mine that has one)
@@ -105,6 +114,8 @@ function MN.SaveRepair(sv)
       for key, v in pairs(t) do if type(key) ~= "string" or v ~= true then t[key] = nil end end
     end
   end
+  -- (M3) the camp's buildings, what was handed in toward its projects, its decor and slots
+  if MN.CampRepair then MN.CampRepair(sv) end
   return sv
 end
 

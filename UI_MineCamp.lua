@@ -1,0 +1,807 @@
+-- TapCatForever: the Fargodeep Claim's camp on screen (1.9.0, milestone M3). MineCamp.lua holds the rules;
+-- this file draws the camp and lets the player work it:
+--   the surface   the four buildings (their look by level, an empty plot until built), the campfire and
+--                 the decor in the Home's slots, on the grass by the mine mouth; the Miner's Statue is the
+--                 vector cat, gilded, with this cat's look. Click a building to open it. A cat left idle
+--                 by the fire naps.
+--   the picture   UM.NewCampPicture(parent, w, h): the camp drawn small over the old sky (the side panel,
+--                 and the Bag's Mine section on the Professions page)
+--   the camp card over the playfield: Build, Smelter, Kiln, Mason's Bench, Picks, Upgrades and Decor tabs;
+--                 projects show a bar per material (gold: handed in, orange: in this cat's Bag) and a Hand
+--                 in button; refining shows Make and Make all; decor shows its slots and Place
+--   the NEXT card's Hand in button on the side panel
+-- Everything is made once and pooled; the surface is placed only when the view moves a cell or the camp
+-- changes, and a frame of a standing cat makes no garbage.
+local ADDON, TCF = ...
+local floor, min, max, abs = math.floor, math.min, math.max, math.abs
+
+TCF.UI = TCF.UI or {}
+local UM = TCF.UI.MINE
+local MK = TCF.UI.MK
+local MN = TCF.MINE
+local ART = UM.ART
+
+---------------------------------------------------------------- art (tools/make_mine_art.py CAMP_ART, DECOR_ART)
+UM.CAMP_ART = { "tent", "cabin", "lodge", "furnace_clay", "furnace_brick", "forge", "kiln", "kiln2",
+                "bench", "bench2", "plot", "campfire", "mouth" }
+UM.DECOR_ART = { "lamp_post", "brick_path", "flagstone_path", "cart_planter", "anvil", "kobold_statue", "titan_pillar",
+                 "flower_bed", "fish_pond", "plinth", "slot" }
+local CAMP_TC, DECOR_TC = {}, {}
+for i, k in ipairs(UM.CAMP_ART) do CAMP_TC[k] = MK.CellCoords(i - 1, 4, 4, 128) end
+for i, k in ipairs(UM.DECOR_ART) do DECOR_TC[k] = MK.CellCoords(i - 1, 4, 4, 64) end
+UM.CAMP_TC, UM.DECOR_TC = CAMP_TC, DECOR_TC
+local function tc(t, q) t:SetTexCoord(q[1], q[2], q[3], q[4]) end
+
+-- where the camp stands on the surface (row -1): the buildings' middle columns, the campfire, and the
+-- decor slots east of the mine mouth (slot i in column 1 + i)
+UM.CAMP_SPOTS = {
+  { key = "home", c = MN.CAMP_COL, size = 92 },
+  { key = "smelter", c = -7, size = 84 },
+  { key = "kiln", c = -10, size = 80 },
+  { key = "mason", c = -13, size = 80 },
+}
+UM.CAMPFIRE_COL = -5
+function UM.SlotCol(i) return 1 + i end
+UM.NAP_AFTER = 6   -- seconds idle by the fire before the cat naps
+
+-- the art of a building at the level the camp has
+function UM.BuildingArt(sv, key)
+  local b = MN.CAMP_BY_KEY[key]
+  local lv = MN.CampLevel(sv, key)
+  local l = b.levels[lv]
+  return (lv > 0 and l and l.art) or "plot", lv
+end
+
+local function setText(fs, t)
+  t = t or ""
+  if fs.shown ~= t then fs.shown = t; fs:SetText(t) end
+end
+local function setShown(f, on)
+  on = on and true or false
+  if (f:IsShown() and true or false) ~= on then f:SetShown(on) end
+end
+local function matOf(key) return TCF.MAT_BY_KEY[key] end
+local function nameOf(key) local m = matOf(key); return m and UM.Short(m.name) or tostring(key) end
+local function iconOf(key) local m = matOf(key); return TCF.Icon(m and m.icon or "INV_Misc_QuestionMark") end
+local function bag() return TCF:ProfState().mats end
+
+---------------------------------------------------------------- the Miner's Statue: the vector cat, gilded
+-- every texture of the cat takes the gold, after its look is put on (so the statue copies the cat's look:
+-- its fur pattern, outfit, hat and what it holds, all in gold)
+function UM.Gild(cat)
+  for _, list in ipairs({ cat.tex or {}, cat.vt or {} }) do
+    for _, t in pairs(list) do
+      if type(t) == "table" and t.SetVertexColor then
+        if t.SetDesaturated then t:SetDesaturated(true) end
+        t:SetVertexColor(1, 0.8, 0.35)
+      end
+    end
+  end
+end
+function UM.StatueLook(cat)
+  local ok, look = pcall(TCF.GetAppearance, TCF)
+  if ok and type(look) == "table" then pcall(cat.ApplyAppearance, cat, look) end
+  if cat.SetFace then pcall(cat.SetFace, cat, "normal") end
+  UM.Gild(cat)
+end
+local function newStatue(parent, size)
+  local cat = TCF.CreateCat(parent, size, { preview = true, static = true })
+  cat.frame:Hide()
+  return cat
+end
+
+---------------------------------------------------------------- the camp picture (made once per place)
+local Pic = {}
+Pic.__index = Pic
+-- the buildings left to right, as parts of the width: { key, x, size (x the height) }
+local PIC_SPOTS = { { "mason", 0.11, 0.5 }, { "kiln", 0.3, 0.52 }, { "smelter", 0.5, 0.56 }, { "home", 0.75, 0.62 } }
+function UM.NewCampPicture(parent, w, h, decorN)
+  local f = CreateFrame("Button", nil, parent)
+  f:SetSize(w, h)
+  local p = setmetatable({ frame = f, w = w, h = h, b = {}, d = {}, rev = -1 }, Pic)
+  local sky = f:CreateTexture(nil, "BACKGROUND", nil, 0); sky:SetAllPoints(); sky:SetTexture(ART .. "sky"); sky:SetTexCoord(0, 0.5, 0, 1)
+  local g = floor(h * 0.18)
+  local grass = f:CreateTexture(nil, "BACKGROUND", nil, 1); grass:SetColorTexture(0.38, 0.64, 0.24, 1)
+  grass:SetPoint("BOTTOMLEFT"); grass:SetPoint("BOTTOMRIGHT"); grass:SetHeight(g)
+  local edge = f:CreateTexture(nil, "BACKGROUND", nil, 2); edge:SetColorTexture(0.27, 0.5, 0.17, 1)
+  edge:SetPoint("BOTTOMLEFT", 0, g - 2); edge:SetPoint("BOTTOMRIGHT", 0, g - 2); edge:SetHeight(2)
+  local base = h - floor(g * 0.45)
+  p.base = base
+  local mouth = f:CreateTexture(nil, "ARTWORK", nil, 0); mouth:SetTexture(ART .. "camp_build"); tc(mouth, CAMP_TC.mouth)
+  local ms = floor(h * 0.5)
+  mouth:SetSize(ms, ms); mouth:SetPoint("BOTTOM", f, "TOPLEFT", w * 0.9, -base)
+  local fire = f:CreateTexture(nil, "ARTWORK", nil, 1); fire:SetTexture(ART .. "camp_build"); tc(fire, CAMP_TC.campfire)
+  local fs = floor(h * 0.3)
+  fire:SetSize(fs, fs); fire:SetPoint("BOTTOM", f, "TOPLEFT", w * 0.615, -base)
+  for i, s in ipairs(PIC_SPOTS) do
+    local t = f:CreateTexture(nil, "ARTWORK", nil, 2); t:SetTexture(ART .. "camp_build")
+    local sz = floor(h * s[3])
+    t:SetSize(sz, sz); t:SetPoint("BOTTOM", f, "TOPLEFT", w * s[2], -base)
+    p.b[i] = t
+  end
+  -- the first few placed decor pieces, in a row along the front
+  p.decorN = decorN or 6
+  local ds = floor(h * 0.24)
+  for i = 1, p.decorN do
+    local t = f:CreateTexture(nil, "ARTWORK", nil, 4); t:SetTexture(ART .. "decor"); t:SetSize(ds, ds)
+    t:SetPoint("BOTTOM", f, "TOPLEFT", w * (0.08 + (i - 1) * 0.84 / max(1, p.decorN - 1)), -(h - 1))
+    t:Hide()
+    p.d[i] = t
+  end
+  p.ds = ds
+  p.statue = newStatue(f, max(10, floor(ds * 0.6)))
+  if p.statue.frame.SetFrameLevel and f.GetFrameLevel then pcall(p.statue.frame.SetFrameLevel, p.statue.frame, (f:GetFrameLevel() or 1) + 2) end
+  return p
+end
+-- puts the camp as it is now into the picture (only when it changed)
+function Pic:Refresh(sv, force)
+  local rev = TCF.mineCampRev or 0
+  local cls = TCF.db and TCF.db.class
+  if not force and rev == self.rev and cls == self.cls then return end
+  self.rev, self.cls = rev, cls
+  for i, s in ipairs(PIC_SPOTS) do
+    local art, lv = UM.BuildingArt(sv, s[1])
+    tc(self.b[i], CAMP_TC[art])
+    self.b[i]:SetAlpha(lv > 0 and 1 or 0.85)
+  end
+  local k, statueAt = 0, nil
+  local slots = type(sv.slots) == "table" and sv.slots or {}
+  for i = 1, MN.SLOTS_MAX do
+    local key = slots[i]
+    if key and k < self.decorN then
+      k = k + 1
+      local d = MN.DECOR_BY_KEY[key]
+      local t = self.d[k]
+      tc(t, DECOR_TC[d and d.art or "slot"])
+      t:Show()
+      if key == "miner_statue" then statueAt = t end
+    end
+  end
+  for i = k + 1, self.decorN do self.d[i]:Hide() end
+  local st = self.statue
+  if statueAt then
+    st.frame:ClearAllPoints(); st.frame:SetPoint("BOTTOM", statueAt, "BOTTOM", 0, floor(self.ds * 0.28))
+    UM.StatueLook(st)
+    st.frame:Show()
+  else st.frame:Hide() end
+end
+
+---------------------------------------------------------------- the camp on the surface (made once)
+function UM.BuildCampSurface(v)
+  local fx = v.gridFx
+  local s = { b = {}, d = {}, rev = -1 }
+  for i, spot in ipairs(UM.CAMP_SPOTS) do
+    local t = fx:CreateTexture(nil, "ARTWORK", nil, 0); t:SetTexture(ART .. "camp_build"); t:SetSize(spot.size, spot.size); t:Hide()
+    s.b[i] = t
+  end
+  local fire = fx:CreateTexture(nil, "ARTWORK", nil, 1); fire:SetTexture(ART .. "camp_build"); tc(fire, CAMP_TC.campfire)
+  fire:SetSize(UM.CELL * 1.1, UM.CELL * 1.1); fire:Hide()
+  s.fire = fire
+  for i = 1, MN.SLOTS_MAX do
+    local t = fx:CreateTexture(nil, "ARTWORK", nil, 2); t:SetTexture(ART .. "decor"); t:SetSize(UM.CELL, UM.CELL); t:Hide()
+    s.d[i] = t
+  end
+  s.statue = newStatue(fx, 30)
+  if s.statue.frame.SetFrameLevel and fx.GetFrameLevel then pcall(s.statue.frame.SetFrameLevel, s.statue.frame, (fx:GetFrameLevel() or 1) + 1) end
+  v.campSurf = s
+end
+
+-- one piece of the camp on the grid, when its column is in view (PUT: the view, set once a placing)
+local PUT = { show = false, y = 0, bC = 0, grid = nil }
+local function put(t, c, look)
+  local x = (c - PUT.bC + 0.5) * UM.CELL
+  if PUT.show and x > -2 * UM.CELL and x < (UM.SC + 2) * UM.CELL then
+    if look then tc(t, look) end
+    t:ClearAllPoints(); t:SetPoint("BOTTOM", PUT.grid, "TOPLEFT", x, PUT.y)
+    t:Show()
+    return true
+  end
+  t:Hide()
+  return false
+end
+-- after the view moved a cell or the camp changed (UM.AnchorWorld calls it): place what shows
+function UM.PlaceCamp()
+  local v = UM.v
+  local s = v and v.campSurf
+  if not (s and v.m) then return end
+  local sv = v.m.sv
+  local bR, bC = v.baseR, v.baseC
+  local CELL = UM.CELL
+  local show = bR <= MN.SURFACE
+  PUT.show, PUT.y, PUT.bC, PUT.grid = show, -(MN.SURFACE - bR + 1) * CELL + 2, bC, v.grid
+  for i, spot in ipairs(UM.CAMP_SPOTS) do
+    local art, lv = UM.BuildingArt(sv, spot.key)
+    put(s.b[i], spot.c, CAMP_TC[art])
+    s.b[i]:SetAlpha(lv > 0 and 1 or 0.9)
+  end
+  put(s.fire, UM.CAMPFIRE_COL)
+  local open = MN.CampSlots(sv)
+  local slots = sv.slots or {}
+  local statueSlot
+  for i = 1, MN.SLOTS_MAX do
+    local t = s.d[i]
+    local key = slots[i]
+    if i > open then t:Hide()
+    else
+      local d = key and MN.DECOR_BY_KEY[key]
+      local on = put(t, UM.SlotCol(i), DECOR_TC[d and d.art or "slot"])
+      t:SetAlpha(d and 1 or 0.6)
+      if on and key == "miner_statue" then statueSlot = t end
+    end
+  end
+  local st = s.statue
+  if statueSlot then
+    st.frame:ClearAllPoints(); st.frame:SetPoint("BOTTOM", statueSlot, "BOTTOM", 0, 12)
+    if s.lookRev ~= TCF.mineCampRev or s.lookCls ~= TCF.db.class or not st.frame:IsShown() then
+      s.lookRev, s.lookCls = TCF.mineCampRev, TCF.db.class
+      UM.StatueLook(st)
+    end
+    st.frame:Show()
+  else st.frame:Hide() end
+end
+
+-- the building under a cell of the surface (its picture, rows -3 to -1), or nil
+function UM.CampAt(r, c)
+  if r > MN.SURFACE or r < MN.SURFACE - 2 then return nil end
+  for _, spot in ipairs(UM.CAMP_SPOTS) do
+    local half = spot.size / UM.CELL / 2
+    local x = c + 0.5
+    if x >= spot.c + 0.5 - half and x <= spot.c + 0.5 + half and (r == MN.SURFACE or MN.SURFACE - r < spot.size / UM.CELL - 0.3) then
+      return spot.key
+    end
+  end
+  return nil
+end
+-- what the readout says over the camp
+function UM.CampReadout(r, c)
+  local key = UM.CampAt(r, c)
+  local v = UM.v
+  if key and v and v.m then
+    local b = MN.CAMP_BY_KEY[key]
+    local lv = MN.CampLevel(v.m.sv, key)
+    if lv <= 0 then return string.format("A plot for the %s. Click to see what it takes.", b.name) end
+    local name = b.levels[lv].name
+    return string.format("%s%s. Click to open it.", key == "home" and "Your home: " or "", name)
+  end
+  if r == MN.SURFACE and c == UM.CAMPFIRE_COL then return "The campfire. A cat left by it for a while takes a nap." end
+  if r == MN.SURFACE and v and v.m then
+    for i = 1, MN.CampSlots(v.m.sv) do
+      if c == UM.SlotCol(i) then
+        local key = (v.m.sv.slots or {})[i]
+        local d = key and MN.DECOR_BY_KEY[key]
+        return d and (d.name .. ". Decor, for looks.") or "An empty decor slot. Make decor at the camp to fill it."
+      end
+    end
+  end
+  return nil
+end
+-- a click on a building opens it (and the cat walks over)
+local TAB_OF = { home = "build", smelter = "smelter", kiln = "kiln", mason = "mason" }
+function UM.CampClick(r, c, button)
+  local key = UM.CampAt(r, c)
+  if not key then return false end
+  local v = UM.v
+  if button ~= "right" and v and v.m and v.m.r == MN.SURFACE then v.m:Press(MN.SURFACE, c, "left"); v.m:Release() end
+  local lv = MN.CampLevel(v.m.sv, key)
+  UM.OpenCamp(lv > 0 and TAB_OF[key] or "build")
+  return true
+end
+
+-- every frame: the camp changed (repaint), and a cat idle by the fire naps
+function UM.CampFrame(e)
+  local v = UM.v
+  local m = v.m
+  if not m then return end
+  if (TCF.mineCampRev or 0) ~= v.campRev then
+    v.campRev = TCF.mineCampRev or 0
+    v.dirty, v.panelDirty = true, true
+    if v.campShown then UM.RefreshCamp() end
+  end
+  local byFire = m.r == MN.SURFACE and abs(m.c - MN.CAMP_COL) <= 2 and not m.moving and not m.swinging
+  if byFire then
+    v.napT = (v.napT or 0) + e
+    if v.napT >= UM.NAP_AFTER then
+      v.napZ = (v.napZ or 0) - e
+      if v.napZ <= 0 then
+        v.napZ = 2.4
+        v.cat:SetFaceFor("blink", 2.5)
+        UM.Float("z", m.r - 0.4, m.c + 0.2, UM.GREY)
+      end
+    end
+  elseif v.napT then
+    v.napT, v.napZ = nil, nil
+  end
+end
+
+---------------------------------------------------------------- the camp card (over the playfield)
+UM.CAMP_TABS = {
+  { key = "build", name = "Build" }, { key = "smelter", name = "Smelter" }, { key = "kiln", name = "Kiln" },
+  { key = "mason", name = "Mason's Bench" }, { key = "picks", name = "Picks" }, { key = "upgrades", name = "Upgrades" },
+  { key = "decor", name = "Decor" },
+}
+UM.CAMP_ROWS, UM.CAMP_ROW_H = 6, 54
+local ROW_W = 504
+local BAR_W = 146
+-- the rows of every tab, made once: { kind, the thing }
+local function tabEntries()
+  local t = {}
+  t.build = {}
+  for _, b in ipairs(MN.CAMP) do t.build[#t.build + 1] = { kind = "build", b = b } end
+  for _, st in ipairs({ "smelter", "kiln", "mason" }) do t[st] = {} end
+  for _, r in ipairs(MN.REFINE) do
+    local list = t[r.station]
+    -- "2 Clay and 1 Coal make 4 Bricks", made once
+    local rows = {}
+    MN.CostRows(r.ins, rows)
+    local parts = {}
+    for i, row in ipairs(rows) do parts[i] = row[2] .. " " .. nameOf(row[1]) end
+    r.how = table.concat(parts, " and ") .. (#parts == 1 and " makes " or " make ") .. r.n .. " " .. nameOf(r.out)
+    list[#list + 1] = { kind = "refine", r = r }
+  end
+  t.picks = {}
+  for i = 2, #MN.PICKS do t.picks[#t.picks + 1] = { kind = "pick", i = i } end
+  t.upgrades = {}
+  for _, u in ipairs(MN.UPGRADES) do t.upgrades[#t.upgrades + 1] = { kind = "upgrade", u = u } end
+  t.decor = {}
+  for _, d in ipairs(MN.DECOR) do t.decor[#t.decor + 1] = { kind = "decor", d = d } end
+  return t
+end
+
+local function costBar(parent)
+  local bar = CreateFrame("StatusBar", nil, parent)
+  bar:SetSize(BAR_W - 6, 12)
+  bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); bar:SetStatusBarColor(0.85, 0.55, 0.2)
+  bar:SetMinMaxValues(0, 1)
+  local bg = bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.6)
+  local paid = bar:CreateTexture(nil, "ARTWORK", nil, 2); paid:SetColorTexture(1, 0.82, 0.3, 0.95)
+  paid:SetPoint("TOPLEFT"); paid:SetPoint("BOTTOMLEFT"); paid:SetWidth(1); paid:Hide()
+  bar.paid = paid
+  bar.text = TCF.UI.Text(bar, "GameFontHighlightSmall", "", "LEFT"); bar.text:SetPoint("LEFT", 3, 0)
+  if bar.text.SetFont then bar.text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 9, "OUTLINE") end
+  bar.text:SetWidth(BAR_W - 10)
+  if bar.text.SetWordWrap then bar.text:SetWordWrap(false) end
+  return bar
+end
+-- a cost bar: handed in (gold) and in this cat's Bag (orange), out of what it takes
+local function fillBar(bar, key, need, paid, have)
+  local toward = min(need, paid + have)
+  bar:SetMinMaxValues(0, need); bar:SetValue(toward)
+  local done = paid >= need
+  bar:SetStatusBarColor(done and 0.3 or 0.85, done and 0.75 or 0.55, done and 0.3 or 0.2)
+  if paid > 0 and not done then
+    bar.paid:SetWidth(max(1, (BAR_W - 6) * paid / need)); bar.paid:Show()
+  else bar.paid:Hide() end
+  setText(bar.text, string.format("%s %s/%s%s", nameOf(key), TCF.Commas(toward), TCF.Commas(need), done and " in" or ""))
+  setShown(bar, true)
+end
+
+local function rowFrame(parent, i)
+  local U = TCF.UI
+  local r = CreateFrame("Frame", nil, parent)
+  r:SetSize(ROW_W, UM.CAMP_ROW_H - 2)
+  local bg = r:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.05 or 0.09)
+  r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(36, 36); r.icon:SetPoint("TOPLEFT", 6, -8)
+  r.name = U.Text(r, "GameFontNormal", "", "LEFT"); r.name:SetPoint("TOPLEFT", 50, -5); r.name:SetWidth(300)
+  r.sub = U.Text(r, "GameFontHighlightSmall", "", "LEFT"); r.sub:SetPoint("TOPLEFT", 50, -22); r.sub:SetWidth(320)
+  r.line = U.Text(r, "GameFontDisableSmall", "", "LEFT"); r.line:SetPoint("TOPLEFT", 50, -36); r.line:SetWidth(320)
+  for _, fs in ipairs({ r.name, r.sub, r.line }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
+  r.bars = {}
+  for k = 1, 4 do
+    local b = costBar(r)
+    b:SetPoint("TOPLEFT", 50 + ((k - 1) % 2) * BAR_W, -21 - floor((k - 1) / 2) * 15)
+    b:Hide()
+    r.bars[k] = b
+  end
+  r.btnA = U.Button(r, "Hand in", 96, 22, function() UM.CampButton(r, "a") end); r.btnA:SetPoint("TOPRIGHT", -6, -4)
+  r.btnB = U.Button(r, "Make all", 96, 20, function() UM.CampButton(r, "b") end); r.btnB:SetPoint("TOPRIGHT", -6, -28)
+  r:EnableMouse(true)
+  U.Tip(r, function(tt) UM.CampRowTip(tt, r) end)
+  r:Hide()
+  return r
+end
+
+function UM.BuildCampCard(v)
+  local U = TCF.UI
+  local f = CreateFrame("Frame", nil, v.field)
+  f:SetAllPoints(v.field); MK.Level(f, v.field, 42)
+  f:EnableMouse(true)
+  if f.EnableMouseWheel then f:EnableMouseWheel(true) end
+  f:SetScript("OnMouseWheel", function(_, delta) UM.CampScroll((tonumber(delta) or 0) > 0 and -1 or 1) end)
+  f:Hide()
+  local bg = f:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.06, 0.045, 0.04, 0.97)
+  local c = { frame = f, tab = "build", page = {}, entries = tabEntries(), rows = {}, tabs = {}, slots = {} }
+  c.title = U.Text(f, "GameFontNormalLarge", "Your camp", "LEFT"); c.title:SetPoint("TOPLEFT", 12, -9)
+  c.sub = U.Text(f, "GameFontHighlightSmall", "", "LEFT"); c.sub:SetPoint("TOPLEFT", 128, -13); c.sub:SetWidth(430)
+  if c.sub.SetWordWrap then c.sub:SetWordWrap(false) end
+  local close = U.Button(f, "Close", 64, 20, function() UM.CloseCamp(); TCF:PlaySound("click") end)
+  close:SetPoint("TOPRIGHT", -8, -8)
+  for i, t in ipairs(UM.CAMP_TABS) do
+    local b = U.Button(f, t.name, 112, 22, function() UM.CampTab(t.key); TCF:PlaySound("click") end)
+    b:SetPoint("TOPLEFT", 8, -36 - (i - 1) * 25)
+    b.key = t.key
+    c.tabs[i] = b
+  end
+  c.who = U.Text(f, "GameFontDisableSmall", "", "LEFT"); c.who:SetPoint("TOPLEFT", 10, -218); c.who:SetWidth(112)
+  c.head = U.Text(f, "GameFontHighlightSmall", "", "LEFT"); c.head:SetPoint("TOPLEFT", 130, -38); c.head:SetWidth(ROW_W)
+  if c.head.SetWordWrap then c.head:SetWordWrap(false) end
+  -- the decor slots (the Decor tab): click a placed piece to take it down
+  for i = 1, MN.SLOTS_MAX do
+    local s = CreateFrame("Button", nil, f)
+    s:SetSize(28, 28); s:SetPoint("TOPLEFT", 128 + (i - 1) * 31, -54)
+    local sbg = s:CreateTexture(nil, "BACKGROUND"); sbg:SetAllPoints(); sbg:SetColorTexture(0.14, 0.11, 0.1, 0.95)
+    s.icon = s:CreateTexture(nil, "ARTWORK"); s.icon:SetAllPoints(); s.icon:SetTexture(ART .. "decor")
+    s.lock = s:CreateTexture(nil, "OVERLAY"); s.lock:SetAllPoints(); s.lock:SetColorTexture(0, 0, 0, 0.6)
+    s:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    s.i = i
+    s:SetScript("OnClick", function() UM.CampSlotClick(i); TCF:PlaySound("click") end)
+    U.Tip(s, function(tt) UM.CampSlotTip(tt, i) end)
+    s:Hide()
+    c.slots[i] = s
+  end
+  for i = 1, UM.CAMP_ROWS do c.rows[i] = rowFrame(f, i) end
+  c.prev = U.Button(f, "<", 26, 20, function() UM.CampScroll(-1); TCF:PlaySound("click") end); c.prev:SetPoint("TOPLEFT", 10, -356)
+  c.next = U.Button(f, ">", 26, 20, function() UM.CampScroll(1); TCF:PlaySound("click") end); c.next:SetPoint("TOPLEFT", 92, -356)
+  c.pageText = U.Text(f, "GameFontHighlightSmall", "", "CENTER"); c.pageText:SetPoint("TOPLEFT", 36, -360); c.pageText:SetWidth(56)
+  c.status = U.Text(f, "GameFontNormalSmall", "", "LEFT"); c.status:SetPoint("BOTTOMLEFT", 130, 6); c.status:SetWidth(ROW_W)
+  if c.status.SetWordWrap then c.status:SetWordWrap(false) end
+  v.camp = c
+end
+
+function UM.OpenCamp(tab)
+  local v = UM.v
+  if not (v and v.camp and v.m) then return false end
+  UM.Lift()
+  if v.mapShown and UM.CloseMap then UM.CloseMap() end
+  local c = v.camp
+  if tab then c.tab = tab end
+  c.frame:Show()
+  v.campShown = true
+  setText(c.status, "")
+  UM.RefreshCamp()
+  return true
+end
+function UM.CloseCamp()
+  local v = UM.v
+  if not (v and v.camp) then return end
+  v.camp.frame:Hide()
+  v.campShown = false
+end
+function UM.ToggleCamp() if UM.v and UM.v.campShown then UM.CloseCamp() else UM.OpenCamp() end end
+function UM.CampTab(key)
+  local c = UM.v.camp
+  c.tab = key
+  setText(c.status, "")
+  UM.RefreshCamp()
+end
+function UM.CampScroll(d)
+  local c = UM.v.camp
+  c.page[c.tab] = max(0, (c.page[c.tab] or 0) + d)
+  UM.RefreshCamp()
+end
+local function rowsOn(tab) return tab == "decor" and UM.CAMP_ROWS - 1 or UM.CAMP_ROWS end
+
+-- the header line of each tab
+local function headLine(sv, tab, m)
+  if tab == "build" then
+    return "Each building goes up a level at a time. The camp gives no power: it opens stations."
+  elseif tab == "picks" then
+    local up = sv.up
+    local p = MN.PICKS[up.pick] or MN.PICKS[1]
+    return string.format("Your pick: %s, power %s, Whetstone %d of %d. Picks are made at the Smelter.", p.name,
+      (string.format("%.2f", m:Power()):gsub("0+$", ""):gsub("%.$", "")), up.whet, MN.N.WHET_MAX)
+  elseif tab == "upgrades" then
+    return "The Whetstone starts again on each new pick. Upgrades only change how your cat digs."
+  elseif tab == "decor" then
+    return string.format("Decor is for looks. Your home has %d slots; click a placed piece to take it down.", MN.CampSlots(sv))
+  end
+  local lv = MN.CampLevel(sv, tab)
+  local b = MN.CAMP_BY_KEY[tab]
+  if lv <= 0 then return string.format("Build the %s first (the Build tab).", b.levels[1].name) end
+  return string.format("%s. %s", b.levels[lv].name, b.levels[lv].about or "")
+end
+
+local costRows = {}
+UM.UPGRADE_ICON = { whet = "INV_Stone_SharpeningStone_01", lamp = "INV_Misc_Candle_02", haft = "INV_Pick_03" }
+-- a project row: its bars and its button
+local function projectRow(r, sv, def, why, doneText, lockedLine)
+  local mats = bag()
+  local cost = MN.ProjectCost(sv, def)
+  local n = MN.CostRows(cost, costRows)
+  local workable = why == nil
+  for k, b in ipairs(r.bars) do
+    local row = costRows[k]
+    if workable and row and k <= n then
+      local paid = MN.Paid(sv, def.pkey, row[1])
+      fillBar(b, row[1], row[2], paid, max(0, min(floor(mats[row[1]] or 0), row[2] - paid)))
+    else b:Hide() end
+  end
+  setShown(r.sub, not workable); setShown(r.line, not workable)
+  if not workable then
+    setText(r.sub, why == "done" and doneText or why)
+    if why ~= "done" and lockedLine then setText(r.line, lockedLine)
+    else
+      local parts = ""
+      for k = 1, n do parts = parts .. (k > 1 and ", " or "") .. costRows[k][2] .. " " .. nameOf(costRows[k][1]) end
+      setText(r.line, why == "done" and "" or ("Takes " .. parts .. "."))
+    end
+  end
+  local left, could = MN.ProjectLeft(TCF, sv, def)
+  r.btnA:SetText(could >= left and "Make it" or "Hand in")
+  if def.kind == "build" and could >= left then r.btnA:SetText("Build") end
+  r.btnA:SetEnabled(workable and could > 0)
+  setShown(r.btnA, why ~= "done")
+end
+
+function UM.RefreshCampRow(r, e, sv, m)
+  r.entry = e
+  r.def, r.recipe = nil, nil
+  local mats = bag()
+  setShown(r.btnB, false)
+  r.icon:SetDesaturated(false)
+  r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  if e.kind == "refine" then
+    local rc = e.r
+    r.recipe = rc
+    r.icon:SetTexture(iconOf(rc.out))
+    setText(r.name, rc.name)
+    for _, b in ipairs(r.bars) do b:Hide() end
+    setShown(r.sub, true); setShown(r.line, true)
+    setText(r.sub, rc.how .. ".")
+    local why = MN.RefineReady(sv, rc)
+    local can = MN.RefineMax(mats, rc)
+    if why then setText(r.line, why); r.icon:SetDesaturated(true)
+    else
+      local have = ""
+      MN.CostRows(rc.ins, costRows)
+      for k, row in ipairs(costRows) do have = have .. (k > 1 and ", " or "") .. TCF.Commas(floor(mats[row[1]] or 0)) .. " " .. nameOf(row[1]) end
+      setText(r.line, string.format("You have %s: enough for %s.", have, can == 1 and "1 batch" or (TCF.Commas(can) .. " batches")))
+    end
+    r.btnA:SetText("Make"); r.btnA:SetEnabled(not why and can > 0); setShown(r.btnA, true)
+    r.btnB:SetText("Make all"); r.btnB:SetEnabled(not why and can > 0); setShown(r.btnB, true)
+  elseif e.kind == "build" then
+    local b = e.b
+    local lv = MN.CampLevel(sv, b.key)
+    local nextLv = b.levels[lv + 1]
+    r.icon:SetTexture(ART .. "camp_build")
+    local art = nextLv and nextLv.art or b.levels[lv].art
+    tc(r.icon, CAMP_TC[art])
+    if nextLv then
+      local def, why = MN.Project(sv, nextLv.pkey)
+      r.def = def
+      setText(r.name, string.format("%s%s", nextLv.name, lv > 0 and (" (now: " .. b.levels[lv].name .. ")") or ""))
+      projectRow(r, sv, def, why, "Built.", nextLv.about)
+      if why == nil then r.icon:SetDesaturated(false) else r.icon:SetDesaturated(true) end
+    else
+      setText(r.name, b.levels[lv].name)
+      for _, bar in ipairs(r.bars) do bar:Hide() end
+      setShown(r.sub, true); setShown(r.line, true)
+      setText(r.sub, "Built, as far as it goes."); setText(r.line, b.levels[lv].about or "")
+      setShown(r.btnA, false)
+    end
+  elseif e.kind == "pick" then
+    local p = MN.PICKS[e.i]
+    local def, why = MN.Project(sv, p.pkey)
+    r.def = def
+    r.icon:SetTexture(TCF.Icon("INV_Pick_02"))
+    local using = sv.up.pick == e.i
+    setText(r.name, string.format("%s (power %s)%s", p.name, tostring(p.power), using and ", in use" or ""))
+    projectRow(r, sv, def, why, using and "Made, and in your cat's paws." or "Made. You have a better one now.",
+      string.format("Made for %s.", MN.LayerInText(p.home)))
+    r.icon:SetDesaturated(why ~= nil and why ~= "done")
+  elseif e.kind == "upgrade" then
+    local u = e.u
+    local rank = MN.RankOf(sv, u.key)
+    local nr = min(u.ranks, rank + 1)
+    local def, why = MN.Project(sv, u.pkeys[nr])
+    if rank >= u.ranks then why = "done" end
+    r.def = def
+    r.icon:SetTexture(TCF.Icon(UM.UPGRADE_ICON[u.key]))
+    local what
+    if u.key == "whet" then what = string.format("+5%% pick power a rank (%d of %d)", rank, u.ranks)
+    elseif u.key == "lamp" then what = string.format("light radius %d (%d of %d)", MN.N.LIGHT[rank + 1], rank, u.ranks)
+    else what = string.format("a swing takes %.2f s (%d of %d)", MN.N.HAFT[rank + 1], rank, u.ranks) end
+    setText(r.name, u.name .. ": " .. what)
+    projectRow(r, sv, def, why, "Every rank is made.", nil)
+    r.icon:SetDesaturated(why ~= nil and why ~= "done")
+  elseif e.kind == "decor" then
+    local d = e.d
+    local def, why = MN.Project(sv, d.pkey)
+    r.def = def
+    r.icon:SetTexture(ART .. "decor"); tc(r.icon, DECOR_TC[d.art])
+    local owned, placed = MN.DecorOwned(sv, d.key), MN.DecorPlaced(sv, d.key)
+    setText(r.name, owned > 0 and string.format("%s (%d made, %d set out)", d.name, owned, placed) or d.name)
+    projectRow(r, sv, def, why, d.key == "miner_statue" and "Made: it takes your cat's look." or "Made.", nil)
+    r.icon:SetDesaturated(why ~= nil and why ~= "done")
+    r.btnB:SetText("Place")
+    local free = false
+    for i = 1, MN.CampSlots(sv) do if not sv.slots[i] then free = true; break end end
+    r.btnB:SetEnabled(owned > placed and free)
+    setShown(r.btnB, owned > 0)
+    if owned > 0 and r.btnA:IsShown() and r.btnA:GetText() == "Make it" then r.btnA:SetText("Make another") end
+  end
+  r:Show()
+end
+
+function UM.RefreshCamp()
+  local v = UM.v
+  local c = v and v.camp
+  if not (c and v.campShown and v.m) then return end
+  local m = v.m
+  local sv = m.sv
+  for _, b in ipairs(c.tabs) do if b.key == c.tab then b:LockHighlight() else b:UnlockHighlight() end end
+  local cl = TCF.CLASS_BY_KEY and TCF.CLASS_BY_KEY[TCF.db.class]
+  setText(c.sub, "Your whole account shares the camp. Hand in a part now and the rest later, from any cat.")
+  setText(c.who, string.format("Hand-ins and making use the Bag of this cat%s.", cl and (" (" .. cl.name .. ")") or ""))
+  setText(c.head, headLine(sv, c.tab, m))
+  local list = c.entries[c.tab] or {}
+  local per = rowsOn(c.tab)
+  local pages = max(1, math.ceil(#list / per))
+  local page = min(c.page[c.tab] or 0, pages - 1)
+  c.page[c.tab] = page
+  local y0 = c.tab == "decor" and -86 or -56
+  for i, r in ipairs(c.rows) do
+    local e = i <= per and list[page * per + i]
+    r:ClearAllPoints(); r:SetPoint("TOPLEFT", c.frame, "TOPLEFT", 128, y0 - (i - 1) * UM.CAMP_ROW_H)
+    if e then UM.RefreshCampRow(r, e, sv, m) else r.entry = nil; r:Hide() end
+  end
+  setShown(c.prev, pages > 1); setShown(c.next, pages > 1); setShown(c.pageText, pages > 1)
+  setText(c.pageText, string.format("%d / %d", page + 1, pages))
+  local open = MN.CampSlots(sv)
+  for i, s in ipairs(c.slots) do
+    if c.tab == "decor" then
+      local key = sv.slots[i]
+      local d = key and MN.DECOR_BY_KEY[key]
+      tc(s.icon, DECOR_TC[d and d.art or "slot"])
+      setShown(s.lock, i > open)
+      s:Show()
+    else s:Hide() end
+  end
+end
+
+-- the buttons of a row
+local function listOut(cost, paidKey, sv)
+  local s, k = "", 0
+  for mat, need in pairs(cost) do
+    local left = need - MN.Paid(sv, paidKey, mat)
+    if left > 0 then k = k + 1; s = s .. (k > 1 and ", " or "") .. TCF.Commas(left) .. " " .. nameOf(mat) end
+  end
+  return s
+end
+function UM.CampButton(r, which)
+  local v = UM.v
+  local c = v.camp
+  local sv = v.m.sv
+  local msg
+  if r.recipe then
+    local n, why = TCF:MineRefine(r.recipe.key, which == "b" and "all" or 1)
+    if n > 0 then
+      msg = string.format("Made %s %s.", TCF.Commas(n * r.recipe.n), nameOf(r.recipe.out))
+      UM.Sound("loot")
+    else msg = why == "none" and "This cat's Bag doesn't have enough for that." or why end
+  elseif r.def and which == "b" then
+    local slot, why = TCF:MinePlaceDecor(r.def.decor.key)
+    msg = slot and string.format("%s set out in slot %d.", r.def.name, slot) or "No free slot. Take a piece down first, or build a bigger home."
+  elseif r.def then
+    local def = r.def
+    local handed, done, why = TCF:MineHandIn(def.pkey)
+    if done then msg = string.format("%s: done.", def.name)
+    elseif handed > 0 then msg = string.format("Handed in %s goods. Still to come: %s.", TCF.Commas(handed), listOut(MN.ProjectCost(sv, def), def.pkey, sv))
+    else msg = why == "none" and "This cat's Bag has none of what it still needs." or why end
+    if handed > 0 then UM.Sound("loot") end
+  end
+  TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
+  v.panelDirty = true
+  UM.RefreshCamp()
+  setText(c.status, msg or "")
+end
+
+function UM.CampRowTip(tt, r)
+  local v = UM.v
+  local sv = v and v.m and v.m.sv
+  if not sv or not r.entry then return end
+  if r.recipe then
+    tt:AddLine(r.recipe.name, 1, 0.82, 0)
+    tt:AddLine(r.recipe.how .. ". One click makes one batch, Make all as many as this cat's Bag allows.", 1, 1, 1, true)
+    local use = MN.UseLine(r.recipe.out)
+    if use then tt:AddLine(use, 0.8, 0.8, 0.8, true) end
+    return
+  end
+  local def = r.def
+  if not def then return end
+  tt:AddLine(def.name, 1, 0.82, 0)
+  if def.kind == "build" and def.b.levels[def.lvl].about then tt:AddLine(def.b.levels[def.lvl].about, 1, 1, 1, true) end
+  if def.kind == "decor" then tt:AddLine("Decor, for looks only. It goes in a free slot of your home.", 1, 1, 1, true) end
+  local mats = bag()
+  local cost = MN.ProjectCost(sv, def)
+  MN.CostRows(cost, costRows)
+  for _, row in ipairs(costRows) do
+    local paid = MN.Paid(sv, def.pkey, row[1])
+    tt:AddLine(string.format("%s: %s handed in, %s in this cat's Bag, %s needed", nameOf(row[1]), TCF.Commas(paid),
+      TCF.Commas(floor(mats[row[1]] or 0)), TCF.Commas(row[2])), 0.85, 0.85, 0.85)
+  end
+  tt:AddLine("Hand in gives what this cat has now; the rest can come later from any of your cats.", 0.6, 0.8, 1, true)
+end
+
+function UM.CampSlotClick(i)
+  local v = UM.v
+  local c = v.camp
+  local sv = v.m.sv
+  if sv.slots[i] then
+    local d = MN.DECOR_BY_KEY[sv.slots[i]]
+    TCF:MineTakeDown(i)
+    setText(c.status, string.format("%s taken down. Place it again from its row.", d and d.name or "The piece"))
+  else
+    setText(c.status, i > MN.CampSlots(sv) and "A bigger home opens this slot." or "An empty slot. Use Place on a decor row.")
+  end
+  UM.RefreshCamp()
+end
+function UM.CampSlotTip(tt, i)
+  local v = UM.v
+  local sv = v.m.sv
+  local key = sv.slots[i]
+  local d = key and MN.DECOR_BY_KEY[key]
+  tt:AddLine(d and d.name or string.format("Slot %d", i), 1, 0.82, 0)
+  if d then tt:AddLine("Click to take it down.", 1, 1, 1, true)
+  elseif i > MN.CampSlots(sv) then tt:AddLine("Opens with a bigger home: 10 slots with the Timber Cabin, 16 with the Stone Lodge.", 1, 1, 1, true)
+  else tt:AddLine("Empty. Use Place on a decor row to set a piece out here.", 1, 1, 1, true) end
+end
+
+---------------------------------------------------------------- the side panel: picture and NEXT's Hand in
+function UM.BuildCamp(v)
+  local U = TCF.UI
+  UM.BuildCampSurface(v)
+  UM.BuildCampCard(v)
+  -- the NEXT card's Hand in
+  local hand = U.Button(v.panel, "Hand in", 58, 18, function() UM.NextHandIn(); TCF:PlaySound("click") end)
+  hand:SetPoint("TOPRIGHT", v.panel, "TOPRIGHT", -6, -105)
+  if hand.SetNormalFontObject then hand:SetNormalFontObject("GameFontNormalSmall"); hand:SetHighlightFontObject("GameFontHighlightSmall"); hand:SetDisabledFontObject("GameFontDisableSmall") end
+  U.Tip(hand, function(tt)
+    tt:AddLine("Hand in", 1, 0.82, 0)
+    tt:AddLine("Gives what this cat's Bag has toward the next build or pick. The gold part of each bar is handed in already; the rest can come later from any of your cats.", 1, 1, 1, true)
+  end)
+  v.nextHand = hand
+  v.nextTitle:SetWidth(140)
+  -- the compact HUD's NEXT line opens the camp
+  local hb = CreateFrame("Button", nil, v.hud); hb:SetPoint("TOPLEFT", 0, 0); hb:SetSize(450, 20)
+  hb:SetScript("OnClick", function() UM.OpenCamp(); TCF:PlaySound("click") end)
+  U.Tip(hb, function(tt) tt:AddLine("Your camp", 1, 0.82, 0); tt:AddLine("Click to build, smelt and make things at the camp.", 1, 1, 1, true) end)
+end
+function UM.NextHandIn()
+  local v = UM.v
+  local m = v and v.m
+  if not m then return end
+  local _, _, kind, _, pkey = MN.NextGoal(m.sv)
+  if not pkey then return end
+  local def = MN.PROJECTS[pkey]
+  local handed, done, why = TCF:MineHandIn(pkey)
+  if done then UM.Float(def.name .. ": done", m.r - 1, m.c, UM.GOLDC, true); UM.Sound("ach")
+  elseif handed > 0 then UM.Float("Handed in " .. handed, m.r - 1, m.c, UM.GOLDC); UM.Sound("loot")
+  else
+    local msg = why == "none" and "Nothing in this cat's Bag for it yet." or why
+    if msg and msg ~= "done" then UM.Float(msg, m.r - 1, m.c, UM.GREY) end
+  end
+  v.panelDirty = true
+end
+-- (RefreshPanel) the Hand in button follows the next goal
+function UM.NextHandRefresh(pkey)
+  local v = UM.v
+  if not v.nextHand then return end
+  local sv = v.m.sv
+  local def, why = nil, "done"
+  if pkey then def, why = MN.Project(sv, pkey) end
+  setShown(v.nextHand, def ~= nil)
+  if def then
+    local left, could = MN.ProjectLeft(TCF, sv, def)
+    v.nextHand:SetEnabled(why == nil and could > 0)
+    v.nextHand:SetText(why == nil and could >= left and (def.kind == "build" and "Build" or "Make") or "Hand in")
+  end
+  if v.campPic and v.campPic.Refresh then v.campPic:Refresh(sv) end
+end
+
+---------------------------------------------------------------- test mode boosts (TestTools.lua)
+if TCF.RegisterTestBoost then
+  TCF.RegisterTestBoost("Mine", "minecampopen", "Mine: open the camp", function(self)
+    UM.Open()
+    return UM.OpenCamp("build")
+  end)
+end

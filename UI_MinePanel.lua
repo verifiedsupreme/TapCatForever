@@ -1,7 +1,8 @@
 -- TapCatForever: the Fargodeep Claim's screen, part two (1.9.0, milestone M2). UI_Mine.lua draws the mine;
 -- this file adds what is around it:
---   the side panel   the camp's picture (the camp itself comes later), the NEXT card (the next camp build
---                    or pick and its materials), the pick card (hits here and in the layer below), the
+--   the side panel   the camp's picture (UI_MineCamp.lua draws it; a click opens the camp), the NEXT card
+--                    (the next camp build or pick, its materials counting what was handed in, and Hand in),
+--                    the pick card (hits here and in the layer below), the
 --                    layer depth bar and the things to place (ladder, candle, lantern, Fill with Dirt)
 --   the haul bar     the Bag button every drop flies into, the last 6 kinds picked up with "+1" counts,
 --                    Go to camp, Back to the face, Map, Bag: Mine goods and the Simple drops setting
@@ -113,8 +114,15 @@ function UM.BuildPanel(v)
   local panel = U.Panel(root, UM.PANEL.w, UM.PANEL.h, 0.95)
   panel:SetPoint("TOPLEFT", root, "TOPLEFT", UM.PANEL.x, -UM.PANEL.y)
   v.panel = panel
-  local camp = panel:CreateTexture(nil, "ARTWORK"); camp:SetTexture(ART .. "camp"); camp:SetSize(204, 96); camp:SetPoint("TOPLEFT", 5, -5)
-  local tag = CreateFrame("Frame", nil, panel); tag:SetSize(84, 18); tag:SetPoint("TOPLEFT", 9, -9); level(tag, panel, 2)
+  -- the camp picture (UI_MineCamp.lua): click it to open the camp
+  local camp = UM.NewCampPicture(panel, 204, 96)
+  camp.frame:SetPoint("TOPLEFT", 5, -5); level(camp.frame, panel, 1)
+  camp.frame:SetScript("OnClick", function() UM.OpenCamp(); TCF:PlaySound("click") end)
+  U.Tip(camp.frame, function(tt)
+    tt:AddLine("Your camp", 1, 0.82, 0)
+    tt:AddLine("Click to build, smelt, fire, cut stone, make picks and set out decor. The whole account shares it.", 1, 1, 1, true)
+  end)
+  local tag = CreateFrame("Frame", nil, panel); tag:SetSize(84, 18); tag:SetPoint("TOPLEFT", 9, -9); level(tag, panel, 4)
   local tbg = tag:CreateTexture(nil, "BACKGROUND"); tbg:SetAllPoints(); tbg:SetColorTexture(0.12, 0.08, 0.05, 0.85)
   local tagText = Text(tag, "GameFontNormalSmall", "Your camp", "LEFT"); tagText:SetPoint("LEFT", 6, 0)
   v.campPic = camp
@@ -202,6 +210,8 @@ function UM.BuildPanel(v)
   v.card, v.cardQ, v.cardN, v.cardT = card, {}, 0, 0
   ------------------------------------------------ the Map
   UM.BuildMap(v)
+  ------------------------------------------------ the camp: on the surface, its card, NEXT's Hand in (UI_MineCamp.lua)
+  UM.BuildCamp(v)
   UM.ClearHaul()
 end
 
@@ -250,7 +260,7 @@ function UM.BuildHaul(v)
     v.haulSlots[i] = s
   end
   local m = function() return TCF:Miner() end
-  v.btnCamp = U.Button(haul, "Go to camp", 120, 22, function() m():GoCamp(); TCF:PlaySound("click") end)
+  v.btnCamp = U.Button(haul, "Go to camp", 120, 22, function() m():GoCamp(); UM.OpenCamp(); TCF:PlaySound("click") end)
   v.btnFace = U.Button(haul, "Back to the face", 128, 22, function()
     if not m():BackToFace() then UM.Float("Dig somewhere first.", m().r, m().c, UM.GREY) end
     TCF:PlaySound("click")
@@ -259,7 +269,7 @@ function UM.BuildHaul(v)
   v.btnBag = U.Button(haul, "Bag: Mine goods", 128, 22, function() UM.OpenBag(); TCF:PlaySound("click") end)
   U.Tip(v.btnCamp, function(tt)
     tt:AddLine("Go to camp", 1, 0.82, 0)
-    tt:AddLine("Free. Your cat hurries up through your tunnels to the camp by the mine mouth, in 2 seconds at most.", 1, 1, 1, true)
+    tt:AddLine("Free. Your cat hurries up through your tunnels to the camp by the mine mouth, in 2 seconds at most, and the camp opens.", 1, 1, 1, true)
   end)
   U.Tip(v.btnFace, function(tt)
     tt:AddLine("Back to the face", 1, 0.82, 0)
@@ -605,6 +615,8 @@ function UM.PanelSig(m)
   local s = m.r * 131 + m.c * 0.0137 + (sv.stats.deepest or 0) * 7 + (up.pick or 1) * 1009 + (up.whet or 0) * 10007 + (up.lamp or 0) * 3 + (up.haft or 0) * 5
   local camp = type(sv.camp) == "table" and sv.camp or nil
   if camp then for i, b in ipairs(MN.CAMP) do s = s + (tonumber(camp[b.key]) or 0) * (i * 100003) end end
+  -- (M3) anything handed in, made or set out at the camp
+  s = s + (TCF.mineCampRev or 0) * 7.77
   local mats = bag()
   for i, mt in ipairs(MN.MATS) do s = s + (mats[mt.key] or 0) * (i + 0.5) end
   return s
@@ -627,14 +639,17 @@ function UM.RefreshPanel()
   local nb = MN.LAYERS[max(1, L) + 1]
   setText(v.where, nb and string.format("%s. Below: %s (row %d)", Ld and Ld.name or "The camp", nb.name, nb.top) or (Ld and Ld.name .. ". Bedrock below." or ""))
   -- NEXT
-  local name, cost = MN.NextGoal(sv)
+  local name, cost, _, _, pkey = MN.NextGoal(sv)
   local n = MN.CostRows(cost, costRows)
   setText(v.nextTitle, name and ("NEXT: " .. name) or "Everything is built.")
   local hudParts = name and ("NEXT: " .. name) or ""
   for i, bar in ipairs(v.nextBars) do
     local row = costRows[i]
     if row and i <= n then
-      local have, need = floor(mats[row[1]] or 0), row[2]
+      -- what was handed in toward it (the whole account's) and what this cat's Bag holds
+      local need = row[2]
+      local paid = pkey and MN.Paid(sv, pkey, row[1]) or 0
+      local have = paid + floor(mats[row[1]] or 0)
       bar:SetMinMaxValues(0, need); bar:SetValue(min(have, need))
       local done = have >= need
       bar:SetStatusBarColor(done and 0.3 or 0.85, done and 0.75 or 0.55, done and 0.3 or 0.2)
@@ -646,6 +661,7 @@ function UM.RefreshPanel()
     end
   end
   setText(v.hudNext, hudParts)
+  if UM.NextHandRefresh then UM.NextHandRefresh(pkey) end
   -- the pick
   local up = sv.up
   local pick = MN.PICKS[up.pick] or MN.PICKS[1]
@@ -698,7 +714,10 @@ function UM.NextTip(tt)
   if kind == "pick" then
     tt:AddLine("A better pick is made at the camp's Smelter from what you dig. Deeper rock breaks in fewer hits with it.", 1, 1, 1, true)
   elseif kind == "build" then
-    tt:AddLine("The next building for your camp by the mine mouth. The bars show what this cat's Bag holds of what it needs.", 1, 1, 1, true)
+    tt:AddLine("The next building for your camp by the mine mouth.", 1, 1, 1, true)
+  end
+  if kind then
+    tt:AddLine("The bars count what was handed in already and what this cat's Bag holds. Hand in gives what this cat has; the rest can come later from any of your cats.", 0.8, 0.8, 0.8, true)
   end
 end
 
@@ -708,7 +727,7 @@ function UM.OpenBag()
   local win = TCF.window
   if v and v:IsOpen() then v:Close() end
   if not win then return end
-  win.bagTab = "gathered"
+  win.bagTab = "mine"
   win.bagScroll = 0
   if win.profBag then win.profBag:Show() end
   if win.profMonument then win.profMonument:Hide() end
@@ -912,6 +931,7 @@ function UM.OpenMap()
   if not v or not v.m then return false end
   local mp = v.map
   UM.Lift()
+  if v.campShown and UM.CloseCamp then UM.CloseCamp() end
   if mp.blocks ~= v.m.sv.stats.blocks or mp.nRuns == 0 then UM.BuildMapRuns() end
   mp.zoom = 1
   UM.PlaceMap()

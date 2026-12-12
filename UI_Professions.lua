@@ -1990,8 +1990,9 @@ TCF.UI.Builders.professions = function(page, win)
   win.bagTab = win.bagTab or "gathered"
   local bagTabs = {}
   for k, tb in ipairs(TCF.BAG_TABS) do
-    local b = Button(bagFrame, tb.name, 82, 20, function() win.bagTab = tb.key; win.bagScroll = 0; win:Refresh() end)
-    b:SetPoint("TOPLEFT", 16 + (k - 1) * 84, -66)
+    -- (1.9.0) seven tabs with the Mine one: 72 wide, 74 apart
+    local b = Button(bagFrame, tb.name, 72, 20, function() win.bagTab = tb.key; win.bagScroll = 0; win:Refresh() end)
+    b:SetPoint("TOPLEFT", 16 + (k - 1) * 74, -66)
     b.key = tb.key
     bagTabs[k] = b
   end
@@ -2032,6 +2033,8 @@ TCF.UI.Builders.professions = function(page, win)
   local bagNext = Button(bagFrame, ">", 26, 20, function() win.bagScroll = (win.bagScroll or 0) + 1; win:Refresh() end)
   bagNext:SetPoint("LEFT", bagPage, "RIGHT", 8, 0)
   local bagNote = Text(bagFrame, "GameFontDisableSmall", nil, "LEFT"); bagNote:SetPoint("BOTTOMLEFT", 20, 18); bagNote:SetWidth(500)
+  -- (1.9.0) the Mine section: its own rows, grouped, with Send to cat (UI_MineBag.lua)
+  if TCF.UI.MineBagBuild then TCF.UI.MineBagBuild(bagFrame, win) end
   local function refreshBag()
     if not bagFrame:IsShown() then return end
     local s = TCF:ProfState()
@@ -2067,6 +2070,7 @@ TCF.UI.Builders.professions = function(page, win)
       bagNote:SetText(string.format("Hover a material to see what it's for. Shift-click sells a stack.%s",
         (s.bagSold or 0) > 0 and string.format("  Extra sold so far: %s.", TCF.GoldStr(s.bagSold)) or ""))
     end
+    if TCF.UI.MineBagRefresh then TCF.UI.MineBagRefresh(bagFrame, win, cells, bagPage, bagPrev, bagNext, bagNote) end
   end
   win.profBag = bagFrame
 

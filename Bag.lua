@@ -79,6 +79,7 @@ end
 ---------------------------------------------------------------- tabs and uses
 TCF.BAG_TABS = {
   { key = "gathered", name = "Gathered" },
+  { key = "mine",     name = "Mine" },
   { key = "rare",     name = "Rare" },
   { key = "daily",    name = "Daily" },
   { key = "herbs",    name = "Herbs" },
@@ -90,6 +91,8 @@ function TCF.MatTab(key)
   if not m then return nil end
   if (TCF.RARE_FIND_BY_KEY and TCF.RARE_FIND_BY_KEY[key]) or (TCF.RARE_BY_KEY and TCF.RARE_BY_KEY[key]) or key == "pinchy" then return "rare" end
   if TCF.DAILY_MATS and TCF.DAILY_MATS[key] then return "daily" end
+  -- (1.9.0) goods dug in the mine or made at its camp: the Mine section (UI_MineBag.lua)
+  if m.prof == "mine" then return "mine" end
   if m.prof == "herbalism" then return "herbs" end
   if m.prof == "fishing" or m.prof == "cooking" then return "food" end
   if m.prof == "firstaid" then return "bandages" end

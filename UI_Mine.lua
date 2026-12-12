@@ -62,8 +62,8 @@ UM.PROPS = { "ladder", "bedrock", "hover", "dot", "glint", "candle", "lantern", 
 -- liquid.tga: 8 x 2 cells of 64 px (two frames each: water, the water's top, lava, the lava's top)
 UM.LIQUID = { water = 0, waterTop = 2, lava = 4, lavaTop = 6 }
 UM.TEXTURES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "tiles_7", "wall_1", "wall_2", "wall_3", "wall_4",
-                "wall_5", "wall_6", "wall_7", "props", "cracks", "liquid", "sky", "camp", "cat_helm", "pick_handle", "pick_head",
-                "glow", "ring", "particles" }
+                "wall_5", "wall_6", "wall_7", "props", "cracks", "liquid", "sky", "camp_build", "decor", "cat_helm", "pick_handle",
+                "pick_head", "glow", "ring", "particles" }
 
 local cellCoords = MK.CellCoords
 local TILE_TC, PROP_TC, PROP_I, LIQ_TC = {}, {}, {}, {}
@@ -116,7 +116,7 @@ end
 function UM.Look(cl, r, c, id, lit, L)
   if id == 0 then
     if r == MN.SURFACE then
-      if c == MN.CAMP_COL then return F_PROPS * 1000 + PROP_I.tent, F_PROPS, PROP_TC.tent end
+      -- (the camp's buildings and decor are drawn over the surface by UI_MineCamp.lua)
       if c == UM.SIGN_COL then return F_PROPS * 1000 + PROP_I.signpost, F_PROPS, PROP_TC.signpost end
       return nil
     end
@@ -508,6 +508,7 @@ function UM.AnchorWorld()
       g:SetSize(sz, sz); g:Show()
     else g:Hide() end
   end
+  if UM.PlaceCamp then UM.PlaceCamp() end
   UM.PlaceHover()
 end
 
@@ -582,6 +583,8 @@ function UM.Readout(m, r, c, lit)
   if not MN.Diggable(id) then
     local name, _ = m:Describe(r, c)
     if r < 0 then
+      local camp = UM.CampReadout and UM.CampReadout(r, c)
+      if camp then return camp end
       if c == MN.CAMP_COL then return "Your camp. Go to camp brings your cat here." end
       if c == UM.SIGN_COL then return "The Fargodeep Claim's signpost, by the mine mouth." end
       return "The grass above the mine."
@@ -648,9 +651,11 @@ end
 function UM.Press(button)
   local v = UM.v
   local m = v and v.m
-  if not m or v.mapShown then return false end
+  if not m or v.mapShown or v.campShown then return false end
   local r, c, inside = UM.CursorCell()
   if not (r and inside) then return false end
+  -- a click on a camp building opens it
+  if r < 0 and UM.CampClick and UM.CampClick(r, c, button) then return true end
   if button == "right" then return m:Press(r, c, "right") end
   v.pressed = true
   return m:Press(r, c, "left")
@@ -667,6 +672,7 @@ function UM.Wheel(delta)
   local v = UM.v
   if not v then return end
   if v.mapShown then if UM.MapWheel then UM.MapWheel(delta) end; return end
+  if v.campShown then if UM.CampScroll then UM.CampScroll((tonumber(delta) or 0) > 0 and -1 or 1) end; return end
   local d = (tonumber(delta) or 0) > 0 and -1 or 1
   if IsShiftKeyDown and IsShiftKeyDown() then
     v.lookC = max(-UM.LOOK_MAX_C, min(UM.LOOK_MAX_C, v.lookC + d * UM.LOOK_STEP))
@@ -770,6 +776,7 @@ function UM.Render(e)
     v.field:ClearAllPoints(); v.field:SetPoint("TOPLEFT", v.holder, "TOPLEFT", dx, dy)
   end
   if UM.RenderHaul then UM.RenderHaul(e) end
+  if UM.CampFrame then UM.CampFrame(e) end
   UM.UpdateHover(hoverStale)
 end
 
@@ -1065,6 +1072,7 @@ function UM.OnClosed(view)
   UM.Lift()
   UM.HoverOff()
   if UM.CloseMap then UM.CloseMap() end
+  if UM.CloseCamp then UM.CloseCamp() end
 end
 
 function UM.Build(win)
