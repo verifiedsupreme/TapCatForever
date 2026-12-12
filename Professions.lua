@@ -1806,11 +1806,14 @@ end
 -- they are made from those materials, so crafting and selling them never doubles Renown
 local PLAIN_SALE = { mining = true, skinning = true, cloth = true, firstaid = true, supply = true }
 function TCF.MatSellsPlain(m) return m ~= nil and PLAIN_SALE[m.prof] == true end
+-- (1.9.0) whether the plain sale (and the Bag's stack trim) may sell it: mine goods sell for seconds of
+-- the cat's income in the mine's own Bag section, never at a flat price
+function TCF.MatSellable(m) return m ~= nil and m.prof ~= "mine" end
 function TCF:SellMat(key, n)
   local s = S(self)
   local m = TCF.MAT_BY_KEY[key]
   n = min(n or 1, s.mats[key] or 0)
-  if not m or n <= 0 then return 0 end
+  if not TCF.MatSellable(m) or n <= 0 then return 0 end
   s.mats[key] = s.mats[key] - n
   local g = self:EarnGold(m.value * n, TCF.MatSellsPlain(m))
   self:MarkDirty()

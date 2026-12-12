@@ -64,10 +64,10 @@ function TCF:MatBagTrim()
         if keep <= cap then s.bagKeep[k] = nil; keep = nil end
       end
       local limit = keep and max(cap, keep) or cap
-      if n > limit then
+      local m = TCF.MAT_BY_KEY[k]
+      if n > limit and (not m or TCF.MatSellable(m)) then
         local extra = n - limit
         s.mats[k] = limit
-        local m = TCF.MAT_BY_KEY[k]
         sold = sold + self:EarnGold(extra * ((m and m.value) or 1), TCF.MatSellsPlain and TCF.MatSellsPlain(m))
         s.bagSoldN = (s.bagSoldN or 0) + extra
       end
@@ -136,8 +136,8 @@ end
 function TCF:SellMatStack(key)
   local s = self:ProfState()
   local n = floor(s.mats[key] or 0)
-  if n <= 0 then return 0 end
   local m = TCF.MAT_BY_KEY[key]
+  if n <= 0 or (m and not TCF.MatSellable(m)) then return 0 end
   s.mats[key] = s.mats[key] - n
   local g = self:EarnGold(n * ((m and m.value) or 1), TCF.MatSellsPlain and TCF.MatSellsPlain(m))
   self:Print(string.format("Sold %s %s for %s.", TCF.Commas(n), m and m.name or key, TCF.GoldStr(g)), true)
