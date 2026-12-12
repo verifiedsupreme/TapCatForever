@@ -60,6 +60,7 @@ Sets\Vaultkeeper.lua
 Sets\DarkmoonFaire.lua
 Sets\TreasureHunter.lua
 Sets\DeepdelversRegalia.lua
+Sets\BlackfathomDeeps.lua
 Abilities.lua
 SpellKitData.lua
 CustomGear.lua

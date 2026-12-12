@@ -15,6 +15,7 @@ SETS = {
     "wc": "Mutanus the Devourer",
     "dm": "Edwin VanCleef",
     "sfk": "Archmage Arugal",
+    "bfd": "Aku'mai",
 }
 
 
