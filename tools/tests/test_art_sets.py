@@ -18,6 +18,7 @@ SETS = {
     "bfd": "Aku'mai",
     "stocks": "Bazil Thredd",
     "gnomer": "Mekgineer Thermaplugg",
+    "rfk": "Charlga Razorflank",
 }
 
 
