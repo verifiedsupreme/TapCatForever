@@ -759,7 +759,9 @@ function UM.RefreshPanel()
     if #hudPick + #hudBelow + 3 + #pays > UM.HUD_LINE_CHARS then hudBelow = "" end
     setText(v.hudPick, hudPick .. hudBelow .. ".  |cffffd24d" .. pays .. "|r")
   else
-    setText(v.hudPick, hudPick .. hudBelow .. string.format(".  Layer %d of %d", Lh, #MN.LAYERS))
+    local count = string.format(".  Layer %d of %d", Lh, #MN.LAYERS)
+    if #hudPick + #hudBelow + #count > UM.HUD_LINE_CHARS then hudBelow = "" end
+    setText(v.hudPick, hudPick .. hudBelow .. count)
   end
   -- the depth bar
   for i, t in ipairs(v.depthSegs) do t:SetAlpha(sv.reached[i] and 1 or 0.35) end
@@ -816,6 +818,11 @@ end
 local MAP_PAD, MAP_TOP, MAP_BOTTOM = 8, 26, 20
 local MAP_ROWS = MN.MADE_ROW_MAX + 1 - UM.CAM_MIN    -- the sky rows over the grass, then every row
 local MAP_COLS = MN.COL_MAX - MN.COL_MIN + 1
+-- (v2 review) the footer; out past the box's columns the cat's pin waits at the Map's edge, and the footer
+-- says so (tunnels dug out there are not drawn until the explored-box Map of step 5)
+UM.MAP_FOOT = "Your tunnels in gold, your cat on the pin. The mouse wheel zooms. Click to close."
+UM.MAP_FOOT_EAST = "Your cat is east of the Map, its pin at the edge. The mouse wheel zooms. Click to close."
+UM.MAP_FOOT_WEST = "Your cat is west of the Map, its pin at the edge. The mouse wheel zooms. Click to close."
 function UM.BuildMap(v)
   local U = TCF.UI
   local f = CreateFrame("Frame", nil, v.field)
@@ -825,7 +832,7 @@ function UM.BuildMap(v)
   f:Hide()
   local bg = f:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.03, 0.025, 0.03, 0.97)
   local title = U.Text(f, "GameFontNormal", "Map of the Fargodeep Claim", "LEFT"); title:SetPoint("TOPLEFT", MAP_PAD, -7)
-  local foot = U.Text(f, "GameFontDisableSmall", "Your tunnels in gold, your cat on the pin. The mouse wheel zooms. Click to close.", "LEFT")
+  local foot = U.Text(f, "GameFontDisableSmall", UM.MAP_FOOT, "LEFT")
   foot:SetPoint("BOTTOMLEFT", MAP_PAD, 5); foot:SetWidth(UM.FIELD_W - 2 * MAP_PAD)
   local clip = CreateFrame("Frame", nil, f)
   local cw, ch = UM.FIELD_W - 2 * MAP_PAD, UM.FIELD_H - MAP_TOP - MAP_BOTTOM
@@ -844,7 +851,7 @@ function UM.BuildMap(v)
   end
   local grass = content:CreateTexture(nil, "BACKGROUND", nil, 2)
   grass:SetColorTexture(0.36, 0.62, 0.22, 1); grass:SetPoint("TOPLEFT", 0, UM.CAM_MIN); grass:SetSize(MAP_COLS, 1)
-  local mapv = { frame = f, clip = clip, content = content, cw = cw, ch = ch, runs = {}, nRuns = 0, zoom = 1 }
+  local mapv = { frame = f, clip = clip, content = content, cw = cw, ch = ch, runs = {}, nRuns = 0, zoom = 1, foot = foot }
   mapv.base = min(cw / MAP_COLS, ch / MAP_ROWS)
   -- the cat, the camp and the landmarks found
   local function pin(color, size)
@@ -974,6 +981,11 @@ function UM.PlaceMap()
   mp.content:SetScale(s)
   local visW, visH = mp.cw / s, mp.ch / s
   local cx, cy = m.c - MN.COL_MIN + 0.5, m.r - UM.CAM_MIN + 0.5
+  -- (v2 review) past the box's columns: the pin at the nearest edge, and the footer says which side
+  local foot = UM.MAP_FOOT
+  if cx < 0.5 then cx, foot = 0.5, UM.MAP_FOOT_WEST elseif cx > MAP_COLS - 0.5 then cx, foot = MAP_COLS - 0.5, UM.MAP_FOOT_EAST end
+  if mp.footText ~= foot then mp.footText = foot; mp.foot:SetText(foot) end
+  mp.edge = foot ~= UM.MAP_FOOT
   local ox = max(min(0, visW - MAP_COLS), min(0, visW / 2 - cx))
   local oy = max(min(0, visH - MAP_ROWS), min(0, visH / 2 - cy))
   if visW >= MAP_COLS then ox = (visW - MAP_COLS) / 2 end

@@ -340,6 +340,23 @@ def check(seed, load_addon):
       T.db.mineLayerCoins = { true, true, true, true, true, true, true }
       U.RefreshPanel()
       ck((v.depthText:GetText() or ""):find("layer 6 of 9", 1, true), "the depth bar: " .. tostring(v.depthText:GetText()))
+      -- (v2 review) the compact HUD's pick line with no TapCoins waiting fits for every pick in every layer
+      -- (the rock below gives way when it would not)
+      T.db.mineLayerCoins = { true, true, true, true, true, true, true, true, true }
+      do
+        local tops = m.claim.world.tops
+        for p = 1, #MN.PICKS do
+          m.sv.up.pick = p
+          for L = 1, #MN.LAYERS do
+            local rr = L >= 2 and tops[L][0] + 2 or 2
+            m.claim:SetDug(rr, 0, true); m:Teleport(rr, 0)
+            U.RefreshPanel()
+            local hud = (v.hudPick:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+            ck(#hud <= U.HUD_LINE_CHARS and hud:find("%.  Layer " .. L .. " of 9$"), "the HUD line fits, pick " .. p .. ": " .. hud)
+          end
+        end
+        m.sv.up.pick = 1
+      end
       m:Teleport(-1, 0)
       ck(T:TestBoost("minepicks"), "every pick")
       U.RefreshPanel()
@@ -371,6 +388,22 @@ def check(seed, load_addon):
         ck(not v.hoverOn and (v.statusText or v.status:GetText() or "") == "" and v.hintText == "", "the Map hides the readout and the hint: " .. tostring(v.status:GetText()) .. " / " .. tostring(v.hintText))
         mp.frame.scripts.OnMouseDown(mp.frame, "LeftButton")
         ck(not v.mapShown, "a click closes it")
+        -- (v2 review) out past the box's columns the cat's pin waits at the Map's edge and the footer says so
+        local r0, c0 = m.r, m.c
+        for _, side in ipairs({ { 5000, "east", U.MAP_FOOT_EAST }, { -5000, "west", U.MAP_FOOT_WEST } }) do
+          m.claim:SetDug(20, side[1], true); m.claim:SetDug(21, side[1], true); m:Teleport(21, side[1])
+          v.btnMap.scripts.OnClick(v.btnMap)
+          ck(v.mapShown and mp.catPin:IsShown() and mp.edge and mp.foot:GetText() == side[3] and side[3]:find(side[2], 1, true),
+            "past the box, " .. side[2] .. ": the pin at the edge: " .. tostring(mp.foot:GetText()))
+          mp.frame.scripts.OnMouseDown(mp.frame, "LeftButton")
+        end
+        m:Teleport(r0, c0)
+        v.btnMap.scripts.OnClick(v.btnMap)
+        ck(not mp.edge and mp.foot:GetText() == U.MAP_FOOT, "back in the box: the plain footer")
+        mp.frame.scripts.OnMouseDown(mp.frame, "LeftButton")
+        for _, f in ipairs({ U.MAP_FOOT, U.MAP_FOOT_EAST, U.MAP_FOOT_WEST }) do
+          ck(not f:find("!", 1, true) and not f:find("\226\128\148", 1, true) and #f * 5.4 <= U.FIELD_W - 16, "the Map footer: plain, one line: " .. f)
+        end
         -- a big mine: 40,000 cells dug like a player following ore (a random walk); every one is drawn
         local cl = m.claim
         local touched, cells = {}, {}
