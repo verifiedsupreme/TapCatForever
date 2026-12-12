@@ -57,6 +57,8 @@ function TCF:MatSource(key)
   if m.prof == "cooking" then return "Cooked (Cooking)", "Cooking" end
   if m.prof == "firstaid" then return "Made with First Aid", "First Aid" end
   if m.prof and PROF_WORD[m.prof] then return "From " .. PROF_WORD[m.prof], PROF_WORD[m.prof] end
+  -- (1.9.0) a material that says where it comes from itself (the mine's goods, MineData.lua)
+  if m.source then return m.source, m.sourceShort or m.source end
   return nil
 end
 

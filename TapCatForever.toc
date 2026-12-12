@@ -91,6 +91,10 @@ ProfDepth.lua
 GuildMarks.lua
 ProfSets.lua
 Bag.lua
+MineData.lua
+MineGen.lua
+MineSave.lua
+Mine.lua
 Monument.lua
 Dyes.lua
 Companions.lua
