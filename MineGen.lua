@@ -202,9 +202,11 @@ function MN.GenChunk(seed, cx, cy, gen)
         local liquid = (x < L.water and WATER) or (x < L.water + L.lava and LAVA) or nil
         if liquid then
           local floorCells = {}
+          -- (a cave across a wavy border: only the floor cells in a layer that has this liquid get it)
+          local key = liquid == WATER and "water" or "lava"
           for _, i in ipairs(cave) do
             local below = i + CH
-            if below < CH * CH and cells[below] ~= AIR then floorCells[#floorCells + 1] = i end
+            if below < CH * CH and cells[below] ~= AIR and LAYERS[lay[i]][key] > 0 then floorCells[#floorCells + 1] = i end
           end
           for _, i in ipairs(floorCells) do cells[i] = liquid end
         end
@@ -249,12 +251,12 @@ function MN.GenChunk(seed, cx, cy, gen)
       local i = rng:Int(0, CH * CH - 1)
       if lay[i] >= 4 and plain(cells[i]) then
         local total = 0
-        for _, nd in ipairs(MN.RARE_NODES) do if lay[i] >= nd.from then total = total + nd.w end end
+        for _, nd in ipairs(MN.RARE_NODES) do if lay[i] >= nd.from then total = total + MN.RareWeight(nd, lay[i]) end end
         local x, pick = rng:Next() * total, nil
         for _, nd in ipairs(MN.RARE_NODES) do
           if lay[i] >= nd.from then
             pick = nd
-            x = x - nd.w
+            x = x - MN.RareWeight(nd, lay[i])
             if x < 0 then break end
           end
         end

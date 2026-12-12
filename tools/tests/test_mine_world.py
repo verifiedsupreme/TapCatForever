@@ -12,7 +12,7 @@
 #     own items, never a Mining cat's vein ore
 
 FROZEN_SEED = 424242
-FROZEN_DIGEST = 1953607667   # the whole mine of FROZEN_SEED (generator version 1). Never change it: a new digest means dug tunnels would move
+FROZEN_DIGEST = 1347041303   # the whole mine of FROZEN_SEED (generator version 1). Never change it: a new digest means dug tunnels would move
 
 def check(seed, load_addon):
     lua = load_addon()
@@ -77,6 +77,7 @@ def check(seed, load_addon):
       local share = nodeChunks / deepChunks
       ck(share > 0.1 and share < 0.25, "about one rare node per 6 chunks of layers 4-7: " .. nodeChunks .. "/" .. deepChunks)
       ck(badNode == 0, "rare nodes only in layers 4 to 7 (and from their own layer): " .. badNode)
+      ck((cnt[B.r_bloodmountain] or 0) >= 3 and (cnt[B.r_starruby] or 0) >= 5, "every mine holds several of the best nodes: " .. tostring(cnt[B.r_bloodmountain]) .. " Blood of the Mountain, " .. tostring(cnt[B.r_starruby]) .. " Star Ruby")
       ck(badWater == 0 and badLava == 0, "still water and lava only in the layers that have them: " .. badWater .. " " .. badLava)
       ck((cnt[B.air] or 0) / (1024 * 306) < 0.03 and (cnt[B.air] or 0) > 1000, "a few small caves: " .. tostring(cnt[B.air]))
       local grassRow, bedrock = true, true

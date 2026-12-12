@@ -466,7 +466,8 @@ function Miner:Break(r, c, id)
   else
     cl:SetDug(r, c, true)
   end
-  sv.stats.blocks = sv.stats.blocks + 1
+  -- a filled cell only gives its Dirt back: it never counts as a block dug (fill and dig is no farm)
+  if d.kind ~= "fill" then sv.stats.blocks = sv.stats.blocks + 1 end
   self:Emit("break", r, c, id)
   local L = cl:LayerAt(r, c)
   if d.kind == "chest" then

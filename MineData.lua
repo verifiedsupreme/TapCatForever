@@ -203,15 +203,18 @@ for _, g in ipairs(GEMS) do
 end
 -- rare nodes: one rare find of the digging cat's profession family (Workshop.lua's TCF.RARE_FINDS), the
 -- find of that spot tier. A fixed part of the world: dug once, never back. from: the first layer it lies
--- in; w: its weight among those the layer allows.
+-- in; w: its weight among those the layer allows; w7: its weight in Blackrock Depths (where Blood of the
+-- Mountain lies, weighted so that every mine holds several: with 10 of 100 some seeds had none at all).
 MN.RARE_NODES = {}
-local function rareNode(key, name, spot, from, w, tint)
-  local d = block({ key = key, name = name, kind = "rare", spot = spot, from = from, w = w, tint = tint })
+local function rareNode(key, name, spot, from, w, w7, tint)
+  local d = block({ key = key, name = name, kind = "rare", spot = spot, from = from, w = w, w7 = w7, tint = tint })
   MN.RARE_NODES[#MN.RARE_NODES + 1] = d
 end
-rareNode("r_blackdiamond",  "Black Diamond node",         2, 4, 60, { 0.35, 0.35, 0.45 })
-rareNode("r_starruby",      "Star Ruby node",             4, 5, 30, { 1, 0.25, 0.35 })
-rareNode("r_bloodmountain", "Blood of the Mountain node", 7, 7, 10, { 0.75, 0.08, 0.12 })
+rareNode("r_blackdiamond",  "Black Diamond node",         2, 4, 60, 45, { 0.35, 0.35, 0.45 })
+rareNode("r_starruby",      "Star Ruby node",             4, 5, 30, 30, { 1, 0.25, 0.35 })
+rareNode("r_bloodmountain", "Blood of the Mountain node", 7, 7, 10, 25, { 0.75, 0.08, 0.12 })
+-- a node's weight in layer L
+function MN.RareWeight(nd, L) return (L >= 7 and nd.w7) or nd.w end
 MN.RARE_CHUNK = 1 / 6        -- about one node every 6 chunks of layers 4 to 7
 -- landmark chests, a filled cell and the scenery nobody can dig
 block({ key = "chest",   name = "Old chest",        kind = "chest", H = 1, tint = { 0.75, 0.55, 0.25 } })

@@ -30,6 +30,7 @@ def check(seed, load_addon):
       local function run(sec) for _ = 1, math.floor(sec * 50 + 0.5) do m:Step(0.02) end end
       local function mats(cls) return T:ProfState(cls).mats end
 
+      local coinsStart = T.db.coins or 0
       -- the cat starts at the camp on the surface
       ck(m.r == -1 and m.c == 0 and not m:Busy(), "the cat starts at the mine mouth")
       ck(math.abs(m:SwingTime() - 0.40) < 1e-9, "a swing takes 0.40 s: " .. m:SwingTime())
@@ -149,8 +150,10 @@ def check(seed, load_addon):
       ck(m:Press(9, P - 1, "right") and cl:Cell(9, P - 1) == B.fill and s.mats.mn_dirt == 2, "Fill with Dirt uses 1 Dirt and makes the cell solid again")
       ck(m:PickUp(9, P - 1) and cl:Cell(9, P - 1) == 0 and s.mats.mn_dirt == 3, "picked up, the Dirt comes back")
       m:Place("fill", 9, P - 1)
+      local bf = m.sv.stats.blocks
       m:Press(9, P - 1, "left"); m:Release(); run(2)
       ck(cl:Cell(9, P - 1) == 0 and s.mats.mn_dirt == 3, "digging a filled cell gives the Dirt back")
+      ck(m.sv.stats.blocks == bf, "a filled cell dug again is not a block dug: " .. (m.sv.stats.blocks - bf))
       ck(m:Place("ladder", 9, P - 1) and m:Place("ladder", 9, P + 1) and m:Place("ladder", 9, P), "ladders, unlimited")
       for dc = -1, 1 do cl:SetLadder(9, P + dc, false) end
 
@@ -174,7 +177,9 @@ def check(seed, load_addon):
       ck(m.r == fr and m.c == fc and not m.moving, "and back at the face within 2 seconds: " .. m.r .. "," .. m.c)
 
       -- the first time a layer is reached: TapCoins once
-      local c0 = T.db.coins
+      -- (the fall above can already have reached the Copper Seams where its border waves up: the coins
+      -- are counted from the start of the test, so they must have come exactly once either way)
+      local c0 = coinsStart
       local tops = cl.world.tops
       local r2 = tops[2][X - 6] + 3
       X = X - 6
