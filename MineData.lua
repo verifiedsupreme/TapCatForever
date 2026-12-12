@@ -241,36 +241,36 @@ function MN.Solid(id) return id ~= 0 and id ~= MN.B.water end
 -- caves: small caves a chunk (min, max). water / lava: the share of caves with still water or lava
 -- in their floor. stone: the layer's stone (ore's 25% extra, the Whetstone's cost).
 MN.LAYERS = {
-  { key = "topsoil", name = "Elwynn Topsoil", the = true, top = 0, bottom = 15, H = { 1.6, 1.6 }, stone = "mn_dirt",
+  { key = "topsoil", name = "Elwynn Topsoil", short = "Topsoil", the = true, top = 0, bottom = 15, H = { 1.6, 1.6 }, stone = "mn_dirt",
     rock = { { "dirt", 60 }, { "clay", 18 }, { "gravel", 12 }, { "roots", 10 } },
     ores = { { "o_copper", 0.05 } }, seams = {}, gems = { { "g_malachite", 1 } }, gemRate = 0.006,
     caves = { 0, 1 }, water = 0, lava = 0, tiles = 1, color = { 0.42, 0.68, 0.26 } },
-  { key = "copper", name = "Fargodeep Copper Seams", the = true, top = 16, bottom = 55, H = { 3, 3.75 }, stone = "mn_rough",
+  { key = "copper", name = "Fargodeep Copper Seams", short = "Copper Seams", the = true, top = 16, bottom = 55, H = { 3, 3.75 }, stone = "mn_rough",
     rock = { { "sandstone", 80 }, { "clay", 11 }, { "gravel", 9 } },
     ores = { { "o_copper", 0.08 }, { "o_tin", 0.02 } }, seams = { { "s_coal", 0.025 } },
     gems = { { "g_malachite", 3 }, { "g_tigerseye", 2 } }, gemRate = 0.008,
     caves = { 0, 2 }, water = 0.15, lava = 0, tiles = 2, color = { 0.85, 0.66, 0.36 } },
-  { key = "deadmines", name = "The Flooded Deadmines", top = 56, bottom = 105, H = { 6, 7.5 }, stone = "mn_coarse",
+  { key = "deadmines", name = "The Flooded Deadmines", short = "Deadmines", top = 56, bottom = 105, H = { 6, 7.5 }, stone = "mn_coarse",
     rock = { { "stone", 100 } },
     ores = { { "o_tin", 0.06 }, { "o_silver", 0.015 }, { "o_copper", 0.02 } }, seams = { { "s_coal", 0.02 }, { "s_salt", 0.015 } },
     gems = { { "g_shadowgem", 3 }, { "g_mossagate", 2 }, { "g_moonstone", 1 } }, gemRate = 0.008,
     caves = { 0, 2 }, water = 0.5, lava = 0, tiles = 3, color = { 0.52, 0.56, 0.62 } },
-  { key = "silverstream", name = "Silver Stream Mine", the = true, top = 106, bottom = 155, H = { 11, 14 }, stone = "mn_heavy",
+  { key = "silverstream", name = "Silver Stream Mine", short = "Silver Stream", the = true, top = 106, bottom = 155, H = { 11, 14 }, stone = "mn_heavy",
     rock = { { "granite", 100 } },
     ores = { { "o_iron", 0.07 }, { "o_gold", 0.012 }, { "o_tin", 0.015 } }, seams = { { "s_coal", 0.025 } },
     gems = { { "g_jade", 2 }, { "g_citrine", 1 }, { "g_moonstone", 2 } }, gemRate = 0.008,
     caves = { 0, 2 }, water = 0.2, lava = 0, tiles = 4, color = { 0.45, 0.55, 0.68 } },
-  { key = "uldaman", name = "Uldaman Excavation", the = true, top = 156, bottom = 205, H = { 20, 25 }, stone = "mn_solid",
+  { key = "uldaman", name = "Uldaman Excavation", short = "Uldaman", the = true, top = 156, bottom = 205, H = { 20, 25 }, stone = "mn_solid",
     rock = { { "slate", 100 } },
     ores = { { "o_mithril", 0.065 }, { "o_truesilver", 0.012 }, { "o_gold", 0.012 } }, seams = { { "s_coal", 0.02 } },
     gems = { { "g_aquamarine", 3 }, { "g_citrine", 2 } }, gemRate = 0.008,
     caves = { 0, 2 }, water = 0.1, lava = 0, tiles = 5, color = { 0.66, 0.36, 0.26 } },
-  { key = "cauldron", name = "The Cauldron", top = 206, bottom = 255, H = { 36, 45 }, stone = "mn_dense",
+  { key = "cauldron", name = "The Cauldron", short = "Cauldron", top = 206, bottom = 255, H = { 36, 45 }, stone = "mn_dense",
     rock = { { "basalt", 100 } },
     ores = { { "o_thorium", 0.065 }, { "o_truesilver", 0.01 }, { "o_arcane", 0.002 } }, seams = { { "s_brimstone", 0.02 } },
     gems = { { "g_opal", 3 }, { "g_emerald", 2 }, { "g_sapphire", 2 }, { "g_diamond", 1 } }, gemRate = 0.008,
     caves = { 0, 2 }, water = 0, lava = 0.35, tiles = 6, color = { 0.3, 0.26, 0.24 } },
-  { key = "brd", name = "Blackrock Depths", top = 256, bottom = 305, H = { 65, 81 }, stone = "mn_blackrock",
+  { key = "brd", name = "Blackrock Depths", short = "Blackrock Depths", top = 256, bottom = 305, H = { 65, 81 }, stone = "mn_blackrock",
     rock = { { "blackrock", 100 } },
     ores = { { "o_darkiron", 0.06 }, { "o_thorium", 0.025 } }, seams = { { "s_brimstone", 0.02 } },
     gems = { { "g_diamond", 1 }, { "g_emerald", 1 }, { "g_sapphire", 1 } }, gemRate = 0.006,
@@ -411,7 +411,7 @@ MN.STREAK = {
 -- 5, 7.1, 7.2, 7.5). The Bag's Mine section (later) lists the same lines.
 MN.USES = {
   mn_dirt = "Fill with Dirt, Potting Soil", mn_worm = "fishing bait", mn_fibre = "Potting Soil",
-  mn_clay = "Bricks, candles, Mortar, the Clay Furnace and the Kiln", mn_gravel = "Mortar", mn_flint = "Mortar",
+  mn_clay = "Bricks, candles, Mortar, the Clay Furnace and the Kiln", mn_gravel = "Mortar",
   mn_sand = "Glass, Mortar", mn_rough = "Cut Stone, the camp's first buildings, the Miner's Pick",
   mn_coarse = "Cut Stone, the Tunneler's Pick, the Brick Furnace", mn_heavy = "Cut Stone, Heavy Sharpening Stones, the Dwarven Pick",
   mn_solid = "Cut Stone, Solid Sharpening Stones, the Titan-Forged Pick", mn_dense = "Cut Stone, the Shadowforge Pick",
@@ -424,8 +424,25 @@ MN.USES = {
   mn_mossagate = "gem-studded hats", mn_moonstone = "Moonstone Spellthread, the Helmet Lamp", mn_jade = "gem-studded hats",
   mn_citrine = "the Miner's Lamp Helm, the Helmet Lamp", mn_aquamarine = "gem-studded hats", mn_opal = "gem-studded hats",
   mn_emerald = "gem-studded hats", mn_sapphire = "Sapphire Blue dye", mn_diamond = "the Miner's Statue, the Helmet Lamp",
+  mn_bar_copper = "Bronze Bars, the Mason's Bench", mn_bar_tin = "Bronze Bars, Shiny Baubles",
+  mn_bar_bronze = "the Miner's Pick, the Brick Furnace, the Strong Haft",
+  mn_bar_iron = "Steel Bars, Iron Lanterns, the Tunneler's Pick, Heavy Sharpening Stones",
+  mn_bar_steel = "the Tunneler's and Dwarven Picks, the Strong Haft, the Miner's Lamp Helm",
+  mn_bar_gold = "the Dwarven Pick, the Miner's Statue, Gold Leaf dye",
+  mn_bar_mithril = "the Dwarven Pick, the Dwarven Forge, Solid Sharpening Stones",
+  mn_bar_truesilver = "the Titan-Forged Pick", mn_bar_thorium = "the Titan-Forged and Shadowforge Picks, the Strong Haft",
+  mn_brick = "the camp's buildings", mn_glass = "the Helmet Lamp, Iron Lanterns, Crystal Vials, the Stone Lodge",
+  mn_cutstone = "the Stone Lodge, the Mason's Bench", mn_soil = "herb plots, flower beds",
+}
+-- goods better told in a sentence of their own
+MN.ABOUT = {
+  mn_candle = "Lights your tunnels. Right-click near your cat to place one. Lamps stay lit and show ore.",
+  mn_lantern = "A bright lamp. Right-click near your cat to place one. It lights more than a candle.",
+  mn_flint = "Sharp stone from the gravel.",
 }
 function MN.UseLine(key)
+  local a = MN.ABOUT[key]
+  if a then return a end
   local u = MN.USES[key]
   if u then return "Used for: " .. u .. "." end
   return nil
@@ -452,9 +469,10 @@ MN.CAMP = {
 }
 MN.CAMP_BY_KEY = {}
 for _, b in ipairs(MN.CAMP) do MN.CAMP_BY_KEY[b.key] = b end
--- the order the NEXT card walks through: { "build", key, level } or { "pick", index }
+-- the order the NEXT card walks through: { "build", key, level } or { "pick", index }. Design 9.6: the Clay
+-- Furnace, then the Miner's Pick in the first session (it needs no Kiln)
 MN.GOALS = {
-  { "build", "smelter", 1 }, { "build", "kiln", 1 }, { "pick", 2 }, { "build", "mason", 1 }, { "build", "home", 2 },
+  { "build", "smelter", 1 }, { "pick", 2 }, { "build", "kiln", 1 }, { "build", "mason", 1 }, { "build", "home", 2 },
   { "build", "smelter", 2 }, { "pick", 3 }, { "build", "kiln", 2 }, { "build", "mason", 2 }, { "pick", 4 },
   { "build", "smelter", 3 }, { "build", "home", 3 }, { "pick", 5 }, { "pick", 6 },
 }
