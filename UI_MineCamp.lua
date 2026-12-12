@@ -403,7 +403,10 @@ local function fillBar(bar, key, need, paid, have)
   if paid > 0 and not done then
     bar.paid:SetWidth(max(1, (BAR_W - 6) * paid / need)); bar.paid:Show()
   else bar.paid:Hide() end
-  setText(bar.text, string.format("%s %s/%s%s", nameOf(key, need), TCF.Commas(toward), TCF.Commas(need), done and " in" or ""))
+  -- (a long line, "Dark Iron Ore (dug) 1300/1300", leaves " in" out to fit: the bar is green then)
+  local line = string.format("%s %s/%s", nameOf(key, need), TCF.Commas(toward), TCF.Commas(need))
+  if done and #line <= 25 then line = line .. " in" end
+  setText(bar.text, line)
   setShown(bar, true)
 end
 

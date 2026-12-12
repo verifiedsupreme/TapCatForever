@@ -195,6 +195,12 @@ function TCF.UI.MineBagRefresh(bagFrame, win, cells, bagPage, bagPrev, bagNext, 
   for _, c in ipairs(cells) do c:Hide() end
   bagPage:Hide(); bagPrev:Hide(); bagNext:Hide()
   mb:Show()
+  -- (M5) the Bag's Mine tab seen: the hint that points here is done
+  local sv = TCF.db and TCF.db.mine
+  if type(sv) == "table" and not (type(sv.tips) == "table" and sv.tips.bag) then
+    if type(sv.tips) ~= "table" then sv.tips = {} end
+    sv.tips.bag = true
+  end
   local mats = TCF:ProfState().mats
   local n = buildList(mats)
   local per = COLS * PER_COL

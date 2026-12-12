@@ -692,9 +692,9 @@ end
 ---------------------------------------------------------------- test mode boosts (TestTools.lua)
 if TCF.RegisterTestBoost then
   local R = TCF.RegisterTestBoost
-  R("Mine", "minegoods", "+500 of every mine good", function(self)
+  R("Mine", "minegoods", "+5,000 of every mine good", function(self)
     local s = self:ProfState()
-    for _, m in ipairs(MN.MATS) do s.mats[m.key] = (s.mats[m.key] or 0) + 500 end
+    for _, m in ipairs(MN.MATS) do s.mats[m.key] = (s.mats[m.key] or 0) + 5000 end
   end, { all = true })
   R("Mine", "minepicks", "Mine: every pick and upgrade", function(self)
     local up = self:MineState().up
@@ -729,5 +729,31 @@ if TCF.RegisterTestBoost then
     local old = self.db.mine
     self.db.mine = MN.SaveDefaults(type(old) == "table" and tonumber(old.seed) or nil)
     self:MineForget()
+  end)
+  -- (M5) the cat goes straight to the top of Blackrock Depths, on a dug and laddered shaft
+  R("Mine", "minebottom", "Mine: down to Blackrock Depths", function(self)
+    local m = self:Miner()
+    local c = m.c
+    local r = m.claim.world.tops[#MN.LAYERS][c] + 1
+    for dr = 0, r do m.claim:SetDug(dr, c, true); m.claim:SetItem(dr, c, nil); m.claim:SetLadder(dr, c, true) end
+    m:Teleport(r, c)
+  end)
+  -- (M5) the whole first-time experience again, as a new player sees it: a mine nobody dug (the same world),
+  -- a tent and the Old Kobold Pick, every hint and first-time card, the layer TapCoins and achievements, and no
+  -- mine goods in any cat's Bag
+  R("Mine", "minefresh", "Mine: start over as a new player", function(self)
+    local db = self.db
+    local old = db.mine
+    db.mine = MN.SaveDefaults(type(old) == "table" and tonumber(old.seed) or nil)
+    db.mineLayerCoins = nil
+    for _, a in ipairs(MN.ACHIEVEMENTS or {}) do if type(db.achievements) == "table" then db.achievements[a.id] = nil end end
+    local classes = { db.class }
+    for cls in pairs(type(db.classData) == "table" and db.classData or {}) do classes[#classes + 1] = cls end
+    for _, cls in ipairs(classes) do
+      local mats = self:ProfState(cls).mats
+      for k in pairs(mats) do if MN.MAT[k] then mats[k] = nil end end
+    end
+    self:MineForget()
+    TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
   end)
 end

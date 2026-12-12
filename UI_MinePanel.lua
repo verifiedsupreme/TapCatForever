@@ -580,6 +580,8 @@ UM.HINTS = {
   vein = "Copper Ore comes in veins. Follow it.",
   climb = "Hold on the block above you. Ladders are free.",
   lamp = "Right-click to place a candle. Lamps stay lit and show ore.",
+  -- (M5, design 9.6) once the Miner's Pick is made, the card points outside the mine
+  badge = "Your goods are in the Bag. Look for the pick badge on recipes.",
 }
 -- marks a hint done (it never comes back)
 function UM.Tip(m, key)
@@ -606,6 +608,7 @@ function UM.HintNow(v, m)
     end
   end
   if not tips.climb and m.r >= 3 then return H.climb end
+  if not tips.bag and (tonumber(sv.up and sv.up.pick) or 1) >= 2 then return H.badge end
   return ""
 end
 
@@ -658,7 +661,10 @@ function UM.RefreshPanel()
       bar:SetStatusBarColor(done and 0.3 or 0.85, done and 0.75 or 0.55, done and 0.3 or 0.2)
       -- (the camp's names: plural, and dug ore keeps its "(dug)", as in the camp card)
       local label = MN.MatName(row[1], need)
-      setText(bar.text, string.format("%s %s / %s%s", label, TCF.Commas(min(have, need)), TCF.Commas(need), done and " (done)" or ""))
+      -- (the bar turns green when done; a long line, "Dark Iron Ore (dug) 1300 / 1300", leaves "(done)" out to fit)
+      local line = string.format("%s %s / %s", label, TCF.Commas(min(have, need)), TCF.Commas(need))
+      if done and #line <= 27 then line = line .. " (done)" end
+      setText(bar.text, line)
       hudParts = hudParts .. string.format("  %s %d/%d", label, min(have, need), need)
       setShown(bar, true)
     else
