@@ -24,6 +24,8 @@
 - Ten decor pieces dress up the camp, from lamp posts (made with Silver Bars) and paths to a fish pond and a Miner's Statue that looks just like your cat, and keeps up when your cat changes its look. Some need a blueprint from an old chest in the mine. Decor is for looks only.
 - The Bag has a Mine tab. It sorts your mine goods into Earth, Stone, Ore, Bars and goods, and Gems, and says what each one is for. Dug ore keeps its "(dug)" there and at the camp, so you can tell it from vein ore. Send moves a mine good to another of your cats for free.
 - The panel always shows the next build or pick and how much of it you have. A cat left by the campfire for a while takes a nap.
+- Your Clay Furnace takes about a quarter of an hour of digging and your Miner's Pick comes in your first session. After that, each new pick takes about a week of play at 40 minutes a day.
+- Once your Miner's Pick is made, the hint points you to the Bag, where your goods wait, and to the pick badge on recipes that use them.
 - What you dig is useful outside the mine too. Recipes that use mine goods wear a little pick badge in every Crafting list: Sharpening Stones from mine stone and a Miner's Lamp Helm with a glowing lamp (Blacksmithing), a Salted Armor Kit (Leatherworking), Moonstone Spellthread and a Gem-Studded Hat (Tailoring), Crystal Vials and Transmute: Iron to Gold (Alchemy), Potting Soil for a garden plot, Earthworm Bait and Shiny Baubles (Fishing), and five mineral dyes for the Dye Vat.
 - Rock Salt counts as Mild Spices when you cook by hand (the sous-chef leaves it alone), and two new salted dishes are waiting to be found in the pot.
 - Satchel supplies you make from mine goods work just like the others in the satchel, and the satchel uses them first. They don't sell.
@@ -217,8 +219,8 @@ Spec: `mine_design.md` sections 7.2, 7.3, 7.4 and 8, `approved.md`.
 
 | Profession | Recipe | Skill | Takes | Does |
 |---|---|---|---|---|
-| Blacksmithing | Heavy Sharpening Stone (from mine stone) | 125 | 150 Heavy Stone, 20 Iron Bars | the Satchel supply `s_stone1` |
-| Blacksmithing | Solid Sharpening Stone (from mine stone) | 200 | 200 Solid Stone, 20 Mithril Bars | `s_stone2` |
+| Blacksmithing | Heavy Sharpening Stone (from mine stone) | 125 | 300 Heavy Stone, 40 Iron Bars (M5; the design's 150 and 20) | the Satchel supply `s_stone1` |
+| Blacksmithing | Solid Sharpening Stone (from mine stone) | 200 | 300 Solid Stone, 40 Mithril Bars (M5; the design's 200 and 20) | `s_stone2` |
 | Blacksmithing | Miner's Lamp Helm | 175 | 20 Steel Bars, 4 Glass, 1 Citrine | a head cosmetic, its lamp glows |
 | Leatherworking | Salted Armor Kit | 125 | 200 light, 200 medium, 130 heavy leather, 100 Rock Salt | `s_kit1` (the plain kit takes 800 leather) |
 | Tailoring | Moonstone Spellthread | 125 | 300 linen, 300 wool, 100 silk, 2 Lesser Moonstones | `s_thread1` (100 silk less) |
@@ -248,8 +250,8 @@ Spec: `mine_design.md` sections 7.2, 7.3, 7.4 and 8, `approved.md`.
 #### Quests, Commissions and work orders (design 7.4)
 
 - Delivery quests: `TCF.QUEST_DELIVERY[counter] = { setup, progress, take, text }`, read by `Quests.lua`. A delivery quest gets its goods (`quest.deliver = { { good, n }, ... }`, `goal`, `desc`) when `makeQuest` makes it, so a reroll's chat line names the real ask, and again when it is read without valid goods, so a quest made any other way (the 1.9.0 weekly picker's `makeWeekly`) works too. Kiln Day's and Smelter's Shift's templates carry no number (their goals are tiers or scaled by the bar). Amounts in `quest.deliver` and `cm.build.mats` are read with `tonumber` and stored back as whole numbers, so a junk save with "5" never throws. Progress is what the cat you play holds; `TCF:ClaimQuest` takes the goods before it pays. The payout at the reset (`quiet`) never takes goods, so an unclaimed delivery lapses and the goods stay in the Bag; `TCF:FaireBountyPayout` says so in chat for a delivery the cat held the goods for, the bounty's tooltip says "Claim it to hand the goods over" in place of the reset line, and the Purse tooltip and the Quests help text name the exception. Their counters (`mineCut`, `mineKiln`, `mineBars`, `mineHaul`, `mineCrate`) always read 0.
-- Stonemason's Order: 15/30/45 Cut Stone (Mason's Bench). Kiln Day: 40/80/120 Bricks or 20/40/60 Glass (Kiln). Smelter's Shift: 20/30/40 bars (half for Silver, Gold and Truesilver, 1.5 times for Copper and Tin) of one of the three best kinds the Smelter makes from layers reached. Deep Haul: 60/100/150 of the deepest layer's stone (from the Copper Seams). They pay like the other dailies (30/50/70, the Faire's multiplier on top).
-- Claim Foreman (weekly, the same shape as the 1.9.0 weekly pool: a template entry and a counter, `{ "Claim Foreman", ..., "mineCrate", { 3 }, { 400 }, icon }`): a crate of Bricks (60 + 30 per layer), the best bars the Smelter makes (15 + 5 per layer) and the deepest layer's gem (`MN.LAYER_GEM`, 1 + layer / 2). Progress is the crate's lines packed (of 3). Offered once the account has a Kiln, has smelted from a dug layer and reached the Copper Seams. **For the economy branch:** it needs nothing else; `TCF.WEEKLY_EFFORT["Claim Foreman"]` is set when that table exists, and on that branch it pays the flat weekly amount. On this branch it is one of the random weeklies at 400.
+- Stonemason's Order: 15/30/45 Cut Stone (Mason's Bench). Kiln Day: 40/80/120 Bricks, or 20/40/60 Glass or Kobold Candles (M5) (Kiln). Smelter's Shift: 20/30/40 bars (half for Silver, Gold and Truesilver, 1.5 times for Copper and Tin) of one of the three best kinds the Smelter makes from layers reached. Deep Haul: 60/100/150 of the deepest layer's stone (from the Copper Seams). They pay like the other dailies (30/50/70, the Faire's multiplier on top).
+- Claim Foreman (weekly, the same shape as the 1.9.0 weekly pool: a template entry and a counter, `{ "Claim Foreman", ..., "mineCrate", { 3 }, { 400 }, icon }`): a crate of Bricks (180 + 90 per layer since M5), the best bars the Smelter makes (45 + 15 per layer) and the deepest layer's gem (`MN.LAYER_GEM`, 1 + layer / 2). Progress is the crate's lines packed (of 3). Offered once the account has a Kiln, has smelted from a dug layer and reached the Copper Seams. **For the economy branch:** it needs nothing else; `TCF.WEEKLY_EFFORT["Claim Foreman"]` is set when that table exists, and on that branch it pays the flat weekly amount. On this branch it is one of the random weeklies at 400.
 - Weekly Commissions: `cm.build = { mats = { Cut Stone, Bricks, Glass, bars }, done, by }`: Journeyman 40/80/20 and 30 Bronze Bars, Master 100/200/50 and 40 Steel Bars, Grand 200/400/100 and 60 Thorium Bars. Offered when the camp has a Mason's Bench, a Kiln and the Smelter and layer for the bars; a commission posted before that gets it once it can. One cat that holds all of it gives it (the cat you play first); no fee. Each optional part in adds a Seal and 25% of the TapCoins (both: +2 Seals, +50%).
 - Work orders (`ProfDepth.lua` newOrder): about 12% of new orders, when the account can get the goods. Thorium Brotherhood: the three best bars the account makes (30), Cut Stone (30), Brimstone (20, the Cauldron) and Dark Iron Ore (20, Blackrock Depths). Hide and Hunt Lodge: 40 Rock Salt (the Deadmines). Silken Thread: 20 Glass and the deepest layer's gem. They pay as orders pay now (ten minutes of the cat's income, reputation).
 
@@ -286,3 +288,69 @@ Group "Mine trade": camp and layers for every ask, mine quests up, the goods for
 
 - Mine sales pay through `TCF:EarnGold`, as design 7.3 asks, and `EarnGold` adds to the cat's lifetime and run Trade Gold, which feed Renown (`RenownForLifetime`) and the profession unlocks. Design 8 also says "the mine never speeds up prestige". At about 0.3 times income per active minute the effect is small, and only while you play. If the mine should not count toward Renown at all, `sell()` in `MineTrade.lua` can add the gold without the lifetime (a one-line change); this branch leaves it as the design's "paid through one EarnGold".
 - Some Used for lines changed to the real uses: gems for the hat, the crates and the orders, Brimstone and Dark Iron Ore for work orders, Flint as a leftover.
+
+### Milestone M5: balance and polish
+
+Spec: `mine_design.md` sections 3, 5, 6, 7.3 and 9, `approved.md`.
+
+#### The bot (`tools/mine_sim.py`)
+
+- It runs the real addon code (the harness's mocked WoW API) and plays the mine the way a player who follows ore does: one click a swing, the real Miner's walking, climbing, ladders and falls, so every step and swing costs its real time. It strip-mines the layer it chose with tunnels one light width apart (2 x the Helmet Lamp's radius + 1), so it sees each cell once, and digs over to every ore, seam, gem, rare node and chest in its light that takes at most 12 hits, then on along the vein; it also takes Clay and Gravel while a goal needs them.
+- It works toward what the NEXT card shows (`MN.NextGoal`): it digs in the layer that gives the goal's slowest good fastest, goes to camp once the Bag can finish it, refines with Make all, hands in and goes back to the face. It makes Whetstone, Helmet Lamp and Strong Haft ranks when the Bag pays for them on top of the next goal. Each camp visit costs 25 s of player time and each click there 3 s.
+- `python3 tools/mine_sim.py [--seeds 1,2,3]` prints each goal's active time and day (at 40 minutes a day), each pick's stretch (blocks, ore and gems a minute) and what the dug goods sell for. `--sell` puts each pick in its home layer for 20 minutes. About 50 s a seed.
+
+#### The measured pace (seeds 1, 2 and 3, a Mage, after the retune)
+
+| Goal | Active time | Day at 40 min a day |
+|---|---|---|
+| Clay Furnace | 12 min (12, 13, 12) | 1 |
+| Miner's Pick | 27 min (26, 29, 27) | 1 |
+| Tunneler's Pick | 4.7 h (4.5, 4.9, 4.7) | 8 |
+| Dwarven Pick | 9.7 h (9.3, 9.8, 10.0) | 15 |
+| Titan-Forged Pick | 14.2 h (13.8, 14.2, 14.4) | 22 |
+| Shadowforge Pick | 21.5 h (21.5, 21.6, 21.4) | 33 |
+
+- So the Miner's Pick comes in the first session, a new pick (the next layer's home) about once a week, and the Shadowforge Pick at about 21.5 active hours, inside the design's 20 to 25. The bot reaches each layer well before its pick (the Deadmines at 23 minutes, Blackrock Depths at about 11 hours) to dig the ore it needs a layer down, as design 6 allows.
+- Its time: 82% swinging, 17% walking and climbing, 1% at the camp. About 30 blocks a minute in each pick's home layer, the design's 25 to 30.
+- Selling (design 7.3): the dug goods sell for 0.29 x the cat's income per active second over the whole run (0.21 to 0.31 by stretch; the Miner's Pick stretch is lowest because the Deadmines are dug with a weak pick). In each pick's home layer (`--sell`, seeds 1 and 2): 0.26 to 0.36 raw, 0.29 to 0.41 with everything smelted, fired or cut first. About a third, as the design asks.
+- The bot is a careful player: it sees every ore cell once and wastes no swing. A player who wanders will take longer than these numbers, not shorter.
+
+#### The retune (`MineData.lua`, `MineCamp.lua`, `MineUses.lua`, `MineTrade.lua`)
+
+The design's rough model counted 2 to 4 ore a minute "when you follow a vein" and a gem every few minutes. The bot, which sees ore in its lamp light the way a player does, digs about 20 ore and seams and about 1 gem a minute (the world is about 8 to 10% ore and seam cells, in veins). The world stays as it is (ore you can see is the fun part), so the amounts went up and the sale prices down to keep the design's hours and the third of income:
+
+- Picks: Miner's 160 Bronze Bars, 120 Rough Stone. Tunneler's 1,100 Iron Bars, 200 Steel Bars, 500 Coarse Stone. Dwarven 1,550 Mithril Bars, 300 Steel Bars, 140 Gold Bars, 2,000 Heavy Stone. Titan-Forged 1,450 Thorium Bars, 130 Truesilver Bars, 2,850 Solid Stone. Shadowforge 44 Arcane Crystals, 950 Dark Iron Ore, 875 Thorium Bars, 7,500 Dense Stone. The powers and hits are the design's.
+- Camp: Clay Furnace 60 Rough Stone, 40 Clay; Brick Furnace 300 Bricks, 150 Coarse Stone, 20 Bronze Bars; Dwarven Forge 500 Bricks, 300 Solid Stone, 100 Mithril Bars, 20 Brimstone; Kiln 80 Clay, 40 Rough Stone, level 2 200 Bricks, 100 Coarse Stone; Mason's Bench 40 Rough Stone, 10 Copper Bars, level 2 300 Cut Stone, 60 Steel Bars; Timber Cabin 160 Rough Stone, 80 Bricks; Stone Lodge 600 Bricks, 300 Cut Stone, 100 Glass, 100 Iron Bars.
+- Upgrades: the Whetstone 100/200/300/400/500 of the pick's home stone; the Helmet Lamp 30/75/150 Glass and 60/120/240 Coal (with the same gem); the Strong Haft 120 Bronze, 160 Steel, 240 Thorium Bars.
+- Sale seconds: every stone 0.15 (blocks a minute are the same in each pick's home layer, and the price already grows with the cat's income), Coal 0.3, Rock Salt 0.6, Brimstone 0.3, ore 0.5 to 0.7 (Silver and Gold 0.65, Truesilver 0.7), Arcane Crystal 4, gems 2 (Malachite) to 8 (Diamond). Earth goods are the design's. Bars and goods stay 1.25 x what went in.
+- The mine-stone Sharpening Stones take 300 stone and 40 bars (about 15 minutes of digging at the measured rate). The Claim Foreman's crate is three times as big (about three quarters of an hour).
+
+#### Every good has two uses outside the mine
+
+`test_mine_balance.py` collects every ask in the game (the camp's refining, followed through what it makes; builds, picks, upgrades and decor; every Crafting list, the dyes and the cook pot; the delivery quests, the Commission part and the work orders for an account at each layer) and checks each mine good has at least two, not counting selling or placing it in the mine. To get there M5 added: 10 Flint to the flagstone path and Flint (20) to Hide and Hunt Lodge orders, 10 Earthworms to the fish pond, 20 Brimstone to the Dwarven Forge, Dark Iron Ore to the Shadowforge Pick, Arcane Crystals (2) and Iron Lanterns (10) to Thorium Brotherhood orders, Moss Agate (2) to Silken Thread orders, and Kobold Candles to Kiln Day. The Used for lines say so. The test also checks every good sells, a layer's ore is worth more than its stone, the camp and picks take under 45% of the ore the whole mine holds, and every cost line fits its bar.
+
+#### The first-time experience (design 9)
+
+`test_mine_ftue.py` plays it end to end from "Mine: start over as a new player": the sign opens the mine, the cat stands at the mouth, the hints come in the design's order (the grass, holding, the copper streak, the burrow's candles, climbing), NEXT reads Clay Furnace and then the Miner's Pick with their real costs, and Build and Make it work from the card. New in M5: once the Miner's Pick is made, the hint line says "Your goods are in the Bag. Look for the pick badge on recipes." until the Bag's Mine tab is opened (`sv.tips.bag`, set by `UI_MineBag.lua`). A short first run of the bot is in `test_mine_balance.py` (the Clay Furnace in 6 to 25 minutes, the Miner's Pick within 55, sales 0.15 to 0.6 x income).
+
+#### Test boosts (group "Mine")
+
+New: "Mine: start over as a new player" (the same world with nothing dug, a tent, the Old Kobold Pick, every hint and card, the layer TapCoins and achievements again, no mine goods in any cat's Bag), "Mine: the goods for the next build or pick", "Mine: down to Blackrock Depths" (a dug, laddered shaft). "+5,000 of every mine good" (was 500, too little for the tuned costs). With the earlier ones (every pick and upgrade, next pick, next layer down, dig a room, the whole camp, finish the next build, every decor piece, the resets of the mine, the camp and the picks, the hints again, the mine trade group) every part of the mine has a boost and a reset; the FTUE test runs all of them.
+
+#### Polish
+
+- The NEXT bars and the camp card's bars leave out "(done)" and " in" on a line too long for them ("Dark Iron Ore (dug) 950 / 950"); the bar is green then anyway.
+
+#### Tests
+
+`test_mine_balance.py` and `test_mine_ftue.py` are new. Changed with the retune: `test_mine_camp.py` pins the tuned costs (a change there needs a new sim run), `test_mine_trade.py` (the tuned seconds, Kiln Day's candles), `test_mine_uses.py` (the Sharpening Stones), `test_mine_screen.py` (the haul count is short, "5K", after the bigger goods boost).
+
+#### Where M5 differs from the design, and why
+
+- The amounts of every pick, build and upgrade, and the sale seconds of stone, seams, ore and gems, are not the design's tables (see the retune above): with the ore a lamp shows, digging gives about 20 ore a minute, not 2 to 4. The hours, the first session, the week a layer and the third of income are the design's, and the bot measured them.
+- The Shadowforge Pick also takes 950 Dark Iron Ore and the Dwarven Forge 20 Brimstone, so both goods have uses beyond work orders. The design had them for orders only.
+- The hint after the Miner's Pick says "Your goods are in the Bag." (the design: "Your mine goods are in the Bag.") so it fits the hint line beside the readout.
+
+#### For the developer
+
+- If you would rather see the design's small numbers on the cards, the other way is a sparser world (about a fifth of the ore), which `MineGen.lua` would need as a new chunk version before release. This branch keeps the ore-rich look.
