@@ -119,6 +119,32 @@ mat("mn_soil",           "Potting Soil",   "INV_Misc_Dust_01",      "bars")
 mat("mn_lantern",        "Iron Lantern",   "INV_Misc_Lantern_01",   "bars", nil, { lamp = "lantern" })
 mat("mn_tile",           "Glazed Tile",    "INV_Misc_StoneTablet_02", "bars")
 
+-- the plural of a good after a number above 1 ("4 Bricks", "Bronze Bars 4 / 10"); the stones, ores, earth
+-- and most gems read the same either way ("30 Rough Stone", "12 Jade"). Dug ore keeps its "(dug)": a
+-- Mining cat's Bag holds vein ore of the same name.
+MN.PLURAL = {
+  mn_worm = "Earthworms", mn_fibre = "Root Fibres", mn_blackrock = "Blackrock Chunks", mn_arcane = "Arcane Crystals (dug)",
+  mn_shadowgem = "Shadowgems", mn_mossagate = "Moss Agates", mn_moonstone = "Lesser Moonstones", mn_opal = "Large Opals",
+  mn_emerald = "Huge Emeralds", mn_sapphire = "Blue Sapphires", mn_diamond = "Azerothian Diamonds",
+  mn_brick = "Bricks", mn_candle = "Kobold Candles", mn_lantern = "Iron Lanterns", mn_tile = "Glazed Tiles",
+}
+for _, m in ipairs(MN.MATS) do
+  if m.key:find("^mn_bar_") then MN.PLURAL[m.key] = m.name .. "s" end
+end
+-- a good's name for n of it (n nil: the plural, for a label such as a cost bar's); goods from outside the
+-- mine keep their own name
+function MN.MatName(key, n)
+  if n ~= 1 and MN.PLURAL[key] then return MN.PLURAL[key] end
+  local m = MN.MAT[key] or (TCF.MAT_BY_KEY and TCF.MAT_BY_KEY[key])
+  return m and m.name or tostring(key)
+end
+-- "a", "a and b", "a, b and c" (for the camp's player text)
+function MN.JoinAnd(parts, n)
+  n = n or #parts
+  if n <= 1 then return parts[1] or "" end
+  return table.concat(parts, ", ", 1, n - 1) .. " and " .. parts[n]
+end
+
 MN.MAT_GROUPS = {
   { key = "earth", name = "Earth" },
   { key = "stone", name = "Stone" },
@@ -444,6 +470,26 @@ MN.USES = {
   mn_brick = "the camp's buildings, Glazed Tiles", mn_glass = "the Helmet Lamp, Iron Lanterns, Glazed Tiles, Crystal Vials, the Stone Lodge",
   mn_cutstone = "the Stone Lodge, the Mason's Bench, statues and paths", mn_soil = "herb plots, flower beds, the ore-cart planter",
   mn_tile = "the brick path and the fish pond", mn_mortar = "the brick and flagstone paths",
+  mn_bar_silver = "lamp posts",
+}
+-- shorter lines for the Bag's Mine rows, which show two lines at most (the tooltip and the cards give the
+-- whole line above)
+MN.USES_SHORT = {
+  mn_clay = "Bricks, candles, Mortar, builds, the fish pond",
+  mn_rough = "Cut Stone, builds, a pick, the Whetstone",
+  mn_coarse = "Cut Stone, a pick, a build, the Whetstone",
+  mn_heavy = "Cut Stone, Sharpening Stones, a pick, the Whetstone",
+  mn_solid = "Cut Stone, a pick, a pillar, the Whetstone",
+  mn_dense = "Cut Stone, a pick, the Whetstone",
+  mn_blackrock = "Cut Stone, the last Whetstone",
+  mn_bar_iron = "Steel, Lanterns, a pick, a build, decor",
+  mn_bar_steel = "two picks, the Strong Haft, a build, decor",
+  mn_bar_mithril = "a pick, the Dwarven Forge, a pillar",
+  mn_bar_thorium = "the last two picks, the Strong Haft",
+  mn_glass = "the Helmet Lamp, Lanterns, Tiles, Vials",
+  mn_cutstone = "the Stone Lodge, statues, paths",
+  mn_candle = "lighting your tunnels",
+  mn_lantern = "lighting your tunnels, lamp posts",
 }
 -- goods better told in a sentence of their own
 MN.ABOUT = {
@@ -499,7 +545,9 @@ MN.GOALS = {
 function MN.CampLevel(sv, key)
   local b = MN.CAMP_BY_KEY[key]
   local lv = type(sv) == "table" and type(sv.camp) == "table" and tonumber(sv.camp[key]) or nil
-  return lv or (b and b.start) or 0
+  if not lv then return (b and b.start) or 0 end
+  -- a level the camp doesn't have (junk, or a save from a version with more levels) reads as the nearest one
+  return b and max(0, min(#b.levels, floor(lv))) or 0
 end
 -- the next goal: name, cost (mat -> n), kind, the goal row and its project key (MineCamp.lua); nil when
 -- everything is done

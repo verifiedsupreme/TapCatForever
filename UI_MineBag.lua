@@ -12,8 +12,11 @@ local floor, min, max, ceil = math.floor, math.min, math.max, math.ceil
 TCF.UI = TCF.UI or {}
 local MN = TCF.MINE
 
-local COLS, PER_COL = 2, 9
-local ROW_W, ROW_H, COL_X = 186, 29, 190
+-- each row: the icon with its count, the name, Send, and the Used for line on up to two lines
+local COLS, PER_COL = 2, 7
+local ROW_W, ROW_H, COL_X = 186, 37, 190
+local USE_X = 36
+TCF.UI.MINE_BAG_USE_W = ROW_W - USE_X - 2   -- (the tests check every Used for line fits two lines of this)
 
 local function setText(fs, t)
   t = t or ""
@@ -25,29 +28,35 @@ local function short(n)
   if n < 1e6 then return floor(n / 1000) .. "K" end
   return string.format("%.1fM", n / 1e6)
 end
+-- a good's name: dug ore keeps its "(dug)", since a Mining cat's Bag holds vein ore of the same name
 local function matName(key)
   local m = TCF.MAT_BY_KEY[key]
-  return m and (m.name:gsub(" %(dug%)$", "")) or tostring(key)
+  return m and m.name or tostring(key)
 end
--- the "Used for" line of a mine good (the same lines the mine's first-time cards use)
-local function useLine(key)
-  local u = MN.USES[key]
-  if u then return "Used for: " .. u end
+-- the "Used for" line of a mine good (the same lines the mine's first-time cards use); brief: the row's
+-- two-line version
+local function useLine(key, brief)
+  local u = brief and MN.USES_SHORT[key] or MN.USES[key]
+  if u then return "Used for: " .. u .. "." end
   local a = MN.ABOUT[key]
   return a or "Not used by anything yet."
 end
+TCF.UI.MineBagUseLine = useLine
 
 local function row(parent, k)
   local U = TCF.UI
   local r = CreateFrame("Frame", nil, parent)
   r:SetSize(ROW_W, ROW_H - 1)
   r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints(); r.bg:SetColorTexture(1, 1, 1, k % 2 == 0 and 0.04 or 0.08)
-  r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(22, 22); r.icon:SetPoint("TOPLEFT", 2, -3); r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  r.name = U.Text(r, "GameFontHighlightSmall", "", "LEFT"); r.name:SetPoint("TOPLEFT", 28, -3); r.name:SetWidth(98)
-  r.count = U.Text(r, "GameFontHighlightSmall", "", "RIGHT"); r.count:SetPoint("TOPRIGHT", r, "TOPLEFT", 148, -3); r.count:SetWidth(46)
-  r.use = U.Text(r, "GameFontDisableSmall", "", "LEFT"); r.use:SetPoint("TOPLEFT", 28, -16); r.use:SetWidth(ROW_W - 30)
+  r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(30, 30); r.icon:SetPoint("TOPLEFT", 2, -3); r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  -- the count on the icon, as in the Bag's other tabs, so the name has room for "(dug)"
+  r.count = U.Text(r, "NumberFontNormalSmall", "", "RIGHT"); r.count:SetPoint("BOTTOMRIGHT", r.icon, "BOTTOMRIGHT", 1, 0)
+  r.name = U.Text(r, "GameFontHighlightSmall", "", "LEFT"); r.name:SetPoint("TOPLEFT", USE_X, -3); r.name:SetWidth(ROW_W - USE_X - 40)
+  r.use = U.Text(r, "GameFontDisableSmall", "", "LEFT"); r.use:SetPoint("TOPLEFT", USE_X, -15); r.use:SetWidth(TCF.UI.MINE_BAG_USE_W)
   if r.use.SetFont then r.use:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 9, "") end
-  for _, fs in ipairs({ r.name, r.count, r.use }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
+  if r.use.SetJustifyV then r.use:SetJustifyV("TOP") end
+  if r.use.SetMaxLines then r.use:SetMaxLines(2) end
+  for _, fs in ipairs({ r.name, r.count }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
   -- a group's heading uses the same row
   r.head = U.Text(r, "GameFontNormal", "", "LEFT"); r.head:SetPoint("BOTTOMLEFT", 2, 4)
   r.rule = r:CreateTexture(nil, "ARTWORK"); r.rule:SetColorTexture(1, 0.82, 0.3, 0.5); r.rule:SetHeight(1)
@@ -93,10 +102,10 @@ function TCF.UI.MineBagBuild(bagFrame, win)
   mb.next = U.Text(mb, "GameFontNormalSmall", "", "LEFT"); mb.next:SetPoint("TOPLEFT", 384, -136); mb.next:SetWidth(124)
   mb.go = U.Button(mb, "Go to the camp", 124, 20, function() TCF.UI.MineOpenCamp() end); mb.go:SetPoint("TOPLEFT", 384, -184)
   mb.prev = U.Button(mb, "<", 26, 20, function() win.mineBagScroll = max(0, (win.mineBagScroll or 0) - 1); win:Refresh() end)
-  mb.prev:SetPoint("TOPLEFT", 120, -PER_COL * ROW_H - 4)
-  mb.pageText = U.Text(mb, "GameFontHighlightSmall", "", "CENTER"); mb.pageText:SetPoint("TOPLEFT", 148, -PER_COL * ROW_H - 8); mb.pageText:SetWidth(80)
+  mb.prev:SetPoint("TOPLEFT", 120, -PER_COL * ROW_H - 2)
+  mb.pageText = U.Text(mb, "GameFontHighlightSmall", "", "CENTER"); mb.pageText:SetPoint("TOPLEFT", 148, -PER_COL * ROW_H - 6); mb.pageText:SetWidth(80)
   mb.nextBtn = U.Button(mb, ">", 26, 20, function() win.mineBagScroll = (win.mineBagScroll or 0) + 1; win:Refresh() end)
-  mb.nextBtn:SetPoint("TOPLEFT", 230, -PER_COL * ROW_H - 4)
+  mb.nextBtn:SetPoint("TOPLEFT", 230, -PER_COL * ROW_H - 2)
   -- the Send to cat picker
   local pk = CreateFrame("Frame", nil, bagFrame, U.BT)
   pk:SetSize(220, 176); pk:SetPoint("CENTER", bagFrame, "CENTER", 0, -10)
@@ -177,7 +186,7 @@ function TCF.UI.MineBagRefresh(bagFrame, win, cells, bagPage, bagPrev, bagNext, 
       r.icon:SetTexture(TCF.Icon(m and m.icon or "INV_Misc_QuestionMark"))
       setText(r.name, matName(key))
       setText(r.count, short(mats[key]))
-      setText(r.use, useLine(key))
+      setText(r.use, useLine(key, true))
       r:Show()
     end
   end
@@ -186,14 +195,14 @@ function TCF.UI.MineBagRefresh(bagFrame, win, cells, bagPage, bagPrev, bagNext, 
   setText(mb.pageText, string.format("%d / %d", win.mineBagScroll + 1, pages))
   bagNote:SetText(n == 0 and "Nothing from the mine yet. Dig in the mine and its goods land here."
     or "Goods from the mine and its camp. Send moves a good to another of your cats for free.")
-  -- the camp
-  local sv = type(TCF.db.mine) == "table" and TCF.db.mine or nil
-  if sv and MN.CampRepair and type(sv.camp) ~= "table" then sv = TCF:MineState() end
+  -- the camp (a save with a camp level it doesn't have is repaired once, here or wherever it is read first)
+  local sv = type(TCF.db.mine) == "table" and TCF:MineState() or nil
   if mb.pic then mb.pic:Refresh(sv or {}) end
   local lines = {}
   for _, b in ipairs(MN.CAMP) do
     local lv = MN.CampLevel(sv or {}, b.key)
-    lines[#lines + 1] = b.name .. ": " .. (lv > 0 and b.levels[lv].name or "not built")
+    local l = lv > 0 and b.levels[lv]
+    lines[#lines + 1] = b.name .. ": " .. (l and l.name or "not built")
   end
   setText(mb.camp, table.concat(lines, "\n"))
   local name = MN.NextGoal(sv or {})

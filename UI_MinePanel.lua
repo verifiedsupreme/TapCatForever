@@ -105,6 +105,9 @@ local function refreshItems(list, m)
   end
 end
 
+-- how far down the side panel the NEXT card's bar i sits (the Hand in button goes under the last one)
+function UM.NextBarY(i) return 115 + (i - 1) * 15 end
+
 ---------------------------------------------------------------- building it all (once)
 function UM.BuildPanel(v)
   local U = TCF.UI
@@ -115,7 +118,7 @@ function UM.BuildPanel(v)
   panel:SetPoint("TOPLEFT", root, "TOPLEFT", UM.PANEL.x, -UM.PANEL.y)
   v.panel = panel
   -- the camp picture (UI_MineCamp.lua): click it to open the camp
-  local camp = UM.NewCampPicture(panel, 204, 96)
+  local camp = UM.NewCampPicture(panel, 204, 88)
   camp.frame:SetPoint("TOPLEFT", 5, -5); level(camp.frame, panel, 1)
   camp.frame:SetScript("OnClick", function() UM.OpenCamp(); TCF:PlaySound("click") end)
   U.Tip(camp.frame, function(tt)
@@ -127,12 +130,12 @@ function UM.BuildPanel(v)
   local tagText = Text(tag, "GameFontNormalSmall", "Your camp", "LEFT"); tagText:SetPoint("LEFT", 6, 0)
   v.campPic = camp
   -- NEXT: the next camp build or pick, with a bar for each material
-  v.nextTitle = Text(panel, "GameFontNormal", "", "LEFT"); v.nextTitle:SetPoint("TOPLEFT", 8, -108); v.nextTitle:SetWidth(198)
+  v.nextTitle = Text(panel, "GameFontNormal", "", "LEFT"); v.nextTitle:SetPoint("TOPLEFT", 8, -97); v.nextTitle:SetWidth(198)
   if v.nextTitle.SetWordWrap then v.nextTitle:SetWordWrap(false) end
   v.nextBars = {}
   for i = 1, 4 do
     local bar = CreateFrame("StatusBar", nil, panel)
-    bar:SetSize(198, 13); bar:SetPoint("TOPLEFT", 8, -126 - (i - 1) * 16)
+    bar:SetSize(198, 13); bar:SetPoint("TOPLEFT", 8, -UM.NextBarY(i))
     bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); bar:SetStatusBarColor(0.85, 0.55, 0.2)
     local bg = bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.6)
     bar:SetMinMaxValues(0, 1)
@@ -653,15 +656,17 @@ function UM.RefreshPanel()
       bar:SetMinMaxValues(0, need); bar:SetValue(min(have, need))
       local done = have >= need
       bar:SetStatusBarColor(done and 0.3 or 0.85, done and 0.75 or 0.55, done and 0.3 or 0.2)
-      setText(bar.text, string.format("%s %s / %s%s", nameOf(row[1]), TCF.Commas(min(have, need)), TCF.Commas(need), done and " (done)" or ""))
-      hudParts = hudParts .. string.format("  %s %d/%d", nameOf(row[1]), min(have, need), need)
+      -- (the camp's names: plural, and dug ore keeps its "(dug)", as in the camp card)
+      local label = MN.MatName(row[1], need)
+      setText(bar.text, string.format("%s %s / %s%s", label, TCF.Commas(min(have, need)), TCF.Commas(need), done and " (done)" or ""))
+      hudParts = hudParts .. string.format("  %s %d/%d", label, min(have, need), need)
       setShown(bar, true)
     else
       setShown(bar, false)
     end
   end
   setText(v.hudNext, hudParts)
-  if UM.NextHandRefresh then UM.NextHandRefresh(pkey) end
+  if UM.NextHandRefresh then UM.NextHandRefresh(pkey, min(n, #v.nextBars)) end
   -- the pick
   local up = sv.up
   local pick = MN.PICKS[up.pick] or MN.PICKS[1]
@@ -961,29 +966,38 @@ end
 ---------------------------------------------------------------- the Professions header sign
 -- UI_Professions.lua calls TCF.UI.MineHeader(page, win, anchor) once while it builds the page; every
 -- page refresh calls page.mineRefresh() (a long gold amount gets the smaller font where they would meet).
+-- the sign is a small picture of the camp (design 7.5: "a small picture of it also shows on the Professions
+-- page") with the claim's signpost and pick in its corner; page.mineRefresh redraws the picture only when
+-- the camp or the cat's look changed (UM.NewCampPicture's Refresh)
+local HEADER_W, HEADER_H = 52, 24
+local NO_CAMP = {}
 function TCF.UI.MineHeader(page, win, anchor)
   local U = TCF.UI
-  local btn = CreateFrame("Button", nil, page)
-  btn:SetSize(30, 24)
+  local pic = UM.NewCampPicture(page, HEADER_W, HEADER_H, 0)
+  local btn = pic.frame
   if anchor then btn:SetPoint("LEFT", anchor, "RIGHT", 6, 0) else btn:SetPoint("TOPLEFT", 480, -8) end
   if btn.SetFrameLevel and page.GetFrameLevel and page:GetFrameLevel() then btn:SetFrameLevel(page:GetFrameLevel() + 6) end
-  local plank = btn:CreateTexture(nil, "BACKGROUND"); plank:SetAllPoints(); plank:SetTexture(ART .. "props")
+  local plank = btn:CreateTexture(nil, "OVERLAY", nil, 1); plank:SetSize(20, 13); plank:SetPoint("TOPLEFT", 1, -1); plank:SetTexture(ART .. "props")
   local tc = UM.PROP_TC.signpost; plank:SetTexCoord(tc[1] + 0.005, tc[2] - 0.005, tc[3] + 0.02, tc[3] + (tc[4] - tc[3]) * 0.5)
-  local ic = btn:CreateTexture(nil, "ARTWORK"); ic:SetSize(18, 18); ic:SetPoint("CENTER", 0, 1)
+  local ic = btn:CreateTexture(nil, "OVERLAY", nil, 2); ic:SetSize(11, 11); ic:SetPoint("CENTER", plank, "CENTER", 0, 1)
   ic:SetTexture(TCF.Icon("INV_Pick_02")); ic:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
   btn:SetScript("OnClick", function() TCF:PlaySound("click"); UM.Open() end)
   U.Tip(btn, function(tt)
     tt:AddLine("The Fargodeep Claim", 1, 0.82, 0)
     tt:AddLine("Your account's own mine under Elwynn Forest. Click a block to dig it, hold to keep digging. Every cat can dig, whatever its profession, and every tunnel stays dug.", 1, 1, 1, true)
+    tt:AddLine("The picture is your camp by the mine mouth, as you have built it.", 1, 1, 1, true)
     local sv = type(TCF.db.mine) == "table" and TCF.db.mine or nil
     if sv and sv.stats and (sv.stats.deepest or -1) >= 0 then
       tt:AddLine(string.format("Deepest so far: row %d. Blocks dug: %s.", sv.stats.deepest, TCF.Commas(sv.stats.blocks or 0)), 0.8, 0.8, 0.8, true)
     end
     tt:AddLine("Click to go to the mine. You can also type /tcf mine.", 0.6, 0.8, 1, true)
   end)
+  page.minePic = pic
   page.mineBtn = btn
   page.mineRefresh = function()
+    -- the camp as it stands (a save from before the camp, or with a level it doesn't have, is repaired once)
+    pic:Refresh(type(TCF.db.mine) == "table" and TCF:MineState() or NO_CAMP)
     local gold = page.goldText
     if not gold then return end
     local gl, br = gold.GetLeft and gold:GetLeft(), btn.GetRight and btn:GetRight()

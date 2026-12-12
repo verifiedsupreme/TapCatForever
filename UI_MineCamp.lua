@@ -61,7 +61,24 @@ local function setShown(f, on)
   if (f:IsShown() and true or false) ~= on then f:SetShown(on) end
 end
 local function matOf(key) return TCF.MAT_BY_KEY[key] end
-local function nameOf(key) local m = matOf(key); return m and UM.Short(m.name) or tostring(key) end
+-- a good's name in the camp: dug ore keeps its "(dug)" (a Mining cat's Bag holds vein ore of the same
+-- name), and goods take the plural after a number above 1 (n nil: the plural, for a label)
+local function nameOf(key, n) return MN.MatName(key, n) end
+-- "40 Bronze Bars and 30 Rough Stone" from cost rows (Coal last: "1 Iron Bar, 1 Glass and 1 Coal")
+local PARTS = {}
+local function countList(rows, n)
+  local k = 0
+  for pass = 1, 2 do
+    for i = 1, n do
+      local row = rows[i]
+      if (row[1] == "mn_coal") == (pass == 2) then k = k + 1; PARTS[k] = TCF.Commas(row[2]) .. " " .. nameOf(row[1], row[2]) end
+    end
+  end
+  local out = MN.JoinAnd(PARTS, k)
+  for i = 1, k do PARTS[i] = nil end
+  return out
+end
+UM.CampCountList = countList
 local function iconOf(key) local m = matOf(key); return TCF.Icon(m and m.icon or "INV_Misc_QuestionMark") end
 local function bag() return TCF:ProfState().mats end
 
@@ -83,6 +100,17 @@ function UM.StatueLook(cat)
   if ok and type(look) == "table" then pcall(cat.ApplyAppearance, cat, look) end
   if cat.SetFace then pcall(cat.SetFace, cat, "normal") end
   UM.Gild(cat)
+end
+-- the cat's look changes through TCF:RefreshAll (gear, cosmetics, dyes, another cat): count those, so a
+-- statue already standing takes the new look the next time its camp is drawn
+do
+  local refresh = TCF.RefreshAll
+  if refresh then
+    function TCF:RefreshAll(...)
+      TCF.mineLookRev = (TCF.mineLookRev or 0) + 1
+      return refresh(self, ...)
+    end
+  end
 end
 local function newStatue(parent, size)
   local cat = TCF.CreateCat(parent, size, { preview = true, static = true })
@@ -134,10 +162,10 @@ function UM.NewCampPicture(parent, w, h, decorN)
 end
 -- puts the camp as it is now into the picture (only when it changed)
 function Pic:Refresh(sv, force)
-  local rev = TCF.mineCampRev or 0
+  local rev, look = TCF.mineCampRev or 0, TCF.mineLookRev or 0
   local cls = TCF.db and TCF.db.class
-  if not force and rev == self.rev and cls == self.cls then return end
-  self.rev, self.cls = rev, cls
+  if not force and rev == self.rev and cls == self.cls and look == self.look then return end
+  self.rev, self.cls, self.look = rev, cls, look
   for i, s in ipairs(PIC_SPOTS) do
     local art, lv = UM.BuildingArt(sv, s[1])
     tc(self.b[i], CAMP_TC[art])
@@ -237,8 +265,8 @@ function UM.PlaceCamp()
   local st = s.statue
   if statueSlot then
     st.frame:ClearAllPoints(); st.frame:SetPoint("BOTTOM", statueSlot, "BOTTOM", 0, 12)
-    if s.lookRev ~= TCF.mineCampRev or s.lookCls ~= TCF.db.class or not st.frame:IsShown() then
-      s.lookRev, s.lookCls = TCF.mineCampRev, TCF.db.class
+    if s.lookRev ~= TCF.mineCampRev or s.lookCls ~= TCF.db.class or s.lookOf ~= TCF.mineLookRev or not st.frame:IsShown() then
+      s.lookRev, s.lookCls, s.lookOf = TCF.mineCampRev, TCF.db.class, TCF.mineLookRev
       UM.StatueLook(st)
     end
     st.frame:Show()
@@ -335,12 +363,11 @@ local function tabEntries()
   for _, st in ipairs({ "smelter", "kiln", "mason" }) do t[st] = {} end
   for _, r in ipairs(MN.REFINE) do
     local list = t[r.station]
-    -- "2 Clay and 1 Coal make 4 Bricks", made once
+    -- "2 Clay and 1 Coal make 4 Bricks", "1 Copper Ore (dug) makes 1 Copper Bar", made once
     local rows = {}
-    MN.CostRows(r.ins, rows)
-    local parts = {}
-    for i, row in ipairs(rows) do parts[i] = row[2] .. " " .. nameOf(row[1]) end
-    r.how = table.concat(parts, " and ") .. (#parts == 1 and " makes " or " make ") .. r.n .. " " .. nameOf(r.out)
+    local n = MN.CostRows(r.ins, rows)
+    local one = n == 1 and rows[1][2] == 1
+    r.how = countList(rows, n) .. (one and " makes " or " make ") .. r.n .. " " .. nameOf(r.out, r.n)
     list[#list + 1] = { kind = "refine", r = r }
   end
   t.picks = {}
@@ -376,7 +403,7 @@ local function fillBar(bar, key, need, paid, have)
   if paid > 0 and not done then
     bar.paid:SetWidth(max(1, (BAR_W - 6) * paid / need)); bar.paid:Show()
   else bar.paid:Hide() end
-  setText(bar.text, string.format("%s %s/%s%s", nameOf(key), TCF.Commas(toward), TCF.Commas(need), done and " in" or ""))
+  setText(bar.text, string.format("%s %s/%s%s", nameOf(key, need), TCF.Commas(toward), TCF.Commas(need), done and " in" or ""))
   setShown(bar, true)
 end
 
@@ -525,9 +552,7 @@ local function projectRow(r, sv, def, why, doneText, lockedLine)
     setText(r.sub, why == "done" and doneText or why)
     if why ~= "done" and lockedLine then setText(r.line, lockedLine)
     else
-      local parts = ""
-      for k = 1, n do parts = parts .. (k > 1 and ", " or "") .. costRows[k][2] .. " " .. nameOf(costRows[k][1]) end
-      setText(r.line, why == "done" and "" or ("Takes " .. parts .. "."))
+      setText(r.line, why == "done" and "" or ("Takes " .. countList(costRows, n) .. "."))
     end
   end
   local left, could = MN.ProjectLeft(TCF, sv, def)
@@ -556,10 +581,9 @@ function UM.RefreshCampRow(r, e, sv, m)
     local can = MN.RefineMax(mats, rc)
     if why then setText(r.line, why); r.icon:SetDesaturated(true)
     else
-      local have = ""
-      MN.CostRows(rc.ins, costRows)
-      for k, row in ipairs(costRows) do have = have .. (k > 1 and ", " or "") .. TCF.Commas(floor(mats[row[1]] or 0)) .. " " .. nameOf(row[1]) end
-      setText(r.line, string.format("You have %s: enough for %s.", have, can == 1 and "1 batch" or (TCF.Commas(can) .. " batches")))
+      local n = MN.CostRows(rc.ins, costRows)
+      for k = 1, n do local row = costRows[k]; row[2] = floor(mats[row[1]] or 0) end
+      setText(r.line, string.format("You have %s: enough for %s.", countList(costRows, n), can == 1 and "1 batch" or (TCF.Commas(can) .. " batches")))
     end
     r.btnA:SetText("Make"); r.btnA:SetEnabled(not why and can > 0); setShown(r.btnA, true)
     r.btnB:SetText("Make all"); r.btnB:SetEnabled(not why and can > 0); setShown(r.btnB, true)
@@ -635,8 +659,8 @@ function UM.RefreshCamp()
   local sv = m.sv
   for _, b in ipairs(c.tabs) do if b.key == c.tab then b:LockHighlight() else b:UnlockHighlight() end end
   local cl = TCF.CLASS_BY_KEY and TCF.CLASS_BY_KEY[TCF.db.class]
-  setText(c.sub, "Your whole account shares the camp. Hand in a part now and the rest later, from any cat.")
-  setText(c.who, string.format("Hand-ins and making use the Bag of this cat%s.", cl and (" (" .. cl.name .. ")") or ""))
+  setText(c.sub, "All your cats share the camp. Hand in a part now, the rest later from any cat.")
+  setText(c.who, cl and string.format("What you hand in or make comes from your %s's Bag.", cl.name) or "What you hand in or make comes from this cat's Bag.")
   setText(c.head, headLine(sv, c.tab, m))
   local list = c.entries[c.tab] or {}
   local per = rowsOn(c.tab)
@@ -664,13 +688,21 @@ function UM.RefreshCamp()
 end
 
 -- the buttons of a row
+local LEFT = {}
 local function listOut(cost, paidKey, sv)
-  local s, k = "", 0
-  for mat, need in pairs(cost) do
-    local left = need - MN.Paid(sv, paidKey, mat)
-    if left > 0 then k = k + 1; s = s .. (k > 1 and ", " or "") .. TCF.Commas(left) .. " " .. nameOf(mat) end
+  local n = MN.CostRows(cost, costRows)
+  local k = 0
+  for i = 1, n do
+    local row = costRows[i]
+    local left = row[2] - MN.Paid(sv, paidKey, row[1])
+    if left > 0 then
+      k = k + 1
+      local out = LEFT[k] or {}
+      LEFT[k] = out
+      out[1], out[2] = row[1], left
+    end
   end
-  return s
+  return countList(LEFT, k)
 end
 function UM.CampButton(r, which)
   local v = UM.v
@@ -680,7 +712,7 @@ function UM.CampButton(r, which)
   if r.recipe then
     local n, why = TCF:MineRefine(r.recipe.key, which == "b" and "all" or 1)
     if n > 0 then
-      msg = string.format("Made %s %s.", TCF.Commas(n * r.recipe.n), nameOf(r.recipe.out))
+      msg = string.format("Made %s %s.", TCF.Commas(n * r.recipe.n), nameOf(r.recipe.out, n * r.recipe.n))
       UM.Sound("loot")
     else msg = why == "none" and "This cat's Bag doesn't have enough for that." or why end
   elseif r.def and which == "b" then
@@ -721,7 +753,7 @@ function UM.CampRowTip(tt, r)
   MN.CostRows(cost, costRows)
   for _, row in ipairs(costRows) do
     local paid = MN.Paid(sv, def.pkey, row[1])
-    tt:AddLine(string.format("%s: %s handed in, %s in this cat's Bag, %s needed", nameOf(row[1]), TCF.Commas(paid),
+    tt:AddLine(string.format("%s: %s handed in, %s in this cat's Bag, %s needed", nameOf(row[1], row[2]), TCF.Commas(paid),
       TCF.Commas(floor(mats[row[1]] or 0)), TCF.Commas(row[2])), 0.85, 0.85, 0.85)
   end
   tt:AddLine("Hand in gives what this cat has now; the rest can come later from any of your cats.", 0.6, 0.8, 1, true)
@@ -756,16 +788,16 @@ function UM.BuildCamp(v)
   local U = TCF.UI
   UM.BuildCampSurface(v)
   UM.BuildCampCard(v)
-  -- the NEXT card's Hand in
-  local hand = U.Button(v.panel, "Hand in", 58, 18, function() UM.NextHandIn(); TCF:PlaySound("click") end)
-  hand:SetPoint("TOPRIGHT", v.panel, "TOPRIGHT", -6, -105)
+  -- the NEXT card's Hand in, under its bars (UM.NextHandRefresh moves it with them); the title keeps its
+  -- whole width
+  local hand = U.Button(v.panel, "Hand in", 64, 16, function() UM.NextHandIn(); TCF:PlaySound("click") end)
+  hand:SetPoint("TOPRIGHT", v.panel, "TOPRIGHT", -6, -UM.NextBarY(2))
   if hand.SetNormalFontObject then hand:SetNormalFontObject("GameFontNormalSmall"); hand:SetHighlightFontObject("GameFontHighlightSmall"); hand:SetDisabledFontObject("GameFontDisableSmall") end
   U.Tip(hand, function(tt)
     tt:AddLine("Hand in", 1, 0.82, 0)
     tt:AddLine("Gives what this cat's Bag has toward the next build or pick. The gold part of each bar is handed in already; the rest can come later from any of your cats.", 1, 1, 1, true)
   end)
   v.nextHand = hand
-  v.nextTitle:SetWidth(140)
   -- the compact HUD's NEXT line opens the camp
   local hb = CreateFrame("Button", nil, v.hud); hb:SetPoint("TOPLEFT", 0, 0); hb:SetSize(450, 20)
   hb:SetScript("OnClick", function() UM.OpenCamp(); TCF:PlaySound("click") end)
@@ -787,13 +819,18 @@ function UM.NextHandIn()
   end
   v.panelDirty = true
 end
--- (RefreshPanel) the Hand in button follows the next goal
-function UM.NextHandRefresh(pkey)
+-- (RefreshPanel) the Hand in button follows the next goal, just under its bars (bars: how many show)
+function UM.NextHandRefresh(pkey, bars)
   local v = UM.v
   if not v.nextHand then return end
   local sv = v.m.sv
   local def, why = nil, "done"
   if pkey then def, why = MN.Project(sv, pkey) end
+  bars = bars or 0
+  if def and v.nextHandAt ~= bars then
+    v.nextHandAt = bars
+    v.nextHand:ClearAllPoints(); v.nextHand:SetPoint("TOPRIGHT", v.panel, "TOPRIGHT", -6, -UM.NextBarY(bars + 1) + 1)
+  end
   setShown(v.nextHand, def ~= nil)
   if def then
     local left, could = MN.ProjectLeft(TCF, sv, def)

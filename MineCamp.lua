@@ -70,7 +70,7 @@ end
 -- the camp can have (the Miner's Statue is one of a kind). The Miner's Statue copies the look of the cat
 -- that is shown (UI_MineCamp.lua gilds the vector cat).
 MN.DECOR = {
-  { key = "lamp_post",      name = "Lamp Post",        station = "mason", lvl = 1, cost = { mn_bar_iron = 6, mn_lantern = 1 } },
+  { key = "lamp_post",      name = "Lamp Post",        station = "mason", lvl = 1, cost = { mn_bar_iron = 6, mn_bar_silver = 2, mn_lantern = 1 } },
   { key = "brick_path",     name = "Brick Path",       station = "kiln",  lvl = 2, bp = "brick_path",
     cost = { mn_brick = 30, mn_tile = 6, mn_mortar = 4 } },
   { key = "flagstone_path", name = "Flagstone Path",   station = "mason", lvl = 1, bp = "flagstone_path", cost = { mn_cutstone = 20, mn_mortar = 6 } },
