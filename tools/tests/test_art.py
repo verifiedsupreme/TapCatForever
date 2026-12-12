@@ -172,6 +172,8 @@ def check(seed, load_addon):
           ck(#layers <= 6, def.key .. ": at most 6 animated layers on " .. it.id)
           for _, L in ipairs(layers) do
             ck(not L.n or L.n <= 8, def.key .. ": at most 8 particles a layer on " .. it.id)
+            -- (1.9.0) an orbit's ember trail costs n x trail.n sprites (two textures each, near and far)
+            ck(not L.trail or (L.trail.n or 3) * (L.n or 2) <= 24, def.key .. ": at most 24 trail sprites a layer on " .. it.id)
             ck(not L.keys or #L.keys <= 4, def.key .. ": at most 4 flipbook frames on " .. it.id)
           end
         end
@@ -210,6 +212,8 @@ def check(seed, load_addon):
           ck(#layers <= 6, def.key .. ": at most 6 animated layers on " .. it.id)
           for _, L in ipairs(layers) do
             ck(not L.n or L.n <= 8, def.key .. ": at most 8 particles a layer on " .. it.id)
+            -- (1.9.0) an orbit's ember trail costs n x trail.n sprites (two textures each, near and far)
+            ck(not L.trail or (L.trail.n or 3) * (L.n or 2) <= 24, def.key .. ": at most 24 trail sprites a layer on " .. it.id)
             ck(not L.keys or #L.keys <= 4, def.key .. ": at most 4 flipbook frames on " .. it.id)
           end
         end

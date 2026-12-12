@@ -11,9 +11,9 @@ a molten edge, held up at the right, its haft outside the cat's face), and Deep 
 dragonfire round the cat's feet with a few tall tongues of flame up its sides, embers and dark smoke (and
 the pool still burning, smaller, with animations off).
 Three Onyxian whelps (glossy black, violet wings, glowing orange eyes and bellies) fly a loop round the helm,
-in front of her brow on the near side and behind her horns and snout on the far side, smaller and darker
-there, flapping, trailing embers, with a little puff of fire now and then; with animations off they sit
-round the helm in a still pose (the helm's own drawing; animated, it swaps to the helm alone).
+in front of her brow on the near side (mostly clear of her eyes) and behind her horns and snout on the far side,
+smaller and darker there, flapping, turning round at the ends of the loop, trailing embers, with a little puff
+of fire now and then, all inside the canvas; with animations off they sit round the helm in a still pose (the helm's own drawing; animated, it swaps to the helm alone).
 Glow: molten light leaking round her fangs and from cracks between her scales, a violet vein with runes up
 each horn, a hot rim under the jaw, her throat and eyes pulsing slowly, glowing violet veins in the wings with
 the fire's heat on their trailing edge, a heat halo behind the cat from the pool of fire.
@@ -260,18 +260,21 @@ def at_whelp(body, x=WC[0], y=WC[1], sc=WS, flip=False):
     return '<g transform="translate(%.2f %.2f) scale(%.3f %.3f)">%s</g>' % (x, y, -sc if flip else sc, sc, body)
 
 # the loop round the helm (canvas units, as CatAnim.lua's orbit takes it): centred above her snout, wide enough
-# that a whelp is clear of the head where it changes sides, low enough on the near side to cross her brow and
-# high enough on the far side to pass behind her snout and horn tips
-ORBIT_C, ORBIT_R = (256, 70), (190, 36)
-DEPTH, DIM = (0.6, 1.0), 0.5
+# that a whelp is clear of the head where it changes sides, a flatter near half (DIP) that crosses her
+# brow and spends little time over her eyes, and high enough on the far side to pass behind her snout and horn tips; nothing leaves the
+# canvas, wings up on the far side, on small cats too (test_onyxia_set flies a lap and checks)
+ORBIT_C, ORBIT_R = (256, 78), (184, 30)
+DIP = -16              # the near half's front sits this much higher (eased in): flatter there, so a whelp
+                       # crossing in front of her eyes covers one for about an eighth of the lap, not a third
+DEPTH, DIM = (0.5, 1.0), 0.5
 def orbit_pose(th):
     """where a whelp is at angle th (degrees) of the loop: body-space x, y, its size and whether it is on
     the near side and flying left (the loop runs left along its near side)"""
     sn, cs = math.sin(math.radians(th)), math.cos(math.radians(th))
-    cx, cy = ORBIT_C[0] + ORBIT_R[0] * cs, ORBIT_C[1] + ORBIT_R[1] * sn
+    cx, cy = ORBIT_C[0] + ORBIT_R[0] * cs, ORBIT_C[1] + ORBIT_R[1] * sn + (DIP * sn * sn if sn > 0 else 0)
     k = 0.5 + 0.5 * sn
     return cx / 2.0, cy / 2.0 - 16, WSCALE * (DEPTH[0] + (DEPTH[1] - DEPTH[0]) * k), sn >= 0, sn > 0, DIM + (1 - DIM) * k
-STILL = ((28, 0), (104, 2), (202, 1))      # (angle, wing pose) of the three whelps with animations off
+STILL = ((30, 0), (150, 2), (258, 1))      # (angle, wing pose) of the three whelps with animations off
 def still_whelps(near):
     s = ""
     for th, beat in STILL:
@@ -380,8 +383,8 @@ def fang_light():
 
 def helm(static=True, whelps=True):
     """Onyxia's head; static: the glows the pulse layer brightens are drawn in too (always, now); whelps: the
-    three whelps in their still pose (the helm's own drawing, what shows with animations off), the far one
-    behind her horns and snout"""
+    three whelps in their still pose (the helm's own drawing, what shows with animations off): two in front,
+    beside her eyes and clear of them, and the far one behind her left horn and snout"""
     s = DEFS_ALL
     # a violet glow round the head so the black reads on a dark background, and the fire pool's heat under it
     s += halo(JAW, F1, 7, 4, 0.6) + halo(HEAD, RIM, 6, 3, 0.6) + halo(UJAW, RIM, 6, 3, 0.6)
@@ -754,9 +757,9 @@ SET = {
              {"kind": "swap", "key": K(A("helm"), "core")},
              {"kind": "orbit", "keys": [K(A("helm"), "wh1"), K(A("helm"), "wh2"), K(A("helm"), "wh3"), K(A("helm"), "wh2")], "fps": 9,
               "n": 3, "center": list(ORBIT_C), "radius": list(ORBIT_R), "period": 7.5, "anchor": [WC[0] * 2, (WC[1] + 16) * 2],
-              "scale": round(WSCALE / WS, 4), "depth": list(DEPTH), "dim": DIM, "bob": 5, "front": "front", "back": "hat_back",
+              "scale": round(WSCALE / WS, 4), "depth": list(DEPTH), "dim": DIM, "bob": 3, "dip": DIP, "front": "front", "back": "hat_back",
               "puff": K(A("helm"), "puff"), "puffGap": [2.5, 5.5],
-              "smallScale": 1.2, "trail": {"sprite": "a_ember", "n": 6, "size": 30, "gap": 0.085, "lead": 2.6, "scatter": 5, "color": [1.0, 0.78, 0.34], "alpha": 1.0}},
+              "smallScale": 1.1, "trail": {"sprite": "a_ember", "n": 6, "size": 30, "gap": 0.085, "lead": 3.5, "scatter": 5, "color": [1.0, 0.78, 0.34], "alpha": 1.0}},
              {"kind": "pulse", "key": K(A("helm"), "eye"), "a": [0.05, 0.6], "speed": 1.3, "blend": "ADD"},
              {"kind": "flip", "keys": [K(A("helm"), "nf%d" % i) for i in range(1, 4)], "fps": 10},
              dict(SMOKE, n=4, box=[226, 30, 286, 44], vx=[-8, 8], vy=[-24, -14], life=[0.8, 1.2], size=[16, 26], sway=6, grow=1.7, fade=[0.2, 0.5]),

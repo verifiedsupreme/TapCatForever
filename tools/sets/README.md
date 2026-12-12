@@ -68,7 +68,10 @@ Reference set: `molten_core.py` (Molten Core, animated fire).
      (1.9.0) little fliers circling the piece on a tilted loop, a flipbook each (drawn facing right round
      `anchor`, shrunk by `scale`): in front (`front`) on the near half of the loop and behind (`back`, e.g.
      `"hat_back"`: behind the helm, over the cat) on the far half, smaller (`depth`) and darker (`dim`) there,
-     turned the way they fly. On cats of 90 px and up a `trail` of glowing sprites follows each one and now and
+     turned the way they fly (they narrow to a sliver and widen again as they turn at the ends of the loop).
+     `"dip"` moves the front of the near half down (negative: up), eased in so the turn stays smooth. Keep the
+     whole flight inside the canvas, wings up on the far side and on small cats too (a puff only starts away
+     from the loop's ends); test_onyxia_set flies a lap and checks. On cats of 90 px and up a `trail` of glowing sprites follows each one and now and
      then it shows `puff` (another drawing round the same anchor); `smallScale` makes them bigger on small cats.
      Onyxia's Brood: three whelps round the helm.
    - `{"kind": "swap", "key": K(art, "core")}`: (1.9.0) while animations play the piece shows this drawing

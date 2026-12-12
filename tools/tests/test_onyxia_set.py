@@ -79,6 +79,37 @@ def check(seed, load_addon):
       end
       ck(far[1] or far[2], "a whelp passes behind the helm")
       ck(near[2] or near[3], "and in front of it")
+      -- where they fly, not only where the drawings sit: a whole lap (wings up on the far side, turning at
+      -- the ends, puffs of fire) stays inside the canvas, on a big cat and on a small one (bigger whelps)
+      for _, size in ipairs({ 300, 64 }) do
+        local fc = T.CreateCat(UIParent, size, { preview = true })
+        fc:ApplyAppearance(wlook)
+        local s = size / 512
+        local box, nseen = { 1e9, 1e9, -1e9, -1e9 }, 0
+        for _, list in pairs(fc.anim.tex) do
+          for _, t in ipairs(list) do
+            t.SetSize = function(o, w, h) o._w, o._h = w, h end
+            t.SetPoint = function(o, p, _, _, x, y) o._p, o._x, o._y = p, x, y end
+          end
+        end
+        for i = 1, 160 do
+          _update(0.05)
+          for _, list in pairs(fc.anim.tex) do
+            for _, t in ipairs(list) do
+              local p = tostring(t.tex)
+              if t:IsShown() and t._p == "TOPLEFT" and t._w and (p:find("k_onyxia_helm_wh", 1, true) or p:find("k_onyxia_helm_puff", 1, true)) then
+                nseen = nseen + 1
+                local x0, y0 = t._x / s, -t._y / s
+                box[1], box[2] = math.min(box[1], x0), math.min(box[2], y0)
+                box[3], box[4] = math.max(box[3], x0 + t._w / s), math.max(box[4], y0 + t._h / s)
+              end
+            end
+          end
+        end
+        ck(nseen >= 160 * 3, "whelps flew a lap on a " .. size .. " px cat (" .. nseen .. ")")
+        ck(box[1] >= 0 and box[2] >= 0 and box[3] <= 512 and box[4] <= 512,
+          string.format("the whelps stay inside the canvas on a %d px cat: %.0f %.0f %.0f %.0f", size, box[1], box[2], box[3], box[4]))
+      end
       T:SetAnimEnabled(false)
       wcat:ApplyAppearance(wlook)
       ck(wcat.vkey.head_f == "cos:onyxia_helm:f", "animations off: the helm with the whelps' still pose")

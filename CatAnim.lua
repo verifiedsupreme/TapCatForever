@@ -16,12 +16,13 @@
 --                instead of its own, so its own (what shows with animations off) can hold a still pose of what
 --                the other layers move (Onyxia's helm: the whelps that circle it)
 --   orbit      { kind = "orbit", keys = { VEC keys }, fps, n, center = { x, y }, radius = { rx, ry }, period,
---                anchor = { x, y }, scale, smallScale, depth = { far, near }, dim, bob, front = order, back = order,
+--                anchor = { x, y }, scale, smallScale, depth = { far, near }, dim, bob, dip, front = order, back = order,
 --                puff = VEC key, puffGap = { lo, hi }, trail = { sprite, n, size, gap, lead, scatter, color, alpha } }
 --                (1.9.0) n little fliers (a flipbook drawn round the canvas point anchor, facing right, scale
 --                times their drawn size) circling center on a tilted loop, period seconds a lap: in front
 --                (order front) on the near half and behind (order back) on the far half, smaller and dimmer
---                there, facing the way they fly. On bigger cats a trail of glowing sprites follows each one and
+--                there, facing the way they fly (narrowing as they turn at the ends); dip moves the near half's
+--                front down (or up). On bigger cats a trail of glowing sprites follows each one and
 --                now and then it shows puff (drawn round the same anchor) for a moment: a breath of fire.
 -- Every layer may also have color = { r, g, b } (or rainbow = true), alpha, blend ("ADD" or "BLEND") and
 -- at = "behind" | "front" (draw behind the whole cat or in front of everything; a piece's layers default to
@@ -351,7 +352,7 @@ KIND.orbit = function(self, L, ctx)
   local ax, ay = L.anchor[1], L.anchor[2]
   -- smallScale: bigger on small cats, so they stay little dragons and not specks
   local scale, far, near = (L.scale or 1) * (small and L.smallScale or 1), (L.depth or { 0.7, 1 })[1], (L.depth or { 0.7, 1 })[2]
-  local dim, bob, fps = L.dim or 0.6, L.bob or 0, L.fps or 10
+  local dim, bob, fps, dip = L.dim or 0.6, L.bob or 0, L.fps or 10, L.dip or 0
   local w = 2 * math.pi / (L.period or 6)
   local list = {}
   local function tex(order, sprite)
@@ -376,8 +377,9 @@ KIND.orbit = function(self, L, ctx)
     end
     list[i] = f
   end
-  -- show drawing key on one of a pair of textures (near or far side), centred on (x, y) at scale sc
-  local function draw(pair, key, x, y, sc, isNear, flip, a, d)
+  -- show drawing key on one of a pair of textures (near or far side), centred on (x, y) at scale sc,
+  -- squeezed sideways to fx of its width (turning at the ends of the loop)
+  local function draw(pair, key, x, y, sc, isNear, flip, a, d, fx)
     local t, other = pair[isNear and 1 or 2], pair[isNear and 2 or 1]
     other:Hide()
     local e = TCF.VEC[key]
@@ -388,17 +390,18 @@ KIND.orbit = function(self, L, ctx)
       t.okey, t.oflip = key, flip
     end
     local s = self.size / CANVAS
-    local left = flip and (x - (e[2] + e[4] - ax) * sc) or (x + (e[2] - ax) * sc)
+    local left = flip and (x - (e[2] + e[4] - ax) * sc * fx) or (x + (e[2] - ax) * sc * fx)
     t:ClearAllPoints()
-    t:SetSize(e[4] * sc * s, e[5] * sc * s)
+    t:SetSize(e[4] * sc * fx * s, e[5] * sc * s)
     t:SetPoint("TOPLEFT", self.vec, "TOPLEFT", left * s, -(y + (e[3] - ay) * sc) * s)
     t:SetVertexColor(d, d, d)
     t:SetAlpha(a)
     t:Show()
   end
+  -- dip: the front of the near half sits this much lower (negative: higher), eased in so the turn stays smooth
   local function at(th, i, now)
     local sn = sin(th)
-    return cx + rx * math.cos(th), cy + ry * sn + bob * sin(now * 2.3 + i * 2.1), sn
+    return cx + rx * math.cos(th), cy + ry * sn + (sn > 0 and dip * sn * sn or 0) + bob * sin(now * 2.3 + i * 2.1), sn
   end
   return { update = function(st, now, dt)
     local s = self.size / CANVAS
@@ -411,14 +414,19 @@ KIND.orbit = function(self, L, ctx)
       -- flying left when the loop carries it left (the drawings face right)
       local flip = (-sn * w) < 0
       local d = dim + (1 - dim) * k
-      draw(f.body, keys[floor(now * fps + f.fo * #keys) % #keys + 1], x, y, sc, isNear, flip, 1, d)
+      -- turning at the ends of the loop it narrows to a sliver and widens again, instead of flipping round
+      local fx = 0.25 + 0.75 * min(1, math.abs(sn) / 0.35)
+      draw(f.body, keys[floor(now * fps + f.fo * #keys) % #keys + 1], x, y, sc, isNear, flip, 1, d, fx)
       if f.puff then
-        f.pt = f.pt + dt
         local dur = 0.6
+        local was = f.pt
+        f.pt = f.pt + dt
         if f.pt >= dur then f.pt = -rr(L.puffGap, 4) end
+        -- a puff only starts where it ends well clear of the loop's ends (it would stick out of the canvas)
+        if was < 0 and f.pt >= 0 and (math.abs(math.cos(th)) >= 0.7 or math.abs(math.cos(th + w * dur)) >= 0.7) then f.pt = -0.25 end
         if f.pt >= 0 then
           local p = f.pt / dur
-          draw(f.puff, puff, x, y, sc * (0.75 + 0.4 * p), isNear, flip, sin(p * math.pi), d)
+          draw(f.puff, puff, x, y, sc * (0.75 + 0.4 * p), isNear, flip, sin(p * math.pi), d, fx)
         else f.puff[1]:Hide(); f.puff[2]:Hide() end
       end
       for j, pair in ipairs(f.trail) do
