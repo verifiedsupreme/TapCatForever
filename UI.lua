@@ -51,47 +51,61 @@ end
 -- A quiet tooltip, for a control players click over and over (a gathering spot and its hand
 -- tool, a garden plot): no box while they click, so it never covers the page. Holding Shift while
 -- pointing at it shows the box, and it comes and goes as Shift is pressed or let go. always(owner),
--- when given and true, shows the box without Shift (a locked spot or a plot to buy: nobody clicks
--- those over and over). The keys are checked only while the mouse is over such a control.
-local quietOwner, quietShown, quietT = nil, false, 0
+-- when given and true, shows the box without Shift (a locked spot, a tool that can't be used yet or
+-- a plot to buy: nobody clicks those over and over). The keys are checked only while the mouse is
+-- over such a control. Whether the box is up is read from GameTooltip itself (owned by the control
+-- and shown), so a box something else took or hid is never hidden or left up by mistake.
+local quietOwner, quietT = nil, 0
 local quietWatch = CreateFrame("Frame")
 quietWatch:Hide()
 local function quietWant(o)
   if IsShiftKeyDown and IsShiftKeyDown() then return true end
   return (o.quietAlways and o.quietAlways(o)) and true or false
 end
+local function quietUp(o)
+  return (GameTooltip:IsOwned(o) and GameTooltip:IsShown()) and true or false
+end
+local function quietStop()
+  quietOwner = nil; quietWatch:Hide()
+end
 local function quietDraw(o)
-  local want = quietWant(o)
-  if want then
-    GameTooltip:SetOwner(o, "ANCHOR_RIGHT"); o.quietTip(GameTooltip, o); GameTooltip:Show()
-  elseif quietShown then
+  local want, up = quietWant(o), quietUp(o)
+  if want and not up then
+    GameTooltip:SetOwner(o, "ANCHOR_RIGHT")
+    local ok, err = pcall(o.quietTip, GameTooltip, o)
+    if not ok then
+      -- a broken box: stop watching (no retry every tick) and report the error once
+      GameTooltip:Hide(); quietStop(); error(err, 0)
+    end
+    GameTooltip:Show()
+  elseif up and not want then
     GameTooltip:Hide()
   end
-  quietShown = want
 end
 quietWatch:SetScript("OnUpdate", function(self, e)
   local o = quietOwner
   if not o or (o.IsVisible and not o:IsVisible()) then
-    if quietShown then GameTooltip:Hide() end
-    quietOwner, quietShown = nil, false; self:Hide(); return
+    if o and quietUp(o) then GameTooltip:Hide() end
+    quietStop(); return
   end
   quietT = quietT + (e or 0)
   if quietT < 0.05 then return end
   quietT = 0
-  if quietWant(o) ~= quietShown then quietDraw(o) end
+  quietDraw(o)
 end)
 local function QuietTip(owner, fn, always)
   owner.quietTip, owner.quietAlways = fn, always
   owner:SetScript("OnEnter", function(self)
-    quietOwner, quietShown, quietT = self, false, 0
-    quietDraw(self)
+    -- the last quiet control's box goes, even when its OnLeave comes late
+    local prev = quietOwner
+    if prev and prev ~= self and quietUp(prev) then GameTooltip:Hide() end
+    quietOwner, quietT = self, 0
     quietWatch:Show()
+    quietDraw(self)
   end)
   owner:SetScript("OnLeave", function(self)
-    if quietOwner == self then
-      if quietShown then GameTooltip:Hide() end
-      quietOwner, quietShown = nil, false; quietWatch:Hide()
-    end
+    if quietOwner == self then quietStop() end
+    if quietUp(self) then GameTooltip:Hide() end
   end)
 end
 

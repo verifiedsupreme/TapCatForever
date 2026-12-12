@@ -84,6 +84,12 @@ function TCF.UI.GuardedRefresh(draw)
   end
 end
 
+-- a share of a full cycle as a percent: a late spot's share can be under 1%, never "0%"
+local function sharePct(share)
+  local p = floor(share * 100 + 0.5)
+  if p == 0 and share > 0 then return "under 1%" end
+  return p .. "%"
+end
 -- what a click with the hand tool pays on spot i (the hand tool's Shift box and the Help guide)
 local function handFacts(fam, i)
   local f = TCF.FAMILIES[fam]
@@ -94,8 +100,8 @@ local function handFacts(fam, i)
   local rolls = TCF:ToolRolls(fam)
   return {
     tool = TCF:ToolName(fam),
-    click = string.format("Click to %s %s by hand: %s per click (%d%% of a full cycle of all your %s here, at most %d seconds of their output) and a %d%% chance of %s%s.",
-      f.verb:lower(), f.ops[i][1], TCF.GoldStr(gold), floor(share * 100 + 0.5), f.spotNounPlural, TCF.PICK_MAX_SECONDS, TCF.PICK_ORE_CHANCE * 100,
+    click = string.format("Click to %s %s by hand: %s per click (%s of a full cycle of all your %s here, at most %d seconds of their output) and a %d%% chance of %s%s.",
+      f.verb:lower(), f.ops[i][1], TCF.GoldStr(gold), sharePct(share), f.spotNounPlural, TCF.PICK_MAX_SECONDS, TCF.PICK_ORE_CHANCE * 100,
       f.matNoun, rolls > 1 and (" (x" .. rolls .. " rolls)") or ""),
     cooldown = string.format("One click every %.2fs.", TCF:ToolCooldown(fam)),
     upgrade = string.format("Upgrade your %s with the button below the %s.", f.toolNoun:lower(), f.spotNounPlural),
@@ -104,20 +110,18 @@ local function handFacts(fam, i)
 end
 
 -- The Help guide's By hand parts: the controls clicked over and over show their box only with Shift,
--- so the guide says what they do. On a gathering page: the numbers of the hand tool's box, for the
--- newest spot this cat owns
+-- so the guide says what they do. On a gathering page: what a click on the By hand button pays on
+-- the newest spot this cat owns (the first spot when it owns none; its click has no "at most")
 local function guideByHand(prof)
   local f = TCF.FAMILIES[prof]
   local ops = TCF:ProfState().ops[prof]
-  local i = 1
-  for k = 1, #f.ops do if ops[k] and (ops[k].n or 0) > 0 then i = k end end
+  local i, owned = 1, false
+  for k = 1, #f.ops do if ops[k] and (ops[k].n or 0) > 0 then i, owned = k, true end end
   local h = handFacts(prof, i)
-  return string.format("|cffffd100By hand|r with your %s: a click on %s pays %s (%d%% of a full cycle of all your %s there, at most %d seconds of their output) " ..
-    "and has a %d%% chance of %s%s. One click every %.2fs. Upgrade your %s with the button below the %s. " ..
-    "Hold Shift while pointing at a %s or the %s to see its details.",
-    h.tool, h.spot, TCF.GoldStr(h.gold), floor(h.share * 100 + 0.5), f.spotNounPlural, TCF.PICK_MAX_SECONDS,
-    TCF.PICK_ORE_CHANCE * 100, f.matNoun, h.rolls > 1 and (" (x" .. h.rolls .. " rolls)") or "", h.cd,
-    f.toolNoun:lower(), f.spotNounPlural, f.spotNoun, f.toolNoun:lower())
+  return string.format("|cffffd100By hand|r with your %s: each click on the By hand button next to %s pays %s%s " ..
+    "and has a %d%% chance of %s%s. One click every %.2fs. Hold Shift while pointing at a %s or its By hand button to see its details.",
+    h.tool, h.spot, TCF.GoldStr(h.gold), owned and string.format(" (at most %d seconds of its output)", TCF.PICK_MAX_SECONDS) or "",
+    TCF.PICK_ORE_CHANCE * 100, f.matNoun, h.rolls > 1 and (" (x" .. h.rolls .. " rolls)") or "", h.cd, f.spotNoun)
 end
 -- By hand in the garden: what a click, a right-click and a Shift-right-click on a plot do
 local function gardenByHand()
@@ -353,16 +357,27 @@ TCF.UI.Builders.professions = function(page, win)
         TCF:PlaySound("click")
       end
     end)
-    -- clicked over and over: the box only with Shift (the Help guide has the same numbers)
+    -- clicked over and over: the box only with Shift (the Help guide has the same numbers). Until it
+    -- can be used (a spot after the first not bought yet, or locked) it shows by itself and says why.
+    local function pickIdle()
+      local i = r.spot
+      local st = i and TCF:ProfState().ops[FAM()][i]
+      return i ~= nil and i ~= 1 and not (st and st.n > 0)
+    end
     U.QuietTip(r.pick, function(tt)
-      local fam, i = FAM(), r.spot
+      local fam, f, i = FAM(), FT(), r.spot
       local h = handFacts(fam, i)
       tt:AddLine(h.tool, 1, 0.82, 0)
+      if pickIdle() then
+        local open, why = TCF:SpotUnlocked(fam, i)
+        tt:AddLine(open and string.format("Buy %s first to work it by hand.", f.ops[i][1]) or why, 1, 0.5, 0.3, true)
+        return
+      end
       tt:AddLine(h.click, 1, 1, 1, true)
       tt:AddLine(h.cooldown, 0.7, 0.7, 0.7)
       addTeachLine(tt, TCF:ProfSkill(fam), TCF.SpotDifficulty(i))
       tt:AddLine(h.upgrade, 0.7, 0.7, 0.7, true)
-    end)
+    end, pickIdle)
     -- (1.6.2) both buttons as tall as the row allows, so they are easy to hit in the small window too
     r.buy = Button(r, "Buy", 116, 24, function() TCF:BuyOp(FAM(), r.spot, TCF:ProfState().buy); win:Refresh() end)
     r.buy:SetPoint("TOPRIGHT", -5, -4)
@@ -553,9 +568,9 @@ TCF.UI.Builders.professions = function(page, win)
     if not owned then spotHint:SetText(spotView.clickHint or "")
     else
       if TCF:ToolCooldown(fam) > 0.75 then
-        spotHint:SetText(string.format("By hand: %.1f clicks a second. A better %s makes each click a little faster.", TCF:ClicksPerSecond(fam), f.toolNoun:lower()))
+        spotHint:SetText(string.format("By hand: %.1f clicks a second, faster with a better %s. Hold Shift for details.", TCF:ClicksPerSecond(fam), f.toolNoun:lower()))
       else
-        spotHint:SetText(string.format("By hand: %.1f clicks a second, as fast as a %s makes them.", TCF:ClicksPerSecond(fam), f.toolNoun:lower()))
+        spotHint:SetText(string.format("By hand: %.1f clicks a second, as fast as a %s makes them. Hold Shift for details.", TCF:ClicksPerSecond(fam), f.toolNoun:lower()))
       end
     end
     local lvl = TCF:ToolLevel(fam)
@@ -834,7 +849,7 @@ TCF.UI.Builders.professions = function(page, win)
     if win.gardenMsg and GetTime() < win.gardenMsg[2] then
       seedHint:SetText(win.gardenMsg[1])
     elseif sel then
-      seedHint:SetText(string.format("Planting |cffffd100%s|r: seeds cost %s, grows in %s, sells for %s. Click an empty plot to plant, right-click a plot to grow it there next. Click growing plots to water them.",
+      seedHint:SetText(string.format("Planting |cffffd100%s|r: seeds cost %s, grows in %s, sells for %s. Click a plot to plant or water it, right-click to grow it there next. Hold Shift over a plot for details.",
         sel[2], TCF.GoldStr(sel[5]), TCF.FormatDuration(sel[4]), TCF.GoldStr(sel[6])))
     end
     plantAll:SetText(sel and ("Grow " .. sel[2] .. " in every plot") or "Grow it in every plot")
@@ -2013,11 +2028,11 @@ TCF.UI.Builders.professions = function(page, win)
     if fam then
       guide.title:SetText("How " .. fam.tab .. " works")
       guide.body:SetText(string.format(
-        "|cffffd100Gather|r: buy %s, then hire %s so they keep working on their own, even while you're offline. Click a %s to %s by hand with your %s. Every cycle earns Trade Gold and %s.\n\n" ..
+        "|cffffd100Gather|r: buy %s, then hire %s so they keep working on their own, even while you're offline. Click a %s (or its bar) to %s one cycle. Every cycle earns Trade Gold and %s.\n\n" ..
         "%s\n\n" ..
-        "|cffffd100Craft|r: open %s to turn your %s into |cff20ff20real gear with stats|r for this class (it goes to your Gear tab) or |cffcc88ffcosmetics|r that only change your cat's look (marked Cosmetic only; they go to Appearance). Crafting raises your skill and unlocks new recipes up to 300. Locked recipes show the skill they need.\n\n" ..
-        "|cffffd100Grow|r: spend Trade Gold on Upgrades. As this cat earns Trade Gold it unlocks Herbalism, First Aid, Fishing and Cooking. When your business is big, sell it for Renown: each point adds 2%% Trade Gold and goods, so they come faster. Selling starts a new run: the professions close until this run's Trade Gold reaches them again, which goes faster with each sale's Renown.",
-        fam.spotNounPlural, fam.hirePlural:lower(), fam.spotNoun, fam.verb:lower(), fam.toolNoun:lower(), fam.matNoun,
+        "|cffffd100Craft|r: open %s to turn your %s into |cff20ff20real gear with stats|r for this class (it goes to your Gear tab) or |cffcc88ffcosmetics|r for your cat's look only (they go to Appearance). Crafting raises your skill and unlocks recipes up to 300.\n\n" ..
+        "|cffffd100Grow|r: spend Trade Gold on Upgrades. As this cat earns Trade Gold it unlocks Herbalism, First Aid, Fishing and Cooking. When your business is big, sell it for Renown: each point adds 2%% Trade Gold and goods. Selling starts a new run: the professions close until this run's Trade Gold reaches them again.",
+        fam.spotNounPlural, fam.hirePlural:lower(), fam.spotNoun, fam.verb:lower(), fam.matNoun,
         guideByHand(prof), fam.craftName, fam.matNoun))
       guide.rare:SetText(rareSection(prof))
     else
@@ -2149,7 +2164,15 @@ TCF.UI.Builders.professions = function(page, win)
   end)
   Tip(helpBtn, function(tt)
     tt:AddLine("How it works", 1, 0.82, 0)
-    tt:AddLine("What this profession does, how it gets you gear and cosmetics, and what working it by hand gives.", 1, 1, 1, true)
+    -- the By hand part is only in the gathering and Herbalism guides
+    local prof = win.profSel or TCF:MainProf()
+    local fam = TCF.FAMILIES[prof]
+    if fam or prof == "herbalism" then
+      tt:AddLine("What this profession does, how it gets you gear and cosmetics, and what working it by hand gives.", 1, 1, 1, true)
+      tt:AddLine(string.format("Hold Shift while pointing at a %s to see its details.", fam and fam.spotNoun or "plot"), 0.7, 0.7, 0.7, true)
+    else
+      tt:AddLine("What this profession does and how it gets you gear and cosmetics.", 1, 1, 1, true)
+    end
   end)
   TCF.ShowProfessionGuide = function(_, prof) showGuide(prof or win.profSel or TCF:MainProf()) end
   -- (1.7.17) the Tycoon's Monument button and panel (UI_Monument.lua; no new locals here)
