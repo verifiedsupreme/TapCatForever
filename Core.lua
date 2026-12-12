@@ -1791,12 +1791,29 @@ function TCF:BuyRaceAccessory()
   return true
 end
 
+-- (1.9.0) The login treat's day is the server's (Faire.lua TCF.FaireNewDay): only a later server day gives
+-- the next one, so moving the computer's clock back and forth can't. (Before, any change of the
+-- computer's date gave another treat.)
+local function serverNow()
+  if GetServerTime then
+    local ok, t = pcall(GetServerTime)
+    if ok and type(t) == "number" and not TCF.IsSecret(t) and t > 0 then return t end
+  end
+  return time()
+end
+
 function TCF:CheckDaily()
   local d = self.db.daily
-  local t = today()
-  if d.last == t then return end
+  local t
+  if TCF.FaireNewDay then
+    t = TCF.FaireNewDay(d.last)
+    if not t then return end
+  else
+    t = today()
+    if d.last == t then return end
+  end
   -- noon of the previous calendar day, so 23/25-hour DST days can't skip or repeat a day
-  local y = date("*t")
+  local y = date("*t", serverNow())
   y.day, y.hour, y.min, y.sec, y.isdst = y.day - 1, 12, 0, 0, nil
   local yesterday = date("%Y%m%d", time(y))
   d.streak = (d.last == yesterday) and (d.streak + 1) or 1

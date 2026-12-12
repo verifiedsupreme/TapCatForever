@@ -306,10 +306,14 @@ end
 -- since (the many small lookups while the board is open skip that; the board's own refresh does it)
 function TCF:CommissionBoard(noNew)
   local c = self:CommissionState()
-  local wk = TCF.QuestWeekKey and TCF.QuestWeekKey() or "?"
-  if c.week ~= wk then
+  -- (1.9.0) the realm's week on the server's clock, only forward; a board saved before 1.9.0 ("YYYYMMDD")
+  -- keeps its week, so the patch doesn't post a new board halfway through one
+  local wk = TCF.QuestWeekNew(c.week)
+  if wk then
     c.week = wk
     c.list = self:RollCommissions()
+  elseif type(c.week) ~= "number" then
+    c.week = TCF.QuestWeekNum(c.week)
   end
   -- a commission whose template is gone (a later version changed the list) is dropped
   for i = #c.list, 1, -1 do

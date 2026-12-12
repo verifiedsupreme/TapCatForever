@@ -56,14 +56,65 @@ TCF.QUEST_TEMPLATES = {
 }
 TCF.QUEST_COUNTERS = COUNTERS
 
+-- (1.9.0) The quest week is the realm's week: it starts at the realm's weekly reset on the server's clock
+-- (Monument.lua TCF.ExchangeWeekKey, the Goldsmith's Exchange's week, in server seconds), never the
+-- computer's clock or time zone. A saved week only ever moves forward, to a week that starts at least half
+-- a week after it (QuestWeekNew), so moving a clock back and forth can't start another week. The Weekly
+-- Commissions (Commissions.lua) and the Faire Week punch card (FaireBounties.lua) use the same week.
+-- A week saved before 1.9.0 is "YYYYMMDD", the Tuesday by the computer's calendar: it reads as that day's
+-- midnight UTC (QuestWeekNum), which is within a day of the realm's reset, so the week that was running
+-- when the patch came carries on instead of starting over.
+local WEEK = 7 * 86400
+TCF.QUEST_WEEK = WEEK
 local function weekKey()
-  -- weeks start on Tuesday, like WoW's weekly reset (US)
-  local t = time()
-  local wday = tonumber(date("%w", t)) -- 0 = Sunday
-  local sinceTue = (wday - 2) % 7
-  return date("%Y%m%d", t - sinceTue * 86400)
+  if TCF.ExchangeWeekKey then return TCF.ExchangeWeekKey() end
+  local r = TCF.EXCHANGE_FALLBACK_RESET or (5 * 86400 + 15 * 3600)
+  local now = TCF.ProfNow and TCF.ProfNow() or time()
+  return floor((now - r) / WEEK) * WEEK + r
 end
 TCF.QuestWeekKey = weekKey   -- (1.7.17) the Weekly Commissions (Commissions.lua) change on the same Tuesday
+
+-- days from 1970-01-01 to a calendar day (no clock or time zone involved)
+local function civilDays(y, m, d)
+  if m <= 2 then y = y - 1 end
+  local era = floor(y / 400)
+  local yoe = y - era * 400
+  local doy = floor((153 * (m > 2 and m - 3 or m + 9) + 2) / 5) + d - 1
+  local doe = yoe * 365 + floor(yoe / 4) - floor(yoe / 100) + doy
+  return era * 146097 + doe - 719468
+end
+TCF.CivilDays = civilDays
+
+-- a saved week as server seconds: a number as it is, a "YYYYMMDD" from before 1.9.0 as that day's
+-- midnight UTC; nil for none ("") or junk
+local function weekNum(w)
+  if type(w) == "number" then
+    if w ~= w or w == math.huge or w == -math.huge then return nil end
+    return w
+  end
+  local y, m, d = tostring(w or ""):match("^(%d%d%d%d)(%d%d)(%d%d)$")
+  if not y then return nil end
+  y, m, d = tonumber(y), tonumber(m), tonumber(d)
+  if m < 1 or m > 12 or d < 1 or d > 31 then return nil end
+  return civilDays(y, m, d) * 86400
+end
+TCF.QuestWeekNum = weekNum
+
+-- The week a saved one moves on to: cur (default this week) when a later week has started, or when none
+-- was saved, or when the saved one is more than a week ahead of the server's (only an older save written
+-- with a moved clock has that); nil while it is still the same week (a start that moved by hours, like
+-- the old Tuesday key against the realm's reset, is the same week).
+function TCF.QuestWeekNew(saved, cur)
+  cur = weekNum(cur or TCF.QuestWeekKey()) or weekKey()
+  local w = weekNum(saved)
+  if not w or cur >= w + WEEK / 2 or w > cur + WEEK then return cur end
+  return nil
+end
+-- do two saved weeks name the same week?
+function TCF.QuestSameWeek(a, b)
+  local x, y = weekNum(a), weekNum(b)
+  return (x and y and math.abs(x - y) < WEEK / 2) and true or false
+end
 
 local function makeQuest(tpl, db, tier)
   tier = math.min(tier, #tpl[4])
@@ -279,10 +330,11 @@ function TCF:EnsureQuests()
     -- (1.8.0) yesterday's list is paid out below, after the new one is in place
     -- (the day is known by q.id, as TCF.FaireBountyDayKey reads it, so its Purse is never given twice)
     -- (sday: the server's day it was rolled on, and its local day, for the Purse and the punch card week)
-    local old, oldDay, oldS, oldL = q.daily, "#" .. tostring(tonumber(q.id) or 0), q.sday, q.day
+    local old, oldDay, oldS, oldL, oldW = q.daily, "#" .. tostring(tonumber(q.id) or 0), q.sday, q.day, q.wk
     local rday = TCF.FaireServerDay and TCF.FaireServerDay() or today
     q.sday = q.day ~= "" and rday or nil   -- "": quests reset (test tools)
     q.rday = rday
+    q.wk = weekKey()   -- (1.9.0) the quest week the list was rolled in: its Purse stamps that week's card
     q.day = today
     q.id = (tonumber(q.id) or 0) + 1   -- tells days apart (the test tools' "New day" keeps the date)
     q.daily = {}
@@ -300,12 +352,13 @@ function TCF:EnsureQuests()
     end
     -- (1.8.0) finished bounties nobody claimed are paid out now, Silas's Purse too (FaireBounties.lua)
     if self.FaireBountyPayout and type(old) == "table" then
-      local ok, err = pcall(self.FaireBountyPayout, self, old, oldDay, oldS, oldL)
+      local ok, err = pcall(self.FaireBountyPayout, self, old, oldDay, oldS, oldL, oldW)
       if not ok and geterrorhandler then geterrorhandler()(err) end
     end
   end
-  local wk = weekKey()
-  if q.week ~= wk then
+  local wk = TCF.QuestWeekNew(q.week)
+  if not wk and type(q.week) ~= "number" then q.week = weekNum(q.week) end   -- (1.9.0) the old key carries over
+  if wk then
     local oldWeek = q.weekly
     q.week = wk
     local wpool = {}

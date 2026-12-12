@@ -34,12 +34,16 @@ local function now() return (GetServerTime and GetServerTime()) or time() end
 local function serverDay() return date("%Y%m%d", now()) end
 TCF.FaireServerDay = serverDay
 -- A daily limit stored with the day d starts over only on a later server day, so moving a clock back and
--- forth never opens it again. Returns the new day when it starts over, else nil. A day more than one
+-- forth never opens it again. Returns the new day when it starts over, else nil. A day more than two
 -- ahead of the server's can only come from an older save written with a moved clock: it counts as none.
--- (Silas's Purse, the free reroll, the Ticket Jar, hand-reeled bottles, Sayge's Reading, the bounty list)
+-- (1.9.0: was more than one. The day is written in the computer's time zone, and time zones span 26 hours,
+-- so a day one or two ahead can come from changing the time zone: counting that as none let a player
+-- switch time zones back and forth for a new day each time.)
+-- (Silas's Purse, the free reroll, the Ticket Jar, hand-reeled bottles, Sayge's Reading, the bounty list,
+-- the login treat, the Casino's lucky odds)
 local function newDay(d)
   local sd = serverDay()
-  if type(d) ~= "string" or d < sd or d > date("%Y%m%d", now() + 86400) then return sd end
+  if type(d) ~= "string" or d < sd or d > date("%Y%m%d", now() + 2 * 86400 + 3600) then return sd end
   return nil
 end
 TCF.FaireNewDay = newDay
@@ -265,6 +269,7 @@ TCF.FaireCardStream = cardStream
 
 ---------------------------------------------------------------- the banner (fortnights)
 local function dayNumber(key)
+  if type(key) == "number" then return floor(key / 86400) end   -- (1.9.0) a week start in server seconds
   local y, m, d = tostring(key or ""):match("^(%d%d%d%d)(%d%d)(%d%d)$")
   if not y then return nil end
   return floor(time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 }) / 86400)

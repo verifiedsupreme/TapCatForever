@@ -359,7 +359,9 @@ def check(seed, load_addon):
           f.coffer = nil
           for _, x in ipairs(q.daily) do finish(x) end
           local boxes, purses = f.deckBoxes, b.purses
-          setClock(sun + 2 * 86400 - 11 * 3600)                       -- Tuesday, 01:00
+          -- (1.9.0) the week turns at the realm's weekly reset on the server's clock (here: Tuesday 15:00 UTC)
+          ck(T.QuestWeekKey() == oldWk and oldWk + 7 * 86400 > clock, "Monday is still the old week")
+          setClock(oldWk + 7 * 86400 + 3600)                            -- Tuesday, an hour after the reset
           local newWk = T.QuestWeekKey()
           ck(newWk > oldWk, "a new quest week")
           if uiFirst then T:FairePunch() end                          -- the quest page drew the new card first
@@ -379,7 +381,8 @@ def check(seed, load_addon):
       date = function(f, t) return realDate(f, t or clock) end
       GetServerTime = nil
       local f, b = T:FaireState(), T:FaireBountyState()
-      local tue = realTime({ year = 2033, month = 6, day = 7, hour = 12 })
+      -- (1.9.0: in the evening, after the realm's weekly reset, here Tuesday 15:00 UTC, as the card's week)
+      local tue = realTime({ year = 2033, month = 6, day = 7, hour = 20 })
       ck(realDate("%w", tue) == "2", "the test's Tuesday")
       setClock(tue - 86400); newDay()
       setClock(tue); T:EnsureQuests()
