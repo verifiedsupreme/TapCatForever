@@ -29,6 +29,8 @@ local function add(g, label) if MN.MAT[g] then U[g] = U[g] or {}; U[g][label] = 
 -- the camp: refining (followed through what it makes), builds and decor. The picks and the upgrade lines are
 -- the mine's own tools (design 5), so they are not a use outside the mine.
 for _, r in ipairs(MN.REFINE) do for g in pairs(r.ins) do add(g, "refine:" .. r.out) end end
+-- (v2, step 5) the Deeps' bars and Cut Stone
+for k = 1, 5 do for _, r in ipairs({ MN.DeepRefines(k) }) do for g in pairs(r.ins) do add(g, "refine:" .. r.out) end end end
 for pkey, def in pairs(MN.PROJECTS) do
   if def.kind == "build" or def.kind == "decor" then
     for g in pairs(def.cost or {}) do add(g, "camp " .. pkey) end
@@ -46,11 +48,13 @@ end
 for _, d in ipairs(T.DYES) do for g in pairs(d.mats or {}) do add(g, "dye " .. d.key) end end
 for _, r in ipairs(T.COOK_RECIPES) do for _, g in ipairs(r[4]) do add(g, "dish " .. r[1]) end end
 for g in pairs(T.COOK_STANDS_IN or {}) do add(g, "cooking spices") end
--- quests, the Commission part and work orders, for an account that reached each layer in turn
-for L = 1, #MN.LAYERS do
+-- quests, the Commission part and work orders, for an account that reached each layer in turn ((v2, step 5) and each of
+-- the first five Deeps, with the pick made for it: a Deep's goods count while it is the deepest)
+for L = 1, #MN.LAYERS + 5 do
   sv.reached = {}
   for k = 1, L do sv.reached[k] = true end
-  sv.stats.deepest = MN.LAYERS[L].top + 1
+  sv.stats.deepest = MN.Layer(L).top + 1
+  sv.up.pick = L > MN.NAMED and (MN.PickFor(L)) or 1
   for c, q in pairs(T.QUEST_DELIVERY) do
     for i = 1, 80 do
       local quest = { counter = c, tier = 1 + i % 3, goal = 20 }
@@ -81,7 +85,10 @@ local function ends(g, depth)
   return out
 end
 local n2 = 0
-for _, m in ipairs(MN.MATS) do
+local GOODS = {}
+for _, m in ipairs(MN.MATS) do GOODS[#GOODS + 1] = m end
+for k = 1, 5 do for _, kind in ipairs(MN.DEEP_KINDS) do GOODS[#GOODS + 1] = MN.MAT[MN.DeepMatKey(k, kind)] end end
+for _, m in ipairs(GOODS) do
   local n, list = 0, {}
   for l in pairs(ends(m.key, 0)) do n = n + 1; list[#list + 1] = l end
   table.sort(list)
@@ -91,7 +98,7 @@ for _, m in ipairs(MN.MATS) do
   ck(MN.SellSecs(m.key) > 0, m.key .. " sells for something")
   ck(MN.UseLine(m.key), m.key .. " has a Used for line")
 end
-ck(n2 == #MN.MATS, "every good: " .. n2 .. " / " .. #MN.MATS)
+ck(n2 == #GOODS, "every good: " .. n2 .. " / " .. #GOODS)
 -- a layer's ore is worth more than its stone
 for _, L in ipairs(MN.LAYERS) do
   for _, o in ipairs(L.ores) do
@@ -99,76 +106,46 @@ for _, L in ipairs(MN.LAYERS) do
     ck(MN.SellSecs(d.drop[1]) > MN.SellSecs(L.stone), d.drop[1] .. " sells for more than " .. L.stone)
   end
 end
--- the world is finite: everything the camp, the picks and the upgrades ask for (once each, every pick's
--- Whetstone) takes well under half of the ore the whole mine holds, so a mine never runs dry. (v2, step 4) The
--- 1.9.0 world (rows 0 to 305, columns -512 to 511) and its own goods: the mine now goes on to the sides and
--- down, so the Magma Halls' and the Molten Core's goods never run out (proposal 2.4); this check keeps the
--- 1.9.0 box as it was tuned (its distance check, with the world endless, comes with the Deeps)
-local world = MN.NewWorld(5)
-local held, all = {}, {}
-local function addAll(k, n) all[k] = (all[k] or 0) + n end
-local function oldGood(k) return (MN.GOOD_LAYER[k] or 1) <= 7 end
-for cy = 0, MN.CY_MAX do
-  for cx = MN.CX_MIN, MN.CX_MAX do
-    local ch = world:Chunk(cx, cy)
-    for i = 0, MN.CHUNK * MN.CHUNK - 1 do
-      local d = cy * MN.CHUNK + math.floor(i / MN.CHUNK) <= MN.ROW_MAX and MN.BLOCKS[ch.cells[i]]
-      if d and (d.kind == "ore" or d.kind == "seam") then held[d.drop[1]] = (held[d.drop[1]] or 0) + 1.35 end
-      if d and d.drop then
-        addAll(d.drop[1], (d.kind == "ore" or d.kind == "seam") and 1.35 or (d.drop[2] or 1))
-        if d.drop2 then addAll(d.drop2[1], d.drop2[2]) end
-        if d.extra then addAll(d.extra[1], d.extra[2]) end
-      end
-    end
-  end
-end
+-- (v2, step 5) nothing runs out: the year check becomes a distance check (proposal 2.4). The mine goes on to the sides
+-- without end and every Deep has a Coal seam, so the question is no longer "does the world hold enough" but "how far
+-- does a player walk for it". Everything the camp, the picks (to Deep 5) and the upgrades ask for once, plus three
+-- years of every weekly ask at the top tier (the claim foreman's crate every week, the three Commission parts, each
+-- mine daily about 1.5 times a week at its top goal, three mine work orders), is dug out of whole columns of the mine
+-- next to the mouth, both ways: the nearest untouched Clay, Coal and Thorium (and every other good the asks take) are
+-- then still within MINE_DIST_MAX columns of the mouth (2,000: about five minutes of walking at 0.15 s a cell), on
+-- every world seed tried. A column's yield is measured far out (generator 2), from the grass to Deep 5's bottom.
 local need = {}
 local FIRST = {}
 for _, r in ipairs(MN.REFINE) do if not FIRST[r.out] then FIRST[r.out] = r end end
-local function want(k, n, depth)
-  local r = FIRST[k]
+local function firstOf(k) return FIRST[k] or MN.RefineFor(k) end
+local function want(t, k, n, depth)
+  local r = firstOf(k)
   if r and k ~= "mn_cutstone" and depth < 6 then
-    for i, x in pairs(r.ins) do want(i, n * x / r.n, depth + 1) end
-  else need[k] = (need[k] or 0) + n end
+    for i, x in pairs(r.ins) do want(t, i, n * x / r.n, depth + 1) end
+  else t[k] = (t[k] or 0) + n end
 end
 for pkey, def in pairs(MN.PROJECTS) do
   if def.kind == "upgrade" and def.up.key == "whet" then
-    for _, t in pairs(MN.WHET_COSTS) do for k, n in pairs(t[def.rank]) do want(k, n, 0) end end
+    for _, t in pairs(MN.WHET_COSTS) do for k, n in pairs(t[def.rank]) do want(need, k, n, 0) end end
   else
-    for k, n in pairs(def.cost or {}) do if MN.MAT[k] then want(k, n, 0) end end
+    for k, n in pairs(def.cost or {}) do if MN.MAT[k] then want(need, k, n, 0) end end
   end
 end
--- (the check itself runs on each of the five world seeds of the year check below: a rarer ore can pass on
--- one world and not on another)
-local function underHalf(h, wseed)
-  for k, n in pairs(need) do
-    local m = MN.MAT[k]
-    if m and (m.group == "ore") and h[k] and oldGood(k) then
-      ck(n <= 0.45 * h[k], string.format("%s: the camp and the picks take %d of the %d in the mine (%.0f%%%%, world seed %d)", k, n, h[k], 100 * n / h[k], wseed))
-    end
-  end
+for i = MN.NAMED_PICKS + 1, MN.NAMED_PICKS + 5 do
+  local p = MN.Pick(i)
+  for k, n in pairs(p.cost) do want(need, k, n, 0) end
+  for rank = 1, MN.N.WHET_MAX do for k, n in pairs(MN.WhetCost(p, rank)) do want(need, k, n, 0) end end
 end
--- (M5 review) the asks that come back every week, at the top tier, leave the world's goods for a year and
--- more after the one-time projects: the three Commission parts a week, the Claim Foreman crate every week
--- (1.9.0: the player picks the weekly, so it can be the crate every week; it was one random weekly in four
--- on the mine branch), each mine daily about 1.5 times a week (3 of the dailies a
--- day) at its top goal, and three mine work orders a week. The world never refills: before this, the
--- crate and the Commission parts used up every Clay block in about seven weeks.
-do
+-- a week of asks at a tier (the deepest layer reached, the pick made for it)
+local function weekAt(L)
   local week = {}
-  local function wantW(k, n, depth)
-    local r = FIRST[k]
-    if r and k ~= "mn_cutstone" and depth < 6 then
-      for i, x in pairs(r.ins) do wantW(i, n * x / r.n, depth + 1) end
-    else week[k] = (week[k] or 0) + n end
-  end
-  local function lines(d, f) for _, line in ipairs(d or {}) do wantW(line[1], line[2] * f, 0) end end
-  -- (v2, step 4) the top tier of the 1.9.0 world: Blackrock Depths
+  local function lines(d, f) for _, line in ipairs(d or {}) do want(week, line[1], line[2] * f, 0) end end
   sv.reached = {}
-  for k = 1, 7 do sv.reached[k] = true end
-  sv.stats.deepest = MN.LAYERS[7].top + 1
-  lines(T:MineCrate(7), 1)
-  for tier = 1, 3 do local b = T:CommissionBuildFor(tier); ck(b, "the Commission part of tier " .. tier); lines(b and b.mats, 1) end
+  for k = 1, L do sv.reached[k] = true end
+  sv.stats.deepest = MN.Layer(L).top + 1
+  sv.up.pick = (MN.PickFor(L))
+  lines(T:MineCrate(), 1)
+  for tier = 1, 3 do local b = T:CommissionBuildFor(tier); ck(b, "the Commission part of tier " .. tier .. " at layer " .. L); lines(b and b.mats, 1) end
   for _, tpl in ipairs(T.MINE_QUEST_DAILY) do
     local N = 300
     for _ = 1, N do
@@ -179,44 +156,52 @@ do
   end
   for _, craft in ipairs({ "blacksmithing", "leatherworking", "tailoring" }) do
     local N = 300
-    for _ = 1, N do local o = T:MineWorkOrder(craft, "MAGE", 1); if o then wantW(o.key, o.n / N, 0) end end
+    for _ = 1, N do local o = T:MineWorkOrder(craft, "MAGE", 1); if o then want(week, o.key, o.n / N, 0) end end
   end
-  -- (1.9.0 merge review) every account digs its own random world (MN.NewSeed), so this is the worst of
-  -- several: world seed 5 and the four that ran shortest over 124 seeds with the 1.9.0 merge's first crate
-  -- (7, 51 and 83 for Thorium, 56 for Emeralds)
-  local short = 1e9
-  for _, wseed in ipairs({ 5, 7, 51, 56, 83 }) do
-    local wAll, wHeld = all, held
-    if wseed ~= 5 then
-      wAll, wHeld = {}, {}
-      local w = MN.NewWorld(wseed)
-      for cy = 0, MN.CY_MAX do
-        for cx = MN.CX_MIN, MN.CX_MAX do
-          local ch = w:Chunk(cx, cy)
-          for i = 0, MN.CHUNK * MN.CHUNK - 1 do
-            local d = cy * MN.CHUNK + math.floor(i / MN.CHUNK) <= MN.ROW_MAX and MN.BLOCKS[ch.cells[i]]
-            if d and (d.kind == "ore" or d.kind == "seam") then wHeld[d.drop[1]] = (wHeld[d.drop[1]] or 0) + 1.35 end
-            if d and d.drop then
-              local k = d.drop[1]
-              wAll[k] = (wAll[k] or 0) + ((d.kind == "ore" or d.kind == "seam") and 1.35 or (d.drop[2] or 1))
-              if d.drop2 then wAll[d.drop2[1]] = (wAll[d.drop2[1]] or 0) + d.drop2[2] end
-              if d.extra then wAll[d.extra[1]] = (wAll[d.extra[1]] or 0) + d.extra[2] end
-            end
-          end
+  return week
+end
+MINE_DIST_MAX = 2000
+local BOTTOM = MN.Deep(5).bottom
+local dists, worst = {}, 0
+for _, wseed in ipairs({ 5, 7, 51 }) do
+  -- one column's yield, far out: 64 columns from the grass to Deep 5's bottom, averaged
+  local per, w = {}, MN.NewWorld(wseed)
+  local C0, NC = 40000, 128
+  for cx = C0 / 16, C0 / 16 + NC / 16 - 1 do
+    for cy = 0, math.floor(BOTTOM / 16) do
+      local ch = w:Chunk(cx, cy)
+      for i = 0, 255 do
+        local r = cy * 16 + math.floor(i / 16)
+        local d = r <= BOTTOM and MN.BLOCKS[ch.cells[i]]
+        if d and d.drop then
+          local L = w:LayerAt(r, cx * 16 + i % 16)
+          local k = MN.DropKey(d, L)
+          local n = (d.kind == "ore" or d.kind == "seam") and 1.35 or (d.drop[2] or 1)
+          per[k] = (per[k] or 0) + n / NC
+          if d.kind == "ore" then local st = MN.Layer(L).stone; per[st] = (per[st] or 0) + MN.ORE_STONE / NC end
+          if d.drop2 then per[d.drop2[1]] = (per[d.drop2[1]] or 0) + d.drop2[2] / NC end
+          if d.extra then per[d.extra[1]] = (per[d.extra[1]] or 0) + d.extra[2] / NC end
         end
       end
     end
-    underHalf(wHeld, wseed)
+  end
+  for _, L in ipairs({ 7, 9, 12 }) do
+    local week = weekAt(L)
     for k, n in pairs(week) do
-      if wAll[k] and n > 0 and oldGood(k) then
-        local weeks = (wAll[k] - (need[k] or 0)) / n
-        short = math.min(short, weeks)
-        ck(weeks >= 52, string.format("%s: the weekly asks at the top tier (%.1f a week) leave it for only %.0f weeks (world seed %d)", k, n, weeks, wseed))
+      if n > 0 and MN.MAT[k] and MN.MAT[k].secs then
+        local total = 156 * n + (need[k] or 0)
+        local cols = per[k] and per[k] > 0 and total / per[k] or 1e9
+        local d = cols / 2
+        if not dists[k] or d > dists[k] then dists[k] = d end
+        if d > worst then worst = d end
+        ck(d <= MINE_DIST_MAX, string.format("%s: three years of asks at layer %d (%.1f a week) need %.0f columns each way (world seed %d)", k, L, n, d, wseed))
       end
     end
   end
-  ck(short < 1e9, "the weekly asks were counted")
 end
+for _, k in ipairs({ "mn_clay", "mn_coal", "mn_thorium" }) do ck(dists[k] and dists[k] > 0, k .. " is asked for and measured") end
+MINE_DIST = string.format("clay %.0f, coal %.0f, thorium %.0f, worst %.0f columns", dists.mn_clay or -1, dists.mn_coal or -1, dists.mn_thorium or -1, worst)
+sv.up.pick = 1
 -- the uses this milestone added are real asks
 ck(MN.DECOR_BY_KEY.fish_pond.cost.mn_worm and MN.DECOR_BY_KEY.flagstone_path.cost.mn_flint, "the fish pond takes Earthworms, the flagstone path Flint")
 ck(MN.PICKS[6].cost.mn_darkiron and MN.CAMP_BY_KEY.smelter.levels[3].cost.mn_brimstone, "the Shadowforge Pick takes Dark Iron Ore, the Dwarven Forge Brimstone")
@@ -262,6 +247,7 @@ def check(seed, load_addon):
     lua.execute("math.randomseed(%d)" % seed)
     r = lua.execute(USES)
     assert not r, "mine balance (uses):\n" + r
+    lua_dist = [lua.globals().MINE_DIST]
     # the bar lines fit (est_width is for GameFontNormal; the small font is about 10/12 of it, 9 pt about 9/12)
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     from test_harness import est_width
@@ -294,7 +280,9 @@ def check(seed, load_addon):
     # developer's final call on selling, "deeper pays more, capped", scaled the whole price ladder so the cap
     # holds deep down and every pick's home pays at least as much as the multi-swing layers above it: the Topsoil
     # sells at 0.061 of those prices and the Copper Seams at 0.163, so the first session pays about 0.04 to 0.05
-    # of the income now, still far under clicking by hand, 5.7 times, on day 1)
-    assert 0.03 <= ratio <= 0.07, "the dug goods sell for about 0.04 to 0.05 of the cat's income per active minute in the first session: %.3f" % ratio
-    print("mine balance (two uses outside the mine for every good, sale prices, the first session: Clay Furnace %.0f min, "
-          "Miner's Pick %.0f min, sells for %.3f x income): all checks passed" % (furnace / 60, miner / 60, ratio))
+    # of the income now, still far under clicking by hand, 5.7 times, on day 1. (v2, step 5) The cap now holds in a
+    # layer the pick breaks in one swing too, which took the whole ladder down to 0.78 of that at the top: the
+    # Topsoil sells at 0.0474 and the Copper Seams at 0.122, about 0.03 to 0.04 of the income)
+    assert 0.02 <= ratio <= 0.06, "the dug goods sell for about 0.03 to 0.04 of the cat's income per active minute in the first session: %.3f" % ratio
+    print("mine balance (two uses outside the mine for every good, sale prices, nothing runs out: %s; the first session: Clay Furnace %.0f min, "
+          "Miner's Pick %.0f min, sells for %.3f x income): all checks passed" % (lua_dist[0], furnace / 60, miner / 60, ratio))

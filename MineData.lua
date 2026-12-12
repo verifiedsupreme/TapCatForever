@@ -28,10 +28,13 @@ MN.CHUNK = 16           -- the world is made 16 x 16 cells at a time
 -- the 1.9.0 world: the box generator version 1 makes (its chunks reach row 319, into the Magma Halls)
 MN.COL_MIN, MN.COL_MAX = -512, 511
 MN.ROW_MAX = 305        -- the last row of the 1.9.0 world (its 7 layers)
--- (v2, step 4) the generators make the nine layers down to row 405; under that is bedrock until the Deeps
--- (build step 5). Every cell down to it, at any column, is made for good (MN.Made)
+-- (v2, step 4) the nine named layers end at row 405 (MN.MADE_ROW_MAX keeps that name: the named rows). (v2, step 5)
+-- Under them the Deeps go on without end, 40 rows each from row 406 (MN.DEEP_TOP); every cell under the sky, at any
+-- column and depth, is made for good (MN.Made)
 MN.MADE_ROW_MAX = 405
-MN.BEDROCK_ROW = 406    -- bedrock from here down (until the Deeps are made)
+MN.NAMED = 9            -- the named layers (the Topsoil to the Molten Core); layer 9 + k is Deep k
+MN.DEEP_TOP, MN.DEEP_ROWS = 406, 40
+MN.DEEP_MAX = 2000      -- the rock's hardness and the picks stop growing at Deep 2,000 (1.3 ^ 2000 is still a number)
 MN.SURFACE = -1         -- the row the cat walks on above the grass
 MN.MOUTH_COL = 0        -- the mine mouth: a new cat starts on the grass above it
 MN.CAMP_COL = -3        -- the camp beside the mouth (Go to camp ends here, on the grass)
@@ -56,8 +59,9 @@ function MN.ChunkGen(cx, cy)
   if cy >= 0 and cy <= MN.CY_MAX and cx >= MN.CX_MIN and cx <= MN.CX_MAX then return 1 end
   return 2
 end
--- (v2, step 4) a cell the generators make for good, at any column (the save counts its undiggable cells as dug)
-function MN.Made(r, c) return r >= 0 and r <= MN.MADE_ROW_MAX end
+-- (v2, step 4) a cell the generators make for good, at any column (the save counts its undiggable cells as dug);
+-- (v2, step 5) with the Deeps, every row from the grass line down
+function MN.Made(r, c) return r >= 0 end
 
 ---------------------------------------------------------------- the numbers
 MN.N = {
@@ -141,6 +145,12 @@ mat("mn_sapphire",   "Blue Sapphire",      "INV_Misc_Gem_Sapphire_02", "gems", 7
 mat("mn_diamond",    "Azerothian Diamond", "INV_Misc_Gem_Diamond_01",  "gems", 8)
 mat("mn_fierycore",  "Fiery Core",         "INV_Misc_Gem_Ruby_02",     "gems", 8)
 mat("mn_lavacore",   "Lava Core",          "INV_Misc_Gem_Bloodstone_01", "gems", 8)
+-- (v2, step 5) the Deeps' gems, one for each of the five themes (the same gem every time a theme comes round)
+mat("mn_nightglass",   "Night Glass",   "INV_Misc_Gem_Amethyst_02",  "gems", 8)
+mat("mn_powercrystal", "Power Crystal", "INV_Misc_Gem_Crystal_02",   "gems", 8)
+mat("mn_titanshard",   "Titan Shard",   "INV_Misc_Gem_Diamond_02",   "gems", 8)
+mat("mn_jadeheart",    "Jade Heart",    "INV_Misc_Gem_Emerald_02",   "gems", 8)
+mat("mn_stormpearl",   "Storm Pearl",   "INV_Misc_Gem_Pearl_04",     "gems", 8)
 -- bars and goods (made at the camp from mine goods only, MineCamp.lua; their price comes from what went in)
 mat("mn_bar_copper",     "Copper Bar",     "INV_Ingot_02",          "bars")
 mat("mn_bar_tin",        "Tin Bar",        "INV_Ingot_05",          "bars")
@@ -172,6 +182,7 @@ MN.PLURAL = {
   mn_emerald = "Huge Emeralds", mn_sapphire = "Blue Sapphires", mn_diamond = "Azerothian Diamonds",
   mn_brick = "Bricks", mn_candle = "Kobold Candles", mn_lantern = "Iron Lanterns", mn_tile = "Glazed Tiles",
   mn_fierycore = "Fiery Cores", mn_lavacore = "Lava Cores",
+  mn_powercrystal = "Power Crystals", mn_titanshard = "Titan Shards", mn_jadeheart = "Jade Hearts", mn_stormpearl = "Storm Pearls",
 }
 for _, m in ipairs(MN.MATS) do
   if m.key:find("^mn_bar_") then MN.PLURAL[m.key] = m.name .. "s" end
@@ -181,6 +192,7 @@ end
 function MN.MatName(key, n)
   if n ~= 1 and MN.PLURAL[key] then return MN.PLURAL[key] end
   local m = MN.MAT[key] or (TCF.MAT_BY_KEY and TCF.MAT_BY_KEY[key])
+  if n ~= 1 and m and m.plural then return m.plural end
   return m and m.name or tostring(key)
 end
 -- "a", "a and b", "a, b and c" (for the camp's player text)
@@ -202,17 +214,97 @@ MN.MAT_GROUPS = {
 -- value 0: mine goods are priced in seconds of the selling cat's income (secs, design 7.3), not a flat
 -- price, so the Bag's plain selling and stack trim leave them alone (TCF.MatSellable) until the mine's
 -- own selling is there.
-if TCF.AddMat then
-  for _, m in ipairs(MN.MATS) do
-    TCF.AddMat(m.key, m.name, m.icon, 0, "mine")
-    local row = TCF.MAT_BY_KEY[m.key]
-    row.group, row.secs, row.dug, row.lamp = m.group, m.secs, m.dug, m.lamp
-    if m.group == "bars" then
-      row.source, row.sourceShort = "Made at the camp by the mine (the Fargodeep Claim)", "Mine camp"
-    else
-      row.source, row.sourceShort = "Dug in the Fargodeep Claim (the mine)", "Mine"
-    end
+local function addMatRow(m)
+  if not TCF.AddMat then return end
+  TCF.AddMat(m.key, m.name, m.icon, 0, "mine")
+  local row = rawget(TCF.MAT_BY_KEY, m.key)
+  row.group, row.secs, row.dug, row.lamp, row.deep, row.plural = m.group, m.secs, m.dug, m.lamp, m.deep, m.plural
+  if m.group == "bars" then
+    row.source, row.sourceShort = "Made at the camp by the mine (the Fargodeep Claim)", "Mine camp"
+  else
+    row.source, row.sourceShort = "Dug in the Fargodeep Claim (the mine)", "Mine"
   end
+end
+for _, m in ipairs(MN.MATS) do addMatRow(m) end
+
+---------------------------------------------------------------- (v2, step 5) the Deeps' themes and their goods
+-- Under the Molten Core the Deeps go on without end, 40 rows each, every one 30% harder and richer than the one
+-- above (proposal 2.1). Five themes come round in turn; from the second time round each gets a numeral and a
+-- deeper tint (Deep 6 is the Obsidian Deeps II). art: the theme's tiles (tiles_d1..d5, recoloured from the 1.9.0
+-- layers' tiles by tools/make_mine_art.py); carry: the old ore that carries over (1.5% of cells); lava: the share
+-- of caves with still lava in their floor. lm: the theme's landmark room (one in every Deep, with a chest).
+MN.DEEP_THEMES = {
+  { key = "obsidian", name = "Obsidian Deeps", rock = "Obsidian rock", stone = "Obsidian Rubble", ore = "Obsidian Ore", bar = "Obsidian Bar",
+    gem = "mn_nightglass", pick = "Obsidian Pick", carry = "o_darkiron", lava = 0.4, water = 0, from = 6,
+    icons = { ore = "INV_Ore_Mithril_01", bar = "INV_Ingot_Thorium", stone = "INV_Stone_15" },
+    color = { 0.22, 0.17, 0.28 }, tint = { 0.86, 0.8, 0.96 }, lm = { "Obsidian shrine", "in the obsidian shrine" } },
+  { key = "crystal", name = "Crystal Hollows", rock = "Crystal rock", stone = "Hollow Stone", ore = "Crystalline Ore", bar = "Crystalline Bar",
+    gem = "mn_powercrystal", pick = "Crystal Pick", carry = "o_thorium", lava = 0, water = 0.3, from = 5,
+    icons = { ore = "INV_Misc_Gem_Crystal_01", bar = "INV_Ingot_08", stone = "INV_Stone_10" },
+    color = { 0.38, 0.5, 0.72 }, tint = { 0.85, 0.95, 1 }, lm = { "Crystal grotto", "in the crystal grotto" } },
+  { key = "titan", name = "Titan Vaults", rock = "Vault rock", stone = "Vault Stone", ore = "Runed Ore", bar = "Runed Bar",
+    gem = "mn_titanshard", pick = "Vault Pick", carry = "o_darkiron", lava = 0, water = 0.1, from = 4,
+    icons = { ore = "INV_Ore_Truesilver_01", bar = "INV_Ingot_Eternium", stone = "INV_Stone_07" },
+    color = { 0.5, 0.52, 0.42 }, tint = { 1, 0.96, 0.82 }, lm = { "Sealed vault", "in the sealed vault" } },
+  { key = "earthen", name = "Earthen Halls", rock = "Earthen rock", stone = "Earthen Stone", ore = "Earthen Iron", bar = "Earthen Bar",
+    gem = "mn_jadeheart", pick = "Earthen Pick", carry = "o_thorium", lava = 0, water = 0.25, from = 3,
+    icons = { ore = "INV_Ore_Iron_01", bar = "INV_Ingot_Iron", stone = "INV_Stone_02" },
+    color = { 0.42, 0.5, 0.3 }, tint = { 0.9, 1, 0.86 }, lm = { "Earthen hearth", "by the earthen hearth" } },
+  { key = "rift", name = "Elemental Rift", rock = "Rift rock", stone = "Riftstone", ore = "Elemental Ore", bar = "Elemental Bar",
+    gem = "mn_stormpearl", pick = "Rift Pick", carry = "o_darkiron", lava = 0.3, water = 0.15, from = 7,
+    icons = { ore = "INV_Ore_Arcanite_01", bar = "INV_Ingot_Steel", stone = "INV_Stone_09" },
+    color = { 0.45, 0.25, 0.55 }, tint = { 1, 0.86, 1 }, lm = { "Rift altar", "by the rift altar" } },
+}
+MN.DEEP_KINDS = { "ore", "bar", "stone" }
+-- the Deeps a key can name (the save's rows reach about this far)
+MN.DEEP_LAST = floor((MN.KEY_ROW_MAX - MN.DEEP_TOP) / MN.DEEP_ROWS) + 1
+-- Deep k's theme (1..5) and the time round (1 the first)
+function MN.DeepTheme(k) return (k - 1) % 5 + 1, floor((k - 1) / 5) + 1 end
+-- " II", " III", ... (nothing the first time round)
+local ROMAN = { { 1000, "M" }, { 900, "CM" }, { 500, "D" }, { 400, "CD" }, { 100, "C" }, { 90, "XC" }, { 50, "L" }, { 40, "XL" },
+  { 10, "X" }, { 9, "IX" }, { 5, "V" }, { 4, "IV" }, { 1, "I" } }
+function MN.Numeral(n)
+  n = floor(n)
+  if n <= 1 then return "" end
+  if n > 3999 then return " " .. n end
+  local out = ""
+  for _, p in ipairs(ROMAN) do while n >= p[1] do out = out .. p[2]; n = n - p[1] end end
+  return " " .. out
+end
+-- the key of Deep k's good of a kind ("mn_d6_ore", "mn_d6_bar", "mn_d6_stone")
+function MN.DeepMatKey(k, kind) return "mn_d" .. floor(k) .. "_" .. kind end
+-- (key) -> Deep, kind; nil for any other good
+function MN.DeepOf(key)
+  if type(key) ~= "string" then return nil end
+  local k, kind = key:match("^mn_d(%d+)_(%a+)$")
+  k = tonumber(k)
+  if not k or k < 1 or k > MN.DEEP_LAST or (kind ~= "ore" and kind ~= "bar" and kind ~= "stone") then return nil end
+  return k, kind
+end
+-- (v2, step 5) Deep k's goods are their own items (proposal 2.1: if Deep 6 shared goods with Deep 1, its pick could
+-- be paid from rock that breaks in one swing), made and registered (TCF.AddMat) the first time anything asks for
+-- one: the first drop, a save that holds one, a cost or a price. MN.MAT[key] builds them; MN.MATS keeps the fixed list.
+local function deepMat(key)
+  local k, kind = MN.DeepOf(key)
+  if not k then return nil end
+  local th, round = MN.DeepTheme(k)
+  local T = MN.DEEP_THEMES[th]
+  local num = MN.Numeral(round)
+  local m = { key = key, deep = k, kind = kind, icon = T.icons[kind] }
+  if kind == "ore" then
+    m.name, m.group, m.secs, m.dug = T.ore .. num .. " (dug)", "ore", 0.8, "deep"
+  elseif kind == "bar" then
+    m.name, m.group, m.plural = T.bar .. num, "bars", T.bar .. "s" .. num
+  else
+    m.name, m.group, m.secs = T.stone .. num, "stone", 0.25
+  end
+  rawset(MN.MAT, key, m)
+  addMatRow(m)
+  return m
+end
+setmetatable(MN.MAT, { __index = function(_, key) return deepMat(key) end })
+if TCF.MAT_BY_KEY and not getmetatable(TCF.MAT_BY_KEY) then
+  setmetatable(TCF.MAT_BY_KEY, { __index = function(t, key) if deepMat(key) then return rawget(t, key) end end })
 end
 
 ---------------------------------------------------------------- blocks
@@ -305,6 +397,18 @@ ore("o_sulfuron",   "Sulfuron vein",   "mn_sulfuron",   { 1, 0.6, 0.15 })
 ore("o_elementium", "Elementium vein", "mn_elementium", { 0.45, 0.7, 1 })
 block({ key = "g_fierycore", name = "Fiery Core pocket", kind = "gem", drop = { "mn_fierycore", 1 }, tint = { 1, 0.5, 0.12 } })
 block({ key = "g_lavacore",  name = "Lava Core pocket",  kind = "gem", drop = { "mn_lavacore", 1 }, tint = { 0.85, 0.15, 0.08 } })
+-- (v2, step 5) the Deeps' blocks, one rock, one ore and one gem pocket for each theme. A Deep rock and ore drop the
+-- goods of the Deep they lie in (deepDrop: MN.DropKey), so their drop below is Deep 1's, for what only reads the name;
+-- deep: the theme. A theme rock's hardness is its own Deep's (MN.BlockLayer), like the rock of a named layer.
+local DEEP_GEM_TINT = { { 0.45, 0.3, 0.7 }, { 0.55, 0.85, 1 }, { 0.95, 0.9, 0.6 }, { 0.3, 0.85, 0.5 }, { 0.8, 0.9, 1 } }
+local DEEP_ROCK_TINT = { { 0.16, 0.13, 0.2 }, { 0.45, 0.55, 0.72 }, { 0.52, 0.5, 0.42 }, { 0.42, 0.45, 0.3 }, { 0.4, 0.24, 0.48 } }
+for t, T in ipairs(MN.DEEP_THEMES) do
+  local k1 = t   -- the theme's first Deep
+  block({ key = "d_" .. T.key, name = T.rock, kind = "rock", deep = t, deepDrop = "stone", drop = { MN.DeepMatKey(k1, "stone"), 1 }, tint = DEEP_ROCK_TINT[t] })
+  block({ key = "o_" .. T.key, name = T.ore .. " vein", kind = "ore", deep = t, deepDrop = "ore", drop = { MN.DeepMatKey(k1, "ore"), 1 }, tint = DEEP_GEM_TINT[t] })
+  block({ key = "g_" .. T.key, name = MN.MAT[T.gem].name .. " pocket", kind = "gem", deep = t, drop = { T.gem, 1 }, tint = DEEP_GEM_TINT[t] })
+  T.rockId, T.oreId, T.gemId = MN.B["d_" .. T.key], MN.B["o_" .. T.key], MN.B["g_" .. T.key]
+end
 
 local DIG_KINDS = { rock = true, seam = true, ore = true, gem = true, rare = true, chest = true, fill = true }
 -- breakable with a pick
@@ -370,43 +474,140 @@ MN.LAYERS = {
 }
 MN.LAYER_BY_KEY = {}
 for i, L in ipairs(MN.LAYERS) do L.index = i; MN.LAYER_BY_KEY[L.key] = L end
--- (v2, step 4) layer i, any i: the nine named layers (fixed); past them nil until the Deeps (build step 5)
-function MN.Layer(i) return MN.LAYERS[i] end
 -- (v2, step 4) the layer of each row down to the Molten Core's bottom, without the wavy borders (a lookup, no loop)
 local ROW_LAYER = {}
 for i, L in ipairs(MN.LAYERS) do for r = L.top, L.bottom do ROW_LAYER[r] = i end end
 MN.ROW_LAYER = ROW_LAYER
--- the layer a row is in, without the wavy borders (MineGen's LayerAt has them); under the Molten Core, the
--- Molten Core (until the Deeps)
+local NAMED, DEEP_TOP, DEEP_ROWS = MN.NAMED, MN.DEEP_TOP, MN.DEEP_ROWS
+
+---------------------------------------------------------------- (v2, step 5) the Deeps (proposal 2.1)
+-- Deep k is layer 9 + k: rows 406 + 40 (k - 1) to 40 rows on, its rock 415 x 1.3 ^ (k - 1) at its top and 25% harder
+-- at its bottom (so the step from one Deep to the next is a smooth 4%), clamped at Deep 2,000 (MN.DEEP_MAX). The
+-- same mix in every Deep: its own ore 6.5% of cells, Thorium or Dark Iron carried over 1.5%, a Coal seam 2% (so
+-- Coal never runs out deep), its theme's gem 0.8%, 0 to 2 caves a chunk, and one landmark room with a chest
+-- (MN.DeepLandmark). MN.Layer(i) builds a Deep's table the first time it is asked for and remembers it (up to
+-- MN.DEEP_CACHE_MAX, then it starts again). Deep 1's wavy top only dips below row 406 (waveDown, like the Magma
+-- Halls'), so the named rows stay as generator 2 made them.
+MN.DEEP_H, MN.DEEP_STEP = 415, 1.3
+MN.DEEP_RATES = { ore = 0.065, carry = 0.015, coal = 0.02, gems = 0.008 }
+-- (hook, build step 7 / V5) a Deep's big buried Wonder: MN.DEEP_WONDER(k) -> its description, or nil (none yet)
+MN.DEEP_WONDER = nil
+MN.DEEP_CACHE_MAX = 512
+local deepCache, deepN = {}, 0
+local function buildDeep(k)
+  local th, round = MN.DeepTheme(k)
+  local T = MN.DEEP_THEMES[th]
+  local num = MN.Numeral(round)
+  local top = DEEP_TOP + DEEP_ROWS * (k - 1)
+  local h = MN.DEEP_H * MN.DEEP_STEP ^ (min(k, MN.DEEP_MAX) - 1)
+  local stone, ore, bar = MN.DeepMatKey(k, "stone"), MN.DeepMatKey(k, "ore"), MN.DeepMatKey(k, "bar")
+  -- the tint deepens each time a theme comes round (the art's own colours the first time)
+  local dk = round <= 1 and 1 or max(0.45, 0.86 ^ (round - 1))
+  local tint = round <= 1 and { 1, 1, 1 } or { T.tint[1] * dk, T.tint[2] * dk, T.tint[3] * dk }
+  local L = {
+    key = "deep" .. k, deep = k, theme = th, round = round, index = NAMED + k,
+    name = T.name .. num, short = "Deep " .. k, the = true,
+    top = top, bottom = top + DEEP_ROWS - 1, H = { h, h * (1 + MN.N.DEEP) }, stone = stone, oreMat = ore, barMat = bar, gemMat = T.gem,
+    rock = { { "d_" .. T.key, 100 } },
+    ores = { { "o_" .. T.key, MN.DEEP_RATES.ore }, { T.carry, MN.DEEP_RATES.carry } }, seams = { { "s_coal", MN.DEEP_RATES.coal } },
+    gems = { { "g_" .. T.key, 1 } }, gemRate = MN.DEEP_RATES.gems, waveDown = k == 1,
+    caves = { 0, 2 }, water = T.water, lava = T.lava, tiles = 9 + th, color = { T.color[1] * dk, T.color[2] * dk, T.color[3] * dk },
+    tint = tint, wonder = MN.DEEP_WONDER and MN.DEEP_WONDER(k) or nil,
+  }
+  if MN.LayerIds then MN.LayerIds(L) end
+  return L
+end
+-- layer i, any i: the nine named layers (fixed), then Deep i - 9 (built once and remembered)
+function MN.Layer(i)
+  local L = MN.LAYERS[i]
+  if L then return L end
+  if type(i) ~= "number" or i ~= i or i <= NAMED then return nil end
+  i = floor(i)
+  local k = i - NAMED
+  if k > MN.DEEP_LAST then return nil end
+  L = deepCache[k]
+  if L then return L end
+  if deepN >= MN.DEEP_CACHE_MAX then deepCache, deepN = {}, 0 end
+  L = buildDeep(k)
+  deepCache[k] = L
+  deepN = deepN + 1
+  return L
+end
+-- Deep k's layer table (MN.Layer(9 + k))
+function MN.Deep(k) return MN.Layer(NAMED + k) end
+-- the Deep layer i is (0 for a named layer)
+function MN.DeepNum(i) return max(0, (tonumber(i) or 0) - NAMED) end
+-- the layer a row is in, without the wavy borders (MineGen's LayerAt has them): a named layer, then the Deeps
 function MN.LayerOfRow(r)
   if r < 0 then return 1 end
-  return ROW_LAYER[floor(r)] or #MN.LAYERS
+  r = floor(r)
+  local L = ROW_LAYER[r]
+  if L then return L end
+  return NAMED + min(MN.DEEP_LAST, floor((r - DEEP_TOP) / DEEP_ROWS) + 1)
 end
--- a layer's name inside a sentence ("the Flooded Deadmines", "the Silver Stream Mine", "Blackrock Depths")
+-- a layer's name inside a sentence ("the Flooded Deadmines", "the Silver Stream Mine", "Blackrock Depths",
+-- (v2, step 5) "Deep 6, the Obsidian Deeps II")
 function MN.LayerInText(i)
-  local L = MN.LAYERS[i]
+  local L = MN.Layer(i)
   if not L then return "" end
+  if L.deep then return "Deep " .. L.deep .. ", the " .. L.name end
   if L.the then return "the " .. L.name end
   return (L.name:gsub("^The ", "the "))
 end
+-- a layer's heading ("Deep 6: Obsidian Deeps II", or the named layer's name)
+function MN.LayerTitle(i)
+  local L = MN.Layer(i)
+  if not L then return "" end
+  if L.deep then return "Deep " .. L.deep .. ": " .. L.name end
+  return L.name
+end
 -- TapCoins the first time the account reaches a layer (design 8: 50k once ever, layers 2 to 7; v2 step 4: the
--- Magma Halls 20,000 and the Molten Core 24,000, proposal 5.1, each waiting for its pick like the rest)
+-- Magma Halls 20,000 and the Molten Core 24,000, proposal 5.1, each waiting for its pick like the rest; v2 step 5:
+-- 1,000 for each Deep, MN.LayerCoins)
 MN.LAYER_COINS = { [2] = 2000, [3] = 4000, [4] = 6000, [5] = 8000, [6] = 12000, [7] = 18000, [8] = 20000, [9] = 24000 }
+MN.DEEP_COINS = 1000
+function MN.LayerCoins(L)
+  L = tonumber(L)
+  if not L then return 0 end
+  if L > NAMED then return MN.Layer(L) and MN.DEEP_COINS or 0 end
+  return MN.LAYER_COINS[L] or 0
+end
 
 -- how hard layer i's rock is at row r (clamped to the layer's rows)
 function MN.LayerH(i, r)
-  local L = MN.LAYERS[i] or MN.LAYERS[1]
+  local L = MN.Layer(i) or MN.LAYERS[1]
   local span = L.bottom - L.top
   local t = span > 0 and (r - L.top) / span or 0
   if t < 0 then t = 0 elseif t > 1 then t = 1 end
   return L.H[1] + (L.H[2] - L.H[1]) * t
+end
+-- (v2, step 5) the layer whose hardness and goods a block has: a named rock its own layer, a theme's rock or ore the
+-- Deep of that theme nearest the cell's layer i (a border's mixed rows hold the next Deep's rock), else i
+function MN.BlockLayer(d, i)
+  if d.layer then return d.layer end
+  local t = d.deep
+  if not t then return i end
+  local k = (i or 0) - NAMED
+  if k < 1 then return NAMED + 1 end
+  if (k - 1) % 5 + 1 == t then return NAMED + k end
+  if k > 1 and (k - 2) % 5 + 1 == t then return NAMED + k - 1 end
+  if k % 5 + 1 == t then return NAMED + k + 1 end
+  return NAMED + k
+end
+-- the good a block drops in layer i (a Deep's rock and ore drop that Deep's own)
+function MN.DropKey(d, i)
+  if d.deepDrop then
+    local L = MN.Layer(MN.BlockLayer(d, i))
+    if L and L.deep then return MN.DeepMatKey(L.deep, d.deepDrop) end
+  end
+  return d.drop and d.drop[1]
 end
 -- how hard block id is at row r in layer i (the layer the cell lies in)
 function MN.BlockH(id, r, i)
   local d = MN.BLOCKS[id]
   if not d or not DIG_KINDS[d.kind] then return huge end
   if d.H then return d.H end
-  if d.kind == "rock" then return MN.LayerH(d.layer or i, r) end
+  if d.kind == "rock" then return MN.LayerH(d.layer or (d.deep and MN.BlockLayer(d, i)) or i, r) end
   if d.kind == "ore" then return MN.N.ORE_H * MN.LayerH(i, r) end
   return MN.LayerH(i, r)
 end
@@ -438,7 +639,7 @@ MN.PICKS = {
   -- (v2, step 4) proposal 2.1 and 3.3: 5 to 7 swings at home, about 12 hours each
   { key = "magma",   name = "Magmaforged Pick",  power = 36,  home = 8, stone = "mn_scorched", whet = "mn_corestone", smelter = 3,
     cost = { mn_bar_sulfuron = 1960, mn_blackrock = 3920, mn_fierycore = 12 } },
-  { key = "core",    name = "Core Splitter",     power = 65,  home = 9, stone = "mn_corestone", whet = "mn_corestone", smelter = 3,
+  { key = "core",    name = "Core Splitter",     power = 65,  home = 9, stone = "mn_corestone", whet = "mn_d1_stone", smelter = 3,
     cost = { mn_bar_elementium = 2020, mn_scorched = 4040, mn_lavacore = 12 } },
 }
 -- (smelter: the Smelter level a pick is made at, the one that makes its bars)
@@ -453,39 +654,113 @@ MN.UPGRADES = {
   { key = "haft", name = "Strong Haft", ranks = 3, station = "smelter",
     costs = { { mn_bar_bronze = 120 }, { mn_bar_steel = 160 }, { mn_bar_thorium = 240 } } },
 }
--- the Whetstone's cost tables, made once (100/200/300/400/500 of the pick's whet stone)
+MN.NAMED_PICKS = #MN.PICKS   -- 8; pick 8 + k is Deep k's
+-- (v2, step 5) the Deep picks, made from data (proposal 3.3): Deep k's pick has 65 x 1.3 ^ k power (5 to 7 swings at
+-- home, like every pick before it), costs 1,400 x 1.03 ^ (k + 1) of Deep k's bars (the 3% stops growing at Deep 20,
+-- MN.DEEP_PICK_GROW), twice that of the stone of the layer above (the home of the pick you have then) and 8 of the
+-- theme's gem, and is made at the Dwarven Forge. Its Whetstone takes the next Deep's stone (100 x the rank), where it
+-- digs for the next pick. Names follow the theme: the Obsidian Pick, the Crystal Pick, ... then the Obsidian Pick II.
+-- MN.Pick(i) builds one when it is first asked for and remembers it; MN.PICK_MAX is the last (Deep 2,000's).
+MN.DEEP_PICK_POWER, MN.DEEP_PICK_BARS, MN.DEEP_PICK_GROW, MN.DEEP_PICK_GEMS = 65, 1400, 20, 8
+MN.PICK_MAX = MN.NAMED_PICKS + MN.DEEP_MAX
+local pickCache, pickN = {}, 0
+local function tidyCost(n) if n < 100 then return floor(n + 0.5) end return floor(n / 10 + 0.5) * 10 end
+local function buildDeepPick(i)
+  local k = i - MN.NAMED_PICKS
+  local th, round = MN.DeepTheme(k)
+  local T = MN.DEEP_THEMES[th]
+  local bars = tidyCost(MN.DEEP_PICK_BARS * 1.03 ^ (min(k, MN.DEEP_PICK_GROW) + 1))
+  local above = k == 1 and "mn_corestone" or MN.DeepMatKey(k - 1, "stone")
+  local p = {
+    key = "deep" .. k, deep = k, name = T.pick .. MN.Numeral(round), power = MN.DEEP_PICK_POWER * MN.DEEP_STEP ^ k,
+    home = NAMED + k, stone = MN.DeepMatKey(k, "stone"), whet = MN.DeepMatKey(k + 1, "stone"), smelter = 3,
+    cost = { [MN.DeepMatKey(k, "bar")] = bars, [above] = 2 * bars, [T.gem] = MN.DEEP_PICK_GEMS },
+    pkey = "p:" .. i,
+  }
+  return p
+end
+-- pick i, any i from 1 to MN.PICK_MAX (the eight named picks, then the Deep picks)
+function MN.Pick(i)
+  i = tonumber(i)
+  if not i or i ~= i then return nil end
+  i = floor(i)
+  local p = MN.PICKS[i]
+  if p then return p end
+  if i <= MN.NAMED_PICKS or i > MN.PICK_MAX then return nil end
+  p = pickCache[i]
+  if p then return p end
+  if pickN >= 256 then pickCache, pickN = {}, 0 end
+  p = buildDeepPick(i)
+  pickCache[i] = p
+  pickN = pickN + 1
+  return p
+end
+-- the pick a save has (the Old Kobold Pick when it holds none)
+function MN.PickOf(sv)
+  local i = type(sv) == "table" and type(sv.up) == "table" and tonumber(sv.up.pick) or 1
+  return MN.Pick(i) or MN.PICKS[1], MN.Pick(i) and floor(i) or 1
+end
+-- the pick made for layer i (index, pick)
+function MN.PickFor(i)
+  i = floor(tonumber(i) or 1)
+  if i <= NAMED then
+    for j, p in ipairs(MN.PICKS) do if p.home >= i then return j, p end end
+  end
+  local j = MN.NAMED_PICKS + min(MN.DEEP_MAX, i - NAMED)
+  return j, MN.Pick(j)
+end
+-- the Whetstone's cost tables, made once (100/200/300/400/500 of the pick's whet stone; a Deep pick's when asked)
 MN.WHET_COSTS = {}
 for _, p in ipairs(MN.PICKS) do
   local t = {}
   for r = 1, MN.N.WHET_MAX do t[r] = { [p.whet] = 100 * r } end
   MN.WHET_COSTS[p.key] = t
 end
+local whetDeep, whetN = {}, 0
+function MN.WhetCost(pick, rank)
+  local t = MN.WHET_COSTS[pick.key]
+  if not t then
+    t = whetDeep[pick.key]
+    if not t then
+      if whetN >= 64 then whetDeep, whetN = {}, 0 end
+      t = {}
+      for r = 1, MN.N.WHET_MAX do t[r] = { [pick.whet] = 100 * r } end
+      whetDeep[pick.key] = t
+      whetN = whetN + 1
+    end
+  end
+  return t[rank]
+end
+MN.UPGRADES[1].cost = function(rank, pick) return MN.WhetCost(pick, rank) end
 MN.UPGRADE_BY_KEY = {}
 for _, u in ipairs(MN.UPGRADES) do MN.UPGRADE_BY_KEY[u.key] = u end
 function MN.UpgradeCost(key, rank, pickIndex)
   local u = MN.UPGRADE_BY_KEY[key]
   if not u or rank < 1 or rank > u.ranks then return nil end
-  if u.cost then return u.cost(rank, MN.PICKS[pickIndex or 1] or MN.PICKS[1]) end
+  if u.cost then return u.cost(rank, MN.Pick(pickIndex or 1) or MN.PICKS[1]) end
   return u.costs[rank]
 end
 -- pick power with the Whetstone
 function MN.Power(pickIndex, whet)
-  local p = MN.PICKS[pickIndex or 1] or MN.PICKS[1]
+  local p = MN.Pick(pickIndex or 1) or MN.PICKS[1]
   return p.power * (1 + MN.N.WHET * min(MN.N.WHET_MAX, max(0, whet or 0)))
 end
 -- the pick made for layer L (the Old Kobold Pick for the Topsoil and the Copper Seams)
 function MN.HomePick(L)
-  for _, p in ipairs(MN.PICKS) do if p.home >= (L or 1) then return p end end
-  return MN.PICKS[#MN.PICKS]
+  local _, p = MN.PickFor(L or 1)
+  return p
 end
 -- (v2) there is no "too hard": a block takes its ceil(H / power) swings, however many.
 -- the pick a layer's first-reach TapCoins wait for: a pick at most one layer behind it (its home layer L - 1
 -- or deeper). The Old Kobold Pick pays the Copper Seams and the Deadmines; Silver Stream waits for the
 -- Miner's Pick, Blackrock Depths for the Titan-Forged Pick, the Magma Halls for the Shadowforge Pick and the
--- Molten Core for the Magmaforged Pick.
+-- Molten Core for the Magmaforged Pick; (v2, step 5) Deep 1 for the Core Splitter, Deep k for Deep k - 1's pick.
 function MN.LayerCoinsPick(L)
-  for i, p in ipairs(MN.PICKS) do if p.home >= (L or 1) - 1 then return i, p end end
-  return #MN.PICKS, MN.PICKS[#MN.PICKS]
+  L = floor(tonumber(L) or 1)
+  if L - 1 <= NAMED then
+    for i, p in ipairs(MN.PICKS) do if p.home >= L - 1 then return i, p end end
+  end
+  return MN.PickFor(L - 1)
 end
 
 ---------------------------------------------------------------- things a cat places (right-click)
@@ -636,6 +911,26 @@ MN.ABOUT = {
   mn_candle = "Lights your tunnels and shows ore. Right-click near your cat to place one.",
   mn_lantern = "Lights more than a candle. Right-click near your cat to place one.",
 }
+-- (v2, step 5) the Deeps' goods: what each is for (worked out from the Deep, MN.USES and MN.USES_SHORT ask here)
+for _, T in ipairs(MN.DEEP_THEMES) do
+  MN.USES[T.gem] = "the " .. T.pick .. " every time the " .. T.name .. " come round, the claim foreman's crates"
+  MN.USES_SHORT[T.gem] = "Deep picks, crates"
+end
+local function deepUse(key, short)
+  local k, kind = MN.DeepOf(key)
+  if not k then return nil end
+  local pick = MN.Pick(MN.NAMED_PICKS + k)
+  local next = MN.Pick(MN.NAMED_PICKS + k + 1)
+  local prev = MN.Pick(MN.NAMED_PICKS + k - 1)
+  if kind == "ore" then return MN.MAT[MN.DeepMatKey(k, "bar")].plural .. (short and "" or " at the Dwarven Forge") end
+  if kind == "bar" then
+    return (pick and ("the " .. pick.name) or "a Deep pick") .. (short and ", crates" or ", the claim foreman's crates and Commissions")
+  end
+  if short then return "Cut Stone, a pick, the Whetstone" end
+  return "Cut Stone, " .. (next and ("the " .. next.name) or "the next pick") .. ", the Whetstone of " .. (prev and ("the " .. prev.name) or "the Core Splitter")
+end
+setmetatable(MN.USES, { __index = function(_, key) return deepUse(key, false) end })
+setmetatable(MN.USES_SHORT, { __index = function(_, key) return deepUse(key, true) end })
 function MN.UseLine(key)
   local a = MN.ABOUT[key]
   if a then return a end
@@ -690,6 +985,7 @@ function MN.CampLevel(sv, key)
 end
 -- the next goal: name, cost (mat -> n), kind, the goal row and its project key (MineCamp.lua); nil when
 -- everything is done
+local DEEP_GOAL = { "pick", 0 }
 function MN.NextGoal(sv)
   for _, g in ipairs(MN.GOALS) do
     if g[1] == "pick" then
@@ -702,11 +998,17 @@ function MN.NextGoal(sv)
       if lv and MN.CampLevel(sv, g[2]) < g[3] then return lv.name, lv.cost, "build", g, lv.pkey end
     end
   end
+  -- (v2, step 5) then the Deep picks, one after another without end
+  local have = type(sv) == "table" and type(sv.up) == "table" and tonumber(sv.up.pick) or 1
+  local pick = MN.Pick(max(MN.NAMED_PICKS, floor(have)) + 1)
+  if pick then return pick.name, pick.cost, "pick", DEEP_GOAL, pick.pkey end
   return nil
 end
 -- a cost table's rows in a fixed order (by MN.MATS order, then the goods from outside the mine a decor
 -- piece takes, by name): fills list with { key, n } rows, returns the count
 local OTHER = {}
+local KIND_ORDER = { ore = 1, bar = 2, stone = 3 }
+local function deepOrder(key) local k, kind = MN.DeepOf(key); return k * 4 + KIND_ORDER[kind] end
 function MN.CostRows(cost, list)
   local k = 0
   if type(cost) == "table" then
@@ -717,6 +1019,23 @@ function MN.CostRows(cost, list)
         local row = list[k]
         if not row then row = {}; list[k] = row end
         row[1], row[2] = m.key, n
+      end
+    end
+    -- (v2, step 5) a Deep's goods: by Deep, then ore, bar, stone
+    local nd = 0
+    for key in pairs(cost) do if MN.DeepOf(key) then nd = nd + 1; OTHER[nd] = key end end
+    if nd > 0 then
+      for i = 2, nd do
+        local x, j = OTHER[i], i - 1
+        while j >= 1 and deepOrder(OTHER[j]) > deepOrder(x) do OTHER[j + 1] = OTHER[j]; j = j - 1 end
+        OTHER[j + 1] = x
+      end
+      for i = 1, nd do
+        k = k + 1
+        local row = list[k]
+        if not row then row = {}; list[k] = row end
+        row[1], row[2] = OTHER[i], cost[OTHER[i]]
+        OTHER[i] = nil
       end
     end
     local no = 0

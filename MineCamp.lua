@@ -71,6 +71,52 @@ refine("lantern", "mason", 1, { mn_bar_iron = 1, mn_glass = 1, mn_coal = 1 },   
 for _, r in ipairs(MN.REFINE) do
   if not r.name then local m = MN.MAT[r.out]; r.name = m and m.name or r.out end
 end
+-- (v2, step 5) each Deep's bars (one ore a bar, at the Dwarven Forge) and its stone cut into Cut Stone (one for one,
+-- at the Mason's Bench), made when first asked for: MN.REFINE_BY_KEY["bar_d6"], ["cut_d6"]. MN.REFINE keeps the
+-- fixed list; MN.DeepRefines(k) gives a Deep's two.
+local deepRefine, deepRefineN = {}, 0
+local function buildDeepRefine(key)
+  local kind, k = key:match("^(%a+)_d(%d+)$")
+  k = tonumber(k)
+  if not k or k < 1 or k > MN.DEEP_LAST or (kind ~= "bar" and kind ~= "cut") then return nil end
+  local r
+  if kind == "bar" then
+    local out = MN.DeepMatKey(k, "bar")
+    r = { key = key, station = "smelter", lvl = 3, ins = { [MN.DeepMatKey(k, "ore")] = 1 }, out = out, n = 1, deep = k }
+    r.name = MN.MAT[out].name
+  else
+    local st = MN.DeepMatKey(k, "stone")
+    r = { key = key, station = "mason", lvl = 1, ins = { [st] = 1 }, out = "mn_cutstone", n = 1, deep = k }
+    r.name = "Cut Stone from " .. MN.MAT[st].name
+  end
+  return r
+end
+setmetatable(MN.REFINE_BY_KEY, { __index = function(t, key)
+  if type(key) ~= "string" then return nil end
+  local r = deepRefine[key]
+  if r then return r end
+  r = buildDeepRefine(key)
+  if r then
+    if deepRefineN >= 512 then deepRefine, deepRefineN = {}, 0 end
+    deepRefine[key] = r
+    deepRefineN = deepRefineN + 1
+  end
+  return r
+end })
+function MN.DeepRefines(k) return MN.REFINE_BY_KEY["bar_d" .. k], MN.REFINE_BY_KEY["cut_d" .. k] end
+-- the first recipe that makes a good (a Deep's bar: its own)
+local FIRST_BY_OUT
+function MN.RefineFor(out)
+  if not FIRST_BY_OUT then
+    FIRST_BY_OUT = {}
+    for _, r in ipairs(MN.REFINE) do if not FIRST_BY_OUT[r.out] then FIRST_BY_OUT[r.out] = r end end
+  end
+  local r = FIRST_BY_OUT[out]
+  if r then return r end
+  local k, kind = MN.DeepOf(out)
+  if k and kind == "bar" then return MN.REFINE_BY_KEY["bar_d" .. k] end
+  return nil
+end
 
 ---------------------------------------------------------------- decor (design 7.5: ten pieces, looks only)
 -- bp: the blueprint a landmark chest gives (MN.LANDMARKS); station, lvl: where it is made. max: how many
@@ -123,6 +169,23 @@ for i, p in ipairs(MN.PICKS) do
     project({ pkey = p.pkey, kind = "pick", pick = i, name = p.name, cost = p.cost })
   end
 end
+-- (v2, step 5) a Deep pick's project ("p:9" is Deep 1's pick) is made when first asked for (MN.PROJECTS keeps the
+-- fixed ones, so a loop over it never meets a Deep pick: TCF:MineAsked asks for the next one on its own)
+local deepProj, deepProjN = {}, 0
+setmetatable(MN.PROJECTS, { __index = function(_, pkey)
+  if type(pkey) ~= "string" then return nil end
+  local i = tonumber(pkey:match("^p:(%d+)$"))
+  if not i or i <= MN.NAMED_PICKS then return nil end
+  local p = MN.Pick(i)
+  if not p then return nil end
+  local def = deepProj[i]
+  if def and def.name == p.name then return def end
+  if deepProjN >= 256 then deepProj, deepProjN = {}, 0 end
+  def = { pkey = pkey, kind = "pick", pick = i, name = p.name, cost = p.cost, deep = p.deep }
+  deepProj[i] = def
+  deepProjN = deepProjN + 1
+  return def
+end })
 for _, u in ipairs(MN.UPGRADES) do
   u.pkeys = {}
   for rank = 1, u.ranks do
@@ -146,8 +209,7 @@ end
 -- the cost of a project as it stands (the Whetstone's follows the pick)
 function MN.ProjectCost(sv, def)
   if def.kind == "upgrade" and def.up.key == "whet" then
-    local pick = MN.PICKS[(sv.up and sv.up.pick) or 1] or MN.PICKS[1]
-    return MN.WHET_COSTS[pick.key][def.rank]
+    return MN.WhetCost((MN.PickOf(sv)), def.rank)
   end
   return def.cost
 end
@@ -181,8 +243,8 @@ function MN.Project(sv, pkey)
   elseif k == "pick" then
     local have = tonumber(sv.up and sv.up.pick) or 1
     if have >= def.pick then return def, "done" end
-    if have < def.pick - 1 then return def, "Make the " .. MN.PICKS[def.pick - 1].name .. " first." end
-    local need = MN.PICKS[def.pick].smelter or 1
+    if have < def.pick - 1 then return def, "Make the " .. MN.Pick(def.pick - 1).name .. " first." end
+    local need = MN.Pick(def.pick).smelter or 1
     if MN.CampLevel(sv, "smelter") < need then return def, "Made at " .. MN.LevelName("smelter", need) .. "." end
   elseif k == "upgrade" then
     local u = def.up
@@ -312,7 +374,7 @@ end
 -- (M5 review) what the NEXT build or pick still needs (key -> n): what is still to hand in, and the inputs
 -- of the goods it is short of (each from its first recipe, the last-made goods first, so Steel adds its Iron
 -- Bars before the Iron Bars add their ore). skip: a good whose own inputs are left out (the one being made).
-local NEED, FIRST = {}, nil
+local NEED, FIRST, DEEPBARS = {}, nil, {}
 local function nextNeeds(sv, mats, skip)
   for k in pairs(NEED) do NEED[k] = nil end
   local _, cost, _, _, pkey = MN.NextGoal(sv)
@@ -324,6 +386,18 @@ local function nextNeeds(sv, mats, skip)
   if not FIRST then
     FIRST = {}
     for _, r in ipairs(MN.REFINE) do if not FIRST[r.out] then FIRST[r.out] = r end end
+  end
+  -- (v2, step 5) a Deep's bars, from their own ore (nothing else is made from them)
+  local nb = 0
+  for k2 in pairs(NEED) do
+    local dk, kind = MN.DeepOf(k2)
+    if dk and kind == "bar" and k2 ~= skip then nb = nb + 1; DEEPBARS[nb] = k2 end
+  end
+  for j = 1, nb do
+    local k2 = DEEPBARS[j]
+    DEEPBARS[j] = nil
+    local short = NEED[k2] - floor(mats[k2] or 0)
+    if short > 0 then local ok = MN.DeepMatKey((MN.DeepOf(k2)), "ore"); NEED[ok] = (NEED[ok] or 0) + short end
   end
   for i = #MN.REFINE, 1, -1 do
     local r = MN.REFINE[i]
@@ -511,6 +585,13 @@ if TCF.RegisterTestBoost then
   R("Mine", "minecampreset", "Mine: reset the camp (a tent again, nothing handed in)", function(self)
     local sv = self:MineState()
     MN.CampDefaults(sv)
+    TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
+  end)
+  -- (v2, step 5) back to the Core Splitter: every Deep pick to make again (their goods stay in the Bag)
+  R("Mine", "minedeepreset", "Mine: back to the Core Splitter (the Deep picks again)", function(self)
+    local up = self:MineState().up
+    if up.pick <= MN.NAMED_PICKS then return false end
+    up.pick, up.whet = MN.NAMED_PICKS, 0
     TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
   end)
   R("Mine", "minepickreset", "Mine: back to the Old Kobold Pick, no upgrades", function(self)

@@ -112,7 +112,7 @@ function Miner:Supported(r, c)
   return MN.Solid(cl:Cell(r + 1, c)) or cl:Ladder(r, c) or cl:Ladder(r + 1, c)
 end
 function Miner:Up() return self.sv.up end
-function Miner:Pick() return MN.PICKS[self.sv.up.pick] or MN.PICKS[1] end
+function Miner:Pick() return MN.Pick(self.sv.up.pick) or MN.PICKS[1] end
 function Miner:Power() local up = self.sv.up; return MN.Power(up.pick, up.whet) end
 -- seconds a swing: the Strong Haft, and 10% faster for a Mining-family cat (Warrior, Paladin)
 function Miner:SwingTime()
@@ -457,10 +457,18 @@ function Miner:Reach(L)
 end
 -- (v2) the TapCoins layer L still has to pay this account (0: none, or paid already)
 function TCF.MineLayerCoinsDue(T, L)
-  local coins = MN.LAYER_COINS[L] or 0
+  local coins = MN.LayerCoins(L)
   local db = T and T.db
   if coins > 0 and type(db) == "table" and type(db.mineLayerCoins) == "table" and db.mineLayerCoins[L] then return 0 end
   return coins
+end
+-- (v2, step 5) the deepest layer a save has reached (the Deeps go on, so the loops over reached layers stop here)
+function MN.ReachedMax(sv)
+  local top = 1
+  if type(sv) == "table" and type(sv.reached) == "table" then
+    for k, v in pairs(sv.reached) do if v == true and type(k) == "number" and k > top then top = k end end
+  end
+  return top
 end
 -- the mine's pick is good enough for layer L's TapCoins
 function MN.LayerCoinsReady(sv, L)
@@ -484,7 +492,7 @@ end
 function TCF:MineLayerCoinsWaiting()
   local sv = type(self.db) == "table" and type(self.db.mine) == "table" and self.db.mine or nil
   if not sv or type(sv.reached) ~= "table" then return nil end
-  for L = 2, #MN.LAYERS do
+  for L = 2, MN.ReachedMax(sv) do
     if sv.reached[L] == true then
       local coins = TCF.MineLayerCoinsDue(self, L)
       if coins > 0 and not MN.LayerCoinsReady(sv, L) then
@@ -501,13 +509,13 @@ function TCF:MinePayWaitingLayers()
   local sv = type(self.db) == "table" and type(self.db.mine) == "table" and self.db.mine or nil
   if not sv or type(sv.reached) ~= "table" then return 0 end
   local total = 0
-  for L = 2, #MN.LAYERS do
+  for L = 2, MN.ReachedMax(sv) do
     if sv.reached[L] == true and MN.LayerCoinsReady(sv, L) then
       local paid = TCF.MinePayLayer(self, L)
       if paid > 0 then
         total = total + paid
         if self.Print then
-          self:Print(string.format("Your %s pays the TapCoins for %s: +%s TapCoins.", (MN.PICKS[sv.up.pick] or MN.PICKS[1]).name,
+          self:Print(string.format("Your %s pays the TapCoins for %s: +%s TapCoins.", (MN.PickOf(sv)).name,
             MN.LayerInText(L), TCF.Commas(paid)), true)
         end
         local m = self.miner
@@ -673,10 +681,11 @@ function Miner:Break(r, c, id)
   elseif d.kind == "ore" then
     local _, rich = cl.world:Base(r, c)
     local double = rich and MN.ORE_DOUBLE_RICH or MN.ORE_DOUBLE
-    self:Give(d.drop[1], MN.CellRoll(seed, r, c, 1) < double and 2 or 1, r, c)
-    if MN.CellRoll(seed, r, c, 2) < MN.ORE_STONE then self:Give(MN.LAYERS[L].stone, 1, r, c) end
+    self:Give(MN.DropKey(d, L), MN.CellRoll(seed, r, c, 1) < double and 2 or 1, r, c)
+    if MN.CellRoll(seed, r, c, 2) < MN.ORE_STONE then self:Give(MN.Layer(L).stone, 1, r, c) end
   else
-    if d.drop then self:Give(d.drop[1], d.drop[2], r, c) end
+    -- (v2, step 5) a Deep's rock drops that Deep's own stone (MN.DropKey)
+    if d.drop then self:Give(MN.DropKey(d, L), d.drop[2], r, c) end
     if d.drop2 then self:Give(d.drop2[1], d.drop2[2], r, c) end
     if d.kind ~= "fill" then
       if d.extra and MN.CellRoll(seed, r, c, 3) < d.extra[2] then self:Give(d.extra[1], 1, r, c) end
@@ -884,14 +893,17 @@ if TCF.RegisterTestBoost then
     local s = self:ProfState()
     for _, m in ipairs(MN.MATS) do s.mats[m.key] = (s.mats[m.key] or 0) + 5000 end
   end, { all = true })
+  -- (v2, step 5) every pick up to the one made for the deepest layer reached (the Core Splitter at least)
   R("Mine", "minepicks", "Mine: every pick and upgrade", function(self)
-    local up = self:MineState().up
-    up.pick, up.whet, up.lamp, up.haft = #MN.PICKS, N.WHET_MAX, #N.LIGHT - 1, #N.HAFT - 1
+    local sv = self:MineState()
+    local up = sv.up
+    up.pick = max(up.pick, MN.NAMED_PICKS, (MN.PickFor(MN.ReachedMax(sv))))
+    up.whet, up.lamp, up.haft = N.WHET_MAX, #N.LIGHT - 1, #N.HAFT - 1
     self:MinePayWaitingLayers()
   end, { all = true })
   R("Mine", "minepicknext", "Mine: next pick", function(self)
     local up = self:MineState().up
-    if up.pick >= #MN.PICKS then return false end
+    if up.pick >= MN.PICK_MAX then return false end
     up.pick, up.whet = up.pick + 1, 0
     self:MinePayWaitingLayers()
   end)
@@ -909,7 +921,7 @@ if TCF.RegisterTestBoost then
     local m = self:Miner()
     local c = m.c
     local L = m.r >= 0 and m.claim:LayerAt(m.r, c) or 0
-    if L >= #MN.LAYERS then m:Teleport(SURFACE, MN.CAMP_COL); return end
+    if not MN.Layer(L + 1) then m:Teleport(SURFACE, MN.CAMP_COL); return end
     local tops = m.claim.world.tops
     local r = L + 1 >= 2 and tops[L + 1][c] + 1 or 1
     c = clearColumn(m.claim, c, r - 1, r)
@@ -937,6 +949,36 @@ if TCF.RegisterTestBoost then
   -- (v2, step 4) the two layers under Blackrock Depths, the same way
   R("Mine", "minemagma", "Mine: down to the Magma Halls", function(self) shaftTo(self:Miner(), 8) end)
   R("Mine", "minecore", "Mine: down to the Molten Core", function(self) shaftTo(self:Miner(), 9) end)
+  -- (v2, step 5) the Deeps: straight to Deep 1, or to the next Deep under the cat (a laddered shaft from the grass, as
+  -- above; past a few Deeps a short shaft from the Deep's own top, since a shaft hundreds of rows long is no use)
+  local function deepShaft(m, L)
+    local top = m.claim.world:Top(L, m.c)
+    if top < 600 then shaftTo(m, L); return end
+    local c = clearColumn(m.claim, m.c, top - 4, top + 3)
+    local r = m.claim.world:Top(L, c) + 1
+    for dr = r - 4, r do m.claim:SetDug(dr, c, true); m.claim:SetItem(dr, c, nil); m.claim:SetLadder(dr, c, true) end
+    m:Teleport(r, c)
+  end
+  R("Mine", "minedeep1", "Mine: down to Deep 1", function(self) deepShaft(self:Miner(), MN.NAMED + 1) end)
+  R("Mine", "minedeepnext", "Mine: next Deep down", function(self)
+    local m = self:Miner()
+    local L = m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 0
+    deepShaft(m, max(MN.NAMED + 1, L + 1))
+  end)
+  R("Mine", "minedeep10", "Mine: ten Deeps down", function(self)
+    local m = self:Miner()
+    local L = m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 0
+    deepShaft(m, max(MN.NAMED + 1, L + 10))
+  end)
+  -- (v2, step 5) 5,000 of each good of the Deep the cat is in (or Deep 1 above it)
+  R("Mine", "minedeepgoods", "Mine: +5,000 of this Deep's goods", function(self)
+    local m = self:Miner()
+    local L = m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 0
+    local lay = MN.Layer(max(MN.NAMED + 1, L))
+    local s = self:ProfState()
+    for _, key in ipairs({ lay.oreMat, lay.barMat, lay.stone, lay.gemMat }) do s.mats[key] = (s.mats[key] or 0) + 5000 end
+    TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
+  end)
   -- (v2, step 4) the endless width: the cat stands in the next sideways landmark's room east of it, in its layer
   -- (on the grass: the Topsoil's), its chest beside it
   R("Mine", "mineside", "Mine: to the next sideways landmark east", function(self)
@@ -961,7 +1003,7 @@ if TCF.RegisterTestBoost then
     for cls in pairs(type(db.classData) == "table" and db.classData or {}) do classes[#classes + 1] = cls end
     for _, cls in ipairs(classes) do
       local mats = self:ProfState(cls).mats
-      for k in pairs(mats) do if MN.MAT[k] then mats[k] = nil end end
+      for k in pairs(mats) do if rawget(MN.MAT, k) or MN.DeepOf(k) then mats[k] = nil end end
     end
     self:MineForget()
     TCF.mineCampRev = (TCF.mineCampRev or 0) + 1

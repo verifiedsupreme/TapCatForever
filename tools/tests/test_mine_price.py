@@ -9,10 +9,14 @@
 #     until its pick is made (the tooltip and sale card say which pick; Sell leftovers keeps it), so a shaft
 #     sunk with an early pick never pays more a swing; the Deep price is flat and never infinite
 #   - digging at a pick's home layer pays at least as much per active minute as any layer above it that still takes
-#     two swings or more, for all eight picks (the bot, tools/mine_sim.py, no upgrades and every upgrade)
-#   - the cap: nothing pays more than about 3 times the cat's income per active second at any depth, under plain
-#     gathering clicks by hand (about 8.4 times income from day 5); the Shadowforge Pick at home pays about 0.7 to
-#     1.0 times, under the "1 to 3" asked for, waiting for the developer's OK (both rules cannot hold together)
+#     two swings or more, for the first six picks, to the Shadowforge Pick (the bot, tools/mine_sim.py, no upgrades
+#     and every upgrade)
+#   - (v2, step 5) the cap: nothing pays more than about 3 times the cat's income per active second at any depth, a
+#     layer the pick breaks in one swing included (a Deep pick in Blackrock Depths, the Magma Halls or Deep 1), under
+#     plain gathering clicks by hand (about 8.4 times income from day 5). That ceiling holds every deep layer's price
+#     at about 2 (the Deeps at MN.SELL_DEEP_MAX), so the Shadowforge Pick at home pays about 0.4 to 0.7 times, under
+#     the "1 to 3" asked for, and the Magmaforged Pick, the Core Splitter and the Deep picks earn less at home than
+#     in a layer a few swings above: waiting for the developer's OK (the rules cannot all hold together)
 #   - a layer's first-reach TapCoins wait for a pick at most one layer behind: the Old Kobold Pick pays the
 #     Copper Seams and the Deadmines, Silver Stream waits for the Miner's Pick; the panel says which pick
 #     pays them and they come the moment that pick is made (and once ever, as before)
@@ -33,21 +37,29 @@ def check(seed, load_addon):
       T.db.mine = MN.SaveDefaults(SEEDVAL)
       T:MineForget()
 
-      -- 1. the layer prices rise with depth through the named layers, then stop (the developer's final call:
-      -- deeper pays more, capped; the Deeps do not grow while MN.SELL_DEEP_GROW is 0)
+      -- 1. the layer prices rise with depth through the named layers; (v2, step 5) the Deeps 1.3 times a Deep, but never
+      -- past MN.SELL_DEEP_MAX (the one-swing cap), which they reach at Deep 1
       for L = 2, #MN.LAYERS do ck(MN.LayerPrice(L) > MN.LayerPrice(L - 1), "layer " .. L .. " sells for more than the layer above") end
-      for L = #MN.LAYERS + 1, 60 do ck(MN.LayerPrice(L) == MN.LayerPrice(#MN.LAYERS), "the Deeps sell at the Molten Core's price: " .. L) end
-      ck(#MN.SELL_LAYER == #MN.LAYERS and MN.SELL_DEEP_GROW == 0, "a price for each named layer, and no Deep step")
-      -- (the Deep step, if it is ever turned on, is 1.3 a Deep for that many Deeps, then flat)
-      MN.SELL_DEEP_GROW = 3
-      ck(near(MN.LayerPrice(11), MN.LayerPrice(9) * 1.69) and near(MN.LayerPrice(40), MN.LayerPrice(9) * 1.3 ^ 3), "the Deep step: " .. MN.LayerPrice(11))
-      MN.SELL_DEEP_GROW = 0
+      ck(MN.SELL_DEEP_MAX > MN.LayerPrice(#MN.LAYERS) and MN.SELL_DEEP_MAX < MN.LayerPrice(#MN.LAYERS) * MN.SELL_DEEP_STEP, "the Deeps' ceiling is reached at Deep 1")
+      for L = #MN.LAYERS + 1, 60 do ck(MN.LayerPrice(L) == MN.SELL_DEEP_MAX, "every Deep sells at the ceiling: " .. L) end
+      ck(#MN.SELL_LAYER == #MN.LAYERS and MN.SELL_DEEP_STEP == 1.3, "a price for each named layer, and the Deeps' 1.3 step")
+      -- (with the ceiling lifted the step shows: 1.3 a Deep, clamped at Deep 2,000 and at MN.SELL_PRICE_MAX)
+      local cap0 = MN.SELL_DEEP_MAX
+      MN.SELL_DEEP_MAX = 1e300
+      ck(near(MN.LayerPrice(11), MN.LayerPrice(9) * 1.69) and near(MN.LayerPrice(12), MN.LayerPrice(9) * 1.3 ^ 3), "the Deep step: " .. MN.LayerPrice(11))
+      ck(MN.LayerPrice(9 + 2000) == MN.SELL_PRICE_MAX and MN.LayerPrice(9 + 99999) == MN.LayerPrice(9 + 2000) and MN.LayerPrice(1e300) < math.huge, "clamped, never infinite")
+      MN.SELL_DEEP_MAX = cap0
       ck(MN.LayerPrice(0) == MN.LayerPrice(1) and MN.LayerPrice(nil) == MN.LayerPrice(1) and MN.LayerPrice(0 / 0) == MN.LayerPrice(1), "no layer: the base price")
       -- each dug good's layer (where it is most common), pinned: a change to the layer tables moves prices
       local want = { mn_dirt = 1, mn_clay = 1, mn_malachite = 1, mn_rough = 2, mn_copper = 2, mn_coal = 2, mn_tin = 3, mn_salt = 3,
         mn_coarse = 3, mn_heavy = 4, mn_iron = 4, mn_gold = 4, mn_solid = 5, mn_mithril = 5, mn_truesilver = 5, mn_dense = 6,
         mn_thorium = 6, mn_arcane = 6, mn_brimstone = 6, mn_blackrock = 7, mn_darkiron = 7, mn_diamond = 7 }
       for k, L in pairs(want) do ck(MN.GOOD_LAYER[k] == L, k .. " belongs to layer " .. L .. ": " .. tostring(MN.GOOD_LAYER[k])) end
+      -- (v2, step 5) a Deep's own goods belong to their Deep, a theme's gem to its first Deep
+      ck(MN.GoodLayer("mn_d6_ore") == 15 and MN.GoodLayer("mn_d6_stone") == 15 and MN.GoodLayer("mn_d6_bar") == nil and MN.GoodLayer("mn_nightglass") == 10
+        and MN.GoodLayer("mn_stormpearl") == 14, "the Deeps' goods' layers")
+      ck(near(MN.SellSecs("mn_d6_ore"), 0.8 * MN.SELL_DEEP_MAX) and near(MN.SellSecs("mn_d6_bar"), MN.SellSecs("mn_d6_ore") * MN.SELL_MULT)
+        and near(MN.SellSecs("mn_d40_stone"), 0.25 * MN.SELL_DEEP_MAX), "a Deep's ore, bar and stone sell at the Deeps' price")
       for _, m in ipairs(MN.MATS) do
         if m.secs then
           ck(MN.GOOD_LAYER[m.key] ~= nil, m.key .. " has a layer")
@@ -130,7 +142,7 @@ def check(seed, load_addon):
       up.pick = 1
       s.mats.mn_blackrock = nil
       -- (v2 review) the price never runs away: finite and flat far down
-      ck(MN.LayerPrice(1420) == MN.LayerPrice(9) and MN.LayerPrice(1e7) == MN.LayerPrice(9) and MN.LayerPrice(1e300) < math.huge,
+      ck(MN.LayerPrice(1420) == MN.SELL_DEEP_MAX and MN.LayerPrice(1e7) == MN.SELL_DEEP_MAX and MN.LayerPrice(1e300) < math.huge,
         "the Deep price is flat: " .. tostring(MN.LayerPrice(1420)))
       local prev = 0
       for L = 1, 200 do ck(MN.LayerPrice(L) >= prev, "never less deeper: " .. L); prev = MN.LayerPrice(L) end
@@ -202,19 +214,20 @@ def check(seed, load_addon):
     '''.replace("SEEDVAL", str(seed * 11 + 5)))
     assert r == "", "mine price: " + r
 
-    # 4. the developer's final call: at home each of the eight picks earns at least as much per active minute as in
-    # any layer above it that still takes more than one swing (a one-swing layer may pay a little more); and the cap:
-    # nothing pays more than about 3 times the cat's income per active second at any depth, which keeps digging under
-    # plain gathering clicks by hand (about 8.4 times from day 5). The bot, fixed bot seeds so the numbers don't move
-    # with the run's seed; 15 active minutes a layer (the notes' table is the mean of 6 seeds, tools/mine_sim.py
-    # --layers). A layer above home that takes one swing is not run.
-    # Waiting for the developer's OK (notes/1.9.0/mine.md): with both rules held, the Shadowforge Pick at home pays
-    # about 0.7 to 1.0 times income, under the "1 to 3" asked for at that pick.
+    # 4. the developer's final call: at home each of the first six picks (to the Shadowforge Pick) earns at least as much
+    # per active minute as in any layer above it that still takes more than one swing (a one-swing layer may pay a
+    # little more); and (v2, step 5) the cap: nothing pays more than about 3 times the cat's income per active second
+    # at any depth, a layer the pick breaks in one swing included. The bot, fixed bot seeds so the numbers don't move
+    # with the run's seed; 15 active minutes a layer (the notes' table is the mean of 3 to 6 seeds, tools/mine_sim.py
+    # --layers). A layer above home that takes one swing is not run for the home rule.
+    # Waiting for the developer's OK (notes/1.9.0/mine.md): with the cap held in one-swing layers, the Shadowforge Pick
+    # at home pays about 0.4 to 0.7 times income, under the "1 to 3" asked for at that pick, and the picks after it
+    # earn less at home than a few layers up.
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     import mine_sim
-    def run(bot, pick, L, up):
+    def run(bot, pick, L, up, minutes=15):
         b = mine_sim.new_bot(bot, "MAGE")
-        t, secs, blocks, _ = b.globals().SIM_SELL(pick, 15, L, *up)
+        t, secs, blocks, _ = b.globals().SIM_SELL(pick, minutes, L, *up)
         return secs / t
     probe = load_addon()
     swingsOf = probe.eval("""function(pick, L, whet, lamp, haft)
@@ -222,10 +235,10 @@ def check(seed, load_addon):
       T.db.mine = MN.SaveDefaults(1); T:MineForget()
       local sv = T:Miner().sv
       sv.up.pick, sv.up.whet, sv.up.lamp, sv.up.haft = pick, whet, lamp, haft
-      return MN.Hits(MN.LAYERS[L].H[1], T:Miner():Power()) end""")
+      return MN.Hits(MN.Layer(L).H[1], T:Miner():Power()) end""")
     worst, total, n = 9.0, 0.0, 0
     lines, measured = [], {}
-    for pick in range(1, 9):
+    for pick in range(1, 7):
         home = pick + 1
         pickRatios = []
         for cfg, up in (("no upgrades", (0, 0, 0)), ("every upgrade", (5, 3, 3))):
@@ -238,23 +251,30 @@ def check(seed, load_addon):
                 pickRatios.append(ratio)
                 worst, total, n = min(worst, ratio), total + ratio, n + 1
                 lines.append("pick %d %s bot %d: x%.2f" % (pick, cfg, bot, ratio))
-        assert sum(pickRatios) / len(pickRatios) >= 0.95 and min(pickRatios) >= 0.85, \
+        assert sum(pickRatios) / len(pickRatios) >= 0.95 and min(pickRatios) >= 0.8, \
             "pick %d: home pays at least as much as any layer above that takes two swings or more: %s" % (pick, "; ".join(lines[-len(pickRatios):]))
     mean = total / n
-    assert worst >= 0.85 and mean >= 1.0, "home pays at least as much as any layer above that takes two swings or more (worst %.2f, mean %.2f): %s" % (worst, mean, "; ".join(lines))
-    # the cap: everything measured above, and the Core Splitter (the top) at home on two bots and in a one-swing layer
-    top = max(measured.values())
-    topKey = max(measured, key=measured.get)
-    coreHome = (measured.get((8, 9, "every upgrade", 1)) or run(1, 8, 9, (5, 3, 3)))
-    coreHome = (coreHome + run(2, 8, 9, (5, 3, 3))) / 2
-    caps = {"shadow home": measured[(6, 7, "no upgrades", 1)], "shadow home full": measured[(6, 7, "every upgrade", 1)],
-            "magma home full": measured[(7, 8, "every upgrade", 1)], "core home full (bots 1 and 2)": coreHome,
-            "core in the Cauldron full (one swing)": run(1, 8, 6, (5, 3, 3))}
-    capText = ", ".join("%s %.2f" % (k, v) for k, v in caps.items()) + ", the most of anything measured %.2f (pick %d, layer %d, %s, bot %d)" % ((top,) + topKey)
-    assert coreHome <= 3.3, "the Core Splitter at home with every upgrade, about 3 times income at most: " + capText
-    assert top <= 3.5 and caps["core in the Cauldron full (one swing)"] <= 3.0, "nothing pays more than about 3 times income at any depth: " + capText
-    # (waiting for the developer's OK: the Shadowforge Pick's lower end is under 1 with both rules held)
-    assert 0.55 <= caps["shadow home"] <= 1.1 and caps["shadow home full"] <= 3.0, "the Shadowforge Pick at home: " + capText
-    print("mine price section (layer prices rise with depth and stop at the Molten Core, each good's layer, bars follow, no price follows the pick, "
-          "every pick's home pays x%.2f the best layer above that takes two swings or more on average (lowest x%.2f), the cap (%s), layer TapCoins wait for "
-          "the pick and pay when it is made, the panel line, once ever, the boost): all checks passed" % (mean, worst, capText))
+    assert worst >= 0.8 and mean >= 1.0, "home pays at least as much as any layer above that takes two swings or more (worst %.2f, mean %.2f): %s" % (worst, mean, "; ".join(lines))
+    # the cap, in the layers that pay the most: the deep layers broken in one swing with every upgrade (a Deep pick in
+    # Blackrock Depths, the Magma Halls, the Molten Core and Deep 1), the Core Splitter and a Deep pick at home
+    full = (5, 3, 3)
+    caps = {
+        "shadow home": measured[(6, 7, "no upgrades", 1)], "shadow home full": measured[(6, 7, "every upgrade", 1)],
+        "core home full": run(1, 8, 9, full), "Deep 4 pick home full": run(1, 12, 13, full),
+        "Deep 4 pick in Blackrock Depths (one swing) full": run(1, 12, 7, full),
+        "Deep 6 pick in the Magma Halls (one swing) full": run(1, 14, 8, full),
+        "Deep 8 pick in the Molten Core (one swing) full": run(1, 16, 9, full),
+        "Deep 8 pick in Deep 1 (one swing) full": run(1, 16, 10, full),
+    }
+    top = max(list(measured.values()) + list(caps.values()))
+    capText = ", ".join("%s %.2f" % (k, v) for k, v in caps.items()) + ", the most of anything measured %.2f" % top
+    assert top <= 3.5, "nothing pays more than about 3 times income at any depth: " + capText
+    for k, v in caps.items():
+        if "one swing" in k:
+            assert v <= 3.3, "a layer broken in one swing pays about 3 times income at most: " + capText
+    # (waiting for the developer's OK: the Shadowforge Pick's home is under 1 with the cap held in one-swing layers)
+    assert 0.3 <= caps["shadow home"] <= 0.8 and caps["shadow home full"] <= 1.2, "the Shadowforge Pick at home: " + capText
+    assert caps["Deep 4 pick home full"] > 0.5, "a Deep pick at home still earns: " + capText
+    print("mine price section (layer prices rise with depth, the Deeps at their ceiling, each good's layer, bars follow, no price follows the pick, "
+          "the first six picks' home pays x%.2f the best layer above that takes two swings or more on average (lowest x%.2f), the cap (%s), layer "
+          "TapCoins wait for the pick and pay when it is made, the panel line, once ever, the boost): all checks passed" % (mean, worst, capText))

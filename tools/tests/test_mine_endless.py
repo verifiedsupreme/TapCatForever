@@ -9,7 +9,7 @@
 #   - endless width: every layer has the same rock, ore, seams and gems out at +/-40,000 as in the box (Clay in
 #     the Topsoil at -40,000), and no rare profession node outside the box; a sideways landmark with a chest in
 #     every layer every 512 columns past the box, opened like the others, with its content hook
-#   - the Magma Halls (rows 306-355) and the Molten Core (356-405), bedrock under them; their goods, bars at the
+#   - the Magma Halls (rows 306-355) and the Molten Core (356-405), the Deeps under them (step 5); their goods, bars at the
 #     Smelter, Cut Stone, prices, the Magmaforged Pick (36) and the Core Splitter (65) with the proposal's costs,
 #     the first-reach TapCoins 20,000 and 24,000 that wait for the pick one layer behind, the NEXT card after
 #     the Shadowforge Pick, the achievements, the uses outside the mine (work orders, the crate, Deep Haul, decor)
@@ -111,7 +111,7 @@ def check(seed, load_addon):
           if L < prev or L > prev + 1 then ok = false end
           prev = L
           local nominal = MN.LayerOfRow(r)
-          if L == nominal or math.abs(r - MN.LAYERS[math.max(L, nominal)].top) <= 4 then byRow = byRow + 1 end
+          if L == nominal or math.abs(r - MN.Layer(math.max(L, nominal)).top) <= 4 then byRow = byRow + 1 end
         end
         if ok then mono = mono + 1 end
       end
@@ -152,7 +152,8 @@ def check(seed, load_addon):
           ck(gems > 0, lay.short .. " at column " .. span[1] .. " has gems")
         end
       end
-      ck(A:Base(406, -40000) == B.bedrock and A:Base(5000, 40000) == B.bedrock, "bedrock under the Molten Core, far out too (until the Deeps)")
+      ck(A:LayerAt(420, -40000) == 10 and A:LayerAt(5000, 40000) == MN.LayerOfRow(5000) and BLOCKS[A:Base(5000, 40000)].kind ~= "bedrock"
+         or BLOCKS[A:Base(5001, 40000)].kind ~= "bedrock", "(v2, step 5) the Deeps under the Molten Core, far out too")
       -- the ore share far out is about the box's
       local function oreShare(w, c0, c1, L)
         local kinds = census(w, c0, c1)
@@ -164,7 +165,7 @@ def check(seed, load_addon):
       ck(math.abs(sFar / sBox - 1) < 0.35, string.format("Uldaman's ore far out is about the box's: %.3f %.3f", sFar, sBox))
 
       ------------------------------------------------ 5. sideways landmarks every 512 columns
-      ck(MN.SideLandmark(3, 0) == nil and MN.SideLandmark(3, -1) == nil and MN.SideLandmark(10, 5) == nil, "none in the 1.9.0 box (it has its own) or under the Molten Core")
+      ck(MN.SideLandmark(3, 0) == nil and MN.SideLandmark(3, -1) == nil and MN.SideLandmark(10, 5) ~= nil, "none in the 1.9.0 box (it has its own); (v2, step 5) the Deeps have them too")
       local rooms = 0
       for L = 1, #MN.LAYERS do
         for _, band in ipairs({ 1, -2, 78, -79 }) do
@@ -250,7 +251,7 @@ def check(seed, load_addon):
       sv.up.pick = 7
       ck(MN.NextGoal(sv) == "Core Splitter", "then the Core Splitter")
       sv.up.pick = 8
-      ck(MN.NextGoal(sv) == nil, "then nothing more until the Deeps")
+      ck(MN.NextGoal(sv) == "Obsidian Pick", "(v2, step 5) then the Deep picks, from the Obsidian Pick: " .. tostring(MN.NextGoal(sv)))
       -- the first-reach TapCoins: 20,000 and 24,000, each waiting for the pick one layer behind
       ck(MN.LAYER_COINS[8] == 20000 and MN.LAYER_COINS[9] == 24000, "20,000 and 24,000 TapCoins")
       ck(select(2, MN.LayerCoinsPick(8)).name == "Shadowforge Pick" and select(2, MN.LayerCoinsPick(9)).name == "Magmaforged Pick", "they wait for the Shadowforge and Magmaforged Picks")
@@ -285,7 +286,7 @@ def check(seed, load_addon):
       for k, n in pairs(P7.cost) do mats[k] = (mats[k] or 0) + n end
       local _, done = T:MineHandIn(P7.pkey)
       ck(done and sv3.up.pick == 7 and sv3.up.whet == 0, "the Magmaforged Pick is made at the camp")
-      ck(MN.UpgradeCost("whet", 1, 6).mn_scorched == 100 and MN.UpgradeCost("whet", 5, 7).mn_corestone == 500 and MN.UpgradeCost("whet", 2, 8).mn_corestone == 200,
+      ck(MN.UpgradeCost("whet", 1, 6).mn_scorched == 100 and MN.UpgradeCost("whet", 5, 7).mn_corestone == 500 and MN.UpgradeCost("whet", 2, 8).mn_d1_stone == 200,
         "the Whetstone takes the stone of the layer under the pick's home")
       -- uses outside the mine: the Thorium Brotherhood's orders, the crate, Deep Haul, the decor
       sv3.reached = {}
@@ -363,7 +364,7 @@ def check(seed, load_addon):
       local kept = 0
       for _, p in ipairs(dug) do if m2.claim:Dug(p[1], p[2]) and m2.claim:Cell(p[1], p[2]) == 0 and m2.claim:LayerAt(p[1], p[2]) == 9 then kept = kept + 1 end end
       ck(#dug == 6 and kept == 6 and m2.c < -39000, "digging far out in the Molten Core is kept: " .. kept .. " of " .. #dug .. " at column " .. m2.c)
-      ck(MN.Made(405, -40000) and not MN.Made(406, 0) and MN.Made(0, 999999), "made for good: rows 0 to 405 at any column")
+      ck(MN.Made(405, -40000) and MN.Made(406, 0) and MN.Made(0, 999999) and MN.Made(4000000, 5) and not MN.Made(-1, 0), "made for good: (v2, step 5) every row from the grass down, at any column")
 
       ------------------------------------------------ 9. plain player text
       local texts = {}

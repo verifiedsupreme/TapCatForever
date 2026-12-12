@@ -15,7 +15,7 @@
 -- Like the playfield, everything here is made once and pooled; nothing makes a frame or a table while
 -- the screen runs.
 local ADDON, TCF = ...
-local floor, ceil, min, max, abs, sin, pi = math.floor, math.ceil, math.min, math.max, math.abs, math.sin, math.pi
+local floor, ceil, min, max, abs, sin, pi, huge = math.floor, math.ceil, math.min, math.max, math.abs, math.sin, math.pi, math.huge
 
 TCF.UI = TCF.UI or {}
 local UM = TCF.UI.MINE
@@ -154,8 +154,10 @@ function UM.BuildPanel(v)
   for _, fs in ipairs({ v.pickName, v.pickSub, v.hitsHere, v.hitsBelow }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
   -- the layers, top to bottom, with a mark under the one the cat is in
   v.depthSegs = {}
-  local segW = floor(198 / #MN.LAYERS)
-  for i, L in ipairs(MN.LAYERS) do
+  -- (v2, step 5) the nine named layers, then one for the Deeps (in the colour of the Deep the cat is in)
+  local segW = floor(198 / (#MN.LAYERS + 1))
+  for i = 1, #MN.LAYERS + 1 do
+    local L = MN.LAYERS[i] or MN.Deep(1)
     local t = panel:CreateTexture(nil, "ARTWORK"); t:SetSize(segW - 2, 12); t:SetPoint("TOPLEFT", 8 + (i - 1) * segW, -263)
     t:SetColorTexture(L.color[1], L.color[2], L.color[3], 1)
     v.depthSegs[i] = t
@@ -642,6 +644,14 @@ function UM.PanelSig(m)
   s = s + (TCF.mineCampRev or 0) * 7.77
   local mats = bag()
   for i, mt in ipairs(MN.MATS) do s = s + (mats[mt.key] or 0) * (i + 0.5) end
+  -- (v2, step 5) a Deep pick's own goods (the NEXT bars)
+  local _, cost = MN.NextGoal(sv)
+  if cost then
+    for k in pairs(cost) do
+      local mt = rawget(MN.MAT, k)
+      if mt and mt.deep then s = s + (mats[k] or 0) * 0.731 end
+    end
+  end
   return s
 end
 function UM.PanelChanged(v, m)
@@ -678,7 +688,7 @@ end
 UM.HIT_LINE_CHARS = 36   -- a hit line's letters that fit in 200 px of the small font
 UM.HUD_LINE_CHARS = 80   -- (v2) the compact HUD's pick line: the letters that fit its 440 px
 function UM.LayerSwings(L, power)
-  local lay = MN.LAYERS[L]
+  local lay = MN.Layer(L)
   local id = MN.B[lay.rock[1][1]]
   return MN.Hits(MN.BlockH(id, lay.top, L), power), MN.Hits(MN.BlockH(id, lay.bottom, L), power)
 end
@@ -696,12 +706,12 @@ function UM.RefreshPanel()
   local mats = bag()
   -- the sign: where the cat is
   local L = m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 0
-  local Ld = MN.LAYERS[L]
-  local where = Ld and Ld.name or "At the camp"
+  local Ld = MN.Layer(L)
+  local where = Ld and MN.LayerTitle(L) or "At the camp"
   v:SetSign(nil, string.format("%s%s. Deepest: row %d", where, m.r >= 0 and (", row " .. m.r) or "", max(0, sv.stats.deepest)))
   -- (M5 review) at the camp (L 0) the layer below is the first one, the Elwynn Topsoil
-  local nb = MN.LAYERS[L + 1]
-  setText(v.where, nb and string.format("%s. Below: %s (row %d)", Ld and Ld.name or "The camp", nb.name, nb.top) or (Ld and Ld.name .. ". Bedrock below." or ""))
+  local nb = MN.Layer(L + 1)
+  setText(v.where, nb and string.format("%s. Below: %s (row %d)", Ld and MN.LayerTitle(L) or "The camp", MN.LayerTitle(L + 1), nb.top) or (Ld and Ld.name .. ". Bedrock below." or ""))
   -- NEXT
   local name, cost, _, _, pkey = MN.NextGoal(sv)
   local n = MN.CostRows(cost, costRows)
@@ -728,19 +738,19 @@ function UM.RefreshPanel()
   if UM.NextHandRefresh then UM.NextHandRefresh(pkey, min(n, #v.nextBars)) end
   -- the pick
   local up = sv.up
-  local pick = MN.PICKS[up.pick] or MN.PICKS[1]
+  local pick = MN.Pick(up.pick) or MN.PICKS[1]
   local power = m:Power()
   setText(v.pickName, pick.name)
   setText(v.pickSub, string.format("power %s, Whetstone %d of %d", (string.format("%.2f", power):gsub("0+$", ""):gsub("%.$", "")), up.whet, MN.N.WHET_MAX))
   local Lh = max(1, L)
-  local here = MN.LAYERS[Lh]
+  local here = MN.Layer(Lh)
   local rockId = MN.B[here.rock[1][1]]
   local rockName = MN.BLOCKS[rockId].name
   -- (v2) the swings the layer's rock takes, top to bottom: a block takes them however many
   local h1, h2 = UM.LayerSwings(Lh, power)
   setText(v.hitsHere, string.format("|cff70e070Here: %s.|r", UM.SwingsRange(h1, h2)))
   local hudPick, hudBelow = string.format("%s: %s %s", pick.name, rockName, UM.SwingsRange(h1, h2)), ""
-  local below = MN.LAYERS[Lh + 1]
+  local below = MN.Layer(Lh + 1)
   if below then
     local a, b = UM.LayerSwings(Lh + 1, power)
     local line = string.format("Below, %s: %s.", below.short or below.name, UM.SwingsRange(a, b))
@@ -759,18 +769,28 @@ function UM.RefreshPanel()
     if #hudPick + #hudBelow + 3 + #pays > UM.HUD_LINE_CHARS then hudBelow = "" end
     setText(v.hudPick, hudPick .. hudBelow .. ".  |cffffd24d" .. pays .. "|r")
   else
-    local count = string.format(".  Layer %d of %d", Lh, #MN.LAYERS)
+    local count = Lh > MN.NAMED and string.format(".  Deep %d", Lh - MN.NAMED) or string.format(".  Layer %d", Lh)
     if #hudPick + #hudBelow + #count > UM.HUD_LINE_CHARS then hudBelow = "" end
     setText(v.hudPick, hudPick .. hudBelow .. count)
   end
   -- the depth bar
+  local nSeg = #v.depthSegs
   for i, t in ipairs(v.depthSegs) do t:SetAlpha(sv.reached[i] and 1 or 0.35) end
+  -- (v2, step 5) the Deeps' segment: the colour of the Deep the cat is in (or the first)
+  local dl = MN.Layer(max(MN.NAMED + 1, Lh))
+  if v.depthDeepCol ~= dl.color then
+    v.depthDeepCol = dl.color
+    v.depthSegs[nSeg]:SetColorTexture(dl.color[1], dl.color[2], dl.color[3], 1)
+  end
   v.depthMark:ClearAllPoints()
-  v.depthMark:SetPoint("TOP", v.depthSegs[Lh], "BOTTOM", 0, -2)
+  v.depthMark:SetPoint("TOP", v.depthSegs[min(nSeg, Lh)], "BOTTOM", 0, -2)
   if wL then
-    setText(v.depthText, string.format("|cffffd24dThe %s pays the %s TapCoins for %s.|r", wPick.name, TCF.Commas(wCoins), MN.LAYERS[wL].short or MN.LAYERS[wL].name))
+    local wl = MN.Layer(wL)
+    setText(v.depthText, string.format("|cffffd24dThe %s pays the %s TapCoins for %s.|r", wPick.name, TCF.Commas(wCoins), wl.short or wl.name))
+  elseif Lh > MN.NAMED then
+    setText(v.depthText, string.format("Depth: Deep %d, %s, row %d", Lh - MN.NAMED, Ld and Ld.name or "", m.r))
   else
-    setText(v.depthText, string.format("Depth: layer %d of %d%s", Lh, #MN.LAYERS, m.r < 0 and " (at the camp)" or ""))
+    setText(v.depthText, string.format("Depth: layer %d of %d, then the Deeps%s", Lh, #MN.LAYERS, m.r < 0 and " (at the camp)" or ""))
   end
   refreshItems(v.items, m)
   refreshItems(v.hudItems, m)
@@ -812,17 +832,22 @@ function UM.OpenBag()
   if (tonumber(m.sv.up and m.sv.up.pick) or 1) >= 2 then UM.Tip(m, "bag") end
 end
 
----------------------------------------------------------------- the Map: the whole mine scaled to fit
--- (v2, step 4) the 1.9.0 box's columns, down to the Molten Core's bottom (the explored-box Map with pan and a
--- depth ruler is build step 5)
-local MAP_PAD, MAP_TOP, MAP_BOTTOM = 8, 26, 20
-local MAP_ROWS = MN.MADE_ROW_MAX + 1 - UM.CAM_MIN    -- the sky rows over the grass, then every row
-local MAP_COLS = MN.COL_MAX - MN.COL_MIN + 1
--- (v2 review) the footer; out past the box's columns the cat's pin waits at the Map's edge, and the footer
--- says so (tunnels dug out there are not drawn until the explored-box Map of step 5)
-UM.MAP_FOOT = "Your tunnels in gold, your cat on the pin. The mouse wheel zooms. Click to close."
-UM.MAP_FOOT_EAST = "Your cat is east of the Map, its pin at the edge. The mouse wheel zooms. Click to close."
-UM.MAP_FOOT_WEST = "Your cat is west of the Map, its pin at the edge. The mouse wheel zooms. Click to close."
+---------------------------------------------------------------- the Map: the box you have explored
+-- (v2, step 5) the explored box (proposal 2.2): every chunk with something dug in it, with the cat, the camp and a
+-- margin round them, from the sky down. Drag to pan, the mouse wheel zooms (from the whole box to about 6 px a
+-- cell), and a depth ruler down the left side marks the rows, with the layers' and Deeps' names down the right.
+-- The tunnels are drawn in pieces of 32 x 32 chunks (512 x 512 cells), each a frame of its own with its
+-- rectangles; only the pieces something was dug in since the Map last looked are made again (MineSave's
+-- Claim:Write marks them), and only the pieces, bands, pins and labels in view are shown.
+local MAP_PAD, MAP_TOP, MAP_BOTTOM, MAP_RULER = 8, 26, 20, 38
+local PIECE = 32                       -- chunks a side
+local PIECE_CELLS = PIECE * MN.CHUNK   -- 512
+UM.MAP_PIECE = PIECE
+UM.MAP_MARGIN = 32                     -- cells of rock shown round the explored box
+UM.MAP_MIN_W, UM.MAP_MIN_H = 160, 72   -- the box is never smaller than this (cells)
+UM.MAP_CELL_PX = 6                     -- the closest zoom: about this many pixels a cell
+UM.MAP_FOOT = "Drag to look around, the mouse wheel zooms. Click to close."
+UM.MAP_LABELS, UM.MAP_TICKS, UM.MAP_BANDS, UM.MAP_PINS = 14, 16, 24, 12
 function UM.BuildMap(v)
   local U = TCF.UI
   local f = CreateFrame("Frame", nil, v.field)
@@ -835,25 +860,22 @@ function UM.BuildMap(v)
   local foot = U.Text(f, "GameFontDisableSmall", UM.MAP_FOOT, "LEFT")
   foot:SetPoint("BOTTOMLEFT", MAP_PAD, 5); foot:SetWidth(UM.FIELD_W - 2 * MAP_PAD)
   local clip = CreateFrame("Frame", nil, f)
-  local cw, ch = UM.FIELD_W - 2 * MAP_PAD, UM.FIELD_H - MAP_TOP - MAP_BOTTOM
-  clip:SetSize(cw, ch); clip:SetPoint("TOPLEFT", MAP_PAD, -MAP_TOP)
+  local cw, ch = UM.FIELD_W - 2 * MAP_PAD - MAP_RULER, UM.FIELD_H - MAP_TOP - MAP_BOTTOM
+  clip:SetSize(cw, ch); clip:SetPoint("TOPLEFT", MAP_PAD + MAP_RULER, -MAP_TOP)
   MK.Clip(clip)
   local content = CreateFrame("Frame", nil, clip)
-  content:SetSize(MAP_COLS, MAP_ROWS)
-  -- the layers as bands, the sky over them
-  local sky = content:CreateTexture(nil, "BACKGROUND", nil, 0)
-  sky:SetColorTexture(0.42, 0.62, 0.85, 1); sky:SetPoint("TOPLEFT", 0, 0); sky:SetSize(MAP_COLS, -UM.CAM_MIN)
-  for _, L in ipairs(MN.LAYERS) do
-    local t = content:CreateTexture(nil, "BACKGROUND", nil, 1)
-    local c = L.color
-    t:SetColorTexture(c[1] * 0.45, c[2] * 0.45, c[3] * 0.45, 1)
-    t:SetPoint("TOPLEFT", 0, -(L.top - UM.CAM_MIN)); t:SetSize(MAP_COLS, L.bottom - L.top + 1)
+  content:SetSize(1, 1)
+  local mapv = { frame = f, clip = clip, content = content, cw = cw, ch = ch, runs = {}, nRuns = 0, zoom = 1, foot = foot,
+    pieces = {}, piecePool = {}, nPool = 0, bands = {}, labels = {}, ticks = {}, tickText = {}, pins = {}, grain = 1 }
+  -- the sky over the grass (a strip as wide as the box) and the grass line
+  local sky = content:CreateTexture(nil, "BACKGROUND", nil, 0); sky:SetColorTexture(0.42, 0.62, 0.85, 1)
+  local grass = content:CreateTexture(nil, "BACKGROUND", nil, 2); grass:SetColorTexture(0.36, 0.62, 0.22, 1)
+  mapv.sky, mapv.grass = sky, grass
+  -- the layers' bands: a pool, given to the layers in view
+  for i = 1, UM.MAP_BANDS do
+    local t = content:CreateTexture(nil, "BACKGROUND", nil, 1); t:Hide()
+    mapv.bands[i] = t
   end
-  local grass = content:CreateTexture(nil, "BACKGROUND", nil, 2)
-  grass:SetColorTexture(0.36, 0.62, 0.22, 1); grass:SetPoint("TOPLEFT", 0, UM.CAM_MIN); grass:SetSize(MAP_COLS, 1)
-  local mapv = { frame = f, clip = clip, content = content, cw = cw, ch = ch, runs = {}, nRuns = 0, zoom = 1, foot = foot }
-  mapv.base = min(cw / MAP_COLS, ch / MAP_ROWS)
-  -- the cat, the camp and the landmarks found
   local function pin(color, size)
     local t = content:CreateTexture(nil, "OVERLAY"); t:SetTexture(ART .. "props")
     local tc = UM.PROP_TC.pin; t:SetTexCoord(tc[1], tc[2], tc[3], tc[4]); t:SetSize(size, size); t:SetVertexColor(color[1], color[2], color[3])
@@ -861,158 +883,329 @@ function UM.BuildMap(v)
   end
   mapv.catPin = pin({ 1, 0.85, 0.3 }, 18)
   mapv.campPin = pin({ 1, 1, 1 }, 14)
-  mapv.lmPins = {}
-  for i = 1, #MN.LANDMARKS do mapv.lmPins[i] = pin({ 0.75, 0.55, 1 }, 12) end
-  -- layer names down the side (placed with the zoom)
-  mapv.names = {}
-  for i, L in ipairs(MN.LAYERS) do
-    local fs = U.Text(f, "GameFontHighlightSmall", L.name, "RIGHT")
-    mapv.names[i] = fs
+  for i = 1, UM.MAP_PINS do mapv.pins[i] = pin({ 0.75, 0.55, 1 }, 12); mapv.pins[i]:Hide() end
+  -- the depth ruler down the left (ticks and row numbers), the layers' names down the right
+  local ruler = f:CreateTexture(nil, "ARTWORK"); ruler:SetColorTexture(1, 0.82, 0.3, 0.35)
+  ruler:SetPoint("TOPLEFT", MAP_PAD + MAP_RULER - 2, -MAP_TOP); ruler:SetSize(1, ch)
+  for i = 1, UM.MAP_TICKS do
+    local t = f:CreateTexture(nil, "ARTWORK"); t:SetColorTexture(1, 0.82, 0.3, 0.6); t:SetSize(6, 1); t:Hide()
+    local fs = U.Text(f, "GameFontDisableSmall", "", "RIGHT"); fs:SetWidth(MAP_RULER - 4); fs:Hide()
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    mapv.ticks[i], mapv.tickText[i] = t, fs
   end
-  f:SetScript("OnMouseDown", function() UM.CloseMap(); TCF:PlaySound("click") end)
+  for i = 1, UM.MAP_LABELS do
+    local fs = U.Text(f, "GameFontHighlightSmall", "", "RIGHT"); fs:Hide()
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    mapv.labels[i] = fs
+  end
+  -- drag to pan; a click that did not drag closes
+  f:SetScript("OnMouseDown", function() UM.MapDragStart() end)
+  f:SetScript("OnMouseUp", function() UM.MapDragEnd() end)
+  f:SetScript("OnUpdate", function() if mapv.drag then UM.MapDragMove() end end)
   f:SetScript("OnMouseWheel", function(_, delta) UM.MapWheel(delta) end)
   v.map = mapv
 end
 
--- the dug cells as rectangles (one texture each, from a pool that only grows when the mine does): each
--- row's runs go across chunks, and a run with the same ends as the one in the row above makes that
--- rectangle a row taller (a shaft is one piece, a wide room one piece). Nothing is ever left out: when a
--- mine would need more than UM.MAP_MAX pieces, the map is made again from 2 x 2 cells (then 4 x 4 ...),
--- each drawn when any of its cells was dug (at the Map's own size a cell is under a pixel anyway).
-local RR, RC, RW, RH = {}, {}, {}, {}
+-- the dug cells of one piece as rectangles (in the piece's own cells): each row's runs go across the piece's
+-- chunks, and a run with the same ends as the one in the row above makes that rectangle a row taller (a shaft is
+-- one rectangle, a wide room one). Nothing is ever left out: when a piece would need more than UM.MAP_MAX
+-- rectangles, it is made again from 2 x 2 cells (then 4 x 4 ...), each drawn when any of its cells was dug.
 local PA, PB, PK, CA, CB, CK = {}, {}, {}, {}, {}, {}
 local PRES, PBITS = {}, {}
-local function mapRects(sv, cl, g)
+local function pieceRects(pc, sv, cl, px, py, g)
   local CH = MN.CHUNK
   local n, np = 0, 0
-  for cy = 0, MN.MADE_CY_MAX do
+  local RR, RC, RW, RH = pc.rr, pc.rc, pc.rw, pc.rh
+  for jy = 0, PIECE - 1 do
+    local cy = py * PIECE + jy
     local nPres = 0
-    for ix = 0, 63 do
-      local ck = MN.ChunkKey(MN.CX_MIN + ix, cy)
-      if sv.dug[ck] then nPres = nPres + 1; PRES[nPres] = ix; PBITS[nPres] = cl:Bits("dug", ck) end
+    if cy >= 0 then
+      for ix = 0, PIECE - 1 do
+        local ck = MN.ChunkKey(px * PIECE + ix, cy)
+        if sv.dug[ck] then nPres = nPres + 1; PRES[nPres] = ix; PBITS[nPres] = cl:Bits("dug", ck) end
+      end
     end
-    for lr = 0, CH - 1, g do
-      local r = cy * CH + lr
-      if r > MN.MADE_ROW_MAX then break end
-      -- this row's runs (in units of g cells), left to right
-      local nc, runA, runB = 0, nil, nil
-      for p = 1, nPres do
-        local ix, bits = PRES[p], PBITS[p]
-        for lc = 0, CH - 1, g do
-          local lit = false
-          for dr = 0, g - 1 do
-            local b = (lr + dr) * CH + lc
-            for dc = 0, g - 1 do if bits[b + dc] then lit = true; break end end
-            if lit then break end
-          end
-          if lit then
-            local sc = (ix * CH + lc) / g
-            if runB and runB == sc - 1 then runB = sc
-            else
-              if runA then nc = nc + 1; CA[nc], CB[nc] = runA, runB end
-              runA, runB = sc, sc
+    if nPres == 0 then np = 0 else
+      for lr = 0, CH - 1, g do
+        local nc, runA, runB = 0, nil, nil
+        for p = 1, nPres do
+          local ix, bits = PRES[p], PBITS[p]
+          for lc = 0, CH - 1, g do
+            local lit = false
+            for dr = 0, g - 1 do
+              local b = (lr + dr) * CH + lc
+              for dc = 0, g - 1 do if bits[b + dc] then lit = true; break end end
+              if lit then break end
+            end
+            if lit then
+              local sc = (ix * CH + lc) / g
+              if runB and runB == sc - 1 then runB = sc
+              else
+                if runA then nc = nc + 1; CA[nc], CB[nc] = runA, runB end
+                runA, runB = sc, sc
+              end
             end
           end
         end
-      end
-      if runA then nc = nc + 1; CA[nc], CB[nc] = runA, runB end
-      -- a run with the same ends as one in the row above grows that rectangle
-      local q = 1
-      for k = 1, nc do
-        local a, b = CA[k], CB[k]
-        while q <= np and PB[q] < a do q = q + 1 end
-        if q <= np and PA[q] == a and PB[q] == b then
-          local id = PK[q]
-          RH[id] = RH[id] + 1
-          CK[k] = id
-        else
-          n = n + 1
-          RR[n], RC[n], RW[n], RH[n] = r / g, a, b - a + 1, 1
-          CK[k] = n
+        if runA then nc = nc + 1; CA[nc], CB[nc] = runA, runB end
+        local q = 1
+        for k = 1, nc do
+          local a, b = CA[k], CB[k]
+          while q <= np and PB[q] < a do q = q + 1 end
+          if q <= np and PA[q] == a and PB[q] == b then
+            local id = PK[q]
+            RH[id] = RH[id] + 1
+            CK[k] = id
+          else
+            n = n + 1
+            RR[n], RC[n], RW[n], RH[n] = (jy * CH + lr) / g, a, b - a + 1, 1
+            CK[k] = n
+          end
         end
+        for k = 1, nc do PA[k], PB[k], PK[k] = CA[k], CB[k], CK[k] end
+        np = nc
       end
-      for k = 1, nc do PA[k], PB[k], PK[k] = CA[k], CB[k], CK[k] end
-      np = nc
     end
-    if nPres == 0 then np = 0 end
   end
   return n
 end
--- the k-th map piece in cells: row, column, width, height (for the tests)
-function UM.MapRect(k)
-  local g = UM.v.map.grain or 1
-  return RR[k] * g, RC[k] * g + MN.COL_MIN, RW[k] * g, RH[k] * g
+local function pieceKey(px, py) return py * 8192 + px + 4096 end
+-- (MineSave's Claim:Write) the piece of a chunk key: something in it changed
+function MN.MapPieceOf(ck)
+  local cx, cy = MN.KeyChunk(ck)
+  return pieceKey(floor(cx / PIECE), floor(cy / PIECE))
 end
-function UM.BuildMapRuns()
-  local v = UM.v
-  local mp = v.map
-  local cl = v.m.claim
-  local sv = v.m.sv
+-- one piece made again: its frame (from the pool), its rectangles (textures reused, more only when it grows)
+local function buildPiece(mp, sv, cl, pk)
+  local py = floor(pk / 8192)
+  local px = pk - py * 8192 - 4096
+  local pc = mp.pieces[pk]
+  if not pc then
+    pc = mp.piecePool[mp.nPool]
+    if pc then mp.piecePool[mp.nPool] = nil; mp.nPool = mp.nPool - 1
+    else
+      local fr = CreateFrame("Frame", nil, mp.content)
+      fr:SetSize(PIECE_CELLS, PIECE_CELLS)
+      pc = { frame = fr, tex = {}, rr = {}, rc = {}, rw = {}, rh = {}, n = 0 }
+    end
+    mp.pieces[pk] = pc
+  end
+  pc.px, pc.py = px, py
   local g, n = 1, 0
   while true do
-    n = mapRects(sv, cl, g)
+    n = pieceRects(pc, sv, cl, px, py, g)
     if n <= UM.MAP_MAX or g >= MN.CHUNK then break end
     g = g * 2
   end
+  pc.grain = g
   for k = 1, n do
-    local t = mp.runs[k]
+    local t = pc.tex[k]
     if not t then
-      t = mp.content:CreateTexture(nil, "ARTWORK")
+      t = pc.frame:CreateTexture(nil, "ARTWORK")
       t:SetColorTexture(1, 0.84, 0.45, 1)
-      mp.runs[k] = t
+      pc.tex[k] = t
     end
     t:ClearAllPoints()
-    t:SetPoint("TOPLEFT", mp.content, "TOPLEFT", RC[k] * g - 0.2, -(RR[k] * g - UM.CAM_MIN) + 0.2)
-    t:SetSize(RW[k] * g + 0.4, RH[k] * g + 0.4)
+    t:SetPoint("TOPLEFT", pc.frame, "TOPLEFT", pc.rc[k] * g - 0.2, -(pc.rr[k] * g) + 0.2)
+    t:SetSize(pc.rw[k] * g + 0.4, pc.rh[k] * g + 0.4)
     t:Show()
   end
-  for i = n + 1, mp.nRuns do mp.runs[i]:Hide() end
-  mp.nRuns, mp.grain = n, g
+  for k = n + 1, pc.n do pc.tex[k]:Hide() end
+  pc.n = n
+  if n == 0 then
+    -- nothing dug in it any more: back to the pool
+    pc.frame:Hide()
+    mp.pieces[pk] = nil
+    mp.nPool = mp.nPool + 1
+    mp.piecePool[mp.nPool] = pc
+  end
+end
+-- the explored box (cells): the dug chunks, the cat and the camp, a margin round them, at least MAP_MIN_W x MAP_MIN_H
+local function exploredBox(mp, sv, m)
+  local cx0, cx1, cy1 = huge, -huge, 0
+  for ck in pairs(sv.dug) do
+    local cx, cy = MN.KeyChunk(ck)
+    if cx < cx0 then cx0 = cx end
+    if cx > cx1 then cx1 = cx end
+    if cy > cy1 then cy1 = cy end
+  end
+  local CH = MN.CHUNK
+  local c0, c1 = min(MN.CAMP_COL, m.c), max(MN.MOUTH_COL, m.c)
+  local r1 = max(0, m.r)
+  if cx0 <= cx1 then c0, c1, r1 = min(c0, cx0 * CH), max(c1, cx1 * CH + CH - 1), max(r1, cy1 * CH + CH - 1) end
+  c0, c1, r1 = c0 - UM.MAP_MARGIN, c1 + UM.MAP_MARGIN, r1 + UM.MAP_MARGIN
+  if c1 - c0 + 1 < UM.MAP_MIN_W then local mid = floor((c0 + c1) / 2); c0, c1 = mid - UM.MAP_MIN_W / 2, mid + UM.MAP_MIN_W / 2 - 1 end
+  if r1 + 1 < UM.MAP_MIN_H then r1 = UM.MAP_MIN_H - 1 end
+  mp.c0, mp.c1, mp.r0, mp.r1 = c0, c1, UM.CAM_MIN, r1
+  mp.W, mp.H = c1 - c0 + 1, r1 - UM.CAM_MIN + 1
+end
+-- the k-th map rectangle in cells: row, column, width, height (for the tests; pieces in key order)
+local KEYS = {}
+local function pieceList(mp)
+  local n = 0
+  for pk in pairs(mp.pieces) do n = n + 1; KEYS[n] = pk end
+  for i = n + 1, #KEYS do KEYS[i] = nil end
+  table.sort(KEYS)
+  return KEYS, n
+end
+function UM.MapRect(k)
+  local mp = UM.v.map
+  local keys, n = pieceList(mp)
+  for i = 1, n do
+    local pc = mp.pieces[keys[i]]
+    if k <= pc.n then
+      local g = pc.grain
+      return pc.py * PIECE_CELLS + pc.rr[k] * g, pc.px * PIECE_CELLS + pc.rc[k] * g, pc.rw[k] * g, pc.rh[k] * g
+    end
+    k = k - pc.n
+  end
+end
+-- the pieces that changed since the Map last looked (all of them the first time, or for another claim) are made
+-- again. -> rectangles in all, the coarsest grain
+function UM.BuildMapRuns(all)
+  local v = UM.v
+  local mp = v.map
+  local cl, sv = v.m.claim, v.m.sv
+  if mp.claim ~= cl or all then
+    for pk in pairs(mp.pieces) do
+      local pc = mp.pieces[pk]
+      pc.frame:Hide()
+      mp.pieces[pk] = nil
+      mp.nPool = mp.nPool + 1
+      mp.piecePool[mp.nPool] = pc
+    end
+    mp.claim = cl
+    cl.mapDirty = {}
+    for ck in pairs(sv.dug) do cl.mapDirty[MN.MapPieceOf(ck)] = true end
+  end
+  local dirty = cl.mapDirty or {}
+  cl.mapDirty = dirty
+  mp.rebuilt = 0
+  for pk in pairs(dirty) do
+    buildPiece(mp, sv, cl, pk)
+    mp.rebuilt = mp.rebuilt + 1
+  end
+  for pk in pairs(dirty) do dirty[pk] = nil end
+  -- the flat list of rectangles (the tests read it), the grain
+  local keys, n = pieceList(mp)
+  local total, grain = 0, 1
+  for i = 1, n do
+    local pc = mp.pieces[keys[i]]
+    for k = 1, pc.n do total = total + 1; mp.runs[total] = pc.tex[k] end
+    if pc.grain > grain then grain = pc.grain end
+  end
+  for i = total + 1, #mp.runs do mp.runs[i] = nil end
+  mp.nRuns, mp.grain = total, grain
   mp.blocks = sv.stats.blocks
-  return n, g
+  return total, grain
 end
 
--- places the map for its zoom, the cat in the middle where it can be
+-- the zoom's scale (pixels a cell): the whole box fits at zoom 1
+local function mapScale(mp) return mp.base * mp.zoom end
+-- the zoom steps: 1, 2, 4, ... until a cell is about UM.MAP_CELL_PX pixels
+function UM.MapZoomMax(mp)
+  local z = 1
+  while mp.base * z * 2 <= UM.MAP_CELL_PX * 1.5 do z = z * 2 end
+  return z
+end
+-- a ruler step that keeps its numbers apart
+local RULER_STEPS = { 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000 }
+-- places the Map for its zoom and pan (the view's middle at mp.vc, mp.vr), showing only what is in view
 function UM.PlaceMap()
   local v = UM.v
   local mp = v.map
   local m = v.m
-  local s = mp.base * mp.zoom
+  local s = mapScale(mp)
   mp.content:SetScale(s)
   local visW, visH = mp.cw / s, mp.ch / s
-  local cx, cy = m.c - MN.COL_MIN + 0.5, m.r - UM.CAM_MIN + 0.5
-  -- (v2 review) past the box's columns: the pin at the nearest edge, and the footer says which side
-  local foot = UM.MAP_FOOT
-  if cx < 0.5 then cx, foot = 0.5, UM.MAP_FOOT_WEST elseif cx > MAP_COLS - 0.5 then cx, foot = MAP_COLS - 0.5, UM.MAP_FOOT_EAST end
-  if mp.footText ~= foot then mp.footText = foot; mp.foot:SetText(foot) end
-  mp.edge = foot ~= UM.MAP_FOOT
-  local ox = max(min(0, visW - MAP_COLS), min(0, visW / 2 - cx))
-  local oy = max(min(0, visH - MAP_ROWS), min(0, visH / 2 - cy))
-  if visW >= MAP_COLS then ox = (visW - MAP_COLS) / 2 end
-  if visH >= MAP_ROWS then oy = (visH - MAP_ROWS) / 2 end
-  mp.ox, mp.oy = ox, oy
-  mp.content:ClearAllPoints(); mp.content:SetPoint("TOPLEFT", mp.clip, "TOPLEFT", ox, -oy)
+  -- the view's middle stays inside the box
+  local hw, hh = visW / 2, visH / 2
+  if visW >= mp.W then mp.vc = mp.c0 + mp.W / 2 else mp.vc = max(mp.c0 + hw, min(mp.c1 + 1 - hw, mp.vc)) end
+  if visH >= mp.H then mp.vr = mp.r0 + mp.H / 2 else mp.vr = max(mp.r0 + hh, min(mp.r1 + 1 - hh, mp.vr)) end
+  local left, top = mp.vc - hw, mp.vr - hh          -- the cell at the view's top-left corner
+  mp.left, mp.top, mp.visW, mp.visH = left, top, visW, visH
+  -- the content's origin is the box's top-left cell
+  mp.content:ClearAllPoints(); mp.content:SetPoint("TOPLEFT", mp.clip, "TOPLEFT", mp.c0 - left, -(mp.r0 - top))
+  mp.content:SetSize(mp.W, mp.H)
+  local function X(c) return c - mp.c0 end
+  local function Y(r) return -(r - mp.r0) end
+  mp.sky:ClearAllPoints(); mp.sky:SetPoint("TOPLEFT", mp.content, "TOPLEFT", 0, 0); mp.sky:SetSize(mp.W, -UM.CAM_MIN)
+  mp.grass:ClearAllPoints(); mp.grass:SetPoint("TOPLEFT", mp.content, "TOPLEFT", 0, Y(0)); mp.grass:SetSize(mp.W, 1)
+  -- the pieces in view
+  local vr0, vr1, vc0, vc1 = top, top + visH, left, left + visW
+  for _, pc in pairs(mp.pieces) do
+    local pr0, pc0 = pc.py * PIECE_CELLS, pc.px * PIECE_CELLS
+    local on = pr0 < vr1 and pr0 + PIECE_CELLS > vr0 and pc0 < vc1 and pc0 + PIECE_CELLS > vc0
+    if on then
+      pc.frame:ClearAllPoints(); pc.frame:SetPoint("TOPLEFT", mp.content, "TOPLEFT", X(pc0), Y(pr0))
+    end
+    pc.frame:SetShown(on)
+  end
+  -- the layers' bands and names in view (a named layer's colour, a Deep's own)
+  local L = MN.LayerOfRow(max(0, floor(vr0)))
+  local Lend = MN.LayerOfRow(max(0, floor(vr1)))
+  local nb, nl = 0, 0
+  for i = L, Lend do
+    local lay = MN.Layer(i)
+    if lay and nb < UM.MAP_BANDS then
+      nb = nb + 1
+      local t = mp.bands[nb]
+      local c = lay.color
+      t:SetColorTexture(c[1] * 0.45, c[2] * 0.45, c[3] * 0.45, 1)
+      local r0 = max(lay.top, mp.r0 + -UM.CAM_MIN)
+      local r1 = min(lay.bottom, mp.r1)
+      if r1 >= r0 then
+        t:ClearAllPoints(); t:SetPoint("TOPLEFT", mp.content, "TOPLEFT", 0, Y(r0)); t:SetSize(mp.W, r1 - r0 + 1); t:Show()
+      else t:Hide() end
+      -- its name at the middle of what shows of it
+      local mid = (max(lay.top, vr0) + min(lay.bottom + 1, vr1)) / 2
+      local y = MAP_TOP + (mid - top) * s
+      if nl < UM.MAP_LABELS and (lay.bottom - lay.top + 1) * s >= 10 and y > MAP_TOP + 6 and y < UM.FIELD_H - MAP_BOTTOM - 6 then
+        nl = nl + 1
+        local fs = mp.labels[nl]
+        setText(fs, MN.LayerTitle(i))
+        fs:ClearAllPoints(); fs:SetPoint("RIGHT", mp.frame, "TOPRIGHT", -MAP_PAD - 4, -y); fs:Show()
+      end
+    end
+  end
+  for i = nb + 1, UM.MAP_BANDS do mp.bands[i]:Hide() end
+  for i = nl + 1, UM.MAP_LABELS do mp.labels[i]:Hide() end
+  mp.nBands, mp.nLabels = nb, nl
+  -- the depth ruler: a tick every step rows, the step keeping its numbers at least 22 px apart
+  local step = RULER_STEPS[#RULER_STEPS]
+  for _, st in ipairs(RULER_STEPS) do if st * s >= 22 then step = st; break end end
+  local r = max(0, ceil(vr0 / step) * step)
+  local nt = 0
+  while r <= vr1 and nt < UM.MAP_TICKS do
+    nt = nt + 1
+    local y = MAP_TOP + (r - top) * s
+    local t, fs = mp.ticks[nt], mp.tickText[nt]
+    t:ClearAllPoints(); t:SetPoint("TOPLEFT", mp.frame, "TOPLEFT", MAP_PAD + MAP_RULER - 7, -y); t:Show()
+    setText(fs, UM.Count(r))
+    fs:ClearAllPoints(); fs:SetPoint("RIGHT", mp.frame, "TOPLEFT", MAP_PAD + MAP_RULER - 9, -y); fs:Show()
+    r = r + step
+  end
+  for i = nt + 1, UM.MAP_TICKS do mp.ticks[i]:Hide(); mp.tickText[i]:Hide() end
+  mp.nTicks, mp.rulerStep = nt, step
+  -- the pins: the cat, the camp, and the landmark chests found that are in view
   local pz = 1 / s
-  mp.catPin:ClearAllPoints(); mp.catPin:SetPoint("BOTTOM", mp.content, "TOPLEFT", cx, -(m.r - UM.CAM_MIN + 1))
+  mp.catPin:ClearAllPoints(); mp.catPin:SetPoint("BOTTOM", mp.content, "TOPLEFT", X(m.c) + 0.5, Y(m.r + 1))
   mp.catPin:SetSize(18 * pz, 18 * pz)
-  mp.campPin:ClearAllPoints(); mp.campPin:SetPoint("BOTTOM", mp.content, "TOPLEFT", MN.CAMP_COL - MN.COL_MIN + 0.5, -(MN.SURFACE - UM.CAM_MIN + 1))
+  mp.campPin:ClearAllPoints(); mp.campPin:SetPoint("BOTTOM", mp.content, "TOPLEFT", X(MN.CAMP_COL) + 0.5, Y(MN.SURFACE + 1))
   mp.campPin:SetSize(14 * pz, 14 * pz)
-  for i, lm in ipairs(MN.LANDMARKS) do
-    local p = mp.lmPins[i]
-    local found = m.claim:Dug(lm.r + lm.chest[1], lm.c + lm.chest[2])
-    if found then
-      p:ClearAllPoints(); p:SetPoint("BOTTOM", mp.content, "TOPLEFT", lm.c + lm.chest[2] - MN.COL_MIN + 0.5, -(lm.r + lm.chest[1] - UM.CAM_MIN + 1))
-      p:SetSize(12 * pz, 12 * pz); p:Show()
-    else p:Hide() end
+  local np = 0
+  local function pinAt(lm)
+    local rr, cc = lm.r + lm.chest[1], lm.c + lm.chest[2]
+    if np < UM.MAP_PINS and rr >= vr0 and rr <= vr1 and cc >= vc0 and cc <= vc1 and m.claim:Dug(rr, cc) then
+      np = np + 1
+      local p = mp.pins[np]
+      p:ClearAllPoints(); p:SetPoint("BOTTOM", mp.content, "TOPLEFT", X(cc) + 0.5, Y(rr + 1)); p:SetSize(12 * pz, 12 * pz); p:Show()
+    end
   end
-  -- layer names at the band's middle, while it shows
-  for i, L in ipairs(MN.LAYERS) do
-    local fs = mp.names[i]
-    local y = MAP_TOP + (oy + (L.top + L.bottom) / 2 - UM.CAM_MIN) * s
-    if y > MAP_TOP + 6 and y < UM.FIELD_H - MAP_BOTTOM - 6 then
-      fs:ClearAllPoints(); fs:SetPoint("RIGHT", mp.frame, "TOPRIGHT", -MAP_PAD - 4, -y); fs:Show()
-    else fs:Hide() end
-  end
+  for _, lm in ipairs(MN.LANDMARKS) do pinAt(lm) end
+  for i = max(MN.NAMED + 1, L), Lend do local lm = MN.DeepLandmark(i); if lm then pinAt(lm) end end
+  for i = np + 1, UM.MAP_PINS do mp.pins[i]:Hide() end
+  mp.nPins = np
 end
 
 function UM.OpenMap()
@@ -1021,9 +1214,14 @@ function UM.OpenMap()
   local mp = v.map
   UM.Lift()
   if v.campShown and UM.CloseCamp then UM.CloseCamp() end
-  if mp.blocks ~= v.m.sv.stats.blocks or mp.nRuns == 0 then UM.BuildMapRuns() end
+  UM.BuildMapRuns()
+  local m = v.m
+  exploredBox(mp, m.sv, m)
+  mp.base = min(mp.cw / mp.W, mp.ch / mp.H)
   mp.zoom = 1
+  mp.vc, mp.vr = m.c + 0.5, m.r + 0.5
   UM.PlaceMap()
+  if mp.footText ~= UM.MAP_FOOT then mp.footText = UM.MAP_FOOT; mp.foot:SetText(UM.MAP_FOOT) end
   mp.frame:Show()
   v.mapShown = true
   v.hintT = 0   -- (the hint clears on the next frame)
@@ -1033,19 +1231,55 @@ function UM.CloseMap()
   local v = UM.v
   if not v or not v.map then return end
   v.map.frame:Hide()
+  v.map.drag = nil
   v.mapShown = false
 end
 function UM.ToggleMap() if UM.v and UM.v.mapShown then UM.CloseMap() else UM.OpenMap() end end
-UM.MAP_ZOOMS = { 1, 2, 4, 8, 16 }
+-- the wheel: twice as close or as far, about the view's middle, from the whole box to about UM.MAP_CELL_PX a cell
 function UM.MapWheel(delta)
   local v = UM.v
   local mp = v and v.map
-  if not mp then return end
-  local i = 1
-  for k, z in ipairs(UM.MAP_ZOOMS) do if z == mp.zoom then i = k end end
-  i = max(1, min(#UM.MAP_ZOOMS, i + ((tonumber(delta) or 0) > 0 and 1 or -1)))
-  mp.zoom = UM.MAP_ZOOMS[i]
+  if not mp or not mp.base then return end
+  local z = mp.zoom
+  if (tonumber(delta) or 0) > 0 then z = min(UM.MapZoomMax(mp), z * 2) else z = max(1, z / 2) end
+  mp.zoom = z
   UM.PlaceMap()
+end
+-- pans by dx, dy pixels (the tests, and the drag)
+function UM.MapPan(dx, dy)
+  local mp = UM.v and UM.v.map
+  if not mp or not mp.base then return end
+  local s = mapScale(mp)
+  mp.vc, mp.vr = mp.vc - dx / s, mp.vr - dy / s
+  UM.PlaceMap()
+end
+local function cursor(mp)
+  local x, y = MK.CursorIn(mp.frame)
+  return x, y
+end
+function UM.MapDragStart()
+  local mp = UM.v.map
+  local x, y = cursor(mp)
+  mp.drag, mp.dragX, mp.dragY, mp.dragMoved = true, x or 0, y or 0, 0
+end
+function UM.MapDragMove()
+  local mp = UM.v.map
+  local x, y = cursor(mp)
+  if not x then return end
+  local dx, dy = x - mp.dragX, y - mp.dragY
+  if dx ~= 0 or dy ~= 0 then
+    mp.dragMoved = mp.dragMoved + math.abs(dx) + math.abs(dy)
+    mp.dragX, mp.dragY = x, y
+    UM.MapPan(dx, dy)
+  end
+end
+function UM.MapDragEnd()
+  local mp = UM.v.map
+  if mp.drag then UM.MapDragMove() end
+  local moved = mp.dragMoved or 0
+  mp.drag = nil
+  -- a click that did not drag closes the Map
+  if moved < 4 then UM.CloseMap(); TCF:PlaySound("click") end
 end
 
 ---------------------------------------------------------------- the Professions header sign

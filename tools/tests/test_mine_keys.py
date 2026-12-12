@@ -129,7 +129,8 @@ def check(seed, load_addon):
       local m = T:Miner()
       local cl = m.claim
       local FR, FC = 120000, 900000
-      ck(cl:Cell(FR - 2, FC) == B.stone and cl:Cell(FR, 0) == B.bedrock, "the test's far stone, and bedrock under the 1.9.0 world")
+      ck(cl:Cell(FR - 2, FC) == B.stone and cl:LayerAt(FR, 0) == MN.LayerOfRow(FR) or cl:LayerAt(FR, 0) == MN.LayerOfRow(FR) + 1 or cl:LayerAt(FR, 0) == MN.LayerOfRow(FR) - 1,
+        "the test's far stone, and (v2, step 5) the Deeps under the 1.9.0 world")
       for c = FC - 18, FC + 18 do cl:SetDug(FR, c, true) end
       cl:SetDug(FR - 1, FC + 3, true); cl:SetLadder(FR - 1, FC + 3, true); cl:SetLadder(FR, FC + 3, true)
       cl:SetItem(FR, FC - 2, "n")
@@ -352,6 +353,16 @@ def check(seed, load_addon):
     ''')
     t_play = time.time() - t0
     assert r5 == "", "mine keys (1,000-hour save): " + r5
+    # (v2, step 5) every chunk read is a made chunk now (the Deeps under row 405, where it was free bedrock): the time
+    # to make the same 30,000 chunks in a world of its own is counted out, so this still measures the save's caches
+    t0 = time.time()
+    F.execute(r'''
+      local T = TapCatForever
+      local w = T.MINE.NewWorld(T.db.mine.seed)
+      for cy = 0, 199 do for cx = -75, 74 do w:Base(cy * 16 + 8, cx * 48 + 8) end end
+    ''')
+    t_gen = time.time() - t0
+    t_play = max(0.0, t_play - t_gen)
     # (measured about 0.1, 0.3 and 1.3 s: the limits are a few times that, so a slowdown in the save's repair,
     # the chunk decoder or the caches fails here; the load is counted over an empty save's boot in the same run)
     t0 = time.time()

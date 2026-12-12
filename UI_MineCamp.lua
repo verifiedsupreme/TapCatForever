@@ -403,11 +403,70 @@ local function tabEntries()
   end
   t.picks = {}
   for i = 2, #MN.PICKS do t.picks[#t.picks + 1] = { kind = "pick", i = i } end
+  t.nFixed = { picks = #t.picks, smelter = #t.smelter, mason = #t.mason }
   t.upgrades = {}
   for _, u in ipairs(MN.UPGRADES) do t.upgrades[#t.upgrades + 1] = { kind = "upgrade", u = u } end
   t.decor = {}
   for _, d in ipairs(MN.DECOR) do t.decor[#t.decor + 1] = { kind = "decor", d = d } end
   return t
+end
+
+-- (v2, step 5) the Deeps' entries, after the fixed ones: the Deep picks from two before yours to the next one, and
+-- the bars and Cut Stone of the Deeps near your pick's home (and of any Deep whose ore or stone this cat holds), at
+-- most UM.CAMP_DEEP_MAX of them
+UM.CAMP_DEEP_MAX = 8
+local function howOf(r)
+  if r.how then return end
+  local rows = {}
+  local n = MN.CostRows(r.ins, rows)
+  local one = n == 1 and rows[1][2] == 1
+  r.how = countList(rows, n) .. (one and " makes " or " make ") .. r.n .. " " .. nameOf(r.out, r.n)
+end
+local DEEPS = {}
+function UM.CampDeepEntries(t, sv)
+  local _, cur = MN.PickOf(sv)
+  local function setTail(list, nFixed, n)
+    for i = nFixed + n + 1, #list do list[i] = nil end
+  end
+  -- the picks
+  local n = 0
+  for i = max(MN.NAMED_PICKS + 1, cur - 2), min(MN.PICK_MAX, max(MN.NAMED_PICKS + 1, cur + 1)) do
+    n = n + 1
+    local e = t.picks[t.nFixed.picks + n] or {}
+    e.kind, e.i = "pick", i
+    t.picks[t.nFixed.picks + n] = e
+  end
+  setTail(t.picks, t.nFixed.picks, n)
+  -- the Deeps whose bars and stone the camp offers
+  local home = (MN.Pick(cur) or MN.PICKS[1]).home - MN.NAMED
+  local nd = 0
+  local seen = {}
+  local function add(k)
+    if k >= 1 and k <= MN.DEEP_LAST and not seen[k] and nd < UM.CAMP_DEEP_MAX then seen[k] = true; nd = nd + 1; DEEPS[nd] = k end
+  end
+  if home >= 0 then for k = home - 1, home + 1 do add(k) end end
+  local keys, nk = TCF:MineDeepKeys()
+  for i = 1, nk do
+    local k, kind = MN.DeepOf(keys[i])
+    if kind ~= "bar" then add(k) end
+  end
+  table.sort(DEEPS)
+  for i = nd + 1, #DEEPS do DEEPS[i] = nil end
+  local ns, nm = 0, 0
+  for i = 1, nd do
+    local bar, cut = MN.DeepRefines(DEEPS[i])
+    howOf(bar); howOf(cut)
+    ns = ns + 1
+    local e = t.smelter[t.nFixed.smelter + ns] or {}
+    e.kind, e.r = "refine", bar
+    t.smelter[t.nFixed.smelter + ns] = e
+    nm = nm + 1
+    e = t.mason[t.nFixed.mason + nm] or {}
+    e.kind, e.r = "refine", cut
+    t.mason[t.nFixed.mason + nm] = e
+  end
+  setTail(t.smelter, t.nFixed.smelter, ns)
+  setTail(t.mason, t.nFixed.mason, nm)
 end
 
 local function costBar(parent)
@@ -557,7 +616,7 @@ local function headLine(sv, tab, m)
     return "Each building goes up a level at a time. The camp gives no power: it opens stations."
   elseif tab == "picks" then
     local up = sv.up
-    local p = MN.PICKS[up.pick] or MN.PICKS[1]
+    local p = MN.Pick(up.pick) or MN.PICKS[1]
     return string.format("Your pick: %s, power %s, Whetstone %d of %d. Picks are made at the Smelter.", p.name,
       (string.format("%.2f", m:Power()):gsub("0+$", ""):gsub("%.$", "")), up.whet, MN.N.WHET_MAX)
   elseif tab == "upgrades" then
@@ -649,12 +708,12 @@ function UM.RefreshCampRow(r, e, sv, m)
       setShown(r.btnA, false)
     end
   elseif e.kind == "pick" then
-    local p = MN.PICKS[e.i]
+    local p = MN.Pick(e.i)
     local def, why = MN.Project(sv, p.pkey)
     r.def = def
     r.icon:SetTexture(TCF.Icon("INV_Pick_02"))
     local using = sv.up.pick == e.i
-    setText(r.name, string.format("%s (power %s)%s", p.name, tostring(p.power), using and ", in use" or ""))
+    setText(r.name, string.format("%s (power %s)%s", p.name, p.deep and UM.Count(floor(p.power + 0.5)) or tostring(p.power), using and ", in use" or ""))
     projectRow(r, sv, def, why, using and "Made, and in your cat's paws." or "Made. You have a better one now.",
       string.format("Made for %s.", MN.LayerInText(p.home)))
     r.icon:SetDesaturated(why ~= nil and why ~= "done")
@@ -703,6 +762,7 @@ function UM.RefreshCamp()
   setText(c.sub, "All your cats share the camp. Hand in a part now, the rest later from any cat.")
   setText(c.who, cl and string.format("What you hand in or make comes from your %s's Bag.", cl.name) or "What you hand in or make comes from this cat's Bag.")
   setText(c.head, headLine(sv, c.tab, m))
+  UM.CampDeepEntries(c.entries, sv)
   local list = c.entries[c.tab] or {}
   local per = rowsOn(c.tab)
   local pages = max(1, math.ceil(#list / per))

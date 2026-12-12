@@ -60,7 +60,8 @@ local function row(parent, k)
   if r.use.SetMaxLines then r.use:SetMaxLines(2) end
   for _, fs in ipairs({ r.name, r.count }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
   -- a group's heading uses the same row
-  r.head = U.Text(r, "GameFontNormal", "", "LEFT"); r.head:SetPoint("BOTTOMLEFT", 2, 4)
+  r.head = U.Text(r, "GameFontNormal", "", "LEFT"); r.head:SetPoint("BOTTOMLEFT", 2, 4); r.head:SetWidth(ROW_W - 4)
+  if r.head.SetWordWrap then r.head:SetWordWrap(false) end
   r.rule = r:CreateTexture(nil, "ARTWORK"); r.rule:SetColorTexture(1, 0.82, 0.3, 0.5); r.rule:SetHeight(1)
   r.rule:SetPoint("BOTTOMLEFT", 2, 2); r.rule:SetPoint("BOTTOMRIGHT", -2, 2)
   r.send = U.Button(r, "Send", 36, 15, function() TCF.UI.MineSendPick(r) end)
@@ -68,8 +69,12 @@ local function row(parent, k)
   if r.send.SetNormalFontObject then r.send:SetNormalFontObject("GameFontNormalSmall"); r.send:SetHighlightFontObject("GameFontHighlightSmall") end
   r:EnableMouse(true)
   U.Tip(r, function(tt) TCF.UI.MineBagTip(tt, r) end)
-  -- (M4) a click on the row opens its sale card
-  r:SetScript("OnMouseUp", function(_, button) if r.key and button ~= "RightButton" then TCF.UI.MineSellOpen(r.key) end end)
+  -- (M4) a click on the row opens its sale card; (v2, step 5) a click on a Deep's heading folds or opens it
+  r:SetScript("OnMouseUp", function(_, button)
+    if button == "RightButton" then return end
+    if r.deepHead then TCF.UI.MineBagFold(r.deepHead)
+    elseif r.key then TCF.UI.MineSellOpen(r.key) end
+  end)
   U.Tip(r.send, function(tt)
     tt:AddLine("Send to cat", 1, 0.82, 0)
     tt:AddLine("Moves this good to another of your cats for free, so that cat can use it at the camp.", 1, 1, 1, true)
@@ -160,20 +165,52 @@ function TCF.UI.MineBagBuild(bagFrame, win)
   if bagFrame.HookScript then bagFrame:HookScript("OnHide", function() pk:Hide(); sc:Hide() end) end
 end
 
--- the Mine tab's rows: a heading for each group with goods in this cat's Bag, then its goods (made once, reused)
-local LIST_KIND, LIST_KEY = {}, {}
+-- the Mine tab's rows: a heading for each group with goods in this cat's Bag, then its goods (made once, reused).
+-- (v2, step 5) Then each Deep's own goods under one heading of their own ("Deep 6: Obsidian Deeps II"); a Deep that
+-- is done (MN.DeepFinished: nothing asks for its goods any more, Sell leftovers clears them) is folded to its
+-- heading until clicked. LIST_DEEP: the Deep a heading folds.
+local LIST_KIND, LIST_KEY, LIST_DEEP = {}, {}, {}
+TCF.UI.mineBagOpen = TCF.UI.mineBagOpen or {}
+-- whether Deep k's rows show: a done Deep folded unless opened, any other open unless folded
+function TCF.UI.MineBagDeepOpen(k, sv)
+  local o = TCF.UI.mineBagOpen[k]
+  if o ~= nil then return o end
+  return not (sv and MN.DeepFinished and MN.DeepFinished(sv, k))
+end
+function TCF.UI.MineBagFold(k)
+  local sv = type(TCF.db.mine) == "table" and TCF.db.mine or nil
+  TCF.UI.mineBagOpen[k] = not TCF.UI.MineBagDeepOpen(k, sv)
+  TCF:PlaySound("click")
+  local mb = TCF.UI.mineBag
+  if mb and mb.win and mb.win.Refresh then mb.win:Refresh() end
+end
 local function buildList(mats)
   local n = 0
   for _, g in ipairs(MN.MAT_GROUPS) do
     local headAt = nil
     for _, m in ipairs(MN.MATS) do
       if m.group == g.key and floor(mats[m.key] or 0) >= 1 then
-        if not headAt then n = n + 1; LIST_KIND[n], LIST_KEY[n] = "head", g.name; headAt = n end
-        n = n + 1; LIST_KIND[n], LIST_KEY[n] = "mat", m.key
+        if not headAt then n = n + 1; LIST_KIND[n], LIST_KEY[n], LIST_DEEP[n] = "head", g.name, nil; headAt = n end
+        n = n + 1; LIST_KIND[n], LIST_KEY[n], LIST_DEEP[n] = "mat", m.key, nil
       end
     end
   end
-  for i = n + 1, #LIST_KIND do LIST_KIND[i], LIST_KEY[i] = nil, nil end
+  local sv = type(TCF.db.mine) == "table" and TCF.db.mine or nil
+  local keys, nd = TCF:MineDeepKeys(mats)
+  local at = nil
+  for i = 1, nd do
+    local key = keys[i]
+    local k = MN.DeepOf(key)
+    local open = TCF.UI.MineBagDeepOpen(k, sv)
+    if k ~= at then
+      at = k
+      n = n + 1
+      LIST_KIND[n], LIST_KEY[n], LIST_DEEP[n] = "head", (open and "- " or "+ ") .. MN.LayerTitle(MN.NAMED + k)
+        .. ((sv and MN.DeepFinished(sv, k)) and ", done" or ""), k
+    end
+    if open then n = n + 1; LIST_KIND[n], LIST_KEY[n], LIST_DEEP[n] = "mat", key, nil end
+  end
+  for i = n + 1, #LIST_KIND do LIST_KIND[i], LIST_KEY[i], LIST_DEEP[i] = nil, nil, nil end
   return n
 end
 TCF.UI.MineBagList = function(mats)
@@ -213,6 +250,7 @@ function TCF.UI.MineBagRefresh(bagFrame, win, cells, bagPage, bagPrev, bagNext, 
     local i = base + k
     local kind, key = LIST_KIND[i], LIST_KEY[i]
     r.key = kind == "mat" and key or nil
+    r.deepHead = kind == "head" and LIST_DEEP[i] or nil
     if not kind then r:Hide()
     elseif kind == "head" then
       r.bg:Hide(); r.icon:Hide(); r.name:Hide(); r.count:Hide(); r.use:Hide(); r.send:Hide()
@@ -252,6 +290,14 @@ end
 
 function TCF.UI.MineBagTip(tt, r)
   local key = r.key
+  if r.deepHead then
+    local k = r.deepHead
+    tt:AddLine(MN.LayerTitle(MN.NAMED + k), 1, 0.82, 0)
+    tt:AddLine("The goods of this Deep. Click to fold them under this heading or to show them again.", 1, 1, 1, true)
+    local sv = type(TCF.db.mine) == "table" and TCF.db.mine or nil
+    if sv and MN.DeepFinished(sv, k) then tt:AddLine("Your pick is past this Deep, so nothing asks for its goods now. Sell leftovers sells them.", 0.8, 0.8, 0.8, true) end
+    return
+  end
   if not key then return end
   local m = TCF.MAT_BY_KEY[key]
   local n = floor(TCF:ProfState().mats[key] or 0)
@@ -267,8 +313,12 @@ function TCF.UI.MineBagTip(tt, r)
   local waits = TCF.UI.MineSellWaitPick(key)
   if waits then tt:AddLine(string.format("It sells for more once you make the %s.", waits.name), 1, 0.82, 0.3, true) end
   -- (v2) a dug good's layer: deeper layers' goods sell for more
-  local L = MN.MAT[key] and MN.MAT[key].secs and MN.GOOD_LAYER and MN.GOOD_LAYER[key]
-  if L and MN.LAYERS[L] then tt:AddLine(string.format("Mostly found in %s. Goods from deeper layers sell for more.", MN.LayerInText(L)), 0.8, 0.8, 0.8, true) end
+  local L = MN.MAT[key] and MN.MAT[key].secs and MN.GoodLayer and MN.GoodLayer(key)
+  if L and MN.Layer(L) then tt:AddLine(string.format("Mostly found in %s. Goods from deeper layers sell for more.", MN.LayerInText(L)), 0.8, 0.8, 0.8, true) end
+  -- (v2, step 5) a Deep's own good that nothing asks for any more
+  local dk = MN.DeepOf(key)
+  local sv = type(TCF.db.mine) == "table" and TCF.db.mine or nil
+  if dk and sv and MN.DeepFinished(sv, dk) then tt:AddLine("Your pick is past this Deep: nothing asks for its goods now, and Sell leftovers sells them.", 0.8, 0.8, 0.8, true) end
   local keep = TCF:MineKeep(key)
   if keep then tt:AddLine(string.format("Keep: %s. Selling leaves that many in the Bag.", TCF.Commas(keep)), 0.8, 0.8, 0.8, true) end
   tt:AddLine("Click to sell. Send moves it to another of your cats for free.", 0.6, 0.8, 1, true)

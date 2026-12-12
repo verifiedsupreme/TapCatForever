@@ -19,7 +19,8 @@
 -- (or "!" and the ladders as cells of their own, when that is shorter: a ladder all the way down).
 -- The cells are written in the shortest of three forms: "*" (all of them), "~" + column runs or "=" + row
 -- runs (3 letters a run: column or row, start, length - 1), or a 43-letter bitmask (6 cells a letter).
--- Cells the generators made for good (MN.Made: down to row 405 at any column, v2 step 4; the 1.9.0 world before)
+-- Cells the generators made for good (MN.Made: every row from the grass down at any column since the Deeps, v2
+-- step 5; down to row 405 in step 4; the 1.9.0 world before)
 -- that can't be dug (open caves, water, lava, bedrock) count as dug when written,
 -- so a fully dug chunk is one "*". The ladder mask has one bit for each of those cells in order, 6 a letter,
 -- with its trailing empty letters left off: a ladder only ever hangs in an open cell, so it is always one of
@@ -119,7 +120,7 @@ function MN.SaveRepair(sv)
     sv.wear = nil
   end
   local up = tbl(sv, "up")
-  up.pick = int(up.pick, 1, 1, #MN.PICKS)
+  up.pick = int(up.pick, 1, 1, MN.PICK_MAX)
   up.whet = int(up.whet, 0, 0, MN.N.WHET_MAX)
   up.lamp = int(up.lamp, 0, 0, #MN.N.LIGHT - 1)
   up.haft = int(up.haft, 0, 0, #MN.N.HAFT - 1)
@@ -129,7 +130,7 @@ function MN.SaveRepair(sv)
   st.chests = int(st.chests, 0, 0)
   st.rare = int(st.rare, 0, 0)
   local reached = tbl(sv, "reached")
-  for k, v2 in pairs(reached) do if type(k) ~= "number" or not MN.LAYERS[k] or v2 ~= true then reached[k] = nil end end
+  for k, v2 in pairs(reached) do if type(k) ~= "number" or k ~= floor(k) or not MN.Layer(k) or v2 ~= true then reached[k] = nil end end
   reached[1] = true
   local bp = tbl(sv, "bp")
   for k, v2 in pairs(bp) do if type(k) ~= "string" or v2 ~= true then bp[k] = nil end end
@@ -456,6 +457,9 @@ function Claim:Write(kind, ck)
     if not dugAny and not (s:find("|", 1, true) or s:find("!", 1, true)) then s = "" end
   end
   self.sv.dug[ck] = s ~= "" and s or nil
+  -- (v2, step 5) the Map makes this chunk's piece again next time it opens
+  local md = self.mapDirty
+  if md and MN.MapPieceOf then md[MN.MapPieceOf(ck)] = true end
 end
 function Claim:SetDug(r, c, on)
   if not inside(r, c) then return end

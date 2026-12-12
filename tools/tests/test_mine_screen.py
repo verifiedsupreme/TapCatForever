@@ -146,7 +146,7 @@ def check(seed, load_addon):
       ck(m.claim:Item(m.r, m.c + 2) == "c" and T:ProfState().mats.mn_candle == c0 - 1, "a right-click places a candle there")
       for _ = 1, 3 do frame(0.05) end
       local ls = v.slots[(m.r - v.baseR) * U.SC + (m.c + 2 - v.baseC) + 1]
-      ck(ls and ls.key == 10000 + 5, "the candle is drawn in its cell")
+      ck(ls and ls.key == U.F_PROPS * 1000 + 5, "the candle is drawn in its cell")
       v.hit.scripts.OnMouseDown(v.hit, "RightButton")
       ck(m.claim:Item(m.r, m.c + 2) == nil and T:ProfState().mats.mn_candle == c0, "a right-click picks it up again")
       v.hit.scripts.OnMouseUp(v.hit, "RightButton")
@@ -343,16 +343,19 @@ def check(seed, load_addon):
       -- (v2 review) the compact HUD's pick line with no TapCoins waiting fits for every pick in every layer
       -- (the rock below gives way when it would not)
       T.db.mineLayerCoins = { true, true, true, true, true, true, true, true, true }
+      -- (v2, step 5) and the Deeps' first-reach TapCoins too, so no line waits on them
+      for L = 10, 40 do T.db.mineLayerCoins[L] = true end
       do
         local tops = m.claim.world.tops
-        for p = 1, #MN.PICKS do
+        for _, p in ipairs({ 1, 2, 3, 4, 5, 6, 7, 8, 9, 13, 14, 20 }) do
           m.sv.up.pick = p
-          for L = 1, #MN.LAYERS do
+          for _, L in ipairs({ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 20, 30 }) do
             local rr = L >= 2 and tops[L][0] + 2 or 2
             m.claim:SetDug(rr, 0, true); m:Teleport(rr, 0)
             U.RefreshPanel()
             local hud = (v.hudPick:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-            ck(#hud <= U.HUD_LINE_CHARS and hud:find("%.  Layer " .. L .. " of 9$"), "the HUD line fits, pick " .. p .. ": " .. hud)
+            local tail = L > MN.NAMED and ("%.  Deep " .. (L - MN.NAMED) .. "$") or ("%.  Layer " .. L .. "$")
+            ck(#hud <= U.HUD_LINE_CHARS and hud:find(tail), "the HUD line fits, pick " .. p .. ": " .. hud)
           end
         end
         m.sv.up.pick = 1
@@ -360,7 +363,7 @@ def check(seed, load_addon):
       m:Teleport(-1, 0)
       ck(T:TestBoost("minepicks"), "every pick")
       U.RefreshPanel()
-      ck(v.pickName:GetText() == "Core Splitter", "the pick card follows the pick")
+      ck(m.sv.up.pick >= MN.NAMED_PICKS and v.pickName:GetText() == MN.Pick(m.sv.up.pick).name, "the pick card follows the pick (every pick: to the deepest layer reached, the Core Splitter at least)")
       T:TestBoost("minereset")
       for _ = 1, 3 do frame(0.05) end
       ck(v.m == T:Miner() and v.m.sv.stats.blocks == 0, "a reset mine shows at once")
@@ -379,6 +382,14 @@ def check(seed, load_addon):
         local z0 = mp.zoom
         mp.frame.scripts.OnMouseWheel(mp.frame, 1)
         ck(mp.zoom == z0 * 2, "the wheel zooms the map")
+        -- (v2, step 5) the explored box: the depth ruler and the layers' names in view, a drag pans (and does not close)
+        ck(mp.nTicks >= 2 and mp.nLabels >= 1 and mp.tickText[1]:IsShown(), "the depth ruler and the layers' names: " .. tostring(mp.nTicks) .. " " .. tostring(mp.nLabels))
+        local vr0 = mp.vr
+        U.MapPan(0, -60)
+        ck(mp.vr ~= vr0 and v.mapShown, "a drag pans the map")
+        mp.frame.scripts.OnMouseWheel(mp.frame, -1)
+        mp.frame.scripts.OnMouseWheel(mp.frame, -1)
+        ck(mp.zoom == 1, "and zooms back out to the whole box")
         local cb = m.sv.stats.blocks
         v.hit.scripts.OnMouseDown(v.hit, "LeftButton")
         ck(m.sv.stats.blocks == cb and not m.swinging, "clicks don't dig through the map")
@@ -387,23 +398,24 @@ def check(seed, load_addon):
         frame(0.05); frame(0.05)
         ck(not v.hoverOn and (v.statusText or v.status:GetText() or "") == "" and v.hintText == "", "the Map hides the readout and the hint: " .. tostring(v.status:GetText()) .. " / " .. tostring(v.hintText))
         mp.frame.scripts.OnMouseDown(mp.frame, "LeftButton")
+        mp.frame.scripts.OnMouseUp(mp.frame, "LeftButton")
         ck(not v.mapShown, "a click closes it")
-        -- (v2 review) out past the box's columns the cat's pin waits at the Map's edge and the footer says so
+        -- (v2, step 5) the explored box: far out east and west the box grows to hold the cat and its tunnels, the pin on it
         local r0, c0 = m.r, m.c
-        for _, side in ipairs({ { 5000, "east", U.MAP_FOOT_EAST }, { -5000, "west", U.MAP_FOOT_WEST } }) do
+        for _, side in ipairs({ { 5000, "east" }, { -5000, "west" } }) do
           m.claim:SetDug(20, side[1], true); m.claim:SetDug(21, side[1], true); m:Teleport(21, side[1])
           v.btnMap.scripts.OnClick(v.btnMap)
-          ck(v.mapShown and mp.catPin:IsShown() and mp.edge and mp.foot:GetText() == side[3] and side[3]:find(side[2], 1, true),
-            "past the box, " .. side[2] .. ": the pin at the edge: " .. tostring(mp.foot:GetText()))
-          mp.frame.scripts.OnMouseDown(mp.frame, "LeftButton")
+          ck(v.mapShown and mp.catPin:IsShown() and mp.c0 <= side[1] and mp.c1 >= side[1] and mp.c0 <= 0 and mp.c1 >= 0,
+            "far " .. side[2] .. ": the box holds the cat and the mouth: " .. tostring(mp.c0) .. ".." .. tostring(mp.c1))
+          ck(mp.vc >= mp.c0 and mp.vc <= mp.c1 + 1, "the view's middle stays in the box")
+          mp.frame.scripts.OnMouseDown(mp.frame, "LeftButton"); mp.frame.scripts.OnMouseUp(mp.frame, "LeftButton")
         end
         m:Teleport(r0, c0)
         v.btnMap.scripts.OnClick(v.btnMap)
-        ck(not mp.edge and mp.foot:GetText() == U.MAP_FOOT, "back in the box: the plain footer")
-        mp.frame.scripts.OnMouseDown(mp.frame, "LeftButton")
-        for _, f in ipairs({ U.MAP_FOOT, U.MAP_FOOT_EAST, U.MAP_FOOT_WEST }) do
-          ck(not f:find("!", 1, true) and not f:find("\226\128\148", 1, true) and #f * 5.4 <= U.FIELD_W - 16, "the Map footer: plain, one line: " .. f)
-        end
+        ck(mp.foot:GetText() == U.MAP_FOOT, "the footer")
+        mp.frame.scripts.OnMouseDown(mp.frame, "LeftButton"); mp.frame.scripts.OnMouseUp(mp.frame, "LeftButton")
+        local f = U.MAP_FOOT
+        ck(not f:find("!", 1, true) and not f:find("\226\128\148", 1, true) and #f * 5.4 <= U.FIELD_W - 16, "the Map footer: plain, one line: " .. f)
         -- a big mine: 40,000 cells dug like a player following ore (a random walk); every one is drawn
         local cl = m.claim
         local touched, cells = {}, {}
@@ -445,18 +457,28 @@ def check(seed, load_addon):
         end
         m.sv.stats.blocks = m.sv.stats.blocks + n
         U.OpenMap()
-        ck(mp.grain == 1 and mp.nRuns <= U.MAP_MAX, "a 40,000-cell mine fits the map at full detail: " .. mp.nRuns .. " pieces")
+        ck(mp.grain == 1 and mp.nRuns <= U.MAP_MAX * 4, "a 40,000-cell mine fits the map at full detail: " .. mp.nRuns .. " rectangles")
         ck(covered() == 0, "every dug cell of it is on the map")
         U.CloseMap()
-        -- past the cap the map is made coarser, and still leaves nothing out
-        local cap = U.MAP_MAX
-        U.MAP_MAX = 300
-        m.sv.stats.blocks = m.sv.stats.blocks + 1
+        -- (v2, step 5) only the pieces something was dug in are made again
+        m.claim:SetDug(330, 3, true)
         U.OpenMap()
-        ck(mp.grain > 1 and mp.nRuns <= 300, "past the cap: a coarser map: grain " .. mp.grain .. ", " .. mp.nRuns .. " pieces")
+        ck(mp.rebuilt == 1, "one dug cell: one piece made again: " .. tostring(mp.rebuilt))
+        U.CloseMap()
+        U.OpenMap()
+        ck(mp.rebuilt == 0, "nothing dug: no piece made again")
+        U.CloseMap()
+        m.claim:SetDug(330, 3, false)
+        -- past the cap a piece is made coarser, and still leaves nothing out
+        local cap = U.MAP_MAX
+        U.MAP_MAX = 150
+        U.BuildMapRuns(true)
+        U.OpenMap()
+        ck(mp.grain > 1, "past the cap: a coarser map: grain " .. mp.grain .. ", " .. mp.nRuns .. " rectangles")
         ck(covered() == 0, "the coarser map still shows every dug cell")
         U.CloseMap()
         U.MAP_MAX = cap
+        U.BuildMapRuns(true)
         T:TestBoost("minereset")
         for _ = 1, 3 do frame(0.05) end
         m = v.m

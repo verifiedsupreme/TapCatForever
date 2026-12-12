@@ -64,13 +64,19 @@ UM.ATLAS = {
   [8] = { { "magmarock", 4 }, { "o_sulfuron", 2 }, { "o_darkiron", 2 }, { "g_fierycore", 1 }, { "chest", 1 }, { "s_brimstone", 2 } },
   [9] = { { "corerock", 4 }, { "o_elementium", 2 }, { "o_sulfuron", 2 }, { "g_lavacore", 1 }, { "chest", 1 }, { "s_coal", 2 } },
 }
+-- (v2, step 5) the Deeps' five themes: tiles_d1..d5 (recoloured, tools/make_mine_art.py --deeps), atlases 10..14 (a Deep
+-- layer's tiles field); from the second time round a theme's cells and wall take the layer's deeper tint
+for t, T in ipairs(MN.DEEP_THEMES) do
+  UM.ATLAS[9 + t] = { { "d_" .. T.key, 4 }, { "o_" .. T.key, 2 }, { T.carry, 2 }, { "g_" .. T.key, 1 }, { "chest", 1 }, { "s_coal", 2 } }
+end
 -- props.tga: 4 x 4 cells of 64 px
 UM.PROPS = { "ladder", "bedrock", "hover", "dot", "glint", "candle", "lantern", "tent", "signpost", "dash", "lampglow", "pin" }
 -- liquid.tga: 8 x 2 cells of 64 px (two frames each: water, the water's top, lava, the lava's top)
 UM.LIQUID = { water = 0, waterTop = 2, lava = 4, lavaTop = 6 }
 UM.TEXTURES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "tiles_7", "tiles_8", "tiles_9", "wall_1", "wall_2",
                 "wall_3", "wall_4", "wall_5", "wall_6", "wall_7", "wall_8", "wall_9", "wall_10", "firelord", "props", "cracks", "liquid",
-                "sky", "camp_build", "decor", "cat_helm", "pick_handle", "pick_head", "glow", "ring", "particles", "dig_ring" }
+                "sky", "camp_build", "decor", "cat_helm", "pick_handle", "pick_head", "glow", "ring", "particles", "dig_ring",
+                "tiles_d1", "tiles_d2", "tiles_d3", "tiles_d4", "tiles_d5", "wall_d1", "wall_d2", "wall_d3", "wall_d4", "wall_d5" }
 
 local cellCoords = MK.CellCoords
 local TILE_TC, PROP_TC, PROP_I, LIQ_TC = {}, {}, {}, {}
@@ -104,12 +110,35 @@ end
 buildTiles()
 
 -- the files a slot's look comes from (an index, so a slot compares numbers)
-local FILES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "tiles_7", "tiles_8", "tiles_9", "props", "liquid" }
-local F_PROPS, F_LIQ = 10, 11
+-- (v2, step 5) the Deeps' atlases are files 10..14 (a Deep layer's tiles), then the props and the liquids
+local FILES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "tiles_7", "tiles_8", "tiles_9",
+                "tiles_d1", "tiles_d2", "tiles_d3", "tiles_d4", "tiles_d5", "props", "liquid" }
+local F_PROPS, F_LIQ = 15, 16
+UM.FILES, UM.F_PROPS, UM.F_LIQ = FILES, F_PROPS, F_LIQ
 local WALL_FILE = {}
 for i = 1, #MN.LAYERS do WALL_FILE[i] = "wall_" .. i end
 local LAYER_ROCK = {}
 for i, L in ipairs(MN.LAYERS) do LAYER_ROCK[i] = MN.B[L.rock[1][1]] end
+local NAMED = MN.NAMED
+-- (v2, step 5) a layer's atlas (its tiles: the named layers their own, a Deep its theme's), wall file, plain rock
+-- and tint (nil: none; a Deep from the second time round)
+local function atlasOf(L) if L <= NAMED then return L end local lay = MN.Layer(L); return lay and lay.tiles or 1 end
+local function wallOf(L)
+  if L <= NAMED then return WALL_FILE[L] or "wall_1" end
+  local lay = MN.Layer(L)
+  return lay and ("wall_d" .. lay.theme) or "wall_1"
+end
+local function rockOf(L)
+  if L <= NAMED then return LAYER_ROCK[L] end
+  local lay = MN.Layer(L)
+  return lay and MN.DEEP_THEMES[lay.theme].rockId
+end
+local function tintOf(L)
+  if L <= NAMED then return nil end
+  local lay = MN.Layer(L)
+  return lay and lay.round > 1 and lay.tint or nil
+end
+UM.AtlasOf, UM.WallOf, UM.TintOf = atlasOf, wallOf, tintOf
 local SHOWS_LIT = { ore = true, gem = true, rare = true, chest = true }
 UM.SHOWS_LIT = SHOWS_LIT
 
@@ -146,14 +175,15 @@ function UM.Look(cl, r, c, id, lit, L)
     local cell = UM.LIQUID[kind .. (top and "Top" or "")]
     return F_LIQ * 1000 + cell, F_LIQ, LIQ_TC[cell], kind == "water" and 0.78 or 1, cell
   end
-  if not lit and SHOWS_LIT[kind] then id = LAYER_ROCK[L] or id end
+  if not lit and SHOWS_LIT[kind] then id = rockOf(L) or id end
   local tiles = TILE[id]
   if not tiles then return F_PROPS * 1000 + PROP_I.bedrock, F_PROPS, PROP_TC.bedrock end
-  local cells = tiles[L]
-  local f = L
+  local f = atlasOf(L)
+  local cells = tiles[f]
   if not cells then f = HOME[id]; cells = tiles[f] end
   local k = cells[variant(r, c, #cells)]
-  return f * 1000 + k, f, TILE_TC[k]
+  -- (v2, step 5) a Deep's tiles take its tint from the second time its theme comes round
+  return f * 1000 + k, f, TILE_TC[k], nil, nil, f >= 10 and f <= 14 and tintOf(L) or nil
 end
 
 ---------------------------------------------------------------- sounds (throttled: held digging never machine-guns)
@@ -474,7 +504,12 @@ function UM.Reskin()
     s.id = id
     local fa, lit = fogAt(m, r, c, s.j, s.i)
     local L = r >= 0 and cl:LayerAt(r, c) or 1
-    local key, file, tc, alpha, liq = UM.Look(cl, r, c, id, lit, L)
+    local key, file, tc, alpha, liq, tint = UM.Look(cl, r, c, id, lit, L)
+    if tint ~= s.tint then
+      s.tint = tint
+      if tint then s.base:SetVertexColor(tint[1], tint[2], tint[3]) else s.base:SetVertexColor(1, 1, 1) end
+      changed = true
+    end
     if key ~= s.key then
       s.key = key
       changed = true
@@ -527,6 +562,15 @@ function UM.Reskin()
   return n
 end
 
+-- (v2, step 5) a back wall's colour: the walls' own dimming, times a Deep's tint from the second time round (set
+-- only when it changes)
+function UM.TintWall(tex, L, field)
+  local v = UM.v
+  local tint = tintOf(L)
+  if v[field] == (tint or false) then return end
+  v[field] = tint or false
+  if tint then tex:SetVertexColor(0.62 * tint[1], 0.6 * tint[2], 0.62 * tint[3]) else tex:SetVertexColor(0.62, 0.6, 0.62) end
+end
 -- after the view moved a whole cell, or the mine changed: what rides with the grid but is placed by cell
 function UM.AnchorWorld()
   local v = UM.v
@@ -553,12 +597,13 @@ function UM.AnchorWorld()
     v.sealWall:Hide(); v.firelord:Hide()
   end
   local mid = MN.LayerOfRow(max(0, bR + 5))
-  local nb = MN.LAYERS[mid + 1]
+  local nb = MN.Layer(mid + 1)
   local top = nb and nb.top - bR
   if nb and top > 0 and top < SR then
     local h = (SR - top) * CELL
-    local file = WALL_FILE[mid + 1]
+    local file = wallOf(mid + 1)
     if v.wall2File ~= file then v.wall2:SetTexture(ART .. file, "REPEAT", "REPEAT"); v.wall2File = file end
+    UM.TintWall(v.wall2, mid + 1, "wall2Tint")
     v.wall2:ClearAllPoints(); v.wall2:SetPoint("TOPLEFT", grid, "TOPLEFT", 0, -top * CELL); v.wall2:SetSize(SC * CELL, h)
     v.wall2:SetTexCoord(0, SC * CELL / 256, 0, h / 256); v.wall2:Show()
   else v.wall2:Hide() end
@@ -702,7 +747,7 @@ function UM.Readout(m, r, c, lit)
   local d = MN.BLOCKS[id]
   if not d then return "" end
   local L = r >= 0 and cl:LayerAt(r, c) or 1
-  if r >= 0 and not lit and SHOWS_LIT[d.kind] then id = LAYER_ROCK[L] or id; d = MN.BLOCKS[id] end
+  if r >= 0 and not lit and SHOWS_LIT[d.kind] then id = rockOf(L) or id; d = MN.BLOCKS[id] end
   if not MN.Diggable(id) then
     local name, _ = m:Describe(r, c)
     if r < 0 then
@@ -723,7 +768,7 @@ function UM.Readout(m, r, c, lit)
   if hits > MN.N.RING then out = out .. ", " .. UM.TimeText(left * m:SwingTime()) end
   local kind = d.kind
   if kind == "ore" then
-    out = out .. ", drops 1-2 " .. matName(d.drop[1]) .. ", " .. floor(MN.ORE_STONE * 100 + 0.5) .. "% " .. matName(MN.LAYERS[L].stone)
+    out = out .. ", drops 1-2 " .. matName(MN.DropKey(d, L)) .. ", " .. floor(MN.ORE_STONE * 100 + 0.5) .. "% " .. matName(MN.Layer(L).stone)
   elseif kind == "seam" then
     out = out .. ", drops 1-2 " .. matName(d.drop[1])
   elseif kind == "rare" then
@@ -733,7 +778,7 @@ function UM.Readout(m, r, c, lit)
   elseif kind == "fill" then
     out = out .. ", gives its Dirt back"
   elseif d.drop then
-    out = out .. ", drops " .. d.drop[2] .. " " .. matName(d.drop[1])
+    out = out .. ", drops " .. d.drop[2] .. " " .. matName(MN.DropKey(d, L))
     if d.drop2 then out = out .. " and " .. d.drop2[2] .. " " .. matName(d.drop2[1]) end
     if d.extra then out = out .. ", " .. floor(d.extra[2] * 100 + 0.5) .. "% " .. matName(d.extra[1]) end
     if d.worm then out = out .. ", sometimes an Earthworm" end
@@ -863,8 +908,9 @@ function UM.Render(e)
   if v.camR ~= v.wallR or v.camC ~= v.wallC then
     v.wallR, v.wallC = v.camR, v.camC
     local L = MN.LayerOfRow(max(0, floor(v.camR + 5)))
-    local file = WALL_FILE[L]
+    local file = wallOf(L)
     if file ~= v.wallFile then v.wall:SetTexture(ART .. file, "REPEAT", "REPEAT"); v.wallFile = file end
+    UM.TintWall(v.wall, L, "wallTint")
     local u0 = (v.camC * CELL * 0.85 / 256) % 1
     local v0 = (v.camR * CELL * 0.85 / 256) % 1
     v.wall:SetTexCoord(u0, u0 + FIELD_W / 256, v0, v0 + FIELD_H / 256)
@@ -1085,11 +1131,11 @@ ON.rare = function(v, m, ev)
   v.S:Kick(3, 0.2)
 end
 ON.layer = function(v, m, ev)
-  local L = MN.LAYERS[ev.a]
+  local L = MN.Layer(ev.a)
   if not L then return end
   local x, y = UM.CellXY(m.r, m.c)
   v.P:Emit(x, y, 1, "ring"); v.P:Emit(x, y, 16, "sparkle", O_GOLD)
-  UM.Float(L.name, m.r - 1, m.c, GOLDC, true)
+  UM.Float(L.deep and MN.LayerTitle(ev.a) or L.name, m.r - 1, m.c, GOLDC, true)
   if (ev.b or 0) > 0 then UM.Float("+" .. TCF.Commas(ev.b) .. " TapCoins", m.r, m.c, GREEN)
   elseif (ev.x or 0) > 0 then
     -- (v2) its TapCoins wait for the pick one layer behind it

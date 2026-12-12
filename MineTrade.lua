@@ -37,12 +37,23 @@ local function deepest(self)
   local L = 1
   if type(sv.reached) == "table" then
     for k, v in pairs(sv.reached) do
-      if v == true and type(k) == "number" and MN.LAYERS[k] and k > L then L = k end
+      if v == true and type(k) == "number" and k > L and MN.Layer(k) then L = k end
     end
   end
   return L
 end
 TCF.MineDeepestLayer = function(self) return deepest(self or TCF) end
+-- (v2, step 5) the deepest layer whose goods the claim foreman, the Commission part and Deep Haul ask for: the deepest
+-- reached, but in the Deeps no further than the layer under the pick's home (a Deep peeked at with an early pick
+-- is not asked for until its pick is near)
+local function askLayer(self)
+  local L = deepest(self)
+  if L <= MN.NAMED then return L end
+  local sv = mineSv(self)
+  local home = (MN.PickOf(sv)).home
+  return max(MN.NAMED, min(L, home + 1))
+end
+TCF.MineAskLayer = function(self) return askLayer(self or TCF) end
 -- the bars by tier: the Smelter level that makes them and the layer whose ore they need
 MN.BAR_TIERS = {
   { key = "mn_bar_copper", smelter = 1, layer = 1, scale = 1.5 },
@@ -82,25 +93,26 @@ MN.SELL_MULT = 1.25     -- bars and goods: 1.25 times what went into them
 MN.KEEP_DEFAULT = { mn_dirt = 20 }   -- Sell leftovers keeps a little Dirt for Fill with Dirt unless a row says otherwise
 -- (v2, the developer's final call: "deeper pays more, capped") a dug good sells for its secs (MineData.lua)
 -- times its layer's price (MN.GOOD_LAYER: the layer where it is most common). However easily a pick breaks a
--- layer, its goods keep this price. It rises with every layer, so that at each of the eight picks' home layer
--- an active minute pays at least as much as in any layer above that still takes it two swings or more (on the
--- mean of 6 seeds, and at least 0.85 times on every seed, no upgrades and every upgrade: tools/mine_sim.py
--- --layers). The whole ladder is scaled so nothing pays more than about 3 times the cat's income per active
--- second at any depth (the Core Splitter at home with every upgrade, the top), which keeps digging under plain
--- gathering clicks by hand at the same stage (about 8.4 times from day 5). With both of those the Shadowforge
--- Pick's home pays about 0.7 (no upgrades) to 1.0 (every upgrade): the two rules leave no room for 1 to 3 at
--- that pick (notes/1.9.0/mine.md, "Needs your OK").
-MN.SELL_LAYER = { 0.061, 0.163, 0.295, 0.425, 0.87, 1.055, 3.08, 3.89, 8.17 }
--- the Deeps: 1.3 times the Deep above for MN.SELL_DEEP_GROW Deeps, then flat. 0: the cap is already reached at
--- the Molten Core (step 5's Deep picks will break the Molten Core in a few swings; a pick that breaks it in one
--- would earn about 6.5 times income with every upgrade at this price, a question for the developer)
-MN.SELL_DEEP_STEP, MN.SELL_DEEP_GROW = 1.3, 0
+-- layer, its goods keep this price. (v2, step 5) The cap now holds everywhere, a layer the pick breaks in one swing
+-- included: a pick for a Deep breaks Blackrock Depths, the Magma Halls, the Molten Core and in time every Deep in one
+-- swing and digs about 110 blocks a minute there, so every layer's price has to stay where that pays no more than
+-- about 3 times the cat's income per active second (tools/mine_sim.py --layers, picks to Deep 8, 3 seeds): about 2
+-- for the deep layers. Under that ceiling the prices still rise with every layer, and at the home layer of each of
+-- the first six picks (to the Shadowforge Pick) an active minute pays at least as much as in any layer above that
+-- still takes two swings or more (mean of the seeds, and at least 0.85 on every seed, no upgrades and every upgrade).
+-- From Blackrock Depths down the ceiling leaves only small steps (notes/1.9.0/mine.md, "Needs your OK").
+MN.SELL_LAYER = { 0.0474, 0.122, 0.221, 0.309, 0.637, 0.77, 1.79, 1.8, 1.81 }
+-- the Deeps: 1.3 times the layer above (in line with the rock), but never past MN.SELL_DEEP_MAX, the ceiling a
+-- one-swing Deep keeps under the cap: already at Deep 1, so every Deep sells at MN.SELL_DEEP_MAX
+MN.SELL_DEEP_STEP, MN.SELL_DEEP_MAX = 1.3, 1.85
+MN.SELL_PRICE_MAX = 1e15
 function MN.LayerPrice(L)
   L = floor(tonumber(L) or 1)
   local n = #MN.SELL_LAYER
   if L ~= L or L < 1 then return MN.SELL_LAYER[1] end
   if L <= n then return MN.SELL_LAYER[L] end
-  return MN.SELL_LAYER[n] * MN.SELL_DEEP_STEP ^ min(L - n, MN.SELL_DEEP_GROW)
+  local k = min(L - n, MN.DEEP_MAX)
+  return min(MN.SELL_DEEP_MAX, MN.SELL_PRICE_MAX, MN.SELL_LAYER[n] * MN.SELL_DEEP_STEP ^ k)
 end
 -- (v2 review) a good from a layer the account's pick is not yet made for sells at the price of the deepest
 -- layer it is: the pick's home and MN.SELL_AHEAD layer below it (the layer it digs for the next pick, the
@@ -109,17 +121,23 @@ end
 -- it goes. Old layers keep their full price with every pick.
 MN.SELL_AHEAD = 1
 function MN.SellCapLayer(pickIndex)
-  local p = MN.PICKS[floor(tonumber(pickIndex) or 1)] or MN.PICKS[1]
+  local p = MN.Pick(floor(tonumber(pickIndex) or 1)) or MN.PICKS[1]
   return p.home + MN.SELL_AHEAD
 end
-local SECS = {}   -- [cap layer, 0 for none] -> { good -> seconds }
-local function secsOf(key, depth, cap, cache)
+local SECS, SECS_N = {}, 0   -- [cap layer, 0 for none] -> { good -> seconds } (started again past 64 caps)
+local secsOf
+local function recipeSecs(r, depth, cap, cache)
+  local s = 0
+  for k, n in pairs(r.ins) do s = s + secsOf(k, depth + 1, cap, cache) * n end
+  return s * MN.SELL_MULT / r.n
+end
+secsOf = function(key, depth, cap, cache)
   local v = cache[key]
   if v then return v end
   local m = MN.MAT[key]
   if not m then return 0 end
   if m.secs then
-    local L = MN.GOOD_LAYER[key] or 1
+    local L = MN.GoodLayer(key) or 1
     if cap > 0 and L > cap then L = cap end
     cache[key] = m.secs * MN.LayerPrice(L)
     return cache[key]
@@ -128,14 +146,14 @@ local function secsOf(key, depth, cap, cache)
   local best
   for _, r in ipairs(MN.REFINE or {}) do
     if r.out == key then
-      local s = 0
-      for _, x in ipairs(MN.MATS) do
-        local n = r.ins[x.key]
-        if n then s = s + secsOf(x.key, depth + 1, cap, cache) * n end
-      end
-      s = s * MN.SELL_MULT / r.n
+      local s = recipeSecs(r, depth, cap, cache)
       if not best or s < best then best = s end
     end
+  end
+  -- (v2, step 5) a Deep's bar: from its own ore
+  if not best and MN.RefineFor then
+    local r = MN.RefineFor(key)
+    if r then best = recipeSecs(r, depth, cap, cache) end
   end
   cache[key] = best or 0
   return cache[key]
@@ -146,14 +164,30 @@ end
 function MN.SellSecs(key, pickIndex)
   local cap = pickIndex and MN.SellCapLayer(pickIndex) or 0
   local cache = SECS[cap]
-  if not cache then cache = {}; SECS[cap] = cache end
+  if not cache then
+    if SECS_N >= 64 then SECS, SECS_N = {}, 0 end
+    cache = {}; SECS[cap] = cache; SECS_N = SECS_N + 1
+  end
   return secsOf(key, 0, cap, cache)
 end
 -- (v2 review) the first pick that sells good key at its full price (nil: every pick does)
 function MN.SellFullPick(key)
-  if MN.SellSecs(key, 1) >= MN.SellSecs(key) then return nil end
-  for i = 2, #MN.PICKS do
-    if MN.SellSecs(key, i) >= MN.SellSecs(key) then return i, MN.PICKS[i] end
+  local full = MN.SellSecs(key)
+  if MN.SellSecs(key, 1) >= full then return nil end
+  for i = 2, MN.NAMED_PICKS do
+    if MN.SellSecs(key, i) >= full then return i, MN.PICKS[i] end
+  end
+  -- (v2, step 5) a Deep's good: the pick made for the layer above it (its home and the layer under it pay in full)
+  local L = MN.GoodLayer(key)
+  if not L then
+    local k = MN.DeepOf(key)
+    L = k and (MN.NAMED + k)
+  end
+  if L then
+    local i = (MN.PickFor(max(1, L - MN.SELL_AHEAD)))
+    for j = i, min(MN.PICK_MAX, i + 2) do
+      if MN.SellSecs(key, j) >= full then return j, MN.Pick(j) end
+    end
   end
   return nil
 end
@@ -198,6 +232,16 @@ do
     end
     MN.GOOD_LAYER[key] = bL
   end
+  -- (v2, step 5) each theme's gem: its first Deep
+  for t, T in ipairs(MN.DEEP_THEMES) do MN.GOOD_LAYER[T.gem] = MN.NAMED + t end
+end
+-- a dug good's layer (a Deep's own goods: their Deep)
+function MN.GoodLayer(key)
+  local L = MN.GOOD_LAYER[key]
+  if L then return L end
+  local k, kind = MN.DeepOf(key)
+  if k and kind ~= "bar" then return MN.NAMED + k end
+  return nil
 end
 -- Trade Gold a second the cat you play earns, before Renown, never under the floor
 function TCF:MineSellIncome()
@@ -212,7 +256,7 @@ function TCF:MineSellPick()
   local sv = mineSv(self)
   local p = sv and type(sv.up) == "table" and tonumber(sv.up.pick)
   if not p or p ~= p then return 1 end
-  return max(1, min(#MN.PICKS, floor(p)))
+  return max(1, min(MN.PICK_MAX, floor(p)))
 end
 -- what TCF:EarnGold multiplies a sale by for the cat you play: Renown, the Monument and the Hall of Renown's
 -- Prosperity (for the sale card's "about X Trade Gold")
@@ -233,6 +277,7 @@ function TCF:MineKeep(key)
 end
 function TCF:MineSetKeep(key, n)
   if not MN.MAT[key] then return false end
+  -- (a Deep's good keeps its Keep like any other)
   local sv = self:MineState()
   if type(sv.keep) ~= "table" then sv.keep = {} end
   n = tonumber(n)
@@ -246,8 +291,15 @@ end
 -- that make what is asked are asked for too, as far as this cat doesn't hold the product (Bronze Bars
 -- asked: their Copper and Tin Bars, then that ore). Last, one craft's worth for each profession recipe and
 -- dish that takes mine goods (MN.RecipeAsks), without the goods that make them.
-local ASKED = {}
+local ASKED, DEEPBARS = {}, {}
 local function ask(key, n) if n > 0 and MN.MAT[key] then ASKED[key] = (ASKED[key] or 0) + n end end
+-- (v2, step 5) a Deep is done once the account's pick is past the pick made for the Deep under it: nothing asks for
+-- its goods any more, so Sell leftovers clears them (the Bag folds it as done). (Hook, build step 6: and its Forge
+-- Stars are reforged.)
+function MN.DeepFinished(sv, k)
+  local _, cur = MN.PickOf(sv)
+  return cur >= MN.NAMED_PICKS + k + 1
+end
 local CHAIN
 -- goods only ever made on purpose at the camp, for decor and Potting Soil: never sold as leftovers
 MN.NEVER_LEFTOVER = { mn_soil = true, mn_mortar = true, mn_tile = true }
@@ -296,6 +348,15 @@ function TCF:MineAsked()
         for mat, n in pairs(MN.ProjectCost(sv, def) or {}) do ask(mat, n - MN.Paid(sv, pkey, mat)) end
       end
     end
+    -- (v2, step 5) the next two Deep picks (MN.PROJECTS keeps only the fixed projects): the next one's bars and gems,
+    -- and the stone the one after it takes, so the stone of the Deep you dig in now is kept for it
+    local _, cur = MN.PickOf(sv)
+    for i = max(cur + 1, MN.NAMED_PICKS + 1), cur + 2 do
+      local def = MN.PROJECTS["p:" .. i]
+      if def then
+        for mat, n in pairs(def.cost) do ask(mat, n - MN.Paid(sv, def.pkey, mat)) end
+      end
+    end
   end
   local q = self.db.quests
   for _, list in ipairs({ type(q) == "table" and q.daily or {}, type(q) == "table" and q.weekly or {} }) do
@@ -335,6 +396,18 @@ function TCF:MineAsked()
       local batches = ceil(short / r.n)
       for k, n in pairs(r.ins) do ask(k, n * batches) end
     end
+  end
+  -- (v2, step 5) a Deep's bars asked for: their ore
+  local nb = 0
+  for k in pairs(ASKED) do
+    local dk, kind = MN.DeepOf(k)
+    if dk and kind == "bar" then nb = nb + 1; DEEPBARS[nb] = k end
+  end
+  for j = 1, nb do
+    local k = DEEPBARS[j]
+    DEEPBARS[j] = nil
+    local short = ASKED[k] - floor(tonumber(mats[k]) or 0)
+    if short > 0 then ask(MN.DeepMatKey((MN.DeepOf(k)), "ore"), short) end
   end
   for k, n in pairs(MN.RecipeAsks()) do ask(k, n) end
   return ASKED
@@ -386,12 +459,37 @@ function TCF:MineSellGood(key, keep)
   return gold, n
 end
 -- what Sell leftovers would sell now: goods sold, Trade Gold before Renown
+-- (v2, step 5) the Deep goods in this cat's Bag (a reused list, by Deep then ore, bar, stone)
+local DEEPKEYS = {}
+local KORD = { ore = 1, bar = 2, stone = 3 }
+local function dord(key) local k, kind = MN.DeepOf(key); return k * 4 + KORD[kind] end
+function TCF:MineDeepKeys(mats)
+  mats = mats or self:ProfState().mats
+  local n = 0
+  for key, v in pairs(mats) do
+    if (tonumber(v) or 0) >= 1 and MN.DeepOf(key) then n = n + 1; DEEPKEYS[n] = key end
+  end
+  for i = n + 1, #DEEPKEYS do DEEPKEYS[i] = nil end
+  for i = 2, n do
+    local x, j = DEEPKEYS[i], i - 1
+    local ox = dord(x)
+    while j >= 1 and dord(DEEPKEYS[j]) > ox do DEEPKEYS[j + 1] = DEEPKEYS[j]; j = j - 1 end
+    DEEPKEYS[j + 1] = x
+  end
+  return DEEPKEYS, n
+end
 function TCF:MineLeftoverPreview()
   local asked = self:MineAsked()
   local n, g = 0, 0
   for _, m in ipairs(MN.MATS) do
     local k = self:MineLeftover(m.key, asked)
     if k > 0 then n = n + k; g = g + self:MineSellValue(m.key, k) end
+  end
+  local list, nd = self:MineDeepKeys()
+  for i = 1, nd do
+    local key = list[i]
+    local k = self:MineLeftover(key, asked)
+    if k > 0 then n = n + k; g = g + self:MineSellValue(key, k) end
   end
   return n, g
 end
@@ -401,6 +499,11 @@ function TCF:MineSellLeftovers()
   for _, m in ipairs(MN.MATS) do
     local k = self:MineLeftover(m.key, asked)
     if k > 0 then SELL[m.key] = k end
+  end
+  local list, nd = self:MineDeepKeys()
+  for i = 1, nd do
+    local k = self:MineLeftover(list[i], asked)
+    if k > 0 then SELL[list[i]] = k end
   end
   local gold, n = sell(self, SELL)
   if n > 0 then
@@ -451,7 +554,12 @@ end
 
 -- the gem of a layer the claim foreman and the Silken Thread want (one each layer, never the rarest)
 MN.LAYER_GEM = { "mn_malachite", "mn_tigerseye", "mn_shadowgem", "mn_jade", "mn_aquamarine", "mn_opal", "mn_emerald", "mn_fierycore", "mn_lavacore" }
-local function layerGem(L) return MN.LAYER_GEM[max(1, min(#MN.LAYER_GEM, L or 1))] end
+local function layerGem(L)
+  L = L or 1
+  -- (v2, step 5) a Deep's gem: its theme's
+  if L > MN.NAMED and MN.Layer(L) then return MN.Layer(L).gemMat end
+  return MN.LAYER_GEM[max(1, min(#MN.LAYER_GEM, L))]
+end
 -- the crate for a tier (the deepest layer reached, 2..7): Cut Stone, the best plentiful bar the Smelter makes
 -- from what was reached, and that layer's gem. (M5 review) The world never refills, so a weekly ask takes
 -- what the deep layers hold plenty of: Cut Stone (any stone, a whole layer of it) rather than Bricks (Clay
@@ -468,6 +576,12 @@ local function layerGem(L) return MN.LAYER_GEM[max(1, min(#MN.LAYER_GEM, L or 1)
 -- random world (MN.NewSeed): over 124 world seeds the world holds that with every other ask for 56 weeks
 -- or more (Thorium, the scarcest; Emeralds 74 or more). test_mine_balance.py checks the worst seeds.
 local function crateBar(self)
+  -- (v2, step 5) the crate follows you down: in the Deeps, the bar of the Deep asked for (MineAskLayer)
+  local L = askLayer(self)
+  if L > MN.NAMED and campLv(self, "smelter") >= 3 then
+    local lay = MN.Layer(L)
+    return { key = lay.barMat, smelter = 3, layer = L, scale = 1 }
+  end
   local list, n = barsReached(self)
   for i = n, 1, -1 do
     local b = list[i]
@@ -475,10 +589,13 @@ local function crateBar(self)
   end
   return MN.BAR_TIERS[1]
 end
+-- (v2, step 5) in the Deeps the crate asks for that Deep's bar and gem, as much as at the Molten Core (the amounts stop
+-- growing there, so a deep crate is no bigger than the Molten Core's)
 function TCF:MineCrate(L)
-  L = max(2, min(#MN.LAYERS, L or deepest(self)))
+  L = max(2, L or askLayer(self))
   local b = crateBar(self)
-  return { { "mn_cutstone", tidy(180 + 90 * L) }, { b.key, tidy((10 + 3 * L) * b.scale) }, { layerGem(L), 1 + floor(L / 4) } }
+  local n = min(MN.NAMED, L)
+  return { { "mn_cutstone", tidy(180 + 90 * n) }, { b.key, tidy((10 + 3 * n) * b.scale) }, { layerGem(L), 1 + floor(n / 4) } }
 end
 
 -- a list of { good, n } lines, each amount made a whole number as it is read (a junk save could hold "5")
@@ -500,6 +617,7 @@ end
 -- the layer short ("the Fargodeep Copper Seams" ran under it)
 local HAUL_FROM = { "the Topsoil", "the Copper Seams", "the Deadmines", "Silver Stream", "Uldaman", "the Cauldron", "Blackrock Depths",
   "the Magma Halls", "the Molten Core" }
+local function haulFrom(L) return HAUL_FROM[L] or (MN.Layer(L) and MN.Layer(L).short) or MN.LayerInText(L) end
 -- sets a delivery quest's goods when it is made (Quests.lua makeQuest), or when it is read without valid ones:
 -- quest.deliver = { { good, n }, ... }
 local function setup(self, quest)
@@ -523,9 +641,9 @@ local function setup(self, quest)
     d = { { pick.key, tidy((tonumber(quest.goal) or 20) * pick.scale) } }
     quest.desc = string.format("Smelt %s and bring them in.", lineText(d))
   elseif c == "mineHaul" then
-    local L = max(2, deepest(self))
-    d = { { MN.LAYERS[L].stone, tonumber(quest.goal) or 60 } }
-    quest.desc = string.format("Haul %s from %s.", lineText(d), HAUL_FROM[L] or MN.LayerInText(L))
+    local L = max(2, askLayer(self))
+    d = { { MN.Layer(L).stone, tonumber(quest.goal) or 60 } }
+    quest.desc = string.format("Haul %s from %s.", lineText(d), haulFrom(L))
   else
     d = self:MineCrate()
     quest.desc = string.format("Pack %s.", lineText(d))
@@ -585,7 +703,10 @@ function TCF:CommissionBuildFor(tier)
   local list, n = barsReached(self)
   for i = 1, n do if list[i].key == e.bar then ok = true end end
   if not ok then return nil end
-  return { mats = { { "mn_cutstone", e.cut }, { "mn_brick", e.brick }, { "mn_glass", e.glass }, { e.bar, e.bars } }, done = false }
+  -- (v2, step 5) the top tier's bars follow you down: in the Deeps, the bar of the Deep asked for (as the crate's)
+  local bar = e.bar
+  if tier == #MN.COMMISSION_BUILD and askLayer(self) > MN.NAMED then bar = crateBar(self).key end
+  return { mats = { { "mn_cutstone", e.cut }, { "mn_brick", e.brick }, { "mn_glass", e.glass }, { bar, e.bars } }, done = false }
 end
 -- a commission posted before the camp could make the goods gets its part once it can (Commissions.lua)
 function TCF:CommissionBuildAdd(cm)

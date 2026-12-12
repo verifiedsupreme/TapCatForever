@@ -85,10 +85,10 @@ def check(seed, load_addon):
         ck(not p.name:find("Pickaxe", 1, true), "not a Pickaxe: " .. p.name)
       end
       -- (v2, step 4) the Shadowforge Pick's Whetstone takes the Magma Halls' stone now that a layer lies under its home;
-      -- the Core Splitter's takes its own until the Deeps come
-      local WHET = { "mn_rough", "mn_heavy", "mn_solid", "mn_dense", "mn_blackrock", "mn_scorched", "mn_corestone", "mn_corestone" }
+      -- (v2, step 5) the Core Splitter's takes Deep 1's stone, now that the Deeps lie under its home
+      local WHET = { "mn_rough", "mn_heavy", "mn_solid", "mn_dense", "mn_blackrock", "mn_scorched", "mn_corestone", "mn_d1_stone" }
       for i, p in ipairs(MN.PICKS) do
-        ck(p.whet == WHET[i] and (i == 1 or i == #MN.PICKS or p.whet == MN.LAYERS[p.home + 1].stone), "the Whetstone of the " .. p.name .. " takes " .. tostring(p.whet))
+        ck(p.whet == WHET[i] and (i == 1 or p.whet == MN.Layer(p.home + 1).stone), "the Whetstone of the " .. p.name .. " takes " .. tostring(p.whet))
         for rank = 1, 5 do
           local c = MN.UpgradeCost("whet", rank, i)
           ck(same(c, { [WHET[i]] = 100 * rank }), "the Whetstone of the " .. p.name .. " rank " .. rank)

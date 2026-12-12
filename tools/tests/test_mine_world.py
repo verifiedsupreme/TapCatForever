@@ -103,10 +103,10 @@ def check(seed, load_addon):
       ck(not bedrock, "(v2, step 4) the Magma Halls under row 305, the Molten Core under them")
       local deepOk = 0
       for c = MN.COL_MIN, MN.COL_MAX, 7 do
-        if A:LayerAt(330, c) == 8 and A:LayerAt(380, c) == 9 and A:Base(406, c) == B.bedrock and A:Base(500, c) == B.bedrock
-           and A:LayerAt(330, c + 40000) == 8 and A:LayerAt(380, c - 40000) == 9 then deepOk = deepOk + 1 end
+        if A:LayerAt(330, c) == 8 and A:LayerAt(380, c) == 9 and A:LayerAt(420, c) == 10 and A:LayerAt(500, c) == 12
+           and A:LayerAt(330, c + 40000) == 8 and A:LayerAt(380, c - 40000) == 9 and A:LayerAt(470, c + 40000) == 11 then deepOk = deepOk + 1 end
       end
-      ck(deepOk == math.floor((MN.COL_MAX - MN.COL_MIN) / 7) + 1, "the Magma Halls at row 330, the Molten Core at 380, bedrock from 406, at every column: " .. deepOk)
+      ck(deepOk == math.floor((MN.COL_MAX - MN.COL_MIN) / 7) + 1, "the Magma Halls at row 330, the Molten Core at 380, (v2, step 5) the Deeps from 406, at every column: " .. deepOk)
       ck(BLOCKS[A:Base(100, 512)].kind ~= "bedrock" or BLOCKS[A:Base(101, 512)].kind ~= "bedrock", "past the columns the layers go on")
       -- wavy borders: within 2 rows of the table, never flat (the Magma Halls: 0 to 4 rows under its top)
       for i = 2, #MN.LAYERS do
@@ -153,7 +153,8 @@ def check(seed, load_addon):
       end
       ck(A:Base(6, 9) == B.chest and A:Base(6, 4) == 0, "the kobold burrow at row 6")
       -- (v2, step 4) the blocks of the Magma Halls and the Molten Core, under the 1.9.0 box
-      for r = MN.ROW_MAX + 1, MN.MADE_ROW_MAX do
+      -- (v2, step 5) and the first five Deeps' (one of each theme)
+      for r = MN.ROW_MAX + 1, MN.DEEP_TOP + 5 * MN.DEEP_ROWS - 1 do
         for c = -300, 300 do
           local id = A:Base(r, c)
           if not where[id] and MN.Diggable(id) and not MN.LandmarkAt(r, c) then where[id] = { r, c } end
@@ -166,7 +167,7 @@ def check(seed, load_addon):
       T:MineForget()
       local m = T:Miner()
       local s = T:ProfState()
-      local function total() local n = 0; for _, mt in ipairs(MN.MATS) do n = n + (s.mats[mt.key] or 0) end; for k in pairs(T.RARE_FIND_BY_KEY) do n = n + (s.mats[k] or 0) end; return n end
+      local function total() local n = 0; for _, mt in ipairs(MN.MATS) do n = n + (s.mats[mt.key] or 0) end; for k in pairs(T.RARE_FIND_BY_KEY) do n = n + (s.mats[k] or 0) end; for k, v in pairs(s.mats) do if MN.DeepOf(k) then n = n + v end end; return n end
       for id = 1, #BLOCKS do
         if MN.Diggable(id) and id ~= B.fill and id ~= B.chest then
           local p = where[id]

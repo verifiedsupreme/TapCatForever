@@ -70,9 +70,9 @@ local function ids(list)
   for _, e in ipairs(list or {}) do out[#out + 1] = { B[e[1]], e[2] } end
   return out
 end
-for _, L in ipairs(LAYERS) do
-  L.rockIds, L.oreIds, L.seamIds, L.gemIds = ids(L.rock), ids(L.ores), ids(L.seams), ids(L.gems)
-end
+-- (v2, step 5) a Deep's table gets its lists when MN.Layer builds it
+function MN.LayerIds(L) L.rockIds, L.oreIds, L.seamIds, L.gemIds = ids(L.rock), ids(L.ores), ids(L.seams), ids(L.gems) end
+for _, L in ipairs(LAYERS) do MN.LayerIds(L) end
 local function weighted(rng, list)
   local total = 0
   for i = 1, #list do total = total + list[i][2] end
@@ -105,7 +105,8 @@ local function topsBlock(seed, L, b)
   if not s then s = {}; topsCache[seed] = s end
   if not t then t = {}; s[L] = t end
   blk = {}
-  local T, down = LAYERS[L].top, LAYERS[L].waveDown
+  local lay = MN.Layer(L)
+  local T, down = lay.top, lay.waveDown
   local c0 = b * TB
   local k0 = floor(c0 / WAVE)
   local a = MN.Hash(seed, "wave", L, k0) % 5
@@ -138,16 +139,32 @@ function MN.Tops(seed)
     local L = i
     t[i] = setmetatable({}, { __index = function(_, c) if type(c) == "number" then return MN.Top(seed, L, c) end end })
   end
+  -- (v2, step 5) a Deep's on demand (kept, like the named ones: a few small tables)
+  setmetatable(t, { __index = function(tt, L)
+    if type(L) ~= "number" or L < 2 or not MN.Layer(L) then return nil end
+    local p = setmetatable({}, { __index = function(_, c) if type(c) == "number" then return MN.Top(seed, L, c) end end })
+    rawset(tt, L, p)
+    return p
+  end })
   topsProxy[seed] = t
   return t
 end
 -- (v2, step 4) the layer of (r, c) with the wavy borders: the layer the row is in, then one up or down when
 -- the cell lies on the other side of a border's wave. No column clamp; under the last layer, the last layer.
 local ROW_LAYER = MN.ROW_LAYER
+local DEEP_TOP = MN.DEEP_TOP
 local function layerAt(seed, r, c)
   if r < 0 then return 1 end
   local L = ROW_LAYER[r]
-  if not L then return NL end
+  if not L then
+    -- (v2, step 5) the Deeps: the same two checks, any depth (Deep 1's top only dips, so it never reaches row 405)
+    L = MN.LayerOfRow(r)
+    local lay = MN.Layer(L)
+    if r - lay.top < 5 and r < MN.Top(seed, L, c) then return L - 1 end
+    local nb = MN.Layer(L + 1)
+    if nb and nb.top - r <= 2 and r >= MN.Top(seed, L + 1, c) then return L + 1 end
+    return L
+  end
   if L > 1 and r - LAYERS[L].top < 5 and r < MN.Top(seed, L, c) then return L - 1 end
   if L < NL and LAYERS[L + 1].top - r <= 2 and r >= MN.Top(seed, L + 1, c) then return L + 1 end
   return L
@@ -206,7 +223,10 @@ local SIDE_BAND = MN.SIDE_BAND
 -- cells and rich are reused), or nil for a new one. Version 1 (the 1.9.0 box) and version 2 (everywhere else)
 -- share this recipe; version 2 rolls its own dice (the version is in the chunk's hash) and leaves out what
 -- belongs to the 1.9.0 world alone: the rare profession nodes (proposal 5.3; build step 7 puts a Journal curio
--- in such a spot). Under row MN.MADE_ROW_MAX everything is bedrock until the Deeps (build step 5).
+-- in such a spot). (v2, step 5) The rows under the named layers (the Deeps, from row 406) are made by a pass of
+-- their own (genDeep, with its own dice), after the named rows of the same chunk, so the named rows came out
+-- exactly as before the Deeps.
+local genDeep
 function MN.GenChunk(seed, cx, cy, gen, out)
   gen = gen or MN.ChunkGen(cx, cy)
   local ch = out or { cells = {}, rich = {} }
@@ -214,7 +234,7 @@ function MN.GenChunk(seed, cx, cy, gen, out)
   for k in pairs(rich) do rich[k] = nil end
   local r0, c0 = cy * CH, cx * CH
   if r0 > MADE_ROW_MAX then
-    for i = 0, CH * CH - 1 do cells[i] = BEDROCK end
+    genDeep(seed, cx, cy, gen, cells, rich)
     return ch
   end
   local rng = MN.NewRNG(MN.Hash(seed, "chunk", gen, cx, cy))
@@ -368,13 +388,156 @@ function MN.GenChunk(seed, cx, cy, gen, out)
   for _, lm in ipairs(MN.LANDMARKS) do stampRoom(cells, rich, r0, c0, lm) end
   local band = floor(c0 / SIDE_BAND)
   if band ~= -1 and band ~= 0 then
-    local La, Lb = MN.LayerOfRow(max(0, r0 - 1)), MN.LayerOfRow(r0 + CH)
+    local La, Lb = MN.LayerOfRow(max(0, r0 - 1)), min(NL, MN.LayerOfRow(r0 + CH))
     for L = La, Lb do
       local lm = MN.SideLandmark(L, band)
       if lm then stampRoom(cells, rich, r0, c0, lm) end
     end
   end
+  -- (v2, step 5) the chunk across the Molten Core's bottom (rows 400 to 415): its Deep rows
+  if r0 + CH - 1 > MADE_ROW_MAX then genDeep(seed, cx, cy, gen, cells, rich) end
   return ch
+end
+
+---------------------------------------------------------------- (v2, step 5) the Deeps' rows of a chunk
+-- The same recipe as the named layers (rock with the borders' mixed rows, 0 to 2 caves, veins and seams, gem
+-- pockets, a bedrock lump now and then, the landmarks), for the chunk's rows from row 406 down, with the layers
+-- from MN.Layer (relative to the chunk's first, so the scratch tables never grow) and dice of its own.
+local DLAY, DCOUNT, DTOPB, DLAYT = {}, {}, {}, {}
+genDeep = function(seed, cx, cy, gen, cells, rich)
+  local r0, c0 = cy * CH, cx * CH
+  local i0 = max(0, DEEP_TOP - r0) * CH
+  local rng = MN.NewRNG(MN.Hash(seed, "deep", gen, cx, cy))
+  rng:Next()
+  local tb = floor(c0 / TB)
+  local cb = c0 - tb * TB
+  -- the layers the pass can touch: the one over its first row's, down to the one under its last row's
+  local first = MN.LayerOfRow(r0 + i0 / CH) - 1
+  local last = MN.LayerOfRow(r0 + CH - 1) + 1
+  local base = first - 1
+  local nL = last - base
+  for j = 1, nL do
+    local L = base + j
+    DLAYT[j], DCOUNT[j], DTOPB[j] = MN.Layer(L), 0, topsBlock(seed, L, tb)
+  end
+  for i = 0, i0 - 1 do DLAY[i] = 0 end
+  -- 1. rock, with the two layers' rocks mixed over the 3 rows around each wavy border
+  for i = i0, CH * CH - 1 do
+    local r, u = r0 + floor(i / CH), cb + i % CH
+    local j = MN.LayerOfRow(r) - base
+    if r - DLAYT[j].top < 5 and r < DTOPB[j][u] then j = j - 1
+    elseif j < nL and DLAYT[j + 1].top - r <= 2 and r >= DTOPB[j + 1][u] then j = j + 1 end
+    local use = j
+    local d = r - DTOPB[j][u]
+    if d == 0 then
+      if rng:Next() < 0.5 then use = j - 1 end
+    elseif d == 1 then
+      if rng:Next() < 0.25 then use = j - 1 end
+    elseif j < nL and r == DTOPB[j + 1][u] - 1 then
+      if rng:Next() < 0.25 then use = j + 1 end
+    end
+    cells[i], DLAY[i] = weighted(rng, DLAYT[use].rockIds), j
+    DCOUNT[j] = DCOUNT[j] + 1
+  end
+  -- 2. 0 to 2 small caves (inside the pass's rows, never across the chunk's edge)
+  local mj = DLAY[8 * CH + 8]
+  if mj == 0 then mj = DLAY[CH * CH - 1] end
+  local mid = DLAYT[mj]
+  local rlo, rhi = max(r0 + 1, DEEP_TOP), r0 + CH - 2
+  for _ = 1, rng:Int(mid.caves[1], mid.caves[2]) do
+    if rlo <= rhi then
+      local r, c = rng:Int(rlo, rhi), rng:Int(c0 + 1, c0 + CH - 2)
+      local cave, nc = CAVE, 0
+      for _ = 1, rng:Int(4, 10) do
+        local i = (r - r0) * CH + (c - c0)
+        if cells[i] ~= AIR and cells[i] ~= BEDROCK then cells[i] = AIR; nc = nc + 1; cave[nc] = i end
+        local dir = rng:Int(1, 4)
+        if dir == 1 then r = r + 1 elseif dir == 2 then r = r - 1 elseif dir == 3 then c = c + 1 else c = c - 1 end
+        r, c = max(rlo, min(rhi, r)), max(c0 + 1, min(c0 + CH - 2, c))
+      end
+      if nc > 0 then
+        local cj = DLAY[cave[1]]
+        local L = DLAYT[cj]
+        if rng:Next() < 0.5 and #L.oreIds > 0 then
+          local oreId = L.oreIds[1][1]
+          for k = 1, nc do
+            local i = cave[k]
+            for d = 1, 4 do
+              local j = (d == 1 and i - CH) or (d == 2 and i + CH) or (d == 3 and i - 1) or i + 1
+              if j >= 0 and j < CH * CH and DLAY[j] == cj and plain(cells[j]) and rng:Next() < 0.5 then cells[j] = oreId end
+            end
+          end
+        end
+        local x = rng:Next()
+        local liquid = (x < L.water and WATER) or (x < L.water + L.lava and LAVA) or nil
+        if liquid then
+          local key = liquid == WATER and "water" or "lava"
+          local nf = 0
+          for k = 1, nc do
+            local i = cave[k]
+            local below = i + CH
+            if below < CH * CH and cells[below] ~= AIR and DLAYT[DLAY[i]][key] > 0 then nf = nf + 1; FLOORC[nf] = i end
+          end
+          for k = 1, nf do cells[FLOORC[k]] = liquid end
+        end
+      end
+    end
+  end
+  -- 3. ore veins and seams, then gem pockets, layer by layer
+  for j = 1, nL do
+    if DCOUNT[j] > 0 then
+      local def = DLAYT[j]
+      for pass = 1, 2 do
+        for _, o in ipairs(pass == 1 and def.oreIds or def.seamIds) do
+          local sz = VEIN[o[1]] or VEIN_DEFAULT
+          local avg = (sz[1] + sz[2]) / 2
+          local n = floor(o[2] * DCOUNT[j] / avg + rng:Next())
+          local tries = 0
+          while n > 0 and tries < 30 do
+            tries = tries + 1
+            local i = rng:Int(i0, CH * CH - 1)
+            local size = rng:Int(sz[1], sz[2])
+            if DLAY[i] == j and plain(cells[i]) then
+              vein(rng, cells, DLAY, rich, j, i, o[1], size, pass == 1)
+              n = n - 1
+            end
+          end
+        end
+      end
+      if def.gemRate > 0 and #def.gemIds > 0 then
+        local n = floor(def.gemRate * DCOUNT[j] + rng:Next())
+        local tries = 0
+        while n > 0 and tries < 20 do
+          tries = tries + 1
+          local i = rng:Int(i0, CH * CH - 1)
+          if DLAY[i] == j and plain(cells[i]) then cells[i] = weighted(rng, def.gemIds); n = n - 1 end
+        end
+      end
+    end
+  end
+  -- 4. a lump of bedrock now and then (scenery, never dug)
+  if rng:Next() < 0.12 then
+    local rr, cc = rng:Int(max(1, i0 / CH), CH - 3), rng:Int(1, CH - 3)
+    for dr = 0, 1 do
+      for dc = 0, 1 do
+        local i = (rr + dr) * CH + cc + dc
+        if DLAY[i] ~= 0 and plain(cells[i]) then cells[i] = BEDROCK end
+      end
+    end
+  end
+  -- 5. each Deep's landmark room, and the sideways landmarks past the 1.9.0 box's columns
+  local band = floor(c0 / SIDE_BAND)
+  for j = 1, nL do
+    local L = base + j
+    if L > NL then
+      local lm = MN.DeepLandmark(L)
+      if lm then stampRoom(cells, rich, r0, c0, lm) end
+      if band ~= -1 and band ~= 0 then
+        lm = MN.SideLandmark(L, band)
+        if lm and lm.r >= DEEP_TOP then stampRoom(cells, rich, r0, c0, lm) end
+      end
+    end
+  end
 end
 
 ---------------------------------------------------------------- (v2, step 4) sideways landmarks (proposal 4.1)
@@ -401,8 +564,8 @@ function MN.SideLandmark(L, band)
   local hi = lay.bottom - 3 - hh
   local r = lo + floor(h / 7) % max(1, hi - lo + 1)
   local c = band * SIDE_BAND + 32 + floor(h / 101) % (SIDE_BAND - 64 - w)
-  local gem = lay.gems[1] and BLOCKS[B[lay.gems[1][1]]].drop[1]
-  local ore = lay.ores[1] and BLOCKS[B[lay.ores[1][1]]].drop[1]
+  local gem = lay.gemMat or (lay.gems[1] and BLOCKS[B[lay.gems[1][1]]].drop[1])
+  local ore = lay.oreMat or (lay.ores[1] and BLOCKS[B[lay.ores[1][1]]].drop[1])
   lm = {
     layer = L, band = band, side = true, key = "side:" .. L .. ":" .. band,
     name = tpl and tpl.name or "Old miners' camp", at = tpl and tpl.at or "in an old miners' camp",
@@ -420,12 +583,46 @@ function MN.SideLandmarkByKey(key)
   if not L then return nil end
   return MN.SideLandmark(tonumber(L), tonumber(band))
 end
--- any landmark by its key (the fixed ones, then the sideways ones)
-function MN.LandmarkByKey(key) return MN.LANDMARK_BY_KEY[key] or MN.SideLandmarkByKey(key) end
+-- any landmark by its key (the fixed ones, then the sideways ones, then (v2, step 5) a Deep's: "deep:k")
+function MN.LandmarkByKey(key)
+  local lm = MN.LANDMARK_BY_KEY[key] or MN.SideLandmarkByKey(key)
+  if lm then return lm end
+  local k = type(key) == "string" and tonumber(key:match("^deep:(%d+)$"))
+  return k and MN.DeepLandmark(MN.NAMED + k) or nil
+end
 -- the sideways landmark that could hold row r of column c
 local function sideAt(r, c)
-  if r < 0 or r > MADE_ROW_MAX then return nil end
+  if r < 0 then return nil end
   return MN.SideLandmark(MN.LayerOfRow(r), floor(c / SIDE_BAND))
+end
+
+---------------------------------------------------------------- (v2, step 5) each Deep's landmark room
+-- one room with a chest in every Deep (proposal 2.1), in its middle rows near the mouth's columns, the same on every
+-- account (made from the Deep, not the seed): the theme's room (an obsidian shrine, a crystal grotto, a sealed
+-- vault, an earthen hearth, a rift altar) with a handful of that Deep's own goods
+local deepLm, deepLmN = {}, 0
+function MN.DeepLandmark(L)
+  local lay = MN.Layer(L)
+  if not (lay and lay.deep) then return nil end
+  local k = lay.deep
+  local lm = deepLm[k]
+  if lm then return lm end
+  if deepLmN >= 1024 then deepLm, deepLmN = {}, 0 end
+  local T = MN.DEEP_THEMES[lay.theme]
+  local h = MN.Hash("deeplm", k)
+  local w, hh = 12, 4
+  lm = {
+    layer = L, deep = k, key = "deep:" .. k, name = T.lm[1], at = T.lm[2],
+    r = lay.top + 8 + h % (MN.DEEP_ROWS - 20), c = -160 + floor(h / 7) % 320, w = w, h = hh, chest = { hh - 1, w - 2 },
+    loot = { { lay.oreMat, 25 }, { lay.stone, 50 }, { lay.gemMat, 1 } },
+  }
+  deepLm[k] = lm
+  deepLmN = deepLmN + 1
+  return lm
+end
+local function deepAt(r)
+  if r < DEEP_TOP then return nil end
+  return MN.DeepLandmark(MN.LayerOfRow(r))
 end
 
 -- the landmark whose chest is at (r, c), if any
@@ -435,6 +632,8 @@ function MN.ChestAt(r, c)
   end
   local lm = sideAt(r, c)
   if lm and lm.r + lm.chest[1] == r and lm.c + lm.chest[2] == c then return lm end
+  lm = deepAt(r)
+  if lm and lm.r + lm.chest[1] == r and lm.c + lm.chest[2] == c then return lm end
 end
 -- the landmark whose room holds (r, c), if any
 function MN.LandmarkAt(r, c)
@@ -442,6 +641,8 @@ function MN.LandmarkAt(r, c)
     if r >= lm.r and r < lm.r + lm.h and c >= lm.c and c < lm.c + lm.w then return lm end
   end
   local lm = sideAt(r, c)
+  if lm and r >= lm.r and r < lm.r + lm.h and c >= lm.c and c < lm.c + lm.w then return lm end
+  lm = deepAt(r)
   if lm and r >= lm.r and r < lm.r + lm.h and c >= lm.c and c < lm.c + lm.w then return lm end
 end
 

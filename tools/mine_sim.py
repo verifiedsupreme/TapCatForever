@@ -180,7 +180,7 @@ end
 -- the cheapest way to (tr, tc): path[1..2n] (row, column of each cell after the cat's), n; nil when there is none
 local function plan(tr, tc, margin)
   local r0, c0 = m.r, m.c
-  local rlo, rhi = max(-1, min(r0, tr) - margin), min(MN.MADE_ROW_MAX, max(r0, tr) + margin)
+  local rlo, rhi = max(-1, min(r0, tr) - margin), min(MN.KEY_ROW_MAX, max(r0, tr) + margin)
   local clo, chi = max(MN.COL_MIN, min(c0, tc) - margin), min(MN.COL_MAX, max(c0, tc) + margin)
   local nc = chi - clo + 1
   local size = (rhi - rlo + 1) * nc
@@ -404,7 +404,7 @@ local function empty(t) return next(t) == nil end
 
 ---------------------------------------------------------------- where to dig: the layer that gives the slowest good fastest
 local function layerRates(L)
-  local lay = MN.LAYERS[L]
+  local lay = MN.Layer(L)
   local power, swing, lr = m:Power(), m:SwingTime(), m:LightRadius()
   local mid = floor((lay.top + lay.bottom) / 2)
   local rateOf, tR = {}, 0
@@ -475,7 +475,7 @@ end
 local function bandFor(L)
   local b = S.bands[L]
   if b then return b end
-  local lay = MN.LAYERS[L]
+  local lay = MN.Layer(L)
   local sp = 2 * m:LightRadius() + 1
   local rows = {}
   local r = lay.top + m:LightRadius() + 1
@@ -499,7 +499,7 @@ local function nextBand(b)
   b.i, b.dir = 1, 1
   b.x = b.lo
   -- a light that grew digs its tunnels further apart from here
-  local lay = MN.LAYERS[S.layer]
+  local lay = MN.Layer(S.layer)
   local sp = 2 * m:LightRadius() + 1
   if sp ~= b.sp or (b.shift or 0) ~= (b.rowShift or 0) then
     b.sp, b.rowShift = sp, b.shift or 0
@@ -678,7 +678,7 @@ end
 ---------------------------------------------------------------- the sale run: one pick, its home layer
 function SIM_SELL(pick, minutes, L, whet, lamp, haft)
   sv.up.pick, sv.up.whet, sv.up.lamp, sv.up.haft = pick, whet or 0, lamp or 0, haft or 0
-  L = L or MN.PICKS[pick].home
+  L = L or MN.Pick(pick).home
   S.layer = L
   local b = bandFor(L)
   for r = 0, b.rows[1] do cl:SetDug(r, b.x, true); cl:SetLadder(r, b.x, true) end

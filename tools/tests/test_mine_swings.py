@@ -197,7 +197,7 @@ def check(seed, load_addon):
       T:TestBoost("minecore")
       U.RefreshPanel()
       local ca, cb = U.LayerSwings(9, m:Power())
-      ck(ca == 4 and cb == 5 and (v.hitsHere:GetText() or ""):find("Here: 4-5 swings.", 1, true) and (v.hitsBelow:GetText() or ""):find("Bedrock below.", 1, true),
+      ck(ca == 4 and cb == 5 and (v.hitsHere:GetText() or ""):find("Here: 4-5 swings.", 1, true) and (v.hitsBelow:GetText() or ""):find("Below, Deep 1: 6-7 swings.", 1, true),
         "the hit lines in the Molten Core: " .. tostring(v.hitsHere:GetText()) .. " / " .. tostring(v.hitsBelow:GetText()))
       m:Teleport(mr, mc)
       m.sv.up.pick = 3

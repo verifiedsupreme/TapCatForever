@@ -20,8 +20,18 @@ copied as they are (wall_10, the old Ragnaros chamber's lavafalls, is the Firelo
 is the old ragnaros.tga's first frame with his eyes shut and his hammer resting, asleep (a place to visit, never
 a fight); two decor pieces (the Ember Brazier and the Firelord's Sigil) are drawn new.
 
+(v2, step 5) The Deeps' five themes: tiles_d1 to tiles_d5 and wall_d1 to wall_d5 are recoloured from the mine's own
+tiles and walls (proposal 2.1): the Obsidian Deeps from tiles_6 (the old Deepdelve obsidian vein for its ore), darkened
+to a purple black; the Crystal Hollows from tiles_5 in blue, with the old Deepdelve crystal.tga as its Power Crystal;
+the Titan Vaults from tiles_4 in pale vault stone; the Earthen Halls from tiles_3 in moss green; the Elemental Rift
+from tiles_7 in violet. Each pixel near the source rock's colours is moved onto the theme's rock colours by its
+lightness; the theme's ore and gem are turned to the theme's colour; the carried-over ore (Thorium or Dark Iron),
+the chest and the Coal seam keep theirs. The tint that deepens each time a theme comes round is the screen's
+(UI_Mine.lua, the layer's tint), not a file.
+
 usage: python3 tools/make_mine_art.py [work_dir] -> Art/mine/<name>.tga
        python3 tools/make_mine_art.py --ring -> Art/mine/dig_ring.tga only
+       python3 tools/make_mine_art.py --deeps -> Art/mine/tiles_d1..d5.tga and wall_d1..d5.tga only
 
 (v2) dig_ring.tga: the ring round a block of many swings (UI_Mine.lua's UM.PlaceRing), 4 x 4 frames of 64 px,
 frame k filled k / 15 of the way round from the top, clockwise: a dark track, a gold arc with a light edge,
@@ -701,7 +711,126 @@ def ring_sheet():
     return sheet
 
 
+# ---------------------------------------------------------------- (v2, step 5) the Deeps' themes, recoloured
+# theme: (source layer, theme ore cell from (atlas, key), carry ore, gem source (atlas, key) or "crystal", rock palette
+# base/dark/light, ore and gem colour). Keep in step with MN.DEEP_THEMES and UM.ATLAS[10..14].
+DEEP_THEMES = [
+    ("obsidian", 6, ("old6", "o_obsidian"), "o_darkiron", (6, "g_sapphire"), ("#2c2337", "#17121d", "#4a3d5a"), "#9a6cff"),
+    ("crystal", 5, (5, "o_truesilver"), "o_thorium", "crystal", ("#566c94", "#3b4a6c", "#8299c4"), "#8fe4ff"),
+    ("titan", 4, (4, "o_gold"), "o_darkiron", (7, "g_diamond"), ("#8b8467", "#655f49", "#b0aa8a"), "#ffe28a"),
+    ("earthen", 3, (3, "o_silver"), "o_thorium", (4, "g_jade"), ("#66703f", "#495229", "#8c975d"), "#59e08c"),
+    ("rift", 7, (7, "o_thorium"), "o_darkiron", (3, "g_moonstone"), ("#5b2d70", "#3b1b4b", "#8048a0"), "#dfe6ff"),
+]
+CARRY_FROM = {"o_darkiron": 7, "o_thorium": 6}
+
+
+def deep_layout(key, carry):
+    return [("d_" + key, 4), ("o_" + key, 2), (carry, 2), ("g_" + key, 1), ("chest", 1), ("s_coal", 2)]
+
+
+def hexrgb(h):
+    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def recolour(tile, src_pal, dst_pal, accent=None, near=70):
+    """pixels near the source rock's colours go onto the theme's rock colours by their lightness; with accent, the
+    other pixels (ore, gem) turn to the accent's hue, keeping their own lightness"""
+    import numpy as np
+    a = np.asarray(tile.convert("RGBA")).astype(np.float32)
+    rgb, al = a[..., :3], a[..., 3:]
+    src = np.array([hexrgb(c) for c in src_pal], np.float32)
+    dst = np.array([hexrgb(c) for c in dst_pal], np.float32)
+    d = np.min(np.stack([np.linalg.norm(rgb - c, axis=-1) for c in src]), axis=0)
+    lum = rgb @ np.array([0.299, 0.587, 0.114], np.float32)
+    sl = src @ np.array([0.299, 0.587, 0.114], np.float32)
+    lo, mid, hi = sl[1], sl[0], sl[2]
+    # lightness -> the theme's dark, base, light (piecewise, past the ends straight on)
+    t1 = np.clip((lum - lo) / max(1e-3, mid - lo), -0.5, 1.0)
+    t2 = np.clip((lum - mid) / max(1e-3, hi - mid), 0.0, 1.6)
+    under = lum < mid
+    rock = np.where(under[..., None], dst[1] + (dst[0] - dst[1]) * t1[..., None], dst[0] + (dst[2] - dst[0]) * t2[..., None])
+    w = np.clip(1.0 - (d - near * 0.6) / (near * 0.4), 0.0, 1.0)[..., None]
+    out = rgb * (1 - w) + rock * w
+    if accent is not None:
+        ac = np.array(hexrgb(accent), np.float32)
+        al_ = (ac @ np.array([0.299, 0.587, 0.114], np.float32))
+        tinted = np.clip(ac * (lum[..., None] / max(1.0, al_)) * 1.05, 0, 255)
+        out = out * w + tinted * (1 - w)
+    out = np.concatenate([np.clip(out, 0, 255), al], axis=-1).astype(np.uint8)
+    return Image.fromarray(out, "RGBA")
+
+
+def wall_recolour(im, dst_pal):
+    """a back wall in the theme's rock colours, by its lightness (darker than the rock, as the walls are)"""
+    import numpy as np
+    a = np.asarray(im.convert("RGBA")).astype(np.float32)
+    lum = a[..., :3] @ np.array([0.299, 0.587, 0.114], np.float32)
+    dst = np.array([hexrgb(c) for c in dst_pal], np.float32)
+    t = np.clip(lum / 255.0, 0, 1)[..., None]
+    col = np.where(t < 0.5, dst[1] * 0.55 + (dst[0] - dst[1] * 0.55) * (t / 0.5), dst[0] + (dst[2] - dst[0]) * ((t - 0.5) / 0.5))
+    out = np.concatenate([np.clip(col, 0, 255), a[..., 3:]], axis=-1).astype(np.uint8)
+    return Image.fromarray(out, "RGBA")
+
+
+def deeps_art(out):
+    mine = lambda name: Image.open(os.path.join(out, name + ".tga")).convert("RGBA")
+    n = 0
+    for t, (key, srcL, ore_from, carry, gem_from, pal, accent) in enumerate(DEEP_THEMES, 1):
+        src = mine("tiles_%d" % srcL)
+        src_pal = ROCK[LAYER_ROCK[srcL]]
+
+        def cell(atlas, k, v):
+            if atlas == "old6":
+                im, lay = old_image("Art/deepdelve/tiles_6.tga"), OLD_ATLAS[6]
+            else:
+                im, lay = mine("tiles_%d" % atlas), ATLAS[atlas]
+            i = cell_of(lay, k, v)
+            assert i is not None, (atlas, k)
+            x, y = (i % 8) * 64, (i // 8) * 64
+            return im.crop((x, y, x + 64, y + 64)), ROCK[LAYER_ROCK[6 if atlas == "old6" else atlas]]
+
+        sheet = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+        i = 0
+        for k, count in deep_layout(key, carry):
+            for v in range(count):
+                if k == "d_" + key:
+                    tile, sp = cell(srcL, LAYER_ROCK[srcL], v)
+                    tile = recolour(tile, sp, pal)
+                elif k == "o_" + key:
+                    tile, sp = cell(ore_from[0], ore_from[1], v)
+                    tile = recolour(tile, sp, pal, accent)
+                elif k == carry:
+                    tile, sp = cell(CARRY_FROM[carry], carry, v)
+                    tile = recolour(tile, sp, pal, near=95)
+                elif k == "g_" + key:
+                    if gem_from == "crystal":
+                        rock, sp = cell(srcL, LAYER_ROCK[srcL], 0)
+                        tile = recolour(rock, sp, pal)
+                        gem = old_image("Art/deepdelve/crystal.tga")
+                        tile.alpha_composite(gem)
+                    else:
+                        tile, sp = cell(gem_from[0], gem_from[1], 0)
+                        tile = recolour(tile, sp, pal, accent)
+                elif k == "chest":
+                    tile, sp = cell(srcL, "chest", 0)
+                    tile = recolour(tile, sp, pal)
+                else:   # the Coal seam
+                    lay = srcL if cell_of(ATLAS[srcL], "s_coal", 0) is not None else 9
+                    tile, sp = cell(lay, "s_coal", v)
+                    tile = recolour(tile, sp, pal)
+                sheet.paste(tile, ((i % 8) * 64, (i // 8) * 64))
+                i += 1
+        write_tga(sheet, os.path.join(out, "tiles_d%d.tga" % t))
+        write_tga(wall_recolour(mine("wall_%d" % srcL), pal), os.path.join(out, "wall_d%d.tga" % t))
+        n += 2
+    return n
+
+
 def main():
+    if "--deeps" in sys.argv:
+        out = os.path.join(ROOT, "Art", "mine")
+        print("mine art:", deeps_art(out), "Deep files")
+        return
     if "--ring" in sys.argv:
         out = os.path.join(ROOT, "Art", "mine")
         write_tga(ring_sheet(), os.path.join(out, "dig_ring.tga"))
@@ -767,6 +896,7 @@ def main():
     n += 1
     write_tga(firelord(), os.path.join(out, "firelord.tga"))
     n += 1
+    n += deeps_art(out)
     print("mine art:", n, "files in", out)
 
 
