@@ -82,19 +82,18 @@ MN.SELL_MULT = 1.25     -- bars and goods: 1.25 times what went into them
 MN.KEEP_DEFAULT = { mn_dirt = 20 }   -- Sell leftovers keeps a little Dirt for Fill with Dirt unless a row says otherwise
 -- (v2, the developer's final call: "deeper pays more, capped") a dug good sells for its secs (MineData.lua)
 -- times its layer's price (MN.GOOD_LAYER: the layer where it is most common). However easily a pick breaks a
--- layer, its goods keep this price. It rises with depth, about in line with the rock (each step is the least
--- that makes a pick's home layer pay at least as much per active minute as any layer above it that still
--- takes more than one swing, measured with tools/mine_sim.py --layers on 6 seeds), until what an active
--- minute pays would pass the cap: digging pays about 1 to 3 times the cat's income per active second at home
--- from the Shadowforge Pick on, at any depth, which keeps it under plain gathering clicks by hand at the same
--- stage (about 8.4 times from day 5). So the Magma Halls and the Molten Core step up only a little, and the
--- Deeps stop growing (notes/1.9.0/mine.md). The whole ladder is scaled so the Shadowforge Pick's home pays
--- about 1.4 (no upgrades) to 2.2 (every upgrade); the Topsoil and the Copper Seams sell for 0.28 of the first
--- 1.9.0 builds' prices (the mine has not shipped).
-MN.SELL_LAYER = { 0.28, 0.28, 0.56, 0.87, 1.95, 2.65, 6.3, 6.5, 6.8 }
+-- layer, its goods keep this price. It rises with every layer, so that at each of the eight picks' home layer
+-- an active minute pays at least as much as in any layer above that still takes it two swings or more (on the
+-- mean of 6 seeds, and at least 0.85 times on every seed, no upgrades and every upgrade: tools/mine_sim.py
+-- --layers). The whole ladder is scaled so nothing pays more than about 3 times the cat's income per active
+-- second at any depth (the Core Splitter at home with every upgrade, the top), which keeps digging under plain
+-- gathering clicks by hand at the same stage (about 8.4 times from day 5). With both of those the Shadowforge
+-- Pick's home pays about 0.7 (no upgrades) to 1.0 (every upgrade): the two rules leave no room for 1 to 3 at
+-- that pick (notes/1.9.0/mine.md, "Needs your OK").
+MN.SELL_LAYER = { 0.061, 0.163, 0.295, 0.425, 0.87, 1.055, 3.08, 3.89, 8.17 }
 -- the Deeps: 1.3 times the Deep above for MN.SELL_DEEP_GROW Deeps, then flat. 0: the cap is already reached at
--- the Molten Core (a stronger pick breaks old Deeps in one or two swings, and a one-swing layer at the Molten
--- Core's price already pays about 7 times income with every upgrade)
+-- the Molten Core (step 5's Deep picks will break the Molten Core in a few swings; a pick that breaks it in one
+-- would earn about 6.5 times income with every upgrade at this price, a question for the developer)
 MN.SELL_DEEP_STEP, MN.SELL_DEEP_GROW = 1.3, 0
 function MN.LayerPrice(L)
   L = floor(tonumber(L) or 1)

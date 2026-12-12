@@ -5,7 +5,7 @@
 #     profession recipes, dyes and dishes, the delivery quests, the Commission part and the work orders
 #   - every mine good sells for something, and deeper goods are never worth less than the stone around them
 #   - the pace (tools/mine_sim.py, the bot that digs like a player): the Clay Furnace in the first quarter
-#     hour or so and the Miner's Pick within the first session; the dug goods sell for about 0.07 to 0.09 of
+#     hour or so and the Miner's Pick within the first session; the dug goods sell for about 0.04 to 0.05 of
 #     the cat's income per active minute at the start (it was a third before the selling cap scaled the prices
 #     down; a short run; the whole run is the sim's own)
 #   - (the costs tools/mine_sim.py was tuned with are pinned in test_mine_camp.py: a change there needs a new sim run)
@@ -292,8 +292,9 @@ def check(seed, load_addon):
     # (the careful bot's first session measured 0.26 to 0.31 on most seeds at the 1.9.0 prices, 0.233 to 0.311 over
     # the harness seeds 1 to 315 and 31337: the bot's luck in its first hour, not the prices, moves it. The
     # developer's final call on selling, "deeper pays more, capped", scaled the whole price ladder so the cap
-    # holds deep down: the Topsoil and the Copper Seams sell at 0.28 of those prices, so the first session pays
-    # about 0.065 to 0.087 of the income now, still far under clicking by hand, 5.7 times, on day 1)
-    assert 0.06 <= ratio <= 0.12, "the dug goods sell for about 0.07 to 0.09 of the cat's income per active minute in the first session: %.3f" % ratio
+    # holds deep down and every pick's home pays at least as much as the multi-swing layers above it: the Topsoil
+    # sells at 0.061 of those prices and the Copper Seams at 0.163, so the first session pays about 0.04 to 0.05
+    # of the income now, still far under clicking by hand, 5.7 times, on day 1)
+    assert 0.03 <= ratio <= 0.07, "the dug goods sell for about 0.04 to 0.05 of the cat's income per active minute in the first session: %.3f" % ratio
     print("mine balance (two uses outside the mine for every good, sale prices, the first session: Clay Furnace %.0f min, "
           "Miner's Pick %.0f min, sells for %.3f x income): all checks passed" % (furnace / 60, miner / 60, ratio))

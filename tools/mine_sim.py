@@ -30,7 +30,7 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
           p = 0.85 (a typical player).
       Prints the active time (and days at 40 minutes a day) of each goal, pick, upgrade and new layer,
       and the Trade Gold the dug goods sell for, in seconds of the cat's income per active second
-      (design 7.3 had about a third; since the selling cap, about 0.07 to 0.09 at the start).
+      (design 7.3 had about a third; since the selling cap, about 0.04 to 0.05 at the start).
 
   python3 tools/mine_sim.py --sell [--seeds 1,2] [--minutes 20]
       For each pick: a bot with that pick (no upgrades) strip-mines its home layer for --minutes and
@@ -46,8 +46,8 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
       Topsoil is the Old Kobold Pick's home too, so its line has no comparison). (v2, step 4) Every pick,
       the Magma Halls and the Molten Core too, and each pick one layer past its home. MN.SELL_LAYER is set
       from this (the developer's final call, "deeper pays more, capped"): home at least as much as any layer
-      above that takes two swings or more for the 1.9.0 world's picks, and the cap, about 1 to 3 times income
-      at home from the Shadowforge Pick on.
+      above that takes two swings or more for all eight picks, and nothing over about 3 times income at any
+      depth (the Core Splitter at home with every upgrade is the top).
 
 The first two modes take about a minute a seed, --layers about 30 s a seed.
 """
