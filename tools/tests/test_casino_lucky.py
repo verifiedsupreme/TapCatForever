@@ -91,7 +91,7 @@ def check(seed, load_addon):
     ck(st.natural == "both" and st.pay == 200, "both blackjack: yours (%s)" % st.pay)
     # (1.9.0) the cap: 1,000 of lucky play a day, for real. Only the part of a bet that fits under what is left
     # plays at lucky odds; a lucky part in play counts in full until its game ends; a lucky part that loses gives
-    # its stake back to lucky play, one that wins uses up what it won
+    # its stake back to lucky play (never above the 1,000), one that wins uses up what it won
     ex("T.CASINO_LUCKY_CAP = 1000; C.luck = nil")
     ck(ev("T:CasinoLucky()") and ev("T:CasinoLuckyLeft()") == 1000, "a new day: 1,000 of lucky play")
     ck("Lucky play left today: " + ev("T.Commas(1000)") in ev("T:CasinoStatsLine()"), "the stats line says how much lucky play is left: " + ev("T:CasinoStatsLine()"))
@@ -108,8 +108,16 @@ def check(seed, load_addon):
         ck("back tomorrow" in ev("T:CasinoStatsLine()"), "the stats line says lucky play is back tomorrow")
     else:
         ck(ev("T:DeathRollSolo().paid") == 0, "a loss pays nothing")
-        ck(ev("T:CasinoLuckyLeft()") == 2000, "the lucky part lost 1,000: 2,000 of lucky play left (%s)" % ev("T:CasinoLuckyLeft()"))
-    # whatever happens, the lucky part never wins much more than the cap: 300 rounds of big bets
+        ck(ev("T:CasinoLuckyLeft()") == 1000, "the lucky part lost 1,000: lucky play is back to 1,000, never more (%s)" % ev("T:CasinoLuckyLeft()"))
+        ck(ev("T:CasinoLuckyPart(250000)") == 1000, "after a loss the lucky part of a big bet is still 1,000")
+    # a day far behind on lucky play still has 1,000 of it, never more
+    ex("C.luck = nil; T:CasinoLuck().net = -50000")
+    ck(ev("T:CasinoLuckyLeft()") == 1000 and ev("T:CasinoLuckyPart(250000)") == 1000, "50,000 behind: still 1,000 of lucky play (%s)" % ev("T:CasinoLuckyLeft()"))
+    # while all of it is in a game that is still going, the line says so
+    ex("C.luck = nil; T:CasinoLuck().inplay = 1000")
+    ck(ev("T:CasinoLuckyLeft()") == 0 and "still going" in ev("T:CasinoLuckyText()"), "all lucky play in a game: " + ev("T:CasinoLuckyText()"))
+    # whatever happens, the lucky part never wins much more than the cap: 300 rounds of big bets, also after
+    # a long run of losses (a day that is behind never gets more than 1,000 of lucky play)
     ex("C.luck = nil")
     ex("""
       _maxNet = 0
