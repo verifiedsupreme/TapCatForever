@@ -64,6 +64,9 @@ TCF.DAILY_MATS = {
 }
 for key, d in pairs(TCF.DAILY_MATS) do TCF.AddMat(key, d.name, d.icon, 0, "craft") end
 
+-- the Renown shop's side perks of the 1.8.0 test build (its mini-games, taken out before the release):
+-- their costs per rank, so a test player gets back the points spent on them
+local RETIRED_PERKS = { apiarist = { 150, 400, 1000 }, nimble = { 150, 450, 1350 } }
 local function depth(self)
   local s = S(self)
   if type(s.depth) ~= "table" then s.depth = { spec = {}, rep = {}, cds = {}, orders = {}, perks = {}, rp = nil } end
@@ -71,6 +74,18 @@ local function depth(self)
   d.spec, d.rep, d.cds, d.orders, d.perks = d.spec or {}, d.rep or {}, d.cds or {}, d.orders or {}, d.perks or {}
   -- Renown points: every Renown this cat ever had counts once (so older cats can shop right away)
   if d.rp == nil then d.rp = s.renownEver or s.renown or 0 end
+  if d.perks.apiarist ~= nil or d.perks.nimble ~= nil then
+    local back = 0
+    for key, costs in pairs(RETIRED_PERKS) do
+      local rank = tonumber(d.perks[key]) or 0
+      for r = 1, math.min(#costs, math.floor(rank)) do back = back + costs[r] end
+      d.perks[key] = nil
+    end
+    if back > 0 then
+      d.rp = (tonumber(d.rp) or 0) + back
+      self:Print(string.format("You got %s Renown points back for shop perks that are no longer in the game.", TCF.Commas(back)), true)
+    end
+  end
   return d, s
 end
 TCF.DepthState = depth
@@ -472,7 +487,7 @@ function TCF:EarnTitle(title, quiet)
 end
 -- Titles only the 1.8.0 test build gave (its profession mini-games and the first Deepdelve, both taken
 -- out before the release): a test player's save keeps them, but they are never listed or shown.
--- ("Master Chef" is not one: the Feast of the Ages set gives it too.)
+-- ("Master Chef" is not one: the Feast of the Ages set gives it too. See TCF:TitleHidden.)
 TCF.RETIRED_TITLES = {
   ["the Beekeeper"] = true, ["the Royal Apiarist"] = true, ["Keeper of the Grove"] = true,
   ["Master of the Hunt"] = true, ["the Huntmaster"] = true, ["the Pale Stalker"] = true,
@@ -481,10 +496,20 @@ TCF.RETIRED_TITLES = {
   ["the Deep Delver"] = true, ["Waker of the Firelord"] = true, ["the Geode Whisperer"] = true,
   ["the Treasure Hunter"] = true, ["the Stratum Delver"] = true, ["of the Deep Strata"] = true,
 }
+-- a saved title that is never listed or shown: a retired one, or "Master Chef" without the whole Feast
+-- of the Ages set (the test build's Rush Hour gave it too, at its Head Chef rank)
+function TCF:TitleHidden(t)
+  if TCF.RETIRED_TITLES[t] then return true end
+  if t == "Master Chef" then
+    local have, total = self:CosmeticSetProgress("feast")
+    return not (total > 0 and have >= total)
+  end
+  return false
+end
 function TCF:EarnedTitles()
   local list = {}
   for t in pairs(type(self.db.titles) == "table" and self.db.titles or {}) do
-    if not TCF.RETIRED_TITLES[t] then list[#list + 1] = t end
+    if not self:TitleHidden(t) then list[#list + 1] = t end
   end
   table.sort(list)
   return list

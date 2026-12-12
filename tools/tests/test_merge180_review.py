@@ -321,9 +321,31 @@ def _save(seed, load_addon):
     local n, ts, x = T.LeaderboardParseExtra(string.format(l2, now))
     ck(n and x and x.g and x.dd == nil and x.m == nil, "a test build L2 reads: " .. l2)
   end
-  -- the side perks stay saved and change nothing
+  -- the side perks' points come back once (150 for each rank 1), and the ranks are cleared
   local d = T:ProfState().depth
-  ck(d and d.perks.nimble == 1, "the side perk's rank stays in the save")
+  ck(d and d.perks.nimble == nil and d.perks.apiarist == nil, "the side perks' ranks are cleared")
+  local rp = T:RenownPoints()
+  d.rp = 0
+  T:SetClass("WARRIOR"); T:SetClass("MAGE")
+  ck(T:RenownPoints() == 0, "the side perks pay back only once: " .. T:RenownPoints())
+  d.rp = rp
+  ck(rp >= 300, "the side perks paid back: " .. rp)
+  -- Master Chef from Rush Hour (the Feast of the Ages set isn't whole): kept, but not listed, shown or counted
+  local have, total = T:CosmeticSetProgress("feast")
+  ck(T.db.titles["Master Chef"] and have < total, "the save has Master Chef without the set")
+  for _, t in ipairs(T:EarnedTitles()) do ck(t ~= "Master Chef", "Master Chef listed without the set") end
+  local sel = T.db.titleSel
+  T.db.titleSel = "Master Chef"
+  ck(T:GetTitle() ~= "Master Chef", "Master Chef shown without the set")
+  ck(select(5, T:TycoonStats()) == 0, "Master Chef counts as a finished set: " .. tostring(select(5, T:TycoonStats())))
+  -- with the whole set it is listed and counted again
+  local def = T.COSMETIC_SET_BY_KEY.feast
+  local owned = {}
+  for _, it in ipairs(def.items) do owned[it.id] = T.db.owned[it.id]; T.db.owned[it.id] = true end
+  ck(T:GetTitle() == "Master Chef", "Master Chef with the set: " .. T:GetTitle())
+  ck(select(5, T:TycoonStats()) == 1, "the whole Feast set counts")
+  for _, it in ipairs(def.items) do T.db.owned[it.id] = owned[it.id] end
+  T.db.titleSel = sel
 ''', "the test build save")
     after = _games_data(lua)
     if before != after:

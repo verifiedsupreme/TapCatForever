@@ -356,7 +356,7 @@ function TCF:TycoonStats()
   end
   local titles = type(db.titles) == "table" and db.titles or {}
   for _, def in ipairs(TCF.COSMETIC_SETS or {}) do
-    if def.title and titles[def.title] then st = st + 1 end
+    if def.title and titles[def.title] and not (self.TitleHidden and self:TitleHidden(def.title)) then st = st + 1 end
   end
   if self.HallBestRenown then rn = max(rn, num(self:HallBestRenown())) end   -- (1.7.17) the Hall of Renown's best ever (the Renown board)
   local cap = 999999999
