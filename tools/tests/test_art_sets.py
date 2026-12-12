@@ -14,6 +14,7 @@ SETS = {
     "rfc": "Taragaman the Hungerer",
     "wc": "Mutanus the Devourer",
     "dm": "Edwin VanCleef",
+    "sfk": "Archmage Arugal",
 }
 
 
