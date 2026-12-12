@@ -90,7 +90,7 @@ function TCF:DungeonComplete(run, how)
   run.rewarded = true
   local db = self.db
   -- (1.7.12) the dungeon's set and companion, the first time each cat finishes it (no daily limit)
-  local gave = self.GrantRealDungeonReward and self:GrantRealDungeonReward(run)
+  local gave = self.GrantRealDungeonReward and self:GrantRealDungeonReward(run, how)
   local blocked = chestBlocked(db, run)
   if blocked then
     -- boss TapCoins were already paid; repeats don't count as new runs

@@ -158,3 +158,18 @@ Krol'dok's last boss is also matched as "Overseer Mugg" (the encounter table's n
 encounter order; hold its set until it ships. Its row is marked `unreleased = true`: it gets no
 Real Dungeons row and the banner and chat don't name its last boss. Its set is kept on the
 `fset/halfpint` branch, not in 1.8.0.
+
+## A set for a real raid boss (1.9.0, Onyxia's Brood)
+`onyxias_brood.py` is the one so far: a set given whole only for killing a raid's last boss in WoW
+(Onyxia in Onyxia's Lair), never from Adventure's raid of the same name, chests, the shop or the Faire.
+What changes in `SET`:
+- No `zone`. Put `"realRaid": "<tier key>"` instead (`"ony"`, a raid in `TCF.TIERS` with its last boss in
+  `TCF.DUNGEON_FINAL_BOSSES`). `tools/setlib.py` refuses a set with `realRaid` and a `zone` or `foreverDungeon`.
+- Every piece's `boss` is that last boss (flavour only: nothing drops in Adventure).
+The kill is matched like a dungeon's last boss (RealDungeons.lua: encounter ID, then the boss units' NPC
+IDs in any language, then the English name; a wipe or a fight still going on doesn't count), and only the
+kill itself gives the set, not the group finder's completion. Each cat gets it once, in the reward box,
+with a chat line ("You defeated Onyxia: ...") and the notice over the cat. Players read "In WoW: defeat
+Onyxia in Onyxia's Lair with TapCatForever on to get the whole set at once"; the Item Sets list tags it
+"WoW: Onyxia". Test mode's Boosts page has "Onyxia's Brood: a real Onyxia kill" and "... take the set
+away". `tools/tests/test_onyxia_set.py` checks it (it is not in `test_art_sets.py`'s `SETS` table).

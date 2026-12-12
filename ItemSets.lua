@@ -260,6 +260,9 @@ function TCF.CosmeticSetTag(def)
   -- (1.8.x) a WoW: Forever dungeon's set (RealDungeons.lua)
   local fd = def.foreverDungeon and TCF.FOREVER_DUNGEON_BY_KEY and TCF.FOREVER_DUNGEON_BY_KEY[def.foreverDungeon]
   if fd then z = fd.short or fd.name end
+  -- (1.9.0) a real raid boss's set: named after the boss ("WoW: Onyxia")
+  local rb = def.realRaid and TCF.DUNGEON_FINAL_BOSSES and TCF.DUNGEON_FINAL_BOSSES[def.realRaid]
+  if rb and rb[1] then z = rb[1].name end
   if def.realDungeon then return "WoW: " .. z end   -- (1.7.12) earned in the real dungeon
   return z
 end

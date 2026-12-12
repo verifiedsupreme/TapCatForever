@@ -14,7 +14,7 @@ def check(seed, load_addon):
       -- count the real completions: the set and companion are handed out here
       local grants = 0
       local grant = T.GrantRealDungeonReward
-      T.GrantRealDungeonReward = function(self, run) grants = grants + 1; return grant(self, run) end
+      T.GrantRealDungeonReward = function(self, run, ...) grants = grants + 1; return grant(self, run, ...) end
       local GI, UG = GetInstanceInfo, UnitGUID
       local place = { "The Deadmines", 36 }
       GetInstanceInfo = function() return place[1], _inInstance, 1, "Normal", 5, 0, false, place[2] end

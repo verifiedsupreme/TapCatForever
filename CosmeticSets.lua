@@ -66,6 +66,10 @@ function TCF.AddCosmeticSet(def)
   -- (1.8.x) a WoW: Forever dungeon's set (RealDungeons.lua TCF.FOREVER_DUNGEONS): no Adventure zone, given
   -- whole for finishing that dungeon; its pieces name that dungeon's real bosses (only shown as flavour)
   if def.foreverDungeon then def.realDungeon = def.foreverDungeon end
+  -- (1.9.0) a real raid boss's set (Onyxia's Brood): realRaid is the raid's tier key but the set has no
+  -- Adventure zone, so its pieces never drop in Adventure; it is given whole only for killing that raid's
+  -- last boss in WoW (RealDungeons.lua, the same last-boss check as the dungeons)
+  if def.realRaid then def.zone = nil; def.realDungeon = def.realRaid end
   def.items = {}
   for _, p in ipairs(def.pieces) do
     assert(not TCF.ITEMS[p.id], "duplicate item " .. p.id)

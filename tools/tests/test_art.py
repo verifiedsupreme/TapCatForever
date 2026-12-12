@@ -186,6 +186,11 @@ def check(seed, load_addon):
           for _, n in ipairs(fd and fd.bosses or {}) do zoneBosses[n] = true end
           for _, n in ipairs(fd and fd.last.alt or {}) do zoneBosses[n] = true end
           if fd then zoneBosses[fd.last.name] = true end
+        elseif def.realRaid then
+          -- (1.9.0) a real raid boss's set (Onyxia's Brood): no Adventure zone, every piece names that raid's last boss
+          local rr = T.DUNGEON_FINAL_BOSSES[def.realRaid]
+          ck(rr and not def.zone and def.realDungeon == def.realRaid, def.key .. ": realRaid " .. tostring(def.realRaid) .. " is a raid with a last boss, with no zone")
+          for _, b in ipairs(rr or {}) do zoneBosses[b.name] = true end
         else
           ck(next(zoneBosses), def.key .. ": zone " .. tostring(def.zone) .. " is an Adventure zone")
         end
@@ -195,7 +200,7 @@ def check(seed, load_addon):
         for _, it in ipairs(def.items) do
           ck(it.bossName and zoneBosses[it.bossName], def.key .. ": " .. it.id .. " comes from a boss of the " .. (fd and "dungeon" or "zone") .. " (" .. tostring(it.bossName) .. ")")
           -- one piece per boss; a zone with fewer than 6 Adventure bosses (The Stockade has 3) shares them out evenly
-          if not fd then ck((seen[it.bossName or "?"] or 0) < share, def.key .. ": one piece per boss") end
+          if not fd and not def.realRaid then ck((seen[it.bossName or "?"] or 0) < share, def.key .. ": one piece per boss") end
           if not seen[it.bossName or "?"] then nSeen = nSeen + 1 end
           seen[it.bossName or "?"] = (seen[it.bossName or "?"] or 0) + 1
           ck(it.id:find("^set_" .. def.key .. "_"), def.key .. ": item ids start with set_" .. def.key .. "_")
