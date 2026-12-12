@@ -440,7 +440,7 @@ function TCF:GearTooltip(tt, it, class)
     local src = it.boss > 0 and t.bosses[it.boss][1] or "enemies"
     tt:AddLine(string.format("Adventure: drops from %s (%s)%s", src, t.name, it.dc > 0 and string.format(" - %.1f%%", it.dc / 10) or ""), 0.6, 0.8, 1, true)
     -- (1.9.0) a zone that isn't out yet: nothing drops it for now
-    if t.unreleased and TCF.HiddenTierNote then tt:AddLine(TCF.HiddenTierNote(t) .. ".", 0.7, 0.7, 0.7, true) end
+    if t.advHidden and TCF.HiddenTierNote then tt:AddLine(TCF.HiddenTierNote(t) .. ".", 0.7, 0.7, 0.7, true) end
   elseif it.q == 5 then
     -- (1.7.7) Legendaries come only from the Heroic Cache and Raider's Hoard at level 60 (not a world drop)
     tt:AddLine("Legendary: only in a Heroic Cache or Raider's Hoard opened at level 60", 0.6, 0.8, 1, true)
@@ -1924,11 +1924,11 @@ function TCF:ChestOddsTooltip(tt, ch, shop, level)
   end
   if ch.raidLoot then
     local first
-    for _, t in ipairs(TCF.TIERS or {}) do if t.raid and not t.unreleased then first = t.name; break end end
+    for _, t in ipairs(TCF.TIERS or {}) do if t.raid and not t.advHidden then first = t.name; break end end
     tt:AddLine("Epic loot from the bosses of the raids your cat has reached in Adventure" .. (first and (" (" .. first .. " until it reaches one)") or "") .. ".", 0.8, 0.8, 0.8, true)
   elseif ch.dungeonLoot then
     local first
-    for _, t in ipairs(TCF.TIERS or {}) do if TCF.IsDungeonTier(t) and not t.unreleased then first = t.name; break end end
+    for _, t in ipairs(TCF.TIERS or {}) do if TCF.IsDungeonTier(t) and not t.advHidden then first = t.name; break end end
     tt:AddLine("Loot from the bosses of the dungeons your cat has reached in Adventure" .. (first and (" (" .. first .. " until it reaches one)") or "") .. ", close to your cat's level and for its class.", 0.8, 0.8, 0.8, true)
     tt:AddLine("When those dungeons have no gear of the rolled quality near its level, you get gear of that quality for its level instead.", 0.7, 0.7, 0.7, true)
   else

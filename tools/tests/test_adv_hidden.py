@@ -1,5 +1,5 @@
 # 1.9.0: Zul'Gurub is out of the Adventure path (WoW: Forever doesn't have it yet). Its tier stays in
-# TCF.TIERS marked unreleased = true (GearData.lua), so tier numbers and saves keep their meaning, and
+# TCF.TIERS marked advHidden = true (GearData.lua), so tier numbers and saves keep their meaning, and
 # taking that one line out brings it back. Checks:
 #   - the path: Stratholme's next zone is Molten Core (Auto-advance, the > buttons, Stage >, falling
 #     back after losses, the status line and the page's next-zone label), Zul'Gurub can't be visited,
@@ -12,15 +12,17 @@
 #     hadn't cleared Stratholme goes back to it), its farming stops, its Zul'Gurub gear, companion and
 #     achievement stay; cats in Molten Core and past it keep their place; a saved index on the hidden
 #     tier never starts a fight there
-#   - the switch: the same addon with "unreleased = true" taken off Zul'Gurub's row puts it back between
+#   - the switch: the same addon with "advHidden = true" taken off Zul'Gurub's row puts it back between
 #     Stratholme and Molten Core, with its loot, companion, achievement and party place
+# Once the flag is off for real (no row of GearData.lua has it), only the switch's checks run, against
+# the addon as it is, so the harness stays green the day Zul'Gurub comes back.
 import os, sys, shutil, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import test_deathroll as TD
 
-FLAG = " unreleased = true,"
+FLAG = " advHidden = true,"
 
 
 def run(lua, body, what):
@@ -39,7 +41,22 @@ def run(lua, body, what):
         raise AssertionError("Adventure without Zul'Gurub, " + what + ": " + r)
 
 
+def _flagged(load_addon):
+    """the rows of GearData.lua with the flag, and the file's lines"""
+    root = load_addon.__globals__["ROOT"]
+    lines = open(os.path.join(root, "GearData.lua"), encoding="utf-8").read().splitlines(True)
+    return [i for i, l in enumerate(lines) if FLAG in l], lines
+
+
 def check(seed, load_addon):
+    flagged, _ = _flagged(load_addon)
+    if not flagged:
+        # the switch has been flipped (Zul'Gurub is back in Adventure): only what must hold then
+        lua = load_addon()
+        lua.execute("math.randomseed(%d)" % seed)
+        run(lua, SWITCH, "with Zul'Gurub back")
+        print("Adventure with Zul'Gurub back (no tier flagged advHidden in GearData.lua): all checks passed")
+        return
     _path(seed, load_addon)
     _loot(seed, load_addon)
     _saves(seed, load_addon)
@@ -51,12 +68,16 @@ def check(seed, load_addon):
 
 PATH = r'''
   ck(ZG == 22 and STRAT == 21 and MC == 23, "the tiers keep their numbers")
-  ck(T.TIERS[ZG].unreleased == true and T.TierHidden(ZG) and T.TierHidden("zg") and T.TierHidden(T.TIERS[ZG]), "Zul'Gurub is hidden")
+  ck(T.TIERS[ZG].advHidden == true and T.TierHidden(ZG) and T.TierHidden("zg") and T.TierHidden(T.TIERS[ZG]), "Zul'Gurub is hidden")
   for i, t in ipairs(T.TIERS) do ck(i == ZG or not T.TierHidden(i), t.name .. " is shown") end
+  -- its own flag, not the Forever dungeons' "unreleased" (a last boss that is only a guess): a real
+  -- Zul'Gurub run still names Hakkar as its last boss
+  ck(T.TIERS[ZG].unreleased == nil and (T.DungeonFinishText("zg") or ""):find("Hakkar", 1, true) and T.DungeonFinishShort("zg") == "Hakkar", "a real Zul'Gurub run names Hakkar: " .. tostring(T.DungeonFinishText("zg")))
   ck(T.AdvNextTier(STRAT) == MC and T.AdvPrevTier(MC) == STRAT and T.AdvNextTier(ZG) == MC and T.AdvPrevTier(ZG) == STRAT, "Stratholme and Molten Core are neighbours")
   ck(T.AdvNextTier(NAXX) == nil and T.AdvPrevTier(1) == nil, "the path's ends")
   ck(T.AdvTierNumber(STRAT) == 21 and T.AdvTierNumber(MC) == 22 and T.AdvTierNumber(NAXX) == 27, "zone numbers skip it: " .. T.AdvTierNumber(MC) .. " " .. T.AdvTierNumber(NAXX))
-  ck(T:AdvClearCoins(STRAT) == 1200 and T:AdvClearCoins(MC) == 1250 and T:AdvClearCoins(NAXX) == 1500, "clear TapCoins grow by place on the path: " .. T:AdvClearCoins(MC) .. " " .. T:AdvClearCoins(NAXX))
+  -- clear TapCoins go by tier, as in 1.8.0: hiding a zone doesn't change what the others pay
+  ck(T:AdvClearCoins(STRAT) == 1200 and T:AdvClearCoins(MC) == 1300 and T:AdvClearCoins(NAXX) == 1550, "clear TapCoins as before: " .. T:AdvClearCoins(MC) .. " " .. T:AdvClearCoins(NAXX))
 
   -- a level 60 cat at Stratholme's final boss with Auto-advance on
   T:SetClass("WARRIOR")
@@ -169,6 +190,31 @@ PATH = r'''
   ck(how:find("Zul'Gurub isn't in Adventure until WoW: Forever adds it", 1, true) and not how:find("Farm", 1, true), "Warblade of the Hakkari: " .. how)
   local skin = table.concat(T:HowToGet(T.ITEMS.skin_zulian), "\n")
   ck(skin:find("isn't in Adventure until", 1, true), "Swift Zulian Tiger: " .. skin)
+  -- its two skins count toward "collected" (and Completionist) only when the cat has them, like a
+  -- retired cosmetic; every other skin, a Molten Core one too, counts as before
+  ck(T.ItemFromHiddenTier(T.ITEMS.skin_zulian) and T.ItemFromHiddenTier(T.ITEMS.skin_zulpanther), "the Zulian skins are from a hidden tier")
+  local others = 0
+  for _, it in ipairs(T.ITEM_LIST) do if it.id ~= "skin_zulian" and it.id ~= "skin_zulpanther" and T.ItemFromHiddenTier(it) then others = others + 1 end end
+  ck(others == 0, "nothing else is: " .. others)
+  local owned = T:Owned("WARRIOR")
+  owned.skin_zulian, owned.skin_zulpanther = nil, nil
+  local n0, total0 = T:CountOwned("WARRIOR")
+  owned.skin_zulian = 1
+  local n1, total1 = T:CountOwned("WARRIOR")
+  ck(n1 == n0 + 1 and total1 == total0 + 1, "an owned Zulian skin counts: " .. n0 .. "/" .. total0 .. " " .. n1 .. "/" .. total1)
+  owned.skin_zulian = nil
+  local all = 0
+  for _, it in ipairs(T.ITEM_LIST) do
+    if it.source ~= "retired" and not T.ItemFromHiddenTier(it) then all = all + 1 end
+  end
+  for _, it in ipairs(T.ITEM_LIST) do
+    if it.source ~= "retired" and not T.ItemFromHiddenTier(it) and not owned[it.id] then
+      if it.source ~= "race" or (T:RaceItemForPlayer() and T:RaceItemForPlayer().id == it.id) then owned[it.id] = 1 end
+    end
+  end
+  local n2, total2 = T:CountOwned("WARRIOR")
+  ck(n2 == total2, "every cosmetic you can get is 100%: " .. n2 .. "/" .. total2)
+  ck(T:GetStat("ownedPct") == 100, "Completionist in reach: " .. T:GetStat("ownedPct"))
 '''
 
 
@@ -318,7 +364,7 @@ def _saves(seed, load_addon):
 
 
 SWITCH = r'''
-  ck(ZG == 22 and not T.TierHidden(ZG) and T.TIERS[ZG].unreleased == nil, "Zul'Gurub is back")
+  ck(ZG == 22 and not T.TierHidden(ZG) and T.TIERS[ZG].advHidden == nil, "Zul'Gurub is back")
   ck(T.AdvNextTier(STRAT) == ZG and T.AdvNextTier(ZG) == MC and T.AdvPrevTier(MC) == ZG, "between Stratholme and Molten Core")
   ck(T.AdvTierNumber(MC) == 23 and T:AdvClearCoins(NAXX) == 1550, "zone numbers and coins as before")
   T:SetClass("WARRIOR")
@@ -353,9 +399,7 @@ SWITCH = r'''
 def _switch(seed, load_addon):
     g = load_addon.__globals__
     root = g["ROOT"]
-    src = open(os.path.join(root, "GearData.lua"), encoding="utf-8").read()
-    lines = src.splitlines(True)
-    flagged = [i for i, l in enumerate(lines) if FLAG in l]
+    flagged, lines = _flagged(load_addon)
     if len(flagged) != 1 or 'key = "zg"' not in lines[flagged[0]]:
         raise AssertionError("Adventure without Zul'Gurub, the switch: one flagged row, Zul'Gurub's: %r" % flagged)
     tmp = tempfile.mkdtemp(prefix="tcf_zg_")

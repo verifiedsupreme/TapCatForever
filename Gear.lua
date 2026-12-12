@@ -726,7 +726,7 @@ function TCF:RollWorldLoot(level, class, weights, tier)
     for b = floor(max(0, lo) / 5), floor(hi / 5) do scan(TCF.WORLD_POOL[b]) end
     if wide and TCF.TIERS then
       for ti, t in ipairs(TCF.TIERS) do
-        if level >= t.min and level <= t.max and not t.unreleased then
+        if level >= t.min and level <= t.max and not t.advHidden then
           scan(TCF.TIER_POOL[ti])
           for _, list in pairs(TCF.BOSS_LOOT[ti] or {}) do scan(list) end
         end

@@ -277,7 +277,7 @@ function TCF:CompanionEarnFromClear(tierIdx, real, quiet)
   if not t and type(tierIdx) == "string" then for _, x in ipairs(TCF.TIERS or {}) do if x.key == tierIdx then t = x end end end
   if not (self.db and t) then return {} end
   if not t.raid and not real then return {} end
-  if t.unreleased and not real then return {} end   -- (1.9.0) not out yet in Adventure
+  if t.advHidden and not real then return {} end   -- (1.9.0) not out yet in Adventure
   local s = self:CompanionState()
   local got = {}
   for _, c in ipairs(TCF.COMPANIONS) do

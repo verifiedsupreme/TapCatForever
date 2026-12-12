@@ -256,7 +256,7 @@ local function gearLines(it, add)
   end
   local t = it.tier and it.tier > 0 and TCF.TIERS and TCF.TIERS[it.tier]
   local b = t and it.boss and it.boss > 0 and t.bosses[it.boss]
-  if t and t.unreleased then
+  if t and t.advHidden then
     -- (1.9.0) a tier that isn't out yet (TCF.TierHidden): nothing drops it for now
     add(b and string.format("Adventure: dropped by %s in %s", b[1], t.name) or string.format("Adventure: zone loot from %s", t.name))
     add(TCF.HiddenTierNote(t))
@@ -308,7 +308,7 @@ function TCF:HowToGet(it)
     for _, d in ipairs(skinDrops(it)) do
       local t = zoneOfBoss(d[1])
       add(string.format("Adventure: dropped by %s%s, %s chance", d[1], t and (" in " .. t.name) or "", pct(d[2])))
-      if t and t.unreleased then add(TCF.HiddenTierNote(t)) end   -- (1.9.0) Zul'Gurub
+      if t and t.advHidden then add(TCF.HiddenTierNote(t)) end   -- (1.9.0) Zul'Gurub
     end
     for _, g in ipairs(getsOf(it)) do
       local a, b = getLine(g)
@@ -791,6 +791,7 @@ function TCF:CreateCompendium()
       local slotOk
       if cat == "cos" then slotOk = it.slot == self.slot else slotOk = it.slot == cat end
       if slotOk and (it.source ~= "retired" or owned[it.id])
+        and (owned[it.id] or not (TCF.ItemFromHiddenTier and TCF.ItemFromHiddenTier(it)))   -- (1.9.0) like retired
         and (it.source ~= "race" or owned[it.id] or (myRace and myRace.id == it.id))
         and (not useClass or not classKey or (classKey == "ANY" and not it.class) or it.class == classKey) then
         all = all + 1
@@ -842,7 +843,7 @@ function TCF:CreateCompendium()
     local zones = { LEGENDS }
     for ti, t in ipairs(tiers) do
       -- (1.9.0) a tier that isn't out yet only when this cat has some of its loot
-      local show = not t.unreleased
+      local show = not t.advHidden
       if not show then
         for _, s in ipairs(gearSections(ti)) do if countList(s.list) > 0 then show = true; break end end
       end

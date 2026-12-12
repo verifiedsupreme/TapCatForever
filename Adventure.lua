@@ -55,12 +55,14 @@ local function stageCode(tier, stage) return tier * 100 + stage end
 TCF.AdvStageCode = stageCode
 
 ---------------------------------------------------------------- tiers WoW: Forever doesn't have yet
--- (1.9.0) A tier marked unreleased in GearData.lua (Zul'Gurub: WoW: Forever hasn't added it) stays in
+-- (1.9.0) A tier marked advHidden in GearData.lua (Zul'Gurub: WoW: Forever hasn't added it) stays in
 -- TCF.TIERS, so tier numbers, stage codes and saves keep their meaning, but Adventure goes around it:
 -- Stratholme leads to Molten Core. Nothing offers its loot, companion, skin, effect or achievement
 -- while it is hidden; what a cat already has stays. A cat saved there moves on (TCF.AdvLeaveHidden).
--- Taking "unreleased = true" off its row in GearData.lua (and its key out of UNRELEASED_TIERS in
--- tools/make_gear.py) brings it back. t: a tier table, index or key.
+-- Taking "advHidden = true" off its row in GearData.lua (and its key out of ADV_HIDDEN_TIERS in
+-- tools/make_gear.py) brings it back; tools/tests/test_adv_hidden.py then checks only that it is back.
+-- (Not the Forever dungeons' "unreleased" in RealDungeons.lua, which means a last boss that is only a
+-- guess.) t: a tier table, index or key.
 function TCF.TierHidden(t)
   if type(t) == "number" then t = TCF.TIERS and TCF.TIERS[t]
   elseif type(t) == "string" then
@@ -68,7 +70,7 @@ function TCF.TierHidden(t)
     t = nil
     for _, x in ipairs(TCF.TIERS or {}) do if x.key == key then t = x; break end end
   end
-  return type(t) == "table" and t.unreleased == true
+  return type(t) == "table" and t.advHidden == true
 end
 -- a piece of gear that drops only in a hidden tier
 function TCF.GearFromHiddenTier(it)
@@ -77,17 +79,17 @@ end
 -- the tier Adventure goes to after this one, or nil after the last
 function TCF.AdvNextTier(tier)
   local T = TCF.TIERS or {}
-  for i = max(0, floor(tonumber(tier) or 0)) + 1, #T do if not T[i].unreleased then return i end end
+  for i = max(0, floor(tonumber(tier) or 0)) + 1, #T do if not T[i].advHidden then return i end end
 end
 -- the tier before this one on the path, or nil before the first
 function TCF.AdvPrevTier(tier)
   local T = TCF.TIERS or {}
-  for i = min(floor(tonumber(tier) or 1) - 1, #T), 1, -1 do if not T[i].unreleased then return i end end
+  for i = min(floor(tonumber(tier) or 1) - 1, #T), 1, -1 do if not T[i].advHidden then return i end end
 end
 -- a zone's place on the path, counting only the zones shown (Molten Core is 22 while Zul'Gurub is hidden)
 function TCF.AdvTierNumber(tier)
   local T, n = TCF.TIERS or {}, 0
-  for i = 1, min(floor(tonumber(tier) or 0), #T) do if not T[i].unreleased then n = n + 1 end end
+  for i = 1, min(floor(tonumber(tier) or 0), #T) do if not T[i].advHidden then n = n + 1 end end
   return n
 end
 -- the text shown where a hidden tier would be named as a source
@@ -100,6 +102,44 @@ function TCF:AchievementHidden(a)
   local key = a and type(a.stat) == "string" and a.stat:match("^clear:(.+)$")
   if not (key and TCF.TierHidden(key)) then return false end
   return not (self.db and self.db.achievements and self.db.achievements[a.id])
+end
+-- a cosmetic only a hidden tier gives: a skin dropped by one of its bosses (TCF.SKIN_DROPS) or given
+-- by its clear achievement, with no other way to get it (no shop price, other source or real boss).
+-- Like a retired one, it counts toward "collected" only when the cat has it (Core.lua CountOwned,
+-- Compendium.lua), so Completionist stays in reach: Swift Zulian Tiger and Swift Zulian Panther.
+local hiddenTierItems   -- id -> true, worked out once on first use (the data doesn't change after loading)
+function TCF.ItemFromHiddenTier(it)
+  if type(it) ~= "table" or not it.id then return false end
+  if not hiddenTierItems then
+    local hidden, shown = {}, {}
+    local bossTier = {}
+    for _, t in ipairs(TCF.TIERS or {}) do for _, b in ipairs(t.bosses) do bossTier[b[1]] = t end end
+    for boss, d in pairs(TCF.SKIN_DROPS or {}) do
+      for _, e in ipairs(d.id and { d } or d) do
+        local t = bossTier[boss]
+        if t and t.advHidden then hidden[e.id] = true else shown[e.id] = true end
+      end
+    end
+    for _, a in ipairs(TCF.ACHIEVEMENTS or {}) do
+      local key = type(a.stat) == "string" and a.stat:match("^clear:(.+)$")
+      local h = key and TCF.TierHidden(key)
+      for _, id in ipairs({ a.skin or false, a.item or false }) do
+        if id then if h then hidden[id] = true else shown[id] = true end end
+      end
+      if h then
+        for _, x in ipairs(TCF.ITEM_LIST or {}) do if x.skinAch == a.id then hidden[x.id] = true end end
+      end
+    end
+    for _, b in ipairs(TCF.REAL_BOSSES or {}) do
+      for _, r in ipairs(b.rewards or {}) do shown[r.id] = true end
+    end
+    hiddenTierItems = {}
+    for id in pairs(hidden) do
+      local x = TCF.ITEMS and TCF.ITEMS[id]
+      if not shown[id] and not (x and (x.skinPrice or x.get)) then hiddenTierItems[id] = true end
+    end
+  end
+  return hiddenTierItems[it.id] == true
 end
 -- "Clear 22 Adventure zones." for the achievement that ends with Molten Core: an advTier goal is its
 -- zone's place on the path (Data.lua gives the zone), so a hidden tier doesn't make it one too many
@@ -425,13 +465,12 @@ end
 
 ---------------------------------------------------------------- rewards
 -- TapCoins for clearing a zone (beating its last boss) the first time: 200 for Elwynn Forest,
--- 50 more for each zone after it on the path (1,500 for Naxxramas while Zul'Gurub is hidden, 1,550
--- with it). The first of your cats to clear a zone gets the full amount; another class clearing it
--- later gets a quarter.
+-- 50 more for each zone after it (1,550 for Naxxramas). The first of your cats to clear a zone
+-- gets the full amount; another class clearing it later gets a quarter.
 TCF.ADV_CLEAR_BASE, TCF.ADV_CLEAR_STEP, TCF.ADV_CLEAR_REPEAT = 200, 50, 0.25
 function TCF:AdvClearCoins(tier)
   local t = self:AdvTier(tier)
-  local full = TCF.ADV_CLEAR_BASE + TCF.ADV_CLEAR_STEP * max(0, TCF.AdvTierNumber(tier) - 1)
+  local full = TCF.ADV_CLEAR_BASE + TCF.ADV_CLEAR_STEP * (tier - 1)
   local done = t and self.db.zonesCleared and self.db.zonesCleared[t.key]
   return done and math.floor(full * TCF.ADV_CLEAR_REPEAT) or full
 end
@@ -682,7 +721,7 @@ function TCF:AdvCanGoTo(tier, stage)
   local cd = self:CD()
   local t = tier and TCF.TIERS[tier]
   -- (1.9.0) never a tier that isn't out yet (TCF.TierHidden)
-  if not t or t.unreleased or stage < 1 or stage > self:AdvStages(tier) then return false end
+  if not t or t.advHidden or stage < 1 or stage > self:AdvStages(tier) then return false end
   -- no level gate: once you've beaten a zone you may push on (Auto-advance still waits for the level)
   local code = stageCode(tier, stage)
   if code <= cd.adv.best + 1 or code == 101 then return true end

@@ -1279,7 +1279,7 @@ function TCF:RaidTiers(class, all)
   local upTo = adv and max(floor((adv.best or 0) / 100), adv.tier or 0) or 0
   local list, first = {}, nil
   for ti, t in ipairs(TCF.TIERS or {}) do
-    if t.raid and not t.unreleased then   -- (1.9.0) not a raid that isn't out yet (TCF.TierHidden)
+    if t.raid and not t.advHidden then   -- (1.9.0) not a raid that isn't out yet (TCF.TierHidden)
       first = first or ti
       if all or ti <= upTo then list[#list + 1] = ti end
     end
@@ -1304,7 +1304,7 @@ function TCF:DungeonTiers(class)
   local upTo = adv and max(floor((adv.best or 0) / 100), adv.tier or 0) or 0
   local list, first = {}, nil
   for ti, t in ipairs(TCF.TIERS or {}) do
-    if TCF.IsDungeonTier(t) and not t.unreleased then
+    if TCF.IsDungeonTier(t) and not t.advHidden then
       first = first or ti
       if ti <= upTo then list[#list + 1] = ti end
     end
@@ -1383,7 +1383,7 @@ function TCF:ChestGearPool(class, level, q)
     local hi = level + CHEST_UP
     for b = floor(max(0, lo) / 5), floor(hi / 5) do scan(TCF.WORLD_POOL[b], lo, hi) end
     for ti, t in ipairs(TCF.TIERS or {}) do
-      if (not t.raid or level >= 55) and not t.unreleased then   -- (1.9.0) nothing from a tier that isn't out yet
+      if (not t.raid or level >= 55) and not t.advHidden then   -- (1.9.0) nothing from a tier that isn't out yet
         scan(TCF.TIER_POOL[ti], lo, hi)
         for _, list in pairs(TCF.BOSS_LOOT[ti] or {}) do scan(list, lo, hi) end
       end
@@ -1541,7 +1541,7 @@ function TCF:ChestGear(ch, rarity)
     for _ = 1, 6 do
       local ti = random(max(1, bestTier - 3), bestTier)
       local t = TCF.TIERS[ti]
-      local it = t and (not t.raid or level >= 55) and not t.unreleased and self:RollBossLoot(ti, random(#t.bosses))
+      local it = t and (not t.raid or level >= 55) and not t.advHidden and self:RollBossLoot(ti, random(#t.bosses))
       if it and it.q == q and (it.req or 0) <= level + CHEST_UP and (it.req or 0) >= level - CHEST_DOWN then gear = it; break end
     end
   end
@@ -1821,7 +1821,8 @@ function TCF:CountOwned(class)
   -- count toward the total only if this cat already owns them.
   local myRace = self:RaceItemForPlayer()
   for _, it in ipairs(TCF.ITEM_LIST) do
-    if it.source ~= "retired" then
+    -- (1.9.0) one only a hidden Adventure tier gives counts only when this cat has it (TCF.ItemFromHiddenTier)
+    if it.source ~= "retired" and not (TCF.ItemFromHiddenTier and TCF.ItemFromHiddenTier(it) and not mine[it.id]) then
       local owned = mine[it.id]
       if it.source ~= "race" or owned or (myRace and myRace.id == it.id) then
         total = total + 1
@@ -1844,7 +1845,7 @@ function TCF:GetStat(stat)
     for ti, t in ipairs(TCF.TIERS) do
       -- (1.9.0) a tier that isn't out yet is passed over, which moves a cat's best stage past it: it
       -- counts only when it was really cleared (db.zonesCleared, Adventure.lua)
-      if t.key == key and t.unreleased then return (db.zonesCleared and db.zonesCleared[key]) and 1 or 0 end
+      if t.key == key and t.advHidden then return (db.zonesCleared and db.zonesCleared[key]) and 1 or 0 end
       if t.key == key then
         local code = ti * 100 + #t.bosses * 2
         for _, cd in pairs(db.classData) do if cd.adv.best >= code then return 1 end end

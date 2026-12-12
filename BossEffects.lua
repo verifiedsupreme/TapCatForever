@@ -61,7 +61,7 @@ function TCF:BossEffectSourceLines(it)
     if id == it.id then
       local zone, hidden
       for _, t in ipairs(TCF.TIERS) do
-        if t.bosses[#t.bosses][1] == boss then zone, hidden = t.name, t.unreleased end
+        if t.bosses[#t.bosses][1] == boss then zone, hidden = t.name, t.advHidden end
       end
       -- (1.9.0) not a boss of a tier that isn't out yet (Hakkar in Zul'Gurub)
       if not hidden then

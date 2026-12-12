@@ -1520,8 +1520,7 @@ TEST = r'''
     do
       local saved = TCF.db.zonesCleared
       TCF.db.zonesCleared = nil
-      -- (1.9.0) by place on the path: a tier that isn't out yet (Zul'Gurub) doesn't count
-      check(TCF:AdvClearCoins(1) == 200 and TCF:AdvClearCoins(2) == 250 and TCF:AdvClearCoins(#TCF.TIERS) == 200 + 50 * (TCF.AdvTierNumber(#TCF.TIERS) - 1), "zone clear coins scale by zone")
+      check(TCF:AdvClearCoins(1) == 200 and TCF:AdvClearCoins(2) == 250 and TCF:AdvClearCoins(#TCF.TIERS) == 200 + 50 * (#TCF.TIERS - 1), "zone clear coins scale by zone")
       TCF.db.zonesCleared = { [TCF.TIERS[2].key] = true }
       check(TCF:AdvClearCoins(2) == 62, "another class clearing Westfall gets a quarter")
       TCF.db.zonesCleared = saved
@@ -1843,7 +1842,7 @@ TEST = r'''
       cd.level = 60
       local raids, firstRaid = {}, nil
       -- (1.9.0) Zul'Gurub isn't out yet: Molten Core is the first raid
-      for ti, t in ipairs(TCF.TIERS) do if t.raid and not t.unreleased then raids[ti] = true; firstRaid = firstRaid or ti end end
+      for ti, t in ipairs(TCF.TIERS) do if t.raid and not t.advHidden then raids[ti] = true; firstRaid = firstRaid or ti end end
       local hoards0 = TCF.db.stats.hoards or 0
       TCF.db.keys.raid = 150
       TCF.openingAll = true
@@ -2132,7 +2131,7 @@ TEST = r'''
       local origAward = TCF.AwardChest
       TCF.AwardChest = function(self, key, src, ...) paid[#paid + 1] = key .. "@" .. tostring(src); return origAward(self, key, src, ...) end
       local firstRaid
-      for ti, t in ipairs(TCF.TIERS) do if t.raid and not t.unreleased and not firstRaid then firstRaid = ti end end
+      for ti, t in ipairs(TCF.TIERS) do if t.raid and not t.advHidden and not firstRaid then firstRaid = ti end end
       local function firstClear(ti)
         local t = TCF.TIERS[ti]
         local stage = TCF:AdvStages(ti)

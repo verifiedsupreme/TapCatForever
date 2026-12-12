@@ -15,7 +15,7 @@ def check(seed, load_addon):
         local advBoss
         for boss, id in pairs(T.ADV_BOSS_EFFECTS) do if id == e[1] then advBoss = boss end end
         local hidden = false
-        for _, t in ipairs(T.TIERS) do if t.bosses[#t.bosses][1] == advBoss and t.unreleased then hidden = true end end
+        for _, t in ipairs(T.TIERS) do if t.bosses[#t.bosses][1] == advBoss and t.advHidden then hidden = true end end
         ck(how:find("In WoW: kill ", 1, true) and (hidden and not how:find("Adventure: beat ", 1, true) or not hidden and how:find("Adventure: beat ", 1, true))
           and not how:find("!", 1, true), e[1] .. " sources: " .. how)
         local lines = {}
