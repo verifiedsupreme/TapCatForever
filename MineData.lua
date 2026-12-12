@@ -1,14 +1,16 @@
 -- TapCatForever: the Fargodeep Claim (1.9.0), data only. One mine per account that stays dug: the
 -- layers, the blocks and how hard they are, what every block drops, the picks and the upgrade lines,
--- the landmarks and the mine goods (Bag materials with prof = "mine").
+-- the landmarks and the mine goods (Bag materials with prof = "mine"). (v2, step 4) Nine layers: the 1.9.0 seven,
+-- then the Magma Halls (rows 306-355) and the Molten Core (356-405), endless to the sides (MineGen.lua).
 -- MineGen.lua makes the world from a seed, MineSave.lua keeps what was dug, Mine.lua holds the rules.
 -- There is no timer, energy, oil, stamina, hazard, creature, banking, geode or mini-game anywhere in
 -- the mine: only how hard the rock is slows a cat down (notes/1.9.0/mine_design.md).
 --
 -- Coordinates: (r, c) = (row, column). Row 0 is the Elwynn grass line, rows grow downwards, row -1 is
--- the surface the camp stands on. The mine mouth is column 0. The 1.9.0 world (generator version 1) is
--- columns -512 to 511 and rows 0 to 305; nothing else in the rules stops there (1.9.0 v2, the endless mine:
--- the save keys and the path search allow about a million columns each way and millions of rows).
+-- the surface the camp stands on. The mine mouth is column 0. The 1.9.0 world (the box generator version 1
+-- makes) is columns -512 to 511 and rows 0 to 305; nothing else in the rules stops there (1.9.0 v2, the endless
+-- mine: the save keys and the path search allow about a million columns each way and millions of rows, and
+-- generator 2 makes every chunk outside the box: the same layers out to the sides, and the layers below).
 local ADDON, TCF = ...
 local floor, ceil, max, min, huge = math.floor, math.ceil, math.max, math.min, math.huge
 
@@ -16,18 +18,26 @@ local MN = TCF.MINE or {}
 TCF.MINE = MN
 
 ---------------------------------------------------------------- the world's size
-MN.GEN = 1              -- the generator version. Frozen: version 1 always makes the same rows 0..305
+-- (v2, step 4) the generator version. Version 1 makes the chunks of the 1.9.0 box (chunk rows 0..19, columns
+-- -512..511: its recipe as it was, with the Magma Halls in the layer list since the one re-freeze, so its
+-- chunk row 19 holds the Halls' first rows); version 2 makes every other chunk, sideways at any depth and
+-- below, with the same recipe and its own dice. Frozen from here: neither may ever change what it makes.
+MN.GEN = 2
 MN.SAVE = 2             -- the save format (MineSave.lua; 1: the first 1.9.0 keys, converted on load)
 MN.CHUNK = 16           -- the world is made 16 x 16 cells at a time
--- the box generator version 1 makes (the 1.9.0 world); outside it the world is bedrock for now
+-- the 1.9.0 world: the box generator version 1 makes (its chunks reach row 319, into the Magma Halls)
 MN.COL_MIN, MN.COL_MAX = -512, 511
-MN.ROW_MAX = 305        -- the last row in 1.9.0 (7 layers)
-MN.BEDROCK_ROW = 306    -- bedrock from here down (until the layers below are made)
+MN.ROW_MAX = 305        -- the last row of the 1.9.0 world (its 7 layers)
+-- (v2, step 4) the generators make the nine layers down to row 405; under that is bedrock until the Deeps
+-- (build step 5). Every cell down to it, at any column, is made for good (MN.Made)
+MN.MADE_ROW_MAX = 405
+MN.BEDROCK_ROW = 406    -- bedrock from here down (until the Deeps are made)
 MN.SURFACE = -1         -- the row the cat walks on above the grass
 MN.MOUTH_COL = 0        -- the mine mouth: a new cat starts on the grass above it
 MN.CAMP_COL = -3        -- the camp beside the mouth (Go to camp ends here, on the grass)
 MN.CX_MIN, MN.CX_MAX = MN.COL_MIN / MN.CHUNK, (MN.COL_MAX + 1) / MN.CHUNK - 1   -- -32 .. 31
 MN.CY_MAX = floor(MN.ROW_MAX / MN.CHUNK)                                        -- 0 .. 19
+MN.MADE_CY_MAX = floor(MN.MADE_ROW_MAX / MN.CHUNK)                              -- 0 .. 25
 -- (v2) the keys: a chunk is cy * 131072 + (cx + 65536), a cell r * 2097152 + (c + 1048576), both exact in Lua 5.1
 -- doubles. They hold columns -1,048,576 to 1,048,575 (about 44 hours of walking each way) and rows up to
 -- KEY_ROW_MAX; the save keeps the cat inside that, and nothing else bounds the mine but the sky.
@@ -41,6 +51,13 @@ function MN.KeyCell(k) local r = floor(k / 2097152); return r, k - r * 2097152 -
 function MN.Inside(r, c) return r >= 0 and r <= MN.KEY_ROW_MAX and c >= MN.KEY_COL_MIN and c <= MN.KEY_COL_MAX end
 -- a cell of the 1.9.0 world (what generator version 1 makes)
 function MN.InBox(r, c) return r >= 0 and r <= MN.ROW_MAX and c >= MN.COL_MIN and c <= MN.COL_MAX end
+-- (v2, step 4) the generator version that makes chunk (cx, cy): 1 for the 1.9.0 box's chunks, 2 for every other
+function MN.ChunkGen(cx, cy)
+  if cy >= 0 and cy <= MN.CY_MAX and cx >= MN.CX_MIN and cx <= MN.CX_MAX then return 1 end
+  return 2
+end
+-- (v2, step 4) a cell the generators make for good, at any column (the save counts its undiggable cells as dug)
+function MN.Made(r, c) return r >= 0 and r <= MN.MADE_ROW_MAX end
 
 ---------------------------------------------------------------- the numbers
 MN.N = {
@@ -90,6 +107,9 @@ mat("mn_heavy",   "Heavy Stone",     "INV_Stone_07", "stone", 0.15)
 mat("mn_solid",   "Solid Stone",     "INV_Stone_10", "stone", 0.2)
 mat("mn_dense",   "Dense Stone",     "INV_Stone_09", "stone", 0.25)
 mat("mn_blackrock", "Blackrock Chunk", "INV_Stone_15", "stone", 0.25)
+-- (v2, step 4) the Magma Halls and the Molten Core: the same seconds as Blackrock Depths (proposal 5.2)
+mat("mn_scorched",  "Scorched Stone",  "INV_Stone_01", "stone", 0.25)
+mat("mn_corestone", "Core Stone",      "INV_Stone_03", "stone", 0.25)
 -- seams and ore
 mat("mn_coal",      "Coal",           "INV_Misc_Orb_01",  "ore", 0.3)
 mat("mn_salt",      "Rock Salt",      "INV_Misc_Dust_06", "ore", 0.6)
@@ -104,6 +124,8 @@ mat("mn_truesilver", "Truesilver Ore (dug)", "INV_Ore_Truesilver_01",  "ore", 0.
 mat("mn_thorium",   "Thorium Ore (dug)",    "INV_Ore_Thorium_02",      "ore", 0.8,   { dug = "thorium" })
 mat("mn_darkiron",  "Dark Iron Ore (dug)",  "INV_Ore_Mithril_01",      "ore", 0.8,  { dug = "darkiron" })
 mat("mn_arcane",    "Arcane Crystal (dug)", "INV_Misc_Gem_Crystal_01", "ore", 6,  { dug = "arcane" })
+mat("mn_sulfuron",  "Sulfuron Ore (dug)",   "INV_Ore_Arcanite_02",     "ore", 0.8,  { dug = "sulfuron" })
+mat("mn_elementium", "Elementium Ore (dug)", "INV_Stone_SharpeningStone_01", "ore", 0.8, { dug = "elementium" })
 -- gems
 mat("mn_malachite",  "Malachite",          "INV_Misc_Gem_Emerald_03",  "gems", 2)
 mat("mn_tigerseye",  "Tigerseye",          "INV_Misc_Gem_Opal_03",     "gems", 3)
@@ -117,6 +139,8 @@ mat("mn_opal",       "Large Opal",         "INV_Misc_Gem_Opal_02",     "gems", 6
 mat("mn_emerald",    "Huge Emerald",       "INV_Misc_Gem_Emerald_01",  "gems", 7)
 mat("mn_sapphire",   "Blue Sapphire",      "INV_Misc_Gem_Sapphire_02", "gems", 7)
 mat("mn_diamond",    "Azerothian Diamond", "INV_Misc_Gem_Diamond_01",  "gems", 8)
+mat("mn_fierycore",  "Fiery Core",         "INV_Misc_Gem_Ruby_02",     "gems", 8)
+mat("mn_lavacore",   "Lava Core",          "INV_Misc_Gem_Bloodstone_01", "gems", 8)
 -- bars and goods (made at the camp from mine goods only, MineCamp.lua; their price comes from what went in)
 mat("mn_bar_copper",     "Copper Bar",     "INV_Ingot_02",          "bars")
 mat("mn_bar_tin",        "Tin Bar",        "INV_Ingot_05",          "bars")
@@ -128,6 +152,8 @@ mat("mn_bar_gold",       "Gold Bar",       "INV_Ingot_03",          "bars")
 mat("mn_bar_mithril",    "Mithril Bar",    "INV_Ingot_06",          "bars")
 mat("mn_bar_truesilver", "Truesilver Bar", "INV_Ingot_08",          "bars")
 mat("mn_bar_thorium",    "Thorium Bar",    "INV_Ingot_07",          "bars")
+mat("mn_bar_sulfuron",   "Sulfuron Bar",   "INV_Ingot_Eternium",    "bars")
+mat("mn_bar_elementium", "Elementium Bar", "INV_Ingot_Steel",       "bars")
 mat("mn_brick",          "Brick",          "INV_Misc_StoneTablet_04", "bars")
 mat("mn_glass",          "Glass",          "INV_Misc_Gem_Crystal_01", "bars")
 mat("mn_candle",         "Kobold Candle",  "INV_Misc_Candle_02",    "bars", nil, { lamp = "candle" })
@@ -145,6 +171,7 @@ MN.PLURAL = {
   mn_shadowgem = "Shadowgems", mn_mossagate = "Moss Agates", mn_moonstone = "Lesser Moonstones", mn_opal = "Large Opals",
   mn_emerald = "Huge Emeralds", mn_sapphire = "Blue Sapphires", mn_diamond = "Azerothian Diamonds",
   mn_brick = "Bricks", mn_candle = "Kobold Candles", mn_lantern = "Iron Lanterns", mn_tile = "Glazed Tiles",
+  mn_fierycore = "Fiery Cores", mn_lavacore = "Lava Cores",
 }
 for _, m in ipairs(MN.MATS) do
   if m.key:find("^mn_bar_") then MN.PLURAL[m.key] = m.name .. "s" end
@@ -270,6 +297,14 @@ block({ key = "fill",    name = "Packed dirt",      kind = "fill",  H = 1, drop 
 block({ key = "water",   name = "Still water",      kind = "water", tint = { 0.25, 0.45, 0.75 } })
 block({ key = "lava",    name = "Still lava",       kind = "lava",  tint = { 1, 0.45, 0.1 } })
 block({ key = "bedrock", name = "Bedrock",          kind = "bedrock", tint = { 0.2, 0.2, 0.22 } })
+-- (v2, step 4) the Magma Halls' and the Molten Core's blocks, after all the others so no block id moves (a
+-- format 1 test save keeps ids; the save itself keeps none)
+block({ key = "magmarock", name = "Magma rock",   kind = "rock", layer = 8, drop = { "mn_scorched", 1 }, tint = { 0.43, 0.18, 0.11 } })
+block({ key = "corerock",  name = "Core rock",    kind = "rock", layer = 9, drop = { "mn_corestone", 1 }, tint = { 0.49, 0.17, 0.12 } })
+ore("o_sulfuron",   "Sulfuron vein",   "mn_sulfuron",   { 1, 0.6, 0.15 })
+ore("o_elementium", "Elementium vein", "mn_elementium", { 0.45, 0.7, 1 })
+block({ key = "g_fierycore", name = "Fiery Core pocket", kind = "gem", drop = { "mn_fierycore", 1 }, tint = { 1, 0.5, 0.12 } })
+block({ key = "g_lavacore",  name = "Lava Core pocket",  kind = "gem", drop = { "mn_lavacore", 1 }, tint = { 0.85, 0.15, 0.08 } })
 
 local DIG_KINDS = { rock = true, seam = true, ore = true, gem = true, rare = true, chest = true, fill = true }
 -- breakable with a pick
@@ -320,14 +355,32 @@ MN.LAYERS = {
     ores = { { "o_darkiron", 0.06 }, { "o_thorium", 0.025 } }, seams = { { "s_brimstone", 0.02 } },
     gems = { { "g_diamond", 1 }, { "g_emerald", 1 }, { "g_sapphire", 1 } }, gemRate = 0.006,
     caves = { 0, 2 }, water = 0, lava = 0.4, tiles = 7, color = { 0.3, 0.12, 0.1 } },
+  -- (v2, step 4) under Blackrock Depths (proposal 2.1). waveDown: the Halls' wavy top only ever dips below row 306
+  -- (0 to 4 rows), never up into rows 304 and 305, so the rows above it stay as generator version 1 made them
+  { key = "magma", name = "Magma Halls", short = "Magma Halls", the = true, top = 306, bottom = 355, H = { 182, 228 }, stone = "mn_scorched",
+    rock = { { "magmarock", 100 } },
+    ores = { { "o_sulfuron", 0.065 }, { "o_darkiron", 0.015 } }, seams = { { "s_brimstone", 0.02 } },
+    gems = { { "g_fierycore", 1 } }, gemRate = 0.006, waveDown = true,
+    caves = { 0, 2 }, water = 0, lava = 0.45, tiles = 8, color = { 0.55, 0.2, 0.1 } },
+  { key = "moltencore", name = "Molten Core", short = "Molten Core", the = true, top = 356, bottom = 405, H = { 319, 399 }, stone = "mn_corestone",
+    rock = { { "corerock", 100 } },
+    ores = { { "o_elementium", 0.065 }, { "o_sulfuron", 0.015 } }, seams = { { "s_coal", 0.02 } },
+    gems = { { "g_lavacore", 1 } }, gemRate = 0.006,
+    caves = { 0, 2 }, water = 0, lava = 0.5, tiles = 9, color = { 0.66, 0.22, 0.08 } },
 }
 MN.LAYER_BY_KEY = {}
 for i, L in ipairs(MN.LAYERS) do L.index = i; MN.LAYER_BY_KEY[L.key] = L end
--- the layer a row is in, without the wavy borders (MineGen's LayerAt has them)
+-- (v2, step 4) layer i, any i: the nine named layers (fixed); past them nil until the Deeps (build step 5)
+function MN.Layer(i) return MN.LAYERS[i] end
+-- (v2, step 4) the layer of each row down to the Molten Core's bottom, without the wavy borders (a lookup, no loop)
+local ROW_LAYER = {}
+for i, L in ipairs(MN.LAYERS) do for r = L.top, L.bottom do ROW_LAYER[r] = i end end
+MN.ROW_LAYER = ROW_LAYER
+-- the layer a row is in, without the wavy borders (MineGen's LayerAt has them); under the Molten Core, the
+-- Molten Core (until the Deeps)
 function MN.LayerOfRow(r)
   if r < 0 then return 1 end
-  for i = #MN.LAYERS, 1, -1 do if r >= MN.LAYERS[i].top then return i end end
-  return 1
+  return ROW_LAYER[floor(r)] or #MN.LAYERS
 end
 -- a layer's name inside a sentence ("the Flooded Deadmines", "the Silver Stream Mine", "Blackrock Depths")
 function MN.LayerInText(i)
@@ -336,8 +389,9 @@ function MN.LayerInText(i)
   if L.the then return "the " .. L.name end
   return (L.name:gsub("^The ", "the "))
 end
--- TapCoins the first time the account reaches a layer (design 8: 50k once ever, layers 2 to 7)
-MN.LAYER_COINS = { [2] = 2000, [3] = 4000, [4] = 6000, [5] = 8000, [6] = 12000, [7] = 18000 }
+-- TapCoins the first time the account reaches a layer (design 8: 50k once ever, layers 2 to 7; v2 step 4: the
+-- Magma Halls 20,000 and the Molten Core 24,000, proposal 5.1, each waiting for its pick like the rest)
+MN.LAYER_COINS = { [2] = 2000, [3] = 4000, [4] = 6000, [5] = 8000, [6] = 12000, [7] = 18000, [8] = 20000, [9] = 24000 }
 
 -- how hard layer i's rock is at row r (clamped to the layer's rows)
 function MN.LayerH(i, r)
@@ -366,8 +420,9 @@ end
 -- Not called "Pickaxe": Professions.lua already has the Copper to Titanium Pickaxe hand tools. home: the
 -- layer the pick is made for; stone: its home stone. whet: the stone its Whetstone takes, the stone of the
 -- layer under its home, where the pick digs for the next pick's ore (the Old Kobold Pick's is its own Rough
--- Stone, which a new cat has; the Shadowforge Pick has no layer under it). So the ranks come one by one
--- through each pick's stretch. cost: made at the camp's Smelter, only from mine goods.
+-- Stone, which a new cat has; v2 step 4: the Shadowforge Pick's is now the Magma Halls' Scorched Stone, and the
+-- Core Splitter takes its own Core Stone until the Deeps come). So the ranks come one by one through each
+-- pick's stretch. cost: made at the camp's Smelter, only from mine goods.
 MN.PICKS = {
   { key = "kobold",  name = "Old Kobold Pick",   power = 1,   home = 2, stone = "mn_rough", whet = "mn_rough" },
   { key = "miner",   name = "Miner's Pick",      power = 1.8, home = 3, stone = "mn_coarse", whet = "mn_heavy", smelter = 1,
@@ -378,8 +433,13 @@ MN.PICKS = {
     cost = { mn_bar_mithril = 1550, mn_bar_steel = 300, mn_bar_gold = 140, mn_heavy = 2000 } },
   { key = "titan",   name = "Titan-Forged Pick", power = 11,  home = 6, stone = "mn_dense", whet = "mn_blackrock", smelter = 3,
     cost = { mn_bar_thorium = 1350, mn_bar_truesilver = 120, mn_solid = 2650 } },
-  { key = "shadow",  name = "Shadowforge Pick",  power = 20,  home = 7, stone = "mn_blackrock", whet = "mn_blackrock", smelter = 3,
+  { key = "shadow",  name = "Shadowforge Pick",  power = 20,  home = 7, stone = "mn_blackrock", whet = "mn_scorched", smelter = 3,
     cost = { mn_arcane = 26, mn_darkiron = 780, mn_bar_thorium = 700, mn_dense = 6000 } },
+  -- (v2, step 4) proposal 2.1 and 3.3: 5 to 7 swings at home, about 12 hours each
+  { key = "magma",   name = "Magmaforged Pick",  power = 36,  home = 8, stone = "mn_scorched", whet = "mn_corestone", smelter = 3,
+    cost = { mn_bar_sulfuron = 1960, mn_blackrock = 3920, mn_fierycore = 12 } },
+  { key = "core",    name = "Core Splitter",     power = 65,  home = 9, stone = "mn_corestone", whet = "mn_corestone", smelter = 3,
+    cost = { mn_bar_elementium = 2020, mn_scorched = 4040, mn_lavacore = 12 } },
 }
 -- (smelter: the Smelter level a pick is made at, the one that makes its bars)
 -- the other lines, on the camp's Upgrades card. station: the camp building that makes them (the Whetstone at
@@ -421,7 +481,8 @@ end
 -- (v2) there is no "too hard": a block takes its ceil(H / power) swings, however many.
 -- the pick a layer's first-reach TapCoins wait for: a pick at most one layer behind it (its home layer L - 1
 -- or deeper). The Old Kobold Pick pays the Copper Seams and the Deadmines; Silver Stream waits for the
--- Miner's Pick, Blackrock Depths for the Titan-Forged Pick.
+-- Miner's Pick, Blackrock Depths for the Titan-Forged Pick, the Magma Halls for the Shadowforge Pick and the
+-- Molten Core for the Magmaforged Pick.
 function MN.LayerCoinsPick(L)
   for i, p in ipairs(MN.PICKS) do if p.home >= (L or 1) - 1 then return i, p end end
   return #MN.PICKS, MN.PICKS[#MN.PICKS]
@@ -465,9 +526,25 @@ MN.LANDMARKS = {
     loot = { { "mn_thorium", 20 }, { "mn_brimstone", 15 }, { "mn_dense", 40 }, { "mn_opal", 1 } }, blueprint = "flagstone_path" },
   { layer = 7, key = "guzzler", name = "Grim Guzzler cellar", at = "in the Grim Guzzler cellar", r = 279, c = 176, w = 12, h = 4, chest = { 3, 10 },
     loot = { { "mn_darkiron", 15 }, { "mn_thorium", 10 }, { "mn_blackrock", 40 }, { "mn_diamond", 1 } }, blueprint = "brick_path" },
+  -- (v2, step 4) the Magma Halls and the Molten Core. The Firelord's Seal (seal = true) is a place to visit: the
+  -- old ragnaros.tga (tag pre-removal-180) asleep over a still lava pool (UI_Mine.lua draws him), never a fight
+  { layer = 8, key = "smeltery", name = "Abandoned smeltery", at = "in the abandoned smeltery", r = 328, c = -64, w = 14, h = 4, chest = { 3, 12 },
+    lava = { { 3, 3 }, { 3, 4 }, { 3, 5 } },
+    loot = { { "mn_sulfuron", 20 }, { "mn_darkiron", 10 }, { "mn_scorched", 40 }, { "mn_fierycore", 1 } }, blueprint = "ember_brazier" },
+  { layer = 9, key = "firelord", name = "Firelord's Seal", at = "by the Firelord's Seal", r = 377, c = 88, w = 16, h = 6, chest = { 5, 1 }, seal = true, lit = true,
+    lava = { { 5, 5 }, { 5, 6 }, { 5, 7 }, { 5, 8 }, { 5, 9 }, { 5, 10 } },
+    loot = { { "mn_elementium", 20 }, { "mn_sulfuron", 10 }, { "mn_corestone", 40 }, { "mn_lavacore", 1 } }, blueprint = "firelord_sigil" },
 }
 MN.LANDMARK_BY_KEY = {}
 for _, lm in ipairs(MN.LANDMARKS) do MN.LANDMARK_BY_KEY[lm.key] = lm end
+-- (v2, step 4) sideways landmarks (proposal 4.1): out past the 1.9.0 box, every layer has one more room with a
+-- chest in each band of MN.SIDE_BAND columns (band k: columns 512k .. 512k + 511; bands -1 and 0 are the box,
+-- with the fixed landmarks above). The same on every account, made by MN.SideLandmark (MineGen.lua) from
+-- the layer and the band. MN.SIDE_CONTENT[layer key] is the hook for their own content (proposal 4.1: the
+-- Deadmines' other wreck, a goblin workshop, a smugglers' cove; build step 7): a list of { key, name, at, loot,
+-- blueprint, w, h } picked by band. Until then each is an old miners' camp with the layer's own goods.
+MN.SIDE_BAND = 512
+MN.SIDE_CONTENT = {}
 -- the guaranteed copper streak 3 to 5 rows under the mouth: { r, c, rich }
 MN.STREAK = {
   { 3, -1 }, { 3, 0 }, { 3, 1 },
@@ -485,12 +562,17 @@ MN.USES = {
   mn_sand = "Glass, Mortar", mn_rough = "Cut Stone, the camp's first buildings, the Miner's Pick, the first Whetstone",
   mn_coarse = "Cut Stone, the Tunneler's Pick, the Brick Furnace, the Kiln", mn_heavy = "Cut Stone, Heavy Sharpening Stones, the Dwarven Pick, the Whetstone",
   mn_solid = "Cut Stone, Solid Sharpening Stones, the Titan-Forged Pick, the Titan Pillar, the Whetstone", mn_dense = "Cut Stone, the Shadowforge Pick, the Whetstone",
-  mn_blackrock = "Cut Stone, the Whetstone of the Titan-Forged and Shadowforge Picks",
+  mn_blackrock = "Cut Stone, the Magmaforged Pick, the Whetstone of the Titan-Forged Pick",
+  mn_scorched = "Cut Stone, the Core Splitter, the Ember Brazier, the Whetstone of the Shadowforge Pick",
+  mn_corestone = "Cut Stone, the Firelord's Sigil, the Whetstone of the last two picks",
   mn_coal = "Steel Bars, Bricks, Glass, candles, Coal Black dye", mn_salt = "Salted Armor Kits, salted dishes, spices, work orders",
   mn_brimstone = "the Dwarven Forge, Thorium Brotherhood work orders",
   mn_copper = "Copper and Bronze Bars", mn_tin = "Tin and Bronze Bars", mn_silver = "Silver Bars", mn_iron = "Iron and Steel Bars",
   mn_gold = "Gold Bars", mn_mithril = "Mithril Bars", mn_truesilver = "Truesilver Bars", mn_thorium = "Thorium Bars",
   mn_darkiron = "the Shadowforge Pick, Thorium Brotherhood work orders, Dark Iron Red dye", mn_arcane = "the Shadowforge Pick, work orders, Arcane Lilac dye",
+  mn_sulfuron = "Sulfuron Bars, Thorium Brotherhood work orders", mn_elementium = "Elementium Bars, Thorium Brotherhood work orders",
+  mn_fierycore = "the Magmaforged Pick, the Ember Brazier, work orders, the claim foreman's crates",
+  mn_lavacore = "the Core Splitter, the Firelord's Sigil, work orders, the claim foreman's crates",
   mn_malachite = "Malachite Green dye, Shiny Baubles, work orders", mn_tigerseye = "the Gem-Studded Hat, the claim foreman's crates",
   mn_shadowgem = "work orders, the claim foreman's crates", mn_mossagate = "the Gem-Studded Hat, work orders",
   mn_moonstone = "Moonstone Spellthread, Moonstone Silver dye, the Helmet Lamp", mn_jade = "the Gem-Studded Hat, work orders, crates",
@@ -504,6 +586,8 @@ MN.USES = {
   mn_bar_gold = "the Dwarven Pick, the Miner's Statue, Gold Leaf dye",
   mn_bar_mithril = "the Dwarven Pick, the Dwarven Forge, the Titan Pillar, Solid Sharpening Stones",
   mn_bar_truesilver = "the Titan-Forged Pick", mn_bar_thorium = "the Titan-Forged and Shadowforge Picks, the Strong Haft",
+  mn_bar_sulfuron = "the Magmaforged Pick, the Ember Brazier, work orders, the claim foreman's crates",
+  mn_bar_elementium = "the Core Splitter, the Firelord's Sigil, work orders, the claim foreman's crates",
   mn_brick = "the camp's buildings, Glazed Tiles", mn_glass = "the Helmet Lamp, Iron Lanterns, Glazed Tiles, Crystal Vials, the Stone Lodge",
   mn_cutstone = "the Stone Lodge, the Mason's Bench, statues and paths", mn_soil = "herb plots, flower beds, the ore-cart planter",
   mn_tile = "the brick path and the fish pond", mn_mortar = "the brick and flagstone paths",
@@ -518,7 +602,15 @@ MN.USES_SHORT = {
   mn_heavy = "Cut Stone, Sharpening Stones, a pick, the Whetstone",
   mn_solid = "Cut Stone, a pick, a pillar, the Whetstone",
   mn_dense = "Cut Stone, a pick, the Whetstone",
-  mn_blackrock = "Cut Stone, the last two Whetstones",
+  mn_blackrock = "Cut Stone, a pick, the Whetstone",
+  mn_scorched = "Cut Stone, a pick, decor, the Whetstone",
+  mn_corestone = "Cut Stone, decor, the Whetstone",
+  mn_fierycore = "a pick, decor, work orders, crates",
+  mn_lavacore = "a pick, decor, work orders, crates",
+  mn_bar_sulfuron = "a pick, decor, work orders, crates",
+  mn_bar_elementium = "a pick, decor, work orders, crates",
+  mn_sulfuron = "Sulfuron Bars, work orders",
+  mn_elementium = "Elementium Bars, work orders",
   mn_bar_iron = "Steel, Lanterns, a pick, a build, decor",
   mn_bar_steel = "two picks, the Strong Haft, a build, decor",
   mn_bar_mithril = "a pick, the Dwarven Forge, a pillar",
@@ -567,7 +659,7 @@ MN.CAMP = {
       cost = { mn_rough = 60, mn_clay = 40 } },
     { name = "Brick Furnace", art = "furnace_brick", about = "Smelts Silver, Iron, Steel, Gold, Mithril and Truesilver Bars.",
       cost = { mn_brick = 300, mn_coarse = 150, mn_bar_bronze = 20 } },
-    { name = "Dwarven Forge", art = "forge", about = "Smelts Thorium Bars, for the deepest picks.",
+    { name = "Dwarven Forge", art = "forge", about = "Smelts Thorium, Sulfuron and Elementium Bars, for the deepest picks.",
       cost = { mn_brick = 500, mn_solid = 300, mn_bar_mithril = 100, mn_brimstone = 20 } } } },
   { key = "kiln", name = "Kiln", start = 0, levels = {
     { name = "Kiln", art = "kiln", about = "Fires Bricks, Glass and Kobold Candles.", cost = { mn_clay = 80, mn_rough = 40 } },
@@ -586,7 +678,7 @@ for _, b in ipairs(MN.CAMP) do MN.CAMP_BY_KEY[b.key] = b end
 MN.GOALS = {
   { "build", "smelter", 1 }, { "pick", 2 }, { "build", "kiln", 1 }, { "build", "mason", 1 }, { "build", "home", 2 },
   { "build", "smelter", 2 }, { "pick", 3 }, { "build", "kiln", 2 }, { "build", "mason", 2 }, { "pick", 4 },
-  { "build", "smelter", 3 }, { "build", "home", 3 }, { "pick", 5 }, { "pick", 6 },
+  { "build", "smelter", 3 }, { "build", "home", 3 }, { "pick", 5 }, { "pick", 6 }, { "pick", 7 }, { "pick", 8 },
 }
 -- the level a camp building has in a save (sv.camp comes with the camp; until then nothing is built)
 function MN.CampLevel(sv, key)

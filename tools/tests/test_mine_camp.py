@@ -74,14 +74,19 @@ def check(seed, load_addon):
         "the Home's slots: 4, 10, 16")
       local PICKS = { nil, { mn_bar_bronze = 160, mn_rough = 120 }, { mn_bar_iron = 1200, mn_bar_steel = 215, mn_coarse = 540 },
         { mn_bar_mithril = 1550, mn_bar_steel = 300, mn_bar_gold = 140, mn_heavy = 2000 }, { mn_bar_thorium = 1350, mn_bar_truesilver = 120, mn_solid = 2650 },
-        { mn_arcane = 26, mn_darkiron = 780, mn_bar_thorium = 700, mn_dense = 6000 } }
-      local POWER = { 1, 1.8, 3.2, 6, 11, 20 }
+        { mn_arcane = 26, mn_darkiron = 780, mn_bar_thorium = 700, mn_dense = 6000 },
+        -- (v2, step 4) proposal 3.3
+        { mn_bar_sulfuron = 1960, mn_blackrock = 3920, mn_fierycore = 12 }, { mn_bar_elementium = 2020, mn_scorched = 4040, mn_lavacore = 12 } }
+      local POWER = { 1, 1.8, 3.2, 6, 11, 20, 36, 65 }
+      ck(#MN.PICKS == #POWER, "eight picks")
       for i, p in ipairs(MN.PICKS) do
         ck(p.power == POWER[i], "pick power " .. i)
         if PICKS[i] then ck(same(p.cost, PICKS[i]), "the cost of the " .. p.name) end
         ck(not p.name:find("Pickaxe", 1, true), "not a Pickaxe: " .. p.name)
       end
-      local WHET = { "mn_rough", "mn_heavy", "mn_solid", "mn_dense", "mn_blackrock", "mn_blackrock" }
+      -- (v2, step 4) the Shadowforge Pick's Whetstone takes the Magma Halls' stone now that a layer lies under its home;
+      -- the Core Splitter's takes its own until the Deeps come
+      local WHET = { "mn_rough", "mn_heavy", "mn_solid", "mn_dense", "mn_blackrock", "mn_scorched", "mn_corestone", "mn_corestone" }
       for i, p in ipairs(MN.PICKS) do
         ck(p.whet == WHET[i] and (i == 1 or i == #MN.PICKS or p.whet == MN.LAYERS[p.home + 1].stone), "the Whetstone of the " .. p.name .. " takes " .. tostring(p.whet))
         for rank = 1, 5 do
@@ -127,6 +132,9 @@ def check(seed, load_addon):
         bar_steel = { { mn_bar_iron = 1, mn_coal = 1 }, "mn_bar_steel", 1, 2 }, bar_gold = { { mn_gold = 1 }, "mn_bar_gold", 1, 2 },
         bar_mithril = { { mn_mithril = 1 }, "mn_bar_mithril", 1, 2 }, bar_truesilver = { { mn_truesilver = 1 }, "mn_bar_truesilver", 1, 2 },
         bar_thorium = { { mn_thorium = 1 }, "mn_bar_thorium", 1, 3 },
+        -- (v2, step 4) the Magma Halls and the Molten Core, at the Dwarven Forge
+        bar_sulfuron = { { mn_sulfuron = 1 }, "mn_bar_sulfuron", 1, 3 }, bar_elementium = { { mn_elementium = 1 }, "mn_bar_elementium", 1, 3 },
+        cut_scorched = { { mn_scorched = 1 }, "mn_cutstone", 1, 1 }, cut_corestone = { { mn_corestone = 1 }, "mn_cutstone", 1, 1 },
         brick = { { mn_clay = 2, mn_coal = 1 }, "mn_brick", 4, 1 }, glass = { { mn_sand = 3, mn_coal = 1 }, "mn_glass", 2, 1 },
         candle = { { mn_clay = 1, mn_coal = 1 }, "mn_candle", 2, 1 }, tile = { { mn_brick = 2, mn_glass = 1 }, "mn_tile", 2, 2 },
         cut_rough = { { mn_rough = 3 }, "mn_cutstone", 1, 1 }, cut_coarse = { { mn_coarse = 2 }, "mn_cutstone", 1, 1 },
@@ -241,7 +249,7 @@ def check(seed, load_addon):
       sv.bp.anvil = true
       local _, wl = MN.Project(sv, an.pkey)
       ck(wl and wl:find("Brick Furnace", 1, true), "then the Brick Furnace: " .. tostring(wl))
-      ck(#MN.DECOR == 10, "ten decor pieces")
+      ck(#MN.DECOR == 12, "twelve decor pieces (v2, step 4: the Ember Brazier and the Firelord's Sigil)")
       local hasStatue = MN.DECOR_BY_KEY.miner_statue
       ck(hasStatue and same(hasStatue.cost, { mn_bar_gold = 20, mn_diamond = 1, mn_cutstone = 40 }) and hasStatue.max == 1, "the Miner's Statue: Gold Bars and a Diamond, one of a kind")
       ck(MN.DECOR_BY_KEY.flower_bed.cost.mn_soil and MN.DECOR_BY_KEY.flower_bed.cost.peacebloom, "the flower bed: Potting Soil and herbs")

@@ -188,10 +188,18 @@ def check(seed, load_addon):
         ck(cl:Cell(lr, lc) == 0 and m:DamageAt(lr, lc) == 0 and m.sv.wear == nil, "broken: its cracks and the saved block are gone")
       end
 
-      -- 8. the panel's hit lines at home: the Shadowforge Pick in Blackrock Depths, nothing below yet
+      -- 8. the panel's hit lines: the Core Splitter in Blackrock Depths, the Magma Halls below (v2, step 4); in the
+      -- Molten Core, nothing below yet (the Deeps are build step 5)
       U.RefreshPanel()
-      ck((v.hitsHere:GetText() or ""):find("Here: %d+%-?%d* swings?%.") and (v.hitsBelow:GetText() or ""):find("Bedrock below.", 1, true),
+      ck((v.hitsHere:GetText() or ""):find("Here: 2 swings.", 1, true) and (v.hitsBelow:GetText() or ""):find("Below, Magma Halls: 3 swings.", 1, true),
         "the hit lines: " .. tostring(v.hitsHere:GetText()) .. " / " .. tostring(v.hitsBelow:GetText()))
+      local mr, mc = m.r, m.c
+      T:TestBoost("minecore")
+      U.RefreshPanel()
+      local ca, cb = U.LayerSwings(9, m:Power())
+      ck(ca == 4 and cb == 5 and (v.hitsHere:GetText() or ""):find("Here: 4-5 swings.", 1, true) and (v.hitsBelow:GetText() or ""):find("Bedrock below.", 1, true),
+        "the hit lines in the Molten Core: " .. tostring(v.hitsHere:GetText()) .. " / " .. tostring(v.hitsBelow:GetText()))
+      m:Teleport(mr, mc)
       m.sv.up.pick = 3
       m:Teleport(-1, 0)
       m.claim:SetDug(120, 0, true); m:Teleport(120, 0)

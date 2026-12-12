@@ -456,10 +456,10 @@ def check(seed, load_addon):
       m:Teleport(MN.SURFACE, 0)
       ck(db.coins == d0, "nothing per block")
       -- achievements: one per layer, no TapCoins of their own
-      ck(#MN.ACHIEVEMENTS == 7, "seven layer achievements")
+      ck(#MN.ACHIEVEMENTS == 9, "nine layer achievements")
       for _, a in ipairs(MN.ACHIEVEMENTS) do ck(not a.desc:find("in the mine%.$"), "plain achievement text: " .. a.desc) end
       db.mine.stats.blocks = 10
-      for L = 1, 7 do db.mine.reached[L] = true end
+      for L = 1, #MN.LAYERS do db.mine.reached[L] = true end
       d0 = db.coins
       local had = {}
       for _, a in ipairs(T.ACHIEVEMENTS) do had[a.id] = db.achievements[a.id] and true end

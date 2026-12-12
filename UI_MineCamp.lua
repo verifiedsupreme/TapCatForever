@@ -25,7 +25,7 @@ local ART = UM.ART
 UM.CAMP_ART = { "tent", "cabin", "lodge", "furnace_clay", "furnace_brick", "forge", "kiln", "kiln2",
                 "bench", "bench2", "plot", "campfire", "mouth" }
 UM.DECOR_ART = { "lamp_post", "brick_path", "flagstone_path", "cart_planter", "anvil", "kobold_statue", "titan_pillar",
-                 "flower_bed", "fish_pond", "plinth", "slot" }
+                 "flower_bed", "fish_pond", "plinth", "slot", "ember_brazier", "firelord_sigil" }
 local CAMP_TC, DECOR_TC = {}, {}
 for i, k in ipairs(UM.CAMP_ART) do CAMP_TC[k] = MK.CellCoords(i - 1, 4, 4, 128) end
 for i, k in ipairs(UM.DECOR_ART) do DECOR_TC[k] = MK.CellCoords(i - 1, 4, 4, 64) end

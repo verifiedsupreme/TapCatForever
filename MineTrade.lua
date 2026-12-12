@@ -11,7 +11,7 @@
 --   Weekly Commissions (Commissions.lua): an optional Building materials part for one more Seal and a quarter
 --     more TapCoins, like the provisions crate.
 --   Guild work orders (ProfDepth.lua): mine goods for each guild.
---   TapCoins: only the first time the account reaches layers 2 to 7 (Mine.lua) and the quests and Commission
+--   TapCoins: only the first time the account reaches layers 2 to 9 (Mine.lua) and the quests and Commission
 --     part above. Nothing per block, ore or sale.
 --   The Leaderboard's two mine numbers (Leaderboard.lua) and one achievement per layer.
 -- Nothing here creates db.mine: an account that never opened the mine reads as having no camp.
@@ -55,6 +55,8 @@ MN.BAR_TIERS = {
   { key = "mn_bar_mithril", smelter = 2, layer = 5, scale = 1 },
   { key = "mn_bar_truesilver", smelter = 2, layer = 5, scale = 0.5 },
   { key = "mn_bar_thorium", smelter = 3, layer = 6, scale = 1 },
+  { key = "mn_bar_sulfuron", smelter = 3, layer = 8, scale = 1 },
+  { key = "mn_bar_elementium", smelter = 3, layer = 9, scale = 1 },
 }
 -- the bars the account can make from the layers it reached, lowest tier first (a reused list)
 local BARS = {}
@@ -449,7 +451,7 @@ TCF.QUEST_COUNTER_OPEN.mineCrate = function(self)
 end
 
 -- the gem of a layer the claim foreman and the Silken Thread want (one each layer, never the rarest)
-MN.LAYER_GEM = { "mn_malachite", "mn_tigerseye", "mn_shadowgem", "mn_jade", "mn_aquamarine", "mn_opal", "mn_emerald" }
+MN.LAYER_GEM = { "mn_malachite", "mn_tigerseye", "mn_shadowgem", "mn_jade", "mn_aquamarine", "mn_opal", "mn_emerald", "mn_fierycore", "mn_lavacore" }
 local function layerGem(L) return MN.LAYER_GEM[max(1, min(#MN.LAYER_GEM, L or 1))] end
 -- the crate for a tier (the deepest layer reached, 2..7): Cut Stone, the best plentiful bar the Smelter makes
 -- from what was reached, and that layer's gem. (M5 review) The world never refills, so a weekly ask takes
@@ -497,7 +499,8 @@ local function lineText(d)
 end
 -- (1.9.0 merge review) a daily's text has 268 px before the Faire Bounty's Reroll button, so Deep Haul names
 -- the layer short ("the Fargodeep Copper Seams" ran under it)
-local HAUL_FROM = { "the Topsoil", "the Copper Seams", "the Deadmines", "Silver Stream", "Uldaman", "the Cauldron", "Blackrock Depths" }
+local HAUL_FROM = { "the Topsoil", "the Copper Seams", "the Deadmines", "Silver Stream", "Uldaman", "the Cauldron", "Blackrock Depths",
+  "the Magma Halls", "the Molten Core" }
 -- sets a delivery quest's goods when it is made (Quests.lua makeQuest), or when it is read without valid ones:
 -- quest.deliver = { { good, n }, ... }
 local function setup(self, quest)
@@ -634,7 +637,7 @@ end
 
 ---------------------------------------------------------------- guild work orders (design 7.4)
 -- Thorium Brotherhood (Blacksmithing): bars and Cut Stone (grinding stones), Iron Lanterns, Brimstone, Arcane
--- Crystals and dark iron once reached. Hide and Hunt Lodge (Leatherworking): Flint (hide scrapers) and Rock Salt.
+-- Crystals and dark iron once reached, then (v2, step 4) Sulfuron and Elementium Ore and the Fiery and Lava Cores. Hide and Hunt Lodge (Leatherworking): Flint (hide scrapers) and Rock Salt.
 -- Silken Thread (Tailoring): Glass beads and gems (the deepest layer's, Moss Agate and, deep down, Blue Sapphire).
 -- An order pays as orders pay now. Only goods the account can already get are asked for.
 local POOL = {}
@@ -649,6 +652,9 @@ function TCF:MineWorkOrder(craft, who, inc)
     if campLv(self, "mason") >= 1 and campLv(self, "smelter") >= 2 and L >= 4 then add("mn_lantern", 10, 60) end
     if L >= 6 then add("mn_brimstone", 20, 70); add("mn_arcane", 2, 90) end
     if L >= 7 then add("mn_darkiron", 20, 80) end
+    -- (v2, step 4) the Magma Halls and the Molten Core: their ore, and a core for the forge fires
+    if L >= 8 then add("mn_sulfuron", 20, 90); add("mn_fierycore", 1, 90) end
+    if L >= 9 then add("mn_elementium", 20, 100); add("mn_lavacore", 1, 100) end
   elseif craft == "leatherworking" then
     -- (M5 review: Rock Salt is about 1,300 in the whole mine)
     if L >= 1 then add("mn_flint", 10, 50) end
@@ -687,6 +693,8 @@ MN.ACHIEVEMENTS = {
   { id = "mine_l5", layer = 5, name = "Titan's Doorstep", icon = "INV_Ore_Mithril_02", desc = "Dig down to the Uldaman Excavation." },
   { id = "mine_l6", layer = 6, name = "Into the Cauldron", icon = "INV_Ore_Thorium_02", desc = "Dig down to the Cauldron." },
   { id = "mine_l7", layer = 7, name = "Dark Iron Depths", icon = "INV_Ore_Mithril_01", desc = "Dig down to Blackrock Depths." },
+  { id = "mine_l8", layer = 8, name = "Feel the Heat", icon = "INV_Misc_Gem_Ruby_02", desc = "Dig down to the Magma Halls." },
+  { id = "mine_l9", layer = 9, name = "Heart of the Mountain", icon = "INV_Misc_Gem_Bloodstone_01", desc = "Dig down to the Molten Core." },
 }
 do
   local function add(a)

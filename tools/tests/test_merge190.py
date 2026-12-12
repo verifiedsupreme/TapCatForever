@@ -277,13 +277,19 @@ def check(seed, load_addon):
     run(lua, r'''
       local camp0, deep0 = sv.camp.smelter, sv.stats.deepest
       sv.camp.smelter = 3
-      for L = 1, #MN.LAYERS do sv.reached[L] = true end
-      sv.stats.deepest = MN.LAYERS[#MN.LAYERS].top + 1
-      local c = T:MineCrate(#MN.LAYERS)
+      -- (v2, step 4) the 1.9.0 world's top tier, Blackrock Depths; under it the crate asks for the deepest bar and gem
+      for L = 1, 7 do sv.reached[L] = true end
+      sv.stats.deepest = MN.LAYERS[7].top + 1
+      local c = T:MineCrate(7)
       ck(c[1][1] == "mn_cutstone" and c[1][2] == 810, "the top tier's crate: 810 Cut Stone: " .. c[1][2])
       -- (merge review: 30 and 2 make the world last a year on every world seed measured, see test_mine_balance)
       ck(c[2][1] == "mn_bar_thorium" and c[2][2] == 30, "30 Thorium Bars (it was 100, picked one week in four): " .. c[2][2])
       ck(c[3][1] == "mn_emerald" and c[3][2] == 2, "2 Emeralds: " .. c[3][2])
+      for L = 8, #MN.LAYERS do sv.reached[L] = true end
+      sv.stats.deepest = MN.LAYERS[#MN.LAYERS].top + 1
+      local cm = T:MineCrate(#MN.LAYERS)
+      ck(cm[1][2] == 990 and cm[2][1] == "mn_bar_elementium" and cm[2][2] == 35 and cm[3][1] == "mn_lavacore" and cm[3][2] == 3,
+        "the Molten Core's crate: 990 Cut Stone, 35 Elementium Bars, 3 Lava Cores")
       -- the picker's goal line at every tier (measured below: 340 px, a small font)
       _goalLines = _goalLines or {}
       _dailyLines = {}

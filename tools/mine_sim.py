@@ -177,7 +177,7 @@ end
 -- the cheapest way to (tr, tc): path[1..2n] (row, column of each cell after the cat's), n; nil when there is none
 local function plan(tr, tc, margin)
   local r0, c0 = m.r, m.c
-  local rlo, rhi = max(-1, min(r0, tr) - margin), min(MN.ROW_MAX, max(r0, tr) + margin)
+  local rlo, rhi = max(-1, min(r0, tr) - margin), min(MN.MADE_ROW_MAX, max(r0, tr) + margin)
   local clo, chi = max(MN.COL_MIN, min(c0, tc) - margin), min(MN.COL_MAX, max(c0, tc) + margin)
   local nc = chi - clo + 1
   local size = (rhi - rlo + 1) * nc

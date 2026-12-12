@@ -176,13 +176,14 @@ def check(seed, load_addon):
       m:Press(-1, 20000, "left"); m:Release()
       for _ = 1, 4000 do if not m:Busy() then break end; m:Step(0.05) end
       ck(m.c > 0 and m.c < 16384 and m.r == -1, "a search stays inside its span: " .. m.c)
-      -- the test boosts that go down start from the 1.9.0 world's nearest column when the cat is past its edge
+      -- (v2, step 4) past the 1.9.0 world's edge the layers go on, so the test boosts that go down do it where the
+      -- cat is (before generator 2 they started from the box's nearest column)
       m:Teleport(-1, 600)
       T:TestBoost("minedeeper")
-      ck(MN.InBox(m.r, m.c) and m:Passable(m.r, m.c) and m.claim:LayerAt(m.r, m.c) == 1, "next layer down from past the edge: " .. m.r .. "," .. m.c)
+      ck(not MN.InBox(m.r, m.c) and math.abs(m.c - 600) <= 60 and m:Passable(m.r, m.c) and m.claim:LayerAt(m.r, m.c) == 1, "next layer down past the edge: " .. m.r .. "," .. m.c)
       m:Teleport(-1, -700)
       T:TestBoost("minebottom")
-      ck(MN.InBox(m.r, m.c) and m:Passable(m.r, m.c) and m.claim:LayerAt(m.r, m.c) == #MN.LAYERS, "down to Blackrock Depths from past the edge: " .. m.r .. "," .. m.c)
+      ck(not MN.InBox(m.r, m.c) and math.abs(m.c + 700) <= 60 and m:Passable(m.r, m.c) and m.claim:LayerAt(m.r, m.c) == 7, "down to Blackrock Depths past the edge: " .. m.r .. "," .. m.c)
       m:Teleport(FR, FC + 17)
       _G._far = { FR, FC }
       return table.concat(fails, "; ")

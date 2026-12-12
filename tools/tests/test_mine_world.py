@@ -1,8 +1,12 @@
 # 1.9.0 the Fargodeep Claim, M1 (MineData.lua, MineGen.lua): the world.
 #   - chunks built in any order come out the same (and a fresh GenChunk matches the cached one)
-#   - the generator is frozen: one fixed seed always makes exactly the same mine (a digest of all of it)
-#   - the shape: grass at row 0, bedrock from row 306 and past the columns, wavy layer borders within
-#     2 rows of the table, ore in veins with richer middles, a few small caves, a landmark with its chest
+#   - the generator is frozen: one fixed seed always makes exactly the same mine (a digest of all of it).
+#     (v2, step 4) Re-frozen once, before the mine shipped, with the Magma Halls in the layer list: the 1.9.0
+#     box's chunk row 19 now holds the Halls' first rows (and its rows 304 and 305 came out anew); rows 0 to 303
+#     are exactly as before (a second digest, of chunk rows 0 to 18, is the one from before the re-freeze)
+#   - the shape: grass at row 0, the Magma Halls from row 306 and the Molten Core down to row 405 (v2, step 4),
+#     bedrock under them, the same layers past the columns, wavy layer borders within
+#     2 rows of the table (the Magma Halls' only dips, 0 to 4 rows), ore in veins with richer middles, a few small caves, a landmark with its chest
 #     in each layer, the copper streak under the mouth, rare nodes about 1 per 6 chunks in layers 4 to 7
 #     only, still water / lava only where the layers have them
 #   - every block that can be dug drops something into the Bag (and the right thing)
@@ -14,7 +18,11 @@
 #     own items, never a Mining cat's vein ore
 
 FROZEN_SEED = 424242
-FROZEN_DIGEST = 1347041303   # the whole mine of FROZEN_SEED (generator version 1). Never change it: a new digest means dug tunnels would move
+# the whole 1.9.0 box of FROZEN_SEED (generator version 1, chunk rows 0 to 19). Never change it: a new digest means
+# dug tunnels would move. (v2, step 4) Re-frozen once, before the mine shipped, with the Magma Halls in the layer
+# list (it was 1347041303); ROWS_0_303 is the digest of chunk rows 0 to 18 from before, and did not move.
+FROZEN_DIGEST = 869631647
+ROWS_0_303 = 1374792316
 
 def check(seed, load_addon):
     lua = load_addon()
@@ -44,7 +52,7 @@ def check(seed, load_addon):
       local same = 0
       for _, o in ipairs(order) do if digest(W2:Chunk(o[1], o[2])) == dA[o[1] .. ":" .. o[2]] then same = same + 1 end end
       ck(same == #order, "chunks built in a shuffled order are the same: " .. same .. "/" .. #order)
-      ck(digest(MN.GenChunk(wseed, 5, 7, MN.GEN)) == dA["5:7"], "a fresh chunk matches the cached one")
+      ck(digest(MN.GenChunk(wseed, 5, 7)) == dA["5:7"] and MN.ChunkGen(5, 7) == 1, "a fresh chunk matches the cached one")
       local other = MN.NewWorld(wseed + 99)
       local differ = 0
       for cy = 2, 6 do for cx = -3, 3 do if digest(other:Chunk(cx, cy)) ~= dA[cx .. ":" .. cy] then differ = differ + 1 end end end
@@ -92,8 +100,15 @@ def check(seed, load_addon):
         if A:Base(306, c) ~= B.bedrock or A:Base(400, c) ~= B.bedrock then bedrock = false end
       end
       ck(grassRow, "row 0 is the grass line")
-      ck(bedrock and A:Base(100, 512) == B.bedrock and A:Base(100, -513) == B.bedrock, "bedrock below row 305 and past the columns")
-      -- wavy borders: within 2 rows of the table, never flat
+      ck(not bedrock, "(v2, step 4) the Magma Halls under row 305, the Molten Core under them")
+      local deepOk = 0
+      for c = MN.COL_MIN, MN.COL_MAX, 7 do
+        if A:LayerAt(330, c) == 8 and A:LayerAt(380, c) == 9 and A:Base(406, c) == B.bedrock and A:Base(500, c) == B.bedrock
+           and A:LayerAt(330, c + 40000) == 8 and A:LayerAt(380, c - 40000) == 9 then deepOk = deepOk + 1 end
+      end
+      ck(deepOk == math.floor((MN.COL_MAX - MN.COL_MIN) / 7) + 1, "the Magma Halls at row 330, the Molten Core at 380, bedrock from 406, at every column: " .. deepOk)
+      ck(BLOCKS[A:Base(100, 512)].kind ~= "bedrock" or BLOCKS[A:Base(101, 512)].kind ~= "bedrock", "past the columns the layers go on")
+      -- wavy borders: within 2 rows of the table, never flat (the Magma Halls: 0 to 4 rows under its top)
       for i = 2, #MN.LAYERS do
         local lo, hi, vals, n = 999, -999, {}, 0
         for c = MN.COL_MIN, MN.COL_MAX do
@@ -101,7 +116,12 @@ def check(seed, load_addon):
           lo, hi = math.min(lo, t), math.max(hi, t)
           if not vals[t] then vals[t] = true; n = n + 1 end
         end
-        ck(lo >= MN.LAYERS[i].top - 2 and hi <= MN.LAYERS[i].top + 2 and n >= 3, "layer " .. i .. "'s wavy top: " .. lo .. ".." .. hi)
+        local T = MN.LAYERS[i].top
+        if MN.LAYERS[i].waveDown then
+          ck(lo >= T and hi <= T + 4 and n >= 3, "layer " .. i .. "'s wavy top only dips: " .. lo .. ".." .. hi)
+        else
+          ck(lo >= T - 2 and hi <= T + 2 and n >= 3, "layer " .. i .. "'s wavy top: " .. lo .. ".." .. hi)
+        end
       end
       -- ore comes in veins: most ore cells touch another of their kind, and the middles are rich
       local touching, ores, rich = 0, 0, 0
@@ -132,6 +152,13 @@ def check(seed, load_addon):
         ck(#lm.loot >= 1 and lm.blueprint, lm.name .. ": goods and a blueprint")
       end
       ck(A:Base(6, 9) == B.chest and A:Base(6, 4) == 0, "the kobold burrow at row 6")
+      -- (v2, step 4) the blocks of the Magma Halls and the Molten Core, under the 1.9.0 box
+      for r = MN.ROW_MAX + 1, MN.MADE_ROW_MAX do
+        for c = -300, 300 do
+          local id = A:Base(r, c)
+          if not where[id] and MN.Diggable(id) and not MN.LandmarkAt(r, c) then where[id] = { r, c } end
+        end
+      end
 
       -- 3. every block that can be dug drops something, into the digging cat's Bag
       T:SetClass("WARRIOR")
@@ -200,9 +227,15 @@ def check(seed, load_addon):
         [6] = { "63-79", "35-44", "20-25", "11-14", "6-8", "4" },
         [7] = { "104-130", "58-73", "33-41", "18-22", "10-12", "6-7" },
       }
+      -- (v2, step 4) every layer with the Magmaforged Pick (36) and the Core Splitter (65), and the two new layers
+      -- with every pick (proposal 2.1: 5 to 7 swings at home; the Shadowforge Pick in the Molten Core 16 to 20)
+      local MORE = { [2] = { "1", "1" }, [3] = { "1", "1" }, [4] = { "1", "1" }, [5] = { "1-2", "1" }, [6] = { "2-3", "1-2" }, [7] = { "3-4", "2" } }
+      for L, t in pairs(MORE) do WANT[L][7], WANT[L][8] = t[1], t[2] end
+      WANT[8] = { "182-228", "102-127", "57-72", "31-38", "17-21", "10-12", "6-7", "3-4" }
+      WANT[9] = { "319-399", "178-222", "100-125", "54-67", "29-37", "16-20", "9-12", "5-7" }
       -- ore at home and the rock with a full Whetstone at home, by layer (the deep layers take more)
-      local ORE_HOME = { [2] = { 4, 5 }, [3] = { 5, 6 }, [4] = { 5, 6 }, [5] = { 7, 8 }, [6] = { 8, 9 }, [7] = { 7, 9 } }
-      local WHET_HOME = { [3] = { 3, 4 }, [4] = { 3, 4 }, [5] = { 4, 5 }, [6] = { 5, 6 }, [7] = { 5, 6 } }
+      local ORE_HOME = { [2] = { 4, 5 }, [3] = { 5, 6 }, [4] = { 5, 6 }, [5] = { 7, 8 }, [6] = { 8, 9 }, [7] = { 7, 9 }, [8] = { 7, 8 }, [9] = { 7, 8 } }
+      local WHET_HOME = { [3] = { 3, 4 }, [4] = { 3, 4 }, [5] = { 4, 5 }, [6] = { 5, 6 }, [7] = { 5, 6 }, [8] = { 5, 6 }, [9] = { 4, 5 } }
       local function band(id, L, p, whet, ore)
         local lo, hi = 1e9, 0
         local Ld = MN.LAYERS[L]
@@ -213,7 +246,8 @@ def check(seed, load_addon):
         end
         return lo == hi and tostring(lo) or (lo .. "-" .. hi), lo, hi
       end
-      for L = 2, 7 do
+      ck(#MN.PICKS == 8 and #MN.LAYERS == 9, "eight picks, nine layers")
+      for L = 2, #MN.LAYERS do
         local rockId = MN.LAYERS[L].rockIds[1][1]
         for p = 1, #MN.PICKS do
           local got = band(rockId, L, p, 0)
@@ -230,6 +264,7 @@ def check(seed, load_addon):
         local oreId = Ld.oreIds[1][1]
         for _, id in ipairs({ rockId, oreId }) do
           for r = Ld.top, Ld.bottom, 7 do
+            ck(MN.BlockH(id, r, L) < math.huge, "layer " .. L .. " row " .. r .. ": a block that can be dug")
             for p = 1, #MN.PICKS do
               for _, w in ipairs({ 0, MN.N.WHET_MAX }) do
                 local H, P = MN.BlockH(id, r, L), MN.Power(p, w)
@@ -270,13 +305,20 @@ def check(seed, load_addon):
       local w = MN.NewWorld(%d)
       local code = {}   -- by the block's key, so new blocks may be added anywhere in MN.BLOCKS
       for id = 0, #MN.BLOCKS do code[id] = MN.Hash(MN.BLOCKS[id].key) %% 1000 end
-      local h = 0
+      local h, h18 = 0, 0
       for cy = 0, MN.CY_MAX do for cx = MN.CX_MIN, MN.CX_MAX do
         local ch = w:Chunk(cx, cy)
-        for i = 0, 255 do h = (h * 31 + code[ch.cells[i]] + (ch.rich[i] and 1000 or 0)) %% 2147483647 end
+        for i = 0, 255 do
+          local x = code[ch.cells[i]] + (ch.rich[i] and 1000 or 0)
+          h = (h * 31 + x) %% 2147483647
+          if cy <= 18 then h18 = (h18 * 31 + x) %% 2147483647 end
+        end
       end end
-      return h
+      return h .. " " .. h18
     ''' % FROZEN_SEED)
+    d, d18 = [int(x) for x in d.split()]
+    if d18 != ROWS_0_303:
+        raise AssertionError("mine world: rows 0 to 303 of the 1.9.0 box changed (digest %d, was %d): dug tunnels would move" % (d18, ROWS_0_303))
     if FROZEN_DIGEST is not None and d != FROZEN_DIGEST:
         raise AssertionError("mine world: the frozen generator changed (digest %d, was %d): dug tunnels would move" % (d, FROZEN_DIGEST))
     print("mine world section (chunks in any order, frozen generator, grass, bedrock, wavy borders, veins, caves, landmarks, copper streak, rare nodes, every block drops, hit bands, mine goods in the Bag): all checks passed")

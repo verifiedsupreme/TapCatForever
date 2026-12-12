@@ -146,7 +146,7 @@ def check(seed, load_addon):
       ck(m.claim:Item(m.r, m.c + 2) == "c" and T:ProfState().mats.mn_candle == c0 - 1, "a right-click places a candle there")
       for _ = 1, 3 do frame(0.05) end
       local ls = v.slots[(m.r - v.baseR) * U.SC + (m.c + 2 - v.baseC) + 1]
-      ck(ls and ls.key == 8000 + 5, "the candle is drawn in its cell")
+      ck(ls and ls.key == 10000 + 5, "the candle is drawn in its cell")
       v.hit.scripts.OnMouseDown(v.hit, "RightButton")
       ck(m.claim:Item(m.r, m.c + 2) == nil and T:ProfState().mats.mn_candle == c0, "a right-click picks it up again")
       v.hit.scripts.OnMouseUp(v.hit, "RightButton")
@@ -339,11 +339,11 @@ def check(seed, load_addon):
       ck(#plain * 5.4 <= 400, "the TapCoins line takes two lines at most: " .. plain)
       T.db.mineLayerCoins = { true, true, true, true, true, true, true }
       U.RefreshPanel()
-      ck((v.depthText:GetText() or ""):find("layer 6 of 7", 1, true), "the depth bar: " .. tostring(v.depthText:GetText()))
+      ck((v.depthText:GetText() or ""):find("layer 6 of 9", 1, true), "the depth bar: " .. tostring(v.depthText:GetText()))
       m:Teleport(-1, 0)
       ck(T:TestBoost("minepicks"), "every pick")
       U.RefreshPanel()
-      ck(v.pickName:GetText() == "Shadowforge Pick", "the pick card follows the pick")
+      ck(v.pickName:GetText() == "Core Splitter", "the pick card follows the pick")
       T:TestBoost("minereset")
       for _ = 1, 3 do frame(0.05) end
       ck(v.m == T:Miner() and v.m.sv.stats.blocks == 0, "a reset mine shows at once")

@@ -811,8 +811,10 @@ function UM.OpenBag()
 end
 
 ---------------------------------------------------------------- the Map: the whole mine scaled to fit
+-- (v2, step 4) the 1.9.0 box's columns, down to the Molten Core's bottom (the explored-box Map with pan and a
+-- depth ruler is build step 5)
 local MAP_PAD, MAP_TOP, MAP_BOTTOM = 8, 26, 20
-local MAP_ROWS = MN.ROW_MAX + 1 - UM.CAM_MIN    -- the sky rows over the grass, then every row
+local MAP_ROWS = MN.MADE_ROW_MAX + 1 - UM.CAM_MIN    -- the sky rows over the grass, then every row
 local MAP_COLS = MN.COL_MAX - MN.COL_MIN + 1
 function UM.BuildMap(v)
   local U = TCF.UI
@@ -876,7 +878,7 @@ local PRES, PBITS = {}, {}
 local function mapRects(sv, cl, g)
   local CH = MN.CHUNK
   local n, np = 0, 0
-  for cy = 0, MN.CY_MAX do
+  for cy = 0, MN.MADE_CY_MAX do
     local nPres = 0
     for ix = 0, 63 do
       local ck = MN.ChunkKey(MN.CX_MIN + ix, cy)
@@ -884,7 +886,7 @@ local function mapRects(sv, cl, g)
     end
     for lr = 0, CH - 1, g do
       local r = cy * CH + lr
-      if r > MN.ROW_MAX then break end
+      if r > MN.MADE_ROW_MAX then break end
       -- this row's runs (in units of g cells), left to right
       local nc, runA, runB = 0, nil, nil
       for p = 1, nPres do

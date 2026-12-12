@@ -173,7 +173,7 @@ def check(seed, load_addon):
       for _ = 1, 100 do if not m2.moving then break end; run(0.1) end
       ck(not m2.moving and m2.claim:LayerAt(m2.r, m2.c) == 2, "the cat stands in the Copper Seams: " .. m2.r)
       ck((T.db.coins or 0) == coins0 + MN.LAYER_COINS[2], "the Copper Seams pay their TapCoins: " .. ((T.db.coins or 0) - coins0))
-      ck(T:TestBoost("minebottom") and m2.claim:LayerAt(m2.r, m2.c) == #MN.LAYERS and m2:Supported(m2.r, m2.c), "boost: down to Blackrock Depths")
+      ck(T:TestBoost("minebottom") and m2.claim:LayerAt(m2.r, m2.c) == 7 and m2:Supported(m2.r, m2.c), "boost: down to Blackrock Depths")
       local before = T:ProfState().mats.mn_dirt or 0
       ck(T:TestBoost("minegoods") and (T:ProfState().mats.mn_dirt or 0) == before + 5000, "boost: +5,000 of every mine good")
       local ran, failed = 0, {}
@@ -194,7 +194,7 @@ def check(seed, load_addon):
       local chR, chC = lm.r + lm.chest[1], lm.c + lm.chest[2]
       ck(m3.claim:Cell(chR, chC) == MN.B.chest, "the burrow's chest is there again")
       m3:Teleport(-1, chC)
-      ck(T:TestBoost("minebottom") and m3.claim:LayerAt(m3.r, m3.c) == #MN.LAYERS and m3:Supported(m3.r, m3.c), "boost: down to Blackrock Depths from over the burrow")
+      ck(T:TestBoost("minebottom") and m3.claim:LayerAt(m3.r, m3.c) == 7 and m3:Supported(m3.r, m3.c), "boost: down to Blackrock Depths from over the burrow")
       ck(m3.claim:Cell(chR, chC) == MN.B.chest and (m3.c < lm.c - 1 or m3.c > lm.c + lm.w), "the shaft goes past the burrow and leaves its chest: column " .. m3.c)
       m3:Teleport(chR, chC - 1)
       ck(T:TestBoost("mineroom") and m3.claim:Cell(chR, chC) == MN.B.chest, "a room dug by the boost leaves a chest")

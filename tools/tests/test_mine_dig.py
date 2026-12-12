@@ -330,12 +330,12 @@ def check(seed, load_addon):
       m = T:Miner()
       m:Teleport(-1, 0)
       local layers = {}
-      for i = 1, 8 do
+      for i = 1, #MN.LAYERS + 1 do
         T:TestBoost("minedeeper")
         m = T:Miner()
         layers[#layers + 1] = m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 0
       end
-      ck(table.concat(layers, ",") == "1,2,3,4,5,6,7,0", "boost: next layer down, then back to the camp: " .. table.concat(layers, ","))
+      ck(table.concat(layers, ",") == "1,2,3,4,5,6,7,8,9,0", "boost: next layer down, then back to the camp: " .. table.concat(layers, ","))
       m:Teleport(40, 0)
       ck(T:TestBoost("mineroom") and m.claim:Cell(40, 5) == 0, "boost: a room around the cat")
       local seedBefore = T.db.mine.seed

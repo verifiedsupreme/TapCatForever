@@ -1,4 +1,4 @@
-"""The Fargodeep Claim's art (1.9.0, UI_Mine.lua): the block atlases of the seven layers, their back
+"""The Fargodeep Claim's art (1.9.0, UI_Mine.lua): the block atlases of the nine layers, their back
 walls, the props atlas, the crack stages, the candle helmet and the pick, the liquids, the sky over the
 mouth, the camp's buildings and decor, and the glow, ring and particle sheets of the screen's effects.
 
@@ -12,6 +12,13 @@ and an Iron Lantern standing in a tunnel, the camp's tent and the claim's signpo
 every building at every level (Tent, Timber Cabin, Stone Lodge; Clay Furnace, Brick Furnace, Dwarven
 Forge; the Kiln and its glazed level 2; the Mason's Bench and its statue crane), the plot an unbuilt one
 stands on, the campfire, the mine mouth and the ten decor pieces.
+
+(v2, step 4) The Magma Halls and the Molten Core: tiles_8 and tiles_9 are the old Deepdelve tiles_8 and tiles_9
+cell by cell (the Halls' Sulfuron vein from the old tiles_9, the Fiery Core and Lava Core pockets from the old
+relic_fiery and relic_lavacore cells), with new brimstone and coal seams in their rock; wall_8 to wall_10 are
+copied as they are (wall_10, the old Ragnaros chamber's lavafalls, is the Firelord's Seal's room); firelord.tga
+is the old ragnaros.tga's first frame with his eyes shut and his hammer resting, asleep (a place to visit, never
+a fight); two decor pieces (the Ember Brazier and the Firelord's Sigil) are drawn new.
 
 usage: python3 tools/make_mine_art.py [work_dir] -> Art/mine/<name>.tga
        python3 tools/make_mine_art.py --ring -> Art/mine/dig_ring.tga only
@@ -50,6 +57,13 @@ ATLAS = {
         ("g_sapphire", 1), ("g_diamond", 1), ("r_blackdiamond", 1), ("r_starruby", 1), ("chest", 1), ("s_brimstone", 2)],
     7: [("blackrock", 4), ("o_darkiron", 2), ("o_thorium", 2), ("g_diamond", 1), ("g_emerald", 1), ("g_sapphire", 1),
         ("r_blackdiamond", 1), ("r_starruby", 1), ("r_bloodmountain", 1), ("chest", 1), ("s_brimstone", 2)],
+    8: [("magmarock", 4), ("o_sulfuron", 2), ("o_darkiron", 2), ("g_fierycore", 1), ("chest", 1), ("s_brimstone", 2)],
+    9: [("corerock", 4), ("o_elementium", 2), ("o_sulfuron", 2), ("g_lavacore", 1), ("chest", 1), ("s_coal", 2)],
+}
+# (v2, step 4) cells taken from another old atlas or under another old name: (layer, key) -> (old layer, old key)
+OLD_FROM = {
+    (8, "magmarock"): (8, "magma"), (8, "o_sulfuron"): (9, "o_sulfuron"), (8, "g_fierycore"): (8, "relic_fiery"),
+    (9, "g_lavacore"): (9, "relic_lavacore"),
 }
 # props.tga (256 x 256, 4 x 4 cells of 64 px); UM.PROPS lists the same names
 PROPS = ["ladder", "bedrock", "hover", "dot", "glint", "candle", "lantern", "tent",
@@ -78,11 +92,17 @@ OLD_ATLAS = {
         ("loose_blackrock", 2), ("water_blackrock", 1), ("gas_blackrock", 1), ("hot_blackrock", 1), ("magma", 2), ("o_obsidian", 2),
         ("r_blackdiamond", 1), ("r_starruby", 1), ("r_bloodmountain", 1), ("geode_brd", 1), ("relic_key", 1), ("relic_mug", 1),
         ("keg", 1), ("cache_ancient", 1), ("cache_pirate", 1), ("chest", 1), ("oldcart", 1), ("smuggler", 1)],
+    8: [("magma", 4), ("o_obsidian", 2), ("o_darkiron", 2), ("loose_magma", 2), ("water_magma", 1), ("gas_magma", 1),
+        ("hot_magma", 1), ("r_blackdiamond", 1), ("r_starruby", 1), ("r_bloodmountain", 1), ("geode_magma", 1),
+        ("geode_magma_low", 1), ("relic_fiery", 1), ("cache_pirate", 1), ("chest", 1), ("oldcart", 1)],
+    9: [("corerock", 4), ("o_elementium", 2), ("o_sulfuron", 2), ("o_obsidian", 2), ("loose_corerock", 2), ("water_corerock", 1),
+        ("gas_corerock", 1), ("hot_corerock", 1), ("magma", 2), ("r_blackdiamond", 1), ("r_starruby", 1), ("r_bloodmountain", 1),
+        ("geode_mc", 1), ("relic_lavacore", 1), ("relic_ingot", 1), ("relic_rune", 1), ("rune", 1), ("cache_pirate", 1), ("chest", 1), ("oldcart", 1)],
 }
 OLD_PROPS = ["ladder", "cart", "cage", "shaft", "bedrock", "rock", "ore", "gem",
              "sulfuron", "rail", "hover", "dot", "glint", "dash", "warn", "loot"]
 # copied as they are: (old file, new name)
-COPY = [("Art/deepdelve/wall_%d.tga" % i, "wall_%d" % i) for i in range(1, 8)] + [
+COPY = [("Art/deepdelve/wall_%d.tga" % i, "wall_%d" % i) for i in range(1, 11)] + [
     ("Art/deepdelve/cracks.tga", "cracks"), ("Art/deepdelve/cat_helm.tga", "cat_helm"),
     ("Art/deepdelve/pick_handle.tga", "pick_handle"), ("Art/deepdelve/pick_head.tga", "pick_head"),
     ("Art/deepdelve/liquid.tga", "liquid"), ("Art/deepdelve/sky.tga", "sky"),
@@ -98,8 +118,10 @@ ROCK = {
     "slate": ("#9c5a44", "#784133", "#bb7a60"),
     "basalt": ("#45424a", "#2f2d33", "#5d5962"),
     "blackrock": ("#3d3236", "#282023", "#56474d"),
+    "magmarock": ("#6e2e1c", "#4d1d12", "#8e4428"),
+    "corerock": ("#7c2c1e", "#571b12", "#a03e28"),
 }
-LAYER_ROCK = {1: "dirt", 2: "sandstone", 3: "stone", 4: "granite", 5: "slate", 6: "basalt", 7: "blackrock"}
+LAYER_ROCK = {1: "dirt", 2: "sandstone", 3: "stone", 4: "granite", 5: "slate", 6: "basalt", 7: "blackrock", 8: "magmarock", 9: "corerock"}
 # seam lumps: fill, highlight, outline weight
 SEAM = {
     "s_coal": ("#24232a", "#9a98aa"),
@@ -265,7 +287,7 @@ def p_pin():
 CAMP_ART = ["tent", "cabin", "lodge", "furnace_clay", "furnace_brick", "forge", "kiln", "kiln2",
             "bench", "bench2", "plot", "campfire", "mouth"]
 DECOR_ART = ["lamp_post", "brick_path", "flagstone_path", "cart_planter", "anvil", "kobold_statue", "titan_pillar",
-             "flower_bed", "fish_pond", "plinth", "slot"]
+             "flower_bed", "fish_pond", "plinth", "slot", "ember_brazier", "firelord_sigil"]
 CLAY, CLAY2, BRICK, BRICK2, STONE, STONE2, SLATE = "#c9824f", "#a9663a", "#c0583f", "#9c4430", "#a7a9b0", "#82858e", "#5f6f86"
 GLOW, GLOW2 = "#ffb43a", "#fff0a0"
 
@@ -549,6 +571,28 @@ def d_plinth():
     return o
 
 
+def d_ember_brazier():
+    """(v2, step 4) a dark iron brazier on three legs, a Fiery Core burning in its bowl"""
+    o = E(32, 61, 16, 3, "#000000", 0, .25)
+    o += L("M 22 58 L 27 40 M 42 58 L 37 40 M 32 60 L 32 42", "#3a2a2a", 3.2)
+    o += P("M 14 30 L 50 30 L 44 42 L 20 42 Z", "#4a3434", 2.6) + L("M 17 33 L 47 33", "#8a2e14", 1.8, .9)
+    o += P("M 22 30 Q 18 18 26 12 Q 26 20 32 8 Q 36 18 40 14 Q 46 22 42 30 Z", "#ff7a1a", 2)
+    o += P("M 27 30 Q 26 22 31 18 Q 33 24 36 21 Q 38 26 37 30 Z", GLOW2, 0)
+    o += C(32, 28, 4, "#ffd060", 1.6)
+    return o
+
+
+def d_firelord_sigil():
+    """(v2, step 4) the Firelord's sigil carved in Core Stone, its runes glowing (a keepsake of the Seal)"""
+    o = E(32, 61, 18, 3, "#000000", 0, .25)
+    o += R(14, 52, 36, 8, 2, "#5a2a20", 2.4)
+    o += P("M 18 52 L 18 20 Q 32 8 46 20 L 46 52 Z", "#7c2c1e", 2.6)
+    o += C(32, 30, 10, "none", 2.4, .9).replace(INK, "#ff8a2a")
+    o += L("M 32 22 L 32 38 M 25 26 L 39 34 M 39 26 L 25 34", "#ffc040", 2.2, .9)
+    o += C(32, 30, 2.4, GLOW2, 0)
+    return o
+
+
 def d_slot():
     return ('<rect x="10" y="44" width="44" height="16" rx="4" fill="#ffffff" fill-opacity=".12" stroke="#ffffff" '
             'stroke-opacity=".55" stroke-width="2" stroke-dasharray="5 4"/>')
@@ -560,7 +604,7 @@ CAMP_FN = {"tent": b_tent, "cabin": b_cabin, "lodge": b_lodge, "furnace_clay": b
 DECOR_FN = {"lamp_post": d_lamp_post, "brick_path": d_brick_path, "flagstone_path": d_flagstone_path,
             "cart_planter": d_cart_planter, "anvil": d_anvil, "kobold_statue": d_kobold_statue,
             "titan_pillar": d_titan_pillar, "flower_bed": d_flower_bed, "fish_pond": d_fish_pond,
-            "plinth": d_plinth, "slot": d_slot}
+            "plinth": d_plinth, "slot": d_slot, "ember_brazier": d_ember_brazier, "firelord_sigil": d_firelord_sigil}
 
 
 def camp_art(work, out):
@@ -585,6 +629,23 @@ NEW_PROPS = {"candle": p_candle, "lantern": p_lantern, "tent": p_tent, "signpost
 def old_image(path):
     data = subprocess.check_output(["git", "-C", ROOT, "show", "%s:%s" % (TAG, path)])
     return Image.open(io.BytesIO(data)).convert("RGBA")
+
+
+def firelord():
+    """(v2, step 4) the Firelord's Seal: the old ragnaros.tga's first frame (256 x 256), asleep. His burning eyes are
+    covered with the rock of his face and drawn shut as two soft arcs, the glow behind him dimmed a little."""
+    from PIL import ImageDraw
+    S = 4
+    im = old_image("Art/deepdelve/ragnaros.tga").crop((0, 0, 256, 256))
+    big = im.resize((256 * S, 256 * S), Image.LANCZOS)
+    d = ImageDraw.Draw(big)
+    face, ink, ember = (74, 30, 20, 255), (24, 10, 8, 255), (255, 176, 64, 255)
+    for x in (112, 144):
+        d.ellipse(((x - 12) * S, (102 - 8) * S, (x + 12) * S, (102 + 8) * S), fill=face)
+        # a closed eye: a lid line curving down, with a warm glow under it
+        d.arc(((x - 9) * S, (96) * S, (x + 9) * S, (106) * S), 20, 160, fill=ink, width=int(3.2 * S))
+        d.arc(((x - 8) * S, (97) * S, (x + 8) * S, (105) * S), 30, 150, fill=ember, width=int(1.4 * S))
+    return big.resize((256, 256), Image.LANCZOS)
 
 
 def cell_of(layout, key, v):
@@ -663,6 +724,7 @@ def main():
         fresh["prop_" + name] = fn()
     drawn = render(fresh, 64, 64, work)
     # the atlases: old cells copied, new ones pasted
+    olds = {}
     for layer, cells in ATLAS.items():
         old = old_image("Art/deepdelve/tiles_%d.tga" % layer)
         im = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
@@ -673,10 +735,11 @@ def main():
                 if name in drawn:
                     tile = drawn[name]
                 else:
-                    src = cell_of(OLD_ATLAS[layer], key, v)
+                    ol, ok = OLD_FROM.get((layer, key), (layer, key))
+                    src = cell_of(OLD_ATLAS[ol], ok, v)
                     assert src is not None, "no old cell for %s in layer %d" % (key, layer)
                     x, y = (src % 8) * 64, (src // 8) * 64
-                    tile = old.crop((x, y, x + 64, y + 64))
+                    tile = (olds.setdefault(ol, old_image("Art/deepdelve/tiles_%d.tga" % ol)) if ol != layer else old).crop((x, y, x + 64, y + 64))
                 im.paste(tile, ((i % 8) * 64, (i // 8) * 64))
                 i += 1
         assert i <= 64, "layer %d atlas overflows" % layer
@@ -701,6 +764,8 @@ def main():
         write_tga(old_image(path), os.path.join(out, name + ".tga"))
         n += 1
     write_tga(ring_sheet(), os.path.join(out, "dig_ring.tga"))
+    n += 1
+    write_tga(firelord(), os.path.join(out, "firelord.tga"))
     n += 1
     print("mine art:", n, "files in", out)
 

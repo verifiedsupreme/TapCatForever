@@ -19,7 +19,8 @@
 -- (or "!" and the ladders as cells of their own, when that is shorter: a ladder all the way down).
 -- The cells are written in the shortest of three forms: "*" (all of them), "~" + column runs or "=" + row
 -- runs (3 letters a run: column or row, start, length - 1), or a 43-letter bitmask (6 cells a letter).
--- Cells of the 1.9.0 world that can't be dug (open caves, water, lava, bedrock) count as dug when written,
+-- Cells the generators made for good (MN.Made: down to row 405 at any column, v2 step 4; the 1.9.0 world before)
+-- that can't be dug (open caves, water, lava, bedrock) count as dug when written,
 -- so a fully dug chunk is one "*". The ladder mask has one bit for each of those cells in order, 6 a letter,
 -- with its trailing empty letters left off: a ladder only ever hangs in an open cell, so it is always one of
 -- them (a ladder anywhere else is not written). Save format 1 (the first 1.9.0 builds: chunk ck = cy * 64 +
@@ -78,7 +79,9 @@ end
 function MN.SaveRepair(sv)
   if type(sv) ~= "table" then return MN.SaveDefaults() end
   local v = num(sv.v, 1)
-  sv.gen = int(sv.gen, MN.GEN, 1, MN.GEN)
+  -- (v2, step 4) the world no longer depends on it (each chunk's version is fixed by its place, MN.ChunkGen):
+  -- a save from before generator 2 just takes the new number
+  sv.gen = MN.GEN
   local seed = num(sv.seed, nil)
   if not seed or seed < 1 then seed = MN.NewSeed() end
   sv.seed = floor(seed)
@@ -428,8 +431,8 @@ function Claim:Item(r, c)
   return self.sv.items[r * 2097152 + (c + 1048576)]
 end
 
--- writes chunk ck back into the save (kind is not needed any more: the chunk is one string). The cells of the
--- 1.9.0 world nobody can dig count as dug (see above); a chunk with nothing dug and no ladder keeps no entry.
+-- writes chunk ck back into the save (kind is not needed any more: the chunk is one string). The cells made for
+-- good that nobody can dig count as dug (see above); a chunk with nothing dug and no ladder keeps no entry.
 function Claim:Write(kind, ck)
   if ck == nil then ck = kind end
   local bits, lad = self:Load(ck)
@@ -444,7 +447,7 @@ function Claim:Write(kind, ck)
   if any then
     for i = 0, N_CELLS - 1 do
       local r, c = cy * CH + floor(i / CH), cx * CH + i % CH
-      enc[i] = bits[i] or (MN.InBox(r, c) and not MN.Diggable((w:Base(r, c)))) or nil
+      enc[i] = bits[i] or (MN.Made(r, c) and not MN.Diggable((w:Base(r, c)))) or nil
     end
     s = MN.EncodeChunk(enc, lad)
     -- a chunk with only ladders and nothing dug that was written keeps no entry either

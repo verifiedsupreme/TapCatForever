@@ -48,6 +48,9 @@ refine("bar_gold",       "smelter", 2, { mn_gold = 1 },                    "mn_b
 refine("bar_mithril",    "smelter", 2, { mn_mithril = 1 },                 "mn_bar_mithril", 1)
 refine("bar_truesilver", "smelter", 2, { mn_truesilver = 1 },              "mn_bar_truesilver", 1)
 refine("bar_thorium",    "smelter", 3, { mn_thorium = 1 },                 "mn_bar_thorium", 1)
+-- (v2, step 4) the Magma Halls' and the Molten Core's ore, at the Dwarven Forge too
+refine("bar_sulfuron",   "smelter", 3, { mn_sulfuron = 1 },                "mn_bar_sulfuron", 1)
+refine("bar_elementium", "smelter", 3, { mn_elementium = 1 },              "mn_bar_elementium", 1)
 -- the Kiln
 refine("brick",  "kiln", 1, { mn_clay = 2, mn_coal = 1 },     "mn_brick", 4)
 refine("glass",  "kiln", 1, { mn_sand = 3, mn_coal = 1 },     "mn_glass", 2)
@@ -60,6 +63,8 @@ refine("cut_heavy",     "mason", 1, { mn_heavy = 1 },     "mn_cutstone", 1, "Cut
 refine("cut_solid",     "mason", 1, { mn_solid = 1 },     "mn_cutstone", 1, "Cut Stone from Solid Stone")
 refine("cut_dense",     "mason", 1, { mn_dense = 1 },     "mn_cutstone", 1, "Cut Stone from Dense Stone")
 refine("cut_blackrock", "mason", 1, { mn_blackrock = 1 }, "mn_cutstone", 1, "Cut Stone from Blackrock")
+refine("cut_scorched",  "mason", 1, { mn_scorched = 1 },  "mn_cutstone", 1, "Cut Stone from Scorched Stone")
+refine("cut_corestone", "mason", 1, { mn_corestone = 1 }, "mn_cutstone", 1, "Cut Stone from Core Stone")
 refine("mortar",  "mason", 1, { mn_sand = 1, mn_gravel = 1, mn_clay = 1 },       "mn_mortar", 1)
 refine("soil",    "mason", 1, { mn_dirt = 6, mn_clay = 2, mn_fibre = 2 },         "mn_soil", 1)
 refine("lantern", "mason", 1, { mn_bar_iron = 1, mn_glass = 1, mn_coal = 1 },     "mn_lantern", 1)
@@ -88,6 +93,11 @@ MN.DECOR = {
     cost = { mn_clay = 40, mn_glass = 10, mn_tile = 10, mn_worm = 10, smallfish = 5 } },
   { key = "miner_statue",   name = "Miner's Statue",   station = "mason", lvl = 2, max = 1, art = "plinth",
     cost = { mn_bar_gold = 20, mn_diamond = 1, mn_cutstone = 40 } },
+  -- (v2, step 4) the blueprints of the abandoned smeltery (the Magma Halls) and the Firelord's Seal (the Molten Core)
+  { key = "ember_brazier",  name = "Ember Brazier",    station = "smelter", lvl = 3, bp = "ember_brazier",
+    cost = { mn_scorched = 40, mn_bar_sulfuron = 10, mn_fierycore = 1 } },
+  { key = "firelord_sigil", name = "Firelord's Sigil", station = "mason", lvl = 2, bp = "firelord_sigil",
+    cost = { mn_corestone = 40, mn_bar_elementium = 10, mn_lavacore = 1 } },
 }
 MN.DECOR_BY_KEY = {}
 for _, d in ipairs(MN.DECOR) do d.art = d.art or d.key; MN.DECOR_BY_KEY[d.key] = d end

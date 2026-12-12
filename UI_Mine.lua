@@ -38,6 +38,10 @@ UM.HAUL = { y = FIELD_H + STATUS_H + 4, h = 60 }
 UM.HUD_H = 40
 UM.COMPACT_SCALE = 870 / FIELD_W
 UM.SIGN_COL = MN.MOUTH_COL - 1   -- the claim's signpost beside the mouth
+-- (v2, step 4) the Firelord's Seal (the Molten Core's landmark, MN.LANDMARKS: seal = true): the sleeping Firelord
+-- is FIRELORD_CELLS cells square, centred FIRELORD_COL cells into the room, over its still lava pool
+for _, lm in ipairs(MN.LANDMARKS) do if lm.seal then UM.sealRoom = lm end end
+UM.FIRELORD_CELLS, UM.FIRELORD_COL = 5.5, 8
 
 ---------------------------------------------------------------- art layout (tools/make_mine_art.py)
 -- tiles_<layer>.tga: 8 x 8 cells of 64 px in this order (block key, variants)
@@ -56,14 +60,17 @@ UM.ATLAS = {
           { "g_sapphire", 1 }, { "g_diamond", 1 }, { "r_blackdiamond", 1 }, { "r_starruby", 1 }, { "chest", 1 }, { "s_brimstone", 2 } },
   [7] = { { "blackrock", 4 }, { "o_darkiron", 2 }, { "o_thorium", 2 }, { "g_diamond", 1 }, { "g_emerald", 1 }, { "g_sapphire", 1 },
           { "r_blackdiamond", 1 }, { "r_starruby", 1 }, { "r_bloodmountain", 1 }, { "chest", 1 }, { "s_brimstone", 2 } },
+  -- (v2, step 4) the Magma Halls and the Molten Core (the old Deepdelve tiles_8 and tiles_9)
+  [8] = { { "magmarock", 4 }, { "o_sulfuron", 2 }, { "o_darkiron", 2 }, { "g_fierycore", 1 }, { "chest", 1 }, { "s_brimstone", 2 } },
+  [9] = { { "corerock", 4 }, { "o_elementium", 2 }, { "o_sulfuron", 2 }, { "g_lavacore", 1 }, { "chest", 1 }, { "s_coal", 2 } },
 }
 -- props.tga: 4 x 4 cells of 64 px
 UM.PROPS = { "ladder", "bedrock", "hover", "dot", "glint", "candle", "lantern", "tent", "signpost", "dash", "lampglow", "pin" }
 -- liquid.tga: 8 x 2 cells of 64 px (two frames each: water, the water's top, lava, the lava's top)
 UM.LIQUID = { water = 0, waterTop = 2, lava = 4, lavaTop = 6 }
-UM.TEXTURES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "tiles_7", "wall_1", "wall_2", "wall_3", "wall_4",
-                "wall_5", "wall_6", "wall_7", "props", "cracks", "liquid", "sky", "camp_build", "decor", "cat_helm", "pick_handle",
-                "pick_head", "glow", "ring", "particles", "dig_ring" }
+UM.TEXTURES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "tiles_7", "tiles_8", "tiles_9", "wall_1", "wall_2",
+                "wall_3", "wall_4", "wall_5", "wall_6", "wall_7", "wall_8", "wall_9", "wall_10", "firelord", "props", "cracks", "liquid",
+                "sky", "camp_build", "decor", "cat_helm", "pick_handle", "pick_head", "glow", "ring", "particles", "dig_ring" }
 
 local cellCoords = MK.CellCoords
 local TILE_TC, PROP_TC, PROP_I, LIQ_TC = {}, {}, {}, {}
@@ -97,8 +104,8 @@ end
 buildTiles()
 
 -- the files a slot's look comes from (an index, so a slot compares numbers)
-local FILES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "tiles_7", "props", "liquid" }
-local F_PROPS, F_LIQ = 8, 9
+local FILES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "tiles_7", "tiles_8", "tiles_9", "props", "liquid" }
+local F_PROPS, F_LIQ = 10, 11
 local WALL_FILE = {}
 for i = 1, #MN.LAYERS do WALL_FILE[i] = "wall_" .. i end
 local LAYER_ROCK = {}
@@ -190,6 +197,13 @@ function UM.BuildField(v)
   v.wall2 = wall2
   local sky = back:CreateTexture(nil, "BACKGROUND", nil, 2); sky:SetTexture(ART .. "sky"); sky:Hide()
   v.sky = sky
+  -- (v2, step 4) the Firelord's Seal: its room's lavafall wall (the old wall_10) and the Firelord asleep over the
+  -- pool (the old ragnaros.tga with his eyes shut, tools/make_mine_art.py), behind the cells so the lava hides
+  -- his waist. Made once, shown only while the room is in view
+  local sealWall = back:CreateTexture(nil, "BACKGROUND", nil, 3); sealWall:SetTexture(ART .. "wall_10", "REPEAT", "REPEAT")
+  sealWall:SetVertexColor(0.75, 0.72, 0.72); sealWall:Hide()
+  local firelord = back:CreateTexture(nil, "ARTWORK", nil, 0); firelord:SetTexture(ART .. "firelord"); firelord:Hide()
+  v.sealWall, v.firelord = sealWall, firelord
   -- the cell slots: 17 x 11 x 4 textures, made once, anchored once
   local slots = {}
   for j = 0, SR - 1 do
@@ -525,6 +539,19 @@ function UM.AnchorWorld()
     v.sky:SetTexCoord(0, 1, 1 - rows / 4, 1); v.sky:Show()
   else v.sky:Hide() end
   -- the next layer's wall, from its top row down
+  -- (v2, step 4) the Firelord's Seal, while its room is in view
+  local seal = UM.sealRoom
+  if seal and seal.r + seal.h > bR and seal.r < bR + SR and seal.c + seal.w > bC and seal.c < bC + SC then
+    local w, h = seal.w * CELL, seal.h * CELL
+    v.sealWall:ClearAllPoints(); v.sealWall:SetPoint("TOPLEFT", grid, "TOPLEFT", (seal.c - bC) * CELL, -(seal.r - bR) * CELL)
+    v.sealWall:SetSize(w, h); v.sealWall:SetTexCoord(0, w / 256, 0, h / 256); v.sealWall:Show()
+    local s = UM.FIRELORD_CELLS * CELL
+    v.firelord:ClearAllPoints()
+    v.firelord:SetPoint("BOTTOM", grid, "TOPLEFT", (seal.c + UM.FIRELORD_COL - bC) * CELL, -(seal.r + seal.h - 1 - bR + 0.45) * CELL)
+    v.firelord:SetSize(s, s); v.firelord:Show()
+  else
+    v.sealWall:Hide(); v.firelord:Hide()
+  end
   local mid = MN.LayerOfRow(max(0, bR + 5))
   local nb = MN.LAYERS[mid + 1]
   local top = nb and nb.top - bR
@@ -1043,7 +1070,7 @@ ON.drop = function(v, m, ev) if UM.OnDrop then UM.OnDrop(v, m, ev) end end
 ON.chest = function(v, m, ev)
   local x, y = UM.CellXY(ev.r, ev.c)
   v.P:Emit(x, y, 1, "ring"); v.P:Emit(x, y, 14, "sparkle", O_GOLD)
-  local lm = MN.LANDMARK_BY_KEY[ev.a]
+  local lm = MN.LandmarkByKey(ev.a)
   UM.Float(lm and lm.name or "Old chest", ev.r, ev.c, GOLDC, true)
   v.cat:SetFaceFor("sparkle", 2.5)
   UM.Sound("rare")

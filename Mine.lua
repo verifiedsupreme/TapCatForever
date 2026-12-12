@@ -24,7 +24,7 @@ local MN = TCF.MINE
 local N = MN.N
 local floor, min, max, abs, huge = math.floor, math.min, math.max, math.abs, math.huge
 local BLOCKS, B = MN.BLOCKS, MN.B
-local COL_MIN, COL_MAX, SURFACE = MN.COL_MIN, MN.COL_MAX, MN.SURFACE   -- (the 1.9.0 box: only the boosts use it)
+local SURFACE = MN.SURFACE
 
 ---------------------------------------------------------------- the account's mine
 function TCF:MineState()
@@ -847,20 +847,34 @@ if TCF.RegisterTestBoost then
     end
     return false
   end
-  -- the nearest column to c whose rows r0..r1 hold nothing kept
+  -- (v2, step 4) a sideways landmark's room is kept too
+  local keptAt = kept
+  kept = function(claim, r, c)
+    if keptAt(claim, r, c) then return true end
+    for dr = -1, 1 do for dc = -1, 1 do if MN.LandmarkAt(r + dr, c + dc) then return true end end end
+    return false
+  end
+  -- the nearest column to c whose rows r0..r1 hold nothing kept (v2, step 4: any column, the mine is endless)
   local function clearColumn(claim, c, r0, r1)
     for d = 0, 60 do
       for s = -1, 1, 2 do
         local cc = c + d * s
-        if cc >= COL_MIN + 1 and cc <= COL_MAX - 1 then
-          local ok = true
-          for r = max(0, r0), r1 do if kept(claim, r, cc) then ok = false; break end end
-          if ok then return cc end
-        end
+        local ok = true
+        for r = max(0, r0), r1 do if kept(claim, r, cc) then ok = false; break end end
+        if ok then return cc end
         if d == 0 then break end
       end
     end
     return c
+  end
+  -- a dug and laddered shaft from the grass down to layer L's top in the nearest clear column to the cat; the cat
+  -- stands on its floor
+  local function shaftTo(m, L)
+    local c0 = m.c
+    local c = clearColumn(m.claim, c0, 0, m.claim.world:Top(L, c0) + 3)
+    local r = m.claim.world:Top(L, c) + 1
+    for dr = 0, r do m.claim:SetDug(dr, c, true); m.claim:SetItem(dr, c, nil); m.claim:SetLadder(dr, c, true) end
+    m:Teleport(r, c)
   end
   R("Mine", "minegoods", "+5,000 of every mine good", function(self)
     local s = self:ProfState()
@@ -885,11 +899,11 @@ if TCF.RegisterTestBoost then
   R("Mine", "minecoinsreset", "Mine: the layer TapCoins can be earned again", function(self)
     self.db.mineLayerCoins = nil
   end)
-  -- the cat goes down to the top of the next layer (from the deepest, back to the camp)
+  -- the cat goes down to the top of the next layer (from the deepest, back to the camp); (v2, step 4) in its
+  -- own column, wherever it is: the layers go on to the sides
   R("Mine", "minedeeper", "Mine: next layer down", function(self)
     local m = self:Miner()
-    -- (v2) out past the 1.9.0 box (bedrock until generator 2) it starts from the box's nearest column
-    local c = max(COL_MIN + 1, min(COL_MAX - 1, m.c))
+    local c = m.c
     local L = m.r >= 0 and m.claim:LayerAt(m.r, c) or 0
     if L >= #MN.LAYERS then m:Teleport(SURFACE, MN.CAMP_COL); return end
     local tops = m.claim.world.tops
@@ -915,14 +929,20 @@ if TCF.RegisterTestBoost then
   end)
   -- (M5) the cat goes straight to the top of Blackrock Depths, on a dug and laddered shaft (in the nearest
   -- column with no chest, rare node or landmark in its way)
-  R("Mine", "minebottom", "Mine: down to Blackrock Depths", function(self)
+  R("Mine", "minebottom", "Mine: down to Blackrock Depths", function(self) shaftTo(self:Miner(), 7) end)
+  -- (v2, step 4) the two layers under Blackrock Depths, the same way
+  R("Mine", "minemagma", "Mine: down to the Magma Halls", function(self) shaftTo(self:Miner(), 8) end)
+  R("Mine", "minecore", "Mine: down to the Molten Core", function(self) shaftTo(self:Miner(), 9) end)
+  -- (v2, step 4) the endless width: the cat stands in the next sideways landmark's room east of it, in its layer
+  -- (on the grass: the Topsoil's), its chest beside it
+  R("Mine", "mineside", "Mine: to the next sideways landmark east", function(self)
     local m = self:Miner()
-    local tops = m.claim.world.tops[#MN.LAYERS]
-    local c0 = max(COL_MIN + 1, min(COL_MAX - 1, m.c))
-    local c = clearColumn(m.claim, c0, 0, tops[c0] + 1 + 2)
-    local r = tops[c] + 1
-    for dr = 0, r do m.claim:SetDug(dr, c, true); m.claim:SetItem(dr, c, nil); m.claim:SetLadder(dr, c, true) end
-    m:Teleport(r, c)
+    local L = m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 1
+    local band = math.floor(m.c / MN.SIDE_BAND) + 1
+    if band == -1 or band == 0 then band = 1 end
+    local lm = MN.SideLandmark(L, band)
+    if not lm then return false end
+    m:Teleport(lm.r + lm.h - 1, lm.c + lm.w - 3)
   end)
   -- (M5) the whole first-time experience again, as a new player sees it: a mine nobody dug (the same world),
   -- a tent and the Old Kobold Pick, every hint and first-time card, the layer TapCoins and achievements, and no

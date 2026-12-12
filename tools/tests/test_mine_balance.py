@@ -99,15 +99,19 @@ for _, L in ipairs(MN.LAYERS) do
   end
 end
 -- the world is finite: everything the camp, the picks and the upgrades ask for (once each, every pick's
--- Whetstone) takes well under half of the ore the whole mine holds, so a mine never runs dry
+-- Whetstone) takes well under half of the ore the whole mine holds, so a mine never runs dry. (v2, step 4) The
+-- 1.9.0 world (rows 0 to 305, columns -512 to 511) and its own goods: the mine now goes on to the sides and
+-- down, so the Magma Halls' and the Molten Core's goods never run out (proposal 2.4); this check keeps the
+-- 1.9.0 box as it was tuned (its distance check, with the world endless, comes with the Deeps)
 local world = MN.NewWorld(5)
 local held, all = {}, {}
 local function addAll(k, n) all[k] = (all[k] or 0) + n end
+local function oldGood(k) return (MN.GOOD_LAYER[k] or 1) <= 7 end
 for cy = 0, MN.CY_MAX do
   for cx = MN.CX_MIN, MN.CX_MAX do
     local ch = world:Chunk(cx, cy)
     for i = 0, MN.CHUNK * MN.CHUNK - 1 do
-      local d = MN.BLOCKS[ch.cells[i]]
+      local d = cy * MN.CHUNK + math.floor(i / MN.CHUNK) <= MN.ROW_MAX and MN.BLOCKS[ch.cells[i]]
       if d and (d.kind == "ore" or d.kind == "seam") then held[d.drop[1]] = (held[d.drop[1]] or 0) + 1.35 end
       if d and d.drop then
         addAll(d.drop[1], (d.kind == "ore" or d.kind == "seam") and 1.35 or (d.drop[2] or 1))
@@ -138,7 +142,7 @@ end
 local function underHalf(h, wseed)
   for k, n in pairs(need) do
     local m = MN.MAT[k]
-    if m and (m.group == "ore") and h[k] then
+    if m and (m.group == "ore") and h[k] and oldGood(k) then
       ck(n <= 0.45 * h[k], string.format("%s: the camp and the picks take %d of the %d in the mine (%.0f%%%%, world seed %d)", k, n, h[k], 100 * n / h[k], wseed))
     end
   end
@@ -158,10 +162,11 @@ do
     else week[k] = (week[k] or 0) + n end
   end
   local function lines(d, f) for _, line in ipairs(d or {}) do wantW(line[1], line[2] * f, 0) end end
+  -- (v2, step 4) the top tier of the 1.9.0 world: Blackrock Depths
   sv.reached = {}
-  for k = 1, #MN.LAYERS do sv.reached[k] = true end
-  sv.stats.deepest = MN.LAYERS[#MN.LAYERS].top + 1
-  lines(T:MineCrate(#MN.LAYERS), 1)
+  for k = 1, 7 do sv.reached[k] = true end
+  sv.stats.deepest = MN.LAYERS[7].top + 1
+  lines(T:MineCrate(7), 1)
   for tier = 1, 3 do local b = T:CommissionBuildFor(tier); ck(b, "the Commission part of tier " .. tier); lines(b and b.mats, 1) end
   for _, tpl in ipairs(T.MINE_QUEST_DAILY) do
     local N = 300
@@ -188,7 +193,7 @@ do
         for cx = MN.CX_MIN, MN.CX_MAX do
           local ch = w:Chunk(cx, cy)
           for i = 0, MN.CHUNK * MN.CHUNK - 1 do
-            local d = MN.BLOCKS[ch.cells[i]]
+            local d = cy * MN.CHUNK + math.floor(i / MN.CHUNK) <= MN.ROW_MAX and MN.BLOCKS[ch.cells[i]]
             if d and (d.kind == "ore" or d.kind == "seam") then wHeld[d.drop[1]] = (wHeld[d.drop[1]] or 0) + 1.35 end
             if d and d.drop then
               local k = d.drop[1]
@@ -202,7 +207,7 @@ do
     end
     underHalf(wHeld, wseed)
     for k, n in pairs(week) do
-      if wAll[k] and n > 0 then
+      if wAll[k] and n > 0 and oldGood(k) then
         local weeks = (wAll[k] - (need[k] or 0)) / n
         short = math.min(short, weeks)
         ck(weeks >= 52, string.format("%s: the weekly asks at the top tier (%.1f a week) leave it for only %.0f weeks (world seed %d)", k, n, weeks, wseed))
