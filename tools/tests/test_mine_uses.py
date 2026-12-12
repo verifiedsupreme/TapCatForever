@@ -64,6 +64,39 @@ def check(seed, load_addon):
       local sk0 = s.skill.blacksmithing
       ck(T:Craft(heavy) and s.mats.s_stone1 == 1 and s.mats.mn_heavy == 150 and s.mats.mn_bar_iron == 20, "the same supply, from mine goods")
       ck(s.skill.blacksmithing == sk0, "supplies teach nothing")
+      -- a supply made from mine goods never sells at the plain supply's flat price (the ore it never took)
+      ck(T:MineMadeHeld("s_stone1") == 1 and T:MatSellCount("s_stone1") == 0, "the mine-made stone is counted")
+      local gold0 = s.gold
+      ck(T:SellMat("s_stone1", 1) == 0 and s.mats.s_stone1 == 1 and s.gold == gold0, "the plain sale leaves a mine-made supply alone")
+      ck(T:SellMatStack("s_stone1") == 0 and s.mats.s_stone1 == 1 and s.gold == gold0, "and so does selling the stack")
+      s.mats.s_stone1 = 3   -- two more from ore
+      ck(T:MatSellCount("s_stone1") == 2, "supplies made the plain way still sell")
+      ck(T:SellMatStack("s_stone1") > 0 and s.mats.s_stone1 == 1 and T:MineMadeHeld("s_stone1") == 1, "selling the stack sells only those")
+      s.mats.s_stone1 = 3
+      local trimCap = T.MatStackCap
+      T.MatStackCap = function() return 0 end
+      s.bagKeep = {}
+      T:MatBagTrim()
+      T.MatStackCap = trimCap
+      ck(s.mats.s_stone1 == 1, "the stack trim keeps the mine-made ones: " .. tostring(s.mats.s_stone1))
+      s.bagKeep = nil
+      do
+        local b = T:SatchelState()
+        T.db.satchelPockets = T.db.satchelPockets or {}
+        T.db.satchelPockets.supply = true
+        b.supply, b.charges.s_stone1 = "s_stone1", nil
+        s.mats.s_stone1 = 2   -- one mine-made, one from ore
+        local run = {}
+        T:SatchelSpawn(run)
+        ck(s.mats.s_stone1 == 1 and T:MineMadeHeld("s_stone1") == 0 and T:MatSellCount("s_stone1") == 1, "the satchel loads the mine-made one first")
+        b.supply, b.charges.s_stone1 = nil, nil
+      end
+      s.mats.s_stone1 = 1
+      s.mineMade = { s_stone1 = 1 }
+      ck(T:TestBoost("minemadereset") and s.mineMade == nil and T:MatSellCount("s_stone1") == 1, "boost: forget which supplies were made from mine goods")
+      s.mineMade = { s_stone1 = "junk", s_kit1 = 50 }
+      ck(T:MineMadeHeld("s_stone1") == 0 and T:MineMadeHeld("s_kit1") == 0, "a junk count is repaired")
+      s.mats.s_stone1 = 0
       ck(heavy.title and heavy.title:find("Heavy Sharpening Stone", 1, true), "its own name in the list")
       local helm = find(T.RECIPES.blacksmithing, function(x) return x.item == "craft_mn_lamphelm" end)
       ck(helm and helm.cosmetic and helm.mats.mn_bar_steel == 20 and helm.mats.mn_glass == 4 and helm.mats.mn_citrine == 1,
@@ -123,7 +156,8 @@ def check(seed, load_addon):
       ck(s.mats[pot.potion] == p0 + 5, "no vials: one potion again")
       ck(T:CraftAll(vials) == 1 and T:MineVialsLeft() == 10, "Make all with vials")
       s.mats.mn_bar_iron, s.mats.goldthorn, s.mats.mn_bar_gold = 2, 4, 0
-      ck(T:Craft(trans) and s.mats.mn_bar_gold == 1 and s.mats.mn_bar_iron == 1, "an Iron Bar becomes a Gold Bar")
+      ck(trans.mats.goldthorn == 1, "the transmute takes a herb, as the design says")
+      ck(T:Craft(trans) and s.mats.mn_bar_gold == 1 and s.mats.mn_bar_iron == 1 and s.mats.goldthorn == 3, "an Iron Bar becomes a Gold Bar")
 
       ------------------------------------------------ Herbalism: Potting Soil on a plot
       ck(soilR and soilR.mats.mn_soil == 1, "Potting Soil on a plot takes 1 Potting Soil")
@@ -213,6 +247,16 @@ def check(seed, load_addon):
       ck(T:CookKnown("d_wolf") and s.mats.mn_salt == salt0 - 1 and s.mats.mildspice == spice0, "a known dish uses Rock Salt when out of Mild Spices")
       s.mats.mildspice = 3
       ck(T:CookKnown("d_wolf") and s.mats.mildspice == 2 and s.mats.mn_salt == salt0 - 1, "Mild Spices first")
+      -- the sous-chef (auto, also offline) never spends Rock Salt as Mild Spices
+      s.mats.mildspice, s.mats.mn_salt, s.mats.wolfmeat = 0, 100, 5
+      local cookUp = T:CookState().up.spices
+      T:CookState().up.spices = nil
+      ck(not T:CookKnown("d_wolf", true) and s.mats.mn_salt == 100, "the sous-chef leaves Rock Salt alone")
+      T:CookState().up.spices = true
+      local g0 = s.gold
+      s.gold = math.max(s.gold, 1e9)
+      ck(T:CookKnown("d_wolf", true) and s.mats.mn_salt == 100, "and buys its spices instead, with the spice upgrade")
+      T:CookState().up.spices, s.gold = cookUp, g0
       s.mats.mildspice, s.mats.mn_salt = 0, 0
       ck(not T:CookKnown("d_wolf"), "nothing to season with: no dish")
       ck(T.MatUsedInRecipe("mn_salt") or #T:MatUses("mn_salt") > 0, "Rock Salt has uses")

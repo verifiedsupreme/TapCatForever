@@ -16,7 +16,7 @@
 #     older clients still read the rest; the two boards
 #   - the Bag's sale card and Sell leftovers, the Commission window's Building materials panel
 #   - the test boosts and resets; plain player text
-import os, re
+import os, re, subprocess
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 
@@ -24,6 +24,13 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 def check(seed, load_addon):
     lua = load_addon()
     lua.execute("math.randomseed(%d)" % seed)
+    # the Leaderboard parser as 1.8.0 shipped it (up to TCF.LeaderboardParseExtra), to read our new message with
+    try:
+        old = subprocess.run(["git", "show", "mine-M4-start:Leaderboard.lua"], cwd=ROOT, capture_output=True, text=True, timeout=30).stdout
+    except Exception:
+        old = ""
+    cut = old.find("TCF.LeaderboardParseExtra = parseExtra")
+    lua.globals().OLD_LB = old[:cut + len("TCF.LeaderboardParseExtra = parseExtra")] if cut > 0 else None
     r = lua.execute(r'''
       local T = TapCatForever
       local MN = T.MINE
@@ -108,7 +115,7 @@ def check(seed, load_addon):
       local keepRough = asked.mn_rough
       gold, n = T:MineSellLeftovers()
       ck(n == cnt and n > 0, "Sell leftovers sells what the preview said: " .. n .. " / " .. cnt)
-      ck(s.mats.mn_flint == 0 and s.mats.mn_candle == 8 and s.mats.mn_rough == math.min(100, keepRough) and s.mats.mn_dirt == 20,
+      ck(s.mats.mn_flint == 0 and s.mats.mn_candle == 8 and s.mats.mn_rough == math.min(100, keepRough) and s.mats.mn_dirt == math.min(50, math.max(20, asked.mn_dirt or 0)),
         "it sells what nothing asks for: " .. tostring(s.mats.mn_flint) .. " " .. tostring(s.mats.mn_candle) .. " " .. tostring(s.mats.mn_rough) .. "/" .. keepRough .. " " .. tostring(s.mats.mn_dirt))
       ck(near(gold, pre * mon), "the preview was right")
       gold, n = T:MineSellLeftovers()
@@ -117,6 +124,59 @@ def check(seed, load_addon):
       s.mats.mn_flint = 50
       ck(T:MineLeftover("mn_flint") == 20, "a row's Keep counts for the leftovers")
       T:MineSetKeep("mn_flint", 0)
+      -- decor and recipes: a camp with a Smelter and a Kiln at 2, a Mason's Bench at 1, layers 1 to 4, ten of each good
+      do
+        local camp0 = { sv.camp.smelter, sv.camp.kiln, sv.camp.mason }
+        sv.camp.smelter, sv.camp.kiln, sv.camp.mason = 2, 2, 1
+        for L = 1, 4 do sv.reached[L] = true end
+        sv.stats.blocks = math.max(sv.stats.blocks, 10)
+        local goods = { "mn_mortar", "mn_tile", "mn_soil", "mn_salt", "mn_worm", "mn_diamond", "mn_citrine", "mn_moonstone", "mn_sapphire" }
+        clear()
+        for _, k in ipairs(goods) do s.mats[k] = 10 end
+        asked = T:MineAsked()
+        local ra = MN.RecipeAsks()
+        ck(T:MineLeftover("mn_mortar") == 0 and T:MineLeftover("mn_tile") == 0 and T:MineLeftover("mn_soil") == 0,
+          "Mortar, Glazed Tile and Potting Soil are made on purpose: never leftovers")
+        ck((asked.mn_diamond or 0) >= 1 and T:MineLeftover("mn_diamond") == 9, "a Miner's Statue not built yet keeps its Diamond: " .. T:MineLeftover("mn_diamond"))
+        ck(ra.mn_citrine == 1 and T:MineLeftover("mn_citrine") == 9, "the Miner's Lamp Helm keeps a Citrine")
+        ck(ra.mn_salt >= 100 and T:MineLeftover("mn_salt") == 0, "the Salted Armor Kit and the salted dishes keep Rock Salt")
+        ck(ra.mn_worm == 5 and T:MineLeftover("mn_worm") == 5, "Earthworm Bait keeps one bait's worth of Earthworms")
+        ck(ra.mn_moonstone == 2 and (asked.mn_moonstone or 0) >= 2 and T:MineLeftover("mn_moonstone") == 10 - asked.mn_moonstone, "Moonstone Spellthread keeps two Lesser Moonstones")
+        ck(ra.mn_sapphire == 1 and T:MineLeftover("mn_sapphire") == 9, "Sapphire Blue keeps a Blue Sapphire")
+        -- the decor's cost counts until the camp has one; a piece whose blueprint is still in a chest asks nothing
+        ck(not (sv.bp and sv.bp.brick_path) and (asked.mn_brick or 0) >= 10, "the Flower Bed asks for its Bricks")
+        sv.decor = sv.decor or {}
+        sv.decor.miner_statue = 1
+        asked = T:MineAsked()
+        ck((asked.mn_diamond or 0) == 0 and T:MineLeftover("mn_diamond") == 10, "once the statue stands, its Diamond is free")
+        sv.decor.miner_statue = nil
+        local bricks0 = asked.mn_brick or 0
+        sv.bp = sv.bp or {}
+        sv.bp.brick_path = true
+        asked = T:MineAsked()
+        ck((asked.mn_brick or 0) >= bricks0 + 30, "a blueprint found: the Brick Path asks for its Bricks too")
+        sv.bp.brick_path = nil
+        gold, n = T:MineSellLeftovers()
+        ck(s.mats.mn_mortar == 10 and s.mats.mn_tile == 10 and s.mats.mn_soil == 10 and s.mats.mn_salt == 10 and s.mats.mn_diamond == 1
+          and s.mats.mn_citrine == 1 and s.mats.mn_worm == 5, "Sell leftovers keeps them")
+        sv.camp.smelter, sv.camp.kiln, sv.camp.mason = camp0[1], camp0[2], camp0[3]
+        for L = 2, 4 do sv.reached[L] = nil end
+        sv.stats.blocks = 0
+        clear()
+      end
+      -- the sale card's figure has the Hall of Renown's Prosperity in it, as EarnGold does
+      do
+        local hall = T.HallGoldMult
+        T.HallGoldMult = function() return 1.05 end
+        s.renown = 10
+        s.mats.mn_flint = 40
+        local want = T.UI.MineSellPreview("mn_flint", 40)
+        ck(near(want, T:MineSellValue("mn_flint", 40) * 1.2 * mon * 1.05), "the preview has Renown, the Monument and Prosperity: " .. want)
+        g0 = s.gold
+        T:MineSellGood("mn_flint")
+        ck(near(s.gold - g0, want), "and the sale pays what it said: " .. (s.gold - g0) .. " / " .. want)
+        T.HallGoldMult, s.renown = hall, 0
+      end
 
       ------------------------------------------------ delivery quests
       local Q = T.QUEST_TEMPLATES
@@ -164,9 +224,15 @@ def check(seed, load_addon):
       ck(not T:ClaimQuest(q, true) and not q.claimed and s.mats.mn_cutstone == q.goal + 3, "the payout at the reset never takes goods")
       ck(T:ClaimQuest(q) and q.claimed and s.mats.mn_cutstone == 3 and db.coins == c0 + q.reward, "claiming takes the goods and pays")
       local k = mk("Kiln Day")
+      ck(k.deliver and k.desc:find(T.Commas(k.deliver[1][2]) .. " ", 1, true) and k.goal == k.deliver[1][2] and k.goal >= 20,
+        "Kiln Day is set up when it is made, with its real amount: " .. k.desc)
       T:QuestProgress(k)
       ck(k.deliver[1][1] == "mn_brick" or k.deliver[1][1] == "mn_glass", "Kiln Day: Bricks or Glass")
+      for _, t in ipairs({ daily["Kiln Day"], daily["Smelter's Shift"] }) do
+        ck(not t[2]:find("%s", 1, true), "a template whose goal is not the amount has no number: " .. t[2])
+      end
       local b = mk("Smelter's Shift")
+      ck(b.deliver and b.desc:find(T.Commas(b.deliver[1][2]) .. " ", 1, true), "Smelter's Shift names its real amount when it is made: " .. b.desc)
       T:QuestProgress(b)
       ck(b.deliver[1][1] == "mn_bar_copper" or b.deliver[1][1] == "mn_bar_tin" or b.deliver[1][1] == "mn_bar_bronze", "Smelter's Shift: bars of a tier reached: " .. b.deliver[1][1])
       local h = mk("Deep Haul")
@@ -187,9 +253,77 @@ def check(seed, load_addon):
       local junk = mk("Stonemason's Order"); junk.deliver = { { "nothing", -3 } }
       T:QuestProgress(junk)
       ck(junk.deliver[1][1] == "mn_cutstone", "a broken delivery is set up again")
+      -- an amount saved as a string is read as a number, and nothing breaks
+      local junk2 = mk("Stonemason's Order"); junk2.deliver, junk2.goal = { { "mn_cutstone", "5" } }, 5
+      s.mats.mn_cutstone = 9
+      local okJ, pJ = pcall(T.QuestProgress, T, junk2)
+      ck(okJ and pJ == 5 and junk2.deliver[1][2] == 5, "a string amount reads as a number: " .. tostring(pJ))
+      local okC = pcall(T.ClaimQuest, T, junk2)
+      ck(okC and junk2.claimed and s.mats.mn_cutstone == 4, "and the quest can be claimed")
+      local junk3 = mk("Stonemason's Order"); junk3.deliver = { { "mn_cutstone", "7" } }
+      local daily0 = db.quests.daily
+      db.quests.daily = { junk3 }
+      ck(pcall(T.QuestsReady, T), "the Quests page's count still reads a string amount")
+      db.quests.daily = daily0
+      local jcm = { tier = 1, build = { mats = { { "mn_cutstone", "40" }, { "mn_brick", 80 } } } }
+      local okB, doneB = pcall(T.CommissionBuildDone, T, jcm)
+      ck(okB and doneB == false and jcm.build.mats[1][2] == 40, "a Commission part with a string amount reads too")
+      -- a delivery the cat holds the goods for lapses at the reset, and chat says why
+      local lap = mk("Stonemason's Order")
+      s.mats.mn_cutstone = lap.goal
+      local said = {}
+      local print0 = T.Print
+      T.Print = function(_, msg) said[#said + 1] = tostring(msg) end
+      local okP = pcall(T.FaireBountyPayout, T, { lap }, "20260101", 1, 1)
+      T.Print = print0
+      local lapLine
+      for _, line in ipairs(said) do if line:find("lapsed", 1, true) then lapLine = line end end
+      ck(okP and not lap.claimed and s.mats.mn_cutstone == lap.goal, "a delivery is not paid out at the reset")
+      ck(lapLine and lapLine:find("Stonemason's Order", 1, true) and lapLine:find("goods stay in your Bag", 1, true), "chat says it lapsed: " .. tostring(lapLine))
+      ck(lapLine and not lapLine:find("!", 1, true) and not lapLine:find("\226\128\148", 1, true), "plain text")
       -- the boosts put them on the board
       ck(T:TestBoost("minequests") and T.QUEST_DELIVERY[db.quests.daily[1].counter], "boost: mine quests up")
       ck(T:TestBoost("minequestgoods") and T:QuestProgress(db.quests.daily[1]) == db.quests.daily[1].goal, "boost: the goods for them")
+      -- the bounty's tooltip on the Quests page: a delivery is never paid at the reset
+      do
+        if not (T.window and T.window:IsShown()) then T:ToggleWindow() end
+        local qw = T.window
+        qw:SelectTab(qw.TAB_QUESTS)
+        qw:Refresh()
+        local dRow
+        for _, rw in ipairs(qw.questRows or {}) do
+          if rw.quest and T.QUEST_DELIVERY[rw.quest.counter] then dRow = dRow or rw end
+        end
+        ck(dRow and dRow.scripts.OnEnter, "a delivery bounty on the Quests page")
+        local function tip(rw)
+          local lines = {}
+          local a1 = GameTooltip.AddLine
+          GameTooltip.AddLine = function(_, t) lines[#lines + 1] = tostring(t) end
+          pcall(rw.scripts.OnEnter, rw)
+          GameTooltip.AddLine = a1
+          return table.concat(lines, "\n")
+        end
+        if dRow then
+          local tt = tip(dRow)
+          ck(tt:find("not paid out at the daily reset", 1, true) and not tt:find("It is paid out for you then", 1, true), "its tooltip says it is not paid at the reset: " .. tt)
+        end
+        -- a reroll into a delivery names its real amount in chat
+        db.quests.daily = { T.QuestMakeDaily(daily["Deep Haul"], db, 1), T.QuestMakeDaily(daily["Deep Haul"], db, 2), T.QuestMakeDaily(daily["Deep Haul"], db, 3) }
+        local rr = T.QuestDailyPool
+        T.QuestDailyPool = function() local p = {}; for i, t in ipairs(Q.daily) do if t[1] == "Kiln Day" then p[1] = i end end; return p end
+        local saidR = {}
+        local print1 = T.Print
+        T.Print = function(_, msg) saidR[#saidR + 1] = tostring(msg) end
+        T:FaireBountyState().freeDay = nil
+        clear()
+        local okR, whyR = pcall(T.RerollBounty, T, 1)
+        if not okR or not whyR then saidR[#saidR + 1] = "reroll: " .. tostring(whyR) .. " " .. tostring(select(2, T:CanRerollBounty(1))) end
+        T.Print, T.QuestDailyPool = print1, rr
+        local nq = db.quests.daily[1]
+        ck(okR and nq.name == "Kiln Day", "rerolled into Kiln Day: " .. tostring(nq.name) .. " " .. tostring(saidR[#saidR]))
+        local line = saidR[#saidR] or ""
+        ck(nq.deliver and line:find(T.Commas(nq.deliver[1][2]) .. " ", 1, true) and nq.deliver[1][2] >= 20, "the reroll line names the real amount: " .. line)
+      end
 
       ------------------------------------------------ Weekly Commissions: Building materials
       local st = T:CommissionState()
@@ -218,7 +352,8 @@ def check(seed, load_addon):
         coins, _, seals = T:CommissionReward(cm)
         ck(coins == math.floor(T1.coins * 1.5 + 0.5) and seals == T1.seals + 2, "with the provisions too: +2 Seals, 50% more")
       end
-      ck(T:TestBoost("minecommbuild") or true, "boost: building materials in")
+      for _, c2 in ipairs(list) do if c2.build then c2.build.done = false end end
+      ck(T:TestBoost("minecommbuild") and cm.build.done == true and cm.build.by == db.class, "boost: building materials in")
 
       ------------------------------------------------ guild work orders
       local seenO = {}
@@ -278,6 +413,7 @@ def check(seed, load_addon):
       ck(db.coins == d0, "nothing per block")
       -- achievements: one per layer, no TapCoins of their own
       ck(#MN.ACHIEVEMENTS == 7, "seven layer achievements")
+      for _, a in ipairs(MN.ACHIEVEMENTS) do ck(not a.desc:find("in the mine%.$"), "plain achievement text: " .. a.desc) end
       db.mine.stats.blocks = 10
       for L = 1, 7 do db.mine.reached[L] = true end
       d0 = db.coins
@@ -319,10 +455,23 @@ def check(seed, load_addon):
       local _, _, px5 = T.LeaderboardParseExtra(text .. ".77.88")
       ck(px5 and px5.dig and px5.dig[2] == 4321 and #px5.dig == 2, "more mine numbers from a later version are skipped")
       ck(T.LeaderboardParseExtra(text:gsub("4321$", "x")) == nil or select(3, T.LeaderboardParseExtra(text:gsub("4321$", "x"))).dig == nil, "a broken mine field is never read")
-      -- how a 1.8.0 client reads it: its own parser takes the sixth field and stops at the next ";"
-      local rest = text:match("^L2;[^;]+;%d+;[%d%.]+;[%de]+;[%d%.]+(.*)$")
-      local yt = rest:match("^;([%d%.]+)")
-      ck(yt and not yt:find(";") and #yt <= 120 and select(2, yt:gsub("%.", "")) == 4, "an older client reads only the Tycoon numbers: " .. tostring(yt))
+      -- how a 1.8.0 client reads it: its own parser (Leaderboard.lua as released, from git) on the new message
+      ck(OLD_LB, "the 1.8.0 Leaderboard.lua (git tag mine-M4-start) to read the new message with")
+      if OLD_LB then
+        local chunk = assert(loadstring(OLD_LB, "Leaderboard.lua 1.8.0"))
+        local old = setmetatable({}, { __index = T })
+        chunk("TapCatForever", old)
+        ck(old.LeaderboardParseExtra ~= T.LeaderboardParseExtra, "the old parser was loaded")
+        local on, ots, ox = old.LeaderboardParseExtra(text)
+        ck(on == "Mina-Forever" and ots == 1700000000 and ox and ox.y and #ox.y == 5 and ox.dig == nil, "a 1.8.0 client reads the new message, Tycoon numbers and all")
+        for i = 1, 5 do ck(ox and ox.y and x.y and ox.y[i] == x.y[i] or not x.y, "the same Tycoon number " .. i) end
+        local _, _, ox2 = old.LeaderboardParseExtra(t2)
+        ck(ox2 and ox2.y and ox2.y[1] == 0 and ox2.g == x2.g, "and the one with zeros for Tycoon numbers")
+      else
+        local rest = text:match("^L2;[^;]+;%d+;[%d%.]+;[%de]+;[%d%.]+(.*)$")
+        local yt = rest:match("^;([%d%.]+)")
+        ck(yt and not yt:find(";") and #yt <= 120 and select(2, yt:gsub("%.", "")) == 4, "an older client reads only the Tycoon numbers: " .. tostring(yt))
+      end
       local boards = {}
       for _, pb in ipairs(T.LB_PROF_BOARDS) do boards[pb[1]] = pb end
       ck(boards.minedeep and boards.mineblocks, "two new boards")
