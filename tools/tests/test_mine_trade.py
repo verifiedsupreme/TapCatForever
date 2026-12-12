@@ -139,18 +139,18 @@ def check(seed, load_addon):
         local ra = MN.RecipeAsks()
         ck(T:MineLeftover("mn_mortar") == 0 and T:MineLeftover("mn_tile") == 0 and T:MineLeftover("mn_soil") == 0,
           "Mortar, Glazed Tile and Potting Soil are made on purpose: never leftovers")
-        ck((asked.mn_diamond or 0) >= 1 and T:MineLeftover("mn_diamond") == 9, "a Miner's Statue not built yet keeps its Diamond: " .. T:MineLeftover("mn_diamond"))
-        ck(ra.mn_citrine == 1 and T:MineLeftover("mn_citrine") == 9, "the Miner's Lamp Helm keeps a Citrine")
+        ck((asked.mn_diamond or 0) >= 1 and T:MineLeftover("mn_diamond") == 8, "a Miner's Statue not built yet keeps its Diamond (and Diamond Ice one): " .. T:MineLeftover("mn_diamond"))
+        ck(ra.mn_citrine == 2 and T:MineLeftover("mn_citrine") == 8, "the Miner's Lamp Helm and Citrine Lemon keep a Citrine each")
         ck(ra.mn_salt >= 100 and T:MineLeftover("mn_salt") == 0, "the Salted Armor Kit and the salted dishes keep Rock Salt")
         ck(ra.mn_worm == 5 and T:MineLeftover("mn_worm") == 5, "Earthworm Bait keeps one bait's worth of Earthworms")
-        ck(ra.mn_moonstone == 2 and (asked.mn_moonstone or 0) >= 2 and T:MineLeftover("mn_moonstone") == 10 - asked.mn_moonstone, "Moonstone Spellthread keeps two Lesser Moonstones")
+        ck(ra.mn_moonstone == 4 and (asked.mn_moonstone or 0) >= 2 and T:MineLeftover("mn_moonstone") == 10 - asked.mn_moonstone, "Moonstone Spellthread and Moonstone Silver keep two Lesser Moonstones each")
         ck(ra.mn_sapphire == 1 and T:MineLeftover("mn_sapphire") == 9, "Sapphire Blue keeps a Blue Sapphire")
         -- the decor's cost counts until the camp has one; a piece whose blueprint is still in a chest asks nothing
         ck(not (sv.bp and sv.bp.brick_path) and (asked.mn_brick or 0) >= 10, "the Flower Bed asks for its Bricks")
         sv.decor = sv.decor or {}
         sv.decor.miner_statue = 1
         asked = T:MineAsked()
-        ck((asked.mn_diamond or 0) == 0 and T:MineLeftover("mn_diamond") == 10, "once the statue stands, its Diamond is free")
+        ck((asked.mn_diamond or 0) == 1 and T:MineLeftover("mn_diamond") == 9, "once the statue stands, its Diamond is free (Diamond Ice keeps one)")
         sv.decor.miner_statue = nil
         local bricks0 = asked.mn_brick or 0
         sv.bp = sv.bp or {}
@@ -159,8 +159,8 @@ def check(seed, load_addon):
         ck((asked.mn_brick or 0) >= bricks0 + 30, "a blueprint found: the Brick Path asks for its Bricks too")
         sv.bp.brick_path = nil
         gold, n = T:MineSellLeftovers()
-        ck(s.mats.mn_mortar == 10 and s.mats.mn_tile == 10 and s.mats.mn_soil == 10 and s.mats.mn_salt == 10 and s.mats.mn_diamond == 1
-          and s.mats.mn_citrine == 1 and s.mats.mn_worm == 5, "Sell leftovers keeps them")
+        ck(s.mats.mn_mortar == 10 and s.mats.mn_tile == 10 and s.mats.mn_soil == 10 and s.mats.mn_salt == 10 and s.mats.mn_diamond == 2
+          and s.mats.mn_citrine == 2 and s.mats.mn_worm == 5, "Sell leftovers keeps them: " .. tostring(s.mats.mn_diamond) .. " " .. tostring(s.mats.mn_citrine))
         sv.camp.smelter, sv.camp.kiln, sv.camp.mason = camp0[1], camp0[2], camp0[3]
         for L = 2, 4 do sv.reached[L] = nil end
         sv.stats.blocks = 0
