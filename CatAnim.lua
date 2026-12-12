@@ -6,8 +6,9 @@
 --   scroll     { kind = "scroll", sprite = "a_stars", mask = VEC key | regions = { "body", "head", "paws" },
 --                scale, vx, vy }                                               a tile drifting inside a shape
 --   particles  { kind = "particles", sprite, n, box = { x0, y0, x1, y1 }, vx = { lo, hi }, vy = { lo, hi },
---                life = { lo, hi }, size = { lo, hi }, color2, sway, spin, grow }  rising embers, snow, leaves...
+--                life = { lo, hi }, size = { lo, hi }, color2, sway, spin, grow, fade }  rising embers, snow, leaves...
 --                (1.8.0) fade = { in, out }: fade in until that part of the life, fade out after (default { 0.15, 0.6 });
+--                a plain number fade = f fades over the last f of its life (the same as { 0.15, 1 - f });
 --                ease = k: the colour reaches color2 at that part of the life and then holds (default 1)
 --   glint      { kind = "glint", sprite, n, spots = { { x0, y0, x1, y1 }, ... }, life, size, gap = { lo, hi } }
 --   hue        { kind = "hue", target = "fur" | "pattern", speed }               colour cycling
@@ -230,7 +231,9 @@ KIND.particles = function(self, L, ctx)
     list[i] = { t = t, age = -life * (i - 1) / n, life = life }
   end
   local c1, c2 = L.color or { 1, 1, 1 }, L.color2
-  local fin, fout = (L.fade or {})[1] or 0.15, (L.fade or {})[2] or 0.6
+  local fin, fout = 0.15, 0.6
+  if type(L.fade) == "table" then fin, fout = L.fade[1] or fin, L.fade[2] or fout
+  elseif type(L.fade) == "number" then fout = 1 - L.fade end
   local ease = L.ease or 1
   return { update = function(st, now, dt)
     local s = self.size / CANVAS

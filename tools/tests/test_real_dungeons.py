@@ -76,13 +76,12 @@ def check(seed, load_addon):
       local f = T:CreateCompendium(); f:Show()
       f.cat = "real"; f.filter = "all"; f:Refresh()
       ck(f.realView and f.realView:IsShown(), "Real Dungeons page")
-      -- (1.8.0) every dungeon has a set now, so the rows run onto a second page
+      -- (1.8.0) every dungeon has a set now, and the WoW: Forever dungeons' sets add rows, so the list runs onto more pages
       local names = {}
-      for page = 1, 3 do
-        f.page = page; f:Refresh()
-        if f.page == page then
-          for _, rw in ipairs(f.realView.rows) do if rw:IsShown() then names[#names + 1] = rw.name:GetText() end end
-        end
+      for p = 1, 10 do
+        f.page = p; f:Refresh()
+        if f.page ~= p then break end
+        for _, rw in ipairs(f.realView.rows) do if rw:IsShown() then names[#names + 1] = rw.name:GetText() end end
       end
       f.page = 1; f:Refresh()
       local joined = table.concat(names, ", ")

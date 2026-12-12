@@ -110,8 +110,73 @@ def check(seed, load_addon):
         end
       end
       local nDungeon = 0
-      for _, d in ipairs(T.COSMETIC_SETS) do if not d.prof and not d.chest and not d.faire then nDungeon = nDungeon + 1 end end   -- (1.8.0) the Darkmoon Carnival set is the Faire's
+      for _, d in ipairs(T.COSMETIC_SETS) do if not d.prof and not d.chest and not d.faire and not d.foreverDungeon then nDungeon = nDungeon + 1 end end   -- (1.8.0) the Darkmoon Carnival set is the Faire's; (1.8.x) the Forever dungeons' sets below
       ck(nSets == ''' + str(len(SETS)) + r''' and nDungeon == ''' + str(len(SETS)) + r''', "every dungeon set: " .. nSets .. " / " .. nDungeon)
+
+      -- 1b. (1.8.x) WoW: Forever's own dungeons' sets (foreverDungeon instead of zone): 6 pieces in 6 slots,
+      -- each naming a real boss of that dungeon (the helm its last boss), given whole for finishing it
+      -- (never an Adventure drop), and their source line names the dungeon's last boss. Every shipped
+      -- one, and a stand-in for one key so the checks run while none has shipped.
+      local function checkForever(def)
+        local key = def.key
+        local fd = T.FOREVER_DUNGEON_BY_KEY[def.foreverDungeon or ""]
+        ck(fd and not def.zone and def.realDungeon == def.foreverDungeon, key .. ": a WoW: Forever dungeon's set with no Adventure zone: " .. tostring(def.foreverDungeon))
+        if not fd then return end
+        local bossOk = { [fd.last.name] = true }
+        for _, n in ipairs(fd.bosses) do bossOk[n] = true end
+        for _, n in ipairs(fd.last.alt or {}) do bossOk[n] = true end
+        ck(#def.items == 6, key .. ": 6 pieces")
+        local slots = {}
+        for _, it in ipairs(def.items) do
+          slots[it.slot] = true
+          ck(not ids[it.id], "unique item id " .. it.id); ids[it.id] = true
+          ck(not names[it.name], "unique item name " .. it.name); names[it.name] = true
+          ck(it.source == "set" and it.set == key and it.realDungeon == fd.key, key .. ": " .. it.id .. " is a real dungeon reward")
+          ck(bossOk[it.bossName], key .. ": " .. tostring(it.bossName) .. " is a boss of " .. fd.name)
+          if it.slot == "head" then ck(it.bossName == fd.last.name, key .. ": the helm comes from the last boss") end
+          for _, list in pairs(T.BOSS_COSMETICS) do for _, id in ipairs(list) do ck(id ~= it.id, key .. ": " .. it.id .. " is not an Adventure drop") end end
+          local how = table.concat(T:HowToGet(it), " | ")
+          ck(how:find("In WoW: defeat the last boss of " .. fd.name .. " (" .. fd.last.name .. ")", 1, true) and not how:find("Adventure:", 1, true),
+            "how to get " .. it.id .. " names " .. fd.name .. "'s last boss: " .. how)
+          ck(how:find(def.name .. " set (", 1, true) and how:find("cosmetic only", 1, true), "set line for " .. it.id .. ": " .. how)
+          ck(not how:find("!", 1, true) and not it.name:find("!", 1, true), "no exclamation marks: " .. it.id)
+          ck(T.SLOT_BY_KEY[it.slot], key .. ": real slot " .. it.slot)
+        end
+        for _, s in ipairs({ "head", "shoulder", "chest", "back", "main", "effect" }) do ck(slots[s], key .. " has a " .. s .. " piece") end
+        ck(T.CosmeticSetTag(def) == "WoW: " .. (fd.short or fd.name), key .. ": Item Sets tag " .. tostring(T.CosmeticSetTag(def)))
+      end
+      local nForever = 0
+      for _, d in ipairs(T.COSMETIC_SETS) do if d.foreverDungeon then nForever = nForever + 1; checkForever(d) end end
+      do
+        local fake = T.AddCosmeticSet({ key = "fdtest", name = "Test Thane", foreverDungeon = "thanes", pieces = {
+          { id = "set_fdtest_head", slot = "head", art = "scholo_head", name = "Test Thane Helm", rarity = 4, icon = "INV_Helmet_01", boss = "Durgen Dirgehammer" },
+          { id = "set_fdtest_shoulder", slot = "shoulder", art = "scholo_shoulder", name = "Test Thane Shoulders", rarity = 4, icon = "INV_Shoulder_02", boss = "Faldrim Anvilmar" },
+          { id = "set_fdtest_chest", slot = "chest", art = "scholo_chest", name = "Test Thane Chest", rarity = 4, icon = "INV_Chest_Plate01", boss = "Magmatus" },
+          { id = "set_fdtest_back", slot = "back", art = "scholo_back", name = "Test Thane Cape", rarity = 4, icon = "INV_Misc_Cape_01", boss = "Plunder" },
+          { id = "set_fdtest_main", slot = "main", art = "scholo_main", name = "Test Thane Hammer", rarity = 4, icon = "INV_Hammer_01", boss = "Faldrim Anvilmar" },
+          { id = "set_fdtest_effect", slot = "effect", art = "scholo_effect", name = "Test Thane Aura", rarity = 4, icon = "Spell_Fire_Fire", boss = "Magmatus" } } })
+        checkForever(fake)
+        local nb = 0
+        for _ in pairs(T.BOSS_COSMETICS) do nb = nb + 1 end
+        ck(nb == 6 and not T.BOSS_COSMETICS["Durgen Dirgehammer"], "a Forever set adds no Adventure drops")
+        -- a set naming a boss of another dungeon fails the check
+        local nFail = #fails
+        local wrong = { key = "fdwrong", foreverDungeon = "thanes", realDungeon = "thanes", name = "Wrong", items = {
+          { id = "set_fdwrong_head", slot = "head", name = "Wrong Helm", source = "set", set = "fdwrong", realDungeon = "thanes", bossName = "Nanaya", word = "helm" } } }
+        T.COSMETIC_SET_BY_KEY.fdwrong = wrong
+        checkForever(wrong)
+        ck(#fails > nFail, "a piece naming another dungeon's boss is caught")
+        for i = #fails, nFail + 1, -1 do if fails[i] ~= "a piece naming another dungeon's boss is caught" then table.remove(fails, i) end end
+        T.COSMETIC_SET_BY_KEY.fdwrong = nil
+        -- take the stand-in out again
+        for _, it in ipairs(fake.items) do
+          T.ITEMS[it.id] = nil
+          for i = #T.ITEM_LIST, 1, -1 do if T.ITEM_LIST[i] == it then table.remove(T.ITEM_LIST, i) end end
+        end
+        for i = #T.COSMETIC_SETS, 1, -1 do if T.COSMETIC_SETS[i] == fake then table.remove(T.COSMETIC_SETS, i) end end
+        T.COSMETIC_SET_BY_KEY.fdtest = nil
+      end
+      _G.__nForever = nForever
       local nBoss = 0
       for b, list in pairs(T.BOSS_COSMETICS) do nBoss = nBoss + 1; ck(#list >= 1, "boss list not empty: " .. b) end
       ck(nBoss == 6, "6 Molten Core bosses give a set piece in Adventure: " .. nBoss)
@@ -205,5 +270,5 @@ def check(seed, load_addon):
     if r:
         raise AssertionError("art sets section:\n" + r)
     g = lua.globals()
-    print("art sets section (%d sets x 6 pieces, %d from real dungeons and Molten Core's 6 bosses in BOSS_COSMETICS, Compendium set lines, budget, most textures: %s; %d shoulder icons with drawings for %d items, Gear page cat): all checks passed"
-          % (len(SETS), len(SETS) - 1, g.__worst, g.__nShoulderIcons, g.__nShoulderItems))
+    print("art sets section (%d sets x 6 pieces, %d from real dungeons and Molten Core's 6 bosses in BOSS_COSMETICS, %d WoW: Forever dungeon sets and a stand-in, Compendium set lines, budget, most textures: %s; %d shoulder icons with drawings for %d items, Gear page cat): all checks passed"
+          % (len(SETS), len(SETS) - 1, g.__nForever, g.__worst, g.__nShoulderIcons, g.__nShoulderItems))

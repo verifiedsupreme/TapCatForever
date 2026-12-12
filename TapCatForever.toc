@@ -63,6 +63,16 @@ Sets\CorsairsPlunder.lua
 Sets\DragonsHoard.lua
 Sets\Vaultkeeper.lua
 Sets\DarkmoonFaire.lua
+Sets\HallOfThanes.lua
+Sets\RuinsOfLordaeron.lua
+Sets\ExcavationSite.lua
+Sets\CityOfDalaran.lua
+Sets\DrownedCity.lua
+Sets\KroldokStronghold.lua
+Sets\AlcazMasquerade.lua
+Sets\BlackmawHold.lua
+Sets\ShapersTerrace.lua
+Sets\HalfPintTavern.lua
 Abilities.lua
 SpellKitData.lua
 CustomGear.lua

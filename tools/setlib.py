@@ -87,6 +87,7 @@ def glow_fallback(col, path, shape="ring"):
 def build(SET, out=None, work=None):
     """renders every piece and layer of SET. out=None writes into the addon (Art/v, Art, Sets);
     out=DIR writes DIR/v/*.tga, DIR/<art>.tga and DIR/<Lua>.lua instead. Returns the Lua file path."""
+    assert not (SET.get("zone") and SET.get("foreverDungeon")), "a set has a zone (Adventure) or a foreverDungeon, not both"
     art_dir = os.path.join(out, "v") if out else os.path.join(ROOT, "Art", "v")
     pix_dir = out if out else os.path.join(ROOT, "Art")
     lua_dir = out if out else os.path.join(ROOT, "Sets")
@@ -145,7 +146,9 @@ def build(SET, out=None, work=None):
         # (1.7.0) a crafted set (a profession's long chase): no zone or bosses, its recipes are in ProfSets.lua
         # (1.7.12) a chest set: no zone, bosses or recipes; chests of its rarity drop its pieces (Core.lua TCF:RollItem)
         # (1.8.0) a Faire set: Sayge's Darkmoon Deck gives its pieces (Faire.lua, FaireContent.lua)
-        for k in ("prof", "spec", "title", "chest", "faire"):
+        # (1.8.x) a WoW: Forever dungeon's set: foreverDungeon (a key of TCF.FOREVER_DUNGEONS in
+        # RealDungeons.lua) instead of zone; given whole for finishing that dungeon, pieces name its real bosses
+        for k in ("prof", "spec", "title", "chest", "faire", "foreverDungeon"):
             if SET.get(k): body[k] = SET[k]
         f.write("TCF.AddCosmeticSet(%s)\n" % lua(body))
     print("set %s: %d pieces, %d textures -> %s" % (SET["key"], len(pieces), len(vec), path))

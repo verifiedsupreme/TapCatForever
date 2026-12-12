@@ -176,16 +176,28 @@ def check(seed, load_addon):
           end
         end
        else
-        local zoneBosses = {}
+        local zoneBosses, nBosses = {}, 0
         for _, t in ipairs(T.TIERS) do if t.key == def.zone then for _, b in ipairs(t.bosses) do zoneBosses[b[1]] = true end end end
-        ck(next(zoneBosses), def.key .. ": zone " .. tostring(def.zone) .. " is an Adventure zone")
-        local seen, nZone = {}, 0
-        for _ in pairs(zoneBosses) do nZone = nZone + 1 end
-        -- one piece per boss; a zone with fewer than 6 Adventure bosses (The Stockade has 3) shares them out evenly
-        local share = nZone > 0 and nZone < 6 and math.ceil(6 / nZone) or 1
+        -- (1.8.x) a WoW: Forever dungeon's set: no Adventure zone, its pieces name that dungeon's real
+        -- bosses (RealDungeons.lua TCF.FOREVER_DUNGEONS). A dungeon with fewer than 6 bosses repeats some.
+        local fd = def.foreverDungeon and T.FOREVER_DUNGEON_BY_KEY[def.foreverDungeon]
+        if def.foreverDungeon then
+          ck(fd and not def.zone, def.key .. ": foreverDungeon " .. tostring(def.foreverDungeon) .. " is a WoW: Forever dungeon, with no zone")
+          for _, n in ipairs(fd and fd.bosses or {}) do zoneBosses[n] = true end
+          for _, n in ipairs(fd and fd.last.alt or {}) do zoneBosses[n] = true end
+          if fd then zoneBosses[fd.last.name] = true end
+        else
+          ck(next(zoneBosses), def.key .. ": zone " .. tostring(def.zone) .. " is an Adventure zone")
+        end
+        for _ in pairs(zoneBosses) do nBosses = nBosses + 1 end
+        local seen, nSeen = {}, 0
+        local share = (not fd and nBosses > 0 and nBosses < 6) and math.ceil(6 / nBosses) or 1
         for _, it in ipairs(def.items) do
-          ck(it.bossName and zoneBosses[it.bossName], def.key .. ": " .. it.id .. " comes from a boss of the zone (" .. tostring(it.bossName) .. ")")
-          ck((seen[it.bossName or "?"] or 0) < share, def.key .. ": one piece per boss"); seen[it.bossName or "?"] = (seen[it.bossName or "?"] or 0) + 1
+          ck(it.bossName and zoneBosses[it.bossName], def.key .. ": " .. it.id .. " comes from a boss of the " .. (fd and "dungeon" or "zone") .. " (" .. tostring(it.bossName) .. ")")
+          -- one piece per boss; a zone with fewer than 6 Adventure bosses (The Stockade has 3) shares them out evenly
+          if not fd then ck((seen[it.bossName or "?"] or 0) < share, def.key .. ": one piece per boss") end
+          if not seen[it.bossName or "?"] then nSeen = nSeen + 1 end
+          seen[it.bossName or "?"] = (seen[it.bossName or "?"] or 0) + 1
           ck(it.id:find("^set_" .. def.key .. "_"), def.key .. ": item ids start with set_" .. def.key .. "_")
           ck(it.slot == "effect" or T.VEC["cos:" .. it.art .. ":f"], def.key .. ": drawing for " .. it.id)
           ck(not it.name:find("!", 1, true), def.key .. ": plain name " .. it.name)
@@ -194,6 +206,13 @@ def check(seed, load_addon):
           for _, L in ipairs(layers) do
             ck(not L.n or L.n <= 8, def.key .. ": at most 8 particles a layer on " .. it.id)
             ck(not L.keys or #L.keys <= 4, def.key .. ": at most 4 flipbook frames on " .. it.id)
+          end
+        end
+        if fd then
+          -- as many different bosses as the dungeon allows, and the helm from its last boss
+          ck(nSeen >= math.min(#def.items, nBosses - #(fd.last.alt or {})), def.key .. ": pieces spread over the dungeon's bosses (" .. nSeen .. ")")
+          for _, it in ipairs(def.items) do
+            if it.slot == "head" then ck(it.bossName == fd.last.name, def.key .. ": the helm comes from the last boss, " .. fd.last.name) end
           end
         end
        end
