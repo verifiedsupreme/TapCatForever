@@ -416,7 +416,10 @@ def check(seed, load_addon):
       end
       for _, f in ipairs({ v.grid, v.holder }) do
         local orig = f.SetPoint
-        f.SetPoint = function(self, a, rel, b, x, y) self._pt = { x or 0, y or 0 }; if orig then return orig(self, a, rel, b, x, y) end end
+        -- (one table each, filled again on every call: the recorder makes no garbage of its own, so the
+        -- garbage checks below count only the mine's)
+        local pt = {}
+        f.SetPoint = function(self, a, rel, b, x, y) pt[1], pt[2] = x or 0, y or 0; self._pt = pt; if orig then return orig(self, a, rel, b, x, y) end end
       end
       v.fR, v.fC = nil, nil   -- (the grid is placed again on the next frame)
       win:SetCompact(true)
@@ -500,8 +503,9 @@ def check(seed, load_addon):
         kb0 = collectgarbage("count")
         for _ = 1, 40 do frame(0.033) end
         kb1 = collectgarbage("count")
-        -- (4 KB for the readout as the hovered cell changes, and up to 1 KB for the panel's refresh once a
-        -- second while the cat's place changes what it says)
+        -- (measured 0.6 to 3 KB over many seeds: the readout as the hovered cell changes, the panel's refresh
+        -- once a second while the cat's place changes what it says, and now and then a chunk made the first
+        -- time the view reaches it. The grid's SetPoint recorder above reuses its table, so it adds nothing.)
         ck(kb1 - kb0 < 5, string.format("a walking cat makes (almost) no garbage: %.2f KB", kb1 - kb0))
       end
 
