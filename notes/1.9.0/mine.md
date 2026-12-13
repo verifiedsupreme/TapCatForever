@@ -66,6 +66,10 @@
 - The Journal's last tab, the Claim Log, writes your finds down in plain lines, such as "Day 47. Your Mage cat broke into the Magma Halls."
 - The Pick Ladder shows the curio set you are closest to finishing, and its button opens the Journal.
 - Come back after a week or more away and the mine opens with a short welcome back card: where your cat is, what your next pick still needs and the curio set closest to done, with buttons to go back to the face or open the Pick Ladder. Nothing piles up or runs out while you are away.
+- Once the Deep Anvil stands, you can place Cart Stops in your tunnels, up to 12 of them. Each one takes 60 Cut Stone and 30 Thorium Bars from the Bag of the cat that places it. Choose the little ore cart on the side panel and right-click a spot near your cat that has a floor under it, the way you place a lamp. Right-click a stop to pick it up again, and everything it cost comes back.
+- Go to camp then becomes Go to...: a short list of the camp, the face you last dug at and every Cart Stop, each with its row and layer. Choose one and your cat rides there for free in 2 seconds at most, however far away it is. Back to the face still works as before.
+- Your camp grows into a town as you build it, on the grass west of the mine mouth, past the Curio Cabinet. With the Clay Furnace, the Kiln, the Mason's Bench and the Timber Cabin it becomes a Hamlet, with a well, a second cabin and a cart track. The Stone Lodge, the Dwarven Forge and 6 decor pieces make it a Claim Town, with a market stall, a lamp-lit cobbled street and a chapel. The Deep Anvil, 3 Cart Stops and 12 decor pieces make it a Boomtown, with a lift tower over the mine mouth and a saloon. Reaching Deep 5 with 20 decor pieces makes it a Deep City, with stone halls, a big forge glow and banners.
+- The town is for looks. It costs nothing more and never takes anything away: once it has grown, it stays, even if you pick your Cart Stops up again. The camp picture on the side panel and on the Professions page grows with it, its little tag says what your camp is now, and the camp's Build tab says what the next stage needs.
 
 ## For the developer
 
@@ -1010,3 +1014,67 @@ The bot now digs over to every curio sparkle its light shows (as a player would;
 - **Old Curios sell** for 1 second of income each (the Topsoil's price), like every other mine good; the display cases' costs (5 and 15 Old Curios) are first guesses.
 - **The Wonders' place and hint** (near the mouth's columns, and the row told once you reach the layer) make them easy to find on purpose; they could be hidden further out.
 - **The curio rate**: one every 3.8 to 3.9 minutes for the bot (above), with about one curio in every chunk. A player who leaves the sparkles alone finds fewer; fewer or more curios a chunk is one number (`MN.ChunkCurio` places one).
+
+### The endless mine, steps 8 and 10: Cart Stops and the camp growing into a town
+
+The proposal's build steps 8 (section 3.6, Cart Stops with the Deep Anvil) and 10 (section 3.5, the camp stages, looks only). With these, every build step of the proposal is in.
+
+#### Files
+
+- `MineStops.lua` (new, frame-free, TOC after `MineJournal.lua`): Cart Stops (`MN.StopsOpen`, `MN.StopCount`, `MN.StopAt`, `MN.StopIndex`, `MN.CellRC`, `MN.StopAdd`, `MN.StopRemove`, `MN.StopCostText`, `Miner:Ride`), the town (`MN.TOWN`, `MN.DecorCount`, `MN.TownStage`, `MN.TownMet`, `MN.TownMissing`, `MN.TownLine`, `MN.TownCheck`), its hooks (`MN.OnProjectDone`, `Miner:Reach`, `Miner:Break`), the save (`MN.StopsDefaults`, `MN.StopsRepair`; `MN.CampDefaults` starts the town again) and the boosts.
+- `UI_MineTown.lua` (new, TOC after `UI_MineJournal.lua`): the fifth thing to place and the item layout (`UM.LayoutItems`), the readout over a stop, the Go to list (`UM.BuildGoList`, `UM.OpenGo`, `UM.CloseGo`, `UM.GoChoose`, `UM.GoCampButton`), the floats, the town on the surface (`UM.BuildTown`, `UM.PlaceTown`, `UM.TOWN_PIECES`, `UM.TownAt`), the camp picture's town (`UM.PIC_TOWN`) and its tag.
+- Hooks in the files already there: `MineData.lua` (`MN.PLACE`'s fifth row, `stop`, with a `cost` table, and `MN.STOP_MAX`), `Mine.lua` (`CantPlace`, `Place` and `PickUp` take a `cost` table and the stop's rules), `MineSave.lua` (defaults and repair; an `"s"` in `sv.items`), `UI_Mine.lua` (`UM.PROPS` has `rail`, `cartstop`, `street`; a cell holding `"s"` draws the cart; the back layer is `v.backLayer`), `UI_MineCamp.lua` (`UM.CAMP_ART` has the eight town pieces; the Build tab's line is `MN.TownLine`), `UI_MinePanel.lua` (the stop's button, count and tooltip; the camp tag is `v.campTagText`).
+
+#### Cart Stops (proposal 3.6)
+
+- Closed until the Deep Anvil stands (`MN.StopsOpen`): until then the side panel shows the four things to place as before (42 px, 50 apart) and Go to camp rides to the camp and opens it, as before. Then a fifth button, the Cart Stop (the five at 36 px, 40 apart; the compact HUD likewise), with its count ("3/12") and greyed when this cat can't pay for one.
+- Placing is the lamp's right-click: within 2 cells, an open cell with nothing placed in it, plus: the Deep Anvil (`locked`), at most 12 (`max`), a floor under it or a ladder in the cell below (`floor`, so the cat can stand where it rides to), and 60 Cut Stone and 30 Thorium Bars in the placing cat's Bag (`cost`). The cell gets `"s"` in `sv.items`, and `sv.stops` lists the cell keys in the order placed. A stop never blocks the tunnel (`Claim:Way` only stops at a filled cell). Right-click a stop to pick it up: its cost goes back into the Bag of the cat that picks it up (any cat of the account), and the stops after it move up one number.
+- Rides (`Miner:Ride("camp" | "face" | i)`): `Miner:Travel`, the same free 2-second ride as Go to camp, along the tunnels when the path search finds the way (12,000 cells at most) and otherwise straight there at the end of the 2 seconds. Leaving from inside the mine notes the face (as Go to camp does), so Back to the face comes back to where the cat was.
+- The Go to list: once the stops open, the haul bar's button reads "Go to..." and opens a list over the bar: the camp (it opens the camp card too, as Go to camp did), "Back to the face: row 412, Deep 1" when there is a face, and "Cart Stop 3: row 480, Deep 2" for each stop (named layers by their short name). With no stops yet it adds a line saying where to place them. A click on the playfield only closes the list; the camp, the Map, the Journal and the welcome back card close it. 14 rows, made once.
+- On screen: the stop is the old Deepdelve ore cart on its rail (tag `pre-removal-180`, `props.tga`) with a new round stop sign, drawn in its cell like a lamp; the readout says "Cart Stop 3, row 480, Deep 2. Ride here with Go to. Right-click it to pick it up."; floats for "Cart Stop 3 of 12" and a stop picked up.
+
+#### The town (proposal 3.5)
+
+| Stage | Needs (and the stage before) | What appears, west of the mine mouth |
+|---|---|---|
+| Camp | | the camp as it was |
+| Hamlet | Clay Furnace, Kiln, Mason's Bench, Timber Cabin | a well, a second cabin, a cart track from beside the mouth to the town's west end |
+| Claim Town | Stone Lodge, Dwarven Forge, 6 decor | a market stall, a chapel, a cobbled street with three lit lamp posts |
+| Boomtown | Deep Anvil, 3 Cart Stops placed, 12 decor | a lift tower over the mine mouth, a saloon |
+| Deep City | Deep 5 reached, 20 decor | stone halls, banners, a big forge glow at the Smelter and at the halls' door |
+
+- "Decor" counts every decor piece the camp has made, set out or not, the Claim Journal's Curio Stands and Wonders included (`MN.DecorCount`): the Home has 16 slots, so the proposal's 20 can only be pieces made.
+- `sv.town` keeps the stage reached; it never goes down (picking the Cart Stops up again keeps a Boomtown). `MN.TownCheck` raises it as far as the needs allow, one stage after another, after a build, pick or decor piece is made (`MN.OnProjectDone`), a layer is reached, a block dug that changed the camp (a Journal set or Wonder gives decor) and a Cart Stop placed. Growing is told once: a chat line ("Your camp has grown into a Hamlet: a well, a second cabin and a cart track, west of the mine mouth."), a line in the Claim Log, a gold float and sparkles over the cat. Several stages at once say only the last one. An older save takes the stage it has met when it loads, without a line.
+- Looks only: no TapCoins, no power, nothing to pay for. The Build tab's top line says the stage and what the next one needs ("Your camp is a Hamlet. Next, Claim Town: the Stone Lodge, the Dwarven Forge and 6 more decor."), and the camp picture's tag names it (Hamlet, Claim Town, Boomtown, Deep City; "Your camp" before).
+- On the surface: the eight pieces stand on the grass west of the Curio Cabinet, from column -24 to -46 (the camp's own buildings fill -1 to -23): banners at -24 and -46, the well -26, a lamp -27, the second cabin -29, the stall -32, a lamp -34, the chapel -36, the saloon -39, a lamp -41, the halls -43. The cart track runs from column -1 to -47 and the street from -23 to -47, one 40 px cell a texture over the columns in view only (a pool of 21 each). The lift tower stands over the mouth (column 0) behind the cells, so the claim's signpost and the cat stay in front of its legs. The glows breathe a little (alpha a frame, no garbage). Everything is made once, placed when the view crosses a cell or the camp changes, and shown only in view.
+- The camp picture (the side panel, the Bag's Mine section, the Professions sign) grows too: the second cabin, the chapel and stall, the saloon, the halls and a banner in a back row a little up the slope behind the camp's buildings, and the lift tower over the mouth.
+
+#### Art (`tools/make_mine_art.py --town`, drawn by `tools/mine_town_art.py`)
+
+Into the files as they are: the eight pieces into `camp_build.tga` after the Curio Cabinet (cells 19 to 26: the well, the second cabin, the market stall, the chapel, the lift tower, the saloon, the stone halls, the banner), drawn in the camp's sticker style; into `props.tga` cells 14 to 16: the cart track (the old Deepdelve rail as it is), the Cart Stop (the old Deepdelve ore cart with a new stop sign) and Claim Town's cobbled street. The lamp-lit street reuses the Lamp Post decor and `glow.tga`; the forge glow is `glow.tga`.
+
+`tools/mine_render.py` paints the surface the way the screen places it (it loads the addon with the harness's mock, records every texture of the playfield and draws them with PIL), at each stage and three columns, and the camp picture at each stage (`--picture`). The renders were used to place the pieces and the picture's back row.
+
+#### Test boosts (group "Mine")
+
+"Cart Stops (build the Deep Anvil, and the goods for 12)", "a Cart Stop where your cat stands (free)", "pick up every Cart Stop (their goods back to this cat)", "open the Go to list", "the camp's next town stage (looks only)", "the camp as Deep City (looks only)", "the camp back to a plain camp (it grows again with the next build)".
+
+#### Tests
+
+`test_mine_stops.py` (new): the art cells and the atlas layouts against the art tool; the data; closed before the Deep Anvil; each reason a stop can't go somewhere; placing (the cost from this cat, the save's list, the event, one a cell, never blocking); 12 at most; another cat picking one up gets everything back and the numbers move up; rides to a stop, the face and the camp in 2 seconds at most, a far stop out of the path search's reach too, the face noted, free; the save's repair (order, twice, lost, too many, junk) and a reload; the town's five stages each after the one before, through a real hand-in, told once in chat, the Claim Log and an event, several at once told once, staying, no TapCoins or power, an older save's stage; on screen: no fifth button and Go to camp as before until the Anvil, then the button, its count and layout, a right-click on the playfield placing a stop and the cart drawn in its cell, the readout, the list's rows and buttons, a click only closing it, a card closing it, the hint, 14 rows with 12 stops; the town's pieces, track, street, lamps, lift tower and forge glow by stage and only in view, their readouts, the camp picture by stage and its tag, the Build tab's line; no frames made and no garbage; the boosts; the texts' widths and plain player text.
+
+#### Where steps 8 and 10 differ from the proposal, and why
+
+- **A Cart Stop needs a floor under it** (or a ladder in the cell below), so the cat can stand where it rides to. The proposal does not say; without it a stop in an open shaft would drop the cat to the bottom after each ride.
+- **Go to camp becomes "Go to..."** once the Deep Anvil stands (the stops' list, even before the first stop is placed, with a line saying where to place them). Until then it is the old button. **Back to the face stays on the bar** beside it, and is also the list's second row.
+- **The town stands west of the Curio Cabinet** (columns -24 to -46), because the camp's own buildings already fill the grass from the mouth to column -23. From the camp you see the cart track, the lift tower over the mouth and the forge glow at the Smelter; the rest is a short walk west, and the camp picture shows it all from anywhere. **Missing from the spec, for you to know**: the proposal says only "west of the mine mouth".
+- **Each stage needs the one before it**, and "3 Cart Stops" means 3 placed at the moment the town grows; after that the stage stays. "Decor" is the pieces made (see above).
+- **The lamp-lit street** is three of the camp's Lamp Posts with a glow and a cobbled strip; **the big forge glow** is a glow at the Smelter and at the halls' door. **Banners** are two banner poles in the town and one in the picture.
+- **The bot (`tools/mine_sim.py`) is not changed**: the stops open with the Deep Anvil, after the Shadowforge Pick, where the measured 1.9.0 pace ends, so they cannot move it (the proposal's "the 1.9.0 pace is untouched"). The proposal's file list names "stops" for the bot; it would only matter for a bot run past the Shadowforge Pick.
+- **The Map does not show the stops.** Not asked for; easy to add as pins later.
+
+#### Needs your OK
+
+- **The stop's floor rule** (above), and that a stop picked up pays back the cat that picks it up, not the one that placed it (as lamps do).
+- **Where the town stands**: west of the cabinet, mostly seen by walking there or in the camp picture. The other way is a back row of smaller pieces behind the camp itself, seen from the camp at once but more crowded.
+- **Deep City counts Deep 5 reached** by any cat of the account, with any pick (a shaft dug early counts too).
