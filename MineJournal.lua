@@ -555,7 +555,8 @@ function MN.SetComplete(T, sv, p, s, f, m)
   cur = cur .. s
   done[pk] = cur
   local order = #cur
-  local setName = MN.PageTitle(p, f) .. " " .. MN.JOURNAL_SETS[s]
+  -- (final review) "Lore pieces", so the third set reads "The Titan Vaults Lore pieces are complete."
+  local setName = MN.PageTitle(p, f) .. " " .. MN.JOURNAL_SET_MANY[s]
   local say
   if order == 1 then
     say = string.format("The %s are complete. A shelf goes up in your camp's Curio Cabinet with all four on it.", setName)

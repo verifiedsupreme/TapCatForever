@@ -317,6 +317,21 @@ def check(seed, load_addon):
       ------------------------------------------------ 7. the Claim Log
       local logText = table.concat(sv.journal.log, "\n")
       ck(logText:find("Sunken Ship's Bell", 1, true) and logText:find("Deadmines Relics are complete", 1, true) and logText:find("Lore page", 1, true), "the log tells the finds")
+      -- (final review) the third set: "Lore pieces are complete", never "Lore are complete"
+      do
+        local said0, print0 = nil, T.Print
+        T.Print = function(_, x) said0 = x end
+        local n0 = #sv.journal.log
+        local pk4 = MN.PageKey(4, nil)
+        local done0, finish0 = sv.journal.done[pk4], sv.finish
+        MN.SetComplete(T, sv, 4, 3, nil, nil)
+        sv.journal.done[pk4], sv.finish = done0, finish0
+        T.Print = print0
+        local ll = MN.LogLine(sv.journal.log[#sv.journal.log])
+        ck(#sv.journal.log == n0 + 1 and ll:find("Lore pieces are complete.", 1, true) and not ll:find("Lore are", 1, true)
+          and said0 and said0:find("Lore pieces are complete.", 1, true), "the Lore set: " .. ll .. " / " .. tostring(said0))
+        table.remove(sv.journal.log)
+      end
       sv.reached[3] = nil
       m:Reach(3)
       ck(MN.LogLine(sv.journal.log[#sv.journal.log]) == "Day 1. Your Mage cat broke into the Flooded Deadmines.", "a new layer: " .. MN.LogLine(sv.journal.log[#sv.journal.log]))
@@ -353,7 +368,7 @@ def check(seed, load_addon):
       m:Teleport(tr + 1, 3)
       sv.journal.found[MN.CurioKey(11, 1, 1, 0)] = "MAGE|470|11|1"
       local l1, l2, l3 = MN.WelcomeLines(T, sv, m)
-      ck(l1 == string.format("Welcome back. Your Mage cat is in Deep 4, the Earthen Halls, at row %s.", T.Commas(m.r)), "where the cat is: " .. l1)
+      ck(l1 == string.format("Welcome back. Your Mage cat is in Deep 4 (the Earthen Halls), at row %s.", T.Commas(m.r)), "where the cat is: " .. l1)
       ck(l2 and l2:find("^Next: the Rift Pick%. [%d,]+ Elemental Bars to go%.$"), "the next pick and what is left: " .. tostring(l2))
       ck(l3 == "3 Fossils left in the Crystal Hollows set.", "the set nearest done: " .. tostring(l3))
       say("welcome", l1); say("welcome", l2); say("welcome", l3)
@@ -686,6 +701,12 @@ def check(seed, load_addon):
         elif kind == "shelf":
             assert est_width(t) * small <= 298 or est_width(t) <= 298, "a shelf's text fits: %r" % t
     assert {"cname", "hint", "lore", "found", "chat", "readout", "jsub", "jhead", "jcount", "jnote", "jname", "welcome", "lline", "log", "wname", "pname"} <= seen, seen
+    # (final review) the welcome back card's lines each sit under the one before (line 1 often wraps), and three lines
+    # of two rows each (about 14 px a row) fit above the buttons
+    uj = open(os.path.join(ROOT, "UI_MineJournal.lua"), encoding="utf-8").read()
+    assert 'fs:SetPoint("TOPLEFT", W.lines[k - 1], "BOTTOMLEFT", 0, -6)' in uj, "the welcome back lines are anchored under each other"
+    hm = re.search(r'f:SetSize\(440, (\d+)\); f:SetPoint\("CENTER", v.field', uj)
+    assert hm and 14 + 3 * 28 + 2 * 6 <= int(hm.group(1)) - 12 - 22 - 4, "the welcome back card is tall enough for six rows"
     # player text in the Journal's files: no exclamation marks, no em dashes, test mode never named, no removed feature
     for name in ("MineJournal.lua", "MineJournalData.lua", "UI_MineJournal.lua"):
         text = open(os.path.join(ROOT, name), encoding="utf-8").read()

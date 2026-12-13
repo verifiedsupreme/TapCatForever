@@ -553,11 +553,11 @@ function MN.LayerOfRow(r)
   return NAMED + min(MN.DEEP_LAST, floor((r - DEEP_TOP) / DEEP_ROWS) + 1)
 end
 -- a layer's name inside a sentence ("the Flooded Deadmines", "the Silver Stream Mine", "Blackrock Depths",
--- (v2, step 5) "Deep 6, the Obsidian Deeps II")
+-- (v2, step 5) "Deep 6 (the Obsidian Deeps II)": (final review) brackets, so it reads in the middle of a sentence too)
 function MN.LayerInText(i)
   local L = MN.Layer(i)
   if not L then return "" end
-  if L.deep then return "Deep " .. L.deep .. ", the " .. L.name end
+  if L.deep then return "Deep " .. L.deep .. " (the " .. L.name .. ")" end
   if L.the then return "the " .. L.name end
   return (L.name:gsub("^The ", "the "))
 end

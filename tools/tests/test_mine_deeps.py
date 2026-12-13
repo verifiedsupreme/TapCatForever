@@ -68,7 +68,7 @@ def check(seed, load_addon):
       ck(MN.Deep(1).name == "Obsidian Deeps" and MN.Deep(2).name == "Crystal Hollows" and MN.Deep(3).name == "Titan Vaults"
         and MN.Deep(4).name == "Earthen Halls" and MN.Deep(5).name == "Elemental Rift" and MN.Deep(6).name == "Obsidian Deeps II"
         and MN.Deep(11).name == "Obsidian Deeps III" and MN.Deep(24).name == "Earthen Halls V", "five themes, numerals from the second time round")
-      ck(MN.LayerTitle(15) == "Deep 6: Obsidian Deeps II" and MN.LayerInText(15) == "Deep 6, the Obsidian Deeps II", "a Deep's heading and its name in a sentence")
+      ck(MN.LayerTitle(15) == "Deep 6: Obsidian Deeps II" and MN.LayerInText(15) == "Deep 6 (the Obsidian Deeps II)", "a Deep's heading and its name in a sentence")
       ck(MN.Deep(1).tint[1] == 1 and MN.Deep(6).tint[1] < 1 and MN.Deep(11).tint[1] < MN.Deep(6).tint[1], "the tint deepens each time a theme comes round")
       for i = 1, 600 do MN.Layer(9 + i) end
       ck(MN.Layer(9 + 3) and MN.Layer(9 + 3).top == 486, "the Deeps' cache is bounded and builds again")

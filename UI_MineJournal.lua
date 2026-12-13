@@ -840,7 +840,7 @@ end
 function UM.BuildWelcome(v)
   local U = TCF.UI
   local f = CreateFrame("Frame", nil, v.field)
-  f:SetSize(440, 150); f:SetPoint("CENTER", v.field, "CENTER", 0, 10); MK.Level(f, v.field, 46)
+  f:SetSize(440, 164); f:SetPoint("CENTER", v.field, "CENTER", 0, 10); MK.Level(f, v.field, 46)
   f:EnableMouse(true)
   f:Hide()
   local bg = f:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.07, 0.05, 0.04, 0.96)
@@ -849,7 +849,9 @@ function UM.BuildWelcome(v)
   local W = { frame = f, lines = {} }
   for k = 1, 3 do
     local fs = U.Text(f, k == 1 and "GameFontNormal" or "GameFontHighlight", "", "LEFT")
-    fs:SetPoint("TOPLEFT", 14, -14 - (k - 1) * 28); fs:SetWidth(412)
+    -- (final review) each line under the one before: line 1 often takes two lines and ran into line 2
+    if k == 1 then fs:SetPoint("TOPLEFT", 14, -14) else fs:SetPoint("TOPLEFT", W.lines[k - 1], "BOTTOMLEFT", 0, -6) end
+    fs:SetWidth(412)
     if fs.SetMaxLines then fs:SetMaxLines(2) end
     W.lines[k] = fs
   end
