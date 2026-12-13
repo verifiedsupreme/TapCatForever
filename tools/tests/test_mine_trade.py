@@ -56,11 +56,16 @@ def check(seed, load_addon):
       ck(MN.MAT.mn_dirt.secs == 0.1 and MN.MAT.mn_coarse.secs == 0.15 and MN.MAT.mn_solid.secs == 0.2 and MN.MAT.mn_blackrock.secs == 0.25
         and MN.MAT.mn_thorium.secs == 1.8 and MN.MAT.mn_diamond.secs == 8, "seconds each, as tuned")
       -- (the developer's selling choice: Thorium 1.8, so the Thorium dug in Blackrock Depths and the Deeps is worth more than
-      -- the stone around it there, test_mine_balance.py; and in every Deep with Thorium)
-      for _, k in ipairs({ 11, 13, 16, 18, 41 }) do
-        ck(MN.SellSecs("mn_thorium") > MN.SellSecs(MN.DeepMatKey(k, "stone")) and MN.SellSecs("mn_darkiron") > MN.SellSecs(MN.DeepMatKey(k, "stone")),
-          "Thorium and Dark Iron sell for more than Deep " .. k .. "'s stone")
+      -- the stone around it there, test_mine_balance.py) every Deep to Deep 60: the old ore it carries (Thorium in the
+      -- Crystal Hollows and Earthen Halls, Dark Iron in the other three) sells for more than its stone
+      local CARRY = { o_thorium = "mn_thorium", o_darkiron = "mn_darkiron" }
+      local seen = {}
+      for k = 1, 60 do
+        local ore = CARRY[MN.DEEP_THEMES[(MN.DeepTheme(k))].carry]
+        ck(ore and MN.SellSecs(ore) > MN.SellSecs(MN.DeepMatKey(k, "stone")), "Deep " .. k .. "'s old ore sells for more than its stone: " .. tostring(ore))
+        if ore then seen[ore] = true end
       end
+      ck(seen.mn_thorium and seen.mn_darkiron, "Thorium and Dark Iron are both carried into the Deeps")
       -- (the developer's final call: the whole ladder scaled so the cap holds; the Topsoil sells at 0.28 of 1.9.0's price)
       ck(near(MN.SellSecs("mn_dirt"), 0.1 * MN.LayerPrice(1)) and near(MN.SellSecs("mn_coarse"), 0.15 * MN.LayerPrice(3)) and near(MN.SellSecs("mn_blackrock"), 0.25 * MN.LayerPrice(7)),
         "times the layer's price: " .. MN.SellSecs("mn_coarse"))
