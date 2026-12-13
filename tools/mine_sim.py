@@ -75,7 +75,7 @@ local MN = T.MINE
 local O = ...
 local floor, ceil, min, max, abs, huge, sqrt = math.floor, math.ceil, math.min, math.max, math.abs, math.huge, math.sqrt
 local BLOCKS = MN.BLOCKS
-local S = { clock = 0, dig = 0, walk = 0, camp = 0, visits = 0, clicks = 0, blocks = 0, secs = 0, ore = 0, gems = 0, dugN = {},
+local S = { clock = 0, dig = 0, walk = 0, camp = 0, visits = 0, clicks = 0, blocks = 0, secs = 0, secsR = 0, ore = 0, gems = 0, dugN = {},
   log = {}, ignore = {}, misses = {}, bands = {}, lastUp = -1e9, made = {} }
 _G.MINE_SIM = S
 T.Print = function() end
@@ -88,12 +88,38 @@ local cl, sv = m.claim, m.sv
 local function bag() return T:ProfState().mats end
 for k in pairs(bag()) do if MN.MAT[k] then bag()[k] = nil end end
 
+-- (V7 review) what a good sells for at its best, made into what pays most first ("Make all" costs a click): its
+-- own price, or a one-good recipe's (an ore's bar, a Deep's bar, a stone's Cut Stone), whichever is more
+local REFINED = {}
+local function refinedSecs(key, pick)
+  local c = REFINED[pick]
+  if not c then c = {}; REFINED[pick] = c end
+  local v = c[key]
+  if v then return v end
+  v = MN.SellSecs(key, pick)
+  local function try(r)
+    if r and r.ins[key] then
+      local ins = 0
+      for _ in pairs(r.ins) do ins = ins + 1 end
+      if ins == 1 then v = math.max(v, MN.SellSecs(r.out, pick) * r.n / r.ins[key]) end
+    end
+  end
+  for _, r in ipairs(MN.REFINE) do try(r) end
+  local k, kind = MN.DeepOf(key)
+  if k and kind == "ore" then try(MN.REFINE_BY_KEY["bar_d" .. k]) end
+  if k and kind == "stone" then try(MN.REFINE_BY_KEY["cut_d" .. k]) end
+  c[key] = v
+  return v
+end
+SIM_REFINED = refinedSecs
+
 -- every drop, counted (what it all sells for, in seconds of income)
 local give = MN.Miner.Give
 MN.Miner.Give = function(self, key, n, r, c)
   if n and n > 0 and MN.MAT[key] then
     S.dugN[key] = (S.dugN[key] or 0) + n
     S.secs = S.secs + MN.SellSecs(key, sv.up.pick) * n   -- (v2 review) what it sells for with the pick it was dug with
+    S.secsR = S.secsR + refinedSecs(key, sv.up.pick) * n
     local g = MN.MAT[key].group
     if g == "ore" then S.ore = S.ore + n elseif g == "gems" then S.gems = S.gems + n end
   end
@@ -906,7 +932,7 @@ function SIM_SELL(pick, minutes, L, whet, lamp, haft)
   local b = bandFor(L)
   for r = 0, b.rows[1] do cl:SetDug(r, b.x, true); cl:SetLadder(r, b.x, true) end
   m:Teleport(b.rows[1], b.x)
-  local t0, s0, b0 = S.clock, S.secs, sv.stats.blocks
+  local t0, s0, b0, r0 = S.clock, S.secs, sv.stats.blocks, S.secsR
   local d0 = {}
   for k, v in pairs(S.dugN) do d0[k] = v end
   while S.clock - t0 < minutes * 60 do
@@ -921,7 +947,7 @@ function SIM_SELL(pick, minutes, L, whet, lamp, haft)
   end
   local got = {}
   for k, v in pairs(S.dugN) do if v - (d0[k] or 0) > 0 then got[k] = v - (d0[k] or 0) end end
-  return S.clock - t0, S.secs - s0, sv.stats.blocks - b0, got
+  return S.clock - t0, S.secs - s0, sv.stats.blocks - b0, got, S.secsR - r0
 end
 '''
 
@@ -1233,10 +1259,10 @@ def layers_mode(args):
             for L in range(span[pick][0], span[pick][1] + 1):
                 for cfg, up in (("bare", (0, 0, 0)), ("full", (5, 3, 3))):
                     lua = new_bot(seed, args["class"])
-                    t, secs, blocks, _ = lua.globals().SIM_SELL(pick, args["minutes"], L, *up)
+                    t, secs, blocks, _, ref = lua.globals().SIM_SELL(pick, args["minutes"], L, *up)
                     hits = lua.eval("function(p, L) local MN = TapCatForever.MINE; local lay = MN.Layer(L); "
                                     "return MN.Hits(MN.LayerH(L, math.floor((lay.top + lay.bottom) / 2)), MN.Power(p, 0)) end")(pick, L)
-                    rows.setdefault((pick, cfg, L), []).append((blocks / (t / 60), secs / t, hits))
+                    rows.setdefault((pick, cfg, L), []).append((blocks / (t / 60), secs / t, hits, ref / t))
     lua = H.load_addon()
     names = {p: lua.eval("TapCatForever.MINE.Pick(%d).name" % p) for p in range(lo, hi + 1)}
     for pick in range(lo, hi + 1):
@@ -1256,8 +1282,11 @@ def layers_mode(args):
                     ratios.append(h / max(rows[(pick, cfg, L)][i][1] for L in multi))
             one = [L for L in range(a, home) if rows[(pick, cfg, L)][0][2] < 2]
             top1 = max((sum(x[1] for x in rows[(pick, cfg, L)]) / len(args["seeds"]) for L in one), default=0)
+            # (V7 review) the cap counts the goods at their best, ore smelted into bars first: the most any seed got
+            topR = max(x[3] for L in range(a, b + 1) for x in rows[(pick, cfg, L)])
             tail = ("  home x%.2f the best multi-swing layer above (lowest seed x%.2f)" % (sum(ratios) / len(ratios), min(ratios))) if ratios else ""
             tail += ("; best one-swing layer %.2f" % top1) if one else ""
+            tail += "; the most smelted on any seed %.2f" % topR
             print("   %-18s %-4s %s%s" % (names[pick], cfg, "  ".join(parts), tail))
     return 0
 
@@ -1267,22 +1296,9 @@ def sell_mode(args):
     for seed in args["seeds"]:
         for pick in range(1, 7):
             lua = new_bot(seed, args["class"])
-            t, secs, blocks, got = lua.globals().SIM_SELL(pick, args["minutes"])
+            t, secs, blocks, got, refined = lua.globals().SIM_SELL(pick, args["minutes"])
             got = lua_table_to_dict(got)
             ore = sum(n for k, n in got.items() if lua.eval("TapCatForever.MINE.MAT")[k].group == "ore")
-            refined = lua.eval("""function(got)
-              local MN = TapCatForever.MINE
-              local s = 0
-              for k, n in pairs(got) do
-                local best = MN.SellSecs(k)
-                for _, r in ipairs(MN.REFINE) do
-                  local ins = 0
-                  for _ in pairs(r.ins) do ins = ins + 1 end
-                  if ins == 1 and r.ins[k] then best = math.max(best, MN.SellSecs(r.out) * r.n / r.ins[k]) end
-                end
-                s = s + best * n
-              end
-              return s end""")(lua.table_from(got))
             name = lua.eval("TapCatForever.MINE.PICKS")[pick].name
             print("   seed %d  %-18s %4.1f blocks/min  %4.1f ore/min  sells for %.2f x income raw, %.2f refined" % (
                 seed, name, blocks / (t / 60), ore / (t / 60), secs / t, refined / t))

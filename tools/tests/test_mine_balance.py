@@ -5,7 +5,7 @@
 #     profession recipes, dyes and dishes, the delivery quests, the Commission part and the work orders
 #   - every mine good sells for something, and deeper goods are never worth less than the stone around them
 #   - the pace (tools/mine_sim.py, the bot that digs like a player): the Clay Furnace in the first quarter
-#     hour or so and the Miner's Pick within the first session; the dug goods sell for about 0.04 to 0.05 of
+#     hour or so and the Miner's Pick within the first session; the dug goods sell for about 0.03 of
 #     the cat's income per active minute at the start (it was a third before the selling cap scaled the prices
 #     down; a short run; the whole run is the sim's own)
 #   - (the costs tools/mine_sim.py was tuned with are pinned in test_mine_camp.py: a change there needs a new sim run)
@@ -284,8 +284,10 @@ def check(seed, load_addon):
     # sells at 0.061 of those prices and the Copper Seams at 0.163, so the first session pays about 0.04 to 0.05
     # of the income now, still far under clicking by hand, 5.7 times, on day 1. (v2, step 5) The cap now holds in a
     # layer the pick breaks in one swing too, which took the whole ladder down to 0.78 of that at the top: the
-    # Topsoil sells at 0.0474 and the Copper Seams at 0.122, about 0.03 to 0.04 of the income)
-    assert 0.02 <= ratio <= 0.06, "the dug goods sell for about 0.03 to 0.04 of the cat's income per active minute in the first session: %.3f" % ratio
+    # Topsoil sells at 0.0474 and the Copper Seams at 0.122, about 0.03 to 0.04 of the income. (V7 review) The cap
+    # counts ore smelted into bars now, which took the whole ladder to 0.85 of that: the Topsoil at 0.0403 and the
+    # Copper Seams at 0.104, about 0.03 of the income)
+    assert 0.02 <= ratio <= 0.06, "the dug goods sell for about 0.03 of the cat's income per active minute in the first session: %.3f" % ratio
 
     # (V7, the balance pass) the bot plays on past the Shadowforge Pick (the whole run is the sim's own, 20 to 40 minutes of
     # wall time; this is a short one): with the Shadowforge Pick and the Deep Anvil it reforges the Old Kobold Pick's

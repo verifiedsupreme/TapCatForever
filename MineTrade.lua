@@ -97,7 +97,7 @@ MN.KEEP_DEFAULT = { mn_dirt = 20 }   -- Sell leftovers keeps a little Dirt for F
 -- included: a pick for a Deep breaks Blackrock Depths, the Magma Halls, the Molten Core and in time every Deep in one
 -- swing and digs about 110 blocks a minute there, so every layer's price has to stay where that pays no more than
 -- about 3 times the cat's income per active second (tools/mine_sim.py --layers, picks to Deep 8, 3 seeds): about 2
--- for the deep layers. Under that ceiling the prices still rise with every layer, and at the home layer of each of
+-- for the deep layers (since the V7 review about 1.6, with smelting counted). Under that ceiling the prices still rise with every layer, and at the home layer of each of
 -- the first six picks (to the Shadowforge Pick) an active minute pays at least as much as in any layer above that
 -- still takes two swings or more (mean of the seeds, and at least 0.85 on every seed, no upgrades and every upgrade).
 -- From Blackrock Depths down the ceiling leaves only small steps (notes/1.9.0/mine.md, "Needs your OK"). (v2, step 6)
@@ -105,10 +105,17 @@ MN.KEEP_DEFAULT = { mn_dirt = 20 }   -- Sell leftovers keeps a little Dirt for F
 -- and the layers under it sell about 5% higher (1.79 to 1.88 ...) and the Cauldron a little lower (0.77 to 0.74),
 -- keeping the Shadowforge Pick's home first. (Step 6 review) The Deeps' ceiling rose only to 1.91, a hair over the
 -- Molten Core: at 1.95 a Deep pick in Deep 1, broken in one swing, earned just over 3 times income (3.04).
-MN.SELL_LAYER = { 0.0474, 0.122, 0.221, 0.309, 0.637, 0.74, 1.88, 1.89, 1.9 }
+-- (V7 review) The cap is now measured on what the goods sell for at their best, ore smelted into bars first (1.25
+-- times, MN.SELL_MULT, and "Make all" is one click): that was up to 3.5 times income in a one-swing deep layer, so the
+-- whole ladder is 0.85 of step 6's, every layer alike, which keeps each pick's home against the layers above as it
+-- was. Still open (notes/1.9.0/mine.md, Needs your OK): with the cap held in one-swing layers, the Deeps cannot rise
+-- about 1.3 times a Deep, the picks from the Magmaforged Pick on earn less at home than a few layers up, and the
+-- Shadowforge Pick's home pays about 0.35 to 0.5 times income, not the 1 to 3 asked for. No set of prices meets
+-- all of these together.
+MN.SELL_LAYER = { 0.0403, 0.104, 0.188, 0.263, 0.541, 0.629, 1.6, 1.61, 1.62 }
 -- the Deeps: 1.3 times the layer above (in line with the rock), but never past MN.SELL_DEEP_MAX, the ceiling a
 -- one-swing Deep keeps under the cap: already at Deep 1, so every Deep sells at MN.SELL_DEEP_MAX
-MN.SELL_DEEP_STEP, MN.SELL_DEEP_MAX = 1.3, 1.91
+MN.SELL_DEEP_STEP, MN.SELL_DEEP_MAX = 1.3, 1.63
 MN.SELL_PRICE_MAX = 1e15
 function MN.LayerPrice(L)
   L = floor(tonumber(L) or 1)
