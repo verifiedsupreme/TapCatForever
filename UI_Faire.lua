@@ -1,11 +1,14 @@
--- TapCatForever: the Darkmoon Faire view (1.8.0). It opens from the Quests page ("Darkmoon Faire" in its
--- corner) and from the ticket button in the window's header, and covers the Quests page until you go back
--- to the bounties. The rules are Faire.lua, FairePouches.lua and FaireBounties.lua; the cards are turned
--- over by FaireReveal.lua; Silas's offer for old pouches (the migration window) is UI_FairePouches.lua.
+-- TapCatForever: the Darkmoon Faire side of the Quests tab (1.8.0; 1.9.1 a side of its own). A two-way
+-- switch at the top of the Quests tab, on both sides, shows "Quests" or "Darkmoon Faire"; the Faire side
+-- sits under the switch, so the way back is always where you clicked to get in. The rules are Faire.lua,
+-- FairePouches.lua and FaireBounties.lua; the cards are turned over by FaireReveal.lua; Silas's offer for
+-- old pouches (the migration window) is UI_FairePouches.lua; the Ticket Booth is UI_FaireBounties.lua.
 --
+--   Ticket Booth    Silas's Purse, Yebb's Time-Lock Coffer, the Faire Week punch card (and Deck Boxes),
+--                   the Ticket Jar and Silas's old pouches (1.9.1)
 --   Sayge's Table   the fortnight's featured banner, the draws (one card, a Spread of Five, "Deal
 --                   everything", Sayge's free Reading, Deck Boxes), Sayge's Promise (the pity meter, with
---                   the exact counts), the "Deal for" cat's Dark Fortunes and the Ticket Jar
+--                   the exact counts) and the "Deal for" cat's Dark Fortunes
 --   Odds            the next draw's odds as the deck rolls them (TCF:FaireOdds), the base odds, the long-run
 --                   rates with pity and what each rarity holds
 --   Album           the 32 cards by deck (missing ones as silhouettes, Gilded ones shimmer), Professor
@@ -13,12 +16,19 @@
 --   Lhara's Curios  Faire Tokens for Spares, missing cards, featured prizes you missed and card backs
 --   History         the last 100 results, newest first
 --
+-- Where you go (1.9.1): the Quests tab (text tab, round button, compact menu) always shows the Quests side;
+-- the header ticket shows the Faire side, and a second click goes back; closing the window or leaving the
+-- tab goes back to the Quests side for next time; switching sides closes the weekly picker.
+--
 -- One OnUpdate on the view (it only runs while the view is shown) moves what moves: the banner's glow and
 -- the Gilded cards' foil. Text is only set in Update, which runs with the window's refresh. Nothing is made
 -- after the view is built.
---   TCF:ShowFaire(view)      opens the window on the Faire view (view: "table", "odds", "album", "curios",
+--   TCF:ShowFaire(view)      the Quests tab's Faire side (view: "booth", "table", "odds", "album", "curios",
 --                            "history"; default the last one shown)
---   TCF.UI.FaireView(qp, win), TCF.UI.FaireHeaderButton(win)   built by the window (see the end of this file)
+--   TCF:HideFaire()          back to the Quests side
+--   TCF:FaireWaiting()       true while something waits at the Faire (the switch's glow), and what
+--   TCF.UI.FaireView(qp, win), TCF.UI.FaireHeaderButton(win), TCF.UI.FaireSwitch(qp, win)
+--                            built by the window (see the end of this file)
 local ADDON, TCF = ...
 
 local F = TCF.FAIRE
@@ -30,14 +40,18 @@ local SHINE = 2.4          -- a Gilded card's foil sweeps across once every 2.4 
 local PURPLE = { 0.62, 0.36, 1.00 }
 local GOLD = { 1.00, 0.80, 0.25 }
 local ORANGE = { 1.00, 0.50, 0.00 }
-local TOP = 64             -- the sub views start under the sub tabs and the ticket strip
+local TOP = 58             -- the sub views start under the sub tabs and the ticket strip
+local SWITCH_H = 38        -- (1.9.1) the Quests / Darkmoon Faire switch above the view
 local HISTORY_ROWS = 14
+local HISTORY_STEP = 24    -- (1.9.1, was 26: the switch took the room)
 local MISSING_PER_PAGE = 16
 local PAST_PER_PAGE = 12  -- Lhara's missed featured prizes, paged (up to 13 can be missed once all 8 Legendaries are live)
 
-local VIEWS = { "table", "odds", "album", "curios", "history" }
-local VIEW_NAME = { table = "Sayge's Table", odds = "Odds", album = "Album", curios = "Lhara's Curios", history = "History" }
+local VIEWS = { "booth", "table", "odds", "album", "curios", "history" }
+local DEFAULT_VIEW = "booth"
+local VIEW_NAME = { booth = "Ticket Booth", table = "Sayge's Table", odds = "Odds", album = "Album", curios = "Lhara's Curios", history = "History" }
 local VIEW_TIP = {
+  booth = "Silas's Purse, Yebb's Time-Lock Coffer, the Faire Week punch card, the Ticket Jar and Silas's old pouches.",
   table = "The featured banner, your draws, Sayge's free Reading, Deck Boxes and Sayge's Promise (pity).",
   odds = "The exact odds of your next draw, the base odds, the long-run rates and what each rarity holds.",
   album = "Your Darkmoon cards by deck, Gilded copies and Spares, and Professor Paleo's deck turn-ins.",
@@ -89,13 +103,14 @@ function TCF.FaireRepairView(self, f)
   f.bannerSeen = s
 end
 
--- the sub view last shown (a convenience, kept in the window settings)
+-- the sub view last shown (a convenience, kept in the window settings; the Ticket Booth, the default, is
+-- not stored). (1.9.1) An older build reads "booth" as unknown and opens its Table.
 local function savedView()
   local ui = TCF.db and TCF.db.ui
   local v = ui and ui.faireView
   for _, k in ipairs(VIEWS) do if k == v then return v end end
   if ui then ui.faireView = nil end
-  return "table"
+  return DEFAULT_VIEW
 end
 
 -- true while there is something new on the banner the Table hasn't shown yet
@@ -264,25 +279,20 @@ local function buildTop(v, win)
       b:SetNormalFontObject("GameFontNormalSmall"); b:SetHighlightFontObject("GameFontHighlightSmall")
       if b.SetDisabledFontObject then b:SetDisabledFontObject("GameFontDisableSmall") end
     end
-    b:SetPoint("TOPLEFT", 10 + (i - 1) * 88, -8)
+    b:SetPoint("TOPLEFT", 10 + (i - 1) * 90, -6)
     Tip(b, function(tt) tt:AddLine(VIEW_NAME[key], 1, 0.82, 0); tt:AddLine(VIEW_TIP[key], 1, 1, 1, true) end)
     b.key = key
     v.tabs[i] = b
   end
-  v.backBtn = Button(v, "Bounties", 76, 22, function() TCF:HideFaire(); TCF:PlaySound("click") end)
-  v.backBtn:SetPoint("TOPRIGHT", -10, -8)
-  Tip(v.backBtn, function(tt)
-    tt:AddLine("Back to the Faire Bounties", 1, 0.82, 0)
-    tt:AddLine("Your daily bounties, Silas's Purse, the Time-Lock Coffer and the punch card. They are where most Prize Tickets come from.", 1, 1, 1, true)
-  end)
+  -- (1.9.1) no way back in this row: the switch above the view is it
 
   -- tickets, tokens and today's Ticket Jar
-  v.purse = Text(v, "GameFontHighlight", nil, "LEFT"); v.purse:SetPoint("TOPLEFT", 14, -40)
-  local hotP = CreateFrame("Frame", nil, v); hotP:SetPoint("TOPLEFT", 10, -34); hotP:SetSize(270, 24); hotP:EnableMouse(true)
+  v.purse = Text(v, "GameFontHighlight", nil, "LEFT"); v.purse:SetPoint("TOPLEFT", 14, -36)
+  local hotP = CreateFrame("Frame", nil, v); hotP:SetPoint("TOPLEFT", 10, -30); hotP:SetSize(270, 24); hotP:EnableMouse(true)
   Tip(hotP, function(tt)
     local f = TCF:FaireState()
     tt:AddLine("Darkmoon Faire Prize Tickets", 1, 0.82, 0)
-    tt:AddLine(string.format("You have %s: %d %s from Sayge's deck. Bounties, the Purse, the coffer, the punch card, Weekly Commissions and your cats' play earn more. Tickets are never sold for TapCoins, and the Casino never pays or takes them.",
+    tt:AddLine(string.format("You have %s: %d %s from Sayge's deck. Daily quests, the weekly quest, Silas's Purse, the coffer, the punch card, Weekly Commissions and your cats' play earn more. Tickets are never sold for TapCoins, and the Casino never pays or takes them.",
       C(f.tickets), floor(f.tickets / F.TICKETS_PER_DRAW), plural(floor(f.tickets / F.TICKETS_PER_DRAW), "draw", "draws")), 1, 1, 1, true)
     TCF:FaireJarTip(tt)
     tt:AddLine(" ")
@@ -299,7 +309,7 @@ local function buildTop(v, win)
   for i = #TCF.CLASSES, 1, -1 do
     local cl = TCF.CLASSES[i]
     local b = CreateFrame("Button", nil, v)
-    b:SetSize(20, 20); b:SetPoint("TOPRIGHT", -12 - 22 * (#TCF.CLASSES - i), -36)
+    b:SetSize(20, 20); b:SetPoint("TOPRIGHT", -12 - 22 * (#TCF.CLASSES - i), -32)
     local t = b:CreateTexture(nil, "ARTWORK"); t:SetAllPoints(); TCF.SetClassIcon(t, cl.key)
     b.icon = t
     b.sel = b:CreateTexture(nil, "OVERLAY"); b.sel:SetPoint("TOPLEFT", -4, 4); b.sel:SetPoint("BOTTOMRIGHT", 4, -4)
@@ -331,7 +341,7 @@ local function buildTop(v, win)
       local has = TCF.db.classData[b.class] ~= nil
       b:SetShown(has)
       if has then
-        b:ClearAllPoints(); b:SetPoint("TOPRIGHT", x, -36)
+        b:ClearAllPoints(); b:SetPoint("TOPRIGHT", x, -32)
         x = x - 22; leftmost = b
       end
       b.sel:SetShown(b.class == deal)
@@ -630,28 +640,13 @@ local function buildFortunes(v, p)
 end
 
 local function buildTable(v, p)
-  local U = TCF.UI
-  local Text, Button, Tip = U.Text, U.Button, U.Tip
   p.banner = buildBanner(v, p)
   p.draws = buildDraws(v, p)
   p.pity = buildPity(v, p)
   p.fortunes = buildFortunes(v, p)
-  p.foot = Text(p, "GameFontDisableSmall", nil, "LEFT"); p.foot:SetPoint("TOPLEFT", 14, -382); p.foot:SetWidth(400)
-  if p.foot.SetJustifyV then p.foot:SetJustifyV("TOP") end
-  p.old = Button(p, "Old pouches", 110, 22, function() TCF:ShowPouchTrade(); TCF:PlaySound("click") end)
-  p.old:SetPoint("TOPRIGHT", -12, -382)
-  Tip(p.old, function(tt)
-    local total = TCF:FaireOldPouches()
-    tt:AddLine("Old Cat Treat Pouches", 1, 0.82, 0)
-    tt:AddLine(string.format("Your cats still hold %s from before the Faire. Silas Darkmoon trades them for Prize Tickets or bundles them into Adventurer's Strongboxes, or you keep them and open them as before.", C(total)), 1, 1, 1, true)
-  end)
+  -- (1.9.1) the Ticket Jar line and the old pouches moved to the Ticket Booth
   function p:Update()
     self.banner:Update(); self.draws:Update(); self.pity:Update(); self.fortunes:Update()
-    local jar, cap = TCF:FaireJar()
-    self.foot:SetText(string.format("Ticket Jar: %d of %d today. Bounties, Silas's Purse, the coffer, the punch card and your cats' fighting, expeditions and fishing all pay Prize Tickets.", jar, cap))
-    local old = TCF:FaireOldPouches()
-    self.old:SetShown(old > 0)
-    if old > 0 then self.old:SetText(string.format("Old pouches (%s)", C(old))) end
     -- the Table has shown this fortnight's banner: the header button stops glowing for it
     local f = TCF:FaireState()
     local fn = TCF:FaireFortnight()
@@ -1099,11 +1094,17 @@ local function shimmer(minis, t)
 end
 
 ---------------------------------------------------------------- the view
-local BUILD = { table = buildTable, odds = buildOdds, album = buildAlbum, curios = buildCurios, history = buildHistory }
+-- (1.9.1) the Ticket Booth is UI_FaireBounties.lua's (it shares the Purse, coffer and punch card art there)
+local function buildBooth(v, p, win)
+  if TCF.UI.TicketBooth then TCF.UI.TicketBooth(p, win) end
+  return p
+end
+local BUILD = { booth = buildBooth, table = buildTable, odds = buildOdds, album = buildAlbum, curios = buildCurios, history = buildHistory }
 
+-- the Faire side: on the Quests page under the switch (qp: the Quests page)
 function TCF.UI.FaireView(qp, win)
   local v = CreateFrame("Frame", nil, qp)
-  v:SetAllPoints()
+  v:SetPoint("TOPLEFT", 0, -SWITCH_H); v:SetPoint("BOTTOMRIGHT", 0, 0)
   level(v, qp, 40)
   v:EnableMouse(true)
   v.minis, v.pages, v.t = {}, {}, 0
@@ -1111,16 +1112,16 @@ function TCF.UI.FaireView(qp, win)
   for _, key in ipairs(VIEWS) do
     local p = CreateFrame("Frame", nil, v)
     p:SetPoint("TOPLEFT", 0, -TOP); p:SetPoint("BOTTOMRIGHT", 0, 0)
-    BUILD[key](v, p)
+    BUILD[key](v, p, win)
     p:Hide()
     v.pages[key] = p
   end
   v.view = savedView()
 
   function v:SetView(key)
-    if not self.pages[key] then key = "table" end
+    if not self.pages[key] then key = DEFAULT_VIEW end
     self.view = key
-    if TCF.db and TCF.db.ui then TCF.db.ui.faireView = key ~= "table" and key or nil end
+    if TCF.db and TCF.db.ui then TCF.db.ui.faireView = key ~= DEFAULT_VIEW and key or nil end
     for k, p in pairs(self.pages) do p:SetShown(k == key) end
     self:Update()
   end
@@ -1145,7 +1146,7 @@ function TCF.UI.FaireView(qp, win)
   return v
 end
 
----------------------------------------------------------------- the header button and the Quests page's button
+---------------------------------------------------------------- the header button and the switch
 -- The ticket in the window's header: your Prize Tickets, a glow once 50 are ready (a Spread of Five) or
 -- when a new banner arrives that the Table hasn't shown. No sounds and no popups.
 local function needsGlow()
@@ -1153,6 +1154,33 @@ local function needsGlow()
   return f.tickets >= F.SPREAD * F.TICKETS_PER_DRAW or TCF:FaireBannerNew()
 end
 TCF.FaireHeaderGlow = needsGlow
+
+-- (1.9.1) what waits at the Faire, for the switch's glow: a Deck Box, a Ripe or Golden coffer, Sayge's
+-- free Reading, 50 tickets or more (a Spread of Five), or a banner the Table hasn't shown.
+-- Returns true while anything does, and the list of what, in words (quick: only the true or false, with no
+-- words made, for the switch's refresh).
+local waitingList = {}
+function TCF:FaireWaiting(quick)
+  local f = self:FaireState()
+  if quick then
+    local c, g = self:FaireCoffer()
+    return f.deckBoxes > 0 or (c and g >= 2) or self:FaireReadingReady()
+      or f.tickets >= F.SPREAD * F.TICKETS_PER_DRAW or self:FaireBannerNew() or false
+  end
+  local list = waitingList
+  for i = #list, 1, -1 do list[i] = nil end
+  if f.deckBoxes > 0 then
+    list[#list + 1] = string.format("%d Darkmoon Deck %s to open at the Ticket Booth", f.deckBoxes, plural(f.deckBoxes, "Box", "Boxes"))
+  end
+  local c, g = self:FaireCoffer()
+  if c and g >= 2 then list[#list + 1] = string.format("Yebb's coffer is %s, ready to open at the Ticket Booth", F.COFFER_GRADES[g].name) end
+  if self:FaireReadingReady() then list[#list + 1] = "Sayge's free Reading for today" end
+  if f.tickets >= F.SPREAD * F.TICKETS_PER_DRAW then
+    list[#list + 1] = string.format("%s, enough for a Spread of Five", tickets(f.tickets))
+  end
+  if self:FaireBannerNew() then list[#list + 1] = string.format("A new banner: %s", self:FaireBanner().legendary.name) end
+  return #list > 0, list
+end
 
 local function glowButton(b)
   b.glow = b:CreateTexture(nil, "BACKGROUND", nil, 2); b.glow:SetTexture(GLOW); b.glow:SetBlendMode("ADD")
@@ -1165,7 +1193,18 @@ local function glowButton(b)
   end)
 end
 
-local function headerTip(tt)
+local function questsTab(win)
+  for i, n in ipairs(win.tabNames or {}) do if n == "Quests" then return i end end
+end
+
+-- the Faire side is what the player sees now (the window open on the Quests tab, nothing over the page)
+local function faireShowing(win)
+  if not (win and win.faireOn and win:IsShown() and win.faireView and win.faireView:IsShown()) then return false end
+  if win.tab ~= questsTab(win) or win.menuOpen then return false end
+  return not (win.compactChar and win.IsCompact and win:IsCompact())
+end
+
+local function headerTip(tt, switch)
   local f = TCF:FaireState()
   local draws = floor(f.tickets / F.TICKETS_PER_DRAW)
   tt:AddLine("Darkmoon Faire", 1, 0.82, 0)
@@ -1177,7 +1216,13 @@ local function headerTip(tt)
   end
   if TCF:FaireReadingReady() then tt:AddLine("Sayge's free Reading is ready today.", 0.4, 1, 0.4) end
   if f.deckBoxes > 0 then tt:AddLine(string.format("Deck Boxes waiting: %d.", f.deckBoxes), 0.4, 1, 0.4) end
-  tt:AddLine("Click to open the Faire: Sayge's deck, the odds, your Album and Lhara's Curios.", 0, 1, 0, true)
+  if switch then
+    if not (TCF.window and TCF.window.faireOn) then tt:AddLine("Click to open the Faire side of the Quests tab.", 0, 1, 0, true) end
+  elseif faireShowing(TCF.window) then
+    tt:AddLine("Click to go back to your quests.", 0, 1, 0, true)
+  else
+    tt:AddLine("Click to open the Faire: the Ticket Booth, Sayge's deck, the odds, your Album and Lhara's Curios.", 0, 1, 0, true)
+  end
 end
 
 function TCF.UI.FaireHeaderButton(win)
@@ -1187,8 +1232,12 @@ function TCF.UI.FaireHeaderButton(win)
   b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexture(TCF.Icon(TICKET))
   b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
   b.count = TCF.UI.Text(b, "NumberFontNormal", nil, "RIGHT"); b.count:SetPoint("BOTTOMRIGHT", 2, -2)
-  b:SetScript("OnClick", function() TCF:ShowFaire(); TCF:PlaySound("click") end)
-  TCF.UI.Tip(b, headerTip)
+  -- (1.9.1) the Faire side, and a second click back to the quests
+  b:SetScript("OnClick", function()
+    if faireShowing(TCF.window) then TCF:HideFaire() else TCF:ShowFaire() end
+    TCF:PlaySound("click")
+  end)
+  TCF.UI.Tip(b, function(tt) headerTip(tt) end)
   function b:Update()
     local f = TCF:FaireState()
     local n = f.tickets
@@ -1197,28 +1246,91 @@ function TCF.UI.FaireHeaderButton(win)
     local g = needsGlow()
     self.glowing = g
     self.glow:SetShown(g)
-    if win.faireQuestBtn then win.faireQuestBtn:Update(g) end
+    if win.faireSwitch then win.faireSwitch:Update() end
   end
   return b
 end
 
-local function questButton(qp, win)
+-- (1.9.1) the switch at the top of the Quests tab, on both sides: "Quests" with how many are ready to hand
+-- in, and "Darkmoon Faire" with your tickets. The side you are on is lit; the Faire half glows while
+-- something waits there (TCF:FaireWaiting).
+local SW = { W = 536, H = 32, HALF = 262, IN = 4 }
+local LOOK = {
+  quests = { on = { 0.55, 0.09, 0.05 }, off = { 0.17, 0.07, 0.06 }, icon = "INV_Misc_Note_01" },
+  faire = { on = { 0.40, 0.18, 0.66 }, off = { 0.13, 0.07, 0.20 }, icon = TICKET },
+}
+function TCF.UI.FaireSwitch(qp, win)
   local U = TCF.UI
-  local b = U.Button(qp, "Darkmoon Faire", 140, 24, function() TCF:ShowFaire(); TCF:PlaySound("click") end)
-  b:SetPoint("TOPRIGHT", -12, -10)
-  glowButton(b); b.glow:SetSize(180, 48)
-  local ic = b:CreateTexture(nil, "OVERLAY"); ic:SetSize(18, 18); ic:SetPoint("LEFT", 6, 0); ic:SetTexture(TCF.Icon(TICKET))
-  U.Tip(b, headerTip)
-  function b:Update(g) self.glowing = g; self.glow:SetShown(g) end
-  return b
+  local sw = U.Panel(qp, SW.W, SW.H, 0.9)
+  sw:SetPoint("TOP", 0, -4)
+  if sw.SetBackdropBorderColor then sw:SetBackdropBorderColor(0.45, 0.40, 0.55, 0.9) end
+  level(sw, qp, 45)
+  local function half(key, x, label, onClick)
+    local lk = LOOK[key]
+    local h = CreateFrame("Button", nil, sw, U.BT)
+    h:SetSize(SW.HALF, SW.H - 2 * SW.IN); h:SetPoint("TOPLEFT", x, -SW.IN)
+    if h.SetBackdrop then h:SetBackdrop(U.BACKDROP_PANEL) end
+    h.bg = h:CreateTexture(nil, "BACKGROUND", nil, 1); h.bg:SetPoint("TOPLEFT", 3, -3); h.bg:SetPoint("BOTTOMRIGHT", -3, 3)
+    h.icon = h:CreateTexture(nil, "ARTWORK"); h.icon:SetSize(18, 18); h.icon:SetPoint("LEFT", 6, 0)
+    h.icon:SetTexture(TCF.Icon(lk.icon)); h.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    h.label = U.Text(h, "GameFontNormal", label, "CENTER"); h.label:SetPoint("CENTER", 4, 0)
+    h:SetHighlightTexture("Interface\\Buttons\\UI-Listbox-Highlight2", "ADD")
+    h.key, h.look, h.name = key, lk, label
+    h:SetScript("OnClick", function() onClick(); TCF:PlaySound("click") end)
+    return h
+  end
+  sw.quests = half("quests", SW.IN + 1, "Quests", function() TCF:HideFaire() end)
+  sw.faire = half("faire", SW.W - SW.IN - 1 - SW.HALF, "Darkmoon Faire", function() TCF:ShowFaire() end)
+  glowButton(sw.faire); sw.faire.glow:SetSize(SW.HALF + 60, 64)
+  U.Tip(sw.quests, function(tt)
+    tt:AddLine("Quests", 1, 0.82, 0)
+    tt:AddLine("Your daily quests, Silas's Purse, the weekly quest and Weekly Commissions.", 1, 1, 1, true)
+    local ready = TCF:QuestsReady()
+    if ready > 0 then tt:AddLine(string.format("%d ready to hand in.", ready), 0.4, 1, 0.4) end
+    if win.faireOn then tt:AddLine("Click to go back to your quests.", 0, 1, 0, true) end
+  end)
+  U.Tip(sw.faire, function(tt)
+    headerTip(tt, true)
+    local any, list = TCF:FaireWaiting()
+    if any then
+      tt:AddLine(" ")
+      tt:AddLine("Waiting for you", 1, 0.82, 0)
+      for _, w in ipairs(list) do tt:AddLine(w, 0.4, 1, 0.4, true) end
+    end
+  end)
+
+  function sw:Update()
+    local on = win.faireOn and true or false
+    for _, h in ipairs({ self.quests, self.faire }) do
+      local lit = (h.key == "faire") == on
+      local c = lit and h.look.on or h.look.off
+      h.bg:SetColorTexture(c[1], c[2], c[3], 0.95)
+      if h.SetBackdropBorderColor then
+        if lit then h:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 1) else h:SetBackdropBorderColor(0.35, 0.30, 0.40, 0.9) end
+      end
+      h.icon:SetDesaturated(not lit); h.icon:SetAlpha(lit and 1 or 0.6)
+      if lit then h.label:SetTextColor(1, 0.82, 0) else h.label:SetTextColor(0.62, 0.58, 0.55) end
+      h.lit = lit
+    end
+    local ready = TCF:QuestsReady()
+    self.quests.label:SetText(ready > 0 and string.format("Quests   |cff20ff20%d ready|r", ready) or "Quests")
+    local f = TCF:FaireState()
+    self.faire.label:SetText(string.format("Darkmoon Faire   |cffffffff%s|r", f.tickets < 10000 and C(f.tickets) or TCF.FormatBig(f.tickets)))
+    -- the Faire half glows while something waits there and you're on the Quests side
+    local g = (not on) and TCF:FaireWaiting(true) or false
+    self.faire.glowing = g
+    self.faire.glow:SetShown(g)
+  end
+  return sw
 end
 
 ---------------------------------------------------------------- opening and closing
-local function questsTab(win)
-  for i, n in ipairs(win.tabNames or {}) do if n == "Quests" then return i end end
+local function closePicker(win)
+  local pk = win.weeklyPicker
+  if pk and pk.panel and pk.panel:IsShown() then pk.panel:Hide() end
 end
 
--- the Faire view over the Quests page (view: a sub view to show)
+-- the Quests tab's Faire side (view: a sub view to show)
 function TCF:ShowFaire(view)
   if not self.window then self:CreateWindow() end
   local win = self.window
@@ -1231,23 +1343,28 @@ function TCF:ShowFaire(view)
   elseif covered then win.compactChar = nil; if win.ApplyLayout then win:ApplyLayout() end end
   local v = win.faireView
   if not v then return end
+  closePicker(win)
   win.faireOn = true
-  if win.bountyStrip then win.bountyStrip:Hide() end
+  if win.questSide then win.questSide:Hide() end
   v:Show()
   v:SetView(view or v.view or savedView())
+  if win.faireSwitch then win.faireSwitch:Update() end
   return v
 end
 
+-- back to the Quests side
 function TCF:HideFaire()
   local win = self.window
   if not (win and win.faireView) then return end
+  closePicker(win)
   win.faireOn = nil
   win.faireView:Hide()
-  if win.bountyStrip then win.bountyStrip:Show() end
+  if win.questSide then win.questSide:Show() end
   if win.RefreshQuests then win:RefreshQuests() end
+  if win.faireSwitch then win.faireSwitch:Update() end
 end
 
--- the window: the Quests page's button and the view over it, the header ticket, and the view's refresh
+-- the window: the switch and the view on the Quests page, the header ticket, and the view's refresh
 do
   local create = TCF.CreateWindow
   function TCF:CreateWindow(...)
@@ -1257,7 +1374,7 @@ do
       local qt = questsTab(win)
       local qp = qt and win.parts.pages[qt]
       if qp then
-        win.faireQuestBtn = questButton(qp, win)
+        win.faireSwitch = TCF.UI.FaireSwitch(qp, win)
         win.faireView = TCF.UI.FaireView(qp, win)
       end
       local hb = TCF.UI.FaireHeaderButton(win)
@@ -1268,20 +1385,34 @@ do
         elseif P.bagBtn then b:SetPoint("RIGHT", P.bagBtn, "LEFT", -16, 0) end
       end
       if win.AddHeaderButton then win:AddHeaderButton(hb, placeFull) else placeFull(hb) end
-      -- the view stays over the Quests page only while you're on it
+      -- (1.9.1) the Quests tab clicked (text tab, round button, compact menu) always shows the Quests side
+      local click = win.OnTabClick
+      function win:OnTabClick(i, again)
+        if click then click(self, i, again) end
+        if i == qt and self.faireOn then TCF:HideFaire() end
+      end
+      -- (1.9.1) closing the window: the Quests tab opens on the Quests side next time (a child's OnHide
+      -- runs when the window hides)
+      local watch = CreateFrame("Frame", nil, win)
+      watch:SetSize(1, 1); watch:SetPoint("TOPLEFT")
+      watch:SetScript("OnHide", function() if win.faireOn then TCF:HideFaire() end end)
+      win.faireWatch = watch
+      -- the Faire side stays only while you're on the Quests tab
       local light = win.RefreshLight
       function win:RefreshLight(...)
         light(self, ...)
         local v = self.faireView
         if v then
-          -- leaving the Quests page closes the Faire view: the Quests tab opens on the bounties
+          -- leaving the Quests page goes back to the Quests side: the Quests tab opens on it
           if not (qt and self.tab == qt) then self.faireOn = nil end
           local on = self.faireOn and true or false
           if v:IsShown() and not on then
             v:Hide()
-            if self.bountyStrip then self.bountyStrip:Show() end
+            if self.questSide then self.questSide:Show() end
+            closePicker(self)
           elseif on and not v:IsShown() then
             v:Show(); v:SetView(v.view)
+            if self.questSide then self.questSide:Hide() end
           end
           if v:IsShown() then v:Update() end
         end

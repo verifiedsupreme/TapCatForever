@@ -1,5 +1,6 @@
-# 1.8.0: the Faire view (UI_Faire.lua). Sayge's table over the Quests page, opened from its "Darkmoon Faire"
-# button or the header's ticket: the banner, the draw buttons, "Deal for", Sayge's Promise (the pity meter),
+# 1.8.0: the Faire view (UI_Faire.lua). Sayge's table on the Quests tab's Darkmoon Faire side (1.9.1: under the
+# Quests / Darkmoon Faire switch; the switch itself, the way back and the Ticket Booth are test_faire_sides.py), opened
+# from the switch or the header's ticket: the banner, the draw buttons, "Deal for", Sayge's Promise (the pity meter),
 # Dark Fortunes, the Odds page, the Album with Professor Paleo, Lhara's Curios and the History. Checked here:
 # it builds and opens both ways and closes when you leave the Quests tab; every page draws on a new, a full
 # and a broken save; the Odds page shows the very numbers the deck rolls; the pity bars follow the counters;
@@ -50,30 +51,33 @@ def check(seed, load_addon):
       local f = T:FaireState()
       T:ToggleWindow()
       local win = T.window
-      ck(win and win.faireView and win.faireButton and win.faireQuestBtn, "the view, the header ticket and the Quests button are built")
+      ck(win and win.faireView and win.faireButton and win.faireSwitch, "the view, the header ticket and the switch are built")
       local v = win.faireView
       local hereHeader = false
       for _, b in ipairs(win.headerExtras or {}) do if b == win.faireButton or b.frame == win.faireButton then hereHeader = true end end
       ck(hereHeader, "the header ticket is placed with the other header buttons")
       ck(not v:IsShown(), "the view starts closed")
 
-      -- opening: the Quests page's button, then the header ticket from another tab
-      click(win.faireQuestBtn)
+      -- opening: the switch's Darkmoon Faire half, then the header ticket from another tab
+      click(win.faireSwitch.faire)
       local qt
       for i, n in ipairs(win.tabNames) do if n == "Quests" then qt = i end end
-      ck(v:IsShown() and win.faireOn and win.tab == qt and v.view == "table", "the Quests button opens the Table")
+      ck(v:IsShown() and win.faireOn and win.tab == qt and v.view == "booth", "the switch opens the Faire on the Ticket Booth")
       win:SelectTab(1); win:RefreshLight()
       ck(not v:IsShown() and not win.faireOn, "leaving the Quests tab closes the view")
       click(win.faireButton)
       ck(v:IsShown() and win.tab == qt, "the header ticket opens the Faire from any tab")
-      click(v.backBtn)
-      ck(not v:IsShown() and not win.faireOn, "Bounties goes back to the Quests page")
+      ck(v.backBtn == nil, "no Bounties button in the sub tab row")
+      click(win.faireSwitch.quests)
+      ck(not v:IsShown() and not win.faireOn, "the switch's Quests half goes back to the Quests side")
       T:ShowFaire("odds")
       ck(v:IsShown() and v.view == "odds" and v.pages.odds:IsShown() and not v.pages.table:IsShown(), "ShowFaire opens a chosen page")
       ck(T.db.ui.faireView == "odds", "the last page is remembered")
       for _, b in ipairs(v.tabs) do click(b); ck(v.view == b.key and v.pages[b.key]:IsShown(), "the " .. b.key .. " tab") end
       click(v.tabs[1])
-      ck(T.db.ui.faireView == nil, "the Table is the default and isn't stored")
+      ck(v.tabs[1].key == "booth" and T.db.ui.faireView == nil, "the Ticket Booth is the first page, the default, and isn't stored")
+      click(v.tabs[2])
+      ck(T.db.ui.faireView == "table", "the Table is stored")
 
       -- every page on a new save, a full one and a broken one
       local function all(label)
@@ -89,7 +93,7 @@ def check(seed, load_addon):
       ck(T:FaireState().bannerSeen == nil, "a broken bannerSeen is cleaned")
       v.view = nil
       T:HideFaire(); T:ShowFaire()
-      ck(v.view == "table" and T.db.ui.faireView == nil, "a broken stored page opens the Table")
+      ck(v.view == "booth" and T.db.ui.faireView == nil, "a broken stored page opens the Ticket Booth")
       all("broken save")
       T.db.faire = nil
       f = T:FaireState()
@@ -275,11 +279,11 @@ def check(seed, load_addon):
       local hb = win.faireButton
       f.tickets = F.SPREAD * F.TICKETS_PER_DRAW - 1
       hb:Update()
-      ck(not hb.glowing and not win.faireQuestBtn.glowing, "no glow with 49 tickets and the banner seen")
+      ck(not hb.glowing, "no glow with 49 tickets and the banner seen")
       ck(hb.count.text == T.Commas(f.tickets), "the ticket shows your tickets")
       f.tickets = F.SPREAD * F.TICKETS_PER_DRAW
       hb:Update()
-      ck(hb.glowing and win.faireQuestBtn.glowing, "a glow at 50 tickets")
+      ck(hb.glowing, "a glow at 50 tickets")
       f.tickets = 0
       T:HideFaire()
       T:TestBoost("fairebanner")
@@ -314,8 +318,8 @@ def check(seed, load_addon):
       local win = T.window
       T:TestBoost("fairegilded")
       local v = T:ShowFaire("album")
-      local fr = { v, win.faireButton, win.faireQuestBtn }
-      win.faireButton.glowing, win.faireQuestBtn.glowing = true, true
+      local fr = { v, win.faireButton, win.faireSwitch.faire }
+      win.faireButton.glowing, win.faireSwitch.faire.glowing = true, true
       local gilded = 0
       for _, c in ipairs(v.minis) do if c.gilded and c:IsShown() then gilded = gilded + 1 end end
       ck(gilded >= 32, "the Album's Gilded cards shine: " .. gilded)
@@ -588,7 +592,7 @@ def check(seed, load_addon):
             ck(w & (w - 1) == 0 and h & (h - 1) == 0, "%s is a power of two: %dx%d" % (name, w, h))
 
     assert not fails, "faire view section:\n  " + "\n  ".join(fails)
-    print("faire view section (opens from Quests and the header ticket, closes off the tab, every page on new, full and"
+    print("faire view section (opens from the switch and the header ticket, closes off the tab, every page on new, full and"
           " broken saves, the Odds page is the deck's odds, the pity bars, draw buttons, the Reading, Deck Boxes, Deal for,"
           " History, Paleo, Lhara, the ticket's glow, the Compendium page, Silas's link, garbage %s, text sweep %s):"
           " all checks passed" % (garbage, sweep))

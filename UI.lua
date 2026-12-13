@@ -1197,14 +1197,19 @@ function TCF:CreateWindow()
   end
 
   ------------------------------------------------ Quests
+  -- (1.9.1) the Quests tab has two sides under a switch at its top (UI_Faire.lua): the Quests side (this,
+  -- win.questSide) and the Darkmoon Faire side. Daily Quests, Silas's Purse line, the Weekly Quest and the
+  -- Weekly Commissions; everything is built on the side's own frame, which hides while the Faire shows.
   local qp = pages[TAB_QUESTS]
-  local qHeader = Text(qp, "GameFontNormalLarge", "Faire Bounties", "LEFT"); qHeader:SetPoint("TOPLEFT", 16, -14)
-  local qReset = Text(qp, "GameFontDisableSmall", nil, "LEFT"); qReset:SetPoint("LEFT", qHeader, "RIGHT", 10, -1)
-  local wHeader = Text(qp, "GameFontNormalLarge", "Weekly Quest", "LEFT"); wHeader:SetPoint("TOPLEFT", 16, -288)
-  local wReset = Text(qp, "GameFontDisableSmall", nil, "LEFT"); wReset:SetPoint("LEFT", wHeader, "RIGHT", 10, -1)
+  local qs = CreateFrame("Frame", nil, qp); qs:SetAllPoints()
+  win.questSide = qs
+  local qHeader = Text(qs, "GameFontNormalLarge", "Daily Quests", "LEFT"); qHeader:SetPoint("TOPLEFT", 16, -42)
+  local qReset = Text(qs, "GameFontDisableSmall", nil, "LEFT"); qReset:SetPoint("LEFT", qHeader, "RIGHT", 10, -1)
+  local wHeader = Text(qs, "GameFontNormalLarge", "Weekly Quest", "LEFT"); wHeader:SetPoint("TOPLEFT", 16, -284)
+  local wReset = Text(qs, "GameFontDisableSmall", nil, "LEFT"); wReset:SetPoint("LEFT", wHeader, "RIGHT", 10, -1)
   local qRows = {}
   local function QuestRow(y)
-    local r = Panel(qp, 508, 58, 0.85); r:SetPoint("TOP", 0, y)
+    local r = Panel(qs, 508, 58, 0.85); r:SetPoint("TOP", 0, y)
     r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(40, 40); r.icon:SetPoint("LEFT", 10, 0)
     r.name = Text(r, "GameFontNormal", nil, "LEFT"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 10, -2)
     r.desc = Text(r, "GameFontHighlightSmall", nil, "LEFT"); r.desc:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
@@ -1218,28 +1223,28 @@ function TCF:CreateWindow()
     qRows[#qRows + 1] = r
     return r
   end
-  for i = 1, 3 do QuestRow(-40 - (i - 1) * 62) end
-  QuestRow(-312)
+  for i = 1, 3 do QuestRow(-64 - (i - 1) * 62) end
+  QuestRow(-306)
   -- (1.9.0) the weekly row asks the player to pick this week's quest until they do (UI_FaireBounties.lua)
   local picker = TCF.UI.WeeklyPicker and TCF.UI.WeeklyPicker(qp, qRows[4])
   win.weeklyPicker = picker
-  -- (1.8.0) Faire Bounties: a reroll on each daily row, and Silas's Purse, the Time-Lock Coffer and the
-  -- Faire Week punch card between the dailies and the weekly (UI_FaireBounties.lua)
+  -- (1.8.0) a reroll on each daily row; (1.9.1) under the dailies one line for Silas's Purse, which leads
+  -- to the Ticket Booth on the Faire side (UI_FaireBounties.lua)
   if TCF.UI.BountyRow then for i = 1, 3 do TCF.UI.BountyRow(qRows[i], i) end end
   win.questRows = qRows
-  win.bountyStrip = TCF.UI.BountyStrip and TCF.UI.BountyStrip(qp, win)
-  if win.bountyStrip then win.bountyStrip:SetPoint("TOP", 0, -228) end
+  win.purseLine = TCF.UI.PurseLine and TCF.UI.PurseLine(qs, win)
+  if win.purseLine then win.purseLine:SetPoint("TOP", 0, -250) end
   -- (1.7.17) the Weekly Commissions (UI_Commissions.lua)
-  local commPanel = TCF.UI.CommissionPanel and TCF.UI.CommissionPanel(qp, win)
-  if commPanel then commPanel:ClearAllPoints(); commPanel:SetPoint("TOP", 0, -374) end
-  local qHelp = Text(qp, "GameFontDisableSmall", nil, "LEFT"); qHelp:SetPoint("BOTTOMLEFT", 16, 12); qHelp:SetWidth(500)
-  qHelp:SetText("Faire Bounties are your main daily source of TapCoins and Prize Tickets. One of the three always fills while your cat fights in Adventure, and finished bounties are paid out for you at the daily reset (claim deliveries yourself). Each week you pick one weekly quest worth " .. TCF.Commas(TCF.WEEKLY_QUEST_COINS or 0) .. " TapCoins.")
+  local commPanel = TCF.UI.CommissionPanel and TCF.UI.CommissionPanel(qs, win)
+  if commPanel then commPanel:ClearAllPoints(); commPanel:SetPoint("TOP", 0, -368) end
+  local qHelp = Text(qs, "GameFontDisableSmall", nil, "LEFT"); qHelp:SetPoint("BOTTOMLEFT", 16, 12); qHelp:SetWidth(500)
+  qHelp:SetText("Daily Quests are your main daily source of TapCoins and Prize Tickets. One of the three always fills while your cat fights in Adventure, and finished quests are paid out for you at the daily reset (claim deliveries yourself). Each week you pick one weekly quest worth " .. TCF.Commas(TCF.WEEKLY_QUEST_COINS or 0) .. " TapCoins. Spend your tickets on the Darkmoon Faire side.")
 
   function win:RefreshQuests()
     TCF:EnsureQuests()
     local q = TCF.db.quests
     local secs = TCF:SecondsUntilReset()
-    qReset:SetText(string.format("new bounties in %dh %dm", floor(secs / 3600), floor(secs % 3600 / 60)))
+    qReset:SetText(string.format("new quests in %dh %dm", floor(secs / 3600), floor(secs % 3600 / 60)))
     -- (1.9.0) the realm's weekly reset, on the server's clock
     local wleft = max(0, TCF.QuestWeekEnd(q.week) - (TCF.ProfNow and TCF.ProfNow() or time()))
     wReset:SetText(string.format("new pick in %dd %dh", floor(wleft / 86400), floor(wleft % 86400 / 3600)))
@@ -1271,7 +1276,7 @@ function TCF:CreateWindow()
         r:Hide()
       end
     end
-    if win.bountyStrip then win.bountyStrip:Update() end
+    if win.purseLine then win.purseLine:Update() end
     if commPanel then commPanel:Update() end
   end
 
