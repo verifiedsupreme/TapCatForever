@@ -9,7 +9,7 @@ local floor, max, min = math.floor, math.max, math.min
 
 local GUIDE = {
   { title = "How Adventure works: fights and zones", body =
-    "|cffffd100Fights|r: press Start and your cat fights by itself with this class's gear, level and learned abilities. Every key you press lands a bonus paw strike. If it loses, it heals and tries again.\n\n" ..
+    "|cffffd100Fights|r: press Start and your cat fights by itself with this class's gear, level and learned abilities (at the highest rank you trained). Every key you press lands a bonus paw strike. If it loses, it heals and tries again.\n\n" ..
     "|cffffd100Stages and zones|r: each zone has trash packs and bosses in turn, for example 12 stages in Shadowfang Keep. The last stage is the zone's final boss. Beating it clears the zone.\n\n" ..
     "|cffffd100Auto-advance on|r: after each win your cat moves to the next stage. After the final boss it goes on to the next zone once it is within 2 levels of that zone's level (raids wait for level 60). Until then it runs the cleared zone again from the start and farms it. If it loses, it drops back to the last trash pack and works its way up again.\n\n" ..
     "|cffffd100Auto-advance off|r: your cat stays on its stage and farms it. After 3 losses in a row it drops back to an easier pack.\n\n" ..

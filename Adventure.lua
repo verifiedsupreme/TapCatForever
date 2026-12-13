@@ -334,8 +334,9 @@ end
 ---------------------------------------------------------------- damage
 local function dmgMult(self, run)
   local m = 1
-  for _, a in ipairs(TCF.ABILITIES[run.class]) do
-    if a.kind == "passive" and self:AbilityKnown(run.class, a.key) then m = m + a.value end
+  -- (1.9.1) at the rank the cat trained (Abilities.lua)
+  for _, a in ipairs(self:AbilityLive(run.class)) do
+    if a.kind == "passive" and a.rank > 0 then m = m + a.value end
   end
   for _, b in pairs(run.buffs) do if b.kind == "buff" and b["until"] > run.t then m = m + b.value end end
   if run.supplyDmg then m = m + run.supplyDmg end   -- (1.7.17) the satchel's supply (Satchel.lua)
@@ -346,8 +347,8 @@ local function takenMult(self, run, D)
   local armor = run.stats.armor
   local dr = armor / (armor + 400 + 85 * D)
   local m = 1 - min(0.75, dr)
-  for _, a in ipairs(TCF.ABILITIES[run.class]) do
-    if a.kind == "ward" and self:AbilityKnown(run.class, a.key) then m = m * (1 - a.value) end
+  for _, a in ipairs(self:AbilityLive(run.class)) do
+    if a.kind == "ward" and a.rank > 0 then m = m * (1 - a.value) end
   end
   for _, b in pairs(run.buffs) do if b.kind == "defense" and b["until"] > run.t then m = m * (1 - b.value) end end
   if run.supplyTaken then m = m * (1 - run.supplyTaken) end   -- (1.7.17) the satchel's supply (Satchel.lua)
@@ -389,13 +390,13 @@ local function ready(run, a) return (run.cds[a.key] or 0) <= run.t end
 
 function TCF:AdvUseAbility(run)
   local class = run.class
-  local list = TCF.ABILITIES[class]
+  local list = self:AbilityLive(class)   -- (1.9.1) each at the rank the cat trained
   local hpPct = run.catHP / run.catMax
   local nAlive = alive(run)
   local target = pickTarget(run)
   if not target then return end
   local boss = target.boss ~= nil
-  local function usable(a) return self:AbilityKnown(class, a.key) and ready(run, a) end
+  local function usable(a) return a.rank > 0 and ready(run, a) end
   local choice
   -- priority: survive, control, buff, aoe, execute, dot, nuke
   for _, a in ipairs(list) do
@@ -445,7 +446,8 @@ function TCF:AdvUseAbility(run)
   self:AdvEvent("ability", choice.name, choice.icon, { key = choice.key, kind = k, target = run.target, class = class })
   if k == "nuke" or k == "execute" or k == "drain" then
     local crit = random() * 100 < run.stats.crit
-    if k == "drain" then run.catHP = min(run.catMax, run.catHP + run.catMax * (choice.value >= 2 and 0.1 or 0.15)) end
+    -- (1.9.1) each drain has its own heal (Drain Life 15%, Death Coil 10%), the same at every rank
+    if k == "drain" then run.catHP = min(run.catMax, run.catHP + run.catMax * (choice.heal or 0.15)) end
     self:AdvHitMob(target, run.target, dps * choice.value * (crit and 1.5 or 1), crit and "crit" or "hit")
   elseif k == "aoe" then
     for i, m in ipairs(run.pack) do if m.alive then self:AdvHitMob(m, i, dps * choice.value, "hit") end end

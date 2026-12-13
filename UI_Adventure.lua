@@ -726,6 +726,7 @@ TCF.UI.Builders.adventure = function(page, win)
   ------------------------------------------------ ability bar (under the fight) and spell effects
   local SPELL = TCF.SPELL_FX
   local abar, abtns = CreateFrame("Frame", nil, page), {}
+  TCF.UI.advAbilityButtons = abtns   -- (tests)
   abar:SetSize(532, 32); abar:SetPoint("TOP", scene, "BOTTOM", 0, -2)
   local function abilityButton(i)
     local b = CreateFrame("Frame", nil, abar); b:SetSize(30, 30)
@@ -737,9 +738,15 @@ TCF.UI.Builders.adventure = function(page, win)
     b:EnableMouse(true)
     b:SetScript("OnEnter", function(s)
       if not s.a then return end
+      -- (1.9.1) the rank the cat trained and its numbers (Abilities.lua)
+      local ab = TCF.AbilityByKey(TCF.db.class, s.a.key) or s.a
       GameTooltip:SetOwner(s, "ANCHOR_TOP"); GameTooltip:AddLine(s.a.name, 1, 0.82, 0)
-      GameTooltip:AddLine(s.a.desc, 1, 1, 1, true)
-      if s.a.cd > 0 then GameTooltip:AddLine(string.format("Cooldown: %ds", s.a.cd), 0.7, 0.7, 0.7) end
+      if ab.ranks and #ab.ranks > 1 then GameTooltip:AddLine(string.format("Rank %d of %d", math.max(1, s.a.rank or 1), #ab.ranks), 0.6, 0.6, 0.6) end
+      GameTooltip:AddLine(TCF.AbilityText(ab, s.a), 1, 1, 1, true)
+      local cdText = TCF.AbilityCooldownText(s.a)
+      if cdText then GameTooltip:AddLine(cdText, 0.7, 0.7, 0.7) end
+      local flavour = TCF.AbilityFlavour(ab)
+      if flavour then GameTooltip:AddLine(flavour, 0.8, 0.8, 0.8, true) end
       GameTooltip:AddLine("Your cat casts it on its own during fights.", 0.6, 0.8, 1, true)
       GameTooltip:Show()
     end)
@@ -750,8 +757,8 @@ TCF.UI.Builders.adventure = function(page, win)
   local function layoutAbilities()
     local class = TCF.db.class
     local list = {}
-    for _, a in ipairs(TCF.ABILITIES[class] or {}) do
-      if TCF:AbilityKnown(class, a.key) and a.kind ~= "passive" and a.kind ~= "ward" then list[#list + 1] = a end
+    for _, a in ipairs(TCF.ABILITIES[class] and TCF:AbilityLive(class) or {}) do   -- (1.9.1) at the trained rank
+      if a.rank > 0 and a.kind ~= "passive" and a.kind ~= "ward" then list[#list + 1] = a end
     end
     for i, b in ipairs(abtns) do b:Hide(); b.a = nil end
     local w = #list * 34 - 4
