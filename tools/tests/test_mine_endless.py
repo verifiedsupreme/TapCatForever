@@ -233,10 +233,10 @@ def check(seed, load_addon):
       ck(MN.SellSecs("mn_bar_sulfuron") > MN.SellSecs("mn_sulfuron") and MN.SellSecs("mn_bar_elementium") > MN.SellSecs("mn_elementium"), "bars sell for more than their ore")
       -- the two picks
       local P7, P8 = MN.PICKS[7], MN.PICKS[8]
-      ck(P7.name == "Magmaforged Pick" and P7.power == 36 and P7.home == 8 and P7.smelter == 3 and P7.cost.mn_bar_sulfuron == 1960 and P7.cost.mn_blackrock == 3920
-         and P7.cost.mn_fierycore == 12, "the Magmaforged Pick: 36, 1,960 Sulfuron Bars, 3,920 Blackrock Chunks, 12 Fiery Cores")
-      ck(P8.name == "Core Splitter" and P8.power == 65 and P8.home == 9 and P8.smelter == 3 and P8.cost.mn_bar_elementium == 2020 and P8.cost.mn_scorched == 4040
-         and P8.cost.mn_lavacore == 12, "the Core Splitter: 65, 2,020 Elementium Bars, 4,040 Scorched Stone, 12 Lava Cores")
+      ck(P7.name == "Magmaforged Pick" and P7.power == 36 and P7.home == 8 and P7.smelter == 3 and P7.cost.mn_bar_sulfuron == 1670 and P7.cost.mn_blackrock == 3340
+         and P7.cost.mn_fierycore == 12, "the Magmaforged Pick: 36, 1,670 Sulfuron Bars, 3,340 Blackrock Chunks, 12 Fiery Cores")
+      ck(P8.name == "Core Splitter" and P8.power == 65 and P8.home == 9 and P8.smelter == 3 and P8.cost.mn_bar_elementium == 2620 and P8.cost.mn_scorched == 4040
+         and P8.cost.mn_lavacore == 12, "the Core Splitter: 65, 2,620 Elementium Bars, 4,040 Scorched Stone, 12 Lava Cores")
       for i, L in ipairs({ 8, 9 }) do
         local a, b = U.LayerSwings(L, MN.Power(6 + i, 0))
         ck(a >= 5 and b <= 7, MN.PICKS[6 + i].name .. " at home: " .. a .. "-" .. b .. " swings")

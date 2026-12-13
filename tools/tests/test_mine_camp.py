@@ -76,7 +76,7 @@ def check(seed, load_addon):
         { mn_bar_mithril = 1550, mn_bar_steel = 300, mn_bar_gold = 140, mn_heavy = 2000 }, { mn_bar_thorium = 1350, mn_bar_truesilver = 120, mn_solid = 2650 },
         { mn_arcane = 26, mn_darkiron = 780, mn_bar_thorium = 700, mn_dense = 6000 },
         -- (v2, step 4) proposal 3.3
-        { mn_bar_sulfuron = 1960, mn_blackrock = 3920, mn_fierycore = 12 }, { mn_bar_elementium = 2020, mn_scorched = 4040, mn_lavacore = 12 } }
+        { mn_bar_sulfuron = 1670, mn_blackrock = 3340, mn_fierycore = 12 }, { mn_bar_elementium = 2620, mn_scorched = 4040, mn_lavacore = 12 } }
       local POWER = { 1, 1.8, 3.2, 6, 11, 20, 36, 65 }
       ck(#MN.PICKS == #POWER, "eight picks")
       for i, p in ipairs(MN.PICKS) do

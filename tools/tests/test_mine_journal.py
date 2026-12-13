@@ -3,7 +3,7 @@
 #   - the data: 14 places (the nine named layers, the five Deep themes) x three sets of 4 (Fossils, Relics, Lore; 2 common,
 #     1 uncommon, 1 rare) = 168 curios, each with its own icon in curios.tga; a Wonder, a finish, a Curio Stand and three
 #     kinds of sideways landmark (with a Lore page) a place; the art files and their sizes
-#   - curios: about one a chunk, fixed per cell by the seed (the same seed, the same curios; another seed, others), in plain
+#   - curios: about one a chunk (V7 balance: in 4 chunks of 5), fixed per cell by the seed (the same seed, the same curios; another seed, others), in plain
 #     rock below the grass, never in a Wonder; found 75 / 20 / 5% common / uncommon / rare; a Relic beside ore where the
 #     chunk has such a cell; the chunk cache forgets a chunk's curio when its table is used again
 #   - digging one: into the Journal with who found it and where (no opening step, no timer), an event, a chat line; dug
@@ -126,7 +126,9 @@ def check(seed, load_addon):
         end
       end end
       local found = total - none
-      ck(found >= total * 0.97, "about one curio a chunk: " .. found .. " of " .. total)
+      -- (V7 balance) 4 chunks in 5 hold a curio (MN.CURIO_CHUNKS), so the bot digs one every 3 to 5 minutes
+      ck(found >= total * (MN.CURIO_CHUNKS - 0.06) and found <= total * (MN.CURIO_CHUNKS + 0.06) and MN.CURIO_CHUNKS == 0.8,
+        "about 4 chunks in 5 hold a curio: " .. found .. " of " .. total)
       ck(counts[1] + counts[2] >= found * 0.70 and counts[1] + counts[2] <= found * 0.80, "about 75% common: " .. (counts[1] + counts[2]) .. " of " .. found)
       ck(counts[3] >= found * 0.16 and counts[3] <= found * 0.24, "about 20% uncommon: " .. counts[3])
       ck(counts[4] >= found * 0.03 and counts[4] <= found * 0.075, "about 5% rare: " .. counts[4])
@@ -143,12 +145,16 @@ def check(seed, load_addon):
       end end
       ck(same, "the same seed gives the same curios")
       for k = 1, 700 do w2:Chunk(k, 3) end
-      local i0, a0, b0 = MN.ChunkCurio(w2, 0, 2)
-      ck(firstOf[200] == i0 * 16 + a0 * 4 + b0, "a chunk built again keeps its curio")
+      local kept = 0
+      for cx = -24, 23 do
+        local i0, a0, b0 = MN.ChunkCurio(w2, cx, 2)
+        if (i0 >= 0 and firstOf[200 + cx] == i0 * 16 + a0 * 4 + b0) or (i0 < 0 and firstOf[200 + cx] == nil) then kept = kept + 1 end
+      end
+      ck(kept == 48, "a chunk built again keeps its curio (or none): " .. kept)
       local w3 = MN.NewWorld(sv.seed + 1)
       local diff = 0
       for cx = -24, 23 do local i = MN.ChunkCurio(w3, cx, 2); if firstOf[200 + cx] ~= nil and i >= 0 and (firstOf[200 + cx] - firstOf[200 + cx] % 16) / 16 ~= i then diff = diff + 1 end end
-      ck(diff >= 30, "another seed, other curios: " .. diff)
+      ck(diff >= 20, "another seed, other curios: " .. diff)
 
       ------------------------------------------------ 3. digging one up
       local function curioIn(L, skip)
@@ -687,7 +693,7 @@ def check(seed, load_addon):
             assert "test mode" not in low and "too hard" not in low, name + ": " + s
             for w in ("geode", "stamina", "energy", "mini-game", "timer", "hazard"):
                 assert w not in low, name + ": " + w + " in " + s
-    print("mine journal section (168 curios in 14 places, three sets of 4, their icons; one a chunk fixed by the seed, 75/20/5%; "
+    print("mine journal section (168 curios in 14 places, three sets of 4, their icons; in 4 chunks of 5, fixed by the seed, 75/20/5%; "
           "dug into the Journal with who and where, Old Curios, the finish pages; full sets: a shelf, a Curio Stand, a pick finish, "
           "never TapCoins; Wonders; the sideways landmarks' Lore pages; the Claim Log; the welcome back card; on screen: the sparkle, "
           "the readout, the flight, the Journal's tabs, the cabinet, the decor, the Pick Ladder's line; the curio rate; no frames "

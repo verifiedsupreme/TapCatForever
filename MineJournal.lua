@@ -1,6 +1,6 @@
 -- TapCatForever: the Claim Journal (1.9.0, the endless mine, build steps 7 and 9; notes/1.9.0/mine_v2_proposal.md sections
 -- 4.1 and 4.3, approved_v2.md). Frame-free, like Mine.lua: UI_MineJournal.lua draws what this file decides.
---   Curios     about one in every chunk, in a cell fixed by the seed (so nothing can be rerolled or farmed): its set and
+--   Curios     one in 4 chunks of 5 (MN.CURIO_CHUNKS), in a cell fixed by the seed (so nothing can be rerolled or farmed): its set and
 --              piece come from the chunk's hash, the cell from its rock (a Relic lies beside ore or a seam when the chunk
 --              has such a cell, a Lore piece beside a cave). The curio belongs to the place of the layer its cell is in
 --              (MN.JOURNAL_PLACES: the nine named layers and the five Deep themes); a Deep from the second time round
@@ -32,6 +32,10 @@ local NP = #PLACES
 local NAMED = MN.NAMED
 MN.CURIO_COUNT = NP * 12          -- 168
 MN.CURIO_ODDS = { 0.75, 0.95 }    -- a curio is common under 0.75, uncommon under 0.95, else rare
+-- (V7 balance) the share of chunks that hold a curio: with one in every chunk the bot dug one every 2.5 minutes after the
+-- Shadowforge Pick (quick digging in old layers for the Forge Stars), over the proposal's 3 to 5; 4 in 5 chunks give
+-- about one every 3 to 5 minutes all the way (tools/mine_sim.py)
+MN.CURIO_CHUNKS = 0.8
 MN.LOG_MAX = 300
 MN.WELCOME_DAYS = 7
 MN.WONDER_COLS = 96               -- a Wonder lies within this many columns of the mouth
@@ -163,6 +167,7 @@ function MN.ChunkCurio(world, cx, cy)
   local r0, c0 = cy * CH, cx * CH
   if r0 + CH - 1 < 1 then ch.curio = -1; return -1 end
   local h = MN.Hash(world.seed, "curio", cx, cy)
+  if (floor(h / 1536000) % 100) >= MN.CURIO_CHUNKS * 100 then ch.curio = -1; return -1 end
   local s = h % 3 + 1
   local roll = (floor(h / 3) % 1000) / 1000
   local n = roll < MN.CURIO_ODDS[1] and (1 + floor(h / 3000) % 2) or roll < MN.CURIO_ODDS[2] and 3 or 4

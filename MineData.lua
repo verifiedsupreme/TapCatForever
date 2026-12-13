@@ -645,9 +645,9 @@ MN.PICKS = {
     cost = { mn_arcane = 26, mn_darkiron = 780, mn_bar_thorium = 700, mn_dense = 6000 } },
   -- (v2, step 4) proposal 2.1 and 3.3: 5 to 7 swings at home, about 12 hours each
   { key = "magma",   name = "Magmaforged Pick",  power = 36,  home = 8, stone = "mn_scorched", whet = "mn_corestone", smelter = 3,
-    cost = { mn_bar_sulfuron = 1960, mn_blackrock = 3920, mn_fierycore = 12 } },
+    cost = { mn_bar_sulfuron = 1670, mn_blackrock = 3340, mn_fierycore = 12 } },
   { key = "core",    name = "Core Splitter",     power = 65,  home = 9, stone = "mn_corestone", whet = "mn_d1_stone", smelter = 3,
-    cost = { mn_bar_elementium = 2020, mn_scorched = 4040, mn_lavacore = 12 } },
+    cost = { mn_bar_elementium = 2620, mn_scorched = 4040, mn_lavacore = 12 } },
 }
 -- (smelter: the Smelter level a pick is made at, the one that makes its bars)
 -- the other lines, on the camp's Upgrades card. station: the camp building that makes them (the Whetstone at
@@ -668,7 +668,11 @@ MN.NAMED_PICKS = #MN.PICKS   -- 8; pick 8 + k is Deep k's
 -- theme's gem, and is made at the Dwarven Forge. Its Whetstone takes the next Deep's stone (100 x the rank), where it
 -- digs for the next pick. Names follow the theme: the Obsidian Pick, the Crystal Pick, ... then the Obsidian Pick II.
 -- MN.Pick(i) builds one when it is first asked for and remembers it; MN.PICK_MAX is the last (Deep 2,000's).
-MN.DEEP_PICK_POWER, MN.DEEP_PICK_BARS, MN.DEEP_PICK_GROW, MN.DEEP_PICK_GEMS = 65, 1400, 20, 8
+MN.DEEP_PICK_POWER, MN.DEEP_PICK_BARS, MN.DEEP_PICK_GROW, MN.DEEP_PICK_GEMS = 65, 1500, 20, 8
+-- (V7 balance, tools/mine_sim.py) the Obsidian Pick takes 1.25 times the bars: the Core Splitter's stretch digs the Molten
+-- Core so long that the Core Stone half of the Obsidian Pick is mostly in the Bag already, and its stretch came in at
+-- about 4.5 hours against the proposal's 6 (1.4 gave 7)
+MN.DEEP_PICK_FIRST = 1.25
 MN.PICK_MAX = MN.NAMED_PICKS + MN.DEEP_MAX
 local pickCache, pickN = {}, 0
 local function tidyCost(n) if n < 100 then return floor(n + 0.5) end return floor(n / 10 + 0.5) * 10 end
@@ -676,7 +680,7 @@ local function buildDeepPick(i)
   local k = i - MN.NAMED_PICKS
   local th, round = MN.DeepTheme(k)
   local T = MN.DEEP_THEMES[th]
-  local bars = tidyCost(MN.DEEP_PICK_BARS * 1.03 ^ (min(k, MN.DEEP_PICK_GROW) + 1))
+  local bars = tidyCost(MN.DEEP_PICK_BARS * 1.03 ^ (min(k, MN.DEEP_PICK_GROW) + 1) * (k == 1 and MN.DEEP_PICK_FIRST or 1))
   local above = k == 1 and "mn_corestone" or MN.DeepMatKey(k - 1, "stone")
   local p = {
     key = "deep" .. k, deep = k, name = T.pick .. MN.Numeral(round), power = MN.DEEP_PICK_POWER * MN.DEEP_STEP ^ k,
@@ -983,7 +987,7 @@ MN.CAMP = {
   -- then 3 cells past your lamp's light), paid in Magma Halls and Molten Core goods
   { key = "anvil", name = "Deep Anvil", start = 0, late = true, levels = {
     { name = "Deep Anvil", art = "deep_anvil", about = "Reforges your old picks into Forge Stars.",
-      cost = { mn_scorched = 600, mn_bar_sulfuron = 120, mn_fierycore = 2 } } } },
+      cost = { mn_scorched = 300, mn_bar_sulfuron = 60, mn_fierycore = 1 } } } },
   { key = "assay", name = "Assay Office", start = 0, late = true, levels = {
     { name = "Assay Office", art = "assay", about = "Ore sight: ore glints 1 cell past your lamp's light.",
       cost = { mn_scorched = 400, mn_bar_sulfuron = 80, mn_fierycore = 1 } },
