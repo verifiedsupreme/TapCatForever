@@ -34,6 +34,8 @@ usage: python3 tools/make_mine_art.py [work_dir] -> Art/mine/<name>.tga
        python3 tools/make_mine_art.py --deeps -> Art/mine/tiles_d1..d5.tga and wall_d1..d5.tga only
        python3 tools/make_mine_art.py --ladder -> (v2, step 6) the marker sign into props.tga, the Deep Anvil and the
            Assay Office into camp_build.tga, and pick_edge.tga, pick_runes.tga, pick_stars.tga
+       python3 tools/make_mine_art.py --journal -> (v2, step 7) curios.tga, wonders.tga, old_curio.tga (tools/mine_journal_art.py),
+           the Curio Cabinet into camp_build.tga, the display cases and the curio stand into decor.tga
 
 (v2) dig_ring.tga: the ring round a block of many swings (UI_Mine.lua's UM.PlaceRing), 4 x 4 frames of 64 px,
 frame k filled k / 15 of the way round from the top, clockwise: a dark track, a gold arc with a light edge,
@@ -50,6 +52,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from make_art import write_tga
 from make_casino_art import P, L, C, E, R, shine, star, INK, GOLD, GOLD2
+import mine_journal_art as J
 
 TAG = "pre-removal-180"
 
@@ -309,11 +312,13 @@ def p_marker():
 # the ten decor pieces, the Miner's Statue's plinth (the statue itself is the vector cat, gilded) and an
 # empty slot.
 CAMP_ART = ["tent", "cabin", "lodge", "furnace_clay", "furnace_brick", "forge", "kiln", "kiln2",
-            "bench", "bench2", "plot", "campfire", "mouth", "deep_anvil", "assay", "assay2", "assay3"]
+            "bench", "bench2", "plot", "campfire", "mouth", "deep_anvil", "assay", "assay2", "assay3", "cabinet"]
 # (v2, step 6) camp_build.tga grew to 512 x 1024 (4 x 8 cells) for the Deep Anvil and the Assay Office's three levels
 CAMP_ROWS = 8
 DECOR_ART = ["lamp_post", "brick_path", "flagstone_path", "cart_planter", "anvil", "kobold_statue", "titan_pillar",
-             "flower_bed", "fish_pond", "plinth", "slot", "ember_brazier", "firelord_sigil"]
+             "flower_bed", "fish_pond", "plinth", "slot", "ember_brazier", "firelord_sigil",
+             # (v2, step 7) the Claim Journal's: display cases of Old Curios, the stand a Curio Stand's curio sits on
+             "display_case", "grand_case", "curio_stand"]
 CLAY, CLAY2, BRICK, BRICK2, STONE, STONE2, SLATE = "#c9824f", "#a9663a", "#c0583f", "#9c4430", "#a7a9b0", "#82858e", "#5f6f86"
 GLOW, GLOW2 = "#ffb43a", "#fff0a0"
 
@@ -762,11 +767,12 @@ def d_slot():
 CAMP_FN = {"tent": b_tent, "cabin": b_cabin, "lodge": b_lodge, "furnace_clay": b_furnace_clay,
            "furnace_brick": b_furnace_brick, "forge": b_forge, "kiln": b_kiln, "kiln2": b_kiln2, "bench": b_bench,
            "bench2": b_bench2, "plot": b_plot, "campfire": b_campfire, "mouth": b_mouth,
-           "deep_anvil": b_deep_anvil, "assay": b_assay, "assay2": b_assay2, "assay3": b_assay3}
+           "deep_anvil": b_deep_anvil, "assay": b_assay, "assay2": b_assay2, "assay3": b_assay3, "cabinet": J.b_cabinet}
 DECOR_FN = {"lamp_post": d_lamp_post, "brick_path": d_brick_path, "flagstone_path": d_flagstone_path,
             "cart_planter": d_cart_planter, "anvil": d_anvil, "kobold_statue": d_kobold_statue,
             "titan_pillar": d_titan_pillar, "flower_bed": d_flower_bed, "fish_pond": d_fish_pond,
-            "plinth": d_plinth, "slot": d_slot, "ember_brazier": d_ember_brazier, "firelord_sigil": d_firelord_sigil}
+            "plinth": d_plinth, "slot": d_slot, "ember_brazier": d_ember_brazier, "firelord_sigil": d_firelord_sigil,
+            "display_case": J.d_display_case, "grand_case": J.d_grand_case, "curio_stand": J.d_curio_stand}
 
 
 def camp_art(work, out):
@@ -978,7 +984,50 @@ def deeps_art(out):
     return n
 
 
+def journal_art(work, out):
+    """(v2, step 7) the Claim Journal's art (tools/mine_journal_art.py), and its pieces pasted into camp_build.tga and
+    decor.tga as they are"""
+    curios, wonders = J.journal_data()
+    svgs = {"c%03d" % i: J.curio_svg(shape, a, b, mark) for i, (_, shape, a, b, mark) in enumerate(curios)}
+    extra = {"c168": J.journal_book(), "c169": J.lore_page(), "c170": J.old_curio(), "c171": J.stand()}
+    svgs.update(extra)
+    drawn = render(svgs, 64, 64, work)
+    sheet = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+    for name, im in drawn.items():
+        i = int(name[1:])
+        sheet.paste(im, ((i % 16) * 64, (i // 16) * 64))
+    # the Wonders: big (32 px a cell) into wonders.tga, and a square picture of each into curios.tga
+    big = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+    for p, (_, w, h) in enumerate(wonders):
+        im = render({"w%02d" % p: J.wonder_svg(p, w, h)}, 32 * w, 32 * h, work)["w%02d" % p]
+        big.paste(im, ((p % 3) * 160, (p // 3) * 96))
+        k = 60 / max(im.size)
+        th = im.resize((max(1, int(im.size[0] * k)), max(1, int(im.size[1] * k))), Image.LANCZOS)
+        i = 172 + p
+        sheet.paste(th, ((i % 16) * 64 + (64 - th.size[0]) // 2, (i // 16) * 64 + (64 - th.size[1]) // 2), th)
+    write_tga(sheet, os.path.join(out, "curios.tga"))
+    write_tga(big, os.path.join(out, "wonders.tga"))
+    write_tga(drawn["c170"], os.path.join(out, "old_curio.tga"))
+    # the cabinet into camp_build.tga, the cases and the stand into decor.tga
+    camp = Image.open(os.path.join(out, "camp_build.tga")).convert("RGBA")
+    i = CAMP_ART.index("cabinet")
+    camp.paste(render({"camp_cabinet": J.b_cabinet()}, 128, 128, work)["camp_cabinet"], ((i % 4) * 128, (i // 4) * 128))
+    write_tga(camp, os.path.join(out, "camp_build.tga"))
+    decor = Image.open(os.path.join(out, "decor.tga")).convert("RGBA")
+    new = {k: DECOR_FN[k]() for k in ("display_case", "grand_case", "curio_stand")}
+    small = render({"decor_" + k: v for k, v in new.items()}, 64, 64, work)
+    for k in new:
+        i = DECOR_ART.index(k)
+        decor.paste(small["decor_" + k], ((i % 4) * 64, (i // 4) * 64))
+    write_tga(decor, os.path.join(out, "decor.tga"))
+    return 5
+
+
 def main():
+    if "--journal" in sys.argv:
+        out = os.path.join(ROOT, "Art", "mine")
+        print("mine art:", journal_art(tempfile.mkdtemp(), out), "Claim Journal files")
+        return
     if "--deeps" in sys.argv:
         out = os.path.join(ROOT, "Art", "mine")
         print("mine art:", deeps_art(out), "Deep files")
@@ -1054,6 +1103,7 @@ def main():
     n += 1
     n += pick_finish_art(out)
     n += deeps_art(out)
+    n += journal_art(work, out)
     print("mine art:", n, "files in", out)
 
 
