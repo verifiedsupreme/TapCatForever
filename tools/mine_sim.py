@@ -39,7 +39,7 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
           p = 0.85 (a typical player).
       Prints the active time (and days at 40 minutes a day) of each goal, pick, upgrade, Forge Star and new layer,
       and the Trade Gold the dug goods sell for, in seconds of the cat's income per active second
-      (design 7.3 had about a third; since the selling cap, about 0.03 at the start and 0.6 in the Deeps); then each
+      (design 7.3 had about a third; since the developer's selling choice, about 0.03 at the start and 1.3 in the Deeps); then each
       pick's stretch, the waits between things finishing, the curios, the TapCoins, a model of the Deep picks past
       the run (fitted to its Deeps from 3 on) and the save. A run of 150 active hours (to Deep 13 to 15)
       takes about 10 to 20 minutes of wall time.
