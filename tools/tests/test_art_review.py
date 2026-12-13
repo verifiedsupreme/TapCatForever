@@ -24,7 +24,7 @@ def check(seed, load_addon):
       local function count(s, sub) local _, n = s:gsub((sub:gsub("%p", "%%%0")), ""); return n end
 
       -- 1. set pieces: bossName (a string), never it.boss (gear's number), and code comparing it.boss stays safe
-      local nSet, nForever = 0, 0
+      local nSet, nForever, nRaid = 0, 0, 0
       for _, it in ipairs(T.ITEM_LIST) do
         if it.source == "set" then
           ck(it.boss == nil, it.id .. ": no it.boss on a set piece")
@@ -33,6 +33,8 @@ def check(seed, load_addon):
           if it.craftSet or it.chestSet or it.faireSet then ck(it.bossName == nil, it.id .. ": a crafted, chest or Faire set piece has no boss")
           -- (1.8.x) a WoW: Forever dungeon's set names that dungeon's bosses too, but is counted on its own
           elseif it.realDungeon and T.FOREVER_DUNGEON_BY_KEY[it.realDungeon] then nForever = nForever + 1; ck(type(it.bossName) == "string", it.id .. ": bossName")
+          -- (1.9.0) a real raid boss's set (Onyxia's Brood) names that boss, counted on its own too
+          elseif T.COSMETIC_SET_BY_KEY[it.set] and T.COSMETIC_SET_BY_KEY[it.set].realRaid then nRaid = nRaid + 1; ck(type(it.bossName) == "string", it.id .. ": bossName")
           else nSet = nSet + 1; ck(type(it.bossName) == "string", it.id .. ": bossName") end
           local ok = pcall(function() return it.boss and it.boss > 0 end)
           ck(ok, it.id .. ": comparing it.boss does not error")
@@ -43,6 +45,7 @@ def check(seed, load_addon):
       local nForeverPieces = 0
       for _, d in ipairs(T.COSMETIC_SETS) do if d.foreverDungeon then nForeverPieces = nForeverPieces + #d.items end end
       ck(nForever == nForeverPieces, nForeverPieces .. " WoW: Forever set pieces: " .. nForever)
+      ck(nRaid == 6, "6 Onyxia's Brood pieces: " .. nRaid)
 
       -- 2. the boss line once, on its own and with the Adventure track's line for TCF.BOSS_COSMETICS
       local crown = T.ITEMS.set_mc_crown

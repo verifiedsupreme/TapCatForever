@@ -205,6 +205,8 @@ function TCF.DungeonFinishText(tierKey, noWings)
   local list = tierKey and TCF.DUNGEON_FINAL_BOSSES[tierKey]
   local t = list and placeByKey(tierKey)
   if not t or t.unreleased then return nil end
+  -- (1.9.0) a raid with one last boss: "Onyxia in Onyxia's Lair"
+  if #list == 1 and t.raid then return string.format("%s in %s", list[1].name, t.name) end
   if #list == 1 then return string.format("the last boss of %s (%s)", t.name, list[1].name) end
   if noWings then return string.format("the last boss of a %s wing", t.name) end
   local parts = {}
@@ -302,14 +304,19 @@ function TCF:ItemFromRealDungeon(it)
 end
 
 -- Gives the run's dungeon set and companion to the cat you're playing; shows the reward box.
--- Returns true when anything was given.
-function TCF:GrantRealDungeonReward(run)
+-- Returns true when anything was given. how: "boss" when the run's last boss just died (Dungeons.lua),
+-- "lfg" for the group finder's completion. (1.9.0) A raid boss's set (realRaid, Onyxia's Brood) comes
+-- only from that boss's own kill ("boss"), with the big-moment notice over the cat too.
+function TCF:GrantRealDungeonReward(run, how)
   local t = TCF.RealDungeonTier(run)
   if not (t and self.db) then return false end
   local r = self:RealDungeonRewards(t.key)
   if not r then return false end
   local got = {}
   local reason = t.name .. " complete"
+  local raidSet = r.set and r.set.realRaid
+  if raidSet and how ~= "boss" then r.set = nil end
+  if raidSet and r.set then reason = "In WoW: " .. (TCF.DungeonFinishText(t.key) or t.name) end
   if r.set then
     for _, it in ipairs(r.set.items) do
       if not self.db.owned[it.id] then
@@ -327,7 +334,18 @@ function TCF:GrantRealDungeonReward(run)
   local names = {}
   for _, it in ipairs(got) do names[#names + 1] = TCF.ItemLink(it) end
   for _, c in ipairs(comps) do names[#names + 1] = "|cffffd100" .. c.name .. "|r (companion)" end
-  self:Print(string.format("You completed %s: %s", t.name, table.concat(names, ", ")), true)
+  if raidSet and #got > 0 then
+    -- (1.9.0) a raid boss's set: its own chat line and the big-moment notice (BossEffects.lua), its aura behind the cat
+    local last = (TCF.DUNGEON_FINAL_BOSSES[t.key] or {})[1]
+    self:Print(string.format("You defeated %s: %s", last and last.name or t.name, table.concat(names, ", ")), true)
+    local aura
+    for _, it in ipairs(r.set.items) do if it.slot == "effect" then aura = it end end
+    if self.ShowEffectNotice and aura then
+      self:ShowEffectNotice({ name = "the " .. r.set.name .. " set", art = aura.art, c1 = { 1, 1, 1 }, fxAnim = aura.fxAnim })
+    end
+  else
+    self:Print(string.format("You completed %s: %s", t.name, table.concat(names, ", ")), true)
+  end
   if self.PlaySound then self:PlaySound("ach") end
   if self.cat and self.cat.SetFaceFor then self.cat:SetFaceFor("sparkle", 3) end
   self:MarkDirty()
@@ -531,4 +549,21 @@ function TCF:RefreshCompendiumReal(f, ctx)
     end
   end
   return #shown
+end
+
+---------------------------------------------------------------- test boosts (TestTools.lua, test mode only)
+-- (1.9.0) Onyxia's Brood: a real Onyxia kill on this cat (the same grant, reward box and notice as in
+-- Onyxia's Lair), and taking the set away again so the kill can be tried once more
+if TCF.RegisterTestBoost then
+  TCF.RegisterTestBoost("Real dungeons", "onyxiakill", "Onyxia's Brood: a real Onyxia kill", function(self)
+    return self:GrantRealDungeonReward({ id = 249, name = "Onyxia's Lair", type = "raid" }, "boss")
+  end)
+  TCF.RegisterTestBoost("Real dungeons", "onyxiaclear", "Onyxia's Brood: take the set away", function(self)
+    local def = TCF.COSMETIC_SET_BY_KEY and TCF.COSMETIC_SET_BY_KEY.onyxia
+    if not def then return false end
+    for _, it in ipairs(def.items) do
+      if self.IsEquipped and self:IsEquipped(it) and self.Unequip then self:Unequip(it.slot) end
+      self.db.owned[it.id] = nil
+    end
+  end)
 end

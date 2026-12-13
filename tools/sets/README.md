@@ -32,6 +32,9 @@ Reference set: `molten_core.py` (Molten Core, animated fire).
      drawing), `layers` (extra drawings for the animation: flipbook frames, glows, masks) and `anim`
      (the animated layers, see below). An `effect` piece has no `svg`; give it `glow` (an r, g, b
      colour for the old pixel cat's aura texture) and `fx` (`{"layer": "back", "anim": "flicker"}`).
+     Its base texture (`Art/<art>.tga`, drawn behind the cat at 1.25 times its size, and all that is left
+     of it with animations off) is a soft ring of that colour; with `"glow_draw": fn` the set draws its
+     own instead (`fn(path)` writes the TGA; Onyxia's Brood draws a still pool of fire).
 3. Draw. Everything is SVG in the 256-unit cosmetics canvas of `tools/vector_items.py`, in the
    flat sticker style with thick dark outlines (`INK`): use `P`, `LN`, `CI`, `EL`, `RC`, `GEM`, `GLOW`
    from `tools/setlib.py` (which re-exports them). Where things sit:
@@ -44,6 +47,7 @@ Reference set: `molten_core.py` (Molten Core, animated fire).
      `DRAPE_EDGE` and `qpts` give points along the outer edges for flames, fur and studs.
    - weapon: right paw, wrap in `RHAND(...)`; grip at 0, blade up (negative y), like `draw_mace`.
    - main drawings get the cel shading automatically; `layers` don't unless given as `(svg, True)`.
+     A piece with `"cel": False` skips it (for black pieces that light their own edges, like Onyxia's Brood).
 4. Animate. Layers in `anim` (CatAnim.lua has the full list):
    - `{"kind": "flip", "keys": [K(art, "fl1"), ...], "fps": 9}`: a flipbook of `layers` drawings
      (flickering flames). At most 4 frames.
@@ -60,6 +64,19 @@ Reference set: `molten_core.py` (Molten Core, animated fire).
      A plain number, `"fade": 0.3`, fades a particle over that last part of its life (the same as
      `[0.15, 0.7]`).
    - `{"kind": "glint", "spots": [[x0, y0, x1, y1]], ...}`: sparkles popping up in place.
+   - `{"kind": "orbit", "keys": [K(art, "wh1"), ...], "n": 3, "center": [x, y], "radius": [rx, ry], "period": 7.5, ...}`:
+     (1.9.0) little fliers circling the piece on a tilted loop, a flipbook each (drawn facing right round
+     `anchor`, shrunk by `scale`): in front (`front`) on the near half of the loop and behind (`back`, e.g.
+     `"hat_back"`: behind the helm, over the cat) on the far half, smaller (`depth`) and darker (`dim`) there,
+     turned the way they fly (they narrow to a sliver and widen again as they turn at the ends of the loop).
+     `"dip"` moves the front of the near half down (negative: up), eased in so the turn stays smooth. Keep the
+     whole flight inside the canvas, wings up on the far side and on small cats too (a puff only starts away
+     from the loop's ends); test_onyxia_set flies a lap and checks. On cats of 90 px and up a `trail` of glowing sprites follows each one and now and
+     then it shows `puff` (another drawing round the same anchor); `smallScale` makes them bigger on small cats.
+     Onyxia's Brood: three whelps round the helm.
+   - `{"kind": "swap", "key": K(art, "core")}`: (1.9.0) while animations play the piece shows this drawing
+     instead of its own, so its own drawing (all that shows with animations off) can hold a still pose of what
+     the other layers move (Onyxia's helm: the whelps sit round it).
    - `"at": "front"` or `"behind"` draws a layer in front of everything or behind the whole cat.
    Keep it cheap: at most 6 layers a piece, 8 particles a layer, 4 flipbook frames (the art test checks).
 5. Preview (does not touch Art/v or the addon):
@@ -158,3 +175,18 @@ Krol'dok's last boss is also matched as "Overseer Mugg" (the encounter table's n
 encounter order; hold its set until it ships. Its row is marked `unreleased = true`: it gets no
 Real Dungeons row and the banner and chat don't name its last boss. Its set is kept on the
 `fset/halfpint` branch, not in 1.8.0.
+
+## A set for a real raid boss (1.9.0, Onyxia's Brood)
+`onyxias_brood.py` is the one so far: a set given whole only for killing a raid's last boss in WoW
+(Onyxia in Onyxia's Lair), never from Adventure's raid of the same name, chests, the shop or the Faire.
+What changes in `SET`:
+- No `zone`. Put `"realRaid": "<tier key>"` instead (`"ony"`, a raid in `TCF.TIERS` with its last boss in
+  `TCF.DUNGEON_FINAL_BOSSES`). `tools/setlib.py` refuses a set with `realRaid` and a `zone` or `foreverDungeon`.
+- Every piece's `boss` is that last boss (flavour only: nothing drops in Adventure).
+The kill is matched like a dungeon's last boss (RealDungeons.lua: encounter ID, then the boss units' NPC
+IDs in any language, then the English name; a wipe or a fight still going on doesn't count), and only the
+kill itself gives the set, not the group finder's completion. Each cat gets it once, in the reward box,
+with a chat line ("You defeated Onyxia: ...") and the notice over the cat. Players read "In WoW: defeat
+Onyxia in Onyxia's Lair with TapCatForever on to get the whole set at once"; the Item Sets list tags it
+"WoW: Onyxia". Test mode's Boosts page has "Onyxia's Brood: a real Onyxia kill" and "... take the set
+away". `tools/tests/test_onyxia_set.py` checks it (it is not in `test_art_sets.py`'s `SETS` table).

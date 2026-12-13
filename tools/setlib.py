@@ -88,6 +88,7 @@ def build(SET, out=None, work=None):
     """renders every piece and layer of SET. out=None writes into the addon (Art/v, Art, Sets);
     out=DIR writes DIR/v/*.tga, DIR/<art>.tga and DIR/<Lua>.lua instead. Returns the Lua file path."""
     assert not (SET.get("zone") and SET.get("foreverDungeon")), "a set has a zone (Adventure) or a foreverDungeon, not both"
+    assert not (SET.get("realRaid") and (SET.get("zone") or SET.get("foreverDungeon"))), "a realRaid set has no zone or foreverDungeon"
     art_dir = os.path.join(out, "v") if out else os.path.join(ROOT, "Art", "v")
     pix_dir = out if out else os.path.join(ROOT, "Art")
     lua_dir = out if out else os.path.join(ROOT, "Sets")
@@ -98,7 +99,9 @@ def build(SET, out=None, work=None):
     for p in SET["pieces"]:
         art = p["art"]
         if p.get("svg"):
-            open(os.path.join(work, "%s__f.svg" % art), "w").write(V.svg(p["svg"], cel=True))
+            # (1.9.0) "cel": False draws a piece without the cel shading's white top-left edge, for black
+            # pieces that light their own edges (Onyxia's Brood: the white band turned thin black spikes grey)
+            open(os.path.join(work, "%s__f.svg" % art), "w").write(V.svg(p["svg"], cel=p.get("cel", True)))
             jobs.append((art, "f", p["kind"]))
         for name, body in (p.get("layers") or {}).items():
             cel = False
@@ -129,7 +132,11 @@ def build(SET, out=None, work=None):
     pieces = []
     for p in SET["pieces"]:
         art = p["art"]
-        if p["slot"] == "effect":
+        if p["slot"] == "effect" and p.get("glow_draw"):
+            # (1.9.0) an effect that draws its own base texture (Onyxia's Brood: a still pool of fire, what
+            # shows with animations off); glow_draw(path) writes the TGA
+            p["glow_draw"](os.path.join(pix_dir, art + ".tga"))
+        elif p["slot"] == "effect":
             glow_fallback(p.get("glow", (1, 0.6, 0.2)), os.path.join(pix_dir, art + ".tga"), p.get("glow_shape", "ring"))
         elif p.get("svg"):
             pixel_fallback(os.path.join(work, "%s__f.png" % art), os.path.join(pix_dir, art + ".tga"))
@@ -148,7 +155,9 @@ def build(SET, out=None, work=None):
         # (1.8.0) a Faire set: Sayge's Darkmoon Deck gives its pieces (Faire.lua, FaireContent.lua)
         # (1.8.x) a WoW: Forever dungeon's set: foreverDungeon (a key of TCF.FOREVER_DUNGEONS in
         # RealDungeons.lua) instead of zone; given whole for finishing that dungeon, pieces name its real bosses
-        for k in ("prof", "spec", "title", "chest", "faire", "foreverDungeon"):
+        # (1.9.0) a real raid boss's set: realRaid (an Adventure raid tier key, "ony") instead of zone; given
+        # whole only for killing that raid's last boss in WoW, never from Adventure (CosmeticSets.lua)
+        for k in ("prof", "spec", "title", "chest", "faire", "foreverDungeon", "realRaid"):
             if SET.get(k): body[k] = SET[k]
         f.write("TCF.AddCosmeticSet(%s)\n" % lua(body))
     print("set %s: %d pieces, %d textures -> %s" % (SET["key"], len(pieces), len(vec), path))

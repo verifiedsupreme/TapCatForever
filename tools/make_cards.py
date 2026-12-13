@@ -47,8 +47,9 @@ def icon(name, size):
 
 
 _render = None
-def cat_image(look, height):
-    """the cartoon cat drawn by the addon's own code, transparent, cropped, scaled to height"""
+def cat_image(look, height, t=0.0):
+    """the cartoon cat drawn by the addon's own code, transparent, cropped, scaled to height
+    (t: seconds of animation played first, to catch an animated set mid-motion)"""
     global _render
     from catrender import CatRender
     import numpy as np
@@ -56,6 +57,8 @@ def cat_image(look, height):
     r = _render
     c = r.cat(size=420)
     r.apply(c, look)
+    while t > 1e-6:
+        r.step(c, min(0.1, t)); t -= 0.1
     a = r.paint(c, bg=(0, 0, 0)); b = r.paint(c, bg=(1, 1, 1))
     A = np.asarray(a).astype(np.float32) / 255; B = np.asarray(b).astype(np.float32) / 255
     alpha = np.clip(1 - (B - A).mean(axis=2), 0, 1)

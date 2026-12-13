@@ -261,6 +261,9 @@ function TCF.CosmeticSetTag(def)
   -- (1.8.x) a WoW: Forever dungeon's set (RealDungeons.lua)
   local fd = def.foreverDungeon and TCF.FOREVER_DUNGEON_BY_KEY and TCF.FOREVER_DUNGEON_BY_KEY[def.foreverDungeon]
   if fd then z = fd.short or fd.name end
+  -- (1.9.0) a real raid boss's set: named after the boss ("WoW: Onyxia")
+  local rb = def.realRaid and TCF.DUNGEON_FINAL_BOSSES and TCF.DUNGEON_FINAL_BOSSES[def.realRaid]
+  if rb and rb[1] then z = rb[1].name end
   if def.realDungeon then return "WoW: " .. z end   -- (1.7.12) earned in the real dungeon
   return z
 end
@@ -522,7 +525,7 @@ function TCF:RefreshCompendiumSets(f, ctx)
       local def, q = e.set, 1
       for _, it in ipairs(def.items) do q = max(q, it.rarity or 1) end
       r.set, r.cos = def, true
-      r.name:SetText(string.format("|c%s%s|r  |cff999999%s|r", TCF.RARITY[q].hex, def.name, def.prof and "Crafted" or def.realDungeon and "Real dungeon" or "Cosmetic"))
+      r.name:SetText(string.format("|c%s%s|r  |cff999999%s|r", TCF.RARITY[q].hex, def.name, def.prof and "Crafted" or def.realRaid and "Real raid" or def.realDungeon and "Real dungeon" or "Cosmetic"))
       r.tag:SetText(TCF.CosmeticSetTag(def))
       r.num:SetText(string.format("%s%d / %d|r", e.have >= e.total and "|cff20ff20" or "|cffffffff", e.have, e.total))
       r:Show()

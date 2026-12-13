@@ -12,6 +12,18 @@
 --                ease = k: the colour reaches color2 at that part of the life and then holds (default 1)
 --   glint      { kind = "glint", sprite, n, spots = { { x0, y0, x1, y1 }, ... }, life, size, gap = { lo, hi } }
 --   hue        { kind = "hue", target = "fur" | "pattern", speed }               colour cycling
+--   swap       { kind = "swap", key = VEC key }   (1.9.0) while animations play the piece shows this drawing
+--                instead of its own, so its own (what shows with animations off) can hold a still pose of what
+--                the other layers move (Onyxia's helm: the whelps that circle it)
+--   orbit      { kind = "orbit", keys = { VEC keys }, fps, n, center = { x, y }, radius = { rx, ry }, period,
+--                anchor = { x, y }, scale, smallScale, depth = { far, near }, dim, bob, dip, front = order, back = order,
+--                puff = VEC key, puffGap = { lo, hi }, trail = { sprite, n, size, gap, lead, scatter, color, alpha } }
+--                (1.9.0) n little fliers (a flipbook drawn round the canvas point anchor, facing right, scale
+--                times their drawn size) circling center on a tilted loop, period seconds a lap: in front
+--                (order front) on the near half and behind (order back) on the far half, smaller and dimmer
+--                there, facing the way they fly (narrowing as they turn at the ends); dip moves the near half's
+--                front down (or up). On bigger cats a trail of glowing sprites follows each one and
+--                now and then it shows puff (drawn round the same anchor) for a moment: a breath of fire.
 -- Every layer may also have color = { r, g, b } (or rainbow = true), alpha, blend ("ADD" or "BLEND") and
 -- at = "behind" | "front" (draw behind the whole cat or in front of everything; a piece's layers default to
 -- just above the piece). Positions are in the 512-unit canvas of CatVector.lua; sprites live in
@@ -318,6 +330,123 @@ KIND.glint = function(self, L, ctx)
   end }
 end
 
+-- (1.9.0) swap: the worn piece's own drawing is the still picture; while animations play it shows key instead
+-- (VecApply puts the piece's own drawing back every time the look is drawn, with animations on or off)
+KIND.swap = function(self, L, ctx)
+  local slot = ctx.slot and (ctx.slot .. "_f")
+  if slot and self.vt[slot] and L.key and TCF.VEC[L.key] then self:VecSet(slot, L.key, ctx.flip) end
+  return nil
+end
+
+-- (1.9.0) orbit: little fliers circling the piece, passing in front of it and behind it
+KIND.orbit = function(self, L, ctx)
+  local keys = L.keys
+  if not keys or #keys == 0 or not TCF.VEC[keys[1]] then return nil end
+  local small = self.size < SMALL
+  local front, back = L.front or ctx.order, L.back or "behind"
+  local tr = not small and L.trail or nil
+  local puff = not small and L.puff and TCF.VEC[L.puff] and L.puff or nil
+  local n = L.n or 2
+  local cx, cy = L.center[1], L.center[2]
+  local rx, ry = L.radius[1], L.radius[2]
+  local ax, ay = L.anchor[1], L.anchor[2]
+  -- smallScale: bigger on small cats, so they stay little dragons and not specks
+  local scale, far, near = (L.scale or 1) * (small and L.smallScale or 1), (L.depth or { 0.7, 1 })[1], (L.depth or { 0.7, 1 })[2]
+  local dim, bob, fps, dip = L.dim or 0.6, L.bob or 0, L.fps or 10, L.dip or 0
+  local w = 2 * math.pi / (L.period or 6)
+  local list = {}
+  local function tex(order, sprite)
+    local t = getTex(self, order)
+    t.okey, t.oflip = nil, nil
+    if sprite then
+      t:SetTexture(ART .. sprite); t:SetTexCoord(0, 1, 0, 1); t:SetBlendMode("ADD")
+      local c = tr.color
+      if c then t:SetVertexColor(c[1], c[2], c[3]) end
+    end
+    t:Hide()
+    return t
+  end
+  for i = 1, n do
+    local f = { ph = (i - 1) / n * 2 * math.pi, fo = (i - 1) * 0.37, trail = {} }
+    -- the trail first, so it draws under its flier
+    for j = 1, tr and (tr.n or 3) or 0 do f.trail[j] = { tex(front, tr.sprite or "a_ember"), tex(back, tr.sprite or "a_ember") } end
+    f.body = { tex(front), tex(back) }
+    if puff then
+      f.puff = { tex(front), tex(back) }
+      f.pt = -rr(L.puffGap, 4) * i / n
+    end
+    list[i] = f
+  end
+  -- show drawing key on one of a pair of textures (near or far side), centred on (x, y) at scale sc,
+  -- squeezed sideways to fx of its width (turning at the ends of the loop)
+  local function draw(pair, key, x, y, sc, isNear, flip, a, d, fx)
+    local t, other = pair[isNear and 1 or 2], pair[isNear and 2 or 1]
+    other:Hide()
+    local e = TCF.VEC[key]
+    if not e then t:Hide(); return end
+    if t.okey ~= key or t.oflip ~= flip then
+      t:SetTexture(ART .. e[1])
+      if flip then t:SetTexCoord(e[6], 0, 0, e[7]) else t:SetTexCoord(0, e[6], 0, e[7]) end
+      t.okey, t.oflip = key, flip
+    end
+    local s = self.size / CANVAS
+    local left = flip and (x - (e[2] + e[4] - ax) * sc * fx) or (x + (e[2] - ax) * sc * fx)
+    t:ClearAllPoints()
+    t:SetSize(e[4] * sc * fx * s, e[5] * sc * s)
+    t:SetPoint("TOPLEFT", self.vec, "TOPLEFT", left * s, -(y + (e[3] - ay) * sc) * s)
+    t:SetVertexColor(d, d, d)
+    t:SetAlpha(a)
+    t:Show()
+  end
+  -- dip: the front of the near half sits this much lower (negative: higher), eased in so the turn stays smooth
+  local function at(th, i, now)
+    local sn = sin(th)
+    return cx + rx * math.cos(th), cy + ry * sn + (sn > 0 and dip * sn * sn or 0) + bob * sin(now * 2.3 + i * 2.1), sn
+  end
+  return { update = function(st, now, dt)
+    local s = self.size / CANVAS
+    for i, f in ipairs(list) do
+      local th = f.ph + now * w
+      local x, y, sn = at(th, i, now)
+      local k = 0.5 + 0.5 * sn
+      local sc = scale * (far + (near - far) * k)
+      local isNear = sn >= 0
+      -- flying left when the loop carries it left (the drawings face right)
+      local flip = (-sn * w) < 0
+      local d = dim + (1 - dim) * k
+      -- turning at the ends of the loop it narrows to a sliver and widens again, instead of flipping round
+      local fx = 0.25 + 0.75 * min(1, math.abs(sn) / 0.35)
+      draw(f.body, keys[floor(now * fps + f.fo * #keys) % #keys + 1], x, y, sc, isNear, flip, 1, d, fx)
+      if f.puff then
+        local dur = 0.6
+        local was = f.pt
+        f.pt = f.pt + dt
+        if f.pt >= dur then f.pt = -rr(L.puffGap, 4) end
+        -- a puff only starts where it ends well clear of the loop's ends (it would stick out of the canvas)
+        if was < 0 and f.pt >= 0 and (math.abs(math.cos(th)) >= 0.7 or math.abs(math.cos(th + w * dur)) >= 0.7) then f.pt = -0.25 end
+        if f.pt >= 0 then
+          local p = f.pt / dur
+          draw(f.puff, puff, x, y, sc * (0.75 + 0.4 * p), isNear, flip, sin(p * math.pi), d, fx)
+        else f.puff[1]:Hide(); f.puff[2]:Hide() end
+      end
+      for j, pair in ipairs(f.trail) do
+        local m = #f.trail
+        local tx, ty, tsn = at(th - (w > 0 and 1 or -1) * (j + (tr.lead or 0)) * (tr.gap or 0.12), i, now - j * 0.05)
+        local t, other = pair[tsn >= 0 and 1 or 2], pair[tsn >= 0 and 2 or 1]
+        other:Hide()
+        local fade = 1 - (j - 1) / m
+        local sz = (tr.size or 20) * (far + (near - far) * (0.5 + 0.5 * tsn)) * (0.45 + 0.55 * fade)
+        t:ClearAllPoints()
+        t:SetSize(sz * s, sz * s)
+        -- a little scatter, so it reads as sparks and not a string of beads
+        t:SetPoint("CENTER", self.vec, "TOPLEFT", tx * s, -(ty + (tr.scatter or 0) * sin(j * 2.4 + i + now * 9)) * s)
+        t:SetAlpha((tr.alpha or 0.8) * fade * (0.7 + 0.3 * (0.5 + 0.5 * tsn)))
+        t:Show()
+      end
+    end
+  end }
+end
+
 -- colour cycling: the fur tint (pastel, like the Prismatic fur) or the skin's markings
 KIND.hue = function(self, L, ctx)
   local look = ctx.look
@@ -381,7 +510,7 @@ function Cat:AnimApply(look)
       local side = TCF.VEC_FOLLOW[drawSlot .. "_x"]
       local base = it.vec or (it.art and ("cos:" .. it.art .. ":f"))
       if base and not it.vec and not TCF.VEC[base] then base = "cos:" .. it.art .. ":a" end
-      addLayers(self, layers, { order = PIECE_ORDER[drawSlot], side = side, flip = drawSlot == "offw", mask = base, look = look })
+      addLayers(self, layers, { order = PIECE_ORDER[drawSlot], side = side, flip = drawSlot == "offw", mask = base, look = look, slot = drawSlot })
     end
   end
   -- effect (auras): their layers say where they draw

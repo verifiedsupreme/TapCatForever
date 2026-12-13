@@ -10,6 +10,9 @@ const { chromium } = require("playwright");
   for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(".svg"))) {
     const svg = fs.readFileSync(path.join(dir, f), "utf8");
     await page.setContent(`<html><body style="margin:0;background:transparent">${svg.replace("<svg ", `<svg width="${size}" height="${height}" `)}</body></html>`);
+    // (1.9.0) wait for two painted frames: a heavy drawing (big blurs) could otherwise leave a faint ghost
+    // of the previous file in this one's screenshot
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     await page.screenshot({ path: path.join(dir, f.replace(/\.svg$/, ".png")), omitBackground: true, clip: { x: 0, y: 0, width: size, height: height } });
   }
   await browser.close();

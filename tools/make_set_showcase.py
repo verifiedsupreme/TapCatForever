@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Pictures of the 1.7.0 crafted sets for the Discord patch notes (patch-notes/media/1.7.0_sets_*.png,
 1200x675): every set worn by the cartoon cat (the addon's own drawing code), with its name, profession
-and title. usage: make_set_showcase.py <font dir with Cinzel.ttf and Lato-Bold.ttf>"""
+and title. usage: make_set_showcase.py <font dir with Cinzel.ttf and Lato-Bold.ttf>
+(1.9.0) SHOWCASE=onyxia makes only patch-notes/media/1.9.0_onyxia_set.png (Onyxia's Brood)."""
 import os, sys
 from PIL import Image, ImageDraw
 
@@ -117,8 +118,31 @@ def promo():
     return border(im)
 
 
+def onyxia():
+    """(1.9.0) Onyxia's Brood: one set, worn by three cats, in Onyxia's colours"""
+    # a dark lair with a low violet haze and her fire below, dark enough for the violet wings to show
+    im = gradient((24, 12, 36), (8, 5, 12))
+    glow(im, (CW * 0.18, CH * 0.2, CW * 0.82, CH * 1.05), (110, 50, 180), 120, 0.35)
+    glow(im, (CW * 0.2, CH * 0.72, CW * 0.8, CH * 1.1), (255, 100, 30), 90, 0.55)
+    cats = [(CW * 0.2, 560, "fur_midnight"), (CW * 0.8, 560, "fur_ginger"), (CW * 0.5, 820, "fur_cream")]
+    for cx, h, fur in cats:
+        bottom = CH - 140
+        paste(im, cat_image(set_look("onyxia", fur), h, t=0.45), cx, bottom)
+    d = ImageDraw.Draw(im)
+    text(d, (CW / 2, 100), "ONYXIA'S BROOD", 104, (236, 200, 255), title=True)
+    text(d, (CW / 2, 196), "Wear Onyxia's head, her wings, her whelps and her Deep Breath", 46, (255, 225, 190))
+    text(d, (CW / 2, CH - 92), "Defeat Onyxia in Onyxia's Lair with TapCatForever on for the whole set", 44, (255, 200, 140), maxw=CW * 0.9)
+    for x, y, sz in ((110, 70, 64), (CW - 180, 90, 60), (CW / 2 - 730, 170, 40), (CW / 2 + 690, 160, 44)):
+        im.alpha_composite(sprite("sparkle", sz, (230, 200, 255)), (int(x), int(y)))
+    return border(im)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
+    if os.environ.get("SHOWCASE") == "onyxia":
+        onyxia().resize((W, H), Image.LANCZOS).save(os.path.join(OUT, "1.9.0_onyxia_set.png"), optimize=True)
+        print("wrote patch-notes/media/1.9.0_onyxia_set.png")
+        sys.exit(0)
     promo().resize((W, H), Image.LANCZOS).save(os.path.join(OUT, "1.7.0_new_sets.png"), optimize=True)
     print("wrote patch-notes/media/1.7.0_new_sets.png")
     if os.environ.get("PROMO_ONLY"): sys.exit(0)
