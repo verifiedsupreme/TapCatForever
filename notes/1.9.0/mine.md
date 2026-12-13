@@ -22,7 +22,7 @@
 - The cracks stay. Step aside to dig something else and come back, and the block still has the swings you gave it. The one you were working on keeps them even after you log out.
 - The side panel shows the swings the rock takes here and in the layer below, such as "Here: 5-7 swings. Below, Uldaman: 7-8 swings."
 - Each layer has a landmark with an old chest, starting with a kobold burrow just under the mouth. The Magma Halls have an abandoned smeltery, and its chest teaches you the Ember Brazier. The Firelord's Seal teaches the Firelord's Sigil. Deep down there are rare nodes that hold a rare find for your cat's profession.
-- Out past the first 512 columns on either side, every layer has an old miners' camp every 512 columns, each with a chest of that layer's goods.
+- Out past the first 512 columns on either side, every layer has a landmark every 512 columns, each with a chest of that layer's goods. Each layer has three kinds of them, and every Deep has the three of its kind: in the Flooded Deadmines, another Defias wreck, a goblin workshop and a smugglers' cove. The first chest you open of each kind also holds a Lore page for your Claim Journal.
 - The first time your account reaches each new layer, you get TapCoins once your pick is at most one layer behind it. The Old Kobold Pick pays for the Copper Seams and the Deadmines, and a layer you reach early pays the moment you make the pick it waits for. The side panel says which pick that is, and so does the pick line on the small screen.
 - Open the mine from the Fargodeep Claim sign on the Professions page, or type /tcf mine. Back to Professions leaves your cat right where it is. The sign is a small picture of your camp, so you can see it grow from the Professions page too.
 - Your cat wears a candle helmet. Its light, and the lamps you place, show the ore around them. Tunnels you dug stay on screen when you walk away.
@@ -56,6 +56,16 @@
 - The Assay Office, built with goods from the Magma Halls and the Molten Core, gives ore sight in three levels: ore glints through the dark 1, 2 and then 3 cells past your lamp's light, and pointing at it tells you what it is.
 - Uldaman, the Cauldron and Blackrock Depths are a little harder than before, so the Shadowforge Pick still takes about as long to reach now that Mastery makes your pick stronger.
 - The Leaderboard has two new boards: the deepest row in your mine and the blocks you dug. Each layer from the Topsoil to the Molten Core also earns an achievement the first time you reach it.
+- Curios lie buried all through the rock, about one in every patch of 16 by 16 blocks, wherever you dig. When one is in your light its block sparkles, and pointing at it says "Something is buried in this rock." Dig the block as usual and the curio flies into the Journal button on the bar under the mine, the way goods fly into the Bag. There is nothing to open and nothing to wait for.
+- The Claim Journal belongs to your whole account. It has a page for each place: the nine layers from the Topsoil to the Molten Core, and the five kinds of Deep. Each page has three sets of four, Fossils, Relics and Lore, and each set has two common pieces, an uncommon one and a rare one. That makes 168 curios to find, each with a little picture of its own. A piece you have not found yet shows as a shadow, with a hint about where it turns up.
+- Every curio remembers which of your cats found it, the row, the layer and the day.
+- The first full set on a page puts a shelf in your camp's Curio Cabinet with the four pieces on it. The cabinet stands west of the camp once you have a full set, and clicking it shows its shelves. The second full set on a page gives your camp that place's Curio Stand, with its rare Relic on top, and the third gives your pick a new finish in that place's colours. Sets never give TapCoins.
+- A curio your Journal has already becomes an Old Curio in the digging cat's Bag. The Mason's Bench makes a Display Case and a Grand Display Case from them, for your camp.
+- When a kind of Deep comes round again, its curios come back in a new finish, Gilded, then Frosted, then Ember, each on a page of its own.
+- Every layer and every Deep hides one Wonder near the mine mouth's columns: a big find several blocks wide, such as the Giant Mole Skeleton in the Topsoil or the Sunken Ship's Bell in the Flooded Deadmines. Its blocks glint gold in your light, and as you dig them out you see it in the wall behind. Dig its last block and it goes into your Journal and stands in your camp as decor.
+- The Journal's last tab, the Claim Log, writes your finds down in plain lines, such as "Day 47. Your Mage cat broke into the Magma Halls."
+- The Pick Ladder shows the curio set you are closest to finishing, and its button opens the Journal.
+- Come back after a week or more away and the mine opens with a short welcome back card: where your cat is, what your next pick still needs and the curio set closest to done, with buttons to go back to the face or open the Pick Ladder. Nothing piles up or runs out while you are away.
 
 ## For the developer
 
@@ -905,3 +915,88 @@ Harder home rock means fewer blocks a minute at home, and the price test's home 
 - **The three deep layers are harder** (Uldaman 1.11, the Cauldron 1.08 and Blackrock Depths 1.10 times step 5's rock) so that Mastery does not shorten the 31 hours you approved. The alternative is to leave the rock and let the Shadowforge Pick come at about 29 hours.
 - **The deep prices rose about 5%** (and the Cauldron's fell 4%) to keep each pick's home first; the one-swing caps rose with them, to 2.99 at Deep 1 for the fixed test bot (the Deeps' ceiling 1.91, see above), so nothing measured pays over 3 times income.
 - **The costs of the Deep Anvil and the Assay Office** are first guesses, not measured by the bot (it stops at the Shadowforge Pick). The stars are measured from the world's cells (about 10, 20 and 30 minutes, the first burst about 6 h), not played by the bot.
+
+### The endless mine, steps 7 and 9: the Claim Journal and the welcome back card
+
+The proposal's build steps 7 (section 4.1: curios, sets, Wonders, the sideways landmarks, the Curio Cabinet, the Claim Log) and 9 (section 4.3: the welcome back card). Cart Stops (step 8) and the camp stages (step 10) are still to come.
+
+#### Files
+
+- `MineJournalData.lua` (new, TOC after `MineLadder.lua`): `MN.JOURNAL_PLACES`, the 14 places a page belongs to (the nine named layers, then the five Deep themes). Each place: its 12 curios, one to a line (name, the icon's shape, two colours, a mark, a line about it; `tools/mine_journal_art.py` reads these lines), its Wonder (name, w x h cells, a line), the pick finish its third full set gives, its Curio Stand's name, and its three kinds of sideways landmark (name, the place in a sentence, the Lore page's title and text). `MN.JOURNAL_FINISHES` (Gilded, Frosted, Ember), `MN.CURIO_ICON_EXTRA`.
+- `MineJournal.lua` (new, frame-free, after the data): the places and pages (`MN.JournalPlaceOf`, `MN.Curio`, `MN.CurioKey`, `MN.PageTitle`, `MN.CurioHint`), the curio of a chunk (`MN.ChunkCurio`, `MN.CurioAt`), the Wonders (`MN.Wonder`, `MN.WonderAt`, `MN.WonderLeft`), the save (`MN.JournalDefaults`, `MN.JournalRepair`, `MN.ServerDay`, `MN.ClaimDay`, stamps), the counts (`MN.JournalCount`, `MN.SetFound`, `MN.WonderCount`, `MN.LorePageCount`, `MN.CabinetShelves`, `MN.FinishPages`), the Journal's decor (`MN.DECOR_BY_KEY` builds `jd:<page>` and `wd:<layer>` when asked), its pick finishes (`MN.JournalFinishDef`, `MN.JournalFinishes`), the miner's hooks (`Miner:Break` digs the curio and checks the Wonder, `Miner:OpenChest` the Lore page, `Miner:Reach` the Claim Log), `MN.SideLandmark`'s content (`MN.SIDE_CONTENT`), the welcome back card's rules and lines (`MN.WelcomeDue`, `MN.WelcomeLines`, `MN.NearestSet`), and the test boosts.
+- `UI_MineJournal.lua` (new, TOC after `UI_MineLadder.lua`): the sparkle and the Wonder's glint and picture in the mine (pools of 8 and 16 textures over the grid, placed with `UM.Reskin`), the readout's line, the Journal button on the haul bar and the flight into it, the Journal card, the Curio Cabinet on the surface, the Journal's decor pictures (`UM.DecorLook`, `UM.PlaceDecorSlot`), the Pick Ladder's Journal line, the welcome back card.
+- Hooks in the files already there: `MineGen.lua` (`World:Chunk` forgets a chunk table's curio when it is made again; `MN.SideLandmark` takes a Deep's theme content and keeps the Lore page on the room), `MineSave.lua` (defaults and repair), `MineData.lua` (the Old Curio good, its uses), `MineCamp.lua` (the two display cases; `finish` tells the Claim Log of a pick), `MineLadder.lua` (`sv.finish` can be a Journal finish, `"j:<page>"`; `TCF:MineNextFinish` goes through the star finishes, then the Journal's), `MineTrade.lua` (the Old Curio's layer for its price), `UI_Mine.lua` (the Journal card blocks clicks and the readout like the camp card; `UM.RenderJournal` a frame), `UI_MinePanel.lua` (a flight lands in the Journal or the Bag), `UI_MineCamp.lua` (the cabinet's art, the new decor art, the Journal's pieces in the Decor tab, its slots and the camp picture), `UI_MineLadder.lua` (the Journal section and the finish button).
+
+#### Curios (proposal 4.1)
+
+- **One a chunk, fixed per cell by the seed.** `MN.ChunkCurio` hashes the seed and the chunk: the set (Fossils, Relics, Lore, a third each), the piece (common 75%, two pieces alike; uncommon 20%; rare 5%) and a start cell; from there it takes the first plain rock cell (no grass, no ore, seam, gem, chest or rare node, not in a Wonder), a Relic one beside ore, a seam or a gem when the chunk has one, a Lore piece one beside a cave (open, water or lava), a Fossil any. The generated cells are not touched, so the frozen digest and every world stay as they were. The result is kept on the chunk's table (`ch.curio`) and forgotten when the LRU makes the table again. Measured on one world (1,968 chunks): a curio in every chunk, 74% common, 21% uncommon, 5.1% rare, every Relic beside ore.
+- **Which page:** the place of the layer the cell is in. A Deep from the second time round gives its theme's curios in a finish (`f = round - 1`: Gilded, Frosted, Ember, then Gilded again with a numeral after the name), a page of its own (`"10.1"` is the Obsidian Deeps II, Gilded), drawn with the same icon tinted.
+- **Digging one** (`Miner:Break`, any block but a filled cell): a curio not in the Journal goes in with a stamp (`"MAGE|470|12|1"`: the cat's class, the row, the layer, the claim's day), an event, a chat line ("Claim Journal: Kobold Candle Stub (Elwynn Topsoil Relics, 1 of 4)."); one the Journal has is an Old Curio in the digging cat's Bag. A cell is dug once, so a curio can't be found twice from one cell (a filled cell dug again gives only its Dirt).
+- **Full sets** (`MN.SetComplete`): the page keeps its full sets in the order they came (`done["3"] = "213"`). The first is a shelf in the Curio Cabinet (the page's first full set's four pieces), the second the place's Curio Stand (decor `jd:<page>`, one of a kind, set out in a free slot), the third a pick finish (`"j:<page>"`, worn at once if none is). Nothing gives TapCoins or Trade Gold (an Old Curio sells, like any mine good, at the Topsoil's price, 1 second of income).
+- **Old Curios** (`mn_oldcurio`, a mine good in "Bars and goods"): the Display Case (Mason's Bench: 5 Old Curios, 6 Glass, 8 Cut Stone) and the Grand Display Case (Mason's Bench level 2: 15 Old Curios, 12 Glass, 20 Cut Stone, 4 Gold Bars), ordinary decor projects.
+
+#### Wonders
+
+`MN.Wonder(world, L)`: the place's Wonder (w x h from the data: 3 x 3 to 5 x 2 cells) in a spot fixed by the seed and the layer: rows from 6 (7 under a dipping top) inside the layer, within 96 columns of the mouth, every cell plain rock, ore, seam or gem and no cell within one of a landmark (32 tries; measured: every layer from the Topsoil to Deep 5 lies whole). The Journal keeps the layer once its last cell is dug: an event, a chat line, a line in the log, and decor `wd:<layer>` set out in the camp. On screen its cells glint gold in the light, and a dug cell shows its part of the Wonder in the back wall until it is found. Its Journal entry tells the row once the layer is reached ("Buried in the Flooded Deadmines around row 89, within 96 columns of the mine mouth.").
+
+#### The sideways landmarks (proposal 4.1)
+
+`MN.SIDE_CONTENT` is filled from the data: three kinds a named layer, three a Deep theme (`"theme1"` ...), picked by the band's hash as before. Only the name, the "at" text and the Lore page change: the room's size and its loot are the same as the step 4 "old miners' camp", so no cell of the world moved. The first chest opened of a kind gives its Lore page (`journal.pages["3.2"]`); 42 pages in all.
+
+#### The Journal card
+
+Over the playfield like the camp card, five tabs: Curios (a page a place, then the finish pages the account has reached; the three sets in the Compendium's item cells, `UI.ItemCell`, with the rarity's border; a shadow and "?" for a piece not found, the hint in its tooltip; "Collected X / Y", the Compendium's line; each set's note says what its full set gives), Wonders (the nine named layers and every Deep reached), Lore pages (42), Curio Cabinet (its shelves), Claim Log (newest first, 20 lines a page). Opened from the Journal button, the Pick Ladder's button and the cabinet on the surface; the mouse wheel turns the pages. Made once; set only when it shows or the camp changes.
+
+#### The Claim Log
+
+`journal.log`, "day|text" lines, the last 300: the first curio, every rare one, a full set, a Wonder, a Lore page, each new layer ("Your Mage cat broke into the Magma Halls.") and each pick made ("Your camp made the Miner's Pick."). The day is the claim's day, from the first day the Journal was kept (`day0`).
+
+#### The welcome back card (proposal 4.3, build step 9)
+
+`journal.seen` is the last server day (`GetServerTime() / 86400`) the mine screen opened or a block was dug. When the screen opens 7 or more days later, a card: where the cat is ("Welcome back. Your Mage cat is in Deep 4, the Earthen Halls, at row 541."), the next goal and the good furthest from done ("Next: the Rift Pick. 1,670 Elemental Bars to go."), the curio set nearest done ("3 Fossils left in the Crystal Hollows set."), with Back to the face, Open the Pick Ladder and Close. A new save sets the day without a card.
+
+#### Art (`tools/make_mine_art.py --journal`, drawn by `tools/mine_journal_art.py`)
+
+`curios.tga` (1,024 x 1,024, 16 x 16 cells of 64 px): the 168 curios, drawn in the camp's sticker style from 58 shapes (snail, fern, ammonite, trilobite, candle, coin, compass, crown, scroll, book, map, runestone ...), each in its own colours and mark (a gem, dots, rust, a glow, runes, a crack), then the Journal, a Lore page, an Old Curio, a stand, and a square picture of each of the 14 Wonders: 186 icons. `wonders.tga` (512 x 512): each Wonder big, at 32 px a cell. `old_curio.tga` (the Bag's icon). Into the files as they are: the Curio Cabinet (`camp_build.tga`'s 18th cell) and the two display cases and the curio stand (`decor.tga`, now full at 16 cells).
+
+#### Test boosts (group "Mine")
+
+"dig up the nearest curio", "finish a curio set of this layer", "every curio of the 14 places (and their rewards)", "find this layer's Wonder", "to this layer's Wonder", "every Lore page of the sideways landmarks", "reset the Claim Journal (curios, Wonders, pages, cabinet, log)", "the welcome back card on the next opening", "show the welcome back card now", "open the Claim Journal".
+
+#### Tests
+
+`test_mine_journal.py` (new): the data and the art files; where the curios lie (one a chunk, 75/20/5, plain rock, the Relics beside ore, never in a Wonder, the same seed the same curios, the cache made again, another seed others); digging one (the stamp, the event, the chat line, a fill dug again, an Old Curio); the finish pages; the three full-set rewards in order, the finishes cycling with the star finishes, never TapCoins; the Wonders (fixed, whole, near the mouth, outside landmarks, found on the last cell, decor); the sideways landmarks (the rooms as big as before, three kinds, the Lore page once); the Claim Log (lines, the day, the last 300); the Old Curio and the cases; the welcome back card (the days, the lines); on screen (the sparkle, the readout, the flight and landing, the Journal's pages and tabs, silhouettes, "Collected X / Y", the cabinet, the Decor tab's Place, the Pick Ladder's line and button, the Wonder's glint and picture, the card and its buttons); no frames made or garbage once built; a tunnel bot's curio rate; save repair; the boosts; the texts' widths and plain player text. Changed with it: `test_mine_camp.py` (14 decor pieces). Found on the way, not changed: `test_mine_screen.py`'s walking-cat garbage check fails on some harness seeds before this step too (seed 1836661963: 5.70 KB at the step 6 commit against its 5 KB; the frames that make it are the readout and panel refreshes while the cat walks the surface, not chunks); with the Journal it is the same 5.70 KB.
+
+#### The curio rate (`tools/mine_sim.py`, seeds 1, 2 and 3, a Mage, the typical player 0.85, 33 hours)
+
+The bot now digs over to every curio sparkle its light shows (as a player would; `--nocurios` leaves them). Only the progression run does: the `--sell` and `--layers` bots (and `test_mine_price.py`, which drives them) measure a layer's goods as before.
+
+| Seed | Hours | Curios dug | New for the Journal | One every | The first | Median wait |
+|---|---|---|---|---|---|---|
+| 1 | 33 | 520 | 84 | 3.8 min | 0.3 min | 2.6 min |
+| 2 | 25 | 387 | 64 | 3.9 min | 5.0 min | 2.7 min |
+| 3 | 25 | 397 | 60 | 3.8 min | 0.3 min | 2.8 min |
+
+- **One every 3.8 to 3.9 minutes**, the proposal's "every 3 to 5 minutes". By the Shadowforge Pick (seed 1) every one of the 84 curios of the seven 1.9.0 layers is in the Journal; the rest of the 520 are Old Curios (about 440, enough for many display cases).
+- **The pace barely moves**: the detours cost a little digging. Seed 1's Shadowforge Pick at 31.3 h (step 6: 31.5 h); the Dwarven Pick at 12.3, 12.9 and 12.8 h and the Titan-Forged Pick at 20.4, 20.9 and 20.8 h (step 6's means: 12.4 and 20.5 h). Seeds 2 and 3 were run to 25 hours: the 33-hour run of the two did not finish within 50 minutes of wall time (the same slow stretch after the Shadowforge Pick the step 6 notes saw with the careful bot).
+- `test_mine_journal.py` measures it too, with a simple tunnel that digs over to every sparkle within 3 cells: one every 1.7 to 2 minutes at the bot's 1,140 blocks an hour (no camp visits or walking in it).
+
+#### Where steps 7 and 9 differ from the proposal, and why
+
+- **"Found by Whiskers the Mage"**: TapCat's cats have no names (a cat is its class), so an entry says "Found by your Mage cat, row 470, in Deep 2, the Crystal Hollows, on day 12." and the log "Day 47. Your Mage cat broke into the Magma Halls."
+- **The Journal is a card over the mine**, like the camp card, rather than a new Compendium category: the Compendium's category row has 11 px left (771 of 782). It reuses the Compendium's item cells (`UI.ItemCell`, the rarity border, the faded look of a piece not owned) and its "Collected X / Y" line.
+- **The hints are true rules, not one line a piece**: "Relics are often found beside ore and seams in the Flooded Deadmines. A rare find: about 1 curio in 20 is rare." A per-piece hint such as the proposal's "Found near still water" would need every piece placed by its own rule, which would bend the 75/20/5 odds.
+- **The second full set's decor** is the place's Curio Stand, a stand with the place's rare Relic on it (14 of them, tinted on a finish page), rather than 14 decor pieces drawn apart; the third set's pick finish is the step 6 finish drawing (an edge glow, runes or stars) in the place's colours ("Tidewater" for the Deadmines). A finish page (the Obsidian Deeps II, Gilded ...) gives the same three rewards, tinted.
+- **The Curio Cabinet** stands on the surface (west of the Assay Office's plot) from the first full set; it is not built. A page fills one shelf, with its first full set.
+- **Wonders lie within 96 columns of the mouth**, 6 rows or more inside their layer, so a player can find them without walking for an hour; the Journal tells the row once the layer is reached. A found Wonder leaves the wall (it is in the Journal and the camp now).
+- **Every chunk has its curio, in and out of the 1.9.0 box**, so the rare-node spots outside the box needed nothing of their own.
+- **The sideways landmarks keep their rooms**: only their names and Lore pages are new (a bigger or different room would move cells of a world already made).
+- **About 170 icons**: 186 cells (168 curios, the Journal, a Lore page, an Old Curio, a stand, 14 Wonder pictures), plus the big Wonders in `wonders.tga`.
+- **"7 server days"** counts whole days of the server's clock (`GetServerTime() / 86400`); digging a block also marks the day.
+- **Finish pages after Ember** come round again: Gilded with a numeral ("Gilded Glass Snail II").
+
+#### Needs your OK
+
+- **Old Curios sell** for 1 second of income each (the Topsoil's price), like every other mine good; the display cases' costs (5 and 15 Old Curios) are first guesses.
+- **The Wonders' place and hint** (near the mouth's columns, and the row told once you reach the layer) make them easy to find on purpose; they could be hidden further out.
+- **The curio rate**: one every 3.8 to 3.9 minutes for the bot (above), with about one curio in every chunk. A player who leaves the sparkles alone finds fewer; fewer or more curios a chunk is one number (`MN.ChunkCurio` places one).
