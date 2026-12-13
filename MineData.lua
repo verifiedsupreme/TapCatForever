@@ -664,8 +664,9 @@ MN.UPGRADES = {
 MN.NAMED_PICKS = #MN.PICKS   -- 8; pick 8 + k is Deep k's
 -- (v2, step 5) the Deep picks, made from data (proposal 3.3): Deep k's pick has 65 x 1.3 ^ k power (5 to 7 swings at
 -- home, like every pick before it), costs 1,400 x 1.03 ^ (k + 1) of Deep k's bars (the 3% stops growing at Deep 20,
+-- (V7 review: 1,500 x 1.025 ^ (k + 1))
 -- MN.DEEP_PICK_GROW), twice that of the stone of the layer above (the home of the pick you have then) and 8 of the
--- theme's gem, and is made at the Dwarven Forge. Its Whetstone takes the next Deep's stone (100 x the rank), where it
+-- theme's gem, and is made at the Dwarven Forge. Its Whetstone takes the next Deep's stone (100 x the rank; V7: 140), where it
 -- digs for the next pick. Names follow the theme: the Obsidian Pick, the Crystal Pick, ... then the Obsidian Pick II.
 -- MN.Pick(i) builds one when it is first asked for and remembers it; MN.PICK_MAX is the last (Deep 2,000's).
 MN.DEEP_PICK_POWER, MN.DEEP_PICK_BARS, MN.DEEP_PICK_GROW, MN.DEEP_PICK_GEMS = 65, 1500, 20, 8
@@ -673,6 +674,13 @@ MN.DEEP_PICK_POWER, MN.DEEP_PICK_BARS, MN.DEEP_PICK_GROW, MN.DEEP_PICK_GEMS = 65
 -- Core so long that the Core Stone half of the Obsidian Pick is mostly in the Bag already, and its stretch came in at
 -- about 4.5 hours against the proposal's 6 (1.4 gave 7)
 MN.DEEP_PICK_FIRST = 1.25
+-- (V7 review, tools/mine_sim.py to Deep 12 to 14) the bars grow 2.5% a Deep (MN.DEEP_PICK_RATE; the proposal's 3%): the
+-- stretches grow about 0.7 to 1% a Deep more than the cost (a little more walking each Deep), so with 3% they came to
+-- 7.9 hours at Deep 10 and about 10.9 at Deep 20 (the proposal: 7.6 and 9.5), with 2% to 7.1 and about 8.2. And the
+-- Whetstone rank n of the Shadowforge Pick and every pick after it takes 140 x n of its stone (MN.DEEP_WHET; the
+-- proposal's 100 x n): the five ranks came in the first half of a stretch, leaving its last hours to Mastery ranks
+-- alone (waits up to 75 minutes)
+MN.DEEP_PICK_RATE, MN.DEEP_WHET = 1.025, 140
 MN.PICK_MAX = MN.NAMED_PICKS + MN.DEEP_MAX
 local pickCache, pickN = {}, 0
 local function tidyCost(n) if n < 100 then return floor(n + 0.5) end return floor(n / 10 + 0.5) * 10 end
@@ -680,7 +688,7 @@ local function buildDeepPick(i)
   local k = i - MN.NAMED_PICKS
   local th, round = MN.DeepTheme(k)
   local T = MN.DEEP_THEMES[th]
-  local bars = tidyCost(MN.DEEP_PICK_BARS * 1.03 ^ (min(k, MN.DEEP_PICK_GROW) + 1) * (k == 1 and MN.DEEP_PICK_FIRST or 1))
+  local bars = tidyCost(MN.DEEP_PICK_BARS * MN.DEEP_PICK_RATE ^ (min(k, MN.DEEP_PICK_GROW) + 1) * (k == 1 and MN.DEEP_PICK_FIRST or 1))
   local above = k == 1 and "mn_corestone" or MN.DeepMatKey(k - 1, "stone")
   local p = {
     key = "deep" .. k, deep = k, name = T.pick .. MN.Numeral(round), power = MN.DEEP_PICK_POWER * MN.DEEP_STEP ^ k,
@@ -720,11 +728,14 @@ function MN.PickFor(i)
   local j = MN.NAMED_PICKS + min(MN.DEEP_MAX, i - NAMED)
   return j, MN.Pick(j)
 end
--- the Whetstone's cost tables, made once (100/200/300/400/500 of the pick's whet stone; a Deep pick's when asked)
+-- the Whetstone's cost tables, made once (100/200/300/400/500 of the pick's whet stone; a Deep pick's when asked).
+-- (V7 review) The Shadowforge Pick and every pick after it take MN.DEEP_WHET x the rank, so their ranks come all through
+-- their long stretches (a pick's Whetstone ranks are made only once it is made, so the pace to it does not move)
 MN.WHET_COSTS = {}
-for _, p in ipairs(MN.PICKS) do
+for i, p in ipairs(MN.PICKS) do
   local t = {}
-  for r = 1, MN.N.WHET_MAX do t[r] = { [p.whet] = 100 * r } end
+  local per = i >= 6 and MN.DEEP_WHET or 100
+  for r = 1, MN.N.WHET_MAX do t[r] = { [p.whet] = per * r } end
   MN.WHET_COSTS[p.key] = t
 end
 local whetDeep, whetN = {}, 0
@@ -735,7 +746,7 @@ function MN.WhetCost(pick, rank)
     if not t then
       if whetN >= 64 then whetDeep, whetN = {}, 0 end
       t = {}
-      for r = 1, MN.N.WHET_MAX do t[r] = { [pick.whet] = 100 * r } end
+      for r = 1, MN.N.WHET_MAX do t[r] = { [pick.whet] = MN.DEEP_WHET * r } end
       whetDeep[pick.key] = t
       whetN = whetN + 1
     end

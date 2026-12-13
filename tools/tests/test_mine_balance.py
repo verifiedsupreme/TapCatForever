@@ -311,10 +311,11 @@ def check(seed, load_addon):
     costs = lua.eval("""function()
       local MN = TapCatForever.MINE
       local a = MN.CAMP_BY_KEY.anvil.levels[1].cost
-      return string.format("%d %d %d %d %d %d %d %d %.2f", a.mn_scorched, a.mn_bar_sulfuron, a.mn_fierycore, MN.PICKS[7].cost.mn_bar_sulfuron,
-        MN.PICKS[8].cost.mn_bar_elementium, MN.Pick(9).cost.mn_d1_bar, MN.Pick(10).cost.mn_d2_bar, MN.DEEP_PICK_BARS, MN.CURIO_CHUNKS)
+      return string.format("%d %d %d %d %d %d %d %d %.2f %.3f %d", a.mn_scorched, a.mn_bar_sulfuron, a.mn_fierycore, MN.PICKS[7].cost.mn_bar_sulfuron,
+        MN.PICKS[8].cost.mn_bar_elementium, MN.Pick(9).cost.mn_d1_bar, MN.Pick(10).cost.mn_d2_bar, MN.DEEP_PICK_BARS, MN.CURIO_CHUNKS,
+        MN.DEEP_PICK_RATE, MN.DEEP_WHET)
     end""")()
-    assert costs == "300 60 1 1670 2620 1990 1640 1500 0.80", "the balance pass's costs (a change needs a new sim run): %s" % costs
+    assert costs == "300 60 1 1670 2620 1970 1620 1500 0.80 1.025 140", "the balance pass's costs (a change needs a new sim run): %s" % costs
     print("mine balance (two uses outside the mine for every good, sale prices, nothing runs out: %s; the first session: Clay Furnace %.0f min, "
           "Miner's Pick %.0f min, sells for %.3f x income; past the Shadowforge Pick: a Forge Star and a Cart Stop): all checks passed" % (
               lua_dist[0], furnace / 60, miner / 60, ratio))

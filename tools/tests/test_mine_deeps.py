@@ -7,7 +7,7 @@
 #     2%, its theme's gem about 0.8%, caves, and one landmark room with a chest of that Deep's goods; the Wonder hook
 #   - each Deep's ore, bar and stone are its own items (mn_d6_ore ...), registered the first time one drops; a Deep's
 #     rock and ore drop that Deep's goods; the gems are per theme
-#   - the Deep picks from data: power 65 x 1.3 ^ k (5 to 7 swings at home in every Deep), 1,500 (V7 balance; was 1,400) x 1.03 ^ (k + 1) of
+#   - the Deep picks from data: power 65 x 1.3 ^ k (5 to 7 swings at home in every Deep), 1,500 (V7 balance; was 1,400) x 1.025 ^ (k + 1) (V7 review; was 1.03) of
 #     the Deep's bars (the growth stops at Deep 20), twice that of the stone above, 8 of the theme's gem; made at the
 #     camp, NEXT walks on to them, their Whetstone takes the next Deep's stone; bars and Cut Stone at the camp
 #   - 1,000 TapCoins the first time the account reaches each Deep, waiting for the pick one Deep behind
@@ -152,11 +152,12 @@ def check(seed, load_addon):
         ck(a >= 5 and b <= 7, "Deep " .. k .. "'s pick takes 5 to 7 swings at home: " .. a .. "-" .. b)
       end
       local p2 = MN.Pick(10)
-      ck(p2.name == "Crystal Pick" and p2.cost.mn_d2_bar == 1640 and p2.cost.mn_d1_stone == 3280 and p2.cost.mn_powercrystal == 8, "the Crystal Pick's cost (proposal 3.3)")
+      ck(p2.name == "Crystal Pick" and p2.cost.mn_d2_bar == 1620 and p2.cost.mn_d1_stone == 3240 and p2.cost.mn_powercrystal == 8, "the Crystal Pick's cost (proposal 3.3)")
       ck(MN.Pick(9).cost.mn_corestone == 2 * MN.Pick(9).cost.mn_d1_bar, "the Obsidian Pick takes Core Stone")
       ck(MN.Pick(8 + 20).cost.mn_d20_bar == MN.Pick(8 + 25).cost.mn_d25_bar and MN.Pick(8 + 19).cost.mn_d19_bar < MN.Pick(8 + 20).cost.mn_d20_bar, "the cost stops growing at Deep 20")
       ck(MN.Pick(8 + 6).name == "Obsidian Pick II" and MN.Pick(MN.PICK_MAX) and MN.Pick(MN.PICK_MAX + 1) == nil, "names, and the last pick")
-      ck(MN.UpgradeCost("whet", 3, 10).mn_d3_stone == 300 and MN.UpgradeCost("whet", 1, 8).mn_d1_stone == 100, "the Whetstone takes the next Deep's stone")
+      ck(MN.UpgradeCost("whet", 3, 10).mn_d3_stone == 3 * MN.DEEP_WHET and MN.DEEP_WHET == 140 and MN.UpgradeCost("whet", 1, 8).mn_d1_stone == 140,
+        "the Whetstone takes the next Deep's stone (a Deep pick's 140 a rank, V7 review)")
       -- made at the camp, NEXT walks on
       T.db.mine = MN.SaveDefaults(wseed); T:MineForget()
       m = T:Miner()

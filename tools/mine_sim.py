@@ -41,8 +41,8 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
       and the Trade Gold the dug goods sell for, in seconds of the cat's income per active second
       (design 7.3 had about a third; since the selling cap, about 0.03 at the start and 0.6 in the Deeps); then each
       pick's stretch, the waits between things finishing, the curios, the TapCoins, a model of the Deep picks past
-      the run (fitted to its Deeps 2 to 6) and the save. A run to Deep 5 (about 90 active hours) takes 20 to 40
-      minutes of wall time.
+      the run (fitted to its Deeps from 3 on) and the save. A run of 150 active hours (to Deep 13 to 15)
+      takes about 10 to 20 minutes of wall time.
 
   python3 tools/mine_sim.py --sell [--seeds 1,2] [--minutes 20]
       For each pick: a bot with that pick (no upgrades) strip-mines its home layer for --minutes and
@@ -157,7 +157,7 @@ end
 local function note(what)
   S.log[#S.log + 1] = { t = S.clock, what = what, blocks = sv.stats.blocks, secs = S.secs, pick = sv.up.pick, ore = S.ore, gems = S.gems,
     walk = S.walk, dig = S.dig, camp = S.camp, stars = MN.StarTotal(sv), kb = MN.SaveSize(sv) / 1024, rides = S.rides,
-    stops = MN.StopCount(sv) }
+    stops = MN.StopCount(sv), placed = S.stopsPlaced, noride = S.noRideWhy and S.noRideWhy.none or 0 }
   if O.trace then print(string.format("%7.1f min  %s", S.clock / 60, what)) end
 end
 
@@ -696,20 +696,24 @@ local function nearestStop(tr, tc)
   end
   return bi, best
 end
+-- (V7 review) why a far trip took no ride, counted: S.noRideWhy = { far, none, camp, fail }
+S.noRideWhy = { far = 0, none = 0, camp = 0, fail = 0 }
 rideNear = function(tr, tc)
   if not stopsOn() or m.r < 0 then return false end
   local far = abs(tr - m.r) + abs(tc - m.c)
   if far <= 60 then return false end
   if S.noRide and S.clock < S.noRide then return false end
   local i, d = nearestStop(tr, tc)
+  local W = S.noRideWhy
   -- only a stop near the target (each stretch of tunnels has one where it starts): from a stop far off the bot could
   -- find no way on through still lava and ride back there again and again
-  if not i or d > 150 or d + 30 >= far then return false end
+  if not i or d > 150 then W.none = W.none + 1; return false end
+  if d + 30 >= far then W.far = W.far + 1; return false end
   -- (the camp is nearer the target: goTo's Go to camp does better)
-  if tr < m.r - 10 and abs(tr + 1) + abs(tc - MN.CAMP_COL) <= d then return false end
+  if tr < m.r - 10 and abs(tr + 1) + abs(tc - MN.CAMP_COL) <= d then W.camp = W.camp + 1; return false end
   local r, c = MN.StopAt(sv, i)
   S.stopUsed[MN.CellKey(r, c)] = S.clock
-  if not m:Ride(i) then return false end
+  if not m:Ride(i) then W.fail = W.fail + 1; return false end
   run()
   S.rides = S.rides + 1
   return true
@@ -722,14 +726,19 @@ placeStop = function()
   if i and d <= 80 then return end
   if not m:Supported(m.r, m.c) or cl:Item(m.r, m.c) or cl:Ladder(m.r, m.c) then return end
   local mats, cost = bag(), MN.STOP.cost
-  for k, n in pairs(cost) do if (mats[k] or 0) < n then return end end
+  -- (V7 review) with all 12 out, the one picked up pays for the new one: the Bag need not hold a stop's goods (the bot's
+  -- Thorium Bars ran out past the Obsidian Pick, so it moved no stop from there on and walked ever further)
+  if MN.StopCount(sv) < MN.STOP_MAX then
+    for k, n in pairs(cost) do if (mats[k] or 0) < n then return end end
+  end
   if MN.StopCount(sv) >= MN.STOP_MAX then
     local oi, ot = nil, huge
     for j = 1, MN.StopCount(sv) do
       local r, c = MN.StopAt(sv, j)
       local t = S.stopUsed[MN.CellKey(r, c)] or 0
-      if t < ot then oi, ot = j, t end
+      if t < ot and MN.StopHeld(m, j) then oi, ot = j, t end
     end
+    if not oi then return end
     local r, c = MN.StopAt(sv, oi)
     local fr, fc = m.r, m.c
     if not m:Ride(oi) then return end
@@ -1204,16 +1213,19 @@ def report(results, args):
 
 def model(results):
     """(V7) The pace past the bot's runs. A Deep pick's stretch is its three Forge Stars (the same minutes in every Deep) and
-    the digging for the pick, whose cost grows 3% a Deep to Deep 20 (MN.DEEP_PICK_GROW) while the blocks a minute at home
-    stay the same: fitted to the measured Deeps 2 to 6 and carried on from the measured Deep 5 pick."""
-    stretch, star, base = {}, [], []
+    the digging for the pick, in proportion to its cost (the game's own: MN.DEEP_PICK_RATE a Deep to Deep 20,
+    MN.DEEP_PICK_GROW, flat after it). (V7 review) The digging's hours a bar are fitted to every Deep from 3 on that all
+    the runs made, and the model carries on from the last of them; the free growth a Deep fitted to the same Deeps is
+    printed too, to show how far the stretches follow the cost (a single run's stretches scatter by about 10%)."""
+    import math
+    stretch, star, base = {}, [], {}
     for r in results:
         pt = pick_times(r)
-        for i in range(10, 40):
+        for i in range(10, 400):
             if i in pt and i - 1 in pt:
                 stretch.setdefault(i - 8, []).append((pt[i] - pt[i - 1]) / 3600)
-        if 13 in pt:
-            base.append(pt[13] / 3600)
+            if i in pt:
+                base.setdefault(i - 8, []).append(pt[i] / 3600)
         log = r["log"]
         st = [k for k, e in enumerate(log) if e["what"].startswith("built Forge Star")]
         bursts, cur = [], []
@@ -1225,22 +1237,38 @@ def model(results):
             bursts.append(cur)
         for b in bursts[2:]:
             star.append((log[b[-1]]["t"] - log[b[0] - 1]["t"]) / 3600)
-    ks = [k for k in stretch if 2 <= k <= 6]
-    if not ks or not star or not base:
+    # only Deeps every run made, so a lucky seed alone does not set the mean
+    ks = [k for k in sorted(stretch) if k >= 3 and len(stretch[k]) == len(results)]
+    if len(ks) < 2 or not star:
         return
     S = sum(star) / len(star)
-    D0 = sum((sum(stretch[k]) / len(stretch[k]) - S) / 1.03 ** (k - 2) for k in ks) / len(ks)
-    def st(k): return S + D0 * 1.03 ** (min(k, 20) - 2)
-    t = sum(base) / len(base)
-    at = {5: t}
-    for k in range(6, 400):
+    probe = H.load_addon()
+    costOf = probe.eval("function(i) local MN = TapCatForever.MINE; local p = MN.Pick(i); return p.cost[MN.DeepMatKey(p.deep, 'bar')] end")
+    cost = {k: float(costOf(8 + k)) for k in range(1, 400)}
+    meanSt = {k: sum(stretch[k]) / len(stretch[k]) for k in ks}
+    c = sum((meanSt[k] - S) * cost[k] for k in ks) / sum(cost[k] ** 2 for k in ks)
+    xs = ks
+    ys = [math.log(max(0.1, sum(stretch[k]) / len(stretch[k]) - S)) for k in ks]
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)
+    g = math.exp(slope)
+    def st(k): return S + c * cost[k]
+    last = ks[-1]
+    t = sum(base[last]) / len(base[last])
+    at = {last: t}
+    for k in range(last + 1, 400):
         t += st(k); at[k] = t
-    print("\n== past the runs: the Deep picks' pace, a model fitted to the bot (three Forge Stars %.2f h a stretch, the digging %.2f h at Deep 2, +3%% a Deep to Deep 20)" % (S, D0))
+    for k in ks:
+        at.setdefault(k, sum(base[k]) / len(base[k]))
+    print("\n== past the runs: the Deep picks' pace, a model fitted to the bot (three Forge Stars %.2f h a stretch, the digging %.2f h a 1,000 bars fitted to Deeps %d to %d; the cost grows %.1f%% a Deep to Deep %d, then flat; the measured digging's own growth %+.1f%% a Deep)" % (
+        S, 1000 * c, ks[0], last, 100 * (float(probe.eval("TapCatForever.MINE.DEEP_PICK_RATE")) - 1), int(probe.eval("TapCatForever.MINE.DEEP_PICK_GROW")), 100 * (g - 1)))
     print("   measured stretches: %s" % ", ".join("Deep %d %.1f h" % (k, sum(v) / len(v)) for k, v in sorted(stretch.items())))
     for k in (5, 10, 20, 30):
-        print("   the Deep %d pick: a %.1f h stretch, made at %.0f active hours (day %.0f at 40 minutes a day)" % (k, st(k), at[k], at[k] / (40 / 60)))
+        if k in at:
+            print("   the Deep %d pick: a %.1f h stretch%s, made at %.0f active hours (day %.0f at 40 minutes a day)" % (
+                k, sum(stretch[k]) / len(stretch[k]) if k in stretch and k <= last else st(k), " (measured)" if k <= last else "", at[k], at[k] / (40 / 60)))
     for label, h in (("40 minutes, 5 days a week", 40 / 60 * 5 * 52), ("40 minutes a day", 40 / 60 * 365), ("2 hours a day", 2 * 365)):
-        print("   a year at %s (%.0f h): the Deep %d pick" % (label, h, max([k for k in at if at[k] <= h], default=5)))
+        print("   a year at %s (%.0f h): the Deep %d pick" % (label, h, max([k for k in at if at[k] <= h], default=ks[0])))
     print("   from Deep 20 on the Deeps' TapCoins come to %.0f a week at 40 minutes 5 days a week" % (1000 * 40 / 60 * 5 / st(20)))
 
 

@@ -286,8 +286,8 @@ def check(seed, load_addon):
       for k, n in pairs(P7.cost) do mats[k] = (mats[k] or 0) + n end
       local _, done = T:MineHandIn(P7.pkey)
       ck(done and sv3.up.pick == 7 and sv3.up.whet == 0, "the Magmaforged Pick is made at the camp")
-      ck(MN.UpgradeCost("whet", 1, 6).mn_scorched == 100 and MN.UpgradeCost("whet", 5, 7).mn_corestone == 500 and MN.UpgradeCost("whet", 2, 8).mn_d1_stone == 200,
-        "the Whetstone takes the stone of the layer under the pick's home")
+      ck(MN.UpgradeCost("whet", 1, 6).mn_scorched == 140 and MN.UpgradeCost("whet", 1, 5).mn_blackrock == 100 and MN.UpgradeCost("whet", 5, 7).mn_corestone == 700 and MN.UpgradeCost("whet", 2, 8).mn_d1_stone == 280,
+        "the Whetstone takes the stone of the layer under the pick's home (140 a rank from the Shadowforge Pick on, V7 review)")
       -- uses outside the mine: the Thorium Brotherhood's orders, the crate, Deep Haul, the decor
       sv3.reached = {}
       for k = 1, 9 do sv3.reached[k] = true end

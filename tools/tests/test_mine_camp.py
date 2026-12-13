@@ -91,7 +91,8 @@ def check(seed, load_addon):
         ck(p.whet == WHET[i] and (i == 1 or p.whet == MN.Layer(p.home + 1).stone), "the Whetstone of the " .. p.name .. " takes " .. tostring(p.whet))
         for rank = 1, 5 do
           local c = MN.UpgradeCost("whet", rank, i)
-          ck(same(c, { [WHET[i]] = 100 * rank }), "the Whetstone of the " .. p.name .. " rank " .. rank)
+          -- (V7 review) from the Shadowforge Pick on, 140 a rank (MN.DEEP_WHET), so the ranks spread over the long stretches
+          ck(same(c, { [WHET[i]] = (i >= 6 and 140 or 100) * rank }), "the Whetstone of the " .. p.name .. " rank " .. rank)
         end
       end
       ck(MN.UpgradeCost("lamp", 3, 1).mn_diamond == 1 and MN.UpgradeCost("haft", 2, 1).mn_bar_steel == 160, "the Helmet Lamp and Strong Haft costs")
