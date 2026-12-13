@@ -7,7 +7,7 @@
 --   db.mine = {
 --     v = save format (2), gen = generator version (frozen), seed = the world's seed,
 --     dug = { [chunk key] = cells and ladders },   (see the encoding below; MN.ChunkKey)
---     items = { [cell key] = "c" candle | "n" lantern | "d" filled with Dirt },   (MN.CellKey)
+--     items = { [cell key] = "c" candle | "n" lantern | "d" filled with Dirt | "s" a Cart Stop },   (MN.CellKey)
 --     pos = { r, c } where the cat stands, face = { r, c } the spot "Back to the face" returns to,
 --     wear = { r, c, n } (v2) the block the cat was working on and the swings it has taken,
 --     up = { pick, whet, lamp, haft },  stats = { blocks, deepest, chests, rare },
@@ -77,6 +77,8 @@ function MN.SaveDefaults(seed)
   if MN.LadderDefaults then MN.LadderDefaults(t) end
   -- (v2, step 7) the Claim Journal (MineJournal.lua)
   if MN.JournalDefaults then MN.JournalDefaults(t) end
+  -- (v2, steps 8 and 10) the Cart Stops and the town's stage (MineStops.lua)
+  if MN.StopsDefaults then MN.StopsDefaults(t) end
   return t
 end
 
@@ -151,6 +153,8 @@ function MN.SaveRepair(sv)
   if MN.LadderRepair then MN.LadderRepair(sv) end
   -- (v2, step 7) the Claim Journal: curios, Wonders, Lore pages, full sets, the Claim Log, the days
   if MN.JournalRepair then MN.JournalRepair(sv) end
+  -- (v2, steps 8 and 10) the Cart Stops (each one's cell holds its "s") and the town's stage
+  if MN.StopsRepair then MN.StopsRepair(sv) end
   return sv
 end
 

@@ -23,7 +23,9 @@ local ART = UM.ART
 
 ---------------------------------------------------------------- art (tools/make_mine_art.py CAMP_ART, DECOR_ART)
 UM.CAMP_ART = { "tent", "cabin", "lodge", "furnace_clay", "furnace_brick", "forge", "kiln", "kiln2",
-                "bench", "bench2", "plot", "campfire", "mouth", "deep_anvil", "assay", "assay2", "assay3", "cabinet" }
+                "bench", "bench2", "plot", "campfire", "mouth", "deep_anvil", "assay", "assay2", "assay3", "cabinet",
+                -- (v2, step 10) the town's pieces (UI_MineTown.lua, tools/mine_town_art.py)
+                "well", "cabin2", "stall", "chapel", "lift", "saloon", "halls", "banner" }
 -- (v2, step 6) camp_build.tga is 4 x 8 cells since the Deep Anvil and the Assay Office
 UM.CAMP_ART_ROWS = 8
 UM.DECOR_ART = { "lamp_post", "brick_path", "flagstone_path", "cart_planter", "anvil", "kobold_statue", "titan_pillar",
@@ -642,6 +644,8 @@ local function rowsOn(tab) return tab == "decor" and UM.CAMP_ROWS - 1 or UM.CAMP
 -- the header line of each tab
 local function headLine(sv, tab, m)
   if tab == "build" then
+    -- (v2, step 10) the town the camp grows into (MineStops.lua)
+    if MN.TownLine then return MN.TownLine(sv) end
     return "Each building goes up a level at a time. The camp gives no power: it opens stations."
   elseif tab == "picks" then
     local up = sv.up

@@ -70,7 +70,9 @@ for t, T in ipairs(MN.DEEP_THEMES) do
   UM.ATLAS[9 + t] = { { "d_" .. T.key, 4 }, { "o_" .. T.key, 2 }, { T.carry, 2 }, { "g_" .. T.key, 1 }, { "chest", 1 }, { "s_coal", 2 } }
 end
 -- props.tga: 4 x 4 cells of 64 px
-UM.PROPS = { "ladder", "bedrock", "hover", "dot", "glint", "candle", "lantern", "tent", "signpost", "dash", "lampglow", "pin", "marker" }
+UM.PROPS = { "ladder", "bedrock", "hover", "dot", "glint", "candle", "lantern", "tent", "signpost", "dash", "lampglow", "pin", "marker",
+             -- (v2, steps 8 and 10) the cart track, a Cart Stop, Claim Town's cobbled street (UI_MineTown.lua)
+             "rail", "cartstop", "street" }
 -- liquid.tga: 8 x 2 cells of 64 px (two frames each: water, the water's top, lava, the lava's top)
 UM.LIQUID = { water = 0, waterTop = 2, lava = 4, lavaTop = 6 }
 UM.TEXTURES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "tiles_7", "tiles_8", "tiles_9", "wall_1", "wall_2",
@@ -164,6 +166,8 @@ function UM.Look(cl, r, c, id, lit, L)
     local code = cl:Item(r, c)
     if code == "c" then return F_PROPS * 1000 + PROP_I.candle, F_PROPS, PROP_TC.candle end
     if code == "n" then return F_PROPS * 1000 + PROP_I.lantern, F_PROPS, PROP_TC.lantern end
+    -- (v2, step 8) a Cart Stop: the ore cart on its rail and its sign
+    if code == "s" then return F_PROPS * 1000 + PROP_I.cartstop, F_PROPS, PROP_TC.cartstop end
     if cl:Ladder(r, c) then return F_PROPS * 1000 + PROP_I.ladder, F_PROPS, PROP_TC.ladder end
     return nil
   end
@@ -224,6 +228,7 @@ function UM.BuildField(v)
   v.grid = grid
   local back = CreateFrame("Frame", nil, field)
   back:SetAllPoints(grid); level(back, field, 1)
+  v.backLayer = back
   local wall2 = back:CreateTexture(nil, "BACKGROUND", nil, 1); wall2:SetVertexColor(0.62, 0.6, 0.62); wall2:Hide()
   v.wall2 = wall2
   local sky = back:CreateTexture(nil, "BACKGROUND", nil, 2); sky:SetTexture(ART .. "sky"); sky:Hide()

@@ -11,7 +11,7 @@
 -- swinging, and when the block breaks the cat steps in and keeps going the same way (down sinks a shaft,
 -- sideways drives a tunnel, up hangs a ladder in every cell), at most 12 blocks a press. A click further
 -- away walks there along the tunnels first. Right-click within 2 cells places the selected thing (a
--- ladder, free and unlimited; a lamp; Fill with Dirt) or picks a placed one up again with a full refund.
+-- ladder, free and unlimited; a lamp; Fill with Dirt; (v2) a Cart Stop) or picks a placed one up again with a full refund.
 -- Falls are free and do no harm. Swings = ceil(H / power), however many (v2: there is no "too hard", a
 -- block far below the pick just takes a lot of swings); one swing takes 0.40 s (Strong Haft: down to
 -- 0.32 s), Mining-family cats swing 10% faster. The cracks are remembered: the last N.WEAR blocks the cat
@@ -782,6 +782,16 @@ function Miner:CantPlace(key, r, c)
     local s = self.T:ProfState()
     if (s.mats[p.mat] or 0) < 1 then return "none" end
   end
+  -- (v2, step 8) a Cart Stop (MineStops.lua): with the Deep Anvil, up to MN.STOP_MAX, on a floor, for its goods
+  if p.stop then
+    if not MN.StopsOpen(self.sv) then return "locked" end
+    if MN.StopCount(self.sv) >= MN.STOP_MAX then return "max" end
+    if not self:Supported(r, c) then return "floor" end
+  end
+  if p.cost then
+    local mats = self.T:ProfState().mats
+    for k, n in pairs(p.cost) do if (mats[k] or 0) < n then return "cost" end end
+  end
   return nil
 end
 function Miner:Place(key, r, c)
@@ -792,7 +802,12 @@ function Miner:Place(key, r, c)
     local s = self.T:ProfState()
     s.mats[p.mat] = s.mats[p.mat] - 1
   end
+  if p.cost then
+    local mats = self.T:ProfState().mats
+    for k, n in pairs(p.cost) do mats[k] = mats[k] - n end
+  end
   if key == "ladder" then self.claim:SetLadder(r, c, true) else self.claim:SetItem(r, c, p.code) end
+  if p.stop then MN.StopAdd(self, r, c) end
   self:Emit("place", r, c, key)
   if self.T.MarkDirty then self.T:MarkDirty() end
   return true
@@ -811,6 +826,11 @@ function Miner:PickUp(r, c)
     local s = self.T:ProfState()
     s.mats[p.mat] = (s.mats[p.mat] or 0) + 1
   end
+  if p.cost then
+    local mats = self.T:ProfState().mats
+    for k, n in pairs(p.cost) do mats[k] = (mats[k] or 0) + n end
+  end
+  if p.stop then MN.StopRemove(self, r, c) end
   self:Emit("pickup", r, c, p.key)
   if self.T.MarkDirty then self.T:MarkDirty() end
   self:Settle()

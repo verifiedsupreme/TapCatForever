@@ -64,8 +64,9 @@ local function itemButton(parent, p, size)
   b:SetSize(size, size)
   local bg = b:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.1, 0.08, 0.07, 0.95)
   b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 3, -3); b.icon:SetPoint("BOTTOMRIGHT", -3, 3)
-  if p.key == "ladder" then
-    b.icon:SetTexture(ART .. "props"); local tc = UM.PROP_TC.ladder; b.icon:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
+  if p.key == "ladder" or p.key == "stop" then
+    -- (v2, step 8) a Cart Stop: its cart from props.tga
+    b.icon:SetTexture(ART .. "props"); local tc = UM.PROP_TC[p.key == "stop" and "cartstop" or "ladder"]; b.icon:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
   else
     b.icon:SetTexture(iconOf(p.mat)); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   end
@@ -85,6 +86,11 @@ local function itemButton(parent, p, size)
     tt:AddLine(p.name, 1, 0.82, 0)
     if p.key == "ladder" then tt:AddLine("Free, as many as you like. Right-click an open cell near your cat to hang one.", 1, 1, 1, true)
     elseif p.key == "fill" then tt:AddLine("Uses 1 Dirt and fills an open cell again, to undo a careless dig. Right-click it to get the Dirt back.", 1, 1, 1, true)
+    elseif p.stop then
+      local sv = TCF:MineState()
+      tt:AddLine(string.format("Takes %s. Place one on a tunnel floor, up to %d. Go to... on the bar below lists your stops, and the ride to one is free and takes 2 seconds at most. Right-click a stop to pick it up and get everything back.",
+        MN.StopCostText(), MN.STOP_MAX), 1, 1, 1, true)
+      tt:AddLine(string.format("Placed: %d of %d", MN.StopCount(sv), MN.STOP_MAX), 0.8, 0.8, 0.8)
     else tt:AddLine(string.format("Lights %d cells around it forever and shows the ore near it. Right-click to pick it up again.", p.lamp), 1, 1, 1, true) end
     tt:AddLine("Click to choose it, then right-click near your cat to place it.", 0.6, 0.8, 1, true)
   end)
@@ -99,6 +105,13 @@ local function refreshItems(list, m)
       local n = mats[p.mat] or 0
       setText(b.count, short(n))
       b.icon:SetDesaturated(n < 1)
+    elseif p.stop then
+      -- (v2, step 8) the stops placed, out of 12; grey when this cat's Bag can't pay for one more
+      local sv = m.sv
+      setText(b.count, MN.StopCount(sv) .. "/" .. MN.STOP_MAX)
+      local can = MN.StopCount(sv) < MN.STOP_MAX
+      for k, n in pairs(p.cost) do if (mats[k] or 0) < n then can = false end end
+      b.icon:SetDesaturated(not can)
     else
       setText(b.count, "free")
     end
@@ -128,6 +141,7 @@ function UM.BuildPanel(v)
   local tag = CreateFrame("Frame", nil, panel); tag:SetSize(84, 18); tag:SetPoint("TOPLEFT", 9, -9); level(tag, panel, 4)
   local tbg = tag:CreateTexture(nil, "BACKGROUND"); tbg:SetAllPoints(); tbg:SetColorTexture(0.12, 0.08, 0.05, 0.85)
   local tagText = Text(tag, "GameFontNormalSmall", "Your camp", "LEFT"); tagText:SetPoint("LEFT", 6, 0)
+  v.campTag, v.campTagText = tag, tagText
   v.campPic = camp
   -- NEXT: the next camp build or pick, with a bar for each material
   v.nextTitle = Text(panel, "GameFontNormal", "", "LEFT"); v.nextTitle:SetPoint("TOPLEFT", 8, -97); v.nextTitle:SetWidth(198)

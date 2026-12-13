@@ -778,7 +778,11 @@ MN.PLACE = {
   { key = "candle",  name = "Kobold Candle", mat = "mn_candle",  lamp = 3, code = "c" },
   { key = "lantern", name = "Iron Lantern",  mat = "mn_lantern", lamp = 5, code = "n" },
   { key = "fill",    name = "Fill with Dirt", mat = "mn_dirt",   code = "d" },
+  -- (v2, step 8) a Cart Stop (MineStops.lua): opens with the Deep Anvil, up to MN.STOP_MAX, costs its goods and gives
+  -- them all back when picked up; Go to camp rides to it
+  { key = "stop",    name = "Cart Stop", code = "s", stop = true, cost = { mn_cutstone = 60, mn_bar_thorium = 30 } },
 }
+MN.STOP_MAX = 12
 MN.PLACE_BY_KEY, MN.PLACE_BY_CODE = {}, {}
 for _, p in ipairs(MN.PLACE) do
   MN.PLACE_BY_KEY[p.key] = p
