@@ -15,8 +15,9 @@
 #   - the Shadowforge Pick at home pays about 1 x the cat's income per active second (with ore smelted)
 #   - the ceiling: nothing pays more than by-hand gathering clicks from about day 5 (about 8.4 x income) at any depth,
 #     a layer the pick breaks in one swing included (a Deep pick in Blackrock Depths, the Magma Halls, the Molten Core
-#     or a Deep), counted with ore smelted into bars; the Mage bot is held to 8.0 so a Warrior or Paladin (10% faster
-#     swings) stays about 8.4 at the very best
+#     or a Deep), counted with ore smelted into bars, at its worst: a Warrior (a Mining-family class, 10% faster swings,
+#     as a Paladin), every upgrade, full Mastery, 20 Forge Stars and the Assay Office's ore sight (ore glints 3 cells
+#     past the lamp's light, and the bot digs over to it)
 #   - a layer's first-reach TapCoins wait for a pick at most one layer behind: the Old Kobold Pick pays the
 #     Copper Seams and the Deadmines, Silver Stream waits for the Miner's Pick; the panel says which pick
 #     pays them and they come the moment that pick is made (and once ever, as before)
@@ -221,15 +222,19 @@ def check(seed, load_addon):
     # Pick) earns at least as much per active minute as in any layer above it that still takes more than one swing (a
     # one-swing layer may pay more); the Shadowforge Pick's home pays about 1 x income; and the ceiling: nothing pays
     # more than by-hand gathering clicks from about day 5 (about 8.4 x income) at any depth, a layer the pick breaks in
-    # one swing included, held at 8.0 for the Mage bot. The bot, fixed bot seeds so the numbers don't move with the run's
+    # one swing included (at its worst: a Warrior with every upgrade, full Mastery, stars and ore sight). The bot, fixed bot seeds so the numbers don't move with the run's
     # seed; 15 active minutes a layer (the notes' table is the mean of 3 seeds, tools/mine_sim.py --layers). A layer
     # above home that takes one swing is not run for the home rule. From the Core Splitter on no price can keep home
     # first under the ceiling (notes/1.9.0/mine.md, "The developer's selling and waits choices").
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     import mine_sim
-    def run(bot, pick, L, up, minutes=15, refined=False):
-        b = mine_sim.new_bot(bot, "MAGE")
-        t, secs, blocks, _, ref = b.globals().SIM_SELL(pick, minutes, L, *up)
+    def run(bot, pick, L, up, minutes=15, refined=False, cls="MAGE", maxed=False):
+        b = mine_sim.new_bot(bot, cls)
+        if maxed:
+            b.globals().SIM_MAXED()
+        # every upgrade takes the Assay Office's ore sight the account can have with that pick (mine_sim.assay_for)
+        assay = mine_sim.assay_for(pick) if up != (0, 0, 0) else 0
+        t, secs, blocks, _, ref = b.globals().SIM_SELL(pick, minutes, L, *(tuple(up) + (assay,)))
         return (ref if refined else secs) / t
     probe = load_addon()
     MN_HOME = {i: int(probe.eval("TapCatForever.MINE.Pick(%d).home" % i)) for i in range(1, 9)}
@@ -258,11 +263,13 @@ def check(seed, load_addon):
             "pick %d: home pays at least as much as any layer above that takes two swings or more: %s" % (pick, "; ".join(lines[-len(pickRatios):]))
     mean = total / n
     assert worst >= 0.8 and mean >= 1.0, "home pays at least as much as any layer above that takes two swings or more (worst %.2f, mean %.2f): %s" % (worst, mean, "; ".join(lines))
-    # the ceiling, in the layers that pay the most: the deep layers broken in one swing with every upgrade (a Deep pick in
-    # Blackrock Depths, the Magma Halls, the Molten Core and Deeps 1, 3, 5 and 14), the Core Splitter and Deep picks at
-    # home. Counted at what the goods sell for at their best, ore smelted into bars first (1.25 times, "Make all" is one
-    # click: tools/mine_sim.py SIM_REFINED), on three bot seeds: the deep layers' luck differs a lot from seed to seed (a
-    # run in ore-rich rock pays about twice one in bare rock)
+    # the ceiling, in the layers that pay the most when a later pick breaks them in one swing, at their worst: a Warrior
+    # (a Mining-family class, 10% faster swings, as a Paladin) with every upgrade, full Mastery, 20 Forge Stars and the
+    # Assay Office's ore sight (3 cells past the lamp), the Deep 23 pick in Blackrock Depths, the Magma Halls, the Molten
+    # Core and the richest Deeps the bot measured (Deeps 6, 8, 12 and 15; tools/mine_sim.py, 12 bot seeds, the most 8.14);
+    # and the Core Splitter and Deep picks at home. Counted at what the goods sell for at their best, ore smelted into bars
+    # first (1.25 times, "Make all" is one click: tools/mine_sim.py SIM_REFINED), on three bot seeds: the deep layers' luck
+    # differs a lot from seed to seed (a run in ore-rich rock pays about twice one in bare rock)
     full = (5, 3, 3)
     caps = {
         "shadow home": run(1, 6, 7, (0, 0, 0), refined=True), "shadow home full": run(1, 6, 7, full, refined=True),
@@ -270,16 +277,13 @@ def check(seed, load_addon):
         "Deep 14 pick home full": run(1, 22, 23, full, refined=True),
     }
     for bot in (1, 2, 3):
-        for name, pick, L in (("Deep 4 pick in Blackrock Depths", 12, 7), ("Deep 6 pick in the Magma Halls", 14, 8),
-                              ("Deep 8 pick in the Molten Core", 16, 9), ("Deep 8 pick in Deep 1", 16, 10),
-                              ("Deep 12 pick in Deep 3", 20, 12), ("Deep 14 pick in Deep 5", 22, 14),
-                              ("Deep 22 pick in Deep 14", 30, 23)):
-            caps["%s (one swing) full, bot %d" % (name, bot)] = run(bot, pick, L, full, refined=True)
+        for name, L in (("Blackrock Depths", 7), ("the Magma Halls", 8), ("the Molten Core", 9), ("Deep 6", 15),
+                        ("Deep 8", 17), ("Deep 12", 21), ("Deep 15", 24)):
+            caps["Deep 23 pick in %s (one swing), Warrior max, bot %d" % (name, bot)] = run(bot, 31, L, full, refined=True, cls="WARRIOR", maxed=True)
     top = max(list(measured.values()) + list(caps.values()))
     capText = ", ".join("%s %.2f" % (k, v) for k, v in caps.items()) + ", the most of anything measured %.2f" % top
-    # by-hand gathering clicks pay about 8.4 x income from about day 5 (tools/trade_sim.py): the Mage bot is held to 8.0,
-    # so a Warrior or Paladin (10% faster swings) stays about 8.4 at the very best
-    assert top <= 8.0, "nothing pays more than gathering by hand at any depth, smelted: " + capText
+    # by-hand gathering clicks pay about 8.4 x income from about day 5 (tools/trade_sim.py)
+    assert top <= 8.4, "nothing pays more than gathering by hand at any depth, smelted: " + capText
     # deeper pays more: a one-swing old layer pays well over 3 x, and the deep layers more than Blackrock Depths
     ones = [v for k, v in caps.items() if "one swing" in k]
     assert max(ones) > 5.0, "a layer broken in one swing pays well over 3 x income: " + capText

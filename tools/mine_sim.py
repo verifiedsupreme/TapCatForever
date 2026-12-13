@@ -12,7 +12,8 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
           back and forth, so every cell is seen once, and stays above the next layer's wavy top: it goes to
           a new layer only when its goal needs that layer's goods (so a layer's day is when a goal takes the
           bot there; a player who digs down for a look reaches it sooner);
-        - sees what a player sees: cells in the helmet lamp's light (and the lit kobold burrow), and digs
+        - sees what a player sees: cells in the helmet lamp's light (and the lit kobold burrow; with the Assay Office,
+          ore glinting out to its ore sight, m:SightRadius()), and digs
           over to every ore, seam, gem, rare node and chest in the light that it does not find too slow
           (its own rule, kept from the 1.9.0 "Too hard for your pick" the game no longer has: a block that
           takes 2.5 times the swings, or more, of the pick made for its layer, two layers too deep), and
@@ -52,7 +53,9 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
 
   python3 tools/mine_sim.py --layers [--seeds 1,2] [--minutes 15] [--picks 1-8]
       (v2, deeper layers sell for more) For each pick, with no upgrades, with every upgrade (a full Whetstone, Helmet
-      Lamp and Strong Haft) and with every upgrade, full Mastery in every layer and 20 Forge Stars ("max"): the bot
+      Lamp and Strong Haft, and the Assay Office's ore sight the account can have with that pick: none before the
+      Shadowforge Pick, level 1 with it, level 3 from the Magmaforged Pick on, assay_for) and with every upgrade, full
+      Mastery in every layer and 20 Forge Stars ("max"): the bot
       strip-mines each layer from nine above the pick's home to one under it for --minutes. Prints blocks a minute and
       what the dug goods sell for (x the cat's income per active second) in each, how much more the home layer pays
       than the best layer above that still takes two swings or more (the swings with that run's power), the best
@@ -342,15 +345,20 @@ local function wanted(r, c)
   return false
 end
 local function key(r, c) return MN.CellKey(r, c) end   -- (V7) the endless width: a cell key with no clash
--- the nearest wanted cell in the light, or nil
+-- the nearest wanted cell in the light, or nil. (the ceiling review) With the Assay Office ore glints past the light,
+-- out to m:SightRadius() (UI_Mine.lua draws ore only, kind "ore"), and the bot digs over to it as a player does
 local function spot()
   local lr = m:LightRadius()
+  local sr = m.SightRadius and m:SightRadius() or lr
   local best, br, bc = huge, nil, nil
-  local R = ceil(lr)
+  local R = ceil(sr)
   for dr = -R, R do
     for dc = -R, R do
       local r, c = m.r + dr, m.c + dc
-      if r >= 0 and dr * dr + dc * dc <= lr * lr and not S.ignore[key(r, c)] and wanted(r, c) then
+      local d2 = dr * dr + dc * dc
+      local seen = d2 <= lr * lr
+      if not seen and d2 <= sr * sr then local d = BLOCKS[cl:Cell(r, c)]; seen = d ~= nil and d.kind == "ore" end
+      if r >= 0 and seen and not S.ignore[key(r, c)] and wanted(r, c) then
         local d = abs(dr) + abs(dc)
         if d < best then best, br, bc = d, r, c end
       end
@@ -896,7 +904,12 @@ function SIM_RUN()
       end
       if S.clock - lastLayerPick > 120 then
         local L, g = chooseLayer(short)
+        -- (experiment) SIM_STAY: stay in a layer at least that many seconds while its good is still wanted
+        if L ~= S.layer and _G.SIM_STAY and S.layerGood and (short[S.layerGood] or 0) > 0 and S.clock - (S.layerSince or -1e9) < _G.SIM_STAY then
+          L = S.layer
+        end
         if L ~= S.layer then
+          S.layerSince, S.layerGood = S.clock, g
           S.layer = L
           if O.trace then print(string.format("%7.1f min  digging in layer %d for %s", S.clock / 60, L, tostring(g))) end
         end
@@ -962,8 +975,11 @@ function SIM_MAXED()
 end
 
 ---------------------------------------------------------------- the sale run: one pick, its home layer
-function SIM_SELL(pick, minutes, L, whet, lamp, haft)
+function SIM_SELL(pick, minutes, L, whet, lamp, haft, assay)
   sv.up.pick, sv.up.whet, sv.up.lamp, sv.up.haft = pick, whet or 0, lamp or 0, haft or 0
+  -- (the ceiling review) the Assay Office's ore sight: 0 to 3 cells past the lamp's light
+  sv.camp.assay = assay or 0
+  T.mineCampRev = (T.mineCampRev or 0) + 1
   L = L or MN.Pick(pick).home
   S.layer = L
   local b = bandFor(L)
@@ -1301,6 +1317,13 @@ def model(results):
     print("   from Deep 20 on the Deeps' TapCoins come to %.0f a week at 40 minutes 5 days a week" % (1000 * 40 / 60 * 5 / st(20)))
 
 
+def assay_for(pick):
+    """(the ceiling review) the Assay Office level an account can have with this pick, for the "every upgrade" and "max" runs:
+    none before the Shadowforge Pick (it takes Magma Halls goods), level 1 with it (its stretch digs the Magma Halls), all
+    three from the Magmaforged Pick on (its stretch digs the Molten Core, where levels 2 and 3 come from)"""
+    return 0 if pick < 6 else (1 if pick == 6 else 3)
+
+
 def layers_mode(args):
     """(V7) --picks a-b: any picks (the Deep picks too); each in the layers from nine above its home to one past it."""
     lo, hi = args.get("picks", (1, 8))
@@ -1318,7 +1341,7 @@ def layers_mode(args):
                     lua = new_bot(seed, args["class"])
                     if cfg == "max":
                         lua.globals().SIM_MAXED()
-                    t, secs, blocks, _, ref = lua.globals().SIM_SELL(pick, args["minutes"], L, *up)
+                    t, secs, blocks, _, ref = lua.globals().SIM_SELL(pick, args["minutes"], L, *(up + (assay_for(pick) if cfg != "bare" else 0,)))
                     # the swings with this run's pick, upgrades, Mastery and stars (as the price test counts them)
                     hits = lua.eval("function(p, L) local T = TapCatForever; local MN = T.MINE; local lay = MN.Layer(L); "
                                     "return MN.Hits(MN.LayerH(L, math.floor((lay.top + lay.bottom) / 2)), T:Miner():Power(L)) end")(pick, L)
