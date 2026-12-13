@@ -51,12 +51,13 @@ TCF.UI.Builders.leaderboard = function(page, win)
     intro,
     Para(96, "What is shared", "Your character's name and realm, your cat's class and cat level, the level of each of your " ..
       "class cats, your total taps, achievements earned, Adventure zones cleared, Trade Gold earned, your best profession " ..
-      "skills, your Monument tier, best Renown, Masterworks crafted, best guild rank, profession sets finished and the addon version. Nothing else."),
-    Para(166, "Who sees it", "Only TapCatForever players on your realm who joined too. Your cat is shared with them when " ..
+      "skills, your Monument tier, best Renown, Masterworks crafted, best guild rank, profession sets finished, the deepest row " ..
+      "in your mine, blocks dug in your mine and the addon version. Nothing else."),
+    Para(178, "Who sees it", "Only TapCatForever players on your realm who joined too. Your cat is shared with them when " ..
       "you are in a party, raid or guild together, through the addon (the same way party cats work): no internet, and " ..
       "nothing shows in your chat. They pass on the players they know, so the board grows as you group up. " ..
       "Other addons in your group or guild could read what is shared."),
-    Para(250, "Good to know", "Joining turns on Share my cat's progress in Settings > Help and info, for every character " ..
+    Para(262, "Good to know", "Joining turns on Share my cat's progress in Settings > Help and info, for every character " ..
       "on your account. The same option lets the addon's developer see your addon version, cat class, cat level, zones " ..
       "cleared and TapCoins when they ask. You can leave at any time from this tab, and other players are then asked " ..
       "to take you off their leaderboard."),

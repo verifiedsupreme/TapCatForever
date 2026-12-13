@@ -19,6 +19,11 @@ IMAGE_LINE = "<!-- image: %s -->"     # attach this picture (path from patch-not
 # pictures for a version (tools/make_set_showcase.py): file in patch-notes/, caption, and text of the
 # section it goes with (None: the first message)
 IMAGES = {
+    "1.9.0": [
+        ("media/1.9.0_endless_mine.png", "The Fargodeep Claim, from the grass down to the Deeps", "**The Fargodeep Claim: a mine of your own**"),
+        ("media/1.9.0_mine_town.png", "Your camp grows from a Camp to a Deep City", "**The camp and the town**"),
+        ("media/1.9.0_onyxia_set.png", "Onyxia's Brood", "**Onyxia's Brood**"),
+    ],
     "1.8.0": [
         ("media/1.8.0_dungeon_sets.png", "The nine new Classic dungeon sets", "Dungeon sets"),
         ("media/1.8.0_forever_sets.png", "The nine sets for WoW: Forever's own dungeons", "Dungeon sets"),

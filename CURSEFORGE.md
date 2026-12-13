@@ -24,16 +24,17 @@ Every keystroke you already make in World of Warcraft earns your cat XP and TapC
 
 ---
 
-## What's new in 1.8
+## What's new in 1.9
 
-- The Darkmoon Faire: earn Prize Tickets by playing and draw real Darkmoon cards from Sayge's deck. The odds are always shown. Complete Gilded decks, collect the Darkmoon Carnival set and chase a new featured Legendary every two weeks.
-- The Tycoon's Monument: a statue of your cat that all your cats build together with Trade Gold, from stone to diamond, with a goblin goldsmith who trades your Trade Gold for TapCoins.
-- And lots more: a cosmetic set for every real dungeon, profession quests and weekly commissions, a satchel of potions and food your cat uses in battle, enchanting, dyes for your cat's gear, treats for your companions, the Hall of Renown and a fairer Renown pace.
+- The Fargodeep Claim: a mine of your own under Elwynn Forest that goes on sideways and down without end, from the Copper Seams past the Molten Core into the endless Deeps. Every cat on your account digs it, and any pick digs any block, in as many swings as it takes.
+- Build a camp by the mine mouth and watch it grow into a town, make a new pick for every Deep, climb the Pick Ladder with Layer Mastery and Forge Stars, and fill the Claim Journal with 168 buried curios.
+- Pick one weekly quest each week for 50,000 TapCoins, more TapCoins all round, and Onyxia's Brood, a new set for defeating the real Onyxia in WoW.
 
 Full patch notes are in the game: Settings > Patch notes, or type `/tcf news`.
 
 ### Earlier highlights
 
+- **1.8**: The Darkmoon Faire with real Darkmoon cards, the Tycoon's Monument, a cosmetic set for every real dungeon, Trade Quests and Weekly Commissions, the Battle Satchel, enchanting, dyes, companion treats and the Hall of Renown.
 - **1.7**: Professions 2.0: rare finds when you work by hand, named helpers, specializations, guilds with work orders, Masterwork gear, a Renown shop, a Profession Bag and 11 legendary crafted sets.
 - **1.6**: The cat Casino with death rolls and rock paper scissors against friends, animated cosmetic sets, tapping and petting faces, a deep Herbalism with potions, and your cats shared by every character on your account.
 - **1.5**: Class professions that craft real gear, real legendaries, party cats with a tap bonus, a fishing dock, 33 new skins, the Compendium, party expeditions and the realm leaderboard.
@@ -56,6 +57,7 @@ Install, log in, and the welcome tour shows you around. Right-click the cat to o
 - `/tcf feedback`: report a bug or suggest an idea
 - `/tcf welcome`: show the welcome tour again
 - `/tcf bag`: open the Treasure Bag
+- `/tcf mine`: open your mine, the Fargodeep Claim
 - `/tcf show, /tcf hide, /tcf toggle`: show or hide the cat
 - `/tcf lock, /tcf unlock`: lock the cat in place
 - `/tcf reset`: move the cat back to the bottom middle of the screen
@@ -77,7 +79,7 @@ Yes, all of them are in Settings (right-click the cat, then the Settings tab). S
 In Settings > Patch notes, or type /tcf news.
 
 **Does it send anything about me?**
-Only if you turn on Share my cat's progress in Settings > Help and info, which is off by default. Then your character's name and realm, cat class, cat level, the level of each of your class cats, total taps, achievements earned, Adventure zones cleared, Trade Gold earned, your best profession skills, your Monument tier, best Renown, Masterworks crafted, best guild rank, profession sets finished and addon version are sent to other TapCatForever players who turned it on when you are in a party, raid or guild with them (and on an addon channel where the game allows it), and they see them on the leaderboard, passed between players inside the game. Other addons in your group or guild could read what is shared. The option is for your whole account, and since taps and achievements are shared between your characters, other players may be able to tell your characters on the same realm belong together. When you group with players who have the addon, your cat's class, level and look (gear, cosmetics and dye colours), title, Monument tier, total taps, achievements, zones cleared, addon version and whether you are on the leaderboard go to your party or raid so their cats can sit beside yours. When you play death roll or rock paper scissors with a friend, your addon sends the challenge, the bet, the rolls or the locked-in picks to your party or raid. When you invite your group on a party expedition or answer an invite, it sends the invite or your answer, the cats you picked and their Power to your party or raid. When the developer asks, it also answers with your addon version, cat class, cat level, zones cleared and TapCoins. Nothing else is sent, and nothing goes over the internet.
+Only if you turn on Share my cat's progress in Settings > Help and info, which is off by default. Then your character's name and realm, cat class, cat level, the level of each of your class cats, total taps, achievements earned, Adventure zones cleared, Trade Gold earned, your best profession skills, your Monument tier, best Renown, Masterworks crafted, best guild rank, profession sets finished, the deepest row in your mine, blocks dug in your mine and addon version are sent to other TapCatForever players who turned it on when you are in a party, raid or guild with them (and on an addon channel where the game allows it), and they see them on the leaderboard, passed between players inside the game. Other addons in your group or guild could read what is shared. The option is for your whole account, and since taps and achievements are shared between your characters, other players may be able to tell your characters on the same realm belong together. When you group with players who have the addon, your cat's class, level and look (gear, cosmetics and dye colours), title, Monument tier, total taps, achievements, zones cleared, addon version and whether you are on the leaderboard go to your party or raid so their cats can sit beside yours. When you play death roll or rock paper scissors with a friend, your addon sends the challenge, the bet, the rolls or the locked-in picks to your party or raid. When you invite your group on a party expedition or answer an invite, it sends the invite or your answer, the cats you picked and their Power to your party or raid. When the developer asks, it also answers with your addon version, cat class, cat level, zones cleared and TapCoins. Nothing else is sent, and nothing goes over the internet.
 
 **Can I start over?**
 Settings has "Reset this character" and "Reset ALL progress".

@@ -1,8 +1,31 @@
 {
-  "latest": "1.8.0",
+  "latest": "1.9.0",
   "message_break": "<!-- message break -->",
   "image_line": "<!-- image: <file> -->",
   "versions": [
+    {
+      "version": "1.9.0",
+      "file": "1.9.0.md",
+      "headline": "The Fargodeep Claim: an endless mine of your own, with a camp that grows into a town. Plus a weekly quest worth 50,000 TapCoins and the Onyxia's Brood set.",
+      "messages": 10,
+      "images": [
+        {
+          "file": "media/1.9.0_endless_mine.png",
+          "caption": "The Fargodeep Claim, from the grass down to the Deeps",
+          "message": 2
+        },
+        {
+          "file": "media/1.9.0_mine_town.png",
+          "caption": "Your camp grows from a Camp to a Deep City",
+          "message": 3
+        },
+        {
+          "file": "media/1.9.0_onyxia_set.png",
+          "caption": "Onyxia's Brood",
+          "message": 10
+        }
+      ]
+    },
     {
       "version": "1.8.0",
       "file": "1.8.0.md",

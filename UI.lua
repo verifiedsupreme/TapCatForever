@@ -1493,8 +1493,9 @@ function TCF:CreateWindow()
       "(checked by character name), and only while you are both online.\n\n" ..
       "Realm leaderboard: your character's name and realm, your cat's class and cat level, the level of each of " ..
       "your class cats, your total taps, achievements earned, Adventure zones cleared, Trade Gold earned, best " ..
-      "profession skills, Monument tier, best Renown, Masterworks crafted, best guild rank, profession sets finished " ..
-      "and addon version are sent to TapCatForever players on your realm who turned this on when you are in a " ..
+      "profession skills, Monument tier, best Renown, Masterworks crafted, best guild rank, profession sets finished, " ..
+      "the deepest row in your mine, blocks dug in your mine and addon version are sent to TapCatForever players on " ..
+      "your realm who turned this on when you are in a " ..
       "party, raid or guild with them (and on an addon channel, where the game allows it). They pass it on to each " ..
       "other, so it can reach players you are never grouped with. In return you see their cats on the leaderboard. " ..
       "Nothing else is sent.\n\n" ..
