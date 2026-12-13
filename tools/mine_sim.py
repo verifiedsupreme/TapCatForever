@@ -3,7 +3,7 @@
 see test_harness.py): a bot plays the mine the way a player does and the clock counts its active time.
 
   python3 tools/mine_sim.py [--seeds 1,2,3] [--class MAGE] [--hours 40] [--overhead 25] [--click 3] [--player 1] [--trace] [--nocurios]
-                            [--nostars] [--nostops] [--json out.json]
+                            [--nostars] [--nostops] [--stay 600] [--json out.json]
   python3 tools/mine_sim.py --report a.json,b.json        (the summary of runs kept with --json)
       The progression run, one per seed. The bot:
         - digs with single clicks (one click is one swing, as holding is), walks, climbs and falls with the
@@ -28,7 +28,8 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
           after it; --nostars: none); keeps a Cart Stop where each stretch of tunnels starts and rides to the one nearest
           a far target (--nostops: none); counts Layer Mastery ranks, the layer TapCoins and the save's size;
         - works toward the goal the NEXT card shows (MN.NextGoal): it digs in the layer that gives the
-          goal's slowest good fastest, goes to camp (Go to camp, 2 s) once the Bag can finish it,
+          goal's slowest good fastest, and stays there at least --stay seconds (10 minutes; 0: it chooses again every
+          2 minutes, as before the waits review) while that good is still wanted, goes to camp (Go to camp, 2 s) once the Bag can finish it,
           refines what it needs ("Make all" a recipe), hands it in and goes Back to the face (2 s);
         - makes the Whetstone, Helmet Lamp and Strong Haft ranks when its Bag can pay for them on top of
           the next goal (on a camp visit, or a visit of their own at most every 5 minutes);
@@ -61,8 +62,9 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
       than the best layer above that still takes two swings or more (the swings with that run's power), the best
       one-swing layer above, and the most any seed got with ore smelted into bars first. MN.SELL_LAYER is set from this
       (the developer's selling choice, "Deeper pays more"): the Shadowforge Pick's home about 1 x income, home at least
-      as much as any multi-swing layer above for the first seven picks, and nothing over about 8 x income at any depth
-      with any pick (by-hand gathering clicks pay about 8.4 x from day 5).
+      as much as any multi-swing layer above for the first seven picks, and nothing over by-hand gathering clicks (about
+      8.4 x from day 5) at any depth with any pick; --class WARRIOR (a Mining-family class, 10% faster swings) is the
+      worst case: about 8.1 at the most.
 
 The first two modes take about a minute a seed, --layers about 30 s a seed.
 """
@@ -904,8 +906,11 @@ function SIM_RUN()
       end
       if S.clock - lastLayerPick > 120 then
         local L, g = chooseLayer(short)
-        -- (experiment) SIM_STAY: stay in a layer at least that many seconds while its good is still wanted
-        if L ~= S.layer and _G.SIM_STAY and S.layerGood and (short[S.layerGood] or 0) > 0 and S.clock - (S.layerSince or -1e9) < _G.SIM_STAY then
+        -- (the waits review) a player stays in a layer a while (O.stay seconds, --stay, 10 minutes) while its good is
+        -- still wanted: the bot chose again every 2 minutes, and with two goods about as slow as each other (a pick's
+        -- home stone and the bars from the layer under it) it went back and forth about 8 times an active hour,
+        -- walking between the two faces (up to 40% of an hour), which stretched the waits it measured
+        if L ~= S.layer and (O.stay or 0) > 0 and S.layerGood and (short[S.layerGood] or 0) > 0 and S.clock - (S.layerSince or -1e9) < O.stay then
           L = S.layer
         end
         if L ~= S.layer then
@@ -1015,13 +1020,13 @@ def lua_table_to_dict(t):
     return {k: lua_table_to_dict(t[k]) for k in keys}
 
 
-def new_bot(seed, cls, overhead=25, click=3, hours=40, trace=False, lua=None, player=1.0, skip=None, nocurios=False, stars=True, stops=True):
+def new_bot(seed, cls, overhead=25, click=3, hours=40, trace=False, lua=None, player=1.0, skip=None, nocurios=False, stars=True, stops=True, stay=600):
     """A fresh addon (or the given one) with the bot loaded: lua.globals().SIM_RUN() / SIM_SELL(...).
     skip: the bot's skip rule (times the swings of the layer's own pick; 1e9 digs whatever it sees)."""
     lua = lua or H.load_addon()
     lua.execute("math.randomseed(%d)" % seed)
     o = {"seed": seed, "class": cls, "overhead": overhead, "click": click, "hours": hours, "player": player, "nocurios": nocurios,
-         "stars": stars, "stops": stops,
+         "stars": stars, "stops": stops, "stay": stay,
          "trace": trace, "debugFrom": float(os.environ.get("MINE_SIM_DEBUG", 0)) * 3600 or None}
     if skip is not None:
         o["skip"] = skip
@@ -1037,7 +1042,7 @@ PICKS = ["Old Kobold Pick", "Miner's Pick", "Tunneler's Pick", "Dwarven Pick", "
 
 def progression(seed, cls, args):
     lua = new_bot(seed, cls, args["overhead"], args["click"], args["hours"], args["trace"], player=args["player"], nocurios=args.get("nocurios", False),
-                  stars=not args.get("nostars"), stops=not args.get("nostops"))
+                  stars=not args.get("nostars"), stops=not args.get("nostops"), stay=args.get("stay", 600))
     t0 = time.time()
     S = lua.globals().SIM_RUN()
     log = [lua_table_to_dict(S.log[i]) for i in range(1, len(S.log) + 1)]
@@ -1078,6 +1083,7 @@ def main():
         elif a == "--nocurios": args["nocurios"] = True
         elif a == "--nostars": args["nostars"] = True
         elif a == "--nostops": args["nostops"] = True
+        elif a == "--stay": args["stay"] = float(argv[i + 1]); i += 1
         elif a == "--json": args["json"] = argv[i + 1]; i += 1
         elif a == "--report": args["report"] = argv[i + 1].split(","); i += 1
         elif a == "--picks": args["picks"] = tuple(int(x) for x in argv[i + 1].split("-")); i += 1

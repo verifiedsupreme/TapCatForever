@@ -30,8 +30,9 @@ MN.MASTERY_RANKS, MN.MASTERY_BASE, MN.MASTERY_GROW, MN.MASTERY_POWER = 20, 150, 
 -- (the developer's waits choice, "Smooth it out", notes/1.9.0/mine.md) no rank takes more than MN.MASTERY_CAP blocks: the
 -- top ranks took up to 1,293, and late in a stretch, where the bot digs the hard layer under its pick's home at about 8
 -- to 10 blocks a minute, one rank was the only thing left to finish for 66 to 82 minutes. With 500 the longest wait
--- after the Shadowforge Pick is 58 to 60 minutes on bot seeds 1 to 4 (tools/mine_sim.py, the typical player, 150 hours);
--- 400 and 450 left the layers Mastered sooner and the waits came back in old layers (65 and 63 minutes)
+-- after the Shadowforge Pick is 52 to 62 minutes on bot seeds 1 to 6 (tools/mine_sim.py, the typical player, 150 hours,
+-- the bot staying 10 minutes in a layer); 400 and 450 left the home layer Mastered sooner, and its stone was then dug
+-- with nothing to finish (450: up to 81 minutes). Ranks alone cannot close the gap: notes/1.9.0/mine.md
 MN.MASTERY_CAP = 500
 -- the blocks rank n takes, and the blocks in all for rank n (made once; MN.MasteryBuild makes them again)
 MN.MASTERY_NEED, MN.MASTERY_AT = {}, {}
