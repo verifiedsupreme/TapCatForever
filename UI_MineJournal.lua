@@ -194,7 +194,8 @@ function UM.RenderJournal(e)
   end
 end
 
--- the readout says what lies buried in a lit cell
+-- the readout says what lies buried in a lit cell. (v2, step 7 review) It comes first: the status line does not wrap, and
+-- a long block readout beside a hint would cut a line at its end off
 UM.BURIED = "Something is buried in this rock."
 UM.BURIED_DIRT = "Something is buried in this dirt."
 UM.BURIED_WONDER = "Part of something big is buried here."
@@ -204,10 +205,10 @@ function UM.Readout(m, r, c, isLit)
   if isLit and r >= 1 and MN.Diggable(m.claim:Cell(r, c)) and not m.claim:Dug(r, c) then
     local world = m.claim.world
     if MN.CurioAt(world, r, c) then
-      out = out .. ". " .. (m.claim:LayerAt(r, c) == 1 and UM.BURIED_DIRT or UM.BURIED)
+      out = (m.claim:LayerAt(r, c) == 1 and UM.BURIED_DIRT or UM.BURIED) .. " " .. out
     else
       local W = MN.WonderAt(world, r, c)
-      if W and not (m.sv.journal and m.sv.journal.wonders[W.L]) then out = out .. ". " .. UM.BURIED_WONDER end
+      if W and not (m.sv.journal and m.sv.journal.wonders[W.L]) then out = UM.BURIED_WONDER .. " " .. out end
     end
   end
   return out
@@ -467,6 +468,7 @@ function UM.OpenJournal(tab)
   UM.Lift()
   if v.mapShown and UM.CloseMap then UM.CloseMap() end
   if v.campShown and UM.CloseCamp then UM.CloseCamp() end
+  if v.welcomeShown then UM.HideWelcome() end
   local J = v.journal
   if tab then J.tab = tab end
   -- the first time: the page of the layer the cat is in
@@ -732,8 +734,8 @@ function UM.BuildCampSurface(v)
 end
 local SHELF2 = {}
 function UM.CabinetShown(sv) return sv.journal ~= nil and MN.CabinetShelves(sv, SHELF2) > 0 end
--- the surface's decor slot i (UI_MineCamp.lua's UM.PlaceCamp): a piece's picture (a Wonder stands wider, a Curio Stand
--- carries its curio)
+-- the surface's decor slot i (UI_MineCamp.lua's UM.PlaceCamp): a piece's picture (a Wonder fits the slot's cell, a Curio
+-- Stand carries its curio)
 function UM.PlaceDecorSlot(s, i, t, d)
   local c = s.d2 and s.d2[i]
   if d and d.journal then
@@ -752,8 +754,9 @@ function UM.PlaceDecorSlot(s, i, t, d)
     if t.jfile ~= "wonders" then t:SetTexture(ART .. "wonders"); t.jfile = "wonders" end
     t:SetTexCoord(UM.WonderTC(d.wonder, d.w, d.h))
     if d.tint then t:SetVertexColor(d.tint[1], d.tint[2], d.tint[3]) else t:SetVertexColor(1, 1, 1) end
-    local wpx = UM.CELL * 1.5
-    t:SetSize(wpx, wpx * d.h / d.w)
+    -- (v2, step 7 review) the slots are one column apart: a Wonder fits its own cell, its long side the cell's width
+    local big = max(d.w, d.h)
+    t:SetSize(UM.CELL * d.w / big, UM.CELL * d.h / big)
   else
     UM.DecorLook(t, d)
     t:SetSize(UM.CELL, UM.CELL)
@@ -865,16 +868,27 @@ function UM.ShowWelcome()
   local W = v.welcome
   setText(W.lines[1], l1); setText(W.lines[2], l2 or ""); setText(W.lines[3], l3 or "")
   W.face:SetEnabled(v.m.sv.face ~= nil)
+  -- one card at a time
+  if v.mapShown and UM.CloseMap then UM.CloseMap() end
+  if v.campShown and UM.CloseCamp then UM.CloseCamp() end
+  if v.journalShown then UM.CloseJournal() end
+  UM.Lift()
+  if v.hoverOn then UM.HoverOff() end
   W.frame:Show()
   v.welcomeShown = true
   return true
+end
+function UM.HideWelcome()
+  local v = UM.v
+  if not (v and v.welcome) then return end
+  v.welcome.frame:Hide()
+  v.welcomeShown = false
 end
 function UM.WelcomeButton(which)
   local v = UM.v
   local W = v and v.welcome
   if not W then return end
-  W.frame:Hide()
-  v.welcomeShown = false
+  UM.HideWelcome()
   if which == "face" and v.m then v.m:BackToFace()
   elseif which == "ladder" and UM.OpenLadder then UM.OpenLadder() end
   TCF:PlaySound("click")
@@ -883,7 +897,7 @@ local opened0 = UM.OnOpened
 function UM.OnOpened(view)
   opened0(view)
   local v = UM.v
-  if v.welcome then v.welcome.frame:Hide(); v.welcomeShown = false end
+  UM.HideWelcome()
   local sv = v.m and v.m.sv
   if sv and sv.journal and MN.WelcomeDue(sv) then UM.ShowWelcome() end
 end

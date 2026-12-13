@@ -617,7 +617,7 @@ UM.BADGE_BLOCKS = 150
 function UM.HintNow(v, m)
   if not m then return "" end
   -- (M5 review) nothing to point at while the Map or the camp card covers the playfield
-  if v.mapShown or v.campShown then return "" end
+  if v.mapShown or v.campShown or v.journalShown or v.welcomeShown then return "" end
   local sv = m.sv
   local tips = sv.tips or NO_TIPS
   local H = UM.HINTS
@@ -1395,7 +1395,10 @@ function UM.OpenMap()
   if not v or not v.m then return false end
   local mp = v.map
   UM.Lift()
+  -- (v2, step 7 review) one card at a time: the camp, the Journal and the welcome back card make way
   if v.campShown and UM.CloseCamp then UM.CloseCamp() end
+  if v.journalShown and UM.CloseJournal then UM.CloseJournal() end
+  if v.welcomeShown and UM.HideWelcome then UM.HideWelcome() end
   UM.BuildMapRuns()
   local m = v.m
   exploredBox(mp, m.sv, m)

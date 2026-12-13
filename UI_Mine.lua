@@ -845,8 +845,9 @@ UM.UNSEEN = "Not seen yet. Dig toward it or light it with a lamp to see what is 
 function UM.UpdateHover(force)
   local v = UM.v
   local m = v.m
-  -- (M5 review) the Map and the camp card cover the playfield: no readout of the cells under them ((v2, step 7) nor the Journal)
-  if v.mapShown or v.campShown or v.journalShown then
+  -- (M5 review) the Map and the camp card cover the playfield: no readout of the cells under them ((v2, step 7) nor the
+  -- Journal, nor while the welcome back card is up)
+  if v.mapShown or v.campShown or v.journalShown or v.welcomeShown then
     if v.hoverOn then UM.HoverOff() end
     return
   end
@@ -877,7 +878,7 @@ end
 function UM.Press(button)
   local v = UM.v
   local m = v and v.m
-  if not m or v.mapShown or v.campShown or v.journalShown then return false end
+  if not m or v.mapShown or v.campShown or v.journalShown or v.welcomeShown then return false end
   local r, c, inside = UM.CursorCell()
   if not (r and inside) then return false end
   -- a click on a camp building opens it
@@ -1277,9 +1278,11 @@ function UM.TintPick()
   if not m then return end
   -- (v2, step 6) a pick finish (MineLadder.lua): its head colour, if it has one, and its edge and marks (UI_MineLadder.lua)
   local fin = MN.WornFinish and MN.WornFinish(m.sv)
-  local key = m.sv.up.pick * 4096 + (fin and fin.n or 0)
-  if v.pickTint ~= key then
-    v.pickTint = key
+  -- a star finish is known by its number, a Journal finish by its key ("j:3"): each one a new look
+  local id = fin and (fin.journal and fin.key or fin.n) or 0
+  local pick = m.sv.up.pick
+  if v.pickTint ~= pick or v.pickFin ~= id then
+    v.pickTint, v.pickFin = pick, id
     local col = (fin and fin.head) or UM.PICK_TINT[m.sv.up.pick] or UM.PICK_TINT[1]
     v.pick[2]:SetVertexColor(col[1], col[2], col[3])
     if UM.ApplyFinish then UM.ApplyFinish(fin) end

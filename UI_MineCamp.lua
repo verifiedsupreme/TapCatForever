@@ -606,7 +606,10 @@ function UM.OpenCamp(tab)
   local v = UM.v
   if not (v and v.camp and v.m) then return false end
   UM.Lift()
+  -- (v2, step 7 review) one card at a time: the Map, the Journal and the welcome back card make way
   if v.mapShown and UM.CloseMap then UM.CloseMap() end
+  if v.journalShown and UM.CloseJournal then UM.CloseJournal() end
+  if v.welcomeShown and UM.HideWelcome then UM.HideWelcome() end
   local c = v.camp
   if tab then c.tab = tab end
   c.frame:Show()

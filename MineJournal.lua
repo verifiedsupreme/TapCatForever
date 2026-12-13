@@ -311,7 +311,12 @@ function MN.JournalRepair(sv)
   end
   for i = #log, n + 1, -1 do log[i] = nil end
   for k in pairs(log) do if type(k) ~= "number" or k > n then log[k] = nil end end
-  while #log > MN.LOG_MAX do table.remove(log, 1) end
+  -- (v2, step 7 review) an over-long log keeps its last lines, moved down in one pass
+  if n > MN.LOG_MAX then
+    local cut = n - MN.LOG_MAX
+    for i = 1, MN.LOG_MAX do log[i] = log[i + cut] end
+    for i = n, MN.LOG_MAX + 1, -1 do log[i] = nil end
+  end
   J.dups = max(0, floor(tonumber(J.dups) or 0))
   local d0 = tonumber(J.day0)
   J.day0 = (d0 and d0 == d0) and floor(d0) or MN.ServerDay()
@@ -497,9 +502,16 @@ function MN.JournalFinishDef(key)
   local p, f = MN.PageOfKey(pk)
   if not p then return nil end
   local fin = PLACES[p].finish
-  local name = fin[1]
-  if f > 0 then local fname, _, num = MN.JournalFinish(f); name = fname .. " " .. fin[1] .. num end
-  d = { key = key, page = pk, name = name, edge = fin[2], mark = fin[3], markCol = fin[2], head = fin[4], round = 1, glow = 0.7, journal = true }
+  local name, edge, head, glow = fin[1], fin[2], fin[4], 0.7
+  if f > 0 then
+    -- a Gilded, Frosted or Ember page's finish: the place's look in the round's tint (the head in it, the edge halfway)
+    local fname, tint, num = MN.JournalFinish(f)
+    name = fname .. " " .. fin[1] .. num
+    edge = { (edge[1] + tint[1]) / 2, (edge[2] + tint[2]) / 2, (edge[3] + tint[3]) / 2 }
+    head = head and { (head[1] + tint[1] * 2) / 3, (head[2] + tint[2] * 2) / 3, (head[3] + tint[3] * 2) / 3 } or tint
+    glow = min(1, 0.7 + 0.1 * floor((f - 1) / #MN.JOURNAL_FINISHES + 1))
+  end
+  d = { key = key, page = pk, name = name, edge = edge, mark = fin[3], markCol = edge, head = head, round = 1, glow = glow, journal = true }
   jfin[key] = d
   return d
 end
