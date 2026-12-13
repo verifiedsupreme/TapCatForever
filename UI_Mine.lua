@@ -244,7 +244,11 @@ function UM.BuildField(v)
   local slots = {}
   for j = 0, SR - 1 do
     for i = 0, SC - 1 do
-      local s = { j = j, i = i, x = i * CELL, y = -j * CELL, key = -1, fa = -1 }
+      -- (final review) every field a slot ever gets is set here, so its table never grows while the cat walks (a slot
+      -- whose first ore glint added its 17th field grew from 16 to 32 nodes: 0.6 KB a slot, a little at each new column)
+      local s = { j = j, i = i, x = i * CELL, y = -j * CELL, key = -1, fa = -1, id = 0, tint = false, file = false, alpha = false,
+        lf = 0, liq = false, ck = false, gl = false, phase = 0, sightOn = false, base = false, crack = false, glint = false, fog = false,
+        sight = false }
       local t = grid:CreateTexture(nil, "ARTWORK", nil, 0); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y); t:Hide()
       s.base = t
       t = grid:CreateTexture(nil, "ARTWORK", nil, 2); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y)
