@@ -9,34 +9,46 @@ This is my first addon, and I'm so glad you're here. I update it often, so keep 
 WHAT YOUR CAT GETS UP TO
 
 A cat that taps with you
-Every key you press, every click and every spell you cast, your cat taps its paws along. Left paw on A, right paw on D. It pulls faces, bursts hearts and stars from its paws, and quietly earns XP and TapCoins while you play the real game.
+Every key you press, every click and every spell you cast, your cat taps along: left paw on A, right paw on D. It pulls faces, bursts hearts and stars from its paws, and earns XP and TapCoins while you play the real game.
 
 Nine cats, one adventure
-One cat for every class, each levelling from 1 to 60 with its own real WoW gear and abilities. Send it through Elwynn Forest, the Deadmines, Molten Core and all the way to Naxxramas: real bosses, real loot tables, bosses you can farm, all while you play.
+Level a cat for every class from 1 to 60 in an idle Adventure through 28 real zones, dungeons and raids, from Elwynn Forest to Naxxramas. Real bosses, real loot tables, and bosses you can farm, all while you play.
+
+Real gear, real abilities
+Find, craft and enchant real Classic gear with its real stats, from your first green to Thunderfury, and see it on your cat. Learn your class's real abilities with TapCoins, and your cat uses them in every fight.
 
 Dress it up
-Hundreds of hats, capes, skins and tap effects, an animated set for every dungeon with flames, frost, cannons and crystals, and real gear that shows on your cat. Shift-click anything to try it on first. The rarest skins drop from Ragnaros, Nefarian and Kel'Thuzad, and the Darkmoon Faire deals out prizes of its own.
+Hundreds of hats, capes, skins and tap effects, and an animated set for every real dungeon, from the Deadmines' cannons to Onyxia's Brood. Finish a dungeon in WoW to earn its set, and shift-click anything to try it on first.
 
 Run a business
-Mining, skinning or tailoring for your class, with spots, helpers and upgrades that work even while you're offline. Craft real gear, unlock herbalism, first aid, fishing and cooking, and sell up for Renown to grow even faster. Then build a Tycoon's Monument with your Trade Gold.
+Mine, skin or tailor for your class, with spots and helpers that work even while you're offline. Craft real gear and fill work orders for your guild, then sell up for Renown and build a Tycoon's Monument with your Trade Gold.
 
 Dig your own mine
-The Fargodeep Claim is a mine of your own under Elwynn Forest that never ends, sideways or down. Every cat on your account digs it: smelt what you find, make better picks, build a camp that grows into a town, and dig past the Molten Core into the endless Deeps, with buried curios to collect on the way.
+The Fargodeep Claim is a mine under Elwynn Forest that every cat on your account digs, and it never ends, sideways or down. Smelt what you find, make better picks, grow your camp into a town and dig past the sleeping Firelord into the endless Deeps.
 
-Grow a garden
-26 real Classic herbs from Peacebloom to Icecap, a different seed in every plot, and Bramble the gardener, who harvests and replants while you're away and trains from Apprentice to Master. Lucky harvests bring Swiftthistle, Wildvine and Black Lotus.
+Grow, brew, fish and cook
+Grow 26 real herbs with Bramble the gardener and brew 17 classic elixirs and flasks. Fish off the dock with your fishing buddy, then cook what you catch for Well Fed buffs.
 
-Brew potions
-Turn your herbs into 17 classic elixirs and flasks, from Elixir of Lion's Strength to Flask of the Titans, and drink them for more damage, health, XP or gold. They stack with your Well Fed food.
+The cat Casino
+Spin the Lucky Paws slots or play a hand of blackjack, betting the TapCoins your cat has earned. Blackjack pays 3 to 2, and the dealer stands on soft 17.
 
-The cat casino
-Lucky Paws slots, blackjack, a death roll in a cosy tavern and rock paper scissors (best of 1, 3 or 5) on a snowy mountaintop. Play the house cat, or challenge a friend in your party for TapCoins.
+Death roll and rock paper scissors
+Death roll in a cosy tavern, or play rock paper scissors (best of 1, 3 or 5) on a snowy mountaintop. Take on the house cat, or challenge a friend in your party for TapCoins.
+
+The Darkmoon Faire
+Spend Prize Tickets to draw from Sayge's Darkmoon Deck: 32 real Darkmoon cards in four decks, Faire prizes and a featured Legendary. You can always see the odds, and every full deck gives your cats a new look and a title.
+
+Send out expeditions
+Send a party of three cats away for real time, from a quick scout of Elwynn Forest to a whole day in Naxxramas. They keep going while you're offline and come back with XP, TapCoins and chests, and friends in your group can join in.
 
 Better with friends
-Group up with friends who have the addon: their cats sit beside yours, your taps count up to 50% more, you can send your cats on party expeditions together, check out each other's cats and climb the realm leaderboard.
+Group up with friends who have the addon: their cats sit beside yours and your taps count up to 50% more. Check out each other's cats, and climb the realm leaderboard if you choose to share.
+
+Chests and the Treasure Bag
+Chests come from Adventure, dungeons, raids, quests and level-ups, and wait in your Treasure Bag. Open them one at a time or all at once: the loot reel spins and lands on your prize, now and then a real Legendary.
 
 Your window, your way
-A big window with your cat and its gear, fold the character panel away, or switch to a phone-sized view with big round buttons. Quests, achievements, chests with a loot reel, and a Compendium of every item and how to get it.
+A big window with your cat and its gear, or a phone-sized view with big round buttons. Quests, achievements and a Compendium of every item and how to get it are a click away.
 
 WHAT'S NEW IN 1.9
 
