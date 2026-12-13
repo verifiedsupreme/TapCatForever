@@ -146,11 +146,14 @@ def check(seed, load_addon):
       ck(#events("marker") == 0 and sv.stats.deepest == 38, "going back up marks nothing")
       local nr, togo = MN.NextMarker(sv)
       ck(nr == 40 and togo == 2 and MN.MarkerAt(sv, 20) == mc0 and MN.MarkerAt(sv, 25) == nil and MN.MarkerAt(sv, 50) == nil, "the next marker: row 40, 2 rows on")
-      m:Teleport(5000, 7)
+      -- a column with rock under row 5000 (on some worlds column 7 is a cave there, and the cat falls on)
+      local fc = 7
+      while not MN.Solid(m.claim:Cell(5001, fc)) do fc = fc + 1 end
+      m:Teleport(5000, fc)
       local nm = 0
       for _ in pairs(sv.marks) do nm = nm + 1 end
       local dl = math.floor(sv.stats.deepest / 10) * 10
-      ck(sv.stats.deepest >= 5000 and nm == 3 + MN.MARK_JUMP and MN.MarkerAt(sv, dl) == 7 and MN.MarkerAt(sv, 1000) == nil, "a far jump leaves signs on its last 64 markers: " .. nm)
+      ck(sv.stats.deepest >= 5000 and nm == 3 + MN.MARK_JUMP and MN.MarkerAt(sv, dl) == fc and MN.MarkerAt(sv, 1000) == nil, "a far jump leaves signs on its last 64 markers: " .. nm)
       local deepLB = T:MineLeaderStats()
       ck(deepLB == sv.stats.deepest, "the Leaderboard's depth is the deepest row: " .. tostring(deepLB))
       ck(T:TestBoost("minemarkreset") and next(sv.marks) == nil and sv.stats.deepest == m.r, "boost: the markers start again from the cat's row")
