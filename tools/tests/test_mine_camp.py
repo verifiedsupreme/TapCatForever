@@ -353,6 +353,22 @@ def check(seed, load_addon):
         win:Refresh()
       end
       ck(mb.pic and (mb.camp:GetText() or ""):find("Smelter: Clay Furnace", 1, true), "the camp beside the rows: " .. tostring(mb.camp:GetText()))
+      -- (final review) the whole camp with the Deep Anvil and the Assay Office: the list and the Next line under it
+      -- fit above Go to the camp (measured below)
+      do
+        local camp0 = {}
+        for k2, lv in pairs(sv.camp) do camp0[k2] = lv end
+        for _, b in ipairs(MN.CAMP) do sv.camp[b.key] = #b.levels end
+        T.mineCampRev = (T.mineCampRev or 0) + 1
+        win:Refresh()
+        local ct = mb.camp:GetText() or ""
+        ck(ct:find("Mason's Bench: level 2", 1, true) and not ct:find("Mason's Bench: Mason's Bench", 1, true), "the level reads once: " .. ct)
+        for ln in ct:gmatch("[^\n]+") do _out[#_out + 1] = "bagcamp\t" .. ln end
+        _out[#_out + 1] = "bagnext\t" .. (mb.next:GetText() or "")
+        for k2 in pairs(sv.camp) do sv.camp[k2] = camp0[k2] end
+        T.mineCampRev = (T.mineCampRev or 0) + 1
+        win:Refresh()
+      end
       -- the small camp picture on the Professions page itself (the header's claim sign), drawn as the camp is
       do
         local hp = win.parts.pages[win.TAB_PROFESSIONS]
@@ -825,6 +841,12 @@ def check(seed, load_addon):
             else: cur = t
         return out + [cur]
     nuse = 0
+    # (final review) the Bag's camp list (from y 64) and the Next line under it end above Go to the camp (y 184), 12 px a
+    # line of the small font in 124 px
+    ncamp = sum(len(lines_of(t, 124, 10.0 / 12)) for k, t in rows if k == "bagcamp")
+    nnext = sum(len(lines_of(t, 124, 10.0 / 12)) for k, t in rows if k == "bagnext")
+    assert ncamp >= 5 and nnext >= 1, "the camp list was measured: %d %d" % (ncamp, nnext)
+    assert 64 + 12 * ncamp + 4 + 12 * nnext <= 184, "the camp list and Next fit above the button: %d and %d lines" % (ncamp, nnext)
     for kind, t in rows:
         if kind == "use":
             nuse += 1

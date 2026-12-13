@@ -35,6 +35,23 @@ local function matName(key)
   local m = TCF.MAT_BY_KEY[key]
   return m and m.name or tostring(key)
 end
+-- (final review) a row's name in its 110 px: a Deep's ore leaves out "(dug)" (no vein ore shares its name; the
+-- tooltip keeps the whole name), so "Crystalline Ore III" fits
+local function rowName(key)
+  local m = TCF.MAT_BY_KEY[key]
+  if m and m.dug == "deep" then return (m.name:gsub(" %(dug%)$", "")) end
+  return matName(key)
+end
+TCF.UI.MineBagRowName = rowName
+-- (final review) a Deep's heading in the row's 182 px of GameFontNormal (about 6.7 px a letter): its title when it
+-- fits ("- Deep 3: Titan Vaults"), else its short name ("+ Deep 7, done"); the tooltip has the whole title
+TCF.UI.MINE_BAG_HEAD_CHARS = 27
+function TCF.UI.MineBagDeepHead(k, open, done)
+  local mark, tail = open and "- " or "+ ", done and ", done" or ""
+  local t = mark .. MN.LayerTitle(MN.NAMED + k) .. tail
+  if #t <= TCF.UI.MINE_BAG_HEAD_CHARS then return t end
+  return mark .. "Deep " .. k .. tail
+end
 -- the "Used for" line of a mine good (the same lines the mine's first-time cards use); brief: the row's
 -- two-line version
 local function useLine(key, brief)
@@ -108,7 +125,8 @@ function TCF.UI.MineBagBuild(bagFrame, win)
   end
   mb.pic = pic
   mb.camp = U.Text(mb, "GameFontHighlightSmall", "", "LEFT"); mb.camp:SetPoint("TOPLEFT", 384, -64); mb.camp:SetWidth(124)
-  mb.next = U.Text(mb, "GameFontNormalSmall", "", "LEFT"); mb.next:SetPoint("TOPLEFT", 384, -136); mb.next:SetWidth(124)
+  -- (final review) under the camp list, however many lines it takes (the Deep Anvil and the Assay Office add one or two)
+  mb.next = U.Text(mb, "GameFontNormalSmall", "", "LEFT"); mb.next:SetPoint("TOPLEFT", mb.camp, "BOTTOMLEFT", 0, -4); mb.next:SetWidth(124)
   mb.go = U.Button(mb, "Go to the camp", 124, 20, function() TCF.UI.MineOpenCamp() end); mb.go:SetPoint("TOPLEFT", 384, -184)
   -- (M4) Sell leftovers: everything nothing in the game asks for now
   mb.left = U.Button(mb, "Sell leftovers", 124, 20, function() TCF.UI.MineSellOpen(nil) end); mb.left:SetPoint("TOPLEFT", 384, -212)
@@ -205,8 +223,7 @@ local function buildList(mats)
     if k ~= at then
       at = k
       n = n + 1
-      LIST_KIND[n], LIST_KEY[n], LIST_DEEP[n] = "head", (open and "- " or "+ ") .. MN.LayerTitle(MN.NAMED + k)
-        .. ((sv and MN.DeepFinished(sv, k)) and ", done" or ""), k
+      LIST_KIND[n], LIST_KEY[n], LIST_DEEP[n] = "head", TCF.UI.MineBagDeepHead(k, open, sv and MN.DeepFinished(sv, k)), k
     end
     if open then n = n + 1; LIST_KIND[n], LIST_KEY[n], LIST_DEEP[n] = "mat", key, nil end
   end
@@ -261,7 +278,7 @@ function TCF.UI.MineBagRefresh(bagFrame, win, cells, bagPage, bagPrev, bagNext, 
       r.bg:Show(); r.icon:Show(); r.name:Show(); r.count:Show(); r.use:Show(); r.send:Show()
       r.head:Hide(); r.rule:Hide()
       r.icon:SetTexture(TCF.Icon(m and m.icon or "INV_Misc_QuestionMark"))
-      setText(r.name, matName(key))
+      setText(r.name, rowName(key))
       setText(r.count, short(mats[key]))
       setText(r.use, useLine(key, true))
       r:Show()
@@ -286,7 +303,10 @@ function TCF.UI.MineBagRefresh(bagFrame, win, cells, bagPage, bagPrev, bagNext, 
     if b.late then
       if lv > 0 then late[#late + 1] = #b.levels > 1 and (b.name .. " " .. lv) or b.name end
     else
-      lines[#lines + 1] = b.name .. ": " .. (l and l.name or "not built")
+      -- (final review) "Mason's Bench: level 2", not "Mason's Bench: Mason's Bench, level 2" (one line, not two)
+      local ln = l and l.name or "not built"
+      if ln:sub(1, #b.name + 2) == b.name .. ", " then ln = ln:sub(#b.name + 3) end
+      lines[#lines + 1] = b.name .. ": " .. ln
     end
   end
   if #late > 0 then lines[#lines + 1] = table.concat(late, ", ") end

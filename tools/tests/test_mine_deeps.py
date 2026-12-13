@@ -228,7 +228,22 @@ def check(seed, load_addon):
       local heads, rows = {}, {}
       for _, e in ipairs(list) do if e[1] == "head" then heads[#heads + 1] = e[2] else rows[e[2]] = true end end
       local hs = table.concat(heads, " / ")
-      ck(hs:find("+ Deep 1: Obsidian Deeps, done", 1, true) and hs:find("- Deep 3: Titan Vaults", 1, true) and hs:find("- Deep 4: Earthen Halls", 1, true), "a heading for each Deep: " .. hs)
+      ck(hs:find("+ Deep 1, done", 1, true) and hs:find("- Deep 3: Titan Vaults", 1, true) and hs:find("- Deep 4: Earthen Halls", 1, true), "a heading for each Deep: " .. hs)
+      -- (final review) every heading and a Deep good's row name to Deep 50, measured below
+      _BAGTEXT = {}
+      for k = 1, 50 do
+        for _, op in ipairs({ true, false }) do
+          for _, dn in ipairs({ true, false }) do _BAGTEXT[#_BAGTEXT + 1] = "head\t" .. T.UI.MineBagDeepHead(k, op, dn) end
+        end
+        ck(T.UI.MineBagDeepHead(k, false, true) ~= nil and T.UI.MineBagDeepHead(k, true, false):find("^%- Deep " .. k), "Deep " .. k .. "'s heading names it")
+        for _, kind in ipairs(MN.DEEP_KINDS) do
+          local key = MN.DeepMatKey(k, kind)
+          local _ = MN.MAT[key]
+          local nm = T.UI.MineBagRowName(key)
+          ck(not nm:find("(dug)", 1, true), "a Deep good's row leaves out (dug): " .. nm)
+          _BAGTEXT[#_BAGTEXT + 1] = "name\t" .. nm
+        end
+      end
       ck(not rows.mn_d1_ore and rows.mn_d3_bar and rows.mn_d4_ore, "a done Deep is folded, the others open")
       T.UI.MineBagFold(1)
       list = T.UI.MineBagList(s.mats)
@@ -452,6 +467,15 @@ def check(seed, load_addon):
     assert len(where) == 16, where
     for ln in where:
         assert ln and est_width(ln) * 10 / 12 <= 360, "the top-left line fits: %r is about %.0f" % (ln, est_width(ln) * 10 / 12)
+    # (final review) the Bag's Deep headings fit the row's 182 px (GameFontNormal), the rows' names their 110 px (small)
+    bag = lua.eval('table.concat(_BAGTEXT, "\\n")').split("\n")
+    assert len(bag) >= 50 * 4, len(bag)
+    for ln in bag:
+        kind, t = ln.split("\t", 1)
+        if kind == "head":
+            assert est_width(t) <= 182, "a Deep heading fits the row: %r is about %.0f" % (t, est_width(t))
+        else:
+            assert est_width(t) * 10 / 12 <= 110, "a Deep good's name fits its 110 px: %r is about %.0f" % (t, est_width(t) * 10 / 12)
     print("mine deeps section (the named rows as before, the Deeps' layers, themes, numerals, tints and clamp, the mix and the landmark rooms, "
           "each Deep's own goods registered on their first drop, the Deep picks and their costs, Whetstone, bars and Cut Stone, 1,000 TapCoins "
           "a Deep waiting for the pick, the Bag's Deep headings and Sell leftovers, the crate, Commission part and Deep Haul down deep, the tiles, "
