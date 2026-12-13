@@ -216,7 +216,7 @@ function MN.StarMade(T, sv, def)
   if after > before then
     say = say .. string.format(" A new pick finish: %s. Choose it on the Pick Ladder.", MN.Finish(after).name)
     -- the first finish is put on at once
-    if (tonumber(sv.finish) or 0) == 0 then sv.finish = after end
+    if sv.finish == nil or sv.finish == 0 then sv.finish = after end
   end
   return say
 end
@@ -257,23 +257,43 @@ function MN.FinishesUnlocked(total)
 end
 -- the stars the next finish comes at
 function MN.NextFinishAt(total) return MN.STAR_CAP + MN.STAR_FINISH_EVERY * (MN.FinishesUnlocked(total) + 1) end
--- the finish the pick wears (nil: none)
+-- the finish the pick wears (nil: none). (v2, step 7) sv.finish is a star finish's number, or "j:<page>": the finish a
+-- Claim Journal page's third full set gives (MineJournal.lua)
 function MN.WornFinish(sv)
-  local n = floor(tonumber(type(sv) == "table" and sv.finish) or 0)
+  local f = type(sv) == "table" and sv.finish
+  if type(f) == "string" then
+    return MN.JournalFinishOk and MN.JournalFinishOk(sv, f) and MN.JournalFinishDef(f) or nil
+  end
+  local n = floor(tonumber(f) or 0)
   if n < 1 or n > MN.FinishesUnlocked(MN.StarTotal(sv)) then return nil end
   return MN.Finish(n)
 end
--- wears the next unlocked finish (after the last: none) -> the finish (nil: none)
+-- the finishes the account can wear: the star finishes' count, and the Journal's (fills list with their keys)
+local JF = {}
+function MN.FinishesAll(sv)
+  local stars = MN.FinishesUnlocked(MN.StarTotal(sv))
+  local nj = MN.JournalFinishes and MN.JournalFinishes(sv, JF) or 0
+  return stars, nj, JF
+end
+-- wears the next unlocked finish (the star finishes, then the Journal's, after the last: none) -> the finish (nil: none)
 function TCF:MineNextFinish()
   local sv = self:MineState()
-  local have = MN.FinishesUnlocked(MN.StarTotal(sv))
-  if have < 1 then return nil end
-  local n = floor(tonumber(sv.finish) or 0) + 1
-  if n > have then n = 0 end
-  sv.finish = n
+  local have, nj, list = MN.FinishesAll(sv)
+  if have + nj < 1 then return nil end
+  -- where the worn one is in the whole list (0: none)
+  local at = 0
+  local f = sv.finish
+  if type(f) == "string" then
+    for k = 1, nj do if list[k] == f then at = have + k end end
+  else
+    at = min(have, max(0, floor(tonumber(f) or 0)))
+  end
+  local n = at + 1
+  if n > have + nj then n = 0 end
+  if n == 0 then sv.finish = 0 elseif n <= have then sv.finish = n else sv.finish = list[n - have] end
   TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
   if self.MarkDirty then self:MarkDirty() end
-  return MN.Finish(n)
+  return MN.WornFinish(sv)
 end
 
 ---------------------------------------------------------------- ore sight (the Assay Office)
@@ -363,8 +383,10 @@ function MN.LadderRepair(sv)
     c = max(MN.KEY_COL_MIN, min(MN.KEY_COL_MAX, floor(c)))
     for n = max(1, b - MN.MARK_FILL + 1), b do mk[n] = c end
   end
+  -- (v2, step 7) a Claim Journal finish ("j:<page>") is checked by MN.JournalRepair, which runs after this
   local f = tonumber(sv.finish)
-  if not f or f ~= f or f < 1 then sv.finish = nil else sv.finish = floor(min(f, 1e6)) end
+  if type(sv.finish) == "string" and sv.finish:find("^j:") then
+  elseif not f or f ~= f or f < 1 then sv.finish = nil else sv.finish = floor(min(f, 1e6)) end
   totSv = nil
 end
 

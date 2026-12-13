@@ -556,7 +556,8 @@ function MN.SideLandmark(L, band)
   if lm then return lm end
   if sideN >= MN.SIDE_CACHE_MAX then sideCache, sideN = {}, 0 end
   local h = MN.Hash("side", L, band)
-  local list = MN.SIDE_CONTENT[lay.key]
+  -- (v2, step 7) the Claim Journal's three kinds a place (MineJournal.lua): a Deep takes its theme's
+  local list = MN.SIDE_CONTENT[lay.key] or (lay.theme and MN.SIDE_CONTENT["theme" .. lay.theme])
   local tpl = type(list) == "table" and #list > 0 and list[h % #list + 1] or nil
   local w = tpl and tpl.w or (10 + h % 5)
   local hh = tpl and tpl.h or 3
@@ -570,7 +571,7 @@ function MN.SideLandmark(L, band)
   lm = {
     layer = L, band = band, side = true, key = "side:" .. L .. ":" .. band,
     name = tpl and tpl.name or "Old miners' camp", at = tpl and tpl.at or "in an old miners' camp",
-    r = r, c = c, w = w, h = hh, chest = { hh - 1, w - 2 }, blueprint = tpl and tpl.blueprint,
+    r = r, c = c, w = w, h = hh, chest = { hh - 1, w - 2 }, blueprint = tpl and tpl.blueprint, lore = tpl and tpl.lore,
     loot = tpl and tpl.loot or { { ore, 15 }, { lay.stone, 30 }, gem and { gem, 1 } or nil },
   }
   sideCache[key] = lm
@@ -690,7 +691,8 @@ function World:Chunk(cx, cy)
       self.n = self.n - 1
     end
     ch = MN.GenChunk(self.seed, cx, cy, nil, reuse)
-    ch._k = k
+    -- (v2, step 7) the chunk's curio (MineJournal.lua's MN.ChunkCurio) is worked out again for a table made again
+    ch._k, ch.curio = k, nil
     self.chunks[k] = ch
     self.n = self.n + 1
     pushFront(self, ch)

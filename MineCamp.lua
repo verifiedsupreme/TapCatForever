@@ -144,6 +144,10 @@ MN.DECOR = {
     cost = { mn_scorched = 40, mn_bar_sulfuron = 10, mn_fierycore = 1 } },
   { key = "firelord_sigil", name = "Firelord's Sigil", station = "mason", lvl = 2, bp = "firelord_sigil",
     cost = { mn_corestone = 40, mn_bar_elementium = 10, mn_lavacore = 1 } },
+  -- (v2, step 7) the Claim Journal's duplicates: Old Curios behind glass (proposal 4.1)
+  { key = "display_case",   name = "Display Case",     station = "mason", lvl = 1, cost = { mn_oldcurio = 5, mn_glass = 6, mn_cutstone = 8 } },
+  { key = "grand_case",     name = "Grand Display Case", station = "mason", lvl = 2,
+    cost = { mn_oldcurio = 15, mn_glass = 12, mn_cutstone = 20, mn_bar_gold = 4 } },
 }
 MN.DECOR_BY_KEY = {}
 for _, d in ipairs(MN.DECOR) do d.art = d.art or d.key; MN.DECOR_BY_KEY[d.key] = d end
@@ -314,6 +318,8 @@ local function finish(T, sv, def)
   end
   TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
   if T.Print and say then T:Print(say, true) end
+  -- (v2, step 7) a pick made goes in the Claim Log (MineJournal.lua)
+  if MN.OnProjectDone then MN.OnProjectDone(T, sv, def) end
   -- (v2) the layers whose TapCoins were waiting for this pick pay now
   if k == "pick" and T.MinePayWaitingLayers then T:MinePayWaitingLayers() end
   if T.PlaySound then T:PlaySound("buy") end

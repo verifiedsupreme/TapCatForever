@@ -97,6 +97,8 @@ MineSave.lua
 Mine.lua
 MineCamp.lua
 MineLadder.lua
+MineJournalData.lua
+MineJournal.lua
 Monument.lua
 Dyes.lua
 Companions.lua
@@ -171,6 +173,7 @@ UI_Mine.lua
 UI_MinePanel.lua
 UI_MineCamp.lua
 UI_MineLadder.lua
+UI_MineJournal.lua
 UI_MineBag.lua
 UI_Leaderboard.lua
 UI_Casino.lua

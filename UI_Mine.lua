@@ -845,8 +845,8 @@ UM.UNSEEN = "Not seen yet. Dig toward it or light it with a lamp to see what is 
 function UM.UpdateHover(force)
   local v = UM.v
   local m = v.m
-  -- (M5 review) the Map and the camp card cover the playfield: no readout of the cells under them
-  if v.mapShown or v.campShown then
+  -- (M5 review) the Map and the camp card cover the playfield: no readout of the cells under them ((v2, step 7) nor the Journal)
+  if v.mapShown or v.campShown or v.journalShown then
     if v.hoverOn then UM.HoverOff() end
     return
   end
@@ -877,7 +877,7 @@ end
 function UM.Press(button)
   local v = UM.v
   local m = v and v.m
-  if not m or v.mapShown or v.campShown then return false end
+  if not m or v.mapShown or v.campShown or v.journalShown then return false end
   local r, c, inside = UM.CursorCell()
   if not (r and inside) then return false end
   -- a click on a camp building opens it
@@ -899,6 +899,7 @@ function UM.Wheel(delta)
   if not v then return end
   if v.mapShown then if UM.MapWheel then UM.MapWheel(delta) end; return end
   if v.campShown then if UM.CampScroll then UM.CampScroll((tonumber(delta) or 0) > 0 and -1 or 1) end; return end
+  if v.journalShown then if UM.JournalScroll then UM.JournalScroll((tonumber(delta) or 0) > 0 and -1 or 1) end; return end
   local d = (tonumber(delta) or 0) > 0 and -1 or 1
   if IsShiftKeyDown and IsShiftKeyDown() then
     v.lookC = max(-UM.LOOK_MAX_C, min(UM.LOOK_MAX_C, v.lookC + d * UM.LOOK_STEP))
@@ -1009,6 +1010,8 @@ function UM.Render(e)
   if UM.RenderHaul then UM.RenderHaul(e) end
   if UM.CampFrame then UM.CampFrame(e) end
   if UM.RenderFinish then UM.RenderFinish(e) end
+  -- (v2, step 7) the curios' sparkles, the Journal button (UI_MineJournal.lua)
+  if UM.RenderJournal then UM.RenderJournal(e) end
   UM.UpdateHover(hoverStale)
 end
 

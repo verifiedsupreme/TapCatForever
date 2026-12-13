@@ -172,6 +172,8 @@ mat("mn_mortar",         "Mortar",         "INV_Misc_Dust_02",      "bars")
 mat("mn_soil",           "Potting Soil",   "INV_Misc_Dust_01",      "bars")
 mat("mn_lantern",        "Iron Lantern",   "INV_Misc_Lantern_01",   "bars", nil, { lamp = "lantern" })
 mat("mn_tile",           "Glazed Tile",    "INV_Misc_StoneTablet_02", "bars")
+-- (v2, step 7) a curio the Claim Journal has already (MineJournal.lua): the Mason's Bench makes display cases of them
+mat("mn_oldcurio",       "Old Curio",      (TCF.ART_PATH or "") .. "mine\\old_curio", "bars", 1, { found = true })
 
 -- the plural of a good after a number above 1 ("4 Bricks", "Bronze Bars 4 / 10"); the stones, ores, earth
 -- and most gems read the same either way ("30 Rough Stone", "12 Jade"). Dug ore keeps its "(dug)": a
@@ -180,7 +182,7 @@ MN.PLURAL = {
   mn_worm = "Earthworms", mn_fibre = "Root Fibres", mn_blackrock = "Blackrock Chunks", mn_arcane = "Arcane Crystals (dug)",
   mn_shadowgem = "Shadowgems", mn_mossagate = "Moss Agates", mn_moonstone = "Lesser Moonstones", mn_opal = "Large Opals",
   mn_emerald = "Huge Emeralds", mn_sapphire = "Blue Sapphires", mn_diamond = "Azerothian Diamonds",
-  mn_brick = "Bricks", mn_candle = "Kobold Candles", mn_lantern = "Iron Lanterns", mn_tile = "Glazed Tiles",
+  mn_brick = "Bricks", mn_candle = "Kobold Candles", mn_oldcurio = "Old Curios", mn_lantern = "Iron Lanterns", mn_tile = "Glazed Tiles",
   mn_fierycore = "Fiery Cores", mn_lavacore = "Lava Cores",
   mn_powercrystal = "Power Crystals", mn_titanshard = "Titan Shards", mn_jadeheart = "Jade Hearts", mn_stormpearl = "Storm Pearls",
 }
@@ -219,7 +221,9 @@ local function addMatRow(m)
   TCF.AddMat(m.key, m.name, m.icon, 0, "mine")
   local row = rawget(TCF.MAT_BY_KEY, m.key)
   row.group, row.secs, row.dug, row.lamp, row.deep, row.plural = m.group, m.secs, m.dug, m.lamp, m.deep, m.plural
-  if m.group == "bars" then
+  if m.found then
+    row.source, row.sourceShort = "Dug in the Fargodeep Claim: a curio your Claim Journal has already", "Mine"
+  elseif m.group == "bars" then
     row.source, row.sourceShort = "Made at the camp by the mine (the Fargodeep Claim)", "Mine camp"
   else
     row.source, row.sourceShort = "Dug in the Fargodeep Claim (the mine)", "Mine"
@@ -871,6 +875,7 @@ MN.USES = {
   mn_tile = "the brick path and the fish pond", mn_mortar = "the brick and flagstone paths",
   mn_bar_silver = "lamp posts",
   mn_candle = "lighting tunnels, the Kobold Statue, Kiln Day", mn_lantern = "lighting tunnels, lamp posts, Thorium Brotherhood work orders",
+  mn_oldcurio = "the Display Case and the Grand Display Case, decor made at the Mason's Bench",
 }
 -- shorter lines for the Bag's Mine rows, which show two lines at most (the tooltip and the cards give the
 -- whole line above)
@@ -907,6 +912,7 @@ MN.USES_SHORT = {
   mn_clay = "Bricks, candles, Mortar, builds, Ochre dye",
   mn_salt = "Armor Kits, salted dishes, spices, orders",
   mn_lantern = "lighting tunnels, lamp posts, work orders",
+  mn_oldcurio = "display cases for the camp",
 }
 -- goods better told in a sentence of their own: the first-time card and the tooltips use it (two lines on the
 -- card, so it stays short); the Bag's Mine tab gives their uses from MN.USES

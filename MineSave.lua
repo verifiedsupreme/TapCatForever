@@ -75,6 +75,8 @@ function MN.SaveDefaults(seed)
   if MN.CampDefaults then MN.CampDefaults(t) end
   -- (v2, step 6) the Pick Ladder: Mastery, Forge Stars, depth markers (MineLadder.lua)
   if MN.LadderDefaults then MN.LadderDefaults(t) end
+  -- (v2, step 7) the Claim Journal (MineJournal.lua)
+  if MN.JournalDefaults then MN.JournalDefaults(t) end
   return t
 end
 
@@ -147,6 +149,8 @@ function MN.SaveRepair(sv)
   if MN.CampRepair then MN.CampRepair(sv) end
   -- (v2, step 6) Mastery, Forge Stars, the finish worn and the depth markers
   if MN.LadderRepair then MN.LadderRepair(sv) end
+  -- (v2, step 7) the Claim Journal: curios, Wonders, Lore pages, full sets, the Claim Log, the days
+  if MN.JournalRepair then MN.JournalRepair(sv) end
   return sv
 end
 

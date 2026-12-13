@@ -23,11 +23,13 @@ local ART = UM.ART
 
 ---------------------------------------------------------------- art (tools/make_mine_art.py CAMP_ART, DECOR_ART)
 UM.CAMP_ART = { "tent", "cabin", "lodge", "furnace_clay", "furnace_brick", "forge", "kiln", "kiln2",
-                "bench", "bench2", "plot", "campfire", "mouth", "deep_anvil", "assay", "assay2", "assay3" }
+                "bench", "bench2", "plot", "campfire", "mouth", "deep_anvil", "assay", "assay2", "assay3", "cabinet" }
 -- (v2, step 6) camp_build.tga is 4 x 8 cells since the Deep Anvil and the Assay Office
 UM.CAMP_ART_ROWS = 8
 UM.DECOR_ART = { "lamp_post", "brick_path", "flagstone_path", "cart_planter", "anvil", "kobold_statue", "titan_pillar",
-                 "flower_bed", "fish_pond", "plinth", "slot", "ember_brazier", "firelord_sigil" }
+                 "flower_bed", "fish_pond", "plinth", "slot", "ember_brazier", "firelord_sigil",
+                 -- (v2, step 7) the Claim Journal: display cases of Old Curios, and the stand a Curio Stand's curio sits on
+                 "display_case", "grand_case", "curio_stand" }
 local CAMP_TC, DECOR_TC = {}, {}
 for i, k in ipairs(UM.CAMP_ART) do CAMP_TC[k] = MK.CellCoords(i - 1, 4, UM.CAMP_ART_ROWS, 128) end
 for i, k in ipairs(UM.DECOR_ART) do DECOR_TC[k] = MK.CellCoords(i - 1, 4, 4, 64) end
@@ -213,7 +215,7 @@ function Pic:Refresh(sv, force)
       k = k + 1
       local d = MN.DECOR_BY_KEY[key]
       local t = self.d[k]
-      tc(t, DECOR_TC[d and d.art or "slot"])
+      if UM.DecorLook then UM.DecorLook(t, d) else tc(t, DECOR_TC[d and d.art or "slot"]) end
       t:Show()
       if key == "miner_statue" then statueAt = t end
     end
@@ -293,7 +295,9 @@ function UM.PlaceCamp()
     if i > open then t:Hide()
     else
       local d = key and MN.DECOR_BY_KEY[key]
-      local on = put(t, UM.SlotCol(i), DECOR_TC[d and d.art or "slot"])
+      -- (v2, step 7) the Journal's pieces have pictures of their own (UI_MineJournal.lua)
+      if UM.PlaceDecorSlot then UM.PlaceDecorSlot(s, i, t, d) end
+      local on = put(t, UM.SlotCol(i), not UM.PlaceDecorSlot and DECOR_TC[d and d.art or "slot"] or nil)
       t:SetAlpha(d and 1 or 0.6)
       if on and key == "miner_statue" then statueSlot = t end
     end
@@ -686,7 +690,8 @@ end
 
 function UM.RefreshCampRow(r, e, sv, m)
   r.entry = e
-  r.def, r.recipe = nil, nil
+  r.def, r.recipe, r.jdecor = nil, nil, nil
+  r.icon:SetVertexColor(1, 1, 1); r.icon.jfile = nil
   local mats = bag()
   setShown(r.btnB, false)
   r.icon:SetDesaturated(false)
@@ -756,11 +761,28 @@ function UM.RefreshCampRow(r, e, sv, m)
     setText(r.name, u.name .. ": " .. what)
     projectRow(r, sv, def, why, "Every rank is made.", nil)
     r.icon:SetDesaturated(why ~= nil and why ~= "done")
+  elseif e.kind == "jdecor" then
+    -- (v2, step 7) a piece from the Claim Journal: never made at a station, one of a kind; Place sets it out
+    local d = MN.DECOR_BY_KEY[e.key]
+    r.jdecor = e.key
+    if UM.DecorLook then UM.DecorLook(r.icon, d) end
+    local placed = MN.DecorPlaced(sv, e.key)
+    setText(r.name, string.format("%s (%s)", d.name, placed > 0 and "set out" or "not set out"))
+    for _, b in ipairs(r.bars) do b:Hide() end
+    setShown(r.sub, true); setShown(r.line, true)
+    setText(r.sub, d.wonder and "A Wonder from your Claim Journal. One of a kind." or "From your Claim Journal: a page's second full set. One of a kind.")
+    setText(r.line, "Decor, for looks only.")
+    setShown(r.btnA, false)
+    r.btnB:SetText("Place")
+    local free = false
+    for i = 1, MN.CampSlots(sv) do if not sv.slots[i] then free = true; break end end
+    r.btnB:SetEnabled(placed < 1 and free)
+    setShown(r.btnB, true)
   elseif e.kind == "decor" then
     local d = e.d
     local def, why = MN.Project(sv, d.pkey)
     r.def = def
-    r.icon:SetTexture(ART .. "decor"); tc(r.icon, DECOR_TC[d.art])
+    r.icon:SetTexture(ART .. "decor"); r.icon.jfile = "decor"; tc(r.icon, DECOR_TC[d.art])
     local owned, placed = MN.DecorOwned(sv, d.key), MN.DecorPlaced(sv, d.key)
     setText(r.name, owned > 0 and string.format("%s (%d made, %d set out)", d.name, owned, placed) or d.name)
     projectRow(r, sv, def, why, d.key == "miner_statue" and "Made: it takes your cat's look." or "Made.", nil)
@@ -807,7 +829,7 @@ function UM.RefreshCamp()
     if c.tab == "decor" then
       local key = sv.slots[i]
       local d = key and MN.DECOR_BY_KEY[key]
-      tc(s.icon, DECOR_TC[d and d.art or "slot"])
+      if UM.DecorLook then UM.DecorLook(s.icon, d) else tc(s.icon, DECOR_TC[d and d.art or "slot"]) end
       setShown(s.lock, i > open)
       s:Show()
     else s:Hide() end
@@ -848,6 +870,10 @@ function UM.CampButton(r, which)
       UM.Sound("loot")
     elseif why == "kept" then msg = "Make all keeps what your next build or pick still needs. Make still makes one batch."
     else msg = why == "none" and "This cat's Bag doesn't have enough for that." or why end
+  elseif r.jdecor and which == "b" then
+    local slot = TCF:MinePlaceDecor(r.jdecor)
+    local d = MN.DECOR_BY_KEY[r.jdecor]
+    msg = slot and string.format("%s set out in slot %d.", d.name, slot) or "No free slot. Take a piece down first, or build a bigger home."
   elseif r.def and which == "b" then
     local slot, why = TCF:MinePlaceDecor(r.def.decor.key)
     msg = slot and string.format("%s set out in slot %d.", r.def.name, slot) or "No free slot. Take a piece down first, or build a bigger home."

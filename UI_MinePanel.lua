@@ -359,7 +359,7 @@ function UM.ClearHaul()
   if not v or not v.haulSlots then return end
   v.haul = v.haul or {}
   for i = #v.haul, 1, -1 do v.haul[i] = nil end
-  for _, f in ipairs(v.fly) do f.on = false; f.tex:Hide() end
+  for _, f in ipairs(v.fly) do f.on, f.journal = false, nil; f.tex:Hide() end
   for _, s in ipairs(v.haulSlots) do s.badgeT = 0; s.badge:Hide() end
   v.P2:Clear()
   v.cardN, v.cardT = 0, 0
@@ -415,13 +415,15 @@ function UM.Fly(key, n, r, c, k)
   end
   if not f then
     f = oldest
-    UM.Landed(f.key, f.n)   -- the oldest lands at once to make room
+    -- the oldest lands at once to make room ((v2, step 7) a curio in the Journal, UI_MineJournal.lua)
+    if f.journal and UM.JournalLanded then UM.JournalLanded(f) else UM.Landed(f.key, f.n) end
   end
   local gx, gy = UM.CellXY(r, c)
   f.x0, f.y0 = UM.GridToRoot(gx, gy)
   f.x1, f.y1 = v.bagX or 30, v.bagY or 452
-  f.on, f.age, f.delay, f.key, f.n, f.gem, f.trailT = true, 0, (k or 0) * 0.07, key, n, isGem(key), 0
+  f.on, f.age, f.delay, f.key, f.n, f.gem, f.trailT, f.journal = true, 0, (k or 0) * 0.07, key, n, isGem(key), 0, nil
   f.tex:SetTexture(iconOf(key)); f.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  f.tex.jfile = nil; f.tex:SetVertexColor(1, 1, 1); f.tex:SetAlpha(1)
   f.tex:ClearAllPoints(); f.tex:SetPoint("CENTER", v.flyLayer, "TOPLEFT", f.x0, -f.y0)
   f.tex:SetSize(24, 24)
   f.tex:Show()
@@ -451,7 +453,7 @@ function UM.RenderHaul(e)
         end
         if p >= 1 then
           f.on = false; tx:Hide()
-          UM.Landed(f.key, f.n)
+          if f.journal and UM.JournalLanded then UM.JournalLanded(f) else UM.Landed(f.key, f.n) end
         end
       end
     end

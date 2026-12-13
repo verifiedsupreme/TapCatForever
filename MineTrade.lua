@@ -238,6 +238,8 @@ do
   end
   -- (v2, step 5) each theme's gem: its first Deep
   for t, T in ipairs(MN.DEEP_THEMES) do MN.GOOD_LAYER[T.gem] = MN.NAMED + t end
+  -- (v2, step 7) an Old Curio (a curio the Claim Journal has already) turns up in every layer alike: the Topsoil's price
+  MN.GOOD_LAYER.mn_oldcurio = 1
 end
 -- a dug good's layer (a Deep's own goods: their Deep)
 function MN.GoodLayer(key)
