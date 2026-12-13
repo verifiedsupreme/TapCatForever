@@ -106,7 +106,7 @@ MN.KEEP_DEFAULT = { mn_dirt = 20 }   -- Sell leftovers keeps a little Dirt for F
 --     8.14 (a Warrior, the Mining family's 10% faster swings, every upgrade, full Mastery, stars and ore sight, in Deep 14
 --     broken in one swing, 12 bot seeds; a Mage 7.82 on 6), which caps every price at MN.SELL_DEEP_MAX = 3.8;
 --   - each pick's home pays at least as much as any layer above it that still takes two swings or more, for the first
---     seven picks (to the Magmaforged Pick, x1.05 to x1.14 the best layer above, mean of the seeds).
+--     seven picks (the Magmaforged Pick x1.05 to x1.14 the best layer above, mean of the seeds).
 -- Why the Deeps cannot rise about 1.3 times a Deep (in line with the rock) for ever: every layer becomes a one-swing
 -- layer for some later pick, where it pays up to about 2.1 times its price, so no price can pass about 3.9 without that
 -- layer passing the ceiling. And a pick at home digs only about a quarter to a third of the blocks a minute it digs a
