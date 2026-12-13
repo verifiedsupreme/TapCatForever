@@ -1073,9 +1073,9 @@ function TCF:InitChests(char)
 end
 
 -- Puts an unopened chest in a cat's Treasure Bag, stamped with that cat's level. force = true
--- prints the chat line even with chat messages off (only for a reward the player's own click
--- earned, such as joining the leaderboard). class: the cat it goes to (default: TCF:ChestOwner),
--- level: its stamp (default: that cat's level).
+-- prints the chat line even with chat messages off (only for a reward the player earned by their own
+-- hand, such as joining the leaderboard, or a real raid boss kill like the real dungeon reward lines).
+-- class: the cat it goes to (default: TCF:ChestOwner), level: its stamp (default: that cat's level).
 function TCF:AwardChest(key, source, force, class, level)
   -- (1.8.0) the Cat Treat Pouch no longer drops: anything that still asks for one pays Prize Tickets
   -- into the Ticket Jar instead (FairePouches.lua), so no new pouch reaches a bag

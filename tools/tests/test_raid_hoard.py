@@ -6,7 +6,10 @@
 #   - a wipe (success 0), a dungeon boss, and a raid boss's encounter in a dungeon pay nothing
 #   - the boss is the same by encounter ID, NPC ID (any language) and English name; with everything hidden a
 #     second ENCOUNTER_END still pays once
-#   - double ENCOUNTER_END pays once; a /reload after the kill pays nothing new; a /reload mid-fight still pays
+#   - double ENCOUNTER_END pays once (also across the weekly reset); a /reload after the kill pays nothing new;
+#     a /reload mid-fight still pays
+#   - unlisted bosses with non-Latin names, and several fully hidden bosses, each pay their own; a lockout
+#     dated in the future is dropped
 #   - another character pays its own; the lockouts are kept per character
 #   - old saves load: a 1.9.0 save with no lockouts, a broken lockout table, the 1.8.0 test build's save
 #   - test mode: the Onyxia kill boost pays the Hoard too, a boost and "New week" clear this week's lockouts
@@ -283,6 +286,72 @@ RELOADED = r'''
   end
 '''
 
+# edge cases from review: non-Latin names, several hidden bosses, a hidden ID then a visible one, a double
+# event across the weekly reset, a lockout dated in the future
+EDGE = r'''
+  local h0 = hoards()
+  -- two raid bosses this version doesn't list, with Russian (or Chinese) names: each pays its own
+  enter("Затонувший шпиль", 3999)
+  local c0 = #_chat
+  kill(99901, "Повелитель глубин")
+  ck(hoards() == h0 + 1, "an unlisted boss with a Russian name pays")
+  _srv = _srv + 600
+  kill(99902, "Другой босс")
+  ck(hoards() == h0 + 2, "a second unlisted boss with a Russian name pays its own")
+  _srv = _srv + 600
+  kill(99903, "深渊之王")
+  ck(hoards() == h0 + 3, "an unlisted boss with a Chinese name pays its own")
+  _srv = _srv + 600
+  local c1 = #_chat
+  kill(_SECRET, "Другой босс")
+  ck(hoards() == h0 + 3 and said("from Другой босс this week", c1), "the same unlisted boss by name: once a week")
+  ck(T.charData.raidHoards["n:"] == nil, "no empty name key")
+  _srv = _srv + 600
+  kill(99904, "...")
+  ck(hoards() == h0 + 4, "a name with no letters is no key, the ID still pays")
+  leave()
+  -- two different bosses with everything hidden, ten minutes apart: each pays; a double event pays once
+  _srv = _srv + 600
+  enter(_SECRET, _SECRET)
+  kill(_SECRET, _SECRET)
+  _fire("ENCOUNTER_END", _SECRET, _SECRET, 9, 40, 1)
+  ck(hoards() == h0 + 5, "a hidden boss pays once")
+  _srv = _srv + 600
+  kill(_SECRET, _SECRET)
+  ck(hoards() == h0 + 6, "a second hidden boss pays its own")
+  leave()
+  -- Lucifron with a hidden ID and a Russian name (his NPC ID), then by ID: the same boss
+  _srv = _srv + 600
+  enter("Огненные Недра", 409)
+  kill(_SECRET, "Люцифрон", 12118)
+  ck(hoards() == h0 + 7 and T.charData.raidHoards.e663, "Lucifron by his NPC ID is Lucifron")
+  _srv = _srv + 600
+  local c2 = #_chat
+  kill(663, "Lucifron")
+  ck(hoards() == h0 + 7 and said("from Lucifron this week", c2), "and pays nothing more by ID")
+  -- a lockout dated a month ahead (a wrong clock) is dropped, and that boss pays
+  T.charData.raidHoards.e670 = _srv + 30 * D
+  ck(T.RaidHoardLog().e670 == nil, "a lockout dated in the future is dropped")
+  _srv = _srv + 600
+  kill(670, "Golemagg the Incinerator")
+  ck(hoards() == h0 + 8, "and Golemagg pays")
+  leave()
+  -- a kill 30 seconds before the weekly reset, its second ENCOUNTER_END 10 seconds after it: one Hoard
+  _srv = _srv + C_DateAndTime.GetSecondsUntilWeeklyReset() - 30
+  enter("Onyxia's Lair", 249)
+  kill(1084, "Onyxia", 10184)
+  ck(hoards() == h0 + 9, "Onyxia just before the reset pays")
+  _srv = _srv + 40
+  local c3 = #_chat
+  _fire("ENCOUNTER_END", 1084, "Onyxia", 9, 40, 1)
+  ck(hoards() == h0 + 9 and not said("Raider's Hoard", c3), "its double event just after the reset pays nothing")
+  _srv = _srv + 3600
+  kill(1084, "Onyxia", 10184)
+  ck(hoards() == h0 + 10, "a real kill in the new week pays")
+  leave()
+  plainChat(c0)
+'''
+
 # an old save with a broken lockout table still loads, and pays
 BROKEN = r'''
   local h0 = hoards()
@@ -343,6 +412,9 @@ def check(seed, load_addon):
     db = "return " + lua.eval("_dbString()")
     lua3 = boot(load_addon, seed, "Kittyhawk", db=db, srv=srv + 8 * 86400)
     run(lua3, BROKEN, "an old save")
+
+    lua5 = boot(load_addon, seed, "Edgecase")
+    run(lua5, EDGE, "non-Latin names, hidden bosses, the reset edge, a future lockout")
 
     path = os.path.join(HERE, "fixtures", "save_180test.lua")
     src = open(path).read()

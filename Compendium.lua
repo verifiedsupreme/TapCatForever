@@ -931,7 +931,7 @@ function TCF:CreateCompendium()
       or isSets and "Cosmetic sets first, then real gear sets. Hover for where to get one, click for its pieces."
       or isMats and "Every material and where it comes from. Hover for what it's used in."
       or isComp and "Every companion cat. Hover for how to get one, click one you own to choose it."
-      or isReal and "Defeat a real dungeon's last boss for its set and companion. Raid bosses give Raider's Hoards."
+      or isReal and "Each real boss has its own drops: last bosses a set and companion, raid bosses a Raider's Hoard."
       or isFaire and "Sayge's Darkmoon cards. Each shows its chance on your next draw, Sayge's Promise (pity) included."
       or "All gear is earned inside TapCat: farm the bosses in Adventure. Pick a zone, then a boss.")
     -- overall progress on cosmetics and skins
