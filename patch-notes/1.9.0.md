@@ -30,16 +30,16 @@ The Fargodeep Claim: an endless mine of your own, with a camp that grows into a 
 - The camp card has a new tab, the Pick Ladder (clicking your pick on the side panel opens it too). It shows your next pick and what it still needs, the Whetstone, this layer's Mastery, your Forge Stars and the next few milestones.
 - Layer Mastery: every block you dig counts toward the Mastery of its layer, and every Deep has its own. Each of its 20 ranks makes your pick 0.75% stronger in that layer, up to 15%, and the layer's band on the Map turns bronze, silver, gold and then glows.
 - Depth markers: every 10 rows deeper than your cat has ever been, a small sign goes up on the wall with the row on it. The signs show on the Map too.
-- Once you have the Shadowforge Pick, the camp can build the Deep Anvil. It reforges every pick you have put away, three Forge Stars each, with that pick's own stone and bars. Each star makes your pick 1% stronger everywhere, up to 20%.
+- Once you have the Shadowforge Pick or have reached the Magma Halls, the camp can build the Deep Anvil. It reforges every pick you have put away, three Forge Stars each, with that pick's own stone and bars. Each star makes your pick 1% stronger everywhere, up to 20%.
 - After 20 stars, every 3 more bring a pick finish drawn on your pick while you dig: Ember Edge, Frost Edge, Runed, Gilded, Starlit and more. Choose the one you wear on the Pick Ladder.
 - The Assay Office gives ore sight: ore glints through the dark 1, 2 and then 3 cells past your lamp's light.
-- Something is always close: a Mastery rank, a Whetstone rank, a Forge Star, a building or a pick finishes about every 10 minutes of digging.
+- Something is always close: about every 10 minutes of digging you finish a Mastery rank, a Whetstone rank, a Forge Star, a building or a new pick.
 
 <!-- message break -->
 
 **The Claim Journal**
 - Curios lie buried all through the rock. When one is in your light its block sparkles. Dig the block and the curio flies into your Journal, with nothing to open and nothing to wait for.
-- The Journal has a page for each of the nine layers and the five kinds of Deep, each with three sets of four: Fossils, Relics and Lore. That is 168 curios, each with a picture of its own, and each remembers which cat found it, where and on which day.
+- The Journal has a page for each of the nine layers and the five kinds of Deep, each with three sets of four: Fossils, Relics and Lore. That is 168 different curios, each with a picture of its own, and each remembers which cat found it, where and on which day.
 - The first full set on a page puts a shelf in your camp's Curio Cabinet, the second gives your camp that place's Curio Stand and the third gives your pick a new finish. When a kind of Deep comes round again, its curios come back in a new finish on a page of their own.
 - Every layer and every Deep hides a Wonder near the mine mouth, a big find like the Giant Mole Skeleton or the Sunken Ship's Bell. Dig it out and it stands in your camp.
 - The first chest of each kind of sideways landmark holds a Lore page, curios you already have become Old Curios for Display Cases, and the Claim Log writes your finds down day by day.
@@ -54,18 +54,19 @@ The Fargodeep Claim: an endless mine of your own, with a camp that grows into a 
 
 **What your digging is worth**
 - The first time your account reaches each new layer, you get TapCoins: 2,000 for the Copper Seams, more for each layer after it, up to 24,000 for the Molten Core, and 1,000 for every Deep. They wait for the right pick, so a layer you reach early pays the moment you make the pick it waits for. The side panel says which pick that is.
-- Click a good in the Bag's Mine tab to sell it for Trade Gold. Goods from deeper layers sell for more, and older layers keep their full price however easily your pick breaks them. Goods from deeper than the layer just under your pick's own layer sell for that layer's price until you make the pick made for them. Sell leftovers sells only what nothing in the game still needs.
-- Mine goods are useful outside the mine too. Recipes that use them wear a little pick badge: Sharpening Stones, a Miner's Lamp Helm, Potting Soil, Earthworm Bait, ten mineral dyes and more. Rock Salt counts as Mild Spices when you cook by hand.
-- New daily quests ask for mine goods once your camp can make them: Stonemason's Order, Kiln Day, Smelter's Shift and Deep Haul. Claim them yourself to hand the goods over. Weekly Commissions can take an extra crate of building materials for one more Seal and a quarter more TapCoins, and guild work orders now and then ask for mine goods too.
+- Click any mine good in the Bag's Mine tab to sell it for Trade Gold. Goods from deeper layers sell for more, and older layers keep their full price however easily your pick breaks them. Goods from the layer your pick is made for, the layer just under it and every layer above sell at full price. Goods from further down sell at the price of that layer just under your pick's layer until you make the pick for the layer just above them, and the tooltip says which pick that is. Sell leftovers sells only what nothing in the game still needs.
+- Mine goods are useful outside the mine too. Recipes that use them wear a little pick badge: Sharpening Stones, a Miner's Lamp Helm, Potting Soil, Earthworm Bait, ten mineral dyes and more. Rock Salt counts as Mild Spices when you cook by hand, and two new salted dishes are waiting to be found in the pot.
+- New daily quests ask for mine goods once your camp or your digging can supply them: Stonemason's Order, Kiln Day, Smelter's Shift and Deep Haul. Claim them yourself to hand the goods over. Weekly Commissions can take an extra crate of building materials for one more Seal and a quarter more TapCoins, and guild work orders now and then ask for mine goods too.
 - The Claim Foreman's crate, Deep Haul and the other asks follow your pick: they ask for goods from the deepest layer you have reached, but never deeper than the layer just under the one your pick is made for.
-- The Leaderboard has two new boards, the deepest row in your mine and the blocks you dug, and each layer from the Topsoil to the Molten Core earns an achievement the first time you reach it.
 
 <!-- message break -->
+
+- The Leaderboard has two new boards, the deepest row in your mine and the blocks you dug, and each layer from the Topsoil to the Molten Core earns an achievement the first time you reach it.
 
 **Pick your weekly quest**
 - Each week you choose one weekly quest on the Quests page. It pays 50,000 TapCoins, an Adventurer's Strongbox and 50 Prize Tickets, once for your account.
 - The choices: Tireless Tapper (tap 25,000 times), Adventurer's Week (fight in Adventure for 6 hours), Faire Regular (fill Silas's Purse on 4 days), Master Artisan (fill 15 work orders) and Claim Foreman (pack a crate of cut stone, bars and gems from your mine, once your camp has a Mason's Bench and a Smelter and you have dug down to the Copper Seams).
-- The picker shows about how long each one takes and how much of the week is left. Only the quest you pick counts, from the moment you pick it, and it stays your quest until the weekly reset. A finished quest you forget to claim is paid at the reset, except Claim Foreman: claim it yourself to hand the crate over.
+- The picker shows about how long each one takes and how much of the week is left. Only the quest you pick counts, from the moment you pick it (Claim Foreman's crate also counts the goods your cat already holds), and it stays your quest until the weekly reset. A finished quest you forget to claim is paid at the reset, except Claim Foreman: claim it yourself to hand the crate over.
 - If this week's quest came before the update and you haven't claimed it yet, it now pays 50,000 too. Dungeon Delver and Seasoned Adventurer are gone: if you already finished one, it pays 50,000, and if not, you pick this week's quest instead.
 
 <!-- message break -->
@@ -84,11 +85,18 @@ The Fargodeep Claim: an endless mine of your own, with a camp that grows into a 
 
 **Weeks and days by the realm's clock**
 - The weekly quest, the Weekly Commissions and the Faire Week punch card now start over at the realm's weekly reset. This week's quest, Commissions and punch card carry on through the update.
-- The login treat, the Faire Bounties, Silas's Purse, the Casino's lucky odds, the Daily Wares and the Skin of the Day come once a server day. Changing your computer's clock or time zone doesn't bring them again.
+- The login treat, the Faire Bounties, Silas's Purse, the Casino's lucky odds, the Daily Wares and the Skin of the Day come once a day by the realm's clock. Changing your computer's clock or time zone doesn't bring them again.
 
 **Casino**
-- Lucky odds are now 1,000 TapCoins of lucky play a day. Only the part of a bet that fits in what is left of today's lucky play gets lucky odds, win or lose, and the rest plays at the usual house odds. This works the same in all four games, and the stats line shows how much lucky play is left. Lucky Respin works only within lucky play.
+- Lucky odds are now 1,000 TapCoins of lucky play a day (before, they lasted until you were 50,000 TapCoins ahead of the house in a day). Only the part of a bet that fits in what is left of today's lucky play gets lucky odds, win or lose, and the rest plays at the usual house odds. This works the same in all four games, and the stats line shows how much lucky play is left. Lucky Respin works only within lucky play.
 - No more spoilers: the stats line (Net included) and your TapCoins wait until the reels stop, the cards are down, the last roll lands or the last signs are shown. In rock paper scissors the score waits too, and in blackjack the buttons wait until the cards are down.
+
+**Onyxia's Brood**
+- A new raid set, earned only by defeating the real Onyxia in Onyxia's Lair in WoW with TapCatForever on. The cat you are playing gets the whole set the first time it defeats her, once for each cat.
+- Your cat wears Onyxia's head as a hood with her glowing eyes, her wings beat behind it, three whelps circle its head and her Deep Breath leaves a pool of dragonfire at its feet. Six pieces: Head of Onyxia, Broodmother's Claw Spaulders, Onyxia Scale Breastplate, Wings of the Broodmother, Broodfang Reaver and Onyxia's Deep Breath. Looks only.
+<!-- image: media/1.9.0_onyxia_set.png -->
+
+<!-- message break -->
 
 **Professions**
 - Pointing at a gathering spot's picture, its By hand tool or a garden plot no longer pops up a big details box over the rows you are clicking. Hold Shift to see it.
@@ -97,10 +105,3 @@ The Fargodeep Claim: an endless mine of your own, with a camp that grows into a 
 **Adventure: Zul'Gurub is resting**
 - WoW: Forever doesn't have Zul'Gurub yet, so it is off the Adventure path for now, and Stratholme leads straight on to Molten Core.
 - A cat that was fighting in Zul'Gurub moves on to Molten Core with its best stage kept (or back to Stratholme if it hadn't cleared it yet). Nothing is lost: Zul'Gurub gear, the Swift Zulian Panther and its achievements stay yours, and the other raids pay the same as before.
-
-<!-- message break -->
-
-**Onyxia's Brood**
-- A new raid set, earned only by defeating the real Onyxia in Onyxia's Lair in WoW with TapCatForever on. The cat you are playing gets the whole set the first time it defeats her, once for each cat.
-- Your cat wears Onyxia's head as a hood with her glowing eyes, her wings beat behind it, three whelps circle its head and her Deep Breath leaves a pool of dragonfire at its feet. Six pieces: Head of Onyxia, Broodmother's Claw Spaulders, Onyxia Scale Breastplate, Wings of the Broodmother, Broodfang Reaver and Onyxia's Deep Breath. Looks only.
-<!-- image: media/1.9.0_onyxia_set.png -->

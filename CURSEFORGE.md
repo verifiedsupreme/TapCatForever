@@ -27,8 +27,8 @@ Every keystroke you already make in World of Warcraft earns your cat XP and TapC
 ## What's new in 1.9
 
 - The Fargodeep Claim: a mine of your own under Elwynn Forest that goes on sideways and down without end, from the Copper Seams past the Molten Core into the endless Deeps. Every cat on your account digs it, and any pick digs any block, in as many swings as it takes.
-- Build a camp by the mine mouth and watch it grow into a town, make a new pick for every Deep, climb the Pick Ladder with Layer Mastery and Forge Stars, and fill the Claim Journal with 168 buried curios.
-- Pick one weekly quest each week for 50,000 TapCoins, more TapCoins all round, and Onyxia's Brood, a new set for defeating the real Onyxia in WoW.
+- Build a camp by the mine mouth and watch it grow into a town, make a new pick for every Deep, climb the Pick Ladder with Layer Mastery and Forge Stars, and fill the Claim Journal with 168 different buried curios.
+- A weekly quest you pick yourself worth 50,000 TapCoins, more TapCoins all round, and Onyxia's Brood, a new set for defeating the real Onyxia in WoW.
 
 Full patch notes are in the game: Settings > Patch notes, or type `/tcf news`.
 
