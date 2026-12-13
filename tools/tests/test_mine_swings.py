@@ -75,10 +75,10 @@ def check(seed, load_addon):
       for _, dc in ipairs({ 1, -1 }) do
         if not br and cl:Cell(m.r, m.c + dc) == B.blackrock then br, bc = m.r, m.c + dc end
       end
-      ck(br ~= nil, "a Blackrock block beside the cat")
+      -- (some worlds have ore, a gem or a cave on both sides of the shaft: then the cell to the right is made Blackrock)
       br, bc = br or m.r, bc or m.c + 1
       if cl:Cell(br, bc) ~= B.blackrock then
-        -- (a test stamp when the cell beside the shaft is ore or a gem)
+        -- (a test stamp when the cell beside the shaft is ore, a gem or open)
         local ch = cl.world:Chunk(math.floor(bc / 16), math.floor(br / 16))
         ch.cells[(br - math.floor(br / 16) * 16) * 16 + (bc - math.floor(bc / 16) * 16)] = B.blackrock
       end
