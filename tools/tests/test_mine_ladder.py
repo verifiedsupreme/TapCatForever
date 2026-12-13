@@ -1,5 +1,6 @@
 # 1.9.0 the endless mine, step 6 (notes/1.9.0/mine_v2_proposal.md section 3, approved_v2.md, build step 6): the Pick Ladder.
-#   - Layer Mastery: 20 ranks in every layer (the named ones too), rank n takes 150 x 1.12 ^ (n - 1) blocks dug there, each
+#   - Layer Mastery: 20 ranks in every layer (the named ones too), rank n takes 150 x 1.12 ^ (n - 1) blocks dug there, at most
+#     500 (the developer's waits choice), each
 #     rank +0.75% pick power in that layer only; a filled cell never counts; a new rank is told; the Map band's medal
 #     (bronze, silver, gold, glowing at 5, 10, 15, 20)
 #   - depth markers every 10 new rows: the save keeps the column, an event, a sign on the wall in view and on the Map, the
@@ -51,13 +52,19 @@ def check(seed, load_addon):
       ------------------------------------------------ 1. Layer Mastery: the numbers
       local all = 0
       for n = 1, 20 do
-        local want = math.floor(150 * 1.12 ^ (n - 1) + 0.5)
+        local want = math.floor(math.min(500, 150 * 1.12 ^ (n - 1)) + 0.5)
         ck(MN.MASTERY_NEED[n] == want, "rank " .. n .. " takes " .. want .. " blocks: " .. tostring(MN.MASTERY_NEED[n]))
         all = all + want
         ck(MN.MASTERY_AT[n] == all, "blocks in all for rank " .. n)
       end
-      ck(MN.MASTERY_NEED[1] == 150 and MN.MASTERY_NEED[20] >= 1285 and MN.MASTERY_NEED[20] <= 1300 and all > 10700 and all < 10900,
-        "rank 1: 150 blocks, rank 20: about 1,290, about 10,800 in all: " .. MN.MASTERY_NEED[20] .. " " .. all)
+      -- (the developer's waits choice) no rank takes more than 500 blocks (MN.MASTERY_CAP): ranks 12 to 20 take 500 each
+      ck(MN.MASTERY_CAP == 500 and MN.MASTERY_NEED[1] == 150 and MN.MASTERY_NEED[11] == 466 and MN.MASTERY_NEED[12] == 500
+        and MN.MASTERY_NEED[20] == 500 and all == 7598, "rank 1: 150 blocks, rank 11: 466, ranks 12 to 20: 500, 7,598 in all: " .. MN.MASTERY_NEED[20] .. " " .. all)
+      -- remade after a change (the bot tries other caps with MN.MasteryBuild), and back
+      MN.MASTERY_CAP = 1e9; MN.MasteryBuild()
+      ck(MN.MASTERY_NEED[20] == 1292 and MN.MasteryRankOf(MN.MASTERY_AT[20]) == 20, "MN.MasteryBuild remakes the ranks: " .. MN.MASTERY_NEED[20])
+      MN.MASTERY_CAP = 500; MN.MasteryBuild()
+      ck(MN.MASTERY_AT[20] == all, "and back")
       ck(MN.MasteryRankOf(0) == 0 and MN.MasteryRankOf(149) == 0 and MN.MasteryRankOf(150) == 1 and MN.MasteryRankOf(317) == 1
         and MN.MasteryRankOf(318) == 2 and MN.MasteryRankOf(all) == 20 and MN.MasteryRankOf(1e12) == 20, "the rank a count gives")
       ck(MN.MasteryMedal(4) == 0 and MN.MasteryMedal(5) == 1 and MN.MasteryMedal(9) == 1 and MN.MasteryMedal(10) == 2

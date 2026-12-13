@@ -1,9 +1,9 @@
 -- TapCatForever: the Fargodeep Claim's Pick Ladder (1.9.0, the endless mine, build step 6; notes/1.9.0/mine_v2_proposal.md
 -- section 3, approved_v2.md). Frame-free, like Mine.lua and MineCamp.lua: UI_MineLadder.lua draws what this file decides.
 --   Layer Mastery   20 ranks in every layer (the named ones and every Deep), each +0.75% pick power in that layer (+15%
---                   at rank 20). Rank n takes 150 x 1.12 ^ (n - 1) blocks dug in that layer (rank 1: 150, rank 20: 1,293;
---                   10,808 in all). Ranks 5, 10, 15 and 20 turn the layer's band on the Map bronze, silver, gold and
---                   glowing. Counted in db.mine.mastery[layer] (blocks dug there; a filled cell never counts).
+--                   at rank 20). Rank n takes 150 x 1.12 ^ (n - 1) blocks dug in that layer, at most 500 (MN.MASTERY_CAP,
+--                   the developer's waits choice): rank 1 150, rank 11 466, ranks 12 to 20 500 each; 7,598 in all.
+--                   Ranks 5, 10, 15 and 20 turn the layer's band on the Map bronze, silver, gold and glowing. Counted in db.mine.mastery[layer] (blocks dug there; a filled cell never counts).
 --   Depth markers   every 10 new rows (the account's deepest row passing 10, 20, 30 ...): "Row 480: deepest yet.", a
 --                   sign on the wall where the cat first got there (db.mine.marks[48] = its column) and on the Map. The
 --                   Leaderboard's depth is the deepest row already (MineTrade.lua's TCF:MineLeaderStats).
@@ -27,18 +27,26 @@ local floor, min, max, ceil = math.floor, math.min, math.max, math.ceil
 
 ---------------------------------------------------------------- Layer Mastery (proposal 3.1)
 MN.MASTERY_RANKS, MN.MASTERY_BASE, MN.MASTERY_GROW, MN.MASTERY_POWER = 20, 150, 1.12, 0.0075
--- the blocks rank n takes, and the blocks in all for rank n (made once)
+-- (the developer's waits choice, "Smooth it out", notes/1.9.0/mine.md) no rank takes more than MN.MASTERY_CAP blocks: the
+-- top ranks took up to 1,293, and late in a stretch, where the bot digs the hard layer under its pick's home at about 8
+-- to 10 blocks a minute, one rank was the only thing left to finish for 66 to 82 minutes. With 500 the longest wait
+-- after the Shadowforge Pick is 58 to 60 minutes on bot seeds 1 to 4 (tools/mine_sim.py, the typical player, 150 hours);
+-- 400 and 450 left the layers Mastered sooner and the waits came back in old layers (65 and 63 minutes)
+MN.MASTERY_CAP = 500
+-- the blocks rank n takes, and the blocks in all for rank n (made once; MN.MasteryBuild makes them again)
 MN.MASTERY_NEED, MN.MASTERY_AT = {}, {}
 local RANK_AT = {}   -- blocks in all -> the rank reached right there (a rank-up is one lookup a block)
-do
+function MN.MasteryBuild()
   local all = 0
+  for k in pairs(RANK_AT) do RANK_AT[k] = nil end
   for n = 1, MN.MASTERY_RANKS do
-    local need = floor(MN.MASTERY_BASE * MN.MASTERY_GROW ^ (n - 1) + 0.5)
+    local need = floor(min(MN.MASTERY_CAP, MN.MASTERY_BASE * MN.MASTERY_GROW ^ (n - 1)) + 0.5)
     all = all + need
     MN.MASTERY_NEED[n], MN.MASTERY_AT[n] = need, all
     RANK_AT[all] = n
   end
 end
+MN.MasteryBuild()
 -- the Map band's medal by rank: 0 none, 1 bronze (5), 2 silver (10), 3 gold (15), 4 glowing (20)
 MN.MASTERY_MEDAL_AT = { 5, 10, 15, 20 }
 MN.MASTERY_MEDAL_NAMES = { "bronze", "silver", "gold", "glowing" }
