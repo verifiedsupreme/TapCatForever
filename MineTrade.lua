@@ -109,7 +109,7 @@ MN.KEEP_DEFAULT = { mn_dirt = 20 }   -- Sell leftovers keeps a little Dirt for F
 -- layer for some later pick, where it pays about 1.8 times its price (x income) for the richest seeds, so no price can
 -- pass about 4.3 without that layer passing the ceiling. And a pick at home digs only about a quarter to a third of the
 -- blocks a minute it digs a few layers up, so home first would need each layer's price about 1.3 to 1.6 times the one
--- above for ever: the Core Splitter's home alone would need the Molten Core at about 6, over the ceiling. So the price
+-- above for ever: the Core Splitter's home alone would need the Molten Core at about 6.5, over the ceiling. So the price
 -- grows with the rock at first and then less and less: Blackrock Depths 3.6, the Magma Halls 3.95, the Molten Core 4.1,
 -- then each Deep closes a quarter of what is left to MN.SELL_DEEP_MAX (4.15 at Deep 1, 4.25 at Deep 5, 4.29 at Deep 10,
 -- 4.3 to two places from about Deep 20). A Deep never sells for less than the one above (more, by less and less) and
