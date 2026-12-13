@@ -249,7 +249,7 @@ def check(seed, load_addon):
       sv.bp.anvil = true
       local _, wl = MN.Project(sv, an.pkey)
       ck(wl and wl:find("Brick Furnace", 1, true), "then the Brick Furnace: " .. tostring(wl))
-      ck(#MN.DECOR == 12, "twelve decor pieces (v2, step 4: the Ember Brazier and the Firelord's Sigil)")
+      ck(#MN.DECOR == 14, "fourteen decor pieces (v2, step 4: the Ember Brazier and the Firelord's Sigil; v2, step 7: the two display cases)")
       local hasStatue = MN.DECOR_BY_KEY.miner_statue
       ck(hasStatue and same(hasStatue.cost, { mn_bar_gold = 20, mn_diamond = 1, mn_cutstone = 40 }) and hasStatue.max == 1, "the Miner's Statue: Gold Bars and a Diamond, one of a kind")
       ck(MN.DECOR_BY_KEY.flower_bed.cost.mn_soil and MN.DECOR_BY_KEY.flower_bed.cost.peacebloom, "the flower bed: Potting Soil and herbs")
