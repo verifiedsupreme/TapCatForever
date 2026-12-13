@@ -296,16 +296,19 @@ def card_sets():
     d = ImageDraw.Draw(im)
     d.ellipse([-200, CH - 190, CW + 200, CH + 260], fill=(44, 26, 52))
     # outside in, with Onyxia's Brood (1.9) in the middle
-    row = [(86, "gnomer", "fur_silver", 215, CH - 24, (120, 255, 120)), (754, "dalaran", "fur_lilac", 215, CH - 24, (220, 140, 255)),
+    row = [(108, "gnomer", "fur_silver", 205, CH - 24, (120, 255, 120)), (732, "dalaran", "fur_lilac", 205, CH - 24, (220, 140, 255)),
            (246, "sfk", "fur_midnight", 255, CH - 24, (190, 140, 255)), (594, "thanes", "fur_cream", 255, CH - 24, (140, 220, 255)),
            (CW / 2, "onyxia", "fur_ember", 330, CH - 24, (255, 130, 50))]
     for cx, key, fur, h, bottom, col in row:
-        glow(im, (cx - h * 0.55, bottom - h * 1.05, cx + h * 0.55, bottom + 30), col, 50, 0.45)
+        glow(im, (cx - h * 0.48, bottom - h * 1.05, cx + h * 0.48, bottom + 30), col, 50, 0.45)
     for cx, key, fur, h, bottom, col in row:
         shadow(im, cx, bottom - 4, h * 0.62)
         paste(im, cat_image(set_look(key, fur), h, t=1.2), cx, bottom)
-    for x, y, s in ((60, 40, 40), (300, 50, 34), (520, 40, 36), (780, 60, 44), (40, 230, 30), (790, 250, 30)):
+    for x, y, s in ((60, 40, 40), (180, 120, 30), (640, 110, 32), (780, 60, 44), (40, 230, 30), (790, 250, 30)):
         im.alpha_composite(sprite("sparkle", s, (255, 240, 200)), (x, y))
+    f = font(40, title=True)
+    t = "Dungeon sets"
+    label(im, t, (CW / 2 - ImageDraw.Draw(im).textlength(t, font=f) / 2, 18), 40)
     return im
 
 
@@ -315,18 +318,27 @@ def arrow(im, x, y, w=36, col=(255, 214, 120)):
               fill=col, outline=(60, 34, 14))
 
 
+def plus(im, cx, cy, r=15, col=(255, 214, 120)):
+    d = ImageDraw.Draw(im)
+    for box in ([cx - r, cy - 6, cx + r, cy + 6], [cx - 6, cy - r, cx + 6, cy + r]):
+        d.rectangle(box, fill=col, outline=(60, 34, 14), width=2)
+    d.rectangle([cx - 4, cy - 4, cx + 4, cy + 4], fill=col)
+
+
 def card_professions():
-    """gathering into crafting: ore, leather and cloth made into real gear, a Dark Iron smith cat, Trade Gold"""
+    """gathering into crafting: two gathered materials made into real gear, as CraftData.lua's recipes do it
+    (Lionheart Helm: Thorium and Arcane Crystal; Devilsaur Gauntlets: Rugged and Devilsaur Leather; Robe of the
+    Archmage: Runecloth and Felcloth), a Dark Iron smith cat, Trade Gold"""
     im = bg_gradient((70, 46, 28), (24, 16, 12))
     glow(im, (CW * 0.5, -40, CW * 1.1, CH), (255, 170, 70), 80, 0.45)
     label(im, "Gather, craft, sell", (40, 32), 36)
-    rows = [("INV_Ore_Thorium_02", "INV_Ingot_08", 12640), ("INV_Misc_LeatherScrap_02", "INV_Misc_LeatherScrap_03", 15063),
-            ("INV_Fabric_Mageweave_01", "INV_Fabric_Felcloth_Ebon", 14152)]
-    for i, (raw, mat, made) in enumerate(rows):
+    rows = [("INV_Ore_Thorium_02", "INV_Misc_Gem_Crystal_01", 12640), ("INV_Misc_LeatherScrap_02", "INV_Misc_Pelt_03", 15063),
+            ("INV_Fabric_PurpleFire_01", "INV_Fabric_Felrag", 14152)]
+    for i, (a, b, made) in enumerate(rows):
         y = 112 + i * 124
-        icon_tile(im, raw, 46, y, 84, ring=(200, 170, 120))
-        arrow(im, 144, y + 42)
-        icon_tile(im, mat, 194, y, 84, ring=(200, 170, 120))
+        icon_tile(im, a, 46, y, 84, ring=(200, 170, 120))
+        plus(im, 166, y + 42)
+        icon_tile(im, b, 194, y, 84, ring=(200, 170, 120))
         arrow(im, 292, y + 42)
         item_tile(im, gear_icon(made), 342, y, 84, 4)
     # Trade Gold
@@ -483,16 +495,43 @@ def card_casino():
     im = wide("casino/room", CW, CH)
     dark(im, 0.15)
     glow(im, (20, 0, 420, CH), (255, 190, 90), 70, 0.45)
-    # the slot machine with three cats on its payline
-    m = art("casino/machine", (400, 400))
-    im.alpha_composite(m, (20, 70))
-    for i, n in enumerate(("sym_cat", "sym_cat", "sym_cat")):
-        im.alpha_composite(art("casino/" + n, (92, 92)), (88 + i * 92, 200))
-    im.alpha_composite(art("casino/payline", (40, 40)), (46, 226))
-    chip(im, "Lucky Paws", 220, 50, 30, fill=(110, 20, 40, 235), edge=(255, 210, 110), color=(255, 230, 160), anchor="m")
+    # the slot machine as UI_Casino.lua builds it (machine art in a 420 box, the reel window at 60,118 300x216,
+    # rows of 72, the marquee at 210,69), with three cats on the pay line and the real reel neighbours around them
+    MX, MY, MS = 20, 46, 420
+    k = MS / 420
+    def at(x, y): return MX + x * k, MY + y * k
+    im.alpha_composite(art("casino/machine", (MS, MS)), (MX, MY))
+    reels = [("gem", "cat", "paw"), ("fish", "cat", "coin"), ("paw", "cat", "fish")]   # TCF.SLOT_REELS around each cat
+    sym = int(64 * k * 1.12)
+    for r, col in enumerate(reels):
+        for j, n in enumerate(col):
+            cx, cy = at(60 + 50 + r * 100, 118 + 36 + j * 72)
+            im.alpha_composite(art("casino/sym_" + n, (sym, sym)), (int(cx - sym / 2), int(cy - sym / 2)))
+    d = ImageDraw.Draw(im)
+    for j in (0, 2):   # the off-line rows shaded, as the reels' clip shades them
+        x0, y0 = at(60, 118 + j * 72); x1, y1 = at(360, 118 + j * 72 + 72)
+        im.alpha_composite(Image.new("RGBA", (int(x1 - x0), int(y1 - y0)), (60, 38, 30, 46)), (int(x0), int(y0)))
+    for i in (1, 2):
+        dv = art("casino/reel_divider", (int(12 * k), int(216 * k)))
+        x, y = at(60 + i * 100, 118)
+        im.alpha_composite(dv, (int(x - dv.width / 2), int(y)))
+    lx0, ly = at(64, 118 + 108); lx1, _ = at(356, 0)
+    d.line([(lx0, ly), (lx1, ly)], fill=(232, 80, 92), width=4)
+    pl = art("casino/payline", (int(30 * k), int(30 * k)))
+    for sx, p in ((-1, pl), (1, pl.transpose(Image.FLIP_LEFT_RIGHT))):
+        cx, cy = at(210 + sx * 152, 118 + 108)
+        im.alpha_composite(p, (int(cx - p.width / 2), int(cy - p.height / 2)))
+    glow(im, (lx0 - 10, ly - 50, lx1 + 10, ly + 50), (255, 205, 70), 26, 0.35)
+    for i in range(6):
+        b = art("casino/bulb", (int(16 * k), int(16 * k)))
+        cx, cy = at(120 + i * 36, 36)
+        im.alpha_composite(b, (int(cx - b.width / 2), int(cy - b.height / 2)))
+    mx, my = at(210, 69)
+    d = ImageDraw.Draw(im)
+    d.text((mx, my), "Lucky Paws", font=font(34, title=True), fill=(255, 216, 77), anchor="mm", stroke_width=2, stroke_fill=(30, 16, 40))
     # the blackjack table
     felt = art("casino/felt", (520, 260))
-    im.alpha_composite(felt, (380, CH - 210))
+    im.alpha_composite(felt, (436, CH - 210))
     def playing_card(face, suit, x, y, a):
         c = art("casino/card_face", (110, 220)).crop((0, 0, 110, 165))
         dd = ImageDraw.Draw(c)
@@ -506,12 +545,12 @@ def card_casino():
         sh = Image.new("RGBA", c.size, (0, 0, 0, 0)); sh.putalpha(c.split()[3].point(lambda v: v // 2))
         im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(5)), (x + 6, y + 8))
         im.alpha_composite(c, (x, y))
-    playing_card("A", "suit_spades", 470, CH - 190, 10)
-    playing_card("court_k", "suit_hearts", 560, CH - 196, -6)
-    chip(im, "21", 700, CH - 120, 40, fill=(20, 60, 30, 235), edge=(255, 220, 120), color=(255, 240, 180), anchor="m")
+    playing_card("A", "suit_spades", 498, CH - 190, 10)
+    playing_card("court_k", "suit_hearts", 588, CH - 196, -6)
+    chip(im, "21", 740, CH - 120, 40, fill=(20, 60, 30, 235), edge=(255, 220, 120), color=(255, 240, 180), anchor="m")
     # the house cat deals
-    paste(im, cat_image({"fur": "fur_snow", "pattern": "pat_tuxedo"}, 200), 730, CH - 196)
-    for n, x, y, a in (("suit_diamonds", 400, 40, 10), ("suit_clubs", 780, 40, -10), ("sym_coin", 400, 300, 0)):
+    paste(im, cat_image({"fur": "fur_snow", "pattern": "pat_tuxedo"}, 200), 720, CH - 196)
+    for n, x, y, a in (("suit_diamonds", 470, 60, 10), ("suit_clubs", 780, 40, -10), ("sym_coin", 520, 200, 0)):
         im.alpha_composite(art("casino/" + n, (56, 56)).rotate(a, expand=True, resample=Image.BICUBIC), (x, y))
     return im
 
@@ -551,7 +590,7 @@ def card_duels():
     shadow(im, 640, CH - 30, 220)
     paste(im, cat_image({"fur": "fur_silver"}, 260), 640, CH - 26)
     im.alpha_composite(rps_hand("rock", (170, 175, 190), 150), (470, 130))
-    im.alpha_composite(rps_hand("scissors", (240, 150, 70), 150), (680, 110))
+    im.alpha_composite(rps_hand("scissors", (170, 175, 190), 150), (680, 110))
     label(im, "Rock Paper Scissors", (CW - 350, 16), 28)
     d.text((CW * 0.5, CH * 0.52), "VS", font=font(58, title=True), fill=(255, 226, 150), anchor="mm", stroke_width=5, stroke_fill=(40, 20, 10))
     return im
@@ -571,7 +610,9 @@ def faire_card(icon_name, numeral, col, w=128, name=""):
     for x in (w * 0.19, w * 0.81):
         d.text((x, h * 0.085), numeral, font=font(int(w * 0.16), title=True), fill=(70, 40, 20), anchor="mm")
     if name:
-        d.text((w / 2, h * 0.771), name, font=font(int(w * 0.1)), fill=(255, 255, 255), anchor="mm", stroke_width=2, stroke_fill=(40, 20, 30))
+        f = font(int(w * 0.12))
+        while d.textlength(name, font=f) > w * 0.7 and f.size > 10: f = font(f.size - 1)
+        d.text((w / 2, h * 0.771), name, font=f, fill=(255, 255, 255), anchor="mm", stroke_width=2, stroke_fill=(40, 20, 30))
     return c
 
 
@@ -592,10 +633,10 @@ def card_faire():
              ("inv_misc_ticket_tarot_maelstrom_01", "7", (64, 217, 191), "Seven of Elementals"),
              ("inv_misc_ticket_tarot_twistingnether_01", "8", (184, 97, 255), "Eight of Portals"),
              ("inv_misc_ticket_tarot_heroism_01", "A", (255, 184, 56), "Ace of Warlords")]
-    cx, cy = 600, 320
+    cx, cy = 566, 318
     for i, (n, num, col, nm) in enumerate(decks):
         a = 18 - i * 12
-        c = faire_card(n, num, col, 150, nm)
+        c = faire_card(n, num, col, 184, nm) if num == "A" else faire_card(n, num, col, 150)
         if num == "A":
             glow(im, (cx + 40, cy - 170, cx + 250, cy + 130), (255, 150, 30), 40, 0.7)
         r = c.rotate(a, resample=Image.BICUBIC, expand=True)
@@ -604,19 +645,18 @@ def card_faire():
         im.alpha_composite(r, (ox, oy))
     label(im, "Sayge's Darkmoon Deck", (340, 22), 36)
     im.alpha_composite(art("faire/deckbox", (96, 96)), (360, CH - 120))
-    im.alpha_composite(art("faire/purse", (86, 86)), (CW - 110, CH - 110))
+    im.alpha_composite(art("faire/purse", (80, 80)), (458, CH - 100))
     for x, y in ((470, 90), (780, 150), (350, 260)):
         im.alpha_composite(sprite("sparkle", 34, (255, 240, 200)), (x, y))
     return im
 
 
 def card_expeditions():
-    """three cats in real gear off to Blackrock Depths, the trip's timer and what it brings back"""
-    im = zone("brd")
-    dark(im, 0.15)
-    glow(im, (0, 200, 600, CH + 80), (255, 140, 60), 60, 0.4)
+    """a cloth, a mail and a plate cat in real Tier 2 off to Stratholme, the trip's timer and what it brings back"""
+    im = zone("strat")
+    glow(im, (0, 200, 600, CH + 80), (255, 170, 90), 60, 0.35)
     party = [(110, "MAGE", {"HEAD": 16914, "SHOULDER": 16917, "CHEST": 16916}, "fur_lilac", 240),
-             (450, "PRIEST", {"HEAD": 16921, "SHOULDER": 16924, "CHEST": 16923}, "fur_cream", 240),
+             (450, "HUNTER", {"HEAD": 16939, "SHOULDER": 16937, "CHEST": 16942}, "fur_midnight", 240),
              (280, "WARRIOR", {"HEAD": 16963, "SHOULDER": 16961, "CHEST": 16966, "MAINHAND": 19019, "OFFHAND": 19349}, "fur_ginger", 300)]
     for cx, cls, ids, fur, h in party:
         shadow(im, cx, CH - 30, h * 0.7)
@@ -625,10 +665,10 @@ def card_expeditions():
     d = ImageDraw.Draw(im)
     x0, y0, x1, y1 = 540, 40, 812, 470
     d.rounded_rectangle([x0, y0, x1, y1], 22, fill=(28, 18, 14, 235), outline=(220, 170, 90), width=4)
-    d.text(((x0 + x1) / 2, y0 + 40), "Delve Blackrock", font=font(26, title=True), fill=(255, 220, 140), anchor="mm")
-    d.text(((x0 + x1) / 2, y0 + 74), "Depths", font=font(26, title=True), fill=(255, 220, 140), anchor="mm")
-    icon_tile(im, "INV_Hammer_09", (x0 + x1) // 2 - 40, y0 + 104, 80)
-    d.text(((x0 + x1) / 2, y0 + 228), "4h 00m", font=font(40), fill=(255, 255, 255), anchor="mm")
+    d.text(((x0 + x1) / 2, y0 + 40), "Purge", font=font(28, title=True), fill=(255, 220, 140), anchor="mm")
+    d.text(((x0 + x1) / 2, y0 + 74), "Stratholme", font=font(28, title=True), fill=(255, 220, 140), anchor="mm")
+    icon_tile(im, "Spell_Shadow_RaiseDead", (x0 + x1) // 2 - 40, y0 + 104, 80)
+    d.text(((x0 + x1) / 2, y0 + 228), "6h 00m", font=font(40), fill=(255, 255, 255), anchor="mm")
     d.rounded_rectangle([x0 + 24, y0 + 258, x1 - 24, y0 + 276], 9, fill=(60, 40, 30))
     d.rounded_rectangle([x0 + 24, y0 + 258, x0 + 24 + (x1 - x0 - 48) * 0.62, y0 + 276], 9, fill=(120, 210, 90))
     for i, (n, q) in enumerate((("INV_Box_01", 3), ("INV_Box_02", 3), ("INV_Misc_Coin_01", 1))):
@@ -653,7 +693,7 @@ def card_friends():
     x0, y0, x1, y1 = 470, 30, 815, 490
     d.rounded_rectangle([x0, y0, x1, y1], 22, fill=(24, 18, 30, 235), outline=(220, 180, 100), width=4)
     d.text(((x0 + x1) / 2, y0 + 38), "Leaderboard", font=font(32, title=True), fill=(255, 220, 140), anchor="mm")
-    rows = [("Mittens", "2,481,330"), ("Biscuit", "1,904,112"), ("Pumpkin", "1,566,050"), ("Shadowpaw", "1,203,874"), ("Nibbles", "998,410"), ("Clover", "870,226")]
+    rows = [("Mittens", "2,481,330"), ("Biscuit", "1,904,112"), ("Pumpkin", "1,566,050"), ("Pepper", "1,203,874"), ("Nibbles", "998,410"), ("Clover", "870,226")]
     medal = [(255, 200, 60), (210, 215, 225), (205, 130, 70)]
     for i, (n, v) in enumerate(rows):
         y = y0 + 84 + i * 64
@@ -693,7 +733,8 @@ def card_chests():
         x = x0 + 28 + i * 118
         icon_tile(im, n, x, y0 + 80, 88)
         d.text((x + 82, y0 + 160), cnt, font=font(26), fill=(255, 255, 255), anchor="rm", stroke_width=3, stroke_fill=(0, 0, 0))
-    chip(im, "Open all", x0 + 250, CH - 62, 26, fill=(140, 40, 30, 240), edge=(255, 200, 110), color=(255, 240, 210), anchor="m")
+    x = chip(im, "Open", x0 + 150, CH - 62, 26, fill=(140, 40, 30, 240), edge=(255, 200, 110), color=(255, 240, 210))
+    chip(im, "All", x + 14, CH - 62, 26, fill=(140, 40, 30, 240), edge=(255, 200, 110), color=(255, 240, 210))
     shadow(im, 690, CH - 30, 230)
     paste(im, cat_image({"fur": "fur_ginger", "head": "ach_crown"}, 280), 690, CH - 26)
     for x, y in ((560, 260), (800, 250), (590, 420)):
@@ -720,24 +761,25 @@ def card_window():
     d.rounded_rectangle([x0, y0, x1, y1], 18, fill=(20, 16, 30), outline=(150, 130, 110), width=5)
     d.rounded_rectangle([x0 + 10, y0 + 10, x1 - 10, y0 + 46], 10, fill=(60, 30, 30))
     d.text((x0 + 24, y0 + 28), "TapCatForever", font=font(22), fill=(255, 200, 90), anchor="lm")
-    tabs = ["Gear", "Adventure", "Abilities", "Expeditions", "Professions", "Appearance", "Quests", "Casino"]
+    tabs = ["Gear", "Adventure", "Professions", "Casino"]   # four of the window's tabs (UI.lua tabNames)
     bw = (x1 - x0 - 28 - 3 * 6) / 4
     for i, t in enumerate(tabs):
-        r, c = divmod(i, 4)
-        bx = x0 + 14 + c * (bw + 6); by = y0 + 54 + r * 34
-        d.rounded_rectangle([bx, by, bx + bw, by + 28], 7, fill=(210, 80, 40) if i == 0 else (150, 40, 30))
-        d.text((bx + bw / 2, by + 14), t, font=font(16), fill=(255, 235, 200), anchor="mm")
+        bx = x0 + 14 + i * (bw + 6); by = y0 + 56
+        d.rounded_rectangle([bx, by, bx + bw, by + 40], 9, fill=(210, 80, 40) if i == 0 else (150, 40, 30))
+        d.text((bx + bw / 2, by + 20), t, font=font(22), fill=(255, 235, 200), anchor="mm")
     ids = {"HEAD": 16955, "SHOULDER": 16953, "CHEST": 16958, "MAINHAND": 17182}
-    glow(im, (x0 + 10, y0 + 140, x0 + 300, y1), (255, 210, 120), 40, 0.35)
-    paste(im, cat_image(gear_look("PALADIN", ids, "fur_snow"), 280), x0 + 150, y1 - 16)
-    rows = [(17182, 5, "Sulfuras"), (16955, 4, "Judgement Crown"), (16953, 4, "Judgement Spaulders"), (16958, 4, "Judgement Breastplate")]
+    glow(im, (x0 + 10, y0 + 140, x0 + 260, y1), (255, 210, 120), 40, 0.35)
+    paste(im, cat_image(gear_look("PALADIN", ids, "fur_snow"), 260), x0 + 128, y1 - 16)
+    rows = [(17182, 5, "Sulfuras"), (16955, 4, "Judgement Crown"), (16958, 4, "Judgement Breastplate")]
     for i, (iid, q, name) in enumerate(rows):
-        ry = y0 + 136 + i * 66
-        d.rounded_rectangle([x0 + 288, ry, x1 - 14, ry + 56], 10, fill=(40, 34, 56), outline=(90, 80, 120), width=2)
-        im.alpha_composite(icon(gear_icon(iid), 44), (x0 + 296, ry + 6))
-        d.rounded_rectangle([x0 + 294, ry + 4, x0 + 342, ry + 52], 8, outline=QUALITY[q], width=3)
-        d.text((x0 + 350, ry + 28), name, font=font(17), fill=QUALITY[q], anchor="lm")
-    chip(im, "Equip best", x0 + 410, y1 - 38, 22, fill=(150, 40, 30, 240), edge=(255, 200, 110), color=(255, 240, 210), anchor="m")
+        ry = y0 + 116 + i * 84
+        d.rounded_rectangle([x0 + 246, ry, x1 - 12, ry + 72], 12, fill=(40, 34, 56), outline=(90, 80, 120), width=2)
+        im.alpha_composite(icon(gear_icon(iid), 56), (x0 + 256, ry + 8))
+        d.rounded_rectangle([x0 + 253, ry + 5, x0 + 315, ry + 67], 9, outline=QUALITY[q], width=3)
+        f = font(23)
+        while d.textlength(name, font=f) > x1 - x0 - 340 and f.size > 18: f = font(f.size - 1)
+        d.text((x0 + 324, ry + 36), name, font=f, fill=QUALITY[q], anchor="lm")
+    chip(im, "Equip best", x0 + 400, y1 - 40, 26, fill=(150, 40, 30, 240), edge=(255, 200, 110), color=(255, 240, 210), anchor="m")
     # the phone-sized view
     px0, py0, px1, py1 = 618, 84, 806, 486
     d.rounded_rectangle([px0, py0, px1, py1], 30, fill=(10, 10, 14), outline=(180, 180, 200), width=5)

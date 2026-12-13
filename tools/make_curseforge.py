@@ -67,7 +67,7 @@ CARDS = [
      "Check out each other's cats, and climb the realm leaderboard if you choose to share."),
     ("art2_chests.png", "Chests and the Treasure Bag",
      "Chests come from Adventure, dungeons, raids, quests and level-ups, and wait in your Treasure Bag. "
-     "Open them one at a time or all at once: the loot reel spins and lands on your prize, now and then a real Legendary."),
+     "Open one and the loot reel spins and lands on your prize, now and then a real Legendary, or open a whole pile at once."),
     ("art2_window.png", "Your window, your way",
      "A big window with your cat and its gear, or a phone-sized view with big round buttons. "
      "Quests, achievements and a Compendium of every item and how to get it are a click away."),
