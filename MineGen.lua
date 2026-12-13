@@ -603,10 +603,13 @@ end
 -- vault, an earthen hearth, a rift altar) with a handful of that Deep's own goods
 local deepLm, deepLmN = {}, 0
 function MN.DeepLandmark(L)
+  -- (a remembered room first, without asking for the layer: the Map looks at many Deeps a frame)
+  local lm = type(L) == "number" and deepLm[L - MN.NAMED]
+  if lm then return lm end
   local lay = MN.Layer(L)
   if not (lay and lay.deep) then return nil end
   local k = lay.deep
-  local lm = deepLm[k]
+  lm = deepLm[k]
   if lm then return lm end
   if deepLmN >= 1024 then deepLm, deepLmN = {}, 0 end
   local T = MN.DEEP_THEMES[lay.theme]

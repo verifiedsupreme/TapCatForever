@@ -618,7 +618,7 @@ local function headLine(sv, tab, m)
     local up = sv.up
     local p = MN.Pick(up.pick) or MN.PICKS[1]
     return string.format("Your pick: %s, power %s, Whetstone %d of %d. Picks are made at the Smelter.", p.name,
-      (string.format("%.2f", m:Power()):gsub("0+$", ""):gsub("%.$", "")), up.whet, MN.N.WHET_MAX)
+      UM.PowerText(m:Power()), up.whet, MN.N.WHET_MAX)
   elseif tab == "upgrades" then
     return "The Whetstone starts again on each new pick. Upgrades only change how your cat digs."
   elseif tab == "decor" then
@@ -713,7 +713,7 @@ function UM.RefreshCampRow(r, e, sv, m)
     r.def = def
     r.icon:SetTexture(TCF.Icon("INV_Pick_02"))
     local using = sv.up.pick == e.i
-    setText(r.name, string.format("%s (power %s)%s", p.name, p.deep and UM.Count(floor(p.power + 0.5)) or tostring(p.power), using and ", in use" or ""))
+    setText(r.name, string.format("%s (power %s)%s", p.name, UM.PowerText(p.power), using and ", in use" or ""))
     projectRow(r, sv, def, why, using and "Made, and in your cat's paws." or "Made. You have a better one now.",
       string.format("Made for %s.", MN.LayerInText(p.home)))
     r.icon:SetDesaturated(why ~= nil and why ~= "done")

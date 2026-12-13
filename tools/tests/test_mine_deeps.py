@@ -283,6 +283,36 @@ def check(seed, load_addon):
       U.RefreshPanel()
       ck((v.depthText:GetText() or ""):find("Deep 6", 1, true) and (U.v.hudPick:GetText() or ""):find("Deep 6", 1, true), "the panel says Deep 6: " .. tostring(v.depthText:GetText()))
       ck(T:TestBoost("minedeepgoods") and (T:ProfState().mats.mn_d6_ore or 0) >= 5000, "boost: this Deep's goods")
+      -- (V3 review) a Deep pick's power stays short however deep: the panel's pick line, the camp's lines, big counts
+      local pick0 = m.sv.up.pick
+      for _, k in ipairs({ 1, 20, 100, 200, 2000 }) do
+        m.sv.up.pick = MN.NAMED_PICKS + k
+        U.RefreshPanel()
+        local line = v.pickSub:GetText() or ""
+        ck(#line <= 48 and not line:find("%d%d%d%d%d%d%d") and U.PowerText(MN.Pick(MN.NAMED_PICKS + k).power) ~= "", "Deep " .. k .. "'s pick line is short: " .. line)
+      end
+      m.sv.up.pick = pick0; U.RefreshPanel()
+      -- (V3 review) the top-left line in the Deeps (its width is checked in Python below)
+      _WHERE = {}
+      local wr, wc = m.r, m.c
+      for _, k in ipairs({ 1, 2, 5, 6, 13, 14, 19, 24, 99, 388, 1888, 3888, 18888, MN.DEEP_LAST - 1, MN.DEEP_LAST }) do
+        m.r = MN.Deep(k).top + 20
+        U.RefreshPanel()
+        _WHERE[#_WHERE + 1] = v.where:GetText() or ""
+      end
+      m.r = MN.LAYERS[9].top + 3
+      U.RefreshPanel()
+      _WHERE[#_WHERE + 1] = v.where:GetText() or ""
+      m.r, m.c = wr, wc
+      U.RefreshPanel()
+      ck(_WHERE[4] == "Deep 6: Obsidian Deeps II, Deep 7 (row 646) below" and _WHERE[1] == "Deep 1: Obsidian Deeps, Deep 2 (row 446) below",
+        "the top-left line in the Deeps: " .. _WHERE[4] .. " / " .. _WHERE[1])
+      ck(_WHERE[16]:find("Below: Deep 1: Obsidian Deeps (row 406)", 1, true), "the Molten Core's top-left line: " .. _WHERE[16])
+      ck(U.Count(999999) == T.Commas(999999) and U.Count(2.1e6) == "2.1 million" and U.Count(1.6115e13) == "16.1 trillion"
+        and U.Count(4e33) == "4 decillion" and U.Count(4.2e45) == "4.2 x 10^45" and U.Count(9.99e40) == "1 x 10^41",
+        "big counts: " .. U.Count(1.6115e13) .. ", " .. U.Count(4e33) .. ", " .. U.Count(4.2e45) .. ", " .. U.Count(9.99e40))
+      ck(U.PowerText(1.25) == "1.25" and U.PowerText(65) == "65" and U.PowerText(12331.2) == T.Commas(12331) and U.PowerText(2.01e13) == "20.1 trillion",
+        "pick power: " .. U.PowerText(12331.2) .. ", " .. U.PowerText(2.01e13))
 
       ------------------------------------------------ 10. the explored-box Map
       local mr, mcol = m.r, m.c
@@ -309,6 +339,48 @@ def check(seed, load_addon):
       collectgarbage("restart")
       ck(grew < 8, string.format("panning makes no garbage: %.1f KB over 200 pans", grew))
       U.CloseMap()
+      -- (V3 review) a box deeper than the pool of bands: the Deeps share bands in groups, every layer in view is in
+      -- one, and the cat's own Deep has a band of its own; far down a drag still makes no garbage
+      local function bandsCheck(what)
+        local cl = MN.LayerOfRow(m.r)
+        local La, Lb = MN.LayerOfRow(math.max(0, math.floor(mp.top))), MN.LayerOfRow(math.floor(mp.top + mp.visH))
+        local own, missing = cl < La or cl > Lb, nil
+        for i = La, Lb do
+          local inb = false
+          for b = 1, mp.nBands do
+            local t = mp.bands[b]
+            if t.i0 <= i and i <= t.i1 then inb = true end
+            if t.i0 == cl and t.i1 == cl and t:IsShown() then own = true end
+          end
+          if not inb and not missing then missing = i end
+        end
+        ck(mp.nBands <= U.MAP_BANDS and own and not missing, what .. ": " .. mp.nBands .. " bands, the cat's Deep " .. (cl - 9)
+          .. (own and " has its own" or " has none") .. (missing and (", layer " .. missing .. " has no band") or ""))
+      end
+      for _, row in ipairs({ 1209, 2600, 24405 }) do
+        m:Teleport(row, mcol)
+        U.OpenMap()
+        mp = v.map
+        bandsCheck("the Map with the cat at row " .. row)
+        local labels = {}
+        for i = 1, mp.nLabels do labels[#labels + 1] = mp.labels[i]:GetText() end
+        for _, t in ipairs(labels) do ck(not t:find("!", 1, true) and not t:find("\226\128\148", 1, true), "plain Map name: " .. t) end
+        for i = 1, 20 do U.MapPan(0, i % 2 == 0 and 9 or -9) end
+        collectgarbage("stop")
+        local kb1 = collectgarbage("count")
+        local t0 = os.clock()
+        for i = 1, 100 do U.MapPan(i % 2 == 0 and 7 or -7, i % 2 == 0 and 9 or -9) end
+        local dt = os.clock() - t0
+        local grew2 = collectgarbage("count") - kb1
+        collectgarbage("restart")
+        ck(grew2 < 8, string.format("the cat at row %d: panning makes no garbage: %.1f KB over 100 pans", row, grew2))
+        ck(dt < 0.5, string.format("the cat at row %d: 100 pans take %.2f s", row, dt))
+        bandsCheck("after panning, the cat at row " .. row)
+        U.MapWheel(1); U.MapWheel(1)
+        bandsCheck("zoomed in twice, the cat at row " .. row)
+        U.CloseMap()
+      end
+      m:Teleport(mr, mcol)
 
       ------------------------------------------------ 11. the save keeps a far Deep's digging; boosts; plain text
       local deep = MN.Deep(12)
@@ -360,6 +432,13 @@ def check(seed, load_addon):
       return table.concat(fails, "\n")
     '''.replace("SEEDVAL", str(seed * 7 + 3)))
     assert r == "", "mine deeps:\n" + r
+    # (V3 review) the top-left line fits its 360 px in the small font (est_width is for GameFontNormal; the small
+    # font is about 10/12 of it), at any Deep, long numerals included
+    from test_harness import est_width
+    where = lua.eval('table.concat(_WHERE, "\\n")').split("\n")
+    assert len(where) == 16, where
+    for ln in where:
+        assert ln and est_width(ln) * 10 / 12 <= 360, "the top-left line fits: %r is about %.0f" % (ln, est_width(ln) * 10 / 12)
     print("mine deeps section (the named rows as before, the Deeps' layers, themes, numerals, tints and clamp, the mix and the landmark rooms, "
           "each Deep's own goods registered on their first drop, the Deep picks and their costs, Whetstone, bars and Cut Stone, 1,000 TapCoins "
           "a Deep waiting for the pick, the Bag's Deep headings and Sell leftovers, the crate, Commission part and Deep Haul down deep, the tiles, "

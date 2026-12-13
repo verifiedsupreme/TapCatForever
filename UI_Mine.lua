@@ -720,11 +720,31 @@ local function short(name) return (name:gsub(" %(dug%)$", "")) end
 UM.Short = short
 local function matName(key) local m = TCF.MAT_BY_KEY[key]; return m and short(m.name) or key end
 -- (v2) a count for the player: "96", "6,017", "2.1 million"
+-- (V3 review) past the millions: billion to decillion, then "4.2 x 10^45" (a Deep pick's power far down)
+UM.COUNT_NAMES = { "million", "billion", "trillion", "quadrillion", "quintillion", "sextillion", "septillion",
+  "octillion", "nonillion", "decillion" }
 function UM.Count(n)
   n = floor(tonumber(n) or 0)
-  if n >= 1e9 then return (string.format("%.1f", n / 1e9):gsub("%.0$", "")) .. " billion" end
-  if n >= 1e6 then return (string.format("%.1f", n / 1e6):gsub("%.0$", "")) .. " million" end
-  return TCF.Commas(n)
+  if n ~= n or n < 1e6 then return TCF.Commas(n ~= n and 0 or n) end
+  if n == math.huge then n = 1.7e308 end
+  local names = UM.COUNT_NAMES
+  local u = 1e6
+  for i = 1, #names do
+    if n < u * 999.95 or i == #names and n < u * 1e3 then
+      return (string.format("%.1f", n / u):gsub("%.0$", "")) .. " " .. names[i]
+    end
+    u = u * 1e3
+  end
+  local e = floor(math.log10(n))
+  local mant = n / 10 ^ e
+  if mant >= 9.95 then mant, e = mant / 10, e + 1 end
+  return (string.format("%.1f", mant):gsub("%.0$", "")) .. " x 10^" .. e
+end
+-- a pick's power: "1.25", "65", "12,331", "4.2 trillion"
+function UM.PowerText(p)
+  p = tonumber(p) or 0
+  if p >= 1000 then return UM.Count(floor(p + 0.5)) end
+  return (string.format("%.2f", p):gsub("0+$", ""):gsub("%.$", ""))
 end
 -- "1 swing", "104 swings", "2.1 million swings"
 function UM.SwingsText(n) return UM.Count(n) .. (n == 1 and " swing" or " swings") end

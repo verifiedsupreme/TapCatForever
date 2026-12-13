@@ -686,6 +686,7 @@ function UM.HudNextLine(name, n, keys, haves, needs)
 end
 -- (v2) the swings layer L's own rock takes with power, at its top row and its bottom row
 UM.HIT_LINE_CHARS = 36   -- a hit line's letters that fit in 200 px of the small font
+UM.WHERE_TITLE_MAX = 30  -- (V3 review) the top-left line keeps a Deep's name up to this many letters
 UM.HUD_LINE_CHARS = 80   -- (v2) the compact HUD's pick line: the letters that fit its 440 px
 function UM.LayerSwings(L, power)
   local lay = MN.Layer(L)
@@ -711,7 +712,17 @@ function UM.RefreshPanel()
   v:SetSign(nil, string.format("%s%s. Deepest: row %d", where, m.r >= 0 and (", row " .. m.r) or "", max(0, sv.stats.deepest)))
   -- (M5 review) at the camp (L 0) the layer below is the first one, the Elwynn Topsoil
   local nb = MN.Layer(L + 1)
-  setText(v.where, nb and string.format("%s. Below: %s (row %d)", Ld and MN.LayerTitle(L) or "The camp", MN.LayerTitle(L + 1), nb.top) or (Ld and Ld.name .. ". Bedrock below." or ""))
+  -- (V3 review) in the Deeps the mockup's shorter form, "Deep 2: Crystal Hollows, Deep 3 (row 486) below", and
+  -- without the name once a numeral makes it long (UM.WHERE_TITLE_MAX letters fit the plate's 360 px)
+  local wtext
+  if Ld and Ld.deep then
+    local t = MN.LayerTitle(L)
+    if #t > UM.WHERE_TITLE_MAX then t = Ld.short end
+    wtext = nb and string.format("%s, Deep %d (row %d) below", t, nb.deep, nb.top) or (t .. ". Bedrock below.")
+  else
+    wtext = nb and string.format("%s. Below: %s (row %d)", Ld and MN.LayerTitle(L) or "The camp", MN.LayerTitle(L + 1), nb.top) or (Ld and Ld.name .. ". Bedrock below." or "")
+  end
+  setText(v.where, wtext)
   -- NEXT
   local name, cost, _, _, pkey = MN.NextGoal(sv)
   local n = MN.CostRows(cost, costRows)
@@ -741,7 +752,7 @@ function UM.RefreshPanel()
   local pick = MN.Pick(up.pick) or MN.PICKS[1]
   local power = m:Power()
   setText(v.pickName, pick.name)
-  setText(v.pickSub, string.format("power %s, Whetstone %d of %d", (string.format("%.2f", power):gsub("0+$", ""):gsub("%.$", "")), up.whet, MN.N.WHET_MAX))
+  setText(v.pickSub, string.format("power %s, Whetstone %d of %d", UM.PowerText(power), up.whet, MN.N.WHET_MAX))
   local Lh = max(1, L)
   local here = MN.Layer(Lh)
   local rockId = MN.B[here.rock[1][1]]
@@ -1132,12 +1143,95 @@ local RULER_STEPS = { 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 1000
 -- a found landmark's pin (its chest dug), when it is in view -> the pins used
 local function mapPin(mp, m, lm, np, vr0, vr1, vc0, vc1, pz)
   local rr, cc = lm.r + lm.chest[1], lm.c + lm.chest[2]
-  if np < UM.MAP_PINS and rr >= vr0 and rr <= vr1 and cc >= vc0 and cc <= vc1 and m.claim:Dug(rr, cc) then
+  if np < UM.MAP_PINS and rr >= vr0 and rr <= vr1 and cc >= vc0 and cc <= vc1
+    and m.sv.dug[MN.ChunkKey(floor(cc / 16), floor(rr / 16))] and m.claim:Dug(rr, cc) then
     np = np + 1
     local p = mp.pins[np]
     p:ClearAllPoints(); p:SetPoint("BOTTOM", mp.content, "TOPLEFT", (cc - mp.c0) + 0.5, -(rr + 1 - mp.r0)); p:SetSize(12 * pz, 12 * pz); p:Show()
   end
   return np
+end
+-- (V3 review) the layers' bands. Each named layer in view has its own band, and so does each Deep while they all
+-- fit the pool (UM.MAP_BANDS); past that the Deeps share a band per group of g (g from MAP_GROUP_STEPS, the groups
+-- on whole multiples of g so a pan keeps them), in the colour of the group's first Deep and named "Deeps 21 to 30"
+-- where it is tall enough, and the cat's own Deep always has a band of its own. Only a band's first and last layer
+-- are asked for, so a deep box builds no layer table for the Deeps inside a group (no cache churn, no garbage).
+UM.MAP_GROUP_STEPS = { 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000 }
+UM.MAP_PIN_SCAN = 256                  -- the Deeps whose chest pin is looked at in a frame (nearest the view's middle)
+UM.MAP_DEEP_LM_C = { -160, 172 }       -- the columns a Deep's landmark room can lie in (MN.DeepLandmark)
+local GROUPT, nGroupT = {}, 0
+local function groupTitle(k0, k1)
+  local key = k0 * 262144 + (k1 - k0)
+  local t = GROUPT[key]
+  if not t then
+    if nGroupT >= 512 then GROUPT, nGroupT = {}, 0 end
+    t = "Deeps " .. UM.Count(k0) .. " to " .. UM.Count(k1); GROUPT[key] = t; nGroupT = nGroupT + 1
+  end
+  return t
+end
+-- one band for layers i0 to i1 (one layer, or a group of Deeps) -> the bands and labels used
+local function placeBand(mp, nb, nl, i0, i1, s, vr0, vr1, top, shade)
+  if nb >= UM.MAP_BANDS then return nb, nl end
+  local lay = MN.Layer(i0)
+  if not lay then return nb, nl end
+  local rtop = lay.top
+  local rbot = i1 == i0 and lay.bottom or (MN.DEEP_TOP + MN.DEEP_ROWS * (i1 - MN.NAMED) - 1)
+  nb = nb + 1
+  local t = mp.bands[nb]
+  local c = lay.color
+  shade = shade or 0.45
+  t:SetColorTexture(c[1] * shade, c[2] * shade, c[3] * shade, 1)
+  t.i0, t.i1, t.rtop, t.rbot = i0, i1, rtop, rbot
+  local r0 = mp.r0
+  local br0 = max(rtop, 0)
+  local br1 = min(rbot, mp.r1)
+  if br1 >= br0 then
+    t:ClearAllPoints(); t:SetPoint("TOPLEFT", mp.content, "TOPLEFT", 0, -(br0 - r0)); t:SetSize(mp.W, br1 - br0 + 1); t:Show()
+  else t:Hide() end
+  -- its name at the middle of what shows of it
+  local mid = (max(rtop, vr0) + min(rbot + 1, vr1)) / 2
+  local y = MAP_TOP + (mid - top) * s
+  if nl < UM.MAP_LABELS and (rbot - rtop + 1) * s >= 10 and y > MAP_TOP + 6 and y < UM.FIELD_H - MAP_BOTTOM - 6 then
+    nl = nl + 1
+    local fs = mp.labels[nl]
+    setText(fs, i1 == i0 and titleOf(i0) or groupTitle(i0 - MN.NAMED, i1 - MN.NAMED))
+    fs:ClearAllPoints(); fs:SetPoint("RIGHT", mp.frame, "TOPRIGHT", -MAP_PAD - 4, -y); fs:Show()
+  end
+  return nb, nl
+end
+local function placeBands(mp, m, L, Lend, s, vr0, vr1, top)
+  local NAMED = MN.NAMED
+  local nb, nl = 0, 0
+  for i = L, min(Lend, NAMED) do nb, nl = placeBand(mp, nb, nl, i, i, s, vr0, vr1, top) end
+  local k0, k1 = max(1, L - NAMED), Lend - NAMED
+  if k1 < k0 then return nb, nl end
+  local room = UM.MAP_BANDS - nb
+  if k1 - k0 + 1 <= room then
+    for k = k0, k1 do nb, nl = placeBand(mp, nb, nl, NAMED + k, NAMED + k, s, vr0, vr1, top) end
+    return nb, nl
+  end
+  -- groups of g Deeps, two bands kept for the cat's own Deep splitting its group
+  local g
+  for _, st in ipairs(UM.MAP_GROUP_STEPS) do
+    if floor((k1 - 1) / st) - floor((k0 - 1) / st) + 1 <= room - 2 then g = st; break end
+  end
+  g = g or ceil((k1 - k0 + 1) / max(1, room - 3))
+  local kc = (m.r >= MN.DEEP_TOP) and (MN.LayerOfRow(m.r) - NAMED) or -1
+  local a = floor((k0 - 1) / g) * g + 1
+  while a <= k1 do
+    local ga, gb = max(a, k0), min(a + g - 1, k1)
+    -- (neighbouring groups a shade apart, since a group of 5 or more always starts on the same theme)
+    local shade = floor((a - 1) / g) % 2 == 0 and 0.45 or 0.33
+    if kc >= ga and kc <= gb then
+      if kc > ga then nb, nl = placeBand(mp, nb, nl, NAMED + ga, NAMED + kc - 1, s, vr0, vr1, top, shade) end
+      nb, nl = placeBand(mp, nb, nl, NAMED + kc, NAMED + kc, s, vr0, vr1, top)
+      if kc < gb then nb, nl = placeBand(mp, nb, nl, NAMED + kc + 1, NAMED + gb, s, vr0, vr1, top, shade) end
+    else
+      nb, nl = placeBand(mp, nb, nl, NAMED + ga, NAMED + gb, s, vr0, vr1, top, shade)
+    end
+    a = a + g
+  end
+  return nb, nl
 end
 -- places the Map for its zoom and pan (the view's middle at mp.vc, mp.vr), showing only what is in view
 function UM.PlaceMap()
@@ -1172,33 +1266,10 @@ function UM.PlaceMap()
     end
     pc.frame:SetShown(on)
   end
-  -- the layers' bands and names in view (a named layer's colour, a Deep's own)
+  -- the layers' bands and names in view (a named layer's colour, a Deep's own): see placeBands
   local L = MN.LayerOfRow(max(0, floor(vr0)))
   local Lend = MN.LayerOfRow(max(0, floor(vr1)))
-  local nb, nl = 0, 0
-  for i = L, Lend do
-    local lay = MN.Layer(i)
-    if lay and nb < UM.MAP_BANDS then
-      nb = nb + 1
-      local t = mp.bands[nb]
-      local c = lay.color
-      t:SetColorTexture(c[1] * 0.45, c[2] * 0.45, c[3] * 0.45, 1)
-      local br0 = max(lay.top, 0)
-      local br1 = min(lay.bottom, mp.r1)
-      if br1 >= br0 then
-        t:ClearAllPoints(); t:SetPoint("TOPLEFT", mp.content, "TOPLEFT", 0, -(br0 - r0)); t:SetSize(mp.W, br1 - br0 + 1); t:Show()
-      else t:Hide() end
-      -- its name at the middle of what shows of it
-      local mid = (max(lay.top, vr0) + min(lay.bottom + 1, vr1)) / 2
-      local y = MAP_TOP + (mid - top) * s
-      if nl < UM.MAP_LABELS and (lay.bottom - lay.top + 1) * s >= 10 and y > MAP_TOP + 6 and y < UM.FIELD_H - MAP_BOTTOM - 6 then
-        nl = nl + 1
-        local fs = mp.labels[nl]
-        setText(fs, titleOf(i))
-        fs:ClearAllPoints(); fs:SetPoint("RIGHT", mp.frame, "TOPRIGHT", -MAP_PAD - 4, -y); fs:Show()
-      end
-    end
-  end
+  local nb, nl = placeBands(mp, m, L, Lend, s, vr0, vr1, top)
   for i = nb + 1, UM.MAP_BANDS do mp.bands[i]:Hide() end
   for i = nl + 1, UM.MAP_LABELS do mp.labels[i]:Hide() end
   mp.nBands, mp.nLabels = nb, nl
@@ -1226,7 +1297,19 @@ function UM.PlaceMap()
   mp.campPin:SetSize(14 * pz, 14 * pz)
   local np = 0
   for _, lm in ipairs(MN.LANDMARKS) do np = mapPin(mp, m, lm, np, vr0, vr1, vc0, vc1, pz) end
-  for i = max(MN.NAMED + 1, L), Lend do local lm = MN.DeepLandmark(i); if lm then np = mapPin(mp, m, lm, np, vr0, vr1, vc0, vc1, pz) end end
+  -- the Deeps' chests: their rooms lie in columns UM.MAP_DEEP_LM_C (MN.DeepLandmark); at most UM.MAP_PIN_SCAN
+  -- Deeps, the ones nearest the view's middle, are looked at a frame
+  if vc1 >= UM.MAP_DEEP_LM_C[1] and vc0 <= UM.MAP_DEEP_LM_C[2] then
+    local a, b = max(MN.NAMED + 1, L), Lend
+    if b - a + 1 > UM.MAP_PIN_SCAN then
+      a = max(a, MN.LayerOfRow(max(0, floor((vr0 + vr1) / 2))) - floor(UM.MAP_PIN_SCAN / 2))
+      b = min(b, a + UM.MAP_PIN_SCAN - 1)
+    end
+    for i = a, b do
+      if np >= UM.MAP_PINS then break end
+      local lm = MN.DeepLandmark(i); if lm then np = mapPin(mp, m, lm, np, vr0, vr1, vc0, vc1, pz) end
+    end
+  end
   for i = np + 1, UM.MAP_PINS do mp.pins[i]:Hide() end
   mp.nPins = np
 end
