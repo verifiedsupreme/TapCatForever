@@ -126,12 +126,16 @@ MN.Miner.Give = function(self, key, n, r, c)
   return give(self, key, n, r, c)
 end
 -- (v2, step 6) each Layer Mastery rank, timed (the waits between things finishing count them)
-S.mastery = {}
+S.mastery, S.masteryInfo = {}, {}
 local mastered = MN.Miner.Mastered
 MN.Miner.Mastered = function(self, L, r, c)
   local before = MN.MasteryRankOf(MN.MasteryBlocks(sv, L))
   mastered(self, L, r, c)
-  if MN.MasteryRankOf(MN.MasteryBlocks(sv, L)) > before then S.mastery[#S.mastery + 1] = S.clock end
+  local after = MN.MasteryRankOf(MN.MasteryBlocks(sv, L))
+  if after > before then
+    S.mastery[#S.mastery + 1] = S.clock
+    S.masteryInfo[#S.masteryInfo + 1] = { S.clock, L, after }
+  end
 end
 -- (v2, step 7) each curio dug, timed: a new one for the Claim Journal, or an Old Curio
 S.curios, S.newCurios = {}, 0
@@ -618,7 +622,24 @@ local function nextBand(b)
   -- tunnels go between the old ones
   b.k = b.k + 1
   local w = 120
-  if 60 + (b.k - 1) / 2 * w > MN.COL_MAX then b.k, b.shift = 0, ((b.shift or 0) + 1) % 2 end
+  -- (the developer's waits) once both passes of the 1,024 columns round the shaft are dug, the tunnels go on east into
+  -- fresh rock (the mine has no edge): before, a layer the bot came back to for a Forge Star had every tunnel dug, and
+  -- it walked the old tunnels at about 9 blocks a minute (one star took two hours)
+  if b.free then
+    b.lo = b.freeAt
+    b.hi = b.lo + w - 1
+    b.freeAt = b.hi + 1
+    b.i, b.dir, b.x = 1, 1, b.lo
+    return
+  end
+  if 60 + (b.k - 1) / 2 * w > MN.COL_MAX then
+    if (b.shift or 0) == 1 then
+      b.free, b.freeAt = true, MN.COL_MAX - 1
+      b.k = b.k - 1
+      return nextBand(b)
+    end
+    b.k, b.shift = 0, ((b.shift or 0) + 1) % 2
+  end
   if b.k % 2 == 1 then b.lo, b.hi = 61 + (b.k - 1) / 2 * w, 60 + (b.k + 1) / 2 * w
   else b.lo, b.hi = -60 - b.k / 2 * w, -61 - (b.k / 2 - 1) * w end
   b.lo, b.hi = max(MN.COL_MIN + 2, min(b.lo, b.hi)), min(MN.COL_MAX - 2, max(b.lo, b.hi))
@@ -1000,6 +1021,7 @@ def progression(seed, cls, args):
     res = {"seed": seed, "clock": S.clock, "dig": S.dig, "walk": S.walk, "camp": S.camp, "idle": S.idle or 0, "visits": S.visits,
            "blocks": S.blocksDug, "secs": S.secs, "log": log, "wall": time.time() - t0,
            "mastery": [S.mastery[i] for i in range(1, len(S.mastery) + 1)],
+           "masteryInfo": [[S.masteryInfo[i][1], S.masteryInfo[i][2], S.masteryInfo[i][3]] for i in range(1, len(S.masteryInfo) + 1)],
            "coins": [(S.coins[i][1], S.coins[i][2], S.coins[i][3]) for i in range(1, len(S.coins) + 1)],
            "stopsPlaced": S.stopsPlaced or 0, "rides": S.rides or 0,
            "pickNames": {i: lua.eval("TapCatForever.MINE.Pick(%d).name" % i) for i in range(1, 40)},
