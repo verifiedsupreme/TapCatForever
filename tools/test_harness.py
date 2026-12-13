@@ -2006,7 +2006,7 @@ TEST = r'''
       TCF.FaireClockDrop = function(self, m) paid[#paid + 1] = "clock"; return origClock(self, m) end
       local raid1 = firstRaid
       cd.adv.tier, cd.adv.stage = raid1, 1
-      cd.adv.chestClock = 1e6
+      cd.adv.chestClock = 0   -- (1.9.1) a raid boss drops its Hoard with an empty clock too
       -- (adv track: first kills now give their own chests, so these are repeat kills)
       cd.adv.cleared[TCF.AdvStageCode(raid1, 1)], cd.adv.cleared[TCF.AdvStageCode(2, 1)] = true, true
       TCF:AdvMobKilled({ name = TCF.TIERS[raid1].bosses[1][1], boss = 1, level = 63 })
@@ -2014,7 +2014,7 @@ TEST = r'''
       cd.adv.chestClock = 1e6
       TCF:AdvMobKilled({ name = "Slark", boss = 1, level = 12 })
       TCF.FaireClockDrop = origClock
-      check(paid[1] == "raid" and paid[2] == "clock" and paid[3] ~= "pouch", "raid bosses drop a Raider's Hoard, zone bosses Prize Tickets: " .. table.concat(paid, ","))
+      check(paid[1] == "raid" and paid[2] == "clock" and paid[3] ~= "pouch", "raid bosses always drop a Raider's Hoard, zone bosses Prize Tickets: " .. table.concat(paid, ","))
       -- trash kills ask Gear.lua for a small find when it has one
       local found = {}
       local origFind = TCF.TrashSmallFind
@@ -2147,7 +2147,7 @@ TEST = r'''
       end
       check(firstClear(firstRaid):find("^raid@"), "the first clear of a raid gives a Raider's Hoard: " .. table.concat(paid, ", "))
       check(firstClear(1):find("^strong@"), "the first clear of a zone gives a Strongbox: " .. table.concat(paid, ", "))
-      adv.tier, adv.stage, adv.chestClock = firstRaid, 1, 1e6
+      adv.tier, adv.stage, adv.chestClock = firstRaid, 1, 0
       TCF:AdvMobKilled({ name = TCF.TIERS[firstRaid].bosses[1][1], boss = 1, level = 63 })
       check(paid[#paid]:find("^raid@"), "an Adventure raid boss's chest is a Raider's Hoard: " .. paid[#paid])
       local nHoardTrips = 0
@@ -2746,8 +2746,8 @@ TEST = r'''
       check(adv.dungeonClock == 0, "a Dungeon Chest resets the dungeon chest clock")
       adv.dungeonClock = TCF.ADV.DUNGEON_CHEST_MIN - 1
       check(not killFinal():find("dungeon@", 1, true), "no Dungeon Chest before the clock passes its minimum: " .. table.concat(paid, ", "))
-      check(TCF.ADV.DUNGEON_CHEST_MIN >= 3600 and TCF.ADV.DUNGEON_CHEST_RAMP > 0 and TCF.ADV.DUNGEON_CHEST_MIN < TCF.ADV.RAID_CHEST_MIN,
-        "the dungeon chest clock: at least an hour, shorter than the raid clock")
+      check(TCF.ADV.DUNGEON_CHEST_MIN >= 3600 and TCF.ADV.DUNGEON_CHEST_RAMP > 0 and TCF.ADV.RAID_CHEST_MIN == nil,
+        "the dungeon chest clock: at least an hour (raids have no clock: every raid boss drops a Hoard)")
       adv.dungeonClock = TCF.ADV.DUNGEON_CHEST_MIN + TCF.ADV.DUNGEON_CHEST_RAMP
       check(killFinal() == "dungeon@The Deadmines finished" and adv.dungeonClock == 0, "a repeat clear on a full clock gives one: " .. table.concat(paid, ", "))
       -- only the final boss: other dungeon bosses roll the usual clock drop (1.8.0: Prize Tickets)
