@@ -61,7 +61,7 @@
 - Every curio remembers which of your cats found it, the row, the layer and the day.
 - The first full set on a page puts a shelf in your camp's Curio Cabinet with the four pieces on it. The cabinet stands west of the camp once you have a full set, and clicking it shows its shelves. The second full set on a page gives your camp that place's Curio Stand, with its rare Relic on top, and the third gives your pick a new finish in that place's colours. Sets never give TapCoins.
 - A curio your Journal has already becomes an Old Curio in the digging cat's Bag. The Mason's Bench makes a Display Case and a Grand Display Case from them, for your camp.
-- When a kind of Deep comes round again, its curios come back in a new finish, Gilded, then Frosted, then Ember, each on a page of its own.
+- When a kind of Deep comes round again, its curios come back in a new finish, Gilded, then Frosted, then Ember, each on a page of its own. The stand, the Wonder and the pick finish from such a page come in that colour too, so each one looks new.
 - Every layer and every Deep hides one Wonder near the mine mouth's columns: a big find several blocks wide, such as the Giant Mole Skeleton in the Topsoil or the Sunken Ship's Bell in the Flooded Deadmines. Its blocks glint gold in your light, and as you dig them out you see it in the wall behind. Dig its last block and it goes into your Journal and stands in your camp as decor.
 - The Journal's last tab, the Claim Log, writes your finds down in plain lines, such as "Day 47. Your Mage cat broke into the Magma Halls."
 - The Pick Ladder shows the curio set you are closest to finishing, and its button opens the Journal.
@@ -979,7 +979,7 @@ The bot now digs over to every curio sparkle its light shows (as a player would;
 
 - **One every 3.8 to 3.9 minutes**, the proposal's "every 3 to 5 minutes". By the Shadowforge Pick (seed 1) every one of the 84 curios of the seven 1.9.0 layers is in the Journal; the rest of the 520 are Old Curios (about 440, enough for many display cases).
 - **The pace barely moves**: the detours cost a little digging. Seed 1's Shadowforge Pick at 31.3 h (step 6: 31.5 h); the Dwarven Pick at 12.3, 12.9 and 12.8 h and the Titan-Forged Pick at 20.4, 20.9 and 20.8 h (step 6's means: 12.4 and 20.5 h). Seeds 2 and 3 were run to 25 hours: the 33-hour run of the two did not finish within 50 minutes of wall time (the same slow stretch after the Shadowforge Pick the step 6 notes saw with the careful bot).
-- `test_mine_journal.py` measures it too, with a simple tunnel that digs over to every sparkle within 3 cells: one every 1.7 to 2 minutes at the bot's 1,140 blocks an hour (no camp visits or walking in it).
+- `test_mine_journal.py` measures it too, with a simple tunnel that digs over to every sparkle in a new player's light (`Miner:LightRadius()`, 3 cells): one every 1.7 to 2 minutes at the bot's 1,140 blocks an hour (no camp visits or walking in it).
 
 #### Where steps 7 and 9 differ from the proposal, and why
 
@@ -994,6 +994,16 @@ The bot now digs over to every curio sparkle its light shows (as a player would;
 - **About 170 icons**: 186 cells (168 curios, the Journal, a Lore page, an Old Curio, a stand, 14 Wonder pictures), plus the big Wonders in `wonders.tga`.
 - **"7 server days"** counts whole days of the server's clock (`GetServerTime() / 86400`); digging a block also marks the day.
 - **Finish pages after Ember** come round again: Gilded with a numeral ("Gilded Glass Snail II").
+
+#### Review fixes (steps 7 and 9)
+
+- **A Journal finish is drawn on the pick.** `UM.TintPick` only drew the pick again when `pick * 4096 + fin.n` changed, and a Journal finish has no `n`, so it counted as no finish: the third full set's reward never showed, and going from a Journal finish to none left it drawn. It now keeps the pick and the finish's id (a star finish's number, a Journal finish's key, `"j:3"`) and draws again when either changes.
+- **One card at a time.** The Journal (level +44) sat over the camp card (+42) and the Map (+40), and `UM.OpenCamp` and `UM.OpenMap` did not close it, so Go to camp and Map opened behind it (and the wheel went to the hidden camp). The camp, the Map, the Journal and the welcome back card (`UM.ShowWelcome`, new `UM.HideWelcome`) now each close the others. While the welcome back card is up, the playfield under it takes no clicks and shows no readout or hint (`UM.Press`, `UM.UpdateHover`, `UM.HintNow`).
+- **"Something is buried in this rock." comes first in the readout.** The readout line does not wrap, and at the end of a long readout beside a hint it was cut off. The Wonder's line ("Part of something big is buried here.") moved first too.
+- **A Wonder in the camp fits its slot.** It was 1.5 cells wide with the slots one column apart, so it covered its neighbours; it now fits its own cell, its long side the cell's width.
+- **A finish page's pick finish takes the round's tint** (`MN.JournalFinishDef`): the head in the tint (two thirds), the edge and marks halfway between the place's colour and the tint, and a little more glow each time round. "Gilded Titan Script" no longer looks like "Titan Script".
+- **The Claim Log's repair** trims an over-long log in one pass (it removed the first line again and again, slow for an edited save of many thousand lines).
+- **Tests** (`test_mine_journal.py`): the check on a curio's cell could never fail (it now checks the cell says which curio it is and the cell beside it has none); new checks that the Journal finishes are drawn on the pick in turn (`UM.v.finWorn`, the edge shown) and a Gilded page's finish differs from the plain one, and that the four cards close each other and the card blocks the playfield under it; the curio rate uses the cat's own light radius; a leftover empty loop is gone.
 
 #### Needs your OK
 
