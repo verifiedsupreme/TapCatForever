@@ -3,6 +3,8 @@
 see test_harness.py): a bot plays the mine the way a player does and the clock counts its active time.
 
   python3 tools/mine_sim.py [--seeds 1,2,3] [--class MAGE] [--hours 40] [--overhead 25] [--click 3] [--player 1] [--trace] [--nocurios]
+                            [--nostars] [--nostops] [--json out.json]
+  python3 tools/mine_sim.py --report a.json,b.json        (the summary of runs kept with --json)
       The progression run, one per seed. The bot:
         - digs with single clicks (one click is one swing, as holding is), walks, climbs and falls with the
           real Miner (Mine.lua), so walking, climbing, ladders and falls cost the real time;
@@ -19,6 +21,11 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
           when the game dropped the label: a block now just takes its real swings);
         - (v2, step 7) digs over to every Claim Journal curio whose sparkle its light shows (--nocurios: it leaves them),
           and counts the curios it digs up (a new one for the Journal, or an Old Curio);
+        - (V7, the balance pass) plays on past the Shadowforge Pick: the Deep Anvil, the Magmaforged Pick, the Core
+          Splitter and the Deep picks (NEXT has no end), digging in the Deeps down to two under its pick's home; reforges
+          Forge Stars at the proposal's pace (9 with the Shadowforge Pick, then every retired pick's three in the stretch
+          after it; --nostars: none); keeps a Cart Stop where each stretch of tunnels starts and rides to the one nearest
+          a far target (--nostops: none); counts Layer Mastery ranks, the layer TapCoins and the save's size;
         - works toward the goal the NEXT card shows (MN.NextGoal): it digs in the layer that gives the
           goal's slowest good fastest, goes to camp (Go to camp, 2 s) once the Bag can finish it,
           refines what it needs ("Make all" a recipe), hands it in and goes Back to the face (2 s);
@@ -30,9 +37,12 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
           share p of the ore, seams and gems its light shows (fixed per cell), and spends (1 - p) more time
           on top of all it does (stopping, looking around). The notes quote p = 1 (the careful bot) and
           p = 0.85 (a typical player).
-      Prints the active time (and days at 40 minutes a day) of each goal, pick, upgrade and new layer,
+      Prints the active time (and days at 40 minutes a day) of each goal, pick, upgrade, Forge Star and new layer,
       and the Trade Gold the dug goods sell for, in seconds of the cat's income per active second
-      (design 7.3 had about a third; since the selling cap, about 0.04 to 0.05 at the start).
+      (design 7.3 had about a third; since the selling cap, about 0.03 at the start and 0.6 in the Deeps); then each
+      pick's stretch, the waits between things finishing, the curios, the TapCoins, a model of the Deep picks past
+      the run (fitted to its Deeps 2 to 6) and the save. A run to Deep 5 (about 90 active hours) takes 20 to 40
+      minutes of wall time.
 
   python3 tools/mine_sim.py --sell [--seeds 1,2] [--minutes 20]
       For each pick: a bot with that pick (no upgrades) strip-mines its home layer for --minutes and
@@ -40,7 +50,7 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
       goods sell for per active second, raw and with everything that can be smelted, fired or cut
       sold as bars and goods (1.25 x what went in).
 
-  python3 tools/mine_sim.py --layers [--seeds 1,2] [--minutes 15]
+  python3 tools/mine_sim.py --layers [--seeds 1,2] [--minutes 15] [--picks 1-8]
       (v2, deeper layers sell for more) For each pick, with no upgrades and with every upgrade (a full
       Whetstone, Helmet Lamp and Strong Haft): the bot strip-mines each layer from the Topsoil down to the
       pick's home for --minutes. Prints blocks a minute and what the dug goods sell for (x the cat's income
@@ -49,7 +59,9 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
       the Magma Halls and the Molten Core too, and each pick one layer past its home. MN.SELL_LAYER is set
       from this (the developer's final call, "deeper pays more, capped"): home at least as much as any layer
       above that takes two swings or more for all eight picks, and nothing over about 3 times income at any
-      depth (the Core Splitter at home with every upgrade is the top).
+      depth (the Core Splitter at home with every upgrade is the top). (V7) --picks a-b: any picks, the Deep picks
+      too, each in the layers from nine above its home to one under it, with the best multi-swing and one-swing
+      layer above.
 
 The first two modes take about a minute a seed, --layers about 30 s a seed.
 """
@@ -106,9 +118,20 @@ if curioFound then
     if MN.JournalCount(sv) > before then S.newCurios = S.newCurios + 1 end
   end
 end
+-- (V7) the layer TapCoins paid, timed (the endless part's TapCoins: the Magma Halls, the Molten Core and the Deeps)
+S.coins = {}
+local payLayer = T.MinePayLayer
+if payLayer then
+  T.MinePayLayer = function(TT, L)
+    local paid = payLayer(TT, L)
+    if paid and paid > 0 then S.coins[#S.coins + 1] = { S.clock, L, paid } end
+    return paid
+  end
+end
 local function note(what)
   S.log[#S.log + 1] = { t = S.clock, what = what, blocks = sv.stats.blocks, secs = S.secs, pick = sv.up.pick, ore = S.ore, gems = S.gems,
-    walk = S.walk, dig = S.dig, camp = S.camp }
+    walk = S.walk, dig = S.dig, camp = S.camp, stars = MN.StarTotal(sv), kb = MN.SaveSize(sv) / 1024, rides = S.rides,
+    stops = MN.StopCount(sv) }
   if O.trace then print(string.format("%7.1f min  %s", S.clock / 60, what)) end
 end
 
@@ -127,9 +150,18 @@ local function run()
   end
   m:PopEvents()
 end
+-- (V7) the layers the bot looks at: the named ones, and the Deeps down to two under its pick's home
+local function lastL()
+  local p = MN.Pick(sv.up.pick) or MN.PICKS[1]
+  return max(#MN.LAYERS, p.home + 2)
+end
 local function reachLog()
-  for L = 2, #MN.LAYERS do
-    if sv.reached[L] and not S.made["layer" .. L] then S.made["layer" .. L] = true; note("reached layer " .. L .. " " .. MN.LAYERS[L].name) end
+  local deep = MN.LayerOfRow(max(0, tonumber(sv.stats.deepest) or 0)) + 1
+  for L = 2, max(#MN.LAYERS, deep) do
+    if sv.reached[L] and not S.made["layer" .. L] then
+      S.made["layer" .. L] = true
+      if L > MN.NAMED then note("reached Deep " .. (L - MN.NAMED)) else note("reached layer " .. L .. " " .. MN.LAYERS[L].name) end
+    end
   end
 end
 -- one click a swing until the block next to the cat is open
@@ -202,7 +234,9 @@ end
 local function plan(tr, tc, margin)
   local r0, c0 = m.r, m.c
   local rlo, rhi = max(-1, min(r0, tr) - margin), min(MN.KEY_ROW_MAX, max(r0, tr) + margin)
-  local clo, chi = max(MN.COL_MIN, min(c0, tc) - margin), min(MN.COL_MAX, max(c0, tc) + margin)
+  -- (V7) the endless width: the window is clamped to what the keys hold (MN.COL_MIN / MAX are the 1.9.0 box, and a
+  -- target past them folded onto the cat's own cell: an endless loop that never moved the clock)
+  local clo, chi = max(MN.KEY_COL_MIN, min(c0, tc) - margin), min(MN.KEY_COL_MAX, max(c0, tc) + margin)
   local nc = chi - clo + 1
   local size = (rhi - rlo + 1) * nc
   for i = 1, size do dist[i], prev[i], done[i] = huge, nil, nil end
@@ -279,7 +313,7 @@ local function wanted(r, c)
   if k == "rock" and d.drop and (d.key == "clay" or d.key == "gravel") and S.want[d.drop[1]] then return diggable(r, c) end
   return false
 end
-local function key(r, c) return r * 2000 + c end
+local function key(r, c) return MN.CellKey(r, c) end   -- (V7) the endless width: a cell key with no clash
 -- the nearest wanted cell in the light, or nil
 local function spot()
   local lr = m:LightRadius()
@@ -326,12 +360,18 @@ local function follow(n, watch)
   end
   return true
 end
--- to (tr, tc), through the rock where needed; long ways go through the camp (Go to camp is free)
+-- to (tr, tc), through the rock where needed; long ways go through the camp (Go to camp is free), or (V7) a ride to the
+-- Cart Stop nearest the target
+local rideNear
 local function goTo(tr, tc)
+  local rode = false
   for _ = 1, 30 do
     if m.r == tr and m.c == tc then return true end
+    -- (V7) one ride a trip at most, and no Go to camp after it
+    if not rode then rode = rideNear(tr, tc) end
+    if m.r == tr and m.c == tc then return true end
     local far = abs(tr - m.r) + abs(tc - m.c)
-    if far > 60 and tr < m.r - 10 then
+    if far > 60 and tr < m.r - 10 and not rode then
       m:GoCamp(); run()
     end
     local wr, wc = tr, tc
@@ -356,8 +396,29 @@ local function goTo(tr, tc)
 end
 
 ---------------------------------------------------------------- the goal's needs: the Bag expanded through the camp's recipes
-local MADE = {}
-for _, r in ipairs(MN.REFINE) do MADE[r.out] = MADE[r.out] or {}; table.insert(MADE[r.out], r) end
+local MADE0 = {}
+for _, r in ipairs(MN.REFINE) do MADE0[r.out] = MADE0[r.out] or {}; table.insert(MADE0[r.out], r) end
+-- (V7) the Deeps' recipes are made when first asked for: a Deep's bars from its ore, and Cut Stone from the stone of
+-- every Deep down to the one under the pick's home
+local MADE = setmetatable({}, { __index = function(_, mat)
+  local l = MADE0[mat]
+  local k, kind = MN.DeepOf(mat)
+  if k and kind == "bar" then return { MN.REFINE_BY_KEY["bar_d" .. k] } end
+  if mat == "mn_cutstone" then
+    local deep = lastL() - MN.NAMED
+    if deep < 1 then return l end
+    S.cutCache = S.cutCache or {}
+    local c = S.cutCache[deep]
+    if not c then
+      c = {}
+      for _, r in ipairs(l) do c[#c + 1] = r end
+      for d = 1, deep do c[#c + 1] = MN.REFINE_BY_KEY["cut_d" .. d] end
+      S.cutCache[deep] = c
+    end
+    return c
+  end
+  return l
+end })
 local function copyBag()
   local t = {}
   for k, v in pairs(bag()) do t[k] = v end
@@ -405,23 +466,34 @@ produce = function(vb, short, steps, mat, n, depth)
   end
 end
 -- what a cost (mat -> n, after what was handed in) still needs: short (raw goods missing), steps (recipes to make)
+-- (V7) the cost's goods in a fixed order (MN.MATS keeps only the fixed list: a Deep's goods are made when asked for)
+local ORDER = {}
+for i, mm in ipairs(MN.MATS) do ORDER[mm.key] = i end
+local keys = {}
+local function costKeys(cost)
+  local n = 0
+  for k in pairs(cost) do n = n + 1; keys[n] = k end
+  for i = n + 1, #keys do keys[i] = nil end
+  table.sort(keys, function(a, b)
+    local x, y = ORDER[a] or 1e6, ORDER[b] or 1e6
+    if x ~= y then return x < y end
+    return a < b
+  end)
+  local out = {}
+  for i = 1, n do out[i] = keys[i] end
+  return out
+end
 local function expand(cost, vb, pkey)
   local short, steps = {}, {}
-  for _, mm in ipairs(MN.MATS) do
-    local n = cost[mm.key]
-    if n then
-      n = n - (pkey and MN.Paid(sv, pkey, mm.key) or 0)
-      if n > 0 and not MADE[mm.key] then take(vb, short, mm.key, n) end
-    end
+  local ks = costKeys(cost)
+  for _, k in ipairs(ks) do
+    local n = cost[k] - (pkey and MN.Paid(sv, pkey, k) or 0)
+    if n > 0 and not (MN.MAT[k] and MADE[k]) then take(vb, short, k, n) end
   end
-  for _, mm in ipairs(MN.MATS) do
-    local n = cost[mm.key]
-    if n then
-      n = n - (pkey and MN.Paid(sv, pkey, mm.key) or 0)
-      if n > 0 and MADE[mm.key] then produce(vb, short, steps, mm.key, n, 0) end
-    end
+  for _, k in ipairs(ks) do
+    local n = cost[k] - (pkey and MN.Paid(sv, pkey, k) or 0)
+    if n > 0 and MN.MAT[k] and MADE[k] then produce(vb, short, steps, k, n, 0) end
   end
-  for k, n in pairs(cost) do if not MN.MAT[k] then take(vb, short, k, n) end end
   return short, steps
 end
 local function empty(t) return next(t) == nil end
@@ -440,7 +512,8 @@ local function layerRates(L)
     local d = BLOCKS[MN.B[rw[1]]]
     local f = rw[2] / wsum
     tR = tR + f * (MN.Hits(MN.BlockH(d.id, mid, L), power) * swing + 0.15)
-    rockY[d.drop[1]] = (rockY[d.drop[1]] or 0) + f * d.drop[2]
+    local dk = MN.DropKey(d, L)   -- (V7) a Deep's rock drops that Deep's own stone
+    rockY[dk] = (rockY[dk] or 0) + f * d.drop[2]
     if d.drop2 then rockY[d.drop2[1]] = (rockY[d.drop2[1]] or 0) + f * d.drop2[2] end
     if d.extra then rockY[d.extra[1]] = (rockY[d.extra[1]] or 0) + f * d.extra[2] end
   end
@@ -456,7 +529,7 @@ local function layerRates(L)
   end
   for _, o in ipairs(lay.ores) do
     local d = BLOCKS[MN.B[o[1]]]
-    feature(d.id, o[2], { [d.drop[1]] = 1.38, [lay.stone] = MN.ORE_STONE })
+    feature(d.id, o[2], { [MN.DropKey(d, L)] = 1.38, [lay.stone] = MN.ORE_STONE })
   end
   for _, o in ipairs(lay.seams) do
     local d = BLOCKS[MN.B[o[1]]]
@@ -475,17 +548,18 @@ local function chooseLayer(short)
   local rates, tRs = {}, {}
   -- a layer whose rock is too slow for the pick (the bot's own rule, at its middle row) is not a place to dig
   local hardAt = {}
-  for L = 1, #MN.LAYERS do
+  local top = lastL()
+  for L = 1, top do
     local power = m:Power(L)
     rates[L], tRs[L] = layerRates(L)
-    local lay = MN.LAYERS[L]
+    local lay = MN.Layer(L)
     local id, mid = MN.B[lay.rock[1][1]], math.floor((lay.top + lay.bottom) / 2)
     hardAt[L] = tooSlow(id, mid, L, MN.Hits(MN.BlockH(id, mid, L), power))
   end
   local worst, wL, wGood = -1, nil, nil
   for g, n in pairs(short) do
     local bL, bR = nil, 0
-    for L = 1, #MN.LAYERS do
+    for L = 1, top do
       local rr = rates[L][g] or 0
       if rr > bR * 1.05 and not hardAt[L] then bL, bR = L, rr end
     end
@@ -537,6 +611,7 @@ local function nextBand(b)
   end
 end
 -- one step on the tunnel: the cell the head goes to next
+local placeStop   -- (V7, below)
 local function tunnelStep()
   local b = bandFor(S.layer)
   local row = b.rows[b.i]
@@ -550,9 +625,115 @@ local function tunnelStep()
   end
   local ok, why = goTo(row, b.x)
   if why == "spot" then return end
+  if ok then placeStop() end
   -- stuck (lava, bedrock): skip the cell
   if not ok then S.stuck = (S.stuck or 0) + 1 end
   b.x = b.x + b.dir
+end
+
+---------------------------------------------------------------- (V7) Forge Stars: the goal is a star while the bot is behind its quota
+-- The proposal's pace model: the first six retired picks' 18 stars come half in the Magmaforged Pick's stretch and half
+-- in the Core Splitter's; from then on every retired pick's three stars are reforged in the stretch after it. So with
+-- the Shadowforge Pick in hand the bot reforges 9 stars, and from the Magmaforged Pick on every star of its retired picks.
+-- O.stars = false leaves the stars alone.
+local function starQuota(cur)
+  if cur <= 5 then return 0 end
+  if cur == 6 then return 9 end
+  return MN.STARS_PER_PICK * (cur - 1)
+end
+local function goal()
+  if O.stars ~= false and MN.CampLevel(sv, "anvil") >= 1 then
+    local _, cur = MN.PickOf(sv)
+    if MN.StarTotal(sv) < starQuota(cur) then
+      local i, j = MN.NextStar(sv)
+      local def = i and MN.StarDef(i, j)
+      if def then return def.name, def.cost, def.pkey end
+    end
+  end
+  local name, cost, _, _, pkey = MN.NextGoal(sv)
+  return name, cost, pkey
+end
+
+---------------------------------------------------------------- (V7) Cart Stops: once the Deep Anvil stands the bot keeps one where each stretch of
+-- tunnels starts (up to MN.STOP_MAX; when all are out it picks up the one it used longest ago), pays for them from what the
+-- Bag has left over the next goal, and rides to the stop nearest a far target first. O.stops = false leaves them alone.
+S.stopUsed, S.stopsPlaced, S.rides = {}, 0, 0
+local function stopsOn() return O.stops ~= false and MN.StopsOpen(sv) end
+local function nearestStop(tr, tc)
+  local best, bi = huge, nil
+  for i = 1, MN.StopCount(sv) do
+    local r, c = MN.StopAt(sv, i)
+    if r and MN.StopHeld(m, i) then
+      local d = abs(r - tr) + abs(c - tc)
+      if d < best then best, bi = d, i end
+    end
+  end
+  return bi, best
+end
+rideNear = function(tr, tc)
+  if not stopsOn() or m.r < 0 then return false end
+  local far = abs(tr - m.r) + abs(tc - m.c)
+  if far <= 60 then return false end
+  if S.noRide and S.clock < S.noRide then return false end
+  local i, d = nearestStop(tr, tc)
+  -- only a stop near the target (each stretch of tunnels has one where it starts): from a stop far off the bot could
+  -- find no way on through still lava and ride back there again and again
+  if not i or d > 150 or d + 30 >= far then return false end
+  -- (the camp is nearer the target: goTo's Go to camp does better)
+  if tr < m.r - 10 and abs(tr + 1) + abs(tc - MN.CAMP_COL) <= d then return false end
+  local r, c = MN.StopAt(sv, i)
+  S.stopUsed[MN.CellKey(r, c)] = S.clock
+  if not m:Ride(i) then return false end
+  run()
+  S.rides = S.rides + 1
+  return true
+end
+
+-- a stop where the cat stands when none is within 80 cells (the oldest picked up first when all are out)
+placeStop = function()
+  if not stopsOn() or m.r < 0 or m:Busy() then return end
+  local i, d = nearestStop(m.r, m.c)
+  if i and d <= 80 then return end
+  if not m:Supported(m.r, m.c) or cl:Item(m.r, m.c) or cl:Ladder(m.r, m.c) then return end
+  local mats, cost = bag(), MN.STOP.cost
+  for k, n in pairs(cost) do if (mats[k] or 0) < n then return end end
+  if MN.StopCount(sv) >= MN.STOP_MAX then
+    local oi, ot = nil, huge
+    for j = 1, MN.StopCount(sv) do
+      local r, c = MN.StopAt(sv, j)
+      local t = S.stopUsed[MN.CellKey(r, c)] or 0
+      if t < ot then oi, ot = j, t end
+    end
+    local r, c = MN.StopAt(sv, oi)
+    local fr, fc = m.r, m.c
+    if not m:Ride(oi) then return end
+    run()
+    m:PickUp(r, c)
+    S.clock = S.clock + O.click
+    m:BackToFace(); run()
+    if m.r ~= fr or m.c ~= fc then return end
+  end
+  if m:Place("stop", m.r, m.c) then
+    S.stopsPlaced = S.stopsPlaced + 1
+    S.stopUsed[MN.CellKey(m.r, m.c)] = S.clock
+    S.clock = S.clock + O.click
+  end
+end
+-- at the camp: a stop's goods made from what the Bag has over the next goal, when the Bag can't pay for one
+local function stopKit()
+  if not stopsOn() then return 0 end
+  local mats, c = bag(), MN.STOP.cost
+  local ok = true
+  for k, n in pairs(c) do if (mats[k] or 0) < n then ok = false end end
+  if ok then return 0 end
+  local vb = copyBag()
+  local _, cost, gkey = goal()
+  if cost then expand(cost, vb, gkey) end
+  local short, steps = expand(c, vb)
+  if not empty(short) then return 0 end
+  local t = 0
+  for _, st in ipairs(steps) do if T:MineRefine(st[1], st[2]) > 0 then t = t + O.click end end
+  return t
 end
 
 ---------------------------------------------------------------- the camp: refine, hand in, upgrades
@@ -570,12 +751,13 @@ local function campVisit(pkey, steps)
     done = d
     t = t + O.click
   end
+  t = t + stopKit()
   S.clock, S.camp = S.clock + t, S.camp + t
   return done
 end
 local function upgradeNext()
   -- the next rank of each upgrade line that the Bag pays for on top of the next goal
-  local name, cost, _, _, gkey = MN.NextGoal(sv)
+  local name, cost, gkey = goal()
   for _, u in ipairs(MN.UPGRADES) do
     local rank = MN.RankOf(sv, u.key) + 1
     local pkey = u.pkeys[rank]
@@ -608,11 +790,13 @@ end
 
 ---------------------------------------------------------------- the progression run
 local function stoneRecipe(L)
-  local st = MN.LAYERS[max(2, L)].stone
+  local lay = MN.Layer(max(2, L))
+  if lay.deep then return MN.REFINE_BY_KEY["cut_d" .. lay.deep] end
+  local st = lay.stone
   for _, r in ipairs(MN.REFINE) do if r.out == "mn_cutstone" and r.ins[st] then return r end end
 end
 local function think()
-  local name, cost, _, _, pkey = MN.NextGoal(sv)
+  local name, cost, pkey = goal()
   if not name then return nil end
   S.stoneRecipe = stoneRecipe(S.layer or 2)
   local short, steps = expand(cost, copyBag(), pkey)
@@ -671,17 +855,28 @@ function SIM_RUN()
         m.r, m.c, S.layer, sv.stats.blocks, 100 * (S.dig - (S.hDig or 0)) / 3600, 100 * (S.walk - (S.hWalk or 0)) / 3600))
       S.hDig, S.hWalk = S.dig, S.walk
     end
+    -- (V7) a watchdog for a loop that never moves the clock: the cell it was after is left alone, and a fresh stretch
+    if S.clock ~= S.stillT then S.stillT, S.still = S.clock, 0 else S.still = (S.still or 0) + 1 end
+    if S.still > 500 then
+      S.stalls = (S.stalls or 0) + 1
+      local sr, sc = spot()
+      if sr then S.ignore[key(sr, sc)] = true end
+      S.still = 0
+      if S.stalls % 5 == 0 then nextBand(bandFor(S.layer)); m:GoCamp(); run() end
+    end
     -- a watchdog: five minutes without a block dug (a bot that lost its way) starts a fresh stretch of tunnels
     if sv.stats.blocks ~= S.wdBlocks then S.wdBlocks, S.wdT = sv.stats.blocks, S.clock
     elseif S.clock - (S.wdT or 0) > 300 then
       S.watchdog = (S.watchdog or 0) + 1
       S.wdT = S.clock
+      S.noRide = S.clock + 600   -- (V7) no rides for ten minutes: walk from the camp as before the stops
       nextBand(bandFor(S.layer))
       m:GoCamp(); run()
     end
     local r, c = spot()
     if r then
       local n = plan(r, c, 2)
+      if n == 0 and (r ~= m.r or c ~= m.c) then n = nil end
       local ok, why
       if n then ok, why = follow(n) end
       if O.debugFrom and S.clock > O.debugFrom then print(string.format("  %.3f h spot %d,%d (%s) from %d,%d: %s %s %s", S.clock / 3600, r, c, BLOCKS[cl:Cell(r, c)].key, m.r, m.c, tostring(n), tostring(ok), tostring(why))) end
@@ -698,6 +893,7 @@ function SIM_RUN()
     end
     reachLog()
   end
+  note("end")
   S.blocksDug = sv.stats.blocks
   return S
 end
@@ -717,6 +913,7 @@ function SIM_SELL(pick, minutes, L, whet, lamp, haft)
     local r, c = spot()
     if r then
       local n = plan(r, c, 2)
+      if n == 0 and (r ~= m.r or c ~= m.c) then n = nil end
       if not (n and follow(n)) then S.ignore[key(r, c)] = 9 end
     else
       tunnelStep()
@@ -739,12 +936,13 @@ def lua_table_to_dict(t):
     return {k: lua_table_to_dict(t[k]) for k in keys}
 
 
-def new_bot(seed, cls, overhead=25, click=3, hours=40, trace=False, lua=None, player=1.0, skip=None, nocurios=False):
+def new_bot(seed, cls, overhead=25, click=3, hours=40, trace=False, lua=None, player=1.0, skip=None, nocurios=False, stars=True, stops=True):
     """A fresh addon (or the given one) with the bot loaded: lua.globals().SIM_RUN() / SIM_SELL(...).
     skip: the bot's skip rule (times the swings of the layer's own pick; 1e9 digs whatever it sees)."""
     lua = lua or H.load_addon()
     lua.execute("math.randomseed(%d)" % seed)
     o = {"seed": seed, "class": cls, "overhead": overhead, "click": click, "hours": hours, "player": player, "nocurios": nocurios,
+         "stars": stars, "stops": stops,
          "trace": trace, "debugFrom": float(os.environ.get("MINE_SIM_DEBUG", 0)) * 3600 or None}
     if skip is not None:
         o["skip"] = skip
@@ -759,15 +957,19 @@ PICKS = ["Old Kobold Pick", "Miner's Pick", "Tunneler's Pick", "Dwarven Pick", "
 
 
 def progression(seed, cls, args):
-    lua = new_bot(seed, cls, args["overhead"], args["click"], args["hours"], args["trace"], player=args["player"], nocurios=args.get("nocurios", False))
+    lua = new_bot(seed, cls, args["overhead"], args["click"], args["hours"], args["trace"], player=args["player"], nocurios=args.get("nocurios", False),
+                  stars=not args.get("nostars"), stops=not args.get("nostops"))
     t0 = time.time()
     S = lua.globals().SIM_RUN()
     log = [lua_table_to_dict(S.log[i]) for i in range(1, len(S.log) + 1)]
     res = {"seed": seed, "clock": S.clock, "dig": S.dig, "walk": S.walk, "camp": S.camp, "idle": S.idle or 0, "visits": S.visits,
            "blocks": S.blocksDug, "secs": S.secs, "log": log, "wall": time.time() - t0,
            "mastery": [S.mastery[i] for i in range(1, len(S.mastery) + 1)],
+           "coins": [(S.coins[i][1], S.coins[i][2], S.coins[i][3]) for i in range(1, len(S.coins) + 1)],
+           "stopsPlaced": S.stopsPlaced or 0, "rides": S.rides or 0,
+           "pickNames": {i: lua.eval("TapCatForever.MINE.Pick(%d).name" % i) for i in range(1, 40)},
            "curios": [S.curios[i] for i in range(1, len(S.curios) + 1)], "newCurios": S.newCurios,
-           "stuck": S.stuck or 0, "watchdog": S.watchdog or 0, "miss": S.miss or 0, "nopath": S.noPath or 0, "spotint": S.spotInt or 0, "fail": S.fail or 0}
+           "stuck": S.stuck or 0, "watchdog": S.watchdog or 0, "stalls": S.stalls or 0, "miss": S.miss or 0, "nopath": S.noPath or 0, "spotint": S.spotInt or 0, "fail": S.fail or 0}
     return res
 
 
@@ -794,6 +996,11 @@ def main():
         elif a == "--player": args["player"] = float(argv[i + 1]); i += 1
         elif a == "--trace": args["trace"] = True
         elif a == "--nocurios": args["nocurios"] = True
+        elif a == "--nostars": args["nostars"] = True
+        elif a == "--nostops": args["nostops"] = True
+        elif a == "--json": args["json"] = argv[i + 1]; i += 1
+        elif a == "--report": args["report"] = argv[i + 1].split(","); i += 1
+        elif a == "--picks": args["picks"] = tuple(int(x) for x in argv[i + 1].split("-")); i += 1
         elif a == "--sell": args["sell"] = True
         elif a == "--layers": args["layers"] = True; args["minutes"] = 15.0 if "--minutes" not in argv else args["minutes"]
         else:
@@ -803,6 +1010,15 @@ def main():
         return layers_mode(args)
     if args["sell"]:
         return sell_mode(args)
+    if args.get("report"):
+        import json
+        results = []
+        for f in args["report"]:
+            for r in json.load(open(f)):
+                r["pickNames"] = {int(k): v for k, v in r["pickNames"].items()}
+                results.append(r)
+        report(results, args)
+        return 0
     day = 40 * 60
     results = []
     for seed in args["seeds"]:
@@ -822,11 +1038,45 @@ def main():
             print("   %s  day %3d  %-40s%s" % (fmt_t(t), int(t // day) + 1, e["what"], seg))
             prev = e
         print("   the dug goods sell for %.2f x the cat's income per active second, on average" % (r["secs"] / max(1, r["clock"])))
+    if args.get("json"):
+        import json
+        json.dump(results, open(args["json"], "w"))
+    report(results, args)
+    return 0
+
+
+def pick_times(r):
+    """{pick index: active seconds when it was made} (the Old Kobold Pick at 0)"""
+    names = r["pickNames"]
+    out = {1: 0.0}
+    for e in r["log"]:
+        if e["what"].startswith("built "):
+            nm = e["what"][6:]
+            for i, n in names.items():
+                if n == nm and i not in out:
+                    out[i] = e["t"]
+    return out
+
+
+def gaps_of(times):
+    times = sorted(times)
+    g = sorted(b - a for a, b in zip(times, times[1:]))
+    if not g:
+        return None
+    return g[len(g) // 2], g[int(len(g) * 0.9)], g[-1]
+
+
+def report(results, args):
+    day = 40 * 60
     # the summary the notes quote
     keys = ["built Clay Furnace", "built Miner's Pick", "reached layer 3 The Flooded Deadmines", "built Tunneler's Pick",
             "reached layer 4 Silver Stream Mine", "built Dwarven Pick", "reached layer 5 Uldaman Excavation",
             "built Titan-Forged Pick", "reached layer 6 The Cauldron", "reached layer 7 Blackrock Depths",
-            "built Shadowforge Pick"]
+            "built Shadowforge Pick", "reached layer 8 Magma Halls", "built Deep Anvil", "built Magmaforged Pick",
+            "reached layer 9 Molten Core", "built Core Splitter"]
+    names = results[0]["pickNames"]
+    for i in range(9, 40):
+        keys += ["reached Deep %d" % (i - 8), "built " + names[i]]
     print("\n== summary (active time; days at 40 minutes a day)")
     for k in keys:
         ts = []
@@ -834,42 +1084,60 @@ def main():
             for e in r["log"]:
                 if e["what"] == k:
                     ts.append(e["t"]); break
-        if ts:
+        if len(ts) == len(results):
             avg = sum(ts) / len(ts)
             print("   %-40s %s   day %3d   (seeds: %s)" % (k, fmt_t(avg), int(avg // day) + 1,
                                                         ", ".join(fmt_t(t).strip() for t in ts)))
-        else:
-            print("   %-40s not reached" % k)
-    print("\n== each pick's stretch (from making it to making the next): blocks, ore and gems a minute, and what the dug goods sell for")
-    for k in range(1, 7):
+        elif ts:
+            print("   %-40s reached by %d of %d runs (%s)" % (k, len(ts), len(results), ", ".join(fmt_t(t).strip() for t in ts)))
+    # each pick's stretch: from making it to making the next (the last one to the end of the run)
+    print("\n== each pick's stretch (from making it to making the next): hours, blocks a minute, stars reforged in it, and what the dug")
+    print("   goods sell for (x income per active second; in brackets, seconds of income per active minute)")
+    top = max(max(pick_times(r)) for r in results)
+    for k in range(1, top + 1):
         rows = []
         for r in results:
+            pt = pick_times(r)
             log = r["log"]
-            a = log[0] if k == 1 else next((e for e in log if e["what"] == "built " + PICKS[k - 1]), None)
-            b = next((e for e in log if e["what"] == "built " + PICKS[k]), None) if k < 6 else log[-1]
-            if a and b and b["t"] > a["t"]:
+            if k not in pt:
+                continue
+            a = next((e for e in log if e["t"] >= pt[k]), log[0]) if k > 1 else log[0]
+            nxt = pt.get(k + 1)
+            b = next((e for e in log if e["t"] >= nxt and e["what"] == "built " + names[k + 1]), None) if nxt is not None else None
+            full = b is not None
+            if b is None:
+                b = log[-1]
+            if b["t"] > a["t"]:
                 m = (b["t"] - a["t"]) / 60
-                rows.append(((b["blocks"] - a["blocks"]) / m, (b["ore"] - a["ore"]) / m, (b["gems"] - a["gems"]) / m,
-                             (b["secs"] - a["secs"]) / (m * 60), m))
+                rows.append(((b["blocks"] - a["blocks"]) / m, (b["secs"] - a["secs"]) / (m * 60), m, b["stars"] - a["stars"], full))
         if rows:
-            avg = [sum(x[i] for x in rows) / len(rows) for i in range(5)]
-            print("   %-18s %5.0f min  %4.1f blocks/min  %4.1f ore/min  %4.2f gems/min  sells for %.2f x income" % (
-                PICKS[k - 1], avg[4], avg[0], avg[1], avg[2], avg[3]))
-    # (v2, step 6) Layer Mastery ranks to the Shadowforge Pick, and the waits between things finishing (a build, a pick,
-    # an upgrade rank, a new layer or a Mastery rank)
-    print("\n== Layer Mastery and the waits to the Shadowforge Pick")
+            done = [x for x in rows if x[4]]
+            use = done or rows
+            avg = [sum(x[i] for x in use) / len(use) for i in range(4)]
+            print("   %-22s %5.1f h%s  %5.1f blocks/min  %3d stars  sells for %.2f x income (%3.0f s a minute)%s" % (
+                names[k], avg[2] / 60, " " if done else "+", avg[0], avg[3], avg[1], avg[1] * 60,
+                "" if done else "  (not finished by the end of the run)"))
+    # the waits between things finishing (a build, a pick, an upgrade rank, a new layer, a Forge Star or a Mastery rank)
+    print("\n== the waits between things finishing (builds, picks, upgrade ranks, Forge Stars, new layers, Mastery ranks)")
     for r in results:
-        end = next((e["t"] for e in r["log"] if e["what"] == "built Shadowforge Pick"), r["clock"])
-        ranks = [t for t in r["mastery"] if t <= end]
-        times = sorted([e["t"] for e in r["log"] if e["t"] <= end] + ranks)
-        gaps = sorted(b - a for a, b in zip(times, times[1:]))
-        old = sorted([e["t"] for e in r["log"] if e["t"] <= end])
-        oldGaps = sorted(b - a for a, b in zip(old, old[1:]))
-        if gaps:
-            print("   seed %d: %d Mastery ranks; waits median %.0f min, 9 in 10 under %.0f min, longest %.0f min (without Mastery: longest %.1f h)" % (
-                r["seed"], len(ranks), gaps[len(gaps) // 2] / 60, gaps[int(len(gaps) * 0.9)] / 60, gaps[-1] / 60, oldGaps[-1] / 3600))
+        pt = pick_times(r)
+        sf = pt.get(6)
+        ev = [e["t"] for e in r["log"] if e["what"] != "start"] + r["mastery"]
+        pre = [t for t in ev if sf is None or t <= sf]
+        g = gaps_of(pre)
+        line = "   seed %d: to the Shadowforge Pick: median %.0f min, 9 in 10 under %.0f, longest %.0f" % ((r["seed"],) + tuple(x / 60 for x in g)) if g else "   seed %d" % r["seed"]
+        if sf is not None:
+            post = [sf] + [t for t in ev if t > sf]
+            g2 = gaps_of(post)
+            if g2:
+                line += "; after it (%.1f h): median %.0f min, 9 in 10 under %.0f, longest %.0f" % (((r["clock"] - sf) / 3600,) + tuple(x / 60 for x in g2))
+        print(line)
+        stars = sum(1 for e in r["log"] if e["what"].startswith("built Forge Star"))
+        whet = sum(1 for e in r["log"] if e["what"].startswith("upgrade u:whet"))
+        print("      %d Mastery ranks, %d Forge Stars, %d Whetstone ranks; %d Cart Stops placed, %d rides; %d stalls" % (
+            len(r["mastery"]), stars, whet, r["stopsPlaced"], r["rides"], r.get("stalls", 0)))
     sells = [r["secs"] / max(1, r["clock"]) for r in results]
-    print("   sells for (x income per active second)       %.2f" % (sum(sells) / len(sells)))
+    print("   sells for (x income per active second, the whole run)  %.2f" % (sum(sells) / len(sells)))
     # (v2, step 7) the Claim Journal's curios: how often one is dug (the bot digs over to every sparkle its light shows)
     print("\n== the Claim Journal's curios")
     for r in results:
@@ -878,38 +1146,118 @@ def main():
         if cs:
             gaps = sorted(b - a for a, b in zip([0] + cs, cs))
             first = next((t for t in cs if t > 0), None)
-            print("   seed %d: %d curios in %.1f h (%d new for the Journal), one every %.1f min; the first at %.1f min, the median wait %.1f min" % (
-                r["seed"], len(cs), hours, r["newCurios"], 60 * hours / len(cs), first / 60, gaps[len(gaps) // 2] / 60))
-    return 0
+            sf = pick_times(r).get(6)
+            late = [t for t in cs if sf is not None and t > sf]
+            tail = (", after the Shadowforge Pick one every %.1f min" % ((r["clock"] - sf) / 60 / len(late))) if late else ""
+            print("   seed %d: %d curios in %.1f h (%d new for the Journal), one every %.1f min%s; the first at %.1f min, the median wait %.1f min" % (
+                r["seed"], len(cs), hours, r["newCurios"], 60 * hours / len(cs), tail, first / 60, gaps[len(gaps) // 2] / 60))
+    # (V7) TapCoins from the layers, the endless part (the Magma Halls, the Molten Core and the Deeps) apart
+    print("\n== layer TapCoins (the endless part: the Magma Halls, the Molten Core, the Deeps)")
+    for r in results:
+        allc = sum(c[2] for c in r["coins"])
+        deep = [c for c in r["coins"] if c[1] > 9]
+        endless = sum(c[2] for c in r["coins"] if c[1] >= 8)
+        pt = pick_times(r)
+        line = "   seed %d: %d in all, %d from the endless part" % (r["seed"], allc, endless)
+        if len(deep) >= 2:
+            span = deep[-1][0] - deep[0][0]
+            per_h = (len(deep) - 1) * 1000 / (span / 3600)
+            line += "; the Deeps pay %.0f an active hour, %.0f a week at 40 minutes 5 days a week, %.0f at 2 hours a day" % (
+                per_h, per_h * 40 * 5 / 60, per_h * 14)
+        print(line)
+    # (V7) past the runs: the Deep picks' pace carried on with a model fitted to them
+    model(results)
+    # (V7) the save
+    print("\n== the save (the mine's saved variables)")
+    for r in results:
+        pts = [(e["t"] / 3600, e["kb"]) for e in r["log"] if e["what"].startswith("built ") and "Pick" in e["what"] or e is r["log"][-1]]
+        last = r["log"][-1]
+        print("   seed %d: %s; %.1f KB an active hour over the run" % (r["seed"], ", ".join("%.0f KB at %.0f h" % (kb, h) for h, kb in pts[-6:]),
+                                                                       last["kb"] / max(0.01, last["t"] / 3600)))
+
+
+def model(results):
+    """(V7) The pace past the bot's runs. A Deep pick's stretch is its three Forge Stars (the same minutes in every Deep) and
+    the digging for the pick, whose cost grows 3% a Deep to Deep 20 (MN.DEEP_PICK_GROW) while the blocks a minute at home
+    stay the same: fitted to the measured Deeps 2 to 6 and carried on from the measured Deep 5 pick."""
+    stretch, star, base = {}, [], []
+    for r in results:
+        pt = pick_times(r)
+        for i in range(10, 40):
+            if i in pt and i - 1 in pt:
+                stretch.setdefault(i - 8, []).append((pt[i] - pt[i - 1]) / 3600)
+        if 13 in pt:
+            base.append(pt[13] / 3600)
+        log = r["log"]
+        st = [k for k, e in enumerate(log) if e["what"].startswith("built Forge Star")]
+        bursts, cur = [], []
+        for k in st:
+            if cur and log[k]["t"] - log[cur[-1]]["t"] > 3 * 3600:
+                bursts.append(cur); cur = []
+            cur.append(k)
+        if cur:
+            bursts.append(cur)
+        for b in bursts[2:]:
+            star.append((log[b[-1]]["t"] - log[b[0] - 1]["t"]) / 3600)
+    ks = [k for k in stretch if 2 <= k <= 6]
+    if not ks or not star or not base:
+        return
+    S = sum(star) / len(star)
+    D0 = sum((sum(stretch[k]) / len(stretch[k]) - S) / 1.03 ** (k - 2) for k in ks) / len(ks)
+    def st(k): return S + D0 * 1.03 ** (min(k, 20) - 2)
+    t = sum(base) / len(base)
+    at = {5: t}
+    for k in range(6, 400):
+        t += st(k); at[k] = t
+    print("\n== past the runs: the Deep picks' pace, a model fitted to the bot (three Forge Stars %.2f h a stretch, the digging %.2f h at Deep 2, +3%% a Deep to Deep 20)" % (S, D0))
+    print("   measured stretches: %s" % ", ".join("Deep %d %.1f h" % (k, sum(v) / len(v)) for k, v in sorted(stretch.items())))
+    for k in (5, 10, 20, 30):
+        print("   the Deep %d pick: a %.1f h stretch, made at %.0f active hours (day %.0f at 40 minutes a day)" % (k, st(k), at[k], at[k] / (40 / 60)))
+    for label, h in (("40 minutes, 5 days a week", 40 / 60 * 5 * 52), ("40 minutes a day", 40 / 60 * 365), ("2 hours a day", 2 * 365)):
+        print("   a year at %s (%.0f h): the Deep %d pick" % (label, h, max([k for k in at if at[k] <= h], default=5)))
+    print("   from Deep 20 on the Deeps' TapCoins come to %.0f a week at 40 minutes 5 days a week" % (1000 * 40 / 60 * 5 / st(20)))
 
 
 def layers_mode(args):
-    print("== each pick in each layer down to its home, %d minutes each: blocks a minute, sells for (x income)" % args["minutes"])
+    """(V7) --picks a-b: any picks (the Deep picks too); each in the layers from nine above its home to one past it."""
+    lo, hi = args.get("picks", (1, 8))
+    print("== each pick in the layers above its home and one past it, %d minutes each: blocks a minute, sells for (x income)" % args["minutes"])
     rows = {}
+    span = {}
+    for pick in range(lo, hi + 1):
+        lua = H.load_addon()
+        home = int(lua.eval("TapCatForever.MINE.Pick(%d).home" % pick))
+        span[pick] = (max(1, home - 9), home + 1)
     for seed in args["seeds"]:
-        for pick in range(1, 9):
-            for L in range(1, min(9, pick + 2) + 1):
+        for pick in range(lo, hi + 1):
+            for L in range(span[pick][0], span[pick][1] + 1):
                 for cfg, up in (("bare", (0, 0, 0)), ("full", (5, 3, 3))):
                     lua = new_bot(seed, args["class"])
                     t, secs, blocks, _ = lua.globals().SIM_SELL(pick, args["minutes"], L, *up)
-                    rows.setdefault((pick, cfg, L), []).append((blocks / (t / 60), secs / t))
-    names = {}
+                    hits = lua.eval("function(p, L) local MN = TapCatForever.MINE; local lay = MN.Layer(L); "
+                                    "return MN.Hits(MN.LayerH(L, math.floor((lay.top + lay.bottom) / 2)), MN.Power(p, 0)) end")(pick, L)
+                    rows.setdefault((pick, cfg, L), []).append((blocks / (t / 60), secs / t, hits))
     lua = H.load_addon()
-    for pick in range(1, 9):
-        names[pick] = lua.eval("TapCatForever.MINE.PICKS")[pick].name
-    for pick in range(1, 9):
-        home = pick + 1
+    names = {p: lua.eval("TapCatForever.MINE.Pick(%d).name" % p) for p in range(lo, hi + 1)}
+    for pick in range(lo, hi + 1):
+        a, b = span[pick]
+        home = b - 1
         for cfg in ("bare", "full"):
             parts = []
-            for L in range(1, min(9, home + 1) + 1):
+            for L in range(a, b + 1):
                 r = rows[(pick, cfg, L)]
                 parts.append("L%d %3.0f/min %5.2fx" % (L, sum(x[0] for x in r) / len(r), sum(x[1] for x in r) / len(r)))
             ratios = []
-            if pick > 1:
+            # home against the best layer above it that still takes two swings or more (the developer's rule)
+            multi = [L for L in range(a, home) if rows[(pick, cfg, L)][0][2] >= 2]
+            if multi:
                 for i in range(len(args["seeds"])):
                     h = rows[(pick, cfg, home)][i][1]
-                    ratios.append(h / max(rows[(pick, cfg, L)][i][1] for L in range(1, home)))
-            tail = ("  home pays x%.2f the best easier layer (lowest seed x%.2f)" % (sum(ratios) / len(ratios), min(ratios))) if ratios else ""
+                    ratios.append(h / max(rows[(pick, cfg, L)][i][1] for L in multi))
+            one = [L for L in range(a, home) if rows[(pick, cfg, L)][0][2] < 2]
+            top1 = max((sum(x[1] for x in rows[(pick, cfg, L)]) / len(args["seeds"]) for L in one), default=0)
+            tail = ("  home x%.2f the best multi-swing layer above (lowest seed x%.2f)" % (sum(ratios) / len(ratios), min(ratios))) if ratios else ""
+            tail += ("; best one-swing layer %.2f" % top1) if one else ""
             print("   %-18s %-4s %s%s" % (names[pick], cfg, "  ".join(parts), tail))
     return 0
 
