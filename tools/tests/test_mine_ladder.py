@@ -5,7 +5,8 @@
 #   - depth markers every 10 new rows: the save keeps the column, an event, a sign on the wall in view and on the Map, the
 #     Leaderboard's depth follows the deepest row; a far jump leaves signs only on its last markers
 #   - the Deep Anvil: a camp building of Magma Halls goods, NEXT after the Shadowforge Pick; Forge Stars: 3 per retired
-#     pick, paid in that pick's home stone and bars (800 j and 120 j), in order, any cat, in parts; +1% power each up to
+#     pick, paid in that pick's home stone and bars (j times about 10 minutes' worth there, measured from the world's
+#     cells with the pick that reforges it), in order, any cat, in parts; +1% power each up to
 #     +20%; then a pick finish every 3 stars (Ember Edge at 23 ...), worn and drawn on the pick; Sell leftovers keeps the
 #     next star's goods once the Anvil stands
 #   - the Assay Office: three levels of ore sight (Magma Halls and Molten Core goods); ore past the lamp glints through
@@ -177,20 +178,71 @@ def check(seed, load_addon):
         for k, x in pairs(b) do if a[k] ~= x then return false end end
         return true
       end
-      ck(same(MN.StarDef(4, 1).cost, { mn_solid = 800, mn_bar_mithril = 120 }), "star 1 of the Dwarven Pick: 800 Solid Stone and 120 Mithril Bars")
-      ck(same(MN.StarDef(4, 3).cost, { mn_solid = 2400, mn_bar_mithril = 360 }), "star 3 takes three times as much")
-      ck(same(MN.StarDef(1, 1).cost, { mn_rough = 800, mn_bar_copper = 120 }) and same(MN.StarDef(6, 1).cost, { mn_blackrock = 800, mn_darkiron = 120 })
-        and same(MN.StarDef(8, 2).cost, { mn_corestone = 1600, mn_bar_elementium = 240 }) and same(MN.StarDef(9, 1).cost, { mn_d1_stone = 800, mn_d1_bar = 120 }),
+      local st1, br1 = MN.StarBase(4)
+      ck(same(MN.StarDef(4, 1).cost, { mn_solid = st1, mn_bar_mithril = br1 }) and same(MN.StarDef(4, 3).cost, { mn_solid = 3 * st1, mn_bar_mithril = 3 * br1 }),
+        "star 1 of the Dwarven Pick: Solid Stone and Mithril Bars; star 3 takes three times as much")
+      local function homeGoods(i, stoneKey, barKey)
+        local c = MN.StarDef(i, 1).cost
+        local n = 0
+        for _ in pairs(c) do n = n + 1 end
+        return n == 2 and (c[stoneKey] or 0) > 0 and (c[barKey] or 0) > 0
+      end
+      ck(homeGoods(1, "mn_rough", "mn_bar_copper") and homeGoods(6, "mn_blackrock", "mn_darkiron") and homeGoods(8, "mn_corestone", "mn_bar_elementium")
+        and homeGoods(9, "mn_d1_stone", "mn_d1_bar") and same(MN.StarDef(8, 2).cost, { mn_corestone = 2 * select(1, MN.StarBase(8)), mn_bar_elementium = 2 * select(2, MN.StarBase(8)) }),
         "each pick's stars take its home layer's stone and bars")
+      -- (review) star 1 is about 10 minutes of digging at the old pick's home, measured: the home layer's real cells (what
+      -- each drops, and its swings with the pick that reforges the star, no Whetstone) give the blocks the star's stone
+      -- and bars take and the seconds they take (0.39 s a swing plus 0.28 s a block, the proposal's timing)
+      do
+        local oreOf = {}
+        for _, rr in ipairs(MN.REFINE) do if not oreOf[rr.out] then for k in pairs(rr.ins) do oreOf[rr.out] = k end end end
+        local seed = sv.seed
+        local burst = 0
+        for _, i in ipairs({ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }) do
+          local p = MN.Pick(i)
+          local L = p.home
+          local lay = MN.Layer(L)
+          local barKey = MN.StarBarOf(L)
+          local oreKey = oreOf[barKey] or (MN.RefineFor(barKey) and next(MN.RefineFor(barKey).ins)) or barKey
+          local power = MN.Power(MN.StarPicker(i), 0)
+          local stone, ore, blocks, secs = 0, 0, 0, 0
+          for r = lay.top + 1, lay.bottom - 1, 2 do
+            for c = -60, 60 do
+              local id = m.claim:Cell(r, c)
+              local d = BLOCKS[id]
+              if d and MN.Diggable(id) and d.kind ~= "fill" and d.kind ~= "chest" and d.kind ~= "rare" and m.claim:LayerAt(r, c) == L then
+                blocks = blocks + 1
+                secs = secs + 0.39 * MN.Hits(MN.BlockH(id, r, L), power) + 0.28
+                if d.kind == "ore" then
+                  local _, rich = m.claim.world:Base(r, c)
+                  local n = MN.CellRoll(seed, r, c, 1) < (rich and MN.ORE_DOUBLE_RICH or MN.ORE_DOUBLE) and 2 or 1
+                  if MN.DropKey(d, L) == oreKey then ore = ore + n end
+                  if lay.stone == p.stone then stone = stone + MN.ORE_STONE end
+                else
+                  if d.drop and MN.DropKey(d, L) == p.stone then stone = stone + d.drop[2] end
+                  if d.extra and d.extra[1] == p.stone then stone = stone + d.extra[2] end
+                end
+              end
+            end
+          end
+          local cost = MN.StarDef(i, 1).cost
+          local need = math.max(cost[p.stone] / math.max(1e-6, stone / blocks), cost[barKey] / math.max(1e-6, ore / blocks))
+          local mins = need * secs / blocks / 60
+          if i <= 6 then burst = burst + 6 * mins end
+          ck(mins >= 7 and mins <= 13, string.format("star 1 of the %s is about 10 minutes of digging at its home: %.1f min (%d blocks)", p.name, mins, need))
+        end
+        ck(burst >= 4.5 * 60 and burst <= 7.5 * 60, string.format("the first six picks' 18 stars: about 6 hours (%.1f h)", burst / 60))
+      end
       ck(MN.StarDef(1, 4) == nil and MN.StarDef(0, 1) == nil and MN.PROJECTS["s:4:2"] == MN.StarDef(4, 2) and MN.PROJECTS["s:4:9"] == nil, "three stars a pick, as projects")
       local _, whyCur = MN.Project(sv, "s:6:1")
       ck(whyCur and whyCur:find("better pick", 1, true), "the pick in use is not reforged: " .. tostring(whyCur))
       local _, whyOrd = MN.Project(sv, "s:2:2")
       ck(whyOrd == "Star 1 first.", "stars in order: " .. tostring(whyOrd))
       printed = {}
-      s.mats.mn_rough, s.mats.mn_bar_copper = 500, 120
+      local c11 = MN.StarDef(1, 1).cost
+      s.mats.mn_rough, s.mats.mn_bar_copper = c11.mn_rough - 20, c11.mn_bar_copper
       local h1, d1 = T:MineHandIn("s:1:1")
-      ck(h1 == 620 and not d1 and MN.Paid(sv, "s:1:1", "mn_rough") == 500, "a star is handed in in parts")
+      ck(h1 == c11.mn_rough - 20 + c11.mn_bar_copper and not d1 and MN.Paid(sv, "s:1:1", "mn_rough") == c11.mn_rough - 20, "a star is handed in in parts")
       T:SetClass("WARRIOR")
       T:ProfState().mats.mn_rough = 300
       local _, d2 = T:MineHandIn("s:1:1")
@@ -226,7 +278,7 @@ def check(seed, load_addon):
       asked = T:MineAsked()
       local without = asked.mn_coarse or 0
       sv.camp.anvil = 1
-      ck(withA >= without + 800, "the next star's stone is kept once the Deep Anvil stands: " .. withA .. " against " .. without)
+      ck(withA >= without + MN.StarDef(2, 1).cost.mn_coarse, "the next star's stone is kept once the Deep Anvil stands: " .. withA .. " against " .. without)
 
       ------------------------------------------------ 6. the Assay Office: ore sight
       sv.camp.assay = 0
@@ -352,6 +404,23 @@ def check(seed, load_addon):
       U.LadderFinish()
       local want = f0 + 1 > have and 0 or f0 + 1
       ck((sv.finish or 0) == want and L.finBtn:GetText() == "Finish: " .. (want > 0 and MN.Finish(want).name or "none"), "the finish button wears the next one")
+      -- (review) the next layer's TapCoins name the pick that pays them when the pick in use is too far behind
+      do
+        local keepR, keepC, keepP = sv.reached, T.db.mineLayerCoins, sv.up.pick
+        sv.reached, T.db.mineLayerCoins, sv.up.pick = { [1] = true, [2] = true, [3] = true }, { [2] = true, [3] = true }, 1
+        local function line()
+          local list, nm = U.LadderMilestones(T, sv, m)
+          for k = 1, nm do if list[k]:find("^Reach") then return list[k] end end
+          return ""
+        end
+        local lay4 = MN.Layer(4)
+        local want = string.format("Reach %s (row %s) with the Miner's Pick or better: %s TapCoins, once.", lay4.name, T.Commas(lay4.top), T.Commas(MN.LayerCoins(4)))
+        ck(line() == want, "the Old Kobold Pick at the Deadmines: Silver Stream's TapCoins wait for the Miner's Pick: " .. line())
+        sv.up.pick = 2
+        ck(line() == string.format("Reach %s (row %s): %s TapCoins, once.", lay4.name, T.Commas(lay4.top), T.Commas(MN.LayerCoins(4))),
+          "with the Miner's Pick they pay on arrival: " .. line())
+        sv.reached, T.db.mineLayerCoins, sv.up.pick = keepR, keepC, keepP
+      end
       -- the texts the Python side measures, in a few states
       local function grab()
         U.RefreshCamp()
@@ -417,6 +486,25 @@ def check(seed, load_addon):
       old.mastery, old.stars, old.marks, old.finish = nil, nil, nil, 2.7
       MN.SaveRepair(old)
       ck(type(old.mastery) == "table" and type(old.stars) == "table" and type(old.marks) == "table" and old.finish == 2, "a step 5 save gets the ladder's tables")
+      -- (review) a save from before the markers, already at row 304: rows 10 to 300 get theirs once, in the cat's column
+      local old2 = MN.SaveDefaults(9)
+      old2.marks, old2.stats.deepest, old2.pos = nil, 304, { 300, 17 }
+      MN.SaveRepair(old2)
+      local nm2, allAt = 0, true
+      for n, c in pairs(old2.marks) do nm2 = nm2 + 1; if c ~= 17 or n < 1 or n > 30 then allAt = false end end
+      ck(nm2 == 30 and allAt and MN.MarkerAt(old2, 300) == 17 and MN.MarkerAt(old2, 10) == 17, "an older save gets the markers of the rows it reached: " .. nm2)
+      old2.marks[5] = nil
+      MN.SaveRepair(old2)
+      ck(old2.marks[5] == nil, "only once: a later load adds none")
+      local old3 = MN.SaveDefaults(10)
+      old3.marks, old3.stats.deepest = nil, MN.KEY_ROW_MAX
+      MN.SaveRepair(old3)
+      local nm3 = 0
+      for _ in pairs(old3.marks) do nm3 = nm3 + 1 end
+      ck(nm3 == MN.MARK_FILL and old3.marks[math.floor(MN.KEY_ROW_MAX / 10)] ~= nil, "a far save gets the deepest " .. MN.MARK_FILL .. " only: " .. nm3)
+      local new0 = MN.SaveDefaults(11)
+      MN.SaveRepair(new0)
+      ck(next(new0.marks) == nil, "a new save has none")
 
       ------------------------------------------------ 11. the test boosts
       T.db.mine = MN.SaveDefaults(SEEDVAL); T:MineForget()

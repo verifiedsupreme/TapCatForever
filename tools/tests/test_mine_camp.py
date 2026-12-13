@@ -483,6 +483,40 @@ def check(seed, load_addon):
       -- the Build tab: the Clay Furnace row, Hand in in parts
       local c = v.camp
       U.CampTab("build")
+      -- (step 6 review) a new player's camp shows no Deep Anvil or Assay Office: no plot on the surface, no Build row,
+      -- until the Shadowforge Pick or the Magma Halls
+      do
+        local function lateRows()
+          local n = 0
+          for _, e in ipairs(c.entries.build) do if e.b.late then n = n + 1 end end
+          return n
+        end
+        local anvilSpot, assaySpot
+        for i, spot in ipairs(U.CAMP_SPOTS) do
+          if spot.key == "anvil" then anvilSpot = i elseif spot.key == "assay" then assaySpot = i end
+        end
+        U.PlaceCamp()
+        ck(not MN.CampOpen(sv, "anvil") and not MN.CampOpen(sv, "assay") and lateRows() == 0
+          and not surf.b[anvilSpot]:IsShown() and not surf.b[assaySpot]:IsShown() and U.CampAt(-1, -16) == nil and U.CampAt(-1, -19) == nil,
+          "a new camp: no Deep Anvil or Assay Office plot, no Build row")
+        sv.reached[MN.LATE_LAYER] = true
+        T.mineCampRev = (T.mineCampRev or 0) + 1
+        U.RefreshCamp(); U.PlaceCamp()
+        ck(lateRows() == 2 and U.CampAt(-1, -16) == "anvil" and U.CampAt(-1, -19) == "assay"
+          and (U.CampReadout(-1, -16) or ""):find("plot for the Deep Anvil", 1, true), "the Magma Halls reached: both plots and rows")
+        sv.reached[MN.LATE_LAYER] = nil
+        sv.up.pick = MN.LATE_PICK
+        U.RefreshCamp()
+        ck(lateRows() == 2, "the Shadowforge Pick made: both rows")
+        sv.up.pick = 1
+        sv.camp.assay = 1
+        U.RefreshCamp()
+        ck(lateRows() == 1 and c.entries.build[#c.entries.build].b.key == "assay", "a late building that stands keeps its row")
+        sv.camp.assay = 0
+        T.mineCampRev = T.mineCampRev + 1
+        U.RefreshCamp(); U.PlaceCamp()
+        ck(lateRows() == 0, "and hides again with the save back as new")
+      end
       -- the camp's text: plurals after numbers, "make" after more than one, Coal last, whose Bag
       do
         local RH = MN.REFINE_BY_KEY

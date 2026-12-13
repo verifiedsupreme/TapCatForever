@@ -8,9 +8,10 @@
 --                   sign on the wall where the cat first got there (db.mine.marks[48] = its column) and on the Map. The
 --                   Leaderboard's depth is the deepest row already (MineTrade.lua's TCF:MineLeaderStats).
 --   Forge Stars     the Deep Anvil (a camp building, MineData.lua's MN.CAMP, built with Magma Halls goods) reforges every
---                   retired pick three times: star j of pick i takes 800 j of that pick's home stone and 120 j of its home
---                   layer's bars (about 10, 20 and 30 minutes back up there, where a later pick breaks the rock in one to
---                   three swings). A project like the camp's builds ("s:i:j", handed in in parts by any cat). Each star
+--                   retired pick three times: star j of pick i takes j times about 10 minutes' worth of that pick's home
+--                   stone and its home layer's bars (MN.StarBase: the blocks a later pick digs there in 10 minutes, times
+--                   what a block drops), so about 10, 20 and 30 minutes back up there. A project like the camp's builds
+--                   ("s:i:j", handed in in parts by any cat). Each star
 --                   is +1% pick power everywhere, up to +20% (20 stars); after that every 3 stars unlock a pick finish
 --                   (Ember Edge at 23 stars, Frost Edge at 26 ... then the list comes round again with a numeral), a look
 --                   drawn on the pick. db.mine.stars[i] = stars of pick i; db.mine.finish = the finish worn (0: none).
@@ -92,7 +93,15 @@ end
 
 ---------------------------------------------------------------- Forge Stars and the Deep Anvil (proposal 3.1, 3.3)
 MN.STARS_PER_PICK, MN.STAR_POWER, MN.STAR_CAP, MN.STAR_FINISH_EVERY = 3, 0.01, 20, 3
-MN.STAR_STONE, MN.STAR_BARS = 800, 120
+-- What a star costs (proposal 3.1: about 10, 20 and 30 minutes of digging in the old pick's home layer). Star 1 is the
+-- goods the blocks dug there in MN.STAR_MINUTES drop: the pick that reforges it (the next pick, and at least the
+-- Shadowforge Pick, MN.STAR_BY_PICK: the Deep Anvil opens after it) digs a block in 0.39 s a swing plus 0.28 s (the
+-- proposal's timing, fitted to the bot), with no Whetstone, Mastery or stars (those only make it quicker). A block
+-- drops MN.STAR_STONE_PER (the Copper Seams' Rough Stone is rarer, MN.STAR_STONE_AT) of the home stone and
+-- MN.STAR_ORE_PER of the ore that makes the home bars (one ore a bar), as measured in every home layer and the first
+-- Deeps (test_mine_ladder.py measures them again). Star j takes j times star 1.
+MN.STAR_MINUTES, MN.STAR_BY_PICK, MN.STAR_SWING_S, MN.STAR_BLOCK_S = 10, 6, 0.39, 0.28
+MN.STAR_STONE_PER, MN.STAR_ORE_PER, MN.STAR_STONE_AT = 0.85, 0.09, { [2] = 0.25 }
 -- the bars of each named layer a retired pick's stars take (the home layer's: a Deep's own bars below the Molten Core).
 -- Blackrock Depths has no bars of its own: its Dark Iron Ore (dug) is what the Shadowforge Pick was made from.
 MN.STAR_BAR_OF = { [1] = "mn_bar_copper", [2] = "mn_bar_copper", [3] = "mn_bar_tin", [4] = "mn_bar_iron", [5] = "mn_bar_mithril",
@@ -100,6 +109,28 @@ MN.STAR_BAR_OF = { [1] = "mn_bar_copper", [2] = "mn_bar_copper", [3] = "mn_bar_t
 function MN.StarBarOf(L)
   if L > MN.NAMED then return MN.DeepMatKey(L - MN.NAMED, "bar") end
   return MN.STAR_BAR_OF[L] or "mn_bar_copper"
+end
+-- the pick that reforges pick i's stars (the next one, at least the Shadowforge Pick)
+function MN.StarPicker(i) return max(i + 1, MN.STAR_BY_PICK) end
+-- the swings a block of pick i's home layer takes (its middle row, one block in ten ore) with the pick that reforges it
+function MN.StarSwings(i)
+  local p = MN.Pick(i)
+  if not p then return 1 end
+  local lay = MN.Layer(p.home)
+  local H = MN.LayerH(p.home, floor((lay.top + lay.bottom) / 2))
+  local power = MN.Power(MN.StarPicker(i), 0)
+  return 0.9 * MN.Hits(H, power) + 0.1 * MN.Hits(MN.N.ORE_H * H, power)
+end
+local function tidy(n)
+  if n < 100 then return max(5, floor(n / 5 + 0.5) * 5) end
+  return floor(n / 10 + 0.5) * 10
+end
+-- star 1 of pick i: its stone, its bars, and the blocks of its home layer they are worth
+function MN.StarBase(i)
+  local p = MN.Pick(i)
+  if not p then return nil end
+  local blocks = MN.STAR_MINUTES * 60 / (MN.STAR_SWING_S * MN.StarSwings(i) + MN.STAR_BLOCK_S)
+  return tidy(blocks * (MN.STAR_STONE_AT[p.home] or MN.STAR_STONE_PER)), tidy(blocks * MN.STAR_ORE_PER), blocks
 end
 -- star j (1 to 3) of pick i: the project (made when first asked for, kept like the Deep picks' projects)
 local starCache, starN = {}, 0
@@ -113,9 +144,10 @@ function MN.StarDef(i, j)
   if def and def.pickName == p.name then return def end
   if starN >= 512 then starCache, starN = {}, 0 end
   local L = p.home
+  local stone, bars = MN.StarBase(i)
   def = { pkey = "s:" .. i .. ":" .. j, kind = "star", pick = i, star = j, pickName = p.name,
     name = string.format("Forge Star %d of the %s", j, p.name),
-    cost = { [p.stone] = MN.STAR_STONE * j, [MN.StarBarOf(L)] = MN.STAR_BARS * j } }
+    cost = { [p.stone] = stone * j, [MN.StarBarOf(L)] = bars * j } }
   starCache[key] = def
   starN = starN + 1
   return def
@@ -164,7 +196,10 @@ function MN.StarWhy(sv, def)
   if MN.Stars(sv, def.pick) >= def.star then return "done" end
   local _, cur = MN.PickOf(sv)
   if cur <= def.pick then return "Reforged once you make a better pick than the " .. def.pickName .. "." end
-  if MN.CampLevel(sv, "anvil") < 1 then return "Reforged at the Deep Anvil. Build it first (the Build tab)." end
+  if MN.CampLevel(sv, "anvil") < 1 then
+    if not MN.CampOpen(sv, "anvil") then return "Reforged at the Deep Anvil, which your camp can build later on." end
+    return "Reforged at the Deep Anvil. Build it first (the Build tab)."
+  end
   if MN.Stars(sv, def.pick) < def.star - 1 then return "Star " .. (def.star - 1) .. " first." end
   return nil
 end
@@ -247,6 +282,7 @@ function MN.SightRank(sv) return MN.CampLevel(sv, "assay") end
 ---------------------------------------------------------------- depth markers (proposal 3.1)
 MN.MARK_ROWS = 10     -- a marker every 10 rows
 MN.MARK_JUMP = 64     -- a jump deeper than this many markers at once (a test boost) leaves signs only on the last ones
+MN.MARK_FILL = 1024   -- a save from before the markers gets this many at most, the deepest (MN.LadderRepair)
 -- the next marker under the account's deepest row: its row, and the rows to go
 function MN.NextMarker(sv)
   local deep = type(sv) == "table" and type(sv.stats) == "table" and tonumber(sv.stats.deepest) or -1
@@ -308,6 +344,7 @@ function MN.LadderRepair(sv)
   local s = type(sv.stars) == "table" and sv.stars or {}
   sv.stars = s
   cleanCounts(s, function(i) return i >= 1 and i <= MN.PICK_MAX end, MN.STARS_PER_PICK)
+  local legacy = sv.marks == nil
   local mk = type(sv.marks) == "table" and sv.marks or {}
   sv.marks = mk
   local nMax = floor(MN.KEY_ROW_MAX / MN.MARK_ROWS)
@@ -315,6 +352,16 @@ function MN.LadderRepair(sv)
     c = tonumber(c)
     if type(n) ~= "number" or n ~= floor(n) or n < 1 or n > nMax or not c or c ~= c or c ~= floor(c)
       or c < MN.KEY_COL_MIN or c > MN.KEY_COL_MAX then mk[n] = nil else mk[n] = c end
+  end
+  -- (step 6 review) a save from before the markers: the rows it already reached get theirs once, in the cat's column
+  -- (where it first got there is not known), the deepest MN.MARK_FILL of them
+  if legacy then
+    local deep = type(sv.stats) == "table" and tonumber(sv.stats.deepest) or -1
+    local b = min(nMax, floor(max(0, deep) / MN.MARK_ROWS))
+    local c = type(sv.pos) == "table" and tonumber(sv.pos[2]) or 0
+    if c ~= c then c = 0 end
+    c = max(MN.KEY_COL_MIN, min(MN.KEY_COL_MAX, floor(c)))
+    for n = max(1, b - MN.MARK_FILL + 1), b do mk[n] = c end
   end
   local f = tonumber(sv.finish)
   if not f or f ~= f or f < 1 then sv.finish = nil else sv.finish = floor(min(f, 1e6)) end

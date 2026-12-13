@@ -277,9 +277,11 @@ function UM.PlaceCamp()
   local show = bR <= MN.SURFACE
   PUT.show, PUT.y, PUT.bC, PUT.grid = show, -(MN.SURFACE - bR + 1) * CELL + 2, bC, v.grid
   for i, spot in ipairs(UM.CAMP_SPOTS) do
-    local art, lv = UM.BuildingArt(sv, spot.key)
-    put(s.b[i], spot.c, CAMP_TC[art])
-    s.b[i]:SetAlpha(lv > 0 and 1 or 0.9)
+    if MN.CampOpen(sv, spot.key) then
+      local art, lv = UM.BuildingArt(sv, spot.key)
+      put(s.b[i], spot.c, CAMP_TC[art])
+      s.b[i]:SetAlpha(lv > 0 and 1 or 0.9)
+    else s.b[i]:Hide() end
   end
   put(s.fire, UM.CAMPFIRE_COL)
   local open = MN.CampSlots(sv)
@@ -310,10 +312,13 @@ end
 -- the building under a cell of the surface (its picture, rows -3 to -1), or nil
 function UM.CampAt(r, c)
   if r > MN.SURFACE or r < MN.SURFACE - 2 then return nil end
+  local v = UM.v
+  local sv = v and v.m and v.m.sv
   for _, spot in ipairs(UM.CAMP_SPOTS) do
     local half = spot.size / UM.CELL / 2
     local x = c + 0.5
-    if x >= spot.c + 0.5 - half and x <= spot.c + 0.5 + half and (r == MN.SURFACE or MN.SURFACE - r < spot.size / UM.CELL - 0.3) then
+    if x >= spot.c + 0.5 - half and x <= spot.c + 0.5 + half and (r == MN.SURFACE or MN.SURFACE - r < spot.size / UM.CELL - 0.3)
+      and (not sv or MN.CampOpen(sv, spot.key)) then
       return spot.key
     end
   end
@@ -397,7 +402,11 @@ local BAR_W = 146
 local function tabEntries()
   local t = {}
   t.build = {}
-  for _, b in ipairs(MN.CAMP) do t.build[#t.build + 1] = { kind = "build", b = b } end
+  -- (step 6 review) the late buildings join the list once they open (UM.CampDeepEntries)
+  t.late = {}
+  for _, b in ipairs(MN.CAMP) do
+    if b.late then t.late[#t.late + 1] = { kind = "build", b = b } else t.build[#t.build + 1] = { kind = "build", b = b } end
+  end
   for _, st in ipairs({ "smelter", "kiln", "mason" }) do t[st] = {} end
   for _, r in ipairs(MN.REFINE) do
     local list = t[r.station]
@@ -410,7 +419,7 @@ local function tabEntries()
   end
   t.picks = {}
   for i = 2, #MN.PICKS do t.picks[#t.picks + 1] = { kind = "pick", i = i } end
-  t.nFixed = { picks = #t.picks, smelter = #t.smelter, mason = #t.mason }
+  t.nFixed = { picks = #t.picks, smelter = #t.smelter, mason = #t.mason, build = #t.build }
   t.upgrades = {}
   for _, u in ipairs(MN.UPGRADES) do t.upgrades[#t.upgrades + 1] = { kind = "upgrade", u = u } end
   t.decor = {}
@@ -444,6 +453,12 @@ function UM.CampDeepEntries(t, sv)
     t.picks[t.nFixed.picks + n] = e
   end
   setTail(t.picks, t.nFixed.picks, n)
+  -- the late buildings, once open
+  local nb = 0
+  for _, e in ipairs(t.late) do
+    if MN.CampOpen(sv, e.b.key) then nb = nb + 1; t.build[t.nFixed.build + nb] = e end
+  end
+  setTail(t.build, t.nFixed.build, nb)
   -- the Deeps whose bars and stone the camp offers
   local home = (MN.Pick(cur) or MN.PICKS[1]).home - MN.NAMED
   local nd = 0

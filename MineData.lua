@@ -1000,6 +1000,18 @@ function MN.CampLevel(sv, key)
   -- a level the camp doesn't have (junk, or a save from a version with more levels) reads as the nearest one
   return b and max(0, min(#b.levels, floor(lv))) or 0
 end
+-- (step 6 review) a late building (the Deep Anvil, the Assay Office) shows on the surface and in the Build tab only
+-- once the account has the Shadowforge Pick (MN.LATE_PICK) or has reached the Magma Halls (MN.LATE_LAYER), or once it
+-- stands: a new player's camp shows neither a plot nor a row of deep goods
+MN.LATE_PICK, MN.LATE_LAYER = 6, 8
+function MN.CampOpen(sv, key)
+  local b = MN.CAMP_BY_KEY[key]
+  if not b then return false end
+  if not b.late or MN.CampLevel(sv, key) > 0 then return true end
+  if type(sv) ~= "table" then return false end
+  local i = type(sv.up) == "table" and tonumber(sv.up.pick) or 1
+  return (i and i >= MN.LATE_PICK) or (type(sv.reached) == "table" and sv.reached[MN.LATE_LAYER] == true) or false
+end
 -- the next goal: name, cost (mat -> n), kind, the goal row and its project key (MineCamp.lua); nil when
 -- everything is done
 local DEEP_GOAL = { "pick", 0 }

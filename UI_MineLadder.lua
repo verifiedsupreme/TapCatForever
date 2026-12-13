@@ -165,8 +165,15 @@ function UM.LadderMilestones(T, sv, m)
     local lay = MN.Layer(L)
     local coins = lay and TCF.MineLayerCoinsDue(T, L) or 0
     if coins > 0 then
-      n = n + 1; MS[n] = string.format("Reach %s (row %s): %s TapCoins, once.", lay.deep and ("Deep " .. lay.deep) or lay.name,
-        TCF.Commas(lay.top), TCF.Commas(coins))
+      -- (step 6 review) a layer's TapCoins wait for a pick at most one layer behind: the line names it when this one is not
+      local where = lay.deep and ("Deep " .. lay.deep) or lay.name
+      if MN.LayerCoinsReady(sv, L) then
+        n = n + 1; MS[n] = string.format("Reach %s (row %s): %s TapCoins, once.", where, TCF.Commas(lay.top), TCF.Commas(coins))
+      else
+        local _, need = MN.LayerCoinsPick(L)
+        n = n + 1; MS[n] = string.format("Reach %s (row %s) with the %s or better: %s TapCoins, once.", where, TCF.Commas(lay.top),
+          need.name, TCF.Commas(coins))
+      end
     end
   end
   local Lh = m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 1
@@ -265,7 +272,8 @@ function UM.RefreshLadder(on)
   local anvil = MN.CampLevel(sv, "anvil") >= 1
   for _, b in ipairs(L.starBars) do setShown(b, false) end
   if not anvil then
-    setText(L.starLine, "Build the Deep Anvil to reforge your old picks.")
+    setText(L.starLine, MN.CampOpen(sv, "anvil") and "Build the Deep Anvil to reforge your old picks."
+      or "A Deep Anvil comes later and reforges your old picks.")
   elseif cur <= 1 then
     setText(L.starLine, "Your first old pick is reforged once you make a better one.")
   elseif not si then
