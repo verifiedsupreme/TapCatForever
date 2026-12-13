@@ -51,17 +51,15 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
       sold as bars and goods (1.25 x what went in).
 
   python3 tools/mine_sim.py --layers [--seeds 1,2] [--minutes 15] [--picks 1-8]
-      (v2, deeper layers sell for more) For each pick, with no upgrades and with every upgrade (a full
-      Whetstone, Helmet Lamp and Strong Haft): the bot strip-mines each layer from the Topsoil down to the
-      pick's home for --minutes. Prints blocks a minute and what the dug goods sell for (x the cat's income
-      per active second) in each, and how much more the home layer pays than the best easier layer (the
-      Topsoil is the Old Kobold Pick's home too, so its line has no comparison). (v2, step 4) Every pick,
-      the Magma Halls and the Molten Core too, and each pick one layer past its home. MN.SELL_LAYER is set
-      from this (the developer's final call, "deeper pays more, capped"): home at least as much as any layer
-      above that takes two swings or more for all eight picks, and nothing over about 3 times income at any
-      depth (the Core Splitter at home with every upgrade is the top). (V7) --picks a-b: any picks, the Deep picks
-      too, each in the layers from nine above its home to one under it, with the best multi-swing and one-swing
-      layer above.
+      (v2, deeper layers sell for more) For each pick, with no upgrades, with every upgrade (a full Whetstone, Helmet
+      Lamp and Strong Haft) and with every upgrade, full Mastery in every layer and 20 Forge Stars ("max"): the bot
+      strip-mines each layer from nine above the pick's home to one under it for --minutes. Prints blocks a minute and
+      what the dug goods sell for (x the cat's income per active second) in each, how much more the home layer pays
+      than the best layer above that still takes two swings or more (the swings with that run's power), the best
+      one-swing layer above, and the most any seed got with ore smelted into bars first. MN.SELL_LAYER is set from this
+      (the developer's selling choice, "Deeper pays more"): the Shadowforge Pick's home about 1 x income, home at least
+      as much as any multi-swing layer above for the first seven picks, and nothing over about 8 x income at any depth
+      with any pick (by-hand gathering clicks pay about 8.4 x from day 5).
 
 The first two modes take about a minute a seed, --layers about 30 s a seed.
 """
@@ -954,6 +952,15 @@ function SIM_RUN()
   return S
 end
 
+---------------------------------------------------------------- (the developer's selling choice) full Mastery in every layer and 20 Forge Stars
+function SIM_MAXED()
+  if type(sv.mastery) ~= "table" then sv.mastery = {} end
+  for l = 1, 80 do sv.mastery[l] = MN.MASTERY_AT[MN.MASTERY_RANKS] end
+  sv.stars = {}
+  for i = 1, 7 do sv.stars[i] = MN.STARS_PER_PICK end
+  T.mineCampRev = (T.mineCampRev or 0) + 1
+end
+
 ---------------------------------------------------------------- the sale run: one pick, its home layer
 function SIM_SELL(pick, minutes, L, whet, lamp, haft)
   sv.up.pick, sv.up.whet, sv.up.lamp, sv.up.haft = pick, whet or 0, lamp or 0, haft or 0
@@ -1307,18 +1314,21 @@ def layers_mode(args):
     for seed in args["seeds"]:
         for pick in range(lo, hi + 1):
             for L in range(span[pick][0], span[pick][1] + 1):
-                for cfg, up in (("bare", (0, 0, 0)), ("full", (5, 3, 3))):
+                for cfg, up in (("bare", (0, 0, 0)), ("full", (5, 3, 3)), ("max", (5, 3, 3))):
                     lua = new_bot(seed, args["class"])
+                    if cfg == "max":
+                        lua.globals().SIM_MAXED()
                     t, secs, blocks, _, ref = lua.globals().SIM_SELL(pick, args["minutes"], L, *up)
-                    hits = lua.eval("function(p, L) local MN = TapCatForever.MINE; local lay = MN.Layer(L); "
-                                    "return MN.Hits(MN.LayerH(L, math.floor((lay.top + lay.bottom) / 2)), MN.Power(p, 0)) end")(pick, L)
+                    # the swings with this run's pick, upgrades, Mastery and stars (as the price test counts them)
+                    hits = lua.eval("function(p, L) local T = TapCatForever; local MN = T.MINE; local lay = MN.Layer(L); "
+                                    "return MN.Hits(MN.LayerH(L, math.floor((lay.top + lay.bottom) / 2)), T:Miner():Power(L)) end")(pick, L)
                     rows.setdefault((pick, cfg, L), []).append((blocks / (t / 60), secs / t, hits, ref / t))
     lua = H.load_addon()
     names = {p: lua.eval("TapCatForever.MINE.Pick(%d).name" % p) for p in range(lo, hi + 1)}
     for pick in range(lo, hi + 1):
         a, b = span[pick]
         home = b - 1
-        for cfg in ("bare", "full"):
+        for cfg in ("bare", "full", "max"):
             parts = []
             for L in range(a, b + 1):
                 r = rows[(pick, cfg, L)]
