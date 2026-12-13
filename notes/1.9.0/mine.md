@@ -35,7 +35,7 @@
 - At the camp, one click smelts, fires or cuts one batch, and Make all uses everything that fits, but keeps what your next build or pick still needs: bars from Copper to Thorium (with Bronze and Steel), Bricks, Glass, Kobold Candles, Glazed Tiles, Cut Stone, Mortar, Potting Soil and Iron Lanterns.
 - Better picks are made at the Smelter, from the Miner's Pick to the Core Splitter, and they break rock in fewer swings. The Whetstone makes your pick stronger, the Helmet Lamp lights further and the Strong Haft swings faster.
 - Twelve decor pieces dress up the camp, from lamp posts (made with Silver Bars) and paths to a fish pond and a Miner's Statue that looks just like your cat, and keeps up when your cat changes its look. Some need a blueprint from an old chest in the mine. Decor is for looks only.
-- The Bag has a Mine tab. It sorts your mine goods into Earth, Stone, Ore, Bars and goods, and Gems, and says what each one is for. Each Deep's own goods sit under a heading of their own, such as Deep 6: Obsidian Deeps II. Once your pick is past a Deep, nothing asks for its goods any more: its heading folds up, and Sell leftovers sells them. Click a heading to open or fold it. Dug ore keeps its "(dug)" there and at the camp, so you can tell it from vein ore. Send moves a mine good to another of your cats for free.
+- The Bag has a Mine tab. It sorts your mine goods into Earth, Stone, Ore, Bars and goods, and Gems, and says what each one is for. Each Deep's own goods sit under a heading of their own, such as Deep 6: Obsidian Deeps II. Once your pick is past a Deep and the pick made for it has its three Forge Stars, nothing asks for its goods any more: its heading folds up, and Sell leftovers sells them. Click a heading to open or fold it. Dug ore keeps its "(dug)" there and at the camp, so you can tell it from vein ore. Send moves a mine good to another of your cats for free.
 - The panel always shows the next build or pick and how much of it you have. A cat left by the campfire for a while takes a nap.
 - Your Clay Furnace takes about a quarter of an hour of digging and your Miner's Pick comes in your first session. After that, a new pick, and the layer below that it opens up, comes every week or two at 40 minutes a day, and the deeper layers take longer. The Whetstone ranks of each pick come in between: they take the stone of the layer under the pick's home, where you dig for the next pick.
 - Once your Miner's Pick is made, the hint points you to the Bag, where your goods wait, and to the pick badge on recipes that use them.
@@ -48,6 +48,13 @@
 - The mine never runs out of anything. Clay, Coal, Thorium and every other good go on to the sides without end, and every Deep has a Coal seam, so even years of weekly asks keep what you need within a short walk of the mine mouth.
 - New daily quests ask for mine goods once your camp can make them: Stonemason's Order, Kiln Day, Smelter's Shift and Deep Haul. The quest shows how many you hold, and claiming it hands them over. Claim these yourself: a delivery is not paid out at the daily reset, and the goods stay in your Bag. Claim Foreman joins the weekly quests you can pick from once your camp has a Mason's Bench and a Smelter and you have dug down to the Copper Seams: pack a crate of cut stone, bars and gems for it. Like every weekly it pays 50,000 TapCoins, and like the daily deliveries you claim it yourself to hand the crate over.
 - Weekly Commissions can take an extra crate of building materials for one more Seal and a quarter more TapCoins, and guild work orders now and then ask for mine goods. A work order always pays more than the goods it asks for would sell for.
+- The camp card has a new tab, the Pick Ladder, and clicking your pick on the side panel opens it too. It shows what comes next: your next pick and what it still needs, the Whetstone, this layer's Mastery, your Forge Stars and the next few milestones. Something is always close.
+- Every block you dig counts toward the Mastery of its layer, the named layers and every Deep alike. Mastery has 20 ranks, and each one makes your pick 0.75% stronger in that layer, up to 15% at rank 20. Rank 1 takes 150 blocks and each rank after takes a little more. At ranks 5, 10, 15 and 20 the layer's band on the Map turns bronze, silver, gold, and then it glows.
+- Every 10 rows deeper than your cat has ever been, a small sign goes up on the wall where it got there, with the row on it, such as "Row 480: deepest yet." The signs show on the Map too, and your depth on the Leaderboard moves with them.
+- Once you have the Shadowforge Pick, the camp asks for the Deep Anvil, built with goods from the Magma Halls. It reforges every pick you have put away, three times each. A Forge Star takes that pick's own stone and bars from the layer it was made for, about 10, 20 and 30 minutes of digging back up there, where your new pick breaks the rock in a swing or two.
+- Each Forge Star makes your pick 1% stronger everywhere, up to 20%. After 20 stars, every 3 more bring a pick finish, a look drawn on your pick while your cat digs: Ember Edge, Frost Edge, Runed, Gilded, Starlit and more, and then the list comes round again in brighter versions. Choose the one you wear on the Pick Ladder. Your star count shows on your pick on the side panel.
+- The Assay Office, built with goods from the Magma Halls and the Molten Core, gives ore sight in three levels: ore glints through the dark 1, 2 and then 3 cells past your lamp's light, and pointing at it tells you what it is.
+- Uldaman, the Cauldron and Blackrock Depths are a little harder than before, so the Shadowforge Pick still takes about as long to reach now that Mastery makes your pick stronger.
 - The Leaderboard has two new boards: the deepest row in your mine and the blocks you dug. Each layer from the Topsoil to the Molten Core also earns an achievement the first time you reach it.
 
 ## For the developer
@@ -785,3 +792,97 @@ Recoloured from the mine's own art, as the proposal asks: the Obsidian Deeps fro
 - **The first session pays less again**: 0.032 to 0.035 x income on the seeds tried (was 0.045 after step 4; plain clicking pays 5.7 x on day 1).
 - **The Deep picks' names** (the Vault Pick, the Earthen Pick, the Rift Pick) and the landmark rooms' names (an obsidian shrine, a crystal grotto, a sealed vault, an earthen hearth, a rift altar) are mine; say if you want others.
 - **Mine sales still count toward Renown** through `EarnGold` (the M4 question); at these prices it stays small.
+
+### The endless mine, step 6: the Pick Ladder
+
+The proposal's build step 6 (section 3, the mockup's right side): the Pick Ladder tab, Layer Mastery, depth markers, the Deep Anvil and Forge Stars with pick finishes, and the Assay Office. The Deep TapCoins came with step 5. The Journal is still to come (step 7): the tab holds one line for it until then.
+
+#### Files
+
+- `MineLadder.lua` (new, frame-free, TOC after `MineCamp.lua`): Mastery (`MN.MASTERY_NEED`, `MN.MASTERY_AT`, `MN.LayerMastery`, `MN.MasteryMult`, `MN.MasteryMedal`, `MN.AddMastery`), Forge Stars (`MN.StarDef`, `MN.Stars`, `MN.StarTotal`, `MN.StarMult`, `MN.NextStar`, `MN.StarWhy`, `MN.StarMade`), pick finishes (`MN.FINISHES`, `MN.Finish`, `MN.FinishesUnlocked`, `MN.NextFinishAt`, `MN.WornFinish`, `TCF:MineNextFinish`), ore sight (`MN.SightRank`, `Miner:SightRadius`), depth markers (`MN.NextMarker`, `MN.MarkerAt`, `Miner:Deeper`), `Miner:Mastered`, the save's defaults and repair, and the test boosts.
+- `UI_MineLadder.lua` (new, TOC after `UI_MineCamp.lua`): the Pick Ladder page inside the camp card, the marker signs on the wall, a pick finish drawn on the pick, the Mastery and marker floats, the side panel's pick as a button to the page.
+- `Mine.lua`: `Miner:Power(L)` is the pick and its Whetstone times the Forge Stars, and in layer L times that layer's Mastery; the swings, the readout, the ring and the panel ask for the layer's power. `Arrive` calls `Deeper` when the deepest row grows, `Break` calls `Mastered` for every block but a filled cell.
+- `MineData.lua`: two camp buildings, the Deep Anvil (`anvil`, one level: 600 Scorched Stone, 120 Sulfuron Bars, 2 Fiery Cores) and the Assay Office (`assay`, three levels of Magma Halls and Molten Core goods), both `late` (the Bag's camp lines show them only once built). `MN.GOALS` puts the Deep Anvil after the Shadowforge Pick. Uldaman, the Cauldron and Blackrock Depths are harder (below).
+- `MineCamp.lua`: a Forge Star is a project like the rest (`"s:3:2"`, star 2 of pick 3, made when first asked for through `MN.PROJECTS`), handed in in parts by any cat; `MN.Project` asks `MN.StarWhy`, finishing one calls `MN.StarMade`.
+- `MineTrade.lua`: `MN.DeepFinished` also wants the three Forge Stars of the pick made for that Deep (the hook step 5 left). `TCF:MineAsked` keeps the next star of every retired pick once the Deep Anvil stands. The price table moved a little (below).
+- `UI_Mine.lua`: an ore sight texture per cell slot over the fog, the marker hook, the finish's head colour in `UM.TintPick`, `UM.PROPS` has `marker`. `UI_MineCamp.lua`: the Pick Ladder tab (eighth), the two buildings on the surface (columns -16 and -19) and in the Build tab, `camp_build.tga` read as 4 x 8 cells. `UI_MinePanel.lua`: the star badge on the side panel's pick, the Map's Mastery medals and marker signs, the hit lines per layer.
+- `MineSave.lua`: `mastery`, `stars`, `marks` (and `finish`) through `MN.LadderDefaults` / `MN.LadderRepair`.
+
+#### Layer Mastery (proposal 3.1)
+
+- 20 ranks in every layer, the named ones and every Deep (Deeps count as their own layer, so Deep 6 has its own Mastery apart from Deep 1). Rank n takes `floor(150 x 1.12 ^ (n - 1) + 0.5)` blocks dug in that layer: 150, 168, 188 ... 1,292; 10,808 for rank 20. Each rank is +0.75% pick power in that layer only (+15% at rank 20).
+- Counted per layer the dug cell lies in (`sv.mastery[L]`, blocks). A filled cell dug again gives its Dirt back and never counts. The rank is worked out from the count (no rank is stored), and a new rank is a single lookup a block.
+- A new rank floats over the cat ("Crystal Hollows Mastery 7") and has a chat line ("... Mastery 7: pick power +5.25% there."); ranks 5, 10, 15 and 20 say the Map band's medal and are told even with chat lines off.
+- The Map: a single layer's band gets a strip down its left edge, bronze, silver, gold, and gold with a soft glow at 20 (a pool as big as the bands', placed with them).
+
+#### Depth markers
+
+- Every 10 rows past the account's deepest row (rows 10, 20, 30 ...) a marker: the save keeps the column where the cat first got there (`sv.marks[48]` for row 480), a float says "Row 480: deepest yet.", a small plank sign with the row on it stands on the wall there (a pool of 3: a view is 11 rows tall), and the Map shows the signs in view (every 2nd, 4th ... one when more than 24 would show). The Leaderboard's depth already is the deepest row.
+- A jump deeper than 64 markers at once (only a test boost can do that) leaves signs on the last 64 only, so a junk save's row 4,194,303 never makes 400,000 entries.
+
+#### The Deep Anvil and Forge Stars (proposal 3.1, 3.3)
+
+- NEXT asks for the Deep Anvil after the Shadowforge Pick (before the Magmaforged Pick). It opens the stars: 3 for every retired pick, in order, star j taking `800 j` of the pick's home stone and `120 j` of its home layer's bars (`MN.STAR_BAR_OF`: Copper Bars for the Old Kobold Pick's Copper Seams, Tin for the Deadmines, Iron, Mithril, Thorium; Blackrock Depths has no bars, so the Shadowforge Pick's take Dark Iron Ore (dug); Sulfuron and Elementium Bars; a Deep's own bars). So star 1 of the Dwarven Pick is 800 Solid Stone and 120 Mithril Bars, as the proposal's example. With a later pick those layers break in one to three swings: about 10, 20 and 30 minutes of digging (not measured by the bot, which stops at the Shadowforge Pick).
+- Each star is +1% pick power everywhere, to +20% (`MN.STAR_CAP`). From then on every 3 stars unlock a pick finish (23, 26, 29 ...): Ember Edge, Frost Edge, Runed, Gilded, Starlit, Verdant, Shadowsteel, Stormforged, Bloodforged, Prismatic, then the list again with a numeral and a brighter glow ("Ember Edge II"). The first one is put on when it comes; the Pick Ladder's Finish button steps through the ones you have and none.
+- On screen a finish is an edge glow along the pick head (`pick_edge.tga`) and, for some, rune or star marks (`pick_runes.tga`, `pick_stars.tga`), white art tinted and drawn additive, added to the pick's textures so they swing with it; Gilded and Shadowsteel also colour the head. The edge breathes each frame (Prismatic goes round the colours): no garbage.
+- The star count shows as a star badge on the side panel's pick.
+- A Deep is done (folded in the Bag, cleared by Sell leftovers) once the pick is past it and the pick made for it has its three stars. Once the Anvil stands, Sell leftovers keeps what the next star of every retired pick takes.
+
+#### The Assay Office
+
+Three levels, each a rank of ore sight: ore cells out of the lamp's light but within the light radius plus the rank glint through the dark (over the fog, breathing like the lit glints) and read as the ore they are. Costs: level 1 400 Scorched Stone, 80 Sulfuron Bars, a Fiery Core; level 2 600 Core Stone, 160 Sulfuron Bars, 80 Elementium Bars, 2 Fiery Cores; level 3 1,200 Core Stone, 240 Elementium Bars, 3 Lava Cores.
+
+#### The Pick Ladder tab
+
+Following the mockup: the next pick with its bars (two columns) and Hand in; the Whetstone of the pick in use with its next rank's bar; this layer's Mastery with its bar; the Forge Stars (ten stars and "+13", the next star to reforge with its bars, arrows to step between the old picks with stars left, Hand in, the next finish and the Finish button); the Claim Journal's line ("coming later") until step 7; and up to three next milestones (the next marker row, the next layer's TapCoins or the ones waiting for a pick, this layer's next Map medal, the Assay Office's next level). The page is made once, set only when it shows or the camp changes. The side panel's pick and the Deep Anvil on the surface open it.
+
+#### Art (`tools/make_mine_art.py --ladder`)
+
+New, in the camp's sticker style: the marker sign (`props.tga`'s 13th cell), the Deep Anvil and the Assay Office's three levels (`camp_build.tga` grew to 512 x 1024, 4 x 8 cells), and the finish overlays made from the pick head. Nothing else in `Art/mine` changed (`--ladder` pastes into the files as they are; a full run draws them too).
+
+#### Test boosts (group "Mine")
+
+"+5 Mastery ranks in this layer", "Mastery 20 in every layer reached", "reset Layer Mastery", "build the Deep Anvil and the Assay Office", "every Forge Star of your old picks", "51 Forge Stars (the first ten pick finishes)", "wear the next pick finish", "reset the Forge Stars and pick finishes", "take down the Deep Anvil and the Assay Office", "reset the depth markers (deepest back to the cat's row)", "open the Pick Ladder".
+
+#### Tests
+
+`test_mine_ladder.py` (new): the Mastery numbers, its power in its own layer only (named layers too) and in the hits, digging counts and fills never, the ranks told, the medals; the markers (save, event, the far jump, the Leaderboard depth, the wall sign, the Map); the Deep Anvil and NEXT; the stars' costs, order, parts across cats, +1% to +20%, the finishes worn, cycled and drawn (edge, runes, Gilded's head), Sell leftovers keeping the next star; ore sight on screen and its reach; the Pick Ladder page, its Hand in, arrows and Finish button and the widths of its texts in five states (to a Deep 38 pick with 133 stars); no frames made or garbage; save repair; the boosts; plain text. Changed with it: `test_mine_deeps.py` (a Deep is done once its pick has its stars), `test_mine_world.py` and `test_mine_screen.py` (the new swing table), `test_mine_price.py` passes with the moved prices, and `test_mine_swings.py` stamps a Blackrock block beside the shaft when a world has none there (it failed on such a world before this step too).
+
+#### The pace with Mastery (`tools/mine_sim.py`, seeds 1, 2 and 3, a Mage)
+
+Mastery reaches layers 1 to 7 too, so on its own it brought the Shadowforge Pick from 31.6 h to 29.2 h for the typical player (0.85; seeds 30.0, 29.1, 28.5 h). The three deep hardness numbers moved to bring it back: Uldaman 1.665 (33.3 to 41.6, was 30 to 37.5), the Cauldron 1.89 (68 to 85, was 63 to 78.75), Blackrock Depths 1.76 (114.4 to 143, was 104 to 130) times the design's rock. A first try at 1.75, 1.95 and 1.82 gave 32.3 h.
+
+| Goal | Typical player (0.85), step 5 | With Mastery and the new rock |
+|---|---|---|
+| Miner's Pick | 30 min | 29 min |
+| Tunneler's Pick | 5.4 h | 5.1 h |
+| Dwarven Pick | 12.5 h | 12.4 h |
+| Titan-Forged Pick | 20.7 h | 20.5 h |
+| Shadowforge Pick | 31.6 h (31.5, 31.8, 31.5) | **31.2 h (31.5, 30.8, 31.2), day 47** |
+
+- The careful bot (1.0), seed 1: 27.5 h (was 27.7). Its seeds 2 and 3 did not finish their 40 hours within 25 minutes of wall time (after the Shadowforge Pick, where the bot's goals now include the Deep Anvil); not looked into further, since the measured stretch ends at the Shadowforge Pick.
+- **Something finishes much more often**: about 85 to 90 Mastery ranks come on the way to the Shadowforge Pick. Counting them with the builds, picks, upgrade ranks and new layers, the wait between two things finishing is 9 to 11 minutes at the median, 9 in 10 under 34 to 37 minutes, and 61 to 74 minutes at the longest (without Mastery the longest was 2.8 to 3.1 h). The proposal's model said a median of 14 minutes and a longest of 48 to 67 minutes after the Shadowforge Pick.
+- In its home layer a pick now takes 6 to 7 swings in Uldaman, 7 to 8 in the Cauldron and 6 to 8 in Blackrock Depths (no Whetstone, no Mastery); with Mastery 20 there, about 15% fewer. The Old Kobold Pick in Blackrock Depths: 115 swings (was 104).
+- Selling over the run: 0.18 x income per active second (step 5: 0.17), the Shadowforge Pick's stretch 0.37.
+
+#### Selling, moved a little
+
+Harder home rock means fewer blocks a minute at home, and the price test's home rule (each of the first six picks' home pays at least as much as any multi-swing layer above, mean at least 0.95 a pick, at least 0.8 each) failed for the Shadowforge Pick (0.92 mean). So `MN.SELL_LAYER` moved: Blackrock Depths 1.79 to 1.88, the Magma Halls 1.8 to 1.89, the Molten Core 1.81 to 1.9, the Deeps' ceiling 1.85 to 1.95 (still rising with every layer), and the Cauldron 0.77 to 0.74. Measured (`test_mine_price.py`, the fixed bots): home pays x1.06 the best layer above on average, x0.89 at the lowest; the Shadowforge Pick at home 0.39 (no upgrades) and 0.57 (every upgrade); the one-swing caps 2.22 (Blackrock Depths), 2.16 (the Magma Halls), 2.89 (the Molten Core) and 3.04 (Deep 1), each about 5% over step 5's and under the test's 3.3. The Forge Stars (up to +20% power) and Mastery (up to +15% in a layer) make home digging faster again later on, which only helps the home rule; in a layer broken in one swing they change nothing, so the cap is not touched by them.
+
+#### Where step 6 differs from the proposal, and why
+
+- **The Assay Office is a building with three levels** (each level a rank) rather than an upgrade line; it stands on the surface beside the Deep Anvil.
+- **Forge Star costs**: the proposal gives one example (star 1 of the Dwarven Pick: 800 Solid Stone and 120 Mithril Bars); every pick follows it, star j taking j times as much, in its home layer's stone and bars. Blackrock Depths has no bars, so the Shadowforge Pick's take Dark Iron Ore (dug). The Deep Anvil's cost (600 Scorched Stone, 120 Sulfuron Bars, 2 Fiery Cores) and the Assay Office's are mine.
+- **The stars' power counts every star the account has**, so the "51 Forge Stars" boost can show finishes early; in play stars only come from retired picks.
+- **Pick finishes after Prismatic** come round again with a numeral and a brighter glow (the proposal says "and more" without a list); ten are drawn.
+- **The Leaderboard**: the depth was already there; the star count on the Leaderboard (the proposal's "can be added as a later field") is not added, because it needs a new field in the shared message format. The star count shows on the pick on the side panel instead.
+- **Depth markers** cost nothing and give nothing but the sign, the float and the Map pin, as the proposal says. A sign stands where the cat first reached the row; a jump of more than 64 markers at once (test boosts only) leaves the earlier ones without a sign.
+- **The NEXT card** asks for the Deep Anvil between the Shadowforge Pick and the Magmaforged Pick; Forge Stars and the Assay Office are never on NEXT (the Pick Ladder has them).
+- **The Journal summary** is one line ("coming later") until step 7.
+- **Mastery of a Deep** is that Deep's own (Deep 6 does not share Deep 1's ranks, though both are the Obsidian Deeps).
+
+#### Needs your OK
+
+- **The three deep layers are harder** (Uldaman 1.11, the Cauldron 1.08 and Blackrock Depths 1.10 times step 5's rock) so that Mastery does not shorten the 31 hours you approved. The alternative is to leave the rock and let the Shadowforge Pick come at about 29 hours.
+- **The deep prices rose about 5%** (and the Cauldron's fell 4%) to keep each pick's home first; the one-swing caps rose with them, to just over 3 at Deep 1 for the fixed test bot.
+- **The costs of the Deep Anvil, the Assay Office and the stars** are first guesses, not measured by the bot (it stops at the Shadowforge Pick).
