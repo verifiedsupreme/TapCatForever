@@ -16,6 +16,7 @@ Every keystroke you already make in World of Warcraft earns your cat XP and TapC
 | ![Nine cats, one adventure](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_adventure.png) | **Nine cats, one adventure**<br>One cat for every class, each levelling from 1 to 60 with its own real WoW gear and abilities. Send it through Elwynn Forest, the Deadmines, Molten Core and all the way to Naxxramas: real bosses, real loot tables, bosses you can farm, all while you play. |
 | ![Dress it up](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_sets.png) | **Dress it up**<br>Hundreds of hats, capes, skins and tap effects, an animated set for every dungeon with flames, frost, cannons and crystals, and real gear that shows on your cat. Shift-click anything to try it on first. The rarest skins drop from Ragnaros, Nefarian and Kel'Thuzad, and the Darkmoon Faire deals out prizes of its own. |
 | ![Run a business](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_business.png) | **Run a business**<br>Mining, skinning or tailoring for your class, with spots, helpers and upgrades that work even while you're offline. Craft real gear, unlock herbalism, first aid, fishing and cooking, and sell up for Renown to grow even faster. Then build a Tycoon's Monument with your Trade Gold. |
+| ![Dig your own mine](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_mine.png) | **Dig your own mine**<br>The Fargodeep Claim is a mine of your own under Elwynn Forest that never ends, sideways or down. Every cat on your account digs it: smelt what you find, make better picks, build a camp that grows into a town, and dig past the Molten Core into the endless Deeps, with buried curios to collect on the way. |
 | ![Grow a garden](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_garden.png) | **Grow a garden**<br>26 real Classic herbs from Peacebloom to Icecap, a different seed in every plot, and Bramble the gardener, who harvests and replants while you're away and trains from Apprentice to Master. Lucky harvests bring Swiftthistle, Wildvine and Black Lotus. |
 | ![Brew potions](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_potions.png) | **Brew potions**<br>Turn your herbs into 17 classic elixirs and flasks, from Elixir of Lion's Strength to Flask of the Titans, and drink them for more damage, health, XP or gold. They stack with your Well Fed food. |
 | ![The cat casino](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_casino.png) | **The cat casino**<br>Lucky Paws slots, blackjack, a death roll in a cosy tavern and rock paper scissors (best of 1, 3 or 5) on a snowy mountaintop. Play the house cat, or challenge a friend in your party for TapCoins. |
@@ -29,6 +30,24 @@ Every keystroke you already make in World of Warcraft earns your cat XP and TapC
 - The Fargodeep Claim: a mine of your own under Elwynn Forest that goes on sideways and down without end, from the Copper Seams past the Molten Core into the endless Deeps. Every cat on your account digs it, and any pick digs any block, in as many swings as it takes.
 - Build a camp by the mine mouth and watch it grow into a town, make a new pick for every Deep, climb the Pick Ladder with Layer Mastery and Forge Stars, and fill the Claim Journal with 168 different buried curios.
 - A weekly quest you pick yourself worth 50,000 TapCoins, more TapCoins all round, and Onyxia's Brood, a new set for defeating the real Onyxia in WoW.
+
+**The Fargodeep Claim**
+
+![The Fargodeep Claim](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.0_endless_mine.png)
+
+Dig down through the Magma Halls and the Molten Core, where the Firelord sleeps by his Seal, then on into the Deeps without end. Any pick digs any block: hard rock just takes more swings.
+
+**From a Camp to a Deep City**
+
+![From a Camp to a Deep City](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.0_mine_town.png)
+
+Your camp by the mine mouth grows with you, from a Camp to a Hamlet, a Claim Town, a Boomtown and a Deep City.
+
+**Onyxia's Brood**
+
+![Onyxia's Brood](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.0_onyxia_set.png)
+
+Defeat the real Onyxia in WoW and your cat wears her head as a hood, with her wings, three circling whelps and a pool of Deep Breath fire.
 
 Full patch notes are in the game: Settings > Patch notes, or type `/tcf news`.
 

@@ -43,6 +43,10 @@ CARDS = [
      "Mining, skinning or tailoring for your class, with spots, helpers and upgrades that work even while you're offline. Craft real "
      "gear, unlock herbalism, first aid, fishing and cooking, and sell up for Renown to grow even faster. Then build a Tycoon's "
      "Monument with your Trade Gold."),
+    ("art_mine.png", "Dig your own mine",
+     "The Fargodeep Claim is a mine of your own under Elwynn Forest that never ends, sideways or down. Every cat on your account digs it: "
+     "smelt what you find, make better picks, build a camp that grows into a town, and dig past the Molten Core into the endless Deeps, "
+     "with buried curios to collect on the way."),
     ("art_garden.png", "Grow a garden",
      "26 real Classic herbs from Peacebloom to Icecap, a different seed in every plot, and Bramble the gardener, who harvests and "
      "replants while you're away and trains from Apprentice to Master. Lucky harvests bring Swiftthistle, Wildvine and Black Lotus."),
@@ -66,6 +70,17 @@ LATEST = ("1.9", [
     "Build a camp by the mine mouth and watch it grow into a town, make a new pick for every Deep, climb the Pick Ladder with Layer Mastery and Forge Stars, and fill the Claim Journal with 168 different buried curios.",
     "A weekly quest you pick yourself worth 50,000 TapCoins, more TapCoins all round, and Onyxia's Brood, a new set for defeating the real Onyxia in WoW.",
 ])
+
+# pictures for the newest update (from its patch notes), each with a line under it
+PATCH_MEDIA = "https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/"
+LATEST_PICS = [
+    ("1.9.0_endless_mine.png", "The Fargodeep Claim",
+     "Dig down through the Magma Halls and the Molten Core, where the Firelord sleeps by his Seal, then on into the Deeps without end. Any pick digs any block: hard rock just takes more swings."),
+    ("1.9.0_mine_town.png", "From a Camp to a Deep City",
+     "Your camp by the mine mouth grows with you, from a Camp to a Hamlet, a Claim Town, a Boomtown and a Deep City."),
+    ("1.9.0_onyxia_set.png", "Onyxia's Brood",
+     "Defeat the real Onyxia in WoW and your cat wears her head as a hood, with her wings, three circling whelps and a pool of Deep Breath fire."),
+]
 
 # big moments from earlier updates, one line each
 HISTORY = [
@@ -117,6 +132,8 @@ def txt():
         o += [head, text, ""]
     o += ["WHAT'S NEW IN {}".format(LATEST[0]), ""]
     o += ["• " + i for i in LATEST[1]]
+    for img, head, text in LATEST_PICS:
+        o += ["", head, text]
     o += ["", "EARLIER HIGHLIGHTS", ""]
     o += ["• {}: {}".format(v, t) for v, t in HISTORY]
     o += ["", "Getting started", "", GETTING_STARTED, "", "Slash commands", ""]
@@ -140,6 +157,8 @@ def md():
         o.append("| {} | **{}**<br>{} |".format(pic, head, text))
     o += ["", "---", "", "## What's new in {}".format(LATEST[0]), ""]
     o += ["- " + i for i in LATEST[1]]
+    for img, head, text in LATEST_PICS:
+        o += ["", "**{}**".format(head), "", "![{0}]({1}{2})".format(head, PATCH_MEDIA, img), "", text]
     o += ["", "Full patch notes are in the game: Settings > Patch notes, or type `/tcf news`.", "",
           "### Earlier highlights", ""]
     o += ["- **{}**: {}".format(v, t) for v, t in HISTORY]
@@ -165,7 +184,10 @@ def htm():
         o.append('<tr><td style="text-align:center">{}</td><td><strong>{}</strong><br />{}</td></tr>'.format(pic, h(head), h(text)))
     o += ["</table>", "<hr />", "<h2>What's new in {}</h2>".format(h(LATEST[0])), "<ul>"]
     o += ["<li>{}</li>".format(h(i)) for i in LATEST[1]]
-    o += ["</ul>", "<p>Full patch notes are in the game: Settings &gt; Patch notes, or type <code>/tcf news</code>.</p>",
+    o += ["</ul>"]
+    for img, head, text in LATEST_PICS:
+        o += ["<h3>{}</h3>".format(h(head)), '<p style="text-align:center"><img src="{}{}" alt="{}" width="800" /></p>'.format(PATCH_MEDIA, img, h(head)), "<p>{}</p>".format(h(text))]
+    o += ["<p>Full patch notes are in the game: Settings &gt; Patch notes, or type <code>/tcf news</code>.</p>",
           "<h3>Earlier highlights</h3>", "<ul>"]
     o += ["<li><strong>{}</strong>: {}</li>".format(h(v), h(t)) for v, t in HISTORY]
     o += ["</ul>", "<hr />", "<h2>Getting started</h2>", "<p>{}</p>".format(h(GETTING_STARTED)), "<h2>Slash commands</h2>", "<ul>"]
