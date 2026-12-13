@@ -50,6 +50,7 @@ UM.CAMP_SPOTS = {
   { key = "assay", c = -19, size = 84 },
 }
 UM.CAMPFIRE_COL = -5
+UM.MOUTH_SIZE = 136     -- the mine mouth at MN.MOUTH_COL (camp_build's "mouth"), about three cells wide
 function UM.SlotCol(i) return 1 + i end
 UM.NAP_AFTER = 6   -- seconds idle by the fire before the cat naps
 
@@ -254,6 +255,11 @@ function UM.BuildCampSurface(v)
   end
   s.statue = newStatue(fx, 30)
   if s.statue.frame.SetFrameLevel and fx.GetFrameLevel then pcall(s.statue.frame.SetFrameLevel, s.statue.frame, (fx:GetFrameLevel() or 1) + 1) end
+  -- (v2, steps 8 and 10 review) the mine mouth, once, at its own column and behind the cells (the sky no longer has one
+  -- painted at the screen's centre, so it scrolls with the ground like the camp)
+  local mouth = (v.backLayer or fx):CreateTexture(nil, "ARTWORK", nil, 0); mouth:SetTexture(ART .. "camp_build"); tc(mouth, CAMP_TC.mouth)
+  mouth:SetSize(UM.MOUTH_SIZE, UM.MOUTH_SIZE); mouth:Hide()
+  s.mouth = mouth
   v.campSurf = s
 end
 
@@ -288,6 +294,7 @@ function UM.PlaceCamp()
     else s.b[i]:Hide() end
   end
   put(s.fire, UM.CAMPFIRE_COL)
+  put(s.mouth, MN.MOUTH_COL)
   local open = MN.CampSlots(sv)
   local slots = sv.slots or {}
   local statueSlot
@@ -576,6 +583,13 @@ function UM.BuildCampCard(v)
     local b = U.Button(f, t.name, 112, 22, function() UM.CampTab(t.key); TCF:PlaySound("click") end)
     b:SetPoint("TOPLEFT", 8, -36 - (i - 1) * 25)
     b.key = t.key
+    -- (v2, step 10 review) the Build tab's head line is the town's now; what the camp is for stays on its button
+    if t.key == "build" then
+      U.Tip(b, function(tt)
+        tt:AddLine("Build", 1, 0.82, 0)
+        tt:AddLine("Each building goes up a level at a time. The camp gives no power: it opens stations. As you build, it grows into a town on the surface, for looks.", 1, 1, 1, true)
+      end)
+    end
     c.tabs[i] = b
   end
   c.who = U.Text(f, "GameFontDisableSmall", "", "LEFT"); c.who:SetPoint("TOPLEFT", 10, -36 - #UM.CAMP_TABS * 25 - 7); c.who:SetWidth(112)

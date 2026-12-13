@@ -1,11 +1,11 @@
 """The Fargodeep Claim's art (1.9.0, UI_Mine.lua): the block atlases of the nine layers, their back
 walls, the props atlas, the crack stages, the candle helmet and the pick, the liquids, the sky over the
-mouth, the camp's buildings and decor, and the glow, ring and particle sheets of the screen's effects.
+camp (without the mine mouth the old one had painted in it), the camp's buildings and decor, and the glow, ring and particle sheets of the screen's effects.
 
 Most of it is the old Deepdelve art (tag pre-removal-180, Art/deepdelve and Art/profgames), which the
 developer kept for the mine: the rock, ore, gem, rare-node and chest tiles are copied cell by cell
-into the new layout, and the walls, cracks, helmet, pick, liquids, sky, glow, ring and particles are
-copied as they are. New here, drawn in the same flat sticker style (SVG rendered by tools/render_svg.js
+into the new layout, and the walls, cracks, helmet, pick, liquids, glow, ring and particles are
+copied as they are (the sky too, less its painted mouth). New here, drawn in the same flat sticker style (SVG rendered by tools/render_svg.js
 with headless Chromium, written as .tga by PIL): the coal, rock salt and brimstone seams in each
 layer's rock, the packed dirt of a filled cell, and the props the old mine never had (a Kobold Candle
 and an Iron Lantern standing in a tunnel, the camp's tent and the claim's signpost), and the camp (M3):
@@ -125,7 +125,7 @@ OLD_PROPS = ["ladder", "cart", "cage", "shaft", "bedrock", "rock", "ore", "gem",
 COPY = [("Art/deepdelve/wall_%d.tga" % i, "wall_%d" % i) for i in range(1, 11)] + [
     ("Art/deepdelve/cracks.tga", "cracks"), ("Art/deepdelve/cat_helm.tga", "cat_helm"),
     ("Art/deepdelve/pick_handle.tga", "pick_handle"), ("Art/deepdelve/pick_head.tga", "pick_head"),
-    ("Art/deepdelve/liquid.tga", "liquid"), ("Art/deepdelve/sky.tga", "sky"),
+    ("Art/deepdelve/liquid.tga", "liquid"),
     ("Art/profgames/glow.tga", "glow"), ("Art/profgames/ring.tga", "ring"), ("Art/profgames/particles.tga", "particles"),
 ]
 
@@ -806,6 +806,38 @@ def old_image(path):
     return Image.open(io.BytesIO(data)).convert("RGBA")
 
 
+def sky_without_mouth():
+    """(v2, steps 8 and 10 review) the old Deepdelve sky without the mine mouth painted in its middle. The playfield stretches
+    the sky across the screen without scrolling it, so a painted mouth stood at the screen's centre wherever the camera went
+    (the town west of the camp stood inside it). The mouth is drawn once at the mouth's column instead (camp_build's
+    "mouth", UI_Mine.lua). Where the arch was: the sky's own colour for each row, and the green hill behind it carried on
+    from the valley at its left up to the hilltop at its right (a smooth curve from the hill's own edge)."""
+    im = old_image("Art/deepdelve/sky.tga")
+    px = im.load()
+    x0, x1, y0 = 146, 386, 46
+    # the hill's edge: from (156, 90) on the left, rising as steeply as it does there, easing to the hilltop's 79 on the right
+    xa, ya, yb, k = 156.0, 90.0, 79.0, 0.42 / 11.0
+
+    def top(x):
+        if x <= xa:
+            return ya - (x - xa) * 0.42
+        return yb + (ya - yb) * math.exp(-(x - xa) * k)
+    for y in range(y0, im.size[1]):
+        sky = px[0, min(y, 108)]
+        hill = px[384, max(y, 80)]
+        for x in range(x0, x1):
+            # how much of the pixel is under the hill's edge (4 x 4 samples)
+            n = 0
+            for i in range(4):
+                yt = top(x + (i + 0.5) / 4)
+                for j in range(4):
+                    if y + (j + 0.5) / 4 >= yt:
+                        n += 1
+            a = n / 16.0
+            px[x, y] = tuple(int(round(sky[k] * (1 - a) + hill[k] * a)) for k in range(3)) + (255,)
+    return im
+
+
 def firelord():
     """(v2, step 4) the Firelord's Seal: the old ragnaros.tga's first frame (256 x 256), asleep. His burning eyes are
     covered with the rock of his face and drawn shut as two soft arcs, the glow behind him dimmed a little."""
@@ -1082,6 +1114,10 @@ def main():
         out = os.path.join(ROOT, "Art", "mine")
         print("mine art:", ladder_art(tempfile.mkdtemp(), out), "Pick Ladder files")
         return
+    if "--sky" in sys.argv:
+        write_tga(sky_without_mouth(), os.path.join(ROOT, "Art", "mine", "sky.tga"))
+        print("mine art: sky.tga")
+        return
     if "--ring" in sys.argv:
         out = os.path.join(ROOT, "Art", "mine")
         write_tga(ring_sheet(), os.path.join(out, "dig_ring.tga"))
@@ -1145,6 +1181,8 @@ def main():
     for path, name in COPY:
         write_tga(old_image(path), os.path.join(out, name + ".tga"))
         n += 1
+    write_tga(sky_without_mouth(), os.path.join(out, "sky.tga"))
+    n += 1
     write_tga(ring_sheet(), os.path.join(out, "dig_ring.tga"))
     n += 1
     write_tga(firelord(), os.path.join(out, "firelord.tga"))

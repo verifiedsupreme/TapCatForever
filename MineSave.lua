@@ -104,7 +104,7 @@ function MN.SaveRepair(sv)
   end
   local items = tbl(sv, "items")
   for k, code in pairs(items) do
-    if type(k) ~= "number" or k ~= floor(k) or not MN.PLACE_BY_CODE[code] then items[k] = nil end
+    if type(k) ~= "number" or k ~= floor(k) or not MN.PLACE_BY_CODE[code] or not MN.Inside(MN.KeyCell(k)) then items[k] = nil end
   end
   -- (v2) only the keys' own range and the sky bound where the cat can be
   local pos = tbl(sv, "pos")

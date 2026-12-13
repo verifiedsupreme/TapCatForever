@@ -861,12 +861,17 @@ function Miner:Travel(tr, tc)
   self:Emit("travel", tr, tc, n)
   return true
 end
+-- notes where the cat is as the face, so Back to the face comes back here: only from inside the mine, and (v2, step 8
+-- review) never from a Cart Stop or partway through a ride, so a trip round the stops still comes back to where it dug
+function Miner:NoteFace()
+  if self.r < 0 or self.travel or self.claim:Item(self.r, self.c) == "s" then return false end
+  local f = self.sv.face or {}
+  f[1], f[2] = self.r, self.c
+  self.sv.face = f
+  return true
+end
 function Miner:GoCamp()
-  if self.r >= 0 then
-    local f = self.sv.face or {}
-    f[1], f[2] = self.r, self.c
-    self.sv.face = f
-  end
+  self:NoteFace()
   return self:Travel(SURFACE, MN.CAMP_COL)
 end
 function Miner:BackToFace()

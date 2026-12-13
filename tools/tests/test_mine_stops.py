@@ -147,14 +147,17 @@ def check(seed, load_addon):
         while (m.moving or m.swinging) and t < 5 do m:Step(0.05); t = t + 0.05 end
         return t
       end
-      m:Teleport(row, placed[1])
+      -- the face: a tunnel cell that holds no stop
+      local dc
+      for c = -2, 40 do if not dc and cl:Item(row, c) == nil and cl:Cell(row, c) == 0 and m:Supported(row, c) then dc = c end end
+      m:Teleport(row, dc)
       local s5r, s5c = MN.StopAt(sv, 5)
       local t = ride(5)
       ck(m.r == s5r and m.c == s5c, "Ride: the cat is at stop 5")
       ck(t <= 2.05, string.format("a ride takes 2 seconds at most: %.2f", t))
-      ck(sv.face and sv.face[1] == row and sv.face[2] == placed[1], "leaving from the mine notes the face")
+      ck(sv.face and sv.face[1] == row and sv.face[2] == dc, "leaving from the mine notes the face")
       t = ride("face")
-      ck(m.r == row and m.c == placed[1] and t <= 2.05, "Back to the face")
+      ck(m.r == row and m.c == dc and t <= 2.05, "Back to the face")
       t = ride("camp")
       ck(m.r == MN.SURFACE and m.c == MN.CAMP_COL and t <= 2.05, "the camp")
       t = ride(1)
@@ -171,6 +174,57 @@ def check(seed, load_addon):
       m:Teleport(row, placed[1])
       t = ride(farI)
       ck(m.r == row and m.c == far and t <= 2.05, string.format("a far stop: there in %.2f s", t))
+      -- (review) a trip round the stops comes back to where the cat dug: a ride from a stop, or Go to camp from one, never
+      -- moves the face
+      m:Teleport(row, dc)
+      ride(1)
+      ck(sv.face[1] == row and sv.face[2] == dc, "the face is where the cat dug")
+      ride(2)
+      ck(sv.face[1] == row and sv.face[2] == dc, "a ride from stop 1 to stop 2 keeps the face: " .. sv.face[1] .. "," .. sv.face[2])
+      t = ride("face")
+      ck(m.r == row and m.c == dc and t <= 2.05, "stop, stop, then Back to the face: where the cat dug")
+      ride(3)
+      ride("camp")
+      ck(sv.face[1] == row and sv.face[2] == dc, "Go to camp from a stop keeps the face")
+      ride("face")
+      ck(m.r == row and m.c == dc, "face, stop, camp, then Back to the face: where the cat dug")
+      -- (review) a stop whose floor goes: the cell under it dug, or the ladder under it picked up. It says so, and no ride
+      -- there drops the cat; a ladder under it puts it back in use
+      local s2r, s2c = MN.StopAt(sv, 2)
+      m:Teleport(s2r, s2c)
+      m:PopEvents()
+      local fid = cl:Cell(s2r + 1, s2c)
+      ck(MN.Diggable(fid), "the floor under stop 2 can be dug")
+      m:Break(s2r + 1, s2c, fid)
+      local fe = events("stopfloor")
+      ck(#fe == 1 and fe[1].a == 2 and fe[1].r == s2r and fe[1].c == s2c, "the stop says it lost its floor")
+      ck(not MN.StopHeld(m, 2) and MN.StopHeld(m, 1), "stop 2 has no floor, stop 1 has")
+      m:Teleport(row, dc)
+      local ok2, why2 = m:Ride(2)
+      ck(not ok2 and why2 == "floor" and m.r == row and m.c == dc and not m.moving, "no ride to a stop with no floor: " .. tostring(why2))
+      ck(sv.face[1] == row and sv.face[2] == dc, "nor does it move the face")
+      ck(U.Readout(m, s2r, s2c, true):find("no floor", 1, true), "its readout says so")
+      say("readout", U.Readout(m, s2r, s2c, true))
+      m:Teleport(s2r, s2c)
+      ck(m:Place("ladder", s2r + 1, s2c) and MN.StopHeld(m, 2), "a ladder under it holds it")
+      m:Teleport(row, dc)
+      t = ride(2)
+      ck(m.r == s2r and m.c == s2c, "and the ride is back: the cat stands at stop 2")
+      m:PopEvents()
+      ck(m:RightClick(s2r + 1, s2c) and not cl:Ladder(s2r + 1, s2c), "the ladder picked up again")
+      fe = events("stopfloor")
+      ck(#fe == 1 and fe[1].a == 2, "the stop says it lost its floor again")
+      cl:SetDug(s2r + 1, s2c, false)
+      ck(MN.StopHeld(m, 2), "(its floor back for what follows)")
+      m:PopEvents()
+      -- (review) a stop in a cell that is no open tunnel (a broken or edited save) goes when the claim loads, paying nothing
+      local rockR, rockC = row + 4, placed[1]
+      while cl:Cell(rockR, rockC) == 0 do rockR = rockR + 1 end
+      local rk = MN.CellKey(rockR, rockC)
+      sv.items[rk] = "s"; sv.stops[#sv.stops + 1] = rk
+      local n0s, cs1 = MN.StopCount(sv), mats.mn_cutstone
+      ck(MN.StopsCheckCells(m) and MN.StopCount(sv) == n0s - 1 and sv.items[rk] == nil and mats.mn_cutstone == cs1, "a stop in rock goes, with nothing paid back")
+      ck(not MN.StopsCheckCells(m), "the good ones stay")
 
       ------------------------------------------------ 5. the save keeps them; repair
       local copy = {}
@@ -190,8 +244,12 @@ def check(seed, load_addon):
       local j = { stops = "junk", items = { [MN.CellKey(3, 3)] = "s" }, town = "x", camp = { home = 1 } }
       for k, x in pairs(MN.SaveDefaults(1)) do if j[k] == nil then j[k] = x end end
       j.stops = "junk"; j.town = 0 / 0
+      -- (review) stops outside the mine: past every key, in the sky, far past the deepest row
+      j.items[math.huge] = "s"; j.items[-math.huge] = "s"; j.items[MN.CellKey(-5, 3)] = "s"; j.items[MN.CellKey(2 ^ 30, 3)] = "s"
       MN.SaveRepair(j)
-      ck(type(j.stops) == "table" and j.stops[1] == MN.CellKey(3, 3) and j.town == 1, "junk repaired")
+      ck(type(j.stops) == "table" and j.stops[1] == MN.CellKey(3, 3) and #j.stops == 1 and j.town == 1, "junk repaired: " .. #j.stops)
+      ck(j.items[math.huge] == nil and j.items[-math.huge] == nil and j.items[MN.CellKey(-5, 3)] == nil and j.items[MN.CellKey(2 ^ 30, 3)] == nil,
+        "a stop outside the mine leaves the save")
       local old = MN.SaveDefaults(2)
       old.stops, old.town = nil, nil
       old.camp.smelter, old.camp.kiln, old.camp.mason, old.camp.home = 3, 1, 1, 3
@@ -209,7 +267,7 @@ def check(seed, load_addon):
       local function stage() return MN.TownStage(sv) end
       ck(stage() == 1 and not MN.TownCheck(T, sv, m), "a new camp")
       say("townline", MN.TownLine(sv))
-      ck(MN.TownLine(sv) == "A camp for now. Next, Hamlet: the Clay Furnace, the Kiln, the Mason's Bench and the Timber Cabin.", "a new camp's line: " .. MN.TownLine(sv))
+      ck(MN.TownLine(sv) == "A camp for now. Next, Hamlet: the Clay Furnace, Kiln, Mason's Bench and Timber Cabin.", "a new camp's line: " .. MN.TownLine(sv))
       sv.camp.smelter, sv.camp.kiln, sv.camp.mason = 1, 1, 1
       ck(not MN.TownCheck(T, sv, m) and stage() == 1, "the Timber Cabin still to come: a camp")
       local miss = {}
@@ -266,6 +324,12 @@ def check(seed, load_addon):
       local grew = 0
       for _, p in ipairs(printed) do if p:find("Your camp has grown into", 1, true) then grew = grew + 1; say("chat", p) end end
       ck(grew == 1 and lastPrint():find("Deep City", 1, true), "one line for the stage it grew to")
+      for _, t2 in ipairs(MN.TOWN) do
+        local line = string.format("Your camp has grown into %s: %s.", t2.a, t2.adds or "")
+        local _, mouths = line:gsub("mine mouth", "")
+        ck(mouths <= 1, "the mine mouth once a line: " .. line)
+        say("chat", line)
+      end
       say("townline", MN.TownLine(sv))
       -- a stage stays
       for i = MN.StopCount(sv), 1, -1 do local r2, c2 = MN.StopAt(sv, i); m:Teleport(r2, c2); m:RightClick(r2, c2) end
@@ -380,6 +444,11 @@ def check(seed, load_addon):
       ------------------------------------------------ 8. on screen: the town
       local surf = v.campSurf
       local TW = surf.town
+      -- (the mock keeps no points) where the mouth and the lift tower are put along the grid
+      for _, t2 in ipairs({ surf.mouth, TW.lift }) do
+        local set0 = t2.SetPoint
+        t2.SetPoint = function(self, a, rel, b, x, y) self.px = x; return set0(self, a, rel, b, x, y) end
+      end
       local function placeAt(c) m:Teleport(-1, c); v.dirty = true; for _ = 1, 4 do frame(0.05) end end
       sv.town = 1; T.mineCampRev = (T.mineCampRev or 0) + 1
       placeAt(-34)
@@ -404,6 +473,10 @@ def check(seed, load_addon):
         say("readout", tro)
         placeAt(MN.MOUTH_COL)
         ck((st >= 4) == TW.lift:IsShown(), st .. ": the lift tower over the mouth from Boomtown")
+        -- (review) the mine mouth is drawn once, at its own column, so the tower stands over it
+        ck(surf.mouth:IsShown() and surf.mouth.px and math.abs(surf.mouth.px - (MN.MOUTH_COL - v.baseC + 0.5) * U.CELL) < 0.01,
+          "the mine mouth at its column: " .. tostring(surf.mouth.px))
+        if st >= 4 then ck(TW.lift.px and math.abs(TW.lift.px - surf.mouth.px) < 0.01, "the lift tower right over it") end
         if st >= 4 then local lro = U.CampReadout(-2, MN.MOUTH_COL); ck(lro and lro:find("lift tower", 1, true), "its readout"); say("readout", lro) end
         local glow = TW.glows[1]:IsShown()
         placeAt(-7)
@@ -422,6 +495,8 @@ def check(seed, load_addon):
         ck(v.camp.head:GetText() == MN.TownLine(sv), "the Build tab says the stage")
         U.CloseCamp()
       end
+      placeAt(-36)
+      ck(not surf.mouth:IsShown(), "in the town, west of the camp: no mine mouth in view")
       placeAt(-200)
       anyPiece = false
       for _, t2 in ipairs(TW.pieces) do if t2:IsShown() then anyPiece = true end end
@@ -475,9 +550,9 @@ def check(seed, load_addon):
         for w in ("timer", "energy", "stamina", "geode", "mini-game", "hazard"):
             assert w not in low, "no %s in the player text: %r" % (w, t)
         if kind == "head":
-            assert est_width(t) * small <= 504, "the Build tab's line fits its 504 px: %r is about %.0f" % (t, est_width(t) * small)
+            assert est_width(t) * small <= 460, "the Build tab's line fits its 504 px with room to spare: %r is about %.0f" % (t, est_width(t) * small)
         elif kind == "townline":
-            assert est_width(t) * small <= 504, "a town line fits the Build tab's 504 px: %r is about %.0f" % (t, est_width(t) * small)
+            assert est_width(t) * small <= 460, "a town line fits the Build tab's 504 px with room to spare: %r is about %.0f" % (t, est_width(t) * small)
         elif kind == "gorow":
             assert est_width(t) * small <= 270, "a Go to row fits its 270 px: %r is about %.0f" % (t, est_width(t) * small)
         elif kind == "gohint":

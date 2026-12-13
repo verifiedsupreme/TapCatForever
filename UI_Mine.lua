@@ -810,6 +810,7 @@ function UM.Readout(m, r, c, lit)
       if camp then return camp end
       if c == MN.CAMP_COL then return "Your camp. Go to camp brings your cat here." end
       if c == UM.SIGN_COL then return "The Fargodeep Claim's signpost, by the mine mouth." end
+      if c == MN.MOUTH_COL or c == MN.MOUTH_COL + 1 then return "The mine mouth. Your cat's tunnels start below it." end
       return "The grass above the mine."
     end
     if d.kind == "air" and not cl:Ladder(r, c) and not cl:Item(r, c) then return "Open tunnel. Click to walk here." end

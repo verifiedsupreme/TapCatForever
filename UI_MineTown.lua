@@ -84,6 +84,9 @@ local readout0 = UM.Readout
 function UM.Readout(m, r, c, lit)
   if r >= 0 and m.claim:Item(r, c) == "s" then
     local i = MN.StopIndex(m.sv, r, c) or 0
+    if not m:Supported(r, c) then
+      return string.format("Cart Stop %d, %s. It has no floor now: hang a ladder under it to ride here again.", i, UM.PlaceText(m, r, c))
+    end
     return string.format("Cart Stop %d, %s. Ride here with Go to. Right-click it to pick it up.", i, UM.PlaceText(m, r, c))
   end
   return readout0(m, r, c, lit)
@@ -146,12 +149,13 @@ function UM.OpenGo()
   local ns = MN.StopCount(sv)
   for i = 1, ns do
     local r, c = MN.StopAt(sv, i)
-    row(i, string.format("Cart Stop %d: %s", i, UM.PlaceText(m, r, c)), "cartstop")
+    -- (v2, step 8 review) a stop whose floor is gone says so (the ride waits for a ladder under it)
+    row(i, string.format(MN.StopHeld(m, i) and "Cart Stop %d: %s" or "Cart Stop %d: %s, no floor", i, UM.PlaceText(m, r, c)), "cartstop")
   end
   for i = n + 1, UM.GO_ROWS do L.rows[i]:Hide() end
   local h = 30 + n * UM.GO_ROW_H
   if ns == 0 then
-    setText(L.hint, "Place Cart Stops from the side panel, and they show here.")
+    setText(L.hint, "Your Cart Stops show here once you place some.")
     L.hint:ClearAllPoints(); L.hint:SetPoint("TOPLEFT", 12, -h - 2)
     L.hint:Show()
     h = h + 18
@@ -179,8 +183,10 @@ function UM.GoChoose(dest)
     ok = v.m:BackToFace()
     if not ok then UM.Float("Dig somewhere first.", v.m.r, v.m.c, UM.GREY) end
   else
-    ok = v.m:Ride(dest)
-    if not ok then UM.Float("Your cat can't ride there.", v.m.r, v.m.c, UM.GREY) end
+    local why
+    ok, why = v.m:Ride(dest)
+    if why == "floor" then UM.Float("That Cart Stop has no floor now. Hang a ladder under it.", v.m.r, v.m.c, UM.GREY)
+    elseif not ok then UM.Float("Your cat can't ride there.", v.m.r, v.m.c, UM.GREY) end
   end
   TCF:PlaySound("click")
   return ok
@@ -247,6 +253,11 @@ do
       UM.Float("Cart Stop picked up: its goods are back in the Bag", ev.r - 0.6, ev.c, UM.GREY)
       if v.goShown then UM.OpenGo() end
     end
+  end
+  -- (v2, step 8 review) the block or ladder under a stop went: the stop says it has no floor
+  ON.stopfloor = function(v, m, ev)
+    UM.Float(string.format("Cart Stop %d has no floor now. Hang a ladder under it to ride there.", ev.a or 0), ev.r - 0.6, ev.c, UM.GREY)
+    if v.goShown then UM.OpenGo() end
   end
   local O_GOLD = { color = { 1, 0.85, 0.35 } }
   ON.town = function(v, m, ev)

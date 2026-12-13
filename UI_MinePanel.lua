@@ -73,7 +73,8 @@ local function itemButton(parent, p, size)
   b.sel = b:CreateTexture(nil, "OVERLAY"); b.sel:SetPoint("TOPLEFT", -3, 3); b.sel:SetPoint("BOTTOMRIGHT", 3, -3)
   b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); if b.sel.SetBlendMode then b.sel:SetBlendMode("ADD") end
   b.sel:Hide()
-  b.count = TCF.UI.Text(b, "NumberFontNormal", "", "RIGHT"); b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+  -- (v2, step 8 review) a Cart Stop's "12/12" in the smaller numbers, so it stays inside the 34 and 36 px buttons
+  b.count = TCF.UI.Text(b, p.stop and "NumberFontNormalSmall" or "NumberFontNormal", "", "RIGHT"); b.count:SetPoint("BOTTOMRIGHT", -2, 2)
   b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
   b.key = p.key
   b:SetScript("OnClick", function()
