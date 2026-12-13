@@ -385,6 +385,20 @@ TEST = r'''
       TCF:CD(cl.key).level = 60
       for _, a in ipairs(TCF.ABILITIES[cl.key]) do TCF:LearnAbility(cl.key, a.key) end
     end
+    -- (1.9.1) and every rank, with Train all (the TapCoins for it are taken back after)
+    do
+      local c0 = TCF.db.coins
+      TCF.db.coins = c0 + 700000
+      for _, cl in ipairs(TCF.CLASSES) do
+        local learned, trained, spent = TCF:TrainAllAbilities(cl.key)
+        for _, a in ipairs(TCF.ABILITIES[cl.key]) do
+          assert(TCF:AbilityRank(cl.key, a.key) == #a.ranks, "every rank trained: " .. cl.key .. " " .. a.key)
+        end
+        assert(trained > 0 and spent > 0, "ranks trained: " .. cl.key)
+      end
+      print(string.format("abilities: every class trained to every rank for %s TapCoins", TCF.Commas(c0 + 700000 - TCF.db.coins)))
+      TCF.db.coins = c0
+    end
     win:SelectTab(3)
     -- adventure in a raid with abilities, models and events
     TCF:AdvGoTo(23, 1); TCF:AdvStart(); win:SelectTab(2)

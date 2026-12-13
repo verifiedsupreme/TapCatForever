@@ -3,7 +3,7 @@
 # Checks, with a 1.5.x save of three characters (two Mages, one Hunter that also has a Mage):
 #   - the merge: the highest level (then most XP) Mage is the base (level, XP, worn gear, look,
 #     Adventure place); the others add bag items (their worn gear too), chests, cosmetics, kill
-#     counts, first kills, abilities; professions keep the business with the most Trade Gold earned,
+#     counts, first kills, abilities (and, 1.9.1, the highest rank of each); professions keep the business with the most Trade Gold earned,
 #     the best skill per profession and the best Renown, materials added up; expeditions all kept
 #   - a backup of every character's old cats, one chat line once, quests keep their progress
 #   - a reload changes nothing; every character sees the same cats and what another one did
@@ -66,7 +66,7 @@ _old = { charsMigrated = true, version = 3, coins = 5000, careCoins = true,
       group = { id = "aaaaaa", place = "dm", len = 1, diff = 1, start = 0, finish = 10, seed = 1, players = {}, mine = { "WARRIOR" }, chance = 1 } },
     classData = {
       MAGE = { level = 30, xp = 100, gear = { MAINHAND = staff }, bag = { [staff] = 1, [robe] = 2 }, chests = { pouch = { [30] = 2 } },
-        abilities = { fireball = true }, adv = { tier = 5, stage = 3, best = 503, kills = 100, bossKills = 10, cleared = { [501] = true }, newStages = 4 },
+        abilities = { fireball = true }, abilityRanks = { fireball = 3, junk = "x" }, adv = { tier = 5, stage = 3, best = 503, kills = 100, bossKills = 10, cleared = { [501] = true }, newStages = 4 },
         trade = trade({ gold = 50, lifetime = 1000, renown = 2, renownEver = 2, skill = { cloth = 100, tailoring = 50 }, mats = { linen = 10 } }) },
       WARRIOR = { level = 5, xp = 0 } } },
   ["Bob-Forever"] = { class = "MAGE", started = true, carePackage = true, shop = { day = today, rerolls = 0, stock = { "x_bob" }, bought = {} },
@@ -77,7 +77,7 @@ _old = { charsMigrated = true, version = 3, coins = 5000, careCoins = true,
       group = { id = "bbbbbb", place = "dm", len = 1, diff = 1, start = 0, finish = 10, seed = 1, players = {}, mine = { "ROGUE" }, chance = 1 } },
     classData = {
       MAGE = { level = 20, xp = 900, gear = { RANGED = wand }, bag = { [wand] = 1 }, chests = { strong = { [20] = 1 }, pouch = { [18] = 1 } },
-        abilities = { frostbolt = true }, adv = { tier = 3, stage = 1, best = 309, kills = 50, bossKills = 5, cleared = { [301] = true }, newStages = 1 },
+        abilities = { frostbolt = true }, abilityRanks = { fireball = 5, frostbolt = 2, bad = -1 }, adv = { tier = 3, stage = 1, best = 309, kills = 50, bossKills = 5, cleared = { [301] = true }, newStages = 1 },
         trade = trade({ gold = 777, lifetime = 5000, renown = 1, renownEver = 1, skill = { cloth = 50, tailoring = 120 }, mats = { linen = 5, wool = 3 } }) } } },
   ["Cid-Forever"] = { class = "HUNTER", started = true, carePackage = true,
     owned = { skin_diamond = 1 }, look = { fur = "fur_cream", tap = "tap_puff", tapSet = true },
@@ -122,6 +122,9 @@ def check(seed, load_addon):
     ck(E("M.adv.kills") == 150 and E("M.adv.bossKills") == 15 and E("M.adv.best") == 503 and E("M.adv.tier") == 5
        and E("M.adv.cleared[301] and M.adv.cleared[501]") and E("M.abilities.fireball and M.abilities.frostbolt"),
        "Adventure: Ann's place, kills added, first kills and abilities kept")
+    # (1.9.1) ability ranks: the highest each cat trained (Bob's rank 5 over Ann's 3), junk left as it was or out
+    ck(E("M.abilityRanks.fireball") == 5 and E("M.abilityRanks.frostbolt") == 2 and E("M.abilityRanks.bad == nil"),
+       "ability ranks: the highest of each: %r %r" % (E("M.abilityRanks.fireball"), E("M.abilityRanks.frostbolt")))
     t = "T:ProfState('MAGE')"
     ck(E(t + ".lifetime") == 5000 and E(t + ".gold") == 777, "the business with the most Trade Gold earned (Bob's)")
     # (1.7.0) the one-time gathering-skill cut (a third, best kept in skillBest) may already have run here
