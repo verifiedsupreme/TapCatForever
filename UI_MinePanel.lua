@@ -716,6 +716,17 @@ end
 -- (v2) the swings layer L's own rock takes with power, at its top row and its bottom row
 UM.HIT_LINE_CHARS = 36   -- a hit line's letters that fit in 200 px of the small font
 UM.WHERE_TITLE_MAX = 30  -- (V3 review) the top-left line keeps a Deep's name up to this many letters
+UM.SIGN_SUB_CHARS = 50   -- (final review) the sign's "where, Deepest" line: 270 px of the small font at about 5.4 px a letter
+-- the sign's line: "Fargodeep Copper Seams, row 55. Deepest: row 305"; the layer's short name when that is too long
+-- ("Deep 17, row 1,086. Deepest: row 1,091"), rows with commas as on the Ladder and the Map
+function UM.SignLine(L, r, deepest)
+  local Ld = L and MN.Layer(L)
+  local at = r >= 0 and (", row " .. TCF.Commas(r)) or ""
+  local deep = TCF.Commas(max(0, tonumber(deepest) or 0))
+  local line = string.format("%s%s. Deepest: row %s", Ld and MN.LayerTitle(L) or "At the camp", at, deep)
+  if Ld and #line > UM.SIGN_SUB_CHARS then line = string.format("%s%s. Deepest: row %s", Ld.short or Ld.name, at, deep) end
+  return line
+end
 UM.HUD_LINE_CHARS = 80   -- (v2) the compact HUD's pick line: the letters that fit its 440 px
 function UM.LayerSwings(L, power)
   local lay = MN.Layer(L)
@@ -728,6 +739,20 @@ function UM.SwingsRange(a, b, bare)
   if bare then return n end
   return n .. ((a == b and a == 1) and " swing" or " swings")
 end
+-- the panel's "Below" hit line, short enough for UM.HIT_LINE_CHARS: a long line takes the layer's first word
+-- ("Below, Blackrock: 104-130 swings."), a Deep keeps its number ("Below, Deep 100: 12,345-15,432 swings."), and
+-- past that the fewest swings only ("Deep 200: 25.5 septillion+ swings.")
+function UM.BelowLine(below, a, b)
+  local name = below.short or below.name
+  local line = string.format("Below, %s: %s.", name, UM.SwingsRange(a, b))
+  if #line <= UM.HIT_LINE_CHARS then return line end
+  if not below.deep then name = name:match("^(%S+)") end
+  line = string.format("Below, %s: %s.", name, UM.SwingsRange(a, b))
+  if #line <= UM.HIT_LINE_CHARS then return line end
+  line = string.format("Below, %s: %s+ swings.", name, UM.Count(a))
+  if #line <= UM.HIT_LINE_CHARS then return line end
+  return string.format("%s: %s+ swings.", name, UM.Count(a))
+end
 function UM.RefreshPanel()
   local v = UM.v
   local m = v.m
@@ -737,8 +762,7 @@ function UM.RefreshPanel()
   -- the sign: where the cat is
   local L = m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 0
   local Ld = MN.Layer(L)
-  local where = Ld and MN.LayerTitle(L) or "At the camp"
-  v:SetSign(nil, string.format("%s%s. Deepest: row %d", where, m.r >= 0 and (", row " .. m.r) or "", max(0, sv.stats.deepest)))
+  v:SetSign(nil, UM.SignLine(Ld and L, m.r, sv.stats.deepest))
   -- (M5 review) at the camp (L 0) the layer below is the first one, the Elwynn Topsoil
   local nb = MN.Layer(L + 1)
   -- (V3 review) in the Deeps the mockup's shorter form, "Deep 2: Crystal Hollows, Deep 3 (row 486) below", and
@@ -747,9 +771,9 @@ function UM.RefreshPanel()
   if Ld and Ld.deep then
     local t = MN.LayerTitle(L)
     if #t > UM.WHERE_TITLE_MAX then t = Ld.short end
-    wtext = nb and string.format("%s, Deep %d (row %d) below", t, nb.deep, nb.top) or (t .. ". Bedrock below.")
+    wtext = nb and string.format("%s, Deep %d (row %s) below", t, nb.deep, TCF.Commas(nb.top)) or (t .. ". Bedrock below.")
   else
-    wtext = nb and string.format("%s. Below: %s (row %d)", Ld and MN.LayerTitle(L) or "The camp", MN.LayerTitle(L + 1), nb.top) or (Ld and Ld.name .. ". Bedrock below." or "")
+    wtext = nb and string.format("%s. Below: %s (row %s)", Ld and MN.LayerTitle(L) or "The camp", MN.LayerTitle(L + 1), TCF.Commas(nb.top)) or (Ld and Ld.name .. ". Bedrock below." or "")
   end
   setText(v.where, wtext)
   -- NEXT
@@ -797,9 +821,7 @@ function UM.RefreshPanel()
   local below = MN.Layer(Lh + 1)
   if below then
     local a, b = UM.LayerSwings(Lh + 1, m:Power(Lh + 1))
-    local line = string.format("Below, %s: %s.", below.short or below.name, UM.SwingsRange(a, b))
-    -- (a long line takes the layer's own first word: "Below, Blackrock: 104-130 swings.")
-    if #line > UM.HIT_LINE_CHARS then line = string.format("Below, %s: %s.", (below.short or below.name):match("^(%S+)"), UM.SwingsRange(a, b)) end
+    local line = UM.BelowLine(below, a, b)
     setText(v.hitsBelow, "|cffbbbbbb" .. line .. "|r")
     hudBelow = string.format(", %s below %s", MN.BLOCKS[MN.B[below.rock[1][1]]].name, UM.SwingsRange(a, b, true))
   else
@@ -832,7 +854,7 @@ function UM.RefreshPanel()
     local wl = MN.Layer(wL)
     setText(v.depthText, string.format("|cffffd24dThe %s pays the %s TapCoins for %s.|r", wPick.name, TCF.Commas(wCoins), wl.short or wl.name))
   elseif Lh > MN.NAMED then
-    setText(v.depthText, string.format("Depth: Deep %d, %s, row %d", Lh - MN.NAMED, Ld and Ld.name or "", m.r))
+    setText(v.depthText, string.format("Depth: Deep %d, %s, row %s", Lh - MN.NAMED, Ld and Ld.name or "", TCF.Commas(m.r)))
   else
     setText(v.depthText, string.format("Depth: layer %d of %d, then the Deeps%s", Lh, #MN.LAYERS, m.r < 0 and " (at the camp)" or ""))
   end
@@ -1508,7 +1530,7 @@ function TCF.UI.MineHeader(page, win, anchor)
     tt:AddLine("The picture is your camp by the mine mouth, as you have built it.", 1, 1, 1, true)
     local sv = type(TCF.db.mine) == "table" and TCF.db.mine or nil
     if sv and sv.stats and (sv.stats.deepest or -1) >= 0 then
-      tt:AddLine(string.format("Deepest so far: row %d. Blocks dug: %s.", sv.stats.deepest, TCF.Commas(sv.stats.blocks or 0)), 0.8, 0.8, 0.8, true)
+      tt:AddLine(string.format("Deepest so far: row %s. Blocks dug: %s.", TCF.Commas(max(0, sv.stats.deepest)), TCF.Commas(sv.stats.blocks or 0)), 0.8, 0.8, 0.8, true)
     end
     tt:AddLine("Click to go to the mine. You can also type /tcf mine.", 0.6, 0.8, 1, true)
   end)

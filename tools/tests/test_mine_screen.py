@@ -62,6 +62,15 @@ def check(seed, load_addon):
       -- about 5.4 px a letter)
       ck(v.sign.titleW >= 160 and v.sign.subW >= 270, "the sign has room: " .. v.sign.titleW .. " " .. v.sign.subW)
       ck(#"Fargodeep Copper Seams, row 55. Deepest: row 305" * 5.4 <= v.sign.subW, "the longest sign line fits")
+      -- (final review) in the Deeps, and far down, the line takes the layer's short name and still fits
+      ck(U.SignLine(2, 55, 305) == "Fargodeep Copper Seams, row 55. Deepest: row 305", "a named layer: " .. U.SignLine(2, 55, 305))
+      local s17 = U.SignLine(26, 1086, 1091)
+      ck(s17:find("^Deep 17, row 1,?086%. Deepest: row 1,?091$"), "Deep 17: " .. s17)
+      for _, e in ipairs({ { 2, 55, 4194303 }, { 26, 1086, 1091 }, { 18, 999999, 1000000 }, { 1009, 4194000, 4194303 } }) do
+        local t = U.SignLine(e[1], e[2], e[3]):gsub("(%d)(%d%d%d)$", "%1,%2"):gsub("(%d)(%d%d%d)([,.])", "%1,%2%3")
+        ck(#t * 5.4 <= v.sign.subW and #t <= U.SIGN_SUB_CHARS + 4, "the sign line fits: " .. t)
+      end
+      ck(U.SignLine(nil, -1, 0) == "At the camp. Deepest: row 0", "at the camp: " .. U.SignLine(nil, -1, 0))
       -- the mine cat: the pick in its paws, not its own weapons
       T:SetClass("WARRIOR")
       for _ = 1, 3 do frame(0.05) end

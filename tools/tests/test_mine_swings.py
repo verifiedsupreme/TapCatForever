@@ -193,6 +193,17 @@ def check(seed, load_addon):
       U.RefreshPanel()
       ck((v.hitsHere:GetText() or ""):find("Here: 2 swings.", 1, true) and (v.hitsBelow:GetText() or ""):find("Below, Magma Halls: 3 swings.", 1, true),
         "the hit lines: " .. tostring(v.hitsHere:GetText()) .. " / " .. tostring(v.hitsBelow:GetText()))
+      -- (final review) a long line keeps a Deep's number, and past that the fewest swings only
+      local function bl(L, a, b) return U.BelowLine(MN.Layer(L), a, b) end
+      ck(bl(7, 104, 130) == "Below, Blackrock Depths: 104-130 swings." or bl(7, 104, 130) == "Below, Blackrock: 104-130 swings.", "Blackrock: " .. bl(7, 104, 130))
+      ck(bl(109, 12345, 15432):find("^Below, Deep 100: 12,?345"), "a Deep keeps its number: " .. bl(109, 12345, 15432))
+      ck(bl(209, 2.55e25, 3.19e25) == "Below, Deep 200: 25.5 septillion+ swings." or bl(209, 2.55e25, 3.19e25) == "Deep 200: 25.5 septillion+ swings.", "the fewest only: " .. bl(209, 2.55e25, 3.19e25))
+      for _, L in ipairs({ 2, 7, 9, 12, 109, 209, 1009 }) do
+        for _, a in ipairs({ 1, 99, 12345, 2.55e25, 1e200 }) do
+          local t = bl(L, a, a * 1.25)
+          ck(#t <= U.HIT_LINE_CHARS and (not MN.Layer(L).deep or t:find("Deep " .. MN.Layer(L).deep .. ":", 1, true)), "fits and names the Deep: " .. t)
+        end
+      end
       local mr, mc = m.r, m.c
       T:TestBoost("minecore")
       U.RefreshPanel()
