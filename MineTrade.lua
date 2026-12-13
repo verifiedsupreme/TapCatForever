@@ -98,13 +98,13 @@ MN.KEEP_DEFAULT = { mn_dirt = 20 }   -- Sell leftovers keeps a little Dirt for F
 -- less. Every named layer sells for more than the one above. The rules, measured with tools/mine_sim.py --layers (15 active
 -- minutes a layer, bot seeds 1 to 3, no upgrades, every upgrade and every upgrade with full Mastery and 20 Forge
 -- Stars, ore smelted into bars first):
---   - the Shadowforge Pick at home (Blackrock Depths) pays about 1 x the cat's income per active second: 0.66 with no
---     upgrades, 0.99 with every upgrade, 1.23 with full Mastery and stars (MN.SELL_LAYER[7], up from 1.6);
+--   - the Shadowforge Pick at home (Blackrock Depths) pays about 1 x the cat's income per active second: 0.70 with no
+--     upgrades, 1.09 with every upgrade, 1.36 with full Mastery and stars (MN.SELL_LAYER[7], up from 1.6);
 --   - nothing anywhere pays more than by-hand gathering clicks from about day 5 (about 8.4 x income): a layer a later
 --     pick breaks in one swing digs about 110 blocks a minute, so the most any 15-minute run measured is 7.7 (a Deep
 --     broken in one swing; a Warrior or Paladin swings 10% faster, about 8.4 at the very best);
 --   - each pick's home pays at least as much as any layer above it that still takes two swings or more, for the first
---     seven picks (to the Magmaforged Pick, x1.07 to x1.23 the best layer above, mean of the seeds).
+--     seven picks (to the Magmaforged Pick, x1.02 to x1.16 the best layer above, mean of the seeds).
 -- Why the Deeps cannot rise about 1.3 times a Deep (in line with the rock) for ever: every layer becomes a one-swing
 -- layer for some later pick, where it pays about 1.8 times its price (x income) for the richest seeds, so no price can
 -- pass about 4.3 without that layer passing the ceiling. And a pick at home digs only about a quarter to a third of the

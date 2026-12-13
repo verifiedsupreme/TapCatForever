@@ -54,7 +54,13 @@ def check(seed, load_addon):
       -- stone and ore sell for more seconds each (Solid 0.2, Dense and Blackrock 0.25, Thorium and Dark Iron 0.8)
       -- (v2) times the layer's price, which rises with depth (test_mine_price.py): Coarse Stone is the Deadmines'
       ck(MN.MAT.mn_dirt.secs == 0.1 and MN.MAT.mn_coarse.secs == 0.15 and MN.MAT.mn_solid.secs == 0.2 and MN.MAT.mn_blackrock.secs == 0.25
-        and MN.MAT.mn_thorium.secs == 0.8 and MN.MAT.mn_diamond.secs == 8, "seconds each, as tuned")
+        and MN.MAT.mn_thorium.secs == 1.8 and MN.MAT.mn_diamond.secs == 8, "seconds each, as tuned")
+      -- (the developer's selling choice: Thorium 1.8, so the Thorium dug in Blackrock Depths and the Deeps is worth more than
+      -- the stone around it there, test_mine_balance.py; and in every Deep with Thorium)
+      for _, k in ipairs({ 11, 13, 16, 18, 41 }) do
+        ck(MN.SellSecs("mn_thorium") > MN.SellSecs(MN.DeepMatKey(k, "stone")) and MN.SellSecs("mn_darkiron") > MN.SellSecs(MN.DeepMatKey(k, "stone")),
+          "Thorium and Dark Iron sell for more than Deep " .. k .. "'s stone")
+      end
       -- (the developer's final call: the whole ladder scaled so the cap holds; the Topsoil sells at 0.28 of 1.9.0's price)
       ck(near(MN.SellSecs("mn_dirt"), 0.1 * MN.LayerPrice(1)) and near(MN.SellSecs("mn_coarse"), 0.15 * MN.LayerPrice(3)) and near(MN.SellSecs("mn_blackrock"), 0.25 * MN.LayerPrice(7)),
         "times the layer's price: " .. MN.SellSecs("mn_coarse"))

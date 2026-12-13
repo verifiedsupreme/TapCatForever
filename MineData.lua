@@ -125,7 +125,9 @@ mat("mn_iron",      "Iron Ore (dug)",       "INV_Ore_Iron_01",         "ore", 0.
 mat("mn_gold",      "Gold Ore (dug)",       "INV_Ore_Copper_01",       "ore", 0.65,   { dug = "gold" })
 mat("mn_mithril",   "Mithril Ore (dug)",    "INV_Ore_Mithril_02",      "ore", 0.65,   { dug = "mithril" })
 mat("mn_truesilver", "Truesilver Ore (dug)", "INV_Ore_Truesilver_01",  "ore", 0.9,   { dug = "truesilver" })
-mat("mn_thorium",   "Thorium Ore (dug)",    "INV_Ore_Thorium_02",      "ore", 0.8,   { dug = "thorium" })
+-- (the developer's selling choice) Thorium is dug in Blackrock Depths and two Deep kinds too, at the Cauldron's price:
+-- 1.8 seconds (was 0.8) keeps it worth more than the stone around it there, now that the deeper layers sell for more
+mat("mn_thorium",   "Thorium Ore (dug)",    "INV_Ore_Thorium_02",      "ore", 1.8,   { dug = "thorium" })
 mat("mn_darkiron",  "Dark Iron Ore (dug)",  "INV_Ore_Mithril_01",      "ore", 0.8,  { dug = "darkiron" })
 mat("mn_arcane",    "Arcane Crystal (dug)", "INV_Misc_Gem_Crystal_01", "ore", 6,  { dug = "arcane" })
 mat("mn_sulfuron",  "Sulfuron Ore (dug)",   "INV_Ore_Arcanite_02",     "ore", 0.8,  { dug = "sulfuron" })
