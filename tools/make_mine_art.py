@@ -36,6 +36,8 @@ usage: python3 tools/make_mine_art.py [work_dir] -> Art/mine/<name>.tga
            Assay Office into camp_build.tga, and pick_edge.tga, pick_runes.tga, pick_stars.tga
        python3 tools/make_mine_art.py --journal -> (v2, step 7) curios.tga, wonders.tga, old_curio.tga (tools/mine_journal_art.py),
            the Curio Cabinet into camp_build.tga, the display cases and the curio stand into decor.tga
+       python3 tools/make_mine_art.py --town -> (v2, steps 8 and 10) the town's pieces into camp_build.tga, and the cart track,
+           the Cart Stop and the cobbled street into props.tga (tools/mine_town_art.py)
 
 (v2) dig_ring.tga: the ring round a block of many swings (UI_Mine.lua's UM.PlaceRing), 4 x 4 frames of 64 px,
 frame k filled k / 15 of the way round from the top, clockwise: a dark track, a gold arc with a light edge,
@@ -53,6 +55,7 @@ sys.path.insert(0, HERE)
 from make_art import write_tga
 from make_casino_art import P, L, C, E, R, shine, star, INK, GOLD, GOLD2
 import mine_journal_art as J
+import mine_town_art as TW
 
 TAG = "pre-removal-180"
 
@@ -82,7 +85,9 @@ OLD_FROM = {
 }
 # props.tga (256 x 256, 4 x 4 cells of 64 px); UM.PROPS lists the same names
 PROPS = ["ladder", "bedrock", "hover", "dot", "glint", "candle", "lantern", "tent",
-         "signpost", "dash", "lampglow", "pin", "marker"]
+         "signpost", "dash", "lampglow", "pin", "marker",
+         # (v2, steps 8 and 10) the cart track (the old rail as it is), a Cart Stop, Claim Town's cobbled street
+         "rail", "cartstop", "street"]
 
 # the old Deepdelve layouts the cells are copied from (tools/make_deepdelve_art.py at the tag)
 OLD_ATLAS = {
@@ -312,7 +317,8 @@ def p_marker():
 # the ten decor pieces, the Miner's Statue's plinth (the statue itself is the vector cat, gilded) and an
 # empty slot.
 CAMP_ART = ["tent", "cabin", "lodge", "furnace_clay", "furnace_brick", "forge", "kiln", "kiln2",
-            "bench", "bench2", "plot", "campfire", "mouth", "deep_anvil", "assay", "assay2", "assay3", "cabinet"]
+            "bench", "bench2", "plot", "campfire", "mouth", "deep_anvil", "assay", "assay2", "assay3", "cabinet"] + TW.TOWN_ART
+# (v2, step 10) the town's pieces follow the cabinet (tools/mine_town_art.py)
 # (v2, step 6) camp_build.tga grew to 512 x 1024 (4 x 8 cells) for the Deep Anvil and the Assay Office's three levels
 CAMP_ROWS = 8
 DECOR_ART = ["lamp_post", "brick_path", "flagstone_path", "cart_planter", "anvil", "kobold_statue", "titan_pillar",
@@ -768,6 +774,7 @@ CAMP_FN = {"tent": b_tent, "cabin": b_cabin, "lodge": b_lodge, "furnace_clay": b
            "furnace_brick": b_furnace_brick, "forge": b_forge, "kiln": b_kiln, "kiln2": b_kiln2, "bench": b_bench,
            "bench2": b_bench2, "plot": b_plot, "campfire": b_campfire, "mouth": b_mouth,
            "deep_anvil": b_deep_anvil, "assay": b_assay, "assay2": b_assay2, "assay3": b_assay3, "cabinet": J.b_cabinet}
+CAMP_FN.update(TW.TOWN_FN)
 DECOR_FN = {"lamp_post": d_lamp_post, "brick_path": d_brick_path, "flagstone_path": d_flagstone_path,
             "cart_planter": d_cart_planter, "anvil": d_anvil, "kobold_statue": d_kobold_statue,
             "titan_pillar": d_titan_pillar, "flower_bed": d_flower_bed, "fish_pond": d_fish_pond,
@@ -790,7 +797,7 @@ def camp_art(work, out):
 
 
 NEW_PROPS = {"candle": p_candle, "lantern": p_lantern, "tent": p_tent, "signpost": p_signpost,
-             "lampglow": p_lampglow, "pin": p_pin, "marker": p_marker}
+             "lampglow": p_lampglow, "pin": p_pin, "marker": p_marker, "street": TW.p_street}
 
 
 # ---------------------------------------------------------------- the old art, from the tag
@@ -1023,7 +1030,46 @@ def journal_art(work, out):
     return 5
 
 
+def cartstop_tile(work):
+    """(v2, step 8) a Cart Stop: the old Deepdelve ore cart on its rail (tag pre-removal-180, props.tga), with a new stop
+    sign beside it"""
+    oldp = old_image("Art/deepdelve/props.tga")
+    src = OLD_PROPS.index("cart")
+    cart = oldp.crop(((src % 4) * 64, (src // 4) * 64, (src % 4) * 64 + 64, (src // 4) * 64 + 64))
+    sign = render({"stopsign": TW.p_stopsign()}, 64, 64, work)["stopsign"]
+    tile = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    tile.alpha_composite(sign)
+    small = cart.resize((54, 54), Image.LANCZOS)
+    tile.alpha_composite(small, (10, 10))
+    return tile
+
+
+def town_art(work, out):
+    """(v2, steps 8 and 10) only the town's art, onto the files as they are: its eight pieces into camp_build.tga after the
+    cabinet, and the cart track, the Cart Stop and the cobbled street into props.tga"""
+    camp = Image.open(os.path.join(out, "camp_build.tga")).convert("RGBA")
+    big = render({"camp_" + k: CAMP_FN[k]() for k in TW.TOWN_ART}, 128, 128, work)
+    for k in TW.TOWN_ART:
+        j = CAMP_ART.index(k)
+        camp.paste(big["camp_" + k], ((j % 4) * 128, (j // 4) * 128))
+    write_tga(camp, os.path.join(out, "camp_build.tga"))
+    props = Image.open(os.path.join(out, "props.tga")).convert("RGBA")
+    oldp = old_image("Art/deepdelve/props.tga")
+    src = OLD_PROPS.index("rail")
+    tiles = {"rail": oldp.crop(((src % 4) * 64, (src // 4) * 64, (src % 4) * 64 + 64, (src // 4) * 64 + 64)),
+             "cartstop": cartstop_tile(work), "street": render({"street": TW.p_street()}, 64, 64, work)["street"]}
+    for k, tile in tiles.items():
+        i = PROPS.index(k)
+        props.paste(tile, ((i % 4) * 64, (i // 4) * 64))
+    write_tga(props, os.path.join(out, "props.tga"))
+    return 2
+
+
 def main():
+    if "--town" in sys.argv:
+        out = os.path.join(ROOT, "Art", "mine")
+        print("mine art:", town_art(tempfile.mkdtemp(), out), "town files")
+        return
     if "--journal" in sys.argv:
         out = os.path.join(ROOT, "Art", "mine")
         print("mine art:", journal_art(tempfile.mkdtemp(), out), "Claim Journal files")
@@ -1083,7 +1129,9 @@ def main():
     oldp = old_image("Art/deepdelve/props.tga")
     im = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
     for i, name in enumerate(PROPS):
-        if name in NEW_PROPS:
+        if name == "cartstop":
+            tile = cartstop_tile(work)
+        elif name in NEW_PROPS:
             tile = drawn["prop_" + name]
         else:
             src = OLD_PROPS.index(name)
