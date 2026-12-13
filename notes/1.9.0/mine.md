@@ -37,7 +37,7 @@
 - Twelve decor pieces dress up the camp, from lamp posts (made with Silver Bars) and paths to a fish pond and a Miner's Statue that looks just like your cat, and keeps up when your cat changes its look. Some need a blueprint from an old chest in the mine. Decor is for looks only.
 - The Bag has a Mine tab. It sorts your mine goods into Earth, Stone, Ore, Bars and goods, and Gems, and says what each one is for. Each Deep's own goods sit under a heading of their own, such as Deep 6: Obsidian Deeps II. Once your pick is past a Deep and the pick made for it has its three Forge Stars, nothing asks for its goods any more: its heading folds up, and Sell leftovers sells them. Click a heading to open or fold it. Dug ore keeps its "(dug)" there and at the camp, so you can tell it from vein ore. Send moves a mine good to another of your cats for free.
 - The panel always shows the next build or pick and how much of it you have. A cat left by the campfire for a while takes a nap.
-- Your Clay Furnace takes about a quarter of an hour of digging and your Miner's Pick comes in your first session. After that, a new pick, and the layer below that it opens up, comes every week or two at 40 minutes a day, and the deeper layers take longer. The Whetstone ranks of each pick come in between: they take the stone of the layer under the pick's home, where you dig for the next pick.
+- Your Clay Furnace takes about a quarter of an hour of digging and your Miner's Pick comes in your first session. After that, a new pick, and the layer below that it opens up, comes every week or two at 40 minutes a day, and the deeper layers take longer. The Whetstone ranks of each pick come in between: they take the stone of the layer under the pick's home, where you dig for the next pick. The Shadowforge Pick comes after about 31 hours of digging, around day 47 at 40 minutes a day. The Magmaforged Pick and the Core Splitter then take about 12 hours each, Forge Stars included, and from there a new Deep pick comes about every 6 to 7 hours of digging, a little longer each Deep, up to about 10 hours by Deep 20. At 40 minutes a day that is a new pick every week and a half or so. Along the way something finishes about every 10 minutes: a Mastery rank, a Whetstone rank, a Forge Star, a building or a pick.
 - Once your Miner's Pick is made, the hint points you to the Bag, where your goods wait, and to the pick badge on recipes that use them.
 - What you dig is useful outside the mine too. Recipes that use mine goods wear a little pick badge in every Crafting list: Sharpening Stones from mine stone and a Miner's Lamp Helm with a glowing lamp (Blacksmithing), a Salted Armor Kit (Leatherworking), Moonstone Spellthread and a Gem-Studded Hat (Tailoring), Crystal Vials and Transmute: Iron to Gold (Alchemy), Potting Soil for a garden plot, Earthworm Bait and Shiny Baubles (Fishing), and ten mineral dyes for the Dye Vat, from Clay Ochre to Diamond Ice and Dark Iron Red.
 - Rock Salt counts as Mild Spices when you cook by hand (the sous-chef leaves it alone), and two new salted dishes are waiting to be found in the pot.
@@ -51,12 +51,12 @@
 - The camp card has a new tab, the Pick Ladder, and clicking your pick on the side panel opens it too. It shows what comes next: your next pick and what it still needs, the Whetstone, this layer's Mastery, your Forge Stars and the next few milestones. Something is always close. When the next layer's TapCoins wait for a better pick, the milestone says which pick pays them.
 - Every block you dig counts toward the Mastery of its layer, the named layers and every Deep alike. Mastery has 20 ranks, and each one makes your pick 0.75% stronger in that layer, up to 15% at rank 20. Rank 1 takes 150 blocks and each rank after takes a little more. At ranks 5, 10, 15 and 20 the layer's band on the Map turns bronze, silver, gold, and then it glows.
 - Every 10 rows deeper than your cat has ever been, a small sign goes up on the wall where it got there, with the row on it, such as "Row 480: deepest yet." The signs show on the Map too, and your depth on the Leaderboard moves with them. If your mine was already deep before the signs came, the rows you reached get their signs too, in the column your cat stands in.
-- Once you have the Shadowforge Pick, the camp asks for the Deep Anvil, built with goods from the Magma Halls. Its plot and the Assay Office's show up on the surface then (or once you reach the Magma Halls), so the camp stays simple until you need them. The Deep Anvil reforges every pick you have put away, three times each. A Forge Star takes that pick's own stone and bars from the layer it was made for: about 10, 20 and 30 minutes of digging back up there with the pick you have then. The first six old picks' 18 stars come to about 6 hours in all.
+- Once you have the Shadowforge Pick, the camp asks for the Deep Anvil, built with goods from the Magma Halls: 300 Scorched Stone, 60 Sulfuron Bars and a Fiery Core, about an hour of digging there. Its plot and the Assay Office's show up on the surface then (or once you reach the Magma Halls), so the camp stays simple until you need them. The Deep Anvil reforges every pick you have put away, three times each. A Forge Star takes that pick's own stone and bars from the layer it was made for: about 10, 20 and 30 minutes of digging back up there with the pick you have then. The first six old picks' 18 stars come to about 6 hours in all.
 - Each Forge Star makes your pick 1% stronger everywhere, up to 20%. After 20 stars, every 3 more bring a pick finish, a look drawn on your pick while your cat digs: Ember Edge, Frost Edge, Runed, Gilded, Starlit and more, and then the list comes round again in brighter versions. Choose the one you wear on the Pick Ladder. Your star count shows on your pick on the side panel.
 - The Assay Office, built with goods from the Magma Halls and the Molten Core, gives ore sight in three levels: ore glints through the dark 1, 2 and then 3 cells past your lamp's light, and pointing at it tells you what it is.
 - Uldaman, the Cauldron and Blackrock Depths are a little harder than before, so the Shadowforge Pick still takes about as long to reach now that Mastery makes your pick stronger.
 - The Leaderboard has two new boards: the deepest row in your mine and the blocks you dug. Each layer from the Topsoil to the Molten Core also earns an achievement the first time you reach it.
-- Curios lie buried all through the rock, about one in every patch of 16 by 16 blocks, wherever you dig. When one is in your light its block sparkles, and pointing at it says "Something is buried in this rock." Dig the block as usual and the curio flies into the Journal button on the bar under the mine, the way goods fly into the Bag. There is nothing to open and nothing to wait for.
+- Curios lie buried all through the rock, one in most patches of 16 by 16 blocks (about four in five), wherever you dig. A cat that digs over to every sparkle finds one about every 3 to 4 minutes. When one is in your light its block sparkles, and pointing at it says "Something is buried in this rock." Dig the block as usual and the curio flies into the Journal button on the bar under the mine, the way goods fly into the Bag. There is nothing to open and nothing to wait for.
 - The Claim Journal belongs to your whole account. It has a page for each place: the nine layers from the Topsoil to the Molten Core, and the five kinds of Deep. Each page has three sets of four, Fossils, Relics and Lore, and each set has two common pieces, an uncommon one and a rare one. That makes 168 curios to find, each with a little picture of its own. A piece you have not found yet shows as a shadow, with a hint about where it turns up.
 - Every curio remembers which of your cats found it, the row, the layer and the day.
 - The first full set on a page puts a shelf in your camp's Curio Cabinet with the four pieces on it. The cabinet stands west of the camp once you have a full set, and clicking it shows its shelves. The second full set on a page gives your camp that place's Curio Stand, with its rare Relic on top, and the third gives your pick a new finish in that place's colours. Sets never give TapCoins.
@@ -1089,3 +1089,107 @@ Into the files as they are: the eight pieces into `camp_build.tga` after the Cur
 - **The stop's floor rule** (above), and that a stop picked up pays back the cat that picks it up, not the one that placed it (as lamps do).
 - **Where the town stands**: west of the cabinet, mostly seen by walking there or in the camp picture. The other way is a back row of smaller pieces behind the camp itself, seen from the camp at once but more crowded.
 - **Deep City counts Deep 5 reached** by any cat of the account, with any pick (a shaft dug early counts too).
+
+### The endless mine, the balance pass: the bot through the Deeps
+
+With every build step in, the bot (`tools/mine_sim.py`) now plays the whole endless mine: past the Shadowforge Pick into the Magma Halls, the Molten Core and the Deeps, with Layer Mastery, Forge Stars, Cart Stops and the curios. This pass measured the pace and the money against the proposal (sections 3.2, 4.1 and 5) and the developer's calls (`approved_v2.md`), and tuned what was off.
+
+#### The bot (`tools/mine_sim.py`)
+
+- **Past the Shadowforge Pick.** It follows NEXT on through the Deep Anvil, the Magmaforged Pick, the Core Splitter and the Deep picks (NEXT has no end now). It chooses where to dig among the named layers and the Deeps down to two under its pick's home (`lastL`); a Deep's rock and ore count as that Deep's own goods (`MN.DropKey`), and its bars and its Cut Stone recipe are made when first asked for, as the camp does (`MADE`). The goal's goods are read from the cost itself: `MN.MATS` holds only the fixed list, so a Deep pick's bars and stone were invisible to it before.
+- **Layer Mastery** comes from the game (the bot's power in a layer is `Miner:Power(L)`); every rank is timed.
+- **Forge Stars.** Once the Deep Anvil stands, a star is the goal while the bot is behind the proposal's pace model (`starQuota`): 9 stars while it holds the Shadowforge Pick, then every star of the picks it has retired, so each pick's three stars come in the stretch after it. It digs for a star like any goal (the old pick's home layer, one or two swings). `--nostars` leaves them.
+- **Cart Stops.** Once the Deep Anvil stands it keeps one where each stretch of tunnels starts (12 at most; when all are out it picks up the one it used longest ago), pays for them from what the Bag has over the next goal (made at the camp), and rides to the stop nearest a far target first: only a stop within 150 cells of the target, one ride a trip, and none for ten minutes after the watchdog had to step in. `--nostops` leaves them.
+- **Curios**: as in step 7, it digs over to every sparkle its light shows (`--nocurios` leaves them).
+- **Its own skip rule** (a block of 2.5 times the swings of its layer's own pick, or more, is left alone) covers the Deeps too (`MN.HomePick`), so the 1.9.0 pace did not move when the game dropped "Too hard".
+- **Fixed: the "slow stretch" after the Shadowforge Pick.** The path search's window was clamped to the 1.9.0 box's columns (`MN.COL_MIN` / `MN.COL_MAX`). Ore or a curio spotted past column 511 folded onto the cat's own cell, the path came back empty, and the bot tried the same cell again and again without the clock moving. That was the run the step 6 and step 7 notes saw stop past the Shadowforge Pick. The window now uses the keys' range, and a watchdog leaves a cell alone if the loop ever stops moving the clock (0 stalls in the runs below, 5 in one careful run).
+- **What it prints**: every goal, pick, Forge Star, upgrade rank and new layer or Deep with its time; each pick's stretch (hours, blocks a minute, stars, what the dug goods sell for); the waits between things finishing before and after the Shadowforge Pick; the curios; the layer TapCoins and what the Deeps pay a week; the save's size. `--json` keeps a run and `--report a.json,b.json` puts runs together; `--layers --picks a-b` runs any picks, the Deep picks too, in the layers from nine above home to one under it.
+
+#### The measured pace (a Mage, seeds 1, 2 and 3; the typical player 0.85 to 92 hours, the careful bot 1.0 to 78 to 80 hours)
+
+| Goal | Proposal (model) | Typical (0.85): active h, stretch, day at 40 min | Careful (1.0) |
+|---|---|---|---|
+| Shadowforge Pick | 31.4 h (stretch 10.7) | **31.5 h** (31.7, 31.7, 31.1), day 48 | 27.7 h (27.9, 27.7, 27.6), day 42 |
+| Deep Anvil | | 32.9 h | |
+| Magmaforged Pick | 43 h (11.5) | **44.1 h (12.6)**, day 67 | 38.6 h (10.9), day 58 |
+| Core Splitter | 55 h (11.9) | **55.2 h (11.1)**, day 83 | 48.7 h (10.1), day 74 |
+| Obsidian Pick (Deep 1) | 61 h (6.1) | 61.1 h (5.9), day 92 | 54.3 h (5.6), day 82 |
+| Crystal Pick (Deep 2) | 67 h (6.3) | 66.7 h (5.6), day 101 | 59.3 h (5.0), day 90 |
+| Vault Pick (Deep 3) | | 73.3 h (6.6), day 110 | 65.3 h (6.0), day 98 |
+| Earthen Pick (Deep 4) | | 81.0 h (7.7), day 122 | 71.4 h (6.1), day 108 |
+| Rift Pick (Deep 5) | 87 h (6.8) | 88.3 h (7.3), day 133 | 75.1 and 78.8 h on two seeds (the third run ended at 78 h, 6 hours into it); Deep 5 reached at 70.7 h |
+
+- **Something finishes** (a building, a pick, an upgrade rank, a Forge Star, a new layer or Deep, a Mastery rank) every 9 to 10 minutes at the median after the Shadowforge Pick, 9 in 10 under 30 to 31 minutes, the longest 61 to 65 minutes (the careful bot: 8 to 10, 25 to 31, and 56 to 79). The proposal's model said a median of 14 and a longest of 48 to 67. The long ones are Mastery-to-Mastery in the second half of the Magmaforged and Core Splitter stretches, where the bot digs layers whose Mastery is high or full. Before the Shadowforge Pick the longest is 60 to 73 minutes (it was 2.9 to 3.7 hours before Mastery).
+- **Forge Stars**: the first 18 come to 5.7 to 6.7 hours (3.5 to 3.8 in the Shadowforge Pick's stretch, 2.2 to 2.9 in the Magmaforged Pick's), the proposal's about 6; every later pick's three take 0.8 to 1.3 hours. 36 stars by 92 hours: the +20% is full early in the Deeps (21 stars by the Obsidian Pick), and five pick finishes have come by 92 hours (at 23, 26, 29, 32 and 35 stars).
+- **Curios**: one every 3.5 to 3.8 minutes over the run, one every 3.1 to 3.5 after the Shadowforge Pick (the careful bot, which sees and digs more: 2.7 to 3.1 and 2.4 to 2.8); 158 to 163 of the 168 are in the Journal by 92 hours, and the rest of the 1,450 to 1,560 dug are Old Curios.
+- **Layer TapCoins**: 100,000 in all by Deep 6; the Deeps pay about 150 an active hour, **about 490 to 500 a week at 40 minutes 5 days a week** (proposal: about 500) and about 2,050 to 2,100 at 2 hours a day (proposal: about 2,000). From Deep 20 on, at about 10 hours a Deep, it is about 320 a week casual.
+- **The save** grows about 1.9 KB an active hour (proposal: about 2): 170 to 178 KB at 92 hours. A year at 40 minutes a day (243 h) is about 0.45 MB, at 2 hours a day (730 h) about 1.4 MB.
+- **Cart Stops** placed: about 40 in a run (picked up and placed again as the bot moved down), about 280 rides. Without them (`--nostops`, seed 1) the Core Splitter comes 0.6 hours later and the Crystal Pick 2.0 hours later (68.5 against 66.5 h): about 5% of the time from the Shadowforge Pick on (the proposal guessed about 11% off a long stretch).
+- The whole run's dug goods sell for 0.38 times the cat's income per active second (each stretch below).
+
+#### Beyond the runs: the model (`tools/mine_sim.py --report`, fitted to the bot)
+
+A Deep pick's stretch is its three Forge Stars (1.09 hours measured, the same minutes in every Deep) and the digging for the pick, whose cost grows 3% a Deep to Deep 20 (`MN.DEEP_PICK_GROW`) while the blocks a minute at home stay the same. Fitted to the bot's Deeps 2 to 5 (5.4 hours of digging at Deep 2) and carried on from its Deep 5 pick at 88 hours:
+
+| | Proposal | Model on the bot |
+|---|---|---|
+| Deep 5 pick | 6.8 h stretch, 87 h | 7.0 h, 88 h (day 132) |
+| Deep 10 pick | 7.6 h, 123 h | 8.0 h, 126 h (day 189) |
+| Deep 20 pick | 9.5 h, 211 h | 10.3 h, 218 h (day 328) |
+| every pick after | 9.5 h | 10.3 h (about every 15 days at 40 minutes a day) |
+| A year: 40 min, 5 days a week / every day / 2 h a day | Deep 16 / 23 / 74 | Deep 15 / 22 / 69 |
+
+#### The retune
+
+- **The Deep Anvil** costs 300 Scorched Stone, 60 Sulfuron Bars and 1 Fiery Core (was 600, 120 and 2): it took the bot about 2.2 hours after the Shadowforge Pick, which the proposal's 11.5-hour Magmaforged stretch did not have in it. Now about an hour.
+- **The Magmaforged Pick** takes 1,670 Sulfuron Bars and 3,340 Blackrock Chunks (was 1,960 and 3,920) and **the Core Splitter** 2,620 Elementium Bars and 4,040 Scorched Stone (was 2,020 and 4,040): their stretches came in at 14.5 and 10.2 hours, now 12.6 and 11.1, the proposal's "about 12 hours each". (A first try put the Core Splitter's extra on Scorched Stone, 4,840: the bot then spent long hours in the Magma Halls with its Mastery full, nothing finished for up to 84 minutes, and the Obsidian Pick then came only 4.4 hours after it.)
+- **The Deep picks** take 1,500 x 1.03 ^ (k + 1) of their Deep's bars (was 1,400; `MN.DEEP_PICK_BARS`), and twice that of the stone above; **the Obsidian Pick** 1.25 times that (`MN.DEEP_PICK_FIRST`): the Core Splitter's stretch digs the Molten Core so long that the Core Stone half of the Obsidian Pick is mostly in the Bag already, and its stretch came in at 4.5 hours. Examples: the Obsidian Pick 1,990 Obsidian Bars and 3,980 Core Stone, the Crystal Pick 1,640 Crystalline Bars and 3,280 Obsidian Rubble.
+- **Curios lie in 4 chunks of 5** (`MN.CURIO_CHUNKS`, from the chunk's own hash; the chosen cell, set and piece are as before). With one in every chunk the bot dug one every 2.5 to 2.6 minutes after the Shadowforge Pick (the Forge Stars send it through old layers at about 100 blocks a minute), over the proposal's 3 to 5.
+- Nothing before the Shadowforge Pick changed but the curios, which change where the bot walks: the Shadowforge Pick moved from 31.3 to 31.5 hours on the typical bot (seeds 1 and 2: 31.3 and 31.4 to 31.7 each; seed 3 31.1).
+
+#### Selling, measured with the endless mine
+
+The prices are as step 6 left them (`MN.SELL_LAYER = { 0.0474, 0.122, 0.221, 0.309, 0.637, 0.74, 1.88, 1.89, 1.9 }`, the Deeps at 1.91): old layers keep their full price, each layer's goods are worth more per block the deeper they lie down to the Molten Core, and the Deeps are flat at the ceiling the one-swing cap allows. What digging pays, x the cat's income per active second (in brackets, seconds of income per active minute), each pick's whole stretch on the typical bot, then at home and in the best layer above from `--layers --picks 6-13` (seeds 1 and 2, 10 minutes, no upgrades / every upgrade):
+
+| Pick | Its stretch (typical bot) | At home | Home against the best layer above that takes 2 swings or more | Best one-swing layer |
+|---|---|---|---|---|
+| Old Kobold | 0.03 (2) | | | |
+| Miner's | 0.05 (3) | | | |
+| Tunneler's | 0.08 (5) | | | |
+| Dwarven | 0.12 (7) | | | |
+| Titan-Forged | 0.20 (12) | | | |
+| Shadowforge | 0.32 (19) | 0.41 / 0.59 | x1.08 / x0.96 | 0.25 / 0.31 |
+| Magmaforged | 0.51 (31) | 0.54 / 0.84 | x0.84 / x0.88 | 0.25 / 0.31 |
+| Core Splitter | 0.61 (37) | 0.52 / 0.88 | x0.52 / x0.63 | 0.61 / 0.56 |
+| Obsidian (Deep 1) | 0.60 (36) | 0.56 / 0.82 | x0.49 / x0.53 | 0.97 / 1.14 |
+| Crystal (Deep 2) | 0.59 (35) | 0.65 / 0.88 | x0.49 / x0.46 | 1.19 / 1.14 |
+| Vault (Deep 3) | 0.53 (32) | 0.59 / 0.82 | x0.39 / x0.43 | 1.51 / 2.39 |
+| Earthen (Deep 4) | 0.54 (32) | 0.57 / 0.98 | x0.36 / x0.38 | 1.89 / 2.39 |
+| Rift (Deep 5) | | 0.51 / 1.05 | x0.34 / x0.64 | 2.08 / 2.85 |
+
+- **Against gathering by hand** (V1's measurement with `tools/trade_sim.py`: a click-second pays 5.7 x income on day 1, about 8.4 x from day 5 and about 25 x with every Hand speed level): digging pays under 1/100 of plain clicking on day 1, about 1/25 with the Shadowforge Pick (19 s a minute against 504) and about 1/14 in the Deeps (35 s against 504). The most anything measured pays is 2.85 (the Rift Pick with every upgrade in the Magma Halls, which it breaks in one swing), under the cap of 3 and far under clicking.
+- **The developer's rules, where they hold**: old layers keep their full price (always); deeper goods are worth more per block down to the Molten Core; nothing pays over 3 x income at home, at any depth or in a one-swing old layer (all measured: at most 2.85, `test_mine_price.py` holds 3.0); home at least as good as any multi-swing layer above for the first six picks (x0.96 to x1.08 for the Shadowforge Pick).
+- **Where they cannot all hold** (as the step 5 notes worked out, and these runs confirm with the Deep picks themselves): every layer becomes a one-swing layer for some later pick, and at about 110 blocks a minute a one-swing layer at a price over about 1.9 pays over 3 x income, so no layer may sell for more than about 1.9: the Deeps cannot rise 1.3 x a Deep. With flat Deeps, a Deep pick earns more two to five Deeps up (2 to 4 swings) than at home: home is x0.34 to x0.64 of the best layer above for the Core Splitter and the Deep picks. And the Shadowforge Pick earns 0.41 to 0.59 at home and 0.32 over its stretch, under the "about 1 to 3" asked. Raising that needs the one-swing cap loosened (see Needs your OK).
+- **Work orders** (the two V1 found paying less than their goods, 20 Dark Iron Ore and 30 Thorium Bars): an order pays ten minutes of income and never less than 1.5 times what its goods sell for (`MN.ORDER_OVER_SALE`, since step 4), at any depth; `test_mine_trade.py` checks every order against its goods' sale price, Deep goods included.
+
+#### Tests
+
+- `test_mine_journal.py`: 4 chunks in 5 hold a curio (`MN.CURIO_CHUNKS`, 0.74 to 0.86 of 1,968 chunks; 1,588 measured), a chunk made again keeps its curio or its none, another seed differs in 20 or more of 48 chunks.
+- `test_mine_camp.py`, `test_mine_endless.py`, `test_mine_deeps.py`: the new costs of the Magmaforged Pick, the Core Splitter and the Crystal Pick.
+- Found by the harness (seed 1848670422), already failing before this pass: `test_mine_deeps.py`'s Deep TapCoins check put the cat two rows into Deep 3 at column 3, where that world has a cave right under the spot, so the cat fell on and had not reached the Deep yet when the test looked. It now takes the first column with rock under the spot. The game was right: a cat reaches a layer where it lands.
+- `test_mine_balance.py`: a short bot run past the Shadowforge Pick (with the Deep Anvil it reforges the Old Kobold Pick's first Forge Star and places a Cart Stop), and the costs this pass tuned, pinned (a change needs a new sim run); its first session is unchanged (0.03 to 0.04 x income).
+- Unchanged and passing: `test_mine_price.py` (the prices did not move), `test_mine_ladder.py` (the stars' minutes and the first burst from the world's cells), `test_mine_trade.py` (orders over sales).
+
+#### Where this pass differs from the proposal, and why
+
+- The Magmaforged Pick, the Core Splitter, the Deep Anvil and the Deep picks cost what the bot needed for the proposal's stretches, not the proposal's examples (above). The proposal's model had no Deep Anvil cost and its Deep picks fitted no Core Stone already in the Bag.
+- Something finishes more often than the model said (a median of 9 to 10 minutes against 14), because the bot's Mastery ranks come quicker than the model's; the longest wait after the Shadowforge Pick is 61 to 65 minutes on the typical bot, at the top of the model's 48 to 67.
+- The Deep picks' stretches grow a little faster than the model: about 6.8 hours on average over Deeps 2 to 5 (5.6 to 7.6; the model 6.3 to 6.8), about 10.3 by Deep 20 (model 9.5), so a year reaches one Deep or so less.
+- Curios: fewer than one a chunk (4 in 5), so the rate stays in the proposal's 3 to 5 minutes after the Shadowforge Pick.
+- Selling: as above, the home rule holds for the first six picks only and the Shadowforge Pick pays under the asked 1 to 3 x income.
+
+#### Needs your OK
+
+- **Selling: the one-swing cap against "deeper pays more" and "1 to 3 x at the Shadowforge Pick".** Still open from step 5, now measured with the Deep picks themselves. Built: every rule but those two holds (old layers full price, nothing over 3 x income anywhere, home first for the first six picks). The way to have the rest: let a one-swing old layer pay up to about 5 to 6 x income (still under plain clicking's 8.4 x and far under 25 x): the deep prices could then rise about 1.4 times (the Shadowforge Pick's home to about 0.6 to 0.8) and the Deeps could step up about 1.3 x a Deep for three or four Deeps before home passes 3, after which the Deeps are flat again and the home rule fails from there on in any case. Say if you want that, or keep it as it is.
+- **The retuned costs** (the Deep Anvil halved, the Magmaforged Pick 15% cheaper, the Core Splitter's Elementium Bars 30% more, the Deep picks 7% more and the Obsidian Pick 25% on top) and **fewer curios** (4 chunks in 5). Each is one number in `MineData.lua` or `MineJournal.lua`.
+- **The waits**: the longest after the Shadowforge Pick is a little over an hour on the typical bot (61 to 65 minutes), always Mastery-to-Mastery in a layer whose Mastery is nearly full. Easier Mastery at the top ranks (now 150 x 1.12 ^ (n - 1) blocks) would shorten it, but would also move the Shadowforge Pick's 31 hours.
