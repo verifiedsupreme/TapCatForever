@@ -6,6 +6,9 @@ each tier. Prints clear times and defeats so enemy scaling can be tuned.
 
   python3 tools/balance.py [CLASS ...]
   python3 tools/balance.py --levels [HOURS] [CLASS ...]
+  python3 tools/balance.py --ranks ...   (1.9.1, with any of the modes above) the cats also train every
+      ability rank their level allows (TCF:AbilityTrainForLevel); without it they fight at rank 1,
+      as in 1.9.0, so results compare with older runs
   python3 tools/balance.py --faire [DAYS]
       (1.8.0) the Darkmoon Faire's tickets, draws and TapCoins a day for a casual and a heavy account
       (1.6.0 level difference) a new cat on Auto-advance with ~1.8 key presses a second, with and
@@ -49,7 +52,9 @@ for _, s in ipairs(TCF.GEAR_SLOTS) do
   end
 end
 cd.abilities = {}
+cd.abilityRanks = {}
 for _, a in ipairs(TCF.ABILITIES[class]) do if a.level <= level then cd.abilities[a.key] = true end end
+if _TCF_RANKS then TCF:AbilityTrainForLevel(class) end
 local st = TCF:CombatStats(class)
 local adv = cd.adv
 adv.tier, adv.stage, adv.auto, adv.best, adv.cleared, adv.active = tierIdx, 1, true, 0, {}, true
@@ -104,6 +109,7 @@ while t < hours * 3600 do
   if t % 600 == 0 then   -- every 10 minutes: open chests, learn the abilities of its level
     for _, ch in ipairs(T.CHESTS) do local n = 0; while (T.db.keys[ch.key] or 0) > 0 and n < 50 do n = n + 1; pcall(T.OpenChest, T, ch.key, true) end end
     for _, a in ipairs(T.ABILITIES[cls]) do if a.level <= T:CD().level then T:CD().abilities[a.key] = true end end
+    if _TCF_RANKS then T:AbilityTrainForLevel(cls) end
   end
 end
 return reach, deaths, T:CD().adv.kills, T:CD().adv.bossKills, T:CD().level
@@ -136,7 +142,9 @@ for _, s in ipairs(T.GEAR_SLOTS) do
     if not (s.key == "OFFHAND" and cd.gear.MAINHAND and T.GEAR[cd.gear.MAINHAND].slot == "2H") then cd.gear[s.key] = it.id end end
 end
 cd.abilities = {}
+cd.abilityRanks = {}
 for _, a in ipairs(T.ABILITIES[cls]) do if a.level <= level then cd.abilities[a.key] = true end end
+if _TCF_RANKS then T:AbilityTrainForLevel(cls) end
 local adv = cd.adv
 adv.tier, adv.stage, adv.auto, adv.active, adv.best = tierIdx, 1, false, true, tierIdx * 100 + 99
 T.advRun = nil
@@ -149,9 +157,16 @@ T.AdvDefeat = od
 return deaths, first or -1, adv.kills - k0, gap
 '''
 
+RANKS = False   # --ranks: train every rank the level allows (1.9.1)
+
+def load():
+    lua = H.load_addon()
+    lua.execute("_TCF_RANKS = %s" % ("true" if RANKS else "false"))
+    return lua
+
 def levels(hours, classes, seeds=(1, 2)):
     def fn(code):
-        lua = H.load_addon()
+        lua = load()
         return lua, lua.execute("return function(...) local f = assert(loadstring([==[" + code + "]==])); return f(...) end")
     keys = ["westfall", "rfc", "wc", "dm", "sfk", "bfd", "gnomer", "sm", "rfd", "uld", "zf", "mara", "st", "brd"]
     tot = {False: [0, 0, 0], True: [0, 0, 0]}
@@ -194,6 +209,11 @@ def levels(hours, classes, seeds=(1, 2)):
         print(f"{t.key:8s} L{lvl:2d}: " + "  ".join(row))
 
 def main():
+    global RANKS
+    if "--ranks" in sys.argv:
+        sys.argv.remove("--ranks")
+        RANKS = True
+        print("(1.9.1) every ability rank the level allows is trained")
     if len(sys.argv) > 1 and sys.argv[1] == "--faire":
         # (1.8.0) the Darkmoon Faire's daily tickets, draws and TapCoins (tools/faire_balance.py)
         import faire_balance
@@ -204,7 +224,7 @@ def main():
         hours = float(rest.pop(0)) if rest and rest[0].replace(".", "").isdigit() else 20
         levels(hours, rest or ["WARRIOR", "MAGE", "ROGUE", "PRIEST", "HUNTER"])
         return
-    lua = H.load_addon()
+    lua = load()
     sim = lua.execute("return function(...) local f = assert(loadstring([==[" + SIM + "]==])); return f(...) end")
     classes = sys.argv[1:] or ["WARRIOR", "MAGE", "ROGUE", "PRIEST", "HUNTER"]
     tiers = lua.eval("TapCatForever.TIERS")
