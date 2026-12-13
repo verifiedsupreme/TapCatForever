@@ -92,39 +92,38 @@ local function have(self, key) return floor(tonumber(self:ProfState().mats[key])
 MN.SELL_FLOOR = 2       -- Trade Gold a second: a cat with no income yet still gets something for its goods
 MN.SELL_MULT = 1.25     -- bars and goods: 1.25 times what went into them
 MN.KEEP_DEFAULT = { mn_dirt = 20 }   -- Sell leftovers keeps a little Dirt for Fill with Dirt unless a row says otherwise
--- (v2, the developer's final call: "deeper pays more, capped") a dug good sells for its secs (MineData.lua)
--- times its layer's price (MN.GOOD_LAYER: the layer where it is most common). However easily a pick breaks a
--- layer, its goods keep this price. (v2, step 5) The cap now holds everywhere, a layer the pick breaks in one swing
--- included: a pick for a Deep breaks Blackrock Depths, the Magma Halls, the Molten Core and in time every Deep in one
--- swing and digs about 110 blocks a minute there, so every layer's price has to stay where that pays no more than
--- about 3 times the cat's income per active second (tools/mine_sim.py --layers, picks to Deep 8, 3 seeds): about 2
--- for the deep layers (since the V7 review about 1.6, with smelting counted). Under that ceiling the prices still rise with every layer, and at the home layer of each of
--- the first six picks (to the Shadowforge Pick) an active minute pays at least as much as in any layer above that
--- still takes two swings or more (mean of the seeds, and at least 0.85 on every seed, no upgrades and every upgrade).
--- From Blackrock Depths down the ceiling leaves only small steps (notes/1.9.0/mine.md, "Needs your OK"). (v2, step 6)
--- Blackrock Depths became about 10% harder (to keep the Shadowforge Pick at about 31 hours with Layer Mastery), so it
--- and the layers under it sell about 5% higher (1.79 to 1.88 ...) and the Cauldron a little lower (0.77 to 0.74),
--- keeping the Shadowforge Pick's home first. (Step 6 review) The Deeps' ceiling rose only to 1.91, a hair over the
--- Molten Core: at 1.95 a Deep pick in Deep 1, broken in one swing, earned just over 3 times income (3.04).
--- (V7 review) The cap is now measured on what the goods sell for at their best, ore smelted into bars first (1.25
--- times, MN.SELL_MULT, and "Make all" is one click): that was up to 3.5 times income in a one-swing deep layer, so the
--- whole ladder is 0.85 of step 6's, every layer alike, which keeps each pick's home against the layers above as it
--- was. Still open (notes/1.9.0/mine.md, Needs your OK): with the cap held in one-swing layers, the Deeps cannot rise
--- about 1.3 times a Deep, the picks from the Magmaforged Pick on earn less at home than a few layers up, and the
--- Shadowforge Pick's home pays about 0.35 to 0.5 times income, not the 1 to 3 asked for. No set of prices meets
--- all of these together.
-MN.SELL_LAYER = { 0.0403, 0.104, 0.188, 0.263, 0.541, 0.629, 1.6, 1.61, 1.62 }
--- the Deeps: 1.3 times the layer above (in line with the rock), but never past MN.SELL_DEEP_MAX, the ceiling a
--- one-swing Deep keeps under the cap: already at Deep 1, so every Deep sells at MN.SELL_DEEP_MAX
-MN.SELL_DEEP_STEP, MN.SELL_DEEP_MAX = 1.3, 1.63
-MN.SELL_PRICE_MAX = 1e15
+-- (v2, the developer's selling choice, notes/1.9.0/approved_v2.md: "Deeper pays more", option (b) in
+-- notes/1.9.0/mine.md) a dug good sells for its secs (MineData.lua) times its layer's price (MN.GOOD_LAYER: the layer
+-- where it is most common). However easily a pick breaks a layer, its goods keep this price: old layers never sell for
+-- less. Every named layer sells for more than the one above. The rules, measured with tools/mine_sim.py --layers (15 active
+-- minutes a layer, bot seeds 1 to 3, no upgrades, every upgrade and every upgrade with full Mastery and 20 Forge
+-- Stars, ore smelted into bars first):
+--   - the Shadowforge Pick at home (Blackrock Depths) pays about 1 x the cat's income per active second: 0.66 with no
+--     upgrades, 0.99 with every upgrade, 1.23 with full Mastery and stars (MN.SELL_LAYER[7], up from 1.6);
+--   - nothing anywhere pays more than by-hand gathering clicks from about day 5 (about 8.4 x income): a layer a later
+--     pick breaks in one swing digs about 110 blocks a minute, so the most any 15-minute run measured is 7.7 (a Deep
+--     broken in one swing; a Warrior or Paladin swings 10% faster, about 8.4 at the very best);
+--   - each pick's home pays at least as much as any layer above it that still takes two swings or more, for the first
+--     seven picks (to the Magmaforged Pick, x1.07 to x1.23 the best layer above, mean of the seeds).
+-- Why the Deeps cannot rise about 1.3 times a Deep (in line with the rock) for ever: every layer becomes a one-swing
+-- layer for some later pick, where it pays about 1.8 times its price (x income) for the richest seeds, so no price can
+-- pass about 4.3 without that layer passing the ceiling. And a pick at home digs only about a quarter to a third of the
+-- blocks a minute it digs a few layers up, so home first would need each layer's price about 1.3 to 1.6 times the one
+-- above for ever: the Core Splitter's home alone would need the Molten Core at about 6, over the ceiling. So the price
+-- grows with the rock at first and then less and less: Blackrock Depths 3.6, the Magma Halls 3.95, the Molten Core 4.1,
+-- then each Deep closes a quarter of what is left to MN.SELL_DEEP_MAX (4.15 at Deep 1, 4.25 at Deep 5, 4.29 at Deep 10,
+-- 4.3 to two places from about Deep 20). A Deep never sells for less than the one above (more, by less and less) and
+-- never past the ceiling; from the Core Splitter on, home pays less than a layer a few swings up (notes/1.9.0/mine.md,
+-- "The developer's selling and waits choices").
+MN.SELL_LAYER = { 0.0403, 0.104, 0.188, 0.263, 0.541, 0.629, 3.6, 3.95, 4.1 }
+MN.SELL_DEEP_MAX, MN.SELL_DEEP_CLOSE = 4.3, 0.25
 function MN.LayerPrice(L)
   L = floor(tonumber(L) or 1)
   local n = #MN.SELL_LAYER
   if L ~= L or L < 1 then return MN.SELL_LAYER[1] end
   if L <= n then return MN.SELL_LAYER[L] end
   local k = min(L - n, MN.DEEP_MAX)
-  return min(MN.SELL_DEEP_MAX, MN.SELL_PRICE_MAX, MN.SELL_LAYER[n] * MN.SELL_DEEP_STEP ^ k)
+  return MN.SELL_DEEP_MAX - (MN.SELL_DEEP_MAX - MN.SELL_LAYER[n]) * (1 - MN.SELL_DEEP_CLOSE) ^ k
 end
 -- (v2 review) a good from a layer the account's pick is not yet made for sells at the price of the deepest
 -- layer it is: the pick's home and MN.SELL_AHEAD layer below it (the layer it digs for the next pick, the
