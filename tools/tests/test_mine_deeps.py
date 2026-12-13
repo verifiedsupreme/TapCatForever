@@ -192,9 +192,11 @@ def check(seed, load_addon):
             for dr = -1, 0 do m.claim:SetDug(rr + dr, c, true) end
             m:Teleport(rr, c)
             m:PopEvents()
-            return
+            return true
           end
         end
+        ck(false, "a landing spot with rock under it in layer " .. L .. " (columns 3 to 400)")
+        return false
       end
       local c0 = T.db.coins
       reach(11)

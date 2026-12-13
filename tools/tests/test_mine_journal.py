@@ -585,7 +585,7 @@ def check(seed, load_addon):
         ck(lr == MN.N.LIGHT[1], "a new player's light: " .. lr)
         local function dig(r, c) if MN.Diggable(cl2:Cell(r, c)) and not cl2:Dug(r, c) then m2:Break(r, c, cl2:Cell(r, c)); blocks = blocks + 1 end end
         m2:PopEvents()
-        for c = -600, 600 do
+        for c = -2400, 2400 do
           dig(row, c)
           -- the sparkles in the light: dig over to each
           for dr = -lr, lr do
@@ -602,11 +602,14 @@ def check(seed, load_addon):
         end
         m2:PopEvents()
         got = select(1, MN.JournalCount(m2.sv)) + m2.sv.journal.dups
-        -- the bot's measured pace: about 1,140 blocks an hour (notes/1.9.0/mine.md)
-        local minutes = 60 * blocks / 1140
-        local every = minutes / math.max(1, got)
-        _out[#_out + 1] = string.format("stat\ta tunnel of 1,201 cells with detours to the sparkles in a light of %d: %d blocks, %d curios, one every %.1f minutes at 1,140 blocks an hour", lr, blocks, got, every)
-        ck(every >= 1.5 and every <= 6, string.format("a curio every few minutes: one every %.1f min", every))
+        -- (V7 review) held to the tuned rate in the tunnel's own unit, blocks dug a curio: with 4 chunks in 5
+        -- (MN.CURIO_CHUNKS 0.8) a 4,801-cell tunnel finds one every 39 to 51 blocks on seeds 1 to 20 (45 on all of
+        -- them), with one in every chunk 37 (at most 39), with 3 in 5 about 60. The bot, which also digs over to ore,
+        -- walks, climbs and goes to camp, finds one every 3.1 to 3.5 minutes after the Shadowforge Pick (the typical
+        -- player) and every 2.4 to 3.1 (the careful bot), the proposal's 3 to 5 (notes/1.9.0/mine.md, the balance pass)
+        local per = blocks / math.max(1, got)
+        _out[#_out + 1] = string.format("stat\ta tunnel of 4,801 cells with detours to the sparkles in a light of %d: %d blocks, %d curios, one every %.1f blocks", lr, blocks, got, per)
+        ck(per >= 36 and per <= 58, string.format("a curio every 36 to 58 blocks of a tunnel (the tuned 4 chunks in 5): one every %.1f", per))
       end
 
       ------------------------------------------------ 12. save repair
