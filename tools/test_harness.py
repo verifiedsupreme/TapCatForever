@@ -353,7 +353,7 @@ TEST = r'''
     -- group-finder completion while inside a raid
     local raidBefore = TCF.db.keys.raid or 0
     _inInstance = "raid"; _fire("PLAYER_ENTERING_WORLD"); _fire("LFG_COMPLETION_REWARD"); _fire("LFG_COMPLETION_REWARD")
-    assert((TCF.db.keys.raid or 0) == raidBefore, "a real raid gives no Raider's Hoard (1.7.12)")
+    assert((TCF.db.keys.raid or 0) == raidBefore, "the group finder's completion of a real raid gives no Raider's Hoard (1.9.1: its boss kills do, tools/tests/test_raid_hoard.py)")
     _inInstance = false; _fire("PLAYER_ENTERING_WORLD")
     -- real gear: equip the best usable item in every slot, tooltips, selling
     TCF:SetClass("WARRIOR")

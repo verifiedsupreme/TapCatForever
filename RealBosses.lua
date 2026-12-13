@@ -13,7 +13,10 @@
 --    Secret values (names, GUIDs, flags) are never compared: such a unit is skipped.
 -- Each kill is counted per character (shown in the Compendium). Rewards are cosmetics (Cosmetic
 -- only) and boss effects (BossEffects.lua), each guaranteed on a kill or with a chance per kill.
--- WoW: Forever has no raids yet, so nothing here needs a raid.
+-- None of these bosses is in a raid. (1.9.1) Raid bosses are handled in Dungeons.lua instead: every real
+-- raid boss kill (ENCOUNTER_END with success inside a raid; Onyxia is live in WoW: Forever) gives a
+-- Raider's Hoard, once per boss each week per character (TCF:RaidHoardKill), and Onyxia's kill also
+-- gives the Onyxia's Brood set (RealDungeons.lua).
 -- /run TapCatForever:RealBossDebug() lists this session's kills and unmatched encounters (with IDs).
 local ADDON, TCF = ...
 
@@ -98,7 +101,7 @@ function TCF.NpcIdFromGUID(guid)
 end
 
 -- the skins that moved from Adventure drops to the real bosses (1.7.12: the dungeon bosses' skins too;
--- only raid bosses' skins still drop in Adventure, until WoW: Forever has raids)
+-- raid bosses' skins still drop in Adventure; real raid bosses give Raider's Hoards instead, Dungeons.lua)
 for _, boss in ipairs({ "Edwin VanCleef", "Taragaman the Hungerer", "Archaedas", "Mekgineer Thermaplugg",
   "High Inquisitor Whitemane", "Princess Theradras", "Baron Rivendare" }) do
   local d = TCF.SKIN_DROPS and TCF.SKIN_DROPS[boss]
@@ -228,7 +231,8 @@ function TCF:RealBossEncounterStart(id)
   self:RealBossScanBossUnits(currentEncounter)
 end
 
--- ENCOUNTER_END (from Dungeons.lua): encounterID, encounterName, success
+-- ENCOUNTER_END (from Dungeons.lua): encounterID, encounterName, success. (1.9.1) Dungeons.lua then pays a
+-- raid boss's Raider's Hoard (TCF:RaidHoardKill), using the boss units seen here (TCF.EncounterNpcsSeen).
 function TCF:RealBossEncounter(id, name, success)
   if isSecret(success) then return end
   local ok, won = pcall(function() return success == 1 end)

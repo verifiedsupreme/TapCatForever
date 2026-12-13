@@ -460,6 +460,11 @@ function TCF:RefreshCompendiumReal(f, ctx)
             or "A WoW: Forever dungeon.", 0.8, 0.8, 0.8, true)
         end
         GameTooltip:AddLine("In WoW: defeat " .. how .. " with TapCatForever on. Only the last boss finishes a run.", 1, 1, 1, true)
+        -- (1.9.1) a raid: every boss there gives a Raider's Hoard once a week (Dungeons.lua)
+        local t = TCF.TierByKey(s.tierKey)
+        if t and t.raid then
+          GameTooltip:AddLine("Every boss here also gives a Raider's Hoard, once a week for each boss on each character.", 0.64, 0.21, 0.93, true)
+        end
         GameTooltip:Show()
       end)
       r:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -553,10 +558,14 @@ end
 
 ---------------------------------------------------------------- test boosts (TestTools.lua, test mode only)
 -- (1.9.0) Onyxia's Brood: a real Onyxia kill on this cat (the same grant, reward box and notice as in
--- Onyxia's Lair), and taking the set away again so the kill can be tried once more
+-- Onyxia's Lair), and taking the set away again so the kill can be tried once more. (1.9.1) The kill
+-- pays this week's Raider's Hoard from Onyxia too (Dungeons.lua), as the real one does.
 if TCF.RegisterTestBoost then
-  TCF.RegisterTestBoost("Real dungeons", "onyxiakill", "Onyxia's Brood: a real Onyxia kill", function(self)
-    return self:GrantRealDungeonReward({ id = 249, name = "Onyxia's Lair", type = "raid" }, "boss")
+  TCF.RegisterTestBoost("Real dungeons", "onyxiakill", "Onyxia's Brood and Raider's Hoard: a real Onyxia kill", function(self)
+    local ony = { id = 249, name = "Onyxia's Lair", type = "raid" }
+    local gave = self:GrantRealDungeonReward(ony, "boss")
+    local paid = self.RaidHoardKill and self:RaidHoardKill(1084, "Onyxia", 1, ony, nil)
+    return (gave or paid) and true or false
   end)
   TCF.RegisterTestBoost("Real dungeons", "onyxiaclear", "Onyxia's Brood: take the set away", function(self)
     local def = TCF.COSMETIC_SET_BY_KEY and TCF.COSMETIC_SET_BY_KEY.onyxia

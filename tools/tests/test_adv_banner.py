@@ -74,13 +74,13 @@ def check(seed, load_addon):
       GameTooltip = G
       local all = table.concat(tip, " / ")
       ck(all:find("Edwin VanCleef (Defias Bandit Cat, 15% each kill)", 1, true), "tooltip lists real boss rewards: " .. all)
-      -- a raid: no set or companion from real raids yet, the boss TapCoins
+      -- a raid: no set or companion from Molten Core, the boss TapCoins, and (1.9.1) its bosses' Raider's Hoards this week
       _inInstance = "raid"
       local CIr = T.CurrentInstance
       T.CurrentInstance = function() local h = CIr(); if h then h.name = "Molten Core"; h.id = 409 end; return h end
       _fire("ZONE_CHANGED_NEW_AREA")
       txt = b.text:GetText()
-      ck(txt:find("30 TapCoins a boss.", 1, true) and not txt:find("Hoard", 1, true), "raid banner: " .. txt)
+      ck(txt:find("30 TapCoins a boss.", 1, true) and txt:find("Raider's Hoards this week: 0/10.", 1, true), "raid banner: " .. txt)
       T.CurrentInstance = CIr
       -- the window closed: hidden; leaving: hidden
       T.window:Hide()

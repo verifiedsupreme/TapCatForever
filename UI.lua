@@ -1975,14 +1975,14 @@ end
 TCF.CHEST_BAG_TEXT = {
   pouch = "before the Darkmoon Faire (it no longer drops). Trade them for Prize Tickets or Bundle them into Strongboxes", strong = "Weekly quest, levels, zone clears, every 5th Adventure drop, the Faire Week punch card",
   heroic = "Every 20 levels, raid expeditions", dungeon = "Adventure dungeons, expeditions",
-  raid = "Adventure raids, raid expeditions",
+  raid = "Real WoW raid bosses (each one once a week), Adventure raids, raid expeditions",
 }
 TCF.CHEST_SOURCES = {
   "Cat Treat Pouch: no longer drops or sells (Prize Tickets instead). Old ones still open, and Silas Darkmoon trades or bundles them.",
   "Adventurer's Strongbox: weekly quest, the Faire Week punch card's 4th stamp, every 5 class levels, first clears of open-world zones in Adventure, every 5th drop on the Adventure fighting clock, dungeon expeditions.",
   "Heroic Cache: every 20 class levels, raid expeditions.",
   "Dungeon Chest: finishing a dungeon in Adventure (always the first time, then a chance on later clears that grows with dungeon fighting), dungeon expeditions. Never sold.",
-  "Raider's Hoard: raid bosses and first raid clears in Adventure, raid expeditions. Never sold.",
+  "Raider's Hoard: every raid boss you defeat in real WoW (once a week for each boss, on each character), raid bosses and first raid clears in Adventure, raid expeditions. Never sold.",
 }
 
 -- A chest's odds per opening (TCF:ChestOdds), for the Shop and Treasure Bag tooltips.
