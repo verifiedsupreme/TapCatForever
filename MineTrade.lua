@@ -103,11 +103,12 @@ MN.KEEP_DEFAULT = { mn_dirt = 20 }   -- Sell leftovers keeps a little Dirt for F
 -- From Blackrock Depths down the ceiling leaves only small steps (notes/1.9.0/mine.md, "Needs your OK"). (v2, step 6)
 -- Blackrock Depths became about 10% harder (to keep the Shadowforge Pick at about 31 hours with Layer Mastery), so it
 -- and the layers under it sell about 5% higher (1.79 to 1.88 ...) and the Cauldron a little lower (0.77 to 0.74),
--- keeping the Shadowforge Pick's home first.
+-- keeping the Shadowforge Pick's home first. (Step 6 review) The Deeps' ceiling rose only to 1.91, a hair over the
+-- Molten Core: at 1.95 a Deep pick in Deep 1, broken in one swing, earned just over 3 times income (3.04).
 MN.SELL_LAYER = { 0.0474, 0.122, 0.221, 0.309, 0.637, 0.74, 1.88, 1.89, 1.9 }
 -- the Deeps: 1.3 times the layer above (in line with the rock), but never past MN.SELL_DEEP_MAX, the ceiling a
 -- one-swing Deep keeps under the cap: already at Deep 1, so every Deep sells at MN.SELL_DEEP_MAX
-MN.SELL_DEEP_STEP, MN.SELL_DEEP_MAX = 1.3, 1.95
+MN.SELL_DEEP_STEP, MN.SELL_DEEP_MAX = 1.3, 1.91
 MN.SELL_PRICE_MAX = 1e15
 function MN.LayerPrice(L)
   L = floor(tonumber(L) or 1)

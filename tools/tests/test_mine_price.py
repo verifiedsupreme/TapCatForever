@@ -268,10 +268,10 @@ def check(seed, load_addon):
     }
     top = max(list(measured.values()) + list(caps.values()))
     capText = ", ".join("%s %.2f" % (k, v) for k, v in caps.items()) + ", the most of anything measured %.2f" % top
-    assert top <= 3.5, "nothing pays more than about 3 times income at any depth: " + capText
+    assert top <= 3.0, "nothing pays more than 3 times income at any depth: " + capText
     for k, v in caps.items():
         if "one swing" in k:
-            assert v <= 3.3, "a layer broken in one swing pays about 3 times income at most: " + capText
+            assert v <= 3.0, "a layer broken in one swing pays 3 times income at most: " + capText
     # (waiting for the developer's OK: the Shadowforge Pick's home is under 1 with the cap held in one-swing layers)
     assert 0.3 <= caps["shadow home"] <= 0.8 and caps["shadow home full"] <= 1.2, "the Shadowforge Pick at home: " + capText
     assert caps["Deep 4 pick home full"] > 0.5, "a Deep pick at home still earns: " + capText
