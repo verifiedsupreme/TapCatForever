@@ -36,7 +36,8 @@ for _, a in ipairs(list) do
   coins = coins + a.coins
 end
 r.coinsPerClass = coins
-check(coins <= 800, "TapCoins stay scarce: " .. coins .. " per class")
+-- (1.9.1) 850: Trained to the Whiskers adds 40 to the 795 before it (1.9.0 pays about 56,000 TapCoins a week)
+check(coins <= 850, "TapCoins stay scarce: " .. coins .. " per class")
 for _, cl in ipairs(TCF.CLASSES) do
   check(TCF:ClassAchGoal(TCF.CLASS_ACH_BY_ID.c_abil, cl.key) == #TCF.ABILITIES[cl.key], "every ability of " .. cl.key)
   local it = TCF:ClassAchItem(TCF.CLASS_ACH_BY_ID.c_lvl60, cl.key)

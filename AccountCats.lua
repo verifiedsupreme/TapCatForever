@@ -140,6 +140,14 @@ local function mergeCat(base, o)
     local ab = tbl(base, "abilities")
     for k, v in pairs(o.abilities) do if v == true then ab[k] = true end end
   end
+  -- (1.9.1) ability ranks: the highest of each ability either cat trained
+  if type(o.abilityRanks) == "table" then
+    local ar = tbl(base, "abilityRanks")
+    for k, v in pairs(o.abilityRanks) do
+      local n = tonumber(v)
+      if n and n == n and n >= 2 and n > num(ar[k]) then ar[k] = floor(n) end
+    end
+  end
   if type(o.adv) == "table" then
     local a, b = tbl(base, "adv"), o.adv
     for _, k in ipairs({ "kills", "bossKills", "newStages" }) do a[k] = num(a[k]) + num(b[k]) end
