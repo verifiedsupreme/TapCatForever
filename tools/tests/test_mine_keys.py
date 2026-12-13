@@ -353,6 +353,28 @@ def check(seed, load_addon):
     ''')
     t_play = time.time() - t0
     assert r5 == "", "mine keys (1,000-hour save): " + r5
+    # (final review) the Map of the 1,000-hour save: at most UM.MAP_TOTAL rectangles, and textures made for no more
+    t0 = time.time()
+    r6 = F.execute(r'''
+      local T = TapCatForever
+      local U = T.UI.MINE
+      local fails = {}
+      local function ck(c, m) if not c then fails[#fails + 1] = m end end
+      T:ToggleWindow()
+      ck(U.Open(), "the mine opens")
+      U.OpenMap()
+      local mp = U.v.map
+      local made = 0
+      for _, pc in pairs(mp.pieces) do made = made + #pc.tex end
+      for i = 1, mp.nPool do made = made + #mp.piecePool[i].tex end
+      ck(mp.nRuns > 0 and mp.nRuns <= U.MAP_TOTAL and made <= U.MAP_TOTAL, string.format("the Map: %d rectangles, %d textures, grain %d", mp.nRuns, made, mp.grain))
+      U.CloseMap()
+      _MAPSAY = string.format("%d rectangles at grain %d", mp.nRuns, mp.grain)
+      return table.concat(fails, "; ")
+    ''')
+    t_map = time.time() - t0
+    assert r6 == "", "mine keys (the 1,000-hour save's Map): " + r6
+    assert t_map < 10, "the 1,000-hour save's Map opens in %.1f s" % t_map
     # (v2, step 5) every chunk read is a made chunk now (the Deeps under row 405, where it was free bedrock): the time
     # to make the same 30,000 chunks in a world of its own is counted out, so this still measures the save's caches
     t0 = time.time()
@@ -371,4 +393,4 @@ def check(seed, load_addon):
     assert t_write < 1 and t_load - t_base < 1.5 and t_play < 4, "a 1,000-hour save in time: write %.1f s, load %.1f s (an empty save %.1f s), read and dig %.1f s" % (t_write, t_load, t_base, t_play)
     print("mine keys section (chunk and cell keys to their ends, relative path keys, seen keys, a far tunnel dug, walked, saved and reloaded, "
           "the camera and the sky, the chunk string both ladder forms, a format 1 save converted and reloaded, a 1,000-hour save of %.1f MB: "
-          "write %.1f s, load %.1f s, read and dig %.1f s): all checks passed" % (nbytes / 1e6, t_write, t_load, t_play))
+          "write %.1f s, load %.1f s, read and dig %.1f s; its Map %s in %.1f s): all checks passed" % (nbytes / 1e6, t_write, t_load, t_play, F.eval("_MAPSAY"), t_map))

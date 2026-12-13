@@ -31,6 +31,8 @@ UM.HAUL_SLOT, UM.HAUL_X, UM.HAUL_STEP, UM.HAUL_STEP_COMPACT = 36, 188, 56, 46
 UM.FLY_N, UM.FLY_DUR, UM.FLY_ARC = 12, 0.45, 70
 UM.CARD_SECS = 2
 UM.MAP_MAX = 6000   -- map pieces at most (a rectangle of dug cells each; past it the map is made coarser)
+UM.MAP_TOTAL = 20000   -- (final review) rectangles on the whole Map at most: past it every piece is made coarser
+UM.MAP_PER_CHUNK = 4   -- about this many rectangles a dug chunk at full detail (a 90-hour bot run: 9,595 for 2,305)
 
 local function level(f, parent, plus) MK.Level(f, parent, plus) end
 local function setText(fs, t)
@@ -1060,8 +1062,9 @@ function MN.MapPieceOf(ck)
   local cx, cy = MN.KeyChunk(ck)
   return pieceKey(floor(cx / PIECE), floor(cy / PIECE))
 end
--- one piece made again: its frame (from the pool), its rectangles (textures reused, more only when it grows)
-local function buildPiece(mp, sv, cl, pk)
+-- one piece's rectangles worked out again, from grain g0 up (no texture is touched: a Map past UM.MAP_TOTAL is made
+-- coarser before any texture is made for it)
+local function measurePiece(mp, sv, cl, pk, g0)
   local py = floor(pk / 8192)
   local px = pk - py * 8192 - 4096
   local pc = mp.pieces[pk]
@@ -1071,18 +1074,25 @@ local function buildPiece(mp, sv, cl, pk)
     else
       local fr = CreateFrame("Frame", nil, mp.content)
       fr:SetSize(PIECE_CELLS, PIECE_CELLS)
-      pc = { frame = fr, tex = {}, rr = {}, rc = {}, rw = {}, rh = {}, n = 0 }
+      pc = { frame = fr, tex = {}, rr = {}, rc = {}, rw = {}, rh = {}, n = 0, made = 0 }
     end
     mp.pieces[pk] = pc
   end
   pc.px, pc.py = px, py
-  local g, n = 1, 0
+  local g, n = g0 or 1, 0
   while true do
     n = pieceRects(pc, sv, cl, px, py, g)
     if n <= UM.MAP_MAX or g >= MN.CHUNK then break end
     g = g * 2
   end
-  pc.grain = g
+  pc.grain, pc.n, pc.stale = g, n, true
+  return pc
+end
+-- one piece's textures placed for its rectangles (textures reused, more only when it grows)
+local function placePiece(mp, pk)
+  local pc = mp.pieces[pk]
+  local n, g = pc.n, pc.grain
+  pc.stale = false
   for k = 1, n do
     local t = pc.tex[k]
     if not t then
@@ -1095,8 +1105,8 @@ local function buildPiece(mp, sv, cl, pk)
     t:SetSize(pc.rw[k] * g + 0.4, pc.rh[k] * g + 0.4)
     t:Show()
   end
-  for k = n + 1, pc.n do pc.tex[k]:Hide() end
-  pc.n = n
+  for k = n + 1, pc.made do pc.tex[k]:Hide() end
+  pc.made = n
   if n == 0 then
     -- nothing dug in it any more: back to the pool
     pc.frame:Hide()
@@ -1161,16 +1171,39 @@ function UM.BuildMapRuns(all)
     end
     mp.claim = cl
     cl.mapDirty = {}
-    for ck in pairs(sv.dug) do cl.mapDirty[MN.MapPieceOf(ck)] = true end
+    local nck = 0
+    for ck in pairs(sv.dug) do cl.mapDirty[MN.MapPieceOf(ck)] = true; nck = nck + 1 end
+    -- the first grain to try: about UM.MAP_PER_CHUNK rectangles a dug chunk at full detail, about half as many each
+    -- time the grain doubles, one step finer than that guess (the loop below makes it coarser if it has to)
+    local g = 1
+    while g < MN.CHUNK and UM.MAP_PER_CHUNK * nck / g > UM.MAP_TOTAL do g = g * 2 end
+    mp.floorGrain = max(1, g / 2)
   end
   local dirty = cl.mapDirty or {}
   cl.mapDirty = dirty
   mp.rebuilt = 0
+  local fg = mp.floorGrain or 1
   for pk in pairs(dirty) do
-    buildPiece(mp, sv, cl, pk)
+    measurePiece(mp, sv, cl, pk, fg)
     mp.rebuilt = mp.rebuilt + 1
   end
   for pk in pairs(dirty) do dirty[pk] = nil end
+  -- (final review) the whole Map's rectangles at most UM.MAP_TOTAL: past it every piece is made coarser (2 x 2 cells,
+  -- then 4 x 4 ...) before any texture is made, so a heavy save's first opening never makes 100,000 textures
+  local sum = 0
+  for _, pc in pairs(mp.pieces) do sum = sum + pc.n end
+  while sum > UM.MAP_TOTAL and fg < MN.CHUNK do
+    fg = fg * 2
+    sum = 0
+    for pk, pc in pairs(mp.pieces) do
+      if pc.grain < fg then measurePiece(mp, sv, cl, pk, fg) end
+      sum = sum + pc.n
+    end
+  end
+  mp.floorGrain = fg
+  for pk, pc in pairs(mp.pieces) do
+    if pc.stale then placePiece(mp, pk) end
+  end
   -- the flat list of rectangles (the tests read it), the grain
   local keys, n = pieceList(mp)
   local total, grain = 0, 1

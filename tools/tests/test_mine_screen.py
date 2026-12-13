@@ -487,7 +487,17 @@ def check(seed, load_addon):
         ck(covered() == 0, "the coarser map still shows every dug cell")
         U.CloseMap()
         U.MAP_MAX = cap
+        -- (final review) the whole Map has a cap too: past UM.MAP_TOTAL rectangles every piece is made coarser
+        local capT = U.MAP_TOTAL
+        U.MAP_TOTAL = 200
         U.BuildMapRuns(true)
+        U.OpenMap()
+        ck(mp.grain > 1 and mp.nRuns <= 200, "past the Map's cap: coarser: grain " .. mp.grain .. ", " .. mp.nRuns .. " rectangles")
+        ck(covered() == 0, "and it still shows every dug cell")
+        U.CloseMap()
+        U.MAP_TOTAL = capT
+        U.BuildMapRuns(true)
+        ck(mp.grain == 1, "back under the cap: full detail again")
         T:TestBoost("minereset")
         for _ = 1, 3 do frame(0.05) end
         m = v.m
