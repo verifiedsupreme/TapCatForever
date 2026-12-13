@@ -110,7 +110,10 @@ def check(seed, load_addon):
           local r, c = cy * CH + math.floor(i / CH), cx * CH + i % CH
           local d = BLOCKS[world:Base(r, c)]
           ck(r >= 1 and d.kind == "rock" and world:Base(r, c) ~= B.grass, "a curio lies in plain rock below the grass: " .. r .. "," .. c)
-          ck(MN.CurioAt(world, r, c) == s2 and MN.CurioAt(world, r, c + 1) ~= s2 or MN.CurioAt(world, r, c + 1) == nil or true, "")
+          local cs, cn = MN.CurioAt(world, r, c)
+          ck(cs == s2 and cn == k, "the curio's cell says which curio it is: " .. r .. "," .. c)
+          local c2 = (i % CH < CH - 1) and c + 1 or c - 1
+          ck(MN.CurioAt(world, r, c2) == nil, "one curio a chunk: the cell beside it has none: " .. r .. "," .. c2)
           if MN.WonderAt(world, r, c) then inW = inW + 1 end
           if s2 == 2 then
             relics = relics + 1
@@ -499,6 +502,51 @@ def check(seed, load_addon):
       ck(T:TestBoost("minewelcomenow") and v.welcomeShown, "boost: the card now")
       v.welcome.face.scripts.OnClick(v.welcome.face)
       ck(not v.welcomeShown, "Back to the face closes it")
+      -- (review) one card at a time: the Journal, the camp, the Map and the welcome back card each close the others
+      do
+        local function only(which)
+          local want = { journal = v.journalShown, camp = v.campShown, map = v.mapShown, welcome = v.welcomeShown }
+          local shown = { journal = v.journal.frame:IsShown(), camp = v.camp.frame:IsShown(), map = v.map.frame:IsShown(), welcome = v.welcome.frame:IsShown() }
+          local ok = true
+          for k, on in pairs(want) do if (on and true or false) ~= (k == which) or (shown[k] and true or false) ~= (k == which) then ok = false end end
+          return ok
+        end
+        U.OpenJournal(); ck(only("journal"), "the Journal alone")
+        U.OpenCamp(); ck(only("camp"), "Go to camp over the Journal: the camp alone")
+        U.OpenJournal(); U.OpenMap(); ck(only("map"), "the Map over the Journal: the Map alone")
+        U.OpenJournal(); ck(only("journal"), "the Journal over the Map: the Journal alone")
+        U.ShowWelcome(); ck(only("welcome"), "the welcome back card: alone")
+        U.OpenJournal(); ck(only("journal"), "the Journal from the haul bar over the card: the Journal alone")
+        U.ShowWelcome(); U.OpenCamp(); ck(only("camp"), "Go to camp over the card: the camp alone")
+        U.ShowWelcome(); U.OpenMap(); ck(only("map"), "the Map over the card: the Map alone")
+        U.CloseMap()
+        -- while the card is up the playfield under it takes no click and shows no readout
+        U.ShowWelcome()
+        ck(not U.Press("left") and not v.pressed, "no click on the playfield under the card")
+        U.UpdateHover(true)
+        ck(not v.hoverOn, "no readout under the card")
+        U.WelcomeButton("close")
+        ck(only(nil), "every card closed")
+      end
+      -- (review) a Journal finish is drawn on the pick, and each one in turn (the third full set's reward)
+      do
+        sv.stars = {}; sv.finish = 0
+        sv.journal.done["3"] = "213"; sv.journal.done["10.1"] = "213"
+        local seen3 = {}
+        for _ = 1, 3 do
+          U.LadderFinish(); U.CloseCamp()
+          for _ = 1, 2 do frame(0.05) end
+          local w = v.finWorn
+          seen3[#seen3 + 1] = w and w.name or "none"
+          ck((w ~= nil) == (v.finEdge ~= nil and v.finEdge:IsShown()), "the pick's edge shows with a finish and goes without one")
+          ck(w == MN.WornFinish(sv), "the pick wears the finish chosen: " .. tostring(w and w.name))
+        end
+        ck(seen3[1] == "Tidewater" and seen3[2] == "Gilded Obsidian Sheen" and seen3[3] == "none", "the Journal finishes on the pick in turn: " .. table.concat(seen3, ", "))
+        local a, b = MN.JournalFinishDef("j:10"), MN.JournalFinishDef("j:10.1")
+        ck(a.head[1] ~= b.head[1] or a.head[2] ~= b.head[2] or a.head[3] ~= b.head[3], "a Gilded page's finish takes the round's tint")
+        ck(a.edge[1] ~= b.edge[1] or a.edge[2] ~= b.edge[2] or a.edge[3] ~= b.edge[3], "its edge too")
+        sv.journal.done["3"] = nil; sv.journal.done["10.1"] = nil; sv.finish = nil
+      end
       -- no frames made, no garbage, with sparkles and glints in view
       do
         local Lh = m.claim:LayerAt(m.r, m.c)
@@ -526,12 +574,14 @@ def check(seed, load_addon):
         local w4 = cl2.world
         local blocks, got = 0, 0
         local row = 36
-        local lr = 3
+        -- the light a new player's cat carries (the Old Kobold Pick's lamp, rank 0)
+        local lr = m2:LightRadius()
+        ck(lr == MN.N.LIGHT[1], "a new player's light: " .. lr)
         local function dig(r, c) if MN.Diggable(cl2:Cell(r, c)) and not cl2:Dug(r, c) then m2:Break(r, c, cl2:Cell(r, c)); blocks = blocks + 1 end end
         m2:PopEvents()
         for c = -600, 600 do
           dig(row, c)
-          -- the sparkles in the light (radius 3, the Old Kobold Pick's lamp): dig over to each
+          -- the sparkles in the light: dig over to each
           for dr = -lr, lr do
             for dc = -lr, lr do
               local r, cc2 = row + dr, c + dc
@@ -544,14 +594,12 @@ def check(seed, load_addon):
           end
           if c % 200 == 0 then m2:PopEvents() end
         end
-        local list, ne = m2:PopEvents()
-        got = 0
-        for k = 1, #sv.journal.log do end
+        m2:PopEvents()
         got = select(1, MN.JournalCount(m2.sv)) + m2.sv.journal.dups
         -- the bot's measured pace: about 1,140 blocks an hour (notes/1.9.0/mine.md)
         local minutes = 60 * blocks / 1140
         local every = minutes / math.max(1, got)
-        _out[#_out + 1] = string.format("stat\ta tunnel of 1,201 cells with detours: %d blocks, %d curios, one every %.1f minutes at 1,140 blocks an hour", blocks, got, every)
+        _out[#_out + 1] = string.format("stat\ta tunnel of 1,201 cells with detours to the sparkles in a light of %d: %d blocks, %d curios, one every %.1f minutes at 1,140 blocks an hour", lr, blocks, got, every)
         ck(every >= 1.5 and every <= 6, string.format("a curio every few minutes: one every %.1f min", every))
       end
 
