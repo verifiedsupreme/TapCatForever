@@ -1,0 +1,502 @@
+-- TapCatForever: the Fargodeep Claim's Pick Ladder on screen (1.9.0, the endless mine, build step 6; MineLadder.lua holds
+-- the rules; notes/1.9.0/mine_v2_proposal.md section 3 and its mockup's right side). This file draws:
+--   the Pick Ladder   a tab of the camp card: the next pick and its bars, the Whetstone, this layer's Mastery, the Forge
+--                     Stars (the next star to reforge, with Hand in, and the pick finish worn), the Claim Journal (a short
+--                     line until the Journal comes) and the next milestones
+--   depth markers     a sign on the wall at each marker row in view (its row on it), and on the Map (UI_MinePanel.lua)
+--   a pick finish     an edge glow and marks drawn over the pick head, in the finish's colours
+--   the floats        a Mastery rank and a depth marker
+-- Everything is made once and pooled. The page is set only when the camp card shows it or the camp changes; the signs are
+-- placed when the view crosses a cell; the finish's glow is the only thing touched a frame, and it makes no garbage.
+local ADDON, TCF = ...
+local floor, min, max, sin = math.floor, math.min, math.max, math.sin
+
+TCF.UI = TCF.UI or {}
+local UM = TCF.UI.MINE
+local MK = TCF.UI.MK
+local MN = TCF.MINE
+local ART = UM.ART
+
+local function setText(fs, t)
+  t = t or ""
+  if fs.shown ~= t then fs.shown = t; fs:SetText(t) end
+end
+local function setShown(f, on)
+  on = on and true or false
+  if (f:IsShown() and true or false) ~= on then f:SetShown(on) end
+end
+local function bag() return TCF:ProfState().mats end
+local function pct(x) return (string.format("%.2f", x * 100):gsub("0+$", ""):gsub("%.$", "")) end
+
+---------------------------------------------------------------- the page (made once, inside the camp card)
+UM.LADDER_X, UM.LADDER_W = 128, 504
+UM.LADDER_BAR_W = 248
+UM.LADDER_STARS = 10      -- stars drawn in the row (past that: "+13")
+UM.LADDER_MILESTONES = 3
+local PURPLE, GOLD, GREEN, ORANGE = { 0.6, 0.45, 0.95 }, { 1, 0.82, 0.3 }, { 0.3, 0.75, 0.3 }, { 0.85, 0.55, 0.2 }
+local function newBar(parent, w)
+  local U = TCF.UI
+  local bar = CreateFrame("StatusBar", nil, parent)
+  bar:SetSize(w, 13)
+  bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); bar:SetStatusBarColor(ORANGE[1], ORANGE[2], ORANGE[3])
+  bar:SetMinMaxValues(0, 1)
+  local bg = bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.6)
+  bar.text = U.Text(bar, "GameFontHighlightSmall", "", "LEFT"); bar.text:SetPoint("LEFT", 4, 0); bar.text:SetWidth(w - 8)
+  if bar.text.SetFont then bar.text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 9, "OUTLINE") end
+  if bar.text.SetWordWrap then bar.text:SetWordWrap(false) end
+  bar:Hide()
+  return bar
+end
+local function fill(bar, have, need, text, col)
+  need = max(1, need)
+  bar:SetMinMaxValues(0, need); bar:SetValue(min(have, need))
+  local c = col or (have >= need and GREEN or ORANGE)
+  bar:SetStatusBarColor(c[1], c[2], c[3])
+  setText(bar.text, text)
+  setShown(bar, true)
+end
+-- a section: a gold title on the left, a small grey note on the right
+local function section(L, y, key)
+  local U = TCF.UI
+  local s = {}
+  s.title = U.Text(L.frame, "GameFontNormal", "", "LEFT"); s.title:SetPoint("TOPLEFT", 0, y); s.title:SetWidth(330)
+  s.note = U.Text(L.frame, "GameFontDisableSmall", "", "RIGHT"); s.note:SetPoint("TOPRIGHT", 0, y - 2); s.note:SetWidth(170)
+  for _, fs in ipairs({ s.title, s.note }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
+  local line = L.frame:CreateTexture(nil, "BACKGROUND"); line:SetColorTexture(1, 0.82, 0.3, 0.18)
+  line:SetPoint("TOPLEFT", 0, y + 4); line:SetSize(UM.LADDER_W, 1)
+  L[key] = s
+  return s
+end
+local function lineText(L, y, font)
+  local fs = TCF.UI.Text(L.frame, font or "GameFontHighlightSmall", "", "LEFT"); fs:SetPoint("TOPLEFT", 0, y); fs:SetWidth(UM.LADDER_W)
+  if fs.SetWordWrap then fs:SetWordWrap(false) end
+  return fs
+end
+
+function UM.BuildLadderPage(v)
+  local U = TCF.UI
+  local c = v.camp
+  local f = CreateFrame("Frame", nil, c.frame)
+  f:SetSize(UM.LADDER_W, 318); f:SetPoint("TOPLEFT", c.frame, "TOPLEFT", UM.LADDER_X, -58)
+  f:Hide()
+  local L = { frame = f, bars = {}, starT = {}, ms = {} }
+  -- the next pick and its bars (two columns)
+  local a = section(L, 0, "pick")
+  for k = 1, 4 do
+    local b = newBar(f, UM.LADDER_BAR_W - 4)
+    b:SetPoint("TOPLEFT", ((k - 1) % 2) * UM.LADDER_BAR_W, -17 - floor((k - 1) / 2) * 15)
+    L.bars[k] = b
+  end
+  L.pickHand = U.Button(f, "Hand in", 70, 16, function() UM.LadderHandIn("pick"); TCF:PlaySound("click") end)
+  L.pickHand:SetPoint("TOPRIGHT", -176, 1)
+  -- the Whetstone
+  section(L, -50, "whet")
+  L.whetBar = newBar(f, UM.LADDER_BAR_W - 4); L.whetBar:SetPoint("TOPLEFT", 0, -67)
+  L.whetHand = U.Button(f, "Hand in", 70, 16, function() UM.LadderHandIn("whet"); TCF:PlaySound("click") end)
+  L.whetHand:SetPoint("TOPLEFT", UM.LADDER_BAR_W, -66)
+  -- this layer's Mastery
+  section(L, -88, "mastery")
+  L.mBar = newBar(f, UM.LADDER_W - 4); L.mBar:SetPoint("TOPLEFT", 0, -105)
+  -- the Forge Stars: a row of stars, the next star to reforge with its bars, the finish
+  section(L, -126, "stars")
+  for k = 1, UM.LADDER_STARS do
+    local t = f:CreateTexture(nil, "ARTWORK"); t:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
+    t:SetSize(14, 14); t:SetPoint("TOPLEFT", (k - 1) * 15, -142)
+    L.starT[k] = t
+  end
+  L.starMore = U.Text(f, "GameFontNormal", "", "LEFT"); L.starMore:SetPoint("TOPLEFT", UM.LADDER_STARS * 15 + 4, -142)
+  L.starLine = lineText(L, -160)
+  L.starLine:SetWidth(UM.LADDER_W - 150)
+  L.starPrev = U.Button(f, "<", 22, 16, function() UM.LadderStarPick(-1); TCF:PlaySound("click") end)
+  L.starPrev:SetPoint("TOPRIGHT", -98, -158)
+  L.starNext = U.Button(f, ">", 22, 16, function() UM.LadderStarPick(1); TCF:PlaySound("click") end)
+  L.starNext:SetPoint("TOPRIGHT", -74, -158)
+  L.starHand = U.Button(f, "Hand in", 70, 16, function() UM.LadderHandIn("star"); TCF:PlaySound("click") end)
+  L.starHand:SetPoint("TOPRIGHT", 0, -158)
+  L.starBars = {}
+  for k = 1, 2 do
+    local b = newBar(f, UM.LADDER_BAR_W - 4)
+    b:SetPoint("TOPLEFT", (k - 1) * UM.LADDER_BAR_W, -176)
+    L.starBars[k] = b
+  end
+  L.finLine = lineText(L, -194, "GameFontDisableSmall")
+  L.finLine:SetWidth(UM.LADDER_W - 150)
+  L.finBtn = U.Button(f, "Finish: none", 144, 16, function() UM.LadderFinish(); TCF:PlaySound("click") end)
+  L.finBtn:SetPoint("TOPRIGHT", 0, -192)
+  U.Tip(L.finBtn, function(tt)
+    tt:AddLine("Pick finish", 1, 0.82, 0)
+    tt:AddLine("A look for your pick, drawn on it while your cat digs. Every 3 Forge Stars past 20 bring a new one. Click to wear the next one you have.", 1, 1, 1, true)
+  end)
+  -- the Claim Journal (a short line until the Journal comes)
+  section(L, -214, "journal")
+  L.journalLine = lineText(L, -231, "GameFontDisableSmall")
+  -- the next milestones
+  section(L, -250, "next")
+  for k = 1, UM.LADDER_MILESTONES do L.ms[k] = lineText(L, -267 - (k - 1) * 14) end
+  c.ladder = L
+  return L
+end
+
+---------------------------------------------------------------- filling the page
+local costRows = {}
+-- the pick the page shows the stars of (the player can step through the old picks with stars left)
+UM.ladderStarFrom = nil
+-- -> the pick index and star the page offers, or nil
+function UM.LadderStar(sv)
+  local i, j = MN.NextStar(sv, UM.ladderStarFrom or 1)
+  return i, j
+end
+local function nextPickIndex(sv)
+  local _, cur = MN.PickOf(sv)
+  return min(MN.PICK_MAX, cur + 1), cur
+end
+-- the milestones in reach, in order: the next marker, the next layer's TapCoins (or the ones waiting for a pick), this
+-- layer's next Map medal, the Assay Office's next level, the next pick finish
+local MS = {}
+function UM.LadderMilestones(T, sv, m)
+  local n = 0
+  local row, togo = MN.NextMarker(sv)
+  n = n + 1; MS[n] = string.format("The row %s sign: %d %s below your deepest.", TCF.Commas(row), togo, togo == 1 and "row" or "rows")
+  local wL, wCoins, wPick = T:MineLayerCoinsWaiting()
+  if wL then
+    n = n + 1; MS[n] = string.format("Make the %s: %s TapCoins for %s.", wPick.name, TCF.Commas(wCoins), MN.LayerInText(wL))
+  else
+    local L = MN.ReachedMax(sv) + 1
+    local lay = MN.Layer(L)
+    local coins = lay and TCF.MineLayerCoinsDue(T, L) or 0
+    if coins > 0 then
+      n = n + 1; MS[n] = string.format("Reach %s (row %s): %s TapCoins, once.", lay.deep and ("Deep " .. lay.deep) or lay.name,
+        TCF.Commas(lay.top), TCF.Commas(coins))
+    end
+  end
+  local Lh = m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 1
+  local rank = MN.LayerMastery(sv, Lh)
+  local medal = MN.MasteryMedal(rank)
+  if medal < #MN.MASTERY_MEDAL_AT then
+    local at = MN.MASTERY_MEDAL_AT[medal + 1]
+    n = n + 1; MS[n] = string.format("%s Mastery %d turns its band on the Map %s.", MN.MasteryName(Lh), at, MN.MASTERY_MEDAL_NAMES[medal + 1])
+  end
+  local assay = MN.SightRank(sv)
+  if MN.CampLevel(sv, "anvil") >= 1 and assay < 3 then
+    n = n + 1; MS[n] = string.format("Assay Office%s: ore glints %d %s past your lamp.", assay > 0 and (", level " .. (assay + 1)) or "",
+      assay + 1, assay == 0 and "cell" or "cells")
+  end
+  for k = n + 1, #MS do MS[k] = nil end
+  return MS, n
+end
+
+function UM.RefreshLadder(on)
+  local v = UM.v
+  local c = v and v.camp
+  local L = c and c.ladder
+  if not L then return end
+  setShown(L.frame, on)
+  if not on or not v.m then return end
+  local m = v.m
+  local sv = m.sv
+  local mats = bag()
+  -- the next pick
+  local ni, cur = nextPickIndex(sv)
+  local np = MN.Pick(ni)
+  local pdef, pwhy = MN.Project(sv, np.pkey)
+  setText(L.pick.title, (ni > cur) and ("Next pick: " .. np.name) or ("Your pick: " .. np.name))
+  local hl = MN.Layer(np.home)
+  setText(L.pick.note, hl and (hl.deep and ("made for Deep " .. UM.Count(hl.deep)) or ("made for " .. (hl.short or hl.name))) or "")
+  local n = (ni > cur) and MN.CostRows(MN.ProjectCost(sv, pdef), costRows) or 0
+  for k, b in ipairs(L.bars) do
+    local row = costRows[k]
+    if row and k <= n then
+      local have = MN.Paid(sv, np.pkey, row[1]) + floor(mats[row[1]] or 0)
+      fill(b, have, row[2], UM.CampBarLine(row[1], min(have, row[2]), row[2], have >= row[2]))
+    else setShown(b, false) end
+  end
+  L.pickDef = (ni > cur) and pdef or nil
+  local left, could = 0, 0
+  if L.pickDef then left, could = MN.ProjectLeft(TCF, sv, pdef) end
+  L.pickHand:SetEnabled(L.pickDef ~= nil and pwhy == nil and could > 0)
+  L.pickHand:SetText(could >= left and left > 0 and "Make" or "Hand in")
+  setShown(L.pickHand, L.pickDef ~= nil)
+  -- the Whetstone
+  local p = MN.Pick(cur) or MN.PICKS[1]
+  local whet = sv.up.whet or 0
+  setText(L.whet.title, string.format("%s: Whetstone %d of %d", p.name, whet, MN.N.WHET_MAX))
+  setText(L.whet.note, string.format("+%d%% pick power", floor(MN.N.WHET * 100 * whet + 0.5)))
+  local u = MN.UPGRADE_BY_KEY.whet
+  L.whetDef = nil
+  if whet < MN.N.WHET_MAX then
+    local wdef, wwhy = MN.Project(sv, u.pkeys[whet + 1])
+    L.whetDef = wdef
+    local cost = MN.ProjectCost(sv, wdef)
+    MN.CostRows(cost, costRows)
+    local row = costRows[1]
+    local have = MN.Paid(sv, wdef.pkey, row[1]) + floor(mats[row[1]] or 0)
+    fill(L.whetBar, have, row[2], string.format("Rank %d: %s %s / %s", whet + 1, MN.MatName(row[1], row[2]), TCF.Commas(min(have, row[2])), TCF.Commas(row[2])))
+    local wl, wc = MN.ProjectLeft(TCF, sv, wdef)
+    L.whetHand:SetEnabled(wwhy == nil and wc > 0)
+    L.whetHand:SetText(wc >= wl and "Make" or "Hand in")
+    setShown(L.whetHand, true)
+    L.whetWhy = wwhy
+  else
+    fill(L.whetBar, 1, 1, "Every rank is made. A new pick starts again at 0.", GREEN)
+    setShown(L.whetHand, false)
+  end
+  -- this layer's Mastery
+  local Lh = m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 1
+  local rank, blocks, into, need = MN.LayerMastery(sv, Lh)
+  setText(L.mastery.title, string.format("%s Mastery %d of %d", MN.MasteryName(Lh), rank, MN.MASTERY_RANKS))
+  setText(L.mastery.note, string.format("+%s%% power here", pct(MN.MASTERY_POWER * rank)))
+  if rank < MN.MASTERY_RANKS then
+    fill(L.mBar, into, need, string.format("Rank %d: %s / %s blocks dug in this layer", rank + 1, TCF.Commas(into), TCF.Commas(need)), PURPLE)
+  else
+    fill(L.mBar, 1, 1, string.format("Mastery %d: %s blocks dug here, and its band on the Map glows.", rank, TCF.Commas(blocks)), PURPLE)
+  end
+  -- the Forge Stars
+  local total = MN.StarTotal(sv)
+  setText(L.stars.title, string.format("Forge Stars %s", TCF.Commas(total)))
+  setText(L.stars.note, total >= MN.STAR_CAP and string.format("power +%d%% (full)", MN.STAR_CAP) or string.format("power +%d%%", total))
+  for k, t in ipairs(L.starT) do
+    local lit = k <= total
+    t:SetDesaturated(not lit)
+    t:SetAlpha(lit and 1 or 0.3)
+  end
+  setText(L.starMore, total > UM.LADDER_STARS and ("+" .. TCF.Commas(total - UM.LADDER_STARS)) or "")
+  local si, sj = UM.LadderStar(sv)
+  L.starDef = nil
+  local anvil = MN.CampLevel(sv, "anvil") >= 1
+  for _, b in ipairs(L.starBars) do setShown(b, false) end
+  if not anvil then
+    setText(L.starLine, "Build the Deep Anvil to reforge your old picks.")
+  elseif cur <= 1 then
+    setText(L.starLine, "Your first old pick is reforged once you make a better one.")
+  elseif not si then
+    setText(L.starLine, "Every old pick has its 3 stars. Your next pick brings 3 more.")
+  else
+    local def = MN.StarDef(si, sj)
+    L.starDef = def
+    setText(L.starLine, string.format("Reforge the %s: star %d of %d", def.pickName, sj, MN.STARS_PER_PICK))
+    local k = MN.CostRows(def.cost, costRows)
+    for q = 1, min(k, #L.starBars) do
+      local row = costRows[q]
+      local have = MN.Paid(sv, def.pkey, row[1]) + floor(mats[row[1]] or 0)
+      fill(L.starBars[q], have, row[2], UM.CampBarLine(row[1], min(have, row[2]), row[2], have >= row[2]))
+    end
+  end
+  local sl, sc = 0, 0
+  local swhy = "none"
+  if L.starDef then sl, sc = MN.ProjectLeft(TCF, sv, L.starDef); local _; _, swhy = MN.Project(sv, L.starDef.pkey) end
+  setShown(L.starHand, L.starDef ~= nil)
+  L.starHand:SetEnabled(L.starDef ~= nil and swhy == nil and sc > 0)
+  L.starHand:SetText(sc >= sl and sl > 0 and "Reforge" or "Hand in")
+  local many = anvil and MN.StarsLeft(sv) > 0 and cur > 2
+  setShown(L.starPrev, many); setShown(L.starNext, many)
+  local unlocked = MN.FinishesUnlocked(total)
+  local nextAt = MN.NextFinishAt(total)
+  local nf = MN.Finish(unlocked + 1)
+  if total < MN.STAR_CAP then
+    setText(L.finLine, string.format("Each star +1%% power, to +%d%%. Then a pick finish every 3 stars.", MN.STAR_CAP))
+  else
+    setText(L.finLine, string.format("Next pick finish at %d stars: %s.", nextAt, nf.name))
+  end
+  local worn = MN.WornFinish(sv)
+  L.finBtn:SetText("Finish: " .. (worn and worn.name or "none"))
+  L.finBtn:SetEnabled(unlocked > 0)
+  -- the Claim Journal
+  setText(L.journal.title, "Claim Journal")
+  setText(L.journal.note, "coming later")
+  setText(L.journalLine, "Curios, sets of four and big buried Wonders, found as you dig, come with a later update.")
+  -- the next milestones
+  setText(L.next.title, "Next milestones")
+  setText(L.next.note, "")
+  local list, nm = UM.LadderMilestones(TCF, sv, m)
+  for k, fs in ipairs(L.ms) do
+    if k <= nm then setText(fs, "- " .. list[k]); setShown(fs, true) else setShown(fs, false) end
+  end
+end
+
+---------------------------------------------------------------- the page's buttons
+function UM.LadderHandIn(which)
+  local v = UM.v
+  local c = v and v.camp
+  local L = c and c.ladder
+  if not (L and v.m) then return end
+  local sv = v.m.sv
+  local def = (which == "pick" and L.pickDef) or (which == "whet" and L.whetDef) or (which == "star" and L.starDef) or nil
+  local msg
+  if def then
+    local handed, done, why = TCF:MineHandIn(def.pkey)
+    if done then msg = string.format("%s: done.", def.name); UM.Sound("ach")
+    elseif handed > 0 then msg = UM.HandedText(handed, def, sv); UM.Sound("loot")
+    else msg = why == "none" and "This cat's Bag has none of what it still needs." or why end
+  end
+  TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
+  v.panelDirty = true
+  UM.RefreshCamp()
+  setText(c.status, msg or "")
+end
+-- steps the Forge Stars line to the next (or the last) old pick with a star still to reforge
+function UM.LadderStarPick(d)
+  local v = UM.v
+  if not (v and v.m) then return end
+  local sv = v.m.sv
+  local _, cur = MN.PickOf(sv)
+  if cur <= 1 then return end
+  local i = UM.LadderStar(sv) or 1
+  local tries = 0
+  repeat
+    i = (i - 1 + d) % (cur - 1) + 1
+    tries = tries + 1
+  until MN.Stars(sv, i) < MN.STARS_PER_PICK or tries >= cur
+  UM.ladderStarFrom = i
+  UM.RefreshCamp()
+end
+function UM.LadderFinish()
+  local v = UM.v
+  local f = TCF:MineNextFinish()
+  if v and v.camp then setText(v.camp.status, f and ("Your pick wears " .. f.name .. " now.") or "Your pick wears no finish now.") end
+  if v then v.panelDirty = true end
+  UM.TintPick()
+  UM.RefreshCamp()
+end
+function UM.OpenLadder() return UM.OpenCamp("ladder") end
+
+---------------------------------------------------------------- depth markers on the wall
+UM.MARK_SIGNS = 3   -- a view is 11 rows: at most two marker rows show at once
+local MARK_TEXT, nMarkText = {}, 0
+local function markText(r)
+  local t = MARK_TEXT[r]
+  if not t then
+    if nMarkText >= 256 then MARK_TEXT, nMarkText = {}, 0 end
+    t = UM.Count(r); MARK_TEXT[r] = t; nMarkText = nMarkText + 1
+  end
+  return t
+end
+function UM.BuildMarkers(v)
+  local fx = v.gridFx
+  v.signs = {}
+  local tc = UM.PROP_TC.marker
+  for k = 1, UM.MARK_SIGNS do
+    local t = fx:CreateTexture(nil, "ARTWORK", nil, 3); t:SetTexture(ART .. "props"); t:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
+    t:SetSize(28, 28); t:Hide()
+    local fs = TCF.UI.Text(fx, "GameFontHighlightSmall", "", "CENTER"); fs:SetWidth(30)
+    if fs.SetFont then fs:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 7, "OUTLINE") end
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    fs:SetPoint("CENTER", t, "CENTER", 0, 4); fs:Hide()
+    v.signs[k] = { tex = t, text = fs, row = nil }
+  end
+end
+-- after the view moved a cell or the mine changed (UM.AnchorWorld): a sign at each marker row in view, in the column
+-- where the cat first got there
+function UM.PlaceMarkers()
+  local v = UM.v
+  if not (v and v.signs and v.m) then return end
+  local sv = v.m.sv
+  local bR, bC = v.baseR, v.baseC
+  local n = 0
+  local step = MN.MARK_ROWS
+  local r = max(step, (floor(bR / step) + (bR % step == 0 and 0 or 1)) * step)
+  while r <= bR + UM.SR - 1 and n < UM.MARK_SIGNS do
+    local c = MN.MarkerAt(sv, r)
+    if c and c >= bC and c < bC + UM.SC then
+      n = n + 1
+      local s = v.signs[n]
+      s.tex:ClearAllPoints(); s.tex:SetPoint("BOTTOMLEFT", v.grid, "TOPLEFT", (c - bC) * UM.CELL + 1, -(r - bR + 1) * UM.CELL + 1)
+      s.tex:Show()
+      if s.row ~= r then s.row = r; s.text:SetText(markText(r)) end
+      s.text:Show()
+    end
+    r = r + step
+  end
+  for k = n + 1, UM.MARK_SIGNS do v.signs[k].tex:Hide(); v.signs[k].text:Hide() end
+  v.nSigns = n
+end
+
+---------------------------------------------------------------- a pick finish, drawn on the pick
+-- the edge (pick_edge.tga) and the marks (pick_runes.tga or pick_stars.tga) ride with the pick: they join v.pick, so the
+-- swing turns them with it
+function UM.ApplyFinish(fin)
+  local v = UM.v
+  if not v then return end
+  if not v.finEdge and fin and v.pickOver then
+    local over = v.pickOver
+    local e = over:CreateTexture(nil, "ARTWORK", nil, 5); e:SetTexture(ART .. "pick_edge"); e:SetSize(34, 34)
+    if e.SetBlendMode then e:SetBlendMode("ADD") end
+    local mk = over:CreateTexture(nil, "ARTWORK", nil, 6); mk:SetSize(34, 34)
+    if mk.SetBlendMode then mk:SetBlendMode("ADD") end
+    v.finEdge, v.finMark = e, mk
+    v.pick[#v.pick + 1] = e
+    v.pick[#v.pick + 1] = mk
+    v.pickFace = nil   -- (RenderPick places them with the pick on the next frame)
+  end
+  v.finWorn = fin
+  if not v.finEdge then return end
+  if fin then
+    v.finEdge:SetVertexColor(fin.edge[1], fin.edge[2], fin.edge[3])
+    v.finEdge:Show()
+    if fin.mark then
+      if v.finMarkFile ~= fin.mark then v.finMarkFile = fin.mark; v.finMark:SetTexture(ART .. "pick_" .. fin.mark) end
+      local mc = fin.markCol or fin.edge
+      v.finMark:SetVertexColor(mc[1], mc[2], mc[3])
+      v.finMark:Show()
+    else v.finMark:Hide() end
+  else
+    v.finEdge:Hide(); v.finMark:Hide()
+  end
+end
+-- every frame: the finish's edge breathes (a Prismatic one goes round the colours)
+function UM.RenderFinish(e)
+  local v = UM.v
+  local fin = v.finWorn
+  if not (fin and v.finEdge) then return end
+  local t = v.t or 0
+  v.finEdge:SetAlpha(fin.glow * (0.7 + 0.3 * sin(t * 3)))
+  if fin.mark then v.finMark:SetAlpha(fin.glow * (0.6 + 0.4 * sin(t * 2.2 + 1))) end
+  if fin.cycle then
+    v.finEdge:SetVertexColor(0.55 + 0.45 * sin(t * 1.3), 0.55 + 0.45 * sin(t * 1.3 + 2.1), 0.55 + 0.45 * sin(t * 1.3 + 4.2))
+  end
+end
+
+---------------------------------------------------------------- the floats
+do
+  local ON = UM.ON
+  local LAV, MEDAL = { 0.75, 0.6, 1 }, { 1, 0.85, 0.35 }
+  local O_SPARK = { color = { 0.8, 0.65, 1 } }
+  ON.mastery = function(v, m, ev)
+    local rank = ev.b or 0
+    local medal = MN.MASTERY_MEDAL_AT[MN.MasteryMedal(rank)] == rank
+    UM.Float(string.format("%s Mastery %d", MN.MasteryName(ev.a), rank), m.r - 1, m.c, medal and MEDAL or LAV, medal)
+    if medal then
+      local x, y = UM.CellXY(m.r, m.c)
+      v.P:Emit(x, y, 1, "ring"); v.P:Emit(x, y, 12, "sparkle", O_SPARK)
+      UM.Sound("ach")
+    end
+    v.panelDirty = true
+  end
+  ON.marker = function(v, m, ev)
+    UM.Float(string.format("Row %s: deepest yet.", TCF.Commas(ev.a or 0)), m.r - 0.4, m.c, LAV)
+    v.dirty = true
+  end
+end
+
+---------------------------------------------------------------- built once with the mine screen (UI_MinePanel.lua's BuildPanel)
+function UM.BuildLadder(v)
+  UM.BuildLadderPage(v)
+  UM.BuildMarkers(v)
+  -- the side panel's pick opens the Pick Ladder
+  local U = TCF.UI
+  local b = CreateFrame("Button", nil, v.panel)
+  b:SetPoint("TOPLEFT", v.panel, "TOPLEFT", 6, -192); b:SetSize(202, 36)
+  b:SetScript("OnClick", function() UM.OpenLadder(); TCF:PlaySound("click") end)
+  U.Tip(b, function(tt)
+    tt:AddLine("The Pick Ladder", 1, 0.82, 0)
+    tt:AddLine("Click to see what comes next: your next pick, the Whetstone, this layer's Mastery and the Forge Stars.", 1, 1, 1, true)
+  end)
+  v.ladderBtn = b
+end
+
+---------------------------------------------------------------- test mode boosts (TestTools.lua)
+if TCF.RegisterTestBoost then
+  TCF.RegisterTestBoost("Mine", "mineladderopen", "Mine: open the Pick Ladder", function(self)
+    UM.Open()
+    return UM.OpenLadder()
+  end)
+end

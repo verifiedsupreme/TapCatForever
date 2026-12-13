@@ -316,10 +316,10 @@ def check(seed, load_addon):
       m:Teleport(150, 0)
       U.RefreshPanel()
       -- (v2) two layers too deep: just more swings, the range over the layer's rock
-      ck((v.hitsHere:GetText() or ""):find("Here: 11%-14 swings%.") and (v.hitsBelow:GetText() or ""):find("Below, Uldaman: 30%-38 swings%."),
+      ck((v.hitsHere:GetText() or ""):find("Here: 11%-14 swings%.") and (v.hitsBelow:GetText() or ""):find("Below, Uldaman: 34%-42 swings%."),
         "two layers too deep: more swings, no label: " .. tostring(v.hitsHere:GetText()) .. " / " .. tostring(v.hitsBelow:GetText()))
       -- the hit lines fit 200 px (about 5.4 px a letter, UM.HIT_LINE_CHARS), with an old pick deep down too (the Old
-      -- Kobold Pick: 104-130 in Blackrock Depths; a long line takes the layer's first word)
+      -- Kobold Pick: 115-143 in Blackrock Depths (step 6: a little harder); a long line takes the layer's first word)
       ck(U.HIT_LINE_CHARS * 5.4 <= 200, "the hit line budget fits 200 px")
       for p = 1, #MN.PICKS do
         for i = 1, #MN.LAYERS do
@@ -332,7 +332,7 @@ def check(seed, load_addon):
       m.claim:SetDug(230, 0, true); m:Teleport(230, 0)
       U.RefreshPanel()
       local below = (v.hitsBelow:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-      ck(#below <= U.HIT_LINE_CHARS and below:find("104%-130 swings"), "the long below line fits: " .. below)
+      ck(#below <= U.HIT_LINE_CHARS and below:find("115%-143 swings"), "the long below line fits: " .. below)
       -- the depth line: a layer reached before its pick says which pick pays its TapCoins (two lines at most)
       ck((v.depthText:GetText() or ""):find("The Miner's Pick pays the 6,?000 TapCoins for Silver Stream%."), "the depth line: " .. tostring(v.depthText:GetText()))
       local plain = (v.depthText:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")

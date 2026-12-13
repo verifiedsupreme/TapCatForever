@@ -23,11 +23,13 @@ local ART = UM.ART
 
 ---------------------------------------------------------------- art (tools/make_mine_art.py CAMP_ART, DECOR_ART)
 UM.CAMP_ART = { "tent", "cabin", "lodge", "furnace_clay", "furnace_brick", "forge", "kiln", "kiln2",
-                "bench", "bench2", "plot", "campfire", "mouth" }
+                "bench", "bench2", "plot", "campfire", "mouth", "deep_anvil", "assay", "assay2", "assay3" }
+-- (v2, step 6) camp_build.tga is 4 x 8 cells since the Deep Anvil and the Assay Office
+UM.CAMP_ART_ROWS = 8
 UM.DECOR_ART = { "lamp_post", "brick_path", "flagstone_path", "cart_planter", "anvil", "kobold_statue", "titan_pillar",
                  "flower_bed", "fish_pond", "plinth", "slot", "ember_brazier", "firelord_sigil" }
 local CAMP_TC, DECOR_TC = {}, {}
-for i, k in ipairs(UM.CAMP_ART) do CAMP_TC[k] = MK.CellCoords(i - 1, 4, 4, 128) end
+for i, k in ipairs(UM.CAMP_ART) do CAMP_TC[k] = MK.CellCoords(i - 1, 4, UM.CAMP_ART_ROWS, 128) end
 for i, k in ipairs(UM.DECOR_ART) do DECOR_TC[k] = MK.CellCoords(i - 1, 4, 4, 64) end
 UM.CAMP_TC, UM.DECOR_TC = CAMP_TC, DECOR_TC
 local function tc(t, q) t:SetTexCoord(q[1], q[2], q[3], q[4]) end
@@ -39,6 +41,9 @@ UM.CAMP_SPOTS = {
   { key = "smelter", c = -7, size = 84 },
   { key = "kiln", c = -10, size = 80 },
   { key = "mason", c = -13, size = 80 },
+  -- (v2, step 6) west of the Mason's Bench: the Deep Anvil and the Assay Office (a plot each until built)
+  { key = "anvil", c = -16, size = 80 },
+  { key = "assay", c = -19, size = 84 },
 }
 UM.CAMPFIRE_COL = -5
 function UM.SlotCol(i) return 1 + i end
@@ -338,7 +343,7 @@ function UM.CampReadout(r, c)
   return nil
 end
 -- a click on a building opens it (and the cat walks over)
-local TAB_OF = { home = "build", smelter = "smelter", kiln = "kiln", mason = "mason" }
+local TAB_OF = { home = "build", smelter = "smelter", kiln = "kiln", mason = "mason", anvil = "ladder", assay = "build" }
 function UM.CampClick(r, c, button)
   local key = UM.CampAt(r, c)
   if not key then return false end
@@ -380,6 +385,8 @@ UM.CAMP_TABS = {
   { key = "build", name = "Build" }, { key = "smelter", name = "Smelter" }, { key = "kiln", name = "Kiln" },
   { key = "mason", name = "Mason's Bench" }, { key = "picks", name = "Picks" }, { key = "upgrades", name = "Upgrades" },
   { key = "decor", name = "Decor" },
+  -- (v2, step 6) the Pick Ladder (UI_MineLadder.lua draws it; its rows are its own, not the project rows)
+  { key = "ladder", name = "Pick Ladder" },
 }
 UM.CAMP_ROWS, UM.CAMP_ROW_H = 6, 54
 -- (M5 review) a row's two small lines: from x 50 to just short of the buttons (504 - 6 - 96 - 6)
@@ -550,7 +557,7 @@ function UM.BuildCampCard(v)
     b.key = t.key
     c.tabs[i] = b
   end
-  c.who = U.Text(f, "GameFontDisableSmall", "", "LEFT"); c.who:SetPoint("TOPLEFT", 10, -218); c.who:SetWidth(112)
+  c.who = U.Text(f, "GameFontDisableSmall", "", "LEFT"); c.who:SetPoint("TOPLEFT", 10, -36 - #UM.CAMP_TABS * 25 - 7); c.who:SetWidth(112)
   c.head = U.Text(f, "GameFontHighlightSmall", "", "LEFT"); c.head:SetPoint("TOPLEFT", 130, -38); c.head:SetWidth(ROW_W)
   if c.head.SetWordWrap then c.head:SetWordWrap(false) end
   -- the decor slots (the Decor tab): click a placed piece to take it down
@@ -619,6 +626,8 @@ local function headLine(sv, tab, m)
     local p = MN.Pick(up.pick) or MN.PICKS[1]
     return string.format("Your pick: %s, power %s, Whetstone %d of %d. Picks are made at the Smelter.", p.name,
       UM.PowerText(m:Power()), up.whet, MN.N.WHET_MAX)
+  elseif tab == "ladder" then
+    return "The Pick Ladder: something always comes next."
   elseif tab == "upgrades" then
     return "The Whetstone starts again on each new pick. Upgrades only change how your cat digs."
   elseif tab == "decor" then
@@ -775,6 +784,8 @@ function UM.RefreshCamp()
     if e then UM.RefreshCampRow(r, e, sv, m) else r.entry = nil; r:Hide() end
   end
   setShown(c.prev, pages > 1); setShown(c.next, pages > 1); setShown(c.pageText, pages > 1)
+  -- (v2, step 6) the Pick Ladder's own page
+  if UM.RefreshLadder then UM.RefreshLadder(c.tab == "ladder") end
   setText(c.pageText, string.format("%d / %d", page + 1, pages))
   local open = MN.CampSlots(sv)
   for i, s in ipairs(c.slots) do

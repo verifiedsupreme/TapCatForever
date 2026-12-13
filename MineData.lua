@@ -424,6 +424,9 @@ function MN.Solid(id) return id ~= 0 and id ~= MN.B.water end
 -- ores / seams: { block key, share of the layer's cells }. gems: weighted, gemRate: share of cells.
 -- caves: small caves a chunk (min, max). water / lava: the share of caves with still water or lava
 -- in their floor. stone: the layer's stone (ore's 25% extra, the Whetstone's cost).
+-- (v2, step 6) Uldaman, the Cauldron and Blackrock Depths are 1.665, 1.89 and 1.76 times the design's rock (the long-game
+-- retune had 1.5, 1.75 and 1.6): Layer Mastery makes the pick stronger in every layer, and this keeps the Shadowforge Pick at
+-- about 31 active hours for a typical player (tools/mine_sim.py, notes/1.9.0/mine.md).
 MN.LAYERS = {
   { key = "topsoil", name = "Elwynn Topsoil", short = "Topsoil", the = true, top = 0, bottom = 15, H = { 1.6, 1.6 }, stone = "mn_dirt",
     rock = { { "dirt", 60 }, { "clay", 18 }, { "gravel", 12 }, { "roots", 10 } },
@@ -444,17 +447,17 @@ MN.LAYERS = {
     ores = { { "o_iron", 0.07 }, { "o_gold", 0.012 }, { "o_tin", 0.015 } }, seams = { { "s_coal", 0.025 } },
     gems = { { "g_jade", 2 }, { "g_citrine", 1 }, { "g_moonstone", 2 } }, gemRate = 0.008,
     caves = { 0, 2 }, water = 0.2, lava = 0, tiles = 4, color = { 0.45, 0.55, 0.68 } },
-  { key = "uldaman", name = "Uldaman Excavation", short = "Uldaman", the = true, top = 156, bottom = 205, H = { 30, 37.5 }, stone = "mn_solid",
+  { key = "uldaman", name = "Uldaman Excavation", short = "Uldaman", the = true, top = 156, bottom = 205, H = { 33.3, 41.625 }, stone = "mn_solid",
     rock = { { "slate", 100 } },
     ores = { { "o_mithril", 0.065 }, { "o_truesilver", 0.012 }, { "o_gold", 0.012 } }, seams = { { "s_coal", 0.02 } },
     gems = { { "g_aquamarine", 3 }, { "g_citrine", 2 } }, gemRate = 0.008,
     caves = { 0, 2 }, water = 0.1, lava = 0, tiles = 5, color = { 0.66, 0.36, 0.26 } },
-  { key = "cauldron", name = "The Cauldron", short = "Cauldron", top = 206, bottom = 255, H = { 63, 78.75 }, stone = "mn_dense",
+  { key = "cauldron", name = "The Cauldron", short = "Cauldron", top = 206, bottom = 255, H = { 68, 85 }, stone = "mn_dense",
     rock = { { "basalt", 100 } },
     ores = { { "o_thorium", 0.065 }, { "o_truesilver", 0.01 }, { "o_arcane", 0.002 } }, seams = { { "s_brimstone", 0.02 } },
     gems = { { "g_opal", 3 }, { "g_emerald", 2 }, { "g_sapphire", 2 }, { "g_diamond", 1 } }, gemRate = 0.008,
     caves = { 0, 2 }, water = 0, lava = 0.35, tiles = 6, color = { 0.3, 0.26, 0.24 } },
-  { key = "brd", name = "Blackrock Depths", short = "Blackrock Depths", top = 256, bottom = 305, H = { 104, 130 }, stone = "mn_blackrock",
+  { key = "brd", name = "Blackrock Depths", short = "Blackrock Depths", top = 256, bottom = 305, H = { 114.4, 143 }, stone = "mn_blackrock",
     rock = { { "blackrock", 100 } },
     ores = { { "o_darkiron", 0.06 }, { "o_thorium", 0.025 } }, seams = { { "s_brimstone", 0.02 } },
     gems = { { "g_diamond", 1 }, { "g_emerald", 1 }, { "g_sapphire", 1 } }, gemRate = 0.006,
@@ -965,15 +968,29 @@ MN.CAMP = {
       cost = { mn_rough = 40, mn_bar_copper = 10 } },
     { name = "Mason's Bench, level 2", art = "bench2", about = "Carves the Kobold Statue, the Titan Pillar and the Miner's Statue.",
       cost = { mn_cutstone = 300, mn_bar_steel = 60 } } } },
+  -- (v2, step 6) the Pick Ladder (proposal 3.1): the Deep Anvil reforges your old picks into Forge Stars (MineLadder.lua),
+  -- built with Magma Halls goods; the Assay Office's three levels are the three ranks of ore sight (ore glints 1, 2,
+  -- then 3 cells past your lamp's light), paid in Magma Halls and Molten Core goods
+  { key = "anvil", name = "Deep Anvil", start = 0, late = true, levels = {
+    { name = "Deep Anvil", art = "deep_anvil", about = "Reforges your old picks into Forge Stars.",
+      cost = { mn_scorched = 600, mn_bar_sulfuron = 120, mn_fierycore = 2 } } } },
+  { key = "assay", name = "Assay Office", start = 0, late = true, levels = {
+    { name = "Assay Office", art = "assay", about = "Ore sight: ore glints 1 cell past your lamp's light.",
+      cost = { mn_scorched = 400, mn_bar_sulfuron = 80, mn_fierycore = 1 } },
+    { name = "Assay Office, level 2", art = "assay2", about = "Ore sight: ore glints 2 cells past your lamp's light.",
+      cost = { mn_corestone = 600, mn_bar_sulfuron = 160, mn_bar_elementium = 80, mn_fierycore = 2 } },
+    { name = "Assay Office, level 3", art = "assay3", about = "Ore sight: ore glints 3 cells past your lamp's light.",
+      cost = { mn_corestone = 1200, mn_bar_elementium = 240, mn_lavacore = 3 } } } },
 }
 MN.CAMP_BY_KEY = {}
 for _, b in ipairs(MN.CAMP) do MN.CAMP_BY_KEY[b.key] = b end
 -- the order the NEXT card walks through: { "build", key, level } or { "pick", index }. Design 9.6: the Clay
--- Furnace, then the Miner's Pick in the first session (it needs no Kiln)
+-- Furnace, then the Miner's Pick in the first session (it needs no Kiln); (v2, step 6) the Deep Anvil after the Shadowforge
+-- Pick (proposal 6: "The NEXT card asks for the Deep Anvil"), before the Magmaforged Pick
 MN.GOALS = {
   { "build", "smelter", 1 }, { "pick", 2 }, { "build", "kiln", 1 }, { "build", "mason", 1 }, { "build", "home", 2 },
   { "build", "smelter", 2 }, { "pick", 3 }, { "build", "kiln", 2 }, { "build", "mason", 2 }, { "pick", 4 },
-  { "build", "smelter", 3 }, { "build", "home", 3 }, { "pick", 5 }, { "pick", 6 }, { "pick", 7 }, { "pick", 8 },
+  { "build", "smelter", 3 }, { "build", "home", 3 }, { "pick", 5 }, { "pick", 6 }, { "build", "anvil", 1 }, { "pick", 7 }, { "pick", 8 },
 }
 -- the level a camp building has in a save (sv.camp comes with the camp; until then nothing is built)
 function MN.CampLevel(sv, key)

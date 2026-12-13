@@ -5,7 +5,7 @@
 --   TCF:Miner()        the cat in the mine: M:Press(r, c, "left" | "right")  M:Release()  M:Step(dt)
 --                      M:GoCamp()  M:BackToFace()  M:Place(key, r, c)  M:PickUp(r, c)  M:Select(key)
 --                      M:CatPos() -> r, c (fractional while it moves)  M:PopEvents() -> list, n
---                      M:Power()  M:SwingTime()  M:HitsAt(r, c)  M:Describe(r, c)  M:LightRadius()
+--                      M:Power(L)  M:SwingTime()  M:HitsAt(r, c)  M:Describe(r, c)  M:LightRadius()  M:SightRadius()
 --                      M:DamageAt(r, c)  M:Wear(i)  M:ForgetWear()
 -- The rules (design section 2): a left-click on a block next to the cat is one swing; holding keeps
 -- swinging, and when the block breaks the cat steps in and keeps going the same way (down sinks a shaft,
@@ -113,7 +113,16 @@ function Miner:Supported(r, c)
 end
 function Miner:Up() return self.sv.up end
 function Miner:Pick() return MN.Pick(self.sv.up.pick) or MN.PICKS[1] end
-function Miner:Power() local up = self.sv.up; return MN.Power(up.pick, up.whet) end
+-- (v2, step 6) the pick's power: the pick and its Whetstone, times the Forge Stars (+1% each, up to +20%, everywhere) and,
+-- given a layer L, that layer's Mastery (+0.75% a rank there). MineLadder.lua holds both.
+function Miner:Power(L)
+  local sv = self.sv
+  local up = sv.up
+  local p = MN.Power(up.pick, up.whet)
+  if MN.StarMult then p = p * MN.StarMult(sv) end
+  if L and MN.MasteryMult then p = p * MN.MasteryMult(sv, L) end
+  return p
+end
 -- seconds a swing: the Strong Haft, and 10% faster for a Mining-family cat (Warrior, Paladin)
 function Miner:SwingTime()
   local t = N.HAFT[(self.sv.up.haft or 0) + 1] or N.SWING
@@ -124,7 +133,8 @@ end
 function Miner:LightRadius() return N.LIGHT[(self.sv.up.lamp or 0) + 1] or N.LIGHT[1] end
 function Miner:HitsAt(r, c)
   local id = self.claim:Cell(r, c)
-  return MN.Hits(MN.BlockH(id, r, self.claim:LayerAt(r, c)), self:Power())
+  local L = self.claim:LayerAt(r, c)
+  return MN.Hits(MN.BlockH(id, r, L), self:Power(L))
 end
 -- what the panel says about a cell: name, swings (nil when it can't be dug)
 function Miner:Describe(r, c)
@@ -427,7 +437,12 @@ function Miner:Arrive()
   if self.moving then return end
   local sv = self.sv
   sv.pos[1], sv.pos[2] = self.r, self.c
-  if self.r > sv.stats.deepest then sv.stats.deepest = self.r end
+  if self.r > sv.stats.deepest then
+    local old = sv.stats.deepest
+    sv.stats.deepest = self.r
+    -- (v2, step 6) a depth marker every 10 new rows (MineLadder.lua)
+    if self.Deeper then self:Deeper(old, self.r) end
+  end
   if self.r >= 0 then
     local L = self.claim:LayerAt(self.r, self.c)
     if not sv.reached[L] then self:Reach(L) end
@@ -608,7 +623,8 @@ function Miner:LandSwing()
   -- (v2) the swings this block already took, remembered for the session (and saved for the last one)
   if self.dmgR ~= r or self.dmgC ~= c then self.dmgR, self.dmgC, self.dmg = r, c, self:DamageAt(r, c) end
   self.dmg = self.dmg + 1
-  local hits = MN.Hits(MN.BlockH(id, r, self.claim:LayerAt(r, c)), self:Power())
+  local L = self.claim:LayerAt(r, c)
+  local hits = MN.Hits(MN.BlockH(id, r, L), self:Power(L))
   self:Emit("hit", r, c, self.dmg, hits)
   if self.dmg < hits then
     self:AddWear(r, c, self.dmg)
@@ -676,6 +692,8 @@ function Miner:Break(r, c, id)
   if d.kind ~= "fill" then sv.stats.blocks = sv.stats.blocks + 1 end
   self:Emit("break", r, c, id)
   local L = cl:LayerAt(r, c)
+  -- (v2, step 6) the layer's Mastery counts the block (MineLadder.lua)
+  if d.kind ~= "fill" and self.Mastered then self:Mastered(L, r, c) end
   if d.kind == "chest" then
     self:OpenChest(r, c)
   elseif d.kind == "rare" then

@@ -147,6 +147,14 @@ function UM.BuildPanel(v)
   local pickIcon = panel:CreateTexture(nil, "ARTWORK"); pickIcon:SetSize(34, 34); pickIcon:SetPoint("TOPLEFT", 8, -194)
   pickIcon:SetTexture(TCF.Icon("INV_Pick_02")); pickIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   v.pickIcon = pickIcon
+  -- (v2, step 6) the Forge Stars on the pick: a star and its count on the icon's corner
+  local starT = panel:CreateTexture(nil, "OVERLAY", nil, 1); starT:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
+  starT:SetSize(15, 15); starT:SetPoint("BOTTOMRIGHT", pickIcon, "BOTTOMRIGHT", 5, -4); starT:Hide()
+  local starN = Text(panel, "GameFontHighlightSmall", "", "CENTER"); starN:SetPoint("CENTER", starT, "CENTER", 0, 0)
+  if starN.SetFont then starN:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 8, "OUTLINE") end
+  if starN.SetDrawLayer then starN:SetDrawLayer("OVERLAY", 2) end
+  starN:Hide()
+  v.pickStar, v.pickStarN = starT, starN
   v.pickName = Text(panel, "GameFontNormal", "", "LEFT"); v.pickName:SetPoint("TOPLEFT", 48, -194); v.pickName:SetWidth(160)
   v.pickSub = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.pickSub:SetPoint("TOPLEFT", 48, -212); v.pickSub:SetWidth(160)
   v.hitsHere = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.hitsHere:SetPoint("TOPLEFT", 8, -233); v.hitsHere:SetWidth(200)
@@ -216,6 +224,8 @@ function UM.BuildPanel(v)
   UM.BuildMap(v)
   ------------------------------------------------ the camp: on the surface, its card, NEXT's Hand in (UI_MineCamp.lua)
   UM.BuildCamp(v)
+  ------------------------------------------------ (v2, step 6) the Pick Ladder: its page, the depth markers, a pick finish
+  if UM.BuildLadder then UM.BuildLadder(v) end
   UM.ClearHaul()
 end
 
@@ -638,6 +648,8 @@ function UM.PanelSig(m)
   local sv = m.sv
   local up = sv.up
   local s = m.r * 131 + m.c * 0.0137 + (sv.stats.deepest or 0) * 7 + (up.pick or 1) * 1009 + (up.whet or 0) * 10007 + (up.lamp or 0) * 3 + (up.haft or 0) * 5
+  -- (v2, step 6) this layer's Mastery (its blocks: the power line follows each rank)
+  if m.r >= 0 and MN.MasteryBlocks then s = s + MN.MasteryBlocks(sv, m.claim:LayerAt(m.r, m.c)) * 0.0991 end
   local camp = type(sv.camp) == "table" and sv.camp or nil
   if camp then for i, b in ipairs(MN.CAMP) do s = s + (tonumber(camp[b.key]) or 0) * (i * 100003) end end
   -- (M3) anything handed in, made or set out at the camp
@@ -750,10 +762,14 @@ function UM.RefreshPanel()
   -- the pick
   local up = sv.up
   local pick = MN.Pick(up.pick) or MN.PICKS[1]
-  local power = m:Power()
-  setText(v.pickName, pick.name)
-  setText(v.pickSub, string.format("power %s, Whetstone %d of %d", UM.PowerText(power), up.whet, MN.N.WHET_MAX))
   local Lh = max(1, L)
+  -- (v2, step 6) the power here: the pick, its Whetstone, the Forge Stars and this layer's Mastery; the stars by its name
+  local power = m:Power(Lh)
+  local stars = MN.StarTotal and MN.StarTotal(sv) or 0
+  setText(v.pickName, pick.name)
+  setShown(v.pickStar, stars > 0); setShown(v.pickStarN, stars > 0)
+  if stars > 0 then setText(v.pickStarN, tostring(stars)) end
+  setText(v.pickSub, string.format("power %s, Whetstone %d of %d", UM.PowerText(power), up.whet, MN.N.WHET_MAX))
   local here = MN.Layer(Lh)
   local rockId = MN.B[here.rock[1][1]]
   local rockName = MN.BLOCKS[rockId].name
@@ -763,7 +779,7 @@ function UM.RefreshPanel()
   local hudPick, hudBelow = string.format("%s: %s %s", pick.name, rockName, UM.SwingsRange(h1, h2)), ""
   local below = MN.Layer(Lh + 1)
   if below then
-    local a, b = UM.LayerSwings(Lh + 1, power)
+    local a, b = UM.LayerSwings(Lh + 1, m:Power(Lh + 1))
     local line = string.format("Below, %s: %s.", below.short or below.name, UM.SwingsRange(a, b))
     -- (a long line takes the layer's own first word: "Below, Blackrock: 104-130 swings.")
     if #line > UM.HIT_LINE_CHARS then line = string.format("Below, %s: %s.", (below.short or below.name):match("^(%S+)"), UM.SwingsRange(a, b)) end
@@ -859,6 +875,9 @@ UM.MAP_MIN_W, UM.MAP_MIN_H = 160, 72   -- the box is never smaller than this (ce
 UM.MAP_CELL_PX = 6                     -- the closest zoom: about this many pixels a cell
 UM.MAP_FOOT = "Drag to look around, the mouse wheel zooms. Click to close."
 UM.MAP_LABELS, UM.MAP_TICKS, UM.MAP_BANDS, UM.MAP_PINS = 14, 16, 24, 12
+UM.MAP_MARKS = 24   -- (v2, step 6) depth marker signs on the Map at once
+-- (v2, step 6) the Mastery medals' colours: bronze, silver, gold, glowing (MN.MASTERY_MEDAL_AT)
+UM.MEDAL_COLORS = { { 0.8, 0.5, 0.25 }, { 0.78, 0.8, 0.86 }, { 1, 0.8, 0.25 }, { 1, 0.95, 0.6 } }
 function UM.BuildMap(v)
   local U = TCF.UI
   local f = CreateFrame("Frame", nil, v.field)
@@ -887,10 +906,26 @@ function UM.BuildMap(v)
     local t = content:CreateTexture(nil, "BACKGROUND", nil, 1); t:Hide()
     mapv.bands[i] = t
   end
+  -- (v2, step 6) a layer's Mastery medal: a strip down the band's left edge, bronze, silver, gold or glowing (one a band)
+  mapv.medals = {}
+  for i = 1, UM.MAP_BANDS do
+    local t = content:CreateTexture(nil, "BACKGROUND", nil, 3); t:SetColorTexture(1, 1, 1, 1); t:Hide()
+    local g = content:CreateTexture(nil, "BACKGROUND", nil, 4); g:SetTexture(ART .. "glow")
+    if g.SetBlendMode then g:SetBlendMode("ADD") end
+    g:SetVertexColor(1, 0.9, 0.5); g:Hide()
+    mapv.medals[i] = { strip = t, glow = g }
+  end
   local function pin(color, size)
     local t = content:CreateTexture(nil, "OVERLAY"); t:SetTexture(ART .. "props")
     local tc = UM.PROP_TC.pin; t:SetTexCoord(tc[1], tc[2], tc[3], tc[4]); t:SetSize(size, size); t:SetVertexColor(color[1], color[2], color[3])
     return t
+  end
+  -- (v2, step 6) the depth markers: a small sign at each marker in view (every step-th one when there are many)
+  mapv.marks = {}
+  for i = 1, UM.MAP_MARKS do
+    local t = content:CreateTexture(nil, "OVERLAY"); t:SetTexture(ART .. "props")
+    local tc = UM.PROP_TC.marker; t:SetTexCoord(tc[1], tc[2], tc[3], tc[4]); t:Hide()
+    mapv.marks[i] = t
   end
   mapv.catPin = pin({ 1, 0.85, 0.3 }, 18)
   mapv.campPin = pin({ 1, 1, 1 }, 14)
@@ -1185,9 +1220,25 @@ local function placeBand(mp, nb, nl, i0, i1, s, vr0, vr1, top, shade)
   local r0 = mp.r0
   local br0 = max(rtop, 0)
   local br1 = min(rbot, mp.r1)
+  -- (v2, step 6) a single layer's Mastery medal down the band's left edge (4 px on screen; the glow for rank 20)
+  local md = mp.medals and mp.medals[nb]
+  local medal = (md and i1 == i0 and mp.sv) and MN.MasteryMedal(MN.LayerMastery(mp.sv, i0)) or 0
   if br1 >= br0 then
     t:ClearAllPoints(); t:SetPoint("TOPLEFT", mp.content, "TOPLEFT", 0, -(br0 - r0)); t:SetSize(mp.W, br1 - br0 + 1); t:Show()
+    if medal > 0 then
+      local mc = UM.MEDAL_COLORS[medal]
+      local x0 = mp.left - mp.c0
+      md.strip:SetVertexColor(mc[1], mc[2], mc[3], 1)
+      md.strip:ClearAllPoints(); md.strip:SetPoint("TOPLEFT", mp.content, "TOPLEFT", x0, -(br0 - r0)); md.strip:SetSize(4 / s, br1 - br0 + 1)
+      md.strip:Show()
+      if medal >= #UM.MEDAL_COLORS then
+        md.glow:ClearAllPoints(); md.glow:SetPoint("TOPLEFT", mp.content, "TOPLEFT", x0 - 6 / s, -(br0 - r0)); md.glow:SetSize(16 / s, br1 - br0 + 1)
+        md.glow:Show()
+      else md.glow:Hide() end
+    end
   else t:Hide() end
+  if md and (medal == 0 or br1 < br0) then md.strip:Hide(); md.glow:Hide() end
+  t.medal = medal
   -- its name at the middle of what shows of it
   local mid = (max(rtop, vr0) + min(rbot + 1, vr1)) / 2
   local y = MAP_TOP + (mid - top) * s
@@ -1269,8 +1320,9 @@ function UM.PlaceMap()
   -- the layers' bands and names in view (a named layer's colour, a Deep's own): see placeBands
   local L = MN.LayerOfRow(max(0, floor(vr0)))
   local Lend = MN.LayerOfRow(max(0, floor(vr1)))
+  mp.sv = m.sv
   local nb, nl = placeBands(mp, m, L, Lend, s, vr0, vr1, top)
-  for i = nb + 1, UM.MAP_BANDS do mp.bands[i]:Hide() end
+  for i = nb + 1, UM.MAP_BANDS do mp.bands[i]:Hide(); mp.medals[i].strip:Hide(); mp.medals[i].glow:Hide() end
   for i = nl + 1, UM.MAP_LABELS do mp.labels[i]:Hide() end
   mp.nBands, mp.nLabels = nb, nl
   -- the depth ruler: a tick every step rows, the step keeping its numbers at least 22 px apart
@@ -1312,6 +1364,28 @@ function UM.PlaceMap()
   end
   for i = np + 1, UM.MAP_PINS do mp.pins[i]:Hide() end
   mp.nPins = np
+  -- (v2, step 6) the depth markers in view: every step-th marker row (a whole multiple, so a drag keeps them), at most
+  -- UM.MAP_MARKS of them
+  local nm = 0
+  local first = max(1, ceil(vr0 / MN.MARK_ROWS))
+  local last = floor(min(vr1, m.sv.stats.deepest or -1) / MN.MARK_ROWS)
+  if last >= first then
+    local stride = 1
+    while (floor(last / stride) - ceil(first / stride) + 1) > UM.MAP_MARKS do stride = stride * 2 end
+    local n = ceil(first / stride) * stride
+    while n <= last and nm < UM.MAP_MARKS do
+      local c = MN.MarkerAt(m.sv, n * MN.MARK_ROWS)
+      if c and c >= vc0 - 1 and c <= vc1 + 1 then
+        nm = nm + 1
+        local t = mp.marks[nm]
+        t:ClearAllPoints(); t:SetPoint("BOTTOM", mp.content, "TOPLEFT", (c - c0) + 0.5, -(n * MN.MARK_ROWS + 1 - r0))
+        t:SetSize(14 * pz, 14 * pz); t:Show()
+      end
+      n = n + stride
+    end
+  end
+  for i = nm + 1, UM.MAP_MARKS do mp.marks[i]:Hide() end
+  mp.nMarks = nm
 end
 
 function UM.OpenMap()

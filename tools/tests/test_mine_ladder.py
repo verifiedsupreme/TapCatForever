@@ -1,0 +1,478 @@
+# 1.9.0 the endless mine, step 6 (notes/1.9.0/mine_v2_proposal.md section 3, approved_v2.md, build step 6): the Pick Ladder.
+#   - Layer Mastery: 20 ranks in every layer (the named ones too), rank n takes 150 x 1.12 ^ (n - 1) blocks dug there, each
+#     rank +0.75% pick power in that layer only; a filled cell never counts; a new rank is told; the Map band's medal
+#     (bronze, silver, gold, glowing at 5, 10, 15, 20)
+#   - depth markers every 10 new rows: the save keeps the column, an event, a sign on the wall in view and on the Map, the
+#     Leaderboard's depth follows the deepest row; a far jump leaves signs only on its last markers
+#   - the Deep Anvil: a camp building of Magma Halls goods, NEXT after the Shadowforge Pick; Forge Stars: 3 per retired
+#     pick, paid in that pick's home stone and bars (800 j and 120 j), in order, any cat, in parts; +1% power each up to
+#     +20%; then a pick finish every 3 stars (Ember Edge at 23 ...), worn and drawn on the pick; Sell leftovers keeps the
+#     next star's goods once the Anvil stands
+#   - the Assay Office: three levels of ore sight (Magma Halls and Molten Core goods); ore past the lamp glints through
+#     the dark, 1 to 3 cells further, and reads as itself
+#   - the Pick Ladder tab: the next pick with its bars, the Whetstone, this layer's Mastery, the Forge Stars with Hand in,
+#     the finish, the Journal line, the next milestones; its texts fit; the side panel's pick opens it; the star badge
+#   - save repair, the test boosts, no frames made or garbage once built, plain player text
+import os, re
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+
+
+def check(seed, load_addon):
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    r = lua.execute(r'''
+      local T = TapCatForever
+      local MN, U = T.MINE, T.UI.MINE
+      local B, BLOCKS = MN.B, MN.BLOCKS
+      local fails = {}
+      local function ck(c, m) if not c then fails[#fails + 1] = m end end
+      local function near(a, b) return math.abs(a - b) <= 1e-9 * math.max(1, math.abs(b)) end
+      local _out = {}
+      local printed = {}
+      local print0 = T.Print
+      T.Print = function(self, m, ...) printed[#printed + 1] = tostring(m); return print0(self, m, ...) end
+      T.db.ui.testMode = true
+      T:SetClass("MAGE")
+      T.db.mine = MN.SaveDefaults(SEEDVAL)
+      T:MineForget()
+      local sv = T:MineState()
+      local m = T:Miner()
+      local s = T:ProfState()
+      local function bump() T.mineCampRev = (T.mineCampRev or 0) + 1 end
+      local function events(kind)
+        local list, n = m:PopEvents()
+        local out = {}
+        for i = 1, n do if list[i].kind == kind then out[#out + 1] = { a = list[i].a, b = list[i].b, r = list[i].r, c = list[i].c } end end
+        return out
+      end
+
+      ------------------------------------------------ 1. Layer Mastery: the numbers
+      local all = 0
+      for n = 1, 20 do
+        local want = math.floor(150 * 1.12 ^ (n - 1) + 0.5)
+        ck(MN.MASTERY_NEED[n] == want, "rank " .. n .. " takes " .. want .. " blocks: " .. tostring(MN.MASTERY_NEED[n]))
+        all = all + want
+        ck(MN.MASTERY_AT[n] == all, "blocks in all for rank " .. n)
+      end
+      ck(MN.MASTERY_NEED[1] == 150 and MN.MASTERY_NEED[20] >= 1285 and MN.MASTERY_NEED[20] <= 1300 and all > 10700 and all < 10900,
+        "rank 1: 150 blocks, rank 20: about 1,290, about 10,800 in all: " .. MN.MASTERY_NEED[20] .. " " .. all)
+      ck(MN.MasteryRankOf(0) == 0 and MN.MasteryRankOf(149) == 0 and MN.MasteryRankOf(150) == 1 and MN.MasteryRankOf(317) == 1
+        and MN.MasteryRankOf(318) == 2 and MN.MasteryRankOf(all) == 20 and MN.MasteryRankOf(1e12) == 20, "the rank a count gives")
+      ck(MN.MasteryMedal(4) == 0 and MN.MasteryMedal(5) == 1 and MN.MasteryMedal(9) == 1 and MN.MasteryMedal(10) == 2
+        and MN.MasteryMedal(15) == 3 and MN.MasteryMedal(19) == 3 and MN.MasteryMedal(20) == 4, "the Map medals at 5, 10, 15 and 20")
+      -- the power: +0.75% a rank, in that layer only, layers 1 to 7 too
+      sv.mastery[2] = MN.MASTERY_AT[20]
+      sv.mastery[5] = MN.MASTERY_AT[7]
+      ck(near(m:Power(2), MN.Power(1, 0) * 1.15) and near(m:Power(3), MN.Power(1, 0)) and near(m:Power(5), MN.Power(1, 0) * 1.0525)
+        and near(m:Power(), MN.Power(1, 0)), "Mastery: +0.75% a rank in its own layer only (Copper Seams 20, Uldaman 7)")
+      local rk, bl, into, need = MN.LayerMastery(sv, 5)
+      ck(rk == 7 and bl == MN.MASTERY_AT[7] and into == 0 and need == MN.MASTERY_NEED[8], "a layer's rank, blocks and the next rank's blocks")
+      rk, bl, into, need = MN.LayerMastery(sv, 2)
+      ck(rk == 20 and need == 0, "rank 20 is the top")
+      -- the swings follow it: a Copper Seams block with Mastery 20 against none
+      local hr, hc
+      for c = -60, 60 do
+        local id = m.claim:Cell(30, c)
+        if MN.Diggable(id) and BLOCKS[id].kind == "rock" then hr, hc = 30, c; break end
+      end
+      local H = MN.BlockH(m.claim:Cell(hr, hc), hr, m.claim:LayerAt(hr, hc))
+      ck(m:HitsAt(hr, hc) == MN.Hits(H, MN.Power(1, 0) * 1.15), "the hits use the layer's Mastery")
+      sv.mastery = {}
+      ck(m:HitsAt(hr, hc) == MN.Hits(H, MN.Power(1, 0)), "and without it, the pick alone")
+
+      ------------------------------------------------ 2. Mastery: digging counts, a new rank is told, a fill never counts
+      printed = {}
+      m:PopEvents()
+      local broke, ranks = 0, {}
+      for r = 20, 50 do
+        for c = -400, 400 do
+          if broke >= 152 then break end
+          local id = m.claim:Cell(r, c)
+          local d = BLOCKS[id]
+          if d and (d.kind == "rock" or d.kind == "ore" or d.kind == "seam") and m.claim:LayerAt(r, c) == 2 then
+            m:Break(r, c, id); broke = broke + 1
+            for _, e in ipairs(events("mastery")) do ranks[#ranks + 1] = e end
+          end
+        end
+      end
+      ck(MN.MasteryBlocks(sv, 2) == 152, "every block dug in the Copper Seams counts: " .. MN.MasteryBlocks(sv, 2))
+      ck(#ranks == 1 and ranks[1].a == 2 and ranks[1].b == 1, "one rank-up at 150 blocks: " .. #ranks)
+      local saidRank = false
+      for _, p in ipairs(printed) do if p:find("Copper Seams Mastery 1: pick power +0.75% there.", 1, true) then saidRank = true end end
+      ck(saidRank, "a new rank is told: " .. tostring(printed[#printed]))
+      -- a filled cell dug again gives its Dirt back and does not count
+      local fr, fc = hr, hc
+      m.claim:SetDug(fr, fc, true); m.claim:SetItem(fr, fc, "d")
+      local before = MN.MasteryBlocks(sv, 2)
+      m:Break(fr, fc, m.claim:Cell(fr, fc))
+      ck(MN.MasteryBlocks(sv, 2) == before, "a filled cell never counts toward Mastery")
+      -- a medal rank is told in chat even with chat lines off
+      sv.mastery[3] = MN.MASTERY_AT[5] - 1
+      T.db.ui.chat = false
+      local nPrinted = #printed
+      for c = -400, 400 do
+        local id = m.claim:Cell(80, c)
+        if MN.Diggable(id) and BLOCKS[id].kind == "rock" and m.claim:LayerAt(80, c) == 3 then m:Break(80, c, id); break end
+      end
+      T.db.ui.chat = true
+      ck(#printed > nPrinted and printed[#printed]:find("Deadmines Mastery 5", 1, true) and printed[#printed]:find("turns bronze", 1, true),
+        "Mastery 5 turns the band bronze: " .. tostring(printed[#printed]))
+      m:PopEvents()
+
+      ------------------------------------------------ 3. depth markers
+      T.db.mine = MN.SaveDefaults(SEEDVAL)
+      T:MineForget()
+      sv = T:MineState(); m = T:Miner()
+      m:PopEvents()
+      -- a column the cat can stand in at rows 25, 38 and 15 (rock under each)
+      local mc0 = 37
+      while not (MN.Solid(m.claim:Cell(26, mc0)) and MN.Solid(m.claim:Cell(39, mc0)) and MN.Solid(m.claim:Cell(16, mc0))) do mc0 = mc0 + 1 end
+      m:Teleport(25, mc0)
+      local mk = events("marker")
+      ck(sv.stats.deepest == 25 and sv.marks[1] == mc0 and sv.marks[2] == mc0 and sv.marks[3] == nil, "rows 10 and 20 get a marker where the cat got there")
+      ck(#mk == 1 and mk[1].a == 20, "one marker told, the deepest: " .. tostring(mk[1] and mk[1].a))
+      m:Teleport(38, mc0)
+      ck(sv.marks[3] == mc0 and #events("marker") == 1, "row 30 next")
+      m:Teleport(15, mc0)
+      ck(#events("marker") == 0 and sv.stats.deepest == 38, "going back up marks nothing")
+      local nr, togo = MN.NextMarker(sv)
+      ck(nr == 40 and togo == 2 and MN.MarkerAt(sv, 20) == mc0 and MN.MarkerAt(sv, 25) == nil and MN.MarkerAt(sv, 50) == nil, "the next marker: row 40, 2 rows on")
+      m:Teleport(5000, 7)
+      local nm = 0
+      for _ in pairs(sv.marks) do nm = nm + 1 end
+      local dl = math.floor(sv.stats.deepest / 10) * 10
+      ck(sv.stats.deepest >= 5000 and nm == 3 + MN.MARK_JUMP and MN.MarkerAt(sv, dl) == 7 and MN.MarkerAt(sv, 1000) == nil, "a far jump leaves signs on its last 64 markers: " .. nm)
+      local deepLB = T:MineLeaderStats()
+      ck(deepLB == sv.stats.deepest, "the Leaderboard's depth is the deepest row: " .. tostring(deepLB))
+      ck(T:TestBoost("minemarkreset") and next(sv.marks) == nil and sv.stats.deepest == m.r, "boost: the markers start again from the cat's row")
+      m:Teleport(-1, 0)
+
+      ------------------------------------------------ 4. the Deep Anvil, NEXT after the Shadowforge Pick
+      local A = MN.CAMP_BY_KEY.anvil
+      local MAGMA = { mn_scorched = true, mn_bar_sulfuron = true, mn_fierycore = true, mn_sulfuron = true }
+      local DEEPGOODS = { mn_scorched = true, mn_bar_sulfuron = true, mn_fierycore = true, mn_sulfuron = true, mn_corestone = true,
+        mn_bar_elementium = true, mn_elementium = true, mn_lavacore = true }
+      local okA = A and #A.levels == 1 and A.levels[1].name == "Deep Anvil"
+      for k in pairs(A.levels[1].cost) do if not MAGMA[k] then okA = false end end
+      ck(okA, "the Deep Anvil: one level, built with Magma Halls goods")
+      local Y = MN.CAMP_BY_KEY.assay
+      local okY = Y and #Y.levels == 3
+      for _, lv in ipairs(Y.levels) do for k in pairs(lv.cost) do if not DEEPGOODS[k] then okY = false end end end
+      ck(okY, "the Assay Office: three levels, Magma Halls and Molten Core goods")
+      T:TestBoost("minecampall")
+      sv.camp.anvil, sv.camp.assay = 0, 0
+      sv.up.pick = 6
+      local gname = MN.NextGoal(sv)
+      ck(gname == "Deep Anvil", "NEXT after the Shadowforge Pick: the Deep Anvil: " .. tostring(gname))
+      local _, why0 = MN.Project(sv, "s:1:1")
+      ck(why0 and why0:find("Deep Anvil", 1, true), "a star waits for the Deep Anvil: " .. tostring(why0))
+      for k, n in pairs(A.levels[1].cost) do s.mats[k] = n end
+      local _, doneA = T:MineHandIn(A.levels[1].pkey)
+      ck(doneA and MN.CampLevel(sv, "anvil") == 1 and MN.NextGoal(sv) == "Magmaforged Pick", "the Deep Anvil built, then the Magmaforged Pick")
+
+      ------------------------------------------------ 5. Forge Stars
+      local function same(a, b)
+        for k, x in pairs(a) do if b[k] ~= x then return false end end
+        for k, x in pairs(b) do if a[k] ~= x then return false end end
+        return true
+      end
+      ck(same(MN.StarDef(4, 1).cost, { mn_solid = 800, mn_bar_mithril = 120 }), "star 1 of the Dwarven Pick: 800 Solid Stone and 120 Mithril Bars")
+      ck(same(MN.StarDef(4, 3).cost, { mn_solid = 2400, mn_bar_mithril = 360 }), "star 3 takes three times as much")
+      ck(same(MN.StarDef(1, 1).cost, { mn_rough = 800, mn_bar_copper = 120 }) and same(MN.StarDef(6, 1).cost, { mn_blackrock = 800, mn_darkiron = 120 })
+        and same(MN.StarDef(8, 2).cost, { mn_corestone = 1600, mn_bar_elementium = 240 }) and same(MN.StarDef(9, 1).cost, { mn_d1_stone = 800, mn_d1_bar = 120 }),
+        "each pick's stars take its home layer's stone and bars")
+      ck(MN.StarDef(1, 4) == nil and MN.StarDef(0, 1) == nil and MN.PROJECTS["s:4:2"] == MN.StarDef(4, 2) and MN.PROJECTS["s:4:9"] == nil, "three stars a pick, as projects")
+      local _, whyCur = MN.Project(sv, "s:6:1")
+      ck(whyCur and whyCur:find("better pick", 1, true), "the pick in use is not reforged: " .. tostring(whyCur))
+      local _, whyOrd = MN.Project(sv, "s:2:2")
+      ck(whyOrd == "Star 1 first.", "stars in order: " .. tostring(whyOrd))
+      printed = {}
+      s.mats.mn_rough, s.mats.mn_bar_copper = 500, 120
+      local h1, d1 = T:MineHandIn("s:1:1")
+      ck(h1 == 620 and not d1 and MN.Paid(sv, "s:1:1", "mn_rough") == 500, "a star is handed in in parts")
+      T:SetClass("WARRIOR")
+      T:ProfState().mats.mn_rough = 300
+      local _, d2 = T:MineHandIn("s:1:1")
+      T:SetClass("MAGE")
+      ck(d2 and MN.Stars(sv, 1) == 1 and MN.StarTotal(sv) == 1, "another cat brings the rest: the first star")
+      ck(near(m:Power(), MN.Power(6, sv.up.whet) * 1.01), "+1% pick power a star, everywhere")
+      ck((printed[#printed] or ""):find("Forge Star 1 of 3. Forge Stars: 1, pick power +1%.", 1, true), "the star is told: " .. tostring(printed[#printed]))
+      -- the cap and the finishes
+      sv.up.pick = 9
+      for i = 1, 7 do sv.stars[i] = 3 end
+      sv.stars[8] = 1
+      bump()
+      ck(MN.StarTotal(sv) == 22 and near(MN.StarMult(sv), 1.2), "stars stop adding power at +20%")
+      ck(MN.FinishesUnlocked(20) == 0 and MN.FinishesUnlocked(22) == 0 and MN.FinishesUnlocked(23) == 1 and MN.FinishesUnlocked(26) == 2
+        and MN.NextFinishAt(22) == 23 and MN.NextFinishAt(23) == 26, "a finish at 23 stars, then every 3")
+      ck(MN.Finish(1).name == "Ember Edge" and MN.Finish(2).name == "Frost Edge" and MN.Finish(3).name == "Runed" and MN.Finish(4).name == "Gilded"
+        and MN.Finish(5).name == "Starlit" and MN.Finish(#MN.FINISHES + 1).name == "Ember Edge II" and MN.Finish(0) == nil, "the finishes, then round again")
+      for k, n in pairs(MN.StarDef(8, 2).cost) do s.mats[k] = n end
+      printed = {}
+      local _, d3 = T:MineHandIn("s:8:2")
+      ck(d3 and MN.StarTotal(sv) == 23 and sv.finish == 1 and MN.WornFinish(sv).name == "Ember Edge", "the 23rd star: Ember Edge, worn at once")
+      ck((printed[#printed] or ""):find("A new pick finish: Ember Edge.", 1, true), "the new finish is told: " .. tostring(printed[#printed]))
+      ck(T:MineNextFinish() == nil and sv.finish == 0 and MN.WornFinish(sv) == nil, "the finish can be taken off")
+      ck(T:MineNextFinish().name == "Ember Edge", "and put on again")
+      -- the next star to offer: the first old pick with one left, and stepping on from a pick
+      ck(MN.NextStar(sv) == 8 and select(2, MN.NextStar(sv)) == 3 and MN.StarsLeft(sv) == 1, "the next star: the Core Splitter's third")
+      -- Sell leftovers keeps the next star's goods once the Anvil stands
+      sv.stars[8] = 3; sv.stars[2] = 0
+      bump()
+      local asked = T:MineAsked()
+      local withA = asked.mn_coarse or 0
+      sv.camp.anvil = 0
+      asked = T:MineAsked()
+      local without = asked.mn_coarse or 0
+      sv.camp.anvil = 1
+      ck(withA >= without + 800, "the next star's stone is kept once the Deep Anvil stands: " .. withA .. " against " .. without)
+
+      ------------------------------------------------ 6. the Assay Office: ore sight
+      sv.camp.assay = 0
+      ck(MN.SightRank(sv) == 0 and m:SightRadius() == m:LightRadius(), "no Assay Office: no ore sight")
+      sv.camp.assay = 2
+      ck(MN.SightRank(sv) == 2 and m:SightRadius() == m:LightRadius() + 2, "level 2: two cells past the lamp")
+
+      ------------------------------------------------ 7. on screen
+      T:OpenMine()
+      local v = U.v
+      local function frame(e) _clock = _clock + e; v.scripts.OnUpdate(v, e) end
+      for _ = 1, 3 do frame(0.05) end
+      -- ore sight: ore just past the light glints through the dark, and reads as ore
+      local found, sightSlot
+      for c = -300, 300, 9 do
+        m.claim:SetDug(90, c, true)
+        m:Teleport(90, c)
+        v.dirty = true
+        frame(0.05)
+        for _, sl in ipairs(v.slots) do
+          local rr, cc = v.baseR + sl.j, v.baseC + sl.i
+          local d = BLOCKS[sl.id or 0]
+          local dist = math.sqrt((rr - m.r) ^ 2 + (cc - m.c) ^ 2)
+          if d and d.kind == "ore" and dist > m:LightRadius() + 0.2 and dist <= m:LightRadius() + 2 and sl.fa > 0.3 then
+            found = { rr, cc, d }; sightSlot = sl; break
+          end
+        end
+        if found then break end
+      end
+      ck(found and sightSlot.sightOn and sightSlot.sight:IsShown(), "ore past the lamp glints by ore sight")
+      if found then
+        ck(U.Readout(m, found[1], found[2], true):find(found[3].name, 1, true), "and reads as the ore it is")
+        local far = 0
+        for _, sl in ipairs(v.slots) do
+          local rr, cc = v.baseR + sl.j, v.baseC + sl.i
+          if sl.sightOn and math.sqrt((rr - m.r) ^ 2 + (cc - m.c) ^ 2) > m:LightRadius() + 2 + 1e-9 then far = far + 1 end
+        end
+        ck(far == 0, "nothing glints past the sight's reach")
+        sv.camp.assay = 0
+        v.dirty = true; frame(0.05)
+        ck(not sightSlot.sightOn and not sightSlot.sight:IsShown() and v.nSights == 0, "no Assay Office, no glint")
+        sv.camp.assay = 3
+      end
+      -- a marker sign on the wall in view, its row on it
+      T:TestBoost("minemarkreset")
+      local mr = math.floor((m.r + 10) / 10) * 10 + 10
+      local sc = m.c
+      while not MN.Solid(m.claim:Cell(mr + 2, sc)) do sc = sc + 1 end
+      m.claim:SetDug(mr + 1, sc, true)
+      m:Teleport(mr + 1, sc)
+      m:PopEvents()
+      v.dirty = true
+      for _ = 1, 3 do frame(0.05) end
+      local signOk = false
+      for k = 1, v.nSigns or 0 do if v.signs[k].row == mr and v.signs[k].text:GetText() == U.Count(mr) and v.signs[k].tex:IsShown() then signOk = true end end
+      ck(signOk, "a sign on the wall at the marker row in view: " .. tostring(v.nSigns))
+      -- the Map: the markers and the Mastery medals
+      sv.mastery[3] = MN.MASTERY_AT[20]
+      sv.mastery[2] = MN.MASTERY_AT[5]
+      U.OpenMap()
+      local mp = v.map
+      ck((mp.nMarks or 0) >= 1, "the Map shows the depth markers: " .. tostring(mp.nMarks))
+      local glow3, strip2, plain = false, false, true
+      for i = 1, mp.nBands do
+        local t = mp.bands[i]
+        if t:IsShown() and t.i0 == 3 and t.i1 == 3 and t.medal == 4 and mp.medals[i].glow:IsShown() then glow3 = true end
+        if t:IsShown() and t.i0 == 2 and t.medal == 1 and mp.medals[i].strip:IsShown() and not mp.medals[i].glow:IsShown() then strip2 = true end
+        if t:IsShown() and t.i0 == 1 and (t.medal ~= 0 or mp.medals[i].strip:IsShown()) then plain = false end
+      end
+      ck(glow3 and strip2 and plain, "the Map bands: the Deadmines glowing, the Copper Seams bronze, the Topsoil plain")
+      U.CloseMap()
+      -- a pick finish drawn on the pick (24 stars: Ember Edge)
+      for i = 1, 8 do sv.stars[i] = 3 end
+      sv.finish = 1
+      bump()
+      U.TintPick()
+      ck(v.finEdge and v.finEdge:IsShown() and v.finWorn and v.finWorn.name == "Ember Edge", "Ember Edge on the pick")
+      local inPick = 0
+      for _, t in ipairs(v.pick) do if t == v.finEdge or t == v.finMark then inPick = inPick + 1 end end
+      ck(inPick == 2, "the finish swings with the pick")
+      local col
+      local sv0 = v.pick[2].SetVertexColor
+      v.pick[2].SetVertexColor = function(self, r2, g2, b2) col = { r2, g2, b2 } end
+      for i = 1, 11 do sv.stars[i] = 3 end
+      bump()
+      sv.finish = 4
+      U.TintPick()
+      ck(col and near(col[1], 1) and near(col[2], 0.8) and near(col[3], 0.35), "Gilded turns the pick head gold")
+      sv.finish = 3
+      U.TintPick()
+      ck(v.finMark:IsShown() and v.finMarkFile == "runes", "Runed draws runes on the head")
+      v.pick[2].SetVertexColor = sv0
+      -- the side panel: the star badge
+      v.panelDirty = true; frame(0.05)
+      ck(v.pickStar:IsShown() and v.pickStarN:GetText() == tostring(MN.StarTotal(sv)), "the Forge Stars on the panel's pick: " .. tostring(v.pickStarN:GetText()))
+
+      ------------------------------------------------ 8. the Pick Ladder tab
+      local c = v.camp
+      local L = c.ladder
+      v.ladderBtn.scripts.OnClick(v.ladderBtn)
+      ck(v.campShown and c.tab == "ladder" and L.frame:IsShown(), "the panel's pick opens the Pick Ladder")
+      local rowsShown = 0
+      for _, rw in ipairs(c.rows) do if rw:IsShown() then rowsShown = rowsShown + 1 end end
+      ck(rowsShown == 0, "the Pick Ladder has its own page, no project rows")
+      ck(L.pick.title:GetText() == "Next pick: " .. MN.Pick(sv.up.pick + 1).name and L.bars[1]:IsShown(), "the next pick and its bars: " .. tostring(L.pick.title:GetText()))
+      ck(L.whet.title:GetText():find("Whetstone", 1, true) and L.whetBar:IsShown(), "the Whetstone")
+      ck(L.mastery.title:GetText():find("Mastery", 1, true) and L.mBar:IsShown(), "this layer's Mastery: " .. tostring(L.mastery.title:GetText()))
+      ck(L.stars.title:GetText() == "Forge Stars " .. MN.StarTotal(sv) and L.starMore:GetText() == "+" .. (MN.StarTotal(sv) - 10), "the Forge Stars and the row")
+      ck(L.finBtn:GetText() == "Finish: Runed" and L.journalLine:GetText() ~= "" and L.ms[1]:IsShown() and L.ms[1]:GetText():find("^%- The row"), "the finish, the Journal line, the milestones")
+      -- reforge from the page: the next star, Hand in
+      sv.stars[2], sv.stars[5] = 0, 1
+      bump()
+      U.ladderStarFrom = nil
+      U.RefreshCamp()
+      ck(L.starDef and L.starDef.pick == 2 and L.starDef.star == 1 and L.starBars[1]:IsShown(), "the page offers the Miner's Pick's first star")
+      U.LadderStarPick(1)
+      ck(L.starDef and L.starDef.pick == 5 and L.starDef.star == 2, "the arrows step to the next old pick with a star left")
+      for k, n in pairs(MN.StarDef(5, 2).cost) do s.mats[k] = n end
+      U.RefreshCamp()
+      U.LadderHandIn("star")
+      ck(MN.Stars(sv, 5) == 2 and (c.status:GetText() or ""):find("done", 1, true), "Hand in on the page makes the star: " .. tostring(c.status:GetText()))
+      local f0, have = sv.finish or 0, MN.FinishesUnlocked(MN.StarTotal(sv))
+      U.LadderFinish()
+      local want = f0 + 1 > have and 0 or f0 + 1
+      ck((sv.finish or 0) == want and L.finBtn:GetText() == "Finish: " .. (want > 0 and MN.Finish(want).name or "none"), "the finish button wears the next one")
+      -- the texts the Python side measures, in a few states
+      local function grab()
+        U.RefreshCamp()
+        for _, sec in ipairs({ L.pick, L.whet, L.mastery, L.stars, L.journal, L.next }) do
+          _out[#_out + 1] = "ltitle\t" .. (sec.title:GetText() or ""); _out[#_out + 1] = "lnote\t" .. (sec.note:GetText() or "")
+        end
+        for _, b in ipairs(L.bars) do if b:IsShown() then _out[#_out + 1] = "lbar\t" .. (b.text:GetText() or "") end end
+        for _, b in ipairs(L.starBars) do if b:IsShown() then _out[#_out + 1] = "lbar\t" .. (b.text:GetText() or "") end end
+        _out[#_out + 1] = "lbar\t" .. (L.whetBar.text:GetText() or "")
+        _out[#_out + 1] = "lwide\t" .. (L.mBar.text:GetText() or "")
+        _out[#_out + 1] = "lshort\t" .. (L.starLine:GetText() or "")
+        _out[#_out + 1] = "lshort\t" .. (L.finLine:GetText() or "")
+        _out[#_out + 1] = "lline\t" .. (L.journalLine:GetText() or "")
+        for k = 1, #L.ms do if L.ms[k]:IsShown() then _out[#_out + 1] = "lline\t" .. (L.ms[k]:GetText() or "") end end
+      end
+      grab()
+      local keep = { pick = sv.up.pick, stars = sv.stars, anvil = sv.camp.anvil }
+      sv.up.pick, sv.stars, sv.camp.anvil = 1, {}, 0; bump(); grab()
+      sv.up.pick = 3; grab()
+      sv.camp.anvil = 1; grab()
+      sv.up.pick = 8 + 38; sv.up.whet = 2
+      for i = 1, 45 do sv.stars[i] = 3 end
+      sv.stars[44] = 1
+      bump()
+      m:Teleport(MN.Deep(37).top + 5, m.c)
+      sv.mastery[MN.NAMED + 37] = MN.MASTERY_AT[13] + 77
+      grab()
+      sv.up.pick, sv.stars, sv.camp.anvil, sv.up.whet = keep.pick, keep.stars, keep.anvil, 0; bump()
+      U.CloseCamp()
+
+      ------------------------------------------------ 9. no frames made, no garbage, with the ladder's things in view
+      do
+        m:Teleport(90, 5)
+        for _ = 1, 10 do frame(0.05) end
+        U.OpenLadder(); U.CampTab("picks"); U.CampTab("ladder"); U.CloseCamp()
+        U.OpenMap(); U.MapPan(3, 2); U.CloseMap()
+        local n0 = #_frames
+        for _ = 1, 3 do U.OpenLadder(); U.CloseCamp(); U.OpenMap(); U.CloseMap() end
+        bump()
+        for _ = 1, 20 do frame(0.05) end
+        ck(#_frames == n0, "the Pick Ladder, the signs and the Map make no frames once built: " .. (#_frames - n0))
+        collectgarbage("collect")
+        local kb0 = collectgarbage("count")
+        for _ = 1, 100 do frame(0.033) end
+        local kb1 = collectgarbage("count")
+        ck(kb1 - kb0 < 0.5, string.format("a standing cat with ore sight and a finish makes no garbage: %.2f KB", kb1 - kb0))
+      end
+      v:Close()
+
+      ------------------------------------------------ 10. save repair
+      local bad = MN.SaveDefaults(7)
+      bad.mastery = { [2] = 500, [0] = 5, x = 1, [3] = -4, [4] = 1.5e13, [5] = "12" }
+      bad.stars = { [1] = 5, [2] = "2", [0] = 1, [3] = 0 }
+      bad.marks = { [1] = 4, [2] = 1.5, [-1] = 3, x = 2, [3] = "9" }
+      bad.finish = "x"
+      bad.paid = { ["s:1:1"] = { mn_rough = 5 }, ["s:1:9"] = { mn_rough = 1 }, ["s:x"] = { mn_rough = 1 } }
+      MN.SaveRepair(bad)
+      ck(bad.mastery[2] == 500 and bad.mastery[0] == nil and bad.mastery.x == nil and bad.mastery[3] == nil and bad.mastery[4] == 1e12 and bad.mastery[5] == 12, "Mastery repaired")
+      ck(bad.stars[1] == 3 and bad.stars[2] == 2 and bad.stars[0] == nil and bad.stars[3] == nil, "the stars repaired")
+      ck(bad.marks[1] == 4 and bad.marks[2] == nil and bad.marks[-1] == nil and bad.marks.x == nil and bad.marks[3] == 9, "the markers repaired")
+      ck(bad.finish == nil and bad.paid["s:1:1"] and bad.paid["s:1:9"] == nil and bad.paid["s:x"] == nil, "the finish and the star hand-ins repaired")
+      local old = MN.SaveDefaults(8)
+      old.mastery, old.stars, old.marks, old.finish = nil, nil, nil, 2.7
+      MN.SaveRepair(old)
+      ck(type(old.mastery) == "table" and type(old.stars) == "table" and type(old.marks) == "table" and old.finish == 2, "a step 5 save gets the ladder's tables")
+
+      ------------------------------------------------ 11. the test boosts
+      T.db.mine = MN.SaveDefaults(SEEDVAL); T:MineForget()
+      sv = T:MineState(); m = T:Miner()
+      m:Teleport(80, 3)
+      ck(T:TestBoost("minemastery5") and MN.LayerMastery(sv, 3) == 5, "boost: +5 Mastery ranks here")
+      ck(T:TestBoost("minemasteryall") and MN.LayerMastery(sv, 1) == 20 and MN.LayerMastery(sv, 3) == 20, "boost: Mastery 20 in every layer reached")
+      ck(T:TestBoost("minemasteryreset") and next(sv.mastery) == nil, "boost: Mastery reset")
+      ck(T:TestBoost("mineanvil") and MN.CampLevel(sv, "anvil") == 1 and MN.SightRank(sv) == 3, "boost: the Deep Anvil and the Assay Office")
+      ck(not T:TestBoost("minestarsall"), "no old pick yet: nothing to reforge")
+      sv.up.pick = 5
+      ck(T:TestBoost("minestarsall") and MN.StarTotal(sv) == 12, "boost: every star of the old picks")
+      ck(T:TestBoost("minestars50") and MN.StarTotal(sv) >= 51 and MN.FinishesUnlocked(MN.StarTotal(sv)) >= 10, "boost: 51 stars")
+      ck(T:TestBoost("minefinishnext") and MN.WornFinish(sv) ~= nil, "boost: the next finish")
+      ck(T:TestBoost("minestarsreset") and MN.StarTotal(sv) == 0 and sv.finish == nil, "boost: the stars reset")
+      ck(T:TestBoost("mineassayreset") and MN.CampLevel(sv, "anvil") == 0 and MN.SightRank(sv) == 0, "boost: the Anvil and the Assay Office taken down")
+      ck(T:TestBoost("mineladderopen") and U.v.campShown and U.v.camp.tab == "ladder", "boost: open the Pick Ladder")
+      U.CloseCamp(); U.v:Close()
+      T.Print = print0
+      if #fails > 0 then return table.concat(fails, "\n") end
+      return "ok\n" .. table.concat(_out, "\n")
+    '''.replace("SEEDVAL", str(seed * 11 + 5)))
+    assert r.startswith("ok\n"), "mine ladder:\n" + str(r)
+    import importlib, sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    est_width = importlib.import_module("test_harness").est_width
+    rows = [ln.split("\t", 1) for ln in r.split("\n")[1:]]
+    seen = set()
+    for kind, t in rows:
+        seen.add(kind)
+        for bad in ("!", "—", "Too hard", "test mode"):
+            assert bad not in t, "plain text on the Pick Ladder: %r" % t
+        if kind == "ltitle":
+            assert est_width(t) <= 330, "a Pick Ladder title fits its 330 px: %r is about %.0f" % (t, est_width(t))
+        elif kind == "lnote":
+            assert est_width(t) * 10 / 12 <= 170, "a Pick Ladder note fits its 170 px: %r" % t
+        elif kind == "lbar":
+            assert est_width(t) * 9 / 12 <= 236, "a Pick Ladder bar's text fits its 236 px: %r is about %.0f" % (t, est_width(t) * 9 / 12)
+        elif kind == "lwide":
+            assert est_width(t) * 9 / 12 <= 492, "the Mastery bar's text fits: %r" % t
+        elif kind == "lshort":
+            assert est_width(t) * 10 / 12 <= 354, "a Forge Stars line fits its 354 px: %r is about %.0f" % (t, est_width(t) * 10 / 12)
+        elif kind == "lline":
+            assert est_width(t) * 10 / 12 <= 504, "a Pick Ladder line fits its 504 px: %r is about %.0f" % (t, est_width(t) * 10 / 12)
+    assert {"ltitle", "lnote", "lbar", "lwide", "lshort", "lline"} <= seen, seen
+    # player text: no exclamation marks, no em dashes, test mode never named, no removed feature
+    for name in ("MineLadder.lua", "UI_MineLadder.lua"):
+        text = open(os.path.join(ROOT, name), encoding="utf-8").read()
+        assert "—" not in text, name + " has an em dash"
+        for s in re.findall(r'"((?:[^"\\]|\\.)*)"', text):
+            assert "!" not in s, name + ": exclamation mark in " + s
+            low = s.lower()
+            assert "test mode" not in low and "too hard" not in low, name + ": " + s
+            for w in ("geode", "stamina", "energy", "mini-game", "timer", "hazard"):
+                assert w not in low, name + ": " + w + " in " + s
+    print("mine ladder section (Layer Mastery: the ranks, +0.75% a rank in its own layer, digging counts, fills never, the ranks told, the Map "
+          "medals; depth markers: the save, the event, the wall sign, the Map, the Leaderboard depth, a far jump; the Deep Anvil and NEXT; "
+          "Forge Stars: costs, order, parts across cats, +1% to +20%, the finishes worn and drawn, Sell leftovers keeps them; ore sight; "
+          "the Pick Ladder tab and its texts; no frames or garbage; save repair; the boosts; plain text): all checks passed")

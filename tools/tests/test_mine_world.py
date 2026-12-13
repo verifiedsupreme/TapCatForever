@@ -219,24 +219,25 @@ def check(seed, load_addon):
       ck(math.abs(stone / oreN - 0.25) < 0.05, "25%% of ore also gives the layer's stone: " .. stone .. "/" .. oreN)
 
       -- 4. hit bands (design section 6; the long-game retune made Uldaman 1.5, the Cauldron 1.75 and
-      -- Blackrock Depths 1.6 times as hard), the main rock of each layer, top to bottom, per pick
+      -- Blackrock Depths 1.6 times as hard; v2 step 6, with Layer Mastery, 1.665, 1.89 and 1.76), the main rock of each
+      -- layer, top to bottom, per pick
       local WANT = {
         [2] = { "3-4", "2-3", "1-2", "1", "1", "1" },
         [3] = { "6-8", "4-5", "2-3", "1-2", "1", "1" },
         [4] = { "11-14", "7-8", "4-5", "2-3", "1-2", "1" },
-        [5] = { "30-38", "17-21", "10-12", "5-7", "3-4", "2" },
-        [6] = { "63-79", "35-44", "20-25", "11-14", "6-8", "4" },
-        [7] = { "104-130", "58-73", "33-41", "18-22", "10-12", "6-7" },
+        [5] = { "34-42", "19-24", "11-14", "6-7", "4", "2-3" },
+        [6] = { "68-85", "38-48", "22-27", "12-15", "7-8", "4-5" },
+        [7] = { "115-143", "64-80", "36-45", "20-24", "11-13", "6-8" },
       }
       -- (v2, step 4) every layer with the Magmaforged Pick (36) and the Core Splitter (65), and the two new layers
       -- with every pick (proposal 2.1: 5 to 7 swings at home; the Shadowforge Pick in the Molten Core 16 to 20)
-      local MORE = { [2] = { "1", "1" }, [3] = { "1", "1" }, [4] = { "1", "1" }, [5] = { "1-2", "1" }, [6] = { "2-3", "1-2" }, [7] = { "3-4", "2" } }
+      local MORE = { [2] = { "1", "1" }, [3] = { "1", "1" }, [4] = { "1", "1" }, [5] = { "1-2", "1" }, [6] = { "2-3", "2" }, [7] = { "4", "2-3" } }
       for L, t in pairs(MORE) do WANT[L][7], WANT[L][8] = t[1], t[2] end
       WANT[8] = { "182-228", "102-127", "57-72", "31-38", "17-21", "10-12", "6-7", "3-4" }
       WANT[9] = { "319-399", "178-222", "100-125", "54-67", "29-37", "16-20", "9-12", "5-7" }
       -- ore at home and the rock with a full Whetstone at home, by layer (the deep layers take more)
-      local ORE_HOME = { [2] = { 4, 5 }, [3] = { 5, 6 }, [4] = { 5, 6 }, [5] = { 7, 8 }, [6] = { 8, 9 }, [7] = { 7, 9 }, [8] = { 7, 8 }, [9] = { 7, 8 } }
-      local WHET_HOME = { [3] = { 3, 4 }, [4] = { 3, 4 }, [5] = { 4, 5 }, [6] = { 5, 6 }, [7] = { 5, 6 }, [8] = { 5, 6 }, [9] = { 4, 5 } }
+      local ORE_HOME = { [2] = { 4, 5 }, [3] = { 5, 6 }, [4] = { 5, 6 }, [5] = { 7, 9 }, [6] = { 8, 10 }, [7] = { 8, 9 }, [8] = { 7, 8 }, [9] = { 7, 8 } }
+      local WHET_HOME = { [3] = { 3, 4 }, [4] = { 3, 4 }, [5] = { 5, 6 }, [6] = { 5, 7 }, [7] = { 5, 6 }, [8] = { 5, 6 }, [9] = { 4, 5 } }
       local function band(id, L, p, whet, ore)
         local lo, hi = 1e9, 0
         local Ld = MN.LAYERS[L]
@@ -277,7 +278,7 @@ def check(seed, load_addon):
         end
       end
       ck(MN.TooHard == nil and MN.N.TOO_HARD == nil, "the game has no too hard rule any more")
-      ck(MN.Hits(MN.BlockH(B.blackrock, 256, 7), MN.Power(1, 0)) == 104, "the Old Kobold Pick in Blackrock Depths: 104 swings")
+      ck(MN.Hits(MN.BlockH(B.blackrock, 256, 7), MN.Power(1, 0)) == 115, "the Old Kobold Pick in Blackrock Depths: 115 swings")
       ck(MN.Hits(MN.BlockH(B.dirt, 5, 1), 1) == 1 and MN.Hits(MN.BlockH(B.grass, 0, 1), 1) == 1 and MN.Hits(MN.BlockH(B.clay, 20, 2), 1) == 2
          and MN.Hits(MN.BlockH(B.gravel, 5, 1), 1) == 2 and MN.Hits(MN.BlockH(B.o_copper, 4, 1), 1) == 2 and MN.Hits(MN.BlockH(B.chest, 280, 7), 1) == 1,
          "Topsoil: dirt and grass 1 hit, clay and gravel 2, its copper 2, a chest 1")

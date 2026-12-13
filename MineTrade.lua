@@ -100,11 +100,14 @@ MN.KEEP_DEFAULT = { mn_dirt = 20 }   -- Sell leftovers keeps a little Dirt for F
 -- for the deep layers. Under that ceiling the prices still rise with every layer, and at the home layer of each of
 -- the first six picks (to the Shadowforge Pick) an active minute pays at least as much as in any layer above that
 -- still takes two swings or more (mean of the seeds, and at least 0.85 on every seed, no upgrades and every upgrade).
--- From Blackrock Depths down the ceiling leaves only small steps (notes/1.9.0/mine.md, "Needs your OK").
-MN.SELL_LAYER = { 0.0474, 0.122, 0.221, 0.309, 0.637, 0.77, 1.79, 1.8, 1.81 }
+-- From Blackrock Depths down the ceiling leaves only small steps (notes/1.9.0/mine.md, "Needs your OK"). (v2, step 6)
+-- Blackrock Depths became about 10% harder (to keep the Shadowforge Pick at about 31 hours with Layer Mastery), so it
+-- and the layers under it sell about 5% higher (1.79 to 1.88 ...) and the Cauldron a little lower (0.77 to 0.74),
+-- keeping the Shadowforge Pick's home first.
+MN.SELL_LAYER = { 0.0474, 0.122, 0.221, 0.309, 0.637, 0.74, 1.88, 1.89, 1.9 }
 -- the Deeps: 1.3 times the layer above (in line with the rock), but never past MN.SELL_DEEP_MAX, the ceiling a
 -- one-swing Deep keeps under the cap: already at Deep 1, so every Deep sells at MN.SELL_DEEP_MAX
-MN.SELL_DEEP_STEP, MN.SELL_DEEP_MAX = 1.3, 1.85
+MN.SELL_DEEP_STEP, MN.SELL_DEEP_MAX = 1.3, 1.95
 MN.SELL_PRICE_MAX = 1e15
 function MN.LayerPrice(L)
   L = floor(tonumber(L) or 1)
@@ -294,11 +297,12 @@ end
 local ASKED, DEEPBARS = {}, {}
 local function ask(key, n) if n > 0 and MN.MAT[key] then ASKED[key] = (ASKED[key] or 0) + n end end
 -- (v2, step 5) a Deep is done once the account's pick is past the pick made for the Deep under it: nothing asks for
--- its goods any more, so Sell leftovers clears them (the Bag folds it as done). (Hook, build step 6: and its Forge
--- Stars are reforged.)
+-- its goods any more, so Sell leftovers clears them (the Bag folds it as done). (v2, step 6) And the pick made for it
+-- has its three Forge Stars: they take that Deep's stone and bars.
 function MN.DeepFinished(sv, k)
   local _, cur = MN.PickOf(sv)
-  return cur >= MN.NAMED_PICKS + k + 1
+  if cur < MN.NAMED_PICKS + k + 1 then return false end
+  return not MN.Stars or MN.Stars(sv, MN.NAMED_PICKS + k) >= MN.STARS_PER_PICK
 end
 local CHAIN
 -- goods only ever made on purpose at the camp, for decor and Potting Soil: never sold as leftovers
@@ -355,6 +359,16 @@ function TCF:MineAsked()
       local def = MN.PROJECTS["p:" .. i]
       if def then
         for mat, n in pairs(def.cost) do ask(mat, n - MN.Paid(sv, def.pkey, mat)) end
+      end
+    end
+    -- (v2, step 6) once the Deep Anvil stands, the next Forge Star of every retired pick (their home layer's stone and bars)
+    if MN.StarDef and MN.CampLevel(sv, "anvil") >= 1 then
+      for i = 1, cur - 1 do
+        local j = MN.Stars(sv, i) + 1
+        local def = j <= MN.STARS_PER_PICK and MN.StarDef(i, j)
+        if def then
+          for mat, n in pairs(def.cost) do ask(mat, n - MN.Paid(sv, def.pkey, mat)) end
+        end
       end
     end
   end

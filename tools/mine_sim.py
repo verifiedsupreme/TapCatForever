@@ -85,6 +85,14 @@ MN.Miner.Give = function(self, key, n, r, c)
   end
   return give(self, key, n, r, c)
 end
+-- (v2, step 6) each Layer Mastery rank, timed (the waits between things finishing count them)
+S.mastery = {}
+local mastered = MN.Miner.Mastered
+MN.Miner.Mastered = function(self, L, r, c)
+  local before = MN.MasteryRankOf(MN.MasteryBlocks(sv, L))
+  mastered(self, L, r, c)
+  if MN.MasteryRankOf(MN.MasteryBlocks(sv, L)) > before then S.mastery[#S.mastery + 1] = S.clock end
+end
 local function note(what)
   S.log[#S.log + 1] = { t = S.clock, what = what, blocks = sv.stats.blocks, secs = S.secs, pick = sv.up.pick, ore = S.ore, gems = S.gems,
     walk = S.walk, dig = S.dig, camp = S.camp }
@@ -405,7 +413,8 @@ local function empty(t) return next(t) == nil end
 ---------------------------------------------------------------- where to dig: the layer that gives the slowest good fastest
 local function layerRates(L)
   local lay = MN.Layer(L)
-  local power, swing, lr = m:Power(), m:SwingTime(), m:LightRadius()
+  -- (v2, step 6) the power in that layer, with its Mastery
+  local power, swing, lr = m:Power(L), m:SwingTime(), m:LightRadius()
   local mid = floor((lay.top + lay.bottom) / 2)
   local rateOf, tR = {}, 0
   local rockY = {}
@@ -449,8 +458,9 @@ end
 local function chooseLayer(short)
   local rates, tRs = {}, {}
   -- a layer whose rock is too slow for the pick (the bot's own rule, at its middle row) is not a place to dig
-  local hardAt, power = {}, m:Power()
+  local hardAt = {}
   for L = 1, #MN.LAYERS do
+    local power = m:Power(L)
     rates[L], tRs[L] = layerRates(L)
     local lay = MN.LAYERS[L]
     local id, mid = MN.B[lay.rock[1][1]], math.floor((lay.top + lay.bottom) / 2)
@@ -738,6 +748,7 @@ def progression(seed, cls, args):
     log = [lua_table_to_dict(S.log[i]) for i in range(1, len(S.log) + 1)]
     res = {"seed": seed, "clock": S.clock, "dig": S.dig, "walk": S.walk, "camp": S.camp, "idle": S.idle or 0, "visits": S.visits,
            "blocks": S.blocksDug, "secs": S.secs, "log": log, "wall": time.time() - t0,
+           "mastery": [S.mastery[i] for i in range(1, len(S.mastery) + 1)],
            "stuck": S.stuck or 0, "watchdog": S.watchdog or 0, "miss": S.miss or 0, "nopath": S.noPath or 0, "spotint": S.spotInt or 0, "fail": S.fail or 0}
     return res
 
@@ -825,6 +836,19 @@ def main():
             avg = [sum(x[i] for x in rows) / len(rows) for i in range(5)]
             print("   %-18s %5.0f min  %4.1f blocks/min  %4.1f ore/min  %4.2f gems/min  sells for %.2f x income" % (
                 PICKS[k - 1], avg[4], avg[0], avg[1], avg[2], avg[3]))
+    # (v2, step 6) Layer Mastery ranks to the Shadowforge Pick, and the waits between things finishing (a build, a pick,
+    # an upgrade rank, a new layer or a Mastery rank)
+    print("\n== Layer Mastery and the waits to the Shadowforge Pick")
+    for r in results:
+        end = next((e["t"] for e in r["log"] if e["what"] == "built Shadowforge Pick"), r["clock"])
+        ranks = [t for t in r["mastery"] if t <= end]
+        times = sorted([e["t"] for e in r["log"] if e["t"] <= end] + ranks)
+        gaps = sorted(b - a for a, b in zip(times, times[1:]))
+        old = sorted([e["t"] for e in r["log"] if e["t"] <= end])
+        oldGaps = sorted(b - a for a, b in zip(old, old[1:]))
+        if gaps:
+            print("   seed %d: %d Mastery ranks; waits median %.0f min, 9 in 10 under %.0f min, longest %.0f min (without Mastery: longest %.1f h)" % (
+                r["seed"], len(ranks), gaps[len(gaps) // 2] / 60, gaps[int(len(gaps) * 0.9)] / 60, gaps[-1] / 60, oldGaps[-1] / 3600))
     sells = [r["secs"] / max(1, r["clock"]) for r in results]
     print("   sells for (x income per active second)       %.2f" % (sum(sells) / len(sells)))
     return 0

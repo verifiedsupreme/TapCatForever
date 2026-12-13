@@ -32,6 +32,8 @@ the chest and the Coal seam keep theirs. The tint that deepens each time a theme
 usage: python3 tools/make_mine_art.py [work_dir] -> Art/mine/<name>.tga
        python3 tools/make_mine_art.py --ring -> Art/mine/dig_ring.tga only
        python3 tools/make_mine_art.py --deeps -> Art/mine/tiles_d1..d5.tga and wall_d1..d5.tga only
+       python3 tools/make_mine_art.py --ladder -> (v2, step 6) the marker sign into props.tga, the Deep Anvil and the
+           Assay Office into camp_build.tga, and pick_edge.tga, pick_runes.tga, pick_stars.tga
 
 (v2) dig_ring.tga: the ring round a block of many swings (UI_Mine.lua's UM.PlaceRing), 4 x 4 frames of 64 px,
 frame k filled k / 15 of the way round from the top, clockwise: a dark track, a gold arc with a light edge,
@@ -77,7 +79,7 @@ OLD_FROM = {
 }
 # props.tga (256 x 256, 4 x 4 cells of 64 px); UM.PROPS lists the same names
 PROPS = ["ladder", "bedrock", "hover", "dot", "glint", "candle", "lantern", "tent",
-         "signpost", "dash", "lampglow", "pin"]
+         "signpost", "dash", "lampglow", "pin", "marker"]
 
 # the old Deepdelve layouts the cells are copied from (tools/make_deepdelve_art.py at the tag)
 OLD_ATLAS = {
@@ -287,15 +289,29 @@ def p_pin():
     return C(32, 26, 14, "#ffd24a", 3) + P("M 22 34 L 32 58 L 42 34 Z", "#ffd24a", 3) + C(32, 26, 5, "#ffffff", 0)
 
 
+def p_marker():
+    """(v2, step 6) a depth marker: a small dark plank on a post, nailed to the tunnel wall (the screen writes its row on
+    the plank, in light letters), with a little brass plate under it"""
+    o = R(29, 30, 6, 32, 2, WOOD3, 2.4)
+    o += R(4, 6, 56, 28, 5, "#5a3a22", 2.8)
+    o += L("M 9 11 L 55 11", "#8a5c36", 2, .8)
+    o += C(9, 29, 1.6, "#d8d2c6", 0) + C(55, 29, 1.6, "#d8d2c6", 0)
+    o += R(24, 38, 16, 7, 2, GOLD, 2)
+    o += P("M 28 41 L 32 44 L 36 41", "none", 0) + L("M 28 40.5 L 32 43.5 L 36 40.5", "#8a6a3a", 1.6)
+    return o
+
+
 
 # ---------------------------------------------------------------- the camp (M3): buildings by level, decor
-# camp_build.tga (512 x 512, 4 x 4 cells of 128 px; UM.CAMP_ART lists the same names): every building at
+# camp_build.tga (512 x 1024, 4 x 8 cells of 128 px since v2 step 6; UM.CAMP_ART lists the same names): every building at
 # every level, the empty plot an unbuilt one stands on, the campfire and the mine mouth (for the camp
 # picture). Each stands on the bottom of its cell. decor.tga (256 x 256, 4 x 4 cells of 64 px; UM.DECOR_ART):
 # the ten decor pieces, the Miner's Statue's plinth (the statue itself is the vector cat, gilded) and an
 # empty slot.
 CAMP_ART = ["tent", "cabin", "lodge", "furnace_clay", "furnace_brick", "forge", "kiln", "kiln2",
-            "bench", "bench2", "plot", "campfire", "mouth"]
+            "bench", "bench2", "plot", "campfire", "mouth", "deep_anvil", "assay", "assay2", "assay3"]
+# (v2, step 6) camp_build.tga grew to 512 x 1024 (4 x 8 cells) for the Deep Anvil and the Assay Office's three levels
+CAMP_ROWS = 8
 DECOR_ART = ["lamp_post", "brick_path", "flagstone_path", "cart_planter", "anvil", "kobold_statue", "titan_pillar",
              "flower_bed", "fish_pond", "plinth", "slot", "ember_brazier", "firelord_sigil"]
 CLAY, CLAY2, BRICK, BRICK2, STONE, STONE2, SLATE = "#c9824f", "#a9663a", "#c0583f", "#9c4430", "#a7a9b0", "#82858e", "#5f6f86"
@@ -495,6 +511,141 @@ def b_mouth():
     return o
 
 
+def b_deep_anvil():
+    """(v2, step 6) the Deep Anvil: a great black anvil on a block of Core Stone, magma glowing in its cracks, a star of
+    reforged light over its horn and a quench trough beside it"""
+    o = shadow(64, 58)
+    o += R(30, 88, 68, 33, 5, "#7c2c1e", 3.6)
+    o += L("M 40 96 L 48 104 L 46 114 M 78 94 L 86 102 L 84 112", GLOW, 3, .95)
+    o += L("M 40 96 L 48 104 L 46 114 M 78 94 L 86 102 L 84 112", GLOW2, 1.2)
+    o += P("M 6 50 L 104 50 Q 118 50 122 58 L 98 62 L 90 72 L 88 88 L 40 88 L 38 72 L 30 62 L 14 60 Q 6 58 6 50 Z", "#3a3640", 3.6)
+    o += L("M 16 55 L 100 55", "#8a8696", 3, .9)
+    o += L("M 44 70 L 84 70", "#2a2730", 2.4, .9)
+    o += P(star(5, 12, 5, 30, 30, -90), GOLD, 2.6) + P(star(4, 5, 1.6, 30, 30, 45), "#ffffff", 0, .9)
+    o += L("M 16 18 L 12 12 M 44 18 L 48 12 M 30 12 L 30 6", GOLD2, 2.4, .9)
+    o += R(100, 96, 24, 25, 3, "#6c6f78", 3) + R(103, 100, 18, 8, 2, "#4c8fd0", 0, .85)
+    o += L("M 105 102 L 119 102", "#bfe6ff", 1.6, .9)
+    return o
+
+
+def assay_hut(extra_floor=False):
+    """the Assay Office's stone hut: a slate roof, a round window, a bench of ore samples by the door"""
+    o = ""
+    if extra_floor:
+        o += R(28, 24, 64, 30, 3, "#8a8d95", 3.4)
+        o += window(52, 30, 16, 16)
+    o += R(16, 52, 88, 69, 4, STONE, 3.6)
+    for y in (66, 80, 94, 108):
+        o += L("M 20 %d L 100 %d" % (y, y), STONE2, 1.6, .7)
+    if extra_floor:
+        o += P("M 22 26 L 60 6 L 98 26 Z", SLATE, 3.4) + R(10, 50, 100, 7, 2, SLATE, 3)
+    else:
+        o += P("M 8 56 L 60 20 L 112 56 Z", SLATE, 3.4)
+    o += R(48, 86, 24, 35, 3, "#5a3a22", 3) + C(66, 104, 1.8, GOLD, 0)
+    o += C(34, 76, 9, GLOW2, 3) + L("M 34 67 L 34 85 M 25 76 L 43 76", "#6a4426", 2)
+    o += R(84, 100, 30, 6, 2, WOOD, 2.6) + R(87, 106, 4, 15, 1, WOOD3, 2) + R(107, 106, 4, 15, 1, WOOD3, 2)
+    o += E(92, 96, 5, 4, "#c0583f", 2) + E(104, 96, 5, 4, "#8aa0b8", 2)
+    return o
+
+
+def b_assay():
+    """(v2, step 6) the Assay Office, level 1: a stone hut with a sign of a magnifying glass over an ore"""
+    o = shadow(64, 56)
+    o += assay_hut()
+    o += R(70, 60, 30, 20, 3, WOOD, 2.6)
+    o += C(82, 69, 6, "#bfe6ff", 2.4) + L("M 86 73 L 94 78", INK, 3)
+    return o
+
+
+def b_assay2():
+    """level 2: an upper floor with a lit window, and brass scales on the bench"""
+    o = shadow(64, 58)
+    o += assay_hut(extra_floor=True)
+    o += L("M 98 84 L 98 70 M 90 74 L 106 74", GOLD2, 2.6) + E(90, 80, 5, 2, GOLD, 2) + E(106, 80, 5, 2, GOLD, 2)
+    o += R(70, 60, 22, 16, 3, WOOD, 2.6) + C(79, 67, 4.5, "#bfe6ff", 2) + L("M 82 70 L 88 74", INK, 2.6)
+    return o
+
+
+def b_assay3():
+    """level 3: a glowing assay crystal on the roof that lights the ore far around"""
+    o = b_assay2()
+    o += P("M 60 2 L 68 13 L 60 24 L 52 13 Z", "#7fe0ff", 2.6) + P("M 60 6 L 64 13 L 60 20 Z", "#e8fbff", 0, .9)
+    o += L("M 46 12 L 39 8 M 74 12 L 81 8", "#7fe0ff", 2.4, .9)
+    return o
+
+
+def pick_finish_art(out):
+    """(v2, step 6) a pick finish's overlays, made from the pick head (Art/mine/pick_head.tga, 64 x 64): pick_edge.tga, a
+    white line along the head's outer edge; pick_runes.tga, little rune marks inside it; pick_stars.tga, small four-point
+    sparkles inside it. All white on clear, so the screen tints them to the finish's colours (drawn additive)."""
+    from PIL import ImageChops, ImageDraw, ImageFilter
+    head = Image.open(os.path.join(out, "pick_head.tga")).convert("RGBA")
+    W, H = head.size
+    a = head.split()[3].point(lambda x: 255 if x > 90 else 0)
+    inner = a.filter(ImageFilter.MinFilter(5))
+    edge = ImageChops.subtract(a, inner).filter(ImageFilter.GaussianBlur(0.6))
+    im = Image.new("RGBA", (W, H), (255, 255, 255, 0))
+    im.putalpha(edge)
+    write_tga(im, os.path.join(out, "pick_edge.tga"))
+    core = a.filter(ImageFilter.MinFilter(3))
+    S = 4
+    for name in ("runes", "stars"):
+        big = Image.new("L", (W * S, H * S), 0)
+        d = ImageDraw.Draw(big)
+        rng = random.Random(name)
+        pts = [(x, y) for y in range(2, H - 2) for x in range(2, W - 2) if core.getpixel((x, y)) > 0]
+        rng.shuffle(pts)
+        placed = []
+        for (x, y) in pts:
+            if len(placed) >= (8 if name == "runes" else 7):
+                break
+            if any(abs(x - px) + abs(y - py) < 6 for px, py in placed):
+                continue
+            placed.append((x, y))
+            cx, cy = x * S, y * S
+            if name == "runes":
+                k = rng.randrange(3)
+                w = int(1.1 * S)
+                if k == 0:
+                    d.line([(cx, cy - 2 * S), (cx, cy + 2 * S)], fill=255, width=w)
+                    d.line([(cx, cy - 2 * S), (cx + 1.5 * S, cy - .5 * S)], fill=255, width=w)
+                elif k == 1:
+                    d.line([(cx - 1.5 * S, cy - 2 * S), (cx + 1.5 * S, cy + 2 * S)], fill=255, width=w)
+                    d.line([(cx + 1.5 * S, cy - 2 * S), (cx - 1.5 * S, cy + 2 * S)], fill=255, width=w)
+                else:
+                    d.line([(cx - 1.5 * S, cy + 2 * S), (cx, cy - 2 * S), (cx + 1.5 * S, cy + 2 * S)], fill=255, width=w)
+            else:
+                r = rng.choice((1.8, 2.3, 2.8)) * S
+                d.polygon([(cx, cy - r), (cx + r * .3, cy - r * .3), (cx + r, cy), (cx + r * .3, cy + r * .3), (cx, cy + r),
+                           (cx - r * .3, cy + r * .3), (cx - r, cy), (cx - r * .3, cy - r * .3)], fill=255)
+        mask = big.resize((W, H), Image.LANCZOS)
+        mask = ImageChops.multiply(mask, a)
+        im = Image.new("RGBA", (W, H), (255, 255, 255, 0))
+        im.putalpha(mask)
+        write_tga(im, os.path.join(out, "pick_%s.tga" % name))
+    return 3
+
+
+def ladder_art(work, out):
+    """(v2, step 6) only the Pick Ladder's art, onto the files as they are: the marker sign into props.tga, the Deep Anvil
+    and the Assay Office into camp_build.tga (grown to 4 x 8 cells), and the pick finish overlays"""
+    drawn = render({"prop_marker": p_marker()}, 64, 64, work)
+    props = Image.open(os.path.join(out, "props.tga")).convert("RGBA")
+    i = PROPS.index("marker")
+    props.paste(drawn["prop_marker"], ((i % 4) * 64, (i // 4) * 64))
+    write_tga(props, os.path.join(out, "props.tga"))
+    old = Image.open(os.path.join(out, "camp_build.tga")).convert("RGBA")
+    new = ["deep_anvil", "assay", "assay2", "assay3"]
+    big = render({"camp_" + k: CAMP_FN[k]() for k in new}, 128, 128, work)
+    im = Image.new("RGBA", (512, 128 * CAMP_ROWS), (0, 0, 0, 0))
+    im.paste(old.crop((0, 0, 512, 512)), (0, 0))
+    for k in new:
+        j = CAMP_ART.index(k)
+        im.paste(big["camp_" + k], ((j % 4) * 128, (j // 4) * 128))
+    write_tga(im, os.path.join(out, "camp_build.tga"))
+    return 2 + pick_finish_art(out)
+
+
 def d_lamp_post():
     o = E(32, 60, 10, 2.5, "#000000", 0, .25)
     o += R(29, 22, 6, 38, 2, "#4a4c52", 2.4) + R(24, 56, 16, 5, 2, "#4a4c52", 2)
@@ -610,7 +761,8 @@ def d_slot():
 
 CAMP_FN = {"tent": b_tent, "cabin": b_cabin, "lodge": b_lodge, "furnace_clay": b_furnace_clay,
            "furnace_brick": b_furnace_brick, "forge": b_forge, "kiln": b_kiln, "kiln2": b_kiln2, "bench": b_bench,
-           "bench2": b_bench2, "plot": b_plot, "campfire": b_campfire, "mouth": b_mouth}
+           "bench2": b_bench2, "plot": b_plot, "campfire": b_campfire, "mouth": b_mouth,
+           "deep_anvil": b_deep_anvil, "assay": b_assay, "assay2": b_assay2, "assay3": b_assay3}
 DECOR_FN = {"lamp_post": d_lamp_post, "brick_path": d_brick_path, "flagstone_path": d_flagstone_path,
             "cart_planter": d_cart_planter, "anvil": d_anvil, "kobold_statue": d_kobold_statue,
             "titan_pillar": d_titan_pillar, "flower_bed": d_flower_bed, "fish_pond": d_fish_pond,
@@ -619,7 +771,7 @@ DECOR_FN = {"lamp_post": d_lamp_post, "brick_path": d_brick_path, "flagstone_pat
 
 def camp_art(work, out):
     big = render({"camp_" + k: CAMP_FN[k]() for k in CAMP_ART}, 128, 128, work)
-    im = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+    im = Image.new("RGBA", (512, 128 * CAMP_ROWS), (0, 0, 0, 0))
     for i, k in enumerate(CAMP_ART):
         im.paste(big["camp_" + k], ((i % 4) * 128, (i // 4) * 128))
     write_tga(im, os.path.join(out, "camp_build.tga"))
@@ -632,7 +784,7 @@ def camp_art(work, out):
 
 
 NEW_PROPS = {"candle": p_candle, "lantern": p_lantern, "tent": p_tent, "signpost": p_signpost,
-             "lampglow": p_lampglow, "pin": p_pin}
+             "lampglow": p_lampglow, "pin": p_pin, "marker": p_marker}
 
 
 # ---------------------------------------------------------------- the old art, from the tag
@@ -831,6 +983,10 @@ def main():
         out = os.path.join(ROOT, "Art", "mine")
         print("mine art:", deeps_art(out), "Deep files")
         return
+    if "--ladder" in sys.argv:
+        out = os.path.join(ROOT, "Art", "mine")
+        print("mine art:", ladder_art(tempfile.mkdtemp(), out), "Pick Ladder files")
+        return
     if "--ring" in sys.argv:
         out = os.path.join(ROOT, "Art", "mine")
         write_tga(ring_sheet(), os.path.join(out, "dig_ring.tga"))
@@ -896,6 +1052,7 @@ def main():
     n += 1
     write_tga(firelord(), os.path.join(out, "firelord.tga"))
     n += 1
+    n += pick_finish_art(out)
     n += deeps_art(out)
     print("mine art:", n, "files in", out)
 

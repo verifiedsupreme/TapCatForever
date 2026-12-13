@@ -70,13 +70,14 @@ for t, T in ipairs(MN.DEEP_THEMES) do
   UM.ATLAS[9 + t] = { { "d_" .. T.key, 4 }, { "o_" .. T.key, 2 }, { T.carry, 2 }, { "g_" .. T.key, 1 }, { "chest", 1 }, { "s_coal", 2 } }
 end
 -- props.tga: 4 x 4 cells of 64 px
-UM.PROPS = { "ladder", "bedrock", "hover", "dot", "glint", "candle", "lantern", "tent", "signpost", "dash", "lampglow", "pin" }
+UM.PROPS = { "ladder", "bedrock", "hover", "dot", "glint", "candle", "lantern", "tent", "signpost", "dash", "lampglow", "pin", "marker" }
 -- liquid.tga: 8 x 2 cells of 64 px (two frames each: water, the water's top, lava, the lava's top)
 UM.LIQUID = { water = 0, waterTop = 2, lava = 4, lavaTop = 6 }
 UM.TEXTURES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "tiles_7", "tiles_8", "tiles_9", "wall_1", "wall_2",
                 "wall_3", "wall_4", "wall_5", "wall_6", "wall_7", "wall_8", "wall_9", "wall_10", "firelord", "props", "cracks", "liquid",
                 "sky", "camp_build", "decor", "cat_helm", "pick_handle", "pick_head", "glow", "ring", "particles", "dig_ring",
-                "tiles_d1", "tiles_d2", "tiles_d3", "tiles_d4", "tiles_d5", "wall_d1", "wall_d2", "wall_d3", "wall_d4", "wall_d5" }
+                "tiles_d1", "tiles_d2", "tiles_d3", "tiles_d4", "tiles_d5", "wall_d1", "wall_d2", "wall_d3", "wall_d4", "wall_d5",
+                "pick_edge", "pick_runes", "pick_stars" }
 
 local cellCoords = MK.CellCoords
 local TILE_TC, PROP_TC, PROP_I, LIQ_TC = {}, {}, {}, {}
@@ -252,11 +253,18 @@ function UM.BuildField(v)
       t = grid:CreateTexture(nil, "OVERLAY", nil, 0); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y)
       t:SetColorTexture(0, 0, 0, 1)
       s.fog = t
+      -- (v2, step 6) ore sight (the Assay Office): ore past the lamp's light glints through the dark, over the fog
+      t = grid:CreateTexture(nil, "OVERLAY", nil, 2); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y)
+      t:SetTexture(ART .. "props"); t:SetTexCoord(tc[1], tc[2], tc[3], tc[4]); t:SetVertexColor(1, 0.9, 0.55)
+      if t.SetBlendMode then t:SetBlendMode("ADD") end
+      t:Hide()
+      s.sight = t
       slots[j * SC + i + 1] = s
     end
   end
   v.slots = slots
   v.glints, v.nGlints, v.liqs, v.nLiqs = {}, 0, {}, 0
+  v.sights, v.nSights = {}, 0
   -- things that ride with the grid over the cells: the lamps' light, the hover frame, particles, floats
   local fx = CreateFrame("Frame", nil, field)
   fx:SetAllPoints(grid); level(fx, field, 3)
@@ -300,6 +308,7 @@ function UM.BuildField(v)
   local handle = over:CreateTexture(nil, "ARTWORK", nil, 3); handle:SetTexture(ART .. "pick_handle"); handle:SetSize(34, 34)
   local head = over:CreateTexture(nil, "ARTWORK", nil, 4); head:SetTexture(ART .. "pick_head"); head:SetSize(34, 34)
   v.pick = { handle, head }
+  v.pickOver = over   -- (v2, step 6) a pick finish's textures go over the head (UI_MineLadder.lua)
   v.pickA, v.pickFace, v.face = 22, nil, 1
   -- particles and floats live in the mine (they ride with the grid)
   v.P = MK.Particles(fx, { max = 72, level = 6 })
@@ -467,6 +476,10 @@ function UM.Reskin()
   local cl = m.claim
   local bR, bC = v.baseR, v.baseC
   UM.lr = m:LightRadius()
+  -- (v2, step 6) ore sight: ore glints this far past the lamp's light (0: no Assay Office)
+  local sight = m.SightRadius and (m:SightRadius() - UM.lr) or 0
+  local ns = 0
+  local sights = v.sights
   -- the window's blocks and dug cells, one wider each way
   for j = -1, SR do
     for i = -1, SC do
@@ -528,7 +541,7 @@ function UM.Reskin()
     local ck
     local dmg = WEAR_AT[s.j * SC + s.i + 1]
     if dmg and MN.Diggable(id) then
-      local hits = MN.Hits(MN.BlockH(id, r, L), m:Power())
+      local hits = MN.Hits(MN.BlockH(id, r, L), m:Power(L))
       ck = min(3, max(1, ceil(3 * dmg / hits)))
     end
     if ck ~= s.ck then
@@ -546,6 +559,19 @@ function UM.Reskin()
       if gl then s.phase = (r * 1.7 + c * 2.3) % 6.28 end
     end
     if gl then ng = ng + 1; glints[ng] = s end
+    -- (v2, step 6) ore out of the light but within the Assay Office's reach glints through the dark
+    local so = false
+    if sight > 0 and not lit and d and d.kind == "ore" then
+      local dr, dc = r - m.r, c - m.c
+      so = sqrt(dr * dr + dc * dc) <= UM.lr + sight
+    end
+    if so ~= (s.sightOn or false) then
+      s.sightOn = so
+      changed = true
+      s.sight:SetShown(so)
+      if so then s.phase = (r * 1.7 + c * 2.3) % 6.28 end
+    end
+    if so then ns = ns + 1; sights[ns] = s end
     if fa ~= s.fa then
       s.fa = fa
       changed = true
@@ -554,6 +580,8 @@ function UM.Reskin()
     if changed then n = n + 1 end
   end
   for k = ng + 1, v.nGlints do glints[k] = nil end
+  for k = ns + 1, v.nSights do sights[k] = nil end
+  v.nSights = ns
   for k = nl + 1, v.nLiqs do liqs[k] = nil end
   v.nGlints, v.nLiqs = ng, nl
   v.reskins = (v.reskins or 0) + 1
@@ -618,6 +646,7 @@ function UM.AnchorWorld()
     else g:Hide() end
   end
   if UM.PlaceCamp then UM.PlaceCamp() end
+  if UM.PlaceMarkers then UM.PlaceMarkers() end
   UM.PlaceHover()
   UM.PlaceRing()
 end
@@ -631,7 +660,8 @@ function UM.PlaceRing()
   if r and dmg > 0 and r - v.baseR >= 0 and r - v.baseR < SR and c - v.baseC >= 0 and c - v.baseC < SC then
     local id = m.claim:Cell(r, c)
     if MN.Diggable(id) then
-      local hits = MN.Hits(MN.BlockH(id, r, m.claim:LayerAt(r, c)), m:Power())
+      local L = m.claim:LayerAt(r, c)
+      local hits = MN.Hits(MN.BlockH(id, r, L), m:Power(L))
       if hits > MN.N.RING and dmg < hits then
         show = true
         local k = max(1, min(15, floor(15 * dmg / hits)))
@@ -780,7 +810,7 @@ function UM.Readout(m, r, c, lit)
     if d.kind == "air" and not cl:Ladder(r, c) and not cl:Item(r, c) then return "Open tunnel. Click to walk here." end
     return name or d.name
   end
-  local hits = MN.Hits(MN.BlockH(id, r, L), m:Power())
+  local hits = MN.Hits(MN.BlockH(id, r, L), m:Power(L))
   local out = d.name .. ", " .. UM.SwingsText(hits)
   local dmg = m:DamageAt(r, c)
   local left = max(0, hits - dmg)
@@ -833,12 +863,13 @@ function UM.UpdateHover(force)
   -- the readout changes with the cell, its damage and its light (worked out again only then)
   local s = slotAt(v, r, c)
   local fa = s and s.fa or 1
-  local lit = fa <= 0.3
+  -- (v2, step 6) ore that glints by ore sight reads as it is
+  local lit = fa <= 0.3 or (s and s.sightOn) or false
   local dmg = m:DamageAt(r, c)
   if moved or force or dmg ~= v.hoverDmg or lit ~= v.hoverLit or fa ~= v.hoverFa then
     v.hoverDmg, v.hoverLit, v.hoverFa = dmg, lit, fa
     -- a part of the mine nobody has seen tells nothing yet
-    UM.SetStatus(fa >= 1 and UM.UNSEEN or UM.Readout(m, r, c, lit))
+    UM.SetStatus((fa >= 1 and not (s and s.sightOn)) and UM.UNSEEN or UM.Readout(m, r, c, lit))
   end
 end
 
@@ -943,6 +974,10 @@ function UM.Render(e)
     local s = v.glints[i]
     s.glint:SetAlpha(0.25 + 0.3 * (0.5 + 0.5 * sin(t * 2.2 + (s.phase or 0))))
   end
+  for i = 1, v.nSights do
+    local s = v.sights[i]
+    s.sight:SetAlpha(0.35 + 0.4 * (0.5 + 0.5 * sin(t * 2.6 + (s.phase or 0))))
+  end
   -- the liquids' two frames
   v.liqT = (v.liqT or 0) + e
   if v.liqT >= 0.4 then
@@ -973,6 +1008,7 @@ function UM.Render(e)
   end
   if UM.RenderHaul then UM.RenderHaul(e) end
   if UM.CampFrame then UM.CampFrame(e) end
+  if UM.RenderFinish then UM.RenderFinish(e) end
   UM.UpdateHover(hoverStale)
 end
 
@@ -1236,10 +1272,14 @@ function UM.TintPick()
   local v = UM.v
   local m = v and v.m
   if not m then return end
-  local col = UM.PICK_TINT[m.sv.up.pick] or UM.PICK_TINT[1]
-  if v.pickTint ~= m.sv.up.pick then
-    v.pickTint = m.sv.up.pick
+  -- (v2, step 6) a pick finish (MineLadder.lua): its head colour, if it has one, and its edge and marks (UI_MineLadder.lua)
+  local fin = MN.WornFinish and MN.WornFinish(m.sv)
+  local key = m.sv.up.pick * 4096 + (fin and fin.n or 0)
+  if v.pickTint ~= key then
+    v.pickTint = key
+    local col = (fin and fin.head) or UM.PICK_TINT[m.sv.up.pick] or UM.PICK_TINT[1]
     v.pick[2]:SetVertexColor(col[1], col[2], col[3])
+    if UM.ApplyFinish then UM.ApplyFinish(fin) end
   end
 end
 

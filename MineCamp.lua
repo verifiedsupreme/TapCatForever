@@ -174,6 +174,9 @@ end
 local deepProj, deepProjN = {}, 0
 setmetatable(MN.PROJECTS, { __index = function(_, pkey)
   if type(pkey) ~= "string" then return nil end
+  -- (v2, step 6) a Forge Star, "s:3:2" (star 2 of pick 3): MineLadder.lua's MN.StarDef
+  local si, sj = pkey:match("^s:(%d+):(%d)$")
+  if si then return MN.StarDef and MN.StarDef(tonumber(si), tonumber(sj)) or nil end
   local i = tonumber(pkey:match("^p:(%d+)$"))
   if not i or i <= MN.NAMED_PICKS then return nil end
   local p = MN.Pick(i)
@@ -252,6 +255,8 @@ function MN.Project(sv, pkey)
     if have >= def.rank then return def, "done" end
     if have < def.rank - 1 then return def, "Rank " .. (def.rank - 1) .. " first." end
     if MN.CampLevel(sv, u.station) < 1 then return def, "Made at " .. MN.LevelName(u.station, 1) .. "." end
+  elseif k == "star" then
+    return def, MN.StarWhy(sv, def)
   elseif k == "decor" then
     local d = def.decor
     if d.max and MN.DecorOwned(sv, d.key) >= d.max then return def, "done" end
@@ -299,6 +304,8 @@ local function finish(T, sv, def)
   elseif k == "upgrade" then
     sv.up[def.up.key] = def.rank
     say = string.format("Your camp made the %s.", def.name)
+  elseif k == "star" then
+    say = MN.StarMade(T, sv, def)
   elseif k == "decor" then
     local d = def.decor
     sv.decor[d.key] = MN.DecorOwned(sv, d.key) + 1

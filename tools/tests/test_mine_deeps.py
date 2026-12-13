@@ -11,8 +11,8 @@
 #     the Deep's bars (the growth stops at Deep 20), twice that of the stone above, 8 of the theme's gem; made at the
 #     camp, NEXT walks on to them, their Whetstone takes the next Deep's stone; bars and Cut Stone at the camp
 #   - 1,000 TapCoins the first time the account reaches each Deep, waiting for the pick one Deep behind
-#   - the Bag folds each Deep's goods under one heading; a Deep the pick is past is done: folded, and Sell leftovers
-#     clears its goods; the next pick's goods are kept
+#   - the Bag folds each Deep's goods under one heading; a Deep the pick is past is done (once the pick made for it has
+#     its three Forge Stars, step 6): folded, and Sell leftovers clears its goods; the next pick's goods are kept
 #   - the claim foreman's crate and the Commission part follow you down; Deep Haul too
 #   - the screen: a Deep's tiles and wall, the deeper tint from the second time round, the readout's Deep goods
 #   - the explored-box Map: the box holds every dig, pieces of 32 x 32 chunks, the depth ruler and the Deeps' names
@@ -206,7 +206,11 @@ def check(seed, load_addon):
 
       ------------------------------------------------ 7. the Bag: each Deep under its heading; a done Deep folds and sells
       for k in pairs(s.mats) do if MN.DeepOf(k) then s.mats[k] = nil end end
-      sv.up.pick = 11   -- the Vault Pick (Deep 3): Deeps 1 and 2 are done
+      sv.up.pick = 11   -- the Vault Pick (Deep 3): Deeps 1 and 2 are done once their picks have their Forge Stars (step 6)
+      sv.stars = {}
+      ck(not MN.DeepFinished(sv, 1), "a Deep whose pick has no Forge Stars yet is not done: they take its goods")
+      sv.stars[9], sv.stars[10] = 3, 3
+      T.mineCampRev = (T.mineCampRev or 0) + 1
       s.mats.mn_d1_ore, s.mats.mn_d1_stone, s.mats.mn_d1_bar = 40, 300, 12
       s.mats.mn_d3_bar, s.mats.mn_d4_ore = 7, 9
       ck(MN.DeepFinished(sv, 1) and MN.DeepFinished(sv, 2) and not MN.DeepFinished(sv, 3) and not MN.DeepFinished(sv, 4), "Deeps 1 and 2 are done with the Vault Pick")

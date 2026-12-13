@@ -278,11 +278,18 @@ function TCF.UI.MineBagRefresh(bagFrame, win, cells, bagPage, bagPrev, bagNext, 
   local sv = type(TCF.db.mine) == "table" and TCF:MineState() or nil
   if mb.pic then mb.pic:Refresh(sv or {}) end
   local lines = {}
+  local late = {}
   for _, b in ipairs(MN.CAMP) do
     local lv = MN.CampLevel(sv or {}, b.key)
     local l = lv > 0 and b.levels[lv]
-    lines[#lines + 1] = b.name .. ": " .. (l and l.name or "not built")
+    -- (v2, step 6) the Deep Anvil and the Assay Office share one short line, once one of them stands
+    if b.late then
+      if lv > 0 then late[#late + 1] = #b.levels > 1 and (b.name .. " " .. lv) or b.name end
+    else
+      lines[#lines + 1] = b.name .. ": " .. (l and l.name or "not built")
+    end
   end
+  if #late > 0 then lines[#lines + 1] = table.concat(late, ", ") end
   setText(mb.camp, table.concat(lines, "\n"))
   local name = MN.NextGoal(sv or {})
   setText(mb.next, name and ("Next: " .. name) or "Everything is built.")

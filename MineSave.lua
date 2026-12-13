@@ -73,6 +73,8 @@ function MN.SaveDefaults(seed)
   local t = defaults(seed)
   -- (M3) the camp: MineCamp.lua
   if MN.CampDefaults then MN.CampDefaults(t) end
+  -- (v2, step 6) the Pick Ladder: Mastery, Forge Stars, depth markers (MineLadder.lua)
+  if MN.LadderDefaults then MN.LadderDefaults(t) end
   return t
 end
 
@@ -143,6 +145,8 @@ function MN.SaveRepair(sv)
   end
   -- (M3) the camp's buildings, what was handed in toward its projects, its decor and slots
   if MN.CampRepair then MN.CampRepair(sv) end
+  -- (v2, step 6) Mastery, Forge Stars, the finish worn and the depth markers
+  if MN.LadderRepair then MN.LadderRepair(sv) end
   return sv
 end
 
