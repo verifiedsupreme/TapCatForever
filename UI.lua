@@ -999,6 +999,14 @@ function TCF:CreateWindow()
     if win.OnTabSelected then win:OnTabSelected(i) end
     win:Refresh()
   end
+  -- (1.9.1) a tab clicked by the player (text tab, round button, compact menu): what covers a tab's page
+  -- (the Darkmoon Faire side of Quests, a takeover such as the Fargodeep Claim) can go back to the page
+  -- first. again: the tab was already the one shown.
+  function win:ClickTab(i)
+    local again = self.tab == i
+    if self.OnTabClick then self:OnTabClick(i, again) end
+    SelectTab(i)
+  end
   local iconPrev = ver
   for i, n in ipairs(tabNames) do
     local b
@@ -1013,11 +1021,11 @@ function TCF:CreateWindow()
       b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); b.sel:SetBlendMode("ADD"); b.sel:Hide()
       b.LockHighlight = function(self) self.sel:Show() end
       b.UnlockHighlight = function(self) self.sel:Hide() end
-      b:SetScript("OnClick", function() SelectTab(i); TCF:PlaySound("click") end)
+      b:SetScript("OnClick", function() win:ClickTab(i); TCF:PlaySound("click") end)
       Tip(b, function(tt) tt:AddLine(it.title, 1, 0.82, 0); tt:AddLine(it.tip, 1, 1, 1, true) end)
       iconPrev = b
     else
-      b = Button(win, n, TAB_W, 24, function() SelectTab(i); TCF:PlaySound("click") end)
+      b = Button(win, n, TAB_W, 24, function() win:ClickTab(i); TCF:PlaySound("click") end)
       local k = TAB_SLOT[i] or i
       local col, row = (k - 1) % TAB_ROW, k <= TAB_ROW and 1 or 0
       b:SetPoint("BOTTOMLEFT", right, "TOPLEFT", col * TAB_STEP, 4 + row * 27)
