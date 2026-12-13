@@ -413,7 +413,8 @@ genDeep = function(seed, cx, cy, gen, cells, rich)
   local cb = c0 - tb * TB
   -- the layers the pass can touch: the one over its first row's, down to the one under its last row's
   local first = MN.LayerOfRow(r0 + i0 / CH) - 1
-  local last = MN.LayerOfRow(r0 + CH - 1) + 1
+  -- (the last Deep a key can name has no layer under it: a save's row clamped to MN.KEY_ROW_MAX lands there)
+  local last = min(NL + MN.DEEP_LAST, MN.LayerOfRow(r0 + CH - 1) + 1)
   local base = first - 1
   local nL = last - base
   for j = 1, nL do

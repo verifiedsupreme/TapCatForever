@@ -329,6 +329,27 @@ def check(seed, load_addon):
       ck(#dug >= 3 and kept == #dug and sv.reached[40] == true, "a far Deep's digging is kept after a reload: " .. kept .. " of " .. #dug)
       sv.up.pick = 15
       ck(T:TestBoost("minedeepreset") and sv.up.pick == MN.NAMED_PICKS, "boost: back to the Core Splitter")
+      -- a junk save with a huge row: the cat is clamped into the last Deep a key can name (its rows run past the
+      -- keys, with no Deep under it), and the mine opens, draws, digs and shows its Map there without an error
+      U.CloseMap()
+      T.db.mine = MN.SaveDefaults(wseed); T:MineForget()
+      T.db.mine.pos = { 99999999, 0 }
+      MN.SaveRepair(T.db.mine)
+      ck(T.db.mine.pos[1] == MN.KEY_ROW_MAX and MN.LayerOfRow(MN.KEY_ROW_MAX) == MN.NAMED + MN.DEEP_LAST, "a huge row is clamped into the last Deep: " .. tostring(T.db.mine.pos[1]))
+      local okLast, errLast = pcall(function()
+        U.Open()
+        for _ = 1, 3 do frame(0.05) end
+        local mz = U.v.m
+        mz:Teleport(MN.KEY_ROW_MAX, 0)
+        for _ = 1, 3 do frame(0.05) end
+        for dc = -40, 40 do mz.claim:Cell(MN.KEY_ROW_MAX - 30, dc); mz.claim:Cell(MN.KEY_ROW_MAX, dc) end
+        U.RefreshPanel()
+        U.Readout(mz, mz.r, mz.c + 1, true)
+        U.OpenMap(); U.MapPan(5, 5); U.CloseMap()
+        for _ = 1, 3 do frame(0.05) end
+      end)
+      ck(okLast, "the mine opens in the last Deep: " .. tostring(errLast))
+      T.db.mine = sv; T:MineForget()
       local texts = {}
       for k = 1, 10 do
         local L = MN.Deep(k)
