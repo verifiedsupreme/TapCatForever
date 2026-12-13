@@ -24,11 +24,17 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 def check(seed, load_addon):
     lua = load_addon()
     lua.execute("math.randomseed(%d)" % seed)
-    # the Leaderboard parser as 1.8.0 shipped it (up to TCF.LeaderboardParseExtra), to read our new message with
-    try:
-        old = subprocess.run(["git", "show", "mine-M4-start:Leaderboard.lua"], cwd=ROOT, capture_output=True, text=True, timeout=30).stdout
-    except Exception:
-        old = ""
+    # the Leaderboard parser as 1.8.0 shipped it (up to TCF.LeaderboardParseExtra), to read our new message with:
+    # tools/tests/fixtures/Leaderboard_1_8_0.lua (git show 9e90c2d:Leaderboard.lua, the same file as tag
+    # mine-M4-start), so the test also runs from a copy without git history; git only if the fixture is missing
+    fixture = os.path.join(ROOT, "tools", "tests", "fixtures", "Leaderboard_1_8_0.lua")
+    if os.path.exists(fixture):
+        old = open(fixture, encoding="utf-8").read()
+    else:
+        try:
+            old = subprocess.run(["git", "show", "9e90c2d:Leaderboard.lua"], cwd=ROOT, capture_output=True, text=True, timeout=30).stdout
+        except Exception:
+            old = ""
     cut = old.find("TCF.LeaderboardParseExtra = parseExtra")
     lua.globals().OLD_LB = old[:cut + len("TCF.LeaderboardParseExtra = parseExtra")] if cut > 0 else None
     r = lua.execute(r'''
@@ -556,7 +562,7 @@ def check(seed, load_addon):
       ck(px5 and px5.dig and px5.dig[2] == 4321 and #px5.dig == 2, "more mine numbers from a later version are skipped")
       ck(T.LeaderboardParseExtra(text:gsub("4321$", "x")) == nil or select(3, T.LeaderboardParseExtra(text:gsub("4321$", "x"))).dig == nil, "a broken mine field is never read")
       -- how a 1.8.0 client reads it: its own parser (Leaderboard.lua as released, from git) on the new message
-      ck(OLD_LB, "the 1.8.0 Leaderboard.lua (git tag mine-M4-start) to read the new message with")
+      ck(OLD_LB, "the 1.8.0 Leaderboard.lua (tools/tests/fixtures/Leaderboard_1_8_0.lua) to read the new message with")
       if OLD_LB then
         local chunk = assert(loadstring(OLD_LB, "Leaderboard.lua 1.8.0"))
         local old = setmetatable({}, { __index = T })
