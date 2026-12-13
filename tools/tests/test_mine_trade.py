@@ -261,7 +261,8 @@ def check(seed, load_addon):
       -- (M5 review) the crate's bar is a common one, times its scale: never the scarce silver, gold or
       -- truesilver at full count, and never Steel (it burns Coal)
       do
-        local camp0, reached0, deep0 = sv.camp.smelter, sv.reached, sv.stats.deepest
+        local camp0, reached0, deep0, pick0 = sv.camp.smelter, sv.reached, sv.stats.deepest, sv.up.pick
+        sv.up.pick = #MN.PICKS   -- (final review) the asks stop at the layer under the pick's home
         local want = { [3] = "mn_bar_bronze", [4] = "mn_bar_iron", [5] = "mn_bar_mithril", [6] = "mn_bar_thorium", [7] = "mn_bar_thorium" }
         for L = 3, 7 do
           sv.camp.smelter = L >= 6 and 3 or 2
@@ -274,7 +275,30 @@ def check(seed, load_addon):
         sv.camp.smelter = 2
         sv.reached = { true, true, true, true, true, true }
         ck(T:MineCrate(6)[2][1] == "mn_bar_mithril", "without the Dwarven Forge: Mithril, not Truesilver")
-        sv.camp.smelter, sv.reached, sv.stats.deepest = camp0, reached0, deep0
+        -- (final review) a layer peeked at far below the pick is not asked for, named layers too: the Miner's Pick
+        -- (home the Deadmines) held down into the Molten Core is asked for Silver Stream's goods
+        sv.camp.smelter = 3
+        sv.up.pick = 2
+        sv.reached = {}
+        for k = 1, 9 do sv.reached[k] = true end
+        sv.stats.deepest = MN.LAYERS[9].top + 1
+        ck(T:MineAskLayer() == 4, "the Miner's Pick is asked for Silver Stream at most: " .. T:MineAskLayer())
+        local c = T:MineCrate()
+        ck(c[2][1] == "mn_bar_iron" and c[3][1] == MN.LAYER_GEM[4] and c[1][2] == 180 + 90 * 4, "its crate is Silver Stream's: " .. c[1][2] .. " " .. c[2][1] .. ", " .. c[3][1])
+        local bars = T:MineBarsReached()
+        ck(bars[#bars] == "mn_bar_gold" or bars[#bars] == "mn_bar_steel" or bars[#bars] == "mn_bar_iron", "Smelter's Shift asks no deeper bars: " .. tostring(bars[#bars]))
+        for _, b in ipairs(bars) do ck(b ~= "mn_bar_thorium" and b ~= "mn_bar_sulfuron" and b ~= "mn_bar_elementium", "no " .. b .. " for the Miner's Pick") end
+        local q = { counter = "mineHaul", tier = 1, goal = 60 }
+        T.QUEST_DELIVERY.mineHaul.setup(T, q)
+        ck(q.deliver[1][1] == MN.LAYERS[4].stone and q.desc:find("from Silver Stream", 1, true), "Deep Haul from Silver Stream: " .. tostring(q.desc))
+        for _ = 1, 60 do
+          local o = T:MineWorkOrder("blacksmithing", "a guard", 10)
+          ck(o and o.key ~= "mn_sulfuron" and o.key ~= "mn_fierycore" and o.key ~= "mn_elementium" and o.key ~= "mn_lavacore" and o.key ~= "mn_darkiron" and o.key ~= "mn_brimstone",
+            "no Molten Core work orders for the Miner's Pick: " .. tostring(o and o.key))
+        end
+        sv.up.pick = 7   -- the Magmaforged Pick: home the Magma Halls, asked for the Molten Core
+        ck(T:MineAskLayer() == 9 and T:MineCrate()[2][1] == "mn_bar_elementium", "its pick near, the Molten Core is asked for")
+        sv.camp.smelter, sv.reached, sv.stats.deepest, sv.up.pick = camp0, reached0, deep0, pick0
       end
       ck(T.QuestProgressText(w, 0) == "0 / 3 packed", "its progress")
       for _, line in ipairs(w.deliver) do s.mats[line[1]] = line[2] end
@@ -366,7 +390,7 @@ def check(seed, load_addon):
       ck(cm.build and cm.build.mats[1][1] == "mn_cutstone" and cm.build.mats[2][1] == "mn_brick" and cm.build.mats[3][1] == "mn_glass"
         and cm.build.mats[4][1] == "mn_bar_bronze", "a Journeyman commission takes Cut Stone, Bricks, Glass and Bronze Bars")
       ck(list[2] == nil or list[2].build == nil, "a Master one waits until the camp smelts iron")
-      sv.camp.smelter = 2; sv.reached[4] = true
+      sv.camp.smelter = 2; sv.reached[4] = true; sv.up.pick = 2   -- (final review) with the Miner's Pick, asked to Silver Stream
       list = T:CommissionBoard()
       ck(list[2] == nil or (list[2].build and list[2].build.mats[4][1] == "mn_bar_iron"), "the Master part comes once iron can be smelted")
       local T1 = T:CommissionTier(cm)
@@ -399,7 +423,8 @@ def check(seed, load_addon):
       for _ = 1, 40 do local o = T:MineWorkOrder("tailoring", "a noble", 10); if o then seenT[T.MAT_BY_KEY[o.key].group] = true end end
       ck(seenT.bars and seenT.gems, "the Silken Thread wants Glass and gems")
       do
-        local reached0, deep0 = sv.reached, sv.stats.deepest
+        local reached0, deep0, pick0 = sv.reached, sv.stats.deepest, sv.up.pick
+        sv.up.pick = #MN.PICKS
         sv.reached = { true, true, true, true, true, true, true }
         sv.stats.deepest = MN.LAYERS[7].top + 1
         local sap = false
@@ -424,7 +449,7 @@ def check(seed, load_addon):
           end
         end
         sv.camp.smelter = camp0
-        sv.reached, sv.stats.deepest = reached0, deep0
+        sv.reached, sv.stats.deepest, sv.up.pick = reached0, deep0, pick0
       end
       T:SetClass("WARRIOR")
       local ws = T:ProfState()

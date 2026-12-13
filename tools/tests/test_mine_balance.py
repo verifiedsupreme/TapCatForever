@@ -56,7 +56,7 @@ for L = 1, #MN.LAYERS + 5 do
   sv.reached = {}
   for k = 1, L do sv.reached[k] = true end
   sv.stats.deepest = MN.Layer(L).top + 1
-  sv.up.pick = L > MN.NAMED and (MN.PickFor(L)) or 1
+  sv.up.pick = (MN.PickFor(L))   -- (final review) the asks stop at the layer under the pick's home, named layers too
   for c, q in pairs(T.QUEST_DELIVERY) do
     for i = 1, 80 do
       local quest = { counter = c, tier = 1 + i % 3, goal = 20 }

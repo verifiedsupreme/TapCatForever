@@ -43,15 +43,15 @@ local function deepest(self)
   return L
 end
 TCF.MineDeepestLayer = function(self) return deepest(self or TCF) end
--- (v2, step 5) the deepest layer whose goods the claim foreman, the Commission part and Deep Haul ask for: the deepest
--- reached, but in the Deeps no further than the layer under the pick's home (a Deep peeked at with an early pick
--- is not asked for until its pick is near)
+-- (v2, step 5) the deepest layer whose goods the claim foreman, the Commission part, Deep Haul, Smelter's Shift and
+-- the work orders ask for: the deepest reached, but no further than the layer under the pick's home (a layer peeked
+-- at with an early pick is not asked for until its pick is near). (Final review) That holds for every layer, the
+-- named ones too: a Miner's Pick held down into the Molten Core was asked for 60 Core Stone at about a minute a block.
 local function askLayer(self)
   local L = deepest(self)
-  if L <= MN.NAMED then return L end
-  local sv = mineSv(self)
-  local home = (MN.PickOf(sv)).home
-  return max(MN.NAMED, min(L, home + 1))
+  if L <= 1 then return L end
+  local home = (MN.PickOf(mineSv(self))).home
+  return min(L, home + 1)
 end
 TCF.MineAskLayer = function(self) return askLayer(self or TCF) end
 -- the bars by tier: the Smelter level that makes them and the layer whose ore they need
@@ -69,10 +69,11 @@ MN.BAR_TIERS = {
   { key = "mn_bar_sulfuron", smelter = 3, layer = 8, scale = 1 },
   { key = "mn_bar_elementium", smelter = 3, layer = 9, scale = 1 },
 }
--- the bars the account can make from the layers it reached, lowest tier first (a reused list)
+-- the bars the account is asked for: those its Smelter makes from the layers asked for (askLayer), lowest tier
+-- first (a reused list)
 local BARS = {}
 local function barsReached(self)
-  local sm, L, n = campLv(self, "smelter"), deepest(self), 0
+  local sm, L, n = campLv(self, "smelter"), askLayer(self), 0
   for _, b in ipairs(MN.BAR_TIERS) do
     if sm >= b.smelter and L >= b.layer then n = n + 1; BARS[n] = b end
   end
@@ -788,7 +789,7 @@ MN.ORDER_OVER_SALE = 1.5
 local POOL = {}
 function TCF:MineWorkOrder(craft, who, inc)
   local n = 0
-  local L = deepest(self)
+  local L = askLayer(self)
   local function add(key, amount, rep) n = n + 1; POOL[n] = POOL[n] or {}; POOL[n][1], POOL[n][2], POOL[n][3] = key, amount, rep end
   if craft == "blacksmithing" then
     local list, nb = barsReached(self)

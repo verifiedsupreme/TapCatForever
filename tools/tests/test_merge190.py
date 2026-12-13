@@ -275,8 +275,9 @@ def check(seed, load_addon):
 
     # ---------------------------------------------------------------- the crate's size
     run(lua, r'''
-      local camp0, deep0 = sv.camp.smelter, sv.stats.deepest
+      local camp0, deep0, pick0 = sv.camp.smelter, sv.stats.deepest, sv.up.pick
       sv.camp.smelter = 3
+      sv.up.pick = #MN.PICKS   -- (final review) the asks stop at the layer under the pick's home
       -- (v2, step 4) the 1.9.0 world's top tier, Blackrock Depths; under it the crate asks for the deepest bar and gem
       for L = 1, 7 do sv.reached[L] = true end
       sv.stats.deepest = MN.LAYERS[7].top + 1
@@ -310,7 +311,7 @@ def check(seed, load_addon):
           end
         end
       end
-      sv.camp.smelter, sv.stats.deepest = camp0, deep0
+      sv.camp.smelter, sv.stats.deepest, sv.up.pick = camp0, deep0, pick0
       for L = 3, #MN.LAYERS do sv.reached[L] = nil end
     ''')
     import re, importlib, sys
