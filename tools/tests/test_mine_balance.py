@@ -9,6 +9,8 @@
 #     the cat's income per active minute at the start (it was a third before the selling cap scaled the prices
 #     down; a short run; the whole run is the sim's own)
 #   - (the costs tools/mine_sim.py was tuned with are pinned in test_mine_camp.py: a change there needs a new sim run)
+#   - (V7, the balance pass) the bot plays on past the Shadowforge Pick: a Forge Star and a Cart Stop in a short run, and the
+#     costs the pass tuned (the Deep Anvil, the Magmaforged Pick, the Core Splitter, the Deep picks, the curio share)
 import os, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
@@ -284,5 +286,33 @@ def check(seed, load_addon):
     # layer the pick breaks in one swing too, which took the whole ladder down to 0.78 of that at the top: the
     # Topsoil sells at 0.0474 and the Copper Seams at 0.122, about 0.03 to 0.04 of the income)
     assert 0.02 <= ratio <= 0.06, "the dug goods sell for about 0.03 to 0.04 of the cat's income per active minute in the first session: %.3f" % ratio
+
+    # (V7, the balance pass) the bot plays on past the Shadowforge Pick (the whole run is the sim's own, 20 to 40 minutes of
+    # wall time; this is a short one): with the Shadowforge Pick and the Deep Anvil it reforges the Old Kobold Pick's
+    # first Forge Star in an old layer (about 10 minutes of digging), places a Cart Stop where its tunnels start and rides
+    # to it, and the Deep Anvil and the endless picks cost what the balance pass tuned them to
+    lua = mine_sim.new_bot(seed, "MAGE", hours=0.6, lua=load_addon())
+    lua.execute(r"""
+      local T = TapCatForever
+      local MN = T.MINE
+      local sv = T:MineState()
+      for _, b in ipairs(MN.CAMP) do sv.camp[b.key] = #b.levels end
+      sv.up.pick = 6
+      for L = 1, 8 do sv.reached[L] = true end
+      local mats = T:ProfState().mats
+      mats.mn_cutstone, mats.mn_bar_thorium = 120, 60
+    """)
+    S = lua.globals().SIM_RUN()
+    whats = [S.log[i].what for i in range(1, len(S.log) + 1)]
+    assert "built Forge Star 1 of the Old Kobold Pick" in whats, "the bot reforges a Forge Star with the Shadowforge Pick: %s" % whats
+    assert (S.stopsPlaced or 0) >= 1, "the bot places a Cart Stop once the Deep Anvil stands: %s" % S.stopsPlaced
+    costs = lua.eval("""function()
+      local MN = TapCatForever.MINE
+      local a = MN.CAMP_BY_KEY.anvil.levels[1].cost
+      return string.format("%d %d %d %d %d %d %d %d %.2f", a.mn_scorched, a.mn_bar_sulfuron, a.mn_fierycore, MN.PICKS[7].cost.mn_bar_sulfuron,
+        MN.PICKS[8].cost.mn_bar_elementium, MN.Pick(9).cost.mn_d1_bar, MN.Pick(10).cost.mn_d2_bar, MN.DEEP_PICK_BARS, MN.CURIO_CHUNKS)
+    end""")()
+    assert costs == "300 60 1 1670 2620 1990 1640 1500 0.80", "the balance pass's costs (a change needs a new sim run): %s" % costs
     print("mine balance (two uses outside the mine for every good, sale prices, nothing runs out: %s; the first session: Clay Furnace %.0f min, "
-          "Miner's Pick %.0f min, sells for %.3f x income): all checks passed" % (lua_dist[0], furnace / 60, miner / 60, ratio))
+          "Miner's Pick %.0f min, sells for %.3f x income; past the Shadowforge Pick: a Forge Star and a Cart Stop): all checks passed" % (
+              lua_dist[0], furnace / 60, miner / 60, ratio))

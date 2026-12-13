@@ -183,12 +183,18 @@ def check(seed, load_addon):
       T.Print = function(_, x) said[#said + 1] = x end
       sv.up.pick = 9
       local tops = m.claim.world.tops
+      -- (V7: on harness seed 1848670422 the cell under column 3's spot in Deep 3 is a cave, so the cat fell on and the
+      -- layer was not reached yet: the first column with rock under the spot)
       local function reach(L)
-        local c = 3
-        local rr = tops[L][c] + 2
-        for dr = -1, 0 do m.claim:SetDug(rr + dr, c, true) end
-        m:Teleport(rr, c)
-        m:PopEvents()
+        for c = 3, 400 do
+          local rr = tops[L][c] + 2
+          if m.claim:LayerAt(rr, c) == L and MN.Solid(m.claim:Cell(rr + 1, c)) then
+            for dr = -1, 0 do m.claim:SetDug(rr + dr, c, true) end
+            m:Teleport(rr, c)
+            m:PopEvents()
+            return
+          end
+        end
       end
       local c0 = T.db.coins
       reach(11)
