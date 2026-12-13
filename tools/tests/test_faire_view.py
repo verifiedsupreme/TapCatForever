@@ -122,6 +122,7 @@ def check(seed, load_addon):
       end
       ck(op.rows[1].r == 5 and op.rows[5].r == 1, "Legendary first")
       ck(op.rules.text:find("no hidden bonus", 1, true), "a Spread has no hidden bonus, and the page says so")
+      ck(tipOf(op.rulesHot):find("no hidden bonus", 1, true), "in the tooltip on the page's title (1.9.1)")
 
       -- Sayge's Promise: the bars follow the counters
       f.pity.l, f.pity.e, f.pity.r = 85, 12, 4

@@ -659,19 +659,19 @@ end
 local function buildOdds(v, p)
   local U = TCF.UI
   local Text, Tip = U.Text, U.Tip
-  local title = Text(p, "GameFontNormal", "The odds of your next draw", "LEFT"); title:SetPoint("TOPLEFT", 14, -6)
+  local title = Text(p, "GameFontNormal", "The odds of your next draw", "LEFT"); title:SetPoint("TOPLEFT", 14, -4)
   local note = Text(p, "GameFontDisableSmall", "the same numbers the deck rolls", "LEFT"); note:SetPoint("LEFT", title, "RIGHT", 8, -1)
   local COLS = { { "Rarity", 14, 92 }, { "Next draw", 108, 64 }, { "Base", 174, 52 }, { "Over many draws", 228, 96 }, { "What it holds", 326, 222 } }
   for _, c in ipairs(COLS) do
-    local h = Text(p, "GameFontNormalSmall", c[1], "LEFT"); h:SetPoint("TOPLEFT", c[2], -28); h:SetWidth(c[3])
+    local h = Text(p, "GameFontNormalSmall", c[1], "LEFT"); h:SetPoint("TOPLEFT", c[2], -24); h:SetWidth(c[3])
   end
   local div = p:CreateTexture(nil, "ARTWORK"); div:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.4)
-  div:SetSize(532, 1); div:SetPoint("TOPLEFT", 14, -42)
+  div:SetSize(532, 1); div:SetPoint("TOPLEFT", 14, -38)
   p.rows = {}
   for i = 1, 5 do
     local r = 6 - i   -- Legendary first
-    local y = -48 - (i - 1) * 54
-    local row = CreateFrame("Frame", nil, p); row:SetPoint("TOPLEFT", 10, y); row:SetSize(540, 52); row:EnableMouse(true)
+    local y = -42 - (i - 1) * 52   -- (1.9.1: 52 a row, was 54, for the switch over the view)
+    local row = CreateFrame("Frame", nil, p); row:SetPoint("TOPLEFT", 10, y); row:SetSize(540, 50); row:EnableMouse(true)
     local band = row:CreateTexture(nil, "BACKGROUND"); band:SetAllPoints()
     local col = rcol(r)
     band:SetColorTexture(col[1], col[2], col[3], i % 2 == 0 and 0.05 or 0.10)
@@ -692,10 +692,23 @@ local function buildOdds(v, p)
     end)
     p.rows[i] = row
   end
-  p.line = Text(p, "GameFontHighlightSmall", nil, "LEFT"); p.line:SetPoint("TOPLEFT", 14, -322); p.line:SetWidth(532)
-  p.long = Text(p, "GameFontDisableSmall", nil, "LEFT"); p.long:SetPoint("TOPLEFT", 14, -352); p.long:SetWidth(532)
-  p.rules = Text(p, "GameFontDisableSmall", nil, "LEFT"); p.rules:SetPoint("TOPLEFT", 14, -388); p.rules:SetWidth(532)
-  for _, fs in ipairs({ p.line, p.long, p.rules }) do if fs.SetJustifyV then fs:SetJustifyV("TOP") end end
+  p.line = Text(p, "GameFontHighlightSmall", nil, "LEFT"); p.line:SetPoint("TOPLEFT", 14, -308); p.line:SetWidth(532)
+  p.long = Text(p, "GameFontDisableSmall", nil, "LEFT"); p.long:SetPoint("TOPLEFT", 14, -342); p.long:SetWidth(532)
+  for _, fs in ipairs({ p.line, p.long }) do if fs.SetJustifyV then fs:SetJustifyV("TOP") end end
+  -- (1.9.1) the footnotes are tooltips now, on the title and on the line about the long run: how a Spread
+  -- and a Deck Box roll (p.rules holds the words the tooltips show)
+  p.rules = { text = "" }
+  local function rulesTip(tt)
+    tt:AddLine("How the deck rolls", 1, 0.82, 0)
+    tt:AddLine("These are the same numbers Sayge's deck rolls, with Sayge's Promise (your pity) counted in.", 1, 1, 1, true)
+    tt:AddLine(p.rules.text, 0.88, 0.66, 1, true)
+    if p.long.text and p.long.text ~= "" then tt:AddLine(p.long.text, 0.7, 0.7, 0.7, true) end
+  end
+  local hotT = CreateFrame("Frame", nil, p); hotT:SetPoint("TOPLEFT", 10, -2); hotT:SetSize(540, 18); hotT:EnableMouse(true)
+  Tip(hotT, rulesTip)
+  local hotL = CreateFrame("Frame", nil, p); hotL:SetPoint("TOPLEFT", 10, -338); hotL:SetSize(540, 30); hotL:EnableMouse(true)
+  Tip(hotL, rulesTip)
+  p.rulesHot = hotT
 
   function p:Update()
     local o = TCF:FaireOdds()
@@ -708,8 +721,8 @@ local function buildOdds(v, p)
     end
     self.line:SetText(o.line)
     self.long:SetText(o.longrun)
-    self.rules:SetText(string.format("A Spread of Five is exactly five single draws, with no hidden bonus. A Deck Box is always Epic or better: now Legendary %s, Epic %s. Each card in your Album shows its own chance in its tooltip.",
-      pct(box.odds[5]), pct(box.odds[4])))
+    self.rules.text = string.format("A Spread of Five is exactly five single draws, with no hidden bonus. A Deck Box is always Epic or better: now Legendary %s, Epic %s. Each card in your Album shows its own chance in its tooltip.",
+      pct(box.odds[5]), pct(box.odds[4]))
   end
   return p
 end
@@ -718,21 +731,22 @@ end
 local function buildAlbum(v, p)
   local U = TCF.UI
   local Text, Button, Tip = U.Text, U.Button, U.Tip
-  p.head = Text(p, "GameFontNormal", nil, "LEFT"); p.head:SetPoint("TOPLEFT", 14, -6); p.head:SetWidth(530)
+  p.head = Text(p, "GameFontNormal", nil, "LEFT"); p.head:SetPoint("TOPLEFT", 14, -4); p.head:SetWidth(530)
   p.decks = {}
   for di, d in ipairs(F.DECKS) do
-    local row = U.Panel(p, 536, 80, 0.85); row:SetPoint("TOPLEFT", 12, -26 - (di - 1) * 84)
+    -- (1.9.1) 74 high, 78 apart (was 80 and 84), for the switch over the view
+    local row = U.Panel(p, 536, 74, 0.85); row:SetPoint("TOPLEFT", 12, -22 - (di - 1) * 78)
     if row.SetBackdropBorderColor then row:SetBackdropBorderColor(d.color[1], d.color[2], d.color[3], 0.8) end
     local tint = row:CreateTexture(nil, "BACKGROUND", nil, 1); tint:SetColorTexture(d.color[1], d.color[2], d.color[3], 0.06)
     tint:SetPoint("TOPLEFT", 4, -4); tint:SetPoint("BOTTOMRIGHT", -4, 4)
-    local em = row:CreateTexture(nil, "ARTWORK"); em:SetSize(30, 30); em:SetPoint("TOPLEFT", 10, -10); em:SetTexture(TCF.Icon(d.emblem))
-    row.name = Text(row, "GameFontNormal", d.name, "LEFT"); row.name:SetPoint("TOPLEFT", 46, -10); row.name:SetTextColor(d.color[1], d.color[2], d.color[3])
-    row.count = Text(row, "GameFontHighlightSmall", nil, "LEFT"); row.count:SetPoint("TOPLEFT", 46, -28); row.count:SetWidth(96)
+    local em = row:CreateTexture(nil, "ARTWORK"); em:SetSize(30, 30); em:SetPoint("TOPLEFT", 10, -9); em:SetTexture(TCF.Icon(d.emblem))
+    row.name = Text(row, "GameFontNormal", d.name, "LEFT"); row.name:SetPoint("TOPLEFT", 46, -9); row.name:SetTextColor(d.color[1], d.color[2], d.color[3])
+    row.count = Text(row, "GameFontHighlightSmall", nil, "LEFT"); row.count:SetPoint("TOPLEFT", 46, -27); row.count:SetWidth(96)
     if row.count.SetJustifyV then row.count:SetJustifyV("TOP") end
     row.cards = {}
     for ci, card in ipairs(d.cards) do
       local mc = MiniCard(row, v, 34)
-      mc:SetPoint("TOPLEFT", 148 + (ci - 1) * 38, -14)
+      mc:SetPoint("TOPLEFT", 148 + (ci - 1) * 38, -11)
       mc.card = card
       Tip(mc, function(tt, s) cardTip(tt, s) end)
       row.cards[ci] = mc
@@ -741,7 +755,7 @@ local function buildAlbum(v, p)
       if TCF:FaireCanTurnIn(d.key) then TCF:FaireTurnIn(d.key)
       elseif TCF:FaireCanRedeal(d.key) then TCF:FaireRedeal(d.key) end
     end)
-    row.btn:SetPoint("TOPRIGHT", -10, -14)
+    row.btn:SetPoint("TOPRIGHT", -10, -12)
     row.status = Text(row, "GameFontDisableSmall", nil, "CENTER"); row.status:SetPoint("TOP", row.btn, "BOTTOM", 0, -4); row.status:SetWidth(84)
     Tip(row.btn, function(tt)
       tt:AddLine("Professor Thaddeus Paleo", 1, 0.82, 0)
@@ -757,14 +771,14 @@ local function buildAlbum(v, p)
     p.decks[di] = row
   end
   -- the Faire prizes: the featured Legendaries in the game and the 8 Darkmoon Carnival pieces
-  local pl = Text(p, "GameFontNormalSmall", "Faire prizes", "LEFT"); pl:SetPoint("TOPLEFT", 14, -366)
+  local pl = Text(p, "GameFontNormalSmall", "Faire prizes", "LEFT"); pl:SetPoint("TOPLEFT", 14, -338)
   p.prizeText = Text(p, "GameFontDisableSmall", nil, "LEFT"); p.prizeText:SetPoint("LEFT", pl, "RIGHT", 8, 0); p.prizeText:SetWidth(440)
   p.prizes = {}
   local list = {}
   for _, pz in ipairs(F.FEATURED) do if not pz.later then list[#list + 1] = pz end end
   for _, pz in ipairs(F.CARNIVAL) do list[#list + 1] = pz end
   for i, pz in ipairs(list) do
-    local b = CreateFrame("Button", nil, p); b:SetSize(28, 28); b:SetPoint("TOPLEFT", 14 + (i - 1) * 32 + (pz.rarity == 4 and 10 or 0), -384)
+    local b = CreateFrame("Button", nil, p); b:SetSize(28, 28); b:SetPoint("TOPLEFT", 14 + (i - 1) * 32 + (pz.rarity == 4 and 10 or 0), -356)
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexture(TCF.Icon(pz.icon)); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     b.ring = b:CreateTexture(nil, "BACKGROUND"); b.ring:SetPoint("TOPLEFT", -2, 2); b.ring:SetPoint("BOTTOMRIGHT", 2, -2)
     local col = rcol(pz.rarity); b.ring:SetColorTexture(col[1], col[2], col[3], 0.8)
@@ -818,12 +832,13 @@ end
 local function buildCurios(v, p)
   local U = TCF.UI
   local Text, Button, Tip = U.Text, U.Button, U.Tip
-  p.head = Text(p, "GameFontNormal", nil, "LEFT"); p.head:SetPoint("TOPLEFT", 14, -6); p.head:SetWidth(530)
+  -- (1.9.1) everything a little higher, for the switch over the view
+  p.head = Text(p, "GameFontNormal", nil, "LEFT"); p.head:SetPoint("TOPLEFT", 14, -4); p.head:SetWidth(530)
   p.note = Text(p, "GameFontDisableSmall", "Every draw gives a Faire Token, and Lhara pays more for Spares. Lhara never sells tickets.", "LEFT")
-  p.note:SetPoint("TOPLEFT", 14, -24); p.note:SetWidth(530)
+  p.note:SetPoint("TOPLEFT", 14, -21); p.note:SetWidth(530)
 
   -- Spares
-  local sp = U.Panel(p, 536, 46, 0.85); sp:SetPoint("TOPLEFT", 12, -42)
+  local sp = U.Panel(p, 536, 44, 0.85); sp:SetPoint("TOPLEFT", 12, -36)
   p.spText = Text(sp, "GameFontHighlightSmall", nil, "LEFT"); p.spText:SetPoint("LEFT", 12, 0); p.spText:SetWidth(300)
   p.sellAll = Button(sp, "Trade all", 90, 22, function()
     local t, n = TCF:FaireSpareValue(0)
@@ -848,16 +863,16 @@ local function buildCurios(v, p)
   end)
 
   -- cards you're missing
-  local mt = Text(p, "GameFontNormalSmall", "Cards you're missing", "LEFT"); mt:SetPoint("TOPLEFT", 14, -96)
+  local mt = Text(p, "GameFontNormalSmall", "Cards you're missing", "LEFT"); mt:SetPoint("TOPLEFT", 14, -88)
   p.page = 1
-  p.pageText = Text(p, "GameFontDisableSmall", nil, "RIGHT"); p.pageText:SetPoint("TOPRIGHT", -70, -97)
-  p.prev = Button(p, "<", 24, 18, function() p.page = max(1, p.page - 1); p:Update() end); p.prev:SetPoint("TOPRIGHT", -40, -94)
-  p.nextB = Button(p, ">", 24, 18, function() p.page = p.page + 1; p:Update() end); p.nextB:SetPoint("TOPRIGHT", -12, -94)
+  p.pageText = Text(p, "GameFontDisableSmall", nil, "RIGHT"); p.pageText:SetPoint("TOPRIGHT", -70, -89)
+  p.prev = Button(p, "<", 24, 18, function() p.page = max(1, p.page - 1); p:Update() end); p.prev:SetPoint("TOPRIGHT", -40, -86)
+  p.nextB = Button(p, ">", 24, 18, function() p.page = p.page + 1; p:Update() end); p.nextB:SetPoint("TOPRIGHT", -12, -86)
   p.missing = {}
   for i = 1, MISSING_PER_PAGE do
     local col, row = (i - 1) % 8, floor((i - 1) / 8)
     local mc = MiniCard(p, v, 34)
-    mc:SetPoint("TOPLEFT", 26 + col * 66, -116 - row * 76)
+    mc:SetPoint("TOPLEFT", 26 + col * 66, -106 - row * 72)
     mc.price = Text(p, "GameFontHighlightSmall", nil, "CENTER"); mc.price:SetPoint("TOP", mc, "BOTTOM", 0, -2); mc.price:SetWidth(64)
     mc:SetScript("OnClick", function(s)
       local c = s.card
@@ -875,17 +890,17 @@ local function buildCurios(v, p)
     p.missing[i] = mc
   end
   p.noneMissing = Text(p, "GameFontDisableSmall", "You have every card. Spares and re-deals are on the Album page.", "LEFT")
-  p.noneMissing:SetPoint("TOPLEFT", 26, -122)
+  p.noneMissing:SetPoint("TOPLEFT", 26, -112)
 
   -- featured prizes you missed
-  local pt = Text(p, "GameFontNormalSmall", "Featured prizes you missed", "LEFT"); pt:SetPoint("TOPLEFT", 14, -268)
+  local pt = Text(p, "GameFontNormalSmall", "Featured prizes you missed", "LEFT"); pt:SetPoint("TOPLEFT", 14, -248)
   p.pastPage = 1
-  p.pastPageText = Text(p, "GameFontDisableSmall", nil, "RIGHT"); p.pastPageText:SetPoint("TOPRIGHT", -70, -269)
-  p.pastPrev = Button(p, "<", 24, 18, function() p.pastPage = max(1, p.pastPage - 1); p:Update() end); p.pastPrev:SetPoint("TOPRIGHT", -40, -266)
-  p.pastNext = Button(p, ">", 24, 18, function() p.pastPage = p.pastPage + 1; p:Update() end); p.pastNext:SetPoint("TOPRIGHT", -12, -266)
+  p.pastPageText = Text(p, "GameFontDisableSmall", nil, "RIGHT"); p.pastPageText:SetPoint("TOPRIGHT", -70, -249)
+  p.pastPrev = Button(p, "<", 24, 18, function() p.pastPage = max(1, p.pastPage - 1); p:Update() end); p.pastPrev:SetPoint("TOPRIGHT", -40, -246)
+  p.pastNext = Button(p, ">", 24, 18, function() p.pastPage = p.pastPage + 1; p:Update() end); p.pastNext:SetPoint("TOPRIGHT", -12, -246)
   p.past, p.pastList = {}, {}
   for i = 1, PAST_PER_PAGE do
-    local b = CreateFrame("Button", nil, p); b:SetSize(30, 30); b:SetPoint("TOPLEFT", 20 + (i - 1) * 44, -286)
+    local b = CreateFrame("Button", nil, p); b:SetSize(30, 30); b:SetPoint("TOPLEFT", 20 + (i - 1) * 44, -266)
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     b.ring = b:CreateTexture(nil, "BACKGROUND"); b.ring:SetPoint("TOPLEFT", -2, 2); b.ring:SetPoint("BOTTOMRIGHT", 2, -2)
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
@@ -906,13 +921,13 @@ local function buildCurios(v, p)
     p.past[i] = b
   end
   p.nonePast = Text(p, "GameFontDisableSmall", "Nothing here yet. A featured prize you miss comes here once its fortnight has passed, so nothing is gone for good.", "LEFT")
-  p.nonePast:SetPoint("TOPLEFT", 20, -290); p.nonePast:SetWidth(520)
+  p.nonePast:SetPoint("TOPLEFT", 20, -270); p.nonePast:SetWidth(520)
 
   -- card backs
-  local bt = Text(p, "GameFontNormalSmall", "Card backs", "LEFT"); bt:SetPoint("TOPLEFT", 14, -340)
+  local bt = Text(p, "GameFontNormalSmall", "Card backs", "LEFT"); bt:SetPoint("TOPLEFT", 14, -316)
   p.backs = {}
   for i, bk in ipairs(F.BACKS) do
-    local b = CreateFrame("Button", nil, p); b:SetSize(28, 42); b:SetPoint("TOPLEFT", 22 + (i - 1) * 106, -358)
+    local b = CreateFrame("Button", nil, p); b:SetSize(28, 42); b:SetPoint("TOPLEFT", 22 + (i - 1) * 106, -334)
     b.sel = b:CreateTexture(nil, "BACKGROUND"); b.sel:SetTexture(ART .. "card_glow"); b.sel:SetTexCoord(0, 1, 0, V); b.sel:SetBlendMode("ADD")
     b.sel:SetSize(48, 60); b.sel:SetPoint("CENTER"); b.sel:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
     b.pat = tex(b, "ARTWORK", 0, "card_back"); b.pat:SetAllPoints(); b.pat:SetTexCoord(0, 1, 0, V)
@@ -1015,10 +1030,10 @@ end
 local function buildHistory(v, p)
   local U = TCF.UI
   local Text, Button = U.Text, U.Button
-  p.head = Text(p, "GameFontNormalSmall", nil, "LEFT"); p.head:SetPoint("TOPLEFT", 14, -6); p.head:SetWidth(530)
+  p.head = Text(p, "GameFontNormalSmall", nil, "LEFT"); p.head:SetPoint("TOPLEFT", 14, -5); p.head:SetWidth(530)
   p.rows = {}
   for i = 1, HISTORY_ROWS do
-    local r = CreateFrame("Frame", nil, p); r:SetSize(536, 25); r:SetPoint("TOPLEFT", 12, -26 - (i - 1) * 26)
+    local r = CreateFrame("Frame", nil, p); r:SetSize(536, HISTORY_STEP - 1); r:SetPoint("TOPLEFT", 12, -24 - (i - 1) * HISTORY_STEP)
     r.band = r:CreateTexture(nil, "BACKGROUND"); r.band:SetAllPoints()
     r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(20, 20); r.icon:SetPoint("LEFT", 4, 0); r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     r.text = Text(r, "GameFontHighlightSmall", nil, "LEFT"); r.text:SetPoint("LEFT", 30, 0); r.text:SetWidth(360)
