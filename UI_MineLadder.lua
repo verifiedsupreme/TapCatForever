@@ -30,6 +30,13 @@ local function pct(x) return (string.format("%.2f", x * 100):gsub("0+$", ""):gsu
 
 ---------------------------------------------------------------- the page (made once, inside the camp card)
 UM.LADDER_X, UM.LADDER_W = 128, 504
+UM.FIN_BTN_W, UM.FIN_BTN_CHARS = 190, 32   -- the finish button: 176 px of the small font, about 5.4 px a letter
+-- the finish button's text: "Finish: Runed", or the finish's name alone when that would not fit ("Frosted Obsidian Sheen II")
+function UM.FinishButtonText(name)
+  local t = "Finish: " .. (name or "none")
+  if #t <= UM.FIN_BTN_CHARS or not name then return t end
+  return name
+end
 UM.LADDER_BAR_W = 248
 UM.LADDER_STARS = 10      -- stars drawn in the row (past that: "+13")
 UM.LADDER_MILESTONES = 3
@@ -120,11 +127,18 @@ function UM.BuildLadderPage(v)
     L.starBars[k] = b
   end
   L.finLine = lineText(L, -194, "GameFontDisableSmall")
-  L.finLine:SetWidth(UM.LADDER_W - 150)
-  L.finBtn = U.Button(f, "Finish: none", 144, 16, function() UM.LadderFinish(); TCF:PlaySound("click") end)
+  L.finLine:SetWidth(UM.LADDER_W - UM.FIN_BTN_W - 6)
+  -- (final review) the small font and 190 px: a Journal page's finish ("Frosted Obsidian Sheen II") spilled past 144
+  L.finBtn = U.Button(f, "Finish: none", UM.FIN_BTN_W, 16, function() UM.LadderFinish(); TCF:PlaySound("click") end)
+  if L.finBtn.SetNormalFontObject then
+    L.finBtn:SetNormalFontObject("GameFontNormalSmall"); L.finBtn:SetHighlightFontObject("GameFontHighlightSmall")
+    if L.finBtn.SetDisabledFontObject then L.finBtn:SetDisabledFontObject("GameFontDisableSmall") end
+  end
   L.finBtn:SetPoint("TOPRIGHT", 0, -192)
   U.Tip(L.finBtn, function(tt)
     tt:AddLine("Pick finish", 1, 0.82, 0)
+    local worn = UM.v and UM.v.m and MN.WornFinish(UM.v.m.sv)
+    if worn then tt:AddLine("Wearing: " .. worn.name .. ".", 0.8, 0.8, 0.8, true) end
     tt:AddLine("A look for your pick, drawn on it while your cat digs. Every 3 Forge Stars past 20 bring a new one, and so does the third full curio set of a Claim Journal page. Click to wear the next one you have.", 1, 1, 1, true)
   end)
   -- the Claim Journal (a short line until the Journal comes)
@@ -301,12 +315,12 @@ function UM.RefreshLadder(on)
   local nextAt = MN.NextFinishAt(total)
   local nf = MN.Finish(unlocked + 1)
   if total < MN.STAR_CAP then
-    setText(L.finLine, string.format("Each star +1%% power, to +%d%%. Then a pick finish every 3 stars.", MN.STAR_CAP))
+    setText(L.finLine, string.format("Each star +1%% power, to +%d%%. Then a finish every 3 stars.", MN.STAR_CAP))
   else
-    setText(L.finLine, string.format("Next pick finish at %d stars: %s.", nextAt, nf.name))
+    setText(L.finLine, string.format("Next finish at %s stars: %s.", TCF.Commas(nextAt), nf.name))
   end
   local worn = MN.WornFinish(sv)
-  L.finBtn:SetText("Finish: " .. (worn and worn.name or "none"))
+  L.finBtn:SetText(UM.FinishButtonText(worn and worn.name))
   local _, nj = MN.FinishesAll(sv)
   L.finBtn:SetEnabled(unlocked + nj > 0)
   -- the Claim Journal (v2, step 7: UI_MineJournal.lua fills it, with its Open button)

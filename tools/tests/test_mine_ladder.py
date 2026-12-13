@@ -432,11 +432,22 @@ def check(seed, load_addon):
         _out[#_out + 1] = "lbar\t" .. (L.whetBar.text:GetText() or "")
         _out[#_out + 1] = "lwide\t" .. (L.mBar.text:GetText() or "")
         _out[#_out + 1] = "lshort\t" .. (L.starLine:GetText() or "")
-        _out[#_out + 1] = "lshort\t" .. (L.finLine:GetText() or "")
+        _out[#_out + 1] = "lfin\t" .. (L.finLine:GetText() or "")
         _out[#_out + 1] = "lline\t" .. (L.journalLine:GetText() or "")
         for k = 1, #L.ms do if L.ms[k]:IsShown() then _out[#_out + 1] = "lline\t" .. (L.ms[k]:GetText() or "") end end
       end
       grab()
+      -- (final review) the finish button's text for every star finish to round 40 and every Journal page's finish to
+      -- its 36th round, and the line beside it far on
+      for n = 1, 400 do _out[#_out + 1] = "lfbtn\t" .. U.FinishButtonText(MN.Finish(n).name) end
+      for pg = 1, 14 do
+        for fr = 0, 36 do
+          local d = MN.JournalFinishDef("j:" .. MN.PageKey(pg, fr))
+          if d then _out[#_out + 1] = "lfbtn\t" .. U.FinishButtonText(d.name) end
+        end
+      end
+      ck(U.FinishButtonText(nil) == "Finish: none" and U.FinishButtonText("Runed") == "Finish: Runed", "the finish button's text")
+      _out[#_out + 1] = "lfin\t" .. string.format("Next finish at %s stars: %s.", T.Commas(1523), MN.Finish(400).name)
       local keep = { pick = sv.up.pick, stars = sv.stars, anvil = sv.camp.anvil }
       sv.up.pick, sv.stars, sv.camp.anvil = 1, {}, 0; bump(); grab()
       sv.up.pick = 3; grab()
@@ -553,7 +564,12 @@ def check(seed, load_addon):
             assert est_width(t) * 10 / 12 <= 354, "a Forge Stars line fits its 354 px: %r is about %.0f" % (t, est_width(t) * 10 / 12)
         elif kind == "lline":
             assert est_width(t) * 10 / 12 <= 504, "a Pick Ladder line fits its 504 px: %r is about %.0f" % (t, est_width(t) * 10 / 12)
-    assert {"ltitle", "lnote", "lbar", "lwide", "lshort", "lline"} <= seen, seen
+        elif kind == "lfin":
+            assert est_width(t) * 10 / 12 <= 308, "the finish line fits its 308 px: %r is about %.0f" % (t, est_width(t) * 10 / 12)
+        elif kind == "lfbtn":
+            assert est_width(t) * 10 / 12 <= 176, "the finish button's text fits its 190 px: %r is about %.0f" % (t, est_width(t) * 10 / 12)
+    assert {"ltitle", "lnote", "lbar", "lwide", "lshort", "lline", "lfin", "lfbtn"} <= seen, seen
+    assert any(k == "lfbtn" and t.startswith("Frosted Obsidian Sheen") for k, t in rows), "the Journal's finishes are measured"
     # player text: no exclamation marks, no em dashes, test mode never named, no removed feature
     for name in ("MineLadder.lua", "UI_MineLadder.lua"):
         text = open(os.path.join(ROOT, name), encoding="utf-8").read()
