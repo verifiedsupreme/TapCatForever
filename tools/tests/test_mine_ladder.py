@@ -509,7 +509,11 @@ def check(seed, load_addon):
       ------------------------------------------------ 11. the test boosts
       T.db.mine = MN.SaveDefaults(SEEDVAL); T:MineForget()
       sv = T:MineState(); m = T:Miner()
-      m:Teleport(80, 3)
+      -- (final review) a spot with rock under it: over a cave the cat falls on and layer 3 is not reached yet (world 8552)
+      local c3 = 3
+      while c3 < 400 and not (m.claim:LayerAt(80, c3) == 3 and MN.Solid(m.claim:Cell(81, c3))) do c3 = c3 + 1 end
+      m:Teleport(80, c3)
+      ck(not m:Busy() and sv.reached[3], "the cat stands in layer 3 at column " .. c3)
       ck(T:TestBoost("minemastery5") and MN.LayerMastery(sv, 3) == 5, "boost: +5 Mastery ranks here")
       ck(T:TestBoost("minemasteryall") and MN.LayerMastery(sv, 1) == 20 and MN.LayerMastery(sv, 3) == 20, "boost: Mastery 20 in every layer reached")
       ck(T:TestBoost("minemasteryreset") and next(sv.mastery) == nil, "boost: Mastery reset")
