@@ -664,8 +664,10 @@ local function headLine(sv, tab, m)
   elseif tab == "picks" then
     local up = sv.up
     local p = MN.Pick(up.pick) or MN.PICKS[1]
+    -- (final review) the power the side panel shows: here, with this layer's Mastery
+    local Lh = max(1, m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 0)
     return string.format("Your pick: %s, power %s, Whetstone %d of %d. Picks are made at the Smelter.", p.name,
-      UM.PowerText(m:Power()), up.whet, MN.N.WHET_MAX)
+      UM.PowerText(m:Power(Lh)), up.whet, MN.N.WHET_MAX)
   elseif tab == "ladder" then
     return "The Pick Ladder: something always comes next."
   elseif tab == "upgrades" then

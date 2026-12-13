@@ -607,6 +607,20 @@ def check(seed, load_addon):
       frame(0.05); U.RefreshPanel()
       ck(v.pickName:GetText() == "Miner's Pick", "the pick card follows")
       ck((c.head:GetText() or ""):find("Your pick: Miner's Pick", 1, true), "the Picks tab's head line")
+      -- (final review) the same power as the side panel's pick line (with this layer's Mastery)
+      do
+        local m0 = T:Miner()
+        local L0 = math.max(1, m0.r >= 0 and m0.claim:LayerAt(m0.r, m0.c) or 0)
+        local mast0 = sv.mastery and sv.mastery[L0]
+        sv.mastery = sv.mastery or {}
+        sv.mastery[L0] = MN.MASTERY_AT[5]
+        U.RefreshCamp(); U.RefreshPanel()
+        local ph = (c.head:GetText() or ""):match("power ([%d%.,]+),")
+        local pp = (v.pickSub:GetText() or ""):match("power ([%d%.,]+),")
+        ck(ph and ph == pp, "one power in both places: " .. tostring(ph) .. " / " .. tostring(pp))
+        sv.mastery[L0] = mast0
+        U.RefreshCamp(); U.RefreshPanel()
+      end
       -- Decor: the slots and Place
       U.CampTab("decor")
       ck(c.slots[1]:IsShown() and c.slots[5].lock:IsShown() and not c.slots[4].lock:IsShown(), "16 slots, 4 open in a tent")

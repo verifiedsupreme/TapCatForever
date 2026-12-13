@@ -982,7 +982,7 @@ MN.CAMP = {
       cost = { mn_rough = 60, mn_clay = 40 } },
     { name = "Brick Furnace", art = "furnace_brick", about = "Smelts Silver, Iron, Steel, Gold, Mithril and Truesilver Bars.",
       cost = { mn_brick = 300, mn_coarse = 150, mn_bar_bronze = 20 } },
-    { name = "Dwarven Forge", art = "forge", about = "Smelts Thorium, Sulfuron and Elementium Bars, for the deepest picks.",
+    { name = "Dwarven Forge", art = "forge", about = "Smelts Thorium, Sulfuron, Elementium and every Deep's bars.",
       cost = { mn_brick = 500, mn_solid = 300, mn_bar_mithril = 100, mn_brimstone = 20 } } } },
   { key = "kiln", name = "Kiln", start = 0, levels = {
     { name = "Kiln", art = "kiln", about = "Fires Bricks, Glass and Kobold Candles.", cost = { mn_clay = 80, mn_rough = 40 } },
