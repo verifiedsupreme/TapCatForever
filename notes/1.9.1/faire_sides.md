@@ -14,10 +14,11 @@ you back to your quests, and the ticket in the window's header opens the Faire a
 Faire Bounties are called Daily Quests again: the same quests, the same TapCoins and Prize Tickets and the same
 reroll. Silas's Purse, Yebb's Time-Lock Coffer, the Faire Week punch card, the Ticket Jar and Silas's old pouches
 moved to the Faire's new first page, the Ticket Booth, and one line under your daily quests shows how far the
-Purse is and takes you there.
+Purse is and takes you there. On the Professions tab, clicking the tab again while the Fargodeep Claim is open
+takes you back to the Professions page, like its Back button.
 
 (Short What's new line: "The Quests tab has two sides: your quests, and the Darkmoon Faire with its new Ticket
-Booth. Faire Bounties are Daily Quests again.")
+Booth. Faire Bounties are Daily Quests again. Clicking the Professions tab again leaves the Fargodeep Claim.")
 
 ## What changed
 ### The switch (UI_Faire.lua, `TCF.UI.FaireSwitch`)
@@ -27,7 +28,9 @@ Booth. Faire Bounties are Daily Quests again.")
   purple for the Faire, a gold edge); the other is dim.
 - The Faire half glows while you are on the Quests side and something waits at the Faire (`TCF:FaireWaiting()`):
   a Deck Box, a coffer that is Ripe or Golden, Sayge's free Reading, 50 tickets or more (a Spread of Five), or a
-  banner the Table hasn't shown. Its tooltip lists what waits. The header ticket keeps its own rule (50 tickets or
+  banner the Table hasn't shown. Its tooltip lists what waits. While it glows the half keeps a purple fill, gold
+  words and its ticket in colour with a pulsing gold edge, and a soft gold halo sits behind it on the switch (just
+  6 px round the half), so it reads as "come here" rather than washed out. The header ticket keeps its own rule (50 tickets or
   a new banner), so it doesn't glow every day for the free Reading.
 - The Faire side (`win.faireView`) now starts 38 px down the page, under the switch, instead of covering the page.
   The Quests side is its own frame (`win.questSide`, UI.lua) and hides while the Faire shows.
@@ -67,9 +70,10 @@ Booth. Faire Bounties are Daily Quests again.")
   (FaireBounties.lua, `db.faire.bounty`). The old 1.8.0 and 1.9.0 notes, the CHANGELOG and the held 1.9.0 What's
   new still say Faire Bounties; they describe those versions.
 - Under the dailies one purple line (`win.purseLine`, `TCF.UI.PurseLine`): "Silas's Purse: 0 of 3. Finish all
-  three for 20 more tickets." (the tickets are `F.PURSE_TICKETS`), "Silas's Purse: 3 of 3, given today. The next
-  one comes after the daily reset." once given, and, when Yebb's coffer is Ripe or Golden, "Yebb's coffer is Ripe
-  and ready to open at the Ticket Booth." in gold with a soft gold glow. "Ticket Booth >" opens the Booth. The
+  three for 20 more tickets." (the tickets are `F.PURSE_TICKETS`), "Silas's Purse: 3 of 3, given today. Back after
+  the reset." once given, and, when Yebb's coffer is Ripe or Golden, "Yebb's coffer is Ripe. Open it at the Ticket
+  Booth." in gold with a soft gold glow. The line is one line of 356 px with no word wrap, so every text stays
+  within 60 characters (the test checks each state). "Ticket Booth >" opens the Booth. The
   Purse's swell and a rerolled quest's flash play on this line now.
 - The layout: the switch (y -4 to -36), Daily Quests (-42), three rows (-64, -126, -188), the Purse line (-250),
   Weekly Quest (-284), the weekly row (-306), Weekly Commissions (-368), the help line at the bottom. The purple
@@ -94,7 +98,7 @@ Booth. Faire Bounties are Daily Quests again.")
   - the top row is 6 px tighter (sub tabs at -6, tickets at -36, "Deal for" at -32; the pages start at 58, was 64)
   - Sayge's Table: the Ticket Jar line and the old pouches button moved to the Booth
   - Odds: rows 52 apart (was 54); the Spread and Deck Box footnote is a tooltip on the page's title and on the
-    long-run line (with the long-run line in it too)
+    long-run line (with the long-run line in it too, read with `GetText`)
   - Album: deck rows 74 high and 78 apart (was 80 and 84), the prizes 28 px higher
   - Lhara's Curios: everything 10 to 24 px higher, the missing cards' rows 72 apart (was 76)
   - History: 14 rows 24 apart (was 26), so a page still holds 14
