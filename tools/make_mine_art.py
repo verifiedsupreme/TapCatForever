@@ -20,7 +20,11 @@ copied as they are (wall_10, the old Ragnaros chamber's lavafalls, is the Firelo
 is the old ragnaros.tga's first frame with his eyes shut and his hammer resting, asleep (a place to visit, never
 a fight); two decor pieces (the Ember Brazier and the Firelord's Sigil) are drawn new.
 
-(v2, step 5) The Deeps' five themes: tiles_d1 to tiles_d5 and wall_d1 to wall_d5 are recoloured from the mine's own
+(1.9.1) The scrolling background (the mine redesign M1): the layers' and the Deeps' walls (wall_1 to wall_9, wall_d1 to wall_d5,
+now 512 x 512 with openings), their far layers, the surface's two strips and the decor atlas are drawn by
+tools/mine_backdrop_art.py (--backdrop); the old Deepdelve walls are kept only for the Firelord's Seal (wall_10).
+
+(v2, step 5) The Deeps' five themes: tiles_d1 to tiles_d5 (and, until 1.9.1, wall_d1 to wall_d5) are recoloured from the mine's own
 tiles and walls (proposal 2.1): the Obsidian Deeps from tiles_6 (the old Deepdelve obsidian vein for its ore), darkened
 to a purple black; the Crystal Hollows from tiles_5 in blue, with the old Deepdelve crystal.tga as its Power Crystal;
 the Titan Vaults from tiles_4 in pale vault stone; the Earthen Halls from tiles_3 in moss green; the Elemental Rift
@@ -31,7 +35,9 @@ the chest and the Coal seam keep theirs. The tint that deepens each time a theme
 
 usage: python3 tools/make_mine_art.py [work_dir] -> Art/mine/<name>.tga
        python3 tools/make_mine_art.py --ring -> Art/mine/dig_ring.tga only
-       python3 tools/make_mine_art.py --deeps -> Art/mine/tiles_d1..d5.tga and wall_d1..d5.tga only
+       python3 tools/make_mine_art.py --deeps -> Art/mine/tiles_d1..d5.tga only
+       python3 tools/make_mine_art.py --backdrop -> (1.9.1) the scrolling background (tools/mine_backdrop_art.py): wall_1..9 and
+           wall_d1..d5 (512 x 512, with openings), far_1..9 and far_d1..d5 (512 x 256), sky_far and sky_near (1024 x 128), backdeco
        python3 tools/make_mine_art.py --ladder -> (v2, step 6) the marker sign into props.tga, the Deep Anvil and the
            Assay Office into camp_build.tga, and pick_edge.tga, pick_runes.tga, pick_stars.tga
        python3 tools/make_mine_art.py --journal -> (v2, step 7) curios.tga, wonders.tga, old_curio.tga (tools/mine_journal_art.py),
@@ -122,7 +128,8 @@ OLD_ATLAS = {
 OLD_PROPS = ["ladder", "cart", "cage", "shaft", "bedrock", "rock", "ore", "gem",
              "sulfuron", "rail", "hover", "dot", "glint", "dash", "warn", "loot"]
 # copied as they are: (old file, new name)
-COPY = [("Art/deepdelve/wall_%d.tga" % i, "wall_%d" % i) for i in range(1, 11)] + [
+# (1.9.1) only the Firelord's Seal's wall (wall_10) is the old one now: the layers' walls are tools/mine_backdrop_art.py's
+COPY = [("Art/deepdelve/wall_10.tga", "wall_10")] + [
     ("Art/deepdelve/cracks.tga", "cracks"), ("Art/deepdelve/cat_helm.tga", "cat_helm"),
     ("Art/deepdelve/pick_handle.tga", "pick_handle"), ("Art/deepdelve/pick_head.tga", "pick_head"),
     ("Art/deepdelve/liquid.tga", "liquid"),
@@ -1018,8 +1025,8 @@ def deeps_art(out):
                 sheet.paste(tile, ((i % 8) * 64, (i // 8) * 64))
                 i += 1
         write_tga(sheet, os.path.join(out, "tiles_d%d.tga" % t))
-        write_tga(wall_recolour(mine("wall_%d" % srcL), pal), os.path.join(out, "wall_d%d.tga" % t))
-        n += 2
+        n += 1
+    # (1.9.1) the Deeps' walls are drawn with the backdrop now (tools/mine_backdrop_art.py, --backdrop)
     return n
 
 
@@ -1097,6 +1104,18 @@ def town_art(work, out):
     return 2
 
 
+def backdrop_art(out):
+    """(1.9.1) the scrolling background: the walls, the far layers, the surface strips and the decor (tools/mine_backdrop_art.py)"""
+    import mine_backdrop_art as BD
+    n = 0
+    for name, im in BD.all_art().items():
+        w, h = im.size
+        assert w & (w - 1) == 0 and h & (h - 1) == 0, name + " is not a power of two"
+        write_tga(im, os.path.join(out, name + ".tga"))
+        n += 1
+    return n
+
+
 def main():
     if "--town" in sys.argv:
         out = os.path.join(ROOT, "Art", "mine")
@@ -1117,6 +1136,9 @@ def main():
     if "--sky" in sys.argv:
         write_tga(sky_without_mouth(), os.path.join(ROOT, "Art", "mine", "sky.tga"))
         print("mine art: sky.tga")
+        return
+    if "--backdrop" in sys.argv:
+        print("mine art:", backdrop_art(os.path.join(ROOT, "Art", "mine")), "backdrop files")
         return
     if "--ring" in sys.argv:
         out = os.path.join(ROOT, "Art", "mine")
@@ -1190,6 +1212,7 @@ def main():
     n += pick_finish_art(out)
     n += deeps_art(out)
     n += journal_art(work, out)
+    n += backdrop_art(out)
     print("mine art:", n, "files in", out)
 
 
