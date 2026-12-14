@@ -83,7 +83,13 @@ function TCF.UI.AbilityTrainAllState(class)
   local plan, total, learns, ranks = T:AbilityTrainPlan(class, T.db.coins or 0)
   local st = { count = #steps, label = "Train all (" .. #steps .. ")", enabled = #plan > 0, total = total, learns = learns, ranks = ranks }
   if #steps == 0 then
-    st.tip = "Nothing new to learn or train at this level. New ranks come as your cat levels up."
+    -- nothing more at any level (always true at level 60): no promise of more to come
+    local more = false
+    for _, ab in ipairs(T.ABILITIES[class] or {}) do
+      if T:AbilityNextRank(class, ab.key) then more = true; break end
+    end
+    st.tip = more and "Nothing new to learn or train at this level. New ranks come as your cat levels up."
+      or "Every ability is at its highest rank."
   elseif #plan == 0 then
     -- only an ability's next step can come first: the cheapest of those
     local first
@@ -110,7 +116,9 @@ TCF.UI.Builders.abilities = function(page, win)
     local class = TCF.db.class
     local st = U.AbilityTrainAllState(class)
     if not st.enabled or not st.question then return end
-    U.FaireConfirm(st.question, function() TCF:TrainAllAbilities(class) end)
+    -- Yes buys at most what the question named, even if TapCoins came in while the box was open
+    local total = st.total
+    U.FaireConfirm(st.question, function() TCF:TrainAllAbilities(class, total) end)
   end)
   trainAll:SetPoint("TOPRIGHT", -16, -12)
   U.Tip(trainAll, function(tt)

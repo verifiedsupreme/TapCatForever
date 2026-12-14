@@ -387,10 +387,14 @@ function TCF.AbilityPlanText(learns, ranks, verbs)
 end
 
 -- Train all: learns and trains everything the TapCoins allow now, cheapest first, with one chat line.
+-- maxCoins caps the spend: the page passes the total its Yes / No box named, so TapCoins that come in
+-- while the box is open (taps, Adventure) never buy more than the player agreed to.
 -- Returns abilities learned, ranks trained and the TapCoins spent.
-function TCF:TrainAllAbilities(class)
+function TCF:TrainAllAbilities(class, maxCoins)
   class = class or self.db.class
-  local steps, total, learns, ranks = self:AbilityTrainPlan(class, self.db.coins or 0)
+  local budget = self.db.coins or 0
+  if tonumber(maxCoins) then budget = min(budget, max(0, tonumber(maxCoins))) end
+  local steps, total, learns, ranks = self:AbilityTrainPlan(class, budget)
   if #steps == 0 then return 0, 0, 0 end
   local cd = self:CD(class)
   local spent = 0
@@ -508,6 +512,9 @@ local function joinAnd(list)
   if #list <= 1 then return list[1] or "" end
   return table.concat(list, ", ", 1, #list - 1) .. " and " .. list[#list]
 end
+-- A rank that opens with earlier ranks still untrained reads "Heroic Strike (up to Rank 3)": ranks are
+-- trained one at a time, so the page offers Rank 2 first. A cat you aren't playing (an expedition
+-- levelled it) is told to switch to it, since the page shows the cat you play.
 function TCF:AbilityLevelText(class, level)
   local trains, learns = {}, {}
   for _, ab in ipairs(TCF.ABILITIES[class] or {}) do
@@ -516,7 +523,9 @@ function TCF:AbilityLevelText(class, level)
       if ab.level == level then learns[#learns + 1] = ab.name end
     else
       for r = cur + 1, #ab.ranks do
-        if ab.ranks[r].level == level then trains[#trains + 1] = string.format("%s (Rank %d)", ab.name, r) end
+        if ab.ranks[r].level == level then
+          trains[#trains + 1] = string.format(r == cur + 1 and "%s (Rank %d)" or "%s (up to Rank %d)", ab.name, r)
+        end
       end
     end
   end
@@ -527,8 +536,10 @@ function TCF:AbilityLevelText(class, level)
   elseif #trains > 0 then what = "train " .. joinAnd(trains)
   else what = "learn " .. joinAnd(learns) end
   local them = (#trains + #learns) == 1 and "it" or "them"
-  local verb = #trains > 0 and "train" or "learn"
-  return string.format("Your %s cat can now %s. Open the Abilities page to %s %s.", cl, what, verb, them)
+  local verb = (#trains > 0 and #learns > 0) and "train and learn" or (#trains > 0 and "train" or "learn")
+  local open = class == self.db.class and "Open the Abilities page"
+    or string.format("Switch to your %s cat and open the Abilities page", cl)
+  return string.format("Your %s cat can now %s. %s to %s %s.", cl, what, open, verb, them)
 end
 function TCF:AbilityLevelNotice(class, level)
   local text = self:AbilityLevelText(class, level)

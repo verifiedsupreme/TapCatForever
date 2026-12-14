@@ -352,6 +352,16 @@ for seedCoins = 1, 3 do
     ok(not nr or c > T.db.coins, "nothing left that the TapCoins buy: " .. ab.key)
   end
 end
+-- a cap on the spend (the TapCoins the Yes / No box named): the same plan as with only that many TapCoins
+cd = freshCat(W, 60)
+T.db.coins = 100000
+local capPlan, capTotal = T:AbilityTrainPlan(W, 2830)
+local l2, r2, sp2 = T:TrainAllAbilities(W, capTotal)
+ok(sp2 == capTotal and T.db.coins == 100000 - capTotal and l2 + r2 == #capPlan, "Train all stops at the cap: " .. tostring(sp2) .. " of " .. capTotal)
+cd = freshCat(W, 60)
+T.db.coins = 100
+local l3, r3, sp3 = T:TrainAllAbilities(W, 5000)
+ok(sp3 <= 100 and T.db.coins == 100 - sp3, "the cap never lets it spend more than there is: " .. tostring(sp3))
 ok(T.AbilityPlanText(1, 3) == "3 ranks and 1 ability" and T.AbilityPlanText(1, 3, true) == "Train 3 ranks and learn 1 ability" and T.AbilityPlanText(2, 0, true) == "Learn 2 abilities", "plan words")
 return "learn, train, refusals and Train all"
 '''
@@ -668,7 +678,10 @@ local function checkPage(class, level, coins, layout)
   local tl = tipLines(A.trainAll)
   for _, l in ipairs(tl) do plain(l, "Train all tooltip") end
   if #plan > 0 then ok(tl[2]:find("cheapest first", 1, true) and tl[2]:find(T.Commas(total) .. " TapCoins.", 1, true), "Train all tooltip: " .. tostring(tl[2]))
-  elseif #steps == 0 then ok(tl[2]:find("Nothing new", 1, true), "nothing to train: " .. tostring(tl[2]))
+  elseif #steps == 0 then
+    local more = false
+    for _, ab in ipairs(T.ABILITIES[class]) do if T:AbilityNextRank(class, ab.key) then more = true end end
+    ok(tl[2] == (more and "Nothing new to learn or train at this level. New ranks come as your cat levels up." or "Every ability is at its highest rank."), "nothing to train: " .. tostring(tl[2]))
   else ok(tl[2]:find("You need", 1, true), "short: " .. tostring(tl[2])) end
   local list = T.ABILITIES[class]
   for i, r in ipairs(A.rows) do
@@ -764,6 +777,45 @@ plain(asked and asked.text, "the question")
 ok(T.db.coins == 3000, "nothing bought before Yes")
 StaticPopupDialogs.TAPCATFOREVER_FAIRE.OnAccept(asked, asked.data)
 ok(T.db.coins == 3000 - total and total > 0, "Yes buys the plan: " .. total)
+-- TapCoins that come in while the box is open buy nothing more than the question named
+for _, class in ipairs({ "SHAMAN", "WARRIOR" }) do
+  T:SetClass(class)
+  freshCat(class, class == "WARRIOR" and 60 or 30)
+  T.db.coins = 3000
+  win:SelectTab(3); win:Refresh()
+  local plan2, total2, l2, r2 = T:AbilityTrainPlan(class, 3000)
+  local want = {}
+  for _, st in ipairs(plan2) do want[st.ab.key] = st.rank end
+  asked = nil
+  A.trainAll.scripts.OnClick(A.trainAll)
+  ok(asked and asked.text == string.format("%s for %s TapCoins?", T.AbilityPlanText(l2, r2, true), T.Commas(total2)), "the question: " .. tostring(asked and asked.text))
+  T.db.coins = 3000 + 60000
+  StaticPopupDialogs.TAPCATFOREVER_FAIRE.OnAccept(asked, asked.data)
+  ok(T.db.coins == 63000 - total2, "TapCoins that came in buy nothing more: " .. class .. " spent " .. (63000 - T.db.coins) .. " of " .. total2)
+  for _, ab in ipairs(T.ABILITIES[class]) do ok(T:AbilityRank(class, ab.key) == (want[ab.key] or 0), "exactly the plan: " .. class .. " " .. ab.key) end
+  -- and fewer TapCoins than asked: it buys what they still allow, never going below zero
+  freshCat(class, class == "WARRIOR" and 60 or 30)
+  T.db.coins = 3000
+  win:Refresh()
+  asked = nil
+  A.trainAll.scripts.OnClick(A.trainAll)
+  T.db.coins = 500
+  StaticPopupDialogs.TAPCATFOREVER_FAIRE.OnAccept(asked, asked.data)
+  ok(T.db.coins >= 0 and T.db.coins < 500, "fewer TapCoins: buys less: " .. T.db.coins)
+end
+-- Train all's tooltip with nothing left: below 60 more ranks come later; at the top nothing does
+T:SetClass("ROGUE")
+freshCat("ROGUE", 40)
+T:AbilityTrainForLevel("ROGUE")
+T.db.coins = 10000000
+win:Refresh()
+local tl = tipLines(A.trainAll)
+ok(A.trainAll:GetText() == "Train all (0)" and A.trainAll.enabled == false and tl[2] == "Nothing new to learn or train at this level. New ranks come as your cat levels up.", "level 40, all trained: " .. tostring(tl[2]))
+freshCat("ROGUE", 60)
+T:AbilityTrainForLevel("ROGUE")
+win:Refresh()
+tl = tipLines(A.trainAll)
+ok(A.trainAll:GetText() == "Train all (0)" and A.trainAll.enabled == false and tl[2] == "Every ability is at its highest rank.", "level 60, all at the top: " .. tostring(tl[2]))
 -- a row's button learns, then trains
 T:SetClass("WARRIOR")
 cd = freshCat("WARRIOR", 60)
@@ -797,13 +849,22 @@ ok(cd.level == 16 and #l == 1 and l[1]:find("Your Warrior cat can now train Hero
 n0 = #_chat
 T:LevelUp("WARRIOR")
 ok(cd.level == 17 and #notices(n0) == 0, "level 17: nothing new, no line")
--- several at once, and one to learn
+-- several at once, and one to learn (a cat that kept up with its training)
 cd.level = 39
 cd.abilities.exe = true
+cd.abilityRanks.hs, cd.abilityRanks.rend, cd.abilityRanks.exe = 5, 4, 2
 n0 = #_chat
 T:LevelUp("WARRIOR")
 l = notices(n0)
-ok(#l == 1 and l[1]:find("Your Warrior cat can now train Heroic Strike (Rank 6), Rend (Rank 5) and Execute (Rank 3), and learn Mortal Strike. Open the Abilities page to train them.", 1, true), "level 40: " .. tostring(l[1]))
+ok(#l == 1 and l[1]:find("Your Warrior cat can now train Heroic Strike (Rank 6), Rend (Rank 5) and Execute (Rank 3), and learn Mortal Strike. Open the Abilities page to train and learn them.", 1, true), "level 40: " .. tostring(l[1]))
+plain(l[1], "level-up line")
+-- earlier ranks never trained: the page offers Rank 2 first, so the line says "up to"
+cd = freshCat("WARRIOR", 55)
+cd.abilities.hs, cd.abilities.exe = true, true
+n0 = #_chat
+T:LevelUp("WARRIOR")
+l = notices(n0)
+ok(#l == 1 and l[1]:find("Your Warrior cat can now train Heroic Strike (up to Rank 8) and Execute (up to Rank 5). Open the Abilities page to train them.", 1, true), "level 56, untrained: " .. tostring(l[1]))
 plain(l[1], "level-up line")
 -- learning only
 freshCat("WARRIOR", 23)
@@ -814,7 +875,7 @@ p.abilities.sor, p.abilities.hl, p.abilities.judge, p.abilities.hoj = true, true
 n0 = #_chat
 T:AddClassXP("PALADIN", T.XPForLevel(9))
 l = notices(n0)
-ok(p.level == 10 and #l == 1 and l[1]:find("Your Paladin cat can now train Judgement (Rank 2) and learn Devotion Aura. Open the Abilities page to train them.", 1, true), "an expedition's level: " .. tostring(l[1]))
+ok(p.level == 10 and #l == 1 and l[1]:find("Your Paladin cat can now train Judgement (Rank 2) and learn Devotion Aura. Switch to your Paladin cat and open the Abilities page to train and learn them.", 1, true), "an expedition's level: " .. tostring(l[1]))
 -- the chat setting
 T.db.ui.chat = false
 local p2 = freshCat("PALADIN", 13)
@@ -828,10 +889,12 @@ return "ok"
 
 ACH = r'''
 local a = T.CLASS_ACH_BY_ID.c_ranks
-ok(a and a.name == "Trained to the Whiskers" and a.coins == 40 and a.chest == "heroic" and a.stat == "ranks", "the achievement")
+ok(a and a.name == "Trained to the Whiskers" and a.coins == 5 and a.chest == "heroic" and a.stat == "ranks", "the achievement")
+-- learning every ability isn't "Fully Trained" any more: same id, a new name
+ok(T.CLASS_ACH_BY_ID.c_abil.name == "Every Trick in the Book", "c_abil's name: " .. T.CLASS_ACH_BY_ID.c_abil.name)
 local pos = {}
 for i, x in ipairs(T.CLASS_ACHIEVEMENTS) do pos[x.id] = i end
-ok(pos.c_ranks == pos.c_abil + 1, "right after Fully Trained")
+ok(pos.c_ranks == pos.c_abil + 1, "right after Every Trick in the Book")
 for _, cl in ipairs(T.CLASSES) do
   ok(T:ClassAchGoal(a, cl.key) == #T.ABILITIES[cl.key], "goal: every ability of " .. cl.key)
   ok(T:ClassAchDesc(a, cl.key) == "Train every ability of this class to its highest rank.", "desc")
@@ -854,7 +917,7 @@ ok(not T:ClassAchEarned(M, "c_ranks"), "not earned one rank short")
 cd.abilityRanks.fb = 11
 local c0, h0 = T.db.coins, T:ChestsOf("heroic", M)
 T:CheckAchievements()
-ok(T:ClassAchEarned(M, "c_ranks") and T.db.coins == c0 + 40, "earned at the top: +40 TapCoins")
+ok(T:ClassAchEarned(M, "c_ranks") and T.db.coins == c0 + 5, "earned at the top: +5 TapCoins")
 ok(T:ChestsOf("heroic", M) == h0 + 1, "a Heroic Cache in the Mage's bag")
 -- single-rank abilities count once learned
 local W = "WARRIOR"

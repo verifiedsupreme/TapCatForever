@@ -39,8 +39,10 @@ TCF.CLASS_ACHIEVEMENTS = {
   { id = "c_dungall",  name = "Every Dungeon Door",    stat = "dungeons",   goal = "all", coins = 40, chest = "dungeon", icon = "INV_Misc_Key_10" },
   { id = "c_raid1",    name = "Raid Debut",            stat = "raids",      goal = 1,  coins = 30, chest = "raid",    icon = "INV_Misc_Key_14" },
   { id = "c_raidall",  name = "Raid Conqueror",        stat = "raids",      goal = "all", coins = 60, chest = "raid", icon = "Spell_Shadow_AbominationExplosion" },
-  { id = "c_abil",     name = "Fully Trained",         stat = "abilities",  goal = "all", coins = 25, chest = "strong", icon = "INV_Misc_Book_09" },
-  { id = "c_ranks",    name = "Trained to the Whiskers", stat = "ranks",    goal = "all", coins = 40, chest = "heroic", icon = "INV_Misc_Book_11" },   -- (1.9.1)
+  -- (1.9.1) c_abil was "Fully Trained" until 1.9.1: learning every ability no longer means fully trained
+  { id = "c_abil",     name = "Every Trick in the Book", stat = "abilities", goal = "all", coins = 25, chest = "strong", icon = "INV_Misc_Book_09" },
+  -- (1.9.1) 5 TapCoins keeps a class's achievements at 800 TapCoins in all; the Heroic Cache is the reward
+  { id = "c_ranks",    name = "Trained to the Whiskers", stat = "ranks",    goal = "all", coins = 5,  chest = "heroic", icon = "INV_Misc_Book_11" },
   { id = "c_blue",     name = "Dressed in Blue",       stat = "rareSet",    goal = 9,  coins = 20, chest = "strong",  icon = "INV_Chest_Chain" },
   { id = "c_epic",     name = "Purple Through and Through", stat = "epicSet", goal = 9, coins = 50, chest = "heroic", icon = "INV_Chest_Plate09" },
   { id = "c_craft150", name = "Handy Paws",            stat = "craftSkill", goal = 150, coins = 15, chest = "pouch",  icon = "Trade_BlackSmithing" },

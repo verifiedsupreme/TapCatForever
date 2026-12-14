@@ -12,12 +12,13 @@ with TapCoins once the cat reaches that level, with stronger numbers each rank. 
   comes next: "Rank 4 at level 24", "Rank 4 ready" or "Highest rank". Point at a row to see the rank you have now and
   the next one with its price.
 - **Train all** (top right) learns and trains everything your TapCoins allow right now, cheapest first. It tells you
-  what it will buy and asks first.
+  what it will buy and asks first, and never spends more than it said.
 - **When your cat levels up**, a line in chat says which new ranks and abilities it can train (with chat messages on).
 - **In Adventure** your cat always fights with the highest rank you trained.
 - **Nothing changes until you train.** Every ability you already learned starts at Rank 1, exactly as strong as before.
 - **A new class achievement:** Trained to the Whiskers, for training every ability of a class to its highest rank.
-  It gives 40 TapCoins and a Heroic Cache.
+  It gives 5 TapCoins and a Heroic Cache. The achievement for learning every ability is now called Every Trick in
+  the Book (it was Fully Trained). Anyone who earned it keeps it.
 
 Suggested What's new line: "Your cats can now train higher ranks of their abilities as they level, like a class
 trainer. Each rank hits harder or lasts longer."
@@ -31,7 +32,7 @@ trainer. Each rank hits harder or lasts longer."
   `clamp(floor(tonumber(stored) or 1), 1, #ab.ranks)`. Strings, negatives, fractions, NaN, ranks above the data and
   ranks for unknown or unlearned abilities all read safely. Training mends a rank table that isn't a table.
 - A 1.9.0 save needs no migration, and a 1.9.1 save still loads in 1.9.0 (the extra table is ignored). Every
-  `== true` reader (Fully Trained, the account cat merge, the tests) stays right.
+  `== true` reader (Every Trick in the Book, the account cat merge, the tests) stays right.
 - The account cat merge (AccountCats.lua, pre-1.6 saves only) keeps the highest rank of each ability.
 - Reset your cats clears the ranks with the rest of the cat (it resets the cats' data).
 - Old saves start at Rank 1 with no care package: nothing is lost, the zone tuning assumes rank 1, 1.9.0's income
@@ -85,9 +86,11 @@ trainer. Each rank hits harder or lasts longer."
   Execute (Rank 3).", the achievement sound, then MarkDirty and RefreshAll. Both lines show with chat messages off
   (they answer a click). Learning's short line now has commas too.
 - `TCF:AbilitySteps(class)`: every step the level allows now, learning included (the Train all count).
-- `TCF:AbilityTrainPlan(class, coins)` and `TCF:TrainAllAbilities(class)`: the cheapest next step each time (an
-  ability's ranks in order, learning first) until none is affordable, then one line: "Your Warrior cat learned 4
-  abilities and trained 2 ranks for 283 TapCoins."
+- `TCF:AbilityTrainPlan(class, coins)` and `TCF:TrainAllAbilities(class[, maxCoins])`: the cheapest next step each
+  time (an ability's ranks in order, learning first) until none is affordable, then one line: "Your Warrior cat
+  learned 4 abilities and trained 2 ranks for 283 TapCoins." `maxCoins` caps the spend: the page's Yes passes the
+  total its question named, so TapCoins that come in while the box is open (taps, Adventure) buy nothing more. With
+  the same cat the capped plan is exactly the one the question showed; with fewer TapCoins it buys what they allow.
 - `TCF:AbilityLive(class)`: the class's abilities as Adventure uses them, copies with the trained rank's value, dur,
   cd and heal and `.rank` (0 when not learned). Made once per class; every call checks each rank against the save,
   so a rank written straight into the save (tests, tools) is used at once.
@@ -96,7 +99,10 @@ trainer. Each rank hits harder or lasts longer."
 - `TCF:AbilityLevelText(class, level)` and `TCF:AbilityLevelNotice`: the line after a level-up (called from Core.lua
   `TCF:LevelUp`), for the cat you play and for cats an expedition levels, only when something opens at exactly that
   level. It is a normal chat message, so it follows the chat setting: "Your Warrior cat can now train Heroic Strike
-  (Rank 6), Rend (Rank 5) and Execute (Rank 3), and learn Mortal Strike. Open the Abilities page to train them."
+  (Rank 6), Rend (Rank 5) and Execute (Rank 3), and learn Mortal Strike. Open the Abilities page to train and learn
+  them." Ranks are trained one at a time, so a rank that opens while earlier ones are still untrained reads "Heroic
+  Strike (up to Rank 8)" (the page offers Rank 2 first). For a cat you aren't playing (an expedition levelled it)
+  the end is "Switch to your Paladin cat and open the Abilities page to ...", since the page shows the cat you play.
   The page's Train all count is the lasting reminder (there is no tab badge system to reuse).
 
 ### Where ranks are used
@@ -132,13 +138,16 @@ trainer. Each rank hits harder or lasts longer."
   at the highest rank you trained.", which fits its 400 (the design's sentence needs about 460).
 
 ### Achievements
-- Fully Trained ("Learn every ability of this class.") is unchanged.
+- `c_abil` ("Learn every ability of this class.") works as before, but its name is now Every Trick in the Book
+  instead of Fully Trained: next to a goal for every highest rank, a cat at rank 1 everywhere isn't fully trained.
+  Only the shown name changed; the id, the goal and the reward are the same, and anyone who earned it keeps it.
 - New, right after it: Trained to the Whiskers ("Train every ability of this class to its highest rank."), stat
   `ranks` (learned abilities at their top rank; one-rank abilities count once learned), goal every ability of the
-  class, 40 TapCoins and a Heroic Cache (like Top of the Class: it needs level 60 and about 72,000 TapCoins). The
-  login check credits saves like the others; nobody has it at patch time.
-- The class achievements' TapCoins cap in test_party_classach went from 800 to 850. The class total was already 795
-  before this (with the Hall of Renown's), so the design's "stays under 800" could not hold with 40; it is 835 now.
+  class, 5 TapCoins and a Heroic Cache (like Top of the Class: it needs level 60 and about 72,000 TapCoins; the
+  cache is the reward). The login check credits saves like the others; nobody has it at patch time.
+- The design gave it 40 TapCoins, but the class total was already 795 before it, and test_party_classach keeps the
+  class achievements at 800 TapCoins or less ("TapCoins stay scarce"). With 5 the total is exactly 800 and the cap
+  stays as the developer set it. If 40 is wanted, the cap has to go to 835 or more.
 
 ### Test tools
 Abilities.lua registers its boosts at load in the "Abilities" group (TestTools.lua's `TCF.RegisterTestBoost`;
@@ -170,10 +179,12 @@ considered, and the test checks that New day and New week leave ranks alone.
     visuals' stun length; the ability bar's tooltip.
   - ui: every class at levels 1, 24 and 60, with 0 and 10,000,000 TapCoins, full and compact: buttons, rank and
     next-rank texts, Train all (count, state, tooltip, its Yes / No box, then Yes), the row tooltips, and every text
-    inside its space.
+    inside its space. Yes buys exactly the plan the question named when 60,000 TapCoins arrive while the box is open,
+    and less when TapCoins were spent meanwhile. Train all's tooltip with nothing left: "New ranks come as your cat
+    levels up" below the top, "Every ability is at its highest rank." when nothing more can come.
   - levelup, ach and boosts as above.
 - tools/test_harness.py: after learning every ability, every class trains every rank with Train all.
-- test_account_cats: the merge keeps the highest rank. test_party_classach: the cap above.
+- test_account_cats: the merge keeps the highest rank. test_party_classach: unchanged, its 800 TapCoins cap holds.
 - tools/balance.py `--ranks`: PROG, FIXED and SIM train every rank the level allows; without it the cats fight at
   rank 1, as in 1.9.0.
 
@@ -195,10 +206,18 @@ typical epic gear, 10 minutes each, seeds 1 and 2. Change in kills, then defeats
 | Druid | +3.2% (136 > 119) | +6.5% | +10.2% (17 > 3) |
 
 This matches the design's sim (scratchpad sim.py, which set the numbers on the abilities directly, four seeds):
-early zones +1-4%, mid levels +5-10%, raids +10-15%. Naxxramas with typical epics is the one real shift: boss kills
+early zones +1-4%, mid levels +5-10%, raids +10-15%. Naxxramas with typical epics is the biggest shift: boss kills
 in 20 minutes go Paladin 1 > 13, Shaman 0 > 15, Warlock 2 > 11, Mage 6 > 17, Druid 8 > 20, Priest 16 > 25, while the
 Warrior, Hunter and Rogue still kill none there (a gap from before ranks). Molten Core and Blackwing Lair kill rates
 rise about 7-21% and no zone is skipped.
+
+Naxxramas is not the only raid that can flip, though. A fully trained cat jumps past whichever raid is walling it
+at its gear, not only Naxxramas. `tools/balance.py SHAMAN` with and without `--ranks` (same gear in both): Ahn'Qiraj
+(40) with weaker epics (dps 172) goes from a 404 sec clear with 5 defeats to 180 sec with none, and Naxxramas from 252
+sec with 3 defeats to 172 sec with 1, while Molten Core goes 150 to 126 sec and Blackwing Lair 108 to 92 sec. A
+reviewer's run of the same tool saw Ahn'Qiraj go from 1,276 sec and 27 defeats to 170 sec and none. So a cat stuck at
+a raid's gear wall can train its way past it, whichever raid that is. This bears on the growth decision below
+(0.40 or 0.30).
 
 The lever if the Naxxramas shift is too much is one number, the 0.40 damage growth (0.30 gives raids about +8-11% in
 the design's sim). Raising raid health would punish cats that haven't trained. `tools/balance.py --ranks` runs the
@@ -211,7 +230,8 @@ Decisions the developer confirmed or may revisit: the growth curve (+40% at full
 heals and auras, half-classic stun steps), the price formula (about 72,000 per class, keeping the classic class
 spread; to flatten it, scale each class to about 72,000), old saves at rank 1 with no care package (the cheapest
 gift would be free ranks up to level 20 per cat, about 1,000-2,000 each, through CarePackage.lua; not recommended),
-Judgement following Seal of Righteousness, and Trained to the Whiskers with 40 TapCoins and a Heroic Cache.
+Judgement following Seal of Righteousness, and Trained to the Whiskers with 5 TapCoins (the design said 40; see
+Achievements) and a Heroic Cache.
 
 ## Rank tables (from the addon's data)
 
