@@ -20,9 +20,10 @@ TCF.ADV = {
   -- A chest clock counts seconds while a fight is on; once it passes CHEST_MIN,
   -- each boss kill has a growing chance ((clock - MIN) / RAMP) to drop a chest,
   -- which resets the clock. Dungeons/zones: Prize Tickets (1.8.0; every 5th a Strongbox) every ~18 min of
-  -- fighting (~3/hour). Raids (1.9.1): every raid boss kill drops a Raider's Hoard, with no clock
-  -- (before, one came about every 3 hours of raid fighting).
+  -- fighting (~3/hour). Raids: a Raider's Hoard every ~3 hours of fighting (it is
+  -- always an Epic or better, so it comes much more slowly than a Pouch).
   CHEST_MIN = 900, CHEST_RAMP = 600,
+  RAID_CHEST_MIN = 3 * 3600, RAID_CHEST_RAMP = 3600,
   -- Dungeon Chests: the first clear of each dungeon (beating its final boss) always gives one.
   -- After that a separate dungeon chest clock counts fight time spent in dungeons (not zones or
   -- raids). Once it passes 2 hours, each repeat kill of a dungeon's final boss has a growing
@@ -528,15 +529,19 @@ function TCF:AdvMobKilled(m)
       adv.dungeonClock = 0
       self:AwardChest("dungeon", t.name .. " finished")
       self:AdvLog("Loot: a " .. TCF.CHEST_BY_KEY.dungeon.name .. " for finishing " .. t.name)
-    elseif t.raid then
-      -- (1.9.1) every raid boss kill drops a Raider's Hoard (a first clear gets its Hoard above)
-      adv.chestClock = 0
-      self:AwardChest("raid", m.name)
-      self:AdvLog("Loot: a " .. TCF.CHEST_BY_KEY.raid.name .. " from " .. m.name)
-    elseif random() < min(1, max(0, ((adv.chestClock or 0) - ADV.CHEST_MIN) / ADV.CHEST_RAMP)) then
-      adv.chestClock = 0
-      -- (1.8.0) Prize Tickets for the Ticket Jar; every 5th drop an Adventurer's Strongbox (FairePouches.lua)
-      self:AdvLog("Loot: " .. self:FaireClockDrop(m) .. " from " .. m.name)
+    else
+      local lo, ramp = ADV.CHEST_MIN, ADV.CHEST_RAMP
+      if t.raid then lo, ramp = ADV.RAID_CHEST_MIN, ADV.RAID_CHEST_RAMP end
+      if random() < min(1, max(0, ((adv.chestClock or 0) - lo) / ramp)) then
+        adv.chestClock = 0
+        if t.raid then
+          self:AwardChest("raid", m.name)
+          self:AdvLog("Loot: a " .. TCF.CHEST_BY_KEY.raid.name .. " from " .. m.name)
+        else
+          -- (1.8.0) Prize Tickets for the Ticket Jar; every 5th drop an Adventurer's Strongbox (FairePouches.lua)
+          self:AdvLog("Loot: " .. self:FaireClockDrop(m) .. " from " .. m.name)
+        end
+      end
     end
   else
     -- profession ingredients: cloth for First Aid, meat for Cooking

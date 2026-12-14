@@ -49,9 +49,8 @@ TCF.ADV_FIRST = {
             text = "a Rare or better piece of its loot, with a chance of an Adventurer's Strongbox" },
   late  = { pieces = 1, extraPiece = 0.5, chest = "dungeon", finalPieces = 2,
             text = "two pieces of its loot, or one piece and a Dungeon Chest" },
-  -- (1.9.1) raids: no chest here, as every raid boss kill drops a Raider's Hoard (Adventure.lua)
-  raid  = { pieces = 2, finalPieces = 2, finalExtra = 0.5,
-            text = "two pieces of its loot and a Raider's Hoard" },
+  raid  = { pieces = 2, chest = "raid", chance = 0.2, finalPieces = 2, finalExtra = 0.5,
+            text = "two pieces of its loot, with a chance of a Raider's Hoard" },
 }
 TCF.ADV_FIRST_FINAL_RAID_TEXT = "two or three pieces of its loot and a Raider's Hoard"
 
@@ -405,7 +404,7 @@ function TCF:AdvZoneSummary(tier)
   -- chests on the fighting-time clocks: the chance per kill right now (it grows while the cat fights)
   local cA, cD = self:AdvChestChances(tier)
   if t.raid then
-    lines[#lines + 1] = "Raider's Hoard from boss kills: every raid boss drops one, every time."
+    lines[#lines + 1] = string.format("Raider's Hoard from boss kills: %s right now (it grows the longer your cat fights, until one drops).", TCF.AdvKillChance(cA))
   else
     -- (1.8.0) Prize Tickets for the Ticket Jar, every 5th drop an Adventurer's Strongbox (FairePouches.lua)
     local nextBox = self.FaireClockNext and self:FaireClockNext() or 5
@@ -432,8 +431,9 @@ function TCF:AdvChestChances(tier)
   local adv = self:CD().adv
   local t = self:AdvTier(tier or adv.tier)
   local A = TCF.ADV
-  -- (1.9.1) a raid boss always drops a Raider's Hoard
-  local c = t.raid and 1 or min(1, max(0, ((adv.chestClock or 0) - A.CHEST_MIN) / A.CHEST_RAMP))
+  local lo, ramp = A.CHEST_MIN, A.CHEST_RAMP
+  if t.raid then lo, ramp = A.RAID_CHEST_MIN, A.RAID_CHEST_RAMP end
+  local c = min(1, max(0, ((adv.chestClock or 0) - lo) / ramp))
   local d
   if TCF.IsDungeonTier(t) then d = min(1, max(0, ((adv.dungeonClock or 0) - A.DUNGEON_CHEST_MIN) / A.DUNGEON_CHEST_RAMP)) end
   return c, d

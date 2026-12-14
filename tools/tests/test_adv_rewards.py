@@ -59,9 +59,8 @@ def check(seed, load_addon):
         string.format("mid dungeon: Rare or better, a Strongbox chance (%d strongboxes, min q %d)", m.chests.strong or 0, m.minQ))
       ck(l.minPieces >= 1 and l.maxPieces == 2 and (l.chests.dungeon or 0) > N * 0.25 and (l.chests.dungeon or 0) < N * 0.75,
         string.format("late dungeon: two pieces, or one and a Dungeon Chest (%d chests)", l.chests.dungeon or 0))
-      -- (1.9.1) every raid boss kill drops exactly one Raider's Hoard, the first kill too
-      ck(r.minPieces == 2 and r.maxPieces == 2 and (r.chests.raid or 0) == N,
-        string.format("raid: two pieces and a Hoard every time (%d hoards in %d)", r.chests.raid or 0, N))
+      ck(r.minPieces == 2 and r.maxPieces == 2 and (r.chests.raid or 0) > N * 0.07 and (r.chests.raid or 0) < N * 0.4,
+        string.format("raid: two pieces and a Hoard chance (%d hoards)", r.chests.raid or 0))
       ck(rf.minPieces == 2 and rf.maxPieces == 3 and (rf.chests.raid or 0) == N,
         string.format("raid final: 2-3 pieces and a Hoard (%d-%d pieces, %d hoards)", rf.minPieces, rf.maxPieces, rf.chests.raid or 0))
       _advFirst = string.format("first kills x%d: world %d tickets, early %d tickets, mid %d strongboxes, late %d dungeon chests, raid %d hoards",
