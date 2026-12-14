@@ -723,7 +723,7 @@ end
 UM.WALL_PX = 512                  -- a wall file's size: its picture repeats every WALL_PX / CELL cells (12.8)
 UM.FAR_W, UM.FAR_H = 512, 256     -- a far layer's size
 UM.FAR_K = 0.5                    -- the far layer's speed (of the camera's)
-UM.FAR_DIM = 0.8                  -- the far layer's colour (its art is darker than the wall's)
+UM.FAR_DIM = 0.85                 -- the far layer's colour
 UM.WALL_DIM = { 0.72, 0.7, 0.72 } -- the back wall's colour (1.9.0: 0.62, 0.6, 0.62, with lighter art)
 UM.SKY_W, UM.SKY_H = 1024, 128    -- a surface strip's size
 UM.SKY_K = { 0.25, 0.5 }          -- the far hills' and the near hills' speeds

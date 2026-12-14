@@ -577,10 +577,14 @@ def far(key):
         for _ in range(7):
             x, y = rng.uniform(0, W), rng.uniform(0, H)
             t.line(curve(x, y, x + rng.uniform(40, 80), y + rng.uniform(-20, 20), rng.uniform(-14, 14), 12), (190, 150, 255, 150), 1.6)
-    return t.done()
+    # seen through the wall's openings, the far layers are lit a little more than they are drawn (the dark tones above
+    # read as black holes in the game's dimmer light)
+    from PIL import ImageEnhance
+    return ImageEnhance.Brightness(t.done()).enhance(FAR_LIFT)
 
 
 # ------------------------------------------------------------------ the surface (1024 x 128 each, on the grass line)
+FAR_LIFT = 1.5                   # the far layers' brightness lift
 SKY_TOP = (110, 168, 224)        # the sky's colour at the top of the far strip (UI_Mine.lua fills above it with this)
 
 
