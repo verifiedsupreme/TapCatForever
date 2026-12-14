@@ -24,3 +24,6 @@ The design, audits and mockups: the workflow journal
 6. Incremental feel (the developer's emphasis): numbers going up, upgrades to buy, automation, offline progress, and clear "next thing" goals; integrate the mine with the professions (Trade Gold costs, the town bonus, profession-made ladders, goods' tooltips naming the professions that use them).
 
 Not decided yet: whether Send between cats stays (the lead suggested one shared storehouse at Gilly's). Keep Send as it is for now.
+
+## Later answer: the trip up
+"i like the return to top button, but make it just do it instantly instead of having them go all the way up. like have it fade to black or something as a load and then they're at the top". So Go up (and Back to the face, Cart Stop rides, Go to...) is instant behind a short fade to black and back (about 0.3 s out, 0.3 s in), not a visible rope-and-bucket ride. Gilly's card opens after the fade in.
