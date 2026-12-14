@@ -221,7 +221,10 @@ function UM.BuildField(v)
   local wall = field:CreateTexture(nil, "BACKGROUND", nil, 0); wall:SetAllPoints()
   wall:SetTexture(ART .. "wall_1", "REPEAT", "REPEAT"); wall:SetVertexColor(0.62, 0.6, 0.62)
   v.wall, v.wallFile = wall, "wall_1"
-  -- the grid every cell rides on, and behind its cells the next layer's wall and the sky
+  -- (1.9.1) the sky over the grass: on the field, placed from the camera every frame (UM.PlaceBackdrop)
+  local sky = field:CreateTexture(nil, "BACKGROUND", nil, 1); sky:SetTexture(ART .. "sky"); sky:Hide()
+  v.sky = sky
+  -- the grid every cell rides on, and behind its cells the next layer's wall
   local grid = CreateFrame("Frame", nil, field)
   grid:SetSize(SC * CELL, SR * CELL); grid:SetPoint("TOPLEFT", field, "TOPLEFT", 0, 0)
   level(grid, field, 2)
@@ -231,8 +234,6 @@ function UM.BuildField(v)
   v.backLayer = back
   local wall2 = back:CreateTexture(nil, "BACKGROUND", nil, 1); wall2:SetVertexColor(0.62, 0.6, 0.62); wall2:Hide()
   v.wall2 = wall2
-  local sky = back:CreateTexture(nil, "BACKGROUND", nil, 2); sky:SetTexture(ART .. "sky"); sky:Hide()
-  v.sky = sky
   -- (v2, step 4) the Firelord's Seal: its room's lavafall wall (the old wall_10) and the Firelord asleep over the
   -- pool (the old ragnaros.tga with his eyes shut, tools/make_mine_art.py), behind the cells so the lava hides
   -- his waist. Made once, shown only while the room is in view
@@ -608,17 +609,37 @@ function UM.TintWall(tex, L, field)
   v[field] = tint or false
   if tint then tex:SetVertexColor(0.62 * tint[1], 0.6 * tint[2], 0.62 * tint[3]) else tex:SetVertexColor(0.62, 0.6, 0.62) end
 end
+-- (1.9.1) the backdrop, from the camera, each frame it moves (two SetTexCoord calls and a SetPoint, no garbage):
+-- the back wall is locked to the cells (1:1: the texel under a cell never changes), and the sky sits on the grass
+-- line. (1.9.0 slid the wall at 0.85 of the camera, and pinned the sky to the grid, re-pinned only when a new cell
+-- came into view: it slid up to 40 px with the cells and snapped back.)
+UM.WALL_PX = 256      -- a wall file's size: its picture repeats every WALL_PX / CELL cells
+UM.SKY_ROWS = 4       -- the sky picture covers the 4 rows over the grass (the camera never goes higher)
+function UM.PlaceBackdrop()
+  local v = UM.v
+  local camR, camC = v.camR, v.camC
+  local L = MN.LayerOfRow(max(0, floor(camR + 5)))
+  local file = wallOf(L)
+  if file ~= v.wallFile then v.wall:SetTexture(ART .. file, "REPEAT", "REPEAT"); v.wallFile = file end
+  UM.TintWall(v.wall, L, "wallTint")
+  local W = UM.WALL_PX
+  local u0, v0 = (camC * CELL / W) % 1, (camR * CELL / W) % 1
+  v.wall:SetTexCoord(u0, u0 + FIELD_W / W, v0, v0 + FIELD_H / W)
+  -- the sky: from the playfield's top down to the grass line (row 0's top), its bottom rows of picture
+  local h = -camR * CELL
+  if h > 0 then
+    local rows = UM.SKY_ROWS
+    if h > rows * CELL then h = rows * CELL end
+    v.sky:ClearAllPoints(); v.sky:SetPoint("BOTTOMLEFT", v.field, "TOPLEFT", 0, camR * CELL)
+    v.sky:SetSize(FIELD_W, h); v.sky:SetTexCoord(0, 1, 1 - h / (rows * CELL), 1)
+    if not v.skyOn then v.skyOn = true; v.sky:Show() end
+  elseif v.skyOn then v.skyOn = false; v.sky:Hide() end
+end
 -- after the view moved a whole cell, or the mine changed: what rides with the grid but is placed by cell
 function UM.AnchorWorld()
   local v = UM.v
   local bR, bC = v.baseR, v.baseC
   local grid = v.grid
-  -- the sky over the grass line
-  if bR < 0 then
-    local rows = -bR
-    v.sky:ClearAllPoints(); v.sky:SetPoint("TOPLEFT", grid, "TOPLEFT", 0, 0); v.sky:SetSize(SC * CELL, rows * CELL)
-    v.sky:SetTexCoord(0, 1, 1 - rows / 4, 1); v.sky:Show()
-  else v.sky:Hide() end
   -- the next layer's wall, from its top row down
   -- (v2, step 4) the Firelord's Seal, while its room is in view
   local seal = UM.sealRoom
@@ -641,8 +662,12 @@ function UM.AnchorWorld()
     local file = wallOf(mid + 1)
     if v.wall2File ~= file then v.wall2:SetTexture(ART .. file, "REPEAT", "REPEAT"); v.wall2File = file end
     UM.TintWall(v.wall2, mid + 1, "wall2Tint")
+    -- (1.9.1) its texture position comes from the world (the grid's first column, the layer's top row), so it
+    -- stays locked to the cells as the grid moves, like the wall above it (it slid and snapped back a cell)
+    local W = UM.WALL_PX
+    local u0, v0 = (bC * CELL / W) % 1, (nb.top * CELL / W) % 1
     v.wall2:ClearAllPoints(); v.wall2:SetPoint("TOPLEFT", grid, "TOPLEFT", 0, -top * CELL); v.wall2:SetSize(SC * CELL, h)
-    v.wall2:SetTexCoord(0, SC * CELL / 256, 0, h / 256); v.wall2:Show()
+    v.wall2:SetTexCoord(u0, u0 + SC * CELL / W, v0, v0 + h / W); v.wall2:Show()
   else v.wall2:Hide() end
   -- the lamps' light
   for n = 1, UM.LAMPS_MAX do
@@ -967,16 +992,9 @@ function UM.Render(e)
     v.fR, v.fC = fR, fC
     v.grid:SetPoint("TOPLEFT", v.field, "TOPLEFT", -fC * CELL, fR * CELL)
   end
-  -- the back wall slides at 0.85 of the camera
   if v.camR ~= v.wallR or v.camC ~= v.wallC then
     v.wallR, v.wallC = v.camR, v.camC
-    local L = MN.LayerOfRow(max(0, floor(v.camR + 5)))
-    local file = wallOf(L)
-    if file ~= v.wallFile then v.wall:SetTexture(ART .. file, "REPEAT", "REPEAT"); v.wallFile = file end
-    UM.TintWall(v.wall, L, "wallTint")
-    local u0 = (v.camC * CELL * 0.85 / 256) % 1
-    local v0 = (v.camR * CELL * 0.85 / 256) % 1
-    v.wall:SetTexCoord(u0, u0 + FIELD_W / 256, v0, v0 + FIELD_H / 256)
+    UM.PlaceBackdrop()
   end
   v.t = (v.t or 0) + e
   local t = v.t
@@ -1256,6 +1274,7 @@ function UM.Attach(m)
   UM.Unshake()
   for _, s in ipairs(v.slots) do s.key = -1; s.fa = -1; s.gl = nil; s.ck = nil end
   v.baseR, v.baseC, v.catCell, v.fR, v.fC, v.wallR, v.wallC = nil, nil, nil, nil, nil, nil, nil
+  v.skyOn = nil; v.sky:Hide()
   v.lookR, v.lookC, v.snap = 0, 0, true
   v.face, v.pickFace = 1, nil
   if m then
