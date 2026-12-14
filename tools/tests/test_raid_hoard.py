@@ -88,7 +88,7 @@ def check(seed, load_addon):
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     with open(os.path.join(root, "UI_AdventureInfo.lua"), encoding="utf-8") as fh:
         info = fh.read()
-    if "every raid boss kill drops a Raider's Hoard" not in info:
+    if "Every raid boss kill drops a Raider's Hoard" not in info:
         r += "\nthe rewards guide says every raid boss kill drops a Raider's Hoard"
     for old_line in ("chance of a Raider's Hoard", "(raids: a Raider's Hoard)"):
         if old_line in info:
