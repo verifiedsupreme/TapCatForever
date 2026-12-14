@@ -702,7 +702,8 @@ local function buildOdds(v, p)
     tt:AddLine("How the deck rolls", 1, 0.82, 0)
     tt:AddLine("These are the same numbers Sayge's deck rolls, with Sayge's Promise (your pity) counted in.", 1, 1, 1, true)
     tt:AddLine(p.rules.text, 0.88, 0.66, 1, true)
-    if p.long.text and p.long.text ~= "" then tt:AddLine(p.long.text, 0.7, 0.7, 0.7, true) end
+    local long = p.long:GetText()
+    if long and long ~= "" then tt:AddLine(long, 0.7, 0.7, 0.7, true) end
   end
   local hotT = CreateFrame("Frame", nil, p); hotT:SetPoint("TOPLEFT", 10, -2); hotT:SetSize(540, 18); hotT:EnableMouse(true)
   Tip(hotT, rulesTip)
@@ -1272,7 +1273,7 @@ end
 local SW = { W = 536, H = 32, HALF = 262, IN = 4 }
 local LOOK = {
   quests = { on = { 0.55, 0.09, 0.05 }, off = { 0.17, 0.07, 0.06 }, icon = "INV_Misc_Note_01" },
-  faire = { on = { 0.40, 0.18, 0.66 }, off = { 0.13, 0.07, 0.20 }, icon = TICKET },
+  faire = { on = { 0.40, 0.18, 0.66 }, off = { 0.13, 0.07, 0.20 }, wait = { 0.30, 0.12, 0.48 }, icon = TICKET },
 }
 function TCF.UI.FaireSwitch(qp, win)
   local U = TCF.UI
@@ -1296,7 +1297,20 @@ function TCF.UI.FaireSwitch(qp, win)
   end
   sw.quests = half("quests", SW.IN + 1, "Quests", function() TCF:HideFaire() end)
   sw.faire = half("faire", SW.W - SW.IN - 1 - SW.HALF, "Darkmoon Faire", function() TCF:ShowFaire() end)
-  glowButton(sw.faire); sw.faire.glow:SetSize(SW.HALF + 60, 64)
+  -- the Faire half's glow sits behind it, on the switch: a soft gold halo just round the half that pulses,
+  -- while the half itself stays purple with gold words (sw:Update)
+  local fh = sw.faire
+  fh.glow = sw:CreateTexture(nil, "BACKGROUND", nil, 2); fh.glow:SetTexture(GLOW); fh.glow:SetBlendMode("ADD")
+  fh.glow:SetPoint("TOPLEFT", fh, "TOPLEFT", -6, 5); fh.glow:SetPoint("BOTTOMRIGHT", fh, "BOTTOMRIGHT", 6, -5)
+  fh.glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3]); fh.glow:Hide()
+  fh.gt = 0
+  fh:SetScript("OnUpdate", function(h, e)
+    if not h.glowing then return end
+    h.gt = h.gt + e
+    local a = 0.5 + 0.5 * sin(h.gt * 3.2)
+    h.glow:SetAlpha(0.45 + 0.4 * a)
+    if h.SetBackdropBorderColor then h:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 0.6 + 0.4 * a) end
+  end)
   U.Tip(sw.quests, function(tt)
     tt:AddLine("Quests", 1, 0.82, 0)
     tt:AddLine("Your daily quests, Silas's Purse, the weekly quest and Weekly Commissions.", 1, 1, 1, true)
@@ -1314,25 +1328,28 @@ function TCF.UI.FaireSwitch(qp, win)
     end
   end)
 
+  sw.halves = { sw.quests, sw.faire }   -- built once: Update runs on every refresh
   function sw:Update()
     local on = win.faireOn and true or false
-    for _, h in ipairs({ self.quests, self.faire }) do
+    -- the Faire half glows while something waits there and you're on the Quests side
+    local g = (not on) and TCF:FaireWaiting(true) or false
+    for _, h in ipairs(self.halves) do
       local lit = (h.key == "faire") == on
-      local c = lit and h.look.on or h.look.off
+      -- a waiting Faire half keeps its purple and gold words, so it reads as "come here"
+      local warm = lit or (g and h.key == "faire")
+      local c = lit and h.look.on or warm and h.look.wait or h.look.off
       h.bg:SetColorTexture(c[1], c[2], c[3], 0.95)
       if h.SetBackdropBorderColor then
-        if lit then h:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 1) else h:SetBackdropBorderColor(0.35, 0.30, 0.40, 0.9) end
+        if warm then h:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 1) else h:SetBackdropBorderColor(0.35, 0.30, 0.40, 0.9) end
       end
-      h.icon:SetDesaturated(not lit); h.icon:SetAlpha(lit and 1 or 0.6)
-      if lit then h.label:SetTextColor(1, 0.82, 0) else h.label:SetTextColor(0.62, 0.58, 0.55) end
+      h.icon:SetDesaturated(not warm); h.icon:SetAlpha(warm and 1 or 0.6)
+      if warm then h.label:SetTextColor(1, 0.82, 0) else h.label:SetTextColor(0.62, 0.58, 0.55) end
       h.lit = lit
     end
     local ready = TCF:QuestsReady()
     self.quests.label:SetText(ready > 0 and string.format("Quests   |cff20ff20%d ready|r", ready) or "Quests")
     local f = TCF:FaireState()
     self.faire.label:SetText(string.format("Darkmoon Faire   |cffffffff%s|r", f.tickets < 10000 and C(f.tickets) or TCF.FormatBig(f.tickets)))
-    -- the Faire half glows while something waits there and you're on the Quests side
-    local g = (not on) and TCF:FaireWaiting(true) or false
     self.faire.glowing = g
     self.faire.glow:SetShown(g)
   end
