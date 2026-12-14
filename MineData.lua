@@ -430,6 +430,9 @@ function MN.Solid(id) return id ~= 0 and id ~= MN.B.water end
 -- ores / seams: { block key, share of the layer's cells }. gems: weighted, gemRate: share of cells.
 -- caves: small caves a chunk (min, max). water / lava: the share of caves with still water or lava
 -- in their floor. stone: the layer's stone (ore's 25% extra, the Whetstone's cost).
+-- (1.9.1) wet: the only layer whose water stays (the Flooded Deadmines). The water shares stay in the frozen recipe
+-- (MineGen.lua: the lava's share is counted after the water's), and MN.Dry turns the water of every other layer and
+-- every Deep into open air.
 -- (v2, step 6) Uldaman, the Cauldron and Blackrock Depths are 1.665, 1.89 and 1.76 times the design's rock (the long-game
 -- retune had 1.5, 1.75 and 1.6): Layer Mastery makes the pick stronger in every layer, and this keeps the Shadowforge Pick at
 -- about 31 active hours for a typical player (tools/mine_sim.py, notes/1.9.0/mine.md).
@@ -447,7 +450,7 @@ MN.LAYERS = {
     rock = { { "stone", 100 } },
     ores = { { "o_tin", 0.06 }, { "o_silver", 0.015 }, { "o_copper", 0.02 } }, seams = { { "s_coal", 0.02 }, { "s_salt", 0.015 } },
     gems = { { "g_shadowgem", 3 }, { "g_mossagate", 2 }, { "g_moonstone", 1 } }, gemRate = 0.008,
-    caves = { 0, 2 }, water = 0.5, lava = 0, tiles = 3, color = { 0.52, 0.56, 0.62 } },
+    caves = { 0, 2 }, water = 0.5, lava = 0, tiles = 3, color = { 0.52, 0.56, 0.62 }, wet = true },
   { key = "silverstream", name = "Silver Stream Mine", short = "Silver Stream", the = true, top = 106, bottom = 155, H = { 11, 14 }, stone = "mn_heavy",
     rock = { { "granite", 100 } },
     ores = { { "o_iron", 0.07 }, { "o_gold", 0.012 }, { "o_tin", 0.015 } }, seams = { { "s_coal", 0.025 } },

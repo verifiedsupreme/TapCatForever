@@ -7,8 +7,10 @@
 -- chunk, at any column and down to the Molten Core's bottom (row 405), with the same recipe.
 --   MN.Hash(...)  MN.NewRNG(seed)  MN.CellRoll(seed, r, c, salt)     deterministic dice, no math.random
 --   MN.Top(seed, L, c)             layer L's wavy top row at column c (MN.Tops(seed)[L][c], the old table form)
---   MN.GenChunk(seed, cx, cy[, gen[, out]]) -> { cells = { [0..255] = block id }, rich = { [i] = true } }
---   MN.NewWorld(seed)              w:Base(r, c) -> id, rich   w:LayerAt(r, c)   w:Chunk(cx, cy)   w:Top(L, c)
+--   MN.GenChunk(seed, cx, cy[, gen[, out[, raw]]]) -> { cells = { [0..255] = block id }, rich = { [i] = true } }
+--   MN.NewWorld(seed[, gen[, raw]]) w:Base(r, c) -> id, rich   w:LayerAt(r, c)   w:Chunk(cx, cy)   w:Top(L, c)
+-- (1.9.1) After the frozen recipe one last step dries the water outside the Flooded Deadmines (MN.Dry): open air
+-- for open water, so no tunnel moves. raw leaves it out (the tests digest the recipe itself).
 --   MN.SideLandmark(L, band)       a layer's room and chest in a band of 512 columns past the 1.9.0 box
 -- The hash and the dice come from the old Deepdelve (tag pre-removal-180, ProfGames.lua's PG.Hash and
 -- PG.NewRNG), with a stronger finish so that neighbouring chunks don't start alike.
@@ -226,8 +228,10 @@ local SIDE_BAND = MN.SIDE_BAND
 -- in such a spot). (v2, step 5) The rows under the named layers (the Deeps, from row 406) are made by a pass of
 -- their own (genDeep, with its own dice), after the named rows of the same chunk, so the named rows came out
 -- exactly as before the Deeps.
+-- (1.9.1) raw: the frozen recipe as it is (the digest tests); otherwise the water dries (MN.Dry, below).
 local genDeep
-function MN.GenChunk(seed, cx, cy, gen, out)
+local dry
+function MN.GenChunk(seed, cx, cy, gen, out, raw)
   gen = gen or MN.ChunkGen(cx, cy)
   local ch = out or { cells = {}, rich = {} }
   local cells, rich, lay = ch.cells, ch.rich, LAY
@@ -235,6 +239,7 @@ function MN.GenChunk(seed, cx, cy, gen, out)
   local r0, c0 = cy * CH, cx * CH
   if r0 > MADE_ROW_MAX then
     genDeep(seed, cx, cy, gen, cells, rich)
+    if not raw then dry(seed, r0, c0, cells) end
     return ch
   end
   local rng = MN.NewRNG(MN.Hash(seed, "chunk", gen, cx, cy))
@@ -396,8 +401,26 @@ function MN.GenChunk(seed, cx, cy, gen, out)
   end
   -- (v2, step 5) the chunk across the Molten Core's bottom (rows 400 to 415): its Deep rows
   if r0 + CH - 1 > MADE_ROW_MAX then genDeep(seed, cx, cy, gen, cells, rich) end
+  if not raw then dry(seed, r0, c0, cells) end
   return ch
 end
+-- (1.9.1) Water only in the Flooded Deadmines (the developer: "it doesnt make sense to have water in the mine"). The
+-- recipe above stays frozen (its dice, its tables, the layers' water shares that the lava's share is counted after),
+-- and this last step turns every still-water cell outside a layer with wet = true into open air. Water and open air
+-- are both open, can't be dug and count as dug in a save (MineSave.lua), so no tunnel moves and a 1.9.0 save loads
+-- the same: a cave floor that held water outside the Deadmines is a dry floor now (a ladder may hang there, and the
+-- cat walks through it as before). The Deadmines keep their pools and the Defias hull its water.
+local WET = {}
+for i, L in ipairs(LAYERS) do WET[i] = L.wet == true end
+dry = function(seed, r0, c0, cells)
+  for i = 0, CH * CH - 1 do
+    if cells[i] == WATER then
+      local r, c = r0 + floor(i / CH), c0 + i % CH
+      if not WET[layerAt(seed, r, c)] then cells[i] = AIR end
+    end
+  end
+end
+MN.Dry = dry
 
 ---------------------------------------------------------------- (v2, step 5) the Deeps' rows of a chunk
 -- The same recipe as the named layers (rock with the borders' mixed rows, 0 to 2 caves, veins and seams, gem
@@ -660,8 +683,9 @@ MN.World = World
 -- the new one, so a long walk sideways never holds every chunk it passed and makes no garbage. A chunk table
 -- from w:Chunk is good until 511 other chunks have been asked for.
 MN.WORLD_CACHE_MAX = 512
-function MN.NewWorld(seed, gen)
-  return setmetatable({ seed = seed, gen = MN.GEN, tops = MN.Tops(seed), chunks = {}, n = 0 }, World)
+-- (1.9.1) raw: a world of the frozen recipe as it is, with its water everywhere (the digest tests)
+function MN.NewWorld(seed, gen, raw)
+  return setmetatable({ seed = seed, gen = MN.GEN, tops = MN.Tops(seed), chunks = {}, n = 0, raw = raw or nil }, World)
 end
 -- the LRU's links live on the chunk tables (_k its key, _p the newer neighbour, _n the older)
 local function unlink(w, ch)
@@ -690,7 +714,7 @@ function World:Chunk(cx, cy)
       self.chunks[reuse._k] = nil
       self.n = self.n - 1
     end
-    ch = MN.GenChunk(self.seed, cx, cy, nil, reuse)
+    ch = MN.GenChunk(self.seed, cx, cy, nil, reuse, self.raw)
     -- (v2, step 7) the chunk's curio (MineJournal.lua's MN.ChunkCurio) is worked out again for a table made again
     ch._k, ch.curio = k, nil
     self.chunks[k] = ch

@@ -35,8 +35,9 @@ def check(seed, load_addon):
       local wseed = SEEDVAL
 
       ------------------------------------------------ 1. the named rows did not move (generator 2 at any column)
+      -- (1.9.1: the recipe as it is, a raw world with its water; the water outside the Deadmines dries after it)
       local function namedDigest(s)
-        local w = MN.NewWorld(s)
+        local w = MN.NewWorld(s, nil, true)
         local h = 0
         for _, cx in ipairs({ -40000, -33, -1, 0, 5, 31, 32, 2500, 65535 }) do
           for cy = 20, 25 do
