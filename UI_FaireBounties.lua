@@ -119,13 +119,15 @@ end
 -- One line under the daily quests: how far today's Silas's Purse is, or that Yebb's coffer is ready to
 -- open, and a button to the Ticket Booth on the Faire side, where the Purse, the coffer and the punch card
 -- live. Its OnUpdate (only while the Quests side shows) plays the Purse's swell and a rerolled quest's flash.
+-- The line is one line, 356 px wide, with no word wrap: keep every text within 60 characters (the
+-- longest, the 0 of 3 one, is about 320 px; tools/tests/test_faire_sides.py checks the length).
 local function purseLineText()
   local c, g = TCF:FaireCoffer()
   if c and g >= 2 then
-    return string.format("Yebb's coffer is %s and ready to open at the Ticket Booth.", F.COFFER_GRADES[g].name), true
+    return string.format("Yebb's coffer is %s. Open it at the Ticket Booth.", F.COFFER_GRADES[g].name), true
   end
   if TCF:FairePurseGiven() then
-    return "Silas's Purse: 3 of 3, given today. The next one comes after the daily reset.", false
+    return "Silas's Purse: 3 of 3, given today. Back after the reset.", false
   end
   local q = TCF.db.quests
   local n = TCF.FaireBountiesClaimed(q and q.daily)
