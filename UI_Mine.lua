@@ -79,7 +79,10 @@ UM.TEXTURES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6"
                 "wall_3", "wall_4", "wall_5", "wall_6", "wall_7", "wall_8", "wall_9", "wall_10", "firelord", "props", "cracks", "liquid",
                 "sky", "camp_build", "decor", "cat_helm", "pick_handle", "pick_head", "glow", "ring", "particles", "dig_ring",
                 "tiles_d1", "tiles_d2", "tiles_d3", "tiles_d4", "tiles_d5", "wall_d1", "wall_d2", "wall_d3", "wall_d4", "wall_d5",
-                "pick_edge", "pick_runes", "pick_stars" }
+                "pick_edge", "pick_runes", "pick_stars",
+                -- (1.9.1) the scrolling background (tools/mine_backdrop_art.py)
+                "far_1", "far_2", "far_3", "far_4", "far_5", "far_6", "far_7", "far_8", "far_9",
+                "far_d1", "far_d2", "far_d3", "far_d4", "far_d5", "sky_far", "sky_near", "backdeco" }
 
 local cellCoords = MK.CellCoords
 local TILE_TC, PROP_TC, PROP_I, LIQ_TC = {}, {}, {}, {}
@@ -131,6 +134,19 @@ local function wallOf(L)
   local lay = MN.Layer(L)
   return lay and ("wall_d" .. lay.theme) or "wall_1"
 end
+-- (1.9.1) a layer's far layer (the picture behind its wall's openings) and its decor theme (1..9 the named layers,
+-- 10..14 the Deep themes: tools/mine_backdrop_art.py's THEMES)
+local function farOf(L)
+  if L <= NAMED then return "far_" .. L end
+  local lay = MN.Layer(L)
+  return lay and ("far_d" .. lay.theme) or "far_1"
+end
+local function themeOf(L)
+  if L <= NAMED then return L end
+  local lay = MN.Layer(L)
+  return lay and (NAMED + lay.theme) or 1
+end
+UM.FarOf, UM.ThemeOf = farOf, themeOf
 local function rockOf(L)
   if L <= NAMED then return LAYER_ROCK[L] end
   local lay = MN.Layer(L)
@@ -217,13 +233,21 @@ function UM.BuildField(v)
   v.field = field
   v.clips = MK.Clip(field)
   local bg = field:CreateTexture(nil, "BACKGROUND", nil, -2); bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.035, 0.03, 1)
-  -- the back wall: one repeat-wrapped texture over the playfield, slid for parallax
+  -- (1.9.1) the far layer: the cave behind the wall's openings, at half the camera's speed (UM.PlaceBackdrop)
+  local far = field:CreateTexture(nil, "BACKGROUND", nil, -1); far:SetAllPoints()
+  far:SetTexture(ART .. "far_1", "REPEAT", "REPEAT"); far:SetVertexColor(UM.FAR_DIM, UM.FAR_DIM, UM.FAR_DIM)
+  v.far, v.farFile = far, "far_1"
+  -- the back wall: one repeat-wrapped texture over the playfield, locked to the cells (UM.PlaceBackdrop)
   local wall = field:CreateTexture(nil, "BACKGROUND", nil, 0); wall:SetAllPoints()
-  wall:SetTexture(ART .. "wall_1", "REPEAT", "REPEAT"); wall:SetVertexColor(0.62, 0.6, 0.62)
+  wall:SetTexture(ART .. "wall_1", "REPEAT", "REPEAT"); wall:SetVertexColor(UM.WALL_DIM[1], UM.WALL_DIM[2], UM.WALL_DIM[3])
   v.wall, v.wallFile = wall, "wall_1"
-  -- (1.9.1) the sky over the grass: on the field, placed from the camera every frame (UM.PlaceBackdrop)
-  local sky = field:CreateTexture(nil, "BACKGROUND", nil, 1); sky:SetTexture(ART .. "sky"); sky:Hide()
-  v.sky = sky
+  -- (1.9.1) the sky over the grass: its colour, then the far hills (a quarter of the camera's speed) and the near
+  -- hills (half), on the grass line, placed from the camera every frame (UM.PlaceBackdrop)
+  local skyFill = field:CreateTexture(nil, "BACKGROUND", nil, 1)
+  skyFill:SetColorTexture(UM.SKY_TOP[1], UM.SKY_TOP[2], UM.SKY_TOP[3], 1); skyFill:Hide()
+  local skyFar = field:CreateTexture(nil, "BACKGROUND", nil, 2); skyFar:SetTexture(ART .. "sky_far", "REPEAT", "CLAMP"); skyFar:Hide()
+  local skyNear = field:CreateTexture(nil, "BACKGROUND", nil, 3); skyNear:SetTexture(ART .. "sky_near", "REPEAT", "CLAMP"); skyNear:Hide()
+  v.skyFill, v.skyFar, v.skyNear = skyFill, skyFar, skyNear
   -- the grid every cell rides on, and behind its cells the next layer's wall
   local grid = CreateFrame("Frame", nil, field)
   grid:SetSize(SC * CELL, SR * CELL); grid:SetPoint("TOPLEFT", field, "TOPLEFT", 0, 0)
@@ -232,7 +256,10 @@ function UM.BuildField(v)
   local back = CreateFrame("Frame", nil, field)
   back:SetAllPoints(grid); level(back, field, 1)
   v.backLayer = back
-  local wall2 = back:CreateTexture(nil, "BACKGROUND", nil, 1); wall2:SetVertexColor(0.62, 0.6, 0.62); wall2:Hide()
+  -- (1.9.1) the next layer's far layer behind its wall (placed from the camera every frame)
+  local far2 = back:CreateTexture(nil, "BACKGROUND", nil, 0); far2:SetVertexColor(UM.FAR_DIM, UM.FAR_DIM, UM.FAR_DIM); far2:Hide()
+  v.far2 = far2
+  local wall2 = back:CreateTexture(nil, "BACKGROUND", nil, 1); wall2:SetVertexColor(UM.WALL_DIM[1], UM.WALL_DIM[2], UM.WALL_DIM[3]); wall2:Hide()
   v.wall2 = wall2
   -- (v2, step 4) the Firelord's Seal: its room's lavafall wall (the old wall_10) and the Firelord asleep over the
   -- pool (the old ragnaros.tga with his eyes shut, tools/make_mine_art.py), behind the cells so the lava hides
@@ -249,8 +276,12 @@ function UM.BuildField(v)
       -- whose first ore glint added its 17th field grew from 16 to 32 nodes: 0.6 KB a slot, a little at each new column)
       local s = { j = j, i = i, x = i * CELL, y = -j * CELL, key = -1, fa = -1, id = 0, tint = false, file = false, alpha = false,
         lf = 0, liq = false, ck = false, gl = false, phase = 0, sightOn = false, base = false, crack = false, glint = false, fog = false,
-        sight = false }
-      local t = grid:CreateTexture(nil, "ARTWORK", nil, 0); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y); t:Hide()
+        sight = false, deco = false, dk = false }
+      -- (1.9.1) the decor of a dug cell (backdeco.tga), under the cell's own picture
+      local t = grid:CreateTexture(nil, "ARTWORK", nil, -2); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y)
+      t:SetTexture(ART .. "backdeco"); t:Hide()
+      s.deco = t
+      t = grid:CreateTexture(nil, "ARTWORK", nil, 0); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y); t:Hide()
       s.base = t
       t = grid:CreateTexture(nil, "ARTWORK", nil, 2); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y)
       t:SetTexture(ART .. "cracks"); t:Hide()
@@ -274,6 +305,7 @@ function UM.BuildField(v)
   end
   v.slots = slots
   v.glints, v.nGlints, v.liqs, v.nLiqs = {}, 0, {}, 0
+  v.drips, v.nDrips, v.dripT = {}, 0, 0
   v.sights, v.nSights = {}, 0
   -- things that ride with the grid over the cells: the lamps' light, the hover frame, particles, floats
   local fx = CreateFrame("Frame", nil, field)
@@ -364,6 +396,7 @@ function UM.BuildField(v)
 end
 
 ---------------------------------------------------------------- re-skinning the slots
+UM.DRIP_GAP = 0.5     -- (1.9.1) a drop from one of the Deadmines' dripping ceilings in view this often (seconds)
 UM.LAMPS_MAX = 32     -- lamp glows drawn at once (the light itself has no cap)
 UM.LAMP_REACH = 6     -- the largest lamp radius plus its dim ring
 UM.DIM = 1.5          -- the dim ring outside the light (cells)
@@ -387,6 +420,68 @@ UM.nSeen = 0
 -- (v2) the save's own cell key: any cell of an endless mine (the sky rows too: r * 2^21 stays exact)
 local function seenKey(r, c) return r * 2097152 + (c + 1048576) end
 UM.SeenKey = seenKey
+
+-- (1.9.1) the decor of a dug cell (backdeco.tga, tools/mine_backdrop_art.py): theme t (UM.ThemeOf) has cells 4 (t - 1)
+-- to 4 (t - 1) + 3, two that hang from a rock ceiling and two that stand on a rock floor; then the shared cells. Chosen by
+-- the cell's place (a hash) and the rock round it, so a tunnel always looks the same and never repeats in a pattern:
+-- timber frames every 6th column in the Topsoil and the Copper Seams (posts down to a floor 2 cells under), the
+-- flooded Deadmines' barnacled beams every 7th, cobwebs in their corners near the top, and drips from the Deadmines'
+-- ceilings that fall now and then (UM.Render).
+UM.BACKDECO_SHARED = { "timber_frame", "timber_posts", "wet_frame", "wet_posts", "web", "drip", "puddle", "rail" }
+UM.DECO_THEMES = 14
+local DECO = {}
+for i, name in ipairs(UM.BACKDECO_SHARED) do DECO[name] = UM.DECO_THEMES * 4 + i - 1 end
+UM.DECO = DECO
+local DECO_TC = {}
+for k = 0, 63 do DECO_TC[k] = cellCoords(k, 8, 8, 64) end
+UM.DECO_TC = DECO_TC
+UM.DECO_CEIL, UM.DECO_FLOOR = 0.42, 0.36     -- the share of ceilings and floors that get a piece
+UM.TIMBER_EVERY = { [1] = 6, [2] = 6, [3] = 7 }  -- the layers with timbers, and every how many columns
+local TIMBER_EVERY = UM.TIMBER_EVERY
+local SOLID = {}
+local function solid(id)
+  local s = SOLID[id]
+  if s == nil then s = MN.Solid(id) and not (MN.BLOCKS[id] and MN.BLOCKS[id].kind == "lava"); SOLID[id] = s end
+  return s
+end
+-- a cell's hash in [0, 1) (numbers only)
+local function cellHash(r, c, salt)
+  local h = (r * 73856093 + c * 19349663 + salt * 83492791) % 2147483647
+  h = (h * 16807) % 2147483647
+  return h / 2147483647
+end
+UM.CellHash = cellHash
+-- the decor cell of the open cell at slot (j, i) (r, c) in layer L, or nil (VID: the window's blocks, one wider)
+local function decoAt(cl, r, c, j, i, L)
+  if r < 1 then return nil end
+  local row = (j + 1) * W2 + i + 2
+  local up, down = VID[row - W2], VID[row + W2]
+  local sUp, sDown = solid(up), solid(down)
+  if not sUp and not sDown and up ~= 0 and down ~= 0 then return nil end
+  local t = themeOf(L)
+  local every = TIMBER_EVERY[t]
+  if every and c % every == 0 then
+    local wet = t == 3
+    if sUp then return DECO[wet and "wet_frame" or "timber_frame"] end
+    -- posts under a frame: the cell above is open, with nothing in it, and has rock over it (a tunnel two cells high)
+    if j >= 1 and up == 0 and solid(VID[row - 2 * W2]) and not cl:Item(r - 1, c) and not cl:Ladder(r - 1, c) then
+      return DECO[wet and "wet_posts" or "timber_posts"]
+    end
+  end
+  local h = cellHash(r, c, 1)
+  if sUp then
+    if t <= 2 and h < 0.1 and solid(VID[row - 1]) then return DECO.web end
+    if h < UM.DECO_CEIL then return (t - 1) * 4 + (h < UM.DECO_CEIL / 2 and 0 or 1) end
+  end
+  if sDown then
+    local h2 = cellHash(r, c, 2)
+    if h2 < UM.DECO_FLOOR then return (t - 1) * 4 + (h2 < UM.DECO_FLOOR / 2 and 2 or 3) end
+  end
+  return nil
+end
+UM.DecoAt = decoAt
+-- the Deadmines' dripping ceilings (their first ceiling piece, the stalactite with its drop)
+local function drips(dk) return dk == 8 end
 
 -- the fog over (r, c) (0 clear, 1 black) and whether it is lit (ore shows)
 local function fogAt(m, r, c, j, i)
@@ -505,8 +600,8 @@ function UM.Reskin()
   for _, lm in ipairs(MN.LANDMARKS) do
     if lm.lit and lm.r + lm.h >= bR - 1 and lm.r <= bR + SR and lm.c + lm.w >= bC - 1 and lm.c <= bC + SC then UM.litRoom = lm end
   end
-  local n, ng, nl = 0, 0, 0
-  local glints, liqs = v.glints, v.liqs
+  local n, ng, nl, nd = 0, 0, 0, 0
+  local glints, liqs, dripL = v.glints, v.liqs, v.drips
   -- (v2) the remembered cracks in view, by slot
   for k = 1, nWearUsed do WEAR_AT[wearUsed[k]] = nil end
   nWearUsed = 0
@@ -547,6 +642,14 @@ function UM.Reskin()
     end
     s.liq = liq
     if liq then nl = nl + 1; liqs[nl] = s end
+    -- (1.9.1) the decor of an open cell with nothing of its own in it
+    local dk = (id == 0 and not key and r >= 1) and decoAt(cl, r, c, s.j, s.i, L) or false
+    if dk ~= s.dk then
+      s.dk = dk
+      changed = true
+      if dk then local q = DECO_TC[dk]; s.deco:SetTexCoord(q[1], q[2], q[3], q[4]); s.deco:Show() else s.deco:Hide() end
+    end
+    if dk and drips(dk) then nd = nd + 1; dripL[nd] = s end
     -- the crack stage of a block the cat has worked on: the three stages spread over its swings
     local ck
     local dmg = WEAR_AT[s.j * SC + s.i + 1]
@@ -593,7 +696,8 @@ function UM.Reskin()
   for k = ns + 1, v.nSights do sights[k] = nil end
   v.nSights = ns
   for k = nl + 1, v.nLiqs do liqs[k] = nil end
-  v.nGlints, v.nLiqs = ng, nl
+  for k = nd + 1, v.nDrips do dripL[k] = nil end
+  v.nGlints, v.nLiqs, v.nDrips = ng, nl, nd
   v.reskins = (v.reskins or 0) + 1
   v.lastReskin = n
   UM.AnchorWorld()
@@ -607,14 +711,32 @@ function UM.TintWall(tex, L, field)
   local tint = tintOf(L)
   if v[field] == (tint or false) then return end
   v[field] = tint or false
-  if tint then tex:SetVertexColor(0.62 * tint[1], 0.6 * tint[2], 0.62 * tint[3]) else tex:SetVertexColor(0.62, 0.6, 0.62) end
+  local d = UM.WALL_DIM
+  if tint then tex:SetVertexColor(d[1] * tint[1], d[2] * tint[2], d[3] * tint[3]) else tex:SetVertexColor(d[1], d[2], d[3]) end
 end
--- (1.9.1) the backdrop, from the camera, each frame it moves (two SetTexCoord calls and a SetPoint, no garbage):
--- the back wall is locked to the cells (1:1: the texel under a cell never changes), and the sky sits on the grass
--- line. (1.9.0 slid the wall at 0.85 of the camera, and pinned the sky to the grid, re-pinned only when a new cell
--- came into view: it slid up to 40 px with the cells and snapped back.)
-UM.WALL_PX = 256      -- a wall file's size: its picture repeats every WALL_PX / CELL cells
-UM.SKY_ROWS = 4       -- the sky picture covers the 4 rows over the grass (the camera never goes higher)
+-- (1.9.1) the backdrop, from the camera, each frame it moves (no garbage: numbers only). Underground: the far layer at
+-- half the camera's speed, and the back wall locked to the cells (1:1: the texel under a cell never changes) with
+-- openings that show the far layer; at a layer border the next layer's far layer and wall from its top row down. On
+-- the surface: the sky's colour, the far hills at a quarter of the camera's speed and the near hills at half, both on
+-- the grass line (they move up and down with the rows). (1.9.0 slid the wall at 0.85 of the camera, and pinned the
+-- sky to the grid, re-pinned only when a new cell came into view: it slid up to 40 px with the cells and snapped back.)
+UM.WALL_PX = 512                  -- a wall file's size: its picture repeats every WALL_PX / CELL cells (12.8)
+UM.FAR_W, UM.FAR_H = 512, 256     -- a far layer's size
+UM.FAR_K = 0.5                    -- the far layer's speed (of the camera's)
+UM.FAR_DIM = 0.8                  -- the far layer's colour (its art is darker than the wall's)
+UM.WALL_DIM = { 0.72, 0.7, 0.72 } -- the back wall's colour (1.9.0: 0.62, 0.6, 0.62, with lighter art)
+UM.SKY_W, UM.SKY_H = 1024, 128    -- a surface strip's size
+UM.SKY_K = { 0.25, 0.5 }          -- the far hills' and the near hills' speeds
+UM.SKY_TOP = { 110 / 255, 168 / 255, 224 / 255 }   -- the sky's colour above the far strip (its own top colour)
+UM.SKY_ROWS = 4                   -- the rows over the grass the camera can show (CAM_MIN)
+function UM.TintFar(tex, L, field)
+  local v = UM.v
+  local tint = tintOf(L)
+  if v[field] == (tint or false) then return end
+  v[field] = tint or false
+  local d = UM.FAR_DIM
+  if tint then tex:SetVertexColor(d * tint[1], d * tint[2], d * tint[3]) else tex:SetVertexColor(d, d, d) end
+end
 function UM.PlaceBackdrop()
   local v = UM.v
   local camR, camC = v.camR, v.camC
@@ -625,15 +747,48 @@ function UM.PlaceBackdrop()
   local W = UM.WALL_PX
   local u0, v0 = (camC * CELL / W) % 1, (camR * CELL / W) % 1
   v.wall:SetTexCoord(u0, u0 + FIELD_W / W, v0, v0 + FIELD_H / W)
-  -- the sky: from the playfield's top down to the grass line (row 0's top), its bottom rows of picture
+  -- the far layer: the texel under a point of the field moves at FAR_K of the camera
+  local FW, FH, K = UM.FAR_W, UM.FAR_H, UM.FAR_K
+  file = farOf(L)
+  if file ~= v.farFile then v.far:SetTexture(ART .. file, "REPEAT", "REPEAT"); v.farFile = file end
+  UM.TintFar(v.far, L, "farTint")
+  local fu, fv = (camC * CELL * K / FW) % 1, (camR * CELL * K / FH) % 1
+  v.far:SetTexCoord(fu, fu + FIELD_W / FW, fv, fv + FIELD_H / FH)
+  -- the next layer's far layer, from its top row down (UM.AnchorWorld found the border, v.nbTop)
+  local top = v.nbTop
+  if top then
+    local y = (top - camR) * CELL
+    if y < 0 then y = 0 end
+    if y < FIELD_H then
+      local h = FIELD_H - y
+      local f2 = v.far2
+      f2:ClearAllPoints(); f2:SetPoint("TOPLEFT", v.field, "TOPLEFT", 0, -y); f2:SetSize(FIELD_W, h)
+      local gu, gv = (camC * CELL * K / FW) % 1, ((camR * CELL * K + y) / FH) % 1
+      f2:SetTexCoord(gu, gu + FIELD_W / FW, gv, gv + h / FH)
+      if not v.far2On then v.far2On = true; f2:Show() end
+    elseif v.far2On then v.far2On = false; v.far2:Hide() end
+  elseif v.far2On then v.far2On = false; v.far2:Hide() end
+  -- the sky: down to the grass line (row 0's top), the strips' bottoms on it, the sky's colour above them
   local h = -camR * CELL
   if h > 0 then
-    local rows = UM.SKY_ROWS
-    if h > rows * CELL then h = rows * CELL end
-    v.sky:ClearAllPoints(); v.sky:SetPoint("BOTTOMLEFT", v.field, "TOPLEFT", 0, camR * CELL)
-    v.sky:SetSize(FIELD_W, h); v.sky:SetTexCoord(0, 1, 1 - h / (rows * CELL), 1)
-    if not v.skyOn then v.skyOn = true; v.sky:Show() end
-  elseif v.skyOn then v.skyOn = false; v.sky:Hide() end
+    local SW, SH = UM.SKY_W, UM.SKY_H
+    local gy = camR * CELL
+    for k = 1, 2 do
+      local t = k == 1 and v.skyFar or v.skyNear
+      local su = (camC * CELL * UM.SKY_K[k] / SW) % 1
+      t:ClearAllPoints(); t:SetPoint("BOTTOMLEFT", v.field, "TOPLEFT", 0, gy); t:SetSize(FIELD_W, SH)
+      t:SetTexCoord(su, su + FIELD_W / SW, 0, 1)
+    end
+    if h > SH then
+      v.skyFill:ClearAllPoints(); v.skyFill:SetPoint("TOPLEFT", v.field, "TOPLEFT", 0, 0); v.skyFill:SetSize(FIELD_W, h - SH + 1)
+    end
+    local fill = h > SH
+    if not v.skyOn then v.skyOn = true; v.skyFar:Show(); v.skyNear:Show() end
+    if fill ~= v.skyFillOn then v.skyFillOn = fill; v.skyFill:SetShown(fill) end
+  elseif v.skyOn then
+    v.skyOn, v.skyFillOn = false, false
+    v.skyFar:Hide(); v.skyNear:Hide(); v.skyFill:Hide()
+  end
 end
 -- after the view moved a whole cell, or the mine changed: what rides with the grid but is placed by cell
 function UM.AnchorWorld()
@@ -657,11 +812,16 @@ function UM.AnchorWorld()
   local mid = MN.LayerOfRow(max(0, bR + 5))
   local nb = MN.Layer(mid + 1)
   local top = nb and nb.top - bR
+  local nbTop
   if nb and top > 0 and top < SR then
     local h = (SR - top) * CELL
     local file = wallOf(mid + 1)
     if v.wall2File ~= file then v.wall2:SetTexture(ART .. file, "REPEAT", "REPEAT"); v.wall2File = file end
     UM.TintWall(v.wall2, mid + 1, "wall2Tint")
+    file = farOf(mid + 1)
+    if v.far2File ~= file then v.far2:SetTexture(ART .. file, "REPEAT", "REPEAT"); v.far2File = file end
+    UM.TintFar(v.far2, mid + 1, "far2Tint")
+    nbTop = nb.top
     -- (1.9.1) its texture position comes from the world (the grid's first column, the layer's top row), so it
     -- stays locked to the cells as the grid moves, like the wall above it (it slid and snapped back a cell)
     local W = UM.WALL_PX
@@ -669,6 +829,7 @@ function UM.AnchorWorld()
     v.wall2:ClearAllPoints(); v.wall2:SetPoint("TOPLEFT", grid, "TOPLEFT", 0, -top * CELL); v.wall2:SetSize(SC * CELL, h)
     v.wall2:SetTexCoord(u0, u0 + SC * CELL / W, v0, v0 + h / W); v.wall2:Show()
   else v.wall2:Hide() end
+  if nbTop ~= v.nbTop then v.nbTop = nbTop; v.wallR = nil end   -- (the backdrop is placed again this frame)
   -- the lamps' light
   for n = 1, UM.LAMPS_MAX do
     local g = v.lampGlows[n]
@@ -1019,6 +1180,15 @@ function UM.Render(e)
       s.base:SetTexCoord(q[1], q[2], q[3], q[4])
     end
   end
+  -- (1.9.1) now and then a drop falls from a dripping ceiling of the Deadmines in the light
+  if v.nDrips > 0 then
+    v.dripT = v.dripT + e
+    if v.dripT >= UM.DRIP_GAP then
+      v.dripT = 0
+      local s = v.drips[random(1, v.nDrips)]
+      if s.fa <= 0.45 then v.P:Emit(s.x + 8 + random() * 24, -s.y + 24, 1, "drip") end
+    end
+  end
   -- the struck block's little shake
   local sh = v.struck
   if sh then
@@ -1274,7 +1444,8 @@ function UM.Attach(m)
   UM.Unshake()
   for _, s in ipairs(v.slots) do s.key = -1; s.fa = -1; s.gl = nil; s.ck = nil end
   v.baseR, v.baseC, v.catCell, v.fR, v.fC, v.wallR, v.wallC = nil, nil, nil, nil, nil, nil, nil
-  v.skyOn = nil; v.sky:Hide()
+  v.skyOn, v.skyFillOn, v.far2On, v.nbTop = nil, nil, nil, nil
+  v.skyFar:Hide(); v.skyNear:Hide(); v.skyFill:Hide(); v.far2:Hide()
   v.lookR, v.lookC, v.snap = 0, 0, true
   v.face, v.pickFace = 1, nil
   if m then
