@@ -294,6 +294,21 @@ def check(seed, load_addon):
       f.deckBoxes, f.tickets = 2, 500
       local _, list = T:FaireWaiting()
       ck(#list == 2 and glowing(), "two things wait")
+      -- a glowing Faire half keeps its purple fill and gold words (not washed out); a quiet one is dim
+      do
+        local fh = sw.faire
+        local tc, bc
+        local L, B = fh.label.SetTextColor, fh.bg.SetColorTexture
+        fh.label.SetTextColor = function(_, r, g, b) tc = { r, g, b } end
+        fh.bg.SetColorTexture = function(_, r, g, b) bc = { r, g, b } end
+        sw:Update()
+        ck(tc and tc[1] == 1 and tc[2] == 0.82 and bc and bc[3] >= 0.4 and bc[3] > bc[1], "a glowing Faire half is purple with gold words")
+        nothingWaits(); sw:Update()
+        ck(tc and tc[1] < 0.7 and bc and bc[3] < 0.25, "a quiet Faire half on the Quests side is dim")
+        fh.label.SetTextColor, fh.bg.SetColorTexture = L, B
+        f.deckBoxes, f.tickets = 2, 500
+        sw:Update()
+      end
       -- the glow moves without making garbage
       local function deep(n) local a, b, c, d, e, g, h, i, j, l, m, o, p, q, r = 1; if n > 0 then return deep(n - 1) + a end return 0 end
       for _ = 1, 30 do sw.faire.scripts.OnUpdate(sw.faire, 0.02) end
@@ -318,21 +333,34 @@ def check(seed, load_addon):
       win:RefreshQuests()
       local want = string.format("Silas's Purse: 0 of 3. Finish all three for %d more tickets.", F.PURSE_TICKETS)
       ck(pl.text.text == want, "the line: " .. tostring(pl.text.text))
+      -- one line of 356 px with no word wrap: every state's words fit in 60 characters (the 0 of 3 line)
+      local nStates = 0
+      local function fits(what)
+        local plain = (pl.text.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        nStates = nStates + 1
+        ck(#plain <= 60, string.format("the Purse line fits on its one line (%s): %d characters: %s", what, #plain, plain))
+      end
+      fits("fresh")
       local function finish(q) q.base = T.QUEST_COUNTERS[q.counter](db) - q.goal; q.char, q.others = nil, nil end
       local q1 = db.quests.daily[1]
       finish(q1); T:ClaimQuest(q1)
       win:RefreshQuests()
       ck(pl.text.text:find("1 of 3", 1, true), "one claimed: " .. tostring(pl.text.text))
+      fits("one claimed")
       for i = 2, 3 do local q = db.quests.daily[i]; finish(q); T:ClaimQuest(q) end
       win:RefreshQuests()
       ck(T:FairePurseGiven() and pl.text.text:find("given today", 1, true), "the Purse given: " .. tostring(pl.text.text))
+      fits("given")
       ck(not T.fairePurseFx, "the Purse's swell plays on the line")
       f.coffer = { t = time() - F.COFFER_RIPE - 5 }
       win:RefreshQuests()
-      ck(pl.text.text:find("Ripe", 1, true) and pl.text.text:find("ready to open", 1, true), "a Ripe coffer takes the line: " .. tostring(pl.text.text))
+      ck(pl.text.text:find("Ripe", 1, true) and pl.text.text:find("Open it at the Ticket Booth", 1, true), "a Ripe coffer takes the line: " .. tostring(pl.text.text))
+      fits("Ripe")
       f.coffer = { t = time() - F.COFFER_GOLDEN - 5 }
       win:RefreshQuests()
       ck(pl.text.text:find("Golden", 1, true), "a Golden one too")
+      fits("Golden")
+      ck(nStates == 5, "five Purse line states measured: " .. nStates)
       f.coffer = { t = time() - 60 }
       win:RefreshQuests()
       ck(pl.text.text:find("given today", 1, true), "an Unripe coffer doesn't")

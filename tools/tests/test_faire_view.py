@@ -123,6 +123,15 @@ def check(seed, load_addon):
       ck(op.rows[1].r == 5 and op.rows[5].r == 1, "Legendary first")
       ck(op.rules.text:find("no hidden bonus", 1, true), "a Spread has no hidden bonus, and the page says so")
       ck(tipOf(op.rulesHot):find("no hidden bonus", 1, true), "in the tooltip on the page's title (1.9.1)")
+      -- the tooltip reads the long-run line with GetText (a real FontString has no .text field)
+      do
+        local gt, field = op.long.GetText, op.long.text
+        op.long.text = nil
+        op.long.GetText = function() return "the long-run line, read with GetText" end
+        local tip = tipOf(op.rulesHot)
+        op.long.GetText, op.long.text = gt, field
+        ck(tip:find("the long-run line, read with GetText", 1, true), "the Odds tooltip shows the long-run line: " .. tip)
+      end
 
       -- Sayge's Promise: the bars follow the counters
       f.pity.l, f.pity.e, f.pity.r = 85, 12, 4
