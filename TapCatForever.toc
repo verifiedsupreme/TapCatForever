@@ -188,3 +188,4 @@ Feedback.lua
 NewsData.lua
 News.lua
 Discord.lua
+WelcomeBack.lua

@@ -90,6 +90,7 @@ end
 local waiter
 local function busy()
   return (TCF.welcome and TCF.welcome:IsShown()) or (TCF.newsPopup and TCF.newsPopup:IsShown())
+    or (TCF.welcomeBack and TCF.welcomeBack:IsShown())   -- (1.9.1) the welcome back card (WelcomeBack.lua)
 end
 function TCF:DiscordPopupCheck()
   if not self.db then return end

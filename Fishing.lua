@@ -189,10 +189,15 @@ local function advance(self, dt, offline)
       if (bag.tickets or 0) > 0 then
         parts[#parts + 1] = (TCF.FaireTicketsWord and TCF.FaireTicketsWord(bag.tickets) or (bag.tickets .. " Prize Tickets")) .. " for your Ticket Jar"
       end
-      if (bag.coins or 0) > 0 then parts[#parts + 1] = string.format("%d TapCoins (your Ticket Jar was full)", bag.coins) end
+      if (bag.coins or 0) > 0 then parts[#parts + 1] = string.format("%s TapCoins (your Ticket Jar was full)", TCF.Commas(bag.coins)) end
       if #parts > 0 then
         local text = #parts == 1 and parts[1] or (table.concat(parts, ", ", 1, #parts - 1) .. " and " .. parts[#parts])
-        self:Print("While you were away your fishing buddy found " .. text .. "." .. (chests and " Open the chests from your Treasure Bag." or ""))
+        -- (1.9.1) on the welcome back card (WelcomeBack.lua); a notice only if the card can't take it
+        local line = "Your fishing buddy found " .. text .. "."
+        if not (self.AwayAdd and self:AwayAdd("fishing", { title = "Fishing buddy", icon = "Trade_Fishing", open = chests and "bag" or "professions",
+            button = chests and "Bag" or nil }, line)) then
+          self:Print(line .. (chests and " Open the chests from your Treasure Bag." or ""), true)
+        end
       end
     end
   end

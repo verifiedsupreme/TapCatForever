@@ -1362,11 +1362,8 @@ function TCF:ProfessionsTick(login, dt)
     local now = TCF.ProfNow()
     local away = min(TCF.PROF_OFFLINE_CAP, max(0, now - (cur.last or now)))
     if away > 60 then
-      local before = cur.gold
+      -- (1.9.1) what every cat earned goes on the welcome back card (WelcomeBack.lua), not into chat
       self:ProfAdvance(away, true)
-      if cur.gold > before then
-        self:Print(string.format("While you were away your professions earned %s Trade Gold.", TCF.GoldStr(cur.gold - before)))
-      end
     elseif away > 0 then
       -- a short gap (a /reload) is counted too, quietly
       local quiet = self.tradeQuiet

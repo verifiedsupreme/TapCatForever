@@ -104,6 +104,20 @@ function TCF:GardenerLevel()
   return g.gl or 0
 end
 
+-- (1.9.1) garden plots with a crop ready to pick (the welcome back card says so; the gardener picks his own)
+function TCF:GardenRipe()
+  if not (self.ProfUnlocked and self:ProfUnlocked("herbalism")) then return 0 end
+  local g = G(self)
+  if (g.gl or 0) >= 1 then return 0 end
+  local n = 0
+  for i = 1, g.n or 0 do
+    local p = g.plots[i]
+    local sd = p and p.seed and TCF.SEED_BY_KEY[p.seed]
+    if sd and (p.grown or 0) >= sd[4] then n = n + 1 end
+  end
+  return n
+end
+
 function TCF:GardenSpeed()
   local g = G(self)
   local m = 1
