@@ -68,12 +68,23 @@ function TCF:ExpeditionChance(power, rec)
   return max(0.05, min(0.97, 0.2 + 0.77 * r * r))
 end
 
+-- (1.9.1) why an expedition can't be picked now (a tier WoW: Forever hasn't added yet, Adventure.lua), or nil
+function TCF:ExpeditionLocked(key)
+  local e = TCF.EXPEDITION_BY_KEY[key]
+  if not e then return "That expedition is gone." end
+  if e.hidden or (TCF.TierHidden and TCF.TierHidden(e.tier)) then return string.format("%s isn't open right now.", e.name) end
+  return nil
+end
+
 -- crate: an optional supply crate packed from the cats' own goods (Provisions.lua): "kit", "picnic" or "sack";
 -- picked = true: it is the crate picked for every trip, so it stays home when it can't help on this one
-function TCF:StartExpedition(key, members, crate, picked)
+-- again = true: sent again (Send again, Repeat): the line says so
+function TCF:StartExpedition(key, members, crate, picked, again)
   local e = TCF.EXPEDITION_BY_KEY[key]
   local st = state(self)
   if not e or #members ~= 3 then return false, "Choose 3 cats." end
+  local locked = self:ExpeditionLocked(key)
+  if locked then return false, locked end
   if #st.active >= TCF.MAX_EXPEDITIONS then return false, "You can only run " .. TCF.MAX_EXPEDITIONS .. " expeditions at once." end
   local seen = {}
   for _, c in ipairs(members) do
@@ -83,16 +94,22 @@ function TCF:StartExpedition(key, members, crate, picked)
   end
   local power = self:PartyPower(members)
   local chance = self:ExpeditionChance(power, e.rec)
+  local askedCrate = crate
   if crate and self.ProvisionsForSolo then
     local ok, why
     ok, why, crate, chance = self:ProvisionsForSolo(e, members, chance, crate, picked)
     if not ok then return false, why end
   end
   local now = time()
+  -- pick: the crate asked for, so Send again asks for the same one (crate is what was really packed)
   table.insert(st.active, { key = key, members = { members[1], members[2], members[3] }, start = now,
-    finish = now + e.dur, power = power, chance = chance, crate = crate })
+    finish = now + e.dur, power = power, chance = chance, crate = crate, pick = askedCrate })
   self.db.stats.expeditionsSent = (self.db.stats.expeditionsSent or 0) + 1
-  self:Print(string.format("Your party set out: |cffffd100%s|r (back in %s).", e.name, TCF.FormatDuration(e.dur)), true)
+  if again then
+    self:Print(string.format("Sent again: |cffffd100%s|r (back in %s).", e.name, TCF.FormatDuration(e.dur)), true)
+  else
+    self:Print(string.format("Your party set out: |cffffd100%s|r (back in %s).", e.name, TCF.FormatDuration(e.dur)), true)
+  end
   self:MarkDirty(); self:RefreshAll()
   return true
 end
@@ -110,6 +127,8 @@ function TCF:ClaimExpedition(index)
   local ex = st.active[index]
   if not ex or time() < ex.finish then return end
   table.remove(st.active, index)
+  -- (1.9.1) remembered for Send again: the newest first, one per trip and party
+  self:RememberExpedition(ex)
   local e = TCF.EXPEDITION_BY_KEY[ex.key]
   st.done = (st.done or 0) + 1
   self.db.stats.expeditions = (self.db.stats.expeditions or 0) + 1
@@ -202,23 +221,155 @@ function TCF:ExpeditionsReady()
   return n
 end
 
--- Tell the player once when a party is back (also for parties that came home while
--- they were offline), and keep the window's countdown and Claim button current.
+---------------------------------------------------------------- send again (1.9.1)
+-- After a trip is claimed its cats can go again with one click (the free row's Send again, or Again on a
+-- row that is home: claim and send in one). Repeat (a box on a row under way) does that by itself when the
+-- party is home: while you play, and at login for a party that came home while you were away (its result
+-- goes on the welcome back card). Solo trips only: a party expedition waits for other players' answers.
+TCF.EXPEDITION_AGAIN_KEEP = 2
+
+local function sameTrip(a, b)
+  if a.key ~= b.key then return false end
+  for i = 1, 3 do if a.members[i] ~= b.members[i] then return false end end
+  return true
+end
+
+-- a claimed trip, to send again: { key, members, crate (the one asked for), rep }
+function TCF:RememberExpedition(ex)
+  local st = state(self)
+  if type(st.again) ~= "table" then st.again = {} end
+  local trip = { key = ex.key, members = { ex.members[1], ex.members[2], ex.members[3] }, crate = ex.pick, at = time() }
+  for i = #st.again, 1, -1 do if sameTrip(st.again[i], trip) then table.remove(st.again, i) end end
+  table.insert(st.again, 1, trip)
+  while #st.again > TCF.EXPEDITION_AGAIN_KEEP do table.remove(st.again) end
+  return trip
+end
+
+-- the claimed trips that could go again, newest first
+function TCF:ExpeditionAgainList()
+  local st = state(self)
+  return type(st.again) == "table" and st.again or {}
+end
+
+-- why a trip can't go again now, or nil
+function TCF:ExpeditionAgainProblem(trip)
+  if type(trip) ~= "table" or type(trip.members) ~= "table" or #trip.members ~= 3 then return "Choose 3 cats." end
+  local locked = self:ExpeditionLocked(trip.key)
+  if locked then return locked end
+  if #state(self).active >= TCF.MAX_EXPEDITIONS then return "Both expedition slots are in use." end
+  for _, c in ipairs(trip.members) do
+    local cl = TCF.CLASS_BY_KEY[c]
+    if not cl then return "Choose 3 cats." end
+    if self:IsOnExpedition(c) then return string.format("Your %s cat is away on another expedition.", cl.name) end
+  end
+  return nil
+end
+
+-- sends a trip again: the same cats, the same place, the same crate when it can be packed (else none)
+function TCF:SendExpeditionAgain(trip, rep)
+  local why = self:ExpeditionAgainProblem(trip)
+  if why then return false, why end
+  local ok, err = self:StartExpedition(trip.key, trip.members, trip.crate, true, true)
+  if not ok and trip.crate then ok, err = self:StartExpedition(trip.key, trip.members, nil, true, true) end
+  if not ok then return false, err end
+  local st = state(self)
+  local ex = st.active[#st.active]
+  if rep then ex.rep = true end
+  -- it is under way again, so it no longer waits on a free row
+  for i = #(st.again or {}), 1, -1 do if sameTrip(st.again[i], trip) then table.remove(st.again, i) end end
+  return true
+end
+
+-- Again on a row that is home: claim it, then send the same cats
+function TCF:ClaimAndSendAgain(index)
+  local st = state(self)
+  local ex = st.active[index]
+  if not ex or time() < ex.finish then return false end
+  local rep = ex.rep
+  local won = self:ClaimExpedition(index)
+  local trip = st.again and st.again[1]
+  if not trip then return false, nil, won end
+  local ok, why = self:SendExpeditionAgain(trip, rep)
+  return ok, why, won
+end
+
+-- the Repeat box of a trip under way
+function TCF:SetExpeditionRepeat(ex, on)
+  if type(ex) ~= "table" then return false end
+  ex.rep = on and true or nil
+  self:MarkDirty()
+  return true
+end
+
+-- a line for the welcome back card (WelcomeBack.lua): false when it can't take it (the window is open)
+local function card(self, row, line) return self.AwayAdd and self:AwayAdd("expeditions", row, line) or false end
+
+-- Tell the player once when a party is back (also for parties that came home while they were offline),
+-- and keep the window's countdown and Claim button current. A party home with Repeat on is claimed and
+-- sent again. atLogin: called from the login catch-up (WelcomeBack.lua): parties that came home while you
+-- were away go on the welcome back card, quietly.
+function TCF:ExpeditionsTick(atLogin)
+  local db = self.db
+  if not db or not db.expeditions then return end
+  local now = time()
+  local active = db.expeditions.active
+  local i = 1
+  while i <= #active do
+    local ex = active[i]
+    local nextI = i + 1
+    if now >= ex.finish and not ex.notified then
+      ex.notified = true
+      local e = TCF.EXPEDITION_BY_KEY[ex.key]
+      local name = e and e.name or "an expedition"
+      local row = { title = "Expeditions", icon = "INV_Misc_Map_01", open = "expeditions", button = "Claim" }
+      if ex.rep then
+        -- Repeat: claim and go again (at login quietly: the card says what happened)
+        local quiet = self.awaySilent
+        if atLogin then self.awaySilent = true end
+        local ok, sent, why, won = pcall(self.ClaimAndSendAgain, self, i)
+        self.awaySilent = quiet
+        if not ok then error(sent, 0) end
+        local result = won and "a success" or "it failed"
+        -- on the card (at login, or after a long while with the window closed); a notice while you play
+        if sent then
+          card(self, row, string.format("%s came home (%s) and set out again.", name, result))
+        else
+          local line = string.format("%s came home (%s). It couldn't go again: %s", name, result, why or "")
+          local carded = card(self, row, line)
+          if not (atLogin and carded) then self:Print(line, true) end
+        end
+        nextI = i   -- the row was claimed (and maybe sent again at the end of the list)
+      else
+        if atLogin then
+          card(self, row, string.format("%s is home.", name))
+        else
+          -- while you play: a notice now, and a line on the card if the window stays closed a long while
+          card(self, row, string.format("%s is home.", name))
+          self:Print(string.format("Your party is back from |cffffd100%s|r. Open the Expeditions tab to claim the rewards.", name), true)
+        end
+      end
+      self:MarkDirty()
+    end
+    i = nextI
+  end
+end
+
 local notifier = CreateFrame("Frame")
 local notifyAcc = 0
 notifier:SetScript("OnUpdate", function(_, elapsed)
   notifyAcc = notifyAcc + elapsed
   if notifyAcc < 1 then return end
   notifyAcc = 0
-  local db = TCF.db
-  if not db or not db.expeditions then return end
-  local now = time()
-  for _, ex in ipairs(db.expeditions.active) do
-    if now >= ex.finish and not ex.notified then
-      ex.notified = true
-      local e = TCF.EXPEDITION_BY_KEY[ex.key]
-      TCF:Print(string.format("Your party is back from |cffffd100%s|r. Open the Expeditions tab to claim the rewards.", e and e.name or "an expedition"))
-      TCF:MarkDirty()
-    end
-  end
+  TCF:ExpeditionsTick(false)
 end)
+
+---------------------------------------------------------------- test mode boosts (TestTools.lua)
+if TCF.RegisterTestBoost then
+  -- every solo trip under way comes home now (Claim, Again and Repeat can be tried at once)
+  TCF.RegisterTestBoost("Expeditions", "expdone", "Expeditions: every trip home now", function(self)
+    local st = state(self)
+    if #st.active == 0 then return false end
+    for _, ex in ipairs(st.active) do ex.finish = time() - 1; ex.start = math.min(ex.start, ex.finish - 60) end
+    return true
+  end)
+end
