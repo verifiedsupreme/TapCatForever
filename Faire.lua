@@ -212,9 +212,10 @@ end
 
 -- Gives Prize Tickets earned by play. Direct sources (one-time or hand actions) pay in full; jar = true
 -- (idle and per-cat sources) pays into the account's Ticket Jar, up to 30 tickets a day: past that the
--- source pays F.JAR_OVERFLOW_COINS TapCoins instead (20 since 1.9.0). Returns tickets given, TapCoins given.
+-- source pays F.JAR_OVERFLOW_COINS TapCoins instead (20 since 1.9.0), unless noCoins (hand-reeled bottles past
+-- the 2 a day, 1.9.1). Returns tickets given, TapCoins given.
 -- The Casino never calls this, and nothing sells tickets for TapCoins.
-function TCF:AddTickets(n, source, jar)
+function TCF:AddTickets(n, source, jar, noCoins)
   n = int(n, 0, 100000)
   if n <= 0 or not self.db then return 0, 0 end
   local f = self:FaireState()
@@ -223,7 +224,7 @@ function TCF:AddTickets(n, source, jar)
     local have = self:FaireJar()
     give = min(n, F.JAR_CAP - have)
     f.jar.n = have + give
-    if give < n then coins = F.JAR_OVERFLOW_COINS end
+    if give < n and not noCoins then coins = F.JAR_OVERFLOW_COINS end
   end
   if give > 0 then
     f.tickets = f.tickets + give

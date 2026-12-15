@@ -83,7 +83,11 @@ TCF.FISH_JUNK = { hand = 0.04, auto = 0.08 }
 
 -- Rare catch odds. Auto fishing and Pip fish all day (and offline), so their rare odds are much lower and
 -- food luck doesn't help them; luck (and a Perfect reel) only boosts your own Reel in catches.
-TCF.FISH_ODDS = { pinchy = 0.004, treasure = 0.011, find = 1 / 150, buddyPinchy = 0.0005, buddyTreasure = 0.0015 }
+-- Mr. Pinchy by hand is 1 in 400 (1.9.0: 1 in 250): casts are quicker now and Perfect reels make him likelier,
+-- so an hour at the dock finds about as many as an hour did in 1.9.0. Auto and Pip are 1 in 3,000 and 1 in
+-- 1,000 (1.9.0's buddy: 1 in 2,000 and 1 in 667): your cat and Pip at level 5 together make 4,320 catches a
+-- day, so they find what 1.9.0's buddy at level 5 found in its 2,880. notes/1.9.1/fishing.md has the numbers.
+TCF.FISH_ODDS = { pinchy = 0.0025, treasure = 0.011, find = 1 / 150, buddyPinchy = 1 / 3000, buddyTreasure = 0.001 }
 -- Mr. Pinchy's gold wish: this many seconds of your mines' output
 TCF.PINCHY_GOLD_SECONDS = 600
 
@@ -190,16 +194,73 @@ function TCF:FishPay(key, auto, mult)
   local secs = TCF.FISH_PAY[key] or 0
   return secs * self:FishIncome() * (auto and TCF.FISH_AUTO_SHARE or (mult or 1))
 end
--- what n of a material sells for, before Renown: a fish its small share of the reel-in pay, anything
--- else its fixed value (Bag.lua TCF:SellMatStack and TCF:MatBagTrim, Professions.lua TCF:SellMat, the
--- dock's sell buttons and the Bag's tooltip)
-function TCF:MatSaleValue(key, n)
+-- A fish's Bag price is set when it is caught: a small share of its reel-in pay at that moment's income. A pile
+-- kept for later is worth what it was worth then, so keeping fish never beats selling them. s.matBank[key] =
+-- { n, v }: how many of the pile have a price, and what they sell for in all (before Renown). The rest of a pile
+-- (fish caught before 1.9.1, or from anything else) sells at the material's fixed value, as in 1.9.0. A dish
+-- takes its fish's prices with it when it is cooked (Cooking.lua TCF:CookKnown), so the sous-chef never turns
+-- fish into something worth less.
+local function bank(s, key, create)
+  local b = type(s.matBank) == "table" and s.matBank or nil
+  if not b then
+    if not create then return nil end
+    b = {}; s.matBank = b
+  end
+  local e = b[key]
+  if type(e) ~= "table" then
+    if not create then return nil end
+    e = { n = 0, v = 0 }; b[key] = e
+  end
+  e.n, e.v = floor(num(e.n, 0)), num(e.v, 0)
+  -- some of the pile went somewhere else (cooking, Pip, a recipe, a treat): the rest keep their average price
+  local have = max(0, floor(tonumber(s.mats and s.mats[key]) or 0))
+  if e.n > have then
+    e.v = e.n > 0 and e.v * have / e.n or 0
+    e.n = have
+  end
+  if e.n <= 0 and not create then b[key] = nil; return nil end
+  return e
+end
+-- n more of a pile now have a price (v in all, before Renown)
+function TCF:MatBankAdd(key, v, n, s)
+  s = s or self:ProfState()
+  local e = bank(s, key, true)
+  e.n, e.v = e.n + (n or 1), e.v + max(0, v or 0)
+end
+-- n of a pile are about to leave the Bag (call it before taking them off): the priced ones go first.
+-- Returns the price they had in all, and how many had one.
+function TCF:MatBankTake(key, n, s)
+  s = s or self:ProfState()
+  local e = bank(s, key)
+  if not e or (n or 0) <= 0 then return 0, 0 end
+  local t = min(floor(n), e.n)
+  local v = e.v * t / e.n
+  e.n, e.v = e.n - t, max(0, e.v - v)
+  if e.n <= 0 then s.matBank[key] = nil end
+  return v, t
+end
+-- what n of a material sell for, before Renown: the priced ones of the pile first (never under the fixed
+-- value), the rest at the fixed value. Read only: TCF:MatSaleTake sells.
+function TCF:MatSaleValue(key, n, s)
   n = n or 1
   local m = TCF.MAT_BY_KEY[key]
-  local secs = m and m.prof == "fishing" and TCF.FISH_PAY[key]
-  if secs then return secs * TCF.FISH_SALE_SHARE * self:FishIncome() * n end
-  return ((m and m.value) or 1) * n
+  local fixed = (m and m.value) or 1
+  s = s or (self.db and self:ProfState())
+  local e = s and bank(s, key)
+  if not e then return fixed * n end
+  local t = min(n, e.n)
+  return max(e.v / e.n, fixed) * t + fixed * (n - t)
 end
+-- sells n of a pile (call it before taking them off s.mats): what they pay, before Renown (Bag.lua
+-- TCF:SellMatStack and TCF:MatBagTrim, Professions.lua TCF:SellMat; the dock's sell buttons use SellMat)
+function TCF:MatSaleTake(key, n, s)
+  s = s or self:ProfState()
+  local g = self:MatSaleValue(key, n, s)
+  self:MatBankTake(key, n, s)
+  return g
+end
+-- what one fish caught now will sell for in the Bag, before Renown
+function TCF:FishSalePrice(key) return (TCF.FISH_PAY[key] or 0) * TCF.FISH_SALE_SHARE * self:FishIncome() end
 
 -- Pip's prices are counted in this income: now, but never less than half the best since learning Fishing
 function TCF:FishPriceIncome()
@@ -286,14 +347,19 @@ function TCF:CatchFish(who, bag, opts)
     elseif r < pPinchy + pTreasure + pFind + junk then key, kind = "boot", "junk"
     else key, kind = spot.fish[random(#spot.fish)], "fish" end
   end
-  -- (1.9.0) bait from the mine (MineUses.lua): reeled in by hand, a cast with bait on may land the spot's best fish
-  if hand and not bag and self.FishBaitCast then key = self:FishBaitCast(f, spot, key, kind) end
   -- Riggle's Fishing Contest: while today's goal is unmet, some fish you reel in are Speckled Tastyfish
   local contest
   if hand and kind == "fish" and not opts.big and self:FishContestOpen() and random() < TCF.FISH_CONTEST.share then
     key, kind, contest = "tastyfish", "contest", true
   end
-  if key then s.mats[key] = (s.mats[key] or 0) + 1 end
+  -- (1.9.0) bait from the mine (MineUses.lua): reeled in by hand, a cast with bait on may land the spot's best
+  -- fish. A big one is the best fish already, and a contest Tastyfish stays one, so neither uses bait.
+  if hand and not bag and not opts.big and not contest and self.FishBaitCast then key = self:FishBaitCast(f, spot, key, kind) end
+  if key then
+    s.mats[key] = (s.mats[key] or 0) + 1
+    -- its Bag price is set now (TCF:MatSaleValue)
+    if TCF.FISH_PAY[key] then self:MatBankAdd(key, self:FishSalePrice(key), 1, s) end
+  end
   -- skill: a hand catch rolls once (Perfect twice), an auto catch a quarter as often
   local teach = spot.teach or spot.skill
   if hand then
@@ -404,14 +470,19 @@ end
 function TCF:FishAutoChosen() return F(self).auto ~= false end
 function TCF:FishHandPaused() return (self.fishHandLeft or 0) > 0 end
 function TCF:FishAutoOn() return self:FishAutoChosen() and not self:FishHandPaused() end
+-- Switching it on while your line is in the water keeps it on until your next cast (TCF.fishAutoKeep).
 function TCF:SetFishAuto(on)
   local f = F(self)
-  if on then f.auto = nil; self.fishHandLeft = 0 else f.auto = false end
+  if on then
+    f.auto = nil; self.fishHandLeft = 0
+    local run = self.fishRun
+    self.fishAutoKeep = run and (run.state == "waiting" or run.state == "bite") or nil
+  else f.auto = false; self.fishAutoKeep = nil end
   self:MarkDirty()
 end
 -- the dock closed: auto fishing goes back on, and a cast still in the water is pulled in
 function TCF:FishLeaveDock()
-  self.fishHandLeft = 0
+  self.fishHandLeft, self.fishAutoKeep = 0, nil
   local run = self.fishRun
   if run and (run.state == "waiting" or run.state == "bite") then run.state, run.result, run.kind = nil, nil, nil end
 end
@@ -419,6 +490,19 @@ end
 ---------------------------------------------------------------- the bobber mini-game (not saved)
 -- states: idle -> waiting (bobber floats) -> bite (splash: click now) -> result
 -- run.big: a big one is on the line (click Reel in 3 times during its splash)
+-- The mini-game keeps real time (GetTime), not the 4-a-second ticker's steps: the splash, the Perfect window
+-- and the wait for a bite are as long as they say at any frame rate. Where the clock doesn't move (the
+-- tests step TCF:FishUpdate by hand), the ticker's steps count instead.
+local function clock() return GetTime and GetTime() or 0 end
+local function since(stamp, stepped)
+  local real = stamp and (clock() - stamp) or 0
+  return real > 0 and max(real, stepped or 0) or (stepped or 0)
+end
+-- how long the bobber has been splashing
+function TCF:FishBiteAge(run)
+  run = run or self.fishRun
+  return run and since(run.biteStamp, run.biteT) or 0
+end
 function TCF:FishStreak() return self.fishStreak or 0 end
 function TCF:FishStreakBonus() return min(TCF.FISH_STREAK_MAX, TCF.FISH_STREAK_STEP * self:FishStreak()) end
 local function endStreak(self) self.fishStreak = 0 end
@@ -430,11 +514,12 @@ function TCF:FishCast()
   local b = TCF.FISH_BITE
   run.state, run.t, run.biteAt = "waiting", 0, b[1] + random() * (b[2] - b[1])
   run.result, run.kind, run.gold, run.key, run.perfect, run.clicks, run.biteT = nil, nil, nil, nil, nil, 0, nil
+  run.castStamp, run.biteStamp = clock(), nil
   run.id = (run.id or 0) + 1   -- (the dock shows each cast's catch once)
   run.big = self.fishNextBig or random() < TCF.FISH_BIG_CHANCE
   self.fishNextBig = nil
   self.fishIdle = 0
-  self.fishHandLeft = TCF.FISH_HAND_PAUSE
+  self.fishHandLeft, self.fishAutoKeep = TCF.FISH_HAND_PAUSE, nil
 end
 
 local function landed(self, run, opts)
@@ -451,16 +536,29 @@ local function landed(self, run, opts)
   self:MarkDirty()
 end
 
+local function gotAway(self, run)
+  if run.big then
+    -- a big one that gets away doesn't end the streak
+    run.state, run.result, run.kind = "result", "The big one got away.", "escape"
+  else
+    run.state, run.result, run.kind = "result", "It got away...", "miss"
+    endStreak(self)
+  end
+end
+
 function TCF:FishReel()
   local run = self.fishRun
   if not run then return end
   if run.state == "bite" then
+    local age = self:FishBiteAge(run)
+    -- (the ticker may not have closed the splash yet: real time decides)
+    if age > (run.big and TCF.FISH_BIG_WINDOW or TCF.FISH_SPLASH) then gotAway(self, run); return end
     if run.big then
       run.clicks = (run.clicks or 0) + 1
       if run.clicks >= TCF.FISH_BIG_CLICKS then landed(self, run, { big = true }) end
       return
     end
-    landed(self, run, { perfect = (run.biteT or 0) <= TCF.FISH_PERFECT })
+    landed(self, run, { perfect = age <= TCF.FISH_PERFECT })
   elseif run.state == "waiting" then
     run.state, run.result, run.kind = "result", "Too soon. You scared the fish away.", "miss"
     endStreak(self)
@@ -477,22 +575,19 @@ function TCF:FishUpdate(dt)
     if (self.fishHandLeft or 0) > 0 then self.fishHandLeft = max(0, TCF.FISH_HAND_PAUSE - self.fishIdle) end
     return
   end
-  self.fishHandLeft = TCF.FISH_HAND_PAUSE
-  run.t = run.t + dt
-  if run.state == "waiting" and run.t >= run.biteAt then
-    run.state, run.biteT = "bite", 0
-    self:PlaySound("click")
-  elseif run.state == "bite" then
-    run.biteT = run.biteT + dt
-    if run.big then
-      if run.biteT > TCF.FISH_BIG_WINDOW then
-        -- a big one that gets away doesn't end the streak
-        run.state, run.result, run.kind = "result", "The big one got away.", "escape"
-      end
-    elseif run.biteT > TCF.FISH_SPLASH then
-      run.state, run.result, run.kind = "result", "It got away...", "miss"
-      endStreak(self)
+  -- (switched back on during this cast: auto fishing keeps going)
+  if not self.fishAutoKeep then self.fishHandLeft = TCF.FISH_HAND_PAUSE end
+  if run.state == "waiting" then
+    run.t = run.t + dt
+    local real = run.castStamp and (clock() - run.castStamp) or 0
+    if real > 0 then run.t = real end
+    if run.t >= run.biteAt then
+      run.state, run.biteT, run.biteStamp = "bite", 0, clock()
+      self:PlaySound("click")
     end
+  elseif run.state == "bite" then
+    run.biteT = (run.biteT or 0) + dt
+    if self:FishBiteAge(run) > (run.big and TCF.FISH_BIG_WINDOW or TCF.FISH_SPLASH) then gotAway(self, run) end
   end
 end
 
@@ -614,6 +709,7 @@ local function summary(self, bag)
   if (bag.coins or 0) > 0 then text = text .. string.format(" Your Ticket Jar was full, so %d TapCoins instead.", bag.coins) end
   if (bag.chests or 0) > 0 then text = text .. " Open the chests from your Treasure Bag." end
   self:Print(text)
+  self.fishAwaySaid = true   -- (the professions' own line after it then says "in all": Professions.lua)
 end
 
 local function advance(self, dt, offline)
@@ -679,7 +775,7 @@ if TCF.RegisterTestBoost then
   R("Fishing", "fishreset", "Fishing: no Pip, auto fishing on, tallies cleared", function(self)
     local f = F(self)
     f.buddy, f.bp, f.ap, f.auto, f.day, f.hand, f.trophies, f.bestInc = 0, 0, 0, nil, nil, nil, nil, nil
-    self.fishHandLeft, self.fishStreak = 0, 0
+    self.fishHandLeft, self.fishStreak, self.fishAutoKeep = 0, 0, nil
   end)
 end
 if TCF.RegisterTestDayReset then

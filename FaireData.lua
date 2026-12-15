@@ -175,7 +175,9 @@ F.SOURCES = {
   party      = { n = 3,  jar = true, name = "party expeditions" },
   classach   = { n = 10, name = "class achievements" },                  -- 8 per class, so at most 72 for the account
   milestone  = { n = 10, name = "profession milestones" },               -- a spot's 25th
-  bottle     = { n = 10, daily = 2, after = "buddy", name = "Messages in a Bottle" },   -- reeled in by hand
+  -- reeled in by hand: past the 2 a day they go to the Jar, and once it is full they pay nothing more (1.9.1:
+  -- hand fishing is worth hours now, so its bottles no longer turn into TapCoins without end)
+  bottle     = { n = 10, daily = 2, after = "buddy", afterNoCoins = true, name = "Messages in a Bottle" },
   buddy      = { n = 3,  jar = true, name = "auto fishing and Pip" },   -- (1.9.1) your cat's auto fishing and Pip the Fishing Buddy
   present    = { n = 3,  jar = true, name = "companion presents" },
   quest      = { n = 8,  name = "daily quests" },                        -- a daily quest saved with a pouch

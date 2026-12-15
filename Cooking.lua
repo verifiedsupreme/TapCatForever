@@ -185,8 +185,13 @@ function TCF:CookKnown(key, auto)
     end
   end
   for alt, n in pairs(stand) do s.mats[alt] = (s.mats[alt] or 0) - n end
+  -- (1.9.1) a fish's Bag price goes into the dish (Fishing.lua TCF:MatBankTake), so a dish sells for at least
+  -- what its fish would have
+  local carried = 0
+  if self.MatBankTake then for k, n in pairs(need) do carried = carried + self:MatBankTake(k, n, s) end end
   for k, n in pairs(need) do s.mats[k] = max(0, (s.mats[k] or 0) - n) end
   s.mats[key] = (s.mats[key] or 0) + 1
+  if carried > 0 then self:MatBankAdd(key, carried, 1, s) end
   if not auto then self.db.stats.dishesCooked = (self.db.stats.dishesCooked or 0) + 1 end   -- (1.7.17) not the sous-chef's
   self:ProfSkillUp("cooking", r.teach or r[5])
   return true

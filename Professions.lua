@@ -1363,10 +1363,14 @@ function TCF:ProfessionsTick(login, dt)
     local away = min(TCF.PROF_OFFLINE_CAP, max(0, now - (cur.last or now)))
     if away > 60 then
       local before = cur.gold
+      self.fishAwaySaid = nil
       self:ProfAdvance(away, true)
       if cur.gold > before then
-        self:Print(string.format("While you were away your professions earned %s Trade Gold.", TCF.GoldStr(cur.gold - before)))
+        -- (1.9.1) fishing's own line came first with its share: this one is the total
+        self:Print(string.format("While you were away your professions earned %s Trade Gold%s.", TCF.GoldStr(cur.gold - before),
+          self.fishAwaySaid and " in all, fishing included" or ""))
       end
+      self.fishAwaySaid = nil
     elseif away > 0 then
       -- a short gap (a /reload) is counted too, quietly
       local quiet = self.tradeQuiet
@@ -1833,8 +1837,9 @@ function TCF:SellMat(key, n)
     if TCF.MatSellable(m) and can <= 0 and (s.mats[key] or 0) >= 1 and self.MineMadeNoSale then self:MineMadeNoSale(key) end
     return 0
   end
+  local v = self.MatSaleTake and self:MatSaleTake(key, n, s) or m.value * n
   s.mats[key] = s.mats[key] - n
-  local g = self:EarnGold(self.MatSaleValue and self:MatSaleValue(key, n) or m.value * n, TCF.MatSellsPlain(m))
+  local g = self:EarnGold(v, TCF.MatSellsPlain(m))
   self:MarkDirty()
   return g
 end

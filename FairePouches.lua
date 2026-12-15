@@ -76,7 +76,7 @@ end
 -- one tooltip line on how the Ticket Jar works, with today's count
 function TCF:FaireJarTip(tt)
   local n, cap = self:FaireJar()
-  tt:AddLine(string.format("Ticket Jar: %d of %d today. Idle rewards (fighting, expeditions, auto fishing, presents) share it for your whole account. Once it is full they pay %d TapCoins each instead, and it empties at the daily reset.",
+  tt:AddLine(string.format("Ticket Jar: %d of %d today. Idle rewards (fighting, expeditions, auto fishing, presents) share it for your whole account. Once it is full they pay %d TapCoins each instead, and it empties at the daily reset. Messages in a Bottle you reel in past the 2 a day go in too, but pay nothing once it is full.",
     n, cap, F.JAR_OVERFLOW_COINS), 0.88, 0.66, 1, true)
 end
 
@@ -88,12 +88,15 @@ function TCF:FaireTicketsText(got, coins, jar)
     return string.format("+%s for your Ticket Jar (now full for today) and %d TapCoins", ticketsWord(got), coins)
   elseif coins > 0 then
     return string.format("your Ticket Jar is full for today (%d of %d), so %d TapCoins instead", n, cap, coins)
+  elseif got <= 0 then
+    return string.format("your Ticket Jar is full for today (%d of %d)", n, cap)
   end
   return string.format("+%s for your Ticket Jar (%d of %d today)", ticketsWord(got), n, cap)
 end
 
 -- the same in a few words for a log or a list: "3 Prize Tickets for your Ticket Jar", "5 Prize Tickets"
 local function shortText(got, coins, jar)
+  if jar and got <= 0 and coins <= 0 then return "nothing (your Ticket Jar is full for today)" end
   local t = got > 0 and ticketsWord(got) .. (jar and " for your Ticket Jar" or "") or nil
   if coins > 0 then
     local c = string.format("%d TapCoins (your Ticket Jar is full for today)", coins)
@@ -108,6 +111,7 @@ end
 function TCF:FairePouch(kind, source, force, quiet)
   local s = TCF.FaireSource(kind)
   local n, jar, key = s.n, s.jar, F.SOURCES[kind] and kind or "other"
+  local noCoins
   if s.daily then
     local f = self:FaireState()
     local b = f.bottles
@@ -118,10 +122,10 @@ function TCF:FairePouch(kind, source, force, quiet)
     else
       key = s.after
       local a = TCF.FaireSource(key)
-      n, jar = a.n, a.jar
+      n, jar, noCoins = a.n, a.jar, s.afterNoCoins
     end
   end
-  local got, coins = self:AddTickets(n, key, jar)
+  local got, coins = self:AddTickets(n, key, jar, noCoins)
   local text = self:FaireTicketsText(got, coins, jar)
   if not quiet then
     self:Print(string.format("%s: %s.", source or "Reward", text), force)
