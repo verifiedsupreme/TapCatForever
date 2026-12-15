@@ -1156,12 +1156,12 @@ TEST = r'''
       return first, refresh, page
     end
     local first, refresh = buildPage(0)
-    -- (1.9.1) the buddy is Pip: "Pip, Fishing Buddy" over his head
-    check(not buddyLabelShown(first, TCF:BuddyTitle(1)), "no buddy on the dock before hiring")
+    -- (1.9.1) the buddy is Pip: "Pip, level 1" over his head, "Pip, Fishing Buddy" on his row
+    check(not buddyLabelShown(first, "Pip, level 1") and not buddyLabelShown(first, TCF:BuddyTitle(1)), "no buddy on the dock before hiring")
     fs.buddy = 1; refresh()
-    check(buddyLabelShown(first, TCF:BuddyTitle(1)), "the buddy appears once hired")
+    check(buddyLabelShown(first, "Pip, level 1") and buddyLabelShown(first, TCF:BuddyTitle(1)), "the buddy appears once hired")
     first = buildPage(2)
-    check(buddyLabelShown(first, TCF:BuddyTitle(2)), "a page built with a level 2 buddy shows him")
+    check(buddyLabelShown(first, "Pip, level 2") and buddyLabelShown(first, TCF:BuddyTitle(2)), "a page built with a level 2 buddy shows him")
     TCF:FishCast(); TCF.fishRun.biteAt = 0; fs.bp = TCF.BUDDY_LEVELS[2].every - 0.1
     for k = 1, 8 do _update(0.25) end
     -- the buddy's catch pop belongs to one cat: switching to another cat's buddy is not a catch

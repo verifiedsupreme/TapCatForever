@@ -83,7 +83,19 @@ AUTO = r'''
   -- the switch turns it back on from a rest
   T:FishCast(); T:SetFishAuto(true)
   ck(T:FishAutoOn(), "the switch turns auto fishing back on")
+  -- switched on with the line still in the water: it stays on (the ticker doesn't undo the click)
+  f.ap = 0
+  T.FishAdvance(T, 1, false); T.FishAdvance(T, 1, false)
+  ck(T:FishAutoOn() and T.fishRun.state == "waiting" and f.ap == 2, "switched on during a cast, it stays on and fishes")
+  T:FishLeaveDock(); T:FishCast()
+  ck(not T:FishAutoOn(), "the next cast rests it again")
   T:FishLeaveDock()
+  -- coming back: the fishing line first, then the professions' total says it includes fishing
+  ps.last = T.ProfNow() - 600
+  c0 = #_chat
+  T:ProfessionsTick(true, 0)
+  line = chatSince(c0, "While you were away")
+  ck(#line == 2 and line[1]:find("caught", 1, true) and line[2]:find("in all, fishing included", 1, true), "two lines, the second the total: " .. table.concat(line, " | "))
   -- auto catches: no Angler's Finds, no contest fish, a quarter of the skill-ups
   restore()
   local finds0 = (ps.mats.deviate or 0) + (ps.mats.wintersquid or 0) + (ps.mats.ironjaw or 0) + (ps.mats.crafty or 0) + (ps.mats.tastyfish or 0)
@@ -178,6 +190,57 @@ HAND = r'''
   T.fishNextBig = true; T:FishCast(); T.fishRun.state = "bite"; T.fishRun.biteT = 0; T:FishReel()
   T:FishUpdate(1.6)
   ck(T.fishRun.kind == "escape" and T:FishStreak() == s1, "the big one got away, the streak stays")
+  -- real time decides, not the 4-a-second ticker: a reel 0.5 seconds into the splash is not Perfect even when
+  -- the ticker has only counted 0.25; a slow ticker never stretches the splash; the wait is real time too
+  local function bite()
+    T.fishRun = nil; T:FishCast(); T.fishRun.big = false; T.fishRun.biteAt = 0
+    T:FishUpdate(0.25)
+    return T.fishRun
+  end
+  local r = bite()
+  ck(r.state == "bite" and r.biteStamp == _clock, "the splash is stamped with the clock")
+  _clock = _clock + 0.3
+  T:FishReel()
+  ck(r.state == "result" and r.perfect, "0.3 seconds in: Perfect")
+  r = bite()
+  _clock = _clock + 0.25; T:FishUpdate(0.25); _clock = _clock + 0.25
+  ck(r.biteT == 0.25 and T:FishBiteAge(r) == 0.5, "the ticker counted 0.25, the clock 0.5")
+  T:FishReel()
+  ck(r.state == "result" and r.kind ~= "miss" and not r.perfect, "0.5 seconds in: a catch, not Perfect")
+  r = bite()
+  _clock = _clock + 1.3
+  T:FishReel()
+  ck(r.kind == "miss" and T:FishStreak() == 0, "1.3 seconds in, even before the ticker noticed: it got away")
+  T.fishRun = nil; T:FishCast(); T.fishRun.biteAt = 3
+  _clock = _clock + 0.05; T:FishUpdate(0.25)
+  ck(math.abs(T.fishRun.t - 0.05) < 1e-9 and T.fishRun.state == "waiting", "the wait counts real time: " .. T.fishRun.t)
+  T.fishRun = nil
+  -- bait: a big one and a contest Tastyfish don't use it
+  f.baits = { worm = 3 }
+  T.fishNextBig = true; T:FishCast(); T.fishRun.state = "bite"; T.fishRun.biteT = 0
+  T:FishReel(); T:FishReel(); T:FishReel()
+  ck(T.fishRun.big and f.baits.worm == 3, "a big one keeps the bait")
+  local share = T.FISH_CONTEST.share
+  T.FISH_CONTEST.share = 1
+  T.db.fishContest = nil
+  local _, kind = T:CatchFish(false)
+  ck(kind == "contest" and f.baits.worm == 3, "a contest Tastyfish keeps the bait")
+  T.FISH_CONTEST.share = 0
+  T:CatchFish(false)
+  T.FISH_CONTEST.share = share
+  ck(f.baits.worm == 2, "a plain cast uses one")
+  f.baits = nil
+  T.db.fishContest = nil
+  -- a bottle you reel in past the 2 a day goes to the Jar, and once the Jar is full it pays nothing more;
+  -- auto fishing's still pay 20 TapCoins like every idle reward
+  local fs = T:FaireState(); fs.bottles.day = T.FaireServerDay(); fs.bottles.n = 2
+  T:FaireJar(); fs.jar.n = 30
+  local coins0 = T.db.coins or 0
+  local bg, bc, btext = T:FairePouch("bottle", "Message in a Bottle", false, true)
+  ck(bg == 0 and bc == 0 and (T.db.coins or 0) == coins0 and btext:find("full", 1, true), "a hand bottle past the 2 a day, Jar full: nothing (" .. btext .. ")")
+  bg, bc = T:FairePouch("buddy", "Message in a Bottle", false, true)
+  ck(bg == 0 and bc == 20, "an auto bottle, Jar full: 20 TapCoins")
+  fs.jar.n = 0
   for _ = 1, 300 do T.fishRun = nil; T:FishCast() end
   T.fishRun = nil
   -- hand catches count for Catch of the Day; Perfect rolls skill twice
@@ -191,10 +254,14 @@ HAND = r'''
   ck(calls == 30, "Perfect rolls a skill-up twice, a plain catch once: " .. calls)
   ck((T.db.stats.fishCaught or 0) == c0 + 20, "every hand catch counts for Catch of the Day")
   restore()
-  -- the odds: junk 4% by hand, 8% auto; Pinchy and the bottles as before; Angler's Finds 1 in 150
+  -- the odds: junk 4% by hand, 8% auto; Pinchy 1 in 400 by hand (an hour finds about as many as in 1.9.0),
+  -- bottles 1 in 90; auto and Pip 1 in 3,000 and 1 in 1,000 (the cat and Pip at level 5 find what 1.9.0's
+  -- buddy at level 5 did); Angler's Finds 1 in 150
   ck(T.FISH_JUNK.hand == 0.04 and T.FISH_JUNK.auto == 0.08, "junk")
-  ck(T.FISH_ODDS.pinchy == 0.004 and T.FISH_ODDS.treasure == 0.011 and math.abs(T.FISH_ODDS.find - 1 / 150) < 1e-12, "hand odds")
-  ck(T.FISH_ODDS.buddyPinchy == 0.0005 and T.FISH_ODDS.buddyTreasure == 0.0015, "auto and Pip odds")
+  ck(T.FISH_ODDS.pinchy == 0.0025 and T.FISH_ODDS.treasure == 0.011 and math.abs(T.FISH_ODDS.find - 1 / 150) < 1e-12, "hand odds")
+  ck(math.abs(T.FISH_ODDS.buddyPinchy - 1 / 3000) < 1e-12 and T.FISH_ODDS.buddyTreasure == 0.001, "auto and Pip odds")
+  ck(math.abs(4320 * T.FISH_ODDS.buddyPinchy - 2880 * 0.0005) < 1e-9 and math.abs(4320 * T.FISH_ODDS.buddyTreasure - 2880 * 0.0015) < 1e-9,
+    "the cat and Pip at level 5 find as many a day as 1.9.0's buddy at level 5")
   -- Angler's Finds by spot; the first Old Ironjaw and Old Crafty go on the dock post
   local o = T.FISH_ODDS
   local op, ot, of = o.pinchy, o.treasure, o.find
@@ -223,23 +290,83 @@ HAND = r'''
   ck(sq and sq[5] == 240 and sq[6] == "dmg" and sq[7] == 0.12 and sq[8] == 60, "Grilled Squid: Cooking 240, Adventure damage +12% for an hour")
   ck(T.COOK_BY_KEY.d_stew.teach == 75 and T.COOK_BY_KEY.d_egg.teach == 120 and T.COOK_BY_KEY.d_omelet.teach == 225 and T.COOK_BY_KEY.d_salmon.teach == 250,
     "the neighbouring dishes teach as before")
-  -- the Bag price: 5% of the reel-in pay, with Renown; the fixed value stays for the things priced from it
+  -- the Bag price: 5% of the reel-in pay at the income when the fish was caught; the fixed value stays for the
+  -- things priced from it, and for fish that came before 1.9.1 or from anything else
   ck(T.MAT_BY_KEY.whitescale.value == 7e6 and T.MAT_BY_KEY.smallfish.value == 2e3, "the fixed values are unchanged")
-  ck(near(T:MatSaleValue("whitescale", 1), 17 * 0.05 * INC), "a Whitescale sells for 0.85 seconds of income")
   ck(T:MatSaleValue("copper", 3) == 3 * T.MAT_BY_KEY.copper.value, "anything else sells at its value")
-  ps.mats.whitescale = 100
+  ps.matBank = nil
+  -- (a business big enough that 0.85 seconds of income is more than a Whitescale's fixed 7 million, as it is
+  -- long before Fishing opens; a price never goes under the fixed value)
+  local keepOps = {}
+  for i, op in ipairs(ps.ops.mining) do keepOps[i] = op.n; op.n = 200 end
+  local INC = T:GatherIncome()
+  ck(17 * 0.05 * INC > 7e6, "a big business: " .. INC)
+  ps.mats.whitescale = 100   -- from 1.9.0: no price yet
+  ck(T:MatSaleValue("whitescale", 1) == 7e6, "an old Whitescale sells at its 1.9.0 value, no windfall")
+  ps.skill.fishing = 300; f.spot = 5
+  local restore2 = quiet()
+  for _ = 1, 10 do T:CatchFish(false, nil, { big = true }) end   -- (a big one is always the spot's best fish)
+  restore2()
+  ck(ps.mats.whitescale == 110 and ps.matBank.whitescale.n == 10, "ten caught now have a price")
+  ck(near(T:MatSaleValue("whitescale", 1), 17 * 0.05 * INC), "a Whitescale caught now sells for 0.85 seconds of income")
+  -- the income grows tenfold: the fish keep the price they were caught at, so keeping them never pays more
+  for _, op in ipairs(ps.ops.mining) do op.n = 2000 end
+  local inc2 = T:GatherIncome()
+  ck(inc2 > INC * 2, "the income grew")
+  ck(near(T:MatSaleValue("whitescale", 10), 10 * 17 * 0.05 * INC), "kept fish sell at the price they were caught at")
   local g0 = ps.gold
   T:SellMat("whitescale", 10)
-  ck(near(ps.gold - g0, 10 * 17 * 0.05 * INC * MULT), "selling 10 from the dock")
+  ck(near(ps.gold - g0, 10 * 17 * 0.05 * INC * MULT), "selling 10 from the dock (the priced ones first)")
+  ck(ps.matBank.whitescale == nil and ps.mats.whitescale == 100, "the priced ones are sold")
   g0 = ps.gold
   T:SellMatStack("whitescale")
-  ck(near(ps.gold - g0, 90 * 17 * 0.05 * INC * MULT) and (ps.mats.whitescale or 0) == 0, "selling the stack")
+  ck(near(ps.gold - g0, 100 * 7e6 * MULT) and (ps.mats.whitescale or 0) == 0, "the old ones sell at the fixed value")
+  -- fish used for something else: the rest keep their average price
+  restore2 = quiet()
+  for _ = 1, 10 do T:CatchFish(false, nil, { big = true }) end
+  restore2()
+  ck(near(T:MatSaleValue("whitescale", 1), 17 * 0.05 * inc2), "caught at the new income")
+  ps.mats.whitescale = 4
+  ck(near(T:MatSaleValue("whitescale", 4), 4 * 17 * 0.05 * inc2) and ps.matBank.whitescale.n == 4, "six used elsewhere, four keep their price")
+  for i, op in ipairs(ps.ops.mining) do op.n = keepOps[i] end
   local cap = T:MatStackCap()
   if cap < math.huge then
-    ps.bagKeep = ps.bagKeep or {}; ps.bagKeep.eel = nil
+    ps.bagKeep = ps.bagKeep or {}; ps.bagKeep.eel = nil; ps.matBank.eel = nil
+    ps.mats.eel = cap
+    T:MatBankAdd("eel", 7 * 1e8, 7)
     ps.mats.eel = cap + 7; g0 = ps.gold
     T:MatBagTrim()
-    ck(near(ps.gold - g0, 7 * 13.5 * 0.05 * INC * MULT), "the Bag's trim sells fish at the same price: " .. (ps.gold - g0))
+    ck(near(ps.gold - g0, 7 * 1e8 * MULT) and ps.matBank.eel == nil, "the Bag's trim sells the priced fish first: " .. (ps.gold - g0))
+  end
+  -- a dish takes its fish's price with it (the sous-chef never turns fish into something worth less)
+  local ck_ = T:CookState()
+  local dish
+  for _, r in ipairs(T.COOK_RECIPES or {}) do
+    local only = #r[4] == 1 and T.FISH_PAY[r[4][1]]
+    if only and not dish then dish = r end
+  end
+  if not dish then
+    for _, r in ipairs(T.COOK_RECIPES or {}) do
+      local fishy = false
+      for _, k in ipairs(r[4]) do if T.FISH_PAY[k] then fishy = k end end
+      if fishy and not dish then dish = r end
+    end
+  end
+  ck(dish ~= nil, "a fish dish to cook")
+  if dish then
+    ck_.known[dish[1]] = true
+    ps.matBank = {}
+    local carried = 0
+    for _, k in ipairs(dish[4]) do ps.mats[k] = 0 end
+    for _, k in ipairs(dish[4]) do
+      ps.mats[k] = ps.mats[k] + 1
+      if T.FISH_PAY[k] then T:MatBankAdd(k, 5e9, 1); carried = carried + 5e9 end
+    end
+    ps.mats[dish[1]] = 0
+    ck(T:CookKnown(dish[1], true), "cooked " .. dish[1])
+    ck(ps.mats[dish[1]] == 1 and near(T:MatSaleValue(dish[1], 1), math.max(carried, T.MAT_BY_KEY[dish[1]].value)), "the dish sells for its fish's price: " .. T:MatSaleValue(dish[1], 1))
+    for _, k in ipairs(dish[4]) do ck(ps.matBank[k] == nil, "the fish's price left with it") end
+    ps.mats[dish[1]] = 0
   end
   -- no income at all: the floor, never NaN or nothing
   local gi = T.GatherIncome
@@ -266,9 +393,10 @@ SAVES = r'''
   -- the treats
   local TB = T.TREAT_BY_KEY
   ck(TB.tastyfish and TB.deviate and TB.wintersquid and TB.ironjaw.rare and TB.crafty.rare, "the new catches are treats")
-  -- an old 20,000 Whitescale pile sells at the new small price
+  -- an old 20,000 Whitescale pile sells at its 1.9.0 value (no windfall from a pile caught before 1.9.1)
   ps.mats.whitescale = 20000
-  ck(near(T:MatSaleValue("whitescale", 20000), 20000 * 0.85 * T:FishIncome()), "an old pile: 0.85 seconds of income each")
+  if type(ps.matBank) == "table" then ps.matBank.whitescale = nil end
+  ck(T:MatSaleValue("whitescale", 20000) == 20000 * 7e6, "an old pile sells at its fixed value")
   ps.mats.whitescale = 0
   -- material sources
   ck(T:MatSource("tastyfish"):find("Contest", 1, true) and T:MatSource("crafty"):find("Azshara", 1, true), "where the new fish come from")
@@ -364,7 +492,7 @@ PAGE = r'''
   local function shown(text) local fr = find("FontString", text); return fr and fr.shown end
   refresh(); step(2)
   ck(shown("Auto fish: |cff40ff40On|r"), "the switch says On")
-  ck(shown("Pip, Seasoned Angler"), "Pip's name on the dock and in his row")
+  ck(shown("Pip, Seasoned Angler") and shown("Pip, level 2"), "Pip's level over his head (short, clear of your cat) and his name on his row")
   ck(shown("Riggle's Fishing Contest") or shown("Stranglethorn Fishing Extravaganza"), "the contest row")
   local castBtn = find("Button", "Cast")
   ck(castBtn and castBtn.scripts.OnClick, "one big Cast button")
@@ -385,6 +513,19 @@ PAGE = r'''
   local catch = 0
   for i = first, #_frames do local fr = _frames[i]; if fr.kind == "Button" and fr.key and T.FISH_PAY[fr.key] then catch = catch + 1 end end
   ck(catch >= 17, "17 catches under the spots: " .. catch)
+  -- a click sells 10 of a plain fish, never the rare ones, the cooking finds or the contest's Tastyfish
+  local seenKey = {}   -- (the dock's catch icons come first; the Kitchen's ingredients later)
+  for i = first, #_frames do
+    local fr = _frames[i]
+    if fr.kind == "Button" and fr.key and T.FISH_PAY[fr.key] and fr.scripts.OnClick and not seenKey[fr.key] then
+      seenKey[fr.key] = true
+      ps.mats[fr.key] = 20
+      fr.scripts.OnClick(fr)
+      local kept = ({ pinchy = 1, ironjaw = 1, crafty = 1, deviate = 1, wintersquid = 1, tastyfish = 1 })[fr.key]
+      ck(ps.mats[fr.key] == (kept and 20 or 10), "a click on " .. fr.key .. (kept and " keeps it" or " sells 10"))
+      ps.mats[fr.key] = 0
+    end
+  end
   T.fishRun = nil
 '''
 
