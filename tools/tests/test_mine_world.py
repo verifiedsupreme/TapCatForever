@@ -324,13 +324,14 @@ def check(seed, load_addon):
         raise AssertionError("mine world: rows 0 to 303 of the 1.9.0 box changed (digest %d, was %d): dug tunnels would move" % (d18, ROWS_0_303))
     if FROZEN_DIGEST is not None and d != FROZEN_DIGEST:
         raise AssertionError("mine world: the frozen generator changed (digest %d, was %d): dug tunnels would move" % (d, FROZEN_DIGEST))
-    # (1.9.1) water only in the Flooded Deadmines: the dried world is the raw one with every still-water cell outside
-    # the Deadmines turned into open air, and nothing else; no cell changes between open and shut, so no dug tunnel moves
+    # (1.9.1) water only in the Flooded Deadmines: the dried world is the raw one with every pool that reaches outside
+    # the Deadmines turned into open air, and nothing else; no cell changes between open and shut, so no dug tunnel
+    # moves, and no pool is left half dry
     r = lua.execute(r'''
       local MN = TapCatForever.MINE
       local B = MN.B
       local raw, w = MN.NewWorld(%d, nil, true), MN.NewWorld(%d)
-      local dried, kept, other, opened, rawWater = 0, 0, 0, 0, 0
+      local dried, kept, other, opened, rawWater, halves = 0, 0, 0, 0, 0, 0
       local byLayer = {}
       for cy = 0, MN.CY_MAX do for cx = MN.CX_MIN, MN.CX_MAX do
         local a, b = raw:Chunk(cx, cy), w:Chunk(cx, cy)
@@ -346,17 +347,22 @@ def check(seed, load_addon):
             elseif y == 0 then
               dried = dried + 1
               byLayer[L] = (byLayer[L] or 0) + 1
-              if MN.LAYERS[L].wet then other = other + 1 end
+              -- a pool dries whole: no water left touching it (corners too)
+              for dr = -1, 1 do for dc = -1, 1 do
+                if w:Base(r + dr, c + dc) == B.water then halves = halves + 1 end
+              end end
             else other = other + 1 end
           elseif x ~= y or (a.rich[i] or false) ~= (b.rich[i] or false) then other = other + 1 end
           if MN.Passable(x) ~= MN.Passable(y) or MN.Diggable(x) ~= MN.Diggable(y) then opened = opened + 1 end
         end
       end end
       local fails = {}
-      if other > 0 then fails[#fails + 1] = "only water outside the Deadmines changed: " .. other .. " other cells" end
+      if other > 0 then fails[#fails + 1] = "only water changed, and none is left outside the Deadmines: " .. other .. " other cells" end
+      if halves > 0 then fails[#fails + 1] = "a pool dries whole: " .. halves .. " water cells beside dried ones" end
       if opened > 0 then fails[#fails + 1] = "no cell changed between open and shut or diggable: " .. opened end
       if kept < 50 or dried < 50 then fails[#fails + 1] = "the Deadmines keep their water and the others dry: " .. kept .. " kept, " .. dried .. " dried" end
-      if (byLayer[3] or 0) > 0 then fails[#fails + 1] = "no water dried in the Deadmines" end
+      -- (only a pool across the Deadmines' wavy border dries there)
+      if (byLayer[3] or 0) * 5 > kept then fails[#fails + 1] = "the Deadmines keep nearly all their water: " .. (byLayer[3] or 0) .. " dried" end
       for L = 1, MN.NAMED do
         local n = 0
         for cy = 0, MN.CY_MAX do for cx = MN.CX_MIN, MN.CX_MAX do
@@ -367,10 +373,10 @@ def check(seed, load_addon):
         end end
         if n > 0 then fails[#fails + 1] = "water left in layer " .. L .. ": " .. n end
       end
-      _dryCounts = rawWater .. " " .. kept .. " " .. dried .. " (" .. (byLayer[2] or 0) .. " " .. (byLayer[4] or 0) .. " " .. (byLayer[5] or 0) .. ")"
+      _dryCounts = rawWater .. " " .. kept .. " " .. dried .. " (" .. (byLayer[2] or 0) .. " " .. (byLayer[4] or 0) .. " " .. (byLayer[5] or 0) .. "; " .. (byLayer[3] or 0) .. " in pools across the Deadmines' borders)"
       return table.concat(fails, "; ")
     ''' % (FROZEN_SEED, FROZEN_SEED))
     if r:
         raise AssertionError("mine world: " + r)
-    print("mine world: water cells of the 1.9.0 box (raw, kept in the Deadmines, dried; dried in the Copper Seams, Silver Stream, Uldaman):", lua.eval("_dryCounts"))
+    print("mine world: water cells of the 1.9.0 box (raw, kept in the Deadmines, dried; dried in the Copper Seams, Silver Stream, Uldaman; the Deadmines):", lua.eval("_dryCounts"))
     print("mine world section (chunks in any order, frozen generator, grass, bedrock, wavy borders, veins, caves, landmarks, copper streak, rare nodes, every block drops, hit bands, mine goods in the Bag): all checks passed")

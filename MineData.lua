@@ -432,7 +432,7 @@ function MN.Solid(id) return id ~= 0 and id ~= MN.B.water end
 -- in their floor. stone: the layer's stone (ore's 25% extra, the Whetstone's cost).
 -- (1.9.1) wet: the only layer whose water stays (the Flooded Deadmines). The water shares stay in the frozen recipe
 -- (MineGen.lua: the lava's share is counted after the water's), and MN.Dry turns the water of every other layer and
--- every Deep into open air.
+-- every Deep into open air (a pool across a border dries whole).
 -- (v2, step 6) Uldaman, the Cauldron and Blackrock Depths are 1.665, 1.89 and 1.76 times the design's rock (the long-game
 -- retune had 1.5, 1.75 and 1.6): Layer Mastery makes the pick stronger in every layer, and this keeps the Shadowforge Pick at
 -- about 31 active hours for a typical player (tools/mine_sim.py, notes/1.9.0/mine.md).

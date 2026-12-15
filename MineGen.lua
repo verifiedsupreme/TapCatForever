@@ -406,17 +406,44 @@ function MN.GenChunk(seed, cx, cy, gen, out, raw)
 end
 -- (1.9.1) Water only in the Flooded Deadmines (the developer: "it doesnt make sense to have water in the mine"). The
 -- recipe above stays frozen (its dice, its tables, the layers' water shares that the lava's share is counted after),
--- and this last step turns every still-water cell outside a layer with wet = true into open air. Water and open air
+-- and this last step turns the still water outside a layer with wet = true into open air. Water and open air
 -- are both open, can't be dug and count as dug in a save (MineSave.lua), so no tunnel moves and a 1.9.0 save loads
--- the same: a cave floor that held water outside the Deadmines is a dry floor now (a ladder may hang there, and the
--- cat walks through it as before). The Deadmines keep their pools and the Defias hull its water.
+-- the same: a cave floor that held water outside the Deadmines is a dry floor now (lamps, ladders and the rest may
+-- go there, and the cat walks through it as before). The Deadmines keep their pools and the Defias hull its water.
+-- A pool dries or stays whole: its water cells, touching (corners too), dry together when any of them is outside the
+-- Deadmines, so a pool across a wavy border never ends in a block of water beside empty air (the recipe's caves never
+-- reach a chunk's edge, so a chunk holds its pools whole).
 local WET = {}
 for i, L in ipairs(LAYERS) do WET[i] = L.wet == true end
+local POOL, SEENW, seenMark = {}, {}, 0
 dry = function(seed, r0, c0, cells)
-  for i = 0, CH * CH - 1 do
-    if cells[i] == WATER then
-      local r, c = r0 + floor(i / CH), c0 + i % CH
-      if not WET[layerAt(seed, r, c)] then cells[i] = AIR end
+  seenMark = seenMark + 1
+  local mark = seenMark
+  for i0 = 0, CH * CH - 1 do
+    if cells[i0] == WATER and SEENW[i0] ~= mark then
+      -- the pool: every water cell reached from this one (POOL is a stack that ends as the pool's list)
+      SEENW[i0] = mark
+      POOL[1] = i0
+      local n, k, keep = 1, 1, true
+      while k <= n do
+        local i = POOL[k]
+        k = k + 1
+        if keep and not WET[layerAt(seed, r0 + floor(i / CH), c0 + i % CH)] then keep = false end
+        local u = i % CH
+        for dr = -CH, CH, CH do
+          for du = -1, 1 do
+            local j = i + dr + du
+            if j >= 0 and j < CH * CH and u + du >= 0 and u + du < CH and cells[j] == WATER and SEENW[j] ~= mark then
+              SEENW[j] = mark
+              n = n + 1
+              POOL[n] = j
+            end
+          end
+        end
+      end
+      if not keep then
+        for q = 1, n do cells[POOL[q]] = AIR end
+      end
     end
   end
 end
