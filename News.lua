@@ -269,6 +269,36 @@ function TCF:ShowPatchNotes(version)
   self.patchNotes:ShowVersion(idx)
 end
 
+---------------------------------------------------------------- the one chat line after an update (1.9.1)
+-- The first login after the addon updates to a version that has a What's new highlight (an x.y or an x.y.z
+-- version alike, as long as NewsData.lua gives that exact version a highlight) says so in chat, once per
+-- version for the whole account (db.updateTold). Brand-new players don't get it, and a version without a
+-- highlight (a small fix) stays quiet. This is the one chat line the addon prints by itself.
+function TCF:UpdateNews()
+  local v = TCF.version
+  for _, n in ipairs(TCF.NEWS or {}) do
+    if n.version == v then return n.highlight and n or nil end
+  end
+  return nil
+end
+function TCF.UpdateLineText(n)
+  local h = tostring(n.highlight or ""):gsub("%s+$", "")
+  if h ~= "" and not h:find("[%.%?]$") then h = h .. "." end
+  return string.format("TapCatForever %s is here: %s Type /tcf news or open the window to see what's new.", n.version, h)
+end
+function TCF:CheckUpdateLine()
+  local db = self.db
+  if not db then return false end
+  local n = self:UpdateNews()
+  if not n or db.updateTold == n.version then return false end
+  db.updateTold = n.version
+  -- brand-new players see the welcome tour instead
+  if not db.welcomed and (db.taps or 0) == 0 then return false end
+  local line = TCF.UpdateLineText(n)
+  if C_Timer and C_Timer.After then C_Timer.After(4, function() TCF:Chat(line) end) else self:Chat(line) end
+  return true
+end
+
 ---------------------------------------------------------------- login: new players skip the strip; /tcf news
 do
   local ev = CreateFrame("Frame")
@@ -280,6 +310,15 @@ do
       local n = TCF:CurrentNews()
       if n then db.newsSeen = seenId(n) end
     end
+    if db then TCF:CheckUpdateLine() end
+  end)
+end
+if TCF.RegisterTestBoost then
+  -- the next login says the update line again (as if this version were new)
+  TCF.RegisterTestBoost("Welcome back", "updateline", "Update line: say it again at the next login", function(self)
+    if not self:UpdateNews() then return false end
+    self.db.updateTold = nil
+    return true
   end)
 end
 
