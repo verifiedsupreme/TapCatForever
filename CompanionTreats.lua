@@ -34,7 +34,8 @@ TCF.FONDNESS_NEED = { tag = 2, trick = 4, glow = 6, gift = 8, best = 10 }
 
 ---------------------------------------------------------------- treats
 -- fish by how far out they're caught (1 to 10), dishes by the skill they need (5 to 50), the Feast 200,
--- Mr. Pinchy himself 1,000. An Old Boot is not a treat.
+-- Mr. Pinchy himself 1,000. An Old Boot is not a treat. (1.9.1) The hand-only catches: Speckled Tastyfish
+-- 12, Deviate Fish 15, Winter Squid 25, Old Ironjaw and Old Crafty 300.
 local FISH_ORDER = { "smallfish", "longjaw", "bristle", "blackmouth", "trout", "rockscale", "nightfin", "sunscale", "eel", "whitescale" }
 TCF.TREATS, TCF.TREAT_BY_KEY = {}, {}
 local function addTreat(key, fond, kind)
@@ -51,6 +52,11 @@ for _, r in ipairs(TCF.COOK_RECIPES or {}) do
   addTreat(r[1], f, "dish")
 end
 addTreat("pinchy", 1000, "pinchy")
+-- (1.9.1) the catches that only come by hand (Fishing.lua); the two old trophy fish are rare
+addTreat("tastyfish", 12, "fish"); addTreat("deviate", 15, "fish"); addTreat("wintersquid", 25, "fish")
+addTreat("ironjaw", 300, "fish"); addTreat("crafty", 300, "fish")
+-- treats new in 1.9.1 are never a favourite, so every companion keeps the favourite it had
+local NEW_191 = { tastyfish = true, deviate = true, wintersquid = true, ironjaw = true, crafty = true, d_deviate = true, d_squid = true }
 -- rare treats (the Feast, Mr. Pinchy, anything Professions keeps for crafting): the Treats panel asks
 -- before it feeds one, and feeds only one a click
 for _, t in ipairs(TCF.TREATS) do
@@ -65,7 +71,7 @@ local FAV_BY_HAND = {
   spectral = "eel",
 }
 local FAV_POOL = {}
-for _, t in ipairs(TCF.TREATS) do if t.kind ~= "pinchy" and t.key ~= "d_feast" then FAV_POOL[#FAV_POOL + 1] = t.key end end
+for _, t in ipairs(TCF.TREATS) do if t.kind ~= "pinchy" and t.key ~= "d_feast" and not NEW_191[t.key] then FAV_POOL[#FAV_POOL + 1] = t.key end end
 function TCF.CompanionFavourite(key)
   if not key then return nil end
   local hand = FAV_BY_HAND[key]
