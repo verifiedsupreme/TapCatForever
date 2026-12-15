@@ -3,7 +3,7 @@
 -- weekly "Master Artisan". A profession quest is only offered when one of the account's cats has that
 -- trade (TCF:QuestCounterOpen, asked by TCF:EnsureQuests), so nobody gets a quest they can't do.
 -- The counters only count what a player does by hand (the sous-chef's dishes, the gardener's harvests and
--- the fishing buddy's catches don't), so a quest is something to do, not something that fills by itself.
+-- auto fishing's and Pip's catches don't), so a quest is something to do, not something that fills by itself.
 -- Bandages are the one exception, on purpose: the cat uses them by itself when hurt in an Adventure fight
 -- (FirstAid.lua, TCF:UseBandage), so Field Medic counts those while the game is open (never offline).
 -- The Weekly Commissions are Commissions.lua.

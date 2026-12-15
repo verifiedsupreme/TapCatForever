@@ -360,6 +360,8 @@ function TCF:HowToGet(it)
     for _, line in ipairs(self:GuildSourceLines(it)) do add(line) end
   elseif src == "renown" and self.HallHowToGet then   -- (1.7.17) the Hall of Renown's regalia
     for _, line in ipairs(self:HallHowToGet(it)) do add(line) end
+  elseif src == "fishing" and self.FishHowToGet then   -- (1.9.1) Riggle's Fishing Contest (Fishing.lua)
+    for _, line in ipairs(self:FishHowToGet(it)) do add(line) end
   elseif src == "faire" and self.FaireHowToGet then   -- (1.8.0) the Darkmoon Faire's prizes
     for _, line in ipairs(self:FaireHowToGet(it)) do add(line) end
   elseif src == "retired" then

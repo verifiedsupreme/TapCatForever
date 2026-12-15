@@ -76,7 +76,7 @@ end
 -- one tooltip line on how the Ticket Jar works, with today's count
 function TCF:FaireJarTip(tt)
   local n, cap = self:FaireJar()
-  tt:AddLine(string.format("Ticket Jar: %d of %d today. Idle rewards (fighting, expeditions, fishing buddies, presents) share it for your whole account. Once it is full they pay %d TapCoins each instead, and it empties at the daily reset.",
+  tt:AddLine(string.format("Ticket Jar: %d of %d today. Idle rewards (fighting, expeditions, auto fishing, presents) share it for your whole account. Once it is full they pay %d TapCoins each instead, and it empties at the daily reset.",
     n, cap, F.JAR_OVERFLOW_COINS), 0.88, 0.66, 1, true)
 end
 

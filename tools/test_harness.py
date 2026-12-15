@@ -454,7 +454,9 @@ TEST = r'''
     TCF:FishCast(); TCF.fishRun.biteAt = 0; _update(0.25); _update(0.25)
     assert(TCF.fishRun.state == "bite", "bite"); TCF:FishReel()
     assert(TCF.fishRun.state == "result" and TCF.fishRun.kind ~= "miss", "caught a fish")
-    TCF:BuyBuddy(); for k = 1, 600 do _update(0.25) end
+    -- (1.9.1) Pip costs minutes of income and fish
+    ps.mats.smallfish = (ps.mats.smallfish or 0) + 20; ps.gold = ps.gold + TCF:BuddyNext().gold
+    assert(TCF:BuyBuddy() and TCF:FishState().buddy == 1, "Pip hired"); for k = 1, 600 do _update(0.25) end
     -- Cooking: experiment, discover, eat
     ps.mats.wolfmeat, ps.mats.mildspice, ps.mats.smallfish = 5, 5, 4
     TCF:PotAdd("wolfmeat"); TCF:PotAdd("mildspice")
@@ -1154,11 +1156,12 @@ TEST = r'''
       return first, refresh, page
     end
     local first, refresh = buildPage(0)
-    check(not buddyLabelShown(first, TCF.BUDDY_LEVELS[1].name), "no buddy on the dock before hiring")
+    -- (1.9.1) the buddy is Pip: "Pip, Fishing Buddy" over his head
+    check(not buddyLabelShown(first, TCF:BuddyTitle(1)), "no buddy on the dock before hiring")
     fs.buddy = 1; refresh()
-    check(buddyLabelShown(first, TCF.BUDDY_LEVELS[1].name), "the buddy appears once hired")
+    check(buddyLabelShown(first, TCF:BuddyTitle(1)), "the buddy appears once hired")
     first = buildPage(2)
-    check(buddyLabelShown(first, TCF.BUDDY_LEVELS[2].name), "a page built with a level 2 buddy shows him")
+    check(buddyLabelShown(first, TCF:BuddyTitle(2)), "a page built with a level 2 buddy shows him")
     TCF:FishCast(); TCF.fishRun.biteAt = 0; fs.bp = TCF.BUDDY_LEVELS[2].every - 0.1
     for k = 1, 8 do _update(0.25) end
     -- the buddy's catch pop belongs to one cat: switching to another cat's buddy is not a catch

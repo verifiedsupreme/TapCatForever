@@ -176,7 +176,7 @@ F.SOURCES = {
   classach   = { n = 10, name = "class achievements" },                  -- 8 per class, so at most 72 for the account
   milestone  = { n = 10, name = "profession milestones" },               -- a spot's 25th
   bottle     = { n = 10, daily = 2, after = "buddy", name = "Messages in a Bottle" },   -- reeled in by hand
-  buddy      = { n = 3,  jar = true, name = "your fishing buddy" },
+  buddy      = { n = 3,  jar = true, name = "auto fishing and Pip" },   -- (1.9.1) your cat's auto fishing and Pip the Fishing Buddy
   present    = { n = 3,  jar = true, name = "companion presents" },
   quest      = { n = 8,  name = "daily quests" },                        -- a daily quest saved with a pouch
   other      = { n = 3,  jar = true, name = "other rewards" },

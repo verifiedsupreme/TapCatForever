@@ -70,7 +70,8 @@ function TCF:MatBagTrim()
       if n > limit and (not m or TCF.MatSellable(m)) then
         local extra = n - limit
         s.mats[k] = limit
-        sold = sold + self:EarnGold(extra * ((m and m.value) or 1), TCF.MatSellsPlain and TCF.MatSellsPlain(m))
+        -- (1.9.1) fish sell for a share of their reel-in pay (Fishing.lua TCF:MatSaleValue)
+        sold = sold + self:EarnGold(self:MatSaleValue(k, extra), TCF.MatSellsPlain and TCF.MatSellsPlain(m))
         s.bagSoldN = (s.bagSoldN or 0) + extra
       end
     end
@@ -149,7 +150,7 @@ function TCF:SellMatStack(key)
     if n <= 0 then if self.MineMadeNoSale then self:MineMadeNoSale(key) end; return 0 end
   end
   s.mats[key] = s.mats[key] - n
-  local g = self:EarnGold(n * ((m and m.value) or 1), TCF.MatSellsPlain and TCF.MatSellsPlain(m))
+  local g = self:EarnGold(self:MatSaleValue(key, n), TCF.MatSellsPlain and TCF.MatSellsPlain(m))
   self:Print(string.format("Sold %s %s for %s.", TCF.Commas(n), m and m.name or key, TCF.GoldStr(g)), true)
   self:MarkDirty()
   return g

@@ -361,9 +361,12 @@ function TCF:RareDropText(prof)
     end
   elseif prof == "fishing" and TCF.FISH_ODDS then
     local o = TCF.FISH_ODDS
-    lines[#lines + 1] = "any spot; better rods and lures help, and your buddy finds them too, more rarely."
-    lines[#lines + 1] = string.format("|cffa335eeMr. Pinchy|r: about %s casts (buddy %s)", oneIn(o.pinchy), oneIn(o.buddyPinchy))
-    lines[#lines + 1] = string.format("|cffa335eeTreasure chests|r: about %s casts (buddy %s)", oneIn(o.treasure), oneIn(o.buddyTreasure))
+    lines[#lines + 1] = "any spot. A Perfect reel and fishing dishes make them likelier; auto fishing and Pip find some too, far more rarely."
+    lines[#lines + 1] = string.format("|cffa335eeMr. Pinchy|r: about %s casts by hand (auto %s)", oneIn(o.pinchy), oneIn(o.buddyPinchy))
+    lines[#lines + 1] = string.format("|cffa335eeMessages in a Bottle|r: about %s casts by hand (auto %s)", oneIn(o.treasure), oneIn(o.buddyTreasure))
+    if o.find then
+      lines[#lines + 1] = string.format("|cffa335eeAngler's Finds|r (by hand only): about %s casts. Deviate Fish anywhere, Winter Squid from Feralas, Old Ironjaw from Stranglethorn Vale, Old Crafty in Azshara.", oneIn(o.find))
+    end
   else
     return nil
   end

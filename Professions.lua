@@ -8,7 +8,7 @@
 --                       cloth    (Mage, Priest, Warlock)             Tailoring -> Tailoring
 --   Herbalism  (1B Trade Gold earned)  garden plots that grow in real time, gardener automates
 --   First Aid  (50T)   turn cloth into bandages that heal your cat in Adventure
---   Fishing    (1Qa)   bobber mini-game, fishing buddy catches while you're away
+--   Fishing    (1Qa)   auto fishing and Pip (also while you're away), a bobber mini-game that pays far more
 --   Cooking    (50Qa)  experiment with ingredients to discover dishes that buff you
 --   (the later ones need a few rounds of selling the business for Renown, which makes gold come faster)
 --   (1.5.2 and older: 5/20/60/150 Renown, still honoured so no save loses an unlock)
@@ -1834,7 +1834,7 @@ function TCF:SellMat(key, n)
     return 0
   end
   s.mats[key] = s.mats[key] - n
-  local g = self:EarnGold(m.value * n, TCF.MatSellsPlain(m))
+  local g = self:EarnGold(self.MatSaleValue and self:MatSaleValue(key, n) or m.value * n, TCF.MatSellsPlain(m))
   self:MarkDirty()
   return g
 end

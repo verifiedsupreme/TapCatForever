@@ -53,6 +53,12 @@ function TCF:MatSource(key)
   if TCF.DYE_BY_KEY and TCF.DYE_BY_KEY[key] then return "Brewed in Herbalism crafting (a dye)", "Brewed" end
   if m.prof == "herbalism" then return "Grown in the Garden (Herbalism)", "Garden" end
   if key == "pinchy" then return "Fishing: a rare catch at any spot", "Rare catch, Fishing" end
+  -- (1.9.1) the catches that only come by hand (Fishing.lua)
+  if key == "tastyfish" then return "Fishing by hand: Riggle's Fishing Contest, while today's goal is unmet", "Contest, Fishing" end
+  if key == "deviate" then return "Fishing by hand: an Angler's Find at any spot", "Angler's Find, Fishing" end
+  if key == "wintersquid" then return "Fishing by hand: an Angler's Find in Feralas and Azshara", "Angler's Find, Fishing" end
+  if key == "ironjaw" then return "Fishing by hand: a very rare Angler's Find from Stranglethorn Vale on", "Angler's Find, Fishing" end
+  if key == "crafty" then return "Fishing by hand: a very rare Angler's Find in Azshara", "Angler's Find, Fishing" end
   if m.prof == "fishing" then return "Caught while Fishing", "Fishing" end
   if m.prof == "cooking" then return "Cooked (Cooking)", "Cooking" end
   if m.prof == "firstaid" then return "Made with First Aid", "First Aid" end
