@@ -16,6 +16,10 @@ milestone by milestone, and ends with the text for players (the 1.9.1 What's new
   its texture position from the camera:
   - The back wall is locked 1:1 to the cells, so the texel under a cell never changes.
   - The next layer's wall takes its position from the world (the grid's first column and the layer's top row).
+  - The wall and far layer of the view are the view's top row's layer's, and a border lower in the view shows the
+    next layer's from its top row down. 1.9.0 took the middle row's layer, so the rows above a border showed the lower
+    layer's wall, and the whole view switched at once when the middle row crossed it. Now each row shows its own
+    layer's wall, and when the border passes the top of the view the lower wall carries on where it was.
 - **Cost.** Numbers only: about 5 `SetTexCoord` calls and 4 `SetPoint` calls a frame while the camera moves, and none
   while it is still.
 
@@ -59,8 +63,10 @@ The far layers:
   - chains and slag pots in the Cauldron;
   - lava-tipped stalactites and embers deep down;
   - crystals in the Crystal Hollows.
-- Timber frames stand every 6th column in the Topsoil and the Copper Seams. They have posts down to the floor of a tunnel two cells high.
-- The Deadmines have barnacled beams every 7th column.
+- Timber frames stand every 6th column in the Topsoil and the Copper Seams. A frame stands on a floor: its own in a
+  tunnel one cell high, or posts down to the floor of a tunnel two cells high. In a taller cave there is no frame
+  (it would hang in the air), and the ceiling gets its usual piece.
+- The Deadmines have barnacled beams every 7th column, by the same rule.
 - There are cobwebs in ceiling corners near the top.
 - In the Deadmines, a drop falls from one of the dripping ceilings in view every 0.5 s. It only falls when that ceiling is in the light (the `drip` particle).
 
@@ -77,6 +83,11 @@ The far layers:
 - The new walls replace the 256 px ones. The old Deepdelve wall is kept only for the Firelord's Seal (`wall_10`).
 - `sky.tga` stays for the camp picture in the side panel.
 - Only the current layer's wall and far layer are in use at once, plus the next layer's at a border.
+- The walls and far layers repeat without seams. A glow is blurred as the repeating picture it is, so it fades out
+  across an edge instead of ending in a straight line, and bricks fit a whole number of times across and down
+  (`test_mine_backdrop.py` measures every far layer's edges against its inside).
+- `backdeco` holds 61 cells: 4 for each of the 14 themes, then 5 shared ones (the timber frame and posts, the
+  barnacled frame and posts, a cobweb). The Deadmines' dripping stalactite is their own first cell.
 
 **Texture budget and garbage.**
 - Opening the mine makes 4,981 textures, up from 4,790 in 1.9.0: a decor texture in each of the 187 slots, the far layer, the next layer's far layer, and the sky's 3 pieces in place of its 1.
@@ -87,15 +98,19 @@ The far layers:
 The developer said: "it doesnt make sense to have water in the mine". The choice was water only in the Flooded Deadmines.
 
 - **The generator** (`MineGen.lua`, `MN.Dry`). The frozen recipe stays as it was: its dice, its tables, and the
-  layers' water shares, which the lava's share is counted after. One last step then turns every still-water cell
-  outside a layer with `wet = true` into open air. Only the Deadmines has `wet = true`.
+  layers' water shares, which the lava's share is counted after. One last step then turns the still water outside a
+  layer with `wet = true` into open air. Only the Deadmines has `wet = true`.
+  - A pool dries or stays whole. Its water cells, touching (corners too), dry together when any of them is outside
+    the Deadmines, so a pool across the Deadmines' wavy border never ends in a block of water beside empty air. The
+    recipe's caves never reach a chunk's edge, so each chunk holds its pools whole. Such pools are rare: none in the
+    1.9.0 box of seed 424242, and before this rule one cell in rows 0 to 495 of seed 31337.
   - So the Copper Seams, Silver Stream, Uldaman, the Crystal Hollows, the Titan Vaults, the Earthen Halls and the
     Elemental Rift lose their pools.
   - The Deadmines' pools and the Defias hull's water stay.
 - **The digest rules.** The tests digest the recipe itself, in a raw world (`MN.NewWorld(seed, nil, true)`,
   `MN.GenChunk(..., raw)`), so the pinned digests did not move. A new check proves that the dried world is the
-  raw world with water outside the Deadmines turned into air, and nothing else. No cell changes between open and
-  shut or diggable.
+  raw world with water turned into air, none left outside the Deadmines, no pool left half dry, and nothing else
+  changed. No cell changes between open and shut or diggable.
   - In the 1.9.0 box of seed 424242, 502 water cells were made: 277 stay in the Deadmines and 225 dry (72 in the
     Copper Seams, 83 in Silver Stream, 70 in Uldaman).
 - **Existing saves.** Water and open air are both open, can't be dug, and count as dug when a chunk is written
@@ -104,22 +119,26 @@ The developer said: "it doesnt make sense to have water in the mine". The choice
   - A 1.9.0 save reads the same dug cells, ladders and open cells.
   - Writing it again gives the same chunk strings.
   - A cat that stood in water stands in the same open cell.
-  - The only difference a player can see is that an old pool outside the Deadmines is now a dry cave floor, and a
-    ladder can hang there (none could hang in water).
+  - The only difference a player can see is that an old pool outside the Deadmines is now a dry cave floor. Anything
+    can be placed there now, as in any open cell (`Miner:CantPlace` refuses a cell that is not open air, so nothing
+    could go in water): a ladder, a lamp, a Dirt fill, and a Cart Stop where there is a floor under it.
 - **Balance.** The pools were open cells, so nothing that drops, costs or takes time changes.
 
 ### Tests and tools
 - `tools/tests/test_mine_backdrop.py` checks:
-  - the wall locked to the cells and the far layer at half speed;
+  - the wall locked to the cells and the far layer at half speed, measured from where the grid really puts the cells,
+    walking along the grass and with the camera easing 16 rows down (the far layer wraps down more than once);
   - the hills at a quarter and a half on the grass line, and no sky underground;
-  - the next layer's wall and far layer at a border;
+  - the next layer's wall and far layer at a border, the rows above it showing their own layer's wall, and the lower
+    wall alone once the border passes the top of the view;
   - 14 walls and 14 far layers;
-  - timber frames and their posts, decor only in open cells, the same decor when the view comes back;
+  - timber frames and their posts, no frame or posts over a cave three cells high, a frame in a tunnel one cell high,
+    decor only in open cells, the same decor when the view comes back;
   - drips in the Deadmines and none elsewhere;
   - the texture budget, and no garbage from the backdrop;
   - no water in the Deeps, and a 1.9.0 save written over old water that reads and writes the same, with the cat
     standing where the water was;
-  - the art files' format and sizes, and the decor atlas's order.
+  - the art files' format and sizes, no seams where the far layers repeat, and the decor atlas's order.
 - `test_mine_world.py` and `test_mine_deeps.py` digest a raw world. `test_mine_world.py` also checks the dry step
   over the whole 1.9.0 box.
 - `tools/mine_render.py` has `FIELD_RECORD`, `FIELD_DUMP` and `paint_field`, which paint the whole playfield as the
@@ -134,5 +153,5 @@ The developer said: "it doesnt make sense to have water in the mine". The choice
 - **Tunnels have more to see.** Roots and mushrooms, old timbers and candles, chains, crystals and embers now fill the
   tunnels you dig, different in every layer.
 - **Water only where it belongs.** The Flooded Deadmines still drip and keep their pools. Every other layer and the
-  Deeps are dry now: old pools there are dry cave floors, and you can hang a ladder in them. Your tunnels and
+  Deeps are dry now: old pools there are dry cave floors, and you can put ladders, lamps and the rest there. Your tunnels and
   everything you dug stay exactly as they were.
