@@ -1026,229 +1026,530 @@ TCF.UI.Builders.professions = function(page, win)
   end
 
   ------------------------------------------------ Fishing: the dock
-  -- A cartoon dock over a lake (Art/v/bg_dock, 512x256 like the Adventure backgrounds). Your cat
-  -- sits on the dock with a fishing pole; once hired, the Fishing Buddy sits beside it. The
-  -- bobber floats out in the water.
-  local fishView = View()
-  local SCENE_W, SCENE_H = 528, 246
-  local scene = Panel(fishView, SCENE_W, SCENE_H, 1); scene:SetPoint("TOP", 0, -2)
-  if scene.SetClipsChildren then scene:SetClipsChildren(true) end
-  local lake = scene:CreateTexture(nil, "BACKGROUND", nil, 0); lake:SetPoint("TOPLEFT", 4, -4); lake:SetPoint("BOTTOMRIGHT", -4, 4)
-  lake:SetColorTexture(0.28, 0.52, 0.70, 1)
-  local dockArt = scene:CreateTexture(nil, "BACKGROUND", nil, 1); dockArt:SetPoint("TOPLEFT", 4, -4); dockArt:SetPoint("BOTTOMRIGHT", -4, 4)
-  dockArt:SetTexture(TCF.ART_PATH .. "v\\bg_dock"); dockArt:SetTexCoord(0, 1, 0, 1)
+  -- (1.9.1) A cartoon dock over a lake (Art/v/bg_dock, 512x256 like the Adventure backgrounds). Your cat
+  -- sits on the dock with a fishing pole and fishes by itself (auto fishing); Pip the Fishing Buddy sits
+  -- beside it once hired. Under the scene: the Auto fish switch and one big Cast / Reel in button, Pip's
+  -- row, the spots, the catches (click to sell) and Riggle's Fishing Contest.
+  --   view rows (y from the top): scene 2-222, buttons 228-258, a line 264, Pip 276-310, spots 316,
+  --   catches 342-370, the contest 376-406 (the view is 418 tall; the compact layout scales it down)
+  -- (its own block: the page builder is near Lua's 200 locals)
+  local fishView, refreshFishing, enterFishing
+  do
+    fishView = View()
+    local SCENE_W, SCENE_H = 528, 220
+    local scene = Panel(fishView, SCENE_W, SCENE_H, 1); scene:SetPoint("TOP", 0, -2)
+    if scene.SetClipsChildren then scene:SetClipsChildren(true) end
+    local lake = scene:CreateTexture(nil, "BACKGROUND", nil, 0); lake:SetPoint("TOPLEFT", 4, -4); lake:SetPoint("BOTTOMRIGHT", -4, 4)
+    lake:SetColorTexture(0.28, 0.52, 0.70, 1)
+    local dockArt = scene:CreateTexture(nil, "BACKGROUND", nil, 1); dockArt:SetPoint("TOPLEFT", 4, -4); dockArt:SetPoint("BOTTOMRIGHT", -4, 4)
+    -- the scene is 26 shorter than it was (246): the top of the sky is cut, so the dock keeps its place
+    dockArt:SetTexture(TCF.ART_PATH .. "v\\bg_dock"); dockArt:SetTexCoord(0, 1, 1 - (SCENE_H - 8) / 238, 1)
 
-  -- where things sit, in pixels from the scene's bottom-left corner. In bg_dock the dock runs
-  -- from the left edge to x ~200 of 512 with its planks at y ~175 of 256 (about 77 px up here);
-  -- open water is to the right of it, lily pads at x 220-270 and reeds from x 460.
-  local DECK = 77
-  -- the cartoon cat's body ends 46 units above the bottom of its 512-unit canvas
-  local function seat(size) return DECK - floor(size * 46 / 512 + 0.5) end
-  local CAT_SIZE, CAT_X = 112, 94           -- your cat, near the end of the dock
-  local BUDDY_SIZE, BUDDY_X = 84, 28        -- the buddy, beside it further back
-  local BOB_X, BOB_Y = 350, 72              -- your bobber, out in the water
-  local BBOB_X, BBOB_Y = 300, 50            -- the buddy's bobber, closer in
+    -- where things sit, in pixels from the scene's bottom-left corner. In bg_dock the dock runs
+    -- from the left edge to x ~200 of 512 with its planks at y ~175 of 256 (about 77 px up here);
+    -- open water is to the right of it, lily pads at x 220-270 and reeds from x 460.
+    local DECK = 77
+    -- the cartoon cat's body ends 46 units above the bottom of its 512-unit canvas
+    local function seat(size) return DECK - floor(size * 46 / 512 + 0.5) end
+    local CAT_SIZE, CAT_X = 112, 94           -- your cat, near the end of the dock
+    local BUDDY_SIZE, BUDDY_X = 84, 28        -- Pip, beside it further back
+    local BOB_X, BOB_Y = 350, 72              -- your bobber, out in the water
+    local BBOB_X, BBOB_Y = 300, 50            -- Pip's bobber, closer in
 
-  -- fishing lines are drawn on the scene itself, under the cats (they go behind your cat)
-  local function MakeLine()
-    local l = scene.CreateLine and scene:CreateLine(nil, "ARTWORK")
-    if not l then return nil end
-    if l.SetThickness then l:SetThickness(1.5) end
-    l:SetColorTexture(0.95, 0.95, 0.90, 0.75)
-    l:Hide()
-    return l
-  end
-  local catLine, buddyLine = MakeLine(), MakeLine()
-  local function placeLine(l, x1, y1, x2, y2)
-    if not l then return end
-    l:SetStartPoint("BOTTOMLEFT", scene, x1, y1); l:SetEndPoint("BOTTOMLEFT", scene, x2, y2)
-  end
-  local function poleTip(cat, x, size)
-    local up = not (cat.pawState and cat.pawState.R)
-    local y = POLE_TIP_Y - (up and PAW_LIFT or 0)
-    return x + POLE_TIP_X / 512 * size, seat(size) + size - y / 512 * size
-  end
+    -- fishing lines are drawn on the scene itself, under the cats (they go behind your cat)
+    local function MakeLine()
+      local l = scene.CreateLine and scene:CreateLine(nil, "ARTWORK")
+      if not l then return nil end
+      if l.SetThickness then l:SetThickness(1.5) end
+      l:SetColorTexture(0.95, 0.95, 0.90, 0.75)
+      l:Hide()
+      return l
+    end
+    local catLine, buddyLine = MakeLine(), MakeLine()
+    local function placeLine(l, x1, y1, x2, y2)
+      if not l then return end
+      l:SetStartPoint("BOTTOMLEFT", scene, x1, y1); l:SetEndPoint("BOTTOMLEFT", scene, x2, y2)
+    end
+    local function poleTip(cat, x, size)
+      local up = not (cat.pawState and cat.pawState.R)
+      local y = POLE_TIP_Y - (up and PAW_LIFT or 0)
+      return x + POLE_TIP_X / 512 * size, seat(size) + size - y / 512 * size
+    end
+    -- a small box on the scene: dark, with a coloured border
+    local function SceneBox(parent, w, h, r, g, b)
+      local f = CreateFrame("Frame", nil, parent, U.BT)
+      f:SetSize(w, h)
+      if f.SetBackdrop then
+        f:SetBackdrop(U.BACKDROP_PANEL); f:SetBackdropColor(0.05, 0.06, 0.09, 0.82); f:SetBackdropBorderColor(r, g, b, 1)
+      end
+      return f
+    end
 
-  -- bobbers, splashes and catch text play above everything
-  local fx = CreateFrame("Frame", nil, scene); fx:SetAllPoints(scene)
-  if fx.SetFrameLevel and scene.GetFrameLevel then pcall(fx.SetFrameLevel, fx, (scene:GetFrameLevel() or 1) + 20) end
-  local buddyHolder = CreateFrame("Button", nil, scene); buddyHolder:SetSize(BUDDY_SIZE, BUDDY_SIZE)
-  buddyHolder:SetPoint("BOTTOMLEFT", BUDDY_X, seat(BUDDY_SIZE))
-  local buddyCat = TCF.CreateCat(buddyHolder, BUDDY_SIZE, { preview = true })
-  buddyCat.frame:SetPoint("CENTER")
-  buddyHolder:Hide()
-  local buddyName = Text(fx, "GameFontNormalSmall"); buddyName:SetPoint("BOTTOM", buddyHolder, "TOP", 0, -2); buddyName:Hide()
-  Tip(buddyHolder, function(tt)
-    local f = TCF:FishState()
-    local lv = TCF.BUDDY_LEVELS[f.buddy]
-    if not lv then return end
-    tt:AddLine(lv.name, 1, 0.82, 0)
-    tt:AddLine(string.format("Catches a fish at %s every %ds, even while you're offline.", TCF.FISHING_SPOTS[f.spot].name, lv.every), 1, 1, 1, true)
-    tt:AddLine(string.format("Next catch in %ds.", max(0, floor(lv.every - (f.bp or 0)))), 0.7, 0.7, 0.7)
-  end)
-  local catHolder = CreateFrame("Frame", nil, scene); catHolder:SetSize(CAT_SIZE, CAT_SIZE)
-  catHolder:SetPoint("BOTTOMLEFT", CAT_X, seat(CAT_SIZE))
-  local dockCat = TCF.CreateCat(catHolder, CAT_SIZE, { preview = true })
-  dockCat.frame:SetPoint("CENTER")
-
-  local bobber = fx:CreateTexture(nil, "ARTWORK"); bobber:SetSize(36, 36)
-  bobber:SetTexture(TCF.ART_PATH .. "ui_bobber", nil, nil, "NEAREST"); bobber:Hide()
-  local buddyBobber = fx:CreateTexture(nil, "ARTWORK"); buddyBobber:SetSize(24, 24)
-  buddyBobber:SetTexture(TCF.ART_PATH .. "ui_bobber", nil, nil, "NEAREST"); buddyBobber:Hide()
-  local splash = Text(fx, "GameFontNormalLarge"); splash:SetPoint("BOTTOM", fx, "BOTTOMLEFT", BOB_X, BOB_Y + 22)
-  local buddyPop = Text(fx, "GameFontNormalSmall"); buddyPop:Hide()
-  local sceneHint = Text(fx, "GameFontHighlight"); sceneHint:SetPoint("TOPRIGHT", -14, -12); sceneHint:SetWidth(240); sceneHint:SetJustifyH("RIGHT")
-
-  local castBtn = Button(fishView, "Cast", 150, 28, function() TCF:FishCast(); win:Refresh() end); castBtn:SetPoint("TOPLEFT", 40, -254)
-  local reelBtn = Button(fishView, "Reel in", 150, 28, function()
-    TCF:FishReel(); dockCat:Tap("R")
-    local run = TCF.fishRun
-    if run and run.kind and run.kind ~= "miss" then dockCat:SetFaceFor("happy", 1.5) end
-    win:Refresh()
-  end)
-  reelBtn:SetPoint("LEFT", castBtn, "RIGHT", 20, 0)
-  local resultText = Text(fishView, "GameFontHighlight", nil, "LEFT"); resultText:SetPoint("LEFT", reelBtn, "RIGHT", 16, 0); resultText:SetWidth(170)
-  local spotBtns = {}
-  for i, sp in ipairs(TCF.FISHING_SPOTS) do
-    local b = Button(fishView, sp.name, 102, 22, function() TCF:SetFishingSpot(i); win:Refresh() end)
-    b:SetPoint("TOPLEFT", 12 + (i - 1) * 105, -288)
-    Tip(b, function(tt)
-      tt:AddLine(sp.name, 1, 0.82, 0)
-      local names = {}
-      for _, k in ipairs(sp.fish) do names[#names + 1] = TCF.MAT_BY_KEY[k].name end
-      tt:AddLine(table.concat(names, ", "), 1, 1, 1, true)
-      if TCF:ProfSkill("fishing") < sp.skill then tt:AddLine("Needs Fishing " .. sp.skill, 1, 0.3, 0.3)
-      else addTeachLine(tt, TCF:ProfSkill("fishing"), sp.teach or sp.skill) end
+    -- bobbers, splashes and catch text play above everything
+    local fx = CreateFrame("Frame", nil, scene); fx:SetAllPoints(scene)
+    if fx.SetFrameLevel and scene.GetFrameLevel then pcall(fx.SetFrameLevel, fx, (scene:GetFrameLevel() or 1) + 20) end
+    local buddyHolder = CreateFrame("Button", nil, scene); buddyHolder:SetSize(BUDDY_SIZE, BUDDY_SIZE)
+    buddyHolder:SetPoint("BOTTOMLEFT", BUDDY_X, seat(BUDDY_SIZE))
+    local buddyCat = TCF.CreateCat(buddyHolder, BUDDY_SIZE, { preview = true })
+    buddyCat.frame:SetPoint("CENTER")
+    buddyHolder:Hide()
+    local buddyName = Text(fx, "GameFontNormalSmall", nil, "LEFT"); buddyName:SetPoint("BOTTOMLEFT", buddyHolder, "TOPLEFT", 4, -8); buddyName:Hide()
+    Tip(buddyHolder, function(tt)
+      local f = TCF:FishState()
+      local lv = TCF.BUDDY_LEVELS[f.buddy]
+      if not lv then return end
+      tt:AddLine(TCF:BuddyTitle(), 1, 0.82, 0)
+      tt:AddLine(string.format("Catches a fish at %s every %ds on his own line, also while you're away and while you fish by hand.", TCF.FISHING_SPOTS[f.spot].name, lv.every), 1, 1, 1, true)
+      tt:AddLine(string.format("Next catch in %ds.", max(0, floor(lv.every - (f.bp or 0)))), 0.7, 0.7, 0.7)
     end)
-    b.spot = sp
-    spotBtns[i] = b
-  end
-  local catchBtns = {}
-  local CATCH_KEYS = { "smallfish", "longjaw", "bristle", "blackmouth", "trout", "rockscale", "nightfin", "sunscale", "eel", "whitescale", "pinchy", "boot" }
-  for i, k in ipairs(CATCH_KEYS) do
-    local b = IconButton(fishView, 30); b:SetPoint("TOPLEFT", 12 + (i - 1) * 43, -316)
-    b.tex:SetTexture(TCF.Icon(TCF.MAT_BY_KEY[k].icon)); b.key = k
-    b:SetScript("OnClick", function() TCF:SellMat(k, 10); win:Refresh() end)
-    Tip(b, function(tt) tt:AddLine(TCF.MAT_BY_KEY[k].name, 1, 1, 1); tt:AddLine("Click: sell 10 for " .. TCF.GoldStr(TCF.MAT_BY_KEY[k].value * 10), 0, 1, 0) end)
-    catchBtns[i] = b
-  end
-  local buddyBtn = Button(fishView, "Fishing Buddy", 300, 24, function() TCF:BuyBuddy(); win:Refresh() end); buddyBtn:SetPoint("TOPLEFT", 12, -356)
-  Tip(buddyBtn, function(tt) tt:AddLine("Fishing buddy", 1, 0.82, 0); tt:AddLine("Sits beside your cat on the dock and catches fish at your chosen spot all by himself, even offline. Each upgrade makes him faster.", 1, 1, 1, true) end)
-  local buddyText = Text(fishView, "GameFontHighlightSmall", nil, "LEFT"); buddyText:SetPoint("LEFT", buddyBtn, "RIGHT", 10, 0); buddyText:SetWidth(210)
+    local catHolder = CreateFrame("Frame", nil, scene); catHolder:SetSize(CAT_SIZE, CAT_SIZE)
+    catHolder:SetPoint("BOTTOMLEFT", CAT_X, seat(CAT_SIZE))
+    local dockCat = TCF.CreateCat(catHolder, CAT_SIZE, { preview = true })
+    dockCat.frame:SetPoint("CENTER")
 
-  -- your cat holds a fishing pole (your own fishing pole cosmetic if you wear one)
-  local function dockLook()
-    local look = TCF:GetAppearance()
-    local m = look.main
-    if not (m and not m.gear and m.art == "wpn_fishpole") then look.main = TCF.ITEMS.wpn_fishpole end
-    look.off = nil
-    return look
-  end
-  -- the buddy: another fur than yours, a pole, and a hat once he's a Seasoned Angler
-  local function buddyLook(level)
-    local mine = TCF.db.look.fur
-    local fur = TCF.ITEMS[mine == "fur_ginger" and "fur_snow" or "fur_ginger"]
-    return { fur = fur, main = TCF.ITEMS[level >= 4 and "wpn_fishpole_a" or "wpn_fishpole"] or TCF.ITEMS.wpn_fishpole,
-      head = level >= 2 and TCF.ITEMS.craft_fishing_hat or nil }
-  end
-  local lookT, buddyLevelShown, lastBp, lastFish = 0, -1, nil, nil   -- lastFish: whose buddy lastBp is
-  local function applyDockLooks(f)
-    dockCat:ApplyAppearance(dockLook())
-    if f.buddy > 0 then buddyCat:ApplyAppearance(buddyLook(f.buddy)) end
-    lookT = 0
-  end
+    -- the trophies on the dock post: the first Old Ironjaw and Old Crafty you reel in
+    local trophies = {}
+    for i, k in ipairs(TCF.FISH_TROPHIES) do
+      local b = CreateFrame("Button", nil, fx, U.BT); b:SetSize(24, 24)
+      b:SetPoint("BOTTOMLEFT", 188, DECK - 8 + (i - 1) * 26)   -- on the post at the end of the dock
+      if b.SetBackdrop then b:SetBackdrop(U.BACKDROP_PANEL); b:SetBackdropColor(0.35, 0.22, 0.12, 1); b:SetBackdropBorderColor(0.85, 0.65, 0.30, 1) end
+      b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetPoint("TOPLEFT", 3, -3); b.tex:SetPoint("BOTTOMRIGHT", -3, 3)
+      b.tex:SetTexture(TCF.Icon(TCF.MAT_BY_KEY[k].icon))
+      Tip(b, function(tt)
+        tt:AddLine(TCF.MAT_BY_KEY[k].name, 0.64, 0.21, 0.93)
+        tt:AddLine("Your first one, mounted on the dock post. A very rare catch by hand.", 1, 1, 1, true)
+      end)
+      b.key = k
+      b:Hide()
+      trophies[i] = b
+    end
 
-  local fishT, buddyPopT = 0, 0
-  fishView:SetScript("OnUpdate", function(_, e)
-    fishT = fishT + e
-    local run = TCF.fishRun
-    local st = run and run.state
-    local cast = st == "waiting" or st == "bite"
-    local bob = 0
-    if st == "waiting" then bob = math.sin(fishT * 3) * 2
-    elseif st == "bite" then bob = -6 + math.sin(fishT * 30) * 5 end
-    bobber:ClearAllPoints(); bobber:SetPoint("CENTER", fx, "BOTTOMLEFT", BOB_X, BOB_Y + bob)
-    vis(bobber, cast)
-    if catLine then
-      if cast then
-        local x, y = poleTip(dockCat, CAT_X, CAT_SIZE)
-        placeLine(catLine, x, y, BOB_X, BOB_Y + bob + 10)
+    local bobber = fx:CreateTexture(nil, "ARTWORK"); bobber:SetSize(36, 36)
+    bobber:SetTexture(TCF.ART_PATH .. "ui_bobber", nil, nil, "NEAREST"); bobber:Hide()
+    -- the Perfect ring: gold around the bobber for the first moment of the splash
+    local ring = fx:CreateTexture(nil, "ARTWORK", nil, -1); ring:SetSize(76, 38)
+    ring:SetTexture(TCF.ART_PATH .. "ui_ring"); ring:SetVertexColor(1, 0.82, 0.15, 0.95); ring:Hide()
+    local buddyBobber = fx:CreateTexture(nil, "ARTWORK"); buddyBobber:SetSize(24, 24)
+    buddyBobber:SetTexture(TCF.ART_PATH .. "ui_bobber", nil, nil, "NEAREST"); buddyBobber:Hide()
+    local splash = Text(fx, "GameFontNormalLarge"); splash:SetPoint("BOTTOM", fx, "BOTTOMLEFT", BOB_X, BOB_Y + 22)
+    -- a hand catch: "Perfect" (or "Big one"), the fish and the Trade Gold, floating up from the bobber
+    local popBig = Text(fx, "GameFontNormalHuge"); popBig:Hide()
+    local popFish = Text(fx, "GameFontHighlight"); popFish:Hide()
+    local popGold = Text(fx, "GameFontHighlight"); popGold:Hide()
+    local buddyPop = Text(fx, "GameFontNormalSmall"); buddyPop:Hide()
+    local catPop = Text(fx, "GameFontNormalSmall"); catPop:Hide()
+
+    -- top left: auto fishing today (your cat and Pip)
+    local tallyBox = SceneBox(fx, 262, 46, 0.25, 0.85, 0.35); tallyBox:SetPoint("TOPLEFT", 8, -6)
+    local tallyDot = tallyBox:CreateTexture(nil, "ARTWORK"); tallyDot:SetSize(9, 9); tallyDot:SetPoint("TOPLEFT", 10, -10)
+    local tallyHead = Text(tallyBox, "GameFontNormal", "Auto fishing", "LEFT"); tallyHead:SetPoint("TOPLEFT", 24, -7)
+    local tallyState = Text(tallyBox, "GameFontHighlightSmall", nil, "LEFT"); tallyState:SetPoint("LEFT", tallyHead, "RIGHT", 6, 0); tallyState:SetWidth(140)
+    local tallyLine = Text(tallyBox, "GameFontHighlightSmall", nil, "LEFT"); tallyLine:SetPoint("TOPLEFT", 10, -21); tallyLine:SetWidth(246)
+    local tallyRare = Text(tallyBox, "GameFontHighlightSmall", nil, "LEFT"); tallyRare:SetPoint("TOPLEFT", 10, -33); tallyRare:SetWidth(246)
+    Tip(tallyBox, function(tt)
+      local t = TCF:FishAutoTally()
+      tt:AddLine("Auto fishing", 1, 0.82, 0)
+      tt:AddLine(string.format("Your cat catches a fish every %d seconds by itself, on any tab and while you're away (up to 24 hours).%s", TCF.FISH_AUTO_EVERY,
+        TCF:FishState().buddy > 0 and " Pip fishes on his own line beside it." or ""), 1, 1, 1, true)
+      tt:AddLine(string.format("Each auto catch pays %d%% of what the same fish pays when you reel it in by hand, and goes in your Bag.", TCF.FISH_AUTO_SHARE * 100), 0.8, 0.8, 0.8, true)
+      tt:AddLine(string.format("Today: %s fish, %s Trade Gold.", TCF.Commas(t.n), TCF.FormatBig(t.gold)), 0.5, 1, 0.5)
+    end)
+    -- top right: the spot, and what you reeled in by hand today
+    local sceneHint = Text(fx, "GameFontHighlightLarge"); sceneHint:SetPoint("TOPRIGHT", -14, -8); sceneHint:SetWidth(240); sceneHint:SetJustifyH("RIGHT")
+    local handBox = SceneBox(fx, 168, 50, 0.95, 0.75, 0.20); handBox:SetPoint("TOPRIGHT", -8, -28)
+    local handHead = Text(handBox, "GameFontNormal", "By hand today", "LEFT"); handHead:SetPoint("TOPLEFT", 10, -7)
+    local handLine = Text(handBox, "GameFontHighlightSmall", nil, "LEFT"); handLine:SetPoint("TOPLEFT", 10, -22); handLine:SetWidth(152)
+    local handStreak = Text(handBox, "GameFontHighlightSmall", nil, "LEFT"); handStreak:SetPoint("TOPLEFT", 10, -35); handStreak:SetWidth(152)
+    handBox:Hide()
+
+    ------------------------------------------------ under the scene: the switch and the big button
+    local autoBtn = CreateFrame("Button", nil, fishView, U.BT); autoBtn:SetSize(192, 30); autoBtn:SetPoint("TOPLEFT", 12, -228)
+    if autoBtn.SetBackdrop then autoBtn:SetBackdrop(U.BACKDROP_PANEL) end
+    autoBtn:SetHighlightTexture("Interface\\Buttons\\UI-Panel-Button-Highlight", "ADD")
+    local track = autoBtn:CreateTexture(nil, "ARTWORK"); track:SetSize(38, 18); track:SetPoint("LEFT", 10, 0)
+    local knob = autoBtn:CreateTexture(nil, "OVERLAY"); knob:SetSize(16, 16)
+    local autoText = Text(autoBtn, "GameFontNormalLarge", nil, "LEFT"); autoText:SetPoint("LEFT", track, "RIGHT", 10, 0)
+    autoBtn:SetScript("OnClick", function()
+      TCF:SetFishAuto(not TCF:FishAutoOn())
+      TCF:PlaySound("click"); win:Refresh()
+    end)
+    Tip(autoBtn, function(tt)
+      tt:AddLine("Auto fish", 1, 0.82, 0)
+      tt:AddLine(string.format("On: your cat catches a fish every %d seconds by itself, on any tab and while you're away.", TCF.FISH_AUTO_EVERY), 1, 1, 1, true)
+      tt:AddLine(string.format("Casting by hand turns it off while you fish. It turns back on by itself when you leave the dock or after %d seconds without a cast.", TCF.FISH_HAND_PAUSE), 0.8, 0.8, 0.8, true)
+      if TCF:FishState().buddy > 0 then tt:AddLine("Pip always fishes, whatever you do.", 0.5, 1, 0.5, true) end
+    end)
+
+    local function setBigFont(b)
+      if b.SetNormalFontObject then
+        b:SetNormalFontObject("GameFontNormalLarge"); b:SetHighlightFontObject("GameFontHighlightLarge")
+        if b.SetDisabledFontObject then b:SetDisabledFontObject("GameFontDisableLarge") end
       end
-      vis(catLine, cast)
     end
-    splash:SetText(st == "bite" and "|cffffffffSplash|r" or "")
-    reelBtn:SetEnabled(cast)
-    castBtn:SetEnabled(not cast)
-    if st == "result" then
-      local col = run.kind == "miss" and "|cffff6060" or run.kind == "pinchy" and "|cffa335ee" or run.kind == "treasure" and "|cff20ff20" or "|cffffffff"
-      resultText:SetText(col .. (run.result or "") .. "|r")
-    elseif st == "waiting" then resultText:SetText("|cffaaaaaaWait for the splash...|r")
-    elseif st == "bite" then resultText:SetText("|cffffd100A bite. Click Reel in.|r")
-    else resultText:SetText("|cffaaaaaaClick Cast to throw your line.|r") end
-    -- the buddy's own bobber bobs gently; it dips and shows the fish when he catches one
-    local f = TCF:FishState()
-    if f.buddy > 0 then
-      local bb = math.sin(fishT * 2.2 + 1) * 1.5
-      if buddyPopT > 0 then bb = bb - 4 end
-      buddyBobber:ClearAllPoints(); buddyBobber:SetPoint("CENTER", fx, "BOTTOMLEFT", BBOB_X, BBOB_Y + bb)
-      if buddyLine then
-        local x, y = poleTip(buddyCat, BUDDY_X, BUDDY_SIZE)
-        placeLine(buddyLine, x, y, BBOB_X, BBOB_Y + bb + 7)
+    -- one big button: Cast, then Reel in
+    local castBtn = Button(fishView, "Cast", 176, 30, function()
+      local run = TCF.fishRun
+      if run and (run.state == "waiting" or run.state == "bite") then
+        TCF:FishReel(); dockCat:Tap("R")
+        run = TCF.fishRun
+        if run and run.state == "result" and run.kind ~= "miss" then dockCat:SetFaceFor(run.perfect and "sparkle" or "happy", 1.5) end
+      else
+        TCF:FishCast()
       end
-      -- a catch: the progress counter went back down
-      if lastBp and lastFish == f and (f.bp or 0) + 0.001 < lastBp then
-        buddyPopT = 1.2
-        buddyCat:SetFaceFor("happy", 1.2)
-        buddyPop:SetText("|cffffffff+1 fish|r")
+      win:Refresh()
+    end)
+    castBtn:SetPoint("LEFT", autoBtn, "RIGHT", 10, 0)
+    setBigFont(castBtn)
+    local hintText = Text(fishView, "GameFontHighlightSmall", nil, "LEFT"); hintText:SetPoint("LEFT", castBtn, "RIGHT", 10, 0); hintText:SetWidth(158)
+    local infoLine = Text(fishView, "GameFontHighlightSmall", nil, "LEFT"); infoLine:SetPoint("TOPLEFT", 14, -263); infoLine:SetWidth(532)
+    infoLine:SetText("|cffaaaaaaAuto fishing runs on any tab and while you're away. Fishing by hand pays far more.|r")
+
+    ------------------------------------------------ Pip's row
+    local pipRow = Panel(fishView, 536, 34, 0.9); pipRow:SetPoint("TOPLEFT", 12, -276)
+    local pipIcon = pipRow:CreateTexture(nil, "ARTWORK"); pipIcon:SetSize(26, 26); pipIcon:SetPoint("LEFT", 5, 0)
+    pipIcon:SetTexture(TCF.Icon("Trade_Fishing"))
+    -- (name and level on the left, the next level and its price in the middle, the button on the right)
+    local pipName = Text(pipRow, "GameFontNormal", nil, "LEFT"); pipName:SetPoint("TOPLEFT", 38, -4); pipName:SetWidth(196)
+    local pipSub = Text(pipRow, "GameFontHighlightSmall", nil, "LEFT"); pipSub:SetPoint("TOPLEFT", 38, -19); pipSub:SetWidth(196)
+    local pipNext = Text(pipRow, "GameFontHighlightSmall", nil, "LEFT"); pipNext:SetPoint("TOPLEFT", 240, -5); pipNext:SetWidth(200)
+    local pipCost = Text(pipRow, "GameFontHighlightSmall", nil, "LEFT"); pipCost:SetPoint("TOPLEFT", 240, -19); pipCost:SetWidth(200)
+    -- short fish names for Pip's row
+    local SHORT = { smallfish = "Smallfish", blackmouth = "Blackmouth", rockscale = "Rockscale Cod", sunscale = "Sunscale", whitescale = "Whitescale" }
+    local pipBtn = Button(pipRow, "Upgrade", 86, 24, function()
+      local ok, why = TCF:BuyBuddy()
+      if not ok and why then TCF:Print(why, true) end
+      win:Refresh()
+    end)
+    pipBtn:SetPoint("RIGHT", -5, 0)
+    local function pipTip(tt)
+      local nx = TCF:BuddyNext()
+      tt:AddLine(TCF.BUDDY_NAME .. ", the Fishing Buddy", 1, 0.82, 0)
+      tt:AddLine("He sits beside your cat on the dock and fishes at your chosen spot on his own line, also while you're away and while you fish by hand. He keeps his level when you sell your business.", 1, 1, 1, true)
+      if nx then
+        tt:AddLine(string.format("%s: a fish every %d seconds.", nx.name, nx.every), 0.5, 1, 0.5)
+        tt:AddLine(string.format("Costs %s Trade Gold (%s of your income) and %s %s.", TCF.FormatBig(nx.gold), TCF.FishSecsWords(nx.secs),
+          TCF.Commas(nx.n), TCF.MAT_BY_KEY[nx.fish].name), 1, 1, 1, true)
       end
-      lastBp, lastFish = f.bp or 0, f
-    else lastBp, lastFish = nil, nil end
-    if buddyPopT > 0 then
-      buddyPopT = buddyPopT - e
-      buddyPop:ClearAllPoints(); buddyPop:SetPoint("BOTTOM", fx, "BOTTOMLEFT", BBOB_X, BBOB_Y + 14 + (1.2 - buddyPopT) * 16)
-      buddyPop:SetAlpha(min(1, buddyPopT * 2))
     end
-    vis(buddyPop, buddyPopT > 0)
-    lookT = lookT + e
-    if lookT > 1 then applyDockLooks(f) end
-  end)
-  local function enterFishing()
-    applyDockLooks(TCF:FishState())
-  end
-  local function refreshFishing()
-    local f, s = TCF:FishState()
-    local skill = TCF:ProfSkill("fishing")
-    for i, b in ipairs(spotBtns) do
-      b:SetEnabled(skill >= b.spot.skill)
-      if i == f.spot then b:LockHighlight() else b:UnlockHighlight() end
+    Tip(pipBtn, pipTip); Tip(pipRow, pipTip)
+
+    ------------------------------------------------ spots and catches
+    local spotBtns = {}
+    for i, sp in ipairs(TCF.FISHING_SPOTS) do
+      local b = Button(fishView, sp.name, 104, 22, function() TCF:SetFishingSpot(i); win:Refresh() end)
+      b:SetPoint("TOPLEFT", 12 + (i - 1) * 108, -314)
+      Tip(b, function(tt)
+        tt:AddLine(sp.name, 1, 0.82, 0)
+        local names = {}
+        for _, k in ipairs(sp.fish) do names[#names + 1] = TCF.MAT_BY_KEY[k].name end
+        tt:AddLine(table.concat(names, ", "), 1, 1, 1, true)
+        local finds = {}
+        for _, a in ipairs(TCF.ANGLER_FINDS) do if i >= a.spot then finds[#finds + 1] = TCF.MAT_BY_KEY[a.key].name end end
+        tt:AddLine("Angler's Finds by hand: " .. table.concat(finds, ", "), 0.64, 0.21, 0.93, true)
+        if TCF:ProfSkill("fishing") < sp.skill then tt:AddLine("Needs Fishing " .. sp.skill, 1, 0.3, 0.3)
+        else addTeachLine(tt, TCF:ProfSkill("fishing"), sp.teach or sp.skill) end
+      end)
+      b.spot = sp
+      spotBtns[i] = b
     end
-    for _, b in ipairs(catchBtns) do b.count:SetText((s.mats[b.key] or 0) > 0 and TCF.FormatBig(s.mats[b.key]) or "") end
-    -- the buddy appears on the dock once hired (and changes look as he levels up)
-    if f.buddy ~= buddyLevelShown then
-      buddyLevelShown = f.buddy
-      local has = f.buddy > 0
-      vis(buddyHolder, has); vis(buddyName, has); vis(buddyBobber, has)
-      if buddyLine then vis(buddyLine, has) end
-      if has then buddyCat:ApplyAppearance(buddyLook(f.buddy)) end
+    for _, b in ipairs(spotBtns) do fitText(b) end
+    local catchBtns = {}
+    local CATCH_KEYS = { "smallfish", "longjaw", "bristle", "blackmouth", "trout", "rockscale", "nightfin", "sunscale", "eel", "whitescale", "pinchy", "boot",
+      "tastyfish", "deviate", "wintersquid", "ironjaw", "crafty" }
+    local KEEP_CLICK = { pinchy = true, ironjaw = true, crafty = true }   -- rare: never sold by a click here
+    local function about(g) return "about " .. TCF.FormatBig(g * TCF:FishGoldMult()) end
+    -- a count that fits under a small icon: 388, 1.8K, 18K, 184K, 1.8M
+    local function shortCount(n)
+      n = floor(n)
+      if n < 1000 then return tostring(n) end
+      local e = floor(math.log10(n) / 3)
+      local v = n / 10 ^ (e * 3)
+      local suf = ({ "K", "M", "B", "T" })[e] or "T"
+      return (v < 10 and string.format("%.1f", floor(v * 10) / 10) or tostring(floor(v))) .. suf
     end
-    buddyName:SetText(f.buddy > 0 and TCF.BUDDY_LEVELS[f.buddy].name or "")
-    sceneHint:SetText(TCF.FISHING_SPOTS[f.spot].name)
-    local nextLvl = TCF.BUDDY_LEVELS[f.buddy + 1]
-    if nextLvl then
-      buddyBtn:SetText((f.buddy == 0 and "Hire " or "Upgrade to ") .. nextLvl.name .. "  " .. TCF.GoldStr(nextLvl.cost, 10))
-      buddyBtn:SetEnabled(s.gold >= nextLvl.cost)
-    else buddyBtn:SetText("|cff20ff20" .. TCF.BUDDY_LEVELS[f.buddy].name .. "|r"); buddyBtn:SetEnabled(false) end
-    buddyText:SetText(f.buddy > 0 and string.format("%s catches a fish every %ds.", TCF.BUDDY_LEVELS[f.buddy].name, TCF.BUDDY_LEVELS[f.buddy].every) or "No buddy yet. Hire one to fish beside your cat.")
+    for i, k in ipairs(CATCH_KEYS) do
+      local b = IconButton(fishView, 28); b:SetPoint("TOPLEFT", 12 + (i - 1) * 31.5, -342)
+      b.count:SetFontObject("NumberFontNormalSmall")
+      b.tex:SetTexture(TCF.Icon(TCF.MAT_BY_KEY[k].icon)); b.key = k
+      b:SetScript("OnClick", function()
+        if KEEP_CLICK[k] then return end
+        TCF:SellMat(k, 10); win:Refresh()
+      end)
+      Tip(b, function(tt)
+        local m = TCF.MAT_BY_KEY[k]
+        local s = TCF:ProfState()
+        tt:AddLine(m.name, 1, 1, 1)
+        local src = TCF.MatSource and TCF:MatSource(k)
+        if src then tt:AddLine(src, 0.6, 0.8, 1, true) end
+        local secs = TCF.FISH_PAY[k]
+        if k == "pinchy" then
+          tt:AddLine("A rare catch: Mr. Pinchy grants a wish (a chest, TapCoins or Trade Gold).", 0.64, 0.21, 0.93, true)
+        elseif secs then
+          tt:AddLine(string.format("Reeled in by hand: %s (%s seconds of income)", about(TCF:FishPay(k)), secs), 1, 1, 1)
+          tt:AddLine(string.format("Perfect: %s", about(TCF:FishPay(k, false, TCF.FISH_PERFECT_MULT))), 1, 0.82, 0)
+          if TCF.FISH_HAND_ONLY[k] then tt:AddLine("Only ever caught by hand.", 0.64, 0.21, 0.93)
+          else tt:AddLine(string.format("Caught by auto fishing: %s", about(TCF:FishPay(k, true))), 0.8, 0.8, 0.8) end
+        end
+        local n = floor(s.mats[k] or 0)
+        if KEEP_CLICK[k] then tt:AddLine(string.format("You have %s. Rare: sell it from the Bag if you like.", TCF.Commas(n)), 0.7, 0.7, 0.7, true)
+        else tt:AddLine(string.format("Click: sell 10 for %s", about(TCF:MatSaleValue(k, 10))), 0, 1, 0) end
+      end)
+      catchBtns[i] = b
+    end
+    -- a thin bar between the fish every cast can bring and the ones only hands catch
+    local catchSep = fishView:CreateTexture(nil, "ARTWORK"); catchSep:SetSize(2, 26)
+    catchSep:SetColorTexture(0.85, 0.65, 0.25, 0.9); catchSep:SetPoint("TOPLEFT", 12 + 12 * 31.5 - 3, -343)
+
+    ------------------------------------------------ Riggle's Fishing Contest
+    local contestRow = CreateFrame("Frame", nil, fishView, U.BT); contestRow:SetSize(536, 32); contestRow:SetPoint("TOPLEFT", 12, -376)
+    if contestRow.SetBackdrop then
+      contestRow:SetBackdrop(U.BACKDROP_PANEL); contestRow:SetBackdropColor(0.12, 0.08, 0.04, 0.95); contestRow:SetBackdropBorderColor(0.95, 0.60, 0.15, 1)
+    end
+    local cIcon = contestRow:CreateTexture(nil, "ARTWORK"); cIcon:SetSize(24, 24); cIcon:SetPoint("LEFT", 5, 0)
+    cIcon:SetTexture(TCF.Icon(TCF.MAT_BY_KEY.tastyfish.icon))
+    local cName = Text(contestRow, "GameFontNormal", nil, "LEFT"); cName:SetPoint("TOPLEFT", 36, -4); cName:SetWidth(254)
+    local cSub = Text(contestRow, "GameFontHighlightSmall", nil, "LEFT"); cSub:SetPoint("TOPLEFT", 36, -18); cSub:SetWidth(254)
+    local cBar = CreateFrame("StatusBar", nil, contestRow); cBar:SetSize(128, 14); cBar:SetPoint("LEFT", 296, 0)
+    cBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); cBar:SetStatusBarColor(0.95, 0.60, 0.15)
+    local cBarBg = cBar:CreateTexture(nil, "BACKGROUND"); cBarBg:SetAllPoints(); cBarBg:SetColorTexture(0, 0, 0, 0.6)
+    local cBarText = Text(cBar, "GameFontHighlightSmall"); cBarText:SetPoint("CENTER")
+    local cPrize = Text(contestRow, "GameFontHighlight", nil, "RIGHT"); cPrize:SetPoint("RIGHT", -8, 0); cPrize:SetWidth(96)
+    Tip(contestRow, function(tt)
+      local c = TCF:FishContest()
+      local def, sun = TCF.FISH_CONTEST, TCF.FISH_CONTEST.sunday
+      tt:AddLine(c.name, 1, 0.82, 0)
+      tt:AddLine(string.format("Once a day for your whole account: reel in %d Speckled Tastyfish by hand. While the goal is unmet, about 1 fish in 4 you reel in is one.", c.goal), 1, 1, 1, true)
+      tt:AddLine(string.format("Prize: %d TapCoins and %d Prize Tickets. On Sundays it is the %s: %d fish for %d TapCoins and %d Prize Tickets.",
+        def.coins, def.tickets, sun.name, sun.goal, sun.coins, sun.tickets), 0.8, 0.8, 0.8, true)
+      tt:AddLine(string.format("Wins so far: %s. Riggle's gifts: the Weather-Beaten Fishing Hat (first win), a Tastyfish Bobber (5 wins) and the title \"the Angler\" (15 wins).", TCF.Commas(c.wins)), 0.5, 1, 0.5, true)
+    end)
+
+    ------------------------------------------------ dock looks and the animation
+    -- your cat holds a fishing pole (your own fishing pole cosmetic if you wear one)
+    local function dockLook()
+      local look = TCF:GetAppearance()
+      local m = look.main
+      if not (m and not m.gear and m.art == "wpn_fishpole") then look.main = TCF.ITEMS.wpn_fishpole end
+      look.off = nil
+      return look
+    end
+    -- Pip: another fur than yours, a pole, and a hat once he's a Seasoned Angler
+    local function buddyLook(level)
+      local mine = TCF.db.look.fur
+      local fur = TCF.ITEMS[mine == "fur_ginger" and "fur_snow" or "fur_ginger"]
+      return { fur = fur, main = TCF.ITEMS[level >= 4 and "wpn_fishpole_a" or "wpn_fishpole"] or TCF.ITEMS.wpn_fishpole,
+        head = level >= 2 and TCF.ITEMS.craft_fishing_hat or nil }
+    end
+    local lookT, buddyLevelShown, lastBp, lastAp, lastFish = 0, -1, nil, nil, nil   -- lastFish: whose fishing lastBp and lastAp are
+    local function applyDockLooks(f)
+      dockCat:ApplyAppearance(dockLook())
+      if f.buddy > 0 then buddyCat:ApplyAppearance(buddyLook(f.buddy)) end
+      lookT = 0
+    end
+
+    local fishT, buddyPopT, catPopT, popT, popRun = 0, 0, 0, 0, nil
+    local function floatUp(fs, x, y, t, total)
+      fs:ClearAllPoints(); fs:SetPoint("BOTTOM", fx, "BOTTOMLEFT", x, y + (total - t) * 8)
+      fs:SetAlpha(min(1, t * 2))
+    end
+    -- one frame of the dock: positions, the switch, the big button and the hint (refreshFishing runs it too)
+    local function step(e)
+      fishT = fishT + e
+      local f = TCF:FishState()
+      local run = TCF.fishRun
+      local st = run and run.state
+      local cast = st == "waiting" or st == "bite"
+      local auto = TCF:FishAutoOn()
+      local bob = 0
+      if st == "waiting" then bob = math.sin(fishT * 3) * 2
+      elseif st == "bite" then bob = -6 + math.sin(fishT * (run.big and 45 or 30)) * (run.big and 8 or 5)
+      elseif auto then bob = math.sin(fishT * 2) * 1.5 end
+      -- your bobber: your cast, or auto fishing's line while it is on
+      local showBob = cast or auto
+      bobber:SetTexture(TCF.ART_PATH .. (TCF:FishTastyBobber() and "ui_bobber_fish" or "ui_bobber"), nil, nil, "NEAREST")
+      bobber:ClearAllPoints(); bobber:SetPoint("CENTER", fx, "BOTTOMLEFT", BOB_X, BOB_Y + bob)
+      vis(bobber, showBob)
+      if catLine then
+        if showBob then
+          local x, y = poleTip(dockCat, CAT_X, CAT_SIZE)
+          placeLine(catLine, x, y, BOB_X, BOB_Y + bob + 10)
+        end
+        vis(catLine, showBob)
+      end
+      -- the gold ring: reel in while it shows for a Perfect
+      local perfectNow = st == "bite" and not run.big and (run.biteT or 0) <= TCF.FISH_PERFECT
+      ring:ClearAllPoints(); ring:SetPoint("CENTER", fx, "BOTTOMLEFT", BOB_X, BOB_Y + bob - 8)
+      vis(ring, perfectNow)
+      if st == "bite" then
+        local left = max(1, TCF.FISH_BIG_CLICKS - (run.clicks or 0))
+        splash:SetText(run.big and ((run.clicks or 0) == 0 and string.format("|cffff8040A big one. Click %d times.|r", left) or string.format("|cffff8040%d more.|r", left)) or "|cffffffffSplash|r")
+      else splash:SetText("") end
+      castBtn:SetText(cast and "Reel in" or "Cast")
+      -- the result of a hand cast floats up from the bobber
+      if st == "result" and run ~= nil and popRun ~= run.id then
+        popRun = run.id
+        if run.kind ~= "miss" and run.kind ~= "escape" then
+          popT = 2.4
+          popBig:SetText(run.big and "|cffff8040Big one|r" or run.perfect and "|cffffd100Perfect|r" or "")
+          local col = run.kind == "pinchy" and "|cffa335ee" or (run.kind == "find" or run.kind == "treasure") and "|cffa335ee" or run.kind == "contest" and "|cffff9933" or "|cffffffff"
+          popFish:SetText(col .. "+1 " .. (run.result or "") .. "|r")
+          popGold:SetText((run.gold or 0) > 0 and ("|cff20ff20+" .. TCF.FormatBig(run.gold) .. " Trade Gold|r") or "")
+        end
+      elseif cast then popT = 0; popRun = nil end
+      if popT > 0 then
+        popT = popT - e
+        floatUp(popBig, BOB_X, BOB_Y + 50, popT, 2.4)
+        floatUp(popFish, BOB_X, BOB_Y + 32, popT, 2.4)
+        floatUp(popGold, BOB_X, BOB_Y + 16, popT, 2.4)
+      end
+      vis(popBig, popT > 0); vis(popFish, popT > 0); vis(popGold, popT > 0)
+      -- the hint beside the big button
+      if st == "result" then
+        local col = (run.kind == "miss" or run.kind == "escape") and "|cffff6060" or "|cffffffff"
+        hintText:SetText(col .. (run.result or "") .. "|r" .. ((run.gold or 0) > 0 and ("\n|cff20ff20+" .. TCF.FormatBig(run.gold) .. " Trade Gold|r") or ""))
+      elseif st == "waiting" then hintText:SetText("|cffaaaaaaWait for the splash...|r")
+      elseif st == "bite" then hintText:SetText(run.big and "|cffff8040A big one is on the line. Click Reel in quickly.|r" or "|cffffd100A bite. Click Reel in.|r")
+      else hintText:SetText("Reel in as the bobber splashes. A quick reel is Perfect.") end
+      -- the switch
+      local on = TCF:FishAutoOn()
+      autoText:SetText(on and "Auto fish: |cff40ff40On|r" or "Auto fish: |cffaaaaaaOff|r")
+      if autoBtn.SetBackdropBorderColor then
+        autoBtn:SetBackdropColor(on and 0.06 or 0.08, on and 0.20 or 0.08, on and 0.08 or 0.10, 0.95)
+        autoBtn:SetBackdropBorderColor(on and 0.25 or 0.45, on and 0.85 or 0.45, on and 0.35 or 0.50, 1)
+      end
+      track:SetColorTexture(on and 0.15 or 0.25, on and 0.65 or 0.25, on and 0.25 or 0.28, 1)
+      knob:SetColorTexture(on and 0.95 or 0.65, on and 0.98 or 0.65, on and 0.95 or 0.68, 1)
+      knob:ClearAllPoints(); knob:SetPoint(on and "RIGHT" or "LEFT", track, on and "RIGHT" or "LEFT", on and -1 or 1, 0)
+      -- Pip's own bobber bobs gently; it dips and shows the fish when he catches one
+      if f.buddy > 0 then
+        local bb = math.sin(fishT * 2.2 + 1) * 1.5
+        if buddyPopT > 0 then bb = bb - 4 end
+        buddyBobber:ClearAllPoints(); buddyBobber:SetPoint("CENTER", fx, "BOTTOMLEFT", BBOB_X, BBOB_Y + bb)
+        buddyBobber:SetTexture(TCF.ART_PATH .. (TCF:FishTastyBobber() and "ui_bobber_fish" or "ui_bobber"), nil, nil, "NEAREST")
+        if buddyLine then
+          local x, y = poleTip(buddyCat, BUDDY_X, BUDDY_SIZE)
+          placeLine(buddyLine, x, y, BBOB_X, BBOB_Y + bb + 7)
+        end
+        -- a catch: the progress counter went back down
+        if lastBp and lastFish == f and (f.bp or 0) + 0.001 < lastBp then
+          buddyPopT = 1.2
+          buddyCat:SetFaceFor("happy", 1.2)
+          buddyPop:SetText("|cffffffff+1 fish|r")
+        end
+      end
+      -- your cat's auto catch, the same way
+      if lastAp and lastFish == f and (f.ap or 0) + 0.001 < lastAp and auto then
+        catPopT = 1.2
+        dockCat:SetFaceFor("happy", 1.2)
+        catPop:SetText("|cffffffff+1 fish|r")
+      end
+      lastBp, lastAp, lastFish = f.bp or 0, f.ap or 0, f
+      if buddyPopT > 0 then
+        buddyPopT = buddyPopT - e
+        buddyPop:ClearAllPoints(); buddyPop:SetPoint("BOTTOM", fx, "BOTTOMLEFT", BBOB_X, BBOB_Y + 14 + (1.2 - buddyPopT) * 16)
+        buddyPop:SetAlpha(min(1, buddyPopT * 2))
+      end
+      vis(buddyPop, buddyPopT > 0)
+      if catPopT > 0 then
+        catPopT = catPopT - e
+        catPop:ClearAllPoints(); catPop:SetPoint("BOTTOM", fx, "BOTTOMLEFT", BOB_X - 40, BOB_Y + 14 + (1.2 - catPopT) * 16)
+        catPop:SetAlpha(min(1, catPopT * 2))
+      end
+      vis(catPop, catPopT > 0)
+      lookT = lookT + e
+      if lookT > 1 then applyDockLooks(f) end
+    end
+    fishView:SetScript("OnUpdate", function(_, e) step(e) end)
+    -- leaving the dock: auto fishing goes back on (Fishing.lua TCF:FishLeaveDock)
+    fishView:SetScript("OnHide", function() TCF:FishLeaveDock() end)
+    enterFishing = function()
+      applyDockLooks(TCF:FishState())
+    end
+    refreshFishing = function()
+      local f, s = TCF:FishState()
+      local skill = TCF:ProfSkill("fishing")
+      for i, b in ipairs(spotBtns) do
+        b:SetEnabled(skill >= b.spot.skill)
+        if i == f.spot then b:LockHighlight() else b:UnlockHighlight() end
+      end
+      for _, b in ipairs(catchBtns) do
+        local n = s.mats[b.key] or 0
+        b.count:SetText(n > 0 and shortCount(n) or "")
+        if b.tex.SetDesaturated then b.tex:SetDesaturated(n <= 0 and TCF.FISH_HAND_ONLY[b.key] and true or false) end
+      end
+      -- Pip appears on the dock once hired (and changes look as he levels up)
+      if f.buddy ~= buddyLevelShown then
+        buddyLevelShown = f.buddy
+        local has = f.buddy > 0
+        vis(buddyHolder, has); vis(buddyName, has); vis(buddyBobber, has)
+        if buddyLine then vis(buddyLine, has) end
+        if has then buddyCat:ApplyAppearance(buddyLook(f.buddy)) end
+      end
+      buddyName:SetText(f.buddy > 0 and TCF:BuddyTitle() or "")
+      sceneHint:SetText(TCF.FISHING_SPOTS[f.spot].name)
+      for _, b in ipairs(trophies) do vis(b, type(f.trophies) == "table" and f.trophies[b.key]) end
+      -- the tally: your cat and Pip today
+      local t = TCF:FishAutoTally()
+      local on, chosen = TCF:FishAutoOn(), TCF:FishAutoChosen()
+      tallyDot:SetColorTexture(on and 0.25 or 0.6, on and 0.95 or 0.6, on and 0.35 or 0.6, 1)
+      tallyState:SetText(on and "|cff40ff40on, also offline|r" or (chosen and "|cffaaaaaaoff while you fish|r") or "|cffaaaaaaoff|r")
+      tallyLine:SetText(string.format("Today: %s fish, %s Trade Gold", TCF.Commas(t.n), TCF.FormatBig(t.gold)))
+      local rare = {}
+      if t.pinchy > 0 then rare[#rare + 1] = "Mr. Pinchy x" .. TCF.Commas(t.pinchy) end
+      if t.bottles > 0 then rare[#rare + 1] = "Messages in a Bottle x" .. TCF.Commas(t.bottles) end
+      tallyRare:SetText(#rare > 0 and ("|cffc080ff" .. table.concat(rare, ", ") .. "|r") or "")
+      tallyBox:SetHeight(#rare > 0 and 46 or 34)
+      -- by hand today, and the streak
+      local h = TCF:FishHandTally()
+      local streak = TCF:FishStreak()
+      vis(handBox, h.n > 0 or streak > 0)
+      handLine:SetText(string.format("%s fish, %s Perfect", TCF.Commas(h.n), TCF.Commas(h.perfect)))
+      handStreak:SetText(streak > 0 and string.format("Streak %d: |cffffd100+%d%% a catch|r", streak, floor(TCF:FishStreakBonus() * 100 + 0.5))
+        or "|cffaaaaaaNo streak yet|r")
+      -- Pip's row
+      local nx = TCF:BuddyNext()
+      if f.buddy > 0 then
+        pipName:SetText(TCF:BuddyTitle())
+        pipSub:SetText(string.format("a fish every %ds, also offline", TCF.BUDDY_LEVELS[f.buddy].every))
+      else
+        pipName:SetText(TCF.BUDDY_NAME .. ", the Fishing Buddy")
+        pipSub:SetText("not hired yet")
+      end
+      if nx then
+        local have = floor(s.mats[nx.fish] or 0)
+        local ok = s.gold >= nx.gold and have >= nx.n
+        pipNext:SetText(string.format("Next: %s (%ds)", nx.name, nx.every))
+        pipCost:SetText(string.format("%s%s|r (%s), %s%s %s|r", s.gold >= nx.gold and "|cffffffff" or "|cffff6060", TCF.FormatBig(nx.gold), TCF.FishSecsWords(nx.secs),
+          have >= nx.n and "|cffffffff" or "|cffff6060", TCF.Commas(nx.n), SHORT[nx.fish] or TCF.MAT_BY_KEY[nx.fish].name))
+        pipBtn:SetText(f.buddy == 0 and "Hire" or "Upgrade")
+        pipBtn:SetEnabled(ok)
+        vis(pipBtn, true)
+      else
+        pipNext:SetText("|cff20ff20As quick as he gets|r")
+        pipCost:SetText("")
+        vis(pipBtn, false)
+      end
+      -- the contest
+      local c = TCF:FishContest()
+      cName:SetText(c.name)
+      cSub:SetText(c.won and "|cff20ff20Won today. A new one starts tomorrow.|r" or string.format("Reel in %d Speckled Tastyfish by hand", c.goal))
+      cBar:SetMinMaxValues(0, c.goal); cBar:SetValue(c.n)
+      cBarText:SetText(string.format("%d / %d", c.n, c.goal))
+      cPrize:SetText(string.format("|T%sui_coin:14:14|t %d  |T%s:14:14|t %d", TCF.ART_PATH, c.coins,
+        TCF.Icon(TCF.FAIRE and TCF.FAIRE.TICKET_ICON or "INV_Misc_Ticket_Darkmoon_01"), c.tickets))
+      step(0)
+    end
   end
 
   ------------------------------------------------ Cooking: pot and recipe book
   local cookView = View()
-  local ING = { "smallfish", "longjaw", "rockscale", "nightfin", "eel", "whitescale", "pinchy",
+  local ING = { "smallfish", "longjaw", "rockscale", "nightfin", "eel", "whitescale", "pinchy", "deviate", "wintersquid",   -- (1.9.1) the Angler's Finds
     "wolfmeat", "boarmeat", "raptor", "egg", "mystery", "peacebloom", "mageroyal", "kingsblood", "sungrass", "dreamfoil", "lotus",
     "mildspice", "hotspice", "mn_salt" }   -- (1.9.0) Rock Salt from the mine
   local ingBtns = {}
   for i, k in ipairs(ING) do
-    local b = IconButton(cookView, 28); b:SetPoint("TOPLEFT", 12 + ((i - 1) % 11) * 30, -4 - floor((i - 1) / 11) * 32)
+    -- (1.9.1) 12 to a row (23 ingredients with the Angler's Finds), a little smaller
+    local b = IconButton(cookView, 26); b:SetPoint("TOPLEFT", 12 + ((i - 1) % 12) * 27, -4 - floor((i - 1) / 12) * 29)
     b.tex:SetTexture(TCF.Icon(TCF.MAT_BY_KEY[k].icon)); b.key = k
     b:SetScript("OnClick", function() TCF:PotAdd(k); win:Refresh() end)
     Tip(b, function(tt)
@@ -1280,29 +1581,31 @@ TCF.UI.Builders.professions = function(page, win)
   end
   local potSlots = {}
   for i = 1, 3 do
-    local b = IconButton(cookView, 34); b:SetPoint("TOPLEFT", 12 + (i - 1) * 40, -72)
+    local b = IconButton(cookView, 32); b:SetPoint("TOPLEFT", 12 + (i - 1) * 38, -64)
     if b.tex then b.tex:SetTexture(TCF.Icon("INV_Misc_Food_15")) end
     potSlots[i] = b
   end
   local cookBtn = Button(cookView, "Cook", 80, 26, function()
     local text = TCF:CookPot(); win.cookResult = text; win:Refresh()
   end)
-  cookBtn:SetPoint("TOPLEFT", 140, -76)
+  cookBtn:SetPoint("TOPLEFT", 140, -67)
   local clearBtn = Button(cookView, "Empty pot", 80, 26, function() TCF:PotClear(); win:Refresh() end); clearBtn:SetPoint("LEFT", cookBtn, "RIGHT", 6, 0)
   local cookResult = Text(cookView, "GameFontHighlight", nil, "LEFT"); cookResult:SetPoint("LEFT", clearBtn, "RIGHT", 10, 0); cookResult:SetWidth(220)
-  local buffText = Text(cookView, "GameFontNormalSmall", nil, "LEFT"); buffText:SetPoint("TOPLEFT", 12, -112); buffText:SetWidth(520)
+  local buffText = Text(cookView, "GameFontNormalSmall", nil, "LEFT"); buffText:SetPoint("TOPLEFT", 12, -100); buffText:SetWidth(520)
   local crows = {}
   for i, r in ipairs(TCF.COOK_RECIPES) do
-    local row = CreateFrame("Frame", nil, cookView); row:SetSize(532, 16); row:SetPoint("TOPLEFT", 6, -128 - (i - 1) * 17)
-    row.icon = row:CreateTexture(nil, "ARTWORK"); row.icon:SetSize(16, 16); row.icon:SetPoint("LEFT", 4, 0)
+    -- (1.9.1) 19 dishes: 14 apart, on one line each, so the list ends above the upgrades
+    local row = CreateFrame("Frame", nil, cookView); row:SetSize(532, 14); row:SetPoint("TOPLEFT", 6, -114 - (i - 1) * 14)
+    row.icon = row:CreateTexture(nil, "ARTWORK"); row.icon:SetSize(14, 14); row.icon:SetPoint("LEFT", 4, 0)
     -- (1.9.0) the pick badge: a dish made with Rock Salt from the mine
     row.badge = row:CreateTexture(nil, "OVERLAY"); row.badge:SetSize(10, 10); row.badge:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 3, -2)
     row.badge:SetTexture(TCF.Icon(TCF.MINE_BADGE_ICON or "INV_Pick_02")); row.badge:SetShown(TCF.DishUsesMine and TCF.DishUsesMine(r) or false)
-    row.name = Text(row, "GameFontHighlightSmall", nil, "LEFT"); row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0); row.name:SetWidth(300)
+    row.name = Text(row, "GameFontHighlightSmall", nil, "LEFT"); row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0); row.name:SetWidth(312)
+    if row.name.SetWordWrap then row.name:SetWordWrap(false) end
     row.count = Text(row, "GameFontNormalSmall", nil, "RIGHT"); row.count:SetPoint("RIGHT", -184, 0)
-    row.eat = Button(row, "Eat", 44, 16, function() TCF:EatDish(r[1]); win:Refresh() end); row.eat:SetPoint("RIGHT", -132, 0)
-    row.cook = Button(row, "Cook", 52, 16, function() TCF:CookKnown(r[1]); win:Refresh() end); row.cook:SetPoint("RIGHT", -74, 0)
-    row.chef = Button(row, "Chef", 64, 16, function() TCF:CookState().chefRecipe = r[1]; win:Refresh() end); row.chef:SetPoint("RIGHT", -4, 0)
+    row.eat = Button(row, "Eat", 44, 14, function() TCF:EatDish(r[1]); win:Refresh() end); row.eat:SetPoint("RIGHT", -132, 0)
+    row.cook = Button(row, "Cook", 52, 14, function() TCF:CookKnown(r[1]); win:Refresh() end); row.cook:SetPoint("RIGHT", -74, 0)
+    row.chef = Button(row, "Chef", 64, 14, function() TCF:CookState().chefRecipe = r[1]; win:Refresh() end); row.chef:SetPoint("RIGHT", -4, 0)
     Tip(row.chef, function(tt) tt:AddLine("Sous-chef recipe", 1, 0.82, 0); tt:AddLine("Your sous-chef keeps cooking this one (needs the Sous-Chef upgrade).", 1, 1, 1, true) end)
     row.r = r
     row:EnableMouse(true)
@@ -1318,7 +1621,7 @@ TCF.UI.Builders.professions = function(page, win)
   for i, u in ipairs(TCF.COOK_UPGRADES) do
     local b = UpgradeButton(cookView, 258, function() return u end, function() TCF:BuyCookUpgrade(u.key); win:Refresh() end,
       function() return TCF:CookState().up[u.key] end)
-    b:SetPoint("TOPLEFT", 12 + (i - 1) * 264, -384)
+    b:SetPoint("TOPLEFT", 12 + (i - 1) * 264, -386)
     cUps[i] = b
   end
   local function refreshCooking()
@@ -2023,7 +2326,10 @@ TCF.UI.Builders.professions = function(page, win)
   local GUIDE_OTHER = {
     herbalism = "|cffffd100Grow|r: pick a seed and plant it in your garden plots. Herbs grow in real time, even while you're offline, and each plot can grow something different.\n\n|cffffd100Gardener|r: hire Bramble to harvest and replant for you, then train it from Apprentice to Master for faster growth, free seeds, more herbs and more rare herbs.\n\n|cffffd100Use|r: every harvest pays Trade Gold. Brew herbs into potions in Crafting and drink them for buffs, cook with them, or craft herbal cosmetics (cosmetic only, no stats).",
     firstaid = "|cffffd100Make bandages|r: turn cloth into bandages. Cloth drops from enemies in Adventure and can be bought from the cloth merchant.\n\n|cffffd100Use|r: in Adventure your cat uses its best bandage when it gets hurt. Crafting has First Aid cosmetics (cosmetic only, no stats).",
-    fishing = "|cffffd100Fish|r: cast and click when the bobber dips. A fishing buddy sits on the dock and catches fish for you, even while you're offline.\n\n|cffffd100Use|r: fish go into Cooking, sell for Trade Gold, and rare catches unlock fishing cosmetics in Crafting (cosmetic only, no stats).",
+    fishing = "|cffffd100Auto fishing|r: your cat catches a fish every minute by itself, on any tab and while you're away. Hire Pip the Fishing Buddy to fish beside it on his own line, and upgrade him with Trade Gold and fish. He keeps his level when you sell your business.\n\n" ..
+      "|cffffd100Fish by hand|r: click Cast, then Reel in as the bobber splashes. Every catch pays seconds of your income, far more than auto fishing. A quick reel (the gold ring) is Perfect: more pay, more skill and better rare odds. Catches in a row build a streak, and now and then a big one bites: click Reel in 3 times. Deviate Fish, Winter Squid, Old Ironjaw and Old Crafty only come by hand.\n\n" ..
+      "|cffffd100Riggle's Fishing Contest|r: once a day, reel in Speckled Tastyfish by hand for TapCoins and Prize Tickets.\n\n" ..
+      "|cffffd100Use|r: fish go into Cooking and companion treats, and rare catches unlock fishing cosmetics in Crafting (cosmetic only, no stats).",
     cooking = "|cffffd100Cook|r: combine ingredients (meat, fish, herbs, spices) to discover recipes. Dishes give your cat a Well Fed buff, such as more Adventure damage or more cat XP.\n\n|cffffd100Use|r: eat dishes for buffs, or craft chef cosmetics in Crafting (cosmetic only, no stats).",
   }
   local guide = CreateFrame("Frame", nil, page, U.BT)
@@ -2130,7 +2436,11 @@ TCF.UI.Builders.professions = function(page, win)
         for i = 1, min(5, #uses) do shown[i] = uses[i] end
         tt:AddLine("Used in: " .. table.concat(shown, ", ") .. (#uses > 5 and string.format(" and %d more", #uses - 5) or ""), 0.4, 1, 0.4, true)
       end
-      if (m and m.value or 0) > 0 then tt:AddLine(string.format("Sells for %s each. Shift-click to sell the whole stack.", TCF.GoldStr(m.value)), 0.8, 0.8, 0.8, true) end
+      -- (1.9.1) a fish sells for a share of its reel-in pay, which grows with your income (Fishing.lua)
+      if m and m.prof == "fishing" and TCF.FISH_PAY[key] then
+        tt:AddLine(string.format("Sells for about %s each, a share of what it pays when you reel it in (that grows with your income). Shift-click to sell the whole stack.",
+          TCF.GoldStr(TCF:MatSaleValue(key, 1) * TCF:FishGoldMult())), 0.8, 0.8, 0.8, true)
+      elseif (m and m.value or 0) > 0 then tt:AddLine(string.format("Sells for %s each. Shift-click to sell the whole stack.", TCF.GoldStr(m.value)), 0.8, 0.8, 0.8, true) end
     end)
     cells[k] = c
   end
