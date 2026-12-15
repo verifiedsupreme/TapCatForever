@@ -167,3 +167,14 @@ do
     end
   end
 end
+
+---------------------------------------------------------------- test mode boosts (TestTools.lua)
+if TCF.RegisterTestBoost then
+  -- three sample lines where notices go now (under the window, or over the cat with the window closed)
+  TCF.RegisterTestBoost("Notices", "noticesample", "Notices: show three sample lines", function(self)
+    self:Notice("A sample notice: what used to go into chat shows here.", "show")
+    self:Notice("A click that didn't work says why, with an orange edge.", "why")
+    self:Notice("A longer sample notice, to see how two lines look: it stays a few seconds longer, and the mouse over it keeps it.", "show")
+    return true
+  end)
+end

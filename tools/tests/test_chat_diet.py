@@ -162,6 +162,16 @@ def check(seed, load_addon):
        "places: %s %s %s %s" % (r.open, r.closed, r.nopop, r.hidden))
     ck(r.n == 3, "three at a time: %d" % r.n)
     ck(r.short == 4 + 6 / 25 and r.long == 9, "a short notice stays 4 seconds, a long one 9: %s %s" % (r.short, r.long))
+    # the test boost shows three sample lines
+    r = lua.execute(r'''
+      local T = TapCatForever
+      local s0 = #_shown
+      local b
+      for _, x in ipairs(T.TEST_BOOSTS) do if x.key == "noticesample" then b = x end end
+      local ok = b and b.group == "Notices" and b.fn(T)
+      return { ok = ok, n = #_shown - s0 }
+    ''')
+    ck(r.ok and r.n == 3, "the Notices test boost shows three lines")
     # 5. a chest still shows: a notice and the Treasure Bag's glow until the bag is opened
     r = lua.execute(r'''
       local T = TapCatForever
