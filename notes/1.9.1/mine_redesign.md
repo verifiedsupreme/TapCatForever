@@ -144,6 +144,99 @@ The developer said: "it doesnt make sense to have water in the mine". The choice
 - `tools/mine_render.py` has `FIELD_RECORD`, `FIELD_DUMP` and `paint_field`, which paint the whole playfield as the
   screen draws it: the backdrop, cells, decor, glows, particles and the cat. `tools/make_mine_showcase.py` uses them.
 
+## M2: the light
+
+The developer said: "the light doesnt rly make a lot of sense". The audit found seven reasons: light went through solid
+rock, it lagged a cell behind the cat, it had square edges, seen ore turned back into rock, daylight lit rows 0 to 2
+through the ground but never came down a shaft, lava and crystals gave no light, and a candle lit no more than the first
+helmet lamp. The burrow was lit with no light to be seen, and everything explored went black after a /reload.
+
+### The model (`UI_Mine.lua`, the constants under `UM.LAMPS_MAX`)
+| Light | How far | Notes |
+|---|---|---|
+| Helmet lamp | full to its radius less 0.5, then fades to nothing over 2 cells | Radius 3 to 6 from the Helmet Lamp ranks, as before. Worked out every frame from where the cat is, so it never lags mid-step. The glow over it fades out in daylight. |
+| Kobold Candle | radius 4 (3 in 1.9.0) | So placing one always lights more than the first helmet lamp. |
+| Iron Lantern | radius 5 | As before. Lamps light a pool the same way as the helmet lamp, with a warmer glow (0.36, was 0.28). |
+| Lava | radius 1.6, full | Fades over 1 cell. Lava pools show from far away in the dark. |
+| Power Crystal, Fiery Core, Lava Core | radius 1.2, 0.85 | The gem shows itself and the rock round it. |
+| Daylight | full at the grass, 0.054 less each row down an open shaft (about 35% by row 12, nothing past row 18) | It falls on the shaft's walls and floor at 0.85 of that. The grass row is always in the sun. Row 1 gets a little dusk (0.25, ore not shown). Row 2 and below get nothing through solid ground. |
+| The kobold burrow | two candles the kobolds left burning, drawn as candles | Lit like a Kobold Candle. Not the cat's to pick up, and a ladder or lamp the cat puts in that cell is drawn over it. The readout says "A candle the kobolds left burning." |
+| The Firelord's Seal | the room at 0.9 | It keeps its glow, which now comes from the lavafalls drawn in its wall. |
+
+**What takes the light.**
+- Open cells and the rock faces touching them (corners too) take all of a light.
+- Rock further in takes 0.58 of it.
+- A lamp and a thing that glows count as open, so a lamp hung in rock lights the rock round it.
+- Ore shows within a light's radius, whatever its brightness, so finding ore plays as it did.
+
+**What was seen.**
+- A cell is seen when it lies within the helmet lamp's radius of a dug cell, or when the helmet lamp lit it this session.
+- The first part is worked out from the dug cells every time the view moves (a chamfer distance over the view and 7 cells
+  round it), so it is never saved and is the same after a /reload. The second part is the old session memory, kept for
+  caves the cat walked into without digging.
+- A seen cell out of the light keeps 0.5 of the light if it is open or a face, and 0.3 if it is rock further in. So a dug
+  tunnel is never darker than the rock beside it, and nothing seen goes black.
+- Seen ore stays drawn as ore (no glint), and the readout names it.
+- A cell nobody has seen is dark, and pointing at it says: "Not seen yet. Your helmet lamp lights the rock near you, and
+  lamps you place stay lit." This is the one line about light in the UI for now. How it works (M5) explains it in full.
+
+**Drawing it.**
+- The dark over each cell is four half-cell squares (748 in all, 187 in 1.9.0), so a light's edge steps in 20 px.
+- The dark takes each layer's colour: near-black brown in the Topsoil, teal in the Deadmines, deep red in the Magma Halls
+  and the Molten Core, navy in the Crystal Hollows, violet in the Elemental Rift (`UM.DARK`, by `UM.ThemeOf`).
+- Everything but the helmet lamp is worked out when the view moves a cell, the mine changes (`claim.rev`, new in
+  `MineSave.lua`, counts every change to the dug cells, ladders and items) or the lamp's radius changes. The light it
+  keeps is per half cell (`HB`), with each half cell's share (`HK`).
+- Each frame the cat moves, `UM.Light` lays the helmet lamp over the half cells round it and round where it was the frame
+  before. A square is touched only when its step of 0.05 changes.
+
+### Performance
+Measured in the test harness's Lua 5.1 with the mocked WoW API (`perf.py` from the audit, extended), the cat walking 4 x 8
+cells along a tunnel with a candle and a lantern, 160 frames each:
+
+| | Before (M1) | After (M2) |
+|---|---|---|
+| Textures made when the mine opens | 4,981 | 5,542 (+561 half-cell squares) |
+| A walking frame | 0.19 ms | 0.34 to 0.37 ms |
+| `SetAlpha` calls a walking frame | 19 | 61 |
+| Garbage walking | 44.2 KB over 160 frames (0.28 KB a frame) | the same |
+| A standing frame | 0.012 ms, no garbage | 0.013 ms, no garbage (the lamp does no work while the cat stands) |
+| `UM.Light` a moving frame | | 0.055 ms at radius 3 (380 half cells), 0.085 to 0.12 ms at radius 6 (682) |
+| `UM.Reskin` | 0.64 ms | 0.6 ms when the light is kept, 1.2 to 1.6 ms when it is worked out again |
+
+- The critique estimated about 1,100 half-cell distance checks a frame at radius 6. The view clamps it: at most 704 in
+  the test, 682 in the walk.
+- Working the light out again costs about 0.6 to 0.9 ms more, once each time the view crosses a cell or a block breaks. Of
+  that, reading the dug cells round the view takes 0.23 ms (775 cells, `Claim:DugRun`, a chunk at a time). A swing that
+  does not break its block keeps the light as it was.
+
+### Tests and tools
+- `tools/tests/test_mine_light.py` (new) checks:
+  - the data: the candle's radius 4, the burrow's candles, the Seal's glow;
+  - the helmet lamp: the cat's cell clear, the tunnel and its faces fully lit, rock further in at its share, the soft
+    edge along a tunnel, dark past it;
+  - no lag: mid-step, the half cells under the cat and up to its radius less 1 ahead are clear;
+  - what was seen: ore drawn as ore without a glint, dim and never black, the readout naming it, and the same after the
+    session's memory is forgotten (the new `mineseenforget` boost does what a /reload does), reaching exactly the
+    lamp's radius from a dug cell;
+  - a seen tunnel never darker than the rock beside it;
+  - daylight fading down a shaft, on its walls, the grass in the sun, a little dusk in row 1, row 2 dark away from any
+    shaft, the helmet glow fading in the sun and back underground;
+  - the burrow's candle drawn and lit, its glow, its readout, rock past its reach dark;
+  - lava lighting itself and the rock over its pool while unseen, a Power Crystal showing itself, the dark's colour per
+    layer;
+  - the cost: at most 1,100 half cells a moving frame at radius 6, no work standing still, no garbage, nothing about the
+    light in the save;
+  - plain text.
+- `test_mine_backdrop.py`: the texture budget grows by the 561 half-cell squares.
+- `tools/mine_sim.py`: the bot still sees the burrow's chest from further away (its candles light it now, the room's
+  `lit` flag is gone).
+- The test boost `mineseenforget` ("Mine: forget what was seen this session (as after a reload)") is registered in
+  TestTools.
+- The audit's situations were rendered before and after with `tools/mine_render.py`'s `paint_field` (a fresh tunnel,
+  walked back, after a reload, lamps, a dug cave, the surface edge, the burrow, the Magma Halls, the Seal, the Crystal
+  Hollows, mid-step) and in the window, normal and compact, and looked at.
+
 ## For players (1.9.1 What's new)
 
 - **The mine's background moves with you now.** Walk left or right and the far hills over Elwynn drift slowly behind
@@ -155,3 +248,8 @@ The developer said: "it doesnt make sense to have water in the mine". The choice
 - **Water only where it belongs.** The Flooded Deadmines still drip and keep their pools. Every other layer and the
   Deeps are dry now: old pools there are dry cave floors, and you can put ladders, lamps and the rest there. Your tunnels and
   everything you dug stay exactly as they were.
+- **The light makes sense now.** Your helmet lamp lights a soft circle that moves with your cat, and your tunnels and
+  the rock walls along them are lit brightest. Places you have seen stay on screen, dimmed, and so does the ore you saw,
+  even after a reload. Daylight comes down your shafts from the grass. Lava and Power Crystals glow in the dark, each
+  layer's darkness has its own colour, and the kobolds left candles burning in their burrow.
+- **Kobold Candles light 4 cells now** (3 before), more than your first helmet lamp.
