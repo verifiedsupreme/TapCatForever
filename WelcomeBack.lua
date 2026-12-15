@@ -298,7 +298,7 @@ function TCF:AwayLoginEnd()
     for _, n in ipairs(cap.notices) do self:AwayAdd("news", { title = "Also", icon = "INV_Scroll_03" }, n.msg) end
   else
     for _, n in ipairs(cap.notices) do
-      if TCF.noticeTap then TCF.noticeTap(n.msg, n.how) end
+      if TCF.noticeTap then TCF.noticeTap(n.msg, "late") end
       if self.ShowNotice then self:ShowNotice(n.msg, n.how) end
     end
   end

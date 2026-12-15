@@ -1891,6 +1891,9 @@ function TCF:CheckDaily()
   -- (1.9.1) at login it goes on the welcome back card; a new day that starts while you play gets a notice
   if self.awayCapture and self.AwayAdd then
     self:Print(line)
+    -- (a card not seen yet from an earlier day: the newest streak only)
+    local was = self.db.away and self.db.away.rows and self.db.away.rows.daily
+    if was then was.lines = {} end
     self:AwayAdd("daily", { title = "Daily treat", icon = "INV_Misc_Food_15", lead = "+" },
       { { n = bonus, one = "TapCoin", many = "TapCoins" }, string.format("Your streak is %d day%s.", d.streak, d.streak == 1 and "" or "s") })
   else
