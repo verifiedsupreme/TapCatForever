@@ -1093,7 +1093,8 @@ TCF.UI.Builders.professions = function(page, win)
     local buddyCat = TCF.CreateCat(buddyHolder, BUDDY_SIZE, { preview = true })
     buddyCat.frame:SetPoint("CENTER")
     buddyHolder:Hide()
-    local buddyName = Text(fx, "GameFontNormalSmall", nil, "LEFT"); buddyName:SetPoint("BOTTOMLEFT", buddyHolder, "TOPLEFT", 4, -8); buddyName:Hide()
+    -- his name and level, centred over him and kept short so it stays clear of your cat
+    local buddyName = Text(fx, "GameFontNormalSmall"); buddyName:SetPoint("BOTTOM", buddyHolder, "TOP", 0, -8); buddyName:Hide()
     Tip(buddyHolder, function(tt)
       local f = TCF:FishState()
       local lv = TCF.BUDDY_LEVELS[f.buddy]
@@ -1256,7 +1257,8 @@ TCF.UI.Builders.professions = function(page, win)
     local catchBtns = {}
     local CATCH_KEYS = { "smallfish", "longjaw", "bristle", "blackmouth", "trout", "rockscale", "nightfin", "sunscale", "eel", "whitescale", "pinchy", "boot",
       "tastyfish", "deviate", "wintersquid", "ironjaw", "crafty" }
-    local KEEP_CLICK = { pinchy = true, ironjaw = true, crafty = true }   -- rare: never sold by a click here
+    -- rare, or the only way to cook a dish or win the contest: never sold by a click here
+    local KEEP_CLICK = { pinchy = true, ironjaw = true, crafty = true, deviate = true, wintersquid = true, tastyfish = true }
     local function about(g) return "about " .. TCF.FormatBig(g * TCF:FishGoldMult()) end
     -- a count that fits under a small icon: 388, 1.8K, 18K, 184K, 1.8M
     local function shortCount(n)
@@ -1291,7 +1293,7 @@ TCF.UI.Builders.professions = function(page, win)
           else tt:AddLine(string.format("Caught by auto fishing: %s", about(TCF:FishPay(k, true))), 0.8, 0.8, 0.8) end
         end
         local n = floor(s.mats[k] or 0)
-        if KEEP_CLICK[k] then tt:AddLine(string.format("You have %s. Rare: sell it from the Bag if you like.", TCF.Commas(n)), 0.7, 0.7, 0.7, true)
+        if KEEP_CLICK[k] then tt:AddLine(string.format("You have %s. Kept for cooking and collecting: sell from the Bag if you like.", TCF.Commas(n)), 0.7, 0.7, 0.7, true)
         else tt:AddLine(string.format("Click: sell 10 for %s", about(TCF:MatSaleValue(k, 10))), 0, 1, 0) end
       end)
       catchBtns[i] = b
@@ -1348,6 +1350,13 @@ TCF.UI.Builders.professions = function(page, win)
     end
 
     local fishT, buddyPopT, catPopT, popT, popRun = 0, 0, 0, 0, nil
+    -- what the last frame set, so a frame only changes what changed (textures, texts, the switch)
+    local shown = {}
+    local function setOnce(key, value, apply)
+      if shown[key] == value then return end
+      shown[key] = value
+      apply(value)
+    end
     local function floatUp(fs, x, y, t, total)
       fs:ClearAllPoints(); fs:SetPoint("BOTTOM", fx, "BOTTOMLEFT", x, y + (total - t) * 8)
       fs:SetAlpha(min(1, t * 2))
@@ -1366,7 +1375,10 @@ TCF.UI.Builders.professions = function(page, win)
       elseif auto then bob = math.sin(fishT * 2) * 1.5 end
       -- your bobber: your cast, or auto fishing's line while it is on
       local showBob = cast or auto
-      bobber:SetTexture(TCF.ART_PATH .. (TCF:FishTastyBobber() and "ui_bobber_fish" or "ui_bobber"), nil, nil, "NEAREST")
+      setOnce("bobber", TCF:FishTastyBobber() and "ui_bobber_fish" or "ui_bobber", function(v)
+        bobber:SetTexture(TCF.ART_PATH .. v, nil, nil, "NEAREST")
+        buddyBobber:SetTexture(TCF.ART_PATH .. v, nil, nil, "NEAREST")
+      end)
       bobber:ClearAllPoints(); bobber:SetPoint("CENTER", fx, "BOTTOMLEFT", BOB_X, BOB_Y + bob)
       vis(bobber, showBob)
       if catLine then
@@ -1377,14 +1389,17 @@ TCF.UI.Builders.professions = function(page, win)
         vis(catLine, showBob)
       end
       -- the gold ring: reel in while it shows for a Perfect
-      local perfectNow = st == "bite" and not run.big and (run.biteT or 0) <= TCF.FISH_PERFECT
+      local perfectNow = st == "bite" and not run.big and TCF:FishBiteAge(run) <= TCF.FISH_PERFECT
       ring:ClearAllPoints(); ring:SetPoint("CENTER", fx, "BOTTOMLEFT", BOB_X, BOB_Y + bob - 8)
       vis(ring, perfectNow)
-      if st == "bite" then
-        local left = max(1, TCF.FISH_BIG_CLICKS - (run.clicks or 0))
-        splash:SetText(run.big and ((run.clicks or 0) == 0 and string.format("|cffff8040A big one. Click %d times.|r", left) or string.format("|cffff8040%d more.|r", left)) or "|cffffffffSplash|r")
-      else splash:SetText("") end
-      castBtn:SetText(cast and "Reel in" or "Cast")
+      local splashKey = st == "bite" and (run.big and ("big" .. (run.clicks or 0)) or "splash") or ""
+      setOnce("splash", splashKey, function()
+        if st == "bite" then
+          local left = max(1, TCF.FISH_BIG_CLICKS - (run.clicks or 0))
+          splash:SetText(run.big and ((run.clicks or 0) == 0 and string.format("|cffff8040A big one. Click %d times.|r", left) or string.format("|cffff8040%d more.|r", left)) or "|cffffffffSplash|r")
+        else splash:SetText("") end
+      end)
+      setOnce("cast", cast and "Reel in" or "Cast", function(v) castBtn:SetText(v) end)
       -- the result of a hand cast floats up from the bobber
       if st == "result" and run ~= nil and popRun ~= run.id then
         popRun = run.id
@@ -1403,29 +1418,32 @@ TCF.UI.Builders.professions = function(page, win)
         floatUp(popGold, BOB_X, BOB_Y + 16, popT, 2.4)
       end
       vis(popBig, popT > 0); vis(popFish, popT > 0); vis(popGold, popT > 0)
-      -- the hint beside the big button
-      if st == "result" then
-        local col = (run.kind == "miss" or run.kind == "escape") and "|cffff6060" or "|cffffffff"
-        hintText:SetText(col .. (run.result or "") .. "|r" .. ((run.gold or 0) > 0 and ("\n|cff20ff20+" .. TCF.FormatBig(run.gold) .. " Trade Gold|r") or ""))
-      elseif st == "waiting" then hintText:SetText("|cffaaaaaaWait for the splash...|r")
-      elseif st == "bite" then hintText:SetText(run.big and "|cffff8040A big one is on the line. Click Reel in quickly.|r" or "|cffffd100A bite. Click Reel in.|r")
-      else hintText:SetText("Reel in as the bobber splashes. A quick reel is Perfect.") end
+      -- the hint beside the big button (a cast's result is set once)
+      local hintKey = st == "result" and ("r" .. tostring(run.id) .. tostring(run.kind)) or st == "bite" and (run.big and "bigbite" or "bite") or st or "idle"
+      setOnce("hint", hintKey, function()
+        if st == "result" then
+          local col = (run.kind == "miss" or run.kind == "escape") and "|cffff6060" or "|cffffffff"
+          hintText:SetText(col .. (run.result or "") .. "|r" .. ((run.gold or 0) > 0 and ("\n|cff20ff20+" .. TCF.FormatBig(run.gold) .. " Trade Gold|r") or ""))
+        elseif st == "waiting" then hintText:SetText("|cffaaaaaaWait for the splash...|r")
+        elseif st == "bite" then hintText:SetText(run.big and "|cffff8040A big one is on the line. Click Reel in quickly.|r" or "|cffffd100A bite. Click Reel in.|r")
+        else hintText:SetText("Reel in as the bobber splashes. A quick reel is Perfect.") end
+      end)
       -- the switch
-      local on = TCF:FishAutoOn()
-      autoText:SetText(on and "Auto fish: |cff40ff40On|r" or "Auto fish: |cffaaaaaaOff|r")
-      if autoBtn.SetBackdropBorderColor then
-        autoBtn:SetBackdropColor(on and 0.06 or 0.08, on and 0.20 or 0.08, on and 0.08 or 0.10, 0.95)
-        autoBtn:SetBackdropBorderColor(on and 0.25 or 0.45, on and 0.85 or 0.45, on and 0.35 or 0.50, 1)
-      end
-      track:SetColorTexture(on and 0.15 or 0.25, on and 0.65 or 0.25, on and 0.25 or 0.28, 1)
-      knob:SetColorTexture(on and 0.95 or 0.65, on and 0.98 or 0.65, on and 0.95 or 0.68, 1)
-      knob:ClearAllPoints(); knob:SetPoint(on and "RIGHT" or "LEFT", track, on and "RIGHT" or "LEFT", on and -1 or 1, 0)
+      setOnce("switch", auto, function(on)
+        autoText:SetText(on and "Auto fish: |cff40ff40On|r" or "Auto fish: |cffaaaaaaOff|r")
+        if autoBtn.SetBackdropBorderColor then
+          autoBtn:SetBackdropColor(on and 0.06 or 0.08, on and 0.20 or 0.08, on and 0.08 or 0.10, 0.95)
+          autoBtn:SetBackdropBorderColor(on and 0.25 or 0.45, on and 0.85 or 0.45, on and 0.35 or 0.50, 1)
+        end
+        track:SetColorTexture(on and 0.15 or 0.25, on and 0.65 or 0.25, on and 0.25 or 0.28, 1)
+        knob:SetColorTexture(on and 0.95 or 0.65, on and 0.98 or 0.65, on and 0.95 or 0.68, 1)
+        knob:ClearAllPoints(); knob:SetPoint(on and "RIGHT" or "LEFT", track, on and "RIGHT" or "LEFT", on and -1 or 1, 0)
+      end)
       -- Pip's own bobber bobs gently; it dips and shows the fish when he catches one
       if f.buddy > 0 then
         local bb = math.sin(fishT * 2.2 + 1) * 1.5
         if buddyPopT > 0 then bb = bb - 4 end
         buddyBobber:ClearAllPoints(); buddyBobber:SetPoint("CENTER", fx, "BOTTOMLEFT", BBOB_X, BBOB_Y + bb)
-        buddyBobber:SetTexture(TCF.ART_PATH .. (TCF:FishTastyBobber() and "ui_bobber_fish" or "ui_bobber"), nil, nil, "NEAREST")
         if buddyLine then
           local x, y = poleTip(buddyCat, BUDDY_X, BUDDY_SIZE)
           placeLine(buddyLine, x, y, BBOB_X, BBOB_Y + bb + 7)
@@ -1485,7 +1503,7 @@ TCF.UI.Builders.professions = function(page, win)
         if buddyLine then vis(buddyLine, has) end
         if has then buddyCat:ApplyAppearance(buddyLook(f.buddy)) end
       end
-      buddyName:SetText(f.buddy > 0 and TCF:BuddyTitle() or "")
+      buddyName:SetText(f.buddy > 0 and string.format("%s, level %d", TCF.BUDDY_NAME, f.buddy) or "")
       sceneHint:SetText(TCF.FISHING_SPOTS[f.spot].name)
       for _, b in ipairs(trophies) do vis(b, type(f.trophies) == "table" and f.trophies[b.key]) end
       -- the tally: your cat and Pip today
