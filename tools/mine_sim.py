@@ -12,7 +12,7 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
           back and forth, so every cell is seen once, and stays above the next layer's wavy top: it goes to
           a new layer only when its goal needs that layer's goods (so a layer's day is when a goal takes the
           bot there; a player who digs down for a look reaches it sooner);
-        - sees what a player sees: cells in the helmet lamp's light (and the lit kobold burrow; with the Assay Office,
+        - sees what a player sees: cells in the helmet lamp's light (and the kobold burrow its candles light; with the Assay Office,
           ore glinting out to its ore sight, m:SightRadius()), and digs
           over to every ore, seam, gem, rare node and chest in the light that it does not find too slow
           (its own rule, kept from the 1.9.0 "Too hard for your pick" the game no longer has: a block that
@@ -366,10 +366,10 @@ local function spot()
       end
     end
   end
-  -- the lit kobold burrow: its chest can be seen from further away
+  -- the lit kobold burrow: its chest can be seen from further away ((1.9.1) its candles light it)
   if not br then
     for _, lm in ipairs(MN.LANDMARKS) do
-      if lm.lit then
+      if lm.lit or lm.candles then
         local r, c = lm.r + lm.chest[1], lm.c + lm.chest[2]
         if abs(r - m.r) + abs(c - m.c) <= 12 and cl:Cell(r, c) == MN.B.chest and not S.ignore[key(r, c)] then br, bc = r, c end
       end

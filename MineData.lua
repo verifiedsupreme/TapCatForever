@@ -795,7 +795,7 @@ end
 -- Dirt makes the cell packed dirt again (undoes a careless dig); picked up or dug, it gives the Dirt back.
 MN.PLACE = {
   { key = "ladder",  name = "Ladder" },
-  { key = "candle",  name = "Kobold Candle", mat = "mn_candle",  lamp = 3, code = "c" },
+  { key = "candle",  name = "Kobold Candle", mat = "mn_candle",  lamp = 4, code = "c" },   -- (1.9.1) 3 in 1.9.0
   { key = "lantern", name = "Iron Lantern",  mat = "mn_lantern", lamp = 5, code = "n" },
   { key = "fill",    name = "Fill with Dirt", mat = "mn_dirt",   code = "d" },
   -- (v2, step 8) a Cart Stop (MineStops.lua): opens with the Deep Anvil, up to MN.STOP_MAX, costs its goods and gives
@@ -813,9 +813,11 @@ end
 -- r, c: the top-left cell of the open room; w, h: its size. chest: the chest's cell inside the room
 -- (row and column offsets). water / lava / wall: scenery cells inside or beside it ({ dr, dc } offsets,
 -- wall cells are bedrock). loot: { mat, n } into the opening cat's Bag. blueprint: the camp decor it
--- teaches. lit: the room glows (the kobolds' candles). at: where it is, inside a sentence.
+-- teaches. lit: the room glows (the Firelord's lavafalls). candles: { dr, dc } cells inside where the kobolds left candles
+-- burning (lit like a Kobold Candle; 1.9.0 lit the whole burrow with no light to be seen). at: where it is, inside a
+-- sentence.
 MN.LANDMARKS = {
-  { layer = 1, key = "burrow", name = "Kobold burrow", at = "in the kobold burrow", r = 5, c = 2, w = 9, h = 2, chest = { 1, 7 }, lit = true,
+  { layer = 1, key = "burrow", name = "Kobold burrow", at = "in the kobold burrow", r = 5, c = 2, w = 9, h = 2, chest = { 1, 7 }, candles = { { 1, 1 }, { 1, 5 } },
     loot = { { "mn_candle", 10 } }, blueprint = "kobold_statue" },
   { layer = 2, key = "cartstop", name = "Jasperlode cart stop", at = "at the Jasperlode cart stop", r = 33, c = -46, w = 12, h = 3, chest = { 2, 10 },
     loot = { { "mn_copper", 20 }, { "mn_tin", 10 }, { "mn_rough", 30 }, { "mn_tigerseye", 1 } }, blueprint = "cart_planter" },

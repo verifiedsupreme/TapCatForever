@@ -240,8 +240,9 @@ def check(seed, load_addon):
       ------------------------------------------------ 1d. the texture budget, and no garbage a frame
       do
         -- (1.9.0 made 4,790 textures when the mine was built; the backdrop adds a decor texture to each of the 187 slots,
-        -- the far layer, the next layer's far layer and the sky's three pieces in place of its one: 191)
-        ck(_nTex <= 4790 + 191, "the mine's textures: " .. _nTex)
+        -- the far layer, the next layer's far layer and the sky's three pieces in place of its one: 191; (M2) the light
+        -- draws the dark in half cells, four squares a slot in place of one: 561)
+        ck(_nTex <= 4790 + 191 + 561, "the mine's textures: " .. _nTex)
         local n0 = #_frames
         local function walkGarbage(r, ca, cb, label)
           for c = math.min(ca, cb), math.max(ca, cb) do if r >= 0 then cl:SetDug(r, c, true); cl:SetDug(r - 1, c, true) end end

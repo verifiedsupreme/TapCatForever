@@ -111,7 +111,7 @@ local function slotAt(v, r, c)
   if j < 0 or j >= UM.SR or i < 0 or i >= UM.SC then return nil end
   return v.slots[j * UM.SC + i + 1]
 end
-local function lit(s) return s and s.fa ~= nil and s.fa >= 0 and s.fa <= 0.3 end
+local function lit(s) return s and s.lit or false end
 local function at(t, s, r, c)
   t:ClearAllPoints(); t:SetPoint("TOPLEFT", UM.v.grid, "TOPLEFT", s.x, s.y)
   t.phase = (r * 1.7 + c * 2.3) % 6.28
