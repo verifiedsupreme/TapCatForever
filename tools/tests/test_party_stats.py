@@ -45,6 +45,9 @@ end
 _printed = {}
 local print0 = TapCatForever.Print
 TapCatForever.Print = function(self, msg, ...) _printed[#_printed + 1] = msg; return print0(self, msg, ...) end
+-- (1.9.1) slash command replies such as /tcf lbdebug go through TCF:Chat
+local chat0 = TapCatForever.Chat
+TapCatForever.Chat = function(self, msg, ...) _printed[#_printed + 1] = msg; return chat0(self, msg, ...) end
 '''
 
 def ck(c, m):

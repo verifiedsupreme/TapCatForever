@@ -35,6 +35,7 @@ PRELUDE = r'''
   local function ck(c, m) if not c then fails[#fails + 1] = m end end
   local printed = {}
   T.Print = function(self, m) printed[#printed + 1] = tostring(m) end
+  T.Chat = function(self, m) printed[#printed + 1] = tostring(m) end   -- (1.9.1) slash command replies
   T.db.ui = T.db.ui or {}; T.db.ui.testMode = true
   local function cat(class) T.db.class = class; T.tradeClass = nil end
   local function learn(on) T:ProfState().runEarned = on and 1e17 or 0 end

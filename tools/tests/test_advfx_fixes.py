@@ -215,13 +215,14 @@ def check(seed, load_addon):
 
       ------------------------------------------------ debug text in plain words
       local printed = {}
-      local oldPrint = print
-      print = function(s) printed[#printed + 1] = s end
+      -- (1.9.1) debug replies go through TCF:Chat
+      local oldChat = T.Chat
+      T.Chat = function(_, s) printed[#printed + 1] = s end
       T.advFx = fx
       wear("HUNTER", xbow.id); T:SetClass("HUNTER"); T:AdvFxDebug()
       T:SetClass("MAGE"); wear("MAGE", 5069); T:AdvFxDebug()
       wear("MAGE", nil); T:AdvFxDebug()
-      print = oldPrint
+      T.Chat = oldChat
       local all = table.concat(printed, "\n")
       ok(all:find("shoots a crossbow", 1, true) and all:find("wand bolts (fire)", 1, true) and all:find("basic attack: casts", 1, true),
         "debug text: " .. all)
