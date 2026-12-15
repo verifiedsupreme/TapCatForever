@@ -1594,7 +1594,7 @@ TCF.UI.Builders.professions = function(page, win)
   local buffText = Text(cookView, "GameFontNormalSmall", nil, "LEFT"); buffText:SetPoint("TOPLEFT", 12, -100); buffText:SetWidth(520)
   local crows = {}
   for i, r in ipairs(TCF.COOK_RECIPES) do
-    -- (1.9.1) 19 dishes: 14 apart, on one line each, so the list ends above the upgrades
+    -- (1.9.1) 17 dishes: 14 apart from 114, 14 high, on one line each, so the list ends above the upgrades (at 384)
     local row = CreateFrame("Frame", nil, cookView); row:SetSize(532, 14); row:SetPoint("TOPLEFT", 6, -114 - (i - 1) * 14)
     row.icon = row:CreateTexture(nil, "ARTWORK"); row.icon:SetSize(14, 14); row.icon:SetPoint("LEFT", 4, 0)
     -- (1.9.0) the pick badge: a dish made with Rock Salt from the mine
@@ -1621,7 +1621,7 @@ TCF.UI.Builders.professions = function(page, win)
   for i, u in ipairs(TCF.COOK_UPGRADES) do
     local b = UpgradeButton(cookView, 258, function() return u end, function() TCF:BuyCookUpgrade(u.key); win:Refresh() end,
       function() return TCF:CookState().up[u.key] end)
-    b:SetPoint("TOPLEFT", 12 + (i - 1) * 264, -386)
+    b:SetPoint("TOPLEFT", 12 + (i - 1) * 264, -384)
     cUps[i] = b
   end
   local function refreshCooking()

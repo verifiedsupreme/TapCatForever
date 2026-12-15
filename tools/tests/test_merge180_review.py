@@ -5,7 +5,7 @@
 #     shop, no Monument friezes or decorations, no hooks, quests, test boosts, cosmetics, sets, companion
 #     or titles of theirs
 #   - the shared views are as they were before them: the Professions header (Help, Bag, Monument), the
-#     Kitchen's recipe list (19 apart from 128, 18 high, the upgrades at 384), Tailoring's 7 recipes a
+#     Kitchen's recipe list (1.9.1: 14 apart from 114, 14 high, the upgrades at 384), Tailoring's 7 recipes a
 #     page, the Hunting Grounds and other spots 6 a page, the garden's potion line 520 wide, the 10
 #     Professions boards
 #   - a save from the 1.8.0 test build that played them (tools/tests/fixtures/save_180test.lua, made by
@@ -190,19 +190,19 @@ def _views(seed, load_addon):
   ck(big, "the Trade Gold in its big font")
   -- the Kitchen: a row every 19 from 128, 18 high, Eat, Cook and Chef 18 high, the upgrades at 384. (1.9.0) The
   -- mine's two salted dishes make fifteen, so the rows are 17 apart and 16 high (buttons too) to end above the
-  -- upgrades, which stay at 384
+  -- upgrades, which stay at 384. (1.9.1) The two Angler's Finds dishes make seventeen: 14 apart from 114, 14 high
   local rows, eat, ups = 0, 0, 0
-  local GAP, RH = 17, 16
+  local TOP, GAP, RH = 114, 14, 14
   for _, f in ipairs(_frames) do
     if f.kind == "Frame" and f._w == 532 and f._h == RH then
-      for i = 1, #T.COOK_RECIPES do if at(f, 6, -128 - (i - 1) * GAP) then rows = rows + 1 end end
+      for i = 1, #T.COOK_RECIPES do if at(f, 6, -TOP - (i - 1) * GAP) then rows = rows + 1 end end
     end
     if f.kind == "Button" and (f.text == "Eat" or f.text == "Cook" or f.text == "Chef") and f._h == RH then eat = eat + 1 end
     if at(f, 12, -384) or at(f, 276, -384) then ups = ups + 1 end
-    ck(not (f._w == 532 and f._h == 17), "no 17-high Kitchen rows")
+    ck(not (f._w == 532 and (f._h == 17 or f._h == 16)), "no 16 or 17-high Kitchen rows")
   end
-  ck(#T.COOK_RECIPES == 15 and 128 + 14 * GAP + RH <= 384, "fifteen dishes end above the upgrades")
-  ck(rows == #T.COOK_RECIPES, "the Kitchen's recipes 17 apart from 128: " .. rows .. " of " .. #T.COOK_RECIPES)
+  ck(#T.COOK_RECIPES == 17 and TOP + 16 * GAP + RH <= 384, "seventeen dishes end above the upgrades")
+  ck(rows == #T.COOK_RECIPES, "the Kitchen's recipes 14 apart from 114: " .. rows .. " of " .. #T.COOK_RECIPES)
   ck(eat == 3 * #T.COOK_RECIPES, "Eat, Cook and Chef as high as the rows: " .. eat)
   ck(ups == #T.COOK_UPGRADES, "the Kitchen's upgrades at 384: " .. ups)
   -- an unknown recipe's line says how many ingredients
