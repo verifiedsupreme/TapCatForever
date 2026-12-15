@@ -156,6 +156,14 @@ function TCF:ShowLootToast(it, isNew, salvage, title, isGear, fromChest, coins)
   layout()
 end
 
+-- (1.9.1) how tall the stack of lines under the window is now, and where it sits (Notices.lua goes under it)
+function TCF.LootToastStack()
+  if not holder or #toasts == 0 then return 0, nil end
+  local n = 0
+  for _, t in ipairs(toasts) do if t:IsShown() then n = n + 1 end end
+  return n > 0 and (n * (H + GAP)) or 0, holder
+end
+
 -- open the main window on the Gear (1) or Appearance (6) tab
 function TCF:OpenTab(name)
   if not self.window then self:CreateWindow() end

@@ -22,7 +22,7 @@ def check(seed, load_addon):
       local s = T:ProfState()
       local d = T.DepthState(T)
       local function chatHas(sub, from)
-        for i = from or 1, #_chat do if _chat[i]:find(sub, 1, true) then return _chat[i] end end
+        for i = from or 1, #_notes do if _notes[i]:find(sub, 1, true) then return _notes[i] end end
       end
 
       -- an existing save: no Hall yet, or something odd in its place
@@ -126,7 +126,7 @@ def check(seed, load_addon):
       -- buying a rank again pays no duplicate salvage
       s.hall.crest = 8
       d.rp = T.HALL_CREST_COSTS[9]
-      local coinsC, chatC = db.coins, #_chat
+      local coinsC, chatC = db.coins, #_notes
       ck(T:BuyHallCrest() and T:HallCrestRank() == 9, "rank 9 again")
       ck(db.coins == coinsC and not chatHas("salvaged", chatC + 1), "no duplicate salvage: " .. (db.coins - coinsC))
       s.hall.crest = 12
@@ -164,7 +164,7 @@ def check(seed, load_addon):
 
       -- milestones: the cat's highest Renown, each once, titles, a skin, a companion and class achievements
       local coins0 = db.coins
-      local chat0 = #_chat
+      local chat0 = #_notes
       s.renownEver = 1000; s.renown = 1000
       T:CheckAchievements()
       ck(db.titles and db.titles.Tradesman, "1,000 Renown: the title Tradesman")
@@ -174,7 +174,7 @@ def check(seed, load_addon):
       ck(not (db.titles["Master Trader"] or owned.skin_tycoon), "nothing early")
       T:CheckAchievements()
       local n = 0
-      for i = chat0 + 1, #_chat do if _chat[i]:find("reached |cffffd100" .. T.Commas(1000) .. " Renown", 1, true) then n = n + 1 end end
+      for i = chat0 + 1, #_notes do if _notes[i]:find("reached |cffffd100" .. T.Commas(1000) .. " Renown", 1, true) then n = n + 1 end end
       ck(n == 1, "told once: " .. n)
       -- selling the business up to 20,000+ Renown hands out the rest at once
       s.lifetime = 4.1e16; s.runEarned = 4.1e16
@@ -203,7 +203,7 @@ def check(seed, load_addon):
       local other = me == "MAGE" and "WARRIOR" or "MAGE"
       local os_ = T:ProfState(other)
       os_.renownEver = 12000
-      chat0 = #_chat
+      chat0 = #_notes
       local got = T:HallCheckAll(true)
       ck(got == 4, "four milestones for the other cat: " .. got)
       ck(T:Owned(other).skin_tycoon, "its skin goes to that cat")
@@ -214,10 +214,10 @@ def check(seed, load_addon):
       T:ProfState(third).renownEver = 21000
       db.titles.Tradesman, db.titles["Master Trader"], db.titles["Merchant Baron"] = nil, nil, nil
       T:CompanionState().owned.skyledger = nil
-      chat0 = #_chat
+      chat0 = #_notes
       ck(T:HallCheckAll(true) == 5, "five milestones for a third cat")
       ck(db.titles["Merchant Baron"] and T:CompanionOwned("skyledger"), "titles and the companion credited")
-      ck(#_chat == chat0, "nothing in chat: " .. tostring(_chat[chat0 + 1]))
+      ck(#_notes == chat0, "nothing in chat: " .. tostring(_notes[chat0 + 1]))
 
       -- leaderboard: the best Renown of any cat travels in the Tycoon numbers (x.y[2], the optional last L2 field)
       local x = T:LeaderboardOwnExtra()

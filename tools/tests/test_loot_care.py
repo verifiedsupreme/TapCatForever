@@ -32,7 +32,7 @@ def check(seed, load_addon):
       local mcd = TapCatForeverDB.chars["Kittyhawk-Forever"].classData.MAGE
       mcd.gear.MAINHAND, mcd.gear.CHEST = weapon.id, chest.id
       mcd.bag[weapon.id], mcd.bag[chest.id] = 1, 1
-      local chat0 = #_chat
+      local chat0 = #_notes
       login("Kittyhawk")
       -- (the daily treat comes on top)
       ck(T.db.coins >= 1000 + T.CARE_COINS and T.db.coins <= 1000 + T.CARE_COINS + T.DailyTreat(10), "150 TapCoins once per account: " .. T.db.coins)
@@ -58,7 +58,7 @@ def check(seed, load_addon):
       for id, n in pairs(T:Bag("WARRIOR")) do local it = T.GEAR[id]; if it and it.q == 1 then wbag = wbag + n end end
       ck(wbag == 0, "a cat that was never played gets nothing: " .. wbag)
       local lines = {}
-      for i = chat0 + 1, #_chat do if _chat[i]:find("care package", 1, true) then lines[#lines + 1] = _chat[i] end end
+      for i = chat0 + 1, #_notes do if _notes[i]:find("care package", 1, true) then lines[#lines + 1] = _notes[i] end end
       ck(#lines == 1 and not lines[1]:find("!", 1, true) and lines[1]:find("Mage " .. whites, 1, true) and lines[1]:find("150 TapCoins", 1, true)
         and lines[1]:find("your cat's empty gear slots", 1, true) and lines[1]:find("in its gear bag", 1, true), "one chat line: " .. table.concat(lines, " / "))
       -- a pop-up never: the loot box stays hidden
@@ -112,7 +112,7 @@ def check(seed, load_addon):
     r = lua.execute(r'''
       local T = TapCatForever
       local n = 0
-      for i = 1, #_chat do if _chat[i]:find("care package", 1, true) then n = n + 1 end end
+      for i = 1, #_notes do if _notes[i]:find("care package", 1, true) then n = n + 1 end end
       return n, T.db.coins, T.db.careCoins and true or false, T.charData.carePackage and true or false
     ''')
     r = tuple(r)

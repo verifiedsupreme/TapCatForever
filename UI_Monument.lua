@@ -98,7 +98,7 @@ function TCF.UI.MonumentHeader(page, win, anchor)
   bar:SetMinMaxValues(0, 1); bar:SetValue(0)
 
   local function act(ok, msg)
-    if msg then TCF:Print(msg, true) end
+    if msg then TCF:Notice(msg, ok and "show" or "why") end
     win:Refresh()
   end
   local armedAt = nil
@@ -241,7 +241,7 @@ function TCF.UI.MonumentHeader(page, win, anchor)
   end
   page.monumentRefresh = function()
     local ok, err = pcall(draw)
-    if not ok and not page.monumentErr then page.monumentErr = true; TCF:Print("Monument error: " .. tostring(err), true) end
+    if not ok and not page.monumentErr then page.monumentErr = true; TCF:Chat("Monument error: " .. tostring(err)) end
   end
   page.monumentRefresh()
 end

@@ -497,7 +497,7 @@ end
 local SHOT_WORDS = { bow = "shoots a bow", xbow = "shoots a crossbow", gun = "shoots a gun", thrown = "throws its weapon" }
 function TCF:AdvFxDebug()
   local fx = self.advFx
-  if not fx then print("TapCat fight visuals: open the Adventure tab first.") return end
+  if not fx then TCF:Chat("TapCat fight visuals: open the Adventure tab first.") return end
   local f = fx.hooks.slotFrame(1)
   local api = f and ((f.mode == "scene" and f.actor and type(f.actor.SetSpellVisualKit) == "function" and "model actor")
     or (f.model and type(f.model.ApplySpellVisualKit) == "function" and "model frame")) or "none"
@@ -505,6 +505,6 @@ function TCF:AdvFxDebug()
   local how = st.attack == "shoot" and (SHOT_WORDS[st.shot] or "shoots")
     or st.attack == "wand" and ("wand bolts (" .. tostring(st.school or "arcane") .. ")")
     or st.attack == "spell" and "casts" or "melee"
-  print(string.format("TapCat fight visuals: game spell visuals %s (API: %s), %d played; basic attack: %s",
+  TCF:Chat(string.format("TapCat fight visuals: game spell visuals %s (API: %s), %d played; basic attack: %s",
     fx:KitsOn() and "on" or "off (cartoonSpellFx)", api, fx.kitsPlayed or 0, how))
 end

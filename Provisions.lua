@@ -362,9 +362,10 @@ function TCF.FieldHaulMats(place, cats)
 end
 
 -- Brings each cat's haul home into its own bag. scale: hours away times any reward multiplier.
--- Returns { [class] = { { key, n } } } and prints one line per cat that got something.
+-- Returns { [class] = { { key, n } } } and (1.9.1) gives one notice for the whole party (it was a line per cat).
 function TCF:GiveFieldHaul(place, cats, hours, source)
   local got = {}
+  local said = {}
   for _, c in ipairs(giverCats(self, cats)) do
     local fam = self:MainProf(c)
     local list, chance, rare = TCF.FieldHaulFor(place, fam, hours)
@@ -399,8 +400,11 @@ function TCF:GiveFieldHaul(place, cats, hours, source)
       for _, x in ipairs(mine) do n = n + x[2] end
       self.db.stats.haulMats = (self.db.stats.haulMats or 0) + n
       local cl = TCF.CLASS_BY_KEY[c]
-      self:Print(string.format("Field haul for your %s (%s): %s.", cl and cl.name or c, source or "expedition", table.concat(parts, ", ")), true)
+      said[#said + 1] = string.format("%s %s", cl and cl.name or c, table.concat(parts, ", "))
     end
+  end
+  if #said > 0 then
+    self:Print(string.format("Field haul (%s): %s.", source or "expedition", table.concat(said, "; ")), true)
   end
   return got
 end

@@ -112,7 +112,7 @@ function TCF:CreateQuartermaster()
       end
       r.armed = nil
       local ok, why = TCF:BuyQuartermasterGood(g.key)
-      if not ok and why then TCF:Print(why, true) end
+      if not ok and why then TCF:Notice(why, "why") end
       f:Refresh()
     end)
     r.buy:SetPoint("RIGHT", -8, 0)

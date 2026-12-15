@@ -78,7 +78,7 @@ local function buildPrompt()
   f.text = U.Text(f, "GameFontHighlightSmall"); f.text:SetPoint("TOP", 0, -8); f.text:SetWidth(236)
   f.yes = U.Button(f, "Accept", 72, 20, function()
     local ok, err = answer(pendingInvite(), true)
-    if err then TCF:Print(err, true) end
+    if err then TCF:Notice(err, "why") end
     TCF:PlaySound("click")
     if ok then openView() end
   end)

@@ -141,7 +141,7 @@ def check(seed, load_addon):
         ck(E("TapCatForeverDB.preAccountBackup['%s-Forever'].classData ~= nil" % who), "backup of %s's old cats" % who)
         ck(E("rawget(TapCatForeverDB.chars['%s-Forever'], 'classData') == nil" % who), "%s's cats left the character" % who)
     ck(E("TapCatForeverDB.preAccountBackup['Bob-Forever'].classData.MAGE.level") == 20, "the backup is the untouched old data")
-    lines = lambda L: [m for m in L.eval("_chat").values() if "now shared by all your characters" in m]
+    lines = lambda L: [m for m in L.eval("_notes").values() if "now shared by all your characters" in m]
     ck(len(lines(A)) == 1 and lines(A)[0].endswith("Your cats are now shared by all your characters: each class has one cat, with everything your characters had."),
        "one chat line: %r" % lines(A))
     ck(E("T.db.class") == "MAGE" and E("T.charData.shop.stock[1]") == "x_ann" and E("T:RealBossKills('hogger')") == 2

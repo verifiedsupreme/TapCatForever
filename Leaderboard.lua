@@ -1289,15 +1289,15 @@ function TCF:LeaderboardDebugPrint()
   local b = board(false)
   local n = 0
   if b then for _ in pairs(b.e) do n = n + 1 end end
-  self:Print(string.format("Leaderboard check: joined %s, realm %s (game says %s), you are %s", tostring(optedIn()),
-    show(myRealm()), show(rawRealm), show(myKey())), true)
-  self:Print(string.format("Sending to: %s. Players saved: %d. Heard %d leaderboard messages, kept %d. Last from %s on %s (%s).",
+  self:Chat(string.format("Leaderboard check: joined %s, realm %s (game says %s), you are %s", tostring(optedIn()),
+    show(myRealm()), show(rawRealm), show(myKey())))
+  self:Chat(string.format("Sending to: %s. Players saved: %d. Heard %d leaderboard messages, kept %d. Last from %s on %s (%s).",
     #rs > 0 and table.concat(rs, ", ") or "nowhere (no party, raid, guild or channel)", n, DBG.heard, DBG.kept,
-    show(DBG.lastFrom), show(DBG.lastChan), show(DBG.lastKind)), true)
+    show(DBG.lastFrom), show(DBG.lastChan), show(DBG.lastKind)))
   -- (1.6.1) rows fed by party messages, and why heard messages were dropped
   local ds = {}
   for _, why in ipairs(DROP_ORDER) do if (DBG.drop[why] or 0) > 0 then ds[#ds + 1] = why .. " " .. DBG.drop[why] end end
-  self:Print(string.format("Rows from party messages: %d. Dropped: %s.", DBG.party, #ds > 0 and table.concat(ds, ", ") or "none"), true)
+  self:Chat(string.format("Rows from party messages: %d. Dropped: %s.", DBG.party, #ds > 0 and table.concat(ds, ", ") or "none"))
 end
 
 ---------------------------------------------------------------- events

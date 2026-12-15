@@ -528,7 +528,7 @@ function TCF:AdvModelDebug()
       if f.mode == "scene" then how = f.fitInfo or (f.fit and "loading") or "-"
       else how = "fixed camera (" .. tostring(f.classicWhy or "?") .. ")" end
       local id = f.mode == "scene" and f.fitId or (f.cands and f.cands[f.candIdx])
-      print(string.format("TapCat enemy %d: %s (display %s) %s: %s", i, f.mob.name or "?", tostring(id),
+      TCF:Chat(string.format("TapCat enemy %d: %s (display %s) %s: %s", i, f.mob.name or "?", tostring(id),
         f.mode or "?", how))
     end
   end

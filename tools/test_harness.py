@@ -75,6 +75,9 @@ CLASS_ICON_TCOORDS = setmetatable({}, { __index = function() return { 0, 0.25, 0
 SlashCmdList = {}
 _chat = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) table.insert(_chat, m) end }
+-- (1.9.1) notices: what used to be chat lines shows on screen now (Notices.lua); every one is kept in
+-- _notes, and the ones put on screen (not only logged, nor held for the welcome back card) in _shown too
+_notes, _shown = {}, {}
 
 local Obj = {}
 local function noop() end
@@ -3726,6 +3729,12 @@ TEST = r'''
     print("chat lines:", #_chat)
     -- plain English for players: no exclamation marks in chat lines or achievement names and texts
     for _, line in ipairs(_chat) do assert(not line:find("!", 1, true), "exclamation mark in a chat line: " .. line) end
+    -- (1.9.1) and in every notice (on screen or only in the log), with no em dashes either
+    print("notices:", #_notes, "on screen:", #_shown)
+    for _, line in ipairs(_notes) do
+      assert(not line:find("!", 1, true), "exclamation mark in a notice: " .. line)
+      assert(not line:find("\226\128\148", 1, true), "em dash in a notice: " .. line)
+    end
     for _, a in ipairs(TCF.ACHIEVEMENTS) do
       assert(not a.name:find("!", 1, true), "exclamation mark in an achievement name: " .. a.name)
       assert(not (a.desc or ""):find("!", 1, true), "exclamation mark in an achievement text: " .. tostring(a.desc))
@@ -4597,6 +4606,7 @@ def load_addon(login=True):
     # Masterwork crafts (5%) would make exact craft counts change from run to run; test_prof2.py
     # turns them on where it checks them, and one forced Masterwork joins the gear checks below
     lua.execute('TapCatForever.MASTERWORK_CHANCE = 0')
+    lua.execute('TapCatForever.noticeTap = function(m, how) table.insert(_notes, m); if how ~= "quiet" and how ~= "held" then table.insert(_shown, m) end end')
     lua.execute('function TapCatForever:TestModeOn() return self.db and self.db.ui and self.db.ui.testMode and true or false end')
     if login:
         lua.execute('_fire("ADDON_LOADED", "TapCatForever"); _fire("PLAYER_LOGIN")')

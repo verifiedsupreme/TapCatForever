@@ -245,8 +245,8 @@ function TCF:RealBossEncounter(id, name, success)
 end
 
 function TCF:RealBossDebug()
-  print("TapCat real boss kills this session (newest first):")
-  for _, l in ipairs(self.realBossLog) do print("  " .. l) end
+  TCF:Chat("TapCat real boss kills this session (newest first):")
+  for _, l in ipairs(self.realBossLog) do TCF:Chat("  " .. l) end
 end
 
 ---------------------------------------------------------------- open-world bosses

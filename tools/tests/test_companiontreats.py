@@ -55,7 +55,7 @@ def check(seed, load_addon):
       ok, why = T:FeedCompanion("copper", 1)
       ck(not ok, "ore isn't a treat")
       -- Silver Tabby's favourite is the Longjaw: double, and found
-      local chat0 = #_chat
+      local chat0 = #_notes
       ok = T:FeedCompanion("smallfish", 10)
       ck(ok and T:CompanionFondness("silver") == 10 and ps.mats.smallfish == 90, "10 smallfish: 10 fondness")
       ck(not T:CompanionFavouriteKnown("silver"), "favourite not found yet")
@@ -63,7 +63,7 @@ def check(seed, load_addon):
       ck(ok and T:CompanionFondness("silver") == 30 and ps.mats.longjaw == 45, "5 longjaw, the favourite: 2 x 2 x 5 = 20 more")
       ck(T:CompanionFavouriteKnown("silver") and select(1, T:CompanionFavouritesFound()) == 1, "favourite found")
       local told = false
-      for i = chat0 + 1, #_chat do if _chat[i]:find("loves", 1, true) then told = true end end
+      for i = chat0 + 1, #_notes do if _notes[i]:find("loves", 1, true) then told = true end end
       ck(told, "told in chat that it loves it")
       -- Mr. Pinchy: big fondness; never more than the last heart needs
       ok = T:FeedCompanion("pinchy", 1e9)
@@ -289,9 +289,9 @@ def check(seed, load_addon):
       for _, a in ipairs(T.ACHIEVEMENTS) do
         if a.stat == "companionBestFriends" then ck(a.desc and a.desc ~= "" and not a.desc:find("!", 1, true), "achievement text: " .. a.id) end
       end
-      for i = 1, #_chat do
-        if _chat[i]:find("!", 1, true) then fails[#fails + 1] = "exclamation mark in chat: " .. _chat[i] end
-        if _chat[i]:find("New: a new", 1, true) then fails[#fails + 1] = "awkward unlock line: " .. _chat[i] end
+      for i = 1, #_notes do
+        if _notes[i]:find("!", 1, true) then fails[#fails + 1] = "exclamation mark in chat: " .. _notes[i] end
+        if _notes[i]:find("New: a new", 1, true) then fails[#fails + 1] = "awkward unlock line: " .. _notes[i] end
       end
       for h, u in pairs(T.FONDNESS_UNLOCKS) do ck(not u:find(":", 1, true), "an unlock reads well after a colon: " .. u) end
       date = os.date
