@@ -289,7 +289,15 @@ def check(seed, load_addon):
         if sl.file == 10 then atlas = atlas + 1 end
         if sl.tint then tinted = tinted + 1 end
       end
-      ck(atlas > 20 and tinted == 0 and v.wallFile == "wall_d1", "Deep 1: the Obsidian tiles, untinted, its wall: " .. atlas .. " " .. tinted .. " " .. tostring(v.wallFile))
+      -- (1.9.1) the Deep's wall in view: the view's top row's layer's, or the next layer's under a border in view (the
+      -- boost leaves the cat at the Deep's wavy top, a row or two over its first full row)
+      local function shows(file, tint)
+        if v.wallFile == file and v.wallTint == (tint or false) then return file end
+        if v.wall2:IsShown() and v.wall2File == file and v.wall2Tint == (tint or false) then return file end
+        return tostring(v.wallFile) .. "/" .. tostring(v.wall2:IsShown() and v.wall2File)
+      end
+      local wf = shows("wall_d1")
+      ck(atlas > 20 and tinted == 0 and wf == "wall_d1", "Deep 1: the Obsidian tiles, untinted, its wall: " .. atlas .. " " .. tinted .. " " .. tostring(wf))
       for _ = 1, 5 do T:TestBoost("minedeepnext") end
       for _ = 1, 3 do frame(0.05) end
       ck(m.claim:LayerAt(m.r, m.c) == 15, "boost: next Deep down, five times: Deep 6")
@@ -298,7 +306,8 @@ def check(seed, load_addon):
         if sl.file == 10 then atlas = atlas + 1 end
         if sl.tint == MN.Deep(6).tint then tinted = tinted + 1 end
       end
-      ck(atlas > 20 and tinted > 20 and v.wallFile == "wall_d1" and v.wallTint == MN.Deep(6).tint, "Deep 6: the same tiles and wall, the deeper tint: " .. atlas .. " " .. tinted)
+      wf = shows("wall_d1", MN.Deep(6).tint)
+      ck(atlas > 20 and tinted > 20 and wf == "wall_d1", "Deep 6: the same tiles and wall, the deeper tint: " .. atlas .. " " .. tinted .. " " .. tostring(wf))
       local orc
       for dr = -6, 6 do for dc = -8, 8 do
         local id = m.claim:Cell(m.r + dr, m.c + dc)

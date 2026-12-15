@@ -424,10 +424,10 @@ UM.SeenKey = seenKey
 -- (1.9.1) the decor of a dug cell (backdeco.tga, tools/mine_backdrop_art.py): theme t (UM.ThemeOf) has cells 4 (t - 1)
 -- to 4 (t - 1) + 3, two that hang from a rock ceiling and two that stand on a rock floor; then the shared cells. Chosen by
 -- the cell's place (a hash) and the rock round it, so a tunnel always looks the same and never repeats in a pattern:
--- timber frames every 6th column in the Topsoil and the Copper Seams (posts down to a floor 2 cells under), the
--- flooded Deadmines' barnacled beams every 7th, cobwebs in their corners near the top, and drips from the Deadmines'
--- ceilings that fall now and then (UM.Render).
-UM.BACKDECO_SHARED = { "timber_frame", "timber_posts", "wet_frame", "wet_posts", "web", "drip", "puddle", "rail" }
+-- timber frames every 6th column in the Topsoil and the Copper Seams (on a floor, or on posts down to a floor 2 cells
+-- under; none in a taller cave), the flooded Deadmines' barnacled beams every 7th, cobwebs in their corners near the top,
+-- and drips from the Deadmines' ceilings that fall now and then (UM.Render; their stalactite is the Deadmines' own cell 8).
+UM.BACKDECO_SHARED = { "timber_frame", "timber_posts", "wet_frame", "wet_posts", "web" }
 UM.DECO_THEMES = 14
 local DECO = {}
 for i, name in ipairs(UM.BACKDECO_SHARED) do DECO[name] = UM.DECO_THEMES * 4 + i - 1 end
@@ -451,6 +451,13 @@ local function cellHash(r, c, salt)
   return h / 2147483647
 end
 UM.CellHash = cellHash
+-- the block dj rows from the cell at slot row j (VID row index row): from the window's blocks while they reach, else
+-- from the claim (so a cell's decor is the same wherever it is in the view)
+local function cellOff(cl, r, c, row, j, dj)
+  local jj = j + dj
+  if jj >= -1 and jj <= SR then return VID[row + dj * W2] end
+  return cl:Cell(r + dj, c)
+end
 -- the decor cell of the open cell at slot (j, i) (r, c) in layer L, or nil (VID: the window's blocks, one wider)
 local function decoAt(cl, r, c, j, i, L)
   if r < 1 then return nil end
@@ -462,9 +469,15 @@ local function decoAt(cl, r, c, j, i, L)
   local every = TIMBER_EVERY[t]
   if every and c % every == 0 then
     local wet = t == 3
-    if sUp then return DECO[wet and "wet_frame" or "timber_frame"] end
-    -- posts under a frame: the cell above is open, with nothing in it, and has rock over it (a tunnel two cells high)
-    if j >= 1 and up == 0 and solid(VID[row - 2 * W2]) and not cl:Item(r - 1, c) and not cl:Ladder(r - 1, c) then
+    if sUp then
+      -- a frame stands on a floor: its own (a tunnel one cell high), or the posts' under it (two high); in a taller
+      -- cave it would hang in the air, so the ceiling gets its usual piece
+      if sDown or (down == 0 and solid(cellOff(cl, r, c, row, j, 2)) and not cl:Item(r, c) and not cl:Ladder(r, c)) then
+        return DECO[wet and "wet_frame" or "timber_frame"]
+      end
+    -- posts under a frame: the cell above is open, with nothing in it, and has rock over it, and this cell stands on
+    -- rock (a tunnel two cells high)
+    elseif sDown and up == 0 and solid(cellOff(cl, r, c, row, j, -2)) and not cl:Item(r - 1, c) and not cl:Ladder(r - 1, c) then
       return DECO[wet and "wet_posts" or "timber_posts"]
     end
   end
@@ -740,7 +753,10 @@ end
 function UM.PlaceBackdrop()
   local v = UM.v
   local camR, camC = v.camR, v.camC
-  local L = MN.LayerOfRow(max(0, floor(camR + 5)))
+  -- the layer of the view's top row: a layer border lower in the view shows the next layer's wall and far layer from
+  -- its top row down (wall2, far2), so every row shows its own layer's (1.9.0 took the middle row's layer, so the rows
+  -- above a border showed the lower layer's wall, and the whole view switched at once)
+  local L = MN.LayerOfRow(max(0, floor(camR)))
   local file = wallOf(L)
   if file ~= v.wallFile then v.wall:SetTexture(ART .. file, "REPEAT", "REPEAT"); v.wallFile = file end
   UM.TintWall(v.wall, L, "wallTint")
@@ -809,7 +825,7 @@ function UM.AnchorWorld()
   else
     v.sealWall:Hide(); v.firelord:Hide()
   end
-  local mid = MN.LayerOfRow(max(0, bR + 5))
+  local mid = MN.LayerOfRow(max(0, bR))   -- (the view's top row's layer, as UM.PlaceBackdrop)
   local nb = MN.Layer(mid + 1)
   local top = nb and nb.top - bR
   local nbTop

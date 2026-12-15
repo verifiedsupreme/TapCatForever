@@ -45,6 +45,12 @@ def check(seed, load_addon):
       do
         local wall, wall2, far, far2 = spy(v.wall), spy(v.wall2), spy(v.far), spy(v.far2)
         local skyFar, skyNear = spy(v.skyFar), spy(v.skyNear)
+        -- where the cells really are: the grid's own anchor (its first slot is the cell (baseR, baseC)), so the world
+        -- pixel at the field's top left is measured from the cells, not from the camera the backdrop is placed from
+        local grid = spy(v.grid)
+        v.fR, v.fC = nil, nil
+        local function worldX() return v.baseC * CELL - grid.x end
+        local function worldY() return v.baseR * CELL + grid.y end
         -- the texel at a texture's top left against where it should be: the world pixel there times the speed k
         local function drift(rec, x0, y0, W, H)
           local du = (rec.tc[1] * W - x0) % W
@@ -62,8 +68,9 @@ def check(seed, load_addon):
         local worst, farW, skyW, skyY, n, moved = 0, 0, 0, 0, 0, 0
         local c0 = v.camC
         local function sample()
-          worst = math.max(worst, drift(wall, v.camC * CELL, v.camR * CELL, U.WALL_PX))
-          farW = math.max(farW, drift(far, v.camC * CELL * U.FAR_K, v.camR * CELL * U.FAR_K, U.FAR_W, U.FAR_H))
+          ck(grid.rel == v.field and grid.p == "TOPLEFT", "the grid is anchored to the field's top left")
+          worst = math.max(worst, drift(wall, worldX(), worldY(), U.WALL_PX))
+          farW = math.max(farW, drift(far, worldX() * U.FAR_K, worldY() * U.FAR_K, U.FAR_W, U.FAR_H))
           if v.camR < 0 then
             skyW = math.max(skyW, uDrift(skyFar, v.camC * CELL * U.SKY_K[1], U.SKY_W), uDrift(skyNear, v.camC * CELL * U.SKY_K[2], U.SKY_W))
             skyY = math.max(skyY, math.abs(skyFar.y - v.camR * CELL), math.abs(skyNear.y - v.camR * CELL), math.abs(skyFar.w - U.FIELD_W))
@@ -82,6 +89,16 @@ def check(seed, load_addon):
         ck(skyFar.rel == v.field and skyNear.rel == v.field and skyY < 1e-6 and v.skyFar:IsShown() and v.skyNear:IsShown(),
           "the hills sit on the grass line every frame: " .. skyY)
         ck(v.skyFill:IsShown() == (-v.camR * CELL > U.SKY_H), "the sky's colour fills above the far hills")
+        -- and down: the camera eases 16 rows down the Copper Seams (the far layer wraps down more than once)
+        for r = 20, 36 do cl:SetDug(r, 10, true) end
+        m:Teleport(20, 10); v.snap = true
+        for _ = 1, 3 do frame(0.05) end
+        local r0 = v.camR
+        m:Teleport(36, 10)
+        for _ = 1, 60 do frame(0.033); sample() end
+        ck(v.camR - r0 > 10, "the camera went down: " .. (v.camR - r0))
+        ck(worst < 1e-6, "the back wall stays locked to the cells going down: drift " .. worst)
+        ck(farW < 1e-6, "the far layer moves at half the camera's speed going down: " .. farW)
         -- under the grass the sky goes
         m:Teleport(30, 10); cl:SetDug(30, 10, true); v.snap = true
         for _ = 1, 3 do frame(0.05) end
@@ -98,6 +115,8 @@ def check(seed, load_addon):
           frame(0.033)
           if v.wall2:IsShown() then
             seen2 = seen2 + 1
+            ck(v.wallFile == U.WallOf(1) and v.farFile == U.FarOf(1) and v.wall2File == U.WallOf(2), "over the border the Topsoil's wall, under it the Copper Seams'")
+            ck(math.abs(wall2.y + (nb.top - v.baseR) * CELL) < 1e-6 and wall2.rel == v.grid, "the next layer's wall starts at its top row: " .. tostring(wall2.y))
             w2 = math.max(w2, drift(wall2, v.baseC * CELL, nb.top * CELL, U.WALL_PX))
             f2 = math.max(f2, math.abs(far2.y + (nb.top - v.camR) * CELL),
               drift(far2, v.camC * CELL * U.FAR_K, v.camR * CELL * U.FAR_K + (nb.top - v.camR) * CELL, U.FAR_W, U.FAR_H))
@@ -105,6 +124,18 @@ def check(seed, load_addon):
         end
         ck(seen2 > 30 and v.far2:IsShown() and v.far2File == "far_2", "the next layer's wall and far layer show at the border: " .. seen2)
         ck(w2 < 1e-6 and f2 < 1e-6, "the next layer's wall is locked to the cells, its far layer at half speed from its top row: " .. w2 .. " " .. f2)
+        -- the border above the middle of the view: the rows over it still show the upper layer's wall (1.9.0 took the
+        -- middle row's layer, so they showed the lower one's and the whole view switched at once)
+        for r = nb.top - 2, nb.top + 2 do cl:SetDug(r, 20, true) end
+        m:Teleport(nb.top + 2, 20); v.snap = true
+        for _ = 1, 3 do frame(0.05) end
+        ck(v.baseR < nb.top and v.baseR + 5 > nb.top, "the border is above the middle of the view: " .. v.baseR)
+        ck(v.wallFile == U.WallOf(1) and v.wall2:IsShown() and v.wall2File == U.WallOf(2) and v.far2:IsShown(),
+          "the rows above the border show the Topsoil's wall, the rows under it the Copper Seams': " .. tostring(v.wallFile))
+        -- and once the border passes the top of the view, the lower layer's wall carries on where wall2 was
+        m:Teleport(nb.top + 6, 20); v.snap = true
+        for _ = 1, 3 do frame(0.05) end
+        ck(v.baseR >= nb.top and v.wallFile == U.WallOf(2) and not v.wall2:IsShown(), "under the border: the Copper Seams' wall alone")
         -- every layer and Deep theme has its own wall and far layer
         local files = {}
         for L = 1, MN.NAMED + 5 do files[U.WallOf(L)] = true; files[U.FarOf(L)] = true end
@@ -146,6 +177,33 @@ def check(seed, load_addon):
           end
         end
         ck(same and cmp > 6, "the same decor when the view comes back: " .. cmp)
+        -- a cave three cells high (rows 3 to 5) and a tunnel one cell high (row 9): frames stand on a floor, posts reach
+        -- one, and nothing hangs in the air over the taller cave
+        local function solidAt(r, c) local id = cl:Cell(r, c); return MN.Solid(id) end
+        local clean3, clean1, hang, frames1 = 0, 0, 0, 0
+        for base = 70, 400, 17 do
+          for c = base, base + 16 do
+            for r = 3, 5 do cl:SetDug(r, c, true); cl:SetItem(r, c, nil); cl:SetLadder(r, c, false) end
+            cl:SetDug(9, c, true); cl:SetItem(9, c, nil); cl:SetLadder(9, c, false)
+          end
+          m:Teleport(5, base + 8); v.snap = true
+          for _ = 1, 3 do frame(0.05) end
+          for _, sl in ipairs(v.slots) do
+            local r, c = v.baseR + sl.j, v.baseC + sl.i
+            if c >= base and c <= base + 16 and c % 6 == 0 and cl:LayerAt(r, c) <= 2 then
+              if r >= 3 and r <= 5 and solidAt(2, c) and solidAt(6, c) then
+                clean3 = clean3 + 1
+                if sl.dk == U.DECO.timber_frame or sl.dk == U.DECO.timber_posts then hang = hang + 1 end
+              elseif r == 9 and solidAt(8, c) and solidAt(10, c) then
+                clean1 = clean1 + 1
+                if sl.dk == U.DECO.timber_frame then frames1 = frames1 + 1 end
+              end
+            end
+          end
+          if clean3 >= 6 and clean1 >= 2 then break end
+        end
+        ck(clean3 >= 6 and hang == 0, "no timber frames or posts in a cave three cells high: " .. hang .. " of " .. clean3)
+        ck(clean1 >= 2 and frames1 == clean1, "a frame in a tunnel one cell high: " .. frames1 .. " of " .. clean1)
         -- every piece the decor can pick is in the atlas (14 themes of 4, then the shared ones)
         ck(U.DECO_THEMES * 4 + #U.BACKDECO_SHARED <= 64, "the decor atlas holds them all")
         -- the Deep themes use their own cells
@@ -294,7 +352,7 @@ def check(seed, load_addon):
           T.db.mine = sv; T:MineForget()
           local m2 = T:Miner()
           ck(m2.r == wr and m2.c == wc, "the cat stays where the water was: " .. m2.r .. " " .. m2.c)
-          -- a ladder may hang there now (it could not in water)
+          -- anything may go there now, a ladder too (nothing could go in water)
           ck(MN.Passable(m2.claim:Cell(wr, wc)) and m2.claim:Cell(wr, wc) == 0, "the old water cell is open tunnel")
         end
       end
@@ -317,6 +375,23 @@ def check(seed, load_addon):
         tw, th = struct.unpack("<HH", head[12:16])
         assert head[2] == 10 and head[16] == 32 and head[17] == 8 | 32, name + ": 32-bit RLE, top-left origin"
         assert (tw, th) == (w, h) and tw & (tw - 1) == 0 and th & (th - 1) == 0, "%s is %dx%d" % (name, tw, th)
+    # the far layers repeat both ways: across their edges they change no more than they do inside (a glow or a shape
+    # cut at an edge would show as a straight line every 1,024 world pixels across and 512 down)
+    from PIL import Image, ImageChops, ImageStat
+
+    def meandiff(a, b):
+        return sum(ImageStat.Stat(ImageChops.difference(a, b)).mean[:3]) / 3
+
+    for k in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "d1", "d2", "d3", "d4", "d5"]:
+        im = Image.open(os.path.join(ROOT, "Art", "mine", "far_" + k + ".tga")).convert("RGB")
+        w, h = im.size
+        col = lambda x: im.crop((x, 0, x + 1, h))
+        row = lambda y: im.crop((0, y, w, y + 1))
+        lr = meandiff(col(0), col(w - 1))
+        tb = meandiff(row(0), row(h - 1))
+        lri = sum(meandiff(col(x), col(x + 1)) for x in range(1, w - 2, 7)) / len(range(1, w - 2, 7))
+        tbi = sum(meandiff(row(y), row(y + 1)) for y in range(1, h - 2, 7)) / len(range(1, h - 2, 7))
+        assert lr <= 2 * lri + 2 and tb <= 2 * tbi + 2, "far_%s has a seam where it repeats: %.1f against %.1f across, %.1f against %.1f down" % (k, lr, lri, tb, tbi)
     # the decor atlas's shared cells are in the same order in the art script and the screen
     src = open(os.path.join(ROOT, "tools", "mine_backdrop_art.py")).read()
     shared = themes = None
@@ -330,5 +405,5 @@ def check(seed, load_addon):
     assert [ls[i] for i in range(1, len(ls) + 1)] == shared, "the shared decor cells differ"
     assert len(themes) == lua.eval("TapCatForever.UI.MINE.DECO_THEMES") == 14
     print("mine backdrop section (the wall locked to the cells, the far layers at half speed, the hills on the grass line, the "
-          "border, the decor and the Deadmines' drips, the texture budget, no garbage; water only in the Deadmines, 1.9.0 saves over "
-          "the old water; the art files): all checks passed")
+          "border, the rows over it, the decor (no posts over a tall cave) and the Deadmines' drips, the texture budget, no garbage; water only in the Deadmines, 1.9.0 saves over "
+          "the old water; the art files, no seams in the far layers): all checks passed")

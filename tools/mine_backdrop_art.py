@@ -12,8 +12,8 @@
                                      (a quarter of the camera's speed), then near hills with Elwynn trees and a fence
                                      (half). Seamless sideways; they sit on the grass line
   backdeco                           512 x 512, 8 x 8 cells of 64 px: the decor drawn in dug cells (BACKDECO below: four
-                                     a theme, a ceiling pair and a floor pair, then the shared timbers and the
-                                     Deadmines' drips)
+                                     a theme, a ceiling pair and a floor pair, then the shared timbers, the
+                                     Deadmines' barnacled beams and a cobweb)
 
 Drawn with PIL in the mine's flat sticker style (flat fills, dark ink outlines) at twice the size and scaled down;
 written by make_art.write_tga (32-bit RLE, 8-bit alpha, top-left origin, power-of-two sides).
@@ -28,7 +28,7 @@ INK = (24, 15, 11, 255)
 THEMES = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "d1", "d2", "d3", "d4", "d5"]
 # backdeco.tga's cells: theme t (1..14) has cells 4 (t - 1) .. 4 (t - 1) + 3: two that hang from a ceiling, two that
 # stand on a floor. Then the shared cells. UI_Mine.lua's UM.BACKDECO_SHARED lists the same names in the same order.
-SHARED = ["timber_frame", "timber_posts", "wet_frame", "wet_posts", "web", "drip", "puddle", "rail"]
+SHARED = ["timber_frame", "timber_posts", "wet_frame", "wet_posts", "web"]
 
 
 def hexc(h, a=255):
@@ -141,7 +141,19 @@ class Tile:
                 else:
                     x, y, rx, ry = s
                     gd.ellipse([(x - rx) * SS + dx, (y - ry) * SS + dy, (x + rx) * SS + dx, (y + ry) * SS + dy], fill=col)
-        g = g.filter(ImageFilter.GaussianBlur(blur * SS))
+        # blurred as the repeating picture it is (three copies each way it repeats, the middle one kept), so a glow over
+        # an edge fades out on the other side too instead of ending in a straight line
+        nx, ny = (3 if self.wrapx else 1), (3 if self.wrapy else 1)
+        if nx > 1 or ny > 1:
+            big = Image.new("RGBA", (self.w * nx, self.h * ny), (0, 0, 0, 0))
+            for i in range(nx):
+                for j in range(ny):
+                    big.paste(g, (i * self.w, j * self.h))
+            big = big.filter(ImageFilter.GaussianBlur(blur * SS))
+            ox, oy = (self.w if nx > 1 else 0), (self.h if ny > 1 else 0)
+            g = big.crop((ox, oy, ox + self.w, oy + self.h))
+        else:
+            g = g.filter(ImageFilter.GaussianBlur(blur * SS))
         self.im.alpha_composite(g)
 
     def done(self):
@@ -200,10 +212,12 @@ def timber(t, xs, ys, wood, barnacles=False, rng=None):
 
 
 def bricks(t, bw, bh, cols, mortar, rng, glow=None):
-    rows = int(t.H // bh)
+    """courses of bricks; the tile's sides must be a whole (and, down, an even) number of bricks so it repeats"""
+    rows, across = int(round(t.H / bh)), int(round(t.W / bw))
+    assert abs(rows * bh - t.H) < 1e-6 and abs(across * bw - t.W) < 1e-6 and rows % 2 == 0, "bricks that do not repeat"
     for j in range(rows):
         off = (bw / 2) if j % 2 else 0
-        for i in range(int(t.W // bw) + 1):
+        for i in range(across + 1):
             x0, y0 = i * bw + off + 2, j * bh + 2
             col = rng.choice(cols)
             t.rect(x0, y0, x0 + bw - 4, y0 + bh - 4, col, outline=mortar, width=2)
@@ -398,7 +412,7 @@ def wall(key):
         holes(t, rng, 3, 46, 68)
     else:               # "d5", the Elemental Rift: violet stone, storm sparks
         t = Tile(W, W, hexc("#25182f"))
-        bricks(t, 96, 48, [hexc("#2e1e3a"), hexc("#342244"), hexc("#281a32")], (70, 40, 96, 255), rng, glow=(220, 170, 255, 255))
+        bricks(t, 512 / 5, 512 / 10, [hexc("#2e1e3a"), hexc("#342244"), hexc("#281a32")], (70, 40, 96, 255), rng, glow=(220, 170, 255, 255))
         veins(t, rng, 6, (120, 60, 180, 90), (190, 130, 255, 255), (240, 220, 255, 255), 2)
         holes(t, rng, 3, 46, 68)
     return t.done()
@@ -617,8 +631,9 @@ def sky_far():
 def sky_near():
     rng = random.Random("sky-near")
     t = Tile(1024, 128, (0, 0, 0, 0), wrapy=False)
-    hill = wavy(0, 108, 1024, 10, 341.333, 1.3)
-    t.poly(hill + [(1024, 132), (0, 132)], hexc("#6fae52"), outline=(46, 86, 34, 255), width=2)
+    hill = wavy(0, 108, 1024, 10, 1024 / 3, 1.3)
+    t.poly(hill + [(1024, 132), (0, 132)], hexc("#6fae52"), outline=None)
+    t.line(hill, (46, 86, 34, 255), 2)
 
     def tree(x, y, s, pine=False):
         if pine:
@@ -633,15 +648,15 @@ def sky_near():
         t.ell(x - 4 * s, y - 45 * s, 5 * s, 3 * s, hexc("#5aa850"))
     xs = sorted(rng.uniform(0, 1024) for _ in range(12))
     for x in xs:
-        y = 108 + 10 * math.sin(x / 341.333 * 2 * math.pi + 1.3)
+        y = 108 + 10 * math.sin(x / (1024 / 3) * 2 * math.pi + 1.3)
         tree(x, y, rng.uniform(0.75, 1.15), pine=rng.random() < 0.3)
     # a fence along the near hill, and a farm's haystack
     for k in range(560, 860, 16):
-        y = 108 + 10 * math.sin(k / 341.333 * 2 * math.pi + 1.3)
+        y = 108 + 10 * math.sin(k / (1024 / 3) * 2 * math.pi + 1.3)
         t.line([(k, y + 2), (k, y - 12)], hexc("#8a6a45"), 2.4)
-    t.line([(k, 108 + 10 * math.sin(k / 341.333 * 2 * math.pi + 1.3) - 8) for k in range(560, 860, 4)], hexc("#8a6a45"), 1.8)
+    t.line([(k, 108 + 10 * math.sin(k / (1024 / 3) * 2 * math.pi + 1.3) - 8) for k in range(560, 860, 4)], hexc("#8a6a45"), 1.8)
     x = 300
-    y = 108 + 10 * math.sin(x / 341.333 * 2 * math.pi + 1.3)
+    y = 108 + 10 * math.sin(x / (1024 / 3) * 2 * math.pi + 1.3)
     t.d.pieslice([(x - 16) * SS, (y - 18) * SS, (x + 16) * SS, (y + 18) * SS], 180, 360, fill=hexc("#d8b45a"), outline=INK, width=int(1.6 * SS))
     return t.done()
 
@@ -836,15 +851,6 @@ def shared_decor(name):
             t.line([(0, 0), (40 * math.cos(a), 40 * math.sin(a))], (210, 210, 220, 170), 1)
         for r in (12, 22, 32):
             t.line([(r * math.cos(k * math.pi / 8), r * math.sin(k * math.pi / 8)) for k in range(5)], (210, 210, 220, 150), 1)
-    elif name == "drip":
-        stalactites(t, rng, hexc("#4a5763"), hexc("#6a7783"), n=2, hmax=22, tip=(150, 200, 230, 255))
-    elif name == "puddle":
-        t.ell(32, 61, 26, 4, (70, 120, 150, 220), outline=INK, width=1.2)
-        t.line([(18, 60), (28, 60)], (180, 220, 240, 255), 1.2)
-    elif name == "rail":
-        t.rect(-2, 58, 66, 62, (110, 110, 120, 255), width=1.2)
-        for x in (6, 26, 46):
-            t.rect(x, 60, x + 12, 64, hexc("#5a3e24"), width=1)
     return t.done()
 
 
