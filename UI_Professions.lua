@@ -1140,8 +1140,9 @@ TCF.UI.Builders.professions = function(page, win)
     local buddyPop = Text(fx, "GameFontNormalSmall"); buddyPop:Hide()
     local catPop = Text(fx, "GameFontNormalSmall"); catPop:Hide()
 
-    -- top left: auto fishing today (your cat and Pip)
-    local tallyBox = SceneBox(fx, 262, 46, 0.25, 0.85, 0.35); tallyBox:SetPoint("TOPLEFT", 8, -6)
+    -- bottom left, over the dock's legs: auto fishing today (your cat and Pip). Kept low so nothing on the
+    -- scene ever covers your cat's or Pip's hat (a hat reaches the top of the cat's frame, y 179 here).
+    local tallyBox = SceneBox(fx, 262, 46, 0.25, 0.85, 0.35); tallyBox:SetPoint("BOTTOMLEFT", 8, 6)
     local tallyDot = tallyBox:CreateTexture(nil, "ARTWORK"); tallyDot:SetSize(9, 9); tallyDot:SetPoint("TOPLEFT", 10, -10)
     local tallyHead = Text(tallyBox, "GameFontNormal", "Auto fishing", "LEFT"); tallyHead:SetPoint("TOPLEFT", 24, -7)
     local tallyState = Text(tallyBox, "GameFontHighlightSmall", nil, "LEFT"); tallyState:SetPoint("LEFT", tallyHead, "RIGHT", 6, 0); tallyState:SetWidth(140)
