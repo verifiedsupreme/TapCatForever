@@ -318,9 +318,12 @@ def check(seed, load_addon):
       f.tickets = 1e6
       local kinds, firstCoins, ok = {}, true, true
       local seenTag = {}
+      local coinLo, coinHi, ticketsBack = math.huge, 0, true
       for i = 1, 20 do
         for _, res in ipairs(T:FaireDraw(100)) do
           kinds[res.r .. res.k] = (kinds[res.r .. res.k] or 0) + 1
+          if res.k == "coins" then coinLo, coinHi = math.min(coinLo, res.n), math.max(coinHi, res.n) end
+          if res.k == "tickets" and res.n ~= 10 then ticketsBack = false end
           if res.k == "card" then
             local c = F.CARD_BY_ID[res.id]
             if c.rarity ~= res.r then ok = false end
@@ -330,7 +333,13 @@ def check(seed, load_addon):
         end
       end
       ck(ok, "a card's rarity is the draw's rarity")
-      ck(firstCoins, "a first Uncommon pays 25 TapCoins, a first Rare 75")
+      ck(firstCoins, "a first Uncommon pays 150 TapCoins, a first Rare 400")
+      -- (1.9.0) a TapCoin prize is worth at least about a draw's 10 tickets (a full Jar pays 20 TapCoins for 3
+      -- tickets, so about 67); was 20 to 50, 3 tickets back, and 25 and 75 for first copies
+      ck(F.FIRST_COPY_COINS[2] == 150 and F.FIRST_COPY_COINS[3] == 400 and F.FIRST_COPY_COINS[4] == nil, "first copies: 150 and 400")
+      ck(F.COIN_PRIZE[1] == 60 and F.COIN_PRIZE[2] == 120 and F.TICKETS_BACK == 10 and F.TICKETS_BACK == F.TICKETS_PER_DRAW, "the Faire Prize: 60 to 120 TapCoins or the draw's 10 tickets back")
+      ck(coinLo >= 60 and coinHi <= 120 and coinHi > coinLo, "TapCoin prizes paid 60 to 120: " .. coinLo .. " to " .. coinHi)
+      ck(ticketsBack, "a tickets prize hands back 10")
       ck(seenTag.new and seenTag.gilded and seenTag.spare, "new, Gilded and Spare copies")
       ck((kinds["1coins"] or 0) > 0 and (kinds["1gear"] or 0) > 0 and (kinds["1fortune"] or 0) > 0 and (kinds["1tickets"] or 0) > 0, "Common: TapCoins, gear, Fortunes, tickets")
       ck((kinds["4card"] or 0) > 0 and (kinds["4prize"] or 0) > 0 and (kinds["4chest"] or 0) > 0, "Epic: Eights, featured Epics, Prize Chests")
@@ -440,7 +449,7 @@ def check(seed, load_addon):
       ck(not T:FaireCanTurnIn("beasts") and T:FaireDeckCount("beasts") == 7, "7 of 8: not yet")
       f.album[d.cards[8].id] = 1
       local c0, h0 = T.db.coins, T:ChestsOf("heroic", "MAGE")
-      ck(T:FaireTurnIn("beasts") and T.db.coins == c0 + 1000 and T:ChestsOf("heroic", "MAGE") == h0 + 1, "turn-in: 1,000 TapCoins and a Heroic Cache")
+      ck(T:FaireTurnIn("beasts") and T.db.coins == c0 + 2000 and T:ChestsOf("heroic", "MAGE") == h0 + 1, "turn-in: 2,000 TapCoins and a Heroic Cache")
       ck(T.db.titles["Keeper of Beasts"] and f.decks.beasts and T:FaireDeckCount("beasts") == 8, "the title, and the cards stay in the Album")
       ck(not T:FaireTurnIn("beasts"), "a deck is turned in once")
       for _, k in ipairs({ "elementals", "portals", "warlords" }) do
@@ -453,7 +462,12 @@ def check(seed, load_addon):
       f.spares[d.cards[1].id] = 2
       c0, h0 = T.db.coins, T:ChestsOf("heroic", "MAGE")
       local t0 = f.tokens
-      ck(T:FaireRedeal("beasts") and T.db.coins == c0 + 300 and f.tokens == t0 + 50 and T:ChestsOf("heroic", "MAGE") == h0 + 1, "re-deal: Heroic Cache, 300 TapCoins, 50 tokens")
+      local realPrint, said = T.Print, nil
+      T.Print = function(self, msg) said = msg end
+      local redealt = T:FaireRedeal("beasts")
+      T.Print = realPrint
+      ck(said and said:find(T.Commas(750) .. " TapCoins", 1, true), "the re-deal message says 750 TapCoins: " .. tostring(said))
+      ck(redealt and T.db.coins == c0 + 750 and f.tokens == t0 + 50 and T:ChestsOf("heroic", "MAGE") == h0 + 1, "re-deal: Heroic Cache, 750 TapCoins, 50 tokens")
       ck(f.spares[d.cards[1].id] == 1 and f.spares[d.cards[2].id] == nil, "a re-deal takes one spare of each")
       -- the last Gilded copy of a deck gives its halo title
       T.db.faire = nil

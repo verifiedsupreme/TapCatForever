@@ -72,21 +72,23 @@ for _, d in ipairs(F.DECKS) do
   end
 end
 F.CARD_UNOWNED_WEIGHT = 2   -- a card you don't have yet is twice as likely
-F.FIRST_COPY_COINS = { [2] = 25, [3] = 75 }   -- the first copy of an Uncommon or Rare card also pays TapCoins
+F.FIRST_COPY_COINS = { [2] = 150, [3] = 400 }   -- the first copy of an Uncommon or Rare card also pays TapCoins (1.9.0, was 25 and 75)
 
 ---------------------------------------------------------------- what each rarity holds
 -- Common: a Faire Prize (weights out of 100)
 F.COMMON = {
-  { kind = "coins",   weight = 35 },  -- 20 to 50 TapCoins
+  { kind = "coins",   weight = 35 },  -- 60 to 120 TapCoins
   { kind = "gear",    weight = 25 },  -- a gear piece for the receiving cat's level, preferring one it doesn't have
   { kind = "fortune", weight = 15 },  -- Sayge's Dark Fortune for that cat
   { kind = "gold",    weight = 15 },  -- 15 minutes of that cat's Trade Gold income
-  { kind = "tickets", weight = 10 },  -- Silas hands back 3 tickets
+  { kind = "tickets", weight = 10 },  -- 10 Prize Tickets, a whole draw's worth (a free next draw)
 }
-F.COIN_PRIZE = { 20, 50 }
+-- (1.9.0) a TapCoin prize pays at least about what a draw's 10 tickets are worth (a full Jar pays 20 TapCoins
+-- for 3 tickets, so 10 tickets are about 67); was 20 to 50, and 3 tickets back
+F.COIN_PRIZE = { 60, 120 }
 F.GEAR_RARE_CHANCE = 0.20   -- the gear prize is Rare (blue) 20% of the time, else Uncommon (green)
 F.GOLD_SECONDS = 900        -- the Trade Gold prize: 15 minutes of income
-F.TICKETS_BACK = 3
+F.TICKETS_BACK = 10
 -- Sayge's Dark Fortunes: 2 hours each for the receiving cat, banked up to 8 hours of each kind. A banked
 -- Fortune never runs out; the player starts it when they like (TCF:FaireUseFortune) and it runs 2 hours.
 F.FORTUNE_SECONDS = 7200
@@ -109,8 +111,10 @@ F.DUP_EPIC_TOKENS = 25        -- a featured Epic you already have
 -- missed, then another copy of an Ace (Gilded, then Spares)
 
 ---------------------------------------------------------------- Professor Paleo and Lhara
-F.TURNIN_COINS = 1000         -- first turn-in of a full deck: a Heroic Cache, 1,000 TapCoins, a title and its card
-F.REDEAL_COINS, F.REDEAL_TOKENS = 300, 50   -- a spare of each of a turned-in deck's 8 cards: Heroic Cache too
+-- (1.9.0) a deck's first copies pay 3 x 150 + 3 x 400 = 1,650 TapCoins, so the turn-in that crowns them pays
+-- more (was 1,000), and a re-deal (8 Spares, the Ace too) pays more than a first Rare (was 300)
+F.TURNIN_COINS = 2000         -- first turn-in of a full deck: a Heroic Cache, 2,000 TapCoins, a title and its card
+F.REDEAL_COINS, F.REDEAL_TOKENS = 750, 50   -- a spare of each of a turned-in deck's 8 cards: Heroic Cache too
 -- Lhara takes spares for tokens, by rarity
 F.SPARE_TOKENS = { [2] = 3, [3] = 8, [4] = 25, [5] = 80 }
 -- and sells a missing card by rarity, past featured prizes and card backs. Lhara never sells tickets.

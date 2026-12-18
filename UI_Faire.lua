@@ -144,7 +144,7 @@ local function holdsText(r)
   if r == 1 then
     local w = {}
     for _, e in ipairs(F.COMMON) do w[e.kind] = e.weight end
-    return string.format("A Faire Prize: %d to %d TapCoins (%d%%), gear for your cat (%d%%), a Dark Fortune (%d%%), %d min of Trade Gold (%d%%) or %d tickets back (%d%%).",
+    return string.format("A Faire Prize: %d to %d TapCoins (%d%%), gear for your cat (%d%%), a Dark Fortune (%d%%), %d min of Trade Gold (%d%%) or %d tickets (%d%%).",
       F.COIN_PRIZE[1], F.COIN_PRIZE[2], w.coins or 0, w.gear or 0, w.fortune or 0, floor(F.GOLD_SECONDS / 60), w.gold or 0, F.TICKETS_BACK, w.tickets or 0)
   elseif r == 2 then
     return string.format("A Two, Three or Four of any deck. One you don't have is %d times as likely. A first copy also pays %d TapCoins.",
@@ -752,8 +752,8 @@ local function buildAlbum(v, p)
       tt:AddLine("Professor Thaddeus Paleo", 1, 0.82, 0)
       tt:AddLine(string.format("Turn in a full %s deck once for a Heroic Cache, %s TapCoins, the title \"%s\" and %s for every cat (%s). Your cards stay in the Album.",
         d.name, C(F.TURNIN_COINS), d.title, d.card, d.look), 1, 1, 1, true)
-      tt:AddLine(string.format("After that, a re-deal takes one Spare of each of its %d cards for a Heroic Cache, %d TapCoins and %d Faire Tokens, as often as you like.",
-        #d.cards, F.REDEAL_COINS, F.REDEAL_TOKENS), 0.88, 0.66, 1, true)
+      tt:AddLine(string.format("After that, a re-deal takes one Spare of each of its %d cards for a Heroic Cache, %s TapCoins and %d Faire Tokens, as often as you like.",
+        #d.cards, C(F.REDEAL_COINS), F.REDEAL_TOKENS), 0.88, 0.66, 1, true)
       tt:AddLine(string.format("A full Gilded deck gives the %s's Tarot Halo and the title \"%s%s\". All four decks turned in: \"%s\". None of these add combat power.",
         d.name, F.GILDED_PREFIX, d.title, F.ALL_DECKS_TITLE), 0.7, 0.7, 0.7, true)
       tt:AddLine("The Heroic Cache goes to the cat chosen in \"Deal for\".", 0.7, 0.7, 0.7, true)

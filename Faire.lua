@@ -990,7 +990,7 @@ function TCF:FaireCanTurnIn(key)
   return d ~= nil and not f.decks[key] and deckCount(f, d) == #d.cards
 end
 
--- the first time a deck is complete: a Heroic Cache, 1,000 TapCoins, a title and the deck's Darkmoon
+-- the first time a deck is complete: a Heroic Cache, 2,000 TapCoins, a title and the deck's Darkmoon
 -- Card cosmetic for every cat. The cards stay in the Album. No combat power.
 function TCF:FaireTurnIn(key, class)
   if not self:FaireCanTurnIn(key) then return false end
@@ -1011,7 +1011,7 @@ function TCF:FaireTurnIn(key, class)
   return true
 end
 
--- re-deal a turned-in deck: one Spare of each of its 8 cards for a Heroic Cache, 300 TapCoins, 50 tokens
+-- re-deal a turned-in deck: one Spare of each of its 8 cards for a Heroic Cache, 750 TapCoins, 50 tokens
 function TCF:FaireCanRedeal(key)
   local f, d = self:FaireState(), F.DECK_BY_KEY[key]
   if not (d and f.decks[key]) then return false end
@@ -1028,8 +1028,8 @@ function TCF:FaireRedeal(key, class)
   self:AddChests(F.PRIZE_CHEST, 1, self:FaireDealFor(class))
   self:AddCoins(F.REDEAL_COINS)
   f.tokens = f.tokens + F.REDEAL_TOKENS
-  self:Print(string.format("Professor Paleo re-deals your %s deck: a Heroic Cache, %d TapCoins and %d Faire Tokens.",
-    d.name, F.REDEAL_COINS, F.REDEAL_TOKENS), true)
+  self:Print(string.format("Professor Paleo re-deals your %s deck: a Heroic Cache, %s TapCoins and %d Faire Tokens.",
+    d.name, TCF.Commas(F.REDEAL_COINS), F.REDEAL_TOKENS), true)
   self:PlaySound("rare")
   self:MarkDirty(); self:RefreshAll()
   return true

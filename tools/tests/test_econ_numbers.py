@@ -60,6 +60,19 @@ def check(seed, load_addon):
       ck(F.PURSE_COINS == 150, "Silas's Purse 150")
       ck(F.COFFER_GRADES[1].coins == 75 and F.COFFER_GRADES[2].coins == 100 and F.COFFER_GRADES[3].coins == 100, "coffer 75 / 100 / 100")
       ck(F.JAR_OVERFLOW_COINS == 20, "Ticket Jar overflow 20")
+      -- Sayge's deck: a TapCoin prize 60 to 120, 10 tickets back, first copies 150 / 400 (was 20 to 50, 3, 25 / 75)
+      ck(F.COIN_PRIZE[1] == 60 and F.COIN_PRIZE[2] == 120, "the Faire's TapCoin prize 60 to 120")
+      ck(F.TICKETS_BACK == 10, "the Faire's tickets prize hands back 10")
+      ck(F.FIRST_COPY_COINS[2] == 150 and F.FIRST_COPY_COINS[3] == 400, "first copies 150 / 400")
+      -- a TapCoin prize is worth at least about the 10 tickets a draw costs, at the Jar's rate (20 for 3 tickets)
+      ck(F.COIN_PRIZE[1] >= 0.9 * F.TICKETS_PER_DRAW * F.JAR_OVERFLOW_COINS / 3, "the smallest TapCoin prize is about a draw's tickets")
+      -- Professor Paleo: a deck's turn-in 2,000 (was 1,000), a re-deal 750 (was 300). The turn-in pays more
+      -- than the deck's first copies (3 Uncommon, 3 Rare), and a re-deal (8 Spares) more than a first Rare
+      ck(F.TURNIN_COINS == 2000 and F.REDEAL_COINS == 750, "turn-in 2,000, re-deal 750")
+      local firsts = 0
+      for _, c in ipairs(F.DECKS[1].cards) do firsts = firsts + (F.FIRST_COPY_COINS[c.rarity] or 0) end
+      ck(firsts == 1650 and F.TURNIN_COINS > firsts, "a turn-in pays more than its deck's first copies: " .. firsts)
+      ck(F.REDEAL_COINS > F.FIRST_COPY_COINS[3], "a re-deal pays more than a first Rare")
       -- Weekly Commissions 450 / 1,050 / 2,250
       local CT = T.COMMISSION_TIERS
       ck(CT[1].coins == 450 and CT[2].coins == 1050 and CT[3].coins == 2250, "Commissions 450 / 1,050 / 2,250")
@@ -205,6 +218,6 @@ def check(seed, load_addon):
         raise AssertionError("econ numbers:\n  " + "\n  ".join(fails))
     print("econ numbers section (taps 1 per 25, login treat 60-150, bounties x3, Purse 150, coffer 75/100/100, solo expeditions 75%/15%, "
           "party 15 an hour, Commissions 450/1,050/2,250, real bosses 15/30, work orders 50/40/20, chest coins and gear sales doubled, "
-          "Jar overflow 20, level-ups 25 + 5 x level; Daily Wares 1,000/3,000/12,500, skins x2 and x2.5 with Skin of the Day 20%% off, "
+          "Jar overflow 20, Faire prizes 60 to 120 / 10 tickets / first copies 150 and 400 / turn-in 2,000 / re-deal 750, level-ups 25 + 5 x level; Daily Wares 1,000/3,000/12,500, skins x2 and x2.5 with Skin of the Day 20%% off, "
           "Strongbox 800, Heroic Cache 2,500, New Stock 200 to 3,200, bounty rerolls free/100/250/500, Dye Vats 40,000 and 150,000, "
           "couriers 1,125/1,875/3,000, Satchel refill 200, starter prices kept, owned stays owned): all checks passed".replace("%%", "%"))

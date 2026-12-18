@@ -4,8 +4,10 @@
 #     economy proposal) about 860 TapCoins a playing day from the Faire before the weekly quest (bounties x3,
 #     the Purse 150, the coffer 75 / 100 / 100; the proposal's "about 55% of a casual play day's 1,500"), and
 #     10,000 more from the weekly (Faire Regular picked, 50,000 a week over 5 playing days). The design's
-#     "250 from draws" valued a draw at 25 to 30 spendable; in TapCoins alone the prize table pays about 11 a
-#     draw, so that share is checked on its own (8 to 15 a draw) and the daily bands are narrow
+#     "250 from draws" valued a draw at 25 to 30 spendable; in TapCoins alone the prize table paid about 11 a
+#     draw. Since 1.9.0's raised Faire prizes (a TapCoin prize 60 to 120, 10 tickets back, first copies 150
+#     and 400) it pays about 25 a draw once the Album's first copies are in, and about 38 over these 8 weeks
+#     of a new Album (first copies included), so that share is checked on its own and the daily bands are narrow
 #   heavy (8 h of fighting, every bounty, expeditions, 9 fishing buddies, all three Weekly Commissions and
 #     the Guild Quartermaster's weekly Deck Box): about 13.5 draws a day, about 1.4 times casual, with the
 #     Ticket Jar capped at 30 and its overflow paid in TapCoins
@@ -48,19 +50,25 @@ def check(seed, load_addon):
     ck(abs(c.get("t_jar", 0) - 14) <= 3, "casual Ticket Jar about 14 a day: %.1f" % c.get("t_jar", 0))
     ck(abs(c.get("t_coffer", 0) - 10) <= 0.5, "a Golden coffer every morning: %.1f" % c.get("t_coffer", 0))
     # TapCoins (1.9.0): about 860 a playing day from bounties, the Purse, the coffer, deck turn-ins and draws
-    # (was about 620), the proposal's 55% of a casual play day's 1,500
+    # (was about 620), the proposal's 55% of a casual play day's 1,500; about 1,155 with the raised Faire
+    # prizes over a new Album's 8 weeks (draws about 385, was 115: first copies about 135 of that, once;
+    # deck turn-ins about 50, was 25: one deck's turn-in at 2,000, was 1,000)
     OTHER = ("weekly", "taps", "treat", "expeditions")
     daily = coins(c, OTHER)
-    ck(780 <= daily <= 940, "casual Faire TapCoins a day before the weekly (about 825 by the proposal): %.0f" % daily)
+    ck(1000 <= daily <= 1250, "casual Faire TapCoins a day before the weekly (about 1,155, raised Faire prizes included): %.0f" % daily)
     # (1.9.0) the other TapCoins that repeat, through the real code: tapping at a TapCoin per 25 taps (casual
     # 5,000 taps, heavy 15,000), the login treat (50 + 10 a streak day; casual rests two days a week, so its
     # streak averages day 3), solo expeditions at 75% (casual a Scarlet Monastery trip, heavy 4 Blackrock Depths)
     ck(abs(c.get("c_taps", 0) - 200) <= 5 and abs(h.get("c_taps", 0) - 600) <= 10, "taps: 200 / 600 a day: %.0f / %.0f" % (c.get("c_taps", 0), h.get("c_taps", 0)))
     ck(abs(c.get("c_treat", 0) - 80) <= 6 and 130 <= h.get("c_treat", 0) <= 150, "the login treat: about 80 / 142 a day: %.0f / %.0f" % (c.get("c_treat", 0), h.get("c_treat", 0)))
     ck(50 <= c.get("c_expeditions", 0) <= 80 and 400 <= h.get("c_expeditions", 0) <= 600, "solo expeditions: %.0f / %.0f a day" % (c.get("c_expeditions", 0), h.get("c_expeditions", 0)))
+    # (1.9.0) a deck's first turn-in pays 2,000 TapCoins (was 1,000), more than its first copies (1,650)
+    for p in ("casual", "heavy"):
+        dk = res[p].get("c_decks", 0)
+        ck(dk > 0 and dk % 2000 == 0, "%s: deck turn-ins pay 2,000 each: %d" % (p, dk))
     regC, regH = coins(c, ("weekly",)), coins(h, ("weekly",))
-    ck(1100 <= regC <= 1350, "casual regular TapCoins a playing day (simulated sources): %.0f" % regC)
-    ck(2800 <= regH <= 3300, "heavy regular TapCoins a day (simulated sources, no Exchange): %.0f" % regH)
+    ck(1350 <= regC <= 1600, "casual regular TapCoins a playing day (simulated sources): %.0f" % regC)
+    ck(3100 <= regH <= 3600, "heavy regular TapCoins a day (simulated sources, no Exchange): %.0f" % regH)
     ck(abs(c.get("c_coffer", 0) - 100) < 5, "a Golden coffer pays 100 every playing morning: %.1f" % c.get("c_coffer", 0))
     # (1.9.0) the weekly quest, Faire Regular picked each week and filled by four of its Purses: 50,000 a week
     ck(res["casual"].get("c_weekly", 0) == 50000 * (DAYS // 7), "casual: Faire Regular paid 50,000 every week: %d" % res["casual"].get("c_weekly", 0))
@@ -68,7 +76,7 @@ def check(seed, load_addon):
     ck(abs(c.get("c_weekly", 0) - 10000) < 1, "50,000 a week is 10,000 a casual playing day: %.0f" % c.get("c_weekly", 0))
     ck(coins(c, ("weekly",)) + 9900 <= coins(c) <= coins(c, ("weekly",)) + 10100, "casual TapCoins a day with the weekly: %.0f" % coins(c))
     per_draw = c.get("c_draws", 0) / c["draws"]
-    ck(8 <= per_draw <= 15, "draws pay about 11 TapCoins each by the prize table: %.1f" % per_draw)
+    ck(30 <= per_draw <= 46, "draws pay about 38 TapCoins each over a new Album's 8 weeks: %.1f" % per_draw)
     ck(c.get("c_jar", 0) == 0, "a casual Jar never overflows: %.1f" % c.get("c_jar", 0))
     # heavy with every weekly source: about 13.5 draws a day, about 1.4x casual (was 4 to 8 times the pouches)
     ck(12.8 <= h["draws"] <= 14.2, "heavy draws a day: %.2f" % h["draws"])
