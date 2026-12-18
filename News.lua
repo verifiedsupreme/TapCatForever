@@ -145,6 +145,8 @@ function TCF:ShowNewsPopup(n)
   self.newsPopup = self.newsPopup or createPopup(self.window, P)
   self.newsPopup.newsVersion = n.version
   self:FitNewsPopup()
+  -- (the welcome back card waits until this is closed: WelcomeBack.lua)
+  if self.AwayYield then self:AwayYield() end
   self.newsPopup:Show()
 end
 
@@ -284,7 +286,8 @@ end
 function TCF.UpdateLineText(n)
   local h = tostring(n.highlight or ""):gsub("%s+$", "")
   if h ~= "" and not h:find("[%.%?]$") then h = h .. "." end
-  return string.format("TapCatForever %s is here: %s Type /tcf news or open the window to see what's new.", n.version, h)
+  -- (TCF:Chat starts the line with the addon's name)
+  return string.format("Version %s is out. %s Type /tcf news or open the window to see what's new.", n.version, h)
 end
 function TCF:CheckUpdateLine()
   local db = self.db
