@@ -30,6 +30,7 @@ TCF.COOK_RECIPES = {
   { "d_snapper", "Longjaw Mud Snapper",  "INV_Misc_Fish_04", { "longjaw", "mildspice" },                  50,  "mining",  0.25, 30,  "A muddy snapper, lightly spiced." },
   { "d_saltsnapper", "Salt-Crusted Snapper", "INV_Misc_Fish_04", { "longjaw", "mn_salt", "mn_salt" },     60,  "xp",      0.12, 60,  "A mud snapper baked in a crust of rock salt from the mine." },   -- (1.9.0) Rock Salt from the mine
   { "d_stew",    "Westfall Stew",        "INV_Misc_Food_15", { "boarmeat", "mildspice", "wolfmeat" },     75,  "hp",      0.10, 30,  "Two kinds of meat in one pot." },
+  { "d_deviate", "Savory Deviate Delight", "INV_Misc_Fish_10", { "deviate", "mildspice" },               85,  "fishing", 0.50, 60,  "A strange fish that bites anywhere, lightly spiced." },   -- (1.9.1) an Angler's Find
   { "d_egg",     "Herb Baked Egg",       "INV_Misc_Food_57", { "egg", "peacebloom" },                     90,  "garden",  0.25, 60,  "An egg and a flower." },
   { "d_raptor",  "Roast Raptor",         "INV_Misc_Food_06", { "hotspice", "raptor" },                    150, "dmg",     0.08, 30,  "A raptor steak with a bit of heat." },
   { "d_saltjerky", "Salted Raptor Jerky", "INV_Misc_Food_06", { "mn_salt", "mn_salt", "raptor" },         160, "hp",      0.12, 60,  "A raptor steak and a good deal of rock salt from the mine." },   -- (1.9.0) two Rock Salt, so no spiced dish is cooked by mistake
@@ -37,6 +38,7 @@ TCF.COOK_RECIPES = {
   { "d_chili",   "Dragonbreath Chili",   "INV_Misc_Food_49", { "hotspice", "kingsblood", "mystery" },     200, "dmg",     0.15, 60,  "Mysterious meat, a royal herb and fire." },
   { "d_soup",    "Nightfin Soup",        "INV_Drink_17",     { "mageroyal", "nightfin" },                 225, "mining",  0.50, 60,  "A Feralas fish with a mage's herb." },
   { "d_omelet",  "Monster Omelet",       "INV_Misc_Food_34", { "egg", "egg", "hotspice" },                225, "hp",      0.20, 60,  "Lots of eggs. Spicy." },
+  { "d_squid",   "Grilled Squid",        "INV_Misc_Fish_13", { "hotspice", "wintersquid" },               240, "dmg",     0.12, 60,  "A squid from the cold seas, with heat." },   -- (1.9.1) an Angler's Find
   { "d_salmon",  "Smoked Sagefish",      "INV_Misc_Fish_21", { "sungrass", "whitescale" },                250, "xp",      0.25, 60,  "Salmon from Azshara smoked over a sunny herb." },
   { "d_mightfish","Mightfish Steak",     "INV_Misc_Fish_36", { "dreamfoil", "eel", "hotspice" },          275, "all",     0.20, 120, "An eel, a dreamy herb and spice." },
   { "d_feast",   "Pinchy's Luxury Feast","INV_Misc_Food_64", { "lotus", "mystery", "pinchy" },            300, "fishing", 2.00, 120, "Something only a wish could provide." },
@@ -183,8 +185,13 @@ function TCF:CookKnown(key, auto)
     end
   end
   for alt, n in pairs(stand) do s.mats[alt] = (s.mats[alt] or 0) - n end
+  -- (1.9.1) a fish's Bag price goes into the dish (Fishing.lua TCF:MatBankTake), so a dish sells for at least
+  -- what its fish would have
+  local carried = 0
+  if self.MatBankTake then for k, n in pairs(need) do carried = carried + self:MatBankTake(k, n, s) end end
   for k, n in pairs(need) do s.mats[k] = max(0, (s.mats[k] or 0) - n) end
   s.mats[key] = (s.mats[key] or 0) + 1
+  if carried > 0 then self:MatBankAdd(key, carried, 1, s) end
   if not auto then self.db.stats.dishesCooked = (self.db.stats.dishesCooked or 0) + 1 end   -- (1.7.17) not the sous-chef's
   self:ProfSkillUp("cooking", r.teach or r[5])
   return true

@@ -1170,6 +1170,22 @@ def ui_bobber():
     a.paint(R(20, 26, 43, 27), color=(30, 24, 36))
     save("ui_bobber", a)
 
+def ui_fish_bits():
+    """(1.9.1) the dock: the Perfect ring around the bobber (white, tinted gold in game) and the Tastyfish
+    Bobber, a little orange fish with white stripes (Riggle's Fishing Contest, 5 wins)."""
+    a = Layer()
+    a.paint(E(32, 32, 30, 15) - E(32, 32, 25, 11), color=(255, 255, 255))
+    a.paint(E(32, 32, 27.5, 13) - E(32, 32, 26, 12), color=(200, 200, 200))
+    save("ui_ring", a, outline=False)
+    a = Layer()
+    body = E(30, 26, 15, 10)
+    tail = P([(42, 26), (55, 16), (52, 26), (55, 36)])
+    a.paint(body | tail, color=(240, 120, 40))
+    a.paint((R(24, 14, 27, 38) | R(34, 14, 36, 38)) & body, color=(250, 245, 235))
+    a.paint(E(22, 24, 2.2, 2.2), color=(30, 24, 36))
+    a.paint(R(29, 6, 30, 16), color=(90, 70, 50))
+    save("ui_bobber_fish", a)
+
 def mob_shadow():
     """Last-resort enemy picture: a shadowy pixel monster with glowing eyes (64x64)."""
     a = Layer()
@@ -1204,7 +1220,7 @@ def main():
     for side in "LR":
         paw(True, side); paw(False, side)
     for k in ("normal", "blink", "happy", "focus", "sparkle"): face(k)
-    mob_shadow(); ui_bobber()
+    mob_shadow(); ui_bobber(); ui_fish_bits()
     patterns(); head_items(); chest_items(); back_items(); weapons(); offhands(); accessories(); race_accessories(); skins(); ui_bits()
 
     count = 0

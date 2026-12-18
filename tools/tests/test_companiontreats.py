@@ -30,7 +30,15 @@ def check(seed, load_addon):
       ck(TB.smallfish.fond == 1 and TB.whitescale.fond == 10 and TB.eel.fond == 9, "fish 1 to 10")
       ck(TB.d_wolf.fond == 5 and TB.d_mightfish.fond == 50 and TB.d_soup.fond >= 30 and TB.d_soup.fond <= 45, "dishes 5 to 50")
       ck(TB.d_feast.fond == 200 and TB.pinchy.fond == 1000 and TB.boot == nil, "Feast 200, Mr. Pinchy 1,000, no boots")
-      ck(#T.TREATS == 26, "26 treats (with the 1.9.0 salted dishes): " .. #T.TREATS)
+      ck(#T.TREATS == 33, "33 treats (with the 1.9.0 salted dishes and the 1.9.1 hand catches and dishes): " .. #T.TREATS)
+      -- (1.9.1) the hand-only catches; the trophy fish are rare; nobody's favourite changed
+      ck(TB.tastyfish.fond == 12 and TB.deviate.fond == 15 and TB.wintersquid.fond == 25 and TB.ironjaw.fond == 300 and TB.crafty.fond == 300, "the 1.9.1 fish treats")
+      ck(TB.ironjaw.rare and TB.crafty.rare and not TB.deviate.rare, "Old Ironjaw and Old Crafty ask before feeding")
+      ck(TB.d_deviate and TB.d_squid and TB.d_deviate.fond >= 5 and TB.d_squid.fond <= 50, "the two new dishes are treats")
+      for _, k in ipairs({ "orange", "calico", "tabby", "black", "spectral", "lion", "bombay", "darkmoon", "frostsaber", "nightsaber" }) do
+        local fav = T.CompanionFavourite(k)
+        ck(fav ~= "tastyfish" and fav ~= "deviate" and fav ~= "wintersquid" and fav ~= "ironjaw" and fav ~= "crafty" and fav ~= "d_deviate" and fav ~= "d_squid", "no 1.9.1 favourite for " .. k)
+      end
       for _, t in ipairs(T.TREATS) do ck(T.MAT_BY_KEY[t.key], "a treat is a real material: " .. t.key) end
       -- the hearts: rising, 60,000 for all ten
       local H, last, lastStep = T.FONDNESS_HEARTS, 0, 0

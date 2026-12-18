@@ -40,7 +40,7 @@
       hand speed.
 
   python3 tools/trade_sim.py --renown [--good | --casual] [--hours H] [--days D] [--click C] [--k K] [--step S] [--trace]
-                            [--monument SHARE] [--montrace]
+                            [--monument SHARE] [--montrace] [--fish]
       (1.8.0) How fast Renown grows for one cat that plays the whole business: the hand tool clicked
       whenever it is ready on the spot that pays most per click (a glint or rich spot first, the
       stash when one turns up, never during a patrol), the next hand tool upgrade (TCF:ToolUpgrade:
@@ -60,6 +60,11 @@
       days, 4 s a day after that.
       The investigation behind 1.8.0's Renown fix used this model (hand tool clicks were most of
       the Trade Gold, so a balance run without them is far too slow).
+      (1.9.1) Auto fishing is on in every run (the cat fishes by itself once Fishing is learned).
+      --fish: the player also fishes at the best open spot, hires and upgrades Pip the Fishing Buddy
+      whenever it can (checked with the other buying), and sells the fish Pip doesn't need next. Prints
+      what auto fishing and Pip paid (and the fish sold) as a share of all Trade Gold earned, and the
+      day each Pip level was bought. Fishing by hand is not played (see notes/1.9.1/fishing.md).
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -357,7 +362,7 @@ return table.concat(out, "\n")
 RENOWN = r'''
 local P = _SIMP
 local TCF = TapCatForever
-local hours, days, K, click, step, trace, monShare, monTrace = ...
+local hours, days, K, click, step, trace, monShare, monTrace, fish = ...
 -- quiet and fast (P.start does the rest)
 TCF.ShowLootReveal = function() end
 TCF.AwardChest = function() end
@@ -376,8 +381,35 @@ local simT, lastSale, cg0 = 0, 0, 0
 local cookTotal, cookRun
 local PERKS = { "sharptools", "glints", "keeneye", "helpers", "orders", "rested", "masterwork" }
 
+-- (1.9.1) fishing: what auto fishing and Pip paid, and (--fish) the fish sold and Pip's levels
+local fishGold, fishSold, pipDay = 0, 0, {}
+if TCF.CatchFish then
+  local baseCatch = TCF.CatchFish
+  TCF.CatchFish = function(self, who, ...)
+    local ps = self:ProfState()
+    local l0 = ps.lifetime
+    local a, b, c, d = baseCatch(self, who, ...)
+    if who then fishGold = fishGold + (ps.lifetime - l0) end
+    return a, b, c, d
+  end
+end
+local function tendFishing()
+  if not (fish and TCF.FishState and TCF:ProfUnlocked("fishing")) then return end
+  for i = #TCF.FISHING_SPOTS, 1, -1 do if TCF:SetFishingSpot(i) then break end end
+  local nx = TCF:BuddyNext()
+  if nx and TCF:BuyBuddy() then pipDay[nx.level] = simT end
+  nx = TCF:BuddyNext()
+  for _, sp in ipairs(TCF.FISHING_SPOTS) do
+    for _, k in ipairs(sp.fish) do
+      local keep = (nx and nx.fish == k) and nx.n or 0
+      local n = math.floor((s.mats[k] or 0) - keep)
+      if n > 0 then local l0 = s.lifetime; TCF:SellMat(k, n); fishSold = fishSold + (s.lifetime - l0) end
+    end
+  end
+end
 local monLife = 0
 local function buyAll()
+  tendFishing()
   for _, u in ipairs(TCF.UPGRADES[fam]) do if not s.upgrades[u.id] and u.cost <= s.gold then TCF:BuyUpgrade(u.id) end end
   for i = 1, NSPOT do if ops[i].n > 0 and not ops[i].mgr then TCF:HireForeman(fam, i) end end
   for guard = 1, 200 do
@@ -489,6 +521,13 @@ for d = 1, days do
   end
 end
 local function day(t) return t and string.format("day %.1f", t / 86400) or "not reached" end
+if TCF.CatchFish then
+  local lv = {}
+  for i = 1, #(TCF.BUDDY_LEVELS or {}) do lv[i] = string.format("%d %s", i, day(pipDay[i])) end
+  out[#out + 1] = string.format("  Auto fishing%s paid %s (%.1f%% of all earned)%s%s", fish and " and Pip" or "", TCF.FormatBig(fishGold),
+    100 * fishGold / math.max(1, s.lifetime), fish and string.format(", the fish sold %s (%.1f%%)", TCF.FormatBig(fishSold), 100 * fishSold / math.max(1, s.lifetime)) or "",
+    fish and (", Pip level " .. table.concat(lv, ", level ")) or "")
+end
 out[#out + 1] = string.format("  Cooking (%s): earned in total %s, earned in one run %s", TCF.FormatBig(TCF.PROF_BY_KEY.cooking.gold), day(cookTotal), day(cookRun))
 out[#out + 1] = string.format("  %d clicks by hand (%d on glints, %d on rich spots), %d stashes", stats.clicks, stats.glints, stats.rich, stats.stash)
 if TCF.MonumentState then
@@ -585,7 +624,7 @@ def run_renown(argv):
     print("Renown pace (%s player): one cat, %.1f h online a day for %d days, clicking %.0f%% of it, selling when a sale gives %.2f x its Renown:"
           % ("casual" if casual else "good", hours, days, click * 100, k))
     sys.stdout.flush()
-    print(f(hours, days, k, click, step, "--trace" in argv, mon, "--montrace" in argv))
+    print(f(hours, days, k, click, step, "--trace" in argv, mon, "--montrace" in argv, "--fish" in argv))
     return 0
 
 
