@@ -679,7 +679,7 @@ TCF.UI.Builders.shop = function(page, win)
   local faireCard = U.FaireShopCard and U.FaireShopCard(cv, 14 + #shopChests * 180, -50)
   local gearPct = floor((TCF.CHEST_GEAR_CHANCE or 0.9) * 100 + 0.5)  -- same odds as TCF:OpenChest
   local freeText = Text(cv, "GameFontHighlightSmall", nil, "LEFT"); freeText:SetPoint("TOPLEFT", 16, -298); freeText:SetWidth(528)
-  freeText:SetText("|cffffd100Free chests:|r the weekly quest, levels, zone clears, expeditions and every 5th Adventure drop give chests. Daily quests, fighting and fishing pay Prize Tickets. Chests hold gear (" .. gearPct .. "%) or a cosmetic (" .. (100 - gearPct) .. "%); Dungeon Chests and Raider's Hoards only gear. Real WoW dungeons give looks instead: their cosmetic set and companion cat.")
+  freeText:SetText("|cffffd100Free chests:|r the weekly quest, levels, zone clears, expeditions and every 5th Adventure drop give chests. Daily quests, fighting and fishing pay Prize Tickets. Chests hold gear (" .. gearPct .. "%) or a cosmetic (" .. (100 - gearPct) .. "%); Dungeon Chests and Raider's Hoards only gear. Real WoW dungeons give looks: their cosmetic set and companion cat. Real raid bosses give a Raider's Hoard once a week.")
   local bagRow = Panel(cv, 532, 56, 0.92); bagRow:SetPoint("TOPLEFT", 14, -368)
   Tint(bagRow, 0.85, 0.65, 0.3, 0.06)
   local bagIcon = bagRow:CreateTexture(nil, "ARTWORK"); bagIcon:SetSize(36, 36); bagIcon:SetPoint("LEFT", 12, 0)

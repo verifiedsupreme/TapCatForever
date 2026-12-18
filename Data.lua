@@ -750,7 +750,8 @@ TCF.CHESTS = {
     weights = { 0, 25, 67, 8, 0 },  gearOnly = true, dungeonLoot = true, coins = { tiny = { 6, 16 }, big = { 160, 300 } },
     desc = "Dungeon boss gear near your level. Mostly Rare, some Uncommon, a little Epic." },
   -- raid-only: never sold (no cost), always gear (gearOnly): Epic boss loot from the raids the
-  -- cat has reached in Adventure (raidLoot), and now and then a real Legendary
+  -- cat has reached in Adventure (raidLoot), and now and then a real Legendary. Comes from Adventure
+  -- raids, raid expeditions and (1.9.1) every real WoW raid boss, once a week each (Dungeons.lua)
   { key = "raid",   name = "Raider's Hoard",         plural = "Raider's Hoards",                       icon = "INV_Box_03",
     weights = { 0, 0, 0, 1, 0 },    legendary = 0.01, gearOnly = true, raidLoot = true, coins = { tiny = { 10, 30 }, big = { 300, 600 } },
     desc = "Epic raid boss gear. A small chance of a real Legendary." },

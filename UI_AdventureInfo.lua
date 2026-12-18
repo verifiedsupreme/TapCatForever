@@ -27,7 +27,7 @@ local GUIDE = {
     "|cffffd100The Ticket Jar|r: idle rewards (fighting, expeditions, fishing buddies, companion presents) share a Jar of 30 Prize Tickets a day for your whole account. Once it is full they pay " .. TCF.FAIRE.JAR_OVERFLOW_COINS .. " TapCoins each instead. 10 tickets buy a draw from Sayge's Darkmoon Deck.\n\n" ..
     "|cffffd100Small finds|r: regular enemies now and then drop plain gear, cloth and meat.\n\n" ..
     "|cffffd100Farming|r: later kills of a boss have a small chance to drop its loot again, at most about 0.3% a kill for a piece, and most are under 0.1% a kill. Bosses and loot shows each chance; press Farm to stay on a boss until the piece drops.\n\n" ..
-    "Some bosses also drop cat skins and effects (Cosmetic only)." },
+    "Some bosses also drop cat skins and effects (Cosmetic only). Outside Adventure, every raid boss you defeat in real WoW gives a Raider's Hoard once a week." },
 }
 
 local ROWS = 9

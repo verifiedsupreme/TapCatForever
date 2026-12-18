@@ -3,8 +3,9 @@
 -- under the stats, so it never covers the tabs, the page or the What's new strip. Three short
 -- lines: where you are, which boss finishes the run and what that gives (1.7.12: the dungeon's set
 -- and companion; 1.7.17 hotfix: only the last boss finishes it), the bosses killed this run and a
--- hint when real bosses there have rewards; the details are in its tooltip. It updates while the
--- window is open and hides outside instances.
+-- hint when real bosses there have rewards; the details are in its tooltip. (1.9.1) In a raid it also
+-- says every boss gives a Raider's Hoard once a week, and how many this raid has left for this character
+-- this week (Dungeons.lua). It updates while the window is open and hides outside instances.
 local ADDON, TCF = ...
 
 -- (1.7.12) what finishing this place gives: its cosmetic set and companion cat (RealDungeons.lua)
@@ -55,6 +56,16 @@ function TCF:DungeonBannerLines()
     if run.rewarded then progress = progress .. " Finished." end
   end
   if progress then lines[#lines + 1] = progress end
+  -- (1.9.1) a raid: every boss gives this character a Raider's Hoard once a week (Dungeons.lua)
+  if raid then
+    lines[#lines + 1] = "Every boss here gives you a Raider's Hoard, once a week for each boss on each character."
+    local h = self.RaidHoardsHere and self:RaidHoardsHere(here)
+    if h and #h.left > 0 then
+      lines[#lines + 1] = "Raider's Hoards still waiting this week: " .. table.concat(h.left, ", ") .. "."
+    elseif h then
+      lines[#lines + 1] = "You have this week's Raider's Hoard from every boss here. More after the weekly reset."
+    end
+  end
   -- real boss rewards here that this character doesn't have yet
   local parts = {}
   for _, b in ipairs(self.RealBossesIn and self:RealBossesIn(here.name) or {}) do
@@ -108,6 +119,14 @@ function TCF:DungeonBannerShort()
   if run and run.id == here.id and not run.leftAt then
     if run.rewarded then l2 = "Finished. Well done." end
     l3 = string.format("Bosses this run: %d.", run.bosses or 0)
+  end
+  -- (1.9.1) the Raider's Hoards this raid has left for you this week
+  local h = raid and self.RaidHoardsHere and self:RaidHoardsHere(here)
+  if h then
+    local total = #h.left + #h.got
+    local s = string.format("Raider's Hoards this week: %d/%d.", #h.got, total)
+    if l3 and #l3 + 1 + #s > 52 then s = string.format("Hoards this week: %d/%d.", #h.got, total) end
+    l3 = (l3 and (l3 .. " ") or "") .. s
   end
   local _, nRewards = self:DungeonBannerLines()
   if (nRewards or 0) > 0 then
