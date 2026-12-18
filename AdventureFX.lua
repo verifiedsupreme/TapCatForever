@@ -333,7 +333,8 @@ function FX:Ability(info)
   if not fx then return true end
   local sprite, mode = fx[1], fx[2]
   local ab
-  for _, a in ipairs(TCF.ABILITIES[info.class] or {}) do if a.key == info.key then ab = a; break end end
+  -- (1.9.1) the rank the cat trained: a longer stun or dot shows longer
+  for _, a in ipairs(TCF.ABILITIES[info.class] and TCF:AbilityLive(info.class) or {}) do if a.key == info.key then ab = a; break end end
   local dur = ab and ab.dur or 0
   local onEnemy = ENEMY_KINDS[info.kind]
   local impact, aura = 0, 0

@@ -1,6 +1,6 @@
 -- TapCatForever: class achievements. Next to the account-wide achievements (Data.lua, Core.lua),
 -- every class's cat has its own set: levels, Adventure zones, dungeons and raids cleared, every
--- ability learned, a full set of Rare or Epic gear worn, crafting skill and crafted gear worn,
+-- ability learned (and, 1.9.1, trained to its highest rank), a full set of Rare or Epic gear worn, crafting skill and crafted gear worn,
 -- expeditions and party expeditions.
 --
 -- Each class earns each one once per account (db.classAch[class][id] = time, shared by every
@@ -39,7 +39,10 @@ TCF.CLASS_ACHIEVEMENTS = {
   { id = "c_dungall",  name = "Every Dungeon Door",    stat = "dungeons",   goal = "all", coins = 40, chest = "dungeon", icon = "INV_Misc_Key_10" },
   { id = "c_raid1",    name = "Raid Debut",            stat = "raids",      goal = 1,  coins = 30, chest = "raid",    icon = "INV_Misc_Key_14" },
   { id = "c_raidall",  name = "Raid Conqueror",        stat = "raids",      goal = "all", coins = 60, chest = "raid", icon = "Spell_Shadow_AbominationExplosion" },
-  { id = "c_abil",     name = "Fully Trained",         stat = "abilities",  goal = "all", coins = 25, chest = "strong", icon = "INV_Misc_Book_09" },
+  -- (1.9.1) c_abil was "Fully Trained" until 1.9.1: learning every ability no longer means fully trained
+  { id = "c_abil",     name = "Every Trick in the Book", stat = "abilities", goal = "all", coins = 25, chest = "strong", icon = "INV_Misc_Book_09" },
+  -- (1.9.1) 5 TapCoins keeps a class's achievements at 800 TapCoins in all; the Heroic Cache is the reward
+  { id = "c_ranks",    name = "Trained to the Whiskers", stat = "ranks",    goal = "all", coins = 5,  chest = "heroic", icon = "INV_Misc_Book_11" },
   { id = "c_blue",     name = "Dressed in Blue",       stat = "rareSet",    goal = 9,  coins = 20, chest = "strong",  icon = "INV_Chest_Chain" },
   { id = "c_epic",     name = "Purple Through and Through", stat = "epicSet", goal = 9, coins = 50, chest = "heroic", icon = "INV_Chest_Plate09" },
   { id = "c_craft150", name = "Handy Paws",            stat = "craftSkill", goal = 150, coins = 15, chest = "pouch",  icon = "Trade_BlackSmithing" },
@@ -58,6 +61,7 @@ local DESC = {
   dungeons = "Clear %s Adventure dungeons.",
   raids = "Clear %s Adventure raids.",
   abilities = "Learn every ability of this class.",
+  ranks = "Train every ability of this class to its highest rank.",
   rareSet = "Wear Rare or better gear on head, shoulders, chest, wrists, hands, waist, legs, feet and main hand.",
   epicSet = "Wear Epic gear on head, shoulders, chest, wrists, hands, waist, legs, feet and main hand.",
   craftSkill = "Reach %s skill in this cat's crafting profession.",
@@ -101,7 +105,7 @@ end
 -- the goal as a number ("all" goals depend on the class or the tier data)
 function TCF:ClassAchGoal(a, class)
   if a.goal ~= "all" then return a.goal end
-  if a.stat == "abilities" then
+  if a.stat == "abilities" or a.stat == "ranks" then
     local list = TCF.ABILITIES and TCF.ABILITIES[class or self.db.class]
     return list and #list or 1
   end
@@ -190,6 +194,13 @@ function TCF:ClassStatRaw(stat, class, cache)
     local n = 0
     for _, ab in ipairs(TCF.ABILITIES and TCF.ABILITIES[class] or {}) do
       if cd.abilities and cd.abilities[ab.key] == true then n = n + 1 end
+    end
+    return n
+  elseif stat == "ranks" then
+    -- (1.9.1) learned abilities at their highest rank (one with a single rank counts once learned)
+    local n = 0
+    for _, ab in ipairs(TCF.ABILITIES and TCF.ABILITIES[class] or {}) do
+      if self.AbilityRank and ab.ranks and self:AbilityRank(class, ab.key) >= #ab.ranks then n = n + 1 end
     end
     return n
   elseif stat == "rareSet" or stat == "epicSet" then

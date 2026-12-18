@@ -274,6 +274,7 @@ function TCF:InitDB()
     cd.xp = cd.xp or 0
     cd.gear = cd.gear or {}
     cd.abilities = cd.abilities or {}
+    if type(cd.abilityRanks) ~= "table" then cd.abilityRanks = {} end   -- (1.9.1) ranks 2 and up (Abilities.lua)
     cd.adv = cd.adv or {}
     local adv = cd.adv
     adv.tier = adv.tier or 1
@@ -630,6 +631,8 @@ function TCF:LevelUp(class)
     chest = nil
     self:Print(string.format("Your %s cat reached |cffffd100level %d|r.%s |cff999999(Your account already got this level's rewards for a %s.)|r", cl.name, cd.level, top, cl.name))
   end
+  -- (1.9.1) the ranks and abilities that open at exactly this level (Abilities.lua)
+  if self.AbilityLevelNotice then self:AbilityLevelNotice(class, cd.level) end
   if self.cat and class == db.class then self.cat:Celebrate("Level " .. cd.level, 1, 0.82, 0.1) end
   self:PlaySound("level")
   if chest then self:AwardChest(chest, "Level " .. cd.level, nil, class, cd.level) end
