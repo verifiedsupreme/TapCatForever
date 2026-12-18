@@ -1128,12 +1128,15 @@ function TCF:AwardChest(key, source, force, class, level)
   -- (1.9.1) a chest always gets its notice (under the window, or over the cat) and makes the Treasure Bag
   -- button glow until the bag is opened (UI.lua); force is no longer needed for that
   self.db.chestGlow = true
+  local kind = self.noticeKind
+  self.noticeKind = "chest"   -- (the welcome back card's Chests row counts it: WelcomeBack.lua)
   if class ~= self.db.class then
     local cl = TCF.CLASS_BY_KEY[class]
     self:Print(string.format("%s: your %s cat earned %s |c%s%s|r%s. It waits in that cat's Treasure Bag.", source or "Reward", cl and cl.name or class, art, hex, ch.name, lvText), true)
   else
     self:Print(string.format("%s: you earned %s |c%s%s|r%s. Open it from your Treasure Bag.", source or "Reward", art, hex, ch.name, lvText), true)
   end
+  self.noticeKind = kind
   self:PlaySound("loot")
   self:MarkDirty()
   self:RefreshAll()
@@ -1891,6 +1894,7 @@ function TCF:CheckDaily()
   -- (1.9.1) at login it goes on the welcome back card; a new day that starts while you play gets a notice
   if self.awayCapture and self.AwayAdd then
     self:Print(line)
+    self.awayDailyLine = line   -- (shown on screen after all when this login brings no card)
     -- (a card not seen yet from an earlier day: the newest streak only)
     local was = self.db.away and self.db.away.rows and self.db.away.rows.daily
     if was then was.lines = {} end

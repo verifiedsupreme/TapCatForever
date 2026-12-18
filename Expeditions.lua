@@ -311,6 +311,8 @@ local function card(self, row, line) return self.AwayAdd and self:AwayAdd("exped
 function TCF:ExpeditionsTick(atLogin)
   local db = self.db
   if not db or not db.expeditions then return end
+  -- (the timer waits for the login catch-up, which hands this its own atLogin call: WelcomeBack.lua)
+  if not atLogin and self.AwayLoginEnd and not self.awayReady then return end
   local now = time()
   local active = db.expeditions.active
   local i = 1
@@ -332,7 +334,9 @@ function TCF:ExpeditionsTick(atLogin)
         local result = won and "a success" or "it failed"
         -- on the card (at login, or after a long while with the window closed); a notice while you play
         if sent then
-          card(self, row, string.format("%s came home (%s) and set out again.", name, result))
+          -- (nothing to claim: its button opens the page)
+          card(self, { title = row.title, icon = row.icon, open = row.open, button = "Open" },
+            string.format("%s came home (%s) and set out again.", name, result))
         else
           local line = string.format("%s came home (%s). It couldn't go again: %s", name, result, why or "")
           local carded = card(self, row, line)

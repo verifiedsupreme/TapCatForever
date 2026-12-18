@@ -124,7 +124,10 @@ function TCF:FairePouch(kind, source, force, quiet)
   local got, coins = self:AddTickets(n, key, jar)
   local text = self:FaireTicketsText(got, coins, jar)
   if not quiet then
+    local kind = self.noticeKind
+    self.noticeKind = "tickets"   -- (the welcome back card's Ticket Jar row counts them: WelcomeBack.lua)
     self:Print(string.format("%s: %s.", source or "Reward", text), force)
+    self.noticeKind = kind
     self:PlaySound("loot")
     if self.RefreshAll then self:RefreshAll() end
   end

@@ -175,28 +175,33 @@ local function advance(self, dt, offline)
       self:CatchFish(true, bag)
     end
     -- offline catch-up: one line for every chest the buddy fished up, and the Prize Tickets from bottles
+    -- (1.9.1: on the welcome back card, WelcomeBack.lua, each part with its key so the card's Chests and
+    -- Ticket Jar rows don't count it again; a notice only when the card can't take it)
     if bag and next(bag) and not self.tradeQuiet then
-      local parts = {}
+      local parts, words = {}, {}
       for _, ch in ipairs(TCF.CHESTS) do
         if bag[ch.key] then
           -- each chest in its own quality colour, as in the "you earned" line (TCF:AwardChest)
           local col = TCF.RARITY[TCF.ChestQuality(ch)]
           local hex = ch.color or (col and col.hex) or "ff1eff00"
-          parts[#parts + 1] = "|c" .. hex .. ch.name .. "|r x" .. bag[ch.key]
+          parts[#parts + 1] = { n = bag[ch.key], one = ch.name, many = ch.plural or ch.name, color = hex, key = "chest:" .. ch.key }
+          words[#words + 1] = "|c" .. hex .. ch.name .. "|r x" .. TCF.Commas(bag[ch.key])
         end
       end
       local chests = #parts > 0
       if (bag.tickets or 0) > 0 then
-        parts[#parts + 1] = (TCF.FaireTicketsWord and TCF.FaireTicketsWord(bag.tickets) or (bag.tickets .. " Prize Tickets")) .. " for your Ticket Jar"
+        parts[#parts + 1] = { n = bag.tickets, one = "Prize Ticket for your Ticket Jar", many = "Prize Tickets for your Ticket Jar", key = "tickets" }
+        words[#words + 1] = (TCF.FaireTicketsWord and TCF.FaireTicketsWord(bag.tickets) or (TCF.Commas(bag.tickets) .. " Prize Tickets")) .. " for your Ticket Jar"
       end
-      if (bag.coins or 0) > 0 then parts[#parts + 1] = string.format("%s TapCoins (your Ticket Jar was full)", TCF.Commas(bag.coins)) end
+      if (bag.coins or 0) > 0 then
+        parts[#parts + 1] = { n = bag.coins, one = "TapCoin (your Ticket Jar was full)", many = "TapCoins (your Ticket Jar was full)", key = "jarcoins" }
+        words[#words + 1] = string.format("%s TapCoins (your Ticket Jar was full)", TCF.Commas(bag.coins))
+      end
       if #parts > 0 then
-        local text = #parts == 1 and parts[1] or (table.concat(parts, ", ", 1, #parts - 1) .. " and " .. parts[#parts])
-        -- (1.9.1) on the welcome back card (WelcomeBack.lua); a notice only if the card can't take it
-        local line = "Your fishing buddy found " .. text .. "."
         if not (self.AwayAdd and self:AwayAdd("fishing", { title = "Fishing buddy", icon = "Trade_Fishing", open = chests and "bag" or "professions",
-            button = chests and "Bag" or nil }, line)) then
-          self:Print(line .. (chests and " Open the chests from your Treasure Bag." or ""), true)
+            button = chests and "Bag" or nil, lead = "Your fishing buddy found " }, parts)) then
+          local text = #words == 1 and words[1] or (table.concat(words, ", ", 1, #words - 1) .. " and " .. words[#words])
+          self:Print("Your fishing buddy found " .. text .. "." .. (chests and " Open the chests from your Treasure Bag." or ""), true)
         end
       end
     end

@@ -909,6 +909,8 @@ GX.UpdatePrompt = updatePrompt
 function TCF:GroupExpBackCheck(atLogin)
   local g = self.db and self.db.expeditions and self.db.expeditions.group
   if not (g and not g.notified and serverNow() >= g.finish) then return false end
+  -- (the timer waits for the login catch-up, which hands this its own atLogin call: WelcomeBack.lua)
+  if not atLogin and self.AwayLoginEnd and not self.awayReady then return false end
   g.notified = true
   local p = TCF.GroupExpPlace(g.place)
   local name = p and p.name or "?"
