@@ -16,7 +16,7 @@ TCF.AddCosmeticSet({
     ["cos:dm_chest:brass"] = { "k_dm_chest_brass", 224, 292, 154, 164, 0.6016, 0.6406, "anim" },
     ["cos:dm_cape:f"] = { "k_dm_cape_f", 30, 242, 452, 222, 0.8828, 0.8672, "back" },
     ["cos:dm_cape:fuse"] = { "k_dm_cape_fuse", 62, 264, 388, 118, 0.7578, 0.9219, "anim" },
-    ["cos:dm_mallet:f"] = { "k_dm_mallet_f", 294, 136, 172, 376, 0.6719, 0.7344, "weapon" },
+    ["cos:dm_mallet:f"] = { "k_dm_mallet_f", 294, 136, 172, 382, 0.6719, 0.7461, "weapon" },
     ["cos:dm_mallet:studs"] = { "k_dm_mallet_studs", 318, 144, 146, 102, 0.5703, 0.7969, "anim" },
     ["cos:dm_mallet:rag1"] = { "k_dm_mallet_rag1", 356, 354, 60, 70, 0.9375, 0.5469, "anim" },
     ["cos:dm_mallet:rag2"] = { "k_dm_mallet_rag2", 356, 358, 52, 54, 0.8125, 0.8438, "anim" },

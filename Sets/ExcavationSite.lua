@@ -30,9 +30,9 @@ TCF.AddCosmeticSet({
     ["cos:excav_staff:mask"] = { "k_excav_staff_mask", 382, 50, 60, 114, 0.9375, 0.8906, "anim" },
     ["cos:excav_staff:glow"] = { "k_excav_staff_glow", 320, 18, 184, 184, 0.7188, 0.7188, "anim" },
     ["cos:fx_excav_mist:fl1"] = { "k_fx_excav_mist_fl1", 0, 368, 512, 132, 1, 0.5156, "anim" },
-    ["cos:fx_excav_mist:fl2"] = { "k_fx_excav_mist_fl2", 0, 368, 512, 132, 1, 0.5156, "anim" },
-    ["cos:fx_excav_mist:fl3"] = { "k_fx_excav_mist_fl3", 0, 368, 512, 132, 1, 0.5156, "anim" },
-    ["cos:fx_excav_mist:mist"] = { "k_fx_excav_mist_mist", 0, 370, 512, 142, 1, 0.5547, "anim" },
+    ["cos:fx_excav_mist:fl2"] = { "k_fx_excav_mist_fl2", -8, 368, 528, 132, 0.5156, 0.5156, "anim" },
+    ["cos:fx_excav_mist:fl3"] = { "k_fx_excav_mist_fl3", -16, 368, 544, 132, 0.5312, 0.5156, "anim" },
+    ["cos:fx_excav_mist:mist"] = { "k_fx_excav_mist_mist", 0, 370, 512, 164, 1, 0.6406, "anim" },
   },
   pieces = {
     {

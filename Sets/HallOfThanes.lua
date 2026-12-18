@@ -5,7 +5,7 @@ TCF.AddCosmeticSet({
   key = "thanes",
   name = "Hall of Thanes",
   vec = {
-    ["cos:thanes_crown:f"] = { "k_thanes_crown_f", 104, 0, 312, 198, 0.6094, 0.7734, "head" },
+    ["cos:thanes_crown:f"] = { "k_thanes_crown_f", 104, -16, 312, 214, 0.6094, 0.8359, "head" },
     ["cos:thanes_crown:mask"] = { "k_thanes_crown_mask", 108, 96, 304, 98, 0.5938, 0.7656, "anim" },
     ["cos:thanes_crown:grooves"] = { "k_thanes_crown_grooves", 112, 94, 288, 94, 0.5625, 0.7344, "anim" },
     ["cos:thanes_shoulders:f"] = { "k_thanes_shoulders_f", 32, 210, 448, 172, 0.875, 0.6719, "shoulder" },
@@ -16,7 +16,7 @@ TCF.AddCosmeticSet({
     ["cos:thanes_chest:anvil"] = { "k_thanes_chest_anvil", 132, 292, 214, 122, 0.8359, 0.9531, "anim" },
     ["cos:thanes_cape:f"] = { "k_thanes_cape_f", 46, 242, 418, 236, 0.8164, 0.9219, "back" },
     ["cos:thanes_cape:hem"] = { "k_thanes_cape_hem", 18, 378, 472, 108, 0.9219, 0.8438, "anim" },
-    ["cos:thanes_hammer:f"] = { "k_thanes_hammer_f", 294, 96, 206, 416, 0.8047, 0.8125, "weapon" },
+    ["cos:thanes_hammer:f"] = { "k_thanes_hammer_f", 294, 96, 206, 428, 0.8047, 0.8359, "weapon" },
     ["cos:thanes_hammer:fl1"] = { "k_thanes_hammer_fl1", 336, 96, 130, 94, 0.5078, 0.7344, "anim" },
     ["cos:thanes_hammer:fl2"] = { "k_thanes_hammer_fl2", 332, 90, 134, 102, 0.5234, 0.7969, "anim" },
     ["cos:thanes_hammer:fl3"] = { "k_thanes_hammer_fl3", 330, 100, 132, 88, 0.5156, 0.6875, "anim" },
@@ -24,7 +24,7 @@ TCF.AddCosmeticSet({
     ["cos:fx_thanes_vigil:fl1"] = { "k_fx_thanes_vigil_fl1", 0, 2, 272, 462, 0.5312, 0.9023, "anim" },
     ["cos:fx_thanes_vigil:fl2"] = { "k_fx_thanes_vigil_fl2", 0, 10, 272, 460, 0.5312, 0.8984, "anim" },
     ["cos:fx_thanes_vigil:fl3"] = { "k_fx_thanes_vigil_fl3", 0, 2, 272, 458, 0.5312, 0.8945, "anim" },
-    ["cos:fx_thanes_vigil:candles"] = { "k_fx_thanes_vigil_candles", 6, 366, 500, 146, 0.9766, 0.5703, "anim" },
+    ["cos:fx_thanes_vigil:candles"] = { "k_fx_thanes_vigil_candles", 6, 366, 500, 150, 0.9766, 0.5859, "anim" },
   },
   pieces = {
     {

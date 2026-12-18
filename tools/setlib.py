@@ -6,8 +6,9 @@ A set file defines SET (see tools/sets/README.md) and ends with `if __name__ == 
                                           for the old pixel cat) and Sets/<Lua>.lua
   python3 tools/sets/<set>.py --out DIR   writes the same into DIR (DIR/v, DIR/<Lua>.lua), for previews
 Everything is drawn in the 256-unit cosmetics canvas of tools/vector_items.py (the cat's body
-space; head pieces in head space with HEAD), rendered with Chromium (tools/render_svg.js), cropped
-and placed on the 512-unit canvas of CatVector.lua. Main drawings get the cel shading; animation
+space; head pieces in head space with HEAD), rendered with Chromium (tools/render_svg.js) with room
+around the square (tools/catcanvas.py: a drawing may reach past it), cropped and placed on the 512-unit
+canvas of CatVector.lua. Main drawings get the cel shading; animation
 layers (flipbook frames, glows, masks) don't unless they ask for it.
 """
 import argparse, os, shutil, subprocess, sys, tempfile
@@ -16,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import vector_items as V
+import catcanvas
 from make_art import write_tga
 
 # drawing helpers for set files
@@ -52,20 +54,13 @@ def lua(v, ind=""):
     raise TypeError(v)
 
 def emit(png, tex_path):
-    """crop to the drawing, pad to powers of two, write a TGA; returns (x, y, w, h, u, v) in the 512 canvas"""
-    im = Image.open(png).convert("RGBA")
-    bb = im.getbbox()
-    if not bb: return None
-    x0, y0, x1, y1 = bb
-    w, h = x1 - x0, y1 - y0
-    tw, th = pow2(w), pow2(h)
-    c = Image.new("RGBA", (tw, th), (0, 0, 0, 0)); c.paste(im.crop(bb), (0, 0))
-    write_tga(c, tex_path)
-    return (x0 * 2, y0 * 2, w * 2, h * 2, w / tw, h / th)
+    """crop to the drawing, pad to powers of two, write a TGA; returns (x, y, w, h, u, v) in the 512 canvas
+    (1.9.1: x and y are negative or past 512 for a drawing that reaches outside the 256 square)"""
+    return catcanvas.emit(png, tex_path, 1)
 
 def pixel_fallback(png, path):
-    """the old pixel cat's 64x64 texture: the drawing shrunk from the 256 canvas"""
-    im = Image.open(png).convert("RGBA").resize((64, 64), Image.LANCZOS)
+    """the old pixel cat's 64x64 texture: the drawing's 256 square shrunk"""
+    im = catcanvas.square(png, 1).resize((64, 64), Image.LANCZOS)
     write_tga(im, path)
 
 def glow_fallback(col, path, shape="ring"):
@@ -108,7 +103,7 @@ def build(SET, out=None, work=None):
             if isinstance(body, tuple): body, cel = body
             open(os.path.join(work, "%s__%s.svg" % (art, name)), "w").write(V.svg(body, cel=cel))
             jobs.append((art, name, "anim"))
-    subprocess.check_call(["node", os.path.join(HERE, "render_svg.js"), work, "256"])
+    catcanvas.render(work, 1)
     # (1.8.0) a tap or pet effect piece: "sprites", small drawings in a 64-unit box, become the burst
     # sprites Art/v/t_<art>.tga (and t_<art>_2.tga ... for more than one; the item then lists them in arts)
     sprite_work = os.path.join(work, "sprites")

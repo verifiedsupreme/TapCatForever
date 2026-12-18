@@ -13,7 +13,7 @@ TCF.AddCosmeticSet({
     ["cos:thpros_shoulders:fl2"] = { "k_thpros_shoulders_fl2", 32, 304, 48, 100, 0.75, 0.7812, "anim" },
     ["cos:thpros_shoulders:fl3"] = { "k_thpros_shoulders_fl3", 20, 304, 52, 100, 0.8125, 0.7812, "anim" },
     ["cos:thpros_shoulders:fl4"] = { "k_thpros_shoulders_fl4", 32, 304, 48, 100, 0.75, 0.7812, "anim" },
-    ["cos:thpros_shoulders:glow"] = { "k_thpros_shoulders_glow", 0, 316, 116, 116, 0.9062, 0.9062, "anim" },
+    ["cos:thpros_shoulders:glow"] = { "k_thpros_shoulders_glow", -4, 316, 120, 116, 0.9375, 0.9062, "anim" },
     ["cos:thpros_chest:f"] = { "k_thpros_chest_f", 112, 250, 320, 216, 0.625, 0.8438, "chest" },
     ["cos:thpros_chest:brass"] = { "k_thpros_chest_brass", 192, 284, 128, 174, 1, 0.6797, "anim" },
     ["cos:thpros_cape:f"] = { "k_thpros_cape_f", 54, 238, 404, 222, 0.7891, 0.8672, "back" },

@@ -42,7 +42,7 @@ subprocess.check_call(["node", os.path.join(HERE, "render_svg.js"), WORK, "1024"
 
 # cat pieces from the game art
 V = {}
-for m in re.finditer(r'V\["([^"]+)"\]=\{"([^"]+)",(\d+),(\d+),(\d+),(\d+),([\d.]+),([\d.]+),"(\w+)"\}', open(os.path.join(ROOT, "VectorData.lua")).read()):
+for m in re.finditer(r'V\["([^"]+)"\]=\{"([^"]+)",(-?\d+),(-?\d+),(\d+),(\d+),([\d.]+),([\d.]+),"(\w+)"\}', open(os.path.join(ROOT, "VectorData.lua")).read()):
     k, t, x, y, w, h, u, v, kind = m.groups(); V[k] = (t, int(x), int(y), int(w), int(h), float(u), float(v))
 S, OX, OY = 2 * 0.86, 2 * 36, 2 * 26   # cat canvas (512) -> logo (1024)
 def piece(key, col=None):

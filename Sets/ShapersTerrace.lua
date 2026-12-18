@@ -17,13 +17,13 @@ TCF.AddCosmeticSet({
     ["cos:shapers_chest:heart"] = { "k_shapers_chest_heart", 194, 330, 124, 124, 0.9688, 0.9688, "anim" },
     ["cos:shapers_cape:f"] = { "k_shapers_cape_f", 20, 240, 472, 230, 0.9219, 0.8984, "back" },
     ["cos:shapers_cape:shards"] = { "k_shapers_cape_shards", 50, 266, 412, 166, 0.8047, 0.6484, "anim" },
-    ["cos:shapers_hammer:f"] = { "k_shapers_hammer_f", 288, 64, 218, 448, 0.8516, 0.875, "weapon" },
-    ["cos:shapers_hammer:fl1"] = { "k_shapers_hammer_fl1", 466, 48, 46, 146, 0.7188, 0.5703, "anim" },
-    ["cos:shapers_hammer:fl2"] = { "k_shapers_hammer_fl2", 434, 6, 78, 166, 0.6094, 0.6484, "anim" },
-    ["cos:shapers_hammer:fl3"] = { "k_shapers_hammer_fl3", 422, 0, 90, 250, 0.7031, 0.9766, "anim" },
+    ["cos:shapers_hammer:f"] = { "k_shapers_hammer_f", 288, 64, 218, 474, 0.8516, 0.9258, "weapon" },
+    ["cos:shapers_hammer:fl1"] = { "k_shapers_hammer_fl1", 466, 44, 114, 164, 0.8906, 0.6406, "anim" },
+    ["cos:shapers_hammer:fl2"] = { "k_shapers_hammer_fl2", 434, 6, 142, 178, 0.5547, 0.6953, "anim" },
+    ["cos:shapers_hammer:fl3"] = { "k_shapers_hammer_fl3", 422, 0, 142, 250, 0.5547, 0.9766, "anim" },
     ["cos:shapers_hammer:glow"] = { "k_shapers_hammer_glow", 370, 72, 126, 128, 0.9844, 1, "anim" },
     ["cos:fx_shapers_aura:ring"] = { "k_fx_shapers_aura_ring", 8, 422, 496, 84, 0.9688, 0.6562, "anim" },
-    ["cos:fx_shapers_aura:base"] = { "k_fx_shapers_aura_base", 0, 418, 512, 92, 1, 0.7188, "anim" },
+    ["cos:fx_shapers_aura:base"] = { "k_fx_shapers_aura_base", -2, 418, 516, 92, 0.5039, 0.7188, "anim" },
   },
   pieces = {
     {

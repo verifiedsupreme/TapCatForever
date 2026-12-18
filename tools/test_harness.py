@@ -3743,7 +3743,7 @@ TEST = r'''
 def check_capes_art():
     import re as _re, json
     V = {}
-    for m in _re.finditer(r'V\["([^"]+)"\]=\{"([^"]+)",(\d+),(\d+),(\d+),(\d+),[\d.]+,[\d.]+,"(\w+)"\}', open(os.path.join(ROOT, "VectorData.lua")).read()):
+    for m in _re.finditer(r'V\["([^"]+)"\]=\{"([^"]+)",(-?\d+),(-?\d+),(\d+),(\d+),[\d.]+,[\d.]+,"(\w+)"\}', open(os.path.join(ROOT, "VectorData.lua")).read()):
         k, t, x, y, w, h, kind = m.groups(); V[k] = (t, int(x), int(y), int(w), int(h), kind)
     specs = [l.strip() for l in open(os.path.join(ROOT, "tools", "item_specs", "back.txt")) if l.strip() and not l.startswith("#")]
     keys = json.load(open(os.path.join(ROOT, "tools", "item_specs", "groups.json")))["back"]

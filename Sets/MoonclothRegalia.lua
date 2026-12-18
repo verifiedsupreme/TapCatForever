@@ -23,7 +23,7 @@ TCF.AddCosmeticSet({
     ["cos:moonreg_cape:f"] = { "k_moonreg_cape_f", 54, 234, 404, 258, 0.7891, 0.5039, "back" },
     ["cos:moonreg_cape:mask"] = { "k_moonreg_cape_mask", 60, 248, 392, 206, 0.7656, 0.8047, "anim" },
     ["cos:moonreg_cape:glow"] = { "k_moonreg_cape_glow", 40, 220, 432, 290, 0.8438, 0.5664, "anim" },
-    ["cos:moonreg_weapon:f"] = { "k_moonreg_weapon_f", 294, 50, 188, 462, 0.7344, 0.9023, "weapon" },
+    ["cos:moonreg_weapon:f"] = { "k_moonreg_weapon_f", 294, 50, 188, 472, 0.7344, 0.9219, "weapon" },
     ["cos:moonreg_weapon:fl1"] = { "k_moonreg_weapon_fl1", 332, 4, 172, 172, 0.6719, 0.6719, "anim" },
     ["cos:moonreg_weapon:fl2"] = { "k_moonreg_weapon_fl2", 336, 10, 162, 162, 0.6328, 0.6328, "anim" },
     ["cos:moonreg_weapon:fl3"] = { "k_moonreg_weapon_fl3", 344, 18, 146, 146, 0.5703, 0.5703, "anim" },
@@ -34,7 +34,7 @@ TCF.AddCosmeticSet({
     ["cos:moonreg_aura:fl2"] = { "k_moonreg_aura_fl2", 20, 22, 472, 468, 0.9219, 0.9141, "anim" },
     ["cos:moonreg_aura:fl3"] = { "k_moonreg_aura_fl3", 26, 26, 460, 460, 0.8984, 0.8984, "anim" },
     ["cos:moonreg_aura:fl4"] = { "k_moonreg_aura_fl4", 26, 28, 460, 456, 0.8984, 0.8906, "anim" },
-    ["cos:moonreg_aura:halo"] = { "k_moonreg_aura_halo", 0, 0, 512, 512, 1, 1, "anim" },
+    ["cos:moonreg_aura:halo"] = { "k_moonreg_aura_halo", -4, -4, 520, 520, 0.5078, 0.5078, "anim" },
     ["cos:moonreg_aura:mote"] = { "k_moonreg_aura_mote", 2, 36, 68, 64, 0.5312, 1, "anim" },
   },
   pieces = {

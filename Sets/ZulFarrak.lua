@@ -21,7 +21,7 @@ TCF.AddCosmeticSet({
     ["cos:zf_cape:fl1"] = { "k_zf_cape_fl1", 12, 270, 486, 170, 0.9492, 0.6641, "anim" },
     ["cos:zf_cape:fl2"] = { "k_zf_cape_fl2", 12, 270, 478, 172, 0.9336, 0.6719, "anim" },
     ["cos:zf_cape:fl3"] = { "k_zf_cape_fl3", 18, 270, 478, 170, 0.9336, 0.6641, "anim" },
-    ["cos:zf_staff:f"] = { "k_zf_staff_f", 296, 82, 182, 430, 0.7109, 0.8398, "weapon" },
+    ["cos:zf_staff:f"] = { "k_zf_staff_f", 296, 82, 182, 444, 0.7109, 0.8672, "weapon" },
     ["cos:zf_staff:fl1"] = { "k_zf_staff_fl1", 346, 82, 118, 118, 0.9219, 0.9219, "anim" },
     ["cos:zf_staff:fl2"] = { "k_zf_staff_fl2", 344, 84, 120, 114, 0.9375, 0.8906, "anim" },
     ["cos:zf_staff:fl3"] = { "k_zf_staff_fl3", 344, 88, 122, 106, 0.9531, 0.8281, "anim" },
