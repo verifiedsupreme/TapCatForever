@@ -141,7 +141,7 @@ def check(seed, load_addon):
     ck(r.whyChat == 0 and r.whyShown == 1, "a click that didn't work is a notice, not chat")
     ck(r.nShown >= 1, "notices are on screen")
     # 4. where a notice goes: under the window when it is open, over the cat when it is closed,
-    #    nowhere on screen with "Popups on cat" off (the log and the chat setting still get it)
+    #    at the top of the screen with "Popups on cat" off or the cat hidden
     r = lua.execute(r'''
       local T = TapCatForever
       local out = {}
@@ -158,7 +158,7 @@ def check(seed, load_addon):
       out.short, out.long = T.NoticeLife("Short."), T.NoticeLife(string.rep("A long notice with many words. ", 8))
       return out
     ''')
-    ck(r.open == "window" and r.closed == "cat" and r.nopop is None and r.hidden == "top",
+    ck(r.open == "window" and r.closed == "cat" and r.nopop == "top" and r.hidden == "top",
        "places: %s %s %s %s" % (r.open, r.closed, r.nopop, r.hidden))
     ck(r.n == 3, "three at a time: %d" % r.n)
     ck(r.short == 4 + 6 / 25 and r.long == 9, "a short notice stays 4 seconds, a long one 9: %s %s" % (r.short, r.long))

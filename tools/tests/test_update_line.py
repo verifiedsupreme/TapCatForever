@@ -1,6 +1,6 @@
 # 1.9.1: the one chat line after an update (News.lua, TCF:CheckUpdateLine). The first login on a version
-# whose What's new entry (NewsData.lua) has a highlight prints one line in chat: "TapCatForever 1.9.1 is
-# here: <the highlight> Type /tcf news or open the window to see what's new." An x.y and an x.y.z version
+# whose What's new entry (NewsData.lua) has a highlight prints one line in chat: "TapCatForever: Version
+# 1.9.1 is out. <the highlight> Type /tcf news or open the window to see what's new." An x.y and an x.y.z version
 # count the same, as long as that exact version has a highlight; a small fix without one stays quiet.
 # Once per version for the whole account; brand-new players get the welcome tour instead.
 # Run on its own:  python3 tools/tests/test_update_line.py [seed]
@@ -27,7 +27,7 @@ def check(seed, load_addon):
         _fire("PLAYER_LOGIN")
         local lines = {}
         for i = c0 + 1, #_chat do
-          if _chat[i]:find("is here:", 1, true) then lines[#lines + 1] = _chat[i] end
+          if _chat[i]:find("is out.", 1, true) then lines[#lines + 1] = _chat[i] end
         end
         return lines
       end
@@ -55,12 +55,12 @@ def check(seed, load_addon):
       return out
     ''')
     ck(r.n1 == 1 and r.n1b == 0 and r.told == "1.9.1", "once for 1.9.1 (%s, %s, %s)" % (r.n1, r.n1b, r.told))
-    want = ("TapCatForever 1.9.1 is here: Welcome back: one card with everything your cats did while you were away, "
+    want = ("Version 1.9.1 is out. Welcome back: one card with everything your cats did while you were away, "
             "and a quieter chat. Type /tcf news or open the window to see what's new.")
     ck(r.line1 == "|cffffb84dTapCat|r|cffffffffForever|r: " + want, "the line: %s" % r.line1)
     ck("!" not in r.line1 and "—" not in r.line1, "plain words")
     ck(r.n2 == 0, "a version without a highlight stays quiet")
-    ck(r.n3 == 1 and "TapCatForever 1.10.0 is here: Something big. Type /tcf news" in r.line3, "1.10.0 gets its own line: %s" % r.line3)
+    ck(r.n3 == 1 and r.line3.endswith(": Version 1.10.0 is out. Something big. Type /tcf news or open the window to see what's new.") and r.line3.count("TapCat") == 1, "1.10.0 gets its own line: %s" % r.line3)
     ck(r.n4 == 0, "an unknown version stays quiet")
     ck(r.notes, "/tcf news opens the patch notes")
     # a brand-new player: no line, and none later for the same version
@@ -72,11 +72,11 @@ def check(seed, load_addon):
       local c0 = #_chat
       _fire("ADDON_LOADED", "TapCatForever"); _fire("PLAYER_LOGIN")
       local n = 0
-      for i = c0 + 1, #_chat do if _chat[i]:find("is here:", 1, true) then n = n + 1 end end
+      for i = c0 + 1, #_chat do if _chat[i]:find("is out.", 1, true) then n = n + 1 end end
       local told = T.db.updateTold
       T.db.welcomed = true; T.db.taps = 10
       _fire("PLAYER_LOGIN")
-      for i = c0 + 1, #_chat do if _chat[i]:find("is here:", 1, true) then n = n + 1 end end
+      for i = c0 + 1, #_chat do if _chat[i]:find("is out.", 1, true) then n = n + 1 end end
       return { n = n, told = told }
     ''')
     ck(r.n == 0 and r.told == "1.9.1", "a brand-new player gets no line (%d)" % r.n)

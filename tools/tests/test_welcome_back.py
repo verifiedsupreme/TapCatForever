@@ -55,7 +55,11 @@ def check(seed, load_addon):
       local T = TapCatForever
       local c0, s0 = #_chat, #_shown
       local wl0 = T:ProfState("WARRIOR").lifetime
+      local f0 = T:FaireState()
+      local t0, j0 = f0.tickets or 0, f0.stats and f0.stats.jarCoins or 0
       _fire("PLAYER_LOGIN")
+      local f1 = T:FaireState()
+      local dTickets, dCoins = (f1.tickets or 0) - t0, (f1.stats and f1.stats.jarCoins or 0) - j0
       T.FISH_ODDS.buddyTreasure = 0.0015
       local a = T.db.away
       local rows = {}
@@ -64,6 +68,7 @@ def check(seed, load_addon):
       return { chat = #_chat - c0, chatLast = _chat[#_chat], shown = #_shown - s0, shownLast = _shown[#_shown],
                due = a and a.due, rows = table.concat(rows, " "), card = TapCatForeverWelcomeBack ~= nil and TapCatForeverWelcomeBack:IsShown(),
                warrior = T:ProfState("WARRIOR").lifetime > wl0, active = #T.db.expeditions.active,
+               dTickets = dTickets, dCoins = dCoins,
                repSent = T.db.expeditions.active[#T.db.expeditions.active] and T.db.expeditions.active[#T.db.expeditions.active].key }
     ''')
     ck(r.chat == 0, "nothing in chat at login: %s" % r.chatLast)
@@ -73,6 +78,7 @@ def check(seed, load_addon):
     for k in ("daily", "professions", "fishing", "expeditions", "tickets"):
         ck(k in r.rows.split(), "a %s row: %s" % (k, r.rows))
     ck(r.warrior, "the Warrior's helpers worked while away too")
+    dTickets, dCoins = r.dTickets, r.dCoins
     ck(r.active == 2 and r.repSent == "westfall", "the Repeat trip went again at login, the other waits to be claimed (%d, %s)" % (r.active, r.repSent))
     # 2. the window opens: the card, with its rows in order, plain words and numbers with commas
     r = lua.execute(r'''
@@ -97,14 +103,24 @@ def check(seed, load_addon):
     rows, texts, btns = lst(r.rows), lst(r.texts), lst(r.btns)
     ck(r.shown and r.title == "Welcome back" and r.veil, "the card shows over a dimmed window")
     ck("8 hours" in r.sub, "says how long: %s" % r.sub)
-    ck(rows[0] == "Daily treat" and rows.index("Professions") < rows.index("Fishing buddy") < rows.index("Expeditions") < rows.index("Ticket Jar"),
+    ck(rows[0] == "Daily treat" and rows.index("Professions") < rows.index("Fishing buddy") < rows.index("Expeditions"),
        "rows in order: %r" % rows)
     by = dict(zip(rows, texts))
     ck("Trade Gold" in by["Professions"] and "Mage" in by["Professions"] and "Warrior" in by["Professions"], "every cat's Trade Gold: %s" % by["Professions"])
     ck(by["Fishing buddy"].startswith("Your fishing buddy found") and "Prize Tickets" in by["Fishing buddy"], "the fishing buddy: %s" % by["Fishing buddy"])
     ck("Scout Elwynn Forest is home" in by["Expeditions"] and "Westfall Bounty Hunt came home" in by["Expeditions"] and "set out again" in by["Expeditions"],
        "expeditions: %s" % by["Expeditions"])
-    ck(by["Ticket Jar"].startswith("Your Ticket Jar filled up: "), "the Ticket Jar: %s" % by["Ticket Jar"])
+    ck(by.get("Ticket Jar", "New in your Ticket Jar: ").startswith("New in your Ticket Jar: "), "the Ticket Jar: %s" % by.get("Ticket Jar"))
+    # nothing counted twice: the fishing buddy's tickets and the Jar's TapCoins are in its own row only,
+    # and the two rows add up to what really went into the Jar
+    def amount(text, word):
+        import re
+        m = re.search(r"([\d,]+) " + word, re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", text or ""))
+        return int(m.group(1).replace(",", "")) if m else 0
+    tk = amount(by["Fishing buddy"], "Prize Ticket") + amount(by.get("Ticket Jar"), "Prize Ticket")
+    co = amount(by["Fishing buddy"], "TapCoin") + amount(by.get("Ticket Jar"), "TapCoin")
+    ck(tk == dTickets and co == dCoins, "the Ticket Jar counted once: %d of %d tickets, %d of %d TapCoins (%s | %s)"
+       % (tk, dTickets, co, dCoins, by["Fishing buddy"], by.get("Ticket Jar")))
     ck(by["Daily treat"].startswith("+") and "TapCoins" in by["Daily treat"] and "streak" in by["Daily treat"], "the daily treat: %s" % by["Daily treat"])
     ck(dict(zip(rows, btns))["Expeditions"] == "Claim", "Expeditions has a Claim button")
     for t in texts + [r.sub]:
@@ -224,7 +240,7 @@ def check(seed, load_addon):
       out.matName = matName
       return out
     ''')
-    ck(r.n == 6 and "And " in r.more, "compact: 6 rows and a line for the rest (%d, %s)" % (r.n, r.more))
+    ck(r.n == 6 and r.more.startswith("More: ") and "/tcf log" not in r.more, "compact: 6 rows and a line for the rest (%d, %s)" % (r.n, r.more))
     ck(r.scale == 1, "compact: its own size")
     ck(r.heldShown == 0 and r.news == "A weekly quest line for the test.", "a login notice waits for the card (%d, %s)" % (r.heldShown, r.news))
     ck(not r.goodsHasMat, "goods a row counts itself stay out of the Goods row (%s)" % r.matName)
@@ -241,9 +257,156 @@ def check(seed, load_addon):
     ''')
     ck(not r.due, "a brand-new player gets no card")
     ck(r.boosts == "awaycard awaynow updateline", "test boosts: %s" % r.boosts)
+    # 9. nothing counted twice: the fishing buddy's chests (Mr. Pinchy), a chest from a weekly quest during the
+    #    catch-up, and Trade Gold another row reports with key = "gold" (auto fishing) are each said once
+    lua3 = load_addon()
+    lua3.execute("_seed = %d; math.randomseed(_seed)" % seed)
+    lua3.execute(SETUP)
+    r = lua3.execute(r"""
+      local T = TapCatForever
+      T.FISH_ODDS.buddyTreasure = 0; T.FISH_ODDS.buddyPinchy = 0.05
+      local function chestsNow()
+        local n = 0
+        for _, cd in ipairs(T.CLASSES) do for _, ch in ipairs(T.CHESTS) do n = n + T:ChestsOf(ch.key, cd.key) end end
+        return n
+      end
+      local c0, m0 = chestsNow(), T:ProfState("MAGE").lifetime
+      local eq, g = T.EnsureQuests, 0
+      T.EnsureQuests = function(self)
+        eq(self)
+        self:AwardChest("strong", "Weekly quest")
+        local l0 = self:ProfState("MAGE").lifetime
+        self:EarnGold(1e15)
+        g = self:ProfState("MAGE").lifetime - l0
+        self:AwayAdd("autofish", { title = "Auto fishing", lead = "Your cat reeled in " }, { { n = g, one = "Trade Gold", gold = true, key = "gold" } })
+      end
+      _fire("PLAYER_LOGIN")
+      T.EnsureQuests = eq
+      local a = T.db.away
+      local names = {}
+      for _, ch in ipairs(T.CHESTS) do names[ch.name] = true end
+      local inRows, fishN = 0, 0
+      for _, key in ipairs({ "chests", "fishing" }) do
+        for _, p in ipairs(a.rows[key] and a.rows[key].parts or {}) do
+          if names[p.one] then inRows = inRows + p.n; if key == "fishing" then fishN = fishN + p.n end end
+        end
+      end
+      local news = a.rows.news and table.concat(a.rows.news.lines, " ") or ""
+      local pr = a.rows.professions
+      return { real = chestsNow() - c0, inRows = inRows, fishChests = fishN > 0, news = news,
+               mageRow = pr and pr.byCat and pr.byCat.MAGE or 0, mageReal = T:ProfState("MAGE").lifetime - m0, g = g }
+    """)
+    ck(r.fishChests and r.real > 1 and r.inRows == r.real, "chests counted once: %d on the card, %d earned" % (r.inRows, r.real))
+    ck("Weekly quest" not in r.news, "a chest's notice from the catch-up is left to the Chests row: %s" % r.news)
+    ck(r.g > 0 and abs((r.mageRow + r.g) - r.mageReal) <= max(1, r.mageReal * 1e-9),
+       "Trade Gold another row reports stays out of Professions (%s + %s vs %s)" % (r.mageRow, r.g, r.mageReal))
+    # 10. a full card (8 tall rows) fits the window; the rows it can't show are named; a popup over the window
+    #     makes the card wait, and a What's new popup after it makes it step aside and come back
+    r = lua3.execute(r"""
+      local T = TapCatForever
+      T.db.away = nil
+      T:ToggleWindow(); T.window.awayWatch.scripts.OnShow(T.window.awayWatch)
+      if TapCatForeverWelcomeBack then TapCatForeverWelcomeBack:Hide() end
+      T.window:Hide(); T.window.awayWatch.scripts.OnHide(T.window.awayWatch)
+      local long = "A long line that takes up most of the row, so that every one of these rows is as tall as it can be with four full lines of words in it, more or less."
+      for i = 1, 10 do T:AwayAdd("tall" .. i, { title = "Tall " .. i, order = 100 + i, open = "professions" }, long) end
+      T.db.away.due = true
+      T.window:Show(); T:AwayWindowOpened()
+      local f = TapCatForeverWelcomeBack
+      local n = 0
+      for _, rf in ipairs(f.rows) do if rf:IsShown() then n = n + 1 end end
+      local out = { n = n, h = f.cardH * f.cardScale, room = (T.window.layoutH or 620) - 2 * T.AWAY_CARD_MARGIN, more = f.more:GetText(),
+                    scale = f.cardScale }
+      f:Hide()
+      -- the Discord invite is up: the card waits, then shows
+      T.window:Hide(); T.window.awayWatch.scripts.OnHide(T.window.awayWatch)
+      T:AwayAdd("x", { title = "Something" }, "Something happened.")
+      T.db.away.due = true
+      T.discordWin = T.discordWin or CreateFrame("Frame")
+      T.discordWin:Show()
+      T.window:Show(); out.waited = T:AwayWindowOpened() and not f:IsShown()
+      T.awayWaiter.scripts.OnUpdate(T.awayWaiter, 1); out.stillWaits = not f:IsShown()
+      T.discordWin:Hide()
+      T.awayWaiter.scripts.OnUpdate(T.awayWaiter, 1); out.after = f:IsShown()
+      -- What's new comes up over it: the card steps aside and comes back when it closes
+      T.newsPopup = T.newsPopup or CreateFrame("Frame")
+      T.newsPopup:Show(); T:AwayYield()
+      out.aside = not f:IsShown()
+      T.newsPopup:Hide()
+      T.awayWaiter:Show(); T.awayWaiter.scripts.OnUpdate(T.awayWaiter, 1); out.back = f:IsShown()
+      f:Hide()
+      -- the window closes while the card waits: it is kept for the next opening
+      T.window:Hide(); T.window.awayWatch.scripts.OnHide(T.window.awayWatch)
+      T:AwayAdd("y", { title = "Something else" }, "Something else happened.")
+      T.db.away.due = true
+      T.discordWin:Show()
+      T.window:Show(); T:AwayWindowOpened()
+      T.window:Hide(); T.window.awayWatch.scripts.OnHide(T.window.awayWatch)
+      T.discordWin:Hide()
+      out.kept = T.db.away ~= nil and T.db.away.due and T.db.away.rows.y ~= nil
+      T.window:Show(); out.later = T:AwayWindowOpened() and f:IsShown()
+      f:Hide()
+      return out
+    """)
+    ck(r.h <= r.room + 0.5, "a full card fits the window: %.0f of %.0f (scale %.2f, %d rows)" % (r.h, r.room, r.scale, r.n))
+    ck(r.more.startswith("More: ") and "Tall" in r.more, "the rows left off are named: %s" % r.more)
+    ck(r.waited and r.stillWaits and r.after, "the card waits for the Discord invite")
+    ck(r.aside and r.back, "the card steps aside for What's new and comes back")
+    ck(r.kept and r.later, "a card that never showed is kept for the next opening")
+    # 11. the heartbeat and the expedition timers wait for the login catch-up; an error in the catch-up's
+    #     sums still ends it; the daily treat at a login with no card shows on screen; a row of Repeat
+    #     trips that went again has nothing to claim
+    lua4 = load_addon(login=False)
+    r = lua4.execute(r"""
+      local T = TapCatForever
+      _fire("ADDON_LOADED", "TapCatForever")
+      T.db.welcomed = true; T.db.taps = 100
+      T.db.awaySeen = time() - 8 * 3600
+      T.awayBeat.scripts.OnUpdate(T.awayBeat, 100)
+      local out = { seenKept = T.db.awaySeen <= time() - 8 * 3600 + 1 }
+      _fire("PLAYER_LOGIN")
+      out.due = T.db.away and T.db.away.due
+      out.ready = T.awayReady
+      -- a /reload on a new day with an error in the sums: the catch-up still ends, the daily treat shows
+      T.db.away = nil
+      T.db.awaySeen = time() - 20
+      T.db.daily.last = ""
+      local cof = T.ChestsOf
+      local s0 = #_shown
+      T:AwayLoginBegin()
+      T:CheckDaily()
+      T.ChestsOf = function() error("test") end
+      T:AwayLoginEnd()
+      T.ChestsOf = cof
+      out.capture = T.awayCapture == nil
+      out.daily = false
+      for i = s0 + 1, #_shown do if _shown[i]:find("Daily treat", 1, true) then out.daily = true end end
+      out.dailyRow = T.db.away and T.db.away.rows.daily ~= nil
+      local s1 = #_shown
+      T:Print("A line after the catch-up.", true)
+      out.after = #_shown == s1 + 1
+      -- a Repeat trip that went again while you play, window closed: its row opens the page, no Claim
+      for _, c in ipairs({ "WARRIOR", "ROGUE", "MAGE" }) do local d = T:CD(c); d.level = math.max(d.level or 1, 20) end
+      T.db.expeditions = { active = {} }
+      assert(T:StartExpedition("elwynn", { "WARRIOR", "ROGUE", "MAGE" }))
+      T.db.expeditions.active[1].rep = true
+      T.db.expeditions.active[1].finish = time() - 1
+      T.db.away = nil
+      if not T.window then T:CreateWindow() end
+      T.window:Hide(); T.window.awayWatch.scripts.OnHide(T.window.awayWatch)
+      T:ExpeditionsTick(false)
+      local ex = T.db.away.rows.expeditions
+      out.btn = ex and ex.button
+      return out
+    """)
+    ck(r.seenKept and r.due and r.ready, "the heartbeat waits for the login catch-up (the card is still due)")
+    ck(r.capture and r.after, "an error in the catch-up's sums still ends it, notices show after")
+    ck(r.daily and not r.dailyRow, "the daily treat at a login with no card shows on screen, once")
+    ck(r.btn == "Open", "a row of Repeat trips that went again has no Claim button (%s)" % r.btn)
     print("welcome back section (a login 8 hours later: nothing in chat or on screen, the card when the window opens with the daily treat, "
           "every cat's Trade Gold, the fishing buddy, expeditions home and a Repeat one sent again, the Ticket Jar; never twice; no card for a "
-          "short stretch or a /reload; a long while with the window closed; AwayAdd for other parts; compact; login notices wait): all checks passed")
+          "short stretch or a /reload; a long while with the window closed; AwayAdd for other parts; compact; login notices wait; nothing counted "
+          "twice; a full card fits; it waits for other popups; the heartbeat waits for the login): all checks passed")
 
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
