@@ -112,7 +112,9 @@ AUTO = r'''
   -- the switch turns it back on from a rest
   T:FishCast(); T:SetFishAuto(true)
   ck(T:FishAutoOn(), "the switch turns auto fishing back on")
-  -- switched on with the line still in the water: it stays on (the ticker doesn't undo the click)
+  -- switched on with the line still in the water: it stays on (the ticker doesn't undo the click); the bite
+  -- is set late so the 2 seconds below always find the bobber waiting (a bite comes 1.5 to 4 seconds in)
+  T.fishRun.biteAt = 99
   f.ap = 0
   T.FishAdvance(T, 1, false); T.FishAdvance(T, 1, false)
   ck(T:FishAutoOn() and T.fishRun.state == "waiting" and f.ap == 2, "switched on during a cast, it stays on and fishes")

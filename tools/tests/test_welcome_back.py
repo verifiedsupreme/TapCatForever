@@ -294,13 +294,17 @@ def check(seed, load_addon):
       end
       local news = a.rows.news and table.concat(a.rows.news.lines, " ") or ""
       local pr = a.rows.professions
-      return { real = chestsNow() - c0, inRows = inRows, fishChests = fishN > 0, news = news,
+      -- (1.9.1, with auto fishing) the Fishing row's own Trade Gold (Mr. Pinchy's wishes, the catches) is
+      -- keyed too, and the row sums it with the test's amount: all of it stays out of Professions
+      local rowGold = 0
+      for _, p in ipairs(a.rows.autofish and a.rows.autofish.parts or {}) do if p.gold then rowGold = rowGold + p.n end end
+      return { real = chestsNow() - c0, inRows = inRows, fishChests = fishN > 0, news = news, rowGold = rowGold,
                mageRow = pr and pr.byCat and pr.byCat.MAGE or 0, mageReal = T:ProfState("MAGE").lifetime - m0, g = g }
     """)
     ck(r.fishChests and r.real > 1 and r.inRows == r.real, "chests counted once: %d on the card, %d earned" % (r.inRows, r.real))
     ck("Weekly quest" not in r.news, "a chest's notice from the catch-up is left to the Chests row: %s" % r.news)
-    ck(r.g > 0 and abs((r.mageRow + r.g) - r.mageReal) <= max(1, r.mageReal * 1e-9),
-       "Trade Gold another row reports stays out of Professions (%s + %s vs %s)" % (r.mageRow, r.g, r.mageReal))
+    ck(r.g > 0 and r.rowGold >= r.g and abs((r.mageRow + r.rowGold) - r.mageReal) <= max(1, r.mageReal * 1e-9),
+       "Trade Gold another row reports stays out of Professions (%s + %s (%s of it the test's) vs %s)" % (r.mageRow, r.rowGold, r.g, r.mageReal))
     # 10. a full card (8 tall rows) fits the window; the rows it can't show are named; a popup over the window
     #     makes the card wait, and a What's new popup after it makes it step aside and come back
     r = lua3.execute(r"""
