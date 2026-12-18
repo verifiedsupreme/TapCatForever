@@ -1,7 +1,8 @@
 -- TapCatForever: notices (1.9.1). What used to go into the chat window shows here instead.
 --  * While the TapCatForever window is open: a slim line under it (under the loot lines, LootToast.lua).
---  * While it is closed: the same line just above the cat on your screen ("Popups on cat" in Settings;
---    with that off, or the cat hidden, it shows at the top of the screen only when the cat is hidden).
+--  * While it is closed: the same line just above the cat on your screen ("Popups on cat" in Settings);
+--    with that off, or the cat hidden, at the top of the screen instead, so a chest earned or a party home
+--    is never only in the log.
 -- At most three at a time, newest on top. Each fades after a few seconds (longer for longer lines);
 -- the mouse over one keeps it, a click puts it away. The same line again counts up (x2) instead of
 -- stacking. A click that didn't work ("why") has an orange edge, everything else a gold one.
@@ -23,14 +24,14 @@ function TCF.NoticeLife(text)
   return min(TCF.NOTICE_LIFE_MAX, TCF.NOTICE_LIFE_MIN + n / 25)
 end
 
--- where the lines go now: "window", "cat", "top" or nil (nowhere: only the log and chat)
+-- where the lines go now: "window", "cat" or "top"
 function TCF:NoticePlace()
   local win = self.window
   if win and win:IsShown() then return "window" end
   local ui = self.db and self.db.ui
   local hud = self.hud
   if ui and ui.shown ~= false and hud and hud:IsShown() then
-    return ui.popups ~= false and "cat" or nil
+    return ui.popups ~= false and "cat" or "top"
   end
   return "top"
 end
