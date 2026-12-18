@@ -697,6 +697,25 @@ local function summary(self, bag)
       found[#found + 1] = "|c" .. hex .. ch.name .. "|r x" .. bag[ch.key]
     end
   end
+  -- (1.9.1) on the welcome back card (WelcomeBack.lua); each part keyed so no other row counts it again
+  if self.AwayAdd then
+    for k, n in pairs(bag.fish or {}) do self:AwayTake(k, n) end   -- the fish are in the cat's mats
+    local parts = { { n = bag.n, one = "fish", many = "fish" } }
+    if (bag.gold or 0) > 0 then parts[#parts + 1] = { n = bag.gold, one = "Trade Gold", gold = true, key = "gold" } end
+    if (bag.pinchy or 0) > 0 then parts[#parts + 1] = { n = bag.pinchy, one = "visit from Mr. Pinchy", many = "visits from Mr. Pinchy" } end
+    if (bag.bottles or 0) > 0 then parts[#parts + 1] = { n = bag.bottles, one = "Message in a Bottle", many = "Messages in a Bottle" } end
+    for _, ch in ipairs(TCF.CHESTS or {}) do
+      if bag[ch.key] then
+        local col = TCF.RARITY[TCF.ChestQuality(ch)]
+        parts[#parts + 1] = { n = bag[ch.key], one = ch.name, many = ch.plural or ch.name, color = ch.color or (col and col.hex), key = "chest:" .. ch.key }
+      end
+    end
+    if (bag.tickets or 0) > 0 then parts[#parts + 1] = { n = bag.tickets, one = "Prize Ticket for your Ticket Jar", many = "Prize Tickets for your Ticket Jar", key = "tickets" } end
+    if (bag.coins or 0) > 0 then parts[#parts + 1] = { n = bag.coins, one = "TapCoin (your Ticket Jar was full)", many = "TapCoins (your Ticket Jar was full)", key = "jarcoins" } end
+    local chests = (bag.chests or 0) > 0
+    if self:AwayAdd("autofish", { title = "Fishing", icon = "Trade_Fishing", open = chests and "bag" or "professions",
+        button = chests and "Bag" or nil, lead = who:gsub("^%l", string.upper) .. " caught " }, parts) then return end
+  end
   local text = string.format("While you were away %s caught %s fish%s for %s Trade Gold", who, TCF.Commas(bag.n),
     #list > 0 and (" (" .. table.concat(list, ", ") .. ")") or "", TCF.FormatBig(bag.gold or 0))
   if #found > 0 then
@@ -706,10 +725,9 @@ local function summary(self, bag)
   if (bag.tickets or 0) > 0 then
     text = text .. " " .. (TCF.FaireTicketsWord and TCF.FaireTicketsWord(bag.tickets) or (bag.tickets .. " Prize Tickets")) .. " went to your Ticket Jar."
   end
-  if (bag.coins or 0) > 0 then text = text .. string.format(" Your Ticket Jar was full, so %d TapCoins instead.", bag.coins) end
+  if (bag.coins or 0) > 0 then text = text .. string.format(" Your Ticket Jar was full, so %s TapCoins instead.", TCF.Commas(bag.coins)) end
   if (bag.chests or 0) > 0 then text = text .. " Open the chests from your Treasure Bag." end
-  self:Print(text)
-  self.fishAwaySaid = true   -- (the professions' own line after it then says "in all": Professions.lua)
+  self:Print(text, true)
 end
 
 local function advance(self, dt, offline)

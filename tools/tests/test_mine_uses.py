@@ -164,7 +164,7 @@ def check(seed, load_addon):
         for _ = 1, held + 2 do sold = sold + (T:SellMat(pot.potion, 1) > 0 and 1 or 0) end
         ck(sold == held - 1 and s.mats[pot.potion] == 1, "selling them all leaves the vial's potion: " .. sold .. " sold, " .. s.mats[pot.potion] .. " left")
         local said = false
-        for _, line in ipairs(_chat) do if line:find("came from Crystal Vials", 1, true) then said = true end end
+        for _, line in ipairs(_notes) do if line:find("came from Crystal Vials", 1, true) then said = true end end
         ck(said, "and says why")
         ck(T:DrinkPotion(pot.potion) and s.mats[pot.potion] == 0 and T:MineMadeHeld(pot.potion, s) == 0, "a vial's potion still drinks")
         s.mats[pot.potion] = p0 + 2

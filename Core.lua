@@ -57,11 +57,41 @@ function TCF.Icon(path, fallback)
   return cached
 end
 
--- The "Chat messages" setting only mutes passive notifications. force = true is for
--- direct replies to the player's own click or command, which must always show.
+-- (1.9.1) Where a message goes. Chat is kept for the few lines that need it (TCF:Chat): replies to
+-- a slash command the player typed, real errors, and the one line after an update (News.lua).
+-- Everything else is a notice (TCF:Notice): a short line under the window, or over the cat while the
+-- window is closed (Notices.lua). The "Copy notices to chat" setting (ui.chat, off by default) also
+-- writes every notice into chat, as the "Chat messages" setting did before.
+-- TCF:Print is the old name, kept for every caller: force = true shows the notice on screen (a reply
+-- to the player's click, or news worth a look); without it the notice is only kept in the log
+-- (/tcf log) and copied to chat with that setting on.
+TCF.CHAT_PREFIX = "|cffffb84dTapCat|r|cffffffffForever|r: "
+function TCF:Chat(msg)
+  DEFAULT_CHAT_FRAME:AddMessage(TCF.CHAT_PREFIX .. tostring(msg))
+end
+
+-- the last notices, for /tcf log (in memory only)
+TCF.NOTICE_LOG_MAX = 40
+TCF.noticeLog = TCF.noticeLog or {}
+-- how: "show" (on screen), "why" (on screen, a click that didn't work), "quiet" (log and chat setting only)
+function TCF:Notice(msg, how)
+  if msg == nil or msg == "" then return end
+  msg = tostring(msg)
+  how = how or "show"
+  if self.awaySilent then how = "quiet" end   -- (a Repeat expedition claimed at login: the card says it)
+  -- during the login catch-up a notice waits for the welcome back card (WelcomeBack.lua)
+  local held = how ~= "quiet" and self.awayCapture and self.AwayHoldNotice and self:AwayHoldNotice(msg, how)
+  local log = TCF.noticeLog
+  log[#log + 1] = msg
+  if #log > TCF.NOTICE_LOG_MAX then table.remove(log, 1) end
+  if TCF.noticeTap then TCF.noticeTap(msg, held and "held" or how) end   -- the test harness listens here
+  if self.db and self.db.ui and self.db.ui.chat then self:Chat(msg) end
+  if how == "quiet" or held then return end
+  if self.ShowNotice then self:ShowNotice(msg, how) end
+end
+
 function TCF:Print(msg, force)
-  if not force and self.db and not self.db.ui.chat then return end
-  DEFAULT_CHAT_FRAME:AddMessage("|cffffb84dTapCat|r|cffffffffForever|r: " .. msg)
+  return self:Notice(msg, force and "show" or "quiet")
 end
 
 function TCF:PlaySound(kind)
@@ -1075,9 +1105,9 @@ function TCF:InitChests(char)
   if char then char.keys = setmetatable({}, keysMeta) end
 end
 
--- Puts an unopened chest in a cat's Treasure Bag, stamped with that cat's level. force = true
--- prints the chat line even with chat messages off (only for a reward the player earned by their own
--- hand, such as joining the leaderboard, or a real raid boss kill like the real dungeon reward lines).
+-- Puts an unopened chest in a cat's Treasure Bag, stamped with that cat's level. force: kept for its callers
+-- (a reward the player earned by their own hand, such as joining the leaderboard, or a real raid boss kill);
+-- since 1.9.1 a chest's notice always shows and the Treasure Bag glows (notes/1.9.1/qol.md).
 -- class: the cat it goes to (default: TCF:ChestOwner), level: its stamp (default: that cat's level).
 function TCF:AwardChest(key, source, force, class, level)
   -- (1.8.0) the Cat Treat Pouch no longer drops: anything that still asks for one pays Prize Tickets
@@ -1098,12 +1128,18 @@ function TCF:AwardChest(key, source, force, class, level)
   local col = TCF.RARITY[TCF.ChestQuality(ch)]
   local hex = ch.color or (col and col.hex) or "ff1eff00"
   local art = ch.name:find("^[AEIOUaeiou]") and "an" or "a"
+  -- (1.9.1) a chest always gets its notice (under the window, or over the cat) and makes the Treasure Bag
+  -- button glow until the bag is opened (UI.lua); force is no longer needed for that
+  self.db.chestGlow = true
+  local kind = self.noticeKind
+  self.noticeKind = "chest"   -- (the welcome back card's Chests row counts it: WelcomeBack.lua)
   if class ~= self.db.class then
     local cl = TCF.CLASS_BY_KEY[class]
-    self:Print(string.format("%s: your %s cat earned %s |c%s%s|r%s. It waits in that cat's Treasure Bag.", source or "Reward", cl and cl.name or class, art, hex, ch.name, lvText), force)
+    self:Print(string.format("%s: your %s cat earned %s |c%s%s|r%s. It waits in that cat's Treasure Bag.", source or "Reward", cl and cl.name or class, art, hex, ch.name, lvText), true)
   else
-    self:Print(string.format("%s: you earned %s |c%s%s|r%s. Open it from your Treasure Bag.", source or "Reward", art, hex, ch.name, lvText), force)
+    self:Print(string.format("%s: you earned %s |c%s%s|r%s. Open it from your Treasure Bag.", source or "Reward", art, hex, ch.name, lvText), true)
   end
+  self.noticeKind = kind
   self:PlaySound("loot")
   self:MarkDirty()
   self:RefreshAll()
@@ -1857,7 +1893,19 @@ function TCF:CheckDaily()
   d.last = t
   local bonus = TCF.DailyTreat(d.streak)
   self:AddCoins(bonus)
-  self:Print(string.format("Daily treat: +%d TapCoins (streak: %d day%s).", bonus, d.streak, d.streak == 1 and "" or "s"))
+  local line = string.format("Daily treat: +%s TapCoins (streak: %d day%s).", TCF.Commas(bonus), d.streak, d.streak == 1 and "" or "s")
+  -- (1.9.1) at login it goes on the welcome back card; a new day that starts while you play gets a notice
+  if self.awayCapture and self.AwayAdd then
+    self:Print(line)
+    self.awayDailyLine = line   -- (shown on screen after all when this login brings no card)
+    -- (a card not seen yet from an earlier day: the newest streak only)
+    local was = self.db.away and self.db.away.rows and self.db.away.rows.daily
+    if was then was.lines = {} end
+    self:AwayAdd("daily", { title = "Daily treat", icon = "INV_Misc_Food_15", lead = "+" },
+      { { n = bonus, one = "TapCoin", many = "TapCoins" }, string.format("Your streak is %d day%s.", d.streak, d.streak == 1 and "" or "s") })
+  else
+    self:Print(line, true)
+  end
 end
 
 ---------------------------------------------------------------- stats & achievements
@@ -2091,6 +2139,8 @@ ev:SetScript("OnEvent", function(_, event, a1)
     TCF:CreateMinimapButton()
     TCF:RegisterSettingsPanel()
     TCF:SetupKeyboard()
+    -- (1.9.1) what happens from here to the end of the login code is counted for the welcome back card
+    if TCF.AwayLoginBegin then TCF:AwayLoginBegin() end
     TCF:CheckDaily()
     TCF:EnsureQuests()
     TCF:ProfessionsTick(true)
@@ -2193,6 +2243,15 @@ function TCF:TestCheat(kind)
 end
 
 ---------------------------------------------------------------- slash commands
+TCF.SLASH_HELP = "/tapcat - open window | bag | mine | companions | welcome | news | log | show | hide | toggle | lock | unlock | reset | scale <0.3-3> | stats"
+-- /tcf log: the last notices in chat (a reply to the command, so always shown)
+function TCF:ChatNoticeLog()
+  local log = TCF.noticeLog or {}
+  if #log == 0 then self:Chat("Nothing to show yet. Notices from this session show here."); return end
+  local from = math.max(1, #log - 14)
+  self:Chat(string.format("The last %d notices:", #log - from + 1))
+  for i = from, #log do self:Chat(log[i]) end
+end
 SLASH_TAPCATFOREVER1 = "/tapcat"
 SLASH_TAPCATFOREVER2 = "/tcf"
 SlashCmdList.TAPCATFOREVER = function(msg)
@@ -2203,9 +2262,9 @@ SlashCmdList.TAPCATFOREVER = function(msg)
   elseif cmd == "show" then ui.shown = true; TCF.hud:ApplySettings()
   elseif cmd == "hide" then ui.shown = false; TCF.hud:ApplySettings()
   elseif cmd == "toggle" then ui.shown = not ui.shown; TCF.hud:ApplySettings()
-  elseif cmd == "lock" then ui.locked = true; TCF.hud:ApplySettings(); TCF:Print("Cat locked.", true)
-  elseif cmd == "unlock" then ui.locked = false; TCF.hud:ApplySettings(); TCF:Print("Cat unlocked - drag to move.", true)
-  elseif cmd == "reset" then TCF.hud:ResetPosition(); TCF:Print("Position reset.", true)
+  elseif cmd == "lock" then ui.locked = true; TCF.hud:ApplySettings(); TCF:Chat("Cat locked.")
+  elseif cmd == "unlock" then ui.locked = false; TCF.hud:ApplySettings(); TCF:Chat("Cat unlocked. Drag it to move it.")
+  elseif cmd == "reset" then TCF.hud:ResetPosition(); TCF:Chat("Position reset.")
   elseif cmd == "scale" and tonumber(arg) then
     ui.scale = max(0.3, min(3, tonumber(arg))); TCF.hud:ApplySettings()
   elseif cmd == "bag" then TCF:ToggleBag()
@@ -2218,26 +2277,29 @@ SlashCmdList.TAPCATFOREVER = function(msg)
   elseif cmd == "testmode" then
     -- on any other character it can only be turned off (a save from before 1.7.0 may have it on)
     if not isDevCharacter() and not ui.testMode then
-      TCF:Print("/tapcat - open window | bag | mine | companions | welcome | show | hide | toggle | lock | unlock | reset | scale <0.3-3> | stats", true)
+      TCF:Chat(TCF.SLASH_HELP)
       return
     end
     ui.testMode = not ui.testMode
     if not ui.testMode and TCF.PartyTestClear then TCF:PartyTestClear() end
-    TCF:Print(ui.testMode and "Test mode ON: shortcuts are in Settings." or "Test mode off.", true)
+    TCF:Chat(ui.testMode and "Test mode ON: shortcuts are in Settings." or "Test mode off.")
     if TCF.window and TCF.window:IsShown() then TCF.window:Refresh() end
   elseif cmd == "name" then
     -- (1.6.0) what the addon knows about your name, for checking the party row and casino games
     local n = UnitName and UnitName("player")
     local readable = type(n) == "string" and not TCF.IsSecret(n) and n ~= ""
-    TCF:Print(string.format("The game %s addons read your name. Name learned from your own messages: %s. Saves are kept under: %s.",
+    TCF:Chat(string.format("The game %s addons read your name. Name learned from your own messages: %s. Saves are kept under: %s.",
       readable and "lets" or "doesn't let", TCF.SelfSender or "not yet (join a group with a friend)",
-      readable and "your character" or "a shared save for this realm"), true)
+      readable and "your character" or "a shared save for this realm"))
   elseif cmd == "stats" then
     local n, total = TCF:CountOwned()
-    TCF:Print(string.format("Level %d (%s), %s lifetime taps, %s TapCoins, %d/%d cosmetics.",
-      TCF:CD().level, TCF:GetTitle(), TCF.Commas(TCF.db.taps), TCF.Commas(TCF.db.coins), n, total), true)
+    TCF:Chat(string.format("Level %d (%s), %s lifetime taps, %s TapCoins, %s/%s cosmetics.",
+      TCF:CD().level, TCF:GetTitle(), TCF.Commas(TCF.db.taps), TCF.Commas(TCF.db.coins), TCF.Commas(n), TCF.Commas(total)))
+  elseif cmd == "log" or cmd == "notices" then
+    -- (1.9.1) the last notices, for anything that went by too fast on screen
+    TCF:ChatNoticeLog()
   else
-    TCF:Print("/tapcat - open window | bag | mine | companions | welcome | show | hide | toggle | lock | unlock | reset | scale <0.3-3> | stats", true)
+    TCF:Chat(TCF.SLASH_HELP)
   end
 end
 

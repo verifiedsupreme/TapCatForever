@@ -133,7 +133,7 @@ function TCF:CreateDyeVatWindow()
   f.cost = Text(f, "GameFontHighlightSmall", nil, "LEFT"); f.cost:SetPoint("TOPLEFT", px, -124 - 2 * GRID - 34); f.cost:SetWidth(W - px - 24)
   f.apply = Button(f, "Apply dye", 110, 24, function()
     local ok, why = TCF:ApplyDye(f.slot, f.sel1 and f.sel1.key, f.sel2 and f.sel2.key)
-    if not ok and why then TCF:Print(why, true) end
+    if not ok and why then TCF:Notice(why, "why") end
     f:Refresh()
   end)
   f.apply:SetPoint("TOPLEFT", px, -124 - 2 * GRID - 60)
@@ -145,7 +145,7 @@ function TCF:CreateDyeVatWindow()
   end)
   f.wash = Button(f, "Wash out", 100, 24, function()
     local ok, why = TCF:WashDye(f.slot)
-    if not ok and why then TCF:Print(why, true) end
+    if not ok and why then TCF:Notice(why, "why") end
     f.sel1, f.sel2 = nil, nil
     f:Refresh()
   end)
@@ -169,7 +169,7 @@ function TCF:CreateDyeVatWindow()
   vat.desc:SetHeight(42); vat.desc:SetJustifyV("TOP")
   vat.buy = Button(vat, "Buy", 120, 24, function()
     local ok, why = TCF:BuyDyeVat()
-    if not ok and why then TCF:Print(why, true) end
+    if not ok and why then TCF:Notice(why, "why") end
     f:Refresh()
   end)
   vat.buy:SetPoint("RIGHT", -12, 0)

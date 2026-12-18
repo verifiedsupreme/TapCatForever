@@ -79,7 +79,7 @@ function TCF.UI.GuardedRefresh(draw)
     local ok, err = pcall(draw, ...)
     if not ok and not reported then
       reported = true
-      TCF:Print("The Professions page hit a problem: " .. tostring(err) .. ". Please send this line to the developer (/tcf feedback).", true)
+      TCF:Chat("The Professions page hit a problem: " .. tostring(err) .. ". Please send this line to the developer (/tcf feedback).")
     end
   end
 end
@@ -1219,7 +1219,7 @@ TCF.UI.Builders.professions = function(page, win)
     local SHORT = { smallfish = "Smallfish", blackmouth = "Blackmouth", rockscale = "Rockscale Cod", sunscale = "Sunscale", whitescale = "Whitescale" }
     local pipBtn = Button(pipRow, "Upgrade", 86, 24, function()
       local ok, why = TCF:BuyBuddy()
-      if not ok and why then TCF:Print(why, true) end
+      if not ok and why then TCF:Notice(why, "why") end
       win:Refresh()
     end)
     pipBtn:SetPoint("RIGHT", -5, 0)
@@ -1804,7 +1804,7 @@ TCF.UI.Builders.professions = function(page, win)
     r.drink = Button(r, "Drink", 58, 22, function()
       if r.recipe and (r.recipe.potion or r.recipe.ward) then
         local ok, why = TCF:DrinkPotion(r.recipe.potion or r.recipe.ward)
-        if not ok and why then TCF:Print(why) end
+        if not ok and why then TCF:Notice(why, "why") end
         win:Refresh()
       end
     end)
@@ -2106,7 +2106,7 @@ TCF.UI.Builders.professions = function(page, win)
   for k, p in ipairs(TCF.RENOWN_PERKS) do
     local b = Button(renView, "", 258, 22, function()
       local ok, why = TCF:BuyRenownPerk(p.key)
-      if not ok and why then TCF:Print(why) end
+      if not ok and why then TCF:Notice(why, "why") end
       win:Refresh()
     end)
     b:SetPoint("TOPLEFT", 12 + ((k - 1) % 2) * 264, -284 - floor((k - 1) / 2) * 25)
@@ -2158,7 +2158,7 @@ TCF.UI.Builders.professions = function(page, win)
       local sp = gSpec.btns[k].spec
       if not sp then return end
       local ok, why = TCF:ChooseSpec(sp.key)
-      if not ok and why then TCF:Print(why, true) end
+      if not ok and why then TCF:Notice(why, "why") end
       win:Refresh()
     end)
     b:SetPoint("LEFT", 8 + (k - 1) * 174, 0)
@@ -2179,7 +2179,7 @@ TCF.UI.Builders.professions = function(page, win)
   gDaily.text = Text(gDaily, "GameFontHighlightSmall", nil, "LEFT"); gDaily.text:SetPoint("LEFT", 48, 0); gDaily.text:SetWidth(370)
   gDaily.btn = Button(gDaily, "Make", 96, 24, function()
     local ok, why = TCF:DailyCraft()
-    if not ok and why then TCF:Print(why, true) end
+    if not ok and why then TCF:Notice(why, "why") end
     win:Refresh()
   end)
   gDaily.btn:SetPoint("RIGHT", -8, 0)
@@ -2195,7 +2195,7 @@ TCF.UI.Builders.professions = function(page, win)
     r.btn = Button(r, "Deliver", 90, 24, function()
       if not r.order then return end
       local ok, why = TCF:FillOrder(r.order.id)
-      if not ok and why then TCF:Print(why) end
+      if not ok and why then TCF:Notice(why, "why") end
       win:Refresh()
     end)
     r.btn:SetPoint("RIGHT", -6, 0)
@@ -2203,7 +2203,7 @@ TCF.UI.Builders.professions = function(page, win)
     r.craft = Button(r, "Craft", 60, 24, function()
       if not r.order then return end
       local ok, why = TCF:CraftForOrder(r.order.id)
-      if not ok and why then TCF:Print(why) end
+      if not ok and why then TCF:Notice(why, "why") end
       win:Refresh()
     end)
     r.craft:SetPoint("RIGHT", r.btn, "LEFT", -4, 0)
@@ -2409,7 +2409,7 @@ TCF.UI.Builders.professions = function(page, win)
   local bagClose = Button(bagFrame, "Close", 70, 22, function() bagFrame:Hide() end); bagClose:SetPoint("TOPRIGHT", -14, -14)
   local bagUp = Button(bagFrame, "", 200, 22, function()
     local ok, why = TCF:BuyMatBag()
-    if not ok and why then TCF:Print(why, true) end
+    if not ok and why then TCF:Notice(why, "why") end
     win:Refresh()
   end)
   bagUp:SetPoint("RIGHT", bagClose, "LEFT", -6, 0)

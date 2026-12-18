@@ -39,7 +39,7 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
     TCF.UI.ConfirmRecall("the party expedition to " .. (p and p.name or "a dungeon"), xp, true, function()
       if TCF:GroupExp() ~= g then return end
       local ok, why = TCF:GroupExpRecall()
-      if not ok and why then TCF:Print(why, true) end
+      if not ok and why then TCF:Notice(why, "why") end
       win:Refresh()
     end)
   end)
@@ -83,7 +83,7 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
     local ok, err
     if GX.out then ok, err = TCF:GroupExpStartNow()
     else ok, err = TCF:GroupExpAnswer(true) end
-    if err then TCF:Print(err, true) end
+    if err then TCF:Notice(err, "why") end
     TCF:PlaySound("click"); win:Refresh()
   end)
   inv.no = Button(inv, "Decline", 80, 22, function()
@@ -182,7 +182,7 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
   local go = Button(page, "Invite my group", 150, 24, function()
     local cats = TCF:GroupExpDefaultCats()
     local ok, err = TCF:GroupExpInvite(places[ch.place].key, ch.len, ch.diff, cats)
-    if not ok and err then TCF:Print(err, true) end
+    if not ok and err then TCF:Notice(err, "why") end
     TCF:PlaySound("click"); win:Refresh()
   end)
   go:SetPoint("TOPLEFT", 16, -418)

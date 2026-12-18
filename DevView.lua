@@ -392,7 +392,7 @@ function TCF:DevAsk()
   self:DevShowView()
   local t = now()
   if askNonce and t - lastAsk < ASK_GAP then
-    self:Print(string.format("You asked %d seconds ago. You can ask again in %d seconds.", floor(t - lastAsk), math.ceil(ASK_GAP - (t - lastAsk))), true)
+    self:Chat(string.format("You asked %d seconds ago. You can ask again in %d seconds.", floor(t - lastAsk), math.ceil(ASK_GAP - (t - lastAsk))))
     return false
   end
   lastAsk = t
@@ -535,7 +535,7 @@ local function wrapSlash()
     -- test mode: the key that makes this character one of the developer's (DEV_HASH above)
     if cmd == "devkey" and TCF.db and TCF:TestModeOn() then
       local k = fullKey(myName() or "")
-      TCF:Print(k and ("Developer key for this character: " .. keyHash(k)) or "Your realm isn't known yet. Try again in a moment.", true)
+      TCF:Chat(k and ("Developer key for this character: " .. keyHash(k)) or "Your realm isn't known yet. Try again in a moment.")
       return
     end
     return inner(msg, ...)

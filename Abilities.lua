@@ -298,7 +298,7 @@ function TCF:LearnAbility(class, key)
     return false
   end
   self:CD(class).abilities[key] = true
-  -- a reply to the player's own click, so it shows even with chat messages turned off
+  -- a reply to the player's own click, so its notice shows
   self:Print(string.format("Your %s cat learned |cffffd100%s|r.", TCF.CLASS_BY_KEY[class].name, ab.name), true)
   self:PlaySound("ach")
   self:MarkDirty(); self:RefreshAll()
@@ -386,7 +386,7 @@ function TCF.AbilityPlanText(learns, ranks, verbs)
   return a or b or "nothing"
 end
 
--- Train all: learns and trains everything the TapCoins allow now, cheapest first, with one chat line.
+-- Train all: learns and trains everything the TapCoins allow now, cheapest first, with one notice.
 -- maxCoins caps the spend: the page passes the total its Yes / No box named, so TapCoins that come in
 -- while the box is open (taps, Adventure) never buy more than the player agreed to.
 -- Returns abilities learned, ranks trained and the TapCoins spent.
@@ -543,7 +543,9 @@ function TCF:AbilityLevelText(class, level)
 end
 function TCF:AbilityLevelNotice(class, level)
   local text = self:AbilityLevelText(class, level)
-  if text then self:Print(text) end
+  -- (1.9.1) a quiet notice: in /tcf log, and in chat with "Notices in chat" on (it was a chat line only
+  -- with chat messages on); the Abilities page shows "Rank N ready" (notes/1.9.1/qol.md)
+  if text then self:Notice(text, "quiet") end
   return text
 end
 

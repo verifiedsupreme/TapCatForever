@@ -295,7 +295,7 @@ local function SlotsView(box, cv)
   -- (1.7.12) the Lucky Respin upgrade: a button until it's bought, then a small note
   local respin = U.Button(box, "", 180, 22, function()
     local ok, why = TCF:BuySlotsRespin()
-    if not ok and why then TCF:Print(why, true) end
+    if not ok and why then TCF:Notice(why, "why") end
     cv:Refresh(true)
   end)
   at(respin, box, 640, 330, "TOPLEFT")

@@ -75,6 +75,10 @@ CLASS_ICON_TCOORDS = setmetatable({}, { __index = function() return { 0, 0.25, 0
 SlashCmdList = {}
 _chat = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) table.insert(_chat, m) end }
+-- (1.9.1) notices: what used to be chat lines shows on screen now (Notices.lua); every one is kept in
+-- _notes, and the ones put on screen (not only logged, nor held for the welcome back card) in _shown too;
+-- a held one put on screen after all (no card due) comes again as "late": in _shown, not twice in _notes
+_notes, _shown = {}, {}
 
 local Obj = {}
 local function noop() end
@@ -3743,6 +3747,12 @@ TEST = r'''
     print("chat lines:", #_chat)
     -- plain English for players: no exclamation marks in chat lines or achievement names and texts
     for _, line in ipairs(_chat) do assert(not line:find("!", 1, true), "exclamation mark in a chat line: " .. line) end
+    -- (1.9.1) and in every notice (on screen or only in the log), with no em dashes either
+    print("notices:", #_notes, "on screen:", #_shown)
+    for _, line in ipairs(_notes) do
+      assert(not line:find("!", 1, true), "exclamation mark in a notice: " .. line)
+      assert(not line:find("\226\128\148", 1, true), "em dash in a notice: " .. line)
+    end
     for _, a in ipairs(TCF.ACHIEVEMENTS) do
       assert(not a.name:find("!", 1, true), "exclamation mark in an achievement name: " .. a.name)
       assert(not (a.desc or ""):find("!", 1, true), "exclamation mark in an achievement text: " .. tostring(a.desc))
@@ -3908,11 +3918,13 @@ def check_leaderboard(seed=1):
     A.ex("""local TCF = TapCatForever
       TCF.db.classData.MAGE.level = 17
       local s = TCF:ProfState("WARRIOR"); s.lifetime = 1234567890123; s.runEarned = s.lifetime; s.skill.blacksmithing = 150; s.skill.herbalism = 42""")
-    ha, chat0 = A.heroic(), A.ev("#_chat")
+    ha, chat0, notes0 = A.heroic(), A.ev("#_chat"), A.ev("#_shown")
     A.ex("_optIn(true)"); C.ex("_optIn(true)")
     ck(A.heroic() == ha + 1, "sign-up: a Heroic Cache")
-    lines = [A.ev("_chat[%d]" % i) for i in range(chat0 + 1, A.ev("#_chat") + 1)]
-    ck(len(lines) == 1 and "Heroic Cache" in lines[0] and "leaderboard" in lines[0] and "!" not in lines[0], "one plain chat line: %r" % lines)
+    # (1.9.1) a notice now, not a chat line
+    lines = [A.ev("_shown[%d]" % i) for i in range(notes0 + 1, A.ev("#_shown") + 1)]
+    ck(len(lines) == 1 and "Heroic Cache" in lines[0] and "leaderboard" in lines[0] and "!" not in lines[0], "one plain notice: %r" % lines)
+    ck(A.ev("#_chat") == chat0, "and nothing in chat")
     ck(A.ev("TapCatForever.db.ui.lbSignupChest") == True, "the sign-up chest is remembered for the account")
     step(90)
     ck(A.ev("_joins") >= 1 and A.ev("_chanId") == 7, "opting in joins the hidden channel")
@@ -3927,7 +3939,7 @@ def check_leaderboard(seed=1):
     e = C.ev('_entry("alpha-forever")')
     ck(e.c == "WARRIOR" and e.l == A.ev("TapCatForever:CD().level") and e.t == A.ev("TapCatForever.db.taps") and e.v == A.ev("TapCatForever:DevSummary().version"), "the summary holds the right numbers")
     for c in (A, C):
-        ck(c.ev("_chat[#_chat]").find("TapCatFvr") < 0 and all("L1;" not in c.ev("_chat[%d]" % i) for i in range(1, c.ev("#_chat") + 1)), "nothing about the channel prints in chat")
+        ck((c.ev("_chat[#_chat]") or "").find("TapCatFvr") < 0 and all("L1;" not in c.ev("_chat[%d]" % i) for i in range(1, c.ev("#_chat") + 1)), "nothing about the channel prints in chat")
 
     # 2. Alpha logs off; Cedric stays a while
     A.online = False
@@ -4614,6 +4626,7 @@ def load_addon(login=True):
     # Masterwork crafts (5%) would make exact craft counts change from run to run; test_prof2.py
     # turns them on where it checks them, and one forced Masterwork joins the gear checks below
     lua.execute('TapCatForever.MASTERWORK_CHANCE = 0')
+    lua.execute('TapCatForever.noticeTap = function(m, how) if how ~= "late" then table.insert(_notes, m) end; if how ~= "quiet" and how ~= "held" then table.insert(_shown, m) end end')
     lua.execute('function TapCatForever:TestModeOn() return self.db and self.db.ui and self.db.ui.testMode and true or false end')
     if login:
         lua.execute('_fire("ADDON_LOADED", "TapCatForever"); _fire("PLAYER_LOGIN")')

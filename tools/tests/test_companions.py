@@ -52,7 +52,7 @@ def check(seed, load_addon):
 
       -- (1.7.5) earned in Adventure only by a clear: progress made before doesn't hand it out
       local ti = T.CompanionTier(T.COMPANION_BY_KEY.bigglesworth)
-      local chat0 = #_chat
+      local chat0 = #_notes
       T:CD(other).adv.best = T.AdvStageCode(ti, T:AdvStages(ti))
       T:CheckCompanionUnlocks()
       ck(not T:CompanionOwned("bigglesworth"), "past progress alone gives nothing")
@@ -63,11 +63,11 @@ def check(seed, load_addon):
       T:AdvPackCleared()
       ck(T:CompanionOwned("bigglesworth"), "cleared Naxxramas: Mr. Bigglesworth")
       local told = false
-      for i = chat0 + 1, #_chat do if _chat[i]:find("Mr. Bigglesworth", 1, true) then told = true end end
+      for i = chat0 + 1, #_notes do if _notes[i]:find("Mr. Bigglesworth", 1, true) then told = true end end
       ck(told, "told in chat")
       T:AdvPackCleared()
       local n = 0
-      for i = chat0 + 1, #_chat do if _chat[i]:find("Mr. Bigglesworth", 1, true) then n = n + 1 end end
+      for i = chat0 + 1, #_notes do if _notes[i]:find("Mr. Bigglesworth", 1, true) then n = n + 1 end end
       ck(n == 1, "told once")
       -- an earlier stage isn't a clear
       local ti2 = T.CompanionTier(T.COMPANION_BY_KEY.alleycat)

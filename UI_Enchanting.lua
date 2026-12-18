@@ -134,7 +134,7 @@ function TCF:CreateForge()
     o.go = Button(o, "Enchant", 84, 20, function()
       if not o.line then return end
       local ok, why = TCF:ApplyEnchant(f.slot, o.line.key, o.rank)
-      if not ok and why then TCF:Print(why, true) end
+      if not ok and why then TCF:Notice(why, "why") end
       f:Refresh()
     end)
     o.go:SetPoint("BOTTOMRIGHT", -6, 6)
@@ -168,7 +168,7 @@ function TCF:CreateForge()
         end
         r.go.armedAt = nil
         local ok, why = TCF:Reforge(it.id)
-        if not ok and why then TCF:Print(why, true) end
+        if not ok and why then TCF:Notice(why, "why") end
       else
         if (it.q or 0) >= 3 and not armed(r.go) then
           arm(r.go, f, string.format("Disenchanting destroys %s. Click Disenchant again to go ahead.", TCF.GearLink(it)))
@@ -176,7 +176,7 @@ function TCF:CreateForge()
         end
         r.go.armedAt = nil
         local ok, why = TCF:Disenchant(it.id)
-        if not ok and why then TCF:Print(why, true) end
+        if not ok and why then TCF:Notice(why, "why") end
       end
       f:Refresh()
     end)

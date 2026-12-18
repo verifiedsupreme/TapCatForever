@@ -821,7 +821,7 @@ local function buildPrompt()
   f.text = U.Text(f, "GameFontHighlightSmall"); f.text:SetPoint("TOP", 0, -8); f.text:SetWidth(246)
   f.yes = U.Button(f, "Accept", 72, 20, function()
     local ok, err = TCF:GroupExpAnswer(true)
-    if err then TCF:Print(err, true) end
+    if err then TCF:Notice(err, "why") end
     TCF:PlaySound("click")
   end)
   f.yes:SetPoint("BOTTOMLEFT", 10, 8)
@@ -904,6 +904,25 @@ end
 GX.UpdatePrompt = updatePrompt
 
 ---------------------------------------------------------------- timers
+-- the party is back: tell the player once (1.9.1: a notice, and the welcome back card when you were away;
+-- atLogin: it came home while you were away, so only the card)
+function TCF:GroupExpBackCheck(atLogin)
+  local g = self.db and self.db.expeditions and self.db.expeditions.group
+  if not (g and not g.notified and serverNow() >= g.finish) then return false end
+  -- (the timer waits for the login catch-up, which hands this its own atLogin call: WelcomeBack.lua)
+  if not atLogin and self.AwayLoginEnd and not self.awayReady then return false end
+  g.notified = true
+  local p = TCF.GroupExpPlace(g.place)
+  local name = p and p.name or "?"
+  self:AwayAdd("party", { title = "Party expedition", icon = "INV_Misc_GroupNeedMore", open = "partyexp", button = "Claim" },
+    string.format("Your party expedition is back from %s. Claim what it brought back.", name))
+  if not atLogin then
+    self:Print(string.format("Your party expedition is back from |cffffd100%s|r. Open the Expeditions tab to claim the rewards.", name), true)
+  end
+  notify()
+  return true
+end
+
 local function tick()
   flushQueue()
   local t = now()
@@ -962,7 +981,7 @@ local function tick()
       elseif not ok then
         GX.out = nil
         send("G4", out.id, "n")
-        if err then TCF:Print(err, true) end
+        if err then TCF:Notice(err, "why") end
         notify()
       end
     elseif (all and accepted == 0) or t >= out.expires or not inGroup() then
@@ -997,14 +1016,7 @@ local function tick()
       send("G3", r.id, x[1], x[2], x[3], x[4], x[5], x[6])
     end
   end
-  -- the party is back: tell the player once
-  local g = TCF.db and TCF.db.expeditions and TCF.db.expeditions.group
-  if g and not g.notified and serverNow() >= g.finish then
-    g.notified = true
-    local p = TCF.GroupExpPlace(g.place)
-    TCF:Print(string.format("Your party expedition is back from |cffffd100%s|r. Open the Expeditions tab to claim the rewards.", p and p.name or "?"))
-    notify()
-  end
+  TCF:GroupExpBackCheck(false)
   updatePrompt()
 end
 GX.Tick = tick

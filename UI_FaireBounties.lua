@@ -61,7 +61,7 @@ function TCF.UI.BountyRow(r, i)
   local U = TCF.UI
   r.reroll = U.Button(r, "Reroll", 84, 22, function()
     local ok, why = TCF:RerollBounty(i)
-    if not ok and WHY[why] then TCF:Print(WHY[why], true) end
+    if not ok and WHY[why] then TCF:Notice(WHY[why], "why") end
   end)
   r.reroll:SetPoint("RIGHT", r.claim, "LEFT", -6, 0)
   r.idle = U.Text(r, "GameFontDisableSmall", nil, "LEFT")
@@ -625,7 +625,7 @@ function TCF.UI.WeeklyPicker(qp, row)
       confirm(string.format(o.deliver and "Pick %s for this week? %s You can't change it until the weekly reset."
         or "Pick %s for this week? %s Only what you do from now counts, and you can't change it until the weekly reset.", tpl[1], o.goalText or ""), function()
         local ok, why = TCF:PickWeekly(tpl[1])
-        if ok then panel:Hide() elseif why then TCF:Print(why, true) end
+        if ok then panel:Hide() elseif why then TCF:Notice(why, "why") end
       end)
     end)
     o.pick:SetPoint("RIGHT", -8, 0)

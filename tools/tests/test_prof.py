@@ -309,7 +309,7 @@ local T = TapCatForever
 T:SetClass("MAGE")
 local ps = T:ProfState()
 local fam = T:MainProf()
-local function chat(pat) for k = #_chat, 1, -1 do if tostring(_chat[k]):find(pat, 1, true) then return _chat[k] end end end
+local function chat(pat) for k = #_notes, 1, -1 do if tostring(_notes[k]):find(pat, 1, true) then return _notes[k] end end end
 -- tied to the patch
 local saveV = T.version
 T.version = "1.6.0"; check(T:GlitchPatchActive(), "on in 1.6.x")
@@ -365,8 +365,8 @@ T.profGlitch = nil
 T.charData = mine
 for k = 1, 10 do _clock = _clock + 2; T:GatherClick(fam, 1) end
 check(not T:Glitch(), "this character's glitch stays used up")
--- with chat lines off, the end line shows only while you still play that cat
-local function countBack() local c = 0; for _, l in ipairs(_chat) do if tostring(l):find("back to normal", 1, true) then c = c + 1 end end; return c end
+-- with chat lines off, the end line shows on screen only while you still play that cat (1.9.1: a notice)
+local function countBack() local c = 0; for _, l in ipairs(_shown) do if tostring(l):find("back to normal", 1, true) then c = c + 1 end end; return c end
 T.db.ui.chat = false
 T:SetGlitchDay(nil); _clock = _clock + 2; T:GatherClick(fam, 1)
 check(T:Glitch(), "glitch for the chat-off check")

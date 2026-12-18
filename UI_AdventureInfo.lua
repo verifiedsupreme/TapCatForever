@@ -123,7 +123,7 @@ TCF.UI.Builders.adventure = function(page, win)
   if loot.head.SetJustifyV then loot.head:SetJustifyV("TOP") end
   loot.farmBoss = Button(loot, "Farm this boss", 120, 20, function()
     local ok, why = TCF:AdvStartFarm(loot.tier, loot.boss, nil)
-    if ok then loot:Hide() elseif why then TCF:Print(why, true) end
+    if ok then loot:Hide() elseif why then TCF:Notice(why, "why") end
     win:Refresh()
   end)
   loot.farmBoss:SetPoint("TOPLEFT", 182, -104)
@@ -143,7 +143,7 @@ TCF.UI.Builders.adventure = function(page, win)
     row.farm = Button(row, "Farm", 52, 20, function()
       if not row.item then return end
       local ok, why = TCF:AdvStartFarm(loot.tier, loot.boss, row.item.id)
-      if ok then loot:Hide() elseif why then TCF:Print(why, true) end
+      if ok then loot:Hide() elseif why then TCF:Notice(why, "why") end
       win:Refresh()
     end)
     row.farm:SetPoint("RIGHT", 0, 0)

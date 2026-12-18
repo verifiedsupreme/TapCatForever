@@ -66,14 +66,14 @@ def check(seed, load_addon):
       for t = 2, 10 do need = need + T.MonumentCost(t) end
       s.gold = need * 1.0000001
       coins0 = T.db.coins
-      _chat = {}
+      _notes = {}
       ok = T:MonumentPour("all")
       ck(ok and m.tier == 10, "enough for tiers 2 to 10 raises it to 10: " .. m.tier)
       ck(T.db.coins - coins0 == 2700, "tiers 2 to 10 pay 100 + ... + 500 TapCoins: " .. (T.db.coins - coins0))
       ck(T.db.titles and T.db.titles["Tycoon"], "tier 10 gives the Tycoon title")
       ck(T.MonumentLook(10).key == "silver", "tier 10 is silver")
-      for _, line in ipairs(_chat) do ck(not line:find("!", 1, true), "no exclamation marks: " .. line) end
-      local said = table.concat(_chat, "\n")
+      for _, line in ipairs(_notes) do ck(not line:find("!", 1, true), "no exclamation marks: " .. line) end
+      local said = table.concat(_notes, "\n")
       ck(said:find("silver statue", 1, true) and not said:find("bronze statue", 1, true) and said:find("9 tiers at once", 1, true), "one line for many tiers, and the newest look: " .. said)
       ck(m.paid == 10, "TapCoins paid up to tier 10")
 
@@ -318,7 +318,7 @@ def _window(seed, load_addon):
       local fails = {}
       local function ck(c, m) if not c then fails[#fails + 1] = m end end
       T:SetClass("MAGE")
-      _chat = {}
+      _notes = {}
       T:ToggleWindow(); local win = T.window
       win:SelectTab(win.TAB_PROFESSIONS); win:Refresh()
       local f = win.profMonument
@@ -367,14 +367,14 @@ def _window(seed, load_addon):
         ck(buyBtn["Buy max"]:GetText() == "Buy max", "nothing left: Buy max")
         local said = false
         local want = string.format("%s TapCoins (%s of %s this week)", T.Commas(1000), T.Commas(1000), T.Commas(5000))
-        for _, line in ipairs(_chat) do if line:find(want, 1, true) then said = true end end
+        for _, line in ipairs(_notes) do if line:find(want, 1, true) then said = true end end
         ck(said, "the chat line says 1,000 of 5,000")
         s.gold = 0
       end
       -- the bag closes the Monument
       win.profBag:Show()
       ck(not f:IsShown(), "opening the bag closes the Monument")
-      for _, line in ipairs(_chat) do
+      for _, line in ipairs(_notes) do
         ck(not line:find("error", 1, true), "no errors: " .. line)
         ck(not line:find("!", 1, true), "no exclamation marks: " .. line)
       end

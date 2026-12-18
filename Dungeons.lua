@@ -282,7 +282,7 @@ TCF.RaidHoardLog = hoardLog
 local function plainNum(v) if type(v) == "number" and not TCF.IsSecret(v) then return v end end
 local function plainStr(v) if type(v) == "string" and not TCF.IsSecret(v) and v ~= "" then return v end end
 
--- The boss behind a won raid encounter: its lockout key, the name chat shows, and every key it is saved
+-- The boss behind a won raid encounter: its lockout key, the name the notice shows, and every key it is saved
 -- under (a boss not listed is saved under its encounter ID and its name too, so a kill seen with only one
 -- of them is the same boss). npcs: { [npcID] = true } seen in the fight; here: the raid ({ id, name, type }).
 function TCF.RaidHoardBoss(encounterID, encounterName, npcs, here)
@@ -331,8 +331,9 @@ function TCF:RaidHoardKill(encounterID, encounterName, success, here, npcs)
   -- the same kill seen twice (a second ENCOUNTER_END, a /reload replay) says nothing, even across the reset
   if paidAt and now - paidAt >= 0 and now - paidAt <= HOARD_REPEAT_QUIET then return false end
   if paidAt and paidAt >= lastWeeklyReset(now) then
-    -- a real second kill this week says why there's no Hoard
-    self:Print(string.format("You already got a Raider's Hoard from %s this week on this character. The next one comes after the weekly reset.", name))
+    -- a real second kill this week says why there's no Hoard (1.9.1: in /tcf log, and in chat with "Notices in
+    -- chat" on, as it was only with chat messages on before; notes/1.9.1/qol.md)
+    self:Notice(string.format("You already got a Raider's Hoard from %s this week on this character. The next one comes after the weekly reset.", name), "quiet")
     return false
   end
   -- everything hidden (no ID, name or NPC): a Hoard was just paid, so this is the same kill seen again;
@@ -345,7 +346,7 @@ function TCF:RaidHoardKill(encounterID, encounterName, success, here, npcs)
     keys = { key }
   end
   for _, k in ipairs(keys) do log[k] = now end
-  -- the chat line and the Treasure Bag, like every other chest (said even with chat messages off: it's a raid boss)
+  -- the notice and the Treasure Bag, like every other chest (TCF:AwardChest always shows its notice)
   self:AwardChest("raid", (name:gsub("^%l", string.upper)), true)
   return true
 end

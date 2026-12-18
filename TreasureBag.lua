@@ -171,7 +171,7 @@ end
 -- whole UI, plays a sound and prints a line; for hundreds of chests in one click that freezes the
 -- client, so those are muted for the batch and done once after.
 function TCF:OpenAllChests(key, level)
-  local refreshAll, playSound, print = self.RefreshAll, self.PlaySound, self.Print
+  local refreshAll, playSound, oldPrint = self.RefreshAll, self.PlaySound, self.Print
   local opened, lines, best = 0, {}, nil
   local RANK = { loot = 1, rare = 2, legendary = 3 }
   self.RefreshAll = function() end
@@ -180,7 +180,7 @@ function TCF:OpenAllChests(key, level)
     if RANK[kind] and (not best or RANK[kind] > RANK[best]) then best = kind end
   end
   self.Print = function(s, msg, force)
-    if force then return print(s, msg, force) end
+    if force then return oldPrint(s, msg, force) end
     lines[#lines + 1] = msg
   end
   self.openingAll = true
@@ -206,7 +206,7 @@ function TCF:OpenAllChests(key, level)
   end)
   self.openingAll = nil
   self.haulCapture = nil
-  self.RefreshAll, self.PlaySound, self.Print = refreshAll, playSound, print
+  self.RefreshAll, self.PlaySound, self.Print = refreshAll, playSound, oldPrint
   local function toLootBox()
     for _, args in ipairs(haul or {}) do (TCF.ShowLootRevealDirect or TCF.ShowLootReveal)(self, unpack(args, 1, 7)) end
   end

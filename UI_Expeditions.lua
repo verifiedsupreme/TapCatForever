@@ -32,7 +32,7 @@ TCF.UI.Builders.expeditions = function(page, win)
     r.bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); r.bar:SetStatusBarColor(0.9, 0.7, 0.2)
     local bg = r.bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.6)
     r.barText = Text(r.bar, "GameFontHighlightSmall"); r.barText:SetPoint("CENTER")
-    r.chance = Text(r, "GameFontHighlightSmall", nil, "RIGHT"); r.chance:SetPoint("RIGHT", -96, 0)
+    r.chance = Text(r, "GameFontHighlightSmall", nil, "RIGHT"); r.chance:SetPoint("TOPRIGHT", -96, -8)
     -- (1.7.17) the supply crate packed for it (UI_Provisions.lua)
     r.crate = TCF.UI.ProvisionBadge(r); r.crate:SetPoint("LEFT", r.bar, "RIGHT", 6, 0)
     -- Claim once they're home; until then (1.7.11) Call back
@@ -45,7 +45,7 @@ TCF.UI.Builders.expeditions = function(page, win)
       local xp = TCF:AnyCanLevel(ex.members) and TCF.RecallXP(time() - ex.start) or 0
       TCF.UI.ConfirmRecall(e and e.name or "the expedition", xp, false, function()
         local ok, why = TCF:RecallExpedition(ex)
-        if not ok and why then TCF:Print(why, true) end
+        if not ok and why then TCF:Notice(why, "why") end
         win:Refresh()
       end)
     end)
@@ -61,7 +61,57 @@ TCF.UI.Builders.expeditions = function(page, win)
         tt:AddLine("Your cats come home now with half the XP for the time they were away, but no TapCoins or chests.", 1, 1, 1, true)
       end
     end)
+    -- (1.9.1) home: Again claims it and sends the same cats at once (Expeditions.lua)
+    r.again = Button(r, "Again", 64, 22, function()
+      local ok, why = TCF:ClaimAndSendAgain(r.index)
+      if not ok and why then TCF:Notice(why, "why") end
+      win:Refresh()
+    end)
+    r.again:SetPoint("RIGHT", r.claim, "LEFT", -4, 0)
+    Tip(r.again, function(tt)
+      tt:AddLine("Claim and send again", 1, 0.82, 0)
+      tt:AddLine("Collect what they brought back, then send the same three cats on the same expedition.", 1, 1, 1, true)
+    end)
+    -- under way: Repeat sends it again by itself each time the party is home
+    r.rep = CreateFrame("CheckButton", nil, r, "UICheckButtonTemplate")
+    r.rep:SetSize(20, 20); r.rep:SetPoint("BOTTOMRIGHT", -150, 3)
+    r.repText = Text(r, "GameFontHighlightSmall", "Repeat", "LEFT"); r.repText:SetPoint("LEFT", r.rep, "RIGHT", 1, 0)
+    r.rep:SetScript("OnClick", function(b)
+      local st = TCF.db.expeditions
+      local ex = r.index and st and st.active[r.index]
+      if ex then TCF:SetExpeditionRepeat(ex, b:GetChecked()) end
+      TCF:PlaySound("click")
+    end)
+    Tip(r.rep, function(tt)
+      tt:AddLine("Repeat", 1, 0.82, 0)
+      tt:AddLine("When the party is home, collect what it brought back and send the same cats again, by itself. While you're logged out it waits, and goes again when you log in.", 1, 1, 1, true)
+    end)
     r.empty = Text(r, "GameFontDisable", "Free expedition slot", "LEFT"); r.empty:SetPoint("LEFT", 16, 0)
+    r.empty:SetWidth(330)
+    -- (1.9.1) a free row offers the last trip again: the same cats, the same place
+    r.sendAgain = Button(r, "Send again", 96, 22, function()
+      if not r.trip then return end
+      local ok, why = TCF:SendExpeditionAgain(r.trip)
+      if not ok and why then TCF:Notice(why, "why") end
+      win:Refresh()
+    end)
+    r.sendAgain:SetPoint("RIGHT", -8, 0)
+    Tip(r.sendAgain, function(tt)
+      local trip = r.trip
+      local e = trip and TCF.EXPEDITION_BY_KEY[trip.key]
+      if not e then return end
+      tt:AddLine("Send again", 1, 0.82, 0)
+      local names = {}
+      for _, c in ipairs(trip.members) do names[#names + 1] = TCF.CLASS_BY_KEY[c] and TCF.CLASS_BY_KEY[c].name or c end
+      tt:AddLine(string.format("%s with your %s, %s and %s cats (%s).", e.name, names[1] or "?", names[2] or "?", names[3] or "?", TCF.FormatDuration(e.dur)), 1, 1, 1, true)
+      local why = TCF:ExpeditionAgainProblem(trip)
+      if why then tt:AddLine(why, 1, 0.5, 0.2, true) end
+    end)
+    r.againIcons = {}
+    for k = 1, 3 do
+      local t = r:CreateTexture(nil, "ARTWORK"); t:SetSize(18, 18); t:SetPoint("RIGHT", r.sendAgain, "LEFT", -6 - (3 - k) * 20, 0)
+      r.againIcons[k] = t
+    end
     act[i] = r
   end
   win.expRows = act
@@ -122,7 +172,7 @@ TCF.UI.Builders.expeditions = function(page, win)
       local members = {}
       for _, cl in ipairs(TCF.CLASSES) do if win.party[cl.key] then members[#members + 1] = cl.key end end
       local ok, why = TCF:StartExpedition(e.key, members, TCF:ProvisionPick("solo"), true)
-      if ok then win.party = {} elseif why then TCF:Print(why, true) end
+      if ok then win.party = {} elseif why then TCF:Notice(why, "why") end
       win:Refresh()
     end)
     r.go:SetPoint("RIGHT", -6, 0)
@@ -171,14 +221,42 @@ TCF.UI.Builders.expeditions = function(page, win)
     end)
     local hidden = #st.active - #act
     more:SetText(hidden > 0 and string.format("%d more under way, shown when a row is free", hidden) or "")
+    -- (1.9.1) the trips that could go again on the free rows: the newest first, not ones whose cats are away
+    local trips = {}
+    for _, trip in ipairs(TCF:ExpeditionAgainList()) do
+      local away = false
+      for _, c in ipairs(trip.members or {}) do if TCF:IsOnExpedition(c) then away = true end end
+      if not away and TCF.EXPEDITION_BY_KEY[trip.key] then trips[#trips + 1] = trip end
+    end
+    local freeN = 0
     for i, r in ipairs(act) do
       local ex = order[i] and st.active[order[i]]
       r.index = ex and order[i]
       local show = ex ~= nil
-      r.icon:SetShown(show); r.name:SetShown(show); r.bar:SetShown(show); r.chance:SetShown(show); r.claim:SetShown(show)
+      local home = ex and now >= ex.finish
+      r.icon:SetShown(show); r.name:SetShown(show); r.bar:SetShown(show); r.claim:SetShown(show)
+      r.chance:SetShown(show and not home)
+      r.again:SetShown(home and true or false)
+      r.rep:SetShown(show and not home); r.repText:SetShown(show and not home)
+      r.rep:SetChecked(ex and ex.rep and true or false)
       r.crate:Set(ex and ex.crate)
       for _, t in ipairs(r.party) do t:SetShown(show) end
       r.empty:SetShown(not show)
+      local trip
+      if not show then freeN = freeN + 1; trip = trips[freeN] end
+      r.trip = trip
+      r.sendAgain:SetShown(trip ~= nil)
+      for k, t in ipairs(r.againIcons) do
+        t:SetShown(trip ~= nil)
+        if trip and trip.members[k] then TCF.SetClassIcon(t, trip.members[k]) end
+      end
+      if trip then
+        local e = TCF.EXPEDITION_BY_KEY[trip.key]
+        r.empty:SetText(string.format("Free slot. Last time: |cffffd100%s|r", e.name))
+        r.sendAgain:SetEnabled(TCF:ExpeditionAgainProblem(trip) == nil)
+      else
+        r.empty:SetText("Free expedition slot")
+      end
       if ex then
         local e = TCF.EXPEDITION_BY_KEY[ex.key]
         r.icon:SetTexture(TCF.Icon(e.icon))

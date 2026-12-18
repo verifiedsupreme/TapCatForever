@@ -1,6 +1,6 @@
 # 1.9.1: every real raid boss kill in WoW gives a Raider's Hoard (Dungeons.lua TCF:RaidHoardKill), once per
 # boss each week (the realm's weekly reset) on each character. Checks:
-#   - a real Onyxia kill (Onyxia's Lair, encounter 1084) pays one Hoard, with its chat line, besides Onyxia's Brood
+#   - a real Onyxia kill (Onyxia's Lair, encounter 1084) pays one Hoard, with its notice, besides Onyxia's Brood
 #   - the same boss again that week pays nothing (and says why); after the weekly reset it pays again
 #   - another raid boss (not only a raid's last one) pays its own; a boss this version doesn't list pays too
 #   - a wipe (success 0), a dungeon boss, and a raid boss's encounter in a dungeon pay nothing
@@ -57,12 +57,16 @@ HEAD = r'''
   end
   local function hoards() return T:ChestsOf("raid") end
   local function said(s, from)
-    for i = (from or 0) + 1, #_chat do if _chat[i]:find(s, 1, true) then return _chat[i] end end
+    for i = (from or 0) + 1, #_notes do if _notes[i]:find(s, 1, true) then return _notes[i] end end
+  end
+  -- (1.9.1) what was a chat line is a notice (Notices.lua): every one is in _notes, the ones put on screen in _shown
+  local function shown(s, from)
+    for i = (from or 0) + 1, #_shown do if _shown[i]:find(s, 1, true) then return _shown[i] end end
   end
   local function plainChat(from)
-    for i = (from or 0) + 1, #_chat do
-      local l = _chat[i]
-      ck(not l:find("!", 1, true) and not l:find("\226\128\148", 1, true) and not l:lower():find("test", 1, true), "plain chat: " .. l)
+    for i = (from or 0) + 1, #_notes do
+      local l = _notes[i]
+      ck(not l:find("!", 1, true) and not l:find("\226\128\148", 1, true) and not l:lower():find("test", 1, true), "plain notice: " .. l)
     end
   end
   T.db.ui.chat = true
@@ -91,23 +95,24 @@ MAIN = r'''
   kill(1084, "Onyxia", 10184, 0)
   ck(hoards() == h0, "a wipe pays no Hoard")
 
-  -- 1. the real Onyxia kill: one Hoard, its chat line (even with chat messages off), and Onyxia's Brood
-  local c0 = #_chat
+  -- 1. the real Onyxia kill: one Hoard, its notice on screen (with "Notices in chat" off too), and Onyxia's Brood
+  local c0, s0 = #_notes, #_shown
   db.ui.chat = false
   kill(1084, "Onyxia", 10184)
   db.ui.chat = true
   ck(hoards() == h0 + 1, "Onyxia's kill pays one Raider's Hoard: " .. hoards() - h0)
   local line = said("Onyxia: you earned a |c", c0)
-  ck(line and line:find("Raider's Hoard|r (level " .. cd.level .. "). Open it from your Treasure Bag.", 1, true), "the chat line: " .. tostring(line))
+  ck(line and line:find("Raider's Hoard|r (level " .. cd.level .. "). Open it from your Treasure Bag.", 1, true), "the notice: " .. tostring(line))
+  ck(shown("Onyxia: you earned a |c", s0), "the Hoard's notice shows on screen")
   ck(T.COSMETIC_SET_BY_KEY.onyxia and T.db.owned[T.COSMETIC_SET_BY_KEY.onyxia.items[1].id], "Onyxia's Brood is still given")
   ck(T:RaidHoardPaidThisWeek("e1084") and T.charData.raidHoards.e1084 == _srv, "the time paid is saved on the character")
   if T.dungeonRewardWin then T.dungeonRewardWin:Hide() end
   -- 2. ENCOUNTER_END a second time for the same kill: nothing more, nothing said
-  local c1 = #_chat
+  local c1 = #_notes
   _fire("ENCOUNTER_END", 1084, "Onyxia", 9, 40, 1)
   _fire("ENCOUNTER_END", _SECRET, "Onyxia", 9, 40, 1)
   ck(hoards() == h0 + 1, "a double ENCOUNTER_END pays once")
-  ck(not said("Raider's Hoard", c1), "and says nothing about a Hoard: " .. tostring(_chat[#_chat]))
+  ck(not said("Raider's Hoard", c1), "and says nothing about a Hoard: " .. tostring(_notes[#_notes]))
 
   -- the banner: every boss gives one once a week, and how many this raid has left for you
   T:ToggleWindow()
@@ -120,13 +125,15 @@ MAIN = r'''
   for _, s in ipairs({ bl, table.concat(short, " / ") }) do ck(not s:find("!", 1, true) and not s:find("\226\128\148", 1, true), "plain banner: " .. s) end
   leave()
 
-  -- 3. Onyxia again two days later, the same week: no Hoard, and chat says why
+  -- 3. Onyxia again two days later, the same week: no Hoard, and a quiet notice says why (/tcf log, and chat
+  -- with "Notices in chat" on, as with chat messages on before)
   _srv = _srv + 2 * D
   enter("Onyxia's Lair", 249)
-  local c2 = #_chat
+  local c2, s2 = #_notes, #_shown
   kill(1084, "Onyxia", 10184)
   ck(hoards() == h0 + 1, "the same boss the same week pays nothing")
-  ck(said("You already got a Raider's Hoard from Onyxia this week on this character. The next one comes after the weekly reset.", c2), "chat says why: " .. tostring(_chat[#_chat]))
+  ck(said("You already got a Raider's Hoard from Onyxia this week on this character. The next one comes after the weekly reset.", c2), "a notice says why: " .. tostring(_notes[#_notes]))
+  ck(not shown("You already got a Raider's Hoard", s2), "quietly: in the log only")
   -- the same boss by her NPC ID (a hidden encounter ID, another language) or her English name (an ID this version doesn't know)
   kill(_SECRET, "Ониксия", 10184)
   kill(999003, "Onyxia")
@@ -138,7 +145,7 @@ MAIN = r'''
   enter("Molten Core", 409)
   kill(663, "Lucifron", nil, 0)
   ck(hoards() == h0 + 1, "a wipe on Lucifron pays nothing")
-  local c3 = #_chat
+  local c3 = #_notes
   kill(663, "Lucifron")
   ck(hoards() == h0 + 2 and said("Lucifron: you earned a |c", c3), "Lucifron (not the last boss) pays his own Hoard")
   kill(_SECRET, _SECRET, 11502)
@@ -148,7 +155,7 @@ MAIN = r'''
   leave()
   -- a raid boss this version doesn't list (a WoW: Forever raid): by its encounter ID, then by its name
   enter("The Sunken Spire", 3999)
-  local c4 = #_chat
+  local c4 = #_notes
   kill(99901, "Tidelord Vexx")
   ck(hoards() == h0 + 4 and said("Tidelord Vexx: you earned a |c", c4), "an unlisted raid boss pays a Hoard")
   kill(99901, "Tidelord Vexx")
@@ -192,7 +199,7 @@ MAIN = r'''
   leave()
   _srv = _srv + 2
   enter("Onyxia's Lair", 249)
-  local c5 = #_chat
+  local c5 = #_notes
   kill(1084, "Onyxia", 10184)
   ck(hoards() == h0 + 7 and said("Onyxia: you earned a |c", c5), "after the weekly reset Onyxia pays again")
   local bl2 = table.concat(T:DungeonBannerLines() or {}, " / ")
@@ -243,7 +250,7 @@ RELOADED = r'''
   ck(T.charData.raidHoards and T.charData.raidHoards.e1084 and T.charData.raidHoards.e664, "the lockouts survive a /reload")
   local h0 = hoards()
   enter("Onyxia's Lair", 249)
-  local c0 = #_chat
+  local c0 = #_notes
   -- an ENCOUNTER_END for Onyxia seen again after the reload: nothing, and nothing said (the same kill)
   _fire("ENCOUNTER_END", 1084, "Onyxia", 9, 40, 1)
   ck(hoards() == h0 and not said("Raider's Hoard", c0), "a /reload after the kill pays nothing new")
@@ -292,7 +299,7 @@ EDGE = r'''
   local h0 = hoards()
   -- two raid bosses this version doesn't list, with Russian (or Chinese) names: each pays its own
   enter("Затонувший шпиль", 3999)
-  local c0 = #_chat
+  local c0 = #_notes
   kill(99901, "Повелитель глубин")
   ck(hoards() == h0 + 1, "an unlisted boss with a Russian name pays")
   _srv = _srv + 600
@@ -302,7 +309,7 @@ EDGE = r'''
   kill(99903, "深渊之王")
   ck(hoards() == h0 + 3, "an unlisted boss with a Chinese name pays its own")
   _srv = _srv + 600
-  local c1 = #_chat
+  local c1 = #_notes
   kill(_SECRET, "Другой босс")
   ck(hoards() == h0 + 3 and said("from Другой босс this week", c1), "the same unlisted boss by name: once a week")
   ck(T.charData.raidHoards["n:"] == nil, "no empty name key")
@@ -326,7 +333,7 @@ EDGE = r'''
   kill(_SECRET, "Люцифрон", 12118)
   ck(hoards() == h0 + 7 and T.charData.raidHoards.e663, "Lucifron by his NPC ID is Lucifron")
   _srv = _srv + 600
-  local c2 = #_chat
+  local c2 = #_notes
   kill(663, "Lucifron")
   ck(hoards() == h0 + 7 and said("from Lucifron this week", c2), "and pays nothing more by ID")
   -- a lockout dated a month ahead (a wrong clock) is dropped, and that boss pays
@@ -342,7 +349,7 @@ EDGE = r'''
   kill(1084, "Onyxia", 10184)
   ck(hoards() == h0 + 9, "Onyxia just before the reset pays")
   _srv = _srv + 40
-  local c3 = #_chat
+  local c3 = #_notes
   _fire("ENCOUNTER_END", 1084, "Onyxia", 9, 40, 1)
   ck(hoards() == h0 + 9 and not said("Raider's Hoard", c3), "its double event just after the reset pays nothing")
   _srv = _srv + 3600

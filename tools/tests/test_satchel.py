@@ -84,8 +84,8 @@ def check(seed, load_addon):
       s.skill.blacksmithing = 300
       ck(T:RecipeItem(stone1) == T.SUPPLY_BY_KEY.s_stone1, "the recipe's item is the supply")
       ck(T:Craft(stone1) and s.mats.s_stone1 == 1 and s.mats.copper == 2700, "one craft makes one stone")
-      local chat0 = #_chat
-      ck(T:CraftAll(stone1) == 9 and s.mats.s_stone1 == 10 and _chat[#_chat]:find("Crafted 9 x Heavy Sharpening Stone", 1, true), "Craft all: " .. tostring(_chat[#_chat]))
+      local chat0 = #_notes
+      ck(T:CraftAll(stone1) == 9 and s.mats.s_stone1 == 10 and _notes[#_notes]:find("Crafted 9 x Heavy Sharpening Stone", 1, true), "Craft all: " .. tostring(_notes[#_notes]))
       s.mats.thorium, s.mats.arcane, s.mats.arcanite = 300, 30, 2
       ck(T:Craft(stone3) and s.mats.s_stone3 == 20 and s.mats.arcanite == 1, "a daily-material stone makes 20")
       T:SetClass("MAGE")

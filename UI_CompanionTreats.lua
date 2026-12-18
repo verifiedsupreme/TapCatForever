@@ -119,7 +119,7 @@ end
 
 local function feed(key, n)
   local ok, why = TCF:FeedCompanion(key, n)
-  if not ok and why then TCF:Print(why, true) end
+  if not ok and why then TCF:Notice(why, "why") end
   if TCF.companionWin then TCF.companionWin:Refresh() end
 end
 
@@ -215,7 +215,7 @@ function TCF.CreateCompanionTreatsPanel(win)
   p.catnip = Text(p, "GameFontHighlightSmall", nil, "LEFT"); p.catnip:SetPoint("TOPLEFT", PAD, y); p.catnip:SetWidth(W - 2 * PAD - 64)
   p.drink = Button(p, "Drink", 58, 20, function()
     local ok, why = TCF:DrinkPotion("p_catnip")
-    if not ok and why then TCF:Print(why, true) end
+    if not ok and why then TCF:Notice(why, "why") end
     win:Refresh()
   end)
   p.drink:SetPoint("TOPRIGHT", -PAD, y + 2)
@@ -235,7 +235,7 @@ function TCF.CreateCompanionTreatsPanel(win)
   y = y - 22
   p.gift = Button(p, "Open present", 110, 22, function()
     local ok, what = TCF:ClaimCompanionGift()
-    if not ok and what then TCF:Print(what, true) end
+    if not ok and what then TCF:Notice(what, "why") end
     win:Refresh()
   end)
   p.gift:SetPoint("TOPLEFT", PAD, y)
@@ -281,7 +281,7 @@ function TCF.CreateCompanionTreatsPanel(win)
     local c = TCF:Companion()
     if c then
       local ok, why = TCF:SetCompanionTag(c.key, self:GetText())
-      if not ok and why then TCF:Print(why, true) end
+      if not ok and why then TCF:Notice(why, "why") end
     end
     closeEdit(); win:Refresh()
   end)
@@ -299,7 +299,7 @@ function TCF.CreateCompanionTreatsPanel(win)
         TCF:PlaySound("click")
       else
         local ok, why = TCF:BuyCompanionBed(bed.key)
-        if not ok and why then TCF:Print(why, true) end
+        if not ok and why then TCF:Notice(why, "why") end
       end
       win:Refresh()
     end)

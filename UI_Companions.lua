@@ -45,7 +45,7 @@ function TCF:CompanionRoom(room, width, nudge)
   room = tonumber(room) or ROOM
   local w = TCF.companionWalker
   local m = w and w.model
-  if not m then self:Print("No walking companion right now.", true); return end
+  if not m then self:Chat("No walking companion right now."); return end
   MODEL_H = floor(VIS * room + 0.5)
   MODEL_W = floor(VIS * (tonumber(width) or 8) + 0.5)
   BASE_Y = FEET - (MODEL_H - VIS) / 2 + (tonumber(nudge) or NUDGE)
@@ -56,7 +56,7 @@ function TCF:CompanionRoom(room, width, nudge)
     pcall(f.SetCamDistanceScale, f, room)
   end
   if w.comp and TCF.CompanionWalkerReload then TCF.CompanionWalkerReload() end
-  self:Print(string.format("Companion room %.2f, width %.1f, nudge %d.", room, tonumber(width) or 8, tonumber(nudge) or NUDGE), true)
+  self:Chat(string.format("Companion room %.2f, width %.1f, nudge %d.", room, tonumber(width) or 8, tonumber(nudge) or NUDGE))
 end
 TCF.COMPANION_SPAN, TCF.COMPANION_VIS, TCF.COMPANION_ROOM, TCF.COMPANION_NUDGE = SPAN, VIS, ROOM, NUDGE
 TCF.COMPANION_GEOM = { feet = FEET, inset = INSET, gap = GAP, miniInset = MINI_INSET, sceneW = SCENE_W, sceneH = SCENE_H,
@@ -640,21 +640,21 @@ end
 -- /tcf compcam: the camera readings now and when the model was set, and how often it was refreshed
 function TCF:CompanionCamReport()
   local w = walker
-  if not (w and w:IsShown() and w.mode == "classic" and w.model) then self:Print("No walking companion right now.", true); return end
+  if not (w and w:IsShown() and w.mode == "classic" and w.model) then self:Chat("No walking companion right now."); return end
   local now, base = camReadings(w.model), w.base or {}
-  self:Print(string.format("Companion camera: %d fresh model frames so far (%d because the camera moved). Last one: %s.",
-    w.refreshes or 0, w.driftRefreshes or 0, w.lastWhy or "none yet"), true)
+  self:Chat(string.format("Companion camera: %d fresh model frames so far (%d because the camera moved). Last one: %s.",
+    w.refreshes or 0, w.driftRefreshes or 0, w.lastWhy or "none yet"))
   local keys, seen = {}, {}
   for k in pairs(now) do keys[#keys + 1] = k; seen[k] = true end
   for k in pairs(base) do if not seen[k] then keys[#keys + 1] = k end end
   table.sort(keys)
-  if #keys == 0 then self:Print("This game doesn't report anything about the companion's camera.", true) end
+  if #keys == 0 then self:Chat("This game doesn't report anything about the companion's camera.") end
   local function num(v) return v and string.format("%.4f", v) or "none" end
   for _, k in ipairs(keys) do
-    self:Print(string.format("  %s: now %s, when set %s%s", k, num(now[k]), num(base[k]),
-      (w.noisy and w.noisy[k]) and " (moves by itself, not watched)" or ""), true)
+    self:Chat(string.format("  %s: now %s, when set %s%s", k, num(now[k]), num(base[k]),
+      (w.noisy and w.noisy[k]) and " (moves by itself, not watched)" or ""))
   end
-  if not w.base then self:Print("  (the starting camera isn't noted yet: the model is still loading)", true) end
+  if not w.base then self:Chat("  (the starting camera isn't noted yet: the model is still loading)") end
 end
 
 ---------------------------------------------------------------- the 3D scene: load, measure, fit
@@ -896,7 +896,7 @@ function TCF:CreateCompanionWindow()
         TCF:PlaySound("click")
       else
         local ok, why = TCF:BuyCompanion(c.key)
-        if not ok and why then TCF:Print(why, true) end
+        if not ok and why then TCF:Notice(why, "why") end
       end
       f:Refresh()
     end)
@@ -928,7 +928,7 @@ function TCF:CreateCompanionWindow()
       TCF:SetCompanionWalkShown(not TCF:CompanionWalkOn())
     else
       local ok, why = TCF:BuyCompanionWalk()
-      if not ok and why then TCF:Print(why, true) end
+      if not ok and why then TCF:Notice(why, "why") end
     end
     TCF:PlaySound("click")
     f:Refresh()

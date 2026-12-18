@@ -266,7 +266,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
       board:Show()
       page.empty:SetText("The leaderboard hit an error. Please send this to the developer: " .. tostring(err))
       page.empty:Show()
-      if not page.errShown then page.errShown = true; TCF:Print("Leaderboard error: " .. tostring(err), true) end
+      if not page.errShown then page.errShown = true; TCF:Chat("Leaderboard error: " .. tostring(err)) end
     end
   end
   function drawPage(page)

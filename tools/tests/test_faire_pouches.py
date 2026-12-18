@@ -65,7 +65,7 @@ def check(seed, load_addon):
       -- anything that still asks for a pouch: 3 tickets for the Jar
       T:AwardChest("pouch", "Something old")
       ck(pouches() == 0 and earned("other") == 3 and T:FaireJar() == 3, "AwardChest(pouch) pays the Jar")
-      ck(_chat[#_chat]:find("Something old: +", 1, true) and _chat[#_chat]:find("for your Ticket Jar (3 of 30 today)", 1, true), "its line: " .. _chat[#_chat])
+      ck(_notes[#_notes]:find("Something old: +", 1, true) and _notes[#_notes]:find("for your Ticket Jar (3 of 30 today)", 1, true), "its line: " .. _notes[#_notes])
 
       -- the Adventure clock in a zone: 3 Jar tickets, every 5th drop a Strongbox at the cat's level
       local cd = T:CD()
@@ -330,7 +330,7 @@ def check(seed, load_addon):
       ck(ok and earned("present") == pr0 + 3 and T:FaireJar() == jar0 + 3, "a present pays 3 Jar tickets: " .. tostring(what) .. " " .. (earned("present") - pr0))
       ck(T:ChestCount() == chests0 and pouches() == 0 and T.db.coins == coins0, "no pouch and no TapCoins from a present")
       ck(type(what) == "string" and what:find("Prize Tickets", 1, true), "the present names its tickets: " .. tostring(what))
-      ck(_chat[#_chat]:find("Ticket Jar", 1, true), "its chat line: " .. tostring(_chat[#_chat]))
+      ck(_notes[#_notes]:find("Ticket Jar", 1, true), "its chat line: " .. tostring(_notes[#_notes]))
 
       -- a normal (not raid) party expedition, won, every chest roll hits, with the Lucky Charm Sack
       local realTime, _t = time, time()
@@ -355,8 +355,8 @@ def check(seed, load_addon):
       ck(earned("party") == pa0 + 6 and T:FaireJar() == jar1 + 6, "the pouch roll and the sack's roll: 3 Jar tickets each: " .. (earned("party") - pa0))
       ck(T:ChestCount() == chests1 and pouches() == 0, "no pouch from a party expedition")
       local saw = 0
-      for i = math.max(1, #_chat - 8), #_chat do
-        if _chat[i]:find("Party expedition: ", 1, true) and _chat[i]:find("Ticket Jar", 1, true) then saw = saw + 1 end
+      for i = math.max(1, #_notes - 8), #_notes do
+        if _notes[i]:find("Party expedition: ", 1, true) and _notes[i]:find("Ticket Jar", 1, true) then saw = saw + 1 end
       end
       ck(saw == 2, "two chat lines name the Jar tickets: " .. saw)
 

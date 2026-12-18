@@ -15,10 +15,21 @@ SETUP = r'''
   INC = T:GatherIncome()
   MULT = T:FishGoldMult()
   function near(a, b) return math.abs(a - b) <= math.max(1e-6, math.abs(b) * 1e-9) end
+  -- (1.9.1) what was a chat line is a notice (Notices.lua): every one is in _notes, the ones on screen in _shown
   function chatSince(n, pat)
     local out = {}
-    for i = n + 1, #_chat do if not pat or tostring(_chat[i]):find(pat, 1, true) then out[#out + 1] = _chat[i] end end
+    for i = n + 1, #_notes do if not pat or tostring(_notes[i]):find(pat, 1, true) then out[#out + 1] = _notes[i] end end
     return out
+  end
+  function shownSince(n, pat)
+    local out = {}
+    for i = n + 1, #_shown do if not pat or tostring(_shown[i]):find(pat, 1, true) then out[#out + 1] = _shown[i] end end
+    return out
+  end
+  -- (1.9.1) the Fishing row of the welcome back card (WelcomeBack.lua), as the card writes it
+  function fishRow()
+    local r = T.db.away and T.db.away.rows and T.db.away.rows.autofish
+    return r and T.AwayRowText(r), r
   end
   -- rare and junk odds off, for exact pay
   function quiet()
@@ -37,28 +48,46 @@ AUTO = r'''
   ck(f.v191 and T:FishAutoChosen() and T:FishAutoOn() and f.buddy == 0, "auto fishing is on from the start, no Pip yet")
   local restore = quiet()
   -- ten minutes away: ten catches by your cat, each 15% of its reel-in pay in seconds of income
-  local g0, n0, c0, st0 = ps.gold, (T.db.stats.fishAuto or 0), #_chat, T.db.stats.fishCaught or 0
+  local g0, n0, c0, st0 = ps.gold, (T.db.stats.fishAuto or 0), #_notes, T.db.stats.fishCaught or 0
+  T.db.away = nil
   T.FishAdvance(T, 600, true)
   local got = ps.gold - g0
   local lo, hi = 10 * 0.15 * 8 * INC * MULT, 10 * 0.15 * 10 * INC * MULT
   ck(got >= lo * 0.999 and got <= hi * 1.001, string.format("10 auto catches at the Pond pay 15%% of 8 to 10 seconds each: %.4g (%.4g to %.4g)", got, lo, hi))
   ck(T.db.stats.fishAuto == n0 + 10 and (T.db.stats.fishCaught or 0) == st0, "auto catches count as fishAuto, never as fish reeled in by hand")
-  local line = chatSince(c0, "While you were away")
-  ck(#line == 1 and line[1]:find("your cat caught 10 fish", 1, true) and line[1]:find("Trade Gold", 1, true), "one line after being away: " .. tostring(line[1]))
-  ck(not tostring(line[1]):find("!", 1, true), "no exclamation marks")
+  -- (1.9.1) the window closed: on the welcome back card's Fishing row, no notice and nothing in chat
+  local row = fishRow()
+  ck(row and row:find("Your cat caught 10 fish", 1, true) and row:find("Trade Gold", 1, true), "on the welcome back card after being away: " .. tostring(row))
+  ck(#chatSince(c0, "While you were away") == 0 and #chatSince(c0, "caught") == 0, "no notice for it: " .. tostring(_notes[#_notes]))
+  ck(not tostring(row):find("!", 1, true), "no exclamation marks")
   local t = T:FishAutoTally()
   ck(t.n == 10 and near(t.gold, got), "today's tally: 10 fish and their Trade Gold")
   -- Pip at level 5 beside the cat: 30 seconds a catch, the same pay
   f.buddy = 5; f.bp = 0; f.ap = 0
-  c0 = #_chat
+  c0 = #_notes
+  T.db.away = nil
   T.FishAdvance(T, 600, true)
-  line = chatSince(c0, "While you were away")
-  ck(#line == 1 and line[1]:find("your cat and Pip caught 30 fish", 1, true), "your cat and Pip: " .. tostring(line[1]))
+  row = fishRow()
+  ck(row and row:find("Your cat and Pip caught 30 fish", 1, true) and #chatSince(c0, "caught") == 0, "your cat and Pip: " .. tostring(row))
   ck(T:FishAutoTally().n == 40, "the tally counts both")
+  -- with the window open the card can't take it: one notice on screen instead (Pip only)
+  T:SetFishAuto(false)
+  T:ToggleWindow()
+  local s0 = #_shown
+  c0 = #_notes
+  T.db.away = nil
+  T.FishAdvance(T, 600, true)
+  local wline = shownSince(s0, "While you were away")
+  ck(#wline == 1 and wline[1]:find("Pip caught 20 fish", 1, true) and #chatSince(c0, "While you were away") == 1 and not fishRow(),
+    "the window open: one notice: " .. tostring(wline[1]))
+  T:ToggleWindow()
+  T:SetFishAuto(true)
+  f.bp, f.ap = 0, 0
   -- a cat you aren't playing fishes quietly
-  c0 = #_chat
+  c0 = #_notes
+  T.db.away = nil
   T.tradeQuiet = true; T.FishAdvance(T, 600, true); T.tradeQuiet = nil
-  ck(#_chat == c0, "no lines for a cat you aren't playing")
+  ck(#_notes == c0 and not fishRow(), "no lines for a cat you aren't playing")
   -- turned off: only Pip fishes
   T:SetFishAuto(false)
   ck(not T:FishAutoOn() and f.auto == false, "auto fishing can be turned off")
@@ -90,12 +119,15 @@ AUTO = r'''
   T:FishLeaveDock(); T:FishCast()
   ck(not T:FishAutoOn(), "the next cast rests it again")
   T:FishLeaveDock()
-  -- coming back: the fishing line first, then the professions' total says it includes fishing
+  -- coming back (1.9.1): no lines; the card's Fishing row says what was caught, with the Trade Gold keyed so
+  -- the Professions row (every cat's Trade Gold, worked out from a snapshot) doesn't count it again
   ps.last = T.ProfNow() - 600
-  c0 = #_chat
+  c0 = #_notes
+  T.db.away = nil
   T:ProfessionsTick(true, 0)
   line = chatSince(c0, "While you were away")
-  ck(#line == 2 and line[1]:find("caught", 1, true) and line[2]:find("in all, fishing included", 1, true), "two lines, the second the total: " .. table.concat(line, " | "))
+  row = fishRow()
+  ck(#line == 0 and row and row:find("caught", 1, true) and row:find("Trade Gold", 1, true), "on the card, not in lines: " .. tostring(row) .. " | " .. table.concat(line, " | "))
   -- auto catches: no Angler's Finds, no contest fish, a quarter of the skill-ups
   restore()
   local finds0 = (ps.mats.deviate or 0) + (ps.mats.wintersquid or 0) + (ps.mats.ironjaw or 0) + (ps.mats.crafty or 0) + (ps.mats.tastyfish or 0)
@@ -271,7 +303,7 @@ HAND = r'''
   for _ = 1, 200 do local _, kind, key = T:CatchFish(false); seen[key] = (seen[key] or 0) + 1; ck(kind == "find", "a find") end
   ck(seen.deviate == 200, "Goldshire Pond: only Deviate Fish")
   ps.skill.fishing = 300; f.spot = 5; seen = {}
-  c0 = #_chat
+  c0 = #_notes
   for _ = 1, 600 do local _, _, key = T:CatchFish(false); seen[key] = (seen[key] or 0) + 1 end
   ck(seen.deviate and seen.wintersquid and seen.ironjaw and seen.crafty, "Azshara: all four")
   ck(seen.deviate > seen.wintersquid and seen.wintersquid > seen.crafty, "Deviate Fish most often, Old Crafty least")
@@ -427,7 +459,7 @@ CONTEST = r'''
   for _ = 1, 300 do T:CatchFish("auto", {}) end
   ck(T:FishContest().n == 0, "auto fishing never counts")
   local coins0, tickets0, jar0 = T.db.coins, T:FaireTickets(), select(1, T:FaireJar())
-  local c0 = #_chat
+  local c0 = #_notes
   local n, tasty = 0, 0
   while not T:FishContest().won and n < 2000 do
     n = n + 1
@@ -536,6 +568,6 @@ def check(seed, load_addon):
         lua.execute("math.randomseed(%d)" % seed)
         r = lua.execute(SETUP + part + '\n  return table.concat(fails, "; ")')
         assert r == "", "fishing 1.9.1 (%s): %s" % (name, r)
-    print("fishing 1.9.1 section (auto fishing every minute, also offline, resting while you fish by hand, one line after being away; "
+    print("fishing 1.9.1 section (auto fishing every minute, also offline, resting while you fish by hand, the welcome back card's Fishing row after being away (a notice with the window open); "
           "Pip's prices in hours of income and fish, kept through a sale; pay in seconds of income; Perfect, streaks, big ones, "
           "Angler's Finds and trophies; the Bag price; old saves; Riggle's Fishing Contest and its rewards; test boosts; the dock page): all checks passed")

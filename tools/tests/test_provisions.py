@@ -111,10 +111,10 @@ def _solo(seed, load_addon):
       -- the kit picked for every trip: a trip already at 97% goes without it, says so, and takes nothing
       T.ExpeditionChance = function() return 0.97 end
       local silkKeep = S("MAGE").mats.b_silk
-      local chat0 = #_chat
+      local chat0 = #_notes
       ok, why = T:StartExpedition("sm", party, "kit", true)
       ck(ok and st.active[1] and st.active[1].crate == nil and S("MAGE").mats.b_silk == silkKeep, "the picked kit stays home at 97%: " .. tostring(why))
-      local line = table.concat(_chat, "\n", chat0 + 1)
+      local line = table.concat(_notes, "\n", chat0 + 1)
       ck(line:find("Your cats go without a Field Kit this time", 1, true) and line:find("as high as they go", 1, true), "and says so: " .. line)
       T:RecallExpedition(1)
       T.ExpeditionChance = real
@@ -124,10 +124,10 @@ def _solo(seed, load_addon):
       ok, why = T:StartExpedition("dm", party, "sack")
       ck(not ok and why:find("2 hours", 1, true) and #st.active == 0, "no sack on a 1 hour trip: " .. tostring(why))
       -- picked for every trip, the sack stays home on the Deadmines and the trip goes
-      chat0 = #_chat
+      chat0 = #_notes
       ok, why = T:StartExpedition("dm", party, "sack", true)
       ck(ok and st.active[1].crate == nil and S("ROGUE").mats.warbear == 5, "the picked sack stays home on a 1 hour trip: " .. tostring(why))
-      line = table.concat(_chat, "\n", chat0 + 1)
+      line = table.concat(_notes, "\n", chat0 + 1)
       ck(line:find("Your cats go without a Lucky Charm Sack this time", 1, true), "and says so: " .. line)
       T:RecallExpedition(1)
       -- missing goods still refuse a picked crate
@@ -225,7 +225,7 @@ def _solo(seed, load_addon):
       local base = math.floor(15 * 5 * 0.5)
       ck(gained == nil or gained == base + math.floor(base * 0.25), "picnic XP on a failure: " .. tostring(gained))
       local said = false
-      for _, l in ipairs(_chat or {}) do if tostring(l):find("Hearty Picnic kept the party cheerful: +" .. math.floor(base * 0.25) .. " XP", 1, true) then said = true end end
+      for _, l in ipairs(_notes or {}) do if tostring(l):find("Hearty Picnic kept the party cheerful: +" .. math.floor(base * 0.25) .. " XP", 1, true) then said = true end end
       ck(said, "the picnic says what it gave")
       for _, c in ipairs(party) do T:CD(c).level = T.MAX_LEVEL end
       ok, why = T:StartExpedition("elwynn", party, "picnic")
@@ -360,11 +360,11 @@ def _party(seed, load_addon):
     ck(net.ex("Alice", 'return (TapCatForever:GroupExpInvite("brd", 5, 1, { "MAGE" }))'), "Alice invites again")
     net.pump(1)
     ck(net.ev("Alice", bw) == have - 29, "held again")
-    chat0 = net.ev("Alice", "#_chat")
+    chat0 = net.ev("Alice", "#_notes")
     ck(net.ex("Alice", "return TapCatForever:GroupExpWithdraw()"), "Alice calls it off")
     net.pump(2)
     ck(net.ev("Alice", bw) == have and net.ev("Alice", "TapCatForever:ProvisionHold()") is None, "the kit's goods are back (%s)" % net.ev("Alice", bw))
-    said = net.ex("Alice", "return table.concat(_chat, ' | ', %d + 1)" % chat0)
+    said = net.ex("Alice", "return table.concat(_notes, ' | ', %d + 1)" % chat0)
     ck("Field Kit went back into your cats' bags" in said, "and says so: %s" % said)
     net.pump(40)
     # Bob packs a picnic with his answer; Alice calls it off and Bob's goods come back
@@ -392,9 +392,9 @@ def _party(seed, load_addon):
     net.ex("Alice", 'TapCatForever:SetProvisionPick("party", "sack")')
     ck(net.ex("Alice", "return TapCatForever:ProvisionPartyCrate({ 'MAGE' }, 'brd', 1)") is None, "no sack on 15 minutes")
     ck(net.ex("Alice", "return TapCatForever:GroupExpPower({ 'MAGE' }, 'brd', 1)") == plain, "and no extra Power")
-    chat0 = net.ev("Alice", "#_chat")
+    chat0 = net.ev("Alice", "#_notes")
     ck(net.ex("Alice", 'return (TapCatForever:GroupExpInvite("brd", 1, 1, { "MAGE" }))'), "Alice invites for 15 minutes")
-    said = net.ex("Alice", "return table.concat(_chat, ' | ', %d + 1)" % chat0)
+    said = net.ex("Alice", "return table.concat(_notes, ' | ', %d + 1)" % chat0)
     ck("Your cats will go without a Lucky Charm Sack." in said and "went without" not in said, "future tense at the invite: %s" % said)
     ck(net.ev("Alice", "TapCatForever:ProvisionHold()") is None, "nothing held")
     net.ex("Alice", "TapCatForever:GroupExpWithdraw()")

@@ -84,7 +84,7 @@ function TCF:CreateCommissionWindow()
   head.reward = Text(head, "GameFontHighlight", nil, "RIGHT"); head.reward:SetPoint("TOPRIGHT", -12, -10)
   head.claim = Button(head, "Claim", 110, 22, function()
     local ok, why = TCF:CommissionClaim(f.tab)
-    if not ok and why then TCF:Print(why, true) end
+    if not ok and why then TCF:Notice(why, "why") end
     f:Refresh()
   end)
   head.claim:SetPoint("BOTTOMRIGHT", -10, 8)
@@ -138,7 +138,7 @@ function TCF:CreateCommissionWindow()
       local who = r.giver
       if not who then return end
       local ok, why = TCF:CommissionTurnIn(f.tab, fam, who)
-      if not ok and why then TCF:Print(why, true) end
+      if not ok and why then TCF:Notice(why, "why") end
       f:Refresh()
     end)
     r.go:SetPoint("BOTTOMRIGHT", -8, 7)
@@ -178,7 +178,7 @@ function TCF:CreateCommissionWindow()
     it.text = Text(it, "GameFontHighlightSmall", nil, "LEFT"); it.text:SetPoint("TOPLEFT", 30, -2); it.text:SetWidth(100)
     it.btn = Button(it, "Give", 60, 18, function()
       local ok, why = TCF:CommissionProvide(f.tab, kind)
-      if not ok and why then TCF:Print(why, true) end
+      if not ok and why then TCF:Notice(why, "why") end
       f:Refresh()
     end)
     it.btn:SetPoint("BOTTOMLEFT", 30, 0)
@@ -216,7 +216,7 @@ function TCF:CreateCommissionWindow()
   end
   bv.btn = Button(bv, "Give", 60, 20, function()
     local ok, why = TCF:CommissionBuildGive(f.tab)
-    if not ok and why then TCF:Print(why, true) end
+    if not ok and why then TCF:Notice(why, "why") end
     f:Refresh()
   end)
   bv.btn:SetPoint("RIGHT", -8, 0)
@@ -253,7 +253,7 @@ function TCF:CreateCommissionWindow()
     r.cost = Text(r, "GameFontHighlight", nil, "RIGHT"); r.cost:SetPoint("TOPRIGHT", -14, -10)
     r.btn = Button(r, "Buy", 100, 22, function()
       local ok, why = TCF:CommissionBuy(e.key)
-      if not ok and why then TCF:Print(why, true) end
+      if not ok and why then TCF:Notice(why, "why") end
       f:Refresh()
     end)
     r.btn:SetPoint("BOTTOMRIGHT", -10, 8)

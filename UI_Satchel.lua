@@ -101,7 +101,7 @@ TCF.UI.Builders.adventure = function(page, win)
           return
         end
         local ok, why = TCF:OpenSatchelPocket(self.pocket)
-        if not ok and why then TCF:Print(why, true) end
+        if not ok and why then TCF:Notice(why, "why") end
       elseif button == "RightButton" then
         TCF:SatchelSet(self.pocket, nil)
       else

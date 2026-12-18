@@ -20,7 +20,7 @@
 #            buttons, rank and next-rank texts, Train all (count, state, its Yes / No box), the tooltips,
 #            and every text inside its space (string widths measured as in test_mine_camp.py)
 #   levelup  the line after a level-up names exactly what opened at that level (the cat you play and a cat
-#            an expedition levels), no line when nothing opened, and it follows the chat setting
+#            an expedition levels), no line when nothing opened, a quiet notice (/tcf log, chat with "Notices in chat" on)
 #   ach      Trained to the Whiskers: its goal per class, not earned one rank short, earned at the top
 #            (single-rank abilities count once learned), credited at login with its chest in the class bag
 #   boosts   the three Abilities boosts (test mode only), every rank for the level, New day and New week
@@ -146,7 +146,10 @@ local function plain(s, where)
   ok(not t:find("{", 1, true), "a filled template: " .. where .. ": " .. t)
 end
 local function near(a, b) return type(a) == "number" and type(b) == "number" and math.abs(a - b) < 1e-6 end
-local function chatSince(n0) local t = {}; for i = n0 + 1, #_chat do t[#t + 1] = _chat[i] end; return t end
+-- (1.9.1) what was a chat line is a notice (Notices.lua): every one is in _notes, the ones put on screen in
+-- _shown, and only "Notices in chat" copies them into _chat; the counters below count _notes
+local function chatSince(n0) local t = {}; for i = n0 + 1, #_notes do t[#t + 1] = _notes[i] end; return t end
+local function shownSince(n0) local t = {}; for i = n0 + 1, #_shown do t[#t + 1] = _shown[i] end; return t end
 local function freshCat(class, level)
   local cd = T:CD(class)
   cd.level = level or 1
@@ -276,32 +279,34 @@ return string.format("%d abilities, %d ranks to buy, %s TapCoins for all nine cl
 '''
 
 TRAIN = r'''
-T.db.ui.chat = false   -- every line here answers a click, so it shows anyway
+T.db.ui.chat = false   -- every line here answers a click, so its notice shows on screen anyway
 local W = "WARRIOR"
 local cd = freshCat(W, 1)
 T.db.coins = 1000
 -- learning is unchanged
-local n0 = #_chat
+local n0, s0 = #_notes, #_shown
 ok(T:LearnAbility(W, "hs") and T.db.coins == 985 and cd.abilities.hs == true and cd.abilityRanks.hs == nil and T:AbilityRank(W, "hs") == 1, "learning: 15 TapCoins, rank 1")
 ok(chatSince(n0)[1] and chatSince(n0)[1]:find("Your Warrior cat learned |cffffd100Heroic Strike|r.", 1, true), "learn line")
+ok(shownSince(s0)[1] and shownSince(s0)[1]:find("Your Warrior cat learned", 1, true), "the learn notice shows on screen")
 -- refusals spend nothing
 local c0 = T.db.coins
 ok(not T:TrainAbility(W, "rend") and T.db.coins == c0, "not learned: no training")
 ok(not T:TrainAbility(W, "hs") and T.db.coins == c0 and T:AbilityRank(W, "hs") == 1, "level 1: rank 2 waits for level 8")
 cd.level = 60
 T.db.coins = 50
-n0 = #_chat
+n0 = #_notes
 ok(not T:TrainAbility(W, "hs") and T.db.coins == 50 and T:AbilityRank(W, "hs") == 1, "short of TapCoins")
 ok(chatSince(n0)[1] and chatSince(n0)[1]:find("You need 100 TapCoins to train Heroic Strike (Rank 2).", 1, true), "short line: " .. tostring(chatSince(n0)[1]))
 cd.abilityRanks.hs = 8
 T.db.coins = 1e6
 ok(not T:TrainAbility(W, "hs") and T.db.coins == 1e6, "the highest rank: nothing more")
 ok(T:AbilityNextRank(W, "hs") == nil, "no next rank at the top")
--- one rank at a time, the exact price, a line even with chat messages off
+-- one rank at a time, the exact price, a notice on screen with "Notices in chat" off
 cd.abilityRanks.hs = nil
-n0 = #_chat
+n0, s0 = #_notes, #_shown
 ok(T:TrainAbility(W, "hs") and T.db.coins == 1e6 - 100 and T:AbilityRank(W, "hs") == 2 and cd.abilityRanks.hs == 2, "rank 2 for 100")
 ok(chatSince(n0)[1] and chatSince(n0)[1]:find("Your Warrior cat trained |cffffd100Heroic Strike (Rank 2)|r.", 1, true), "train line: " .. tostring(chatSince(n0)[1]))
+ok(shownSince(s0)[1] and shownSince(s0)[1]:find("Your Warrior cat trained", 1, true), "the train notice shows on screen")
 ok(T:TrainAbility(W, "hs") and T.db.coins == 1e6 - 100 - 370 and T:AbilityRank(W, "hs") == 3, "rank 3 for 370")
 T.db.coins = 1e6
 cd.abilities.exe = true
@@ -316,7 +321,7 @@ local plan, total, learns, ranks = T:AbilityTrainPlan(W, T.db.coins)
 local order = {}
 for _, s in ipairs(plan) do order[#order + 1] = s.ab.key .. s.rank end
 ok(table.concat(order, " ") == "hs1 bs1 rend1 tc1 rend2 hs2" and total == 283 and learns == 4 and ranks == 2, "cheapest first: " .. table.concat(order, " ") .. " " .. total)
-n0 = #_chat
+n0 = #_notes
 local a, b, spent = T:TrainAllAbilities(W)
 local lines = chatSince(n0)
 ok(a == 4 and b == 2 and spent == 283 and T.db.coins == 10000 - 283, "Train all spends exactly the plan: " .. tostring(spent))
@@ -842,18 +847,18 @@ T:SetClass("WARRIOR")
 local cd = freshCat("WARRIOR", 15)
 cd.abilities.hs, cd.abilities.bs, cd.abilities.rend, cd.abilities.tc = true, true, true, true
 cd.abilityRanks.hs = 2
-local n0 = #_chat
+local n0 = #_notes
 T:LevelUp("WARRIOR")
 local l = notices(n0)
 ok(cd.level == 16 and #l == 1 and l[1]:find("Your Warrior cat can now train Heroic Strike (Rank 3). Open the Abilities page to train it.", 1, true), "level 16: " .. tostring(l[1]))
-n0 = #_chat
+n0 = #_notes
 T:LevelUp("WARRIOR")
 ok(cd.level == 17 and #notices(n0) == 0, "level 17: nothing new, no line")
 -- several at once, and one to learn (a cat that kept up with its training)
 cd.level = 39
 cd.abilities.exe = true
 cd.abilityRanks.hs, cd.abilityRanks.rend, cd.abilityRanks.exe = 5, 4, 2
-n0 = #_chat
+n0 = #_notes
 T:LevelUp("WARRIOR")
 l = notices(n0)
 ok(#l == 1 and l[1]:find("Your Warrior cat can now train Heroic Strike (Rank 6), Rend (Rank 5) and Execute (Rank 3), and learn Mortal Strike. Open the Abilities page to train and learn them.", 1, true), "level 40: " .. tostring(l[1]))
@@ -861,7 +866,7 @@ plain(l[1], "level-up line")
 -- earlier ranks never trained: the page offers Rank 2 first, so the line says "up to"
 cd = freshCat("WARRIOR", 55)
 cd.abilities.hs, cd.abilities.exe = true, true
-n0 = #_chat
+n0 = #_notes
 T:LevelUp("WARRIOR")
 l = notices(n0)
 ok(#l == 1 and l[1]:find("Your Warrior cat can now train Heroic Strike (up to Rank 8) and Execute (up to Rank 5). Open the Abilities page to train them.", 1, true), "level 56, untrained: " .. tostring(l[1]))
@@ -872,17 +877,29 @@ ok(T:AbilityLevelText("WARRIOR", 24) == "Your Warrior cat can now learn Execute.
 -- a cat an expedition levels (not the one you play)
 local p = freshCat("PALADIN", 9)
 p.abilities.sor, p.abilities.hl, p.abilities.judge, p.abilities.hoj = true, true, true, true
-n0 = #_chat
+n0 = #_notes
 T:AddClassXP("PALADIN", T.XPForLevel(9))
 l = notices(n0)
 ok(p.level == 10 and #l == 1 and l[1]:find("Your Paladin cat can now train Judgement (Rank 2) and learn Devotion Aura. Switch to your Paladin cat and open the Abilities page to train and learn them.", 1, true), "an expedition's level: " .. tostring(l[1]))
--- the chat setting
+-- (1.9.1) a quiet notice: in /tcf log, in chat only with "Notices in chat" on, never on screen
+local s1, k1 = #_shown, #_chat
+n0 = #_notes
+local p1 = freshCat("PALADIN", 13)
+p1.abilities.hl = true
+T:LevelUp("PALADIN")
+local inChat = 0
+for i = k1 + 1, #_chat do if _chat[i]:find("can now", 1, true) then inChat = inChat + 1 end end
+ok(#notices(n0) == 1 and inChat == 1, "Notices in chat on: in the log and in chat")
+for i = s1 + 1, #_shown do ok(not _shown[i]:find("can now", 1, true), "not on screen: " .. _shown[i]) end
 T.db.ui.chat = false
 local p2 = freshCat("PALADIN", 13)
 p2.abilities.hl = true
-n0 = #_chat
+s1, k1 = #_shown, #_chat
+n0 = #_notes
 T:LevelUp("PALADIN")
-ok(p2.level == 14 and #notices(n0) == 0, "chat messages off: no line")
+ok(p2.level == 14 and #notices(n0) == 1, "Notices in chat off: still in /tcf log")
+ok(#_chat == k1, "and nothing in chat: " .. tostring(_chat[#_chat]))
+for i = s1 + 1, #_shown do ok(not _shown[i]:find("can now", 1, true), "not on screen: " .. _shown[i]) end
 T.db.ui.chat = true
 return "ok"
 '''

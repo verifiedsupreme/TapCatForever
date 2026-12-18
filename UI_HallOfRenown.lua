@@ -56,7 +56,7 @@ function TCF:CreateHallWindow()
 
   local function act(fn, ...)
     local ok, why = fn(TCF, ...)
-    if not ok and why then TCF:Print(why, true) end
+    if not ok and why then TCF:Notice(why, "why") end
     f:Refresh()
     if TCF.window and TCF.window.Refresh and TCF.window:IsShown() then TCF.window:Refresh() end
   end
