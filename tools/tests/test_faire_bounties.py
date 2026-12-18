@@ -6,7 +6,9 @@
 # ripens on the clock (1.9.0: Unripe 75, Ripe at 4 h 100 + 5, Golden at 8 h 100 + 10) and a new one opens the old one
 # first; the Faire Week punch card (2: 25 tickets, 4: Strongbox + 25, 6: Deck Box, 7: 40) starts over on
 # Tuesday; the weekly quest (1.9.0: picked) pays a flat 50,000 with 50 tickets and keeps its Strongbox. Older saves load and junk is
-# cleaned, the test boosts work, and the quest page shows it all and animates without errors.
+# cleaned, the test boosts work, and the quest page shows it all and animates without errors (1.9.1: the Purse line
+# on the Quests side, the Purse, coffer and punch card on the Faire side's Ticket Booth; players see the bounties
+# as Daily Quests again).
 import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -496,8 +498,8 @@ def check(seed, load_addon):
       newDay()
       T:FaireState().coffer = nil
       win:RefreshQuests()
-      local s = win.bountyStrip
-      ck(s and s.Update, "the Faire strip")
+      local s = win.purseLine
+      ck(s and s.Update and not win.bountyStrip, "the Purse line (the strip is gone)")
       local r = nil
       for _, f in ipairs(_frames) do if f.BountyUpdate and f.rowIndex == 1 then r = f end end
       ck(r and r.reroll and r.reroll:IsShown(), "a reroll button on a daily row")
@@ -514,7 +516,12 @@ def check(seed, load_addon):
       T:FaireOpenCoffer()
       win:RefreshQuests()
       for _ = 1, 60 do _update(0.05) end
+      ck(not T.fairePurseFx and not T.faireRerollFx, "the Purse line played the Purse")
+      ck(T.faireCofferFx and T.fairePunchFx, "the coffer and the stamp wait for the Ticket Booth")
+      T:ShowFaire("booth")
+      for _ = 1, 60 do _update(0.05) end
       ck(not T.faireCofferFx and not T.fairePurseFx and not T.fairePunchFx, "the pops were played")
+      T:HideFaire()
       T:FaireAddDeckBox(2)
       win:RefreshQuests()
       -- tooltips run without errors and read plainly
@@ -524,7 +531,7 @@ def check(seed, load_addon):
         if f.scripts and f.scripts.OnEnter then pcall(f.scripts.OnEnter, f) end
       end
       local all = table.concat(lines, "\n")
-      ck(all:find("Silas's Purse", 1, true) and all:find("Time-Lock Coffer", 1, true) and all:find("punch card", 1, true) and all:find("Reroll this bounty", 1, true), "tooltips")
+      ck(all:find("Silas's Purse", 1, true) and all:find("Time-Lock Coffer", 1, true) and all:find("punch card", 1, true) and all:find("Reroll this quest", 1, true), "tooltips")
       ck(all:find("From 8 hours: Golden, 100 TapCoins", 1, true), "the coffer's grades are explained")
       ck(not all:find("!", 1, true), "no exclamation marks in the tooltips")
       GameTooltip.AddLine = nil

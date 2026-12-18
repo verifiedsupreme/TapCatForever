@@ -5,6 +5,8 @@
 -- claimed are paid out at the daily reset, Purse included, so a cat that fought all day still gets paid.
 -- The weekly quest (picked, 1.9.0) pays 50,000 with 50 tickets on top of its Strongbox. Everything here is the account's
 -- (db.faire.bounty, db.faire.coffer, db.faire.punch). The quest page's rows are UI_FaireBounties.lua.
+-- (1.9.1) Players see them as Daily Quests again, the name they had before 1.8.0; the code and the save
+-- keep the bounty names.
 --
 --   TCF:RerollBounty(i)            swaps today's bounty i for another of the same tier
 --   TCF:FairePurseCheck()          all three bounties of the day claimed: Silas's Purse, once
@@ -156,7 +158,7 @@ function TCF:FaireOpenCoffer(auto)
     self:Print(string.format("Yebb Neblegear's Time-Lock Coffer (%s): +%s.", gr.name, what), true)
     self:PlaySound(g == 3 and "rare" or "loot")
   end
-  self.faireCofferFx = { g = g, coins = gr.coins, tickets = gr.tickets }   -- the quest page's pop (UI_FaireBounties.lua)
+  self.faireCofferFx = { g = g, coins = gr.coins, tickets = gr.tickets }   -- the Ticket Booth's pop (UI_FaireBounties.lua)
   self:MarkDirty()
   if not auto then self:RefreshAll() end
   return g, gr.coins, gr.tickets
@@ -223,7 +225,7 @@ function TCF:FaireStamp(week)
       self:AwardChest(r.chest, "Faire Week punch card", nil, cls)
     end
   end
-  if p == self:FaireState().punch then self.fairePunchFx = p.n end   -- the new stamp pops on the quest page
+  if p == self:FaireState().punch then self.fairePunchFx = p.n end   -- the new stamp pops on the Ticket Booth
   self:MarkDirty()
   return p.n, TCF.FairePunchText(p.n)
 end
@@ -280,7 +282,7 @@ function TCF:FairePurseCheck(list, key, quiet, sday, lday, wk)
   if not quiet then
     self:Print(string.format("Silas's Purse: +%s, %s, Yebb Neblegear's Time-Lock Coffer and a stamp on your Faire Week punch card (%d of %d)%s.",
       coins(F.PURSE_COINS), tickets(F.PURSE_TICKETS), n, F.PUNCH_SLOTS, extra and (". The stamp gives " .. extra) or ""), true)
-    if self.cat then self.cat:Celebrate("Silas's Purse", 0.75, 0.45, 1, "All three bounties") end
+    if self.cat then self.cat:Celebrate("Silas's Purse", 0.75, 0.45, 1, "All three daily quests") end
     self:PlaySound("rare")
   end
   self.fairePurseFx = true
@@ -322,7 +324,7 @@ function TCF:FaireBountyPayout(list, key, sday, lday, wk)
   local paid = {}
   if gotC > 0 then paid[#paid + 1] = coins(gotC) end
   if gotT > 0 then paid[#paid + 1] = tickets(gotT) end
-  local what = key and "Silas paid out yesterday's finished bounties" or "Your finished weekly quest was paid out at the reset"
+  local what = key and "Silas paid out yesterday's finished quests" or "Your finished weekly quest was paid out at the reset"
   local said = #names > 0 and andList(names) or ""
   if purse then
     said = said .. (#names > 0 and ", plus " or "") .. "Silas's Purse with a Time-Lock Coffer and a punch card stamp"
@@ -421,7 +423,7 @@ function TCF:RerollBounty(i)
   nq.tier, nq.tickets = tier, F.QUEST_TICKETS[min(tier, #F.QUEST_TICKETS)]
   nq.rerolled = int(old.rerolled, 0) + 1
   q.daily[i] = nq
-  self:Print(string.format("Bounty rerolled (%s): |cffffd100%s|r is now |cffffd100%s|r. %s",
+  self:Print(string.format("Quest rerolled (%s): |cffffd100%s|r is now |cffffd100%s|r. %s",
     cost > 0 and coins(cost) or "your free reroll today", tostring(old.name), nq.name, nq.desc), true)
   self:PlaySound("click")
   self.faireRerollFx = i
@@ -456,7 +458,7 @@ if TCF.RegisterTestBoost then
     if not f.coffer then f.coffer = {} end
     f.coffer.t = now() - F.COFFER_GOLDEN
   end, { all = true })
-  R("Faire", "fairebounties", "Finish today's bounties", function(self)
+  R("Faire", "fairebounties", "Finish today's daily quests", function(self)
     self:EnsureQuests()
     for _, quest in ipairs(self.db.quests.daily) do
       if not quest.claimed and TCF.QUEST_COUNTERS[quest.counter] then

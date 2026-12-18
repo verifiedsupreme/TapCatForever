@@ -326,7 +326,7 @@ local function SetupLayout(win)
     b:SetPoint("TOP", rtabs, "TOPLEFT", step * (col + 0.5), -row * C.TAB_ROW)
     b.label = U.Text(rtabs, "GameFontHighlightSmall", name); b.label:SetPoint("TOP", b, "BOTTOM", 0, -1)
     b.tab, b.name = i, name
-    b:SetScript("OnClick", function() win.menuOpen = nil; win:SelectTab(i); TCF:PlaySound("click"); win:ApplyLayout() end)
+    b:SetScript("OnClick", function() win.menuOpen = nil; win:ClickTab(i); TCF:PlaySound("click"); win:ApplyLayout() end)
     b:SetScript("OnEnter", function(self)
       self.hover = true; self:ShowGlow()
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -516,6 +516,17 @@ local function SetupLayout(win)
     if page then
       local want = top == nil
       if (page:IsShown() and true or false) ~= want then page:SetShown(want) end
+    end
+  end
+  -- (1.9.1) the takeover's home tab clicked again while it is open goes back to that tab's page, as its
+  -- Back button does (the Quests tab's Faire side works the same way, UI_Faire.lua). In compact, a click
+  -- while the character view covers the takeover only brings the takeover back.
+  local tabClick = win.OnTabClick
+  function win:OnTabClick(i, again)
+    if tabClick then tabClick(self, i, again) end
+    if again and not (self.compactChar and self:IsCompact()) then
+      local v = self:Takeover()
+      if v and v.homeTab == i and v.Close then v:Close() end
     end
   end
   -- the Casino tab or an open takeover: the whole window, the character column folded under it
