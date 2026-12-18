@@ -15,7 +15,7 @@ Calls made here where the brief left a choice:
 - **The mine's own welcome back card:** kept inside the mine with its per-mine details (where the cat is, the next goal, the set nearest done), because those are directions for the mine screen, not a summary of what happened. What the mine *made* while away (the 1.9.1 diggers) goes on the one welcome back card through `TCF:AwayAdd`. See "Merging" below for the one line tc-mine2 should change in its card.
 - **Send again for party expeditions:** no. A party trip needs every other player to answer an invite again, so it can't be sent by one click or by itself. Solo only.
 - **Repeat while logged out:** a Repeat trip that came home while you were away is claimed and sent again at login (not back-dated: a logout of 10 hours does not chain trips through the night).
-- **Where a notice goes:** under the window while it is open; over the cat while it is closed ("Popups on cat" on); at the top of the screen when the cat is hidden; nowhere on screen with "Popups on cat" off (still in /tcf log, and in chat with "Notices in chat" on).
+- **Where a notice goes:** under the window while it is open; over the cat while it is closed ("Popups on cat" on); at the top of the screen when the cat is hidden or "Popups on cat" is off (so a chest earned or a party home always shows somewhere; every notice is also in /tcf log, and in chat with "Notices in chat" on).
 
 ## 1. Notices instead of chat (Core.lua, Notices.lua)
 
@@ -76,34 +76,66 @@ The full list of every call site with what it did before and what it does now is
 ## 2. The welcome back card (WelcomeBack.lua)
 
 - **When:** the first time the window opens after a login 5 minutes or more after the game last ran (`db.awaySeen`, noted every 15 seconds and at logout), or after the window has been closed 2 hours or more while playing. Never on its own at login, never while the welcome tour is up, never twice for the same stretch: whatever opens the window ends the stretch (`db.away = nil`), card or not. A /reload or a short logout makes no card. A card not seen yet (logged out again without opening the window) adds up with the next login.
-- **What:** rows, each with an icon, a name, one to four lines and a button to the place it belongs: Daily treat; Professions (every cat's Trade Gold, the cat named when there is one, the three best when there are more); Goods (what helpers gathered and made, the four biggest and how many more kinds); Garden (plots ready to pick, for a cat without the gardener); Fishing buddy; Expeditions (home, or Repeat ones sent again with how they went); Party expedition; Companions (a present waiting); Ticket Jar (Prize Tickets, and TapCoins if it was full); Chests (new in the Treasure Bags, every cat); Also (notices from the login catch-up). Up to 8 rows (6 in the compact window), the rest summed up in one line.
-- **How it counts:** `TCF:AwayLoginBegin` (Core.lua's login code, before the daily treat and the professions catch-up) snapshots every cat's Trade Gold, goods and chests and the Ticket Jar, and holds notices; `TCF:AwayLoginEnd` (WelcomeBack.lua's own PLAYER_LOGIN, which runs after every other file's) claims Repeat trips, notes parties home, and turns the differences into rows. Notices held during the catch-up join the card when it is due, or show a moment later as usual when it isn't.
-- **One call for other parts:** `TCF:AwayAdd(key, row, what)`. `row = { title, icon, order, open, button, lead }`; `what` is a part `{ n, one, many, gold, color, key }`, a plain sentence, or a list of both. The same key again adds to its row (amounts are summed by name). A part's `key` (a material key) keeps that amount out of the Goods row, so nothing is counted twice. Returns false while the window is open, so the caller can show a notice instead. `TCF.AWAY_ORDER` has the built-in places: daily 10, professions 20, goods 22, garden 26, fishing 30, autofish 32, mine 36, minediggers 37, expeditions 40, party 45, companion 50, tickets 60, chests 70, news 90. `open` takes a tab name (`professions`, `expeditions`, `quests`, ...) or `bag`, `mine`, `companions`, `partyexp`.
+- **What:** rows, each with an icon, a name, one to four lines and a button to the place it belongs: Daily treat; Professions (every cat's Trade Gold, the cat named when there is one, the three best when there are more); Goods (what helpers gathered and made, the four biggest and how many more kinds); Garden (plots ready to pick, for a cat without the gardener); Fishing buddy; Expeditions (home, or Repeat ones sent again with how they went); Party expedition; Companions (a present waiting); Ticket Jar (Prize Tickets, and TapCoins if it was full); Chests (new in the Treasure Bags, every cat, right after Goods); Other news (notices from the login catch-up). Up to 8 rows (6 in the compact window); the ones left off are named on one line ("More: Ticket Jar and Other news."). The card is a little bigger in the wide window (1.15) but never taller than the window: it shrinks to fit (down to 0.9) and then leaves off rows from the end.
+- **Other popups:** while What's new or the Discord invite is up the card waits and shows when it is closed; a What's new popup that comes up after it makes it step aside and come back (`TCF:AwayYield`). A card that waited and never showed (the window closed first) is kept for the next opening. The Discord popup already waits for the card.
+- **How it counts:** `TCF:AwayLoginBegin` (Core.lua's login code, before the daily treat and the professions catch-up) snapshots every cat's Trade Gold, goods and chests and the Ticket Jar, and holds notices; `TCF:AwayLoginEnd` (WelcomeBack.lua's own PLAYER_LOGIN, which runs after every other file's) claims Repeat trips, notes parties home, and turns the differences into rows. Notices held during the catch-up join the card when it is due (except a chest's or Prize Tickets' notice: those rows say it), or show on screen as soon as the catch-up ends when it isn't; the daily treat too, when the login brings no card (a /reload over midnight). The heartbeat (`db.awaySeen`) and the expedition timers wait until the catch-up has run (`TCF.awayReady`), and an error in its sums still ends it.
+- **One call for other parts:** `TCF:AwayAdd(key, row, what)`. `row = { title, icon, order, open, button, lead }`; `what` is a part `{ n, one, many, gold, color, key }`, a plain sentence, or a list of both. The same key again adds to its row (amounts are summed by name); a later call with `button = "Claim"` turns the row's button into Claim (a row of Repeat trips that went again has nothing to claim, so it says Open). A part's `key` keeps that amount out of the snapshot rows (`TCF:AwayTake`, see the table below), so nothing is counted twice. Returns false while the window is open, so the caller can show a notice instead. `TCF.AWAY_ORDER` has the built-in places: daily 10, professions 20, goods 22, chests 24, garden 26, fishing 30, autofish 32, mine 36, minediggers 37, expeditions 40, party 45, companion 50, tickets 60, news 90. `open` takes a tab name (`professions`, `expeditions`, `quests`, ...) or `bag`, `mine`, `companions`, `partyexp`.
 - Test boosts (group "Welcome back"): the card on the next opening, the card now.
 
 ### Merging the other 1.9.1 branches
 
-- **Auto fishing (tc-fish):** its Fishing.lua rewrites the old offline line, so take its version of the `summary(self, bag)` function and change its last line, `self:Print(text)`, to
+The rule for any row another part adds: the card's Professions, Goods, Chests and Ticket Jar rows are worked out from a snapshot (before the login catch-up, or when the window closed), so they already count every cat's Trade Gold, every good in a cat's mats, every chest in a Treasure Bag and every Prize Ticket and Jar TapCoin, wherever it came from. A row that names any of those must give each such part a `key`, or call `TCF:AwayTake(key, n, cat)` for an amount it sums up without listing it, and the snapshot rows then leave it out:
+
+| What the row names | key |
+|---|---|
+| a good that lands in a cat's mats | the material key (`"copper"`, a fish key) |
+| Trade Gold | `"gold"` (with `cat = "<CLASS>"` when it isn't the cat being played) |
+| a chest put in a Treasure Bag | `"chest:<chest key>"` (`"chest:strong"`) |
+| Prize Tickets into the Ticket Jar | `"tickets"` |
+| TapCoins a full Jar paid instead | `"jarcoins"` |
+
+Anything else (fish caught as a count, Mr. Pinchy, bottles, ore that goes into the mine's own bag and not into mats) needs no key. A chest or Prize Tickets notice raised during the login catch-up (`TCF:AwardChest`, `TCF:FairePouch`) is not copied onto the card's "Other news" row, since the Chests and Ticket Jar rows say it. `TCF:AwayAdd` and `TCF:AwayTake` both return false while the window is open: show a notice then (`self:Print(text, true)`).
+
+- **Auto fishing (tc-fish):** take tc-fish's Fishing.lua (it replaces this branch's fishing buddy line, which already uses keys). In its `summary(self, bag)`, before the `local text = ...` line, add:
 
   ```lua
-  if not (self.AwayAdd and self:AwayAdd("autofish", { title = "Fishing", icon = "Trade_Fishing", open = "professions" },
-      (text:gsub("^While you were away ", ""):gsub("^%l", string.upper)))) then self:Print(text, true) end
+  -- (1.9.1) on the welcome back card (WelcomeBack.lua); each part keyed so no other row counts it again
+  if self.AwayAdd then
+    for k, n in pairs(bag.fish or {}) do self:AwayTake(k, n) end   -- the fish are in the cat's mats
+    local parts = { { n = bag.n, one = "fish", many = "fish" } }
+    if (bag.gold or 0) > 0 then parts[#parts + 1] = { n = bag.gold, one = "Trade Gold", gold = true, key = "gold" } end
+    if (bag.pinchy or 0) > 0 then parts[#parts + 1] = { n = bag.pinchy, one = "visit from Mr. Pinchy", many = "visits from Mr. Pinchy" } end
+    if (bag.bottles or 0) > 0 then parts[#parts + 1] = { n = bag.bottles, one = "Message in a Bottle", many = "Messages in a Bottle" } end
+    for _, ch in ipairs(TCF.CHESTS or {}) do
+      if bag[ch.key] then
+        local col = TCF.RARITY[TCF.ChestQuality(ch)]
+        parts[#parts + 1] = { n = bag[ch.key], one = ch.name, many = ch.plural or ch.name, color = ch.color or (col and col.hex), key = "chest:" .. ch.key }
+      end
+    end
+    if (bag.tickets or 0) > 0 then parts[#parts + 1] = { n = bag.tickets, one = "Prize Ticket for your Ticket Jar", many = "Prize Tickets for your Ticket Jar", key = "tickets" } end
+    if (bag.coins or 0) > 0 then parts[#parts + 1] = { n = bag.coins, one = "TapCoin (your Ticket Jar was full)", many = "TapCoins (your Ticket Jar was full)", key = "jarcoins" } end
+    local chests = (bag.chests or 0) > 0
+    if self:AwayAdd("autofish", { title = "Fishing", icon = "Trade_Fishing", open = chests and "bag" or "professions",
+        button = chests and "Bag" or nil, lead = who:gsub("^%l", string.upper) .. " caught " }, parts) then return end
+  end
   ```
 
-  (or build parts: `{ n = bag.n, one = "fish", many = "fish" }, { n = bag.gold, one = "Trade Gold", gold = true }` with `lead = "Your cat and Pip caught "`). Also its "%d TapCoins instead" should use `TCF.Commas`. Keep this branch's `TCF.Commas` fix in the old buddy line only if that line survives. The fish the summary counts go into the cat's mats, so pass `key = <fish key>` on each fish part if they are listed as parts, or the Goods row lists them a second time.
-- **The mine diggers (tc-mine2):** where the diggers' offline haul is worked out at login (anywhere before WelcomeBack.lua's PLAYER_LOGIN handler, which is the last file in the TOC; Core.lua's `TCF:ProfessionsTick(true)` or the mine's own PLAYER_LOGIN both work), call
+  and change its last lines from `self:Print(text)` and `self.fishAwaySaid = true` to `self:Print(text, true)` (a notice; nothing reads `fishAwaySaid` here, since this branch's Professions.lua no longer prints its own "While you were away" line). Its "Your Ticket Jar was full, so %d TapCoins instead." should use `TCF.Commas(bag.coins)`. Test: in tools/tests/test_welcome_back.py section 1 the "Fishing buddy" row becomes "Fishing" (the tickets add-up check already reads both rows).
+- **The mine diggers (tc-mine2):** where the diggers' offline haul is worked out at login (anywhere between Core.lua's `TCF:AwayLoginBegin()` and WelcomeBack.lua's PLAYER_LOGIN, which is the last file in the TOC; the mine's own PLAYER_LOGIN or a `TCF.PROF_MODULES` advance both work), call
 
   ```lua
-  TCF:AwayAdd("minediggers", { title = "Your diggers", icon = "Trade_Mining", open = "mine", lead = "Your diggers brought up " },
-    { { n = ore, one = "Copper Ore", many = "Copper Ore", key = "copper" }, ... })
+  if not TCF:AwayAdd("minediggers", { title = "Your diggers", icon = "Trade_Mining", open = "mine", lead = "Your diggers brought up " },
+      { { n = ore, one = "Copper Ore", many = "Copper Ore" }, ... }) then TCF:Print(line, true) end
   ```
 
-  with `key` on every good that lands in the cat's mats, and a notice instead when it returns false. The mine's own welcome back card (UI_MineJournal.lua, after 7 or more server days) stays inside the mine with its directions; drop the "Welcome back." that starts its first line (MineJournal.lua `MN.WelcomeLines`), since the window has already welcomed the player by then.
+  Dug goods go into the mine's own bag tab, not a cat's mats, so they need no key; give `key` to anything the diggers put into mats (`key = "<mat key>"`), into Trade Gold (`key = "gold"`), into a Treasure Bag (`key = "chest:<key>"`) or into the Ticket Jar. The mine's own welcome back card (UI_MineJournal.lua, after 7 or more server days) stays inside the mine with its directions; drop the "Welcome back." that starts its first line (MineJournal.lua `MN.WelcomeLines`, both lines 732 and 735 there), since the window has already welcomed the player by then.
 - Both branches: any new `self:Print(...)` is routed by the rules above automatically; use `TCF:Chat` only for a slash command reply.
 
 ## 3. The update line (News.lua)
 
-`TCF:CheckUpdateLine()` at login: "TapCatForever 1.9.1 is here: <the highlight> Type /tcf news or open the window to see what's new." Four seconds after login, once per version for the account (`db.updateTold`), never for a brand-new player (they get the welcome tour), quiet for a version without a highlight. The What's new strip over the window is unchanged. Test boost: say it again at the next login.
+`TCF:CheckUpdateLine()` at login: "TapCatForever: Version 1.9.1 is out. <the highlight> Type /tcf news or open the window to see what's new." (the addon's name is the chat prefix, so it is said once) Four seconds after login, once per version for the account (`db.updateTold`), never for a brand-new player (they get the welcome tour), quiet for a version without a highlight. The What's new strip over the window is unchanged. Test boost: say it again at the next login.
+
+Release checklist: 1.9.1's CHANGELOG.md entry needs a highlight (the line tools/make_news.py turns into `highlight` in NewsData.lua), or 1.9.1 prints no update line at all. The same goes for every later version that should get one.
 
 ## 4. Send again and Repeat (Expeditions.lua, UI_Expeditions.lua)
 
@@ -115,7 +147,7 @@ The full list of every call site with what it did before and what it does now is
 ## Tests
 
 - tools/tests/test_chat_diet.py: a normal hour prints no chat lines (at most a handful allowed), says what matters on screen, the setting copies notices to chat, slash replies and `/tcf log` stay in chat, a "why" click is a notice, where notices go, three at a time, a chest's notice and the bag glow, and no file writes to chat except `TCF:Chat`.
-- tools/tests/test_welcome_back.py: a login 8 hours later (two cats with helpers, a fishing buddy, two expeditions, one on Repeat): nothing in chat or on screen at login, the card when the window opens with its rows in order and plain words with commas, never twice, nothing for a short stretch or a /reload, a long while with the window closed, `TCF:AwayAdd` (refused while the window is open, amounts adding up, the diggers' button opening the mine, goods not counted twice), the compact card, login notices waiting, no card for a new player, the boosts.
+- tools/tests/test_welcome_back.py: a login 8 hours later (two cats with helpers, a fishing buddy, two expeditions, one on Repeat): nothing in chat or on screen at login, the card when the window opens with its rows in order and plain words with commas, never twice, nothing for a short stretch or a /reload, a long while with the window closed, `TCF:AwayAdd` (refused while the window is open, amounts adding up, the diggers' button opening the mine, goods not counted twice), the compact card, login notices waiting, no card for a new player, the boosts. After the review also the fishing buddy's Prize Tickets and Jar TapCoins added up once across its row and the Ticket Jar row, the buddy's chests and a weekly quest's chest from the catch-up counted once, Trade Gold another row reports (`key = "gold"`) left out of Professions, a card of ten tall rows fitting the window with the rest named, the card waiting for the Discord invite and stepping aside for What's new, a card that never showed kept for the next opening, the heartbeat waiting for the login, an error in the sums still ending the catch-up, the daily treat on screen at a login with no card, and a Repeat-only Expeditions row without a Claim button.
 - tools/tests/test_update_line.py: once per version with a highlight, x.y and x.y.z alike, quiet without one, the exact words, `/tcf news`, not for a brand-new player, the longest real line.
 - tools/tests/test_expedition_again.py: Again, Send again, the refusals, Repeat while playing and at login, the page's buttons, the boost.
 - Updated: the harness keeps every notice in `_notes` and the ones put on screen in `_shown`; tests that read chat lines for click replies read those (account cats, companions, companion treats, Faire pouches, Hall of Renown, loot care package, mine uses, Monument, professions, provisions, satchel, the leaderboard's sign-up chest). The harness also checks every notice for exclamation marks and em dashes.
@@ -288,7 +320,7 @@ Before: "chat" was a chat line by default, "chat (setting on)" only with the cha
 | Monument.lua:173 | The Monument rises to tier %d%s. Every cat now earns %d%% more Trade Gold.%s | chat | notice |
 | Monument.lua:177 | Your cat's statue is now a %s. | chat | notice |
 | Monument.lua:218 | Poured %s Trade Gold into the Monument. | chat | notice |
-| News.lua:298 | TapCatForever <version> is here: <highlight> Type /tcf news ... (once per version) | new | CHAT |
+| News.lua:298 | Version <version> is out. <highlight> Type /tcf news ... (once per version) | new | CHAT |
 | PartyExpeditions.lua:382 | You invited your group: %s. Waiting for answers. | chat | notice |
 | PartyExpeditions.lua:392 | You called off the party expedition invite. | chat | notice |
 | PartyExpeditions.lua:457 | Your party expedition set out: %s with %s (back in %s, %d%% chance). | chat | notice |
