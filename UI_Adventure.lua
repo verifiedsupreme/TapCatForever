@@ -621,6 +621,17 @@ TCF.UI.Builders.adventure = function(page, win)
     return bar
   end
   local catBar = Bar(scene, 120, 0.2, 0.85, 0.25); catBar:SetPoint("BOTTOM", catHolder, "TOP", 0, 2)
+  -- (1.9.1) the scene's edge cuts whatever crosses it: a look whose aura or cape reaches below the cat's
+  -- square stands the cat that much higher (normally 10 px up, 6 px inside the 4 px border), or that much
+  -- further in from the left; and the health bar sits over a tall hat or a raised staff
+  advCat.onLook = function(c)
+    local _, cL, _, cB = c:Overflow(true, true)
+    local sT = math.ceil(c:Overflow(false, true))
+    local x, y = math.max(30, 4 + math.ceil(cL)), math.max(10, 4 + math.ceil(cB))
+    catHolder:ClearAllPoints(); catHolder:SetPoint("BOTTOMLEFT", x, y)
+    catBar:ClearAllPoints(); catBar:SetPoint("BOTTOM", catHolder, "TOP", 0, 2 + sT)
+    c:SetRoom("Adventure", { top = 2 + sT }, { left = x - 4, bottom = y - 4 })
+  end
   local abilityText = Text(scene, "GameFontNormal"); abilityText:SetPoint("BOTTOM", catBar, "TOP", 0, 4)
   local abilityT = 0
 

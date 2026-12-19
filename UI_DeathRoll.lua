@@ -196,6 +196,20 @@ local function buildSide(v, side)
   s.name = TCF.UI.Text(scene, "GameFontNormal"); s.name:SetPoint("TOP", holder, "BOTTOM", 0, -2)
   s.bet = TCF.UI.Text(scene, "GameFontHighlightSmall"); s.bet:SetPoint("TOP", s.name, "BOTTOM", 0, -1)
   s.name:SetShadowOffset(1, -1); s.bet:SetShadowOffset(1, -1)
+  -- (1.9.1) the name under the cat and the rolled number over it keep clear of what it wears (a long
+  -- cape, a tall hat: Cat:Overflow); the arena's edges are far off
+  s.popUp = 0
+  s.cat.onLook = function(c)
+    local oT, oL, oR, oB = c:Overflow(false, true)
+    oT, oB = math.ceil(oT), math.ceil(oB)
+    s.popUp = oT
+    s.name:ClearAllPoints(); s.name:SetPoint("TOP", holder, "BOTTOM", 0, -2 - oB)
+    s.pop:ClearAllPoints(); s.pop:SetPoint("BOTTOM", holder, "TOP", 0, 4 + oT)
+    local cw, ch = v.cw or 870, v.ch or 470
+    local side = cw / 2 - cw * 0.27 - CAT / 2
+    c:SetRoom("Death roll", { top = 4 + oT, bottom = 2 + oB },
+      { left = side, right = side, top = ch - floor(ch * 0.17) - CAT, bottom = floor(ch * 0.17) })
+  end
   -- animation state
   s.hopT, s.popT, s.defeatT, s.winT = nil, nil, nil, nil
   return s
@@ -210,7 +224,7 @@ local function place(v)
     s.holder:ClearAllPoints(); s.holder:SetPoint("BOTTOM", v.scene, "BOTTOM", x, floorY)
     s.fx:ClearAllPoints(); s.fx:SetPoint("CENTER", s.holder, "BOTTOM", 0, v.CAT * 0.3)
     s.ghost:ClearAllPoints(); s.ghost:SetPoint("CENTER", s.fx, "CENTER", 0, 0)
-    s.pop:ClearAllPoints(); s.pop:SetPoint("BOTTOM", s.holder, "TOP", 0, 4)
+    s.pop:ClearAllPoints(); s.pop:SetPoint("BOTTOM", s.holder, "TOP", 0, 4 + (s.popUp or 0))
   end
 end
 
@@ -809,7 +823,7 @@ local function animSide(v, s, t)
       pop:SetAlpha(a > 2.1 and (2.6 - a) / 0.5 or 1)
       local sx = 0
       if s.popV <= 10 then sx = sin(a * 48) * (s.popV == 1 and 6 or 4) * max(0.3, 1 - a / 2.6) end
-      pop:ClearAllPoints(); pop:SetPoint("BOTTOM", s.holder, "TOP", sx / sc, 4 / sc)
+      pop:ClearAllPoints(); pop:SetPoint("BOTTOM", s.holder, "TOP", sx / sc, (4 + (s.popUp or 0)) / sc)
     end
   end
   -- winner: three happy hops

@@ -116,7 +116,16 @@ function TCF:CreateDyeVatWindow()
   -- the cat, trying the colours on
   local catBox = Panel(f, 196, 236, 0.9); catBox:SetPoint("TOPLEFT", 20, -104)
   f.cat = TCF.CreateCat(catBox, 176, { preview = true })
-  f.cat.frame:SetPoint("TOP", 0, -8)
+  -- (1.9.1) feet where they always were (8 px down plus the cat). A look that reaches above the cat's square
+  -- (a tall helm, a staff held up) moves it down into the free space over the slot line at the bottom,
+  -- and what still doesn't fit is drawn a little smaller, so it all stays in the box
+  f.cat.frame:SetPoint("BOTTOM", catBox, "TOP", 0, -8 - 176)
+  f.cat.onLook = function(c)
+    local oT, _, _, oB = c:Overflow(false)             -- canvas units: at the full 176 px, 176 / 512 px each
+    local down = math.max(0, math.min(math.ceil(oT * 176 / 512) - 4, 18 - math.ceil(oB * 176 / 512)))
+    c.frame:ClearAllPoints(); c.frame:SetPoint("BOTTOM", catBox, "TOP", 0, -8 - 176 - down)
+    c:FitIn("Dyes", 176, { top = 4 + down, left = 6, right = 6, bottom = 18 - down }, "BOTTOM", false)
+  end
   f.slotInfo = Text(catBox, "GameFontHighlightSmall", nil, "CENTER"); f.slotInfo:SetPoint("BOTTOM", 0, 10); f.slotInfo:SetWidth(180)
 
   -- main and trim colours

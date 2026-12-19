@@ -1078,6 +1078,7 @@ TCF.UI.Builders.professions = function(page, win)
   buddyCat.frame:SetPoint("CENTER")
   buddyHolder:Hide()
   local buddyName = Text(fx, "GameFontNormalSmall"); buddyName:SetPoint("BOTTOM", buddyHolder, "TOP", 0, -2); buddyName:Hide()
+  -- (1.9.1) the scene cuts at its edges (4 px border); the buddy's name sits over his hat
   Tip(buddyHolder, function(tt)
     local f = TCF:FishState()
     local lv = TCF.BUDDY_LEVELS[f.buddy]
@@ -1090,6 +1091,15 @@ TCF.UI.Builders.professions = function(page, win)
   catHolder:SetPoint("BOTTOMLEFT", CAT_X, seat(CAT_SIZE))
   local dockCat = TCF.CreateCat(catHolder, CAT_SIZE, { preview = true })
   dockCat.frame:SetPoint("CENTER")
+  dockCat:SetRoom("Fishing dock", nil, { left = CAT_X - 4, bottom = seat(CAT_SIZE) - 4, top = SCENE_H - seat(CAT_SIZE) - CAT_SIZE - 4,
+    right = SCENE_W - CAT_X - CAT_SIZE - 4 })
+  buddyCat.onLook = function(c)
+    -- his name sits 2 px into the top of his square, or just over his hat when that reaches higher
+    local y = math.max(-2, math.ceil(c:Reach(false, true)))
+    buddyName:ClearAllPoints(); buddyName:SetPoint("BOTTOM", buddyHolder, "TOP", 0, y)
+    c:SetRoom("Fishing buddy", { top = y }, { left = BUDDY_X - 4, bottom = seat(BUDDY_SIZE) - 4,
+      top = SCENE_H - seat(BUDDY_SIZE) - BUDDY_SIZE - 4 })
+  end
 
   local bobber = fx:CreateTexture(nil, "ARTWORK"); bobber:SetSize(36, 36)
   bobber:SetTexture(TCF.ART_PATH .. "ui_bobber", nil, nil, "NEAREST"); bobber:Hide()

@@ -311,9 +311,13 @@ local function placeWalker()
     return 0
   end
   -- the edge it walks beside, out from your cat's frame: your cat's drawing, or the last party cat's
+  -- (1.9.1) or past a wide cape or a long axe your cat wears on that side (Cat:Reach: how far its drawing
+  -- reaches past its frame, less than 0 inside it). Its whiskers' tips reach a pixel past INSET: the
+  -- companion's nose may touch them, as it always did.
+  local _, rL, rR = cat:Reach(false, true)
   local function edgeOn(sideRight)
     local b = beyondOn(sideRight)
-    return b > 0 and (b - MINI_INSET) or -INSET
+    return b > 0 and (b - MINI_INSET) or math.max(-INSET, math.ceil(sideRight and rR or rL) - 1)
   end
   -- the room a side needs, from your cat's frame out to the far end of the companion
   local function needOn(sideRight)
@@ -326,10 +330,10 @@ local function placeWalker()
     if not fits(right) and fits(not right) then right = not right end
   end
   local beyond = beyondOn(right)
-  if walker.right == right and walker.beyond == beyond and walker.placed then return end
+  local edge = edgeOn(right)
+  if walker.right == right and walker.beyond == beyond and walker.edge == edge and walker.placed then return end
   walker.beyond = beyond
   walker.right, walker.placed = right, true
-  local edge = edgeOn(right)
   walker.edge = edge
   walker:ClearAllPoints()
   if right then walker:SetPoint("BOTTOMLEFT", cat.frame, "BOTTOMRIGHT", edge, 0)
