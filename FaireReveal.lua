@@ -6,10 +6,10 @@
 --            down card that climbs to its true rarity and never higher), for a Legendary the hold (the
 --            screen dims, the card shakes, rays turn), then the flip and the landing. The card waits for a
 --            click to turn over, and turns itself after 4 seconds.
---   spread   a Spread of Five: the cards fan out, all five tells light at once, the best card is placed
---            last; cards 1 to 4 flip a quarter second apart and card 5 gets the full tell when it's Epic or
---            better, then one Collect button.
---   grid     "Deal everything": up to 100 small cards turn in a diagonal wave. Rares tick, the wave
+--   spread   a deal of 2 to 15 cards: the cards fan out, every tell lights at once, the best card is placed
+--            last, large in the middle, with the rest in an arc under it (1.9.1); the others flip a quarter
+--            second apart and the best gets the full tell when it's Epic or better, then one Collect button.
+--   grid     a deal of 16 to 100 cards: small cards turn in a diagonal wave. Rares tick, the wave
 --            pauses on an Epic, Legendaries stay face down glowing gold and get the full flip after it.
 --   haul     "Open all" for chests: the same wave with the chests' icons; the best item then goes to the
 --            loot box (with Equip). Over 100 results the best 100 get cards and five tally jars count the
@@ -51,7 +51,8 @@ local STAGE = { table = { 600, 330 }, grid = { 380, 0 } }
 local GRID_MIN_H = 240      -- a Legendary's big card and its line over the grid
 local GRID_TEXT = 150       -- under the grid: the gold words of a finished deck, the summary, the odds, Collect
 local JARS_H = 64
-local SPREAD_MAX = 10       -- "Deal everything" up to 10 cards uses the Spread's cards, in two rows from 6
+local NIGHT_GRID_W = 600    -- (1.9.1) the grid's panel at night: room for Sayge and Collect beside the words
+local SPREAD_MAX = 15       -- (1.9.1) a deal of up to 15 cards: the best one large and the rest in an arc
 local HERO_Y = 34           -- the big card sits a little above the stage's middle (its line and bar go below)
 local DECK_X = -200         -- where the single draw's deck is shuffled
 local TAGS = {
@@ -60,6 +61,10 @@ local TAGS = {
 }
 
 local function easeOut(u) return 1 - (1 - u) ^ 3 end
+local nightDecor
+-- the reveal's edge at night: the dark dialog border with no background (the sky is drawn under it)
+local NIGHT_EDGE = { edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", tile = true, tileSize = 32, edgeSize = 32,
+  insets = { left = 11, right = 12, top = 12, bottom = 11 } }
 local function rcol(r)
   local x = TCF.RARITY[r] or TCF.RARITY[1]
   return x.color
@@ -605,6 +610,125 @@ local function makeJar(f, i)
   return j
 end
 
+---------------------------------------------------------------- (1.9.1) the night tent around the reveal
+-- Inside Sayge's tent at night: the sky, the string lights, the curtains pulled back at both sides, motes of
+-- light drifting up, Sayge (your grey cat in a turban) with the crystal ball in the bottom left corner, and at
+-- the end the summary chips (new cards, Spares, the best rarity) beside the Collect lantern. Built once; a
+-- Haul from the Treasure Bag keeps the plain dialog.
+local MOTES = 18
+nightDecor = function(f)
+  local N = TCF.UI.Night
+  if not N then return end
+  local d = CreateFrame("Frame", nil, f)
+  d:SetAllPoints()
+  levelUp(d, f, 0)
+  f.night = d
+  d.sky = N.Sky(d, 6)
+  d.sky:SetDrawLayer("BACKGROUND", -7)
+  d.warm = N.Glow(d, "BACKGROUND", -4, { 0.75, 0.47, 1 }, 0.22)
+  d.warm:SetPoint("TOPLEFT", 80, -30); d.warm:SetPoint("BOTTOMRIGHT", -80, 60)
+  d.lights = N.Lights(d, 8, 18)
+  for side = 1, 2 do
+    local c = d:CreateTexture(nil, "BORDER", nil, 1)
+    c:SetTexture(N.ART .. "n_tent_front")
+    if side == 1 then c:SetTexCoord(0, 0.23, 0.04, 0.74); c:SetPoint("TOPLEFT", 6, -6); c:SetPoint("BOTTOMLEFT", 6, 6)
+    else c:SetTexCoord(0.77, 1, 0.04, 0.74); c:SetPoint("TOPRIGHT", -6, -6); c:SetPoint("BOTTOMRIGHT", -6, 6) end
+    c:SetWidth(96)
+    d["curtain" .. side] = c
+  end
+  d.motes = {}
+  for i = 1, MOTES do
+    local m = d:CreateTexture(nil, "BORDER", nil, 3)
+    m:SetTexture(N.SPARK); m:SetBlendMode("ADD"); m:SetVertexColor(1, 0.86, 0.6)
+    local sz = 6 + (i * 7) % 9
+    m:SetSize(sz, sz)
+    m.fx = ((i * 0.618) % 1)
+    m.fy = ((i * 0.377) % 1)
+    m.sp = 0.035 + (i % 5) * 0.012
+    m.ph = i * 1.7
+    m:SetPoint("CENTER", f, "BOTTOMLEFT", 70 + m.fx * 400, 40 + m.fy * 300); m:SetAlpha(0)
+    d.motes[i] = m
+  end
+  -- Sayge watches from the corner, the crystal ball beside the paw
+  local front = CreateFrame("Frame", nil, f)
+  front:SetAllPoints()
+  levelUp(front, f, 50)
+  d.front = front
+  if TCF.UI.FaireSayge then
+    d.sayge = TCF.UI.FaireSayge(front, 108)
+    d.sayge:SetPoint("BOTTOMLEFT", 12, 8)
+  end
+  d.ballGlow = N.Glow(front, "ARTWORK", 0, { 0.55, 0.86, 1 }, 0.6)
+  d.ballGlow:SetSize(64, 64); d.ballGlow:SetPoint("CENTER", front, "BOTTOMLEFT", 124, 36)
+  d.ball = N.Icon(front:CreateTexture(nil, "ARTWORK", nil, 1), "crystal")
+  d.ball:SetSize(40, 40); d.ball:SetPoint("CENTER", front, "BOTTOMLEFT", 124, 34)
+  -- the summary chips: new cards, Spares and the best rarity
+  d.chips = {}
+  for i = 1, 3 do
+    local c = CreateFrame("Frame", nil, front)
+    c:SetSize(90, 26)
+    c.pill = N.Pill(c, 90, 26)
+    c.text = N.Text(c, "bold", 12, "CENTER", N.CREAM); c.text:SetPoint("CENTER", 0, 0)
+    c:Hide()
+    d.chips[i] = c
+  end
+  d:Hide(); front:Hide()
+end
+
+-- the night tent on (the Faire's deals) or off (a Haul from the Treasure Bag)
+local function setNight(f, on)
+  local d = f.night
+  if not d then return end
+  d:SetShown(on); d.front:SetShown(on)
+  if f.SetBackdrop then f:SetBackdrop(on and NIGHT_EDGE or TCF.UI.BACKDROP_DIALOG) end
+  local N = TCF.UI.Night
+  if N and f.title.SetFont then
+    if on then f.title:SetFont(N.TITLE_FONT, 21, ""); f.title:SetTextColor(N.GOLD[1], N.GOLD[2], N.GOLD[3])
+    else f.title:SetFontObject("GameFontNormalLarge"); f.title:SetTextColor(1, 0.82, 0) end
+  end
+end
+
+-- the chips at the end of a Faire deal: "3 new", "10 Spares", "1 Epic"
+local CHIP_COL = { new = { 0.47, 0.9, 0.55 }, spare = { 0.6, 0.78, 1 } }
+local function showChips(f)
+  local d = f.night
+  if not (d and d:IsShown()) then return end
+  local new, spares, best = 0, 0, nil
+  for _, it in ipairs(f.items) do
+    local res = it.res
+    if not it.seen and res then
+      -- (counted as the summary line counts them: new cards and prizes, and Spares)
+      if (res.k == "card" or res.k == "prize") and it.tag == "new" then new = new + 1 end
+      if it.tag == "spare" then spares = spares + 1 end
+      if not best or it.r > best then best = it.r end
+    end
+  end
+  local n = 0
+  local function chip(text, col)
+    n = n + 1
+    local c = d.chips[n]
+    c.text:SetText(text); c.text:SetTextColor(col[1], col[2], col[3])
+    c.w = max(70, #text * 8 + 24)
+    c:SetWidth(c.w)
+    c:Show()
+  end
+  if new > 0 then chip(string.format("%d new", new), CHIP_COL.new) end
+  if spares > 0 then chip(string.format("%d %s", spares, spares == 1 and "Spare" or "Spares"), CHIP_COL.spare) end
+  if best then
+    local count = 0
+    for _, it in ipairs(f.items) do if not it.seen and it.res and it.r == best then count = count + 1 end end
+    chip(string.format("%d %s", count, TCF.RARITY[best].name), rcol(best))
+  end
+  for i = n + 1, 3 do d.chips[i]:Hide() end
+  -- in a row, left of Collect
+  local x = 148
+  for i = 1, n do
+    local c = d.chips[i]
+    c:ClearAllPoints(); c:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", x, 22)
+    x = x + c.w + 8
+  end
+end
+
 create = function()
   local U = TCF.UI
   local f = CreateFrame("Frame", "TapCatForeverFaireReveal", UIParent, U.BT)
@@ -618,6 +742,9 @@ create = function()
   f.dim:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0); f.dim:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", 0, 0)
   f.dim:SetColorTexture(0, 0, 0, 1); f.dim:Hide()
   f.title = U.Text(f, "GameFontNormalLarge"); f.title:SetPoint("TOP", 0, -16)
+  -- (1.9.1) the line under the title at night: how many cards were dealt
+  f.sub = U.Text(f, "GameFontHighlightSmall"); f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -2)
+  if TCF.UI.Night then TCF.UI.Night.Font(f.sub, "bold", 12); f.sub:SetTextColor(0.77, 0.69, 0.89) end
   f.stage = CreateFrame("Frame", nil, f)
   f.stage:SetPoint("TOP", 0, -42)
   local base = f.stage:GetFrameLevel() or 1
@@ -676,7 +803,14 @@ create = function()
   if f.mile.SetJustifyH then f.mile:SetJustifyH("CENTER") end
   f.mile:Hide()
   f.hint = U.Text(f, "GameFontDisableSmall"); f.hint:SetPoint("BOTTOM", 0, 20)
-  f.collect = U.Button(f, "Collect", 110, 24, function() f:Hide() end)
+  local N = TCF.UI.Night
+  if N then
+    f.collect = N.Button(f, "Collect", 138, 40, "amber", function() f:Hide() end, 18)
+    if f.collect.label.SetFont then f.collect.label:SetFont(N.TITLE_FONT, 20, "") end
+    levelUp(f.collect, f, 60)
+  else
+    f.collect = U.Button(f, "Collect", 110, 24, function() f:Hide() end)
+  end
   f.collect:SetPoint("BOTTOM", 0, 14)
   U.Tip(f.collect, function(tt)
     tt:AddLine("Collect", 1, 0.82, 0)
@@ -685,6 +819,7 @@ create = function()
   end)
   f.hs = {}
   f.items, f.used, f.order, f.legs = {}, 0, {}, {}
+  nightDecor(f)
 
   f:SetScript("OnMouseUp", function(s) s:Click() end)
   f:SetScript("OnHide", function(s)
@@ -698,6 +833,7 @@ create = function()
     if e > 0.1 then e = 0.1 end   -- a hitch never skips a moment
     s.t = s.t + e
     s.burst:Update(e)
+    if s.nightOn then s:Motes() end
     if s.rayA > 0 then s.rays:SetRotation(s.t * 0.5); s.rays2:SetRotation(-s.t * 0.3) end
     s:Animate(e)
     if not s.done then
@@ -711,6 +847,18 @@ create = function()
     end
   end)
 
+  -- the motes of light drift up through the tent and fade at the top (numbers only, no garbage)
+  function f:Motes()
+    local d = self.night
+    local w, h = self:GetWidth(), self:GetHeight()
+    for _, m in ipairs(d.motes) do
+      local y = (m.fy + self.t * m.sp) % 1
+      local x = m.fx + 0.025 * sin(self.t * 0.9 + m.ph)
+      m:ClearAllPoints(); m:SetPoint("CENTER", self, "BOTTOMLEFT", 70 + x * (w - 140), 40 + y * (h - 90))
+      m:SetAlpha((y < 0.1 and y * 10 or (y > 0.8 and (1 - y) * 5 or 1)) * (0.45 + 0.35 * sin(self.t * 2 + m.ph)))
+    end
+    d.ballGlow:SetAlpha(0.45 + 0.2 * sin(self.t * 1.7))
+  end
   -- the little animations every face-up card keeps: the name pop, the Gilded foil sweep, the deck bar,
   -- a Legendary tile's gold pulse while it waits, the tally jars
   function f:Animate(e)
@@ -773,11 +921,13 @@ local function reset(f)
   f.summary:SetText(""); f.odds:SetText(""); f.hint:SetText("")
   f.mile:SetText(""); f.mile:Hide(); f.mileText = nil
   f.collect:Hide()
+  if f.night then for _, c in ipairs(f.night.chips) do c:Hide() end end
 end
 
 -- rows: the grid's rows of cards; jars: the tally jars go under it
 local function setSize(f, size, rows, jars)
   local pw, ph, sw, sh = PANEL[size][1], PANEL[size][2], STAGE[size][1], STAGE[size][2]
+  if size == "grid" and f.nightOn then pw = NIGHT_GRID_W end
   if size == "grid" then
     sh = max(GRID_MIN_H, (rows or COLS) * TILE_PY + 10)
     ph = 42 + sh + (jars and JARS_H or 0) + GRID_TEXT
@@ -792,7 +942,20 @@ local function setSize(f, size, rows, jars)
   f:ClearAllPoints(); f:SetPoint("CENTER", 0, y)
   f.stage:SetSize(sw, sh)
   local w = pw - 40
-  f.summary:SetWidth(w); f.odds:SetWidth(w); f.mile:SetWidth(w); f.line:SetWidth(min(520, w))
+  -- at night Sayge sits in the bottom left corner and Collect in the bottom right, so the words keep to the
+  -- middle, over Collect's top
+  f.odds:ClearAllPoints(); f.hint:ClearAllPoints(); f.collect:ClearAllPoints()
+  if f.nightOn then
+    w = pw - 290
+    f.odds:SetPoint("BOTTOM", 0, 62)
+    f.hint:SetPoint("BOTTOM", 0, 22); f.hint:SetWidth(w)
+    f.collect:SetPoint("BOTTOMRIGHT", -22, 14)
+  else
+    f.odds:SetPoint("BOTTOM", 0, 44)
+    f.hint:SetPoint("BOTTOM", 0, 20); f.hint:SetWidth(0)
+    f.collect:SetPoint("BOTTOM", 0, 14)
+  end
+  f.summary:SetWidth(w); f.odds:SetWidth(w); f.mile:SetWidth(w); f.line:SetWidth(min(520, pw - 40))
 end
 
 local function phase(f, ph) f.ph, f.pt = ph, 0 end
@@ -823,6 +986,9 @@ function TCF:PlayFaireReveal(list, kind, extra)
   elseif #list <= max(F.SPREAD, SPREAD_MAX) then f.mode = "spread"
   else f.mode = "grid" end
   f.kind, f.list, f.extra = kind, list, extra
+  f.nightOn = f.mode ~= "haul" and f.night ~= nil
+  setNight(f, f.nightOn)
+  f.sub:SetText(f.nightOn and (f.mode == "spread" or f.mode == "grid") and string.format("%d cards dealt", #list) or "")
   f.quick = self.db.ui.chestAnim == false
   local items = f.items
   for i, x in ipairs(list) do items[i] = f.mode == "haul" and haulItem(x) or faireItem(x) end
@@ -868,6 +1034,7 @@ local function frameMethods(f)
     -- a deck or set finished by a card that was skipped past still gets its words
     for _, it in ipairs(self.items) do if not it.seen then showMile(self, it) end end
     self.collect:Show()
+    showChips(self)
     if not self.bestSounded and self.bestItem then
       local r = self.bestItem.r
       sound(self, r >= 5 and "legendary" or (r >= 4 and "rare" or "loot"), self.bestItem)
@@ -947,11 +1114,10 @@ local function titleFor(f)
   local res = f.list[1]
   if f.mode == "single" then return (res and res.src == "box") and "A Darkmoon Deck Box" or "Sayge's Darkmoon Deck" end
   if f.mode == "spread" then
-    if #f.list > F.SPREAD then return string.format("Deal everything: %d cards", #f.list) end
-    return #f.list == F.SPREAD and "A Spread of Five" or string.format("%d cards from Sayge's deck", #f.list)
+    return "Sayge turns your cards"
   end
   if f.mode == "reading" then return "Sayge's Reading" end
-  return string.format("Deal everything: %d cards", #f.list)
+  return "Sayge turns your cards"
 end
 
 local SKIP_HINT = "The glow climbs to each card's true rarity, never higher. Click to skip."
@@ -1036,19 +1202,18 @@ MODES.single = {
   end,
 }
 
----------------------------------------------------------------- Spread of Five
--- a fan of up to five, or two rows (the first one has the extra card) from six to ten
+---------------------------------------------------------------- a deal of 2 to 15 cards
+-- (1.9.1) the best card (the last turned over) large in the middle, glowing, and the rest in a gentle arc
+-- under it; returns x, y and the card's scale
 local function fanSlot(n, j)
-  if n <= F.SPREAD then
-    local mid = (n + 1) / 2
-    return (j - mid) * 112, -abs(j - mid) * 8 + 10
-  end
-  local per = math.ceil(n / 2)
-  local top = j <= per
-  local k, m = top and j or j - per, top and per or n - per
-  local mid = (m + 1) / 2
-  return (k - mid) * 112, (top and 76 or -74) - abs(k - mid) * 3
+  if j == n then return 0, 52, 1.15 end
+  local m = n - 1
+  local t = m > 1 and ((j - 1) / (m - 1)) * 2 - 1 or 0
+  local spread = min(262, 34 * m)
+  local s = m <= 4 and 0.72 or (m <= 8 and 0.58 or 0.5)
+  return t * spread, -84 - 16 * t * t, s
 end
+TCF.FaireFanSlot = fanSlot
 
 MODES.spread = {
   start = function(f)
@@ -1068,8 +1233,8 @@ MODES.spread = {
       layout(c, "mid")
       c.item = f.items[order[j]]
       showBack(c)
-      c.slotX, c.slotY = fanSlot(n, j)
-      if f.quick then place(c, c.slotX, c.slotY, 1) else place(c, DECK_X, 0, 0.6); c:SetAlpha(0) end
+      c.slotX, c.slotY, c.slotS = fanSlot(n, j)
+      if f.quick then place(c, c.slotX, c.slotY, c.slotS) else place(c, DECK_X, 0, 0.6 * c.slotS); c:SetAlpha(0) end
       c:Show()
     end
     f.used = n
@@ -1092,7 +1257,7 @@ MODES.spread = {
         local u = min(1, max(0, (t - (j - 1) * T.fanGap) / T.fanMove))
         if u > 0 and not c.dealt then c.dealt = true; sound(f, "click") end
         local k = easeOut(u)
-        place(c, DECK_X + (c.slotX - DECK_X) * k, c.slotY * k, 0.6 + 0.4 * k)
+        place(c, DECK_X + (c.slotX - DECK_X) * k, c.slotY * k, (0.6 + 0.4 * k) * c.slotS)
         c:SetAlpha(min(1, u * 3))
       end
       if t >= (n - 1) * T.fanGap + T.fanMove then phase(f, "tells") end
@@ -1118,7 +1283,7 @@ MODES.spread = {
       if heroLast and t >= max(0, upto - 1) * T.spreadGap + T.flip then
         -- the best card: the full tell (and a Legendary's hold), a little bigger, the rest dimmed
         raise(f, last, true)
-        place(last, last.slotX, last.slotY, 1.15)
+        place(last, last.slotX, last.slotY, last.slotS * 1.08)
         heroStart(f, last, { wait = false })
         phase(f, "hero")
       elseif not busy then
@@ -1143,14 +1308,14 @@ MODES.spread = {
     for j = 1, f.used do
       local c = f.cards[j]
       raise(f, c, false)
-      place(c, c.slotX, c.slotY, 1)
+      place(c, c.slotX, c.slotY, c.slotS or 1)
       finalCard(c)
     end
   end,
   summary = function(f) faireSummary(f, f.list) end,
 }
 
----------------------------------------------------------------- Deal everything (the grid) and the Haul
+---------------------------------------------------------------- a deal of 16 to 100 (the grid) and the Haul
 local function gridPos(n, i)
   local rows = math.ceil(n / COLS)
   local cols = min(COLS, n)
