@@ -166,7 +166,7 @@ function TCF.UI.FaireRaiseDialog(v, p)
     if TCF.FaireNewDay(f.raiseDay[key]) then
       line(k, COIN, string.format("%s TapCoins", C(TCF.FaireLevelCoins(to))))
     else
-      line(k, COIN, "|cffaaaaaaTapCoins: this deck's were paid today. Paleo pays them once a day.|r")
+      line(k, COIN, "|cffaaaaaaNo TapCoins: this deck's raise paid them today|r")
     end
     k = k + 1
     line(k, TOKEN, string.format("%s Faire Tokens", C(TCF.FaireLevelTokens(to)))); k = k + 1
@@ -176,7 +176,7 @@ function TCF.UI.FaireRaiseDialog(v, p)
       line(k, F.DECK_BOX_ICON, string.format("Collector Level %d: a Darkmoon Deck Box%s", cl, t and string.format(" and the title \"%s\"", t) or "")); k = k + 1
     end
     if to >= F.LEVEL_MAX then
-      line(k, d.emblem, string.format("|cffbfe6ffEternal, the final edition: the title \"%s%s\"|r", F.ETERNAL_PREFIX, d.title)); k = k + 1
+      line(k, d.emblem, string.format("|cffbfe6ffThe title \"%s%s\"|r", F.ETERNAL_PREFIX, d.title)); k = k + 1
     elseif to == 2 then
       line(k, d.emblem, "|cffffd100Gilded frames for every card in the deck|r"); k = k + 1
     end

@@ -911,7 +911,7 @@ local function buildAlbum(v, p)
   local cbg = p.clBar:CreateTexture(nil, "BACKGROUND"); cbg:SetAllPoints(); cbg:SetColorTexture(0, 0, 0, 0.7)
   p.clNext = Text(p, "GameFontHighlightSmall", nil, "LEFT"); p.clNext:SetPoint("LEFT", p.clBar, "RIGHT", 8, 0); p.clNext:SetWidth(126)
   if p.clNext.SetWordWrap then p.clNext:SetWordWrap(false) end
-  p.clNone = Text(p, "GameFontDisableSmall", "Turn in a full deck to Professor Paleo, then raise it with Spares. Every deck level adds to your Collector Level.", "LEFT")
+  p.clNone = Text(p, "GameFontDisableSmall", "Turn in a full deck to Professor Paleo, then raise its level with Spares.", "LEFT")
   p.clNone:SetPoint("TOPLEFT", 14, -336); p.clNone:SetWidth(532)
   local clHot = CreateFrame("Frame", nil, p); clHot:SetPoint("TOPLEFT", 10, -332); clHot:SetSize(418, 20); clHot:EnableMouse(true)
   Tip(clHot, collectorTip)
@@ -1056,6 +1056,17 @@ local function buildAlbum(v, p)
     end
     self.prizeText:SetText(string.format("|cffffd100Faire prizes|r %d of %d\nCarnival set %d of %d", owned, #self.prizes, carn, #F.CARNIVAL))
     if self.dialog and self.dialog:IsShown() then self.dialog:Update() end
+  end
+
+  -- the raise moment ends at once (leaving the Album mid-flip): the cards back in place
+  function p:EndMoment()
+    for _, row in ipairs(self.decks) do
+      if row.flipT >= 0 then
+        row.flipT = -1
+        row.float:Hide(); row.edition:SetAlpha(1)
+        for _, mc in ipairs(row.cards) do mc:SetWidth(ALBUM_CARD); mc.icon:SetShown(true); mc.num:SetShown(mc.copies > 0) end
+      end
+    end
   end
 
   -- what moves on the Album (the view's OnUpdate, only while it shows): a ready row's glow and border, and
@@ -1434,6 +1445,8 @@ function TCF.UI.FaireView(qp, win)
 
   function v:SetView(key)
     if not self.pages[key] then key = DEFAULT_VIEW end
+    -- (1.9.1) leaving the Album ends a raise moment, so it never waits half flipped
+    if key ~= "album" and self.pages.album and self.pages.album.EndMoment then self.pages.album:EndMoment() end
     self.view = key
     if TCF.db and TCF.db.ui then TCF.db.ui.faireView = key ~= DEFAULT_VIEW and key or nil end
     for k, p in pairs(self.pages) do p:SetShown(k == key) end

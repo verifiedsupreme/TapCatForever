@@ -423,6 +423,15 @@ def check(seed, load_addon):
         note("dialog foot (2 lines)", 1000, dlg.foot.text)
         note("dialog button", 186, dlg.go.text, 12)
         for line in (dlg.bigCap.text .. "\n"):gmatch("([^\n]*)\n") do note("dialog card", 96, line) end
+        -- the last raise, with its TapCoins paid today: every line still fits
+        local lvB = f.levels.beasts
+        f.levels.beasts, f.raiseDay.beasts = 99, T.FaireServerDay()
+        T:FaireOpenRaise("beasts")
+        ck(dlg.head.text == "Raise Beasts: Level 99 to Eternal", layout .. ": the last raise: " .. dlg.head.text)
+        for _, l in ipairs(dlg.lines) do if l.text.shown then note("dialog line (Eternal)", 386, l.text.text, 12) end end
+        note("dialog quote (Eternal)", 460, dlg.quote.text)
+        f.levels.beasts, f.raiseDay.beasts = lvB, nil
+        T:FaireOpenRaise("portals")
         f.tokens = 1000
         dlg:Update()
         ck(not dlg.go.on and dlg.foot.text:find("you need 23 more", 1, true), layout .. ": not enough tokens: " .. dlg.foot.text)
@@ -439,6 +448,14 @@ def check(seed, load_addon):
         for _ = 1, 120 do v.scripts.OnUpdate(v, 0.02) end
         mc8.SetWidth = sw
         ck(rows[3].flipT == -1 and not rows[3].float.shown and lastW == 32 and minW < 4, layout .. ": the cards flip and end back in place: " .. tostring(rows[3].flipT) .. " " .. tostring(lastW) .. " " .. tostring(minW))
+        -- leaving the Album mid-flip ends the moment
+        f.spares.portals_6, f.spares.portals_8, f.spares.portals_a = 1, 1, 1
+        T:FaireRaise("portals"); v:Update()
+        for _ = 1, 5 do v.scripts.OnUpdate(v, 0.02) end
+        ck(rows[3].flipT > 0, layout .. ": mid-flip")
+        v:SetView("odds")
+        ck(rows[3].flipT == -1 and not rows[3].float.shown, layout .. ": leaving the Album ends the raise moment")
+        v:SetView("album")
         -- Raise all ready
         local before = T:FaireCollectorLevel()
         click(ap.raiseAll)
