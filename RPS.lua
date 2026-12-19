@@ -2,12 +2,12 @@
 -- is UI_DeathRoll.lua and UI_RPS.lua). Rock beats scissors, scissors beat paper, paper beats rock.
 --
 -- Against the house cat: you pick, the house cat picks at random. A tie plays again for free (the
--- bet stays on the table). The bet goes through Casino.lua's TCF:CasinoBet, and a win pays 1.9 times
--- the bet (rounded to the nearest TapCoin) through TCF:CasinoPay (held with TCF:CasinoHold until the
--- reveal has played on screen, see R.Animating). Ties replay, so you win exactly half the games: the
--- house keeps 1 - 1.9 / 2 = 5% of every bet on average (3.33% to 6.25% on bets that are not a
--- multiple of 10, because of the rounding), the same as the death roll. tools/tests/test_rps.py
--- measures it.
+-- bet stays on the table). The bet goes through Casino.lua's TCF:CasinoBet, and a win pays 1.94 times
+-- the bet (rounded to the nearest TapCoin; 1.9 before 1.9.1) through TCF:CasinoPay (held with
+-- TCF:CasinoHold until the reveal has played on screen, see R.Animating). Ties replay, so you win exactly
+-- half the games: the house keeps 1 - 1.94 / 2 = 3% of every bet on average (exactly 3% on bets that are a
+-- multiple of 50, 2% to 5% on small odd bets, because of the rounding), the same as the death roll.
+-- tools/tests/test_rps.py measures it.
 --
 -- Against a party member who has the addon (best of 1, 3 or 5; a tie plays again): commit, then reveal, so
 -- neither addon can see the other's pick first. Each side picks, then sends only a hash of its pick
@@ -43,7 +43,7 @@ local CODE = { rock = "r", paper = "p", scissors = "s" }
 local SIGN = { r = "rock", p = "paper", s = "scissors" }
 local BEATS = { rock = "scissors", scissors = "paper", paper = "rock" }
 R.BEATS = BEATS
-R.PAY_NUM, R.PAY_DEN = 19, 10    -- house cat: a win pays 1.9x the bet
+R.PAY_NUM, R.PAY_DEN = 194, 100  -- house cat: a win pays 1.94x the bet (1.9x before 1.9.1)
 R.INVITE_TIME = 60               -- a challenge waits this long for an answer
 R.PICK_TIME = 60                 -- each round: time to pick
 R.REVEAL_TIME = 30               -- both picks locked in: each reveal must arrive within this
@@ -65,7 +65,8 @@ function R.Payout(bet, luck)
   local L = luck == true and bet or math.max(0, math.min(bet, tonumber(luck) or 0))
   local n = TCF.CASINO_LUCKY and TCF.CASINO_LUCKY.pay_num or R.PAY_NUM
   local back = L > 0 and floor(L * n / R.PAY_DEN + 0.5) or 0
-  return back + floor((bet - L) * R.PAY_NUM / R.PAY_DEN + 0.5), back
+  -- (1.9.1) the whole win is rounded once, so a small lucky part can't round both halves up
+  return floor((L * n + (bet - L) * R.PAY_NUM) / R.PAY_DEN + 0.5), back
 end
 -- (1.6.7) best of 1, 3 or 5: the first to win 1, 2 or 3 rounds takes the game (ties don't count)
 R.BEST = { 1, 3, 5 }

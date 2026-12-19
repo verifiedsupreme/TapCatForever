@@ -189,7 +189,7 @@ def check(seed, load_addon):
     ck("Net |cff40ff40+0" in ev("T:CasinoStatsLine('deathroll')"), "duel net 0: " + ev("T:CasinoStatsLine('deathroll')"))
 
     # ---- slots: every line pays what the table says
-    pays = {"cat": 100, "gem": 40, "bell": 25, "coin": 15, "fish": 10, "yarn": 5, "paw": 3}
+    pays = {"cat": 100, "gem": 40, "bell": 25, "coin": 15, "fish": 10, "yarn": 7, "paw": 4}   # 1.9.1: yarn 7 (was 5), paw 4 (was 3)
     for s, m in pays.items():
         ck(ex("return T.SlotsPay('%s', '%s', '%s')" % (s, s, s)) == (m, "three"), "three %s pays %d" % (s, m))
     ck(ex("return T.SlotsPay('cat', 'cat', 'paw')") == (5, "twocats"), "two cats pay 5")
@@ -212,7 +212,9 @@ def check(seed, load_addon):
     mean, hit, sd, reels = exact_rtp(lua)
     lmean, lhit = ex("return T:SlotsExactRTP()")
     ck(abs(mean - lmean) < 1e-12 and abs(hit - lhit) < 1e-12, "RTP agrees: %s %s" % (mean, lmean))
-    ck(0.95 <= mean <= 0.965, "slots RTP about 95.5%% (1.6.2): %.4f" % mean)
+    # 1.9.1: 97.0% exactly (7,760 of 8,000 stop combinations' worth), still under 100% so the house keeps 3%
+    ck(abs(mean - 0.97) < 1e-12, "slots RTP 97.0%% exactly (1.9.1, was 95.5%%): %.6f" % mean)
+    ck(abs(hit - 0.29125) < 1e-12, "a line pays on 29.1%% of spins, as before 1.9.1 (the same reels): %.5f" % hit)
     ck(all(len(r) == 20 for r in reels), "20 stops per reel")
     # the rarer a line, the more it pays
     odds = {s: reels[0].count(s) * reels[1].count(s) * reels[2].count(s) for s in pays}

@@ -90,21 +90,29 @@ def _house(seed, load_addon, rnd):
     for k, n in (("rock", hr), ("paper", hp), ("scissors", hs)):
         ck(abs(n / rounds - 1 / 3) < 0.02, "the house cat picks %s a third of the time (%.4f)" % (k, n / rounds))
     ck(free, "a tie replays for free")
-    ck(paid == wins * 190, "a win pays 1.9x")
+    ck(paid == wins * 194, "a win pays 1.94x (1.9.1)")
     ck(lua.eval("(TapCatForever.RPS.Payout(15))") == 29 and lua.eval("(TapCatForever.RPS.Payout(11))") == 21, "payout rounded to the nearest TapCoin")
+    ck(lua.eval("(TapCatForever.RPS.Payout(30, 5))") == 59 and lua.eval("(TapCatForever.RPS.Payout(10, 10))") == 21,
+       "a win with a small lucky part is rounded once (30 with 5 lucky pays 59, not 60)")
+    ck(lua.eval("""(function() local T, R, DR = TapCatForever, TapCatForever.RPS, TapCatForever.DR
+        local n = R.PAY_NUM; R.PAY_NUM = 200
+        local a, b = T:CasinoHousePayText(R), T:CasinoHousePayText(DR)
+        R.PAY_NUM = n
+        return a == "2" and b == "1.94" and T:CasinoHousePayText(R) == "1.94" end)()"""),
+       "the rock paper scissors pay text reads its own pay, not the death roll's")
     p0, w0, won0 = map(int, c0.split(","))
     c1 = ev("(function() local c = TapCatForever:CasinoData().rps; return c.played .. ',' .. c.wagered .. ',' .. c.won end)()")
     p1, w1, won1 = map(int, c1.split(","))
     ck(p1 - p0 == N and w1 - w0 == N * BET and won1 - won0 == paid, "stats: played, wagered, won (%s -> %s)" % (c0, c1))
     edge = 1 - paid / (N * BET)
-    exact = {b: 1 - ((b * 19 + 5) // 10) / (2 * b) for b in range(10, 501)}
-    ck(abs(edge - exact[100]) < 4 * 1.9 * sd, "measured edge %.4f near %.4f" % (edge, exact[100]))
-    ck(min(exact.values()) > 0.03, "always a house edge")
-    # one game's coins: the bet leaves at the start, ties cost nothing, a win pays 190 on 100
+    exact = {b: 1 - ((b * 194 + 50) // 100) / (2 * b) for b in range(10, 501)}
+    ck(abs(edge - exact[100]) < 4 * 1.94 * sd, "measured edge %.4f near %.4f" % (edge, exact[100]))
+    ck(abs(exact[100] - 0.03) < 1e-12 and min(exact.values()) >= 0.0199, "always a house edge: 3% at 100, at least 2%")
+    # one game's coins: the bet leaves at the start, ties cost nothing, a win pays 194 on 100
     lua.execute("%s.db.coins = 1000; math.randomseed(%d)" % (T, seed))
     ck(lua.eval('(%s:RPSSoloPlay("paper", 100))' % T), "a game against the house cat")
     g, running = lua.execute("return %s:RPSSolo()" % T)
-    want = 900 + (190 if (not running and g.result == "win") else 0)
+    want = 900 + (194 if (not running and g.result == "win") else 0)
     ck(running or ev("%s.db.coins" % T) == want, "coins after one round")
     # a game waiting after a tie survives a /reload; the other games wait for it
     for _ in range(200):
@@ -122,7 +130,7 @@ def _house(seed, load_addon, rnd):
         if not lua2.execute("return select(2, %s:RPSSolo())" % T): break
         lua2.execute('%s:RPSSoloPlay("scissors")' % T)
     g2 = lua2.eval("(%s:RPSSolo())" % T)
-    ck(lua2.eval("%s.db.coins" % T) == 900 + (190 if g2.result == "win" else 0), "the restored game pays right")
+    ck(lua2.eval("%s.db.coins" % T) == 900 + (194 if g2.result == "win" else 0), "the restored game pays right")
     ck(lua2.eval("%s.db.deathRoll.rpsSolo == nil" % T), "finished game cleared")
     # a death roll running: no rock paper scissors
     lua2.execute("%s.db.coins = 1000" % T)
@@ -130,7 +138,7 @@ def _house(seed, load_addon, rnd):
     ok, err = lua2.execute('return %s:RPSSoloPlay("rock", 100)' % T)
     ck(not ok and "death roll" in err and lua2.eval("%s.db.coins" % T) == 900, "rock paper scissors waits for the death roll (%r)" % err)
     print("rock paper scissors house cat section (%d games at %d: you win %.2f%%, %.2f%% of rounds tie, measured house edge %.2f%%, "
-          "exact %.2f%% at bets that are a multiple of 10 (%.2f%% to %.2f%% at other bets), ties free, reload): all checks passed"
+          "exact %.2f%% at bets that are a multiple of 50 (%.2f%% to %.2f%% at other bets), ties free, reload): all checks passed"
           % (N, BET, p * 100, ties / rounds * 100, edge * 100, exact[100] * 100, min(exact.values()) * 100, max(exact.values()) * 100))
 
 # ---------------------------------------------------------------------------- party games
@@ -430,7 +438,7 @@ def _best(seed, load_addon, rnd):
           local top = math.max(g.wins.me, g.wins.opp)
           if top ~= need or math.min(g.wins.me, g.wins.opp) >= need then res.bad[#res.bad + 1] = "score " .. g.wins.me .. "-" .. g.wins.opp end
           if (g.result == "win") ~= (g.wins.me == need) then res.bad[#res.bad + 1] = "winner" end
-          local want = 100000 - 100 + (g.result == "win" and 190 or 0)
+          local want = 100000 - 100 + (g.result == "win" and 194 or 0)
           if T.db.coins ~= want then res.bad[#res.bad + 1] = "paid " .. T.db.coins end
           if g.result == "win" then res.wins = res.wins + 1 end
           res.points = res.points + g.wins.me + g.wins.opp
@@ -615,6 +623,8 @@ def _scene(seed, load_addon):
     ck(any("Rock beats scissors" in t for t in texts) and any("Paper beats rock" in t for t in texts), "who beats whom")
     ck(not any("ArgentDawn" in t for t in texts), "names without their realm")
     ck(any("The house cat picks too" in t for t in texts) and any("Each picks rock, paper or scissors in secret" in t for t in texts), "How to play for both opponents")
+    # (1.9.1) the house pay in How to play comes from R.PAY_NUM / R.PAY_DEN: 1.94 times
+    ck(any("The house cat picks too" in t and "get 1.94 times your bet back" in t for t in texts), "How to play (house cat) says a win pays 1.94 times")
     ck(texts[-1] == "tavern", "back to the tavern for the death roll")
     ck(any("rock paper scissors, best of 3 for" in t for t in texts), "the invite says best of 3")
     ck(any(t == "Best of 3 / You 1 - 0 Bob" for t in texts) and any(t == "Best of 5 / You 1 - 1 Bob" for t in texts), "the score in the top bar")
