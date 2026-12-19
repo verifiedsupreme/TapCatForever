@@ -321,7 +321,7 @@ def check(seed, load_addon):
         local n0 = U.nLamps
         local cr, cc = bur.r + c1[1], bur.c + c1[2]
         cl:SetLadder(cr, cc, true); v.dirty = true; frames(3)
-        ck(U.nLamps == n0 - 1 and slot(cr, cc).key == U.F_PROPS * 1000 + U.PROP_I.ladder, "a ladder over a candle hides it and its light: " .. U.nLamps)
+        ck(U.nLamps == n0 - 1 and slot(cr, cc).key == U.F_LADDERS * 1000 + T.MINE.LadderKind(T).cell, "a ladder over a candle hides it and its light: " .. U.nLamps)
         cl:SetLadder(cr, cc, false); cl:SetItem(cr, cc, "d"); v.dirty = true; frames(3)
         ck(U.nLamps == n0 - 1, "a candle under Dirt gives no light")
         cl:SetItem(cr, cc, nil); v.dirty = true; frames(3)

@@ -85,13 +85,19 @@ UM.TEXTURES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6"
                 "pick_edge", "pick_runes", "pick_stars",
                 -- (1.9.1) the scrolling background (tools/mine_backdrop_art.py)
                 "far_1", "far_2", "far_3", "far_4", "far_5", "far_6", "far_7", "far_8", "far_9",
-                "far_d1", "far_d2", "far_d3", "far_d4", "far_d5", "sky_far", "sky_near", "backdeco" }
+                "far_d1", "far_d2", "far_d3", "far_d4", "far_d5", "sky_far", "sky_near", "backdeco",
+                -- (1.9.1, M7) the ladder each crafting profession makes (tools/mine_ladder_art.py)
+                "ladders" }
 
 local cellCoords = MK.CellCoords
 local TILE_TC, PROP_TC, PROP_I, LIQ_TC = {}, {}, {}, {}
 for i = 0, 63 do TILE_TC[i] = cellCoords(i, 8, 8, 64) end
 for i, name in ipairs(UM.PROPS) do PROP_TC[name] = cellCoords(i - 1, 4, 4, 64); PROP_I[name] = i - 1 end
 for i = 0, 15 do LIQ_TC[i] = cellCoords(i, 8, 2, 64) end
+-- (1.9.1, M7) ladders.tga: 4 x 1 cells of 64 px (MN.LADDER_KINDS' cell)
+local LADDER_TC = {}
+for i = 0, 3 do LADDER_TC[i] = cellCoords(i, 4, 1, 64) end
+UM.LADDER_TC = LADDER_TC
 local CRACK_TC = { cellCoords(0, 4, 1, 64), cellCoords(1, 4, 1, 64), cellCoords(2, 4, 1, 64) }
 -- (v2) dig_ring.tga: 4 x 4 frames of 64 px, frame k the ring filled k / 15 (tools/make_mine_art.py)
 local RING_TC = {}
@@ -120,10 +126,11 @@ buildTiles()
 
 -- the files a slot's look comes from (an index, so a slot compares numbers)
 -- (v2, step 5) the Deeps' atlases are files 10..14 (a Deep layer's tiles), then the props and the liquids
+-- (1.9.1, M7) then the ladders
 local FILES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "tiles_7", "tiles_8", "tiles_9",
-                "tiles_d1", "tiles_d2", "tiles_d3", "tiles_d4", "tiles_d5", "props", "liquid" }
-local F_PROPS, F_LIQ = 15, 16
-UM.FILES, UM.F_PROPS, UM.F_LIQ = FILES, F_PROPS, F_LIQ
+                "tiles_d1", "tiles_d2", "tiles_d3", "tiles_d4", "tiles_d5", "props", "liquid", "ladders" }
+local F_PROPS, F_LIQ, F_LADDERS = 15, 16, 17
+UM.FILES, UM.F_PROPS, UM.F_LIQ, UM.F_LADDERS = FILES, F_PROPS, F_LIQ, F_LADDERS
 local WALL_FILE = {}
 for i = 1, #MN.LAYERS do WALL_FILE[i] = "wall_" .. i end
 local LAYER_ROCK = {}
@@ -187,7 +194,11 @@ function UM.Look(cl, r, c, id, lit, L)
     if code == "n" then return F_PROPS * 1000 + PROP_I.lantern, F_PROPS, PROP_TC.lantern end
     -- (v2, step 8) a Cart Stop: the ore cart on its rail and its sign
     if code == "s" then return F_PROPS * 1000 + PROP_I.cartstop, F_PROPS, PROP_TC.cartstop end
-    if cl:Ladder(r, c) then return F_PROPS * 1000 + PROP_I.ladder, F_PROPS, PROP_TC.ladder end
+    -- (1.9.1, M7) a ladder: the one the cat in the mine makes (rope, rawhide or copper rungs)
+    if cl:Ladder(r, c) then
+      local k = MN.LadderKind(TCF).cell
+      return F_LADDERS * 1000 + k, F_LADDERS, LADDER_TC[k]
+    end
     -- (1.9.1) a candle the kobolds left burning in their burrow
     if UM.FIXED_LAMP[r * 2097152 + (c + 1048576)] then return F_PROPS * 1000 + PROP_I.candle, F_PROPS, PROP_TC.candle end
     return nil
@@ -1831,7 +1842,21 @@ ON.place = function(v, m, ev)
 end
 ON.pickup = function(v, m, ev) v.dirty = true; v.panelDirty = true end
 ON.cant = function(v, m, ev) UM.Float("Your cat can't dig that.", ev.r, ev.c, GREY) end
-ON.cantplace = function(v, m, ev) UM.Float(CANT_PLACE[ev.a] or CANT_PLACE.outside, ev.r, ev.c, GREY) end
+ON.cantplace = function(v, m, ev)
+  if ev.a == "noladders" then UM.Float(UM.NoLaddersText(), ev.r, ev.c, WHITE); return end
+  UM.Float(CANT_PLACE[ev.a] or CANT_PLACE.outside, ev.r, ev.c, GREY)
+end
+-- (1.9.1, M7) the cat made ladders by itself (MineClimb.lua), or has none and nothing to make them from
+ON.laddermade = function(v, m, ev)
+  local k = MN.LadderKind(TCF)
+  UM.Float(string.format("+%s %s (%s %s)", TCF.Commas(ev.a or 0), k.plural, TCF.Commas(ev.b or 0), k.matName), m.r - 1, m.c, GREEN)
+  v.panelDirty = true
+end
+ON.noladders = function(v, m, ev) UM.Float(UM.NoLaddersText(), m.r - 1, m.c, WHITE); v.panelDirty = true end
+-- (short: a float is one line for a second; the hint line under the playfield says what to do, UI_MineClimb.lua)
+function UM.NoLaddersText()
+  return "Out of ladders and " .. MN.LadderKind(TCF).noun
+end
 ON.far = function(v, m, ev) UM.Float(CANT_PLACE.far, ev.r, ev.c, GREY) end
 ON.nopath = function(v, m, ev) UM.Float("Your cat can't get there yet.", ev.r, ev.c, GREY) end
 ON.holdmax = function(v, m, ev) UM.Float("12 blocks a press. Press again to go on.", m.r, m.c, WHITE) end
@@ -1907,7 +1932,7 @@ function UM.OnUpdate(view, e)
   if e < 0 then e = 0 elseif e > UM.MAX_STEP then e = UM.MAX_STEP end
   local m = TCF:Miner()
   if m ~= v.m then UM.Attach(m)
-  elseif v.lookClass ~= TCF.db.class then UM.ApplyLook(); v.panelDirty = true end
+  elseif v.lookClass ~= TCF.db.class then UM.ApplyLook(); v.panelDirty = true; v.dirty = true end   -- ((1.9.1, M7) and its ladders)
   -- a release missed outside the playfield never leaves the cat swinging
   if v.pressed and IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then UM.Lift() end
   m:Step(e)

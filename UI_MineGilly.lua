@@ -321,7 +321,8 @@ UM.GILLY_TABS = {
 }
 UM.GILLY_X, UM.GILLY_W = 128, 504
 UM.GILLY_TAB_W = 122   -- the tab buttons in the small font (the tests check every label fits; (M3 review) 4 px wider)
-UM.SELL_ROWS, UM.SELL_ROW_H, UM.SELL_Y = 9, 30, -58
+-- ((1.9.1, M7) 8 rows: the ladders strip goes under Sell all leftovers, UI_MineClimb.lua)
+UM.SELL_ROWS, UM.SELL_ROW_H, UM.SELL_Y = 8, 30, -58
 UM.GILLY_KEEP_STEPS = { 0, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000 }
 UM.PICK_ROWS, UM.PICK_ROW_H = 6, 24
 UM.PICK_BAR_W = 488

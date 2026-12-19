@@ -66,9 +66,12 @@ local function itemButton(parent, p, size)
   b:SetSize(size, size)
   local bg = b:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.1, 0.08, 0.07, 0.95)
   b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 3, -3); b.icon:SetPoint("BOTTOMRIGHT", -3, 3)
-  if p.key == "ladder" or p.key == "stop" then
+  if p.key == "ladder" then
+    -- (1.9.1, M7) the ladder this cat's profession makes (ladders.tga; refreshItems follows a change of cat)
+    b.icon:SetTexture(ART .. "ladders"); UM.LadderIcon(b)
+  elseif p.key == "stop" then
     -- (v2, step 8) a Cart Stop: its cart from props.tga
-    b.icon:SetTexture(ART .. "props"); local tc = UM.PROP_TC[p.key == "stop" and "cartstop" or "ladder"]; b.icon:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
+    b.icon:SetTexture(ART .. "props"); local tc = UM.PROP_TC.cartstop; b.icon:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
   else
     b.icon:SetTexture(iconOf(p.mat)); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   end
@@ -86,8 +89,8 @@ local function itemButton(parent, p, size)
     UM.v.panelDirty = true
   end)
   TCF.UI.Tip(b, function(tt)
-    tt:AddLine(p.name, 1, 0.82, 0)
-    if p.key == "ladder" then tt:AddLine("Free, as many as you like. Right-click an open cell near your cat to hang one.", 1, 1, 1, true)
+    if p.key ~= "ladder" then tt:AddLine(p.name, 1, 0.82, 0) end
+    if p.key == "ladder" then UM.LadderTip(tt)
     elseif p.key == "fill" then tt:AddLine("Uses 1 Dirt and fills an open cell again, to undo a careless dig. Right-click it to get the Dirt back.", 1, 1, 1, true)
     elseif p.stop then
       local sv = TCF:MineState()
@@ -115,10 +118,34 @@ local function refreshItems(list, m)
       local can = MN.StopCount(sv) < MN.STOP_MAX
       for k, n in pairs(p.cost) do if (mats[k] or 0) < n then can = false end end
       b.icon:SetDesaturated(not can)
-    else
-      setText(b.count, "free")
+    elseif p.key == "ladder" then
+      -- (1.9.1, M7) this cat's ladders; grey when it has none and nothing to make them from
+      local n = TCF:MineLadders()
+      setText(b.count, short(n))
+      UM.LadderIcon(b)
+      b.icon:SetDesaturated(n < 1 and TCF:MineLadderMakeable() < 1)
     end
   end
+end
+-- (1.9.1, M7) the ladder button's picture: the ladder this cat makes (ladders.tga, MN.LADDER_KINDS' cell)
+function UM.LadderIcon(b)
+  local k = MN.LadderKind(TCF).cell
+  if b.ladderCell == k then return end
+  b.ladderCell = k
+  local tc = UM.LADDER_TC[k]
+  b.icon:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
+end
+-- its tooltip: how many, who makes them and from what, running out, Gilly's trade
+function UM.LadderTip(tt)
+  local k = MN.LadderKind(TCF)
+  local n = TCF:MineLadders()
+  local _, have = TCF:MineLadderMakeable()
+  tt:AddLine(string.format("%s: %s", k.plural, TCF.Commas(n)), 1, 0.82, 0)
+  tt:AddLine(string.format("Made by your %s: 1 %s makes %d.", k.craft, k.matName, MN.LADDER_PER_MAT), 0.25, 1, 0.25, true)
+  tt:AddLine(string.format("Your cat hangs one in each cell it climbs. Right-click a ladder to take it back. When you run out, your cat makes %d more from %d %s by itself.",
+    MN.LADDER_AUTO_MAT * MN.LADDER_PER_MAT, MN.LADDER_AUTO_MAT, k.matName), 1, 1, 1, true)
+  tt:AddLine(string.format("%s in your Bag: %s.", k.matName, TCF.Commas(have)), 0.8, 0.8, 0.8, true)
+  tt:AddLine(string.format("Out of %s too? Gilly trades %d ladders for %d Dirt.", k.noun, MN.LADDER_TRADE_N, MN.LADDER_TRADE_DIRT), 0.8, 0.8, 0.8, true)
 end
 
 -- (1.9.1, M5) the side panel from the top: the goal card (UI_MineGoals.lua, 210 px), the pick, the layers, the things to
@@ -593,7 +620,7 @@ UM.HINTS = {
   dig = "Click the grass under your cat.",
   hold = "Hold to keep digging.",
   vein = "Copper Ore comes in veins. Follow it.",
-  climb = "Hold on the block above you. Ladders are free.",
+  climb = "Hold on the block above you. Your cat hangs a ladder.",
   lamp = "Right-click to place a candle. Lamps stay lit and show ore.",
   -- (M5, design 9.6) once the Miner's Pick is made, the card points outside the mine
   badge = "Your goods are in the Bag. Look for the pick badge on recipes.",
