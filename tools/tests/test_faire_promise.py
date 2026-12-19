@@ -1,7 +1,8 @@
 # 1.8.0: Sayge's Promise says where its count starts again. A Legendary sets the Legendary counter to 0 and
 # every later card in the same deal counts again, so a 100-card deal with a Legendary at card 57 leaves the
 # counter at 43. The deck remembers where the last Legendary and the last Epic or better landed
-# (f.pity.lastLeg / lastEpic = { at, of, t }), and Sayge's Promise (its line and its rows' tooltips) and the
+# (f.pity.lastLeg / lastEpic = { at, of, t }), and Sayge's Promise (its line and, 1.9.1, the lantern meter's one
+# tooltip with all three counts) and the
 # line under the deal say so. Checked here: the counter is n - k after a Legendary at card k of n (forced
 # rolls, and real rolls replayed); the panel line, the tooltips and the deal's line say it; nothing is said
 # when the Legendary was the deal's last card, once another card is drawn, or after a test boost moves the
@@ -101,10 +102,11 @@ def check(seed, load_addon):
       local line = panel()
       ck(line == leg .. " " .. o.featured, "the panel says where the count starts again: " .. tostring(line))
       _texts[#_texts + 1] = line
-      local legTip, epicTip, rareTip = tipOf(pz.bars[1].hot), tipOf(pz.bars[2].hot), tipOf(pz.bars[3].hot)
-      ck(legTip:find(leg, 1, true) and legTip:find("Draws since the last one: 43.", 1, true), "the Legendary row's tooltip: " .. legTip)
-      ck(epicTip:find(epic, 1, true) and not epicTip:find("Your last Legendary", 1, true), "the Epic row's tooltip: " .. epicTip)
-      ck(not rareTip:find("Your last", 1, true), "nothing on the Rare row")
+      -- (1.9.1) the lantern meter's one tooltip (on the meter and on its "?") has all three counts and both lines
+      local tip = tipOf(pz.help)
+      ck(tip == tipOf(pz), "the meter and its ? show the same tooltip")
+      ck(tip:find(leg, 1, true) and tip:find("Legendary: 43 of " .. F.LEG_HARD, 1, true), "the meter's tooltip, Legendary: " .. tip)
+      ck(tip:find(epic, 1, true) and tip:find("Epic or better: 5 of " .. F.EPIC_HARD, 1, true), "the meter's tooltip, Epic: " .. tip)
       local rl = revealLine()
       ck(rl:find("^Sayge's Promise starts again from your Legendary: 43 cards since%. Epic or better within 25 draws, your next Legendary"), "the line under the deal: " .. rl)
       _texts[#_texts + 1] = rl
@@ -113,14 +115,14 @@ def check(seed, load_addon):
       deal(1, { 1 })
       ck(f.pity.l == 44, "one more card counts")
       ck(T:FaireOdds().legSince == nil and T:FaireOdds().epicSince == nil and panel() == T:FaireOdds().line, "after another card the panel shows the usual line")
-      ck(not tipOf(pz.bars[1].hot):find("Your last", 1, true), "and the tooltip says nothing more")
+      ck(not tipOf(pz.help):find("Your last", 1, true), "and the tooltip says nothing more")
 
       -- a Legendary as the deal's last card: the counter is 0 and nothing is said
       deal(5, planOf(5, { [5] = 5 }))
       ck(f.pity.l == 0 and f.pity.e == 0 and f.pity.lastLeg.at == 5 and f.pity.lastLeg.of == 5, "a Legendary last: the counter is 0")
       o = T:FaireOdds()
       ck(o.legSince == nil and o.epicSince == nil and panel() == o.line and o.dealLine == o.line, "nothing to say when the Legendary was the last card")
-      ck(not tipOf(pz.bars[1].hot):find("Your last", 1, true) and not tipOf(pz.bars[2].hot):find("Your last", 1, true), "no tooltip words either")
+      ck(not tipOf(pz.help):find("Your last", 1, true), "no tooltip words either")
       ck(revealLine() == o.line, "the line under that deal is the usual one")
 
       -- an Epic part way through: the Epic tooltip and a few words under the deal, the panel line as usual

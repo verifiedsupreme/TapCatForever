@@ -27,7 +27,7 @@
   - TapCoins found in chests: twice as many.
   - Found gear sells for twice as many TapCoins.
   - A full Ticket Jar pays 20 TapCoins a drop instead (was 10).
-  - (1.9.1) Sayge's Darkmoon Deck, in a draw and in the free Reading: a TapCoin prize is 60 to 120 (was 20 to 50), a tickets prize is 10 Prize Tickets, enough for another draw (was 3), and the first copy of an Uncommon card pays 150 and of a Rare card 400 (was 25 and 75). Professor Paleo pays 2,000 for a deck's first turn-in (was 1,000) and 750 for a re-deal (was 300).
+  - (1.9.1) Sayge's Darkmoon Deck, in a draw and in the free Reading: a TapCoin prize is 60 to 120 (was 20 to 50), a tickets prize is 10 Prize Tickets, enough for another draw (was 3), and the first copy of an Uncommon card pays 150 and of a Rare card 400 (was 25 and 75). Professor Paleo pays 2,000 for a deck's first turn-in (was 1,000) and 750 for a re-deal (was 300). (1.9.1, deck levels: the re-deal is a raise that pays min(1,250, 700 + 25 x L) TapCoins for Level L, once a day a deck; measured in notes/1.9.1/faire_levels.md: +64 a casual playing day and +94 a heavy day in year 2, +4.3% and +2.7% before the weekly.)
   - Level-ups: 25 TapCoins plus 5 for each level, so 325 at level 60 (was 10 plus 2 a level). They are still paid once per class and level for your account.
 - **Higher prices on a few things:**
   - Daily Wares: Rare 1,000, Epic 3,000, Legendary 12,500 (was 500, 1,500 and 5,000). Common (60) and Uncommon (180) cost the same.

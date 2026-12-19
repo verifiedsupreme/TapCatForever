@@ -216,31 +216,32 @@ function TCF.UI.PurseLine(parent, win)
 end
 
 ---------------------------------------------------------------- (1.9.1) the Ticket Booth
--- The Faire side's first page (UI_Faire.lua calls this for its "booth" view, p: the page, 560 wide): the
--- Faire's own goals in one place. Silas's Purse (all three daily quests), Yebb Neblegear's Time-Lock
--- Coffer with its three brass gauges and its Open button, the Faire Week punch card (with a Deck Box
--- waiting), the Ticket Jar and Silas's offer for old pouches.
+-- A Faire side page (UI_Faire.lua calls this for its "booth" view, p: the page, 560 x 400): the Faire's
+-- own goals in one place, as stalls at a night fair (plush panels with a wooden sign each, UI_FaireNight.lua).
+-- Silas's Purse (all three daily quests), Yebb Neblegear's Time-Lock Coffer with its three brass gauges and
+-- its Open button, the Faire Week punch card (with a Deck Box waiting), the Ticket Jar, Lhara's Curios (a
+-- stall that opens her shop) and Silas's offer for old pouches.
 --
 -- One OnUpdate on the page runs what moves (only while the Booth shows): the gauge needles ease toward the
 -- coffer's age, a Golden coffer glows, and the pops when a coffer opens, the Purse arrives or a stamp lands
 -- (an event that happened while the Booth was closed plays the next time it opens). Every texture is made
 -- once; nothing is created while it plays, and text is only formatted once a second.
--- (Each card's line under its title may take two lines: what follows it starts 58 down.)
-local CARD_W, CARD_H = 262, 120
+-- (Each card's line under its sign may take two lines: what follows it starts 58 down.)
+local CARD_W, CARD_H = 266, 118
 local function card(p, x, y, w, h)
-  local U = TCF.UI
-  local c = U.Panel(p, w or CARD_W, h or CARD_H, 0.9)
+  local c = TCF.UI.Night.Plush(p, w or CARD_W, h or CARD_H, {})
   c:SetPoint("TOPLEFT", x, y)
-  if c.SetBackdropBorderColor then c:SetBackdropBorderColor(PURPLE[1], PURPLE[2], PURPLE[3], 0.9) end
-  local tint = c:CreateTexture(nil, "BACKGROUND", nil, 1)
-  tint:SetColorTexture(PURPLE[1], PURPLE[2], PURPLE[3], 0.07); tint:SetPoint("TOPLEFT", 4, -4); tint:SetPoint("BOTTOMRIGHT", -4, 4)
   c:EnableMouse(true)
   return c
 end
+-- the stall's title on a wooden sign hanging over its top, and its line under it
 local function heading(c, title, sub, x)
-  local U = TCF.UI
-  c.title = U.Text(c, "GameFontNormal", title, "LEFT"); c.title:SetPoint("TOPLEFT", x, -11)
-  c.sub = U.Text(c, "GameFontHighlightSmall", sub, "LEFT"); c.sub:SetPoint("TOPLEFT", x, -29); c.sub:SetWidth(CARD_W - x - 10)
+  local N = TCF.UI.Night
+  c.sign = N.Sign(c, title, 176, 15)
+  c.sign:SetPoint("TOP", 0, 12)
+  c.title = c.sign.label
+  c.sub = N.Text(c, "plain", 11, "LEFT", N.CREAM); c.sub:SetPoint("TOPLEFT", x, -36); c.sub:SetWidth(CARD_W - x - 12)
+  c.sub:SetText(sub)
   if c.sub.SetJustifyV then c.sub:SetJustifyV("TOP") end
 end
 
@@ -249,35 +250,38 @@ function TCF.UI.TicketBooth(p, win)
   local Text, Button, Tip = U.Text, U.Button, U.Tip
 
   ------------------------------------------------ Silas's Purse
-  local pc = card(p, 12, -4)
+  local N = TCF.UI.Night
+  local pc = card(p, 12, -16)
   p.purseCard = pc
-  heading(pc, "Silas's Purse", "Finish all three daily quests.", 64)
-  local purse = pc:CreateTexture(nil, "ARTWORK"); purse:SetSize(44, 44); purse:SetPoint("CENTER", pc, "TOPLEFT", 34, -36)
+  heading(pc, "Silas's Purse", "Finish the three dailies.", 70)
+  local purse = pc:CreateTexture(nil, "ARTWORK"); purse:SetSize(48, 48); purse:SetPoint("CENTER", pc, "TOPLEFT", 38, -64)
   purse:SetTexture(F.PURSE_ICON)
   local purseGlow = pc:CreateTexture(nil, "BACKGROUND", nil, 3); purseGlow:SetTexture(GLOW); purseGlow:SetBlendMode("ADD")
   purseGlow:SetSize(76, 76); purseGlow:SetPoint("CENTER", purse, "CENTER"); purseGlow:SetVertexColor(PURPLE[1], PURPLE[2], PURPLE[3]); purseGlow:SetAlpha(0)
   local pips = {}
   for k = 1, 3 do
-    local t = pc:CreateTexture(nil, "ARTWORK"); t:SetSize(18, 18); t:SetPoint("TOPLEFT", 62 + (k - 1) * 20, -58)
+    local t = pc:CreateTexture(nil, "ARTWORK"); t:SetSize(18, 18); t:SetPoint("TOPLEFT", 70 + (k - 1) * 20, -60)
     pips[k] = t
   end
-  local purseText = Text(pc, "GameFontHighlight", nil, "LEFT"); purseText:SetPoint("LEFT", pips[3], "RIGHT", 8, 0); purseText:SetWidth(110)
+  local purseText = N.Text(pc, "bold", 13, "LEFT", N.CREAM); purseText:SetPoint("LEFT", pips[3], "RIGHT", 8, 0); purseText:SetWidth(110)
   if purseText.SetWordWrap then purseText:SetWordWrap(false) end
-  local purseFoot = Text(pc, "GameFontDisableSmall", nil, "LEFT"); purseFoot:SetPoint("BOTTOMLEFT", 12, 10); purseFoot:SetWidth(240)
-  if purseFoot.SetJustifyV then purseFoot:SetJustifyV("BOTTOM") end
-  purseFoot:SetText(string.format("Pays %s TapCoins, %d Prize Tickets, Yebb's coffer and a punch card stamp.", TCF.Commas(F.PURSE_COINS), F.PURSE_TICKETS))
+  -- (one short line of what it pays; the tooltip has the rest)
+  local purseFoot = N.Text(pc, "plain", 10, "LEFT", N.LAV); purseFoot:SetPoint("TOPLEFT", 16, -94); purseFoot:SetWidth(236)
+  if purseFoot.SetWordWrap then purseFoot:SetWordWrap(false) end
+  purseFoot:SetText(string.format("%d tickets, %s TapCoins, coffer, stamp", F.PURSE_TICKETS, TCF.Commas(F.PURSE_COINS)))
   Tip(pc, purseTip)
 
   ------------------------------------------------ the Time-Lock Coffer
-  local cc = card(p, 286, -4)
+  local cc = card(p, 282, -16)
   p.cofferCard = cc
-  heading(cc, "Time-Lock Coffer", "Yebb's coffer ripens on the clock.", 64)
-  local coffer = cc:CreateTexture(nil, "ARTWORK"); coffer:SetSize(44, 44); coffer:SetPoint("CENTER", cc, "TOPLEFT", 34, -36)
+  heading(cc, "Time-Lock Coffer", "Yebb's coffer ripens on the clock.", 70)
+  cc.sub:SetText("It ripens on the clock.")
+  local coffer = cc:CreateTexture(nil, "ARTWORK"); coffer:SetSize(48, 48); coffer:SetPoint("CENTER", cc, "TOPLEFT", 38, -64)
   local cofferGlow = cc:CreateTexture(nil, "BACKGROUND", nil, 3); cofferGlow:SetTexture(GLOW); cofferGlow:SetBlendMode("ADD")
   cofferGlow:SetSize(80, 80); cofferGlow:SetPoint("CENTER", coffer, "CENTER"); cofferGlow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3]); cofferGlow:SetAlpha(0)
   local gauges = {}
   for k = 1, 3 do
-    local g = cc:CreateTexture(nil, "ARTWORK"); g:SetSize(22, 22); g:SetPoint("TOPLEFT", 62 + (k - 1) * 24, -58)
+    local g = cc:CreateTexture(nil, "ARTWORK"); g:SetSize(22, 22); g:SetPoint("TOPLEFT", 70 + (k - 1) * 24, -58)
     g:SetTexture(ART .. "gauge")
     local nd = cc:CreateTexture(nil, "OVERLAY"); nd:SetSize(22, 22); nd:SetPoint("CENTER", g, "CENTER")
     nd:SetTexture(ART .. "needle")
@@ -285,13 +289,15 @@ function TCF.UI.TicketBooth(p, win)
     lamp:SetSize(32, 32); lamp:SetPoint("CENTER", g, "CENTER"); lamp:SetVertexColor(GOLD[1], GOLD[2], GOLD[3]); lamp:SetAlpha(0)
     gauges[k] = { face = g, needle = nd, lamp = lamp, at = 0, want = 0 }
   end
-  local cofferText = Text(cc, "GameFontHighlightSmall", nil, "LEFT"); cofferText:SetPoint("LEFT", gauges[3].face, "RIGHT", 8, 0); cofferText:SetWidth(108)
+  local cofferText = N.Text(cc, "plain", 10, "LEFT", N.CREAM); cofferText:SetPoint("LEFT", gauges[3].face, "RIGHT", 8, 0); cofferText:SetWidth(108)
   if cofferText.SetWordWrap then cofferText:SetWordWrap(false) end
-  local cofferFoot = Text(cc, "GameFontDisableSmall", nil, "LEFT"); cofferFoot:SetPoint("BOTTOMLEFT", 12, 12); cofferFoot:SetWidth(170)
+  -- (under the gauges: when it ripens with no coffer, and what Golden pays while one waits)
+  local cofferFoot = N.Text(cc, "plain", 10, "LEFT", N.LAV); cofferFoot:SetPoint("TOPLEFT", 16, -94); cofferFoot:SetWidth(160)
+  if cofferFoot.SetWordWrap then cofferFoot:SetWordWrap(false) end
   cofferFoot:SetText(string.format("Ripe at %dh, Golden at %dh", floor(F.COFFER_RIPE / 3600), floor(F.COFFER_GOLDEN / 3600)))
   -- Open: a Golden coffer opens at once (it plays its own sound); before that it asks first, saying what
   -- waiting would pay, so a stray click never throws the overnight Golden away
-  local open = Button(cc, "Open", 64, 22, function()
+  local open = N.Button(cc, "Open", 72, 26, "amber", function()
     local c, g, el = TCF:FaireCoffer()
     if not c then return end
     if g >= 3 then TCF:FaireOpenCoffer(); return end
@@ -305,7 +311,7 @@ function TCF.UI.TicketBooth(p, win)
     end
     confirm(text, function() TCF:FaireOpenCoffer() end)
   end)
-  open:SetPoint("BOTTOMRIGHT", -10, 8)
+  open:SetPoint("BOTTOMRIGHT", -12, 8)
   p.openCoffer = open
   local function cofferTip(tt)
     tt:AddLine("Yebb Neblegear's Time-Lock Coffer", 1, 0.82, 0)
@@ -329,40 +335,42 @@ function TCF.UI.TicketBooth(p, win)
   Tip(cc, cofferTip); Tip(open, cofferTip)
 
   ------------------------------------------------ the Faire Week punch card
-  local kc = card(p, 12, -130)
+  local kc = card(p, 12, -150)
   p.punchCard = kc
-  heading(kc, "Faire Week punch card", "One stamp for each day you fill the Purse.", 12)
-  local PS = 1     -- the card art at 136 x 34, as the strip drew it
-  local pcard = kc:CreateTexture(nil, "ARTWORK"); pcard:SetSize(136 * PS, 34 * PS); pcard:SetPoint("TOPLEFT", 10, -56)
+  heading(kc, "Faire Week", "A stamp each day you fill the Purse.", 14)
+  kc.sub:Hide()   -- (the sign and the tooltip say it; the card gets the room)
+  -- (review) the card is big and plain: seven round slots, a pink star in each stamped one, and a little
+  -- coloured dot over each slot with a prize (gold tickets, a purple Deck Box, an orange chest)
+  local pcard = kc:CreateTexture(nil, "ARTWORK"); pcard:SetSize(236, 48); pcard:SetPoint("TOP", 0, -34)
   pcard:SetTexture(ART .. "punchcard")
-  local cardName = Text(kc, "GameFontNormalSmall", "Faire Week", "CENTER"); cardName:SetPoint("TOP", pcard, "TOP", 0, -5)
-  cardName:SetTextColor(0.42, 0.18, 0.62)
   local holes = {}
+  local PRIZE_DOT = { tickets = { 1, 0.82, 0.3 }, box = { 0.72, 0.45, 1 }, chest = { 1, 0.55, 0.2 } }
   for k = 1, F.PUNCH_SLOTS do
-    local h = kc:CreateTexture(nil, "OVERLAY"); h:SetSize(15, 15)
-    h:SetPoint("CENTER", pcard, "TOPLEFT", (18 + (k - 1) * 16.7) * PS, -24 * PS)
+    local cx = 30 + (k - 1) * 29.3
+    local ring = N.Icon(kc:CreateTexture(nil, "OVERLAY", nil, 0), "ring"); ring:SetSize(24, 24)
+    ring:SetPoint("CENTER", pcard, "TOPLEFT", cx, -27); ring:SetVertexColor(0.78, 0.62, 0.45)
+    local star = N.Icon(kc:CreateTexture(nil, "OVERLAY", nil, 1), "star"); star:SetSize(26, 26)
+    star:SetPoint("CENTER", ring, "CENTER", 0, 0); star:SetVertexColor(1, 0.62, 1)   -- (the gold star turned coral pink)
     local mark
     if F.PUNCH[k] then   -- a prize on this stamp
-      mark = kc:CreateTexture(nil, "OVERLAY", nil, 3); mark:SetSize(10, 10); mark:SetPoint("CENTER", h, "TOPRIGHT", -1, -1)
       local r = F.PUNCH[k]
-      mark:SetTexture(r.deckBox and F.DECK_BOX_ICON or (r.chest and TCF.Icon(TCF.CHEST_BY_KEY[r.chest] and TCF.CHEST_BY_KEY[r.chest].icon or "INV_Box_02")) or TCF.Icon(F.TICKET_ICON))
+      local col = r.deckBox and PRIZE_DOT.box or (r.chest and PRIZE_DOT.chest or PRIZE_DOT.tickets)
+      mark = N.Icon(kc:CreateTexture(nil, "OVERLAY", nil, 2), "dot"); mark:SetSize(8, 8)
+      mark:SetPoint("CENTER", pcard, "TOPLEFT", cx, -9); mark:SetVertexColor(col[1], col[2], col[3])
     end
-    holes[k] = { tex = h, mark = mark, popT = -1 }
+    holes[k] = { tex = star, ring = ring, mark = mark, popT = -1 }
   end
-  local punchText = Text(kc, "GameFontHighlightSmall", nil, "LEFT"); punchText:SetPoint("TOPLEFT", 154, -59); punchText:SetWidth(100)
-  local punchNext = Text(kc, "GameFontDisableSmall", nil, "LEFT"); punchNext:SetPoint("TOPLEFT", 154, -75); punchNext:SetWidth(100)
+  -- under the card: the count and the next prize; a waiting Deck Box puts its button beside them
+  local punchText = N.Text(kc, "bold", 11, "LEFT", N.CREAM); punchText:SetPoint("TOPLEFT", 16, -88); punchText:SetWidth(150)
+  local punchNext = N.Text(kc, "plain", 10, "LEFT", N.LAV); punchNext:SetPoint("TOPLEFT", 16, -102); punchNext:SetWidth(150)
   if punchText.SetWordWrap then punchText:SetWordWrap(false); punchNext:SetWordWrap(false) end
-  local boxStamp
-  for k = 1, F.PUNCH_SLOTS do if F.PUNCH[k] and F.PUNCH[k].deckBox then boxStamp = k; break end end
-  local boxText = Text(kc, "GameFontDisableSmall", nil, "LEFT"); boxText:SetPoint("BOTTOMLEFT", 12, 12); boxText:SetWidth(130)
-  if boxText.SetWordWrap then boxText:SetWordWrap(false) end
-  local box = Button(kc, "Open a Deck Box", 106, 22, function()
+  local boxText = punchNext   -- (the Deck Box's line is the second line)
+  local box = N.Button(kc, "Open one", 84, 24, "plum", function()
     TCF:PlaySound("click")
     local res, why = TCF:FaireOpenDeckBox()
     if not res and why == "none" then TCF:Print("You have no Darkmoon Deck Box to open.", true) end
   end)
-  box:SetPoint("BOTTOMRIGHT", -10, 8)
-  if box.SetNormalFontObject then box:SetNormalFontObject("GameFontNormalSmall"); box:SetHighlightFontObject("GameFontHighlightSmall") end
+  box:SetPoint("BOTTOMRIGHT", -12, 8)
   p.deckBox = box
   Tip(box, function(tt)
     tt:AddLine("Darkmoon Deck Box", 1, 0.82, 0)
@@ -380,17 +388,20 @@ function TCF.UI.TicketBooth(p, win)
   end)
 
   ------------------------------------------------ the Ticket Jar
-  local jc = card(p, 286, -130)
+  local jc = card(p, 282, -150)
   p.jarCard = jc
-  heading(jc, "Ticket Jar", "Your cats' fighting, expeditions and fishing fill it.", 64)
-  local jar = CreateFrame("Frame", nil, jc); jar:SetSize(44, 44); jar:SetPoint("CENTER", jc, "TOPLEFT", 34, -36)
+  heading(jc, "Ticket Jar", "Fights, expeditions and fishing fill it.", 70)
+  local jar = CreateFrame("Frame", nil, jc); jar:SetSize(48, 48); jar:SetPoint("CENTER", jc, "TOPLEFT", 38, -66)
   local jarFill = jar:CreateTexture(nil, "ARTWORK", nil, 0); jarFill:SetAllPoints(); jarFill:SetTexture(ART .. "jar_fill")
   jarFill:SetVertexColor(PURPLE[1], PURPLE[2], PURPLE[3])
   local jarGlass = jar:CreateTexture(nil, "ARTWORK", nil, 1); jarGlass:SetAllPoints(); jarGlass:SetTexture(ART .. "jar")
-  local jarText = Text(jc, "GameFontHighlight", nil, "LEFT"); jarText:SetPoint("TOPLEFT", 64, -62); jarText:SetWidth(186)
-  local jarBar = CreateFrame("StatusBar", nil, jc); jarBar:SetSize(186, 10); jarBar:SetPoint("BOTTOMLEFT", 64, 16)
-  jarBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); jarBar:SetStatusBarColor(PURPLE[1], PURPLE[2], PURPLE[3])
-  local jbg = jarBar:CreateTexture(nil, "BACKGROUND"); jbg:SetAllPoints(); jbg:SetColorTexture(0, 0, 0, 0.6)
+  local jarText = N.Text(jc, "bold", 12, "LEFT", N.CREAM); jarText:SetPoint("TOPLEFT", 72, -70); jarText:SetWidth(180)
+  local jarBar = CreateFrame("StatusBar", nil, jc); jarBar:SetSize(180, 10); jarBar:SetPoint("BOTTOMLEFT", 72, 16)
+  jarBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); jarBar:SetStatusBarColor(1, 0.6, 0.44)
+  -- (1.9.1 night) the bar sits in a dark pill
+  local jbg = CreateFrame("Frame", nil, jc); jbg:SetPoint("TOPLEFT", jarBar, "TOPLEFT", -5, 4); jbg:SetPoint("BOTTOMRIGHT", jarBar, "BOTTOMRIGHT", 5, -4)
+  N.Pill(jbg, 190, 18)
+  if jarBar.SetFrameLevel and jbg.GetFrameLevel then jarBar:SetFrameLevel((jbg:GetFrameLevel() or 1) + 1) end
   p.jarText, p.jarBar = jarText, jarBar
   Tip(jc, function(tt)
     tt:AddLine("Ticket Jar", 1, 0.82, 0)
@@ -398,15 +409,46 @@ function TCF.UI.TicketBooth(p, win)
     tt:AddLine("Daily quests, Silas's Purse, the coffer, the punch card, the weekly quest and Weekly Commissions pay in full and never fill the Jar.", 0.7, 0.7, 0.7, true)
   end)
 
+  ------------------------------------------------ (1.9.1) Lhara's Curios: a stall that opens her shop over the page
+  local lc = TCF.UI.Night.Plush(p, 536, 58, { glow = { 0.78, 0.47, 1 }, glowA = 0.25 })
+  lc:SetPoint("TOPLEFT", 12, -282)
+  lc:EnableMouse(true)
+  p.curiosCard = lc
+  local tent = lc:CreateTexture(nil, "ARTWORK"); tent:SetSize(96, 48); tent:SetPoint("BOTTOMLEFT", 16, 6)
+  tent:SetTexture(ART .. "n_curios")
+  local lt = N.Text(lc, "title", 17, "LEFT", N.GOLD); lt:SetPoint("TOPLEFT", 122, -10); lt:SetText("Lhara's Curios")
+  p.curiosLine = N.Text(lc, "plain", 11, "LEFT", N.LAV); p.curiosLine:SetPoint("TOPLEFT", 122, -32); p.curiosLine:SetWidth(200)
+  if p.curiosLine.SetWordWrap then p.curiosLine:SetWordWrap(false) end
+  p.curiosIcons = {}
+  for k = 1, 3 do
+    local b = CreateFrame("Frame", nil, lc); b:SetSize(32, 32); b:SetPoint("LEFT", 326 + (k - 1) * 38, 0)
+    b.edge = b:CreateTexture(nil, "ARTWORK", nil, 0); b.edge:SetPoint("TOPLEFT", -2, 2); b.edge:SetPoint("BOTTOMRIGHT", 2, -2)
+    b.edge:SetColorTexture(0.6, 0.36, 0.9, 1)
+    b.icon = b:CreateTexture(nil, "ARTWORK", nil, 1); b.icon:SetAllPoints(); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    p.curiosIcons[k] = b
+  end
+  local shop = N.Button(lc, "Shop", 72, 30, "plum", function() TCF:ShowFaire("curios"); TCF:PlaySound("click") end, 13)
+  shop:SetPoint("RIGHT", -12, 1)
+  p.shop = shop
+  local function curiosTip(tt)
+    tt:AddLine("Lhara's Curios", 1, 0.82, 0)
+    tt:AddLine("Lhara trades Faire Tokens for Spares and sells missing cards, featured prizes you missed, card backs and Wild Cards for Professor Paleo's raises. Lhara never sells tickets.", 1, 1, 1, true)
+    tt:AddLine(string.format("You have %s Faire Tokens.", TCF.Commas(TCF:FaireTokens())), 0.4, 1, 0.4)
+  end
+  Tip(lc, curiosTip); Tip(shop, curiosTip)
+
   ------------------------------------------------ Silas's old pouches
-  local oc = card(p, 12, -256, 536, 52)
+  local oc = TCF.UI.Night.Plush(p, 536, 44, { stitch = false, tint = { 0.75, 0.68, 0.84 } })
+  oc:SetPoint("TOPLEFT", 12, -346)
+  oc:EnableMouse(true)
   p.oldCard = oc
-  local oi = oc:CreateTexture(nil, "ARTWORK"); oi:SetSize(34, 34); oi:SetPoint("LEFT", 10, 0)
+  local oi = oc:CreateTexture(nil, "ARTWORK"); oi:SetSize(30, 30); oi:SetPoint("LEFT", 12, 0)
   oi:SetTexture(TCF.Icon(TCF.CHEST_BY_KEY and TCF.CHEST_BY_KEY.pouch and TCF.CHEST_BY_KEY.pouch.icon or "INV_Misc_Bag_10"))
-  local ot = Text(oc, "GameFontNormal", "Silas's old pouches", "LEFT"); ot:SetPoint("TOPLEFT", 54, -9)
-  local os_ = Text(oc, "GameFontHighlightSmall", "Swap pouches from before the Faire for Prize Tickets.", "LEFT"); os_:SetPoint("TOPLEFT", 54, -28); os_:SetWidth(320)
-  local old = Button(oc, "Old pouches", 140, 22, function() TCF:ShowPouchTrade(); TCF:PlaySound("click") end)
-  old:SetPoint("RIGHT", -10, 0)
+  local ot = N.Text(oc, "bold", 12, "LEFT", N.GOLD); ot:SetPoint("TOPLEFT", 52, -8); ot:SetText("Silas's old pouches")
+  local os_ = N.Text(oc, "plain", 10, "LEFT", N.LAV); os_:SetPoint("TOPLEFT", 52, -25); os_:SetWidth(300)
+  os_:SetText("Swap pouches from before the Faire for Prize Tickets.")
+  local old = N.Button(oc, "Old pouches", 150, 26, "plum", function() TCF:ShowPouchTrade(); TCF:PlaySound("click") end, 11)
+  old:SetPoint("RIGHT", -12, 1)
   p.old = old
   local function oldTip(tt)
     local total = TCF:FaireOldPouches()
@@ -415,8 +457,9 @@ function TCF.UI.TicketBooth(p, win)
   end
   Tip(old, oldTip); Tip(oc, oldTip)
 
-  p.foot = Text(p, "GameFontDisableSmall", "Prize Tickets also come from your daily quests, the weekly quest and Weekly Commissions on the Quests side.", "LEFT")
-  p.foot:SetPoint("TOPLEFT", 14, -318); p.foot:SetWidth(532)
+  p.foot = N.Text(p, "plain", 10, "LEFT", N.LAV)
+  p.foot:SetText("Prize Tickets also come from your daily quests, the weekly quest and Weekly Commissions on the Quests side.")
+  p.foot:SetPoint("TOPLEFT", 16, -350); p.foot:SetWidth(528)
   if p.foot.SetJustifyV then p.foot:SetJustifyV("TOP") end
 
   ------------------------------------------------ pops (pooled, made once)
@@ -436,8 +479,8 @@ function TCF.UI.TicketBooth(p, win)
   local function readCoffer()
     local c, g, el = TCF:FaireCoffer()
     fx.golden = c and g == 3 or false
-    coffer:SetTexture(fx.golden and F.COFFER_GOLD_ICON or F.COFFER_ICON)
-    coffer:SetDesaturated(not c); coffer:SetAlpha(c and 1 or 0.45)
+    if fx.texGold ~= fx.golden then fx.texGold = fx.golden; coffer:SetTexture(fx.golden and F.COFFER_GOLD_ICON or F.COFFER_ICON) end
+    coffer:SetDesaturated(false); coffer:SetAlpha(c and 1 or 0.6)
     -- sealed (full once there is a coffer), ripe (0 to 4 hours), golden (4 to 8 hours)
     for k, gz in ipairs(gauges) do
       local v = 0
@@ -448,13 +491,22 @@ function TCF.UI.TicketBooth(p, win)
       end
       gz.want, gz.full = v, v >= 1
     end
-    open:SetEnabled(c and true or false)
-    open.on = c and true or false   -- (kept where the tests can read it)
-    if not c then cofferText:SetText("|cff888888Comes with the Purse|r")
+    TCF.UI.Night.Enable(open, c and true or false)   -- (open.on: where the tests read it)
+    open:SetShown(c and true or false)                  -- (no coffer: nothing to open, so no button)
+    -- (the words only change once a minute: written when they do, so the page makes no garbage)
+    if fx.hasCoffer ~= (c and true or false) then
+      fx.hasCoffer = c and true or false
+      cofferFoot:SetText(c and string.format("Golden pays %d tickets", F.COFFER_GRADES[3].tickets)
+        or string.format("Ripe at %dh, Golden at %dh", floor(F.COFFER_RIPE / 3600), floor(F.COFFER_GOLDEN / 3600)))
+    end
+    if not c then
+      if fx.said ~= -1 then fx.said = -1; cofferText:SetText("|cffc4b0e2Comes with the Purse|r") end
     else
       local nextIn, nextGr = TCF:FaireCofferNext()
-      if nextIn then cofferText:SetText(string.format("%s in %s", nextGr.name, hm(nextIn)))
-      else cofferText:SetText("|cffffd100Golden, open it|r") end
+      if nextIn then
+        local key = floor(max(0, nextIn) / 60) * 4 + (nextGr == F.COFFER_GRADES[3] and 1 or 0) + 2
+        if fx.said ~= key then fx.said = key; cofferText:SetText(string.format("%s in %s", nextGr.name, hm(nextIn))) end
+      elseif fx.said ~= -2 then fx.said = -2; cofferText:SetText("|cffffd100Golden, open it|r") end
     end
   end
 
@@ -465,23 +517,24 @@ function TCF.UI.TicketBooth(p, win)
     local given = TCF:FairePurseGiven()
     for k, t in ipairs(pips) do t:SetTexture(ART .. ((given or k <= n) and "punch_stamp" or "punch_hole")) end
     purseText:SetText(given and "|cff20ff20Given today|r" or string.format("%d of 3", n))
-    purse:SetDesaturated(not given and n == 0)
+    purse:SetDesaturated(false); purse:SetAlpha((given or n > 0) and 1 or 0.75)
     readCoffer()
     local pcn = TCF:FairePunch()
     for k, h in ipairs(holes) do
       local done = k <= pcn.n
-      h.tex:SetTexture(ART .. (done and "punch_stamp" or "punch_hole"))
-      if h.mark then h.mark:SetShown(not done) end
+      h.tex:SetShown(done)
+      h.ring:SetAlpha(done and 0.35 or 1)
+      if h.mark then h.mark:SetAlpha(done and 0.35 or 1) end
     end
     local nextK
     for k = pcn.n + 1, F.PUNCH_SLOTS do if F.PUNCH[k] then nextK = k; break end end
     punchText:SetText(string.format("%d of %d stamps", pcn.n, F.PUNCH_SLOTS))
-    punchNext:SetText(nextK and string.format("next prize at %d", nextK) or "|cff20ff20all prizes|r")
     local boxes = f.deckBoxes
     box:SetShown(boxes > 0)
+    -- the second line: a waiting Deck Box first, else the next prize
     if boxes > 0 then boxText:SetText(string.format("|cff40ff40%d Deck %s waiting|r", boxes, boxes == 1 and "Box" or "Boxes"))
-    elseif boxStamp then boxText:SetText(string.format("A Deck Box at stamp %d", boxStamp))
-    else boxText:SetText("") end
+    elseif nextK then boxText:SetText(string.format("Next prize at stamp %d", nextK))
+    else boxText:SetText("|cff40ff40Every prize this week|r") end
     local jn, cap = TCF:FaireJar()
     jarText:SetText(string.format("%d of %d today", jn, cap))
     jarBar:SetMinMaxValues(0, cap); jarBar:SetValue(jn)
@@ -489,8 +542,9 @@ function TCF.UI.TicketBooth(p, win)
     local oldN = TCF:FaireOldPouches()
     oc:SetShown(oldN > 0)
     if oldN > 0 then old:SetText(string.format("Old pouches (%s)", TCF.Commas(oldN))) end
-    -- the footnote follows the last card shown
-    self.foot:ClearAllPoints(); self.foot:SetPoint("TOPLEFT", 14, oldN > 0 and -318 or -260)
+    -- the footnote takes the old pouches' place once they are gone
+    self.foot:SetShown(oldN == 0)
+    self:UpdateCurios()
     -- what happened while the Booth was closed plays now
     if TCF.faireCofferFx then
       local e = TCF.faireCofferFx
@@ -511,6 +565,33 @@ function TCF.UI.TicketBooth(p, win)
       TCF.fairePunchFx = nil
       if holes[k] then holes[k].popT = 0 end
     end
+  end
+
+  -- Lhara's stall: what she has for you, as three little pictures (prizes you missed, then missing cards, then
+  -- card backs) and one line
+  function p:UpdateCurios()
+    local f = TCF:FaireState()
+    local legs, epics = TCF:FairePastPrizes()
+    local k = 0
+    local seen = self.curiosSeen
+    if not seen then seen = {}; self.curiosSeen = seen end
+    for key in pairs(seen) do seen[key] = nil end
+    local function put(ic)
+      if k >= 3 or seen[ic] then return end
+      seen[ic] = true
+      k = k + 1
+      local b = self.curiosIcons[k]
+      b.icon:SetTexture(TCF.Icon(ic)); b:Show()
+    end
+    local missedN = 0
+    for _, pz in ipairs(legs) do if not f.prizes[pz.id] then missedN = missedN + 1; put(pz.icon) end end
+    for _, pz in ipairs(epics) do if not f.prizes[pz.id] then missedN = missedN + 1; put(pz.icon) end end
+    local missN = 0
+    for _, c in ipairs(F.CARDS) do if (f.album[c.id] or 0) == 0 then missN = missN + 1; put(c.icon) end end
+    for i = k + 1, 3 do self.curiosIcons[i]:Hide() end
+    if missedN > 0 then self.curiosLine:SetText(string.format("%d %s you missed", missedN, missedN == 1 and "prize" or "prizes"))
+    elseif missN > 0 then self.curiosLine:SetText(string.format("%d %s for your Album", missN, missN == 1 and "card" or "cards"))
+    else self.curiosLine:SetText("Spend your tokens on prizes") end
   end
 
   ------------------------------------------------ one OnUpdate for everything that moves
@@ -568,9 +649,9 @@ function TCF.UI.TicketBooth(p, win)
       if h.popT >= 0 then
         h.popT = h.popT + e
         local q = min(1, h.popT / 0.35)
-        local sz = 15 * (2.2 - 1.2 * easeOut(q))
+        local sz = 26 * (2.2 - 1.2 * easeOut(q))
         h.tex:SetSize(sz, sz); h.tex:SetAlpha(0.3 + 0.7 * q)
-        if q >= 1 then h.popT = -1; h.tex:SetSize(15, 15); h.tex:SetAlpha(1) end
+        if q >= 1 then h.popT = -1; h.tex:SetSize(26, 26); h.tex:SetAlpha(1) end
       end
     end
   end)

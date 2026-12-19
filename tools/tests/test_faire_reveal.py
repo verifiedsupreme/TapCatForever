@@ -210,7 +210,9 @@ def check(seed, load_addon):
       ck(f.mode == "grid" and f.used == 100, "Deal everything lays 100 small cards")
       local legs, epics = 0, 0
       for _, x in ipairs(deal) do if x.r == 5 then legs = legs + 1 elseif x.r == 4 then epics = epics + 1 end end
-      ck(legs >= 1 and #f.legs == legs, "every Legendary waits for its own flip: " .. legs .. " " .. #f.legs)
+      -- (1.9.1) at night the best card waits at the top for the last moment; every other Legendary gets its own flip
+      local bestLeg = f.bestCard and f.bestCard.item.r == 5 and 1 or 0
+      ck(legs >= 1 and #f.legs == legs - bestLeg, "every Legendary waits for its own flip: " .. legs .. " " .. #f.legs .. " " .. bestLeg)
       -- the wave goes along the diagonals; a Legendary stays face down in gold until the wave is over
       local prevDiag, diagOk, legUp, sawPause, waveT = 0, true, false, false, 0
       local seenUp = {}

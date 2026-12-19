@@ -539,6 +539,7 @@ def check(seed, load_addon):
       ck(d == 212 and bl == 4321, "the two numbers")
       local x = T:LeaderboardOwnExtra()
       ck(x.dig and x.dig[1] == 212 and x.dig[2] == 4321 and T.LeaderboardValidExtra(x), "they go with our extra fields")
+      x.fc = nil   -- (1.9.1) the Faire's Collector Level, an eighth field after these (test_faire_levels.py)
       local e = { n = "Mina-Forever", xts = 1700000000, x = x }
       local text = T.LeaderboardExtraText(e)
       ck(text and text:find(";212%.4321$"), "the seventh field: " .. tostring(text))

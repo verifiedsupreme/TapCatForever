@@ -38,31 +38,31 @@ TCF.UI.Builders.leaderboard = function(page, win)
   local join = CreateFrame("Frame", nil, page); join:SetAllPoints()
   page.join = join
   local jTitle = Text(join, "GameFontNormalLarge", "Realm leaderboard", "LEFT"); jTitle:SetPoint("TOPLEFT", 16, -14)
-  local function Para(y, head, body)
-    local h = Text(join, "GameFontNormal", head, "LEFT"); h:SetPoint("TOPLEFT", 16, -y)
-    local t = Text(join, "GameFontHighlightSmall", body, "LEFT"); t:SetPoint("TOPLEFT", 16, -(y + 18)); t:SetWidth(528)
+  -- (1.9.1) each heading sits under the paragraph before it, so a longer paragraph pushes the rest down
+  -- instead of running into the next heading
+  local function Para(prev, head, body)
+    local h = Text(join, "GameFontNormal", head, "LEFT"); h:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -10)
+    local t = Text(join, "GameFontHighlightSmall", body, "LEFT"); t:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -5); t:SetWidth(528)
     if t.SetSpacing then t:SetSpacing(2) end
     return t
   end
   local intro = Text(join, "GameFontHighlight", "See how your cats compare with other TapCatForever players on your realm: " ..
     "total taps, the level of each class cat, Trade Gold and profession skills. Join to see the leaderboard and be on it.", "LEFT")
   intro:SetPoint("TOPLEFT", 16, -42); intro:SetWidth(528)
-  page.joinText = {
-    intro,
-    Para(96, "What is shared", "Your character's name and realm, your cat's class and cat level, the level of each of your " ..
-      "class cats, your total taps, achievements earned, Adventure zones cleared, Trade Gold earned, your best profession " ..
-      "skills, your Monument tier, best Renown, Masterworks crafted, best guild rank, profession sets finished, the deepest row " ..
-      "in your mine, blocks dug in your mine and the addon version. Nothing else."),
-    Para(178, "Who sees it", "Only TapCatForever players on your realm who joined too. Your cat is shared with them when " ..
+  local shared = Para(intro, "What is shared", "Your character's name and realm, your cat's class and cat level, the level of each of your " ..
+    "class cats, your total taps, achievements earned, Adventure zones cleared, Trade Gold earned, your best profession " ..
+    "skills, your Monument tier, best Renown, Masterworks crafted, best guild rank, profession sets finished, the deepest row " ..
+    "in your mine, blocks dug in your mine, your Darkmoon Faire Collector Level and the addon version. Nothing else.")
+  local who = Para(shared, "Who sees it", "Only TapCatForever players on your realm who joined too. Your cat is shared with them when " ..
       "you are in a party, raid or guild together, through the addon (the same way party cats work): no internet, and " ..
       "nothing shows in your chat. They pass on the players they know, so the board grows as you group up. " ..
-      "Other addons in your group or guild could read what is shared."),
-    Para(262, "Good to know", "Joining turns on Share my cat's progress in Settings > Help and info, for every character " ..
+      "Other addons in your group or guild could read what is shared.")
+  local good = Para(who, "Good to know", "Joining turns on Share my cat's progress in Settings > Help and info, for every character " ..
       "on your account. The same option lets the addon's developer see your addon version, cat class, cat level, zones " ..
       "cleared and TapCoins when they ask. You can leave at any time from this tab, and other players are then asked " ..
-      "to take you off their leaderboard."),
-  }
-  local chest = join:CreateTexture(nil, "ARTWORK"); chest:SetSize(36, 36); chest:SetPoint("TOPLEFT", 16, -350)
+      "to take you off their leaderboard.")
+  page.joinText = { intro, shared, who, good }
+  local chest = join:CreateTexture(nil, "ARTWORK"); chest:SetSize(36, 36); chest:SetPoint("TOPLEFT", good, "BOTTOMLEFT", 0, -16)
   local heroic = TCF.CHEST_BY_KEY and TCF.CHEST_BY_KEY.heroic
   chest:SetTexture(TCF.Icon(heroic and heroic.icon or "INV_Box_04"))
   local reward = Text(join, "GameFontNormal", nil, "LEFT"); reward:SetPoint("LEFT", chest, "RIGHT", 10, 0); reward:SetWidth(470)
@@ -73,7 +73,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
     TCF:PlaySound("click")
     page:Refresh()
   end)
-  joinBtn:SetPoint("TOP", 0, -406)
+  joinBtn:SetPoint("TOPLEFT", chest, "BOTTOMLEFT", 134, -18)   -- (centred on the page: 16 + 134 + 130 = 280)
   if joinBtn.SetNormalFontObject then
     joinBtn:SetNormalFontObject("GameFontNormalLarge"); joinBtn:SetHighlightFontObject("GameFontHighlightLarge")
   end
@@ -160,8 +160,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
           ("The best " .. pb[2] .. " skill of any of a player's cats."), 1, 1, 1, true)
       end)
     b.board = pb[1]
-    -- (1.9.0) twelve boards: a little closer together, so the heading beside them still fits
-    b:ClearAllPoints(); b:SetPoint("TOPLEFT", 16 + (i - 1) * 28, -70)
+    -- (1.9.0) twelve boards, (1.9.1) thirteen: a little closer together, so the heading beside them still fits
+    b:SetSize(24, 24); b:ClearAllPoints(); b:SetPoint("TOPLEFT", 16 + (i - 1) * 26, -71)
     page.profBtns[i] = b
   end
 
@@ -238,6 +238,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
       if sec == "prof" and sub == "tycoon" then return "Tier " .. e.val end
       if sec == "prof" and sub == "minedeep" then return "Row " .. TCF.Commas(e.val) end   -- (1.9.0) the mine
       if sec == "prof" and sub == "mineblocks" then return TCF.Commas(e.val) end
+      if sec == "prof" and sub == "collector" then return TCF.Commas(e.val) end   -- (1.9.1) the Faire
       return e.val
     elseif field == "playing" then
       local cl = TCF.CLASS_BY_KEY[e.c]
@@ -256,6 +257,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
     prof = " Trade Gold counts all of a player's cats, and a skill or Renown is the best of any of their cats. Players on an older version of the addon only show under Total taps, and players before 1.7.17 don't show under Renown.",
     tycoon = " Tycoons ranks the Monument every player's cats build together. Players on an older version of the addon don't show here.",
     mine = " The mine boards count all of a player's cats in their own mine. Players on an older version of the addon don't show here.",
+    collector = " Collector Level is the levels of a player's four Darkmoon decks added up. Players on an older version of the addon don't show here.",
   }
 
   -- 1.5.3.3: any error while drawing shows on the page (and once in chat) instead of an empty board
@@ -312,7 +314,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
       subLabel:SetPoint("TOPLEFT", 16 + #page.classBtns * 30 + 6, -76)
       subLabel:SetText(hex(cl.color) .. cl.name .. "|r cats by cat level")
     elseif sec == "prof" then
-      subLabel:SetPoint("TOPLEFT", 16 + #page.profBtns * 28 + 6, -76)
+      subLabel:SetPoint("TOPLEFT", 16 + #page.profBtns * 26 + 6, -76)
       subLabel:SetText(pbHead or "")
     else
       subLabel:SetPoint("TOPLEFT", 16, -76)
@@ -367,6 +369,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
         page.empty:SetText(win.lbProf == "gold" and "No other players with Trade Gold yet." or win.lbProf == "renown" and "No other players with Renown yet." or
           win.lbProf == "tycoon" and "No other players have raised a Monument yet." or
           (win.lbProf == "minedeep" or win.lbProf == "mineblocks") and "No other players have dug in their mine yet." or
+          win.lbProf == "collector" and "No other players have a Collector Level yet." or
           ("No other players with " .. (pbName or "this") .. " skill yet."))
       else
         page.empty:SetText("No other players yet. Group up or be in a guild with friends who joined, " ..
@@ -375,7 +378,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
     end
     page.empty:SetShown(others <= 0)
     page.note:SetText(NOTE .. ((sec == "prof" and win.lbProf == "tycoon" and SECTION_NOTE.tycoon) or
-      (sec == "prof" and (win.lbProf == "minedeep" or win.lbProf == "mineblocks") and SECTION_NOTE.mine) or SECTION_NOTE[sec] or ""))
+      (sec == "prof" and (win.lbProf == "minedeep" or win.lbProf == "mineblocks") and SECTION_NOTE.mine) or
+      (sec == "prof" and win.lbProf == "collector" and SECTION_NOTE.collector) or SECTION_NOTE[sec] or ""))
   end
 
   local acc = 0

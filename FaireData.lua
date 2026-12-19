@@ -114,7 +114,8 @@ F.DUP_EPIC_TOKENS = 25        -- a featured Epic you already have
 -- (1.9.1) a deck's first copies pay 3 x 150 + 3 x 400 = 1,650 TapCoins, so the turn-in that crowns them pays
 -- more (was 1,000), and a re-deal (8 Spares, the Ace too) pays more than a first Rare (was 300)
 F.TURNIN_COINS = 2000         -- first turn-in of a full deck: a Heroic Cache, 2,000 TapCoins, a title and its card
-F.REDEAL_COINS, F.REDEAL_TOKENS = 750, 50   -- a spare of each of a turned-in deck's 8 cards: Heroic Cache too
+-- (1.9.1) the re-deal is Professor Paleo's raise now (deck levels, below): raising to Level 2 pays what a re-deal paid
+F.REDEAL_COINS = 750
 -- Lhara takes spares for tokens, by rarity
 F.SPARE_TOKENS = { [2] = 3, [3] = 8, [4] = 25, [5] = 80 }
 -- and sells a missing card by rarity, past featured prizes and card backs. Lhara never sells tickets.
@@ -131,6 +132,52 @@ F.BACKS = {
 }
 F.BACK_BY_KEY = {}
 for _, b in ipairs(F.BACKS) do F.BACK_BY_KEY[b.key] = b end
+
+---------------------------------------------------------------- (1.9.1) deck levels: Professor Paleo's raise
+-- A turned-in deck is Level 1. A raise takes one Spare of each of the deck's 8 cards (what a re-deal took) and
+-- moves it up a level, with no cap until Level 100, its final edition, Eternal. The rules are FaireLevels.lua.
+-- Raising to Level L pays a Heroic Cache, min(1,250, 700 + 25 x L) TapCoins and 40 + 10 x L Faire Tokens.
+-- Day-one guard: a deck's raise pays its TapCoins once a server day (a veteran's big Spare pile can raise many
+-- levels at once); the Heroic Cache and the tokens are paid on every raise.
+F.LEVEL_COINS_BASE, F.LEVEL_COINS_STEP, F.LEVEL_COINS_CAP = 700, 25, 1250
+F.LEVEL_TOKENS_BASE, F.LEVEL_TOKENS_STEP = 40, 10
+F.LEVEL_MAX = 100                  -- a deck at Level 100 is Eternal, the final edition: nothing past it
+-- Lhara's Wild Cards stand in for a missing Spare in a raise, by rarity, plus a tenth for each level the deck
+-- has past 1 (the Ace is 780 for a Level 4 deck). A Wild Card is used up by its raise and never becomes a Spare.
+F.WILD_PRICE = { [2] = 30, [3] = 80, [4] = 250, [5] = 600 }
+F.WILD_STEP = 0.1
+-- Collector Level: the four decks' levels added up. A Darkmoon Deck Box every 5, a title at these levels, and
+-- every 50 after 100. 400 is every deck Eternal.
+F.COLLECTOR_BOX_EVERY = 5
+F.COLLECTOR_TITLES = {
+  { at = 10,  title = "the Card Collector" },
+  { at = 25,  title = "Darkmoon Collector" },
+  { at = 40,  title = "Sayge's Favourite" },
+  { at = 60,  title = "Paleo's Prized Pupil" },
+  { at = 80,  title = "Keeper of the Album" },
+  { at = 100, title = "Grand Collector of the Faire" },
+  { at = 150, title = "Master of the Darkmoon Deck" },
+  { at = 200, title = "the Faire's Own" },
+  { at = 250, title = "Silas's Honoured Guest" },
+  { at = 300, title = "Legend of the Darkmoon Faire" },
+  { at = 350, title = "Dealer of Destinies" },
+  { at = 400, title = "the Eternal Collector" },
+}
+F.ETERNAL_PREFIX = "Eternal "        -- a deck at Level 100: "Eternal Keeper of Beasts", in place of the Gilded one
+F.ETERNAL_TITLE = "the Eternal Collector"   -- all four decks Eternal (Collector Level 400)
+-- The editions a deck's level reaches. 1.9.1 shows Gilded (every raised deck's frames) and Eternal; the ones
+-- marked later come in 2.0 with their own frames and looks, and are never shown or named until then. After
+-- Eclipse the cycle comes round every EDITION_CYCLE levels with a numeral (2.0).
+F.EDITIONS = {
+  { key = "gilded",    name = "Gilded",    from = 2 },
+  { key = "prismatic", name = "Prismatic", from = 3,  later = true },
+  { key = "starlit",   name = "Starlit",   from = 5,  later = true },
+  { key = "moonlit",   name = "Moonlit",   from = 8,  later = true },
+  { key = "nightmare", name = "Nightmare", from = 12, later = true },
+  { key = "eclipse",   name = "Eclipse",   from = 16, later = true },
+  { key = "eternal",   name = "Eternal",   from = 100, final = true },
+}
+F.EDITION_CYCLE = 4
 
 ---------------------------------------------------------------- the featured banner
 -- The banner changes every second Tuesday (the quest week, TCF.QuestWeekKey). Fortnight 0 starts on EPOCH.

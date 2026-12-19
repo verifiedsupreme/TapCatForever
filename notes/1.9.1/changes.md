@@ -3,7 +3,8 @@
 The running list of what 1.9.1 brings, written for players. The 1.9.1 CHANGELOG, What's new and patch
 notes are written from this list at release (the CHANGELOG entry needs a highlight, or 1.9.1 gets no update
 line in chat: notes/1.9.1/qol.md). Each part's design and numbers are in its own notes in this folder:
-raid_hoard.md, ability_ranks.md, faire_sides.md, fishing.md, qol.md and casino_odds.md; the Faire prizes are in
+raid_hoard.md, ability_ranks.md, faire_sides.md, faire_levels.md, faire_night.md, fishing.md, qol.md,
+deathroll_text.md and casino_odds.md; the Faire prizes are in
 notes/1.9.0/economy.md.
 
 Merged so far in int-191: the Faire prizes (from int-190), fix/raid-hoard, feat/ability-ranks,
@@ -53,7 +54,16 @@ Claim work (tc-mine2, tc-clip).
 ## Darkmoon Faire prizes
 
 - Sayge's Darkmoon Deck pays more, in a draw and in the free Reading alike: a TapCoin prize is 60 to 120 (was 20 to 50), a tickets prize is 10 Prize Tickets, enough for another draw (was 3), and the first copy of an Uncommon card pays 150 TapCoins and of a Rare card 400 (was 25 and 75).
-- Professor Paleo pays 2,000 TapCoins for a deck's first turn-in (was 1,000) and 750 for a re-deal (was 300).
+- Professor Paleo pays 2,000 TapCoins for a deck's first turn-in (was 1,000) and 750 for a re-deal (was 300), which is now a raise to Level 2 (Darkmoon Faire deck levels, below).
+
+## Darkmoon Faire deck levels
+
+- Your Darkmoon decks keep going. A deck you turned in is now Level 1, and Professor Paleo's re-deal is a raise: one Spare of each of its 8 cards raises it a level, all the way to Level 100, Eternal, its final edition.
+- Each raise pays a Heroic Cache, TapCoins (750 at Level 2 and 25 more each level, up to 1,250) and Faire Tokens (60 at Level 2 and 10 more each level). Paleo pays the TapCoins for one raise of each deck a day; the Heroic Cache and the tokens come with every raise.
+- Lhara's Wild Cards stand in for a card with no Spare, for Faire Tokens, right in the raise, and are used up by it. Lhara's "keep one of each" is now "keep what raises use": it keeps one of each card and every full set a deck has, so a raise that is ready is never traded away.
+- Every raised deck has Gilded frames. The Album shows each deck's level, a green dot under each card whose Spare is ready, and "Ready to raise" or what is missing with the Wild Cards' cost; a ready deck glows, and "Raise all ready" raises everything your Spares allow.
+- Your four decks' levels added up are your Collector Level: a Darkmoon Deck Box every 5 levels, titles along the way, and a board on the Leaderboard (if you joined the leaderboard, your Collector Level is shared with it too). The Ticket Booth and the Darkmoon Faire switch tell you when Paleo can raise a deck.
+- Your tickets and tokens at the top of the Faire have commas now, and big numbers no longer run into "Deal for".
 
 ## Real raids
 

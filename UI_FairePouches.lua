@@ -2,7 +2,7 @@
 -- the Shop's Chests view, where the pouch used to be sold. The rules are in FairePouches.lua.
 --   TCF:ShowPouchTrade()            the window: Trade, Bundle or Keep them (once at login, then from the
 --                                   Treasure Bag's old pouch rows and the Shop card)
---   TCF.UI.FaireShopCard(parent, x, y)   the Shop card (tickets, the Ticket Jar, a draw, old pouches)
+--   TCF.UI.FaireShopCard(parent, x, y)   the Shop card (tickets, the Ticket Jar, the way to Sayge's Table, old pouches)
 local ADDON, TCF = ...
 local floor, min, max = math.floor, math.min, math.max
 local F = TCF.FAIRE
@@ -142,8 +142,9 @@ function TCF:ShowPouchTrade()
 end
 
 ---------------------------------------------------------------- the Shop card
--- In the Chests view, where the Cat Treat Pouch used to be sold: Prize Tickets, the Ticket Jar, one
--- draw from Sayge's Darkmoon Deck and Silas's offer for old pouches. Returns the card (card:Refresh()).
+-- In the Chests view, where the Cat Treat Pouch used to be sold: Prize Tickets, the Ticket Jar, the way to
+-- Sayge's Table (1.9.1: the Faire's one Deal button lives there) and Silas's offer for old pouches. Returns the
+-- card (card:Refresh()).
 function TCF.UI.FaireShopCard(parent, x, y)
   local U = TCF.UI
   local Text, Button, Tip, Panel = U.Text, U.Button, U.Tip, U.Panel
@@ -165,9 +166,8 @@ function TCF.UI.FaireShopCard(parent, x, y)
   d:SetPoint("TOP", 0, -76); d:SetWidth(156); d:SetHeight(50); if d.SetJustifyV then d:SetJustifyV("TOP") end
   c.info = Text(c, "GameFontHighlightSmall", nil, "LEFT"); c.info:SetPoint("TOPLEFT", 14, -126); c.info:SetWidth(148)
   if c.info.SetSpacing then c.info:SetSpacing(1) end
-  c.draw = Button(c, "Draw a card", 156, 24, function()
-    local ok, why = TCF:FaireDraw(1)
-    if not ok and why == "tickets" then TCF:Print(string.format("A draw costs %d Prize Tickets.", F.TICKETS_PER_DRAW), true) end
+  c.draw = Button(c, "Sayge's Table", 156, 24, function()
+    TCF:ShowFaire("table")
     TCF:PlaySound("click")
   end)
   c.draw:SetPoint("BOTTOM", 0, 34)
@@ -177,7 +177,7 @@ function TCF.UI.FaireShopCard(parent, x, y)
     tt:AddLine("Darkmoon Faire Prize Tickets", 1, 0.82, 0)
     tt:AddLine("The Cat Treat Pouch no longer drops or sells. Daily quests, Adventure fighting, expeditions, fishing, class achievements and profession milestones pay Prize Tickets instead.", 1, 1, 1, true)
     if TCF.FaireJarTip then TCF:FaireJarTip(tt) end
-    tt:AddLine(string.format("%d tickets buy a draw from Sayge's Darkmoon Deck: Darkmoon cards, Faire prizes and a featured Legendary. The odds and pity are always shown with the deck.", F.TICKETS_PER_DRAW), 1, 1, 1, true)
+    tt:AddLine(string.format("%d tickets buy a card from Sayge's Darkmoon Deck: Darkmoon cards, Faire prizes and a featured Legendary. Sayge deals all your tickets cover at once, and the odds and pity are always shown with the deck.", F.TICKETS_PER_DRAW), 1, 1, 1, true)
     tt:AddLine("Tickets are never sold for TapCoins, and the Casino never pays or takes them.", 0.7, 0.7, 0.7, true)
   end
   Tip(c, tip); Tip(c.draw, tip)
@@ -196,8 +196,7 @@ function TCF.UI.FaireShopCard(parent, x, y)
     }
     if old > 0 then lines[#lines + 1] = string.format("Old pouches: %s", C(old)) end
     self.info:SetText(table.concat(lines, "\n"))
-    self.draw:SetText(string.format("Draw a card (%d)", F.TICKETS_PER_DRAW))
-    self.draw:SetEnabled(f.tickets >= F.TICKETS_PER_DRAW)
+    self.draw:SetText("Sayge's Table")
     self.old:SetShown(old > 0)
   end
   return c

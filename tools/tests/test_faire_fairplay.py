@@ -8,7 +8,7 @@
 # - A full Gilded deck or the Carnival set is never named in chat before the card lands: the reveal shows
 #   it when the card lands (or at the end when skipped), and the summary names it.
 # - The coffer's Open asks first unless it is Golden.
-# - "Deal everything" of 6 to 10 cards uses the Spread's cards in two rows; a bigger deal's grid panel is
+# - (1.9.1) a deal of up to 15 cards uses the Spread's cards, the best one large and the rest in an arc; a bigger deal's grid panel is
 #   as tall as its rows and scales down on a short screen; grid tiles mark new and Gilded cards.
 import os
 
@@ -313,15 +313,19 @@ def check(seed, load_addon):
       fr.SetSize = function(s, w, h) sizes[#sizes + 1] = { w, h } end
       fr.SetScale = function(s, k) scale = k end
       ck(fr.mode == "spread" and fr.used == 8 and fr.cards[1].style == "mid", "8 cards: the Spread's cards")
-      ck(fr.title:GetText() == "Deal everything: 8 cards", "its title: " .. tostring(fr.title:GetText()))
+      ck(fr.title:GetText() == "Sayge turns your cards" and fr.sub:GetText() == "8 cards dealt", "its title: " .. tostring(fr.title:GetText()))
+      -- (1.9.1) the best card (turned over last) large in the middle, the other seven in an arc under it
       local top, bottom = 0, 0
       for j = 1, 8 do if fr.cards[j].slotY > 0 then top = top + 1 else bottom = bottom + 1 end end
-      ck(top == 4 and bottom == 4, "in two rows: " .. top .. " " .. bottom)
+      ck(top == 1 and bottom == 7 and fr.cards[8].slotS > fr.cards[1].slotS, "the best card large, the rest in an arc: " .. top .. " " .. bottom)
+      local lastX = -1e9
+      for j = 1, 7 do ck(fr.cards[j].slotX > lastX, "the arc runs left to right"); lastX = fr.cards[j].slotX end
+      ck(math.abs(fr.cards[1].slotY - fr.cards[7].slotY) < 1 and fr.cards[4].slotY > fr.cards[1].slotY, "the arc rises in the middle")
       for _ = 1, 3000 do if fr.done then break end; fr.scripts.OnUpdate(fr, 0.02) end
       ck(fr.done and fr.summary:GetText():find("8 cards:", 1, true), "it plays out: " .. tostring(fr.summary:GetText()))
       for j = 1, 8 do ck(fr.cards[j].faceUp, "card " .. j .. " face up") end
       fr:SkipToEnd()
-      -- a 30-card deal: three rows of tiles in a panel sized to them
+      -- a 30-card deal: three rows of tiles in a panel sized to them (16 cards and up)
       local realH = UIParent.GetHeight
       UIParent.GetHeight = function() return 768 end
       T:FaireDraw(30)
@@ -338,7 +342,7 @@ def check(seed, load_addon):
       ck(not newTile or newStrip, "a new tile shows its green strip, a Spare none")
       T:FaireDraw(100)
       local h100 = sizes[#sizes][2]
-      ck(h100 > h30 and h100 <= 680 and scale == 1, "100 cards: a taller panel that fits a 768 screen: " .. h100)
+      ck(h100 > h30 and h100 + 2 * 10 + 16 <= 768 and scale == 1, "100 cards: a taller panel that fits a 768 screen: " .. h100)
       fr:SkipToEnd()
       -- a high UI scale: the panel scales down to fit
       UIParent.GetHeight = function() return 668 / 1.15 end
@@ -351,4 +355,4 @@ def check(seed, load_addon):
 
     assert not fails, "faire fair play:\n  " + "\n  ".join(fails[:40])
     print("faire fair play section (server days for the Reading, Jar, bottles and weekly Deck Box; honest grey cards that land quietly;"
-          " Gilded and Carnival named when the card lands; the coffer asks first; small deals in two rows, grids sized to fit): all checks passed")
+          " Gilded and Carnival named when the card lands; the coffer asks first; small deals in an arc, grids sized to fit): all checks passed")

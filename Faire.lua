@@ -1,7 +1,7 @@
 -- TapCatForever: the Darkmoon Faire (1.8.0), its core. Prize Tickets and the Ticket Jar, Sayge's Darkmoon
 -- Deck (draws, odds, pity and the featured prize), what a draw gives, the Album (Gilded copies and spares),
--- Professor Paleo's deck turn-ins and re-deals, Lhara's Curios and Sayge's Reading. The data is in
--- FaireData.lua. Everything here is the account's (db.faire), except Sayge's Dark Fortunes, which belong
+-- Professor Paleo's deck turn-ins, Lhara's Curios and Sayge's Reading (1.9.1: the re-deal is Paleo's raise,
+-- deck levels and Collector Level, FaireLevels.lua). The data is in FaireData.lua. Everything here is the account's (db.faire), except Sayge's Dark Fortunes, which belong
 -- to the cat that got them (classData[class].faireFortune).
 --
 -- Fairness and save safety: draws use their own Park-Miller streams (db.faire.seed for the deck,
@@ -172,7 +172,7 @@ local function repair(self, f)
   f.readingDay = type(f.readingDay) == "string" and f.readingDay or ""
   repairHistory(f)
   local st = tbl(f.stats)
-  for _, k in ipairs({ "draws", "legendaries", "featured", "earned", "spent", "jarCoins" }) do st[k] = int(st[k], 0) end
+  for _, k in ipairs({ "draws", "legendaries", "featured", "earned", "spent", "jarCoins", "raises", "wilds" }) do st[k] = int(st[k], 0) end
   f.stats = st
   local by = tbl(f.earnedBy)
   for k, v in pairs(by) do if type(k) ~= "string" then by[k] = nil else by[k] = int(v, 0) end end
@@ -186,6 +186,8 @@ local function repair(self, f)
   if TCF.FaireRepairBounties then TCF.FaireRepairBounties(self, f) end
   -- the banner the Faire view last showed (UI_Faire.lua)
   if TCF.FaireRepairView then TCF.FaireRepairView(self, f) end
+  -- (1.9.1) deck levels, Collector Level and the old re-deal count (FaireLevels.lua)
+  if TCF.FaireRepairLevels then TCF.FaireRepairLevels(self, f) end
 end
 
 -- the account's Faire, repaired once per load (an older save has none; a broken one is cleaned)
@@ -807,7 +809,7 @@ local function rollLegendary(self, f, rnd, class, featured, res)
     return givePrize(self, f, self:FaireBanner().legendary, res)
   end
   -- not the featured prize: an Ace you're missing, then a past featured Legendary you missed, then
-  -- another copy of an Ace (any of the four alike: the 2nd is Gilded, then Spares for Lhara and re-deals)
+  -- another copy of an Ace (any of the four alike: the 2nd is Gilded, then Spares for Lhara and Paleo's raises)
   local aces = {}
   for _, c in ipairs(F.CARDS_BY_RARITY[5]) do if (f.album[c.id] or 0) == 0 then aces[#aces + 1] = c end end
   if #aces > 0 then return addCard(self, f, aces[min(#aces, floor(rnd() * #aces) + 1)], res) end
@@ -1012,41 +1014,26 @@ function TCF:FaireTurnIn(key, class)
   return true
 end
 
--- re-deal a turned-in deck: one Spare of each of its 8 cards for a Heroic Cache, 750 TapCoins, 50 tokens
-function TCF:FaireCanRedeal(key)
-  local f, d = self:FaireState(), F.DECK_BY_KEY[key]
-  if not (d and f.decks[key]) then return false end
-  for _, c in ipairs(d.cards) do if (f.spares[c.id] or 0) < 1 then return false end end
-  return true
-end
-function TCF:FaireRedeal(key, class)
-  if not self:FaireCanRedeal(key) then return false end
-  local f, d = self:FaireState(), F.DECK_BY_KEY[key]
-  for _, c in ipairs(d.cards) do
-    f.spares[c.id] = f.spares[c.id] - 1
-    if f.spares[c.id] <= 0 then f.spares[c.id] = nil end
-  end
-  self:AddChests(F.PRIZE_CHEST, 1, self:FaireDealFor(class))
-  self:AddCoins(F.REDEAL_COINS)
-  f.tokens = f.tokens + F.REDEAL_TOKENS
-  self:Print(string.format("Professor Paleo re-deals your %s deck: a Heroic Cache, %s TapCoins and %d Faire Tokens.",
-    d.name, TCF.Commas(F.REDEAL_COINS), F.REDEAL_TOKENS), true)
-  self:PlaySound("rare")
-  self:MarkDirty(); self:RefreshAll()
-  return true
-end
+-- (1.9.1) the re-deal is Professor Paleo's raise now: TCF:FaireRaise and the old TCF:FaireRedeal are in
+-- FaireLevels.lua
 
 ---------------------------------------------------------------- Lhara's Curios
+-- how many Spares of card c a "keep" leaves: a number for every card, or (1.9.1) "raise", what Professor
+-- Paleo's raises use (one of each card whose deck is below Eternal, and every full set, FaireLevels.lua)
+local function keepOf(self, f, c, keep)
+  if keep == "raise" then return TCF.FaireRaiseKeep and TCF.FaireRaiseKeep(self, f, c) or 1 end
+  return int(keep, 0)
+end
+
 -- Lhara takes spares for tokens (n of one card, or every spare when id is nil). keep: with id nil, keep
--- this many of each card (1 keeps a re-deal's worth). Returns tokens paid.
+-- this many of each card, or "raise" (what raises use). Returns tokens paid.
 function TCF:FaireSellSpares(id, n, keep)
   local f = self:FaireState()
   local paid = 0
-  keep = int(keep, 0)
   for _, c in ipairs(F.CARDS) do
     if id == nil or c.id == id then
       local have = f.spares[c.id] or 0
-      local k = (id == nil or n == nil) and max(0, have - (id == nil and keep or 0)) or min(have, int(n, 0))
+      local k = (id == nil or n == nil) and max(0, have - (id == nil and keepOf(self, f, c, keep) or 0)) or min(have, int(n, 0))
       if k > 0 then
         f.spares[c.id] = have - k > 0 and have - k or nil
         paid = paid + k * F.SPARE_TOKENS[c.rarity]
@@ -1063,10 +1050,9 @@ end
 -- what Lhara would pay for spares now (keep as above): tokens, spares
 function TCF:FaireSpareValue(keep)
   local f = self:FaireState()
-  keep = int(keep, 0)
   local tokens, n = 0, 0
   for _, c in ipairs(F.CARDS) do
-    local k = max(0, (f.spares[c.id] or 0) - keep)
+    local k = max(0, (f.spares[c.id] or 0) - keepOf(self, f, c, keep))
     tokens, n = tokens + k * F.SPARE_TOKENS[c.rarity], n + k
   end
   return tokens, n
