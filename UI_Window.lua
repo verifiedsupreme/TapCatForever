@@ -487,9 +487,10 @@ local function SetupLayout(win)
         c:SetRoom("Try-on", { top = 6 + oT, left = oL, right = oL, bottom = oB - 1 })
       end
     end
+    -- shown first, so a 3D cat's model is dressed while its box shows; then placed, at the size its look made it
+    tryOn:Show()
     tryOn.cat:ApplyAppearance(look)
     placeTryOn()
-    tryOn:Show()
   end
   local pv = win.preview
   if pv and pv.ApplyAppearance then

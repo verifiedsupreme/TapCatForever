@@ -167,6 +167,7 @@ local function buildSide(v, side)
   holder:SetSize(CAT, CAT)
   s.holder = holder
   s.cat = TCF.CreateCat(holder, CAT, { preview = true })
+  s.cat.viewFrame = scene   -- (1.9.1) the arena it is laid out in (Cat:SetRoom)
   s.cat.frame:SetPoint("BOTTOM", holder, "BOTTOM", 0, 0)
   -- the flop (a cat on its back: tinted fur, outlines, X eyes), all three turn together
   local lvl = scene.GetFrameLevel and scene:GetFrameLevel() or 1
@@ -209,10 +210,22 @@ local function buildSide(v, side)
     local side = cw / 2 - cw * 0.27 - CAT / 2
     c:SetRoom("Death roll", { top = 4 + oT, bottom = 2 + oB },
       { left = side, right = side, top = ch - floor(ch * 0.17) - CAT, bottom = floor(ch * 0.17) })
+    v:FitStatus()
   end
   -- animation state
   s.hopT, s.popT, s.defeatT, s.winT = nil, nil, nil, nil
   return s
+end
+
+-- (1.9.1) the status line between the cats is 36% of the arena wide, as before (its ends lie over the
+-- empty sides of both cats' frames); it ends 2 px before what a cat wears towards the middle when that
+-- reaches further in (a wide aura or cape)
+function Scene:FitStatus()
+  if not (self.status and self.L and self.R) then return end
+  local inL = select(3, self.L.cat:Reach(false, true))
+  local inR = select(2, self.R.cat:Reach(false, true))
+  local half = self.cw * 0.27 - self.CAT / 2 - math.max(inL, inR) - 2
+  self.status:SetWidth(max(120, min(floor(self.cw * 0.36), floor(2 * half))))
 end
 
 local function place(v)
@@ -383,6 +396,7 @@ function TCF.UI.CasinoDeathRoll(container, win)
   -- bottom: status, the big button, rules
   v.status = U.Text(scene, "GameFontHighlight"); v.status:SetPoint("BOTTOM", scene, "BOTTOM", 0, 44); v.status:SetWidth(floor(cw * 0.36))
   v.status:SetShadowOffset(1, -1)
+  v:FitStatus()
   v.action = U.Button(scene, "Start", 170, 28, function() v:Action(); end)
   v.action:SetPoint("BOTTOM", scene, "BOTTOM", 0, 10)
   v.note = U.Text(scene, "GameFontHighlightSmall", nil, "LEFT"); v.note:SetPoint("BOTTOMLEFT", scene, "BOTTOMLEFT", 10, 6)

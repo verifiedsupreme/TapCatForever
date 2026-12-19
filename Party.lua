@@ -592,8 +592,9 @@ local function placeRow()
   -- walks just past them when it has to share this side
   row.usedW = shift + #row.shownCells * (MINI + MINI_GAP) + (row.more:IsShown() and 26 or 0)
   if cat.room then
-    cat.room.left, cat.room.right = nil, nil
-    if #row.shownCells > 0 and not (ui and ui.partyCats == false) then cat.room[left and "left" or "right"] = MINI_GAP + shift end
+    local solid = cat.room.solid
+    solid.left, solid.right = nil, nil
+    if #row.shownCells > 0 and not (ui and ui.partyCats == false) then solid[left and "left" or "right"] = MINI_GAP + shift end
   end
   if row.left == left and row.shift == shift and row.placed then return end
   row.left, row.shift, row.placed = left, shift, true
