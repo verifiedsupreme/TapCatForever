@@ -35,7 +35,9 @@ local floor, min, max, ceil = math.floor, math.min, math.max, math.ceil
 --   (1.9.1, M8, the balance pass) A player who buys Deeper as soon as a layer is reached (as a player does: it is cheap and
 --   on the page) has the crew digging the next pick's own goods, and with a 1 to 4 hour cart and Faster to 1.5 the 40-minutes-
 --   a-day player's Magmaforged Pick came 62% sooner (the M4 bot bought upgrades only at a hand-in, so it measured 15%). The
---   cart holds 30 minutes to 2 hours now and Faster tops out at 1.3: 19 to 23% sooner for 40 minutes a day.
+--   cart holds 30 minutes to 2 hours now and Faster tops out at 1.3: for 40 minutes a day 23% sooner at the Magmaforged Pick
+--   and 26 to 31% in the Deeps (6 seeds), for 30 minutes a day 26% and 30 to 36%. (M8 review) A cart of 30 minutes, 1, 1.25
+--   and 1.5 hours measured 18% and 21 to 25%, 21% and 23 to 27% (notes, M8: Needs your OK).
 MN.DIG = {
   MAX = 8, SHARE = 0.25, SWING = 2.5, CARRY = 90,
   SPEED = { 1, 1.1, 1.2, 1.3 },
