@@ -38,8 +38,9 @@ def check(seed, load_addon):
         ck(t and C[t[3]] and #t[4] == #t[5] and t[5][#t[5]] <= 90, "daily template, paid like the others: " .. n)
       end
       local wk = false
-      for _, t in ipairs(T.QUEST_TEMPLATES.weekly) do if t[1] == "Master Artisan" and t[3] == "ordersFilled" then wk = true end end
-      ck(wk, "the weekly Master Artisan")
+      -- (1.9.1) Master Artisan counts the same orders on ordersWeek, at most 12 a server day
+      for _, t in ipairs(T.QUEST_TEMPLATES.weekly) do if t[1] == "Master Artisan" and t[3] == "ordersWeek" then wk = true end end
+      ck(wk and type(C.ordersWeek) == "function", "the weekly Master Artisan")
 
       -- three cats, one per family
       T:SetClass("WARRIOR")
@@ -130,8 +131,10 @@ def check(seed, load_addon):
       local o = orders[1]
       o.kind, o.key, o.n, o.got = "mat", "copper", 5, 0
       sw.mats.copper = 10
+      local w0 = C.ordersWeek(db)
       ck(T:FillOrder(o.id, "blacksmithing") == true, "order filled")
       ck(T:QuestProgress(quest) == 1, "the order counts for the quest")
+      ck(C.ordersWeek(db) == w0 + 1, "and for Master Artisan's count")
       local coins0 = db.coins
       T:ClaimQuest(quest)
       ck(quest.claimed and db.coins == coins0 + 30, "claimed: 30 TapCoins")
