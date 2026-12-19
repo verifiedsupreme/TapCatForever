@@ -904,7 +904,7 @@ end
 
 ---------------------------------------------------------------- How it works (one page)
 UM.HOW = {
-  { "Dig", "INV_Pick_02", "Click a block next to your cat and hold to keep digging. Harder rock takes more swings, and a better pick takes fewer, so each pick opens the next layer down." },
+  { "Dig", "INV_Pick_02", "Click a block next to your cat and hold to keep digging. Harder rock takes more swings, and a better pick takes fewer, so each pick opens the next layer down. Digging up hangs ladders your profession makes." },   -- ((1.9.1, M7) MineClimb.lua)
   { "Collect", "INV_Misc_Bag_10", "Every block drops goods into your cat's Bag: earth, stone, ore and gems. Each layer has its own. Point at a good to see where it is found and what it is for." },
   { "Make", "INV_Ingot_03", "Your camp's furnace, kiln and bench turn goods into bars, bricks and cut stone. Make on the bar below works from anywhere. Your goal card says what to make next." },
   { "Gilly", "INV_Misc_Coin_02", "Gilly, up top by the mine mouth, buys your goods for Trade Gold and has your next pick and its upgrades made. Go up takes you there, Back to the face brings you back." },

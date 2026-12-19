@@ -187,3 +187,15 @@ if TCF.RegisterTestBoost then
     self:ProfState().mats[k.mat] = 0
   end)
 end
+
+---------------------------------------------------------------- the material's tooltips say what it makes for the mine
+local uses0 = TCF.MatUses
+if uses0 then
+  TCF.MatUses = function(self, key, ...)
+    local out = uses0(self, key, ...)
+    for _, k in pairs(MN.LADDER_KINDS) do
+      if k.mat == key then table.insert(out, 1, k.plural .. " for the mine") end
+    end
+    return out
+  end
+end
