@@ -46,6 +46,8 @@ usage: python3 tools/make_mine_art.py [work_dir] -> Art/mine/<name>.tga
            the Cart Stop and the cobbled street into props.tga (tools/mine_town_art.py)
        python3 tools/make_mine_art.py --gilly -> (1.9.1) Gilly's stall and her purse bubble into camp_build.tga
            (tools/mine_gilly_art.py)
+       python3 tools/make_mine_art.py --ladders -> (1.9.1, M7) ladders.tga: the Rope, Rawhide and Copper-Rung Ladders
+           (tools/mine_ladder_art.py)
 
 (v2) dig_ring.tga: the ring round a block of many swings (UI_Mine.lua's UM.PlaceRing), 4 x 4 frames of 64 px,
 frame k filled k / 15 of the way round from the top, clockwise: a dark track, a gold arc with a light edge,
@@ -1142,7 +1144,19 @@ def backdrop_art(out):
     return n
 
 
+def ladders_art(out):
+    """(1.9.1, M7) ladders.tga: the ladder each crafting profession makes (tools/mine_ladder_art.py)"""
+    import mine_ladder_art as LA
+    sheet = LA.ladders_sheet()
+    LA.seam_check(sheet)
+    write_tga(sheet, os.path.join(out, "ladders.tga"))
+    return 1
+
+
 def main():
+    if "--ladders" in sys.argv:
+        print("mine art:", ladders_art(os.path.join(ROOT, "Art", "mine")), "ladders file")
+        return
     if "--gilly" in sys.argv:
         out = os.path.join(ROOT, "Art", "mine")
         print("mine art:", gilly_art(tempfile.mkdtemp(), out), "Gilly file")
@@ -1230,6 +1244,8 @@ def main():
     n += 1
     # the camp (M3): its buildings by level and its decor; the camp picture is drawn from them over the sky
     n += camp_art(work, out)
+    # (1.9.1, M7) the ladders each crafting profession makes
+    n += ladders_art(out)
     for path, name in COPY:
         write_tga(old_image(path), os.path.join(out, name + ".tga"))
         n += 1
