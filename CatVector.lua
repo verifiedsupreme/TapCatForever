@@ -195,10 +195,14 @@ end
 -- (1.9.1) the free space a view leaves past each side of this cat's frame, in screen pixels: { top,
 -- left, right, bottom } (nil: no limit). solid: up to text, bars and buttons laid next to the cat (they may
 -- lie over a soft glow, never over a drawing); clip: up to a hard edge (SetClipsChildren) or the end of
--- the view, which glows must keep inside too. Each place that shows a cat keeps this up to date as it
--- lays the cat out; tools/tests/test_cat_clip.py checks every look against it.
-function Cat:SetRoom(name, solid, clip)
-  self.room = { name = name, solid = solid or {}, clip = clip or {} }
+-- the view, which glows must keep inside too. glowFades: the view lets soft glows fade out behind its
+-- frame (Adventure's scene, where the enemies' models are cut there too). Each place that shows a cat
+-- keeps this up to date as it lays the cat out; tools/tests/test_cat_clip.py checks every look against
+-- it, and against where the view's buttons, bars, texts and edges really are.
+-- A view laid out inside one frame of a bigger one (the window's character column, a Casino game's area,
+-- the fight's scene) sets cat.viewFrame to it: the test looks for what lies around the cat in there.
+function Cat:SetRoom(name, solid, clip, glowFades)
+  self.room = { name = name, solid = solid or {}, clip = clip or {}, glowFades = glowFades or nil }
 end
 
 -- draws the cat at base size, or smaller when its look needs more room than the view has: room is

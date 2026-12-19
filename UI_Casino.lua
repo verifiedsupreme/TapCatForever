@@ -283,6 +283,7 @@ local function SlotsView(box, cv)
 
   -- the cat (your own look) cheers you on
   local cat = TCF.CreateCat(box, 128, { preview = true })
+  cat.viewFrame = box   -- (1.9.1) the area it is laid out in (Cat:SetRoom)
   at(cat.frame, box, 790, 190)
   -- (1.9.1) 16 px from the area's right edge, which cuts: a look reaching further right (an aura, a wide
   -- cape) moves the cat that much to the left, still clear of the pay table (it ends by x 650)
@@ -566,6 +567,7 @@ local function BlackjackView(box, cv)
     marks[h]:Hide()
   end
   local cat = TCF.CreateCat(box, 120, { preview = true }); at(cat.frame, box, 92, 286)
+  cat.viewFrame = box
   cat:SetRoom("Casino blackjack", nil, { left = 92 - 60, top = 286 - 60, bottom = CH - 286 - 60 })   -- (1.9.1) the area's edges
   B.cat = cat
   local burst = Burst(box)
