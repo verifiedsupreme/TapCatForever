@@ -102,7 +102,8 @@ function DR.Payout(bet, luck)
   local L = luck == true and bet or math.max(0, math.min(bet, tonumber(luck) or 0))
   local n = TCF.CASINO_LUCKY and TCF.CASINO_LUCKY.pay_num or DR.PAY_NUM
   local back = L > 0 and floor(L * n / DR.PAY_DEN + 0.5) or 0
-  return back + floor((bet - L) * DR.PAY_NUM / DR.PAY_DEN + 0.5), back
+  -- (1.9.1) the whole win is rounded once, so a small lucky part can't round both halves up
+  return floor((L * n + (bet - L) * DR.PAY_NUM) / DR.PAY_DEN + 0.5), back
 end
 -- what the winner of a duel gets: the loser's bet less the table's fee (none while DR.DUEL_FEE is 0)
 function DR.DuelWin(bet)

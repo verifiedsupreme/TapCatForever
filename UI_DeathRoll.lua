@@ -269,7 +269,7 @@ function TCF.UI.CasinoDeathRoll(container, win)
   v.modeFriend:SetPoint("LEFT", v.modeHouse, "RIGHT", 4, 0)
   U.Tip(v.modeHouse, function(tt)
     tt:AddLine("Against the house cat", 1, 0.82, 0)
-    tt:AddLine("A coin flip decides who rolls first. Win and you get " .. TCF:CasinoHousePayText() .. " times your bet back" .. TCF:CasinoLuckyPayClause() .. ".", 1, 1, 1, true)
+    tt:AddLine("A coin flip decides who rolls first. Win and you get " .. TCF:CasinoHousePayText(DR) .. " times your bet back" .. TCF:CasinoLuckyPayClause(DR) .. ".", 1, 1, 1, true)
     tt:AddLine(TCF:CasinoLuckyText(), 0.4, 1, 0.4, true)
   end)
   U.Tip(v.modeFriend, function(tt)
@@ -688,7 +688,7 @@ function Scene:Refresh(full)
     self.note:SetText(NOTE_ROLL)
     self.note2:SetText("Each turn has 60 seconds: if you don't roll in time, you lose. A reload or leaving the group calls the duel off.")
   else
-    self.note:SetText("Who rolls first is a coin flip. Win and you get " .. TCF:CasinoHousePayText() .. " times your bet back" .. TCF:CasinoLuckyPayClause() .. ".")
+    self.note:SetText("Who rolls first is a coin flip. Win and you get " .. TCF:CasinoHousePayText(DR) .. " times your bet back" .. TCF:CasinoLuckyPayClause(DR) .. ".")
     self.note2:SetText(TCF:CasinoLuckyShortText())
   end
 end
@@ -705,7 +705,7 @@ function Scene:HowTo()
   return { "1. You and the house cat bet the same amount.",
            "2. A coin flip picks who rolls first: 1 to 1,000 (or the start you picked).",
            "3. Each next roll is 1 to the number just rolled.",
-           "4. Whoever rolls a 1 loses. Beat the house cat and you get " .. TCF:CasinoHousePayText() .. " times your bet back" .. TCF:CasinoLuckyPayClause() .. ".",
+           "4. Whoever rolls a 1 loses. Beat the house cat and you get " .. TCF:CasinoHousePayText(DR) .. " times your bet back" .. TCF:CasinoLuckyPayClause(DR) .. ".",
            TCF:CasinoLuckyText() }
 end
 

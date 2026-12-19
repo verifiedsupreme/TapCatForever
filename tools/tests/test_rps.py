@@ -92,6 +92,14 @@ def _house(seed, load_addon, rnd):
     ck(free, "a tie replays for free")
     ck(paid == wins * 194, "a win pays 1.94x (1.9.1)")
     ck(lua.eval("(TapCatForever.RPS.Payout(15))") == 29 and lua.eval("(TapCatForever.RPS.Payout(11))") == 21, "payout rounded to the nearest TapCoin")
+    ck(lua.eval("(TapCatForever.RPS.Payout(30, 5))") == 59 and lua.eval("(TapCatForever.RPS.Payout(10, 10))") == 21,
+       "a win with a small lucky part is rounded once (30 with 5 lucky pays 59, not 60)")
+    ck(lua.eval("""(function() local T, R, DR = TapCatForever, TapCatForever.RPS, TapCatForever.DR
+        local n = R.PAY_NUM; R.PAY_NUM = 200
+        local a, b = T:CasinoHousePayText(R), T:CasinoHousePayText(DR)
+        R.PAY_NUM = n
+        return a == "2" and b == "1.94" and T:CasinoHousePayText(R) == "1.94" end)()"""),
+       "the rock paper scissors pay text reads its own pay, not the death roll's")
     p0, w0, won0 = map(int, c0.split(","))
     c1 = ev("(function() local c = TapCatForever:CasinoData().rps; return c.played .. ',' .. c.wagered .. ',' .. c.won end)()")
     p1, w1, won1 = map(int, c1.split(","))

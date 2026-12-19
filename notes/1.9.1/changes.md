@@ -61,6 +61,6 @@ Claim work (tc-mine2, tc-clip).
 
 ## Better Casino odds
 
-- The Casino pays more. Death roll and rock paper scissors against the house cat pay 1.94 times your bet on a win (was 1.9). In the Lucky Paws slots three paws pay 4x (was 3x) and three yarn balls 7x (was 5x), so the machine pays back 97.0% (was 95.5%). Blackjack keeps its rules: with good play it already pays back about 99.5%, the most of any game.
+- The Casino pays more. Death roll and rock paper scissors against the house cat pay 1.94 times your bet on a win (was 1.9). In the Lucky Paws slots three paws pay 4x (was 3x) and three yarn balls 7x (was 5x), so the machine pays back 97.0% (was 95.5%). Blackjack keeps its rules: with good play it already pays back about 99.4%, the most of any game.
 - Lucky play is 2,500 TapCoins a day (was 1,000). The part of a bet that fits in it still plays at lucky odds, and those pay as before.
 - Every game still keeps a small house edge, so over many games the house wins a little. Games with friends are unchanged.

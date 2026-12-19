@@ -65,7 +65,8 @@ function R.Payout(bet, luck)
   local L = luck == true and bet or math.max(0, math.min(bet, tonumber(luck) or 0))
   local n = TCF.CASINO_LUCKY and TCF.CASINO_LUCKY.pay_num or R.PAY_NUM
   local back = L > 0 and floor(L * n / R.PAY_DEN + 0.5) or 0
-  return back + floor((bet - L) * R.PAY_NUM / R.PAY_DEN + 0.5), back
+  -- (1.9.1) the whole win is rounded once, so a small lucky part can't round both halves up
+  return floor((L * n + (bet - L) * R.PAY_NUM) / R.PAY_DEN + 0.5), back
 end
 -- (1.6.7) best of 1, 3 or 5: the first to win 1, 2 or 3 rounds takes the game (ties don't count)
 R.BEST = { 1, 3, 5 }

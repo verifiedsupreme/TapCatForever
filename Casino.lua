@@ -163,19 +163,23 @@ end
 
 -- the odds as players read them: how many times the bet a death roll or rock paper scissors win pays on
 -- house odds, and (1.9.0) the lucky part's pay while some lucky play is left today. Worked out from the
--- pays themselves (DeathRoll.lua DR.PAY_NUM / DR.PAY_DEN, TCF.CASINO_LUCKY.pay_num), so they can't drift.
+-- pays themselves (game.PAY_NUM / game.PAY_DEN, TCF.CASINO_LUCKY.pay_num), so they can't drift. game is
+-- the game's table (TCF.DR or TCF.RPS); left out, it is the death roll's.
 local function times(n, d)
   local s = string.format("%.2f", n / d):gsub("0+$", ""):gsub("%.$", "")
   return s
 end
-function TCF:CasinoHousePayText()
-  local DR = TCF.DR
-  return times(DR and DR.PAY_NUM or 194, DR and DR.PAY_DEN or 100)
+local function payOf(game)
+  game = game or TCF.DR
+  return game and game.PAY_NUM or 194, game and game.PAY_DEN or 100
 end
-function TCF:CasinoLuckyPayClause()
+function TCF:CasinoHousePayText(game)
+  return times(payOf(game))
+end
+function TCF:CasinoLuckyPayClause(game)
   if self:CasinoShownLuckyLeft() <= 0 then return "" end
-  local DR = TCF.DR
-  return " (" .. times(TCF.CASINO_LUCKY.pay_num, DR and DR.PAY_DEN or 100) .. " times on the part of it that plays at lucky odds)"
+  local _, d = payOf(game)
+  return " (" .. times(TCF.CASINO_LUCKY.pay_num, d) .. " times on the part of it that plays at lucky odds)"
 end
 -- one plain line about lucky odds today (tooltips and the How to play steps)
 function TCF:CasinoLuckyText()

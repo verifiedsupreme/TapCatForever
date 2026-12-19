@@ -125,6 +125,8 @@ def _solo(seed, load_addon, rnd):
     ck(abs(hf / N - 0.5) < 4 * sd, "the house cat rolls first half the time (%.4f)" % (hf / N))
     ck(paid == wins * 194, "a win pays 1.94x (1.9.1)")
     ck(lua.eval("(TapCatForever.DR.Payout(15))") == 29 and lua.eval("(TapCatForever.DR.Payout(11))") == 21, "payout rounded to the nearest TapCoin")
+    ck(lua.eval("(TapCatForever.DR.Payout(30, 5))") == 59 and lua.eval("(TapCatForever.DR.Payout(10, 10))") == 21,
+       "a win with a small lucky part is rounded once (30 with 5 lucky pays 59, not 60)")
     p0, w0, won0 = map(int, c0.split(","))
     c1 = lua.eval("(function() local c = TapCatForever:CasinoData().deathroll; return c.played .. ',' .. c.wagered .. ',' .. c.won end)()")
     p1, w1, won1 = map(int, c1.split(","))
