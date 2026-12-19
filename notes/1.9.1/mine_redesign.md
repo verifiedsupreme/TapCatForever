@@ -538,7 +538,8 @@ every S active hours.
   kept, finished with its Copper Bars and gold, a digger hired).
 - Changed: `test_mine_camp`, `test_mine_gilly`, `test_mine_ftue`, `test_mine_ladder`, `test_mine_stops` give their cats Trade
   Gold (builds and upgrades take it now); `test_mine_gilly`'s width check counts a texture as two letters and colour codes as
-  none; `tools/mine_sim.py` (above).
+  none; `test_mine_backdrop`'s texture budget counts the cart, its heap and their page (18 more); `tools/mine_sim.py` (above).
+  The full harness exits 0.
 - Test boosts (group "Mine"): "Mine: every digger and digger upgrade", "Mine: the diggers work 8 hours (as if you were away)",
   "Mine: no diggers (none hired, an empty cart, no tally)", "Mine: Gilly's diggers page (the cat goes up)". The diggers have no
   day or week resets.
