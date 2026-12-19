@@ -994,6 +994,9 @@ profession" and chose option (a), decision 4. 1.9.0's ladders were free and unli
   material come in, as its spot would have brought them. The run prints the ladders hung, made and the material.
 - Test boosts: "Mine: +100 ladders for this cat", "Mine: this cat has no ladders and none of its ladder material". No day or
   week reset.
+- The first full harness run failed in `test_party_expeditions` on seed 266794178 ("Alice: a few TapCoins (41)", the test
+  allows 1 to 40). It fails the same way on the commit before M7, so it is an old bound that a rare seed crosses, not the
+  ladders; left as it is for you to decide. The next run (seed 267536842) passed and exited 0.
 - Renders, normal and compact (`scratchpad/mm7/win.py`): the playfield with ladders for a Mage, a Druid and a Warrior; the
   ladder tooltip; out of ladders (the float and the hint line); the float when the cat makes them; Gilly's Sell page with the
   strip for a Mage and a Paladin with no ore; How it works.
