@@ -43,7 +43,9 @@ tent and a lantern for every step toward your next Epic.")
 | The Shop's "Draw a card" | "Sayge's Table" (the Shop's Faire card leads to the one Deal button) |
 
 ### The look (UI_FaireNight.lua, new; tools/make_faire_night_art.py, new)
-- `TCF.UI.Night` is the kit every Faire page uses: `N.Sky`, `N.Lights`, `N.Plush` (a nine-slice velvet panel with
+- `TCF.UI.Night` is the kit every Faire page uses: `N.Sky`, `N.Lights` (the 512 x 32 strip repeated along the
+  panel, 3 times over the page at 12 high and twice over the reveal at 18, so the bulbs keep their round shape;
+  `strip:Layout(w)` fits it when the reveal changes its width), `N.Plush` (a nine-slice velvet panel with
   16 px corners; the stitching along its edges is a 512 x 4 and a 4 x 512 strip cropped to the edge, so the dashes
   never stretch), `N.Sign` (a wooden sign with the title in Morpheus), `N.Button` (amber or plum lantern buttons,
   3-slice from 128 x 64), `N.Orb`, `N.Pill` (drawn on its parent, so the parent's words sit over it), `N.Badge`,
@@ -72,8 +74,12 @@ tent and a lantern for every step toward your next Epic.")
 
 ### The Ticket Booth (UI_FaireBounties.lua)
 - The same stalls as plush panels with wooden signs: Silas's Purse, the Time-Lock Coffer (an amber Open), Faire Week
-  (the punch card, "Open one" while a Deck Box waits), the Ticket Jar, then Lhara's Curios (her tent, what she has
-  for you and Shop) and Silas's old pouches (or the footnote once they are gone).
+  (the punch card, now just its seven stamps between its two stars since the sign says Faire Week, "Open one" while
+  a Deck Box waits), the Ticket Jar (its bar in a dark pill), then Lhara's Curios (her tent, what she has for you
+  and Shop) and Silas's old pouches (or the footnote once they are gone).
+- The Booth reads the coffer once a second but writes its words ("Golden in 3h 00m") and its picture only when
+  they change, so the page makes no garbage at all (test_faire_night.py checks 0.5 KB over 200 frames on every
+  page, the Booth included).
 
 ### The reveal (FaireReveal.lua)
 - Every Faire deal plays inside the tent: the sky, the string lights, the curtains from the tent's art at both
@@ -87,7 +93,7 @@ tent and a lantern for every step toward your next Epic.")
 
 ### Differences from the mockups
 - The switch keeps its place at the top left of the Quests tab on both sides, so the page's top row is 38 high and
-  the string lights run just above the pills (the mockup had a taller sky band).
+  the string lights run in the 10 px above the pills: smaller bulbs, more of them, than the mockup's taller sky band.
 - The Promise shows the nearest of the Epic and Legendary guarantees only: a Rare comes every 10 cards anyway, so
   it lives in the tooltip.
 - The star prize shows "Featured Epics" beside the two chips rather than "+2 Epics".
