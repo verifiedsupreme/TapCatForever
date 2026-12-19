@@ -271,7 +271,7 @@ def check(seed, load_addon):
       -- the weekly crate
       -- (made as the weekly picker makes it: the crate is packed when it is made)
       local w = T.QuestMakeWeekly(fore, db)
-      ck(w.deliver and w.desc:find("Cut Stone", 1, true) and w.reward == T.WEEKLY_QUEST_COINS, "the picker's Claim Foreman: its crate and the flat weekly pay: " .. tostring(w.desc))
+      ck(w.deliver and w.desc:find("Cut Stone", 1, true) and w.reward == T.WEEKLY_TIERS[1].coins and w.goals and w.goals[3] == 3, "the picker's Claim Foreman: its crate, tier 1's pay and three crates: " .. tostring(w.desc))
       T:QuestProgress(w)
       ck(#w.deliver == 3 and w.goal == 3, "the crate: cut stone, bars and gems")
       ck(w.deliver[1][1] == "mn_cutstone" and T.MAT_BY_KEY[w.deliver[2][1]].group == "bars" and T.MAT_BY_KEY[w.deliver[3][1]].group == "gems", "a crate of cut stone, bars and gems")

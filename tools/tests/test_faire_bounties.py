@@ -152,8 +152,8 @@ def check(seed, load_addon):
       for _, x in ipairs(q.daily) do finish(x); T:ClaimQuest(x) end
       ck(b.purses == pu9, "a day's Purse once, even when its quests are rolled again")
 
-      -- (1.9.0) the weekly quest: picked, a flat 50,000 (no x2), its Strongbox and 50 tickets (on any weekday:
-      -- the days left for Faire Regular are test_econ_clock's)
+      -- (1.9.0) the weekly quest: picked, (1.9.1) its tier 1 pays 30,000 (no x2), a Strongbox and 25 tickets (on
+      -- any weekday: the days left for Faire Regular are test_econ_clock's; the tiers are test_weekly_tiers')
       local pickCheck = T.WEEKLY_PICK_CHECK; T.WEEKLY_PICK_CHECK = {}
       for _, tpl in ipairs(T:WeeklyChoices()) do
         q.week = ""
@@ -161,15 +161,15 @@ def check(seed, load_addon):
         ck(q.weekly[1] == nil, "a new week has no weekly until one is picked")
         ck(T:PickWeekly(tpl[1]), "pick " .. tpl[1])
         local w = q.weekly[1]
-        ck(w.reward == 50000 and w.key == "strong" and w.tickets == F.WEEKLY_TICKETS and w.kind == "weekly", "weekly 50,000, Strongbox and 50 tickets: " .. w.reward)
+        ck(w.reward == 30000 and w.key == "strong" and w.tickets == 25 and w.kind == "weekly", "weekly tier 1: 30,000, Strongbox and 25 tickets: " .. w.reward)
       end
       T.WEEKLY_PICK_CHECK = pickCheck
       local w = q.weekly[1]
       finish(w)
       local c1, t1, sb = db.coins, tickets(), T:ChestsOf("strong")
       T:ClaimQuest(w)
-      ck(db.coins == c1 + 50000 and tickets() == t1 + 50 and T:ChestsOf("strong") == sb + 1, "the weekly pays 50,000, 50 tickets and a Strongbox")
-      ck(earned("weekly") >= 50, "weekly tickets are counted as their own source")
+      ck(db.coins == c1 + 30000 and tickets() == t1 + 25 and T:ChestsOf("strong") == sb + 1, "the weekly's tier 1 pays 30,000, 25 tickets and a Strongbox")
+      ck(earned("weekly") >= 25, "weekly tickets are counted as their own source")
     ''')
 
     # ---------------------------------------------------------------- rerolls
@@ -286,7 +286,7 @@ def check(seed, load_addon):
       local sb, t2 = T:ChestsOf("strong"), tickets()
       q.week = ""
       T:EnsureQuests()
-      ck(w.claimed and T:ChestsOf("strong") == sb + 1 and tickets() == t2 + 50 and q.weekly[1] == nil, "a finished weekly is paid at the week's reset")
+      ck(w.tiersDone == 1 and T:ChestsOf("strong") == sb + 1 and tickets() == t2 + 25 and q.weekly[1] == nil, "a weekly's reached tier is paid at the week's reset")
       -- a session that runs past midnight: the ticker pays without the window
       newDay()
       local list3 = q.daily

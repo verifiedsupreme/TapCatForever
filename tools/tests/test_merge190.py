@@ -107,16 +107,17 @@ def check(seed, load_addon):
       ck(not names()["Claim Foreman"], "the Mason's Bench is the gate")
       sv.camp.mason = 1
 
-      -- picked: this week's crate, 50,000 once per account
+      -- picked: this week's crate; (1.9.1) three tiers, a crate each, once per account
       clear()
       local c0 = #printed
       local ok, w = T:PickWeekly("Claim Foreman")
       ck(ok and w == db.quests.weekly[1], "picked")
-      ck(w.flat and w.picked and w.kind == "weekly" and w.reward == 50000 and w.key == "strong" and w.tickets == 50, "the flat weekly: 50,000, a Strongbox and 50 tickets")
+      ck(w.flat and w.picked and w.kind == "weekly" and w.reward == 30000 and w.key == "strong" and w.tickets == 25, "tier 1: 30,000, a Strongbox and 25 tickets")
+      ck(w.goals and w.goals[1] == 1 and w.goals[2] == 2 and w.goals[3] == 3, "three tiers, a crate each")
       ck(type(w.deliver) == "table" and #w.deliver == 3 and w.goal == 3, "the crate is packed when it is picked: three lines")
       ck(w.desc:find("^Pack ") and w.desc:find("Cut Stone", 1, true) and not w.desc:find("%s", 1, true), "its text names the goods: " .. w.desc)
       local said = printed[c0 + 1] or ""
-      ck(said:find("Cut Stone", 1, true) and said:find(T.Commas(50000), 1, true), "the pick's chat line names the crate and the pay: " .. said)
+      ck(said:find("Cut Stone", 1, true) and said:find("tier 1 of 3", 1, true), "the pick's chat line names the crate and the tiers: " .. said)
       clean(said, "pick line")
       ck(T:QuestProgress(w) == 0 and T.QuestProgressText(w, 0) == "0 / 3 packed", "nothing packed yet")
       s.mats[w.deliver[1][1]] = w.deliver[1][2]
@@ -127,13 +128,23 @@ def check(seed, load_addon):
       local coins0, t0, sb0 = db.coins, tickets(), T:ChestsOf("strong")
       ck(not T:ClaimQuest(w, true) and not w.claimed and s.mats[w.deliver[1][1]] == w.deliver[1][2] and db.coins == coins0,
         "the payout at the reset never takes the goods")
-      ck(T:ClaimQuest(w) and w.claimed, "claimed")
-      ck(db.coins == coins0 + 50000, "exactly 50,000 TapCoins: " .. (db.coins - coins0))
-      ck(tickets() == t0 + 50 and T:ChestsOf("strong") == sb0 + 1, "50 Prize Tickets and a Strongbox")
-      for _, line in ipairs(w.deliver) do ck((s.mats[line[1]] or 0) == 0, "claiming took the goods: " .. line[1]) end
+      local crate1 = w.deliver
+      ck(T:ClaimQuest(w) and w.tiersDone == 1 and not w.claimed, "tier 1 claimed")
+      ck(db.coins == coins0 + 30000, "exactly 30,000 TapCoins: " .. (db.coins - coins0))
+      ck(tickets() == t0 + 25 and T:ChestsOf("strong") == sb0 + 1, "25 Prize Tickets and a Strongbox")
+      for _, line in ipairs(crate1) do ck((s.mats[line[1]] or 0) == 0, "claiming took the goods: " .. line[1]) end
+      ck(w.deliver ~= crate1 and #w.deliver == 2 and w.goal == 2 and T:QuestProgress(w) == 0, "and the foreman asks for the next crate: half the Cut Stone, a quarter of the bars, no gem")
+      ck(w.deliver[1][1] == "mn_cutstone" and w.deliver[1][2] < crate1[1][2] and w.deliver[2][2] < crate1[2][2] and w.desc:find("^Pack "), "the next crate's text: " .. w.desc)
       local c1 = db.coins
+      ck(not T:ClaimQuest(w) and db.coins == c1, "nothing more until it is packed")
       give(w)
-      ck(not T:ClaimQuest(w) and db.coins == c1 and s.mats[w.deliver[1][1]] == w.deliver[1][2], "once: no second claim, nothing taken")
+      ck(T:ClaimQuest(w) and w.tiersDone == 2 and db.coins == c1 + 20000, "the second crate: tier 2, 20,000")
+      local hc = T:ChestsOf("heroic")
+      give(w)
+      ck(T:ClaimQuest(w) and w.tiersDone == 3 and w.claimed and db.coins == c1 + 40000 and T:ChestsOf("heroic") == hc + 1, "the third: tier 3, 20,000 and a Heroic Cache")
+      c1 = db.coins
+      give(w)
+      ck(not T:ClaimQuest(w) and db.coins == c1, "once: no fourth claim")
       -- once per account: another character sees it claimed, and can't pick another this week
       T:SetClass("WARRIOR")
       ck(db.quests.weekly[1] == w and w.claimed, "the account's weekly, claimed")
@@ -196,12 +207,14 @@ def check(seed, load_addon):
         p:Open()
         local opt
         for _, f in ipairs(_frames) do
-          if f.tpl and f.tpl[1] == "Claim Foreman" and f.goal and f.pick then opt = f end
+          if f.tpl and f.tpl[1] == "Claim Foreman" and f.tiers and f.pick then opt = f end
         end
         ck(opt, "Claim Foreman is a row of the picker")
         if opt then
-          local text = opt.goal.text or ""
-          ck(text:find("Cut Stone", 1, true) and not text:find("%s", 1, true), "the row names the crate's goods: " .. text)
+          -- (1.9.1) the row shows the three tiers (a crate, then half crates); its tooltip names the goods
+          local text = opt.goalText or ""
+          ck(text:find("Cut Stone", 1, true) and not text:find("%s", 1, true), "the choice names the crate's goods: " .. text)
+          ck((opt.tiers[1].goal.text or ""):find("a crate", 1, true) and (opt.tiers[2].goal.text or ""):find("a half crate", 1, true), "its tiers: a crate, then half crates: " .. tostring(opt.tiers[1].goal.text))
           _goalLines = { text }
           ck(opt.effort == T.WEEKLY_EFFORT["Claim Foreman"] and opt.deliver, "the tooltip has how long and that it is a delivery")
           clean(text, "picker row")
@@ -213,6 +226,7 @@ def check(seed, load_addon):
           GameTooltip.AddLine = addLine
           local tt = table.concat(lines, "\n")
           ck(tt:find("hand the goods over", 1, true) and tt:find("not paid out at the weekly reset", 1, true), "the tooltip says the reset never pays a delivery: " .. tt)
+          ck(tt:find("Cut Stone", 1, true) and tt:find("Tier 3: a half crate", 1, true), "and names the goods and every tier: " .. tt)
           clean(tt, "picker tooltip")
           -- (merge review) the unpicked weekly row says a crate counts the goods the cat already holds
           lines = {}
@@ -228,7 +242,7 @@ def check(seed, load_addon):
           ck(w and w.name == "Claim Foreman" and w.deliver and #w.deliver == 3, "picked from the panel, with its crate")
           win:RefreshQuests()
           local row = win.questRows[4]
-          ck(row.barText.text == "0 / 3 packed", "the weekly row shows the crate's progress: " .. tostring(row.barText.text))
+          ck(row.barText.text == "Tier 1 of 3: 0 / 3 packed", "the weekly row shows the crate's progress: " .. tostring(row.barText.text))
           lines = {}
           GameTooltip.AddLine = function(_, t) lines[#lines + 1] = tostring(t) end
           if row.scripts.OnEnter then row.scripts.OnEnter(row) end
@@ -255,7 +269,7 @@ def check(seed, load_addon):
       -- the mine's boost makes its quests the way the board and the picker make them
       ck(T:TestBoost("minequests"), "Mine quests up")
       w = db.quests.weekly[1]
-      ck(w and w.name == "Claim Foreman" and w.flat and w.picked and w.reward == 50000 and w.tickets == 50 and w.deliver, "the weekly: the picker's Claim Foreman at 50,000: " .. tostring(w and w.reward))
+      ck(w and w.name == "Claim Foreman" and w.flat and w.picked and w.reward == 30000 and w.tickets == 25 and w.deliver, "the weekly: the picker's Claim Foreman, tier 1 at 30,000: " .. tostring(w and w.reward))
       local mult = T.FAIRE.BOUNTY_COIN_MULT
       for _, d in ipairs(db.quests.daily) do
         local tpl
@@ -266,7 +280,7 @@ def check(seed, load_addon):
       ck(T:QuestProgress(w) == 3, "the crate is packed")
       ck(T:ClaimQuest(w), "claimed")
       T:TestBoost("minequests")
-      ck(db.quests.weekly[1] == w and w.claimed, "a claimed weekly stays: no second weekly that week")
+      ck(db.quests.weekly[1] == w and w.tiersDone == 1, "a weekly with a claimed tier stays: no second weekly that week")
       T:TestNewWeek()
       ck(db.quests.weekly[1] == nil, "New week opens the picker")
       db.ui.testMode = false
@@ -396,6 +410,6 @@ def check(seed, load_addon):
     lua.execute("time, date = _econ.realTime, _econ.realDate")
     if fails:
         raise AssertionError("merge 1.9.0:\n  " + "\n  ".join(fails))
-    print("merge 1.9.0 section (Claim Foreman in the picker: the gate, its crate, 50,000 once per account, the goods taken, "
+    print("merge 1.9.0 section (Claim Foreman in the picker: the gate, its crate, three tiers a crate each once per account, the goods taken, "
           "the reset never takes them, an old one raised, the picker's row and tooltips; the boosts; the crate's size; "
           "mine dailies on the server's day; the Commission part on the server week with the new pay; plain text): all checks passed")

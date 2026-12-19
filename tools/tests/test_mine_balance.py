@@ -146,7 +146,7 @@ local function weekAt(L)
   for k = 1, L do sv.reached[k] = true end
   sv.stats.deepest = MN.Layer(L).top + 1
   sv.up.pick = (MN.PickFor(L))
-  lines(T:MineCrate(), 1)
+  for k = 1, 3 do lines(T:MineCrate(nil, k), 1) end   -- (1.9.1) the weekly's three tiers, a crate each
   for tier = 1, 3 do local b = T:CommissionBuildFor(tier); ck(b, "the Commission part of tier " .. tier .. " at layer " .. L); lines(b and b.mats, 1) end
   for _, tpl in ipairs(T.MINE_QUEST_DAILY) do
     local N = 300

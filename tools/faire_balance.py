@@ -20,6 +20,12 @@ quest, about 780 with it. (1.9.0, the economy proposal: bounties x3, the Purse 1
 the Jar's overflow 20, Commissions 450 / 1,050 / 2,250, and a weekly quest of 50,000 that the player picks:
 about 860 a playing day before the weekly, about 10,860 with it; heavy Commissions about 536 a day.) The design's "about 250 from draws" valued a draw at 25 to 30 spendable (tokens, Trade
 Gold and gear included); in TapCoins alone the prize table pays about 11 a draw, plus deck turn-ins.
+(1.9.1) The weekly quest has three tiers, each claimed the evening it is reached: Faire Regular on 4 / 6 / 7 Purses
+pays 30,000 / 50,000 / 70,000 TapCoins and 25 / 50 / 100 tickets in all. A third profile, regular, plays 6 days a
+week (about 2.5 hours of fighting and 10,000 taps a day) and reaches tier 2, 1.9.0's 50,000; casual (5 days) reaches
+tier 1 and heavy (7 days) tier 3. Measured (8 weeks): casual about 7,200 a playing day (36,000 a week, 1.9.0 about
+56,000), regular about 9,760 (58,600 a week, as 1.9.0 paid it), heavy about 13,000 a day (91,000 a week, 1.9.0 about
+71,000: 28% more), heavy draws about 14.1 a day.
 Heavy with every weekly source (three Commissions, the Quartermaster's Deck Box) is about 13.5 draws a
 day, about 1.4 times casual; the design's 12.3 counted 6 Commission tickets a day and no Quartermaster box.
 """
@@ -89,6 +95,8 @@ end
 
 local draws, gear, active = 0, 0, 0
 local heavy = profile == "heavy"
+-- (1.9.1) regular: a casual player who plays 6 days a week, taps 10,000 a day and fights about 2.5 hours a day
+local regular = profile == "regular"
 local qmBoxes = 0
 if heavy then
   -- a tailor at the Apprentice rank with plenty of Guild Marks: the Quartermaster's Deck Box every week
@@ -109,7 +117,7 @@ end
 
 for day = 1, days do
   local dow = (day - 1) % 7          -- 0 = Tuesday
-  local plays = heavy or dow < 5     -- casual: 5 days a week
+  local plays = heavy or dow < (regular and 6 or 5)     -- casual: 5 days a week, regular 6
   clock = realTime({ year = 2027, month = 1, day = 4 + day, hour = 8 })
   T:EnsureQuests()
   if plays then
@@ -122,13 +130,13 @@ for day = 1, days do
       counted(r and { r[1] })   -- the two cards Sayge also saw aren't yours
     end)
     -- the day: Adventure's clock and the other idle sources fill the Jar
-    local drops = heavy and 24 or (day % 2 == 0 and 4 or 5)
+    local drops = heavy and 24 or regular and 7 or (day % 2 == 0 and 4 or 5)
     for _ = 1, drops do book("jar", function() T:FaireClockDrop({ name = "Hogger" }) end) end
     local exp = heavy and 3 or (day % 3 ~= 0 and 1 or 0)
     for _ = 1, exp do book("jar", function() T:FairePouch("expedition", "Expedition", nil, true) end) end
     -- (1.9.0) taps along while playing (casual about 5,000 a day, heavy about 15,000) and solo expeditions:
     -- casual one Scarlet Monastery trip a day, heavy both slots on Blackrock Depths twice a day
-    tapping(heavy and 15000 or 5000)
+    tapping(heavy and 15000 or regular and 10000 or 5000)
     if heavy then
       for _ = 1, 2 do expedition("brd", 1); expedition("brd", 2) end
     else
@@ -152,10 +160,9 @@ for day = 1, days do
       finish(q)
       book(i < 3 and "bounties" or "bounty3", function() T:ClaimQuest(q) end)
     end
-    if dow == 4 then
-      local w = db.quests.weekly[1]
-      if w and not w.claimed and T:QuestProgress(w) >= w.goal then book("weekly", function() T:ClaimQuest(w) end) end
-    end
+    -- (1.9.1) each tier of the weekly is claimed the evening it is reached (4, 6 and 7 Purses)
+    local w = db.quests.weekly[1]
+    if w and not w.claimed and T:QuestProgress(w) >= w.goal then book("weekly", function() T:ClaimQuest(w) end) end
     if heavy and dow == 4 then
       -- a Journeyman, a Master and a Grand commission, every part in
       local st = T:CommissionState()
@@ -198,7 +205,7 @@ def run(lua, profile, days):
 
 def per_day(res):
     """Per active day for the casual profile (it rests two days a week), per day for heavy."""
-    d = res["active"] if res["profile"] == "casual" else res["days"]
+    d = res["active"] if res["profile"] != "heavy" else res["days"]
     out = {}
     for k, v in res.items():
         if isinstance(v, (int, float)) and k not in ("days", "active"):
@@ -223,7 +230,7 @@ def main():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import test_harness as H
     days = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 56
-    for profile in ("casual", "heavy"):
+    for profile in ("casual", "regular", "heavy"):
         lua = H.load_addon()
         lua.execute("math.randomseed(12345)")
         print(summary(run(lua, profile, days)))
