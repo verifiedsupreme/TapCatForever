@@ -19,7 +19,7 @@ over). If you picked your weekly before the update, it keeps its progress and it
 you already claimed it, tiers 2 and 3 are still open this week.
 
 **Choose your cat's title.** Click Change next to your cat's title in the window (or the title itself) to see every
-title in the game, grouped by where it comes from: level titles, the Darkmoon Faire, profession sets, crafting guilds,
+title in the game, grouped by where it comes from: level titles, the Darkmoon Faire, profession sets, crafting guilds, fishing,
 the Hall of Renown, the Monument and the Weekly Commissions. Pick any title you have earned and all your cats show it;
 the ones you haven't earned yet are grey and say how to get them. Your level title is the first choice and stays the
 default, and any level title one of your cats has reached can be picked too. Your party sees the title you choose.
@@ -175,6 +175,13 @@ or retired title, or a level title nobody reached, falls back to the level title
   of each), Hall of Renown (Tradesman, Master Trader, Merchant Baron), Monument (Tycoon, Trade Prince, Magnate), Weekly
   Commissions (Grand Artisan), and Other titles for anything else earned. Retired titles never show; empty groups are
   left out. There are no achievement or mine titles in the game today, so neither has a group.
+- (After the 1.9.1 merge, with Faire deck levels and fishing) the Darkmoon Faire group also lists the four Eternal deck
+  titles ("Raise your Beasts deck to Level 100.") and the twelve Collector Level titles, `F.COLLECTOR_TITLES` ("Reach
+  Collector Level 40, your four decks' levels added up."; the Eternal Collector is one of them). A deck's Gilded title
+  is left out once its Eternal title is earned, as FaireLevels.lua's `TitleHidden` hides it. A new Fishing group, after
+  Crafting guilds, lists Riggle's Fishing Contest title, the Angler ("Win Riggle's Fishing Contest 15 times."). So every
+  title `TCF:EarnTitle` can give is in the catalog (test_title_picker checks the list), and `TCF.TitleFromWire` gives
+  the party back their apostrophes ("Sayges Favourite" is Sayge's Favourite again).
 - `TCF:SetTitle(t)` (nil or "": the level title; refuses one not earned), `TCF:ShownTitle(class)`,
   `TCF.LevelTitleLevel(t)`, `TCF.TitleFromWire(s)`.
 - Test boosts (Titles): "Every title" (all but the level titles) and "Level title again". Titles have no daily or

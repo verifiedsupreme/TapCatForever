@@ -80,14 +80,31 @@ function TCF:TitleCatalog()
   -- the level titles
   local g = group("level", "Level titles")
   for _, e in ipairs(TCF.TITLES or {}) do add(g, e[2], string.format("Reach level %d with any cat.", e[1]), e[1]) end
-  -- the Darkmoon Faire: Professor Paleo's decks, their Gilded titles, all four, the Carnival set
+  -- the Darkmoon Faire: Professor Paleo's decks, their Gilded titles (or the Eternal one that takes a Gilded
+  -- title's place, FaireLevels.lua), all four, the Carnival set, the Collector Level titles
   local F = TCF.FAIRE
   if F and F.DECKS then
     g = group("faire", "Darkmoon Faire")
     for _, d in ipairs(F.DECKS) do add(g, d.title, string.format("Turn in a whole %s deck to Professor Paleo.", d.name)) end
     if F.ALL_DECKS_TITLE then add(g, F.ALL_DECKS_TITLE, "Turn in all four decks.") end
-    for _, d in ipairs(F.DECKS) do add(g, (F.GILDED_PREFIX or "Gilded ") .. d.title, string.format("Fill a Gilded %s deck, two of every card.", d.name)) end
+    local titles = self.db and type(self.db.titles) == "table" and self.db.titles or {}
+    for _, d in ipairs(F.DECKS) do
+      local gilded = (F.GILDED_PREFIX or "Gilded ") .. d.title
+      local eternal = F.ETERNAL_PREFIX and (F.ETERNAL_PREFIX .. d.title)
+      -- (once the Eternal title is earned the Gilded one is hidden: the Eternal one is listed in its place)
+      if not (eternal and titles[eternal]) then
+        add(g, gilded, string.format("Fill a Gilded %s deck, two of every card.", d.name))
+      end
+    end
+    if F.ETERNAL_PREFIX then
+      for _, d in ipairs(F.DECKS) do
+        add(g, F.ETERNAL_PREFIX .. d.title, string.format("Raise your %s deck to Level %d.", d.name, F.LEVEL_MAX or 100))
+      end
+    end
     if F.CARNIVAL_TITLE then add(g, F.CARNIVAL_TITLE, "Collect every Darkmoon Carnival prize.") end
+    for _, t in ipairs(F.COLLECTOR_TITLES or {}) do
+      add(g, t.title, string.format("Reach Collector Level %s, your four decks' levels added up.", TCF.Commas(t.at)))
+    end
   end
   -- profession sets: owning every piece
   g = group("sets", "Profession sets")
@@ -103,6 +120,12 @@ function TCF:TitleCatalog()
   for _, craft in ipairs(crafts) do
     local gd = TCF.GUILDS[craft]
     if gd.master then add(g, gd.master, string.format("Reach %s with %s.", top and top.name or "the top rank", gd.name)) end
+  end
+  -- Riggle's Fishing Contest (Fishing.lua)
+  g = group("fishing", "Fishing")
+  local fc = TCF.FISH_CONTEST
+  for _, r in ipairs(fc and fc.rewards or {}) do
+    if r.title then add(g, r.title, string.format("Win %s %d times.", fc.name or "the fishing contest", r.wins or 1)) end
   end
   -- the Hall of Renown, the Monument and the Commission Seal shop
   g = group("renown", "Hall of Renown")

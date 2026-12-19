@@ -61,12 +61,17 @@ def check(seed, load_addon):
           ck(not T.RETIRED_TITLES[e.title], "no retired title: " .. e.title)
         end
       end
-      ck(table.concat(keys, ",") == "level,faire,sets,guilds,renown,monument,commissions", "the groups in order: " .. table.concat(keys, ","))
+      ck(table.concat(keys, ",") == "level,faire,sets,guilds,fishing,renown,monument,commissions", "the groups in order: " .. table.concat(keys, ","))
       -- every title the game can give is there
       local want = {}
       for _, e in ipairs(T.TITLES) do want[#want + 1] = e[2] end
       for _, d in ipairs(F.DECKS) do want[#want + 1] = d.title; want[#want + 1] = F.GILDED_PREFIX .. d.title end
       want[#want + 1] = F.ALL_DECKS_TITLE; want[#want + 1] = F.CARNIVAL_TITLE
+      -- (Faire levels) the Eternal deck titles and the Collector Level titles; (fishing) Riggle's contest title
+      for _, d in ipairs(F.DECKS) do want[#want + 1] = F.ETERNAL_PREFIX .. d.title end
+      for _, t in ipairs(F.COLLECTOR_TITLES) do want[#want + 1] = t.title end
+      want[#want + 1] = F.ETERNAL_TITLE
+      for _, r in ipairs(T.FISH_CONTEST.rewards) do if r.title then want[#want + 1] = r.title end end
       for _, def in ipairs(T.COSMETIC_SETS) do if def.title then want[#want + 1] = def.title end end
       for _, g in pairs(T.GUILDS) do want[#want + 1] = g.master end
       for _, m in ipairs(T.HALL_MILESTONES) do if m.title then want[#want + 1] = m.title end end
@@ -81,6 +86,9 @@ def check(seed, load_addon):
       e = find("Tradesman"); ck(e and e.how:find("1,000 Renown", 1, true), "a Hall title: " .. tostring(e and e.how))
       e = find("Magnate"); ck(e and e.how:find("tier 30", 1, true), "a Monument title: " .. tostring(e and e.how))
       e = find("Grand Artisan"); ck(e and e.how:find("10 Commission Seals", 1, true), "the Seal shop's title: " .. tostring(e and e.how))
+      e = find("Sayge's Favourite"); ck(e and e.how == "Reach Collector Level 40, your four decks' levels added up.", "a Collector title: " .. tostring(e and e.how))
+      e = find("Eternal Stormcaller"); ck(e and e.how == "Raise your Elementals deck to Level 100.", "an Eternal title: " .. tostring(e and e.how))
+      e = find("the Angler"); ck(e and e.how == "Win Riggle's Fishing Contest 15 times.", "the Angler: " .. tostring(e and e.how))
       e = find("of the Darkmoon"); local _, gr = find("of the Darkmoon")
       ck(e and gr.key == "faire", "of the Darkmoon is the Faire's (the Carnival set gives the same title)")
       -- an earned title from nowhere in the list (an older version's) shows under Other titles; a retired one never
@@ -88,6 +96,14 @@ def check(seed, load_addon):
       e, gr = find("Sir Purrsalot")
       ck(e and gr.key == "other" and e.earned, "an unknown earned title: Other titles")
       ck(not find("the Beekeeper"), "a retired title is never listed")
+      -- an earned Collector title is the Faire's, not Other titles; an Eternal title takes its Gilded one's place
+      db.titles = { ["Sayge's Favourite"] = true, ["Gilded Stormcaller"] = true }
+      e, gr = find("Sayge's Favourite")
+      ck(e and gr.key == "faire" and e.earned, "an earned Collector title is under the Darkmoon Faire")
+      e = find("Gilded Stormcaller"); ck(e and e.earned, "a Gilded title is listed and earned")
+      db.titles["Eternal Stormcaller"] = true
+      ck(not find("Gilded Stormcaller") and find("Eternal Stormcaller").earned, "once Eternal, the Gilded title is not listed")
+      e = find("Gilded Keeper of Beasts"); ck(e and not e.earned, "the other Gilded titles still are")
       db.titles = {}
     ''')
 
@@ -164,6 +180,8 @@ def check(seed, load_addon):
       ck(payload:find(",k=the_Fortune_Teller", 1, true), "sent in the party message: " .. payload)
       ck(T.TitleFromWire("the Fortune Teller") == "the Fortune-Teller", "read back as the Fortune-Teller")
       ck(T.TitleFromWire("Some Other Title") == "Some Other Title", "an unknown one as it came")
+      ck(T.TitleFromWire("Sayges Favourite") == "Sayge's Favourite" and T.TitleFromWire("the Faires Own") == "the Faire's Own"
+        and T.TitleFromWire("Silass Honoured Guest") == "Silas's Honoured Guest", "the Collector titles read back with their apostrophes")
       _group = { party1 = { "Alice", nil } }
       _fire("GROUP_ROSTER_UPDATE")
       _fire("CHAT_MSG_ADDON", "TapCatFvr", "U1;WARRIOR;23;;;;t=5,u=1,d=0,l=0,v=1_9_1,k=the_Fortune_Teller", "PARTY", "Alice-Forever")

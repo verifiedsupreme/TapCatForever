@@ -62,7 +62,7 @@ mine's diggers and the Fargodeep Claim work (feat/mine-redesign, tc-mine2).
 
 ## Choose your cat's title
 
-- Click Change next to your cat's title in the window (or the title itself) to see every title in the game, grouped by where it comes from: level titles, the Darkmoon Faire, profession sets, crafting guilds, the Hall of Renown, the Monument and the Weekly Commissions.
+- Click Change next to your cat's title in the window (or the title itself) to see every title in the game, grouped by where it comes from: level titles, the Darkmoon Faire, profession sets, crafting guilds, fishing, the Hall of Renown, the Monument and the Weekly Commissions.
 - Pick any title you have earned and all your cats show it. Titles you haven't earned yet are grey and say how to get them. Your level title is the first choice and stays the default, and any level title one of your cats has reached can be picked too.
 - Your party sees the title you choose.
 
