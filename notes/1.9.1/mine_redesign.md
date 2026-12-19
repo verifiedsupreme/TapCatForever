@@ -806,6 +806,89 @@ mine on one page.
 - Renders (normal and compact): a Deep goal on the card and on All goals, and a 1.9.0 mine with the chest opened
   (`scratchpad/m5fix/out/`).
 
+## M6: the town bonus and the ties with the professions
+
+The developer asked: "Does the camp give us buffs on our other professions or something? is there any benefit? if so it doesnt say
+in the game." and chose the town bonus (decision 3). 1.9.0's rule "the camp gives no power" is gone: the code comments
+(`MineCamp.lua`, `MineStops.lua`) and the 1.9.0 notes (`notes/1.9.0/mine.md`, `mine_design.md`) say 1.9.1 changed it.
+
+### The bonus (`MineStops.lua`, `Professions.lua`)
+| Stage | Needs (as in 1.9.0) | Every cat's profession Trade Gold |
+|---|---|---|
+| Camp | | +0% |
+| Hamlet | Clay Furnace, Kiln, Mason's Bench, Timber Cabin | +1% |
+| Claim Town | Stone Lodge, Dwarven Forge, 6 decor | +2% |
+| Boomtown | Deep Anvil, 3 Cart Stops, 12 decor | +3% |
+| Deep City | Deep 5, 20 decor | +5% |
+
+- `MN.TOWN[i].bonus`. `TCF:MineTownBonus()` reads the account's `db.mine.town` as it is (no repair: `TCF:EarnGold` calls it),
+  so a missing, broken or junk stage is a plain camp and a stage past the last is Deep City. `TCF:MineTownMult()`.
+- `TCF:EarnGold` multiplies by it after Renown and the Monument, like the Monument: every cat's spots, hand clicks, orders, plain
+  sales of materials and crafted gear, Faire, Workshop, the lot. Another cat on the account has it too (the mine is the account's).
+- **The mine's own sales are left out**, so it never feeds itself: `MineTrade.lua`'s sale sets `self.mineSale` around its one
+  `EarnGold` (in a pcall, so the mark is always cleared). Renown, the Monument and the Hall of Renown count on them as before,
+  and `TCF:MineSellMult` (the price shown, the gold costs' "seconds of income") has no town in it. So the Trade Gold costs, sized
+  in seconds of income, are a little cheaper in real time for a cat with the bonus.
+- The Goldsmith's Exchange prices a coin in seconds of "income as EarnGold pays it" (`TCF:ExchangeIncome`): the town is in it
+  now, so it stays the same number of seconds.
+- **Renown at a sale stays sane.** Renown is the square root of the run's Trade Gold below the knee (25,000) and its fourth root
+  past it, so Deep City's +5% Trade Gold is +2.47% Renown below the knee and +1.23% past it (the test: 2,000 becomes 2,049, and
+  70,710 becomes 71,578). Professions open about 5% sooner in a run. The Monument gives 1% a tier on the same scale, up to tier 300.
+- Growing says it: the chat line ends "Every cat's professions now earn 1% more Trade Gold.", the float says "Your camp is a
+  Hamlet now: +1% Trade Gold".
+- 1.9.0 saves: the stage is what the save had, raised (silently, as in 1.9.0) to what its camp has met, and the bonus follows it
+  at once. Nothing else is stored.
+- Cost: none measurable (about 4 microseconds an `EarnGold` call either way), no garbage.
+
+### Where it shows
+- **The Professions page.** The camp sign (the header's small camp picture) has "+1%" to "+5%" in green on its corner once the
+  camp is a Hamlet (the Renown line had no room: it already reaches under the sign in compact). Its tooltip says "Town bonus:
+  your Claim Town gives every cat's professions +2% Trade Gold. Next, Boomtown: +3%." (a plain camp: from +1% for a Hamlet up
+  to +5% for a Deep City), then the ties: "Its goods go into recipes with the pick badge, daily quests, the weekly Claim
+  Foreman, Weekly Commissions and guild work orders. Warriors and Paladins dig 10% faster there." The Trade Gold tooltip (the
+  gold and Renown at the top right) adds "Your mine's Claim Town adds +2% to every cat's Trade Gold."
+- **Gilly's What the mine gives**, seven sections now, each two lines (a plain camp's town bonus three): Better picks; Town
+  bonus (its title "Town bonus: +2% Trade Gold", the stage's bonus, "not Gilly's own sales", and the next stage with its bonus
+  and what it still needs, `MN.TownNextLine`); Your professions; Quests and orders; Trade Gold; TapCoins; For looks.
+- **How it works**: Your camp says the bonus by stage ("... up to +5%. Your Claim Town gives +2% now."), and Your other
+  professions every tie.
+
+### Every tie between the mine and the professions, and where the game says it
+| Tie | Where it shows |
+|---|---|
+| The town bonus | the camp sign and its tooltip, the Trade Gold tooltip, What the mine gives, How it works, the growth line and float |
+| Mine goods in recipes (Sharpening Stones, kits, spellthread, vials, Potting Soil, bait, dyes) | the pick badge in the crafting lists (1.9.0), each good's "Used in:" tooltip (M5), What the mine gives, How it works, the sign's tooltip |
+| Rock Salt in cooking | the pick badge on the salted dishes and its tooltip line (1.9.0), What the mine gives ("Rock Salt counts as Mild Spices") |
+| Daily quests and the weekly Claim Foreman | the Quests page (1.9.0), What the mine gives, How it works, the sign's tooltip |
+| Weekly Commissions' Building materials crate | the Commissions page and its tooltip (1.9.0), What the mine gives, How it works, the sign's tooltip |
+| Guild work orders for mine goods | new: the order's icon wears the pick badge, and its tooltip says it is a good from your mine, where it is found, the professions that use it and Gilly's price; What the mine gives, How it works, the sign's tooltip |
+| Warriors and Paladins swing 10% faster (`MN.N.FAMILY`) | new: the pick's tooltip for a Warrior or Paladin ("Your Warrior swings 10% faster here, as Warriors and Paladins do: a swing takes 0.36 s."); What the mine gives (a Warrior reads "Your Warrior swings 10% faster here."), How it works, the sign's tooltip |
+
+### Numbers
+| | |
+|---|---|
+| The bonus | Hamlet +1%, Claim Town +2%, Boomtown +3%, Deep City +5% |
+| Renown at a sale with +5% | +2.47% below the knee, +1.23% past it |
+| The mine's pace (`tools/mine_sim.py`, a Mage, 0.85, seeds 1 to 3, 46 h; the sim's income now has the town in it) | unchanged: play only 5.3 / 12.3 / 20.1 / 30.2 / 42.6 h to the Tunneler's, Dwarven, Titan-Forged, Shadowforge and Magmaforged Picks, 1 h a day 5.2 / 12.3 / 19.0 / 27.7 / 37.3 h, as in M4 (the bot never waits on gold) |
+| Textures | the Professions page has 7 more (the sign's backing and six order badges), built with the window; the mine screen's own are as in M5 |
+
+### Tests and tools
+- `tools/tests/test_mine_town_bonus.py` (new): the bonus by stage and from junk stages; `EarnGold` with it (plain sales, Renown,
+  another cat); a mine sale without it and the next `EarnGold` with it again; Sell all leftovers clears its mark; the
+  Exchange's income; Renown at a sale; the chat line and the float; the boosts; What the mine gives at every stage for a Mage
+  and a Warrior (the town section, the next stage, every tie) and How it works, each measured; her page's seven sections; the
+  pick's tooltip for a Warrior and a Mage; the camp sign's +N% and tooltip, the Trade Gold tooltip, a mine work order's badge
+  and tooltip; a 1.9.0 save (a plain camp, then a Hamlet; a Claim Town from 1.9.0 gets +2% at once); plain text.
+- Changed: `test_mine_gilly` (her seven sections), `test_mine_goals` (the professions line's new words), `test_mine_stops`
+  (its notes: the town gives the pick no power), `test_mine_backdrop` (the budget counts the Professions page's 7).
+- `tools/mine_sim.py`: the bot's income has the town bonus in it (the costs are sized without it).
+- Test boosts: "Mine: the camp's next town stage (and its town bonus)", "Mine: the camp as Deep City (+5% Trade Gold)", "Mine:
+  the camp back to a plain camp" (as before, renamed). No day or week reset.
+- Renders, normal and compact (`scratchpad/mm6/win.py`, the harness renderer with SetFont sizes honoured, and the tooltips
+  drawn from their lines): What the mine gives for a new camp, a Hamlet (a Warrior) and a Deep City (a Paladin); the
+  Professions page with a Claim Town (the sign's +2%); the guild page with a mine work order; How it works with a Claim Town;
+  the tooltips of the sign, the Trade Gold, the order's icon and a Warrior's pick.
+
 ## For players (1.9.1 What's new)
 
 - **The mine's background moves with you now.** Walk left or right and the far hills over Elwynn drift slowly behind
@@ -832,8 +915,8 @@ mine on one page.
   how much you have and where each good is found. Smelt and make smelts the bars from your ore and makes the pick in one click,
   and the Whetstone, the Helmet Lamp and the Strong Haft are made the same way. Your pick's page has the Pick Ladder: Mastery,
   Forge Stars, finishes and what comes next.
-- **What the mine gives** sums up why to dig: better picks, TapCoins, Trade Gold, your professions' recipes, quests and orders,
-  and your camp and town.
+- **What the mine gives** sums up why to dig: better picks, your town bonus, your professions' recipes, quests and orders,
+  Trade Gold, TapCoins and what is just for looks.
 - **Go up is instant.** Go to camp is now Go up: a quick fade and your cat is at Gilly's stall, with her card open. Back to the
   face, Cart Stop rides and Go to... are instant too. Your camp's buildings still work from anywhere in the mine.
 - **Hire diggers at Gilly's.** Once your camp has its Clay Furnace, Gilly hires out diggers for Trade Gold. They work old faces
@@ -858,6 +941,13 @@ mine on one page.
   Decor are on the Camp board. Make and Camp are on the bar below and work from anywhere in the mine.
 - **How it works.** One page on digging, your goods, making things, Gilly, the light, your other professions, your camp and
   diggers. It opens by itself on your first visit, and How it works on the bar below opens it any time.
+- **Your camp now helps every cat.** As your camp grows into a town, every cat on your account earns more Trade Gold from its
+  professions: 1% for a Hamlet, 2% for a Claim Town, 3% for a Boomtown and 5% for a Deep City. If your camp grew before the
+  update, its bonus starts right away. The camp sign on the Professions page shows it, and so does Gilly's What the mine gives.
+  Selling your goods to Gilly is the one thing it leaves out.
+- **The mine and your professions, side by side.** Guild work orders that ask for mine goods wear the pick badge, and their
+  tooltip says where the good is found. Warriors and Paladins see in their pick's tooltip that they swing 10% faster in the
+  mine. What the mine gives, How it works and the camp sign's tooltip list every way the mine helps your professions.
 - **Every good tells you more.** Point at a good anywhere and its tooltip says where it is found, which professions use it
   and what Gilly pays for it.
 - **Smaller things.** The tools under your pick have their names. The swings here and in the layer below are in your pick's
