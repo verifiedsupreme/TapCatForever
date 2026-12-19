@@ -925,6 +925,8 @@ profession" and chose option (a), decision 4. 1.9.0's ladders were free and unli
 - **Out:** when a cat has fewer than it needs, it makes 25 from 5 of its material by itself (`MN.LADDER_AUTO_MAT`; fewer from less:
   3 Linen Cloth make 15) and the screen floats "+25 Rope Ladders (5 Linen Cloth)". With no material either, a ladder can't go up
   ("Out of ladders and cloth"), and a climb stops where it is: the block above breaks and the cat stays on its floor or ladder.
+  Once it has ladders again (Gilly's trade, Make, picking one up), pressing that open cell, or holding on the block over it,
+  hangs them and climbs in (`Miner:ClimbOpen`, the M7 review).
 - **Gilly trades 5 ladders for 20 Dirt** (`TCF:MineLadderTrade`), any time, for the cat with no material.
 - **Nobody gets stuck:** Go up needs no path (M3), so a cat with no ladders in a pit is one click from the top.
 - The world's ladders are one bit a cell (`MineSave.lua`, unchanged), so a ladder is drawn as the ladder of the cat in the mine,
@@ -947,19 +949,21 @@ profession" and chose option (a), decision 4. 1.9.0's ladders were free and unli
 - **The art** (`tools/mine_ladder_art.py`, `python3 tools/make_mine_art.py --ladders`): 256 x 64, four cells of 64 px (the
   fourth empty), drawn with PIL at 4 x in the mine's sticker style, each running off its top and bottom so a column stacks
   without a seam (rungs every 16 px at 8, 24, 40 and 56, as the old one). Rope: two twisted ropes, wooden slats tied on with a
-  knot each side. Rawhide: two knobby poles, stick rungs lashed crosswise with pale hide. Copper-Rung: dark timber rails, round
+  knot each side. Rawhide: two dark knobby poles, pale stick rungs lashed crosswise with tan hide (the Rope Ladder the other
+  way round, so the two read apart at play size). Copper-Rung: dark timber rails, round
   copper rungs, a brass rivet each end. 26 KB.
 - **The tool row** (side panel and compact HUD): the ladder button shows this cat's ladder and its count (1.9.0 said "free");
   grey with none and nothing to make them from. The tooltip: "Rope Ladders: 38", "Made by your Tailoring: 1 Linen Cloth makes
   5.", "Your cat hangs one in each cell it climbs. Right-click a ladder to take it back. When you run out, your cat makes 25
   more from 5 Linen Cloth by itself.", the material in the Bag, "Out of cloth too? Gilly trades 5 ladders for 20 Dirt."
+  (Leather: "leather". Blacksmithing says "Copper Ore", not "ore": a Warrior's Bag holds the mine's dug ore too.)
 - **The floats:** "+25 Rope Ladders (5 Linen Cloth)" (green), "Out of ladders and cloth" (white).
 - **The hint line** under the playfield, while the cat is out of both underground: "Out of ladders and cloth. Gilly trades 5 for
   20 Dirt."
 - **Gilly's Sell page** has 8 rows a page now (9 before) and, under Sell all leftovers, a ladders strip: the ladder, "Rope
   Ladders: 38", "Your Tailoring makes them. Linen Cloth: 23", Make 25 (Make 10 from 2; grey with none) and 5 for 20 Dirt.
 - **The climbing hint:** "Hold on the block above you. Your cat hangs a ladder." (1.9.0: "Ladders are free.")
-- **How it works**, Dig: "... Digging up hangs ladders your profession makes."
+- **How it works**, Dig: "... Digging up hangs your ladders." (Short, so Dig keeps its five lines in compact.)
 - **The material's tooltip** (Professions page, Compendium, the Bag): Linen Cloth's "Used in:" starts with "Rope Ladders for
   the mine" (Light Leather: Rawhide Ladders, Copper Ore: Copper-Rung Ladders).
 - What the mine gives is unchanged: its Your professions section had no room for a third line, and it is about what the mine
@@ -996,10 +1000,30 @@ profession" and chose option (a), decision 4. 1.9.0's ladders were free and unli
   week reset.
 - The first full harness run failed in `test_party_expeditions` on seed 266794178 ("Alice: a few TapCoins (41)", the test
   allows 1 to 40). It fails the same way on the commit before M7, so it is an old bound that a rare seed crosses, not the
-  ladders; left as it is for you to decide. The next run (seed 267536842) passed and exited 0.
+  ladders. The next run (seed 267536842) passed and exited 0. The M7 review fixed the test (below).
 - Renders, normal and compact (`scratchpad/mm7/win.py`): the playfield with ladders for a Mage, a Druid and a Warrior; the
   ladder tooltip; out of ladders (the float and the hint line); the float when the cat makes them; Gilly's Sell page with the
   strip for a Mage and a Paladin with no ore; How it works.
+
+### The M7 review
+- **A climb that ran out could not go on.** Holding up with no ladders and nothing to make them from breaks the block above and
+  stops, leaving an open cell with no ladder. After Gilly's trade, pressing that cell did nothing and holding on the block over
+  it said "Your cat can't get there yet." Now `Miner:ClimbOpen` (`MineClimb.lua`, called from `Miner:Act`): pressing the open
+  cell straight above, with no ladder up into it, hangs the ladders and climbs in (or says it is out again), and holding on a
+  block higher up the same column climbs in and digs on. The same goes for a block above dug with a single click.
+  `test_mine_ladders` checks both after ladders come back.
+- **The side panel rebuilt every second while the profession gathered.** Its signature counted the ladder material itself, so
+  every Linen Cloth coming in rebuilt the panel (about 17 KB of garbage a minute). It now counts only whether the cat could make
+  more (the grey icon); the tooltip reads the numbers when it shows. `test_mine_ladders` checks: Linen Cloth coming in for 10 s,
+  no rebuilds and no garbage.
+- **"Out of ladders and ore"** read as wrong for a Warrior whose Bag is full of dug ore. Blacksmithing's says "Copper Ore" now
+  (float, hint line, tooltip). Cloth and leather are unchanged; the hint stays short enough for its line.
+- **How it works, compact:** the longer Dig text ran into the Make heading. It is "Digging up hangs your ladders." now.
+- **`test_party_expeditions`:** the "a few TapCoins" check failed on some seeds (41 against a cap of 40). The cause was not the
+  roll: the expedition's XP can level the cat up, and the level pays its own TapCoins (35 on that seed, with 6 from the
+  expedition). The test now counts the level's TapCoins apart and checks the expedition's pay against its real most, 1.2 times
+  its TapCoins (`TCF.GroupExpRewards`). The game is unchanged.
+- **Rope and Rawhide Ladders looked alike** at play size (both pale rails). The Rawhide Ladder has dark poles and pale rungs now.
 
 ## For players (1.9.1 What's new)
 
