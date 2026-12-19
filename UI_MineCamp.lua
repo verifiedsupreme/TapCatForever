@@ -25,7 +25,9 @@ local ART = UM.ART
 UM.CAMP_ART = { "tent", "cabin", "lodge", "furnace_clay", "furnace_brick", "forge", "kiln", "kiln2",
                 "bench", "bench2", "plot", "campfire", "mouth", "deep_anvil", "assay", "assay2", "assay3", "cabinet",
                 -- (v2, step 10) the town's pieces (UI_MineTown.lua, tools/mine_town_art.py)
-                "well", "cabin2", "stall", "chapel", "lift", "saloon", "halls", "banner" }
+                "well", "cabin2", "stall", "chapel", "lift", "saloon", "halls", "banner",
+                -- (1.9.1) Gilly's stall and her purse bubble (UI_MineGilly.lua, tools/mine_gilly_art.py)
+                "gilly", "purse" }
 -- (v2, step 6) camp_build.tga is 4 x 8 cells since the Deep Anvil and the Assay Office
 UM.CAMP_ART_ROWS = 8
 UM.DECOR_ART = { "lamp_post", "brick_path", "flagstone_path", "cart_planter", "anvil", "kobold_statue", "titan_pillar",
