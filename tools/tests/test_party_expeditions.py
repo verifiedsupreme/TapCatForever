@@ -10,7 +10,7 @@
 # spoofed and odd messages, the numbers (Power needed, rewards, TapCoins per hour), the Party view of
 # the Expeditions tab, and plain text.
 # Run on its own:  python3 tools/tests/test_party_expeditions.py [seed]
-import os, random, sys
+import math, os, random, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 
@@ -234,13 +234,20 @@ def _flow(seed, load_addon):
         cls = "MAGE" if n == "Alice" else "WARRIOR"
         xp0 = net.ev(n, "TapCatForever.db.classData.%s.xp + TapCatForever.db.classData.%s.level * 1000000" % (cls, cls))
         k0, c0 = net.ev(n, "_keys()"), net.ev(n, "TapCatForever.db.coins")
+        # the most a success pays: the expedition's TapCoins times 1.2 (GroupExpClaim rolls 0.8 to 1.2 of them). The XP can
+        # level the cat up too, and a level pays its own TapCoins (TCF:LevelUp): those are counted apart.
+        base = net.ev(n, "(select(2, TapCatForever.GroupExpRewards(_g('place'), _g('len'), _g('diff'), #_g('players'))))")
+        top = max(1, int(math.floor(base * 1.2 + 0.5)))
+        net.ex(n, "_lvCoins = 0; _lu0 = TapCatForever.LevelUp; TapCatForever.LevelUp = function(self, ...) local c = self.db.coins; _lu0(self, ...); _lvCoins = _lvCoins + self.db.coins - c end")
         res[n] = net.ex(n, "return TapCatForever:GroupExpClaim()")
+        net.ex(n, "TapCatForever.LevelUp = _lu0")
         ck(res[n] in (True, False), "%s claims" % n)
         ck(net.ex(n, "return TapCatForever:GroupExpClaim()") is None and net.ev(n, "_g('id')") is None, "%s claims once" % n)
         xp1 = net.ev(n, "TapCatForever.db.classData.%s.xp + TapCatForever.db.classData.%s.level * 1000000" % (cls, cls))
         ck(xp1 > xp0, "%s's cat got XP" % n)
-        dc = net.ev(n, "TapCatForever.db.coins") - c0
-        ck(1 <= dc <= 40, "%s: a few TapCoins (%d)" % (n, dc))
+        lv = net.ev(n, "_lvCoins")
+        dc = net.ev(n, "TapCatForever.db.coins") - c0 - lv
+        ck(1 <= dc <= top <= 50, "%s: a few TapCoins (%d, at most %d; %d more for levels)" % (n, dc, top, lv))
         ck(net.ex(n, "return TapCatForever:ClassCount('%s', 'party')" % cls) == 1, "%s: the class achievement count" % n)
         if not res[n]: ck(net.ev(n, "_keys()") == k0, "no chest on a failure")
     ck(res["Alice"] == res["Bob"], "the same result for everyone: %s" % res)
