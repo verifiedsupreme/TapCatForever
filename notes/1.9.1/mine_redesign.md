@@ -1171,7 +1171,7 @@ A cat with any spot income reads exactly what it did.
   card, the status line, the tooltip), a cat with income (the tooltip as before), the diggers' page for a new cat (the Hire
   tooltip), with two diggers (the 30-minute cart, Faster's 1.1, the Bigger cart's tooltip) and with every upgrade (2 hours,
   1.3 times).
-- The full harness exits 0 (below).
+- The full harness exits 0 (seed 274096060, about 25 minutes).
 
 ### Needs your OK
 - **The diggers' share**: 18 to 29% sooner at 40 minutes a day, 30 to 37% at 30 minutes a day (the 30-minute player is over the

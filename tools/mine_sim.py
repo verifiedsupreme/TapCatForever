@@ -3,7 +3,8 @@
 see test_harness.py): a bot plays the mine the way a player does and the clock counts its active time.
 
   python3 tools/mine_sim.py [--seeds 1,2,3] [--class MAGE] [--hours 40] [--overhead 25] [--click 3] [--player 1] [--trace] [--nocurios]
-                            [--nostars] [--nostops] [--stay 600] [--json out.json]
+                            [--nostars] [--nostops] [--stay 600] [--nodiggers] [--notown] [--away H --session S] [--json out.json]
+      (MINE_SIM_PRE="lua" runs a line of Lua first, to try other numbers without editing the game)
   python3 tools/mine_sim.py --report a.json,b.json        (the summary of runs kept with --json)
       The progression run, one per seed. The bot:
         - digs with single clicks (one click is one swing, as holding is), walks, climbs and falls with the
@@ -37,14 +38,21 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
           the next goal (on a camp visit, or a visit of their own at most every 5 minutes);
         - pays --overhead seconds of player time a camp visit (opening the card, reading) and --click
           seconds a click there (Make all, Hand in);
+        - (1.9.1, M8) does First steps (a candle once it has one, Go up to Gilly), takes the diggers' haul and buys their
+          upgrades on every visit to Gilly (the cheapest first, over the next goal's gold), and makes decor for the next town
+          stage from what the Bag has over the next goal (mine goods only; --notown: none). With --away H --session S the
+          cat is away H hours after every S active hours (its income and the diggers work on; --nodiggers: none hired);
         - with --player p below 1, plays like a player who is not a perfect strip-miner: it notices only a
           share p of the ore, seams and gems its light shows (fixed per cell), and spends (1 - p) more time
           on top of all it does (stopping, looking around). The notes quote p = 1 (the careful bot) and
           p = 0.85 (a typical player).
-      Prints the active time (and days at 40 minutes a day) of each goal, pick, upgrade, Forge Star and new layer,
+      Prints the active time (and days at 40 minutes a day) of each goal, pick, upgrade, Forge Star, new layer, First step,
+      town stage, decor piece and digger upgrade,
       and the Trade Gold the dug goods sell for, in seconds of the cat's income per active second
       (design 7.3 had about a third; since the developer's selling choice, about 0.03 at the start and 1.3 in the Deeps); then each
-      pick's stretch, the waits between things finishing, the curios, the TapCoins, a model of the Deep picks past
+      pick's stretch, the waits between things finishing, the curios, the TapCoins, (M8) the first hour, the mine against
+      by-hand gathering with the diggers' share, the town bonus (when each stage came, what it added to the spots' Trade Gold,
+      Renown at a sale) and the waits on Trade Gold, a model of the Deep picks past
       the run (fitted to its Deeps from 3 on) and the save. A run of 150 active hours (to Deep 13 to 15)
       takes about 10 to 20 minutes of wall time.
 
