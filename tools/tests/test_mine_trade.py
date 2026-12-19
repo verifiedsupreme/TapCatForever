@@ -14,7 +14,7 @@
 #     pays nothing again), and nothing per block or sale; one achievement per layer, paying nothing more
 #   - the Leaderboard's deepest row and blocks dug: sent after the Tycoon numbers, read by this version, and
 #     older clients still read the rest; the two boards
-#   - the Bag's sale card and Sell leftovers, the Commission window's Building materials panel
+#   - (1.9.1) the Bag's Sell at Gilly's (a row opens her Sell page), the Commission window's Building materials panel
 #   - the test boosts and resets; plain player text
 import os, re, subprocess
 
@@ -607,19 +607,31 @@ def check(seed, load_addon):
       local mb = bf.mineBag
       local row
       for _, rw in ipairs(mb.rows) do if rw:IsShown() and rw.key == "mn_heavy" then row = rw end end
-      ck(row and row:GetScript("OnMouseUp"), "a row opens its sale card")
+      ck(row and row:GetScript("OnMouseUp"), "a row sells at Gilly's")
+      ck((mb.left:GetText() or "") == "Sell at Gilly's", "the Bag's button: Sell at Gilly's")
+      -- (1.9.1) a click on a row opens the mine with the cat at Gilly's stall, her Sell page showing that good
+      local m0 = T:Miner()
+      m0:Teleport(30, m0.c)
       if row then row:GetScript("OnMouseUp")(row, "LeftButton") end
-      local sc = bf.mineSell
-      ck(sc and sc:IsShown() and (sc.title:GetText() or ""):find("Heavy Stone", 1, true), "the sale card")
-      sc.more.scripts.OnClick(sc.more)
+      local U = T.UI.MINE
+      local v = U.v
+      ck(v and v:IsOpen() and v.gillyShown and v.gilly.tab == "sell" and v.gilly.focus == "mn_heavy", "the mine opens on Gilly's Sell page")
+      ck(m0.r == MN.SURFACE and m0.sv.face and m0.sv.face[1] == 30, "the cat is up top, the face noted first")
+      local grow
+      for _, rw in ipairs(v.gilly.rows) do if rw:IsShown() and rw.key == "mn_heavy" then grow = rw end end
+      ck(grow and grow.hl:IsShown(), "the good is marked")
+      grow.more.scripts.OnClick(grow.more)
       ck(T:MineKeep("mn_heavy") == 5, "+ steps the Keep amount")
-      ck((sc.sell:GetText() or "") == "Sell 7", "it sells all but the Keep: " .. tostring(sc.sell:GetText()))
-      sc.sell.scripts.OnClick(sc.sell)
-      ck(s.mats.mn_heavy == 5 and not sc:IsShown(), "sold, and the card closes")
-      mb.left.scripts.OnClick(mb.left)
-      ck(sc:IsShown() and (sc.title:GetText() or "") == "Sell leftovers", "Sell leftovers opens the card")
-      sc.sell.scripts.OnClick(sc.sell)
-      ck((s.mats.mn_flint or 0) == 0, "and sells the leftovers")
+      ck((grow.sell:GetText() or "") == "Sell 7", "it sells all but the Keep: " .. tostring(grow.sell:GetText()))
+      grow.sell.scripts.OnClick(grow.sell)
+      ck(s.mats.mn_heavy == 5, "sold")
+      v.gilly.allBtn.scripts.OnClick(v.gilly.allBtn)
+      ck((s.mats.mn_flint or 0) == 0, "Sell all sells the leftovers")
+      v:Close()
+      win:SelectTab(win.TAB_PROFESSIONS)
+      bf:Show()
+      win.bagTab = "mine"
+      win:Refresh()
       bf:Hide()
       -- the Commission window shows the Building materials
       T:ToggleCommissions()
@@ -642,4 +654,4 @@ def check(seed, load_addon):
         for w in ("geode", "stamina", "energy", "oil ", "banking", "mini-game", "timer"):
             for s in re.findall(r'"((?:[^"\\]|\\.)*)"', text.lower()):
                 assert w not in s, name + ": " + w + " in " + s
-    print("mine trade (sale math and Renown once, the floor, Keep N, Sell leftovers, the delivery quests and the crate, the Commission part, work orders, layer TapCoins once, achievements, the Leaderboard old and new, the sale card and panels): all checks passed")
+    print("mine trade (sale math and Renown once, the floor, Keep N, Sell leftovers, the delivery quests and the crate, the Commission part, work orders, layer TapCoins once, achievements, the Leaderboard old and new, Sell at Gilly's and panels): all checks passed")

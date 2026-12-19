@@ -42,7 +42,10 @@ def check(seed, load_addon):
       local sv = T:MineState()
       ck(sv.seed == seed0 and next(sv.dug) == nil and sv.up.pick == 1 and sv.up.whet == 0 and sv.up.lamp == 0, "the same world, nothing dug, the Old Kobold Pick")
       ck(MN.CampLevel(sv, "home") == 1 and MN.CampLevel(sv, "smelter") == 0, "a tent and nothing else")
-      ck(sv.tips == nil and sv.seenMats == nil and sv.stats.blocks == 0, "every hint and card again")
+      -- (1.9.1) a new mine starts with Gilly's moved card seen (only an account that dug before her sees it)
+      local tipsLeft = 0
+      for k in pairs(sv.tips or {}) do if k ~= "gilly" then tipsLeft = tipsLeft + 1 end end
+      ck(tipsLeft == 0 and sv.tips.gilly and sv.seenMats == nil and sv.stats.blocks == 0, "every hint and card again")
       ck(T.db.mineLayerCoins == nil and not T.db.achievements.mine_l2, "the layer TapCoins and achievements again")
       local left = 0
       for _, cls in ipairs({ "MAGE", "WARRIOR" }) do

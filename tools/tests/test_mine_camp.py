@@ -491,12 +491,18 @@ def check(seed, load_addon):
       ck(U.CampClick(-2, -10, "left") and v.campShown and v.camp.tab == "kiln", "a click on the Kiln opens the Kiln")
       U.CloseCamp()
       sv.camp.kiln = 0
-      -- Go to camp opens the camp
+      -- (1.9.1) Go up opens Gilly's card (the cat is on the grass: it walks over to her stall); the camp card opens from the
+      -- camp picture and the buildings
       v.btnCamp.scripts.OnClick(v.btnCamp)
-      ck(v.campShown, "Go to camp opens the camp")
+      ck(v.gillyShown and not v.campShown, "Go up opens Gilly's card")
       local cb0 = m.sv.stats.blocks
       v.hit.scripts.OnMouseDown(v.hit, "LeftButton")
+      ck(not m.swinging and m.sv.stats.blocks == cb0, "clicks don't dig through her card")
+      v.campPic.frame.scripts.OnClick(v.campPic.frame)
+      ck(v.campShown and not v.gillyShown, "the camp picture opens the camp card, and hers makes way")
+      v.hit.scripts.OnMouseDown(v.hit, "LeftButton")
       ck(not m.swinging and m.sv.stats.blocks == cb0, "clicks don't dig through the camp card")
+      ck(#U.CAMP_TABS == 5, "the camp card's tabs: Build, the three stations and Decor (picks, upgrades and the Pick Ladder are Gilly's)")
       -- the Build tab: the Clay Furnace row, Hand in in parts
       local c = v.camp
       U.CampTab("build")
@@ -612,17 +618,19 @@ def check(seed, load_addon):
       ck(c.next:IsShown() and c.pageText:GetText() == "1 / 2", "the Mason's Bench has two pages")
       U.CampScroll(1)
       ck(c.pageText:GetText() == "2 / 2", "the wheel turns the page")
-      -- Picks: the Miner's Pick from the row; the pick card follows
-      U.CampTab("picks")
+      -- (1.9.1) Picks: the Miner's Pick from Gilly's card; the pick card follows
+      U.CloseCamp()
+      m:Teleport(MN.SURFACE, MN.GILLY_STAND)
       mats("MAGE").mn_bar_bronze, mats("MAGE").mn_rough = 160, 120
-      U.RefreshCamp()
-      local pRow = c.rows[1]
-      ck(pRow.def and pRow.def.pkey == MN.PICKS[2].pkey and pRow.btnA:GetText() == "Make it", "the Miner's Pick row: " .. tostring(pRow.btnA:GetText()))
-      pRow.btnA.scripts.OnClick(pRow.btnA)
-      ck(sv.up.pick == 2, "made from the row")
+      ck(U.OpenGilly("picks"), "her card opens up top")
+      local P = v.gilly.pick
+      ck(P.def and P.def.pkey == MN.PICKS[2].pkey and P.btn:GetText() == "Smelt and make", "the Miner's Pick on her card: " .. tostring(P.btn:GetText()))
+      P.btn.scripts.OnClick(P.btn)
+      ck(sv.up.pick == 2, "made from her card")
       frame(0.05); U.RefreshPanel()
       ck(v.pickName:GetText() == "Miner's Pick", "the pick card follows")
-      ck((c.head:GetText() or ""):find("Your pick: Miner's Pick", 1, true), "the Picks tab's head line")
+      U.GillyTab("pick")
+      ck((v.gilly.ladder.pick.title:GetText() or ""):find("Your pick: Miner's Pick", 1, true), "Your pick's head line")
       -- (final review) the same power as the side panel's pick line (with this layer's Mastery)
       do
         local m0 = T:Miner()
@@ -630,13 +638,15 @@ def check(seed, load_addon):
         local mast0 = sv.mastery and sv.mastery[L0]
         sv.mastery = sv.mastery or {}
         sv.mastery[L0] = MN.MASTERY_AT[5]
-        U.RefreshCamp(); U.RefreshPanel()
-        local ph = (c.head:GetText() or ""):match("power ([%d%.,]+),")
+        U.RefreshGilly(); U.RefreshPanel()
+        local ph = (v.gilly.ladder.pickLine1:GetText() or ""):match("Power ([%d%.,]+) here")
         local pp = (v.pickSub:GetText() or ""):match("power ([%d%.,]+),")
         ck(ph and ph == pp, "one power in both places: " .. tostring(ph) .. " / " .. tostring(pp))
         sv.mastery[L0] = mast0
-        U.RefreshCamp(); U.RefreshPanel()
+        U.RefreshGilly(); U.RefreshPanel()
       end
+      U.CloseGilly()
+      U.OpenCamp("decor")
       -- Decor: the slots and Place
       U.CampTab("decor")
       ck(c.slots[1]:IsShown() and c.slots[5].lock:IsShown() and not c.slots[4].lock:IsShown(), "16 slots, 4 open in a tent")
@@ -782,8 +792,10 @@ def check(seed, load_addon):
         U.OpenCamp("smelter"); U.CampTab("kiln"); U.CampTab("decor"); U.CampTab("build"); U.CloseCamp()
         for _ = 1, 10 do frame(0.05) end
         local n0 = #_frames
-        for _, tab in ipairs({ "build", "smelter", "kiln", "mason", "picks", "upgrades", "decor" }) do U.OpenCamp(tab) end
+        for _, tab in ipairs(U.CAMP_TABS) do U.OpenCamp(tab.key) end
         U.CloseCamp()
+        for _, tab in ipairs(U.GILLY_TABS) do U.OpenGilly(tab.key) end
+        U.CloseGilly()
         T.mineCampRev = T.mineCampRev + 1
         for _ = 1, 20 do frame(0.05) end
         ck(#_frames == n0, "the camp card and surface make no frames once built: " .. (#_frames - n0))

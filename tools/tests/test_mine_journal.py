@@ -489,12 +489,14 @@ def check(seed, load_addon):
       U.CloseCamp()
       v.dirty = true; frame(0.05)
       -- the Pick Ladder's Journal line
+      -- (1.9.1) on Gilly's card: the cat goes up first, behind the fade
       U.OpenLadder()
-      local L2 = v.camp.ladder
+      for _ = 1, 14 do frame(0.05) end
+      local L2 = v.gilly.ladder
       ck(L2.jOpen and L2.jOpen:IsShown() and L2.journal.note:GetText():find("curios", 1, true), "the Pick Ladder's Journal line")
       say("lline", L2.journalLine:GetText()); say("lnote", L2.journal.note:GetText())
       L2.jOpen.scripts.OnClick(L2.jOpen)
-      ck(v.journalShown and not v.campShown, "its button opens the Journal")
+      ck(v.journalShown and not v.gillyShown, "its button opens the Journal")
       U.CloseJournal()
       -- a Wonder's cells glint in the light, and its picture shows in the cells dug
       ck(T:TestBoost("minewonderto"), "boost: to this layer's Wonder")
@@ -514,8 +516,9 @@ def check(seed, load_addon):
       ck(v.welcomeShown and v.welcome.frame:IsShown(), "after 8 days away: the welcome back card")
       for k = 1, 3 do say("welcome", v.welcome.lines[k]:GetText()) end
       v.welcome.ladder.scripts.OnClick(v.welcome.ladder)
-      ck(not v.welcomeShown and v.campShown and v.camp.tab == "ladder", "Open the Pick Ladder")
-      U.CloseCamp()
+      for _ = 1, 14 do frame(0.05) end
+      ck(not v.welcomeShown and v.gillyShown and v.gilly.tab == "pick", "Open the Pick Ladder: Gilly's Your pick page")
+      U.CloseGilly()
       v:Close()
       srv = srv + 3 * DAY
       T:OpenMine(); frame(0.05)
@@ -523,6 +526,9 @@ def check(seed, load_addon):
       ck(T:TestBoost("minewelcomenow") and v.welcomeShown, "boost: the card now")
       v.welcome.face.scripts.OnClick(v.welcome.face)
       ck(not v.welcomeShown, "Back to the face closes it")
+      -- (1.9.1) the trip back behind its fade
+      for _ = 1, 14 do frame(0.05) end
+      ck(not v.tripPhase, "and the fade is done")
       -- (review) one card at a time: the Journal, the camp, the Map and the welcome back card each close the others
       do
         local function only(which)

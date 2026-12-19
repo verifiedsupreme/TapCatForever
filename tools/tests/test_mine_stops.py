@@ -5,6 +5,7 @@
 #     one up with everything back (into the cat that picks it up); the save keeps them in order, and a reload keeps them
 #   - rides: Go to camp becomes "Go to...", a list of the camp, the face and every stop; a ride is free and takes 2 seconds
 #     at most, along the tunnels or (walled off, too far to search) straight there; leaving from the mine notes the face
+#     (1.9.1: Go up becomes Go to..., its first row Gilly's stall up top; every ride is instant behind a short fade)
 #   - on screen: the stop in its cell (the old ore cart and a sign), the fifth button and its count, the readout, the list's
 #     rows and buttons, a click on the playfield only closes the list, the cards close it; no frames or garbage
 #   - the town: Camp, Hamlet (Clay Furnace, Kiln, Mason's Bench, Timber Cabin), Claim Town (Stone Lodge, Dwarven Forge, 6
@@ -350,10 +351,10 @@ def check(seed, load_addon):
       local function frame(e) _clock = _clock + e; v.scripts.OnUpdate(v, e) end
       for _ = 1, 3 do frame(0.05) end
       ck(not v.items[5]:IsShown() and v.items[4]:IsShown(), "no fifth button before the Deep Anvil")
-      ck(v.btnCamp:GetText() == "Go to camp", "Go to camp as before")
+      ck(v.btnCamp:GetText() == "Go up", "Go up as before")
       v.btnCamp.scripts.OnClick(v.btnCamp)
-      ck(v.campShown and not v.goShown, "Go to camp opens the camp, no list")
-      U.CloseCamp()
+      ck(v.gillyShown and not v.goShown, "Go up opens Gilly's card, no list")
+      U.CloseGilly()
       ck(T:TestBoost("minestops") and MN.StopsOpen(sv) and m.selected == "stop", "boost: the Deep Anvil and the goods for 12")
       v.panelDirty = true
       for _ = 1, 3 do frame(0.05) end
@@ -390,12 +391,16 @@ def check(seed, load_addon):
       v.btnCamp.scripts.OnClick(v.btnCamp)
       local L = v.go
       ck(v.goShown and L.frame:IsShown(), "Go to... opens the list")
-      ck(L.rows[1].dest == "camp" and L.rows[2].dest == "face" and L.rows[3].dest == 1 and not L.rows[4]:IsShown(), "the camp, the face, the stop")
+      ck(L.rows[1].dest == "up" and L.rows[2].dest == "face" and L.rows[3].dest == 1 and not L.rows[4]:IsShown(), "Gilly's stall up top, the face, the stop")
       for i = 1, 3 do say("gorow", L.rows[i].text:GetText()) end
       say("gotitle", L.title:GetText()); say("gonote", L.note:GetText())
       L.rows[3].scripts.OnClick(L.rows[3])
-      ck(not v.goShown and m.travel, "a row starts the ride and closes the list")
-      for _ = 1, 45 do frame(0.05) end
+      -- (1.9.1) instant behind the fade: out, the cat is there at black, back in
+      ck(not v.goShown and v.tripPhase == "out" and m.r == -1, "a row starts the trip and closes the list")
+      for _ = 1, 7 do frame(0.05) end
+      ck(v.tripPhase == "in" and m.r == row and m.c == sc + 1, "at full black the cat is at the stop")
+      for _ = 1, 7 do frame(0.05) end
+      ck(v.tripPhase == nil and not v.fade:IsShown(), "and the screen is back")
       ck(m.r == row and m.c == sc + 1, "the cat rode to the stop")
       v.btnCamp.scripts.OnClick(v.btnCamp)
       ck(v.goShown, "open again")
@@ -409,9 +414,9 @@ def check(seed, load_addon):
       U.CloseJournal()
       v.btnCamp.scripts.OnClick(v.btnCamp)
       L.rows[1].scripts.OnClick(L.rows[1])
-      for _ = 1, 45 do frame(0.05) end
-      ck(v.campShown and m.r == MN.SURFACE and m.c == MN.CAMP_COL, "the camp row: to the camp, and the camp opens")
-      U.CloseCamp()
+      for _ = 1, 15 do frame(0.05) end
+      ck(v.gillyShown and m.r == MN.SURFACE and m.c == MN.GILLY_STAND, "the first row: up to Gilly's stall, and her card opens")
+      U.CloseGilly()
       -- no stops yet but open: a hint row
       T:TestBoost("minestopsreset")
       ck(MN.StopCount(sv) == 0 and cl:Item(row, sc + 1) == nil, "boost: every stop picked up")
