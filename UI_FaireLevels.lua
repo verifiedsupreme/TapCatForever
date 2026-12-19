@@ -14,7 +14,6 @@ local ADDON, TCF = ...
 local F = TCF.FAIRE
 local floor, min, max = math.floor, math.min, math.max
 local GOLD = { 1.00, 0.80, 0.25 }
-local PAL = "INV_Misc_Book_09"   -- Professor Paleo's notes
 local TOKEN = "INV_Misc_Coin_17"
 local COIN = "INV_Misc_Coin_01"
 
@@ -48,31 +47,34 @@ function TCF.UI.FaireRaiseDialog(v, p)
   local Text, Button, Tip = U.Text, U.Button, U.Tip
   local MiniCard = U.FaireMiniCard
   local N = TCF.UI.Night
-  local dlg = N.Plush(p, 536, 362, { glow = GOLD, glowA = 0.2 })
+  local dlg = N.Plush(p, 536, 394, { glow = GOLD, glowA = 0.2 })
   dlg:SetPoint("TOPLEFT", 12, -2)
   dlg.over = true   -- (it opens over the Album's rows on purpose)
   if dlg.SetFrameLevel and p.GetFrameLevel then pcall(dlg.SetFrameLevel, dlg, (p:GetFrameLevel() or 1) + 30) end
   dlg:EnableMouse(true)
   dlg:Hide()
 
-  local pal = dlg:CreateTexture(nil, "ARTWORK"); pal:SetSize(34, 34); pal:SetPoint("TOPLEFT", 14, -12)
-  pal:SetTexture(TCF.Icon(PAL)); pal:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  local name = Text(dlg, "GameFontNormalLarge", "Professor Thaddeus Paleo", "LEFT"); name:SetPoint("TOPLEFT", 56, -12)
-  dlg.quote = Text(dlg, "GameFontHighlightSmall", nil, "LEFT"); dlg.quote:SetPoint("TOPLEFT", 56, -32); dlg.quote:SetWidth(460)
-  local div = dlg:CreateTexture(nil, "ARTWORK"); div:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.35)
-  div:SetSize(508, 1); div:SetPoint("TOPLEFT", 14, -52)
+  -- (review) the night look: Professor Paleo's name on a wooden sign, his words in lavender under it, the
+  -- headings in Morpheus, and the words placed so no band of the panel is left empty
+  dlg.sign = N.Sign(dlg, "Professor Paleo", 200, 15)
+  dlg.sign:SetPoint("TOP", 0, -4)
+  dlg.quote = N.Text(dlg, "plain", 11, "CENTER", N.LAV); dlg.quote:SetPoint("TOP", 0, -58); dlg.quote:SetWidth(480)
+  local div = dlg:CreateTexture(nil, "ARTWORK"); div:SetColorTexture(N.LAV[1], N.LAV[2], N.LAV[3], 0.25)
+  div:SetSize(508, 1); div:SetPoint("TOPLEFT", 14, -76)
 
   -- the deck's Ace, big, in its frame
-  dlg.big = MiniCard(dlg, v, 72); dlg.big:SetPoint("TOPLEFT", 20, -62)
+  dlg.bigGlow = N.Glow(dlg, "BORDER", 1, GOLD, 0.35); dlg.bigGlow:SetSize(130, 150)
+  dlg.big = MiniCard(dlg, v, 72); dlg.big:SetPoint("TOPLEFT", 20, -86)
+  dlg.bigGlow:SetPoint("CENTER", dlg.big, "CENTER")
   dlg.big:EnableMouse(false)
-  dlg.bigCap = Text(dlg, "GameFontNormalSmall", nil, "CENTER"); dlg.bigCap:SetPoint("TOP", dlg.big, "BOTTOM", 0, -6); dlg.bigCap:SetWidth(96)
+  dlg.bigCap = N.Text(dlg, "bold", 10, "CENTER", N.GOLD); dlg.bigCap:SetPoint("TOP", dlg.big, "BOTTOM", 0, -6); dlg.bigCap:SetWidth(88)
   if dlg.bigCap.SetJustifyV then dlg.bigCap:SetJustifyV("TOP") end
 
-  dlg.head = Text(dlg, "GameFontNormal", nil, "LEFT"); dlg.head:SetPoint("TOPLEFT", 112, -60); dlg.head:SetWidth(410)
-  dlg.sub = Text(dlg, "GameFontHighlightSmall", nil, "LEFT"); dlg.sub:SetPoint("TOPLEFT", 112, -78); dlg.sub:SetWidth(410)
+  dlg.head = N.Text(dlg, "title", 16, "LEFT", N.GOLD); dlg.head:SetPoint("TOPLEFT", 112, -84); dlg.head:SetWidth(410)
+  dlg.sub = N.Text(dlg, "plain", 11, "LEFT", N.CREAM); dlg.sub:SetPoint("TOPLEFT", 112, -104); dlg.sub:SetWidth(410)
   dlg.cards = {}
   for i = 1, 8 do
-    local mc = MiniCard(dlg, v, 34); mc:SetPoint("TOPLEFT", 112 + (i - 1) * 50, -96)
+    local mc = MiniCard(dlg, v, 34); mc:SetPoint("TOPLEFT", 112 + (i - 1) * 50, -122)
     mc.cap = Text(dlg, "GameFontHighlightSmall", nil, "CENTER"); mc.cap:SetPoint("TOP", mc, "BOTTOM", 0, -3); mc.cap:SetWidth(50)
     if mc.cap.SetJustifyV then mc.cap:SetJustifyV("TOP") end
     Tip(mc, function(tt, s)
@@ -82,22 +84,21 @@ function TCF.UI.FaireRaiseDialog(v, p)
     dlg.cards[i] = mc
   end
 
-  dlg.brings = Text(dlg, "GameFontNormal", nil, "LEFT"); dlg.brings:SetPoint("TOPLEFT", 112, -188)
+  dlg.brings = N.Text(dlg, "title", 15, "LEFT", N.GOLD); dlg.brings:SetPoint("TOPLEFT", 112, -216)
   dlg.lines = {}
   for i = 1, 5 do
-    local ic = dlg:CreateTexture(nil, "ARTWORK"); ic:SetSize(16, 16); ic:SetPoint("TOPLEFT", 112, -206 - (i - 1) * 18)
-    local t = Text(dlg, "GameFontHighlight", nil, "LEFT"); t:SetPoint("LEFT", ic, "RIGHT", 6, 0); t:SetWidth(386)
+    local ic = dlg:CreateTexture(nil, "ARTWORK"); ic:SetSize(16, 16); ic:SetPoint("TOPLEFT", 112, -236 - (i - 1) * 17)
+    local t = N.Text(dlg, "plain", 12, "LEFT", N.CREAM); t:SetPoint("LEFT", ic, "RIGHT", 6, 0); t:SetWidth(386)
     if t.SetWordWrap then t:SetWordWrap(false) end
     dlg.lines[i] = { icon = ic, text = t }
   end
-  dlg.foot = Text(dlg, "GameFontHighlightSmall", nil, "LEFT"); dlg.foot:SetPoint("TOPLEFT", 18, -298); dlg.foot:SetWidth(500)
-  local div2 = dlg:CreateTexture(nil, "ARTWORK"); div2:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.35)
-  div2:SetSize(508, 1); div2:SetPoint("TOPLEFT", 14, -326)
+  -- (the footnote sits under the last line it brings: placed in Update)
+  dlg.foot = N.Text(dlg, "plain", 10, "LEFT", N.LAV); dlg.foot:SetPoint("TOPLEFT", 112, -296); dlg.foot:SetWidth(410)
   if dlg.foot.SetJustifyV then dlg.foot:SetJustifyV("TOP") end
 
-  dlg.close = N.Button(dlg, "Not now", 88, 26, "plum", function() dlg:Hide(); TCF:PlaySound("click") end, 12)
+  dlg.close = N.Button(dlg, "Not now", 88, 28, "plum", function() dlg:Hide(); TCF:PlaySound("click") end, 12)
   dlg.close:SetPoint("BOTTOMRIGHT", -14, 8)
-  dlg.go = N.Button(dlg, "Raise", 206, 30, "amber", function()
+  dlg.go = N.Button(dlg, "Raise", 240, 32, "amber", function()
     local key = dlg.key
     if not key then return end
     local res, why = TCF:FaireRaise(key, true)
@@ -183,6 +184,7 @@ function TCF.UI.FaireRaiseDialog(v, p)
       line(k, d.emblem, "|cffffd100Gilded frames for every card in the deck|r"); k = k + 1
     end
     for i = k, #self.lines do line(i, nil, nil) end
+    self.foot:ClearAllPoints(); self.foot:SetPoint("TOPLEFT", 112, -236 - (k - 1) * 17 - 8)
     local tokens = f.tokens
     local foot = string.format("Collector Level %d to %d. You have %s Faire Tokens", cl - 1, cl, C(tokens))
     if #n.missing > 0 then
@@ -224,10 +226,13 @@ function TCF.UI.FaireWildRows(v, p, y)
   end
   box.rows = {}
   for i, d in ipairs(F.DECKS) do
-    local r = U.Panel(box, 536, 29, 0.85); r:SetPoint("TOPLEFT", 0, -(i - 1) * 31)
-    if r.SetBackdropBorderColor then r:SetBackdropBorderColor(d.color[1], d.color[2], d.color[3], 0.7) end
+    -- (review) a little plush row in the deck's colour, like the Album's rows
+    local r = TCF.UI.Night.Plush(box, 536, 29, { stitch = false, corner = 10,
+      tint = { 0.62 + d.color[1] * 0.3, 0.58 + d.color[2] * 0.3, 0.66 + d.color[3] * 0.3 } })
+    r:SetPoint("TOPLEFT", 0, -(i - 1) * 31)
     local em = r:CreateTexture(nil, "ARTWORK"); em:SetSize(20, 20); em:SetPoint("LEFT", 8, 0); em:SetTexture(TCF.Icon(d.emblem))
     r.name = Text(r, "GameFontNormal", nil, "LEFT"); r.name:SetPoint("LEFT", 34, 0); r.name:SetWidth(126)
+    TCF.UI.Night.Font(r.name, "bold", 12)
     r.need = Text(r, "GameFontHighlightSmall", nil, "LEFT"); r.need:SetPoint("LEFT", 162, 0); r.need:SetWidth(290)
     if r.need.SetWordWrap then r.need:SetWordWrap(false) end
     r.btn = TCF.UI.Night.Button(r, "Raise", 70, 22, "plum", function() TCF:FaireOpenRaise(d.key) end, 11)
