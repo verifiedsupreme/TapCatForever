@@ -255,6 +255,15 @@ def check(seed, load_addon):
         win:SetCompact(true)
         p:Open()
         ck(p:IsShown(), "it opens in the compact layout")
+        -- it opens with the chosen title in view, a long way down the list too
+        db.titleSel = "Keeper of Beasts"
+        p:Open()
+        local inView = false
+        for _, r in ipairs(rowsShown()) do if r.entry.title == "Keeper of Beasts" and r.entry.chosen then inView = true end end
+        ck(p.scroll > 0 and inView, "it opens at the chosen title: scroll " .. p.scroll)
+        db.titleSel = nil
+        p:Open()
+        ck(p.scroll == 0, "and at the top for the level title")
         win:SetCompact(false)
         p:Hide()
       end
@@ -283,4 +292,4 @@ def check(seed, load_addon):
         raise AssertionError("title picker:\n  " + "\n  ".join(fails))
     print("title picker section (every title grouped with how to earn it; the account's choice, the level title by default, "
           "level titles any cat reached; shown in the window, the compact strip, the class buttons and the party message with its "
-          "spelling; Change opens the picker, radio for earned, grey for locked, scroll, compact; boosts): all checks passed")
+          "spelling; Change opens the picker, radio for earned, grey for locked, scroll, opens at the chosen title, compact; boosts): all checks passed")

@@ -134,6 +134,18 @@ function TCF.UI.TitlePicker(win)
     local have, total = build()
     local shown = TCF:GetTitle()
     local top = maxScroll()
+    -- (opening) the chosen title in view: its group's heading at the top, or the title itself if the group is long
+    if self.jump then
+      self.jump = nil
+      local at
+      for i, e in ipairs(lines) do if e.chosen then at = i end end
+      if at and at > fits(1) then
+        local h = at
+        while h > 1 and not lines[h].head do h = h - 1 end
+        self.scroll = h - 1
+        if at > self.scroll + fits(self.scroll + 1) then self.scroll = at - 1 end
+      end
+    end
     self.scroll = max(0, min(self.scroll, top))
     local vis = fits(self.scroll + 1)
     sub:SetText(string.format("Your cats show |cffffd100%s|r. Pick any title you have earned: it shows on all your cats. Earned %d of %d.%s",
@@ -192,7 +204,7 @@ function TCF.UI.TitlePicker(win)
     sub:SetWidth(width - 44)
   end
   function f:Open()
-    self.scroll = 0
+    self.scroll, self.jump = 0, true
     self:Fit()
     self:Show()
     self:Refresh()
