@@ -32,7 +32,13 @@ back: hover it for the rules at any time, or click it between games to show or h
 - The box itself: the same title and lines, a Got it button in its corner and a gold edge. Its body leaves out the
   lucky odds line (it stays in the badge's and the box's tooltips and in the arena's bottom right corner, as before),
   so the house cat's rules fit between the top bar and the plate instead of running over the plate. The numbered
-  rules are word for word as before.
+  rules are word for word as before. For the developer: this is the one place where the box shows less than
+  before. With lucky play left, the full lucky line is five more lines; put back in the box it covers the whole
+  plate and reaches the cats (rendered to check), so it stays in the tooltips and the corner. Say if you want it
+  back in the box anyway.
+- The box is as tall as its text. With lucky play left, the house cat's step 4 gets the "(2.1 times ...)" clause
+  and needs a line more than the room above the plate, so the box reaches a few pixels over the plate's top edge
+  (it only shows between games) instead of its last line running out of the box, as it did with the old 104 cap.
 - New player-facing strings: "Got it", "Click to show these on the table.", "Click to put these away." Nothing else
   was reworded.
 - Not changed: the rules, the payouts, every status line, the invite and the prompt above the screen cat, and the
@@ -44,13 +50,15 @@ Rendered with the window renderer (scratch copies of cb4c9af and of this branch)
 asking, invite, accepted, six rolls, the end on both sides, a stalled turn, called off, a turn that ran out,
 declined, an invite that ran out), vs the house cat (idle, start, rolls, the house's roll, the end, the box opened
 from the badge) and rock paper scissors (idle, invite, picking, locked in, the end, the house cat), in the normal
-and the compact window: before_*.png and after_*.png. Before, the box sat over the middle in every one of them,
-behind the roll bubbles; after, it shows only on the first idle screen of each game and from the badge.
+and the compact window: before_*.png and after_*.png, plus a new player's first box for each game and opponent
+with lucky play left (before_fresh_*.png and after_fresh_*.png). Before, the box sat over the middle in every one
+of them, behind the roll bubbles; after, it shows only on the first idle screen of each game and from the badge.
 
 ## Tests
 
 - tools/tests/test_deathroll.py: the box shows before the first round, never during a game (even clicked open from
   the badge), is put away after the first round, the badge opens and closes it with the rules for the opponent on
   screen, its tooltip has the rules during a game too, Got it is remembered for the death roll only, and a duel on
-  the table hides a box opened from the badge.
+  the table hides a box opened from the badge, and the box is as tall as its text (no cap that cuts off the house
+  cat's last line).
 - tools/tests/test_rps.py: rock paper scissors has its own first How to play, whatever the death roll's did.

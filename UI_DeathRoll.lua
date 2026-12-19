@@ -781,10 +781,12 @@ function Scene:RefreshHowTo()
     how.text = text
     how.body:SetText(text)
   end
-  -- as tall as the text needs (long lines wrap)
+  -- as tall as the text needs (long lines wrap). The house cat's rules with lucky play left can need a
+  -- line more than the room above the plate; the box then reaches a little over the plate's top edge
+  -- (it only shows between games) rather than letting its last line run out of the box.
   local th = how.body.GetStringHeight and how.body:GetStringHeight()
   local h = (type(th) == "number" and th > 0) and floor(th + 0.5) + 30 or 76
-  how:SetHeight(min(104, max(52, h)))
+  how:SetHeight(min(150, max(52, h)))
 end
 
 ---------------------------------------------------------------- animation

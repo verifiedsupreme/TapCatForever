@@ -768,6 +768,12 @@ def _scene(seed, load_addon):
       T.DR.duel.state, T.DR.duel.result = "over", "win"
       v:Refresh(true); out[11] = tostring(before) .. "," .. tostring(during) .. "," .. tostring(v.how:IsShown())
       T.DR.duel = nil; v:SetMode("house"); v:Refresh(true)
+      -- the box is as tall as its text (the house cat's rules with lucky play left need about 114)
+      local gsh, sh = v.how.body.GetStringHeight, v.how.SetHeight
+      v.how.body.GetStringHeight = function() return 84 end
+      v.how.SetHeight = function(_, h) out[12] = h end
+      v.how.text = nil; v:RefreshHowTo()
+      v.how.body.GetStringHeight, v.how.SetHeight = gsh, sh; v.how.text = nil; v:RefreshHowTo()
       return out''')
     ck(how[3] == "hidden", "How to play stays put away after the first round (friend)")
     ck(how[5] == "hidden" and how[6] == "hidden", "the badge puts How to play away again: %r %r" % (how[5], how[6]))
@@ -778,6 +784,7 @@ def _scene(seed, load_addon):
     ck("1. Both players bet the same amount." in how[1] and "4. Whoever rolls a 1 loses, and the other player gets the bet." in how[1], "How to play (friend): %r" % how[1])
     ck("2. The first player rolls 1 to 1,000 (or the start you picked)." in how[1] and "3. Each next roll is 1 to the number just rolled." in how[1], "How to play (friend) lines 2, 3")
     ck("house cat" in how[2] and "1.9 times" in how[2], "How to play (house cat): %r" % how[2])
+    ck(how[12] >= 84 + 26, "How to play is as tall as its text: %r" % how[12])
     texts += [how[1], how[2]]
     for t in texts:
         ck("!" not in t and "%s" not in t and "%d" not in t and "nil" not in t, "scene text: %r" % t)

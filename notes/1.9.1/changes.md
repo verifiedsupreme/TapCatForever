@@ -58,3 +58,7 @@ Claim work (tc-mine2, tc-clip).
 ## Real raids
 
 - Every boss you defeat in a real WoW raid, Onyxia included, now gives a Raider's Hoard, once a week for each boss on each character.
+
+## The Casino's death roll arena
+
+- The How to play box in the middle of the death roll and rock paper scissors arena now shows only until you have played your first round of that game (or click Got it), and never while a game or an invite is on the table. After that, hover the little gold cat "?" in the top right corner of the arena for the rules at any time, or click it between games to show the box again. The rules and the games themselves are unchanged.
