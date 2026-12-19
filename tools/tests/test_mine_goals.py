@@ -174,7 +174,7 @@ def check(seed, load_addon):
       local titles = {}
       for i, p in ipairs(H.parts) do titles[i] = p.title:GetText(); say("how", p.text:GetText()) end
       ck(table.concat(titles, ",") == "Dig,Collect,Make,Gilly,Light,Your other professions,Your camp,Diggers", "its parts: " .. table.concat(titles, ","))
-      ck(H.parts[6].text:GetText():find("your Tailoring", 1, true), "a Mage reads about its Tailoring: " .. H.parts[6].text:GetText())
+      ck(H.parts[6].text:GetText():find("Your Tailoring", 1, true), "a Mage reads about its Tailoring: " .. H.parts[6].text:GetText())
       v.simpleCheck:SetChecked(true); v.simpleCheck.scripts.OnClick(v.simpleCheck)
       ck(T.db.ui.mineSimpleDrops == true, "Simple drops is on How it works")
       v.simpleCheck:SetChecked(false); v.simpleCheck.scripts.OnClick(v.simpleCheck)
@@ -193,7 +193,7 @@ def check(seed, load_addon):
       U.CloseHow()
       -- a Warrior reads about its Blacksmithing
       T:SetClass("WARRIOR"); run(0.1)
-      ck(U.HowText(6):find("your Blacksmithing", 1, true), "a Warrior: " .. U.HowText(6))
+      ck(U.HowText(6):find("Your Blacksmithing", 1, true), "a Warrior: " .. U.HowText(6))
       T:SetClass("MAGE"); run(0.1)
       -- an older mine sees the card that says Gilly is new first, How it works the next time
       do

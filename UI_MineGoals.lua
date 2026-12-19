@@ -910,16 +910,25 @@ UM.HOW = {
   { "Gilly", "INV_Misc_Coin_02", "Gilly, up top by the mine mouth, buys your goods for Trade Gold and has your next pick and its upgrades made. Go up takes you there, Back to the face brings you back." },
   { "Light", "INV_Misc_Candle_02", "Your helmet lamp lights the rock around your cat. Candles and lanterns you place stay lit and show the ore near them. Places you have seen stay on screen, dimmed." },
   { "Your other professions", "Trade_Tailoring", "" },   -- (the cat's own crafting profession, UM.HowText)
-  { "Your camp", "INV_Misc_Wrench_01", "All your cats share the camp and can each hand in part of a build. Every building opens new things to make, and the camp grows into a town on the grass." },
+  { "Your camp", "INV_Misc_Wrench_01", "" },   -- ((1.9.1, M6) with the town bonus as it stands, UM.HowText)
   { "Diggers", "INV_Misc_Shovel_01", "Once your camp has its Clay Furnace, Gilly hires out diggers for Trade Gold. They dig while you play and while you are away, a cartload a day, into a cart by her stall." },
 }
--- the professions line names this cat's own crafting profession
+-- the professions line names this cat's own crafting profession and every tie with the professions (1.9.1, M6); the camp's
+-- line says the town bonus it gives now
 function UM.HowText(i)
   local h = UM.HOW[i]
+  if h[1] == "Your camp" then
+    local sv = UM.v and UM.v.m and UM.v.m.sv
+    local st = sv and MN.TownStage(sv) or 1
+    local t = MN.TOWN[st]
+    local head = "All your cats share the camp and hand in parts of builds. As it grows into a town, every cat's professions earn more Trade Gold, "
+    if st <= 1 then return head .. string.format("from +%d%% for a Hamlet to +%d%% for a Deep City.", MN.TOWN[2].bonus, MN.TOWN[#MN.TOWN].bonus) end
+    return head .. string.format("up to +%d%%. Your %s gives +%d%% now.", MN.TOWN[#MN.TOWN].bonus, t.name, t.bonus)
+  end
   if h[1] ~= "Your other professions" then return h[3] end
   local craft = TCF.FAMILIES and TCF.MainProf and TCF.FAMILIES[TCF:MainProf()]
   local name = craft and craft.craftName or "crafting"
-  return string.format("Mine goods go into recipes for your %s, Herbalism, Fishing and Cooking, and into dyes. Look for the pick badge in your crafting lists.", name)
+  return string.format("Your %s, Herbalism, Fishing, Cooking and dyes use mine goods (the pick badge). Quests, Commissions, work orders and the Claim Foreman ask for them. Warriors and Paladins dig 10%% faster.", name)
 end
 function UM.BuildHow(v)
   local U = TCF.UI

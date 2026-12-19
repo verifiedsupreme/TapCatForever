@@ -159,6 +159,28 @@ function MN.GivesLines(T, sv)
   line(n, "Better picks", np and string.format("Each pick breaks rock in fewer swings. Yours is the %s (power %s). Next: the %s, power %s, made from what you dig.",
     p.name, (string.format("%.2f", p.power):gsub("0+$", ""):gsub("%.$", "")), np.name,
     (string.format("%.2f", np.power):gsub("0+$", ""):gsub("%.$", ""))) or string.format("Yours is the %s.", p.name))
+  -- (1.9.1, M6) the town bonus: every cat's professions earn more Trade Gold as the camp grows (MineStops.lua)
+  local st = MN.TownStage(sv)
+  local t = MN.TOWN[st]
+  local nextLine = MN.TownNextLine(sv, st <= 1)
+  local town
+  if st <= 1 then
+    town = string.format("As your camp grows into a town, every cat's professions earn more Trade Gold: Hamlet +%d%%, Claim Town +%d%%, Boomtown +%d%%, Deep City +%d%%. %s",
+      MN.TOWN[2].bonus, MN.TOWN[3].bonus, MN.TOWN[4].bonus, MN.TOWN[5].bonus, nextLine or "")
+  else
+    town = string.format("Your %s gives every cat's professions %d%% more Trade Gold (not Gilly's own sales). %s", t.name, t.bonus,
+      nextLine or "It has grown as far as it goes.")
+  end
+  n = n + 1; line(n, st <= 1 and "Town bonus" or string.format("Town bonus: +%d%% Trade Gold", t.bonus), town)
+  -- the ties with the professions, each where the player meets it (each section keeps to two lines)
+  local swing
+  if T.MainProf and T:MainProf() == "mining" then
+    local cl = TCF.CLASS_BY_KEY and TCF.CLASS_BY_KEY[T.db and T.db.class]
+    swing = string.format("Your %s swings 10%% faster here.", cl and cl.name or "cat")
+  else swing = "Warriors and Paladins swing 10% faster here." end
+  n = n + 1; line(n, "Your professions", "Recipes with mine goods wear a pick badge in your crafting lists and the cooking pot. Rock Salt counts as Mild Spices. " .. swing)
+  n = n + 1; line(n, "Quests and orders", "Daily quests, the weekly Claim Foreman, Weekly Commissions' building crate and guild work orders ask for mine goods. Selling all leftovers keeps what they ask for.")
+  n = n + 1; line(n, "Trade Gold", "Gilly pays a few seconds of this cat's income for each good, more for deeper goods. Trade Gold builds your camp, makes your upgrades and hires diggers.")
   -- TapCoins: the next layer's, or the ones waiting for a pick
   local wL, wCoins, wPick = T:MineLayerCoinsWaiting()
   local coins
@@ -171,10 +193,7 @@ function MN.GivesLines(T, sv)
       TCF.Commas(MN.Layer(L).top), TCF.Commas(due)) or "The first time your account reaches a layer."
   end
   n = n + 1; line(n, "TapCoins", coins)
-  n = n + 1; line(n, "Trade Gold", "Gilly buys every good you dig, for a few seconds of this cat's income each, so they are worth more as your business grows. Deeper goods sell for more. Trade Gold builds your camp, makes your upgrades and hires diggers who dig while you are away.")
-  n = n + 1; line(n, "Your professions", "Recipes that take mine goods wear a pick badge in your crafting lists: Sharpening Stones, Potting Soil, Earthworm Bait, mineral dyes and more. Mining cats swing 10% faster here.")
-  n = n + 1; line(n, "Quests and orders", "Daily quests, Weekly Commissions and guild work orders ask for mine goods once your camp can make them. Gilly keeps what they need when you sell all leftovers.")
-  n = n + 1; line(n, "Your camp and town", (MN.TownLine and MN.TownLine(sv) or "") .. " Decor, pick finishes and the Claim Journal's curios are for looks.")
+  n = n + 1; line(n, "For looks", "Decor, pick finishes, the Claim Journal's curios and the town's new buildings.")
   for i = n + 1, #GIVES do GIVES[i] = nil end
   return GIVES, n
 end

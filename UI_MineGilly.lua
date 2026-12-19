@@ -504,9 +504,10 @@ function UM.BuildGilly(v)
   local gp = CreateFrame("Frame", nil, f); gp:SetPoint("TOPLEFT", UM.GILLY_X, -46); gp:SetSize(UM.GILLY_W, 330)
   g.givesPage = gp
   -- each section under the one before, however many lines its text takes
-  for k = 1, 6 do
+  -- ((1.9.1, M6) seven: the town bonus and the looks have their own)
+  for k = 1, 7 do
     local t = U.Text(gp, "GameFontNormal", "", "LEFT"); t:SetWidth(UM.GILLY_W); oneLine(t)
-    if k == 1 then t:SetPoint("TOPLEFT", 0, 0) else t:SetPoint("TOPLEFT", g.gives[k - 1].text, "BOTTOMLEFT", 0, -9) end
+    if k == 1 then t:SetPoint("TOPLEFT", 0, 0) else t:SetPoint("TOPLEFT", g.gives[k - 1].text, "BOTTOMLEFT", 0, -7) end
     local l = U.Text(gp, "GameFontHighlightSmall", "", "LEFT"); l:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -3); l:SetWidth(UM.GILLY_W)
     if l.SetJustifyV then l:SetJustifyV("TOP") end
     if l.SetMaxLines then l:SetMaxLines(3) end

@@ -263,7 +263,7 @@ def check(seed, load_addon):
       say("status", g.status:GetText())
       -- What the mine gives, Your pick
       U.GillyTab("gives")
-      ck(g.gives[1].title:GetText() == "Better picks" and g.gives[6].title:GetText() == "Your camp and town", "What the mine gives")
+      ck(g.gives[1].title:GetText() == "Better picks" and g.gives[2].title:GetText():find("^Town bonus") and g.gives[7].title:GetText() == "For looks", "What the mine gives")
       U.GillyTab("pick")
       ck(g.ladder.frame:IsShown() and not g.sellPage:IsShown(), "Your pick: the Pick Ladder's page")
       U.CloseGilly()
