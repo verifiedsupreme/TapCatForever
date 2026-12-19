@@ -716,7 +716,7 @@ function UM.CampTabTip(tt, key)
     tt:AddLine("Every recipe of your camp, what you can make now first.", 1, 1, 1, true)
   elseif key == "goal" then
     tt:AddLine("For my goal", 1, 0.82, 0)
-    tt:AddLine("Only what your goal card still needs made, down to the bars.", 1, 1, 1, true)
+    tt:AddLine("Only what your goal card still needs you to make, down to the bars.", 1, 1, 1, true)
   else
     local b = MN.CAMP_BY_KEY[key]
     tt:AddLine(UM.StationName(key), 1, 0.82, 0)
@@ -742,7 +742,7 @@ local function headLine(sv, c, m)
     if f == "goal" then
       local _, def = MN.GoalNeeds(TCF, sv)
       if not def then return "Your goal needs nothing made." end
-      return string.format("What your goal, the %s, still needs made.", def.name)
+      return string.format("What to make for your goal, the %s.", def.name)
     end
     local lv = MN.CampLevel(sv, f)
     local b = MN.CAMP_BY_KEY[f]
@@ -946,7 +946,7 @@ function UM.MakeLockedLine(sv, rc)
   return head .. countList(costRows, n, UM.CAMP_LINE_W - estW(head .. ".", UM.SMALL)) .. "."
 end
 -- the Make list's rows for a filter (a reused list): Everything puts what this cat can make now first, then what its
--- buildings can make, then what waits for a building; For my goal keeps only what the goal still needs made
+-- buildings can make, then what waits for a building; For my goal keeps only what the goal still needs you to make
 local MAKEORDER = { smelter = 1, kiln = 2, mason = 3 }
 local function makeRank(sv, mats, rc)
   if MN.RefineReady(sv, rc) then return 3 end

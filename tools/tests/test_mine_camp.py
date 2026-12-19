@@ -623,7 +623,7 @@ def check(seed, load_addon):
         "a locked recipe names its building and what it takes: " .. tostring(ironRow2 and ironRow2.line:GetText()))
       ironRow2.btnA.scripts.OnClick(ironRow2.btnA)
       ck(c.mode == "camp" and c.tab == "build", "Build it opens the Camp board")
-      -- For my goal: only what the Miner's Pick still needs made (the bars), and Everything with what can be made now first
+      -- For my goal: only what the Miner's Pick still needs you to make (the bars), and Everything with what can be made now first
       U.OpenMake("goal")
       local goalKeys = {}
       for _, rw in ipairs(c.rows) do if rw:IsShown() and rw.recipe then goalKeys[#goalKeys + 1] = rw.recipe.out end end

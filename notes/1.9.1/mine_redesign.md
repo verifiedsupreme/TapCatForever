@@ -687,7 +687,7 @@ mine on one page.
 - The camp card's five tabs (Build, Smelter, Kiln, Mason's Bench, Decor) are two cards in one frame:
   - **Make**: every recipe of the furnace, kiln and bench in one list, with filters on the left: Everything (what this cat can
     make now first, then what the camp can make, then what waits for a building), the furnace (named for its level: Clay Furnace,
-    Brick Furnace, Dwarven Forge), Kiln, Mason's Bench, For my goal (only what the goal still needs made, down to the bars). It
+    Brick Furnace, Dwarven Forge), Kiln, Mason's Bench, For my goal (only what the goal still needs you to make, down to the bars). It
     opens on For my goal while the goal needs anything made.
   - Each row: its building at the right of its name, what it makes from what, what it is for ("For your goal: the Miner's Pick
     needs 160. In your Bag: 12." in green, or its use), and Make 2 / Make 64 (one batch, and all the Bag allows while keeping
