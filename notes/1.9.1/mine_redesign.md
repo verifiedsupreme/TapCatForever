@@ -265,6 +265,117 @@ cells along a tunnel with a candle and a lantern, 160 frames each:
   walked back, after a reload, lamps, a dug cave, the surface edge, the burrow, the Magma Halls, the Seal, the Crystal
   Hollows, mid-step) and in the window, normal and compact, and looked at.
 
+## M3: Gilly, the Claim Trader, and the trip
+
+The developer said: "i like being able to go back up to the top maybe the selling thing is there up top theres a person to sell
+ur stuff to and buy new pickaxe and upgrades", and later: "make it just do it instantly instead of having them go all the way
+up. like have it fade to black or something as a load and then they're at the top".
+
+### Her stall (`UI_MineGilly.lua`, `MineData.lua`)
+- Gilly stands at her stall on the grass just east of the mine mouth from the first minute: `MN.GILLY_COL` 4, and the cell a cat
+  stands on to trade with her, `MN.GILLY_STAND` 3. The stall is the town's market stall with Gilly, a silver cat in a flat cap,
+  in front of its right half (camp_build.tga's new "gilly" cell, drawn 104 px on the grass).
+- The art (`tools/mine_gilly_art.py`, `python3 tools/make_mine_art.py --gilly`): the stall from `mine_town_art.b_stall`, the
+  cartoon cat as the addon draws it (`tools/catrender.py`, Silver fur) and a flat cap in the camp's sticker style. Her cap stays
+  well inside its cell (the art step asserts it, and `test_mine_gilly.py` checks both cells keep inside their 128 px).
+- A purse bubble (camp_build's "purse") bobs over her head while the cat carries goods she would buy (anything Sell all
+  leftovers would sell). It is worked out again only when the camp changes (`TCF.mineCampRev`) or a drop lands in the Bag, and
+  only while the surface is in view, so a walk underground never pays for it.
+- The decor slots moved east of her stall: slot i is in column `MN.GILLY_COL + 1 + i` (1.9.0: `1 + i`, right beside the
+  mouth). Decor is looks only, so nothing else moves.
+- Pointing at her: "Gilly, the Claim Trader. She buys your goods and makes your picks and upgrades. Click to trade." (or "She
+  would buy goods you carry."). A click on her: the cat walks over and her card opens.
+
+### The trip (`Mine.lua`, `MineStops.lua`, `UI_MineGilly.lua`)
+- `Miner:Travel` is instant now: the cat is simply there, with no path search. So a cat walled in or far from its tunnels is never
+  stuck. 1.9.0 hurried it along its tunnels in 2 seconds at most (`N.TRAVEL` stays for the record).
+- New `Miner:GoUp()` notes the face and puts the cat at her stand. `Miner:Ride("up")` does the same for the Go to list.
+- On screen every trip is behind a fade to black and back, `UM.FADE` = 0.3 s each way: Go up, Back to the face (the haul bar and
+  the welcome back card), a Cart Stop ride and every row of Go to.... The cat moves at full black, the camera snaps to it, and
+  the panel refreshes. No clicks, wheel or readout go through the fade. Go up opens her card once the screen is back.
+- From the grass, Go up just walks the cat to her and opens the card.
+- Closing the mine mid-trip finishes it: the cat is where it was going and the fade is gone.
+- The haul bar's Go to camp is now "Go up" (still "Go to..." once Cart Stops open). The Go to list's first row is "Up top:
+  Gilly's stall by the mine mouth" (the camp row before), with her picture, and its note says "Free and instant."
+
+### Her card (`UI_MineGilly.lua`)
+Over the playfield like the camp card, only with the cat up top. The left column: Gilly at her stall over a strip of sky and grass,
+her name and four tabs. The camp card keeps Build, the Smelter, the Kiln, the Mason's Bench and Decor; its Picks, Upgrades and
+Pick Ladder tabs moved here.
+
+| Page | What it has |
+|---|---|
+| Sell | Every mine good in the Bag (9 rows a page, the Bag's order): icon, name, what its Keep is for, In Bag, Keep with - and +, the price each, Sell N (or All kept). Under them Sell all leftovers with the goods and the Trade Gold it would bring. |
+| Picks and upgrades | The next pick: power (and yours), the layer it is made for and the furnace that makes it. Up to 6 rows of bars: its cost, then the goods that make what is short (the bars before their ore, the ones still short first), each with where it is found. Smelt and make, a line on what it would do now, and the first good still to dig. Then the Whetstone, the Helmet Lamp and the Strong Haft with their next rank and Make, and the pick after the next one. |
+| Your pick | The Pick Ladder's page (`UI_MineLadder.lua`), moved here: your pick's power here, its light and swing, the next pick, the Whetstone, this layer's Mastery, the Forge Stars and finish, the Claim Journal line and the next milestones. |
+| What the mine gives | Better picks, TapCoins (the next layer's, or those waiting for a pick), Trade Gold, your professions (the pick badge on recipes, Mining cats swing 10% faster), quests and orders, your camp and town. |
+
+- **Keep.** Until the player sets one, a row's Keep is what the next pick and each upgrade line's next rank still need, down to
+  the ore for their bars (`TCF:MineKeepNeeds`, from `MN.ProjectNeeds`), plus 20 Dirt to fill holes. The row says what it is kept
+  for ("kept for the Miner's Pick", "20 kept to fill holes"). - and + step through 0, 5, 10, 20, 50 ... 50,000 and save the
+  player's own Keep (0 is a Keep of its own); a click on the number goes back to Gilly's. Prices are as in 1.9.0.
+- **Sell all leftovers** sells what nothing in the game asks for (1.9.0's rule), never below a good's Keep, so it never sells
+  what the next pick and upgrades need.
+- **Smelt and make** (`TCF:MineSmeltAndMake`, `MineCamp.lua`): the goods a project still needs are worked out down to the ore
+  (`MN.ProjectNeeds`, the old NEXT rule for any project); a Deep's bars are smelted first, then the camp's recipes in their order,
+  so Iron Bars are made before the Steel that takes them; each only as far as the buildings and the Bag allow; then everything is
+  handed in. A part goes in and stays in, and another cat can bring the rest. `MN.SmeltPreview` counts the same on a copy of the
+  Bag, for the button's text ("Smelt and make" when it can finish, "Smelt and hand in" while short) and the line beside it.
+  The upgrades' Make does the same.
+- **Where each good is found** (`MN.GoodWhere`, `MineGilly.lua`): a made good names its furnace and recipe ("Made at the Clay
+  Furnace: 1 Copper Bar and 1 Tin Bar make 2 Bronze Bars"); a dug good names the layers that give at least a quarter of the best
+  layer's share (`MN.GOOD_SCORE`, kept with `MN.GOOD_LAYER` in `MineTrade.lua`): "Dug mostly in the Deadmines, also in the
+  Copper Seams and the Silver Stream".
+- The status line after a button names what is still to come in one line ("Made 82 goods, handed in 57. Still to come: 75 Rough
+  Stone and 148 Bronze Bars.").
+
+### What moved, and where the old ways lead
+- The Bag's Mine tab keeps its list and Send. Its Sell leftovers became **Sell at Gilly's**, and a click on a row does the same:
+  the mine opens with the cat at her stall (the face noted first) and her Sell page, the good marked. The Bag's sale card is gone.
+- The side panel's pick (and the welcome back card's Open the Pick Ladder) opens Your pick, going up first. The Deep Anvil on the
+  surface does too.
+- NEXT's button for a pick says Go up while the cat is below, and takes it to her Picks page. Up top it hands in as before.
+  Buildings still work from any depth (the camp picture opens the camp card).
+
+### The one-time card
+- A mine made in 1.9.1 starts with `tips.gilly` set. A 1.9.0 mine that has dug a block or made a pick sees one card when the mine
+  next opens: "Gilly, the Claim Trader, has a stall up top. Picks, upgrades and selling moved to her, by the mine mouth. Go up is
+  free and instant, and Back to the face brings your cat right back here. Your camp's buildings still work from anywhere: click
+  the camp picture." with Go up and Later. It is seen once it shows. A mine that never dug is marked seen quietly.
+- A 1.9.0 save loads with everything kept: only `tips.gilly` is added (a tip like the others), and the decor slots, the camp, the
+  hand-ins and the Keep amounts are read as they were.
+
+### Numbers
+| | |
+|---|---|
+| Textures made when the mine opens | 5,606 (M2: 5,542): her stall and purse, her card, the fade and the moved card |
+| Her card refreshing (on a click or a camp change, never a frame) | Sell 0.39 ms, Picks and upgrades 0.16 ms, Your pick 0.04 ms, What the mine gives 0.01 ms |
+| The purse's check (a camp change or a drop, near the surface) | 0.22 ms |
+| The worst frame of a trip (the jump, a re-skin, her card) | 1.7 ms |
+| A cat standing by her stall with the purse bobbing | no garbage |
+| The trip | 0.3 s to black, 0.3 s back |
+
+### Tests and tools
+- `tools/tests/test_mine_gilly.py` (new) checks: the art cells; Go up, Back to the face and rides instant, the face noted, a
+  walled-in cat 3,000 columns out going up; where every good and the Deeps' goods are found; the Keep amounts and Sell all never
+  selling one; Smelt and make (no Clay Furnace, the bars from ore in one click, Iron Bars before Steel, in parts across two cats,
+  an upgrade); her stall, the purse coming and going, the readout and the click; the fade (no clicks through it, the cat moved at
+  black, her card after it, closing mid-trip); NEXT's Go up; every page's rows and buttons, Sell, + and -, Sell all; the camp
+  card's five tabs; the moved card once and never for a new mine; compact; every text measured in fourteen states from a new
+  player to the last Deep pick; no frames once built and no garbage by the stall; the boosts; plain text.
+- The other mine tests follow the move: `test_mine_camp.py` (Go up opens her card, the pick made from her card, the power on Your
+  pick), `test_mine_ladder.py` (the Pick Ladder on her card), `test_mine_stops.py` (the list's first row, the fade on a ride),
+  `test_mine_trade.py` (Sell at Gilly's from the Bag), `test_mine_journal.py`, `test_mine_ftue.py`, and `test_mine_backdrop.py`'s
+  texture budget (+64).
+- Test boosts (TestTools): "Mine: Gilly's card (the cat goes up)", "Mine: show the card that says picks and selling moved to
+  Gilly", "Mine: the card that says picks and selling moved to Gilly, again next time the mine opens". Nothing here has a day or
+  week reset.
+- `tools/mine_sim.py` needs no change: its Go to camp, Back to the face and rides are instant now, and its own overhead per camp
+  visit stays as it was.
+- Screens rendered with the harness renderers and looked at, normal and compact: the surface (a new player, a Boomtown), her
+  Sell, Picks and upgrades (early and late), Your pick and What the mine gives pages, the moved card, the camp card and the
+  Bag's Mine tab.
+
 ## For players (1.9.1 What's new)
 
 - **The mine's background moves with you now.** Walk left or right and the far hills over Elwynn drift slowly behind
@@ -282,3 +393,16 @@ cells along a tunnel with a candle and a lantern, 160 frames each:
   from the grass and a little way into the tunnels off them. Lava and Power Crystals glow in the dark, each
   layer's darkness has its own colour, and the kobolds left candles burning in their burrow.
 - **Kobold Candles light 4 cells now** (3 before), more than your first helmet lamp.
+- **Meet Gilly, the Claim Trader.** She has a stall on the grass by the mine mouth, and a purse over her head means she would buy
+  something you carry. Her card has four pages: Sell, Picks and upgrades, Your pick and What the mine gives.
+- **Selling is at Gilly's now.** Every good shows its price and a Keep amount, and Keep starts at what your next pick and upgrades
+  still need, plus 20 Dirt for filling holes, so Sell all leftovers never sells what you are saving. The Bag's Mine tab keeps your
+  goods and Send, and Sell at Gilly's takes your cat straight to her.
+- **Picks and upgrades are made with Gilly.** She shows your next pick with everything it takes, down to the ore for its bars,
+  how much you have and where each good is found. Smelt and make smelts the bars from your ore and makes the pick in one click,
+  and the Whetstone, the Helmet Lamp and the Strong Haft are made the same way. Your pick's page has the Pick Ladder: Mastery,
+  Forge Stars, finishes and what comes next.
+- **What the mine gives** sums up why to dig: better picks, TapCoins, Trade Gold, your professions' recipes, quests and orders,
+  and your camp and town.
+- **Go up is instant.** Go to camp is now Go up: a quick fade and your cat is at Gilly's stall, with her card open. Back to the
+  face, Cart Stop rides and Go to... are instant too. Your camp's buildings still work from anywhere in the mine.
