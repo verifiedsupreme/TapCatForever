@@ -403,12 +403,12 @@ function UM.BuildGilly(v)
   g.role = U.Text(f, "GameFontHighlightSmall", "Claim Trader", "CENTER"); g.role:SetPoint("TOP", g.name, "BOTTOM", 0, -2); g.role:SetWidth(112)
   for i, t in ipairs(UM.GILLY_TABS) do
     local b = U.Button(f, t.name, UM.GILLY_TAB_W, 22, function() UM.GillyTab(t.key); TCF:PlaySound("click") end)
-    b:SetPoint("TOPLEFT", 6, -128 - (i - 1) * 25)
+    b:SetPoint("TOPLEFT", 6, -132 - (i - 1) * 25)
     if b.SetNormalFontObject then b:SetNormalFontObject("GameFontNormalSmall"); b:SetHighlightFontObject("GameFontHighlightSmall") end
     b.key = t.key
     g.tabs[i] = b
   end
-  g.who = U.Text(f, "GameFontDisableSmall", "", "LEFT"); g.who:SetPoint("TOPLEFT", 10, -128 - #UM.GILLY_TABS * 25 - 6); g.who:SetWidth(110)
+  g.who = U.Text(f, "GameFontDisableSmall", "", "LEFT"); g.who:SetPoint("TOPLEFT", 10, -132 - #UM.GILLY_TABS * 25 - 6); g.who:SetWidth(110)
   -- the title, its line and Close
   g.title = U.Text(f, "GameFontNormalLarge", "", "LEFT"); g.title:SetPoint("TOPLEFT", UM.GILLY_X, -9); g.title:SetWidth(420); oneLine(g.title)
   g.sub = U.Text(f, "GameFontHighlightSmall", "", "LEFT"); g.sub:SetPoint("TOPLEFT", UM.GILLY_X, -28); g.sub:SetWidth(UM.GILLY_W); oneLine(g.sub)
@@ -775,7 +775,7 @@ function UM.RefreshGilly()
   setText(g.who, string.format("Gilly buys from and makes with what is in your %s's Bag.", catName))
   setText(g.title, TITLES[g.tab] or "")
   local sub
-  if g.tab == "sell" then sub = string.format("Prices follow your %s's income, so they grow with your business. Keep saves goods.", catName)
+  if g.tab == "sell" then sub = string.format("Prices follow your %s's income. Keep saves goods.", catName)
   elseif g.tab == "picks" then sub = "Bring the goods and Gilly has your pick made at your camp."
   elseif g.tab == "pick" then sub = "The Pick Ladder: something always comes next."
   else sub = "Why dig: what the mine gives you and your other professions." end
