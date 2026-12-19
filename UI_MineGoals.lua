@@ -552,7 +552,12 @@ local function showGood(key, s)
   for i = 1, n do if list[i] > L then target = list[i]; break end end
   if not target then target = list[n] end
   local lay = MN.Layer(target)
+  -- the row the layer really starts (or ends) at in the cat's column: its border is wavy
   local row = target > L and lay.top or lay.bottom
+  local step = target > L and 1 or -1
+  for r = row - 12 * step, row + 12 * step, step do
+    if r >= 0 and m.claim:LayerAt(r, m.c) == target then row = r; break end
+  end
   markCell(row, m.c, string.format("%s starts at row %s", MN.LayerTitle(target), TCF.Commas(lay.top)),
     string.format("%s is found in %s. Dig down along the dots.", name, MN.WhereName(target)), s)
   v.mark.layer = target
