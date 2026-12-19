@@ -11,7 +11,8 @@
 -- swinging, and when the block breaks the cat steps in and keeps going the same way (down sinks a shaft,
 -- sideways drives a tunnel, up hangs a ladder in every cell), at most 12 blocks a press. A click further
 -- away walks there along the tunnels first. Right-click within 2 cells places the selected thing (a
--- ladder, free and unlimited; a lamp; Fill with Dirt; (v2) a Cart Stop) or picks a placed one up again with a full refund.
+-- ladder; a lamp; Fill with Dirt; (v2) a Cart Stop) or picks a placed one up again with a full refund. (1.9.1, M7) A ladder
+-- is one of the cat's own, made by its crafting profession (MineClimb.lua): hanging one takes it, picking it up gives it back.
 -- Falls are free and do no harm. Swings = ceil(H / power), however many (v2: there is no "too hard", a
 -- block far below the pick just takes a lot of swings); one swing takes 0.40 s (Strong Haft: down to
 -- 0.32 s), Mining-family cats swing 10% faster. The cracks are remembered: the last N.WEAR blocks the cat
@@ -143,7 +144,7 @@ function Miner:Describe(r, c)
   local placed = self.claim:Item(r, c)
   if not MN.Diggable(id) then
     local name = d and d.name or "?"
-    if self.claim:Ladder(r, c) then name = "Ladder" end
+    if self.claim:Ladder(r, c) then name = MN.LadderKind and MN.LadderKind(self.T).name or "Ladder" end
     if placed and MN.PLACE_BY_CODE[placed] then name = MN.PLACE_BY_CODE[placed].name end
     return name, nil
   end
@@ -650,9 +651,14 @@ function Miner:LandSwing()
       -- the cat steps in and keeps going the same way
       self.iKind = "dir"
       if self.dirR == -1 then
-        self.claim:SetLadder(self.r, self.c, true)
-        self.claim:SetLadder(r, c, true)
-        self:Walk1(r, c)
+        -- (1.9.1, M7) a ladder of the cat's own in this cell and the next (MineClimb.lua); with none left and nothing
+        -- to make them from, it stops here (Go up still takes it to the top)
+        if self:HangClimb(r, c) then
+          self:Walk1(r, c)
+        else
+          self.iKind = nil
+          self:Settle()
+        end
       elseif self.dirR == 0 or self:Supported(self.r, self.c) then
         -- sideways, or down from a ladder that still holds the cat: it steps into the hole
         self:Walk1(r, c)
@@ -782,6 +788,8 @@ function Miner:CantPlace(key, r, c)
     local s = self.T:ProfState()
     if (s.mats[p.mat] or 0) < 1 then return "none" end
   end
+  -- (1.9.1, M7) a ladder: one of the cat's own, or the material to make some (MineClimb.lua)
+  if key == "ladder" and self.T:MineLadders() < 1 and self.T:MineLadderMakeable() < 1 then return "noladders" end
   -- (v2, step 8) a Cart Stop (MineStops.lua): with the Deep Anvil, up to MN.STOP_MAX, on a floor, for its goods
   if p.stop then
     if not MN.StopsOpen(self.sv) then return "locked" end
@@ -798,6 +806,7 @@ function Miner:Place(key, r, c)
   local why = self:CantPlace(key, r, c)
   if why then self:Emit("cantplace", r, c, why, key); return false end
   local p = MN.PLACE_BY_KEY[key]
+  if key == "ladder" and not self:TakeLadders(1, r, c) then return false end
   if p.mat then
     local s = self.T:ProfState()
     s.mats[p.mat] = s.mats[p.mat] - 1
@@ -819,6 +828,8 @@ function Miner:PickUp(r, c)
   if not p then return false end
   if p.key == "ladder" then
     self.claim:SetLadder(r, c, false)
+    -- (1.9.1, M7) back to the cat in the mine
+    self.T:MineLadderAdd(1)
   else
     self.claim:SetItem(r, c, nil)
   end

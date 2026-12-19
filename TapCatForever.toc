@@ -148,6 +148,7 @@ DevView.lua
 Leaderboard.lua
 MineTrade.lua
 MineGilly.lua
+MineClimb.lua
 MineDiggers.lua
 MineGoals.lua
 Casino.lua

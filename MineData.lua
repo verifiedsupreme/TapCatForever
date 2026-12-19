@@ -794,7 +794,7 @@ function MN.LayerCoinsPick(L)
 end
 
 ---------------------------------------------------------------- things a cat places (right-click)
--- ladder: free and unlimited. Lamps cost one of their goods and give it back when picked up. fill: one
+-- ladder: the cat's own, made by its crafting profession (1.9.1, M7, MineClimb.lua). Lamps cost one of their goods and give it back when picked up. fill: one
 -- Dirt makes the cell packed dirt again (undoes a careless dig); picked up or dug, it gives the Dirt back.
 MN.PLACE = {
   { key = "ladder",  name = "Ladder" },
