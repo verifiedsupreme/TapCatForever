@@ -248,8 +248,10 @@ def check(seed, load_addon):
         -- the far layer, the next layer's far layer and the sky's three pieces in place of its one: 191; (M2) the light
         -- draws the dark in half cells, four squares a slot in place of one: 561)
         -- (1.9.1 M3) Gilly: her stall and purse, her card (its rows, the picks page, the left column), the fade and the
-        -- moved card add 64; (1.9.1 M4) the diggers' cart and its heap on the grass and their page on her card add 18
-        ck(_nTex <= 4790 + 191 + 561 + 64 + 18, "the mine's textures: " .. _nTex)
+        -- moved card add 64; (1.9.1 M4) the diggers' cart and its heap on the grass and their page on her card add 18;
+        -- (1.9.1 M5) the goal card, Show me's 60 dots, ring, label and glow, All goals and How it works add 170, with the
+        -- side panel's camp picture and NEXT bars gone
+        ck(_nTex <= 4790 + 191 + 561 + 64 + 18 + 170, "the mine's textures: " .. _nTex)
         local n0 = #_frames
         local function walkGarbage(r, ca, cb, label)
           for c = math.min(ca, cb), math.max(ca, cb) do if r >= 0 then cl:SetDug(r, c, true); cl:SetDug(r - 1, c, true) end end

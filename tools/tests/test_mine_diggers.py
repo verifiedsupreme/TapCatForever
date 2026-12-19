@@ -380,13 +380,22 @@ def check(seed, load_addon):
       for key, need in pairs(MN.ProjectCost(sv, MN.PROJECTS["b:kiln:1"])) do mats()[key] = need end
       U.RefreshCamp()
       ck(row and row.btnA:GetText() == "Hand in", "short of the gold the Kiln's button says Hand in: " .. tostring(row and row.btnA:GetText()))
-      U.NextHandRefresh("b:kiln:1", 2)
-      ck(v.nextHand:GetText() == "Hand in" and v.nextGold:GetText():find("|cffff7a5a", 1, true), "and so does NEXT's: " .. v.nextHand:GetText())
+      -- (1.9.1, M5) the goal card: the Kiln's Trade Gold is a step of its own, and its button hands in while short of it
+      local pick0 = sv.up.pick
+      sv.up.pick = math.max(2, pick0)
+      MN.FirstState(sv).done = true
+      U.RefreshPanel()
+      local G = v.goal
+      local goldStep
+      for _, gr in ipairs(G.rows) do if gr:IsShown() and gr.step and gr.step.kind == "gold" then goldStep = gr.step end end
+      ck(G.title:GetText() == "Kiln" and goldStep and not goldStep.done and G.act:GetText() == "Hand in",
+        "and so does the goal card's: " .. tostring(G.title:GetText()) .. " " .. tostring(G.act:GetText()))
       st().gold = 1e9
       U.RefreshCamp()
       ck(row and row.btnA:GetText() == "Build", "with the gold it says Build: " .. tostring(row and row.btnA:GetText()))
-      U.NextHandRefresh("b:kiln:1", 2)
-      ck(v.nextHand:GetText() == "Build", "and so does NEXT's: " .. v.nextHand:GetText())
+      U.RefreshPanel()
+      ck(G.act:GetText() == "Build" and goldStep.done, "and so does the goal card's: " .. tostring(G.act:GetText()))
+      sv.up.pick = pick0
       U.CloseCamp()
       sv.camp.kiln = 1
       clear()

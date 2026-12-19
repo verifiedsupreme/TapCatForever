@@ -309,11 +309,14 @@ def check(seed, load_addon):
 
       ------------------------------------------------ the side panel
       U.RefreshPanel()
-      ck(v.nextTitle:GetText() == "NEXT: Clay Furnace" and v.nextBars[1]:IsShown() and v.nextBars[2]:IsShown() and not v.nextBars[3]:IsShown(),
-        "NEXT: the Clay Furnace with its two materials: " .. tostring(v.nextTitle:GetText()))
-      ck((v.nextBars[1].text:GetText() or ""):find("Clay", 1, true) or (v.nextBars[1].text:GetText() or ""):find("Rough Stone", 1, true), "a material bar: " .. tostring(v.nextBars[1].text:GetText()))
-      ck(v.pickName:GetText() == "Old Kobold Pick" and (v.hitsBelow:GetText() or ""):find("swings.", 1, true), "the pick card: " .. tostring(v.hitsBelow:GetText()))
-      ck((v.hitsHere:GetText() or ""):find("Here: 1 swing.", 1, true), "the Topsoil: one swing: " .. tostring(v.hitsHere:GetText()))
+      -- (1.9.1, M5) the goal card: First steps for a new mine, the Clay Furnace its last step with its goods
+      local G = v.goal
+      local last = G.rows[6].step
+      ck((G.title:GetText() or ""):find("^First steps %(%d of 6%)") and last and last.key == "furnace" and (last.where or ""):find("40 Clay", 1, true),
+        "the goal card: First steps, ending with the Clay Furnace: " .. tostring(G.title:GetText()))
+      local hitHere, hitBelow = U.HitLines(m)
+      ck(v.pickName:GetText() == "Old Kobold Pick" and hitBelow:find("swings.", 1, true), "the pick card: " .. hitBelow)
+      ck(hitHere:find("Here: 1 swing.", 1, true), "the Topsoil: one swing: " .. hitHere)
       ck(v.hitsWarn == nil, "(v2) no warning line: a block takes its real swings")
       -- ((v2) "Dirt 1 swing, Sandstone below 3-4"; while a layer's TapCoins wait, the rock below can give way)
       ck((v.hudPick:GetText() or ""):find("Dirt 1 swing[,.]") and not (v.hudPick:GetText() or ""):find(" 1 swings", 1, true), "the HUD says 1 swing: " .. tostring(v.hudPick:GetText()))
@@ -325,8 +328,9 @@ def check(seed, load_addon):
       m:Teleport(150, 0)
       U.RefreshPanel()
       -- (v2) two layers too deep: just more swings, the range over the layer's rock
-      ck((v.hitsHere:GetText() or ""):find("Here: 11%-14 swings%.") and (v.hitsBelow:GetText() or ""):find("Below, Uldaman: 34%-42 swings%."),
-        "two layers too deep: more swings, no label: " .. tostring(v.hitsHere:GetText()) .. " / " .. tostring(v.hitsBelow:GetText()))
+      hitHere, hitBelow = U.HitLines(m)
+      ck(hitHere:find("Here: 11%-14 swings%.") and hitBelow:find("Below, Uldaman: 34%-42 swings%."),
+        "two layers too deep: more swings, no label: " .. hitHere .. " / " .. hitBelow)
       -- the hit lines fit 200 px (about 5.4 px a letter, UM.HIT_LINE_CHARS), with an old pick deep down too (the Old
       -- Kobold Pick: 115-143 in Blackrock Depths (step 6: a little harder); a long line takes the layer's first word)
       ck(U.HIT_LINE_CHARS * 5.4 <= 200, "the hit line budget fits 200 px")
@@ -340,7 +344,7 @@ def check(seed, load_addon):
       m:Teleport(260, 0)
       m.claim:SetDug(230, 0, true); m:Teleport(230, 0)
       U.RefreshPanel()
-      local below = (v.hitsBelow:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+      local _, below = U.HitLines(m)
       ck(#below <= U.HIT_LINE_CHARS and below:find("115%-143 swings"), "the long below line fits: " .. below)
       -- the depth line: a layer reached before its pick says which pick pays its TapCoins (two lines at most)
       ck((v.depthText:GetText() or ""):find("The Miner's Pick pays the 6,?000 TapCoins for Silver Stream%."), "the depth line: " .. tostring(v.depthText:GetText()))

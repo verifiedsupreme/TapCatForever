@@ -4,7 +4,9 @@
 #     every hint and first-time card, the layer TapCoins and achievements again, no mine goods in any Bag
 #   - the sign on the Professions header opens the mine; the cat stands at the mouth; the hints follow the
 #     design's first five minutes: the grass, holding, the copper streak, climbing, the burrow's candles
-#   - NEXT reads Clay Furnace, then the Miner's Pick, with the costs MineData.lua has; Hand in builds them
+#   - (1.9.1, M5) How it works opens by itself on the first visit, once; the goal card starts with First steps (six checks
+#     ticked as they happen, 1,000 TapCoins once when all are done), then the Miner's Pick with the costs MineData.lua has;
+#     its button builds the Clay Furnace, and her card makes the pick
 #   - once the Miner's Pick is made the card points outside the mine ("look for the pick badge on recipes"),
 #     until the Bag's Mine tab is opened; the hint fits its line
 #   - the first layer reached pays its TapCoins once; the first-time cards come once per good
@@ -69,13 +71,26 @@ def check(seed, load_addon):
       local function run(sec) for _ = 1, math.floor(sec / 0.05 + 0.5) do frame(0.05) end end
       run(0.5)
       ck(m.r == MN.SURFACE and m.c == MN.MOUTH_COL, "the cat stands at the mine mouth: " .. m.r .. "," .. m.c)
+      -- (1.9.1, M5) How it works opens by itself on the first visit, and the hint waits under it
+      ck(v.howShown and v.how.frame:IsShown() and v.hintText == "", "How it works opens on the first visit: " .. tostring(v.howShown))
+      v.how.close.scripts.OnClick(v.how.close)
+      run(0.3)
+      ck(not v.howShown and sv.tips.how, "Got it closes it, and it is seen")
+      v:Close(); T:OpenMine(); run(0.3)
+      ck(not v.howShown, "it does not open again by itself")
+      v.btnHow.scripts.OnClick(v.btnHow)
+      ck(v.howShown, "How it works on the bar below opens it")
+      v.btnHow.scripts.OnClick(v.btnHow)
+      ck(not v.howShown, "and closes it")
+      local G = v.goal
       ck((v.where:GetText() or ""):find("Below: " .. MN.LAYERS[1].name .. " (row 0)", 1, true), "at the camp, the layer below is the Topsoil: " .. tostring(v.where:GetText()))
       ck(v.hintText == U.HINTS.dig and v.hintText == "Click the grass under your cat.", "hint 1: " .. tostring(v.hintText))
-      ck((v.nextTitle:GetText() or "") == "NEXT: Clay Furnace", "NEXT: the Clay Furnace: " .. tostring(v.nextTitle:GetText()))
+      -- the goal card: First steps, nothing done, the Clay Furnace last with all its goods to come
       local cf = MN.CAMP_BY_KEY.smelter.levels[1].cost
-      local bars = (v.nextBars[1].text:GetText() or "") .. " | " .. (v.nextBars[2].text:GetText() or "")
-      ck(bars:find(string.format("Rough Stone 0 / %%d", cf.mn_rough), 1, true) and bars:find(string.format("Clay 0 / %%d", cf.mn_clay), 1, true),
-        "the bars count from nothing: " .. tostring(v.nextBars[1].text:GetText()) .. " | " .. tostring(v.nextBars[2].text:GetText()))
+      ck((G.title:GetText() or "") == "First steps (0 of 6)" and G.rows[6].step.key == "furnace" and G.rows[6].count:GetText() == "0 / " .. (cf.mn_rough + cf.mn_clay),
+        "the goal card: First steps: " .. tostring(G.title:GetText()) .. " " .. tostring(G.rows[6].count:GetText()))
+      ck(G.cur and G.cur.key == "dig" and G.rows[1].hl:IsShown(), "the first step is lit")
+      local function stepDone(key) for _, gr in ipairs(G.rows) do if gr.step and gr.step.key == key then return gr.step.done end end end
 
       ------------------------------------------------ the grass, holding, the streak
       local coins0 = T.db.coins or 0
@@ -84,6 +99,7 @@ def check(seed, load_addon):
       ck(m.claim:Cell(0, 0) == 0 and (T:ProfState().mats.mn_dirt or 0) >= 1, "the grass breaks in one hit and its Dirt is in the Bag")
       ck(v.card:IsShown() and (v.card.title:GetText() or "") == "New: Dirt", "the first-time card says what Dirt is for")
       ck(v.hintText == U.HINTS.hold, "hint 2: " .. tostring(v.hintText))
+      ck(stepDone("dig") and (G.title:GetText() or ""):find("^First steps %%(1 of 6%%)"), "First steps: the grass is ticked: " .. tostring(G.title:GetText()))
       -- hold down: the cat sinks a shaft through the copper streak
       local sawVein = false
       m:Press(m.r + 1, m.c, "left")
@@ -98,6 +114,7 @@ def check(seed, load_addon):
       ck(sawVein or (sv.tips and sv.tips.vein), "the copper streak's hint showed, or its copper was dug already")
       ck((T:ProfState().mats.mn_copper or 0) >= 1, "copper from the streak under the mouth")
       ck(sv.reached[1] and not sv.reached[2], "still in the Topsoil")
+      ck(sv.first.copper and sv.first.copper >= 1, "First steps count the Copper Ore dug: " .. tostring(sv.first.copper))
 
       ------------------------------------------------ the kobold burrow: its chest, then the candles
       local lm = MN.LANDMARK_BY_KEY.burrow
@@ -110,6 +127,7 @@ def check(seed, load_addon):
       m:Release(); run(1)
       ck(m.claim:Cell(cr, cc) == 0 and (T:ProfState().mats.mn_candle or 0) >= 10, "the burrow's chest holds Kobold Candles: " .. tostring(T:ProfState().mats.mn_candle))
       ck(sv.bp.kobold_statue, "and the Kobold Statue's blueprint")
+      ck(sv.first.chest and stepDone("chest"), "First steps: the burrow's chest is ticked")
       ck(v.hintText == U.HINTS.lamp and m.selected == "candle", "hint: place a candle, and the candle is chosen: " .. tostring(v.hintText))
       local placed = false
       for dc = -2, 2 do
@@ -117,34 +135,46 @@ def check(seed, load_addon):
       end
       run(0.5)
       ck(placed and v.hintText ~= U.HINTS.lamp, "a candle placed: the hint is done")
+      ck(sv.first.candle, "First steps: the candle is ticked")
       ck(v.hintText == U.HINTS.climb or (sv.tips and sv.tips.climb), "then the climbing hint: " .. tostring(v.hintText))
       m:GoCamp(); run(3)
       ck(m.r == MN.SURFACE and sv.tips.climb, "Go to camp: back on the grass, and the climbing hint is done")
       ck(v.hintText == "", "no hint now: " .. tostring(v.hintText))
 
-      ------------------------------------------------ NEXT: the Clay Furnace, then the Miner's Pick
+      ------------------------------------------------ the Clay Furnace from the goal card, then Gilly: First steps done, then the Miner's Pick
       ck(T:TestBoost("minenextgoods"), "boost: the goods for the next goal")
       run(1.2)
-      ck(v.nextHand:IsShown() and (v.nextHand:GetText() or "") == "Build", "NEXT's button says Build: " .. tostring(v.nextHand:GetText()))
-      v.nextHand.scripts.OnClick(v.nextHand)
+      ck(G.act:IsShown() and (G.act:GetText() or "") == "Build", "the goal card's button says Build: " .. tostring(G.act:GetText()))
+      G.act.scripts.OnClick(G.act)
       run(1.2)
       ck(MN.CampLevel(sv, "smelter") == 1, "the Clay Furnace is built")
-      ck((v.nextTitle:GetText() or "") == "NEXT: Miner's Pick", "NEXT: the Miner's Pick: " .. tostring(v.nextTitle:GetText()))
+      ck((G.title:GetText() or "") == "First steps (5 of 6)" and G.cur and G.cur.key == "gilly" and not sv.first.done, "one step left, meeting Gilly: " .. tostring(G.title:GetText()))
+      local coinsF = T.db.coins or 0
+      U.VisitGilly(); run(0.3)
+      ck(sv.first.done and T.db.mineFirstPaid and (T.db.coins or 0) == coinsF + MN.FIRST_COINS, "meeting Gilly finishes First steps: 1,000 TapCoins: " .. ((T.db.coins or 0) - coinsF))
+      U.CloseGilly(); run(1.2)
+      ck((G.title:GetText() or "") == "Miner's Pick", "then the goal card shows the Miner's Pick: " .. tostring(G.title:GetText()))
       local mp = MN.PICKS[2].cost
-      ck((v.nextBars[1].text:GetText() or ""):find(string.format("/ %%s", T.Commas(mp.mn_rough)), 1, true)
-        or (v.nextBars[2].text:GetText() or ""):find(string.format("/ %%s", T.Commas(mp.mn_rough)), 1, true), "the Miner's Pick's real cost on its bars")
+      local roughRow
+      for _, gr in ipairs(G.rows) do if gr.step and gr.step.key == "mn_rough" then roughRow = gr end end
+      ck(roughRow and (roughRow.count:GetText() or ""):find("/ " .. mp.mn_rough, 1, true), "the Miner's Pick's real cost on its steps")
       local hud = v.hudNext:GetText() or ""
-      ck(hud:find("^NEXT: Miner's Pick  ") and #hud <= 80, "the compact NEXT line names the pick and what it is short of: " .. hud)
+      ck(hud:find("^Goal: Miner's Pick%%. ") and #hud <= U.HUD_GOAL_CHARS, "the compact goal line names the pick and its step: " .. hud)
       ck(v.hintText == "", "no badge hint before the pick")
       -- the Bag's Mine tab opened before the pick doesn't count: the hint still comes after it
-      v.btnBag.scripts.OnClick(v.btnBag)
+      v.bagBtn.scripts.OnClick(v.bagBtn)
       ck(win.bagTab == "mine" and not (sv.tips and sv.tips.bag), "the Bag opened before the pick leaves the badge hint to come: "
         .. tostring(win.bagTab) .. " " .. tostring(sv.tips and sv.tips.bag) .. " pick " .. tostring(sv.up.pick))
       SlashCmdList.TAPCATFOREVER("mine")
       run(0.5)
       T:TestBoost("minenextgoods")
       run(1.2)
-      v.nextHand.scripts.OnClick(v.nextHand)
+      ck(G.act:GetText() == "See Gilly", "up top the goal card's button opens her card: " .. tostring(G.act:GetText()))
+      G.act.scripts.OnClick(G.act)
+      run(1.2)
+      ck(v.gillyShown and v.gilly.tab == "picks", "her Picks page")
+      v.gilly.pick.btn.scripts.OnClick(v.gilly.pick.btn)
+      U.CloseGilly()
       run(1.2)
       ck(sv.up.pick == 2, "the Miner's Pick is made")
       ck(v.hintText == U.HINTS.badge, "then the card points outside the mine: " .. tostring(v.hintText))
@@ -162,13 +192,13 @@ def check(seed, load_addon):
       local badged = 0
       for _, list in pairs(T.RECIPES) do for _, rr in ipairs(list) do if T.RecipeUsesMine(rr) then badged = badged + 1 end end end
       ck(badged >= 15, "there are recipes with the pick badge to find: " .. badged)
-      v.btnBag.scripts.OnClick(v.btnBag)
+      v.bagBtn.scripts.OnClick(v.bagBtn)
       ck(not v:IsOpen() and win.bagTab == "mine", "the Bag button opens the Bag's Mine tab")
       ck(sv.tips.bag, "the badge hint is done")
       SlashCmdList.TAPCATFOREVER("mine")
       run(0.5)
       ck(v.hintText == "", "and stays done: " .. tostring(v.hintText))
-      ck((v.nextTitle:GetText() or "") == "NEXT: Kiln", "NEXT goes on to the Kiln: " .. tostring(v.nextTitle:GetText()))
+      ck((G.title:GetText() or "") == "Kiln", "the goal card goes on to the Kiln: " .. tostring(G.title:GetText()))
 
       ------------------------------------------------ the first layer reached pays once; the boosts for the whole mine
       local m2 = T:Miner()
@@ -177,7 +207,7 @@ def check(seed, load_addon):
       -- (a cave under the shaft: the cat falls first, and the layer pays when it lands)
       for _ = 1, 100 do if not m2.moving then break end; run(0.1) end
       ck(not m2.moving and m2.claim:LayerAt(m2.r, m2.c) == 2, "the cat stands in the Copper Seams: " .. m2.r)
-      ck((T.db.coins or 0) == coins0 + MN.LAYER_COINS[2], "the Copper Seams pay their TapCoins: " .. ((T.db.coins or 0) - coins0))
+      ck((T.db.coins or 0) == coins0 + MN.LAYER_COINS[2] + MN.FIRST_COINS, "the Copper Seams pay their TapCoins (and First steps theirs): " .. ((T.db.coins or 0) - coins0))
       ck(T:TestBoost("minebottom") and m2.claim:LayerAt(m2.r, m2.c) == 7 and m2:Supported(m2.r, m2.c), "boost: down to Blackrock Depths")
       local before = T:ProfState().mats.mn_dirt or 0
       ck(T:TestBoost("minegoods") and (T:ProfState().mats.mn_dirt or 0) == before + 5000, "boost: +5,000 of every mine good")
@@ -192,6 +222,7 @@ def check(seed, load_addon):
       end
       ck(ran >= 25 and #failed == 0, "every mine boost runs (" .. ran .. "): " .. table.concat(failed, "; "))
       ck(T:TestBoost("minefresh") and next(T:MineState().dug) == nil, "and start over once more")
+      ck(T:MineState().first and not T:MineState().first.done and T.db.mineFirstPaid == nil, "First steps again, their TapCoins too")
       -- from right over the kobold burrow's chest: the shaft goes down beside the burrow and leaves its chest,
       -- and a room dug by the boost leaves it too
       local m3 = T:Miner()
@@ -222,4 +253,4 @@ def check(seed, load_addon):
       return table.concat(fails, "\n")
     ''' % seed)
     assert not r, "mine first-time experience:\n" + r
-    print("mine first-time experience (start over, the sign, the hints, the burrow, NEXT and Hand in, the badge hint, the boosts for the whole mine): all checks passed")
+    print("mine first-time experience (start over, the sign, How it works once, the hints, First steps and their TapCoins, the burrow, the goal card's Build, Gilly's pick, the badge hint, the boosts for the whole mine): all checks passed")

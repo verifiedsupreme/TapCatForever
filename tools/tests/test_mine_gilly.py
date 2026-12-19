@@ -200,17 +200,19 @@ def check(seed, load_addon):
 
       ------------------------------------------------ 6. her card
       local g = v.gilly
-      watchEn(v.nextHand); watchEn(g.pick.btn); watchEn(g.ups[1].btn)
+      local G = v.goal
+      watchEn(G.act); watchEn(g.pick.btn); watchEn(g.ups[1].btn)
       for _, row in ipairs(g.rows) do watchEn(row.sell) end
-      -- NEXT: the pick from below takes the cat up
+      -- (1.9.1, M5) the goal card: the pick from below takes the cat up
       sv.camp.smelter = 1
+      MN.FirstState(sv).done = true
       v.panelDirty = true; run(0.1)
-      ck(v.nextTitle:GetText() == "NEXT: Miner's Pick" and v.nextHand:GetText() == "Go up" and v.nextHand:IsEnabled(), "NEXT's pick from below: Go up")
-      v.nextHand.scripts.OnClick(v.nextHand)
+      ck(G.title:GetText() == "Miner's Pick" and G.act:GetText() == "Go up" and G.act:IsEnabled(), "the goal card's pick from below: Go up")
+      G.act.scripts.OnClick(G.act)
       run(0.7)
       ck(v.gillyShown and g.tab == "picks" and m.r == MN.SURFACE, "it takes the cat up to her picks")
       v.panelDirty = true; run(0.1)
-      ck(v.nextHand:GetText() ~= "Go up", "up top NEXT hands in as before")
+      ck(G.act:GetText() == "See Gilly", "up top it opens her card: " .. tostring(G.act:GetText()))
       -- Picks and upgrades
       clear()
       mats().mn_copper, mats().mn_tin, mats().mn_rough = 64, 6, 45
@@ -303,10 +305,11 @@ def check(seed, load_addon):
       T:TestBoost("minecampreset")
       for _, t in ipairs(U.GILLY_TABS) do say("tab", t.name) end
 
-      ------------------------------------------------ 8. the camp card keeps its own
+      ------------------------------------------------ 8. the camp card keeps its own ((1.9.1, M5) the Camp board and the Make list)
       local ckeys = {}
       for _, t in ipairs(U.CAMP_TABS) do ckeys[#ckeys + 1] = t.key end
-      ck(table.concat(ckeys, ",") == "build,smelter,kiln,mason,decor", "the camp card: " .. table.concat(ckeys, ","))
+      for _, t in ipairs(U.MAKE_FILTERS) do ckeys[#ckeys + 1] = t.key end
+      ck(table.concat(ckeys, ",") == "build,decor,all,smelter,kiln,mason,goal", "the camp card: " .. table.concat(ckeys, ","))
 
       ------------------------------------------------ 9. the moved card, once, for an account that dug before
       v:Close()
@@ -422,22 +425,25 @@ def check(seed, load_addon):
         ck(T:MineKeep("mn_dirt") >= 100 and not v.gillyGoods, "a Keep over all the Dirt: the purse goes: " .. tostring(T:MineKeep("mn_dirt")))
         sv.keep = nil
         v.gillyBagDirty = true; run(0.2)
-        -- compact: the NEXT line takes a pick to Gilly; the moved card names the Bag's Open the camp
+        -- (1.9.1, M5) compact: the goal line opens All goals, whose button takes a pick to Gilly; the moved card names Make and
+        -- Camp on the bar below, in both layouts
         T.window:SetCompact(true)
         clear()
         sv.camp.smelter = 1
         ck(select(3, MN.NextGoal(sv)) == "pick", "the next goal is the Miner's Pick")
         m:Teleport(30, 0); run(0.1)
-        v.hudNextBtn.scripts.OnClick(v.hudNextBtn); run(0.8)
-        ck(v.gillyShown and g.tab == "picks" and m.r == MN.SURFACE, "compact NEXT for a pick: up to her picks")
+        v.hudNextBtn.scripts.OnClick(v.hudNextBtn); run(0.1)
+        ck(v.goalsShown and v.goals.act:IsShown() and v.goals.act:GetText() == "Go up", "compact: the goal line opens All goals, with Go up")
+        v.goals.act.scripts.OnClick(v.goals.act); run(0.8)
+        ck(v.gillyShown and g.tab == "picks" and m.r == MN.SURFACE and not v.goalsShown, "compact goal for a pick: up to her picks")
         U.CloseGilly()
         U.ShowMoved()
-        ck((v.moved.line2:GetText() or ""):find("Open the camp in the Bag", 1, true), "the moved card in compact: " .. tostring(v.moved.line2:GetText()))
+        ck((v.moved.line2:GetText() or ""):find("press Make or Camp on the bar below", 1, true), "the moved card in compact: " .. tostring(v.moved.line2:GetText()))
         say("movedline", v.moved.line2:GetText())
         U.HideMoved()
         T.window:SetCompact(false)
         U.ShowMoved()
-        ck((v.moved.line2:GetText() or ""):find("camp picture", 1, true), "and in the full layout")
+        ck((v.moved.line2:GetText() or ""):find("press Make or Camp on the bar below", 1, true), "and in the full layout")
         U.HideMoved()
         sv.camp.smelter = 0
       end

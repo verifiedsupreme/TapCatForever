@@ -207,31 +207,27 @@ sv.up.pick = 1
 -- the uses this milestone added are real asks
 ck(MN.DECOR_BY_KEY.fish_pond.cost.mn_worm and MN.DECOR_BY_KEY.flagstone_path.cost.mn_flint, "the fish pond takes Earthworms, the flagstone path Flint")
 ck(MN.PICKS[6].cost.mn_darkiron and MN.CAMP_BY_KEY.smelter.levels[3].cost.mn_brimstone, "the Shadowforge Pick takes Dark Iron Ore, the Dwarven Forge Brimstone")
--- the tuned amounts' bar lines, from the UI's own line builders and measured below: NEXT's (the side panel's
--- 198 px bar, a small font) and the camp card's (136 px, a 9 pt font), done (the longest: "(done)" / " in"
--- when it fits) and one short; and the compact view's one NEXT line (440 px, a small font), nothing in yet
--- and all but one of each good
+-- the tuned amounts' lines, from the UI's own line builders and measured below: (1.9.1, M5) the goal card's steps (the
+-- side panel's 128 px line and 66 px count, a small font, and its 182 px where line in 8 pt) and the camp card's bars
+-- (136 px, a 9 pt font), done (the longest: " in" when it fits) and one short; and the compact view's goal line (440 px, a
+-- small font), each step all but one in
 local UM = T.UI.MINE
 local lines, huds = {}, {}
-local hk, hh, hn = {}, {}, {}
+local VERB = { smelter = "Smelt", kiln = "Fire", mason = "Make" }
 for pkey, def in pairs(MN.PROJECTS) do
   local cost = def.cost
   if def.kind == "upgrade" and def.up.key == "whet" then cost = MN.WHET_COSTS.shadow[def.rank] end
-  local n = 0
   for _, mm in ipairs(MN.MATS) do
     local need = cost and cost[mm.key]
     if need then
-      lines[#lines + 1] = UM.NextBarLine(mm.key, need, need) .. "\t" .. UM.CampBarLine(mm.key, need, need, true)
-      lines[#lines + 1] = UM.NextBarLine(mm.key, need - 1, need) .. "\t" .. UM.CampBarLine(mm.key, need - 1, need, false)
-      n = n + 1; hk[n], hn[n] = mm.key, need
+      local r = MN.RefineFor(mm.key)
+      local text = (r and (VERB[r.station] or "Make") or "Dig") .. " " .. MN.GoalName(mm.key, need)
+      local st = { text = text, have = need - 1, need = need }
+      local where = UM.FitWhere(MN.GoodWhereShort(mm.key), UM.GOAL_WHERE_W, 8 / 12)
+      lines[#lines + 1] = text .. "\t" .. UM.GoalCountText(st) .. "\t" .. where .. "\t" .. UM.CampBarLine(mm.key, need, need, true)
+      lines[#lines + 1] = text .. "\t" .. UM.GoalCountText({ have = 0, need = need }) .. "\t" .. where .. "\t" .. UM.CampBarLine(mm.key, need - 1, need, false)
+      huds[#huds + 1] = UM.HudGoalLine(def.name, st)
     end
-  end
-  if n > 0 then
-    for i = 1, n do hh[i] = 0 end
-    huds[#huds + 1] = UM.HudNextLine(def.name, n, hk, hh, hn)
-    for i = 1, n do hh[i] = hn[i] - 1 end
-    huds[#huds + 1] = UM.HudNextLine(def.name, n, hk, hh, hn)
-    huds[#huds + 1] = UM.HudNextLine(def.name, 0, hk, hh, hn)
   end
 end
 MINE_HUD_LINES = table.concat(huds, "\n")
@@ -254,14 +250,16 @@ def check(seed, load_addon):
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     from test_harness import est_width
     for ln in lua.globals().MINE_BAR_LINES.split("\n"):
-        nx, camp = ln.split("\t")
-        assert est_width(nx) * 10 / 12 <= 194, "the NEXT bar line fits: %r is about %.0f" % (nx, est_width(nx) * 10 / 12)
+        text, count, where, camp = ln.split("\t")
+        assert est_width(text) * 10 / 12 <= 128, "a goal step's line fits: %r is about %.0f" % (text, est_width(text) * 10 / 12)
+        assert est_width(count) * 10 / 12 <= 66, "a goal step's count fits: %r is about %.0f" % (count, est_width(count) * 10 / 12)
+        assert est_width(where) * 8 / 12 <= 182, "a goal step's where line fits: %r is about %.0f" % (where, est_width(where) * 8 / 12)
         assert est_width(camp) * 9 / 12 <= 136, "the camp bar line fits: %r is about %.0f" % (camp, est_width(camp) * 9 / 12)
     for ln in lua.globals().MINE_CARD_LINES.split("\n"):
         # two lines of 282 px, with room for where the wrap falls
         assert est_width(ln) * 10 / 12 <= 2 * 282 - 40, "the first-time card's line fits two lines: %r is about %.0f" % (ln, est_width(ln) * 10 / 12)
     for ln in lua.globals().MINE_HUD_LINES.split("\n"):
-        assert est_width(ln) * 10 / 12 <= 440, "the compact NEXT line fits: %r is about %.0f" % (ln, est_width(ln) * 10 / 12)
+        assert est_width(ln) * 10 / 12 <= 440, "the compact goal line fits: %r is about %.0f" % (ln, est_width(ln) * 10 / 12)
 
     # the first session, played by the bot (tools/mine_sim.py) on the real rules
     sys.path.insert(0, os.path.join(ROOT, "tools"))

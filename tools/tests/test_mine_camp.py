@@ -349,13 +349,13 @@ def check(seed, load_addon):
         T.mineRepaired = nil
         local okR, errR = pcall(win.Refresh, win)
         ck(okR, "the Bag's Mine tab with a junk camp level: " .. tostring(errR))
-        ck((mb.camp:GetText() or ""):find("Home: Stone Lodge", 1, true) and (mb.camp:GetText() or ""):find("Smelter: Dwarven Forge", 1, true), "the junk levels read as the top ones: " .. tostring(mb.camp:GetText()))
+        ck((mb.camp:GetText() or ""):find("Home: Stone Lodge", 1, true) and (mb.camp:GetText() or ""):find("Furnace: Dwarven Forge", 1, true), "the junk levels read as the top ones: " .. tostring(mb.camp:GetText()))
         ck(sv.camp.home == 3 and sv.camp.smelter == 3, "and the save is repaired")
         for k, lv in pairs(camp0) do sv.camp[k] = lv end
         T.mineCampRev = (T.mineCampRev or 0) + 1
         win:Refresh()
       end
-      ck(mb.pic and (mb.camp:GetText() or ""):find("Smelter: Clay Furnace", 1, true), "the camp beside the rows: " .. tostring(mb.camp:GetText()))
+      ck(mb.pic and (mb.camp:GetText() or ""):find("Furnace: Clay Furnace", 1, true), "the camp beside the rows: " .. tostring(mb.camp:GetText()))
       -- (final review) the whole camp with the Deep Anvil and the Assay Office: the list and the Next line under it
       -- fit above Open the camp (measured below)
       do
@@ -458,6 +458,9 @@ def check(seed, load_addon):
       T.db.mine = MN.SaveDefaults(SEEDVAL)
       T:MineForget()
       sv = T:MineState()
+      -- (1.9.1, M5) past First steps and How it works (test_mine_goals.py has them): the goal card shows the Clay Furnace
+      sv.first.done = true
+      sv.tips.how = true
       m = T:Miner()
       clear("MAGE")
       T:OpenMine()
@@ -486,26 +489,27 @@ def check(seed, load_addon):
       T.mineCampRev = T.mineCampRev + 1
       frame(0.05)
       -- the readout and a click on a building
-      ck((U.CampReadout(-1, -7) or ""):find("plot for the Smelter", 1, true), "the readout over the plot: " .. tostring(U.CampReadout(-1, -7)))
+      ck((U.CampReadout(-1, -7) or ""):find("plot for the Clay Furnace", 1, true), "the readout over the plot: " .. tostring(U.CampReadout(-1, -7)))
       ck((U.CampReadout(-1, MN.CAMP_COL) or ""):find("Tent", 1, true), "the readout over the home")
       ck(U.CampClick(-2, -7, "left") and v.campShown and v.camp.tab == "build", "a click on the plot opens the camp on Build")
       U.CloseCamp()
       sv.camp.kiln = 1
-      ck(U.CampClick(-2, -10, "left") and v.campShown and v.camp.tab == "kiln", "a click on the Kiln opens the Kiln")
+      ck(U.CampClick(-2, -10, "left") and v.campShown and v.camp.mode == "make" and v.camp.filter == "kiln", "a click on the Kiln opens the Make list on the Kiln")
       U.CloseCamp()
       sv.camp.kiln = 0
-      -- (1.9.1) Go up opens Gilly's card (the cat is on the grass: it walks over to her stall); the camp card opens from the
-      -- camp picture and the buildings
+      -- (1.9.1) Go up opens Gilly's card (the cat is on the grass: it walks over to her stall); (M5) the camp card opens from
+      -- Camp on the bar below and the buildings
       v.btnCamp.scripts.OnClick(v.btnCamp)
       ck(v.gillyShown and not v.campShown, "Go up opens Gilly's card")
       local cb0 = m.sv.stats.blocks
       v.hit.scripts.OnMouseDown(v.hit, "LeftButton")
       ck(not m.swinging and m.sv.stats.blocks == cb0, "clicks don't dig through her card")
-      v.campPic.frame.scripts.OnClick(v.campPic.frame)
-      ck(v.campShown and not v.gillyShown, "the camp picture opens the camp card, and hers makes way")
+      v.btnCampBoard.scripts.OnClick(v.btnCampBoard)
+      ck(v.campShown and v.camp.mode == "camp" and not v.gillyShown, "Camp opens the camp card, and hers makes way")
       v.hit.scripts.OnMouseDown(v.hit, "LeftButton")
       ck(not m.swinging and m.sv.stats.blocks == cb0, "clicks don't dig through the camp card")
-      ck(#U.CAMP_TABS == 5, "the camp card's tabs: Build, the three stations and Decor (picks, upgrades and the Pick Ladder are Gilly's)")
+      ck(#U.CAMP_TABS == 2 and #U.MAKE_FILTERS == 5, "(1.9.1, M5) the Camp board's tabs: Build and Decor; the Make list's filters: Everything, the three stations and For my goal")
+      ck(v.camp.tabs[1]:IsShown() and v.camp.tabs[2]:IsShown() and not v.camp.tabs[3]:IsShown(), "the Camp board shows two tabs")
       -- the Build tab: the Clay Furnace row, Hand in in parts
       local c = v.camp
       U.CampTab("build")
@@ -556,7 +560,7 @@ def check(seed, load_addon):
         _out[#_out + 1] = "sub\t" .. (c.sub:GetText() or "")
         for _, g in ipairs(MN.GOALS) do
           local nm = g[1] == "pick" and MN.PICKS[g[2]].name or MN.CAMP_BY_KEY[g[2]].levels[g[3]].name
-          _out[#_out + 1] = "next\tNEXT: " .. nm
+          _out[#_out + 1] = "next\t" .. nm
         end
         local cabin
         for _, rw in ipairs(c.rows) do if rw:IsShown() and rw.def and rw.def.pkey == MN.CAMP_BY_KEY.home.levels[2].pkey then cabin = rw end end
@@ -574,38 +578,39 @@ def check(seed, load_addon):
       smRow.btnA.scripts.OnClick(smRow.btnA)
       ck(MN.Paid(sv, smRow.def.pkey, "mn_rough") == 10 and c.status:GetText() == "Handed in 50 goods. Still to come: 50 Rough Stone.", "Hand in on the row: " .. tostring(c.status:GetText()))
       ck(smRow.bars[1].paid:IsShown() or smRow.bars[2].paid:IsShown(), "the handed-in part shows in gold")
-      -- the NEXT card counts what was handed in and hands in the rest
+      -- (1.9.1, M5) the goal card counts what was handed in, and its button builds the rest
+      local G = v.goal
+      G.act.en = true
+      G.act.SetEnabled = function(self, e) self.en = e and true or false end
+      G.act.IsEnabled = function(self) return self.en end
       U.RefreshPanel()
-      local nb = (v.nextBars[1].text:GetText() or "") .. " | " .. (v.nextBars[2].text:GetText() or "")
-      ck(v.nextTitle:GetText() == "NEXT: Clay Furnace" and nb:find("Rough Stone 10 / 60", 1, true) and nb:find("Clay 40 / 40", 1, true),
-        "NEXT counts the hand-ins: " .. nb)
-      ck(v.nextHand:IsShown(), "NEXT has a Hand in button")
-      -- under the bars it has (two for the Clay Furnace), so the title keeps the panel's width; with four
-      -- bars it still ends above the pick
-      do
-        local at
-        local sp = v.nextHand.SetPoint
-        v.nextHand.SetPoint = function(self, a, rel, b2, x, y) at = y; return sp(self, a, rel, b2, x, y) end
-        v.nextHandAt = nil
-        U.RefreshPanel()
-        ck(at == -U.NextBarY(3) + 1 and at <= -(U.NextBarY(2) + 13), "Hand in sits under the second bar: " .. tostring(at))
-        ck(U.NextBarY(5) - 1 + 16 <= 194, "under a fourth bar it ends above the pick")
-        v.nextHand.SetPoint = sp
+      local function stepRow(key)
+        for _, gr in ipairs(G.rows) do if gr:IsShown() and gr.step and gr.step.key == key then return gr end end
       end
+      local rr, cr = stepRow("mn_rough"), stepRow("mn_clay")
+      ck(G.title:GetText() == "Clay Furnace" and rr and cr and rr.count:GetText() == "10 / 60" and cr.count:GetText() == "40 / 40" and cr.step.done,
+        "the goal card counts the hand-ins: " .. tostring(G.title:GetText()) .. " " .. tostring(rr and rr.count:GetText()) .. " " .. tostring(cr and cr.count:GetText()))
+      ck(G.act:IsShown() and G.act:GetText() == "Hand in" and not G.act:IsEnabled(), "its button waits for goods: " .. tostring(G.act:GetText()))
       mats("MAGE").mn_rough = 55
-      v.nextHand.scripts.OnClick(v.nextHand)
-      ck(MN.CampLevel(sv, "smelter") == 1, "NEXT's Hand in finishes the Clay Furnace")
+      U.RefreshPanel()
+      ck(G.act:GetText() == "Build" and G.act:IsEnabled(), "with the goods in the Bag it says Build: " .. tostring(G.act:GetText()))
+      G.act.scripts.OnClick(G.act)
+      ck(MN.CampLevel(sv, "smelter") == 1, "the goal card's Build finishes the Clay Furnace")
       frame(0.05)
       U.RefreshPanel()
-      ck(v.nextTitle:GetText() == "NEXT: Miner's Pick", "then the Miner's Pick: " .. tostring(v.nextTitle:GetText()))
-      -- the Smelter tab: Make and Make all
-      U.CampTab("smelter")
+      ck(G.title:GetText() == "Miner's Pick", "then the Miner's Pick: " .. tostring(G.title:GetText()))
+      -- (1.9.1, M5) the Make list on the furnace's filter (its button says Clay Furnace: no "Smelter"): Make and Make all
+      U.OpenMake("smelter")
+      ck(c.mode == "make" and c.title:GetText() == "Make" and c.tabs[2]:GetText() == "Clay Furnace" and c.tabs[5]:GetText() == "For my goal", "the Make list's filters")
+      for _, b in ipairs(c.tabs) do ck(not (b:GetText() or ""):find("Smelter", 1, true), "no Smelter on a filter") end
       mats("MAGE").mn_copper = 5
       U.RefreshCamp()
       local cuRow
       for _, rw in ipairs(c.rows) do if rw:IsShown() and rw.recipe and rw.recipe.key == "bar_copper" then cuRow = rw end end
-      ck(cuRow and (cuRow.sub:GetText() or "") == "1 Copper Ore (dug) makes 1 Copper Bar." and (cuRow.line:GetText() or "") == "Enough for 5 batches: 5 Copper Ore (dug).",
-        "the Copper Bar row: " .. tostring(cuRow and cuRow.sub:GetText()) .. " / " .. tostring(cuRow and cuRow.line:GetText()))
+      ck(cuRow and (cuRow.sub:GetText() or "") == "1 Copper Ore (dug) makes 1 Copper Bar." and (cuRow.line:GetText() or "") == "For your goal: the Miner's Pick needs 80. In your Bag: 0."
+        and cuRow.station:GetText() == "Clay Furnace",
+        "the Copper Bar row: " .. tostring(cuRow and cuRow.sub:GetText()) .. " / " .. tostring(cuRow and cuRow.line:GetText()) .. " / " .. tostring(cuRow and cuRow.station:GetText()))
+      ck(cuRow.btnA:GetText() == "Make 1" and cuRow.btnB:GetText() == "Make 5", "Make 1 and Make 5: " .. tostring(cuRow.btnA:GetText()) .. " " .. tostring(cuRow.btnB:GetText()))
       cuRow.btnA.scripts.OnClick(cuRow.btnA)
       ck(mats("MAGE").mn_bar_copper == 1 and mats("MAGE").mn_copper == 4, "Make: one bar")
       ck(c.status:GetText() == "Made 1 Copper Bar.", "one bar made: " .. tostring(c.status:GetText()))
@@ -614,11 +619,26 @@ def check(seed, load_addon):
       ck(c.status:GetText() == "Made 4 Copper Bars.", "bars made: " .. tostring(c.status:GetText()))
       local ironRow2
       for _, rw in ipairs(c.rows) do if rw:IsShown() and rw.recipe and rw.recipe.key == "bar_iron" then ironRow2 = rw end end
-      ck(ironRow2 and (ironRow2.line:GetText() or ""):find("Brick Furnace", 1, true), "a locked recipe says where it is made")
+      ck(ironRow2 and (ironRow2.line:GetText() or ""):find("Build the Brick Furnace first: ", 1, true) and ironRow2.btnA:GetText() == "Build it",
+        "a locked recipe names its building and what it takes: " .. tostring(ironRow2 and ironRow2.line:GetText()))
+      ironRow2.btnA.scripts.OnClick(ironRow2.btnA)
+      ck(c.mode == "camp" and c.tab == "build", "Build it opens the Camp board")
+      -- For my goal: only what the Miner's Pick still needs made (the bars), and Everything with what can be made now first
+      U.OpenMake("goal")
+      local goalKeys = {}
+      for _, rw in ipairs(c.rows) do if rw:IsShown() and rw.recipe then goalKeys[#goalKeys + 1] = rw.recipe.out end end
+      table.sort(goalKeys)
+      ck(table.concat(goalKeys, ",") == "mn_bar_bronze,mn_bar_copper,mn_bar_tin", "For my goal: the three bars: " .. table.concat(goalKeys, ","))
+      mats("MAGE").mn_clay, mats("MAGE").mn_coal = 2, 1
+      sv.camp.kiln = 1
+      U.OpenMake("all")
+      ck(c.rows[1].recipe and MN.RefineMax(mats("MAGE"), c.rows[1].recipe) > 0, "Everything: what this cat can make now comes first: " .. tostring(c.rows[1].recipe and c.rows[1].recipe.key))
+      sv.camp.kiln = 0
+      U.OpenMake("smelter")
       -- paging: the Mason's Bench has more rows than fit
       sv.camp.mason = 1
       U.CampTab("mason")
-      ck(c.next:IsShown() and c.pageText:GetText() == "1 / 2", "the Mason's Bench has two pages")
+      ck(c.filter == "mason" and c.next:IsShown() and c.pageText:GetText() == "1 / 2", "the Mason's Bench has two pages")
       U.CampScroll(1)
       ck(c.pageText:GetText() == "2 / 2", "the wheel turns the page")
       -- (1.9.1) Picks: the Miner's Pick from Gilly's card; the pick card follows
@@ -711,12 +731,9 @@ def check(seed, load_addon):
       ck(lastS and lastS.fur == furNow, "the statue takes the cat's look: " .. tostring(lastS and lastS.fur and lastS.fur.id))
       local nG, nBad = wS.gilded()
       ck(nG >= 5 and nBad == 0, string.format("every texture of the statue cat is gold and grey: %d gilded, %d not", nG, nBad))
-      U.RefreshPanel()
-      ck(v.campPic.statue and v.campPic.statue.frame:IsShown(), "and in the panel's picture")
       -- a new look elsewhere reaches the statue, with nothing changed at camp, after the mine is closed and opened
       do
-        local wP = watch(v.campPic.statue)
-        local nS, nP = #wS.looks, #wP.looks
+        local nS = #wS.looks
         local look = T:LookOf()
         local fur0 = look.fur
         look.fur = fur0 == "fur_snow" and "fur_ginger" or "fur_snow"
@@ -728,7 +745,6 @@ def check(seed, load_addon):
         U.RefreshPanel()
         local want = T:GetAppearance().fur
         ck(#wS.looks > nS and wS.looks[#wS.looks].fur == want, "the statue on the surface takes the new look: " .. tostring(wS.looks[#wS.looks] and wS.looks[#wS.looks].fur.id))
-        ck(#wP.looks > nP and wP.looks[#wP.looks].fur == want, "and the panel's picture: " .. (#wP.looks - nP))
         wS.hookTex()
         local n2, bad2 = wS.gilded()
         ck(n2 >= 5 and bad2 == 0, "still all gold: " .. n2 .. ", " .. bad2)
@@ -758,21 +774,23 @@ def check(seed, load_addon):
         local pick0, bp0, decor0, slots0, paid0 = sv.up.pick, sv.bp, sv.decor, sv.slots, sv.paid
         local function scan()
           local c = v.camp
-          for _, tab in ipairs(U.CAMP_TABS) do
-            U.OpenCamp(tab.key)
-            local list = c.entries[tab.key] or {}
-            for page = 0, math.ceil(#list / U.CAMP_ROWS) do
-              c.page[tab.key] = page
+          local cards = {}
+          for _, tab in ipairs(U.CAMP_TABS) do cards[#cards + 1] = { tab.key, tab.key } end
+          for _, f in ipairs(U.MAKE_FILTERS) do cards[#cards + 1] = { f.key, "make:" .. f.key } end
+          for _, card in ipairs(cards) do
+            U.OpenCamp(card[1])
+            for page = 0, 6 do
+              c.page[card[2]] = page
               U.RefreshCamp()
               for _, rw in ipairs(c.rows) do
                 if rw:IsShown() then
                   if rw.sub:IsShown() then _out[#_out + 1] = "rowsub\t" .. (rw.sub:GetText() or "") end
                   if rw.line:IsShown() then _out[#_out + 1] = "rowline\t" .. (rw.line:GetText() or "") end
-                  _out[#_out + 1] = "rowname\t" .. (rw.name:GetText() or "")
+                  _out[#_out + 1] = (rw.station:IsShown() and "rowmake\t" or "rowname\t") .. (rw.name:GetText() or "")
                 end
               end
             end
-            c.page[tab.key] = 0
+            c.page[card[2]] = 0
           end
           U.CloseCamp()
         end
@@ -801,6 +819,7 @@ def check(seed, load_addon):
         for _ = 1, 10 do frame(0.05) end
         local n0 = #_frames
         for _, tab in ipairs(U.CAMP_TABS) do U.OpenCamp(tab.key) end
+        for _, f in ipairs(U.MAKE_FILTERS) do U.OpenCamp(f.key) end
         U.CloseCamp()
         for _, tab in ipairs(U.GILLY_TABS) do U.OpenGilly(tab.key) end
         U.CloseGilly()
@@ -874,7 +893,7 @@ def check(seed, load_addon):
             assert n <= 2, "a Bag row's Used for line fits two lines: %r takes %d" % (t, n)
         elif kind == "next":
             w = est_width(t)
-            assert w <= 196, "the NEXT title fits the side panel's 198 px: %r is about %.0f" % (t, w)
+            assert w <= 166, "(1.9.1, M5) a goal's name fits the goal card's 166 px: %r is about %.0f" % (t, w)
         elif kind == "sub":
             w = est_width(t) * 10.0 / 12
             assert w <= 420, "the camp card's subtitle fits its 430 px: %r is about %.0f" % (t, w)
@@ -884,14 +903,19 @@ def check(seed, load_addon):
         elif kind == "rowname":
             w = est_width(t)
             assert w <= 300, "a camp row's name fits its 300 px: %r is about %.0f" % (t, w)
+        elif kind == "rowmake":
+            # (1.9.1, M5) a Make row's name ends before its building's name (right-aligned, 120 px wide, ending at 396)
+            w = est_width(t)
+            assert w <= 220, "a Make row's name fits before its building: %r is about %.0f" % (t, w)
         elif kind == "status":
             w = est_width(t) * 10.0 / 12
             assert w <= 504, "the Hand in line fits its 504 px: %r is about %.0f" % (t, w)
     assert nuse >= 56, "every mine good's Used for line was measured: %d" % nuse
-    assert any(k == "next" for k, _ in rows) and any(k == "sub" for k, _ in rows), "the NEXT titles and the subtitle were measured"
+    assert any(k == "next" for k, _ in rows) and any(k == "sub" for k, _ in rows), "the goals' names and the subtitle were measured"
     nrow = sum(1 for k, _ in rows if k == "rowline")
     assert nrow >= 100 and any(k == "status" for k, _ in rows), "the camp rows and the Hand in lines were measured: %d" % nrow
-    assert any(t.startswith("Takes ") for k, t in rows if k == "rowline") and any(t.startswith("Enough for ") for k, t in rows if k == "rowline"), "both kinds of row line were seen"
+    assert any(t.startswith("Takes ") for k, t in rows if k == "rowline") and any(t.startswith("For your goal: ") for k, t in rows if k == "rowline") \
+        and any(t.startswith("Build the ") for k, t in rows if k == "rowline"), "every kind of row line was seen"
     # player text: no exclamation marks, no em dashes, and test mode never named
     for name in ("MineCamp.lua", "UI_MineCamp.lua", "UI_MineBag.lua"):
         text = open(os.path.join(ROOT, name), encoding="utf-8").read()

@@ -458,6 +458,7 @@ def check(seed, load_addon):
         t2.SetPoint = function(self, a, rel, b, x, y) self.px = x; return set0(self, a, rel, b, x, y) end
       end
       local function placeAt(c) m:Teleport(-1, c); v.dirty = true; for _ = 1, 4 do frame(0.05) end end
+      local campPic
       sv.town = 1; T.mineCampRev = (T.mineCampRev or 0) + 1
       placeAt(-34)
       local anyPiece = false
@@ -489,15 +490,14 @@ def check(seed, load_addon):
         local glow = TW.glows[1]:IsShown()
         placeAt(-7)
         ck((st >= 5) == TW.glows[1]:IsShown(), st .. ": the big forge glow at Deep City")
-        -- the camp picture and its tag
-        v.campPic:Refresh(sv)
+        -- the camp picture (the Bag's Mine section has it; (1.9.1, M5) the side panel's goal card took its place)
+        campPic = campPic or U.NewCampPicture(v.panel, 204, 88)
+        campPic:Refresh(sv)
         local pic = 0
         for i, q in ipairs(U.PIC_TOWN) do
-          if v.campPic.town[i]:IsShown() then pic = pic + 1 end
-          ck(v.campPic.town[i]:IsShown() == (st >= q[1]), st .. ": the picture's " .. q[2])
+          if campPic.town[i]:IsShown() then pic = pic + 1 end
+          ck(campPic.town[i]:IsShown() == (st >= q[1]), st .. ": the picture's " .. q[2])
         end
-        v.panelDirty = true; frame(0.05)
-        ck(v.campTagText:GetText() == MN.TOWN[st].name, "the picture's tag: " .. tostring(v.campTagText:GetText()))
         U.OpenCamp("build")
         say("head", v.camp.head:GetText())
         ck(v.camp.head:GetText() == MN.TownLine(sv), "the Build tab says the stage")
