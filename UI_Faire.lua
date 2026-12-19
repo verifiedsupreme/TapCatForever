@@ -980,6 +980,7 @@ local function buildAlbum(v, p)
         local ed = TCF.FaireEdition(lv)
         row.badge:Show()
         row.badge.text:SetText("Lv " .. lv)
+        row.badge:SetWidth(lv >= 100 and 46 or 40)   -- (three digits need a little more room)
         if row.badge.SetBackdropBorderColor then
           local bc = lv >= 2 and GOLD or { 0.55, 0.5, 0.62 }
           row.badge:SetBackdropBorderColor(bc[1], bc[2], bc[3], 1)
