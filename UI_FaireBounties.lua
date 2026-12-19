@@ -678,7 +678,7 @@ function TCF.UI.WeeklyPicker(qp, row)
       tt:AddLine(o.tpl[1], 1, 0.82, 0)
       tt:AddLine(o.goalText or "", 1, 1, 1, true)
       for t, line in ipairs(o.tierLines or {}) do tt:AddLine(line, t == 1 and 1 or 0.85, t == 1 and 1 or 0.85, t == 1 and 1 or 0.85, true) end
-      tt:AddLine("Each tier pays when you reach it.", 0.8, 0.8, 0.8, true)
+      tt:AddLine(o.deliver and "Claim each crate when it is packed." or "Claim each tier when you reach it. One you leave is paid at the weekly reset.", 0.8, 0.8, 0.8, true)
       if o.effort then tt:AddLine("For a casual week, " .. o.effort .. ".", 0.8, 0.8, 0.8, true) end
       if o.deliver then tt:AddLine(DELIVER_LINE, 1, 0.7, 0.4, true) end
       if o.block then tt:AddLine(o.block, 1, 0.4, 0.4, true) end
@@ -751,6 +751,8 @@ function TCF.UI.WeeklyPicker(qp, row)
     for _, m in ipairs({ up, dn, mid }) do m:Hide(); marks[#marks + 1] = m end
   end
   row.tierMarks = marks
+  -- (the pay and its chest icons stay on one line, also in the narrow compact row)
+  if row.reward.SetWordWrap then row.reward:SetWordWrap(false) end
   local function showMarks(on) for _, m in ipairs(marks) do m:SetShown(on) end end
   -- the weekly row while nothing is picked
   function p:ShowRow()
