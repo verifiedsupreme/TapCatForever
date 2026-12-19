@@ -4,7 +4,7 @@
 #   - selling: seconds of the selling cat's income (before Renown) through one EarnGold, so Renown counts once;
 #     a floor for a cat with no income; bars and goods at 1.25 times what went in; Keep N; Sell leftovers keeps
 #     what the camp, quests, Commissions and work orders ask for (and what makes it), lamps and Keep amounts
-#   - the daily delivery quests (Stonemason's Order, Kiln Day, Smelter's Shift, Deep Haul): offered only once
+#   - the daily delivery quests (Stonemason's Order, Kiln Day, Furnace Shift, Deep Haul): offered only once
 #     the account has the station or layer; progress is what the cat holds; claiming takes the goods; the
 #     payout at the reset never takes goods; the weekly Claim Foreman crate, in the weekly pool's shape
 #   - Weekly Commissions: the optional Building materials part, +1 Seal and 25% more TapCoins (with the
@@ -212,7 +212,7 @@ def check(seed, load_addon):
       local Q = T.QUEST_TEMPLATES
       local daily = {}
       for _, t in ipairs(Q.daily) do daily[t[1]] = t end
-      for _, nm in ipairs({ "Stonemason's Order", "Kiln Day", "Smelter's Shift", "Deep Haul" }) do
+      for _, nm in ipairs({ "Stonemason's Order", "Kiln Day", "Furnace Shift", "Deep Haul" }) do
         ck(daily[nm] and T.QUEST_DELIVERY[daily[nm][3]], "the daily delivery quest " .. nm)
       end
       local fore
@@ -226,7 +226,7 @@ def check(seed, load_addon):
         for _, q in ipairs(db.quests.daily) do ck(not T.QUEST_DELIVERY[q.counter], "no mine quest before the camp: " .. q.name) end
       end
       sv.camp.mason, sv.camp.kiln, sv.camp.smelter = 1, 1, 1
-      ck(not T:QuestCounterOpen("mineBars"), "Smelter's Shift waits for ore that was dug")
+      ck(not T:QuestCounterOpen("mineBars"), "Furnace Shift waits for ore that was dug")
       sv.stats.blocks = 5
       ck(T:QuestCounterOpen("mineCut") and T:QuestCounterOpen("mineKiln") and T:QuestCounterOpen("mineBars"), "the stations open their quests")
       ck(not T:QuestCounterOpen("mineHaul") and not T:QuestCounterOpen("mineCrate"), "Deep Haul and the crate wait for the Copper Seams")
@@ -258,13 +258,23 @@ def check(seed, load_addon):
         "Kiln Day is set up when it is made, with its real amount: " .. k.desc)
       T:QuestProgress(k)
       ck(k.deliver[1][1] == "mn_brick" or k.deliver[1][1] == "mn_glass" or k.deliver[1][1] == "mn_candle", "Kiln Day: Bricks, Glass or Kobold Candles")
-      for _, t in ipairs({ daily["Kiln Day"], daily["Smelter's Shift"] }) do
+      for _, t in ipairs({ daily["Kiln Day"], daily["Furnace Shift"] }) do
         ck(not t[2]:find("%s", 1, true), "a template whose goal is not the amount has no number: " .. t[2])
       end
-      local b = mk("Smelter's Shift")
-      ck(b.deliver and b.desc:find(T.Commas(b.deliver[1][2]) .. " ", 1, true), "Smelter's Shift names its real amount when it is made: " .. b.desc)
+      local b = mk("Furnace Shift")
+      ck(b.deliver and b.desc:find(T.Commas(b.deliver[1][2]) .. " ", 1, true), "Furnace Shift names its real amount when it is made: " .. b.desc)
       T:QuestProgress(b)
-      ck(b.deliver[1][1] == "mn_bar_copper" or b.deliver[1][1] == "mn_bar_tin" or b.deliver[1][1] == "mn_bar_bronze", "Smelter's Shift: bars of a tier reached: " .. b.deliver[1][1])
+      ck(b.deliver[1][1] == "mn_bar_copper" or b.deliver[1][1] == "mn_bar_tin" or b.deliver[1][1] == "mn_bar_bronze", "Furnace Shift: bars of a tier reached: " .. b.deliver[1][1])
+      -- (1.9.1, M5) a saved Smelter's Shift from 1.9.0 is Furnace Shift after the update, with its progress
+      do
+        local old = mk("Furnace Shift")
+        old.name = "Smelter's Shift"
+        local keep = db.quests.daily[1]
+        db.quests.daily[1] = old
+        T:EnsureQuests()
+        ck(db.quests.daily[1] == old and old.name == "Furnace Shift" and old.counter == "mineBars", "a saved Smelter's Shift is renamed Furnace Shift: " .. tostring(db.quests.daily[1].name))
+        db.quests.daily[1] = keep
+      end
       local h = mk("Deep Haul")
       T:QuestProgress(h)
       ck(h.deliver[1][1] == "mn_coarse", "Deep Haul: the deepest layer's stone (the Deadmines: Coarse Stone): " .. h.deliver[1][1])
@@ -303,7 +313,7 @@ def check(seed, load_addon):
         local c = T:MineCrate()
         ck(c[2][1] == "mn_bar_iron" and c[3][1] == MN.LAYER_GEM[4] and c[1][2] == 180 + 90 * 4, "its crate is Silver Stream's: " .. c[1][2] .. " " .. c[2][1] .. ", " .. c[3][1])
         local bars = T:MineBarsReached()
-        ck(bars[#bars] == "mn_bar_gold" or bars[#bars] == "mn_bar_steel" or bars[#bars] == "mn_bar_iron", "Smelter's Shift asks no deeper bars: " .. tostring(bars[#bars]))
+        ck(bars[#bars] == "mn_bar_gold" or bars[#bars] == "mn_bar_steel" or bars[#bars] == "mn_bar_iron", "Furnace Shift asks no deeper bars: " .. tostring(bars[#bars]))
         for _, b in ipairs(bars) do ck(b ~= "mn_bar_thorium" and b ~= "mn_bar_sulfuron" and b ~= "mn_bar_elementium", "no " .. b .. " for the Miner's Pick") end
         local q = { counter = "mineHaul", tier = 1, goal = 60 }
         T.QUEST_DELIVERY.mineHaul.setup(T, q)

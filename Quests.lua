@@ -364,7 +364,14 @@ end
 local function replaceGone(self, db, q)
   if type(q.daily) ~= "table" or type(q.weekly) ~= "table" then return end
   local names = {}
-  for _, quest in ipairs(q.daily) do if type(quest) == "table" then names[tostring(quest.name)] = true end end
+  -- (1.9.1) a daily whose name changed keeps its place and progress under the new name (TCF.QUEST_RENAMED)
+  local renamed = TCF.QUEST_RENAMED
+  for _, quest in ipairs(q.daily) do
+    if type(quest) == "table" then
+      if renamed and renamed[quest.name] then quest.name = renamed[quest.name] end
+      names[tostring(quest.name)] = true
+    end
+  end
   for i, quest in ipairs(q.daily) do
     if type(quest) ~= "table" or not COUNTERS[quest.counter] then
       local pool = dailyPool(self, db, names)

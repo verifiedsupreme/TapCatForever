@@ -5,7 +5,7 @@
 --     breaks them; a layer deeper than the account's pick is made for waits for its pick (MN.SellCapLayer). Bars and goods are worth 1.25 times what went into them. "Keep N" on a row sells
 --     everything but N; "Sell leftovers" sells what nothing in the game asks for now (TCF:MineAsked: the camp,
 --     decor not made yet, quests, Commissions, work orders and one craft of each recipe and dish).
---   Delivery quests (Quests.lua's TCF.QUEST_DELIVERY): daily Stonemason's Order, Kiln Day, Smelter's Shift and
+--   Delivery quests (Quests.lua's TCF.QUEST_DELIVERY): daily Stonemason's Order, Kiln Day, Furnace Shift and
 --     Deep Haul, and the weekly Claim Foreman. Progress is what the cat you play holds; claiming takes the
 --     goods. Each is offered only once the account has the station or the layer (TCF.QUEST_COUNTER_OPEN).
 --   Weekly Commissions (Commissions.lua): an optional Building materials part for one more Seal and a quarter
@@ -43,7 +43,7 @@ local function deepest(self)
   return L
 end
 TCF.MineDeepestLayer = function(self) return deepest(self or TCF) end
--- (v2, step 5) the deepest layer whose goods the claim foreman, the Commission part, Deep Haul, Smelter's Shift and
+-- (v2, step 5) the deepest layer whose goods the claim foreman, the Commission part, Deep Haul, Furnace Shift and
 -- the work orders ask for: the deepest reached, but no further than the layer under the pick's home (a layer peeked
 -- at with an early pick is not asked for until its pick is near). (Final review) That holds for every layer, the
 -- named ones too: a Miner's Pick held down into the Molten Core was asked for 60 Core Stone at about a minute a block.
@@ -548,12 +548,12 @@ local function zero() return 0 end
 for _, c in ipairs({ "mineCut", "mineKiln", "mineBars", "mineHaul", "mineCrate" }) do COUNTERS[c] = zero end
 
 -- name, description (%s = goal; the real goods and amount are filled in when the quest is made, Quests.lua
--- makeQuest), counter, goals, coins, icon. Kiln Day's goals are tiers and Smelter's Shift's are scaled by the
+-- makeQuest), counter, goals, coins, icon. Kiln Day's goals are tiers and Furnace Shift's are scaled by the
 -- bar, so their texts carry no number.
 local DAILY = {
   { "Stonemason's Order", "Bring %s Cut Stone to the stonemason.", "mineCut", { 15, 30, 45 }, { 30, 50, 70 }, "INV_Misc_StoneTablet_05" },
   { "Kiln Day", "Fire Bricks, Glass or Kobold Candles at your Kiln and bring them in.", "mineKiln", { 1, 2, 3 }, { 30, 50, 70 }, "INV_Misc_StoneTablet_04" },
-  { "Smelter's Shift", "Smelt bars at your camp's furnace and bring them in.", "mineBars", { 20, 30, 40 }, { 30, 50, 70 }, "INV_Ingot_Iron" },
+  { "Furnace Shift", "Smelt bars at your camp's furnace and bring them in.", "mineBars", { 20, 30, 40 }, { 30, 50, 70 }, "INV_Ingot_Iron" },
   { "Deep Haul", "Haul %s stone up from your deepest layer.", "mineHaul", { 60, 100, 150 }, { 30, 50, 70 }, "INV_Stone_07" },
 }
 -- the weekly: one of the choices of the weekly picker (Quests.lua TCF:WeeklyChoices, a template entry and a
@@ -567,6 +567,10 @@ local WEEKLY = {
 for _, t in ipairs(DAILY) do table.insert(TCF.QUEST_TEMPLATES.daily, t) end
 for _, t in ipairs(WEEKLY) do table.insert(TCF.QUEST_TEMPLATES.weekly, t) end
 TCF.MINE_QUEST_DAILY, TCF.MINE_QUEST_WEEKLY = DAILY, WEEKLY
+-- (1.9.1, M5) Smelter's Shift is Furnace Shift now (the player sees the camp's furnace, never a "Smelter"); a
+-- daily of the old name in a save is renamed on load (Quests.lua replaceGone)
+TCF.QUEST_RENAMED = TCF.QUEST_RENAMED or {}
+TCF.QUEST_RENAMED["Smelter's Shift"] = "Furnace Shift"
 TCF.WEEKLY_EFFORT = TCF.WEEKLY_EFFORT or {}
 TCF.WEEKLY_EFFORT["Claim Foreman"] = "about an hour in the mine"
 
