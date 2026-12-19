@@ -675,20 +675,30 @@ def _scene(seed, load_addon):
       _drRefresh = T.UI.CasinoDeathRoll(box, nil)
     ''')
     lua.execute("_drRefresh()")
+    # (1.9.1) How to play shows on the table the first time only: until a round is played, never during one
+    ck(lua.eval("TapCatForever.DR.views[1].how:IsShown()"), "How to play shows before the first round")
+    ck(lua.eval("TapCatForever.DR.views[1].help:IsShown()"), "the ? badge is there")
     # a whole solo game through the scene's button
-    lua.execute('''
+    firstRun = lua.execute('''
       local T = TapCatForever
-      local guard = 0
+      local v = T.DR.views[1]
+      local guard, during = 0, false
       assert(T:DeathRollSoloStart(100, 100))
       while select(2, T:DeathRollSolo()) and guard < 400 do
         guard = guard + 1
         local g = T:DeathRollSolo()
         if g.turn == "me" then T:DeathRollSoloRoll() end
         _update(0.4)
+        if v.how:IsShown() then during = true end
+        -- the badge can't put the box over a game
+        v.help.scripts.OnClick(v.help); if v.how:IsShown() then during = true end
       end
       for i = 1, 40 do _update(0.25) end   -- the end animation runs out
-    ''')
+      v:Refresh(true)
+      return { during, v.how:IsShown() }''')
     ck(not lua.eval("select(2, TapCatForever:DeathRollSolo())"), "solo game through the scene finished")
+    ck(not firstRun[1], "How to play never shows while a game runs, even from the badge")
+    ck(not firstRun[2], "How to play is put away once a round is played")
     # the Casino tab opens on the Death roll view (the prompt's Accept does this)
     lua.execute("TapCatForever.DR.OpenView()")
     if lua.eval("TapCatForever.casinoView ~= nil"):
@@ -724,16 +734,57 @@ def _scene(seed, load_addon):
       v:SetMode("house"); snap()
       return out''')
     texts = list(texts.values())
-    # the How to play box: always shown, the rules for the opponent on screen, the same text in its tooltip
+    # the How to play box: put away after the first round, the "?" badge opens it (and closes it) between
+    # games, with the rules for the opponent on screen; the badge's tooltip has the same lines at any time
     how = lua.execute('''
-      local v = TapCatForever.DR.views[1]
+      local T = TapCatForever
+      local v = T.DR.views[1]
       local out = {}
-      v:SetMode("friend"); v:Refresh(true); out[1] = v.how:IsShown() and v.how.body:GetText() or "hidden"
-      v:SetMode("house"); v:Refresh(true); out[2] = v.how:IsShown() and v.how.body:GetText() or "hidden"
+      local function tip(f)
+        local lines = {}
+        GameTooltip.AddLine = function(_, t) lines[#lines + 1] = tostring(t) end
+        f.scripts.OnEnter(f)
+        GameTooltip.AddLine = nil
+        return table.concat(lines, "\\n")
+      end
+      local function open() v:Refresh(true); if not v.how:IsShown() then v.help.scripts.OnClick(v.help) end end
+      v:SetMode("friend"); v:Refresh(true); out[3] = v.how:IsShown() and "shown" or "hidden"
+      open(); out[1] = v.how:IsShown() and v.how.body:GetText() or "hidden"
+      out[4] = tip(v.help)
+      v:SetMode("house"); open(); out[2] = v.how:IsShown() and v.how.body:GetText() or "hidden"
+      v.help.scripts.OnClick(v.help); out[5] = v.how:IsShown() and "shown" or "hidden"
+      v:Refresh(true); out[6] = v.how:IsShown() and "shown" or "hidden"
+      -- a fresh character: shown until Got it, which is remembered for this game only
+      T.db.casino.deathroll.played, T.db.casino.rps.played, T.db.deathRoll.howSeen = 0, 0, nil
+      v.howOpen = nil; v:Refresh(true); out[7] = v.how:IsShown() and "shown" or "hidden"
+      v.how.ok.scripts.OnClick(v.how.ok); v:Refresh(true); out[8] = v.how:IsShown() and "shown" or "hidden"
+      out[9] = tostring(T.db.deathRoll.howSeen and T.db.deathRoll.howSeen.dr) .. "," .. tostring(T.db.deathRoll.howSeen and T.db.deathRoll.howSeen.rps)
+      -- a game with a friend on the table: the box opened from the badge goes and stays gone after it
+      open(); local before = v.how:IsShown()
+      T.DR.duel = { id = "abcdef", opp = "Bob", oppBase = "bob", bet = 100, range = 1000, cur = 612, rolls = {}, n = 1,
+                    expires = _clock + 30, turnAt = _clock, doneAt = _clock, state = "rolling", role = "out", turn = "me" }
+      v:Refresh(true); local during = v.how:IsShown()
+      out[10] = tip(v.help)
+      T.DR.duel.state, T.DR.duel.result = "over", "win"
+      v:Refresh(true); out[11] = tostring(before) .. "," .. tostring(during) .. "," .. tostring(v.how:IsShown())
+      T.DR.duel = nil; v:SetMode("house"); v:Refresh(true)
+      -- the box is as tall as its text (the house cat's rules with lucky play left need about 114)
+      local gsh, sh = v.how.body.GetStringHeight, v.how.SetHeight
+      v.how.body.GetStringHeight = function() return 84 end
+      v.how.SetHeight = function(_, h) out[12] = h end
+      v.how.text = nil; v:RefreshHowTo()
+      v.how.body.GetStringHeight, v.how.SetHeight = gsh, sh; v.how.text = nil; v:RefreshHowTo()
       return out''')
+    ck(how[3] == "hidden", "How to play stays put away after the first round (friend)")
+    ck(how[5] == "hidden" and how[6] == "hidden", "the badge puts How to play away again: %r %r" % (how[5], how[6]))
+    ck(how[1] in how[4] and how[4].startswith("How to play") and "Click to show these on the table." not in how[4], "the badge's tooltip has the rules: %r" % how[4])
+    ck(how[7] == "shown" and how[8] == "hidden" and how[9] == "true,nil", "Got it puts it away for the death roll only: %r %r %r" % (how[7], how[8], how[9]))
+    ck(how[11] == "true,false,false", "a game on the table hides How to play: %r" % how[11])
+    ck("1. Both players bet the same amount." in how[10] and "Click" not in how[10], "the badge's tooltip during a game: %r" % how[10])
     ck("1. Both players bet the same amount." in how[1] and "4. Whoever rolls a 1 loses, and the other player gets the bet." in how[1], "How to play (friend): %r" % how[1])
     ck("2. The first player rolls 1 to 1,000 (or the start you picked)." in how[1] and "3. Each next roll is 1 to the number just rolled." in how[1], "How to play (friend) lines 2, 3")
     ck("house cat" in how[2] and "1.9 times" in how[2], "How to play (house cat): %r" % how[2])
+    ck(how[12] >= 84 + 26, "How to play is as tall as its text: %r" % how[12])
     texts += [how[1], how[2]]
     for t in texts:
         ck("!" not in t and "%s" not in t and "%d" not in t and "nil" not in t, "scene text: %r" % t)
