@@ -388,10 +388,13 @@ end
 -- of the goods it is short of (each from its first recipe, the last-made goods first, so Steel adds its Iron
 -- Bars before the Iron Bars add their ore). skip: a good whose own inputs are left out (the one being made).
 local NEED, FIRST, DEEPBARS = {}, nil, {}
-local function nextNeeds(sv, mats, skip)
+-- (1.9.1) the same for any project (def): what it still needs and the inputs of the goods it is short of
+local function needsOf(sv, mats, def, skip)
   for k in pairs(NEED) do NEED[k] = nil end
-  local _, cost, _, _, pkey = MN.NextGoal(sv)
+  if not def then return NEED end
+  local cost = MN.ProjectCost(sv, def)
   if not cost then return NEED end
+  local pkey = def.pkey
   for mat, n in pairs(cost) do
     local left = n - MN.Paid(sv, pkey, mat)
     if left > 0 then NEED[mat] = left end
@@ -424,6 +427,17 @@ local function nextNeeds(sv, mats, skip)
   end
   return NEED
 end
+-- (M5 review) the NEXT goal's
+local function nextNeeds(sv, mats, skip)
+  local _, cost, _, _, pkey = MN.NextGoal(sv)
+  if not cost then
+    for k in pairs(NEED) do NEED[k] = nil end
+    return NEED
+  end
+  return needsOf(sv, mats, MN.PROJECTS[pkey], skip)
+end
+-- (1.9.1) a project's needs (a reused table: copy what you keep)
+function MN.ProjectNeeds(sv, mats, pkey, skip) return needsOf(sv, mats, MN.PROJECTS[pkey], skip) end
 MN.NextNeeds = nextNeeds
 -- how many batches Make all makes: what NEXT is short of this good, and past that only from inputs NEXT
 -- doesn't need (Make all Steel Bars never eats the Iron Bars the Tunneler's Pick takes as they are, and
@@ -456,6 +470,70 @@ function TCF:MineRefine(rkey, times)
   TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
   if self.MarkDirty then self:MarkDirty() end
   return n, nil
+end
+
+---------------------------------------------------------------- (1.9.1) Smelt and make (Gilly's card)
+-- Smelts, fires and cuts what a project still needs from the goods this cat holds (a Deep's bars first, then the camp's
+-- recipes in their order, so Iron Bars are made before the Steel that takes them), as far as the camp's buildings and the
+-- Bag allow, then hands everything in. apply false: only counts on a copy of the Bag. -> goods made, the Bag used
+local WANT, SIM, SIMKEYS = {}, {}, {}
+local function smelt(T, sv, def, apply)
+  local mats = bag(T)
+  local use = mats
+  if not apply then
+    for k in pairs(SIM) do SIM[k] = nil end
+    for k, n in pairs(mats) do SIM[k] = n end
+    use = SIM
+  end
+  for k in pairs(WANT) do WANT[k] = nil end
+  for k, n in pairs(needsOf(sv, use, def)) do WANT[k] = n end
+  local made = 0
+  local function run(r)
+    if not r or MN.RefineReady(sv, r) then return end
+    local short = (WANT[r.out] or 0) - floor(use[r.out] or 0)
+    if short <= 0 then return end
+    local b = min(MN.RefineMax(use, r), ceil(short / r.n))
+    if b <= 0 then return end
+    if apply then b = T:MineRefine(r.key, b)
+    else
+      for mat, k in pairs(r.ins) do use[mat] = (use[mat] or 0) - k * b end
+      use[r.out] = (use[r.out] or 0) + r.n * b
+    end
+    made = made + r.n * b
+  end
+  local nk = 0
+  for k in pairs(WANT) do
+    local dk, kind = MN.DeepOf(k)
+    if dk and kind == "bar" then nk = nk + 1; SIMKEYS[nk] = k end
+  end
+  for i = 1, nk do run(MN.RefineFor(SIMKEYS[i])); SIMKEYS[i] = nil end
+  for _, r in ipairs(MN.REFINE) do
+    if FIRST[r.out] == r then run(r) end
+  end
+  return made, use
+end
+-- what Smelt and make would do now: goods it would make, and how much of what is still to come the Bag could then give
+-- (left: all of it still to come)
+function MN.SmeltPreview(T, sv, pkey)
+  local def, why = MN.Project(sv, pkey)
+  if not def or why then return 0, 0, 0, why end
+  local made, use = smelt(T, sv, def, false)
+  local left, could = 0, 0
+  for mat, need in pairs(MN.ProjectCost(sv, def)) do
+    local l = need - MN.Paid(sv, pkey, mat)
+    if l > 0 then left = left + l; could = could + min(l, floor(use[mat] or 0)) end
+  end
+  return made, could, left, nil
+end
+-- Smelt and make: the bars and the rest first, then the hand-in. -> goods made, handed, done, why
+function TCF:MineSmeltAndMake(pkey)
+  local sv = self:MineState()
+  local def, why = MN.Project(sv, pkey)
+  if not def then return 0, 0, false, "unknown" end
+  if why then return 0, 0, false, why end
+  local made = smelt(self, sv, def, true)
+  local handed, done, why2 = self:MineHandIn(pkey)
+  return made, handed, done, why2
 end
 
 ---------------------------------------------------------------- decor in the camp's slots (looks only)
