@@ -795,11 +795,11 @@ local function missingText(list)
 end
 TCF.FaireMissingText = missingText
 
--- the Wild Cards' cost in a few words (fits the row's right column): "Wild Card: 780", "Wild Cards: 1,023"
+-- the Wild Cards' cost in two short lines (fits the row's right column at any count): "Wild Card\n780 tokens",
+-- "Wild Cards\n12,744 tokens"
 local function wildText(n, cost, afford)
-  local num = (afford and "|cffffffff" or "|cffff6060") .. C(cost) .. "|r"
-  if n == 1 then return "|cffe0a8ffWild Card:|r " .. num end
-  return (cost < 10000 and "|cffe0a8ffWild Cards:|r " or "|cffe0a8ffWild Cards|r ") .. num
+  local num = (afford and "|cffffffff" or "|cffff6060") .. C(cost) .. " tokens|r"
+  return (n == 1 and "|cffe0a8ffWild Card|r\n" or "|cffe0a8ffWild Cards|r\n") .. num
 end
 TCF.FaireWildShort = wildText
 
@@ -906,10 +906,10 @@ local function buildAlbum(v, p)
 
   -- (1.9.1) Collector Level: the bar to the next Deck Box or title, and "Raise all ready"
   p.clLabel = Text(p, "GameFontNormal", nil, "LEFT"); p.clLabel:SetPoint("TOPLEFT", 14, -338)
-  p.clBar = CreateFrame("StatusBar", nil, p); p.clBar:SetSize(150, 10); p.clBar:SetPoint("TOPLEFT", 150, -340)
+  p.clBar = CreateFrame("StatusBar", nil, p); p.clBar:SetSize(100, 10); p.clBar:SetPoint("TOPLEFT", 150, -340)
   p.clBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); p.clBar:SetStatusBarColor(GOLD[1], GOLD[2], GOLD[3])
   local cbg = p.clBar:CreateTexture(nil, "BACKGROUND"); cbg:SetAllPoints(); cbg:SetColorTexture(0, 0, 0, 0.7)
-  p.clNext = Text(p, "GameFontHighlightSmall", nil, "LEFT"); p.clNext:SetPoint("LEFT", p.clBar, "RIGHT", 8, 0); p.clNext:SetWidth(126)
+  p.clNext = Text(p, "GameFontHighlightSmall", nil, "LEFT"); p.clNext:SetPoint("LEFT", p.clBar, "RIGHT", 8, 0); p.clNext:SetWidth(176)
   if p.clNext.SetWordWrap then p.clNext:SetWordWrap(false) end
   p.clNone = Text(p, "GameFontDisableSmall", "Turn in a full deck to Professor Paleo, then raise its level with Spares.", "LEFT")
   p.clNone:SetPoint("TOPLEFT", 14, -336); p.clNone:SetWidth(532)
@@ -1129,11 +1129,12 @@ local function buildCurios(v, p)
     if n < 1 then return end
     confirm(string.format("Trade all %d %s to Lhara for %d Faire Tokens?", n, plural(n, "Spare", "Spares"), t), function() TCF:FaireSellSpares(nil, nil, 0) end)
   end)
-  -- (1.9.1) "keep what raises use": one Spare of each card whose deck Professor Paleo can still raise
+  -- (1.9.1) "keep what raises use": one Spare of each card whose deck Professor Paleo can still raise, and every
+  -- full set a deck has (FaireLevels.lua, TCF.FaireRaiseKeep)
   p.sellKeep = Button(sp, "Keep what raises use", 150, 22, function()
     local t, n = TCF:FaireSpareValue("raise")
     if n < 1 then return end
-    confirm(string.format("Trade %d %s to Lhara for %s Faire Tokens, keeping one of each card for Professor Paleo's raises?", n, plural(n, "Spare", "Spares"), C(t)),
+    confirm(string.format("Trade %d %s to Lhara for %s Faire Tokens, keeping what Professor Paleo's raises use?", n, plural(n, "Spare", "Spares"), C(t)),
       function() TCF:FaireSellSpares(nil, nil, "raise") end)
   end)
   p.sellAll:SetPoint("RIGHT", -10, 0); p.sellKeep:SetPoint("RIGHT", p.sellAll, "LEFT", -6, 0)
@@ -1145,7 +1146,7 @@ local function buildCurios(v, p)
   end)
   Tip(p.sellKeep, function(tt)
     tt:AddLine("Trade Spares, keep what raises use", 1, 0.82, 0); tt:AddLine(spareRates, 1, 1, 1, true)
-    tt:AddLine("Keeps one Spare of every card, the one Professor Paleo's next raise of its deck takes. An Eternal deck's Spares are all traded.", 0.88, 0.66, 1, true)
+    tt:AddLine("Keeps one Spare of every card for Professor Paleo's next raise of its deck, and every full set a deck has, so no raise that is ready is traded away. An Eternal deck's Spares are all traded.", 0.88, 0.66, 1, true)
   end)
 
   -- cards you're missing, or (1.9.1) Wild Cards for Professor Paleo's raises: while both have something, two

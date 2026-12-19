@@ -189,7 +189,7 @@ function TCF.UI.FaireRaiseDialog(v, p)
     else
       foot = foot .. "."
     end
-    if to < F.LEVEL_MAX then
+    if to < F.LEVEL_MAX and TCF.FaireLevelCoins(to) < F.LEVEL_COINS_CAP then
       foot = foot .. string.format(" Each level pays %d more TapCoins, up to %s.", F.LEVEL_COINS_STEP, C(F.LEVEL_COINS_CAP))
     end
     self.foot:SetText(foot)
@@ -246,6 +246,7 @@ function TCF.UI.FaireWildRows(v, p, y)
     for _, r in ipairs(self.rows) do
       local d = r.deck
       local n = TCF:FaireRaiseNeeds(d.key)
+      r.btn:Show()   -- (hidden for an Eternal deck: nothing left to raise)
       r.name:SetText(n.level > 0 and string.format("%s  |cffffffffLv %d|r", d.name, n.level) or d.name)
       r.name:SetTextColor(d.color[1], d.color[2], d.color[3])
       if n.why == "turnin" then
@@ -254,6 +255,7 @@ function TCF.UI.FaireWildRows(v, p, y)
       elseif n.why == "eternal" then
         r.need:SetText("|cffbfe6ffEternal, the final edition|r")
         enable(r.btn, false)
+        r.btn:Hide()
       elseif n.ready then
         r.need:SetText("|cff40ff40Ready to raise, no Wild Cards needed|r")
         enable(r.btn, true)
