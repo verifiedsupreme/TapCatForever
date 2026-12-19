@@ -391,6 +391,7 @@ function TCF:FillOrder(id, craft)
       d.orderAt = d.orderAt or {}
       d.orderAt[craft] = time() + (self.OrderRefill and self:OrderRefill() or TCF.ORDER_REFILL)   -- (1.7.17) Swift Orders, HallOfRenown.lua
       d.filled = (d.filled or 0) + 1
+      if self.QuestOrderTick then self:QuestOrderTick() end   -- (1.9.1) Master Artisan, capped a day (Quests.lua)
       self:Print(string.format("Order filled: %s, +%d reputation%s.", TCF.GoldStr(gold), o.rep,
         (o.coins or 0) > 0 and string.format(", %d TapCoins", o.coins) or ""), true)
       self:AddGuildRep(craft, o.rep)

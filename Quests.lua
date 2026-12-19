@@ -72,11 +72,12 @@ TCF.QUEST_TEMPLATES = {
   -- which filled within the first hour of play; fight time is the same effort at every level. Tireless
   -- Tapper was 100,000 taps. Master Artisan (15 work orders) is TradeQuests.lua's.
   weekly = {
-    -- (1.9.1) three tiers each (TCF.WEEKLY_TIERS): 50,000 / 100,000 / 250,000 taps (1.9.0: 25,000, one session
-    -- for a heavy player), 7 / 20 / 36 hours of fighting counted at most 6 hours a server day (advWeek; 1.9.0: 6
-    -- hours on advFight), the Purse on 4 / 6 / 7 days
-    { "Tireless Tapper",     "Tap %s times this week.",                    "taps",     { 50000, 100000, 250000 },  nil, "Ability_Druid_Ravage" },
-    { "Adventurer's Week",   "Fight in Adventure for %s hours this week.", "advWeek",  { 7 * 3600, 20 * 3600, 36 * 3600 }, nil, "Ability_Warrior_BattleShout", 3600, "hours" },
+    -- (1.9.1) three tiers each (TCF.WEEKLY_TIERS), set so each tier takes about as many of a player's days on
+    -- every weekly (notes/1.9.1/weekly_titles.md): 50,000 / 100,000 / 160,000 taps (1.9.0: 25,000, one session
+    -- for a heavy player; 160,000 is a 25,000 session on 6 or 7 days), 7 / 14 / 36 hours of fighting counted at
+    -- most 6 hours a server day (advWeek; 1.9.0: 6 hours on advFight), the Purse on 4 / 6 / 7 days
+    { "Tireless Tapper",     "Tap %s times this week.",                    "taps",     { 50000, 100000, 160000 },  nil, "Ability_Druid_Ravage" },
+    { "Adventurer's Week",   "Fight in Adventure for %s hours this week.", "advWeek",  { 7 * 3600, 14 * 3600, 36 * 3600 }, nil, "Ability_Warrior_BattleShout", 3600, "hours" },
     { "Faire Regular",       "Fill Silas's Purse on %s days this week.",   "purses",   { 4, 6, 7 },      nil, "Interface\\AddOns\\TapCatForever\\Art\\faire\\purse" },
   },
 }
@@ -90,19 +91,26 @@ TCF.WEEKLY_EFFORT = {
 TCF.QUEST_COUNTERS = COUNTERS
 TCF.WEEKLY_QUEST_COINS = 50000   -- (1.9.0) every weekly quest, flat; since 1.9.1 only a weekly carried over from 1.9.0
 -- (1.9.1) Weekly quests have three tiers, and each pays when it is reached (claimed by hand or at the reset):
--- 30,000 TapCoins, 25 Prize Tickets and a Strongbox, then 20,000, 25 and a Strongbox, then 20,000, 50 and a
--- Heroic Cache (in all 30,000 / 50,000 / 70,000 TapCoins and 25 / 50 / 100 tickets). A weekly template's goals
--- are its three tier goals; a delivery's (the mine's Claim Foreman) are crates, one handed over each tier.
+-- 40,000 TapCoins, 25 Prize Tickets and a Strongbox, then 10,000, 25 and a Strongbox, then 20,000, 50 and a
+-- Heroic Cache (in all 40,000 / 50,000 / 70,000 TapCoins and 25 / 50 / 100 tickets: a regular week's tier 2 is
+-- 1.9.0's 50,000). A weekly template's goals are its three tier goals; a delivery's (the mine's Claim Foreman)
+-- are crates, one handed over each tier.
 TCF.WEEKLY_TIERS = {
-  { coins = 30000, tickets = 25, chest = "strong" },
-  { coins = 20000, tickets = 25, chest = "strong" },
+  { coins = 40000, tickets = 25, chest = "strong" },
+  { coins = 10000, tickets = 25, chest = "strong" },
   { coins = 20000, tickets = 50, chest = "heroic" },
 }
 -- the word a tier's goal is counted in, by counter (the picker's and the row's "50,000 taps")
-TCF.WEEKLY_UNIT_WORD = { taps = "taps", advWeek = "hours", advFight = "hours", purses = "days", ordersFilled = "orders", mineCrate = "crates" }
+TCF.WEEKLY_UNIT_WORD = { taps = "taps", advWeek = "hours", advFight = "hours", purses = "days", ordersFilled = "orders", ordersWeek = "orders", mineCrate = "crates" }
 -- (1.9.1) Adventurer's Week counts fight time like advFight, but at most this much on one server day, so a
 -- game left running all day and night doesn't fill the week by itself
 TCF.ADV_WEEK_DAY_CAP = 6 * 3600
+-- (1.9.1) Master Artisan counts work orders like ordersFilled, but at most this many on one server day, so an
+-- account with many crafting cats and a full bank can't fill tier 1 in one sitting (TradeQuests.lua)
+TCF.ORDERS_WEEK_DAY_CAP = 12
+-- (1.9.1) the counter a weekly counted on in 1.9.0, by the counter it counts on now: a weekly picked under 1.9.0
+-- moves to the new one with the progress it has (EnsureQuests)
+TCF.WEEKLY_OLD_COUNTER = { advWeek = "advFight", ordersWeek = "ordersFilled" }
 -- (1.9.1) the 1.9.0 goal of each weekly, for a weekly rolled before 1.9.0 that comes in now: it is made the
 -- 1.9.0 way first (this goal and 50,000), and then becomes tiered as a 1.9.0 weekly does
 TCF.WEEKLY_V190_GOAL = { ["Tireless Tapper"] = 25000, ["Adventurer's Week"] = 21600, ["Faire Regular"] = 4, ["Master Artisan"] = 15 }
@@ -494,7 +502,7 @@ function TCF:PickWeekly(name)
   if why then return false, why end
   local quest = makeWeekly(tpl, self.db)
   q.weekly = { quest }
-  self:Print(string.format("This week's quest: |cffffd100%s|r. %s That is tier 1 of %d, and each tier pays when you reach it.",
+  self:Print(string.format("This week's quest: |cffffd100%s|r. %s That is tier 1 of %d. Claim each tier when you reach it.",
     quest.name, quest.desc, #quest.goals), true)
   self:PlaySound("click")
   self:MarkDirty()
@@ -564,7 +572,7 @@ function TCF:EnsureQuests()
       if not quest.claimed then
         local tpl
         for _, w in ipairs(TCF.QUEST_TEMPLATES.weekly) do
-          if w[1] == quest.name and w[3] == quest.counter and type(w[4]) == "table" and tonumber(w[4][1]) then tpl = w end
+          if w[1] == quest.name and (w[3] == quest.counter or TCF.WEEKLY_OLD_COUNTER[w[3]] == quest.counter) and type(w[4]) == "table" and tonumber(w[4][1]) then tpl = w end
         end
         if tpl then
           -- (1.9.1) made the 1.9.0 way (its 1.9.0 goal, TCF.WEEKLY_V190_GOAL, and 50,000), then made tiered below
@@ -587,9 +595,10 @@ function TCF:EnsureQuests()
   end
   -- (1.9.1) a weekly picked under 1.9.0 (flat, one goal) becomes tiered: its tier 1 is the deal it was picked
   -- with (its goal, and what it pays: 50,000 TapCoins, 50 Prize Tickets and a Strongbox), already claimed if it
-  -- was, so nothing done or paid is lost; tiers 2 and 3 are the weekly's tiers now. Adventurer's Week keeps
-  -- counting on advFight, as it was picked. One whose weekly is no longer offered stays as it was (one tier),
-  -- and so does one rolled and claimed before 1.9.0.
+  -- was, so nothing done or paid is lost; tiers 2 and 3 are the weekly's tiers now. Adventurer's Week and Master
+  -- Artisan move to their day-capped counters (TCF.WEEKLY_OLD_COUNTER) with the progress they have, so the rest
+  -- of the week counts the way a weekly picked now does. One whose weekly is no longer offered stays as it was
+  -- (one tier), and so does one rolled and claimed before 1.9.0.
   for _, quest in ipairs(q.weekly) do
     -- (one claimed before 1.9.0, never picked, stays as it was: it paid the old way)
     if type(quest) == "table" and quest.flat and type(quest.goals) ~= "table" and tonumber(quest.goal) and (quest.picked or not quest.claimed) then
@@ -607,6 +616,11 @@ function TCF:EnsureQuests()
           chest = quest.key ~= "pouch" and TCF.CHEST_BY_KEY[quest.key] and quest.key or nil } }
         for k = 2, #TCF.WEEKLY_TIERS do local t = TCF.WEEKLY_TIERS[k]; pay[k] = { coins = t.coins, tickets = t.tickets, chest = t.chest } end
         quest.goals, quest.pay, quest.descFmt = goals, pay, tpl[2]
+        if TCF.WEEKLY_OLD_COUNTER[tpl[3]] == quest.counter and COUNTERS[tpl[3]] and COUNTERS[quest.counter] then
+          local v = COUNTERS[quest.counter](db)
+          local had = max(0, v - (tonumber(quest.base) or v))   -- (neither counter is kept per character)
+          quest.counter, quest.base, quest.char, quest.others = tpl[3], COUNTERS[tpl[3]](db) - had, nil, nil
+        end
         quest.tiersDone = quest.claimed and 1 or 0
         quest.claimed = false
         quest.tier = quest.tiersDone + 1
@@ -658,27 +672,43 @@ function TCF:QuestProgress(quest)
   return math.min(quest.goal, rawProgress(self, quest))
 end
 
+-- (1.9.1) a weekly counter that counts at most cap on one server day: db.stats[key] grows by add, and
+-- key .. "Today" holds what the server day key .. "Day" has counted (only a later server day starts it over,
+-- TCF.FaireNewDay). check: read the day now (else the caller reads it now and then).
+local function dayCapped(st, key, add, cap, check)
+  local dayK, todayK = key .. "Day", key .. "Today"
+  if check or type(st[dayK]) ~= "string" then
+    local d
+    if TCF.FaireNewDay then d = TCF.FaireNewDay(st[dayK])
+    elseif st[dayK] ~= date("%Y%m%d") then d = date("%Y%m%d") end
+    if d then st[dayK], st[todayK] = d, 0 end
+  end
+  local today = max(0, tonumber(st[todayK]) or 0)
+  cap = cap or math.huge
+  if today >= cap then return end
+  add = math.min(add, cap - today)
+  st[todayK] = today + add
+  st[key] = (tonumber(st[key]) or 0) + add
+end
+
 -- (1.9.1) Adventurer's Week's counter (advWeek): the fight time of the cat you play, at most
--- TCF.ADV_WEEK_DAY_CAP on one server day (advWeekToday, on the day advWeekDay; only a later server day starts
--- it over, TCF.FaireNewDay). The day is read at most every 30 seconds of fighting.
+-- TCF.ADV_WEEK_DAY_CAP on one server day (advWeekToday, on the day advWeekDay). The day is read at most every
+-- 30 seconds of fighting.
 local advDayCheck = 0
 function TCF:QuestAdvWeekTick(dt)
   local st = self.db and self.db.stats
   if type(st) ~= "table" or not dt or dt <= 0 then return end
   advDayCheck = advDayCheck - dt
-  if advDayCheck <= 0 or type(st.advWeekDay) ~= "string" then
-    advDayCheck = 30
-    local d
-    if TCF.FaireNewDay then d = TCF.FaireNewDay(st.advWeekDay)
-    elseif st.advWeekDay ~= date("%Y%m%d") then d = date("%Y%m%d") end
-    if d then st.advWeekDay, st.advWeekToday = d, 0 end
-  end
-  local today = max(0, tonumber(st.advWeekToday) or 0)
-  local cap = TCF.ADV_WEEK_DAY_CAP or math.huge
-  if today >= cap then return end
-  local add = math.min(dt, cap - today)
-  st.advWeekToday = today + add
-  st.advWeek = (tonumber(st.advWeek) or 0) + add
+  local check = advDayCheck <= 0
+  if check then advDayCheck = 30 end
+  dayCapped(st, "advWeek", dt, TCF.ADV_WEEK_DAY_CAP, check)
+end
+-- (1.9.1) Master Artisan's counter (ordersWeek): a work order filled by any cat (ProfDepth.lua TCF:FillOrder),
+-- at most TCF.ORDERS_WEEK_DAY_CAP on one server day (ordersWeekToday, on the day ordersWeekDay)
+function TCF:QuestOrderTick()
+  local st = self.db and self.db.stats
+  if type(st) ~= "table" then return end
+  dayCapped(st, "ordersWeek", 1, TCF.ORDERS_WEEK_DAY_CAP, true)
 end
 
 -- (1.9.1) is this a weekly with tiers?
@@ -882,9 +912,10 @@ if TCF.RegisterTestBoost then
     quest.base = COUNTERS[quest.counter](self.db) - quest.goals[k]
     quest.char, quest.others = nil, nil
   end)
-  -- (1.9.1) the hours Adventurer's Week can still count today start over (its daily cap)
-  R("Quests", "advweekday", "Adventurer's Week: fresh day", function(self)
-    self.db.stats.advWeekToday = 0
+  -- (1.9.1) the hours Adventurer's Week and the orders Master Artisan can still count today start over
+  -- (their daily caps)
+  R("Quests", "advweekday", "Weekly: fresh day for hours and orders", function(self)
+    self.db.stats.advWeekToday, self.db.stats.ordersWeekToday = 0, 0
   end)
   -- (1.9.0) this week's pick is taken back, so the picker shows again
   R("Quests", "weeklyrepick", "Pick the weekly again", function(self)
@@ -894,7 +925,9 @@ if TCF.RegisterTestBoost then
   end)
 end
 
--- (1.9.1) Adventurer's Week's day cap starts over with "New day"
+-- (1.9.1) the day caps of Adventurer's Week and Master Artisan start over with "New day"
 if TCF.RegisterTestDayReset then
-  TCF.RegisterTestDayReset("advweek", function(self) if self.db and self.db.stats then self.db.stats.advWeekToday = 0 end end)
+  TCF.RegisterTestDayReset("advweek", function(self)
+    if self.db and self.db.stats then self.db.stats.advWeekToday, self.db.stats.ordersWeekToday = 0, 0 end
+  end)
 end
