@@ -12,7 +12,9 @@
 #     station stops it; the preview changes nothing
 #   - the side panel: NEXT's pick takes the cat up from below; the panel's pick opens Your pick
 #   - the one-time card for an account that dug before 1.9.1: once, Go up from it; never for a new mine
-#   - a 1.9.0 save loads with everything kept
+#   - a 1.9.0 save loads with everything kept (tools/tests/fixtures/mine_190_save.lua, made by the released 1.9.0 code with
+#     tools/tests/make_mine_190_save.py): the camp, the parts handed in, the decor, the Keep, the face, tunnels and lamps; the
+#     moved card once; her picks count what was handed in
 #   - every line fits (measured), no frames made once built, no garbage standing by the stall with the purse up, the boosts,
 #     plain player text
 import os, re
@@ -389,6 +391,63 @@ def check(seed, load_addon):
             for s in re.findall(r'"((?:[^"\\]|\\.)*)"', text):
                 assert "!" not in s, name + ": exclamation mark in " + s
                 assert "test mode" not in s.lower(), name + ": " + s
+    # 13. a mine saved by the released 1.9.0 code (tools/tests/make_mine_190_save.py) loads with everything kept
+    fx = open(os.path.join(ROOT, "tools", "tests", "fixtures", "mine_190_save.lua"), encoding="utf-8").read()
+    C = load_addon(login=False)
+    C.execute("math.randomseed(%d)" % seed)
+    C.execute("_fx = assert(loadstring(%r))()" % fx)
+    C.execute("TapCatForeverDB = { mine = _fx.mine }")
+    C.execute('_fire("ADDON_LOADED", "TapCatForever"); _fire("PLAYER_LOGIN")')
+    r2 = C.execute(r'''
+      local T = TapCatForever
+      local MN, U = T.MINE, T.UI.MINE
+      local fails = {}
+      local function ck(c, m) if not c then fails[#fails + 1] = m end end
+      T.db.ui.testMode = true
+      local mats = T:ProfState().mats
+      for k, n in pairs(_fx.mats) do mats[k] = n end
+      local sv = T:MineState()
+      local m = T:Miner()
+      local cl = m.claim
+      -- the save as 1.9.0 left it
+      ck(sv.seed == 90190 and sv.up.pick == 1 and sv.up.whet == 1 and sv.stats.blocks == 41 and sv.stats.deepest == 26, "the seed, pick, Whetstone and stats")
+      ck(sv.camp.smelter == 1 and sv.camp.kiln == 1 and sv.camp.mason == 0 and sv.camp.home == 1, "the camp's buildings")
+      ck(MN.Paid(sv, "b:mason:1", "mn_rough") == 40 and MN.Paid(sv, MN.PICKS[2].pkey, "mn_bar_bronze") == 37 and MN.Paid(sv, MN.PICKS[2].pkey, "mn_rough") == 120,
+        "the parts handed in toward the Mason's Bench and the Miner's Pick")
+      ck(sv.slots[1] == "lamp_post" and MN.DecorOwned(sv, "lamp_post") == 1, "the Lamp Post in its slot")
+      ck(T:MineKeep("mn_clay") == 50, "the player's own Keep")
+      ck(m.r == 26 and m.c == 14 and sv.face[1] == 26 and sv.face[2] == 14, "the cat at its face")
+      ck(cl:Dug(26, 14) and cl:Dug(10, 0) and cl:Ladder(10, 0) and cl:Item(26, 5) == "c" and cl:Item(26, 11) == "n", "the tunnels, ladders, the candle and the lantern")
+      ck(sv.tips.dig and sv.tips.climb and sv.tips.gilly == nil and MN.GillyMovedDue(sv), "its tips, and the moved card due")
+      -- opening the mine: the moved card, once
+      T:OpenMine()
+      local v = U.v
+      local function run(sec) for _ = 1, math.floor(sec / 0.05 + 0.5) do _clock = _clock + 0.05; v.scripts.OnUpdate(v, 0.05) end end
+      run(0.2)
+      ck(v.movedShown and sv.tips.gilly and sv.tips.dig, "the moved card shows when the mine opens, seen at once, the other tips kept")
+      v.moved.up.scripts.OnClick(v.moved.up)
+      run(0.7)
+      ck(m.r == MN.SURFACE and m.c == MN.GILLY_STAND and v.gillyShown and v.gilly.tab == "picks", "Go up on it: at her stall, her picks")
+      local P = v.gilly.pick
+      local rows = {}
+      for _, row in ipairs(P.rows) do if row.bar:IsShown() then rows[#rows + 1] = row.bar.text:GetText() .. "|" .. row.bar.count:GetText() end end
+      local all = table.concat(rows, "\n")
+      ck(all:find("120 Rough Stone|120 / 120", 1, true) and all:find("160 Bronze Bars|37 / 160", 1, true), "her picks count what 1.9.0 handed in:\n" .. all)
+      U.GillyTab("sell")
+      local clay
+      for _, row in ipairs(v.gilly.rows) do if row:IsShown() and row.key == "mn_clay" then clay = row end end
+      ck(clay and clay.keepText:GetText() == "50" and clay.sell:GetText() == "Sell 30", "her Sell page keeps the player's Keep: " .. tostring(clay and clay.sell:GetText()))
+      U.CloseGilly()
+      ck(U.SlotCol(1) > MN.GILLY_COL and sv.slots[1] == "lamp_post", "the Lamp Post stands past her stall")
+      v.btnFace.scripts.OnClick(v.btnFace)
+      run(0.7)
+      ck(m.r == 26 and m.c == 14, "Back to the face: where 1.9.0 left the cat")
+      v:Close(); T:OpenMine(); run(0.2)
+      ck(not v.movedShown, "the moved card never again")
+      v:Close()
+      return table.concat(fails, "\n")
+    ''')
+    assert r2 == "", "mine Gilly (a 1.9.0 save):\n" + str(r2)
     print("mine Gilly section (her art; the trip instant, the face, no path needed; where goods are found; Keep from the next pick "
           "and upgrades plus 20 Dirt, Sell all never sells a Keep; Smelt and make with chains and in parts; her stall, the purse, "
           "the readout; the fade and her card after it; NEXT and Your pick; Sell, Picks and upgrades, What the mine gives; the "
