@@ -149,6 +149,17 @@ little for its effort. Draws: casual 9.2 a play day, heavy 14.1 a day (band 12.8
 are about 1.4 draws a day), heavy about 1.5 times casual. The heavy player also opens a Heroic Cache a week from tier
 3. The Goldsmith's Exchange is still outside the sim.
 
+### After the 1.9.1 merge (int-191, with the raised Faire prizes and Faire deck levels)
+The sim now plays both 1.9.1 changes at once (tools/faire_balance.py, `run(lua, profile, days, paleo, fast, seed,
+weekly)`; `weekly` moved to a keyword after Faire levels' `paleo`, `fast` and `seed`). Seed 7, 8 weeks of Faire
+Regular and two of each other weekly: every profile still reaches the same tier on every weekly (casual 1, regular
+2, heavy 3), a casual week is 48,858 TapCoins (1.9.0's sources with its 50,000 weekly: 58,858, 17% less), a regular
+week 62,159 (+0%), a heavy week 96,770 (76,770, +26%). Before the weekly: casual about 1,770 TapCoins a playing day
+from the simulated sources (the raised prizes about +250 and the tap rates +280 over 1.9.0's), heavy about 3,820 a
+day; heavy draws 14.6 a day, casual 9.6. test_faire_balance's bands for those three numbers were widened to hold
+both changes (casual 1,650 to 1,900, heavy 3,500 to 4,050, heavy draws up to 15.0); the week checks are unchanged.
+The weekly picker opens at y 44, just under the Night Fair's switch (238 x 26 at y 15), which test_faire_sides checks.
+
 ## The title picker
 
 ### Where the title is kept (unchanged)
