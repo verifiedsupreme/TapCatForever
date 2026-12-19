@@ -263,8 +263,9 @@ local function SlotsView(box, cv)
   end)
   -- the pay table
   local rows = {}
+  -- (the three-of-a-kind rows by pay, then, 4 px apart from them, the cat rows that pay anywhere on the line)
   local function payRow(i, syms, mult)
-    local y = 86 + (i - 1) * 25
+    local y = 86 + (i - 1) * 25 + (i > #TCF.SLOT_ORDER and 4 or 0)
     for k = 1, 3 do
       local t
       if syms[k] then t = tex(box, TCF.SLOT_SYMBOLS[syms[k]].art, 22, 22)

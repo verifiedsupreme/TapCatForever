@@ -1718,10 +1718,12 @@ function TCF:CreateWindow()
     local cs = TCF:CombatStats()
     local nGear = 0
     for _ in pairs(TCF:Bag()) do nGear = nGear + 1 end
+    -- (every count with commas past 999: Power 1,158, Cosmetics 25 / 1,174)
+    local C = function(v) return TCF.Commas(floor(tonumber(v) or 0)) end
     statLines:SetText(string.format(
-      "|cffffd100Power %d|r   DPS |cffffffff%d|r   Health |cffffffff%d|r\nArmor |cffffffff%d|r   Crit |cffffffff%.1f%%|r   Item level |cffffffff%d|r\nGear owned: |cffffffff%d|r   Cosmetics: |cffffffff%d / %d|r\nLifetime taps: |cffffffff%s|r\nTapCoins earned: |cffffffff%s|r\nDaily streak: |cffffffff%d|r (best %d)",
-      cs.power, cs.dps, cs.hp, cs.armor, cs.crit, cs.ilvl, nGear, n, total,
-      TCF.Commas(db.taps), TCF.Commas(db.coinsEarned), db.daily.streak, db.daily.best))
+      "|cffffd100Power %s|r   DPS |cffffffff%s|r   Health |cffffffff%s|r\nArmor |cffffffff%s|r   Crit |cffffffff%.1f%%|r   Item level |cffffffff%s|r\nGear owned: |cffffffff%s|r   Cosmetics: |cffffffff%s / %s|r\nLifetime taps: |cffffffff%s|r\nTapCoins earned: |cffffffff%s|r\nDaily streak: |cffffffff%s|r (best %s)",
+      C(cs.power), C(cs.dps), C(cs.hp), C(cs.armor), cs.crit, C(cs.ilvl), C(nGear), C(n), C(total),
+      TCF.Commas(db.taps), TCF.Commas(db.coinsEarned), C(db.daily.streak), C(db.daily.best)))
     if self.tab == TAB_ACH then self:RefreshAchievements()
     elseif self.tab == TAB_QUESTS then self:RefreshQuests()
     elseif pageRefresh[self.tab] and not (self.Takeover and self:Takeover()) then pageRefresh[self.tab](true) end   -- (a takeover covers the page)

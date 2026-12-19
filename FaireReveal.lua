@@ -773,7 +773,10 @@ local function showChips(f)
   if best then
     local count = 0
     for _, it in ipairs(f.items) do if not it.seen and it.res and it.r == best then count = count + 1 end end
-    chip(string.format("%d %s", count, TCF.RARITY[best].name), chipCol(best))
+    -- (as the summary line words it: "3 Legendaries", "2 Epics", "1 Rare")
+    local name = TCF.RARITY[best].name
+    if count ~= 1 then name = name:sub(-1) == "y" and (name:sub(1, -2) .. "ies") or (name .. "s") end
+    chip(string.format("%d %s", count, name), chipCol(best))
   end
   for i = n + 1, 3 do d.chips[i]:Hide() end
   -- in a row, centred between the crystal ball and Collect (the gaps shrink before they would touch)
@@ -1765,7 +1768,7 @@ local function haulText(f)
   local bits = { string.format("%d %s", #f.items, #f.items == 1 and "item" or "items"), string.format("%d new", new) }
   if gear > 0 then bits[#bits + 1] = string.format("%d %s of gear", gear, gear == 1 and "piece" or "pieces") end
   if coins > 0 then bits[#bits + 1] = TCF.Commas(coins) .. " TapCoins" end
-  if epic > 0 then bits[#bits + 1] = string.format("%d Epic", epic) end
+  if epic > 0 then bits[#bits + 1] = string.format("%d %s", epic, epic == 1 and "Epic" or "Epics") end
   if #legs > 0 then
     local shownLegs = {}
     for k = 1, min(3, #legs) do shownLegs[k] = legs[k] end
