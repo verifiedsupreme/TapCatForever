@@ -766,6 +766,16 @@ mine on one page.
   the Miner's Pick with Show me, All goals (the Miner's Pick and the Brick Furnace), the Brick Furnace on the card, the Make list
   (For my goal and Everything), the Camp board, a late cat in Blackrock Depths with five tools.
 
+### Finishing M5
+- **Show me and the wavy borders.** A layer's top row is not where it starts in every column (the borders wave), so pointing at
+  `lay.top` could stop short. Show me now points at the first row of that layer in the cat's own column (12 rows either way),
+  and the mark goes once the cat stands in that layer.
+- **Seed-proof tests.** The full harness found three seeds the new tests depended on: the FTUE test tops the shaft's Copper Ore
+  up to five (some streaks give fewer), the goals test accepts a nearer seen ore the seed put beside the cat and checks only that
+  the unseen one is never shown, and the FTUE test opens the burrow's chest from a ladder beside it when the burrow's floor has
+  holes (seed 55555 failed there on the M4 code too). Checked on 14 seeds.
+- **The welcome back card first.** A player back after a week sees the welcome back card, and How it works the next time.
+
 ## For players (1.9.1 What's new)
 
 - **The mine's background moves with you now.** Walk left or right and the far hills over Elwynn drift slowly behind
