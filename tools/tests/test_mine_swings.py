@@ -88,7 +88,8 @@ def check(seed, load_addon):
       local name, h2, third = m:Describe(br, bc)
       ck(name == "Blackrock" and h2 == hits and third == nil, "Describe: name and swings, nothing else")
       local line = U.Readout(m, br, bc, true)
-      ck(line:find("^Blackrock, " .. hits .. " swings, about %d+ s, drops 1 Blackrock Chunk$"), "the readout says swings and time: " .. line)
+      -- ((1.9.1, M5) a rock block's readout ends with the layer below's swings)
+      ck(line:find("^Blackrock, " .. hits .. " swings, about %d+ s, drops 1 Blackrock Chunk%. Below, Magma Halls: [%d,]+%-[%d,]+ swings%.$"), "the readout says swings and time: " .. line)
       ck(not line:lower():find("too hard", 1, true), "no too hard")
 
       -- 4. swinging at it: cracks spread over its swings, the ring and the count, the readout counts down

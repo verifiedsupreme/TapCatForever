@@ -102,7 +102,7 @@ def check(seed, load_addon):
       clear()
       sv.up.pick = 1
       local name, sub, kind, pkey, steps, n = MN.GoalSteps(T, sv)
-      ck(name == "Miner's Pick" and kind == "pick" and sub:find("^Power 1%.8, made for the Deadmines"), "the Miner's Pick: " .. tostring(name) .. " / " .. tostring(sub))
+      ck(name == "Miner's Pick" and kind == "pick" and sub:find("^Power 1%.8, for the Deadmines"), "the Miner's Pick: " .. tostring(name) .. " / " .. tostring(sub))
       local order = {}
       for i = 1, n do order[i] = steps[i].kind .. ":" .. (steps[i].key or "") .. (steps[i].inter and "*" or "") end
       ck(table.concat(order, ",") == "dig:mn_rough,dig:mn_copper,dig:mn_tin,make:mn_bar_copper*,make:mn_bar_tin*,make:mn_bar_bronze,gilly:",
@@ -456,9 +456,9 @@ def check(seed, load_addon):
             # (a building's line too long for the card gives way to a shorter one; All goals has 306 px)
             assert est_width(t) * 10 / 12 <= 306, "a goal's line fits All goals: %r" % t
         elif kind == "subcard":
-            assert est_width(t) * 9 / 12 <= 168, "a goal's line fits the card's 168 px: %r" % t
+            assert est_width(t) * 9 / 12 <= 160, "a goal's line fits the card's 160 px: %r" % t
         elif kind == "step":
-            assert est_width(t) * 10 / 12 <= 128, "a step's line fits 128 px: %r is about %.0f" % (t, est_width(t) * 10 / 12)
+            assert est_width(t) * 10 / 12 <= 120, "a step's line fits 120 px: %r is about %.0f" % (t, est_width(t) * 10 / 12)
         elif kind == "where":
             assert est_width(t) * 8 / 12 <= 182, "a where line fits 182 px at 8 pt: %r is about %.0f" % (t, est_width(t) * 8 / 12)
         elif kind == "hud":

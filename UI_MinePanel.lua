@@ -122,8 +122,8 @@ local function refreshItems(list, m)
 end
 
 -- (1.9.1, M5) the side panel from the top: the goal card (UI_MineGoals.lua, 210 px), the pick, the layers, the things to
--- place with their names under them
-UM.PICK_Y, UM.DEPTH_Y, UM.ITEMS_Y = 220, 262, 306
+-- place with their names under them (the depth line above them can take two lines: 284 to 308)
+UM.PICK_Y, UM.DEPTH_Y, UM.ITEMS_Y = 220, 262, 312
 -- (1.9.1, M5) the haul bar's three columns of buttons, from x 520 (in compact from 248)
 UM.HAUL_BTN_W = { 106, 124, 106 }
 UM.HAUL_BX, UM.HAUL_BX_COMPACT = 520, 248

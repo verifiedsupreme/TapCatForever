@@ -352,7 +352,7 @@ function MN.GoalSteps(T, sv)
   local sub
   if kind == "pick" then
     local p = MN.Pick(def.pick)
-    sub = string.format("Power %s, made for %s", MN.PowerShort(p.power), MN.WhereName(p.home))
+    sub = string.format("Power %s, for %s", MN.PowerShort(p.power), MN.WhereName(p.home))
   else
     sub = def.b.levels[def.lvl].about or ""
   end

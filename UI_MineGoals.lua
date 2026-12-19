@@ -59,9 +59,9 @@ local function edgeAlpha(t, a) for i = 1, 4 do t[i]:SetAlpha(a) end end
 
 UM.GOAL_W, UM.GOAL_H = 206, 210
 UM.GOAL_ROWS, UM.GOAL_ROW_H = 6, 24
-UM.GOAL_TEXT_W = 128      -- a step's line (the small font), before its count
+UM.GOAL_TEXT_W = 120      -- a step's line (the small font), before its count (62 px, right-aligned: they never meet)
 UM.GOAL_WHERE_W = 182     -- a step's where line (8 px)
-UM.GOAL_SUB_W = 168       -- the line under the goal's name (9 px), right of the picture
+UM.GOAL_SUB_W = 160       -- the line under the goal's name (9 px), right of the picture (168 px, a little kept spare)
 
 ---------------------------------------------------------------- the goal card (side panel)
 local function goalRow(f, i)
@@ -75,7 +75,7 @@ local function goalRow(f, i)
   r.boxIn = r:CreateTexture(nil, "ARTWORK", nil, 1); r.boxIn:SetSize(7, 7); r.boxIn:SetPoint("CENTER", r.box, "CENTER", 0, 0)
   r.boxIn:SetColorTexture(0.08, 0.06, 0.04, 1)
   r.text = U.Text(r, "GameFontHighlightSmall", "", "LEFT"); r.text:SetPoint("TOPLEFT", 14, -1); r.text:SetWidth(UM.GOAL_TEXT_W); oneLine(r.text)
-  r.count = U.Text(r, "GameFontHighlightSmall", "", "RIGHT"); r.count:SetPoint("TOPRIGHT", -2, -1); r.count:SetWidth(66); oneLine(r.count)
+  r.count = U.Text(r, "GameFontHighlightSmall", "", "RIGHT"); r.count:SetPoint("TOPRIGHT", -2, -1); r.count:SetWidth(62); oneLine(r.count)
   r.barBg = r:CreateTexture(nil, "ARTWORK"); r.barBg:SetPoint("TOPLEFT", 14, -13); r.barBg:SetSize(180, 1); r.barBg:SetColorTexture(0, 0, 0, 0.7)
   r.bar = r:CreateTexture(nil, "ARTWORK", nil, 1); r.bar:SetPoint("TOPLEFT", 14, -13); r.bar:SetSize(1, 1); r.bar:SetColorTexture(0.85, 0.55, 0.2, 1)
   r.where = U.Text(r, "GameFontDisableSmall", "", "LEFT"); r.where:SetPoint("TOPLEFT", 14, -14); r.where:SetWidth(UM.GOAL_WHERE_W); oneLine(r.where)
@@ -164,7 +164,7 @@ function UM.FitWhere(t, room, scale)
   if a and UM.EstW(a, scale) <= room then return a end
   return a or t
 end
--- "64 / 80", "1,234 / 4,040", "12.3K / 150K" (past five figures the short form, so it fits its 66 px)
+-- "64 / 80", "1,234 / 4,040", "12.3K / 150K" (past five figures the short form, so it fits its 62 px)
 local function countText(n)
   n = floor(tonumber(n) or 0)
   if n >= 100000 then return TCF.FormatBig(n) end
@@ -815,7 +815,8 @@ function UM.RefreshGoalsCard()
     elseif s then
       setText(r.text, (s.inter and "   " or "") .. s.text)
       setText(r.count, s.need and stepCount(s) or (s.done and "done" or ""))
-      local where = (s.kind == "dig" or s.kind == "make") and MN.GoodWhere(s.key) or s.where
+      -- a dug good's whole line (every layer it is found in) when it fits; a made good's short one
+      local where = s.kind == "dig" and MN.GoodWhere(s.key) or s.where
       if UM.EstW(where, 9 / 12) > 288 then where = s.where end
       setText(r.where, (s.inter and "   " or "") .. where)
       local frac = s.need and s.need > 0 and min(1, (s.have or 0) / s.need) or (s.done and 1 or 0)

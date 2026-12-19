@@ -208,7 +208,7 @@ sv.up.pick = 1
 ck(MN.DECOR_BY_KEY.fish_pond.cost.mn_worm and MN.DECOR_BY_KEY.flagstone_path.cost.mn_flint, "the fish pond takes Earthworms, the flagstone path Flint")
 ck(MN.PICKS[6].cost.mn_darkiron and MN.CAMP_BY_KEY.smelter.levels[3].cost.mn_brimstone, "the Shadowforge Pick takes Dark Iron Ore, the Dwarven Forge Brimstone")
 -- the tuned amounts' lines, from the UI's own line builders and measured below: (1.9.1, M5) the goal card's steps (the
--- side panel's 128 px line and 66 px count, a small font, and its 182 px where line in 8 pt) and the camp card's bars
+-- side panel's 120 px line and 62 px count, a small font, and its 182 px where line in 8 pt) and the camp card's bars
 -- (136 px, a 9 pt font), done (the longest: " in" when it fits) and one short; and the compact view's goal line (440 px, a
 -- small font), each step all but one in
 local UM = T.UI.MINE
@@ -251,8 +251,8 @@ def check(seed, load_addon):
     from test_harness import est_width
     for ln in lua.globals().MINE_BAR_LINES.split("\n"):
         text, count, where, camp = ln.split("\t")
-        assert est_width(text) * 10 / 12 <= 128, "a goal step's line fits: %r is about %.0f" % (text, est_width(text) * 10 / 12)
-        assert est_width(count) * 10 / 12 <= 66, "a goal step's count fits: %r is about %.0f" % (count, est_width(count) * 10 / 12)
+        assert est_width(text) * 10 / 12 <= 120, "a goal step's line fits: %r is about %.0f" % (text, est_width(text) * 10 / 12)
+        assert est_width(count) * 10 / 12 <= 62, "a goal step's count fits: %r is about %.0f" % (count, est_width(count) * 10 / 12)
         assert est_width(where) * 8 / 12 <= 182, "a goal step's where line fits: %r is about %.0f" % (where, est_width(where) * 8 / 12)
         assert est_width(camp) * 9 / 12 <= 136, "the camp bar line fits: %r is about %.0f" % (camp, est_width(camp) * 9 / 12)
     for ln in lua.globals().MINE_CARD_LINES.split("\n"):
