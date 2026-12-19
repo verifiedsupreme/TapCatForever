@@ -199,6 +199,16 @@ def check(seed, load_addon):
         v:Close(); T:OpenMine(); run(0.3)
         ck(v.howShown and not v.movedShown, "How it works the next time")
         U.CloseHow()
+        -- back after a week away: the welcome back card first, How it works the time after
+        sv.tips.how = nil
+        MN.WelcomeDue(sv)
+        sv.journal.seen = MN.ServerDay() - MN.WELCOME_DAYS
+        v:Close(); T:OpenMine(); run(0.3)
+        ck(v.welcomeShown and not v.howShown, "the welcome back card first")
+        U.HideWelcome()
+        v:Close(); T:OpenMine(); run(0.3)
+        ck(v.howShown and not v.welcomeShown, "How it works the next time")
+        U.CloseHow()
         sv.stats.blocks = 0
       end
 

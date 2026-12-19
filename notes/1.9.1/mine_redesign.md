@@ -705,7 +705,7 @@ mine on one page.
 - One page over the playfield, eight parts with their icons: Dig, Collect, Make, Gilly, Light, Your other professions (naming
   this cat's own crafting profession: Tailoring for a Mage, Blacksmithing for a Warrior), Your camp, Diggers.
 - It opens by itself once, on the first visit (`sv.tips.how`). An account that dug before 1.9.1 sees the card that says Gilly is
-  new first, and How it works the next time the mine opens. How it works on the bar below opens it at any time.
+  new first, and How it works the next time the mine opens; so does a player whose welcome back card is up. How it works on the bar below opens it at any time.
 - Simple drops moved onto it (1.9.0 had it on the bar below).
 
 ### The bar below, the tool row, the readout

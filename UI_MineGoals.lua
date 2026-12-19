@@ -1018,13 +1018,14 @@ function UM.Wheel(delta)
   if v and v.howShown then return end
   return wheel0(delta)
 end
--- How it works opens by itself once, on the first visit (after the card that says Gilly is new, the next time)
+-- How it works opens by itself once, on the first visit (after the card that says Gilly is new, or the welcome back card,
+-- the next time)
 local opened0 = UM.OnOpened
 function UM.OnOpened(view)
   opened0(view)
   local v = UM.v
   local sv = v.m and v.m.sv
-  if sv and not (sv.tips and sv.tips.how) and not v.movedShown then UM.OpenHow() end
+  if sv and not (sv.tips and sv.tips.how) and not v.movedShown and not v.welcomeShown then UM.OpenHow() end
 end
 local closed0 = UM.OnClosed
 function UM.OnClosed(view)
