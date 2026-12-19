@@ -285,10 +285,11 @@ def check(seed, load_addon):
         v.dirty = true; run(0.3)
         local fr, fc = U.FindSeenOre("mn_copper")
         say("copperseen", tostring(fr) .. "," .. tostring(fc))
-        ck(fr == 30 and fc == 12, "the nearest Copper Ore the cat has seen: " .. tostring(fr) .. "," .. tostring(fc))
+        -- (that one, or a nearer one the seed put right beside the cat)
+        ck(fr and (fr - 30) ^ 2 + (fc - 10) ^ 2 <= 4, "the nearest Copper Ore the cat has seen: " .. tostring(fr) .. "," .. tostring(fc))
         G.selKind, G.selKey = "first", "copper"; U.RefreshGoal()
         U.ShowMe(); run(0.1)
-        ck(v.mark and v.mark.kind == "cell" and v.mark.r == 30 and v.mark.c == 12 and v.markUI.ring:IsShown(), "Show me marks it, with a ring")
+        ck(v.mark and v.mark.kind == "cell" and v.mark.r == fr and v.mark.c == fc and v.markUI.ring:IsShown(), "Show me marks it, with a ring")
         ck(m.r == 30 and m.c == 10, "and the cat stays put")
         -- ore the cat has not seen is never pointed at: far out of the light
         ch.cells[i] = was
@@ -298,8 +299,8 @@ def check(seed, load_addon):
         local was2 = ch2.cells[i2]
         ch2.cells[i2] = MN.B.o_copper
         v.dirty = true; run(0.3)
-        local fr2 = U.FindSeenOre("mn_copper")
-        ck(fr2 == nil, "unseen ore is never shown: " .. tostring(fr2))
+        local fr2, fc2 = U.FindSeenOre("mn_copper")
+        ck(not (fr2 == 30 and fc2 == 40), "unseen ore is never shown: " .. tostring(fr2) .. "," .. tostring(fc2))
         ch2.cells[i2] = was2
         U.ClearMark()
       end

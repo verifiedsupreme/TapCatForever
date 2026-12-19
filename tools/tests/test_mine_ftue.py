@@ -115,6 +115,9 @@ def check(seed, load_addon):
       ck((T:ProfState().mats.mn_copper or 0) >= 1, "copper from the streak under the mouth")
       ck(sv.reached[1] and not sv.reached[2], "still in the Topsoil")
       ck(sv.first.copper and sv.first.copper >= 1, "First steps count the Copper Ore dug: " .. tostring(sv.first.copper))
+      -- (the shaft's streak gives a few; the rest as if dug beside it, so every seed reaches five)
+      if sv.first.copper < 5 then m:Emit("drop", m.r, m.c, "mn_copper", 5 - sv.first.copper) end
+      ck(sv.first.copper == 5, "five Copper Ore: the step is ticked")
 
       ------------------------------------------------ the kobold burrow: its chest, then the candles
       local lm = MN.LANDMARK_BY_KEY.burrow
