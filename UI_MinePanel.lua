@@ -819,6 +819,11 @@ function UM.PickTip(tt)
   tt:AddLine("The rock of this layer, top to bottom:", 1, 1, 1, true)
   tt:AddLine(here, 0.44, 0.88, 0.44)
   tt:AddLine(below, 0.75, 0.75, 0.75)
+  -- (1.9.1, M6) the Mining family's tie with the mine (Miner:SwingTime)
+  if TCF.MainProf and TCF:MainProf() == "mining" then
+    local cl = TCF.CLASS_BY_KEY and TCF.CLASS_BY_KEY[TCF.db.class]
+    tt:AddLine(string.format("Your %s swings 10%% faster here, as Warriors and Paladins do: a swing takes %.2f s.", cl and cl.name or "cat", m:SwingTime()), 0.45, 1, 0.45, true)
+  end
   tt:AddLine("A better pick takes fewer swings. Click to see your pick at Gilly's stall up top: its Whetstone, this layer's Mastery and what comes next.", 0.6, 0.8, 1, true)
 end
 
@@ -1495,12 +1500,23 @@ function TCF.UI.MineHeader(page, win, anchor)
   local ic = btn:CreateTexture(nil, "OVERLAY", nil, 2); ic:SetSize(11, 11); ic:SetPoint("CENTER", plank, "CENTER", 0, 1)
   ic:SetTexture(TCF.Icon("INV_Pick_02")); ic:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  -- (1.9.1, M6) the town bonus on the picture's corner, once the camp is a Hamlet: "+2%"
+  local bb = btn:CreateTexture(nil, "ARTWORK", nil, 7); bb:SetColorTexture(0, 0, 0, 0.72)
+  bb:SetPoint("BOTTOMRIGHT", 0, 0); bb:SetSize(25, 11)
+  local bt = U.Text(btn, "GameFontNormalSmall", "", "RIGHT"); bt:SetPoint("BOTTOMRIGHT", -1, 0)
+  if bt.SetFont then bt:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 8, "OUTLINE") end
+  bt:SetTextColor(0.45, 1, 0.45)
+  bb:Hide(); bt:Hide()
+  page.mineBonusBg, page.mineBonus = bb, bt
   btn:SetScript("OnClick", function() TCF:PlaySound("click"); UM.Open() end)
   U.Tip(btn, function(tt)
     tt:AddLine("The Fargodeep Claim", 1, 0.82, 0)
     tt:AddLine("Your account's own mine under Elwynn Forest. Click a block to dig it, hold to keep digging. Every cat can dig, whatever its profession, and every tunnel stays dug.", 1, 1, 1, true)
     tt:AddLine("The picture is your camp by the mine mouth, as you have built it.", 1, 1, 1, true)
     local sv = type(TCF.db.mine) == "table" and TCF.db.mine or nil
+    -- (1.9.1, M6) the town bonus: what it gives now and next
+    tt:AddLine(UM.TownBonusTip(sv), 0.45, 1, 0.45, true)
+    tt:AddLine("Its goods go into recipes with the pick badge, daily quests, the weekly Claim Foreman, Weekly Commissions and guild work orders. Warriors and Paladins dig 10% faster there.", 1, 1, 1, true)
     if sv and sv.stats and (sv.stats.deepest or -1) >= 0 then
       tt:AddLine(string.format("Deepest so far: row %s. Blocks dug: %s.", TCF.Commas(max(0, sv.stats.deepest)), TCF.Commas(sv.stats.blocks or 0)), 0.8, 0.8, 0.8, true)
     end
@@ -1511,9 +1527,24 @@ function TCF.UI.MineHeader(page, win, anchor)
   page.mineRefresh = function()
     -- the camp as it stands (a save from before the camp, or with a level it doesn't have, is repaired once)
     pic:Refresh(type(TCF.db.mine) == "table" and TCF:MineState() or NO_CAMP)
+    local b = TCF:MineTownBonus()
+    if b > 0 then
+      if page.mineBonusN ~= b then page.mineBonusN = b; bt:SetText(string.format("+%d%%", b)) end
+      bb:Show(); bt:Show()
+    else bb:Hide(); bt:Hide() end
     UM.HeaderFit(page)
   end
   return btn
+end
+-- (1.9.1, M6) the town bonus for the camp sign's tooltip: "Town bonus: your Hamlet gives every cat's professions +1% Trade
+-- Gold. Next, Claim Town: +2%." (sv: the account's db.mine, nil before any mine)
+function UM.TownBonusTip(sv)
+  local st = type(sv) == "table" and MN.TownStage(sv) or 1
+  if st <= 1 then
+    return string.format("Town bonus: as your camp grows into a town, every cat's professions earn more Trade Gold, from +%d%% for a %s up to +%d%% for a %s.",
+      MN.TOWN[2].bonus, MN.TOWN[2].name, MN.TOWN[#MN.TOWN].bonus, MN.TOWN[#MN.TOWN].name)
+  end
+  return "Town bonus: " .. MN.TownBonusLine(sv):gsub("^Your", "your", 1)
 end
 -- (M5 review) the header row: the profession's name (from x 200), Help, Bag, the Monument and the sign run
 -- left to right, and the gold amount is right-aligned at the page's right edge. With a long name
