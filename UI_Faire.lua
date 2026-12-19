@@ -734,6 +734,7 @@ local function buildPicker(v, p)
   local Tip = U.Tip
   local pk = N.Plush(p, 336, 214, {})
   pk:SetPoint("TOPLEFT", 12, -4)
+  pk.over = true   -- (it opens over the tent on purpose)
   level(pk, p, 40)
   pk:EnableMouse(true)
   pk:Hide()

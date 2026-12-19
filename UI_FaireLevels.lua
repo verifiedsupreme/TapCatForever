@@ -50,6 +50,7 @@ function TCF.UI.FaireRaiseDialog(v, p)
   local N = TCF.UI.Night
   local dlg = N.Plush(p, 536, 362, { glow = GOLD, glowA = 0.2 })
   dlg:SetPoint("TOPLEFT", 12, -2)
+  dlg.over = true   -- (it opens over the Album's rows on purpose)
   if dlg.SetFrameLevel and p.GetFrameLevel then pcall(dlg.SetFrameLevel, dlg, (p:GetFrameLevel() or 1) + 30) end
   dlg:EnableMouse(true)
   dlg:Hide()
