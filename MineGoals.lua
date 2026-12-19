@@ -337,6 +337,7 @@ local function step(kind, key, text, have, need, where, done)
   if done == nil then done = need ~= nil and have ~= nil and have >= need end
   s.done = done
   s.inter = nil
+  s.short = nil   -- (a good's step) its line without the verb, for a row with little room (UI_MineGoals.lua)
   return s
 end
 local NEEDS, KEYS = {}, {}
@@ -416,6 +417,7 @@ function MN.GoalSteps(T, sv)
           s = step("dig", key, "Dig " .. plain(key, need), have, need, MN.GoodWhereShort(key))
         end
         s.inter = cost[key] == nil and made ~= nil or nil
+        s.short = plain(key, need)
       end
     end
   end

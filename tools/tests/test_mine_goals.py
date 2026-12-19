@@ -231,6 +231,15 @@ def check(seed, load_addon):
       v.panelDirty = true; run(0.1)
       ck(G.title:GetText() == "First steps (0 of 6)" and G.label:GetText() == "A NEW MINE", "the goal card: First steps: " .. tostring(G.title:GetText()))
       ck(G.cur and G.cur.key == "dig" and G.rows[1].hl:IsShown() and not G.rows[2].hl:IsShown(), "the first step is lit")
+      -- (M5 review) each step's line has room to spare beside its count
+      for i = 1, 6 do
+        local gr = G.rows[i]
+        local tw = gr.textW or 0
+        local need = U.EstW(gr.text:GetText() or "", U.SMALL) + 12
+        local ct = gr.count:GetText() or ""
+        local right = ct == "" and 194 or (194 - U.EstW(ct, U.SMALL) - 8)
+        ck(tw >= need and 14 + tw <= right, "step " .. i .. " has room beside its count: " .. tostring(gr.text:GetText()) .. " " .. tw .. " / " .. need .. ", count " .. ct)
+      end
       ck(not G.act:IsShown(), "no button until the Clay Furnace's goods are in hand")
       -- a click lights another step
       G.rows[3].scripts.OnClick(G.rows[3])
@@ -461,12 +470,58 @@ def check(seed, load_addon):
         ck(T:TestBoost("minemakeopen") and v.campShown and v.camp.mode == "make", "boost: the Make list")
         U.CloseCamp()
       end
+      -- (M5 review) every goal on the road, a Deep's long names and four-figure counts too: each row's line and count
+      -- fit side by side (a long line drops its verb, then both go a size smaller)
+      do
+        local up0, camp0, first0 = sv.up.pick, {}, sv.first
+        for k, n in pairs(sv.camp) do camp0[k] = n end
+        sv.first = { done = true }
+        sv.up.pick = 1
+        for k in pairs(sv.camp) do sv.camp[k] = (k == "home") and 1 or 0 end
+        local seen, small9 = 0, 0
+        -- (the game's numbers have commas: "2,070 / 2,070")
+        local bul0 = BreakUpLargeNumbers
+        BreakUpLargeNumbers = function(x)
+          local t, k = tostring(x)
+          repeat t, k = t:gsub("^(-?%d+)(%d%d%d)", "%1,%2") until k == 0
+          return t
+        end
+        for _ = 1, 32 do
+          local name, _, kind, pkey, steps, n = MN.GoalSteps(T, sv)
+          if not kind then break end
+          for i = 1, n do if steps[i].need then mats()[steps[i].key or "x"] = steps[i].need end end
+          T:ProfState().gold = 1e9
+          v.panelDirty = true; U.RefreshGoal()
+          for i, gr in ipairs(G.rows) do
+            if gr:IsShown() and not gr.more and gr.step then
+              seen = seen + 1
+              local sc = (gr.size or 10) / 12
+              if gr.size == 9 then small9 = small9 + 1 end
+              local ct = gr.count:GetText() or ""
+              local cw = U.EstW(ct, sc)
+              local tw = gr.textW or 0
+              local right = ct == "" and 194 or (194 - cw - 8)
+              ck(U.EstW(gr.text:GetText() or "", sc) <= tw - 6 and 14 + tw <= right,
+                name .. ": a row's line and count fit: " .. tostring(gr.text:GetText()) .. " | " .. ct .. " (" .. string.format("%.0f / %.0f", U.EstW(gr.text:GetText() or "", sc), tw) .. ")")
+            end
+          end
+          local def = MN.PROJECTS[pkey]
+          if kind == "pick" then sv.up.pick = def.pick else sv.camp[def.b.key] = def.lvl end
+        end
+        BreakUpLargeNumbers = bul0
+        say("fitrows", seen .. " rows, " .. small9 .. " a size smaller")
+        ck(seen > 60, "the rows of every goal were measured: " .. seen)
+        clear()
+        sv.up.pick, sv.first = up0, first0
+        for k in pairs(sv.camp) do sv.camp[k] = camp0[k] or 0 end
+        v.panelDirty = true; U.RefreshGoal()
+      end
       v:Close()
       if #fails > 0 then return table.concat(fails, "\n") end
       return "ok\n" .. table.concat(_out, "\n")
     '''.replace("SEEDVAL", str(seed)))
     assert r.startswith("ok\n"), "mine goals:\n" + str(r)
-    if os.environ.get("MINE_GOALS_SHOW"): print("\n".join(l for l in r.split("\n") if l.split("\t")[0] in ("readout", "garbage", "copperseen")))
+    if os.environ.get("MINE_GOALS_SHOW"): print("\n".join(l for l in r.split("\n") if l.split("\t")[0] in ("readout", "garbage", "copperseen", "fitrows")))
     rows = [ln.split("\t", 1) for ln in r.split("\n")[1:]]
     seen = set()
     for kind, t in rows:

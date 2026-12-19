@@ -59,7 +59,8 @@ local function edgeAlpha(t, a) for i = 1, 4 do t[i]:SetAlpha(a) end end
 
 UM.GOAL_W, UM.GOAL_H = 206, 210
 UM.GOAL_ROWS, UM.GOAL_ROW_H = 6, 24
-UM.GOAL_TEXT_W = 120      -- a step's line (the small font), before its count (62 px, right-aligned: they never meet)
+UM.GOAL_TEXT_W = 120      -- a step's line (the small font) beside the usual count (62 px, right-aligned: they never meet);
+                          -- UM.RefreshGoal gives it the room its count leaves
 UM.GOAL_WHERE_W = 182     -- a step's where line (8 px)
 UM.GOAL_SUB_W = 160       -- the line under the goal's name (9 px), right of the picture (168 px, a little kept spare)
 
@@ -214,10 +215,27 @@ function UM.RefreshGoal()
     local s = i <= nv and vis[i] or nil
     r.step, r.more = s, nil
     if s then
-      setText(r.text, s.text)
-      setText(r.count, s.done and (s.need and stepCount(s) or "done") or stepCount(s))
-      -- a step with no count has the row's whole width for its line
-      r.text:SetWidth((s.need or s.done) and UM.GOAL_TEXT_W or 178)
+      local cnt = s.done and (s.need and stepCount(s) or "done") or stepCount(s)
+      -- (M5 review) a step with no count has the row's whole width for its line; one with a count has all but the
+      -- count's room. A line too long for it drops its verb ("Crystalline Bars III"), and if that is still too long
+      -- the line and its count are a size smaller (a Deep's goods: "2,070 / 2,070" beside a long name)
+      local line, tw, size = s.text, 178, 10
+      if s.need or s.done then
+        local est = UM.EstW
+        local cw = est(cnt, UM.SMALL)
+        tw = 178 - cw - 10
+        if est(line, UM.SMALL) > tw - 6 and s.short then line = s.short end
+        if est(line, UM.SMALL) > tw - 6 then
+          size = 9
+          cw = est(cnt, 9 / 12)
+          tw = 178 - cw - 10
+        end
+        r.count:SetWidth(max(62, ceil(cw) + 10))
+      end
+      if r.size ~= size then small(r.text, size); small(r.count, size); r.size = size end
+      setText(r.text, line)
+      setText(r.count, cnt)
+      r.text:SetWidth(tw); r.textW = tw
       setText(r.where, UM.FitWhere(s.where, UM.GOAL_WHERE_W, 8 / 12))
       local frac = s.need and s.need > 0 and min(1, (s.have or 0) / s.need) or (s.done and 1 or 0)
       local showBar = s.need ~= nil
@@ -238,6 +256,8 @@ function UM.RefreshGoal()
       r:Show()
     elseif i == nv + 1 and more > 0 then
       r.more = true
+      if r.size ~= 10 then small(r.text, 10); small(r.count, 10); r.size = 10 end
+      r.text:SetWidth(178); r.textW = 178
       setText(r.text, string.format("%d more %s", more, more == 1 and "step" or "steps"))
       setText(r.count, "")
       setText(r.where, "All goals shows every step.")
