@@ -469,11 +469,11 @@ Gold as well as dug goods, and Gilly hires out diggers who dig and haul while yo
   digs there, a Deep's own goods too. Worked out as averages with the parts carried over (`frac`), so it is the same every time.
 - **How fast.** A quarter of the pick's power (`MN.DIG.SHARE`, the pick with its Whetstone): each digger swings
   `ceil(H / power)` times at 2.5 s (rock and ore weighed by their share), then carries the goods to the cart, 90 s a trip
-  (`MN.DIG.CARRY`), both divided by the Faster rank's speed (1, 1.2, 1.35, 1.5). So the crew digs a few blocks a minute
-  whatever the rock: 8 diggers with every upgrade at most 7.8 blocks a minute (soft old rock the most), against the cat's 20
+  (`MN.DIG.CARRY`), both divided by the Faster rank's speed (1, 1.2, 1.35, 1.5; M8: 1, 1.1, 1.2, 1.3). So the crew digs a few blocks a minute
+  whatever the rock: 8 diggers with every upgrade at most 7.8 blocks a minute (M8: 6.75) (soft old rock the most), against the cat's 20
   to 120.
 - **When.** By the clock (`TCF.ProfNow`, like the profession spots): while you play, while you play another cat and while you
-  are away, at most 24 hours at once (`MN.DIG.AWAY_MAX`), **one cartload a day**: their cart holds 1, 2, 3 or 4 hours of their
+  are away, at most 24 hours at once (`MN.DIG.AWAY_MAX`), **one cartload a day**: their cart holds 1, 2, 3 or 4 hours (M8: 30 minutes, 1, 1.5 or 2 hours) of their
   work (the Bigger cart rank), they stop when it is full, and in each of their days they dig at most that much however often the
   haul is taken (`d.dayT`, `d.dayW`; `MN.DigDayLeft`). Their day starts when they first work after the last one ended and lasts
   24 hours (`MN.DIG.DAY`); a stretch away that runs past its end starts the next day there. A clock that went back counts nothing
@@ -513,7 +513,9 @@ costs (it goes up to hand in only when it has the gold), and with diggers buys d
 goal's and the upgrades' next ranks' gold (cheapest first), sends them to the layer where they dig the most of what its goal is
 short of, and takes their haul on each visit to Gilly. `--nodiggers`; `--away H --session S` for H hours away after every S
 active hours. (After the M4 review: one cartload a day, the 1 to 4 hour cart, the 90 s trip, Faster to 1.5 and the costs sized
-against a day of income.)
+against a day of income.) (M8: this bot looked at its diggers only when it handed in a goal, so it bought Deeper ranks late and its
+crew stayed in shallow layers. A bot that looks on every visit to Gilly, as a player does, measured much more: see M8, which
+changed the cart and Faster.)
 
 | Active hours to | no diggers | play only | 2 h a day | 1 h a day | 40 min a day | 30 min a day | 4 x 30 min a day |
 |---|---|---|---|---|---|---|---|
@@ -597,7 +599,7 @@ builder's runs (the gold costs, no diggers).
   short of gold, NEXT with gold, the camp card and the cart on the grass.
 
 ### Needs your OK
-- **The diggers' pace**: one cartload a day, a 1 to 4 hour cart; the Magmaforged Pick 9 to 18% sooner. Knobs if you want more:
+- **The diggers' pace** (M8 measured it again with a bot that buys Deeper as soon as it can, and changed it: see M8): one cartload a day, a 1 to 4 hour cart; the Magmaforged Pick 9 to 18% sooner. Knobs if you want more:
   `MN.DIG.CART_HOURS` (a 6-hour top rank gave 30% for the 30-minute player) and `MN.DIG.CARRY`.
 - **A bot that only plays** gets almost nothing from them (two cartloads in two days of the clock): they are for time away.
 - **The goods of builds and upgrades did not shrink** with the gold added ("Trade Gold plus some dug goods"): smaller goods would
@@ -1025,6 +1027,163 @@ profession" and chose option (a), decision 4. 1.9.0's ladders were free and unli
   its TapCoins (`TCF.GroupExpRewards`). The game is unchanged.
 - **Rope and Rawhide Ladders looked alike** at play size (both pale rails). The Rawhide Ladder has dark poles and pale rungs now.
 
+## M8: the balance and integration pass
+
+`tools/mine_sim.py` with everything in: the Trade Gold costs, the diggers, the cat's own ladders and the town bonus. A Mage, the
+typical player (0.85), seeds 1 to 3, 150 active hours a run.
+
+### What the bot does now (`tools/mine_sim.py`)
+- **First steps**: it places a candle once it has one (the burrow's chest gives ten) and goes up with Go up (Gilly's stall)
+  instead of the old Go to camp, so all six steps finish. The log has each step and "first steps done".
+- **The town**: at each visit to Gilly it makes decor for the next stage that asks for it, the cheapest piece the Bag pays for
+  over the next goal, from mine goods only (no herbs or fish), so the bot's town grows as a player's would (it made Display
+  Cases from its Old Curios). `--notown` turns it off. The log has each stage; the run prints when each came and what the
+  bonus added to the spots' Trade Gold.
+- **The diggers on every visit**: it takes the haul and buys upgrades whenever it is at Gilly's, not only when it hands in a goal
+  (her page is right there on every visit). Every purchase is in the log ("digger hire 3") and counts as something finished.
+- **Waits on Trade Gold**: the time a goal's goods were all there but its gold was not (none in any run: the bot's income
+  runs while it plays and its spending keeps a reserve for the next goal).
+- New report parts: the first hour (everything that finished, the Mastery ranks, the waits), the mine against by-hand
+  gathering with the diggers' share, and the town bonus with Renown.
+- A pace check while tuning: `MINE_SIM_PRE="TapCatForever.MINE.DIG.CART_HOURS = {...}"` runs the bot on other numbers without
+  editing the game.
+
+### The diggers were much too strong (changed)
+With the bot looking at its diggers on every visit, it buys each Deeper rank as soon as it reaches a layer (cheap, and on the
+page), so the crew digs the next pick's own goods in the deepest layer. With the M4 numbers (a 1 to 4 hour cart, Faster to
+1.5) the 40-minutes-a-day player dug 61% more blocks with its crew than by itself and got the Magmaforged Pick 54% sooner
+(the Deep picks 58 to 69%), against the 9 to 18% M4 measured with a bot that bought late. Capping the crew at the pick's home
+layer did not help (they dug the home stone the picks also take: the Magmaforged Pick still 50% sooner). What was built (`MN.DIG`):
+- **The cart holds 30 minutes, 1, 1.5 or 2 hours** of their digging (was 1, 2, 3, 4), one cartload a day as before.
+- **Faster: 1.1, 1.2, 1.3** times (was 1.2, 1.35, 1.5).
+- The costs, the 8 diggers, the 90 s trip, a quarter of the pick's power and Deeper are unchanged. Gilly's page and the
+  tooltips read the numbers ("It holds 30 minutes of their digging", "Their day's cartload: 1 hour of digging (now 30
+  minutes)", "1.1 times as fast"); the Bigger cart's tooltip says "more of their digging" (it said "more hours").
+- Tried on the way (40 minutes a day, seed 1, to 50 to 60 hours, the Shadowforge Pick to the Crystal Pick): the half cart
+  alone 25 to 33% sooner (30 minutes a day 30 to 36%), the half cart with Faster to 1.3 16 to 23% (built), a 30 minute to 1.5
+  hour cart with the old Faster 11 to 17%.
+- A crew's best minute now sells for 0.203 x income (was 0.234; every digger and upgrade in a one-swing old Deep with a late
+  Deep pick), so with the
+  cat's own worst minute (8.14 x) a minute stays under by-hand gathering: 8.34 x against 8.4. At most 6.75 blocks a minute
+  (was 7.8).
+
+### The pace to each pick
+Active hours, the mean of the seeds; in brackets how much sooner than playing only (its hours / these hours - 1).
+
+| Active hours to | play only (3 seeds) | 40 min a day, M7's crew (3) | 40 min a day, built (3) | 30 min a day, built (1) |
+|---|---|---|---|---|
+| First steps done | 0.2 (14 min) | 0.2 | 0.2 | 0.2 |
+| Miner's Pick | 0.5 (32 min) | 0.5 | 0.5 | 0.5 |
+| Tunneler's Pick | 5.3 | 4.9 (8%) | 5.1 (3%) | 5.1 (4%) |
+| Dwarven Pick | 12.4 | 10.2 (21%) | 10.8 (14%) | 10.7 (16%) |
+| Titan-Forged Pick | 20.2 | 15.0 (34%) | 16.8 (20%) | 16.0 (26%) |
+| Shadowforge Pick | 29.9 | 19.7 (52%) | 25.4 (18%) | 23.1 (30%) |
+| Magmaforged Pick | 42.2 | 27.5 (54%) | 35.4 (19%) | 32.4 (30%) |
+| Core Splitter | 53.6 | 34.9 (54%) | 43.5 (23%) | 41.0 (31%) |
+| Crystal Pick (Deep 2) | 65.3 | 41.4 (58%) | 52.1 (25%) | 48.2 (35%) |
+| Rift Pick (Deep 5) | 83.9 | 51.0 (65%) | 64.9 (29%) | 62.0 (35%) |
+| Earthen Pick III (Deep 14) | 143.9 | 86.3 (67%) | 112.3 (28%) | 106.8 (35%) |
+
+- Playing only, the pace is as in 1.9.0 and M4 to M7 (the Shadowforge Pick at 29.9 h, day 45 at 40 minutes a day): the gold
+  costs, ladders, decor and town change nothing, and the crew adds 2% (one cartload a day of the clock).
+- 40 minutes a day (the 1.9.0 notes' typical player): the Shadowforge Pick on day 39, the Magmaforged Pick on day 54, a Deep
+  pick every 4 to 6 active hours (6 to 9 days) instead of 6 to 7 hours. The diggers dig 24 to 27% as many blocks as the cat,
+  and they are 18 to 29% sooner overall, more in the Deeps where Deeper keeps them on the pick's own goods.
+- 30 minutes a day: 30% sooner at the Shadowforge and Magmaforged Picks, 35 to 37% in the Deeps (see Needs your OK).
+- The 40-minute player's crew: the first digger at 28 to 37 active minutes; at the start of day 2's session four more diggers,
+  two Bigger cart ranks and the first Faster at once (a day of the cat's income); the sixth to eighth and the rest by day 8 (5
+  active hours). From then on a Deeper rank every time the account reaches a new layer: 28 or 29 in 150 hours, the last ones 12
+  hours of income each. In all the crew took about 1.33 million seconds of income (about 15 days), the camp and the upgrades
+  about 450,000.
+
+### The waits between things finishing
+Builds, picks, upgrade ranks, Forge Stars, new layers, Mastery ranks, decor and digger purchases.
+
+| | to the Shadowforge Pick: median, 9 in 10 under, longest | after it |
+|---|---|---|
+| play only | 6 min, 27 to 28, 49 to 72 | 10 min, 27, 56 to 64 |
+| 40 min a day, built | 5 min, 25 to 27, 44 to 51 | 8 min, 21 to 23, 42 to 48 |
+
+- The longest waits are where they were in 1.9.0: the end of the Titan-Forged Pick's stretch in Blackrock Depths (Mastery ranks
+  about an hour apart there) and the Molten Core before the Core Splitter. With the crew they are under 52 minutes.
+- No run ever waited on Trade Gold: the goods are what pace every build and upgrade, the gold rides along.
+
+### The first hour (a new mine)
+Every seed: First steps' dig, Copper Ore, the burrow's chest and a candle in the first 2 minutes; the Clay Furnace and so First
+steps done (1,000 TapCoins) at 13 to 15 minutes; the Miner's Pick at 28 to 38 minutes; the Kiln at 35 to 42, the Mason's Bench
+at 39 to 46, the first Strong Haft or Helmet Lamp rank at 42 to 55, the Timber Cabin and with it a Hamlet (+1%) at 57 to 61
+minutes. 7 to 10 Mastery ranks, about one every 7 minutes, and a curio about every 3 minutes on top. Something finishes every
+0.6 to 1.4 minutes at the median; the longest gap is 7 to 13 minutes (digging the Clay Furnace's goods, curios and a Mastery rank
+in between). With income from the cat's spots, the first digger comes at 28 to 37 minutes.
+
+**A cat with no income of its own.** The bot's cat earns the floor (2 Trade Gold a second) while it plays, as a cat with a
+gathering spot or two does. A brand-new cat that has only dug earns nothing: its goods sold to Gilly come to about 100 Trade Gold
+by the Kiln (they are worth 0.02 to 0.03 x income early on), and the Kiln takes 240 (120 s at the floor). So such a cat meets its
+first gold cost at the Kiln, about 35 minutes in. The goal card's Trade Gold step already said "From your professions' spots and
+Gilly's sales", but the hand-in's line and the tooltips said "about 2 minutes of this cat's income", which was not true for it.
+Now, while the cat's spots earn nothing (`TCF:MineEarnsGold`):
+- the hand-in's line: "Everything is in but the Trade Gold: 240. This cat has 37. Your professions' spots earn it." (one line,
+  under the 504 px status strip);
+- the camp card's tooltip: "Trade Gold: 240. Paid when the last goods are in. This cat has 37. Your professions' gathering spots
+  earn it, and Gilly buys your goods." and a digger's: "1.80K Trade Gold. Your professions' gathering spots earn it, and Gilly
+  buys your goods.";
+- the NEXT tooltip, Gilly's and Your pick's upgrade rows and the goal card's say "from your professions' gathering spots" where
+  they said "about 2 minutes of this cat's income" (`TCF:MineGoldSource`).
+A cat with any spot income reads exactly what it did.
+
+### Selling against by-hand gathering
+- What the cat digs sells for 0.03 x income an active second with the first picks, 0.07 to 0.3 with the Tunneler's to the
+  Titan-Forged Pick, 0.56 with the Shadowforge Pick, 0.9 with the Magmaforged Pick and 1.2 to 1.4 in the Deeps: 0.95 x over a
+  150-hour run playing only (11% of by-hand gathering's 8.4 x), 1.04 x for the 40-minute player (its picks come sooner).
+- The diggers' haul: 0.010 x an active second playing only (1% of the mine's goods), 0.135 to 0.148 x at 40 minutes a day (11
+  to 12%), 0.159 x at 30 minutes (offline work, like the profession spots'). A day's cartload at the top is about 2 hours of
+  crew work, so about 1,500 seconds of income a day at the very most: under 2% of what a cat's spots earn in a day.
+- The ceiling: the cat's own worst minute 8.14 x (1.9.0, a Warrior with everything in a one-swing Deep) plus the crew's best
+  0.203 x is 8.34 x, under 8.4 x. Gilly's prices did not change.
+
+### The town bonus
+| | Hamlet (+1%) | Claim Town (+2%) | Boomtown (+3%) | Deep City (+5%) |
+|---|---|---|---|---|
+| play only | 57 to 61 min | 13.2 to 13.9 h | 31.7 to 32.0 h | 73 to 79 h |
+| 40 min a day | 57 to 61 min | 11.6 to 12.0 h | 26.9 to 27.6 h | 57 to 62 h |
+
+- What waits: the Claim Town for the Stone Lodge and the Dwarven Forge (its 6 decor come along), the Boomtown for the Deep Anvil
+  and 12 decor, the Deep City for Deep 5. At 40 minutes a day that is day 2, day 18, day 41 and day 89.
+- Over a 150-hour run the bonus added 3.6 to 3.7% to the spots' Trade Gold playing only and 3.9 to 4.0% at 40 minutes a day.
+  Renown at a sale grows with the square root of the run's Trade Gold below the knee and its fourth root past it: +1.8 to 2.0%
+  and +0.9 to 1.0% over such a run, +2.47% and +1.23% at the full +5%. The Monument gives 1% a tier on the same scale, and the
+  mine's own sales never have the bonus, so nothing feeds itself.
+
+### Tuned, and left alone
+- **Changed**: the diggers' cart and Faster (above); the gold wording for a cat with no income (above).
+- **Left alone, measured fine**: the gold costs of the camp and the upgrades (never waited on); the digger costs (the climb is
+  over by day 8 at 40 minutes a day, then a Deeper rank per new layer: something to buy whenever the cat goes deeper); First
+  steps and the first hour (something every minute or two, nothing longer than 13 minutes); the ladders (about 105 Linen Cloth
+  an active hour); the town stages and the bonus; Gilly's prices.
+
+### Tests and tools
+- `test_mine_diggers`: the hand-in's line and `TCF:MineGoldSource` for a cat whose spots earn nothing (where the gold comes
+  from, no "income") and for one with income (how long); the cart's line through the day uses a cart of an hour (the first now
+  holds 30 minutes). The selling ceiling check (under 0.25 x, and 8.14 x plus the crew under 8.4 x) holds at 0.203.
+- `tools/mine_sim.py` (above).
+- No new system, so no new boosts or day resets; the diggers' boosts and New day are as in M4.
+- Renders, normal and compact (`scratchpad/mm8/win.py`, `scratchpad/mm8/out/`): a new cat short of the Kiln's gold (the camp
+  card, the status line, the tooltip), a cat with income (the tooltip as before), the diggers' page for a new cat (the Hire
+  tooltip), with two diggers (the 30-minute cart, Faster's 1.1, the Bigger cart's tooltip) and with every upgrade (2 hours,
+  1.3 times).
+- The full harness exits 0 (below).
+
+### Needs your OK
+- **The diggers' share**: 18 to 29% sooner at 40 minutes a day, 30 to 37% at 30 minutes a day (the 30-minute player is over the
+  20 to 30% you asked for in the Deeps). One knob: the top cart (`MN.DIG.CART_HOURS[4]`, 2 hours). 1.5 hours takes a quarter off
+  their best day (a 30 minute to 1.5 hour cart with the old Faster measured 11 to 17% at 40 minutes a day).
+- **The digger climb is short for a player who puts all of a cat's income into it**: the eighth digger by day 8 at 40 minutes a
+  day, then only Deeper. A player who also spends on professions takes longer. `MN.DIG.HIRE_GROW` 2.5 (from 2) would put the
+  eighth digger around day 20.
+- **A cat with no spots yet** meets its first gold cost at the Kiln (about 35 minutes in) and is now told its professions earn
+  it. If you would rather a new player never needs the professions for the first hour, the Kiln and the Mason's Bench could take
+  no gold, like the Clay Furnace.
+
 ## For players (1.9.1 What's new)
 
 - **The mine's background moves with you now.** Walk left or right and the far hills over Elwynn drift slowly behind
@@ -1063,7 +1222,7 @@ profession" and chose option (a), decision 4. 1.9.0's ladders were free and unli
   Whetstone, the Helmet Lamp and the Strong Haft, now take some Trade Gold as well as their goods. The price follows your cat's
   income, so it is always a few minutes to a couple of hours of it, and it is paid when the last goods are in. Picks and decor
   still take goods only. The price shows on every button's row, and a button says Build or Make only when you have the goods and
-  the Trade Gold.
+  the Trade Gold. If your cat's professions do not earn Trade Gold yet, the price says that its gathering spots earn it.
 - **A goal card, always on.** The side panel's top shows your goal and its steps, down to the ore: what to dig, where each good
   is found, what to smelt and where to finish it, with how far along you are. Click a step, then Show me marks the way on the
   playfield: the nearest ore of its kind you have seen, the layer it is found in, or the button to press. It never moves your
