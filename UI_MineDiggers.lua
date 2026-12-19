@@ -133,7 +133,9 @@ local function digRow(parent, i, kind)
   local bg = r:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.04 or 0.08)
   r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(24, 24); r.icon:SetPoint("LEFT", 3, 0); r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   r.icon:SetTexture(TCF.Icon(UM.DIG_ICON[kind]))
-  r.name = U.Text(r, "GameFontNormalSmall", "", "LEFT"); r.name:SetPoint("TOPLEFT", 32, -3); r.name:SetWidth(370); oneLine(r.name)
+  r.name = U.Text(r, "GameFontNormalSmall", "", "LEFT"); r.name:SetPoint("TOPLEFT", 32, -3); r.name:SetWidth(250); oneLine(r.name)
+  -- its Trade Gold, at the right of the name line (white when this cat has it, red when short)
+  r.cost = U.Text(r, "GameFontHighlightSmall", "", "RIGHT"); r.cost:SetPoint("TOPRIGHT", -96, -3); r.cost:SetWidth(120); oneLine(r.cost)
   r.line = U.Text(r, "GameFontHighlightSmall", "", "LEFT"); r.line:SetPoint("TOPLEFT", 32, -16); r.line:SetWidth(370); oneLine(r.line); small(r.line, 9)
   r.btn = U.Button(r, UM.DIG_BTN[kind], 84, 20, function() UM.DigBuy(r) end); r.btn:SetPoint("RIGHT", -4, 0)
   r.kind = kind
@@ -165,6 +167,7 @@ function UM.BuildGilly(v)
   P.cart:SetTexture(ART .. "camp_build"); tc(P.cart, UM.CAMP_TC.digcart)
   P.heap = box:CreateTexture(nil, "ARTWORK", nil, 1); P.heap:SetSize(92, 92); P.heap:SetPoint("BOTTOM", sky, "BOTTOM", 0, 3)
   P.heap:SetTexture(ART .. "camp_build"); tc(P.heap, UM.CAMP_TC.dighaul)
+  P.box = box
   local x0 = 114
   P.title = U.Text(box, "GameFontNormalLarge", "", "LEFT"); P.title:SetPoint("TOPLEFT", x0, -8); P.title:SetWidth(UM.GILLY_W - x0 - 8); oneLine(P.title)
   P.rate = U.Text(box, "GameFontHighlightSmall", "", "LEFT"); P.rate:SetPoint("TOPLEFT", x0, -28); P.rate:SetWidth(UM.GILLY_W - x0 - 8); oneLine(P.rate)
@@ -217,8 +220,8 @@ function UM.RefreshDiggers()
   local open = MN.DigOpen(sv)
   local d = sv.dig
   local n = d and d.n or 0
-  for _, fs in ipairs({ P.title, P.rate, P.cartLine, P.where, P.tally, P.about, P.upTitle }) do setShown(fs, open) end
-  for _, w in ipairs({ P.bar, P.take, P.prev, P.next, P.cart, P.heap }) do setShown(w, open) end
+  for _, fs in ipairs({ P.tally, P.about, P.upTitle }) do setShown(fs, open) end
+  setShown(P.box, open)
   for _, r in ipairs(P.rows) do setShown(r, open) end
   setShown(P.closed, not open)
   if not open then
@@ -292,8 +295,9 @@ function UM.RefreshDigRow(r, sv)
   end
   setText(r.name, name)
   local cost = ""
-  if why ~= "max" and gold > 0 then cost = string.format("  %s%s Trade Gold|r", have >= gold and "|cffffffff" or "|cffff7a5a", TCF.FormatBig(gold)) end
-  setText(r.line, what .. cost)
+  if why ~= "max" and gold > 0 then cost = string.format("%s%s Trade Gold|r", have >= gold and "|cffffffff" or "|cffff7a5a", TCF.FormatBig(gold)) end
+  setText(r.line, what)
+  setText(r.cost, cost)
   r.gold, r.secs, r.why = gold, secs, why
   setShown(r.btn, why ~= "max")
   r.btn:SetEnabled(why == nil and have >= gold)

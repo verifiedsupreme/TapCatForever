@@ -280,18 +280,18 @@ def check(seed, load_addon):
       ck(MN.DigHaulCount(sv) == 0 and g.status:GetText():find("Took the haul: " .. goodsN, 1, true), "Take the haul from the page: " .. g.status:GetText())
       say("status", g.status:GetText())
       local hire = P.rows[1]
-      ck(hire.kind == "hire" and hire.btn:IsEnabled() and hire.line:GetText():find("Trade Gold", 1, true), "Hire, with its Trade Gold: " .. hire.line:GetText())
+      ck(hire.kind == "hire" and hire.btn:IsEnabled() and hire.cost:GetText():find("Trade Gold", 1, true), "Hire, with its Trade Gold: " .. hire.cost:GetText())
       hire.btn.scripts.OnClick(hire.btn)
       ck(sv.dig.n == 3 and g.status:GetText():find("Gilly hired you a digger", 1, true), "Hire from the page")
       say("status", g.status:GetText())
       st().gold = 0
       U.RefreshGilly()
-      ck(not hire.btn:IsEnabled() and hire.line:GetText():find("|cffff7a5a", 1, true), "short of Trade Gold: the button off, the cost in red")
+      ck(not hire.btn:IsEnabled() and hire.cost:GetText():find("|cffff7a5a", 1, true), "short of Trade Gold: the button off, the cost in red")
       st().gold = 1e9
       U.DigLayerStep(-1)
       ck(MN.DigLayer(sv) == 1 and P.where:GetText():find("Topsoil", 1, true), "the layer arrows: " .. P.where:GetText())
       U.DigLayerStep(1)
-      for _, rr in ipairs(P.rows) do say("uname", rr.name:GetText()); say("uline", rr.line:GetText()) end
+      for _, rr in ipairs(P.rows) do say("uname", rr.name:GetText()); say("uline", rr.line:GetText()); say("cost", rr.cost:GetText()) end
       for _, fs in ipairs({ P.title }) do say("ptitle", fs:GetText()) end
       for _, fs in ipairs({ P.rate, P.cartLine, P.where }) do say("line", fs:GetText()) end
       say("bar", P.bar.text:GetText()); say("tally", P.tally:GetText()); say("about", P.about:GetText())
@@ -307,7 +307,7 @@ def check(seed, load_addon):
       local keep = sv.dig
       sv.dig = nil
       U.RefreshGilly()
-      ck(P.closed:IsShown() and P.closed:GetText():find("Clay Furnace", 1, true) and not P.rows[1]:IsShown(), "closed: when she has diggers")
+      ck(P.closed:IsShown() and P.closed:GetText():find("Clay Furnace", 1, true) and not P.rows[1]:IsShown() and not P.box:IsShown(), "closed: when she has diggers")
       say("closed", P.closed:GetText())
       sv.dig, sv.camp.smelter = keep, 1
       U.CloseGilly()
@@ -339,7 +339,7 @@ def check(seed, load_addon):
     import importlib, sys
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     est = importlib.import_module("test_harness").est_width
-    room = {"uname": (10, 370), "uline": (9, 370), "ptitle": (16, 382), "line": (10, 382), "bar": (10, 286), "tally": (10, 504),
+    room = {"uname": (10, 250), "uline": (9, 370), "cost": (10, 120), "ptitle": (16, 382), "line": (10, 382), "bar": (10, 286), "tally": (10, 504),
             "about": (10, 504 * 3 * 0.92), "sub": (10, 504), "title": (16, 420), "tab": (10, 108), "readout": (10, 628),
             "status": (10, 504), "closed": (12, 420 * 3), "gold": (10, 120), "chat": (12, 1e9)}
     rows = [ln.split("\t", 1) for ln in r.split("\n")[1:] if "\t" in ln]
