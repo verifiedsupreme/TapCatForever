@@ -559,7 +559,7 @@ function UM.PlateFollow()
   local v = UM.v
   local p = v and v.wherePlate
   if not p then return end
-  if v.gillyShown or v.campShown then p:Hide() else p:Show() end
+  if v.gillyShown or v.campShown or v.goalsShown or v.howShown then p:Hide() else p:Show() end
 end
 function UM.GillyTab(key)
   local g = UM.v.gilly
@@ -1055,24 +1055,20 @@ function UM.GillyRowTip(tt, r)
   if not key then return end
   local m = TCF.MAT_BY_KEY[key]
   tt:AddLine(m and m.name or key, 1, 0.82, 0)
-  tt:AddLine(MN.GoodWhere(key) .. ".", 1, 1, 1, true)
+  -- (1.9.1, M5) where it is found, the professions that use it, what it is for and its price (UI_MineGoals.lua)
+  UM.GoodTip(tt, key, true)
+  tt:AddLine(string.format("That is about %s seconds of this cat's income.", TCF.UI.MineSecsText(MN.SellSecs(key, TCF:MineSellPick()))), 0.8, 0.8, 0.8, true)
   if r.askN then
     tt:AddLine(string.format("Sell all leftovers keeps %s of these: your camp, quests, orders or recipes still need them. This row's Sell goes by its Keep.",
       TCF.Commas(r.askN)), 1, 0.6, 0.3, true)
   end
-  local use = TCF.UI.MineBagUseLine and TCF.UI.MineBagUseLine(key)
-  if use then tt:AddLine(use, 0.4, 1, 0.4, true) end
-  tt:AddLine(string.format("Sells for %s Trade Gold each (about %s seconds of this cat's income).", UM.PriceText(TCF.UI.MineSellPreview(key, 1)),
-    TCF.UI.MineSecsText(MN.SellSecs(key, TCF:MineSellPick()))), 1, 0.82, 0.3, true)
-  local waits = TCF.UI.MineSellWaitPick(key)
-  if waits then tt:AddLine(string.format("It sells for more once you make the %s.", waits.name), 1, 0.82, 0.3, true) end
 end
 function UM.GillyUpTip(tt, r)
   local u = r.u
   tt:AddLine(u.name, 1, 0.82, 0)
   if u.key == "whet" then tt:AddLine("Each rank makes your pick 5% stronger. Made at the Mason's Bench from the stone your pick digs for its next pick. It starts again on each new pick.", 1, 1, 1, true)
   elseif u.key == "lamp" then tt:AddLine("Your helmet lamp lights further. Made at the Kiln from Glass, Coal and a gem.", 1, 1, 1, true)
-  else tt:AddLine("Your cat swings faster. Made at the Smelter from bars.", 1, 1, 1, true) end
+  else tt:AddLine("Your cat swings faster. Made at your camp's furnace from bars.", 1, 1, 1, true) end
   tt:AddLine("Make smelts what it needs first, like Smelt and make for a pick.", 0.8, 0.8, 0.8, true)
   local sv = TCF:MineState()
   if r.def then
@@ -1098,7 +1094,7 @@ function UM.BuildMoved(v)
   M.title = U.Text(f, "GameFontNormal", "Gilly, the Claim Trader, has a stall up top", "LEFT"); M.title:SetPoint("TOPLEFT", 102, -14); M.title:SetWidth(346)
   M.line1 = U.Text(f, "GameFontHighlight", "Picks, upgrades and selling moved to her, by the mine mouth. Go up is free and instant, and Back to the face brings your cat right back here.", "LEFT")
   M.line1:SetPoint("TOPLEFT", M.title, "BOTTOMLEFT", 0, -6); M.line1:SetWidth(346)
-  M.line2 = U.Text(f, "GameFontHighlightSmall", "Your camp's buildings still work from anywhere: click the camp picture.", "LEFT")
+  M.line2 = U.Text(f, "GameFontHighlightSmall", "Your camp's buildings still work from anywhere: press Make or Camp on the bar below.", "LEFT")
   M.line2:SetPoint("TOPLEFT", M.line1, "BOTTOMLEFT", 0, -6); M.line2:SetWidth(346)
   M.up = U.Button(f, "Go up", 120, 22, function() UM.MovedButton("up") end); M.up:SetPoint("BOTTOMLEFT", 102, 12)
   M.later = U.Button(f, "Later", 80, 22, function() UM.MovedButton("later") end); M.later:SetPoint("BOTTOMRIGHT", -14, 12)
@@ -1110,10 +1106,8 @@ function UM.ShowMoved()
   UM.CloseCards()
   UM.Lift()
   if v.hoverOn then UM.HoverOff() end
-  -- (M3 review) the camp picture is on the side panel; the compact layout folds that away, and the Bag's Open the camp
-  -- is the way there
-  setText(v.moved.line2, v.compact and "Your camp's buildings still work from anywhere: press Open the camp in the Bag."
-    or "Your camp's buildings still work from anywhere: click the camp picture.")
+  -- (1.9.1, M5) Make and Camp are on the bar below in both layouts
+  setText(v.moved.line2, "Your camp's buildings still work from anywhere: press Make or Camp on the bar below.")
   v.moved.frame:Show()
   v.movedShown = true
   MN.GillyMovedSeen(v.m.sv)
@@ -1194,71 +1188,6 @@ function UM.CampFrame(e)
 end
 -- the Pick Ladder lives on her card now: the pick on the side panel, the welcome back card and the Deep Anvil open it there
 function UM.OpenLadder() return UM.GoUp("pick") end
--- NEXT's Hand in: a pick is Gilly's, so from below it takes the cat up to her
-local nextHand0 = UM.NextHandIn
-function UM.NextHandIn()
-  local v = UM.v
-  local m = v and v.m
-  if m then
-    local _, _, kind = MN.NextGoal(m.sv)
-    if kind == "pick" and m.r > MN.SURFACE then return UM.GoUp("picks") end
-  end
-  return nextHand0()
-end
--- (M3 review) the compact HUD's NEXT line: a pick is Gilly's (up top, her Picks page), a build the camp's
-local hudNextClick0 = UM.HudNextClick
-function UM.HudNextClick()
-  local v = UM.v
-  local m = v and v.m
-  if m then
-    local _, _, kind = MN.NextGoal(m.sv)
-    if kind == "pick" then return UM.GoUp("picks") end
-  end
-  return hudNextClick0()
-end
-local hudNextTip0 = UM.HudNextTip
-function UM.HudNextTip(tt)
-  local v = UM.v
-  local m = v and v.m
-  if m then
-    local name, _, kind = MN.NextGoal(m.sv)
-    if kind == "pick" then
-      tt:AddLine(name and ("Next: " .. name) or "Your next pick", 1, 0.82, 0)
-      tt:AddLine(m.r > MN.SURFACE and "Click to go up to Gilly's stall: she has your picks made from what you dig."
-        or "Click to see it at Gilly's stall: she has your picks made from what you dig.", 1, 1, 1, true)
-      return
-    end
-  end
-  return hudNextTip0(tt)
-end
-local nextRefresh0 = UM.NextHandRefresh
-function UM.NextHandRefresh(pkey, bars)
-  nextRefresh0(pkey, bars)
-  local v = UM.v
-  local m = v and v.m
-  if not (m and v.nextHand and pkey) then return end
-  local def = MN.PROJECTS[pkey]
-  if def and def.kind == "pick" and m.r > MN.SURFACE then
-    v.nextHand:SetText("Go up")
-    v.nextHand:SetEnabled(true)
-  end
-end
-function UM.NextTip(tt)
-  local v = UM.v
-  local m = v and v.m
-  if not m then return end
-  local name, _, kind = MN.NextGoal(m.sv)
-  tt:AddLine(name and ("Next: " .. name) or "Everything is built", 1, 0.82, 0)
-  if kind == "pick" then
-    tt:AddLine("Gilly, up top by the mine mouth, has your picks made at your camp from what you dig. Deeper rock breaks in fewer swings with a better pick.", 1, 1, 1, true)
-  elseif kind == "build" then
-    tt:AddLine("The next building for your camp by the mine mouth.", 1, 1, 1, true)
-  end
-  if kind then
-    tt:AddLine("The bars count what was handed in already and what this cat's Bag holds. Hand in gives what this cat has; the rest can come later from any of your cats.", 0.8, 0.8, 0.8, true)
-  end
-end
-
 -- the view opens: the moved card, once, for an account that dug before Gilly came; the view closes: everything finishes
 local opened0 = UM.OnOpened
 function UM.OnOpened(view)
