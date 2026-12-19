@@ -342,7 +342,7 @@ def check(seed, load_addon):
       ck(not newTile or newStrip, "a new tile shows its green strip, a Spare none")
       T:FaireDraw(100)
       local h100 = sizes[#sizes][2]
-      ck(h100 > h30 and h100 <= 680 and scale == 1, "100 cards: a taller panel that fits a 768 screen: " .. h100)
+      ck(h100 > h30 and h100 + 2 * 10 + 16 <= 768 and scale == 1, "100 cards: a taller panel that fits a 768 screen: " .. h100)
       fr:SkipToEnd()
       -- a high UI scale: the panel scales down to fit
       UIParent.GetHeight = function() return 668 / 1.15 end

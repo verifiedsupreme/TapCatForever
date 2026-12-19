@@ -51,8 +51,19 @@ local STAGE = { table = { 600, 330 }, grid = { 380, 0 } }
 local GRID_MIN_H = 240      -- a Legendary's big card and its line over the grid
 local GRID_TEXT = 150       -- under the grid: the gold words of a finished deck, the summary, the odds, Collect
 local JARS_H = 64
-local NIGHT_GRID_W = 600    -- (1.9.1) the grid's panel at night: room for Sayge and Collect beside the words
 local SPREAD_MAX = 15       -- (1.9.1) a deal of up to 15 cards: the best one large and the rest in an arc
+-- (1.9.1) a deal at night (2 cards and up) in Sayge's tent: the best card large at the top with its name and
+-- rarity under it, the rest in an arc (up to 15) or in rows of small cards under it. The words (a finished
+-- deck, the summary, the odds) sit between Sayge and Collect, over the chips, and the panel is as tall as the
+-- cards and the words need, so the words never go under a card.
+local NIGHT_W = 720         -- the panel's width
+local NIGHT_TOP = 58        -- the cards start under the title and the "13 cards dealt" line
+local NIGHT_TEXT_W = 420    -- the words' width (clear of Sayge on the left and Collect on the right)
+local NIGHT_TEXT_Y = 60     -- the words' bottom, over the chips and Collect
+local NIGHT_FLOOR = 124     -- the lowest card stays over Sayge's head (108 tall at y 8)
+local NIGHT_COLS = 15       -- small cards in a row
+local NIGHT_NAME_H = 50     -- the best card's name and rarity under it
+local BEST_S = { spread = 0.82, grid = 0.66 }   -- the best card's scale (of the big card)
 local HERO_Y = 34           -- the big card sits a little above the stage's middle (its line and bar go below)
 local DECK_X = -200         -- where the single draw's deck is shuffled
 local TAGS = {
@@ -61,6 +72,11 @@ local TAGS = {
 }
 
 local function easeOut(u) return 1 - (1 - u) ^ 3 end
+-- a line's length in letters, without colour codes and with an icon as two letters
+local function plainLen(s)
+  s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW")
+  return #s
+end
 local nightDecor
 -- the reveal's edge at night: the dark dialog border with no background (the sky is drawn under it)
 local NIGHT_EDGE = { edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", tile = true, tileSize = 32, edgeSize = 32,
@@ -256,11 +272,11 @@ end
 -- a tile shows no words: only a green strip for a new card and a gold one for a Gilded copy
 local TILE_TAG = { new = true, gilded = true }
 local function setTexts(c, on)
-  local words = on and c.style ~= "tile"
+  local words = on and c.style ~= "tile" and not c.quiet
   c.num1:SetShown(words and c.numeral and true or false)
   c.num2:SetShown(words and c.numeral and true or false)
   c.name:SetShown(words)
-  c.ribbon:SetShown((words and c.tagOn) or (on and c.tagOn and TILE_TAG[c.tagKey]) or false)
+  c.ribbon:SetShown((words and c.tagOn) or (on and not words and c.tagOn and TILE_TAG[c.tagKey]) or false)
   c.tagText:SetShown(words and c.tagOn or false)
 end
 
@@ -286,6 +302,10 @@ local function showBack(c)
   c.back:Show()
 end
 
+-- (1.9.1) what the best card's scroll says when it isn't an Album card (its full name is under it)
+local SCROLL_WORD = { prize = "Faire Prize", gear = "Gear", coins = "TapCoins", gold = "Gold", tickets = "Tickets",
+  fortune = "Fortune", chest = "Prize Chest" }
+
 -- the face of c.item: the deck's colour on the frame (a Faire Prize, chest loot: its rarity colour),
 -- the emblem, numerals, the name in its rarity colour and the tag ribbon. Sayge's "also saw" cards are grey.
 local function showFace(c)
@@ -307,7 +327,21 @@ local function showFace(c)
   c.icon:SetTexture(it.iconPath)
   c.numeral = it.numeral or false
   c.num1:SetText(it.numeral or ""); c.num2:SetText(it.numeral or "")
-  c.name:SetText(it.name or "")
+  -- (1.9.1) the name on the card's scroll: the best card of a night deal shows its deck there (its full name
+  -- goes under it); a long name takes the small letters so it keeps to the scroll; the words are dark on a
+  -- light scroll and white on a dark one
+  local label = it.name or ""
+  if c.short then label = (it.deck and it.deck.name) or SCROLL_WORD[it.res and it.res.k] or "" end
+  if c.style ~= "tile" then
+    local big = c.style == "big"
+    local fits = plainLen(label) * (big and 6.6 or 5.6) <= c.w - (big and 26 or 18)
+    c.name:SetFontObject(big and (fits and "GameFontNormal" or "GameFontNormalSmall") or "GameFontNormalSmall")
+    if not grey then
+      local lum = 0.3 * col[1] + 0.59 * col[2] + 0.11 * col[3]
+      if lum > 0.6 then c.name:SetTextColor(0.16, 0.09, 0.22) else c.name:SetTextColor(1, 1, 1) end
+    end
+  end
+  c.name:SetText(label)
   local tg = not grey and it.tag and TAGS[it.tag]
   c.tagOn = tg and true or false
   c.tagKey = tg and it.tag or false
@@ -474,7 +508,7 @@ end
 local function heroLook(f, c)
   local it = c.item
   f.model:Hide(); f.pic:Hide()
-  if c.style ~= "big" then return end
+  if c.style ~= "big" or c ~= f.hero then return end   -- (the model and the picture live on the big card)
   local p = it.prize
   local comp = p and p.kind == "companion" and TCF.COMPANION_BY_KEY and TCF.COMPANION_BY_KEY[p.companion]
   local look = (p and p.item and TCF.ITEMS and TCF.ITEMS[p.item]) or (it.thing and not it.isGear and it.thing.slot and it.thing)
@@ -627,7 +661,7 @@ nightDecor = function(f)
   d.sky:SetDrawLayer("BACKGROUND", -7)
   d.warm = N.Glow(d, "BACKGROUND", -4, { 0.75, 0.47, 1 }, 0.22)
   d.warm:SetPoint("TOPLEFT", 80, -30); d.warm:SetPoint("BOTTOMRIGHT", -80, 60)
-  d.lights = N.Lights(d, 8, 18, nil, nil, 3)   -- (fitted to the panel's width in setSize)
+  d.lights = N.Lights(d, 8, 13, nil, nil, 4, 4)   -- (fitted to the panel's width in setSize; over the title)
   for side = 1, 2 do
     local c = d:CreateTexture(nil, "BORDER", nil, 1)
     c:SetTexture(N.ART .. "n_tent_front")
@@ -672,6 +706,13 @@ nightDecor = function(f)
     c:Hide()
     d.chips[i] = c
   end
+  -- the best card's name and rarity, under it
+  d.bestName = N.Text(front, "title", 17, "CENTER", N.GOLD)
+  d.bestName:SetWidth(NIGHT_W - 200)
+  if d.bestName.SetWordWrap then d.bestName:SetWordWrap(false) end
+  d.bestRar = N.Text(front, "bold", 12, "CENTER")
+  d.bestRar:SetPoint("TOP", d.bestName, "BOTTOM", 0, -3)
+  d.bestName:Hide(); d.bestRar:Hide()
   d:Hide(); front:Hide()
 end
 
@@ -694,8 +735,17 @@ local function setNight(f, on)
   end
 end
 
--- the chips at the end of a Faire deal: "3 new", "10 Spares", "1 Epic"
+-- the chips at the end of a Faire deal: "3 new", "10 spares", "1 Epic", in light colours that read on the dark pills
 local CHIP_COL = { new = { 0.47, 0.9, 0.55 }, spare = { 0.6, 0.78, 1 } }
+local CHIP_RAR = {}
+local function chipCol(r)
+  if not CHIP_RAR[r] then
+    local c = rcol(r)
+    local k = (r >= 2 and r <= 4) and 0.45 or 0
+    CHIP_RAR[r] = { c[1] + (1 - c[1]) * k, c[2] + (1 - c[2]) * k, c[3] + (1 - c[3]) * k }
+  end
+  return CHIP_RAR[r]
+end
 local function showChips(f)
   local d = f.night
   if not (d and d:IsShown()) then return end
@@ -714,25 +764,46 @@ local function showChips(f)
     n = n + 1
     local c = d.chips[n]
     c.text:SetText(text); c.text:SetTextColor(col[1], col[2], col[3])
-    c.w = max(70, #text * 8 + 24)
+    c.w = max(64, plainLen(text) * 7.6 + 24)
     c:SetWidth(c.w)
     c:Show()
   end
   if new > 0 then chip(string.format("%d new", new), CHIP_COL.new) end
-  if spares > 0 then chip(string.format("%d %s", spares, spares == 1 and "Spare" or "Spares"), CHIP_COL.spare) end
+  if spares > 0 then chip(string.format("%d %s", spares, spares == 1 and "spare" or "spares"), CHIP_COL.spare) end
   if best then
     local count = 0
     for _, it in ipairs(f.items) do if not it.seen and it.res and it.r == best then count = count + 1 end end
-    chip(string.format("%d %s", count, TCF.RARITY[best].name), rcol(best))
+    chip(string.format("%d %s", count, TCF.RARITY[best].name), chipCol(best))
   end
   for i = n + 1, 3 do d.chips[i]:Hide() end
-  -- in a row, left of Collect
-  local x = 148
+  -- in a row, centred between the crystal ball and Collect (the gaps shrink before they would touch)
+  local left, right = 150, f:GetWidth() - 22 - 138 - 10
+  local total = 0
+  for i = 1, n do total = total + d.chips[i].w end
+  local gap = n > 1 and max(2, min(10, (right - left - total) / (n - 1))) or 0
+  local x = left + max(0, (right - left - total - gap * (n - 1)) / 2)
   for i = 1, n do
     local c = d.chips[i]
     c:ClearAllPoints(); c:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", x, 22)
-    x = x + c.w + 8
+    x = x + c.w + gap
   end
+end
+
+-- (1.9.1) under the best card of a night deal: its name, and its rarity (and whether it's new)
+local TAG_WORD = { new = ", new", gilded = ", Gilded" }
+local function showBest(f)
+  local d, c = f.night, f.bestCard
+  if not (d and d:IsShown() and c and c.item) then return end
+  local it = c.item
+  local sc = c.slotS or c.s or 1
+  d.bestName:ClearAllPoints()
+  d.bestName:SetPoint("TOP", f.stage, "CENTER", c.slotX or c.x or 0, (c.slotY or c.y or 0) - c.h * sc / 2 - 6)
+  d.bestName:SetText(it.name or "")
+  d.bestName:Show()
+  local col = chipCol(it.r)
+  d.bestRar:SetText(TCF.RARITY[it.r].name .. (TAG_WORD[it.tag] or ""))
+  d.bestRar:SetTextColor(col[1], col[2], col[3])
+  d.bestRar:Show()
 end
 
 create = function()
@@ -911,6 +982,7 @@ local function reset(f)
     if c.item or c:IsShown() then
       c:Hide()
       c.item, c.faceUp, c.ft, c.lt, c.gild, c.slot, c.waitGold, c.legSounded, c.tagOn, c.dealt = false, false, false, false, false, false, false, false, false, false
+      c.quiet, c.short = false, false
       raise(f, c, false)
     end
   end
@@ -927,26 +999,34 @@ local function reset(f)
   f.summary:SetText(""); f.odds:SetText(""); f.hint:SetText("")
   f.mile:SetText(""); f.mile:Hide(); f.mileText = nil
   f.collect:Hide()
-  if f.night then for _, c in ipairs(f.night.chips) do c:Hide() end end
+  if f.night then
+    for _, c in ipairs(f.night.chips) do c:Hide() end
+    f.night.bestName:Hide(); f.night.bestRar:Hide()
+  end
+  f.bestCard = nil
 end
 
--- rows: the grid's rows of cards; jars: the tally jars go under it
-local function setSize(f, size, rows, jars)
-  local pw, ph, sw, sh = PANEL[size][1], PANEL[size][2], STAGE[size][1], STAGE[size][2]
-  if size == "grid" and f.nightOn then pw = NIGHT_GRID_W end
-  if size == "grid" then
-    sh = max(GRID_MIN_H, (rows or COLS) * TILE_PY + 10)
-    ph = 42 + sh + (jars and JARS_H or 0) + GRID_TEXT
-  end
-  f.size, f.sw, f.sh = size, sw, sh
+-- the panel on the screen: centred, scaled down when it is taller than the screen (a high UI scale)
+local function fitPanel(f, pw, ph, y)
   f:SetSize(pw, ph)
   if f.night and f.night.lights then f.night.lights:Layout(pw) end
-  local y = PANEL_Y[size]
   local ok, uh = pcall(function() return UIParent:GetHeight() end)
   local k = 1
   if ok and type(uh) == "number" and uh > 0 and ph + 2 * y + 16 > uh then k = max(0.5, (uh - 16) / (ph + 2 * y)) end
   if f.SetScale then f:SetScale(k) end
   f:ClearAllPoints(); f:SetPoint("CENTER", 0, y)
+end
+
+-- rows: the grid's rows of cards; jars: the tally jars go under it
+local function setSize(f, size, rows, jars)
+  local pw, ph, sw, sh = PANEL[size][1], PANEL[size][2], STAGE[size][1], STAGE[size][2]
+  if size == "grid" then
+    sh = max(GRID_MIN_H, (rows or COLS) * TILE_PY + 10)
+    ph = 42 + sh + (jars and JARS_H or 0) + GRID_TEXT
+  end
+  f.size, f.sw, f.sh = size, sw, sh
+  fitPanel(f, pw, ph, PANEL_Y[size])
+  f.stage:ClearAllPoints(); f.stage:SetPoint("TOP", 0, -42)
   f.stage:SetSize(sw, sh)
   local w = pw - 40
   -- at night Sayge sits in the bottom left corner and Collect in the bottom right, so the words keep to the
@@ -963,6 +1043,46 @@ local function setSize(f, size, rows, jars)
     f.collect:SetPoint("BOTTOM", 0, 14)
   end
   f.summary:SetWidth(w); f.odds:SetWidth(w); f.mile:SetWidth(w); f.line:SetWidth(min(520, pw - 40))
+end
+
+-- (1.9.1) how tall a block of words is: the client measures it; without a client (the tests) a generous guess
+-- from its length (cw: a letter's width, lh: a line's height)
+local function wordsHeight(fs, text, w, cw, lh)
+  if not text or text == "" then return 0 end
+  fs:SetWidth(w); fs:SetText(text)
+  local h = fs.GetStringHeight and fs:GetStringHeight()
+  fs:SetText("")
+  if type(h) == "number" and h > 0 then return h end
+  return math.ceil(plainLen(text) * cw * 1.1 / w) * lh
+end
+
+-- the words a night deal ends with: a finished deck (gold), the summary and the odds line
+local function nightWords(f)
+  local mile = nil
+  for _, it in ipairs(f.items) do if it.mile and not it.seen then mile = mile and (mile .. " " .. it.mile) or it.mile end end
+  local ok, o = pcall(TCF.FaireOdds, TCF)
+  local hm = wordsHeight(f.mile, mile, NIGHT_TEXT_W, 6.8, 15)
+  local hs = wordsHeight(f.summary, TCF:FaireSummary(f.list), NIGHT_TEXT_W, 6.8, 15)
+  local ho = wordsHeight(f.odds, ok and o and (o.dealLine or o.line) or "", NIGHT_TEXT_W, 5.8, 12)
+  return hm + (hm > 0 and 6 or 0) + hs + 6 + ho
+end
+
+-- the night panel for a deal: sh, the cards' height; the words go under them, between Sayge and Collect
+local function setNightSize(f, sh)
+  local words = nightWords(f)
+  local pw = NIGHT_W
+  local ph = NIGHT_TOP + sh + max(8 + NIGHT_TEXT_Y + words, NIGHT_FLOOR)
+  f.nightWords, f.nightPH = words, ph   -- (tools/tests/test_faire_night.py reads them)
+  f.size, f.sw, f.sh = "night", pw - 40, sh
+  fitPanel(f, pw, ph, PANEL_Y.grid)
+  f.stage:ClearAllPoints(); f.stage:SetPoint("TOP", 0, -NIGHT_TOP)
+  f.stage:SetSize(f.sw, sh)
+  f.odds:ClearAllPoints(); f.hint:ClearAllPoints(); f.collect:ClearAllPoints()
+  f.odds:SetPoint("BOTTOM", 0, NIGHT_TEXT_Y)
+  f.hint:SetPoint("BOTTOM", 0, 22); f.hint:SetWidth(NIGHT_TEXT_W)
+  f.collect:SetPoint("BOTTOMRIGHT", -22, 14)
+  f.summary:SetWidth(NIGHT_TEXT_W); f.odds:SetWidth(NIGHT_TEXT_W); f.mile:SetWidth(NIGHT_TEXT_W)
+  f.line:SetWidth(min(520, pw - 40))
 end
 
 local function phase(f, ph) f.ph, f.pt = ph, 0 end
@@ -1042,6 +1162,7 @@ local function frameMethods(f)
     for _, it in ipairs(self.items) do if not it.seen then showMile(self, it) end end
     self.collect:Show()
     showChips(self)
+    showBest(self)
     if not self.bestSounded and self.bestItem then
       local r = self.bestItem.r
       sound(self, r >= 5 and "legendary" or (r >= 4 and "rare" or "loot"), self.bestItem)
@@ -1222,11 +1343,40 @@ local function fanSlot(n, j)
 end
 TCF.FaireFanSlot = fanSlot
 
+-- (1.9.1) at night: the best card (the big card, a little smaller) at the top with its name and rarity under it,
+-- the rest in a gentle arc under those. The stage's height, then card j's x, y (from the stage's centre) and scale.
+local function arcScale(m) return m <= 4 and 0.66 or (m <= 8 and 0.58 or 0.5) end
+local function nightSpreadH(n)
+  local bh = SIZES.big[2] * BEST_S.spread
+  return 4 + bh + NIGHT_NAME_H + SIZES.mid[2] * arcScale(n - 1) + 12 + 4
+end
+local function nightFanSlot(n, j, sh)
+  local bh = SIZES.big[2] * BEST_S.spread
+  if j == n then return 0, sh / 2 - (4 + bh / 2), BEST_S.spread end
+  local m = n - 1
+  local t = m > 1 and ((j - 1) / (m - 1)) * 2 - 1 or 0
+  local s = arcScale(m)
+  local ah = SIZES.mid[2] * s
+  local top = 4 + bh + NIGHT_NAME_H
+  return t * min(246, 36 * m), sh / 2 - (top + ah / 2 + 12 * t * t), s
+end
+TCF.FaireNightFanSlot = nightFanSlot
+
+-- an arc or grid card at night shows no words (its name is in its tooltip): only a strip, green for a new card
+-- and gold for a Gilded copy, along its foot
+local function quiet(c)
+  c.quiet = true
+  c.ribbon:ClearAllPoints()
+  c.ribbon:SetSize(c.w * 0.62, 12); c.ribbon:SetPoint("BOTTOM", c, "BOTTOM", 0, 8)
+end
+
 MODES.spread = {
   start = function(f)
-    setSize(f, "table")
-    f.title:SetText(titleFor(f))
     local n = #f.items
+    local night = f.nightOn
+    local sh = nightSpreadH(n)
+    if night then setNightSize(f, sh) else setSize(f, "table") end
+    f.title:SetText(titleFor(f))
     -- the order on the table: lowest rarity first, so the best card is turned over last
     local order = f.order
     for i = 1, n do order[i] = i end
@@ -1237,10 +1387,17 @@ MODES.spread = {
     end)
     for j = 1, n do
       local c = f.cards[j]
-      layout(c, "mid")
+      if night then
+        -- the best card large (its deck on its scroll, its name under it), the rest small and quiet
+        layout(c, j == n and "big" or "mid")
+        if j == n then c.short = true; f.bestCard = c else quiet(c) end
+      else
+        layout(c, "mid")
+      end
       c.item = f.items[order[j]]
       showBack(c)
-      c.slotX, c.slotY, c.slotS = fanSlot(n, j)
+      if night then c.slotX, c.slotY, c.slotS = nightFanSlot(n, j, sh)
+      else c.slotX, c.slotY, c.slotS = fanSlot(n, j) end
       if f.quick then place(c, c.slotX, c.slotY, c.slotS) else place(c, DECK_X, 0, 0.6 * c.slotS); c:SetAlpha(0) end
       c:Show()
     end
@@ -1405,6 +1562,85 @@ local function gridStart(f)
   phase(f, "lay")
 end
 
+-- (1.9.1) a deal of 16 to 100 at night: the best card large at the top (its name and rarity under it) and the
+-- rest in rows of small cards under it, the last row centred. The best card is turned over last, with the
+-- full tell (and a Legendary's hold), after the wave and any other Legendaries.
+local function nightGridH(n)
+  local tiles = n - 1
+  local cols = min(NIGHT_COLS, tiles)
+  local rows = math.ceil(tiles / cols)
+  return 4 + SIZES.big[2] * BEST_S.grid + NIGHT_NAME_H + rows * TILE_PY + 4, cols, rows
+end
+local function nightGridPos(n, i, sh)
+  local _, cols, rows = nightGridH(n)
+  local tiles = n - 1
+  local row, col = floor((i - 1) / cols) + 1, (i - 1) % cols + 1
+  local inRow = row < rows and cols or (tiles - (rows - 1) * cols)
+  local top = 4 + SIZES.big[2] * BEST_S.grid + NIGHT_NAME_H
+  return (col - (inRow + 1) / 2) * TILE_PX, sh / 2 - (top + (row - 1) * TILE_PY + TILE_PY / 2), row, col
+end
+
+local function gridStartNight(f)
+  local n = #f.items
+  -- the best card goes last; the rest keep the order they were dealt in
+  local tiles, best = {}, f.bestItem
+  for _, it in ipairs(f.items) do if it ~= best then tiles[#tiles + 1] = it end end
+  tiles[#tiles + 1] = best
+  local sh = nightGridH(n)
+  setNightSize(f, sh)
+  f.used = n
+  for i = 1, n do
+    local c = f.cards[i]
+    c.item = tiles[i]
+    if i == n then
+      layout(c, "big")
+      c.short = true
+      f.bestCard = c
+      c.slotX, c.slotY, c.slotS = 0, sh / 2 - (4 + SIZES.big[2] * BEST_S.grid / 2), BEST_S.grid
+      c.row, c.col = 0, 0
+    else
+      layout(c, "tile")
+      local x, y, row, col = nightGridPos(n, i, sh)
+      c.slotX, c.slotY, c.slotS = x, y, 1
+      c.row, c.col = row, col
+      -- a Legendary waits face down, glowing gold, for its own flip after the wave
+      if c.item.r >= 5 then f.legs[#f.legs + 1] = i end
+    end
+    showBack(c)
+    place(c, c.slotX, c.slotY, c.slotS)
+    if c.item.r >= 5 then c.waitGold = true end
+    c:SetAlpha(f.quick and 1 or 0)
+    c:Show()
+  end
+  local order = f.order
+  for i = 1, n - 1 do if tiles[i].r < 5 then order[#order + 1] = i end end
+  table.sort(order, function(a, b)
+    local ca, cb = f.cards[a], f.cards[b]
+    local da, db = ca.row + ca.col, cb.row + cb.col
+    if da ~= db then return da < db end
+    return ca.row < cb.row
+  end)
+  for k, i in ipairs(order) do f.cards[i].waveAt = (k - 1) * T.wave end
+  f.wc, f.wi, f.legI = 0, 1, 0
+  f.title:SetText(titleFor(f))
+  f.hint:SetText("Legendaries wait face down, glowing gold, and turn over last. Click to skip.")
+  phase(f, "lay")
+end
+
+-- after the wave and the Legendaries: at night the best card's own moment, then the jars (a Haul) or the end
+local function afterWave(f)
+  local c = f.bestCard
+  if c and not c.faceUp and not f.quick then
+    c.waitGold = false
+    raise(f, c, true)
+    place(c, c.slotX, c.slotY, c.slotS * 1.08)
+    heroStart(f, c, { wait = false })
+    phase(f, "best")
+  else
+    phase(f, "tally")
+  end
+end
+
 -- one Legendary after the wave: the big card over the table, the full tell, hold, flip and landing
 local function nextLeg(f)
   f.legI = f.legI + 1
@@ -1461,12 +1697,14 @@ local function gridStep(f, e)
       end
     end
     if not busy then
-      if nextLeg(f) then phase(f, "legs") else phase(f, "tally") end
+      if nextLeg(f) then phase(f, "legs") else afterWave(f) end
     end
+  elseif f.ph == "best" then
+    if heroStep(f, e) then raise(f, f.bestCard, false); phase(f, "tally") end
   elseif f.ph == "legs" then
     if heroStep(f, e) then
       legDone(f)
-      if not nextLeg(f) then setDim(f, 0); phase(f, "tally") end
+      if not nextLeg(f) then setDim(f, 0); afterWave(f) end
     elseif f.hs.ph == "land" and not f.legLine then
       f.legLine = true
       f.line:SetText(f.hero.item.line or "")
@@ -1500,8 +1738,13 @@ local function gridFinish(f)
   for i = 1, f.used do
     local c = f.cards[i]
     c.waitGold = false
-    local x, y = gridPos(f.used, i)
-    place(c, x, y - 10, 1)
+    if f.bestCard then
+      raise(f, c, false)
+      place(c, c.slotX, c.slotY, c.slotS)
+    else
+      local x, y = gridPos(f.used, i)
+      place(c, x, y - 10, 1)
+    end
     finalCard(c)
   end
   f.hero:Hide()
@@ -1533,7 +1776,8 @@ local function haulText(f)
 end
 
 MODES.grid = {
-  start = gridStart, step = gridStep, finish = gridFinish,
+  start = function(f) if f.nightOn then gridStartNight(f) else gridStart(f) end end,
+  step = gridStep, finish = gridFinish,
   summary = function(f) faireSummary(f, f.list) end,
 }
 MODES.haul = {
