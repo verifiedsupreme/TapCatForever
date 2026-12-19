@@ -7,7 +7,9 @@ see test_harness.py): a bot plays the mine the way a player does and the clock c
   python3 tools/mine_sim.py --report a.json,b.json        (the summary of runs kept with --json)
       The progression run, one per seed. The bot:
         - digs with single clicks (one click is one swing, as holding is), walks, climbs and falls with the
-          real Miner (Mine.lua), so walking, climbing, ladders and falls cost the real time;
+          real Miner (Mine.lua), so walking, climbing, ladders and falls cost the real time; (1.9.1, M7) a ladder is one of the
+          cat's own (MineClimb.lua), made 25 from 5 of its profession's material when it runs out, and the material comes in
+          as its profession would gather it; the run prints the ladders hung, made and the material they took;
         - strip-mines the layer it chose: tunnels a light diameter apart (2 x the helmet lamp's radius + 1),
           back and forth, so every cell is seen once, and stays above the next layer's wavy top: it goes to
           a new layer only when its goal needs that layer's goods (so a layer's day is when a goal takes the
@@ -293,15 +295,26 @@ local function dig(r, c)
   S.blocks = S.blocks + 1
   return true
 end
+-- (1.9.1, M7) a ladder is one of the cat's own (MineClimb.lua): it makes 25 from 5 of its profession's material by itself when
+-- out. The bot's profession gathers that material while it plays: when the cat has no ladders and nothing to make them from,
+-- 5 more come in (S.ladMatIn counts them), as a player's cloth, leather or ore spot would have brought
+local LK = MN.LadderKind(T)
+local function hang(r, c)
+  if T:MineLadders() < 1 and T:MineLadderMakeable() < 1 then
+    bag()[LK.mat] = (bag()[LK.mat] or 0) + MN.LADDER_AUTO_MAT
+    S.ladMatIn = (S.ladMatIn or 0) + MN.LADDER_AUTO_MAT
+  end
+  return m:Place("ladder", r, c)
+end
 -- into an open cell next to the cat (a ladder first where the cat climbs, or where nothing would hold it)
 local function stepTo(r, c)
   if r < m.r then
     if not cl:Ladder(m.r, m.c) and not cl:Ladder(r, c) then
       -- in water (no ladder goes there) the ladder goes into the cell above
-      if cl:Cell(m.r, m.c) == 0 and m.r >= 0 then m:Place("ladder", m.r, m.c) elseif r >= 0 then m:Place("ladder", r, c) end
+      if cl:Cell(m.r, m.c) == 0 and m.r >= 0 then hang(m.r, m.c) elseif r >= 0 then hang(r, c) end
     end
   elseif r == m.r and r >= 0 then
-    if not MN.Solid(cl:Cell(r + 1, c)) and not cl:Ladder(r, c) and not cl:Ladder(r + 1, c) and cl:Cell(r, c) == 0 then m:Place("ladder", r, c) end
+    if not MN.Solid(cl:Cell(r + 1, c)) and not cl:Ladder(r, c) and not cl:Ladder(r + 1, c) and cl:Cell(r, c) == 0 then hang(r, c) end
   end
   m:Press(r, c, "left"); m:Release()
   run()
@@ -1059,6 +1072,10 @@ function SIM_RUN()
   if DIGON then T:MineDiggersUpdate() end
   S.digBlocks = sv.dig and sv.dig.blocks or 0
   S.goldPaid = sv.stats.goldPaid or 0
+  -- (1.9.1, M7) the ladders: hung in the mine at the end, made from the profession's material, left on hand
+  S.ladHung = MN.LadderCountHung(sv)
+  S.ladMade = sv.stats.ladMade or 0
+  S.ladLeft = T:MineLadders()
   return S
 end
 
@@ -1150,6 +1167,8 @@ def progression(seed, cls, args):
            "curios": [S.curios[i] for i in range(1, len(S.curios) + 1)], "newCurios": S.newCurios,
            "away": S.away or 0, "digBlocks": S.digBlocks or 0, "digTaken": S.digTaken or 0, "digSecs": S.digSecs or 0, "digSecsR": S.digSecsR or 0,
            "digSpent": S.digSpent or 0, "goldPaid": S.goldPaid or 0,
+           "ladHung": S.ladHung or 0, "ladMade": S.ladMade or 0, "ladLeft": S.ladLeft or 0, "ladMatIn": S.ladMatIn or 0,
+           "ladKind": lua.eval("TapCatForever.MINE.LadderKind(TapCatForever).plural"), "ladMat": lua.eval("TapCatForever.MINE.LadderKind(TapCatForever).matName"),
            "digLog": [(S.digLog[i][1], S.digLog[i][2], S.digLog[i][3]) for i in range(1, len(S.digLog) + 1)],
            "stuck": S.stuck or 0, "watchdog": S.watchdog or 0, "stalls": S.stalls or 0, "miss": S.miss or 0, "nopath": S.noPath or 0, "spotint": S.spotInt or 0, "fail": S.fail or 0}
     return res
@@ -1224,6 +1243,9 @@ def main():
             print("   %s  day %3d  %-40s%s" % (fmt_t(t), int(t // day) + 1, e["what"], seg))
             prev = e
         print("   the dug goods sell for %.2f x the cat's income per active second, on average" % (r["secs"] / max(1, r["clock"])))
+        # (1.9.1, M7) the cat's own ladders: 50 to start, made 5 from 1 of its profession's material
+        print("   ladders: %d %s hung at the end, %d made from %d %s (%.1f an active hour), %d left" % (
+            r["ladHung"], r["ladKind"], r["ladMade"], r["ladMade"] // 5, r["ladMat"], r["ladMade"] / 5 / max(1e-9, r["clock"] / 3600), r["ladLeft"]))
         if not args.get("nodiggers"):
             dl = r["digLog"]
             hires = [t for t, k, n in dl if k == "hire"]
