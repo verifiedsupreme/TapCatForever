@@ -463,7 +463,7 @@ def check(seed, load_addon):
       c0, h0 = T.db.coins, T:ChestsOf("heroic", "MAGE")
       local t0 = f.tokens
       local realPrint, said = T.Print, nil
-      T.Print = function(self, msg) said = msg end
+      T.Print = function(self, msg) said = said or msg end   -- (the raise's own line: a Collector Level line may follow)
       local redealt = T:FaireRedeal("beasts")
       T.Print = realPrint
       -- (1.9.1) the re-deal is Professor Paleo's raise: to Level 2 it pays what a re-deal paid in TapCoins, and

@@ -100,6 +100,24 @@ local function collectorCheck(self, f, out)
 end
 TCF.FaireCollectorCheck = collectorCheck
 
+-- the Eternal titles of every deck at Level 100, and "the Eternal Collector" with all four (a raise gives them
+-- as it happens; this is for a level set any other way: an old re-deal count, a test boost). Returns the keys
+-- of the decks whose title is new.
+local function eternalCheck(self, f)
+  local new, all = {}, true
+  local titles = self.db and type(self.db.titles) == "table" and self.db.titles or {}
+  for _, d in ipairs(F.DECKS) do
+    if f.decks[d.key] and (f.levels[d.key] or 1) >= F.LEVEL_MAX then
+      if not titles[eternalTitle(d)] then new[#new + 1] = d.key end
+      self:EarnTitle(eternalTitle(d), true)
+    else
+      all = false
+    end
+  end
+  if all then self:EarnTitle(F.ETERNAL_TITLE, true) end
+  return new
+end
+
 -- (repair, once per load) levels for turned-in decks only, the old re-deal count, the days and what's given
 function TCF.FaireRepairLevels(self, f)
   local lv = type(f.levels) == "table" and f.levels or {}
@@ -122,8 +140,10 @@ function TCF.FaireRepairLevels(self, f)
   for k, v in pairs(days) do if not F.DECK_BY_KEY[k] or type(v) ~= "string" then days[k] = nil end end
   f.raiseDay = days
   f.collectorPaid = int(f.collectorPaid, 0, #F.DECKS * F.LEVEL_MAX)
-  -- a Collector Level the save already has (counted re-deals) gives its Deck Boxes and titles now
+  -- a Collector Level the save already has (counted re-deals) gives its Deck Boxes and titles now, and a deck
+  -- it puts at Level 100 its Eternal title
   collectorCheck(self, f)
+  eternalCheck(self, f)
 end
 
 ---------------------------------------------------------------- levels
@@ -149,10 +169,18 @@ function TCF:FaireCollectorNext(cl)
   return box, nil, nil
 end
 
--- what Lhara's "keep what raises use" keeps of a card: one, unless its deck is Eternal
+-- what Lhara's "keep what raises use" keeps of a card: every full set its deck can raise with now (the fewest
+-- Spares of any of its 8 cards, no more than the levels left to Eternal), and at least one; none of an Eternal
+-- deck's. So the button never trades away a raise that is ready.
 function TCF.FaireRaiseKeep(self, f, c)
-  if f.decks[c.deck] and (f.levels[c.deck] or 1) >= F.LEVEL_MAX then return 0 end
-  return 1
+  local d = F.DECK_BY_KEY[c.deck]
+  if not d then return 1 end
+  local L = f.decks[c.deck] and (f.levels[c.deck] or 1) or 0
+  if L >= F.LEVEL_MAX then return 0 end
+  if L == 0 then return 1 end
+  local sets = HUGE
+  for _, x in ipairs(d.cards) do sets = min(sets, f.spares[x.id] or 0) end
+  return max(1, min(sets, F.LEVEL_MAX - L))
 end
 
 ---------------------------------------------------------------- the raise
@@ -235,36 +263,75 @@ local function raiseOne(self, key, wild, class)
   return res
 end
 
--- the words for what Collector Levels gave (nil: nothing)
+-- The raise's notices: one line for the raise itself, and the Eternal edition and the Collector Level's rewards
+-- each on a line of their own, so each fits a notice's two lines (Notices.lua) and the reward is never the part
+-- cut off. Once a deck's TapCoins are paid for the day the line says so in a few words; the dialog and the
+-- tooltips say why.
+
+-- "Collector Level 25: a Darkmoon Deck Box and the title Darkmoon Collector." (nil: nothing)
 local function collectorText(boxes, titles, levels)
   if not levels or #levels == 0 then return nil end
   local bits = {}
   if boxes and boxes > 0 then bits[#bits + 1] = boxes == 1 and "a Darkmoon Deck Box" or (boxes .. " Darkmoon Deck Boxes") end
-  for _, t in ipairs(titles or {}) do bits[#bits + 1] = "the title |cffffd100" .. t .. "|r" end
-  local lv = levels[#levels]
-  local s = #bits > 1 and (table.concat(bits, ", ", 1, #bits - 1) .. " and " .. bits[#bits]) or bits[1]
-  return string.format("Collector Level %d: %s.", lv, s)
+  titles = titles or {}
+  if #titles == 1 then
+    bits[#bits + 1] = "the title |cffffd100" .. titles[1] .. "|r"
+  elseif #titles > 1 then
+    bits[#bits + 1] = string.format("%d titles, the newest |cffffd100%s|r", #titles, titles[#titles])
+  end
+  local s = #bits > 1 and (bits[1] .. " and " .. bits[2]) or bits[1]
+  return string.format("Collector Level %d: %s.", levels[#levels], s)
 end
 
--- "Professor Paleo raises your Beasts deck to Level 5: a Heroic Cache, 825 TapCoins and 90 Faire Tokens."
+-- the Eternal line for the decks that reached it (names of the titles, in raise order; nil: none)
+local function eternalText(keys)
+  if #keys == 0 then return nil end
+  if #keys == 1 then
+    local d = F.DECK_BY_KEY[keys[1]]
+    return string.format("Your %s deck is Eternal, its final edition: the title |cffffd100%s|r.", d.name, eternalTitle(d))
+  end
+  local names = {}
+  for _, k in ipairs(keys) do names[#names + 1] = F.DECK_BY_KEY[k].name end
+  return string.format("Eternal, the final edition: your %s and %s decks, each with its Eternal title.",
+    table.concat(names, ", ", 1, #names - 1), names[#names])
+end
+
+-- "Paleo raises Beasts to Level 5: a Heroic Cache, 825 TapCoins and 90 Faire Tokens."
 function TCF.FaireRaiseText(res)
   local d = F.DECK_BY_KEY[res.key]
   local name = d and d.name or "Darkmoon"
   local with = res.wilds > 0 and string.format(" with %s", res.wilds == 1 and "a Wild Card" or (res.wilds .. " Wild Cards")) or ""
-  local s
+  local to = res.to >= F.LEVEL_MAX and "Eternal" or ("Level " .. res.to)
   if res.coins > 0 then
-    s = string.format("Professor Paleo raises your %s deck to Level %d%s: a Heroic Cache, %s TapCoins and %s Faire Tokens.",
-      name, res.to, with, C(res.coins), C(res.tokens))
-  else
-    s = string.format("Professor Paleo raises your %s deck to Level %d%s: a Heroic Cache and %s Faire Tokens. Paleo pays TapCoins for one raise of each deck a day.",
-      name, res.to, with, C(res.tokens))
+    return string.format("Paleo raises %s to %s%s: a Heroic Cache, %s TapCoins and %s Faire Tokens.",
+      name, to, with, C(res.coins), C(res.tokens))
   end
-  if res.eternal then
-    s = s .. string.format(" Your %s deck is Eternal, its final edition: the title |cffffd100%s|r.", name, res.eternal)
+  return string.format("Paleo raises %s to %s%s: a Heroic Cache and %s Faire Tokens. TapCoins again tomorrow.",
+    name, to, with, C(res.tokens))
+end
+
+-- every notice for these raises, in order: the raise line, then Eternal, then Collector Level
+function TCF.FaireRaiseNotices(list)
+  local out = {}
+  if #list == 1 then
+    out[1] = TCF.FaireRaiseText(list[1])
+  elseif #list > 1 then
+    out[1] = TCF.FaireRaiseAllText(list)
   end
-  local m = collectorText(res.boxes, res.titles, res.collector)
-  if m then s = s .. " " .. m end
-  return s
+  local eternals, boxes, titles, levels = {}, 0, {}, {}
+  for _, r in ipairs(list) do
+    if r.eternal then eternals[#eternals + 1] = r.key end
+    boxes = boxes + (r.boxes or 0)
+    for _, t in ipairs(r.titles or {}) do titles[#titles + 1] = t end
+    for _, m in ipairs(r.collector or {}) do levels[#levels + 1] = m end
+  end
+  out[#out + 1] = eternalText(eternals)
+  out[#out + 1] = collectorText(boxes, titles, levels)
+  return out
+end
+
+local function tell(self, list)
+  for _, s in ipairs(TCF.FaireRaiseNotices(list)) do self:Print(s, true) end
 end
 
 function TCF:FaireRaise(key, wild, class, quiet)
@@ -272,14 +339,15 @@ function TCF:FaireRaise(key, wild, class, quiet)
   if not res then return nil, why end
   TCF.faireRaiseFx = { [key] = true }   -- the Album's raise moment (UI_Faire.lua)
   if not quiet then
-    self:Print(TCF.FaireRaiseText(res), true)
+    tell(self, { res })
     self:PlaySound(res.eternal and "legendary" or "rare")
   end
   self:MarkDirty(); self:RefreshAll()
   return res
 end
 
--- "Raise all ready": every deck its Spares can raise, as long as they can, lowest level first. One notice.
+-- "Raise all ready": every deck its Spares can raise, as long as they can, lowest level first. One notice for
+-- the raises (and one each for Eternal and Collector Level).
 function TCF:FaireRaiseAll(class)
   local list, fx = {}, {}
   for _ = 1, #F.DECKS * F.LEVEL_MAX do
@@ -295,7 +363,7 @@ function TCF:FaireRaiseAll(class)
   end
   if #list == 0 then return list end
   TCF.faireRaiseFx = fx
-  self:Print(TCF.FaireRaiseAllText(list), true)
+  tell(self, list)
   local eternal = false
   for _, r in ipairs(list) do if r.eternal then eternal = true end end
   self:PlaySound(eternal and "legendary" or "rare")
@@ -303,31 +371,31 @@ function TCF:FaireRaiseAll(class)
   return list
 end
 
--- one notice for many raises
+-- the raise line for many raises: the decks and their new levels when it is one or two decks and every raise
+-- paid its TapCoins, else how many raises; what they paid all together
 function TCF.FaireRaiseAllText(list)
   if #list == 1 then return TCF.FaireRaiseText(list[1]) end
-  local top, order, coins, tokens, boxes, titles, levels = {}, {}, 0, 0, 0, {}, {}
-  local held, eternals = false, {}
+  local top, order, coins, tokens, held = {}, {}, 0, 0, false
   for _, r in ipairs(list) do
     if not top[r.key] then order[#order + 1] = r.key end
     top[r.key] = r.to
     coins, tokens = coins + r.coins, tokens + r.tokens
     if r.held then held = true end
-    if r.eternal then eternals[#eternals + 1] = r.eternal end
-    boxes = boxes + (r.boxes or 0)
-    for _, t in ipairs(r.titles or {}) do titles[#titles + 1] = t end
-    for _, m in ipairs(r.collector or {}) do levels[#levels + 1] = m end
   end
-  local decks = {}
-  for _, k in ipairs(order) do decks[#decks + 1] = string.format("%s to Level %d", F.DECK_BY_KEY[k].name, top[k]) end
-  local which = #decks > 1 and (table.concat(decks, ", ", 1, #decks - 1) .. " and " .. decks[#decks]) or decks[1]
+  local which
+  if #order <= 2 and not held then
+    local decks = {}
+    for _, k in ipairs(order) do
+      decks[#decks + 1] = string.format("%s to %s", F.DECK_BY_KEY[k].name, top[k] >= F.LEVEL_MAX and "Eternal" or ("Level " .. top[k]))
+    end
+    which = table.concat(decks, " and ")
+  else
+    which = string.format("your decks %d %s", #list, plural(#list, "time", "times"))
+  end
   local pays = coins > 0 and string.format("%d Heroic Caches, %s TapCoins and %s Faire Tokens", #list, C(coins), C(tokens))
     or string.format("%d Heroic Caches and %s Faire Tokens", #list, C(tokens))
-  local s = string.format("Professor Paleo raises your decks %d %s: %s. %s.", #list, plural(#list, "time", "times"), which, pays)
-  if held then s = s .. " Paleo pays TapCoins for one raise of each deck a day." end
-  for _, t in ipairs(eternals) do s = s .. string.format(" Eternal: the title |cffffd100%s|r.", t) end
-  local m = collectorText(boxes, titles, levels)
-  if m then s = s .. " " .. m end
+  local s = string.format("Paleo raises %s: %s.", which, pays)
+  if held then s = s .. (coins > 0 and " More TapCoins tomorrow." or " TapCoins again tomorrow.") end
   return s
 end
 
@@ -368,6 +436,8 @@ if TCF.RegisterTestBoost then
     for _, d in ipairs(F.DECKS) do f.levels[d.key] = max(1, min(F.LEVEL_MAX, fn(f.levels[d.key] or 1))) end
     local out = {}
     collectorCheck(self, f, out)
+    local e = eternalText(eternalCheck(self, f))
+    if e then self:Print(e, true) end
     local m = collectorText(out.boxes, out.titles, out.collector)
     if m then self:Print(m, true) end
   end

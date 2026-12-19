@@ -1019,7 +1019,7 @@ end
 
 ---------------------------------------------------------------- Lhara's Curios
 -- how many Spares of card c a "keep" leaves: a number for every card, or (1.9.1) "raise", what Professor
--- Paleo's raises use (one of each card whose deck is below Eternal, FaireLevels.lua)
+-- Paleo's raises use (one of each card whose deck is below Eternal, and every full set, FaireLevels.lua)
 local function keepOf(self, f, c, keep)
   if keep == "raise" then return TCF.FaireRaiseKeep and TCF.FaireRaiseKeep(self, f, c) or 1 end
   return int(keep, 0)
