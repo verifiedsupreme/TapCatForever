@@ -354,7 +354,7 @@ def check(seed, load_addon):
       end
       ck(mb.pic and (mb.camp:GetText() or ""):find("Smelter: Clay Furnace", 1, true), "the camp beside the rows: " .. tostring(mb.camp:GetText()))
       -- (final review) the whole camp with the Deep Anvil and the Assay Office: the list and the Next line under it
-      -- fit above Go to the camp (measured below)
+      -- fit above Open the camp (measured below)
       do
         local camp0 = {}
         for k2, lv in pairs(sv.camp) do camp0[k2] = lv end
@@ -631,18 +631,23 @@ def check(seed, load_addon):
       ck(v.pickName:GetText() == "Miner's Pick", "the pick card follows")
       U.GillyTab("pick")
       ck((v.gilly.ladder.pick.title:GetText() or ""):find("Your pick: Miner's Pick", 1, true), "Your pick's head line")
-      -- (final review) the same power as the side panel's pick line (with this layer's Mastery)
+      -- (final review) the same power as the side panel's pick line (with this layer's Mastery). (M3 review) Up top her
+      -- page gives the power in the layer of the face the cat went up from (its Mastery), the side panel the Topsoil's
+      -- below the grass: with no face noted the two are one
       do
         local m0 = T:Miner()
+        local face0 = sv.face
+        sv.face = nil
         local L0 = math.max(1, m0.r >= 0 and m0.claim:LayerAt(m0.r, m0.c) or 0)
         local mast0 = sv.mastery and sv.mastery[L0]
         sv.mastery = sv.mastery or {}
         sv.mastery[L0] = MN.MASTERY_AT[5]
         U.RefreshGilly(); U.RefreshPanel()
-        local ph = (v.gilly.ladder.pickLine1:GetText() or ""):match("Power ([%d%.,]+) here")
+        local ph = (v.gilly.ladder.pickLine1:GetText() or ""):match("Power ([%d%.,]+) in the Topsoil")
         local pp = (v.pickSub:GetText() or ""):match("power ([%d%.,]+),")
         ck(ph and ph == pp, "one power in both places: " .. tostring(ph) .. " / " .. tostring(pp))
         sv.mastery[L0] = mast0
+        sv.face = face0
         U.RefreshGilly(); U.RefreshPanel()
       end
       U.CloseGilly()
@@ -853,7 +858,7 @@ def check(seed, load_addon):
             else: cur = t
         return out + [cur]
     nuse = 0
-    # (final review) the Bag's camp list (from y 64) and the Next line under it end above Go to the camp (y 184), 12 px a
+    # (final review) the Bag's camp list (from y 64) and the Next line under it end above Open the camp (y 184), 12 px a
     # line of the small font in 124 px
     ncamp = sum(len(lines_of(t, 124, 10.0 / 12)) for k, t in rows if k == "bagcamp")
     nnext = sum(len(lines_of(t, 124, 10.0 / 12)) for k, t in rows if k == "bagnext")

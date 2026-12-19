@@ -164,6 +164,14 @@ function UM.LadderStar(sv)
   local i, j = MN.NextStar(sv, UM.ladderStarFrom or 1)
   return i, j
 end
+-- (1.9.1 review) the layer the page talks about: the cat's own, or with the cat up top (her card only opens there) the
+-- layer of the face it went up from, so a deep player still sees the Mastery it works on. -> L, whether the cat is in it
+function UM.WorkLayer(m)
+  if m.r >= 0 then return m.claim:LayerAt(m.r, m.c), true end
+  local f = m.sv.face
+  if type(f) == "table" and tonumber(f[1]) and tonumber(f[2]) and f[1] >= 0 then return m.claim:LayerAt(f[1], f[2]), false end
+  return 1, false
+end
 local function nextPickIndex(sv)
   local _, cur = MN.PickOf(sv)
   return min(MN.PICK_MAX, cur + 1), cur
@@ -194,7 +202,7 @@ function UM.LadderMilestones(T, sv, m)
       end
     end
   end
-  local Lh = m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 1
+  local Lh = UM.WorkLayer(m)
   local rank = MN.LayerMastery(sv, Lh)
   local medal = MN.MasteryMedal(rank)
   if medal < #MN.MASTERY_MEDAL_AT then
@@ -224,15 +232,17 @@ function UM.RefreshLadder(on)
   local ni, cur = nextPickIndex(sv)
   local np = MN.Pick(ni)
   local cp = MN.Pick(cur) or MN.PICKS[1]
-  local Lp = max(1, m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 1)
+  local Lw, inIt = UM.WorkLayer(m)
+  local Lp = max(1, Lw)
+  local here = inIt and "here" or (m.sv.face and "at the face" or ("in " .. MN.WhereName(Lp)))
   setText(L.pick.title, "Your pick: " .. cp.name)
   local hl = MN.Layer(cp.home)
   setText(L.pick.note, hl and (hl.deep and ("made for Deep " .. UM.Count(hl.deep)) or ("made for " .. (hl.short or hl.name))) or "")
   for _, b in ipairs(L.bars) do setShown(b, false) end
   L.pickDef = nil
   setShown(L.pickHand, false)
-  setText(L.pickLine1, string.format("Power %s here (%s on its own). Light reaches %d cells, and a swing takes %.2f s.",
-    UM.PowerText(m:Power(Lp)), UM.PowerText(cp.power), m:LightRadius(), m:SwingTime()))
+  setText(L.pickLine1, string.format("Power %s %s (%s on its own). Light reaches %d cells, and a swing takes %.2f s.",
+    UM.PowerText(m:Power(Lp)), here, UM.PowerText(cp.power), m:LightRadius(), m:SwingTime()))
   setText(L.pickLine2, ni > cur and string.format("Next: the %s, power %s. Gilly has it made: see Picks and upgrades.", np.name, UM.PowerText(np.power))
     or "There is no pick past this one.")
   -- the Whetstone
@@ -260,10 +270,10 @@ function UM.RefreshLadder(on)
     setShown(L.whetHand, false)
   end
   -- this layer's Mastery
-  local Lh = m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 1
+  local Lh = UM.WorkLayer(m)
   local rank, blocks, into, need = MN.LayerMastery(sv, Lh)
   setText(L.mastery.title, string.format("%s Mastery %d of %d", MN.MasteryName(Lh), rank, MN.MASTERY_RANKS))
-  setText(L.mastery.note, string.format("+%s%% power here", pct(MN.MASTERY_POWER * rank)))
+  setText(L.mastery.note, string.format("+%s%% power in this layer", pct(MN.MASTERY_POWER * rank)))
   if rank < MN.MASTERY_RANKS then
     fill(L.mBar, into, need, string.format("Rank %d: %s / %s blocks dug in this layer", rank + 1, TCF.Commas(into), TCF.Commas(need)), PURPLE)
   else
@@ -313,7 +323,7 @@ function UM.RefreshLadder(on)
   local nextAt = MN.NextFinishAt(total)
   local nf = MN.Finish(unlocked + 1)
   if total < MN.STAR_CAP then
-    setText(L.finLine, string.format("Each star +1%% power, to +%d%%. Then a finish every 3 stars.", MN.STAR_CAP))
+    setText(L.finLine, string.format("Each star +1%% power, to +%d%%; a finish every 3.", MN.STAR_CAP))
   else
     setText(L.finLine, string.format("Next finish at %s stars: %s.", TCF.Commas(nextAt), nf.name))
   end

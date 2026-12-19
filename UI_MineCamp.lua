@@ -971,10 +971,16 @@ function UM.BuildCamp(v)
     tt:AddLine("Gives what this cat's Bag has toward the next build or pick. The gold part of each bar is handed in already; the rest can come later from any of your cats.", 1, 1, 1, true)
   end)
   v.nextHand = hand
-  -- the compact HUD's NEXT line opens the camp
+  -- the compact HUD's NEXT line opens the camp ((1.9.1) UI_MineGilly.lua: Gilly's card for a pick)
   local hb = CreateFrame("Button", nil, v.hud); hb:SetPoint("TOPLEFT", 0, 0); hb:SetSize(450, 20)
-  hb:SetScript("OnClick", function() UM.OpenCamp(); TCF:PlaySound("click") end)
-  U.Tip(hb, function(tt) tt:AddLine("Your camp", 1, 0.82, 0); tt:AddLine("Click to build, smelt and make things at the camp.", 1, 1, 1, true) end)
+  hb:SetScript("OnClick", function() UM.HudNextClick(); TCF:PlaySound("click") end)
+  U.Tip(hb, function(tt) UM.HudNextTip(tt) end)
+  v.hudNextBtn = hb
+end
+function UM.HudNextClick() return UM.OpenCamp() end
+function UM.HudNextTip(tt)
+  tt:AddLine("Your camp", 1, 0.82, 0)
+  tt:AddLine("Click to build, smelt and make things at the camp.", 1, 1, 1, true)
 end
 function UM.NextHandIn()
   local v = UM.v

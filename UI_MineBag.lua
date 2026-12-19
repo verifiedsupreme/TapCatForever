@@ -120,14 +120,14 @@ function TCF.UI.MineBagBuild(bagFrame, win)
     pic.frame:SetScript("OnClick", function() TCF.UI.MineOpenCamp() end)
     U.Tip(pic.frame, function(tt)
       tt:AddLine("Your camp", 1, 0.82, 0)
-      tt:AddLine("By the mine mouth. Click to go there.", 1, 1, 1, true)
+      tt:AddLine("By the mine mouth. Click to open it: its buildings work from anywhere in the mine.", 1, 1, 1, true)
     end)
   end
   mb.pic = pic
   mb.camp = U.Text(mb, "GameFontHighlightSmall", "", "LEFT"); mb.camp:SetPoint("TOPLEFT", 384, -64); mb.camp:SetWidth(124)
   -- (final review) under the camp list, however many lines it takes (the Deep Anvil and the Assay Office add one or two)
   mb.next = U.Text(mb, "GameFontNormalSmall", "", "LEFT"); mb.next:SetPoint("TOPLEFT", mb.camp, "BOTTOMLEFT", 0, -4); mb.next:SetWidth(124)
-  mb.go = U.Button(mb, "Go to the camp", 124, 20, function() TCF.UI.MineOpenCamp() end); mb.go:SetPoint("TOPLEFT", 384, -184)
+  mb.go = U.Button(mb, "Open the camp", 124, 20, function() TCF.UI.MineOpenCamp() end); mb.go:SetPoint("TOPLEFT", 384, -184)
   -- (1.9.1) Sell at Gilly's: the mine opens with the cat at her stall
   mb.left = U.Button(mb, "Sell at Gilly's", 124, 20, function() TCF.UI.MineSellAtGilly(nil) end); mb.left:SetPoint("TOPLEFT", 384, -212)
   U.Tip(mb.left, function(tt)

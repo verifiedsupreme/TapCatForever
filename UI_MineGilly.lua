@@ -239,8 +239,10 @@ function UM.VisitGilly(tab, key)
   local m = v and v.m
   if not m then return false end
   if m.r > MN.SURFACE then return UM.GoUp(tab, key) end
-  if m.r ~= MN.SURFACE or m.c ~= MN.GILLY_STAND then
-    m:Press(MN.SURFACE, MN.GILLY_STAND, "left"); m:Release()
+  -- (review) the held-up grass nearest her stand: a shaft under it would take the cat down it
+  local spot = m:SurfaceSpot(MN.GILLY_STAND)
+  if m.r ~= MN.SURFACE or m.c ~= spot then
+    m:Press(MN.SURFACE, spot, "left"); m:Release()
   end
   return UM.OpenGilly(tab, key)
 end
@@ -318,11 +320,13 @@ UM.GILLY_TABS = {
   { key = "pick", name = "Your pick" }, { key = "gives", name = "What the mine gives" },
 }
 UM.GILLY_X, UM.GILLY_W = 128, 504
-UM.GILLY_TAB_W = 118   -- the tab buttons in the small font (the tests check every label fits)
+UM.GILLY_TAB_W = 122   -- the tab buttons in the small font (the tests check every label fits; (M3 review) 4 px wider)
 UM.SELL_ROWS, UM.SELL_ROW_H, UM.SELL_Y = 9, 30, -58
 UM.GILLY_KEEP_STEPS = { 0, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000 }
 UM.PICK_ROWS, UM.PICK_ROW_H = 6, 24
 UM.PICK_BAR_W = 488
+-- Smelt and make, and the two lines beside it (what it does now, what is still to dig)
+UM.PICK_BTN_W, UM.PICK_ABOUT_W = 130, 350
 
 local function sellRow(parent, i)
   local U = TCF.UI
@@ -363,6 +367,9 @@ local function pickRow(parent)
   bar.count = U.Text(bar, "GameFontHighlightSmall", "", "RIGHT"); bar.count:SetPoint("RIGHT", -4, 0); bar.count:SetWidth(90); oneLine(bar.count)
   for _, fs in ipairs({ bar.text, bar.count }) do if fs.SetFont then fs:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 9, "OUTLINE") end end
   bar:Hide()
+  -- (a longer list's last row names the rest: a click shows them)
+  bar:SetScript("OnMouseUp", function() if r.more then UM.GillyPickMore(r.more) end end)
+  bar:EnableMouse(false)
   r.bar = bar
   r.where = U.Text(parent, "GameFontDisableSmall", "", "LEFT"); r.where:SetWidth(UM.PICK_BAR_W); oneLine(r.where); small(r.where, 9)
   r.where:Hide()
@@ -403,7 +410,7 @@ function UM.BuildGilly(v)
   g.role = U.Text(f, "GameFontHighlightSmall", "Claim Trader", "CENTER"); g.role:SetPoint("TOP", g.name, "BOTTOM", 0, -2); g.role:SetWidth(112)
   for i, t in ipairs(UM.GILLY_TABS) do
     local b = U.Button(f, t.name, UM.GILLY_TAB_W, 22, function() UM.GillyTab(t.key); TCF:PlaySound("click") end)
-    b:SetPoint("TOPLEFT", 6, -132 - (i - 1) * 25)
+    b:SetPoint("TOPLEFT", 3, -132 - (i - 1) * 25)
     if b.SetNormalFontObject then b:SetNormalFontObject("GameFontNormalSmall"); b:SetHighlightFontObject("GameFontHighlightSmall") end
     b.key = t.key
     g.tabs[i] = b
@@ -467,10 +474,17 @@ function UM.BuildGilly(v)
   end
   -- under the rows: Smelt and make, what it does now and the first good still to dig
   local by = -44 - UM.PICK_ROWS * UM.PICK_ROW_H
-  P.btn = U.Button(pbox, "Smelt and make", 150, 24, function() UM.GillyMakePick() end); P.btn:SetPoint("TOPLEFT", 8, by)
-  P.about = U.Text(pbox, "GameFontHighlightSmall", "", "LEFT"); P.about:SetPoint("TOPLEFT", 166, by); P.about:SetWidth(330); oneLine(P.about)
-  P.short = U.Text(pbox, "GameFontNormalSmall", "", "LEFT"); P.short:SetPoint("TOPLEFT", 166, by - 13); P.short:SetWidth(330); oneLine(P.short)
+  P.btn = U.Button(pbox, "Smelt and make", UM.PICK_BTN_W, 24, function() UM.GillyMakePick() end); P.btn:SetPoint("TOPLEFT", 8, by)
+  local ax = 8 + UM.PICK_BTN_W + 8
+  P.ax, P.by = ax, by
+  P.about = U.Text(pbox, "GameFontHighlightSmall", "", "LEFT"); P.about:SetPoint("TOPLEFT", ax, by); P.about:SetWidth(UM.PICK_ABOUT_W); oneLine(P.about)
+  P.short = U.Text(pbox, "GameFontNormalSmall", "", "LEFT"); P.short:SetPoint("TOPLEFT", ax, by - 13); P.short:SetWidth(UM.PICK_ABOUT_W); oneLine(P.short)
   U.Tip(P.btn, function(tt)
+    if P.campFirst then
+      tt:AddLine("Open the camp", 1, 0.82, 0)
+      tt:AddLine("This pick is made at a camp building you have not built yet. Your camp's buildings work from anywhere in the mine.", 1, 1, 1, true)
+      return
+    end
     tt:AddLine("Smelt and make", 1, 0.82, 0)
     tt:AddLine("Smelts, fires and cuts what the pick still needs from the goods in this cat's Bag, at your camp's buildings, then hands it all in. Once everything is in, your pick is made.", 1, 1, 1, true)
     tt:AddLine("What one cat hands in stays handed in: another of your cats can bring the rest.", 0.8, 0.8, 0.8, true)
@@ -555,8 +569,24 @@ function UM.GillyTab(key)
 end
 function UM.GillyScroll(d)
   local g = UM.v.gilly
+  if g.tab == "picks" then
+    -- (M3 review) a pick that takes more goods than the rows hold: the list scrolls
+    local P = g.pick
+    if not (P.rowsN and P.vis and P.rowsN > P.vis) then return end
+    P.off = max(0, min(P.rowsN - P.vis, (P.off or 0) + d))
+    UM.RefreshGilly()
+    return
+  end
   if g.tab ~= "sell" then return end
   g.page = max(0, g.page + d)
+  UM.RefreshGilly()
+end
+-- the last row of a longer list, clicked: the goods it names come into view (dir 1: the ones below, -1: above)
+function UM.GillyPickMore(dir)
+  local P = UM.v.gilly.pick
+  if not (P.rowsN and P.vis and P.rowsN > P.vis) then return end
+  P.off = (dir or 1) > 0 and (P.rowsN - P.vis) or 0
+  TCF:PlaySound("click")
   UM.RefreshGilly()
 end
 
@@ -583,6 +613,9 @@ function UM.RefreshGillySell(g, sv)
   local mats = bag()
   local list, n = UM.SellList()
   local keep, why = TCF:MineKeepNeeds()
+  -- (M3 review) what Sell all leftovers keeps (camp builds, decor, quests, orders, recipes too): a row whose Keep is
+  -- under it says so, so its own Sell is not a surprise
+  local asked = TCF:MineAsked()
   local pages = max(1, ceil(n / UM.SELL_ROWS))
   g.page = min(g.page, pages - 1)
   local base = g.page * UM.SELL_ROWS
@@ -596,7 +629,10 @@ function UM.RefreshGillySell(g, sv)
       local have = floor(tonumber(mats[key]) or 0)
       local k, w, own = TCF:MineKeepNow(key, keep, why)
       r.keepN, r.keepOwn = k, own
-      setText(r.sub, own and (k > 0 and "your own Keep" or "") or (keptFor(w, k) or ""))
+      local ask = floor(tonumber(asked[key]) or 0)
+      r.askN = (ask > k and have > k) and min(have, ask) or nil
+      if r.askN then setText(r.sub, string.format("Sell all keeps %s: still needed", TCF.Commas(r.askN)))
+      else setText(r.sub, own and (k > 0 and "your own Keep" or "") or (keptFor(w, k) or "")) end
       setText(r.have, TCF.Commas(have))
       setText(r.keepText, TCF.Commas(k))
       setText(r.each, UM.PriceText(TCF.UI.MineSellPreview(key, 1)))
@@ -612,16 +648,69 @@ function UM.RefreshGillySell(g, sv)
   setText(g.empty, n == 0 and "Nothing to sell yet. Dig in the mine and come back with your goods." or "")
   setShown(g.prev, pages > 1); setShown(g.next, pages > 1); setShown(g.pageText, pages > 1)
   setText(g.pageText, string.format("%d / %d", g.page + 1, pages))
-  local ln, lg = TCF:MineLeftoverPreview()
+  local ln, lg = TCF:MineLeftoverPreview(asked)
   setText(g.allLine, ln > 0 and string.format("%s goods nothing asks for now: about %s Trade Gold.",
     TCF.Commas(ln), UM.PriceText(lg * TCF:MineSellMult())) or "Nothing left over: everything here is kept or still needed.")
   g.allBtn:SetEnabled(ln > 0)
 end
 
-local ROWS, NEEDS, ROWKEY, ROWN, ROWSUB = {}, {}, {}, {}, {}
+local ROWS, NEEDS, ROWKEY, ROWN, ROWSUB, DEEPN, SHORTROWS = {}, {}, {}, {}, {}, {}, {}
+local DKIND = { ore = 1, bar = 2, stone = 3 }
+local function deepOrder(a, b)
+  local ka, ta = MN.DeepOf(a)
+  local kb, tb = MN.DeepOf(b)
+  if ka ~= kb then return ka < kb end
+  return DKIND[ta] < DKIND[tb]
+end
+-- "Iron Bars, Iron Ore and Coal" from keys[a..b]; room: est px in the normal font. A longer list names what fits, then
+-- "and 2 more"
+local NAMES = {}
+function UM.NameList(keys, a, b, room)
+  local n = 0
+  for i = a, b do n = n + 1; NAMES[n] = MN.MatName(keys[i], 2) end
+  local out = MN.JoinAnd(NAMES, n)
+  if room and n > 1 and UM.EstW(out) > room then
+    for keep = n - 1, 1, -1 do
+      out = table.concat(NAMES, ", ", 1, keep) .. string.format(" and %d more", n - keep)
+      if UM.EstW(out) <= room then break end
+    end
+  end
+  for i = 1, n do NAMES[i] = nil end
+  return out
+end
+-- Still to dig's list from { key, n } rows: "75 Rough Stone and 74 Tin Ore" (the line says dug, so the names leave out
+-- "(dug)"); too long for room (px, the small font), the names alone (the rows above have the counts), then what fits
+-- and "and 2 more". -> the list, and whether the counts were left out to fit
+local DIGP = {}
+local function digName(key) return (MN.MatName(key, 2):gsub(" %(dug%)", "")) end
+function UM.DigList(rows, n, room)
+  for i = 1, n do DIGP[i] = TCF.Commas(rows[i][2]) .. " " .. digName(rows[i][1]) end
+  local out, cut = MN.JoinAnd(DIGP, n), false
+  if UM.EstW(out, UM.SMALL) > room then
+    cut = true
+    for i = 1, n do DIGP[i] = digName(rows[i][1]) end
+    out = MN.JoinAnd(DIGP, n)
+    if n > 1 and UM.EstW(out, UM.SMALL) > room then
+      for keep = n - 1, 1, -1 do
+        out = table.concat(DIGP, ", ", 1, keep) .. string.format(" and %d more", n - keep)
+        if UM.EstW(out, UM.SMALL) <= room then break end
+      end
+    end
+  end
+  for i = 1, n do DIGP[i] = nil end
+  return out, cut
+end
 local function nextPick(sv)
   local _, cur = MN.PickOf(sv)
   return MN.Pick(cur + 1), cur
+end
+-- Still to dig on one line under what Smelt and make does, or (two) on both lines beside the button
+function UM.PickShortLines(P, two)
+  if (P.two or false) == two then return end
+  P.two = two
+  P.short:ClearAllPoints(); P.short:SetPoint("TOPLEFT", P.ax, P.by - (two and 0 or 13))
+  if P.short.SetWordWrap then P.short:SetWordWrap(two) end
+  setShown(P.about, not two)
 end
 function UM.RefreshGillyPicks(g, sv, m)
   local P = g.pick
@@ -631,12 +720,14 @@ function UM.RefreshGillyPicks(g, sv, m)
   if not np then
     setText(P.title, "Your pick: " .. p.name)
     setText(P.line, "There is no pick past this one.")
-    for _, row in ipairs(P.rows) do row.bar:Hide(); row.where:Hide() end
-    P.btn:Hide(); setText(P.about, ""); setText(P.short, "")
-    P.def = nil
+    for _, row in ipairs(P.rows) do row.bar:Hide(); row.where:Hide(); row.more = nil end
+    P.btn:Hide(); setText(P.about, ""); setText(P.short, ""); UM.PickShortLines(P, false)
+    P.def, P.rowsN, P.vis, P.off = nil, nil, nil, 0
   else
     local def, pwhy = MN.Project(sv, np.pkey)
     P.def = def
+    -- a new pick's list starts at its top
+    if P.offFor ~= np.pkey then P.offFor, P.off = np.pkey, 0 end
     local home = MN.Layer(np.home)
     local at = MN.LevelName("smelter", np.smelter or 1)
     setText(P.title, "Next: " .. np.name)
@@ -651,60 +742,103 @@ function UM.RefreshGillyPicks(g, sv, m)
     end
     for key in pairs(NEEDS) do NEEDS[key] = nil end
     for key, x in pairs(MN.ProjectNeeds(sv, mats, np.pkey)) do NEEDS[key] = x end
-    -- the goods that make the rest: the ones still short first (the bars before their ore), then the ones in hand
+    -- (M3 review) a Deep's goods are not in MN.MATS (MN.MAT builds them when asked, so it can't tell them apart):
+    -- MN.DeepOf finds them, in the Bag's order
+    local nd = 0
+    for key in pairs(NEEDS) do if MN.DeepOf(key) then nd = nd + 1; DEEPN[nd] = key end end
+    for i = nd + 1, #DEEPN do DEEPN[i] = nil end
+    table.sort(DEEPN, deepOrder)
+    -- the goods that make the rest, every one: the ones still short first (the bars before their ore), then the ones in
+    -- hand. More than the rows hold scroll (UM.GillyScroll), and the last row says what is out of sight
     local cost = MN.ProjectCost(sv, def)
     for pass = 1, 2 do
       for _, mt in ipairs(MN.MATS) do
         local x = NEEDS[mt.key]
         local short = x and floor(tonumber(mats[mt.key]) or 0) < x
-        if x and not cost[mt.key] and k < UM.PICK_ROWS and (short == (pass == 1)) then k = k + 1; ROWKEY[k], ROWN[k], ROWSUB[k] = mt.key, x, true end
+        if x and not cost[mt.key] and (short == (pass == 1)) then k = k + 1; ROWKEY[k], ROWN[k], ROWSUB[k] = mt.key, x, true end
       end
-      for key, x in pairs(NEEDS) do
+      for i = 1, nd do
+        local key = DEEPN[i]
+        local x = NEEDS[key]
         local short = floor(tonumber(mats[key]) or 0) < x
-        if not cost[key] and not MN.MAT[key] and MN.DeepOf(key) and k < UM.PICK_ROWS and (short == (pass == 1)) then
-          k = k + 1; ROWKEY[k], ROWN[k], ROWSUB[k] = key, x, true
-        end
+        if not cost[key] and (short == (pass == 1)) then k = k + 1; ROWKEY[k], ROWN[k], ROWSUB[k] = key, x, true end
       end
     end
-    -- the first good to dig for: short and made by no recipe (of all the needs, shown or not; NEEDS counts what is still
-    -- to hand in of the cost, so the Bag alone is measured against it)
-    local shortKey, shortN = nil, 0
-    for _, mt in ipairs(MN.MATS) do
-      local x = NEEDS[mt.key]
-      local have = floor(tonumber(mats[mt.key]) or 0)
-      if not shortKey and x and have < x and not MN.RefineFor(mt.key) then shortKey, shortN = mt.key, x - have end
-    end
-    for key, x in pairs(NEEDS) do
+    -- what is still to dig: every good short and made by no recipe (of all the needs, shown or not; NEEDS counts what is
+    -- still to hand in of the cost, so the Bag alone is measured against it)
+    local ns = 0
+    for i = 1, #MN.MATS + nd do
+      local key = i <= #MN.MATS and MN.MATS[i].key or DEEPN[i - #MN.MATS]
+      local x = NEEDS[key]
       local have = floor(tonumber(mats[key]) or 0)
-      if not shortKey and not MN.MAT[key] and have < x and not MN.RefineFor(key) then shortKey, shortN = key, x - have end
+      if x and have < x and not MN.RefineFor(key) then
+        ns = ns + 1
+        local row = SHORTROWS[ns] or {}
+        SHORTROWS[ns] = row
+        row[1], row[2] = key, x - have
+      end
     end
+    -- the rows in view: all of them, or (a longer list) UM.PICK_ROWS - 1 from the scroll and a last row for the rest
+    local vis = k
+    if k > UM.PICK_ROWS then
+      vis = UM.PICK_ROWS - 1
+      P.off = max(0, min(P.off or 0, k - vis))
+    else P.off = 0 end
+    P.rowsN, P.vis = k, vis
     for i, row in ipairs(P.rows) do
-      if i <= k then
-        local key, need = ROWKEY[i], ROWN[i]
+      local j = (P.off or 0) + i
+      row.more = nil
+      if i <= vis then
+        local key, need = ROWKEY[j], ROWN[j]
         local have
-        if ROWSUB[i] then have = floor(tonumber(mats[key]) or 0)
+        if ROWSUB[j] then have = floor(tonumber(mats[key]) or 0)
         else have = MN.Paid(sv, np.pkey, key) + floor(tonumber(mats[key]) or 0) end
         local bar = row.bar
         bar:SetMinMaxValues(0, max(1, need)); bar:SetValue(min(have, need))
         local done = have >= need
         bar:SetStatusBarColor(done and 0.3 or 0.85, done and 0.75 or 0.55, done and 0.3 or 0.2)
         local name = MN.MatName(key, need)
-        setText(bar.text, ROWSUB[i] and ("   " .. name .. " to make them") or (TCF.Commas(need) .. " " .. name))
+        setText(bar.text, ROWSUB[j] and ("   " .. name .. " to make them") or (TCF.Commas(need) .. " " .. name))
         bar.text:SetWidth(UM.PICK_BAR_W - 100)
         setText(bar.count, string.format("%s / %s", TCF.Commas(min(have, need)), TCF.Commas(need)))
-        setText(row.where, (ROWSUB[i] and "   " or "") .. MN.GoodWhere(key))
+        setText(row.where, (ROWSUB[j] and "   " or "") .. MN.GoodWhere(key))
+        bar:EnableMouse(false)
+        bar:Show(); row.where:Show()
+      elseif i == vis + 1 and k > vis then
+        -- the rest: the ones below the view, else the ones above it
+        local off = P.off or 0
+        local below = k - off - vis
+        local a, b = off + vis + 1, k
+        if below <= 0 then a, b = 1, off end
+        local bar = row.bar
+        row.more = below > 0 and 1 or -1
+        bar:SetMinMaxValues(0, 1); bar:SetValue(0)
+        bar:SetStatusBarColor(0.5, 0.5, 0.5)
+        local head = string.format("%d more %s: ", b - a + 1, below > 0 and "below" or "above")
+        setText(bar.text, head .. UM.NameList(ROWKEY, a, b, (UM.PICK_BAR_W - 12) * 12 / 9 - UM.EstW(head)))
+        bar.text:SetWidth(UM.PICK_BAR_W - 12)
+        setText(bar.count, "")
+        setText(row.where, "Scroll the list, or click this line, to see them.")
+        bar:EnableMouse(true)
         bar:Show(); row.where:Show()
       else row.bar:Hide(); row.where:Hide() end
     end
     for i = k + 1, #ROWKEY do ROWKEY[i], ROWN[i], ROWSUB[i] = nil, nil, nil end
     local made, could, left, why = MN.SmeltPreview(TCF, sv, np.pkey)
     P.btn:Show()
-    P.btn:SetEnabled(why == nil and (made > 0 or could > 0))
-    P.btn:SetText(why == nil and could >= left and left > 0 and "Smelt and make" or (made > 0 and "Smelt and hand in" or "Hand in"))
+    -- (M3 review) a pick made at a camp building not built yet: the button opens the camp (in either layout)
+    P.campFirst = pwhy ~= nil and pwhy ~= "done"
+    if P.campFirst then
+      P.btn:SetEnabled(true)
+      P.btn:SetText("Open the camp")
+    else
+      P.btn:SetEnabled(why == nil and (made > 0 or could > 0))
+      P.btn:SetText(why == nil and could >= left and left > 0 and "Smelt and make" or (made > 0 and "Smelt and hand in" or "Hand in"))
+    end
     if pwhy == "done" then
       setText(P.about, "Made.")
     elseif pwhy then
-      setText(P.about, UM.NeedsText(pwhy) .. " Build it from the camp picture.")
+      setText(P.about, UM.NeedsText(pwhy) .. " Build it at your camp first.")
     elseif could >= left and left > 0 then
       setText(P.about, string.format("You have everything: Gilly has the %s made.", np.name))
     elseif made > 0 or could > 0 then
@@ -712,9 +846,22 @@ function UM.RefreshGillyPicks(g, sv, m)
     else
       setText(P.about, "Nothing to hand in yet. Any of your cats can bring goods.")
     end
-    if shortKey then
-      setText(P.short, string.format("Still to dig: %s %s.", TCF.Commas(shortN), MN.MatName(shortKey, shortN)))
+    local two = false
+    if ns > 0 then
+      -- (a tenth of the line kept spare: the estimate runs a little narrow on long lists of names). A list too long for
+      -- its line takes the line above too, after the camp building the pick waits for if there is one
+      local room = UM.PICK_ABOUT_W * 0.9 - UM.EstW("Still to dig: .", UM.SMALL)
+      local list, cut = UM.DigList(SHORTROWS, ns, room)
+      local head = ""
+      if cut then
+        two = true
+        head = pwhy and pwhy ~= "done" and (UM.NeedsText(pwhy) .. " ") or ""
+        list = UM.DigList(SHORTROWS, ns, room + UM.PICK_ABOUT_W * 0.8 - UM.EstW(head, UM.SMALL))
+      end
+      setText(P.short, head .. "Still to dig: " .. list .. ".")
+      if two then setText(P.about, "") end
     else setText(P.short, "") end
+    UM.PickShortLines(P, two)
   end
   -- the upgrades: each line's next rank
   for _, r in ipairs(g.ups) do
@@ -814,6 +961,8 @@ function UM.GillyKeepStep(r, dir)
   local sv = TCF:MineState()
   if type(sv.keep) ~= "table" then sv.keep = {} end
   if nxt <= 0 then sv.keep[r.key] = 0 else TCF:MineSetKeep(r.key, nxt) end
+  -- (M3 review) a Keep changes what she would buy: the purse looks again
+  UM.v.gillyBagDirty = true
   TCF:PlaySound("click")
   UM.RefreshGilly()
 end
@@ -821,6 +970,7 @@ function UM.GillyKeepReset(r)
   if not r.key then return end
   local sv = TCF:MineState()
   if type(sv.keep) == "table" then sv.keep[r.key] = nil end
+  UM.v.gillyBagDirty = true
   TCF:PlaySound("click")
   UM.RefreshGilly()
 end
@@ -874,6 +1024,7 @@ function UM.GillyMakePick()
   local P = v.gilly.pick
   local def = P.def
   if not def then return end
+  if P.campFirst then UM.OpenCamp("build"); return end
   local made, handed, done, why = TCF:MineSmeltAndMake(def.pkey)
   if done then UM.Sound("ach") elseif handed > 0 or made > 0 then UM.Sound("loot") end
   TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
@@ -898,6 +1049,10 @@ function UM.GillyRowTip(tt, r)
   local m = TCF.MAT_BY_KEY[key]
   tt:AddLine(m and m.name or key, 1, 0.82, 0)
   tt:AddLine(MN.GoodWhere(key) .. ".", 1, 1, 1, true)
+  if r.askN then
+    tt:AddLine(string.format("Sell all leftovers keeps %s of these: your camp, quests, orders or recipes still need them. This row's Sell goes by its Keep.",
+      TCF.Commas(r.askN)), 1, 0.6, 0.3, true)
+  end
   local use = TCF.UI.MineBagUseLine and TCF.UI.MineBagUseLine(key)
   if use then tt:AddLine(use, 0.4, 1, 0.4, true) end
   tt:AddLine(string.format("Sells for %s Trade Gold each (about %s seconds of this cat's income).", UM.PriceText(TCF.UI.MineSellPreview(key, 1)),
@@ -941,6 +1096,10 @@ function UM.ShowMoved()
   UM.CloseCards()
   UM.Lift()
   if v.hoverOn then UM.HoverOff() end
+  -- (M3 review) the camp picture is on the side panel; the compact layout folds that away, and the Bag's Open the camp
+  -- is the way there
+  setText(v.moved.line2, v.compact and "Your camp's buildings still work from anywhere: press Open the camp in the Bag."
+    or "Your camp's buildings still work from anywhere: click the camp picture.")
   v.moved.frame:Show()
   v.movedShown = true
   MN.GillyMovedSeen(v.m.sv)
@@ -1031,6 +1190,32 @@ function UM.NextHandIn()
     if kind == "pick" and m.r > MN.SURFACE then return UM.GoUp("picks") end
   end
   return nextHand0()
+end
+-- (M3 review) the compact HUD's NEXT line: a pick is Gilly's (up top, her Picks page), a build the camp's
+local hudNextClick0 = UM.HudNextClick
+function UM.HudNextClick()
+  local v = UM.v
+  local m = v and v.m
+  if m then
+    local _, _, kind = MN.NextGoal(m.sv)
+    if kind == "pick" then return UM.GoUp("picks") end
+  end
+  return hudNextClick0()
+end
+local hudNextTip0 = UM.HudNextTip
+function UM.HudNextTip(tt)
+  local v = UM.v
+  local m = v and v.m
+  if m then
+    local name, _, kind = MN.NextGoal(m.sv)
+    if kind == "pick" then
+      tt:AddLine(name and ("Next: " .. name) or "Your next pick", 1, 0.82, 0)
+      tt:AddLine(m.r > MN.SURFACE and "Click to go up to Gilly's stall: she has your picks made from what you dig."
+        or "Click to see it at Gilly's stall: she has your picks made from what you dig.", 1, 1, 1, true)
+      return
+    end
+  end
+  return hudNextTip0(tt)
 end
 local nextRefresh0 = UM.NextHandRefresh
 function UM.NextHandRefresh(pkey, bars)

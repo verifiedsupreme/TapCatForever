@@ -3,7 +3,7 @@
 #   - Cart Stops: closed until the Deep Anvil stands (no fifth button, Go to camp as before); then placed with a right-click
 #     like a lamp, up to 12, each 60 Cut Stone and 30 Thorium Bars from the placing cat's Bag, on a floor; a right-click picks
 #     one up with everything back (into the cat that picks it up); the save keeps them in order, and a reload keeps them
-#   - rides: Go to camp becomes "Go to...", a list of the camp, the face and every stop; a ride is free and takes 2 seconds
+#   - rides: Go to camp becomes "Go to...", a list of the camp, the face and every stop; a ride is free and (1.9.1) instant
 #     at most, along the tunnels or (walled off, too far to search) straight there; leaving from the mine notes the face
 #     (1.9.1: Go up becomes Go to..., its first row Gilly's stall up top; every ride is instant behind a short fade)
 #   - on screen: the stop in its cell (the old ore cart and a sign), the fifth button and its count, the readout, the list's
@@ -155,7 +155,7 @@ def check(seed, load_addon):
       local s5r, s5c = MN.StopAt(sv, 5)
       local t = ride(5)
       ck(m.r == s5r and m.c == s5c, "Ride: the cat is at stop 5")
-      ck(t <= 2.05, string.format("a ride takes 2 seconds at most: %.2f", t))
+      ck(t == 0 and not m.moving, string.format("a ride is instant: %.2f", t))
       ck(sv.face and sv.face[1] == row and sv.face[2] == dc, "leaving from the mine notes the face")
       t = ride("face")
       ck(m.r == row and m.c == dc and t <= 2.05, "Back to the face")
@@ -165,7 +165,7 @@ def check(seed, load_addon):
       ck(m.r == row and m.c == placed[1], "from the camp to stop 1")
       ck(not m:Ride(99), "no stop 99")
       ck(T.db.coins == coins0, "rides are free")
-      -- a stop out of reach of the path search (another tunnel 5,000 columns away): there in 2 seconds all the same
+      -- a stop out of reach of the path search (another tunnel 5,000 columns away): there at once all the same
       local far = 5000
       cl:SetDug(row, far, true); cl:SetDug(row, far + 1, true)
       if not MN.Solid(cl:Cell(row + 1, far)) then cl:SetItem(row + 1, far, "d") end
@@ -576,7 +576,7 @@ def check(seed, load_addon):
             for w in ("geode", "stamina", "energy", "mini-game", "timer", "hazard", "creature"):
                 assert w not in low, name + ": " + w + " in " + s
     print("mine stops and town section (Cart Stops with the Deep Anvil: 12 at most, 60 Cut Stone and 30 Thorium Bars, a floor, "
-          "picked up with everything back; rides of 2 seconds at most to the camp, the face and every stop, far ones too; the "
+          "picked up with everything back; instant rides to the camp, the face and every stop, far ones too; the "
           "save and its repair; the Go to list; the town's five stages, each after the one before, told once, staying, looks "
           "only; its pieces, track, street, lamps, lift tower and glows by stage and in view; the camp picture and its tag; the "
           "Build tab's line; no frames or garbage; the boosts; plain text): all checks passed")

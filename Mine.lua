@@ -75,7 +75,7 @@ function MN.NewMiner(T, claim)
     ev = {}, evN = 0,
   }, Miner)
   -- a cat saved inside rock (a broken save) goes back to the camp
-  if not m:Passable(m.r, m.c) then m.r, m.c = SURFACE, MN.CAMP_COL end
+  if not m:Passable(m.r, m.c) then m.r, m.c = SURFACE, m:SurfaceSpot(MN.CAMP_COL) end
   -- the block it was working on when the game last saved keeps its cracks
   local w = sv.wear
   if type(w) == "table" and MN.Diggable(claim:Cell(w[1], w[2])) then
@@ -858,14 +858,27 @@ function Miner:NoteFace()
   self.sv.face = f
   return true
 end
+-- (1.9.1 review) the grass cell nearest column c that holds the cat up: a shaft dug under the spot (Gilly's stand is two
+-- cells from the mouth, so a 1.9.0 save may well have one) would drop the cat down it straight after the trip. The
+-- nearest held-up cell either side, c itself when nothing within 60 columns holds it
+function Miner:SurfaceSpot(c)
+  for d = 0, 60 do
+    for s = 1, -1, -2 do
+      local cc = c + d * s
+      if self:Passable(SURFACE, cc) and self:Supported(SURFACE, cc) then return cc end
+      if d == 0 then break end
+    end
+  end
+  return c
+end
 function Miner:GoCamp()
   self:NoteFace()
-  return self:Travel(SURFACE, MN.CAMP_COL)
+  return self:Travel(SURFACE, self:SurfaceSpot(MN.CAMP_COL))
 end
 -- (1.9.1) Go up: to Gilly's stall by the mine mouth (MineGilly.lua), noting the face first
 function Miner:GoUp()
   self:NoteFace()
-  return self:Travel(SURFACE, MN.GILLY_STAND)
+  return self:Travel(SURFACE, self:SurfaceSpot(MN.GILLY_STAND))
 end
 function Miner:BackToFace()
   local f = self.sv.face

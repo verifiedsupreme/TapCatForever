@@ -220,7 +220,9 @@ def check(seed, load_addon):
       ck(all:find("120 Rough Stone|45 / 120|Dug", 1, true) and all:find("160 Bronze Bars|0 / 160|Made at the Clay Furnace", 1, true), "its cost with where each is found:\n" .. all)
       ck(all:find("Tin Ore (dug) to make them|6 / 80", 1, true) and all:find("Copper Ore (dug) to make them|64 / 80", 1, true), "down to the ore:\n" .. all)
       ck(P.btn:IsEnabled() and P.btn:GetText() == "Smelt and hand in", "Smelt and hand in while short: " .. tostring(P.btn:GetText()))
-      ck(P.short:GetText() == "Still to dig: 75 Rough Stone.", "the first good still to dig: " .. tostring(P.short:GetText()))
+      -- (M3 review) every good still to dig, not the first one only (names alone when the counts would not fit)
+      ck(P.short:GetText() == "Still to dig: 75 Rough Stone, 16 Copper Ore and 74 Tin Ore.", "every good still to dig: " .. tostring(P.short:GetText()))
+      say("about", P.short:GetText())
       P.btn.scripts.OnClick(P.btn)
       ck(MN.Paid(sv, MN.PICKS[2].pkey, "mn_bar_bronze") == 12 and MN.Paid(sv, MN.PICKS[2].pkey, "mn_rough") == 45 and sv.up.pick == 1,
         "the bars it could make, handed in: " .. tostring(g.status:GetText()))
@@ -235,7 +237,9 @@ def check(seed, load_addon):
       local byKey = {}
       for _, row in ipairs(g.rows) do if row:IsShown() then byKey[row.key] = row end end
       local dr = byKey.mn_dirt
-      ck(dr and dr.keepText:GetText() == "20" and dr.sub:GetText() == "20 kept to fill holes" and dr.sell:GetText() == "Sell 120", "Dirt: 20 kept to fill holes, Sell 120")
+      -- (M3 review) a build still asks for more Dirt than its Keep of 20: the row says Sell all keeps that
+      ck(dr and dr.keepText:GetText() == "20" and (dr.sub:GetText() == "20 kept to fill holes" or (dr.sub:GetText() or ""):find("^Sell all keeps [%d,]+: still needed$"))
+        and dr.sell:GetText() == "Sell 120", "Dirt: 20 kept to fill holes, Sell 120: " .. tostring(dr and dr.sub:GetText()))
       local cr = byKey.mn_copper
       local kn = T:MineKeepNeeds()
       ck(cr and cr.keepText:GetText() == tostring(kn.mn_copper) and kn.mn_copper > 64 and cr.sub:GetText() == "kept for the Miner's Pick" and not cr.sell:IsEnabled() and cr.sell:GetText() == "All kept",
@@ -274,7 +278,7 @@ def check(seed, load_addon):
             end
             say("all", g.allLine:GetText())
           elseif t.key == "picks" then
-            say("ptitle", P.title:GetText()); say("pline", P.line:GetText()); say("about", P.about:GetText()); say("about", P.short:GetText())
+            say("ptitle", P.title:GetText()); say("pline", P.line:GetText()); say("about", P.about:GetText()); say(P.two and "about2" or "about", P.short:GetText())
             say("btn2", P.btn:GetText())
             for _, row in ipairs(P.rows) do if row.bar:IsShown() then say("bar", row.bar.text:GetText()); say("count", row.bar.count:GetText()); say("pwhere", row.where:GetText()) end end
             for _, r in ipairs(g.ups) do say("uname", r.name:GetText()); say("uline", r.line:GetText()) end
@@ -332,6 +336,109 @@ def check(seed, load_addon):
       U.CloseGilly()
       T.window:SetCompact(false)
 
+      ------------------------------------------------ 10b. the M3 review
+      do
+        -- a shaft dug under her stand: Go up lands on held-up grass beside it, and her card opens
+        clear()
+        for r = 0, 6 do dig(r, MN.GILLY_STAND) end
+        m:Teleport(30, 0)
+        U.GoUp("picks"); run(0.8)
+        ck(m.r == MN.SURFACE and m:Supported(m.r, m.c) and math.abs(m.c - MN.GILLY_STAND) <= 1 and v.gillyShown,
+          "a shaft under her stand: the cat stands beside it and her card opens: " .. m.r .. "," .. m.c)
+        U.CloseGilly()
+        m:Teleport(MN.SURFACE, 12); run(0.1)
+        U.VisitGilly("sell"); run(3)
+        ck(m.r == MN.SURFACE and v.gillyShown, "from the grass she is walked to, not the shaft: " .. m.r .. "," .. m.c)
+        U.CloseGilly()
+        for r = 0, 6 do cl:SetLadder(r, MN.GILLY_STAND, true) end
+        -- Your pick, up top: the layer of the face the cat went up from
+        dig(60, 0); m:Teleport(60, 0)
+        local L = cl:LayerAt(m.r, m.c)
+        U.GoUp("pick"); run(0.8)
+        ck(L >= 2 and (g.ladder.mastery.title:GetText() or ""):find(MN.MasteryName(L), 1, true), "Your pick up top: the face's Mastery: " .. tostring(g.ladder.mastery.title:GetText()))
+        ck((g.ladder.pickLine1:GetText() or ""):find("^Power [%d%.,]+ at the face"), "and the power at the face: " .. tostring(g.ladder.pickLine1:GetText()))
+        say("readout", g.ladder.pickLine1:GetText())
+        -- a Deep pick: its ore on the list and in Still to dig
+        clear()
+        sv.up.pick = MN.NAMED_PICKS + 1
+        U.GillyTab("picks")
+        local np = MN.Pick(sv.up.pick + 1)
+        local ore = MN.DeepMatKey(np.home - MN.NAMED, "ore")
+        local oreName = MN.MatName(ore, 2)
+        local txt = {}
+        for _, row in ipairs(P.rows) do if row.bar:IsShown() then txt[#txt + 1] = row.bar.text:GetText() end end
+        ck(table.concat(txt, "\n"):find(oreName .. " to make them", 1, true), "a Deep pick lists its ore: " .. table.concat(txt, " / "))
+        ck((P.short:GetText() or ""):find((oreName:gsub(" %(dug%)", "")), 1, true), "and Still to dig names it: " .. tostring(P.short:GetText()))
+        say(P.two and "about2" or "about", P.short:GetText())
+        -- the Dwarven Pick: more goods than rows; the last row names the rest, the list scrolls, a click shows them
+        clear()
+        sv.up.pick = 3
+        U.GillyTab("picks")
+        ck(P.rowsN and P.rowsN > U.PICK_ROWS and P.vis == U.PICK_ROWS - 1, "a longer list: " .. tostring(P.rowsN))
+        local last = P.rows[U.PICK_ROWS]
+        ck(last.more == 1 and (last.bar.text:GetText() or ""):find("^%d+ more below: "), "its last row names the rest: " .. tostring(last.bar.text:GetText()))
+        say("bar", last.bar.text:GetText()); say("pwhere", last.where:GetText())
+        local seen = {}
+        for _ = 1, P.rowsN do
+          for i = 1, P.vis do seen[P.rows[i].bar.text:GetText()] = true end
+          U.GillyScroll(1)
+        end
+        ck(P.off == P.rowsN - P.vis and last.more == -1 and (last.bar.text:GetText() or ""):find("^%d+ more above: "), "scrolled to the end: " .. tostring(last.bar.text:GetText()))
+        say("bar", last.bar.text:GetText())
+        ck(seen["   " .. MN.MatName("mn_iron", 2) .. " to make them"] and seen["   " .. MN.MatName("mn_coal", 2) .. " to make them"]
+          and seen["   " .. MN.MatName("mn_bar_iron", 2) .. " to make them"], "every good comes into view")
+        last.bar.scripts.OnMouseUp(last.bar)
+        ck(P.off == 0, "a click on it goes back to the top")
+        last.bar.scripts.OnMouseUp(last.bar)
+        ck(P.off == P.rowsN - P.vis, "and to the rest")
+        local st = P.short:GetText() or ""
+        ck(st:find("Mithril Ore", 1, true) and st:find("Gold Ore", 1, true) and st:find("Heavy Stone", 1, true), "Still to dig names every good: " .. st)
+        ck(P.two and (P.about:GetText() or "") == "", "a long list takes both lines beside the button: " .. st)
+        say(P.two and "about2" or "about", st)
+        sv.up.pick = 1
+        U.CloseGilly()
+        -- Sell: a row whose Keep is under what Sell all keeps says so
+        clear()
+        mats().mn_clay = 32
+        U.OpenGilly("sell")
+        local clay
+        for _, row in ipairs(g.rows) do if row:IsShown() and row.key == "mn_clay" then clay = row end end
+        ck(clay and clay.keepText:GetText() == "0" and (clay.sub:GetText() or ""):find("^Sell all keeps 32: still needed"), "Clay a build still needs: " .. tostring(clay and clay.sub:GetText()))
+        say("ssub", clay and clay.sub:GetText())
+        U.CloseGilly()
+        -- the purse looks again after a Keep change
+        clear()
+        mats().mn_dirt = 100
+        v.gillyBagDirty = true; run(0.2)
+        ck(v.gillyGoods, "Dirt to sell: the purse is up")
+        U.OpenGilly("sell")
+        local dirt
+        for _, row in ipairs(g.rows) do if row:IsShown() and row.key == "mn_dirt" then dirt = row end end
+        for _ = 1, 3 do dirt.more.scripts.OnClick(dirt.more) end
+        U.CloseGilly(); run(0.2)
+        ck(T:MineKeep("mn_dirt") >= 100 and not v.gillyGoods, "a Keep over all the Dirt: the purse goes: " .. tostring(T:MineKeep("mn_dirt")))
+        sv.keep = nil
+        v.gillyBagDirty = true; run(0.2)
+        -- compact: the NEXT line takes a pick to Gilly; the moved card names the Bag's Open the camp
+        T.window:SetCompact(true)
+        clear()
+        sv.camp.smelter = 1
+        ck(select(3, MN.NextGoal(sv)) == "pick", "the next goal is the Miner's Pick")
+        m:Teleport(30, 0); run(0.1)
+        v.hudNextBtn.scripts.OnClick(v.hudNextBtn); run(0.8)
+        ck(v.gillyShown and g.tab == "picks" and m.r == MN.SURFACE, "compact NEXT for a pick: up to her picks")
+        U.CloseGilly()
+        U.ShowMoved()
+        ck((v.moved.line2:GetText() or ""):find("Open the camp in the Bag", 1, true), "the moved card in compact: " .. tostring(v.moved.line2:GetText()))
+        say("movedline", v.moved.line2:GetText())
+        U.HideMoved()
+        T.window:SetCompact(false)
+        U.ShowMoved()
+        ck((v.moved.line2:GetText() or ""):find("camp picture", 1, true), "and in the full layout")
+        U.HideMoved()
+        sv.camp.smelter = 0
+      end
+
       ------------------------------------------------ 11. no frames once built, no garbage by the stall with the purse up
       do
         mats().mn_dirt = 100000
@@ -374,7 +481,7 @@ def check(seed, load_addon):
     # widths in px of the font each text is drawn in (GameFontNormal 12 is est's own size)
     room = {
         "title": (16, 420), "sub": (10, 504), "sname": (12, 178), "ssub": (9, 178), "each": (10, 54), "btn": (12, 78), "keep": (10, 44),
-        "all": (10, 400), "ptitle": (16, 450), "pline": (10, 450), "about": (10, 330), "btn2": (12, 150), "bar": (9, 388),
+        "all": (10, 400), "ptitle": (16, 450), "pline": (10, 450), "about": (10, 350), "about2": (10, 350 * 1.7), "btn2": (12, 130 - 12), "bar": (9, 388),
         "count": (9, 90), "pwhere": (9, 488), "uname": (10, 380), "uline": (9, 380), "after": (10, 504), "gtitle": (12, 504),
         "gtext": (10, 504 * 3 * 0.92), "readout": (10, 628), "status": (10, 504), "tab": (10, 108), "moved": (12, 346),
         "movedline": (12, 346 * 3 * 0.92), "who": (10, 110 * 4 * 0.9), "where": (9, 488),

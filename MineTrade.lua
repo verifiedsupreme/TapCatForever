@@ -506,8 +506,9 @@ function TCF:MineDeepKeys(mats)
   end
   return DEEPKEYS, n
 end
-function TCF:MineLeftoverPreview()
-  local asked = self:MineAsked()
+-- (asked: TCF:MineAsked's table when the caller has it already)
+function TCF:MineLeftoverPreview(asked)
+  asked = asked or self:MineAsked()
   local n, g = 0, 0
   for _, m in ipairs(MN.MATS) do
     local k = self:MineLeftover(m.key, asked)

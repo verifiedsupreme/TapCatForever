@@ -6,7 +6,7 @@
 #   - a click on a block further away walks there along the tunnels and digs; a click on an open cell walks
 #   - ladders are free and unlimited, lamps cost a candle, Fill with Dirt costs a Dirt; right-click picks
 #     any of them up again with a full refund; only within 2 cells; never fill the cat's own cell
-#   - falls are free and do no harm; Go to camp / Back to the face take at most 2 seconds
+#   - falls are free and do no harm; Go to camp / Back to the face are (1.9.1) instant
 #   - drops land in the digging cat's own Bag; rare nodes give that cat's family its rare find, once;
 #     a landmark chest gives its goods and blueprint; the first time a layer is reached pays TapCoins once
 #   - stepping the cat allocates nothing while it walks or stands
@@ -183,14 +183,14 @@ def check(seed, load_addon):
       for k, v in pairs(held) do if s.mats[k] ~= v then kept = false end end
       ck(m.r >= 15 and kept, "a fall does no harm: the cat lands at row " .. m.r)
 
-      -- Go to camp / Back to the face: free, at most 2 seconds
+      -- Go to camp / Back to the face: free and (1.9.1) instant
       local fr, fc = m.r, m.c
       ck(m:GoCamp(), "Go to camp")
       run(2.02)
-      ck(m.r == -1 and m.c == MN.CAMP_COL and not m.moving, "the cat is at the camp within 2 seconds: " .. m.r .. "," .. m.c)
+      ck(m.r == -1 and m.c == MN.CAMP_COL and not m.moving, "the cat is at the camp: " .. m.r .. "," .. m.c)
       ck(m:BackToFace(), "Back to the face")
       run(2.02)
-      ck(m.r == fr and m.c == fc and not m.moving, "and back at the face within 2 seconds: " .. m.r .. "," .. m.c)
+      ck(m.r == fr and m.c == fc and not m.moving, "and back at the face: " .. m.r .. "," .. m.c)
 
       -- the first time a layer is reached: TapCoins once
       ck(MN.LayerInText(1) == "the Elwynn Topsoil" and MN.LayerInText(2) == "the Fargodeep Copper Seams" and MN.LayerInText(3) == "the Flooded Deadmines"
