@@ -350,7 +350,7 @@ function TCF.UI.TicketBooth(p, win)
     local ring = N.Icon(kc:CreateTexture(nil, "OVERLAY", nil, 0), "ring"); ring:SetSize(24, 24)
     ring:SetPoint("CENTER", pcard, "TOPLEFT", cx, -27); ring:SetVertexColor(0.78, 0.62, 0.45)
     local star = N.Icon(kc:CreateTexture(nil, "OVERLAY", nil, 1), "star"); star:SetSize(26, 26)
-    star:SetPoint("CENTER", ring, "CENTER", 0, 0); star:SetVertexColor(1, 0.45, 0.66)
+    star:SetPoint("CENTER", ring, "CENTER", 0, 0); star:SetVertexColor(1, 0.62, 1)   -- (the gold star turned coral pink)
     local mark
     if F.PUNCH[k] then   -- a prize on this stamp
       local r = F.PUNCH[k]

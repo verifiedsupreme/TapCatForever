@@ -1089,6 +1089,7 @@ local function buildAlbum(v, p)
   local cbg = CreateFrame("Frame", nil, hd); cbg:SetPoint("TOPLEFT", p.clBar, "TOPLEFT", -5, 4); cbg:SetPoint("BOTTOMRIGHT", p.clBar, "BOTTOMRIGHT", 5, -4)
   N.Pill(cbg, 160, 17)
   level(p.clBar, cbg, 1)
+  p.clPill = cbg
   p.clNext = N.Text(hd, "plain", 10, "LEFT", N.LAV); p.clNext:SetPoint("LEFT", p.clBar, "RIGHT", 8, 0); p.clNext:SetWidth(104)
   if p.clNext.SetWordWrap then p.clNext:SetWordWrap(false) end
   p.clNone = N.Text(hd, "plain", 11, "LEFT", N.CREAM); p.clNone:SetPoint("LEFT", 58, -1); p.clNone:SetWidth(330)
@@ -1339,7 +1340,7 @@ local function buildAlbum(v, p)
     -- Collector Level
     local turned = cl > 0
     self.clNone:SetShown(not turned)
-    self.clLabel:SetShown(turned); self.clBar:SetShown(turned); self.clNext:SetShown(turned)
+    self.clLabel:SetShown(turned); self.clBar:SetShown(turned); self.clNext:SetShown(turned); self.clPill:SetShown(turned)
     self.raiseAll:SetShown(turned and anyReady)
     self.headPanel.moonN:SetText(string.format("%d", cl))
     if turned then
