@@ -40,12 +40,22 @@ function UM.LayoutItems(v, open)
   local size, step = open and 36 or 42, open and 40 or 50
   for i, b in ipairs(v.items) do
     b:SetSize(size, size)
-    b:ClearAllPoints(); b:SetPoint("TOPLEFT", v.panel, "TOPLEFT", 8 + (i - 1) * step, -322 - (42 - size) / 2)
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", v.panel, "TOPLEFT", 8 + (i - 1) * step, -UM.ITEMS_Y - (42 - size) / 2)
     setShown(b, i <= n)
+    -- (1.9.1, M5) its name under it, as wide as its step
+    if b.label then
+      b.label:ClearAllPoints(); b.label:SetPoint("TOP", v.panel, "TOPLEFT", 8 + (i - 1) * step + size / 2, -UM.ITEMS_Y - 44)
+      b.label:SetWidth(step - 2); setShown(b.label, i <= n)
+      if b.label.SetFont then b.label:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", open and 8 or 9, "") end
+    end
   end
+  -- (1.9.1, M5) the compact HUD's: 26 px with their names under them (8 px), 44 apart (40 with the stops)
+  local hstep = open and 40 or 44
   for i, b in ipairs(v.hudItems) do
-    b:ClearAllPoints(); b:SetPoint("TOPRIGHT", v.hud, "TOPRIGHT", -4 - (n - i) * 38, -3)
+    b:SetSize(26, 26)
+    b:ClearAllPoints(); b:SetPoint("TOPRIGHT", v.hud, "TOPRIGHT", -4 - (n - i) * hstep - (hstep - 26) / 2, -2)
     setShown(b, i <= n)
+    if b.label then b.label:SetWidth(hstep - 2); setShown(b.label, i <= n) end
   end
   -- a Cart Stop chosen while they are closed (a reset) goes back to the ladder
   if not open and v.m and v.m.selected == "stop" then v.m:Select("ladder") end
@@ -60,11 +70,6 @@ function UM.RefreshPanel()
   UM.LayoutItems(v, UM.StopShown(sv))
   -- the haul bar's button: "Go to..." once there is a list to choose from
   if v.btnCamp then v.btnCamp:SetText(UM.StopShown(sv) and "Go to..." or "Go up") end
-  -- the camp picture's tag names the stage
-  if v.campTagText then
-    local st = MN.TownStage(sv)
-    setText(v.campTagText, st > 1 and MN.TOWN[st].name or "Your camp")
-  end
 end
 
 UM.CANT_PLACE.locked = "Cart Stops come with the Deep Anvil."

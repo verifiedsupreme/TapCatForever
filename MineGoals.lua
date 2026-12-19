@@ -24,10 +24,10 @@ local function bagOf(T) return T:ProfState().mats end
 MN.FIRST_COINS = 1000
 MN.FIRST = {
   { key = "dig",     text = "Dig through the grass",          hint = "Click the grass under your cat." },
-  { key = "copper",  text = "Dig Copper Ore", need = 5,        hint = "Shiny orange blocks. Hold to keep digging." },
-  { key = "chest",   text = "Open the kobold burrow's chest", hint = "A little room further down. It holds candles." },
+  { key = "copper",  text = "Dig Copper Ore", need = 5,        hint = "Shiny orange blocks under the grass." },
+  { key = "chest",   text = "Open the burrow's chest",        hint = "A kobold burrow, a little further down." },
   { key = "candle",  text = "Place a candle",                 hint = "Right-click near your cat. It stays lit." },
-  { key = "gilly",   text = "Go up and meet Gilly",           hint = "Press Go up. She buys goods and makes picks." },
+  { key = "gilly",   text = "Go up and meet Gilly",           hint = "Press Go up. She buys your goods." },
   { key = "furnace", text = "Build the Clay Furnace",         hint = nil },   -- (its goods, MN.FirstCheck)
 }
 MN.FIRST_BY_KEY = {}
@@ -192,8 +192,15 @@ local function plain(key, n) return (MN.MatName(key, n):gsub(" %(dug%)", "")) en
 MN.GoalName = plain
 local ROWS = {}
 local WS = {}
+local WHERE_SHORT = {}
 -- "In the Copper Seams, also the Topsoil", "In the Topsoil", "At the Clay Furnace, from Copper Bars and Tin Bars", "In Deep 3"
+-- (made once a good: the goal card asks for it on each refresh)
 function MN.GoodWhereShort(key)
+  local w = WHERE_SHORT[key]
+  if not w then w = MN.GoodWhereShortNow(key); WHERE_SHORT[key] = w end
+  return w
+end
+function MN.GoodWhereShortNow(key)
   local r = MN.RefineFor(key)
   if r then
     local at = MN.LevelName(r.station, r.lvl)
@@ -329,14 +336,14 @@ function MN.GoalSteps(T, sv)
     for i, c in ipairs(MN.FIRST) do
       local ok, have, need = MN.FirstCheck(T, sv, i)
       local hint = c.hint
-      if c.key == "furnace" then hint = MN.FirstFurnaceLine() .. ", from the Topsoil down" end
+      if c.key == "furnace" then hint = MN.FirstFurnaceLine() end
       local s = step("first", c.key, c.text, have, need, hint, ok)
       if need <= 1 then s.have, s.need = nil, nil end
     end
     local d = db(T)
     local paid = type(d) == "table" and d.mineFirstPaid
     return string.format("First steps (%d of %d)", done, #MN.FIRST),
-      paid and "About 15 minutes." or string.format("About 15 minutes. %s TapCoins at the end.", TCF.Commas(MN.FIRST_COINS)),
+      paid and "About 15 minutes." or string.format("Then %s TapCoins, once.", TCF.Commas(MN.FIRST_COINS)),
       "first", nil, STEPS, NS
   end
   local name, _, kind, _, pkey = MN.NextGoal(sv)
@@ -381,10 +388,9 @@ function MN.GoalSteps(T, sv)
         local have = min(need, paid + bag)
         local s
         if made then
-          s = step("make", key, string.format("%s %s %s", VERB[made.station] or "Make", TCF.Commas(need), plain(key, need)), have, need,
-            MN.GoodWhereShort(key))
+          s = step("make", key, string.format("%s %s", VERB[made.station] or "Make", plain(key, need)), have, need, MN.GoodWhereShort(key))
         else
-          s = step("dig", key, string.format("Dig %s %s", TCF.Commas(need), plain(key, need)), have, need, MN.GoodWhereShort(key))
+          s = step("dig", key, "Dig " .. plain(key, need), have, need, MN.GoodWhereShort(key))
         end
         s.inter = cost[key] == nil and made ~= nil or nil
       end
@@ -398,7 +404,7 @@ function MN.GoalSteps(T, sv)
   local gold = T.MineProjectGold and T:MineProjectGold(sv, def) or 0
   if gold > 0 then
     local has = floor(tonumber(T:ProfState().gold) or 0)
-    step("gold", nil, "Have " .. TCF.FormatBig(gold) .. " Trade Gold", min(has, gold), gold, "From your professions' spots and Gilly's sales")
+    step("gold", nil, "Trade Gold", min(has, gold), gold, "From your professions' spots and Gilly's sales")
   end
   if kind == "pick" then
     step("gilly", nil, "Have it made at Gilly's", nil, nil, "Up top, by the mine mouth", false)

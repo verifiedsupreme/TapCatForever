@@ -182,6 +182,7 @@ UI_MineJournal.lua
 UI_MineTown.lua
 UI_MineGilly.lua
 UI_MineDiggers.lua
+UI_MineGoals.lua
 UI_MineBag.lua
 UI_Leaderboard.lua
 UI_Casino.lua

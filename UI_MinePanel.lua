@@ -76,7 +76,7 @@ local function itemButton(parent, p, size)
   b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); if b.sel.SetBlendMode then b.sel:SetBlendMode("ADD") end
   b.sel:Hide()
   -- (v2, step 8 review) a Cart Stop's "12/12" in the smaller numbers, so it stays inside the 34 and 36 px buttons
-  b.count = TCF.UI.Text(b, p.stop and "NumberFontNormalSmall" or "NumberFontNormal", "", "RIGHT"); b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+  b.count = TCF.UI.Text(b, (p.stop or size < 30) and "NumberFontNormalSmall" or "NumberFontNormal", "", "RIGHT"); b.count:SetPoint("BOTTOMRIGHT", -2, 2)
   b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
   b.key = p.key
   b:SetScript("OnClick", function()
@@ -121,8 +121,13 @@ local function refreshItems(list, m)
   end
 end
 
--- how far down the side panel the NEXT card's bar i sits (the Hand in button goes under the last one)
-function UM.NextBarY(i) return 115 + (i - 1) * 15 end
+-- (1.9.1, M5) the side panel from the top: the goal card (UI_MineGoals.lua, 210 px), the pick, the layers, the things to
+-- place with their names under them
+UM.PICK_Y, UM.DEPTH_Y, UM.ITEMS_Y = 220, 262, 306
+-- (1.9.1, M5) the haul bar's three columns of buttons, from x 520 (in compact from 248)
+UM.HAUL_BTN_W = { 106, 124, 106 }
+UM.HAUL_BX, UM.HAUL_BX_COMPACT = 520, 248
+UM.ITEM_LABEL = { ladder = "Ladders", candle = "Candles", lantern = "Lanterns", fill = "Fill hole", stop = "Stops" }
 
 ---------------------------------------------------------------- building it all (once)
 function UM.BuildPanel(v)
@@ -133,35 +138,10 @@ function UM.BuildPanel(v)
   local panel = U.Panel(root, UM.PANEL.w, UM.PANEL.h, 0.95)
   panel:SetPoint("TOPLEFT", root, "TOPLEFT", UM.PANEL.x, -UM.PANEL.y)
   v.panel = panel
-  -- the camp picture (UI_MineCamp.lua): click it to open the camp
-  local camp = UM.NewCampPicture(panel, 204, 88)
-  camp.frame:SetPoint("TOPLEFT", 5, -5); level(camp.frame, panel, 1)
-  camp.frame:SetScript("OnClick", function() UM.OpenCamp(); TCF:PlaySound("click") end)
-  U.Tip(camp.frame, function(tt)
-    tt:AddLine("Your camp", 1, 0.82, 0)
-    tt:AddLine("Click to build, smelt, fire, cut stone and set out decor, from anywhere in the mine. The whole account shares it.", 1, 1, 1, true)
-  end)
-  local tag = CreateFrame("Frame", nil, panel); tag:SetSize(84, 18); tag:SetPoint("TOPLEFT", 9, -9); level(tag, panel, 4)
-  local tbg = tag:CreateTexture(nil, "BACKGROUND"); tbg:SetAllPoints(); tbg:SetColorTexture(0.12, 0.08, 0.05, 0.85)
-  local tagText = Text(tag, "GameFontNormalSmall", "Your camp", "LEFT"); tagText:SetPoint("LEFT", 6, 0)
-  v.campTag, v.campTagText = tag, tagText
-  v.campPic = camp
-  -- NEXT: the next camp build or pick, with a bar for each material
-  v.nextTitle = Text(panel, "GameFontNormal", "", "LEFT"); v.nextTitle:SetPoint("TOPLEFT", 8, -97); v.nextTitle:SetWidth(198)
-  if v.nextTitle.SetWordWrap then v.nextTitle:SetWordWrap(false) end
-  v.nextBars = {}
-  for i = 1, 4 do
-    local bar = CreateFrame("StatusBar", nil, panel)
-    bar:SetSize(198, 13); bar:SetPoint("TOPLEFT", 8, -UM.NextBarY(i))
-    bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); bar:SetStatusBarColor(0.85, 0.55, 0.2)
-    local bg = bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.6)
-    bar:SetMinMaxValues(0, 1)
-    bar.text = Text(bar, "GameFontHighlightSmall", "", "LEFT"); bar.text:SetPoint("LEFT", 4, 0)
-    v.nextBars[i] = bar
-  end
-  U.Tip(panel, function(tt) UM.NextTip(tt) end)
-  -- the pick: name, power and Whetstone, swings in this layer and the one below
-  local pickIcon = panel:CreateTexture(nil, "ARTWORK"); pickIcon:SetSize(34, 34); pickIcon:SetPoint("TOPLEFT", 8, -194)
+  -- (1.9.1, M5) the goal card (UI_MineGoals.lua) in place of the camp picture and NEXT
+  if UM.BuildGoalCard then UM.BuildGoalCard(v) end
+  -- the pick: name, power and Whetstone ((1.9.1, M5) the swings here and below are in its tooltip and the block readout)
+  local pickIcon = panel:CreateTexture(nil, "ARTWORK"); pickIcon:SetSize(34, 34); pickIcon:SetPoint("TOPLEFT", 8, -UM.PICK_Y)
   pickIcon:SetTexture(TCF.Icon("INV_Pick_02")); pickIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   v.pickIcon = pickIcon
   -- (v2, step 6) the Forge Stars on the pick: a star and its count on the icon's corner
@@ -172,35 +152,38 @@ function UM.BuildPanel(v)
   if starN.SetDrawLayer then starN:SetDrawLayer("OVERLAY", 2) end
   starN:Hide()
   v.pickStar, v.pickStarN = starT, starN
-  v.pickName = Text(panel, "GameFontNormal", "", "LEFT"); v.pickName:SetPoint("TOPLEFT", 48, -194); v.pickName:SetWidth(160)
-  v.pickSub = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.pickSub:SetPoint("TOPLEFT", 48, -212); v.pickSub:SetWidth(160)
-  v.hitsHere = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.hitsHere:SetPoint("TOPLEFT", 8, -233); v.hitsHere:SetWidth(200)
-  v.hitsBelow = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.hitsBelow:SetPoint("TOPLEFT", 8, -246); v.hitsBelow:SetWidth(200)
-  for _, fs in ipairs({ v.pickName, v.pickSub, v.hitsHere, v.hitsBelow }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
+  v.pickName = Text(panel, "GameFontNormal", "", "LEFT"); v.pickName:SetPoint("TOPLEFT", 48, -UM.PICK_Y); v.pickName:SetWidth(160)
+  v.pickSub = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.pickSub:SetPoint("TOPLEFT", 48, -UM.PICK_Y - 18); v.pickSub:SetWidth(160)
+  for _, fs in ipairs({ v.pickName, v.pickSub }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
   -- the layers, top to bottom, with a mark under the one the cat is in
   v.depthSegs = {}
   -- (v2, step 5) the nine named layers, then one for the Deeps (in the colour of the Deep the cat is in)
   local segW = floor(198 / (#MN.LAYERS + 1))
   for i = 1, #MN.LAYERS + 1 do
     local L = MN.LAYERS[i] or MN.Deep(1)
-    local t = panel:CreateTexture(nil, "ARTWORK"); t:SetSize(segW - 2, 12); t:SetPoint("TOPLEFT", 8 + (i - 1) * segW, -263)
+    local t = panel:CreateTexture(nil, "ARTWORK"); t:SetSize(segW - 2, 12); t:SetPoint("TOPLEFT", 8 + (i - 1) * segW, -UM.DEPTH_Y)
     t:SetColorTexture(L.color[1], L.color[2], L.color[3], 1)
     v.depthSegs[i] = t
   end
   local mark = panel:CreateTexture(nil, "OVERLAY"); mark:SetSize(10, 6); mark:SetColorTexture(1, 0.82, 0.3, 1)
   v.depthMark, v.depthSegW = mark, segW
   -- the depth, or (v2) the pick a layer's waiting TapCoins come with (two lines at most)
-  v.depthText = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.depthText:SetPoint("TOPLEFT", 8, -285); v.depthText:SetWidth(200)
+  v.depthText = Text(panel, "GameFontHighlightSmall", "", "LEFT"); v.depthText:SetPoint("TOPLEFT", 8, -UM.DEPTH_Y - 22); v.depthText:SetWidth(200)
   if v.depthText.SetJustifyV then v.depthText:SetJustifyV("TOP") end
   -- the things to place
   v.items = {}
   for i, p in ipairs(MN.PLACE) do
     local b = itemButton(panel, p, 42)
-    b:SetPoint("TOPLEFT", 8 + (i - 1) * 50, -322)
+    b:SetPoint("TOPLEFT", 8 + (i - 1) * 50, -UM.ITEMS_Y)
+    -- (1.9.1, M5) its name under it
+    b.label = Text(panel, "GameFontHighlightSmall", UM.ITEM_LABEL[p.key] or p.name, "CENTER")
+    b.label:SetPoint("TOP", b, "BOTTOM", 0, -2); b.label:SetWidth(48)
+    if b.label.SetFont then b.label:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 9, "") end
+    if b.label.SetWordWrap then b.label:SetWordWrap(false) end
     v.items[i] = b
   end
-  local how = Text(panel, "GameFontDisableSmall", "Right-click near your cat to place. Right-click a placed thing to pick it up. Dirt fills a hole.", "LEFT")
-  how:SetPoint("TOPLEFT", 8, -372); how:SetWidth(200)
+  local how = Text(panel, "GameFontDisableSmall", "Right-click near your cat to place. Right-click a placed thing to pick it up.", "LEFT")
+  how:SetPoint("TOPLEFT", 8, -UM.ITEMS_Y - 62); how:SetWidth(200)
   ------------------------------------------------ the compact HUD (one row over the playfield)
   local hud = CreateFrame("Frame", nil, root)
   hud:SetSize(UM.FIELD_W, UM.HUD_H); hud:Hide()
@@ -211,8 +194,13 @@ function UM.BuildPanel(v)
   for _, fs in ipairs({ v.hudNext, v.hudPick }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
   v.hudItems = {}
   for i, p in ipairs(MN.PLACE) do
-    local b = itemButton(hud, p, 34)
-    b:SetPoint("TOPRIGHT", hud, "TOPRIGHT", -4 - (#MN.PLACE - i) * 38, -3)
+    local b = itemButton(hud, p, 26)
+    b:SetPoint("TOPRIGHT", hud, "TOPRIGHT", -13 - (#MN.PLACE - i) * 44, -2)
+    -- (1.9.1, M5) its name under it, as on the side panel
+    b.label = Text(hud, "GameFontHighlightSmall", UM.ITEM_LABEL[p.key] or p.name, "CENTER")
+    b.label:SetPoint("TOP", b, "BOTTOM", 0, -1); b.label:SetWidth(42)
+    if b.label.SetFont then b.label:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 8, "") end
+    if b.label.SetWordWrap then b.label:SetWordWrap(false) end
     v.hudItems[i] = b
   end
   ------------------------------------------------ the haul bar
@@ -281,55 +269,40 @@ function UM.BuildHaul(v)
     s.badge = Text(s, "GameFontNormalSmall", "", "CENTER"); s.badge:SetPoint("TOPRIGHT", 6, 6); s.badge:SetTextColor(0.6, 1, 0.6)
     s.badge:Hide()
     s:EnableMouse(true)
-    U.Tip(s, function(tt)
-      if not s.key then return end
-      tt:AddLine(TCF.MAT_BY_KEY[s.key] and TCF.MAT_BY_KEY[s.key].name or s.key, 1, 0.82, 0)
-      tt:AddLine(string.format("In your Bag: %s", TCF.Commas(floor(bag()[s.key] or 0))), 1, 1, 1)
-      local use = MN.UseLine(s.key)
-      if use then tt:AddLine(use, 0.8, 0.8, 0.8, true) end
-    end)
+    -- (1.9.1, M5) every good's tooltip: where it is found, the professions that use it, its price (UI_MineGoals.lua)
+    U.Tip(s, function(tt) if s.key then UM.GoodTip(tt, s.key) end end)
     s:Hide()
     s.badgeT = 0
     v.haulSlots[i] = s
   end
   local m = function() return TCF:Miner() end
-  v.btnCamp = U.Button(haul, "Go up", 120, 22, function() UM.GoCampButton() end)
-  v.btnFace = U.Button(haul, "Back to the face", 128, 22, function()
+  v.btnCamp = U.Button(haul, "Go up", UM.HAUL_BTN_W[1], 22, function() UM.GoCampButton() end)
+  v.btnFace = U.Button(haul, "Back to the face", UM.HAUL_BTN_W[2], 22, function()
     if not m():BackToFace() then UM.Float("Dig somewhere first.", m().r, m().c, UM.GREY) end
     TCF:PlaySound("click")
   end)
-  v.btnMap = U.Button(haul, "Map", 120, 22, function() UM.ToggleMap(); TCF:PlaySound("click") end)
-  v.btnBag = U.Button(haul, "Bag: Mine goods", 128, 22, function() UM.OpenBag(); TCF:PlaySound("click") end)
-  U.Tip(v.btnCamp, function(tt)
-    tt:AddLine("Go up", 1, 0.82, 0)
-    tt:AddLine("Free and instant. Your cat goes up to Gilly's stall by the mine mouth.", 1, 1, 1, true)
-  end)
-  U.Tip(v.btnFace, function(tt)
-    tt:AddLine("Back to the face", 1, 0.82, 0)
-    tt:AddLine("Free. Your cat hurries back to where it last dug before it went to camp.", 1, 1, 1, true)
-  end)
+  v.btnMap = U.Button(haul, "Map", UM.HAUL_BTN_W[1], 22, function() UM.ToggleMap(); TCF:PlaySound("click") end)
+  -- (1.9.1, M5) Make and Camp open the camp's two cards from anywhere; How it works the page that says it all. Bag: Mine
+  -- goods went (the Bag button on the left opens it), and Simple drops is on How it works.
+  v.btnMake = U.Button(haul, "Make", UM.HAUL_BTN_W[3], 22, function() UM.ToggleMake(); TCF:PlaySound("click") end)
+  v.btnCampBoard = U.Button(haul, "Camp", UM.HAUL_BTN_W[2], 22, function() UM.ToggleCamp(); TCF:PlaySound("click") end)
+  v.btnHow = U.Button(haul, "How it works", UM.HAUL_BTN_W[3], 22, function() UM.ToggleHow(); TCF:PlaySound("click") end)
   U.Tip(v.btnMap, function(tt)
     tt:AddLine("Map", 1, 0.82, 0)
     tt:AddLine("The whole mine at once, with every tunnel you dug.", 1, 1, 1, true)
   end)
-  U.Tip(v.btnBag, function(tt)
-    tt:AddLine("Bag: Mine goods", 1, 0.82, 0)
-    tt:AddLine("Opens this cat's Bag on the Professions page, where your mine goods are.", 1, 1, 1, true)
+  U.Tip(v.btnMake, function(tt)
+    tt:AddLine("Make", 1, 0.82, 0)
+    tt:AddLine("Your camp's furnace, kiln and bench in one list: bars, bricks, glass, cut stone and more, from the goods in this cat's Bag. It works from anywhere in the mine.", 1, 1, 1, true)
   end)
-  -- Simple drops: no arcs, the haul bar just counts up
-  local cb = CreateFrame("CheckButton", nil, haul, "UICheckButtonTemplate")
-  cb:SetSize(22, 22)
-  cb:SetScript("OnClick", function(self)
-    local ui = TCF.db.ui
-    if self:GetChecked() then ui.mineSimpleDrops = true else ui.mineSimpleDrops = nil end
-    TCF:PlaySound("click")
+  U.Tip(v.btnCampBoard, function(tt)
+    tt:AddLine("Your camp", 1, 0.82, 0)
+    tt:AddLine("Build your camp's buildings, a level at a time, and set out decor. All your cats share it, and it works from anywhere in the mine.", 1, 1, 1, true)
   end)
-  U.Tip(cb, function(tt)
-    tt:AddLine("Simple drops", 1, 0.82, 0)
-    tt:AddLine("Drops go straight into the Bag without flying there. The haul bar still counts them up.", 1, 1, 1, true)
+  U.Tip(v.btnHow, function(tt)
+    tt:AddLine("How it works", 1, 0.82, 0)
+    tt:AddLine("One page on digging, your goods, making things, Gilly, the light, your other professions, your camp and diggers.", 1, 1, 1, true)
   end)
-  v.simpleCheck = cb
-  v.simpleLabel = Text(haul, "GameFontHighlightSmall", "Simple drops", "LEFT")
 end
 
 ---------------------------------------------------------------- layouts
@@ -361,14 +334,16 @@ function UM.LayoutPanel(compact)
     s.allowed = i <= shownSlots
   end
   setShown(v.bagLabel, not compact); setShown(v.tripText, not compact)
-  local bx = compact and 248 or 520
+  -- (1.9.1, M5) three columns of two: Go up and Map, Back to the face and Camp, Make and How it works
+  local bx = compact and UM.HAUL_BX_COMPACT or UM.HAUL_BX
+  local W = UM.HAUL_BTN_W
+  local x2, x3 = bx + W[1] + 4, bx + W[1] + W[2] + 8
   v.btnCamp:ClearAllPoints(); v.btnCamp:SetPoint("TOPLEFT", haul, "TOPLEFT", bx, -7)
   v.btnMap:ClearAllPoints(); v.btnMap:SetPoint("TOPLEFT", haul, "TOPLEFT", bx, -32)
-  v.btnFace:ClearAllPoints(); v.btnFace:SetPoint("TOPLEFT", haul, "TOPLEFT", bx + 124, -7)
-  v.btnBag:ClearAllPoints(); v.btnBag:SetPoint("TOPLEFT", haul, "TOPLEFT", bx + 124, -32)
-  local cx = bx + 258
-  v.simpleCheck:ClearAllPoints(); v.simpleCheck:SetPoint("TOPLEFT", haul, "TOPLEFT", cx, -18)
-  v.simpleLabel:ClearAllPoints(); v.simpleLabel:SetPoint("LEFT", v.simpleCheck, "RIGHT", 2, 0)
+  v.btnFace:ClearAllPoints(); v.btnFace:SetPoint("TOPLEFT", haul, "TOPLEFT", x2, -7)
+  v.btnCampBoard:ClearAllPoints(); v.btnCampBoard:SetPoint("TOPLEFT", haul, "TOPLEFT", x2, -32)
+  v.btnMake:ClearAllPoints(); v.btnMake:SetPoint("TOPLEFT", haul, "TOPLEFT", x3, -7)
+  v.btnHow:ClearAllPoints(); v.btnHow:SetPoint("TOPLEFT", haul, "TOPLEFT", x3, -32)
   v.haulDirty = true
 end
 
@@ -530,7 +505,7 @@ function UM.RefreshHaul()
     end
   end
   setText(v.tripText, "Last finds this trip: " .. TCF.Commas(v.trip or 0))
-  v.simpleCheck:SetChecked(TCF.db.ui.mineSimpleDrops and true or false)
+  if v.simpleCheck then v.simpleCheck:SetChecked(TCF.db.ui.mineSimpleDrops and true or false) end
 end
 
 ---------------------------------------------------------------- the miner's events (hooks UI_Mine.lua calls)
@@ -675,6 +650,15 @@ function UM.PanelSig(m)
   if camp then for i, b in ipairs(MN.CAMP) do s = s + (tonumber(camp[b.key]) or 0) * (i * 100003) end end
   -- (M3) anything handed in, made or set out at the camp
   s = s + (TCF.mineCampRev or 0) * 7.77
+  -- (1.9.1, M5) First steps, and whether this cat has the Trade Gold the goal takes (UI_MineGoals.lua keeps it)
+  local f = sv.first
+  if type(f) == "table" then
+    s = s + (tonumber(f.copper) or 0) * 0.917 + (f.chest and 0.113 or 0) + (f.candle and 0.0571 or 0) + (f.gilly and 0.0313 or 0)
+      + (f.done and 0.271 or 0) + (f.dig and 0.0191 or 0)
+  end
+  if (tonumber(sv.stats.blocks) or 0) > 0 then s = s + 0.0371 end
+  local gn = UM.v and UM.v.goalGold
+  if gn and gn > 0 and (tonumber(TCF:ProfState().gold) or 0) >= gn then s = s + 0.6173 end
   local mats = bag()
   for i, mt in ipairs(MN.MATS) do s = s + (mats[mt.key] or 0) * (i + 0.5) end
   -- (v2, step 5) a Deep pick's own goods (the NEXT bars)
@@ -689,33 +673,6 @@ function UM.PanelSig(m)
 end
 function UM.PanelChanged(v, m)
   return UM.PanelSig(m) ~= v.panelSig or m.selected ~= v.panelSel or bag() ~= v.panelMats
-end
-local costRows = {}
--- a NEXT bar's line (the tests measure it). The camp's names: plural, and dug ore keeps its "(dug)", as in
--- the camp card. The bar turns green when done; a long line, "Dark Iron Ore (dug) 1300 / 1300", leaves
--- "(done)" out to fit.
-function UM.NextBarLine(key, have, need)
-  local line = string.format("%s %s / %s", MN.MatName(key, need), TCF.Commas(min(have, need)), TCF.Commas(need))
-  if have >= need and #line <= 27 then line = line .. " (done)" end
-  return line
-end
--- the compact view's one NEXT line (440 px, no wrap): only the goods still short, as many as fit, then
--- "+N more"; "ready to hand in" when nothing is short
-local HUD_CHARS = 64
-local hudKey, hudHave, hudNeed, hudBits = {}, {}, {}, {}
-function UM.HudNextLine(name, n, keys, haves, needs)
-  local head = "NEXT: " .. name
-  if n == 0 then return head .. "  ready to hand in" end
-  local len, k = #head, 0
-  for i = 1, n do
-    local bit = string.format("  %s %s/%s", MN.MatName(keys[i], needs[i]), TCF.Commas(min(haves[i], needs[i])), TCF.Commas(needs[i]))
-    -- the first good always shows; the others while they fit
-    if k > 0 and len + #bit > HUD_CHARS then break end
-    k = k + 1; hudBits[k] = bit; len = len + #bit
-  end
-  local line = head .. table.concat(hudBits, "", 1, k)
-  if k < n then line = line .. string.format("  +%d more", n - k) end
-  return line
 end
 -- (v2) the swings layer L's own rock takes with power, at its top row and its bottom row
 UM.HIT_LINE_CHARS = 36   -- a hit line's letters that fit in 200 px of the small font
@@ -780,30 +737,6 @@ function UM.RefreshPanel()
     wtext = nb and string.format("%s. Below: %s (row %s)", Ld and MN.LayerTitle(L) or "The camp", MN.LayerTitle(L + 1), TCF.Commas(nb.top)) or (Ld and Ld.name .. ". Bedrock below." or "")
   end
   setText(v.where, wtext)
-  -- NEXT
-  local name, cost, _, _, pkey = MN.NextGoal(sv)
-  local n = MN.CostRows(cost, costRows)
-  setText(v.nextTitle, name and ("NEXT: " .. name) or "Everything is built.")
-  local hudN = 0
-  for i, bar in ipairs(v.nextBars) do
-    local row = costRows[i]
-    if row and i <= n then
-      -- what was handed in toward it (the whole account's) and what this cat's Bag holds
-      local need = row[2]
-      local paid = pkey and MN.Paid(sv, pkey, row[1]) or 0
-      local have = paid + floor(mats[row[1]] or 0)
-      bar:SetMinMaxValues(0, need); bar:SetValue(min(have, need))
-      local done = have >= need
-      bar:SetStatusBarColor(done and 0.3 or 0.85, done and 0.75 or 0.55, done and 0.3 or 0.2)
-      setText(bar.text, UM.NextBarLine(row[1], have, need))
-      if not done then hudN = hudN + 1; hudKey[hudN], hudHave[hudN], hudNeed[hudN] = row[1], have, need end
-      setShown(bar, true)
-    else
-      setShown(bar, false)
-    end
-  end
-  setText(v.hudNext, name and UM.HudNextLine(name, hudN, hudKey, hudHave, hudNeed) or "")
-  if UM.NextHandRefresh then UM.NextHandRefresh(pkey, min(n, #v.nextBars)) end
   -- the pick
   local up = sv.up
   local pick = MN.Pick(up.pick) or MN.PICKS[1]
@@ -820,16 +753,11 @@ function UM.RefreshPanel()
   local rockName = MN.BLOCKS[rockId].name
   -- (v2) the swings the layer's rock takes, top to bottom: a block takes them however many
   local h1, h2 = UM.LayerSwings(Lh, power)
-  setText(v.hitsHere, string.format("|cff70e070Here: %s.|r", UM.SwingsRange(h1, h2)))
   local hudPick, hudBelow = string.format("%s: %s %s", pick.name, rockName, UM.SwingsRange(h1, h2)), ""
   local below = MN.Layer(Lh + 1)
   if below then
     local a, b = UM.LayerSwings(Lh + 1, m:Power(Lh + 1))
-    local line = UM.BelowLine(below, a, b)
-    setText(v.hitsBelow, "|cffbbbbbb" .. line .. "|r")
     hudBelow = string.format(", %s below %s", MN.BLOCKS[MN.B[below.rock[1][1]]].name, UM.SwingsRange(a, b, true))
-  else
-    setText(v.hitsBelow, "|cffbbbbbbBedrock below.|r")
   end
   -- (v2) a layer reached before its pick: the pick that pays its TapCoins (the panel's depth line, and in
   -- the compact HUD in place of the layer count; the rock below gives way when the line would not fit)
@@ -869,20 +797,29 @@ function UM.RefreshPanel()
   v.panelSig, v.panelSel, v.panelMats = UM.PanelSig(m), m.selected, mats
 end
 
-function UM.NextTip(tt)
+-- (1.9.1, M5) the swings here and in the layer below, for the pick's tooltip and the block readout: here, below (lines)
+function UM.HitLines(m)
+  local L = m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 0
+  local Lh = max(1, L)
+  local h1, h2 = UM.LayerSwings(Lh, m:Power(Lh))
+  local here = string.format("Here: %s.", UM.SwingsRange(h1, h2))
+  local below = MN.Layer(Lh + 1)
+  if not below then return here, "Bedrock below." end
+  local a, b = UM.LayerSwings(Lh + 1, m:Power(Lh + 1))
+  return here, UM.BelowLine(below, a, b)
+end
+function UM.PickTip(tt)
   local v = UM.v
   local m = v and v.m
   if not m then return end
-  local name, _, kind = MN.NextGoal(m.sv)
-  tt:AddLine(name and ("Next: " .. name) or "Everything is built", 1, 0.82, 0)
-  if kind == "pick" then
-    tt:AddLine("Gilly, up top, has your better pick made at the camp's Smelter from what you dig. Deeper rock breaks in fewer swings with it.", 1, 1, 1, true)
-  elseif kind == "build" then
-    tt:AddLine("The next building for your camp by the mine mouth.", 1, 1, 1, true)
-  end
-  if kind then
-    tt:AddLine("The bars count what was handed in already and what this cat's Bag holds. Hand in gives what this cat has; the rest can come later from any of your cats.", 0.8, 0.8, 0.8, true)
-  end
+  local sv = m.sv
+  local pick = MN.Pick(sv.up.pick) or MN.PICKS[1]
+  tt:AddLine(pick.name, 1, 0.82, 0)
+  local here, below = UM.HitLines(m)
+  tt:AddLine("The rock of this layer, top to bottom:", 1, 1, 1, true)
+  tt:AddLine(here, 0.44, 0.88, 0.44)
+  tt:AddLine(below, 0.75, 0.75, 0.75)
+  tt:AddLine("A better pick takes fewer swings. Click to see your pick at Gilly's stall up top: its Whetstone, this layer's Mastery and what comes next.", 0.6, 0.8, 1, true)
 end
 
 ---------------------------------------------------------------- Bag: Mine goods

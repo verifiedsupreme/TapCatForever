@@ -72,6 +72,7 @@ local function section(L, y, key)
   for _, fs in ipairs({ s.title, s.note }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
   local line = L.frame:CreateTexture(nil, "BACKGROUND"); line:SetColorTexture(1, 0.82, 0.3, 0.18)
   line:SetPoint("TOPLEFT", 0, y + 4); line:SetSize(UM.LADDER_W, 1)
+  s.line, s.y = line, y
   L[key] = s
   return s
 end
@@ -350,6 +351,68 @@ function UM.RefreshLadder(on)
   for k, fs in ipairs(L.ms) do
     if k <= nm then setText(fs, "- " .. list[k]); setShown(fs, true) else setShown(fs, false) end
   end
+  UM.LadderRelayout(L, sv, m)
+end
+
+---------------------------------------------------------------- (1.9.1, M5) the extras only once they apply
+-- Mastery once the account made the Miner's Pick or this layer has a rank; the Forge Stars and the finish once the Deep Anvil
+-- can be built (or a star or finish is had); the Claim Journal once a curio is found. The sections under a hidden one move
+-- up into its room.
+UM.LADDER_GROUP_H = { mastery = 38, stars = 88, journal = 36 }
+local function groupList(L)
+  if L.groups then return L.groups end
+  local G = {}
+  local function sec(t, s) t[#t + 1] = { s.title, "TOPLEFT", 0, s.y, true }; t[#t + 1] = { s.note, "TOPRIGHT", 0, s.y - 2, true }; t[#t + 1] = { s.line, "TOPLEFT", 0, s.y + 4, true } end
+  G.mastery = {}; sec(G.mastery, L.mastery); G.mastery[#G.mastery + 1] = { L.mBar, "TOPLEFT", 0, -105 }
+  local st = {}
+  sec(st, L.stars)
+  for k, t in ipairs(L.starT) do st[#st + 1] = { t, "TOPLEFT", (k - 1) * 15, -142, true } end
+  st[#st + 1] = { L.starMore, "TOPLEFT", UM.LADDER_STARS * 15 + 4, -142, true }
+  st[#st + 1] = { L.starLine, "TOPLEFT", 0, -160, true }
+  st[#st + 1] = { L.starPrev, "TOPRIGHT", -98, -158 }
+  st[#st + 1] = { L.starNext, "TOPRIGHT", -74, -158 }
+  st[#st + 1] = { L.starHand, "TOPRIGHT", 0, -158 }
+  for k, b in ipairs(L.starBars) do st[#st + 1] = { b, "TOPLEFT", (k - 1) * UM.LADDER_BAR_W, -176 } end
+  st[#st + 1] = { L.finLine, "TOPLEFT", 0, -194, true }
+  st[#st + 1] = { L.finBtn, "TOPRIGHT", 0, -192, true }
+  G.stars = st
+  local j = {}
+  sec(j, L.journal)
+  j[#j + 1] = { L.journalLine, "TOPLEFT", 0, -231, true }
+  if L.jOpen then j[#j + 1] = { L.jOpen, "TOPRIGHT", 0, -229, true } end
+  G.journal = j
+  local nx = {}
+  sec(nx, L.next)
+  for k, fs in ipairs(L.ms) do nx[#nx + 1] = { fs, "TOPLEFT", 0, -267 - (k - 1) * 14 } end
+  G.next = nx
+  L.groups = G
+  return G
+end
+function UM.LadderOpen(sv, m)
+  local _, cur = MN.PickOf(sv)
+  local Lh = m and UM.WorkLayer(m) or 1
+  local mastery = cur >= 2 or MN.LayerMastery(sv, Lh) >= 1
+  local stars = MN.CampOpen(sv, "anvil") or MN.StarTotal(sv) > 0 or select(2, MN.FinishesAll(sv)) > 0
+  local journal = (MN.JournalCount and MN.JournalCount(sv) or 0) > 0
+  return mastery, stars, journal
+end
+function UM.LadderRelayout(L, sv, m)
+  local G = groupList(L)
+  local mastery, stars, journal = UM.LadderOpen(sv, m)
+  L.open = L.open or {}
+  L.open.mastery, L.open.stars, L.open.journal = mastery, stars, journal
+  local dy = 0
+  for _, key in ipairs({ "mastery", "stars", "journal", "next" }) do
+    local on = key == "next" or L.open[key]
+    for _, e in ipairs(G[key]) do
+      local el = e[1]
+      if on then
+        el:ClearAllPoints(); el:SetPoint(e[2], e[3], e[4] + dy)
+        if e[5] then setShown(el, true) end
+      else setShown(el, false) end
+    end
+    if not on then dy = dy + UM.LADDER_GROUP_H[key] end
+  end
 end
 
 ---------------------------------------------------------------- the page's buttons
@@ -543,12 +606,10 @@ function UM.BuildLadder(v)
   -- the side panel's pick opens the Pick Ladder
   local U = TCF.UI
   local b = CreateFrame("Button", nil, v.panel)
-  b:SetPoint("TOPLEFT", v.panel, "TOPLEFT", 6, -192); b:SetSize(202, 36)
+  b:SetPoint("TOPLEFT", v.panel, "TOPLEFT", 6, -(UM.PICK_Y or 192) + 2); b:SetSize(202, 36)
   b:SetScript("OnClick", function() UM.OpenLadder(); TCF:PlaySound("click") end)
-  U.Tip(b, function(tt)
-    tt:AddLine("The Pick Ladder", 1, 0.82, 0)
-    tt:AddLine("Click to see your pick at Gilly's stall up top: its Whetstone, this layer's Mastery, the Forge Stars and what comes next.", 1, 1, 1, true)
-  end)
+  -- (1.9.1, M5) the swings here and in the layer below, and what a click does (UI_MinePanel.lua)
+  U.Tip(b, function(tt) UM.PickTip(tt) end)
   v.ladderBtn = b
 end
 
