@@ -342,6 +342,8 @@ function Cat:ApplyAppearance(look)
     t:Show()
     self.fx = { tex = t, anim = fx.fxAnim, item = fx }
   end
+  -- (1.9.1) the place showing this cat makes room for what the look draws (Cat:DrawnBox, CatVector.lua)
+  if self.onLook then self:onLook() end
 end
 
 -- Show the real weapon/shield models equipped on this class in the 3D cat's paws.

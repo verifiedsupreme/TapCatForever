@@ -159,7 +159,7 @@ def fire_tile():
 def cat_glow():
     """a soft white silhouette of the cat (body, head, both paws) on the full 512 canvas, stored at 256"""
     vec = {}
-    for m in re.finditer(r'V\["([^"]+)"\]=\{"([^"]+)",(\d+),(\d+),(\d+),(\d+),([\d.]+),([\d.]+),"(\w+)"\}', open(os.path.join(ROOT, "VectorData.lua")).read()):
+    for m in re.finditer(r'V\["([^"]+)"\]=\{"([^"]+)",(-?\d+),(-?\d+),(\d+),(\d+),([\d.]+),([\d.]+),"(\w+)"\}', open(os.path.join(ROOT, "VectorData.lua")).read()):
         k, t, x, y, w, h, u, v, kind = m.groups(); vec[k] = (t, int(x), int(y), int(w), int(h), float(u), float(v))
     sil = Image.new("L", (512, 512), 0)
     for k in ("cat:body_t", "cat:head_t", "cat:paw_L_down_t", "cat:paw_R_down_t"):

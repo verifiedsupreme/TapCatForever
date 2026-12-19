@@ -4,7 +4,7 @@ import os, re, sys
 from PIL import Image, ImageChops, ImageDraw
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 V = {}
-for m in re.finditer(r'V\["([^"]+)"\]=\{"([^"]+)",(\d+),(\d+),(\d+),(\d+),([\d.]+),([\d.]+),"(\w+)"\}', open(os.path.join(ROOT, "VectorData.lua")).read()):
+for m in re.finditer(r'V\["([^"]+)"\]=\{"([^"]+)",(-?\d+),(-?\d+),(\d+),(\d+),([\d.]+),([\d.]+),"(\w+)"\}', open(os.path.join(ROOT, "VectorData.lua")).read()):
     k, t, x, y, w, h, u, v, kind = m.groups(); V[k] = (t, int(x), int(y), int(w), int(h), float(u), float(v), kind)
 cache = {}
 def piece(key):

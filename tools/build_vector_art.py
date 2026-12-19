@@ -1,8 +1,9 @@
 """Builds the cartoon-style game art: the vector cat and one drawing per item icon.
 
-Renders every SVG at 512px (Chromium via tools/render_svg.js), crops it to its contents,
-pads to power-of-two sizes and writes RLE TGAs to Art/v/. Writes VectorData.lua with each
-texture's position in the 512 canvas so the addon can place the cropped pieces.
+Renders every SVG (Chromium via tools/render_svg.js) with room around its 256 square (tools/catcanvas.py,
+1.9.1: nothing past the square is cut any more), crops it to its contents, pads to power-of-two sizes and
+writes RLE TGAs to Art/v/. Writes VectorData.lua with each texture's position in the 512 canvas so the
+addon can place the cropped pieces (negative or past 512 for what reaches outside the square).
 
 usage: python3 tools/build_vector_art.py [work_dir]
 """
@@ -12,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import vector_items as V
+import catcanvas
 from make_art import write_tga
 
 WORK = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
@@ -34,7 +36,7 @@ for n in CAT_LAYERS:
         src = src.replace("<defs>", V.DEFS[:-7], 1)  # add the cel filter to the existing defs
         src = re.sub(r'(</defs>)(.*)(</svg>)', r'\1<g filter="url(#cel)">\2</g>\3', src, count=1, flags=re.S)
     open(os.path.join(CAT_DIR, n + ".svg"), "w").write(src)
-subprocess.check_call(["node", os.path.join(HERE, "render_svg.js"), CAT_DIR, "512"])
+catcanvas.render(CAT_DIR, 2)
 
 # ---- items: one drawing per icon from tools/item_specs/<group>.txt
 groups = json.load(open(os.path.join(HERE, "item_specs", "groups.json")))
@@ -71,7 +73,7 @@ if os.path.exists(SH_SPECS):
             if not sp.startswith("shoulder:"): sp = "shoulder:" + sp
             items[key] = "shoulder"
             open(os.path.join(ITEM_DIR, key + ".svg"), "w").write(V.svg(V.render(sp, "shoulder", key)[""]))
-subprocess.check_call(["node", os.path.join(HERE, "render_svg.js"), ITEM_DIR, "256"])
+catcanvas.render(ITEM_DIR, 1)
 
 # ---- cosmetics: drawn with main = red, trim = green, then split into tintable layers
 COS_DIR = os.path.join(WORK, "cos")
@@ -87,7 +89,7 @@ for l in open(os.path.join(HERE, "item_specs", "cosmetics.txt")):
     body = V.render(sp, kind, art)[""]
     open(os.path.join(COS_DIR, art + ".svg"), "w").write(V.svg(body))
     cos[art] = {"weapon1": "weapon", "weapon2": "weapon"}.get(kind, kind)
-subprocess.check_call(["node", os.path.join(HERE, "render_svg.js"), COS_DIR, "256"])
+catcanvas.render(COS_DIR, 1)
 
 def split_layers(png):
     """main (red) and trim (green) become greyscale layers; everything else keeps its colour."""
@@ -104,31 +106,19 @@ def split_layers(png):
     return A, B, F
 
 # ---- crop, pad, write
-def pow2(n):
-    p = 8
-    while p < n: p *= 2
-    return p
 entries = {}
-def emit(name, png, tex_name, scale=1):
-    im = Image.open(png).convert("RGBA")
-    bb = im.getbbox()
-    if not bb: return
-    x0, y0, x1, y1 = bb
-    w, h = x1 - x0, y1 - y0
-    tw, th = pow2(w), pow2(h)
-    canvas = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
-    canvas.paste(im.crop(bb), (0, 0))
-    write_tga(canvas, os.path.join(OUT, tex_name + ".tga"))
+def emit(name, png, tex_name, k=2):
+    r = catcanvas.emit(png, os.path.join(OUT, tex_name + ".tga"), k)
     # position and size in the 512 canvas, plus the used part of the texture (u, v)
-    entries[name] = (tex_name, x0 * scale, y0 * scale, w * scale, h * scale, w / tw, h / th)
+    if r: entries[name] = (tex_name,) + r
 for n in CAT_LAYERS:
     emit("cat:" + n, os.path.join(CAT_DIR, n + ".png"), "c_" + n)
 for key in sorted(items):
-    emit(key, os.path.join(ITEM_DIR, key + ".png"), "i_" + key, 2)
+    emit(key, os.path.join(ITEM_DIR, key + ".png"), "i_" + key, 1)
 for art in sorted(cos):
     for part, im in zip("abf", split_layers(os.path.join(COS_DIR, art + ".png"))):
         path = os.path.join(COS_DIR, "%s_%s.png" % (art, part)); im.save(path)
-        emit("cos:%s:%s" % (art, part), path, "k_%s_%s" % (art, part), 2)
+        emit("cos:%s:%s" % (art, part), path, "k_%s_%s" % (art, part), 1)
         items["cos:%s:%s" % (art, part)] = cos[art]
 
 with open(os.path.join(ROOT, "VectorData.lua"), "w") as f:

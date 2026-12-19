@@ -8,29 +8,23 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from make_art import write_tga
+import catcanvas
 
 WORK = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
 subprocess.check_call([sys.executable, os.path.join(HERE, "make_vector.py"), WORK])
 OUT = os.path.join(ROOT, "Art", "v")
 
 
-def pow2(n):
-    p = 8
-    while p < n: p *= 2
-    return p
-
-
 lines = {}
-for n in ["face_tap%d" % i for i in range(1, 11)] + ["face_pet%d" % i for i in range(1, 11)]:
-    im = Image.open(os.path.join(WORK, n + ".png")).convert("RGBA")
-    x0, y0, x1, y1 = im.getbbox()
-    w, h = x1 - x0, y1 - y0
-    tw, th = pow2(w), pow2(h)
-    canvas = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
-    canvas.paste(im.crop((x0, y0, x1, y1)), (0, 0))
-    write_tga(canvas, os.path.join(OUT, "c_" + n + ".tga"))
-    lines["cat:" + n] = 'V["cat:%s"]={"c_%s",%d,%d,%d,%d,%.4f,%.4f,"cat"}' % (n, n, x0, y0, w, h, w / tw, h / th)
+names = ["face_tap%d" % i for i in range(1, 11)] + ["face_pet%d" % i for i in range(1, 11)]
+# (1.9.1) rendered again with room around the square, like build_vector_art.py (tools/catcanvas.py)
+FACES = os.path.join(WORK, "faces"); os.makedirs(FACES, exist_ok=True)
+for n in names:
+    open(os.path.join(FACES, n + ".svg"), "w").write(open(os.path.join(WORK, n + ".svg")).read())
+catcanvas.render(FACES, 2)
+for n in names:
+    x, y, w, h, u, v = catcanvas.emit(os.path.join(FACES, n + ".png"), os.path.join(OUT, "c_" + n + ".tga"), 2)
+    lines["cat:" + n] = 'V["cat:%s"]={"c_%s",%d,%d,%d,%d,%.4f,%.4f,"cat"}' % (n, n, x, y, w, h, u, v)
 
 # VectorData.lua: replace or add these lines, keeping the file sorted by key
 path = os.path.join(ROOT, "VectorData.lua")

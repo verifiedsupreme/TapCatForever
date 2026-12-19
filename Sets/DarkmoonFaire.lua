@@ -5,7 +5,7 @@ TCF.AddCosmeticSet({
   key = "dmf",
   name = "Darkmoon Carnival",
   vec = {
-    ["cos:dmf_tophat:f"] = { "k_dmf_tophat_f", 124, 0, 264, 164, 0.5156, 0.6406, "head" },
+    ["cos:dmf_tophat:f"] = { "k_dmf_tophat_f", 124, -14, 264, 178, 0.5156, 0.6953, "head" },
     ["cos:dmf_tophat:band"] = { "k_dmf_tophat_band", 184, 90, 138, 42, 0.5391, 0.6562, "anim" },
     ["cos:dmf_tophat:glow"] = { "k_dmf_tophat_glow", 210, 18, 90, 138, 0.7031, 0.5391, "anim" },
     ["cos:dmf_coat:f"] = { "k_dmf_coat_f", 112, 258, 288, 242, 0.5625, 0.9453, "chest" },
@@ -17,7 +17,7 @@ TCF.AddCosmeticSet({
     ["cos:dmf_pins:f"] = { "k_dmf_pins_f", 308, 256, 92, 210, 0.7188, 0.8203, "weapon" },
     ["cos:dmf_pins:fl1"] = { "k_dmf_pins_fl1", 330, 160, 162, 122, 0.6328, 0.9531, "anim" },
     ["cos:dmf_pins:fl2"] = { "k_dmf_pins_fl2", 342, 82, 128, 224, 1, 0.875, "anim" },
-    ["cos:dmf_pins:fl3"] = { "k_dmf_pins_fl3", 358, 134, 154, 120, 0.6016, 0.9375, "anim" },
+    ["cos:dmf_pins:fl3"] = { "k_dmf_pins_fl3", 358, 134, 162, 120, 0.6328, 0.9375, "anim" },
     ["cos:dmf_pins:fl4"] = { "k_dmf_pins_fl4", 380, 110, 128, 224, 1, 0.875, "anim" },
     ["cos:dmf_pins:mask"] = { "k_dmf_pins_mask", 318, 262, 76, 188, 0.5938, 0.7344, "anim" },
     ["cos:dmf_pins:glow"] = { "k_dmf_pins_glow", 328, 254, 78, 78, 0.6094, 0.6094, "anim" },

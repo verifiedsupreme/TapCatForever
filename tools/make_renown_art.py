@@ -13,7 +13,7 @@ from PIL import Image, ImageChops
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from make_art import write_tga
+import catcanvas
 
 PATTERN = "ledger"
 
@@ -32,24 +32,6 @@ def load_layers(work):
     return g
 
 
-def pow2(n):
-    p = 8
-    while p < n: p *= 2
-    return p
-
-
-def emit(png, tex_path):
-    im = Image.open(png).convert("RGBA")
-    bb = im.getbbox()
-    if not bb: return None
-    x0, y0, x1, y1 = bb
-    w, h = x1 - x0, y1 - y0
-    tw, th = pow2(w), pow2(h)
-    c = Image.new("RGBA", (tw, th), (0, 0, 0, 0)); c.paste(im.crop(bb), (0, 0))
-    write_tga(c, tex_path)
-    return (x0, y0, w, h, w / tw, h / th)
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--preview", help="write a preview picture of the Gilded Tycoon Cat here")
@@ -63,12 +45,12 @@ def main():
         body = PAT[PATTERN][name[len("pat_%s_" % PATTERN):]] if name in names else L[name]
         with open(os.path.join(work, name + ".svg"), "w") as f:
             f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">%s<g transform="translate(0 16)">%s</g></svg>' % (CLIPS, body))
-    subprocess.check_call(["node", os.path.join(HERE, "render_svg.js"), work, "512"])
+    catcanvas.render(work, 2)   # (1.9.1) with room around the square, like build_vector_art.py
     out = os.path.join(ROOT, "Art", "v")
     vec = {}
     for name in names:
         tex = "c_" + name
-        r = emit(os.path.join(work, name + ".png"), os.path.join(out, tex + ".tga"))
+        r = catcanvas.emit(os.path.join(work, name + ".png"), os.path.join(out, tex + ".tga"), 2)
         if r: vec["cat:" + name] = (tex,) + r
     lua = os.path.join(ROOT, "HallOfRenownArt.lua")
     with open(lua, "w") as f:
@@ -81,7 +63,7 @@ def main():
     print("ledger pattern: %d textures -> %s" % (len(vec), lua))
     if a.preview:
         def layer(n, c=None):
-            im = Image.open(os.path.join(work, n + ".png")).convert("RGBA")
+            im = catcanvas.square(os.path.join(work, n + ".png"), 2)
             if c is None: return im
             o = ImageChops.multiply(im, Image.new("RGBA", im.size, tuple(int(v * 255) for v in c) + (255,)))
             o.putalpha(im.getchannel("A")); return o

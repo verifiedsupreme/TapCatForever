@@ -29,10 +29,10 @@ TCF.AddCosmeticSet({
     ["cos:gnomer_wrench:arc2"] = { "k_gnomer_wrench_arc2", 362, 50, 106, 106, 0.8281, 0.8281, "anim" },
     ["cos:gnomer_wrench:arc3"] = { "k_gnomer_wrench_arc3", 362, 50, 106, 106, 0.8281, 0.8281, "anim" },
     ["cos:gnomer_wrench:arc4"] = { "k_gnomer_wrench_arc4", 358, 50, 116, 106, 0.9062, 0.8281, "anim" },
-    ["cos:fx_gnomer_fallout:ring1"] = { "k_fx_gnomer_fallout_ring1", 32, 64, 448, 448, 0.875, 0.875, "anim" },
-    ["cos:fx_gnomer_fallout:ring2"] = { "k_fx_gnomer_fallout_ring2", 30, 62, 452, 450, 0.8828, 0.8789, "anim" },
-    ["cos:fx_gnomer_fallout:ring3"] = { "k_fx_gnomer_fallout_ring3", 30, 64, 452, 448, 0.8828, 0.875, "anim" },
-    ["cos:fx_gnomer_fallout:ring4"] = { "k_fx_gnomer_fallout_ring4", 30, 62, 452, 450, 0.8828, 0.8789, "anim" },
+    ["cos:fx_gnomer_fallout:ring1"] = { "k_fx_gnomer_fallout_ring1", 32, 64, 448, 456, 0.875, 0.8906, "anim" },
+    ["cos:fx_gnomer_fallout:ring2"] = { "k_fx_gnomer_fallout_ring2", 30, 62, 452, 458, 0.8828, 0.8945, "anim" },
+    ["cos:fx_gnomer_fallout:ring3"] = { "k_fx_gnomer_fallout_ring3", 30, 64, 452, 456, 0.8828, 0.8906, "anim" },
+    ["cos:fx_gnomer_fallout:ring4"] = { "k_fx_gnomer_fallout_ring4", 30, 62, 452, 458, 0.8828, 0.8945, "anim" },
   },
   pieces = {
     {

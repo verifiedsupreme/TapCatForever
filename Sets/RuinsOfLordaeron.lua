@@ -16,7 +16,7 @@ TCF.AddCosmeticSet({
     ["cos:lordaeron_chest:shell"] = { "k_lordaeron_chest_shell", 70, 222, 372, 284, 0.7266, 0.5547, "anim" },
     ["cos:lordaeron_cape:f"] = { "k_lordaeron_cape_f", 18, 242, 476, 244, 0.9297, 0.9531, "back" },
     ["cos:lordaeron_cape:edge"] = { "k_lordaeron_cape_edge", 2, 380, 508, 110, 0.9922, 0.8594, "anim" },
-    ["cos:lordaeron_cleaver:f"] = { "k_lordaeron_cleaver_f", 306, 170, 190, 342, 0.7422, 0.668, "weapon" },
+    ["cos:lordaeron_cleaver:f"] = { "k_lordaeron_cleaver_f", 304, 170, 192, 372, 0.75, 0.7266, "weapon" },
     ["cos:lordaeron_cleaver:fl1"] = { "k_lordaeron_cleaver_fl1", 440, 220, 50, 172, 0.7812, 0.6719, "anim" },
     ["cos:lordaeron_cleaver:fl2"] = { "k_lordaeron_cleaver_fl2", 440, 220, 50, 134, 0.7812, 0.5234, "anim" },
     ["cos:lordaeron_cleaver:fl3"] = { "k_lordaeron_cleaver_fl3", 438, 220, 52, 140, 0.8125, 0.5469, "anim" },

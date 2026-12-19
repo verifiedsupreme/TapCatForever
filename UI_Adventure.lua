@@ -612,6 +612,7 @@ TCF.UI.Builders.adventure = function(page, win)
   local catHolder = CreateFrame("Frame", nil, scene)
   catHolder:SetSize(130, 130); catHolder:SetPoint("BOTTOMLEFT", 30, 10)
   local advCat = TCF.CreateCat(catHolder, 130, { preview = true })
+  advCat.viewFrame = scene   -- (1.9.1) the fight it is laid out in (Cat:SetRoom)
   advCat.frame:SetPoint("CENTER")
   local function Bar(parent, w, r, g, b)
     local bar = CreateFrame("StatusBar", nil, parent)
@@ -621,6 +622,22 @@ TCF.UI.Builders.adventure = function(page, win)
     return bar
   end
   local catBar = Bar(scene, 120, 0.2, 0.85, 0.25); catBar:SetPoint("BOTTOM", catHolder, "TOP", 0, 2)
+  -- (1.9.1) the health bar sits over a tall hat or a raised staff. A drawing that reaches below the cat's
+  -- square or past its left (a staff's foot, a ground ring) would be cut by the scene's edge, so the cat
+  -- stands that much higher (normally 10 px up, 6 px inside the 4 px border) or further in, and its spell
+  -- effects and numbers move with it (AdventureFX CatAt). Soft glows only fade out behind the scene's
+  -- frame, as the enemies' models do: they never lift the cat off the enemies' ground.
+  local catDX, catDY = 0, 0
+  advCat.onLook = function(c)
+    local sT, sL, _, sB = c:Overflow(false, true)
+    sT = math.ceil(sT)
+    local x, y = math.max(30, 4 + math.ceil(sL)), math.max(10, 4 + math.ceil(sB))
+    catHolder:ClearAllPoints(); catHolder:SetPoint("BOTTOMLEFT", x, y)
+    catBar:ClearAllPoints(); catBar:SetPoint("BOTTOM", catHolder, "TOP", 0, 2 + sT)
+    catDX, catDY = x - 30, y - 10
+    if TCF.advFx then TCF.advFx:CatAt(catDX, catDY) end
+    c:SetRoom("Adventure", { top = 2 + sT, left = x - 4, bottom = y - 4 }, nil, true)
+  end
   local abilityText = Text(scene, "GameFontNormal"); abilityText:SetPoint("BOTTOM", catBar, "TOP", 0, 4)
   local abilityT = 0
 
@@ -820,6 +837,7 @@ TCF.UI.Builders.adventure = function(page, win)
     end,
   })
   TCF.advFx = FX
+  FX:CatAt(catDX, catDY)
 
   local function layoutSlots(pack)
     local n = pack and #pack or 0
@@ -988,11 +1006,11 @@ TCF.UI.Builders.adventure = function(page, win)
         if f then f.shake = max(f.shake, 0.1) end
         FloatText(short(amt), fx, 115, 0.55, 0.85, 1)
       elseif kind == "hurt" then
-        FloatText("-" .. short(amt), 95, 150, 1, 0.25, 0.25)
+        FloatText("-" .. short(amt), 95 + catDX, 150 + catDY, 1, 0.25, 0.25)
         if f then setAnim(f, ANIM_ATTACK); f.anim = 0.7 end
         FX:Hurt()
       elseif kind == "heal" then
-        FloatText("+" .. short(amt), 95, 160, 0.3, 1, 0.3)
+        FloatText("+" .. short(amt), 95 + catDX, 160 + catDY, 0.3, 1, 0.3)
       elseif kind == "ability" then
         abilityText:SetText("|T" .. TCF.Icon(ev[3]) .. ":16:16|t " .. amt); abilityT = 1.2
         local info = ev[4]

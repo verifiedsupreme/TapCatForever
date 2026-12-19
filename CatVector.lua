@@ -145,6 +145,93 @@ function Cat:VecPaws()
   if self.AnimPaws then self:AnimPaws() end
 end
 
+-- (1.9.1) Everything the current look draws, as one box on the 512 canvas (x0, y0, x1, y1). Drawings
+-- may reach past the canvas (a tall hat, a long axe, a wide cape, flames over a crown), so each place
+-- that shows a cat keeps room for this box instead of the cat's square: text and bars move out of the way,
+-- a hard edge (SetClipsChildren) keeps its distance, and a cat with no room left is drawn smaller.
+-- Solid drawings: every piece (from y - LIFT when it follows a paw, as a resting paw lifts it), flipbook
+-- frames and fliers (CatAnim.lua). glow = true adds the soft glows: the effect's base texture (1.25 times
+-- the cat, bobbing with "float") and glowing sprite layers. Particles, glints, trails, tap bursts and
+-- floating text fade in and out and are not counted.
+local EFFECT_REACH = 0.125 * CANVAS          -- the effect base texture is 1.25 times the cat, centred
+local FLOAT_REACH = 0.03 * CANVAS            -- Cat.lua: a "float" effect bobs this much
+function Cat:DrawnBox(glow)
+  local x0, y0, x1, y1 = 1e9, 1e9, -1e9, -1e9
+  local function add(a, b, c, d)
+    if a < x0 then x0 = a end; if b < y0 then y0 = b end
+    if c > x1 then x1 = c end; if d > y1 then y1 = d end
+  end
+  if self.vec and self.vec:IsShown() then
+    for slot, p in pairs(self.vplace) do
+      local t = self.vt[slot]
+      if t and t:IsShown() then add(p.x, FOLLOW[slot] and (p.y - LIFT) or p.y, p.x + p.w, p.y + p.h) end
+    end
+    local a = self.anim
+    if a and a.solid then add(unpack(a.solid)) end
+    if glow and a and a.glow then add(unpack(a.glow)) end
+  end
+  -- the pixel or 3D cat, or a cartoon cat with nothing on yet: its own square
+  if x0 > x1 then x0, y0, x1, y1 = 0, 0, CANVAS, CANVAS end
+  if glow and self.fx and self.fx.tex and self.fx.tex:IsShown() then
+    local f = self.fx.anim == "float" and FLOAT_REACH or 0
+    add(-EFFECT_REACH, -EFFECT_REACH - f, CANVAS + EFFECT_REACH, CANVAS + EFFECT_REACH + f)
+  end
+  return x0, y0, x1, y1
+end
+
+-- how far that box reaches past each side of the cat's square: top, left, right, bottom in canvas
+-- units (negative when it stops inside), or in screen pixels of this cat with px = true
+function Cat:Reach(glow, px)
+  local x0, y0, x1, y1 = self:DrawnBox(glow)
+  local k = px and self.size / CANVAS or 1
+  return -y0 * k, -x0 * k, (x1 - CANVAS) * k, (y1 - CANVAS) * k
+end
+-- the same, 0 when it stops inside
+function Cat:Overflow(glow, px)
+  local t, l, r, b = self:Reach(glow, px)
+  return math.max(0, t), math.max(0, l), math.max(0, r), math.max(0, b)
+end
+
+-- (1.9.1) the free space a view leaves past each side of this cat's frame, in screen pixels: { top,
+-- left, right, bottom } (nil: no limit). solid: up to text, bars and buttons laid next to the cat (they may
+-- lie over a soft glow, never over a drawing); clip: up to a hard edge (SetClipsChildren) or the end of
+-- the view, which glows must keep inside too. glowFades: the view lets soft glows fade out behind its
+-- frame (Adventure's scene, where the enemies' models are cut there too). Each place that shows a cat
+-- keeps this up to date as it lays the cat out; tools/tests/test_cat_clip.py checks every look against
+-- it, and against where the view's buttons, bars, texts and edges really are.
+-- A view laid out inside one frame of a bigger one (the window's character column, a Casino game's area,
+-- the fight's scene) sets cat.viewFrame to it: the test looks for what lies around the cat in there.
+function Cat:SetRoom(name, solid, clip, glowFades)
+  self.room = { name = name, solid = solid or {}, clip = clip or {}, glowFades = glowFades or nil }
+end
+
+-- draws the cat at base size, or smaller when its look needs more room than the view has: room is
+-- the free space (px) past each side of a base-sized frame, anchor the point that stays put ("BOTTOM",
+-- the feet, or "CENTER"); clip: the room ends at a hard edge, so glows count too. Sets the cat's size
+-- and its room (Cat:SetRoom) and returns the size.
+local MIN_FIT = 0.6
+function Cat:FitIn(name, base, room, anchor, clip)
+  local oT, oL, oR, oB = self:Overflow(clip)
+  local rT, rL, rR, rB = room.top or 1e9, room.left or 1e9, room.right or 1e9, room.bottom or 1e9
+  local k = 1
+  local function limit(need, have) if need > 0 and need * k > have then k = have / need end end
+  limit(0.5 + oL / CANVAS, 0.5 + rL / base); limit(0.5 + oR / CANVAS, 0.5 + rR / base)
+  if anchor == "CENTER" then
+    limit(0.5 + oT / CANVAS, 0.5 + rT / base); limit(0.5 + oB / CANVAS, 0.5 + rB / base)
+  else
+    limit(1 + oT / CANVAS, 1 + rT / base); limit(oB / CANVAS, rB / base)
+  end
+  local size = math.floor(base * math.max(MIN_FIT, k))
+  if size ~= self.size then self:SetSize(size) end
+  -- the room around the frame at this size
+  local dw = (base - size) / 2
+  local vt, vb = anchor == "CENTER" and dw or (base - size), anchor == "CENTER" and dw or 0
+  local r = { top = room.top and room.top + vt, left = room.left and room.left + dw, right = room.right and room.right + dw,
+    bottom = room.bottom and room.bottom + vb }
+  if clip then self:SetRoom(name, nil, r) else self:SetRoom(name, r, nil) end
+  return size
+end
+
 function Cat:VecFace(kind)
   if not self.vec then return end
   if not self:VecSet("face", "cat:face_" .. kind) then self:VecSet("face", "cat:face_normal") end

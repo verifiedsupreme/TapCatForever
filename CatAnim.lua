@@ -71,7 +71,8 @@ local REGION = {
 local function pool(self)
   local a = self.anim
   if not a then
-    a = { tex = {}, used = {}, masks = {}, mused = {}, layers = {}, t = 0 }
+    a = { tex = {}, used = {}, masks = {}, mused = {}, layers = {}, t = 0,
+      solid = { 1e9, 1e9, -1e9, -1e9 }, glow = { 1e9, 1e9, -1e9, -1e9 } }
     self.anim, self.aplace = a, {}
   end
   return a
@@ -93,7 +94,7 @@ local function getTex(self, order)
   t:SetBlendMode("BLEND"); t:SetVertexColor(1, 1, 1); t:SetAlpha(1)
   if t.SetRotation then t:SetRotation(0) end
   if t.amask and t.RemoveMaskTexture then t:RemoveMaskTexture(t.amask) end
-  t.amask = nil
+  t.amask, t.aFleeting = nil, nil
   t:Show()
   return t
 end
@@ -115,6 +116,21 @@ local function getMask(self, order)
   end
   m:Show()
   return m
+end
+
+-- (1.9.1) what the look's layers draw, for Cat:DrawnBox (CatVector.lua): the canvas rectangle a
+-- drawing covers, from y - LIFT when it follows a paw (a resting paw lifts it). Solid drawings (pieces,
+-- flipbook frames, fliers) in anim.solid, soft glows (sprite pulses) in anim.glow; particles, glints and
+-- trails fade in and out and are left out.
+local function note(self, x, y, w, h, side, glow)
+  local a = pool(self)
+  local b = glow and a.glow or a.solid
+  b[1] = min(b[1], x); b[2] = min(b[2], side and (y - LIFT) or y)
+  b[3] = max(b[3], x + w); b[4] = max(b[4], y + h)
+end
+local function noteKey(self, key, side, flip)
+  local e = TCF.VEC[key]
+  if e then note(self, flip and (CANVAS - e[2] - e[4]) or e[2], e[3], e[4], e[5], side) end
 end
 
 -- place a texture (or mask) at a canvas rectangle, following a paw when side is set
@@ -160,6 +176,7 @@ end
 local KIND = {}
 
 KIND.flip = function(self, L, ctx)
+  for _, k in ipairs(L.keys or {}) do noteKey(self, k, ctx.side, ctx.flip) end
   local t = getTex(self, ctx.order)
   colour(t, L)
   return { t = t, keys = L.keys, fps = L.fps or 8, cur = 0, side = ctx.side, flip = ctx.flip,
@@ -173,11 +190,13 @@ KIND.pulse = function(self, L, ctx)
   local t = getTex(self, ctx.order)
   if L.key then
     if not setKey(self, t, L.key, ctx.side, ctx.flip) then t:Hide(); return nil end
+    noteKey(self, L.key, ctx.side, ctx.flip)
   else
     t:SetTexture(ART .. L.sprite); t:SetTexCoord(0, 1, 0, 1)
     local r = L.rect or { 0, 0, CANVAS, CANVAS }
     local x = ctx.flip and (CANVAS - r[1] - r[3]) or r[1]
     place(self, t, x, r[2], r[3], r[4], ctx.side)
+    note(self, x, r[2], r[3], r[4], ctx.side, true)
   end
   colour(t, L)
   local lo, hi = (L.a or { 0.4, 1 })[1], (L.a or { 0.4, 1 })[2]
@@ -206,6 +225,7 @@ KIND.scroll = function(self, L, ctx)
       t:SetTexture(ART .. L.sprite, "REPEAT", "REPEAT")
       local x = sh.flip and (CANVAS - e[2] - e[4]) or e[2]
       place(self, t, x, e[3], e[4], e[5], sh.side)
+      note(self, x, e[3], e[4], e[5], sh.side)
       -- the mask uses the whole power-of-two texture, so it spans past the drawing's own box
       m:SetTexture(ART .. e[1], MASK_WRAP, MASK_WRAP)
       if sh.flip and m.SetTexCoord then m:SetTexCoord(1, 0, 0, 1) end
@@ -238,6 +258,7 @@ KIND.particles = function(self, L, ctx)
   for i = 1, n do
     local t = getTex(self, ctx.order == "behind" and "behind" or "front")
     t:SetTexture(ART .. L.sprite); t:SetTexCoord(0, 1, 0, 1)
+    t.aFleeting = true   -- (1.9.1) comes and goes: not in Cat:DrawnBox
     colour(t, L, 0)
     local life = rr(L.life, 1.5)
     list[i] = { t = t, age = -life * (i - 1) / n, life = life }
@@ -286,6 +307,7 @@ KIND.glint = function(self, L, ctx)
   for i = 1, L.n or 3 do
     local t = getTex(self, ctx.order == "behind" and "behind" or "front")
     t:SetTexture(ART .. (L.sprite or "a_spark")); t:SetTexCoord(0, 1, 0, 1)
+    t.aFleeting = true
     colour(t, L, 0)
     list[i] = { t = t, age = -rr(L.gap, 0.8) * i, life = L.life or 0.7 }
   end
@@ -354,11 +376,23 @@ KIND.orbit = function(self, L, ctx)
   local scale, far, near = (L.scale or 1) * (small and L.smallScale or 1), (L.depth or { 0.7, 1 })[1], (L.depth or { 0.7, 1 })[2]
   local dim, bob, fps, dip = L.dim or 0.6, L.bob or 0, L.fps or 10, L.dip or 0
   local w = 2 * math.pi / (L.period or 6)
+  -- where they can fly: the loop, bobbing and dipping, with the biggest drawing (or puff) at any point of it
+  local big = scale * max(far, near) * (puff and 1.15 or 1)
+  for _, key in ipairs(puff and { puff, unpack(keys) } or keys) do
+    local e = TCF.VEC[key]
+    if e then
+      -- (drawn round the anchor at up to big times its size, mirrored when flying left)
+      local l, r = min(0, e[2] - ax, ax - e[2] - e[4]) * big, max(0, e[2] + e[4] - ax, ax - e[2]) * big
+      local t, b = min(0, e[3] - ay) * big, max(0, e[3] + e[5] - ay) * big
+      note(self, cx - rx + l, cy - ry - bob + t, 2 * rx + r - l, 2 * ry + 2 * bob + max(dip, 0) + b - t)
+    end
+  end
   local list = {}
   local function tex(order, sprite)
     local t = getTex(self, order)
     t.okey, t.oflip = nil, nil
     if sprite then
+      t.aFleeting = true   -- a flier's trail
       t:SetTexture(ART .. sprite); t:SetTexCoord(0, 1, 0, 1); t:SetBlendMode("ADD")
       local c = tr.color
       if c then t:SetVertexColor(c[1], c[2], c[3]) end
@@ -497,6 +531,7 @@ function Cat:AnimApply(look)
   for _, list in pairs(a.tex) do for _, t in ipairs(list) do t:Hide() end end
   for _, list in pairs(a.masks) do for _, m in ipairs(list) do m:Hide() end end
   wipe(a.used); wipe(a.mused); wipe(a.layers); wipe(self.aplace)
+  a.solid, a.glow = { 1e9, 1e9, -1e9, -1e9 }, { 1e9, 1e9, -1e9, -1e9 }
   CATS[self] = true
   self.animLook, self.animSmall = look, self.size < SMALL
   if not TCF:AnimEnabled() then return end

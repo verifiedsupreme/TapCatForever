@@ -381,7 +381,10 @@ function TCF:ShowDungeonReward(t, set, items, comps)
     f.sub = U.Text(f, "GameFontHighlight", "Here's your reward", "CENTER"); f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -6)
     -- the cat, wearing the set
     f.cat = TCF.CreateCat(f, 150, { preview = true })
-    f.cat.frame:SetPoint("TOPLEFT", 24, -70)
+    -- (1.9.1) feet where they were (its box ran 24..174 across, 70..220 down); a set piece that reaches
+    -- past the cat's square is drawn smaller, under the title and clear of the reward rows
+    f.cat.frame:SetPoint("BOTTOM", f, "TOPLEFT", 24 + 75, -220)
+    f.cat.onLook = function(c) c:FitIn("Dungeon reward", 150, { top = 12, left = 12, right = 20, bottom = 30 }, "BOTTOM", false) end
     f.rows = {}
     for i = 1, 8 do
       local row = CreateFrame("Frame", nil, f); row:SetSize(300, 24)

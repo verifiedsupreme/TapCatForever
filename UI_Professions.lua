@@ -1091,10 +1091,12 @@ TCF.UI.Builders.professions = function(page, win)
     local buddyHolder = CreateFrame("Button", nil, scene); buddyHolder:SetSize(BUDDY_SIZE, BUDDY_SIZE)
     buddyHolder:SetPoint("BOTTOMLEFT", BUDDY_X, seat(BUDDY_SIZE))
     local buddyCat = TCF.CreateCat(buddyHolder, BUDDY_SIZE, { preview = true })
+    buddyCat.viewFrame = scene   -- (1.9.1) the scene they are laid out in (Cat:SetRoom)
     buddyCat.frame:SetPoint("CENTER")
     buddyHolder:Hide()
     -- his name and level, centred over him and kept short so it stays clear of your cat
     local buddyName = Text(fx, "GameFontNormalSmall"); buddyName:SetPoint("BOTTOM", buddyHolder, "TOP", 0, -8); buddyName:Hide()
+    -- (1.9.1) the scene cuts at its edges (4 px border); the buddy's name sits over his hat
     Tip(buddyHolder, function(tt)
       local f = TCF:FishState()
       local lv = TCF.BUDDY_LEVELS[f.buddy]
@@ -1106,7 +1108,17 @@ TCF.UI.Builders.professions = function(page, win)
     local catHolder = CreateFrame("Frame", nil, scene); catHolder:SetSize(CAT_SIZE, CAT_SIZE)
     catHolder:SetPoint("BOTTOMLEFT", CAT_X, seat(CAT_SIZE))
     local dockCat = TCF.CreateCat(catHolder, CAT_SIZE, { preview = true })
+    dockCat.viewFrame = scene
     dockCat.frame:SetPoint("CENTER")
+    dockCat:SetRoom("Fishing dock", nil, { left = CAT_X - 4, bottom = seat(CAT_SIZE) - 4, top = SCENE_H - seat(CAT_SIZE) - CAT_SIZE - 4,
+      right = SCENE_W - CAT_X - CAT_SIZE - 4 })
+    buddyCat.onLook = function(c)
+      -- his name sits 8 px into the top of his square, or just over his hat when that reaches higher
+      local y = math.max(-8, math.ceil(c:Reach(false, true)))
+      buddyName:ClearAllPoints(); buddyName:SetPoint("BOTTOM", buddyHolder, "TOP", 0, y)
+      c:SetRoom("Fishing buddy", { top = y }, { left = BUDDY_X - 4, bottom = seat(BUDDY_SIZE) - 4,
+        top = SCENE_H - seat(BUDDY_SIZE) - BUDDY_SIZE - 4 })
+    end
 
     -- the trophies on the dock post: the first Old Ironjaw and Old Crafty you reel in
     local trophies = {}

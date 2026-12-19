@@ -433,10 +433,11 @@ def aura_tentacles(k):
         s += tentacle(x, y, a0 + sw * 5, L, bend=bend + sw * 8, curl=curl + sw * 35, w0=26 if L > 120 else 20, w1=3,
                       fill=TWI_D, belly=TWILIGHT, sucker=light(TWILIGHT, 0.55), ink=3.5, side=-d, n=30)
     # the roots sink into the dark instead of stopping on the texture's bottom edge (body space: the
-    # texture ends at y 240)
+    # texture ends at y 240). (1.9.1) The mask reaches past the cat's square at the sides and top, where
+    # the tentacles curl out (tools/catcanvas.py renders that far); it only fades them out at the bottom.
     fade = '<defs><linearGradient id="bfdsink" gradientUnits="userSpaceOnUse" x1="0" y1="200" x2="0" y2="240">' \
         '<stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' \
-        '<mask id="bfdsinkm" maskUnits="userSpaceOnUse" x="0" y="-16" width="256" height="272"><rect x="0" y="-16" width="256" height="272" fill="url(#bfdsink)"/></mask></defs>'
+        '<mask id="bfdsinkm" maskUnits="userSpaceOnUse" x="-64" y="-64" width="384" height="320"><rect x="-64" y="-64" width="384" height="320" fill="url(#bfdsink)"/></mask></defs>'
     return fade + '<g mask="url(#bfdsinkm)">%s</g>' % s
 
 

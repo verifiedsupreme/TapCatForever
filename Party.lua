@@ -550,6 +550,8 @@ local function createRow()
     b:SetSize(MINI, MINI)
     local cat = TCF.CreateCat(b, MINI, { preview = true })
     cat.frame:SetPoint("BOTTOM", b, "BOTTOM", 0, 0)
+    -- (1.9.1) a wide cape or aura would lie over the next party cat: such a look is drawn a little smaller
+    cat.onLook = function(c) c:FitIn("Party cat", MINI, { left = MINI_GAP / 2, right = MINI_GAP / 2 }, "BOTTOM", false) end
     b.cat = cat
     b:SetScript("OnEnter", tooltip)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -583,14 +585,22 @@ local function placeRow()
     if left and roomL < need and roomR >= need then left = false
     elseif not left and roomR < need and roomL >= need then left = true end
   end
+  -- (1.9.1) past what your cat wears on that side (a wide cape, a long axe: Cat:Overflow)
+  local _, oL, oR = cat:Overflow(false, true)
+  local shift = math.ceil(left and oL or oR)
   -- (1.7.5) how much of the row the cats really fill (the frame is always four cats wide): the companion
   -- walks just past them when it has to share this side
-  row.usedW = #row.shownCells * (MINI + MINI_GAP) + (row.more:IsShown() and 26 or 0)
-  if row.left == left and row.placed then return end
-  row.left, row.placed = left, true
+  row.usedW = shift + #row.shownCells * (MINI + MINI_GAP) + (row.more:IsShown() and 26 or 0)
+  if cat.room then
+    local solid = cat.room.solid
+    solid.left, solid.right = nil, nil
+    if #row.shownCells > 0 and not (ui and ui.partyCats == false) then solid[left and "left" or "right"] = MINI_GAP + shift end
+  end
+  if row.left == left and row.shift == shift and row.placed then return end
+  row.left, row.shift, row.placed = left, shift, true
   row:ClearAllPoints()
-  if left then row:SetPoint("BOTTOMRIGHT", cat.frame, "BOTTOMLEFT", -MINI_GAP, 0)
-  else row:SetPoint("BOTTOMLEFT", cat.frame, "BOTTOMRIGHT", MINI_GAP, 0) end
+  if left then row:SetPoint("BOTTOMRIGHT", cat.frame, "BOTTOMLEFT", -MINI_GAP - shift, 0)
+  else row:SetPoint("BOTTOMLEFT", cat.frame, "BOTTOMRIGHT", MINI_GAP + shift, 0) end
   local prev
   for i, b in ipairs(row.shownCells) do
     b:ClearAllPoints()
@@ -606,6 +616,9 @@ local function placeRow()
     if left then row.more:SetPoint("RIGHT", prev, "LEFT", -2, 0) else row.more:SetPoint("LEFT", prev, "RIGHT", 2, 0) end
   end
 end
+
+-- (1.9.1) the HUD lays the row out again when your cat's look or the HUD changes (UI.lua)
+TCF.PartyRowPlace = function() if row and row.shownCells then placeRow() end end
 
 refreshRow = function()
   local list = memberList()
@@ -666,6 +679,9 @@ function TCF:ShowPartyProfile(m)
     local holder = CreateFrame("Frame", nil, f); holder:SetSize(150, 150); holder:SetPoint("TOPLEFT", 16, -70)
     f.cat = TCF.CreateCat(holder, 150, { preview = true })
     f.cat.frame:SetPoint("BOTTOM", holder, "BOTTOM", 0, 0)
+    -- (1.9.1) a look that reaches past the cat's square is drawn smaller: under the name lines, inside the
+    -- box and clear of the text beside it
+    f.cat.onLook = function(c) c:FitIn("Party profile", 150, { top = 6, left = 4, right = 10, bottom = 40 }, "BOTTOM", false) end
     f.cells = {}
     for i, key in ipairs(PROFILE_SLOTS) do
       local b = U.GearButton(f, 30)

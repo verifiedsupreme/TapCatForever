@@ -33,6 +33,13 @@ function TCF:ShowWelcome()
     cat.frame:SetPoint("TOPRIGHT", -70, -40)
     f.cat = cat
     local hello = U.Text(p1, "GameFontNormalHuge", "Meet your cat"); hello:SetPoint("TOP", cat.frame, "BOTTOM", 0, -6)
+    -- (1.9.1) the line moves down under a long cape (Cat:Overflow); the logo, the box's edge and the close
+    -- button are further off than anything a look draws
+    cat.onLook = function(c)
+      local oB = math.ceil(select(4, c:Overflow(false, true)))
+      hello:ClearAllPoints(); hello:SetPoint("TOP", c.frame, "BOTTOM", 0, -6 - oB)
+      c:SetRoom("Welcome", { bottom = 6 + oB, left = 360 - 276 }, { top = 40 - 12, right = 70 - 12 })   -- (the border is 12 px)
+    end
     local line = U.Text(p1, "GameFontHighlight", "Every key you press, it taps too.\nTaps earn XP and TapCoins.")
     line:SetPoint("TOP", hello, "BOTTOM", 0, -8); line:SetWidth(240)
     local go1 = U.Button(p1, "Next", 120, 26, function() f:Page(2) end); go1:SetPoint("BOTTOMRIGHT", -24, 20)

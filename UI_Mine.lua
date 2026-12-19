@@ -305,7 +305,13 @@ function UM.BuildField(v)
   catHolder:SetSize(48, 48); level(catHolder, field, 5)
   v.catHolder = catHolder
   local cat = TCF.CreateCat(catHolder, 48, { preview = true })
+  cat.viewFrame = catHolder   -- (1.9.1) it walks over the field: only the field's edges are near it (Cat:SetRoom)
   cat.frame:SetPoint("CENTER")
+  -- (1.9.1) the field cuts at its edges; the camera keeps the cat 4 rows from the top (3 at the grass) and
+  -- centred across, with its hat and weapons off (UM.MINE_BARE), so a look never reaches an edge
+  -- unless you look around on purpose
+  cat:SetRoom("Mine", nil, { top = 3 * CELL, left = (COLS - 1) / 2 * CELL - 24, right = (COLS - 1) / 2 * CELL - 24,
+    bottom = (ROWS - 5) * CELL })
   v.cat = cat
   local over = CreateFrame("Frame", nil, catHolder); over:SetAllPoints(catHolder); level(over, catHolder, 8)
   local helm = over:CreateTexture(nil, "ARTWORK"); helm:SetTexture(ART .. "cat_helm"); helm:SetAllPoints(cat.frame)

@@ -167,6 +167,7 @@ local function buildSide(v, side)
   holder:SetSize(CAT, CAT)
   s.holder = holder
   s.cat = TCF.CreateCat(holder, CAT, { preview = true })
+  s.cat.viewFrame = scene   -- (1.9.1) the arena it is laid out in (Cat:SetRoom)
   s.cat.frame:SetPoint("BOTTOM", holder, "BOTTOM", 0, 0)
   -- the flop (a cat on its back: tinted fur, outlines, X eyes), all three turn together
   local lvl = scene.GetFrameLevel and scene:GetFrameLevel() or 1
@@ -196,9 +197,35 @@ local function buildSide(v, side)
   s.name = TCF.UI.Text(scene, "GameFontNormal"); s.name:SetPoint("TOP", holder, "BOTTOM", 0, -2)
   s.bet = TCF.UI.Text(scene, "GameFontHighlightSmall"); s.bet:SetPoint("TOP", s.name, "BOTTOM", 0, -1)
   s.name:SetShadowOffset(1, -1); s.bet:SetShadowOffset(1, -1)
+  -- (1.9.1) the name under the cat and the rolled number over it keep clear of what it wears (a long
+  -- cape, a tall hat: Cat:Overflow); the arena's edges are far off
+  s.popUp = 0
+  s.cat.onLook = function(c)
+    local oT, oL, oR, oB = c:Overflow(false, true)
+    oT, oB = math.ceil(oT), math.ceil(oB)
+    s.popUp = oT
+    s.name:ClearAllPoints(); s.name:SetPoint("TOP", holder, "BOTTOM", 0, -2 - oB)
+    s.pop:ClearAllPoints(); s.pop:SetPoint("BOTTOM", holder, "TOP", 0, 4 + oT)
+    local cw, ch = v.cw or 870, v.ch or 470
+    local side = cw / 2 - cw * 0.27 - CAT / 2
+    c:SetRoom("Death roll", { top = 4 + oT, bottom = 2 + oB },
+      { left = side, right = side, top = ch - floor(ch * 0.17) - CAT, bottom = floor(ch * 0.17) })
+    v:FitStatus()
+  end
   -- animation state
   s.hopT, s.popT, s.defeatT, s.winT = nil, nil, nil, nil
   return s
+end
+
+-- (1.9.1) the status line between the cats is 36% of the arena wide, as before (its ends lie over the
+-- empty sides of both cats' frames); it ends 2 px before what a cat wears towards the middle when that
+-- reaches further in (a wide aura or cape)
+function Scene:FitStatus()
+  if not (self.status and self.L and self.R) then return end
+  local inL = select(3, self.L.cat:Reach(false, true))
+  local inR = select(2, self.R.cat:Reach(false, true))
+  local half = self.cw * 0.27 - self.CAT / 2 - math.max(inL, inR) - 2
+  self.status:SetWidth(max(120, min(floor(self.cw * 0.36), floor(2 * half))))
 end
 
 local function place(v)
@@ -210,7 +237,7 @@ local function place(v)
     s.holder:ClearAllPoints(); s.holder:SetPoint("BOTTOM", v.scene, "BOTTOM", x, floorY)
     s.fx:ClearAllPoints(); s.fx:SetPoint("CENTER", s.holder, "BOTTOM", 0, v.CAT * 0.3)
     s.ghost:ClearAllPoints(); s.ghost:SetPoint("CENTER", s.fx, "CENTER", 0, 0)
-    s.pop:ClearAllPoints(); s.pop:SetPoint("BOTTOM", s.holder, "TOP", 0, 4)
+    s.pop:ClearAllPoints(); s.pop:SetPoint("BOTTOM", s.holder, "TOP", 0, 4 + (s.popUp or 0))
   end
 end
 
@@ -369,6 +396,7 @@ function TCF.UI.CasinoDeathRoll(container, win)
   -- bottom: status, the big button, rules
   v.status = U.Text(scene, "GameFontHighlight"); v.status:SetPoint("BOTTOM", scene, "BOTTOM", 0, 44); v.status:SetWidth(floor(cw * 0.36))
   v.status:SetShadowOffset(1, -1)
+  v:FitStatus()
   v.action = U.Button(scene, "Start", 170, 28, function() v:Action(); end)
   v.action:SetPoint("BOTTOM", scene, "BOTTOM", 0, 10)
   v.note = U.Text(scene, "GameFontHighlightSmall", nil, "LEFT"); v.note:SetPoint("BOTTOMLEFT", scene, "BOTTOMLEFT", 10, 6)
@@ -809,7 +837,7 @@ local function animSide(v, s, t)
       pop:SetAlpha(a > 2.1 and (2.6 - a) / 0.5 or 1)
       local sx = 0
       if s.popV <= 10 then sx = sin(a * 48) * (s.popV == 1 and 6 or 4) * max(0.3, 1 - a / 2.6) end
-      pop:ClearAllPoints(); pop:SetPoint("BOTTOM", s.holder, "TOP", sx / sc, 4 / sc)
+      pop:ClearAllPoints(); pop:SetPoint("BOTTOM", s.holder, "TOP", sx / sc, (4 + (s.popUp or 0)) / sc)
     end
   end
   -- winner: three happy hops

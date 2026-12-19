@@ -464,7 +464,7 @@ local function SetupLayout(win)
     local x = win:ScreenTopLeft()
     local sw = screenSize()
     local top = (win:IsCompact() and C.PAGE_Y or RIGHT_Y)
-    local tw = 150 + 4
+    local tw = (tryOn:GetWidth() or 150) + 4
     if not x or x >= tw * s then tryOn:SetPoint("TOPRIGHT", win, "TOPLEFT", -4, top)
     elseif sw and x + ((win.layoutW or 920) + tw) * s <= sw then tryOn:SetPoint("TOPLEFT", win, "TOPRIGHT", 4, top)
     else tryOn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -16, top) end
@@ -475,10 +475,22 @@ local function SetupLayout(win)
     if not tryOn.cat then
       tryOn.cat = TCF.CreateCat(tryOn, 128, { preview = true })
       tryOn.cat.frame:SetPoint("BOTTOM", 0, 10)
+      -- (1.9.1) the box grows round a look that reaches past the cat's square (a tall hat, a wide cape),
+      -- so it stays under the label and inside the box
+      tryOn.cat.onLook = function(c)
+        local oT, oL, oR, oB = c:Overflow(false, true)
+        oT, oL = math.ceil(oT), math.ceil(math.max(oL, oR))
+        oB = oB > 0 and math.ceil(oB) + 1 or 0
+        tryOn:SetSize(150 + 2 * oL, 166 + oT + oB)
+        c.frame:ClearAllPoints(); c.frame:SetPoint("BOTTOM", 0, 10 + oB)
+        -- the label ends 22 px down; the box's border is 11 px wide (its picture keeps clear of it)
+        c:SetRoom("Try-on", { top = 6 + oT, left = oL, right = oL, bottom = oB - 1 })
+      end
     end
-    placeTryOn()
+    -- shown first, so a 3D cat's model is dressed while its box shows; then placed, at the size its look made it
     tryOn:Show()
     tryOn.cat:ApplyAppearance(look)
+    placeTryOn()
   end
   local pv = win.preview
   if pv and pv.ApplyAppearance then

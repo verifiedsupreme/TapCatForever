@@ -283,7 +283,16 @@ local function SlotsView(box, cv)
 
   -- the cat (your own look) cheers you on
   local cat = TCF.CreateCat(box, 128, { preview = true })
+  cat.viewFrame = box   -- (1.9.1) the area it is laid out in (Cat:SetRoom)
   at(cat.frame, box, 790, 190)
+  -- (1.9.1) 16 px from the area's right edge, which cuts: a look reaching further right (an aura, a wide
+  -- cape) moves the cat that much to the left, still clear of the pay table (it ends by x 650)
+  cat.onLook = function(c)
+    local _, _, cR = c:Overflow(true, true)
+    local x = 790 - math.max(0, math.ceil(cR) + 2 - 16)
+    at(c.frame, box, x, 190)
+    c:SetRoom("Casino slots", { left = x - 64 - 650 }, { top = 190 - 64, right = CW - x - 64, bottom = CH - 190 - 64 })
+  end
   S.cat = cat
 
   local result = U.Text(box, "GameFontNormalLarge", "", "LEFT"); at(result, box, RX, 334, "TOPLEFT"); result:SetWidth(390)
@@ -558,6 +567,8 @@ local function BlackjackView(box, cv)
     marks[h]:Hide()
   end
   local cat = TCF.CreateCat(box, 120, { preview = true }); at(cat.frame, box, 92, 286)
+  cat.viewFrame = box
+  cat:SetRoom("Casino blackjack", nil, { left = 92 - 60, top = 286 - 60, bottom = CH - 286 - 60 })   -- (1.9.1) the area's edges
   B.cat = cat
   local burst = Burst(box)
   -- the blackjack banner takes the result line's place while it shows (the line comes back after)

@@ -56,12 +56,16 @@ end
 -- die(i, mob) -> the enemy in slot i (still that mob) plays its death
 function FX.New(layer, anchor, hooks)
   local self = setmetatable({ layer = layer, anchor = anchor, hooks = hooks, pool = {}, pending = {}, carried = {}, auras = {},
-    stun = { 0, 0, 0 }, clock = 0, passives = {}, petT = 0, totemT = 0, guardT = 0, fighting = false, stats = nil }, FX)
+    stun = { 0, 0, 0 }, clock = 0, passives = {}, petT = 0, totemT = 0, guardT = 0, fighting = false, stats = nil, dx = 0, dy = 0 }, FX)
   -- kit/left: the lasting effect shown now; kit2/left2: one waiting under it (shown again when the first
   -- ends); restore: re-apply the shown one shortly after a one-time effect on the same enemy
   for i = 1, 3 do self.auras[i] = { kit = 0, left = 0, kit2 = 0, left2 = 0, restore = 0 } end
   return self
 end
+
+-- (1.9.1) the cat stands a little higher or further in when what it wears would be cut by the fight
+-- panel's edge (UI_Adventure.lua): the points above (MUZZLE, CAT, FEET and each shot's start) move with it
+function FX:CatAt(dx, dy) self.dx, self.dy = dx or 0, dy or 0 end
 
 -- enemy animations: a flinch never cuts a stun short (stunned, frozen, rooted or feared)
 function FX:Anim(i, id, secs)
@@ -271,7 +275,7 @@ function FX:Swing(i, st, class)
   if attack == "shoot" or attack == "wand" then
     local def = FX.SHOT[st.shot] or FX.SHOT.bow
     local tint = attack == "wand" and FX.SCHOOL_TINT[st.school or "arcane"] or nil
-    local mx, my = def[7], def[8]
+    local mx, my = def[7] + self.dx, def[8] + self.dy
     local s = self:Play(def[1], "proj", mx, my, tx, ty, def[2], def[3], tint)
     if s then
       s.arc, s.spin = def[4], def[5]
@@ -342,7 +346,7 @@ function FX:Ability(info)
   local n = collect(self, info, not SINGLE_KINDS[info.kind]
     and (mode == "each" or mode == "nova" or mode == "multi" or mode == "rain" or (mode == "stun" and info.kind == "stun")))
   local carried = false
-  local cx, cy = FX.MUZZLE[1] - 8, FX.MUZZLE[2] + 20
+  local cx, cy = FX.MUZZLE[1] - 8 + self.dx, FX.MUZZLE[2] + 20 + self.dy
   if mode == "proj" or mode == "multi" then
     for k = 1, n do
       local p = targets[k]
@@ -356,7 +360,7 @@ function FX:Ability(info)
     end
   elseif mode == "hit" or mode == "each" or mode == "nova" then
     -- nova: the blast rings out from the cat first (in its school's colour)
-    if mode == "nova" then self:Play("aura", "ring", FX.FEET[1], FX.FEET[2] + 10, nil, nil, 170, 0.6, FX.SCHOOL_TINT[TCF.SPELL_FX.SCHOOL[sprite] or "arcane"]) end
+    if mode == "nova" then self:Play("aura", "ring", FX.FEET[1] + self.dx, FX.FEET[2] + self.dy + 10, nil, nil, 170, 0.6, FX.SCHOOL_TINT[TCF.SPELL_FX.SCHOOL[sprite] or "arcane"]) end
     for k = 1, n do
       local p = targets[k]
       self:Play(sprite, "burst", p.x, p.y, nil, nil, 60, 0.4)
@@ -378,8 +382,8 @@ function FX:Ability(info)
       if aura ~= 0 then self:Aura(p.i, aura, dur) else self:Kit(p.i, impact, true) end
       if info.kind == "stun" then self:Anim(p.i, ANIM_STUN, dur) end
     end
-  elseif mode == "self" then self:Play(sprite, "rise", FX.CAT[1] + 5, FX.CAT[2] + 18, nil, nil, 50, 0.9)
-  elseif mode == "bubble" then self:Play(sprite, "bubble", FX.CAT[1], FX.CAT[2] + 8, nil, nil, 120, 1.4, fx[3]) end
+  elseif mode == "self" then self:Play(sprite, "rise", FX.CAT[1] + 5 + self.dx, FX.CAT[2] + 18 + self.dy, nil, nil, 50, 0.9)
+  elseif mode == "bubble" then self:Play(sprite, "bubble", FX.CAT[1] + self.dx, FX.CAT[2] + self.dy + 8, nil, nil, 120, 1.4, fx[3]) end
   -- damage over time: the game's aura on the enemy while it burns or bleeds
   if info.kind == "dot" and aura ~= 0 and n > 0 then self:Aura(info.target, aura, dur) end
   return not (HIT_KINDS[info.kind] and not carried)
@@ -398,17 +402,17 @@ function FX:Spawn(class)
       if p then
         list[#list + 1] = p
         local m = p[2]
-        if m == "aura" then self:Play(p[1], "ring", FX.FEET[1], FX.FEET[2], nil, nil, 130, 1.3, p[3])
-        elseif m == "form" then self:Play(p[1], "burst", FX.CAT[1], FX.CAT[2], nil, nil, 110, 0.7, p[3])
+        if m == "aura" then self:Play(p[1], "ring", FX.FEET[1] + self.dx, FX.FEET[2] + self.dy, nil, nil, 130, 1.3, p[3])
+        elseif m == "form" then self:Play(p[1], "burst", FX.CAT[1] + self.dx, FX.CAT[2] + self.dy, nil, nil, 110, 0.7, p[3])
         elseif m == "orbs" then
           for k = 0, 2 do
-            local s = self:Play(p[1], "orbit", FX.CAT[1], FX.CAT[2], nil, nil, 22, 2.5, p[3])
+            local s = self:Play(p[1], "orbit", FX.CAT[1] + self.dx, FX.CAT[2] + self.dy, nil, nil, 22, 2.5, p[3])
             if s then s.phase = k * 2 * pi / 3 end
           end
         elseif m == "totem" then
           self.totem = self:Play(p[1], "stay", FX.TOTEM[1], FX.TOTEM[2], nil, nil, 40, 1)
           self.totemT = 1
-        elseif m == "guard" then self:Play(p[1], "bubble", FX.CAT[1], FX.CAT[2] + 8, nil, nil, 110, 0.8, p[3])
+        elseif m == "guard" then self:Play(p[1], "bubble", FX.CAT[1] + self.dx, FX.CAT[2] + self.dy + 8, nil, nil, 110, 0.8, p[3])
         elseif m == "pet" then self.petT = 0.8 end
       end
     end
@@ -461,7 +465,7 @@ function FX:Hurt()
   for _, p in ipairs(self.passives) do
     if p[2] == "guard" then
       self.guardT = FX.GUARD_EVERY
-      self:Play(p[1], "bubble", FX.CAT[1], FX.CAT[2] + 8, nil, nil, 110, 0.6, p[3])
+      self:Play(p[1], "bubble", FX.CAT[1] + self.dx, FX.CAT[2] + self.dy + 8, nil, nil, 110, 0.6, p[3])
       return
     end
   end

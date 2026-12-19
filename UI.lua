@@ -649,16 +649,28 @@ function TCF:CreateHUD()
     -- the space between the cat and its text (Settings: Text distance; 4 before 1.5.3). The
     -- frame grows or shrinks with it, so it still covers the cat and the text.
     local gap = TCF.HudTextGap()
-    local height = (showInfo and (ui.showLevel or ui.showXP or ui.showTaps or ui.showCoins)) and CAT_SIZE + 36 + gap or CAT_SIZE
+    -- (1.9.1) the text keeps clear of what the cat wears: a tall hat, flames over a crown or a staff
+    -- held up reach above the cat's square, a long cape below it (Cat:Overflow). The frame grows by as
+    -- much, so it still covers cat and text, and the cat's feet stay put (below).
+    local text = showInfo and (ui.showLevel or ui.showXP or ui.showTaps or ui.showCoins)
+    local oT, _, _, oB = cat:Overflow(false, true)
+    local head = text and math.ceil(ui.textAbove and oT or oB) or 0   -- in the cat's frame's units
+    self.headroom = head
+    local height = text and CAT_SIZE + 36 + gap + head or CAT_SIZE
     self:SetHeight(height)
+    -- the text has its own scale (above), and its offset is in its own units: the reach, measured at the
+    -- cat's size, is turned into text units, so it clears the hat at any cat or text size
+    local tk = (ui.textScale or 1) / ui.scale
+    local lift = gap + math.ceil(head / tk)
     self.info:ClearAllPoints(); cat.frame:ClearAllPoints()
     if ui.textAbove then
       cat.frame:SetPoint("BOTTOM", self, "BOTTOM", 0, 0)
-      self.info:SetPoint("BOTTOM", cat.frame, "TOP", 0, gap)
+      self.info:SetPoint("BOTTOM", cat.frame, "TOP", 0, lift)
     else
       cat.frame:SetPoint("TOP", self, "TOP", 0, 0)
-      self.info:SetPoint("TOP", cat.frame, "BOTTOM", 0, -gap)
+      self.info:SetPoint("TOP", cat.frame, "BOTTOM", 0, -lift)
     end
+    cat:SetRoom("HUD", { top = text and ui.textAbove and lift * tk or nil, bottom = text and not ui.textAbove and lift * tk or nil })
     -- keep the cat's feet where they were when the frame's layout changes (text above/below,
     -- text hidden, text distance, or the first load after 1.3.3, when the frame was 160 tall
     -- with the cat on top)
@@ -685,6 +697,16 @@ function TCF:CreateHUD()
     self.xp:SetShown(showInfo and ui.showXP)
     self.stats:SetShown(showInfo and (ui.showTaps or ui.showCoins))
     self:Refresh()
+    -- the party cats beside it keep clear of its cape too (Party.lua)
+    if TCF.PartyRowPlace then TCF.PartyRowPlace() end
+  end
+  -- a new look can need more (or less) room for the text
+  cat.onLook = function(c)
+    local ui2 = TCF.db.ui
+    local oT, _, _, oB = c:Overflow(false, true)
+    local text = not ui2.catOnly and (ui2.showLevel or ui2.showXP or ui2.showTaps or ui2.showCoins)
+    local head = text and math.ceil(ui2.textAbove and oT or oB) or 0
+    if head ~= f.headroom then f:ApplySettings() elseif TCF.PartyRowPlace then TCF.PartyRowPlace() end
   end
 
   function f:Refresh()
@@ -786,8 +808,14 @@ function TCF:CreateWindow()
   stageBg:SetColorTexture(0.12, 0.10, 0.18, 1)
   -- the profile cat sits still (it only blinks); it taps on the Adventure tab
   local preview = TCF.CreateCat(stage, 200, { preview = true })
+  preview.viewFrame = left   -- (1.9.1) the character column it is laid out in (Cat:SetRoom)
   preview.frame:SetPoint("CENTER", 0, -2)
   win.preview = preview
+  -- (1.9.1) a look that reaches past the cat's square (a wide cape, a tall helm) is drawn smaller, so it
+  -- stays off the paperdoll buttons beside and under the stage (6 px out from it) and inside the column's
+  -- 12 px border above it (the stage's top is 10 px under the column's); soft glows may spread behind the
+  -- buttons. The cat's square is 28 px under the stage's top and 24 px over its bottom.
+  preview.onLook = function(c) c:FitIn("Window", 200, { top = 28 + 10 - 12, left = 12, right = 12, bottom = 24 + 6 }, "CENTER", false) end
   -- (1.6.3) shift-clicked items stay on the cat: this takes them all off again
   local clearPv = Button(stage, "Clear preview", 104, 20, function() TCF.UI.ClearPreview(win) end)
   clearPv:SetPoint("BOTTOM", stage, "BOTTOM", 0, 6)
@@ -846,6 +874,10 @@ function TCF:CreateWindow()
   for i, k in ipairs(DOLL_LEFT) do DollButton(k):SetPoint("TOPRIGHT", stage, "TOPLEFT", -6, -(i - 1) * 36) end
   for i, k in ipairs(DOLL_RIGHT) do DollButton(k):SetPoint("TOPLEFT", stage, "TOPRIGHT", 6, -(i - 1) * 36) end
   for i, k in ipairs(DOLL_BOTTOM) do DollButton(k):SetPoint("TOP", stage, "BOTTOM", (i - 2) * 40, -6) end
+  -- (1.9.1) the buttons draw over the stage's cat, so an aura's glow spreads behind them, not over them
+  for _, b in ipairs(dollBtns) do
+    if b.SetFrameLevel and stage.GetFrameLevel then pcall(b.SetFrameLevel, b, (stage:GetFrameLevel() or 1) + 10) end
+  end
 
   -- (1.7.4) the companion slot (Companions.lua): right of the ranged slot; the chosen companion's
   -- real model sits in the corner of the cat's picture
