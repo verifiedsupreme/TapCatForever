@@ -306,7 +306,7 @@ Pick Ladder tabs moved here.
 | Page | What it has |
 |---|---|
 | Sell | Every mine good in the Bag (9 rows a page, the Bag's order): icon, name, what its Keep is for, In Bag, Keep with - and +, the price each, Sell N (or All kept). Under them Sell all leftovers with the goods and the Trade Gold it would bring. |
-| Picks and upgrades | The next pick: power (and yours), the layer it is made for and the furnace that makes it. Up to 6 rows of bars: its cost, then the goods that make what is short (the bars before their ore, the ones still short first), each with where it is found. Smelt and make, a line on what it would do now, and the first good still to dig. Then the Whetstone, the Helmet Lamp and the Strong Haft with their next rank and Make, and the pick after the next one. |
+| Picks and upgrades | The next pick: power (and yours), the layer it is made for and the furnace that makes it. Its cost, then every good that makes what is short (the bars before their ore, the ones still short first, a Deep's ore too), each with where it is found: 6 rows, and a longer list (the Dwarven Pick has 9) scrolls, its last row naming the rest. Smelt and make (Open the camp while the furnace is not built), a line on what it would do now, and every good still to dig. Then the Whetstone, the Helmet Lamp and the Strong Haft with their next rank and Make, and the pick after the next one. |
 | Your pick | The Pick Ladder's page (`UI_MineLadder.lua`), moved here: your pick's power here, its light and swing, the next pick, the Whetstone, this layer's Mastery, the Forge Stars and finish, the Claim Journal line and the next milestones. |
 | What the mine gives | Better picks, TapCoins (the next layer's, or those waiting for a pick), Trade Gold, your professions (the pick badge on recipes, Mining cats swing 10% faster), quests and orders, your camp and town. |
 
@@ -341,7 +341,7 @@ Pick Ladder tabs moved here.
 - A mine made in 1.9.1 starts with `tips.gilly` set. A 1.9.0 mine that has dug a block or made a pick sees one card when the mine
   next opens: "Gilly, the Claim Trader, has a stall up top. Picks, upgrades and selling moved to her, by the mine mouth. Go up is
   free and instant, and Back to the face brings your cat right back here. Your camp's buildings still work from anywhere: click
-  the camp picture." with Go up and Later. It is seen once it shows. A mine that never dug is marked seen quietly.
+  the camp picture." (in compact: "press Open the camp in the Bag.") with Go up and Later. It is seen once it shows. A mine that never dug is marked seen quietly.
 - A 1.9.0 save loads with everything kept: only `tips.gilly` is added (a tip like the others), and the decor slots, the camp, the
   hand-ins and the Keep amounts are read as they were.
 
@@ -396,6 +396,36 @@ Pick Ladder tabs moved here.
 - Looked at again, normal and compact: every page of her card, the moved card, the camp card, the surface, the fade and the
   Bag's Mine tab. Lines that wrap in the pictures (the header's "The Fargodeep Claim", the Bag's long Used for lines, the Forge
   Stars line) are the renderer's wider stand-in font; they were the same in 1.9.0 and measure inside their room.
+
+### The M3 review
+- **A shaft under her stand.** Go up put the cat on the grass at `MN.GILLY_STAND` (column 3, two cells from the mouth) without
+  asking what held it up. With a shaft dug under that cell the cat fell down it after the fade, and her card never opened. New
+  `Miner:SurfaceSpot(c)` finds the held-up grass nearest the column (east first, then west, 60 columns either way). Go up, Go to
+  camp, a broken save's cat put back by the camp, and the walk to her from the grass all use it. The test digs the shaft and
+  checks Go up, the walk and her card.
+- **Your pick shows the face's layer.** Her card only opens up top, so the page used to give the Topsoil's Mastery and power.
+  `UM.WorkLayer` gives the layer the cat is in, or up top the layer of the face it went up from (the Topsoil with none). The power
+  line says "at the face" then, and the Mastery note "+X% power in this layer".
+- **A Deep pick's ore.** The Picks page left out the goods of the Deeps (`MN.MAT` builds them when asked, so `not MN.MAT[key]`
+  was never true). They are found with `MN.DeepOf` now, in the Bag's order: the Crystal Pick lists "Crystalline Ore (dug) to make
+  them", and Still to dig names it.
+- **Every good, down to the ore.** The rows were cut at 6 and Still to dig named the first good only. Now every good is listed;
+  past 6 the list scrolls (the wheel, or a click on its last row, which says "4 more below: Iron Ore (dug), Gold Ore (dug), ...").
+  Still to dig names every good still to dig, with counts when they fit ("75 Rough Stone, 16 Copper Ore and 74 Tin Ore"; the
+  line says dug, so the names drop "(dug)"), else on both lines beside the button. The button is 130 px now (150 before) and
+  the lines beside it 350 px.
+- **The compact layout.** The HUD's NEXT line took a pick to the camp card, which no longer makes picks: a pick goes up to her
+  Picks page now (`UM.HudNextClick`), a build still opens the camp. The moved card's last line names what each layout has: "click
+  the camp picture", or in compact "press Open the camp in the Bag". When the next pick waits for a building, her Picks button is
+  Open the camp, and its line says "Needs the Brick Furnace. Build it at your camp first." in both layouts.
+- **What Sell all keeps.** A row whose Keep is under what Sell all leftovers keeps (a camp build, a quest, an order, a recipe)
+  says so: "Sell all keeps 32: still needed", and its tooltip explains. The Keep column still starts from the next pick and
+  upgrades plus 20 Dirt, as the milestone asks.
+- **The purse after a Keep change.** The - and + and the Keep number make the purse look again.
+- **Small ones.** The Bag's "Go to the camp" button is "Open the camp" (it only opens the card), and its camp picture's tooltip
+  says so. The Gilly tabs are 4 px wider, so "What the mine gives" fits in compact. The Forge Stars line is shorter ("Each star
+  +1% power, to +20%; a finish every 3.") and no longer runs into the Claim Journal. The stops and dig tests say rides are
+  instant.
 
 ## For players (1.9.1 What's new)
 
