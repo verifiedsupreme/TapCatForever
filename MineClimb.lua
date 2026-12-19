@@ -12,7 +12,7 @@
 --   either, Gilly trades 5 ladders for 20 Dirt. Go up needs no path (Miner:GoUp), so a cat out of ladders is never stuck.
 --   The world's ladders are one bit a cell (MineSave.lua), so a ladder is drawn as the ladder of the cat in the mine.
 --   Save: sv.ladders[class] = the cat's ladders (nil: it starts with 50). A save from before (1.9.0) gives every cat it has
---   50 plus one for each ladder already hung (MN.LadderStockRepair), so nothing in the mine costs anyone a ladder.
+--   played 50 plus one for each ladder already hung (MN.LadderStockRepair), so nothing in the mine costs anyone a ladder.
 --
 --   MN.LadderKind(T[, class]) -> the kind row     TCF:MineLadders([class]) -> n     TCF:MineLadderAdd(n[, class])
 --   TCF:MineLadderMakeable() -> ladders, material   TCF:MineLadderMake(nMat) -> made, used
@@ -69,8 +69,8 @@ function MN.LadderCountHung(sv)
   end
   return n
 end
--- a save with no stock table is from before 1.9.1 (or broken): every cat this account has gets 50 plus one for each ladder
--- already hung; a cat made later starts with 50
+-- a save with no stock table is from before 1.9.1 (or broken): every cat this account has played (it has a trade) gets 50
+-- plus one for each ladder already hung; any other cat starts with 50 when it first comes to the mine
 function MN.LadderStockRepair(sv)
   if type(sv) ~= "table" then return end
   if type(sv.ladders) == "table" then cleanStock(sv.ladders); return end
@@ -80,9 +80,11 @@ function MN.LadderStockRepair(sv)
   if hung <= 0 then return end
   local db = TCF.db
   if type(db) ~= "table" then return end
+  -- (every class has a cat in classData from the first login: the cats played are the ones with a trade, and the one
+  -- logged in now)
   local n = MN.LADDER_START + hung
-  if type(db.classData) == "table" then
-    for cls in pairs(db.classData) do if type(cls) == "string" then t[cls] = n end end
+  if type(db.classData) == "table" and TCF.TradeClasses then
+    for _, cls in ipairs(TCF.TradeClasses(TCF)) do t[cls] = n end
   end
   if type(db.class) == "string" then t[db.class] = n end
 end

@@ -4,7 +4,7 @@
 #     100 KB; a whole 1.9.0 run dug like a player (winding tunnels with ladders in about half the chunks)
 #     about 60 KB, and every chunk dug in part like that under 160 KB (M5 review: partly dug chunks are the
 #     biggest form)
-#   - a reload keeps every dug cell, ladder, lamp, the cat's place and the upgrades, and never rerolls a
+#   - a reload keeps every dug cell, ladder, lamp, the cat's place, the upgrades and (1.9.1, M7) each cat's ladders, and never rerolls a
 #     block: the same cell gives the same drops before and after
 #   - a save from before the mine (no db.mine) logs in fine and gets no mine until it is used; a broken
 #     db.mine is repaired without losing its seed
@@ -176,13 +176,17 @@ def check(seed, load_addon):
       local m = T:Miner()
       local look = {}
       for r = 0, 40 do for c = -10, 10 do look[#look + 1] = m.claim:Cell(r, c) end end
-      return table.concat(look, ","), m.r, m.c, m.sv.seed, m.claim:Ladder(m.r, m.c + 1), m.claim:Item(m.r - 1, m.c), m.sv.up.whet
+      return table.concat(look, ","), m.r, m.c, m.sv.seed, m.claim:Ladder(m.r, m.c + 1), m.claim:Item(m.r - 1, m.c), m.sv.up.whet,
+        T:MineLadders("PRIEST"), T:MineLadders("WARRIOR")
     ''')
-    look2, catR2, catC2, wseed2, lad, lamp, whet = res2
+    look2, catR2, catC2, wseed2, lad, lamp, whet, ladP, ladW = res2
     if not (look == look2 and catR == catR2 and catC == catC2 and wseed == wseed2):
         raise AssertionError("mine save: a reload keeps the same mine, dug cells and the cat's place (%s,%s -> %s,%s)" % (catR, catC, catR2, catC2))
     if not (lad and lamp == "c" and whet == 3):
         raise AssertionError("mine save: ladders, lamps and upgrades come back (%s %s %s)" % (lad, lamp, whet))
+    # (1.9.1, M7) each cat's ladders: the Priest hung one of its 50, the Warrior never came
+    if not (ladP == 49 and ladW == 50):
+        raise AssertionError("mine save: each cat's ladders come back (%s %s)" % (ladP, ladW))
     # the same blocks give the same drops in both: dig the same three cells in A and in B
     DIG = r'''
       local T = TapCatForever
