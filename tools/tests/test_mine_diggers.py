@@ -337,7 +337,7 @@ def check(seed, load_addon):
       say("readout", rd2)
       sv.dig.load = MN.DigCartSecs(sv)
       U.RefreshGilly()
-      ck(P.cartLine:GetText():find("The cart is full. Take the haul, and they dig again in about", 1, true), "full and resting: " .. P.cartLine:GetText())
+      ck(P.cartLine:GetText():find("Full: take the haul, and they dig again in about", 1, true), "full and resting: " .. P.cartLine:GetText())
       say("line", P.cartLine:GetText())
       sv.dig.dayT, sv.dig.dayW, sv.dig.load = dk[1], dk[2], dk[3]
       U.RefreshGilly()

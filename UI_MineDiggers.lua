@@ -254,7 +254,7 @@ function UM.RefreshDiggers()
   local dayLeft, rest = MN.DigDayLeft(sv)
   local line
   if n <= 0 then line = string.format("Their cart holds %s of digging, one cartload a day. Take the haul here.", dur(cap))
-  elseif full and dayLeft <= 0 and rest > 0 then line = string.format("The cart is full. Take the haul, and they dig again in about %s.", dur(rest))
+  elseif full and dayLeft <= 0 and rest > 0 then line = string.format("Full: take the haul, and they dig again in about %s.", dur(rest))
   elseif full then line = "The cart is full, so they wait. Take the haul and they dig on."
   elseif dayLeft <= 0 then line = string.format("They dug today's cartload and dig again in about %s.", dur(rest))
   elseif dayLeft < cap - load then line = string.format("One cartload a day: they dig about %s more today.", dur(dayLeft))
