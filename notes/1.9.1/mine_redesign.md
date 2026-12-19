@@ -641,7 +641,7 @@ mine on one page.
 |---|---|
 | Dig through the grass | the first block broken (or a mine that dug before) |
 | Dig Copper Ore, 5 | Copper Ore dropped (the miner's "drop" events) |
-| Open the burrow's chest | the kobold burrow's chest ("chest" event, the burrow) |
+| Open the burrow's chest | the kobold burrow's chest ("chest" event, the burrow), or its cell already dug (`MN.BurrowChestDug`) |
 | Place a candle | a candle or lantern placed |
 | Go up and meet Gilly | Go up, or her card opening |
 | Build the Clay Furnace | the camp (its count: the 100 goods it takes, handed in or in the Bag) |
@@ -652,7 +652,9 @@ mine on one page.
   mine's save, so a mine started over never pays them again), a chat line and a float "First steps done: +1,000 TapCoins".
 - The save: `sv.first` (`dig`, `copper` 0 to 5, `chest`, `candle`, `gilly`, `done`, `old`). A new mine starts with an empty one.
   A save without it (1.9.0) gets one when read: past the Clay Furnace it is done and `old` (no First steps, no TapCoins); before
-  it, First steps start, with what that mine already did ticked as it happens next. A broken one is repaired (`MN.SaveRepair`).
+  it, First steps start, with what that mine already did ticked as it happens next. The burrow's chest is once per world, so a
+  mine that opened it already (1.9.0, or First steps started again) has it ticked: `sv.stats.chests` above 0 when the save gets
+  its `sv.first`, or the chest's cell dug in the save (read from its one chunk string, again only when that string changes). A broken one is repaired (`MN.SaveRepair`).
 - About 15 minutes: the bot (`tools/mine_sim.py`, seeds 1 to 3) builds the Clay Furnace at 11.7, 12.9 and 12.0 minutes; a
   candle and one Go up add about a minute. The bot places no candle and never presses Go up, so it never finishes them (and gets
   no TapCoins); its pace is unchanged.
@@ -696,8 +698,8 @@ mine on one page.
   - **Your camp** (the Camp board): Build and Decor as before.
   - A button at the bottom of the left column goes from one to the other; Make and Camp on the bar below open them from anywhere.
 - No "Smelter" is shown: the camp building's name is "Furnace" (`MN.CAMP`, the key stays `smelter`), the plot says "A plot for
-  the Clay Furnace", the pick message says "Your camp's furnace made the ...", Smelter's Shift's line says "your camp's furnace"
-  (the quest keeps its name), the Strong Haft's tooltip too.
+  the Clay Furnace", the pick message says "Gilly had your ... made.", the daily Smelter's Shift is Furnace Shift (a saved one is
+  renamed on load, `TCF.QUEST_RENAMED`, Quests.lua `replaceGone`), the Strong Haft's tooltip too.
 - A click on the furnace, kiln or bench on the grass opens the Make list on its filter; the home and the late buildings open
   the Camp board.
 
@@ -776,6 +778,34 @@ mine on one page.
   holes (seed 55555 failed there on the M4 code too). Checked on 14 seeds.
 - **The welcome back card first.** A player back after a week sees the welcome back card, and How it works the next time.
 
+### The M5 review
+- **First steps could never finish on a 1.9.0 mine that had opened the burrow's chest but had no Clay Furnace.** The chest step
+  was ticked only by a new "chest" event, and the burrow's chest never comes back, so the card stayed at 5 of 6, the next goal
+  never showed and the 1,000 TapCoins never came. The chest step now counts a chest the mine already opened (above). Test: a
+  save made by the released 1.9.0 code, the chest opened and no furnace (`tools/tests/fixtures/mine_190_chest_save.lua`, made
+  by `tools/tests/make_mine_190_chest_save.py` from `git archive v1.7.17`), loads with the chest ticked (2 of 6), finishes with
+  the Clay Furnace, pays the 1,000 TapCoins and moves on to the Miner's Pick; First steps again keep the chest ticked.
+- **Who makes the pick.** The Clay Furnace's line said it "makes the Miner's Pick" and the pick's chat line "Your camp's
+  furnace made the ...". Gilly has your pick made, so they say "Smelts Copper, Tin and Bronze Bars." and "Gilly had your ...
+  made. Its rock breaks in fewer swings now."
+- **No Smelter shown.** The daily Smelter's Shift is Furnace Shift (above). The 1.9.0 news and patch notes keep the old name.
+- **All goals' road notes fit.** Three building lines were wider than the 272 px note: "Cuts stone. Makes Mortar, Potting Soil
+  and Iron Lanterns.", "Carves the Kobold Statue, Titan Pillar and Miner's Statue." and "Smelts Thorium, Sulfuron, Elementium
+  and the Deeps' bars." The test measures every note the road can show (each building level and each pick, to 266 px).
+- **For my goal's heading** reads "What to make for your goal, the Miner's Pick." (was "still needs made").
+- **Show me's layer label** names the row the ring is on ("The Silver Stream Mine starts at row 98"), and "ends at row" with
+  "Head up along the dots." when the layer is above the cat.
+- **The goal card's step lines.** A step's line had a fixed 120 px. It now has the room its count leaves (178 px less the
+  count and 10 px), so "Dig Copper Ore" beside "0 / 5" has 143 px. A Deep's long names beside four-figure counts ("Smelt
+  Crystalline Bars III" and "2,070 / 2,070") did not fit at all: such a line drops its verb ("Crystalline Bars III", the where
+  line says where it is made), and if it still does not fit, the line and its count are a size smaller (9 pt). The test walks
+  every goal from the Miner's Pick through the Deeps with commas in the numbers and checks each row's line and count fit side
+  by side (134 rows, 3 a size smaller).
+- **A good's tooltip** says "Used in: Herbalism and Tailoring." (every profession whose recipes use it), not "Your
+  professions", which named professions the cat may not have.
+- Renders (normal and compact): a Deep goal on the card and on All goals, and a 1.9.0 mine with the chest opened
+  (`scratchpad/m5fix/out/`).
+
 ## For players (1.9.1 What's new)
 
 - **The mine's background moves with you now.** Walk left or right and the far hills over Elwynn drift slowly behind
@@ -821,7 +851,8 @@ mine on one page.
   cat. All goals shows every step and the whole road ahead, every building and pick one after another.
 - **First steps for a new mine.** Six things to try in your first fifteen minutes: dig through the grass, dig some Copper Ore,
   open the kobold burrow's chest, place a candle, meet Gilly and build the Clay Furnace. When all six are done your account gets
-  1,000 TapCoins, once.
+  1,000 TapCoins, once. If your mine already has its Clay Furnace you are past them, and if you opened the burrow's chest before
+  the update, it counts.
 - **Fewer tabs.** Your camp's furnace, kiln and bench are in one Make list, with For my goal to show just what your goal needs.
   Every row says what it is for, and a recipe whose building is not built yet says which building and what it takes. Build and
   Decor are on the Camp board. Make and Camp are on the bar below and work from anywhere in the mine.
@@ -831,4 +862,5 @@ mine on one page.
   and what Gilly pays for it.
 - **Smaller things.** The tools under your pick have their names. The swings here and in the layer below are in your pick's
   tooltip, and pointing at a block of rock says how hard the layer below is. Your pick's page shows Mastery, Forge Stars and the
-  Claim Journal once they apply to you. Simple drops is on How it works.
+  Claim Journal once they apply to you. Simple drops is on How it works. The daily quest Smelter's Shift is now called Furnace
+  Shift.
