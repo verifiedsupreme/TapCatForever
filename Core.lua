@@ -558,10 +558,16 @@ function TCF:SettleXP(class)
 end
 
 function TCF:GetTitle(level)
-  -- (1.7.0) an earned title the player picked (ProfDepth.lua), in place of the level title
+  -- (1.7.0) an earned title the player picked (ProfDepth.lua), in place of the level title; (1.9.1) chosen in the
+  -- title picker, a level title any cat has reached too (Titles.lua TCF:TitleEarned)
   local db = self.db
-  if not level and db and db.titleSel and type(db.titles) == "table" and db.titles[db.titleSel]
-     and not (TCF.TitleHidden and TCF:TitleHidden(db.titleSel)) then return db.titleSel end
+  if not level and db and db.titleSel then
+    if TCF.TitleEarned then
+      if TCF:TitleEarned(db.titleSel) then return db.titleSel end
+    elseif type(db.titles) == "table" and db.titles[db.titleSel] and not (TCF.TitleHidden and TCF:TitleHidden(db.titleSel)) then
+      return db.titleSel
+    end
+  end
   level = level or self:CD().level
   local t = TCF.TITLES[1][2]
   for _, e in ipairs(TCF.TITLES) do if level >= e[1] then t = e[2] end end

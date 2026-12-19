@@ -89,6 +89,7 @@ Cooking.lua
 Alchemy.lua
 Workshop.lua
 ProfDepth.lua
+Titles.lua
 GuildMarks.lua
 ProfSets.lua
 Bag.lua
