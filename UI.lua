@@ -1237,8 +1237,11 @@ function TCF:CreateWindow()
   -- (1.7.17) the Weekly Commissions (UI_Commissions.lua)
   local commPanel = TCF.UI.CommissionPanel and TCF.UI.CommissionPanel(qs, win)
   if commPanel then commPanel:ClearAllPoints(); commPanel:SetPoint("TOP", 0, -368) end
+  local weeklyAll = 0   -- (1.9.1) every tier of a weekly, added up
+  for _, t in ipairs(TCF.WEEKLY_TIERS or {}) do weeklyAll = weeklyAll + t.coins end
   local qHelp = Text(qs, "GameFontDisableSmall", nil, "LEFT"); qHelp:SetPoint("BOTTOMLEFT", 16, 12); qHelp:SetWidth(500)
-  qHelp:SetText("Daily Quests are your main daily source of TapCoins and Prize Tickets. One of the three always fills while your cat fights in Adventure, and finished quests are paid out for you at the daily reset (claim deliveries yourself). Each week you pick one weekly quest worth " .. TCF.Commas(TCF.WEEKLY_QUEST_COINS or 0) .. " TapCoins. Spend your tickets on the Darkmoon Faire side.")
+  if picker then picker.help = qHelp end
+  qHelp:SetText("Daily Quests are your main daily source of TapCoins and Prize Tickets. One of the three always fills while your cat fights in Adventure, and finished quests are paid out for you at the daily reset (claim deliveries yourself). Each week you pick one weekly quest with three tiers, worth up to " .. TCF.Commas(weeklyAll) .. " TapCoins. Spend your tickets on the Darkmoon Faire side.")
 
   function win:RefreshQuests()
     TCF:EnsureQuests()
@@ -1270,6 +1273,7 @@ function TCF:CreateWindow()
         r.claim:SetEnabled(done and not quest.claimed)
         r.claim:SetText(quest.claimed and "Done" or "Claim")
         if r.BountyUpdate then r:BountyUpdate(quest, prog) end
+        if i == 4 and picker and picker.TierRow then picker:TierRow(quest) end   -- (1.9.1) the weekly's tiers
       elseif i == 4 and picker then
         picker:ShowRow()
       else
@@ -1986,14 +1990,14 @@ end
 -- Where each chest comes from (one short line in the Treasure Bag; the Shop's Bag tooltip
 -- lists CHEST_SOURCES).
 TCF.CHEST_BAG_TEXT = {
-  pouch = "before the Darkmoon Faire (it no longer drops). Trade them for Prize Tickets or Bundle them into Strongboxes", strong = "Weekly quest, levels, zone clears, every 5th Adventure drop, the Faire Week punch card",
-  heroic = "Every 20 levels, raid expeditions", dungeon = "Adventure dungeons, expeditions",
+  pouch = "before the Darkmoon Faire (it no longer drops). Trade them for Prize Tickets or Bundle them into Strongboxes", strong = "Weekly quest tiers 1 and 2, levels, zone clears, every 5th Adventure drop, the Faire Week punch card",
+  heroic = "Every 20 levels, the weekly quest's tier 3, raid expeditions", dungeon = "Adventure dungeons, expeditions",
   raid = "Adventure raids, raid expeditions",
 }
 TCF.CHEST_SOURCES = {
   "Cat Treat Pouch: no longer drops or sells (Prize Tickets instead). Old ones still open, and Silas Darkmoon trades or bundles them.",
-  "Adventurer's Strongbox: weekly quest, the Faire Week punch card's 4th stamp, every 5 class levels, first clears of open-world zones in Adventure, every 5th drop on the Adventure fighting clock, dungeon expeditions.",
-  "Heroic Cache: every 20 class levels, raid expeditions.",
+  "Adventurer's Strongbox: the weekly quest's tiers 1 and 2, the Faire Week punch card's 4th stamp, every 5 class levels, first clears of open-world zones in Adventure, every 5th drop on the Adventure fighting clock, dungeon expeditions.",
+  "Heroic Cache: every 20 class levels, the weekly quest's tier 3, raid expeditions.",
   "Dungeon Chest: finishing a dungeon in Adventure (always the first time, then a chance on later clears that grows with dungeon fighting), dungeon expeditions. Never sold.",
   "Raider's Hoard: raid bosses and first raid clears in Adventure, raid expeditions. Never sold.",
 }
