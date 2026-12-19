@@ -174,7 +174,7 @@ def check(seed, load_addon):
           if cls == "WARRIOR" then ck(prof:find("Your Warrior swings 10% faster here.", 1, true), "a Warrior's swing: " .. prof)
           else ck(prof:find("Warriors and Paladins swing 10% faster here.", 1, true), "a Mage reads who swings faster: " .. prof) end
           local q = list[4][2]
-          ck(q:find("Daily quests", 1, true) and q:find("Claim Foreman", 1, true) and q:find("Weekly Commissions", 1, true) and q:find("work orders", 1, true), "quests and orders: " .. q)
+          ck(q:find("Daily quests", 1, true) and q:find("Claim Foreman", 1, true) and q:find("Commissions' Building materials", 1, true) and q:find("work orders", 1, true), "quests and orders: " .. q)
           -- How it works
           if U.v and U.v.m then
             local how7 = U.HowText(7)

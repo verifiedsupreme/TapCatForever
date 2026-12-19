@@ -18,7 +18,7 @@
 --   MN.StopsOpen(sv)  MN.StopCount(sv)  MN.StopAt(sv, i) -> r, c  MN.StopIndex(sv, r, c)  MN.StopHeld(m, i)
 --   Miner:Ride("camp" | "face" | i) -> ok[, "floor"]
 --   MN.TOWN  MN.TownStage(sv)  MN.TownMet(sv, i)  MN.TownMissing(sv, i, out) -> n  MN.TownCheck(T, sv, m)  MN.DecorCount(sv)
---   TCF:MineTownBonus() -> percent    TCF:MineTownMult()    MN.TownBonusLine(sv)    MN.TownBonusShort(sv)
+--   TCF:MineTownBonus() -> percent    TCF:MineTownMult()    MN.TownBonusLine(sv) (a Hamlet or later)
 -- There is no timer, energy, hazard or creature here.
 local ADDON, TCF = ...
 local MN = TCF.MINE
@@ -140,21 +140,11 @@ function TCF:MineTownBonus()
   return t and t.bonus or 0
 end
 function TCF:MineTownMult() return 1 + self:MineTownBonus() / 100 end
--- "+2% Trade Gold" (nil for a plain camp)
-function MN.TownBonusShort(sv)
-  local b = MN.TOWN[MN.TownStage(sv)].bonus or 0
-  if b <= 0 then return nil end
-  return string.format("+%d%% Trade Gold", b)
-end
--- the bonus in a line: "Your Hamlet gives every cat's professions +1% Trade Gold. Next, Claim Town: +2%." (a plain camp: what
--- the Hamlet will give)
+-- the bonus in a line, for a Hamlet or later: "Your Hamlet gives every cat's professions +1% Trade Gold. Next, Claim Town:
+-- +2%." (a plain camp has no bonus yet: UM.TownBonusTip and Gilly's town section word it themselves)
 function MN.TownBonusLine(sv)
   local st = MN.TownStage(sv)
   local t, nx = MN.TOWN[st], MN.TOWN[st + 1]
-  if st == 1 then
-    return string.format("As your camp grows into a town, every cat's professions earn more Trade Gold: %s +%d%%, up to +%d%% for %s.",
-      nx.name, nx.bonus, MN.TOWN[#MN.TOWN].bonus, MN.TOWN[#MN.TOWN].name)
-  end
   local head = string.format("Your %s gives every cat's professions +%d%% Trade Gold.", t.name, t.bonus)
   if not nx then return head end
   return string.format("%s Next, %s: +%d%%.", head, nx.name, nx.bonus)

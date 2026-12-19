@@ -168,7 +168,7 @@ function MN.GivesLines(T, sv)
     town = string.format("As your camp grows into a town, every cat's professions earn more Trade Gold: Hamlet +%d%%, Claim Town +%d%%, Boomtown +%d%%, Deep City +%d%%. %s",
       MN.TOWN[2].bonus, MN.TOWN[3].bonus, MN.TOWN[4].bonus, MN.TOWN[5].bonus, nextLine or "")
   else
-    town = string.format("Your %s gives every cat's professions %d%% more Trade Gold (not Gilly's own sales). %s", t.name, t.bonus,
+    town = string.format("Your %s gives every cat's professions %d%% more Trade Gold (not your sales to Gilly). %s", t.name, t.bonus,
       nextLine or "It has grown as far as it goes.")
   end
   n = n + 1; line(n, st <= 1 and "Town bonus" or string.format("Town bonus: +%d%% Trade Gold", t.bonus), town)
@@ -179,7 +179,7 @@ function MN.GivesLines(T, sv)
     swing = string.format("Your %s swings 10%% faster here.", cl and cl.name or "cat")
   else swing = "Warriors and Paladins swing 10% faster here." end
   n = n + 1; line(n, "Your professions", "Recipes with mine goods wear a pick badge in your crafting lists and the cooking pot. Rock Salt counts as Mild Spices. " .. swing)
-  n = n + 1; line(n, "Quests and orders", "Daily quests, the weekly Claim Foreman, Weekly Commissions' building crate and guild work orders ask for mine goods. Selling all leftovers keeps what they ask for.")
+  n = n + 1; line(n, "Quests and orders", "Daily quests, the weekly Claim Foreman, Commissions' Building materials and guild work orders ask for mine goods. Selling all leftovers keeps what they ask for.")
   n = n + 1; line(n, "Trade Gold", "Gilly pays a few seconds of this cat's income for each good, more for deeper goods. Trade Gold builds your camp, makes your upgrades and hires diggers.")
   -- TapCoins: the next layer's, or the ones waiting for a pick
   local wL, wCoins, wPick = T:MineLayerCoinsWaiting()

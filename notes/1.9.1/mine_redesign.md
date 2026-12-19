@@ -848,7 +848,7 @@ in the game." and chose the town bonus (decision 3). 1.9.0's rule "the camp give
   Foreman, Weekly Commissions and guild work orders. Warriors and Paladins dig 10% faster there." The Trade Gold tooltip (the
   gold and Renown at the top right) adds "Your mine's Claim Town adds +2% to every cat's Trade Gold."
 - **Gilly's What the mine gives**, seven sections now, each two lines (a plain camp's town bonus three): Better picks; Town
-  bonus (its title "Town bonus: +2% Trade Gold", the stage's bonus, "not Gilly's own sales", and the next stage with its bonus
+  bonus (its title "Town bonus: +2% Trade Gold", the stage's bonus, "not your sales to Gilly", and the next stage with its bonus
   and what it still needs, `MN.TownNextLine`); Your professions; Quests and orders; Trade Gold; TapCoins; For looks.
 - **How it works**: Your camp says the bonus by stage ("... up to +5%. Your Claim Town gives +2% now."), and Your other
   professions every tie.
@@ -860,7 +860,7 @@ in the game." and chose the town bonus (decision 3). 1.9.0's rule "the camp give
 | Mine goods in recipes (Sharpening Stones, kits, spellthread, vials, Potting Soil, bait, dyes) | the pick badge in the crafting lists (1.9.0), each good's "Used in:" tooltip (M5), What the mine gives, How it works, the sign's tooltip |
 | Rock Salt in cooking | the pick badge on the salted dishes and its tooltip line (1.9.0), What the mine gives ("Rock Salt counts as Mild Spices") |
 | Daily quests and the weekly Claim Foreman | the Quests page (1.9.0), What the mine gives, How it works, the sign's tooltip |
-| Weekly Commissions' Building materials crate | the Commissions page and its tooltip (1.9.0), What the mine gives, How it works, the sign's tooltip |
+| Weekly Commissions' Building materials | the Commissions page and its tooltip (1.9.0), What the mine gives, How it works, the sign's tooltip |
 | Guild work orders for mine goods | new: the order's icon wears the pick badge, and its tooltip says it is a good from your mine, where it is found, the professions that use it and Gilly's price; What the mine gives, How it works, the sign's tooltip |
 | Warriors and Paladins swing 10% faster (`MN.N.FAMILY`) | new: the pick's tooltip for a Warrior or Paladin ("Your Warrior swings 10% faster here, as Warriors and Paladins do: a swing takes 0.36 s."); What the mine gives (a Warrior reads "Your Warrior swings 10% faster here."), How it works, the sign's tooltip |
 
@@ -888,6 +888,20 @@ in the game." and chose the town bonus (decision 3). 1.9.0's rule "the camp give
   drawn from their lines): What the mine gives for a new camp, a Hamlet (a Warrior) and a Deep City (a Paladin); the
   Professions page with a Claim Town (the sign's +2%); the guild page with a mine work order; How it works with a Claim Town;
   the tooltips of the sign, the Trade Gold, the order's icon and a Warrior's pick.
+
+### The M6 review
+- What the mine gives named a "building crate" in Weekly Commissions, but the game calls that part Building materials. Quests
+  and orders now reads "Daily quests, the weekly Claim Foreman, Commissions' Building materials and guild work orders ask for
+  mine goods." ("Weekly" is dropped so it still fits two lines in compact.)
+- The town section said "(not Gilly's own sales)", which reads as what Gilly sells. It now says "(not your sales to Gilly)".
+- `MN.TownBonusShort` was used nowhere and is gone, and `MN.TownBonusLine` lost its plain-camp branch: its one caller,
+  `UM.TownBonusTip`, words a plain camp itself, as Gilly's town section does.
+- `test_mine_stops` printed "looks only" for the town in its summary; it now says the town gives its Trade Gold bonus.
+  `test_mine_town_bonus` looks for "Commissions' Building materials" in Quests and orders.
+- Left as it is, for you to decide: the sign's "+N%" has no label and sits just above the Renown line, so it can read as
+  part of Renown until you hover it. Its tooltip and the Trade Gold tooltip explain it.
+- Renders, normal and compact: What the mine gives for a Warrior with a Hamlet and a Mage with a Boomtown
+  (`scratchpad/fx6r/out`).
 
 ## For players (1.9.1 What's new)
 

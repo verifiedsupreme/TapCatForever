@@ -581,6 +581,6 @@ def check(seed, load_addon):
                 assert w not in low, name + ": " + w + " in " + s
     print("mine stops and town section (Cart Stops with the Deep Anvil: 12 at most, 60 Cut Stone and 30 Thorium Bars, a floor, "
           "picked up with everything back; instant rides to the camp, the face and every stop, far ones too; the "
-          "save and its repair; the Go to list; the town's five stages, each after the one before, told once, staying, looks "
-          "only; its pieces, track, street, lamps, lift tower and glows by stage and in view; the camp picture and its tag; the "
+          "save and its repair; the Go to list; the town's five stages, each after the one before, told once, staying, with "
+          "its Trade Gold bonus; its pieces, track, street, lamps, lift tower and glows by stage and in view; the camp picture and its tag; the "
           "Build tab's line; no frames or garbage; the boosts; plain text): all checks passed")
