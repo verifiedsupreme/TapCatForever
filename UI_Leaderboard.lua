@@ -38,31 +38,31 @@ TCF.UI.Builders.leaderboard = function(page, win)
   local join = CreateFrame("Frame", nil, page); join:SetAllPoints()
   page.join = join
   local jTitle = Text(join, "GameFontNormalLarge", "Realm leaderboard", "LEFT"); jTitle:SetPoint("TOPLEFT", 16, -14)
-  local function Para(y, head, body)
-    local h = Text(join, "GameFontNormal", head, "LEFT"); h:SetPoint("TOPLEFT", 16, -y)
-    local t = Text(join, "GameFontHighlightSmall", body, "LEFT"); t:SetPoint("TOPLEFT", 16, -(y + 18)); t:SetWidth(528)
+  -- (1.9.1) each heading sits under the paragraph before it, so a longer paragraph pushes the rest down
+  -- instead of running into the next heading
+  local function Para(prev, head, body)
+    local h = Text(join, "GameFontNormal", head, "LEFT"); h:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -10)
+    local t = Text(join, "GameFontHighlightSmall", body, "LEFT"); t:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -5); t:SetWidth(528)
     if t.SetSpacing then t:SetSpacing(2) end
     return t
   end
   local intro = Text(join, "GameFontHighlight", "See how your cats compare with other TapCatForever players on your realm: " ..
     "total taps, the level of each class cat, Trade Gold and profession skills. Join to see the leaderboard and be on it.", "LEFT")
   intro:SetPoint("TOPLEFT", 16, -42); intro:SetWidth(528)
-  page.joinText = {
-    intro,
-    Para(96, "What is shared", "Your character's name and realm, your cat's class and cat level, the level of each of your " ..
-      "class cats, your total taps, achievements earned, Adventure zones cleared, Trade Gold earned, your best profession " ..
-      "skills, your Monument tier, best Renown, Masterworks crafted, best guild rank, profession sets finished, the deepest row " ..
-      "in your mine, blocks dug in your mine and the addon version. Nothing else."),
-    Para(178, "Who sees it", "Only TapCatForever players on your realm who joined too. Your cat is shared with them when " ..
+  local shared = Para(intro, "What is shared", "Your character's name and realm, your cat's class and cat level, the level of each of your " ..
+    "class cats, your total taps, achievements earned, Adventure zones cleared, Trade Gold earned, your best profession " ..
+    "skills, your Monument tier, best Renown, Masterworks crafted, best guild rank, profession sets finished, the deepest row " ..
+    "in your mine, blocks dug in your mine, your Darkmoon Faire Collector Level and the addon version. Nothing else.")
+  local who = Para(shared, "Who sees it", "Only TapCatForever players on your realm who joined too. Your cat is shared with them when " ..
       "you are in a party, raid or guild together, through the addon (the same way party cats work): no internet, and " ..
       "nothing shows in your chat. They pass on the players they know, so the board grows as you group up. " ..
-      "Other addons in your group or guild could read what is shared."),
-    Para(262, "Good to know", "Joining turns on Share my cat's progress in Settings > Help and info, for every character " ..
+      "Other addons in your group or guild could read what is shared.")
+  local good = Para(who, "Good to know", "Joining turns on Share my cat's progress in Settings > Help and info, for every character " ..
       "on your account. The same option lets the addon's developer see your addon version, cat class, cat level, zones " ..
       "cleared and TapCoins when they ask. You can leave at any time from this tab, and other players are then asked " ..
-      "to take you off their leaderboard."),
-  }
-  local chest = join:CreateTexture(nil, "ARTWORK"); chest:SetSize(36, 36); chest:SetPoint("TOPLEFT", 16, -350)
+      "to take you off their leaderboard.")
+  page.joinText = { intro, shared, who, good }
+  local chest = join:CreateTexture(nil, "ARTWORK"); chest:SetSize(36, 36); chest:SetPoint("TOPLEFT", good, "BOTTOMLEFT", 0, -16)
   local heroic = TCF.CHEST_BY_KEY and TCF.CHEST_BY_KEY.heroic
   chest:SetTexture(TCF.Icon(heroic and heroic.icon or "INV_Box_04"))
   local reward = Text(join, "GameFontNormal", nil, "LEFT"); reward:SetPoint("LEFT", chest, "RIGHT", 10, 0); reward:SetWidth(470)
@@ -73,7 +73,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
     TCF:PlaySound("click")
     page:Refresh()
   end)
-  joinBtn:SetPoint("TOP", 0, -406)
+  joinBtn:SetPoint("TOPLEFT", chest, "BOTTOMLEFT", 134, -18)   -- (centred on the page: 16 + 134 + 130 = 280)
   if joinBtn.SetNormalFontObject then
     joinBtn:SetNormalFontObject("GameFontNormalLarge"); joinBtn:SetHighlightFontObject("GameFontHighlightLarge")
   end

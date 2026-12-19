@@ -225,14 +225,15 @@ end
 local TYCOON_N, TYCOON_MAX = 5, 999999999
 -- (1.9.0) x.dig = { deepest row in the mine, blocks dug } (optional)
 local MINE_N = 2
--- (1.9.1) x.fc = { Collector Level } (optional)
+-- (1.9.1) x.fc = { Collector Level } (optional): at most the four decks at Level 100 (FaireData.lua)
 local FC_N = 1
+local FC_MAX = (TCF.FAIRE and TCF.FAIRE.DECKS and TCF.FAIRE.LEVEL_MAX) and #TCF.FAIRE.DECKS * TCF.FAIRE.LEVEL_MAX or 400
 local function validExtra(x)
   return type(x) == "table" and validList(x.lv, #LB_CLASSES, 200) and validList(x.sk, #LB_SKILLS, 999)
     and type(x.g) == "number" and x.g >= 0 and x.g < MAX_GOLD and x.g == x.g
     and (x.y == nil or validList(x.y, TYCOON_N, TYCOON_MAX))
     and (x.dig == nil or validList(x.dig, MINE_N, TYCOON_MAX))
-    and (x.fc == nil or validList(x.fc, FC_N, TYCOON_MAX))
+    and (x.fc == nil or validList(x.fc, FC_N, FC_MAX))
 end
 TCF.LeaderboardValidExtra = validExtra
 
@@ -413,7 +414,7 @@ local function parseExtra(text)
         if after and after ~= "" and after:sub(1, 1) ~= ";" then ft = nil end   -- (not a number of ours: skipped)
         if ft and #ft <= 120 then
           local v = ft:match("^(%d+)")
-          if v and #v <= 9 then x.fc = { tonumber(v) } end
+          if v and #v <= 9 and tonumber(v) <= FC_MAX then x.fc = { tonumber(v) } end   -- (no one can be past 400)
         end
       end
     end
