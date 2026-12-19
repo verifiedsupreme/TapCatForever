@@ -816,17 +816,28 @@ function TCF:CreateWindow()
   -- 12 px border above it (the stage's top is 10 px under the column's); soft glows may spread behind the
   -- buttons. The cat's square is 28 px under the stage's top and 24 px over its bottom.
   -- While the "Psst" note shows over the picture (the first time the window opens, win.purrHint), the cat
-  -- makes room for it too: a staff held up or a tall hat is drawn smaller for those few seconds, so its top
-  -- stays 3 px under the note's last line (the note is 12 px under the stage's top, 16 px over the square's).
+  -- makes room for it too: only a look whose top would reach the note (a staff held up, a tall hat) moves,
+  -- just enough that its top stays 3 px under the note's last line (the note is 12 px under the stage's top,
+  -- its last line about 10 px inside the cat's square). It first moves down into the free space at the
+  -- stage's foot (its feet stay 4 px inside the stage), and only what that can't clear is drawn smaller. A bare
+  -- cat stays as it is. As the note fades (seconds 5 to 7) the room grows back, so the cat eases back.
   preview.onLook = function(c)
-    local top = 28 + 10 - 12
+    local top, down = 28 + 10 - 12, 0
     local hint = win.purrHint
     if hint and hint:IsShown() then
       local h = tonumber(hint.GetStringHeight and hint:GetStringHeight()) or 0
       if h <= 0 then h = 26 end   -- (two lines of GameFontHighlightSmall)
-      top = min(top, 28 - 12 - h - 3)
+      local under = 28 - 12 - h - 3
+      local fade = min(1, max(0, ((hint.t or 0) - 5) / 2))
+      top = min(top, under + (top - under) * fade)
+      -- (the reach at the full 200 px, whatever size the cat has now)
+      local k = 200 / max(1, tonumber(c.size) or 200)
+      local rT, _, _, rB = c:Reach(false, true)
+      down = floor(max(0, min(rT * k - top, 24 - 4 - max(0, rB * k))))
     end
-    c:FitIn("Window", 200, { top = top, left = 12, right = 12, bottom = 24 + 6 }, "CENTER", false)
+    c.noteDown = down
+    c.frame:ClearAllPoints(); c.frame:SetPoint("CENTER", 0, -2 - down)
+    c:FitIn("Window", 200, { top = top + down, left = 12, right = 12, bottom = 24 + 6 - down }, "CENTER", false)
   end
   -- (1.6.3) shift-clicked items stay on the cat: this takes them all off again
   local clearPv = Button(stage, "Clear preview", 104, 20, function() TCF.UI.ClearPreview(win) end)
@@ -980,7 +991,7 @@ function TCF:CreateWindow()
       hint.driver:SetScript("OnUpdate", function(d, e)
         hint.t = (hint.t or 0) + e
         if hint.t > 7 then hint:Hide(); d:Hide(); refit()
-        elseif hint.t > 5 then hint:SetAlpha(1 - (hint.t - 5) / 2) end
+        elseif hint.t > 5 then hint:SetAlpha(1 - (hint.t - 5) / 2); refit() end
       end)
     end
     hint.driver:Show()

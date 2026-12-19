@@ -209,9 +209,11 @@ end
 -- the free space (px) past each side of a base-sized frame, anchor the point that stays put ("BOTTOM",
 -- the feet, or "CENTER"); clip: the room ends at a hard edge, so glows count too. Sets the cat's size
 -- and its room (Cat:SetRoom) and returns the size.
+-- A side's room may be negative (the space ends inside the cat's square, as the window's Psst note does):
+-- the drawing's own reach counts then, so a look that stops further in than that keeps its size.
 local MIN_FIT = 0.6
 function Cat:FitIn(name, base, room, anchor, clip)
-  local oT, oL, oR, oB = self:Overflow(clip)
+  local oT, oL, oR, oB = self:Reach(clip)
   local rT, rL, rR, rB = room.top or 1e9, room.left or 1e9, room.right or 1e9, room.bottom or 1e9
   local k = 1
   local function limit(need, have) if need > 0 and need * k > have then k = have / need end end

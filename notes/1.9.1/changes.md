@@ -99,7 +99,7 @@ mine's diggers and the Fargodeep Claim work (feat/mine-redesign, tc-mine2).
 
 - Hats, weapons, shields and auras that reach past your cat's picture are no longer cut off flat at its edges: the wizard hat's curled tip, the party hat's pompom, the chef hat, crown flames, long axe and halberd blades, staff tops, shield rims and the Blackfathom Deeps tentacles now show whole.
 - Every place that shows your cat makes room for what it wears. The text over your cat on screen moves up for a tall hat at any Cat size and Text size, and where a page has little room (the window's picture, Dyes, your party's cats, a friend's profile, a dungeon reward, the Casino) a look that needs more room is drawn a little smaller instead of being cut. Your cat at the fishing dock, in Adventure and at the death roll table keeps clear of its neighbours too.
-- The note over your cat's picture the first time you open the window no longer sits on a staff held up or a tall hat: your cat is drawn a little smaller until the note fades.
+- The note over your cat's picture the first time you open the window no longer sits on a staff held up or a tall hat: only then is your cat drawn just small enough to fit under it, and it eases back to its size as the note fades.
 
 ## The Casino's death roll arena
 

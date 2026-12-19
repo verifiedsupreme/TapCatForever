@@ -116,14 +116,27 @@ def check(seed, load_addon):
         pv:ApplyAppearance({ fur = T.ITEMS.fur_ginger, [best.slot] = best })
         local h = tonumber((hint:GetStringHeight())) or 0
         if h <= 0 then h = 26 end
-        local top = (252 - pv.size) / 2 + 2 - pv:Reach(false, true)   -- the drawing's top, down from the stage's top
+        local function topOf() return (252 - pv.size) / 2 + 2 + (pv.noteDown or 0) - pv:Reach(false, true) end
+        local top = topOf()   -- the drawing's top, down from the stage's top
+        ck((pv.noteDown or 0) > 0, "it first moves down into the room at the stage's foot: " .. tostring(pv.noteDown))
+        local _, _, _, rB = pv:Reach(false, true)
+        ck((252 - pv.size) / 2 - 2 - (pv.noteDown or 0) - math.max(0, rB) >= 4 - 0.5, "its feet stay inside the stage")
         ck(top >= 12 + h + 3 - 0.5 or pv.size <= 120, "the Psst hint clears " .. best.name .. ": its top " .. top .. " px down, the hint ends at " .. (12 + h))
         ck(pv.size < 200, "the cat is drawn smaller under the hint: " .. pv.size)
+        ck(top <= 12 + h + 3 + 2 or pv.size <= 120, "only as much smaller as the hint needs: its top " .. top .. " px down, the hint ends at " .. (12 + h))
+        local under = pv.size
+        -- a bare cat stops well under the hint: it keeps its size
+        pv:ApplyAppearance({ fur = T.ITEMS.fur_ginger })
+        ck(pv.size == 200 and (pv.noteDown or 0) == 0, "a bare cat keeps its size and place under the hint: " .. pv.size)
+        -- as the hint fades the cat eases back, not in one jump
+        pv:ApplyAppearance({ fur = T.ITEMS.fur_ginger, [best.slot] = best })
+        hint.t = 5.9; hint.driver.scripts.OnUpdate(hint.driver, 0.1)
+        ck(hint:IsShown() and pv.size > under and pv.size < 200, "half way through the fade the cat is half way back: " .. under .. " -> " .. pv.size)
         hint.t = 7.5; hint.driver.scripts.OnUpdate(hint.driver, 0.1)
         ck(not hint:IsShown(), "the hint fades by itself")
         local fitted = pv.size
         pv:ApplyAppearance({ fur = T.ITEMS.fur_ginger, [best.slot] = best })
-        ck(fitted == pv.size and fitted > 120, "after the hint the cat takes its usual size again: " .. fitted)
+        ck(fitted == pv.size and fitted > 120 and pv.noteDown == 0, "after the hint the cat takes its usual size and place again: " .. fitted)
         pv:ApplyAppearance({ fur = T.ITEMS.fur_ginger })
         hint:Show()
       end
