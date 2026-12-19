@@ -106,6 +106,10 @@ function UM.CampReadout(r, c)
     local d = sv.dig
     if not d or d.n <= 0 then return "Your diggers' cart. Gilly hires out diggers who dig while you are away. Click to see them." end
     if n > 0 then return string.format("Your diggers' cart: %s goods%s. Click to take the haul.", TCF.Commas(n), MN.DigCartFull(sv) and ", full" or "") end
+    local dayLeft, rest = MN.DigDayLeft(sv)
+    if dayLeft <= 0 and rest > 0 then
+      return string.format("Your diggers' cart, empty for now: they dug today's cartload and dig again in about %s. Click to see them.", MN.DurText(rest))
+    end
     return "Your diggers' cart, empty for now: they are digging. Click to see them."
   end
   return campReadout0(r, c)
@@ -181,7 +185,7 @@ function UM.BuildGilly(v)
   P.take = U.Button(box, "Take the haul", 92, 22, function() UM.DigTake() end); P.take:SetPoint("TOPRIGHT", -6, -45)
   U.Tip(P.take, function(tt)
     tt:AddLine("Take the haul", 1, 0.82, 0)
-    tt:AddLine("Everything in the cart goes into this cat's Bag, and your diggers fill it again. Sell it here, or use it at your camp like anything you dig.", 1, 1, 1, true)
+    tt:AddLine("Everything in the cart goes into this cat's Bag, and your diggers fill it again, up to one cartload a day. Sell it here, or use it at your camp like anything you dig.", 1, 1, 1, true)
   end)
   P.cartLine = U.Text(box, "GameFontHighlightSmall", "", "LEFT"); P.cartLine:SetPoint("TOPLEFT", x0, -70); P.cartLine:SetWidth(UM.GILLY_W - x0 - 8); oneLine(P.cartLine)
   P.where = U.Text(box, "GameFontNormalSmall", "", "LEFT"); P.where:SetPoint("TOPLEFT", x0, -88); P.where:SetWidth(UM.GILLY_W - x0 - 66); oneLine(P.where)
@@ -246,9 +250,14 @@ function UM.RefreshDiggers()
   P.bar:SetMinMaxValues(0, cap); P.bar:SetValue(min(cap, load))
   P.bar:SetStatusBarColor(full and 0.85 or 0.3, full and 0.35 or 0.7, full and 0.2 or 0.3)
   setText(P.bar.text, string.format("Cart: %s goods, %d%% full", TCF.Commas(goods), floor(100 * min(1, load / cap) + 0.5)))
+  -- one cartload a day: what is left of their day, and when the next begins
+  local dayLeft, rest = MN.DigDayLeft(sv)
   local line
-  if n <= 0 then line = string.format("Their cart holds %s of digging. Take the haul here.", dur(cap))
+  if n <= 0 then line = string.format("Their cart holds %s of digging, one cartload a day. Take the haul here.", dur(cap))
+  elseif full and dayLeft <= 0 and rest > 0 then line = string.format("The cart is full. Take the haul, and they dig again in about %s.", dur(rest))
   elseif full then line = "The cart is full, so they wait. Take the haul and they dig on."
+  elseif dayLeft <= 0 then line = string.format("They dug today's cartload and dig again in about %s.", dur(rest))
+  elseif dayLeft < cap - load then line = string.format("One cartload a day: they dig about %s more today.", dur(dayLeft))
   else line = string.format("It holds %s of their digging: full in about %s.", dur(cap), dur(cap - load)) end
   setText(P.cartLine, line)
   P.take:SetEnabled(goods > 0)
@@ -262,7 +271,7 @@ function UM.RefreshDiggers()
   for _, r in ipairs(P.rows) do UM.RefreshDigRow(r, sv) end
   -- the tally
   setText(P.tally, string.format("So far: %s blocks dug and %s goods hauled.", TCF.Commas(floor((d and d.blocks or 0) + 0.5)), TCF.Commas(d and d.goods or 0)))
-  setText(P.about, "Diggers belong to your whole account and dig your mine's old faces in a layer you have reached. They work while you play, while you play another cat and while you are away, up to a day, until their cart is full.")
+  setText(P.about, "Diggers belong to your whole account and work old faces of their own in a layer you have reached, so your tunnels stay as they are. They work while you play, while you play another cat and while you are away, one cartload a day.")
 end
 function UM.RefreshDigRow(r, sv)
   local kind = r.kind
@@ -283,8 +292,8 @@ function UM.RefreshDigRow(r, sv)
   elseif kind == "cart" then
     name = string.format("%s (%d of %d)", UM.DIG_NAME.cart, rank, last)
     local h = D.CART_HOURS
-    what = why == "max" and string.format("It holds %s of their digging.", dur(3600 * h[rank + 1])) or
-      string.format("It holds %s of their digging (now %s).", dur(3600 * h[rank + 2]), dur(3600 * h[rank + 1]))
+    what = why == "max" and string.format("Their day's cartload: %s of digging.", dur(3600 * h[rank + 1])) or
+      string.format("Their day's cartload: %s of digging (now %s).", dur(3600 * h[rank + 2]), dur(3600 * h[rank + 1]))
   else
     local nextL = D.BASE_LAYER + rank + 1
     name = string.format("%s (rank %d)", UM.DIG_NAME.deep, rank)
@@ -316,7 +325,7 @@ function UM.DigBuy(r)
     local rank = MN.DigRank(sv, r.kind)
     if r.kind == "hire" then say(string.format("Gilly hired you a digger: %d at work in %s.", rank, MN.WhereName(MN.DigLayer(sv))))
     elseif r.kind == "speed" then say(string.format("Your diggers swing and carry %s times as fast now.", (string.format("%.1f", speedX(rank)))))
-    elseif r.kind == "cart" then say(string.format("A bigger cart: it holds %s of their digging now.", MN.DurText(3600 * D.CART_HOURS[rank + 1])))
+    elseif r.kind == "cart" then say(string.format("A bigger cart: they dig %s a day into it now.", MN.DurText(3600 * D.CART_HOURS[rank + 1])))
     else say(string.format("Your diggers can dig down to %s now.", MN.WhereName(MN.DigMaxLayer(sv)))) end
   elseif why == "gold" then say("This cat does not have the Trade Gold for that yet.")
   elseif why == "deep" then say("Reach that layer yourself first: diggers only work where you have been.")
@@ -357,7 +366,7 @@ function UM.DigRowTip(tt, r)
   tt:AddLine(UM.DIG_NAME[k], 1, 0.82, 0)
   if k == "hire" then tt:AddLine(string.format("Up to %d diggers. Each one digs, then carries what it dug up to the cart.", D.MAX), 1, 1, 1, true)
   elseif k == "speed" then tt:AddLine("They swing and carry faster, so they dig more blocks a minute.", 1, 1, 1, true)
-  elseif k == "cart" then tt:AddLine("Their cart holds more hours of digging, so they keep working longer while you are away.", 1, 1, 1, true)
+  elseif k == "cart" then tt:AddLine("Their cart holds more hours of digging. They dig one cartload a day, so a bigger cart means more goods each day.", 1, 1, 1, true)
   else tt:AddLine("One layer deeper each rank, on into the Deeps, but never deeper than you have been.", 1, 1, 1, true) end
   if r.why ~= "max" and (r.gold or 0) > 0 then
     tt:AddLine(string.format("%s Trade Gold, about %s of this cat's income.", TCF.FormatBig(r.gold), MN.DurText(r.secs)), 1, 0.82, 0.3, true)

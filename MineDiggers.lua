@@ -6,8 +6,9 @@
 --   quickly, the pick's own home slowly. Each digger swings, then carries what it dug up to their cart by Gilly's stall
 --   (MN.DIG.CARRY seconds a trip), so the crew digs a few blocks a minute however soft the rock.
 --   They work while you play, while you play another cat and while you are away (up to 24 hours, like the profession
---   spots), until their cart is full: it holds MN.DIG.CART_HOURS of their work. Take the haul empties it into the Bag of the
---   cat you play. What they dig is the layer's mix (its rock, ore, seams and gems, MN.DigYield), the same goods the cat
+--   spots), one cartload a day: their cart holds MN.DIG.CART_HOURS of their work, and in each day (24 hours from the
+--   start of their last day) they dig at most that much, however often the haul is taken. Take the haul empties it into
+--   the Bag of the cat you play. What they dig is the layer's mix (its rock, ore, seams and gems, MN.DigYield), the same goods the cat
 --   digs there, so it sells at Gilly's under the same prices.
 --   Upgrades, all for Trade Gold sized in seconds of the paying cat's income (TCF:MineIncomeNow): Hire (up to MN.DIG.MAX
 --   diggers), Faster (they swing and carry faster), Bigger cart (it holds more hours of work) and Deeper (one layer deeper
@@ -24,20 +25,27 @@ local floor, min, max, ceil = math.floor, math.min, math.max, math.ceil
 
 -- The numbers (tools/mine_sim.py measures what they do to the pace; notes/1.9.1/mine_redesign.md, M4):
 --   MAX diggers; SHARE of the pick's power each; SWING seconds a swing and CARRY seconds a trip to the cart and back, both
---   divided by the Faster rank's SPEED; the cart holds CART_HOURS of the crew's work by the Bigger cart rank; they start
---   able to dig down to BASE_LAYER (the Copper Seams), one layer deeper a Deeper rank; AWAY_MAX: the most time counted at
---   once (like the profession spots' 24 hours).
+--   divided by the Faster rank's SPEED; the cart holds CART_HOURS of the crew's work by the Bigger cart rank, and they dig
+--   one cartload a DAY (seconds) at most; they start able to dig down to BASE_LAYER (the Copper Seams), one layer deeper a
+--   Deeper rank; AWAY_MAX: the most time counted at once (like the profession spots' 24 hours).
+--   (M4 review) The day's cartload is what holds their pace: with only the cart, a player who took the haul every few hours
+--   had them dig around the clock (the Magmaforged Pick 35% sooner), and a 6-hour cart still had the 30-minutes-a-day player's
+--   Magmaforged Pick 30% sooner, so the cart holds at most 4 hours. CARRY 90 and Faster to 1.5 keep a minute of their haul
+--   at about 0.24 x income at the most, so with the cat's own worst minute (8.14 x) it stays under by-hand gathering (8.4 x).
 MN.DIG = {
-  MAX = 8, SHARE = 0.25, SWING = 2.5, CARRY = 70,
-  SPEED = { 1, 1.2, 1.4, 1.6 },
-  CART_HOURS = { 1, 2, 4, 6 },
+  MAX = 8, SHARE = 0.25, SWING = 2.5, CARRY = 90,
+  SPEED = { 1, 1.2, 1.35, 1.5 },
+  CART_HOURS = { 1, 2, 3, 4 },
+  DAY = 24 * 3600,
   BASE_LAYER = 2,
   AWAY_MAX = 24 * 3600,
-  -- the Trade Gold of each upgrade, in seconds of income: the n-th digger, Faster rank r, Bigger cart rank r, Deeper rank r
-  HIRE_SECS = 120, HIRE_GROW = 2,
-  SPEED_SECS = { 900, 3600, 10800 },
-  CART_SECS = { 600, 2400, 7200 },
-  DEEP_SECS = 300, DEEP_GROW = 1.6, DEEP_SECS_MAX = 14400,
+  -- the Trade Gold of each upgrade, in seconds of income: the n-th digger, Faster rank r, Bigger cart rank r, Deeper rank r.
+  -- (M4 review) Sized against a real day (a cat's spots earn about 86,400 s of income a day): the first digger 15 minutes,
+  -- the eighth about a day and a third, the last Faster a day, everything about six days of income, so they are a climb.
+  HIRE_SECS = 900, HIRE_GROW = 2,
+  SPEED_SECS = { 7200, 28800, 86400 },
+  CART_SECS = { 3600, 21600, 64800 },
+  DEEP_SECS = 900, DEEP_GROW = 1.5, DEEP_SECS_MAX = 43200,
 }
 local D = MN.DIG
 MN.DIG_KINDS = { "hire", "speed", "cart", "deep" }
@@ -45,7 +53,8 @@ MN.DIG_KINDS = { "hire", "speed", "cart", "deep" }
 ---------------------------------------------------------------- the save: sv.dig, made when first needed
 -- n: diggers hired; speed, cart, deep: the upgrade ranks; layer: the layer the player chose (nil: the deepest allowed);
 -- last: the clock time they were last counted to (TCF.ProfNow); load: seconds of work in the cart; haul: goods in the cart
--- (key -> n); frac: parts of a good on the way (key -> fraction); blocks, goods: the running tally; taken: goods taken
+-- (key -> n); frac: parts of a good on the way (key -> fraction); blocks, goods: the running tally; taken: goods taken;
+-- dayT, dayW: when their day began (nil: not yet) and the seconds of work in it (one cartload a day)
 local function num(v, d) v = tonumber(v); if not v or v ~= v or v == math.huge or v == -math.huge then return d end return v end
 function MN.DigRepair(sv)
   if type(sv) ~= "table" then return end
@@ -61,6 +70,9 @@ function MN.DigRepair(sv)
   local last = num(d.last, nil)
   d.last = last and last > 0 and last or nil
   d.load = max(0, num(d.load, 0))
+  local dayT = num(d.dayT, nil)
+  d.dayT = dayT and dayT > 0 and dayT or nil
+  d.dayW = max(0, num(d.dayW, 0))
   for _, k in ipairs({ "haul", "frac" }) do
     local t = type(d[k]) == "table" and d[k] or {}
     d[k] = t
@@ -220,7 +232,8 @@ end
 
 ---------------------------------------------------------------- the work: counted from the last time to now
 -- -> blocks dug and goods hauled in this stretch. A clock that went back counts nothing until it passes the time already
--- counted (like the profession spots, 1.7.13); at most MN.DIG.AWAY_MAX at once; nothing once the cart is full.
+-- counted (like the profession spots, 1.7.13); at most MN.DIG.AWAY_MAX at once; nothing once the cart is full or once they
+-- have dug the day's cartload. Their day starts when they first work after the last one ended (MN.DIG.DAY later).
 function MN.DigAdvance(sv, now)
   if type(sv) ~= "table" or type(sv.dig) ~= "table" then return 0, 0 end
   local d = sv.dig
@@ -231,9 +244,16 @@ function MN.DigAdvance(sv, now)
   d.last = now
   if d.n <= 0 then return 0, 0 end
   local cap = MN.DigCartSecs(sv)
-  local work = min(dt, cap - d.load)
-  if work <= 0 then d.load = max(d.load, cap); return 0, 0 end
-  d.load = d.load + work
+  local work, t = 0, now - dt
+  while t < now do
+    if not d.dayT or t >= d.dayT + D.DAY or t < d.dayT then d.dayT, d.dayW = t, 0 end
+    local tEnd = min(now, d.dayT + D.DAY)
+    local w = min(tEnd - t, cap - d.load - work, cap - d.dayW)
+    if w > 0 then work = work + w; d.dayW = d.dayW + w end
+    t = tEnd
+  end
+  if work <= 0 then return 0, 0 end
+  d.load = min(cap, d.load + work)
   local L = MN.DigLayer(sv)
   local y = MN.DigYield(L)
   local blocks = work * MN.DigRate(sv, L)
@@ -262,6 +282,16 @@ end
 function MN.DigCartFull(sv)
   local d = type(sv.dig) == "table" and sv.dig or nil
   return d ~= nil and d.n > 0 and d.load >= MN.DigCartSecs(sv) - 1e-6
+end
+-- their day (one cartload a day): the seconds of work left in it and the seconds until the next one begins (0 when a new
+-- day begins as soon as they work again)
+function MN.DigDayLeft(sv, now)
+  local d = type(sv.dig) == "table" and sv.dig or nil
+  local cap = MN.DigCartSecs(sv)
+  if not d or not d.dayT then return cap, 0 end
+  now = tonumber(now) or TCF.ProfNow()
+  if now >= d.dayT + D.DAY or now < d.dayT then return cap, 0 end
+  return max(0, cap - (d.dayW or 0)), d.dayT + D.DAY - now
 end
 -- the goods in the cart (a count) and how many kinds
 function MN.DigHaulCount(sv)
@@ -364,7 +394,8 @@ function MN.DigAwayText(sv, blocks, goods)
   local where = MN.WhereName and MN.WhereName(MN.DigLayer(sv)) or ""
   local t = string.format("While you were away your diggers dug %s %s in %s and hauled %s goods to their cart at Gilly's stall.",
     TCF.Commas(floor(blocks + 0.5)), floor(blocks + 0.5) == 1 and "block" or "blocks", where, TCF.Commas(goods))
-  if MN.DigCartFull(sv) then t = t .. " Their cart is full: take the haul at Gilly's and they dig on." end
+  if MN.DigCartFull(sv) then t = t .. " Their cart is full: take the haul at Gilly's and they dig on."
+  elseif MN.DigDayLeft(sv) <= 0 then t = t .. " That is today's cartload: they dig again tomorrow." end
   return t
 end
 TCF.DIG_TICK_EVERY = 5
@@ -414,6 +445,17 @@ if TCF.RegisterTestBoost then
   end)
   R("Mine", "minediggersreset", "Mine: no diggers (none hired, an empty cart, no tally)", function(self)
     self:MineState().dig = nil
+    TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
+  end)
+end
+-- "New day": their day's cartload starts again (the work so far is counted first)
+if TCF.RegisterTestDayReset then
+  TCF.RegisterTestDayReset("minediggers", function(self)
+    local sv = self.db and self.db.mine
+    if type(sv) ~= "table" or type(sv.dig) ~= "table" then return end
+    sv = self:MineState()
+    MN.DigAdvance(sv, TCF.ProfNow())
+    sv.dig.dayT, sv.dig.dayW = nil, 0
     TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
   end)
 end
