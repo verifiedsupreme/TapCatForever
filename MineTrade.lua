@@ -554,18 +554,20 @@ local DAILY = {
   { "Deep Haul", "Haul %s stone up from your deepest layer.", "mineHaul", { 60, 100, 150 }, { 30, 50, 70 }, "INV_Stone_07" },
 }
 -- the weekly: one of the choices of the weekly picker (Quests.lua TCF:WeeklyChoices, a template entry and a
--- counter). Like every weekly it pays the flat TCF.WEEKLY_QUEST_COINS once per account (no reward column),
--- with a Strongbox and 50 Prize Tickets. It is a delivery: picking it packs this week's crate (Quests.lua
+-- counter). Like every weekly it pays by its tiers (Quests.lua TCF.WEEKLY_TIERS, no reward column), once per account,
+-- with chests and Prize Tickets. It is a delivery: picking it packs this week's crate (Quests.lua
 -- makeWeekly runs the setup below), and claiming it hands the crate over. A crate nobody claimed is not paid
 -- at the weekly reset (the reset never takes goods).
+-- (1.9.1) three tiers, a crate each (its goals count crates): claiming a tier hands its crate over and the
+-- foreman asks for the next, the same goods for the deepest layer reached then.
 local WEEKLY = {
-  { "Claim Foreman", "Pack a crate of cut stone, bars and gems for the claim foreman.", "mineCrate", { 3 }, nil, "INV_Crate_01" },
+  { "Claim Foreman", "Pack a crate of cut stone, bars and gems for the claim foreman.", "mineCrate", { 1, 2, 3 }, nil, "INV_Crate_01" },
 }
 for _, t in ipairs(DAILY) do table.insert(TCF.QUEST_TEMPLATES.daily, t) end
 for _, t in ipairs(WEEKLY) do table.insert(TCF.QUEST_TEMPLATES.weekly, t) end
 TCF.MINE_QUEST_DAILY, TCF.MINE_QUEST_WEEKLY = DAILY, WEEKLY
 TCF.WEEKLY_EFFORT = TCF.WEEKLY_EFFORT or {}
-TCF.WEEKLY_EFFORT["Claim Foreman"] = "about an hour in the mine"
+TCF.WEEKLY_EFFORT["Claim Foreman"] = "a crate is about an hour in the mine"
 
 -- offered only once the account has the station or the layer
 TCF.QUEST_COUNTER_OPEN = TCF.QUEST_COUNTER_OPEN or {}
@@ -617,10 +619,16 @@ local function crateBar(self)
 end
 -- (v2, step 5) in the Deeps the crate asks for that Deep's bar and gem, as much as at the Molten Core (the amounts stop
 -- growing there, so a deep crate is no bigger than the Molten Core's)
-function TCF:MineCrate(L)
+-- (1.9.1) k: the weekly's crate (its tier). The second and third crates are half the Cut Stone, a quarter of the
+-- bars and no gems: three whole crates a week would take the world's gems and deep ores much further from the
+-- mouth than test_mine_balance.py allows (Emeralds 3,700 columns), while stone is everywhere.
+function TCF:MineCrate(L, k)
   L = max(2, L or askLayer(self))
   local b = crateBar(self)
   local n = min(MN.NAMED, L)
+  if (tonumber(k) or 1) >= 2 then
+    return { { "mn_cutstone", tidy((180 + 90 * n) / 2) }, { b.key, tidy((10 + 3 * n) * b.scale / 4) } }
+  end
   return { { "mn_cutstone", tidy(180 + 90 * n) }, { b.key, tidy((10 + 3 * n) * b.scale) }, { layerGem(L), 1 + floor(n / 4) } }
 end
 
@@ -671,7 +679,7 @@ local function setup(self, quest)
     d = { { MN.Layer(L).stone, tonumber(quest.goal) or 60 } }
     quest.desc = string.format("Haul %s from %s.", lineText(d), haulFrom(L))
   else
-    d = self:MineCrate()
+    d = self:MineCrate(nil, (tonumber(quest.tiersDone) or 0) + 1)
     quest.desc = string.format("Pack %s.", lineText(d))
   end
   quest.deliver = d
@@ -877,7 +885,8 @@ if TCF.RegisterTestBoost then
     sv.stats.deepest = max(sv.stats.deepest, MN.LAYERS[#MN.LAYERS].top)
   end, { all = true })
   -- today's dailies become the four delivery quests (three of them, made as the board makes them) and, unless
-  -- this week's weekly is already claimed, this week's pick becomes the Claim Foreman (made as the picker makes it)
+  -- this week's weekly is already claimed (or, 1.9.1, any of its tiers), this week's pick becomes the Claim Foreman
+  -- (made as the picker makes it)
   R("Mine trade", "minequests", "Mine quests up", function(self)
     if not (self.EnsureQuests and TCF.QuestMakeDaily and TCF.QuestMakeWeekly) then return false end
     self:EnsureQuests()
@@ -891,7 +900,7 @@ if TCF.RegisterTestBoost then
       q.daily[i] = TCF.QuestMakeDaily(tpl, self.db, random(#tpl[4]))
     end
     local w = q.weekly[1]
-    if self:QuestCounterOpen("mineCrate") and not (type(w) == "table" and w.claimed) then q.weekly = { TCF.QuestMakeWeekly(WEEKLY[1], self.db) } end
+    if self:QuestCounterOpen("mineCrate") and not (type(w) == "table" and (w.claimed or (tonumber(w.tiersDone) or 0) > 0)) then q.weekly = { TCF.QuestMakeWeekly(WEEKLY[1], self.db) } end
   end)
   -- the cat you play gets the goods every open delivery quest asks for
   R("Mine trade", "minequestgoods", "Mine quests: the goods for them", function(self)

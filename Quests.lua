@@ -23,11 +23,13 @@ local COUNTERS = {
     local f = type(db.faire) == "table" and db.faire.bounty
     return type(f) == "table" and tonumber(f.purses) or 0
   end,
+  -- (1.9.1) Adventurer's Week: fight time, at most TCF.ADV_WEEK_DAY_CAP a server day (TCF:QuestAdvWeekTick)
+  advWeek   = function(db) return tonumber(db.stats.advWeek) or 0 end,
 }
 -- (1.8.0) Faire Bounties: counters that fill by themselves while the cat fights in Adventure, so one of
 -- the three daily bounties always fills during a flight or a crafting queue. (Expeditions count only the
 -- ones you send, so "Send Them Off" isn't one of these.)
-TCF.QUEST_IDLE = { kills = true, bosses = true, stages = true, advFight = true }
+TCF.QUEST_IDLE = { kills = true, bosses = true, stages = true, advFight = true, advWeek = true }
 -- These counters read classData. Before 1.6.0 that belonged to the logged-in character, so
 -- their progress was kept per character (see charProgress). Since 1.6.0 the cats are the
 -- account's (AccountCats.lua): new quests count them like any other counter, and quests rolled
@@ -41,10 +43,10 @@ local PER_CHAR = {}
 --
 -- (1.9.0) Weekly quests: the player picks one each week from those they can do (TCF:WeeklyChoices, a
 -- counter that TCF:QuestCounterOpen allows); until they pick, nothing counts, and a picked one stays for
--- the week. Every weekly pays a flat TCF.WEEKLY_QUEST_COINS (no Faire multiplier), once per account, with
--- a Strongbox, 50 Prize Tickets and the Quest-Giver Cat roll. A weekly's reward column is unused (nil).
--- To add one, it takes a weekly entry and a counter:
---   table.insert(TCF.QUEST_TEMPLATES.weekly, { "Name", "Do %s things this week.", "counter", { 5 }, nil, "icon" })
+-- the week. (1.9.1) Every weekly has three tiers (its three goals) and pays TCF.WEEKLY_TIERS when each is
+-- reached (no Faire multiplier), once per account, with the Quest-Giver Cat roll at the first. A weekly's
+-- reward column is unused (nil). To add one, it takes a weekly entry with three goals and a counter:
+--   table.insert(TCF.QUEST_TEMPLATES.weekly, { "Name", "Do %s things this week.", "counter", { 5, 10, 20 }, nil, "icon" })
 --   TCF.QUEST_COUNTERS.counter = function(db) return ever-increasing number end
 -- and optionally TCF.QUEST_COUNTER_OPEN.counter = function(self) return can this account do it now end,
 -- TCF.WEEKLY_EFFORT["Name"] (the picker's "about how long") and TCF.WEEKLY_PICK_CHECK.counter. The mine's
@@ -70,19 +72,40 @@ TCF.QUEST_TEMPLATES = {
   -- which filled within the first hour of play; fight time is the same effort at every level. Tireless
   -- Tapper was 100,000 taps. Master Artisan (15 work orders) is TradeQuests.lua's.
   weekly = {
-    { "Tireless Tapper",     "Tap %s times this week.",                    "taps",     { 25000 },  nil, "Ability_Druid_Ravage" },
-    { "Adventurer's Week",   "Fight in Adventure for %s hours this week.", "advFight", { 21600 },  nil, "Ability_Warrior_BattleShout", 3600, "hours" },
-    { "Faire Regular",       "Fill Silas's Purse on %s days this week.",   "purses",   { 4 },      nil, "Interface\\AddOns\\TapCatForever\\Art\\faire\\purse" },
+    -- (1.9.1) three tiers each (TCF.WEEKLY_TIERS): 50,000 / 100,000 / 250,000 taps (1.9.0: 25,000, one session
+    -- for a heavy player), 7 / 20 / 36 hours of fighting counted at most 6 hours a server day (advWeek; 1.9.0: 6
+    -- hours on advFight), the Purse on 4 / 6 / 7 days
+    { "Tireless Tapper",     "Tap %s times this week.",                    "taps",     { 50000, 100000, 250000 },  nil, "Ability_Druid_Ravage" },
+    { "Adventurer's Week",   "Fight in Adventure for %s hours this week.", "advWeek",  { 7 * 3600, 20 * 3600, 36 * 3600 }, nil, "Ability_Warrior_BattleShout", 3600, "hours" },
+    { "Faire Regular",       "Fill Silas's Purse on %s days this week.",   "purses",   { 4, 6, 7 },      nil, "Interface\\AddOns\\TapCatForever\\Art\\faire\\purse" },
   },
 }
 -- (1.9.0) about how long each weekly takes, as the picker shows it (by name; a weekly without one shows none)
+-- (1.9.1: for tier 1, the casual week; the tooltip has all three)
 TCF.WEEKLY_EFFORT = {
-  ["Tireless Tapper"] = "about 4 to 5 play days",
-  ["Adventurer's Week"] = "about 6 hours logged in",
-  ["Faire Regular"] = "about 4 play days",
+  ["Tireless Tapper"] = "tier 1 is about half an hour of tapping on 5 days",
+  ["Adventurer's Week"] = "tier 1 is about 1.5 hours logged in on 5 days",
+  ["Faire Regular"] = "tier 1 is 4 play days",
 }
 TCF.QUEST_COUNTERS = COUNTERS
-TCF.WEEKLY_QUEST_COINS = 50000   -- (1.9.0) every weekly quest, flat (was 350 to 400, x2 at the Faire)
+TCF.WEEKLY_QUEST_COINS = 50000   -- (1.9.0) every weekly quest, flat; since 1.9.1 only a weekly carried over from 1.9.0
+-- (1.9.1) Weekly quests have three tiers, and each pays when it is reached (claimed by hand or at the reset):
+-- 30,000 TapCoins, 25 Prize Tickets and a Strongbox, then 20,000, 25 and a Strongbox, then 20,000, 50 and a
+-- Heroic Cache (in all 30,000 / 50,000 / 70,000 TapCoins and 25 / 50 / 100 tickets). A weekly template's goals
+-- are its three tier goals; a delivery's (the mine's Claim Foreman) are crates, one handed over each tier.
+TCF.WEEKLY_TIERS = {
+  { coins = 30000, tickets = 25, chest = "strong" },
+  { coins = 20000, tickets = 25, chest = "strong" },
+  { coins = 20000, tickets = 50, chest = "heroic" },
+}
+-- the word a tier's goal is counted in, by counter (the picker's and the row's "50,000 taps")
+TCF.WEEKLY_UNIT_WORD = { taps = "taps", advWeek = "hours", advFight = "hours", purses = "days", ordersFilled = "orders", mineCrate = "crates" }
+-- (1.9.1) Adventurer's Week counts fight time like advFight, but at most this much on one server day, so a
+-- game left running all day and night doesn't fill the week by itself
+TCF.ADV_WEEK_DAY_CAP = 6 * 3600
+-- (1.9.1) the 1.9.0 goal of each weekly, for a weekly rolled before 1.9.0 that comes in now: it is made the
+-- 1.9.0 way first (this goal and 50,000), and then becomes tiered as a 1.9.0 weekly does
+TCF.WEEKLY_V190_GOAL = { ["Tireless Tapper"] = 25000, ["Adventurer's Week"] = 21600, ["Faire Regular"] = 4, ["Master Artisan"] = 15 }
 
 -- (1.9.0) The quest week is the realm's week: it starts at the realm's weekly reset on the server's clock
 -- (Monument.lua TCF.ExchangeWeekKey, the Goldsmith's Exchange's week, in server seconds), never the
@@ -179,21 +202,47 @@ local function delivery(self, quest)
   return dv
 end
 
--- (1.9.0) a picked weekly quest from template tpl: a flat TCF.WEEKLY_QUEST_COINS, a Strongbox and 50 Prize
--- Tickets; it counts from now (base), so nothing done before the pick counts. A delivery weekly (the mine's
--- Claim Foreman) gets its goods, goal and text now, as makeQuest does, so the pick's chat line and the
--- picker name the real crate.
+-- (1.9.1) a tiered weekly's tier k: its goal shown in its unit ("50,000"), and its text
+local function goalShown(quest, g)
+  local unit = tonumber(quest.unit)
+  return TCF.Commas(unit and math.floor(g / unit) or g)
+end
+-- puts a tiered weekly on its next tier (tiersDone + 1): that tier's goal, text and pay. A delivery's goal is
+-- its crate's lines (its setup sets them); its tier goals count crates.
+local function setTier(quest)
+  local k = math.min((tonumber(quest.tiersDone) or 0) + 1, #quest.goals)
+  local pay = type(quest.pay) == "table" and quest.pay[k] or TCF.WEEKLY_TIERS[k] or TCF.WEEKLY_TIERS[1]
+  quest.reward = tonumber(pay.coins) or 0
+  quest.tickets = tonumber(pay.tickets)
+  quest.key = pay.chest
+  if not (TCF.QUEST_DELIVERY and TCF.QUEST_DELIVERY[quest.counter]) then
+    quest.goal = quest.goals[k]
+    if type(quest.descFmt) == "string" then quest.desc = string.format(quest.descFmt, goalShown(quest, quest.goal)) end
+  end
+end
+TCF.QuestWeeklySetTier = setTier
+
+-- (1.9.0) a picked weekly quest from template tpl; it counts from now (base), so nothing done before the pick
+-- counts. A delivery weekly (the mine's Claim Foreman) gets its goods, goal and text now, as makeQuest does,
+-- so the pick's chat line and the picker name the real crate.
+-- (1.9.1) It has three tiers (goals: the template's three goals; pay: TCF.WEEKLY_TIERS) and starts on tier 1:
+-- 30,000 TapCoins, 25 Prize Tickets and a Strongbox.
 local function makeWeekly(tpl, db)
-  local goal = tpl[4][1]
+  local goals = {}
+  for k = 1, #TCF.WEEKLY_TIERS do goals[k] = tonumber(tpl[4][math.min(k, #tpl[4])]) or 1 end
+  local pay = {}
+  for k, t in ipairs(TCF.WEEKLY_TIERS) do pay[k] = { coins = t.coins, tickets = t.tickets, chest = t.chest } end
   local unit = tonumber(tpl[7])
   local quest = {
-    name = tpl[1], desc = string.format(tpl[2], TCF.Commas(unit and math.floor(goal / unit) or goal)), counter = tpl[3],
-    goal = goal, reward = TCF.WEEKLY_QUEST_COINS, icon = tpl[6], tier = 1,
+    name = tpl[1], descFmt = tpl[2], counter = tpl[3], icon = tpl[6],
+    goals = goals, pay = pay, tiersDone = 0, tier = 1,
     unit = unit, unitName = unit and tpl[8] or nil,
     base = COUNTERS[tpl[3]](db), claimed = false,
-    key = "strong", kind = "weekly", picked = true, flat = true,
-    tickets = TCF.FAIRE and TCF.FAIRE.WEEKLY_TICKETS or nil,
+    kind = "weekly", picked = true, flat = true,
   }
+  quest.goal = goals[1]
+  quest.desc = string.format(tpl[2], goalShown(quest, goals[1]))
+  setTier(quest)
   local dv = TCF.QUEST_DELIVERY and TCF.QUEST_DELIVERY[tpl[3]]
   if dv and dv.setup then dv.setup(TCF, quest) end
   return quest
@@ -445,8 +494,8 @@ function TCF:PickWeekly(name)
   if why then return false, why end
   local quest = makeWeekly(tpl, self.db)
   q.weekly = { quest }
-  self:Print(string.format("This week's quest: |cffffd100%s|r. %s It pays %s TapCoins, an Adventurer's Strongbox and %s Prize Tickets.",
-    quest.name, quest.desc, TCF.Commas(quest.reward), TCF.Commas(quest.tickets or 0)), true)
+  self:Print(string.format("This week's quest: |cffffd100%s|r. %s That is tier 1 of %d, and each tier pays when you reach it.",
+    quest.name, quest.desc, #quest.goals), true)
   self:PlaySound("click")
   self:MarkDirty()
   self:RefreshAll()
@@ -518,16 +567,52 @@ function TCF:EnsureQuests()
           if w[1] == quest.name and w[3] == quest.counter and type(w[4]) == "table" and tonumber(w[4][1]) then tpl = w end
         end
         if tpl then
-          local now = makeWeekly(tpl, db)
-          quest.goal, quest.desc, quest.icon, quest.unit, quest.unitName = now.goal, now.desc, now.icon, now.unit, now.unitName
-          quest.deliver = now.deliver   -- (a delivery: the goods its new text names)
-          quest.tickets, quest.key = now.tickets or quest.tickets, now.key
+          -- (1.9.1) made the 1.9.0 way (its 1.9.0 goal, TCF.WEEKLY_V190_GOAL, and 50,000), then made tiered below
+          local unit = tonumber(tpl[7])
+          local goal = TCF.WEEKLY_V190_GOAL[tpl[1]] or tonumber(tpl[4][1])
+          quest.goal, quest.icon, quest.unit, quest.unitName = goal, tpl[6], unit, unit and tpl[8] or nil
+          quest.desc = string.format(tpl[2], TCF.Commas(unit and math.floor(goal / unit) or goal))
+          quest.tickets, quest.key = TCF.FAIRE and TCF.FAIRE.WEEKLY_TICKETS or quest.tickets, "strong"
           quest.reward = TCF.WEEKLY_QUEST_COINS
+          -- (a delivery: this week's crate and the text that names it, as a pick packs it)
+          local dv = TCF.QUEST_DELIVERY and TCF.QUEST_DELIVERY[tpl[3]]
+          if dv then quest.deliver = nil; dv.setup(self, quest) end
         elseif tonumber(quest.goal) and COUNTERS[quest.counter] and tonumber(quest.base) and self:QuestProgress(quest) >= quest.goal then
           quest.reward = TCF.WEEKLY_QUEST_COINS   -- already done: paid as this week's
         else
           table.remove(q.weekly, i)
         end
+      end
+    end
+  end
+  -- (1.9.1) a weekly picked under 1.9.0 (flat, one goal) becomes tiered: its tier 1 is the deal it was picked
+  -- with (its goal, and what it pays: 50,000 TapCoins, 50 Prize Tickets and a Strongbox), already claimed if it
+  -- was, so nothing done or paid is lost; tiers 2 and 3 are the weekly's tiers now. Adventurer's Week keeps
+  -- counting on advFight, as it was picked. One whose weekly is no longer offered stays as it was (one tier),
+  -- and so does one rolled and claimed before 1.9.0.
+  for _, quest in ipairs(q.weekly) do
+    -- (one claimed before 1.9.0, never picked, stays as it was: it paid the old way)
+    if type(quest) == "table" and quest.flat and type(quest.goals) ~= "table" and tonumber(quest.goal) and (quest.picked or not quest.claimed) then
+      local tpl
+      for _, w in ipairs(TCF.QUEST_TEMPLATES.weekly) do
+        if w[1] == quest.name and type(w[4]) == "table" and #w[4] >= #TCF.WEEKLY_TIERS then tpl = w end
+      end
+      if tpl then
+        local dv = TCF.QUEST_DELIVERY and TCF.QUEST_DELIVERY[quest.counter]
+        local goals = {}
+        for k = 1, #TCF.WEEKLY_TIERS do goals[k] = tonumber(tpl[4][k]) or 1 end
+        if not dv then goals[1] = math.min(goals[1], quest.goal) end
+        local tk = TCF.QuestTickets(quest)
+        local pay = { { coins = tonumber(quest.reward) or TCF.WEEKLY_QUEST_COINS, tickets = tk or 0,
+          chest = quest.key ~= "pouch" and TCF.CHEST_BY_KEY[quest.key] and quest.key or nil } }
+        for k = 2, #TCF.WEEKLY_TIERS do local t = TCF.WEEKLY_TIERS[k]; pay[k] = { coins = t.coins, tickets = t.tickets, chest = t.chest } end
+        quest.goals, quest.pay, quest.descFmt = goals, pay, tpl[2]
+        quest.tiersDone = quest.claimed and 1 or 0
+        quest.claimed = false
+        quest.tier = quest.tiersDone + 1
+        quest.v191 = true
+        if dv and quest.tiersDone > 0 then quest.deliver = nil; dv.setup(self, quest) end   -- (the next crate)
+        setTier(quest)
       end
     end
   end
@@ -558,13 +643,81 @@ saver:SetScript("OnUpdate", function(_, elapsed)
   if TCF.db and TCF.charKey then saveCharProgress(TCF.db) end
 end)
 
+-- what a counter quest has done since it was offered (not capped at its goal)
+local function rawProgress(self, quest)
+  if not COUNTERS[quest.counter] then return 0 end
+  local v = COUNTERS[quest.counter](self.db)
+  local n = (PER_CHAR[quest.counter] and quest.char) and charProgress(quest, v) or (v - (tonumber(quest.base) or v))
+  return max(0, n)
+end
+
 function TCF:QuestProgress(quest)
   if not COUNTERS[quest.counter] then return 0 end   -- a counter that is gone (see replaceGone)
   local dv = delivery(self, quest)
   if dv then return math.min(quest.goal, max(0, dv.progress(self, quest))) end
-  local v = COUNTERS[quest.counter](self.db)
-  local n = (PER_CHAR[quest.counter] and quest.char) and charProgress(quest, v) or (v - quest.base)
-  return math.min(quest.goal, max(0, n))
+  return math.min(quest.goal, rawProgress(self, quest))
+end
+
+-- (1.9.1) Adventurer's Week's counter (advWeek): the fight time of the cat you play, at most
+-- TCF.ADV_WEEK_DAY_CAP on one server day (advWeekToday, on the day advWeekDay; only a later server day starts
+-- it over, TCF.FaireNewDay). The day is read at most every 30 seconds of fighting.
+local advDayCheck = 0
+function TCF:QuestAdvWeekTick(dt)
+  local st = self.db and self.db.stats
+  if type(st) ~= "table" or not dt or dt <= 0 then return end
+  advDayCheck = advDayCheck - dt
+  if advDayCheck <= 0 or type(st.advWeekDay) ~= "string" then
+    advDayCheck = 30
+    local d
+    if TCF.FaireNewDay then d = TCF.FaireNewDay(st.advWeekDay)
+    elseif st.advWeekDay ~= date("%Y%m%d") then d = date("%Y%m%d") end
+    if d then st.advWeekDay, st.advWeekToday = d, 0 end
+  end
+  local today = max(0, tonumber(st.advWeekToday) or 0)
+  local cap = TCF.ADV_WEEK_DAY_CAP or math.huge
+  if today >= cap then return end
+  local add = math.min(dt, cap - today)
+  st.advWeekToday = today + add
+  st.advWeek = (tonumber(st.advWeek) or 0) + add
+end
+
+-- (1.9.1) is this a weekly with tiers?
+function TCF.QuestTiered(quest)
+  return type(quest) == "table" and type(quest.goals) == "table" and #quest.goals > 0 or false
+end
+-- (1.9.1) where a tiered weekly stands: n tiers, done (claimed), ready (reached, not claimed yet), work (the
+-- tier it works on, n when all are done), prog and goal of that tier as the row shows them ("61,240 / 100,000",
+-- counted from the start of the week; a delivery: the lines of this crate packed), and bar (0 to n: each tier a
+-- third of the bar, so tier 1 shows even when tier 3 is five times bigger)
+function TCF:WeeklyTierState(quest)
+  if not TCF.QuestTiered(quest) then return nil end
+  local goals, n = quest.goals, #quest.goals
+  local done = math.min(n, max(0, floor(tonumber(quest.tiersDone) or 0)))
+  local st = { n = n, done = done, ready = 0 }
+  local dv = delivery(self, quest)
+  if dv then
+    local p = COUNTERS[quest.counter] and math.min(quest.goal, max(0, dv.progress(self, quest))) or 0
+    local full = done < n and p >= quest.goal
+    st.ready = full and 1 or 0
+    st.work = math.min(n, done + 1)
+    st.prog, st.goal = done >= n and quest.goal or p, quest.goal
+    st.bar = done >= n and n or done + (quest.goal > 0 and p / quest.goal or 0)
+    return st
+  end
+  local raw = math.min(goals[n], rawProgress(self, quest))
+  local reached = 0
+  for k = 1, n do if raw >= goals[k] then reached = k end end
+  st.ready = max(0, reached - done)
+  st.work = math.min(n, max(done, reached) + 1)
+  st.prog, st.goal = raw, goals[st.work]
+  local bar = 0
+  for k = 1, n do
+    local lo, hi = k > 1 and goals[k - 1] or 0, goals[k]
+    if k <= done or raw >= hi then bar = bar + 1
+    elseif raw > lo and hi > lo then bar = bar + (raw - lo) / (hi - lo) end
+  end
+  st.bar = max(bar, done)
+  return st
 end
 
 -- (1.8.0) a quest's Prize Tickets: its own, or 8 for a daily quest saved with a Cat Treat Pouch
@@ -578,8 +731,63 @@ end
 
 -- quiet (1.8.0, the payout at the reset): no chat line, celebration, sound or refresh; the caller says
 -- what was paid. Returns true when the quest was claimed.
+-- (1.9.1) claims every tier of a tiered weekly that is reached (a delivery: hands this crate over, one tier),
+-- paying each tier's TapCoins, Prize Tickets and chest; the quest moves on to its next tier, or is done
+local function claimTiers(self, quest, quiet)
+  local n = #quest.goals
+  local done = math.min(n, max(0, floor(tonumber(quest.tiersDone) or 0)))
+  if done >= n then quest.claimed = true; return end
+  local dv = delivery(self, quest)
+  local upto
+  if dv then
+    -- the payout at the reset never takes goods on its own
+    if quiet or self:QuestProgress(quest) < quest.goal or not dv.take(self, quest) then return end
+    upto = done + 1
+  else
+    local raw = rawProgress(self, quest)
+    upto = done
+    while upto < n and raw >= quest.goals[upto + 1] do upto = upto + 1 end
+    if upto == done then return end
+  end
+  local coins, tickets, chests = 0, 0, {}
+  for k = done + 1, upto do
+    local pay = type(quest.pay) == "table" and quest.pay[k] or TCF.WEEKLY_TIERS[k] or {}
+    coins = coins + (tonumber(pay.coins) or 0)
+    tickets = tickets + (tonumber(pay.tickets) or 0)
+    if pay.chest and TCF.CHEST_BY_KEY[pay.chest] then chests[#chests + 1] = pay.chest end
+  end
+  quest.tiersDone = upto
+  quest.tier = math.min(n, upto + 1)
+  if upto >= n then quest.claimed = true end
+  self:AddCoins(coins)
+  local extra = ""
+  if tickets > 0 and self.AddTickets then
+    self:AddTickets(tickets, "weekly")
+    extra = ", " .. (TCF.FaireTicketsWord and TCF.FaireTicketsWord(tickets) or (tickets .. " Prize Tickets"))
+  end
+  for _, key in ipairs(chests) do extra = extra .. ", " .. TCF.WithArticle(TCF.CHEST_BY_KEY[key].name) end
+  if done == 0 then self.db.stats.questsDone = (self.db.stats.questsDone or 0) + 1 end
+  if not quiet then
+    local which = upto > done + 1 and string.format("tiers %d to %d of %d", done + 1, upto, n) or string.format("tier %d of %d", upto, n)
+    self:Print(string.format("|cffffd100%s|r, %s. +%s TapCoins%s.", quest.name, which, TCF.Commas(coins), extra), true)
+    if self.cat then self.cat:Celebrate(quest.name, 1, 0.82, 0.1, upto >= n and "Weekly quest complete" or "Weekly tier reached") end
+    self:PlaySound("ach")
+  end
+  for _, key in ipairs(chests) do self:AwardChest(key, quest.name) end
+  -- the Quest-Giver Cat roll: once a week, with the first tier, as a 1.9.0 weekly rolled it once
+  if done == 0 and self.RollSkinSource then
+    self:RollSkinSource("quest", function(g) return g.quest == "weekly" end, "Weekly quest reward (" .. quest.name .. ")", true)
+  end
+  if not quest.claimed and dv then quest.deliver = nil; dv.setup(self, quest) end   -- the next crate
+  setTier(quest)   -- (all done: it stays on its last tier)
+  self:MarkDirty()
+  if not quiet then self:RefreshAll() end
+  return true
+end
+
 function TCF:ClaimQuest(quest, quiet)
   if quest.claimed or self:QuestProgress(quest) < quest.goal then return end
+  if TCF.QuestTiered(quest) then return claimTiers(self, quest, quiet) end
   -- (1.9.0) a delivery hands its goods over now; the payout at the reset never takes goods on its own
   local dv = delivery(self, quest)
   if dv and (quiet or not dv.take(self, quest)) then return end
@@ -641,19 +849,52 @@ if TCF.RegisterTestBoost then
     local quest = q.weekly[1]
     if quest.claimed or not COUNTERS[quest.counter] then return false end
     -- a delivery (the mine's Claim Foreman) is finished by holding its goods: the cat you play gets them
+    -- (one crate: claim it, and the boost again for the next tier's)
     local dv = delivery(self, quest)
     if dv then
       if not dv.fill then return false end
       dv.fill(self, quest)
       return self:QuestProgress(quest) >= quest.goal
     end
-    quest.base = COUNTERS[quest.counter](self.db) - quest.goal
+    -- (1.9.1) a tiered weekly: every tier reached
+    local goal = TCF.QuestTiered(quest) and quest.goals[#quest.goals] or quest.goal
+    quest.base = COUNTERS[quest.counter](self.db) - goal
     quest.char, quest.others = nil, nil
   end, { all = true })
+  -- (1.9.1) this week's weekly quest reaches its next tier (a delivery: the goods for this crate)
+  R("Quests", "weeklytier", "Weekly: next tier", function(self)
+    self:EnsureQuests()
+    local q = self.db.quests
+    if not q.weekly[1] then
+      local first = self:WeeklyChoices()[1]
+      if not (first and self:PickWeekly(first[1])) then return false end
+    end
+    local quest = q.weekly[1]
+    if quest.claimed or not COUNTERS[quest.counter] or not TCF.QuestTiered(quest) then return false end
+    local dv = delivery(self, quest)
+    if dv then
+      if not dv.fill then return false end
+      dv.fill(self, quest)
+      return self:QuestProgress(quest) >= quest.goal
+    end
+    local st = self:WeeklyTierState(quest)
+    local k = math.min(st.n, st.done + st.ready + 1)
+    quest.base = COUNTERS[quest.counter](self.db) - quest.goals[k]
+    quest.char, quest.others = nil, nil
+  end)
+  -- (1.9.1) the hours Adventurer's Week can still count today start over (its daily cap)
+  R("Quests", "advweekday", "Adventurer's Week: fresh day", function(self)
+    self.db.stats.advWeekToday = 0
+  end)
   -- (1.9.0) this week's pick is taken back, so the picker shows again
   R("Quests", "weeklyrepick", "Pick the weekly again", function(self)
     self:EnsureQuests()
     if not self.db.quests.weekly[1] then return false end
     self.db.quests.weekly = {}
   end)
+end
+
+-- (1.9.1) Adventurer's Week's day cap starts over with "New day"
+if TCF.RegisterTestDayReset then
+  TCF.RegisterTestDayReset("advweek", function(self) if self.db and self.db.stats then self.db.stats.advWeekToday = 0 end end)
 end

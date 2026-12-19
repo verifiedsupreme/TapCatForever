@@ -39,14 +39,17 @@ local DAILY = {
   { "Kitchen Duty",     "Cook %s dish(es) by hand.",                    "dishesCooked",   { 5, 10 },    { 25, 45 },     "INV_Misc_Food_15" },
   { "Field Medic",      "Use %s bandage(s) in Adventure.",              "bandagesUsed",   { 15, 30 },   { 30, 50 },     "INV_Misc_Bandage_15" },
 }
--- (1.9.0) a weekly pays the flat TCF.WEEKLY_QUEST_COINS (Quests.lua), so its reward column is nil
+-- (1.9.0) a weekly's pay is the weekly tiers' (Quests.lua TCF.WEEKLY_TIERS), so its reward column is nil
+-- (1.9.1) three tiers: 20 / 40 / 75 work orders (1.9.0: 15). A board holds 3 orders (more with Guild Ties) and a
+-- filled one comes back in 15 minutes, so the materials are what take the time: about 4 a play day for tier 1,
+-- 6 a day all week for tier 2, and for tier 3 about 11 a day, two cats' boards.
 local WEEKLY = {
-  { "Master Artisan",   "Fill %s work orders this week.",               "ordersFilled",   { 15 },       nil,            "INV_Hammer_20" },
+  { "Master Artisan",   "Fill %s work orders this week.",               "ordersFilled",   { 20, 40, 75 }, nil,          "INV_Hammer_20" },
 }
 for _, t in ipairs(DAILY) do table.insert(TCF.QUEST_TEMPLATES.daily, t) end
 for _, t in ipairs(WEEKLY) do table.insert(TCF.QUEST_TEMPLATES.weekly, t) end
 TCF.TRADE_QUEST_DAILY, TCF.TRADE_QUEST_WEEKLY = DAILY, WEEKLY
-if TCF.WEEKLY_EFFORT then TCF.WEEKLY_EFFORT["Master Artisan"] = "about 4 days of orders" end
+if TCF.WEEKLY_EFFORT then TCF.WEEKLY_EFFORT["Master Artisan"] = "tier 1 is about 4 orders on 5 days" end
 
 -- does any of the account's cats pass test(self, class)? (with every profession call on that cat)
 local function anyCat(self, test)
@@ -98,7 +101,7 @@ end
 if TCF.RegisterTestBoost then
   local R = TCF.RegisterTestBoost
   -- today's daily quests become trade quests (up to three your cats can do), and this week's weekly
-  -- quest becomes Master Artisan, so each one can be tried straight away
+  -- quest becomes Master Artisan (unless a tier of it is claimed), so each one can be tried straight away
   R("Trade Quests", "tqboard", "Trade quests up", function(self)
     if not self.EnsureQuests then return false end
     self:EnsureQuests()
@@ -111,7 +114,8 @@ if TCF.RegisterTestBoost then
       local tpl = table.remove(pool, math.random(#pool))
       q.daily[n] = testQuest(self, tpl, 1, "daily")
     end
-    q.weekly = { TCF.QuestMakeWeekly(WEEKLY[1], self.db) }
+    local w = q.weekly[1]
+    if not (type(w) == "table" and (w.claimed or (tonumber(w.tiersDone) or 0) > 0)) then q.weekly = { TCF.QuestMakeWeekly(WEEKLY[1], self.db) } end
     return true
   end)
   -- every open trade quest (daily and weekly) is done and ready to claim
