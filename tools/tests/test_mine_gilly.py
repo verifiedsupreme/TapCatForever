@@ -157,7 +157,13 @@ def check(seed, load_addon):
       ck(not s.purse:IsShown(), "and none once it sold them")
       say("readout", U.CampReadout(-1, MN.GILLY_COL))
       ck(U.CampClick(-2, MN.GILLY_COL, "left") and v.gillyShown, "a click on her stall opens her card")
+      ck(not v.wherePlate:IsShown() and U.HintNow(v, m) == "", "the layer's plate and the hint step aside under her card")
       U.CloseGilly()
+      ck(v.wherePlate:IsShown(), "and come back when it closes")
+      U.OpenCamp()
+      ck(not v.wherePlate:IsShown(), "under the camp card too")
+      U.CloseCamp()
+      ck(v.wherePlate:IsShown(), "and back")
 
       ------------------------------------------------ 5. the trip on screen
       m:Teleport(30, 0); run(0.2)

@@ -524,6 +524,8 @@ function UM.OpenGilly(tab, key)
   end
   g.frame:Show()
   v.gillyShown = true
+  v.hintT = 0   -- (the hint clears on the next frame)
+  UM.PlateFollow()
   setText(g.status, "")
   UM.RefreshGilly()
   return true
@@ -533,6 +535,15 @@ function UM.CloseGilly()
   if not (v and v.gilly) then return end
   v.gilly.frame:Hide()
   v.gillyShown = false
+  UM.PlateFollow()
+end
+-- the layer's name plate (top left of the playfield) steps aside while her card or the camp card covers the playfield, so
+-- no line of it shows through behind a card's title
+function UM.PlateFollow()
+  local v = UM.v
+  local p = v and v.wherePlate
+  if not p then return end
+  if v.gillyShown or v.campShown then p:Hide() else p:Show() end
 end
 function UM.GillyTab(key)
   local g = UM.v.gilly
@@ -960,6 +971,22 @@ for _, name in ipairs({ "OpenCamp", "OpenMap", "OpenJournal", "ShowWelcome" }) d
       return f0(...)
     end
   end
+end
+for _, name in ipairs({ "OpenCamp", "CloseCamp" }) do
+  local f0 = UM[name]
+  if f0 then
+    UM[name] = function(...)
+      local a, b = f0(...)
+      UM.PlateFollow()
+      return a, b
+    end
+  end
+end
+-- nothing to point at while her card covers the playfield (as for the camp card, UI_MinePanel.lua)
+local hintNow0 = UM.HintNow
+function UM.HintNow(v, m)
+  if v and v.gillyShown then return "" end
+  return hintNow0(v, m)
 end
 -- no clicks or readout through her card, the moved card or the fade
 local press0 = UM.Press
