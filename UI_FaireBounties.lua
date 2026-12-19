@@ -338,15 +338,14 @@ function TCF.UI.TicketBooth(p, win)
   local PS = 1     -- the card art at 136 x 34, as the strip drew it
   local pcard = kc:CreateTexture(nil, "ARTWORK"); pcard:SetSize(136 * PS, 34 * PS); pcard:SetPoint("TOPLEFT", 12, -56)
   pcard:SetTexture(ART .. "punchcard")
-  local cardName = Text(kc, "GameFontNormalSmall", "Faire Week", "CENTER"); cardName:SetPoint("TOP", pcard, "TOP", 0, -5)
-  cardName:SetTextColor(0.42, 0.18, 0.62)
   local holes = {}
   for k = 1, F.PUNCH_SLOTS do
-    local h = kc:CreateTexture(nil, "OVERLAY"); h:SetSize(15, 15)
-    h:SetPoint("CENTER", pcard, "TOPLEFT", (18 + (k - 1) * 16.7) * PS, -24 * PS)
+    -- (1.9.1 night: the sign says Faire Week, so the card is just its seven stamps, between its two stars)
+    local h = kc:CreateTexture(nil, "OVERLAY"); h:SetSize(14, 14)
+    h:SetPoint("CENTER", pcard, "TOPLEFT", (22 + (k - 1) * 15) * PS, -17 * PS)
     local mark
     if F.PUNCH[k] then   -- a prize on this stamp
-      mark = kc:CreateTexture(nil, "OVERLAY", nil, 3); mark:SetSize(10, 10); mark:SetPoint("CENTER", h, "TOPRIGHT", -1, -1)
+      mark = kc:CreateTexture(nil, "OVERLAY", nil, 3); mark:SetSize(9, 9); mark:SetPoint("CENTER", h, "TOPRIGHT", -2, -2)
       local r = F.PUNCH[k]
       mark:SetTexture(r.deckBox and F.DECK_BOX_ICON or (r.chest and TCF.Icon(TCF.CHEST_BY_KEY[r.chest] and TCF.CHEST_BY_KEY[r.chest].icon or "INV_Box_02")) or TCF.Icon(F.TICKET_ICON))
     end
@@ -392,7 +391,10 @@ function TCF.UI.TicketBooth(p, win)
   local jarText = N.Text(jc, "bold", 12, "LEFT", N.CREAM); jarText:SetPoint("TOPLEFT", 72, -70); jarText:SetWidth(180)
   local jarBar = CreateFrame("StatusBar", nil, jc); jarBar:SetSize(180, 10); jarBar:SetPoint("BOTTOMLEFT", 72, 16)
   jarBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); jarBar:SetStatusBarColor(1, 0.6, 0.44)
-  local jbg = jarBar:CreateTexture(nil, "BACKGROUND"); jbg:SetPoint("TOPLEFT", -1, 1); jbg:SetPoint("BOTTOMRIGHT", 1, -1); jbg:SetColorTexture(0.12, 0.06, 0.2, 1)
+  -- (1.9.1 night) the bar sits in a dark pill
+  local jbg = CreateFrame("Frame", nil, jc); jbg:SetPoint("TOPLEFT", jarBar, "TOPLEFT", -5, 4); jbg:SetPoint("BOTTOMRIGHT", jarBar, "BOTTOMRIGHT", 5, -4)
+  N.Pill(jbg, 190, 18)
+  if jarBar.SetFrameLevel and jbg.GetFrameLevel then jarBar:SetFrameLevel((jbg:GetFrameLevel() or 1) + 1) end
   p.jarText, p.jarBar = jarText, jarBar
   Tip(jc, function(tt)
     tt:AddLine("Ticket Jar", 1, 0.82, 0)
@@ -470,7 +472,7 @@ function TCF.UI.TicketBooth(p, win)
   local function readCoffer()
     local c, g, el = TCF:FaireCoffer()
     fx.golden = c and g == 3 or false
-    coffer:SetTexture(fx.golden and F.COFFER_GOLD_ICON or F.COFFER_ICON)
+    if fx.texGold ~= fx.golden then fx.texGold = fx.golden; coffer:SetTexture(fx.golden and F.COFFER_GOLD_ICON or F.COFFER_ICON) end
     coffer:SetDesaturated(not c); coffer:SetAlpha(c and 1 or 0.45)
     -- sealed (full once there is a coffer), ripe (0 to 4 hours), golden (4 to 8 hours)
     for k, gz in ipairs(gauges) do
@@ -483,11 +485,15 @@ function TCF.UI.TicketBooth(p, win)
       gz.want, gz.full = v, v >= 1
     end
     TCF.UI.Night.Enable(open, c and true or false)   -- (open.on: where the tests read it)
-    if not c then cofferText:SetText("|cff888888Comes with the Purse|r")
+    -- (the words only change once a minute: written when they do, so the page makes no garbage)
+    if not c then
+      if fx.said ~= -1 then fx.said = -1; cofferText:SetText("|cff888888Comes with the Purse|r") end
     else
       local nextIn, nextGr = TCF:FaireCofferNext()
-      if nextIn then cofferText:SetText(string.format("%s in %s", nextGr.name, hm(nextIn)))
-      else cofferText:SetText("|cffffd100Golden, open it|r") end
+      if nextIn then
+        local key = floor(max(0, nextIn) / 60) * 4 + (nextGr == F.COFFER_GRADES[3] and 1 or 0) + 2
+        if fx.said ~= key then fx.said = key; cofferText:SetText(string.format("%s in %s", nextGr.name, hm(nextIn))) end
+      elseif fx.said ~= -2 then fx.said = -2; cofferText:SetText("|cffffd100Golden, open it|r") end
     end
   end
 

@@ -340,8 +340,8 @@ def check(seed, load_addon):
         for _ = 1, 200 do step() end
         local kb = collectgarbage("count") - k0
         collectgarbage("restart")
-        -- (the Booth writes the coffer's words once a second, as it always has: 4 seconds pass here)
-        ck(kb < (k == "booth" and 2 or 0.5), string.format("%s: no garbage each frame: %.2f KB", k, kb))
+        -- (the Booth reads the coffer once a second and writes its words only when the minute changes)
+        ck(kb < 0.5, string.format("%s: no garbage each frame: %.2f KB", k, kb))
         out[#out + 1] = string.format("%.2f", kb)
       end
       local f2 = T:FaireState()
