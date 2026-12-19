@@ -18,6 +18,7 @@ usage: python3 tools/make_duel_art.py [work_dir] [preview.png]   -> Art/casino/*
   dr_ghost.tga       128x128 a little ghost cat that floats up and fades
   dr_pop.tga         128x128 the bubble behind a roll number (white, tinted in game)
   dr_conf1..3.tga    32x32 confetti pieces: a ribbon, a paw and a star (white with an ink outline, tinted in game)
+  dr_help.tga        64x64 the "?" badge that opens How to play: a round gold cat head with ears and an ink "?"
 """
 import math, os, random, shutil, subprocess, sys, tempfile
 from PIL import Image
@@ -524,6 +525,17 @@ def plate_svg():
     return ('<rect x="8" y="8" width="240" height="112" rx="34" fill="#2a1a22" opacity=".78" stroke="%s" stroke-width="6"/>'
             '<rect x="18" y="18" width="220" height="92" rx="26" fill="none" stroke="#e0a21b" stroke-width="3" opacity=".8"/>' % INK)
 
+def help_svg():
+    """64x64: the How to play badge, a round gold cat head (ears, rosy cheeks) with a big ink "?" on it"""
+    s = path("M 9 30 L 10 5 L 27 15 Z", "#f2b53a", 3.5) + path("M 55 30 L 54 5 L 37 15 Z", "#f2b53a", 3.5)
+    s += path("M 13 25 L 14 12 L 22 17 Z", "#f7a8a0") + path("M 51 25 L 50 12 L 42 17 Z", "#f7a8a0")
+    s += circ(32, 36, 24, "#f6c552", 3.5)
+    s += line("M 17 30 Q 21 20 32 18", "#fde49a", 3.5, 0.9)
+    s += ell(15.5, 44, 4, 2.6, "#f39a7e", op=0.75) + ell(48.5, 44, 4, 2.6, "#f39a7e", op=0.75)
+    s += line("M 24.5 30 Q 24.5 21.5 32 21.5 Q 39.5 21.5 39.5 29 Q 39.5 33.5 35 36 Q 32 37.8 32 42", INK, 6)
+    s += circ(32, 50.5, 3.6, INK)
+    return s
+
 def xeyes_pixels():
     """the X eyes on the 64-pixel grid: a cream X five pixels wide with an ink rim, so they read on
     black fur as well as on white"""
@@ -569,6 +581,7 @@ def main():
     out.update(render({"dr_ghost": ghost_svg(), "dr_pop": pop_svg()}, 128, 128, work))
     out.update(render({"dr_plate": plate_svg()}, 256, 128, work))
     out.update(render({"dr_conf%d" % k: confetti_svg(k) for k in (1, 2, 3)}, 32, 32, work))
+    out.update(render({"dr_help": help_svg()}, 64, 64, work))
     for name, im in out.items():
         write_tga(im, os.path.join(OUT, name + ".tga"))
     if len(sys.argv) > 2:

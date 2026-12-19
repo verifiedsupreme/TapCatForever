@@ -19,6 +19,7 @@ local FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local CONFETTI = 36
 local CONF_COLORS = { { 1, 0.36, 0.36 }, { 1, 0.8, 0.2 }, { 0.35, 0.75, 1 }, { 0.5, 0.9, 0.4 }, { 1, 0.55, 0.85 }, { 0.75, 0.55, 1 } }
 local HOW_W = 356   -- the How to play box: as wide as the gap between the two cats' roll bubbles
+local HELP = 30     -- the "?" badge that opens How to play again
 local NOTE_ROLL = "Rolls with a friend use the game's /roll, so they also show in chat for your group like a normal /roll."
 -- the last roll lands this long after it pops up: the loser flops, the winner jumps, and only then do the
 -- result line, the Casino's stats line and the TapCoins on screen show how it went (TCF:CasinoVeil)
@@ -286,8 +287,8 @@ function TCF.UI.CasinoDeathRoll(container, win)
   v.next:SetPoint("LEFT", v.friend, "RIGHT", 4, 0)
   -- (1.6.0) whether the picked friend's addon can play: a short line just under the bar on the right
   v.friendState = U.Text(scene, "GameFontHighlightSmall", nil, "RIGHT")
-  v.friendState:SetPoint("TOPRIGHT", scene, "TOPRIGHT", -12, -68)
-  v.friendState:SetWidth(max(120, floor((cw - HOW_W) / 2) - 20))
+  v.friendState:SetPoint("TOPRIGHT", scene, "TOPRIGHT", -16 - HELP, -68)   -- left of the "?" badge
+  v.friendState:SetWidth(max(120, floor((cw - HOW_W) / 2) - 24 - HELP))
   v.friendState:SetShadowOffset(1, -1)
   -- bet: the same chooser as the other Casino games (- / + and 10 / 50 / 100 / Max), the same bet
   if TCF.UI.CasinoBetChooser then
@@ -321,20 +322,44 @@ function TCF.UI.CasinoDeathRoll(container, win)
   v.rangeNum = scene:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
   v.rangeNum:SetFont(FONT, 34, "THICKOUTLINE"); v.rangeNum:SetPoint("CENTER", scene, "CENTER", 0, -8)
 
-  -- How to play: a small box between the top bar and the plate, clear of the cats, their roll
-  -- bubbles and the buttons; hovering it shows the same text as a tooltip
-  local how = U.Panel(scene, HOW_W, 76, 0.8)
+  -- (1.9.1) How to play: a small box between the top bar and the plate, clear of the cats, their roll
+  -- bubbles and the buttons. It shows until you have played a round of the game on screen (or click
+  -- Got it), never while a game runs; after that the "?" badge in the top right corner opens it again,
+  -- and hovering the badge shows the same lines as a tooltip at any time (Scene:RefreshHowTo).
+  local how = U.Panel(scene, HOW_W, 76, 0.86)
   how:SetPoint("TOP", scene, "TOP", 0, -68)
+  if how.SetBackdropBorderColor then how:SetBackdropBorderColor(0.95, 0.75, 0.35, 1) end
   how:EnableMouse(true)
   how.title = U.Text(how, "GameFontNormalSmall", "How to play", "LEFT"); how.title:SetPoint("TOPLEFT", 10, -7)
   how.body = U.Text(how, "GameFontHighlightSmall", "", "LEFT"); how.body:SetPoint("TOPLEFT", how.title, "BOTTOMLEFT", 0, -3)
   how.body:SetWidth(HOW_W - 20)
   if how.body.SetJustifyV then how.body:SetJustifyV("TOP") end
+  how.ok = U.Button(how, "Got it", 64, 18, function() v:SetHowOpen(false); TCF:PlaySound("click") end)
+  how.ok:SetPoint("TOPRIGHT", how, "TOPRIGHT", -6, -5)
   U.Tip(how, function(tt)
     tt:AddLine("How to play", 1, 0.82, 0)
     for _, l in ipairs(v:HowTo()) do tt:AddLine(l, 1, 1, 1, true) end
   end)
+  how:Hide()
   v.how = how
+  -- the "?" badge: a little gold cat head in the top right corner, under the bar
+  local help = CreateFrame("Button", nil, scene)
+  help:SetSize(HELP, HELP)
+  help:SetPoint("TOPRIGHT", scene, "TOPRIGHT", -10, -66)
+  help.tex = help:CreateTexture(nil, "ARTWORK"); help.tex:SetAllPoints(help); help.tex:SetTexture(ART .. "dr_help")
+  if help.SetHighlightTexture then help:SetHighlightTexture(ART .. "dr_help", "ADD") end
+  help:SetScript("OnClick", function()
+    if v:HowBlocked() then return end
+    v:SetHowOpen(not v.how:IsShown()); TCF:PlaySound("click")
+  end)
+  U.Tip(help, function(tt)
+    tt:AddLine("How to play", 1, 0.82, 0)
+    for _, l in ipairs(v:HowTo()) do tt:AddLine(l, 1, 1, 1, true) end
+    if not v:HowBlocked() then
+      tt:AddLine(v.how:IsShown() and "Click to put these away." or "Click to show these on the table.", 0.7, 0.85, 1, true)
+    end
+  end)
+  v.help = help
 
   -- the game: death roll in the tavern, or rock paper scissors on the mountaintop (UI_RPS.lua)
   v.gameDR = U.Button(scene, "Death roll", 90, 22, function() v:SetGame("dr"); TCF:PlaySound("click") end)
@@ -709,9 +734,49 @@ function Scene:HowTo()
            TCF:CasinoLuckyText() }
 end
 
+-- which game's rules are on screen, for the saved "Got it" (db.deathRoll.howSeen) and the Casino's stats
+local HOW_STATS = { dr = "deathroll", rps = "rps" }
+
+-- a game is running, an invite waits, or the last roll is still landing: the How to play box stays away
+-- from the middle (the "?" badge still shows the rules as a tooltip)
+function Scene:HowBlocked()
+  return self:Locked() or self.unveilAt ~= nil
+end
+
+-- shown until the player has played a round of this game (vs the house cat or a friend) or clicked Got it
+function Scene:HowFirstTime()
+  local game = self.game == "rps" and "rps" or "dr"
+  local st = TCF.db and TCF.db.deathRoll
+  if type(st) == "table" and type(st.howSeen) == "table" and st.howSeen[game] then return false end
+  local c = TCF.CasinoData and TCF:CasinoData()
+  local s = c and c[HOW_STATS[game]]
+  return not (s and (tonumber(s.played) or 0) > 0)
+end
+
+-- open (the "?" badge) or put away (Got it, or the badge again): put away is remembered for this game
+function Scene:SetHowOpen(on)
+  self.howOpen = on and true or false
+  if not on then
+    local st = TCF.db.deathRoll
+    if type(st) ~= "table" then st = {}; TCF.db.deathRoll = st end
+    if type(st.howSeen) ~= "table" then st.howSeen = {} end
+    st.howSeen[self.game == "rps" and "rps" or "dr"] = true
+  end
+  self:RefreshHowTo()
+end
+
 function Scene:RefreshHowTo()
   local how = self.how
-  local text = table.concat(self:HowTo(), "\n")
+  -- a game or invite on the table: the box goes, and a box opened from the badge stays closed after it
+  if self:HowBlocked() then self.howOpen = nil end
+  if self.howGame ~= self.game then self.howGame, self.howOpen = self.game, nil end
+  local show = not self:HowBlocked() and (self.howOpen == true or (self.howOpen == nil and self:HowFirstTime()))
+  how:SetShown(show)
+  -- the numbered rules; the lucky odds line stays in the badge's tooltip and the bottom right corner, so
+  -- the box fits between the top bar and the plate
+  local lines, lucky = {}, TCF.CasinoLuckyText and TCF:CasinoLuckyText()
+  for _, l in ipairs(self:HowTo()) do if l ~= lucky then lines[#lines + 1] = l end end
+  local text = table.concat(lines, "\n")
   if how.text ~= text then
     how.text = text
     how.body:SetText(text)

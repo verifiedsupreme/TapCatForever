@@ -524,6 +524,16 @@ def _scene(seed, load_addon):
     ck(lua.eval("TapCatForever.DR.views[1].game") == "rps", "the game switch picks rock paper scissors")
     ck(lua.eval("TapCatForever.DR.views[1].bgName") == "mountain", "on the mountaintop")
     ck(lua.eval("TapCatForever.DR.ViewGame()") == "rps", "the Casino's stats line follows the game")
+    # (1.9.1) How to play shows for rock paper scissors until a round of it is played, whatever the death
+    # roll's box did (Got it there is remembered for the death roll only)
+    first = lua.execute('''
+      local T = TapCatForever
+      local v = T.DR.views[1]
+      T.db.deathRoll.howSeen = { dr = true }
+      v:SetGame("dr"); local dr = v.how:IsShown()
+      v:SetGame("rps"); local rps = v.how:IsShown()
+      return { dr, rps, v.how.body:GetText() }''')
+    ck(first[1] is False and first[2] is True and "The house cat picks too" in first[3], "rock paper scissors has its own first How to play: %r" % list(first.values()))
     # a few rounds through the scene's pick buttons: the payout waits for the reveal on screen
     out = lua.execute('''
       local T = TapCatForever
