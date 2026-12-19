@@ -144,7 +144,7 @@ def check(seed, load_addon):
       ck(r and r.to == 2 and T:FaireDeckLevel("beasts") == 2, "raised to Level 2")
       ck(T.db.coins == c0 + 750 and f.tokens == t0 + 60 and T:ChestsOf("heroic", "MAGE") == h0 + 1, "a Heroic Cache, 750 TapCoins and 60 tokens")
       ck(f.spares.beasts_2 == 2 and f.spares.beasts_a == nil and f.stats.raises == 1 and f.stats.wilds == 0, "one Spare of each taken")
-      ck(said[1] and said[1]:find("Professor Paleo raises your Beasts deck to Level 2", 1, true) and said[1]:find("750 TapCoins", 1, true), "the notice: " .. tostring(said[1]))
+      ck(said[1] and said[1]:find("Paleo raises Beasts to Level 2", 1, true) and said[1]:find("750 TapCoins", 1, true), "the notice: " .. tostring(said[1]))
       ck(T:FaireCollectorLevel() == 4, "Collector Level 1 + 1 + 1 + 1 (Warlords not turned in): " .. T:FaireCollectorLevel())
       ck(T.faireRaiseFx and T.faireRaiseFx.beasts, "the Album's raise moment is queued")
       -- Wild Cards: bought and used up by the raise
@@ -213,6 +213,12 @@ def check(seed, load_addon):
       T.db.faire = { decks = { beasts = 1 }, levels = { beasts = 250 } }
       f = T:FaireState()
       ck(T:FaireDeckLevel("beasts") == F.LEVEL_MAX, "a level past the end is Level 100")
+      ck(T.db.titles["Eternal Keeper of Beasts"] and not T.db.titles["the Eternal Collector"], "a deck put at Level 100 gets its Eternal title")
+      T.db.titles = {}
+      T.db.faire = { decks = { beasts = 1, elementals = 1, portals = 1, warlords = 1 }, redeals = { beasts = 99, elementals = 120, portals = 99, warlords = 99 } }
+      T.faireChecked = nil
+      f = T:FaireState()
+      ck(T:FaireCollectorLevel() == 400 and T.db.titles["Eternal Stormcaller"] and T.db.titles["the Eternal Collector"], "re-deals to Level 100: the Eternal titles too")
     ''', "migration")
 
     # ---------------------------------------------------------------- the day-one guard
@@ -240,7 +246,8 @@ def check(seed, load_addon):
       end
       ck(paid == 4 and T.db.coins == c0 + coins and coins <= 4 * F.LEVEL_COINS_CAP, "TapCoins for one raise of each deck today: " .. paid .. ", " .. coins)
       ck(T:ChestsOf("heroic", "MAGE") == h0 + 24 and f.tokens == t0 + tokens, "a Heroic Cache and the tokens for every raise")
-      ck(#said == 1 and said[1]:find("raises your decks 24 times", 1, true) and said[1]:find("one raise of each deck a day", 1, true), "one notice that says so: " .. tostring(said[1]))
+      ck(#said == 2 and said[1]:find("raises your decks 24 times", 1, true) and said[1]:find("More TapCoins tomorrow", 1, true), "one notice for the raises that says so: " .. tostring(said[1]))
+      ck(said[2] and said[2]:find("^Collector Level 80: 5 Darkmoon Deck Boxes and 2 titles, the newest"), "and one for Collector Level 60 to 80: " .. tostring(said[2]))
       -- lowest level first
       ck(list[1].key == "warlords", "the lowest deck first")
       -- the rest of the day: the Cache and tokens, no TapCoins
@@ -319,6 +326,18 @@ def check(seed, load_addon):
       local t, n = T:FaireSpareValue("raise")
       local t2, n2 = T:FaireSpareValue(0)
       ck(n == n2 and t == t2, "keep what raises use: nothing of an Eternal deck")
+      -- below Eternal: every full set is kept (a raise that is ready is never traded), and one of each card
+      f.levels.beasts, f.levels.portals, f.levels.elementals = 10, 98, 50
+      spareAll(f, 3)
+      f.spares.elementals_a = nil
+      local keepB = T.FaireRaiseKeep(T, f, F.CARD_BY_ID.beasts_2)
+      local keepP = T.FaireRaiseKeep(T, f, F.CARD_BY_ID.portals_2)
+      ck(keepB == 3 and keepP == 2, "three full sets kept, but no more than the levels left to Eternal: " .. keepB .. ", " .. keepP)
+      T:FaireSellSpares(nil, nil, "raise")
+      ck(T:FaireRaiseReady("beasts") and f.spares.beasts_a == 3 and f.spares.portals_a == 2, "Keep what raises use leaves the ready raises")
+      ck(f.spares.elementals_2 == 1 and f.spares.elementals_a == nil and f.spares.warlords_2 == nil, "one of each card with no full set, none of an Eternal deck")
+      f.levels.beasts, f.levels.portals, f.levels.elementals = 100, 100, 100
+      spareAll(f, 0)
       ck(T:FaireRaiseNeeds("beasts").eternal and not T:FaireRaiseReady("beasts"), "an Eternal deck is never ready")
       -- the Leaderboard: the eighth field
       local x = T:LeaderboardOwnExtra()
@@ -328,6 +347,11 @@ def check(seed, load_addon):
       ck(text and text:find(";0%.0;400$"), "the eighth field after zeros for the mine: " .. tostring(text))
       local _, _, px = T.LeaderboardParseExtra(text)
       ck(px and px.fc and px.fc[1] == 400 and px.dig and px.dig[1] == 0, "read back")
+      -- no one can be past 400: a bigger number is never read or kept
+      local bad = { lv = x.lv, sk = x.sk, g = x.g, y = x.y, dig = { 0, 0 }, fc = { 401 } }
+      ck(not T.LeaderboardValidExtra(bad), "a Collector Level past 400 is not valid")
+      local _, _, py = T.LeaderboardParseExtra((text:gsub(";400$", ";999999")))
+      ck(py and py.fc == nil and py.dig, "a Collector Level past 400 is not read: " .. tostring(py and py.fc and py.fc[1]))
       local _, _, old = T.LeaderboardParseExtra((text:gsub(";400$", "")))
       ck(old and old.fc == nil, "a seven-field message has none")
       local _, _, odd = T.LeaderboardParseExtra(text .. "x")
@@ -396,7 +420,24 @@ def check(seed, load_addon):
           note("Album button", 70, row.btn.text, 12)
         end
         note("Album head", 360, ap.head.text, 12)
-        note("Collector next", 126, ap.clNext.text)
+        note("Collector next", 176, ap.clNext.text)
+        -- before a title: "a Deck Box and a title at 100" fits too; a 5 digit Wild Card cost fits the status column
+        local lv0 = { f.levels.beasts, f.levels.elementals, f.levels.portals, f.levels.warlords }
+        f.levels.beasts, f.levels.elementals, f.levels.portals, f.levels.warlords = 99, 44, 2, 2
+        local sp0 = {}
+        for _, c in ipairs(F.DECK_BY_KEY.beasts.cards) do sp0[c.id] = f.spares[c.id]; f.spares[c.id] = nil end
+        v:Update()
+        ck(ap.clNext.text == "a Deck Box and a title at 150", layout .. ": a title next: " .. ap.clNext.text)
+        note("Collector next", 176, ap.clNext.text)
+        f.levels.beasts, f.levels.elementals = 90, 2; v:Update()
+        ck(ap.clNext.text == "a Deck Box and a title at 100", layout .. ": the title at 100 next: " .. ap.clNext.text)
+        note("Collector next", 176, ap.clNext.text)
+        f.levels.beasts = 99; v:Update()
+        ck(rows[1].status.text:find("Missing 8 cards\n", 1, true) and rows[1].status.text:find("tokens", 1, true), layout .. ": eight missing at Level 99: " .. rows[1].status.text)
+        for line in (rows[1].status.text .. "\n"):gmatch("([^\n]*)\n") do note("Album status (5 digits)", 104, line) end
+        for _, c in ipairs(F.DECK_BY_KEY.beasts.cards) do f.spares[c.id] = sp0[c.id] end
+        f.levels.beasts, f.levels.elementals, f.levels.portals, f.levels.warlords = lv0[1], lv0[2], lv0[3], lv0[4]
+        v:Update()
         note("Raise all", 100, "Raise all ready")
         for line in (ap.prizeText.text .. "\n"):gmatch("([^\n]*)\n") do note("prizes", 120, line) end
         -- the strip: commas, and clear of "Deal for"
@@ -430,6 +471,13 @@ def check(seed, load_addon):
         ck(dlg.head.text == "Raise Beasts: Level 99 to Eternal", layout .. ": the last raise: " .. dlg.head.text)
         for _, l in ipairs(dlg.lines) do if l.text.shown then note("dialog line (Eternal)", 386, l.text.text, 12) end end
         note("dialog quote (Eternal)", 460, dlg.quote.text)
+        ck(not dlg.foot.text:find("Each level pays", 1, true), layout .. ": no more TapCoins to come at Level 99: " .. dlg.foot.text)
+        f.levels.beasts = 21
+        T:FaireOpenRaise("beasts")
+        ck(not dlg.foot.text:find("Each level pays", 1, true), layout .. ": raising to Level 22 pays the cap: " .. dlg.foot.text)
+        f.levels.beasts = 20
+        T:FaireOpenRaise("beasts")
+        ck(dlg.foot.text:find("Each level pays 25 more TapCoins", 1, true), layout .. ": raising to Level 21 still says more TapCoins come: " .. dlg.foot.text)
         f.levels.beasts, f.raiseDay.beasts = lvB, nil
         T:FaireOpenRaise("portals")
         f.tokens = 1000
@@ -465,6 +513,11 @@ def check(seed, load_addon):
         T:ShowFaire("curios")
         ck(cp.wild and cp.wild.shown and cp.section == "wild", layout .. ": with every card found, Lhara shows Wild Cards")
         for _, r in ipairs(cp.wild.rows) do note("Wild row", 290, r.need.text); note("Wild name", 126, r.name.text, 12) end
+        local lvW = f.levels.warlords
+        f.levels.warlords = 100; cp:Update()
+        ck(not cp.wild.rows[4].btn.shown and cp.wild.rows[4].need.text:find("Eternal", 1, true) and cp.wild.rows[1].btn.shown, layout .. ": an Eternal deck's Wild Card row has no Raise button")
+        f.levels.warlords = lvW; cp:Update()
+        ck(cp.wild.rows[4].btn.shown, layout .. ": and it comes back")
         note("sell keep", 136, "Keep what raises use")
         for line in (cp.spText.text .. "\n"):gmatch("([^\n]*)\n") do note("Spares line", 266, line) end
         click(cp.wild.rows[1].btn)
@@ -529,11 +582,34 @@ def check(seed, load_addon):
       local f = fresh()
       spareAll(f, 1)
       f.tokens = 999999
+      BreakUpLargeNumbers = nil   -- (the real client's commas, so the notices are measured as they show)
       listen()
       T:FaireRaise("beasts"); T:FaireRaise("beasts", true); T:FaireRaiseAll()
       f.levels.portals = 99; spareAll(f, 1); T:FaireRaise("portals")
+      local all = {}
+      for _, s in ipairs(said) do all[#all + 1] = s end
+      -- the longest ones: 8 Wild Cards on the Elementals at Level 98 after its TapCoins today, two decks at
+      -- once, a veteran's Raise all ready (50 Spares of every card), and the last raises to all four Eternal
+      local function keep() for _, s in ipairs(said) do all[#all + 1] = s end end
+      listen()
+      f.levels.elementals = 98; f.raiseDay.elementals = T.FaireServerDay(); spareAll(f, 0)
+      T:FaireRaise("elementals", true)
+      keep(); listen()
+      T.db.faire = nil; f = fresh(); f.levels.elementals, f.levels.warlords = 97, 96
+      for _, k in ipairs({ "elementals", "warlords" }) do for _, c in ipairs(F.DECK_BY_KEY[k].cards) do f.spares[c.id] = 1 end end
+      T:FaireRaiseAll()
+      keep(); listen()
+      T.db.faire = nil; T.db.titles = {}; f = fresh(); spareAll(f, 50); f.tokens = 0
+      T:FaireRaiseAll()
+      keep(); listen()
+      T.db.faire = nil; f = fresh(); spareAll(f, 1)
+      for _, d in ipairs(F.DECKS) do f.levels[d.key] = 99 end
+      T:FaireRaiseAll()
+      keep()
       stop()
-      for _, s in ipairs(said) do scan(s, "notice") end
+      _said = all
+      BreakUpLargeNumbers = function(n) return tostring(n) end
+      for _, s in ipairs(all) do scan(s, "notice") end
       local v = T:ShowFaire("album")
       local ap = v.pages.album
       for _, row in ipairs(ap.decks) do
@@ -562,10 +638,23 @@ def check(seed, load_addon):
       ck(T:TestBoost("faireraiseready") and T:FaireRaiseReady("beasts"), "boost: ready to raise")
       ck(T:TestBoost("fairelevelup") and T:FaireDeckLevel("beasts") == 11, "boost: up a level")
       ck(T:TestBoost("fairelevel99") and T:FaireDeckLevel("warlords") == 99, "boost: Level 99")
+      T.db.titles = {}
+      ck(T:TestBoost("fairelevelup") and T:FaireDeckLevel("warlords") == 100 and T.db.titles["Eternal Warlord of the Faire"] and T.db.titles["the Eternal Collector"],
+        "boost: up a level to 100 gives the Eternal titles, as a raise does")
       T:FaireState().raiseDay.beasts = T.FaireServerDay()
       T:TestNewDay()
       ck(next(T:FaireState().raiseDay) == nil, "New day: every deck's raise pays TapCoins again")
     ''', "text")
+    # every raise notice fits a notice's two lines (Notices.lua: 342 px of 10 px text, at most 2 lines), so its
+    # reward is never the part cut off
+    said = lua.eval("_said")
+    ns = [said[i] for i in range(1, len(said) + 1)]
+    ck(len(ns) >= 10, "raise notices to measure: %d" % len(ns))
+    ck(any("titles, the newest" in x for x in ns) and any(x.startswith("Eternal, the final edition: your Beasts, Elementals, Portals and Warlords") for x in ns)
+       and any("TapCoins again tomorrow" in x for x in ns), "the veteran, four Eternal and held notices were measured: " + " | ".join(ns))
+    for x in ns:
+        w = est_width(plain(x), 10)
+        ck(w <= 2 * 342 - 30, "a raise notice fits two lines: %.0f px: %s" % (w, plain(x)))
     for name in ("FaireLevels.lua", "UI_FaireLevels.lua"):
         src = open(os.path.join(ROOT, name), encoding="utf-8").read()
         ck("!" not in src.replace("~=", "") and "\u2014" not in src, "%s: no exclamation marks or em dashes" % name)

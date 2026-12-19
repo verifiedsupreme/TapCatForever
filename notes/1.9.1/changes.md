@@ -59,9 +59,9 @@ Claim work (tc-mine2, tc-clip).
 
 - Your Darkmoon decks keep going. A deck you turned in is now Level 1, and Professor Paleo's re-deal is a raise: one Spare of each of its 8 cards raises it a level, all the way to Level 100, Eternal, its final edition.
 - Each raise pays a Heroic Cache, TapCoins (750 at Level 2 and 25 more each level, up to 1,250) and Faire Tokens (60 at Level 2 and 10 more each level). Paleo pays the TapCoins for one raise of each deck a day; the Heroic Cache and the tokens come with every raise.
-- Lhara's Wild Cards stand in for a card with no Spare, for Faire Tokens, right in the raise, and are used up by it. Lhara's "keep one of each" is now "keep what raises use".
+- Lhara's Wild Cards stand in for a card with no Spare, for Faire Tokens, right in the raise, and are used up by it. Lhara's "keep one of each" is now "keep what raises use": it keeps one of each card and every full set a deck has, so a raise that is ready is never traded away.
 - Every raised deck has Gilded frames. The Album shows each deck's level, a green dot under each card whose Spare is ready, and "Ready to raise" or what is missing with the Wild Cards' cost; a ready deck glows, and "Raise all ready" raises everything your Spares allow.
-- Your four decks' levels added up are your Collector Level: a Darkmoon Deck Box every 5 levels, titles along the way, and a board on the Leaderboard. The Ticket Booth and the Darkmoon Faire switch tell you when Paleo can raise a deck.
+- Your four decks' levels added up are your Collector Level: a Darkmoon Deck Box every 5 levels, titles along the way, and a board on the Leaderboard (if you joined the leaderboard, your Collector Level is shared with it too). The Ticket Booth and the Darkmoon Faire switch tell you when Paleo can raise a deck.
 - Your tickets and tokens at the top of the Faire have commas now, and big numbers no longer run into "Deal for".
 
 ## Real raids
