@@ -417,19 +417,24 @@ UM.LAMP_GLOW = 0.36   -- a lamp's warm glow (1.9.0: 0.28; the helmet lamp's is 0
 -- LIGHT_SOFT, then fades to nothing over LIGHT_FADE cells (EMIT_FADE for the things that glow by themselves), and the
 -- ore within its radius shows. The tunnels and the rock faces touching them take all of a light, rock further in
 -- ROCK_LIGHT of it. A place the cat has seen keeps MEM_OPEN (its tunnels and their faces) or MEM_ROCK (the rock further
--- in), and its ore stays drawn as ore: seen means within the helmet lamp's radius of a dug cell (worked out from the dug
--- cells, never saved, so it is the same after a /reload) or lit by the helmet lamp this session. Daylight comes down open
--- shafts, full at the grass and DAY_DROP less a row, onto their walls and floor (DAY_SPILL of it); row 1 gets a little
--- dusk (DUSK). The kobolds' burrow is lit by its own candles, the Firelord's Seal by its lavafalls (SEAL_LIGHT).
+-- in), and its ore stays drawn as ore: seen means within MEM_RADIUS (the first helmet lamp's radius, so a better lamp
+-- never shows ore along old tunnels that no lamp lit) of a dug cell, a cave next to the cat's tunnels or one of its walls
+-- (worked out from the dug cells, never saved, so it is the same after a /reload), or lit by the helmet lamp this session.
+-- Daylight comes down open shafts, full at the grass and DAY_DROP less a row, onto their walls and floor (DAY_SPILL of
+-- it) and a little way into the tunnels that open off them (DAY_SIDE less a cell); row 1 gets a little dusk (DUSK). The
+-- kobolds' burrow is lit by its own candles (their light stays in the room: its open cells and walls), the Firelord's
+-- Seal by its lavafalls (SEAL_LIGHT).
 -- The helmet lamp is worked out every frame from where the cat is (UM.Light), the rest when the view or the mine changes.
 UM.LIGHT_SOFT, UM.LIGHT_FADE, UM.EMIT_FADE = 0.5, 2, 1
 UM.ROCK_LIGHT = 0.58
 UM.MEM_OPEN, UM.MEM_ROCK = 0.5, 0.3
 UM.DAY_DROP, UM.DAY_SPILL, UM.DUSK = 0.65 / 12, 0.85, 0.25
+UM.DAY_SIDE, UM.DAY_SIDE_CELLS = 0.6, 3   -- daylight into a tunnel off a shaft: this much less each cell, so far
+UM.MEM_RADIUS = MN.N.LIGHT[1]
 UM.LIT_DAY = 0.5      -- daylight this bright shows ore
 UM.SEAL_LIGHT = 0.9
 UM.LAMP_REACH = 7     -- the largest lamp radius plus its fade: the lamps this near the view light it
-UM.MEM_REACH = 7      -- the dug cells this far round the view count for what was seen (the largest helmet radius, plus 1)
+UM.MEM_REACH = 7      -- the dug cells this far round the view count for what was seen (and the caves they open into)
 -- the things that glow: { radius, brightness }
 UM.EMIT = {
   [MN.B.lava] = { 1.6, 1 },
@@ -459,6 +464,9 @@ local VOPEN = {}
 local MREACH = UM.MEM_REACH
 local MW, MH = SC + 2 * MREACH, SR + 2 * MREACH
 local MD = {}
+-- (the caves the dug cells open into: a queue of window cells and which cells were looked at, by pass)
+local MQ, MV, mPass = {}, {}, 0
+for k = 1, MW * MH do MV[k] = 0 end
 -- every lamp near the view (and the burrow's candles); the first UM.LAMPS_MAX of them, the ones in view first, get a glow
 local lampR, lampC, lampRad, nLamps = {}, {}, {}, 0
 local glowK, nGlow = {}, 0
@@ -549,25 +557,36 @@ UM.DecoAt = decoAt
 local function drips(dk) return dk == 8 end
 
 -- (1.9.1) the candles the kobolds left burning in their burrow (MN.LANDMARKS: candles), lit like a Kobold Candle and
--- drawn as one; they are not the cat's to pick up
-UM.FIXED_LAMP = {}
+-- drawn as one; they are not the cat's to pick up. Their light stays in their room and its walls (FIXED_ROOM: the room's
+-- rows and columns, one wider each way)
+UM.FIXED_LAMP, UM.FIXED_ROOM = {}, {}
 for _, lm in ipairs(MN.LANDMARKS) do
-  for _, o in ipairs(lm.candles or {}) do UM.FIXED_LAMP[seenKey(lm.r + o[1], lm.c + o[2])] = "c" end
+  for _, o in ipairs(lm.candles or {}) do
+    local k = seenKey(lm.r + o[1], lm.c + o[2])
+    UM.FIXED_LAMP[k] = "c"
+    UM.FIXED_ROOM[k] = { lm.r - 1, lm.r + lm.h, lm.c - 1, lm.c + lm.w }
+  end
 end
-local FIXED_LAMP = UM.FIXED_LAMP
+local FIXED_LAMP, FIXED_ROOM = UM.FIXED_LAMP, UM.FIXED_ROOM
 
 -- a light at cell (lr, lc) of radius rad and brightness b, fading over fade cells: into the half cells' light (HB, taken
--- by each half cell's share HK) and the cells' lit flags (CLIT: ore shows within the radius)
-local function stamp(lr, lc, rad, b, fade, bR, bC)
+-- by each half cell's share HK) and the cells' lit flags (CLIT: ore shows within the radius). room: { r0, r1, c0, c1 },
+-- the cells it stays inside (the burrow's candles light their room, not the rock round it)
+local function stamp(lr, lc, rad, b, fade, bR, bC, room)
   local soft = UM.LIGHT_SOFT
   local inner, outer = (rad - soft) * 2, (rad - soft + fade) * 2     -- in half cells
   local cy, cx = (lr - bR) * 2 + 1, (lc - bC) * 2 + 1                -- the cell's middle, in half cells
   local i2, o2, inv = inner * inner, outer * outer, b / (outer - inner)
-  for hj = max(0, floor(cy - outer)), min(HH - 1, ceil(cy + outer)) do
+  -- (the cells it may light, in slots: the view, or the room's part of it)
+  local ja, jb, ia, ib = 0, SR - 1, 0, SC - 1
+  if room then
+    ja, jb, ia, ib = max(0, room[1] - bR), min(SR - 1, room[2] - bR), max(0, room[3] - bC), min(SC - 1, room[4] - bC)
+  end
+  for hj = max(2 * ja, floor(cy - outer)), min(2 * jb + 1, ceil(cy + outer)) do
     local dy = hj + 0.5 - cy
     local dy2 = dy * dy
     local row = hj * HW + 1
-    for hi = max(0, floor(cx - outer)), min(HW - 1, ceil(cx + outer)) do
+    for hi = max(2 * ia, floor(cx - outer)), min(2 * ib + 1, ceil(cx + outer)) do
       local dx = hi + 0.5 - cx
       local d2 = dx * dx + dy2
       if d2 < o2 then
@@ -579,9 +598,9 @@ local function stamp(lr, lc, rad, b, fade, bR, bC)
   end
   local cr = ceil(rad)
   local rr = rad * rad + 1e-9
-  for j = max(0, lr - bR - cr), min(SR - 1, lr - bR + cr) do
+  for j = max(ja, lr - bR - cr), min(jb, lr - bR + cr) do
     local er = bR + j - lr
-    for i = max(0, lc - bC - cr), min(SC - 1, lc - bC + cr) do
+    for i = max(ia, lc - bC - cr), min(ib, lc - bC + cr) do
       local ec = bC + i - lc
       if er * er + ec * ec <= rr then CLIT[j * SC + i + 1] = true end
     end
@@ -589,7 +608,9 @@ local function stamp(lr, lc, rad, b, fade, bR, bC)
 end
 UM.Stamp = stamp
 
--- the lamps near the view: the cat's own (m.sv.items) and the burrow's candles
+-- the lamps near the view: the cat's own (m.sv.items) and the burrow's candles (while their cell shows one: nothing
+-- placed there, no ladder)
+local lampFixed = {}   -- (a burrow candle's room, else false)
 local function findLamps(m, bR, bC)
   nLamps = 0
   local items = m.sv.items
@@ -599,10 +620,12 @@ local function findLamps(m, bR, bC)
   for r = r0, r1 do
     local base = r * 2097152 + 1048576
     for c = c0, c1 do
-      local code = items[base + c] or FIXED_LAMP[base + c]
+      local code = items[base + c]
+      local fixed = false
+      if not code and FIXED_LAMP[base + c] and not m.claim:Ladder(r, c) then code, fixed = "c", FIXED_ROOM[base + c] end
       if code == "c" or code == "n" then
         nLamps = nLamps + 1
-        lampR[nLamps], lampC[nLamps] = r, c
+        lampR[nLamps], lampC[nLamps], lampFixed[nLamps] = r, c, fixed
         lampRad[nLamps] = MN.PLACE_BY_CODE[code].lamp
       end
     end
@@ -621,10 +644,20 @@ local function findLamps(m, bR, bC)
   UM.nLamps, UM.nLampGlows = nLamps, nGlow
 end
 
+-- the block at (r, c): from the window's blocks (VID) while they reach, else from the claim
+local function blockAt(cl, r, c, bR, bC)
+  local j, i = r - bR, c - bC
+  if j >= -1 and j <= SR and i >= -1 and i <= SC then return VID[(j + 1) * W2 + i + 2] end
+  return cl:Cell(r, c)
+end
+
 -- what was seen: each cell's distance (in cells, a chamfer: 1 along, 1.41 across) to the nearest dug cell, over the view
--- and MEM_REACH round it (MD; a cell within the helmet lamp's radius of a dug cell was seen)
+-- and MEM_REACH round it (MD; a cell within MEM_RADIUS of a dug cell was seen). The open cells of a cave the dug cells
+-- open into (within the window) were walked through: they and the rock faces touching them (corners too) count as seen,
+-- the rock further in does not (the cave's cells start at MEM_RADIUS less 1.5).
 local S2 = sqrt(2)
 local FAR = 1e9
+local WATER_ID = MN.B.water
 local function memory(cl, bR, bC)
   local r0, c0 = bR - MREACH, bC - MREACH
   local any = false
@@ -634,6 +667,40 @@ local function memory(cl, bR, bC)
     if cl:DugRun(r, c0, MW, MD, row, 0, FAR) then any = true end
   end
   if not any then return false end
+  -- the caves: out from every dug cell through the open cells next to it
+  mPass = mPass + 1
+  local pass = mPass
+  local qn = 0
+  for k = 1, MW * MH do
+    if MD[k] == 0 then qn = qn + 1; MQ[qn] = k end
+  end
+  local caveD = UM.MEM_RADIUS - 1.5
+  local qh = 1
+  while qh <= qn do
+    local k = MQ[qh]
+    qh = qh + 1
+    local y = floor((k - 1) / MW)
+    local x = k - 1 - y * MW
+    for d = 1, 4 do
+      local nx, ny = x, y
+      if d == 1 then nx = x - 1 elseif d == 2 then nx = x + 1 elseif d == 3 then ny = y - 1 else ny = y + 1 end
+      if nx >= 0 and nx < MW and ny >= 0 and ny < MH then
+        local nk = ny * MW + nx + 1
+        if MD[nk] == FAR and MV[nk] ~= pass then
+          MV[nk] = pass
+          local r = r0 + ny
+          if r >= 0 then
+            local id = blockAt(cl, r, c0 + nx, bR, bC)
+            if id == 0 or id == WATER_ID then
+              MD[nk] = caveD
+              qn = qn + 1
+              MQ[qn] = nk
+            end
+          end
+        end
+      end
+    end
+  end
   for y = 0, MH - 1 do
     local row = y * MW + 1
     for x = 0, MW - 1 do
@@ -671,20 +738,17 @@ local function memory(cl, bR, bC)
   return true
 end
 
--- daylight: down each open shaft from the grass, onto its walls and floor (CDAY), and a little dusk in row 1
+-- daylight: down each open shaft from the grass, onto its walls and floor (CDAY), along the tunnels that open off it
+-- (and their walls), and a little dusk in row 1
 local function dayPut(j, i, l)
   if j >= 0 and j < SR and i >= 0 and i < SC then
     local idx = j * SC + i + 1
     if l > CDAY[idx] then CDAY[idx] = l end
   end
 end
-local function blockAt(cl, r, c, bR, bC)
-  local j, i = r - bR, c - bC
-  if j >= -1 and j <= SR and i >= -1 and i <= SC then return VID[(j + 1) * W2 + i + 2] end
-  return cl:Cell(r, c)
-end
 local function daylight(cl, bR, bC)
   local drop, spill = UM.DAY_DROP, UM.DAY_SPILL
+  local sideF, side = UM.DAY_SIDE, UM.DAY_SIDE_CELLS
   if bR > 1 / drop + 1 then return end
   for i = -1, SC do
     local c = bC + i
@@ -699,8 +763,19 @@ local function daylight(cl, bR, bC)
       end
       dayPut(j, i, l)
       if r > 0 then
-        if solid(blockAt(cl, r, c - 1, bR, bC)) then dayPut(j, i - 1, l * spill) end
-        if solid(blockAt(cl, r, c + 1, bR, bC)) then dayPut(j, i + 1, l * spill) end
+        for dir = -1, 1, 2 do
+          -- sideways: the shaft's wall, or a tunnel that opens off it (its mouth as bright as the shaft, then less a
+          -- cell, its walls a little less than it, and the rock where it ends)
+          local s = l
+          for k = 1, side do
+            local cc = c + dir * k
+            if solid(blockAt(cl, r, cc, bR, bC)) then dayPut(j, i + dir * k, (k == 1 and l or s) * spill); break end
+            if k > 1 then s = s * sideF end
+            dayPut(j, i + dir * k, s)
+            dayPut(j - 1, i + dir * k, s * spill)
+            dayPut(j + 1, i + dir * k, s * spill)
+          end
+        end
       end
       r = r + 1
     end
@@ -730,8 +805,7 @@ local function lightBase(m, cl, bR, bC)
       local id = VID[k]
       local open = r < 0 or not solid(id) or UM.EMIT[id] ~= nil
       if not open then
-        local key = r * 2097152 + (bC + i + 1048576)
-        local code = items[key] or FIXED_LAMP[key]
+        local code = items[r * 2097152 + (bC + i + 1048576)]
         open = code == "c" or code == "n"
       end
       VOPEN[k] = open
@@ -740,6 +814,7 @@ local function lightBase(m, cl, bR, bC)
   local mem = memory(cl, bR, bC)
   local seen = UM.seen
   local rockL, memO, memR = UM.ROCK_LIGHT, UM.MEM_OPEN, UM.MEM_ROCK
+  local memRad = UM.MEM_RADIUS + 1e-6
   for idx = 1, SR * SC do CDAY[idx] = 0 end
   daylight(cl, bR, bC)
   local seal = UM.sealRoom
@@ -761,7 +836,7 @@ local function lightBase(m, cl, bR, bC)
       local b, lit, known = 0, false, false
       if r < 0 then b, lit, known = 1, true, true
       else
-        known = (mem and MD[(j + MREACH) * MW + i + MREACH + 1] <= lr + 1e-6) or seen[r * 2097152 + (c + 1048576)] or false
+        known = (mem and MD[(j + MREACH) * MW + i + MREACH + 1] <= memRad) or seen[r * 2097152 + (c + 1048576)] or false
         if known then b = exposed and memO or memR end
         local day = CDAY[idx]
         if day > b then b = day end
@@ -780,7 +855,7 @@ local function lightBase(m, cl, bR, bC)
   end
   -- the lamps, and the things that glow (two cells round the view)
   local fade = UM.LIGHT_FADE
-  for k = 1, nLamps do stamp(lampR[k], lampC[k], lampRad[k], 1, fade, bR, bC) end
+  for k = 1, nLamps do stamp(lampR[k], lampC[k], lampRad[k], 1, fade, bR, bC, lampFixed[k]) end
   local efade = UM.EMIT_FADE
   for r = bR - 2, bR + SR + 1 do
     if r >= 0 then
