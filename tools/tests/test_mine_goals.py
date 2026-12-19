@@ -123,6 +123,12 @@ def check(seed, load_addon):
         and road[4].name == "Kiln" and road[4].state == "now" and road[5].state == "ahead", "the road: " .. road[4].name .. " " .. road[4].state)
       ck(road[nr].name == MN.Pick(MN.NAMED_PICKS + MN.ROAD_DEEP).name and nr == 1 + #MN.GOALS + MN.ROAD_DEEP, "and a few Deep picks at its end: " .. nr)
       for i = 1, nr do say("road", road[i].name); say("roadnote", road[i].note) end
+      -- (M5 review) every note the road can show: each building's line and each pick's
+      for _, b in ipairs(MN.CAMP) do for _, lv in ipairs(b.levels) do if lv.about then say("roadnote", lv.about) end end end
+      for i = 2, MN.NAMED_PICKS + 5 do
+        local p = MN.Pick(i)
+        if p then say("roadnote", string.format("Power %s, made for %s.", MN.PowerShort(p.power), MN.WhereName(p.home))) end
+      end
       -- every good's short where line and the professions that use it
       ck(MN.GoodProfs("mn_salt"):find("Cooking", 1, true) and MN.GoodProfs("mn_moonstone"):find("Tailoring", 1, true) and MN.GoodProfs("mn_rough") == nil,
         "the professions that use a good")
@@ -477,13 +483,16 @@ def check(seed, load_addon):
             assert est_width(t) * 8 / 12 <= 182, "a where line fits 182 px at 8 pt: %r is about %.0f" % (t, est_width(t) * 8 / 12)
         elif kind == "hud":
             assert est_width(t) * 10 / 12 <= 440, "the compact goal line fits 440 px: %r" % t
+        elif kind == "roadnote":
+            # one line of 272 px at 9 pt, with a little room for the estimate
+            assert est_width(t) * 9 / 12 <= 266, "a road row's note fits 272 px at 9 pt: %r is about %.0f" % (t, est_width(t) * 9 / 12)
         elif kind == "road":
             assert est_width(t) * 10 / 12 <= 270, "a road row's name fits: %r" % t
         elif kind == "how":
             # four lines of 266 px in the small font (a part has 88 px: its name and 71 px under it), with room for where
             # the wrap falls
             assert est_width(t) * 10 / 12 <= 4 * 266 - 40, "a How it works part fits four lines: %r is about %.0f" % (t, est_width(t) * 10 / 12)
-    for k in ("title", "sub", "step", "where", "hud", "road", "how", "readout"):
+    for k in ("title", "sub", "step", "where", "hud", "road", "roadnote", "how", "readout"):
         assert k in seen, "measured: " + k
     # plain player text: no exclamation marks or em dashes, test mode never named, no "Workshop" or "Smelter" shown
     for name in ("MineGoals.lua", "UI_MineGoals.lua", "UI_MineCamp.lua", "UI_MinePanel.lua"):
