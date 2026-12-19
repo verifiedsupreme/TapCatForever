@@ -258,6 +258,12 @@ def check(seed, load_addon):
       T:ProfessionsTick(true)
       for _, p2 in ipairs(printed) do ck(not p2:find("While you were away your diggers", 1, true), "no line when no time passed") end
       say("chat", MN.DigAwayText(sv, 1, 1))
+      -- the day's cartload dug but the cart not full: the line says when they dig again
+      sv.dig.dayT, sv.dig.dayW, sv.dig.load = now - 3600, MN.DigCartSecs(sv), 0
+      local t6 = MN.DigAwayText(sv, 10, 12)
+      ck(t6:find("That is today's cartload: they dig again in about 23 hours.", 1, true) and not t6:find("cart is full", 1, true), "the login line after the day's cartload: " .. t6)
+      say("chat", t6)
+      sv.dig.dayT, sv.dig.dayW = nil, 0
       T:MineDigTake()
 
       ------------------------------------------------ 7. the save: junk repaired

@@ -395,7 +395,10 @@ function MN.DigAwayText(sv, blocks, goods)
   local t = string.format("While you were away your diggers dug %s %s in %s and hauled %s goods to their cart at Gilly's stall.",
     TCF.Commas(floor(blocks + 0.5)), floor(blocks + 0.5) == 1 and "block" or "blocks", where, TCF.Commas(goods))
   if MN.DigCartFull(sv) then t = t .. " Their cart is full: take the haul at Gilly's and they dig on."
-  elseif MN.DigDayLeft(sv) <= 0 then t = t .. " That is today's cartload: they dig again tomorrow." end
+  else
+    local left, rest = MN.DigDayLeft(sv)
+    if left <= 0 and rest > 0 then t = t .. string.format(" That is today's cartload: they dig again in about %s.", MN.DurText(rest)) end
+  end
   return t
 end
 TCF.DIG_TICK_EVERY = 5

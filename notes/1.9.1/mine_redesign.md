@@ -489,7 +489,7 @@ Gold as well as dug goods, and Gilly hires out diggers who dig and haul while yo
 - **The tally** (`blocks`, `goods`, `taken`) and, on login after more than a minute away, one chat line: "While you were away
   your diggers dug 1,234 blocks in the Silver Stream and hauled 1,520 goods to their cart at Gilly's stall." and, when it is
   full, "Their cart is full: take the haul at Gilly's and they dig on.", or when the day's cartload is dug, "That is today's
-  cartload: they dig again tomorrow." (`MN.DigAwayText`, from a wrap of `TCF:ProfessionsTick`).
+  cartload: they dig again in about 5 hours." (`MN.DigAwayText`, from a wrap of `TCF:ProfessionsTick`).
 - **The save.** `db.mine.dig` is made only when something needs it (a hire, the boosts), so a 1.9.0 save loads with none and
   nothing else changes; `MN.DigRepair` (run from `MN.SaveRepair`) clamps junk. `sv.stats.goldPaid` is repaired too.
 
