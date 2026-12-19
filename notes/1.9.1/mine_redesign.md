@@ -903,6 +903,101 @@ in the game." and chose the town bonus (decision 3). 1.9.0's rule "the camp give
 - Renders, normal and compact: What the mine gives for a Warrior with a Hamlet and a Mage with a Boomtown
   (`scratchpad/fx6r/out`).
 
+## M7: ladders made by the cat's profession
+
+The developer asked: "why does it list ladders there, and then say they're free? maybe they need to be crafted somehow from another
+profession" and chose option (a), decision 4. 1.9.0's ladders were free and unlimited; now each cat makes its own.
+
+### The rules (`MineClimb.lua`, frame-free; `Mine.lua` calls it)
+| Family (Professions.lua `TCF.FAMILIES`) | Classes | Ladder | From | Cell in `ladders.tga` |
+|---|---|---|---|---|
+| Tailoring (`cloth`) | Mage, Priest, Warlock | Rope Ladder | Linen Cloth (`linen`) | 0 |
+| Leatherworking (`skinning`) | Rogue, Druid, Hunter, Shaman | Rawhide Ladder | Light Leather (`lightleather`) | 1 |
+| Blacksmithing (`mining`) | Warrior, Paladin | Copper-Rung Ladder | Copper Ore (`copper`) | 2 |
+
+- The material is the family's first spot's (`ops[1]`), read from `TCF.FAMILIES`, so the names and keys are the game's own.
+  **Which Copper Ore:** the Blacksmithing cat's profession Copper Ore (`copper`, from its Copper Vein), never the mine's dug Copper
+  Ore (`mn_copper`, shown as "Copper Ore (dug)"). The test checks it.
+- 1 material makes 5 (`MN.LADDER_PER_MAT`). Every cat starts with 50 (`MN.LADDER_START`), each its own count.
+- Hanging one (right-click) takes one; digging up (holding on the block above) takes one for each cell it hangs, as before a ladder
+  in the cell the cat stands in and in the one it climbs into (`Miner:HangClimb`). Picking one up gives it back to the cat in the
+  mine, whichever cat hung it.
+- **Out:** when a cat has fewer than it needs, it makes 25 from 5 of its material by itself (`MN.LADDER_AUTO_MAT`; fewer from less:
+  3 Linen Cloth make 15) and the screen floats "+25 Rope Ladders (5 Linen Cloth)". With no material either, a ladder can't go up
+  ("Out of ladders and cloth"), and a climb stops where it is: the block above breaks and the cat stays on its floor or ladder.
+- **Gilly trades 5 ladders for 20 Dirt** (`TCF:MineLadderTrade`), any time, for the cat with no material.
+- **Nobody gets stuck:** Go up needs no path (M3), so a cat with no ladders in a pit is one click from the top.
+- The world's ladders are one bit a cell (`MineSave.lua`, unchanged), so a ladder is drawn as the ladder of the cat in the mine,
+  not of the cat that hung it. Switching cats redraws them.
+- The readout names it: "Rope Ladder".
+
+### The save
+- `sv.ladders[class]` = the cat's ladders; nil means it has not been to the mine since 1.9.1 and starts with 50 then.
+  `sv.stats.ladMade` counts the ladders made. A broken table is repaired (numbers clamped to 0 to 1e9, non-string keys dropped).
+- **A 1.9.0 save** (no `ladders` table): `MN.LadderCountHung` counts every ladder bit in its chunks once, and every cat the
+  account has played (a trade table, `TCF.TradeClasses`, plus the cat logged in) gets 50 plus one for each ladder already hung.
+  Any other cat gets 50 when it first comes. (Every class has a `classData` entry from the first login, so "existing cats" is
+  read as the cats with a trade.) Nothing already in the mine costs anyone a ladder, and the hung ladders stay where they are.
+  The fixture `tools/tests/fixtures/mine_190_save.lua` has 27 hung: its Mage gets 77.
+- A new mine (`MN.SaveDefaults`) starts with an empty table: every cat 50. The test boosts that start the mine over do the same.
+
+### On screen
+- **The cells** (`UM.Look`, `UI_Mine.lua`): a ladder is drawn from `ladders.tga` (file 17 of `UM.FILES`, `UM.F_LADDERS`) in the
+  style of the cat in the mine. The light rules are as before (a ladder over a kobold candle hides it).
+- **The art** (`tools/mine_ladder_art.py`, `python3 tools/make_mine_art.py --ladders`): 256 x 64, four cells of 64 px (the
+  fourth empty), drawn with PIL at 4 x in the mine's sticker style, each running off its top and bottom so a column stacks
+  without a seam (rungs every 16 px at 8, 24, 40 and 56, as the old one). Rope: two twisted ropes, wooden slats tied on with a
+  knot each side. Rawhide: two knobby poles, stick rungs lashed crosswise with pale hide. Copper-Rung: dark timber rails, round
+  copper rungs, a brass rivet each end. 26 KB.
+- **The tool row** (side panel and compact HUD): the ladder button shows this cat's ladder and its count (1.9.0 said "free");
+  grey with none and nothing to make them from. The tooltip: "Rope Ladders: 38", "Made by your Tailoring: 1 Linen Cloth makes
+  5.", "Your cat hangs one in each cell it climbs. Right-click a ladder to take it back. When you run out, your cat makes 25
+  more from 5 Linen Cloth by itself.", the material in the Bag, "Out of cloth too? Gilly trades 5 ladders for 20 Dirt."
+- **The floats:** "+25 Rope Ladders (5 Linen Cloth)" (green), "Out of ladders and cloth" (white).
+- **The hint line** under the playfield, while the cat is out of both underground: "Out of ladders and cloth. Gilly trades 5 for
+  20 Dirt."
+- **Gilly's Sell page** has 8 rows a page now (9 before) and, under Sell all leftovers, a ladders strip: the ladder, "Rope
+  Ladders: 38", "Your Tailoring makes them. Linen Cloth: 23", Make 25 (Make 10 from 2; grey with none) and 5 for 20 Dirt.
+- **The climbing hint:** "Hold on the block above you. Your cat hangs a ladder." (1.9.0: "Ladders are free.")
+- **How it works**, Dig: "... Digging up hangs ladders your profession makes."
+- **The material's tooltip** (Professions page, Compendium, the Bag): Linen Cloth's "Used in:" starts with "Rope Ladders for
+  the mine" (Light Leather: Rawhide Ladders, Copper Ore: Copper-Rung Ladders).
+- What the mine gives is unchanged: its Your professions section had no room for a third line, and it is about what the mine
+  gives the professions; the ladders are the other way round and are said where they are used.
+
+### Numbers (`tools/mine_sim.py`, a Mage, the typical player 0.85, seeds 1 to 3, 30 active hours)
+| | seed 1 | seed 2 | seed 3 |
+|---|---|---|---|
+| Rope Ladders hung at the end | 11,185 | 11,499 | 11,501 |
+| Made (from Linen Cloth) | 11,150 (2,230) | 11,450 (2,290) | 11,475 (2,295) |
+| Linen Cloth an active hour | 74 | 76 | 77 |
+
+- The bot strip-mines and never picks a ladder up, so a player hangs fewer. Even so, 75 Linen Cloth an active hour is about a
+  tenth of what one first cloth spot with its helper makes (a 5 s cycle, 720 an hour, offline too), and Linen Cloth sells for 1
+  Trade Gold. The cost is close to nothing; the cat's profession is simply in the mine.
+- The mine's pace is unchanged: the Tunneler's, Dwarven and Titan-Forged Picks at 5.2 / 12.3 / 20.1 h on average, the
+  Shadowforge Pick at 30.0 and 29.9 h (seed 2 had not quite made it when the 30 h run ended). M6: 5.3 / 12.3 / 20.1 / 30.2.
+- Textures: one more file (`ladders`); the slots that drew a ladder from `props.tga` draw it from `ladders.tga`, so the count
+  of texture objects is unchanged.
+
+### Tests and tools
+- `tools/tests/test_mine_ladders.py` (new): the kinds by the real families and the profession's Copper Ore; 50 each, hung and
+  given back, picked up by another cat; climbing one a cell, 5 on hand then 15 made from 3 Linen Cloth; 25 from 5 when out; none
+  and nothing to make them from (no ladder, the climb stops, the events); Go up with none; one on hand and two needed; Gilly's
+  trade and Make; the save, a broken table; the material's "Used in:"; the boosts; the tool row's count and picture (never
+  "free"), the cells for a Mage, a Warrior and a Druid, the tooltip, the floats, the hint line, Gilly's strip and its buttons;
+  a 1.9.0 save (27 hung: 77 for the cats played, 50 for the rest, a reload keeps them); the art (stacks, the fourth cell
+  empty); plain text.
+- Changed: `test_mine_dig` (a ladder takes one, climbing 12 cells takes 12, picked up they come back), `test_mine_save` (each
+  cat's ladders come back after a reload), `test_mine_light` (a ladder over a candle is drawn from `ladders.tga`).
+- `tools/mine_sim.py`: the bot hangs its own ladders; when it has none and nothing to make them from, 5 of its profession's
+  material come in, as its spot would have brought them. The run prints the ladders hung, made and the material.
+- Test boosts: "Mine: +100 ladders for this cat", "Mine: this cat has no ladders and none of its ladder material". No day or
+  week reset.
+- Renders, normal and compact (`scratchpad/mm7/win.py`): the playfield with ladders for a Mage, a Druid and a Warrior; the
+  ladder tooltip; out of ladders (the float and the hint line); the float when the cat makes them; Gilly's Sell page with the
+  strip for a Mage and a Paladin with no ore; How it works.
+
 ## For players (1.9.1 What's new)
 
 - **The mine's background moves with you now.** Walk left or right and the far hills over Elwynn drift slowly behind
@@ -955,6 +1050,11 @@ in the game." and chose the town bonus (decision 3). 1.9.0's rule "the camp give
   Decor are on the Camp board. Make and Camp are on the bar below and work from anywhere in the mine.
 - **How it works.** One page on digging, your goods, making things, Gilly, the light, your other professions, your camp and
   diggers. It opens by itself on your first visit, and How it works on the bar below opens it any time.
+- **Ladders are made by your cat's profession.** A Mage, Priest or Warlock hangs Rope Ladders made from Linen Cloth, a Rogue,
+  Druid, Hunter or Shaman Rawhide Ladders from Light Leather, and a Warrior or Paladin Copper-Rung Ladders from Copper Ore.
+  1 makes 5. Every cat starts with 50, and if your cats dug before the update, each gets one more for every ladder already in
+  your mine. Pick a ladder up and you get it back. When you run out, your cat makes 25 more by itself, and if it has nothing to
+  make them from, Gilly trades 5 for 20 Dirt. Go up always takes you to the top, ladders or not.
 - **Your camp now helps every cat.** As your camp grows into a town, every cat on your account earns more Trade Gold from its
   professions: 1% for a Hamlet, 2% for a Claim Town, 3% for a Boomtown and 5% for a Deep City. If your camp grew before the
   update, its bonus starts right away. The camp sign on the Professions page shows it, and so does Gilly's What the mine gives.
