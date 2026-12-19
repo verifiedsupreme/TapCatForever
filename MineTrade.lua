@@ -209,6 +209,7 @@ end
 -- each dug good's layer: where it is most common (a rock's drop by its share of the layer's rock, ore, seams
 -- and gems by their share of cells, the ore's stone, the extras by their chance; the shallower layer on a tie)
 MN.GOOD_LAYER = {}
+MN.GOOD_SCORE = {}
 do
   local score = {}
   local function add(key, L, x)
@@ -244,6 +245,7 @@ do
       if t[L] and t[L] > best + 1e-12 then best, bL = t[L], L end
     end
     MN.GOOD_LAYER[key] = bL
+    MN.GOOD_SCORE[key] = t   -- (1.9.1) each layer's share, for Gilly's "dug in" lines (MineGilly.lua)
   end
   -- (v2, step 5) each theme's gem: its first Deep
   for t, T in ipairs(MN.DEEP_THEMES) do MN.GOOD_LAYER[T.gem] = MN.NAMED + t end
