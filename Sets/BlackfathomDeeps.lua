@@ -25,9 +25,9 @@ TCF.AddCosmeticSet({
     ["cos:bfd_rod:lure3"] = { "k_bfd_rod_lure3", 422, 160, 64, 134, 1, 0.5234, "anim" },
     ["cos:bfd_rod:lureglow"] = { "k_bfd_rod_lureglow", 400, 194, 118, 118, 0.9219, 0.9219, "anim" },
     ["cos:fx_bfd_drift:rays"] = { "k_fx_bfd_drift_rays", 6, -16, 502, 480, 0.9805, 0.9375, "anim" },
-    ["cos:fx_bfd_drift:tent1"] = { "k_fx_bfd_drift_tent1", 0, 208, 512, 304, 1, 0.5938, "anim" },
-    ["cos:fx_bfd_drift:tent2"] = { "k_fx_bfd_drift_tent2", 0, 264, 512, 248, 1, 0.9688, "anim" },
-    ["cos:fx_bfd_drift:tent3"] = { "k_fx_bfd_drift_tent3", 0, 220, 512, 292, 1, 0.5703, "anim" },
+    ["cos:fx_bfd_drift:tent1"] = { "k_fx_bfd_drift_tent1", -22, 208, 544, 304, 0.5312, 0.5938, "anim" },
+    ["cos:fx_bfd_drift:tent2"] = { "k_fx_bfd_drift_tent2", -40, 264, 582, 248, 0.5684, 0.9688, "anim" },
+    ["cos:fx_bfd_drift:tent3"] = { "k_fx_bfd_drift_tent3", -10, 220, 556, 292, 0.543, 0.5703, "anim" },
   },
   pieces = {
     {
