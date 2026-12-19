@@ -212,6 +212,17 @@ def check(seed, load_addon):
       ck(T.SATCHEL_REFILL_COINS == 200, "Satchel refill 200")
       -- starter items stay cheap: the racial piece 600, Lucky Respin and companions unchanged
       ck(T.RACE_PRICE == 600 and T.SLOTS_RESPIN_PRICE == 100000, "racial 600, Lucky Respin 100,000")
+      -- (1.9.1, notes/1.9.1/casino_odds.md) the Casino a bit better: every house game about 97% back, still
+      -- under 100% so it stays a TapCoin sink; lucky play 2,500 a day, its pays as before
+      ck(T.DR.PAY_NUM == 194 and T.DR.PAY_DEN == 100 and T.RPS.PAY_NUM == 194 and T.RPS.PAY_DEN == 100, "death roll and rock paper scissors pay 1.94x")
+      ck(T.DR.PAY_NUM / T.DR.PAY_DEN < 2 and T.RPS.PAY_NUM / T.RPS.PAY_DEN < 2, "a coin flip game pays under 2x: the house keeps an edge")
+      ck(T.CASINO_LUCKY.pay_num == 210 and T.CASINO_LUCKY.slots_pay == 1.1 and T.CASINO_LUCKY.slots_respin == 0.15
+         and T.CASINO_LUCKY.dr_roll == 0.27 and T.CASINO_LUCKY.rps_win == 0.55 and T.CASINO_LUCKY.bj_pay_num == 2, "lucky odds as before")
+      ck(T.CASINO_LUCKY_CAP == 2500, "lucky play 2,500 a day: " .. tostring(T.CASINO_LUCKY_CAP))
+      local rtp = T:SlotsExactRTP()
+      ck(math.abs(rtp - 0.97) < 1e-9, "slots 97.0% back: " .. rtp)
+      ck(T.SLOT_PAY3.paw == 4 and T.SLOT_PAY3.yarn == 7 and T.SLOT_PAY3.cat == 100, "slots: paws 4x, yarn 7x, cats 100x")
+      ck(T:CasinoHousePayText() == "1.94", "the pay the death roll and rock paper scissors show: " .. T:CasinoHousePayText())
     """)
 
     if fails:
@@ -220,4 +231,4 @@ def check(seed, load_addon):
           "party 15 an hour, Commissions 450/1,050/2,250, real bosses 15/30, work orders 50/40/20, chest coins and gear sales doubled, "
           "Jar overflow 20, Faire prizes 60 to 120 / 10 tickets / first copies 150 and 400 / turn-in 2,000 / re-deal 750, level-ups 25 + 5 x level; Daily Wares 1,000/3,000/12,500, skins x2 and x2.5 with Skin of the Day 20%% off, "
           "Strongbox 800, Heroic Cache 2,500, New Stock 200 to 3,200, bounty rerolls free/100/250/500, Dye Vats 40,000 and 150,000, "
-          "couriers 1,125/1,875/3,000, Satchel refill 200, starter prices kept, owned stays owned): all checks passed".replace("%%", "%"))
+          "couriers 1,125/1,875/3,000, Satchel refill 200, starter prices kept, owned stays owned; 1.9.1 Casino: 1.94x, slots 97.0%%, lucky play 2,500 a day): all checks passed".replace("%%", "%"))

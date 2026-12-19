@@ -2,9 +2,12 @@
 --   Money: TCF:CasinoLimits(), TCF:CasinoBet(), TCF:CasinoPay(), TCF:CasinoSettleDuel() and the
 --   stats in TCF.db.casino (account-wide, like TapCoins). Every game here keeps a house edge, so on
 --   average the casino takes TapCoins out of the game, never puts them in. There is no free spin.
+--   (1.9.1) A bit better for the player: each house game pays back about 97% (death roll and rock paper
+--   scissors 1.94x a win, the slots 97.0% exact; blackjack already paid back about 99.4% with good play and
+--   is unchanged), and lucky play is 2,500 TapCoins a day. notes/1.9.1/casino_odds.md has the numbers.
 --   Winnings and stakes are kept out of "TapCoins earned" and "TapCoins spent" (achievements and
 --   the leaderboard), so playing can't farm those.
---   Slots: three reel strips and a pay table (RTP worked out exactly by TCF:SlotsExactRTP()).
+--   Slots: three reel strips and a pay table (RTP worked out exactly by TCF:SlotsExactRTP(): 97.0% since 1.9.1).
 --   Blackjack: a 6-deck shoe, dealer stands on soft 17, blackjack pays 3 to 2, double on any two
 --   cards, split once, no insurance. The hand lives in TCF.db.casino.bj, so it survives closing the
 --   window or a reload.
@@ -88,17 +91,20 @@ end
 -- is left today plays at lucky odds (TCF:CasinoLuckyPart), the rest of it at the usual house odds. What is
 -- left is the cap less the lucky parts staked today (TCF.db.casino.luck.used, taken when the bet is placed,
 -- win or lose), so the lucky parts of a day's bets add up to at most TCF.CASINO_LUCKY_CAP and lucky odds are
--- worth only a few hundred TapCoins a day on average. (An earlier 1.9.0 build gave a losing lucky part's
+-- worth only a few hundred TapCoins a day on average (1.9.1, 2,500 a day: about 170 to 610 a day, by game,
+-- notes/1.9.1/casino_odds.md). (An earlier 1.9.0 build gave a losing lucky part's
 -- stake back to lucky play, so a day that was behind could keep betting lucky parts without end.)
 -- luck.net (what lucky parts paid back less staked) is kept only to read.
 -- The day is the server's, and only a later one starts over (Faire.lua TCF.FaireNewDay), so moving the
 -- computer's clock doesn't bring lucky odds back. (1.7.12 to 1.8.0: 50,000, checked only when a bet was
--- placed, so a last bet of half your TapCoins played lucky in full, and the day was the computer's.)
-TCF.CASINO_LUCKY_CAP = 1000
+-- placed, so a last bet of half your TapCoins played lucky in full, and the day was the computer's.
+-- 1.9.0: 1,000.)
+TCF.CASINO_LUCKY_CAP = 2500
 TCF.CASINO_LUCKY = {
   dr_roll = 0.27,        -- death roll: a lucky roll (the higher of two) this often: you win about 55%
   rps_win = 0.55,        -- rock paper scissors: of the rounds that aren't a tie, you win this many
-  pay_num = 21,          -- death roll and rock paper scissors: a win pays 2.1x (1.9x on house odds)
+  pay_num = 210,         -- death roll and rock paper scissors: a win pays 2.1x (over DR.PAY_DEN and R.PAY_DEN, 100;
+                         -- 1.94x on house odds since 1.9.1, 1.9x before)
   slots_pay = 1.1,       -- slots: wins pay 10% more
   slots_respin = 0.15,   -- slots, with the Lucky Respin upgrade: a spin that pays nothing spins again this often
   bj_pay_num = 2,        -- blackjack: a blackjack pays 2 to 1 (3 to 2 on house odds)
@@ -156,11 +162,20 @@ function TCF:BuySlotsRespin()
 end
 
 -- the odds as players read them: how many times the bet a death roll or rock paper scissors win pays on
--- house odds, and (1.9.0) the lucky part's pay while some lucky play is left today
-function TCF:CasinoHousePayText() return "1.9" end
+-- house odds, and (1.9.0) the lucky part's pay while some lucky play is left today. Worked out from the
+-- pays themselves (DeathRoll.lua DR.PAY_NUM / DR.PAY_DEN, TCF.CASINO_LUCKY.pay_num), so they can't drift.
+local function times(n, d)
+  local s = string.format("%.2f", n / d):gsub("0+$", ""):gsub("%.$", "")
+  return s
+end
+function TCF:CasinoHousePayText()
+  local DR = TCF.DR
+  return times(DR and DR.PAY_NUM or 194, DR and DR.PAY_DEN or 100)
+end
 function TCF:CasinoLuckyPayClause()
   if self:CasinoShownLuckyLeft() <= 0 then return "" end
-  return " (2.1 times on the part of it that plays at lucky odds)"
+  local DR = TCF.DR
+  return " (" .. times(TCF.CASINO_LUCKY.pay_num, DR and DR.PAY_DEN or 100) .. " times on the part of it that plays at lucky odds)"
 end
 -- one plain line about lucky odds today (tooltips and the How to play steps)
 function TCF:CasinoLuckyText()
@@ -413,7 +428,9 @@ end
 -- three cats 1 in 1,000, gems 1 in 667, bells 1 in 444, coins 1 in 333, fish 1 in 296,
 -- yarn balls 1 in 222, paws 1 in 178. Two cats on each reel. One line: the middle row.
 -- (1.6.2: a coin and a bell swapped places between reels 2 and 3: about 95.5% back instead of 94.2%.
--- The "How it works" tooltip works the odds and payback out from the reels, so it stays exact.)
+-- 1.9.1: three paws pay 4x (was 3x) and three yarn balls 7x (was 5x): 97.0% back exactly, the same reels,
+-- so a line comes up as often as before. The "How it works" tooltip works the odds and payback out from
+-- the reels and this table, so it stays exact.)
 TCF.SLOT_SYMBOLS = {
   cat = { name = "Cat", art = "sym_cat" }, gem = { name = "Gem", art = "sym_gem" },
   bell = { name = "Bell", art = "sym_bell" }, coin = { name = "Coin", art = "sym_coin" },
@@ -426,7 +443,7 @@ TCF.SLOT_REELS = {
   { "yarn", "coin", "paw", "cat", "fish", "gem", "bell", "yarn", "coin", "paw", "bell", "fish", "gem", "cat", "yarn", "bell", "paw", "fish", "gem", "coin" },
 }
 -- what a line pays, as times your bet (your bet included)
-TCF.SLOT_PAY3 = { cat = 100, gem = 40, bell = 25, coin = 15, fish = 10, yarn = 5, paw = 3 }
+TCF.SLOT_PAY3 = { cat = 100, gem = 40, bell = 25, coin = 15, fish = 10, yarn = 7, paw = 4 }
 TCF.SLOT_PAY_TWO_CATS, TCF.SLOT_PAY_ONE_CAT = 5, 2
 TCF.SLOT_ORDER = { "cat", "gem", "bell", "coin", "fish", "yarn", "paw" }
 TCF.SLOT_BIG_WIN = 10  -- this many times the bet or more: the big celebration

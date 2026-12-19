@@ -3,7 +3,7 @@
 The running list of what 1.9.1 brings, written for players. The 1.9.1 CHANGELOG, What's new and patch
 notes are written from this list at release (the CHANGELOG entry needs a highlight, or 1.9.1 gets no update
 line in chat: notes/1.9.1/qol.md). Each part's design and numbers are in its own notes in this folder:
-raid_hoard.md, ability_ranks.md, faire_sides.md, fishing.md and qol.md; the Faire prizes are in
+raid_hoard.md, ability_ranks.md, faire_sides.md, fishing.md, qol.md and casino_odds.md; the Faire prizes are in
 notes/1.9.0/economy.md.
 
 Merged so far in int-191: the Faire prizes (from int-190), fix/raid-hoard, feat/ability-ranks,
@@ -58,3 +58,9 @@ Claim work (tc-mine2, tc-clip).
 ## Real raids
 
 - Every boss you defeat in a real WoW raid, Onyxia included, now gives a Raider's Hoard, once a week for each boss on each character.
+
+## Better Casino odds
+
+- The Casino pays more. Death roll and rock paper scissors against the house cat pay 1.94 times your bet on a win (was 1.9). In the Lucky Paws slots three paws pay 4x (was 3x) and three yarn balls 7x (was 5x), so the machine pays back 97.0% (was 95.5%). Blackjack keeps its rules: with good play it already pays back about 99.5%, the most of any game.
+- Lucky play is 2,500 TapCoins a day (was 1,000). The part of a bet that fits in it still plays at lucky odds, and those pay as before.
+- Every game still keeps a small house edge, so over many games the house wins a little. Games with friends are unchanged.

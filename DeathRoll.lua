@@ -3,10 +3,10 @@
 -- each next roll is 1 to the previous result, and whoever rolls a 1 loses.
 --
 -- Against the house cat (solo): the stake goes through Casino.lua's TCF:CasinoBet, and a win pays
--- 1.9 times the stake through TCF:CasinoPay (rounded to the nearest TapCoin). Who rolls first is a
--- coin flip, so you win exactly half the games; the house keeps 5% of every stake on average
--- (between 3.33% and 6.25% for stakes that aren't a multiple of 10, because of the rounding).
--- tools/tests/test_deathroll.py measures it.
+-- 1.94 times the stake through TCF:CasinoPay (rounded to the nearest TapCoin; 1.9 before 1.9.1). Who
+-- rolls first is a coin flip, so you win exactly half the games; the house keeps 3% of every stake on
+-- average (exactly 3% on stakes that are a multiple of 50, between 2% and 5% on small odd stakes,
+-- because of the rounding). tools/tests/test_deathroll.py measures it.
 --
 -- Against a party member who has the addon: the rolls are real /roll results. The Roll button calls
 -- the game's RandomRoll, and both players' addons read the result from the system chat line (the
@@ -48,7 +48,7 @@ local DR = TCF.DR
 DR.GAME = GAME
 DR.RANGES = { 100, 1000, 10000 }
 DR.DEFAULT_RANGE = 1000
-DR.PAY_NUM, DR.PAY_DEN = 19, 10      -- solo: a win pays 1.9x the stake (rounded to the nearest TapCoin)
+DR.PAY_NUM, DR.PAY_DEN = 194, 100    -- solo: a win pays 1.94x the stake (rounded to the nearest TapCoin; 1.9x before 1.9.1)
 DR.DUEL_FEE = 0                      -- duels: the % of the loser's bet the table keeps (0: the winner gets the whole bet)
 DR.HOUSE_DELAY = 1.2                 -- the house cat rolls this long after your roll
 DR.INVITE_TIME = 60                  -- a challenge waits this long for an answer

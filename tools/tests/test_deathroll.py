@@ -123,17 +123,18 @@ def _solo(seed, load_addon, rnd):
     p, sd = wins / N, (0.25 / N) ** 0.5
     ck(abs(p - 0.5) < 4 * sd, "you win half the games (%.4f)" % p)
     ck(abs(hf / N - 0.5) < 4 * sd, "the house cat rolls first half the time (%.4f)" % (hf / N))
-    ck(paid == wins * 190, "a win pays 1.9x")
+    ck(paid == wins * 194, "a win pays 1.94x (1.9.1)")
     ck(lua.eval("(TapCatForever.DR.Payout(15))") == 29 and lua.eval("(TapCatForever.DR.Payout(11))") == 21, "payout rounded to the nearest TapCoin")
     p0, w0, won0 = map(int, c0.split(","))
     c1 = lua.eval("(function() local c = TapCatForever:CasinoData().deathroll; return c.played .. ',' .. c.wagered .. ',' .. c.won end)()")
     p1, w1, won1 = map(int, c1.split(","))
     ck(p1 - p0 == N and w1 - w0 == N * BET and won1 - won0 == paid, "stats: played, wagered, won (%s -> %s)" % (c0, c1))
     edge = 1 - paid / (N * BET)
-    # exact: the coin flip makes the win chance exactly 1/2, so the edge is 1 - floor(1.9 bet) / (2 bet)
-    exact = {b: 1 - ((b * 19 + 5) // 10) / (2 * b) for b in range(10, 501)}
-    ck(abs(edge - exact[100]) < 4 * 1.9 * sd, "measured edge %.4f near %.4f" % (edge, exact[100]))
-    ck(min(exact.values()) > 0.03, "always a house edge (%.4f at worst)" % min(exact.values()))
+    # exact: the coin flip makes the win chance exactly 1/2, so the edge is 1 - round(1.94 bet) / (2 bet)
+    exact = {b: 1 - ((b * 194 + 50) // 100) / (2 * b) for b in range(10, 501)}
+    ck(abs(edge - exact[100]) < 4 * 1.94 * sd, "measured edge %.4f near %.4f" % (edge, exact[100]))
+    ck(abs(exact[100] - 0.03) < 1e-12 and all(abs(exact[b] - 0.03) < 1e-12 for b in range(50, 501, 50)), "3% on bets that are a multiple of 50")
+    ck(min(exact.values()) >= 0.0199, "always a house edge, at least 2%% (%.4f at worst)" % min(exact.values()))
     # exact first-roller odds for the report: P(first roller loses) from 1000
     f = [0.0, 1.0]; S = 0.0
     for n in range(2, 1001):
@@ -161,10 +162,10 @@ def _solo(seed, load_addon, rnd):
             if g2.turn == "me": lua2.execute("TapCatForever:DeathRollSoloRoll()")
             else: lua2.execute("_clock = _clock + 2; TapCatForever.DR.Tick()")
         g2 = lua2.eval("(TapCatForever:DeathRollSolo())")
-        ck(lua2.eval("TapCatForever.db.coins") == 900 + (190 if g2.loser == "house" else 0), "restored game pays right")
+        ck(lua2.eval("TapCatForever.db.coins") == 900 + (194 if g2.loser == "house" else 0), "restored game pays right")
         ck(lua2.eval("TapCatForever.db.deathRoll.solo == nil"), "finished game cleared")
     print("death roll solo section (%d games at %d: you win %.2f%%, house cat first %.2f%%, %.2f rolls a game, "
-          "measured house edge %.2f%%, exact %.2f%% at bets that are a multiple of 10 (%.2f%% to %.2f%% at other bets), "
+          "measured house edge %.2f%%, exact %.2f%% at bets that are a multiple of 50 (%.2f%% to %.2f%% at other bets), "
           "first roller from 1,000 loses %.5f%%): all checks passed"
           % (N, BET, p * 100, hf / N * 100, rolls / N, edge * 100, exact[100] * 100, min(exact.values()) * 100, max(exact.values()) * 100, f[1000] * 100))
 
@@ -733,7 +734,7 @@ def _scene(seed, load_addon):
       return out''')
     ck("1. Both players bet the same amount." in how[1] and "4. Whoever rolls a 1 loses, and the other player gets the bet." in how[1], "How to play (friend): %r" % how[1])
     ck("2. The first player rolls 1 to 1,000 (or the start you picked)." in how[1] and "3. Each next roll is 1 to the number just rolled." in how[1], "How to play (friend) lines 2, 3")
-    ck("house cat" in how[2] and "1.9 times" in how[2], "How to play (house cat): %r" % how[2])
+    ck("house cat" in how[2] and "1.94 times" in how[2], "How to play (house cat): %r" % how[2])
     texts += [how[1], how[2]]
     for t in texts:
         ck("!" not in t and "%s" not in t and "%d" not in t and "nil" not in t, "scene text: %r" % t)
