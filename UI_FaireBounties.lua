@@ -713,8 +713,10 @@ function TCF.UI.WeeklyPicker(qp, row)
   local NT = #TCF.WEEKLY_TIERS
   -- (1.9.1: as wide as the switch above it, 536, so the Quests side's headings don't show at its sides; each
   -- choice shows its three tiers, so the rows are taller and the panel too)
-  local ROW_H, ROW_GAP, TOP = 58, 61, 82
-  local panel = U.Panel(qp, 536, TOP + 4 * ROW_GAP + 10, 0.97)
+  -- (1.9.1 merge) PAD under the last row: 6, so that with four choices the panel still ends over the Weekly
+  -- Commissions heading (the panel at -368, its heading 8 px into it) now that it starts 4 px lower
+  local ROW_H, ROW_GAP, TOP, PAD = 58, 61, 82, 6
+  local panel = U.Panel(qp, 536, TOP + 4 * ROW_GAP + PAD, 1)
   -- (1.9.1 merge) just under the Night Fair's switch (238 x 26 at y 15, its bottom at 41), with a little gap
   panel:SetPoint("TOP", 0, -44)
   if panel.SetFrameLevel and qp.GetFrameLevel then panel:SetFrameLevel((qp:GetFrameLevel() or 1) + 20) end
@@ -781,7 +783,7 @@ function TCF.UI.WeeklyPicker(qp, row)
     local q = TCF.db.quests
     local wleft = max(0, TCF.QuestWeekEnd(q and q.week) - (TCF.ProfNow and TCF.ProfNow() or time()))
     -- (as tall as its choices: four, or five with the mine's)
-    panel:SetHeight(TOP + max(4, min(MAXC, #list)) * ROW_GAP + 10)
+    panel:SetHeight(TOP + max(4, min(MAXC, #list)) * ROW_GAP + PAD)
     local c, t, n = payTotal(TCF.WEEKLY_TIERS)
     sub:SetText(string.format("Each quest has %d tiers and pays at every tier you reach: up to %s TapCoins, %d Prize Tickets and %d chests, once for your account. %s. %dd %dh left this week.",
       NT, TCF.Commas(c), t, n, countsText(list), floor(wleft / 86400), floor(wleft % 86400 / 3600)))
@@ -820,15 +822,16 @@ function TCF.UI.WeeklyPicker(qp, row)
   panel:SetScript("OnHide", function() if p.help then p.help:Show() end end)
   -- (1.9.1) the weekly row's bar: a third for each tier, a gold mark where each tier is reached
   row.bar:SetWidth(300)
-  -- (gold notches just above and below the bar, and a faint line through it under the bar's text)
+  -- (short gold notches just outside the bar, a px off it so they stay clear of the bar's text, and a thin
+  -- dark divider in the bar, as the XP bar's, under the text: the centred text always covers both thirds)
   local marks = {}
   for t = 1, NT - 1 do
     local x = 300 * t / NT
-    local up = row.bar:CreateTexture(nil, "OVERLAY"); up:SetSize(2, 5); up:SetColorTexture(1, 0.82, 0, 1)
-    up:SetPoint("BOTTOM", row.bar, "TOPLEFT", x, 0)
-    local dn = row.bar:CreateTexture(nil, "OVERLAY"); dn:SetSize(2, 5); dn:SetColorTexture(1, 0.82, 0, 1)
-    dn:SetPoint("TOP", row.bar, "BOTTOMLEFT", x, 0)
-    local mid = row.bar:CreateTexture(nil, "ARTWORK", nil, 7); mid:SetSize(1, 12); mid:SetColorTexture(1, 0.82, 0, 0.45)
+    local up = row.bar:CreateTexture(nil, "OVERLAY"); up:SetSize(2, 3); up:SetColorTexture(1, 0.82, 0, 1)
+    up:SetPoint("BOTTOM", row.bar, "TOPLEFT", x, 1)
+    local dn = row.bar:CreateTexture(nil, "OVERLAY"); dn:SetSize(2, 3); dn:SetColorTexture(1, 0.82, 0, 1)
+    dn:SetPoint("TOP", row.bar, "BOTTOMLEFT", x, -1)
+    local mid = row.bar:CreateTexture(nil, "ARTWORK", nil, 7); mid:SetSize(1, 12); mid:SetColorTexture(0, 0, 0, 0.6)
     mid:SetPoint("CENTER", row.bar, "LEFT", x, 0)
     for _, m in ipairs({ up, dn, mid }) do m:Hide(); marks[#marks + 1] = m end
   end

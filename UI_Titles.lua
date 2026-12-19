@@ -21,6 +21,8 @@ function TCF.UI.TitlePicker(win)
   if f.SetBackdrop then
     f:SetBackdrop(U.BACKDROP_DIALOG)
     if f.SetBackdropBorderColor then f:SetBackdropBorderColor(1, 0.8, 0.25, 1) end
+    -- (the backdrop opaque too, out to the border, so no text of the page under its edge shows through)
+    if f.SetBackdropColor then f:SetBackdropColor(0.05, 0.04, 0.08, 1) end
   end
   -- (a solid back, so nothing of the page shows through)
   local back = f:CreateTexture(nil, "BACKGROUND"); back:SetPoint("TOPLEFT", 5, -5); back:SetPoint("BOTTOMRIGHT", -5, 5)

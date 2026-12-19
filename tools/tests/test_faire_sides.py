@@ -599,9 +599,15 @@ def check(seed, load_addon):
       ck(headT < swB and plT < r3B and wT < plB, "the Quests side runs top to bottom without overlaps")
       -- (1.9.1) the weekly picker opens under the switch, never over it
       win.weeklyPicker:Open()
-      local _, _, _, pkT = rect(win.weeklyPicker.panel)
+      local _, pkB, _, pkT = rect(win.weeklyPicker.panel)
+      local nChoices = #T:WeeklyChoices()
       win.weeklyPicker.panel:Hide()
       ck(pkT < swB, "the weekly picker starts under the switch: " .. tostring(pkT) .. " " .. tostring(swB))
+      -- (1.9.1 merge) with four choices it ends over the Weekly Commissions heading, never through it
+      if win.commPanel and nChoices <= 4 then
+        local _, _, _, cnT = rect(win.commPanel.name)
+        ck(pkB >= cnT, "the weekly picker ends over the Weekly Commissions heading: " .. tostring(pkB) .. " " .. tostring(cnT))
+      end
       -- (1.9.1) the Faire side's pages start under the switch (the view itself fills the page, under it)
       local _, _, _, tt = rect(v.pages.table)
       ck(tt <= swB, "the Faire side's pages start under the switch")

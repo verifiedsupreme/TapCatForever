@@ -1299,11 +1299,13 @@ function TCF:CreateWindow()
   -- (1.7.17) the Weekly Commissions (UI_Commissions.lua)
   local commPanel = TCF.UI.CommissionPanel and TCF.UI.CommissionPanel(qs, win)
   if commPanel then commPanel:ClearAllPoints(); commPanel:SetPoint("TOP", 0, -368) end
+  win.commPanel = commPanel
   local weeklyAll = 0   -- (1.9.1) every tier of a weekly, added up
   for _, t in ipairs(TCF.WEEKLY_TIERS or {}) do weeklyAll = weeklyAll + t.coins end
   local qHelp = Text(qs, "GameFontDisableSmall", nil, "LEFT"); qHelp:SetPoint("BOTTOMLEFT", 16, 12); qHelp:SetWidth(500)
   if picker then picker.help = qHelp end
-  qHelp:SetText("Daily Quests are your main daily source of TapCoins and Prize Tickets. One of the three always fills while your cat fights in Adventure, and finished quests are paid out for you at the daily reset (claim deliveries yourself). Each week you pick one weekly quest with three tiers, worth up to " .. TCF.Commas(weeklyAll) .. " TapCoins. Spend your tickets on the Darkmoon Faire side.")
+  -- (1.9.1 merge: kept to about four lines, so it stays clear of the Weekly Commissions above it)
+  qHelp:SetText("Daily Quests are your main source of TapCoins and Prize Tickets. One always fills while your cat fights, and finished quests pay out at the daily reset (claim deliveries yourself). Each week, pick one weekly quest with three tiers, worth up to " .. TCF.Commas(weeklyAll) .. " TapCoins. Spend tickets on the Darkmoon Faire side.")
 
   function win:RefreshQuests()
     TCF:EnsureQuests()
