@@ -921,7 +921,7 @@ function UM.HowText(i)
     local sv = UM.v and UM.v.m and UM.v.m.sv
     local st = sv and MN.TownStage(sv) or 1
     local t = MN.TOWN[st]
-    local head = "All your cats share the camp and hand in parts of builds. As it grows into a town, every cat's professions earn more Trade Gold, "
+    local head = "All your cats share the camp and its builds. As it grows into a town, every cat's professions earn more Trade Gold, "
     if st <= 1 then return head .. string.format("from +%d%% for a Hamlet to +%d%% for a Deep City.", MN.TOWN[2].bonus, MN.TOWN[#MN.TOWN].bonus) end
     return head .. string.format("up to +%d%%. Your %s gives +%d%% now.", MN.TOWN[#MN.TOWN].bonus, t.name, t.bonus)
   end
