@@ -128,6 +128,87 @@ MN.Miner.Give = function(self, key, n, r, c)
   end
   return give(self, key, n, r, c)
 end
+-- (1.9.1, M4) Trade Gold and the diggers. The cat's spots earn its income (the floor, MN.SELL_FLOOR a second, for the bot's
+-- new cat) while it plays and while it is away (O.away hours after every O.session active hours; none by default); the
+-- builds and upgrades take their Trade Gold from it (paid when the last goods are in), and so do the diggers. The game's
+-- clock (TCF.ProfNow, which the diggers count by) is the bot's: its active time plus the time away.
+S.away, S.goldT, S.digTaken, S.digSecs, S.digSecsR, S.digSpent, S.digLog, S.digN = 0, 0, 0, 0, 0, 0, {}, {}
+local EPOCH = 1700000000
+T.ProfNow = function() return EPOCH + S.clock + S.away end
+local function credit()
+  local now = S.clock + S.away
+  local dt = now - S.goldT
+  if dt > 0 then
+    local st = T:ProfState()
+    st.gold = st.gold + dt * T:MineIncomeNow()
+    S.goldT = now
+  end
+end
+local handIn = T.MineHandIn
+T.MineHandIn = function(self, pkey) credit(); return handIn(self, pkey) end
+-- the cat has the Trade Gold a project takes now (the bot does not go up to hand in what it cannot finish)
+local function goldReady(pkey)
+  local def = pkey and MN.PROJECTS[pkey]
+  if not def then return true end
+  credit()
+  return T:ProfState().gold >= T:MineProjectGold(sv, def)
+end
+local DIGON = O.diggers ~= false
+-- the Trade Gold the next goal and every upgrade line's next rank take: the diggers get only what is over it
+local function goldReserve()
+  local r = 0
+  local _, _, _, _, pkey = MN.NextGoal(sv)
+  local def = pkey and MN.PROJECTS[pkey]
+  if def then r = r + T:MineProjectGold(sv, def) end
+  for _, u in ipairs(MN.UPGRADES) do
+    local pk = u.pkeys[MN.RankOf(sv, u.key) + 1]
+    if pk then r = r + T:MineProjectGold(sv, MN.PROJECTS[pk]) end
+  end
+  return r
+end
+-- their layer: the one where the crew digs the most of what the goal is short of (the deepest allowed when nothing is)
+local function digLayerFor(want)
+  local top = MN.DigMaxLayer(sv)
+  local best, bL = 0, nil
+  for L = 1, top do
+    local y = MN.DigYield(L)
+    if y then
+      local v = 0
+      for _, g in ipairs(y.list) do if want and (want[g[1]] or 0) > 0 then v = v + g[2] end end
+      v = v * MN.DigRate(sv, L)
+      if v > best then best, bL = v, L end
+    end
+  end
+  return bL
+end
+-- at Gilly's (a camp visit): take the haul, buy what the Trade Gold over the reserve pays for (the cheapest first, as an
+-- idle player does), and send them where the goal's goods are
+local function diggers()
+  if not DIGON then return end
+  credit()
+  T:MineDiggersUpdate()
+  local d = sv.dig
+  if d then
+    for key, n in pairs(d.haul) do
+      S.digSecs = S.digSecs + MN.SellSecs(key, sv.up.pick) * n
+      S.digSecsR = S.digSecsR + refinedSecs(key, sv.up.pick) * n
+      S.digN[key] = (S.digN[key] or 0) + n
+    end
+  end
+  S.digTaken = S.digTaken + T:MineDigTake()
+  for _ = 1, 30 do
+    local best, bk = math.huge, nil
+    for _, k in ipairs(MN.DIG_KINDS) do
+      local g, _, why = T:MineDigCost(k, sv)
+      if not why and g < best then best, bk = g, k end
+    end
+    if not bk or T:ProfState().gold - best < goldReserve() then break end
+    if not T:MineDigBuy(bk) then break end
+    S.digSpent = S.digSpent + best
+    S.digLog[#S.digLog + 1] = { S.clock, bk, MN.DigRank(sv, bk) }
+  end
+  if MN.DigRank(sv, "hire") > 0 then T:MineDigSetLayer(digLayerFor(S.want)) end
+end
 -- (v2, step 6) each Layer Mastery rank, timed (the waits between things finishing count them)
 S.mastery, S.masteryInfo = {}, {}
 local mastered = MN.Miner.Mastered
@@ -816,6 +897,7 @@ local function campVisit(pkey, steps)
     t = t + O.click
   end
   t = t + stopKit()
+  diggers()
   S.clock, S.camp = S.clock + t, S.camp + t
   return done
 end
@@ -831,7 +913,7 @@ local function upgradeNext()
         local vb = copyBag()
         if cost then expand(cost, vb, gkey) end
         local short = expand(MN.ProjectCost(sv, def), vb, pkey)
-        if empty(short) then
+        if empty(short) and goldReady(pkey) then
           local _, steps = expand(MN.ProjectCost(sv, def), copyBag(), pkey)
           return pkey, steps
         end
@@ -847,7 +929,7 @@ local function doUpgrades(visiting)
     for _, st in ipairs(steps) do if T:MineRefine(st[1], st[2]) > 0 then S.clock = S.clock + O.click; S.camp = S.camp + O.click end end
     local _, d = T:MineHandIn(pkey)
     S.clock = S.clock + O.click; S.camp = S.camp + O.click
-    if d then note("upgrade " .. pkey) else return end
+    if d then note("upgrade " .. pkey) else return visiting end
   end
   return visiting
 end
@@ -881,6 +963,12 @@ function SIM_RUN()
   S.idle = 0
   while S.clock < limit do
     iter = iter + 1
+    -- (1.9.1, M4) away: O.away hours after every O.session active hours (the cat's spots and the diggers work on)
+    if (O.away or 0) > 0 and S.clock >= (S.nextAway or (O.session or 1) * 3600) then
+      S.nextAway = (S.nextAway or (O.session or 1) * 3600) + (O.session or 1) * 3600
+      T:MineDiggersUpdate()
+      S.away = S.away + O.away * 3600
+    end
     if idleF > 0 then
       local d = S.clock - lastC
       S.clock, S.idle = S.clock + d * idleF, S.idle + d * idleF
@@ -890,7 +978,7 @@ function SIM_RUN()
       name, pkey, short, steps = think()
       lastThink = S.clock
       if not name then note("everything built"); break end
-      if empty(short) then
+      if empty(short) and goldReady(pkey) then
         local from = { m.r, m.c }
         local done = campVisit(pkey, steps)
         if done then note("built " .. name) end
@@ -967,6 +1055,9 @@ function SIM_RUN()
   end
   note("end")
   S.blocksDug = sv.stats.blocks
+  if DIGON then T:MineDiggersUpdate() end
+  S.digBlocks = sv.dig and sv.dig.blocks or 0
+  S.goldPaid = sv.stats.goldPaid or 0
   return S
 end
 
@@ -1020,13 +1111,14 @@ def lua_table_to_dict(t):
     return {k: lua_table_to_dict(t[k]) for k in keys}
 
 
-def new_bot(seed, cls, overhead=25, click=3, hours=40, trace=False, lua=None, player=1.0, skip=None, nocurios=False, stars=True, stops=True, stay=600):
+def new_bot(seed, cls, overhead=25, click=3, hours=40, trace=False, lua=None, player=1.0, skip=None, nocurios=False, stars=True, stops=True, stay=600,
+            diggers=True, away=0, session=1):
     """A fresh addon (or the given one) with the bot loaded: lua.globals().SIM_RUN() / SIM_SELL(...).
     skip: the bot's skip rule (times the swings of the layer's own pick; 1e9 digs whatever it sees)."""
     lua = lua or H.load_addon()
     lua.execute("math.randomseed(%d)" % seed)
     o = {"seed": seed, "class": cls, "overhead": overhead, "click": click, "hours": hours, "player": player, "nocurios": nocurios,
-         "stars": stars, "stops": stops, "stay": stay,
+         "stars": stars, "stops": stops, "stay": stay, "diggers": diggers, "away": away, "session": session,
          "trace": trace, "debugFrom": float(os.environ.get("MINE_SIM_DEBUG", 0)) * 3600 or None}
     if skip is not None:
         o["skip"] = skip
@@ -1042,7 +1134,8 @@ PICKS = ["Old Kobold Pick", "Miner's Pick", "Tunneler's Pick", "Dwarven Pick", "
 
 def progression(seed, cls, args):
     lua = new_bot(seed, cls, args["overhead"], args["click"], args["hours"], args["trace"], player=args["player"], nocurios=args.get("nocurios", False),
-                  stars=not args.get("nostars"), stops=not args.get("nostops"), stay=args.get("stay", 600))
+                  stars=not args.get("nostars"), stops=not args.get("nostops"), stay=args.get("stay", 600),
+                  diggers=not args.get("nodiggers"), away=args.get("away", 0), session=args.get("session", 1))
     t0 = time.time()
     S = lua.globals().SIM_RUN()
     log = [lua_table_to_dict(S.log[i]) for i in range(1, len(S.log) + 1)]
@@ -1054,6 +1147,9 @@ def progression(seed, cls, args):
            "stopsPlaced": S.stopsPlaced or 0, "rides": S.rides or 0,
            "pickNames": {i: lua.eval("TapCatForever.MINE.Pick(%d).name" % i) for i in range(1, 40)},
            "curios": [S.curios[i] for i in range(1, len(S.curios) + 1)], "newCurios": S.newCurios,
+           "away": S.away or 0, "digBlocks": S.digBlocks or 0, "digTaken": S.digTaken or 0, "digSecs": S.digSecs or 0, "digSecsR": S.digSecsR or 0,
+           "digSpent": S.digSpent or 0, "goldPaid": S.goldPaid or 0,
+           "digLog": [(S.digLog[i][1], S.digLog[i][2], S.digLog[i][3]) for i in range(1, len(S.digLog) + 1)],
            "stuck": S.stuck or 0, "watchdog": S.watchdog or 0, "stalls": S.stalls or 0, "miss": S.miss or 0, "nopath": S.noPath or 0, "spotint": S.spotInt or 0, "fail": S.fail or 0}
     return res
 
@@ -1084,6 +1180,9 @@ def main():
         elif a == "--nostars": args["nostars"] = True
         elif a == "--nostops": args["nostops"] = True
         elif a == "--stay": args["stay"] = float(argv[i + 1]); i += 1
+        elif a == "--nodiggers": args["nodiggers"] = True
+        elif a == "--away": args["away"] = float(argv[i + 1]); i += 1
+        elif a == "--session": args["session"] = float(argv[i + 1]); i += 1
         elif a == "--json": args["json"] = argv[i + 1]; i += 1
         elif a == "--report": args["report"] = argv[i + 1].split(","); i += 1
         elif a == "--picks": args["picks"] = tuple(int(x) for x in argv[i + 1].split("-")); i += 1
@@ -1124,6 +1223,15 @@ def main():
             print("   %s  day %3d  %-40s%s" % (fmt_t(t), int(t // day) + 1, e["what"], seg))
             prev = e
         print("   the dug goods sell for %.2f x the cat's income per active second, on average" % (r["secs"] / max(1, r["clock"])))
+        if not args.get("nodiggers"):
+            dl = r["digLog"]
+            hires = [t for t, k, n in dl if k == "hire"]
+            print("   diggers: %d upgrades bought (%s); hired: %s" % (len(dl), ", ".join("%s %d" % (k, sum(1 for x in dl if x[1] == k)) for k in ("hire", "speed", "cart", "deep")),
+                  ", ".join(fmt_t(t).strip() for t in hires)))
+            print("   diggers dug %.0f blocks (the cat %d, %.0f%% more), hauled %d goods; their haul sells for %.3f x income per active second (%.3f smelted);"
+                  " %.1f hours away; Trade Gold paid: builds and upgrades %.0f, diggers %.0f" % (
+                      r["digBlocks"], r["blocks"], 100 * r["digBlocks"] / max(1, r["blocks"]), r["digTaken"], r["digSecs"] / max(1, r["clock"]),
+                      r["digSecsR"] / max(1, r["clock"]), r["away"] / 3600, r["goldPaid"] - r["digSpent"], r["digSpent"]))
     if args.get("json"):
         import json
         json.dump(results, open(args["json"], "w"))
