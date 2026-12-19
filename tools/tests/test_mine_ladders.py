@@ -97,7 +97,14 @@ def check(seed, load_addon):
       ck(T:MineLadders() == 50, "each cat its own")
 
       ------------------------------------------------ 3. climbing takes one a cell; out: made by itself, or stops
+      -- (M8 review) a column solid from the grass down to row 11: a natural open cell in it stops a held climb (seed 277415450
+      -- has an open cave at rows 5 and 6 of column 20), as the later climbs here already choose
       local C = 20
+      local function solidUp(cc)
+        for rr = 1, 11 do if not MN.Diggable(cl:Cell(rr, cc)) then return false end end
+        return MN.Solid(cl:Cell(13, cc))
+      end
+      while not solidUp(C) do C = C + 1 end
       dig(12, C)
       for c = 7, C do dig(12, c) end
       m:Teleport(12, C)
