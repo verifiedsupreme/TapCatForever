@@ -376,6 +376,27 @@ Pick Ladder tabs moved here.
   Sell, Picks and upgrades (early and late), Your pick and What the mine gives pages, the moved card, the camp card and the
   Bag's Mine tab.
 
+### Finishing M3 (after the first pass was cut off)
+- Checked against the milestone: every part was in (her stall and purse, the card's four pages, the Bag's Sell at Gilly's, the
+  instant trip behind the fade for Go up, Back to the face, the rides and Go to..., buildings from any depth, the moved card,
+  compact layouts, the boosts). What was added:
+- **A real 1.9.0 save.** `tools/tests/fixtures/mine_190_save.lua` is a mine saved by the released 1.9.0 code (made with
+  `tools/tests/make_mine_190_save.py` from `git archive v1.7.17`): a shaft with ladders, a tunnel at row 26 with a Kobold Candle
+  and an Iron Lantern, the Clay Furnace and the Kiln built, part of the Mason's Bench and of the Miner's Pick handed in, the
+  Whetstone at rank 1, a Lamp Post set out, a Keep of 50 Clay, the face noted by Go to camp. `test_mine_gilly.py` loads it
+  into today's code: everything is kept, the moved card shows once (the other tips kept), Go up on it opens her Picks page
+  counting the 120 Rough Stone and 37 Bronze Bars 1.9.0 handed in, her Sell page keeps the 50 Clay, the Lamp Post stands past
+  her stall, and Back to the face goes to where 1.9.0 left the cat.
+- **The layer's plate and the hint step aside under a card.** The plate top left of the playfield ("The camp. Below: Elwynn
+  Topsoil (row 0)") showed faintly through her card and the camp card, behind the card's title. It hides while either card is
+  open (`UM.PlateFollow`), and the hint under the playfield says nothing while her card is open, as for the camp card.
+- **A seed-proof backdrop test.** The full harness failed on seed 223713850 in `test_mine_backdrop.py` (M1): the decor check
+  counted a timber frame in a natural cave beside its test tunnel. The tunnel is now dug in rock packed solid first, as the
+  light tests do. The game was right; only the test depended on the world.
+- Looked at again, normal and compact: every page of her card, the moved card, the camp card, the surface, the fade and the
+  Bag's Mine tab. Lines that wrap in the pictures (the header's "The Fargodeep Claim", the Bag's long Used for lines, the Forge
+  Stars line) are the renderer's wider stand-in font; they were the same in 1.9.0 and measure inside their room.
+
 ## For players (1.9.1 What's new)
 
 - **The mine's background moves with you now.** Walk left or right and the far hills over Elwynn drift slowly behind
