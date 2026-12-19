@@ -264,7 +264,7 @@ function TCF:CreateCommissionWindow()
       else
         tt:AddLine(e.name, 1, 0.82, 0)
         tt:AddLine(e.desc, 1, 1, 1, true)
-        tt:AddLine("Show it by clicking your cat's title in the main window.", 0.8, 0.8, 0.8, true)
+        tt:AddLine("Show it with Change by your cat's title in the main window.", 0.8, 0.8, 0.8, true)
       end
     end)
     r.entry = e

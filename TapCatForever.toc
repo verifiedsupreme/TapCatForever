@@ -89,6 +89,7 @@ Cooking.lua
 Alchemy.lua
 Workshop.lua
 ProfDepth.lua
+Titles.lua
 GuildMarks.lua
 ProfSets.lua
 Bag.lua
@@ -185,6 +186,7 @@ UI_MineBag.lua
 UI_Leaderboard.lua
 UI_Casino.lua
 UI_Window.lua
+UI_Titles.lua
 Compendium.lua
 AdventureSources.lua
 Feedback.lua

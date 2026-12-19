@@ -674,13 +674,49 @@ local function countsText(list)
   end
   return "Only the quest you pick counts, from the moment you pick it"
 end
+-- (1.9.1) the tiers' texts: a tier's goal ("50,000 taps", "a crate") and what it pays as icons
+local function tierGoal(counter, unit, unitName, k, g)
+  if TCF.QUEST_DELIVERY and TCF.QUEST_DELIVERY[counter] then return k == 1 and "a crate" or "a half crate" end
+  local word = TCF.WEEKLY_UNIT_WORD and TCF.WEEKLY_UNIT_WORD[counter] or unitName or ""
+  unit = tonumber(unit)
+  return TCF.Commas(unit and floor(g / unit) or g) .. (word ~= "" and (" " .. word) or "")
+end
+local function payIcons(pay)
+  local s = "+" .. TCF.Commas(pay.coins or 0)
+  if (pay.tickets or 0) > 0 then
+    s = s .. string.format("  |T%s:12:12|t%d", TCF.Icon(TCF.FAIRE and TCF.FAIRE.TICKET_ICON or "INV_Misc_Ticket_Darkmoon_01"), pay.tickets)
+  end
+  local ch = pay.chest and TCF.CHEST_BY_KEY[pay.chest]
+  if ch then s = s .. "  |T" .. TCF.Icon(ch.icon) .. ":12:12|t" end
+  return s
+end
+local function payWords(pay)
+  local parts = { TCF.Commas(pay.coins or 0) .. " TapCoins" }
+  if (pay.tickets or 0) > 0 then parts[#parts + 1] = TCF.Commas(pay.tickets) .. " Prize Tickets" end
+  local ch = pay.chest and TCF.CHEST_BY_KEY[pay.chest]
+  if ch then parts[#parts + 1] = TCF.WithArticle(ch.name) end
+  if #parts == 1 then return parts[1] end
+  return table.concat(parts, ", ", 1, #parts - 1) .. " and " .. parts[#parts]
+end
+-- everything a weekly's tiers pay, added up
+local function payTotal(pays)
+  local c, t, n = 0, 0, 0
+  for _, p in ipairs(pays) do c = c + (p.coins or 0); t = t + (p.tickets or 0); if p.chest then n = n + 1 end end
+  return c, t, n
+end
+TCF.UI.WeeklyTierGoal, TCF.UI.WeeklyPayWords = tierGoal, payWords
+
 function TCF.UI.WeeklyPicker(qp, row)
   local U = TCF.UI
   local Text, Button = U.Text, U.Button
   local MAXC = 6
-  -- (1.9.1: as wide as the switch above it, 536, so the Quests side's headings don't show at its sides)
-  local panel = U.Panel(qp, 536, 380, 0.97)
-  panel:SetPoint("TOP", 0, -40)
+  local NT = #TCF.WEEKLY_TIERS
+  -- (1.9.1: as wide as the switch above it, 536, so the Quests side's headings don't show at its sides; each
+  -- choice shows its three tiers, so the rows are taller and the panel too)
+  local ROW_H, ROW_GAP, TOP = 58, 61, 82
+  local panel = U.Panel(qp, 536, TOP + 4 * ROW_GAP + 10, 0.97)
+  -- (1.9.1 merge) just under the Night Fair's switch (238 x 26 at y 15, its bottom at 41), with a little gap
+  panel:SetPoint("TOP", 0, -44)
   if panel.SetFrameLevel and qp.GetFrameLevel then panel:SetFrameLevel((qp:GetFrameLevel() or 1) + 20) end
   if panel.SetBackdropBorderColor then panel:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 1) end
   panel:EnableMouse(true)
@@ -691,14 +727,20 @@ function TCF.UI.WeeklyPicker(qp, row)
   close:SetPoint("TOPRIGHT", -24, -10)
   local opts = {}
   for k = 1, MAXC do
-    local o = U.Panel(panel, 484, 46, 0.85)
-    o:SetPoint("TOP", 0, -78 - (k - 1) * 50)
-    o.icon = o:CreateTexture(nil, "ARTWORK"); o.icon:SetSize(34, 34); o.icon:SetPoint("LEFT", 8, 0)
-    o.name = Text(o, "GameFontNormal", nil, "LEFT"); o.name:SetPoint("TOPLEFT", o.icon, "TOPRIGHT", 8, -1)
-    -- (the goal line has the whole width up to the Pick button: what it pays sits on the name's line)
-    o.goal = Text(o, "GameFontHighlightSmall", nil, "LEFT"); o.goal:SetPoint("BOTTOMLEFT", o.icon, "BOTTOMRIGHT", 8, 1)
-    o.goal:SetWidth(340)
-    if o.goal.SetWordWrap then o.goal:SetWordWrap(false) end
+    local o = U.Panel(panel, 484, ROW_H, 0.85)
+    o:SetPoint("TOP", 0, -TOP - (k - 1) * ROW_GAP)
+    o.icon = o:CreateTexture(nil, "ARTWORK"); o.icon:SetSize(34, 34); o.icon:SetPoint("TOPLEFT", 8, -8)
+    o.name = Text(o, "GameFontNormal", nil, "LEFT"); o.name:SetPoint("TOPLEFT", 50, -6)
+    -- (1.9.1) the three tiers side by side under the name, the whole width: the goal, then what it pays
+    o.tiers = {}
+    for t = 1, NT do
+      local x = 50 + (t - 1) * 144
+      local g = Text(o, "GameFontHighlightSmall", nil, "LEFT"); g:SetPoint("TOPLEFT", x, -23); g:SetWidth(140)
+      local pz = Text(o, "GameFontHighlightSmall", nil, "LEFT"); pz:SetPoint("TOPLEFT", x, -38); pz:SetWidth(140)
+      for _, fs in ipairs({ g, pz }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
+      if pz.SetTextColor then pz:SetTextColor(1, 0.82, 0) end
+      o.tiers[t] = { goal = g, pay = pz }
+    end
     o.pick = Button(o, "Pick", 70, 22, function()
       local tpl = o.tpl
       if not tpl then return end
@@ -709,14 +751,17 @@ function TCF.UI.WeeklyPicker(qp, row)
         if ok then panel:Hide() elseif why then TCF:Notice(why, "why") end
       end)
     end)
-    o.pick:SetPoint("RIGHT", -8, 0)
-    o.pays = Text(o, "GameFontHighlightSmall", nil, "RIGHT"); o.pays:SetPoint("TOPRIGHT", o, "TOPRIGHT", -86, -7)
-    -- the whole story on hover: the goal, about how long it takes, and why it can't be picked now
+    o.pick:SetPoint("TOPRIGHT", -8, -4)
+    if o.pick.SetHeight then o.pick:SetHeight(18) end
+    o.pays = Text(o, "GameFontHighlightSmall", nil, "RIGHT"); o.pays:SetPoint("TOPRIGHT", o, "TOPRIGHT", -86, -8)
+    -- the whole story on hover: every tier with its pay, about how long, and why it can't be picked now
     U.Tip(o, function(tt)
       if not o.tpl then return end
       tt:AddLine(o.tpl[1], 1, 0.82, 0)
       tt:AddLine(o.goalText or "", 1, 1, 1, true)
-      if o.effort then tt:AddLine("That takes " .. o.effort .. ".", 0.8, 0.8, 0.8, true) end
+      for t, line in ipairs(o.tierLines or {}) do tt:AddLine(line, t == 1 and 1 or 0.85, t == 1 and 1 or 0.85, t == 1 and 1 or 0.85, true) end
+      tt:AddLine(o.deliver and "Claim each crate when it is packed." or "Claim each tier when you reach it. One you leave is paid at the weekly reset.", 0.8, 0.8, 0.8, true)
+      if o.effort then tt:AddLine("For a casual week, " .. o.effort .. ".", 0.8, 0.8, 0.8, true) end
       if o.deliver then tt:AddLine(DELIVER_LINE, 1, 0.7, 0.4, true) end
       if o.block then tt:AddLine(o.block, 1, 0.4, 0.4, true) end
     end)
@@ -725,19 +770,21 @@ function TCF.UI.WeeklyPicker(qp, row)
   end
 
   local p = { panel = panel }
-  -- what a weekly pays, as the row and the panel show it
+  -- what a weekly pays in all, as the row shows it before a pick
   local function paysText()
-    local tk = TCF.FAIRE and TCF.FAIRE.WEEKLY_TICKETS or 0
-    return string.format("%s  |T%s:14:14|t%d  |T%s:14:14|t", TCF.Commas(TCF.WEEKLY_QUEST_COINS),
-      TCF.Icon(TCF.FAIRE and TCF.FAIRE.TICKET_ICON or "INV_Misc_Ticket_Darkmoon_01"), tk, TCF.Icon(TCF.CHEST_BY_KEY.strong.icon))
+    local c, t = payTotal(TCF.WEEKLY_TIERS)
+    return string.format("up to %s  |T%s:14:14|t%d", TCF.Commas(c),
+      TCF.Icon(TCF.FAIRE and TCF.FAIRE.TICKET_ICON or "INV_Misc_Ticket_Darkmoon_01"), t)
   end
   function p:Refresh()
     local list = TCF:WeeklyChoices()
-    local tk = TCF.FAIRE and TCF.FAIRE.WEEKLY_TICKETS or 0
     local q = TCF.db.quests
     local wleft = max(0, TCF.QuestWeekEnd(q and q.week) - (TCF.ProfNow and TCF.ProfNow() or time()))
-    sub:SetText(string.format("Each pays %s TapCoins, an Adventurer's Strongbox and %d Prize Tickets, once for your account. %s, and it stays until the weekly reset. %dd %dh left this week.",
-      TCF.Commas(TCF.WEEKLY_QUEST_COINS), tk, countsText(list), floor(wleft / 86400), floor(wleft % 86400 / 3600)))
+    -- (as tall as its choices: four, or five with the mine's)
+    panel:SetHeight(TOP + max(4, min(MAXC, #list)) * ROW_GAP + 10)
+    local c, t, n = payTotal(TCF.WEEKLY_TIERS)
+    sub:SetText(string.format("Each quest has %d tiers and pays at every tier you reach: up to %s TapCoins, %d Prize Tickets and %d chests, once for your account. %s. %dd %dh left this week.",
+      NT, TCF.Commas(c), t, n, countsText(list), floor(wleft / 86400), floor(wleft % 86400 / 3600)))
     for k, o in ipairs(opts) do
       local tpl = list[k]
       o.tpl = tpl
@@ -751,16 +798,16 @@ function TCF.UI.WeeklyPicker(qp, row)
         o.icon:SetTexture(TCF.Icon(tpl[6]))
         o.icon:SetDesaturated(o.block and true or false)
         o.name:SetText(tpl[1])
-        if o.block then
-          o.goal:SetText(o.goalText .. " |cffff6060(not enough days left)|r")
-        elseif o.effort and not o.deliver then
-          o.goal:SetText(o.goalText .. " |cffaaaaaa(" .. o.effort .. ")|r")
-        else
-          -- (a delivery's goal names its goods, which take the whole line; the tooltip says how long)
-          o.goal:SetText(o.goalText)
+        o.tierLines = {}
+        for t2, cell in ipairs(o.tiers) do
+          local pay = preview.pay and preview.pay[t2] or TCF.WEEKLY_TIERS[t2]
+          local goal = tierGoal(tpl[3], preview.unit, preview.unitName, t2, preview.goals and preview.goals[t2] or 0)
+          cell.goal:SetText(string.format("|cffaaaaaaTier %d:|r %s", t2, goal))
+          cell.pay:SetText(payIcons(pay))
+          o.tierLines[t2] = string.format("Tier %d: %s. Pays %s.", t2, goal, payWords(pay))
         end
+        o.pays:SetText(o.block and "|cffff6060not enough days left|r" or "")
         o.pick:SetEnabled(not o.block)
-        o.pays:SetText(paysText())
         o:Show()
       else
         o:Hide()
@@ -768,34 +815,109 @@ function TCF.UI.WeeklyPicker(qp, row)
     end
   end
   function p:Open() self:Refresh(); panel:Show() end
+  -- the Quests side's help line at the page's foot hides under the panel (p.help, set by UI.lua)
+  panel:SetScript("OnShow", function() if p.help then p.help:Hide() end end)
+  panel:SetScript("OnHide", function() if p.help then p.help:Show() end end)
+  -- (1.9.1) the weekly row's bar: a third for each tier, a gold mark where each tier is reached
+  row.bar:SetWidth(300)
+  -- (gold notches just above and below the bar, and a faint line through it under the bar's text)
+  local marks = {}
+  for t = 1, NT - 1 do
+    local x = 300 * t / NT
+    local up = row.bar:CreateTexture(nil, "OVERLAY"); up:SetSize(2, 5); up:SetColorTexture(1, 0.82, 0, 1)
+    up:SetPoint("BOTTOM", row.bar, "TOPLEFT", x, 0)
+    local dn = row.bar:CreateTexture(nil, "OVERLAY"); dn:SetSize(2, 5); dn:SetColorTexture(1, 0.82, 0, 1)
+    dn:SetPoint("TOP", row.bar, "BOTTOMLEFT", x, 0)
+    local mid = row.bar:CreateTexture(nil, "ARTWORK", nil, 7); mid:SetSize(1, 12); mid:SetColorTexture(1, 0.82, 0, 0.45)
+    mid:SetPoint("CENTER", row.bar, "LEFT", x, 0)
+    for _, m in ipairs({ up, dn, mid }) do m:Hide(); marks[#marks + 1] = m end
+  end
+  row.tierMarks = marks
+  -- (the pay and its chest icons stay on one line, also in the narrow compact row)
+  if row.reward.SetWordWrap then row.reward:SetWordWrap(false) end
+  local function showMarks(on) for _, m in ipairs(marks) do m:SetShown(on) end end
   -- the weekly row while nothing is picked
   function p:ShowRow()
     row.quest = nil
     row:Show()
+    showMarks(false)
     row.icon:SetTexture(TCF.Icon("INV_Misc_QuestionMark")); row.icon:SetDesaturated(false)
     row.name:SetText("Weekly quest: pick one")
     row.desc:SetText("Choose this week's quest. Nothing counts until you pick.")
     row.bar:SetMinMaxValues(0, 1); row.bar:SetValue(0)
-    row.barText:SetText(#TCF:WeeklyChoices() .. " to choose from")
+    row.barText:SetText(#TCF:WeeklyChoices() .. " to choose from, 3 tiers each")
     row.reward:SetText(paysText())
     row.claim:SetEnabled(true)
     row.claim:SetText("Choose")
   end
-  -- the picked quest on hover: its goal, and whether the reset pays it
+  -- (1.9.1) a picked weekly with tiers on the row (UI.lua's RefreshQuests has set it up as any quest first):
+  -- "Tier 2 of 3: 61,240 / 100,000 taps", the bar in thirds, Claim while a tier waits
+  function p:TierRow(quest)
+    local st = TCF.QuestTiered(quest) and TCF:WeeklyTierState(quest)
+    showMarks(st and true or false)
+    if not st then return end
+    row.bar:SetMinMaxValues(0, st.n); row.bar:SetValue(st.bar)
+    local ready = st.ready > 0
+    row.bar:SetStatusBarColor(ready and 0.2 or 0.15, ready and 0.8 or 0.45, ready and 0.2 or 0.9)
+    local text
+    if st.done >= st.n then
+      text = string.format("All %d tiers done", st.n)
+    elseif ready and not (TCF.QUEST_DELIVERY and TCF.QUEST_DELIVERY[quest.counter]) then
+      text = string.format("Tier %d of %d reached, claim it", st.done + st.ready, st.n)
+    elseif TCF.QUEST_DELIVERY and TCF.QUEST_DELIVERY[quest.counter] then
+      text = string.format("Tier %d of %d: %d / %d packed", st.work, st.n, st.prog, st.goal)
+    else
+      local unit = tonumber(quest.unit)
+      local word = TCF.WEEKLY_UNIT_WORD[quest.counter] or quest.unitName or ""
+      text = string.format("Tier %d of %d: %s / %s %s", st.work, st.n, TCF.Commas(unit and floor(st.prog / unit) or st.prog),
+        TCF.Commas(unit and floor(st.goal / unit) or st.goal), word)
+    end
+    row.barText:SetText(text)
+    -- what the Claim button pays now (every tier that waits), else the next tier's; all done: what it paid
+    local pays = {}
+    local from, to = st.done + 1, st.done + max(1, st.ready)
+    if st.done >= st.n then from, to = 1, st.n end
+    for t = from, to do
+      local pay = type(quest.pay) == "table" and quest.pay[t] or TCF.WEEKLY_TIERS[t]
+      if pay then pays[#pays + 1] = pay end
+    end
+    if #pays > 0 then
+      local c, tk = payTotal(pays)
+      local icons = ""
+      for _, pay in ipairs(pays) do
+        local ch = pay.chest and TCF.CHEST_BY_KEY[pay.chest]
+        if ch then icons = icons .. "  |T" .. TCF.Icon(ch.icon) .. ":14:14|t" end
+      end
+      row.reward:SetText(string.format("%s%s%s", U.coinStr(c, 13),
+        tk > 0 and string.format("  |T%s:14:14|t%d", TCF.Icon(TCF.FAIRE.TICKET_ICON), tk) or "", icons))
+    end
+    row.claim:SetEnabled(ready)
+    row.claim.on = ready   -- (kept where the tests can read it)
+    row.claim:SetText(st.done >= st.n and "Done" or (st.ready > 1 and string.format("Claim %d", st.ready) or "Claim"))
+  end
+  -- the picked quest on hover: its goal, its tiers, and whether the reset pays it
   U.Tip(row, function(tt)
     local q = row.quest
     if type(q) ~= "table" then
       tt:AddLine("Weekly quest", 1, 0.82, 0)
-      tt:AddLine("Pick one of this week's quests with the Choose button. " .. countsText() .. ".", 1, 1, 1, true)
+      tt:AddLine("Pick one of this week's quests with the Choose button. Each has 3 tiers and pays at every tier you reach. " .. countsText() .. ".", 1, 1, 1, true)
       return
     end
     tt:AddLine(tostring(q.name), 1, 0.82, 0)
     tt:AddLine(tostring(q.desc or ""), 1, 1, 1, true)
+    local st = TCF.QuestTiered(q) and TCF:WeeklyTierState(q)
+    if st then
+      for t = 1, st.n do
+        local pay = type(q.pay) == "table" and q.pay[t] or TCF.WEEKLY_TIERS[t]
+        local state = t <= st.done and "|cff20ff20claimed|r" or (t <= st.done + st.ready and "|cff20ff20ready|r") or "|cff999999to go|r"
+        tt:AddLine(string.format("Tier %d: %s, %s (%s)", t, tierGoal(q.counter, q.unit, q.unitName, t, q.goals[t]), payWords(pay or {}), state), 1, 1, 1, true)
+      end
+    end
     if q.claimed then return end
     if TCF.QUEST_DELIVERY and TCF.QUEST_DELIVERY[q.counter] then
       tt:AddLine(DELIVER_LINE, 1, 0.7, 0.4, true)
     else
-      tt:AddLine("Finished but not claimed at the weekly reset? It is paid out for you then.", 0.7, 0.7, 0.7, true)
+      tt:AddLine("A tier you reach but don't claim is paid out for you at the weekly reset.", 0.7, 0.7, 0.7, true)
     end
   end)
   if row.EnableMouse then row:EnableMouse(true) end

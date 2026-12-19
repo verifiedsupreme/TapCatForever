@@ -22,6 +22,9 @@ COUNTERS.ordersFilled = function(db)
   end
   return n
 end
+-- (1.9.1) Master Artisan's: the same work orders, at most TCF.ORDERS_WEEK_DAY_CAP a server day (Quests.lua
+-- TCF:QuestOrderTick, from TCF:FillOrder)
+COUNTERS.ordersWeek = function(db) return stat(db, "ordersWeek") end
 COUNTERS.crafted        = function(db) return stat(db, "crafted") end         -- Professions.lua TCF:Craft
 COUNTERS.fishCaught     = function(db) return stat(db, "fishCaught") end      -- Fishing.lua, reeled in by hand
 COUNTERS.herbsHarvested = function(db) return stat(db, "herbsHarvested") end  -- Herbalism.lua, plots picked by hand
@@ -39,14 +42,18 @@ local DAILY = {
   { "Kitchen Duty",     "Cook %s dish(es) by hand.",                    "dishesCooked",   { 5, 10 },    { 25, 45 },     "INV_Misc_Food_15" },
   { "Field Medic",      "Use %s bandage(s) in Adventure.",              "bandagesUsed",   { 15, 30 },   { 30, 50 },     "INV_Misc_Bandage_15" },
 }
--- (1.9.0) a weekly pays the flat TCF.WEEKLY_QUEST_COINS (Quests.lua), so its reward column is nil
+-- (1.9.0) a weekly's pay is the weekly tiers' (Quests.lua TCF.WEEKLY_TIERS), so its reward column is nil
+-- (1.9.1) three tiers: 20 / 40 / 75 work orders (1.9.0: 15), counted on ordersWeek: at most 12 a server day, since
+-- every crafting cat has its own board (3 orders, more with Guild Ties, a filled one back in 15 minutes) and a
+-- full bank could otherwise fill tier 1 in one sitting. The materials are what take the time: about 5 orders a
+-- play day reach tier 1 in 4 days, 7 a day tier 2 in 6, and tier 3 is 11 or 12 a day all week, two cats' boards.
 local WEEKLY = {
-  { "Master Artisan",   "Fill %s work orders this week.",               "ordersFilled",   { 15 },       nil,            "INV_Hammer_20" },
+  { "Master Artisan",   "Fill %s work orders this week.",               "ordersWeek",     { 20, 40, 75 }, nil,          "INV_Hammer_20" },
 }
 for _, t in ipairs(DAILY) do table.insert(TCF.QUEST_TEMPLATES.daily, t) end
 for _, t in ipairs(WEEKLY) do table.insert(TCF.QUEST_TEMPLATES.weekly, t) end
 TCF.TRADE_QUEST_DAILY, TCF.TRADE_QUEST_WEEKLY = DAILY, WEEKLY
-if TCF.WEEKLY_EFFORT then TCF.WEEKLY_EFFORT["Master Artisan"] = "about 4 days of orders" end
+if TCF.WEEKLY_EFFORT then TCF.WEEKLY_EFFORT["Master Artisan"] = "tier 1 is about 5 orders on 4 days" end
 
 -- does any of the account's cats pass test(self, class)? (with every profession call on that cat)
 local function anyCat(self, test)
@@ -67,6 +74,8 @@ end
 -- which profession counters can be quests right now (nil: always)
 TCF.QUEST_COUNTER_OPEN = {
   ordersFilled   = function(self) return anyCat(self, function() return true end) end,
+  -- (1.9.1) Master Artisan's day-capped count: open when work orders are
+  ordersWeek     = function(self) local f = TCF.QUEST_COUNTER_OPEN.ordersFilled; return not f or f(self) end,
   glints         = function(self) return anyCat(self, ownsSpot) end,
   herbsHarvested = function(self) return anyCat(self, learned("herbalism")) end,
   fishCaught     = function(self) return anyCat(self, learned("fishing")) end,
@@ -98,7 +107,7 @@ end
 if TCF.RegisterTestBoost then
   local R = TCF.RegisterTestBoost
   -- today's daily quests become trade quests (up to three your cats can do), and this week's weekly
-  -- quest becomes Master Artisan, so each one can be tried straight away
+  -- quest becomes Master Artisan (unless a tier of it is claimed), so each one can be tried straight away
   R("Trade Quests", "tqboard", "Trade quests up", function(self)
     if not self.EnsureQuests then return false end
     self:EnsureQuests()
@@ -111,7 +120,8 @@ if TCF.RegisterTestBoost then
       local tpl = table.remove(pool, math.random(#pool))
       q.daily[n] = testQuest(self, tpl, 1, "daily")
     end
-    q.weekly = { TCF.QuestMakeWeekly(WEEKLY[1], self.db) }
+    local w = q.weekly[1]
+    if not (type(w) == "table" and (w.claimed or (tonumber(w.tiersDone) or 0) > 0)) then q.weekly = { TCF.QuestMakeWeekly(WEEKLY[1], self.db) } end
     return true
   end)
   -- every open trade quest (daily and weekly) is done and ready to claim

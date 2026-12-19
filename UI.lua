@@ -987,7 +987,7 @@ function TCF:CreateWindow()
       local cd = TCF:CD(cl.key)
       local cs = TCF:CombatStats(cl.key)
       tt:AddLine(cl.name, cl.color[1], cl.color[2], cl.color[3])
-      tt:AddLine(string.format("Level %d %s", cd.level, TCF:GetTitle(cd.level)), 1, 1, 1)
+      tt:AddLine(string.format("Level %d %s", cd.level, TCF.ShownTitle and TCF:ShownTitle(cl.key) or TCF:GetTitle(cd.level)), 1, 1, 1)
       tt:AddLine(string.format("Power %d  (DPS %d, Health %d, item level %d)", cs.power, cs.dps, cs.hp, cs.ilvl), 0.8, 0.8, 0.8)
       if TCF:IsOnExpedition(cl.key) then tt:AddLine("Away on an expedition", 1, 0.6, 0.2) end
       tt:AddLine("Each class has its own level, gear, abilities and Adventure progress.", 0.7, 0.7, 0.7, true)
@@ -996,22 +996,22 @@ function TCF:CreateWindow()
   end
 
   local lvl = Text(left, "GameFontHighlight", nil, "LEFT"); lvl:SetPoint("TOPLEFT", 12, -362)
-  -- (1.7.0) click the title to show an earned one instead (ProfDepth.lua TCF:CycleTitle)
-  local titleBtn = CreateFrame("Button", nil, left)
-  titleBtn:SetPoint("TOPLEFT", lvl, "TOPLEFT", -2, 2); titleBtn:SetSize(300, 18)
-  titleBtn:SetScript("OnClick", function()
-    if TCF.CycleTitle and TCF:CycleTitle() then TCF:PlaySound("click"); win:Refresh() end
-  end)
-  Tip(titleBtn, function(tt)
+  -- (1.9.1) the title picker (UI_Titles.lua): the Change button after the title, and the title itself, open it
+  -- (1.7.0's click on the title cycled the earned titles, and few players found it)
+  local function openTitles() if TCF.OpenTitlePicker then TCF:OpenTitlePicker(); TCF:PlaySound("click") end end
+  local function titleTip(tt)
     tt:AddLine("Your cat's title", 1, 0.82, 0)
-    local list = TCF.EarnedTitles and TCF:EarnedTitles() or {}
-    if #list == 0 then
-      tt:AddLine("It grows with your cat's level. Earn more by reaching Grand Master in your crafting guild or completing a profession's legendary set.", 1, 1, 1, true)
-    else
-      tt:AddLine("Click to show another title: " .. table.concat(list, ", ") .. ", or your level title.", 1, 1, 1, true)
-    end
-  end)
+    tt:AddLine("Click to choose the title your cats show: your level title, or any title you have earned. The list also shows how to earn the rest.", 1, 1, 1, true)
+  end
+  local titleBtn = CreateFrame("Button", nil, left)
+  titleBtn:SetPoint("TOPLEFT", lvl, "TOPLEFT", -2, 2); titleBtn:SetPoint("BOTTOMRIGHT", lvl, "BOTTOMRIGHT", 2, -2)
+  titleBtn:SetScript("OnClick", openTitles)
+  Tip(titleBtn, titleTip)
   win.titleButton = titleBtn
+  local titleChange = Button(left, "Change", 60, 18, openTitles)
+  titleChange:SetPoint("LEFT", lvl, "RIGHT", 8, 0)
+  Tip(titleChange, titleTip)
+  win.titleChange = titleChange
   local xp = CreateFrame("StatusBar", nil, left)
   xp:SetSize(292, 14); xp:SetPoint("TOPLEFT", 12, -380)
   xp:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); xp:SetStatusBarColor(0.58, 0.0, 0.55)
@@ -1273,8 +1273,11 @@ function TCF:CreateWindow()
   -- (1.7.17) the Weekly Commissions (UI_Commissions.lua)
   local commPanel = TCF.UI.CommissionPanel and TCF.UI.CommissionPanel(qs, win)
   if commPanel then commPanel:ClearAllPoints(); commPanel:SetPoint("TOP", 0, -368) end
+  local weeklyAll = 0   -- (1.9.1) every tier of a weekly, added up
+  for _, t in ipairs(TCF.WEEKLY_TIERS or {}) do weeklyAll = weeklyAll + t.coins end
   local qHelp = Text(qs, "GameFontDisableSmall", nil, "LEFT"); qHelp:SetPoint("BOTTOMLEFT", 16, 12); qHelp:SetWidth(500)
-  qHelp:SetText("Daily Quests are your main daily source of TapCoins and Prize Tickets. One of the three always fills while your cat fights in Adventure, and finished quests are paid out for you at the daily reset (claim deliveries yourself). Each week you pick one weekly quest worth " .. TCF.Commas(TCF.WEEKLY_QUEST_COINS or 0) .. " TapCoins. Spend your tickets on the Darkmoon Faire side.")
+  if picker then picker.help = qHelp end
+  qHelp:SetText("Daily Quests are your main daily source of TapCoins and Prize Tickets. One of the three always fills while your cat fights in Adventure, and finished quests are paid out for you at the daily reset (claim deliveries yourself). Each week you pick one weekly quest with three tiers, worth up to " .. TCF.Commas(weeklyAll) .. " TapCoins. Spend your tickets on the Darkmoon Faire side.")
 
   function win:RefreshQuests()
     TCF:EnsureQuests()
@@ -1306,6 +1309,7 @@ function TCF:CreateWindow()
         r.claim:SetEnabled(done and not quest.claimed)
         r.claim:SetText(quest.claimed and "Done" or "Claim")
         if r.BountyUpdate then r:BountyUpdate(quest, prog) end
+        if i == 4 and picker and picker.TierRow then picker:TierRow(quest) end   -- (1.9.1) the weekly's tiers
       elseif i == 4 and picker then
         picker:ShowRow()
       else
@@ -1668,6 +1672,16 @@ function TCF:CreateWindow()
     bagGlow:SetShown(db.chestGlow and true or false)
     local cd = TCF:CD()
     lvl:SetText(string.format("Level %d  |cffbbbbbb%s|r", cd.level, TCF:GetTitle()))
+    -- (1.9.1) a long title steps down a font size, so the Change button after it stays in the column
+    local plain = string.format("Level %d  %s", cd.level, TCF:GetTitle())
+    local wlv = lvl.GetStringWidth and lvl:GetStringWidth()
+    wlv = tonumber(wlv)
+    if not wlv or wlv <= 0 then wlv = #plain * 6.5 end   -- (no measurement outside the game: about 6.5 a letter)
+    local small = wlv > 222 or (lvl.small and wlv > 185)
+    if small ~= lvl.small and lvl.SetFontObject then
+      lvl.small = small
+      lvl:SetFontObject(small and "GameFontHighlightSmall" or "GameFontHighlight")
+    end
     local need = TCF.XPForLevel(cd.level)
     xp:SetMinMaxValues(0, need); xp:SetValue(cd.xp)
     if TCF:IsMaxLevel() then xpText:SetText("Max level")   -- the cap: a full bar, no more XP
@@ -2025,14 +2039,14 @@ end
 -- Where each chest comes from (one short line in the Treasure Bag; the Shop's Bag tooltip
 -- lists CHEST_SOURCES).
 TCF.CHEST_BAG_TEXT = {
-  pouch = "before the Darkmoon Faire (it no longer drops). Trade them for Prize Tickets or Bundle them into Strongboxes", strong = "Weekly quest, levels, zone clears, every 5th Adventure drop, the Faire Week punch card",
-  heroic = "Every 20 levels, raid expeditions", dungeon = "Adventure dungeons, expeditions",
+  pouch = "before the Darkmoon Faire (it no longer drops). Trade them for Prize Tickets or Bundle them into Strongboxes", strong = "Weekly quest tiers 1 and 2, levels, zone clears, every 5th Adventure drop, the Faire Week punch card",
+  heroic = "Every 20 levels, the weekly quest's tier 3, raid expeditions", dungeon = "Adventure dungeons, expeditions",
   raid = "Real WoW raid bosses (each one once a week), Adventure raids, raid expeditions",
 }
 TCF.CHEST_SOURCES = {
   "Cat Treat Pouch: no longer drops or sells (Prize Tickets instead). Old ones still open, and Silas Darkmoon trades or bundles them.",
-  "Adventurer's Strongbox: weekly quest, the Faire Week punch card's 4th stamp, every 5 class levels, first clears of open-world zones in Adventure, every 5th drop on the Adventure fighting clock, dungeon expeditions.",
-  "Heroic Cache: every 20 class levels, raid expeditions.",
+  "Adventurer's Strongbox: the weekly quest's tiers 1 and 2, the Faire Week punch card's 4th stamp, every 5 class levels, first clears of open-world zones in Adventure, every 5th drop on the Adventure fighting clock, dungeon expeditions.",
+  "Heroic Cache: every 20 class levels, the weekly quest's tier 3, raid expeditions.",
   "Dungeon Chest: finishing a dungeon in Adventure (always the first time, then a chance on later clears that grows with dungeon fighting), dungeon expeditions. Never sold.",
   "Raider's Hoard: every raid boss you defeat in real WoW (once a week for each boss, on each character), raid bosses and first raid clears in Adventure, raid expeditions. Never sold.",
 }

@@ -334,7 +334,11 @@ local function parse(text)
       elseif code == "l" then
         if v == "0" or v == "1" then stats.joined = v == "1" end
       elseif code == "k" then
-        if #v <= 40 and v:find("^[%w_]+$") then stats.title = (v:gsub("_", " ")) end
+        -- (1.9.1) back to its own spelling when it is one of ours ("the Fortune Teller": "the Fortune-Teller")
+        if #v <= 40 and v:find("^[%w_]+$") then
+          local t = v:gsub("_", " ")
+          stats.title = TCF.TitleFromWire and TCF.TitleFromWire(t) or t
+        end
       elseif v:find("^%d+$") and #v <= (code == "t" and 15 or 4) then
         stats[STAT_CODES[code]] = tonumber(v)
       end

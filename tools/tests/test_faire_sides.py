@@ -597,6 +597,11 @@ def check(seed, load_addon):
       local _, r3B = rect(win.questRows[3])
       local _, _, _, wT = rect(win.questRows[4])
       ck(headT < swB and plT < r3B and wT < plB, "the Quests side runs top to bottom without overlaps")
+      -- (1.9.1) the weekly picker opens under the switch, never over it
+      win.weeklyPicker:Open()
+      local _, _, _, pkT = rect(win.weeklyPicker.panel)
+      win.weeklyPicker.panel:Hide()
+      ck(pkT < swB, "the weekly picker starts under the switch: " .. tostring(pkT) .. " " .. tostring(swB))
       -- (1.9.1) the Faire side's pages start under the switch (the view itself fills the page, under it)
       local _, _, _, tt = rect(v.pages.table)
       ck(tt <= swB, "the Faire side's pages start under the switch")

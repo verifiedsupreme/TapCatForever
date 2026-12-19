@@ -280,7 +280,9 @@ def check(seed, load_addon):
       ck(type(q.week) == "number" and T.QuestSameWeek(q.week, T.QuestWeekKey()), "the old key carries over as this week")
       ck(w and w.name == "Tireless Tapper" and not w.claimed, "this week's weekly is kept, not rolled again")
       ck(w and w.reward == 50000 and w.flat, "and raised to 50,000: " .. tostring(w and w.reward))
-      ck(w and w.goal == 25000 and w.desc == "Tap " .. T.Commas(25000) .. " times this week.", "with today's goal, 25,000 taps (was 100,000): " .. tostring(w and w.desc))
+      ck(w and w.goal == 25000 and w.desc == "Tap " .. T.Commas(25000) .. " times this week.", "with 1.9.0's goal, 25,000 taps (was 100,000): " .. tostring(w and w.desc))
+      -- (1.9.1) and tiered: 1.9.0's deal is its tier 1, then the weekly's tiers 2 and 3
+      ck(w and T.QuestTiered(w) and w.goals[1] == 25000 and w.goals[2] == 100000 and w.goals[3] == 160000 and w.tiersDone == 0, "tiered: 25,000 / 100,000 / 160,000")
       ck(w and w.base == 10000 and T:QuestProgress(w) == 20000, "counted from when it was rolled: " .. tostring(w and T:QuestProgress(w)))
       ck(not T:PickWeekly("Adventurer's Week"), "it counts as this week's pick")
       ck(T.QuestWeekEnd(q.week) == T.QuestWeekKey() + 7 * 86400, "the countdown runs to the next realm reset")
@@ -329,7 +331,7 @@ def check(seed, load_addon):
       local q = db.quests
       ck(q.weekly[1] == nil and #T:WeeklyChoices() >= 3, "an unfinished Dungeon Delver gives way to the picker")
       db.taps = 50000
-      ck(T:PickWeekly("Tireless Tapper") and q.weekly[1].base == 50000 and q.weekly[1].goal == 25000, "picked, it counts from now")
+      ck(T:PickWeekly("Tireless Tapper") and q.weekly[1].base == 50000 and q.weekly[1].goal == 50000, "picked, it counts from now (tier 1: 50,000 taps)")
     ''')
     patch(DELVER.replace("base = 10000", "base = -100") % ("tue", "false"), r'''
       local w = db.quests.weekly[1]

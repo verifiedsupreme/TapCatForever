@@ -396,7 +396,7 @@ local function SetupLayout(win)
   strip:SetScript("OnClick", function() win:ShowCharacterView(true); TCF:PlaySound("click") end)
   U.Tip(strip, function(tt)
     tt:AddLine("Character", 1, 0.82, 0)
-    tt:AddLine("Click to see your cat, gear slots, class and stats.", 1, 1, 1, true)
+    tt:AddLine("Click to see your cat, gear slots, class and stats, and to change your cat's title.", 1, 1, 1, true)
   end)
   strip:Hide()
   win.compactStrip = strip

@@ -3,7 +3,7 @@
 -- reroll a day (then 100, 250, then 500 TapCoins, 1.9.0). Claiming all three gives Silas's Purse: 150 TapCoins, 20 tickets,
 -- Yebb Neblegear's Time-Lock Coffer and a stamp on the Faire Week punch card. Finished bounties nobody
 -- claimed are paid out at the daily reset, Purse included, so a cat that fought all day still gets paid.
--- The weekly quest (picked, 1.9.0) pays 50,000 with 50 tickets on top of its Strongbox. Everything here is the account's
+-- The weekly quest (picked, 1.9.0) pays by its tiers (1.9.1, Quests.lua TCF.WEEKLY_TIERS): tickets and a chest each. Everything here is the account's
 -- (db.faire.bounty, db.faire.coffer, db.faire.punch). The quest page's rows are UI_FaireBounties.lua.
 -- (1.9.1) Players see them as Daily Quests again, the name they had before 1.8.0; the code and the save
 -- keep the bounty names.

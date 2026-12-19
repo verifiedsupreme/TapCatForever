@@ -391,6 +391,7 @@ function TCF:FillOrder(id, craft)
       d.orderAt = d.orderAt or {}
       d.orderAt[craft] = time() + (self.OrderRefill and self:OrderRefill() or TCF.ORDER_REFILL)   -- (1.7.17) Swift Orders, HallOfRenown.lua
       d.filled = (d.filled or 0) + 1
+      if self.QuestOrderTick then self:QuestOrderTick() end   -- (1.9.1) Master Artisan, capped a day (Quests.lua)
       self:Print(string.format("Order filled: %s, +%d reputation%s.", TCF.GoldStr(gold), o.rep,
         (o.coins or 0) > 0 and string.format(", %d TapCoins", o.coins) or ""), true)
       self:AddGuildRep(craft, o.rep)
@@ -493,7 +494,7 @@ function TCF:EarnTitle(title, quiet)
   if db.titles[title] then return end
   db.titles[title] = true
   if quiet then return end
-  self:Print(string.format("New title: |cffffd100%s|r. Click your cat's title in the window to show it.", title), true)
+  self:Print(string.format("New title: |cffffd100%s|r. Choose it with Change by your cat's title.", title), true)
 end
 -- Titles only the 1.8.0 test build gave (its profession mini-games and the first Deepdelve, both taken
 -- out before the release): a test player's save keeps them, but they are never listed or shown.
@@ -524,7 +525,8 @@ function TCF:EarnedTitles()
   table.sort(list)
   return list
 end
--- the next title to show: the level title, then each earned title
+-- the next title to show: the level title, then each earned title (1.7.0's click on the title; since 1.9.1 the
+-- title picker, UI_Titles.lua, chooses one, and this is kept for older callers)
 function TCF:CycleTitle()
   local list = self:EarnedTitles()
   if #list == 0 then return false end
