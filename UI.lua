@@ -815,7 +815,19 @@ function TCF:CreateWindow()
   -- stays off the paperdoll buttons beside and under the stage (6 px out from it) and inside the column's
   -- 12 px border above it (the stage's top is 10 px under the column's); soft glows may spread behind the
   -- buttons. The cat's square is 28 px under the stage's top and 24 px over its bottom.
-  preview.onLook = function(c) c:FitIn("Window", 200, { top = 28 + 10 - 12, left = 12, right = 12, bottom = 24 + 6 }, "CENTER", false) end
+  -- While the "Psst" note shows over the picture (the first time the window opens, win.purrHint), the cat
+  -- makes room for it too: a staff held up or a tall hat is drawn smaller for those few seconds, so its top
+  -- stays 3 px under the note's last line (the note is 12 px under the stage's top, 16 px over the square's).
+  preview.onLook = function(c)
+    local top = 28 + 10 - 12
+    local hint = win.purrHint
+    if hint and hint:IsShown() then
+      local h = tonumber(hint.GetStringHeight and hint:GetStringHeight()) or 0
+      if h <= 0 then h = 26 end   -- (two lines of GameFontHighlightSmall)
+      top = min(top, 28 - 12 - h - 3)
+    end
+    c:FitIn("Window", 200, { top = top, left = 12, right = 12, bottom = 24 + 6 }, "CENTER", false)
+  end
   -- (1.6.3) shift-clicked items stay on the cat: this takes them all off again
   local clearPv = Button(stage, "Clear preview", 104, 20, function() TCF.UI.ClearPreview(win) end)
   clearPv:SetPoint("BOTTOM", stage, "BOTTOM", 0, 6)
@@ -955,16 +967,19 @@ function TCF:CreateWindow()
   hint:SetText("|cffff99ccPsst. Pet me 100 times in a row\nand I'll purr: +5% XP for an hour.|r")
   hint:Hide()
   win.purrHint = hint
+  -- (1.9.1) the cat is fitted again when the note comes and goes (preview.onLook makes room for it)
+  local function refit() if win.preview and win.preview.onLook then win.preview:onLook() end end
   function win:ShowPurrHint()
     if TCF.db.purrHintSeen then return end
     TCF.db.purrHintSeen = true
     hint:SetAlpha(1); hint:Show()
+    refit()
     hint.t = 0
     if not hint.driver then
       hint.driver = CreateFrame("Frame", nil, stage)
       hint.driver:SetScript("OnUpdate", function(d, e)
         hint.t = (hint.t or 0) + e
-        if hint.t > 7 then hint:Hide(); d:Hide()
+        if hint.t > 7 then hint:Hide(); d:Hide(); refit()
         elseif hint.t > 5 then hint:SetAlpha(1 - (hint.t - 5) / 2) end
       end)
     end

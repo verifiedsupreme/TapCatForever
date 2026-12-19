@@ -106,7 +106,8 @@ function TCF.UI.FaireRaiseDialog(v, p)
       dlg:Hide()
     elseif why == "tokens" then
       local n = TCF:FaireRaiseNeeds(key)
-      TCF:Print(string.format("The Wild Cards for this raise cost %s Faire Tokens. You have %s.", C(n.cost), C(TCF:FaireTokens())), true)
+      -- (a click that didn't work: an orange "why" notice, notes/1.9.1/qol.md)
+      TCF:Notice(string.format("The Wild Cards for this raise cost %s Faire Tokens. You have %s.", C(n.cost), C(TCF:FaireTokens())), "why")
     end
   end)
   dlg.go:SetPoint("RIGHT", dlg.close, "LEFT", -8, 0)

@@ -100,6 +100,33 @@ def check(seed, load_addon):
       T:ToggleWindow()
       local win = T.window
       ck(win.purrHint:IsShown(), "the first time the window opens: the hint over the picture")
+      -- (1.9.1) the hint keeps clear of what the cat holds and wears: while it shows, a staff held up or a
+      -- tall hat is drawn smaller so its top stays under the hint's last line; after it fades, full size again
+      do
+        local pv, hint = win.preview, win.purrHint
+        local best, bestK
+        for _, it in pairs(T.ITEMS) do
+          if it.slot == "main" or it.slot == "head" then
+            pv:ApplyAppearance({ fur = T.ITEMS.fur_ginger, [it.slot] = it })
+            local k = pv:Reach(false, true) / pv.size
+            if not bestK or k > bestK then best, bestK = it, k end
+          end
+        end
+        ck(best and bestK > 0, "some piece reaches over the cat's square")
+        pv:ApplyAppearance({ fur = T.ITEMS.fur_ginger, [best.slot] = best })
+        local h = tonumber((hint:GetStringHeight())) or 0
+        if h <= 0 then h = 26 end
+        local top = (252 - pv.size) / 2 + 2 - pv:Reach(false, true)   -- the drawing's top, down from the stage's top
+        ck(top >= 12 + h + 3 - 0.5 or pv.size <= 120, "the Psst hint clears " .. best.name .. ": its top " .. top .. " px down, the hint ends at " .. (12 + h))
+        ck(pv.size < 200, "the cat is drawn smaller under the hint: " .. pv.size)
+        hint.t = 7.5; hint.driver.scripts.OnUpdate(hint.driver, 0.1)
+        ck(not hint:IsShown(), "the hint fades by itself")
+        local fitted = pv.size
+        pv:ApplyAppearance({ fur = T.ITEMS.fur_ginger, [best.slot] = best })
+        ck(fitted == pv.size and fitted > 120, "after the hint the cat takes its usual size again: " .. fitted)
+        pv:ApplyAppearance({ fur = T.ITEMS.fur_ginger })
+        hint:Show()
+      end
       win:Hide(); win:Show()
       ck(T.db.purrHintSeen, "only once")
       win.purrButton.SetAlpha = function(f, a) f._alpha = a end
