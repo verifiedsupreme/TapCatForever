@@ -72,7 +72,7 @@ for _, d in ipairs(F.DECKS) do
   end
 end
 F.CARD_UNOWNED_WEIGHT = 2   -- a card you don't have yet is twice as likely
-F.FIRST_COPY_COINS = { [2] = 150, [3] = 400 }   -- the first copy of an Uncommon or Rare card also pays TapCoins (1.9.0, was 25 and 75)
+F.FIRST_COPY_COINS = { [2] = 150, [3] = 400 }   -- the first copy of an Uncommon or Rare card also pays TapCoins (1.9.1, was 25 and 75)
 
 ---------------------------------------------------------------- what each rarity holds
 -- Common: a Faire Prize (weights out of 100)
@@ -83,7 +83,7 @@ F.COMMON = {
   { kind = "gold",    weight = 15 },  -- 15 minutes of that cat's Trade Gold income
   { kind = "tickets", weight = 10 },  -- 10 Prize Tickets, a whole draw's worth (a free next draw)
 }
--- (1.9.0) a TapCoin prize pays at least about what a draw's 10 tickets are worth (a full Jar pays 20 TapCoins
+-- (1.9.1) a TapCoin prize pays at least about what a draw's 10 tickets are worth (a full Jar pays 20 TapCoins
 -- for 3 tickets, so 10 tickets are about 67); was 20 to 50, and 3 tickets back
 F.COIN_PRIZE = { 60, 120 }
 F.GEAR_RARE_CHANCE = 0.20   -- the gear prize is Rare (blue) 20% of the time, else Uncommon (green)
@@ -111,7 +111,7 @@ F.DUP_EPIC_TOKENS = 25        -- a featured Epic you already have
 -- missed, then another copy of an Ace (Gilded, then Spares)
 
 ---------------------------------------------------------------- Professor Paleo and Lhara
--- (1.9.0) a deck's first copies pay 3 x 150 + 3 x 400 = 1,650 TapCoins, so the turn-in that crowns them pays
+-- (1.9.1) a deck's first copies pay 3 x 150 + 3 x 400 = 1,650 TapCoins, so the turn-in that crowns them pays
 -- more (was 1,000), and a re-deal (8 Spares, the Ace too) pays more than a first Rare (was 300)
 F.TURNIN_COINS = 2000         -- first turn-in of a full deck: a Heroic Cache, 2,000 TapCoins, a title and its card
 F.REDEAL_COINS, F.REDEAL_TOKENS = 750, 50   -- a spare of each of a turned-in deck's 8 cards: Heroic Cache too

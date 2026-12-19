@@ -711,7 +711,7 @@ local function summary(self, bag)
       end
     end
     if (bag.tickets or 0) > 0 then parts[#parts + 1] = { n = bag.tickets, one = "Prize Ticket for your Ticket Jar", many = "Prize Tickets for your Ticket Jar", key = "tickets" } end
-    if (bag.coins or 0) > 0 then parts[#parts + 1] = { n = bag.coins, one = "TapCoin (your Ticket Jar was full)", many = "TapCoins (your Ticket Jar was full)", key = "jarcoins" } end
+    if (bag.coins or 0) > 0 then parts[#parts + 1] = { n = bag.coins, one = "TapCoin from your full Ticket Jar", many = "TapCoins from your full Ticket Jar", key = "jarcoins" } end
     local chests = (bag.chests or 0) > 0
     if self:AwayAdd("autofish", { title = "Fishing", icon = "Trade_Fishing", open = chests and "bag" or "professions",
         button = chests and "Bag" or nil, lead = who:gsub("^%l", string.upper) .. " caught " }, parts) then return end

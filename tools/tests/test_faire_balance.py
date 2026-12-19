@@ -5,7 +5,7 @@
 #     the Purse 150, the coffer 75 / 100 / 100; the proposal's "about 55% of a casual play day's 1,500"), and
 #     10,000 more from the weekly (Faire Regular picked, 50,000 a week over 5 playing days). The design's
 #     "250 from draws" valued a draw at 25 to 30 spendable; in TapCoins alone the prize table paid about 11 a
-#     draw. Since 1.9.0's raised Faire prizes (a TapCoin prize 60 to 120, 10 tickets back, first copies 150
+#     draw. Since 1.9.1's raised Faire prizes (a TapCoin prize 60 to 120, 10 tickets back, first copies 150
 #     and 400) it pays about 25 a draw once the Album's first copies are in, and about 38 over these 8 weeks
 #     of a new Album (first copies included), so that share is checked on its own and the daily bands are narrow
 #   heavy (8 h of fighting, every bounty, expeditions, 9 fishing buddies, all three Weekly Commissions and
@@ -62,7 +62,7 @@ def check(seed, load_addon):
     ck(abs(c.get("c_taps", 0) - 200) <= 5 and abs(h.get("c_taps", 0) - 600) <= 10, "taps: 200 / 600 a day: %.0f / %.0f" % (c.get("c_taps", 0), h.get("c_taps", 0)))
     ck(abs(c.get("c_treat", 0) - 80) <= 6 and 130 <= h.get("c_treat", 0) <= 150, "the login treat: about 80 / 142 a day: %.0f / %.0f" % (c.get("c_treat", 0), h.get("c_treat", 0)))
     ck(50 <= c.get("c_expeditions", 0) <= 80 and 400 <= h.get("c_expeditions", 0) <= 600, "solo expeditions: %.0f / %.0f a day" % (c.get("c_expeditions", 0), h.get("c_expeditions", 0)))
-    # (1.9.0) a deck's first turn-in pays 2,000 TapCoins (was 1,000), more than its first copies (1,650)
+    # (1.9.1) a deck's first turn-in pays 2,000 TapCoins (was 1,000), more than its first copies (1,650)
     for p in ("casual", "heavy"):
         dk = res[p].get("c_decks", 0)
         ck(dk > 0 and dk % 2000 == 0, "%s: deck turn-ins pay 2,000 each: %d" % (p, dk))

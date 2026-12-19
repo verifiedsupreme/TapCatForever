@@ -19,11 +19,11 @@ Measured (8 weeks, 1.8.0): casual about 9.5 draws and about 620 TapCoins a playi
 quest, about 780 with it. (1.9.0, the economy proposal: bounties x3, the Purse 150, the coffer 75 / 100 / 100,
 the Jar's overflow 20, Commissions 450 / 1,050 / 2,250, and a weekly quest of 50,000 that the player picks:
 about 860 a playing day before the weekly, about 10,860 with it; heavy Commissions about 536 a day.) The design's "about 250 from draws" valued a draw at 25 to 30 spendable (tokens, Trade
-Gold and gear included); in TapCoins alone the prize table paid about 11 a draw, plus deck turn-ins. (1.9.0,
+Gold and gear included); in TapCoins alone the prize table paid about 11 a draw, plus deck turn-ins. (1.9.1,
 the raised Faire prizes: a TapCoin prize 60 to 120, 10 tickets back, first copies 150 and 400: about 25 a
 draw once the Album's first copies are in, about 38 over 8 weeks of a new Album; deck turn-ins 2,000 (was
 1,000); casual about 1,490 and heavy about 3,405 regular TapCoins a day before the weekly, see
-notes/1.9.0/economy.md. The sim doesn't re-deal.)
+notes/1.9.0/economy.md, the 1.9.1 parts. The sim doesn't re-deal.)
 Heavy with every weekly source (three Commissions, the Quartermaster's Deck Box) is about 13.5 draws a
 day, about 1.4 times casual; the design's 12.3 counted 6 Commission tickets a day and no Quartermaster box.
 """

@@ -141,6 +141,25 @@ AUTO = r'''
   local finds1 = (ps.mats.deviate or 0) + (ps.mats.wintersquid or 0) + (ps.mats.ironjaw or 0) + (ps.mats.crafty or 0) + (ps.mats.tastyfish or 0)
   ck(finds1 == finds0, "auto fishing never brings a hand-only catch")
   ck(calls > 380 and calls < 620, "auto catches roll a skill-up a quarter of the time: " .. calls)
+  -- (int-191) a day away with Pip at his best and the Jar nearly full: the whole Fishing row fits the card's
+  -- five lines, its last part (the TapCoins of the full Jar, said on no other row) included
+  local keepBuddy, keepOdds = f.buddy, T.FISH_ODDS.buddyTreasure
+  f.buddy, f.ap, f.bp = #T.BUDDY_LEVELS, 0, 0
+  T.FISH_ODDS.buddyTreasure = 0.005   -- (a few more bottles than usual, so the day surely finds some)
+  T:FaireJar(); T:FaireState().jar.n = T.FAIRE.JAR_CAP - 3
+  T.db.away = nil
+  T.FishAdvance(T, 86400, true)
+  local _, frow = fishRow()
+  local det = frow and T.AwayRowDetail(frow) or ""
+  local plainDet = det:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", " ")
+  ck(plainDet:find("3 Prize Tickets for your Ticket Jar and ", 1, true) and plainDet:find(" TapCoins from your full Ticket Jar.$"),
+    "a day away, Jar nearly full: the tickets, then the Jar's TapCoins last: " .. plainDet)
+  ck(T.AWAY_MAX_LINES == 5 and T.AwayDetailLines(det) <= T.AWAY_MAX_LINES and #plainDet <= T.AWAY_MAX_LINES * 50,
+    "the full row fits five lines of the card (about 55 letters a line): " .. #plainDet .. " letters")
+  f.buddy, f.ap, f.bp = keepBuddy, 0, 0
+  T.FISH_ODDS.buddyTreasure = keepOdds
+  T:FaireState().jar.n = 0
+  T.db.away = nil
   -- Pip's price: hours of income and fish
   f.buddy, f.bestInc = 0, nil
   local nx = T:BuddyNext()

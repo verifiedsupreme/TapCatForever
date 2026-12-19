@@ -1,5 +1,5 @@
 -- TapCatForever: the welcome back card (1.9.1). One card that gathers what happened while you were away:
--- the daily treat, what every cat's professions earned, the fishing buddy, the garden, expeditions that
+-- the daily treat, what every cat's professions earned, the garden, what your cat and Pip caught, expeditions that
 -- came home, a companion's present, the Ticket Jar, chests, and anything another part adds (auto fishing,
 -- the mine's diggers) with one call, TCF:AwayAdd.
 --
@@ -17,7 +17,7 @@
 -- when it is due (but a chest's or Prize Tickets' notice is left out: the Chests and Ticket Jar rows count
 -- those), or show on screen as usual once the catch-up is over when it isn't.
 -- Nothing is counted twice: the Professions, Goods, Chests and Ticket Jar rows come from a before-and-after
--- snapshot, and what another row already says (the fishing buddy's chests, the diggers' ore) is taken out
+-- snapshot, and what another row already says (the Fishing row's chests, the diggers' ore) is taken out
 -- of them with TCF:AwayTake (a part's key in TCF:AwayAdd does it for you).
 local ADDON, TCF = ...
 local floor, max, min = math.floor, math.max, math.min
@@ -29,7 +29,7 @@ TCF.AWAY_MAX_ROWS = { full = 8, compact = 6 }
 
 -- where the parts this file adds sit (lower first); other parts pick their own number in between
 TCF.AWAY_ORDER = {
-  daily = 10, professions = 20, goods = 22, chests = 24, garden = 26, fishing = 30, autofish = 32, mine = 36, minediggers = 37,
+  daily = 10, professions = 20, goods = 22, chests = 24, garden = 26, autofish = 32, mine = 36, minediggers = 37,
   expeditions = 40, party = 45, companion = 50, tickets = 60, news = 90,
 }
 
@@ -235,7 +235,7 @@ local function addSince(self, snap)
     r.lead = "Your helpers gathered and made "
     r.more = (r.more or 0) + max(0, #list - 4)
   end
-  -- chests, every cat (but not the ones another row names: the fishing buddy's)
+  -- chests, every cat (but not the ones another row names: the Fishing row's)
   local chests = {}
   for _, cd in ipairs(TCF.CLASSES or {}) do
     local was = snap.chests[cd.key] or {}
@@ -494,11 +494,14 @@ function TCF.AwayRowDetail(r)
   return text
 end
 
--- about how many lines a row's detail takes (the game wraps it at the row's width; this sizes the row)
+-- about how many lines a row's detail takes (the game wraps it at the row's width; this sizes the row).
+-- At most AWAY_MAX_LINES: a full Fishing row (fish, gold, Mr. Pinchy, bottles, chests, tickets and the
+-- TapCoins of a full Jar) needs five, and its last part is said nowhere else.
 TCF.AWAY_LINE_CHARS = 44
+TCF.AWAY_MAX_LINES = 5
 function TCF.AwayDetailLines(text)
   local plain = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", " ")
-  return max(1, min(4, math.ceil(#plain / TCF.AWAY_LINE_CHARS)))
+  return max(1, min(TCF.AWAY_MAX_LINES, math.ceil(#plain / TCF.AWAY_LINE_CHARS)))
 end
 
 local TAB = { gear = 1, adventure = 2, abilities = 3, expeditions = 4, professions = 5, appearance = 6, quests = 7 }
@@ -570,7 +573,7 @@ local function rowFrame(f, i)
   r.name = U.Text(r, "GameFontNormal", "", "LEFT"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 1)
   r.text = U.Text(r, "GameFontHighlightSmall", "", "LEFT"); r.text:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2)
   r.text:SetWidth(CARD_W - 40 - 5 - 30 - 8 - 70)
-  if r.text.SetMaxLines then r.text:SetMaxLines(4) end
+  if r.text.SetMaxLines then r.text:SetMaxLines(TCF.AWAY_MAX_LINES) end
   if r.text.SetWordWrap then r.text:SetWordWrap(true) end
   f.rows[i] = r
   return r
@@ -604,7 +607,7 @@ function TCF:FitWelcomeBack()
   if f.veil and f.veil.SetFrameLevel and win.GetFrameLevel then pcall(f.veil.SetFrameLevel, f.veil, (win:GetFrameLevel() or 1) + 119) end
 end
 
--- how tall a row is for its words: the name, then one to four lines of detail
+-- how tall a row is for its words: the name, then one to five lines of detail
 local function rowHeight(detail) return max(ROW_H, 24 + TCF.AwayDetailLines(detail) * 12 + 6) end
 
 -- puts a stretch on the card (a = db.away); true when it showed

@@ -334,7 +334,7 @@ def check(seed, load_addon):
       end
       ck(ok, "a card's rarity is the draw's rarity")
       ck(firstCoins, "a first Uncommon pays 150 TapCoins, a first Rare 400")
-      -- (1.9.0) a TapCoin prize is worth at least about a draw's 10 tickets (a full Jar pays 20 TapCoins for 3
+      -- (1.9.1) a TapCoin prize is worth at least about a draw's 10 tickets (a full Jar pays 20 TapCoins for 3
       -- tickets, so about 67); was 20 to 50, 3 tickets back, and 25 and 75 for first copies
       ck(F.FIRST_COPY_COINS[2] == 150 and F.FIRST_COPY_COINS[3] == 400 and F.FIRST_COPY_COINS[4] == nil, "first copies: 150 and 400")
       ck(F.COIN_PRIZE[1] == 60 and F.COIN_PRIZE[2] == 120 and F.TICKETS_BACK == 10 and F.TICKETS_BACK == F.TICKETS_PER_DRAW, "the Faire Prize: 60 to 120 TapCoins or the draw's 10 tickets back")
