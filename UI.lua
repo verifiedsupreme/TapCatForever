@@ -951,7 +951,7 @@ function TCF:CreateWindow()
       local cd = TCF:CD(cl.key)
       local cs = TCF:CombatStats(cl.key)
       tt:AddLine(cl.name, cl.color[1], cl.color[2], cl.color[3])
-      tt:AddLine(string.format("Level %d %s", cd.level, TCF:GetTitle(cd.level)), 1, 1, 1)
+      tt:AddLine(string.format("Level %d %s", cd.level, TCF.ShownTitle and TCF:ShownTitle(cl.key) or TCF:GetTitle(cd.level)), 1, 1, 1)
       tt:AddLine(string.format("Power %d  (DPS %d, Health %d, item level %d)", cs.power, cs.dps, cs.hp, cs.ilvl), 0.8, 0.8, 0.8)
       if TCF:IsOnExpedition(cl.key) then tt:AddLine("Away on an expedition", 1, 0.6, 0.2) end
       tt:AddLine("Each class has its own level, gear, abilities and Adventure progress.", 0.7, 0.7, 0.7, true)
@@ -960,22 +960,22 @@ function TCF:CreateWindow()
   end
 
   local lvl = Text(left, "GameFontHighlight", nil, "LEFT"); lvl:SetPoint("TOPLEFT", 12, -362)
-  -- (1.7.0) click the title to show an earned one instead (ProfDepth.lua TCF:CycleTitle)
-  local titleBtn = CreateFrame("Button", nil, left)
-  titleBtn:SetPoint("TOPLEFT", lvl, "TOPLEFT", -2, 2); titleBtn:SetSize(300, 18)
-  titleBtn:SetScript("OnClick", function()
-    if TCF.CycleTitle and TCF:CycleTitle() then TCF:PlaySound("click"); win:Refresh() end
-  end)
-  Tip(titleBtn, function(tt)
+  -- (1.9.1) the title picker (UI_Titles.lua): the Change button after the title, and the title itself, open it
+  -- (1.7.0's click on the title cycled the earned titles, and few players found it)
+  local function openTitles() if TCF.OpenTitlePicker then TCF:OpenTitlePicker(); TCF:PlaySound("click") end end
+  local function titleTip(tt)
     tt:AddLine("Your cat's title", 1, 0.82, 0)
-    local list = TCF.EarnedTitles and TCF:EarnedTitles() or {}
-    if #list == 0 then
-      tt:AddLine("It grows with your cat's level. Earn more by reaching Grand Master in your crafting guild or completing a profession's legendary set.", 1, 1, 1, true)
-    else
-      tt:AddLine("Click to show another title: " .. table.concat(list, ", ") .. ", or your level title.", 1, 1, 1, true)
-    end
-  end)
+    tt:AddLine("Click to choose the title your cats show: your level title, or any title you have earned. The list also shows how to earn the rest.", 1, 1, 1, true)
+  end
+  local titleBtn = CreateFrame("Button", nil, left)
+  titleBtn:SetPoint("TOPLEFT", lvl, "TOPLEFT", -2, 2); titleBtn:SetPoint("BOTTOMRIGHT", lvl, "BOTTOMRIGHT", 2, -2)
+  titleBtn:SetScript("OnClick", openTitles)
+  Tip(titleBtn, titleTip)
   win.titleButton = titleBtn
+  local titleChange = Button(left, "Change", 60, 18, openTitles)
+  titleChange:SetPoint("LEFT", lvl, "RIGHT", 8, 0)
+  Tip(titleChange, titleTip)
+  win.titleChange = titleChange
   local xp = CreateFrame("StatusBar", nil, left)
   xp:SetSize(292, 14); xp:SetPoint("TOPLEFT", 12, -380)
   xp:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); xp:SetStatusBarColor(0.58, 0.0, 0.55)
@@ -1633,6 +1633,16 @@ function TCF:CreateWindow()
     bagIcon:SetDesaturated(nChests == 0)
     local cd = TCF:CD()
     lvl:SetText(string.format("Level %d  |cffbbbbbb%s|r", cd.level, TCF:GetTitle()))
+    -- (1.9.1) a long title steps down a font size, so the Change button after it stays in the column
+    local plain = string.format("Level %d  %s", cd.level, TCF:GetTitle())
+    local wlv = lvl.GetStringWidth and lvl:GetStringWidth()
+    wlv = tonumber(wlv)
+    if not wlv or wlv <= 0 then wlv = #plain * 6.5 end   -- (no measurement outside the game: about 6.5 a letter)
+    local small = wlv > 222 or (lvl.small and wlv > 185)
+    if small ~= lvl.small and lvl.SetFontObject then
+      lvl.small = small
+      lvl:SetFontObject(small and "GameFontHighlightSmall" or "GameFontHighlight")
+    end
     local need = TCF.XPForLevel(cd.level)
     xp:SetMinMaxValues(0, need); xp:SetValue(cd.xp)
     if TCF:IsMaxLevel() then xpText:SetText("Max level")   -- the cap: a full bar, no more XP
