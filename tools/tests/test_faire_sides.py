@@ -550,6 +550,11 @@ def check(seed, load_addon):
                       { "compact menu", function() T.db.ui.compactMenu = true; win:SetCompact(true) end } }
       -- a full save, so every card, list and button has something in it
       for _, k in ipairs({ "faire1000", "fairetokens", "fairebox", "fairespares", "fairefortunes", "fairelegpity", "fairepouches", "fairejar27" }) do T:TestBoost(k) end
+      -- (1.9.1) deck levels: every deck turned in and raised, some Spares missing, so the Album rows show their
+      -- badges, ready dots, Wild Card costs and glow, and Lhara lists Wild Cards (test_faire_levels.py)
+      T:TestBoost("fairelevel10")
+      T:FaireState().spares.beasts_a, T:FaireState().spares.portals_8 = nil, nil
+      T:FaireState().tokens = 23480
       T:FaireDraw(30)
       T:FaireState().coffer = { t = time() - 3600 }
       for _, m in ipairs(modes) do
@@ -573,6 +578,10 @@ def check(seed, load_addon):
           counts[#counts + 1] = sweep(v.pages[k], m[1] .. " " .. k)
           sweep(v, m[1] .. " " .. k .. " (with its top row)")
         end
+        -- (1.9.1) Professor Paleo's raise dialog over the Album, with a Wild Card in it
+        T:FaireOpenRaise("beasts")
+        counts[#counts + 1] = sweep(v.pages.album.dialog, m[1] .. " raise dialog")
+        v.pages.album.dialog:Hide()
         T:HideFaire()
         -- the weekly picker over the Quests side
         win.weeklyPicker:Open()

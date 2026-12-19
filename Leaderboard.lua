@@ -409,7 +409,8 @@ local function parseExtra(text)
       end
       -- (1.9.1) the Collector Level, when the eighth field is ours (after a seventh we could read)
       if x.dig then
-        local ft = rest:match("^;[%d%.]+;[%d%.]+;([%d%.]+)")
+        local ft, after = rest:match("^;[%d%.]+;[%d%.]+;([%d%.]+)(.*)$")
+        if after and after ~= "" and after:sub(1, 1) ~= ";" then ft = nil end   -- (not a number of ours: skipped)
         if ft and #ft <= 120 then
           local v = ft:match("^(%d+)")
           if v and #v <= 9 then x.fc = { tonumber(v) } end
