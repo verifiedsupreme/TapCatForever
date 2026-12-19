@@ -149,6 +149,11 @@ def check(seed, load_addon):
         -- a tunnel two cells high along the Topsoil's row 8: timber frames every 6th column, posts under them, the rest
         -- chosen by the cell's place, the same every time it is drawn
         local r0 = 8
+        -- every world is different: the tunnel is dug in rock packed solid first (a natural cave in the view is filled
+        -- with Dirt), so the decor counted is only the tunnel's whatever the seed
+        for r = 0, r0 + 8 do
+          for c = 20, 72 do if not MN.Solid(cl:Cell(r, c)) then cl:SetItem(r, c, "d") end end
+        end
         for c = 30, 60 do cl:SetDug(r0, c, true); cl:SetDug(r0 + 1, c, true); cl:SetItem(r0, c, nil); cl:SetItem(r0 + 1, c, nil) end
         m:Teleport(r0 + 1, 45); v.snap = true
         for _ = 1, 3 do frame(0.05) end
