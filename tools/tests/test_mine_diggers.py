@@ -341,7 +341,8 @@ def check(seed, load_addon):
       for _, fs in ipairs({ P.title }) do say("ptitle", fs:GetText()) end
       for _, fs in ipairs({ P.rate, P.cartLine, P.where }) do say("line", fs:GetText()) end
       -- (M4 review) the cart's line through their day: working, resting with an empty cart, full and resting
-      local dk = { sv.dig.dayT, sv.dig.dayW, sv.dig.load }
+      local dk = { sv.dig.dayT, sv.dig.dayW, sv.dig.load, sv.dig.cart }
+      sv.dig.cart = 1   -- (M8) a cart of an hour: the first holds 30 minutes
       sv.dig.dayT, sv.dig.dayW, sv.dig.load = now - 3600, MN.DigCartSecs(sv) - 1800, 0
       U.RefreshGilly()
       ck(P.cartLine:GetText():find("they dig about 30 minutes more today", 1, true), "the day's cartload nearly dug: " .. P.cartLine:GetText())
@@ -357,7 +358,7 @@ def check(seed, load_addon):
       U.RefreshGilly()
       ck(P.cartLine:GetText():find("Full: take the haul, and they dig again in about", 1, true), "full and resting: " .. P.cartLine:GetText())
       say("line", P.cartLine:GetText())
-      sv.dig.dayT, sv.dig.dayW, sv.dig.load = dk[1], dk[2], dk[3]
+      sv.dig.dayT, sv.dig.dayW, sv.dig.load, sv.dig.cart = dk[1], dk[2], dk[3], dk[4]
       U.RefreshGilly()
       say("bar", P.bar.text:GetText()); say("tally", P.tally:GetText()); say("about", P.about:GetText())
       say("sub", g.sub:GetText()); say("title", g.title:GetText())

@@ -366,7 +366,7 @@ function UM.DigRowTip(tt, r)
   tt:AddLine(UM.DIG_NAME[k], 1, 0.82, 0)
   if k == "hire" then tt:AddLine(string.format("Up to %d diggers. Each one digs, then carries what it dug up to the cart.", D.MAX), 1, 1, 1, true)
   elseif k == "speed" then tt:AddLine("They swing and carry faster, so they dig more blocks a minute.", 1, 1, 1, true)
-  elseif k == "cart" then tt:AddLine("Their cart holds more hours of digging. They dig one cartload a day, so a bigger cart means more goods each day.", 1, 1, 1, true)
+  elseif k == "cart" then tt:AddLine("Their cart holds more of their digging. They dig one cartload a day, so a bigger cart means more goods each day.", 1, 1, 1, true)
   else tt:AddLine("One layer deeper each rank, on into the Deeps, but never deeper than you have been.", 1, 1, 1, true) end
   if r.why ~= "max" and (r.gold or 0) > 0 then
     if TCF:MineEarnsGold() then

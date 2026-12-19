@@ -32,10 +32,14 @@ local floor, min, max, ceil = math.floor, math.min, math.max, math.ceil
 --   had them dig around the clock (the Magmaforged Pick 35% sooner), and a 6-hour cart still had the 30-minutes-a-day player's
 --   Magmaforged Pick 30% sooner, so the cart holds at most 4 hours. CARRY 90 and Faster to 1.5 keep a minute of their haul
 --   at about 0.24 x income at the most, so with the cat's own worst minute (8.14 x) it stays under by-hand gathering (8.4 x).
+--   (1.9.1, M8, the balance pass) A player who buys Deeper as soon as a layer is reached (as a player does: it is cheap and
+--   on the page) has the crew digging the next pick's own goods, and with a 1 to 4 hour cart and Faster to 1.5 the 40-minutes-
+--   a-day player's Magmaforged Pick came 62% sooner (the M4 bot bought upgrades only at a hand-in, so it measured 15%). The
+--   cart holds 30 minutes to 2 hours now and Faster tops out at 1.3: 19 to 23% sooner for 40 minutes a day.
 MN.DIG = {
   MAX = 8, SHARE = 0.25, SWING = 2.5, CARRY = 90,
-  SPEED = { 1, 1.2, 1.35, 1.5 },
-  CART_HOURS = { 1, 2, 3, 4 },
+  SPEED = { 1, 1.1, 1.2, 1.3 },
+  CART_HOURS = { 0.5, 1, 1.5, 2 },
   DAY = 24 * 3600,
   BASE_LAYER = 2,
   AWAY_MAX = 24 * 3600,
