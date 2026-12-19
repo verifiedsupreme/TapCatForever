@@ -591,13 +591,23 @@ function Miner:Act()
       self:StartSwing(r, c)
     elseif k == "dig" and self.replans < 3 then
       self.replans = self.replans + 1
-      if not self:PathTo(r, c, "dig") then self.iKind = nil; self:Emit("nopath", r, c) end
+      local ok = self:PathTo(r, c, "dig")
+      -- (1.9.1, M7 review) a block higher up the same column, over an open cell with no ladder (a climb that stopped when
+      -- the ladders ran out): the cat hangs its ladders, climbs in and digs on (MineClimb.lua)
+      if not ok and c == self.c and r < self.r - 1 and self.ClimbOpen and self:ClimbOpen() then
+        if self.moving then self.replans = self.replans - 1 else self.iKind = nil end
+      elseif not ok then
+        self.iKind = nil
+        self:Emit("nopath", r, c)
+      end
     else
       self.iKind = nil
     end
   elseif k == "walk" then
     self.iKind = nil
     if self.r ~= r or self.c ~= c then
+      -- (1.9.1, M7 review) the open cell straight above with no ladder up into it: the cat hangs its ladders and climbs in
+      if r == self.r - 1 and c == self.c and self.ClimbOpen and self:ClimbOpen() then return end
       if not self:PathTo(r, c, "at", true) then self:Emit("nopath", r, c) end
     end
   end

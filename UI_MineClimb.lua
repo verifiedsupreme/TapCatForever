@@ -129,5 +129,7 @@ local sig0 = UM.PanelSig
 function UM.PanelSig(m)
   local s = sig0(m)
   local can = TCF:MineLadderMakeable()
-  return s + TCF:MineLadders() * 0.00731 + can * 0.000293
+  -- (only whether the cat could make more, for the grey icon: the material comes in all the time while its profession
+  -- gathers, and the tooltip reads the numbers when it shows, so the panel is not rebuilt for each one)
+  return s + TCF:MineLadders() * 0.00731 + (can < 1 and 0.000293 or 0)
 end

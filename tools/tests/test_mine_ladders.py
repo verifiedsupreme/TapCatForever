@@ -143,6 +143,37 @@ def check(seed, load_addon):
       ev = events()
       ck(m.r == 12 and not cl:Ladder(12, C3) and not cl:Ladder(11, C3) and sv.stats.blocks - b0 == 1 and not m:Busy(), "out of ladders: the block above breaks, the cat stays on its floor: row " .. m.r .. ", " .. (sv.stats.blocks - b0) .. " blocks")
       ck(ev.noladders, "and the screen hears of it")
+      -- ladders back (Gilly's trade): pressing the open cell above climbs into it, and holding the block above goes on
+      T:MineLadderAdd(20)
+      m:Press(11, C3, "left"); m:Release()
+      for _ = 1, 100 do m:Step(0.02) end
+      ev = events()
+      ck(m.r == 11 and cl:Ladder(12, C3) and cl:Ladder(11, C3) and T:MineLadders() == 18 and not ev.nopath, "ladders back: the cat climbs into the open cell above: row " .. m.r .. ", " .. T:MineLadders() .. " left")
+      m:Press(10, C3, "left")
+      for _ = 1, 300 do m:Step(0.02) end
+      m:Release(); for _ = 1, 50 do m:Step(0.02) end
+      events()
+      ck(m.r <= 10 and cl:Ladder(10, C3), "and holding the block above climbs on: row " .. m.r)
+      -- or holding the block over the open cell: the cat climbs in and digs on
+      local C4 = C3 + 3
+      while not (MN.Diggable(cl:Cell(11, C4)) and MN.Diggable(cl:Cell(10, C4)) and MN.Diggable(cl:Cell(9, C4)) and MN.Solid(cl:Cell(13, C4))) do C4 = C4 + 1 end
+      for c = C3, C4 do dig(12, c) end
+      m:Teleport(12, C4)
+      T:TestBoost("mineladders0")
+      events()
+      m:Press(11, C4, "left")
+      for _ = 1, 300 do m:Step(0.02) end
+      m:Release(); for _ = 1, 50 do m:Step(0.02) end
+      ev = events()
+      ck(m.r == 12 and not MN.Diggable(cl:Cell(11, C4)) and not cl:Ladder(11, C4) and ev.noladders, "out again: an open cell above with no ladder: row " .. m.r)
+      T:MineLadderAdd(20)
+      m:Press(10, C4, "left")
+      for _ = 1, 300 do m:Step(0.02) end
+      m:Release(); for _ = 1, 50 do m:Step(0.02) end
+      ev = events()
+      ck(m.r <= 10 and cl:Ladder(11, C4) and cl:Ladder(10, C4) and not ev.nopath, "ladders back: holding the block over it climbs in and digs on: row " .. m.r)
+      T:TestBoost("mineladders0")
+      events()
       -- never stuck: Go up needs no path
       m:Teleport(60, C3); dig(60, C3)
       ck(m:GoUp() and m.r == MN.SURFACE, "Go up from anywhere with no ladders")
@@ -239,6 +270,31 @@ def check(seed, load_addon):
       mats().linen = 1; run(0.2)
       ck(v.hintText ~= U.NoLaddersHint(), "and goes once there is material")
       mats().linen = 0
+      -- a Warrior's says its Copper Ore (its Bag holds the mine's dug ore too)
+      T:SetClass("WARRIOR"); T:TestBoost("mineladders0")
+      ck(U.NoLaddersText() == "Out of ladders and Copper Ore" and U.NoLaddersHint() == "Out of ladders and Copper Ore. Gilly trades 5 for 20 Dirt.", "a Warrior's: " .. U.NoLaddersText())
+      say(U.NoLaddersText()); say(U.NoLaddersHint())
+      local wl = {}
+      GameTooltip.AddLine = function(_, t) wl[#wl + 1] = tostring(t) end
+      U.LadderTip(GameTooltip)
+      GameTooltip.AddLine = nil
+      ck(table.concat(wl, "\n"):find("Out of Copper Ore too? Gilly trades 5 ladders for 20 Dirt.", 1, true), "and its tooltip: " .. table.concat(wl, " / "))
+      T:SetClass("MAGE"); run(0.2)
+      -- the side panel is not rebuilt while the profession gathers the material (only whether the cat could make more counts)
+      T:MineLadderAdd(-T:MineLadders() + 38); mats().linen = 10; run(1.5)
+      local nRef, rp = 0, U.RefreshPanel
+      U.RefreshPanel = function(...) nRef = nRef + 1; return rp(...) end
+      collectgarbage("collect"); collectgarbage("stop")
+      local kb0 = collectgarbage("count")
+      for i = 1, 200 do
+        if i % 20 == 0 then mats().linen = mats().linen + 3 end
+        frame(0.05)
+      end
+      local kb = collectgarbage("count") - kb0
+      collectgarbage("restart")
+      U.RefreshPanel = rp
+      ck(nRef == 0 and kb < 0.5, string.format("Linen Cloth coming in: no panel rebuilds and no garbage: %d, %.2f KB", nRef, kb))
+      T:MineLadderAdd(-T:MineLadders()); mats().linen = 0
       -- Gilly's strip
       m:GoUp(); run(1)
       U.OpenGilly("sell"); run(0.2)

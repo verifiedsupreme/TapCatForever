@@ -18,6 +18,7 @@
 --   TCF:MineLadderMakeable() -> ladders, material   TCF:MineLadderMake(nMat) -> made, used
 --   TCF:MineLadderEnsure(need) -> ok, made, used    TCF:MineLadderTrade() -> ok[, why]
 --   Miner:TakeLadders(need, r, c) -> ok (makes them first when out; emits "laddermade" and "noladders")
+--   Miner:ClimbOpen() -> handled (the open cell above with no ladder: hangs them and climbs in; Miner:Act calls it)
 local ADDON, TCF = ...
 local MN = TCF.MINE
 local floor, min, max = math.floor, math.min, math.max
@@ -41,7 +42,9 @@ for fam, k in pairs(MN.LADDER_KINDS) do
   k.fam = fam
   k.mat, k.matName, k.icon = op and op[2] or "copper", op and op[3] or "Copper Ore", op and op[4] or "INV_Ore_Copper_01"
   k.craft = f and f.craftName or "Blacksmithing"
-  k.noun = f and f.matNoun or "ore"
+  -- "Out of ladders and cloth"; Blacksmithing's says "Copper Ore": a Warrior's Bag holds the mine's dug ore too, so "and
+  -- ore" would read as wrong
+  k.noun = fam == "mining" and k.matName or (f and f.matNoun) or "ore"
 end
 
 function MN.LadderKind(T, class)
@@ -175,6 +178,17 @@ function Miner:HangClimb(r, c)
   if not self:TakeLadders(need, r, c) then return false end
   cl:SetLadder(self.r, self.c, true)
   cl:SetLadder(r, c, true)
+  return true
+end
+
+-- the open cell straight above the cat with no ladder up into it (a climb stopped there when the ladders ran out, or the
+-- block was dug with a click): it hangs ladders and climbs in, as digging up does. -> true when it took it on (climbing, or
+-- out of ladders again: "noladders"); false when it isn't that cell (a path or a ladder already goes up)
+function Miner:ClimbOpen()
+  local r, c = self.r - 1, self.c
+  local cl = self.claim
+  if not self:Passable(r, c) or cl:Ladder(r, c) or cl:Ladder(self.r, self.c) then return false end
+  if self:HangClimb(r, c) then self:Walk1(r, c) end
   return true
 end
 
