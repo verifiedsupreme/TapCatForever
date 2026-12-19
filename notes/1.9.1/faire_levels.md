@@ -106,7 +106,7 @@ Heroic Caches can be held the same way as the TapCoins (`raiseDay`).
   Cache, the TapCoins or "paid today", the tokens, a Collector Level reward, Gilded frames at Level 2, Eternal at
   100), the tokens you have and what the Wild Cards use ("Each level pays 25 more TapCoins, up to 1,250" only
   while a raise pays less than 1,250), and "Raise" or "Raise with 3 Wild Cards".
-- Lhara's Curios: "Keep what raises use"; with every card found, "Wild Cards for Professor Paleo's raises" lists
+- Lhara's Curios: "Keep for raises" (it was "Keep what raises use"); with every card found, "Wild Cards for Professor Paleo's raises" lists
   each deck's level, what its next raise is missing and the Wild Cards' cost, with a Raise button to the dialog
   (two small tabs while some cards are missing too). An Eternal deck's row has no button.
 - The Ticket Booth: a Professor Paleo card under the four cards: your Collector Level and "Paleo can raise your
