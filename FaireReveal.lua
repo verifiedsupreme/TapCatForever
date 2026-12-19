@@ -631,8 +631,8 @@ nightDecor = function(f)
   for side = 1, 2 do
     local c = d:CreateTexture(nil, "BORDER", nil, 1)
     c:SetTexture(N.ART .. "n_tent_front")
-    if side == 1 then c:SetTexCoord(0, 0.23, 0.04, 0.74); c:SetPoint("TOPLEFT", 6, -6); c:SetPoint("BOTTOMLEFT", 6, 6)
-    else c:SetTexCoord(0.77, 1, 0.04, 0.74); c:SetPoint("TOPRIGHT", -6, -6); c:SetPoint("BOTTOMRIGHT", -6, 6) end
+    if side == 1 then c:SetTexCoord(0, 0.23, 0.04, 0.62); c:SetPoint("TOPLEFT", 6, -6); c:SetPoint("BOTTOMLEFT", 6, 6)
+    else c:SetTexCoord(0.77, 1, 0.04, 0.62); c:SetPoint("TOPRIGHT", -6, -6); c:SetPoint("BOTTOMRIGHT", -6, 6) end
     c:SetWidth(96)
     d["curtain" .. side] = c
   end
@@ -1206,12 +1206,12 @@ MODES.single = {
 -- (1.9.1) the best card (the last turned over) large in the middle, glowing, and the rest in a gentle arc
 -- under it; returns x, y and the card's scale
 local function fanSlot(n, j)
-  if j == n then return 0, 52, 1.15 end
+  if j == n then return 0, 58, 1.15 end
   local m = n - 1
   local t = m > 1 and ((j - 1) / (m - 1)) * 2 - 1 or 0
   local spread = min(262, 34 * m)
-  local s = m <= 4 and 0.72 or (m <= 8 and 0.58 or 0.5)
-  return t * spread, -84 - 16 * t * t, s
+  local s = m <= 4 and 0.66 or (m <= 8 and 0.58 or 0.5)
+  return t * spread, -78 - 14 * t * t, s
 end
 TCF.FaireFanSlot = fanSlot
 

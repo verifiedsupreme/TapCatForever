@@ -1055,31 +1055,31 @@ local function buildAlbum(v, p)
   if hd.moonN.SetFont then hd.moonN:SetFont(N.FONT, 13, "") end
   hd.moonN:SetPoint("CENTER", hd.moon, "CENTER", 0, 0)
   p.clLabel = N.Text(hd, "title", 17, "LEFT", N.GOLD); p.clLabel:SetPoint("TOPLEFT", 58, -6)
-  p.clBar = CreateFrame("StatusBar", nil, hd); p.clBar:SetSize(176, 9); p.clBar:SetPoint("TOPLEFT", 60, -30)
+  p.clBar = CreateFrame("StatusBar", nil, hd); p.clBar:SetSize(150, 9); p.clBar:SetPoint("TOPLEFT", 60, -30)
   p.clBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); p.clBar:SetStatusBarColor(0.98, 0.67, 0.24)
   local cbg = p.clBar:CreateTexture(nil, "BACKGROUND"); cbg:SetPoint("TOPLEFT", -1, 1); cbg:SetPoint("BOTTOMRIGHT", 1, -1); cbg:SetColorTexture(0.12, 0.06, 0.2, 1)
-  p.clNext = N.Text(hd, "plain", 10, "LEFT", N.LAV); p.clNext:SetPoint("LEFT", p.clBar, "RIGHT", 8, 0); p.clNext:SetWidth(126)
+  p.clNext = N.Text(hd, "plain", 10, "LEFT", N.LAV); p.clNext:SetPoint("LEFT", p.clBar, "RIGHT", 8, 0); p.clNext:SetWidth(104)
   if p.clNext.SetWordWrap then p.clNext:SetWordWrap(false) end
   p.clNone = N.Text(hd, "plain", 11, "LEFT", N.CREAM); p.clNone:SetPoint("LEFT", 58, -1); p.clNone:SetWidth(330)
   p.clNone:SetText("Turn in a full deck to Professor Paleo, then raise its level with Spares.")
-  local clHot = CreateFrame("Frame", nil, hd); clHot:SetPoint("TOPLEFT", 4, -4); clHot:SetSize(390, 38); clHot:EnableMouse(true)
+  local clHot = CreateFrame("Frame", nil, hd); clHot:SetPoint("TOPLEFT", 4, -4); clHot:SetSize(316, 38); clHot:EnableMouse(true)
   Tip(clHot, collectorTip)
   p.clHot = clHot
-  p.raiseAll = N.Button(hd, "Raise all", 82, 28, "amber", function() TCF:FaireRaiseAll() end, 12)
-  p.raiseAll:SetPoint("RIGHT", hd, "RIGHT", -112, 0)
+  p.raiseAll = N.Button(hd, "Raise all", 76, 28, "amber", function() TCF:FaireRaiseAll() end, 12)
+  p.raiseAll:SetPoint("RIGHT", hd, "RIGHT", -136, 0)
   Tip(p.raiseAll, function(tt)
     tt:AddLine("Raise all ready", 1, 0.82, 0)
     tt:AddLine("Professor Paleo raises every deck that has a Spare of all 8 cards, again and again while the Spares last, lowest level first. No Wild Cards are used.", 1, 1, 1, true)
     tt:AddLine("Each raise pays a Heroic Cache and Faire Tokens. TapCoins come with one raise of each deck a day.", 0.88, 0.66, 1, true)
   end)
   -- the Faire prizes and the Carnival set, as two little counts (their tooltip lists every prize)
-  p.prizeText = N.Text(hd, "plain", 10, "RIGHT", { 1, 0.75, 0.86 }); p.prizeText:SetPoint("TOPRIGHT", -12, -9); p.prizeText:SetWidth(104)
+  p.prizeText = N.Text(hd, "plain", 10, "RIGHT", { 1, 0.75, 0.86 }); p.prizeText:SetPoint("TOPRIGHT", -8, -9); p.prizeText:SetWidth(124)
   if p.prizeText.SetJustifyV then p.prizeText:SetJustifyV("TOP") end
   local list = {}
   for _, pz in ipairs(F.FEATURED) do if not pz.later then list[#list + 1] = pz end end
   for _, pz in ipairs(F.CARNIVAL) do list[#list + 1] = pz end
   p.prizeList = list
-  local prHot = CreateFrame("Frame", nil, hd); prHot:SetPoint("TOPRIGHT", -4, -4); prHot:SetSize(108, 38); prHot:EnableMouse(true)
+  local prHot = CreateFrame("Frame", nil, hd); prHot:SetPoint("TOPRIGHT", -4, -4); prHot:SetSize(128, 38); prHot:EnableMouse(true)
   Tip(prHot, function(tt)
     local f = TCF:FaireState()
     local bn = TCF:FaireBanner()

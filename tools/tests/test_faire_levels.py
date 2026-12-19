@@ -421,7 +421,7 @@ def check(seed, load_addon):
           note("Album fill", 90, row.fill.text, 11)
         end
         note("Album head", 300, ap.head.text, 17)
-        note("Collector next", 126, ap.clNext.text)
+        note("Collector next", 104, ap.clNext.text)
         -- before a title: "a Deck Box and a title at 100" fits too; a 5 digit Wild Card cost fits the status column
         local lv0 = { f.levels.beasts, f.levels.elementals, f.levels.portals, f.levels.warlords }
         f.levels.beasts, f.levels.elementals, f.levels.portals, f.levels.warlords = 99, 44, 2, 2
@@ -429,18 +429,18 @@ def check(seed, load_addon):
         for _, c in ipairs(F.DECK_BY_KEY.beasts.cards) do sp0[c.id] = f.spares[c.id]; f.spares[c.id] = nil end
         v:Update()
         ck(ap.clNext.text == "Box and title at 150", layout .. ": a title next: " .. ap.clNext.text)
-        note("Collector next", 126, ap.clNext.text)
+        note("Collector next", 104, ap.clNext.text)
         f.levels.beasts, f.levels.elementals = 90, 2; v:Update()
         ck(ap.clNext.text == "Box and title at 100", layout .. ": the title at 100 next: " .. ap.clNext.text)
-        note("Collector next", 126, ap.clNext.text)
+        note("Collector next", 104, ap.clNext.text)
         f.levels.beasts = 99; v:Update()
         ck(rows[1].status.text == "8 spares short" and rows[1].fill.text:find("%d,%d%d%d"), layout .. ": eight missing at Level 99: " .. rows[1].status.text .. " " .. rows[1].fill.text)
         note("Album fill (5 digits)", 90, rows[1].fill.text, 11)
         for _, c in ipairs(F.DECK_BY_KEY.beasts.cards) do f.spares[c.id] = sp0[c.id] end
         f.levels.beasts, f.levels.elementals, f.levels.portals, f.levels.warlords = lv0[1], lv0[2], lv0[3], lv0[4]
         v:Update()
-        note("Raise all", 70, "Raise all", 12)
-        for line in (ap.prizeText.text .. "\n"):gmatch("([^\n]*)\n") do note("prizes", 104, line) end
+        note("Raise all", 64, "Raise all", 12)
+        for line in (ap.prizeText.text .. "\n"):gmatch("([^\n]*)\n") do note("prizes", 124, line) end
         -- (1.9.1) the two counters at the top: commas
         ck(v.ticketPill.value.text == "12,345" and v.tokenPill.value.text == "23,480", layout .. ": the counters have commas: " .. v.ticketPill.value.text .. " " .. v.tokenPill.value.text)
         f.tickets, f.tokens = 999999, 999999
