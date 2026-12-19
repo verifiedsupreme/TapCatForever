@@ -219,7 +219,9 @@ local function MiniCard(parent, view, w)
   c.num = c:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); c.num:SetPoint("CENTER", c, "TOPLEFT", w * 0.2, -h * 0.09)
   if w < 30 and c.num.SetFont then c.num:SetFont(N.FONT, 8, "OUTLINE") end
   c.q = c:CreateFontString(nil, "OVERLAY", "GameFontDisableLarge"); c.q:SetPoint("CENTER", 0, 2); c.q:SetText("?")
-  c.count = c:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall"); c.count:SetPoint("BOTTOMRIGHT", 3, -2)
+  -- the Spares: a small "+1" inside the card's bottom right corner (clear of the next card)
+  c.count = c:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall"); c.count:SetPoint("BOTTOMRIGHT", -1, 2)
+  if w < 30 and c.count.SetFont then c.count:SetFont(N.FONT, 8, "OUTLINE") end
   c:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
   c.phase = (#view.minis % 7) * 0.31   -- the sweeps don't all run together
   view.minis[#view.minis + 1] = c
@@ -335,10 +337,10 @@ end
 local function buildTop(v, win)
   local U = TCF.UI
   v.sky = N.Sky(v)
-  v.lights = N.Lights(v, 2, 16)
+  -- (12 high, repeated along the page so the bulbs keep their shape, and clear of the pills under them)
+  v.lights = N.Lights(v, 2, 12, PW)
   -- the lights twinkle: the same strip again, added on top, breathing (the view's OnUpdate)
-  v.twinkle = N.Tex(v, "BACKGROUND", -5, "n_lights")
-  v.twinkle:SetAllPoints(v.lights); v.twinkle:SetBlendMode("ADD"); v.twinkle:SetAlpha(0)
+  v.twinkle = N.Lights(v, 2, 12, PW, true)
   v.ticketPill = counter(v, 266, 144, "ticket", function() v:SetView("booth") end)
   U.Tip(v.ticketPill, ticketTip); U.Tip(v.ticketPill.plus, ticketTip)
   v.tokenPill = counter(v, 420, 128, "token")
@@ -647,11 +649,11 @@ local function buildDeal(v, p)
     TCF:FaireDraw(n)
   end)
   deal:SetPoint("TOP", d, "TOPLEFT", 280, -4)
-  deal.label:ClearAllPoints(); deal.label:SetPoint("CENTER", 0, 12)
+  deal.label:ClearAllPoints(); deal.label:SetPoint("CENTER", 0, 15); deal.labelY = 15
   if deal.label.SetFont then deal.label:SetFont(N.TITLE_FONT, 25, "") end
   deal.sub = N.Text(deal, "plain", 12, "CENTER", { 0.36, 0.16, 0.06 })
   if deal.sub.SetFont then deal.sub:SetFont(N.FONT, 12, "") end
-  deal.sub:SetPoint("CENTER", 8, -17)
+  deal.sub:SetPoint("CENTER", 8, -12)
   deal.ticket = N.Icon(deal:CreateTexture(nil, "OVERLAY"), "ticket"); deal.ticket:SetSize(24, 24)
   deal.ticket:SetPoint("RIGHT", deal.sub, "LEFT", -3, 0)
   deal.spark = deal:CreateTexture(nil, "OVERLAY", nil, 2); deal.spark:SetTexture(N.SPARK); deal.spark:SetBlendMode("ADD")
@@ -709,10 +711,14 @@ local function buildDeal(v, p)
       self.deal:SetText(string.format("Deal %d %s", n, plural(n, "card", "cards")))
       self.deal.sub:SetText(string.format("%s tickets", C(n * F.TICKETS_PER_DRAW)))
       if self.deal.label.SetFont then self.deal.label:SetFont(N.TITLE_FONT, 25, "") end
+      self.deal.sub:SetTextColor(0.36, 0.16, 0.06)
+      self.deal.ticket:SetDesaturated(false)
     else
       self.deal:SetText("10 tickets for a card")
       self.deal.sub:SetText(string.format("You have %s", C(f.tickets)))
-      if self.deal.label.SetFont then self.deal.label:SetFont(N.TITLE_FONT, 19, "") end
+      if self.deal.label.SetFont then self.deal.label:SetFont(N.TITLE_FONT, 18, "") end
+      self.deal.sub:SetTextColor(0.27, 0.23, 0.31)
+      self.deal.ticket:SetDesaturated(true)
     end
     enable(self.deal, n >= 1)
     self.deal.spark:SetShown(n >= 1)
@@ -1107,7 +1113,7 @@ local function buildAlbum(v, p)
     medRing:SetVertexColor(0.13, 0.07, 0.2)
     local em = row:CreateTexture(nil, "ARTWORK", nil, 1); em:SetSize(26, 26); em:SetPoint("CENTER", med, "CENTER"); em:SetTexture(TCF.Icon(d.emblem))
     em:SetTexCoord(0.1, 0.9, 0.1, 0.9)
-    local badge = CreateFrame("Frame", nil, row); badge:SetSize(22, 22); badge:SetPoint("CENTER", med, "BOTTOMRIGHT", -2, 3)
+    local badge = CreateFrame("Frame", nil, row); badge:SetSize(22, 22); badge:SetPoint("CENTER", med, "BOTTOMRIGHT", -6, 5)
     level(badge, row, 3)
     badge.moon = N.Icon(badge:CreateTexture(nil, "ARTWORK"), "moon"); badge.moon:SetAllPoints()
     badge.text = N.Text(badge, "bold", 10, "CENTER", N.BROWN)
@@ -1150,7 +1156,7 @@ local function buildAlbum(v, p)
     row.fill:SetPoint("CENTER", row, "TOPLEFT", 458, -38)
     row.fill.token = N.Icon(row.fill:CreateTexture(nil, "OVERLAY"), "token"); row.fill.token:SetSize(18, 18)
     row.fill.token:SetPoint("LEFT", 6, 2)
-    row.fill.label:ClearAllPoints(); row.fill.label:SetPoint("CENTER", 8, 2)
+    row.fill.label:ClearAllPoints(); row.fill.label:SetPoint("CENTER", 8, 2); row.fill.labelX, row.fill.labelY = 8, 2
     -- the line over Fill, or the line alone (a deck not yet full, an Eternal deck)
     row.status = N.Text(row, "plain", 11, "CENTER", N.CREAM); row.status:SetPoint("CENTER", row, "TOPLEFT", 458, -14); row.status:SetWidth(146)
     if row.status.SetWordWrap then row.status:SetWordWrap(false) end
@@ -1391,7 +1397,7 @@ local function buildCurios(v, p)
   p.sellAll = N.Button(sp, "Trade all", 90, 26, "plum", function()
     local t, n = TCF:FaireSpareValue(0)
     if n < 1 then return end
-    confirm(string.format("Trade all %d %s to Lhara for %d Faire Tokens?", n, plural(n, "Spare", "Spares"), t), function() TCF:FaireSellSpares(nil, nil, 0) end)
+    confirm(string.format("Trade all %s %s to Lhara for %s Faire Tokens?", C(n), plural(n, "Spare", "Spares"), C(t)), function() TCF:FaireSellSpares(nil, nil, 0) end)
   end)
   -- (1.9.1) "keep what raises use": one Spare of each card whose deck Professor Paleo can still raise, and every
   -- full set a deck has (FaireLevels.lua, TCF.FaireRaiseKeep)

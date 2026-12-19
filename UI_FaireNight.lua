@@ -36,6 +36,8 @@ N.ROSE_T = { 1.00, 0.82, 0.90 }
 N.TEAL_T = { 0.70, 0.94, 0.94 }
 N.INK = { 0.13, 0.07, 0.20 }
 N.BROWN = { 0.27, 0.13, 0.05 }
+N.GREY_INK = { 0.27, 0.23, 0.31 }   -- the words on a greyed amber button
+N.GREY_LAV = { 0.62, 0.56, 0.66 }   -- and on a greyed plum one
 
 local function tex(parent, layer, sub, file)
   local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
@@ -97,11 +99,42 @@ function N.Sky(f, inset)
   s:SetPoint("TOPLEFT", inset, -inset); s:SetPoint("BOTTOMRIGHT", -inset, inset)
   return s
 end
-function N.Lights(f, inset, h)
-  inset = inset or 2
-  local l = tex(f, "BACKGROUND", -6, "n_lights")
-  l:SetPoint("TOPLEFT", inset, -inset); l:SetPoint("TOPRIGHT", -inset, -inset); l:SetHeight(h or 18)
-  return l
+-- the strip is 512 x 32: over a wide panel it repeats (w, the panel's width) so the bulbs keep their shape;
+-- add: the same strip again, added on top, for the twinkle. It returns the strip (:SetAlpha, :SetShown, .segs);
+-- strip:Layout(w) fits it to a panel that changed its width (up to the pieces it was made with, most 4).
+local Strip = {}
+Strip.__index = Strip
+function Strip:SetAlpha(a) for _, s in ipairs(self.segs) do s:SetAlpha(a) end end
+function Strip:SetShown(on) for i, s in ipairs(self.segs) do s:SetShown(on and i <= self.n) end end
+function Strip:GetHeight() return self.h end
+function Strip:Layout(w)
+  local segs, inset, h = self.segs, self.inset, self.h
+  local n = w and math.min(#segs, math.max(1, math.floor((w - 2 * inset) / (h * 16) + 0.5))) or 1
+  self.n = n
+  for i, l in ipairs(segs) do
+    l:ClearAllPoints()
+    if i > n then l:Hide()
+    elseif n == 1 then
+      l:SetPoint("TOPLEFT", inset, -inset); l:SetPoint("TOPRIGHT", -inset, -inset); l:Show()
+    else
+      local sw = (w - 2 * inset) / n
+      l:SetWidth(sw); l:SetPoint("TOPLEFT", inset + (i - 1) * sw, -inset); l:Show()
+    end
+  end
+end
+function N.Lights(f, inset, h, w, add, most)
+  inset, h = inset or 2, h or 18
+  local k = most or (w and math.max(1, math.floor((w - 2 * inset) / (h * 16) + 0.5))) or 1
+  local segs = {}
+  for i = 1, k do
+    local l = tex(f, "BACKGROUND", add and -5 or -6, "n_lights")
+    l:SetHeight(h)
+    if add then l:SetBlendMode("ADD"); l:SetAlpha(0) end
+    segs[i] = l
+  end
+  local st = setmetatable({ segs = segs, h = h, inset = inset, n = k }, Strip)
+  st:Layout(w)
+  return st
 end
 
 ---------------------------------------------------------------- the plush panel
@@ -188,7 +221,8 @@ local function enable(b, on)
     for _, x in ipairs(b.parts) do x:SetDesaturated(not on); x:SetAlpha(on and 1 or 0.7) end
   end
   if b.label then
-    local c = on and b.textCol or { 0.62, 0.56, 0.66 }
+    -- (greyed: dark words on the grey amber face, light ones on the grey plum)
+    local c = on and b.textCol or (b.kind == "amber" and N.GREY_INK or N.GREY_LAV)
     b.label:SetTextColor(c[1], c[2], c[3])
   end
   if b.glow then b.glow:SetShown(on and b.glowing) end
@@ -210,13 +244,14 @@ function N.Button(parent, text, w, h, kind, onClick, size)
   b.textCol = kind == "plum" and N.CREAM or N.BROWN
   b.label = N.Text(b, kind == "plum" and "bold" or "plain", size or (h >= 30 and 14 or 12), "CENTER", b.textCol)
   if kind ~= "plum" and b.label.SetFont then b.label:SetFont(N.FONT, size or (h >= 30 and 14 or 12), "") end
+  b.labelX, b.labelY = 0, h * 0.06   -- (a caller that moves the words sets these too, for the press)
   b.label:SetPoint("CENTER", 0, h * 0.06)
   b.label:SetText(text)
   b.text = text
   b.kind = kind
   -- a soft press: the face darkens and the words drop a pixel
-  b:SetScript("OnMouseDown", function(s) if s.on ~= false then for _, x in ipairs(s.parts) do x:SetVertexColor(0.82, 0.78, 0.82) end; s.label:SetPoint("CENTER", 0, h * 0.06 - 1) end end)
-  b:SetScript("OnMouseUp", function(s) for _, x in ipairs(s.parts) do x:SetVertexColor(1, 1, 1) end; s.label:SetPoint("CENTER", 0, h * 0.06) end)
+  b:SetScript("OnMouseDown", function(s) if s.on ~= false then for _, x in ipairs(s.parts) do x:SetVertexColor(0.82, 0.78, 0.82) end; s.label:SetPoint("CENTER", s.labelX, s.labelY - 1) end end)
+  b:SetScript("OnMouseUp", function(s) for _, x in ipairs(s.parts) do x:SetVertexColor(1, 1, 1) end; s.label:SetPoint("CENTER", s.labelX, s.labelY) end)
   b:SetHighlightTexture(N.GLOW, "ADD")
   local hl = b.GetHighlightTexture and b:GetHighlightTexture()
   if hl then hl:SetAlpha(0.18); hl:ClearAllPoints(); hl:SetPoint("TOPLEFT", 6, -2); hl:SetPoint("BOTTOMRIGHT", -6, 4) end

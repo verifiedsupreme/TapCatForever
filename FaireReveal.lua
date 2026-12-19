@@ -627,7 +627,7 @@ nightDecor = function(f)
   d.sky:SetDrawLayer("BACKGROUND", -7)
   d.warm = N.Glow(d, "BACKGROUND", -4, { 0.75, 0.47, 1 }, 0.22)
   d.warm:SetPoint("TOPLEFT", 80, -30); d.warm:SetPoint("BOTTOMRIGHT", -80, 60)
-  d.lights = N.Lights(d, 8, 18)
+  d.lights = N.Lights(d, 8, 18, nil, nil, 3)   -- (fitted to the panel's width in setSize)
   for side = 1, 2 do
     local c = d:CreateTexture(nil, "BORDER", nil, 1)
     c:SetTexture(N.ART .. "n_tent_front")
@@ -934,6 +934,7 @@ local function setSize(f, size, rows, jars)
   end
   f.size, f.sw, f.sh = size, sw, sh
   f:SetSize(pw, ph)
+  if f.night and f.night.lights then f.night.lights:Layout(pw) end
   local y = PANEL_Y[size]
   local ok, uh = pcall(function() return UIParent:GetHeight() end)
   local k = 1
