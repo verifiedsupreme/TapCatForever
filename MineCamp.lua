@@ -287,15 +287,16 @@ function TCF:MineGoldNow(sv, def)
   local g, secs = self:MineProjectGold(sv, def)
   return g, secs, (tonumber(self:ProfState().gold) or 0) >= g
 end
--- (1.9.1, M8) whether this cat's spots earn anything yet: a new cat that has only dug has no income of its own, so its
--- gold costs are priced at MN.SELL_FLOOR and "about 2 minutes of this cat's income" would not be true
+-- (1.9.1, M8) whether this cat's spots earn at least MN.SELL_FLOOR a second: below it (a new cat that has only dug, or
+-- one with a few first spots: one earns 0.2) its gold costs are priced at the floor, so "about 2 minutes of this cat's
+-- income" would not be true
 function TCF:MineEarnsGold()
   local g = tonumber(self:GatherIncome()) or 0
-  return g == g and g > 0
+  return g == g and g >= MN.SELL_FLOOR
 end
 MN.GOLD_FROM = "Your professions' gathering spots earn it, and Gilly buys your goods."
 MN.GOLD_FROM_SHORT = "Your professions' spots earn it."   -- (the status line has one line)
--- "about 10 minutes of this cat's income", or "from your professions' gathering spots" for a cat with no income yet
+-- "about 10 minutes of this cat's income", or "from your professions' gathering spots" for a cat under the floor
 function TCF:MineGoldSource(secs)
   if self:MineEarnsGold() then return "about " .. MN.DurText(secs) .. " of this cat's income" end
   return "from your professions' gathering spots"

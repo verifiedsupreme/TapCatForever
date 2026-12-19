@@ -1059,7 +1059,12 @@ function UM.GillyRowTip(tt, r)
   tt:AddLine(m and m.name or key, 1, 0.82, 0)
   -- (1.9.1, M5) where it is found, the professions that use it, what it is for and its price (UI_MineGoals.lua)
   UM.GoodTip(tt, key, true)
-  tt:AddLine(string.format("That is about %s seconds of this cat's income.", TCF.UI.MineSecsText(MN.SellSecs(key, TCF:MineSellPick()))), 0.8, 0.8, 0.8, true)
+  -- (1.9.1, M8 review) a cat whose spots earn under MN.SELL_FLOOR is paid at the floor: no seconds of its income then
+  if TCF:MineEarnsGold() then
+    tt:AddLine(string.format("That is about %s seconds of this cat's income.", TCF.UI.MineSecsText(MN.SellSecs(key, TCF:MineSellPick()))), 0.8, 0.8, 0.8, true)
+  else
+    tt:AddLine("Its price grows as your professions' gathering spots earn more.", 0.8, 0.8, 0.8, true)
+  end
   if r.askN then
     tt:AddLine(string.format("Sell all leftovers keeps %s of these: your camp, quests, orders or recipes still need them. This row's Sell goes by its Keep.",
       TCF.Commas(r.askN)), 1, 0.6, 0.3, true)

@@ -100,6 +100,24 @@ def check(seed, load_addon):
       ck(not T:MineEarnsGold() and w0:find(MN.GOLD_FROM_SHORT, 1, true) and not w0:find("income", 1, true)
         and T:MineGoldSource(600) == "from your professions' gathering spots", "a cat with no income: where the gold comes from: " .. w0)
       say("status", w0)
+      -- (M8 review) one first spot earns 0.2 a second: under the floor (2) its costs are still priced at the floor, so it
+      -- hears where the gold comes from too; at the floor it hears how long
+      T.GatherIncome = function() return 0.2 end
+      local w1 = T:MineGoldWhy(sv, K)
+      ck(not T:MineEarnsGold() and w1 == w0 and T:MineGoldSource(600) == "from your professions' gathering spots",
+        "a cat with one first spot (0.2 a second): where the gold comes from: " .. w1)
+      -- and Gilly's sell tooltip says no seconds of its income then (it is paid at the floor)
+      local tip = {}
+      local fake = { AddLine = function(_, t) tip[#tip + 1] = tostring(t) end, AddDoubleLine = function(_, a, b) tip[#tip + 1] = tostring(a) .. " " .. tostring(b) end }
+      T.UI.MINE.GillyRowTip(fake, { key = "mn_copper" })
+      local tipS = table.concat(tip, "|")
+      ck(not tipS:find("of this cat's income", 1, true) and tipS:find("gathering spots earn more", 1, true), "Gilly's sell tooltip under the floor: " .. tipS)
+      T.GatherIncome = function() return MN.SELL_FLOOR end
+      ck(T:MineEarnsGold(), "a cat whose spots earn the floor: how long")
+      tip = {}
+      T.UI.MINE.GillyRowTip(fake, { key = "mn_copper" })
+      tipS = table.concat(tip, "|")
+      ck(tipS:find("seconds of this cat's income", 1, true), "Gilly's sell tooltip at the floor: " .. tipS)
       T.GatherIncome = function() return 5 end
       ck(T:MineEarnsGold() and T:MineGoldWhy(sv, K):find("of this cat's income", 1, true)
         and T:MineGoldSource(600) == "about 10 minutes of this cat's income", "a cat with income: how long: " .. T:MineGoldWhy(sv, K))
