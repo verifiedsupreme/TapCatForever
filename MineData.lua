@@ -38,6 +38,9 @@ MN.DEEP_MAX = 2000      -- the rock's hardness and the picks stop growing at Dee
 MN.SURFACE = -1         -- the row the cat walks on above the grass
 MN.MOUTH_COL = 0        -- the mine mouth: a new cat starts on the grass above it
 MN.CAMP_COL = -3        -- the camp beside the mouth (Go to camp ends here, on the grass)
+-- (1.9.1) Gilly, the Claim Trader: her stall just east of the mouth, and the cell your cat stands on to trade with her
+-- (Go up ends here). The decor slots start east of her stall (UI_MineCamp.lua's UM.SlotCol).
+MN.GILLY_COL, MN.GILLY_STAND = 4, 3
 MN.CX_MIN, MN.CX_MAX = MN.COL_MIN / MN.CHUNK, (MN.COL_MAX + 1) / MN.CHUNK - 1   -- -32 .. 31
 MN.CY_MAX = floor(MN.ROW_MAX / MN.CHUNK)                                        -- 0 .. 19
 MN.MADE_CY_MAX = floor(MN.MADE_ROW_MAX / MN.CHUNK)                              -- 0 .. 25
@@ -78,7 +81,7 @@ MN.N = {
   RING = 12,                        -- (v2) a block of more swings than this gets a ring and a count while it is dug
   WEAR = 16,                        -- (v2) the blocks whose cracks the session remembers (the last one is saved)
   WALK = 0.15, CLIMB = 0.2, FALL = 0.07,   -- seconds a cell
-  TRAVEL = 2.0,                     -- Go to camp / Back to the face take at most this long
+  TRAVEL = 2.0,                     -- (1.9.0) Go to camp / Back to the face took at most this long (1.9.1: instant)
   PATH_MAX = 12000,                 -- cells a path search takes in, at most (about 35 ms at the cap in the
                                     -- test Lua; a block deep in the rock is turned down before any search)
 }

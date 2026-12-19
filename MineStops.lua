@@ -68,10 +68,11 @@ function MN.StopCostText()
     TCF.Commas(c.mn_bar_thorium), MN.MatName("mn_bar_thorium", c.mn_bar_thorium))
 end
 
--- a ride: "camp" (Go to camp), "face" (Back to the face) or stop i. The cat hurries there along its tunnels in 2 seconds at
--- most, free, as Go to camp does; leaving from where it dug notes the face (Miner:NoteFace: not from a stop), so Back to the
--- face comes back there however many stops it visits on the way.
+-- a ride: "up" (Go up, to Gilly's stall), "camp" (Go to camp), "face" (Back to the face) or stop i. Free and (1.9.1) instant
+-- (1.9.0: along its tunnels in 2 seconds at most); leaving from where it dug notes the face (Miner:NoteFace: not from a
+-- stop), so Back to the face comes back there however many stops it visits on the way.
 function Miner:Ride(dest)
+  if dest == "up" then return self:GoUp() end
   if dest == "camp" then return self:GoCamp() end
   if dest == "face" then return self:BackToFace() end
   local r, c = MN.StopAt(self.sv, tonumber(dest) or 0)

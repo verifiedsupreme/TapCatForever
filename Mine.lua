@@ -3,7 +3,7 @@
 --   TCF:MineState()    the account's mine (db.mine, made the first time it is needed; old saves are fine)
 --   TCF:MineClaim()    the world with what was dug (MineSave.lua's claim)
 --   TCF:Miner()        the cat in the mine: M:Press(r, c, "left" | "right")  M:Release()  M:Step(dt)
---                      M:GoCamp()  M:BackToFace()  M:Place(key, r, c)  M:PickUp(r, c)  M:Select(key)
+--                      M:GoCamp()  M:GoUp()  M:BackToFace()  M:Place(key, r, c)  M:PickUp(r, c)  M:Select(key)
 --                      M:CatPos() -> r, c (fractional while it moves)  M:PopEvents() -> list, n
 --                      M:Power(L)  M:SwingTime()  M:HitsAt(r, c)  M:Describe(r, c)  M:LightRadius()  M:SightRadius()
 --                      M:DamageAt(r, c)  M:Wear(i)  M:ForgetWear()
@@ -837,28 +837,16 @@ function Miner:PickUp(r, c)
   return true
 end
 
----------------------------------------------------------------- Go to camp / Back to the face
--- free; the cat travels along its own tunnels, sped up to at most 2 seconds. A cat walled in (or a
--- mine too dug out to search) is simply there at the end of it.
+---------------------------------------------------------------- Go up / Back to the face
+-- free and (1.9.1) instant: the cat is simply there (the screen fades to black and back over it, UI_MineGilly.lua). It
+-- needs no path, so a cat walled in or far from its tunnels is never stuck. 1.9.0 hurried the cat along its tunnels in
+-- 2 seconds at most.
 function Miner:Travel(tr, tc)
   self.swinging, self.iKind, self.held = false, nil, false
-  if self.moving then
-    -- finish where the step under way ends, then go
-    self.r, self.c = self.pathR[self.pathI], self.pathC[self.pathI]
-    self.moving, self.pathN, self.pathI = false, 0, 0
-  end
-  local n = self:Search(self.r, self.c, tr, tc, "at", false)
-  if not n then
-    tmpR[1], tmpC[1] = tr, tc
-    n = 1
-    self.travelStep = N.TRAVEL
-  else
-    self.travelStep = n > 0 and N.TRAVEL / n or N.TRAVEL
-  end
-  if n == 0 then return true end
-  self.travel = true
-  self:FollowFound(n)
-  self:Emit("travel", tr, tc, n)
+  self.moving, self.travel, self.pathN, self.pathI = false, false, 0, 0
+  self.r, self.c = tr, tc
+  self:Emit("travel", tr, tc, 0)
+  self:Arrive()
   return true
 end
 -- notes where the cat is as the face, so Back to the face comes back here: only from inside the mine, and (v2, step 8
@@ -873,6 +861,11 @@ end
 function Miner:GoCamp()
   self:NoteFace()
   return self:Travel(SURFACE, MN.CAMP_COL)
+end
+-- (1.9.1) Go up: to Gilly's stall by the mine mouth (MineGilly.lua), noting the face first
+function Miner:GoUp()
+  self:NoteFace()
+  return self:Travel(SURFACE, MN.GILLY_STAND)
 end
 function Miner:BackToFace()
   local f = self.sv.face
