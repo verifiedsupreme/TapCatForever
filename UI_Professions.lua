@@ -193,6 +193,7 @@ TCF.UI.Builders.professions = function(page, win)
   -- hover the gold and Renown for whose they are
   local goldHover = CreateFrame("Frame", nil, page); goldHover:SetSize(180, 36); goldHover:SetPoint("TOPRIGHT", -10, -6)
   goldHover:EnableMouse(true)
+  page.goldHover = goldHover   -- (1.9.1, for the tests: the town bonus in its tooltip)
   Tip(goldHover, function(tt)
     local s = TCF:ProfState()
     tt:AddLine(string.format("Your %s cat's Trade Gold", className()), 1, 0.82, 0)
@@ -1919,6 +1920,7 @@ TCF.UI.Builders.professions = function(page, win)
     end)
     orderRows[k] = r
   end
+  page.orderRows = orderRows   -- (1.9.1, for the tests: a mine order's pick badge)
   local gRare = Text(guildView, "GameFontHighlightSmall", nil, "LEFT"); gRare:SetPoint("TOPLEFT", 14, -380); gRare:SetWidth(520)
   -- (1.7.1) hover: where each rare find comes from
   local gRareHover = CreateFrame("Frame", nil, guildView)
