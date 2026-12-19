@@ -20,19 +20,23 @@ quest, about 780 with it. (1.9.0, the economy proposal: bounties x3, the Purse 1
 the Jar's overflow 20, Commissions 450 / 1,050 / 2,250, and a weekly quest of 50,000 that the player picks:
 about 860 a playing day before the weekly, about 10,860 with it; heavy Commissions about 536 a day.) The design's "about 250 from draws" valued a draw at 25 to 30 spendable (tokens, Trade
 Gold and gear included); in TapCoins alone the prize table pays about 11 a draw, plus deck turn-ins.
-(1.9.1) The weekly quest has three tiers, each claimed the evening it is reached: Faire Regular on 4 / 6 / 7 Purses
-pays 30,000 / 50,000 / 70,000 TapCoins and 25 / 50 / 100 tickets in all. A third profile, regular, plays 6 days a
-week (about 2.5 hours of fighting and 10,000 taps a day) and reaches tier 2, 1.9.0's 50,000; casual (5 days) reaches
-tier 1 and heavy (7 days) tier 3. Measured (8 weeks): casual about 7,200 a playing day (36,000 a week, 1.9.0 about
-56,000), regular about 9,760 (58,600 a week, as 1.9.0 paid it), heavy about 13,000 a day (91,000 a week, 1.9.0 about
-71,000: 28% more), heavy draws about 14.1 a day.
+(1.9.1) The weekly quest has three tiers, each claimed when it is reached: 40,000 / 50,000 / 70,000 TapCoins and
+25 / 50 / 100 tickets in all. A third profile, regular, plays 6 days a week. What a play day does for the weekly
+quests, by profile: taps casual 12,000 / regular 18,000 / heavy 25,000 (the developer's "25,000 in one session"
+is the heavy day, about 1.4 hours at 5 a second), Adventure fighting 1.5 / 2.5 / 8 hours, work orders 5 / 7 / 12.
+Each profile reaches the same tier on every weekly the sim plays (casual 1, regular 2, heavy 3), and the second
+part of the output shows it for Tireless Tapper, Adventurer's Week and Master Artisan (22 days, three finished
+weeks). Measured (8 weeks, Faire Regular): casual about 9,460 a playing day (47,300 a week, 1.9.0 about 57,300:
+17% less), regular about 10,080 (60,500 a week, as 1.9.0 paid it), heavy about 13,500 a day (94,300 a week, 1.9.0
+about 74,300: 27% more), heavy draws about 14.1 a day.
 Heavy with every weekly source (three Commissions, the Quartermaster's Deck Box) is about 13.5 draws a
 day, about 1.4 times casual; the design's 12.3 counted 6 Commission tickets a day and no Quartermaster box.
 """
 import os, sys
 
 SIM = r'''
-local profile, days = ...
+local profile, days, weekly = ...
+weekly = weekly or "Faire Regular"
 local T = TapCatForever
 local F = T.FAIRE
 local db = T.db
@@ -95,8 +99,38 @@ end
 
 local draws, gear, active = 0, 0, 0
 local heavy = profile == "heavy"
--- (1.9.1) regular: a casual player who plays 6 days a week, taps 10,000 a day and fights about 2.5 hours a day
+-- (1.9.1) regular: plays 6 days a week, between casual and heavy (see the profiles below)
 local regular = profile == "regular"
+-- (1.9.1) what a play day does for the weekly quests, by profile: taps (the developer's "25,000 in one session"
+-- is the heavy day; at 5 a second that is about 1.4 hours, casual 12,000 about 40 minutes, regular 18,000
+-- about an hour), hours of Adventure fighting (Adventure runs while logged in) and work orders filled
+local TAPS = heavy and 25000 or regular and 18000 or 12000
+local FIGHT_H = heavy and 8 or regular and 2.5 or 1.5
+local ORDERS = heavy and 12 or regular and 7 or 5
+if weekly == "Master Artisan" then T.QUEST_COUNTER_OPEN.ordersWeek = function() return true end end
+-- (1.9.1) the weekly quest's TapCoins and tickets, and each finished week (from one reset to the next): the
+-- tiers it reached and what it paid
+local weeks, wkC, wkT = {}, 0, 0
+local function weeklyBook(fn)
+  local c0, t0 = db.coins, f.tickets
+  book("weekly", fn)
+  wkC, wkT = wkC + db.coins - c0, wkT + f.tickets - t0
+end
+-- the quests' day and week start over when due; the reset pays a weekly's tiers that were reached but not
+-- claimed (booked as the weekly), and a week that ends is written down
+local function ensure()
+  local w0 = db.quests and db.quests.weekly and db.quests.weekly[1]
+  weeklyBook(function() T:EnsureQuests() end)
+  if w0 and db.quests.weekly[1] ~= w0 then
+    weeks[#weeks + 1] = string.format("%d:%d:%d", tonumber(w0.tiersDone) or (w0.claimed and 1 or 0), wkC, wkT)
+    wkC, wkT = 0, 0
+  end
+end
+-- the weekly's tiers that are reached are claimed
+local function claimWeekly()
+  local w = db.quests.weekly[1]
+  if w and not w.claimed and T:QuestProgress(w) >= w.goal then weeklyBook(function() T:ClaimQuest(w) end) end
+end
 local qmBoxes = 0
 if heavy then
   -- a tailor at the Apprentice rank with plenty of Guild Marks: the Quartermaster's Deck Box every week
@@ -119,7 +153,7 @@ for day = 1, days do
   local dow = (day - 1) % 7          -- 0 = Tuesday
   local plays = heavy or dow < (regular and 6 or 5)     -- casual: 5 days a week, regular 6
   clock = realTime({ year = 2027, month = 1, day = 4 + day, hour = 8 })
-  T:EnsureQuests()
+  ensure()
   if plays then
     active = active + 1
     -- the morning: the login treat, last night's coffer (Golden by now) and Sayge's Reading
@@ -134,9 +168,15 @@ for day = 1, days do
     for _ = 1, drops do book("jar", function() T:FaireClockDrop({ name = "Hogger" }) end) end
     local exp = heavy and 3 or (day % 3 ~= 0 and 1 or 0)
     for _ = 1, exp do book("jar", function() T:FairePouch("expedition", "Expedition", nil, true) end) end
-    -- (1.9.0) taps along while playing (casual about 5,000 a day, heavy about 15,000) and solo expeditions:
-    -- casual one Scarlet Monastery trip a day, heavy both slots on Blackrock Depths twice a day
-    tapping(heavy and 15000 or regular and 10000 or 5000)
+    -- (1.9.0) taps along while playing ((1.9.1) TAPS: casual 12,000, regular 18,000, heavy 25,000) and solo
+    -- expeditions: casual one Scarlet Monastery trip a day, heavy both slots on Blackrock Depths twice a day
+    tapping(TAPS)
+    -- (1.9.1) Adventure's fight time for Adventurer's Week (a minute at a time, at most 6 hours a server day)
+    -- and work orders for Master Artisan (at most 12 a server day), through the real counters
+    for _ = 1, math.floor(FIGHT_H * 60) do T:QuestAdvWeekTick(60) end
+    for _ = 1, ORDERS do T:QuestOrderTick() end
+    -- the weekly's tiers reached today are claimed (the week's first morning still belongs to the week before)
+    claimWeekly()
     if heavy then
       for _ = 1, 2 do expedition("brd", 1); expedition("brd", 2) end
     else
@@ -153,16 +193,16 @@ for day = 1, days do
     -- the evening: the bounties (the third one brings Silas's Purse, a coffer and a stamp)
     clock = clock + 13 * 3600
     -- (1.9.0) the week's quest is picked on its first evening (the week starts at the realm's reset, here
-    -- Tuesday 15:00 UTC): Faire Regular, the one every player can do, filled by four of the week's Purses
-    T:EnsureQuests()
-    if not db.quests.weekly[1] then T:PickWeekly("Faire Regular") end
+    -- Tuesday 15:00 UTC): Faire Regular, the one every player can do, unless the run asks for another
+    ensure()
+    if not db.quests.weekly[1] then T:PickWeekly(weekly) end
     for i, q in ipairs(db.quests.daily) do
       finish(q)
       book(i < 3 and "bounties" or "bounty3", function() T:ClaimQuest(q) end)
     end
-    -- (1.9.1) each tier of the weekly is claimed the evening it is reached (4, 6 and 7 Purses)
-    local w = db.quests.weekly[1]
-    if w and not w.claimed and T:QuestProgress(w) >= w.goal then book("weekly", function() T:ClaimQuest(w) end) end
+    -- (1.9.1) each tier of the weekly is claimed when it is reached (Faire Regular: the evening of its 4th,
+    -- 6th and 7th Purse)
+    claimWeekly()
     if heavy and dow == 4 then
       -- a Journeyman, a Master and a Grand commission, every part in
       local st = T:CommissionState()
@@ -190,17 +230,40 @@ end
 time, date, GetServerTime = realTime, realDate, realGST
 -- the Purse's own share of the third bounty's claim
 local purses = T:FaireBountyState().purses or 0
-local out = { profile = profile, days = days, active = active, draws = draws, gear = gear, legendary = legendary, epic = epic, purses = purses, qmBoxes = qmBoxes }
+local out = { profile = profile, days = days, active = active, draws = draws, gear = gear, legendary = legendary, epic = epic, purses = purses, qmBoxes = qmBoxes,
+  weekly = weekly, weeks = table.concat(weeks, ","), weekTaps = TAPS }
 for k, v in pairs(tk) do out["t_" .. k] = v end
 for k, v in pairs(coins) do out["c_" .. k] = v end
 return out
 '''
 
 
-def run(lua, profile, days):
-    """Plays `days` days on a freshly loaded addon; returns a dict of totals."""
-    r = lua.execute("return function(...) " + SIM + " end")(profile, days)
-    return {k: r[k] for k in r.keys()}
+WEEKLIES = ("Faire Regular", "Tireless Tapper", "Adventurer's Week", "Master Artisan")
+PLAY_DAYS = {"casual": 5, "regular": 6, "heavy": 7}
+V190_WEEKLY = 50000   # every 1.9.0 weekly paid 50,000, and every profile reached its 1.9.0 goal
+
+
+def run(lua, profile, days, weekly="Faire Regular"):
+    """Plays `days` days on a freshly loaded addon with `weekly` picked each week; returns a dict of totals.
+    weeks: each finished week (reset to reset) as (tiers reached, weekly TapCoins, weekly tickets)."""
+    r = lua.execute("return function(...) " + SIM + " end")(profile, days, weekly)
+    out = {k: r[k] for k in r.keys()}
+    out["weeks"] = [tuple(int(x) for x in w.split(":")) for w in (out.get("weeks") or "").split(",") if w]
+    return out
+
+
+def week_coins(res):
+    """A week's TapCoins for the profile: the other sources a play day times its play days, plus the weekly
+    quest's average over finished weeks; and the same week as 1.9.0 paid it (its weekly 50,000)."""
+    p = per_day(res)
+    other = sum(v for k, v in p.items() if k.startswith("c_") and k != "c_weekly")
+    if res["profile"] == "heavy":
+        other_week = other * 7
+    else:
+        other_week = other * PLAY_DAYS[res["profile"]]
+    wk = res["weeks"]
+    weekly = sum(w[1] for w in wk) / len(wk) if wk else 0
+    return other_week + weekly, other_week + V190_WEEKLY
 
 
 def per_day(res):
@@ -226,6 +289,14 @@ def summary(res):
     return "\n".join(lines)
 
 
+def weekly_line(res):
+    tiers = sorted(set(w[0] for w in res["weeks"]))
+    now, old = week_coins(res)
+    return "  %-18s %-8s tier %s in %d finished weeks, weekly %6.0f a week; week in all %6.0f (1.9.0: %6.0f, %+.0f%%)" % (
+        res["weekly"], res["profile"], "/".join(str(t) for t in tiers) or "-", len(res["weeks"]),
+        sum(w[1] for w in res["weeks"]) / max(1, len(res["weeks"])), now, old, 100 * (now / old - 1))
+
+
 def main():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import test_harness as H
@@ -233,7 +304,16 @@ def main():
     for profile in ("casual", "regular", "heavy"):
         lua = H.load_addon()
         lua.execute("math.randomseed(12345)")
-        print(summary(run(lua, profile, days)))
+        res = run(lua, profile, days)
+        print(summary(res))
+        print(weekly_line(res))
+    # (1.9.1) every weekly the sim can play, for every profile: the tier each reaches and the week's TapCoins
+    print("each weekly (%d days):" % min(days, 22))
+    for weekly in WEEKLIES[1:]:
+        for profile in ("casual", "regular", "heavy"):
+            lua = H.load_addon()
+            lua.execute("math.randomseed(12345)")
+            print(weekly_line(run(lua, profile, min(days, 22), weekly)))
 
 
 if __name__ == "__main__":

@@ -282,7 +282,7 @@ def check(seed, load_addon):
       ck(w and w.reward == 50000 and w.flat, "and raised to 50,000: " .. tostring(w and w.reward))
       ck(w and w.goal == 25000 and w.desc == "Tap " .. T.Commas(25000) .. " times this week.", "with 1.9.0's goal, 25,000 taps (was 100,000): " .. tostring(w and w.desc))
       -- (1.9.1) and tiered: 1.9.0's deal is its tier 1, then the weekly's tiers 2 and 3
-      ck(w and T.QuestTiered(w) and w.goals[1] == 25000 and w.goals[2] == 100000 and w.goals[3] == 250000 and w.tiersDone == 0, "tiered: 25,000 / 100,000 / 250,000")
+      ck(w and T.QuestTiered(w) and w.goals[1] == 25000 and w.goals[2] == 100000 and w.goals[3] == 160000 and w.tiersDone == 0, "tiered: 25,000 / 100,000 / 160,000")
       ck(w and w.base == 10000 and T:QuestProgress(w) == 20000, "counted from when it was rolled: " .. tostring(w and T:QuestProgress(w)))
       ck(not T:PickWeekly("Adventurer's Week"), "it counts as this week's pick")
       ck(T.QuestWeekEnd(q.week) == T.QuestWeekKey() + 7 * 86400, "the countdown runs to the next realm reset")

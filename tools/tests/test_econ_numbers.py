@@ -60,14 +60,15 @@ def check(seed, load_addon):
       ck(F.PURSE_COINS == 150, "Silas's Purse 150")
       ck(F.COFFER_GRADES[1].coins == 75 and F.COFFER_GRADES[2].coins == 100 and F.COFFER_GRADES[3].coins == 100, "coffer 75 / 100 / 100")
       ck(F.JAR_OVERFLOW_COINS == 20, "Ticket Jar overflow 20")
-      -- (1.9.1) the weekly quest's tiers: 30,000 / 20,000 / 20,000 TapCoins (70,000 in all; 1.9.0 paid 50,000),
+      -- (1.9.1) the weekly quest's tiers: 40,000 / 10,000 / 20,000 TapCoins (70,000 in all; 1.9.0 paid 50,000),
       -- 25 / 25 / 50 Prize Tickets, a Strongbox, a Strongbox and a Heroic Cache
       local WT = T.WEEKLY_TIERS
-      ck(WT[1].coins == 30000 and WT[2].coins == 20000 and WT[3].coins == 20000, "weekly tiers 30,000 / 20,000 / 20,000")
+      ck(WT[1].coins == 40000 and WT[2].coins == 10000 and WT[3].coins == 20000, "weekly tiers 40,000 / 10,000 / 20,000")
       ck(WT[1].tickets == 25 and WT[2].tickets == 25 and WT[3].tickets == 50, "weekly tier tickets 25 / 25 / 50")
       ck(WT[1].chest == "strong" and WT[2].chest == "strong" and WT[3].chest == "heroic", "weekly tier chests")
       ck(T.WEEKLY_QUEST_COINS == 50000, "1.9.0's weekly (carried over) 50,000")
       ck(T.ADV_WEEK_DAY_CAP == 6 * 3600, "Adventurer's Week counts 6 hours a day at most")
+      ck(T.ORDERS_WEEK_DAY_CAP == 12, "Master Artisan counts 12 work orders a day at most")
       -- Weekly Commissions 450 / 1,050 / 2,250
       local CT = T.COMMISSION_TIERS
       ck(CT[1].coins == 450 and CT[2].coins == 1050 and CT[3].coins == 2250, "Commissions 450 / 1,050 / 2,250")

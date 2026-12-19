@@ -112,7 +112,7 @@ def check(seed, load_addon):
       local c0 = #printed
       local ok, w = T:PickWeekly("Claim Foreman")
       ck(ok and w == db.quests.weekly[1], "picked")
-      ck(w.flat and w.picked and w.kind == "weekly" and w.reward == 30000 and w.key == "strong" and w.tickets == 25, "tier 1: 30,000, a Strongbox and 25 tickets")
+      ck(w.flat and w.picked and w.kind == "weekly" and w.reward == 40000 and w.key == "strong" and w.tickets == 25, "tier 1: 40,000, a Strongbox and 25 tickets")
       ck(w.goals and w.goals[1] == 1 and w.goals[2] == 2 and w.goals[3] == 3, "three tiers, a crate each")
       ck(type(w.deliver) == "table" and #w.deliver == 3 and w.goal == 3, "the crate is packed when it is picked: three lines")
       ck(w.desc:find("^Pack ") and w.desc:find("Cut Stone", 1, true) and not w.desc:find("%s", 1, true), "its text names the goods: " .. w.desc)
@@ -130,7 +130,7 @@ def check(seed, load_addon):
         "the payout at the reset never takes the goods")
       local crate1 = w.deliver
       ck(T:ClaimQuest(w) and w.tiersDone == 1 and not w.claimed, "tier 1 claimed")
-      ck(db.coins == coins0 + 30000, "exactly 30,000 TapCoins: " .. (db.coins - coins0))
+      ck(db.coins == coins0 + 40000, "exactly 40,000 TapCoins: " .. (db.coins - coins0))
       ck(tickets() == t0 + 25 and T:ChestsOf("strong") == sb0 + 1, "25 Prize Tickets and a Strongbox")
       for _, line in ipairs(crate1) do ck((s.mats[line[1]] or 0) == 0, "claiming took the goods: " .. line[1]) end
       ck(w.deliver ~= crate1 and #w.deliver == 2 and w.goal == 2 and T:QuestProgress(w) == 0, "and the foreman asks for the next crate: half the Cut Stone, a quarter of the bars, no gem")
@@ -138,10 +138,10 @@ def check(seed, load_addon):
       local c1 = db.coins
       ck(not T:ClaimQuest(w) and db.coins == c1, "nothing more until it is packed")
       give(w)
-      ck(T:ClaimQuest(w) and w.tiersDone == 2 and db.coins == c1 + 20000, "the second crate: tier 2, 20,000")
+      ck(T:ClaimQuest(w) and w.tiersDone == 2 and db.coins == c1 + 10000, "the second crate: tier 2, 10,000")
       local hc = T:ChestsOf("heroic")
       give(w)
-      ck(T:ClaimQuest(w) and w.tiersDone == 3 and w.claimed and db.coins == c1 + 40000 and T:ChestsOf("heroic") == hc + 1, "the third: tier 3, 20,000 and a Heroic Cache")
+      ck(T:ClaimQuest(w) and w.tiersDone == 3 and w.claimed and db.coins == c1 + 30000 and T:ChestsOf("heroic") == hc + 1, "the third: tier 3, 20,000 and a Heroic Cache")
       c1 = db.coins
       give(w)
       ck(not T:ClaimQuest(w) and db.coins == c1, "once: no fourth claim")
@@ -269,7 +269,7 @@ def check(seed, load_addon):
       -- the mine's boost makes its quests the way the board and the picker make them
       ck(T:TestBoost("minequests"), "Mine quests up")
       w = db.quests.weekly[1]
-      ck(w and w.name == "Claim Foreman" and w.flat and w.picked and w.reward == 30000 and w.tickets == 25 and w.deliver, "the weekly: the picker's Claim Foreman, tier 1 at 30,000: " .. tostring(w and w.reward))
+      ck(w and w.name == "Claim Foreman" and w.flat and w.picked and w.reward == 40000 and w.tickets == 25 and w.deliver, "the weekly: the picker's Claim Foreman, tier 1 at 40,000: " .. tostring(w and w.reward))
       local mult = T.FAIRE.BOUNTY_COIN_MULT
       for _, d in ipairs(db.quests.daily) do
         local tpl

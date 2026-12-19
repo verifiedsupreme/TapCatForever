@@ -167,13 +167,13 @@ def check(seed, load_addon):
       T.QuestCounterOpen = realOpen
       ck(w and w.name == "Master Artisan", "Master Artisan is the weekly")
       if w and w.name == "Master Artisan" then
-        -- (1.9.1) its tier 1: 20 orders (1.9.0: 15), 30,000 TapCoins, 25 tickets and a Strongbox
-        ck(w.reward == 30000 and w.goal == 20 and w.tickets == 25 and w.key == "strong" and w.kind == "weekly", "Master Artisan: 20 orders, 30,000 TapCoins, 25 tickets and a Strongbox")
+        -- (1.9.1) its tier 1: 20 orders (1.9.0: 15), 40,000 TapCoins, 25 tickets and a Strongbox
+        ck(w.reward == 40000 and w.goal == 20 and w.tickets == 25 and w.key == "strong" and w.kind == "weekly", "Master Artisan: 20 orders, 40,000 TapCoins, 25 tickets and a Strongbox")
         ck(w.goals and w.goals[2] == 40 and w.goals[3] == 75, "Master Artisan's tiers: 20 / 40 / 75 orders")
         w.base = T.QUEST_COUNTERS[w.counter](db) - w.goal; w.char, w.others = nil, nil
         local t0, c0, s0 = tickets(), db.coins, T:ChestsOf("strong")
         T:ClaimQuest(w)
-        ck(tickets() == t0 + 25 and db.coins == c0 + 30000 and T:ChestsOf("strong") == s0 + 1, "and pays them")
+        ck(tickets() == t0 + 25 and db.coins == c0 + 40000 and T:ChestsOf("strong") == s0 + 1, "and pays them")
       end
     ''')
 
@@ -257,4 +257,4 @@ def check(seed, load_addon):
     if fails:
         raise AssertionError("faire ties: " + "; ".join(fails))
     print("faire ties section (Weekly Commissions pay 20/40/60 tickets in full and the board says so, the Quartermasters' weekly Deck Box for marks, "
-          "Master Artisan picked for 30,000 with 25 tickets at tier 1, Carnival looks take dyes, Faire companions eat treats, idle tickets into the Jar, every design test boost and the New day reset): all checks passed")
+          "Master Artisan picked for 40,000 with 25 tickets at tier 1, Carnival looks take dyes, Faire companions eat treats, idle tickets into the Jar, every design test boost and the New day reset): all checks passed")

@@ -3,7 +3,7 @@
 #   a picked one can't be changed that week. The pool: Tireless Tapper, Adventurer's Week (Adventure fighting),
 #   Faire Regular (Silas's Purse, the account's purses counter) and Master Artisan (work orders, only while a
 #   cat has a trade).
-# - (1.9.1) Each weekly has three tiers (test_weekly_tiers.py has the rest); its first pays 30,000 TapCoins (no
+# - (1.9.1) Each weekly has three tiers (test_weekly_tiers.py has the rest); its first pays 40,000 TapCoins (no
 #   Faire x2), once per account, with a Strongbox and 25 tickets. Tier 1 goals: 50,000 taps, 7 hours, 4 Purses,
 #   20 work orders.
 # - A finished weekly nobody claimed is paid at the reset; at login an unclaimed weekly of this week made
@@ -58,7 +58,7 @@ def check(seed, load_addon):
     # ---------------------------------------------------------------- the pool and the picker
     run(lua, r'''
       ck(T.WEEKLY_QUEST_COINS == 50000, "1.9.0's weeklies paid 50,000 (a weekly carried over keeps it)")
-      ck(T.WEEKLY_TIERS[1].coins == 30000 and T.WEEKLY_TIERS[1].tickets == 25 and T.WEEKLY_TIERS[1].chest == "strong", "tier 1 pays 30,000, 25 tickets and a Strongbox")
+      ck(T.WEEKLY_TIERS[1].coins == 40000 and T.WEEKLY_TIERS[1].tickets == 25 and T.WEEKLY_TIERS[1].chest == "strong", "tier 1 pays 40,000, 25 tickets and a Strongbox")
       local all = {}
       for _, w in ipairs(T.QUEST_TEMPLATES.weekly) do all[w[1]] = w end
       ck(not all["Dungeon Delver"] and not all["Seasoned Adventurer"], "the two Adventure weeklies are gone")
@@ -68,7 +68,7 @@ def check(seed, load_addon):
       local fr = all["Faire Regular"]
       ck(fr and fr[3] == "purses" and fr[4][1] == 4, "Faire Regular: 4 Purses at tier 1")
       local ma = all["Master Artisan"]
-      ck(ma and ma[3] == "ordersFilled" and ma[4][1] == 20, "Master Artisan: 20 work orders at tier 1")
+      ck(ma and ma[3] == "ordersWeek" and ma[4][1] == 20, "Master Artisan: 20 work orders at tier 1 (counted at most 12 a day)")
       -- Master Artisan only while a cat has a trade
       local realOpen = T.QUEST_COUNTER_OPEN.ordersFilled
       T.QUEST_COUNTER_OPEN.ordersFilled = function() return false end
@@ -101,7 +101,7 @@ def check(seed, load_addon):
       for _, m in ipairs(printed) do clean(m, "chat") end
     ''')
 
-    # ---------------------------------------------------------------- each weekly: its tier 1 goal, 30,000 once per account
+    # ---------------------------------------------------------------- each weekly: its tier 1 goal, 40,000 once per account
     run(lua, r'''
       T.QUEST_COUNTER_OPEN.ordersFilled = function() return true end
       local bump = {
@@ -126,7 +126,7 @@ def check(seed, load_addon):
         ck(T:QuestProgress(w) == w.goal, tpl[1] .. ": finished at its goal")
         local c0, t0, sb = db.coins, tickets(), T:ChestsOf("strong")
         ck(T:ClaimQuest(w), tpl[1] .. ": claimed")
-        ck(db.coins == c0 + 30000, tpl[1] .. ": tier 1 pays exactly 30,000 (no x2): " .. (db.coins - c0))
+        ck(db.coins == c0 + 40000, tpl[1] .. ": tier 1 pays exactly 40,000 (no x2): " .. (db.coins - c0))
         ck(tickets() == t0 + 25 and T:ChestsOf("strong") == sb + 1, tpl[1] .. ": 25 tickets and a Strongbox")
         local c1 = db.coins
         ck(not T:ClaimQuest(w) and db.coins == c1, tpl[1] .. ": once")
@@ -190,7 +190,7 @@ def check(seed, load_addon):
       db.taps = db.taps + 50000
       local c0, sb = db.coins, T:ChestsOf("strong")
       newWeek()
-      ck(w.tiersDone == 1 and db.coins >= c0 + 30000 and T:ChestsOf("strong") == sb + 1, "a weekly's reached tier is paid at the reset")
+      ck(w.tiersDone == 1 and db.coins >= c0 + 40000 and T:ChestsOf("strong") == sb + 1, "a weekly's reached tier is paid at the reset")
       ck(db.quests.weekly[1] == nil, "and the new week waits for a pick")
       -- an unfinished one lapses
       T:PickWeekly("Tireless Tapper")
@@ -215,10 +215,10 @@ def check(seed, load_addon):
       ck(names()["Claim Foreman"], "a weekly entry and a counter make a new choice")
       ck(T:PickWeekly("Claim Foreman"), "and it can be picked")
       local w = db.quests.weekly[1]
-      ck(w.reward == 30000 and w.goal == 5 and w.desc == "Claim 5 mine claims this week.", "with tier 1's pay and goal")
+      ck(w.reward == 40000 and w.goal == 5 and w.desc == "Claim 5 mine claims this week.", "with tier 1's pay and goal")
       claims = 5
       local c0 = db.coins
-      ck(T:ClaimQuest(w) and db.coins == c0 + 30000, "finished by its counter")
+      ck(T:ClaimQuest(w) and db.coins == c0 + 40000, "finished by its counter")
       ck(w.desc == "Claim 10 mine claims this week.", "tier 2's text: " .. tostring(w.desc))
       -- an open check hides it
       T.QUEST_COUNTER_OPEN.testClaims = function() return false end
@@ -303,5 +303,5 @@ def check(seed, load_addon):
     if fails:
         raise AssertionError("econ weekly:\n  " + "\n  ".join(fails))
     print("econ weekly section (the pick: only open quests, nothing counts before it, can't change it; tier 1: Tireless Tapper 50,000 taps, "
-          "Adventurer's Week 7 hours, Faire Regular 4 Purses, Master Artisan 20 orders with a trade; 30,000 once per account with "
+          "Adventurer's Week 7 hours, Faire Regular 4 Purses, Master Artisan 20 orders with a trade; 40,000 once per account with "
           "a Strongbox and 25 tickets; paid at the reset; a new weekly from an entry and a counter; boosts; the picker on the page): all checks passed")
