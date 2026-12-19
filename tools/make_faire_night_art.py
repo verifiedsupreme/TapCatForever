@@ -4,7 +4,7 @@ SVG, rendered by tools/render_svg.js (headless Chromium) and written as power-of
 
   Art/faire/n_sky.tga        256x256  the night sky: deep purple to near black, stars, and distant tents with warm
                                       windows along the bottom (stretched over the whole page)
-  Art/faire/n_lights.tga     512x32   string lights: a sagging wire with 16 glowing bulbs (along the page's top)
+  Art/faire/n_lights.tga     512x32   string lights: a sagging wire with 8 big glowing bulbs (repeated along the page's top)
   Art/faire/n_plush.tga      64x64    the plush velvet panel, nine-slice (16 px corners): rounded, inked edge, a
                                       soft top sheen and the stitching in its corners (tinted with SetVertexColor)
   Art/faire/n_stitch.tga     512x4    the stitching along a panel's top and bottom edges (cropped to the length)
@@ -20,8 +20,10 @@ SVG, rendered by tools/render_svg.js (headless Chromium) and written as power-of
   Art/faire/n_tent_front.tga 512x256  the tent's front: the curtains pulled back, the valance and the table with
                                       two cards face down (the middle is clear, so the cat sits between the two)
   Art/faire/n_curios.tga     128x64   Lhara's little striped tent with a glowing doorway and a flag
+  Art/faire/n_tile.tga       64x64    a rounded tile with an inked edge, white so it takes any colour (the Album's
+                                      Lately tiles, the star prize's frame)
 
-usage: python3 tools/make_faire_night_art.py [work_dir] [preview.png]
+usage: python3 tools/make_faire_night_art.py [work_dir] [preview.png]   (ONLY=n_lights,n_tile makes just those)
 """
 import math, os, random, subprocess, sys, tempfile
 from PIL import Image
@@ -114,22 +116,33 @@ LIGHT_COLS = ["#ffcd6e", "#ffaa78", "#ffe696", "#ff96aa"]
 
 
 def lights():
+    # (1.9.1 review) eight big bulbs on a wire that sags between hooks at x 0, 64, 128 ...; the ends meet, so the
+    # strip repeats along a page. Shown 16 to 18 px tall, a bulb is about 8 x 11 px.
     s = "<defs>"
     for i, c in enumerate(LIGHT_COLS):
-        s += rg("g%d" % i, [(0, c, 0.85), (0.45, c, 0.35), (1, c, 0)])
+        s += rg("g%d" % i, [(0, c, 0.9), (0.4, c, 0.4), (1, c, 0)])
     s += "</defs>"
-    pts = " ".join("%.1f %.1f" % (-4 + 520 * i / 60, 4 + 7 * abs(math.sin(math.pi * (i % 15) / 15))) for i in range(61))
-    s += '<polyline points="%s" fill="none" stroke="#140a20" stroke-width="1.4"/>' % pts
-    for i in range(16):
-        t = (i + 0.5) / 16
-        x = -4 + 520 * t
-        k = (i * 4 + 2) % 60
-        y = 4 + 7 * abs(math.sin(math.pi * ((t * 60) % 15) / 15))
+    def wire_y(x):
+        u = (x % 64) / 64.0
+        return 1.6 + 5.2 * math.sin(math.pi * u)
+    pts = " ".join("%.1f %.2f" % (x, wire_y(x)) for x in [i * 2 for i in range(257)])
+    s += '<polyline points="%s" fill="none" stroke="#140a20" stroke-width="1.6"/>' % pts
+    for i in range(8):
+        x = 32 + 64 * i
+        y = wire_y(x)
         c = LIGHT_COLS[i % 4]
-        s += '<circle cx="%.1f" cy="%.1f" r="11" fill="url(#g%d)"/>' % (x, y + 9, i % 4)
-        s += R(x - 2, y - 1, 4, 4, 1, "#3a2a2a", 0)
-        s += E(x, y + 8, 3.6, 4.8, c, 0.9)
-        s += E(x - 1, y + 6.5, 1.1, 1.5, "#ffffee", 0)
+        s += '<ellipse cx="%.1f" cy="%.1f" rx="15" ry="14" fill="url(#g%d)"/>' % (x, y + 14, i % 4)
+        s += R(x - 3.2, y - 0.6, 6.4, 5.2, 1.4, "#3a2a2a", 0)
+        s += E(x, y + 14.2, 7.6, 9.2, c, 1.6)
+        s += E(x - 2.4, y + 10.6, 2.0, 3.0, "#ffffee", 0, 0.9)
+    return s
+
+
+# ---------------------------------------------------------------- (1.9.1 review) a rounded tile, white to be tinted
+def tile():
+    s = "<defs>" + lg("tl", [(0, "#ffffff", 1), (1, "#d8d0e0", 1)]) + "</defs>"
+    s += R(2, 2, 60, 60, 13, "url(#tl)", 2.6)
+    s += R(7, 6, 50, 10, 5, "#ffffff", 0, 0.35)
     return s
 
 
@@ -490,7 +503,7 @@ ITEMS = [("n_sky", sky, 256, 256), ("n_lights", lights, 512, 32), ("n_plush", pl
          ("n_stitchv", stitchv, 4, 512), ("n_sign", sign, 256, 64), ("n_btn_amber", btn_amber, 128, 64),
          ("n_btn_plum", btn_plum, 128, 64), ("n_orbs", orbs, 256, 128), ("n_pill", pill, 64, 64), ("n_icons", icons, 256, 256),
          ("n_turban", turban, 128, 128), ("n_tent_back", tent_back, 256, 128), ("n_tent_front", tent_front, 512, 256),
-         ("n_curios", curios, 128, 64)]
+         ("n_curios", curios, 128, 64), ("n_tile", tile, 64, 64)]
 
 
 def render(work, name, body, w, h):
@@ -506,14 +519,17 @@ def main():
     preview = sys.argv[2] if len(sys.argv) > 2 else None
     os.makedirs(OUT, exist_ok=True)
     out = {}
+    only = [x for x in os.environ.get("ONLY", "").split(",") if x]
     for name, fn, w, h in ITEMS:
+        if only and name not in only:
+            continue
         d = os.path.join(work, name)
         os.makedirs(d, exist_ok=True)
         render(d, name, fn(), w, h)
         im = Image.open(os.path.join(d, name + ".png")).convert("RGBA")
         write_tga(im, os.path.join(OUT, name + ".tga"))
         out[name] = im
-    if preview:
+    if preview and not only:
         sheet = Image.new("RGBA", (1100, 1000), (60, 50, 70, 255))
         x, y, rowh = 10, 10, 0
         for name, _, w, h in ITEMS:

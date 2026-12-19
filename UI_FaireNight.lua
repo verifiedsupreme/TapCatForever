@@ -100,7 +100,8 @@ function N.Sky(f, inset)
   return s
 end
 -- the strip is 512 x 32: over a wide panel it repeats (w, the panel's width) so the bulbs keep their shape;
--- add: the same strip again, added on top, for the twinkle. It returns the strip (:SetAlpha, :SetShown, .segs);
+-- add: the same strip again, added on top, for the twinkle; top: how far down its top is (inset if not given).
+-- It returns the strip (:SetAlpha, :SetShown, .segs);
 -- strip:Layout(w) fits it to a panel that changed its width (up to the pieces it was made with, most 4).
 local Strip = {}
 Strip.__index = Strip
@@ -109,20 +110,21 @@ function Strip:SetShown(on) for i, s in ipairs(self.segs) do s:SetShown(on and i
 function Strip:GetHeight() return self.h end
 function Strip:Layout(w)
   local segs, inset, h = self.segs, self.inset, self.h
+  local top = self.top or inset   -- (the strip's top can sit higher than its sides are inset)
   local n = w and math.min(#segs, math.max(1, math.floor((w - 2 * inset) / (h * 16) + 0.5))) or 1
   self.n = n
   for i, l in ipairs(segs) do
     l:ClearAllPoints()
     if i > n then l:Hide()
     elseif n == 1 then
-      l:SetPoint("TOPLEFT", inset, -inset); l:SetPoint("TOPRIGHT", -inset, -inset); l:Show()
+      l:SetPoint("TOPLEFT", inset, -top); l:SetPoint("TOPRIGHT", -inset, -top); l:Show()
     else
       local sw = (w - 2 * inset) / n
-      l:SetWidth(sw); l:SetPoint("TOPLEFT", inset + (i - 1) * sw, -inset); l:Show()
+      l:SetWidth(sw); l:SetPoint("TOPLEFT", inset + (i - 1) * sw, -top); l:Show()
     end
   end
 end
-function N.Lights(f, inset, h, w, add, most)
+function N.Lights(f, inset, h, w, add, most, top)
   inset, h = inset or 2, h or 18
   local k = most or (w and math.max(1, math.floor((w - 2 * inset) / (h * 16) + 0.5))) or 1
   local segs = {}
@@ -132,7 +134,7 @@ function N.Lights(f, inset, h, w, add, most)
     if add then l:SetBlendMode("ADD"); l:SetAlpha(0) end
     segs[i] = l
   end
-  local st = setmetatable({ segs = segs, h = h, inset = inset, n = k }, Strip)
+  local st = setmetatable({ segs = segs, h = h, inset = inset, n = k, top = top }, Strip)
   st:Layout(w)
   return st
 end
@@ -315,17 +317,35 @@ function N.Pill(parent, w, h, layer, sub)
   return f
 end
 
+-- (1.9.1) the badge grows into a pill for two digits, and says "99+" past 99
 function N.Badge(parent, size)
+  size = size or 18
   local b = CreateFrame("Frame", nil, parent)
-  b:SetSize(size or 18, size or 18)
-  b.dot = N.Icon(tex(b, "OVERLAY", 0), "badge"); b.dot:SetAllPoints()
-  b.text = N.Text(b, "bold", (size or 18) * 0.62, "CENTER", { 1, 1, 1 })
+  b:SetSize(size, size)
+  b.size = size
+  -- the round dot cut in two halves, with its middle column stretched between them for a wider pill
+  local i = CELLS.badge
+  local u0, v0 = (i % 4) * 0.25, ((i - i % 4) / 4) * 0.25
+  local half = size / 2
+  b.l = tex(b, "OVERLAY", 0, "n_icons"); b.l:SetTexCoord(u0, u0 + 0.125, v0, v0 + 0.25)
+  b.l:SetPoint("TOPLEFT"); b.l:SetPoint("BOTTOMLEFT"); b.l:SetWidth(half)
+  b.r = tex(b, "OVERLAY", 0, "n_icons"); b.r:SetTexCoord(u0 + 0.125, u0 + 0.25, v0, v0 + 0.25)
+  b.r:SetPoint("TOPRIGHT"); b.r:SetPoint("BOTTOMRIGHT"); b.r:SetWidth(half)
+  b.m = tex(b, "OVERLAY", 0, "n_icons"); b.m:SetTexCoord(u0 + 0.124, u0 + 0.126, v0, v0 + 0.25)
+  b.m:SetPoint("TOPLEFT", b.l, "TOPRIGHT"); b.m:SetPoint("BOTTOMRIGHT", b.r, "BOTTOMLEFT")
+  b.dot = b.l   -- (older callers)
+  b.text = N.Text(b, "bold", size * 0.62, "CENTER", { 1, 1, 1 })
   b.text:SetPoint("CENTER", 0, 0.5)
   function b:SetCount(n)
     n = tonumber(n) or 0
     self.n = n
     if n <= 0 then self:Hide(); return end
-    self.text:SetText(n > 99 and "99" or tostring(n))
+    local t = n > 99 and "99+" or tostring(n)
+    self.text:SetText(t)
+    -- one digit: the round dot; two: a little wider; "99+": wider still
+    local w = #t == 1 and self.size or (#t == 2 and self.size * 1.4 or self.size * 1.85)
+    self:SetWidth(math.floor(w + 0.5))
+    self.m:SetShown(#t > 1)
     self:Show()
   end
   b:Hide()
