@@ -105,6 +105,10 @@ function UM.BuildLadderPage(v)
   L.whetBar = newBar(f, UM.LADDER_BAR_W - 4); L.whetBar:SetPoint("TOPLEFT", 0, -67)
   L.whetHand = U.Button(f, "Hand in", 70, 16, function() UM.LadderHandIn("whet"); TCF:PlaySound("click") end)
   L.whetHand:SetPoint("TOPLEFT", UM.LADDER_BAR_W, -66)
+  -- (1.9.1, M4 review) its Trade Gold beside the button, white when this cat has it, red when short
+  L.whetGold = U.Text(f, "GameFontHighlightSmall", "", "LEFT"); L.whetGold:SetPoint("LEFT", L.whetHand, "RIGHT", 6, 0)
+  L.whetGold:SetWidth(UM.LADDER_W - UM.LADDER_BAR_W - 76); if L.whetGold.SetWordWrap then L.whetGold:SetWordWrap(false) end
+  U.Tip(L.whetHand, function(tt) UM.LadderWhetTip(tt) end)
   -- this layer's Mastery
   section(L, -88, "mastery")
   L.mBar = newBar(f, UM.LADDER_W - 4); L.mBar:SetPoint("TOPLEFT", 0, -105)
@@ -261,13 +265,19 @@ function UM.RefreshLadder(on)
     local have = MN.Paid(sv, wdef.pkey, row[1]) + floor(mats[row[1]] or 0)
     fill(L.whetBar, have, row[2], string.format("Rank %d: %s %s / %s", whet + 1, MN.MatName(row[1], row[2]), TCF.Commas(min(have, row[2])), TCF.Commas(row[2])))
     local wl, wc = MN.ProjectLeft(TCF, sv, wdef)
-    L.whetHand:SetEnabled(wwhy == nil and wc > 0)
-    L.whetHand:SetText(wc >= wl and "Make" or "Hand in")
+    -- (1.9.1, M4 review) each rank takes Trade Gold too, paid with the last goods: the button finishes it once the goods
+    -- are in and this cat has the gold, and says Make only when the goods and the gold are both there
+    local gold, _, canPay = TCF:MineGoldNow(sv, wdef)
+    L.whetHand:SetEnabled(wwhy == nil and (wc > 0 or (wl <= 0 and canPay)))
+    L.whetHand:SetText(wc >= wl and canPay and "Make" or "Hand in")
     setShown(L.whetHand, true)
+    setText(L.whetGold, gold > 0 and ((canPay and "|cffffffff" or "|cffff7a5a") .. "+ " .. TCF.FormatBig(gold) .. " Trade Gold|r") or "")
+    setShown(L.whetGold, gold > 0)
     L.whetWhy = wwhy
   else
     fill(L.whetBar, 1, 1, "Every rank is made. A new pick starts again at 0.", GREEN)
     setShown(L.whetHand, false)
+    setShown(L.whetGold, false)
   end
   -- this layer's Mastery
   local Lh = UM.WorkLayer(m)
@@ -354,6 +364,10 @@ function UM.LadderHandIn(which)
   if def then
     local handed, done, why = TCF:MineHandIn(def.pkey)
     if done then msg = string.format("%s: done.", def.name); UM.Sound("ach")
+    elseif why == "gold" then
+      -- (1.9.1, M4 review) everything is in but the Trade Gold
+      msg = TCF:MineGoldWhy(sv, def)
+      if handed > 0 then UM.Sound("loot") end
     elseif handed > 0 then msg = UM.HandedText(handed, def, sv); UM.Sound("loot")
     else msg = why == "none" and "This cat's Bag has none of what it still needs." or why end
   end
@@ -361,6 +375,20 @@ function UM.LadderHandIn(which)
   v.panelDirty = true
   if UM.RefreshGilly then UM.RefreshGilly() else UM.RefreshCamp() end
   setText(c.status, msg or "")
+end
+function UM.LadderWhetTip(tt)
+  local v = UM.v
+  local c = v and (v.gilly or v.camp)
+  local L = c and c.ladder
+  local def = L and L.whetDef
+  tt:AddLine("Whetstone", 1, 0.82, 0)
+  tt:AddLine(string.format("Hands in what this cat's Bag has toward the next rank. Once everything is in, the rank is made and your pick is %d%% stronger.", floor(MN.N.WHET * 100 + 0.5)), 1, 1, 1, true)
+  if def and v.m then
+    local gold, secs = TCF:MineProjectGold(v.m.sv, def)
+    if gold > 0 then
+      tt:AddLine(string.format("This rank also takes %s Trade Gold, about %s of this cat's income, paid with the last goods.", TCF.FormatBig(gold), MN.DurText(secs)), 1, 0.82, 0.3, true)
+    end
+  end
 end
 -- steps the Forge Stars line to the next (or the last) old pick with a star still to reforge
 function UM.LadderStarPick(d)

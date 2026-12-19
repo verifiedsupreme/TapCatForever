@@ -381,7 +381,9 @@ local function upRow(parent, i)
   r:SetSize(UM.GILLY_W, 27)
   local bg = r:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.04 or 0.08)
   r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(22, 22); r.icon:SetPoint("LEFT", 3, 0); r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  r.name = U.Text(r, "GameFontNormalSmall", "", "LEFT"); r.name:SetPoint("TOPLEFT", 30, -2); r.name:SetWidth(380); oneLine(r.name)
+  r.name = U.Text(r, "GameFontNormalSmall", "", "LEFT"); r.name:SetPoint("TOPLEFT", 30, -2); r.name:SetWidth(276); oneLine(r.name)
+  -- (1.9.1, M4 review) its Trade Gold at the right of the name line, so the goods keep the whole line under it
+  r.gold = U.Text(r, "GameFontHighlightSmall", "", "RIGHT"); r.gold:SetPoint("TOPRIGHT", -92, -2); r.gold:SetWidth(104); oneLine(r.gold)
   r.line = U.Text(r, "GameFontHighlightSmall", "", "LEFT"); r.line:SetPoint("TOPLEFT", 30, -14); r.line:SetWidth(380); oneLine(r.line); small(r.line, 9)
   r.btn = U.Button(r, "Make", 84, 20, function() UM.GillyUpgrade(r) end); r.btn:SetPoint("RIGHT", -4, 0)
   r:EnableMouse(true)
@@ -875,11 +877,12 @@ function UM.RefreshGillyPicks(g, sv, m)
     if rank >= u.ranks then
       setText(r.name, string.format("%s %d of %d", u.name, rank, u.ranks))
       setText(r.line, u.key == "whet" and "Every rank is made. Your next pick starts again at 0." or "Every rank is made.")
+      setText(r.gold, "")
       r.btn:Hide()
     else
       local def, why = MN.Project(sv, u.pkeys[rank + 1])
       r.def = def
-      setText(r.name, string.format("%s %d of %d: rank %d, %s", u.name, rank, u.ranks, rank + 1, what))
+      setText(r.name, string.format("%s %d of %d, next: %s", u.name, rank, u.ranks, what))
       local cost = MN.ProjectCost(sv, def)
       local n = MN.CostRows(cost, ROWS)
       local parts = {}
@@ -888,13 +891,13 @@ function UM.RefreshGillyPicks(g, sv, m)
         local have = MN.Paid(sv, def.pkey, key) + floor(tonumber(mats[key]) or 0)
         parts[#parts + 1] = string.format("%s/%s %s", TCF.Commas(min(have, need)), TCF.Commas(need), MN.MatName(key, need))
       end
-      -- (1.9.1, M4) and its Trade Gold, white when this cat has it
+      -- (1.9.1, M4) and its Trade Gold on the name line, white when this cat has it, red when short
       local gold, _, canPay = TCF:MineGoldNow(sv, def)
-      if gold > 0 then parts[n + 1] = (canPay and "" or "|cffff7a5a") .. TCF.FormatBig(gold) .. " Trade Gold" .. (canPay and "" or "|r"); n = n + 1 end
+      setText(r.gold, gold > 0 and ((canPay and "|cffffffff" or "|cffff7a5a") .. TCF.FormatBig(gold) .. " Trade Gold|r") or "")
       local takes = table.concat(parts, ", ", 1, n)
       setText(r.line, why and (UM.NeedsText(why) .. " " .. takes) or ("Takes " .. takes))
       local made, could, left = MN.SmeltPreview(TCF, sv, def.pkey)
-      r.btn:SetText(could >= left and "Make" or "Hand in")
+      r.btn:SetText(could >= left and canPay and "Make" or "Hand in")
       r.btn:SetEnabled(why == nil and (made > 0 or could > 0 or (left <= 0 and canPay)))
       r.btn:Show()
     end

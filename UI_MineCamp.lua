@@ -705,10 +705,11 @@ local function projectRow(r, sv, def, why, doneText, lockedLine)
     end
   end
   local left, could = MN.ProjectLeft(TCF, sv, def)
-  r.btnA:SetText(could >= left and "Make it" or "Hand in")
-  if def.kind == "build" and could >= left then r.btnA:SetText("Build") end
-  -- (1.9.1, M4) its Trade Gold, paid with the last goods: white when this cat has it
+  -- (1.9.1, M4) its Trade Gold, paid with the last goods: white when this cat has it. Build and Make it only when the
+  -- goods and the gold are both there (M4 review); short of the gold the button hands in the goods
   local gold, _, canPay = TCF:MineGoldNow(sv, def)
+  r.btnA:SetText(could >= left and canPay and "Make it" or "Hand in")
+  if def.kind == "build" and could >= left and canPay then r.btnA:SetText("Build") end
   r.btnA:SetEnabled(workable and (could > 0 or (left <= 0 and canPay)))
   setShown(r.btnA, why ~= "done")
   if gold > 0 and why ~= "done" then
@@ -1050,7 +1051,7 @@ function UM.NextHandRefresh(pkey, bars)
     local left, could = MN.ProjectLeft(TCF, sv, def)
     local gold, _, canPay = TCF:MineGoldNow(sv, def)
     v.nextHand:SetEnabled(why == nil and (could > 0 or (left <= 0 and canPay)))
-    v.nextHand:SetText(why == nil and could >= left and (def.kind == "build" and "Build" or "Make") or "Hand in")
+    v.nextHand:SetText(why == nil and could >= left and canPay and (def.kind == "build" and "Build" or "Make") or "Hand in")
     -- (1.9.1, M4) the Trade Gold it takes, beside the button
     if v.nextGold then
       if gold > 0 then

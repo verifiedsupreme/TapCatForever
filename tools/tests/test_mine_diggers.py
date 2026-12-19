@@ -6,7 +6,8 @@
 #   - the diggers' rules: hired at Gilly's once the Clay Furnace stands; what they dig (each layer's mix, the Deeps too), at a
 #     quarter of the pick's power, how fast (the swings and the trip to the cart), their cart's hours, the upgrades and their
 #     costs, Deeper never past the deepest layer reached, the layer the player picks, Take the haul into the Bag, the tally,
-#     a clock that goes back, 24 hours at most, the selling ceiling (what a minute of their haul sells for)
+#     a clock that goes back, 24 hours at most, one cartload a day however often the haul is taken (and the test New day),
+#     the selling ceiling (what a minute of their haul sells for, and with the cat's own worst minute under by-hand gathering)
 #   - away: one chat line on login for what they dug and hauled; nothing when no time passed
 #   - the save: junk repaired, a 1.9.0 save loads clean (no diggers, everything kept, the Mason's Bench finished with its gold)
 #   - on screen: the cart by Gilly's stall (the heap while it holds goods), its readout and click; her Your diggers page
@@ -180,6 +181,31 @@ def check(seed, load_addon):
       local okT = took > 0 and sv.dig.load == 0 and MN.DigHaulCount(sv) == 0 and sv.dig.taken == took
       for k, v in pairs(haul) do if (mats()[k] or 0) ~= v then okT = false end end
       ck(okT, "Take the haul: everything into the Bag, an empty cart: " .. took)
+      -- (M4 review) one cartload a day: an empty cart does not give them another hour today
+      local dl, rest = MN.DigDayLeft(sv, now)
+      ck(dl == 0 and rest > 0 and rest < D.DAY, "today's cartload is dug: " .. dl .. ", " .. rest)
+      now = now + 3600
+      ck(MN.DigAdvance(sv, now) == 0 and sv.dig.load == 0, "an empty cart, but they rest until their next day")
+      now = sv.dig.dayT + D.DAY + 600
+      local b4 = MN.DigAdvance(sv, now)
+      ck(b4 > 0 and math.abs(sv.dig.load - 600) < 1e-6 and math.abs(sv.dig.dayW - 600) < 1e-6, "a new day, a new cartload: " .. b4)
+      sv.dig.cart = 2
+      T:MineDigTake()
+      now = now + 1800; MN.DigAdvance(sv, now); T:MineDigTake()
+      now = now + 6 * 3600; MN.DigAdvance(sv, now)
+      ck(math.abs(sv.dig.dayW - MN.DigCartSecs(sv)) < 1e-6 and math.abs(sv.dig.load - (MN.DigCartSecs(sv) - 2400)) < 1e-6,
+        "taking the haul often still makes one cartload a day: " .. sv.dig.load)
+      -- a stretch away that runs into the next day: the rest of today's cartload, then the next day's (one cart at most)
+      T:MineDigTake()
+      local dayEnd = sv.dig.dayT + D.DAY
+      now = dayEnd + 1800
+      MN.DigAdvance(sv, now)
+      ck(math.abs(sv.dig.dayT - dayEnd) < 1e-6 and math.abs(sv.dig.dayW - 1800) < 1e-6 and math.abs(sv.dig.load - 1800) < 1e-6,
+        "past the end of their day a new one begins: " .. sv.dig.dayW)
+      -- the test New day: a fresh cartload now
+      T.TEST_DAY_RESETS.minediggers(T)
+      ck(sv.dig.dayT == nil and sv.dig.dayW == 0 and math.abs(sv.dig.load - 1800) < 1e-6, "New day: their day starts again, the cart kept")
+      T:MineDigTake()
       -- at most a day at once
       sv.dig.cart = #D.CART_HOURS - 1
       now = now + 3 * 24 * 3600
@@ -195,7 +221,8 @@ def check(seed, load_addon):
 
       ------------------------------------------------ 5. the selling ceiling and the pace: what a crew does at most
       -- every digger and upgrade, every layer from the Topsoil down to one under each pick's home: a minute of their haul sells
-      -- for well under by-hand gathering (about 8.4 x income) and the cat's own digging cap (about 3 x); smelted it is 1.25 x
+      -- for well under by-hand gathering (about 8.4 x income); smelted it is 1.25 x. (M4 review) Added to the cat's own worst
+      -- minute (8.14 x: a Warrior with everything in a one-swing Deep, notes/1.9.0/mine.md), a minute stays under 8.4 x
       local d = sv.dig
       d.n, d.speed = D.MAX, #D.SPEED - 1
       local worst, wAt, most = 0, "", 0
@@ -212,15 +239,16 @@ def check(seed, load_addon):
           if bpm > most then most = bpm end
         end
       end
-      ck(worst < 0.35, "a crew's minute sells for at most a third of income: " .. string.format("%.3f at %s", worst, wAt))
-      ck(most <= 60 * D.MAX * D.SPEED[#D.SPEED] / (D.CARRY + D.SWING) + 1e-6 and most < 11, "never more than about 11 blocks a minute: " .. most)
+      ck(worst < 0.25, "a crew's minute sells for at most a quarter of income: " .. string.format("%.3f at %s", worst, wAt))
+      ck(8.14 + worst < 8.4, "with the cat's own worst minute, under by-hand gathering: " .. string.format("%.3f", 8.14 + worst))
+      ck(most <= 60 * D.MAX * D.SPEED[#D.SPEED] / (D.CARRY + D.SWING) + 1e-6 and most < 8, "never more than about 8 blocks a minute: " .. most)
       sv.up.pick, sv.up.whet = 1, 0
       d.n, d.speed = 1, 0
 
       ------------------------------------------------ 6. away: one chat line on login
       for i = #printed, 1, -1 do printed[i] = nil end
       sv.dig.layer, sv.dig.cart = 2, 0
-      sv.dig.last = now - 5 * 3600
+      sv.dig.last, sv.dig.dayT, sv.dig.dayW = now - 5 * 3600, nil, 0
       T:ProfessionsTick(true)
       local line
       for _, p2 in ipairs(printed) do if p2:find("While you were away your diggers", 1, true) then line = p2 end end
@@ -294,6 +322,25 @@ def check(seed, load_addon):
       for _, rr in ipairs(P.rows) do say("uname", rr.name:GetText()); say("uline", rr.line:GetText()); say("cost", rr.cost:GetText()) end
       for _, fs in ipairs({ P.title }) do say("ptitle", fs:GetText()) end
       for _, fs in ipairs({ P.rate, P.cartLine, P.where }) do say("line", fs:GetText()) end
+      -- (M4 review) the cart's line through their day: working, resting with an empty cart, full and resting
+      local dk = { sv.dig.dayT, sv.dig.dayW, sv.dig.load }
+      sv.dig.dayT, sv.dig.dayW, sv.dig.load = now - 3600, MN.DigCartSecs(sv) - 1800, 0
+      U.RefreshGilly()
+      ck(P.cartLine:GetText():find("they dig about 30 minutes more today", 1, true), "the day's cartload nearly dug: " .. P.cartLine:GetText())
+      say("line", P.cartLine:GetText())
+      sv.dig.dayW = MN.DigCartSecs(sv)
+      U.RefreshGilly()
+      ck(P.cartLine:GetText():find("They dug today's cartload and dig again in about 23 hours", 1, true), "resting: " .. P.cartLine:GetText())
+      say("line", P.cartLine:GetText())
+      local rd2 = U.CampReadout(MN.SURFACE, MN.DIG_CART_COL)
+      ck(rd2:find("dig again in about", 1, true), "the cart's readout while they rest: " .. rd2)
+      say("readout", rd2)
+      sv.dig.load = MN.DigCartSecs(sv)
+      U.RefreshGilly()
+      ck(P.cartLine:GetText():find("The cart is full. Take the haul, and they dig again in about", 1, true), "full and resting: " .. P.cartLine:GetText())
+      say("line", P.cartLine:GetText())
+      sv.dig.dayT, sv.dig.dayW, sv.dig.load = dk[1], dk[2], dk[3]
+      U.RefreshGilly()
       say("bar", P.bar.text:GetText()); say("tally", P.tally:GetText()); say("about", P.about:GetText())
       say("sub", g.sub:GetText()); say("title", g.title:GetText())
       for _, b in ipairs(g.tabs) do say("tab", b:GetText()) end
@@ -322,8 +369,53 @@ def check(seed, load_addon):
       ck(row and row.gold:IsShown() and row.gold:GetText():find("Trade Gold", 1, true) and row.gold:GetText():find("|cffff7a5a", 1, true),
         "the Kiln's row shows its Trade Gold, red when short: " .. tostring(row and row.gold:GetText()))
       if row then say("gold", row.gold:GetText()) end
+      -- (M4 review) every good in the Bag but not the gold: the button hands in, it does not say Build
+      clear()
+      for key, need in pairs(MN.ProjectCost(sv, MN.PROJECTS["b:kiln:1"])) do mats()[key] = need end
+      U.RefreshCamp()
+      ck(row and row.btnA:GetText() == "Hand in", "short of the gold the Kiln's button says Hand in: " .. tostring(row and row.btnA:GetText()))
+      U.NextHandRefresh("b:kiln:1", 2)
+      ck(v.nextHand:GetText() == "Hand in" and v.nextGold:GetText():find("|cffff7a5a", 1, true), "and so does NEXT's: " .. v.nextHand:GetText())
+      st().gold = 1e9
+      U.RefreshCamp()
+      ck(row and row.btnA:GetText() == "Build", "with the gold it says Build: " .. tostring(row and row.btnA:GetText()))
+      U.NextHandRefresh("b:kiln:1", 2)
+      ck(v.nextHand:GetText() == "Build", "and so does NEXT's: " .. v.nextHand:GetText())
       U.CloseCamp()
       sv.camp.kiln = 1
+      clear()
+      -- Gilly's upgrade rows: the Trade Gold on the name line, Hand in when short of it
+      sv.camp.mason, sv.camp.smelter = math.max(sv.camp.mason or 0, 1), math.max(sv.camp.smelter or 0, 1)
+      sv.up.whet = 0
+      local wdef = MN.PROJECTS[MN.UPGRADE_BY_KEY.whet.pkeys[1]]
+      for key, need in pairs(MN.ProjectCost(sv, wdef)) do mats()[key] = need end
+      st().gold = 0
+      U.OpenGilly("picks")
+      U.GillyTab("picks")
+      local wrow
+      for _, rr in ipairs(v.gilly.ups) do watchEn(rr.btn); if rr.u.key == "whet" then wrow = rr end end
+      U.RefreshGilly()
+      ck(wrow.gold:GetText():find("|cffff7a5a", 1, true) and wrow.gold:GetText():find("Trade Gold", 1, true) and not wrow.line:GetText():find("Trade Gold", 1, true)
+        and wrow.btn:GetText() == "Hand in" and wrow.btn:IsEnabled(), "Gilly's Whetstone row: its gold in red on the name line, Hand in: " .. wrow.gold:GetText())
+      for _, rr in ipairs(v.gilly.ups) do say("upname", rr.name:GetText()); say("gold", rr.gold:GetText()); say("upline", rr.line:GetText()) end
+      -- Your pick: the Whetstone row the same way, and it can be finished there once the cat has the gold
+      U.GillyTab("pick")
+      local L = v.gilly.ladder
+      watchEn(L.whetHand)
+      U.RefreshGilly()
+      ck(L.whetHand:GetText() == "Hand in" and L.whetHand:IsEnabled() and L.whetGold:IsShown() and L.whetGold:GetText():find("|cffff7a5a", 1, true),
+        "Your pick's Whetstone: its gold in red, Hand in: " .. L.whetGold:GetText())
+      say("gold", L.whetGold:GetText())
+      L.whetHand.scripts.OnClick(L.whetHand)
+      ck(sv.up.whet == 0 and v.gilly.status:GetText():find("Everything is in but the Trade Gold", 1, true), "short of it: the goods in, it says the gold: " .. v.gilly.status:GetText())
+      say("status", v.gilly.status:GetText())
+      ck(not L.whetHand:IsEnabled(), "nothing more to hand in and no gold: the button is off")
+      st().gold = 1e9
+      U.RefreshGilly()
+      ck(L.whetHand:IsEnabled() and L.whetHand:GetText() == "Make" and L.whetGold:GetText():find("|cffffffff", 1, true), "with the gold: Make, in white")
+      L.whetHand.scripts.OnClick(L.whetHand)
+      ck(sv.up.whet == 1 and v.gilly.status:GetText():find("done", 1, true), "the rank made from Your pick: " .. v.gilly.status:GetText())
+      U.CloseGilly()
 
       ------------------------------------------------ 10. the boosts
       ck(T:TestBoost("minediggerstime") and sv.dig.goods > 0, "boost: eight hours of their work")
@@ -341,7 +433,7 @@ def check(seed, load_addon):
     est = importlib.import_module("test_harness").est_width
     room = {"uname": (10, 250), "uline": (9, 370), "cost": (10, 120), "ptitle": (16, 382), "line": (10, 382), "bar": (10, 286), "tally": (10, 504),
             "about": (10, 504 * 3 * 0.92), "sub": (10, 504), "title": (16, 420), "tab": (10, 108), "readout": (10, 628),
-            "status": (10, 504), "closed": (12, 420 * 3), "gold": (10, 120), "chat": (12, 1e9)}
+            "status": (10, 504), "closed": (12, 420 * 3), "gold": (10, 104), "chat": (12, 1e9), "upname": (10, 276), "upline": (9, 380)}
     rows = [ln.split("\t", 1) for ln in r.split("\n")[1:] if "\t" in ln]
     seen = set()
     for kind, t in rows:
@@ -352,7 +444,7 @@ def check(seed, load_addon):
             size, w = room[kind]
             got = est(re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", re.sub(r"\|T[^|]*\|t", "WW", t))) * size / 12
             assert got <= w, "the diggers' %s fits its %d px: %r is about %d" % (kind, w, t, got)
-    assert {"uname", "uline", "ptitle", "line", "bar", "tally", "chat", "status", "closed", "gold"} <= seen, seen
+    assert {"uname", "uline", "ptitle", "line", "bar", "tally", "chat", "status", "closed", "gold", "upname", "upline", "readout"} <= seen, seen
     for name in ("MineDiggers.lua", "UI_MineDiggers.lua"):
         text = open(os.path.join(ROOT, name), encoding="utf-8").read()
         assert "\u2014" not in text, name + " has an em dash"
