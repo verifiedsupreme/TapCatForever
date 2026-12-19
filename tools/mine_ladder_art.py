@@ -3,7 +3,7 @@ four cells of 64 px in a row, each a ladder that fills its cell top to bottom an
 at 8, 24, 40 and 56, as the old props.tga ladder had them):
 
   0  rope      the Rope Ladder (Tailoring, from Linen Cloth): two twisted ropes, wooden slats tied on with a knot each side
-  1  rawhide   the Rawhide Ladder (Leatherworking, from Light Leather): two knobby poles, stick rungs lashed with pale hide
+  1  rawhide   the Rawhide Ladder (Leatherworking, from Light Leather): two dark knobby poles, pale stick rungs lashed with tan hide
   2  copper    the Copper-Rung Ladder (Blacksmithing, from Copper Ore): two dark timber rails, round copper rungs riveted on
   3  (empty)
 
@@ -98,9 +98,11 @@ def rope_ladder():
 
 
 # ---------------------------------------------------------------- the Rawhide Ladder
-POLE, POLE2, POLE3 = hexc("#7c5230"), hexc("#5a3a20"), hexc("#a3744a")
-STICK, STICK2, STICK3 = hexc("#a77c4e"), hexc("#7d5a35"), hexc("#c9a06e")
-HIDE, HIDE2 = hexc("#ead2a6"), hexc("#bf9f6e")
+# (M7 review) dark poles, pale stick rungs and tan hide: the Rope Ladder is the other way round (pale ropes, dark slats), so the
+# two read apart at play size
+POLE, POLE2, POLE3 = hexc("#5c3820"), hexc("#3f2615"), hexc("#7e5230")
+STICK, STICK2, STICK3 = hexc("#cfa86e"), hexc("#9c7546"), hexc("#ecd09a")
+HIDE, HIDE2 = hexc("#b9824a"), hexc("#7f532c")
 
 
 def pole(d, cx):
