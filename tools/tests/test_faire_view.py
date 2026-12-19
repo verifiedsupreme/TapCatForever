@@ -186,18 +186,26 @@ def check(seed, load_addon):
       v:Update()
       ck(deal.on and deal.text == "Deal 1 card" and deal.sub.text == "10 tickets", "10 tickets: one card")
       sp0 = f.stats.spent
+      -- (review) while a deal is still turning over, a click shows it to the end and deals nothing new
+      local rf0 = T.FaireRevealFrame
+      ck(rf0 and rf0.shown and not rf0.done, "the 4 cards are still turning over")
+      click(deal)
+      ck(rf0.done and f.stats.spent == sp0 and f.stats.draws == draws0 + 4, "a click during a deal shows it to the end and deals nothing")
       click(deal)
       ck(f.stats.spent == sp0 + cost and f.stats.draws == draws0 + 5, "one card for 10")
+      local function finish() local r = T.FaireRevealFrame; if r and r.shown then r:SkipToEnd() end end
+      finish()
       local big = math.min(F.DEAL_MAX, 20)
       f.tickets = big * cost + 7
       local spent0 = f.stats.spent
       v:Update()
       ck(deal.text == "Deal " .. big .. " cards" and deal.sub.text == T.Commas(big * cost) .. " tickets", "20 cards' worth: " .. tostring(deal.text))
       click(deal)
+      finish()
       ck(f.stats.spent == spent0 + big * cost and f.stats.draws == draws0 + 5 + big and f.tickets == 7 + (f.tickets - 7), "the Deal deals all the tickets cover")
       f.tickets = (F.DEAL_MAX + 30) * cost
       v:Update()
-      ck(deal.text == "Deal " .. F.DEAL_MAX .. " cards" and deal.sub.text == T.Commas(F.DEAL_MAX * cost) .. " tickets", "at most 100 a click: " .. tostring(deal.text))
+      ck(deal.text == "Deal " .. F.DEAL_MAX .. " cards" and deal.sub.text == T.Commas(F.DEAL_MAX * cost) .. " of " .. T.Commas(f.tickets) .. " tickets", "at most 100 a click: " .. tostring(deal.text) .. " / " .. tostring(deal.sub.text))
       local d0 = f.stats.draws
       spent0 = f.stats.spent
       click(deal)

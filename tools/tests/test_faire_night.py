@@ -123,7 +123,10 @@ def check(seed, load_addon):
       ck(d.deal.sub.text == "130 tickets", "the cost under it: " .. tostring(d.deal.sub.text))
       f.tickets = 5000
       v:Update()
-      ck(d.deal.sub.text == "1,000 tickets", "the cost has commas: " .. tostring(d.deal.sub.text))
+      ck(d.deal.sub.text == "1,000 of 5,000 tickets", "the cost has commas, and says when it spends part of the tickets: " .. tostring(d.deal.sub.text))
+      f.tickets = 1009
+      v:Update()
+      ck(d.deal.sub.text == "1,000 tickets", "exactly 100 cards' worth: just the cost: " .. tostring(d.deal.sub.text))
       -- a click deals them all, in one reveal
       f.tickets = 137
       local draws, spent = f.stats.draws, f.stats.spent
@@ -283,6 +286,37 @@ def check(seed, load_addon):
       end
     ''', "sayge")
 
+    # ---------------------------------------------------------------- (review) badges, old saved pages, the Booth
+    run(r'''
+      local v = T:ShowFaire("table")
+      local f = T:FaireState()
+      local bx = v.pages.table.draws.box
+      f.deckBoxes = 3; v:Update()
+      local w1 = bx.badge._w
+      f.deckBoxes = 12; v:Update()
+      ck(bx.badge.text.text == "12" and bx.badge._w > w1, "a two-digit count widens its badge: " .. tostring(bx.badge._w) .. " " .. tostring(w1))
+      f.deckBoxes = 140; v:Update()
+      ck(bx.badge.text.text == "99+", "past 99 the badge says 99+: " .. tostring(bx.badge.text.text))
+      f.deckBoxes = 0; v:Update()
+      ck(not bx.badge.shown, "no Deck Box, no badge")
+      -- a page saved by the build before (a popup now) opens the page it belongs to
+      for old, page in pairs({ curios = "booth", history = "album", odds = "table", booth = "booth", album = "album", nonsense = "table" }) do
+        T:HideFaire()
+        T.db.ui.faireView = old
+        v.view = nil   -- (as at login: the page comes from the save)
+        local vv = T:ShowFaire()
+        ck(vv.tab == page and vv.view == page, string.format("a saved %s opens %s, got %s", old, page, tostring(vv.view)))
+      end
+      -- the Booth: no coffer, no Open; the punch card's stars are its stamps
+      T:ShowFaire("booth")
+      local bp = v.pages.booth
+      f.coffer = nil; bp:Update()
+      ck(not bp.openCoffer.shown, "no coffer: no Open button")
+      f.coffer = { t = time() - 3600 }; bp:Update()
+      ck(bp.openCoffer.shown and bp.openCoffer.on, "a coffer: its Open button")
+      T:ShowFaire("table")
+    ''', "badges")
+
     # ---------------------------------------------------------------- the reveal at night
     run(r'''
       local f = T:FaireState()
@@ -297,6 +331,53 @@ def check(seed, load_addon):
       ck(chips >= 1 and r.collect.shown and r.collect.kind == "amber", "the chips and the Collect lantern: " .. chips)
       local best = r.cards[13]
       ck(best.slotS > r.cards[1].slotS and best.slotY > r.cards[1].slotY, "the best card large, over the arc")
+      -- (review) the words never go under a card, the arc's cards show no words, the chips stay clear of
+      -- Collect, and a big deal gets the best card large at the top with the rest in rows under it
+      local function fits(label)
+        local lowest = 0
+        for i = 1, r.used do
+          local c = r.cards[i]
+          local fromTop = r.sh / 2 - (c.slotY or c.y) + c.h * (c.slotS or c.s) / 2
+          lowest = math.max(lowest, fromTop)
+        end
+        local wordsTop = r.nightPH - (60 + r.nightWords)
+        ck(58 + lowest + 8 <= wordsTop + 0.5, string.format("%s: the words (from %.0f) stay under the lowest card (%.0f)", label, wordsTop, 58 + lowest))
+        ck(58 + lowest <= r.nightPH - 124 + 0.5, label .. ": the cards stay over Sayge's head")
+        local right = 0
+        for _, c in ipairs(r.night.chips) do
+          if c.shown then
+            local pt = c._pts[#c._pts]
+            right = math.max(right, pt[4] + c.w)
+          end
+        end
+        ck(right <= 720 - 22 - 138 - 4, label .. ": the chips end clear of Collect: " .. right)
+      end
+      fits("13 cards")
+      ck(best.style == "big" and best.short and best.name.shown and best.name.text == (best.item.deck and best.item.deck.name or best.name.text), "the best card is the big card, its deck on its scroll")
+      for j = 1, 12 do ck(r.cards[j].quiet and not r.cards[j].name.shown, "the arc's card " .. j .. " shows no words") end
+      ck(r.night.bestName.shown and r.night.bestName.text == best.item.name and r.night.bestRar.shown, "the best card's name and rarity under it")
+      for _, c in ipairs(r.night.chips) do
+        if c.shown then ck(not c.text.text:find("Spare", 1, true), "the chips say spares in small letters: " .. c.text.text) end
+      end
+      skipReveal()
+      f.pity.l = F.LEG_HARD - 1
+      T:FaireDraw(100)
+      ck(r.mode == "grid" and r.bestCard == r.cards[100] and r.bestCard.style == "big", "100 cards: the best card large")
+      for i = 1, 99 do
+        local c = r.cards[i]
+        if c.style ~= "tile" or c.slotY >= r.bestCard.slotY then ck(false, "100 cards: small card " .. i .. " under the best one"); break end
+      end
+      r:SkipToEnd()
+      fits("100 cards")
+      ck(r.bestCard.item.r == 5, "the Legendary is the best card")
+      ck(r.nightPH + 2 * 10 + 16 <= 768, "100 cards fit a 768 screen: " .. r.nightPH)
+      skipReveal()
+      T:FaireDraw(16)
+      local lastRow = 0
+      for i = 1, 15 do lastRow = math.max(lastRow, r.cards[i].row) end
+      ck(lastRow == 1, "16 cards: one row of 15 under the best card")
+      r:SkipToEnd(); fits("16 cards")
+      skipReveal()
       -- quick reveals: everything turns over at once
       T.db.ui.chestAnim = false
       T:FaireDraw(8)

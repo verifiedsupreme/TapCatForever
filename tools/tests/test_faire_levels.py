@@ -514,7 +514,7 @@ def check(seed, load_addon):
         ck(not cp.wild.rows[4].btn.shown and cp.wild.rows[4].need.text:find("Eternal", 1, true) and cp.wild.rows[1].btn.shown, layout .. ": an Eternal deck's Wild Card row has no Raise button")
         f.levels.warlords = lvW; cp:Update()
         ck(cp.wild.rows[4].btn.shown, layout .. ": and it comes back")
-        note("sell keep", 136, "Keep what raises use")
+        note("sell keep", 124, "Keep for raises")
         for line in (cp.spText.text .. "\n"):gmatch("([^\n]*)\n") do note("Spares line", 266, line) end
         click(cp.wild.rows[1].btn)
         ck(v.view == "album" and ap.dialog:IsShown() and ap.dialog.key == "beasts", layout .. ": a Wild Card row opens Paleo's dialog")

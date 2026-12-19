@@ -120,13 +120,15 @@ function TCF.FaireRepairView(self, f)
 end
 
 -- the page last shown (a convenience, kept in the window settings; Sayge's Table, the default, is not stored,
--- and a popup is never stored: it opens over its page). An older build reads "booth" and "album" as before.
+-- and a popup is never stored: it opens over its page). An older build reads "booth" and "album" as before,
+-- and its "curios", "history" and "odds" pages (popups now) open the page the popup belongs to.
 local function savedView()
   local ui = TCF.db and TCF.db.ui
   local v = ui and ui.faireView
   for _, k in ipairs(TABS) do if k == v then return v end end
-  if ui then ui.faireView = nil end
-  return DEFAULT_VIEW
+  local page = type(v) == "string" and POPUP_OF[v]
+  if ui then ui.faireView = (page and page ~= DEFAULT_VIEW) and page or nil end
+  return page or DEFAULT_VIEW
 end
 
 -- true while there is something new on the banner the Table hasn't shown yet
@@ -216,7 +218,8 @@ local function MiniCard(parent, view, w)
   c.icon:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -w * 28 / 128, h * 88 / 192)
   c.frame = tex(c, "ARTWORK", 2, "card_frame"); c.frame:SetAllPoints(); c.frame:SetTexCoord(0, 1, 0, V)
   c.shine = tex(c, "OVERLAY", 0, "shimmer"); c.shine:SetAllPoints(); c.shine:SetBlendMode("ADD"); c.shine:Hide()
-  c.num = c:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); c.num:SetPoint("CENTER", c, "TOPLEFT", w * 0.2, -h * 0.09)
+  -- (the rank sits inside the card's top left corner, never over its edge)
+  c.num = c:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); c.num:SetPoint("CENTER", c, "TOPLEFT", w * 0.24, -max(6, h * 0.12))
   if w < 30 and c.num.SetFont then c.num:SetFont(N.FONT, 8, "OUTLINE") end
   c.q = c:CreateFontString(nil, "OVERLAY", "GameFontDisableLarge"); c.q:SetPoint("CENTER", 0, 2); c.q:SetText("?")
   -- the Spares: a small "+1" inside the card's bottom right corner (clear of the next card)
@@ -234,24 +237,27 @@ local function MiniCard(parent, view, w)
     copies, spares = copies or 0, spares or 0
     self.copies, self.spares = copies, spares
     local have = copies > 0
-    self.face:SetShown(have); self.frame:SetShown(have); self.num:SetShown(have)
-    self.back:SetShown(not have); self.q:SetShown(not have)
+    -- (review) a card not found yet is the same card shape in soft grey, its emblem faint, instead of a dark "?"
+    self.face:Show(); self.frame:Show(); self.num:SetShown(have)
+    self.back:Hide(); self.q:Hide()
+    self.face:SetDesaturated(not have); self.frame:SetDesaturated(not have)
     self.icon:SetTexture(TCF.Icon(card.icon))
     local gold = have and (copies >= 2 or gilded) and true or false
     if have then
       local col = gold and GOLD or d.color
-      self.frame:SetVertexColor(col[1], col[2], col[3])
+      self.frame:SetVertexColor(col[1], col[2], col[3]); self.face:SetVertexColor(1, 1, 1)
       self.icon:SetDesaturated(false); self.icon:SetAlpha(1)
       self.num:SetText(card.numeral)
       local rc = rcol(card.rarity)
       self.num:SetTextColor(rc[1], rc[2], rc[3])
     else
-      self.back:SetVertexColor(0.16, 0.13, 0.22)
-      self.icon:SetDesaturated(true); self.icon:SetAlpha(0.25)
+      self.frame:SetVertexColor(0.55, 0.52, 0.62); self.face:SetVertexColor(0.52, 0.48, 0.58)
+      self.icon:SetDesaturated(true); self.icon:SetAlpha(0.3)
     end
     self.gilded = gold
     if not self.gilded then self.shine:Hide() end
-    self.count:SetText(spares > 0 and ("+" .. spares) or "")
+    -- (the Album shows a Spare as a soft glow behind the card and its count in the tooltip)
+    self.count:SetText((spares > 0 and not self.noCount) and ("+" .. spares) or "")
   end
   return c
 end
@@ -294,7 +300,7 @@ TCF.UI.FaireMiniCard, TCF.UI.FaireCardTip = MiniCard, cardTip
 local function counter(v, x, w, kind, onClick)
   local U = TCF.UI
   local b = CreateFrame("Button", nil, v)
-  b:SetSize(w, 26); b:SetPoint("TOPLEFT", x, -10)
+  b:SetSize(w, 26); b:SetPoint("TOPLEFT", x, -15)
   level(b, v, 6)
   b.pill = N.Pill(b, w, 26)
   b.halo = N.Glow(b, "BACKGROUND", 3, N.WARM, 0.55)
@@ -337,10 +343,10 @@ end
 local function buildTop(v, win)
   local U = TCF.UI
   v.sky = N.Sky(v)
-  -- (12 high, repeated along the page so the bulbs keep their shape, and clear of the pills under them)
-  v.lights = N.Lights(v, 2, 12, PW)
+  -- (16 high, repeated along the page so the bulbs keep their shape; they hang just over the pills)
+  v.lights = N.Lights(v, 2, 16, PW, nil, nil, 0)
   -- the lights twinkle: the same strip again, added on top, breathing (the view's OnUpdate)
-  v.twinkle = N.Lights(v, 2, 12, PW, true)
+  v.twinkle = N.Lights(v, 2, 16, PW, true, nil, 0)
   v.ticketPill = counter(v, 266, 144, "ticket", function() v:SetView("booth") end)
   U.Tip(v.ticketPill, ticketTip); U.Tip(v.ticketPill.plus, ticketTip)
   v.tokenPill = counter(v, 420, 128, "token")
@@ -480,28 +486,28 @@ local function buildStar(v, p)
   b:SetPoint("TOPLEFT", 352, -4)
   b.title = N.Text(b, "title", 17, "CENTER", N.GOLD); b.title:SetPoint("TOP", 0, -11); b.title:SetText("Star prize")
   local legBtn = CreateFrame("Button", nil, b)
-  legBtn:SetSize(66, 66); legBtn:SetPoint("TOP", 0, -36)
+  legBtn:SetSize(60, 60); legBtn:SetPoint("TOP", 0, -44)
   b.legBtn = legBtn
+  -- (a starburst of rays behind it, a warm glow, and a rounded orange frame with the ink edge)
   b.rays = b:CreateTexture(nil, "BORDER", nil, 1); b.rays:SetTexture(N.RAYS); b.rays:SetBlendMode("ADD")
-  b.rays:SetVertexColor(1, 0.78, 0.4); b.rays:SetSize(132, 132); b.rays:SetPoint("CENTER", legBtn, "CENTER"); b.rays:SetAlpha(0.5)
+  b.rays:SetVertexColor(1, 0.78, 0.4); b.rays:SetSize(140, 140); b.rays:SetPoint("CENTER", legBtn, "CENTER"); b.rays:SetAlpha(0.6)
   b.legGlow = N.Glow(b, "BORDER", 2, ORANGE, 0.7)
   b.legGlow:SetSize(112, 112); b.legGlow:SetPoint("CENTER", legBtn, "CENTER")
-  local frame = legBtn:CreateTexture(nil, "ARTWORK", nil, 0); frame:SetPoint("TOPLEFT", -3, 3); frame:SetPoint("BOTTOMRIGHT", 3, -3)
-  frame:SetColorTexture(1, 0.63, 0.2, 1)
-  local ink = legBtn:CreateTexture(nil, "ARTWORK", nil, -1); ink:SetPoint("TOPLEFT", -5, 5); ink:SetPoint("BOTTOMRIGHT", 5, -5)
-  ink:SetColorTexture(0.13, 0.07, 0.2, 1)
+  local frame = N.Tex(legBtn, "ARTWORK", 0, "n_tile"); frame:SetPoint("TOPLEFT", -8, 8); frame:SetPoint("BOTTOMRIGHT", 8, -8)
+  frame:SetVertexColor(1, 0.63, 0.2)
   b.legIcon = legBtn:CreateTexture(nil, "ARTWORK", nil, 1); b.legIcon:SetAllPoints(); b.legIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   b.sparkle = legBtn:CreateTexture(nil, "OVERLAY"); b.sparkle:SetTexture(N.SPARK); b.sparkle:SetBlendMode("ADD")
   b.sparkle:SetSize(18, 18); b.sparkle:SetPoint("CENTER", legBtn, "TOPRIGHT", -1, -1)
   Tip(legBtn, function(tt) if b.leg then prizeTip(tt, b.leg, "now") end end)
-  b.legName = N.Text(b, "bold", 13, "CENTER", { 1, 0.69, 0.31 }); b.legName:SetPoint("TOP", legBtn, "BOTTOM", 0, -10); b.legName:SetWidth(184)
+  b.legName = N.Text(b, "bold", 13, "CENTER", { 1, 0.69, 0.31 }); b.legName:SetPoint("TOP", legBtn, "BOTTOM", 0, -12); b.legName:SetWidth(184)
   if b.legName.SetWordWrap then b.legName:SetWordWrap(false) end
   b.legKind = N.Text(b, "plain", 10, "CENTER", N.LAV); b.legKind:SetPoint("TOP", b.legName, "BOTTOM", 0, -3); b.legKind:SetWidth(184)
   b.ep = {}
   for i = 1, 2 do
-    local e = CreateFrame("Button", nil, b); e:SetSize(24, 24); e:SetPoint("TOPLEFT", 40 + (i - 1) * 30, -158)
-    local ring = e:CreateTexture(nil, "ARTWORK", nil, 0); ring:SetPoint("TOPLEFT", -2, 2); ring:SetPoint("BOTTOMRIGHT", 2, -2)
-    local col = rcol(4); ring:SetColorTexture(col[1], col[2], col[3], 1)
+    -- (the two Epics and their words, centred in the tile)
+    local e = CreateFrame("Button", nil, b); e:SetSize(24, 24); e:SetPoint("TOPLEFT", 30 + (i - 1) * 32, -160)
+    local ring = N.Tex(e, "ARTWORK", 0, "n_tile"); ring:SetPoint("TOPLEFT", -4, 4); ring:SetPoint("BOTTOMRIGHT", 4, -4)
+    local col = rcol(4); ring:SetVertexColor(col[1], col[2], col[3])
     e.icon = e:CreateTexture(nil, "ARTWORK", nil, 1); e.icon:SetAllPoints(); e.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     e.have = e:CreateTexture(nil, "OVERLAY"); e.have:SetSize(12, 12); e.have:SetPoint("BOTTOMRIGHT", 4, -4)
     e.have:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
@@ -644,6 +650,9 @@ local function buildDeal(v, p)
   d.glow = N.Glow(d, "BACKGROUND", 1, N.WARM, 0.5)
   d.glow:SetSize(380, 140); d.glow:SetPoint("CENTER", d, "TOPLEFT", 280, -46)
   local deal = N.Button(d, "", 276, 84, "amber", function()
+    -- (a deal still turning over: the first click shows it to the end, so no deal starts over another)
+    local r = TCF.FaireRevealFrame
+    if r and r:IsShown() and r.mode ~= "haul" and not r.done then r:SkipToEnd(); return end
     local n = dealCount()
     if n < 1 then return tooFew(1) end
     TCF:FaireDraw(n)
@@ -665,10 +674,15 @@ local function buildDeal(v, p)
     tt:AddLine(string.format("Sayge deals as many cards as your tickets cover, %s each, up to %d a click. Every card is a single draw at the same odds, with the same pity and no hidden bonus, and every card also gives a Faire Token.",
       tickets(F.TICKETS_PER_DRAW), F.DEAL_MAX), 1, 1, 1, true)
     tt:AddLine(n > 0 and string.format("Now: %d %s for %s.", n, plural(n, "card", "cards"), tickets(n * F.TICKETS_PER_DRAW)) or "You need 10 tickets for a card.", 0.4, 1, 0.4, true)
+    local all = floor(TCF:FaireState().tickets / F.TICKETS_PER_DRAW)
+    if all > F.DEAL_MAX then
+      tt:AddLine(string.format("Your tickets cover %s cards in all, %d a deal.", C(all), F.DEAL_MAX), 0.4, 1, 0.4, true)
+    end
     tt:AddLine("The odds are on the ? beside Sayge's Promise.", 0.7, 0.7, 0.7, true)
   end)
   -- Sayge's free Reading: a glowing gift, only while it is ready
-  local rd = N.Orb(d, 80, "rose", "gift", "Free Reading")
+  -- (the two orbs are the same size, at the same height, so they mirror each other)
+  local rd = N.Orb(d, 76, "rose", "gift", "Free Reading")
   rd:SetPoint("CENTER", d, "TOPLEFT", 74, -44)
   rd.rays = rd:CreateTexture(nil, "BACKGROUND", nil, 1); rd.rays:SetTexture(N.RAYS); rd.rays:SetBlendMode("ADD")
   rd.rays:SetVertexColor(1, 0.8, 0.9); rd.rays:SetSize(150, 150); rd.rays:SetPoint("CENTER"); rd.rays:SetAlpha(0.35)
@@ -684,7 +698,7 @@ local function buildDeal(v, p)
   end)
   d.reading = rd
   -- a Darkmoon Deck Box: a teal orb with the count, only while one waits
-  local bx = N.Orb(d, 72, "teal", "deckbox", "Open Deck Box")
+  local bx = N.Orb(d, 76, "teal", "deckbox", "Open Deck Box")
   bx:SetPoint("CENTER", d, "TOPLEFT", 486, -44)
   bx.badge = N.Badge(bx, 22); bx.badge:SetPoint("CENTER", bx, "TOPRIGHT", -8, -8)
   level(bx.badge, bx, 3)
@@ -709,7 +723,10 @@ local function buildDeal(v, p)
     local n = dealCount()
     if n >= 1 then
       self.deal:SetText(string.format("Deal %d %s", n, plural(n, "card", "cards")))
-      self.deal.sub:SetText(string.format("%s tickets", C(n * F.TICKETS_PER_DRAW)))
+      -- (more tickets than one deal takes, 100 cards at most: the button says it spends part of them)
+      local capped = floor(f.tickets / F.TICKETS_PER_DRAW) > F.DEAL_MAX
+      if capped then self.deal.sub:SetText(string.format("%s of %s tickets", C(n * F.TICKETS_PER_DRAW), C(f.tickets)))
+      else self.deal.sub:SetText(string.format("%s tickets", C(n * F.TICKETS_PER_DRAW))) end
       if self.deal.label.SetFont then self.deal.label:SetFont(N.TITLE_FONT, 25, "") end
       self.deal.sub:SetTextColor(0.36, 0.16, 0.06)
       self.deal.ticket:SetDesaturated(false)
@@ -891,6 +908,7 @@ local function buildOdds(v, p)
   local Text, Tip = U.Text, U.Tip
   local title = Text(p, "GameFontNormal", "The odds of your next draw", "LEFT"); title:SetPoint("TOPLEFT", 14, -4)
   local note = Text(p, "GameFontDisableSmall", "the same numbers the deck rolls", "LEFT"); note:SetPoint("LEFT", title, "RIGHT", 8, -1)
+  note:SetTextColor(N.LAV[1], N.LAV[2], N.LAV[3])   -- (lavender reads on the night panel, grey doesn't)
   local COLS = { { "Rarity", 14, 92 }, { "Next draw", 108, 64 }, { "Base", 174, 52 }, { "Long run", 228, 96 }, { "What it holds", 326, 222 } }
   for _, c in ipairs(COLS) do
     local h = Text(p, "GameFontNormalSmall", c[1], "LEFT"); h:SetPoint("TOPLEFT", c[2], -24); h:SetWidth(c[3])
@@ -906,12 +924,15 @@ local function buildOdds(v, p)
     local col = rcol(r)
     band:SetColorTexture(col[1], col[2], col[3], i % 2 == 0 and 0.05 or 0.10)
     row.name = Text(row, "GameFontNormal", TCF.RARITY[r].name, "LEFT"); row.name:SetPoint("TOPLEFT", 4, -6); row.name:SetWidth(92)
-    row.name:SetTextColor(col[1], col[2], col[3])
+    -- (the rarity's colour, lightened so a purple Epic and a blue Rare read on their own rows, with an outline)
+    N.Font(row.name, "bold", 13)
+    local k = (r >= 2 and r <= 4) and 0.45 or 0
+    row.name:SetTextColor(col[1] + (1 - col[1]) * k, col[2] + (1 - col[2]) * k, col[3] + (1 - col[3]) * k)
     row.now = Text(row, "GameFontHighlight", nil, "LEFT"); row.now:SetPoint("TOPLEFT", 98, -6); row.now:SetWidth(64)
     row.base = Text(row, "GameFontHighlightSmall", pct(F.BASE[r]), "LEFT"); row.base:SetPoint("TOPLEFT", 164, -8); row.base:SetWidth(52)
     row.long = Text(row, "GameFontHighlightSmall", string.format("%.1f%%", F.LONGRUN[r]), "LEFT"); row.long:SetPoint("TOPLEFT", 218, -8); row.long:SetWidth(96)
     if r == 5 then row.long:SetText(string.format("%.2f%%\n1 in %d draws", F.LONGRUN[5], F.LONGRUN_LEG_EVERY)) end
-    row.holds = Text(row, "GameFontHighlightSmall", holdsText(r), "LEFT"); row.holds:SetPoint("TOPLEFT", 316, -4); row.holds:SetWidth(222)
+    row.holds = Text(row, "GameFontHighlightSmall", holdsText(r), "LEFT"); row.holds:SetPoint("TOPLEFT", 316, -4); row.holds:SetWidth(214)
     if row.holds.SetJustifyV then row.holds:SetJustifyV("TOP") end
     row.r = r
     Tip(row, function(tt)
@@ -924,6 +945,7 @@ local function buildOdds(v, p)
   end
   p.line = Text(p, "GameFontHighlightSmall", nil, "LEFT"); p.line:SetPoint("TOPLEFT", 14, -308); p.line:SetWidth(532)
   p.long = Text(p, "GameFontDisableSmall", nil, "LEFT"); p.long:SetPoint("TOPLEFT", 14, -342); p.long:SetWidth(532)
+  p.long:SetTextColor(N.LAV[1], N.LAV[2], N.LAV[3])
   for _, fs in ipairs({ p.line, p.long }) do if fs.SetJustifyV then fs:SetJustifyV("TOP") end end
   -- (1.9.1) the footnotes are tooltips now, on the title and on the line about the long run: how a deal
   -- and a Deck Box roll (p.rules holds the words the tooltips show)
@@ -1030,7 +1052,7 @@ TCF.FaireCollectorTip = collectorTip
 -- raise on the right: "Raise to N" glowing while its Spares are ready, "Fill for N" with Lhara's Wild Cards,
 -- "Turn in" for a full deck) and "Lately", the cards you drew last (See all opens the History)
 local ALBUM_CARD, ALBUM_X, ALBUM_STEP = 22, 170, 25   -- the row's cards: 22 wide, from x 170, 25 apart
-local ROW_H, ROW_Y, ROW_STEP = 58, -56, 62
+local ROW_H, ROW_Y, ROW_STEP = 58, -56, 66   -- (review: 66 apart, so the rows and Lately fill the page)
 
 -- what a History result looks like on a small tile: its icon, and the card's numeral
 local function resultIcon(res)
@@ -1063,7 +1085,10 @@ local function buildAlbum(v, p)
   p.clLabel = N.Text(hd, "title", 17, "LEFT", N.GOLD); p.clLabel:SetPoint("TOPLEFT", 58, -6)
   p.clBar = CreateFrame("StatusBar", nil, hd); p.clBar:SetSize(150, 9); p.clBar:SetPoint("TOPLEFT", 60, -30)
   p.clBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); p.clBar:SetStatusBarColor(0.98, 0.67, 0.24)
-  local cbg = p.clBar:CreateTexture(nil, "BACKGROUND"); cbg:SetPoint("TOPLEFT", -1, 1); cbg:SetPoint("BOTTOMRIGHT", 1, -1); cbg:SetColorTexture(0.12, 0.06, 0.2, 1)
+  -- (review) the bar sits in a dark pill, as the Ticket Jar's does
+  local cbg = CreateFrame("Frame", nil, hd); cbg:SetPoint("TOPLEFT", p.clBar, "TOPLEFT", -5, 4); cbg:SetPoint("BOTTOMRIGHT", p.clBar, "BOTTOMRIGHT", 5, -4)
+  N.Pill(cbg, 160, 17)
+  level(p.clBar, cbg, 1)
   p.clNext = N.Text(hd, "plain", 10, "LEFT", N.LAV); p.clNext:SetPoint("LEFT", p.clBar, "RIGHT", 8, 0); p.clNext:SetWidth(104)
   if p.clNext.SetWordWrap then p.clNext:SetWordWrap(false) end
   p.clNone = N.Text(hd, "plain", 11, "LEFT", N.CREAM); p.clNone:SetPoint("LEFT", 58, -1); p.clNone:SetWidth(330)
@@ -1130,6 +1155,7 @@ local function buildAlbum(v, p)
     local h = floor(ALBUM_CARD * 1.5 + 0.5)
     for ci, card in ipairs(d.cards) do
       local mc = MiniCard(row, v, ALBUM_CARD)
+      mc.noCount = true
       -- (anchored by its centre, so the raise moment's flip turns it on the spot)
       mc.cx, mc.cy = ALBUM_X + (ci - 1) * ALBUM_STEP + ALBUM_CARD / 2, -ROW_H / 2 + 1
       mc:SetPoint("CENTER", row, "TOPLEFT", mc.cx, mc.cy)
@@ -1172,7 +1198,7 @@ local function buildAlbum(v, p)
   end
 
   -- Lately: the last cards, newest first; See all opens the History
-  local la = N.Plush(p, 536, 58, { stitch = false, tint = { 0.68, 0.6, 0.78 } })
+  local la = N.Plush(p, 536, 60, { stitch = false, tint = { 0.68, 0.6, 0.78 } })
   la:SetPoint("TOPLEFT", 12, ROW_Y - 4 * ROW_STEP)
   p.lately = la
   la.title = N.Text(la, "title", 16, "LEFT", N.GOLD); la.title:SetPoint("TOPLEFT", 14, -9); la.title:SetText("Lately")
@@ -1187,11 +1213,12 @@ local function buildAlbum(v, p)
   la.empty:SetText("Nothing drawn yet. Your newest cards show here.")
   la.tiles = {}
   for i = 1, LATELY do
-    local b = CreateFrame("Button", nil, la); b:SetSize(32, 40); b:SetPoint("TOPLEFT", 84 + (i - 1) * 37.5, -9)
-    b.edge = b:CreateTexture(nil, "ARTWORK", nil, 0); b.edge:SetAllPoints()
-    b.bg = b:CreateTexture(nil, "ARTWORK", nil, 1); b.bg:SetPoint("TOPLEFT", 2, -2); b.bg:SetPoint("BOTTOMRIGHT", -2, 2)
-    b.icon = b:CreateTexture(nil, "ARTWORK", nil, 2); b.icon:SetSize(22, 22); b.icon:SetPoint("TOP", 0, -4); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    b.num = N.Text(b, "bold", 9, "CENTER", N.CREAM); b.num:SetPoint("BOTTOM", 0, 3)
+    -- (review) a rounded tile in the card's rarity colour, its picture, and its rank under it
+    local b = CreateFrame("Button", nil, la); b:SetSize(32, 42); b:SetPoint("TOPLEFT", 84 + (i - 1) * 37.5, -9)
+    b.edge = N.Tex(b, "ARTWORK", 0, "n_tile"); b.edge:SetAllPoints()
+    b.bg = N.Tex(b, "ARTWORK", 1, "n_tile"); b.bg:SetPoint("TOPLEFT", 3, -3); b.bg:SetPoint("BOTTOMRIGHT", -3, 3)
+    b.icon = b:CreateTexture(nil, "ARTWORK", nil, 2); b.icon:SetSize(20, 20); b.icon:SetPoint("TOP", 0, -6); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b.num = N.Text(b, "bold", 9, "CENTER", N.CREAM); b.num:SetPoint("BOTTOM", 0, 4)
     b.glow = N.Glow(la, "BORDER", 1, GOLD, 0.6); b.glow:SetSize(52, 60); b.glow:SetPoint("CENTER", b, "CENTER")
     Tip(b, function(tt)
       local res = b.res
@@ -1212,8 +1239,8 @@ local function buildAlbum(v, p)
         b:Show()
         local r = tonumber(res.r) or 1
         local col = rcol(r)
-        b.edge:SetColorTexture(col[1], col[2], col[3], 1)
-        b.bg:SetColorTexture(col[1] * 0.45 + 0.08, col[2] * 0.45 + 0.04, col[3] * 0.45 + 0.12, 1)
+        b.edge:SetVertexColor(col[1], col[2], col[3])
+        b.bg:SetVertexColor(col[1] * 0.4 + 0.14, col[2] * 0.4 + 0.08, col[3] * 0.4 + 0.22)
         b.icon:SetTexture(TCF.Icon(resultIcon(res)))
         local card = res.k == "card" and F.CARD_BY_ID[res.id]
         b.num:SetText(card and card.numeral or "")
@@ -1249,7 +1276,9 @@ local function buildAlbum(v, p)
         local ed = TCF.FaireEdition(lv)
         row.badge:Show()
         row.badge.text:SetText(string.format("%d", lv))
-        row.badge:SetSize(lv >= 100 and 28 or 22, 22)   -- (three digits need a little more room)
+        -- (the moon grows with the digits, so the number stays inside it)
+        local bs = lv >= 100 and 32 or (lv >= 10 and 27 or 22)
+        row.badge:SetSize(bs, bs)
         row.edition:SetText(string.format("Level %d%s", lv, ed and ("|cffffd278, " .. ed.name .. "|r") or ""))
         for i, mc in ipairs(row.cards) do
           local ok = (f.spares[mc.card.id] or 0) >= 1
@@ -1389,10 +1418,11 @@ local function buildCurios(v, p)
   -- (1.9.1) everything a little higher, for the switch over the view
   p.head = Text(p, "GameFontNormal", nil, "LEFT"); p.head:SetPoint("TOPLEFT", 14, -4); p.head:SetWidth(530)
   p.note = Text(p, "GameFontDisableSmall", "Every draw gives a Faire Token, and Lhara pays more for Spares. Lhara never sells tickets.", "LEFT")
+  p.note:SetTextColor(N.LAV[1], N.LAV[2], N.LAV[3])   -- (lavender: grey doesn't read on the night panel)
   p.note:SetPoint("TOPLEFT", 14, -21); p.note:SetWidth(530)
 
   -- Spares
-  local sp = U.Panel(p, 536, 44, 0.85); sp:SetPoint("TOPLEFT", 12, -36)
+  local sp = N.Plush(p, 536, 44, { stitch = false, tint = { 0.75, 0.68, 0.84 } }); sp:SetPoint("TOPLEFT", 12, -36)
   p.spText = Text(sp, "GameFontHighlightSmall", nil, "LEFT"); p.spText:SetPoint("LEFT", 12, 0); p.spText:SetWidth(266)
   p.sellAll = N.Button(sp, "Trade all", 90, 26, "plum", function()
     local t, n = TCF:FaireSpareValue(0)
@@ -1401,7 +1431,7 @@ local function buildCurios(v, p)
   end)
   -- (1.9.1) "keep what raises use": one Spare of each card whose deck Professor Paleo can still raise, and every
   -- full set a deck has (FaireLevels.lua, TCF.FaireRaiseKeep)
-  p.sellKeep = N.Button(sp, "Keep what raises use", 158, 26, "plum", function()
+  p.sellKeep = N.Button(sp, "Keep for raises", 140, 26, "plum", function()
     local t, n = TCF:FaireSpareValue("raise")
     if n < 1 then return end
     confirm(string.format("Trade %d %s to Lhara for %s Faire Tokens, keeping what Professor Paleo's raises use?", n, plural(n, "Spare", "Spares"), C(t)),
@@ -1436,6 +1466,7 @@ local function buildCurios(v, p)
   if TCF.UI.FaireWildRows then p.wild = TCF.UI.FaireWildRows(v, p, -106) end
   p.page = 1
   p.pageText = Text(p, "GameFontDisableSmall", nil, "RIGHT"); p.pageText:SetPoint("TOPRIGHT", -70, -89)
+  p.pageText:SetTextColor(N.LAV[1], N.LAV[2], N.LAV[3])
   p.prev = Button(p, "<", 24, 18, function() p.page = max(1, p.page - 1); p:Update() end); p.prev:SetPoint("TOPRIGHT", -40, -86)
   p.nextB = Button(p, ">", 24, 18, function() p.page = p.page + 1; p:Update() end); p.nextB:SetPoint("TOPRIGHT", -12, -86)
   p.missing = {}
@@ -1460,12 +1491,14 @@ local function buildCurios(v, p)
     p.missing[i] = mc
   end
   p.noneMissing = Text(p, "GameFontDisableSmall", "You have every card. Turn in a full deck at Professor Paleo's in the Album, then Lhara's Wild Cards help raise it.", "LEFT")
+  p.noneMissing:SetTextColor(N.LAV[1], N.LAV[2], N.LAV[3])
   p.noneMissing:SetPoint("TOPLEFT", 26, -112); p.noneMissing:SetWidth(510)
 
   -- featured prizes you missed
   local pt = Text(p, "GameFontNormalSmall", "Featured prizes you missed", "LEFT"); pt:SetPoint("TOPLEFT", 14, -248)
   p.pastPage = 1
   p.pastPageText = Text(p, "GameFontDisableSmall", nil, "RIGHT"); p.pastPageText:SetPoint("TOPRIGHT", -70, -249)
+  p.pastPageText:SetTextColor(N.LAV[1], N.LAV[2], N.LAV[3])
   p.pastPrev = Button(p, "<", 24, 18, function() p.pastPage = max(1, p.pastPage - 1); p:Update() end); p.pastPrev:SetPoint("TOPRIGHT", -40, -246)
   p.pastNext = Button(p, ">", 24, 18, function() p.pastPage = p.pastPage + 1; p:Update() end); p.pastNext:SetPoint("TOPRIGHT", -12, -246)
   p.past, p.pastList = {}, {}
@@ -1491,6 +1524,7 @@ local function buildCurios(v, p)
     p.past[i] = b
   end
   p.nonePast = Text(p, "GameFontDisableSmall", "Nothing here yet. A featured prize you miss comes here once its fortnight has passed, so nothing is gone for good.", "LEFT")
+  p.nonePast:SetTextColor(N.LAV[1], N.LAV[2], N.LAV[3])
   p.nonePast:SetPoint("TOPLEFT", 20, -270); p.nonePast:SetWidth(520)
 
   -- card backs
@@ -1981,13 +2015,13 @@ end
 -- (1.9.1) the switch at the top of the Quests tab, on both sides: a toggle pill, "Quests" (with a badge for the
 -- quests ready to hand in) and "Darkmoon Faire". The side you are on is lit; the Faire half glows while
 -- something waits there (TCF:FaireWaiting).
-local SW = { W = 238, H = 28, Q = 88 }
+local SW = { W = 238, H = 26, Q = 88 }
 local WHITE = { 1, 1, 1 }
 function TCF.UI.FaireSwitch(qp, win)
   local U = TCF.UI
   local sw = CreateFrame("Frame", nil, qp)
   sw:SetSize(SW.W, SW.H)
-  sw:SetPoint("TOPLEFT", 12, -9)
+  sw:SetPoint("TOPLEFT", 12, -15)   -- (under the string lights, the same place on both sides)
   level(sw, qp, 45)
   sw.pill = N.Pill(sw, SW.W, SW.H, "BACKGROUND", 0)
   local function half(key, x, w, label, onClick)
