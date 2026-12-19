@@ -314,7 +314,7 @@ local function buildProfs()
   for _, b in ipairs(TCF.BANDAGES or {}) do add(b[4], profName("firstaid")) end
   for _, t in pairs(PROFS) do table.sort(t) end
 end
--- "Blacksmithing and Herbalism" (nil: none of your professions use it)
+-- "Blacksmithing and Herbalism": every profession whose recipes use it (nil: none does)
 function MN.GoodProfs(key)
   if not PROFS then buildProfs() end
   local t = PROFS[key]

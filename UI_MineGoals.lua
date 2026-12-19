@@ -443,7 +443,8 @@ function UM.GoodTip(tt, key, brief)
   local where = MN.GoodWhere(key)
   if where ~= "" then tt:AddLine(where .. ".", 1, 1, 1, true) end
   local profs = MN.GoodProfs(key)
-  tt:AddLine(profs and ("Your professions: " .. profs .. ".") or "None of your professions use it.", 0.6, 0.85, 1, true)
+  -- (M5 review) every profession whose recipes use it, not only this cat's
+  tt:AddLine(profs and ("Used in: " .. profs .. ".") or "No profession uses it.", 0.6, 0.85, 1, true)
   local use = TCF.UI.MineBagUseLine and TCF.UI.MineBagUseLine(key) or MN.UseLine(key)
   if use then tt:AddLine(use, 0.4, 1, 0.4, true) end
   if MN.SellSecs and TCF.UI.MineSellPreview and MN.SellSecs(key, TCF:MineSellPick()) > 0 then

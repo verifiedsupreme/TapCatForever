@@ -409,7 +409,7 @@ def check(seed, load_addon):
           tt.lines = {}
           U.GoodTip(tt, mt.key)
           local all = table.concat(tt.lines, " | ")
-          ck(all:find("Your professions: ", 1, true) or all:find("None of your professions use it.", 1, true), "who uses it: " .. mt.key)
+          ck(all:find("Used in: ", 1, true) or all:find("No profession uses it.", 1, true), "who uses it: " .. mt.key)
           ck(#tt.lines >= 4, "a good's tooltip has its lines: " .. all)
           if MN.SellSecs(mt.key) > 0 then ck(all:find("Gilly pays ", 1, true), "and its price: " .. all) end
           for _, l in ipairs(tt.lines) do ck(not l:find("!", 1, true) and not l:find("\226\128\148", 1, true), "plain: " .. l) end

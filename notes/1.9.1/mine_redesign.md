@@ -724,8 +724,8 @@ mine on one page.
 
 ### Every good's tooltip (`UM.GoodTip`)
 - Wherever a good shows (the haul bar, the Bag's Mine tab, Gilly's Sell rows, the Make list, the goal card), its tooltip says
-  where it is found (`MN.GoodWhere`), which of your professions use it ("Your professions: Cooking and Leatherworking.", from
-  every recipe list, the dyes, the dishes and the bandages: `MN.GoodProfs`), what it is for, and what Gilly pays ("Gilly pays
+  where it is found (`MN.GoodWhere`), which professions use it ("Used in: Cooking and Leatherworking.", every profession whose
+  recipes, dyes, dishes or bandages take it, not only the cat's own: `MN.GoodProfs`), what it is for, and what Gilly pays ("Gilly pays
   0.094 Trade Gold each. Goods from deeper layers sell for more.").
 
 ### Numbers
@@ -827,7 +827,7 @@ mine on one page.
   Decor are on the Camp board. Make and Camp are on the bar below and work from anywhere in the mine.
 - **How it works.** One page on digging, your goods, making things, Gilly, the light, your other professions, your camp and
   diggers. It opens by itself on your first visit, and How it works on the bar below opens it any time.
-- **Every good tells you more.** Point at a good anywhere and its tooltip says where it is found, which of your professions use it
+- **Every good tells you more.** Point at a good anywhere and its tooltip says where it is found, which professions use it
   and what Gilly pays for it.
 - **Smaller things.** The tools under your pick have their names. The swings here and in the layer below are in your pick's
   tooltip, and pointing at a block of rock says how hard the layer below is. Your pick's page shows Mastery, Forge Stars and the
