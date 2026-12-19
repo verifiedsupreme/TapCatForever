@@ -675,6 +675,7 @@ nightDecor = function(f)
   d:Hide(); front:Hide()
 end
 
+local GREY_TEXT = { 0.5, 0.5, 0.5 }   -- (GameFontDisableSmall's own grey)
 -- the night tent on (the Faire's deals) or off (a Haul from the Treasure Bag)
 local function setNight(f, on)
   local d = f.night
@@ -685,6 +686,11 @@ local function setNight(f, on)
   if N and f.title.SetFont then
     if on then f.title:SetFont(N.TITLE_FONT, 21, ""); f.title:SetTextColor(N.GOLD[1], N.GOLD[2], N.GOLD[3])
     else f.title:SetFontObject("GameFontNormalLarge"); f.title:SetTextColor(1, 0.82, 0) end
+  end
+  -- the small grey lines (the odds, the hint, "Sayge also saw") read in lavender on the night sky
+  local c = (on and N) and N.LAV or GREY_TEXT
+  for _, fs in ipairs({ f.odds, f.hint, f.also and f.also[1], f.also and f.also[2] }) do
+    if fs and fs.SetTextColor then fs:SetTextColor(c[1], c[2], c[3]) end
   end
 end
 
