@@ -149,6 +149,7 @@ Leaderboard.lua
 MineTrade.lua
 MineGilly.lua
 MineDiggers.lua
+MineGoals.lua
 Casino.lua
 DeathRoll.lua
 RPS.lua

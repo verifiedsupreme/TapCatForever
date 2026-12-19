@@ -1049,6 +1049,7 @@ if TCF.RegisterTestBoost then
     local old = db.mine
     db.mine = MN.SaveDefaults(type(old) == "table" and tonumber(old.seed) or nil)
     db.mineLayerCoins = nil
+    db.mineFirstPaid = nil   -- (1.9.1, M5) First steps and their TapCoins again (MineGoals.lua)
     for _, a in ipairs(MN.ACHIEVEMENTS or {}) do if type(db.achievements) == "table" then db.achievements[a.id] = nil end end
     local classes = { db.class }
     for cls in pairs(type(db.classData) == "table" and db.classData or {}) do classes[#classes + 1] = cls end
