@@ -6,8 +6,8 @@
 -- UI_Professions.lua calls TCF.UI.MineBagBuild(bagFrame, win) once while it builds the Bag, and
 -- TCF.UI.MineBagRefresh(...) at the end of every Bag refresh; the grid of the other tabs hides while the
 -- Mine tab shows. Everything is made once and reused.
--- (M4) Selling (MineTrade.lua): a click on a row opens the sale card (Keep N, then Sell), and Sell leftovers
--- under the camp sells what nothing in the game asks for now. Prices are seconds of this cat's income.
+-- (M4) Selling (MineTrade.lua): prices are seconds of this cat's income. (1.9.1) Selling is Gilly's now (UI_MineGilly.lua):
+-- Sell at Gilly's, or a click on a row, opens the mine with the cat at her stall (the face noted first) and her Sell page.
 local ADDON, TCF = ...
 local floor, min, max, ceil = math.floor, math.min, math.max, math.ceil
 
@@ -86,11 +86,11 @@ local function row(parent, k)
   if r.send.SetNormalFontObject then r.send:SetNormalFontObject("GameFontNormalSmall"); r.send:SetHighlightFontObject("GameFontHighlightSmall") end
   r:EnableMouse(true)
   U.Tip(r, function(tt) TCF.UI.MineBagTip(tt, r) end)
-  -- (M4) a click on the row opens its sale card; (v2, step 5) a click on a Deep's heading folds or opens it
+  -- (1.9.1) a click on the row sells it at Gilly's; (v2, step 5) a click on a Deep's heading folds or opens it
   r:SetScript("OnMouseUp", function(_, button)
     if button == "RightButton" then return end
     if r.deepHead then TCF.UI.MineBagFold(r.deepHead)
-    elseif r.key then TCF.UI.MineSellOpen(r.key) end
+    elseif r.key then TCF.UI.MineSellAtGilly(r.key) end
   end)
   U.Tip(r.send, function(tt)
     tt:AddLine("Send to cat", 1, 0.82, 0)
@@ -128,11 +128,11 @@ function TCF.UI.MineBagBuild(bagFrame, win)
   -- (final review) under the camp list, however many lines it takes (the Deep Anvil and the Assay Office add one or two)
   mb.next = U.Text(mb, "GameFontNormalSmall", "", "LEFT"); mb.next:SetPoint("TOPLEFT", mb.camp, "BOTTOMLEFT", 0, -4); mb.next:SetWidth(124)
   mb.go = U.Button(mb, "Go to the camp", 124, 20, function() TCF.UI.MineOpenCamp() end); mb.go:SetPoint("TOPLEFT", 384, -184)
-  -- (M4) Sell leftovers: everything nothing in the game asks for now
-  mb.left = U.Button(mb, "Sell leftovers", 124, 20, function() TCF.UI.MineSellOpen(nil) end); mb.left:SetPoint("TOPLEFT", 384, -212)
+  -- (1.9.1) Sell at Gilly's: the mine opens with the cat at her stall
+  mb.left = U.Button(mb, "Sell at Gilly's", 124, 20, function() TCF.UI.MineSellAtGilly(nil) end); mb.left:SetPoint("TOPLEFT", 384, -212)
   U.Tip(mb.left, function(tt)
-    tt:AddLine("Sell leftovers", 1, 0.82, 0)
-    tt:AddLine("Sells the mine goods in this cat's Bag that nothing asks for now. It keeps what your camp's builds, picks, upgrades and new decor, your mine quests, Commissions and work orders still need, the goods that make them, enough for one of each recipe and dish that uses mine goods, your lamps, your Mortar, Glazed Tile and Potting Soil, and each good's Keep amount.", 1, 1, 1, true)
+    tt:AddLine("Sell at Gilly's", 1, 0.82, 0)
+    tt:AddLine("Gilly, the Claim Trader, buys your mine goods at her stall by the mine mouth. This opens the mine with your cat at her stall, and Back to the face takes it back to where it dug.", 1, 1, 1, true)
     tt:AddLine("Goods sell for a few seconds of this cat's income each, so they are worth more as your business grows.", 0.6, 0.8, 1, true)
   end)
   mb.prev = U.Button(mb, "<", 26, 20, function() win.mineBagScroll = max(0, (win.mineBagScroll or 0) - 1); win:Refresh() end)
@@ -158,29 +158,10 @@ function TCF.UI.MineBagBuild(bagFrame, win)
   end
   pk.close = U.Button(pk, "Cancel", 80, 18, function() pk:Hide() end); pk.close:SetPoint("BOTTOM", 0, 8)
   pk:Hide()
-  -- (M4) the sale card: one good with its Keep amount, or the leftovers
-  local sc = CreateFrame("Frame", nil, bagFrame, U.BT)
-  sc:SetSize(250, 176); sc:SetPoint("CENTER", bagFrame, "CENTER", 0, -10)
-  if sc.SetFrameLevel and bagFrame.GetFrameLevel and bagFrame:GetFrameLevel() then sc:SetFrameLevel(bagFrame:GetFrameLevel() + 20) end
-  if sc.SetBackdrop then sc:SetBackdrop(U.BACKDROP_PANEL); sc:SetBackdropColor(0.08, 0.06, 0.08, 0.98); sc:SetBackdropBorderColor(0.9, 0.7, 0.3, 1) end
-  sc:EnableMouse(true)
-  sc.title = U.Text(sc, "GameFontNormal", "", "LEFT"); sc.title:SetPoint("TOPLEFT", 10, -10); sc.title:SetWidth(230)
-  sc.have = U.Text(sc, "GameFontHighlightSmall", "", "LEFT"); sc.have:SetPoint("TOPLEFT", 10, -30); sc.have:SetWidth(230)
-  sc.keepLabel = U.Text(sc, "GameFontHighlightSmall", "", "LEFT"); sc.keepLabel:SetPoint("TOPLEFT", 10, -52); sc.keepLabel:SetWidth(130)
-  sc.less = U.Button(sc, "-", 24, 18, function() TCF.UI.MineKeepStep(-1) end); sc.less:SetPoint("TOPLEFT", 150, -50)
-  sc.more = U.Button(sc, "+", 24, 18, function() TCF.UI.MineKeepStep(1) end); sc.more:SetPoint("TOPLEFT", 178, -50)
-  sc.none = U.Button(sc, "0", 26, 18, function() TCF.UI.MineKeepStep(0) end); sc.none:SetPoint("TOPLEFT", 206, -50)
-  U.Tip(sc.none, function(tt) tt:AddLine("Keep none", 1, 0.82, 0) end)
-  sc.text = U.Text(sc, "GameFontHighlightSmall", "", "LEFT"); sc.text:SetPoint("TOPLEFT", 10, -76); sc.text:SetWidth(230)
-  if sc.text.SetJustifyV then sc.text:SetJustifyV("TOP") end
-  sc.sell = U.Button(sc, "Sell", 100, 20, function() TCF.UI.MineSellDo() end); sc.sell:SetPoint("BOTTOMLEFT", 16, 10)
-  sc.cancel = U.Button(sc, "Cancel", 100, 20, function() sc:Hide() end); sc.cancel:SetPoint("BOTTOMRIGHT", -16, 10)
-  sc:Hide()
-  bagFrame.mineSell = sc
   bagFrame.mineBag, bagFrame.minePick = mb, pk
   mb.bagFrame, mb.win = bagFrame, win
   TCF.UI.mineBag = mb
-  if bagFrame.HookScript then bagFrame:HookScript("OnHide", function() pk:Hide(); sc:Hide() end) end
+  if bagFrame.HookScript then bagFrame:HookScript("OnHide", function() pk:Hide() end) end
 end
 
 -- the Mine tab's rows: a heading for each group with goods in this cat's Bag, then its goods (made once, reused).
@@ -243,7 +224,6 @@ function TCF.UI.MineBagRefresh(bagFrame, win, cells, bagPage, bagPrev, bagNext, 
   if win.bagTab ~= "mine" then
     if mb:IsShown() then mb:Hide() end
     if bagFrame.minePick:IsShown() then bagFrame.minePick:Hide() end
-    if bagFrame.mineSell and bagFrame.mineSell:IsShown() then bagFrame.mineSell:Hide() end
     return
   end
   for _, c in ipairs(cells) do c:Hide() end
@@ -288,9 +268,8 @@ function TCF.UI.MineBagRefresh(bagFrame, win, cells, bagPage, bagPrev, bagNext, 
   mb.prev:SetShown(show); mb.nextBtn:SetShown(show); mb.pageText:SetShown(show)
   setText(mb.pageText, string.format("%d / %d", win.mineBagScroll + 1, pages))
   bagNote:SetText(n == 0 and "Nothing from the mine yet. Dig in the mine and its goods land here."
-    or "Goods from the mine and its camp. Click a good to sell it. Send moves it to another of your cats for free.")
+    or "Goods from the mine and its camp. Click a good to sell it at Gilly's. Send moves it to another of your cats for free.")
   mb.left:SetEnabled(n > 0)
-  if bagFrame.mineSell and bagFrame.mineSell:IsShown() then TCF.UI.MineSellRefresh() end
   -- the camp (a save with a camp level it doesn't have is repaired once, here or wherever it is read first)
   local sv = type(TCF.db.mine) == "table" and TCF:MineState() or nil
   if mb.pic then mb.pic:Refresh(sv or {}) end
@@ -322,7 +301,7 @@ function TCF.UI.MineBagTip(tt, r)
     tt:AddLine(MN.LayerTitle(MN.NAMED + k), 1, 0.82, 0)
     tt:AddLine("The goods of this Deep. Click to fold them under this heading or to show them again.", 1, 1, 1, true)
     local sv = type(TCF.db.mine) == "table" and TCF.db.mine or nil
-    if sv and MN.DeepFinished(sv, k) then tt:AddLine("Your pick is past this Deep, so nothing asks for its goods now. Sell leftovers sells them.", 0.8, 0.8, 0.8, true) end
+    if sv and MN.DeepFinished(sv, k) then tt:AddLine("Your pick is past this Deep, so nothing asks for its goods now. Gilly's Sell all leftovers sells them.", 0.8, 0.8, 0.8, true) end
     return
   end
   if not key then return end
@@ -345,10 +324,13 @@ function TCF.UI.MineBagTip(tt, r)
   -- (v2, step 5) a Deep's own good that nothing asks for any more
   local dk = MN.DeepOf(key)
   local sv = type(TCF.db.mine) == "table" and TCF.db.mine or nil
-  if dk and sv and MN.DeepFinished(sv, dk) then tt:AddLine("Your pick is past this Deep: nothing asks for its goods now, and Sell leftovers sells them.", 0.8, 0.8, 0.8, true) end
-  local keep = TCF:MineKeep(key)
-  if keep then tt:AddLine(string.format("Keep: %s. Selling leaves that many in the Bag.", TCF.Commas(keep)), 0.8, 0.8, 0.8, true) end
-  tt:AddLine("Click to sell. Send moves it to another of your cats for free.", 0.6, 0.8, 1, true)
+  if dk and sv and MN.DeepFinished(sv, dk) then tt:AddLine("Your pick is past this Deep: nothing asks for its goods now, and Gilly's Sell all leftovers sells them.", 0.8, 0.8, 0.8, true) end
+  local keep, why = TCF:MineKeepNow(key)
+  if keep > 0 then
+    tt:AddLine(string.format("Keep: %s%s. Selling leaves that many in the Bag.", TCF.Commas(keep),
+      why == "holes" and ", to fill holes" or (why and (", for the " .. why) or "")), 0.8, 0.8, 0.8, true)
+  end
+  tt:AddLine("Click to sell it at Gilly's stall. Send moves it to another of your cats for free.", 0.6, 0.8, 1, true)
 end
 
 function TCF.UI.MineOpenCamp()
@@ -431,76 +413,19 @@ function TCF.UI.MineSecsText(v)
   if v >= 10 or math.abs(v - floor(v + 0.5)) < 0.005 then return TCF.Commas(floor(v + 0.5)) end
   return (string.format("%.2f", v):gsub("0+$", ""):gsub("%.$", ""))
 end
--- the Keep amounts the - and + buttons step through
-TCF.UI.MINE_KEEP_STEPS = { 0, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000 }
-local function card()
+-- (1.9.1) Sell at Gilly's: the mine opens with the cat at her stall (the face noted first) and her Sell page, showing key
+function TCF.UI.MineSellAtGilly(key)
+  local UM = TCF.UI.MINE
+  if not (UM and UM.Open) then return false end
   local mb = TCF.UI.mineBag
-  return mb and mb.bagFrame and mb.bagFrame.mineSell
-end
--- opens the sale card for a good (key), or for the leftovers (nil)
-function TCF.UI.MineSellOpen(key)
-  local sc = card()
-  if not sc then return end
-  local mb = TCF.UI.mineBag
-  if mb.bagFrame.minePick then mb.bagFrame.minePick:Hide() end
-  sc.key = key
-  sc:Show()
-  TCF.UI.MineSellRefresh()
+  if mb and mb.bagFrame then mb.bagFrame:Hide() end
   TCF:PlaySound("click")
-end
-function TCF.UI.MineKeepStep(dir)
-  local sc = card()
-  if not (sc and sc.key) then return end
-  local cur = TCF:MineKeep(sc.key) or 0
-  local steps, nxt = TCF.UI.MINE_KEEP_STEPS, 0
-  if dir > 0 then
-    nxt = steps[#steps]
-    for _, v in ipairs(steps) do if v > cur then nxt = v; break end end
-  elseif dir < 0 then
-    for _, v in ipairs(steps) do if v < cur then nxt = v end end
-  end
-  TCF:MineSetKeep(sc.key, nxt)
-  TCF.UI.MineSellRefresh()
-  TCF:PlaySound("click")
-end
-function TCF.UI.MineSellRefresh()
-  local sc = card()
-  if not (sc and sc:IsShown()) then return end
-  local key = sc.key
-  local mats = TCF:ProfState().mats
-  if key then
-    local have = floor(mats[key] or 0)
-    local keep = TCF:MineKeep(key) or 0
-    local n = max(0, have - keep)
-    setText(sc.title, "Sell " .. matName(key))
-    setText(sc.have, string.format("In this cat's Bag: %s", TCF.Commas(have)))
-    setText(sc.keepLabel, string.format("Keep: %s", TCF.Commas(keep)))
-    for _, b in ipairs({ sc.keepLabel, sc.less, sc.more, sc.none }) do b:Show() end
-    local waits = TCF.UI.MineSellWaitPick(key)
-    setText(sc.text, n > 0 and (string.format("Sells %s for about %s Trade Gold.", TCF.Commas(n), TCF.GoldStr(TCF.UI.MineSellPreview(key, n), 10))
-      .. (waits and string.format(" They sell for more once you make the %s.", waits.name) or ""))
-      or "Nothing to sell: the Bag holds no more than you keep.")
-    sc.sell:SetText(n > 0 and ("Sell " .. TCF.Commas(n)) or "Sell")
-    sc.sell:SetEnabled(n > 0)
-  else
-    local n, g = TCF:MineLeftoverPreview()
-    local mult = TCF:MineSellMult()
-    setText(sc.title, "Sell leftovers")
-    setText(sc.have, "Goods nothing in the game asks for now.")
-    for _, b in ipairs({ sc.keepLabel, sc.less, sc.more, sc.none }) do b:Hide() end
-    setText(sc.text, n > 0 and string.format("Sells %s goods for about %s Trade Gold. What your camp, quests, Commissions and work orders still need stays, with enough for one of each recipe, your lamps, Keep amounts and goods that sell for more with a better pick.",
-      TCF.Commas(n), TCF.GoldStr(g * mult, 10)) or "Nothing to sell: your camp, quests, orders and recipes still need everything here, or you keep it.")
-    sc.sell:SetText("Sell")
-    sc.sell:SetEnabled(n > 0)
-  end
-end
-function TCF.UI.MineSellDo()
-  local sc = card()
-  if not sc then return end
-  if sc.key then TCF:MineSellGood(sc.key) else TCF:MineSellLeftovers() end
-  sc:Hide()
-  local mb = TCF.UI.mineBag
-  if mb.win and mb.win.Refresh then mb.win:Refresh() end
+  if not UM.Open() then return false end
+  local v = UM.v
+  local m = v and v.m
+  if not m then return false end
+  if m.r > TCF.MINE.SURFACE then m:GoUp(); v.snap = true end
+  return UM.VisitGilly("sell", key)
 end
 
 ---------------------------------------------------------------- a mine use's row in a Crafting list (M4, MineUses.lua)
