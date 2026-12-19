@@ -154,6 +154,13 @@ def check(seed, load_addon):
       ck(MN.DigOpen(sv), "open with the Clay Furnace")
       local g1, s1 = T:MineDigCost("hire", sv)
       ck(s1 == D.HIRE_SECS and g1 == math.ceil(D.HIRE_SECS * T:MineIncomeNow()), "the first digger's cost in seconds of income: " .. g1)
+      -- (M8 review) the numbers tools/mine_sim.py tuned the pace with (notes/1.9.1/mine_redesign.md, M8: the 1 to 4 hour cart
+      -- and Faster to 1.5 had the 40-minutes-a-day player's Magmaforged Pick 54% sooner): a change here needs a new sim run
+      local function same(a, b) if #a ~= #b then return false end for i = 1, #a do if a[i] ~= b[i] then return false end end return true end
+      ck(same(D.CART_HOURS, { 0.5, 1, 1.5, 2 }) and same(D.SPEED, { 1, 1.1, 1.2, 1.3 }) and D.CARRY == 90 and D.SWING == 2.5
+        and D.SHARE == 0.25 and D.MAX == 8 and D.HIRE_SECS == 900 and D.HIRE_GROW == 2 and same(D.SPEED_SECS, { 7200, 28800, 86400 })
+        and same(D.CART_SECS, { 3600, 21600, 64800 }) and D.DEEP_SECS == 900 and D.DEEP_GROW == 1.5 and D.DEEP_SECS_MAX == 43200,
+        "the diggers' numbers are the ones the sim measured (a change needs a new tools/mine_sim.py run)")
       ck(MN.DigUpgradeSecs("hire", 8) == D.HIRE_SECS * D.HIRE_GROW ^ 7 and MN.DigUpgradeSecs("deep", 40) == D.DEEP_SECS_MAX, "the costs grow, Deeper's stops growing")
       local gold0 = st().gold
       ck(T:MineDigBuy("hire") and sv.dig.n == 1 and math.abs(gold0 - g1 - st().gold) < 1e-6 and sv.dig.last == now, "a digger hired, paid for")
