@@ -157,7 +157,7 @@ Regular and two of each other weekly: every profile still reaches the same tier 
 week 62,159 (+0%), a heavy week 96,770 (76,770, +26%). Before the weekly: casual about 1,770 TapCoins a playing day
 from the simulated sources (the raised prizes about +250 and the tap rates +280 over 1.9.0's), heavy about 3,820 a
 day; heavy draws 14.6 a day, casual 9.6. test_faire_balance's bands for those three numbers were widened to hold
-both changes (casual 1,650 to 1,900, heavy 3,500 to 4,050, heavy draws up to 15.0); the week checks are unchanged.
+both changes (casual 1,650 to 1,900, heavy 3,500 to 4,050, heavy draws up to 15.5); the week checks are unchanged.
 The weekly picker opens at y 44, just under the Night Fair's switch (238 x 26 at y 15), which test_faire_sides checks.
 
 ## The title picker

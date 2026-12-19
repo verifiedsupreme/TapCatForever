@@ -117,8 +117,9 @@ def check(seed, load_addon):
     ck(c.get("c_jar", 0) == 0, "a casual Jar never overflows: %.1f" % c.get("c_jar", 0))
     # heavy with every weekly source: about 13.5 draws a day, about 1.4x casual (was 4 to 8 times the pouches)
     # ((1.9.1) the weekly's 100 tickets a week are about 1.4 draws a day more)
-    # ((1.9.1 merge) and the raised prizes' 10 tickets back, a little more again: about 14.6 measured)
-    ck(12.8 <= h["draws"] <= 15.0, "heavy draws a day: %.2f" % h["draws"])
+    # ((1.9.1 merge) and the raised prizes' 10 tickets back, a little more again: 14.6 to 14.7 measured on
+    # seeds 7, 99, 31337 and 123456; the top of the band is about 6% over that, as casual's is)
+    ck(12.8 <= h["draws"] <= 15.5, "heavy draws a day: %.2f" % h["draws"])
     ratio = h["draws"] / c["draws"]
     ck(1.25 <= ratio <= 1.6, "heavy gets about 1.4x the draws: %.2f" % ratio)
     ck(abs(h.get("t_jar", 0) - 30) < 0.01, "the heavy Jar is capped at 30 a day: %.2f" % h.get("t_jar", 0))
