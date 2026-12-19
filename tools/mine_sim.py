@@ -140,7 +140,8 @@ local function credit()
   local dt = now - S.goldT
   if dt > 0 then
     local st = T:ProfState()
-    st.gold = st.gold + dt * T:MineIncomeNow()
+    -- (1.9.1, M6) the spots' Trade Gold comes through TCF:EarnGold, with the town bonus; the costs are sized without it
+    st.gold = st.gold + dt * T:MineIncomeNow() * (T.MineTownMult and T:MineTownMult() or 1)
     S.goldT = now
   end
 end

@@ -3,7 +3,8 @@
 --   The camp stands on the surface by the mine mouth and belongs to the whole account (db.mine), like the
 --   mine. Its four buildings go up level by level (design 7.5): the Home (Tent, Timber Cabin, Stone Lodge:
 --   4, 10 and 16 decor slots), the Smelter (Clay Furnace, Brick Furnace, Dwarven Forge), the Kiln and the
---   Mason's Bench. The camp gives no power: it unlocks stations and that is all.
+--   Mason's Bench. The camp unlocks stations, and (1.9.1, M6) as it grows into a town every cat's professions earn
+--   more Trade Gold, up to +5% (the town bonus, MineStops.lua; 1.9.0 said the camp gives no power).
 --   Projects: the builds, the picks (made at the Smelter, design 5), the upgrade lines (Whetstone at the
 --   Mason's Bench, Helmet Lamp at the Kiln, Strong Haft at the Smelter) and the decor. Any cat hands in
 --   toward a project from its own Bag, in parts, the way Weekly Commissions work: what was handed in

@@ -8,12 +8,17 @@
 --   most (Miner:Travel, as Go to camp always was). The save keeps the stops in the order they were placed (sv.stops,
 --   cell keys), and each stop's cell holds an "s" in sv.items.
 --   The town (proposal 3.5): the camp you build grows the place on the surface, west of the mine mouth, through five
---   stages (MN.TOWN): Camp, Hamlet, Claim Town, Boomtown, Deep City. Looks only: no power, nothing to pay or wait for.
---   A stage once reached stays (sv.town), so picking up a Cart Stop never takes a street away.
+--   stages (MN.TOWN): Camp, Hamlet, Claim Town, Boomtown, Deep City. Nothing to pay or wait for. A stage once reached
+--   stays (sv.town), so picking up a Cart Stop never takes a street away.
+--   The town bonus (1.9.1, M6; 1.9.0 said the camp gives no power): every cat's Trade Gold from its professions
+--   grows with the town, Hamlet +1%, Claim Town +2%, Boomtown +3%, Deep City +5% (MN.TOWN's bonus), in TCF:EarnGold
+--   (Professions.lua) like the Monument. The mine's own sales at Gilly's are left out (MineTrade.lua), so the bonus
+--   never feeds itself; the pick, the swings and the goods are as they were.
 --
 --   MN.StopsOpen(sv)  MN.StopCount(sv)  MN.StopAt(sv, i) -> r, c  MN.StopIndex(sv, r, c)  MN.StopHeld(m, i)
 --   Miner:Ride("camp" | "face" | i) -> ok[, "floor"]
 --   MN.TOWN  MN.TownStage(sv)  MN.TownMet(sv, i)  MN.TownMissing(sv, i, out) -> n  MN.TownCheck(T, sv, m)  MN.DecorCount(sv)
+--   TCF:MineTownBonus() -> percent    TCF:MineTownMult()    MN.TownBonusLine(sv)    MN.TownBonusShort(sv)
 -- There is no timer, energy, hazard or creature here.
 local ADDON, TCF = ...
 local MN = TCF.MINE
@@ -96,19 +101,20 @@ function MN.StopFloorCheck(m, r, c)
   return true
 end
 
----------------------------------------------------------------- the town (proposal 3.5): looks only
+---------------------------------------------------------------- the town (proposal 3.5) and its bonus (1.9.1, M6)
 -- builds: { building, level } the camp must have; decor: pieces the camp has made (MN.DecorCount); stops: Cart Stops placed;
 -- deep: the Deep the account has reached. Each stage also needs the one before it. adds: what appears and where, for the
--- chat line ("Your camp has grown into a Boomtown: ...").
+-- chat line ("Your camp has grown into a Boomtown: ..."). bonus: the town bonus, percent more Trade Gold for every cat's
+-- professions (TCF:EarnGold), the same scale as the Monument's 1% a tier.
 MN.TOWN = {
-  { key = "camp", name = "Camp", a = "a camp", adds = "the tent and the campfire" },
-  { key = "hamlet", name = "Hamlet", a = "a Hamlet", builds = { { "smelter", 1 }, { "kiln", 1 }, { "mason", 1 }, { "home", 2 } },
+  { key = "camp", name = "Camp", a = "a camp", bonus = 0, adds = "the tent and the campfire" },
+  { key = "hamlet", name = "Hamlet", a = "a Hamlet", bonus = 1, builds = { { "smelter", 1 }, { "kiln", 1 }, { "mason", 1 }, { "home", 2 } },
     adds = "a well, a second cabin and a cart track, west of the mine mouth" },
-  { key = "town", name = "Claim Town", a = "a Claim Town", builds = { { "home", 3 }, { "smelter", 3 } }, decor = 6,
+  { key = "town", name = "Claim Town", a = "a Claim Town", bonus = 2, builds = { { "home", 3 }, { "smelter", 3 } }, decor = 6,
     adds = "a market stall, a lamp-lit street and a chapel, along the track" },
-  { key = "boom", name = "Boomtown", a = "a Boomtown", builds = { { "anvil", 1 } }, stops = 3, decor = 12,
+  { key = "boom", name = "Boomtown", a = "a Boomtown", bonus = 3, builds = { { "anvil", 1 } }, stops = 3, decor = 12,
     adds = "a lift tower over the mine mouth, and a saloon down the street" },
-  { key = "city", name = "Deep City", a = "a Deep City", deep = 5, decor = 20, adds = "stone halls at the end of the street, a big forge glow and banners" },
+  { key = "city", name = "Deep City", a = "a Deep City", bonus = 5, deep = 5, decor = 20, adds = "stone halls at the end of the street, a big forge glow and banners" },
 }
 MN.TOWN_BY_KEY = {}
 for i, t in ipairs(MN.TOWN) do t.i = i; MN.TOWN_BY_KEY[t.key] = t end
@@ -123,6 +129,35 @@ end
 function MN.TownStage(sv)
   local st = tonumber(type(sv) == "table" and sv.town) or 1
   return max(1, min(#MN.TOWN, floor(st)))
+end
+-- (1.9.1, M6) the town bonus: percent more Trade Gold for every cat's professions. Called by every TCF:EarnGold, so it
+-- only reads (the account's db.mine as it is, no repair): a broken or missing stage is a plain camp.
+function TCF:MineTownBonus()
+  local sv = self.db and self.db.mine
+  local st = type(sv) == "table" and tonumber(sv.town)
+  if not st or st ~= st or st < 2 then return 0 end
+  local t = MN.TOWN[min(#MN.TOWN, floor(st))]
+  return t and t.bonus or 0
+end
+function TCF:MineTownMult() return 1 + self:MineTownBonus() / 100 end
+-- "+2% Trade Gold" (nil for a plain camp)
+function MN.TownBonusShort(sv)
+  local b = MN.TOWN[MN.TownStage(sv)].bonus or 0
+  if b <= 0 then return nil end
+  return string.format("+%d%% Trade Gold", b)
+end
+-- the bonus in a line: "Your Hamlet gives every cat's professions +1% Trade Gold. Next, Claim Town: +2%." (a plain camp: what
+-- the Hamlet will give)
+function MN.TownBonusLine(sv)
+  local st = MN.TownStage(sv)
+  local t, nx = MN.TOWN[st], MN.TOWN[st + 1]
+  if st == 1 then
+    return string.format("As your camp grows into a town, every cat's professions earn more Trade Gold: %s +%d%%, up to +%d%% for %s.",
+      nx.name, nx.bonus, MN.TOWN[#MN.TOWN].bonus, MN.TOWN[#MN.TOWN].name)
+  end
+  local head = string.format("Your %s gives every cat's professions +%d%% Trade Gold.", t.name, t.bonus)
+  if not nx then return head end
+  return string.format("%s Next, %s: +%d%%.", head, nx.name, nx.bonus)
 end
 -- stage i's own needs are met (not the stages before it)
 function MN.TownMet(sv, i)
@@ -174,6 +209,21 @@ function MN.TownLine(sv)
   local need = n == 1 and MISS[1] or (table.concat(MISS, ", ", 1, n - 1) .. " and " .. MISS[n])
   return string.format("%s Next, %s: %s.", head, nx.name, need)
 end
+-- (1.9.1, M6) the next stage with its bonus and what it needs, for What the mine gives and How it works: "Next, Claim Town,
+-- +2%: the Stone Lodge, Dwarven Forge and 6 more decor." (nil once it has grown as far as it goes; plain: no bonus in it)
+function MN.TownNextLine(sv, plain)
+  local st = MN.TownStage(sv)
+  local nx = MN.TOWN[st + 1]
+  if not nx then return nil end
+  local n = MN.TownMissing(sv, st + 1, MISS)
+  for i = 2, n do
+    if MISS[i]:sub(1, 4) == "the " then MISS[i] = MISS[i]:sub(5) end
+  end
+  local head = plain and ("Next, " .. nx.name) or string.format("Next, %s, +%d%%", nx.name, nx.bonus)
+  if n == 0 then return head .. ": it grows with your next build, decor or stop." end
+  local need = n == 1 and MISS[1] or (table.concat(MISS, ", ", 1, n - 1) .. " and " .. MISS[n])
+  return string.format("%s: %s.", head, need)
+end
 -- raises the camp's stage as far as its builds, decor, stops and depth allow (each stage needs the one before), and tells
 -- the player once per stage; -> the stage it grew to, or nil
 function MN.TownCheck(T, sv, m)
@@ -187,7 +237,7 @@ function MN.TownCheck(T, sv, m)
   local t = MN.TOWN[to]
   if MN.JournalLog and type(sv.journal) == "table" then MN.JournalLog(sv, string.format("The camp grew into %s.", t.a)) end
   if T and T.Print then
-    T:Print(string.format("Your camp has grown into %s: %s.", t.a, t.adds), true)
+    T:Print(string.format("Your camp has grown into %s: %s. Every cat's professions now earn %d%% more Trade Gold.", t.a, t.adds, t.bonus or 0), true)
   end
   if m and m.Emit then m:Emit("town", m.r, m.c, to) end
   return to
@@ -317,13 +367,13 @@ if TCF.RegisterTestBoost then
     sv.stops = {}
     TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
   end)
-  R("Mine", "minetownnext", "Mine: the camp's next town stage (looks only)", function(self)
+  R("Mine", "minetownnext", "Mine: the camp's next town stage (and its town bonus)", function(self)
     local sv = self:MineState()
     if MN.TownStage(sv) >= #MN.TOWN then return false end
     sv.town = MN.TownStage(sv) + 1
     TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
   end)
-  R("Mine", "minetownall", "Mine: the camp as Deep City (looks only)", function(self)
+  R("Mine", "minetownall", "Mine: the camp as Deep City (+5% Trade Gold)", function(self)
     self:MineState().town = #MN.TOWN
     TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
   end)

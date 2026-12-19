@@ -251,12 +251,13 @@ end
 function TCF:ExchangeOpen() return self:MonumentTier() >= TCF.EXCHANGE_MIN_TIER end
 function TCF:ExchangeLeft() return max(0, TCF.EXCHANGE_WEEKLY - self:ExchangeState().bought) end
 
--- what this cat's spots earn in a second, with its Renown and the Monument (as TCF:EarnGold pays it)
+-- what this cat's spots earn in a second, with its Renown, the Monument and (1.9.1) the mine's town bonus (as
+-- TCF:EarnGold pays it)
 function TCF:ExchangeIncome()
   local s = self:ProfState()
   local ok, inc = pcall(self.GatherIncome, self)
   inc = ok and num(inc) or 0
-  return max(0, inc * (1 + 0.02 * num(s.renown)) * self:MonumentMult())
+  return max(0, inc * (1 + 0.02 * num(s.renown)) * self:MonumentMult() * (self.MineTownMult and self:MineTownMult() or 1))
 end
 -- the best income this cat ever had: a sale resets its spots, never this
 function TCF:ExchangeRemember()

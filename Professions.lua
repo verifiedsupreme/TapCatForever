@@ -37,7 +37,7 @@
 --     TCF:ProfSkillUp(key, diff) WoW-style chance to gain a point (1.6 bands: TCF.SKILLUP_BANDS)
 --     TCF.SkillUpChance(skill, diff)  TCF.SkillUpColor(skill, diff)  TCF.SkillUpLine(skill, diff)
 --     TCF:StarterSet(craft) / TCF:StarterProgress(craft)   the white starter sets (CraftData.lua)
---     TCF:EarnGold(n) / TCF:SpendGold(n)   Trade Gold (EarnGold applies Renown)
+--     TCF:EarnGold(n) / TCF:SpendGold(n)   Trade Gold (EarnGold applies Renown, the Monument and the mine's town bonus)
 --   Gathering spots (veins / hunting grounds / cloth spots), i = 1..9 (1.6: 7-9 open later)
 --     TCF:SpotCount()  TCF:SpotUnlocked(prof, i) -> ok, reason   TCF.SPOT_UNLOCKS[i]
 --     TCF.SpotDifficulty(i)  skill-up difficulty of a spot worked by hand
@@ -805,6 +805,8 @@ function TCF:EarnGold(n, plain)
   if n ~= n or n < 0 then return 0 end   -- (1.7.13) never NaN or a negative into Trade Gold
   if not plain then n = n * (1 + 0.02 * s.renown) end
   if self.MonumentMult then n = n * self:MonumentMult() end   -- (1.7.17) the account's Monument (Monument.lua)
+  -- (1.9.1) the mine's town bonus, up to +5% (MineStops.lua); never on the mine's own sales, so it never feeds itself
+  if self.MineTownMult and not self.mineSale then n = n * self:MineTownMult() end
   if n > HUGE then n = HUGE end
   s.gold = s.gold + n
   s.lifetime = s.lifetime + n

@@ -276,7 +276,7 @@ function TCF:MineSellPick()
   return max(1, min(MN.PICK_MAX, floor(p)))
 end
 -- what TCF:EarnGold multiplies a sale by for the cat you play: Renown, the Monument and the Hall of Renown's
--- Prosperity (for the sale card's "about X Trade Gold")
+-- Prosperity (for the sale card's "about X Trade Gold"). (1.9.1) Not the town bonus: the mine's own sales leave it out.
 function TCF:MineSellMult()
   local s = self:ProfState()
   local m = 1 + 0.02 * (tonumber(s.renown) or 0)
@@ -467,7 +467,12 @@ local function sell(self, amounts)
     end
   end
   if count <= 0 then return 0, 0 end
-  local gold = self:EarnGold(total)
+  -- (1.9.1, M6) the town bonus is left out of the mine's own sales (TCF:EarnGold reads self.mineSale), so it never
+  -- feeds itself: Renown, the Monument and the Hall of Renown count as before
+  self.mineSale = true
+  local ok, gold = pcall(self.EarnGold, self, total)
+  self.mineSale = nil
+  if not ok then error(gold) end
   self.db.stats.mineSold = (tonumber(self.db.stats.mineSold) or 0) + count
   TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
   if self.MarkDirty then self:MarkDirty() end

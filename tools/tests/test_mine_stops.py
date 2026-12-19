@@ -10,7 +10,8 @@
 #     rows and buttons, a click on the playfield only closes the list, the cards close it; no frames or garbage
 #   - the town: Camp, Hamlet (Clay Furnace, Kiln, Mason's Bench, Timber Cabin), Claim Town (Stone Lodge, Dwarven Forge, 6
 #     decor), Boomtown (Deep Anvil, 3 Cart Stops, 12 decor), Deep City (Deep 5, 20 decor); each needs the one before; told
-#     once (a chat line, the Claim Log, a float); a stage stays; looks only (no TapCoins, no power)
+#     once (a chat line, the Claim Log, a float); a stage stays; no TapCoins and no pick power (its Trade Gold bonus:
+#     test_mine_town_bonus.py)
 #   - the town on screen: its pieces west of the mine mouth by stage, only in view; the cart track and the street; the lift
 #     tower over the mouth; the lamps and glows; the camp picture grows and its tag names the stage; the Build tab's line;
 #     the readouts; the art cells
@@ -343,7 +344,7 @@ def check(seed, load_addon):
       ck(T.db.coins == coins0, "the town pays no TapCoins")
       local p0 = m:Power(1)
       sv.town = 1
-      ck(m:Power(1) == p0, "the town gives no power")
+      ck(m:Power(1) == p0, "the town gives the pick no power")
       sv.town = 5
 
       ------------------------------------------------ 7. on screen: the stops

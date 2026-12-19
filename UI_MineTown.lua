@@ -228,7 +228,7 @@ do
   ON.town = function(v, m, ev)
     local t = MN.TOWN[ev.a]
     if not t then return end
-    UM.Float(string.format("Your camp is %s now", t.a), m.r - 1, m.c, UM.GOLDC, true)
+    UM.Float(string.format("Your camp is %s now: +%d%% Trade Gold", t.a, t.bonus or 0), m.r - 1, m.c, UM.GOLDC, true)
     local x, y = UM.CellXY(m.r, m.c)
     v.P:Emit(x, y, 18, "sparkle", O_GOLD)
     UM.Sound("ach")
@@ -236,7 +236,7 @@ do
   end
 end
 
----------------------------------------------------------------- the town on the surface (looks only)
+---------------------------------------------------------------- the town on the surface (its bonus: MineStops.lua)
 -- { stage, art in camp_build.tga, column, size in px }: west of the Curio Cabinet (column -22), so the camp stays as it was
 UM.TOWN_PIECES = {
   { 2, "well", -26, 56 }, { 2, "cabin2", -29, 88 },
