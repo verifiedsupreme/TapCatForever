@@ -374,7 +374,7 @@ local function finish(T, sv, def)
   elseif k == "pick" then
     refundWhet(T, sv)
     sv.up.pick, sv.up.whet = def.pick, 0
-    say = string.format("Your camp's Smelter made the %s. Its rock breaks in fewer swings now.", def.name)
+    say = string.format("Your camp's furnace made the %s. Its rock breaks in fewer swings now.", def.name)
   elseif k == "upgrade" then
     sv.up[def.up.key] = def.rank
     say = string.format("Your camp made the %s.", def.name)

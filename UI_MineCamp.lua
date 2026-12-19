@@ -351,7 +351,7 @@ function UM.CampReadout(r, c)
   if key and v and v.m then
     local b = MN.CAMP_BY_KEY[key]
     local lv = MN.CampLevel(v.m.sv, key)
-    if lv <= 0 then return string.format("A plot for the %s. Click to see what it takes.", b.name) end
+    if lv <= 0 then return string.format("A plot for the %s. Click to see what it takes.", b.levels[1].name) end
     local name = b.levels[lv].name
     return string.format("%s%s. Click to open it.", key == "home" and "Your home: " or "", name)
   end
@@ -368,7 +368,7 @@ function UM.CampReadout(r, c)
   return nil
 end
 -- a click on a building opens it (and the cat walks over); (1.9.1) the Deep Anvil's Forge Stars are on Gilly's card
-local TAB_OF = { home = "build", smelter = "smelter", kiln = "kiln", mason = "mason", anvil = "build", assay = "build" }
+local TAB_OF = { home = "build", smelter = "smelter", kiln = "kiln", mason = "mason", anvil = "build", assay = "build" }   -- (1.9.1, M5) a station opens the Make list on its filter
 function UM.CampClick(r, c, button)
   local key = UM.CampAt(r, c)
   if not key then return false end
@@ -407,11 +407,15 @@ function UM.CampFrame(e)
 end
 
 ---------------------------------------------------------------- the camp card (over the playfield)
-UM.CAMP_TABS = {
-  { key = "build", name = "Build" }, { key = "smelter", name = "Smelter" }, { key = "kiln", name = "Kiln" },
-  { key = "mason", name = "Mason's Bench" }, { key = "decor", name = "Decor" },
-  -- (1.9.1) Picks, Upgrades and the Pick Ladder moved to Gilly's card (UI_MineGilly.lua)
+-- (1.9.1, M5) two cards share this frame: the Camp board (Build and Decor) and the Make list (the furnace, kiln and bench in
+-- one list, with filters). Picks, Upgrades and the Pick Ladder are on Gilly's card (UI_MineGilly.lua).
+UM.CAMP_TABS = { { key = "build", name = "Build" }, { key = "decor", name = "Decor" } }
+-- the Make list's filters (the furnace's button takes the name of the level the camp has: no "Smelter" is shown)
+UM.MAKE_FILTERS = {
+  { key = "all", name = "Everything" }, { key = "smelter", name = "Clay Furnace" }, { key = "kiln", name = "Kiln" },
+  { key = "mason", name = "Mason's Bench" }, { key = "goal", name = "For my goal" },
 }
+UM.MAKE_TAB_OF = { smelter = true, kiln = true, mason = true, all = true, goal = true }
 UM.CAMP_ROWS, UM.CAMP_ROW_H = 6, 54
 -- (M5 review) a row's two small lines: from x 50 to just short of the buttons (504 - 6 - 96 - 6)
 UM.CAMP_LINE_W = 346
@@ -552,9 +556,12 @@ local function rowFrame(parent, i)
   local bg = r:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.05 or 0.09)
   r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(36, 36); r.icon:SetPoint("TOPLEFT", 6, -8)
   r.name = U.Text(r, "GameFontNormal", "", "LEFT"); r.name:SetPoint("TOPLEFT", 50, -5); r.name:SetWidth(300)
+  -- (1.9.1, M5) a Make row's building, right of its name
+  r.station = U.Text(r, "GameFontDisableSmall", "", "RIGHT"); r.station:SetPoint("TOPRIGHT", -108, -7); r.station:SetWidth(120)
+  r.station:Hide()
   r.sub = U.Text(r, "GameFontHighlightSmall", "", "LEFT"); r.sub:SetPoint("TOPLEFT", 50, -22); r.sub:SetWidth(UM.CAMP_LINE_W)
   r.line = U.Text(r, "GameFontDisableSmall", "", "LEFT"); r.line:SetPoint("TOPLEFT", 50, -36); r.line:SetWidth(UM.CAMP_LINE_W)
-  for _, fs in ipairs({ r.name, r.sub, r.line }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
+  for _, fs in ipairs({ r.name, r.sub, r.line, r.station }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
   r.bars = {}
   for k = 1, 4 do
     local b = costBar(r)
@@ -583,25 +590,28 @@ function UM.BuildCampCard(v)
   f:SetScript("OnMouseWheel", function(_, delta) UM.CampScroll((tonumber(delta) or 0) > 0 and -1 or 1) end)
   f:Hide()
   local bg = f:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.06, 0.045, 0.04, 0.97)
-  local c = { frame = f, tab = "build", page = {}, entries = tabEntries(), rows = {}, tabs = {}, slots = {} }
+  local c = { frame = f, mode = "camp", tab = "build", filter = "all", page = {}, entries = tabEntries(), rows = {}, tabs = {}, slots = {}, makeList = {} }
   c.title = U.Text(f, "GameFontNormalLarge", "Your camp", "LEFT"); c.title:SetPoint("TOPLEFT", 12, -9)
   c.sub = U.Text(f, "GameFontHighlightSmall", "", "LEFT"); c.sub:SetPoint("TOPLEFT", 128, -13); c.sub:SetWidth(430)
   if c.sub.SetWordWrap then c.sub:SetWordWrap(false) end
   local close = U.Button(f, "Close", 64, 20, function() UM.CloseCamp(); TCF:PlaySound("click") end)
   close:SetPoint("TOPRIGHT", -8, -8)
-  for i, t in ipairs(UM.CAMP_TABS) do
-    local b = U.Button(f, t.name, 112, 22, function() UM.CampTab(t.key); TCF:PlaySound("click") end)
+  -- the left column's buttons: Build and Decor on the Camp board, the filters on the Make list (set by UM.RefreshCamp)
+  for i = 1, #UM.MAKE_FILTERS do
+    local b
+    b = U.Button(f, "", 112, 22, function() UM.CampTab(b.key); TCF:PlaySound("click") end)
     b:SetPoint("TOPLEFT", 8, -36 - (i - 1) * 25)
-    b.key = t.key
-    -- (v2, step 10 review) the Build tab's head line is the town's now; what the camp is for stays on its button
-    if t.key == "build" then
-      U.Tip(b, function(tt)
-        tt:AddLine("Build", 1, 0.82, 0)
-        tt:AddLine("Each building goes up a level at a time. The camp gives no power: it opens stations. As you build, it grows into a town on the surface, for looks.", 1, 1, 1, true)
-      end)
-    end
+    U.Tip(b, function(tt) UM.CampTabTip(tt, b.key) end)
     c.tabs[i] = b
   end
+  -- from one card to the other
+  c.swap = U.Button(f, "Make", 112, 22, function() UM.CampSwap(); TCF:PlaySound("click") end)
+  c.swap:SetPoint("TOPLEFT", 8, -322)
+  U.Tip(c.swap, function(tt)
+    local make = c.mode ~= "make"
+    tt:AddLine(make and "Make" or "Your camp", 1, 0.82, 0)
+    tt:AddLine(make and "Your camp's furnace, kiln and bench in one list." or "Build your camp's buildings and set out decor.", 1, 1, 1, true)
+  end)
   c.who = U.Text(f, "GameFontDisableSmall", "", "LEFT"); c.who:SetPoint("TOPLEFT", 10, -36 - #UM.CAMP_TABS * 25 - 7); c.who:SetWidth(112)
   c.head = U.Text(f, "GameFontHighlightSmall", "", "LEFT"); c.head:SetPoint("TOPLEFT", 130, -38); c.head:SetWidth(ROW_W)
   if c.head.SetWordWrap then c.head:SetWordWrap(false) end
@@ -624,10 +634,15 @@ function UM.BuildCampCard(v)
   c.next = U.Button(f, ">", 26, 20, function() UM.CampScroll(1); TCF:PlaySound("click") end); c.next:SetPoint("TOPLEFT", 92, -356)
   c.pageText = U.Text(f, "GameFontHighlightSmall", "", "CENTER"); c.pageText:SetPoint("TOPLEFT", 36, -360); c.pageText:SetWidth(56)
   c.status = U.Text(f, "GameFontNormalSmall", "", "LEFT"); c.status:SetPoint("BOTTOMLEFT", 130, 6); c.status:SetWidth(ROW_W)
+  -- (1.9.1, M5) For my goal with nothing to make
+  c.empty = U.Text(f, "GameFontHighlightSmall", "Nothing to make for your goal right now: its goods are dug, not made, or already in your Bag. Everything lists every recipe.", "LEFT")
+  c.empty:SetPoint("TOPLEFT", 134, -62); c.empty:SetWidth(ROW_W - 12); c.empty:Hide()
   if c.status.SetWordWrap then c.status:SetWordWrap(false) end
   v.camp = c
 end
 
+-- tab: "build" or "decor" (the Camp board), "make", "all", "smelter", "kiln", "mason" or "goal" (the Make list and its
+-- filter); nil: the Camp board as it was
 function UM.OpenCamp(tab)
   local v = UM.v
   if not (v and v.camp and v.m) then return false end
@@ -637,7 +652,12 @@ function UM.OpenCamp(tab)
   if v.journalShown and UM.CloseJournal then UM.CloseJournal() end
   if v.welcomeShown and UM.HideWelcome then UM.HideWelcome() end
   local c = v.camp
-  if tab then c.tab = tab end
+  if tab == "make" then
+    c.mode = "make"
+    if not c.filterSet then c.filter = UM.MakeDefaultFilter() end
+  elseif UM.MAKE_TAB_OF[tab] then c.mode, c.filter, c.filterSet = "make", tab, true
+  elseif tab == "decor" then c.mode, c.tab = "camp", "decor"
+  elseif tab or c.mode ~= "camp" then c.mode, c.tab = "camp", "build" end
   c.frame:Show()
   v.campShown = true
   v.hintT = 0   -- (the hint clears on the next frame)
@@ -645,40 +665,97 @@ function UM.OpenCamp(tab)
   UM.RefreshCamp()
   return true
 end
+-- the Make list (filter: as UM.OpenCamp's)
+function UM.OpenMake(filter) return UM.OpenCamp(filter or "make") end
 function UM.CloseCamp()
   local v = UM.v
   if not (v and v.camp) then return end
   v.camp.frame:Hide()
   v.campShown = false
 end
-function UM.ToggleCamp() if UM.v and UM.v.campShown then UM.CloseCamp() else UM.OpenCamp() end end
+function UM.ToggleCamp()
+  local v = UM.v
+  if v and v.campShown and v.camp.mode == "camp" then UM.CloseCamp() else UM.OpenCamp("build") end
+end
+function UM.ToggleMake()
+  local v = UM.v
+  if v and v.campShown and v.camp.mode == "make" then UM.CloseCamp() else UM.OpenMake() end
+end
+function UM.CampSwap()
+  local c = UM.v.camp
+  if c.mode == "make" then UM.OpenCamp("build") else UM.OpenMake() end
+end
+-- the Make list opens on For my goal while the goal needs anything made, else on Everything
+function UM.MakeDefaultFilter()
+  local v = UM.v
+  local GN = MN.GoalNeeds(TCF, v.m.sv)
+  for _, r in ipairs(MN.REFINE) do if (GN[r.out] or 0) > 0 then return "goal" end end
+  return "all"
+end
 function UM.CampTab(key)
   local c = UM.v.camp
-  c.tab = key
+  if c.mode == "make" then c.filter, c.filterSet = key, true else c.tab = key end
   setText(c.status, "")
   UM.RefreshCamp()
 end
 function UM.CampScroll(d)
   local c = UM.v.camp
-  c.page[c.tab] = max(0, (c.page[c.tab] or 0) + d)
+  local k = c.mode == "make" and ("make:" .. c.filter) or c.tab
+  c.page[k] = max(0, (c.page[k] or 0) + d)
   UM.RefreshCamp()
 end
-local function rowsOn(tab) return tab == "decor" and UM.CAMP_ROWS - 1 or UM.CAMP_ROWS end
+function UM.CampTabTip(tt, key)
+  if key == "build" then
+    tt:AddLine("Build", 1, 0.82, 0)
+    tt:AddLine("Each building goes up a level at a time and opens new things to make. As you build, the camp grows into a town on the grass.", 1, 1, 1, true)
+  elseif key == "decor" then
+    tt:AddLine("Decor", 1, 0.82, 0)
+    tt:AddLine("Pieces for looks, set out in your home's slots on the grass.", 1, 1, 1, true)
+  elseif key == "all" then
+    tt:AddLine("Everything", 1, 0.82, 0)
+    tt:AddLine("Every recipe of your camp, what you can make now first.", 1, 1, 1, true)
+  elseif key == "goal" then
+    tt:AddLine("For my goal", 1, 0.82, 0)
+    tt:AddLine("Only what your goal card still needs made, down to the bars.", 1, 1, 1, true)
+  else
+    local b = MN.CAMP_BY_KEY[key]
+    tt:AddLine(UM.StationName(key), 1, 0.82, 0)
+    local lv = MN.CampLevel(UM.v.m.sv, key)
+    tt:AddLine(b and (lv > 0 and b.levels[lv].about or ("Not built yet. " .. (b.levels[1].about or ""))) or "", 1, 1, 1, true)
+  end
+end
+-- a building's name as it stands ("Clay Furnace", "Brick Furnace", "Kiln", "Mason's Bench"; the first level until it is built)
+function UM.StationName(key)
+  local b = MN.CAMP_BY_KEY[key]
+  if not b then return "" end
+  local lv = UM.v and UM.v.m and MN.CampLevel(UM.v.m.sv, key) or 0
+  local l = b.levels[max(1, lv)]
+  return ((l.name or b.name):gsub(", level %d+$", ""))
+end
+local function rowsOn(c) return (c.mode == "camp" and c.tab == "decor") and UM.CAMP_ROWS - 1 or UM.CAMP_ROWS end
 
 -- the header line of each tab
-local function headLine(sv, tab, m)
-  if tab == "build" then
+local function headLine(sv, c, m)
+  if c.mode == "make" then
+    local f = c.filter
+    if f == "all" then return "Every recipe of your camp. What you can make now comes first." end
+    if f == "goal" then
+      local _, def = MN.GoalNeeds(TCF, sv)
+      if not def then return "Your goal needs nothing made." end
+      return string.format("What your goal, the %s, still needs made.", def.name)
+    end
+    local lv = MN.CampLevel(sv, f)
+    local b = MN.CAMP_BY_KEY[f]
+    if not b then return "" end
+    if lv <= 0 then return string.format("Build the %s first, on the Camp board.", b.levels[1].name) end
+    return string.format("%s. %s", b.levels[lv].name, b.levels[lv].about or "")
+  end
+  if c.tab == "build" then
     -- (v2, step 10) the town the camp grows into (MineStops.lua)
     if MN.TownLine then return MN.TownLine(sv) end
-    return "Each building goes up a level at a time. The camp gives no power: it opens stations."
-  elseif tab == "decor" then
-    return string.format("Decor is for looks. Your home has %d slots; click a placed piece to take it down.", MN.CampSlots(sv))
+    return "Each building goes up a level at a time and opens new things to make."
   end
-  local lv = MN.CampLevel(sv, tab)
-  local b = MN.CAMP_BY_KEY[tab]
-  if not b then return "" end
-  if lv <= 0 then return string.format("Build the %s first (the Build tab).", b.levels[1].name) end
-  return string.format("%s. %s", b.levels[lv].name, b.levels[lv].about or "")
+  return string.format("Decor is for looks. Your home has %d slots; click a placed piece to take it down.", MN.CampSlots(sv))
 end
 
 local costRows = {}
@@ -727,26 +804,52 @@ function UM.RefreshCampRow(r, e, sv, m)
   r.icon:SetDesaturated(false)
   r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   r.gold:Hide()
+  setShown(r.station, false)
+  r.locked = nil
+  r.line:SetTextColor(0.5, 0.5, 0.5)
   if e.kind == "refine" then
+    -- (1.9.1, M5) a row of the Make list: its building, what it makes from what, what it is for, and Make (one batch) and
+    -- Make all, each with how many it makes; a recipe whose building is not built yet names it and what it takes
     local rc = e.r
     r.recipe = rc
     r.icon:SetTexture(iconOf(rc.out))
     setText(r.name, rc.name)
+    setText(r.station, ((MN.LevelName(rc.station, rc.lvl) or ""):gsub("^the ", "")))
+    setShown(r.station, true)
     for _, b in ipairs(r.bars) do b:Hide() end
     setShown(r.sub, true); setShown(r.line, true)
     setText(r.sub, rc.how .. ".")
     local why = MN.RefineReady(sv, rc)
     local can = MN.RefineMax(mats, rc)
-    if why then setText(r.line, why); r.icon:SetDesaturated(true)
+    local have = floor(tonumber(mats[rc.out]) or 0)
+    r.locked = why ~= nil
+    if why then
+      r.icon:SetDesaturated(true)
+      setText(r.line, UM.MakeLockedLine(sv, rc))
+      r.line:SetTextColor(1, 0.6, 0.4)
+      r.btnA:SetText("Build it"); r.btnA:SetEnabled(true); setShown(r.btnA, true)
+      setShown(r.btnB, false)
     else
-      local n = MN.CostRows(rc.ins, costRows)
-      for k = 1, n do local row = costRows[k]; row[2] = floor(mats[row[1]] or 0) end
-      -- (M5 review) the count first: a long list loses its end, never the count
-      local head = string.format("Enough for %s: ", can == 1 and "1 batch" or (TCF.Commas(can) .. " batches"))
-      setText(r.line, head .. countList(costRows, n, UM.CAMP_LINE_W - estW(head .. ".", UM.SMALL)) .. ".")
+      local GN, gdef = MN.GoalNeeds(TCF, sv)
+      local want = GN[rc.out] or 0
+      local line
+      if want > 0 and gdef then
+        line = string.format("For your goal: the %s needs %s. In your Bag: %s.", gdef.name, TCF.Commas(want), TCF.Commas(have))
+        if estW(line, UM.SMALL) > UM.CAMP_LINE_W then line = string.format("For your goal: %s more. In your Bag: %s.", TCF.Commas(want), TCF.Commas(have)) end
+        r.line:SetTextColor(0.55, 1, 0.55)
+      else
+        local short = MN.USES_SHORT[rc.out]
+        local tail = string.format(" In your Bag: %s.", TCF.Commas(have))
+        line = short and ("Used for " .. short .. ".") or ""
+        if line ~= "" and estW(line .. tail, UM.SMALL) > UM.CAMP_LINE_W then line = "" end
+        line = (line .. tail):gsub("^ ", "")
+        r.line:SetTextColor(0.7, 0.7, 0.7)
+      end
+      setText(r.line, line)
+      local all = MN.RefineAll(sv, mats, rc)
+      r.btnA:SetText(can > 0 and ("Make " .. TCF.Commas(rc.n)) or "Make"); r.btnA:SetEnabled(can > 0); setShown(r.btnA, true)
+      r.btnB:SetText(all > 0 and ("Make " .. TCF.Commas(all * rc.n)) or "Make all"); r.btnB:SetEnabled(can > 0); setShown(r.btnB, true)
     end
-    r.btnA:SetText("Make"); r.btnA:SetEnabled(not why and can > 0); setShown(r.btnA, true)
-    r.btnB:SetText("Make all"); r.btnB:SetEnabled(not why and can > 0); setShown(r.btnB, true)
   elseif e.kind == "build" then
     local b = e.b
     local lv = MN.CampLevel(sv, b.key)
@@ -828,24 +931,86 @@ function UM.RefreshCampRow(r, e, sv, m)
   r:Show()
 end
 
+-- (1.9.1, M5) a Make row whose building is not built: "Build the Kiln first: 80 Clay and 40 Rough Stone."
+function UM.MakeLockedLine(sv, rc)
+  local b = MN.CAMP_BY_KEY[rc.station]
+  local lv = b and b.levels[rc.lvl]
+  if not lv then return MN.RefineReady(sv, rc) or "" end
+  local def, why = MN.Project(sv, lv.pkey)
+  if why and why ~= "done" then
+    -- an earlier level comes first
+    return string.format("Needs the %s. %s", lv.name, why)
+  end
+  local n = MN.CostRows(MN.ProjectCost(sv, def), costRows)
+  local head = string.format("Build the %s first: ", lv.name)
+  return head .. countList(costRows, n, UM.CAMP_LINE_W - estW(head .. ".", UM.SMALL)) .. "."
+end
+-- the Make list's rows for a filter (a reused list): Everything puts what this cat can make now first, then what its
+-- buildings can make, then what waits for a building; For my goal keeps only what the goal still needs made
+local MAKEORDER = { smelter = 1, kiln = 2, mason = 3 }
+local function makeRank(sv, mats, rc)
+  if MN.RefineReady(sv, rc) then return 3 end
+  return MN.RefineMax(mats, rc) > 0 and 1 or 2
+end
+function UM.MakeEntries(c, sv)
+  local t = c.entries
+  local list = c.makeList
+  local n = 0
+  local f = c.filter
+  local mats = bag()
+  local GN = f == "goal" and MN.GoalNeeds(TCF, sv) or nil
+  local function add(e) n = n + 1; list[n] = e end
+  if f == "smelter" or f == "kiln" or f == "mason" then
+    for _, e in ipairs(t[f]) do add(e) end
+  else
+    for pass = 1, 3 do
+      for _, st in ipairs({ "smelter", "kiln", "mason" }) do
+        for _, e in ipairs(t[st]) do
+          local rc = e.r
+          if (f ~= "goal" or (GN[rc.out] or 0) > 0) and makeRank(sv, mats, rc) == pass then add(e) end
+        end
+      end
+    end
+  end
+  for i = n + 1, #list do list[i] = nil end
+  return list
+end
 function UM.RefreshCamp()
   local v = UM.v
   local c = v and v.camp
   if not (c and v.campShown and v.m) then return end
   local m = v.m
   local sv = m.sv
-  for _, b in ipairs(c.tabs) do if b.key == c.tab then b:LockHighlight() else b:UnlockHighlight() end end
+  local make = c.mode == "make"
+  -- the left column: Build and Decor, or the Make list's filters
+  local defs = make and UM.MAKE_FILTERS or UM.CAMP_TABS
+  local sel = make and c.filter or c.tab
+  for i, b in ipairs(c.tabs) do
+    local d = defs[i]
+    if d then
+      b.key = d.key
+      b:SetText(d.key == "smelter" and UM.StationName("smelter") or d.name)
+      if d.key == sel then b:LockHighlight() else b:UnlockHighlight() end
+      b:Show()
+    else b.key = nil; b:Hide() end
+  end
+  c.who:ClearAllPoints(); c.who:SetPoint("TOPLEFT", 10, -36 - #defs * 25 - 7)
+  c.swap:SetText(make and "Your camp" or "Make")
+  setText(c.title, make and "Make" or "Your camp")
   local cl = TCF.CLASS_BY_KEY and TCF.CLASS_BY_KEY[TCF.db.class]
-  setText(c.sub, "All your cats share the camp. Hand in a part now, the rest later from any cat.")
+  setText(c.sub, make and "Bars, bricks and cut stone from your goods, from anywhere in the mine."
+    or "All your cats share the camp. Hand in a part now, the rest later from any cat.")
   setText(c.who, cl and string.format("What you hand in or make comes from your %s's Bag.", cl.name) or "What you hand in or make comes from this cat's Bag.")
-  setText(c.head, headLine(sv, c.tab, m))
+  setText(c.head, headLine(sv, c, m))
   UM.CampDeepEntries(c.entries, sv)
-  local list = c.entries[c.tab] or {}
-  local per = rowsOn(c.tab)
+  local list = make and UM.MakeEntries(c, sv) or (c.entries[c.tab] or {})
+  local pk = make and ("make:" .. c.filter) or c.tab
+  local per = rowsOn(c)
   local pages = max(1, math.ceil(#list / per))
-  local page = min(c.page[c.tab] or 0, pages - 1)
-  c.page[c.tab] = page
-  local y0 = c.tab == "decor" and -86 or -56
+  local page = min(c.page[pk] or 0, pages - 1)
+  c.page[pk] = page
+  local decor = not make and c.tab == "decor"
+  local y0 = decor and -86 or -56
   for i, r in ipairs(c.rows) do
     local e = i <= per and list[page * per + i]
     r:ClearAllPoints(); r:SetPoint("TOPLEFT", c.frame, "TOPLEFT", 128, y0 - (i - 1) * UM.CAMP_ROW_H)
@@ -853,9 +1018,10 @@ function UM.RefreshCamp()
   end
   setShown(c.prev, pages > 1); setShown(c.next, pages > 1); setShown(c.pageText, pages > 1)
   setText(c.pageText, string.format("%d / %d", page + 1, pages))
+  setShown(c.empty, make and #list == 0)
   local open = MN.CampSlots(sv)
   for i, s in ipairs(c.slots) do
-    if c.tab == "decor" then
+    if decor then
       local key = sv.slots[i]
       local d = key and MN.DECOR_BY_KEY[key]
       if UM.DecorLook then UM.DecorLook(s.icon, d) else tc(s.icon, DECOR_TC[d and d.art or "slot"]) end
@@ -892,7 +1058,10 @@ function UM.CampButton(r, which)
   local c = v.camp
   local sv = v.m.sv
   local msg
-  if r.recipe then
+  if r.recipe and r.locked then
+    -- (1.9.1, M5) Build it: the Camp board, where the building is
+    return UM.OpenCamp("build")
+  elseif r.recipe then
     local n, why = TCF:MineRefine(r.recipe.key, which == "b" and "all" or 1)
     if n > 0 then
       msg = string.format("Made %s %s.", TCF.Commas(n * r.recipe.n), nameOf(r.recipe.out, n * r.recipe.n))
@@ -926,10 +1095,16 @@ function UM.CampRowTip(tt, r)
   local sv = v and v.m and v.m.sv
   if not sv or not r.entry then return end
   if r.recipe then
-    tt:AddLine(r.recipe.name, 1, 0.82, 0)
-    tt:AddLine(r.recipe.how .. ". Make makes one batch. Make all makes as many as this cat's Bag allows, but keeps what your next build or pick still needs.", 1, 1, 1, true)
-    local use = MN.UseLine(r.recipe.out)
-    if use then tt:AddLine(use, 0.8, 0.8, 0.8, true) end
+    local rc = r.recipe
+    tt:AddLine(rc.name, 1, 0.82, 0)
+    tt:AddLine(string.format("At %s: %s.", (MN.LevelName(rc.station, rc.lvl)), rc.how), 1, 1, 1, true)
+    if r.locked then
+      tt:AddLine(UM.MakeLockedLine(sv, rc) .. " Build it opens the Camp board.", 1, 0.6, 0.4, true)
+    else
+      tt:AddLine("The first button makes one batch. The second makes as many as this cat's Bag allows, but keeps what your goal still needs.", 0.8, 0.8, 0.8, true)
+    end
+    tt:AddLine(" ")
+    UM.GoodTip(tt, rc.out)
     return
   end
   local def = r.def
@@ -977,91 +1152,19 @@ function UM.CampSlotTip(tt, i)
   else tt:AddLine("Empty. Use Place on a decor row to set a piece out here.", 1, 1, 1, true) end
 end
 
----------------------------------------------------------------- the side panel: picture and NEXT's Hand in
+---------------------------------------------------------------- built with the side panel
 function UM.BuildCamp(v)
   local U = TCF.UI
   UM.BuildCampSurface(v)
   UM.BuildCampCard(v)
-  -- the NEXT card's Hand in, under its bars (UM.NextHandRefresh moves it with them); the title keeps its
-  -- whole width
-  local hand = U.Button(v.panel, "Hand in", 64, 16, function() UM.NextHandIn(); TCF:PlaySound("click") end)
-  hand:SetPoint("TOPRIGHT", v.panel, "TOPRIGHT", -6, -UM.NextBarY(2))
-  if hand.SetNormalFontObject then hand:SetNormalFontObject("GameFontNormalSmall"); hand:SetHighlightFontObject("GameFontHighlightSmall"); hand:SetDisabledFontObject("GameFontDisableSmall") end
-  U.Tip(hand, function(tt)
-    tt:AddLine("Hand in", 1, 0.82, 0)
-    tt:AddLine("Gives what this cat's Bag has toward the next build or pick. The gold part of each bar is handed in already; the rest can come later from any of your cats.", 1, 1, 1, true)
-    local sv = v.m and v.m.sv
-    local _, _, _, _, pkey = sv and MN.NextGoal(sv)
-    local def = pkey and MN.PROJECTS[pkey]
-    local gold, secs = 0, 0
-    if def then gold, secs = TCF:MineProjectGold(sv, def) end
-    if gold > 0 then
-      tt:AddLine(string.format("It also takes %s Trade Gold (about %s of this cat's income), paid when the last goods are in.", TCF.FormatBig(gold), MN.DurText(secs)), 1, 0.82, 0.3, true)
-    end
-  end)
-  v.nextHand = hand
-  -- (1.9.1, M4) the Trade Gold the next build takes, beside the button
-  v.nextGold = U.Text(v.panel, "GameFontHighlightSmall", "", "RIGHT")
-  if v.nextGold.SetWordWrap then v.nextGold:SetWordWrap(false) end
-  v.nextGold:SetWidth(126); v.nextGold:Hide()
-  -- the compact HUD's NEXT line opens the camp ((1.9.1) UI_MineGilly.lua: Gilly's card for a pick)
+  -- (1.9.1, M5) the compact HUD's goal line opens All goals (UI_MineGoals.lua), with Show me and the goal's button
   local hb = CreateFrame("Button", nil, v.hud); hb:SetPoint("TOPLEFT", 0, 0); hb:SetSize(450, 20)
-  hb:SetScript("OnClick", function() UM.HudNextClick(); TCF:PlaySound("click") end)
-  U.Tip(hb, function(tt) UM.HudNextTip(tt) end)
+  hb:SetScript("OnClick", function() UM.ToggleGoals(); TCF:PlaySound("click") end)
+  U.Tip(hb, function(tt)
+    tt:AddLine("Your goal", 1, 0.82, 0)
+    tt:AddLine("Click to see every step, where each good is found, Show me and the road ahead.", 1, 1, 1, true)
+  end)
   v.hudNextBtn = hb
-end
-function UM.HudNextClick() return UM.OpenCamp() end
-function UM.HudNextTip(tt)
-  tt:AddLine("Your camp", 1, 0.82, 0)
-  tt:AddLine("Click to build, smelt and make things at the camp.", 1, 1, 1, true)
-end
-function UM.NextHandIn()
-  local v = UM.v
-  local m = v and v.m
-  if not m then return end
-  local _, _, kind, _, pkey = MN.NextGoal(m.sv)
-  if not pkey then return end
-  local def = MN.PROJECTS[pkey]
-  local handed, done, why = TCF:MineHandIn(pkey)
-  if done then UM.Float(def.name .. ": done", m.r - 1, m.c, UM.GOLDC, true); UM.Sound("ach")
-  elseif why == "gold" then
-    UM.Float(string.format("It takes %s Trade Gold to finish", TCF.FormatBig((TCF:MineProjectGold(m.sv, def)))), m.r - 1, m.c, UM.GREY)
-    if handed > 0 then UM.Sound("loot") end
-  elseif handed > 0 then UM.Float("Handed in " .. handed, m.r - 1, m.c, UM.GOLDC); UM.Sound("loot")
-  else
-    local msg = why == "none" and "Nothing in this cat's Bag for it yet." or why
-    if msg and msg ~= "done" then UM.Float(msg, m.r - 1, m.c, UM.GREY) end
-  end
-  v.panelDirty = true
-end
--- (RefreshPanel) the Hand in button follows the next goal, just under its bars (bars: how many show)
-function UM.NextHandRefresh(pkey, bars)
-  local v = UM.v
-  if not v.nextHand then return end
-  local sv = v.m.sv
-  local def, why = nil, "done"
-  if pkey then def, why = MN.Project(sv, pkey) end
-  bars = bars or 0
-  if def and v.nextHandAt ~= bars then
-    v.nextHandAt = bars
-    v.nextHand:ClearAllPoints(); v.nextHand:SetPoint("TOPRIGHT", v.panel, "TOPRIGHT", -6, -UM.NextBarY(bars + 1) + 1)
-  end
-  setShown(v.nextHand, def ~= nil)
-  if def then
-    local left, could = MN.ProjectLeft(TCF, sv, def)
-    local gold, _, canPay = TCF:MineGoldNow(sv, def)
-    v.nextHand:SetEnabled(why == nil and (could > 0 or (left <= 0 and canPay)))
-    v.nextHand:SetText(why == nil and could >= left and canPay and (def.kind == "build" and "Build" or "Make") or "Hand in")
-    -- (1.9.1, M4) the Trade Gold it takes, beside the button
-    if v.nextGold then
-      if gold > 0 then
-        setText(v.nextGold, (canPay and "|cffffffff" or "|cffff7a5a") .. "and " .. TCF.FormatBig(gold) .. " Trade Gold|r")
-        v.nextGold:ClearAllPoints(); v.nextGold:SetPoint("RIGHT", v.nextHand, "LEFT", -4, 0)
-        v.nextGold:Show()
-      else v.nextGold:Hide() end
-    end
-  elseif v.nextGold then v.nextGold:Hide() end
-  if v.campPic and v.campPic.Refresh then v.campPic:Refresh(sv) end
 end
 
 ---------------------------------------------------------------- test mode boosts (TestTools.lua)
@@ -1069,5 +1172,9 @@ if TCF.RegisterTestBoost then
   TCF.RegisterTestBoost("Mine", "minecampopen", "Mine: open the camp", function(self)
     UM.Open()
     return UM.OpenCamp("build")
+  end)
+  TCF.RegisterTestBoost("Mine", "minemakeopen", "Mine: open the Make list", function(self)
+    UM.Open()
+    return UM.OpenMake("all")
   end)
 end

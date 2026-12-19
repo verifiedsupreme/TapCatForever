@@ -987,7 +987,7 @@ MN.CAMP = {
     { name = "Timber Cabin", slots = 10, art = "cabin", about = "10 decor slots.", cost = { mn_rough = 160, mn_brick = 80 } },
     { name = "Stone Lodge", slots = 16, art = "lodge", about = "16 decor slots.",
       cost = { mn_brick = 600, mn_cutstone = 300, mn_glass = 100, mn_bar_iron = 100 } } } },
-  { key = "smelter", name = "Smelter", start = 0, levels = {
+  { key = "smelter", name = "Furnace", start = 0, levels = {   -- (1.9.1, M5) "Smelter" before: the player sees the furnace's own name
     { name = "Clay Furnace", art = "furnace_clay", about = "Smelts Copper, Tin and Bronze Bars, and makes the Miner's Pick.",
       cost = { mn_rough = 60, mn_clay = 40 } },
     { name = "Brick Furnace", art = "furnace_brick", about = "Smelts Silver, Iron, Steel, Gold, Mithril and Truesilver Bars.",

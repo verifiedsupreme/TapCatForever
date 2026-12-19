@@ -553,7 +553,7 @@ for _, c in ipairs({ "mineCut", "mineKiln", "mineBars", "mineHaul", "mineCrate" 
 local DAILY = {
   { "Stonemason's Order", "Bring %s Cut Stone to the stonemason.", "mineCut", { 15, 30, 45 }, { 30, 50, 70 }, "INV_Misc_StoneTablet_05" },
   { "Kiln Day", "Fire Bricks, Glass or Kobold Candles at your Kiln and bring them in.", "mineKiln", { 1, 2, 3 }, { 30, 50, 70 }, "INV_Misc_StoneTablet_04" },
-  { "Smelter's Shift", "Smelt bars at your Smelter and bring them in.", "mineBars", { 20, 30, 40 }, { 30, 50, 70 }, "INV_Ingot_Iron" },
+  { "Smelter's Shift", "Smelt bars at your camp's furnace and bring them in.", "mineBars", { 20, 30, 40 }, { 30, 50, 70 }, "INV_Ingot_Iron" },
   { "Deep Haul", "Haul %s stone up from your deepest layer.", "mineHaul", { 60, 100, 150 }, { 30, 50, 70 }, "INV_Stone_07" },
 }
 -- the weekly: one of the choices of the weekly picker (Quests.lua TCF:WeeklyChoices, a template entry and a
