@@ -1114,11 +1114,14 @@ def gilly_cells(work):
     from make_mine_showcase import cat_sprite
     cells = {"camp_gilly": GL.gilly_cell(render, cat_sprite, TW.b_stall(), work)}
     cells["camp_purse"] = render({"camp_purse": GL.b_purse()}, 128, 128, work)["camp_purse"]
+    # (M4) the diggers' cart beside her stall, and the heap of their haul over it
+    cells["camp_digcart"] = GL.digcart_cell(render, cat_sprite, work)
+    cells["camp_dighaul"] = render({"camp_dighaul": GL.b_haul()}, 128, 128, work)["camp_dighaul"]
     return cells
 
 
 def gilly_art(work, out):
-    """(1.9.1) only Gilly's two cells, onto camp_build.tga as it is"""
+    """(1.9.1) only Gilly's cells (her stall, the purse, (M4) the diggers' cart and its heap), onto camp_build.tga as it is"""
     camp = Image.open(os.path.join(out, "camp_build.tga")).convert("RGBA")
     for k, im in gilly_cells(work).items():
         j = CAMP_ART.index(k[len("camp_"):])

@@ -14,7 +14,12 @@ CAP, CAP2, CAP_BAND = "#7a5a3a", "#5e4329", "#3f2c1b"
 PURSE, PURSE2, STRING = "#b9783f", "#8f5628", "#e9c46a"
 
 # the cells, in order after the town's pieces (keep in step with UM.CAMP_ART and make_mine_art.CAMP_ART)
-GILLY_ART = ["gilly", "purse"]
+#   (M4) digcart  the diggers' cart beside her stall, with a digger kitten in a miner's helmet
+#        dighaul  the heap of goods in the cart, drawn over digcart (same place) while the cart holds any
+GILLY_ART = ["gilly", "purse", "digcart", "dighaul"]
+CART, CART2, IRON, IRON2, WHEEL = "#8a5a34", "#6b4226", "#7d8694", "#5b6470", "#4a4f58"
+HELMET, HELMET2, LAMP = "#f2b632", "#c98a12", "#fff3b0"
+DIG_PX, DIG_X, DIG_Y = 58, 66, 66   # the kitten: its frame's size and top-left in the cell
 
 # Gilly in the cell: the cat frame's size and where its top-left goes (px of the 128 px cell). The sprite's head fills about
 # the top 70% of its frame, so the cap sits at about 0.06 to 0.3 of the frame.
@@ -72,4 +77,56 @@ def gilly_cell(render, cat_sprite, stall_svg, work):
     cy = CAT_Y + int(CAT_PX * 0.02)
     cell.alpha_composite(capim, (cx, cy))
     assert cell.getbbox()[1] >= 2, "Gilly's cap must stay inside the cell"
+    return cell
+
+
+def b_cart():
+    """a mine cart on two wheels, iron-banded wood, at the left of the cell, standing on its bottom"""
+    o = P("M 8 66 L 84 66 L 76 108 L 16 108 Z", CART, 5)
+    o += L("M 12 80 L 80 80", CART2, 3.5) + L("M 14 94 L 78 94", CART2, 3.5)
+    o += P("M 6 62 L 86 62 L 86 70 L 6 70 Z", IRON, 4)
+    o += P("M 30 66 L 36 66 L 32 108 L 26 108 Z", IRON2, 3) + P("M 56 66 L 62 66 L 66 108 L 60 108 Z", IRON2, 3)
+    o += C(28, 112, 11, WHEEL, 4.5) + C(28, 112, 3.5, IRON, 2.5)
+    o += C(66, 112, 11, WHEEL, 4.5) + C(66, 112, 3.5, IRON, 2.5)
+    return o
+
+
+def b_haul():
+    """the heap: grey stone, copper and iron ore, a coal lump and a gem, mounded over the cart's rim"""
+    o = E(46, 62, 38, 14, "#9a948c", 4.5)
+    o += C(24, 54, 10, "#b8b2a8", 4) + C(44, 48, 12, "#8f8a84", 4) + C(66, 54, 10, "#a8a29a", 4)
+    o += C(34, 42, 8, "#e08a43", 3.5) + C(58, 40, 8, "#7a5548", 3.5) + C(50, 32, 6, "#2e2a2a", 3)
+    o += P("M 70 40 L 78 32 L 86 40 L 78 50 Z", "#58d3e8", 3.5)
+    o += E(36, 40, 2.5, 1.6, "#ffffff", 0, 0.8, -30) + E(75, 37, 2, 1.4, "#ffffff", 0, 0.9, -30)
+    return o
+
+
+def helmet(cx, top, w):
+    """a miner's helmet with its lamp, seen from the front"""
+    h = w * 0.5
+    o = P("M %.1f %.1f Q %.1f %.1f %.1f %.1f Z" % (cx - w / 2, top + h, cx, top - h * 0.55, cx + w / 2, top + h), HELMET, 3)
+    o += P("M %.1f %.1f L %.1f %.1f L %.1f %.1f L %.1f %.1f Z" % (cx - w / 2 - 3, top + h - 2, cx + w / 2 + 3, top + h - 2,
+                                                         cx + w / 2 + 3, top + h + 3, cx - w / 2 - 3, top + h + 3), HELMET2, 2.6)
+    o += C(cx, top + h * 0.45, w * 0.16, LAMP, 2.6)
+    return o
+
+
+def digcart_cell(render, cat_sprite, work):
+    """the cart (left) and a ginger kitten in a miner's helmet beside it -> a 128 px RGBA image"""
+    from PIL import Image
+    big = render({"cart": b_cart(), "helmet": helmet(64, 40, 60)}, 128, 128, work)
+    cell = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+    cell.alpha_composite(big["cart"], (0, 0))
+    spr, margin = cat_sprite(320, {"fur": "fur_ginger"})
+    s = DIG_PX / 320.0
+    spr = spr.resize((int(spr.size[0] * s), int(spr.size[1] * s)), Image.LANCZOS)
+    m = int(round(margin * s))
+    cell.alpha_composite(spr, (DIG_X - m, DIG_Y - m))
+    hm = big["helmet"]
+    hm = hm.crop(hm.getbbox())
+    hw = int(DIG_PX * 0.7)
+    hm = hm.resize((hw, int(hm.size[1] * hw / hm.size[0])), Image.LANCZOS)
+    cell.alpha_composite(hm, (DIG_X + int(DIG_PX * 0.5) - hw // 2 - 2, DIG_Y - int(DIG_PX * 0.06)))
+    bb = cell.getbbox()
+    assert bb[1] >= 2 and bb[2] <= 127, "the diggers' cart keeps inside its cell: %r" % (bb,)
     return cell
