@@ -604,6 +604,168 @@ builder's runs (the gold costs, no diggers).
   move the pace, which you asked to keep. Say if you want them lighter.
 - **Forge Stars and decor take no gold**: the milestone names buildings, levels and the pick upgrades.
 
+## M5: clarity
+
+The developer said: "the mine is confusing. there's a lot of tabs and not really much explanation on how to get things. like how
+do you even get the upgraded pickaxe?" and "people loved the professions game cause it's like an incremental game". M5 answers
+"what do I do next and where is it" on one card that is always on screen, puts the camp's tabs into two cards, and explains the
+mine on one page.
+
+### The goal card (`UI_MineGoals.lua`, `MineGoals.lua`)
+- It takes the side panel's top (206 x 210 px) in place of the 1.9.0 camp picture and NEXT. It shows one goal: First steps for a
+  new mine, then the next build or pick (`MN.NextGoal`, the 1.9.0 order), then the Deep picks without end.
+- Its head: the goal's picture (the pick, or the building at its new level from `camp_build.tga`), "YOUR GOAL" (or "A NEW MINE"),
+  the name, and a short line ("Power 1.8, for the Deadmines", or the building's line when it fits, else "Your camp's next
+  building.").
+- Its steps (`MN.GoalSteps`), down to the ore: every dug good first ("Dig Tin Ore", with where it is found under it: "In the
+  Deadmines, also the Copper Seams"), then what is smelted, fired or cut ("Smelt Bronze Bars", "At the Clay Furnace"), the Trade
+  Gold when the goal takes any ("From your professions' spots and Gilly's sales"), then where it is finished ("Have it made at
+  Gilly's, up top by the mine mouth", or "Build it, from this card or your camp, from anywhere"). Each has a tick box, a count
+  ("6 / 80", "12.3K / 150K" past five figures) and a thin bar; a done step turns green.
+  - The counts are what was handed in plus this cat's Bag (`MN.Paid`), down to the ore: `MN.ProjectNeeds` (1.9.0's NEXT rule).
+  - The goods that make another good of the goal (the Copper and Tin Bars of the Bronze) stay on All goals; the card has six
+    rows, and past six the done steps go first, then the last row says "3 more steps" and opens All goals.
+  - Where lines fit their 182 px: past that they keep the part before ", also" or ", from" (`UM.FitWhere`).
+- The lit step is the first one not done; a click on a step lights it (for Show me). Its tooltip has the good's own tooltip.
+- Three buttons: Show me, All goals, and the goal's own:
+  - a build: Build when the goods and the Trade Gold are there, else Hand in; it smelts and fires what it can first
+    (`TCF:MineSmeltAndMake`, Gilly's Smelt and make), from anywhere;
+  - a pick: Go up (See Gilly when the cat is on the grass), to her Picks page;
+  - First steps: Build once the Clay Furnace's goods are in hand.
+- The panel looks again when anything it reads changes (`UM.PanelSig`: now also First steps and whether the cat has the goal's
+  Trade Gold), never a frame.
+- The rest of the side panel moved down: the pick at 220, the layers at 262 (their line can take two), the tool row at 312 with its names under it.
+
+### First steps (`MineGoals.lua`)
+| Check | Ticked by |
+|---|---|
+| Dig through the grass | the first block broken (or a mine that dug before) |
+| Dig Copper Ore, 5 | Copper Ore dropped (the miner's "drop" events) |
+| Open the burrow's chest | the kobold burrow's chest ("chest" event, the burrow) |
+| Place a candle | a candle or lantern placed |
+| Go up and meet Gilly | Go up, or her card opening |
+| Build the Clay Furnace | the camp (its count: the 100 goods it takes, handed in or in the Bag) |
+
+- The miner's events are read by wrapping `Miner:Emit`, `Miner:GoUp` and `TCF:MineHandIn`, so the rules count them without the
+  screen, as the bot or a test does.
+- When all six are done the account gets **1,000 TapCoins once** (`db.mineFirstPaid`, beside `db.mineLayerCoins`, outside the
+  mine's save, so a mine started over never pays them again), a chat line and a float "First steps done: +1,000 TapCoins".
+- The save: `sv.first` (`dig`, `copper` 0 to 5, `chest`, `candle`, `gilly`, `done`, `old`). A new mine starts with an empty one.
+  A save without it (1.9.0) gets one when read: past the Clay Furnace it is done and `old` (no First steps, no TapCoins); before
+  it, First steps start, with what that mine already did ticked as it happens next. A broken one is repaired (`MN.SaveRepair`).
+- About 15 minutes: the bot (`tools/mine_sim.py`, seeds 1 to 3) builds the Clay Furnace at 11.7, 12.9 and 12.0 minutes; a
+  candle and one Go up add about a minute. The bot places no candle and never presses Go up, so it never finishes them (and gets
+  no TapCoins); its pace is unchanged.
+
+### Show me (`UI_MineGoals.lua`)
+- It marks the way to the lit step and never moves the cat. The dots go from the cat down (or up) its column to the target's row,
+  then across, a dot every half cell, only those in view (60 at most), with a ring round the target when it is in view and a label
+  ("The burrow's chest", "4 rows down, 1 to the left") by it or at the playfield's edge toward it. The hint line says what to do
+  ("Showing the way to the kobold burrow's chest. Dig along the dots.").
+- What it points to:
+  - a dug good: the nearest cell in view whose ore gives it and that the cat has seen (lit now or remembered, `s.lit`/`s.known`):
+    never ore it has not seen. None in view: in its layer it says so ("Rough Stone comes from the rock all round you here. Dig
+    anywhere in this layer."), else the dots go to the top of the nearest layer it is found in (below first), and the mark
+    goes once the cat is in that layer;
+  - First steps: the grass under the cat, the nearest Copper Ore seen (else the streak under the mouth), the burrow's chest, the
+    candle button (glowing, the candle chosen; with no candles, a line that the burrow's chest has them), Go up glowing (on the
+    grass, Gilly's stall), the Clay Furnace's goods;
+  - a made good: opens the Make list on For my goal; a building the goal waits for: the Camp board;
+  - Gilly: Go up glows (on the grass, her stall is marked); Build: the goal's button glows; Trade Gold: a line on where it comes
+    from.
+- A second press, the step done, the goal changed, or 90 seconds take the mark away.
+
+### All goals (`UI_MineGoals.lua`)
+- A card over the playfield. Left: the goal with every step (the goods that make its goods too, indented), the long where line
+  (`MN.GoodWhere`) when it fits, Show me and the goal's button. Right: the road ahead (`MN.GoalRoad`), every goal from First
+  steps to three Deep picks past the named ones, done (green), now (gold) or ahead, each with its line and, in its tooltip, what
+  it takes and its Trade Gold. Twelve rows, the wheel scrolls, and it opens with the goal now third from the top.
+- **Compact**: the HUD's first line is the goal ("Goal: Brick Furnace. Dig Clay, 32 / 150"), and a click on it opens All goals,
+  which has Show me and the goal's button.
+
+### Fewer tabs: the Make list and the Camp board (`UI_MineCamp.lua`)
+- The camp card's five tabs (Build, Smelter, Kiln, Mason's Bench, Decor) are two cards in one frame:
+  - **Make**: every recipe of the furnace, kiln and bench in one list, with filters on the left: Everything (what this cat can
+    make now first, then what the camp can make, then what waits for a building), the furnace (named for its level: Clay Furnace,
+    Brick Furnace, Dwarven Forge), Kiln, Mason's Bench, For my goal (only what the goal still needs made, down to the bars). It
+    opens on For my goal while the goal needs anything made.
+  - Each row: its building at the right of its name, what it makes from what, what it is for ("For your goal: the Miner's Pick
+    needs 160. In your Bag: 12." in green, or its use), and Make 2 / Make 64 (one batch, and all the Bag allows while keeping
+    what the goal needs: `MN.RefineAll`). A locked row names its building and cost ("Build the Brick Furnace first: 150 Coarse
+    Stone and 2 more.") and its button, Build it, opens the Camp board.
+  - **Your camp** (the Camp board): Build and Decor as before.
+  - A button at the bottom of the left column goes from one to the other; Make and Camp on the bar below open them from anywhere.
+- No "Smelter" is shown: the camp building's name is "Furnace" (`MN.CAMP`, the key stays `smelter`), the plot says "A plot for
+  the Clay Furnace", the pick message says "Your camp's furnace made the ...", Smelter's Shift's line says "your camp's furnace"
+  (the quest keeps its name), the Strong Haft's tooltip too.
+- A click on the furnace, kiln or bench on the grass opens the Make list on its filter; the home and the late buildings open
+  the Camp board.
+
+### How it works (`UI_MineGoals.lua`)
+- One page over the playfield, eight parts with their icons: Dig, Collect, Make, Gilly, Light, Your other professions (naming
+  this cat's own crafting profession: Tailoring for a Mage, Blacksmithing for a Warrior), Your camp, Diggers.
+- It opens by itself once, on the first visit (`sv.tips.how`). An account that dug before 1.9.1 sees the card that says Gilly is
+  new first, and How it works the next time the mine opens. How it works on the bar below opens it at any time.
+- Simple drops moved onto it (1.9.0 had it on the bar below).
+
+### The bar below, the tool row, the readout
+- The haul bar's buttons: Go up, Back to the face, Make / Map, Camp, How it works. Bag: Mine goods went (the Bag button on the
+  left opens the same tab).
+- The tool row has its names under it: Ladders, Candles, Lanterns, Fill hole (and Stops), in the side panel and, smaller (26 px
+  buttons, 8 pt names), in the compact HUD.
+- Here and Below left the side panel: the pick's tooltip has both ("The rock of this layer, top to bottom: Here: 3-4 swings.
+  Below, Deadmines: 6-8 swings."), and a rock block's readout ends with the layer below's when it has room ("Sandstone, 2
+  swings, drops 1 Sand, 35% Rough Stone. Below, Deadmines: 4-5 swings.").
+
+### The Pick Ladder's extras only once they apply (`UI_MineLadder.lua`)
+- Your pick (on Gilly's card) shows this layer's Mastery once the account made the Miner's Pick (or the layer has a rank), the
+  Forge Stars and the finish once the Deep Anvil can be built (or a star or finish is had), and the Claim Journal once a curio
+  is found. The sections under a hidden one move up into its room (`UM.LadderRelayout`).
+
+### Every good's tooltip (`UM.GoodTip`)
+- Wherever a good shows (the haul bar, the Bag's Mine tab, Gilly's Sell rows, the Make list, the goal card), its tooltip says
+  where it is found (`MN.GoodWhere`), which of your professions use it ("Your professions: Cooking and Leatherworking.", from
+  every recipe list, the dyes, the dishes and the bandages: `MN.GoodProfs`), what it is for, and what Gilly pays ("Gilly pays
+  0.094 Trade Gold each. Goods from deeper layers sell for more.").
+
+### Numbers
+| | |
+|---|---|
+| Textures made when the mine opens | 5,794 (M4: 5,624): the goal card, Show me's 60 dots, ring, label and glow, All goals and How it works, less the camp picture and NEXT |
+| The goal card set again (the Brick Furnace's 11 steps) | 0.15 ms (the whole side panel 0.20 ms), on a change only |
+| All goals set | 0.19 ms; the Make list 0.25 ms (Everything), 0.18 ms (For my goal) |
+| A frame with Show me on | 0.11 ms, no garbage (0.00 KB over 60 frames) |
+| A cat standing with the goal card | no garbage |
+| First steps | 1,000 TapCoins once per account, about 15 minutes |
+
+### Tests and tools
+- `tools/tests/test_mine_goals.py` (new): First steps in the rules (each check by its event, the furnace by the camp, 1,000
+  TapCoins once and not again, the boosts, a 1.9.0 mine past or before the Clay Furnace, a broken and a junk `first`); the goal
+  as steps (their order, lines, counts and where, the Kiln's gold step, the road and its Deep picks, every good's where and the
+  professions); How it works (once, the moved card first for an older mine, eight parts, the cat's own profession, Simple drops,
+  no clicks through it); the goal card (First steps, the lit step, a click on a step, Build); Show me (the burrow's chest, the
+  grass, the candle and Go up glowing, the nearest seen Copper Ore with its ring, unseen ore never shown, the layer below and the
+  mark gone once there, a made good to the Make list, never moving the cat, no garbage); the Brick Furnace's "more" row to All
+  goals, its inner steps, the road's now, the wheel; compact (the goal line, All goals, the HUD's names); the tool row's names;
+  Below in a rock's readout; every good's tooltip; the Pick Ladder's extras; no frames once built, no garbage standing; no
+  Smelter on the Make list; every line measured (names, lines, steps, where lines, the HUD line, the road, How it works); plain
+  text, no "Workshop" and no "Smelter" in the new files' strings.
+- Rewritten: `test_mine_ftue` (How it works on the first visit, First steps ticked as the player goes, the goal card's Build,
+  meeting Gilly paying 1,000 TapCoins, her Picks page making the pick, the Bag button for the badge hint) and `test_mine_camp`'s
+  screen part (the Camp board and the Make list: the filters, no Smelter, the rows' building, lines and Make 1 / Make 5, a
+  locked row's Build it, For my goal, Everything's order, the goal card's counts and Build; every row of both cards measured).
+- The others follow: `test_mine_screen` and `test_mine_swings` (the hit lines from `U.HitLines`), `test_mine_balance` (the goal
+  card's lines in place of NEXT's), `test_mine_gilly` (the goal card's Go up, the compact goal line, the moved card's words, the
+  camp card's keys), `test_mine_diggers` (the goal card's gold step and Build), `test_mine_stops` (a camp picture of its own),
+  `test_mine_price` (the tooltip's where and deeper lines), `test_mine_backdrop` (the texture budget, +170).
+- Test boosts (group "Mine"): "Mine: First steps again, with their TapCoins", "Mine: finish First steps", "Mine: How it works
+  opens again next time the mine opens", "Mine: All goals", "Mine: open the Make list"; "Mine: start over as a new player" also
+  clears `db.mineFirstPaid`. Nothing here has a day or week reset.
+- Renders, normal and compact (harness renderer, with SetFont sizes and one-line strings honoured in a copy,
+  `scratchpad/m5/wrender5.py`): a new player with How it works open and closed, First steps with Show me on the burrow's chest,
+  the Miner's Pick with Show me, All goals (the Miner's Pick and the Brick Furnace), the Brick Furnace on the card, the Make list
+  (For my goal and Everything), the Camp board, a late cat in Blackrock Depths with five tools.
+
 ## For players (1.9.1 What's new)
 
 - **The mine's background moves with you now.** Walk left or right and the far hills over Elwynn drift slowly behind
@@ -643,3 +805,20 @@ builder's runs (the gold costs, no diggers).
   income, so it is always a few minutes to a couple of hours of it, and it is paid when the last goods are in. Picks and decor
   still take goods only. The price shows on every button's row, and a button says Build or Make only when you have the goods and
   the Trade Gold.
+- **A goal card, always on.** The side panel's top shows your goal and its steps, down to the ore: what to dig, where each good
+  is found, what to smelt and where to finish it, with how far along you are. Click a step, then Show me marks the way on the
+  playfield: the nearest ore of its kind you have seen, the layer it is found in, or the button to press. It never moves your
+  cat. All goals shows every step and the whole road ahead, every building and pick one after another.
+- **First steps for a new mine.** Six things to try in your first fifteen minutes: dig through the grass, dig some Copper Ore,
+  open the kobold burrow's chest, place a candle, meet Gilly and build the Clay Furnace. When all six are done your account gets
+  1,000 TapCoins, once.
+- **Fewer tabs.** Your camp's furnace, kiln and bench are in one Make list, with For my goal to show just what your goal needs.
+  Every row says what it is for, and a recipe whose building is not built yet says which building and what it takes. Build and
+  Decor are on the Camp board. Make and Camp are on the bar below and work from anywhere in the mine.
+- **How it works.** One page on digging, your goods, making things, Gilly, the light, your other professions, your camp and
+  diggers. It opens by itself on your first visit, and How it works on the bar below opens it any time.
+- **Every good tells you more.** Point at a good anywhere and its tooltip says where it is found, which of your professions use it
+  and what Gilly pays for it.
+- **Smaller things.** The tools under your pick have their names. The swings here and in the layer below are in your pick's
+  tooltip, and pointing at a block of rock says how hard the layer below is. Your pick's page shows Mastery, Forge Stars and the
+  Claim Journal once they apply to you. Simple drops is on How it works.
