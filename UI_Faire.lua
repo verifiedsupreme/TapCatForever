@@ -206,7 +206,8 @@ local function MiniCard(parent, view, w)
   c:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
   c.phase = (#view.minis % 7) * 0.31   -- the sweeps don't all run together
   view.minis[#view.minis + 1] = c
-  function c:Set(card, copies, spares)
+  -- gilded: (1.9.1) the Gilded frame whatever the copies (every card of a raised deck)
+  function c:Set(card, copies, spares, gilded)
     self.card = card
     local d = card and F.DECK_BY_KEY[card.deck]
     if not d then self:Hide(); return end
@@ -217,8 +218,9 @@ local function MiniCard(parent, view, w)
     self.face:SetShown(have); self.frame:SetShown(have); self.num:SetShown(have)
     self.back:SetShown(not have); self.q:SetShown(not have)
     self.icon:SetTexture(TCF.Icon(card.icon))
+    local gold = have and (copies >= 2 or gilded) and true or false
     if have then
-      local col = copies >= 2 and GOLD or d.color
+      local col = gold and GOLD or d.color
       self.frame:SetVertexColor(col[1], col[2], col[3])
       self.icon:SetDesaturated(false); self.icon:SetAlpha(1)
       self.num:SetText(card.numeral)
@@ -228,7 +230,7 @@ local function MiniCard(parent, view, w)
       self.back:SetVertexColor(0.16, 0.13, 0.22)
       self.icon:SetDesaturated(true); self.icon:SetAlpha(0.25)
     end
-    self.gilded = copies >= 2
+    self.gilded = gold
     if not self.gilded then self.shine:Hide() end
     self.count:SetText(spares > 0 and ("+" .. spares) or "")
   end
@@ -243,11 +245,15 @@ local function cardTip(tt, c, extra)
   tt:AddLine(card.name, col[1], col[2], col[3])
   tt:AddLine(string.format("%s card of the %s deck", TCF.RARITY[card.rarity].name, d and d.name or "?"), 1, 1, 1)
   local copies, spares = TCF:FaireCardCopies(card.id)
+  local lv = TCF:FaireDeckLevel(card.deck)
   if copies == 0 then tt:AddLine("Not found yet.", 0.7, 0.7, 0.7)
   elseif copies == 1 then tt:AddLine("In your Album. Your next copy turns it Gilded.", 0.4, 1, 0.4, true)
   else tt:AddLine("Gilded. Any more copies are Spares.", GOLD[1], GOLD[2], GOLD[3], true) end
+  if lv >= 2 then
+    tt:AddLine(string.format("Its deck is Level %d, so every card in it has a Gilded frame.", lv), GOLD[1], GOLD[2], GOLD[3], true)
+  end
   if spares > 0 then
-    tt:AddLine(string.format("Spares: %d. Lhara gives %d Faire Tokens for each, and a re-deal at Professor Paleo takes one of each card in a deck.",
+    tt:AddLine(string.format("Spares: %d. Lhara gives %d Faire Tokens for each, and Professor Paleo's raise takes one of each card in a deck.",
       spares, F.SPARE_TOKENS[card.rarity]), 0.88, 0.66, 1, true)
   end
   tt:AddLine(string.format("Chance on your next draw: %s", pct(TCF:FaireCardChance(card.id))), 0.55, 0.8, 1)
@@ -261,7 +267,45 @@ local function cardTip(tt, c, extra)
   if extra then tt:AddLine(extra, 0, 1, 0) end
 end
 
+-- (1.9.1) for Professor Paleo's raise dialog and Lhara's Wild Cards (UI_FaireLevels.lua)
+TCF.UI.FaireMiniCard, TCF.UI.FaireCardTip = MiniCard, cardTip
+
 ---------------------------------------------------------------- the top: sub tabs, tickets and "Deal for"
+-- (1.9.1) the ticket strip: "100 Prize Tickets   23,480 Faire Tokens", or with the short words
+-- "100 Tickets   23,480 Tokens" when the long ones would run into "Deal for"
+function TCF.FaireStripText(tickets, tokens, short)
+  return string.format("%s |cffffffff%s|r %s   %s |cffffffff%s|r %s", icon(TICKET), C(tickets), short and "Tickets" or "Prize Tickets",
+    icon(TOKEN), C(tokens), short and "Tokens" or "Faire Tokens")
+end
+-- a FontString's width for this text: the client's own measure, or (where it has none) a generous guess
+-- (12 px letters about 7 wide, an icon 16)
+function TCF.FaireTextWidth(fs, text)
+  local w = fs and fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()
+  if type(w) ~= "number" or w <= 0 then w = fs and fs.GetStringWidth and fs:GetStringWidth() end
+  if type(w) == "number" and w > 0 then return w end
+  local plain, icons = text:gsub("|T.-|t", "")
+  plain = plain:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  local n = icons * 16
+  for i = 1, #plain do
+    local ch = plain:sub(i, i)
+    if ch:find("[il%.,'|]") then n = n + 3.5
+    elseif ch:find("[fjrt ]") then n = n + 4.5
+    elseif ch:find("[mw]") then n = n + 10
+    elseif ch:find("[MW]") then n = n + 11.5
+    elseif ch:find("%u") then n = n + 8.5
+    elseif ch:find("%d") then n = n + 7
+    else n = n + 6.8 end
+  end
+  return n
+end
+-- the strip's room in the 560 wide view: from its left (14) to 8 short of "Deal for". x: where the next
+-- "Deal for" icon would go (counted from the view's right), so the leftmost icon's left edge is x + 2 and
+-- "Deal for" (about 44 wide) ends 6 before it
+function TCF.FaireStripRoom(x, dealShown)
+  if not dealShown then return 532 end
+  return max(120, 560 + (x + 2 - 6 - 44) - 14 - 8)
+end
+
 local function buildTop(v, win)
   local U = TCF.UI
   local Text, Button, Tip = U.Text, U.Button, U.Tip
@@ -332,8 +376,6 @@ local function buildTop(v, win)
 
   function v:UpdateTop()
     local f = TCF:FaireState()
-    self.purse:SetText(string.format("%s |cffffffff%s|r Prize Tickets   %s |cffffffff%s|r Faire Tokens",
-      icon(TICKET), C(f.tickets), icon(TOKEN), C(f.tokens)))
     local deal = TCF:FaireDealFor()
     local x, leftmost = -12, nil
     for i = #self.dealBtns, 1, -1 do
@@ -349,6 +391,15 @@ local function buildTop(v, win)
     end
     self.dealLabel:SetShown(leftmost ~= nil)
     if leftmost then self.dealLabel:ClearAllPoints(); self.dealLabel:SetPoint("RIGHT", leftmost, "LEFT", -6, 0) end
+    -- (1.9.1) tickets and tokens with commas, kept clear of "Deal for": the short words once the long ones
+    -- don't fit (4 and 5 digit counts), and never wider than the room left
+    local room = TCF.FaireStripRoom(x, leftmost ~= nil)
+    self.purse:SetWidth(room)
+    if self.purse.SetWordWrap then self.purse:SetWordWrap(false) end
+    local long = TCF.FaireStripText(f.tickets, f.tokens, false)
+    self.purse:SetText(long)
+    if TCF.FaireTextWidth(self.purse, long) > room then self.purse:SetText(TCF.FaireStripText(f.tickets, f.tokens, true)) end
+    self.purseRoom = room
     for _, b in ipairs(self.tabs) do if b.key == self.view then b:LockHighlight() else b:UnlockHighlight() end end
   end
 end
@@ -729,10 +780,79 @@ local function buildOdds(v, p)
 end
 
 ---------------------------------------------------------------- Album and Professor Paleo
+-- (1.9.1) deck levels: a turned-in deck's row has its level badge, Gilded frames once it is raised, a dot under
+-- each card whose Spare is ready, "Ready to raise" or what is missing with the Wild Cards' cost, and a glow
+-- while its Spares alone can raise it. Raise opens Professor Paleo's raise dialog (UI_FaireLevels.lua). The
+-- Collector Level line and "Raise all ready" sit above the Faire prizes.
+local ALBUM_CARD, ALBUM_X, ALBUM_STEP = 32, 146, 35   -- the row's cards: 32 wide, from x 146, 35 apart
+
+-- "Missing the Ace", "Missing 6 and 8", "Missing 3 cards"
+local function missingText(list)
+  local n = #list
+  if n == 1 then return "Missing the " .. F.RANKS[list[1].rank].name end
+  if n == 2 then return string.format("Missing %s and %s", list[1].numeral, list[2].numeral) end
+  return string.format("Missing %d cards", n)
+end
+TCF.FaireMissingText = missingText
+
+-- the Wild Cards' cost in a few words (fits the row's right column): "Wild Card: 780", "Wild Cards: 1,023"
+local function wildText(n, cost, afford)
+  local num = (afford and "|cffffffff" or "|cffff6060") .. C(cost) .. "|r"
+  if n == 1 then return "|cffe0a8ffWild Card:|r " .. num end
+  return (cost < 10000 and "|cffe0a8ffWild Cards:|r " or "|cffe0a8ffWild Cards|r ") .. num
+end
+TCF.FaireWildShort = wildText
+
+local function deckTip(tt, d)
+  local f = TCF:FaireState()
+  tt:AddLine("Professor Thaddeus Paleo", 1, 0.82, 0)
+  if not f.decks[d.key] then
+    tt:AddLine(string.format("Turn in a full %s deck once for a Heroic Cache, %s TapCoins, the title \"%s\" and %s for every cat (%s). Your cards stay in the Album.",
+      d.name, C(F.TURNIN_COINS), d.title, d.card, d.look), 1, 1, 1, true)
+    tt:AddLine("The deck is then Level 1, and Professor Paleo raises it with Spares.", 0.88, 0.66, 1, true)
+  else
+    local n = TCF:FaireRaiseNeeds(d.key)
+    if n.eternal then
+      tt:AddLine(string.format("Your %s deck is Eternal, Level %d, its final edition.", d.name, n.level), 1, 1, 1, true)
+    else
+      tt:AddLine(string.format("A raise takes one Spare of each of its %d cards and moves the deck up a level. Raising to Level %d pays a Heroic Cache, %s TapCoins and %s Faire Tokens.",
+        #d.cards, n.level + 1, C(TCF.FaireLevelCoins(n.level + 1)), C(TCF.FaireLevelTokens(n.level + 1))), 1, 1, 1, true)
+      if n.ready then
+        tt:AddLine("Ready to raise: a Spare of every card.", 0.4, 1, 0.4, true)
+      else
+        local names = {}
+        for _, c in ipairs(n.missing) do names[#names + 1] = c.name end
+        tt:AddLine(string.format("No Spare yet: %s. Lhara's Wild Cards stand in for them: %s Faire Tokens.", table.concat(names, ", "), C(n.cost)), 0.88, 0.66, 1, true)
+      end
+      tt:AddLine(string.format("Each level pays %d more TapCoins, up to %s, and Paleo pays TapCoins for one raise of each deck a day. Level %d is Eternal, the final edition.",
+        F.LEVEL_COINS_STEP, C(F.LEVEL_COINS_CAP), F.LEVEL_MAX), 0.7, 0.7, 0.7, true)
+    end
+  end
+  tt:AddLine(string.format("A full Gilded deck gives the %s's Tarot Halo and the title \"%s%s\". All four decks turned in: \"%s\". None of these add combat power.",
+    d.name, F.GILDED_PREFIX, d.title, F.ALL_DECKS_TITLE), 0.7, 0.7, 0.7, true)
+  tt:AddLine("The Heroic Cache goes to the cat chosen in \"Deal for\".", 0.7, 0.7, 0.7, true)
+end
+
+local function collectorTip(tt)
+  local cl = TCF:FaireCollectorLevel()
+  tt:AddLine("Collector Level " .. cl, 1, 0.82, 0)
+  tt:AddLine("Your four decks' levels added up. Every raise at Professor Paleo's adds one.", 1, 1, 1, true)
+  tt:AddLine(string.format("A Darkmoon Deck Box every %d Collector Levels.", F.COLLECTOR_BOX_EVERY), 0.88, 0.66, 1, true)
+  local titles = TCF.db and type(TCF.db.titles) == "table" and TCF.db.titles or {}
+  for _, t in ipairs(F.COLLECTOR_TITLES) do
+    local got = titles[t.title]
+    tt:AddLine(string.format("%d: the title \"%s\"%s", t.at, t.title, got and " (yours)" or ""), got and 0.4 or 0.85, got and 1 or 0.85, got and 0.4 or 0.85, true)
+  end
+  tt:AddLine(string.format("A deck at Level %d is Eternal, its final edition. All four Eternal is Collector Level %d.", F.LEVEL_MAX, F.LEVEL_MAX * #F.DECKS), 0.7, 0.7, 0.7, true)
+end
+TCF.FaireCollectorTip = collectorTip
+
 local function buildAlbum(v, p)
   local U = TCF.UI
   local Text, Button, Tip = U.Text, U.Button, U.Tip
-  p.head = Text(p, "GameFontNormal", nil, "LEFT"); p.head:SetPoint("TOPLEFT", 14, -4); p.head:SetWidth(530)
+  p.head = Text(p, "GameFontNormal", nil, "LEFT"); p.head:SetPoint("TOPLEFT", 14, -4); p.head:SetWidth(360)
+  p.headLevel = Text(p, "GameFontNormal", nil, "RIGHT"); p.headLevel:SetPoint("TOPRIGHT", -14, -4); p.headLevel:SetWidth(170)
+  p.headLevel:SetTextColor(1, 1, 1)
   p.decks = {}
   for di, d in ipairs(F.DECKS) do
     -- (1.9.1) 74 high, 78 apart (was 80 and 84), for the switch over the view
@@ -742,44 +862,80 @@ local function buildAlbum(v, p)
     tint:SetPoint("TOPLEFT", 4, -4); tint:SetPoint("BOTTOMRIGHT", -4, 4)
     local em = row:CreateTexture(nil, "ARTWORK"); em:SetSize(30, 30); em:SetPoint("TOPLEFT", 10, -9); em:SetTexture(TCF.Icon(d.emblem))
     row.name = Text(row, "GameFontNormal", d.name, "LEFT"); row.name:SetPoint("TOPLEFT", 46, -9); row.name:SetTextColor(d.color[1], d.color[2], d.color[3])
-    row.count = Text(row, "GameFontHighlightSmall", nil, "LEFT"); row.count:SetPoint("TOPLEFT", 46, -27); row.count:SetWidth(96)
+    -- the level badge and the edition word (a turned-in deck)
+    local badge = U.Panel(row, 40, 17, 0.95); badge:SetPoint("TOPLEFT", 44, -26)
+    badge.text = Text(badge, "GameFontHighlightSmall", nil, "CENTER"); badge.text:SetPoint("CENTER", 0, 0)
+    row.badge = badge
+    row.edition = Text(row, "GameFontNormalSmall", nil, "LEFT"); row.edition:SetPoint("LEFT", badge, "RIGHT", 5, 0); row.edition:SetWidth(58)
+    row.count = Text(row, "GameFontHighlightSmall", nil, "LEFT"); row.count:SetPoint("TOPLEFT", 46, -27); row.count:SetWidth(98)
     if row.count.SetJustifyV then row.count:SetJustifyV("TOP") end
-    row.cards = {}
+    row.cards, row.dots = {}, {}
+    local h = floor(ALBUM_CARD * 1.5 + 0.5)
     for ci, card in ipairs(d.cards) do
-      local mc = MiniCard(row, v, 34)
-      mc:SetPoint("TOPLEFT", 148 + (ci - 1) * 38, -11)
+      local mc = MiniCard(row, v, ALBUM_CARD)
+      -- (anchored by its centre, so the raise moment's flip turns it on the spot)
+      mc.cx, mc.cy = ALBUM_X + (ci - 1) * ALBUM_STEP + ALBUM_CARD / 2, -9 - h / 2
+      mc:SetPoint("CENTER", row, "TOPLEFT", mc.cx, mc.cy)
       mc.card = card
       Tip(mc, function(tt, s) cardTip(tt, s) end)
       row.cards[ci] = mc
+      local dot = tex(row, "OVERLAY", 1, "punch_hole"); dot:SetSize(8, 8); dot:SetPoint("TOP", mc, "BOTTOM", 0, -3)
+      row.dots[ci] = dot
     end
+    -- the glow behind the button while the deck's Spares can raise it (moved by the view's OnUpdate)
+    row.glow = row:CreateTexture(nil, "BACKGROUND", nil, 3); row.glow:SetTexture(GLOW); row.glow:SetBlendMode("ADD")
+    row.glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3]); row.glow:Hide()
     row.btn = Button(row, "Turn in", 76, 22, function()
       if TCF:FaireCanTurnIn(d.key) then TCF:FaireTurnIn(d.key)
-      elseif TCF:FaireCanRedeal(d.key) then TCF:FaireRedeal(d.key) end
+      elseif TCF:FaireDeckLevel(d.key) > 0 then TCF:FaireOpenRaise(d.key) end
     end)
-    row.btn:SetPoint("TOPRIGHT", -10, -12)
-    row.status = Text(row, "GameFontDisableSmall", nil, "CENTER"); row.status:SetPoint("TOP", row.btn, "BOTTOM", 0, -4); row.status:SetWidth(84)
-    Tip(row.btn, function(tt)
-      tt:AddLine("Professor Thaddeus Paleo", 1, 0.82, 0)
-      tt:AddLine(string.format("Turn in a full %s deck once for a Heroic Cache, %s TapCoins, the title \"%s\" and %s for every cat (%s). Your cards stay in the Album.",
-        d.name, C(F.TURNIN_COINS), d.title, d.card, d.look), 1, 1, 1, true)
-      tt:AddLine(string.format("After that, a re-deal takes one Spare of each of its %d cards for a Heroic Cache, %s TapCoins and %d Faire Tokens, as often as you like.",
-        #d.cards, C(F.REDEAL_COINS), F.REDEAL_TOKENS), 0.88, 0.66, 1, true)
-      tt:AddLine(string.format("A full Gilded deck gives the %s's Tarot Halo and the title \"%s%s\". All four decks turned in: \"%s\". None of these add combat power.",
-        d.name, F.GILDED_PREFIX, d.title, F.ALL_DECKS_TITLE), 0.7, 0.7, 0.7, true)
-      tt:AddLine("The Heroic Cache goes to the cat chosen in \"Deal for\".", 0.7, 0.7, 0.7, true)
-    end)
+    row.btn:SetPoint("TOPRIGHT", -16, -10)
+    row.glow:SetPoint("TOPLEFT", row.btn, "TOPLEFT", -14, 10); row.glow:SetPoint("BOTTOMRIGHT", row.btn, "BOTTOMRIGHT", 14, -10)
+    -- (the column right of the cards, 428 to 532, under the button)
+    row.status = Text(row, "GameFontDisableSmall", nil, "CENTER"); row.status:SetPoint("TOPRIGHT", row, "TOPRIGHT", -4, -36); row.status:SetWidth(104)
+    if row.status.SetJustifyV then row.status:SetJustifyV("TOP") end
+    -- the raise moment: a gold word that rises from the badge
+    row.float = Text(row, "GameFontNormal", nil, "LEFT"); row.float:SetPoint("LEFT", badge, "RIGHT", 4, 0); row.float:Hide()
+    row.flipT = -1
+    Tip(row.btn, function(tt) deckTip(tt, d) end)
+    local hot = CreateFrame("Frame", nil, row); hot:SetPoint("TOPLEFT", 4, -4); hot:SetSize(144, 66); hot:EnableMouse(true)
+    Tip(hot, function(tt) deckTip(tt, d) end)
     row.deck = d
     p.decks[di] = row
   end
+
+  -- (1.9.1) Collector Level: the bar to the next Deck Box or title, and "Raise all ready"
+  p.clLabel = Text(p, "GameFontNormal", nil, "LEFT"); p.clLabel:SetPoint("TOPLEFT", 14, -338)
+  p.clBar = CreateFrame("StatusBar", nil, p); p.clBar:SetSize(150, 10); p.clBar:SetPoint("TOPLEFT", 150, -340)
+  p.clBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); p.clBar:SetStatusBarColor(GOLD[1], GOLD[2], GOLD[3])
+  local cbg = p.clBar:CreateTexture(nil, "BACKGROUND"); cbg:SetAllPoints(); cbg:SetColorTexture(0, 0, 0, 0.7)
+  p.clNext = Text(p, "GameFontHighlightSmall", nil, "LEFT"); p.clNext:SetPoint("LEFT", p.clBar, "RIGHT", 8, 0); p.clNext:SetWidth(126)
+  if p.clNext.SetWordWrap then p.clNext:SetWordWrap(false) end
+  p.clNone = Text(p, "GameFontDisableSmall", "Turn in a full deck to Professor Paleo, then raise it with Spares. Every deck level adds to your Collector Level.", "LEFT")
+  p.clNone:SetPoint("TOPLEFT", 14, -336); p.clNone:SetWidth(532)
+  local clHot = CreateFrame("Frame", nil, p); clHot:SetPoint("TOPLEFT", 10, -332); clHot:SetSize(418, 20); clHot:EnableMouse(true)
+  Tip(clHot, collectorTip)
+  p.raiseAll = Button(p, "Raise all ready", 108, 20, function() TCF:FaireRaiseAll() end)
+  p.raiseAll:SetPoint("TOPRIGHT", -12, -333)
+  if p.raiseAll.SetNormalFontObject then p.raiseAll:SetNormalFontObject("GameFontNormalSmall"); p.raiseAll:SetHighlightFontObject("GameFontHighlightSmall")
+    if p.raiseAll.SetDisabledFontObject then p.raiseAll:SetDisabledFontObject("GameFontDisableSmall") end end
+  Tip(p.raiseAll, function(tt)
+    tt:AddLine("Raise all ready", 1, 0.82, 0)
+    tt:AddLine("Professor Paleo raises every deck that has a Spare of all 8 cards, again and again while the Spares last, lowest level first. No Wild Cards are used.", 1, 1, 1, true)
+    tt:AddLine("Each raise pays a Heroic Cache and Faire Tokens. TapCoins come with one raise of each deck a day.", 0.88, 0.66, 1, true)
+  end)
+
   -- the Faire prizes: the featured Legendaries in the game and the 8 Darkmoon Carnival pieces
-  local pl = Text(p, "GameFontNormalSmall", "Faire prizes", "LEFT"); pl:SetPoint("TOPLEFT", 14, -338)
-  p.prizeText = Text(p, "GameFontDisableSmall", nil, "LEFT"); p.prizeText:SetPoint("LEFT", pl, "RIGHT", 8, 0); p.prizeText:SetWidth(440)
   p.prizes = {}
   local list = {}
   for _, pz in ipairs(F.FEATURED) do if not pz.later then list[#list + 1] = pz end end
   for _, pz in ipairs(F.CARNIVAL) do list[#list + 1] = pz end
+  local right = 14
   for i, pz in ipairs(list) do
-    local b = CreateFrame("Button", nil, p); b:SetSize(28, 28); b:SetPoint("TOPLEFT", 14 + (i - 1) * 32 + (pz.rarity == 4 and 10 or 0), -356)
+    local b = CreateFrame("Button", nil, p); b:SetSize(28, 28)
+    local x = 14 + (i - 1) * 32 + (pz.rarity == 4 and 10 or 0)
+    b:SetPoint("TOPLEFT", x, -358)
+    right = x + 28
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexture(TCF.Icon(pz.icon)); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     b.ring = b:CreateTexture(nil, "BACKGROUND"); b.ring:SetPoint("TOPLEFT", -2, 2); b.ring:SetPoint("BOTTOMRIGHT", 2, -2)
     local col = rcol(pz.rarity); b.ring:SetColorTexture(col[1], col[2], col[3], 0.8)
@@ -793,6 +949,11 @@ local function buildAlbum(v, p)
     end)
     p.prizes[i] = b
   end
+  p.prizeText = Text(p, "GameFontHighlightSmall", nil, "LEFT"); p.prizeText:SetPoint("TOPLEFT", right + 10, -359); p.prizeText:SetWidth(540 - right)
+  if p.prizeText.SetJustifyV then p.prizeText:SetJustifyV("TOP") end
+
+  -- Professor Paleo's raise dialog (UI_FaireLevels.lua)
+  if TCF.UI.FaireRaiseDialog then p.dialog = TCF.UI.FaireRaiseDialog(v, p) end
 
   function p:Update()
     local f = TCF:FaireState()
@@ -803,20 +964,89 @@ local function buildAlbum(v, p)
       if n >= 2 then gilded = gilded + 1 end
       spares = spares + (f.spares[c.id] or 0)
     end
-    self.head:SetText(string.format("Album: %d of %d cards, %d Gilded, %d %s", have, #F.CARDS, gilded, spares, plural(spares, "Spare", "Spares")))
+    self.head:SetText(string.format("Album: %d of %d cards, %d Gilded, %s %s", have, #F.CARDS, gilded, C(spares), plural(spares, "Spare", "Spares")))
+    local cl = TCF:FaireCollectorLevel()
+    self.headLevel:SetText(cl > 0 and ("Collector Level |cffffd100" .. cl .. "|r") or "")
+    local anyReady = false
     for _, row in ipairs(self.decks) do
       local d = row.deck
-      for _, mc in ipairs(row.cards) do mc:Set(mc.card, f.album[mc.card.id] or 0, f.spares[mc.card.id] or 0) end
+      local lv = TCF:FaireDeckLevel(d.key)
+      for _, mc in ipairs(row.cards) do mc:Set(mc.card, f.album[mc.card.id] or 0, f.spares[mc.card.id] or 0, lv >= 2) end
       local n, g = TCF:FaireDeckCount(d.key), TCF:FaireDeckCount(d.key, true)
-      row.count:SetText(string.format("%d of %d cards\n|cffffcc40Gilded %d of %d|r", n, #d.cards, g, #d.cards))
-      local can, redeal = TCF:FaireCanTurnIn(d.key), TCF:FaireCanRedeal(d.key)
-      if f.decks[d.key] then
-        row.btn:SetText("Re-deal"); enable(row.btn, redeal)
-        row.status:SetText(redeal and "Spares ready" or (f.gilded[d.key] and "Gilded deck" or "Turned in"))
+      local can = TCF:FaireCanTurnIn(d.key)
+      row.ready = false
+      if lv > 0 then
+        local need = TCF:FaireRaiseNeeds(d.key)
+        local ed = TCF.FaireEdition(lv)
+        row.badge:Show()
+        row.badge.text:SetText("Lv " .. lv)
+        if row.badge.SetBackdropBorderColor then
+          local bc = lv >= 2 and GOLD or { 0.55, 0.5, 0.62 }
+          row.badge:SetBackdropBorderColor(bc[1], bc[2], bc[3], 1)
+        end
+        row.edition:SetText(ed and ed.name or "")
+        if ed and ed.final then row.edition:SetTextColor(0.75, 0.9, 1) else row.edition:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
+        row.count:ClearAllPoints(); row.count:SetPoint("TOPLEFT", 46, -47)
+        for i, mc in ipairs(row.cards) do
+          local dot = row.dots[i]
+          local ok = (f.spares[mc.card.id] or 0) >= 1
+          dot:SetShown(not need.eternal)
+          if ok then dot:SetVertexColor(0.25, 1, 0.3) else dot:SetVertexColor(0.3, 0.28, 0.36) end
+        end
+        if need.eternal then
+          row.count:SetText("|cffbfe6ffThe final edition|r")
+          row.btn:SetText("Eternal"); enable(row.btn, false)
+          row.status:SetText("|cffbfe6ffEternal deck|r")
+        else
+          local next = lv + 1 >= F.LEVEL_MAX and "Next: Eternal" or ("Next: Level " .. (lv + 1))
+          row.count:SetText(string.format("%s\n%s%d of %d Spares|r", next, need.ready and "|cff40ff40" or "|cffffffff", need.spares, #d.cards))
+          row.btn:SetText("Raise"); enable(row.btn, true)
+          if need.ready then
+            row.status:SetText("|cff40ff40Ready to raise|r")
+          else
+            row.status:SetText(missingText(need.missing) .. "\n" .. wildText(#need.missing, need.cost, need.afford))
+          end
+          row.ready = need.ready
+        end
       else
+        row.badge:Hide(); row.edition:SetText("")
+        for _, dot in ipairs(row.dots) do dot:Hide() end
+        row.count:ClearAllPoints(); row.count:SetPoint("TOPLEFT", 46, -27)
+        row.count:SetText(string.format("%d of %d cards\n|cffffcc40Gilded %d of %d|r", n, #d.cards, g, #d.cards))
         row.btn:SetText("Turn in"); enable(row.btn, can)
-        row.status:SetText(can and "Paleo is waiting" or string.format("%d to go", #d.cards - n))
+        row.status:SetText(can and "|cff40ff40Paleo is waiting|r" or string.format("%d to go", #d.cards - n))
+        row.ready = can
       end
+      row.glow:SetShown(row.ready)
+      if not row.ready and row.SetBackdropBorderColor then row:SetBackdropBorderColor(d.color[1], d.color[2], d.color[3], 0.8) end
+      if row.ready and lv > 0 then anyReady = true end
+    end
+    -- the raise moment for decks just raised (a raise made while the Album was closed plays when it opens)
+    if TCF.faireRaiseFx then
+      for _, row in ipairs(self.decks) do
+        if TCF.faireRaiseFx[row.deck.key] then
+          row.flipT = 0
+          row.float:SetText("Level " .. TCF:FaireDeckLevel(row.deck.key)); row.float:Show()
+        end
+      end
+      TCF.faireRaiseFx = nil
+    end
+    -- Collector Level
+    local turned = cl > 0
+    self.clNone:SetShown(not turned)
+    self.clLabel:SetShown(turned); self.clBar:SetShown(turned); self.clNext:SetShown(turned); self.raiseAll:SetShown(turned)
+    if turned then
+      self.clLabel:SetText("Collector Level " .. cl)
+      -- (the titles are all at a Deck Box's level, so the next Deck Box is the next thing to come)
+      local box, tAt = TCF:FaireCollectorNext(cl)
+      if box then
+        self.clBar:SetMinMaxValues(box - F.COLLECTOR_BOX_EVERY, box); self.clBar:SetValue(cl)
+        self.clNext:SetText(string.format(tAt == box and "a Deck Box and a title at %d" or "a Deck Box at %d", box))
+      else
+        self.clBar:SetMinMaxValues(0, 1); self.clBar:SetValue(1)
+        self.clNext:SetText("|cffbfe6ffEvery deck Eternal|r")
+      end
+      enable(self.raiseAll, anyReady)
     end
     local owned, carn = 0, 0
     for _, b in ipairs(self.prizes) do
@@ -824,7 +1054,48 @@ local function buildAlbum(v, p)
       b.icon:SetDesaturated(not got); b.icon:SetAlpha(got and 1 or 0.45)
       if got then owned = owned + 1; if b.prize.rarity == 4 then carn = carn + 1 end end
     end
-    self.prizeText:SetText(string.format("%d of %d. Darkmoon Carnival set %d of %d (title \"%s\").", owned, #self.prizes, carn, #F.CARNIVAL, F.CARNIVAL_TITLE))
+    self.prizeText:SetText(string.format("|cffffd100Faire prizes|r %d of %d\nCarnival set %d of %d", owned, #self.prizes, carn, #F.CARNIVAL))
+    if self.dialog and self.dialog:IsShown() then self.dialog:Update() end
+  end
+
+  -- what moves on the Album (the view's OnUpdate, only while it shows): a ready row's glow and border, and
+  -- the raise moment, the row's cards flipping one after another to their new frames and "Level N" rising
+  local FLIP, LAG, FLOAT = 0.32, 0.06, 1.3
+  function p:Animate(t, e)
+    for _, row in ipairs(self.decks) do
+      if row.ready then
+        local a = 0.5 + 0.5 * sin(t * 3.2)
+        row.glow:SetAlpha(0.35 + 0.45 * a)
+        if row.SetBackdropBorderColor then
+          local c = row.deck.color
+          row:SetBackdropBorderColor(c[1] + (GOLD[1] - c[1]) * a, c[2] + (GOLD[2] - c[2]) * a, c[3] + (GOLD[3] - c[3]) * a, 1)
+        end
+      end
+      if row.flipT >= 0 then
+        local ft = row.flipT + e
+        row.flipT = ft
+        local done = true
+        for i, mc in ipairs(row.cards) do
+          local q = (ft - (i - 1) * LAG) / FLIP
+          local w = ALBUM_CARD
+          if q > 0 and q < 1 then w = ALBUM_CARD * math.abs(math.cos(q * pi)); done = false
+          elseif q <= 0 then done = false end
+          if w < 1 then w = 1 end
+          mc:SetWidth(w)
+          local thin = w < ALBUM_CARD * 0.45
+          mc.icon:SetShown(not thin); mc.num:SetShown(not thin and mc.copies > 0)
+        end
+        local fq = ft / FLOAT
+        row.float:ClearAllPoints(); row.float:SetPoint("LEFT", row.badge, "RIGHT", 4, 6 * fq)
+        row.float:SetAlpha(fq < 0.6 and 1 or max(0, 1 - (fq - 0.6) / 0.4))
+        row.edition:SetAlpha(fq < 1 and 0 or 1)
+        if done and fq >= 1 then
+          row.flipT = -1
+          row.float:Hide(); row.edition:SetAlpha(1)
+          for _, mc in ipairs(row.cards) do mc:SetWidth(ALBUM_CARD); mc.icon:SetShown(true); mc.num:SetShown(mc.copies > 0) end
+        end
+      end
+    end
   end
   return p
 end
@@ -840,16 +1111,18 @@ local function buildCurios(v, p)
 
   -- Spares
   local sp = U.Panel(p, 536, 44, 0.85); sp:SetPoint("TOPLEFT", 12, -36)
-  p.spText = Text(sp, "GameFontHighlightSmall", nil, "LEFT"); p.spText:SetPoint("LEFT", 12, 0); p.spText:SetWidth(300)
+  p.spText = Text(sp, "GameFontHighlightSmall", nil, "LEFT"); p.spText:SetPoint("LEFT", 12, 0); p.spText:SetWidth(266)
   p.sellAll = Button(sp, "Trade all", 90, 22, function()
     local t, n = TCF:FaireSpareValue(0)
     if n < 1 then return end
     confirm(string.format("Trade all %d %s to Lhara for %d Faire Tokens?", n, plural(n, "Spare", "Spares"), t), function() TCF:FaireSellSpares(nil, nil, 0) end)
   end)
-  p.sellKeep = Button(sp, "Keep one each", 110, 22, function()
-    local t, n = TCF:FaireSpareValue(1)
+  -- (1.9.1) "keep what raises use": one Spare of each card whose deck Professor Paleo can still raise
+  p.sellKeep = Button(sp, "Keep what raises use", 150, 22, function()
+    local t, n = TCF:FaireSpareValue("raise")
     if n < 1 then return end
-    confirm(string.format("Trade %d %s to Lhara for %d Faire Tokens, keeping one of each card for re-deals?", n, plural(n, "Spare", "Spares"), t), function() TCF:FaireSellSpares(nil, nil, 1) end)
+    confirm(string.format("Trade %d %s to Lhara for %s Faire Tokens, keeping one of each card for Professor Paleo's raises?", n, plural(n, "Spare", "Spares"), C(t)),
+      function() TCF:FaireSellSpares(nil, nil, "raise") end)
   end)
   p.sellAll:SetPoint("RIGHT", -10, 0); p.sellKeep:SetPoint("RIGHT", p.sellAll, "LEFT", -6, 0)
   local spareRates = string.format("Lhara pays %d Faire Tokens for an Uncommon Spare, %d for a Rare, %d for an Eight and %d for an Ace.",
@@ -859,12 +1132,25 @@ local function buildCurios(v, p)
     tt:AddLine("Your Album and Gilded copies are never traded, only Spares.", 0.7, 0.7, 0.7, true)
   end)
   Tip(p.sellKeep, function(tt)
-    tt:AddLine("Trade Spares, keep one of each", 1, 0.82, 0); tt:AddLine(spareRates, 1, 1, 1, true)
-    tt:AddLine("Keeps one Spare of every card, so you can still re-deal a turned-in deck at Professor Paleo.", 0.88, 0.66, 1, true)
+    tt:AddLine("Trade Spares, keep what raises use", 1, 0.82, 0); tt:AddLine(spareRates, 1, 1, 1, true)
+    tt:AddLine("Keeps one Spare of every card, the one Professor Paleo's next raise of its deck takes. An Eternal deck's Spares are all traded.", 0.88, 0.66, 1, true)
   end)
 
-  -- cards you're missing
+  -- cards you're missing, or (1.9.1) Wild Cards for Professor Paleo's raises: while both have something, two
+  -- small tabs pick which one shows; with every card found, Wild Cards
   local mt = Text(p, "GameFontNormalSmall", "Cards you're missing", "LEFT"); mt:SetPoint("TOPLEFT", 14, -88)
+  p.missTitle = mt
+  p.section = nil
+  local function sectionTab(label, key, x)
+    local b = Button(p, label, 92, 18, function() p.section = key; p:Update(); TCF:PlaySound("click") end)
+    if b.SetNormalFontObject then b:SetNormalFontObject("GameFontNormalSmall"); b:SetHighlightFontObject("GameFontHighlightSmall") end
+    b:SetPoint("TOPLEFT", x, -85)
+    b.key = key
+    return b
+  end
+  p.secMissing = sectionTab("Missing cards", "missing", 14)
+  p.secWild = sectionTab("Wild Cards", "wild", 110)
+  if TCF.UI.FaireWildRows then p.wild = TCF.UI.FaireWildRows(v, p, -106) end
   p.page = 1
   p.pageText = Text(p, "GameFontDisableSmall", nil, "RIGHT"); p.pageText:SetPoint("TOPRIGHT", -70, -89)
   p.prev = Button(p, "<", 24, 18, function() p.page = max(1, p.page - 1); p:Update() end); p.prev:SetPoint("TOPRIGHT", -40, -86)
@@ -890,8 +1176,8 @@ local function buildCurios(v, p)
     Tip(mc, function(tt, s) cardTip(tt, s, "Click to buy it from Lhara.") end)
     p.missing[i] = mc
   end
-  p.noneMissing = Text(p, "GameFontDisableSmall", "You have every card. Spares and re-deals are on the Album page.", "LEFT")
-  p.noneMissing:SetPoint("TOPLEFT", 26, -112)
+  p.noneMissing = Text(p, "GameFontDisableSmall", "You have every card. Turn in a full deck at Professor Paleo's in the Album, then Lhara's Wild Cards help raise it.", "LEFT")
+  p.noneMissing:SetPoint("TOPLEFT", 26, -112); p.noneMissing:SetWidth(510)
 
   -- featured prizes you missed
   local pt = Text(p, "GameFontNormalSmall", "Featured prizes you missed", "LEFT"); pt:SetPoint("TOPLEFT", 14, -248)
@@ -966,17 +1252,29 @@ local function buildCurios(v, p)
     local f = TCF:FaireState()
     self.head:SetText(string.format("Lhara's Curios   %s |cffffffff%s|r Faire Tokens", icon(TOKEN), C(f.tokens)))
     local t1, n1 = TCF:FaireSpareValue(0)
-    local t2, n2 = TCF:FaireSpareValue(1)
-    self.spText:SetText(n1 > 0 and string.format("Spares: %d, worth %d Faire Tokens.\nKeeping one of each: %d for %d tokens.", n1, t1, n2, t2)
+    local t2, n2 = TCF:FaireSpareValue("raise")
+    self.spText:SetText(n1 > 0 and string.format("Spares: %s, worth %s Faire Tokens.\nTrade the rest, keeping what raises use: %s.", C(n1), C(t1), C(t2))
       or "No Spares yet. Your third copy of a card and on are Spares.")
     enable(self.sellAll, n1 > 0); enable(self.sellKeep, n2 > 0)
-    -- missing cards, paged
+    -- missing cards, paged, or Wild Cards
     local miss = {}
     for _, c in ipairs(F.CARDS) do if (f.album[c.id] or 0) == 0 then miss[#miss + 1] = c end end
+    local turned = TCF:FaireCollectorLevel() > 0
+    local both = #miss > 0 and turned and self.wild ~= nil
+    if not both then self.section = (#miss == 0 and turned and self.wild) and "wild" or "missing"
+    elseif self.section ~= "wild" and self.section ~= "missing" then self.section = "missing" end
+    local wildOn = self.section == "wild"
+    self.secMissing:SetShown(both); self.secWild:SetShown(both)
+    if both then
+      if wildOn then self.secWild:LockHighlight(); self.secMissing:UnlockHighlight() else self.secMissing:LockHighlight(); self.secWild:UnlockHighlight() end
+    end
+    self.missTitle:SetShown(not both)
+    self.missTitle:SetText(wildOn and "Wild Cards for Professor Paleo's raises" or "Cards you're missing")
+    if self.wild then self.wild:SetShown(wildOn); if wildOn then self.wild:Update() end end
     local pages = max(1, math.ceil(#miss / MISSING_PER_PAGE))
     self.page = min(max(1, self.page), pages)
     for i, mc in ipairs(self.missing) do
-      local c = miss[(self.page - 1) * MISSING_PER_PAGE + i]
+      local c = (not wildOn) and miss[(self.page - 1) * MISSING_PER_PAGE + i]
       if c then
         mc:Set(c, 0, 0)
         local price = F.CARD_PRICE[c.rarity]
@@ -986,9 +1284,9 @@ local function buildCurios(v, p)
         mc:Hide(); mc.card = nil; mc.price:Hide()
       end
     end
-    self.noneMissing:SetShown(#miss == 0)
-    self.pageText:SetText(#miss > 0 and string.format("%d missing, page %d of %d", #miss, self.page, pages) or "")
-    self.prev:SetShown(pages > 1); self.nextB:SetShown(pages > 1)
+    self.noneMissing:SetShown(#miss == 0 and not wildOn)
+    self.pageText:SetText((#miss > 0 and not wildOn) and string.format("%d missing, page %d of %d", #miss, self.page, pages) or "")
+    self.prev:SetShown(pages > 1 and not wildOn); self.nextB:SetShown(pages > 1 and not wildOn)
     enable(self.prev, self.page > 1); enable(self.nextB, self.page < pages)
     -- past featured prizes you don't have
     -- (the list is built once per update and priced by rarity, the same prices FairePrice asks)
@@ -1156,6 +1454,7 @@ function TCF.UI.FaireView(qp, win)
     self.t = t
     local tp = self.pages.table
     if self.view == "table" and tp.banner then tp.banner.legGlow:SetAlpha(0.45 + 0.3 * sin(t * 2.4)) end
+    if self.view == "album" then self.pages.album:Animate(t, e) end
     shimmer(self.minis, t)
   end)
   v:Hide()
@@ -1172,7 +1471,8 @@ end
 TCF.FaireHeaderGlow = needsGlow
 
 -- (1.9.1) what waits at the Faire, for the switch's glow: a Deck Box, a Ripe or Golden coffer, Sayge's
--- free Reading, 50 tickets or more (a Spread of Five), or a banner the Table hasn't shown.
+-- free Reading, 50 tickets or more (a Spread of Five), a banner the Table hasn't shown, or a deck Professor
+-- Paleo can take or raise (its Spares alone, no Wild Cards).
 -- Returns true while anything does, and the list of what, in words (quick: only the true or false, with no
 -- words made, for the switch's refresh).
 local waitingList = {}
@@ -1180,8 +1480,12 @@ function TCF:FaireWaiting(quick)
   local f = self:FaireState()
   if quick then
     local c, g = self:FaireCoffer()
-    return f.deckBoxes > 0 or (c and g >= 2) or self:FaireReadingReady()
-      or f.tickets >= F.SPREAD * F.TICKETS_PER_DRAW or self:FaireBannerNew() or false
+    if f.deckBoxes > 0 or (c and g >= 2) or self:FaireReadingReady()
+      or f.tickets >= F.SPREAD * F.TICKETS_PER_DRAW or self:FaireBannerNew() then return true end
+    for _, d in ipairs(F.DECKS) do
+      if self:FaireCanTurnIn(d.key) or self:FaireRaiseReady(d.key) then return true end
+    end
+    return false
   end
   local list = waitingList
   for i = #list, 1, -1 do list[i] = nil end
@@ -1195,6 +1499,14 @@ function TCF:FaireWaiting(quick)
     list[#list + 1] = string.format("%s, enough for a Spread of Five", tickets(f.tickets))
   end
   if self:FaireBannerNew() then list[#list + 1] = string.format("A new banner: %s", self:FaireBanner().legendary.name) end
+  for _, d in ipairs(F.DECKS) do
+    if self:FaireCanTurnIn(d.key) then
+      list[#list + 1] = string.format("Professor Paleo can take your %s deck in the Album", d.name)
+    elseif self:FaireRaiseReady(d.key) then
+      local lv = self:FaireDeckLevel(d.key) + 1
+      list[#list + 1] = string.format("Professor Paleo can raise your %s deck to %s in the Album", d.name, lv >= F.LEVEL_MAX and "Eternal" or ("Level " .. lv))
+    end
+  end
   return #list > 0, list
 end
 

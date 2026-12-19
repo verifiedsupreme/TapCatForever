@@ -415,6 +415,27 @@ function TCF.UI.TicketBooth(p, win)
   end
   Tip(old, oldTip); Tip(oc, oldTip)
 
+  ------------------------------------------------ (1.9.1) Professor Paleo: Collector Level and what he can do now
+  local pc2 = card(p, 12, -256, 536, 46)
+  p.paleoCard = pc2
+  local pi_ = pc2:CreateTexture(nil, "ARTWORK"); pi_:SetSize(30, 30); pi_:SetPoint("LEFT", 10, 0)
+  p.paleoIcon = pi_
+  local pt = Text(pc2, "GameFontNormal", "Professor Paleo", "LEFT"); pt:SetPoint("TOPLEFT", 50, -8)
+  p.paleoLevel = Text(pc2, "GameFontHighlightSmall", nil, "LEFT"); p.paleoLevel:SetPoint("LEFT", pt, "RIGHT", 10, 0); p.paleoLevel:SetWidth(200)
+  p.paleoText = Text(pc2, "GameFontHighlightSmall", nil, "LEFT"); p.paleoText:SetPoint("TOPLEFT", 50, -26); p.paleoText:SetWidth(366)
+  if p.paleoText.SetWordWrap then p.paleoText:SetWordWrap(false) end
+  p.paleoBtn = Button(pc2, "Album", 100, 22, function()
+    if p.paleoRaise then TCF:FaireOpenRaise(p.paleoRaise) else TCF:ShowFaire("album") end
+    TCF:PlaySound("click")
+  end)
+  p.paleoBtn:SetPoint("RIGHT", -10, 0)
+  local function paleoTip(tt)
+    tt:AddLine("Professor Thaddeus Paleo", 1, 0.82, 0)
+    tt:AddLine("Turn in a full deck once, then Paleo raises it a level for one Spare of each of its 8 cards: a Heroic Cache, TapCoins and Faire Tokens each time. Lhara's Wild Cards stand in for missing Spares.", 1, 1, 1, true)
+    if TCF.FaireCollectorTip then tt:AddLine(" "); TCF.FaireCollectorTip(tt) end
+  end
+  Tip(pc2, paleoTip); Tip(p.paleoBtn, paleoTip)
+
   p.foot = Text(p, "GameFontDisableSmall", "Prize Tickets also come from your daily quests, the weekly quest and Weekly Commissions on the Quests side.", "LEFT")
   p.foot:SetPoint("TOPLEFT", 14, -318); p.foot:SetWidth(532)
   if p.foot.SetJustifyV then p.foot:SetJustifyV("TOP") end
@@ -489,8 +510,12 @@ function TCF.UI.TicketBooth(p, win)
     local oldN = TCF:FaireOldPouches()
     oc:SetShown(oldN > 0)
     if oldN > 0 then old:SetText(string.format("Old pouches (%s)", TCF.Commas(oldN))) end
-    -- the footnote follows the last card shown
-    self.foot:ClearAllPoints(); self.foot:SetPoint("TOPLEFT", 14, oldN > 0 and -318 or -260)
+    -- (1.9.1) Professor Paleo under the cards; the footnote follows the last card shown (with the old pouches
+    -- there too, there is no room for it)
+    self:UpdatePaleo()
+    pc2:ClearAllPoints(); pc2:SetPoint("TOPLEFT", 12, oldN > 0 and -312 or -256)
+    self.foot:SetShown(oldN == 0)
+    self.foot:ClearAllPoints(); self.foot:SetPoint("TOPLEFT", 14, -310)
     -- what happened while the Booth was closed plays now
     if TCF.faireCofferFx then
       local e = TCF.faireCofferFx
@@ -510,6 +535,48 @@ function TCF.UI.TicketBooth(p, win)
       local k = TCF.fairePunchFx
       TCF.fairePunchFx = nil
       if holes[k] then holes[k].popT = 0 end
+    end
+  end
+
+  -- Professor Paleo's line: a deck to turn in or to raise, else the next raise and what it is missing
+  function p:UpdatePaleo()
+    local cl = TCF:FaireCollectorLevel()
+    self.paleoLevel:SetText(cl > 0 and string.format("Collector Level |cffffd100%d|r", cl) or "")
+    self.paleoRaise = nil
+    local ready, turn, best, bestN
+    for _, d in ipairs(F.DECKS) do
+      if TCF:FaireCanTurnIn(d.key) then turn = turn or d
+      elseif TCF:FaireRaiseReady(d.key) then ready = ready or d
+      elseif TCF:FaireDeckLevel(d.key) > 0 then
+        local n = TCF:FaireRaiseNeeds(d.key)
+        if not n.why and (not bestN or n.cost < bestN.cost) then best, bestN = d, n end
+      end
+    end
+    local icon = (turn or ready or best or F.DECKS[1]).emblem
+    self.paleoIcon:SetTexture(TCF.Icon(icon))
+    self.paleoIcon:SetDesaturated(not (turn or ready))
+    if turn then
+      self.paleoText:SetText(string.format("|cff40ff40Your %s deck is ready to turn in.|r", turn.name))
+      self.paleoBtn:SetText("Album")
+    elseif ready then
+      local to = TCF:FaireDeckLevel(ready.key) + 1
+      self.paleoText:SetText(string.format("|cff40ff40Paleo can raise your %s deck to %s.|r", ready.name, to >= F.LEVEL_MAX and "Eternal" or ("Level " .. to)))
+      self.paleoBtn:SetText("Raise"); self.paleoRaise = ready.key
+    elseif best then
+      local m = #bestN.missing
+      local what = (TCF.FaireMissingText and TCF.FaireMissingText(bestN.missing) or "Missing Spares"):gsub("^Missing", "missing")
+      self.paleoText:SetText(string.format("%s to Level %d: %s, %s for %s tokens.", best.name, bestN.level + 1,
+        what, m == 1 and "a Wild Card" or (m .. " Wild Cards"), TCF.Commas(bestN.cost)))
+      self.paleoBtn:SetText("Album")
+    elseif cl > 0 then
+      self.paleoText:SetText("|cffbfe6ffEvery deck you turned in is Eternal.|r")
+      self.paleoBtn:SetText("Album")
+    else
+      local have = 0
+      local f = TCF:FaireState()
+      for _, c in ipairs(F.CARDS) do if (f.album[c.id] or 0) > 0 then have = have + 1 end end
+      self.paleoText:SetText(string.format("Turn in a full deck for a Heroic Cache, %s TapCoins and a title. Album: %d of %d cards.", TCF.Commas(F.TURNIN_COINS), have, #F.CARDS))
+      self.paleoBtn:SetText("Album")
     end
   end
 

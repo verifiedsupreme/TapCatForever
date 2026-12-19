@@ -228,12 +228,17 @@ def check(seed, load_addon):
       ck(f.decks[deck.key], "turned in")
       for _, c in ipairs(deck.cards) do f.spares[c.id] = 1; f.album[c.id] = 2 end
       v:Update()
-      ck(row.btn.text == "Re-deal" and row.btn.on, "then it can be re-dealt")
+      -- (1.9.1) the re-deal is Professor Paleo's raise: Raise opens his dialog, and its button raises the deck
+      ck(row.btn.text == "Raise" and row.btn.on and row.status.text:find("Ready to raise", 1, true), "then it can be raised")
       local tk = f.tokens
       click(row.btn)
-      ck(f.tokens == tk + F.REDEAL_TOKENS and next(f.spares) == nil, "re-dealt for one Spare of each card")
+      local dlg = ap.dialog
+      ck(dlg:IsShown() and dlg.key == deck.key and dlg.go.on and dlg.go.text == "Raise", "Raise opens Paleo's dialog")
+      click(dlg.go)
+      ck(f.tokens == tk + T.FaireLevelTokens(2) and next(f.spares) == nil and T:FaireDeckLevel(deck.key) == 2, "raised for one Spare of each card")
+      ck(not dlg:IsShown(), "the dialog closes")
       v:Update()
-      ck(not row.btn.on, "no Spares, no re-deal")
+      ck(row.btn.on and not row.ready and row.status.text:find("Missing 8 cards", 1, true), "no Spares: the row says what is missing and the Wild Cards' cost")
       for _, mc in ipairs(row.cards) do ck(mc.gilded, "Gilded cards show their foil: " .. mc.card.id) end
 
       -- Lhara's Curios
@@ -261,7 +266,7 @@ def check(seed, load_addon):
       ck(cp.sellAll.on and cp.sellKeep.on, "Spares can be traded")
       tk = f.tokens
       click(cp.sellKeep)
-      ck(f.spares[c1.id] == 1 and f.spares[c2.id] == 1 and f.tokens == tk + 2 * F.SPARE_TOKENS[c1.rarity], "trade Spares, keep one of each")
+      ck(f.spares[c1.id] == 1 and f.spares[c2.id] == 1 and f.tokens == tk + 2 * F.SPARE_TOKENS[c1.rarity], "trade Spares, keep what raises use (one of each)")
       v:Update()
       ck(not cp.sellKeep.on and cp.sellAll.on, "nothing more to trade while keeping one")
       click(cp.sellAll)
