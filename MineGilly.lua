@@ -171,7 +171,7 @@ function MN.GivesLines(T, sv)
       TCF.Commas(MN.Layer(L).top), TCF.Commas(due)) or "The first time your account reaches a layer."
   end
   n = n + 1; line(n, "TapCoins", coins)
-  n = n + 1; line(n, "Trade Gold", "Gilly buys every good you dig, for a few seconds of this cat's income each, so they are worth more as your business grows. Deeper goods sell for more.")
+  n = n + 1; line(n, "Trade Gold", "Gilly buys every good you dig, for a few seconds of this cat's income each, so they are worth more as your business grows. Deeper goods sell for more. Trade Gold builds your camp, makes your upgrades and hires diggers who dig while you are away.")
   n = n + 1; line(n, "Your professions", "Recipes that take mine goods wear a pick badge in your crafting lists: Sharpening Stones, Potting Soil, Earthworm Bait, mineral dyes and more. Mining cats swing 10% faster here.")
   n = n + 1; line(n, "Quests and orders", "Daily quests, Weekly Commissions and guild work orders ask for mine goods once your camp can make them. Gilly keeps what they need when you sell all leftovers.")
   n = n + 1; line(n, "Your camp and town", (MN.TownLine and MN.TownLine(sv) or "") .. " Decor, pick finishes and the Claim Journal's curios are for looks.")
