@@ -334,7 +334,8 @@ def check(seed, load_addon):
       -- (the first row of that layer in the cat's column: the borders are wavy)
       ck(tinL and tinL > 1 and v.mark.c == m.c and m.claim:LayerAt(v.mark.r, m.c) == tinL and m.claim:LayerAt(v.mark.r - 1, m.c) ~= tinL
         and math.abs(v.mark.r - MN.Layer(tinL).top) <= 12, "Show me points down to the layer: " .. tostring(tinL) .. " row " .. tostring(v.mark and v.mark.r))
-      ck(v.markUI.lab1:GetText():find("starts at row", 1, true) and v.markUI.lab2:GetText():find("rows down", 1, true), "its label: " .. tostring(v.markUI.lab1:GetText()))
+      ck(v.markUI.lab1:GetText():find("starts at row " .. T.Commas(v.mark.r), 1, true) and v.markUI.lab2:GetText():find("rows down", 1, true),
+        "its label names the row the ring is on (" .. tostring(v.mark.r) .. "): " .. tostring(v.markUI.lab1:GetText()))
       local tr = v.mark.r
       m.claim:SetDug(tr, m.c, true); m:Teleport(tr, m.c); run(0.2)
       ck(v.mark == nil, "and the mark goes once the cat is there: " .. tostring(m.claim:LayerAt(m.r, m.c)))

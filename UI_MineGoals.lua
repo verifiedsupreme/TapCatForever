@@ -558,8 +558,14 @@ local function showGood(key, s)
   for r = row - 12 * step, row + 12 * step, step do
     if r >= 0 and m.claim:LayerAt(r, m.c) == target then row = r; break end
   end
-  markCell(row, m.c, string.format("%s starts at row %s", MN.LayerTitle(target), TCF.Commas(lay.top)),
-    string.format("%s is found in %s. Dig down along the dots.", name, MN.WhereName(target)), s)
+  -- (M5 review) the label names the row the ring is on
+  if target > L then
+    markCell(row, m.c, string.format("%s starts at row %s", MN.LayerTitle(target), TCF.Commas(row)),
+      string.format("%s is found in %s. Dig down along the dots.", name, MN.WhereName(target)), s)
+  else
+    markCell(row, m.c, string.format("%s ends at row %s", MN.LayerTitle(target), TCF.Commas(row)),
+      string.format("%s is found in %s. Head up along the dots.", name, MN.WhereName(target)), s)
+  end
   v.mark.layer = target
   return true
 end
