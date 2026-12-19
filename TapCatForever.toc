@@ -135,8 +135,8 @@ Provisions.lua
 BossPrep.lua
 UI_Companions.lua
 UI_CompanionTreats.lua
-FaireData.lua
 UI_FaireNight.lua
+FaireData.lua
 Faire.lua
 FairePouches.lua
 UI_FairePouches.lua

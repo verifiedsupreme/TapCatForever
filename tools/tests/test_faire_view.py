@@ -1,14 +1,15 @@
-# 1.8.0: the Faire view (UI_Faire.lua). Sayge's table on the Quests tab's Darkmoon Faire side (1.9.1: under the
-# Quests / Darkmoon Faire switch; the switch itself, the way back and the Ticket Booth are test_faire_sides.py), opened
-# from the switch or the header's ticket: the banner, the draw buttons, "Deal for", Sayge's Promise (the pity meter),
-# Dark Fortunes, the Odds page, the Album with Professor Paleo, Lhara's Curios and the History. Checked here:
-# it builds and opens both ways and closes when you leave the Quests tab; every page draws on a new, a full
-# and a broken save; the Odds page shows the very numbers the deck rolls; the pity bars follow the counters;
-# every button does what it says and spends what it says; the header ticket glows at 50 tickets and for a
-# banner the Table hasn't shown; the view's one OnUpdate makes no garbage; the Compendium's Darkmoon page and
-# the "Open the Faire" button on Silas's offer; the layout (the Compendium row fits, Lhara pages every missed prize,
-# "Deal for" packs its icons, compact mode shows the view); and the text rules (no exclamation marks, no em dashes) on
-# every label and tooltip line.
+# 1.8.0: the Faire view (UI_Faire.lua). Sayge's table on the Quests tab's Darkmoon Faire side (1.9.1: the switch
+# itself, the way back and the Ticket Booth are test_faire_sides.py; the Cozy Night Fair look and where everything
+# moved are test_faire_night.py), opened from the switch or the header's ticket: the star prize, the one Deal
+# button, Sayge's Reading and Deck Box orbs, the class bubble's picker ("Deal for" and Dark Fortunes), Sayge's
+# Promise (the lantern meter), the Odds popup, the Album with Professor Paleo, Lhara's Curios and the History.
+# Checked here: it builds and opens both ways and closes when you leave the Quests tab; every page and popup
+# draws on a new, a full and a broken save; the Odds popup shows the very numbers the deck rolls; the lanterns
+# follow the counters; every button does what it says and spends what it says; the header ticket glows at 50
+# tickets and for a banner the Table hasn't shown; the view's one OnUpdate makes no garbage; the Compendium's
+# Darkmoon page and the "Open the Faire" button on Silas's offer; the layout (the Compendium row fits, Lhara pages
+# every missed prize, the picker packs its cats, compact mode shows the view); and the text rules (no exclamation
+# marks, no em dashes) on every label and tooltip line.
 import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -62,7 +63,7 @@ def check(seed, load_addon):
       click(win.faireSwitch.faire)
       local qt
       for i, n in ipairs(win.tabNames) do if n == "Quests" then qt = i end end
-      ck(v:IsShown() and win.faireOn and win.tab == qt and v.view == "booth", "the switch opens the Faire on the Ticket Booth")
+      ck(v:IsShown() and win.faireOn and win.tab == qt and v.view == "table", "the switch opens the Faire on Sayge's Table")
       win:SelectTab(1); win:RefreshLight()
       ck(not v:IsShown() and not win.faireOn, "leaving the Quests tab closes the view")
       click(win.faireButton)
@@ -71,13 +72,20 @@ def check(seed, load_addon):
       click(win.faireSwitch.quests)
       ck(not v:IsShown() and not win.faireOn, "the switch's Quests half goes back to the Quests side")
       T:ShowFaire("odds")
-      ck(v:IsShown() and v.view == "odds" and v.pages.odds:IsShown() and not v.pages.table:IsShown(), "ShowFaire opens a chosen page")
-      ck(T.db.ui.faireView == "odds", "the last page is remembered")
+      ck(v:IsShown() and v.view == "odds" and v.tab == "table" and v.pages.odds:IsShown() and v.pages.table:IsShown() and not v.pages.booth:IsShown(),
+        "ShowFaire opens a popup over its page")
+      ck(not v.nav:IsShown() and v.pages.odds.popup:IsShown(), "a popup covers the bottom bar")
+      click(v.pages.odds.popup.close)
+      ck(v.view == "table" and not v.pages.odds:IsShown() and v.nav:IsShown(), "its close button goes back to the page")
+      T:ShowFaire("album")
+      ck(T.db.ui.faireView == "album", "the last page is remembered")
+      T:ShowFaire("history")
+      ck(T.db.ui.faireView == "album", "a popup is never remembered, only its page")
       for _, b in ipairs(v.tabs) do click(b); ck(v.view == b.key and v.pages[b.key]:IsShown(), "the " .. b.key .. " tab") end
       click(v.tabs[1])
-      ck(v.tabs[1].key == "booth" and T.db.ui.faireView == nil, "the Ticket Booth is the first page, the default, and isn't stored")
+      ck(v.tabs[1].key == "table" and T.db.ui.faireView == nil, "Sayge's Table is the first page, the default, and isn't stored")
       click(v.tabs[2])
-      ck(T.db.ui.faireView == "table", "the Table is stored")
+      ck(T.db.ui.faireView == "booth", "the Ticket Booth is stored")
 
       -- every page on a new save, a full one and a broken one
       local function all(label)
@@ -93,7 +101,7 @@ def check(seed, load_addon):
       ck(T:FaireState().bannerSeen == nil, "a broken bannerSeen is cleaned")
       v.view = nil
       T:HideFaire(); T:ShowFaire()
-      ck(v.view == "booth" and T.db.ui.faireView == nil, "a broken stored page opens the Ticket Booth")
+      ck(v.view == "table" and T.db.ui.faireView == nil, "a broken stored page opens Sayge's Table")
       all("broken save")
       T.db.faire = nil
       f = T:FaireState()
@@ -121,7 +129,7 @@ def check(seed, load_addon):
         end
       end
       ck(op.rows[1].r == 5 and op.rows[5].r == 1, "Legendary first")
-      ck(op.rules.text:find("no hidden bonus", 1, true), "a Spread has no hidden bonus, and the page says so")
+      ck(op.rules.text:find("no hidden bonus", 1, true), "a deal of many cards has no hidden bonus, and the page says so")
       ck(tipOf(op.rulesHot):find("no hidden bonus", 1, true), "in the tooltip on the page's title (1.9.1)")
       -- the tooltip reads the long-run line with GetText (a real FontString has no .text field)
       do
@@ -133,80 +141,120 @@ def check(seed, load_addon):
         ck(tip:find("the long-run line, read with GetText", 1, true), "the Odds tooltip shows the long-run line: " .. tip)
       end
 
-      -- Sayge's Promise: the bars follow the counters
-      f.pity.l, f.pity.e, f.pity.r = 85, 12, 4
+      -- Sayge's Promise: 10 lanterns for the nearest guarantee (Epic or better, or a Legendary once that is nearer)
       v:SetView("table")
-      local bars = v.pages.table.pity.bars
-      ck(bars[1].value == 85 and bars[1].max == F.LEG_HARD and bars[2].value == 12 and bars[2].max == F.EPIC_HARD and bars[3].value == 4 and bars[3].max == F.RARE_EVERY, "the pity bars match the counters")
-      ck(bars[1].txt.text:find("85 of " .. F.LEG_HARD, 1, true) and bars[1].txt.text:find(T.FairePct(T:FaireOdds().odds[5]), 1, true), "the Legendary bar shows the next draw's chance")
-      ck(v.pages.table.pity.line.text == T:FaireOdds().line, "the pity line is the deck's")
+      local m = v.pages.table.pity
+      f.pity.l, f.pity.e, f.pity.r = 0, 12, 4
+      v:Update()
+      ck(m.key == "e" and m.lit == 4 and m.label.text == "Epic or better within " .. (F.EPIC_HARD - 12) .. " cards", "12 of 30 toward an Epic: 4 lanterns: " .. tostring(m.label.text))
+      f.pity.l, f.pity.e = 85, 12
+      v:Update()
+      ck(m.key == "l" and m.lit == math.floor(85 / F.LEG_HARD * 10) and m.label.text == "A Legendary within " .. (F.LEG_HARD - 85) .. " cards", "a Legendary nearer than an Epic: " .. tostring(m.label.text))
+      f.pity.l, f.pity.e = 0, F.EPIC_HARD - 1
+      v:Update()
+      ck(m.lit == 9 and m.label.text == "Epic or better on your next card", "the last card before a sure Epic: " .. tostring(m.label.text))
+      ck(m.line.text == T:FaireOdds().line, "the Promise's line is the deck's")
+      local mt = tipOf(m.help)
+      ck(mt:find("Legendary: 0 of " .. F.LEG_HARD, 1, true) and mt:find("Epic or better: " .. (F.EPIC_HARD - 1), 1, true) and mt:find("Rare or better: 4 of " .. F.RARE_EVERY, 1, true)
+        and mt:find(T.FairePct(T:FaireOdds().odds[5]), 1, true), "the ? has all three counts and the next card's odds: " .. mt)
+      click(m.help)
+      ck(v.view == "odds", "the ? opens the odds")
+      v:SetView("table")
       f.pity.l, f.pity.e, f.pity.r = 0, 0, 0
 
-      -- the draw buttons spend what they say
+      -- one Deal button: it deals every card the tickets cover (up to 100 a click) and spends what it says
       local d = v.pages.table.draws
+      local deal = d.deal
       local cost = F.TICKETS_PER_DRAW
-      f.tickets = F.SPREAD * cost - 1
-      v:Update()
-      ck(d.btn.one.on and not d.btn.spread.on and d.btn.all.on, "one draw on, the Spread off with 49 tickets")
       -- (a card can pay tickets back, so what was spent is read from the stats)
       local draws0, sp0 = f.stats.draws, f.stats.spent
-      click(d.btn.one)
-      ck(f.stats.spent == sp0 + cost and f.stats.draws == draws0 + 1, "a single draw costs " .. cost)
-      f.tickets = F.SPREAD * cost
+      f.tickets = 5 * cost - 1
       v:Update()
-      ck(d.btn.spread.on, "the Spread is on with 50")
-      click(d.btn.spread)
-      ck(f.stats.spent == sp0 + cost + F.SPREAD * cost and f.stats.draws == draws0 + 1 + F.SPREAD, "a Spread costs " .. F.SPREAD * cost)
+      ck(deal.on and deal.text == "Deal 4 cards" and deal.sub.text == "40 tickets", "49 tickets: Deal 4 cards: " .. tostring(deal.text) .. " / " .. tostring(deal.sub.text))
+      click(deal)
+      ck(f.stats.spent == sp0 + 4 * cost and f.stats.draws == draws0 + 4, "the Deal button deals all 4")
       f.tickets = 0
       v:Update()
-      ck(not d.btn.one.on and not d.btn.spread.on and not d.btn.all.on, "no tickets, no draws")
+      ck(not deal.on and deal.text == "10 tickets for a card", "no tickets: the button is grey and says what a card costs")
       local h0 = #f.history
-      click(d.btn.one)
-      ck(f.tickets == 0 and #f.history == h0, "a draw without tickets does nothing")
-      f.tickets = 3 * cost
+      click(deal)
+      ck(f.tickets == 0 and #f.history == h0, "a deal without tickets does nothing")
+      f.tickets = cost - 1
+      v:Update()
+      ck(not deal.on and deal.sub.text == "You have 9", "9 tickets: still grey: " .. tostring(deal.sub.text))
+      f.tickets = cost
+      v:Update()
+      ck(deal.on and deal.text == "Deal 1 card" and deal.sub.text == "10 tickets", "10 tickets: one card")
       sp0 = f.stats.spent
-      click(d.btn.all)
-      ck(f.stats.spent == sp0 + 3 * cost and f.stats.draws == draws0 + 1 + F.SPREAD + 3, "Deal everything with 3 draws' worth")
+      click(deal)
+      ck(f.stats.spent == sp0 + cost and f.stats.draws == draws0 + 5, "one card for 10")
       local big = math.min(F.DEAL_MAX, 20)
       f.tickets = big * cost + 7
       local spent0 = f.stats.spent
-      click(d.btn.all)
-      ck(f.stats.spent == spent0 + big * cost and f.stats.draws == draws0 + 4 + F.SPREAD + big, "Deal everything deals all the tickets cover")
-      -- the Reading, once a day
       v:Update()
-      ck(d.btn.reading.on and d.cap.reading.text == "Free today", "the Reading is ready")
+      ck(deal.text == "Deal " .. big .. " cards" and deal.sub.text == T.Commas(big * cost) .. " tickets", "20 cards' worth: " .. tostring(deal.text))
+      click(deal)
+      ck(f.stats.spent == spent0 + big * cost and f.stats.draws == draws0 + 5 + big and f.tickets == 7 + (f.tickets - 7), "the Deal deals all the tickets cover")
+      f.tickets = (F.DEAL_MAX + 30) * cost
+      v:Update()
+      ck(deal.text == "Deal " .. F.DEAL_MAX .. " cards" and deal.sub.text == T.Commas(F.DEAL_MAX * cost) .. " tickets", "at most 100 a click: " .. tostring(deal.text))
+      local d0 = f.stats.draws
+      spent0 = f.stats.spent
+      click(deal)
+      ck(f.stats.draws == d0 + F.DEAL_MAX and f.stats.spent == spent0 + F.DEAL_MAX * cost, "100 cards dealt")
+      local rf = T.FaireRevealFrame
+      if rf and rf.shown then rf:SkipToEnd(); rf:Hide() end
+      f.tickets = 0
+      -- the Reading, once a day: a glowing gift orb only while it is ready
+      v:Update()
+      ck(d.reading:IsShown() and d.reading.label.text == "Free Reading", "the Reading is ready: its orb shows")
       local n0 = f.stats.draws
-      click(d.btn.reading)
+      spent0 = f.stats.spent
+      click(d.reading)
+      if rf and rf.shown then rf:SkipToEnd(); rf:Hide() end
       v:Update()
-      ck(f.stats.draws == n0 + 1 and f.stats.spent == spent0 + big * cost and not d.btn.reading.on and d.cap.reading.text == "Back tomorrow", "the Reading is free, once")
-      click(d.btn.reading)
+      ck(f.stats.draws == n0 + 1 and f.stats.spent == spent0 and not d.reading:IsShown(), "the Reading is free, once, and its orb goes")
+      T:FaireReading()
       ck(f.stats.draws == n0 + 1, "no second Reading today")
       T:TestBoost("newday")
       v:Update()
-      ck(d.btn.reading.on, "the Reading is back after the daily reset")
-      -- Deck Boxes
+      ck(d.reading:IsShown(), "the Reading is back after the daily reset")
+      -- Deck Boxes: a teal orb with the count, only while one waits
       f.deckBoxes = 2
       v:Update()
-      ck(d.btn.box.on and d.cap.box.text == "2 waiting", "a Deck Box waits")
-      click(d.btn.box)
+      ck(d.box:IsShown() and d.box.badge:IsShown() and d.box.badge.text.text == "2", "two Deck Boxes wait: the orb and its badge")
+      click(d.box)
       ck(f.deckBoxes == 1 and f.history[#f.history].r >= 4, "a Deck Box opens, Epic or better")
       f.deckBoxes = 0
       v:Update()
-      ck(not d.btn.box.on, "no Deck Box, no button")
+      ck(not d.box:IsShown(), "no Deck Box, no orb")
 
-      -- Deal for
+      -- Deal for: the class bubble opens the picker with your cats and the chosen cat's Dark Fortunes
+      ck(v.classBubble.name.text == "Mage", "the class bubble names the cat you deal for")
+      click(v.classBubble)
+      ck(v.picker:IsShown(), "the class bubble opens the picker")
       local warrior
       for _, b in ipairs(v.dealBtns) do if b.class == "WARRIOR" then warrior = b end end
       ck(warrior and warrior:IsShown(), "the Warrior cat can be dealt for")
       for _, b in ipairs(v.dealBtns) do if not T.db.classData[b.class] then ck(not b:IsShown(), "no icon for a cat you don't have: " .. b.class) end end
       click(warrior)
       ck(T:FaireDealFor() == "WARRIOR" and warrior.sel.shown, "Deal for: the Warrior")
-      ck(v.pages.table.fortunes.title.text:find("Warrior", 1, true), "Dark Fortunes follow the chosen cat")
+      ck(v.pages.table.fortunes.title.text:find("Warrior", 1, true) and v.classBubble.name.text == "Warrior", "Dark Fortunes and the bubble follow the chosen cat")
+      ck(tipOf(v.classBubble):find("Warrior", 1, true), "the bubble's tooltip names the cat")
       for _, b in ipairs(v.dealBtns) do if b.class == "MAGE" then click(b) end end
       ck(T:FaireDealFor() == "MAGE" and f.dealFor == nil, "back to the Mage")
+      click(v.picker.close)
+      ck(not v.picker:IsShown(), "the picker closes")
+      click(v.classBubble); v:SetView("album")
+      ck(not v.picker:IsShown(), "and closes when the page changes")
+      v:SetView("table")
 
-      -- History: newest first, in pages
-      v:SetView("history")
+      -- History: the Album's Lately strip, newest first, and See all opens the full list in pages
+      v:SetView("album")
+      local la = v.pages.album.lately
+      ck(la.tiles[1].res == f.history[#f.history] and la.tiles[12].res == f.history[#f.history - 11], "Lately: the newest card first, 12 of them")
+      click(la.all)
+      ck(v.view == "history" and v.tab == "album", "See all opens the History over the Album")
       local hp = v.pages.history
       ck(#f.history > 14, "enough history to page")
       ck(hp.rows[1].text.text == T:FaireResultText(f.history[#f.history]), "the newest draw is first")
@@ -216,7 +264,8 @@ def check(seed, load_addon):
       ck(hp.page == 1, "the mouse wheel pages back")
       ck(hp.head.text:find(T.Commas(f.stats.draws) .. " draws", 1, true), "History counts your draws")
 
-      -- the Album and Professor Paleo
+      -- the Album and Professor Paleo (the deals above left Spares: they start over here)
+      for k in pairs(f.spares) do f.spares[k] = nil end
       v:SetView("album")
       local ap = v.pages.album
       local deck = F.DECKS[1]
@@ -229,7 +278,7 @@ def check(seed, load_addon):
       for _, c in ipairs(deck.cards) do f.spares[c.id] = 1; f.album[c.id] = 2 end
       v:Update()
       -- (1.9.1) the re-deal is Professor Paleo's raise: Raise opens his dialog, and its button raises the deck
-      ck(row.btn.text == "Raise" and row.btn.on and row.status.text:find("Ready to raise", 1, true), "then it can be raised")
+      ck(row.btn.text == "Raise to 2" and row.btn.on and row.ready and not row.fill:IsShown(), "then it can be raised: " .. tostring(row.btn.text))
       local tk = f.tokens
       click(row.btn)
       local dlg = ap.dialog
@@ -238,7 +287,7 @@ def check(seed, load_addon):
       ck(f.tokens == tk + T.FaireLevelTokens(2) and next(f.spares) == nil and T:FaireDeckLevel(deck.key) == 2, "raised for one Spare of each card")
       ck(not dlg:IsShown(), "the dialog closes")
       v:Update()
-      ck(row.btn.on and not row.ready and row.status.text:find("Missing 8 cards", 1, true), "no Spares: the row says what is missing and the Wild Cards' cost")
+      ck(not row.btn:IsShown() and not row.ready and row.status.text == "8 spares short" and row.fill:IsShown() and row.fill.text:find("Fill for", 1, true), "no Spares: the row says how many and the Wild Cards' cost: " .. tostring(row.fill.text))
       for _, mc in ipairs(row.cards) do ck(mc.gilded, "Gilded cards show their foil: " .. mc.card.id) end
 
       -- Lhara's Curios
@@ -260,6 +309,7 @@ def check(seed, load_addon):
       click(cp.backs[1])
       ck(f.back == cp.backs[1].back.key and f.tokens == tk - F.BACK_PRICE, "an owned back is used for free")
       local c1, c2 = F.CARDS[1], F.CARDS[2]
+      for k in pairs(f.spares) do f.spares[k] = nil end
       f.album[c1.id], f.album[c2.id] = 2, 2
       f.spares[c1.id], f.spares[c2.id] = 3, 1
       v:Update()
@@ -304,9 +354,9 @@ def check(seed, load_addon):
       T:TestBoost("fairebanner")
       hb:Update()
       ck(hb.glowing and T:FaireBannerNew(), "a new banner makes the ticket glow")
-      T:ShowFaire("odds")
+      T:ShowFaire("booth")
       hb:Update()
-      ck(hb.glowing, "the Odds page doesn't count as seeing the banner")
+      ck(hb.glowing, "the Ticket Booth doesn't count as seeing the banner")
       T:ShowFaire("table")
       hb:Update()
       ck(not hb.glowing and not T:FaireBannerNew(), "the Table shows the banner, and the glow stops")
@@ -322,7 +372,9 @@ def check(seed, load_addon):
       local bn = T:FaireBanner()
       local ban = v.pages.table.banner
       ck(ban.legName.text and ban.legName.text:find(bn.legendary.name, 1, true), "the banner shows the featured Legendary")
-      ck(ban.foot.text:find("New banner in", 1, true), "the banner says when it changes")
+      ck(ban.foot.text:find("New prizes in", 1, true), "the star prize says when it changes")
+      ck(ban.ep[1].prize == bn.epics[1] and ban.ep[2].prize == bn.epics[2], "and shows the two featured Epics")
+      ck(tipOf(ban.hot):find("Next banner", 1, true), "the next banner is in its tooltip")
       return table.concat(fails, "\n")
     ''')
     if r:
@@ -465,22 +517,20 @@ def check(seed, load_addon):
       ck(T.window.faireView:IsShown() and T.window.faireView.view == "album", "and opens the Album")
       T:HideFaire()
 
-      -- "Deal for": the cats you have sit together at the right, the label next to the leftmost
+      -- the picker's cats: the ones you have sit together from the left, no gaps
       local win = T.window
       local v = win.faireView
       for _, b in ipairs(v.dealBtns) do record(b) end
-      record(v.dealLabel)
       local allCats = T.db.classData
       T.db.classData = { WARRIOR = allCats.WARRIOR, MAGE = allCats.MAGE }
-      v:UpdateTop()
+      v.picker:Update()
       T.db.classData = allCats
-      local xs, left = {}, nil
-      for i = #v.dealBtns, 1, -1 do
+      local xs = {}
+      for i = 1, #v.dealBtns do
         local b = v.dealBtns[i]
-        if b:IsShown() then xs[#xs + 1] = b.pt and b.pt[2]; left = b end
+        if b:IsShown() then xs[#xs + 1] = b.pt and b.pt[2] end
       end
-      ck(#xs == 2 and xs[1] == -12 and xs[2] == -34, "two cats, two icons side by side: " .. table.concat(xs, ","))
-      ck(v.dealLabel.pt and v.dealLabel.pt[2] == left and v.dealLabel:IsShown(), "Deal for sits next to the leftmost icon")
+      ck(#xs == 2 and xs[1] == 16 and xs[2] == 50, "two cats, two icons side by side: " .. table.concat(xs, ","))
 
       -- Lhara's missed prizes: every one the rotation can leave behind can be reached and bought
       local saved = {}
@@ -590,7 +640,7 @@ def check(seed, load_addon):
 
     # the source: no exclamation marks or em dashes in the Faire's files, and the new art is a power of two
     for name in ("UI_Faire.lua", "Faire.lua", "FaireData.lua", "FairePouches.lua", "FaireBounties.lua",
-                 "UI_FairePouches.lua", "UI_FaireBounties.lua", "FaireReveal.lua"):
+                 "UI_FairePouches.lua", "UI_FaireBounties.lua", "FaireReveal.lua", "UI_FaireNight.lua"):
         src = open(os.path.join(ROOT, name), encoding="utf-8").read()
         ck("!" not in src.replace("~=", "") and "—" not in src and "–" not in src, name + ": no exclamation marks or dashes")
     notes = open(os.path.join(ROOT, "notes", "1.7.17", "faire.md"), encoding="utf-8").read()
@@ -607,7 +657,7 @@ def check(seed, load_addon):
             ck(w & (w - 1) == 0 and h & (h - 1) == 0, "%s is a power of two: %dx%d" % (name, w, h))
 
     assert not fails, "faire view section:\n  " + "\n  ".join(fails)
-    print("faire view section (opens from the switch and the header ticket, closes off the tab, every page on new, full and"
-          " broken saves, the Odds page is the deck's odds, the pity bars, draw buttons, the Reading, Deck Boxes, Deal for,"
-          " History, Paleo, Lhara, the ticket's glow, the Compendium page, Silas's link, garbage %s, text sweep %s):"
-          " all checks passed" % (garbage, sweep))
+    print("faire view section (opens from the switch and the header ticket, closes off the tab, every page and popup on new,"
+          " full and broken saves, the Odds popup is the deck's odds, the lanterns, the one Deal button, the Reading and Deck Box"
+          " orbs, the class picker, Lately and History, Paleo, Lhara, the ticket's glow, the Compendium page, Silas's link,"
+          " garbage %s, text sweep %s): all checks passed" % (garbage, sweep))

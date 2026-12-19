@@ -23,6 +23,7 @@ local function enable(b, on)
   on = on and true or false
   b.on = on
   if b.SetEnabled then b:SetEnabled(on) end
+  if b.parts then TCF.UI.Night.Enable(b, on) end
 end
 
 -- what Paleo says as you raise a deck to Level `to`
@@ -46,10 +47,10 @@ function TCF.UI.FaireRaiseDialog(v, p)
   local U = TCF.UI
   local Text, Button, Tip = U.Text, U.Button, U.Tip
   local MiniCard = U.FaireMiniCard
-  local dlg = U.Panel(p, 536, 362, 0.98)
+  local N = TCF.UI.Night
+  local dlg = N.Plush(p, 536, 362, { glow = GOLD, glowA = 0.2 })
   dlg:SetPoint("TOPLEFT", 12, -2)
   if dlg.SetFrameLevel and p.GetFrameLevel then pcall(dlg.SetFrameLevel, dlg, (p:GetFrameLevel() or 1) + 30) end
-  if dlg.SetBackdropBorderColor then dlg:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 1) end
   dlg:EnableMouse(true)
   dlg:Hide()
 
@@ -93,9 +94,9 @@ function TCF.UI.FaireRaiseDialog(v, p)
   div2:SetSize(508, 1); div2:SetPoint("TOPLEFT", 14, -326)
   if dlg.foot.SetJustifyV then dlg.foot:SetJustifyV("TOP") end
 
-  dlg.close = Button(dlg, "Not now", 80, 24, function() dlg:Hide(); TCF:PlaySound("click") end)
-  dlg.close:SetPoint("BOTTOMRIGHT", -14, 10)
-  dlg.go = Button(dlg, "Raise", 196, 24, function()
+  dlg.close = N.Button(dlg, "Not now", 88, 26, "plum", function() dlg:Hide(); TCF:PlaySound("click") end, 12)
+  dlg.close:SetPoint("BOTTOMRIGHT", -14, 8)
+  dlg.go = N.Button(dlg, "Raise", 206, 30, "amber", function()
     local key = dlg.key
     if not key then return end
     local res, why = TCF:FaireRaise(key, true)
@@ -228,10 +229,8 @@ function TCF.UI.FaireWildRows(v, p, y)
     r.name = Text(r, "GameFontNormal", nil, "LEFT"); r.name:SetPoint("LEFT", 34, 0); r.name:SetWidth(126)
     r.need = Text(r, "GameFontHighlightSmall", nil, "LEFT"); r.need:SetPoint("LEFT", 162, 0); r.need:SetWidth(290)
     if r.need.SetWordWrap then r.need:SetWordWrap(false) end
-    r.btn = Button(r, "Raise", 70, 20, function() TCF:FaireOpenRaise(d.key) end)
+    r.btn = TCF.UI.Night.Button(r, "Raise", 70, 22, "plum", function() TCF:FaireOpenRaise(d.key) end, 11)
     r.btn:SetPoint("RIGHT", -6, 0)
-    if r.btn.SetNormalFontObject then r.btn:SetNormalFontObject("GameFontNormalSmall"); r.btn:SetHighlightFontObject("GameFontHighlightSmall")
-      if r.btn.SetDisabledFontObject then r.btn:SetDisabledFontObject("GameFontDisableSmall") end end
     r:EnableMouse(true)
     Tip(r, function(tt) wildTip(tt, d) end)
     Tip(r.btn, function(tt)

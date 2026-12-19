@@ -2,6 +2,7 @@
 # of the Quests tab, on both sides: "Quests" (with how many are ready) and "Darkmoon Faire" (with your tickets).
 # The Faire side sits under the switch. Checked here:
 # - the switch: built on the page itself (not on either side), always shown, the side you are on lit, its labels
+#   (1.9.1: a toggle pill at the top left; the Quests half has a badge for quests ready to hand in)
 # - the way there and back: the switch's halves, the Quests tab (text tab, compact round button, compact menu),
 #   the header ticket (a second click goes back), closing the window, leaving the tab, the weekly picker closing
 #   when you switch sides, the compact menu's label, the Compendium's and Silas's ways into the Faire, and a
@@ -119,32 +120,32 @@ def check(seed, load_addon):
       local f = T:FaireState()
       f.tickets = 137
       sw:Update()
-      ck(sw.faire.label.text:find("Darkmoon Faire", 1, true) and sw.faire.label.text:find("137", 1, true), "the Faire half: its name and your tickets: " .. tostring(sw.faire.label.text))
-      ck(sw.quests.label.text == "Quests", "no ready quests, no count: " .. tostring(sw.quests.label.text))
+      ck(sw.faire.label.text == "Darkmoon Faire" and sw.quests.label.text == "Quests", "the halves' names: " .. tostring(sw.faire.label.text))
+      ck(not sw.quests.badge:IsShown(), "no ready quests, no badge")
       local q = T.db.quests.daily[1]
       q.base = T.QUEST_COUNTERS[q.counter](T.db) - q.goal; q.char, q.others = nil, nil
       sw:Update()
-      ck(sw.quests.label.text:find("1 ready", 1, true), "a quest ready to hand in: " .. tostring(sw.quests.label.text))
-      f.tickets = 12345
-      sw:Update()
-      ck(sw.faire.label.text:find(T.FormatBig(12345), 1, true), "big ticket counts are short")
+      ck(sw.quests.badge:IsShown() and sw.quests.badge.text.text == "1", "a quest ready to hand in: a badge")
       f.tickets = 0
       click(sw.faire)
       ck(side() == "faire" and sw:IsShown() and sw.faire.lit and not sw.quests.lit, "the Faire half opens the Faire side, and the switch stays")
-      ck(v.view == "booth" and v.pages.booth:IsShown(), "on the Ticket Booth first")
+      ck(v.view == "table" and v.pages.table:IsShown(), "on Sayge's Table first")
+      -- (1.9.1) the night fills the page and the switch sits over its top left, beside the two counters
       local pt = v._pts[1]
-      ck(pt and pt[1] == "TOPLEFT" and pt[3] < -(sw._h + 4) + 1, "the Faire side starts under the switch")
+      ck(pt and pt[1] == "TOPLEFT" and pt[2] == 0 and pt[3] == 0, "the Faire side fills the page")
+      local sp = sw._pts[1]
+      ck(sp and sp[1] == "TOPLEFT" and (sw._w or 0) <= 250 and v.ticketPill._pts[1][2] >= sp[2] + sw._w, "the switch is a pill at the top left, the counters beside it")
       click(sw.faire)
       ck(side() == "faire", "the lit half again does nothing")
       click(sw.quests)
       ck(side() == "quests" and sw.quests.lit, "the Quests half goes back")
       local qtip, ftip = tipOf(sw.quests), tipOf(sw.faire)
       ck(qtip:find("daily quests", 1, true) and ftip:find("Darkmoon Faire", 1, true), "the halves' tooltips")
-      -- the sub tabs: the Ticket Booth first, no Bounties button
+      -- (1.9.1) the bottom bar: three pages, Sayge's Table first
       local keys = {}
       for _, b in ipairs(v.tabs) do keys[#keys + 1] = b.key end
-      ck(table.concat(keys, ",") == "booth,table,odds,album,curios,history", "the sub tabs: " .. table.concat(keys, ","))
-      ck(v.tabs[1].text == "Ticket Booth" and v.backBtn == nil, "Ticket Booth first, no Bounties button")
+      ck(table.concat(keys, ",") == "table,booth,album", "the bottom bar: " .. table.concat(keys, ","))
+      ck(v.tabs[1].label.text == "Sayge's Table" and v.backBtn == nil, "Sayge's Table first")
     ''', "switch")
 
     # ---------------------------------------------------------------- the way there and back
@@ -294,18 +295,17 @@ def check(seed, load_addon):
       f.deckBoxes, f.tickets = 2, 500
       local _, list = T:FaireWaiting()
       ck(#list == 2 and glowing(), "two things wait")
-      -- a glowing Faire half keeps its purple fill and gold words (not washed out); a quiet one is dim
+      -- a glowing Faire half has gold words; a quiet one lavender (the lit pill is the side you are on)
       do
         local fh = sw.faire
-        local tc, bc
-        local L, B = fh.label.SetTextColor, fh.bg.SetColorTexture
+        local tc
+        local L = fh.label.SetTextColor
         fh.label.SetTextColor = function(_, r, g, b) tc = { r, g, b } end
-        fh.bg.SetColorTexture = function(_, r, g, b) bc = { r, g, b } end
         sw:Update()
-        ck(tc and tc[1] == 1 and tc[2] == 0.82 and bc and bc[3] >= 0.4 and bc[3] > bc[1], "a glowing Faire half is purple with gold words")
+        ck(tc and tc[1] == 1 and tc[2] > 0.8 and tc[3] < 0.6 and not fh.lamp:IsShown(), "a glowing Faire half has gold words")
         nothingWaits(); sw:Update()
-        ck(tc and tc[1] < 0.7 and bc and bc[3] < 0.25, "a quiet Faire half on the Quests side is dim")
-        fh.label.SetTextColor, fh.bg.SetColorTexture = L, B
+        ck(tc and tc[1] < 0.8 and tc[3] > 0.8, "a quiet Faire half on the Quests side is lavender")
+        fh.label.SetTextColor = L
         f.deckBoxes, f.tickets = 2, 500
         sw:Update()
       end
@@ -380,7 +380,7 @@ def check(seed, load_addon):
       nothingWaits()
       local bp = v.pages.booth
       T:ShowFaire("booth")
-      ck(bp:IsShown() and bp.purseCard and bp.cofferCard and bp.punchCard and bp.jarCard and bp.oldCard, "the Booth's cards")
+      ck(bp:IsShown() and bp.purseCard and bp.cofferCard and bp.punchCard and bp.jarCard and bp.oldCard and bp.curiosCard, "the Booth's stalls")
       ck(v.pages.table.foot == nil and v.pages.table.old == nil, "the Ticket Jar line and the old pouches left Sayge's Table")
       -- the coffer and its Open button
       f.coffer = nil; v:Update()
@@ -520,7 +520,7 @@ def check(seed, load_addon):
             -- what can be seen: text, a texture with a picture or a colour, a button, a bar, a panel
             -- (plain frames that only hold others or catch the mouse are left out)
             local hasText = o._region == "FontString" and o.text and o.text ~= ""
-            local seen = hasText or (o._region == "Texture" and (o.tex or o._color)) or o._backdrop
+            local seen = hasText or (o._region == "Texture" and (o.tex or o._color)) or o._backdrop or o.night
               or o._kind == "Button" or o._kind == "StatusBar" or o._kind == "CheckButton"
             if seen then
               n = n + 1
@@ -528,7 +528,7 @@ def check(seed, load_addon):
               if b < -PH + EDGE - 0.5 then out[#out + 1] = string.format("%s: something ends %.0f px below the page (%s %s)", label, -PH + EDGE - b, tostring(o._region or o._kind), plain(o.text or ""):sub(1, 40)) end
               if o._region ~= "FontString" and (l < EDGE - 0.5 or r > PW - EDGE + 0.5) then out[#out + 1] = string.format("%s: something reaches past the page's side (%.0f to %.0f)", label, l, r) end
               if o._region == "FontString" and o._w and (l < EDGE - 0.5 or l + o._w > PW - EDGE + 0.5) then out[#out + 1] = string.format("%s: a text runs past the page's side: %s", label, plain(o.text):sub(1, 40)) end
-              if o._backdrop and o._parent == root then panels[#panels + 1] = { o, l, b, r, t } end
+              if (o._backdrop or o.night) and o._parent == root then panels[#panels + 1] = { o, l, b, r, t } end
             end
           end
         end
@@ -597,8 +597,9 @@ def check(seed, load_addon):
       local _, r3B = rect(win.questRows[3])
       local _, _, _, wT = rect(win.questRows[4])
       ck(headT < swB and plT < r3B and wT < plB, "the Quests side runs top to bottom without overlaps")
-      local vl, vb, vr, vt = rect(v)
-      ck(vt <= swB, "the Faire side starts under the switch")
+      -- (1.9.1) the Faire side's pages start under the switch (the view itself fills the page, under it)
+      local _, _, _, tt = rect(v.pages.table)
+      ck(tt <= swB, "the Faire side's pages start under the switch")
       for _, c in ipairs(counts) do if c < 5 then out[#out + 1] = "a sweep found too little to check: " .. c end end
       for _, m in ipairs(out) do fails[#fails + 1] = m end
       _fitCount = #counts

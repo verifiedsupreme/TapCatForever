@@ -400,59 +400,55 @@ def check(seed, load_addon):
         local ap = v.pages.album
         v:Update()
         local rows = ap.decks
-        ck(rows[1].badge.shown and rows[1].badge.text.text == "Lv 4" and rows[1].edition.text == "Gilded", layout .. ": the level badge and edition: " .. tostring(rows[1].badge.text.text))
-        ck(rows[1].status.text:find("Missing the Ace", 1, true) and rows[1].status.text:find("780", 1, true), layout .. ": what is missing and its Wild Card: " .. rows[1].status.text)
-        ck(rows[2].status.text:find("Ready to raise", 1, true) and rows[2].ready and rows[2].glow.shown, layout .. ": a ready row says so and glows")
-        ck(rows[3].status.text:find("Missing 3 cards", 1, true) and rows[3].status.text:find("1,023", 1, true), layout .. ": three missing and their cost with commas: " .. rows[3].status.text)
+        -- (1.9.1) the night Album: the level on a little moon, "N spares short" and "Fill for N" (the Wild Cards'
+        -- tokens), or "Raise to N" glowing while the Spares are there
+        ck(rows[1].badge.shown and rows[1].badge.text.text == "4" and rows[1].edition.text:find("Level 4", 1, true) and rows[1].edition.text:find("Gilded", 1, true), layout .. ": the level badge and edition: " .. tostring(rows[1].badge.text.text) .. " " .. tostring(rows[1].edition.text))
+        ck(rows[1].status.text == "1 spare short" and rows[1].fill.shown and rows[1].fill.text:find("780", 1, true) and not rows[1].btn.shown, layout .. ": what is missing and its Wild Card: " .. rows[1].status.text .. " " .. tostring(rows[1].fill.text))
+        ck(rows[2].btn.text == "Raise to 8" and rows[2].btn.on and rows[2].ready and rows[2].glow.shown and not rows[2].fill.shown, layout .. ": a ready row says so and glows")
+        ck(rows[3].status.text == "3 spares short" and rows[3].fill.text:find("1,023", 1, true), layout .. ": three missing and their cost with commas: " .. rows[3].status.text .. " " .. tostring(rows[3].fill.text))
         ck(not rows[1].ready and not rows[1].glow.shown, layout .. ": a row with something missing doesn't glow")
         local dots = 0
-        for i, d in ipairs(rows[1].dots) do
-          ck(d.shown, "a dot under every card")
-          if d._vc and d._vc[2] > 0.9 then dots = dots + 1 end
-        end
+        for i, d in ipairs(rows[1].dots) do if d.shown then dots = dots + 1 end end
+        ck(dots == 7 and not rows[1].dots[8].shown, layout .. ": a glow behind each card whose Spare is ready: " .. dots)
         for _, mc in ipairs(rows[1].cards) do ck(mc.gilded, layout .. ": a raised deck's cards have Gilded frames") end
-        ck(ap.headLevel.text:find("26", 1, true) and ap.clLabel.text == "Collector Level 26" and ap.clNext.text == "a Deck Box at 30", layout .. ": Collector Level 26: " .. tostring(ap.clNext.text))
+        ck(tostring(ap.headPanel.moonN.text) == "26" and ap.clLabel.text == "Collector Level 26" and ap.clNext.text == "Deck Box at 30", layout .. ": Collector Level 26: " .. tostring(ap.clNext.text))
         ck(ap.raiseAll.on and ap.raiseAll.shown, layout .. ": Raise all ready is on")
         for _, row in ipairs(rows) do
-          for line in (row.status.text .. "\n"):gmatch("([^\n]*)\n") do note("Album status", 104, line) end
-          for line in (row.count.text .. "\n"):gmatch("([^\n]*)\n") do note("Album count", 98, line) end
-          note("Album edition", 58, row.edition.text)
-          note("Album button", 70, row.btn.text, 12)
+          note("Album status", 146, row.status.text, 11)
+          note("Album count", 104, row.count.text)
+          note("Album edition", 104, row.edition.text, 11)
+          note("Album button", 112, row.btn.text, 13)
+          note("Album fill", 90, row.fill.text, 11)
         end
-        note("Album head", 360, ap.head.text, 12)
-        note("Collector next", 176, ap.clNext.text)
+        note("Album head", 300, ap.head.text, 17)
+        note("Collector next", 126, ap.clNext.text)
         -- before a title: "a Deck Box and a title at 100" fits too; a 5 digit Wild Card cost fits the status column
         local lv0 = { f.levels.beasts, f.levels.elementals, f.levels.portals, f.levels.warlords }
         f.levels.beasts, f.levels.elementals, f.levels.portals, f.levels.warlords = 99, 44, 2, 2
         local sp0 = {}
         for _, c in ipairs(F.DECK_BY_KEY.beasts.cards) do sp0[c.id] = f.spares[c.id]; f.spares[c.id] = nil end
         v:Update()
-        ck(ap.clNext.text == "a Deck Box and a title at 150", layout .. ": a title next: " .. ap.clNext.text)
-        note("Collector next", 176, ap.clNext.text)
+        ck(ap.clNext.text == "Box and title at 150", layout .. ": a title next: " .. ap.clNext.text)
+        note("Collector next", 126, ap.clNext.text)
         f.levels.beasts, f.levels.elementals = 90, 2; v:Update()
-        ck(ap.clNext.text == "a Deck Box and a title at 100", layout .. ": the title at 100 next: " .. ap.clNext.text)
-        note("Collector next", 176, ap.clNext.text)
+        ck(ap.clNext.text == "Box and title at 100", layout .. ": the title at 100 next: " .. ap.clNext.text)
+        note("Collector next", 126, ap.clNext.text)
         f.levels.beasts = 99; v:Update()
-        ck(rows[1].status.text:find("Missing 8 cards\n", 1, true) and rows[1].status.text:find("tokens", 1, true), layout .. ": eight missing at Level 99: " .. rows[1].status.text)
-        for line in (rows[1].status.text .. "\n"):gmatch("([^\n]*)\n") do note("Album status (5 digits)", 104, line) end
+        ck(rows[1].status.text == "8 spares short" and rows[1].fill.text:find("%d,%d%d%d"), layout .. ": eight missing at Level 99: " .. rows[1].status.text .. " " .. rows[1].fill.text)
+        note("Album fill (5 digits)", 90, rows[1].fill.text, 11)
         for _, c in ipairs(F.DECK_BY_KEY.beasts.cards) do f.spares[c.id] = sp0[c.id] end
         f.levels.beasts, f.levels.elementals, f.levels.portals, f.levels.warlords = lv0[1], lv0[2], lv0[3], lv0[4]
         v:Update()
-        note("Raise all", 100, "Raise all ready")
-        for line in (ap.prizeText.text .. "\n"):gmatch("([^\n]*)\n") do note("prizes", 120, line) end
-        -- the strip: commas, and clear of "Deal for"
-        ck(v.purse.text:find("12,345", 1, true) and v.purse.text:find("23,480", 1, true), layout .. ": the strip has commas: " .. v.purse.text)
-        note("strip", v.purseRoom, v.purse.text, 12)
-        f.tickets, f.tokens = 120, 85
+        note("Raise all", 70, "Raise all", 12)
+        for line in (ap.prizeText.text .. "\n"):gmatch("([^\n]*)\n") do note("prizes", 104, line) end
+        -- (1.9.1) the two counters at the top: commas
+        ck(v.ticketPill.value.text == "12,345" and v.tokenPill.value.text == "23,480", layout .. ": the counters have commas: " .. v.ticketPill.value.text .. " " .. v.tokenPill.value.text)
+        f.tickets, f.tokens = 999999, 999999
         v:Update()
-        ck(v.purse.text:find("Prize Tickets", 1, true) and v.purse.text:find("Faire Tokens", 1, true), layout .. ": small counts keep the long words: " .. v.purse.text)
-        note("strip", v.purseRoom, v.purse.text, 12)
-        f.tickets, f.tokens = 99999, 99999
-        v:Update()
-        note("strip", v.purseRoom, v.purse.text, 12)
-        f.tokens = 23480
-        -- the raise dialog, with Wild Cards
-        click(rows[3].btn)
+        note("ticket counter", 92, v.ticketPill.value.text, 15); note("token counter", 94, v.tokenPill.value.text, 15)
+        f.tickets, f.tokens = 12345, 23480
+        -- the raise dialog, with Wild Cards: Fill opens it
+        click(rows[3].fill)
         local dlg = ap.dialog
         ck(dlg:IsShown() and dlg.key == "portals" and dlg.go.text == "Raise with 3 Wild Cards" and dlg.go.on, layout .. ": the dialog with three Wild Cards: " .. tostring(dlg.go.text))
         ck(dlg.head.text == "Raise Portals: Level 2 to Level 3", layout .. ": " .. dlg.head.text)
@@ -495,7 +491,7 @@ def check(seed, load_addon):
         mc8.SetWidth = function(s, w) lastW, minW = w, math.min(minW, w); return sw(s, w) end
         for _ = 1, 120 do v.scripts.OnUpdate(v, 0.02) end
         mc8.SetWidth = sw
-        ck(rows[3].flipT == -1 and not rows[3].float.shown and lastW == 32 and minW < 4, layout .. ": the cards flip and end back in place: " .. tostring(rows[3].flipT) .. " " .. tostring(lastW) .. " " .. tostring(minW))
+        ck(rows[3].flipT == -1 and not rows[3].float.shown and lastW == 22 and minW < 4, layout .. ": the cards flip and end back in place: " .. tostring(rows[3].flipT) .. " " .. tostring(lastW) .. " " .. tostring(minW))
         -- leaving the Album mid-flip ends the moment
         f.spares.portals_6, f.spares.portals_8, f.spares.portals_a = 1, 1, 1
         T:FaireRaise("portals"); v:Update()
@@ -531,22 +527,15 @@ def check(seed, load_addon):
         click(cp.secWild)
         ck(cp.section == "wild" and cp.wild.shown and not cp.missing[1].shown, layout .. ": the Wild Cards tab")
         f.album.warlords_2 = 2
-        -- the Ticket Booth
+        -- (1.9.1) the Ticket Booth has no Professor Paleo card any more (his raises are on the Album's rows), and
+        -- Lhara's stall opens her shop
         T:ShowFaire("booth")
         local bp = v.pages.booth
-        ck(bp.paleoCard.shown and bp.paleoLevel.text:find("Collector Level", 1, true), layout .. ": the Booth's Professor Paleo card")
-        note("Booth Paleo", 366, bp.paleoText.text)
-        spareAll(f, 0)
-        bp:Update()
-        ck(bp.paleoText.text:find("to Level", 1, true) and bp.paleoText.text:find("tokens", 1, true), layout .. ": the next raise and its Wild Cards: " .. bp.paleoText.text)
-        note("Booth Paleo", 366, bp.paleoText.text)
+        ck(bp.paleoCard == nil and bp.curiosCard and bp.curiosCard.shown, layout .. ": the Booth has Lhara's stall and no Paleo card")
+        click(bp.shop)
+        ck(v.view == "curios" and v.tab == "booth" and v.pages.curios:IsShown(), layout .. ": Lhara's stall opens her shop over the Booth")
+        T:ShowFaire("booth")
         spareAll(f, 1)
-        bp:Update()
-        ck(bp.paleoText.text:find("Paleo can raise your", 1, true) and bp.paleoBtn.text == "Raise", layout .. ": a ready deck: " .. bp.paleoText.text)
-        note("Booth Paleo", 366, bp.paleoText.text)
-        click(bp.paleoBtn)
-        ck(v.view == "album" and ap.dialog:IsShown(), layout .. ": the Booth's Raise opens the dialog")
-        ap.dialog:Hide()
         -- the switch's glow and what waits
         T:HideFaire()
         local any, list = T:FaireWaiting()
@@ -616,7 +605,7 @@ def check(seed, load_addon):
         scan(tipOf(row.btn), "row tooltip"); scan(row.status.text, "row"); scan(row.count.text, "row"); scan(row.edition.text, "row")
         for _, mc in ipairs(row.cards) do scan(tipOf(mc), "card tooltip") end
       end
-      ck(ap.decks[3].edition.text == "Eternal" and ap.decks[3].btn.text == "Eternal" and not ap.decks[3].btn.on, "an Eternal deck's row")
+      ck(ap.decks[3].edition.text:find("Eternal", 1, true) and ap.decks[3].btn.text == "Eternal" and not ap.decks[3].btn.on, "an Eternal deck's row")
       scan(tipOf(ap.raiseAll), "Raise all"); scan(ap.clNext.text, "collector")
       T:FaireOpenRaise("beasts")
       scan(ap.dialog.quote.text, "dialog"); scan(ap.dialog.foot.text, "dialog"); scan(tipOf(ap.dialog.go), "dialog")
@@ -627,7 +616,7 @@ def check(seed, load_addon):
       local cp = v.pages.curios
       scan(tipOf(cp.sellKeep), "keep"); for _, r in ipairs(cp.wild.rows) do scan(r.need.text, "wild"); scan(tipOf(r), "wild") end
       T:ShowFaire("booth")
-      scan(v.pages.booth.paleoText.text, "booth"); scan(tipOf(v.pages.booth.paleoCard), "booth")
+      scan(v.pages.booth.curiosLine.text, "booth"); scan(tipOf(v.pages.booth.curiosCard), "booth")
       for _, b in ipairs(bad) do ck(false, b) end
       -- the boosts and the daily reset
       local keys = {}
