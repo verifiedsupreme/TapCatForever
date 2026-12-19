@@ -497,6 +497,46 @@ def check(seed, load_addon):
                 assert "Workshop" not in s, name + ": Workshop is Workshop.lua's name: " + s
                 if name != "MineGoals.lua":
                     assert "Smelter" not in s, name + ": the player never sees Smelter: " + s
+    # a mine saved by the released 1.9.0 code that opened the burrow's chest and has no Clay Furnace
+    # (tools/tests/make_mine_190_chest_save.py): First steps start with the chest ticked (it never comes back), and finish
+    fx = open(os.path.join(ROOT, "tools", "tests", "fixtures", "mine_190_chest_save.lua"), encoding="utf-8").read()
+    C = load_addon(login=False)
+    C.execute("math.randomseed(%d)" % seed)
+    C.execute("_fx = assert(loadstring(%r))()" % fx)
+    C.execute("TapCatForeverDB = { mine = _fx.mine }")
+    C.execute('_fire("ADDON_LOADED", "TapCatForever"); _fire("PLAYER_LOGIN")')
+    r3 = C.execute(r'''
+      local T = TapCatForever
+      local MN = T.MINE
+      local fails = {}
+      local function ck(c, m) if not c then fails[#fails + 1] = m end end
+      T.db.ui.testMode = true
+      local mats = T:ProfState().mats
+      for k, n in pairs(_fx.mats) do mats[k] = n end
+      local sv = T:MineState()
+      local m = T:Miner()
+      local f = MN.FirstState(sv)
+      ck(sv.stats.chests == 1 and sv.camp.smelter == 0, "the 1.9.0 save: the chest opened, no Clay Furnace")
+      ck(MN.FirstActive(sv) and not f.old, "First steps start")
+      ck(f.chest and MN.FirstCheck(T, sv, 3), "the burrow's chest, opened in 1.9.0, is ticked")
+      ck(MN.FirstDone(T, sv) == 2, "two of six done (it dug, and opened the chest): " .. MN.FirstDone(T, sv))
+      -- the rest, and they end
+      m:Emit("drop", m.r, m.c, "mn_copper", 5)
+      m:Emit("place", m.r, m.c, "candle")
+      local coins0 = T.db.coins or 0
+      m:Teleport(8, MN.MOUTH_COL); m:GoUp()
+      local lv = MN.CAMP_BY_KEY.smelter.levels[1]
+      for k, n in pairs(lv.cost) do mats[k] = n end
+      local _, done = T:MineHandIn(lv.pkey)
+      ck(done and f.done and (T.db.coins or 0) == coins0 + 1000, "First steps end with the Clay Furnace: " .. ((T.db.coins or 0) - coins0))
+      local _, _, kind = MN.GoalSteps(T, sv)
+      ck(kind == "pick", "and the goal card moves on to the Miner's Pick: " .. tostring(kind))
+      -- First steps again: the chest that never comes back is ticked again
+      ck(T:TestBoost("minefirstagain") and MN.FirstState(sv).chest == true and MN.FirstCheck(T, sv, 3), "First steps again keep the opened chest ticked")
+      if #fails > 0 then return table.concat(fails, "\n") end
+      return "ok"
+    ''')
+    assert r3 == "ok", "mine goals, a 1.9.0 mine with the burrow's chest opened:\n" + str(r3)
     print("mine goals (First steps and their TapCoins once, older mines, the save; the goal as steps; the goal card; Show me never moving the cat; "
           "All goals and the compact goal line; How it works once; the tool row's names; Below in the readout; every good's tooltip; "
           "the Pick Ladder's extras; no frames, no garbage; plain text): all checks passed")

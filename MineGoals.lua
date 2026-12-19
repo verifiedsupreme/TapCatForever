@@ -33,6 +33,26 @@ MN.FIRST = {
 MN.FIRST_BY_KEY = {}
 for i, c in ipairs(MN.FIRST) do c.i = i; MN.FIRST_BY_KEY[c.key] = c end
 
+-- (M5 review) whether the kobold burrow's chest cell was dug (and so opened): the chest is once per world, so a mine
+-- that opened it before First steps began (a 1.9.0 save, or First steps started again) counts it. Reads the one
+-- chunk string from the save, and only again when that string changes.
+local chestStr, chestYes = false, false
+function MN.BurrowChestDug(sv)
+  if type(sv) ~= "table" or type(sv.dug) ~= "table" then return false end
+  local lm = MN.LANDMARK_BY_KEY and MN.LANDMARK_BY_KEY.burrow
+  if not (lm and lm.chest and MN.DecodeChunk) then return false end
+  local r, c = lm.r + lm.chest[1], lm.c + lm.chest[2]
+  local CH = MN.CHUNK
+  local cx, cy = floor(c / CH), floor(r / CH)
+  local s = sv.dug[MN.ChunkKey(cx, cy)]
+  if type(s) ~= "string" then return false end
+  if s ~= chestStr then
+    local bits = MN.DecodeChunk(s, {}, {})
+    chestStr, chestYes = s, bits[(r - cy * CH) * CH + (c - cx * CH)] == true
+  end
+  return chestYes
+end
+
 -- the mine's First steps (sv.first: dig, copper (a count), chest, candle, gilly, done; old: a mine past them before 1.9.1)
 function MN.FirstState(sv)
   if type(sv) ~= "table" then return nil end
@@ -40,8 +60,11 @@ function MN.FirstState(sv)
   if type(f) ~= "table" then
     f = {}
     if MN.CampLevel(sv, "smelter") >= 1 then f.done, f.old = true, true end
+    -- (M5 review) a mine from before 1.9.1 may have opened the burrow's chest already: it never comes back
+    if (tonumber(type(sv.stats) == "table" and sv.stats.chests) or 0) > 0 or MN.BurrowChestDug(sv) then f.chest = true end
     sv.first = f
   end
+  if not f.done and not f.chest and MN.BurrowChestDug(sv) then f.chest = true end
   return f
 end
 function MN.FirstActive(sv)
