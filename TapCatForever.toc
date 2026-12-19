@@ -137,11 +137,11 @@ UI_Companions.lua
 UI_CompanionTreats.lua
 FaireData.lua
 Faire.lua
-FaireLevels.lua
 FairePouches.lua
 UI_FairePouches.lua
 FaireBounties.lua
 UI_FaireBounties.lua
+FaireLevels.lua
 FaireContent.lua
 FaireReveal.lua
 UI_Faire.lua
