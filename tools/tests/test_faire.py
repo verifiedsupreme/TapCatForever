@@ -440,7 +440,7 @@ def check(seed, load_addon):
       T:SetFaireDealFor(nil)
       ck(T:FaireDealFor() == "MAGE", "back to the cat you play")
 
-      -- the Album: Gilded deck, turn-in, re-deal
+      -- the Album: Gilded deck, turn-in, re-deal (1.9.1: Professor Paleo's raise)
       T.db.faire = nil
       f = T:FaireState()
       T.db.titles = {}
@@ -466,9 +466,11 @@ def check(seed, load_addon):
       T.Print = function(self, msg) said = msg end
       local redealt = T:FaireRedeal("beasts")
       T.Print = realPrint
-      ck(said and said:find(T.Commas(750) .. " TapCoins", 1, true), "the re-deal message says 750 TapCoins: " .. tostring(said))
-      ck(redealt and T.db.coins == c0 + 750 and f.tokens == t0 + 50 and T:ChestsOf("heroic", "MAGE") == h0 + 1, "re-deal: Heroic Cache, 750 TapCoins, 50 tokens")
-      ck(f.spares[d.cards[1].id] == 1 and f.spares[d.cards[2].id] == nil, "a re-deal takes one spare of each")
+      -- (1.9.1) the re-deal is Professor Paleo's raise: to Level 2 it pays what a re-deal paid in TapCoins, and
+      -- 40 + 10 x 2 Faire Tokens (test_faire_levels.py has the rest)
+      ck(said and said:find(T.Commas(750) .. " TapCoins", 1, true) and said:find("Level 2", 1, true), "the raise message says Level 2 and 750 TapCoins: " .. tostring(said))
+      ck(redealt and T.db.coins == c0 + 750 and f.tokens == t0 + 60 and T:ChestsOf("heroic", "MAGE") == h0 + 1, "a raise to Level 2: Heroic Cache, 750 TapCoins, 60 tokens")
+      ck(f.spares[d.cards[1].id] == 1 and f.spares[d.cards[2].id] == nil and T:FaireDeckLevel("beasts") == 2, "a raise takes one spare of each, and the deck is Level 2")
       -- the last Gilded copy of a deck gives its halo title
       T.db.faire = nil
       f = T:FaireState()
