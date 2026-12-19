@@ -45,6 +45,24 @@ def check(seed, load_addon):
         return v.fogQ[hj * HW + hi + 1]
       end
       local function solidAt(r, c) local id = cl:Cell(r, c); return MN.Solid(id) and MN.BLOCKS[id].kind ~= "lava" end
+      -- every world is different: the scenes are built in rock packed solid first (a natural cave, lava or water in the
+      -- box is filled with Dirt), so what is checked never depends on the seed
+      local function pack(r0, r1, c0, c1)
+        for r = math.max(0, r0), r1 do
+          for c = c0, c1 do if not solidAt(r, c) then cl:SetItem(r, c, "d") end end
+        end
+      end
+      -- a cell with nothing open (lava aside) in the 3 x 3 round it and no dug cell within reach cells
+      local function alone(r, c, reach)
+        for dr = -1, 1 do for dc = -1, 1 do
+          local id = cl:Cell(r + dr, c + dc)
+          if not (solidAt(r + dr, c + dc) or MN.BLOCKS[id].kind == "lava") then return false end
+        end end
+        for dr = -reach, reach do for dc = -reach, reach do
+          if cl:Dug(r + dr, c + dc) then return false end
+        end end
+        return true
+      end
       frames(5)
 
       ------------------------------------------------ 1. the data: the candle, the burrow, the Seal
@@ -56,6 +74,7 @@ def check(seed, load_addon):
 
       ------------------------------------------------ 2. the helmet lamp in a fresh tunnel
       local R0, C0 = 12, -40
+      pack(0, R0 + 10, C0 - 17, C0 + 5)
       for r = 0, R0 do dig(r, C0) end
       for c = C0 - 12, C0 do dig(R0, c) end
       m:Teleport(R0, C0 - 12); v.snap = true; frames(6)
@@ -119,6 +138,7 @@ def check(seed, load_addon):
           if oreR then break end
         end
         if oreR then
+          pack(0, oreR + lr + 4, oreC - 17, oreC + 7)
           for c = oreC - 12, oreC + 2 do dig(oreR - 1, c) end
           for r = 0, oreR - 1 do dig(r, oreC - 12) end
         end
@@ -156,7 +176,10 @@ def check(seed, load_addon):
         local bad, n = 0, 0
         for _, s in ipairs(v.slots) do
           local r, c = v.baseR + s.j, v.baseC + s.i
-          if r > 0 and s.id == 0 and s.known and not s.lit then
+          -- (past the helmet lamp's radius its light fades out: a face nearer the cat may take more of it there)
+          local dr, dc = r - m.r, c - m.c
+          local nearCat = math.sqrt(dr * dr + dc * dc) < lr - U.LIGHT_SOFT + U.LIGHT_FADE + 1.5
+          if r > 0 and s.id == 0 and s.known and not s.lit and not nearCat then
             for _, d in ipairs({ { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }) do
               local o = slot(r + d[1], c + d[2])
               if o and o.id ~= 0 and solidAt(r + d[1], c + d[2]) then
@@ -169,11 +192,69 @@ def check(seed, load_addon):
         ck(n > 0 and bad == 0, "a seen tunnel is no darker than the rock beside it: " .. bad .. " of " .. n)
       end
 
+      ------------------------------------------------ 5b. a natural cave the cat's tunnel opens into is remembered after a /reload
+      do
+        -- five open cells of a cave in a row (nobody dug them), away from the landmarks and the other scenes
+        local function inRoom(r, c)
+          for _, lm in ipairs(MN.LANDMARKS) do
+            if r >= lm.r - 16 and r <= lm.r + lm.h + 16 and c >= lm.c - 20 and c <= lm.c + lm.w + 20 then return true end
+          end
+          return false
+        end
+        -- the rock two cells past the cave's far end, alone, and far from the tunnel: it was never in the lamp's reach
+        local function past(r, c)
+          for _, o in ipairs({ { -2, 4 }, { 2, 4 }, { -2, 3 }, { 2, 3 }, { 0, 6 } }) do
+            if alone(r + o[1], c + o[2], U.MEM_RADIUS + 5) then return r + o[1], c + o[2] end
+          end
+        end
+        local cr, cc, xr, xc
+        for r = 10, 200 do
+          for c = -400, 400 do
+            if not cr and not inRoom(r, c) then
+              local ok = true
+              for k = 0, 4 do if cl:Cell(r, c + k) ~= 0 then ok = false; break end end
+              if ok and not solidAt(r, c - 1) then ok = false end
+              -- nothing dug near it (the other scenes, the boosts' shafts)
+              for dr = -8, 8 do
+                if not ok then break end
+                for dc = -12, 12 do if cl:Dug(r + dr, c + dc) then ok = false; break end end
+              end
+              if ok then xr, xc = past(r, c); if xr then cr, cc = r, c end end
+            end
+          end
+          if cr then break end
+        end
+        ck(cr ~= nil, "a natural cave to walk into")
+        if cr then
+          -- a tunnel from the west into it; the cat walks through the cave, then back to the tunnel's far end
+          for k = 1, 4 do dig(cr, cc - k) end
+          m:Teleport(cr, cc - 4); v.snap = true; frames(3)
+          for k = 0, 4 do m:Teleport(cr, cc + k); frames(2) end
+          m:Teleport(cr, cc - 4); v.snap = true; frames(3)
+          T:TestBoost("mineseenforget")
+          v.lookC = 4; v.lookCell = U.SeenKey(m.r, m.c); frames(40)
+          local far = slot(cr, cc + 4)
+          ck(far and far.known and far.fa <= 1 - U.MEM_OPEN + 0.001, "after a reload the cave the cat walked through is still drawn: " .. tostring(far and far.fa))
+          local face
+          for _, o in ipairs({ { -1, 4 }, { 1, 4 }, { 0, 5 } }) do
+            if not face and solidAt(cr + o[1], cc + o[2]) then face = slot(cr + o[1], cc + o[2]) end
+          end
+          ck(not face or (face.known and face.fa <= 1 - U.MEM_OPEN + 0.001), "and the rock face beside it")
+          ck(xr ~= nil, "some rock past the cave to look at")
+          if xr then
+            local x = slot(xr, xc)
+            ck(x and not x.known and x.fa == 1, "the rock further in stays unseen: " .. tostring(x and x.fa))
+          end
+          v.lookR, v.lookC = 0, 0
+        end
+      end
+
       ------------------------------------------------ 6. daylight comes down open shafts, not through the ground
       do
         m:Teleport(-1, C0 + 20); v.snap = true; v.lookR = 0; frames(6)
         -- a shaft 10 deep, away from every tunnel
         local SC = C0 + 20
+        pack(0, 14, SC - 8, SC + 14)
         for r = 0, 9 do dig(r, SC); cl:SetLadder(r, SC, true) end
         m:Teleport(-1, SC + 6); v.snap = true; frames(6)
         local top, mid, bottom = slot(1, SC), slot(3, SC), slot(6, SC)
@@ -186,6 +267,20 @@ def check(seed, load_addon):
         ck(g and g.fa == 0 and g.lit, "the grass is in the sun")
         ck(r1 and r1.fa == 1 - U.DUSK and not r1.lit, "row 1 gets a little dusk, no more: " .. tostring(r1 and r1.fa))
         ck(r2 and r2.fa == 1, "row 2 is dark (1.9.0 lit it everywhere): " .. tostring(r2 and r2.fa))
+        -- daylight goes a little way into a tunnel that opens off the shaft: never darker than the rock round it
+        for c = SC - 5, SC - 1 do dig(3, c) end
+        v.dirty = true; frames(3)
+        local mouth, over, under = slot(3, SC - 1), slot(2, SC - 1), slot(4, SC - 1)
+        ck(mouth and mouth.fa <= 0.2 and mouth.fa <= over.fa and mouth.fa <= under.fa, "daylight comes into a side tunnel's mouth: " ..
+          tostring(mouth and mouth.fa) .. " " .. tostring(over and over.fa) .. " " .. tostring(under and under.fa))
+        local worse = 0
+        for c = SC - 5, SC - 1 do
+          local t = slot(3, c)
+          for _, o in ipairs({ slot(2, c), slot(4, c), slot(3, c - 1) }) do
+            if solidAt(o and (v.baseR + o.j) or 0, o and (v.baseC + o.i) or 0) and t.fa > o.fa + 1e-9 then worse = worse + 1 end
+          end
+        end
+        ck(worse == 0, "and the side tunnel is never darker than its rock: " .. worse)
         -- the helmet glow fades out in the sun
         local glowA
         local sa = v.lightGlow.SetAlpha
@@ -209,6 +304,28 @@ def check(seed, load_addon):
         -- past a candle's reach the burrow's rock is as dark as any (1.9.0 lit a box round the room)
         local edge = slot(bur.r + bur.h + 2, bur.c + c1[2] - 6)
         ck(edge and edge.fa == 1, "rock past the candles' reach is dark: " .. tostring(edge and edge.fa))
+        -- the candles light their room and its walls, not the rock over it: from the grass no ore shows above the burrow
+        local ceil, over = slot(bur.r - 1, bur.c + c1[2]), slot(bur.r - 2, bur.c + c1[2])
+        ck(ceil and ceil.fa == 0 and ceil.lit, "the burrow's ceiling is lit by its candle: " .. tostring(ceil and ceil.fa))
+        ck(over and over.fa == 1 and not over.lit, "the rock over it is dark from the grass: " .. tostring(over and over.fa))
+        local lit = 0
+        for r = 0, bur.r - 2 do
+          for c = bur.c - 4, bur.c + bur.w + 4 do
+            local t = slot(r, c)
+            local dr, dc = r - m.r, c - m.c
+            if t and t.lit and r > 0 and dr * dr + dc * dc > lr * lr then lit = lit + 1 end
+          end
+        end
+        ck(lit == 0, "no rock between the grass and the burrow shows its ore: " .. lit)
+        -- a ladder hung on a candle's cell hides it, and it stops lighting; a filled cell too
+        local n0 = U.nLamps
+        local cr, cc = bur.r + c1[1], bur.c + c1[2]
+        cl:SetLadder(cr, cc, true); v.dirty = true; frames(3)
+        ck(U.nLamps == n0 - 1 and slot(cr, cc).key == U.F_PROPS * 1000 + U.PROP_I.ladder, "a ladder over a candle hides it and its light: " .. U.nLamps)
+        cl:SetLadder(cr, cc, false); cl:SetItem(cr, cc, "d"); v.dirty = true; frames(3)
+        ck(U.nLamps == n0 - 1, "a candle under Dirt gives no light")
+        cl:SetItem(cr, cc, nil); v.dirty = true; frames(3)
+        ck(U.nLamps == n0, "and it is back when the cell is clear")
         v.lookR = 0
       end
 
@@ -221,18 +338,19 @@ def check(seed, load_addon):
           t.SetColorTexture = function(self, r, g, b, a) cols[h] = r .. "," .. g .. "," .. b; return set(self, r, g, b, a) end
         end
         T:TestBoost("minemagma"); v.snap = true; frames(4)
-        -- a lava cell below the cat, far from every tunnel, brought into view by looking down
+        -- a lava cell in the Magma Halls with rock round it, far from every tunnel; the cat a little way off in the dark
         local found
-        for r = m.r + 6, m.r + 38 do
-          for c = m.c - 20, m.c + 20 do
+        for r = m.r, m.r + 60 do
+          for c = m.c - 200, m.c + 200 do
             local d = MN.BLOCKS[cl:Cell(r, c)]
-            if not found and d and d.kind == "lava" then found = { r, c } end
+            if not found and d and d.kind == "lava" and alone(r, c, 6) then found = { r, c } end
           end
           if found then break end
         end
-        ck(found ~= nil, "some lava under the cat")
+        ck(found ~= nil, "some lava in the Magma Halls")
         if found then
-          v.lookR, v.lookC = found[1] - m.r, found[2] - m.c; v.lookCell = U.SeenKey(m.r, m.c); frames(60)
+          m:Teleport(found[1], found[2] - (lr + 4)); v.snap = true; frames(2)
+          v.lookC = 3; v.lookCell = U.SeenKey(m.r, m.c); frames(60)
           local s = slot(found[1], found[2])
           ck(s and s.fa == 0 and not s.known, "lava lights itself, unseen: " .. tostring(s and s.fa))
           local up = 1
@@ -253,7 +371,7 @@ def check(seed, load_addon):
         local crystal
         for r = m.r - 40, m.r + 40 do
           for c = m.c - 200, m.c + 200 do
-            if not crystal and cl:Cell(r, c) == gem then crystal = { r, c } end
+            if not crystal and cl:Cell(r, c) == gem and alone(r, c, 6) then crystal = { r, c } end
           end
           if crystal then break end
         end
@@ -273,6 +391,16 @@ def check(seed, load_addon):
         sv.up.lamp = #MN.N.LIGHT - 1
         v.dirty = true; frames(3)
         ck(m:LightRadius() == 6 and U.lr == 6, "the best helmet lamp")
+        -- a better lamp shows no ore along old tunnels that no lamp lit: what was seen reaches the first lamp's radius
+        -- (the cat on the grass, looking down at the tunnel; column C0 - 4 is clear of the shafts the boosts dug)
+        m:Teleport(-1, C0 - 4); v.snap = true; frames(3)
+        T:TestBoost("mineseenforget")
+        v.lookR, v.lookC = R0 + 1, 0; v.lookCell = U.SeenKey(m.r, m.c); frames(40)
+        local near, far = slot(R0 + U.MEM_RADIUS, C0 - 4), slot(R0 + U.MEM_RADIUS + 2, C0 - 4)
+        ck(U.MEM_RADIUS == MN.N.LIGHT[1] and near and near.known, "the rock 3 cells from an old tunnel was seen")
+        ck(far and not far.known and not far.lit and far.fa == 1, "a better lamp does not show the rock 5 cells from it: " .. tostring(far and far.fa))
+        v.lookR, v.lookC = 0, 0
+        m:Teleport(R0, C0 - 12); v.snap = true; frames(6)
         local most = 0
         m:Press(R0, C0 - 2, "left"); m:Release()
         local L0 = U.Light
