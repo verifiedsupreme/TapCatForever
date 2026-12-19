@@ -392,7 +392,7 @@ function UM.GoalActionTip(tt)
   local gold, secs = 0, 0
   if def then gold, secs = TCF:MineProjectGold(v.m.sv, def) end
   if gold > 0 then
-    tt:AddLine(string.format("It also takes %s Trade Gold (about %s of this cat's income), paid when the last goods are in.", TCF.FormatBig(gold), MN.DurText(secs)), 1, 0.82, 0.3, true)
+    tt:AddLine(string.format("It also takes %s Trade Gold (%s), paid when the last goods are in.", TCF.FormatBig(gold), TCF:MineGoldSource(secs)), 1, 0.82, 0.3, true)
   end
 end
 function UM.GoalTip(tt)
@@ -897,7 +897,7 @@ function UM.RoadTip(tt, r)
     for i = 1, n do parts[i] = TCF.Commas(rows[i][2]) .. " " .. MN.MatName(rows[i][1], rows[i][2]) end
     tt:AddLine("Takes " .. MN.JoinAnd(parts, n) .. ".", 0.85, 0.85, 0.85, true)
     local gold, secs = TCF:MineProjectGold(sv, def)
-    if gold > 0 then tt:AddLine(string.format("And %s Trade Gold, about %s of this cat's income now.", TCF.FormatBig(gold), MN.DurText(secs)), 1, 0.82, 0.3, true) end
+    if gold > 0 then tt:AddLine(string.format("And %s Trade Gold, %s.", TCF.FormatBig(gold), TCF:MineGoldSource(secs)), 1, 0.82, 0.3, true) end
   end
   if e.state == "now" then tt:AddLine("This is your goal now.", 0.6, 0.8, 1, true) end
 end

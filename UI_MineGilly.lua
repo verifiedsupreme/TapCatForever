@@ -1076,7 +1076,7 @@ function UM.GillyUpTip(tt, r)
   if r.def then
     local gold, secs = TCF:MineProjectGold(sv, r.def)
     if gold > 0 then
-      tt:AddLine(string.format("This rank also takes %s Trade Gold, about %s of this cat's income, paid with the last goods.", TCF.FormatBig(gold), MN.DurText(secs)), 1, 0.82, 0.3, true)
+      tt:AddLine(string.format("This rank also takes %s Trade Gold, %s, paid with the last goods.", TCF.FormatBig(gold), TCF:MineGoldSource(secs)), 1, 0.82, 0.3, true)
     end
   end
 end

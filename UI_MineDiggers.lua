@@ -369,7 +369,11 @@ function UM.DigRowTip(tt, r)
   elseif k == "cart" then tt:AddLine("Their cart holds more hours of digging. They dig one cartload a day, so a bigger cart means more goods each day.", 1, 1, 1, true)
   else tt:AddLine("One layer deeper each rank, on into the Deeps, but never deeper than you have been.", 1, 1, 1, true) end
   if r.why ~= "max" and (r.gold or 0) > 0 then
-    tt:AddLine(string.format("%s Trade Gold, about %s of this cat's income.", TCF.FormatBig(r.gold), MN.DurText(r.secs)), 1, 0.82, 0.3, true)
+    if TCF:MineEarnsGold() then
+      tt:AddLine(string.format("%s Trade Gold, about %s of this cat's income.", TCF.FormatBig(r.gold), MN.DurText(r.secs)), 1, 0.82, 0.3, true)
+    else   -- (1.9.1, M8) a cat with no income of its own yet
+      tt:AddLine(string.format("%s Trade Gold. %s", TCF.FormatBig(r.gold), MN.GOLD_FROM), 1, 0.82, 0.3, true)
+    end
   end
 end
 

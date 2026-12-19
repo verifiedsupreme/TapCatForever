@@ -92,6 +92,18 @@ def check(seed, load_addon):
         "short of Trade Gold: the goods handed in, nothing paid, not built: " .. tostring(why))
       ck(T:MineGoldWhy(sv, K):find("Everything is in but the Trade Gold", 1, true), "it says what is missing: " .. T:MineGoldWhy(sv, K))
       say("status", T:MineGoldWhy(sv, K))
+      -- (M8) a cat whose spots earn nothing yet (a new cat that has only dug) hears where Trade Gold comes from, not "about 2
+      -- minutes of this cat's income" (its costs are priced at the floor); a cat with income hears how long
+      local gi0 = T.GatherIncome
+      T.GatherIncome = function() return 0 end
+      local w0 = T:MineGoldWhy(sv, K)
+      ck(not T:MineEarnsGold() and w0:find(MN.GOLD_FROM_SHORT, 1, true) and not w0:find("income", 1, true)
+        and T:MineGoldSource(600) == "from your professions' gathering spots", "a cat with no income: where the gold comes from: " .. w0)
+      say("status", w0)
+      T.GatherIncome = function() return 5 end
+      ck(T:MineEarnsGold() and T:MineGoldWhy(sv, K):find("of this cat's income", 1, true)
+        and T:MineGoldSource(600) == "about 10 minutes of this cat's income", "a cat with income: how long: " .. T:MineGoldWhy(sv, K))
+      T.GatherIncome = gi0
       -- another cat finishes it with its own Trade Gold
       T:SetClass("WARRIOR")
       st().gold = kg + 500

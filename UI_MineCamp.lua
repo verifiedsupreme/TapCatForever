@@ -1122,8 +1122,14 @@ function UM.CampRowTip(tt, r)
   end
   local gold, secs = TCF:MineProjectGold(sv, def)
   if gold > 0 then
-    tt:AddLine(string.format("Trade Gold: %s, about %s of this cat's income. Paid when the last goods are in. This cat has %s.",
-      TCF.FormatBig(gold), MN.DurText(secs), TCF.FormatBig(floor(tonumber(TCF:ProfState().gold) or 0))), 1, 0.82, 0.3, true)
+    local have = TCF.FormatBig(floor(tonumber(TCF:ProfState().gold) or 0))
+    if TCF:MineEarnsGold() then
+      tt:AddLine(string.format("Trade Gold: %s, about %s of this cat's income. Paid when the last goods are in. This cat has %s.",
+        TCF.FormatBig(gold), MN.DurText(secs), have), 1, 0.82, 0.3, true)
+    else   -- (1.9.1, M8) a cat with no income of its own yet: where the gold comes from
+      tt:AddLine(string.format("Trade Gold: %s. Paid when the last goods are in. This cat has %s. %s", TCF.FormatBig(gold), have, MN.GOLD_FROM),
+        1, 0.82, 0.3, true)
+    end
   end
   tt:AddLine("Hand in gives what this cat has now; the rest can come later from any of your cats.", 0.6, 0.8, 1, true)
 end
