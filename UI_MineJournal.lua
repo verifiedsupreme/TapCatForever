@@ -891,7 +891,8 @@ function UM.WelcomeButton(which)
   local W = v and v.welcome
   if not W then return end
   UM.HideWelcome()
-  if which == "face" and v.m then v.m:BackToFace()
+  -- (1.9.1) the same fade as the haul bar's Back to the face (UI_MineGilly.lua)
+  if which == "face" and v.m then if UM.GoFace then UM.GoFace() else v.m:BackToFace() end
   elseif which == "ladder" and UM.OpenLadder then UM.OpenLadder() end
   TCF:PlaySound("click")
 end

@@ -1,6 +1,7 @@
 -- TapCatForever: the Fargodeep Claim's Pick Ladder on screen (1.9.0, the endless mine, build step 6; MineLadder.lua holds
 -- the rules; notes/1.9.0/mine_v2_proposal.md section 3 and its mockup's right side). This file draws:
---   the Pick Ladder   a tab of the camp card: the next pick and its bars, the Whetstone, this layer's Mastery, the Forge
+--   the Pick Ladder   (1.9.1) the Your pick page of Gilly's card (UI_MineGilly.lua; the camp card's tab before): your pick, the
+--                     Whetstone, this layer's Mastery, the Forge
 --                     Stars (the next star to reforge, with Hand in, and the pick finish worn), the Claim Journal (a short
 --                     line until the Journal comes) and the next milestones
 --   depth markers     a sign on the wall at each marker row in view (its row on it), and on the Map (UI_MinePanel.lua)
@@ -82,7 +83,7 @@ end
 
 function UM.BuildLadderPage(v)
   local U = TCF.UI
-  local c = v.camp
+  local c = v.gilly or v.camp
   local f = CreateFrame("Frame", nil, c.frame)
   f:SetSize(UM.LADDER_W, 318); f:SetPoint("TOPLEFT", c.frame, "TOPLEFT", UM.LADDER_X, -58)
   f:Hide()
@@ -96,6 +97,9 @@ function UM.BuildLadderPage(v)
   end
   L.pickHand = U.Button(f, "Hand in", 70, 16, function() UM.LadderHandIn("pick"); TCF:PlaySound("click") end)
   L.pickHand:SetPoint("TOPRIGHT", -176, 1)
+  -- (1.9.1) your pick in two lines (the next pick and its bars are on the Picks and upgrades page)
+  L.pickLine1 = lineText(L, -18)
+  L.pickLine2 = lineText(L, -32, "GameFontDisableSmall")
   -- the Whetstone
   section(L, -50, "whet")
   L.whetBar = newBar(f, UM.LADDER_BAR_W - 4); L.whetBar:SetPoint("TOPLEFT", 0, -67)
@@ -208,7 +212,7 @@ end
 
 function UM.RefreshLadder(on)
   local v = UM.v
-  local c = v and v.camp
+  local c = v and (v.gilly or v.camp)
   local L = c and c.ladder
   if not L then return end
   setShown(L.frame, on)
@@ -216,27 +220,21 @@ function UM.RefreshLadder(on)
   local m = v.m
   local sv = m.sv
   local mats = bag()
-  -- the next pick
+  -- (1.9.1) your pick: its power here and what makes it, the light and the swing
   local ni, cur = nextPickIndex(sv)
   local np = MN.Pick(ni)
-  local pdef, pwhy = MN.Project(sv, np.pkey)
-  setText(L.pick.title, (ni > cur) and ("Next pick: " .. np.name) or ("Your pick: " .. np.name))
-  local hl = MN.Layer(np.home)
+  local cp = MN.Pick(cur) or MN.PICKS[1]
+  local Lp = max(1, m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 1)
+  setText(L.pick.title, "Your pick: " .. cp.name)
+  local hl = MN.Layer(cp.home)
   setText(L.pick.note, hl and (hl.deep and ("made for Deep " .. UM.Count(hl.deep)) or ("made for " .. (hl.short or hl.name))) or "")
-  local n = (ni > cur) and MN.CostRows(MN.ProjectCost(sv, pdef), costRows) or 0
-  for k, b in ipairs(L.bars) do
-    local row = costRows[k]
-    if row and k <= n then
-      local have = MN.Paid(sv, np.pkey, row[1]) + floor(mats[row[1]] or 0)
-      fill(b, have, row[2], UM.CampBarLine(row[1], min(have, row[2]), row[2], have >= row[2]))
-    else setShown(b, false) end
-  end
-  L.pickDef = (ni > cur) and pdef or nil
-  local left, could = 0, 0
-  if L.pickDef then left, could = MN.ProjectLeft(TCF, sv, pdef) end
-  L.pickHand:SetEnabled(L.pickDef ~= nil and pwhy == nil and could > 0)
-  L.pickHand:SetText(could >= left and left > 0 and "Make" or "Hand in")
-  setShown(L.pickHand, L.pickDef ~= nil)
+  for _, b in ipairs(L.bars) do setShown(b, false) end
+  L.pickDef = nil
+  setShown(L.pickHand, false)
+  setText(L.pickLine1, string.format("Power %s here (%s on its own). Light reaches %d cells, and a swing takes %.2f s.",
+    UM.PowerText(m:Power(Lp)), UM.PowerText(cp.power), m:LightRadius(), m:SwingTime()))
+  setText(L.pickLine2, ni > cur and string.format("Next: the %s, power %s. Gilly has it made: see Picks and upgrades.", np.name, UM.PowerText(np.power))
+    or "There is no pick past this one.")
   -- the Whetstone
   local p = MN.Pick(cur) or MN.PICKS[1]
   local whet = sv.up.whet or 0
@@ -337,7 +335,7 @@ end
 ---------------------------------------------------------------- the page's buttons
 function UM.LadderHandIn(which)
   local v = UM.v
-  local c = v and v.camp
+  local c = v and (v.gilly or v.camp)
   local L = c and c.ladder
   if not (L and v.m) then return end
   local sv = v.m.sv
@@ -351,7 +349,7 @@ function UM.LadderHandIn(which)
   end
   TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
   v.panelDirty = true
-  UM.RefreshCamp()
+  if UM.RefreshGilly then UM.RefreshGilly() else UM.RefreshCamp() end
   setText(c.status, msg or "")
 end
 -- steps the Forge Stars line to the next (or the last) old pick with a star still to reforge
@@ -368,16 +366,18 @@ function UM.LadderStarPick(d)
     tries = tries + 1
   until MN.Stars(sv, i) < MN.STARS_PER_PICK or tries >= cur
   UM.ladderStarFrom = i
-  UM.RefreshCamp()
+  if UM.RefreshGilly then UM.RefreshGilly() else UM.RefreshCamp() end
 end
 function UM.LadderFinish()
   local v = UM.v
   local f = TCF:MineNextFinish()
-  if v and v.camp then setText(v.camp.status, f and ("Your pick wears " .. f.name .. " now.") or "Your pick wears no finish now.") end
+  local c = v and (v.gilly or v.camp)
+  if c then setText(c.status, f and ("Your pick wears " .. f.name .. " now.") or "Your pick wears no finish now.") end
   if v then v.panelDirty = true end
   UM.TintPick()
-  UM.RefreshCamp()
+  if UM.RefreshGilly then UM.RefreshGilly() else UM.RefreshCamp() end
 end
+-- (1.9.1) on Gilly's card now: UI_MineGilly.lua takes the cat up to her
 function UM.OpenLadder() return UM.OpenCamp("ladder") end
 
 ---------------------------------------------------------------- depth markers on the wall
@@ -509,7 +509,7 @@ function UM.BuildLadder(v)
   b:SetScript("OnClick", function() UM.OpenLadder(); TCF:PlaySound("click") end)
   U.Tip(b, function(tt)
     tt:AddLine("The Pick Ladder", 1, 0.82, 0)
-    tt:AddLine("Click to see what comes next: your next pick, the Whetstone, this layer's Mastery and the Forge Stars.", 1, 1, 1, true)
+    tt:AddLine("Click to see your pick at Gilly's stall up top: its Whetstone, this layer's Mastery, the Forge Stars and what comes next.", 1, 1, 1, true)
   end)
   v.ladderBtn = b
 end

@@ -2,8 +2,8 @@
 -- rules; notes/1.9.0/mine_v2_proposal.md sections 3.5 and 3.6). This file draws:
 --   Cart Stops      the stop in its tunnel cell (the ore cart and its sign, UI_Mine.lua's cell look), the fifth thing to place
 --                   on the side panel once the Deep Anvil stands, the readout over a stop, the floats
---   the Go to list  "Go to camp" on the haul bar becomes "Go to..." once the stops open: a short list over the bar of the
---                   camp, the face and every stop, a free ride of 2 seconds at most each
+--   the Go to list  "Go to camp" ((1.9.1) Go up) on the haul bar becomes "Go to..." once the stops open: a short list over the bar of the
+--                   camp ((1.9.1) Gilly's stall up top), the face and every stop, a free ride of 2 seconds at most each ((1.9.1) instant)
 --   the town        the camp's stage on the surface, west of the mine mouth: a well, a second cabin and a cart track
 --                   (Hamlet); a market stall, a lamp-lit cobbled street and a chapel (Claim Town); a lift tower over the
 --                   mouth and a saloon (Boomtown); stone halls, a big forge glow and banners (Deep City). The camp picture
@@ -59,7 +59,7 @@ function UM.RefreshPanel()
   local sv = m.sv
   UM.LayoutItems(v, UM.StopShown(sv))
   -- the haul bar's button: "Go to..." once there is a list to choose from
-  if v.btnCamp then v.btnCamp:SetText(UM.StopShown(sv) and "Go to..." or "Go to camp") end
+  if v.btnCamp then v.btnCamp:SetText(UM.StopShown(sv) and "Go to..." or "Go up") end
   -- the camp picture's tag names the stage
   if v.campTagText then
     local st = MN.TownStage(sv)
@@ -106,7 +106,7 @@ function UM.BuildGoList(v)
   f:Hide()
   local L = { frame = f, rows = {} }
   L.title = U.Text(f, "GameFontNormal", "Ride to", "LEFT"); L.title:SetPoint("TOPLEFT", 12, -10)
-  L.note = U.Text(f, "GameFontDisableSmall", "Free, 2 seconds at most.", "RIGHT"); L.note:SetPoint("TOPRIGHT", -12, -12)
+  L.note = U.Text(f, "GameFontDisableSmall", "Free and instant.", "RIGHT"); L.note:SetPoint("TOPRIGHT", -12, -12)
   for i = 1, UM.GO_ROWS do
     local b = CreateFrame("Button", nil, f)
     b:SetSize(UM.GO_W - 20, UM.GO_ROW_H)
@@ -140,10 +140,10 @@ function UM.OpenGo()
     b.dest = dest
     setText(b.text, text)
     b.icon:SetTexture(ART .. (art == "camp" and "camp_build" or "props"))
-    tc(b.icon, art == "camp" and UM.CAMP_TC.tent or UM.PROP_TC[art])
+    tc(b.icon, art == "camp" and UM.CAMP_TC.gilly or UM.PROP_TC[art])
     b:Show()
   end
-  row("camp", "The camp, by the mine mouth", "camp")
+  row("up", "Up top: Gilly's stall by the mine mouth", "camp")
   local f = sv.face
   if f and m:Passable(f[1], f[2]) then row("face", "Back to the face: " .. UM.PlaceText(m, f[1], f[2]), "pin") end
   local ns = MN.StopCount(sv)
@@ -172,51 +172,11 @@ function UM.CloseGo()
   v.go.frame:Hide()
   v.goShown = false
 end
--- a row chosen: the ride starts (the camp also opens, as Go to camp always did)
-function UM.GoChoose(dest)
-  local v = UM.v
-  UM.CloseGo()
-  if not (v and v.m) then return false end
-  local ok
-  if dest == "camp" then ok = v.m:GoCamp(); UM.OpenCamp()
-  elseif dest == "face" then
-    ok = v.m:BackToFace()
-    if not ok then UM.Float("Dig somewhere first.", v.m.r, v.m.c, UM.GREY) end
-  else
-    local why
-    ok, why = v.m:Ride(dest)
-    if why == "floor" then UM.Float("That Cart Stop has no floor now. Hang a ladder under it.", v.m.r, v.m.c, UM.GREY)
-    elseif not ok then UM.Float("Your cat can't ride there.", v.m.r, v.m.c, UM.GREY) end
-  end
-  TCF:PlaySound("click")
-  return ok
-end
--- the haul bar's Go to camp: the old ride and the camp until the stops open, then the list
-function UM.GoCampButton()
-  local v = UM.v
-  if not (v and v.m) then return end
-  if UM.StopShown(v.m.sv) then
-    if v.goShown then UM.CloseGo() else UM.OpenGo() end
-    TCF:PlaySound("click")
-    return
-  end
-  v.m:GoCamp(); UM.OpenCamp(); TCF:PlaySound("click")
-end
+-- (1.9.1) a row chosen (UM.GoChoose) and the haul bar's button (UM.GoCampButton) are UI_MineGilly.lua's: every ride is
+-- instant behind a fade, and the first row is Gilly's stall up top
 local buildHaul0 = UM.BuildHaul
 function UM.BuildHaul(v)
   buildHaul0(v)
-  local U = TCF.UI
-  v.btnCamp:SetScript("OnClick", function() UM.GoCampButton() end)
-  U.Tip(v.btnCamp, function(tt)
-    local sv = v.m and v.m.sv
-    if sv and UM.StopShown(sv) then
-      tt:AddLine("Go to...", 1, 0.82, 0)
-      tt:AddLine("Free. Choose the camp, the face or one of your Cart Stops, and your cat rides there in 2 seconds at most.", 1, 1, 1, true)
-    else
-      tt:AddLine("Go to camp", 1, 0.82, 0)
-      tt:AddLine("Free. Your cat hurries up through your tunnels to the camp by the mine mouth, in 2 seconds at most, and the camp opens.", 1, 1, 1, true)
-    end
-  end)
   UM.BuildGoList(v)
 end
 -- the list makes way for the cards, and a click on the playfield only closes it

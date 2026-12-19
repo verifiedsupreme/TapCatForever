@@ -6,7 +6,8 @@
 --                 by the fire naps.
 --   the picture   UM.NewCampPicture(parent, w, h): the camp drawn small over the old sky (the side panel,
 --                 and the Bag's Mine section on the Professions page)
---   the camp card over the playfield: Build, Smelter, Kiln, Mason's Bench, Picks, Upgrades and Decor tabs;
+--   the camp card over the playfield: Build, Smelter, Kiln, Mason's Bench and Decor tabs ((1.9.1) the picks, the upgrades
+--                 and the Pick Ladder are on Gilly's card now, UI_MineGilly.lua);
 --                 projects show a bar per material (gold: handed in, orange: in this cat's Bag) and a Hand
 --                 in button; refining shows Make and Make all; decor shows its slots and Place
 --   the NEXT card's Hand in button on the side panel
@@ -41,7 +42,7 @@ UM.CAMP_TC, UM.DECOR_TC = CAMP_TC, DECOR_TC
 local function tc(t, q) t:SetTexCoord(q[1], q[2], q[3], q[4]) end
 
 -- where the camp stands on the surface (row -1): the buildings' middle columns, the campfire, and the
--- decor slots east of the mine mouth (slot i in column 1 + i)
+-- decor slots east of the mine mouth and Gilly's stall (slot i in column UM.SlotCol(i))
 UM.CAMP_SPOTS = {
   { key = "home", c = MN.CAMP_COL, size = 92 },
   { key = "smelter", c = -7, size = 84 },
@@ -53,7 +54,8 @@ UM.CAMP_SPOTS = {
 }
 UM.CAMPFIRE_COL = -5
 UM.MOUTH_SIZE = 136     -- the mine mouth at MN.MOUTH_COL (camp_build's "mouth"), about three cells wide
-function UM.SlotCol(i) return 1 + i end
+-- (1.9.1) east of Gilly's stall (MN.GILLY_COL); 1.9.0 had slot i in column 1 + i, right beside the mouth
+function UM.SlotCol(i) return MN.GILLY_COL + 1 + i end
 UM.NAP_AFTER = 6   -- seconds idle by the fire before the cat naps
 
 -- the art of a building at the level the camp has
@@ -362,14 +364,15 @@ function UM.CampReadout(r, c)
   end
   return nil
 end
--- a click on a building opens it (and the cat walks over)
-local TAB_OF = { home = "build", smelter = "smelter", kiln = "kiln", mason = "mason", anvil = "ladder", assay = "build" }
+-- a click on a building opens it (and the cat walks over); (1.9.1) the Deep Anvil's Forge Stars are on Gilly's card
+local TAB_OF = { home = "build", smelter = "smelter", kiln = "kiln", mason = "mason", anvil = "build", assay = "build" }
 function UM.CampClick(r, c, button)
   local key = UM.CampAt(r, c)
   if not key then return false end
   local v = UM.v
   if button ~= "right" and v and v.m and v.m.r == MN.SURFACE then v.m:Press(MN.SURFACE, c, "left"); v.m:Release() end
   local lv = MN.CampLevel(v.m.sv, key)
+  if key == "anvil" and lv > 0 and UM.OpenLadder then UM.OpenLadder(); return true end
   UM.OpenCamp(lv > 0 and TAB_OF[key] or "build")
   return true
 end
@@ -403,10 +406,8 @@ end
 ---------------------------------------------------------------- the camp card (over the playfield)
 UM.CAMP_TABS = {
   { key = "build", name = "Build" }, { key = "smelter", name = "Smelter" }, { key = "kiln", name = "Kiln" },
-  { key = "mason", name = "Mason's Bench" }, { key = "picks", name = "Picks" }, { key = "upgrades", name = "Upgrades" },
-  { key = "decor", name = "Decor" },
-  -- (v2, step 6) the Pick Ladder (UI_MineLadder.lua draws it; its rows are its own, not the project rows)
-  { key = "ladder", name = "Pick Ladder" },
+  { key = "mason", name = "Mason's Bench" }, { key = "decor", name = "Decor" },
+  -- (1.9.1) Picks, Upgrades and the Pick Ladder moved to Gilly's card (UI_MineGilly.lua)
 }
 UM.CAMP_ROWS, UM.CAMP_ROW_H = 6, 54
 -- (M5 review) a row's two small lines: from x 50 to just short of the buttons (504 - 6 - 96 - 6)
@@ -663,22 +664,12 @@ local function headLine(sv, tab, m)
     -- (v2, step 10) the town the camp grows into (MineStops.lua)
     if MN.TownLine then return MN.TownLine(sv) end
     return "Each building goes up a level at a time. The camp gives no power: it opens stations."
-  elseif tab == "picks" then
-    local up = sv.up
-    local p = MN.Pick(up.pick) or MN.PICKS[1]
-    -- (final review) the power the side panel shows: here, with this layer's Mastery
-    local Lh = max(1, m.r >= 0 and m.claim:LayerAt(m.r, m.c) or 0)
-    return string.format("Your pick: %s, power %s, Whetstone %d of %d. Picks are made at the Smelter.", p.name,
-      UM.PowerText(m:Power(Lh)), up.whet, MN.N.WHET_MAX)
-  elseif tab == "ladder" then
-    return "The Pick Ladder: something always comes next."
-  elseif tab == "upgrades" then
-    return "The Whetstone starts again on each new pick. Upgrades only change how your cat digs."
   elseif tab == "decor" then
     return string.format("Decor is for looks. Your home has %d slots; click a placed piece to take it down.", MN.CampSlots(sv))
   end
   local lv = MN.CampLevel(sv, tab)
   local b = MN.CAMP_BY_KEY[tab]
+  if not b then return "" end
   if lv <= 0 then return string.format("Build the %s first (the Build tab).", b.levels[1].name) end
   return string.format("%s. %s", b.levels[lv].name, b.levels[lv].about or "")
 end
@@ -846,8 +837,6 @@ function UM.RefreshCamp()
     if e then UM.RefreshCampRow(r, e, sv, m) else r.entry = nil; r:Hide() end
   end
   setShown(c.prev, pages > 1); setShown(c.next, pages > 1); setShown(c.pageText, pages > 1)
-  -- (v2, step 6) the Pick Ladder's own page
-  if UM.RefreshLadder then UM.RefreshLadder(c.tab == "ladder") end
   setText(c.pageText, string.format("%d / %d", page + 1, pages))
   local open = MN.CampSlots(sv)
   for i, s in ipairs(c.slots) do

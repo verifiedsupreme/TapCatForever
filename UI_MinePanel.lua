@@ -5,7 +5,7 @@
 --                    the pick card (hits here and in the layer below), the
 --                    layer depth bar and the things to place (ladder, candle, lantern, Fill with Dirt)
 --   the haul bar     the Bag button every drop flies into, the last 6 kinds picked up with "+1" counts,
---                    Go to camp, Back to the face, Map, Bag: Mine goods and the Simple drops setting
+--                    Go up ((1.9.1) Go to camp before), Back to the face, Map, Bag: Mine goods and the Simple drops setting
 --   the compact HUD  the side panel folded into one row over the playfield
 --   flying drops     each drop's icon arcs from the broken block into the Bag (gems leave a gold trail)
 --   first-time cards "New: Coal. Used for: ..." the first time a good drops
@@ -139,7 +139,7 @@ function UM.BuildPanel(v)
   camp.frame:SetScript("OnClick", function() UM.OpenCamp(); TCF:PlaySound("click") end)
   U.Tip(camp.frame, function(tt)
     tt:AddLine("Your camp", 1, 0.82, 0)
-    tt:AddLine("Click to build, smelt, fire, cut stone, make picks and set out decor. The whole account shares it.", 1, 1, 1, true)
+    tt:AddLine("Click to build, smelt, fire, cut stone and set out decor, from anywhere in the mine. The whole account shares it.", 1, 1, 1, true)
   end)
   local tag = CreateFrame("Frame", nil, panel); tag:SetSize(84, 18); tag:SetPoint("TOPLEFT", 9, -9); level(tag, panel, 4)
   local tbg = tag:CreateTexture(nil, "BACKGROUND"); tbg:SetAllPoints(); tbg:SetColorTexture(0.12, 0.08, 0.05, 0.85)
@@ -241,6 +241,8 @@ function UM.BuildPanel(v)
   UM.BuildMap(v)
   ------------------------------------------------ the camp: on the surface, its card, NEXT's Hand in (UI_MineCamp.lua)
   UM.BuildCamp(v)
+  ------------------------------------------------ (1.9.1) Gilly's card (UI_MineGilly.lua): the Pick Ladder's page goes on it
+  if UM.BuildGilly then UM.BuildGilly(v) end
   ------------------------------------------------ (v2, step 6) the Pick Ladder: its page, the depth markers, a pick finish
   if UM.BuildLadder then UM.BuildLadder(v) end
   UM.ClearHaul()
@@ -291,7 +293,7 @@ function UM.BuildHaul(v)
     v.haulSlots[i] = s
   end
   local m = function() return TCF:Miner() end
-  v.btnCamp = U.Button(haul, "Go to camp", 120, 22, function() m():GoCamp(); UM.OpenCamp(); TCF:PlaySound("click") end)
+  v.btnCamp = U.Button(haul, "Go up", 120, 22, function() UM.GoCampButton() end)
   v.btnFace = U.Button(haul, "Back to the face", 128, 22, function()
     if not m():BackToFace() then UM.Float("Dig somewhere first.", m().r, m().c, UM.GREY) end
     TCF:PlaySound("click")
@@ -299,8 +301,8 @@ function UM.BuildHaul(v)
   v.btnMap = U.Button(haul, "Map", 120, 22, function() UM.ToggleMap(); TCF:PlaySound("click") end)
   v.btnBag = U.Button(haul, "Bag: Mine goods", 128, 22, function() UM.OpenBag(); TCF:PlaySound("click") end)
   U.Tip(v.btnCamp, function(tt)
-    tt:AddLine("Go to camp", 1, 0.82, 0)
-    tt:AddLine("Free. Your cat hurries up through your tunnels to the camp by the mine mouth, in 2 seconds at most, and the camp opens.", 1, 1, 1, true)
+    tt:AddLine("Go up", 1, 0.82, 0)
+    tt:AddLine("Free and instant. Your cat goes up to Gilly's stall by the mine mouth.", 1, 1, 1, true)
   end)
   U.Tip(v.btnFace, function(tt)
     tt:AddLine("Back to the face", 1, 0.82, 0)
@@ -874,7 +876,7 @@ function UM.NextTip(tt)
   local name, _, kind = MN.NextGoal(m.sv)
   tt:AddLine(name and ("Next: " .. name) or "Everything is built", 1, 0.82, 0)
   if kind == "pick" then
-    tt:AddLine("A better pick is made at the camp's Smelter from what you dig. Deeper rock breaks in fewer swings with it.", 1, 1, 1, true)
+    tt:AddLine("Gilly, up top, has your better pick made at the camp's Smelter from what you dig. Deeper rock breaks in fewer swings with it.", 1, 1, 1, true)
   elseif kind == "build" then
     tt:AddLine("The next building for your camp by the mine mouth.", 1, 1, 1, true)
   end
