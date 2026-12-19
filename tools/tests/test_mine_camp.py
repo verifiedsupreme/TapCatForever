@@ -40,6 +40,7 @@ def check(seed, load_addon):
       T.Print = function(self, m, ...) printed[#printed + 1] = tostring(m); return print0(self, m, ...) end
       T.db.ui.testMode = true
       T:SetClass("MAGE")
+      T:ProfState().gold = 1e12   -- (1.9.1, M4) builds and upgrades take Trade Gold too
       T.db.mine = MN.SaveDefaults(SEEDVAL)
       T:MineForget()
       local sv = T:MineState()
@@ -113,6 +114,7 @@ def check(seed, load_addon):
       ck(mats("MAGE").mn_rough == 0 and mats("MAGE").mn_clay == 30, "only what it needs leaves the Bag: " .. mats("MAGE").mn_clay)
       ck(MN.CampLevel(sv, "smelter") == 0, "not built yet")
       T:SetClass("WARRIOR")
+      T:ProfState().gold = 1e12   -- (1.9.1, M4) builds and upgrades take Trade Gold too
       mats("WARRIOR").mn_rough = 70
       local h2, d2 = T:MineHandIn(pk)
       ck(h2 == 48 and d2 and MN.CampLevel(sv, "smelter") == 1, "the Warrior finishes it: " .. h2)
@@ -122,6 +124,7 @@ def check(seed, load_addon):
       for _, p in ipairs(printed) do if p:find("Clay Furnace is built", 1, true) then saidBuilt = true end end
       ck(saidBuilt, "a chat line says it is built")
       T:SetClass("MAGE")
+      T:ProfState().gold = 1e12   -- (1.9.1, M4) builds and upgrades take Trade Gold too
 
       ------------------------------------------------ refining (design 7.1)
       ck(MN.REFINE_BY_KEY.bar_arcanite == nil, "no Arcanite")

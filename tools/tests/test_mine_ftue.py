@@ -26,12 +26,14 @@ def check(seed, load_addon):
       local function ck(c, m) if not c then fails[#fails + 1] = m end end
       T.db.ui.testMode = true
       T:SetClass("MAGE")
+      T:ProfState().gold = 1e12   -- (1.9.1, M4) builds and upgrades take Trade Gold too
       T.db.mine = MN.SaveDefaults(%d)
       T:MineForget()
 
       ------------------------------------------------ an account that played before, then starts over
       T:TestBoost("minegoods")
       T:SetClass("WARRIOR"); T:TestBoost("minegoods"); T:SetClass("MAGE")
+      T:ProfState().gold = 1e12   -- (1.9.1, M4) builds and upgrades take Trade Gold too
       T:TestBoost("minecampall"); T:TestBoost("minepicks")
       T:TestBoost("minedeeper"); T:TestBoost("minedeeper")
       T.db.mine.tips = { dig = true, hold = true, vein = true, climb = true, chest = true, lamp = true, bag = true }

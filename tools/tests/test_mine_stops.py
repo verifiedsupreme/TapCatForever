@@ -54,6 +54,7 @@ def check(seed, load_addon):
       local function lastPrint() return printed[#printed] or "" end
       T.db.ui.testMode = true
       T:SetClass("MAGE")
+      T:ProfState().gold = 1e12   -- (1.9.1, M4) builds and upgrades take Trade Gold too
       T.db.mine = MN.SaveDefaults(SEEDVAL)
       T:MineForget()
       local sv = T:MineState()
@@ -128,6 +129,7 @@ def check(seed, load_addon):
       ck(mats.mn_cutstone == cs0 - 720 and mats.mn_bar_thorium == th0 - 360, "12 stops cost 720 Cut Stone and 360 Thorium Bars")
       -- another cat picks one up: everything back, into its own Bag
       T:SetClass("WARRIOR")
+      T:ProfState().gold = 1e12   -- (1.9.1, M4) builds and upgrades take Trade Gold too
       local wm = T:ProfState().mats
       local wcs = wm.mn_cutstone or 0
       local c3 = placed[3]
@@ -139,6 +141,7 @@ def check(seed, load_addon):
       local pe = events("pickup")
       ck(#pe == 1 and pe[1].a == "stop", "a pickup event")
       T:SetClass("MAGE")
+      T:ProfState().gold = 1e12   -- (1.9.1, M4) builds and upgrades take Trade Gold too
       mats = T:ProfState().mats
 
       ------------------------------------------------ 4. rides

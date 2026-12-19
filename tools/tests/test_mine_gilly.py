@@ -42,6 +42,7 @@ def check(seed, load_addon):
       local function say(kind, t) if t and t ~= "" then _out[#_out + 1] = kind .. "\t" .. t end end
       T.db.ui.testMode = true
       T:SetClass("MAGE")
+      T:ProfState().gold = 1e12   -- (1.9.1, M4) builds and upgrades take Trade Gold too
       T.db.mine = MN.SaveDefaults(SEEDVAL)
       T:MineForget()
       local sv = T:MineState()
@@ -122,11 +123,13 @@ def check(seed, load_addon):
       ck(not d2 and h2 > 0 and MN.Paid(sv, MN.PICKS[3].pkey, "mn_bar_steel") == 215 and MN.Paid(sv, MN.PICKS[3].pkey, "mn_bar_iron") == 700 - 215,
         "Iron Bars made before the Steel that takes them, and handed in: " .. MN.Paid(sv, MN.PICKS[3].pkey, "mn_bar_iron"))
       T:SetClass("WARRIOR")
+      T:ProfState().gold = 1e12   -- (1.9.1, M4) builds and upgrades take Trade Gold too
       clear()
       mats().mn_iron = 1200
       local _, _, d3 = T:MineSmeltAndMake(MN.PICKS[3].pkey)
       ck(d3 and sv.up.pick == 3 and (mats().mn_iron or 0) == 485 and (mats().mn_bar_iron or 0) == 0, "another cat brings the rest: the Tunneler's Pick, only what it needs smelted: " .. tostring(mats().mn_iron))
       T:SetClass("MAGE")
+      T:ProfState().gold = 1e12   -- (1.9.1, M4) builds and upgrades take Trade Gold too
       -- an upgrade the same way
       clear()
       mats().mn_copper, mats().mn_tin = 60, 60
@@ -494,7 +497,8 @@ def check(seed, load_addon):
             assert bad not in t, "plain text on Gilly's card: %r" % t
         if kind in room:
             size, w = room[kind]
-            got = est(t) * size / 12
+            # (1.9.1, M4) a texture (the Trade Gold coin) is about two wide letters, colour codes take no room
+            got = est(re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", re.sub(r"\|T[^|]*\|t", "WW", t))) * size / 12
             assert got <= w, "Gilly's %s fits its %d px: %r is about %.0f" % (kind, w, t, got)
     assert {"title", "sname", "ssub", "bar", "pwhere", "uline", "gtext", "tab", "moved", "where", "status"} <= seen, seen
     for name in ("MineGilly.lua", "UI_MineGilly.lua", "tools/mine_gilly_art.py"):

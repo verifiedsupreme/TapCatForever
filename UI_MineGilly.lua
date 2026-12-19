@@ -888,11 +888,14 @@ function UM.RefreshGillyPicks(g, sv, m)
         local have = MN.Paid(sv, def.pkey, key) + floor(tonumber(mats[key]) or 0)
         parts[#parts + 1] = string.format("%s/%s %s", TCF.Commas(min(have, need)), TCF.Commas(need), MN.MatName(key, need))
       end
+      -- (1.9.1, M4) and its Trade Gold, white when this cat has it
+      local gold, _, canPay = TCF:MineGoldNow(sv, def)
+      if gold > 0 then parts[n + 1] = (canPay and "" or "|cffff7a5a") .. TCF.FormatBig(gold) .. " Trade Gold" .. (canPay and "" or "|r"); n = n + 1 end
       local takes = table.concat(parts, ", ", 1, n)
       setText(r.line, why and (UM.NeedsText(why) .. " " .. takes) or ("Takes " .. takes))
       local made, could, left = MN.SmeltPreview(TCF, sv, def.pkey)
-      r.btn:SetText(could >= left and left > 0 and "Make" or "Hand in")
-      r.btn:SetEnabled(why == nil and (made > 0 or could > 0))
+      r.btn:SetText(could >= left and "Make" or "Hand in")
+      r.btn:SetEnabled(why == nil and (made > 0 or could > 0 or (left <= 0 and canPay)))
       r.btn:Show()
     end
   end
@@ -998,6 +1001,7 @@ end
 local LEFTROWS = {}
 local function madeText(made, handed, done, why, def)
   if done then return string.format("%s: done.", def.name) end
+  if why == "gold" then return TCF:MineGoldWhy(TCF:MineState(), def) end
   if handed <= 0 then
     local head = made > 0 and string.format("Made %s goods at your camp. ", TCF.Commas(made)) or ""
     if why == "none" then return head .. "This cat's Bag has none of what it still needs." end
@@ -1067,6 +1071,13 @@ function UM.GillyUpTip(tt, r)
   elseif u.key == "lamp" then tt:AddLine("Your helmet lamp lights further. Made at the Kiln from Glass, Coal and a gem.", 1, 1, 1, true)
   else tt:AddLine("Your cat swings faster. Made at the Smelter from bars.", 1, 1, 1, true) end
   tt:AddLine("Make smelts what it needs first, like Smelt and make for a pick.", 0.8, 0.8, 0.8, true)
+  local sv = TCF:MineState()
+  if r.def then
+    local gold, secs = TCF:MineProjectGold(sv, r.def)
+    if gold > 0 then
+      tt:AddLine(string.format("This rank also takes %s Trade Gold, about %s of this cat's income, paid with the last goods.", TCF.FormatBig(gold), MN.DurText(secs)), 1, 0.82, 0.3, true)
+    end
+  end
 end
 
 ---------------------------------------------------------------- the one-time card: picks and selling moved to Gilly

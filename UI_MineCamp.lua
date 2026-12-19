@@ -28,7 +28,9 @@ UM.CAMP_ART = { "tent", "cabin", "lodge", "furnace_clay", "furnace_brick", "forg
                 -- (v2, step 10) the town's pieces (UI_MineTown.lua, tools/mine_town_art.py)
                 "well", "cabin2", "stall", "chapel", "lift", "saloon", "halls", "banner",
                 -- (1.9.1) Gilly's stall and her purse bubble (UI_MineGilly.lua, tools/mine_gilly_art.py)
-                "gilly", "purse" }
+                "gilly", "purse",
+                -- (1.9.1, M4) the diggers' cart beside her stall and the heap of their haul (tools/mine_gilly_art.py)
+                "digcart", "dighaul" }
 -- (v2, step 6) camp_build.tga is 4 x 8 cells since the Deep Anvil and the Assay Office
 UM.CAMP_ART_ROWS = 8
 UM.DECOR_ART = { "lamp_post", "brick_path", "flagstone_path", "cart_planter", "anvil", "kobold_statue", "titan_pillar",
@@ -42,7 +44,8 @@ UM.CAMP_TC, UM.DECOR_TC = CAMP_TC, DECOR_TC
 local function tc(t, q) t:SetTexCoord(q[1], q[2], q[3], q[4]) end
 
 -- where the camp stands on the surface (row -1): the buildings' middle columns, the campfire, and the
--- decor slots east of the mine mouth and Gilly's stall (slot i in column UM.SlotCol(i))
+-- decor slots east of the mine mouth and Gilly's stall (slot i in column UM.SlotCol(i); (1.9.1, M4) UI_MineDiggers.lua moves
+-- them two columns east, past the diggers' cart)
 UM.CAMP_SPOTS = {
   { key = "home", c = MN.CAMP_COL, size = 92 },
   { key = "smelter", c = -7, size = 84 },
@@ -561,6 +564,10 @@ local function rowFrame(parent, i)
   end
   r.btnA = U.Button(r, "Hand in", 96, 22, function() UM.CampButton(r, "a") end); r.btnA:SetPoint("TOPRIGHT", -6, -4)
   r.btnB = U.Button(r, "Make all", 96, 20, function() UM.CampButton(r, "b") end); r.btnB:SetPoint("TOPRIGHT", -6, -28)
+  -- (1.9.1, M4) the Trade Gold a build or upgrade takes, under its button
+  r.gold = U.Text(r, "GameFontHighlightSmall", "", "RIGHT"); r.gold:SetPoint("TOPRIGHT", -8, -31); r.gold:SetWidth(120)
+  if r.gold.SetWordWrap then r.gold:SetWordWrap(false) end
+  r.gold:Hide()
   r:EnableMouse(true)
   U.Tip(r, function(tt) UM.CampRowTip(tt, r) end)
   r:Hide()
@@ -700,8 +707,14 @@ local function projectRow(r, sv, def, why, doneText, lockedLine)
   local left, could = MN.ProjectLeft(TCF, sv, def)
   r.btnA:SetText(could >= left and "Make it" or "Hand in")
   if def.kind == "build" and could >= left then r.btnA:SetText("Build") end
-  r.btnA:SetEnabled(workable and could > 0)
+  -- (1.9.1, M4) its Trade Gold, paid with the last goods: white when this cat has it
+  local gold, _, canPay = TCF:MineGoldNow(sv, def)
+  r.btnA:SetEnabled(workable and (could > 0 or (left <= 0 and canPay)))
   setShown(r.btnA, why ~= "done")
+  if gold > 0 and why ~= "done" then
+    setText(r.gold, (canPay and "|cffffffff" or "|cffff7a5a") .. "+ " .. TCF.FormatBig(gold) .. " Trade Gold|r")
+    r.gold:Show()
+  else r.gold:Hide() end
 end
 
 function UM.RefreshCampRow(r, e, sv, m)
@@ -712,6 +725,7 @@ function UM.RefreshCampRow(r, e, sv, m)
   setShown(r.btnB, false)
   r.icon:SetDesaturated(false)
   r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  r.gold:Hide()
   if e.kind == "refine" then
     local rc = e.r
     r.recipe = rc
@@ -895,6 +909,7 @@ function UM.CampButton(r, which)
     local def = r.def
     local handed, done, why = TCF:MineHandIn(def.pkey)
     if done then msg = string.format("%s: done.", def.name)
+    elseif why == "gold" then msg = TCF:MineGoldWhy(sv, def)
     elseif handed > 0 then msg = UM.HandedText(handed, def, sv)
     else msg = why == "none" and "This cat's Bag has none of what it still needs." or why end
     if handed > 0 then UM.Sound("loot") end
@@ -928,6 +943,11 @@ function UM.CampRowTip(tt, r)
     local paid = MN.Paid(sv, def.pkey, row[1])
     tt:AddLine(string.format("%s: %s handed in, %s in this cat's Bag, %s needed", nameOf(row[1], row[2]), TCF.Commas(paid),
       TCF.Commas(floor(mats[row[1]] or 0)), TCF.Commas(row[2])), 0.85, 0.85, 0.85)
+  end
+  local gold, secs = TCF:MineProjectGold(sv, def)
+  if gold > 0 then
+    tt:AddLine(string.format("Trade Gold: %s, about %s of this cat's income. Paid when the last goods are in. This cat has %s.",
+      TCF.FormatBig(gold), MN.DurText(secs), TCF.FormatBig(floor(tonumber(TCF:ProfState().gold) or 0))), 1, 0.82, 0.3, true)
   end
   tt:AddLine("Hand in gives what this cat has now; the rest can come later from any of your cats.", 0.6, 0.8, 1, true)
 end
@@ -969,8 +989,20 @@ function UM.BuildCamp(v)
   U.Tip(hand, function(tt)
     tt:AddLine("Hand in", 1, 0.82, 0)
     tt:AddLine("Gives what this cat's Bag has toward the next build or pick. The gold part of each bar is handed in already; the rest can come later from any of your cats.", 1, 1, 1, true)
+    local sv = v.m and v.m.sv
+    local _, _, _, _, pkey = sv and MN.NextGoal(sv)
+    local def = pkey and MN.PROJECTS[pkey]
+    local gold, secs = 0, 0
+    if def then gold, secs = TCF:MineProjectGold(sv, def) end
+    if gold > 0 then
+      tt:AddLine(string.format("It also takes %s Trade Gold (about %s of this cat's income), paid when the last goods are in.", TCF.FormatBig(gold), MN.DurText(secs)), 1, 0.82, 0.3, true)
+    end
   end)
   v.nextHand = hand
+  -- (1.9.1, M4) the Trade Gold the next build takes, beside the button
+  v.nextGold = U.Text(v.panel, "GameFontHighlightSmall", "", "RIGHT")
+  if v.nextGold.SetWordWrap then v.nextGold:SetWordWrap(false) end
+  v.nextGold:SetWidth(126); v.nextGold:Hide()
   -- the compact HUD's NEXT line opens the camp ((1.9.1) UI_MineGilly.lua: Gilly's card for a pick)
   local hb = CreateFrame("Button", nil, v.hud); hb:SetPoint("TOPLEFT", 0, 0); hb:SetSize(450, 20)
   hb:SetScript("OnClick", function() UM.HudNextClick(); TCF:PlaySound("click") end)
@@ -991,6 +1023,9 @@ function UM.NextHandIn()
   local def = MN.PROJECTS[pkey]
   local handed, done, why = TCF:MineHandIn(pkey)
   if done then UM.Float(def.name .. ": done", m.r - 1, m.c, UM.GOLDC, true); UM.Sound("ach")
+  elseif why == "gold" then
+    UM.Float(string.format("It takes %s Trade Gold to finish", TCF.FormatBig((TCF:MineProjectGold(m.sv, def)))), m.r - 1, m.c, UM.GREY)
+    if handed > 0 then UM.Sound("loot") end
   elseif handed > 0 then UM.Float("Handed in " .. handed, m.r - 1, m.c, UM.GOLDC); UM.Sound("loot")
   else
     local msg = why == "none" and "Nothing in this cat's Bag for it yet." or why
@@ -1013,9 +1048,18 @@ function UM.NextHandRefresh(pkey, bars)
   setShown(v.nextHand, def ~= nil)
   if def then
     local left, could = MN.ProjectLeft(TCF, sv, def)
-    v.nextHand:SetEnabled(why == nil and could > 0)
+    local gold, _, canPay = TCF:MineGoldNow(sv, def)
+    v.nextHand:SetEnabled(why == nil and (could > 0 or (left <= 0 and canPay)))
     v.nextHand:SetText(why == nil and could >= left and (def.kind == "build" and "Build" or "Make") or "Hand in")
-  end
+    -- (1.9.1, M4) the Trade Gold it takes, beside the button
+    if v.nextGold then
+      if gold > 0 then
+        setText(v.nextGold, (canPay and "|cffffffff" or "|cffff7a5a") .. "and " .. TCF.FormatBig(gold) .. " Trade Gold|r")
+        v.nextGold:ClearAllPoints(); v.nextGold:SetPoint("RIGHT", v.nextHand, "LEFT", -4, 0)
+        v.nextGold:Show()
+      else v.nextGold:Hide() end
+    end
+  elseif v.nextGold then v.nextGold:Hide() end
   if v.campPic and v.campPic.Refresh then v.campPic:Refresh(sv) end
 end
 

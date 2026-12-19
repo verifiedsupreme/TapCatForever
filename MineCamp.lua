@@ -223,6 +223,76 @@ end
 -- what the account has of an upgrade line now
 local function rankOf(sv, key) return tonumber(sv.up and sv.up[key]) or 0 end
 MN.RankOf = rankOf
+
+---------------------------------------------------------------- (1.9.1, M4) Trade Gold costs
+-- The camp's buildings and levels and the pick upgrades (the Whetstone, the Helmet Lamp, the Strong Haft) take Trade Gold
+-- on top of their dug goods. Picks, Forge Stars and decor take goods only. Every gold cost is a number of seconds of the
+-- paying cat's own income (TCF:MineIncomeNow: its spots' Trade Gold a second with Renown and the Monument, never under
+-- MN.SELL_FLOOR), like Gilly's prices and the by-hand clicks: so it is in reach at every stage (an hour of income is about
+-- seven minutes of clicking by hand) and a late cat's savings never stand in for the goods, which still have to be dug.
+-- The gold is paid when the last goods are in, by the cat that finishes it. The Clay Furnace, the first thing a new cat
+-- builds, takes none, so the first minutes never wait on Trade Gold.
+MN.GOLD_SECS = {
+  ["b:home:2"] = 300, ["b:home:3"] = 2400,
+  ["b:smelter:2"] = 600, ["b:smelter:3"] = 1800,
+  ["b:kiln:1"] = 120, ["b:kiln:2"] = 900,
+  ["b:mason:1"] = 120, ["b:mason:2"] = 1200,
+  ["b:anvil:1"] = 3600,
+  ["b:assay:1"] = 3600, ["b:assay:2"] = 5400, ["b:assay:3"] = 7200,
+  ["u:lamp:1"] = 300, ["u:lamp:2"] = 900, ["u:lamp:3"] = 2400,
+  ["u:haft:1"] = 300, ["u:haft:2"] = 1200, ["u:haft:3"] = 3000,
+}
+-- a Whetstone rank: 20 x the rank x the pick's number to the 1.5 (tidied to 10 seconds), at most two hours: the Old Kobold
+-- Pick's first rank 20 seconds, the Shadowforge Pick's fifth about 25 minutes, a Deep pick's two hours at the most
+MN.WHET_GOLD, MN.WHET_GOLD_MAX = 20, 7200
+function MN.WhetGoldSecs(pickIndex, rank)
+  local s = MN.WHET_GOLD * rank * max(1, tonumber(pickIndex) or 1) ^ 1.5
+  return min(MN.WHET_GOLD_MAX, max(10, floor(s / 10 + 0.5) * 10))
+end
+-- the seconds of income a project takes (0: goods only)
+function MN.ProjectGoldSecs(sv, def)
+  if not def then return 0 end
+  if def.kind == "upgrade" and def.up.key == "whet" then
+    local _, i = MN.PickOf(sv)
+    return MN.WhetGoldSecs(i, def.rank)
+  end
+  return MN.GOLD_SECS[def.pkey] or 0
+end
+-- this cat's real Trade Gold a second (what its spots earn with Renown and the Monument; MN.SELL_FLOOR at the least)
+function TCF:MineIncomeNow()
+  local g = self:MineSellIncome() * self:MineSellMult()
+  if g ~= g or g < MN.SELL_FLOOR then g = MN.SELL_FLOOR end
+  return g
+end
+-- the Trade Gold a project takes from this cat now (whole Trade Gold), and its seconds
+function TCF:MineProjectGold(sv, def)
+  local secs = MN.ProjectGoldSecs(sv, def)
+  if secs <= 0 then return 0, 0 end
+  local g = secs * self:MineIncomeNow()
+  if g < 1e15 then g = ceil(g) end
+  return g, secs
+end
+-- how long a stretch of time is, said plainly: "45 seconds", "10 minutes", "1 hour", "2.5 hours"
+function MN.DurText(s)
+  s = max(0, tonumber(s) or 0)
+  if s < 90 then local n = floor(s + 0.5); return n == 1 and "1 second" or (n .. " seconds") end
+  if s < 3570 then local n = floor(s / 60 + 0.5); return n == 1 and "1 minute" or (n .. " minutes") end
+  local h = floor(s / 360 + 0.5) / 10
+  if h == floor(h) then return h == 1 and "1 hour" or (string.format("%d hours", h)) end
+  return string.format("%.1f hours", h)
+end
+-- (the screen) a project's Trade Gold now: gold, seconds, whether this cat has it
+function TCF:MineGoldNow(sv, def)
+  local g, secs = self:MineProjectGold(sv, def)
+  return g, secs, (tonumber(self:ProfState().gold) or 0) >= g
+end
+-- "It takes 1.2K Trade Gold to finish (about 10 minutes of this cat's income). This cat has 800."
+function TCF:MineGoldWhy(sv, def)
+  local g, secs = self:MineProjectGold(sv, def)
+  local have = tonumber(self:ProfState().gold) or 0
+  return string.format("Everything is in but the Trade Gold: %s (about %s of this cat's income). This cat has %s.",
+    TCF.FormatBig(g), MN.DurText(secs), TCF.FormatBig(floor(have)))
+end
 -- the decor slots the Home has
 function MN.CampSlots(sv)
   local b = STATION_NAME.home
@@ -349,6 +419,16 @@ function TCF:MineHandIn(pkey)
     if have + max(0, give) < need then missing = missing + 1 end
   end
   if missing == 0 then
+    -- (1.9.1, M4) the Trade Gold last: the goods stay handed in until this cat (or another) can pay it
+    local gold = self:MineProjectGold(sv, def)
+    if gold > 0 and not self:SpendGold(gold) then
+      if handed > 0 then
+        TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
+        if self.MarkDirty then self:MarkDirty() end
+      end
+      return handed, false, "gold"
+    end
+    if gold > 0 then sv.stats.goldPaid = (tonumber(sv.stats.goldPaid) or 0) + gold end
     sv.paid[pkey] = nil
     finish(self, sv, def)
     return handed, true, nil

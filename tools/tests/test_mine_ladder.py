@@ -36,6 +36,7 @@ def check(seed, load_addon):
       T.Print = function(self, m, ...) printed[#printed + 1] = tostring(m); return print0(self, m, ...) end
       T.db.ui.testMode = true
       T:SetClass("MAGE")
+      T:ProfState().gold = 1e12   -- (1.9.1, M4) builds and upgrades take Trade Gold too
       T.db.mine = MN.SaveDefaults(SEEDVAL)
       T:MineForget()
       local sv = T:MineState()
@@ -254,9 +255,11 @@ def check(seed, load_addon):
       local h1, d1 = T:MineHandIn("s:1:1")
       ck(h1 == c11.mn_rough - 20 + c11.mn_bar_copper and not d1 and MN.Paid(sv, "s:1:1", "mn_rough") == c11.mn_rough - 20, "a star is handed in in parts")
       T:SetClass("WARRIOR")
+      T:ProfState().gold = 1e12   -- (1.9.1, M4) builds and upgrades take Trade Gold too
       T:ProfState().mats.mn_rough = 300
       local _, d2 = T:MineHandIn("s:1:1")
       T:SetClass("MAGE")
+      T:ProfState().gold = 1e12   -- (1.9.1, M4) builds and upgrades take Trade Gold too
       ck(d2 and MN.Stars(sv, 1) == 1 and MN.StarTotal(sv) == 1, "another cat brings the rest: the first star")
       ck(near(m:Power(), MN.Power(6, sv.up.whet) * 1.01), "+1% pick power a star, everywhere")
       ck((printed[#printed] or ""):find("Forge Star 1 of 3. Forge Stars: 1, pick power +1%.", 1, true), "the star is told: " .. tostring(printed[#printed]))
