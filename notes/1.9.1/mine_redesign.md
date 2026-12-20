@@ -1130,7 +1130,11 @@ Shadowforge Pick.
   rides along. A cat that earns less does wait (below).
 
 ### The first hour (a new mine)
-Every seed: First steps' dig, Copper Ore, the burrow's chest and a candle in the first 2 minutes; the Clay Furnace and so First
+(Final review: the first pass measured this on seeds 1 to 3. On seeds 4 to 6 the bot found the burrow's chest only when it came
+within 12 cells of it, at 26 to 49 minutes, and First steps were done at 26 to 49 minutes. The bot now heads for the chest once
+First steps' Copper Ore is in, as a player following the goal card and Show me does; see the final review below for the new
+numbers over 10 seeds: chest and candle in the first 2 minutes and First steps done at 9 to 12 minutes on every seed.)
+Seeds 1 to 3: First steps' dig, Copper Ore, the burrow's chest and a candle in the first 2 minutes; the Clay Furnace and so First
 steps done (1,000 TapCoins) at 10 to 15 minutes; the Miner's Pick at 28 to 38 minutes; the Kiln at 35 to 42, the Mason's Bench
 at 39 to 46, the first Strong Haft or Helmet Lamp rank at 42 to 60, the Timber Cabin and with it a Hamlet (+1%) at 57 to 62
 minutes. 7 to 10 Mastery ranks, about one every 7 minutes, and a curio about every 3 minutes on top. Counting things less than a
@@ -1270,6 +1274,95 @@ A cat whose spots earn the floor or more reads exactly what it did.
   player clicks the open cell to climb in). The test now picks a column solid from the grass down, as its later climbs already
   did; 90 more seeds pass.
 
+## The final review
+
+The last review before 1.9.1 played a new, a mid and a deep account and rendered every screen, normal and compact. It found no
+crashes or logic bugs; what it found, and what changed:
+
+- **The Camp board never said the camp boosts the professions** (the developer's question, "Does the camp give us buffs on our
+  other professions? if so it doesnt say in the game"). The Camp board's top line now says it, where the player builds: "A camp
+  for now. As it grows, every cat's professions earn more Trade Gold." and from a Hamlet on "Your Hamlet gives every cat's
+  professions +1% Trade Gold." (`MN.TownSubLine`). The line under it names the next stage with its bonus: "Next, Claim Town
+  (+2%): the Stone Lodge, Dwarven Forge and 6 more decor." (`MN.TownLine`; the stage the camp is now moved up to the top line,
+  so the longest, "Next, Boomtown (+3%): the Deep Anvil, 3 more Cart Stops and 6 more decor.", is about 400 of its 504 px).
+  "All your cats share the camp. Hand in a part now, the rest later from any cat." moved to the left column, over whose Bag
+  it comes from. The Decor tab's line says "Decor grows your town." where it said "Decor is for looks.", since decor counts
+  for Claim Town, Boomtown and Deep City.
+- **Gilly's card never showed the cat's Trade Gold.** Under her tabs, on every page: "Your Trade Gold" and the number, with
+  commas ("45,678"; "2.50B" past a billion, as her costs are written). It follows the income once a second, written only when
+  the whole number changes, and at once after a sale or a purchase.
+- **What the mine gives said each good sells for a few seconds of the cat's income**, which is true only of deep ores (Dirt is
+  0.004 seconds at the floor). It says "Gilly pays more for deeper goods, and her prices grow with your professions' income."
+  The Sell page's line, "Prices follow your Mage's income.", says "Her prices grow with your professions' income." the same way.
+- **Pick power had no commas on What the mine gives and disagreed with the other screens.** It uses `MN.PowerShort` (commas
+  past 1,000, as the goal card and the Picks page) and says "power 896.08 on its own"; the Picks page says "(yours alone:
+  896.08)". Both are the picks' own powers: the Whetstone starts again at 0 on a new pick, and the side panel's power has the
+  Whetstone, the Forge Stars and the layer's Mastery on top. The Picks page line reads "For Deep 11, made at the Dwarven
+  Forge." so it is no longer than before.
+- **How it works no longer said where ladders come from.** Your other professions starts "Your Tailoring makes your ladders."
+  (the cat's own crafting profession) and is no longer than before (it names quests and work orders; the Claim Foreman and
+  Commissions are on What the mine gives).
+- **Two goal-card where lines sat at the edge of their 182 px**: "From your professions and Gilly's sales" (about 154) and
+  "From this card or the camp, anywhere" (about 148).
+- **All goals never showed the town stages.** The build that finishes a stage's buildings says so on the road: the Timber Cabin
+  "Your camp becomes a Hamlet: +1% Trade Gold.", the Stone Lodge "With 6 decor, a Claim Town: +2% Trade Gold.", the Deep Anvil
+  "With 3 stops and 12 decor, a Boomtown: +3% Trade Gold." Once built the row says "Done. A Hamlet: +1% Trade Gold." when the
+  camp has grown into it, and keeps the stage's note while it still needs its decor or stops. Its tooltip has the build's own
+  line, "With it, 3 Cart Stops and 12 decor, your camp grows into a Boomtown: every cat's professions earn 3% more Trade Gold."
+  and, on the Deep Anvil, "Then Deep City, +5%: 20 decor and Deep 5." (`MN.TownOfRoad`, `MN.TownRoadNote`, `UM.RoadTip`).
+- **The shared renderer cut off textures that repeat** (the sky, the hills and the back walls in every surface render since
+  M3). Tooling only, outside the repo: the scratchpad's `mm7/wrender6.py` now tiles them (the old copy is
+  `mm7/wrender6.py.notile`).
+- **`test_mine_backdrop` failed on some seeds**, both times the test, not the game:
+  - the Deadmines drip check counted drops over 6 seconds (about 11 picks of a dripping ceiling, and only a lit one drips);
+    with half of them dark, fewer than 3 drops came on about 3% of seeds (876219304 in a full harness run). It now counts over
+    30 seconds (about 55 picks) and checks some of the dripping ceilings in view are lit.
+  - "no frame or texture made while walking" counted from before the three walks; on about 2.5% of seeds (1006, 1038) the cat's
+    own look (Cat.lua's floaters, a pool that grows once) needed three more textures during the border walk's warm-up. It now
+    counts from the end of each walk's warm-up, the part the garbage check measures.
+  301 seeds (1000 to 1300) pass, and so do 876219304, 1006 and 1038.
+- **The notes overstated the first hour**: First steps were done at 26 to 49 minutes on seeds 4 to 6. The bot went for the
+  burrow's chest only when it came within 12 cells of it; it now heads there once First steps' Copper Ore is in, as the goal
+  card's next step and Show me send a player. `tools/mine_sim.py --seeds 1,...,10 --hours 1` (a Mage, player 1.0):
+
+  | | seeds 1 to 10 |
+  |---|---|
+  | dig, Copper Ore, the chest, a candle | all in the first 2 minutes |
+  | the Clay Furnace, First steps done | 9 to 12 min |
+  | the Miner's Pick | 23 to 31 min |
+  | the Kiln, the Mason's Bench | 29 to 38, 34 to 43 min |
+  | the Timber Cabin and a Hamlet | 48 to 57 min |
+  | moments in the hour (less than a minute apart is one) | 15 to 19, a median of 3.0 to 4.4 min apart, the longest 5.8 to 8.8 |
+
+  Seeds 1 to 3 finish First steps within a minute of before (12, 12 and 12 minutes against 12, 13 and 12); seeds 4 to 6
+  now match them (9, 10 and 10 against 35, 26 and 49). The longer runs (the pace to each
+  pick, the waits) were measured before this change; it moves only a new mine's first minutes.
+- **The Your diggers page rebuilt every line once a second** (4 KB of garbage in 200 frames). It looks once a second and
+  rebuilds only when a number on it changed: the crew, the cart's goods and percent, its day, a block dug, the layer, whether
+  the cat has each upgrade's Trade Gold (the costs themselves, which follow the income, every 10 seconds). With nothing moving
+  it makes no garbage; while they dig it rebuilds now and then (`UM.DiggersChanged`; `test_mine_diggers` checks both).
+- **`sv.dig.frac` kept a part for every good the crew ever dug.** A part under 1e-9 is dropped, and once the crew digs in
+  another layer the parts of the old layer's goods go (a fraction of one good at most, each). `test_mine_diggers` checks it.
+
+- **Two more seed-dependent checks, found while running the harness for this review** (both in `test_mine_ladder`, both there
+  before this review: the same seeds fail on the M8 commit):
+  - seed 281998347 failed "Mastery 5 turns the band bronze": the block that gave the rank also held a curio, and the test read
+    only the last chat line. It now looks through every line the block gave.
+  - seeds 9, 10 and 119 of 120 failed "a standing cat with ore sight and a finish makes no garbage: 1.00 KB": something makes
+    1 KB once in the first frames standing there and never again (four more stretches of 100 frames made 0.00 each). The
+    check now stands there 100 frames before measuring. 300 seeds pass.
+- **A sweep of every mine test over 25 more seeds** (3000 to 3024) found one more, a real one though only in test mode:
+  `test_mine_endless` failed on seed 3021 with "the shaft ends in an open cell at column -39727: 43" (also on the M8 commit).
+  The shaft boosts (Down to the Magma Halls, the Molten Core, Blackrock Depths, the next layer, the Deeps) looked for a clear
+  column by checking the rows down to the layer's top in the cat's own column, then dug down to the top of the column they
+  chose; the top is wavy, so the chosen column's last rows were never checked, and on that seed they were the still lava of
+  the deep caves. Each column is now checked down to its own top (`clearColumn` in `Mine.lua`). No player path uses it.
+- **The full harness** (`tools/test_harness.py`, scratch copies with `.git` removed) on the last commit: seed 285220041 and seed
+  285241501, both exit 0. Earlier in this pass: 281988097 exit 0; 281998347 exit 1 in `test_mine_ladder` (the Mastery 5 line
+  above, fixed); 282849485 and 282846522 exit 0 before the shaft boost fix.
+- **Not changed**: the Picks page's line at the Deeps' six-figure powers ("Power 287,807 (yours alone: 221,390). For Deep 32,
+  made at the Dwarven Forge.") is inside its 450 px by the tests' measure, but the harness renderer's wider font wraps it.
+
 ## For players (1.9.1 What's new)
 
 - **The mine's background moves with you now.** Walk left or right and the far hills over Elwynn drift slowly behind
@@ -1314,7 +1407,7 @@ A cat whose spots earn the floor or more reads exactly what it did.
   is found, what to smelt and where to finish it, with how far along you are. Click a step, then Show me marks the way on the
   playfield: the nearest ore of its kind you have seen, the layer it is found in, or the button to press. It never moves your
   cat. All goals shows every step and the whole road ahead, every building and pick one after another.
-- **First steps for a new mine.** Six things to try in your first fifteen minutes: dig through the grass, dig some Copper Ore,
+- **First steps for a new mine.** Six things to try first: dig through the grass, dig some Copper Ore,
   open the kobold burrow's chest, place a candle, meet Gilly and build the Clay Furnace. When all six are done your account gets
   1,000 TapCoins, once. If your mine already has its Clay Furnace you are past them, and if you opened the burrow's chest before
   the update, it counts.
@@ -1327,11 +1420,15 @@ A cat whose spots earn the floor or more reads exactly what it did.
   Druid, Hunter or Shaman Rawhide Ladders from Light Leather, and a Warrior or Paladin Copper-Rung Ladders from Copper Ore.
   1 makes 5. Every cat starts with 50, and if your cats dug before the update, each gets one more for every ladder already in
   your mine. Pick a ladder up and you get it back. When you run out, your cat makes 25 more by itself, and if it has nothing to
-  make them from, Gilly trades 5 for 20 Dirt. Go up always takes you to the top, ladders or not.
+  make them from, Gilly trades 5 for 20 Dirt. Go up always takes you to the top, ladders or not. How it works says which of
+  your professions makes them.
 - **Your camp now helps every cat.** As your camp grows into a town, every cat on your account earns more Trade Gold from its
   professions: 1% for a Hamlet, 2% for a Claim Town, 3% for a Boomtown and 5% for a Deep City. If your camp grew before the
-  update, its bonus starts right away. The camp sign on the Professions page shows it, and so does Gilly's What the mine gives.
-  Selling your goods to Gilly is the one thing it leaves out.
+  update, its bonus starts right away. The Camp board shows it where you build, with the next stage and what it needs, and so
+  do the camp sign on the Professions page, Gilly's What the mine gives and All goals, where the buildings that grow your camp
+  into the next stage say so. Selling your goods to Gilly is the one thing it leaves out.
+- **Your Trade Gold at Gilly's.** Her card shows how much Trade Gold your cat has, on every page, and it goes up as your
+  professions earn.
 - **The mine and your professions, side by side.** Guild work orders that ask for mine goods wear the pick badge, and their
   tooltip says where the good is found. Warriors and Paladins see in their pick's tooltip that they swing 10% faster in the
   mine. What the mine gives, How it works and the camp sign's tooltip list every way the mine helps your professions.
