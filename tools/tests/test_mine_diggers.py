@@ -317,7 +317,7 @@ def check(seed, load_addon):
       T:MineDigTake()
       sv.dig.last, sv.dig.dayT, sv.dig.dayW, sv.dig.load = now - 3600, now - 3 * 3600, MN.DigCartSecs(sv) - 600, 0
       T:ProfessionsTick(true)
-      ck(T.AwayRowText(row):find("and rest for about 21 hours%.$"), "the day's cartload on the card: " .. T.AwayRowText(row))
+      ck(T.AwayRowText(row):find("and now rest for about 21 hours%.$"), "the day's cartload on the card: " .. T.AwayRowText(row))
       say("card", T.AwayRowText(row))
       -- the window open: one notice instead
       T.db.away = nil
@@ -335,6 +335,38 @@ def check(seed, load_addon):
       for i = #printed, 1, -1 do printed[i] = nil end
       T:ProfessionsTick(true)
       for _, p2 in ipairs(printed) do ck(not p2:find("While you were away your diggers", 1, true), "no line when no time passed") end
+      -- (1.9.1 review) three hours of play with the window closed: their work since it closed is on the card too
+      T.window:Hide()
+      T.db.away = nil
+      T:MineDigTake()
+      sv.dig.last, sv.dig.dayT, sv.dig.dayW, sv.dig.load = now, nil, 0, 0
+      T:AwayWindowClosed()
+      ck(T.awaySnap and T.awaySnap.dig and T.awaySnap.dig.blocks == sv.dig.blocks, "the window closed: the snapshot keeps their tally")
+      T.db.away.from = time() - 3 * 3600
+      now = now + 3 * 3600
+      if T.welcome then T.welcome:Hide() end   -- (a new account's tour comes before any card)
+      local shown = T:AwayWindowOpened()
+      local dr
+      for _, r in ipairs(T.welcomeBack and T.welcomeBack.shownRows or {}) do if r.key == "minediggers" then dr = r end end
+      local dt = dr and T.AwayRowText(dr) or ""
+      ck(shown and dr and dt:find("^Your diggers brought up [%d,]+ ") and dt:find("They dug [%d,]+ blocks in the Copper Seams", 1) and not dt:find("(dug)", 1, true),
+        "a long stretch in play: the diggers' row: " .. dt)
+      say("card", dt)
+      if T.welcomeBack then T.welcomeBack:Hide() end
+      -- (1.9.1 review) a short logout makes no card: what they dug goes in the log
+      T:MineDigTake()
+      T.db.away, T.awaySnap = nil, nil
+      T.db.awaySeen = time() - 60
+      sv.dig.dayT, sv.dig.dayW, sv.dig.load = nil, 0, 0
+      sv.dig.last = now - 2 * 3600
+      for i = #printed, 1, -1 do printed[i] = nil end
+      T:AwayLoginBegin()
+      T:ProfessionsTick(true)
+      T:AwayLoginEnd()
+      local logged
+      for _, p2 in ipairs(printed) do if p2:find("^Your diggers brought up ") then logged = p2 end end
+      ck(not T:AwayDue() and logged and logged:find("They dug", 1, true), "a short logout: no card, the diggers' work in the log: " .. tostring(logged))
+      T.db.away, T.awaySnap = nil, nil
       if not winWas then T.window:Hide() end
       say("chat", MN.DigAwayText(sv, 1, 1))
       -- the day's cartload dug but the cart not full: the line says when they dig again

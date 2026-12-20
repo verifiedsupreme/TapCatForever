@@ -150,8 +150,14 @@ end
 ---------------------------------------------------------------- what the game had before (snapshots)
 local function tradeClasses(self) return TCF.TradeClasses and TCF.TradeClasses(self) or { self.db.class } end
 
-local function snapshot(self)
+-- withDig: also the mine diggers' tally (MineDiggers.lua), for a stretch while you play: at login the diggers' own
+-- login code puts their work on the card, so the login snapshot leaves them out
+local function snapshot(self, withDig)
   local snap = { cats = {}, chests = {}, taken = {} }
+  if withDig and self.MineDigAwaySnap then
+    local ok, d = pcall(self.MineDigAwaySnap, self)
+    snap.dig = ok and d or nil
+  end
   for _, cl in ipairs(tradeClasses(self)) do
     local s = self:ProfState(cl)
     local mats = {}
@@ -266,11 +272,15 @@ local function addSince(self, snap)
     if got > 0 or coins > 0 then
       local p = {}
       if got > 0 then p[#p + 1] = { n = got, one = "Prize Ticket", many = "Prize Tickets" } end
-      if coins > 0 then p[#p + 1] = { n = coins, one = "TapCoin (the Jar was full)", many = "TapCoins (the Jar was full)" } end
-      self:AwayAdd("tickets", { title = "Ticket Jar", icon = "INV_Misc_Ticket_Darkmoon_01", open = "quests" }, p)
-      self.db.away.rows.tickets.lead = "New in your Ticket Jar: "
+      if coins > 0 then p[#p + 1] = { n = coins, one = "TapCoin from your full Ticket Jar", many = "TapCoins from your full Ticket Jar" } end
+      -- (1.9.1 review) "Prize Tickets", not "Ticket Jar": these are every ticket from anywhere (quests, expeditions,
+      -- bottles), far more than the Jar's 30 a day, so the Ticket Booth's Jar would not match
+      self:AwayAdd("tickets", { title = "Prize Tickets", icon = "INV_Misc_Ticket_Darkmoon_01", open = "quests" }, p)
+      self.db.away.rows.tickets.lead = "You got "
     end
   end
+  -- (1.9.1 review) what the mine's diggers dug while you played with the window closed (MineDiggers.lua)
+  if snap.dig and self.MineDigAwaySince then self:MineDigAwaySince(snap.dig) end
 end
 
 -- rows that come from how things stand now (only on a card that shows anyway)
@@ -312,11 +322,16 @@ function TCF:AwayLoginBegin()
   local gap = seen and (t - seen) or 0
   if gap >= TCF.AWAY_MIN then a.due = true end
   a.login = t
-  self.awayCapture = { snap = snapshot(self), notices = {}, gap = gap }
+  -- the rows already there (an unseen card from before): a stretch with no card logs only what this login added
+  local had = {}
+  for k, r in pairs(a.rows) do had[k] = TCF.AwayRowText(r) end
+  self.awayCapture = { snap = snapshot(self), notices = {}, gap = gap, had = had }
 end
 
 -- the kinds of notice the card's own rows already count (Core.lua's AwardChest, FairePouches.lua)
 local COUNTED = { chest = true, tickets = true }
+-- the rows worked out from the snapshot, and the daily treat: a login with no card says them some other way or not at all
+local SNAP_ROWS = { daily = true, professions = true, goods = true, chests = true, tickets = true, news = true }
 
 function TCF:AwayLoginEnd()
   local cap = self.awayCapture
@@ -355,9 +370,19 @@ function TCF:AwayLoginEnd()
       if TCF.noticeTap then TCF.noticeTap(n.msg, "late") end
       if self.ShowNotice then self:ShowNotice(n.msg, n.how) end
     end
+    -- (1.9.1 review) what another part put on the card at this login (the diggers' work, the auto fishing catch, a
+    -- party home): without a card it would be gone once the window opens, so it goes in the log (/tcf log)
+    if a and self.Print then
+      for k, r in pairs(a.rows) do
+        if not SNAP_ROWS[k] then
+          local text = TCF.AwayRowText(r)
+          if text ~= "" and cap.had[k] ~= text then self:Print(text) end
+        end
+      end
+    end
   end
   -- (an empty stretch from a short logout is kept only while the window stays closed)
-  local okSnap, snap = pcall(snapshot, self)
+  local okSnap, snap = pcall(snapshot, self, true)
   self.awaySnap = okSnap and snap or nil
 end
 
@@ -378,7 +403,7 @@ function TCF:AwayWindowClosed()
   self.awayPending = nil
   if pend and not store(self) then pend.due = true; self.db.away = pend end
   if not store(self) then newStretch(self) end
-  self.awaySnap = snapshot(self)
+  self.awaySnap = snapshot(self, true)
 end
 
 -- the card is due now (the window just opened): true when it has something to show
@@ -457,13 +482,22 @@ end
 ---------------------------------------------------------------- the card
 local CARD_W, ROW_H, TOP_H, BOTTOM_H = 430, 44, 64, 46
 
--- the rows in order, at most n; the last one says how many more there were
+-- the rows in order, at most n; the last one says how many more there were. (1.9.1 review) When rows are left off,
+-- a row with something to claim (its button says Claim) stays and a row that only tells is left off instead
+local function byOrder(x, y) if x.order ~= y.order then return x.order < y.order end return tostring(x.key) < tostring(y.key) end
+function TCF.AwayDropRow(list)
+  for i = #list, 1, -1 do
+    if list[i].button ~= "Claim" then return table.remove(list, i), i end
+  end
+  return table.remove(list), #list + 1
+end
 function TCF.AwayRows(a, n)
   local list = {}
   for _, r in pairs(a.rows or {}) do list[#list + 1] = r end
-  table.sort(list, function(x, y) if x.order ~= y.order then return x.order < y.order end return tostring(x.key) < tostring(y.key) end)
+  table.sort(list, byOrder)
   local out = {}
-  for i = 1, min(#list, n or #list) do out[i] = list[i] end
+  for i = 1, #list do out[i] = list[i] end
+  while n and #out > n do TCF.AwayDropRow(out) end
   return out, #list - #out
 end
 
@@ -568,7 +602,8 @@ local function rowFrame(f, i)
   r = CreateFrame("Frame", nil, f)
   r:SetSize(CARD_W - 40, ROW_H - 4)
   r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints(); r.bg:SetColorTexture(1, 1, 1, 0.04)
-  r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(30, 30); r.icon:SetPoint("LEFT", 5, 0)
+  -- (1.9.1 review) the icon and the name at the row's top, so a tall row has no empty band over its name
+  r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(30, 30); r.icon:SetPoint("TOPLEFT", 5, -5)
   r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   r.btn = U.Button(r, "Open", 58, 20, function() TCF:AwayOpen(r.open) end)
   r.btn:SetPoint("RIGHT", -5, 0)
@@ -609,8 +644,13 @@ function TCF:FitWelcomeBack()
   if f.veil and f.veil.SetFrameLevel and win.GetFrameLevel then pcall(f.veil.SetFrameLevel, f.veil, (win:GetFrameLevel() or 1) + 119) end
 end
 
--- how tall a row is for its words: the name, then one to five lines of detail
-local function rowHeight(detail) return max(ROW_H, 24 + TCF.AwayDetailLines(detail) * 12 + 6) end
+-- how tall a row is for its words: the name, then one to five lines of detail. (1.9.1 review) Measured on the row's own
+-- text where the game can (fs:GetStringHeight), else worked out from its length (TCF.AwayDetailLines)
+local function rowHeight(detail, fs)
+  local h = fs and fs.GetStringHeight and fs:GetStringHeight()
+  if type(h) == "number" and h > 0 then return max(ROW_H, 24 + min(h, TCF.AWAY_MAX_LINES * 12) + 8) end
+  return max(ROW_H, 24 + TCF.AwayDetailLines(detail) * 12 + 8)
+end
 
 -- puts a stretch on the card (a = db.away); true when it showed
 function TCF:ShowWelcomeBack(a)
@@ -626,13 +666,16 @@ function TCF:ShowWelcomeBack(a)
   local details, heights, y = {}, {}, TOP_H + BOTTOM_H
   for i, r in ipairs(list) do
     details[i] = TCF.AwayRowDetail(r)
-    heights[i] = rowHeight(details[i])
+    local rf = rowFrame(f, i)
+    rf.text:SetText(details[i])
+    heights[i] = rowHeight(details[i], rf.text)
     y = y + heights[i]
   end
   local room = (windowHeight(win) - 2 * TCF.AWAY_CARD_MARGIN) / TCF.AWAY_CARD_SCALE.least
   while #list > 1 and y > room do
-    y = y - heights[#list]
-    list[#list], details[#details], heights[#heights] = nil, nil, nil
+    local _, i = TCF.AwayDropRow(list)
+    y = y - heights[i]
+    table.remove(details, i); table.remove(heights, i)
   end
   local away = now() - (tonumber(a.from) or now())
   f.sub:SetText(away >= 60 and string.format("You were away for %s. Here is what your cats did.", TCF.AwayDuration(away))
@@ -653,8 +696,9 @@ function TCF:ShowWelcomeBack(a)
   end
   for i = #list + 1, #f.rows do f.rows[i]:Hide() end
   -- the rows that didn't fit, by name (each has its own place in the window)
-  local rest = {}
-  for i = #list + 1, #all do rest[#rest + 1] = all[i].title end
+  local rest, on = {}, {}
+  for _, r in ipairs(list) do on[r] = true end
+  for _, r in ipairs(all) do if not on[r] then rest[#rest + 1] = r.title end end
   if #rest > 3 then rest = { rest[1], rest[2], string.format("%d more", #rest - 2) } end
   f.more:SetText(#rest > 0 and ("More: " .. andList(rest) .. ".") or "")
   f.cardH = y + BOTTOM_H

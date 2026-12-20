@@ -111,17 +111,17 @@ def check(seed, load_addon):
     ck(by["Fishing"].startswith(("Your cat and Pip caught", "Pip caught", "Your cat caught")) and "fish" in by["Fishing"] and "Prize Tickets" in by["Fishing"], "fishing: %s" % by["Fishing"])
     ck("Scout Elwynn Forest is home" in by["Expeditions"] and "Westfall Bounty Hunt came home" in by["Expeditions"] and "set out again" in by["Expeditions"],
        "expeditions: %s" % by["Expeditions"])
-    ck(by.get("Ticket Jar", "New in your Ticket Jar: ").startswith("New in your Ticket Jar: "), "the Ticket Jar: %s" % by.get("Ticket Jar"))
+    ck(by.get("Ticket Jar", "New in your Ticket Jar: ").startswith("New in your Ticket Jar: "), "the Ticket Jar: %s" % by.get("Prize Tickets"))
     # nothing counted twice: the fishing buddy's tickets and the Jar's TapCoins are in its own row only,
     # and the two rows add up to what really went into the Jar
     def amount(text, word):
         import re
         m = re.search(r"([\d,]+) " + word, re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", text or ""))
         return int(m.group(1).replace(",", "")) if m else 0
-    tk = amount(by["Fishing"], "Prize Ticket") + amount(by.get("Ticket Jar"), "Prize Ticket")
-    co = amount(by["Fishing"], "TapCoin") + amount(by.get("Ticket Jar"), "TapCoin")
+    tk = amount(by["Fishing"], "Prize Ticket") + amount(by.get("Prize Tickets"), "Prize Ticket")
+    co = amount(by["Fishing"], "TapCoin") + amount(by.get("Prize Tickets"), "TapCoin")
     ck(tk == dTickets and co == dCoins, "the Ticket Jar counted once: %d of %d tickets, %d of %d TapCoins (%s | %s)"
-       % (tk, dTickets, co, dCoins, by["Fishing"], by.get("Ticket Jar")))
+       % (tk, dTickets, co, dCoins, by["Fishing"], by.get("Prize Tickets")))
     ck(by["Daily treat"].startswith("+") and "TapCoins" in by["Daily treat"] and "streak" in by["Daily treat"], "the daily treat: %s" % by["Daily treat"])
     ck(dict(zip(rows, btns))["Expeditions"] == "Claim", "Expeditions has a Claim button")
     for t in texts + [r.sub]:
@@ -211,12 +211,14 @@ def check(seed, load_addon):
       T.window:Hide(); T.window.awayWatch.scripts.OnHide(T.window.awayWatch)
       T.window:SetCompact(true)
       for i = 1, 9 do T:AwayAdd("extra" .. i, { title = "Extra " .. i, order = 80 + i }, "Line " .. i .. ".") end
+      -- (1.9.1 review) a row with something to claim, last in order: it stays and a row that only tells goes instead
+      T:AwayAdd("extraclaim", { title = "Claim me", order = 99, open = "expeditions", button = "Claim" }, "A party is home.")
       T.db.away.due = true
       T.window:Show(); T:AwayWindowOpened()
       local f = TapCatForeverWelcomeBack
-      local n = 0
-      for _, rf in ipairs(f.rows) do if rf:IsShown() then n = n + 1 end end
-      local out = { n = n, more = f.more:GetText(), scale = f.cardScale }
+      local n, claimShown = 0, false
+      for _, rf in ipairs(f.rows) do if rf:IsShown() then n = n + 1; if rf.name:GetText() == "Claim me" then claimShown = true end end end
+      local out = { n = n, more = f.more:GetText(), scale = f.cardScale, claimShown = claimShown }
       f:Hide(); T.window:SetCompact(false)
       -- a notice during the login catch-up waits for the card when it is due
       T.window:Hide(); T.window.awayWatch.scripts.OnHide(T.window.awayWatch)
@@ -243,6 +245,7 @@ def check(seed, load_addon):
     ''')
     ck(r.n == 6 and r.more.startswith("More: ") and "/tcf log" not in r.more, "compact: 6 rows and a line for the rest (%d, %s)" % (r.n, r.more))
     ck(r.scale == 1, "compact: its own size")
+    ck(r.claimShown and "Claim me" not in r.more, "compact: the row to claim stays on the card (%s)" % r.more)
     ck(r.heldShown == 0 and r.news == "A weekly quest line for the test.", "a login notice waits for the card (%d, %s)" % (r.heldShown, r.news))
     ck(not r.goodsHasMat, "goods a row counts itself stay out of the Goods row (%s)" % r.matName)
     # 8. a brand-new player: no card; the test boosts are there

@@ -432,7 +432,8 @@ function TCF:MineDigAwayAdd(sv, before, blocks, goods)
   local parts, rest = {}, 0
   local named = #got > TCF.DIG_AWAY_PARTS and TCF.DIG_AWAY_PARTS - 1 or #got
   for i, g in ipairs(got) do
-    if i <= named then parts[#parts + 1] = { n = g.n, one = MN.MatName(g.k, 1), many = MN.MatName(g.k, 2) }
+    -- (1.9.1 review) "brought up" says they were dug, so dug ore goes without its "(dug)" here, as on the goal card
+    if i <= named then parts[#parts + 1] = { n = g.n, one = (MN.MatName(g.k, 1):gsub(" %(dug%)", "")), many = (MN.MatName(g.k, 2):gsub(" %(dug%)", "")) }
     else rest = rest + g.n end
   end
   if rest > 0 then parts[#parts + 1] = { n = rest, one = "other good", many = "other goods" } end
@@ -448,11 +449,33 @@ function TCF:MineDigAwayAdd(sv, before, blocks, goods)
     local t = string.format("They dug %s %s in %s", TCF.Commas(nb), nb == 1 and "block" or "blocks", MN.WhereName(MN.DigLayer(sv)))
     local left, rest = MN.DigDayLeft(sv)
     if MN.DigCartFull(sv) then t = t .. ", and their cart is full."
-    elseif left <= 0 and rest > 0 then t = t .. string.format(" and rest for about %s.", MN.DurText(rest))
+    elseif left <= 0 and rest > 0 then t = t .. string.format(" and now rest for about %s.", MN.DurText(rest))
     else t = t .. "." end
     r.lines = { t }
   end
   return true
+end
+-- (1.9.1 review) a long stretch while you play (the window closed 2 hours or more): WelcomeBack.lua's snapshot keeps
+-- their tally when the window closes (MineDigAwaySnap), and when it opens their work since goes on the card the same way
+function TCF:MineDigAwaySnap()
+  local sv = self.db and self.db.mine
+  if type(sv) ~= "table" or type(sv.dig) ~= "table" then return nil end
+  self:MineDiggersUpdate()
+  local d = sv.dig
+  local haul = {}
+  for k, v in pairs(type(d.haul) == "table" and d.haul or {}) do haul[k] = tonumber(v) or 0 end
+  return { blocks = tonumber(d.blocks) or 0, goods = tonumber(d.goods) or 0, haul = haul }
+end
+function TCF:MineDigAwaySince(was)
+  local sv = self.db and self.db.mine
+  if type(was) ~= "table" or type(sv) ~= "table" or type(sv.dig) ~= "table" then return false end
+  self:MineDiggersUpdate()
+  sv = self:MineState()
+  local d = sv.dig
+  local blocks = (tonumber(d.blocks) or 0) - (tonumber(was.blocks) or 0)
+  local goods = floor((tonumber(d.goods) or 0) - (tonumber(was.goods) or 0) + 0.5)
+  if blocks < 1 then return false end
+  return self:MineDigAwayAdd(sv, type(was.haul) == "table" and was.haul or {}, blocks, goods)
 end
 TCF.DIG_TICK_EVERY = 5
 local tick0 = TCF.ProfessionsTick
