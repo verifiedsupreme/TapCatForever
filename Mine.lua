@@ -940,12 +940,17 @@ if TCF.RegisterTestBoost then
     return false
   end
   -- the nearest column to c whose rows r0..r1 hold nothing kept (v2, step 4: any column, the mine is endless)
-  local function clearColumn(claim, c, r0, r1)
+  -- (final review) rows: the rows to look at in each column, worked out for that column (a layer's top is wavy, so the
+  -- rows under the cat's column say nothing of the next one's; on one seed a shaft ended in the still lava under a column
+  -- checked only to its neighbour's depth)
+  local function clearColumn(claim, c, r0, r1, rows)
     for d = 0, 60 do
       for s = -1, 1, 2 do
         local cc = c + d * s
         local ok = true
-        for r = max(0, r0), r1 do if kept(claim, r, cc) then ok = false; break end end
+        local a, b = r0, r1
+        if rows then a, b = rows(cc) end
+        for r = max(0, a), b do if kept(claim, r, cc) then ok = false; break end end
         if ok then return cc end
         if d == 0 then break end
       end
@@ -956,7 +961,7 @@ if TCF.RegisterTestBoost then
   -- stands on its floor
   local function shaftTo(m, L)
     local c0 = m.c
-    local c = clearColumn(m.claim, c0, 0, m.claim.world:Top(L, c0) + 3)
+    local c = clearColumn(m.claim, c0, nil, nil, function(cc) return 0, m.claim.world:Top(L, cc) + 3 end)
     local r = m.claim.world:Top(L, c) + 1
     for dr = 0, r do m.claim:SetDug(dr, c, true); m.claim:SetItem(dr, c, nil); m.claim:SetLadder(dr, c, true) end
     m:Teleport(r, c)
@@ -996,7 +1001,8 @@ if TCF.RegisterTestBoost then
     if not MN.Layer(L + 1) then m:Teleport(SURFACE, MN.CAMP_COL); return end
     local tops = m.claim.world.tops
     local r = L + 1 >= 2 and tops[L + 1][c] + 1 or 1
-    c = clearColumn(m.claim, c, r - 1, r)
+    if L + 1 >= 2 then c = clearColumn(m.claim, c, nil, nil, function(cc) local t = tops[L + 1][cc]; return t, t + 1 end)
+    else c = clearColumn(m.claim, c, r - 1, r) end
     r = L + 1 >= 2 and tops[L + 1][c] + 1 or 1
     for dr = -1, 0 do m.claim:SetDug(r + dr, c, true); m.claim:SetItem(r + dr, c, nil) end
     m:Teleport(r, c)
@@ -1026,7 +1032,7 @@ if TCF.RegisterTestBoost then
   local function deepShaft(m, L)
     local top = m.claim.world:Top(L, m.c)
     if top < 600 then shaftTo(m, L); return end
-    local c = clearColumn(m.claim, m.c, top - 4, top + 3)
+    local c = clearColumn(m.claim, m.c, nil, nil, function(cc) local t = m.claim.world:Top(L, cc); return t - 4, t + 3 end)
     local r = m.claim.world:Top(L, c) + 1
     for dr = r - 4, r do m.claim:SetDug(dr, c, true); m.claim:SetItem(dr, c, nil); m.claim:SetLadder(dr, c, true) end
     m:Teleport(r, c)
