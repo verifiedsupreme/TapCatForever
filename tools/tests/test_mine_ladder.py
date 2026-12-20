@@ -496,6 +496,9 @@ def check(seed, load_addon):
         bump()
         for _ = 1, 20 do frame(0.05) end
         ck(#_frames == n0, "the Pick Ladder, the signs and the Map make no frames once built: " .. (#_frames - n0))
+        -- (final review) a first stretch standing there, then measured: on about 2.5% of seeds (9, 10, 119) something made
+        -- 1.00 KB once in these first frames and never again (the next four stretches of 100 frames made 0.00 each)
+        for _ = 1, 100 do frame(0.033) end
         collectgarbage("collect")
         local kb0 = collectgarbage("count")
         for _ = 1, 100 do frame(0.033) end
