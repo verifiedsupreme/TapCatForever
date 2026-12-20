@@ -231,8 +231,10 @@ def night_fair():
     panel(im, rv, (x, 122)); caption(im, (x, 122 + rv.height + 18), w, "Your cards turned over in the tent")
     y = 122 + rv.height + 44
     h = 655 - 30 - y
-    album = fit(shot("faire_album", sub_box(PANE, 0, 96, 1118, 96 + round(1118 * h / w))), w=w)
-    panel(im, album, (x, y)); caption(im, (x, y + album.height + 18), w, "Deck levels: Raise to 11")
+    # the Collector header and two whole deck rows (a row cut through the middle looks broken), centred in the column
+    album = fit(shot("faire_album", sub_box(PANE, 0, 96, 1118, 446)), h=h)
+    ax = x + (w - album.width) // 2
+    panel(im, album, (ax, y)); caption(im, (x, y + album.height + 18), w, "Deck levels: Raise to 11")
     save(im, "1.9.1_night_fair")
 
 
@@ -264,7 +266,7 @@ def fishing():
         ("A catch every minute", "Auto fishing is on from the start, on any tab and while you are away."),
         ("Pip, your Fishing Buddy", "He fishes on his own line, up to a fish every 30 seconds."),
         ("Cast and Reel in", "Reel in as the bobber splashes. A quick reel is a Perfect, and a big one now and then pays 5 times."),
-        ("Riggle's Fishing Contest", "Once a day: 20 Speckled Tastyfish by hand for TapCoins and Prize Tickets."),
+        ("Riggle's Fishing Contest", "Once a day: 20 Speckled Tastyfish by hand, or 40 on Sundays, for TapCoins and Prize Tickets."),
     ])
     save(im, "1.9.1_fishing")
 
