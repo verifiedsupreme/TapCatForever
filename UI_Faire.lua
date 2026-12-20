@@ -629,8 +629,9 @@ local function buildPromise(v, p)
     self.lit = lit
     self.key = key
     local what = key == "l" and "A Legendary" or "Epic or better"
-    if left <= 1 then self.label:SetText(string.format("%s on your next card", what))
-    else self.label:SetText(string.format("%s within %d cards", what, left)) end
+    -- (1.9.1 review) "draws", as the odds line and the reveal say it
+    if left <= 1 then self.label:SetText(string.format("%s on your next draw", what))
+    else self.label:SetText(string.format("%s within %d draws", what, left)) end
     local o = TCF:FaireOdds()
     self.line.text = o.legSince and (o.legSince .. " " .. o.featured) or o.line
   end
@@ -2086,6 +2087,12 @@ function TCF.UI.FaireSwitch(qp, win)
     end
     local ready = TCF:QuestsReady()
     self.quests.badge:SetCount(on and 0 or ready)
+    -- (1.9.1 review) the word steps a little left while the badge shows, so the badge sits clear of its last letter
+    local b = (not on) and ready > 0
+    if self.quests.badgeOn ~= b then
+      self.quests.badgeOn = b
+      self.quests.label:ClearAllPoints(); self.quests.label:SetPoint("CENTER", b and -6 or 0, 0)
+    end
     self.quests.ready = ready
     self.faire.glowing = g
     self.faire.glow:SetShown(g)

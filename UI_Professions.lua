@@ -133,14 +133,27 @@ local function gardenByHand()
     ws, ws == "1" and "second" or "seconds")
 end
 -- the guide's text fits its frame: when it would run past the bottom, it switches to the smaller font
+-- (1.9.1 review) where the text can't be measured, its height worked out from its length (a little wide: 0.6 of the font's
+-- size a letter), so the choice is the same as the game's or safer
+local function estHeight(fs, px, gap)
+  local t = tostring(fs.GetText and fs:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  if t == "" then return 0 end
+  local per = math.max(1, floor(490 / (px * 0.6)))
+  local n = 0
+  for para in (t .. "\n"):gmatch("(.-)\n") do n = n + math.max(1, math.ceil(#para / per)) end
+  return n * (px + gap)
+end
 local function fitGuide(guide)
   for _, small in ipairs({ false, true }) do
     guide.body:SetFontObject(small and "GameFontHighlightSmall" or "GameFontHighlight")
     if guide.body.SetSpacing then guide.body:SetSpacing(small and 2 or 3) end
     local h1 = guide.body.GetStringHeight and guide.body:GetStringHeight()
     local h2 = guide.rare.GetStringHeight and guide.rare:GetStringHeight()
+    if type(h1) ~= "number" or h1 <= 0 then h1 = estHeight(guide.body, small and 10 or 12, small and 2 or 3) end
+    if type(h2) ~= "number" or h2 <= 0 then h2 = estHeight(guide.rare, 10, 0) end
     local room = guide.GetHeight and guide:GetHeight()
-    if type(h1) ~= "number" or type(h2) ~= "number" or type(room) ~= "number" or room <= 0 then return end
+    if type(room) ~= "number" or room <= 0 then room = guide.estRoom end
+    if type(room) ~= "number" or room <= 0 then return end
     guide.small = small
     if 48 + h1 + 10 + h2 + 14 <= room then return end
   end
@@ -1548,7 +1561,8 @@ TCF.UI.Builders.professions = function(page, win)
       local nx = TCF:BuddyNext()
       if f.buddy > 0 then
         pipName:SetText(TCF:BuddyTitle())
-        pipSub:SetText(string.format("a fish every %ds, also offline", TCF.BUDDY_LEVELS[f.buddy].every))
+        -- (1.9.1 review) his level here too, as over his head ("Pip, level 3")
+        pipSub:SetText(string.format("Level %d: a fish every %ds, also offline", f.buddy, TCF.BUDDY_LEVELS[f.buddy].every))
       else
         pipName:SetText(TCF.BUDDY_NAME .. ", the Fishing Buddy")
         pipSub:SetText("not hired yet")
@@ -2400,6 +2414,7 @@ TCF.UI.Builders.professions = function(page, win)
   if guide.body.SetJustifyV then guide.body:SetJustifyV("TOP") end
   local gotIt = Button(guide, "Got it", 100, 24, function() guide:Hide() end); gotIt:SetPoint("TOPRIGHT", -18, -16)
   guide:Hide()
+  guide.estRoom = 494 - 74 - 10   -- (the page's height under its header: fitGuide's room where the frame can't say)
   win.profGuide = guide
   -- (1.7.1) where this profession's rare drops come from (Workshop.lua TCF:RareDropText)
   local function rareSection(prof)

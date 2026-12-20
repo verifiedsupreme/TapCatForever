@@ -14,7 +14,7 @@ TCF.UI.Builders.expeditions = function(page, win)
   -- (1.6.0) trips your other characters had under way when the cats became shared all keep going;
   -- the two rows show the ones back first, this says how many more there are
   local more = Text(page, "GameFontDisableSmall", nil, "LEFT"); more:SetPoint("LEFT", title, "RIGHT", 12, -1)
-  local sub = Text(page, "GameFontDisableSmall", "Send three of your class cats away. They return with TapCoins, XP, chests and materials from the place they went, even while you're offline.", "LEFT")
+  local sub = Text(page, "GameFontDisableSmall", "Send three cats away: they bring back TapCoins, XP, chests and materials, even offline.", "LEFT")
   sub:SetPoint("TOPLEFT", 16, -30); sub:SetWidth(530)
 
   -- active expeditions

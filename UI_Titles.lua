@@ -28,6 +28,15 @@ function TCF.UI.TitlePicker(win)
   local back = f:CreateTexture(nil, "BACKGROUND"); back:SetPoint("TOPLEFT", 5, -5); back:SetPoint("BOTTOMRIGHT", -5, 5)
   back:SetColorTexture(0.05, 0.04, 0.08, 1)
   f:EnableMouse(true)
+  -- (1.9.1 review) the rest of the window dimmed behind it, as with the welcome back card, so the tabs and buttons that
+  -- peek out round its edges read as behind it
+  local veil = CreateFrame("Frame", nil, f)   -- (its child, so it shows and hides with it)
+  veil:SetPoint("TOPLEFT", win, "TOPLEFT", 4, -4); veil:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -4, 4)
+  if veil.SetFrameLevel and win.GetFrameLevel then veil:SetFrameLevel((win:GetFrameLevel() or 1) + 299) end
+  veil.tex = veil:CreateTexture(nil, "BACKGROUND"); veil.tex:SetAllPoints(); veil.tex:SetColorTexture(0, 0, 0, 0.55)
+  veil:EnableMouse(true)
+  veil:SetScript("OnMouseDown", function() f:Hide() end)
+  f.veil = veil
   f:Hide()
   if UISpecialFrames then tinsert(UISpecialFrames, "TapCatForeverTitles") end
   local title = Text(f, "GameFontNormalLarge", "Your cat's title", "LEFT"); title:SetPoint("TOPLEFT", 22, -18)

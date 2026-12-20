@@ -764,7 +764,7 @@ local function showChips(f)
     n = n + 1
     local c = d.chips[n]
     c.text:SetText(text); c.text:SetTextColor(col[1], col[2], col[3])
-    c.w = max(64, plainLen(text) * 7.6 + 24)
+    c.w = max(72, plainLen(text) * 7.6 + 32)   -- (1.9.1 review: 24 of room let the pill's end cut into "1 Epic")
     c:SetWidth(c.w)
     c:Show()
   end

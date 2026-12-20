@@ -146,13 +146,13 @@ def check(seed, load_addon):
       local m = v.pages.table.pity
       f.pity.l, f.pity.e, f.pity.r = 0, 12, 4
       v:Update()
-      ck(m.key == "e" and m.lit == 4 and m.label.text == "Epic or better within " .. (F.EPIC_HARD - 12) .. " cards", "12 of 30 toward an Epic: 4 lanterns: " .. tostring(m.label.text))
+      ck(m.key == "e" and m.lit == 4 and m.label.text == "Epic or better within " .. (F.EPIC_HARD - 12) .. " draws", "12 of 30 toward an Epic: 4 lanterns: " .. tostring(m.label.text))
       f.pity.l, f.pity.e = 85, 12
       v:Update()
-      ck(m.key == "l" and m.lit == math.floor(85 / F.LEG_HARD * 10) and m.label.text == "A Legendary within " .. (F.LEG_HARD - 85) .. " cards", "a Legendary nearer than an Epic: " .. tostring(m.label.text))
+      ck(m.key == "l" and m.lit == math.floor(85 / F.LEG_HARD * 10) and m.label.text == "A Legendary within " .. (F.LEG_HARD - 85) .. " draws", "a Legendary nearer than an Epic: " .. tostring(m.label.text))
       f.pity.l, f.pity.e = 0, F.EPIC_HARD - 1
       v:Update()
-      ck(m.lit == 9 and m.label.text == "Epic or better on your next card", "the last card before a sure Epic: " .. tostring(m.label.text))
+      ck(m.lit == 9 and m.label.text == "Epic or better on your next draw", "the last card before a sure Epic: " .. tostring(m.label.text))
       ck(m.line.text == T:FaireOdds().line, "the Promise's line is the deck's")
       local mt = tipOf(m.help)
       ck(mt:find("Legendary: 0 of " .. F.LEG_HARD, 1, true) and mt:find("Epic or better: " .. (F.EPIC_HARD - 1), 1, true) and mt:find("Rare or better: 4 of " .. F.RARE_EVERY, 1, true)

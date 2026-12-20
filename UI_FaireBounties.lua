@@ -818,8 +818,9 @@ function TCF.UI.WeeklyPicker(qp, row)
   end
   function p:Open() self:Refresh(); panel:Show() end
   -- the Quests side's help line at the page's foot hides under the panel (p.help, set by UI.lua)
-  panel:SetScript("OnShow", function() if p.help then p.help:Hide() end end)
-  panel:SetScript("OnHide", function() if p.help then p.help:Show() end end)
+  -- (1.9.1 review) and so do the Weekly Commissions under it: the panel's foot cut across their row's top
+  panel:SetScript("OnShow", function() if p.help then p.help:Hide() end; if p.comm then p.comm:Hide() end end)
+  panel:SetScript("OnHide", function() if p.help then p.help:Show() end; if p.comm then p.comm:Show() end end)
   -- (1.9.1) the weekly row's bar: a third for each tier, a gold mark where each tier is reached
   row.bar:SetWidth(300)
   -- (short gold notches just outside the bar, a px off it so they stay clear of the bar's text, and a thin
