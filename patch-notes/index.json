@@ -1,8 +1,56 @@
 {
-  "latest": "1.9.0",
+  "latest": "1.9.1",
   "message_break": "<!-- message break -->",
   "image_line": "<!-- image: <file> -->",
   "versions": [
+    {
+      "version": "1.9.1",
+      "file": "1.9.1.md",
+      "headline": "A deeper Fargodeep Claim with Gilly and hired diggers, a cozy night at the Darkmoon Faire, three-tier weekly quests, auto fishing with Pip and ability ranks.",
+      "messages": 15,
+      "images": [
+        {
+          "file": "media/1.9.1_mine_gilly.png",
+          "caption": "Meet Gilly, the Claim Trader",
+          "message": 2
+        },
+        {
+          "file": "media/1.9.1_mine_goal.png",
+          "caption": "A goal card, always on",
+          "message": 3
+        },
+        {
+          "file": "media/1.9.1_mine_caves.png",
+          "caption": "A cave behind every layer",
+          "message": 4
+        },
+        {
+          "file": "media/1.9.1_night_fair.png",
+          "caption": "A cozy night at the Darkmoon Faire",
+          "message": 6
+        },
+        {
+          "file": "media/1.9.1_weekly_titles.png",
+          "caption": "Weekly quests with three tiers, and your cat's title",
+          "message": 9
+        },
+        {
+          "file": "media/1.9.1_fishing.png",
+          "caption": "Auto fishing and Pip",
+          "message": 11
+        },
+        {
+          "file": "media/1.9.1_ability_ranks.png",
+          "caption": "Train your abilities",
+          "message": 13
+        },
+        {
+          "file": "media/1.9.1_welcome_back.png",
+          "caption": "The Welcome back card",
+          "message": 14
+        }
+      ]
+    },
     {
       "version": "1.9.0",
       "file": "1.9.0.md",

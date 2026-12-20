@@ -14,14 +14,14 @@ Every keystroke you already make in World of Warcraft earns your cat XP and TapC
 |:---:|:---|
 | ![A cat that taps with you](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_cat.png) | **A cat that taps with you**<br>Every key you press, every click and every spell you cast, your cat taps along: left paw on A, right paw on D. It pulls faces, bursts hearts and stars from its paws, and earns XP and TapCoins while you play the real game. |
 | ![Nine cats, one adventure](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art_adventure.png) | **Nine cats, one adventure**<br>Level a cat for every class from 1 to 60 in an idle Adventure through 28 real zones, dungeons and raids, from Elwynn Forest to Naxxramas. Real bosses, real loot tables, and bosses you can farm, all while you play. |
-| ![Real gear, real abilities](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art2_gear.png) | **Real gear, real abilities**<br>Find, craft and enchant real Classic gear with its real stats, from your first green to Thunderfury, and see it on your cat. Learn your class's real abilities with TapCoins, and your cat uses them in every fight. |
+| ![Real gear, real abilities](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art2_gear.png) | **Real gear, real abilities**<br>Find, craft and enchant real Classic gear with its real stats, from your first green to Thunderfury, and see it on your cat. Learn your class's real abilities with TapCoins and train their ranks as you level, and your cat uses them in every fight. |
 | ![Dress it up](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art2_sets.png) | **Dress it up**<br>Hundreds of hats, capes, skins and tap effects, and an animated set for every real dungeon, from the Deadmines' cannons to Onyxia's Brood. Finish a dungeon in WoW to earn its set, and shift-click anything to try it on first. |
 | ![Run a business](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art2_professions.png) | **Run a business**<br>Mine, skin or tailor for your class, with spots and helpers that work even while you're offline. Craft real gear and fill work orders for your guild, then sell up for Renown and build a Tycoon's Monument with your Trade Gold. |
-| ![Dig your own mine](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art2_mine.png) | **Dig your own mine**<br>The Fargodeep Claim is a mine under Elwynn Forest that every cat on your account digs, and it never ends, sideways or down. Smelt what you find, make better picks, grow your camp into a town and dig past the sleeping Firelord into the endless Deeps. |
-| ![Grow, brew, fish and cook](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art2_garden.png) | **Grow, brew, fish and cook**<br>Grow 26 real herbs with Bramble the gardener and brew 17 classic elixirs and flasks. Fish off the dock with your fishing buddy, then cook what you catch for Well Fed buffs. |
+| ![Dig your own mine](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art2_mine.png) | **Dig your own mine**<br>The Fargodeep Claim is a mine under Elwynn Forest that every cat on your account digs, and it never ends, sideways or down. Trade with Gilly, hire diggers, make better picks, grow your camp into a town and dig past the sleeping Firelord into the endless Deeps. |
+| ![Grow, brew, fish and cook](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art2_garden.png) | **Grow, brew, fish and cook**<br>Grow 26 real herbs with Bramble the gardener and brew 17 classic elixirs and flasks. Your cat fishes by itself with Pip beside it, or cast by hand for far more, then cook what you catch for Well Fed buffs. |
 | ![The cat Casino](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art2_casino.png) | **The cat Casino**<br>Spin the Lucky Paws slots or play a hand of blackjack, betting the TapCoins your cat has earned. Blackjack pays 3 to 2, and the dealer stands on soft 17. |
 | ![Death roll and rock paper scissors](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art2_duels.png) | **Death roll and rock paper scissors**<br>Death roll in a cosy tavern, or play rock paper scissors (best of 1, 3 or 5) on a snowy mountaintop. Take on the house cat, or challenge a friend in your party for TapCoins. |
-| ![The Darkmoon Faire](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art2_faire.png) | **The Darkmoon Faire**<br>Spend Prize Tickets to draw from Sayge's Darkmoon Deck: 32 real Darkmoon cards in four decks, Faire prizes and a featured Legendary. You can always see the odds, and every full deck gives your cats a new look and a title. |
+| ![The Darkmoon Faire](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art2_faire.png) | **The Darkmoon Faire**<br>Spend Prize Tickets to draw from Sayge's Darkmoon Deck: 32 real Darkmoon cards in four decks, Faire prizes and a featured Legendary. You can always see the odds, every full deck gives your cats a new look and a title, and decks level up all the way to 100. |
 | ![Send out expeditions](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art2_expeditions.png) | **Send out expeditions**<br>Send a party of three cats away for real time, from a quick scout of Elwynn Forest to a whole day in Naxxramas. They keep going while you're offline and come back with XP, TapCoins and chests, and friends in your group can join in. |
 | ![Better with friends](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art2_friends.png) | **Better with friends**<br>Group up with friends who have the addon: their cats sit beside yours and your taps count up to 50% more. Check out each other's cats, and climb the realm leaderboard if you choose to share. |
 | ![Chests and the Treasure Bag](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/media/art2_chests.png) | **Chests and the Treasure Bag**<br>Chests come from Adventure, dungeons, raids, quests and level-ups, and wait in your Treasure Bag. Open one and the loot reel spins and lands on your prize, now and then a real Legendary, or open a whole pile at once. |
@@ -29,34 +29,65 @@ Every keystroke you already make in World of Warcraft earns your cat XP and TapC
 
 ---
 
-## What's new in 1.9
+## What's new in 1.9.1
 
-- The Fargodeep Claim: a mine of your own under Elwynn Forest that goes on sideways and down without end, from the Copper Seams past the Molten Core into the endless Deeps. Every cat on your account digs it, and any pick digs any block, in as many swings as it takes.
-- Build a camp by the mine mouth and watch it grow into a town, make a new pick for every Deep, climb the Pick Ladder with Layer Mastery and Forge Stars, and fill the Claim Journal with 168 different buried curios.
-- A weekly quest you pick yourself worth 50,000 TapCoins, more TapCoins all round, and Onyxia's Brood, a new set for defeating the real Onyxia in WoW.
+- The Fargodeep Claim, clearer and deeper: meet Gilly, the Claim Trader, hire diggers who work while you are away, follow a goal card down to the ore, and watch your town give every cat more Trade Gold.
+- A cozy night at the Darkmoon Faire with one big Deal button, decks that level up to 100, and weekly quests with three tiers worth up to 70,000 TapCoins. Pick any title you have earned for your cats.
+- Auto fishing with Pip, ability ranks to train, a Raider's Hoard from every real raid boss, better Casino odds, and a Welcome back card in place of the chat lines.
 
-**The Fargodeep Claim**
+**Meet Gilly, the Claim Trader**
 
-![The Fargodeep Claim](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.0_endless_mine.png)
+![Meet Gilly, the Claim Trader](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.1_mine_gilly.png)
 
-Dig down through the Magma Halls and the Molten Core, where the Firelord sleeps by his Seal, then on into the Deeps without end. Any pick digs any block: hard rock just takes more swings.
+Her stall stands by the mine mouth. Sell your goods with a Keep for what you still need, make picks in one click and hire up to 8 diggers.
 
-**From a Camp to a Deep City**
+**A goal card, always on**
 
-![From a Camp to a Deep City](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.0_mine_town.png)
+![A goal card, always on](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.1_mine_goal.png)
 
-Your camp by the mine mouth grows with you, from a Camp to a Hamlet, a Claim Town, a Boomtown and a Deep City.
+Your next build or pick, step by step down to the ore, with where each good is found. Show me marks the way.
 
-**Onyxia's Brood**
+**A cave behind every layer**
 
-![Onyxia's Brood](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.0_onyxia_set.png)
+![A cave behind every layer](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.1_mine_caves.png)
 
-Defeat the real Onyxia in WoW and your cat wears her head as a hood, with her wings, three circling whelps and a pool of Deep Breath fire.
+A sunken ship in the Flooded Deadmines, titan ruins in Uldaman, lavafalls deep down, and a look of its own for each Deep.
+
+**A cozy night at the Darkmoon Faire**
+
+![A cozy night at the Darkmoon Faire](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.1_night_fair.png)
+
+Sayge's tent, one big Deal button, a row of lanterns for Sayge's Promise, and decks you raise a level at a time.
+
+**Weekly quests with three tiers**
+
+![Weekly quests with three tiers](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.1_weekly_titles.png)
+
+Every weekly quest pays at three goals, up to 70,000 TapCoins and 100 Prize Tickets a week. Choose the title all your cats show.
+
+**Auto fishing and Pip**
+
+![Auto fishing and Pip](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.1_fishing.png)
+
+A catch every minute, also while you are away, with Pip on his own line. Fishing by hand pays far more.
+
+**Train your abilities**
+
+![Train your abilities](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.1_ability_ranks.png)
+
+New ranks as your cat levels up, like at a class trainer. Train all buys everything your TapCoins allow.
+
+**Welcome back**
+
+![Welcome back](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.1_welcome_back.png)
+
+Everything your cats did while you were away on one card, each with a button to go there, and a much quieter chat.
 
 Full patch notes are in the game: Settings > Patch notes, or type `/tcf news`.
 
 ### Earlier highlights
 
+- **1.9**: The Fargodeep Claim, a mine of your own that never ends, with a camp that grows into a town, a new pick for every Deep, the Claim Journal, a weekly quest you pick, and Onyxia's Brood.
 - **1.8**: The Darkmoon Faire with real Darkmoon cards, the Tycoon's Monument, a cosmetic set for every real dungeon, Trade Quests and Weekly Commissions, the Battle Satchel, enchanting, dyes, companion treats and the Hall of Renown.
 - **1.7**: Professions 2.0: rare finds when you work by hand, named helpers, specializations, guilds with work orders, Masterwork gear, a Renown shop, a Profession Bag and 11 legendary crafted sets.
 - **1.6**: The cat Casino with death rolls and rock paper scissors against friends, animated cosmetic sets, tapping and petting faces, a deep Herbalism with potions, and your cats shared by every character on your account.
@@ -80,6 +111,7 @@ Install, log in, and the welcome tour shows you around. Right-click the cat to o
 - `/tcf feedback`: report a bug or suggest an idea
 - `/tcf welcome`: show the welcome tour again
 - `/tcf bag`: open the Treasure Bag
+- `/tcf log`: see the last few notices again
 - `/tcf mine`: open your mine, the Fargodeep Claim
 - `/tcf show, /tcf hide, /tcf toggle`: show or hide the cat
 - `/tcf lock, /tcf unlock`: lock the cat in place

@@ -16,9 +16,20 @@ OUT = os.path.join(ROOT, "patch-notes")
 MESSAGE_BREAK = "<!-- message break -->"
 IMAGE_LINE = "<!-- image: %s -->"     # attach this picture (path from patch-notes/) to the message it's in
 
-# pictures for a version (tools/make_set_showcase.py): file in patch-notes/, caption, and text of the
-# section it goes with (None: the first message)
+# pictures for a version (tools/make_set_showcase.py, tools/make_mine_showcase.py, tools/make_191_pictures.py): file in
+# patch-notes/, caption, and text of the section it goes with (a heading, or a bullet's first words for a long section
+# split over messages; None: the first message)
 IMAGES = {
+    "1.9.1": [
+        ("media/1.9.1_mine_gilly.png", "Meet Gilly, the Claim Trader", "**The Fargodeep Claim: a clearer, deeper mine**"),
+        ("media/1.9.1_mine_goal.png", "A goal card, always on", "- A goal card, always on."),
+        ("media/1.9.1_mine_caves.png", "A cave behind every layer", "- The background moves with you."),
+        ("media/1.9.1_night_fair.png", "A cozy night at the Darkmoon Faire", "**A cozy night at the Darkmoon Faire**"),
+        ("media/1.9.1_weekly_titles.png", "Weekly quests with three tiers, and your cat's title", "**Weekly quests with three tiers**"),
+        ("media/1.9.1_fishing.png", "Auto fishing and Pip", "**Fishing: auto fishing and Pip**"),
+        ("media/1.9.1_ability_ranks.png", "Train your abilities", "**Train your abilities**"),
+        ("media/1.9.1_welcome_back.png", "The Welcome back card", "**A Welcome back card and a quieter chat**"),
+    ],
     "1.9.0": [
         ("media/1.9.0_endless_mine.png", "The Fargodeep Claim, from the grass down to the Deeps", "**The Fargodeep Claim: a mine of your own**"),
         ("media/1.9.0_mine_town.png", "Your camp grows from a Camp to a Deep City", "**The camp and the town**"),
