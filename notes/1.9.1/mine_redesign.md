@@ -1351,7 +1351,8 @@ crashes or logic bugs; what it found, and what changed:
   - seeds 9, 10 and 119 of 120 failed "a standing cat with ore sight and a finish makes no garbage: 1.00 KB": something makes
     1 KB once in the first frames standing there and never again (four more stretches of 100 frames made 0.00 each). The
     check now stands there 100 frames before measuring. 300 seeds pass.
-- **A sweep of every mine test over 25 more seeds** (3000 to 3024) found one more, a real one though only in test mode:
+- **A sweep of the mine tests over 25 more seeds** (3000 to 3024; 17 of the 27 files, `test_mine_backdrop` to `test_mine_price`
+  in name order, before the run was stopped for time) found one more, a real one though only in test mode:
   `test_mine_endless` failed on seed 3021 with "the shaft ends in an open cell at column -39727: 43" (also on the M8 commit).
   The shaft boosts (Down to the Magma Halls, the Molten Core, Blackrock Depths, the next layer, the Deeps) looked for a clear
   column by checking the rows down to the layer's top in the cat's own column, then dug down to the top of the column they
