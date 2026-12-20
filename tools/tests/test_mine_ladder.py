@@ -125,8 +125,12 @@ def check(seed, load_addon):
         if MN.Diggable(id) and BLOCKS[id].kind == "rock" and m.claim:LayerAt(80, c) == 3 then m:Break(80, c, id); break end
       end
       T.db.ui.chat = true
-      ck(#printed > nPrinted and printed[#printed]:find("Deadmines Mastery 5", 1, true) and printed[#printed]:find("turns bronze", 1, true),
-        "Mastery 5 turns the band bronze: " .. tostring(printed[#printed]))
+      -- (final review) any line the block gave: on some seeds it held a curio too, told after the rank (seed 281998347)
+      local medal
+      for i = nPrinted + 1, #printed do
+        if printed[i]:find("Deadmines Mastery 5", 1, true) and printed[i]:find("turns bronze", 1, true) then medal = printed[i] end
+      end
+      ck(medal ~= nil, "Mastery 5 turns the band bronze: " .. tostring(printed[#printed]))
       m:PopEvents()
 
       ------------------------------------------------ 3. depth markers
