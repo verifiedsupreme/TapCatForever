@@ -28,8 +28,10 @@ TCF.AWAY_HEARTBEAT = 15        -- seconds between notes of "the game is running"
 TCF.AWAY_MAX_ROWS = { full = 8, compact = 6 }
 
 -- where the parts this file adds sit (lower first); other parts pick their own number in between
+-- ((1.9.1 merge) "mine", a place kept for the mine, had no row: the mine's only away row is its diggers', and the mine's
+-- own welcome back card stays inside the mine)
 TCF.AWAY_ORDER = {
-  daily = 10, professions = 20, goods = 22, chests = 24, garden = 26, autofish = 32, mine = 36, minediggers = 37,
+  daily = 10, professions = 20, goods = 22, chests = 24, garden = 26, autofish = 32, minediggers = 37,
   expeditions = 40, party = 45, companion = 50, tickets = 60, news = 90,
 }
 
