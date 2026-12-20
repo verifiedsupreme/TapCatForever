@@ -1364,6 +1364,48 @@ crashes or logic bugs; what it found, and what changed:
 - **Not changed**: the Picks page's line at the Deeps' six-figure powers ("Power 287,807 (yours alone: 221,390). For Deep 32,
   made at the Dwarven Forge.") is inside its 450 px by the tests' measure, but the harness renderer's wider font wraps it.
 
+## Merged into 1.9.1 (int-191)
+
+feat/mine-redesign (7965188) went into int-191 as one merge (no text conflicts: MineTrade.lua, Professions.lua, Quests.lua,
+the .toc, UI_Mine.lua, UI_Professions.lua, test_mine_balance.py and test_mine_trade.py merged on their own, both sides kept).
+Then it was wired into the other 1.9.1 parts:
+- **The diggers on the welcome back card** (notes/1.9.1/qol.md, "As merged in int-191: the mine redesign"). Their login
+  result was a chat line (log only by then, under the quieter chat's rule); it is a "Your diggers" row on the card now, shown
+  the first time the window opens: "Your diggers brought up 478 Dirt, 120 Clay and 212 other goods. They dug 711 blocks in the
+  Topsoil, and their cart is full." With the window already open it is one notice (`MN.DigAwayText`, as before).
+- **The mine's own welcome back card** lost "Welcome back." from its first line (the window's card says it).
+- **Chat.** The branch's new lines ("First steps done", the town growing) are notices for a real moment; the diggers say
+  nothing at login but the card. test_chat_diet's normal hour has every digger working and no chat line.
+- **The town bonus on fishing.** `TCF:EarnGold` pays it on fishing by hand, auto fishing, Pip, Mr. Pinchy's wish and fish sold,
+  as on every profession path; `TCF:FishGoldMult` (the dock's prices, the Bag price, Pip's prices) counts it now too. The weekly
+  tiers and ability ranks pay no Trade Gold. tools/tests/test_town_bonus_191.py: every path pays 1.05 times at Deep City, a
+  sale at Gilly's the same; by-hand gathering is the same share of income at any stage; at Deep City, with every digger, Pip
+  at his top level and auto fishing, the mine's worst minute and the diggers' best are 7.75 x + 0.19 x = 7.95 x of the real
+  income (under 8.4 x; their sales leave the town out, so they shrink against an income that has it), and auto fishing with
+  Pip at Goldshire Pond is about 0.08 x of its own.
+- **test_mine_backdrop's texture budget** counted the whole window, which the other 1.9.1 branches grew by 788 textures; the
+  window is built first now and the budget is the mine screen's own (3,027, as on the branch).
+- **Seed-dependent tests, found and fixed** (the sweeps are in "Seed sweeps" below):
+  - `test_mine_uses`, "reeling in by hand uses the bait" and "the fishing buddy never uses bait": the hand catch ran while
+    Riggle's Fishing Contest (fishing 1.9.1) was open, and while it is open a quarter of the fish reeled in by hand are contest
+    Speckled Tastyfish, which never use bait (as the game means). The second check only failed with the first. The contest is
+    won for those checks. Proved by the same seeds passing with the contest's share set to 0 in a copy.
+  - `test_mine_journal`, "no second copy of the curio found to dig": it dug the first curio it met and then looked for another
+    copy of it, but the first was sometimes a rare 3 or 4 of its set with no copy in reach (seed 249414454: set 3's fourth,
+    one copy in the whole search). It digs a curio that has a pair now. The sweep found a second cause in the same file: the
+    on-screen part put the cat beside a Copper Seams curio, and where the layers' border (not a straight row) ran beside it the
+    cat stood in the Topsoil, so the Journal opened on the Topsoil's page (seeds 1663395378, 976635408). The curio picked has a
+    cell beside it in its own layer.
+  - The main harness's "small-find gap clock": the clock runs only while a fight is on (Adventure.lua), and a find on a
+    pack's last kill in the hour's last seconds left it at 0 before the next pack came. The harness's hour run alone fails
+    so on 2 of 1,200 seeds (1185, 1448: the last find at 4,500.00 and 4,499.25 s of 4,500). The fight goes on now until some
+    fighting has passed since the last find (at most 2 minutes, inside the 15-second gap, so no find comes in between). The
+    game is right.
+  - `test_mine_keys` timing: the read and dig time of the 1,000-hour save was the difference of two passes of about six
+    seconds each under load, timed apart, so it swung with the load between them (2 of 49 runs failed even with CPU time).
+    Both are timed a row of chunks at a time in the same Lua call, and the check is the save's own work against the world's
+    (0.26 to 0.36 measured; at most 1). Write, load and the Map use this process's CPU time.
+
 ## For players (1.9.1 What's new)
 
 - **The mine's background moves with you now.** Walk left or right and the far hills over Elwynn drift slowly behind
@@ -1397,7 +1439,8 @@ crashes or logic bugs; what it found, and what changed:
 - **Hire diggers at Gilly's.** Once your camp has its Clay Furnace, Gilly hires out diggers for Trade Gold. They work old faces
   of their own in a layer you have reached and carry what they dig to their cart by her stall, while you play and while you are
   away, one cartload a day. Take the haul puts it all in your Bag. Hire up to 8, and make them faster, give them a bigger
-  cart for a bigger cartload each day and send them deeper. When you log in, a line tells you what they dug while you were away.
+  cart for a bigger cartload each day and send them deeper. When you come back, the Welcome back card says what they brought
+  up while you were away.
 - **Camp buildings and upgrades take Trade Gold too.** Every building and level after the Clay Furnace, and each rank of the
   Whetstone, the Helmet Lamp and the Strong Haft, now take some Trade Gold as well as their goods. The price follows your cat's
   income, so once its gathering spots are running (about ten of the first kind) it is a few minutes to a couple of hours of

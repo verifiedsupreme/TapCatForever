@@ -4,19 +4,20 @@ The running list of what 1.9.1 brings, written for players. The 1.9.1 CHANGELOG,
 notes are written from this list at release (the CHANGELOG entry needs a highlight, or 1.9.1 gets no update
 line in chat: notes/1.9.1/qol.md). Each part's design and numbers are in its own notes in this folder:
 raid_hoard.md, ability_ranks.md, faire_sides.md, faire_levels.md, faire_night.md, weekly_titles.md, fishing.md,
-qol.md, deathroll_text.md and casino_odds.md (the cat clip work is in fix/clip-191's commits and
-tools/tests/test_cat_clip.py); the Faire prizes are in notes/1.9.0/economy.md.
+qol.md, deathroll_text.md, casino_odds.md and mine_redesign.md (with mine_redesign_decisions.md) (the cat clip
+work is in fix/clip-191's commits and tools/tests/test_cat_clip.py); the Faire prizes are in
+notes/1.9.0/economy.md.
 
 Merged so far in int-191: the Faire prizes (from int-190), fix/raid-hoard, feat/ability-ranks,
 feat/faire-sides, feat/fishing-191, feat/qol-191, fix/clip-191, fix/deathroll-text, fix/casino-odds,
-feat/faire-levels (with the Cozy Night Fair) and feat/weekly-tiers (with the title picker). Still to come: the
-mine's diggers and the Fargodeep Claim work (feat/mine-redesign, tc-mine2).
+feat/faire-levels (with the Cozy Night Fair), feat/weekly-tiers (with the title picker) and feat/mine-redesign
+(the Fargodeep Claim's redesign, with Gilly, the diggers and the town bonus).
 
 ## A quieter chat and a Welcome back card
 
 - TapCatForever is much quieter in your chat now. What it used to tell you there shows as a short line under the window, or just above your cat while the window is closed, and fades after a few seconds. A chest you earn also makes the Treasure Bag glow until you look inside.
 - Chat only answers the slash commands you type, plus one line when a new version is out. If you liked the old way, turn on "Notices in chat" in Settings, and type /tcf log to see the last few notices again.
-- When you come back after a while, the first time you open the window a Welcome back card shows everything your cats did while you were away: Trade Gold and goods from every cat's professions, what your cat and Pip caught at the dock, expeditions that came home, presents, your Ticket Jar and new chests, each with a button to go there.
+- When you come back after a while, the first time you open the window a Welcome back card shows everything your cats did while you were away: Trade Gold and goods from every cat's professions, what your cat and Pip caught at the dock, what your diggers brought up in the mine, expeditions that came home, presents, your Ticket Jar and new chests, each with a button to go there.
 
 ## Expeditions: Send again and Repeat
 
@@ -44,6 +45,27 @@ mine's diggers and the Fargodeep Claim work (feat/mine-redesign, tc-mine2).
 - Fish in the Bag sell for a small share of what they pay by hand, and each fish's price is set when you catch it. Fish you caught before 1.9.1 sell at their old price.
 - Messages in a Bottle you reel in still pay 10 Prize Tickets twice a day. After that they go to your Ticket Jar, and once the Jar is full for the day they pay nothing more (auto fishing's and Pip's still pay 20 TapCoins, like every idle reward). Mr. Pinchy bites 1 in 400 casts by hand (was 1 in 250), because casts are quicker now: an hour at the dock finds about as many as before.
 
+## The Fargodeep Claim: a clearer, deeper mine
+
+- Meet Gilly, the Claim Trader. She has a stall on the grass by the mine mouth. Her card has five pages: Sell, Picks and upgrades, Your diggers, Your pick and What the mine gives. A purse over her head means she would buy something you carry, and her card always shows your cat's Trade Gold.
+- Go up is instant. Go up takes your cat to Gilly's stall behind a quick fade, with her card open. Back to the face, Cart Stop rides and Go to... are instant too, and your camp's buildings still work from anywhere in the mine.
+- Selling is at Gilly's now. Every good shows its price and a Keep amount. Keep starts at what your next pick and upgrades still need, plus 20 Dirt for filling holes, so Sell all leftovers never sells what you are saving. The Bag's Mine tab keeps your goods and Send, and Sell at Gilly's takes your cat straight to her.
+- Picks and upgrades are made with Gilly. She shows your next pick with everything it takes, down to the ore for its bars, and where each good is found. Smelt and make smelts the bars and makes the pick in one click, and the Whetstone, the Helmet Lamp and the Strong Haft are made the same way.
+- Camp buildings and upgrades take Trade Gold too. Every building and level after the Clay Furnace, and each rank of the Whetstone, the Helmet Lamp and the Strong Haft, take some Trade Gold as well as their goods. The price follows your cat's income, a few minutes to a couple of hours of it, and is paid when the last goods are in. Picks and decor still take goods only, and a button says Build or Make only when you have both.
+- Hire diggers at Gilly's. Once your camp has its Clay Furnace, Gilly hires out diggers for Trade Gold. They work old faces of their own in a layer you have reached, so your own tunnels stay as they are, and carry what they dig to their cart by her stall, while you play and while you are away, one cartload a day. Take the haul puts it all in your Bag. Hire up to 8, make them faster, give them a bigger cart and send them deeper. When you come back, the Welcome back card says what they brought up.
+- Your camp now helps every cat. As your camp grows into a town, every cat on your account earns more Trade Gold from its professions: 1% for a Hamlet, 2% for a Claim Town, 3% for a Boomtown and 5% for a Deep City. That counts everywhere your professions earn, fishing and Pip included; selling your goods to Gilly is the one thing it leaves out. If your camp grew before the update, its bonus starts right away. The Camp board, the camp sign on the Professions page and Gilly's What the mine gives show it, with the next stage and what it needs.
+- Ladders are made by your cat's profession. A Mage, Priest or Warlock hangs Rope Ladders made from Linen Cloth, a Rogue, Druid, Hunter or Shaman Rawhide Ladders from Light Leather, and a Warrior or Paladin Copper-Rung Ladders from Copper Ore. 1 makes 5. Every cat starts with 50, and if your cats dug before the update, each gets one more for every ladder already in your mine. Pick a ladder up and you get it back. When you run out, your cat makes 25 more by itself, and if it has nothing to make them from, Gilly trades 5 for 20 Dirt. Go up always takes you to the top, ladders or not.
+- A goal card, always on. The side panel's top shows your goal and its steps, down to the ore: what to dig, where it is found, what to smelt and where to finish it. Click a step and Show me marks the way on the playfield, without moving your cat. All goals shows the whole road ahead.
+- First steps for a new mine. Six things to try first: dig through the grass, dig some Copper Ore, open the kobold burrow's chest, place a candle, meet Gilly and build the Clay Furnace. All six done pays your account 1,000 TapCoins, once. A mine that already has its Clay Furnace is past them.
+- Fewer tabs. Your camp's furnace, kiln and bench are in one Make list, with For my goal to show just what your goal needs. Build and Decor are on the Camp board. Make and Camp are on the bar below and work from anywhere in the mine.
+- How it works. One page on digging, your goods, making things, Gilly, the light, your other professions, your camp and your diggers. It opens by itself on your first visit, and How it works on the bar below opens it any time.
+- What the mine gives sums up why to dig: better picks, your town bonus, your professions' recipes, quests and orders, Trade Gold, TapCoins and what is just for looks.
+- The background moves with you. Walk left or right and the hills over Elwynn drift slowly behind the camp, with Stormwind in the distance. Underground, every layer has a cave behind its walls that moves at its own pace: timbered galleries near the top, a sunken ship in the Flooded Deadmines, titan ruins in Uldaman, lavafalls deep down, and a look of its own for each Deep. Your tunnels fill with roots, mushrooms, old timbers, candles, chains, crystals and embers, different in every layer.
+- Water only where it belongs. The Flooded Deadmines still drip and keep their pools. Every other layer and the Deeps are dry now, and old pools there are dry cave floors you can build on. Everything you dug stays as it was.
+- The light makes sense now. Your helmet lamp lights a soft circle that moves with your cat, and your tunnels are lit brightest. Places you have seen stay on screen, dimmed, with the ore you saw, even after a reload. Daylight comes down your shafts from the grass, lava and Power Crystals glow in the dark, and Kobold Candles light 4 cells (3 before).
+- The mine and your professions, side by side. Guild work orders that ask for mine goods wear the pick badge, and every good's tooltip says where it is found, which professions use it and what Gilly pays for it. Warriors and Paladins see in their pick's tooltip that they swing 10% faster in the mine.
+- Smaller things. The tools under your pick have their names, your pick's tooltip shows the swings here and in the layer below, and your pick's page shows Mastery, Forge Stars and the Claim Journal once they apply to you. The daily quest Smelter's Shift is now called Furnace Shift.
+
 ## The Quests tab and the Darkmoon Faire
 
 - The Quests tab has two sides. A switch at the top of the Quests tab shows "Quests" (with how many are ready to hand in) and "Darkmoon Faire" (with your Prize Tickets), and it stays there on both sides, so the way back is always where you clicked to get in.
@@ -56,7 +78,7 @@ mine's diggers and the Fargodeep Claim work (feat/mine-redesign, tc-mine2).
 
 - Every weekly quest now has three goals, and each one pays when you reach it and claim it: 40,000 TapCoins, 25 Prize Tickets and an Adventurer's Strongbox for tier 1, then 10,000 TapCoins, 25 tickets and another Strongbox for tier 2, then 20,000 TapCoins, 50 tickets and a Heroic Cache for tier 3. That is up to 70,000 TapCoins and 100 Prize Tickets in a week. Tier 1 is a good week for anyone, and tier 3 is a real stretch.
 - The goals: Tireless Tapper 50,000, 100,000 and 160,000 taps; Adventurer's Week 7, 14 and 36 hours of fighting (up to 6 hours a day count); Faire Regular Silas's Purse on 4, 6 and 7 days; Master Artisan 20, 40 and 75 work orders (up to 12 a day count); Claim Foreman a crate, then two half crates. Every quest asks about as much of your week, so pick the one you enjoy.
-- The picker shows all three tiers of every quest with what each pays. The quest row says which tier you are on ("Tier 2 of 3: 61,240 / 100,000 taps") over a bar marked at each tier, and Claim pays every tier that waits.
+- The picker shows all three tiers of every quest with what each pays. The quest row says which tier you are on ("Tier 2 of 3: 61,240 / 100,000 taps") over a bar marked at each tier, and Claim pays every tier that waits. Every quest row has a little more room between its description and its bar.
 - A tier you reach but don't claim is paid for you at the weekly reset (Claim Foreman's crates still need you to hand them over).
 - If you picked your weekly before the update, it keeps its progress, and its old goal and pay become tier 1. If you already claimed it, tiers 2 and 3 are still open this week.
 
