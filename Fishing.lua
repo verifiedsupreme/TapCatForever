@@ -179,12 +179,14 @@ function TCF:FishIncome()
   if g ~= g then g = 0 end
   return max(TCF.FISH_INCOME_FLOOR, g)
 end
--- what EarnGold multiplies Trade Gold by for this cat (Renown, the Monument, the Hall of Renown)
+-- what EarnGold multiplies Trade Gold by for this cat (Renown, the Monument, the Hall of Renown and, 1.9.1 merge, the
+-- mine's town bonus, so the dock's prices and Pip's are what EarnGold really pays)
 function TCF:FishGoldMult()
   local s = self:ProfState()
   local m = 1 + 0.02 * (tonumber(s.renown) or 0)
   if self.MonumentMult then m = m * self:MonumentMult() end
   if self.HallGoldMult then m = m * self:HallGoldMult() end
+  if self.MineTownMult then m = m * self:MineTownMult() end
   return m
 end
 -- the cat's income as it really comes in (with Renown): what Pip's prices are counted in
