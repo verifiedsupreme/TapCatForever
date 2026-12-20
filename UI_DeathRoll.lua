@@ -738,11 +738,20 @@ function Scene:Refresh(full)
   self.action:SetEnabled(btnOn and true or false)
   self.action:SetShown(btn ~= nil)
   if friendMode then
+    self.noteKey = nil
     self.note:SetText(NOTE_ROLL)
     self.note2:SetText("Each turn has 60 seconds: if you don't roll in time, you lose. A reload or leaving the group calls the duel off.")
   else
-    self.note:SetText("Who rolls first is a coin flip. Win and you get " .. TCF:CasinoHousePayText(DR) .. " times your bet back" .. TCF:CasinoLuckyPayClause(DR) .. ".")
-    self.note2:SetText(TCF:CasinoLuckyShortText())
+    -- (1.9.1 review) made again only when lucky play left changes (this runs four times a second); the lucky odds' pay
+    -- is in How to play and on the right, so this line stays short of the cat's name above it
+    local left = TCF:CasinoShownLuckyLeft()
+    if self.noteKey ~= left then
+      self.noteKey = left
+      self.noteText = "Who rolls first is a coin flip. Win and you get " .. TCF:CasinoHousePayText(DR) .. " times your bet back."
+      self.note2Text = TCF:CasinoLuckyShortText()
+    end
+    self.note:SetText(self.noteText)
+    self.note2:SetText(self.note2Text)
   end
 end
 
@@ -800,6 +809,10 @@ function Scene:RefreshHowTo()
   if self.howGame ~= self.game then self.howGame, self.howOpen = self.game, nil end
   local show = not self:HowBlocked() and (self.howOpen == true or (self.howOpen == nil and self:HowFirstTime()))
   how:SetShown(show)
+  -- (1.9.1 review) the rules are made again only when what they say can change (the game, the opponent, lucky play left)
+  local key = tostring(self.game) .. ":" .. tostring(self.mode) .. ":" .. tostring(TCF.CasinoShownLuckyLeft and TCF:CasinoShownLuckyLeft())
+  if how.key == key and how.text then return end
+  how.key = key
   -- the numbered rules; the lucky odds line stays in the badge's tooltip and the bottom right corner, so
   -- the box fits between the top bar and the plate
   local lines, lucky = {}, TCF.CasinoLuckyText and TCF:CasinoLuckyText()
@@ -813,7 +826,14 @@ function Scene:RefreshHowTo()
   -- line more than the room above the plate; the box then reaches a little over the plate's top edge
   -- (it only shows between games) rather than letting its last line run out of the box.
   local th = how.body.GetStringHeight and how.body:GetStringHeight()
-  local h = (type(th) == "number" and th > 0) and floor(th + 0.5) + 30 or 76
+  if not (type(th) == "number" and th > 0) then
+    -- (1.9.1 review) where the text can't be measured, its lines worked out from their length (5.8 px a letter, a little
+    -- wide) at 12 px a line
+    local n = 0
+    for _, l in ipairs(lines) do n = n + math.ceil(#l * 5.8 / (HOW_W - 20)) end
+    th = n * 12
+  end
+  local h = floor(th + 0.5) + 30
   how:SetHeight(min(150, max(52, h)))
 end
 

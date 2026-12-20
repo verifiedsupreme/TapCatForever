@@ -462,11 +462,19 @@ function Scene:RefreshRPS(kind, g, fm, friends, lo, hi)
     end
   end
   if friendMode then
+    self.noteKeyRPS = nil
     self.note:SetText("Both picks are locked in before either is shown, so nobody can peek.")
     self.note2:SetText("Each pick has 60 seconds. A reload or leaving the group calls the game off, and no TapCoins move.")
   else
-    self.note:SetText("A tie plays again for free. Win and you get " .. TCF:CasinoHousePayText(R) .. " times your bet back" .. TCF:CasinoLuckyPayClause(R) .. ".")
-    self.note2:SetText(TCF:CasinoLuckyShortText())
+    -- (1.9.1 review) made again only when lucky play left changes, as the death roll's
+    local left = TCF:CasinoShownLuckyLeft()
+    if self.noteKeyRPS ~= left then
+      self.noteKeyRPS = left
+      self.noteTextRPS = "A tie plays again for free. Win and you get " .. TCF:CasinoHousePayText(R) .. " times your bet back."
+      self.note2TextRPS = TCF:CasinoLuckyShortText()
+    end
+    self.note:SetText(self.noteTextRPS)
+    self.note2:SetText(self.note2TextRPS)
   end
 end
 
