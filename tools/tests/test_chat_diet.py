@@ -112,7 +112,8 @@ def check(seed, load_addon):
     chat, notes, shown = hour(lua)
     ck(len(chat) == 0, "no chat lines in a normal hour, got %d: %r" % (len(chat), chat[:6]))
     ck(hour.digBlocks > 100, "the mine's diggers worked all hour: %.0f blocks" % hour.digBlocks)
-    ck(not any("digger" in n.lower() for n in notes), "and said nothing: %r" % [n for n in notes if "digger" in n.lower()])
+    # (their lines say "your diggers"; an Adventure enemy can be a Defias Digger)
+    ck(not any("your diggers" in n.lower() for n in notes), "and said nothing: %r" % [n for n in notes if "your diggers" in n.lower()])
     ck(len(notes) > 10, "the hour had things to say (%d notices)" % len(notes))
     ck(len(shown) <= 60, "notices on screen stay few: %d in the hour" % len(shown))
     for line in notes:
