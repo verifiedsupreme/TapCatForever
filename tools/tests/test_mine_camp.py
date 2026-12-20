@@ -556,7 +556,11 @@ def check(seed, load_addon):
         ck(RH.bar_bronze.how == "1 Copper Bar and 1 Tin Bar make 2 Bronze Bars", "Bronze: " .. RH.bar_bronze.how)
         ck(RH.cut_coarse.how == "2 Coarse Stone make 1 Cut Stone", "Cut Stone: " .. RH.cut_coarse.how)
         ck(RH.glass.how == "3 Sand and 1 Coal make 2 Glass", "Glass: " .. RH.glass.how)
-        ck(c.who:GetText() == "What you hand in or make comes from your Mage's Bag.", "whose Bag: " .. tostring(c.who:GetText()))
+        -- (final review) the Camp board's left column also says the camp is shared (its top line says the town bonus)
+        local who = c.who:GetText() or ""
+        ck(c.mode == "make" and who == "What you hand in or make comes from your Mage's Bag." or
+          c.mode ~= "make" and who == "All your cats share the camp. Hand in a part now, the rest later from any cat. What you hand in or make comes from your Mage's Bag.",
+          "whose Bag: " .. who)
         _out[#_out + 1] = "sub\t" .. (c.sub:GetText() or "")
         for _, g in ipairs(MN.GOALS) do
           local nm = g[1] == "pick" and MN.PICKS[g[2]].name or MN.CAMP_BY_KEY[g[2]].levels[g[3]].name

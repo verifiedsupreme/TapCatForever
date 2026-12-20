@@ -272,7 +272,9 @@ def check(seed, load_addon):
       local function stage() return MN.TownStage(sv) end
       ck(stage() == 1 and not MN.TownCheck(T, sv, m), "a new camp")
       say("townline", MN.TownLine(sv))
-      ck(MN.TownLine(sv) == "A camp for now. Next, Hamlet: the Clay Furnace, Kiln, Mason's Bench and Timber Cabin.", "a new camp's line: " .. MN.TownLine(sv))
+      ck(MN.TownLine(sv) == "Next, Hamlet (+1%): the Clay Furnace, Kiln, Mason's Bench and Timber Cabin.", "a new camp's line: " .. MN.TownLine(sv))
+      -- (final review) the Camp board's line over it says what the town gives the professions
+      ck(MN.TownSubLine(sv) == "A camp for now. As it grows, every cat's professions earn more Trade Gold.", "a new camp's sub line: " .. MN.TownSubLine(sv))
       sv.camp.smelter, sv.camp.kiln, sv.camp.mason = 1, 1, 1
       ck(not MN.TownCheck(T, sv, m) and stage() == 1, "the Timber Cabin still to come: a camp")
       local miss = {}
@@ -295,6 +297,8 @@ def check(seed, load_addon):
       ck(table.concat(sv.journal.log, "\n"):find("The camp grew into a Hamlet.", 1, true), "a line in the Claim Log")
       ck(not MN.TownCheck(T, sv, m), "told once")
       say("townline", MN.TownLine(sv))
+      ck(MN.TownLine(sv) == "Next, Claim Town (+2%): the Stone Lodge, Dwarven Forge and 6 more decor." and
+        MN.TownSubLine(sv) == "Your Hamlet gives every cat's professions +1% Trade Gold.", "a Hamlet's lines: " .. MN.TownLine(sv) .. " / " .. MN.TownSubLine(sv))
       -- Claim Town: the Stone Lodge, the Dwarven Forge and 6 decor
       sv.camp.home, sv.camp.smelter = 3, 3
       sv.decor = { lamp_post = 5 }
@@ -336,6 +340,8 @@ def check(seed, load_addon):
         say("chat", line)
       end
       say("townline", MN.TownLine(sv))
+      for i = 1, #MN.TOWN do sv.town = i; say("townline", MN.TownLine(sv)); say("townsub", MN.TownSubLine(sv)) end
+      sv.town = 5
       -- a stage stays
       for i = MN.StopCount(sv), 1, -1 do local r2, c2 = MN.StopAt(sv, i); m:Teleport(r2, c2); m:RightClick(r2, c2) end
       ck(MN.StopCount(sv) == 0 and stage() == 5, "picking the stops up never takes the town down")
@@ -562,13 +568,15 @@ def check(seed, load_addon):
             assert est_width(t) * small <= 460, "the Build tab's line fits its 504 px with room to spare: %r is about %.0f" % (t, est_width(t) * small)
         elif kind == "townline":
             assert est_width(t) * small <= 460, "a town line fits the Build tab's 504 px with room to spare: %r is about %.0f" % (t, est_width(t) * small)
+        elif kind == "townsub":
+            assert est_width(t) * small <= 420, "the Camp board's town line fits its 430 px: %r is about %.0f" % (t, est_width(t) * small)
         elif kind == "gorow":
             assert est_width(t) * small <= 270, "a Go to row fits its 270 px: %r is about %.0f" % (t, est_width(t) * small)
         elif kind == "gohint":
             assert est_width(t) * small <= 296, "the list's hint fits: %r" % t
         elif kind == "readout":
             assert est_width(t) * small <= 600, "a readout fits the status line: %r" % t
-    assert {"townline", "chat", "readout", "gorow", "head", "gohint", "cant"} <= seen, seen
+    assert {"townline", "townsub", "chat", "readout", "gorow", "head", "gohint", "cant"} <= seen, seen
     # player text in the new files: no exclamation marks, no em dashes, test mode never named, no removed feature
     for name in ("MineStops.lua", "UI_MineTown.lua"):
         text = open(os.path.join(ROOT, name), encoding="utf-8").read()

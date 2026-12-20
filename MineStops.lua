@@ -182,22 +182,28 @@ function MN.TownMissing(sv, i, out)
   for k = n + 1, #out do out[k] = nil end
   return n
 end
--- the camp's town line (the Build tab's one line, so kept short): "Now a Hamlet. Next, Claim Town: the Stone Lodge, Brick
--- Furnace and 4 more decor." Only the first building keeps its "the".
+-- the camp's town line (the Build tab's one line, so kept short): "Next, Claim Town (+2%): the Stone Lodge, Dwarven Forge
+-- and 4 more decor." Only the first building keeps its "the". (final review) the next stage's bonus is in it, and the
+-- card's line above it says the stage the camp is now and what it gives every cat's professions (MN.TownSubLine)
 local MISS = {}
 function MN.TownLine(sv)
   local st = MN.TownStage(sv)
-  local t = MN.TOWN[st]
   local nx = MN.TOWN[st + 1]
-  local head = st == 1 and "A camp for now." or string.format("Now %s.", t.a)
-  if not nx then return head .. " It has grown as far as it goes." end
+  if not nx then return "Your camp has grown as far as it goes." end
   local n = MN.TownMissing(sv, st + 1, MISS)
   for i = 2, n do
     if MISS[i]:sub(1, 4) == "the " then MISS[i] = MISS[i]:sub(5) end
   end
-  if n == 0 then return string.format("%s Next, %s: it grows with your next build, decor or stop.", head, nx.name) end
+  if n == 0 then return string.format("Next, %s (+%d%%): it grows with your next build, decor or stop.", nx.name, nx.bonus) end
   local need = n == 1 and MISS[1] or (table.concat(MISS, ", ", 1, n - 1) .. " and " .. MISS[n])
-  return string.format("%s Next, %s: %s.", head, nx.name, need)
+  return string.format("Next, %s (+%d%%): %s.", nx.name, nx.bonus, need)
+end
+-- (final review) the Camp board's line over it: what the town gives every cat's professions, where the player builds
+function MN.TownSubLine(sv)
+  local st = MN.TownStage(sv)
+  if st <= 1 then return "A camp for now. As it grows, every cat's professions earn more Trade Gold." end
+  local t = MN.TOWN[st]
+  return string.format("Your %s gives every cat's professions +%d%% Trade Gold.", t.name, t.bonus)
 end
 -- (1.9.1, M6) the next stage with its bonus and what it needs, for What the mine gives and How it works: "Next, Claim Town,
 -- +2%: the Stone Lodge, Dwarven Forge and 6 more decor." (nil once it has grown as far as it goes; plain: no bonus in it)

@@ -755,7 +755,7 @@ local function headLine(sv, c, m)
     if MN.TownLine then return MN.TownLine(sv) end
     return "Each building goes up a level at a time and opens new things to make."
   end
-  return string.format("Decor is for looks. Your home has %d slots; click a placed piece to take it down.", MN.CampSlots(sv))
+  return string.format("Decor grows your town. Your home has %d slots; click a placed piece to take it down.", MN.CampSlots(sv))
 end
 
 local costRows = {}
@@ -998,9 +998,11 @@ function UM.RefreshCamp()
   c.swap:SetText(make and "Your camp" or "Make")
   setText(c.title, make and "Make" or "Your camp")
   local cl = TCF.CLASS_BY_KEY and TCF.CLASS_BY_KEY[TCF.db.class]
+  -- (final review) the Camp board says what the town gives the professions; sharing and handing in parts moved to the left
   setText(c.sub, make and "Bars, bricks and cut stone from your goods, from anywhere in the mine."
-    or "All your cats share the camp. Hand in a part now, the rest later from any cat.")
-  setText(c.who, cl and string.format("What you hand in or make comes from your %s's Bag.", cl.name) or "What you hand in or make comes from this cat's Bag.")
+    or (MN.TownSubLine and MN.TownSubLine(sv)) or "All your cats share the camp. Hand in a part now, the rest later from any cat.")
+  local whose = cl and string.format("What you hand in or make comes from your %s's Bag.", cl.name) or "What you hand in or make comes from this cat's Bag."
+  setText(c.who, make and whose or ("All your cats share the camp. Hand in a part now, the rest later from any cat. " .. whose))
   setText(c.head, headLine(sv, c, m))
   UM.CampDeepEntries(c.entries, sv)
   local list = make and UM.MakeEntries(c, sv) or (c.entries[c.tab] or {})
