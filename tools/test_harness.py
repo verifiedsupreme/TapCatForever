@@ -469,7 +469,9 @@ TEST = r'''
     -- Fishing: the bobber
     TCF:FishCast(); assert(TCF.fishRun.state == "waiting")
     TCF:FishReel(); assert(TCF.fishRun.kind == "miss", "too soon scares the fish")
-    TCF:FishCast(); TCF.fishRun.biteAt = 0; _update(0.25); _update(0.25)
+    -- (1.9.1) not a big one (1 hand cast in 30, TCF.FISH_BIG_CHANCE), which takes three clicks to land: one click left
+    -- it on the line and "caught a fish" failed on that seed (1448)
+    TCF:FishCast(); TCF.fishRun.big = false; TCF.fishRun.biteAt = 0; _update(0.25); _update(0.25)
     assert(TCF.fishRun.state == "bite", "bite"); TCF:FishReel()
     assert(TCF.fishRun.state == "result" and TCF.fishRun.kind ~= "miss", "caught a fish")
     -- (1.9.1) Pip costs minutes of income and fish
