@@ -1406,6 +1406,33 @@ Then it was wired into the other 1.9.1 parts:
     Both are timed a row of chunks at a time in the same Lua call, and the check is the save's own work against the world's
     (0.26 to 0.36 measured; at most 1). Write, load and the Map use this process's CPU time.
 
+- **Two more seed-dependent checks the sweeps found:** `test_chat_diet`'s new "the diggers said nothing" looked for "digger"
+  in every notice, and on seed 1460335034 the cat found loot on a Defias Digger: it looks for "your diggers". The main harness's
+  "caught a fish" reeled once, and one hand cast in 30 is a big one that takes three clicks (seeds 1448 and 1630316313 in the
+  gap clock sweep): the cast is made a plain one.
+
+### Seed sweeps
+Each test file alone with `check(seed, load_addon)`, as the harness runs it, on a copy of the tree
+(scratchpad/m191: sweep.sh, sweepv.sh, mainsweep.py, findprobe.py, the seed lists and the sw_*.txt and mainsweep_*.log results).
+| Test | Seeds | Before the fix | After |
+|---|---|---|---|
+| test_mine_uses | 64: 242378577, 249996729, 250704191, 260542283 and 60 more | 13 failed (those four and nine more) | 64 pass |
+| test_mine_journal | 121: 249414454 and 120 more | 3 of the first 61 failed (249414454, 1663395378, 976635408) | 121 pass |
+| test_mine_keys | 60, two at a time beside two to four other test runs | with CPU time alone, 2 of 49 failed (read and dig 4.1 s) | 60 pass; the save's share of the work 0.24 to 0.39 (limit 1) |
+| the small-find gap clock (the harness's hour run alone, `findprobe.py`) | 1,200 (1000 to 2199) | 2 failed (1185, 1448) | 1,200 pass |
+| the main harness section to the end of the small-find checks (`mainsweep.py`) | 60: 248141427, 1185, 1448 and 57 more | | 60 pass (1448 and 1630316313 first stopped earlier, at "caught a fish": a big one; with that fixed both pass) |
+| test_chat_diet (diggers in the hour) | 80 | 1 failed (1460335034, the Defias Digger) | 80 pass |
+| test_town_bonus_191, test_mine_diggers | 40 each | | 40 pass each |
+
+### Left open after the merge
+- A logout shorter than the card's 5 minutes (TCF.AWAY_MIN) brings no card, so the diggers' row from it is dropped when the
+  window opens, as every row of such a stretch is (auto fishing's too). Their work is in their cart either way; before the
+  merge that login line was log only.
+- The ceilings: at a plain camp the M4 sum (the mine's worst minute 8.14 x and the diggers' best 0.234 x) with auto fishing
+  and Pip on top (about 0.06 to 0.15 x, fishing.md) would come to about 8.4 to 8.5 x. Those two are income that runs whatever
+  the cat does, by-hand gathering included, so they do not make digging beat gathering; the test holds the M4 sum and
+  reports fishing's share beside it.
+
 ## For players (1.9.1 What's new)
 
 - **The mine's background moves with you now.** Walk left or right and the far hills over Elwynn drift slowly behind
