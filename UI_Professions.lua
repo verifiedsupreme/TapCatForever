@@ -193,11 +193,18 @@ TCF.UI.Builders.professions = function(page, win)
   -- hover the gold and Renown for whose they are
   local goldHover = CreateFrame("Frame", nil, page); goldHover:SetSize(180, 36); goldHover:SetPoint("TOPRIGHT", -10, -6)
   goldHover:EnableMouse(true)
+  page.goldHover = goldHover   -- (1.9.1, for the tests: the town bonus in its tooltip)
   Tip(goldHover, function(tt)
     local s = TCF:ProfState()
     tt:AddLine(string.format("Your %s cat's Trade Gold", className()), 1, 0.82, 0)
     tt:AddLine(string.format("%s Trade Gold, Renown %s (+%s%% Trade Gold and goods).", TCF.GoldStr(s.gold), TCF.BigInt(s.renown), TCF.BigInt(s.renown * 2)), 1, 1, 1, true)
     tt:AddLine(string.format("Trade Gold earned since your last sale: %s. Professions open as this grows (and close again when you sell).", TCF.GoldStr(s.runEarned or s.lifetime)), 1, 1, 1, true)
+    -- (1.9.1) the mine's town bonus (MineStops.lua), for every cat
+    local tb = TCF.MineTownBonus and TCF:MineTownBonus() or 0
+    if tb > 0 then
+      local t = TCF.MINE.TOWN[TCF.MINE.TownStage(TCF.db.mine)]
+      tt:AddLine(string.format("Your mine's %s adds +%d%% to every cat's Trade Gold.", t.name, tb), 0.45, 1, 0.45, true)
+    end
     tt:AddLine(PER_CLASS .. " Your other cats' helpers keep working while you play this one, and what they earn stays with them.", 0.7, 0.7, 0.7, true)
   end)
 
@@ -2201,6 +2208,21 @@ TCF.UI.Builders.professions = function(page, win)
   for k = 1, 6 do   -- (1.7.17) a sixth row for the Quartermaster's Standing Order
     local r = Panel(guildView, 532, 38, 0.85); r:SetPoint("TOP", 0, -176 - (k - 1) * 40)
     r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(28, 28); r.icon:SetPoint("LEFT", 6, 0)
+    -- (1.9.1) an order for goods from the mine wears the pick badge, and its icon's tooltip says where they are found
+    r.pick = r:CreateTexture(nil, "OVERLAY"); r.pick:SetSize(14, 14); r.pick:SetPoint("BOTTOMRIGHT", r.icon, "BOTTOMRIGHT", 3, -3)
+    r.pick:SetTexture(TCF.Icon(TCF.MINE_BADGE_ICON or "INV_Pick_02")); r.pick:SetTexCoord(0.08, 0.92, 0.08, 0.92); r.pick:Hide()
+    r.iconTip = CreateFrame("Frame", nil, r); r.iconTip:SetAllPoints(r.icon); r.iconTip:EnableMouse(true)
+    Tip(r.iconTip, function(tt)
+      local o = r.order
+      if not o then return end
+      if o.kind == "gear" then local it = TCF.GEAR and TCF.GEAR[o.key]; tt:AddLine(it and it.name or "?", 1, 0.82, 0); return end
+      local m = TCF.MAT_BY_KEY[o.key]
+      tt:AddLine(m and m.name or o.key, 1, 0.82, 0)
+      if o.mine and TCF.UI.MINE and TCF.UI.MINE.GoodTip then
+        tt:AddLine("The pick badge: a good from your mine, the Fargodeep Claim (the camp sign on this page).", 0.85, 0.7, 0.45, true)
+        TCF.UI.MINE.GoodTip(tt, o.key, true)
+      end
+    end)
     r.text = Text(r, "GameFontHighlightSmall", nil, "LEFT"); r.text:SetPoint("TOPLEFT", 42, -5); r.text:SetWidth(380)
     r.reward = Text(r, "GameFontDisableSmall", nil, "LEFT"); r.reward:SetPoint("BOTTOMLEFT", 42, 5); r.reward:SetWidth(380)
     for _, fs in ipairs({ r.text, r.reward }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
@@ -2232,6 +2254,7 @@ TCF.UI.Builders.professions = function(page, win)
     end)
     orderRows[k] = r
   end
+  page.orderRows = orderRows   -- (1.9.1, for the tests: a mine order's pick badge)
   local gRare = Text(guildView, "GameFontHighlightSmall", nil, "LEFT"); gRare:SetPoint("TOPLEFT", 14, -380); gRare:SetWidth(520)
   -- (1.7.1) hover: where each rare find comes from
   local gRareHover = CreateFrame("Frame", nil, guildView)
@@ -2310,6 +2333,7 @@ TCF.UI.Builders.professions = function(page, win)
         if o.kind == "gear" then local it = TCF.GEAR and TCF.GEAR[o.key]; icon = it and it.icon
         else local m = TCF.MAT_BY_KEY[o.key]; icon = m and m.icon end
         r.icon:SetTexture(TCF.Icon(icon or "INV_Misc_QuestionMark"))
+        vis(r.pick, o.mine)
         -- (1.7.4) delivered so far plus what you have now; part of an order can be handed in
         local got = o.got or 0
         local have = TCF:OrderHave(o)

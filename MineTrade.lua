@@ -5,7 +5,7 @@
 --     breaks them; a layer deeper than the account's pick is made for waits for its pick (MN.SellCapLayer). Bars and goods are worth 1.25 times what went into them. "Keep N" on a row sells
 --     everything but N; "Sell leftovers" sells what nothing in the game asks for now (TCF:MineAsked: the camp,
 --     decor not made yet, quests, Commissions, work orders and one craft of each recipe and dish).
---   Delivery quests (Quests.lua's TCF.QUEST_DELIVERY): daily Stonemason's Order, Kiln Day, Smelter's Shift and
+--   Delivery quests (Quests.lua's TCF.QUEST_DELIVERY): daily Stonemason's Order, Kiln Day, Furnace Shift and
 --     Deep Haul, and the weekly Claim Foreman. Progress is what the cat you play holds; claiming takes the
 --     goods. Each is offered only once the account has the station or the layer (TCF.QUEST_COUNTER_OPEN).
 --   Weekly Commissions (Commissions.lua): an optional Building materials part for one more Seal and a quarter
@@ -43,7 +43,7 @@ local function deepest(self)
   return L
 end
 TCF.MineDeepestLayer = function(self) return deepest(self or TCF) end
--- (v2, step 5) the deepest layer whose goods the claim foreman, the Commission part, Deep Haul, Smelter's Shift and
+-- (v2, step 5) the deepest layer whose goods the claim foreman, the Commission part, Deep Haul, Furnace Shift and
 -- the work orders ask for: the deepest reached, but no further than the layer under the pick's home (a layer peeked
 -- at with an early pick is not asked for until its pick is near). (Final review) That holds for every layer, the
 -- named ones too: a Miner's Pick held down into the Molten Core was asked for 60 Core Stone at about a minute a block.
@@ -209,6 +209,7 @@ end
 -- each dug good's layer: where it is most common (a rock's drop by its share of the layer's rock, ore, seams
 -- and gems by their share of cells, the ore's stone, the extras by their chance; the shallower layer on a tie)
 MN.GOOD_LAYER = {}
+MN.GOOD_SCORE = {}
 do
   local score = {}
   local function add(key, L, x)
@@ -244,6 +245,7 @@ do
       if t[L] and t[L] > best + 1e-12 then best, bL = t[L], L end
     end
     MN.GOOD_LAYER[key] = bL
+    MN.GOOD_SCORE[key] = t   -- (1.9.1) each layer's share, for Gilly's "dug in" lines (MineGilly.lua)
   end
   -- (v2, step 5) each theme's gem: its first Deep
   for t, T in ipairs(MN.DEEP_THEMES) do MN.GOOD_LAYER[T.gem] = MN.NAMED + t end
@@ -274,7 +276,7 @@ function TCF:MineSellPick()
   return max(1, min(MN.PICK_MAX, floor(p)))
 end
 -- what TCF:EarnGold multiplies a sale by for the cat you play: Renown, the Monument and the Hall of Renown's
--- Prosperity (for the sale card's "about X Trade Gold")
+-- Prosperity (for the sale card's "about X Trade Gold"). (1.9.1) Not the town bonus: the mine's own sales leave it out.
 function TCF:MineSellMult()
   local s = self:ProfState()
   local m = 1 + 0.02 * (tonumber(s.renown) or 0)
@@ -465,7 +467,12 @@ local function sell(self, amounts)
     end
   end
   if count <= 0 then return 0, 0 end
-  local gold = self:EarnGold(total)
+  -- (1.9.1, M6) the town bonus is left out of the mine's own sales (TCF:EarnGold reads self.mineSale), so it never
+  -- feeds itself: Renown, the Monument and the Hall of Renown count as before
+  self.mineSale = true
+  local ok, gold = pcall(self.EarnGold, self, total)
+  self.mineSale = nil
+  if not ok then error(gold) end
   self.db.stats.mineSold = (tonumber(self.db.stats.mineSold) or 0) + count
   TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
   if self.MarkDirty then self:MarkDirty() end
@@ -504,8 +511,9 @@ function TCF:MineDeepKeys(mats)
   end
   return DEEPKEYS, n
 end
-function TCF:MineLeftoverPreview()
-  local asked = self:MineAsked()
+-- (asked: TCF:MineAsked's table when the caller has it already)
+function TCF:MineLeftoverPreview(asked)
+  asked = asked or self:MineAsked()
   local n, g = 0, 0
   for _, m in ipairs(MN.MATS) do
     local k = self:MineLeftover(m.key, asked)
@@ -545,12 +553,12 @@ local function zero() return 0 end
 for _, c in ipairs({ "mineCut", "mineKiln", "mineBars", "mineHaul", "mineCrate" }) do COUNTERS[c] = zero end
 
 -- name, description (%s = goal; the real goods and amount are filled in when the quest is made, Quests.lua
--- makeQuest), counter, goals, coins, icon. Kiln Day's goals are tiers and Smelter's Shift's are scaled by the
+-- makeQuest), counter, goals, coins, icon. Kiln Day's goals are tiers and Furnace Shift's are scaled by the
 -- bar, so their texts carry no number.
 local DAILY = {
   { "Stonemason's Order", "Bring %s Cut Stone to the stonemason.", "mineCut", { 15, 30, 45 }, { 30, 50, 70 }, "INV_Misc_StoneTablet_05" },
   { "Kiln Day", "Fire Bricks, Glass or Kobold Candles at your Kiln and bring them in.", "mineKiln", { 1, 2, 3 }, { 30, 50, 70 }, "INV_Misc_StoneTablet_04" },
-  { "Smelter's Shift", "Smelt bars at your Smelter and bring them in.", "mineBars", { 20, 30, 40 }, { 30, 50, 70 }, "INV_Ingot_Iron" },
+  { "Furnace Shift", "Smelt bars at your camp's furnace and bring them in.", "mineBars", { 20, 30, 40 }, { 30, 50, 70 }, "INV_Ingot_Iron" },
   { "Deep Haul", "Haul %s stone up from your deepest layer.", "mineHaul", { 60, 100, 150 }, { 30, 50, 70 }, "INV_Stone_07" },
 }
 -- the weekly: one of the choices of the weekly picker (Quests.lua TCF:WeeklyChoices, a template entry and a
@@ -566,6 +574,10 @@ local WEEKLY = {
 for _, t in ipairs(DAILY) do table.insert(TCF.QUEST_TEMPLATES.daily, t) end
 for _, t in ipairs(WEEKLY) do table.insert(TCF.QUEST_TEMPLATES.weekly, t) end
 TCF.MINE_QUEST_DAILY, TCF.MINE_QUEST_WEEKLY = DAILY, WEEKLY
+-- (1.9.1, M5) Smelter's Shift is Furnace Shift now (the player sees the camp's furnace, never a "Smelter"); a
+-- daily of the old name in a save is renamed on load (Quests.lua replaceGone)
+TCF.QUEST_RENAMED = TCF.QUEST_RENAMED or {}
+TCF.QUEST_RENAMED["Smelter's Shift"] = "Furnace Shift"
 TCF.WEEKLY_EFFORT = TCF.WEEKLY_EFFORT or {}
 TCF.WEEKLY_EFFORT["Claim Foreman"] = "a crate is about an hour in the mine"
 

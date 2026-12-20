@@ -3,7 +3,7 @@
 --   TCF:MineState()    the account's mine (db.mine, made the first time it is needed; old saves are fine)
 --   TCF:MineClaim()    the world with what was dug (MineSave.lua's claim)
 --   TCF:Miner()        the cat in the mine: M:Press(r, c, "left" | "right")  M:Release()  M:Step(dt)
---                      M:GoCamp()  M:BackToFace()  M:Place(key, r, c)  M:PickUp(r, c)  M:Select(key)
+--                      M:GoCamp()  M:GoUp()  M:BackToFace()  M:Place(key, r, c)  M:PickUp(r, c)  M:Select(key)
 --                      M:CatPos() -> r, c (fractional while it moves)  M:PopEvents() -> list, n
 --                      M:Power(L)  M:SwingTime()  M:HitsAt(r, c)  M:Describe(r, c)  M:LightRadius()  M:SightRadius()
 --                      M:DamageAt(r, c)  M:Wear(i)  M:ForgetWear()
@@ -11,7 +11,8 @@
 -- swinging, and when the block breaks the cat steps in and keeps going the same way (down sinks a shaft,
 -- sideways drives a tunnel, up hangs a ladder in every cell), at most 12 blocks a press. A click further
 -- away walks there along the tunnels first. Right-click within 2 cells places the selected thing (a
--- ladder, free and unlimited; a lamp; Fill with Dirt; (v2) a Cart Stop) or picks a placed one up again with a full refund.
+-- ladder; a lamp; Fill with Dirt; (v2) a Cart Stop) or picks a placed one up again with a full refund. (1.9.1, M7) A ladder
+-- is one of the cat's own, made by its crafting profession (MineClimb.lua): hanging one takes it, picking it up gives it back.
 -- Falls are free and do no harm. Swings = ceil(H / power), however many (v2: there is no "too hard", a
 -- block far below the pick just takes a lot of swings); one swing takes 0.40 s (Strong Haft: down to
 -- 0.32 s), Mining-family cats swing 10% faster. The cracks are remembered: the last N.WEAR blocks the cat
@@ -75,7 +76,7 @@ function MN.NewMiner(T, claim)
     ev = {}, evN = 0,
   }, Miner)
   -- a cat saved inside rock (a broken save) goes back to the camp
-  if not m:Passable(m.r, m.c) then m.r, m.c = SURFACE, MN.CAMP_COL end
+  if not m:Passable(m.r, m.c) then m.r, m.c = SURFACE, m:SurfaceSpot(MN.CAMP_COL) end
   -- the block it was working on when the game last saved keeps its cracks
   local w = sv.wear
   if type(w) == "table" and MN.Diggable(claim:Cell(w[1], w[2])) then
@@ -143,7 +144,7 @@ function Miner:Describe(r, c)
   local placed = self.claim:Item(r, c)
   if not MN.Diggable(id) then
     local name = d and d.name or "?"
-    if self.claim:Ladder(r, c) then name = "Ladder" end
+    if self.claim:Ladder(r, c) then name = MN.LadderKind and MN.LadderKind(self.T).name or "Ladder" end
     if placed and MN.PLACE_BY_CODE[placed] then name = MN.PLACE_BY_CODE[placed].name end
     return name, nil
   end
@@ -590,13 +591,23 @@ function Miner:Act()
       self:StartSwing(r, c)
     elseif k == "dig" and self.replans < 3 then
       self.replans = self.replans + 1
-      if not self:PathTo(r, c, "dig") then self.iKind = nil; self:Emit("nopath", r, c) end
+      local ok = self:PathTo(r, c, "dig")
+      -- (1.9.1, M7 review) a block higher up the same column, over an open cell with no ladder (a climb that stopped when
+      -- the ladders ran out): the cat hangs its ladders, climbs in and digs on (MineClimb.lua)
+      if not ok and c == self.c and r < self.r - 1 and self.ClimbOpen and self:ClimbOpen() then
+        if self.moving then self.replans = self.replans - 1 else self.iKind = nil end
+      elseif not ok then
+        self.iKind = nil
+        self:Emit("nopath", r, c)
+      end
     else
       self.iKind = nil
     end
   elseif k == "walk" then
     self.iKind = nil
     if self.r ~= r or self.c ~= c then
+      -- (1.9.1, M7 review) the open cell straight above with no ladder up into it: the cat hangs its ladders and climbs in
+      if r == self.r - 1 and c == self.c and self.ClimbOpen and self:ClimbOpen() then return end
       if not self:PathTo(r, c, "at", true) then self:Emit("nopath", r, c) end
     end
   end
@@ -650,9 +661,14 @@ function Miner:LandSwing()
       -- the cat steps in and keeps going the same way
       self.iKind = "dir"
       if self.dirR == -1 then
-        self.claim:SetLadder(self.r, self.c, true)
-        self.claim:SetLadder(r, c, true)
-        self:Walk1(r, c)
+        -- (1.9.1, M7) a ladder of the cat's own in this cell and the next (MineClimb.lua); with none left and nothing
+        -- to make them from, it stops here (Go up still takes it to the top)
+        if self:HangClimb(r, c) then
+          self:Walk1(r, c)
+        else
+          self.iKind = nil
+          self:Settle()
+        end
       elseif self.dirR == 0 or self:Supported(self.r, self.c) then
         -- sideways, or down from a ladder that still holds the cat: it steps into the hole
         self:Walk1(r, c)
@@ -782,6 +798,8 @@ function Miner:CantPlace(key, r, c)
     local s = self.T:ProfState()
     if (s.mats[p.mat] or 0) < 1 then return "none" end
   end
+  -- (1.9.1, M7) a ladder: one of the cat's own, or the material to make some (MineClimb.lua)
+  if key == "ladder" and self.T:MineLadders() < 1 and self.T:MineLadderMakeable() < 1 then return "noladders" end
   -- (v2, step 8) a Cart Stop (MineStops.lua): with the Deep Anvil, up to MN.STOP_MAX, on a floor, for its goods
   if p.stop then
     if not MN.StopsOpen(self.sv) then return "locked" end
@@ -798,6 +816,7 @@ function Miner:Place(key, r, c)
   local why = self:CantPlace(key, r, c)
   if why then self:Emit("cantplace", r, c, why, key); return false end
   local p = MN.PLACE_BY_KEY[key]
+  if key == "ladder" and not self:TakeLadders(1, r, c) then return false end
   if p.mat then
     local s = self.T:ProfState()
     s.mats[p.mat] = s.mats[p.mat] - 1
@@ -819,6 +838,8 @@ function Miner:PickUp(r, c)
   if not p then return false end
   if p.key == "ladder" then
     self.claim:SetLadder(r, c, false)
+    -- (1.9.1, M7) back to the cat in the mine
+    self.T:MineLadderAdd(1)
   else
     self.claim:SetItem(r, c, nil)
   end
@@ -837,28 +858,16 @@ function Miner:PickUp(r, c)
   return true
 end
 
----------------------------------------------------------------- Go to camp / Back to the face
--- free; the cat travels along its own tunnels, sped up to at most 2 seconds. A cat walled in (or a
--- mine too dug out to search) is simply there at the end of it.
+---------------------------------------------------------------- Go up / Back to the face
+-- free and (1.9.1) instant: the cat is simply there (the screen fades to black and back over it, UI_MineGilly.lua). It
+-- needs no path, so a cat walled in or far from its tunnels is never stuck. 1.9.0 hurried the cat along its tunnels in
+-- 2 seconds at most.
 function Miner:Travel(tr, tc)
   self.swinging, self.iKind, self.held = false, nil, false
-  if self.moving then
-    -- finish where the step under way ends, then go
-    self.r, self.c = self.pathR[self.pathI], self.pathC[self.pathI]
-    self.moving, self.pathN, self.pathI = false, 0, 0
-  end
-  local n = self:Search(self.r, self.c, tr, tc, "at", false)
-  if not n then
-    tmpR[1], tmpC[1] = tr, tc
-    n = 1
-    self.travelStep = N.TRAVEL
-  else
-    self.travelStep = n > 0 and N.TRAVEL / n or N.TRAVEL
-  end
-  if n == 0 then return true end
-  self.travel = true
-  self:FollowFound(n)
-  self:Emit("travel", tr, tc, n)
+  self.moving, self.travel, self.pathN, self.pathI = false, false, 0, 0
+  self.r, self.c = tr, tc
+  self:Emit("travel", tr, tc, 0)
+  self:Arrive()
   return true
 end
 -- notes where the cat is as the face, so Back to the face comes back here: only from inside the mine, and (v2, step 8
@@ -870,9 +879,27 @@ function Miner:NoteFace()
   self.sv.face = f
   return true
 end
+-- (1.9.1 review) the grass cell nearest column c that holds the cat up: a shaft dug under the spot (Gilly's stand is two
+-- cells from the mouth, so a 1.9.0 save may well have one) would drop the cat down it straight after the trip. The
+-- nearest held-up cell either side, c itself when nothing within 60 columns holds it
+function Miner:SurfaceSpot(c)
+  for d = 0, 60 do
+    for s = 1, -1, -2 do
+      local cc = c + d * s
+      if self:Passable(SURFACE, cc) and self:Supported(SURFACE, cc) then return cc end
+      if d == 0 then break end
+    end
+  end
+  return c
+end
 function Miner:GoCamp()
   self:NoteFace()
-  return self:Travel(SURFACE, MN.CAMP_COL)
+  return self:Travel(SURFACE, self:SurfaceSpot(MN.CAMP_COL))
+end
+-- (1.9.1) Go up: to Gilly's stall by the mine mouth (MineGilly.lua), noting the face first
+function Miner:GoUp()
+  self:NoteFace()
+  return self:Travel(SURFACE, self:SurfaceSpot(MN.GILLY_STAND))
 end
 function Miner:BackToFace()
   local f = self.sv.face
@@ -913,12 +940,17 @@ if TCF.RegisterTestBoost then
     return false
   end
   -- the nearest column to c whose rows r0..r1 hold nothing kept (v2, step 4: any column, the mine is endless)
-  local function clearColumn(claim, c, r0, r1)
+  -- (final review) rows: the rows to look at in each column, worked out for that column (a layer's top is wavy, so the
+  -- rows under the cat's column say nothing of the next one's; on one seed a shaft ended in the still lava under a column
+  -- checked only to its neighbour's depth)
+  local function clearColumn(claim, c, r0, r1, rows)
     for d = 0, 60 do
       for s = -1, 1, 2 do
         local cc = c + d * s
         local ok = true
-        for r = max(0, r0), r1 do if kept(claim, r, cc) then ok = false; break end end
+        local a, b = r0, r1
+        if rows then a, b = rows(cc) end
+        for r = max(0, a), b do if kept(claim, r, cc) then ok = false; break end end
         if ok then return cc end
         if d == 0 then break end
       end
@@ -929,7 +961,7 @@ if TCF.RegisterTestBoost then
   -- stands on its floor
   local function shaftTo(m, L)
     local c0 = m.c
-    local c = clearColumn(m.claim, c0, 0, m.claim.world:Top(L, c0) + 3)
+    local c = clearColumn(m.claim, c0, nil, nil, function(cc) return 0, m.claim.world:Top(L, cc) + 3 end)
     local r = m.claim.world:Top(L, c) + 1
     for dr = 0, r do m.claim:SetDug(dr, c, true); m.claim:SetItem(dr, c, nil); m.claim:SetLadder(dr, c, true) end
     m:Teleport(r, c)
@@ -969,7 +1001,8 @@ if TCF.RegisterTestBoost then
     if not MN.Layer(L + 1) then m:Teleport(SURFACE, MN.CAMP_COL); return end
     local tops = m.claim.world.tops
     local r = L + 1 >= 2 and tops[L + 1][c] + 1 or 1
-    c = clearColumn(m.claim, c, r - 1, r)
+    if L + 1 >= 2 then c = clearColumn(m.claim, c, nil, nil, function(cc) local t = tops[L + 1][cc]; return t, t + 1 end)
+    else c = clearColumn(m.claim, c, r - 1, r) end
     r = L + 1 >= 2 and tops[L + 1][c] + 1 or 1
     for dr = -1, 0 do m.claim:SetDug(r + dr, c, true); m.claim:SetItem(r + dr, c, nil) end
     m:Teleport(r, c)
@@ -999,7 +1032,7 @@ if TCF.RegisterTestBoost then
   local function deepShaft(m, L)
     local top = m.claim.world:Top(L, m.c)
     if top < 600 then shaftTo(m, L); return end
-    local c = clearColumn(m.claim, m.c, top - 4, top + 3)
+    local c = clearColumn(m.claim, m.c, nil, nil, function(cc) local t = m.claim.world:Top(L, cc); return t - 4, t + 3 end)
     local r = m.claim.world:Top(L, c) + 1
     for dr = r - 4, r do m.claim:SetDug(dr, c, true); m.claim:SetItem(dr, c, nil); m.claim:SetLadder(dr, c, true) end
     m:Teleport(r, c)
@@ -1043,6 +1076,7 @@ if TCF.RegisterTestBoost then
     local old = db.mine
     db.mine = MN.SaveDefaults(type(old) == "table" and tonumber(old.seed) or nil)
     db.mineLayerCoins = nil
+    db.mineFirstPaid = nil   -- (1.9.1, M5) First steps and their TapCoins again (MineGoals.lua)
     for _, a in ipairs(MN.ACHIEVEMENTS or {}) do if type(db.achievements) == "table" then db.achievements[a.id] = nil end end
     local classes = { db.class }
     for cls in pairs(type(db.classData) == "table" and db.classData or {}) do classes[#classes + 1] = cls end

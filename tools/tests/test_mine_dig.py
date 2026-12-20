@@ -4,9 +4,10 @@
 #   - holding keeps digging and the cat steps in: down sinks a shaft, sideways drives a tunnel, up hangs a
 #     ladder in every cell; one press digs at most 12 blocks
 #   - a click on a block further away walks there along the tunnels and digs; a click on an open cell walks
-#   - ladders are free and unlimited, lamps cost a candle, Fill with Dirt costs a Dirt; right-click picks
-#     any of them up again with a full refund; only within 2 cells; never fill the cat's own cell
-#   - falls are free and do no harm; Go to camp / Back to the face take at most 2 seconds
+#   - (1.9.1, M7) ladders are the cat's own (MineClimb.lua): hanging one takes one, climbing takes one a cell, picking one up
+#     gives it back; lamps cost a candle, Fill with Dirt costs a Dirt; right-click picks any of them up again with a full
+#     refund; only within 2 cells; never fill the cat's own cell
+#   - falls are free and do no harm; Go to camp / Back to the face are (1.9.1) instant
 #   - drops land in the digging cat's own Bag; rare nodes give that cat's family its rare find, once;
 #     a landmark chest gives its goods and blueprint; the first time a layer is reached pays TapCoins once
 #   - stepping the cat allocates nothing while it walks or stands
@@ -97,8 +98,10 @@ def check(seed, load_addon):
       m:Teleport(12, U)
       ck(m:Supported(12, U) and m.r == 12, "the cat stands at the bottom of a new column")
       b0 = m.sv.stats.blocks
+      local lad0 = T:MineLadders()
       m:Press(11, U, "left")
       run(60); m:Release()
+      ck(T:MineLadders() == lad0 - 12, "climbing 12 cells takes 12 of the cat's ladders: " .. lad0 .. " -> " .. T:MineLadders())
       local ladders = 0
       for r = 0, 12 do if cl:Ladder(r, U) then ladders = ladders + 1 end end
       ck(m.sv.stats.blocks - b0 == 12 and cl:Cell(0, U) == 0, "holding up digs 12 blocks, up to the grass")
@@ -141,7 +144,7 @@ def check(seed, load_addon):
       run(10); m:Release(); run(3)
       ck(cl:Cell(tr, tc) == 0, "a far block: the cat walks there and digs it")
 
-      -- placing: ladders are free, lamps cost a candle, Fill with Dirt costs a Dirt; refunds
+      -- placing: a ladder takes one of the cat's own, lamps cost a candle, Fill with Dirt costs a Dirt; refunds
       local P = X + 6
       cl:SetDug(9, P, true); cl:SetDug(9, P - 1, true); cl:SetDug(9, P + 1, true)
       m:Teleport(9, P)
@@ -149,11 +152,12 @@ def check(seed, load_addon):
       local s = T:ProfState()
       local before = {}
       for _, mt in ipairs(MN.MATS) do before[mt.key] = s.mats[mt.key] or 0 end
+      local lad1 = T:MineLadders()
       ck(m:Select("ladder") and m:Press(9, P + 1, "right") and cl:Ladder(9, P + 1), "right-click places a ladder")
       local same = true
       for _, mt in ipairs(MN.MATS) do if (s.mats[mt.key] or 0) ~= before[mt.key] then same = false end end
-      ck(same, "ladders are free")
-      ck(m:Press(9, P + 1, "right") and not cl:Ladder(9, P + 1), "right-click on it picks it up")
+      ck(same and T:MineLadders() == lad1 - 1, "a ladder takes one of the cat's ladders and no mine goods")
+      ck(m:Press(9, P + 1, "right") and not cl:Ladder(9, P + 1) and T:MineLadders() == lad1, "right-click on it picks it up and gives it back")
       s.mats.mn_candle = 1
       m:Select("candle")
       ck(m:Press(9, P + 1, "right") and cl:Item(9, P + 1) == "c" and s.mats.mn_candle == 0, "a lamp costs a candle")
@@ -170,8 +174,9 @@ def check(seed, load_addon):
       m:Press(9, P - 1, "left"); m:Release(); run(2)
       ck(cl:Cell(9, P - 1) == 0 and s.mats.mn_dirt == 3, "digging a filled cell gives the Dirt back")
       ck(m.sv.stats.blocks == bf, "a filled cell dug again is not a block dug: " .. (m.sv.stats.blocks - bf))
-      ck(m:Place("ladder", 9, P - 1) and m:Place("ladder", 9, P + 1) and m:Place("ladder", 9, P), "ladders, unlimited")
-      for dc = -1, 1 do cl:SetLadder(9, P + dc, false) end
+      ck(m:Place("ladder", 9, P - 1) and m:Place("ladder", 9, P + 1) and m:Place("ladder", 9, P) and T:MineLadders() == lad1 - 3, "three ladders, three taken")
+      for dc = -1, 1 do ck(m:PickUp(9, P + dc), "and picked up") end
+      ck(T:MineLadders() == lad1, "all three back")
 
       -- falls are free: the floor gives way under the cat, it falls and keeps everything
       for r = 10, 15 do cl:SetDug(r, P, true) end
@@ -183,14 +188,14 @@ def check(seed, load_addon):
       for k, v in pairs(held) do if s.mats[k] ~= v then kept = false end end
       ck(m.r >= 15 and kept, "a fall does no harm: the cat lands at row " .. m.r)
 
-      -- Go to camp / Back to the face: free, at most 2 seconds
+      -- Go to camp / Back to the face: free and (1.9.1) instant
       local fr, fc = m.r, m.c
       ck(m:GoCamp(), "Go to camp")
       run(2.02)
-      ck(m.r == -1 and m.c == MN.CAMP_COL and not m.moving, "the cat is at the camp within 2 seconds: " .. m.r .. "," .. m.c)
+      ck(m.r == -1 and m.c == MN.CAMP_COL and not m.moving, "the cat is at the camp: " .. m.r .. "," .. m.c)
       ck(m:BackToFace(), "Back to the face")
       run(2.02)
-      ck(m.r == fr and m.c == fc and not m.moving, "and back at the face within 2 seconds: " .. m.r .. "," .. m.c)
+      ck(m.r == fr and m.c == fc and not m.moving, "and back at the face: " .. m.r .. "," .. m.c)
 
       -- the first time a layer is reached: TapCoins once
       ck(MN.LayerInText(1) == "the Elwynn Topsoil" and MN.LayerInText(2) == "the Fargodeep Copper Seams" and MN.LayerInText(3) == "the Flooded Deadmines"
@@ -346,4 +351,4 @@ def check(seed, load_addon):
     ''' % (seed * 104729 + 7))
     if r:
         raise AssertionError("mine digging: " + r)
-    print("mine digging section (one click one swing, swing times, Whetstone, hold 12 down/up/sideways, ladders on the way up, walking by path, far blocks, ladders free, lamps and Fill with Dirt with refunds, falls, Go to camp and back in 2 s, layer TapCoins once, rare node once, burrow chest, no garbage, test boosts): all checks passed")
+    print("mine digging section (one click one swing, swing times, Whetstone, hold 12 down/up/sideways, ladders on the way up, walking by path, far blocks, the cat's own ladders, lamps and Fill with Dirt with refunds, falls, Go to camp and back in 2 s, layer TapCoins once, rare node once, burrow chest, no garbage, test boosts): all checks passed")

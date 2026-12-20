@@ -20,7 +20,11 @@ copied as they are (wall_10, the old Ragnaros chamber's lavafalls, is the Firelo
 is the old ragnaros.tga's first frame with his eyes shut and his hammer resting, asleep (a place to visit, never
 a fight); two decor pieces (the Ember Brazier and the Firelord's Sigil) are drawn new.
 
-(v2, step 5) The Deeps' five themes: tiles_d1 to tiles_d5 and wall_d1 to wall_d5 are recoloured from the mine's own
+(1.9.1) The scrolling background (the mine redesign M1): the layers' and the Deeps' walls (wall_1 to wall_9, wall_d1 to wall_d5,
+now 512 x 512 with openings), their far layers, the surface's two strips and the decor atlas are drawn by
+tools/mine_backdrop_art.py (--backdrop); the old Deepdelve walls are kept only for the Firelord's Seal (wall_10).
+
+(v2, step 5) The Deeps' five themes: tiles_d1 to tiles_d5 (and, until 1.9.1, wall_d1 to wall_d5) are recoloured from the mine's own
 tiles and walls (proposal 2.1): the Obsidian Deeps from tiles_6 (the old Deepdelve obsidian vein for its ore), darkened
 to a purple black; the Crystal Hollows from tiles_5 in blue, with the old Deepdelve crystal.tga as its Power Crystal;
 the Titan Vaults from tiles_4 in pale vault stone; the Earthen Halls from tiles_3 in moss green; the Elemental Rift
@@ -31,13 +35,19 @@ the chest and the Coal seam keep theirs. The tint that deepens each time a theme
 
 usage: python3 tools/make_mine_art.py [work_dir] -> Art/mine/<name>.tga
        python3 tools/make_mine_art.py --ring -> Art/mine/dig_ring.tga only
-       python3 tools/make_mine_art.py --deeps -> Art/mine/tiles_d1..d5.tga and wall_d1..d5.tga only
+       python3 tools/make_mine_art.py --deeps -> Art/mine/tiles_d1..d5.tga only
+       python3 tools/make_mine_art.py --backdrop -> (1.9.1) the scrolling background (tools/mine_backdrop_art.py): wall_1..9 and
+           wall_d1..d5 (512 x 512, with openings), far_1..9 and far_d1..d5 (512 x 256), sky_far and sky_near (1024 x 128), backdeco
        python3 tools/make_mine_art.py --ladder -> (v2, step 6) the marker sign into props.tga, the Deep Anvil and the
            Assay Office into camp_build.tga, and pick_edge.tga, pick_runes.tga, pick_stars.tga
        python3 tools/make_mine_art.py --journal -> (v2, step 7) curios.tga, wonders.tga, old_curio.tga (tools/mine_journal_art.py),
            the Curio Cabinet into camp_build.tga, the display cases and the curio stand into decor.tga
        python3 tools/make_mine_art.py --town -> (v2, steps 8 and 10) the town's pieces into camp_build.tga, and the cart track,
            the Cart Stop and the cobbled street into props.tga (tools/mine_town_art.py)
+       python3 tools/make_mine_art.py --gilly -> (1.9.1) Gilly's stall and her purse bubble into camp_build.tga
+           (tools/mine_gilly_art.py)
+       python3 tools/make_mine_art.py --ladders -> (1.9.1, M7) ladders.tga: the Rope, Rawhide and Copper-Rung Ladders
+           (tools/mine_ladder_art.py)
 
 (v2) dig_ring.tga: the ring round a block of many swings (UI_Mine.lua's UM.PlaceRing), 4 x 4 frames of 64 px,
 frame k filled k / 15 of the way round from the top, clockwise: a dark track, a gold arc with a light edge,
@@ -56,6 +66,7 @@ from make_art import write_tga
 from make_casino_art import P, L, C, E, R, shine, star, INK, GOLD, GOLD2
 import mine_journal_art as J
 import mine_town_art as TW
+import mine_gilly_art as GL
 
 TAG = "pre-removal-180"
 
@@ -122,7 +133,8 @@ OLD_ATLAS = {
 OLD_PROPS = ["ladder", "cart", "cage", "shaft", "bedrock", "rock", "ore", "gem",
              "sulfuron", "rail", "hover", "dot", "glint", "dash", "warn", "loot"]
 # copied as they are: (old file, new name)
-COPY = [("Art/deepdelve/wall_%d.tga" % i, "wall_%d" % i) for i in range(1, 11)] + [
+# (1.9.1) only the Firelord's Seal's wall (wall_10) is the old one now: the layers' walls are tools/mine_backdrop_art.py's
+COPY = [("Art/deepdelve/wall_10.tga", "wall_10")] + [
     ("Art/deepdelve/cracks.tga", "cracks"), ("Art/deepdelve/cat_helm.tga", "cat_helm"),
     ("Art/deepdelve/pick_handle.tga", "pick_handle"), ("Art/deepdelve/pick_head.tga", "pick_head"),
     ("Art/deepdelve/liquid.tga", "liquid"),
@@ -317,8 +329,9 @@ def p_marker():
 # the ten decor pieces, the Miner's Statue's plinth (the statue itself is the vector cat, gilded) and an
 # empty slot.
 CAMP_ART = ["tent", "cabin", "lodge", "furnace_clay", "furnace_brick", "forge", "kiln", "kiln2",
-            "bench", "bench2", "plot", "campfire", "mouth", "deep_anvil", "assay", "assay2", "assay3", "cabinet"] + TW.TOWN_ART
-# (v2, step 10) the town's pieces follow the cabinet (tools/mine_town_art.py)
+            "bench", "bench2", "plot", "campfire", "mouth", "deep_anvil", "assay", "assay2", "assay3", "cabinet"] + TW.TOWN_ART + GL.GILLY_ART
+# (v2, step 10) the town's pieces follow the cabinet (tools/mine_town_art.py); (1.9.1) then Gilly's stall and her purse
+# bubble (tools/mine_gilly_art.py)
 # (v2, step 6) camp_build.tga grew to 512 x 1024 (4 x 8 cells) for the Deep Anvil and the Assay Office's three levels
 CAMP_ROWS = 8
 DECOR_ART = ["lamp_post", "brick_path", "flagstone_path", "cart_planter", "anvil", "kobold_statue", "titan_pillar",
@@ -783,7 +796,8 @@ DECOR_FN = {"lamp_post": d_lamp_post, "brick_path": d_brick_path, "flagstone_pat
 
 
 def camp_art(work, out):
-    big = render({"camp_" + k: CAMP_FN[k]() for k in CAMP_ART}, 128, 128, work)
+    big = render({"camp_" + k: CAMP_FN[k]() for k in CAMP_ART if k in CAMP_FN}, 128, 128, work)
+    big.update(gilly_cells(work))
     im = Image.new("RGBA", (512, 128 * CAMP_ROWS), (0, 0, 0, 0))
     for i, k in enumerate(CAMP_ART):
         im.paste(big["camp_" + k], ((i % 4) * 128, (i // 4) * 128))
@@ -1018,8 +1032,8 @@ def deeps_art(out):
                 sheet.paste(tile, ((i % 8) * 64, (i // 8) * 64))
                 i += 1
         write_tga(sheet, os.path.join(out, "tiles_d%d.tga" % t))
-        write_tga(wall_recolour(mine("wall_%d" % srcL), pal), os.path.join(out, "wall_d%d.tga" % t))
-        n += 2
+        n += 1
+    # (1.9.1) the Deeps' walls are drawn with the backdrop now (tools/mine_backdrop_art.py, --backdrop)
     return n
 
 
@@ -1097,7 +1111,56 @@ def town_art(work, out):
     return 2
 
 
+def gilly_cells(work):
+    """(1.9.1) Gilly's stall (the cartoon cat drawn by tools/catrender.py) and the purse bubble: {"camp_gilly", "camp_purse"}"""
+    from make_mine_showcase import cat_sprite
+    cells = {"camp_gilly": GL.gilly_cell(render, cat_sprite, TW.b_stall(), work)}
+    cells["camp_purse"] = render({"camp_purse": GL.b_purse()}, 128, 128, work)["camp_purse"]
+    # (M4) the diggers' cart beside her stall, and the heap of their haul over it
+    cells["camp_digcart"] = GL.digcart_cell(render, cat_sprite, work)
+    cells["camp_dighaul"] = render({"camp_dighaul": GL.b_haul()}, 128, 128, work)["camp_dighaul"]
+    return cells
+
+
+def gilly_art(work, out):
+    """(1.9.1) only Gilly's cells (her stall, the purse, (M4) the diggers' cart and its heap), onto camp_build.tga as it is"""
+    camp = Image.open(os.path.join(out, "camp_build.tga")).convert("RGBA")
+    for k, im in gilly_cells(work).items():
+        j = CAMP_ART.index(k[len("camp_"):])
+        camp.paste(im, ((j % 4) * 128, (j // 4) * 128))
+    write_tga(camp, os.path.join(out, "camp_build.tga"))
+    return 1
+
+
+def backdrop_art(out):
+    """(1.9.1) the scrolling background: the walls, the far layers, the surface strips and the decor (tools/mine_backdrop_art.py)"""
+    import mine_backdrop_art as BD
+    n = 0
+    for name, im in BD.all_art().items():
+        w, h = im.size
+        assert w & (w - 1) == 0 and h & (h - 1) == 0, name + " is not a power of two"
+        write_tga(im, os.path.join(out, name + ".tga"))
+        n += 1
+    return n
+
+
+def ladders_art(out):
+    """(1.9.1, M7) ladders.tga: the ladder each crafting profession makes (tools/mine_ladder_art.py)"""
+    import mine_ladder_art as LA
+    sheet = LA.ladders_sheet()
+    LA.seam_check(sheet)
+    write_tga(sheet, os.path.join(out, "ladders.tga"))
+    return 1
+
+
 def main():
+    if "--ladders" in sys.argv:
+        print("mine art:", ladders_art(os.path.join(ROOT, "Art", "mine")), "ladders file")
+        return
+    if "--gilly" in sys.argv:
+        out = os.path.join(ROOT, "Art", "mine")
+        print("mine art:", gilly_art(tempfile.mkdtemp(), out), "Gilly file")
+        return
     if "--town" in sys.argv:
         out = os.path.join(ROOT, "Art", "mine")
         print("mine art:", town_art(tempfile.mkdtemp(), out), "town files")
@@ -1117,6 +1180,9 @@ def main():
     if "--sky" in sys.argv:
         write_tga(sky_without_mouth(), os.path.join(ROOT, "Art", "mine", "sky.tga"))
         print("mine art: sky.tga")
+        return
+    if "--backdrop" in sys.argv:
+        print("mine art:", backdrop_art(os.path.join(ROOT, "Art", "mine")), "backdrop files")
         return
     if "--ring" in sys.argv:
         out = os.path.join(ROOT, "Art", "mine")
@@ -1178,6 +1244,8 @@ def main():
     n += 1
     # the camp (M3): its buildings by level and its decor; the camp picture is drawn from them over the sky
     n += camp_art(work, out)
+    # (1.9.1, M7) the ladders each crafting profession makes
+    n += ladders_art(out)
     for path, name in COPY:
         write_tga(old_image(path), os.path.join(out, name + ".tga"))
         n += 1
@@ -1190,6 +1258,7 @@ def main():
     n += pick_finish_art(out)
     n += deeps_art(out)
     n += journal_art(work, out)
+    n += backdrop_art(out)
     print("mine art:", n, "files in", out)
 
 

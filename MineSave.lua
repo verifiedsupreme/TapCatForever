@@ -433,6 +433,32 @@ function Claim:Dug(r, c)
   local ck, i = where(r, c)
   return self:Load(ck)[i] == true
 end
+-- (1.9.1) n cells of row r from column c0: out[k0 + x] = yes when cell (r, c0 + x) was dug, else no (the screen's light reads
+-- the dug cells round the view this way, a chunk at a time). -> whether any was dug
+function Claim:DugRun(r, c0, n, out, k0, yes, no)
+  local any = false
+  local x = 0
+  while x < n do
+    local c = c0 + x
+    local cx = floor(c / CH)
+    local stop = min(n, x + (cx + 1) * CH - c)
+    if not (inside(r, c) and inside(r, c0 + stop - 1)) then
+      -- (the world's far edge: cell by cell)
+      for k = x, stop - 1 do
+        if self:Dug(r, c0 + k) then out[k0 + k] = yes; any = true else out[k0 + k] = no end
+      end
+    else
+      local cy = floor(r / CH)
+      local bits = self:Load(cy * 131072 + (cx + 65536))
+      local base = (r - cy * CH) * CH - cx * CH
+      for k = x, stop - 1 do
+        if bits[base + c0 + k] then out[k0 + k] = yes; any = true else out[k0 + k] = no end
+      end
+    end
+    x = stop
+  end
+  return any
+end
 function Claim:Ladder(r, c)
   if not inside(r, c) then return false end
   local ck, i = where(r, c)
@@ -469,6 +495,8 @@ function Claim:Write(kind, ck)
     if not dugAny and not (s:find("|", 1, true) or s:find("!", 1, true)) then s = "" end
   end
   self.sv.dug[ck] = s ~= "" and s or nil
+  -- (1.9.1) the screen's light works its memory out again when the claim changes (UI_Mine.lua)
+  self.rev = (self.rev or 0) + 1
   -- (v2, step 5) the Map makes this chunk's piece again next time it opens
   local md = self.mapDirty
   if md and MN.MapPieceOf then md[MN.MapPieceOf(ck)] = true end
@@ -494,6 +522,7 @@ end
 function Claim:SetItem(r, c, code)
   if not inside(r, c) then return end
   self.sv.items[r * 2097152 + (c + 1048576)] = code
+  self.rev = (self.rev or 0) + 1
 end
 
 -- the block at (r, c) as it is now: a filled cell, an open dug cell, or what the seed made. Above the grass

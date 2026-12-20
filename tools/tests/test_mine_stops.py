@@ -3,13 +3,15 @@
 #   - Cart Stops: closed until the Deep Anvil stands (no fifth button, Go to camp as before); then placed with a right-click
 #     like a lamp, up to 12, each 60 Cut Stone and 30 Thorium Bars from the placing cat's Bag, on a floor; a right-click picks
 #     one up with everything back (into the cat that picks it up); the save keeps them in order, and a reload keeps them
-#   - rides: Go to camp becomes "Go to...", a list of the camp, the face and every stop; a ride is free and takes 2 seconds
+#   - rides: Go to camp becomes "Go to...", a list of the camp, the face and every stop; a ride is free and (1.9.1) instant
 #     at most, along the tunnels or (walled off, too far to search) straight there; leaving from the mine notes the face
+#     (1.9.1: Go up becomes Go to..., its first row Gilly's stall up top; every ride is instant behind a short fade)
 #   - on screen: the stop in its cell (the old ore cart and a sign), the fifth button and its count, the readout, the list's
 #     rows and buttons, a click on the playfield only closes the list, the cards close it; no frames or garbage
 #   - the town: Camp, Hamlet (Clay Furnace, Kiln, Mason's Bench, Timber Cabin), Claim Town (Stone Lodge, Dwarven Forge, 6
 #     decor), Boomtown (Deep Anvil, 3 Cart Stops, 12 decor), Deep City (Deep 5, 20 decor); each needs the one before; told
-#     once (a chat line, the Claim Log, a float); a stage stays; looks only (no TapCoins, no power)
+#     once (a chat line, the Claim Log, a float); a stage stays; no TapCoins and no pick power (its Trade Gold bonus:
+#     test_mine_town_bonus.py)
 #   - the town on screen: its pieces west of the mine mouth by stage, only in view; the cart track and the street; the lift
 #     tower over the mouth; the lamps and glows; the camp picture grows and its tag names the stage; the Build tab's line;
 #     the readouts; the art cells
@@ -53,6 +55,7 @@ def check(seed, load_addon):
       local function lastPrint() return printed[#printed] or "" end
       T.db.ui.testMode = true
       T:SetClass("MAGE")
+      T:ProfState().gold = 1e12   -- (1.9.1, M4) builds and upgrades take Trade Gold too
       T.db.mine = MN.SaveDefaults(SEEDVAL)
       T:MineForget()
       local sv = T:MineState()
@@ -127,6 +130,7 @@ def check(seed, load_addon):
       ck(mats.mn_cutstone == cs0 - 720 and mats.mn_bar_thorium == th0 - 360, "12 stops cost 720 Cut Stone and 360 Thorium Bars")
       -- another cat picks one up: everything back, into its own Bag
       T:SetClass("WARRIOR")
+      T:ProfState().gold = 1e12   -- (1.9.1, M4) builds and upgrades take Trade Gold too
       local wm = T:ProfState().mats
       local wcs = wm.mn_cutstone or 0
       local c3 = placed[3]
@@ -138,6 +142,7 @@ def check(seed, load_addon):
       local pe = events("pickup")
       ck(#pe == 1 and pe[1].a == "stop", "a pickup event")
       T:SetClass("MAGE")
+      T:ProfState().gold = 1e12   -- (1.9.1, M4) builds and upgrades take Trade Gold too
       mats = T:ProfState().mats
 
       ------------------------------------------------ 4. rides
@@ -154,7 +159,7 @@ def check(seed, load_addon):
       local s5r, s5c = MN.StopAt(sv, 5)
       local t = ride(5)
       ck(m.r == s5r and m.c == s5c, "Ride: the cat is at stop 5")
-      ck(t <= 2.05, string.format("a ride takes 2 seconds at most: %.2f", t))
+      ck(t == 0 and not m.moving, string.format("a ride is instant: %.2f", t))
       ck(sv.face and sv.face[1] == row and sv.face[2] == dc, "leaving from the mine notes the face")
       t = ride("face")
       ck(m.r == row and m.c == dc and t <= 2.05, "Back to the face")
@@ -164,7 +169,7 @@ def check(seed, load_addon):
       ck(m.r == row and m.c == placed[1], "from the camp to stop 1")
       ck(not m:Ride(99), "no stop 99")
       ck(T.db.coins == coins0, "rides are free")
-      -- a stop out of reach of the path search (another tunnel 5,000 columns away): there in 2 seconds all the same
+      -- a stop out of reach of the path search (another tunnel 5,000 columns away): there at once all the same
       local far = 5000
       cl:SetDug(row, far, true); cl:SetDug(row, far + 1, true)
       if not MN.Solid(cl:Cell(row + 1, far)) then cl:SetItem(row + 1, far, "d") end
@@ -267,7 +272,9 @@ def check(seed, load_addon):
       local function stage() return MN.TownStage(sv) end
       ck(stage() == 1 and not MN.TownCheck(T, sv, m), "a new camp")
       say("townline", MN.TownLine(sv))
-      ck(MN.TownLine(sv) == "A camp for now. Next, Hamlet: the Clay Furnace, Kiln, Mason's Bench and Timber Cabin.", "a new camp's line: " .. MN.TownLine(sv))
+      ck(MN.TownLine(sv) == "Next, Hamlet (+1%): the Clay Furnace, Kiln, Mason's Bench and Timber Cabin.", "a new camp's line: " .. MN.TownLine(sv))
+      -- (final review) the Camp board's line over it says what the town gives the professions
+      ck(MN.TownSubLine(sv) == "A camp for now. As it grows, every cat's professions earn more Trade Gold.", "a new camp's sub line: " .. MN.TownSubLine(sv))
       sv.camp.smelter, sv.camp.kiln, sv.camp.mason = 1, 1, 1
       ck(not MN.TownCheck(T, sv, m) and stage() == 1, "the Timber Cabin still to come: a camp")
       local miss = {}
@@ -290,6 +297,8 @@ def check(seed, load_addon):
       ck(table.concat(sv.journal.log, "\n"):find("The camp grew into a Hamlet.", 1, true), "a line in the Claim Log")
       ck(not MN.TownCheck(T, sv, m), "told once")
       say("townline", MN.TownLine(sv))
+      ck(MN.TownLine(sv) == "Next, Claim Town (+2%): the Stone Lodge, Dwarven Forge and 6 more decor." and
+        MN.TownSubLine(sv) == "Your Hamlet gives every cat's professions +1% Trade Gold.", "a Hamlet's lines: " .. MN.TownLine(sv) .. " / " .. MN.TownSubLine(sv))
       -- Claim Town: the Stone Lodge, the Dwarven Forge and 6 decor
       sv.camp.home, sv.camp.smelter = 3, 3
       sv.decor = { lamp_post = 5 }
@@ -331,6 +340,8 @@ def check(seed, load_addon):
         say("chat", line)
       end
       say("townline", MN.TownLine(sv))
+      for i = 1, #MN.TOWN do sv.town = i; say("townline", MN.TownLine(sv)); say("townsub", MN.TownSubLine(sv)) end
+      sv.town = 5
       -- a stage stays
       for i = MN.StopCount(sv), 1, -1 do local r2, c2 = MN.StopAt(sv, i); m:Teleport(r2, c2); m:RightClick(r2, c2) end
       ck(MN.StopCount(sv) == 0 and stage() == 5, "picking the stops up never takes the town down")
@@ -339,7 +350,7 @@ def check(seed, load_addon):
       ck(T.db.coins == coins0, "the town pays no TapCoins")
       local p0 = m:Power(1)
       sv.town = 1
-      ck(m:Power(1) == p0, "the town gives no power")
+      ck(m:Power(1) == p0, "the town gives the pick no power")
       sv.town = 5
 
       ------------------------------------------------ 7. on screen: the stops
@@ -350,10 +361,10 @@ def check(seed, load_addon):
       local function frame(e) _clock = _clock + e; v.scripts.OnUpdate(v, e) end
       for _ = 1, 3 do frame(0.05) end
       ck(not v.items[5]:IsShown() and v.items[4]:IsShown(), "no fifth button before the Deep Anvil")
-      ck(v.btnCamp:GetText() == "Go to camp", "Go to camp as before")
+      ck(v.btnCamp:GetText() == "Go up", "Go up as before")
       v.btnCamp.scripts.OnClick(v.btnCamp)
-      ck(v.campShown and not v.goShown, "Go to camp opens the camp, no list")
-      U.CloseCamp()
+      ck(v.gillyShown and not v.goShown, "Go up opens Gilly's card, no list")
+      U.CloseGilly()
       ck(T:TestBoost("minestops") and MN.StopsOpen(sv) and m.selected == "stop", "boost: the Deep Anvil and the goods for 12")
       v.panelDirty = true
       for _ = 1, 3 do frame(0.05) end
@@ -390,12 +401,16 @@ def check(seed, load_addon):
       v.btnCamp.scripts.OnClick(v.btnCamp)
       local L = v.go
       ck(v.goShown and L.frame:IsShown(), "Go to... opens the list")
-      ck(L.rows[1].dest == "camp" and L.rows[2].dest == "face" and L.rows[3].dest == 1 and not L.rows[4]:IsShown(), "the camp, the face, the stop")
+      ck(L.rows[1].dest == "up" and L.rows[2].dest == "face" and L.rows[3].dest == 1 and not L.rows[4]:IsShown(), "Gilly's stall up top, the face, the stop")
       for i = 1, 3 do say("gorow", L.rows[i].text:GetText()) end
       say("gotitle", L.title:GetText()); say("gonote", L.note:GetText())
       L.rows[3].scripts.OnClick(L.rows[3])
-      ck(not v.goShown and m.travel, "a row starts the ride and closes the list")
-      for _ = 1, 45 do frame(0.05) end
+      -- (1.9.1) instant behind the fade: out, the cat is there at black, back in
+      ck(not v.goShown and v.tripPhase == "out" and m.r == -1, "a row starts the trip and closes the list")
+      for _ = 1, 7 do frame(0.05) end
+      ck(v.tripPhase == "in" and m.r == row and m.c == sc + 1, "at full black the cat is at the stop")
+      for _ = 1, 7 do frame(0.05) end
+      ck(v.tripPhase == nil and not v.fade:IsShown(), "and the screen is back")
       ck(m.r == row and m.c == sc + 1, "the cat rode to the stop")
       v.btnCamp.scripts.OnClick(v.btnCamp)
       ck(v.goShown, "open again")
@@ -409,9 +424,9 @@ def check(seed, load_addon):
       U.CloseJournal()
       v.btnCamp.scripts.OnClick(v.btnCamp)
       L.rows[1].scripts.OnClick(L.rows[1])
-      for _ = 1, 45 do frame(0.05) end
-      ck(v.campShown and m.r == MN.SURFACE and m.c == MN.CAMP_COL, "the camp row: to the camp, and the camp opens")
-      U.CloseCamp()
+      for _ = 1, 15 do frame(0.05) end
+      ck(v.gillyShown and m.r == MN.SURFACE and m.c == MN.GILLY_STAND, "the first row: up to Gilly's stall, and her card opens")
+      U.CloseGilly()
       -- no stops yet but open: a hint row
       T:TestBoost("minestopsreset")
       ck(MN.StopCount(sv) == 0 and cl:Item(row, sc + 1) == nil, "boost: every stop picked up")
@@ -450,6 +465,7 @@ def check(seed, load_addon):
         t2.SetPoint = function(self, a, rel, b, x, y) self.px = x; return set0(self, a, rel, b, x, y) end
       end
       local function placeAt(c) m:Teleport(-1, c); v.dirty = true; for _ = 1, 4 do frame(0.05) end end
+      local campPic
       sv.town = 1; T.mineCampRev = (T.mineCampRev or 0) + 1
       placeAt(-34)
       local anyPiece = false
@@ -481,15 +497,14 @@ def check(seed, load_addon):
         local glow = TW.glows[1]:IsShown()
         placeAt(-7)
         ck((st >= 5) == TW.glows[1]:IsShown(), st .. ": the big forge glow at Deep City")
-        -- the camp picture and its tag
-        v.campPic:Refresh(sv)
+        -- the camp picture (the Bag's Mine section has it; (1.9.1, M5) the side panel's goal card took its place)
+        campPic = campPic or U.NewCampPicture(v.panel, 204, 88)
+        campPic:Refresh(sv)
         local pic = 0
         for i, q in ipairs(U.PIC_TOWN) do
-          if v.campPic.town[i]:IsShown() then pic = pic + 1 end
-          ck(v.campPic.town[i]:IsShown() == (st >= q[1]), st .. ": the picture's " .. q[2])
+          if campPic.town[i]:IsShown() then pic = pic + 1 end
+          ck(campPic.town[i]:IsShown() == (st >= q[1]), st .. ": the picture's " .. q[2])
         end
-        v.panelDirty = true; frame(0.05)
-        ck(v.campTagText:GetText() == MN.TOWN[st].name, "the picture's tag: " .. tostring(v.campTagText:GetText()))
         U.OpenCamp("build")
         say("head", v.camp.head:GetText())
         ck(v.camp.head:GetText() == MN.TownLine(sv), "the Build tab says the stage")
@@ -553,13 +568,15 @@ def check(seed, load_addon):
             assert est_width(t) * small <= 460, "the Build tab's line fits its 504 px with room to spare: %r is about %.0f" % (t, est_width(t) * small)
         elif kind == "townline":
             assert est_width(t) * small <= 460, "a town line fits the Build tab's 504 px with room to spare: %r is about %.0f" % (t, est_width(t) * small)
+        elif kind == "townsub":
+            assert est_width(t) * small <= 420, "the Camp board's town line fits its 430 px: %r is about %.0f" % (t, est_width(t) * small)
         elif kind == "gorow":
             assert est_width(t) * small <= 270, "a Go to row fits its 270 px: %r is about %.0f" % (t, est_width(t) * small)
         elif kind == "gohint":
             assert est_width(t) * small <= 296, "the list's hint fits: %r" % t
         elif kind == "readout":
             assert est_width(t) * small <= 600, "a readout fits the status line: %r" % t
-    assert {"townline", "chat", "readout", "gorow", "head", "gohint", "cant"} <= seen, seen
+    assert {"townline", "townsub", "chat", "readout", "gorow", "head", "gohint", "cant"} <= seen, seen
     # player text in the new files: no exclamation marks, no em dashes, test mode never named, no removed feature
     for name in ("MineStops.lua", "UI_MineTown.lua"):
         text = open(os.path.join(ROOT, name), encoding="utf-8").read()
@@ -571,7 +588,7 @@ def check(seed, load_addon):
             for w in ("geode", "stamina", "energy", "mini-game", "timer", "hazard", "creature"):
                 assert w not in low, name + ": " + w + " in " + s
     print("mine stops and town section (Cart Stops with the Deep Anvil: 12 at most, 60 Cut Stone and 30 Thorium Bars, a floor, "
-          "picked up with everything back; rides of 2 seconds at most to the camp, the face and every stop, far ones too; the "
-          "save and its repair; the Go to list; the town's five stages, each after the one before, told once, staying, looks "
-          "only; its pieces, track, street, lamps, lift tower and glows by stage and in view; the camp picture and its tag; the "
+          "picked up with everything back; instant rides to the camp, the face and every stop, far ones too; the "
+          "save and its repair; the Go to list; the town's five stages, each after the one before, told once, staying, with "
+          "its Trade Gold bonus; its pieces, track, street, lamps, lift tower and glows by stage and in view; the camp picture and its tag; the "
           "Build tab's line; no frames or garbage; the boosts; plain text): all checks passed")

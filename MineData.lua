@@ -38,6 +38,9 @@ MN.DEEP_MAX = 2000      -- the rock's hardness and the picks stop growing at Dee
 MN.SURFACE = -1         -- the row the cat walks on above the grass
 MN.MOUTH_COL = 0        -- the mine mouth: a new cat starts on the grass above it
 MN.CAMP_COL = -3        -- the camp beside the mouth (Go to camp ends here, on the grass)
+-- (1.9.1) Gilly, the Claim Trader: her stall just east of the mouth, and the cell your cat stands on to trade with her
+-- (Go up ends here). The decor slots start east of her stall (UI_MineCamp.lua's UM.SlotCol).
+MN.GILLY_COL, MN.GILLY_STAND = 4, 3
 MN.CX_MIN, MN.CX_MAX = MN.COL_MIN / MN.CHUNK, (MN.COL_MAX + 1) / MN.CHUNK - 1   -- -32 .. 31
 MN.CY_MAX = floor(MN.ROW_MAX / MN.CHUNK)                                        -- 0 .. 19
 MN.MADE_CY_MAX = floor(MN.MADE_ROW_MAX / MN.CHUNK)                              -- 0 .. 25
@@ -78,7 +81,7 @@ MN.N = {
   RING = 12,                        -- (v2) a block of more swings than this gets a ring and a count while it is dug
   WEAR = 16,                        -- (v2) the blocks whose cracks the session remembers (the last one is saved)
   WALK = 0.15, CLIMB = 0.2, FALL = 0.07,   -- seconds a cell
-  TRAVEL = 2.0,                     -- Go to camp / Back to the face take at most this long
+  TRAVEL = 2.0,                     -- (1.9.0) Go to camp / Back to the face took at most this long (1.9.1: instant)
   PATH_MAX = 12000,                 -- cells a path search takes in, at most (about 35 ms at the cap in the
                                     -- test Lua; a block deep in the rock is turned down before any search)
 }
@@ -430,6 +433,9 @@ function MN.Solid(id) return id ~= 0 and id ~= MN.B.water end
 -- ores / seams: { block key, share of the layer's cells }. gems: weighted, gemRate: share of cells.
 -- caves: small caves a chunk (min, max). water / lava: the share of caves with still water or lava
 -- in their floor. stone: the layer's stone (ore's 25% extra, the Whetstone's cost).
+-- (1.9.1) wet: the only layer whose water stays (the Flooded Deadmines). The water shares stay in the frozen recipe
+-- (MineGen.lua: the lava's share is counted after the water's), and MN.Dry turns the water of every other layer and
+-- every Deep into open air (a pool across a border dries whole).
 -- (v2, step 6) Uldaman, the Cauldron and Blackrock Depths are 1.665, 1.89 and 1.76 times the design's rock (the long-game
 -- retune had 1.5, 1.75 and 1.6): Layer Mastery makes the pick stronger in every layer, and this keeps the Shadowforge Pick at
 -- about 31 active hours for a typical player (tools/mine_sim.py, notes/1.9.0/mine.md).
@@ -447,7 +453,7 @@ MN.LAYERS = {
     rock = { { "stone", 100 } },
     ores = { { "o_tin", 0.06 }, { "o_silver", 0.015 }, { "o_copper", 0.02 } }, seams = { { "s_coal", 0.02 }, { "s_salt", 0.015 } },
     gems = { { "g_shadowgem", 3 }, { "g_mossagate", 2 }, { "g_moonstone", 1 } }, gemRate = 0.008,
-    caves = { 0, 2 }, water = 0.5, lava = 0, tiles = 3, color = { 0.52, 0.56, 0.62 } },
+    caves = { 0, 2 }, water = 0.5, lava = 0, tiles = 3, color = { 0.52, 0.56, 0.62 }, wet = true },
   { key = "silverstream", name = "Silver Stream Mine", short = "Silver Stream", the = true, top = 106, bottom = 155, H = { 11, 14 }, stone = "mn_heavy",
     rock = { { "granite", 100 } },
     ores = { { "o_iron", 0.07 }, { "o_gold", 0.012 }, { "o_tin", 0.015 } }, seams = { { "s_coal", 0.025 } },
@@ -788,11 +794,11 @@ function MN.LayerCoinsPick(L)
 end
 
 ---------------------------------------------------------------- things a cat places (right-click)
--- ladder: free and unlimited. Lamps cost one of their goods and give it back when picked up. fill: one
+-- ladder: the cat's own, made by its crafting profession (1.9.1, M7, MineClimb.lua). Lamps cost one of their goods and give it back when picked up. fill: one
 -- Dirt makes the cell packed dirt again (undoes a careless dig); picked up or dug, it gives the Dirt back.
 MN.PLACE = {
   { key = "ladder",  name = "Ladder" },
-  { key = "candle",  name = "Kobold Candle", mat = "mn_candle",  lamp = 3, code = "c" },
+  { key = "candle",  name = "Kobold Candle", mat = "mn_candle",  lamp = 4, code = "c" },   -- (1.9.1) 3 in 1.9.0
   { key = "lantern", name = "Iron Lantern",  mat = "mn_lantern", lamp = 5, code = "n" },
   { key = "fill",    name = "Fill with Dirt", mat = "mn_dirt",   code = "d" },
   -- (v2, step 8) a Cart Stop (MineStops.lua): opens with the Deep Anvil, up to MN.STOP_MAX, costs its goods and gives
@@ -810,9 +816,11 @@ end
 -- r, c: the top-left cell of the open room; w, h: its size. chest: the chest's cell inside the room
 -- (row and column offsets). water / lava / wall: scenery cells inside or beside it ({ dr, dc } offsets,
 -- wall cells are bedrock). loot: { mat, n } into the opening cat's Bag. blueprint: the camp decor it
--- teaches. lit: the room glows (the kobolds' candles). at: where it is, inside a sentence.
+-- teaches. lit: the room glows (the Firelord's lavafalls). candles: { dr, dc } cells inside where the kobolds left candles
+-- burning (lit like a Kobold Candle; 1.9.0 lit the whole burrow with no light to be seen). at: where it is, inside a
+-- sentence.
 MN.LANDMARKS = {
-  { layer = 1, key = "burrow", name = "Kobold burrow", at = "in the kobold burrow", r = 5, c = 2, w = 9, h = 2, chest = { 1, 7 }, lit = true,
+  { layer = 1, key = "burrow", name = "Kobold burrow", at = "in the kobold burrow", r = 5, c = 2, w = 9, h = 2, chest = { 1, 7 }, candles = { { 1, 1 }, { 1, 5 } },
     loot = { { "mn_candle", 10 } }, blueprint = "kobold_statue" },
   { layer = 2, key = "cartstop", name = "Jasperlode cart stop", at = "at the Jasperlode cart stop", r = 33, c = -46, w = 12, h = 3, chest = { 2, 10 },
     loot = { { "mn_copper", 20 }, { "mn_tin", 10 }, { "mn_rough", 30 }, { "mn_tigerseye", 1 } }, blueprint = "cart_planter" },
@@ -979,21 +987,21 @@ MN.CAMP = {
     { name = "Timber Cabin", slots = 10, art = "cabin", about = "10 decor slots.", cost = { mn_rough = 160, mn_brick = 80 } },
     { name = "Stone Lodge", slots = 16, art = "lodge", about = "16 decor slots.",
       cost = { mn_brick = 600, mn_cutstone = 300, mn_glass = 100, mn_bar_iron = 100 } } } },
-  { key = "smelter", name = "Smelter", start = 0, levels = {
-    { name = "Clay Furnace", art = "furnace_clay", about = "Smelts Copper, Tin and Bronze Bars, and makes the Miner's Pick.",
+  { key = "smelter", name = "Furnace", start = 0, levels = {   -- (1.9.1, M5) "Smelter" before: the player sees the furnace's own name
+    { name = "Clay Furnace", art = "furnace_clay", about = "Smelts Copper, Tin and Bronze Bars.",
       cost = { mn_rough = 60, mn_clay = 40 } },
     { name = "Brick Furnace", art = "furnace_brick", about = "Smelts Silver, Iron, Steel, Gold, Mithril and Truesilver Bars.",
       cost = { mn_brick = 300, mn_coarse = 150, mn_bar_bronze = 20 } },
-    { name = "Dwarven Forge", art = "forge", about = "Smelts Thorium, Sulfuron, Elementium and every Deep's bars.",
+    { name = "Dwarven Forge", art = "forge", about = "Smelts Thorium, Sulfuron, Elementium and the Deeps' bars.",
       cost = { mn_brick = 500, mn_solid = 300, mn_bar_mithril = 100, mn_brimstone = 20 } } } },
   { key = "kiln", name = "Kiln", start = 0, levels = {
     { name = "Kiln", art = "kiln", about = "Fires Bricks, Glass and Kobold Candles.", cost = { mn_clay = 80, mn_rough = 40 } },
     { name = "Kiln, level 2", art = "kiln2", about = "Fires Glazed Tiles, for the brick path and the fish pond.",
       cost = { mn_brick = 200, mn_coarse = 100 } } } },
   { key = "mason", name = "Mason's Bench", start = 0, levels = {
-    { name = "Mason's Bench", art = "bench", about = "Cuts stone and makes Mortar, Potting Soil and Iron Lanterns.",
+    { name = "Mason's Bench", art = "bench", about = "Cuts stone. Makes Mortar, Potting Soil and Iron Lanterns.",
       cost = { mn_rough = 40, mn_bar_copper = 10 } },
-    { name = "Mason's Bench, level 2", art = "bench2", about = "Carves the Kobold Statue, the Titan Pillar and the Miner's Statue.",
+    { name = "Mason's Bench, level 2", art = "bench2", about = "Carves the Kobold Statue, Titan Pillar and Miner's Statue.",
       cost = { mn_cutstone = 300, mn_bar_steel = 60 } } } },
   -- (v2, step 6) the Pick Ladder (proposal 3.1): the Deep Anvil reforges your old picks into Forge Stars (MineLadder.lua),
   -- built with Magma Halls goods; the Assay Office's three levels are the three ranks of ore sight (ore glints 1, 2,

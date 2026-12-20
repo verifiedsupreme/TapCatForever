@@ -189,7 +189,7 @@ The camp sits at the mine mouth, under the old `sky.tga`. A small picture of it 
 | Decor (10 at launch, for looks only) | Lamp post, brick and flagstone paths, ore-cart planter, anvil, Kobold statue, Titan pillar, flower bed (Potting Soil + herbs), fish pond (Clay, Glass, fish), and the **Miner's Statue** (Gold Bars + a Diamond), which copies your cat's look | |
 
 - **The next build is always on screen.** The mine's side panel always shows the next camp build or pick with its material bars ("NEXT: Brick Furnace, Bricks 72/120"), so every session has a goal you can see.
-- **The camp gives no power.** It unlocks stations and that is all.
+- **The camp gives no power.** It unlocks stations and that is all. (1.9.1 changed this: as the camp grows into a town, every cat's professions earn up to 5% more Trade Gold, the town bonus; notes/1.9.1/mine_redesign.md, M6.)
 
 ## 8. How it fits the economy
 

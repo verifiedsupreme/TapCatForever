@@ -28,9 +28,7 @@ CELL = 40
 SC = 2                                       # the playfield is painted at twice its size
 
 # what the mine screen draws, and where the cat, its helmet and its pick are
-RECORD = MR.RECORD + r'''
-  function methods:SetRotation(r) self.rot = r end
-'''
+RECORD = MR.FIELD_RECORD
 
 SETUP = r'''
   local T = TapCatForever
@@ -57,27 +55,7 @@ FINISH = r'''
   for _ = 1, 6 do _clock = (_clock or 0) + 0.05; v.scripts.OnUpdate(v, 0.05) end
   v.dirty = true
   for _ = 1, 60 do _clock = _clock + 0.05; v.scripts.OnUpdate(v, 0.05) end
-  local out = {}
-  local want = { [v.grid] = "grid", [v.gridFx] = "fx", [v.backLayer] = "back" }
-  for _, t in ipairs(_rec) do
-    local where = want[t.parent]
-    if where and t.shown and t.pa and (t.prel == v.grid or t.prel == nil) and (t.tex or t.col) then
-      local tc = t.tcs or { 0, 1, 0, 1 }
-      local vc = t.vc or { 1, 1, 1 }
-      out[#out + 1] = table.concat({ where, t.layer, t.sub, tostring(t.tex or "COLOR"), t.pa, t.px, t.py, t.w, t.h,
-        tc[1], tc[2], tc[3], tc[4], t.alpha or 1, vc[1], vc[2], vc[3], t.blend or "BLEND",
-        t.col and t.col[1] or 0, t.col and t.col[2] or 0, t.col and t.col[3] or 0, t.col and t.col[4] or 0 }, "|")
-    end
-  end
-  local h = v.catHolder
-  local hd = v.pick[2].vc or { 1, 1, 1 }
-  local cat = table.concat({ "CAT", h.px, h.py, v.grid.px or 0, v.grid.py or 0, v.face or 1, v.pick[1].rot or 0,
-    hd[1], hd[2], hd[3] }, "|")
-  local wv = v.wall.vc or { 1, 1, 1 }
-  local wt = v.wall.tcs or { 0, 1, 0, 1 }
-  local wall = table.concat({ "WALL", tostring(v.wall.tex), wt[1], wt[2], wt[3], wt[4], wv[1], wv[2], wv[3] }, "|")
-  return cat .. "\n" .. wall .. "\n" .. table.concat(out, "\n")
-'''
+''' + MR.FIELD_DUMP
 
 # the scenes: Lua that digs and places the cat (after SETUP), the side the cat faces
 SCENES = {
@@ -107,6 +85,7 @@ SCENES = {
 
 
 def scene(name, seed=4242, town=None, look=(0, 0), picks=True):
+    """(1.9.1) the playfield's textures as tools/mine_render.py's FIELD_DUMP lines (the cat's line first), and None"""
     import test_harness as th
     lua = th.load_addon()
     lua.execute(RECORD)
@@ -114,13 +93,7 @@ def scene(name, seed=4242, town=None, look=(0, 0), picks=True):
     if town:
         body = body + "\n  sv.town = %d\n" % town
     code = (SETUP + body + FINISH).replace("SEED", str(seed)).replace("FACE", str(face)).replace("LOOKR", str(look[0])).replace("LOOKC", str(look[1])).replace("PICKS", "true" if picks else "false")
-    rows = lua.execute(code).split("\n")
-    f = rows[0].split("|")
-    catinfo = dict(x=float(f[1]), y=float(f[2]), gx=float(f[3]), gy=float(f[4]), face=int(float(f[5])),
-                   rot=float(f[6]), tint=tuple(float(x) for x in f[7:10]))
-    w = rows[1].split("|")
-    catinfo["wall"] = (w[1], [float(x) for x in w[2:6]], [float(x) for x in w[6:9]])
-    return rows[2:], catinfo
+    return lua.execute(code).split("\n"), None
 
 
 def paint(rows, S=SC):
@@ -260,22 +233,10 @@ def field(name, crop=None, town=None, seed=4242, look=(0, 0)):
     return field_of(rows, ci, crop)
 
 
-def field_of(rows, ci, crop=None, cat=True):
-    grid = paint(rows)
-    if cat:
-        grid = draw_cat(grid, ci)
-    # the field: its dark ground, the back wall (one repeating texture over the field) and the grid, which sits at
-    # (-fC * CELL, fR * CELL) from the field's top left
-    FW, FH = 16 * CELL * SC, 10 * CELL * SC
-    im = Image.new("RGBA", (FW, FH), (13, 9, 8, 255))
-    wtex, wtc, wvc = ci["wall"]
-    if wtex and wtex != "nil":
-        wall = tint(sample(MR.art(wtex), wtc, FW, FH), wvc)
-        im.alpha_composite(wall)
-    gx, gy = ci["gx"], ci["gy"]
-    big = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
-    big.paste(grid, (int(round(gx * SC)), int(round(-gy * SC))))
-    im.alpha_composite(big)
+def field_of(rows, ci=None, crop=None, cat=True):
+    """(1.9.1) the playfield as the screen draws it (tools/mine_render.py's paint_field: the far layer, the wall, the sky
+    and its hills, the cells and their decor, the cat), SC times as big; crop: (x, y, w, h) in screen pixels at 1x"""
+    im = MR.paint_field(rows, S=SC, cat=cat)
     if crop:
         cx, cy, cw, ch = crop
         return im.crop((int(cx * SC), int(cy * SC), int((cx + cw) * SC), int((cy + ch) * SC)))

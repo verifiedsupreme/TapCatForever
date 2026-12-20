@@ -85,6 +85,9 @@ MK.PRESETS = {
   embers  = { cells = { "ember" }, size = { 6, 12 }, speed = { 30, 90 }, angle = UP, spread = 1.2, gravity = -60, life = { 1.0, 1.8 }, blend = "ADD", wobble = 30 },
   trail   = { cells = { "star" }, size = { 8, 14 }, speed = { 5, 25 }, spread = 2 * pi, drag = 3, life = { 0.3, 0.5 }, grow = 0.2, blend = "ADD" },
   ring    = { tex = "ring", size = { 16, 16 }, speed = { 0, 0 }, life = { 0.4, 0.4 }, grow = 7, fade = 0.1, blend = "ADD", alpha = 0.9 },
+  -- (1.9.1) a drop falling from a dripping ceiling in the Flooded Deadmines
+  drip    = { cells = { "drop" }, size = { 7, 9 }, speed = { 0, 8 }, angle = -pi / 2, spread = 0.2, gravity = 520, life = { 0.45, 0.6 },
+              alpha = 0.9, fade = 0.85 },
 }
 
 local function rnd(r, k) return (r[1] + (r[2] - r[1]) * random()) * (k or 1) end

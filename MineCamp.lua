@@ -3,7 +3,8 @@
 --   The camp stands on the surface by the mine mouth and belongs to the whole account (db.mine), like the
 --   mine. Its four buildings go up level by level (design 7.5): the Home (Tent, Timber Cabin, Stone Lodge:
 --   4, 10 and 16 decor slots), the Smelter (Clay Furnace, Brick Furnace, Dwarven Forge), the Kiln and the
---   Mason's Bench. The camp gives no power: it unlocks stations and that is all.
+--   Mason's Bench. The camp unlocks stations, and (1.9.1, M6) as it grows into a town every cat's professions earn
+--   more Trade Gold, up to +5% (the town bonus, MineStops.lua; 1.9.0 said the camp gives no power).
 --   Projects: the builds, the picks (made at the Smelter, design 5), the upgrade lines (Whetstone at the
 --   Mason's Bench, Helmet Lamp at the Kiln, Strong Haft at the Smelter) and the decor. Any cat hands in
 --   toward a project from its own Bag, in parts, the way Weekly Commissions work: what was handed in
@@ -223,6 +224,93 @@ end
 -- what the account has of an upgrade line now
 local function rankOf(sv, key) return tonumber(sv.up and sv.up[key]) or 0 end
 MN.RankOf = rankOf
+
+---------------------------------------------------------------- (1.9.1, M4) Trade Gold costs
+-- The camp's buildings and levels and the pick upgrades (the Whetstone, the Helmet Lamp, the Strong Haft) take Trade Gold
+-- on top of their dug goods. Picks, Forge Stars and decor take goods only. Every gold cost is a number of seconds of the
+-- paying cat's own income (TCF:MineIncomeNow: its spots' Trade Gold a second with Renown and the Monument, never under
+-- MN.SELL_FLOOR), like Gilly's prices and the by-hand clicks: so it is in reach at every stage (an hour of income is about
+-- seven minutes of clicking by hand) and a late cat's savings never stand in for the goods, which still have to be dug.
+-- The gold is paid when the last goods are in, by the cat that finishes it. The Clay Furnace, the first thing a new cat
+-- builds, takes none, so the first minutes never wait on Trade Gold.
+MN.GOLD_SECS = {
+  ["b:home:2"] = 300, ["b:home:3"] = 2400,
+  ["b:smelter:2"] = 600, ["b:smelter:3"] = 1800,
+  ["b:kiln:1"] = 120, ["b:kiln:2"] = 900,
+  ["b:mason:1"] = 120, ["b:mason:2"] = 1200,
+  ["b:anvil:1"] = 3600,
+  ["b:assay:1"] = 3600, ["b:assay:2"] = 5400, ["b:assay:3"] = 7200,
+  ["u:lamp:1"] = 300, ["u:lamp:2"] = 900, ["u:lamp:3"] = 2400,
+  ["u:haft:1"] = 300, ["u:haft:2"] = 1200, ["u:haft:3"] = 3000,
+}
+-- a Whetstone rank: 20 x the rank x the pick's number to the 1.5 (tidied to 10 seconds), at most two hours: the Old Kobold
+-- Pick's first rank 20 seconds, the Shadowforge Pick's fifth about 25 minutes, a Deep pick's two hours at the most
+MN.WHET_GOLD, MN.WHET_GOLD_MAX = 20, 7200
+function MN.WhetGoldSecs(pickIndex, rank)
+  local s = MN.WHET_GOLD * rank * max(1, tonumber(pickIndex) or 1) ^ 1.5
+  return min(MN.WHET_GOLD_MAX, max(10, floor(s / 10 + 0.5) * 10))
+end
+-- the seconds of income a project takes (0: goods only)
+function MN.ProjectGoldSecs(sv, def)
+  if not def then return 0 end
+  if def.kind == "upgrade" and def.up.key == "whet" then
+    local _, i = MN.PickOf(sv)
+    return MN.WhetGoldSecs(i, def.rank)
+  end
+  return MN.GOLD_SECS[def.pkey] or 0
+end
+-- this cat's real Trade Gold a second (what its spots earn with Renown and the Monument; MN.SELL_FLOOR at the least)
+function TCF:MineIncomeNow()
+  local g = self:MineSellIncome() * self:MineSellMult()
+  if g ~= g or g < MN.SELL_FLOOR then g = MN.SELL_FLOOR end
+  return g
+end
+-- the Trade Gold a project takes from this cat now (whole Trade Gold), and its seconds
+function TCF:MineProjectGold(sv, def)
+  local secs = MN.ProjectGoldSecs(sv, def)
+  if secs <= 0 then return 0, 0 end
+  local g = secs * self:MineIncomeNow()
+  if g < 1e15 then g = ceil(g) end
+  return g, secs
+end
+-- how long a stretch of time is, said plainly: "45 seconds", "10 minutes", "1 hour", "2.5 hours"
+function MN.DurText(s)
+  s = max(0, tonumber(s) or 0)
+  if s < 90 then local n = floor(s + 0.5); return n == 1 and "1 second" or (n .. " seconds") end
+  if s < 3570 then local n = floor(s / 60 + 0.5); return n == 1 and "1 minute" or (n .. " minutes") end
+  local h = floor(s / 360 + 0.5) / 10
+  if h == floor(h) then return h == 1 and "1 hour" or (string.format("%d hours", h)) end
+  return string.format("%.1f hours", h)
+end
+-- (the screen) a project's Trade Gold now: gold, seconds, whether this cat has it
+function TCF:MineGoldNow(sv, def)
+  local g, secs = self:MineProjectGold(sv, def)
+  return g, secs, (tonumber(self:ProfState().gold) or 0) >= g
+end
+-- (1.9.1, M8) whether this cat's spots earn at least MN.SELL_FLOOR a second: below it (a new cat that has only dug, or
+-- one with a few first spots: one earns 0.2) its gold costs are priced at the floor, so "about 2 minutes of this cat's
+-- income" would not be true
+function TCF:MineEarnsGold()
+  local g = tonumber(self:GatherIncome()) or 0
+  return g == g and g >= MN.SELL_FLOOR
+end
+MN.GOLD_FROM = "Your professions' gathering spots earn it, and Gilly buys your goods."
+MN.GOLD_FROM_SHORT = "Your professions' spots earn it."   -- (the status line has one line)
+-- "about 10 minutes of this cat's income", or "from your professions' gathering spots" for a cat under the floor
+function TCF:MineGoldSource(secs)
+  if self:MineEarnsGold() then return "about " .. MN.DurText(secs) .. " of this cat's income" end
+  return "from your professions' gathering spots"
+end
+-- "Everything is in but the Trade Gold: 1.2K (about 10 minutes of this cat's income). This cat has 800."
+function TCF:MineGoldWhy(sv, def)
+  local g, secs = self:MineProjectGold(sv, def)
+  local have = tonumber(self:ProfState().gold) or 0
+  if not self:MineEarnsGold() then
+    return string.format("Everything is in but the Trade Gold: %s. This cat has %s. %s", TCF.FormatBig(g), TCF.FormatBig(floor(have)), MN.GOLD_FROM_SHORT)
+  end
+  return string.format("Everything is in but the Trade Gold: %s (about %s of this cat's income). This cat has %s.",
+    TCF.FormatBig(g), MN.DurText(secs), TCF.FormatBig(floor(have)))
+end
 -- the decor slots the Home has
 function MN.CampSlots(sv)
   local b = STATION_NAME.home
@@ -304,7 +392,7 @@ local function finish(T, sv, def)
   elseif k == "pick" then
     refundWhet(T, sv)
     sv.up.pick, sv.up.whet = def.pick, 0
-    say = string.format("Your camp's Smelter made the %s. Its rock breaks in fewer swings now.", def.name)
+    say = string.format("Gilly had your %s made. Its rock breaks in fewer swings now.", def.name)
   elseif k == "upgrade" then
     sv.up[def.up.key] = def.rank
     say = string.format("Your camp made the %s.", def.name)
@@ -349,6 +437,16 @@ function TCF:MineHandIn(pkey)
     if have + max(0, give) < need then missing = missing + 1 end
   end
   if missing == 0 then
+    -- (1.9.1, M4) the Trade Gold last: the goods stay handed in until this cat (or another) can pay it
+    local gold = self:MineProjectGold(sv, def)
+    if gold > 0 and not self:SpendGold(gold) then
+      if handed > 0 then
+        TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
+        if self.MarkDirty then self:MarkDirty() end
+      end
+      return handed, false, "gold"
+    end
+    if gold > 0 then sv.stats.goldPaid = (tonumber(sv.stats.goldPaid) or 0) + gold end
     sv.paid[pkey] = nil
     finish(self, sv, def)
     return handed, true, nil
@@ -388,10 +486,13 @@ end
 -- of the goods it is short of (each from its first recipe, the last-made goods first, so Steel adds its Iron
 -- Bars before the Iron Bars add their ore). skip: a good whose own inputs are left out (the one being made).
 local NEED, FIRST, DEEPBARS = {}, nil, {}
-local function nextNeeds(sv, mats, skip)
+-- (1.9.1) the same for any project (def): what it still needs and the inputs of the goods it is short of
+local function needsOf(sv, mats, def, skip)
   for k in pairs(NEED) do NEED[k] = nil end
-  local _, cost, _, _, pkey = MN.NextGoal(sv)
+  if not def then return NEED end
+  local cost = MN.ProjectCost(sv, def)
   if not cost then return NEED end
+  local pkey = def.pkey
   for mat, n in pairs(cost) do
     local left = n - MN.Paid(sv, pkey, mat)
     if left > 0 then NEED[mat] = left end
@@ -424,6 +525,17 @@ local function nextNeeds(sv, mats, skip)
   end
   return NEED
 end
+-- (M5 review) the NEXT goal's
+local function nextNeeds(sv, mats, skip)
+  local _, cost, _, _, pkey = MN.NextGoal(sv)
+  if not cost then
+    for k in pairs(NEED) do NEED[k] = nil end
+    return NEED
+  end
+  return needsOf(sv, mats, MN.PROJECTS[pkey], skip)
+end
+-- (1.9.1) a project's needs (a reused table: copy what you keep)
+function MN.ProjectNeeds(sv, mats, pkey, skip) return needsOf(sv, mats, MN.PROJECTS[pkey], skip) end
 MN.NextNeeds = nextNeeds
 -- how many batches Make all makes: what NEXT is short of this good, and past that only from inputs NEXT
 -- doesn't need (Make all Steel Bars never eats the Iron Bars the Tunneler's Pick takes as they are, and
@@ -456,6 +568,70 @@ function TCF:MineRefine(rkey, times)
   TCF.mineCampRev = (TCF.mineCampRev or 0) + 1
   if self.MarkDirty then self:MarkDirty() end
   return n, nil
+end
+
+---------------------------------------------------------------- (1.9.1) Smelt and make (Gilly's card)
+-- Smelts, fires and cuts what a project still needs from the goods this cat holds (a Deep's bars first, then the camp's
+-- recipes in their order, so Iron Bars are made before the Steel that takes them), as far as the camp's buildings and the
+-- Bag allow, then hands everything in. apply false: only counts on a copy of the Bag. -> goods made, the Bag used
+local WANT, SIM, SIMKEYS = {}, {}, {}
+local function smelt(T, sv, def, apply)
+  local mats = bag(T)
+  local use = mats
+  if not apply then
+    for k in pairs(SIM) do SIM[k] = nil end
+    for k, n in pairs(mats) do SIM[k] = n end
+    use = SIM
+  end
+  for k in pairs(WANT) do WANT[k] = nil end
+  for k, n in pairs(needsOf(sv, use, def)) do WANT[k] = n end
+  local made = 0
+  local function run(r)
+    if not r or MN.RefineReady(sv, r) then return end
+    local short = (WANT[r.out] or 0) - floor(use[r.out] or 0)
+    if short <= 0 then return end
+    local b = min(MN.RefineMax(use, r), ceil(short / r.n))
+    if b <= 0 then return end
+    if apply then b = T:MineRefine(r.key, b)
+    else
+      for mat, k in pairs(r.ins) do use[mat] = (use[mat] or 0) - k * b end
+      use[r.out] = (use[r.out] or 0) + r.n * b
+    end
+    made = made + r.n * b
+  end
+  local nk = 0
+  for k in pairs(WANT) do
+    local dk, kind = MN.DeepOf(k)
+    if dk and kind == "bar" then nk = nk + 1; SIMKEYS[nk] = k end
+  end
+  for i = 1, nk do run(MN.RefineFor(SIMKEYS[i])); SIMKEYS[i] = nil end
+  for _, r in ipairs(MN.REFINE) do
+    if FIRST[r.out] == r then run(r) end
+  end
+  return made, use
+end
+-- what Smelt and make would do now: goods it would make, and how much of what is still to come the Bag could then give
+-- (left: all of it still to come)
+function MN.SmeltPreview(T, sv, pkey)
+  local def, why = MN.Project(sv, pkey)
+  if not def or why then return 0, 0, 0, why end
+  local made, use = smelt(T, sv, def, false)
+  local left, could = 0, 0
+  for mat, need in pairs(MN.ProjectCost(sv, def)) do
+    local l = need - MN.Paid(sv, pkey, mat)
+    if l > 0 then left = left + l; could = could + min(l, floor(use[mat] or 0)) end
+  end
+  return made, could, left, nil
+end
+-- Smelt and make: the bars and the rest first, then the hand-in. -> goods made, handed, done, why
+function TCF:MineSmeltAndMake(pkey)
+  local sv = self:MineState()
+  local def, why = MN.Project(sv, pkey)
+  if not def then return 0, 0, false, "unknown" end
+  if why then return 0, 0, false, why end
+  local made = smelt(self, sv, def, true)
+  local handed, done, why2 = self:MineHandIn(pkey)
+  return made, handed, done, why2
 end
 
 ---------------------------------------------------------------- decor in the camp's slots (looks only)

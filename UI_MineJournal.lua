@@ -111,7 +111,7 @@ local function slotAt(v, r, c)
   if j < 0 or j >= UM.SR or i < 0 or i >= UM.SC then return nil end
   return v.slots[j * UM.SC + i + 1]
 end
-local function lit(s) return s and s.fa ~= nil and s.fa >= 0 and s.fa <= 0.3 end
+local function lit(s) return s and s.lit or false end
 local function at(t, s, r, c)
   t:ClearAllPoints(); t:SetPoint("TOPLEFT", UM.v.grid, "TOPLEFT", s.x, s.y)
   t.phase = (r * 1.7 + c * 2.3) % 6.28
@@ -891,7 +891,8 @@ function UM.WelcomeButton(which)
   local W = v and v.welcome
   if not W then return end
   UM.HideWelcome()
-  if which == "face" and v.m then v.m:BackToFace()
+  -- (1.9.1) the same fade as the haul bar's Back to the face (UI_MineGilly.lua)
+  if which == "face" and v.m then if UM.GoFace then UM.GoFace() else v.m:BackToFace() end
   elseif which == "ladder" and UM.OpenLadder then UM.OpenLadder() end
   TCF:PlaySound("click")
 end

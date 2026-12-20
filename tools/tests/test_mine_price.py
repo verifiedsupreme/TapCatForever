@@ -80,16 +80,19 @@ def check(seed, load_addon):
       ck(near(MN.SellSecs("mn_bar_thorium"), MN.SellSecs("mn_thorium") * MN.SELL_MULT), "a Thorium Bar: 1.25 times its ore at the Cauldron's price")
       ck(near(MN.SellSecs("mn_bar_steel"), (MN.SellSecs("mn_iron") * MN.SELL_MULT + MN.SellSecs("mn_coal")) * MN.SELL_MULT), "Steel: an Iron Bar and Coal")
 
-      -- the Bag's tooltip says where a good is mostly found and that deeper goods sell for more
+      -- the Bag's tooltip says where a good is found and that deeper goods sell for more ((1.9.1, M5) every good's tooltip)
       local lines = {}
       local tt = { AddLine = function(_, text) lines[#lines + 1] = text end }
       T.UI.MineBagTip(tt, { key = "mn_blackrock" })
-      local found = false
-      for _, l in ipairs(lines) do if l == "Mostly found in Blackrock Depths. Goods from deeper layers sell for more." then found = true end end
-      ck(found, "the tooltip's layer line: " .. table.concat(lines, " / "))
+      local found, deeper = false, false
+      for _, l in ipairs(lines) do
+        if l == "Dug in Blackrock Depths." then found = true end
+        if l:find("Goods from deeper layers sell for more.", 1, true) then deeper = true end
+      end
+      ck(found and deeper, "the tooltip's layer line: " .. table.concat(lines, " / "))
       lines = {}
       T.UI.MineBagTip(tt, { key = "mn_bar_bronze" })
-      for _, l in ipairs(lines) do ck(not l:find("Mostly found", 1, true), "a bar has no layer line") end
+      for _, l in ipairs(lines) do ck(not l:find("^Dug ") and not l:find("deeper layers", 1, true), "a bar has no layer line: " .. l) end
 
       -- 2. old layers keep their full price, whatever the pick: no price follows the swings. (v2 review) A good
       -- from deeper than the pick's home and the layer under it sells at that layer's price until its pick is made

@@ -8,12 +8,13 @@
 -- under it (640 x 18), the side panel (214 x 418) on the right and the haul bar (870 x 60) along the
 -- bottom. In the compact window the side panel folds into a HUD row over the playfield, which is
 -- scaled to the width.
--- Drawing: 17 x 11 cell slots of 4 pooled textures each (block, crack, glint, fog), anchored ONCE to one
+-- Drawing: 17 x 11 cell slots of pooled textures (decor, block, crack, glint, ore sight and (1.9.1) the dark in four
+-- half-cell squares), anchored ONCE to one
 -- `grid` frame. Looking around moves only that frame (one SetPoint a frame); a new top-left cell
 -- re-skins the slots (cached, so only changed textures are touched), and so does the cat stepping into
 -- a new cell or the mine changing. Only the visible window of the mine is ever looked at. The cat,
 -- its pick, the light, the glints, particles, floats and flying drops are the only things updated every
--- frame, and none of it makes a table, a string or a frame.
+-- frame ((1.9.1) the helmet lamp's light too, UM.Light), and none of it makes a table, a string or a frame.
 local ADDON, TCF = ...
 local floor, ceil, min, max, abs, sqrt = math.floor, math.ceil, math.min, math.max, math.abs, math.sqrt
 local sin, pi, rad, random = math.sin, math.pi, math.rad, math.random
@@ -28,6 +29,8 @@ UM.ART = ART
 
 local CELL, COLS, ROWS = 40, 16, 10
 local SC, SR = COLS + 1, ROWS + 1
+-- (1.9.1) the dark is drawn in half cells: HW x HH of them over the slots
+local HALF, HW, HH = CELL / 2, 2 * SC, 2 * SR
 local FIELD_W, FIELD_H, STATUS_H = 640, 400, 18
 local CAM_MIN = -4
 UM.CELL, UM.COLS, UM.ROWS, UM.SC, UM.SR, UM.CAM_MIN = CELL, COLS, ROWS, SC, SR, CAM_MIN
@@ -79,18 +82,27 @@ UM.TEXTURES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6"
                 "wall_3", "wall_4", "wall_5", "wall_6", "wall_7", "wall_8", "wall_9", "wall_10", "firelord", "props", "cracks", "liquid",
                 "sky", "camp_build", "decor", "cat_helm", "pick_handle", "pick_head", "glow", "ring", "particles", "dig_ring",
                 "tiles_d1", "tiles_d2", "tiles_d3", "tiles_d4", "tiles_d5", "wall_d1", "wall_d2", "wall_d3", "wall_d4", "wall_d5",
-                "pick_edge", "pick_runes", "pick_stars" }
+                "pick_edge", "pick_runes", "pick_stars",
+                -- (1.9.1) the scrolling background (tools/mine_backdrop_art.py)
+                "far_1", "far_2", "far_3", "far_4", "far_5", "far_6", "far_7", "far_8", "far_9",
+                "far_d1", "far_d2", "far_d3", "far_d4", "far_d5", "sky_far", "sky_near", "backdeco",
+                -- (1.9.1, M7) the ladder each crafting profession makes (tools/mine_ladder_art.py)
+                "ladders" }
 
 local cellCoords = MK.CellCoords
 local TILE_TC, PROP_TC, PROP_I, LIQ_TC = {}, {}, {}, {}
 for i = 0, 63 do TILE_TC[i] = cellCoords(i, 8, 8, 64) end
 for i, name in ipairs(UM.PROPS) do PROP_TC[name] = cellCoords(i - 1, 4, 4, 64); PROP_I[name] = i - 1 end
 for i = 0, 15 do LIQ_TC[i] = cellCoords(i, 8, 2, 64) end
+-- (1.9.1, M7) ladders.tga: 4 x 1 cells of 64 px (MN.LADDER_KINDS' cell)
+local LADDER_TC = {}
+for i = 0, 3 do LADDER_TC[i] = cellCoords(i, 4, 1, 64) end
+UM.LADDER_TC = LADDER_TC
 local CRACK_TC = { cellCoords(0, 4, 1, 64), cellCoords(1, 4, 1, 64), cellCoords(2, 4, 1, 64) }
 -- (v2) dig_ring.tga: 4 x 4 frames of 64 px, frame k the ring filled k / 15 (tools/make_mine_art.py)
 local RING_TC = {}
 for k = 0, 15 do RING_TC[k] = cellCoords(k, 4, 4, 64) end
-UM.PROP_TC, UM.TILE_TC, UM.LIQ_TC, UM.CRACK_TC, UM.RING_TC = PROP_TC, TILE_TC, LIQ_TC, CRACK_TC, RING_TC
+UM.PROP_TC, UM.TILE_TC, UM.LIQ_TC, UM.CRACK_TC, UM.RING_TC, UM.PROP_I = PROP_TC, TILE_TC, LIQ_TC, CRACK_TC, RING_TC, PROP_I
 
 -- block id -> { [layer] = list of cells }; HOME[id] = the first layer whose atlas has it
 local TILE, HOME = {}, {}
@@ -114,10 +126,11 @@ buildTiles()
 
 -- the files a slot's look comes from (an index, so a slot compares numbers)
 -- (v2, step 5) the Deeps' atlases are files 10..14 (a Deep layer's tiles), then the props and the liquids
+-- (1.9.1, M7) then the ladders
 local FILES = { "tiles_1", "tiles_2", "tiles_3", "tiles_4", "tiles_5", "tiles_6", "tiles_7", "tiles_8", "tiles_9",
-                "tiles_d1", "tiles_d2", "tiles_d3", "tiles_d4", "tiles_d5", "props", "liquid" }
-local F_PROPS, F_LIQ = 15, 16
-UM.FILES, UM.F_PROPS, UM.F_LIQ = FILES, F_PROPS, F_LIQ
+                "tiles_d1", "tiles_d2", "tiles_d3", "tiles_d4", "tiles_d5", "props", "liquid", "ladders" }
+local F_PROPS, F_LIQ, F_LADDERS = 15, 16, 17
+UM.FILES, UM.F_PROPS, UM.F_LIQ, UM.F_LADDERS = FILES, F_PROPS, F_LIQ, F_LADDERS
 local WALL_FILE = {}
 for i = 1, #MN.LAYERS do WALL_FILE[i] = "wall_" .. i end
 local LAYER_ROCK = {}
@@ -131,6 +144,19 @@ local function wallOf(L)
   local lay = MN.Layer(L)
   return lay and ("wall_d" .. lay.theme) or "wall_1"
 end
+-- (1.9.1) a layer's far layer (the picture behind its wall's openings) and its decor theme (1..9 the named layers,
+-- 10..14 the Deep themes: tools/mine_backdrop_art.py's THEMES)
+local function farOf(L)
+  if L <= NAMED then return "far_" .. L end
+  local lay = MN.Layer(L)
+  return lay and ("far_d" .. lay.theme) or "far_1"
+end
+local function themeOf(L)
+  if L <= NAMED then return L end
+  local lay = MN.Layer(L)
+  return lay and (NAMED + lay.theme) or 1
+end
+UM.FarOf, UM.ThemeOf = farOf, themeOf
 local function rockOf(L)
   if L <= NAMED then return LAYER_ROCK[L] end
   local lay = MN.Layer(L)
@@ -168,7 +194,13 @@ function UM.Look(cl, r, c, id, lit, L)
     if code == "n" then return F_PROPS * 1000 + PROP_I.lantern, F_PROPS, PROP_TC.lantern end
     -- (v2, step 8) a Cart Stop: the ore cart on its rail and its sign
     if code == "s" then return F_PROPS * 1000 + PROP_I.cartstop, F_PROPS, PROP_TC.cartstop end
-    if cl:Ladder(r, c) then return F_PROPS * 1000 + PROP_I.ladder, F_PROPS, PROP_TC.ladder end
+    -- (1.9.1, M7) a ladder: the one the cat in the mine makes (rope, rawhide or copper rungs)
+    if cl:Ladder(r, c) then
+      local k = MN.LadderKind(TCF).cell
+      return F_LADDERS * 1000 + k, F_LADDERS, LADDER_TC[k]
+    end
+    -- (1.9.1) a candle the kobolds left burning in their burrow
+    if UM.FIXED_LAMP[r * 2097152 + (c + 1048576)] then return F_PROPS * 1000 + PROP_I.candle, F_PROPS, PROP_TC.candle end
     return nil
   end
   local d = MN.BLOCKS[id]
@@ -217,11 +249,22 @@ function UM.BuildField(v)
   v.field = field
   v.clips = MK.Clip(field)
   local bg = field:CreateTexture(nil, "BACKGROUND", nil, -2); bg:SetAllPoints(); bg:SetColorTexture(0.05, 0.035, 0.03, 1)
-  -- the back wall: one repeat-wrapped texture over the playfield, slid for parallax
+  -- (1.9.1) the far layer: the cave behind the wall's openings, at half the camera's speed (UM.PlaceBackdrop)
+  local far = field:CreateTexture(nil, "BACKGROUND", nil, -1); far:SetAllPoints()
+  far:SetTexture(ART .. "far_1", "REPEAT", "REPEAT"); far:SetVertexColor(UM.FAR_DIM, UM.FAR_DIM, UM.FAR_DIM)
+  v.far, v.farFile = far, "far_1"
+  -- the back wall: one repeat-wrapped texture over the playfield, locked to the cells (UM.PlaceBackdrop)
   local wall = field:CreateTexture(nil, "BACKGROUND", nil, 0); wall:SetAllPoints()
-  wall:SetTexture(ART .. "wall_1", "REPEAT", "REPEAT"); wall:SetVertexColor(0.62, 0.6, 0.62)
+  wall:SetTexture(ART .. "wall_1", "REPEAT", "REPEAT"); wall:SetVertexColor(UM.WALL_DIM[1], UM.WALL_DIM[2], UM.WALL_DIM[3])
   v.wall, v.wallFile = wall, "wall_1"
-  -- the grid every cell rides on, and behind its cells the next layer's wall and the sky
+  -- (1.9.1) the sky over the grass: its colour, then the far hills (a quarter of the camera's speed) and the near
+  -- hills (half), on the grass line, placed from the camera every frame (UM.PlaceBackdrop)
+  local skyFill = field:CreateTexture(nil, "BACKGROUND", nil, 1)
+  skyFill:SetColorTexture(UM.SKY_TOP[1], UM.SKY_TOP[2], UM.SKY_TOP[3], 1); skyFill:Hide()
+  local skyFar = field:CreateTexture(nil, "BACKGROUND", nil, 2); skyFar:SetTexture(ART .. "sky_far", "REPEAT", "CLAMP"); skyFar:Hide()
+  local skyNear = field:CreateTexture(nil, "BACKGROUND", nil, 3); skyNear:SetTexture(ART .. "sky_near", "REPEAT", "CLAMP"); skyNear:Hide()
+  v.skyFill, v.skyFar, v.skyNear = skyFill, skyFar, skyNear
+  -- the grid every cell rides on, and behind its cells the next layer's wall
   local grid = CreateFrame("Frame", nil, field)
   grid:SetSize(SC * CELL, SR * CELL); grid:SetPoint("TOPLEFT", field, "TOPLEFT", 0, 0)
   level(grid, field, 2)
@@ -229,10 +272,11 @@ function UM.BuildField(v)
   local back = CreateFrame("Frame", nil, field)
   back:SetAllPoints(grid); level(back, field, 1)
   v.backLayer = back
-  local wall2 = back:CreateTexture(nil, "BACKGROUND", nil, 1); wall2:SetVertexColor(0.62, 0.6, 0.62); wall2:Hide()
+  -- (1.9.1) the next layer's far layer behind its wall (placed from the camera every frame)
+  local far2 = back:CreateTexture(nil, "BACKGROUND", nil, 0); far2:SetVertexColor(UM.FAR_DIM, UM.FAR_DIM, UM.FAR_DIM); far2:Hide()
+  v.far2 = far2
+  local wall2 = back:CreateTexture(nil, "BACKGROUND", nil, 1); wall2:SetVertexColor(UM.WALL_DIM[1], UM.WALL_DIM[2], UM.WALL_DIM[3]); wall2:Hide()
   v.wall2 = wall2
-  local sky = back:CreateTexture(nil, "BACKGROUND", nil, 2); sky:SetTexture(ART .. "sky"); sky:Hide()
-  v.sky = sky
   -- (v2, step 4) the Firelord's Seal: its room's lavafall wall (the old wall_10) and the Firelord asleep over the
   -- pool (the old ragnaros.tga with his eyes shut, tools/make_mine_art.py), behind the cells so the lava hides
   -- his waist. Made once, shown only while the room is in view
@@ -240,16 +284,22 @@ function UM.BuildField(v)
   sealWall:SetVertexColor(0.75, 0.72, 0.72); sealWall:Hide()
   local firelord = back:CreateTexture(nil, "ARTWORK", nil, 0); firelord:SetTexture(ART .. "firelord"); firelord:Hide()
   v.sealWall, v.firelord = sealWall, firelord
-  -- the cell slots: 17 x 11 x 4 textures, made once, anchored once
+  -- the cell slots: 17 x 11 x 7 textures, made once, anchored once
   local slots = {}
+  local fogT, fogQ = {}, {}
+  v.fogT, v.fogQ = fogT, fogQ
   for j = 0, SR - 1 do
     for i = 0, SC - 1 do
       -- (final review) every field a slot ever gets is set here, so its table never grows while the cat walks (a slot
       -- whose first ore glint added its 17th field grew from 16 to 32 nodes: 0.6 KB a slot, a little at each new column)
       local s = { j = j, i = i, x = i * CELL, y = -j * CELL, key = -1, fa = -1, id = 0, tint = false, file = false, alpha = false,
         lf = 0, liq = false, ck = false, gl = false, phase = 0, sightOn = false, base = false, crack = false, glint = false, fog = false,
-        sight = false }
-      local t = grid:CreateTexture(nil, "ARTWORK", nil, 0); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y); t:Hide()
+        sight = false, deco = false, dk = false, lit = false, known = false, dark = false }
+      -- (1.9.1) the decor of a dug cell (backdeco.tga), under the cell's own picture
+      local t = grid:CreateTexture(nil, "ARTWORK", nil, -2); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y)
+      t:SetTexture(ART .. "backdeco"); t:Hide()
+      s.deco = t
+      t = grid:CreateTexture(nil, "ARTWORK", nil, 0); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y); t:Hide()
       s.base = t
       t = grid:CreateTexture(nil, "ARTWORK", nil, 2); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y)
       t:SetTexture(ART .. "cracks"); t:Hide()
@@ -259,9 +309,16 @@ function UM.BuildField(v)
       if t.SetBlendMode then t:SetBlendMode("ADD") end
       t:Hide()
       s.glint = t
-      t = grid:CreateTexture(nil, "OVERLAY", nil, 0); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y)
-      t:SetColorTexture(0, 0, 0, 1)
-      s.fog = t
+      -- (1.9.1) the dark over the cell: four half-cell squares (UM.Light), so the light's edge is soft and moves with the cat
+      for k = 0, 3 do
+        local dj, di = floor(k / 2), k % 2
+        t = grid:CreateTexture(nil, "OVERLAY", nil, 0); t:SetSize(HALF, HALF)
+        t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x + di * HALF, s.y - dj * HALF)
+        t:SetColorTexture(0, 0, 0, 1); t:SetAlpha(1)
+        fogT[(2 * j + dj) * HW + 2 * i + di + 1] = t
+        fogQ[(2 * j + dj) * HW + 2 * i + di + 1] = 20
+      end
+      s.fog = fogT[2 * j * HW + 2 * i + 1]
       -- (v2, step 6) ore sight (the Assay Office): ore past the lamp's light glints through the dark, over the fog
       t = grid:CreateTexture(nil, "OVERLAY", nil, 2); t:SetSize(CELL, CELL); t:SetPoint("TOPLEFT", grid, "TOPLEFT", s.x, s.y)
       t:SetTexture(ART .. "props"); t:SetTexCoord(tc[1], tc[2], tc[3], tc[4]); t:SetVertexColor(1, 0.9, 0.55)
@@ -273,6 +330,7 @@ function UM.BuildField(v)
   end
   v.slots = slots
   v.glints, v.nGlints, v.liqs, v.nLiqs = {}, 0, {}, 0
+  v.drips, v.nDrips, v.dripT = {}, 0, 0
   v.sights, v.nSights = {}, 0
   -- things that ride with the grid over the cells: the lamps' light, the hover frame, particles, floats
   local fx = CreateFrame("Frame", nil, field)
@@ -286,7 +344,7 @@ function UM.BuildField(v)
   for k = 1, UM.LAMPS_MAX do
     local g = fx:CreateTexture(nil, "BACKGROUND"); g:SetTexture(ART .. "glow")
     if g.SetBlendMode then g:SetBlendMode("ADD") end
-    g:SetVertexColor(1, 0.75, 0.4); g:SetAlpha(0.28); g:Hide()
+    g:SetVertexColor(1, 0.75, 0.4); g:SetAlpha(UM.LAMP_GLOW); g:Hide()
     v.lampGlows[k] = g
   end
   local hover = fx:CreateTexture(nil, "OVERLAY", nil, 1); hover:SetTexture(ART .. "props")
@@ -369,18 +427,65 @@ function UM.BuildField(v)
 end
 
 ---------------------------------------------------------------- re-skinning the slots
+UM.DRIP_GAP = 0.5     -- (1.9.1) a drop from one of the Deadmines' dripping ceilings in view this often (seconds)
 UM.LAMPS_MAX = 32     -- lamp glows drawn at once (the light itself has no cap)
-UM.LAMP_REACH = 6     -- the largest lamp radius plus its dim ring
-UM.DIM = 1.5          -- the dim ring outside the light (cells)
-UM.SEEN_FOG = 0.65    -- a seen cell out of the light
+UM.LAMP_GLOW = 0.36   -- a lamp's warm glow (1.9.0: 0.28; the helmet lamp's is 0.3)
+-- (1.9.1) the light. A light (the helmet lamp, a placed lamp, lava, a Power Crystal) is full out to its radius less
+-- LIGHT_SOFT, then fades to nothing over LIGHT_FADE cells (EMIT_FADE for the things that glow by themselves), and the
+-- ore within its radius shows. The tunnels and the rock faces touching them take all of a light, rock further in
+-- ROCK_LIGHT of it. A place the cat has seen keeps MEM_OPEN (its tunnels and their faces) or MEM_ROCK (the rock further
+-- in), and its ore stays drawn as ore: seen means within MEM_RADIUS (the first helmet lamp's radius, so a better lamp
+-- never shows ore along old tunnels that no lamp lit) of a dug cell, a cave next to the cat's tunnels or one of its walls
+-- (worked out from the dug cells, never saved, so it is the same after a /reload), or lit by the helmet lamp this session.
+-- Daylight comes down open shafts, full at the grass and DAY_DROP less a row, onto their walls and floor (DAY_SPILL of
+-- it) and a little way into the tunnels that open off them (DAY_SIDE less a cell); row 1 gets a little dusk (DUSK). The
+-- kobolds' burrow is lit by its own candles (their light stays in the room: its open cells and walls), the Firelord's
+-- Seal by its lavafalls (SEAL_LIGHT).
+-- The helmet lamp is worked out every frame from where the cat is (UM.Light), the rest when the view or the mine changes.
+UM.LIGHT_SOFT, UM.LIGHT_FADE, UM.EMIT_FADE = 0.5, 2, 1
+UM.ROCK_LIGHT = 0.58
+UM.MEM_OPEN, UM.MEM_ROCK = 0.5, 0.3
+UM.DAY_DROP, UM.DAY_SPILL, UM.DUSK = 0.65 / 12, 0.85, 0.25
+UM.DAY_SIDE, UM.DAY_SIDE_CELLS = 0.6, 3   -- daylight into a tunnel off a shaft: this much less each cell, so far
+UM.MEM_RADIUS = MN.N.LIGHT[1]
+UM.LIT_DAY = 0.5      -- daylight this bright shows ore
+UM.SEAL_LIGHT = 0.9
+UM.LAMP_REACH = 7     -- the largest lamp radius plus its fade: the lamps this near the view light it
+UM.MEM_REACH = 7      -- the dug cells this far round the view count for what was seen (and the caves they open into)
+-- the things that glow: { radius, brightness }
+UM.EMIT = {
+  [MN.B.lava] = { 1.6, 1 },
+  [MN.B.g_crystal] = { 1.2, 0.85 },
+  [MN.B.g_fierycore] = { 1.2, 0.85 },
+  [MN.B.g_lavacore] = { 1.2, 0.85 },
+}
+-- the colour of the dark in each theme (UM.ThemeOf: 1..9 the named layers, 10..14 the Deeps' themes)
+UM.DARK = {
+  { 0.05, 0.034, 0.022 },  { 0.06, 0.042, 0.024 }, { 0.016, 0.045, 0.05 }, { 0.03, 0.035, 0.05 },  { 0.05, 0.042, 0.03 },
+  { 0.07, 0.03, 0.02 },    { 0.06, 0.025, 0.02 },  { 0.09, 0.018, 0.008 }, { 0.1, 0.025, 0.004 },
+  { 0.045, 0.025, 0.07 },  { 0.02, 0.035, 0.11 },  { 0.04, 0.05, 0.06 },   { 0.05, 0.04, 0.028 },  { 0.06, 0.02, 0.08 },
+}
 -- the view's cells one wider each way: block ids and whether they were dug (made once, reused)
 local W2 = SC + 2
 local VID, VDUG = {}, {}
--- every lamp near the view (no cap: their light is baked per cell into LAMPA, 1 = no lamp light), and
--- the first UM.LAMPS_MAX of them, the ones in view first, get a glow
+-- (1.9.1) per cell of the view (j * SC + i + 1): the light it keeps without the helmet lamp (0..1), the share of a light
+-- it takes (1 or ROCK_LIGHT), whether a light other than the helmet lamp shows its ore, whether it was seen, its daylight
+local CB, CK, CLIT, CKNOWN, CDAY = {}, {}, {}, {}, {}
+-- per half cell of the view (hj * HW + hi + 1): the light it keeps without the helmet lamp, the share of a light it takes
+local HB, HK = {}, {}
+for k = 1, HW * HH do HB[k], HK[k] = 0, 1 end
+for k = 1, SR * SC do CB[k], CK[k], CLIT[k], CKNOWN[k], CDAY[k] = 0, 1, false, false, 0 end
+-- the cells one wider each way that let light in (open, a lamp, a thing that glows)
+local VOPEN = {}
+-- the dug cells round the view (MEM_REACH wider each way) and each cell's distance to the nearest one
+local MREACH = UM.MEM_REACH
+local MW, MH = SC + 2 * MREACH, SR + 2 * MREACH
+local MD = {}
+-- (the caves the dug cells open into: a queue of window cells and which cells were looked at, by pass)
+local MQ, MV, mPass = {}, {}, 0
+for k = 1, MW * MH do MV[k] = 0 end
+-- every lamp near the view (and the burrow's candles); the first UM.LAMPS_MAX of them, the ones in view first, get a glow
 local lampR, lampC, lampRad, nLamps = {}, {}, {}, 0
-local LAMPA = {}
-for k = 1, SR * SC do LAMPA[k] = 1 end
 local glowK, nGlow = {}, 0
 -- (v2) the remembered cracks in view: slot index -> swings taken (cleared and refilled each re-skin)
 local WEAR_AT, wearUsed, nWearUsed = {}, {}, 0
@@ -393,67 +498,138 @@ UM.nSeen = 0
 local function seenKey(r, c) return r * 2097152 + (c + 1048576) end
 UM.SeenKey = seenKey
 
--- the fog over (r, c) (0 clear, 1 black) and whether it is lit (ore shows)
-local function fogAt(m, r, c, j, i)
-  if r < 0 then return 0, true end
-  local a = 1
-  local dr, dc = r - m.r, c - m.c
-  local lr = UM.lr
-  local d = sqrt(dr * dr + dc * dc)
-  if d <= lr - 0.75 then a = 0
-  elseif d <= lr then a = (d - (lr - 0.75)) / 0.75 * 0.25
-  elseif d <= lr + UM.DIM then a = 0.4 + 0.3 * (d - lr) / UM.DIM end
-  local b = LAMPA[j * SC + i + 1]
-  if b < a then a = b end
-  -- the kobolds' lit burrow, and daylight in the first rows under the grass
-  local bur = UM.litRoom
-  if bur and r >= bur.r - 1 and r <= bur.r + bur.h and c >= bur.c - 1 and c <= bur.c + bur.w and a > 0.1 then a = 0.1 end
-  if r == 0 then a = 0 elseif r == 1 and a > 0.3 then a = 0.3 elseif r == 2 and a > 0.6 then a = 0.6 end
-  local lit = a <= 0.3
-  if a >= 0.75 then
-    -- out of the light: drawn dim when it was seen, black when not
-    local k = seenKey(r, c)
-    local seen = UM.seen[k]
-    if not seen then
-      for dj = -1, 1 do
-        local row = (j + 1 + dj) * W2
-        for di = -1, 1 do
-          if VDUG[row + i + 2 + di] then seen = true; break end
-        end
-        if seen then break end
+-- (1.9.1) the decor of a dug cell (backdeco.tga, tools/mine_backdrop_art.py): theme t (UM.ThemeOf) has cells 4 (t - 1)
+-- to 4 (t - 1) + 3, two that hang from a rock ceiling and two that stand on a rock floor; then the shared cells. Chosen by
+-- the cell's place (a hash) and the rock round it, so a tunnel always looks the same and never repeats in a pattern:
+-- timber frames every 6th column in the Topsoil and the Copper Seams (on a floor, or on posts down to a floor 2 cells
+-- under; none in a taller cave), the flooded Deadmines' barnacled beams every 7th, cobwebs in their corners near the top,
+-- and drips from the Deadmines' ceilings that fall now and then (UM.Render; their stalactite is the Deadmines' own cell 8).
+UM.BACKDECO_SHARED = { "timber_frame", "timber_posts", "wet_frame", "wet_posts", "web" }
+UM.DECO_THEMES = 14
+local DECO = {}
+for i, name in ipairs(UM.BACKDECO_SHARED) do DECO[name] = UM.DECO_THEMES * 4 + i - 1 end
+UM.DECO = DECO
+local DECO_TC = {}
+for k = 0, 63 do DECO_TC[k] = cellCoords(k, 8, 8, 64) end
+UM.DECO_TC = DECO_TC
+UM.DECO_CEIL, UM.DECO_FLOOR = 0.42, 0.36     -- the share of ceilings and floors that get a piece
+UM.TIMBER_EVERY = { [1] = 6, [2] = 6, [3] = 7 }  -- the layers with timbers, and every how many columns
+local TIMBER_EVERY = UM.TIMBER_EVERY
+local SOLID = {}
+local function solid(id)
+  local s = SOLID[id]
+  if s == nil then s = MN.Solid(id) and not (MN.BLOCKS[id] and MN.BLOCKS[id].kind == "lava"); SOLID[id] = s end
+  return s
+end
+-- a cell's hash in [0, 1) (numbers only)
+local function cellHash(r, c, salt)
+  local h = (r * 73856093 + c * 19349663 + salt * 83492791) % 2147483647
+  h = (h * 16807) % 2147483647
+  return h / 2147483647
+end
+UM.CellHash = cellHash
+-- the block dj rows from the cell at slot row j (VID row index row): from the window's blocks while they reach, else
+-- from the claim (so a cell's decor is the same wherever it is in the view)
+local function cellOff(cl, r, c, row, j, dj)
+  local jj = j + dj
+  if jj >= -1 and jj <= SR then return VID[row + dj * W2] end
+  return cl:Cell(r + dj, c)
+end
+-- the decor cell of the open cell at slot (j, i) (r, c) in layer L, or nil (VID: the window's blocks, one wider)
+local function decoAt(cl, r, c, j, i, L)
+  if r < 1 then return nil end
+  local row = (j + 1) * W2 + i + 2
+  local up, down = VID[row - W2], VID[row + W2]
+  local sUp, sDown = solid(up), solid(down)
+  if not sUp and not sDown and up ~= 0 and down ~= 0 then return nil end
+  local t = themeOf(L)
+  local every = TIMBER_EVERY[t]
+  if every and c % every == 0 then
+    local wet = t == 3
+    if sUp then
+      -- a frame stands on a floor: its own (a tunnel one cell high), or the posts' under it (two high); in a taller
+      -- cave it would hang in the air, so the ceiling gets its usual piece
+      if sDown or (down == 0 and solid(cellOff(cl, r, c, row, j, 2)) and not cl:Item(r, c) and not cl:Ladder(r, c)) then
+        return DECO[wet and "wet_frame" or "timber_frame"]
+      end
+    -- posts under a frame: the cell above is open, with nothing in it, and has rock over it, and this cell stands on
+    -- rock (a tunnel two cells high)
+    elseif sDown and up == 0 and solid(cellOff(cl, r, c, row, j, -2)) and not cl:Item(r - 1, c) and not cl:Ladder(r - 1, c) then
+      return DECO[wet and "wet_posts" or "timber_posts"]
+    end
+  end
+  local h = cellHash(r, c, 1)
+  if sUp then
+    if t <= 2 and h < 0.1 and solid(VID[row - 1]) then return DECO.web end
+    if h < UM.DECO_CEIL then return (t - 1) * 4 + (h < UM.DECO_CEIL / 2 and 0 or 1) end
+  end
+  if sDown then
+    local h2 = cellHash(r, c, 2)
+    if h2 < UM.DECO_FLOOR then return (t - 1) * 4 + (h2 < UM.DECO_FLOOR / 2 and 2 or 3) end
+  end
+  return nil
+end
+UM.DecoAt = decoAt
+-- the Deadmines' dripping ceilings (their first ceiling piece, the stalactite with its drop)
+local function drips(dk) return dk == 8 end
+
+-- (1.9.1) the candles the kobolds left burning in their burrow (MN.LANDMARKS: candles), lit like a Kobold Candle and
+-- drawn as one; they are not the cat's to pick up. Their light stays in their room and its walls (FIXED_ROOM: the room's
+-- rows and columns, one wider each way)
+UM.FIXED_LAMP, UM.FIXED_ROOM = {}, {}
+for _, lm in ipairs(MN.LANDMARKS) do
+  for _, o in ipairs(lm.candles or {}) do
+    local k = seenKey(lm.r + o[1], lm.c + o[2])
+    UM.FIXED_LAMP[k] = "c"
+    UM.FIXED_ROOM[k] = { lm.r - 1, lm.r + lm.h, lm.c - 1, lm.c + lm.w }
+  end
+end
+local FIXED_LAMP, FIXED_ROOM = UM.FIXED_LAMP, UM.FIXED_ROOM
+
+-- a light at cell (lr, lc) of radius rad and brightness b, fading over fade cells: into the half cells' light (HB, taken
+-- by each half cell's share HK) and the cells' lit flags (CLIT: ore shows within the radius). room: { r0, r1, c0, c1 },
+-- the cells it stays inside (the burrow's candles light their room, not the rock round it)
+local function stamp(lr, lc, rad, b, fade, bR, bC, room)
+  local soft = UM.LIGHT_SOFT
+  local inner, outer = (rad - soft) * 2, (rad - soft + fade) * 2     -- in half cells
+  local cy, cx = (lr - bR) * 2 + 1, (lc - bC) * 2 + 1                -- the cell's middle, in half cells
+  local i2, o2, inv = inner * inner, outer * outer, b / (outer - inner)
+  -- (the cells it may light, in slots: the view, or the room's part of it)
+  local ja, jb, ia, ib = 0, SR - 1, 0, SC - 1
+  if room then
+    ja, jb, ia, ib = max(0, room[1] - bR), min(SR - 1, room[2] - bR), max(0, room[3] - bC), min(SC - 1, room[4] - bC)
+  end
+  for hj = max(2 * ja, floor(cy - outer)), min(2 * jb + 1, ceil(cy + outer)) do
+    local dy = hj + 0.5 - cy
+    local dy2 = dy * dy
+    local row = hj * HW + 1
+    for hi = max(2 * ia, floor(cx - outer)), min(2 * ib + 1, ceil(cx + outer)) do
+      local dx = hi + 0.5 - cx
+      local d2 = dx * dx + dy2
+      if d2 < o2 then
+        local h = row + hi
+        local l = (d2 <= i2 and b or (outer - sqrt(d2)) * inv) * HK[h]
+        if l > HB[h] then HB[h] = l end
       end
     end
-    a = seen and UM.SEEN_FOG or 1
-  else
-    local k = seenKey(r, c)
-    if not UM.seen[k] then
-      local n = UM.nSeen + 1
-      if n > UM.SEEN_MAX then UM.seen, n = {}, 1 end
-      UM.seen[k], UM.nSeen = true, n
-    end
   end
-  return floor(a * 20 + 0.5) / 20, lit
-end
-UM.FogAt = fogAt
-
--- the lamps a cat placed near the view (they light their cells forever): bake their light into LAMPA
-local function lampLight(k, bR, bC)
-  local lr2, lr, lc = lampRad[k], lampR[k], lampC[k]
-  local reach = lr2 + 1
-  for j = max(0, lr - reach - bR), min(SR - 1, lr + reach - bR) do
+  local cr = ceil(rad)
+  local rr = rad * rad + 1e-9
+  for j = max(ja, lr - bR - cr), min(jb, lr - bR + cr) do
     local er = bR + j - lr
-    for i = max(0, lc - reach - bC), min(SC - 1, lc + reach - bC) do
+    for i = max(ia, lc - bC - cr), min(ib, lc - bC + cr) do
       local ec = bC + i - lc
-      local e2 = sqrt(er * er + ec * ec)
-      local b = (e2 <= lr2 - 0.5 and 0) or (e2 <= lr2 and 0.2) or (e2 <= lr2 + 1 and 0.45) or 1
-      local idx = j * SC + i + 1
-      if b < LAMPA[idx] then LAMPA[idx] = b end
+      if er * er + ec * ec <= rr then CLIT[j * SC + i + 1] = true end
     end
   end
 end
+UM.Stamp = stamp
+
+-- the lamps near the view: the cat's own (m.sv.items) and the burrow's candles (while their cell shows one: nothing
+-- placed there, no ladder)
+local lampFixed = {}   -- (a burrow candle's room, else false)
 local function findLamps(m, bR, bC)
   nLamps = 0
-  for k = 1, SR * SC do LAMPA[k] = 1 end
   local items = m.sv.items
   local reach = UM.LAMP_REACH
   local r0, r1 = max(0, bR - reach), bR + SR - 1 + reach
@@ -462,11 +638,12 @@ local function findLamps(m, bR, bC)
     local base = r * 2097152 + 1048576
     for c = c0, c1 do
       local code = items[base + c]
+      local fixed = false
+      if not code and FIXED_LAMP[base + c] and not m.claim:Ladder(r, c) then code, fixed = "c", FIXED_ROOM[base + c] end
       if code == "c" or code == "n" then
         nLamps = nLamps + 1
-        lampR[nLamps], lampC[nLamps] = r, c
+        lampR[nLamps], lampC[nLamps], lampFixed[nLamps] = r, c, fixed
         lampRad[nLamps] = MN.PLACE_BY_CODE[code].lamp
-        lampLight(nLamps, bR, bC)
       end
     end
   end
@@ -482,6 +659,329 @@ local function findLamps(m, bR, bC)
     end
   end
   UM.nLamps, UM.nLampGlows = nLamps, nGlow
+end
+
+-- the block at (r, c): from the window's blocks (VID) while they reach, else from the claim
+local function blockAt(cl, r, c, bR, bC)
+  local j, i = r - bR, c - bC
+  if j >= -1 and j <= SR and i >= -1 and i <= SC then return VID[(j + 1) * W2 + i + 2] end
+  return cl:Cell(r, c)
+end
+
+-- what was seen: each cell's distance (in cells, a chamfer: 1 along, 1.41 across) to the nearest dug cell, over the view
+-- and MEM_REACH round it (MD; a cell within MEM_RADIUS of a dug cell was seen). The open cells of a cave the dug cells
+-- open into (within the window) were walked through: they and the rock faces touching them (corners too) count as seen,
+-- the rock further in does not (the cave's cells start at MEM_RADIUS less 1.5).
+local S2 = sqrt(2)
+local FAR = 1e9
+local WATER_ID = MN.B.water
+local function memory(cl, bR, bC)
+  local r0, c0 = bR - MREACH, bC - MREACH
+  local any = false
+  for y = 0, MH - 1 do
+    local r = r0 + y
+    local row = y * MW + 1
+    if cl:DugRun(r, c0, MW, MD, row, 0, FAR) then any = true end
+  end
+  if not any then return false end
+  -- the caves: out from every dug cell through the open cells next to it
+  mPass = mPass + 1
+  local pass = mPass
+  local qn = 0
+  for k = 1, MW * MH do
+    if MD[k] == 0 then qn = qn + 1; MQ[qn] = k end
+  end
+  local caveD = UM.MEM_RADIUS - 1.5
+  local qh = 1
+  while qh <= qn do
+    local k = MQ[qh]
+    qh = qh + 1
+    local y = floor((k - 1) / MW)
+    local x = k - 1 - y * MW
+    for d = 1, 4 do
+      local nx, ny = x, y
+      if d == 1 then nx = x - 1 elseif d == 2 then nx = x + 1 elseif d == 3 then ny = y - 1 else ny = y + 1 end
+      if nx >= 0 and nx < MW and ny >= 0 and ny < MH then
+        local nk = ny * MW + nx + 1
+        if MD[nk] == FAR and MV[nk] ~= pass then
+          MV[nk] = pass
+          local r = r0 + ny
+          if r >= 0 then
+            local id = blockAt(cl, r, c0 + nx, bR, bC)
+            if id == 0 or id == WATER_ID then
+              MD[nk] = caveD
+              qn = qn + 1
+              MQ[qn] = nk
+            end
+          end
+        end
+      end
+    end
+  end
+  for y = 0, MH - 1 do
+    local row = y * MW + 1
+    for x = 0, MW - 1 do
+      local k = row + x
+      local d = MD[k]
+      if d > 0 then
+        if x > 0 then local e = MD[k - 1] + 1; if e < d then d = e end end
+        if y > 0 then
+          local u = k - MW
+          local e = MD[u] + 1; if e < d then d = e end
+          if x > 0 then e = MD[u - 1] + S2; if e < d then d = e end end
+          if x < MW - 1 then e = MD[u + 1] + S2; if e < d then d = e end end
+        end
+        MD[k] = d
+      end
+    end
+  end
+  for y = MH - 1, 0, -1 do
+    local row = y * MW + 1
+    for x = MW - 1, 0, -1 do
+      local k = row + x
+      local d = MD[k]
+      if d > 0 then
+        if x < MW - 1 then local e = MD[k + 1] + 1; if e < d then d = e end end
+        if y < MH - 1 then
+          local u = k + MW
+          local e = MD[u] + 1; if e < d then d = e end
+          if x > 0 then e = MD[u - 1] + S2; if e < d then d = e end end
+          if x < MW - 1 then e = MD[u + 1] + S2; if e < d then d = e end end
+        end
+        MD[k] = d
+      end
+    end
+  end
+  return true
+end
+
+-- daylight: down each open shaft from the grass, onto its walls and floor (CDAY), along the tunnels that open off it
+-- (and their walls), and a little dusk in row 1
+local function dayPut(j, i, l)
+  if j >= 0 and j < SR and i >= 0 and i < SC then
+    local idx = j * SC + i + 1
+    if l > CDAY[idx] then CDAY[idx] = l end
+  end
+end
+local function daylight(cl, bR, bC)
+  local drop, spill = UM.DAY_DROP, UM.DAY_SPILL
+  local sideF, side = UM.DAY_SIDE, UM.DAY_SIDE_CELLS
+  if bR > 1 / drop + 1 then return end
+  for i = -1, SC do
+    local c = bC + i
+    local r = 0
+    while true do
+      local l = 1 - r * drop
+      if l <= 0 or r > bR + SR then break end
+      local j = r - bR
+      if solid(blockAt(cl, r, c, bR, bC)) then
+        dayPut(j, i, r == 0 and 1 or l * spill)    -- the grass in the sun, or the shaft's floor
+        break
+      end
+      dayPut(j, i, l)
+      if r > 0 then
+        for dir = -1, 1, 2 do
+          -- sideways: the shaft's wall, or a tunnel that opens off it (its mouth as bright as the shaft, then less a
+          -- cell, its walls a little less than it, and the rock where it ends)
+          local s = l
+          for k = 1, side do
+            local cc = c + dir * k
+            if solid(blockAt(cl, r, cc, bR, bC)) then dayPut(j, i + dir * k, (k == 1 and l or s) * spill); break end
+            if k > 1 then s = s * sideF end
+            dayPut(j, i + dir * k, s)
+            dayPut(j - 1, i + dir * k, s * spill)
+            dayPut(j + 1, i + dir * k, s * spill)
+          end
+        end
+      end
+      r = r + 1
+    end
+  end
+  local j = 1 - bR
+  if j >= 0 and j < SR then
+    for i = 0, SC - 1 do dayPut(j, i, UM.DUSK) end
+  end
+end
+
+-- the light that does not move with the cat, over the view: worked out again only when the view moves a cell, the mine
+-- changes (claim.rev) or the helmet lamp's radius does
+local lb = { r = false, c = false, lr = false, cl = false, rev = false, seen = false }
+UM.lightBase = lb
+local function lightBase(m, cl, bR, bC)
+  local lr = UM.lr
+  local rev = cl.rev or 0
+  if lb.r == bR and lb.c == bC and lb.lr == lr and lb.cl == cl and lb.rev == rev and lb.seen == UM.seen then return false end
+  lb.r, lb.c, lb.lr, lb.cl, lb.rev, lb.seen = bR, bC, lr, cl, rev, UM.seen
+  findLamps(m, bR, bC)
+  local items = m.sv.items
+  -- the cells that let light in: open cells, lamps and the things that glow
+  for j = -1, SR do
+    local r = bR + j
+    for i = -1, SC do
+      local k = (j + 1) * W2 + i + 2
+      local id = VID[k]
+      local open = r < 0 or not solid(id) or UM.EMIT[id] ~= nil
+      if not open then
+        local code = items[r * 2097152 + (bC + i + 1048576)]
+        open = code == "c" or code == "n"
+      end
+      VOPEN[k] = open
+    end
+  end
+  local mem = memory(cl, bR, bC)
+  local seen = UM.seen
+  local rockL, memO, memR = UM.ROCK_LIGHT, UM.MEM_OPEN, UM.MEM_ROCK
+  local memRad = UM.MEM_RADIUS + 1e-6
+  for idx = 1, SR * SC do CDAY[idx] = 0 end
+  daylight(cl, bR, bC)
+  local seal = UM.sealRoom
+  local sealOn = seal and seal.lit and seal.r + seal.h >= bR - 1 and seal.r <= bR + SR and seal.c + seal.w >= bC - 1 and seal.c <= bC + SC
+  for j = 0, SR - 1 do
+    local r = bR + j
+    for i = 0, SC - 1 do
+      local c = bC + i
+      local idx = j * SC + i + 1
+      local k = (j + 1) * W2 + i + 2
+      -- a cell touching one that lets light in takes all of a light
+      local exposed = VOPEN[k]
+      if not exposed then
+        for dj = -W2, W2, W2 do
+          if VOPEN[k + dj - 1] or VOPEN[k + dj] or VOPEN[k + dj + 1] then exposed = true; break end
+        end
+      end
+      local kf = exposed and 1 or rockL
+      local b, lit, known = 0, false, false
+      if r < 0 then b, lit, known = 1, true, true
+      else
+        known = (mem and MD[(j + MREACH) * MW + i + MREACH + 1] <= memRad) or seen[r * 2097152 + (c + 1048576)] or false
+        if known then b = exposed and memO or memR end
+        local day = CDAY[idx]
+        if day > b then b = day end
+        if day >= UM.LIT_DAY then lit = true end
+        if sealOn and r >= seal.r - 1 and r <= seal.r + seal.h and c >= seal.c - 1 and c <= seal.c + seal.w then
+          if UM.SEAL_LIGHT > b then b = UM.SEAL_LIGHT end
+          lit = true
+        end
+      end
+      CB[idx], CK[idx], CLIT[idx], CKNOWN[idx] = b, kf, lit, known
+      -- its four half cells
+      local h = 2 * j * HW + 2 * i + 1
+      HB[h], HB[h + 1], HB[h + HW], HB[h + HW + 1] = b, b, b, b
+      HK[h], HK[h + 1], HK[h + HW], HK[h + HW + 1] = kf, kf, kf, kf
+    end
+  end
+  -- the lamps, and the things that glow (two cells round the view)
+  local fade = UM.LIGHT_FADE
+  for k = 1, nLamps do stamp(lampR[k], lampC[k], lampRad[k], 1, fade, bR, bC, lampFixed[k]) end
+  local efade = UM.EMIT_FADE
+  for r = bR - 2, bR + SR + 1 do
+    if r >= 0 then
+      for c = bC - 2, bC + SC + 1 do
+        local e = UM.EMIT[blockAt(cl, r, c, bR, bC)]
+        if e then stamp(r, c, e[1], e[2], efade, bR, bC) end
+      end
+    end
+  end
+  return true
+end
+
+-- the light over cell (r, c) (slot j, i) when the cat is in its own cell: the dark's alpha (0 clear, 1 black, in steps
+-- of 0.05), whether its ore shows, and whether it was seen. A cell the helmet lamp shows is remembered for the session.
+local function fogAt(m, r, c, j, i)
+  if r < 0 then return 0, true, true end
+  local idx = j * SC + i + 1
+  local lr = UM.lr
+  local dr, dc = r - m.r, c - m.c
+  local d2 = dr * dr + dc * dc
+  local inLamp = d2 <= lr * lr + 1e-9
+  local lit = inLamp or CLIT[idx] or r == 0
+  -- the cell's light: the brightest of its half cells' and the helmet lamp's at its middle
+  local h = 2 * j * HW + 2 * i + 1
+  local b = max(HB[h] or 0, HB[h + 1] or 0, HB[h + HW] or 0, HB[h + HW + 1] or 0)
+  local d = sqrt(d2)
+  local soft = UM.LIGHT_SOFT
+  local l = (d <= lr - soft and 1) or (d < lr - soft + UM.LIGHT_FADE and (lr - soft + UM.LIGHT_FADE - d) / UM.LIGHT_FADE) or 0
+  l = l * (CK[idx] or 1)
+  if b > l then l = b end
+  local known = CKNOWN[idx] or false
+  if inLamp or r == 0 then
+    local k = seenKey(r, c)
+    if not UM.seen[k] then
+      local n = UM.nSeen + 1
+      if n > UM.SEEN_MAX then UM.seen, n = {}, 1; lb.seen = UM.seen end
+      UM.seen[k], UM.nSeen = true, n
+    end
+    if not known and inLamp then
+      -- seen now: it keeps the memory's light once the cat walks off
+      known = true
+      CKNOWN[idx] = true
+      local mb = CK[idx] == 1 and UM.MEM_OPEN or UM.MEM_ROCK
+      if mb > CB[idx] then
+        CB[idx] = mb
+        if mb > HB[h] then HB[h] = mb end
+        if mb > HB[h + 1] then HB[h + 1] = mb end
+        if mb > HB[h + HW] then HB[h + HW] = mb end
+        if mb > HB[h + HW + 1] then HB[h + HW + 1] = mb end
+      end
+    end
+  end
+  return floor((1 - l) * 20 + 0.5) / 20, lit, known
+end
+UM.FogAt = fogAt
+
+-- (1.9.1) the helmet lamp, every frame the cat moves: the half cells round it (and round where it was last frame) get
+-- the brighter of their own light and the lamp's; a half cell's dark is touched only when its step of 0.05 changes.
+-- all: every half cell of the view (after a re-skin). -> how many half cells it looked at
+local box = { j0 = 0, j1 = -1, i0 = 0, i1 = -1 }
+function UM.Light(v, rowF, colF, all)
+  local cy, cx = (rowF - v.baseR) * 2 + 1, (colF - v.baseC) * 2 + 1
+  if not all and cy == v.lightY and cx == v.lightX then return 0 end
+  v.lightY, v.lightX = cy, cx
+  local lr = UM.lr or 3
+  local soft = UM.LIGHT_SOFT
+  local inner, outer = (lr - soft) * 2, (lr - soft + UM.LIGHT_FADE) * 2
+  local i2, o2, inv = inner * inner, outer * outer, 1 / (outer - inner)
+  local j0, j1 = max(0, floor(cy - outer)), min(HH - 1, ceil(cy + outer))
+  local i0, i1 = max(0, floor(cx - outer)), min(HW - 1, ceil(cx + outer))
+  local a0, a1, b0, b1 = j0, j1, i0, i1
+  if all then a0, a1, b0, b1 = 0, HH - 1, 0, HW - 1
+  else
+    if box.j0 < a0 then a0 = box.j0 end
+    if box.j1 > a1 then a1 = box.j1 end
+    if box.i0 < b0 then b0 = box.i0 end
+    if box.i1 > b1 then b1 = box.i1 end
+  end
+  box.j0, box.j1, box.i0, box.i1 = j0, j1, i0, i1
+  local T, Q = v.fogT, v.fogQ
+  local n = 0
+  for hj = a0, a1 do
+    local dy = hj + 0.5 - cy
+    local dy2 = dy * dy
+    local row = hj * HW + 1
+    for hi = b0, b1 do
+      local h = row + hi
+      local dx = hi + 0.5 - cx
+      local d2 = dx * dx + dy2
+      local l = 0
+      if d2 < o2 then l = (d2 <= i2 and 1 or (outer - sqrt(d2)) * inv) * HK[h] end
+      local b = HB[h]
+      if b > l then l = b end
+      local q = floor((1 - l) * 20 + 0.5)
+      local q0 = Q[h]
+      if q ~= q0 then
+        Q[h] = q
+        local t = T[h]
+        if q <= 0 then t:Hide()
+        else
+          t:SetAlpha(q * 0.05)
+          if q0 <= 0 then t:Show() end
+        end
+      end
+    end
+    n = n + b1 - b0 + 1
+  end
+  UM.lightN = n
+  return n
 end
 
 function UM.Reskin()
@@ -504,14 +1004,14 @@ function UM.Reskin()
       VDUG[k] = r >= 0 and cl:Dug(r, c) or false
     end
   end
-  findLamps(m, bR, bC)
-  -- the lit kobold burrow, when it is near
-  UM.litRoom = nil
-  for _, lm in ipairs(MN.LANDMARKS) do
-    if lm.lit and lm.r + lm.h >= bR - 1 and lm.r <= bR + SR and lm.c + lm.w >= bC - 1 and lm.c <= bC + SC then UM.litRoom = lm end
-  end
-  local n, ng, nl = 0, 0, 0
-  local glints, liqs = v.glints, v.liqs
+  -- (1.9.1) the light that does not move with the cat (when the view or the mine changed); the helmet lamp is laid over
+  -- it in UM.Light, for every half cell after a re-skin
+  lightBase(m, cl, bR, bC)
+  v.lightAll = true
+  local cj, ci = m.r - bR, m.c - bC
+  v.catDay = (m.r < 0 and 1) or (cj >= 0 and cj < SR and ci >= 0 and ci < SC and CDAY[cj * SC + ci + 1]) or 0
+  local n, ng, nl, nd = 0, 0, 0, 0
+  local glints, liqs, dripL = v.glints, v.liqs, v.drips
   -- (v2) the remembered cracks in view, by slot
   for k = 1, nWearUsed do WEAR_AT[wearUsed[k]] = nil end
   nWearUsed = 0
@@ -530,9 +1030,21 @@ function UM.Reskin()
     local id = VID[(s.j + 1) * W2 + s.i + 2]
     local changed = false
     s.id = id
-    local fa, lit = fogAt(m, r, c, s.j, s.i)
+    local fa, lit, known = fogAt(m, r, c, s.j, s.i)
+    s.lit, s.known = lit, known
     local L = r >= 0 and cl:LayerAt(r, c) or 1
-    local key, file, tc, alpha, liq, tint = UM.Look(cl, r, c, id, lit, L)
+    -- (1.9.1) the dark takes the layer's colour
+    local dark = r >= 0 and themeOf(L) or 1
+    if dark ~= s.dark then
+      s.dark = dark
+      local col = UM.DARK[dark] or UM.DARK[1]
+      local h = 2 * s.j * HW + 2 * s.i + 1
+      local T = v.fogT
+      T[h]:SetColorTexture(col[1], col[2], col[3], 1); T[h + 1]:SetColorTexture(col[1], col[2], col[3], 1)
+      T[h + HW]:SetColorTexture(col[1], col[2], col[3], 1); T[h + HW + 1]:SetColorTexture(col[1], col[2], col[3], 1)
+    end
+    -- (1.9.1) ore the cat has seen stays drawn as ore
+    local key, file, tc, alpha, liq, tint = UM.Look(cl, r, c, id, lit or known, L)
     if tint ~= s.tint then
       s.tint = tint
       if tint then s.base:SetVertexColor(tint[1], tint[2], tint[3]) else s.base:SetVertexColor(1, 1, 1) end
@@ -552,6 +1064,14 @@ function UM.Reskin()
     end
     s.liq = liq
     if liq then nl = nl + 1; liqs[nl] = s end
+    -- (1.9.1) the decor of an open cell with nothing of its own in it
+    local dk = (id == 0 and not key and r >= 1) and decoAt(cl, r, c, s.j, s.i, L) or false
+    if dk ~= s.dk then
+      s.dk = dk
+      changed = true
+      if dk then local q = DECO_TC[dk]; s.deco:SetTexCoord(q[1], q[2], q[3], q[4]); s.deco:Show() else s.deco:Hide() end
+    end
+    if dk and drips(dk) then nd = nd + 1; dripL[nd] = s end
     -- the crack stage of a block the cat has worked on: the three stages spread over its swings
     local ck
     local dmg = WEAR_AT[s.j * SC + s.i + 1]
@@ -587,18 +1107,15 @@ function UM.Reskin()
       if so then s.phase = (r * 1.7 + c * 2.3) % 6.28 end
     end
     if so then ns = ns + 1; sights[ns] = s end
-    if fa ~= s.fa then
-      s.fa = fa
-      changed = true
-      if fa <= 0 then s.fog:Hide() else s.fog:SetAlpha(fa); s.fog:Show() end
-    end
+    if fa ~= s.fa then s.fa = fa; changed = true end
     if changed then n = n + 1 end
   end
   for k = ng + 1, v.nGlints do glints[k] = nil end
   for k = ns + 1, v.nSights do sights[k] = nil end
   v.nSights = ns
   for k = nl + 1, v.nLiqs do liqs[k] = nil end
-  v.nGlints, v.nLiqs = ng, nl
+  for k = nd + 1, v.nDrips do dripL[k] = nil end
+  v.nGlints, v.nLiqs, v.nDrips = ng, nl, nd
   v.reskins = (v.reskins or 0) + 1
   v.lastReskin = n
   UM.AnchorWorld()
@@ -612,19 +1129,93 @@ function UM.TintWall(tex, L, field)
   local tint = tintOf(L)
   if v[field] == (tint or false) then return end
   v[field] = tint or false
-  if tint then tex:SetVertexColor(0.62 * tint[1], 0.6 * tint[2], 0.62 * tint[3]) else tex:SetVertexColor(0.62, 0.6, 0.62) end
+  local d = UM.WALL_DIM
+  if tint then tex:SetVertexColor(d[1] * tint[1], d[2] * tint[2], d[3] * tint[3]) else tex:SetVertexColor(d[1], d[2], d[3]) end
+end
+-- (1.9.1) the backdrop, from the camera, each frame it moves (no garbage: numbers only). Underground: the far layer at
+-- half the camera's speed, and the back wall locked to the cells (1:1: the texel under a cell never changes) with
+-- openings that show the far layer; at a layer border the next layer's far layer and wall from its top row down. On
+-- the surface: the sky's colour, the far hills at a quarter of the camera's speed and the near hills at half, both on
+-- the grass line (they move up and down with the rows). (1.9.0 slid the wall at 0.85 of the camera, and pinned the
+-- sky to the grid, re-pinned only when a new cell came into view: it slid up to 40 px with the cells and snapped back.)
+UM.WALL_PX = 512                  -- a wall file's size: its picture repeats every WALL_PX / CELL cells (12.8)
+UM.FAR_W, UM.FAR_H = 512, 256     -- a far layer's size
+UM.FAR_K = 0.5                    -- the far layer's speed (of the camera's)
+UM.FAR_DIM = 0.85                 -- the far layer's colour
+UM.WALL_DIM = { 0.72, 0.7, 0.72 } -- the back wall's colour (1.9.0: 0.62, 0.6, 0.62, with lighter art)
+UM.SKY_W, UM.SKY_H = 1024, 128    -- a surface strip's size
+UM.SKY_K = { 0.25, 0.5 }          -- the far hills' and the near hills' speeds
+UM.SKY_TOP = { 110 / 255, 168 / 255, 224 / 255 }   -- the sky's colour above the far strip (its own top colour)
+UM.SKY_ROWS = 4                   -- the rows over the grass the camera can show (CAM_MIN)
+function UM.TintFar(tex, L, field)
+  local v = UM.v
+  local tint = tintOf(L)
+  if v[field] == (tint or false) then return end
+  v[field] = tint or false
+  local d = UM.FAR_DIM
+  if tint then tex:SetVertexColor(d * tint[1], d * tint[2], d * tint[3]) else tex:SetVertexColor(d, d, d) end
+end
+function UM.PlaceBackdrop()
+  local v = UM.v
+  local camR, camC = v.camR, v.camC
+  -- the layer of the view's top row: a layer border lower in the view shows the next layer's wall and far layer from
+  -- its top row down (wall2, far2), so every row shows its own layer's (1.9.0 took the middle row's layer, so the rows
+  -- above a border showed the lower layer's wall, and the whole view switched at once)
+  local L = MN.LayerOfRow(max(0, floor(camR)))
+  local file = wallOf(L)
+  if file ~= v.wallFile then v.wall:SetTexture(ART .. file, "REPEAT", "REPEAT"); v.wallFile = file end
+  UM.TintWall(v.wall, L, "wallTint")
+  local W = UM.WALL_PX
+  local u0, v0 = (camC * CELL / W) % 1, (camR * CELL / W) % 1
+  v.wall:SetTexCoord(u0, u0 + FIELD_W / W, v0, v0 + FIELD_H / W)
+  -- the far layer: the texel under a point of the field moves at FAR_K of the camera
+  local FW, FH, K = UM.FAR_W, UM.FAR_H, UM.FAR_K
+  file = farOf(L)
+  if file ~= v.farFile then v.far:SetTexture(ART .. file, "REPEAT", "REPEAT"); v.farFile = file end
+  UM.TintFar(v.far, L, "farTint")
+  local fu, fv = (camC * CELL * K / FW) % 1, (camR * CELL * K / FH) % 1
+  v.far:SetTexCoord(fu, fu + FIELD_W / FW, fv, fv + FIELD_H / FH)
+  -- the next layer's far layer, from its top row down (UM.AnchorWorld found the border, v.nbTop)
+  local top = v.nbTop
+  if top then
+    local y = (top - camR) * CELL
+    if y < 0 then y = 0 end
+    if y < FIELD_H then
+      local h = FIELD_H - y
+      local f2 = v.far2
+      f2:ClearAllPoints(); f2:SetPoint("TOPLEFT", v.field, "TOPLEFT", 0, -y); f2:SetSize(FIELD_W, h)
+      local gu, gv = (camC * CELL * K / FW) % 1, ((camR * CELL * K + y) / FH) % 1
+      f2:SetTexCoord(gu, gu + FIELD_W / FW, gv, gv + h / FH)
+      if not v.far2On then v.far2On = true; f2:Show() end
+    elseif v.far2On then v.far2On = false; v.far2:Hide() end
+  elseif v.far2On then v.far2On = false; v.far2:Hide() end
+  -- the sky: down to the grass line (row 0's top), the strips' bottoms on it, the sky's colour above them
+  local h = -camR * CELL
+  if h > 0 then
+    local SW, SH = UM.SKY_W, UM.SKY_H
+    local gy = camR * CELL
+    for k = 1, 2 do
+      local t = k == 1 and v.skyFar or v.skyNear
+      local su = (camC * CELL * UM.SKY_K[k] / SW) % 1
+      t:ClearAllPoints(); t:SetPoint("BOTTOMLEFT", v.field, "TOPLEFT", 0, gy); t:SetSize(FIELD_W, SH)
+      t:SetTexCoord(su, su + FIELD_W / SW, 0, 1)
+    end
+    if h > SH then
+      v.skyFill:ClearAllPoints(); v.skyFill:SetPoint("TOPLEFT", v.field, "TOPLEFT", 0, 0); v.skyFill:SetSize(FIELD_W, h - SH + 1)
+    end
+    local fill = h > SH
+    if not v.skyOn then v.skyOn = true; v.skyFar:Show(); v.skyNear:Show() end
+    if fill ~= v.skyFillOn then v.skyFillOn = fill; v.skyFill:SetShown(fill) end
+  elseif v.skyOn then
+    v.skyOn, v.skyFillOn = false, false
+    v.skyFar:Hide(); v.skyNear:Hide(); v.skyFill:Hide()
+  end
 end
 -- after the view moved a whole cell, or the mine changed: what rides with the grid but is placed by cell
 function UM.AnchorWorld()
   local v = UM.v
   local bR, bC = v.baseR, v.baseC
   local grid = v.grid
-  -- the sky over the grass line
-  if bR < 0 then
-    local rows = -bR
-    v.sky:ClearAllPoints(); v.sky:SetPoint("TOPLEFT", grid, "TOPLEFT", 0, 0); v.sky:SetSize(SC * CELL, rows * CELL)
-    v.sky:SetTexCoord(0, 1, 1 - rows / 4, 1); v.sky:Show()
-  else v.sky:Hide() end
   -- the next layer's wall, from its top row down
   -- (v2, step 4) the Firelord's Seal, while its room is in view
   local seal = UM.sealRoom
@@ -639,17 +1230,27 @@ function UM.AnchorWorld()
   else
     v.sealWall:Hide(); v.firelord:Hide()
   end
-  local mid = MN.LayerOfRow(max(0, bR + 5))
+  local mid = MN.LayerOfRow(max(0, bR))   -- (the view's top row's layer, as UM.PlaceBackdrop)
   local nb = MN.Layer(mid + 1)
   local top = nb and nb.top - bR
+  local nbTop
   if nb and top > 0 and top < SR then
     local h = (SR - top) * CELL
     local file = wallOf(mid + 1)
     if v.wall2File ~= file then v.wall2:SetTexture(ART .. file, "REPEAT", "REPEAT"); v.wall2File = file end
     UM.TintWall(v.wall2, mid + 1, "wall2Tint")
+    file = farOf(mid + 1)
+    if v.far2File ~= file then v.far2:SetTexture(ART .. file, "REPEAT", "REPEAT"); v.far2File = file end
+    UM.TintFar(v.far2, mid + 1, "far2Tint")
+    nbTop = nb.top
+    -- (1.9.1) its texture position comes from the world (the grid's first column, the layer's top row), so it
+    -- stays locked to the cells as the grid moves, like the wall above it (it slid and snapped back a cell)
+    local W = UM.WALL_PX
+    local u0, v0 = (bC * CELL / W) % 1, (nb.top * CELL / W) % 1
     v.wall2:ClearAllPoints(); v.wall2:SetPoint("TOPLEFT", grid, "TOPLEFT", 0, -top * CELL); v.wall2:SetSize(SC * CELL, h)
-    v.wall2:SetTexCoord(0, SC * CELL / 256, 0, h / 256); v.wall2:Show()
+    v.wall2:SetTexCoord(u0, u0 + SC * CELL / W, v0, v0 + h / W); v.wall2:Show()
   else v.wall2:Hide() end
+  if nbTop ~= v.nbTop then v.nbTop = nbTop; v.wallR = nil end   -- (the backdrop is placed again this frame)
   -- the lamps' light
   for n = 1, UM.LAMPS_MAX do
     local g = v.lampGlows[n]
@@ -818,12 +1419,15 @@ function UM.Readout(m, r, c, lit)
     if r < 0 then
       local camp = UM.CampReadout and UM.CampReadout(r, c)
       if camp then return camp end
-      if c == MN.CAMP_COL then return "Your camp. Go to camp brings your cat here." end
+      if c == MN.CAMP_COL then return "Your camp, by the mine mouth." end
       if c == UM.SIGN_COL then return "The Fargodeep Claim's signpost, by the mine mouth." end
       if c == MN.MOUTH_COL or c == MN.MOUTH_COL + 1 then return "The mine mouth. Your cat's tunnels start below it." end
       return "The grass above the mine."
     end
-    if d.kind == "air" and not cl:Ladder(r, c) and not cl:Item(r, c) then return "Open tunnel. Click to walk here." end
+    if d.kind == "air" and not cl:Ladder(r, c) and not cl:Item(r, c) then
+      if UM.FIXED_LAMP[r * 2097152 + (c + 1048576)] then return "A candle the kobolds left burning. Click to walk here." end
+      return "Open tunnel. Click to walk here."
+    end
     return name or d.name
   end
   local hits = MN.Hits(MN.BlockH(id, r, L), m:Power(L))
@@ -857,7 +1461,7 @@ local function slotAt(v, r, c)
   if j < 0 or j >= SR or i < 0 or i >= SC then return nil end
   return v.slots[j * SC + i + 1]
 end
-UM.UNSEEN = "Not seen yet. Dig toward it or light it with a lamp to see what is there."
+UM.UNSEEN = "Not seen yet. Your helmet lamp lights the rock near you, and lamps you place stay lit."
 function UM.UpdateHover(force)
   local v = UM.v
   local m = v.m
@@ -880,8 +1484,8 @@ function UM.UpdateHover(force)
   -- the readout changes with the cell, its damage and its light (worked out again only then)
   local s = slotAt(v, r, c)
   local fa = s and s.fa or 1
-  -- (v2, step 6) ore that glints by ore sight reads as it is
-  local lit = fa <= 0.3 or (s and s.sightOn) or false
+  -- (v2, step 6) ore that glints by ore sight reads as it is; (1.9.1) so does ore the cat has seen
+  local lit = (s and (s.lit or s.known or s.sightOn)) or false
   local dmg = m:DamageAt(r, c)
   if moved or force or dmg ~= v.hoverDmg or lit ~= v.hoverLit or fa ~= v.hoverFa then
     v.hoverDmg, v.hoverLit, v.hoverFa = dmg, lit, fa
@@ -973,17 +1577,13 @@ function UM.Render(e)
     v.fR, v.fC = fR, fC
     v.grid:SetPoint("TOPLEFT", v.field, "TOPLEFT", -fC * CELL, fR * CELL)
   end
-  -- the back wall slides at 0.85 of the camera
   if v.camR ~= v.wallR or v.camC ~= v.wallC then
     v.wallR, v.wallC = v.camR, v.camC
-    local L = MN.LayerOfRow(max(0, floor(v.camR + 5)))
-    local file = wallOf(L)
-    if file ~= v.wallFile then v.wall:SetTexture(ART .. file, "REPEAT", "REPEAT"); v.wallFile = file end
-    UM.TintWall(v.wall, L, "wallTint")
-    local u0 = (v.camC * CELL * 0.85 / 256) % 1
-    local v0 = (v.camR * CELL * 0.85 / 256) % 1
-    v.wall:SetTexCoord(u0, u0 + FIELD_W / 256, v0, v0 + FIELD_H / 256)
+    UM.PlaceBackdrop()
   end
+  -- (1.9.1) the helmet lamp's light, where the cat is now (no lag behind it mid-step)
+  UM.Light(v, rowF, colF, v.lightAll)
+  v.lightAll = nil
   v.t = (v.t or 0) + e
   local t = v.t
   UM.RenderCat(m, e, rowF, colF)
@@ -1005,6 +1605,15 @@ function UM.Render(e)
       local s = v.liqs[i]
       local q = LIQ_TC[s.liq + v.liqF]
       s.base:SetTexCoord(q[1], q[2], q[3], q[4])
+    end
+  end
+  -- (1.9.1) now and then a drop falls from a dripping ceiling of the Deadmines in the light
+  if v.nDrips > 0 then
+    v.dripT = v.dripT + e
+    if v.dripT >= UM.DRIP_GAP then
+      v.dripT = 0
+      local s = v.drips[random(1, v.nDrips)]
+      if s.fa <= 0.45 then v.P:Emit(s.x + 8 + random() * 24, -s.y + 24, 1, "drip") end
     end
   end
   -- the struck block's little shake
@@ -1074,7 +1683,8 @@ function UM.RenderCat(m, e, rowF, colF)
   local lr = UM.lr or m:LightRadius()
   local gs = (lr * 2 + 2.2) * CELL
   local t = v.t or 0
-  local flick = 0.3 + 0.04 * sin(t * 13) * sin(t * 5.3)
+  -- (1.9.1) it fades out in daylight
+  local flick = (0.3 + 0.04 * sin(t * 13) * sin(t * 5.3)) * (1 - (v.catDay or 0))
   v.lightGlow:ClearAllPoints(); v.lightGlow:SetPoint("CENTER", v.grid, "TOPLEFT", x, -(yb - CELL / 2))
   if gs ~= v.glowSize then v.glowSize = gs; v.lightGlow:SetSize(gs, gs) end
   v.lightGlow:SetAlpha(flick)
@@ -1238,7 +1848,21 @@ ON.place = function(v, m, ev)
 end
 ON.pickup = function(v, m, ev) v.dirty = true; v.panelDirty = true end
 ON.cant = function(v, m, ev) UM.Float("Your cat can't dig that.", ev.r, ev.c, GREY) end
-ON.cantplace = function(v, m, ev) UM.Float(CANT_PLACE[ev.a] or CANT_PLACE.outside, ev.r, ev.c, GREY) end
+ON.cantplace = function(v, m, ev)
+  if ev.a == "noladders" then UM.Float(UM.NoLaddersText(), ev.r, ev.c, WHITE); return end
+  UM.Float(CANT_PLACE[ev.a] or CANT_PLACE.outside, ev.r, ev.c, GREY)
+end
+-- (1.9.1, M7) the cat made ladders by itself (MineClimb.lua), or has none and nothing to make them from
+ON.laddermade = function(v, m, ev)
+  local k = MN.LadderKind(TCF)
+  UM.Float(string.format("+%s %s (%s %s)", TCF.Commas(ev.a or 0), k.plural, TCF.Commas(ev.b or 0), k.matName), m.r - 1, m.c, GREEN)
+  v.panelDirty = true
+end
+ON.noladders = function(v, m, ev) UM.Float(UM.NoLaddersText(), m.r - 1, m.c, WHITE); v.panelDirty = true end
+-- (short: a float is one line for a second; the hint line under the playfield says what to do, UI_MineClimb.lua)
+function UM.NoLaddersText()
+  return "Out of ladders and " .. MN.LadderKind(TCF).noun
+end
 ON.far = function(v, m, ev) UM.Float(CANT_PLACE.far, ev.r, ev.c, GREY) end
 ON.nopath = function(v, m, ev) UM.Float("Your cat can't get there yet.", ev.r, ev.c, GREY) end
 ON.holdmax = function(v, m, ev) UM.Float("12 blocks a press. Press again to go on.", m.r, m.c, WHITE) end
@@ -1262,6 +1886,8 @@ function UM.Attach(m)
   UM.Unshake()
   for _, s in ipairs(v.slots) do s.key = -1; s.fa = -1; s.gl = nil; s.ck = nil end
   v.baseR, v.baseC, v.catCell, v.fR, v.fC, v.wallR, v.wallC = nil, nil, nil, nil, nil, nil, nil
+  v.skyOn, v.skyFillOn, v.far2On, v.nbTop = nil, nil, nil, nil
+  v.skyFar:Hide(); v.skyNear:Hide(); v.skyFill:Hide(); v.far2:Hide()
   v.lookR, v.lookC, v.snap = 0, 0, true
   v.face, v.pickFace = 1, nil
   if m then
@@ -1312,7 +1938,7 @@ function UM.OnUpdate(view, e)
   if e < 0 then e = 0 elseif e > UM.MAX_STEP then e = UM.MAX_STEP end
   local m = TCF:Miner()
   if m ~= v.m then UM.Attach(m)
-  elseif v.lookClass ~= TCF.db.class then UM.ApplyLook(); v.panelDirty = true end
+  elseif v.lookClass ~= TCF.db.class then UM.ApplyLook(); v.panelDirty = true; v.dirty = true end   -- ((1.9.1, M7) and its ladders)
   -- a release missed outside the playfield never leaves the cat swinging
   if v.pressed and IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then UM.Lift() end
   m:Step(e)
@@ -1399,4 +2025,13 @@ function UM.Layout(view, mode, k)
   end
   if UM.LayoutPanel then UM.LayoutPanel(compact) end
   v.panelDirty = true
+end
+
+---------------------------------------------------------------- test mode boosts (TestTools.lua)
+-- (1.9.1) the light's memory as a /reload leaves it: only what the dug cells and the lamps work out
+if TCF.RegisterTestBoost then
+  TCF.RegisterTestBoost("Mine", "mineseenforget", "Mine: forget what was seen this session (as after a reload)", function(self)
+    UM.seen, UM.nSeen = {}, 0
+    if UM.v then UM.v.dirty = true end
+  end)
 end

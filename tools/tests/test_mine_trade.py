@@ -4,7 +4,7 @@
 #   - selling: seconds of the selling cat's income (before Renown) through one EarnGold, so Renown counts once;
 #     a floor for a cat with no income; bars and goods at 1.25 times what went in; Keep N; Sell leftovers keeps
 #     what the camp, quests, Commissions and work orders ask for (and what makes it), lamps and Keep amounts
-#   - the daily delivery quests (Stonemason's Order, Kiln Day, Smelter's Shift, Deep Haul): offered only once
+#   - the daily delivery quests (Stonemason's Order, Kiln Day, Furnace Shift, Deep Haul): offered only once
 #     the account has the station or layer; progress is what the cat holds; claiming takes the goods; the
 #     payout at the reset never takes goods; the weekly Claim Foreman crate, in the weekly pool's shape
 #   - Weekly Commissions: the optional Building materials part, +1 Seal and 25% more TapCoins (with the
@@ -14,7 +14,7 @@
 #     pays nothing again), and nothing per block or sale; one achievement per layer, paying nothing more
 #   - the Leaderboard's deepest row and blocks dug: sent after the Tycoon numbers, read by this version, and
 #     older clients still read the rest; the two boards
-#   - the Bag's sale card and Sell leftovers, the Commission window's Building materials panel
+#   - (1.9.1) the Bag's Sell at Gilly's (a row opens her Sell page), the Commission window's Building materials panel
 #   - the test boosts and resets; plain player text
 import os, re, subprocess
 
@@ -212,7 +212,7 @@ def check(seed, load_addon):
       local Q = T.QUEST_TEMPLATES
       local daily = {}
       for _, t in ipairs(Q.daily) do daily[t[1]] = t end
-      for _, nm in ipairs({ "Stonemason's Order", "Kiln Day", "Smelter's Shift", "Deep Haul" }) do
+      for _, nm in ipairs({ "Stonemason's Order", "Kiln Day", "Furnace Shift", "Deep Haul" }) do
         ck(daily[nm] and T.QUEST_DELIVERY[daily[nm][3]], "the daily delivery quest " .. nm)
       end
       local fore
@@ -226,7 +226,7 @@ def check(seed, load_addon):
         for _, q in ipairs(db.quests.daily) do ck(not T.QUEST_DELIVERY[q.counter], "no mine quest before the camp: " .. q.name) end
       end
       sv.camp.mason, sv.camp.kiln, sv.camp.smelter = 1, 1, 1
-      ck(not T:QuestCounterOpen("mineBars"), "Smelter's Shift waits for ore that was dug")
+      ck(not T:QuestCounterOpen("mineBars"), "Furnace Shift waits for ore that was dug")
       sv.stats.blocks = 5
       ck(T:QuestCounterOpen("mineCut") and T:QuestCounterOpen("mineKiln") and T:QuestCounterOpen("mineBars"), "the stations open their quests")
       ck(not T:QuestCounterOpen("mineHaul") and not T:QuestCounterOpen("mineCrate"), "Deep Haul and the crate wait for the Copper Seams")
@@ -258,13 +258,23 @@ def check(seed, load_addon):
         "Kiln Day is set up when it is made, with its real amount: " .. k.desc)
       T:QuestProgress(k)
       ck(k.deliver[1][1] == "mn_brick" or k.deliver[1][1] == "mn_glass" or k.deliver[1][1] == "mn_candle", "Kiln Day: Bricks, Glass or Kobold Candles")
-      for _, t in ipairs({ daily["Kiln Day"], daily["Smelter's Shift"] }) do
+      for _, t in ipairs({ daily["Kiln Day"], daily["Furnace Shift"] }) do
         ck(not t[2]:find("%s", 1, true), "a template whose goal is not the amount has no number: " .. t[2])
       end
-      local b = mk("Smelter's Shift")
-      ck(b.deliver and b.desc:find(T.Commas(b.deliver[1][2]) .. " ", 1, true), "Smelter's Shift names its real amount when it is made: " .. b.desc)
+      local b = mk("Furnace Shift")
+      ck(b.deliver and b.desc:find(T.Commas(b.deliver[1][2]) .. " ", 1, true), "Furnace Shift names its real amount when it is made: " .. b.desc)
       T:QuestProgress(b)
-      ck(b.deliver[1][1] == "mn_bar_copper" or b.deliver[1][1] == "mn_bar_tin" or b.deliver[1][1] == "mn_bar_bronze", "Smelter's Shift: bars of a tier reached: " .. b.deliver[1][1])
+      ck(b.deliver[1][1] == "mn_bar_copper" or b.deliver[1][1] == "mn_bar_tin" or b.deliver[1][1] == "mn_bar_bronze", "Furnace Shift: bars of a tier reached: " .. b.deliver[1][1])
+      -- (1.9.1, M5) a saved Smelter's Shift from 1.9.0 is Furnace Shift after the update, with its progress
+      do
+        local old = mk("Furnace Shift")
+        old.name = "Smelter's Shift"
+        local keep = db.quests.daily[1]
+        db.quests.daily[1] = old
+        T:EnsureQuests()
+        ck(db.quests.daily[1] == old and old.name == "Furnace Shift" and old.counter == "mineBars", "a saved Smelter's Shift is renamed Furnace Shift: " .. tostring(db.quests.daily[1].name))
+        db.quests.daily[1] = keep
+      end
       local h = mk("Deep Haul")
       T:QuestProgress(h)
       ck(h.deliver[1][1] == "mn_coarse", "Deep Haul: the deepest layer's stone (the Deadmines: Coarse Stone): " .. h.deliver[1][1])
@@ -303,7 +313,7 @@ def check(seed, load_addon):
         local c = T:MineCrate()
         ck(c[2][1] == "mn_bar_iron" and c[3][1] == MN.LAYER_GEM[4] and c[1][2] == 180 + 90 * 4, "its crate is Silver Stream's: " .. c[1][2] .. " " .. c[2][1] .. ", " .. c[3][1])
         local bars = T:MineBarsReached()
-        ck(bars[#bars] == "mn_bar_gold" or bars[#bars] == "mn_bar_steel" or bars[#bars] == "mn_bar_iron", "Smelter's Shift asks no deeper bars: " .. tostring(bars[#bars]))
+        ck(bars[#bars] == "mn_bar_gold" or bars[#bars] == "mn_bar_steel" or bars[#bars] == "mn_bar_iron", "Furnace Shift asks no deeper bars: " .. tostring(bars[#bars]))
         for _, b in ipairs(bars) do ck(b ~= "mn_bar_thorium" and b ~= "mn_bar_sulfuron" and b ~= "mn_bar_elementium", "no " .. b .. " for the Miner's Pick") end
         local q = { counter = "mineHaul", tier = 1, goal = 60 }
         T.QUEST_DELIVERY.mineHaul.setup(T, q)
@@ -608,19 +618,31 @@ def check(seed, load_addon):
       local mb = bf.mineBag
       local row
       for _, rw in ipairs(mb.rows) do if rw:IsShown() and rw.key == "mn_heavy" then row = rw end end
-      ck(row and row:GetScript("OnMouseUp"), "a row opens its sale card")
+      ck(row and row:GetScript("OnMouseUp"), "a row sells at Gilly's")
+      ck((mb.left:GetText() or "") == "Sell at Gilly's", "the Bag's button: Sell at Gilly's")
+      -- (1.9.1) a click on a row opens the mine with the cat at Gilly's stall, her Sell page showing that good
+      local m0 = T:Miner()
+      m0:Teleport(30, m0.c)
       if row then row:GetScript("OnMouseUp")(row, "LeftButton") end
-      local sc = bf.mineSell
-      ck(sc and sc:IsShown() and (sc.title:GetText() or ""):find("Heavy Stone", 1, true), "the sale card")
-      sc.more.scripts.OnClick(sc.more)
+      local U = T.UI.MINE
+      local v = U.v
+      ck(v and v:IsOpen() and v.gillyShown and v.gilly.tab == "sell" and v.gilly.focus == "mn_heavy", "the mine opens on Gilly's Sell page")
+      ck(m0.r == MN.SURFACE and m0.sv.face and m0.sv.face[1] == 30, "the cat is up top, the face noted first")
+      local grow
+      for _, rw in ipairs(v.gilly.rows) do if rw:IsShown() and rw.key == "mn_heavy" then grow = rw end end
+      ck(grow and grow.hl:IsShown(), "the good is marked")
+      grow.more.scripts.OnClick(grow.more)
       ck(T:MineKeep("mn_heavy") == 5, "+ steps the Keep amount")
-      ck((sc.sell:GetText() or "") == "Sell 7", "it sells all but the Keep: " .. tostring(sc.sell:GetText()))
-      sc.sell.scripts.OnClick(sc.sell)
-      ck(s.mats.mn_heavy == 5 and not sc:IsShown(), "sold, and the card closes")
-      mb.left.scripts.OnClick(mb.left)
-      ck(sc:IsShown() and (sc.title:GetText() or "") == "Sell leftovers", "Sell leftovers opens the card")
-      sc.sell.scripts.OnClick(sc.sell)
-      ck((s.mats.mn_flint or 0) == 0, "and sells the leftovers")
+      ck((grow.sell:GetText() or "") == "Sell 7", "it sells all but the Keep: " .. tostring(grow.sell:GetText()))
+      grow.sell.scripts.OnClick(grow.sell)
+      ck(s.mats.mn_heavy == 5, "sold")
+      v.gilly.allBtn.scripts.OnClick(v.gilly.allBtn)
+      ck((s.mats.mn_flint or 0) == 0, "Sell all sells the leftovers")
+      v:Close()
+      win:SelectTab(win.TAB_PROFESSIONS)
+      bf:Show()
+      win.bagTab = "mine"
+      win:Refresh()
       bf:Hide()
       -- the Commission window shows the Building materials
       T:ToggleCommissions()
@@ -643,4 +665,4 @@ def check(seed, load_addon):
         for w in ("geode", "stamina", "energy", "oil ", "banking", "mini-game", "timer"):
             for s in re.findall(r'"((?:[^"\\]|\\.)*)"', text.lower()):
                 assert w not in s, name + ": " + w + " in " + s
-    print("mine trade (sale math and Renown once, the floor, Keep N, Sell leftovers, the delivery quests and the crate, the Commission part, work orders, layer TapCoins once, achievements, the Leaderboard old and new, the sale card and panels): all checks passed")
+    print("mine trade (sale math and Renown once, the floor, Keep N, Sell leftovers, the delivery quests and the crate, the Commission part, work orders, layer TapCoins once, achievements, the Leaderboard old and new, Sell at Gilly's and panels): all checks passed")
