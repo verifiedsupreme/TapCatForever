@@ -8,7 +8,8 @@
 #     costs, Deeper never past the deepest layer reached, the layer the player picks, Take the haul into the Bag, the tally,
 #     a clock that goes back, 24 hours at most, one cartload a day however often the haul is taken (and the test New day),
 #     the selling ceiling (what a minute of their haul sells for, and with the cat's own worst minute under by-hand gathering)
-#   - away: one chat line on login for what they dug and hauled; nothing when no time passed
+#   - away: their work at login goes on the welcome back card (WelcomeBack.lua, the "minediggers" row), a notice only
+#     when the window is open; nothing when no time passed
 #   - the save: junk repaired, a 1.9.0 save loads clean (no diggers, everything kept, the Mason's Bench finished with its gold)
 #   - on screen: the cart by Gilly's stall (the heap while it holds goods), its readout and click; her Your diggers page
 #     (crew, rate, cart, Take the haul, the layer, the four upgrades with their Trade Gold, the tally), before the Clay Furnace
@@ -282,18 +283,59 @@ def check(seed, load_addon):
       sv.up.pick, sv.up.whet = 1, 0
       d.n, d.speed = 1, 0
 
-      ------------------------------------------------ 6. away: one chat line on login
+      ------------------------------------------------ 6. away: on the welcome back card at login (1.9.1 merge)
       for i = #printed, 1, -1 do printed[i] = nil end
+      local winWas = T.window and T.window:IsShown()
+      if T.window then T.window:Hide() end
+      T.db.away = nil
       sv.dig.layer, sv.dig.cart = 2, 0
+      sv.dig.last, sv.dig.dayT, sv.dig.dayW = now - 5 * 3600, nil, 0
+      local had = MN.DigHaulCount(sv)
+      T:ProfessionsTick(true)
+      local hauled = MN.DigHaulCount(sv) - had
+      local row = T.db.away and T.db.away.rows and T.db.away.rows.minediggers
+      local text = row and T.AwayRowText(row)
+      ck(row and row.title == "Your diggers" and row.open == "mine" and row.icon == "Trade_Mining", "the card's row: its title, icon and button")
+      ck(text and text:find("^Your diggers brought up [%d,]+ ") and text:find("They dug [%d,]+ blocks in the Copper Seams, and their cart is full%.$")
+        and T.AwayDetailLines(text) <= 3, "the card's row, three lines at most: " .. tostring(text))
+      local sum = 0
+      for _, p2 in ipairs(row and row.parts or {}) do sum = sum + p2.n end
+      ck(hauled > 0 and sum == hauled and #(row and row.parts or {}) <= T.DIG_AWAY_PARTS + 1, "its goods add up to the haul: " .. sum .. " of " .. hauled)
+      for _, p2 in ipairs(printed) do ck(not p2:lower():find("your diggers", 1, true), "nothing in chat or on screen at login: " .. p2) end
+      ck(not (_shown and #_shown > 0 and tostring(_shown[#_shown]):find("diggers", 1, true)), "no notice at login")
+      say("card", text)
+      -- no time passed: the row stays as it was
+      T:ProfessionsTick(true)
+      ck(T.AwayRowText(T.db.away.rows.minediggers) == text, "nothing more when no time passed")
+      -- a second stretch adds up: the blocks and the goods
+      local b1 = row.digBlocks
+      T:MineDigTake()
+      sv.dig.last, sv.dig.dayT, sv.dig.dayW = now - 2 * 3600, nil, 0
+      T:ProfessionsTick(true)
+      ck(row.digBlocks > b1 and T.AwayRowText(row):find("They dug [%d,]+ blocks", 1) and #row.lines == 1, "a second login adds to the row: " .. T.AwayRowText(row))
+      -- the day's cartload dug: when they dig again
+      T:MineDigTake()
+      sv.dig.last, sv.dig.dayT, sv.dig.dayW, sv.dig.load = now - 3600, now - 3 * 3600, MN.DigCartSecs(sv) - 600, 0
+      T:ProfessionsTick(true)
+      ck(T.AwayRowText(row):find("and rest for about 21 hours%.$"), "the day's cartload on the card: " .. T.AwayRowText(row))
+      say("card", T.AwayRowText(row))
+      -- the window open: one notice instead
+      T.db.away = nil
+      T:MineDigTake()
+      if not T.window then T:CreateWindow() end
+      T.window:Show()
+      for i = #printed, 1, -1 do printed[i] = nil end
       sv.dig.last, sv.dig.dayT, sv.dig.dayW = now - 5 * 3600, nil, 0
       T:ProfessionsTick(true)
       local line
       for _, p2 in ipairs(printed) do if p2:find("While you were away your diggers", 1, true) then line = p2 end end
-      ck(line and line:find("Copper Seams", 1, true) and line:find("Their cart is full", 1, true), "the login line: " .. tostring(line))
-      say("chat", line)
+      ck(line and line:find("Copper Seams", 1, true) and line:find("Their cart is full", 1, true), "the window open: one notice: " .. tostring(line))
+      ck(not (T.db.away and T.db.away.rows and T.db.away.rows.minediggers), "and no row on the card")
+      say("notice", line)
       for i = #printed, 1, -1 do printed[i] = nil end
       T:ProfessionsTick(true)
       for _, p2 in ipairs(printed) do ck(not p2:find("While you were away your diggers", 1, true), "no line when no time passed") end
+      if not winWas then T.window:Hide() end
       say("chat", MN.DigAwayText(sv, 1, 1))
       -- the day's cartload dug but the cart not full: the line says when they dig again
       sv.dig.dayT, sv.dig.dayW, sv.dig.load = now - 3600, MN.DigCartSecs(sv), 0

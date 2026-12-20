@@ -397,18 +397,62 @@ function TCF:MineDigTake()
   return n, kinds
 end
 
----------------------------------------------------------------- while you were away: one chat line on login
+---------------------------------------------------------------- while you were away: the welcome back card
+-- (1.9.1 merge) At login their work goes on the welcome back card (WelcomeBack.lua's TCF:AwayAdd, the "minediggers" row),
+-- shown the first time the window opens: "Your diggers brought up 820 Rough Stone, 410 Copper Ore and 136 other goods.
+-- They dug 1,234 blocks in the Copper Seams, and their cart is full." Their goods are in their cart, not
+-- in a cat's mats, so no part needs a key. With the window open it is one notice instead, MN.DigAwayText:
 -- "While you were away your diggers dug 1,234 blocks in the Silver Stream and hauled 1,520 goods to their cart."
+-- the cart's state in one sentence, or nil: full, or the day's cartload dug
+function MN.DigCartLine(sv)
+  if MN.DigCartFull(sv) then return "Their cart is full: take the haul at Gilly's and they dig on." end
+  local left, rest = MN.DigDayLeft(sv)
+  if left <= 0 and rest > 0 then return string.format("That is today's cartload: they dig again in about %s.", MN.DurText(rest)) end
+  return nil
+end
 function MN.DigAwayText(sv, blocks, goods)
   local where = MN.WhereName and MN.WhereName(MN.DigLayer(sv)) or ""
   local t = string.format("While you were away your diggers dug %s %s in %s and hauled %s goods to their cart at Gilly's stall.",
     TCF.Commas(floor(blocks + 0.5)), floor(blocks + 0.5) == 1 and "block" or "blocks", where, TCF.Commas(goods))
-  if MN.DigCartFull(sv) then t = t .. " Their cart is full: take the haul at Gilly's and they dig on."
-  else
-    local left, rest = MN.DigDayLeft(sv)
-    if left <= 0 and rest > 0 then t = t .. string.format(" That is today's cartload: they dig again in about %s.", MN.DurText(rest)) end
-  end
+  local cart = MN.DigCartLine(sv)
+  if cart then t = t .. " " .. cart end
   return t
+end
+-- puts their work since `before` (a copy of the cart's haul) on the welcome back card; false while the window is open
+TCF.DIG_AWAY_PARTS = 3   -- goods named on the card at most (with more kinds: one fewer, and "N other goods")
+function TCF:MineDigAwayAdd(sv, before, blocks, goods)
+  if not self.AwayAdd then return false end
+  local d = sv.dig
+  local got = {}
+  for k, v in pairs(d.haul) do
+    local n = floor((tonumber(v) or 0) - (before[k] or 0) + 0.5)
+    if n > 0 then got[#got + 1] = { k = k, n = n } end
+  end
+  table.sort(got, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.k < b.k end)
+  local parts, rest = {}, 0
+  local named = #got > TCF.DIG_AWAY_PARTS and TCF.DIG_AWAY_PARTS - 1 or #got
+  for i, g in ipairs(got) do
+    if i <= named then parts[#parts + 1] = { n = g.n, one = MN.MatName(g.k, 1), many = MN.MatName(g.k, 2) }
+    else rest = rest + g.n end
+  end
+  if rest > 0 then parts[#parts + 1] = { n = rest, one = "other good", many = "other goods" } end
+  if #parts == 0 then parts[1] = { n = goods or 0, one = "good", many = "goods" } end
+  if not self:AwayAdd("minediggers", { title = "Your diggers", icon = "Trade_Mining", open = "mine",
+      lead = "Your diggers brought up " }, parts) then return false end
+  -- the blocks add up over the stretch; the layer and the cart say how things stand now
+  local r = self.db.away and self.db.away.rows and self.db.away.rows.minediggers
+  if r then
+    r.digBlocks = (tonumber(r.digBlocks) or 0) + (blocks or 0)
+    local nb = floor(r.digBlocks + 0.5)
+    -- (short, so the row keeps to three lines: "They dug 711 blocks in the Topsoil, and their cart is full.")
+    local t = string.format("They dug %s %s in %s", TCF.Commas(nb), nb == 1 and "block" or "blocks", MN.WhereName(MN.DigLayer(sv)))
+    local left, rest = MN.DigDayLeft(sv)
+    if MN.DigCartFull(sv) then t = t .. ", and their cart is full."
+    elseif left <= 0 and rest > 0 then t = t .. string.format(" and rest for about %s.", MN.DurText(rest))
+    else t = t .. "." end
+    r.lines = { t }
+  end
+  return true
 end
 TCF.DIG_TICK_EVERY = 5
 local tick0 = TCF.ProfessionsTick
@@ -421,8 +465,15 @@ if tick0 then
       local d = sv.dig
       local now = TCF.ProfNow()
       local away = d.last and (now - d.last) or 0
+      local before = {}
+      if type(d.haul) == "table" then for k, v in pairs(d.haul) do before[k] = tonumber(v) or 0 end end
       local ok, blocks, goods = pcall(self.MineDiggersUpdate, self, now)
-      if ok and away > 60 and (blocks or 0) >= 1 and self.Print then self:Print(MN.DigAwayText(self:MineState(), blocks, goods)) end
+      if ok and away > 60 and (blocks or 0) >= 1 then
+        -- (1.9.1 merge) on the welcome back card; a notice only when the window is already open
+        local sv2 = self:MineState()
+        local okAdd, added = pcall(self.MineDigAwayAdd, self, sv2, before, blocks, goods)
+        if not (okAdd and added) and self.Print then self:Print(MN.DigAwayText(sv2, blocks, goods), true) end
+      end
       self.digTickT = 0
       return
     end

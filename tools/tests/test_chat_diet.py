@@ -4,9 +4,9 @@
 # The "Notices in chat" setting copies every notice into chat as before.
 #
 # A normal hour is played here (a cat in its 20s: Adventure on Auto-advance with about 1.8 key presses a
-# second, mining helpers, two 15-minute expeditions sent and claimed, junk sold, a chest opened, the
-# window opened a few times) and chat must stay near silent: at most a handful of lines, and none of them
-# a notice. hour() is also used to count the old chat lines for the notes (notes/1.9.1/qol.md).
+# second, mining helpers, the mine's hired diggers (1.9.1), two 15-minute expeditions sent and claimed, junk sold, a chest opened, the
+# window opened a few times) and chat must stay silent: no lines at all (it allowed a handful before the
+# 1.9.1 merges; the hour has none). hour() is also used to count the old chat lines for the notes (notes/1.9.1/qol.md).
 # Run on its own:  python3 tools/tests/test_chat_diet.py [seed]
 import os, sys, re
 
@@ -23,6 +23,20 @@ HOUR = r'''
   for i = 1, 2 do local st = ps.ops[fam][i]; if st then st.n = math.max(st.n or 0, 10); st.mgr = true end end
   -- the other cats a little along too, for the expedition
   for _, c in ipairs({ "WARRIOR", "ROGUE" }) do local d = T:CD(c); d.level = math.max(d.level or 1, 22) end
+  -- (1.9.1 merge) the mine's hired diggers at work all hour, on the hour's own clock (their cart takes 2 hours to fill)
+  local clock0 = T.ProfNow
+  local base = time() - _clock
+  T.ProfNow = function() return base + _clock end
+  local tm = T.db.ui.testMode
+  T.db.ui.testMode = true
+  T:TestBoost("minecampall")
+  T:TestBoost("minediggersall")
+  T.db.ui.testMode = tm
+  local dig = T:MineState().dig
+  dig.last, dig.dayT, dig.dayW, dig.load = T.ProfNow(), nil, 0, 0
+  local blocks0 = dig.blocks
+  -- (the boosts' own replies are not the hour's)
+  out.chat0, out.notes0, out.shown0 = #_chat, _notes and #_notes or 0, _shown and #_shown or 0
   T:AdvStart()
   local kb = TapCatForeverKeyListener
   local acc = 0
@@ -67,6 +81,8 @@ HOUR = r'''
   if _notes then for i = out.notes0 + 1, #_notes do out.notes[#out.notes + 1] = _notes[i] end end
   out.shown = {}
   if _shown then for i = out.shown0 + 1, #_shown do out.shown[#out.shown + 1] = _shown[i] end end
+  out.digBlocks = dig.blocks - blocks0
+  T.ProfNow = clock0
   T:AdvRetreat()
   return out
 '''
@@ -75,6 +91,7 @@ def hour(lua):
     """Plays one normal hour; returns (chat lines, notices, notices shown on screen)."""
     r = lua.execute(HOUR)
     lst = lambda t: [t[k] for k in range(1, len(t) + 1)] if t else []
+    hour.digBlocks = r.digBlocks
     return lst(r.chat), lst(r.notes), lst(r.shown)
 
 def kind(line):
@@ -93,7 +110,9 @@ def check(seed, load_addon):
     lua.execute("_seed = %d; math.randomseed(_seed)" % seed)
     # 1. an ordinary player (chat setting off, as it starts): a normal hour is near silent in chat
     chat, notes, shown = hour(lua)
-    ck(len(chat) <= 3, "at most a handful of chat lines in a normal hour, got %d: %r" % (len(chat), chat[:6]))
+    ck(len(chat) == 0, "no chat lines in a normal hour, got %d: %r" % (len(chat), chat[:6]))
+    ck(hour.digBlocks > 100, "the mine's diggers worked all hour: %.0f blocks" % hour.digBlocks)
+    ck(not any("digger" in n.lower() for n in notes), "and said nothing: %r" % [n for n in notes if "digger" in n.lower()])
     ck(len(notes) > 10, "the hour had things to say (%d notices)" % len(notes))
     ck(len(shown) <= 60, "notices on screen stay few: %d in the hour" % len(shown))
     for line in notes:
@@ -199,9 +218,9 @@ def check(seed, load_addon):
                 direct.append("%s:%d" % (fn, src[:m.start()].count("\n") + 1))
     ck(direct == ["Core.lua:%d" % (open(os.path.join(root, "Core.lua"), encoding="utf-8").read().split("\n").index(
         "  DEFAULT_CHAT_FRAME:AddMessage(TCF.CHAT_PREFIX .. tostring(msg))") + 1)], "only TCF:Chat writes to chat: %r" % direct)
-    print("chat diet section (a normal hour: %d chat lines, %d notices, %d on screen; the setting copies notices to chat; "
+    print("chat diet section (a normal hour: %d chat lines, %d notices, %d on screen, the mine's diggers %d blocks; the setting copies notices to chat; "
           "slash replies, /tcf log and errors stay in chat; places under the window, over the cat, at the top; three at a time; "
-          "a chest's notice and the Treasure Bag glow; only TCF:Chat writes to chat): all checks passed" % (len(chat), len(notes), len(shown)))
+          "a chest's notice and the Treasure Bag glow; only TCF:Chat writes to chat): all checks passed" % (len(chat), len(notes), len(shown), hour.digBlocks))
 
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))

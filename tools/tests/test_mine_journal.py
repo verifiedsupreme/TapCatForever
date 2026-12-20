@@ -368,7 +368,7 @@ def check(seed, load_addon):
       m:Teleport(tr + 1, 3)
       sv.journal.found[MN.CurioKey(11, 1, 1, 0)] = "MAGE|470|11|1"
       local l1, l2, l3 = MN.WelcomeLines(T, sv, m)
-      ck(l1 == string.format("Welcome back. Your Mage cat is in Deep 4 (the Earthen Halls), at row %s.", T.Commas(m.r)), "where the cat is: " .. l1)
+      ck(l1 == string.format("Your Mage cat is in Deep 4 (the Earthen Halls), at row %s.", T.Commas(m.r)), "where the cat is: " .. l1)
       ck(l2 and l2:find("^Next: the Rift Pick%. [%d,]+ Elemental Bars to go%.$"), "the next pick and what is left: " .. tostring(l2))
       ck(l3 == "3 Fossils left in the Crystal Hollows set.", "the set nearest done: " .. tostring(l3))
       say("welcome", l1); say("welcome", l2); say("welcome", l3)
@@ -377,7 +377,7 @@ def check(seed, load_addon):
       say("welcome", l3b)
       m:Teleport(-1, 0)
       local l1b = MN.WelcomeLines(T, sv, m)
-      ck(l1b == "Welcome back. Your Mage cat is at the camp by the mine mouth.", l1b)
+      ck(l1b == "Your Mage cat is at the camp by the mine mouth.", l1b)
 
       ------------------------------------------------ 10. on screen
       T.db.mine = MN.SaveDefaults(SEEDVAL); T:MineForget()

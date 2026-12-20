@@ -729,10 +729,10 @@ function MN.WelcomeLines(T, sv, m)
   local c = m and m.c or (sv.pos and sv.pos[2]) or 0
   local l1
   if r < 0 then
-    l1 = string.format("Welcome back. %s is at the camp by the mine mouth.", who)
+    l1 = string.format("%s is at the camp by the mine mouth.", who)
   else
     local L = m and m.claim:LayerAt(r, c) or MN.LayerOfRow(r)
-    l1 = string.format("Welcome back. %s is in %s, at row %s.", who, MN.LayerInText(L), TCF.Commas(r))
+    l1 = string.format("%s is in %s, at row %s.", who, MN.LayerInText(L), TCF.Commas(r))
   end
   local l2
   local name, cost, kind, _, pkey = MN.NextGoal(sv)
