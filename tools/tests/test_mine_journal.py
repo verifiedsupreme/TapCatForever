@@ -163,7 +163,7 @@ def check(seed, load_addon):
             local i, s2, k = MN.ChunkCurio(world, cx, cy)
             if i >= 0 then
               local r, c = cy * CH + math.floor(i / CH), cx * CH + i % CH
-              if m.claim:LayerAt(r, c) == L and not m.claim:Dug(r, c) and not (skip and skip(s2, k)) then return r, c, s2, k end
+              if m.claim:LayerAt(r, c) == L and not m.claim:Dug(r, c) and not (skip and skip(s2, k, r, c)) then return r, c, s2, k end
             end
           end
         end
@@ -407,13 +407,19 @@ def check(seed, load_addon):
       for _ = 1, 3 do frame(0.05) end
       ck(v.jBtn and v.jBtn:IsShown(), "the Journal button on the haul bar")
       -- a curio next to the cat sparkles in its light, and the readout tells it
-      cr, cc = curioIn(2, function(a, b) return false end)
-      local sr, sc
-      for _, d in ipairs({ { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } }) do
-        local r2, c2 = cr + d[1], cc + d[2]
-        if not sr and MN.Solid(m.claim:Cell(r2 + 1, c2)) and not MN.CurioAt(world, r2, c2) and m.claim:Cell(r2, c2) ~= B.chest then sr, sc = r2, c2 end
+      -- (1.9.1) the cat stands beside it in the same layer: the layers' border is not a straight row, and a cat standing
+      -- in the Topsoil beside a Copper Seams curio opened the Journal on the Topsoil's page (seeds 1663395378, 976635408)
+      local function standBy(r, c)
+        for _, d in ipairs({ { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } }) do
+          local r2, c2 = r + d[1], c + d[2]
+          if MN.Solid(m.claim:Cell(r2 + 1, c2)) and not MN.CurioAt(world, r2, c2) and m.claim:Cell(r2, c2) ~= B.chest
+            and m.claim:LayerAt(r2, c2) == 2 then return r2, c2 end
+        end
       end
-      sr, sc = sr or cr, (sr and sc) or (cc - 1)
+      cr, cc = curioIn(2, function(a, b, r, c) return not standBy(r, c) end)
+      local sr, sc = standBy(cr, cc)
+      ck(sr, "a curio in the Copper Seams with room beside it")
+      sr, sc = sr or cr, sc or (cc - 1)
       m.claim:SetDug(sr, sc, true)
       m:Teleport(sr, sc)
       v.dirty = true
