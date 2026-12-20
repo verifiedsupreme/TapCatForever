@@ -22,6 +22,11 @@ Booth. Faire Bounties are Daily Quests again. Clicking the Professions tab again
 
 ## What changed
 ### The switch (UI_Faire.lua, `TCF.UI.FaireSwitch`)
+- (As merged, after the Night Fair, faire_night.md; noted at the 1.9.1 review) The switch is now a 238 x 26 toggle pill.
+  Its Quests half has a badge with the quests ready to hand in, shown on the Quests side (the Quests tab itself says
+  "Quests (1)" on both sides), and the word steps a few px left while the badge shows. Your Prize Tickets sit in the
+  ticket counter pill beside the switch on the Faire side, not on the switch. The lines below are how this branch first
+  built it.
 - A 536 x 32 panel at the top of the Quests page (`win.faireSwitch`), built on the page itself, so it shows on
   both sides. Its halves are `sw.quests` ("Quests", and "N ready" in green when quests are ready to hand in) and
   `sw.faire` ("Darkmoon Faire" and your tickets, short past 9,999). The side you are on is lit (red for Quests,
