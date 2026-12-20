@@ -418,7 +418,11 @@ function UM.BuildGilly(v)
     b.key = t.key
     g.tabs[i] = b
   end
-  g.who = U.Text(f, "GameFontDisableSmall", "", "LEFT"); g.who:SetPoint("TOPLEFT", 10, -132 - #UM.GILLY_TABS * 25 - 6); g.who:SetWidth(110)
+  -- (final review) the cat's Trade Gold, under the tabs: the number her prices and costs are read against
+  local gy = -132 - #UM.GILLY_TABS * 25 - 6
+  g.goldLabel = U.Text(f, "GameFontDisableSmall", "Your Trade Gold", "LEFT"); g.goldLabel:SetPoint("TOPLEFT", 10, gy); g.goldLabel:SetWidth(110)
+  g.gold = U.Text(f, "GameFontNormal", "", "LEFT"); g.gold:SetPoint("TOPLEFT", 10, gy - 13); g.gold:SetWidth(110); oneLine(g.gold)
+  g.who = U.Text(f, "GameFontDisableSmall", "", "LEFT"); g.who:SetPoint("TOPLEFT", 10, gy - 36); g.who:SetWidth(110)
   -- the title, its line and Close
   g.title = U.Text(f, "GameFontNormalLarge", "", "LEFT"); g.title:SetPoint("TOPLEFT", UM.GILLY_X, -9); g.title:SetWidth(420); oneLine(g.title)
   g.sub = U.Text(f, "GameFontHighlightSmall", "", "LEFT"); g.sub:SetPoint("TOPLEFT", UM.GILLY_X, -28); g.sub:SetWidth(UM.GILLY_W); oneLine(g.sub)
@@ -735,7 +739,9 @@ function UM.RefreshGillyPicks(g, sv, m)
     local home = MN.Layer(np.home)
     local at = MN.LevelName("smelter", np.smelter or 1)
     setText(P.title, "Next: " .. np.name)
-    setText(P.line, string.format("Power %s (yours: %s). Made for %s, at %s.", UM.PowerText(np.power), UM.PowerText(p.power),
+    -- (final review) both powers the picks' own: the Whetstone starts again at 0 on a new pick, and the side panel's power
+    -- has it, the Forge Stars and the layer's Mastery on top
+    setText(P.line, string.format("Power %s (yours alone: %s). For %s, made at %s.", UM.PowerText(np.power), UM.PowerText(p.power),
       home and MN.WhereName(np.home) or "the mine", at ~= "" and at or "your camp"))
     -- the cost, then the goods that make what is short ("Copper Ore for the bars")
     local n = MN.CostRows(MN.ProjectCost(sv, def), ROWS)
@@ -928,6 +934,24 @@ function UM.NeedsText(why)
   if at then return "Needs " .. at .. "." end
   return why or ""
 end
+-- (final review) the cat's Trade Gold on her card: whole, with commas ("45,678"), short once past a billion ("2.50B", as her
+-- costs are written; "1.2 x 10^40" past those). Written only
+-- when the whole number changes (her card looks once a second while open)
+function UM.GillyGoldText(n)
+  n = tonumber(n) or 0
+  if n ~= n or n < 0 then n = 0 end
+  if n < 1e9 then return TCF.Commas(floor(n)) end
+  if n < 1e33 then return TCF.FormatBig(n) end   -- as her costs are written ("2.50B"), up to its last letters
+  return UM.Count(n)
+end
+function UM.RefreshGillyGold()
+  local v = UM.v
+  local g = v and v.gilly
+  if not g then return end
+  local n = floor(tonumber(TCF:ProfState().gold) or 0)
+  if n ~= n then n = 0 end
+  if g.goldN ~= n then g.goldN = n; setText(g.gold, UM.GillyGoldText(n)) end
+end
 local TITLES = { sell = "Sell your goods", picks = "Picks and upgrades", pick = "Your pick", gives = "What the mine gives" }
 function UM.RefreshGilly()
   local v = UM.v
@@ -939,9 +963,10 @@ function UM.RefreshGilly()
   local cl = TCF.CLASS_BY_KEY and TCF.CLASS_BY_KEY[TCF.db.class]
   local catName = cl and cl.name or "cat"
   setText(g.who, string.format("Gilly buys from and makes with what is in your %s's Bag.", catName))
+  UM.RefreshGillyGold()
   setText(g.title, TITLES[g.tab] or "")
   local sub
-  if g.tab == "sell" then sub = string.format("Prices follow your %s's income. Keep saves goods.", catName)
+  if g.tab == "sell" then sub = "Her prices grow with your professions' income. Keep saves goods."
   elseif g.tab == "picks" then sub = "Bring the goods and Gilly has your pick made at your camp."
   elseif g.tab == "pick" then sub = "The Pick Ladder: something always comes next."
   else sub = "Why dig: what the mine gives you and your other professions." end
@@ -1192,6 +1217,11 @@ function UM.CampFrame(e)
   local rev = v.campRev
   campFrame1(e)
   if rev ~= v.campRev and v.gillyShown then UM.RefreshGilly() end
+  -- (final review) her card's Trade Gold follows the cat's income, once a second
+  if v.gillyShown then
+    v.goldT = (v.goldT or 0) + (e or 0)
+    if v.goldT >= 1 then v.goldT = 0; UM.RefreshGillyGold() end
+  end
 end
 -- the Pick Ladder lives on her card now: the pick on the side panel, the welcome back card and the Deep Anvil open it there
 function UM.OpenLadder() return UM.GoUp("pick") end

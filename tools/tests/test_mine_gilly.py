@@ -266,6 +266,20 @@ def check(seed, load_addon):
       ck(g.gives[1].title:GetText() == "Better picks" and g.gives[2].title:GetText():find("^Town bonus") and g.gives[7].title:GetText() == "For looks", "What the mine gives")
       U.GillyTab("pick")
       ck(g.ladder.frame:IsShown() and not g.sellPage:IsShown(), "Your pick: the Pick Ladder's page")
+      -- (final review) the cat's Trade Gold under her tabs, on every page, following the income once a second
+      do
+        local ps = T:ProfState()
+        local g0 = ps.gold
+        ps.gold = 1234.6
+        U.GillyTab("sell")
+        ck(g.goldLabel:GetText() == "Your Trade Gold" and g.gold:GetText() == T.Commas(1234), "her card shows the cat's Trade Gold: " .. tostring(g.gold:GetText()))
+        ps.gold = 45678
+        run(1.2)
+        ck(g.gold:GetText() == T.Commas(45678), "and follows it: " .. tostring(g.gold:GetText()))
+        ck(U.GillyGoldText(2.5e9) == T.FormatBig(2.5e9) and U.GillyGoldText(0 / 0) == "0", "past a billion, short")
+        say("gold", g.gold:GetText()); say("gold", U.GillyGoldText(999999999)); say("gold", U.GillyGoldText(1.234e300))
+        ps.gold = g0
+      end
       U.CloseGilly()
 
       ------------------------------------------------ 7. every line, measured in many states
@@ -492,7 +506,7 @@ def check(seed, load_addon):
         "title": (16, 420), "sub": (10, 504), "sname": (12, 178), "ssub": (9, 178), "each": (10, 54), "btn": (12, 78), "keep": (10, 44),
         "all": (10, 400), "ptitle": (16, 450), "pline": (10, 450), "about": (10, 350), "about2": (10, 350 * 1.7), "btn2": (12, 130 - 12), "bar": (9, 388),
         "count": (9, 90), "pwhere": (9, 488), "uname": (10, 276), "uline": (9, 380), "after": (10, 504), "gtitle": (12, 504),
-        "gtext": (10, 504 * 3 * 0.92), "readout": (10, 628), "status": (10, 504), "tab": (10, 108), "moved": (12, 346),
+        "gtext": (10, 504 * 3 * 0.92), "readout": (10, 628), "status": (10, 504), "tab": (10, 108), "gold": (12, 110), "moved": (12, 346),
         "movedline": (12, 346 * 3 * 0.92), "who": (10, 110 * 4 * 0.9), "where": (9, 488),
     }
     rows = [ln.split("\t", 1) for ln in r.split("\n")[1:] if "\t" in ln]
@@ -506,7 +520,7 @@ def check(seed, load_addon):
             # (1.9.1, M4) a texture (the Trade Gold coin) is about two wide letters, colour codes take no room
             got = est(re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", re.sub(r"\|T[^|]*\|t", "WW", t))) * size / 12
             assert got <= w, "Gilly's %s fits its %d px: %r is about %.0f" % (kind, w, t, got)
-    assert {"title", "sname", "ssub", "bar", "pwhere", "uline", "gtext", "tab", "moved", "where", "status"} <= seen, seen
+    assert {"title", "sname", "ssub", "bar", "pwhere", "uline", "gtext", "tab", "gold", "moved", "where", "status"} <= seen, seen
     for name in ("MineGilly.lua", "UI_MineGilly.lua", "tools/mine_gilly_art.py"):
         text = open(os.path.join(ROOT, name), encoding="utf-8").read()
         assert "\u2014" not in text, name + " has an em dash"

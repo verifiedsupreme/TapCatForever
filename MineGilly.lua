@@ -156,9 +156,10 @@ function MN.GivesLines(T, sv)
   local np = MN.Pick(cur + 1)
   local n = 0
   n = n + 1
-  line(n, "Better picks", np and string.format("Each pick breaks rock in fewer swings. Yours is the %s (power %s). Next: the %s, power %s, made from what you dig.",
-    p.name, (string.format("%.2f", p.power):gsub("0+$", ""):gsub("%.$", "")), np.name,
-    (string.format("%.2f", np.power):gsub("0+$", ""):gsub("%.$", ""))) or string.format("Yours is the %s.", p.name))
+  -- (final review) the powers as every other screen writes them (commas past 1,000), the pick's own: the side panel's has
+  -- the Whetstone, the Forge Stars and the layer's Mastery on top
+  line(n, "Better picks", np and string.format("Each pick breaks rock in fewer swings. Yours is the %s, power %s on its own. Next: the %s, power %s, made from what you dig.",
+    p.name, MN.PowerShort(p.power), np.name, MN.PowerShort(np.power)) or string.format("Yours is the %s.", p.name))
   -- (1.9.1, M6) the town bonus: every cat's professions earn more Trade Gold as the camp grows (MineStops.lua)
   local st = MN.TownStage(sv)
   local t = MN.TOWN[st]
@@ -180,7 +181,7 @@ function MN.GivesLines(T, sv)
   else swing = "Warriors and Paladins swing 10% faster here." end
   n = n + 1; line(n, "Your professions", "Recipes with mine goods wear a pick badge in your crafting lists and the cooking pot. Rock Salt counts as Mild Spices. " .. swing)
   n = n + 1; line(n, "Quests and orders", "Daily quests, the weekly Claim Foreman, Commissions' Building materials and guild work orders ask for mine goods. Selling all leftovers keeps what they ask for.")
-  n = n + 1; line(n, "Trade Gold", "Gilly pays a few seconds of this cat's income for each good, more for deeper goods. Trade Gold builds your camp, makes your upgrades and hires diggers.")
+  n = n + 1; line(n, "Trade Gold", "Gilly pays more for deeper goods, and her prices grow with your professions' income. Trade Gold builds your camp, makes upgrades and hires diggers.")
   -- TapCoins: the next layer's, or the ones waiting for a pick
   local wL, wCoins, wPick = T:MineLayerCoinsWaiting()
   local coins
