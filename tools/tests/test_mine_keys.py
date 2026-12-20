@@ -325,13 +325,15 @@ def check(seed, load_addon):
     nbytes, nchunks = size
     assert nchunks == 30000 and 1.8e6 < nbytes < 5e6, "a 1,000-hour save: %d chunks, %d bytes" % (nchunks, nbytes)
     # written the way WoW writes it, then read back
-    t0 = time.time()
+    # (1.9.1) every time here is this process's CPU time (time.process_time), not the wall clock: with other test runs on
+    # the machine the wall clock counted their work too, and the limits below failed under load
+    t0 = time.process_time()
     db3 = E.eval("_dbString()")
-    t_write = time.time() - t0
-    t0 = time.time()
+    t_write = time.process_time() - t0
+    t0 = time.process_time()
     F = boot(load_addon, db3)
-    t_load = time.time() - t0
-    t0 = time.time()
+    t_load = time.process_time() - t0
+    t0 = time.process_time()
     r5 = F.execute(r'''
       local T = TapCatForever
       local MN = T.MINE
@@ -351,10 +353,10 @@ def check(seed, load_addon):
       end end
       return table.concat(fails, "; ")
     ''')
-    t_play = time.time() - t0
+    t_play = time.process_time() - t0
     assert r5 == "", "mine keys (1,000-hour save): " + r5
     # (final review) the Map of the 1,000-hour save: at most UM.MAP_TOTAL rectangles, and textures made for no more
-    t0 = time.time()
+    t0 = time.process_time()
     r6 = F.execute(r'''
       local T = TapCatForever
       local U = T.UI.MINE
@@ -372,24 +374,24 @@ def check(seed, load_addon):
       _MAPSAY = string.format("%d rectangles at grain %d", mp.nRuns, mp.grain)
       return table.concat(fails, "; ")
     ''')
-    t_map = time.time() - t0
+    t_map = time.process_time() - t0
     assert r6 == "", "mine keys (the 1,000-hour save's Map): " + r6
     assert t_map < 10, "the 1,000-hour save's Map opens in %.1f s" % t_map
     # (v2, step 5) every chunk read is a made chunk now (the Deeps under row 405, where it was free bedrock): the time
     # to make the same 30,000 chunks in a world of its own is counted out, so this still measures the save's caches
-    t0 = time.time()
+    t0 = time.process_time()
     F.execute(r'''
       local T = TapCatForever
       local w = T.MINE.NewWorld(T.db.mine.seed)
       for cy = 0, 199 do for cx = -75, 74 do w:Base(cy * 16 + 8, cx * 48 + 8) end end
     ''')
-    t_gen = time.time() - t0
+    t_gen = time.process_time() - t0
     t_play = max(0.0, t_play - t_gen)
     # (measured about 0.1, 0.3 and 1.3 s: the limits are a few times that, so a slowdown in the save's repair,
     # the chunk decoder or the caches fails here; the load is counted over an empty save's boot in the same run)
-    t0 = time.time()
+    t0 = time.process_time()
     boot(load_addon, E.eval("(function() local d = TapCatForeverDB; local keep = d.mine; d.mine = nil; local s = _dbString(); d.mine = keep; return s end)()"))
-    t_base = time.time() - t0
+    t_base = time.process_time() - t0
     assert t_write < 1 and t_load - t_base < 1.5 and t_play < 4, "a 1,000-hour save in time: write %.1f s, load %.1f s (an empty save %.1f s), read and dig %.1f s" % (t_write, t_load, t_base, t_play)
     print("mine keys section (chunk and cell keys to their ends, relative path keys, seen keys, a far tunnel dug, walked, saved and reloaded, "
           "the camera and the sky, the chunk string both ladder forms, a format 1 save converted and reloaded, a 1,000-hour save of %.1f MB: "

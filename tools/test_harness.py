@@ -2509,7 +2509,12 @@ TEST = r'''
         TCF:AdvStart()
         local kbf = TapCatForeverKeyListener
         local t, nextKey = 0, 0
-        while t < minutes * 60 do
+        -- (1.9.1) the clock only runs while a fight is on: a find on a pack's last kill in the hour's last seconds left it
+        -- at 0 (the next pack had not come yet) and the gap clock check below failed on that seed (248141427, 1448). The
+        -- fight goes on until some fighting has passed since the last find (within the gap, so no find comes in between).
+        local extra = 0
+        while t < minutes * 60 or (finds > 0 and c.adv.findClock == 0 and extra < 120) do
+          if t >= minutes * 60 then extra = extra + 0.25 end
           _clock = _clock + 0.25; t = t + 0.25
           if TCF.inFrenzy and GetTime() > (TCF.frenzyUntil or 0) then TCF.inFrenzy = false end
           TCF:AdvTick(0.25)

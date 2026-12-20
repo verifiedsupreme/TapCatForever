@@ -168,7 +168,26 @@ def check(seed, load_addon):
           end
         end
       end
-      local cr, cc, cs, cn = curioIn(2)
+      -- (1.9.1) the first curio dug is one with a second copy in the layer (the check below digs that copy): the first
+      -- one met was sometimes a rare 3 or 4 of its set with no other copy in reach, and the test failed on that seed
+      -- (249414454). Each world (from the seed) places its own curios, so the test picks one that has a pair.
+      local function curioPair(L)
+        local seen = {}
+        for cy = math.floor(MN.Layer(L).top / CH), math.floor(MN.Layer(L).bottom / CH) do
+          for cx = -40, 40 do
+            local i, s2, k = MN.ChunkCurio(world, cx, cy)
+            if i >= 0 then
+              local r, c = cy * CH + math.floor(i / CH), cx * CH + i % CH
+              if m.claim:LayerAt(r, c) == L and not m.claim:Dug(r, c) then
+                local id = s2 * 8 + k
+                if seen[id] then return seen[id][1], seen[id][2], s2, k end
+                seen[id] = { r, c }
+              end
+            end
+          end
+        end
+      end
+      local cr, cc, cs, cn = curioPair(2)
       m:PopEvents(); printed = {}
       m:Break(cr, cc, m.claim:Cell(cr, cc))
       local key = MN.CurioKey(2, cs, cn, 0)

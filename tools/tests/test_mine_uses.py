@@ -237,12 +237,21 @@ def check(seed, load_addon):
       ck(T:FishBaitCast(f, spot, "boot", "junk") == "boot" and f.baits.bauble == 37, "junk stays junk, and uses a cast")
       local n0 = 0
       for _, x in ipairs(spot.fish) do n0 = n0 + (s.mats[x] or 0) end
+      -- (1.9.1) Riggle's Fishing Contest (Fishing.lua) makes a quarter of the fish reeled in by hand Speckled Tastyfish
+      -- while its goal is unmet, and a contest fish never uses bait: with the contest open this check failed on about a
+      -- quarter of the seeds. The contest is won for it, so the cast is a plain one.
+      T:FishContestOpen()   -- (today's contest is set up first)
+      local cdb = T.db.fishContest
+      local won0 = cdb.won
+      cdb.won = true
+      ck(not T:FishContestOpen(), "the contest is closed for the bait checks")
       T:CatchFish(false)
       local n1 = 0
       for _, x in ipairs(spot.fish) do n1 = n1 + (s.mats[x] or 0) end
       ck(f.baits.bauble == 36, "reeling in by hand uses the bait")
       T:CatchFish(true)
       ck(f.baits.bauble == 36, "the fishing buddy never uses bait")
+      cdb.won = won0
       T.MINE_BAITS[1].chance, T.MINE_BAITS[2].chance = ch1, ch2
       f.baits.bauble = 1
       T:FishBaitCast(f, spot, spot.fish[1], "fish")
