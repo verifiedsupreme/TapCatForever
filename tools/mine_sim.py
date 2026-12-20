@@ -485,6 +485,17 @@ local function key(r, c) return MN.CellKey(r, c) end   -- (V7) the endless width
 -- the nearest wanted cell in the light, or nil. (the ceiling review) With the Assay Office ore glints past the light,
 -- out to m:SightRadius() (UI_Mine.lua draws ore only, kind "ore"), and the bot digs over to it as a player does
 local function spot()
+  -- (final review) First steps: once its Copper Ore is in, the goal card's next step is the burrow's chest, and a player
+  -- who follows Show me goes straight there (the bot found it only when it came within 12 cells, 26 to 49 minutes on
+  -- some seeds)
+  if S.chaseCurios and MN.FirstActive(sv) then
+    local f = MN.FirstState(sv)
+    local lm = MN.LANDMARK_BY_KEY and MN.LANDMARK_BY_KEY.burrow
+    if f and not f.chest and lm and (tonumber(f.copper) or 0) >= MN.FIRST_BY_KEY.copper.need then
+      local r, c = lm.r + lm.chest[1], lm.c + lm.chest[2]
+      if cl:Cell(r, c) == MN.B.chest and not S.ignore[key(r, c)] then return r, c end
+    end
+  end
   local lr = m:LightRadius()
   local sr = m.SightRadius and m:SightRadius() or lr
   local best, br, bc = huge, nil, nil
