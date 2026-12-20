@@ -597,6 +597,28 @@ def check(seed, load_addon):
       local _, r3B = rect(win.questRows[3])
       local _, _, _, wT = rect(win.questRows[4])
       ck(headT < swB and plT < r3B and wT < plB, "the Quests side runs top to bottom without overlaps")
+      -- (1.9.1 merge) in each quest row the description has room: it ends above the bar, and above the weekly's tier
+      -- notches over the bar (with a picked weekly in tiers)
+      if not T.db.quests.weekly[1] then T:PickWeekly("Tireless Tapper") end
+      win:RefreshQuests()
+      for _, m2 in ipairs(modes) do
+        m2[2](); win:SelectTab(qt); T:HideFaire(); win:RefreshQuests()
+        rects = {}
+        for i, row in ipairs(win.questRows) do
+          if row.shown and row.desc.text and row.desc.text ~= "" then
+            local _, dB = rect(row.desc)
+            local _, _, _, barT = rect(row.bar)
+            local _, nB, _, nT = rect(row.name)
+            local markT = barT
+            for _, mk in ipairs(row.tierMarks or {}) do
+              if mk.shown then local _, _, _, t = rect(mk); markT = math.max(markT, t) end
+            end
+            ck(dB > markT + 0.5, string.format("%s: quest row %d's description (to %.1f) clears the bar and its notches (from %.1f)", m2[1], i, dB, markT))
+            ck(i ~= 4 or (row.tierMarks and row.tierMarks[1].shown), m2[1] .. ": the weekly row shows its tier notches here")
+          end
+        end
+      end
+      win:SetCompact(false); win:SetPaneShown(true); win:SelectTab(qt); T:HideFaire()
       -- (1.9.1) the weekly picker opens under the switch, never over it
       win.weeklyPicker:Open()
       local _, pkB, _, pkT = rect(win.weeklyPicker.panel)

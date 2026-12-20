@@ -827,9 +827,10 @@ function TCF.UI.WeeklyPicker(qp, row)
   local marks = {}
   for t = 1, NT - 1 do
     local x = 300 * t / NT
-    local up = row.bar:CreateTexture(nil, "OVERLAY"); up:SetSize(2, 3); up:SetColorTexture(1, 0.82, 0, 1)
+    -- (1.9.1 merge) 2 px each, so the upper ones stay clear of the description above the bar
+    local up = row.bar:CreateTexture(nil, "OVERLAY"); up:SetSize(2, 2); up:SetColorTexture(1, 0.82, 0, 1)
     up:SetPoint("BOTTOM", row.bar, "TOPLEFT", x, 1)
-    local dn = row.bar:CreateTexture(nil, "OVERLAY"); dn:SetSize(2, 3); dn:SetColorTexture(1, 0.82, 0, 1)
+    local dn = row.bar:CreateTexture(nil, "OVERLAY"); dn:SetSize(2, 2); dn:SetColorTexture(1, 0.82, 0, 1)
     dn:SetPoint("TOP", row.bar, "BOTTOMLEFT", x, -1)
     local mid = row.bar:CreateTexture(nil, "ARTWORK", nil, 7); mid:SetSize(1, 12); mid:SetColorTexture(0, 0, 0, 0.6)
     mid:SetPoint("CENTER", row.bar, "LEFT", x, 0)
