@@ -23,13 +23,15 @@ function TCF.UI.AbilityRowState(class, ab)
   local n = #ab.ranks
   local st = { rank = rank, ranks = n }
   local row = ab.ranks[math.max(1, rank)]
+  -- (1.9.1 review) the name, and its rank in the small grey font after it (st.title, st.rankText); st.name has both
   if rank == 0 then
-    st.name = "|cffaaaaaa" .. ab.name .. "|r  " .. GREY .. "(level " .. ab.level .. ")|r"
+    st.title, st.rankText = "|cffaaaaaa" .. ab.name .. "|r", GREY .. "(level " .. ab.level .. ")|r"
   elseif n > 1 then
-    st.name = "|cffffd100" .. ab.name .. "|r  " .. GREY .. "Rank " .. rank .. " of " .. n .. "|r"
+    st.title, st.rankText = "|cffffd100" .. ab.name .. "|r", GREY .. "Rank " .. rank .. " of " .. n .. "|r"
   else
-    st.name = "|cffffd100" .. ab.name .. "|r"
+    st.title, st.rankText = "|cffffd100" .. ab.name .. "|r", ""
   end
+  st.name = st.title .. (st.rankText ~= "" and ("  " .. st.rankText) or "")
   st.desc = T.AbilityText(ab, row)
   local cdText = T.AbilityCooldownText(ab)
   st.kind = (KIND_TEXT[ab.kind] or "") .. (cdText and (", " .. cdText) or "")
@@ -110,7 +112,8 @@ TCF.UI.Builders.abilities = function(page, win)
   local U = TCF.UI
   local Text, Button, Panel = U.Text, U.Button, U.Panel
   local title = Text(page, "GameFontNormalLarge", nil, "LEFT"); title:SetPoint("TOPLEFT", 16, -14)
-  local sub = Text(page, "GameFontDisableSmall", "Your cat uses these on its own in Adventure, at the highest rank you trained.", "LEFT")
+  -- (1.9.1 review) short enough for one line beside Train all
+  local sub = Text(page, "GameFontDisableSmall", "Your cat uses these in Adventure, at the highest rank you trained.", "LEFT")
   sub:SetPoint("TOPLEFT", 16, -34); sub:SetWidth(400)
   local trainAll = Button(page, "Train all", 120, 22, function()
     local class = TCF.db.class
@@ -132,10 +135,15 @@ TCF.UI.Builders.abilities = function(page, win)
     r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(32, 32); r.icon:SetPoint("LEFT", 6, 0)
     r.name = Text(r, "GameFontNormal", nil, "LEFT"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, -1)
     if r.name.SetWordWrap then r.name:SetWordWrap(false) end   -- one line, kept clear of the kind (see below)
+    -- (1.9.1 review) the rank in the small font right after the name, and the kind and cooldown in 9 px, with a narrower
+    -- button: "Arcane Explosion  Rank 1 of 5" ran into "Hits all enemies, 5 sec cooldown"
+    r.rank = Text(r, "GameFontDisableSmall", nil, "LEFT"); r.rank:SetPoint("BOTTOMLEFT", r.name, "BOTTOMRIGHT", 6, 1)
+    if r.rank.SetWordWrap then r.rank:SetWordWrap(false) end
     r.desc = Text(r, "GameFontHighlightSmall", nil, "LEFT"); r.desc:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, 1); r.desc:SetWidth(270)
-    r.kind = Text(r, "GameFontDisableSmall", nil, "RIGHT"); r.kind:SetPoint("TOPRIGHT", -112, -6)
-    r.next = Text(r, "GameFontHighlightSmall", nil, "RIGHT"); r.next:SetPoint("BOTTOMRIGHT", -112, 6); r.next:SetWidth(100)
-    r.learn = Button(r, "Learn", 96, 22, function()
+    r.kind = Text(r, "GameFontDisableSmall", nil, "RIGHT"); r.kind:SetPoint("TOPRIGHT", -100, -6)
+    if r.kind.SetFont then r.kind:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 9, "") end
+    r.next = Text(r, "GameFontHighlightSmall", nil, "RIGHT"); r.next:SetPoint("BOTTOMRIGHT", -100, 6); r.next:SetWidth(112)
+    r.learn = Button(r, "Learn", 84, 22, function()
       local ab, class = r.ab, TCF.db.class
       if not ab then return end
       if TCF:AbilityRank(class, ab.key) == 0 then TCF:LearnAbility(class, ab.key) else TCF:TrainAbility(class, ab.key) end
@@ -166,12 +174,16 @@ TCF.UI.Builders.abilities = function(page, win)
         r.icon:SetTexture(TCF.Icon(a.icon)); r.icon:SetDesaturated(rs.rank == 0)
         r.desc:SetText(rs.desc)
         r.kind:SetText(rs.kind)
-        -- the name line ends before the kind and cooldown start (the row is 528 wide: the name starts at 46,
-        -- the kind ends at 416); a name that would still run into it ends in "..." (the tooltip has it all)
-        local plainKind = tostring(rs.kind or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-        local kindW = tonumber((r.kind.GetStringWidth and r.kind:GetStringWidth())) or #plainKind * 5.0
-        r.name:SetWidth(math.max(120, 416 - 46 - 8 - kindW))
-        r.name:SetText(rs.name)
+        -- the name and its rank end before the kind and cooldown start (the row is 528 wide: the name starts at 46,
+        -- the kind ends at 428); a name that would still run into it ends in "..." (the tooltip has it all). Widths are
+        -- measured where the game can, else worked out a little wide (the names 7.8 px a letter, the small fonts 6.3 and 5.6)
+        local function plain(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+        local kindW = tonumber((r.kind.GetStringWidth and r.kind:GetStringWidth())) or #plain(rs.kind) * 5.6
+        r.rank:SetText(rs.rankText)
+        local rankW = rs.rankText == "" and 0 or ((tonumber((r.rank.GetStringWidth and r.rank:GetStringWidth())) or #plain(rs.rankText) * 6.3) + 6)
+        r.name:SetText(rs.title)
+        local nameW = tonumber((r.name.GetStringWidth and r.name:GetStringWidth())) or #plain(rs.title) * 7.8
+        r.name:SetWidth(math.max(60, math.min(nameW + 1, 428 - 46 - 8 - kindW - rankW)))
         r.next:SetText(rs.next)
         if rs.button == "cost" then
           r.learn:SetText(U.coinStr(rs.cost, 12)); r.learn:SetEnabled(TCF.db.coins >= rs.cost)

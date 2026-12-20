@@ -695,7 +695,10 @@ local function checkPage(class, level, coins, layout)
       checked = checked + 1
       local rw = where .. " " .. ab.key
       local rank, n = T:AbilityRank(class, ab.key), #ab.ranks
-      local name, desc, kind, nxt, btn = r.name:GetText(), r.desc:GetText(), r.kind:GetText(), r.next:GetText(), r.learn:GetText()
+      -- (1.9.1 review) the rank in its own small text after the name
+      local title, rankT = r.name:GetText(), r.rank:GetText() or ""
+      local name = title .. (rankT ~= "" and ("  " .. rankT) or "")
+      local desc, kind, nxt, btn = r.desc:GetText(), r.kind:GetText(), r.next:GetText(), r.learn:GetText()
       for _, t in ipairs({ name, desc, kind, nxt }) do plain(t, rw) end
       -- the name line and its rank
       if rank == 0 then ok(strip(name) == ab.name .. "  (level " .. ab.level .. ")", "not learned: " .. strip(name))
@@ -721,9 +724,10 @@ local function checkPage(class, level, coins, layout)
       end
       -- every text inside its space (the row is 528 wide: the icon ends at 46, the right column at 416)
       ok(width(desc, "GameFontHighlightSmall") <= 270, "the numbers line fits: " .. rw .. " " .. desc)
-      ok(width(nxt, "GameFontHighlightSmall") <= 100, "the next-rank text fits: " .. strip(nxt))
-      ok(46 + width(name, "GameFontNormal") + 8 <= 416 - width(kind, "GameFontDisableSmall"), "the name clears the kind: " .. strip(name) .. " / " .. strip(kind))
-      ok(width(btn, "GameFontNormal") <= 90, "the button text fits: " .. strip(btn))
+      ok(width(nxt, "GameFontHighlightSmall") <= 112, "the next-rank text fits: " .. strip(nxt))
+      ok(46 + width(title, "GameFontNormal") + (rankT ~= "" and 6 + width(rankT, "GameFontDisableSmall") or 0) + 8 <= 428 - width(kind, "GameFontDisableSmall") * 0.9,
+        "the name and its rank clear the kind: " .. strip(name) .. " / " .. strip(kind))
+      ok(width(btn, "GameFontNormal") <= 78, "the button text fits: " .. strip(btn))
       -- the tooltip
       local tl = tipLines(r)
       local all = table.concat(tl, " | ")
