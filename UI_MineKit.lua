@@ -18,7 +18,7 @@
 --   MK.Shaker() -> S                            S:Kick(amount, secs), S:Update(e) -> dx, dy
 local ADDON, TCF = ...
 local floor, min, max, random = math.floor, math.min, math.max, math.random
-local sin, cos, pi = math.sin, math.cos, math.pi
+local sin, cos, pi, abs = math.sin, math.cos, math.pi, math.abs
 
 TCF.UI = TCF.UI or {}
 local MK = TCF.UI.MK or {}
@@ -225,6 +225,20 @@ function MK.Floats(parent, opts)
       f.fs:SetFontObject(big and "GameFontNormalHuge" or "GameFontNormalLarge")
     end
     f.fs:SetText(text)
+    -- (1.9.1 review) lines that come up together (a new layer, its TapCoins, a deepest row, First steps done) stack one
+    -- under another instead of drawing over each other: a young line near this one pushes it down a line
+    local lh = big and 24 or 19
+    for _ = 1, self.max do
+      local moved = false
+      for _, o in ipairs(self.list) do
+        if o ~= f and o.active and o.age < o.life * 0.6 and abs(o.x - x) < 260 then
+          local oy = o.y - 46 * MK.Ease.out(o.age / o.life)
+          local olh = o.big and 24 or 19
+          if abs(oy - y) < (lh + olh) / 2 then y = oy + (lh + olh) / 2; moved = true end
+        end
+      end
+      if not moved then break end
+    end
     col = col or GOLD
     f.fs:SetTextColor(col[1], col[2], col[3])
     f.active, f.age, f.x, f.y, f.life = true, 0, x + random(-6, 6), y, big and 1.5 or 1.1
@@ -295,6 +309,8 @@ function MK.Takeover(win, opts)
   -- whole width (the mine's "where you are, and the deepest row" line)
   sign.title = U.Text(sign, "GameFontNormalLarge", opts.title or "", "LEFT"); sign.title:SetPoint("TOPLEFT", textX, opts.wideSub and -11 or -12)
   sign.title:SetTextColor(1, 0.86, 0.45)
+  -- (1.9.1 review) a long title in a smaller size, so it stays on its line beside the Back button ("The Fargodeep Claim")
+  if opts.titleSize and sign.title.SetFont then sign.title:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", opts.titleSize, "") end
   sign.sub = U.Text(sign, "GameFontHighlightSmall", opts.sub or "", "LEFT"); sign.sub:SetPoint("TOPLEFT", sign.title, "BOTTOMLEFT", 0, -2)
   sign.sub:SetTextColor(0.95, 0.88, 0.75)
   local backText = opts.backText or (cv.homeTab == win.TAB_PROFESSIONS and "Back to Professions" or "Back")

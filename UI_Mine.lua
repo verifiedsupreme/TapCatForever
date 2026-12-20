@@ -1971,7 +1971,7 @@ end
 
 function UM.Build(win)
   local v = MK.Takeover(win, {
-    key = "mine", title = "The Fargodeep Claim", sub = "", wideSub = true,
+    key = "mine", title = "The Fargodeep Claim", sub = "", wideSub = true, titleSize = 14,
     backTip = "Back to the Professions page. Your cat stays right where it is, and you can come back at any time.",
     onOpen = function(view) UM.OnOpened(view) end,
     onClose = function(view) UM.OnClosed(view) end,

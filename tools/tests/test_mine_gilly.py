@@ -87,13 +87,24 @@ def check(seed, load_addon):
       end
       for k = 1, 12 do say("where", MN.GoodWhere(MN.DeepMatKey(k, "ore"))); say("where", MN.GoodWhere(MN.DeepMatKey(k, "bar"))); say("where", MN.GoodWhere(MN.DeepMatKey(k, "stone"))) end
       clear()
+      -- (1.9.1 review) the goal card's goal is kept too (here First steps' Clay Furnace), on top of the next pick and upgrades
+      local gn = {}
+      for k2, n2 in pairs(MN.GoalNeeds(T, sv)) do gn[k2] = n2 end
+      local gname = MN.CAMP_BY_KEY.smelter.levels[1].name
       local keep, why = T:MineKeepNeeds()
-      ck(keep.mn_rough == 120 + 100 and why.mn_rough == "Miner's Pick", "Rough Stone kept for the Miner's Pick and the Whetstone: " .. tostring(keep.mn_rough))
-      ck(keep.mn_copper == 80 + 60 and keep.mn_tin == 80 + 60 and why.mn_copper == "Miner's Pick", "the ore for its Bronze Bars and the Strong Haft's: " .. tostring(keep.mn_copper))
-      ck(keep.mn_dirt == 20 and why.mn_dirt == "holes", "20 Dirt to fill holes")
+      ck(next(gn) ~= nil, "First steps: the Clay Furnace's goods are the goal's")
+      ck(keep.mn_rough == 120 + 100 + (gn.mn_rough or 0) and why.mn_rough == "Miner's Pick", "Rough Stone kept for the Miner's Pick, the Whetstone and the goal: " .. tostring(keep.mn_rough))
+      ck(keep.mn_copper == 80 + 60 + (gn.mn_copper or 0) and keep.mn_tin == 80 + 60 + (gn.mn_tin or 0) and why.mn_copper == "Miner's Pick", "the ore for its Bronze Bars and the Strong Haft's: " .. tostring(keep.mn_copper))
+      ck(keep.mn_dirt == math.max(20, gn.mn_dirt or 0), "Dirt to fill holes, or the goal's")
       ck(keep.mn_glass == 30 and why.mn_glass == "Helmet Lamp", "the next Helmet Lamp's Glass")
+      for k2, n2 in pairs(gn) do
+        if MN.MAT[k2] then ck((keep[k2] or 0) >= n2 and why[k2], "the goal's goods are kept: " .. k2 .. " " .. tostring(keep[k2]) .. " / " .. n2 .. " for " .. tostring(why[k2])) end
+      end
+      if gn.mn_clay then ck(why.mn_clay == gname, "a good only the goal needs is kept for it: " .. tostring(why.mn_clay)) end
       mats().mn_copper, mats().mn_rough, mats().mn_dirt, mats().mn_clay = 160, 50, 25, 30
-      ck(T:MineSellCount("mn_copper") == 20 and T:MineSellCount("mn_rough") == 0 and T:MineSellCount("mn_dirt") == 5 and T:MineSellCount("mn_clay") == 30,
+      local function left(k2, have) return math.max(0, have - keep[k2]) end
+      ck(T:MineSellCount("mn_copper") == left("mn_copper", 160) and T:MineSellCount("mn_rough") == 0 and T:MineSellCount("mn_dirt") == left("mn_dirt", 25)
+        and T:MineSellCount("mn_clay") == math.max(0, 30 - (keep.mn_clay or 0)),
         "Sell sells all but the Keep: " .. T:MineSellCount("mn_copper") .. " " .. T:MineSellCount("mn_dirt"))
       mats().mn_dirt = 1025
       T:MineSetKeep("mn_copper", 95)
@@ -243,7 +254,7 @@ def check(seed, load_addon):
       for _, row in ipairs(g.rows) do if row:IsShown() then byKey[row.key] = row end end
       local dr = byKey.mn_dirt
       -- (M3 review) a build still asks for more Dirt than its Keep of 20: the row says Sell all keeps that
-      ck(dr and dr.keepText:GetText() == "20" and (dr.sub:GetText() == "20 kept to fill holes" or (dr.sub:GetText() or ""):find("^Sell all keeps [%d,]+: still needed$"))
+      ck(dr and dr.keepText:GetText() == "20" and (dr.sub:GetText() == "20 kept to fill holes" or (dr.sub:GetText() or ""):find("^[%d,]+ still needed later$"))
         and dr.sell:GetText() == "Sell 120", "Dirt: 20 kept to fill holes, Sell 120: " .. tostring(dr and dr.sub:GetText()))
       local cr = byKey.mn_copper
       local kn = T:MineKeepNeeds()
@@ -423,7 +434,7 @@ def check(seed, load_addon):
         U.OpenGilly("sell")
         local clay
         for _, row in ipairs(g.rows) do if row:IsShown() and row.key == "mn_clay" then clay = row end end
-        ck(clay and clay.keepText:GetText() == "0" and (clay.sub:GetText() or ""):find("^Sell all keeps 32: still needed"), "Clay a build still needs: " .. tostring(clay and clay.sub:GetText()))
+        ck(clay and clay.keepText:GetText() == "0" and (clay.sub:GetText() or ""):find("^32 still needed later"), "Clay a build still needs: " .. tostring(clay and clay.sub:GetText()))
         say("ssub", clay and clay.sub:GetText())
         U.CloseGilly()
         -- the purse looks again after a Keep change

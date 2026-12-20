@@ -790,7 +790,8 @@ local function projectRow(r, sv, def, why, doneText, lockedLine)
   r.btnA:SetEnabled(workable and (could > 0 or (left <= 0 and canPay)))
   setShown(r.btnA, why ~= "done")
   if gold > 0 and why ~= "done" then
-    setText(r.gold, (canPay and "|cffffffff" or "|cffff7a5a") .. "+ " .. TCF.FormatBig(gold) .. " Trade Gold|r")
+    -- (1.9.1 review) the Trade Gold coin instead of the words, so a long amount stays on its line
+    setText(r.gold, (canPay and "|cffffffff" or "|cffff7a5a") .. "+ " .. TCF.GoldStr(gold, 11) .. "|r")
     r.gold:Show()
   else r.gold:Hide() end
 end

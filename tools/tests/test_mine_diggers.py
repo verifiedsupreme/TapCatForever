@@ -533,7 +533,7 @@ def check(seed, load_addon):
       local c = v.camp
       local row
       for _, rr in ipairs(c.rows) do if rr:IsShown() and rr.def and rr.def.pkey == "b:kiln:1" then row = rr end end
-      ck(row and row.gold:IsShown() and row.gold:GetText():find("Trade Gold", 1, true) and row.gold:GetText():find("|cffff7a5a", 1, true),
+      ck(row and row.gold:IsShown() and row.gold:GetText():find("UI-GoldIcon", 1, true) and row.gold:GetText():find("|cffff7a5a", 1, true),
         "the Kiln's row shows its Trade Gold, red when short: " .. tostring(row and row.gold:GetText()))
       if row then say("gold", row.gold:GetText()) end
       -- (M4 review) every good in the Bag but not the gold: the button hands in, it does not say Build
@@ -571,7 +571,7 @@ def check(seed, load_addon):
       local wrow
       for _, rr in ipairs(v.gilly.ups) do watchEn(rr.btn); if rr.u.key == "whet" then wrow = rr end end
       U.RefreshGilly()
-      ck(wrow.gold:GetText():find("|cffff7a5a", 1, true) and wrow.gold:GetText():find("Trade Gold", 1, true) and not wrow.line:GetText():find("Trade Gold", 1, true)
+      ck(wrow.gold:GetText():find("|cffff7a5a", 1, true) and wrow.gold:GetText():find("UI-GoldIcon", 1, true) and not wrow.line:GetText():find("Trade Gold", 1, true)
         and wrow.btn:GetText() == "Hand in" and wrow.btn:IsEnabled(), "Gilly's Whetstone row: its gold in red on the name line, Hand in: " .. wrow.gold:GetText())
       for _, rr in ipairs(v.gilly.ups) do say("upname", rr.name:GetText()); say("gold", rr.gold:GetText()); say("upline", rr.line:GetText()) end
       -- Your pick: the Whetstone row the same way, and it can be finished there once the cat has the gold

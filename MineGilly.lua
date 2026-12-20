@@ -111,6 +111,17 @@ function TCF:MineKeepNeeds()
       local rank = MN.RankOf(sv, u.key)
       if rank < u.ranks then addNeeds(self, sv, mats, u.pkeys[rank + 1], u.name) end
     end
+    -- (1.9.1 review) and the goal card's goal (a camp building, or the Clay Furnace for First steps), so a row's Sell never
+    -- sells what the goal card is counting; a Keep the player sets still wins
+    local gkey, gname
+    if MN.FirstActive and MN.FirstActive(sv) then
+      local lv = MN.CAMP_BY_KEY.smelter.levels[1]
+      gkey, gname = lv.pkey, lv.name
+    elseif MN.NextGoal then
+      local name, _, _, _, pkey = MN.NextGoal(sv)
+      gkey, gname = pkey, name
+    end
+    if gkey and not (np and gkey == np.pkey) then addNeeds(self, sv, mats, gkey, gname) end
   end
   for k, n in pairs(MN.KEEP_DEFAULT) do
     if (KEEP[k] or 0) < n then KEEP[k] = n; KEEPWHY[k] = "holes" end

@@ -774,7 +774,8 @@ function UM.RefreshPanel()
   setText(v.pickName, pick.name)
   setShown(v.pickStar, stars > 0); setShown(v.pickStarN, stars > 0)
   if stars > 0 then setText(v.pickStarN, tostring(stars)) end
-  setText(v.pickSub, string.format("power %s, Whetstone %d of %d", UM.PowerText(power), up.whet, MN.N.WHET_MAX))
+  -- (1.9.1 review) "Whetstone 0/5", so a Deep pick's power and its Whetstone stay on one line
+  setText(v.pickSub, string.format("power %s, Whetstone %d/%d", UM.PowerText(power), up.whet, MN.N.WHET_MAX))
   local here = MN.Layer(Lh)
   local rockId = MN.B[here.rock[1][1]]
   local rockName = MN.BLOCKS[rockId].name

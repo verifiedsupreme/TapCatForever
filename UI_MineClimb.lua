@@ -65,6 +65,9 @@ function UM.BuildGilly(v)
     tt:AddLine(string.format("Your %s makes %d %s from 1 %s. This makes up to %d from %d %s.", k.craft, MN.LADDER_PER_MAT, k.plural,
       k.matName, MN.LADDER_AUTO_MAT * MN.LADDER_PER_MAT, MN.LADDER_AUTO_MAT, k.matName), 1, 1, 1, true)
     tt:AddLine(string.format("%s in your Bag: %s.", k.matName, TCF.Commas(have)), 0.8, 0.8, 0.8, true)
+    if k.fam == "mining" then
+      tt:AddLine(string.format("This is the %s your Mining veins bring in. %s (dug) from the mine doesn't make ladders.", k.matName, k.matName), 0.8, 0.8, 0.8, true)
+    end
   end)
   U.Tip(s.trade, function(tt)
     local k = MN.LadderKind(TCF)
@@ -87,7 +90,8 @@ function UM.RefreshLadderStrip(g)
   local tcq = UM.LADDER_TC[k.cell]
   s.icon:SetTexCoord(tcq[1], tcq[2], tcq[3], tcq[4])
   setText(s.name, string.format("%s: %s", k.plural, TCF.Commas(n)))
-  setText(s.sub, string.format("Your %s makes them. %s: %s", k.craft, k.matName, TCF.Commas(have)))
+  -- (1.9.1 review) Blacksmithing's ladders take the Copper Ore your Mining veins bring in, not the mine's "Copper Ore (dug)"
+  setText(s.sub, string.format("Your %s makes them. %s%s: %s", k.craft, k.fam == "mining" and "Vein " or "", k.matName, TCF.Commas(have)))
   local use = min(have, MN.LADDER_AUTO_MAT)
   s.make:SetText("Make " .. TCF.Commas((use > 0 and use or MN.LADDER_AUTO_MAT) * MN.LADDER_PER_MAT))
   s.make:SetEnabled(use > 0)

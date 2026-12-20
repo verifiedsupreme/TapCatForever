@@ -246,8 +246,10 @@ function UM.RefreshLadder(on)
   for _, b in ipairs(L.bars) do setShown(b, false) end
   L.pickDef = nil
   setShown(L.pickHand, false)
-  setText(L.pickLine1, string.format("Power %s %s (%s on its own). Light reaches %d cells, and a swing takes %.2f s.",
-    UM.PowerText(m:Power(Lp)), here, UM.PowerText(cp.power), m:LightRadius(), m:SwingTime()))
+  -- (1.9.1 review) "(84.5 on its own)" only when it differs, so the line keeps its last words
+  local pw, own = UM.PowerText(m:Power(Lp)), UM.PowerText(cp.power)
+  setText(L.pickLine1, string.format("Power %s %s%s. Light reaches %d cells, and a swing takes %.2f s.",
+    pw, here, pw ~= own and string.format(" (%s on its own)", own) or "", m:LightRadius(), m:SwingTime()))
   setText(L.pickLine2, ni > cur and string.format("Next: the %s, power %s. Gilly has it made: see Picks and upgrades.", np.name, UM.PowerText(np.power))
     or "There is no pick past this one.")
   -- the Whetstone
@@ -272,7 +274,7 @@ function UM.RefreshLadder(on)
     L.whetHand:SetEnabled(wwhy == nil and (wc > 0 or (wl <= 0 and canPay)))
     L.whetHand:SetText(wc >= wl and canPay and "Make" or "Hand in")
     setShown(L.whetHand, true)
-    setText(L.whetGold, gold > 0 and ((canPay and "|cffffffff" or "|cffff7a5a") .. "+ " .. TCF.FormatBig(gold) .. " Trade Gold|r") or "")
+    setText(L.whetGold, gold > 0 and ((canPay and "|cffffffff" or "|cffff7a5a") .. "+ " .. TCF.GoldStr(gold, 11) .. "|r") or "")
     setShown(L.whetGold, gold > 0)
     L.whetWhy = wwhy
   else

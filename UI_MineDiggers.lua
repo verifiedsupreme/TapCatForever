@@ -319,7 +319,9 @@ function UM.RefreshDiggers()
   setShown(P.heap, goods > 0)
   -- where they dig
   local top = MN.DigMaxLayer(sv)
-  setText(P.where, string.format("Digging in %s%s", where, L == top and ", as deep as they go" or ""))
+  -- (1.9.1 review) "for now" while a Deeper rank would take them further
+  local _, _, deepWhy = TCF:MineDigCost("deep", sv)
+  setText(P.where, string.format("Digging in %s%s", where, L == top and (deepWhy == "max" and ", as deep as they go" or ", the deepest for now") or ""))
   P.prev:SetEnabled(L > 1)
   P.next:SetEnabled(L < top)
   -- the upgrades
@@ -335,7 +337,7 @@ function UM.RefreshDigRow(r, sv)
   local have = tonumber(TCF:ProfState().gold) or 0
   local name, what
   if kind == "hire" then
-    name = string.format("%s (%d of %d)", UM.DIG_NAME.hire, rank, last)
+    name = string.format("%s (%d of %d hired)", UM.DIG_NAME.hire, rank, last)
     if why ~= "max" then
       local per = 60 / MN.DigBlockSecs(sv, MN.DigLayer(sv))
       what = string.format("One more digger: about %s more blocks a minute here.", string.format("%.1f", per))

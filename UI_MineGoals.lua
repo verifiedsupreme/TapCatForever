@@ -68,7 +68,8 @@ UM.GOAL_SUB_W = 160       -- the line under the goal's name (9 px), right of the
 local function goalRow(f, i)
   local U = TCF.UI
   local r = CreateFrame("Button", nil, f)
-  r:SetSize(196, UM.GOAL_ROW_H - 1)
+  -- (1.9.1 review) the row's full height, its where line a px higher: the selected step's frame cut through that line
+  r:SetSize(196, UM.GOAL_ROW_H)
   r:SetPoint("TOPLEFT", 5, -42 - (i - 1) * UM.GOAL_ROW_H)
   r.hl = r:CreateTexture(nil, "BACKGROUND"); r.hl:SetAllPoints(); r.hl:SetColorTexture(1, 0.82, 0.3, 0.13); r.hl:Hide()
   r.hlEdge = edges(r, 1, 0.82, 0.3, 0.7, 1, "BORDER")
@@ -77,9 +78,9 @@ local function goalRow(f, i)
   r.boxIn:SetColorTexture(0.08, 0.06, 0.04, 1)
   r.text = U.Text(r, "GameFontHighlightSmall", "", "LEFT"); r.text:SetPoint("TOPLEFT", 14, -1); r.text:SetWidth(UM.GOAL_TEXT_W); oneLine(r.text)
   r.count = U.Text(r, "GameFontHighlightSmall", "", "RIGHT"); r.count:SetPoint("TOPRIGHT", -2, -1); r.count:SetWidth(62); oneLine(r.count)
-  r.barBg = r:CreateTexture(nil, "ARTWORK"); r.barBg:SetPoint("TOPLEFT", 14, -13); r.barBg:SetSize(180, 1); r.barBg:SetColorTexture(0, 0, 0, 0.7)
-  r.bar = r:CreateTexture(nil, "ARTWORK", nil, 1); r.bar:SetPoint("TOPLEFT", 14, -13); r.bar:SetSize(1, 1); r.bar:SetColorTexture(0.85, 0.55, 0.2, 1)
-  r.where = U.Text(r, "GameFontDisableSmall", "", "LEFT"); r.where:SetPoint("TOPLEFT", 14, -14); r.where:SetWidth(UM.GOAL_WHERE_W); oneLine(r.where)
+  r.barBg = r:CreateTexture(nil, "ARTWORK"); r.barBg:SetPoint("TOPLEFT", 14, -12); r.barBg:SetSize(180, 1); r.barBg:SetColorTexture(0, 0, 0, 0.7)
+  r.bar = r:CreateTexture(nil, "ARTWORK", nil, 1); r.bar:SetPoint("TOPLEFT", 14, -12); r.bar:SetSize(1, 1); r.bar:SetColorTexture(0.85, 0.55, 0.2, 1)
+  r.where = U.Text(r, "GameFontDisableSmall", "", "LEFT"); r.where:SetPoint("TOPLEFT", 14, -13); r.where:SetWidth(UM.GOAL_WHERE_W); oneLine(r.where)
   small(r.where, 8)
   r.i = i
   r:SetScript("OnClick", function() UM.GoalPick(r); TCF:PlaySound("click") end)
@@ -734,6 +735,32 @@ end
 ---------------------------------------------------------------- All goals (a card over the playfield)
 UM.GOALS_STEPS = 10
 UM.GOALS_ROAD = 12
+UM.GOALS_ROAD_FOOT = 58 + 12 * 26   -- the road's rows end here (12 of one line)
+UM.ROAD_NOTE_W = 272
+-- how many lines a road row's note takes: measured where the game can, else from its length (5.6 px a letter of the 9 px
+-- font, a little wide, so the estimate never says one line for two)
+-- the furthest the road can scroll: the last rows fill the card (their notes may take two lines)
+function UM.RoadMaxOff(A, road, nr)
+  local y, k = 58, 0
+  for i = nr, 1, -1 do
+    local e = road[i]
+    local note = e.state == "done" and (e.doneNote or "Done.") or e.note or ""
+    local h = UM.RoadNoteLines(A.road[1] and A.road[1].note, note) > 1 and 34 or 25
+    if y + h > UM.GOALS_ROAD_FOOT then break end
+    y, k = y + h + 1, k + 1
+  end
+  return max(0, nr - max(1, k))
+end
+function UM.RoadNoteLines(fs, text)
+  if text == "" then return 1 end
+  local w
+  if fs and fs.GetStringWidth then
+    local old = fs:GetText()
+    fs:SetText(text); w = tonumber((fs:GetStringWidth())); fs:SetText(old)
+  end
+  if not w or w <= 0 then w = #text * 5.6 end
+  return w > UM.ROAD_NOTE_W and 2 or 1
+end
 local function roadRow(f, i)
   local U = TCF.UI
   local r = CreateFrame("Frame", nil, f)
@@ -741,7 +768,9 @@ local function roadRow(f, i)
   r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints(); r.bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.04 or 0.08)
   r.box = r:CreateTexture(nil, "ARTWORK"); r.box:SetSize(10, 10); r.box:SetPoint("TOPLEFT", 4, -4)
   r.name = U.Text(r, "GameFontHighlightSmall", "", "LEFT"); r.name:SetPoint("TOPLEFT", 20, -2); r.name:SetWidth(270); oneLine(r.name)
-  r.note = U.Text(r, "GameFontDisableSmall", "", "LEFT"); r.note:SetPoint("TOPLEFT", 20, -13); r.note:SetWidth(272); oneLine(r.note)
+  r.note = U.Text(r, "GameFontDisableSmall", "", "LEFT"); r.note:SetPoint("TOPLEFT", 20, -13); r.note:SetWidth(272)
+  if r.note.SetMaxLines then r.note:SetMaxLines(2) end
+  if r.note.SetJustifyV then r.note:SetJustifyV("TOP") end
   small(r.note, 9)
   r:EnableMouse(true)
   U.Tip(r, function(tt) UM.RoadTip(tt, r) end)
@@ -803,7 +832,7 @@ function UM.OpenGoals()
   local road, nr = MN.GoalRoad(TCF, v.m.sv)
   local now = 1
   for i = 1, nr do if road[i].state == "now" then now = i; break end end
-  v.goals.off = max(0, min(nr - UM.GOALS_ROAD, now - 3))
+  v.goals.off = max(0, min(UM.RoadMaxOff(v.goals, road, nr), now - 3))
   UM.RefreshGoal()
   UM.RefreshGoalsCard()
   if UM.PlateFollow then UM.PlateFollow() end
@@ -821,8 +850,8 @@ function UM.GoalsScroll(d)
   local v = UM.v
   local A = v and v.goals
   if not A then return end
-  local _, nr = MN.GoalRoad(TCF, v.m.sv)
-  A.off = max(0, min(max(0, nr - UM.GOALS_ROAD), (A.off or 0) + d))
+  local road, nr = MN.GoalRoad(TCF, v.m.sv)
+  A.off = max(0, min(UM.RoadMaxOff(A, road, nr), (A.off or 0) + d))
   UM.RefreshGoalsCard()
 end
 function UM.RefreshGoalsCard()
@@ -869,13 +898,22 @@ function UM.RefreshGoalsCard()
     A.act:SetText(G.act:GetText() or ""); A.act:SetEnabled(G.act:IsEnabled()); A.act:Show()
   else A.act:Hide() end
   local road, nr = MN.GoalRoad(TCF, sv)
-  A.off = max(0, min(max(0, nr - UM.GOALS_ROAD), A.off or 0))
+  A.off = max(0, min(UM.RoadMaxOff(A, road, nr), A.off or 0))
+  -- (1.9.1 review) a note too long for its line takes a second one and its row grows; the rows go top down and stop at
+  -- the card's foot (scroll for the rest)
+  local y = 58
   for i, r in ipairs(A.road) do
     local e = road[A.off + i]
+    local note = e and (e.state == "done" and (e.doneNote or "Done.") or e.note) or ""
+    local two = e and UM.RoadNoteLines(r.note, note) > 1
+    local h = two and 34 or 25
+    if e and y + h > UM.GOALS_ROAD_FOOT then e = nil end
     r.e = e
     if e then
+      r:SetHeight(h); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 334, -y)
+      y = y + h + 1
       setText(r.name, e.name)
-      setText(r.note, e.state == "done" and (e.doneNote or "Done.") or e.note)
+      setText(r.note, note)
       if e.state == "done" then r.box:SetColorTexture(0.3, 0.75, 0.3, 1); r.name:SetTextColor(0.55, 0.85, 0.55)
       elseif e.state == "now" then r.box:SetColorTexture(1, 0.82, 0.3, 1); r.name:SetTextColor(1, 0.82, 0.3)
       else r.box:SetColorTexture(0.35, 0.3, 0.25, 1); r.name:SetTextColor(1, 1, 1) end

@@ -1425,9 +1425,9 @@ Each test file alone with `check(seed, load_addon)`, as the harness runs it, on 
 | test_town_bonus_191, test_mine_diggers | 40 each | | 40 pass each |
 
 ### Left open after the merge
-- A logout shorter than the card's 5 minutes (TCF.AWAY_MIN) brings no card, so the diggers' row from it is dropped when the
-  window opens, as every row of such a stretch is (auto fishing's too). Their work is in their cart either way; before the
-  merge that login line was log only.
+- (Fixed after the 1.9.1 review, qol.md "After the 1.9.1 review") A logout shorter than the card's 5 minutes
+  (TCF.AWAY_MIN) brings no card; the rows that login added (the diggers', auto fishing's) now go in the log, as the diggers'
+  login line did before the merge. The diggers' work while you play with the window closed 2 hours or more is on the card too.
 - The ceilings: at a plain camp the M4 sum (the mine's worst minute 8.14 x and the diggers' best 0.234 x) with auto fishing
   and Pip on top (about 0.06 to 0.15 x, fishing.md) would come to about 8.4 to 8.5 x. Those two are income that runs whatever
   the cat does, by-hand gathering included, so they do not make digging beat gathering; the test holds the M4 sum and
@@ -1509,3 +1509,28 @@ Each test file alone with `check(seed, load_addon)`, as the harness runs it, on 
   tooltip, and pointing at a block of rock says how hard the layer below is. Your pick's page shows Mastery, Forge Stars and the
   Claim Journal once they apply to you. Simple drops is on How it works. The daily quest Smelter's Shift is now called Furnace
   Shift.
+
+## After the 1.9.1 review (int-191)
+
+- **The sign:** "The Fargodeep Claim" is 14 px (`opts.titleSize` in `MK.Takeover`), so it stays on its line beside Back to
+  Professions. (The where line under it is one line with no wrap, and keeps `UM.SIGN_SUB_CHARS` at 50: the review's render
+  wrapped it because its stand-in font is wider than the game's and it drew one-line text as wrapping.)
+- **All goals' road:** a note too long for its line takes two and its row grows (34 px); the rows go top down to the card's
+  foot and the scroll stops when the last ones fill it (`UM.RoadNoteLines`, `UM.RoadMaxOff`).
+- **The goal card:** a step's row is its full 24 px and its where line a px higher, so the selected step's frame no longer
+  cuts through that line.
+- **Keep:** Gilly's Keep also holds what the goal card's goal still needs (a camp building, or the Clay Furnace during First
+  steps), kept "for the Kiln"; a Keep the player sets still wins. A row's own Sell no longer sells the goods the goal card is
+  counting. The line under a row whose goods later builds still ask for says "24 still needed later" (it said "Sell all keeps
+  24: still needed", a second Keep number on the row).
+- **Ladders:** a Warrior's ladder strip says "Vein Copper Ore: 0", and Make's tooltip says the mine's Copper Ore (dug) doesn't
+  make ladders.
+- **Floating lines:** lines that come up together (a new layer, its TapCoins, a deepest row, First steps done) stack under
+  each other instead of drawing over each other, and they go when a card covers the playfield.
+- **Gilly's diggers:** "the deepest for now" (it said "as deep as they go") while a Deeper rank would take them further; "Hire a digger (3 of 8
+  hired)".
+- **Trade Gold on the camp board, Gilly's upgrades and the Pick Ladder's Whetstone:** the amount with the gold coin instead of
+  the words, so a long amount stays on its line. Your pick's line leaves out "(84.5 on its own)" when it is the same power,
+  the Picks page says "(yours: 221,390)" (was "yours alone", the "Not changed" line above: a little room now in any font),
+  and the side panel's pick line says "Whetstone 0/5".
+

@@ -565,7 +565,14 @@ function UM.PlateFollow()
   local v = UM.v
   local p = v and v.wherePlate
   if not p then return end
-  if v.gillyShown or v.campShown or v.goalsShown or v.howShown then p:Hide() else p:Show() end
+  -- (1.9.1 review) and so do the floating lines: the ones up go, and new ones wait unseen, so none shows through the card
+  if v.gillyShown or v.campShown or v.goalsShown or v.howShown then
+    p:Hide()
+    if v.F then v.F:Clear(); v.F.layer:Hide() end
+  else
+    p:Show()
+    if v.F then v.F.layer:Show() end
+  end
 end
 function UM.GillyTab(key)
   local g = UM.v.gilly
@@ -639,7 +646,8 @@ function UM.RefreshGillySell(g, sv)
       r.keepN, r.keepOwn = k, own
       local ask = floor(tonumber(asked[key]) or 0)
       r.askN = (ask > k and have > k) and min(have, ask) or nil
-      if r.askN then setText(r.sub, string.format("Sell all keeps %s: still needed", TCF.Commas(r.askN)))
+      -- (1.9.1 review) said as what is needed, not as a second Keep
+      if r.askN then setText(r.sub, string.format("%s still needed later", TCF.Commas(r.askN)))
       else setText(r.sub, own and (k > 0 and "your own Keep" or "") or (keptFor(w, k) or "")) end
       setText(r.have, TCF.Commas(have))
       setText(r.keepText, TCF.Commas(k))
@@ -741,7 +749,8 @@ function UM.RefreshGillyPicks(g, sv, m)
     setText(P.title, "Next: " .. np.name)
     -- (final review) both powers the picks' own: the Whetstone starts again at 0 on a new pick, and the side panel's power
     -- has it, the Forge Stars and the layer's Mastery on top
-    setText(P.line, string.format("Power %s (yours alone: %s). For %s, made at %s.", UM.PowerText(np.power), UM.PowerText(p.power),
+    -- (1.9.1 review) "(yours: ...)", a little shorter, so a Deep pick's line keeps its last words
+    setText(P.line, string.format("Power %s (yours: %s). For %s, made at %s.", UM.PowerText(np.power), UM.PowerText(p.power),
       home and MN.WhereName(np.home) or "the mine", at ~= "" and at or "your camp"))
     -- the cost, then the goods that make what is short ("Copper Ore for the bars")
     local n = MN.CostRows(MN.ProjectCost(sv, def), ROWS)
@@ -901,7 +910,7 @@ function UM.RefreshGillyPicks(g, sv, m)
       end
       -- (1.9.1, M4) and its Trade Gold on the name line, white when this cat has it, red when short
       local gold, _, canPay = TCF:MineGoldNow(sv, def)
-      setText(r.gold, gold > 0 and ((canPay and "|cffffffff" or "|cffff7a5a") .. TCF.FormatBig(gold) .. " Trade Gold|r") or "")
+      setText(r.gold, gold > 0 and ((canPay and "|cffffffff" or "|cffff7a5a") .. TCF.GoldStr(gold, 11) .. "|r") or "")
       local takes = table.concat(parts, ", ", 1, n)
       setText(r.line, why and (UM.NeedsText(why) .. " " .. takes) or ("Takes " .. takes))
       local made, could, left = MN.SmeltPreview(TCF, sv, def.pkey)
