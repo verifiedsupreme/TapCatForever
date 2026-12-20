@@ -333,7 +333,12 @@ def check(seed, load_addon):
     t0 = time.process_time()
     F = boot(load_addon, db3)
     t_load = time.process_time() - t0
-    t0 = time.process_time()
+    # (v2, step 5) every chunk read is a made chunk now (the Deeps under row 405, where it was free bedrock): the time to
+    # make the same chunks in a world of its own is counted out, so this measures the save's caches. (1.9.1) Both are
+    # timed a row of chunks at a time, one after the other, in the same Lua call: timed a few seconds apart, as before,
+    # they ran under different load (other test runs on the machine), and their difference, a second or two out of six
+    # or more each, swung by more than the limit. What is checked is that share: the save's own work against the
+    # world's (about 0.3 with or without load), so a slowdown in the save's repair, the decoder or the caches fails here.
     r5 = F.execute(r'''
       local T = TapCatForever
       local MN = T.MINE
@@ -345,15 +350,28 @@ def check(seed, load_addon):
       for _ in pairs(T.db.mine.dug) do n = n + 1 end
       ck(n == 30000, "every chunk survives the load: " .. n)
       -- a session's reading and digging over the whole save: every chunk read, 2,000 written
-      for cy = 0, 199 do for cx = -75, 74 do cl:Cell(cy * 16 + 8, cx * 48 + 8) end end
+      local w = MN.NewWorld(T.db.mine.seed)
+      local clock = os.clock
+      collectgarbage("collect")
+      local tGen, tRead = 0, 0
+      for cy = 0, 199 do
+        local t0 = clock()
+        for cx = -75, 74 do w:Base(cy * 16 + 8, cx * 48 + 8) end
+        local t1 = clock()
+        for cx = -75, 74 do cl:Cell(cy * 16 + 8, cx * 48 + 8) end
+        local t2 = clock()
+        tGen, tRead = tGen + (t1 - t0), tRead + (t2 - t1)
+      end
+      local t0 = clock()
       local k = 0
       for cy = 0, 199, 7 do for cx = -75, 74, 1 do
         k = k + 1
         if k <= 2000 then cl:SetDug(cy * 16 + 1, cx * 48 + 1, true) end
       end end
+      local tWrite = clock() - t0
+      _PLAY = { gen = tGen, play = math.max(0, tRead - tGen) + tWrite }
       return table.concat(fails, "; ")
     ''')
-    t_play = time.process_time() - t0
     assert r5 == "", "mine keys (1,000-hour save): " + r5
     # (final review) the Map of the 1,000-hour save: at most UM.MAP_TOTAL rectangles, and textures made for no more
     t0 = time.process_time()
@@ -377,22 +395,14 @@ def check(seed, load_addon):
     t_map = time.process_time() - t0
     assert r6 == "", "mine keys (the 1,000-hour save's Map): " + r6
     assert t_map < 10, "the 1,000-hour save's Map opens in %.1f s" % t_map
-    # (v2, step 5) every chunk read is a made chunk now (the Deeps under row 405, where it was free bedrock): the time
-    # to make the same 30,000 chunks in a world of its own is counted out, so this still measures the save's caches
-    t0 = time.process_time()
-    F.execute(r'''
-      local T = TapCatForever
-      local w = T.MINE.NewWorld(T.db.mine.seed)
-      for cy = 0, 199 do for cx = -75, 74 do w:Base(cy * 16 + 8, cx * 48 + 8) end end
-    ''')
-    t_gen = time.process_time() - t0
-    t_play = max(0.0, t_play - t_gen)
-    # (measured about 0.1, 0.3 and 1.3 s: the limits are a few times that, so a slowdown in the save's repair,
-    # the chunk decoder or the caches fails here; the load is counted over an empty save's boot in the same run)
+    t_gen, t_play = F.eval("_PLAY.gen"), F.eval("_PLAY.play")
+    # (write and load measured about 0.1 and 0.3 s: the limits are a few times that; the load is counted over an empty
+    # save's boot in the same run. Read and dig: at most the world's own time for the same chunks, about 3 times the share
+    # measured.)
     t0 = time.process_time()
     boot(load_addon, E.eval("(function() local d = TapCatForeverDB; local keep = d.mine; d.mine = nil; local s = _dbString(); d.mine = keep; return s end)()"))
     t_base = time.process_time() - t0
-    assert t_write < 1 and t_load - t_base < 1.5 and t_play < 4, "a 1,000-hour save in time: write %.1f s, load %.1f s (an empty save %.1f s), read and dig %.1f s" % (t_write, t_load, t_base, t_play)
+    assert t_write < 1 and t_load - t_base < 1.5 and t_play < t_gen, "a 1,000-hour save in time: write %.1f s, load %.1f s (an empty save %.1f s), read and dig %.1f s (making the same chunks %.1f s)" % (t_write, t_load, t_base, t_play, t_gen)
     print("mine keys section (chunk and cell keys to their ends, relative path keys, seen keys, a far tunnel dug, walked, saved and reloaded, "
           "the camera and the sky, the chunk string both ladder forms, a format 1 save converted and reloaded, a 1,000-hour save of %.1f MB: "
-          "write %.1f s, load %.1f s, read and dig %.1f s; its Map %s in %.1f s): all checks passed" % (nbytes / 1e6, t_write, t_load, t_play, F.eval("_MAPSAY"), t_map))
+          "write %.1f s, load %.1f s, read and dig %.1f s (%.2f of making the same chunks); its Map %s in %.1f s): all checks passed" % (nbytes / 1e6, t_write, t_load, t_play, t_play / max(t_gen, 1e-9), F.eval("_MAPSAY"), t_map))
