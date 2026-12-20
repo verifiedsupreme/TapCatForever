@@ -77,7 +77,7 @@ CARDS = [
 LATEST = ("1.9.1", [
     "The Fargodeep Claim, clearer and deeper: meet Gilly, the Claim Trader, hire diggers who work while you are away, follow a goal card down to the ore, and watch your town give every cat more Trade Gold.",
     "A cozy night at the Darkmoon Faire with one big Deal button, decks that level up to 100, and weekly quests with three tiers worth up to 70,000 TapCoins. Pick any title you have earned for your cats.",
-    "Auto fishing with Pip, ability ranks to train, a Raider's Hoard from every real raid boss, better Casino odds, and a Welcome back card in place of the chat lines.",
+    "Auto fishing with Pip, ability ranks to train, a Raider's Hoard from every real raid boss, better Casino odds, a Welcome back card and a much quieter chat.",
 ])
 
 # pictures for the newest update (from its patch notes), each with a line under it
