@@ -227,13 +227,18 @@ def check(seed, load_addon):
         m:Teleport(r0, 14); v.snap = true
         for _ = 1, 3 do frame(0.05) end
         local dripping = v.nDrips
-        local drops = 0
+        -- (final review) the picker takes a dripping ceiling in view at random and only a lit one drips: with half of them
+        -- dark, 6 seconds (11 picks) gave fewer than 3 drops on about 3% of seeds. Counted over 30 seconds (about 55 picks)
+        -- and against the lit ones, so the check is down to the game, not to luck
+        local lit = 0
+        for i = 1, v.nDrips do if v.drips[i].fa <= 0.45 then lit = lit + 1 end end
+        local drops, dark = 0, 0
         local emit0 = v.P.Emit
         v.P.Emit = function(self, x, y, n, preset, o) if preset == "drip" then drops = drops + 1 end; return emit0(self, x, y, n, preset, o) end
-        for _ = 1, 120 do frame(0.05) end
+        for _ = 1, 600 do frame(0.05) end
         v.P.Emit = emit0
-        ck(dripping > 0, "the Deadmines' tunnel has dripping ceilings in view: " .. dripping)
-        ck(drops >= 3, "drops fall from them in the light: " .. drops)
+        ck(dripping > 0 and lit > 0, "the Deadmines' tunnel has dripping ceilings in view, some in the light: " .. dripping .. ", " .. lit .. " lit")
+        ck(drops >= 3, "drops fall from them in the light: " .. drops .. " (" .. lit .. " of " .. dripping .. " lit)")
         -- not in the Copper Seams
         local L2 = MN.Layer(2)
         for c = 0, 30 do cl:SetDug(L2.top + 10, c, true) end
@@ -253,19 +258,24 @@ def check(seed, load_addon):
         -- side panel's camp picture and NEXT bars gone; (1.9.1 M6) the Professions page, built with the window here: the camp
         -- sign's town bonus backing and the work orders' six pick badges add 7
         ck(_nTex <= 4790 + 191 + 561 + 64 + 18 + 170 + 7, "the mine's textures: " .. _nTex)
-        local n0 = #_frames
+        -- (final review) frames and textures are counted from the end of each walk's warm-up: on about 2.5% of seeds the cat's
+        -- own look (Cat.lua's floaters, a pool that grows once) first needed three more textures during the border walk's
+        -- warm-up, which the game is fine with; the mine itself makes none while the cat walks
+        local made = 0
         local function walkGarbage(r, ca, cb, label)
           for c = math.min(ca, cb), math.max(ca, cb) do if r >= 0 then cl:SetDug(r, c, true); cl:SetDug(r - 1, c, true) end end
           m:Teleport(r, ca); v.snap = true
           for _ = 1, 5 do frame(0.033) end
           -- once there and back first (the chunks, the seen cells, the decor's first look), then measured
           for _, c in ipairs({ cb, ca }) do m:Press(r, c, "left"); m:Release(); for _ = 1, 140 do frame(0.033) end end
+          local nw = #_frames
           m:Press(r, cb, "left"); m:Release()
           collectgarbage("collect"); collectgarbage("stop")
           local kb0 = collectgarbage("count")
           for _ = 1, 60 do frame(0.033) end
           local used = collectgarbage("count") - kb0
           collectgarbage("restart")
+          made = made + #_frames - nw
           -- (1.9.0 made 3.4, 2.6 and 18.8 KB on these walks with seed 11, the same as now, up to 26 KB with others: the
           -- depth markers' text, the side panel, the readout and the chunks; the backdrop's own part is measured alone below)
           ck(used < 60, string.format("%s: a walking cat makes little garbage: %.2f KB over 60 frames", label, used))
@@ -306,7 +316,7 @@ def check(seed, load_addon):
         local g2 = walkGarbage(MN.Layer(3).top + 20, 30, 44, "the Deadmines")
         local g3 = walkGarbage(MN.Layer(2).top - 4, 30, 44, "a layer border")
         _garbage = string.format("%.2f %.2f %.2f (the backdrop alone: %.2f %.2f %.2f over 200)", g1, g2, g3, b1, b2, b3)
-        ck(#_frames == n0, "no frame or texture made while walking: " .. (#_frames - n0))
+        ck(made == 0, "no frame or texture made while walking: " .. made)
       end
 
       ------------------------------------------------ 2. water only in the Flooded Deadmines
