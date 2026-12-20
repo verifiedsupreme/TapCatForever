@@ -190,7 +190,7 @@ local function buildYield(L)
   end
   local per = 0
   for _, g in ipairs(list) do per = per + g[2] end
-  return { list = list, rockH = rockH, oreH = oreH, oreShare = oreShare + seamShare + (gw > 0 and lay.gemRate or 0), per = per, L = L }
+  return { list = list, idx = idx, rockH = rockH, oreH = oreH, oreShare = oreShare + seamShare + (gw > 0 and lay.gemRate or 0), per = per, L = L }
 end
 function MN.DigYield(L)
   L = floor(tonumber(L) or 1)
@@ -270,8 +270,11 @@ function MN.DigAdvance(sv, now)
       local x = (d.frac[key] or 0) + g[2] * blocks
       local w = floor(x + 1e-9)
       if w > 0 then d.haul[key] = (d.haul[key] or 0) + w; goods = goods + w end
-      d.frac[key] = x - w
+      x = x - w
+      d.frac[key] = x > 1e-9 and x or nil
     end
+    -- (final review) the parts of another layer's goods go once the crew digs elsewhere: the save keeps only this layer's
+    for k in pairs(d.frac) do if not y.idx[k] then d.frac[k] = nil end end
   end
   d.blocks = d.blocks + blocks
   d.goods = d.goods + goods

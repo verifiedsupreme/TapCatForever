@@ -90,7 +90,7 @@ function UM.CampFrame(e)
       v.digCartOpen, v.digCartFull = open, full
       UM.PlaceDigCart()
     end
-    if v.gillyShown and v.gilly and v.gilly.tab == "diggers" then UM.RefreshDiggers() end
+    if v.gillyShown and v.gilly and v.gilly.tab == "diggers" and UM.DiggersChanged(v.gilly) then UM.RefreshDiggers() end
   end
 end
 -- its cells on the grass
@@ -213,6 +213,61 @@ end
 
 -- "1 hour", "40 minutes"
 local function dur(s) return MN.DurText(s) end
+-- (final review) what the page shows, as numbers: the once-a-second look rebuilds its lines only when one of them changed
+-- (a block dug, the cart a percent fuller, a minute of their day gone, the Trade Gold for an upgrade come in), so an open
+-- page makes no garbage while nothing on it moves
+local function durKey(s)
+  s = max(0, s)
+  if s < 90 then return floor(s + 0.5) end
+  if s < 3570 then return 1000 + floor(s / 60 + 0.5) end
+  return 100000 + floor(s / 360 + 0.5)
+end
+local SIG_N = 0
+local function sig(P, i, x)
+  if P.sig[i] ~= x then P.sig[i] = x; SIG_N = SIG_N + 1 end
+end
+function UM.DiggersChanged(g)
+  local P = g and g.dig
+  if not P then return false end
+  P.sig = P.sig or {}
+  local sv = TCF:MineState()
+  TCF:MineDiggersUpdate()
+  SIG_N = 0
+  local d = sv.dig
+  local open = MN.DigOpen(sv)
+  sig(P, 1, open)
+  if open then
+    local cap = MN.DigCartSecs(sv)
+    local load = d and d.load or 0
+    local dayLeft, rest = MN.DigDayLeft(sv)
+    sig(P, 2, d and d.n or 0)
+    sig(P, 3, (MN.DigHaulCount(sv)))
+    sig(P, 4, floor(100 * min(1, load / cap) + 0.5))
+    sig(P, 5, MN.DigCartFull(sv))
+    sig(P, 6, durKey(dayLeft))
+    sig(P, 7, durKey(rest))
+    sig(P, 8, durKey(cap - load))
+    sig(P, 9, floor((d and d.blocks or 0) + 0.5))
+    sig(P, 10, d and d.goods or 0)
+    sig(P, 11, MN.DigLayer(sv))
+    sig(P, 12, MN.DigMaxLayer(sv))
+    -- the upgrades: whether this cat has each one's Trade Gold (the cost the rows show), every second; the costs
+    -- themselves (they follow the income, worked out afresh with the clock) every 10 seconds
+    local have = tonumber(TCF:ProfState().gold) or 0
+    P.costT = (P.costT or 0) + 1
+    local costs = P.costT >= 10
+    if costs then P.costT = 0 end
+    for i, r in ipairs(P.rows) do
+      sig(P, 12 + 3 * i, have >= (r.gold or 0))
+      if costs then
+        local gold, _, why = TCF:MineDigCost(r.kind, sv)
+        sig(P, 12 + 3 * i - 2, gold)
+        sig(P, 12 + 3 * i - 1, why or "")
+      end
+    end
+  end
+  return SIG_N > 0
+end
 local function speedX(rank) return D.SPEED[rank + 1] or 1 end
 function UM.RefreshDiggers()
   local v = UM.v

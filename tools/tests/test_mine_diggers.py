@@ -315,6 +315,29 @@ def check(seed, load_addon):
       MN.DigState(sv).n = 2
       sv.dig.last = now
 
+      ------------------------------------------------ 7b. (final review) the save keeps only the parts of this layer's goods
+      do
+        local d = MN.DigState(sv)
+        local k0 = { d.layer, d.deep, d.load, d.dayT, d.dayW, d.last }
+        local r2 = sv.reached[2]
+        d.deep = 1
+        sv.reached[2] = true
+        d.layer, d.load, d.dayT, d.dayW, d.last = 1, 0, nil, 0, now
+        MN.DigAdvance(sv, now + 600)
+        local y1 = MN.DigYield(1)
+        local n1 = 0
+        for k, x in pairs(d.frac) do n1 = n1 + 1; ck(y1.idx[k] and x > 0 and x < 1, "a part of a Topsoil good: " .. k) end
+        d.layer, d.load = 2, 0
+        MN.DigAdvance(sv, now + 1200)
+        local y2 = MN.DigYield(2)
+        local stray = 0
+        for k, x in pairs(d.frac) do if not y2.idx[k] or x <= 0 then stray = stray + 1 end end
+        ck(n1 > 0 and stray == 0, "digging in the Copper Seams, the Topsoil's parts are gone from the save: " .. stray)
+        d.layer, d.deep, d.load, d.dayT, d.dayW, d.last = k0[1], k0[2], k0[3], k0[4], k0[5], k0[6]
+        sv.reached[2] = r2
+        for k in pairs(d.haul) do d.haul[k] = nil end
+      end
+
       ------------------------------------------------ 8. on screen: the cart by her stall, her page
       T:OpenMine()
       local v = U.v
@@ -362,6 +385,32 @@ def check(seed, load_addon):
       U.DigLayerStep(-1)
       ck(MN.DigLayer(sv) == 1 and P.where:GetText():find("Topsoil", 1, true), "the layer arrows: " .. P.where:GetText())
       U.DigLayerStep(1)
+      -- (final review) the page open: it looks once a second but rebuilds its lines only when something on it changed (it
+      -- rebuilt them every second, 4 KB of garbage in 200 frames). While they dig, a rebuild now and then; with nothing
+      -- moving (the cart full, the Trade Gold the same), none, and little garbage (its costs looked at every 10 seconds)
+      do
+        local rebuilt = 0
+        local rd0 = U.RefreshDiggers
+        U.RefreshDiggers = function(...) rebuilt = rebuilt + 1; return rd0(...) end
+        local function frames(n, dig) for _ = 1, n do if dig then now = now + 0.033 end; _clock = _clock + 0.033; v.scripts.OnUpdate(v, 0.033) end end
+        frames(60, true)
+        rebuilt = 0
+        frames(200, true)
+        ck(rebuilt <= 2, "digging, the page rebuilds only when a number on it changes: " .. rebuilt .. " times in 200 frames")
+        local dk0 = { sv.dig.load, sv.dig.dayT, sv.dig.dayW }
+        sv.dig.load = MN.DigCartSecs(sv)
+        frames(60, false)
+        rebuilt = 0
+        collectgarbage("collect"); collectgarbage("stop")
+        local kb0 = collectgarbage("count")
+        frames(200, false)
+        local used = collectgarbage("count") - kb0
+        collectgarbage("restart")
+        ck(rebuilt == 0 and used < 0.5, string.format("nothing moving, the open page makes no garbage: %.2f KB, %d rebuilds", used, rebuilt))
+        U.RefreshDiggers = rd0
+        sv.dig.load, sv.dig.dayT, sv.dig.dayW = dk0[1], dk0[2], dk0[3]
+        U.RefreshGilly()
+      end
       for _, rr in ipairs(P.rows) do say("uname", rr.name:GetText()); say("uline", rr.line:GetText()); say("cost", rr.cost:GetText()) end
       for _, fs in ipairs({ P.title }) do say("ptitle", fs:GetText()) end
       for _, fs in ipairs({ P.rate, P.cartLine, P.where }) do say("line", fs:GetText()) end
