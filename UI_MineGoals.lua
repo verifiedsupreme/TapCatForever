@@ -875,7 +875,7 @@ function UM.RefreshGoalsCard()
     r.e = e
     if e then
       setText(r.name, e.name)
-      setText(r.note, e.state == "done" and "Done." or e.note)
+      setText(r.note, e.state == "done" and (e.doneNote or "Done.") or e.note)
       if e.state == "done" then r.box:SetColorTexture(0.3, 0.75, 0.3, 1); r.name:SetTextColor(0.55, 0.85, 0.55)
       elseif e.state == "now" then r.box:SetColorTexture(1, 0.82, 0.3, 1); r.name:SetTextColor(1, 0.82, 0.3)
       else r.box:SetColorTexture(0.35, 0.3, 0.25, 1); r.name:SetTextColor(1, 1, 1) end
@@ -883,11 +883,32 @@ function UM.RefreshGoalsCard()
     else r:Hide() end
   end
 end
+local TOWNX = {}
 function UM.RoadTip(tt, r)
   local e = r.e
   if not e then return end
   tt:AddLine(e.name, 1, 0.82, 0)
-  if e.note ~= "" then tt:AddLine(e.note, 1, 1, 1, true) end
+  if e.about and e.about ~= "" then tt:AddLine(e.about, 1, 1, 1, true) end
+  if e.note ~= "" and not e.town then tt:AddLine(e.note, 1, 1, 1, true) end
+  -- (final review) the town stage this build makes: what it gives every cat's professions, and Deep City after Boomtown
+  local t = e.town and MN.TOWN[e.town]
+  if t then
+    local sv0 = UM.v and UM.v.m and UM.v.m.sv
+    if sv0 and MN.TownStage(sv0) >= e.town then
+      tt:AddLine(string.format("Your camp grew into %s: every cat's professions earn %d%% more Trade Gold.", t.a, t.bonus), 0.25, 1, 0.25, true)
+    else
+      local parts = { "it" }
+      local n = MN.TownExtras(e.town, TOWNX)
+      for k = 1, n do parts[k + 1] = TOWNX[k] end
+      tt:AddLine(string.format("With %s, your camp grows into %s: every cat's professions earn %d%% more Trade Gold.", MN.JoinAnd(parts, n + 1),
+        t.a, t.bonus), 0.25, 1, 0.25, true)
+    end
+    local last = MN.TOWN[#MN.TOWN]
+    if e.town == #MN.TOWN - 1 then
+      local n = MN.TownExtras(#MN.TOWN, TOWNX)
+      tt:AddLine(string.format("Then %s, +%d%%: %s.", last.name, last.bonus, MN.JoinAnd(TOWNX, n)), 0.85, 0.85, 0.85, true)
+    end
+  end
   local def = e.pkey and MN.PROJECTS[e.pkey]
   local sv = UM.v and UM.v.m and UM.v.m.sv
   if def and sv and e.state ~= "done" then
@@ -928,7 +949,8 @@ function UM.HowText(i)
   if h[1] ~= "Your other professions" then return h[3] end
   local craft = TCF.FAMILIES and TCF.MainProf and TCF.FAMILIES[TCF:MainProf()]
   local name = craft and craft.craftName or "crafting"
-  return string.format("Your %s, Herbalism, Fishing, Cooking and dyes use mine goods (the pick badge). Quests, Commissions, work orders and the Claim Foreman ask for them. Warriors and Paladins dig 10%% faster.", name)
+  -- (final review) and where the ladders come from: the cat's own crafting profession makes them (MineClimb.lua)
+  return string.format("Your %s makes your ladders. It, Herbalism, Fishing, Cooking and dyes use mine goods (the pick badge), and quests and work orders ask for them. Warriors and Paladins dig 10%% faster.", name)
 end
 function UM.BuildHow(v)
   local U = TCF.UI

@@ -182,7 +182,7 @@ def check(seed, load_addon):
             if st == 1 then ck(how7:find("from +1% for a Hamlet to +5% for a Deep City.", 1, true), "How it works, a plain camp: " .. how7)
             else ck(how7:find(string.format("Your %s gives +%d%% now.", MN.TOWN[st].name, MN.TOWN[st].bonus), 1, true), "How it works: " .. how7) end
           end
-          ck(U.HowText(6):find("Claim Foreman", 1, true) and U.HowText(6):find("Warriors and Paladins dig 10% faster.", 1, true), "How it works, the professions: " .. U.HowText(6))
+          ck(U.HowText(6):find("makes your ladders", 1, true) and U.HowText(6):find("work orders", 1, true) and U.HowText(6):find("Warriors and Paladins dig 10% faster.", 1, true), "How it works, the professions: " .. U.HowText(6))
         end
       end
       T:SetClass("MAGE")

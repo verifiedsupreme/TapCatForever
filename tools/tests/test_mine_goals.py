@@ -129,6 +129,30 @@ def check(seed, load_addon):
         local p = MN.Pick(i)
         if p then say("roadnote", string.format("Power %s, made for %s.", MN.PowerShort(p.power), MN.WhereName(p.home))) end
       end
+      -- (final review) the builds that make a town stage say so on the road: the Timber Cabin a Hamlet, the Stone Lodge a
+      -- Claim Town (with 6 decor), the Deep Anvil a Boomtown (with 3 Cart Stops and 12 decor); every note they can show
+      local towns = {}
+      for i = 1, nr do if road[i].town then towns[#towns + 1] = road[i].name .. "=" .. MN.TOWN[road[i].town].name end end
+      ck(table.concat(towns, ",") == "Timber Cabin=Hamlet,Stone Lodge=Claim Town,Deep Anvil=Boomtown", "the town stages on the road: " .. table.concat(towns, ","))
+      for i = 1, nr do
+        if road[i].name == "Timber Cabin" then
+          ck(road[i].note == "Your camp becomes a Hamlet: +1% Trade Gold." and road[i].about == "10 decor slots.", "the Timber Cabin's note: " .. road[i].note)
+        elseif road[i].name == "Stone Lodge" then
+          ck(road[i].note == "With 6 decor, a Claim Town: +2% Trade Gold.", "the Stone Lodge's note: " .. road[i].note)
+        end
+      end
+      for i = 2, #MN.TOWN do say("roadnote", MN.TownRoadNote(i, false)); say("roadnote", MN.TownRoadNote(i, true)) end
+      ck(MN.TownRoadNote(4, false) == "With 3 stops and 12 decor, a Boomtown: +3% Trade Gold." and MN.TownRoadNote(2, true) == "Done. A Hamlet: +1% Trade Gold.",
+        "the town notes: " .. MN.TownRoadNote(4, false))
+      -- its tooltip: the build's own line, then the stage and its bonus
+      do
+        local lines = {}
+        local tt = { AddLine = function(_, t) lines[#lines + 1] = t end }
+        for i = 1, nr do if road[i].name == "Deep Anvil" then U.RoadTip(tt, { e = road[i] }) end end
+        local all = table.concat(lines, "\n")
+        ck(all:find("Reforges your old picks into Forge Stars.", 1, true) and all:find("With it, 3 Cart Stops and 12 decor, your camp grows into a Boomtown: every cat's professions earn 3% more Trade Gold.", 1, true)
+          and all:find("Then Deep City, +5%: 20 decor and Deep 5.", 1, true), "the Deep Anvil's tooltip: " .. all)
+      end
       -- every good's short where line and the professions that use it
       ck(MN.GoodProfs("mn_salt"):find("Cooking", 1, true) and MN.GoodProfs("mn_moonstone"):find("Tailoring", 1, true) and MN.GoodProfs("mn_rough") == nil,
         "the professions that use a good")

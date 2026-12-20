@@ -429,12 +429,12 @@ function MN.GoalSteps(T, sv)
   local gold = T.MineProjectGold and T:MineProjectGold(sv, def) or 0
   if gold > 0 then
     local has = floor(tonumber(T:ProfState().gold) or 0)
-    step("gold", nil, "Trade Gold", min(has, gold), gold, "From your professions' spots and Gilly's sales")
+    step("gold", nil, "Trade Gold", min(has, gold), gold, "From your professions and Gilly's sales")
   end
   if kind == "pick" then
     step("gilly", nil, "Have it made at Gilly's", nil, nil, "Up top, by the mine mouth", false)
   else
-    step("build", nil, "Build it", nil, nil, "From this card or your camp, from anywhere", false)
+    step("build", nil, "Build it", nil, nil, "From this card or the camp, anywhere", false)
   end
   return name, sub, kind, pkey, STEPS, NS
 end
@@ -467,9 +467,51 @@ local function road(name, kind, pkey, state, note)
   local e = ROAD[NR]
   if not e then e = {}; ROAD[NR] = e end
   e.name, e.kind, e.pkey, e.state, e.note = name, kind, pkey, state, note or ""
+  e.about, e.town, e.doneNote = nil, nil, nil
   return e
 end
 MN.ROAD_DEEP = 3   -- the Deep picks All goals lists past the named goals
+-- (final review) the build on the road that finishes a town stage's buildings (the last of them in MN.GOALS' order): its
+-- row says the stage it makes and the bonus. pkey -> stage index, worked out once
+local TOWN_AT
+local function townAt(pkey)
+  if not TOWN_AT then
+    TOWN_AT = {}
+    for i, t in ipairs(MN.TOWN or {}) do
+      local last
+      for _, g in ipairs(MN.GOALS) do
+        if g[1] == "build" then
+          for _, b in ipairs(t.builds or {}) do if b[1] == g[2] and b[2] == g[3] then last = g end end
+        end
+      end
+      if last then TOWN_AT[MN.CAMP_BY_KEY[last[2]].levels[last[3]].pkey] = i end
+    end
+  end
+  return TOWN_AT[pkey]
+end
+-- what town stage i needs past its buildings, into out ("3 Cart Stops", "12 decor", "Deep 5"; short: "3 stops") -> n
+function MN.TownExtras(i, out, short)
+  local t = MN.TOWN and MN.TOWN[i]
+  local n = 0
+  if t and t.stops then n = n + 1; out[n] = string.format(short and "%d stops" or "%d Cart Stops", t.stops) end
+  if t and t.decor then n = n + 1; out[n] = string.format("%d decor", t.decor) end
+  if t and t.deep then n = n + 1; out[n] = string.format("Deep %d", t.deep) end
+  for k = n + 1, #out do out[k] = nil end
+  return n
+end
+-- the town stage's note for its road row (272 px at 9 pt): "Your camp becomes a Hamlet: +1% Trade Gold." "With 6 decor, a
+-- Claim Town: +2% Trade Gold." (what the stage needs past its buildings first); grown: "Done. A Hamlet: +1% Trade Gold."
+local EXTRA = {}
+function MN.TownRoadNote(i, grown)
+  local t = MN.TOWN and MN.TOWN[i]
+  if not t then return nil end
+  if grown then return string.format("Done. %s: +%d%% Trade Gold.", (t.a:gsub("^a", "A")), t.bonus) end
+  local n = MN.TownExtras(i, EXTRA, true)
+  if n == 0 then return string.format("Your camp becomes %s: +%d%% Trade Gold.", t.a, t.bonus) end
+  return string.format("With %s, %s: +%d%% Trade Gold.", MN.JoinAnd(EXTRA, n), t.a, t.bonus)
+end
+-- the stage a road row's build makes (or nil): for the row's note and its tooltip
+function MN.TownOfRoad(pkey) return pkey and townAt(pkey) or nil end
 function MN.GoalRoad(T, sv)
   NR = 0
   if type(sv) ~= "table" then return ROAD, 0 end
@@ -497,7 +539,15 @@ function MN.GoalRoad(T, sv)
     end
     local st = done and "done" or (now and "ahead" or "now")
     if st == "now" then now = true end
-    road(name, kind, pkey, st, note)
+    local e = road(name, kind, pkey, st, note)
+    -- (final review) the build that makes a town stage says so: its bonus for every cat's professions. Once built, the row
+    -- keeps the stage's note until the camp has grown into it (6 decor still to make, say), then says it is done
+    local ti = MN.TownOfRoad(pkey)
+    if ti then
+      e.about, e.town = note, ti
+      e.note = MN.TownRoadNote(ti, false)
+      e.doneNote = MN.TownRoadNote(ti, MN.TownStage(sv) >= ti)
+    end
   end
   -- the Deep picks: the next few
   local k = 0
