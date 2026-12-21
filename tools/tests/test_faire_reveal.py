@@ -310,6 +310,8 @@ def check(seed, load_addon):
       ck(f.done and d < 12, "the Haul ends: " .. d)
       ck(_sounds[#_sounds] == "legendary", "a Haul with a Legendary ends on its sound: " .. table.concat(_sounds, ","))
       ck(f.summary:GetText():find("Opened 3 chests", 1, true), "the Haul's summary: " .. tostring(f.summary:GetText()))
+      -- (1.9.3) no hint line under the summary: the Collect button sat on it
+      ck((f.odds:GetText() or "") == "", "no hint line under the Haul's summary: " .. tostring(f.odds:GetText()))
       f:Hide(); f.scripts.OnHide(f)
       local lr = TapCatForeverLootReveal
       ck(lr and lr.shown and lr.item == f.bestItem.thing, "the best find waits in the loot box")
@@ -335,6 +337,8 @@ def check(seed, load_addon):
       playOut(f, 4000)
       ck(f.done, "a big Haul ends")
       for r, j in ipairs(f.jars) do if j.total > 0 then ck(j.shown == j.total and j.count:GetText() == "+" .. j.total, "jar " .. r .. " counted up") end end
+      ck(f.summary:GetText():find("The jars count what didn't fit on the table.", 1, true) and (f.odds:GetText() or "") == "",
+         "a big Haul's jars note joins the summary: " .. tostring(f.summary:GetText()))
       ck(panelW >= 400 and f.summary.w and f.summary.w <= panelW - 30 and f.odds.w == f.summary.w and f.line.w <= panelW - 30,
          string.format("the summary lines wrap inside the panel: %s, %s, %s in %s", tostring(f.summary.w), tostring(f.odds.w), tostring(f.line.w), panelW))
       for r, j in ipairs(f.jars) do if j.total > 0 then ck(jarY[j] and jarY[j] <= -12, "jar " .. r .. " sits clear of the table's last row: " .. tostring(jarY[j])) end end
