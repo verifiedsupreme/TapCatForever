@@ -53,6 +53,8 @@ The page is 560 wide in the full and narrow windows (narrow only folds the chara
 - The By hand buttons' cooldown swirl shows the cooldown the click really set.
 - Guild page: "Rare finds (clicks by hand only): ... Glint combo 5: clicks 15% faster. Best 12" while a combo runs, else "Best glint combo 12", with commas in big numbers. Two lines at most for every family with 4 digit counts. Its hover adds "Each glint in a row also makes clicks by hand 3% faster, up to 24% at a combo of 8. Missing a glint ends the combo."
 - The hidden Hand speed button's box is unchanged: players never see it.
+- A combo that gives no speed (a page drawn for another cat, or while tradeQuiet) says only what it does: "Glint combo 5: rare finds are 125% likelier. ..." and "Glint combo 5. Best 12", never "0% faster".
+- The rare find counts on that Guild line have commas too (they had none before).
 
 ## Test boosts (Professions)
 

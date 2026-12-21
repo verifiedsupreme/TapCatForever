@@ -247,9 +247,13 @@ def check(seed, load_addon):
       ck(S(0, 0, 0) == "Best glint combo 0" and S(0, 0, 1234) == "Best glint combo 1,234", "no combo: the best one")
       ck(S(5, 15, 12) == "Glint combo 5: clicks 15% faster. Best 12", "a combo: " .. S(5, 15, 12))
       ck(S(1234, 24, 5678) == "Glint combo 1,234: clicks 24% faster. Best 5,678", "commas: " .. S(1234, 24, 5678))
+      -- a combo with no speed (another cat's page, tradeQuiet) never says "0% faster"
+      ck(S(5, 0, 12) == "Glint combo 5. Best 12", "a combo with no speed: " .. S(5, 0, 12))
+      ck(plain(H(5, 0, "Pickaxe")) == "Glint combo 5: rare finds are 125% likelier. Click the next sparkling pickaxe by hand in time to keep it going.",
+        "a combo with no speed, the hint: " .. plain(H(5, 0, "Pickaxe")))
       for _, list in pairs(T.RARE_FINDS) do
         local parts = {}
-        for _, rf in ipairs(list) do parts[#parts + 1] = string.format("%s |cffa335ee%d|r", rf.name, 1234) end
+        for _, rf in ipairs(list) do parts[#parts + 1] = string.format("%s |cffa335ee%s|r", rf.name, T.Commas(12345)) end
         local line = string.format("Rare finds (clicks by hand only):  %s   |cff999999%s|r", table.concat(parts, "   "), S(1234, 24, 5678))
         clean(line, "the guild line")
         ck(rows(line, 94) <= 2, "the guild line fits two lines: " .. plain(line))
@@ -311,6 +315,12 @@ def check(seed, load_addon):
       refresh()
       gl = plain(w.profRareLine:GetText())
       ck(gl:find("Best glint combo " .. T.Commas(ws.best), 1, true) and not gl:find("faster", 1, true), "no combo: the best one: " .. gl)
+      -- the rare finds' counts have commas too
+      local rf1 = T.RARE_FINDS[fam][1]
+      s.mats[rf1.key] = 12345
+      refresh()
+      gl = plain(w.profRareLine:GetText())
+      ck(gl:find(rf1.name .. " 12,345", 1, true), "rare find counts with commas: " .. gl)
     ''', "text")
 
     # ------------------------------------------------------------ test boosts

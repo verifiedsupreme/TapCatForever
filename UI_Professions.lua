@@ -85,11 +85,18 @@ function TCF.UI.GuardedRefresh(draw)
 end
 
 -- (1.9.3) the spots page's line while a glint combo runs, and the guild page's combo stat (the tests read them)
+-- (a combo with no speed, e.g. another cat's page, says only what it does: never "0% faster")
 function TCF.UI.GlintComboHint(combo, pct, toolNoun)
+  local rare = floor(min(3, 1 + 0.25 * combo) * 100 - 100 + 0.5)
+  if pct <= 0 then
+    return string.format("|cffffd100Glint combo %s|r: rare finds are %d%% likelier. Click the next sparkling %s by hand in time to keep it going.",
+      TCF.Commas(combo), rare, toolNoun:lower())
+  end
   return string.format("|cffffd100Glint combo %s|r: rare finds are %d%% likelier and you click %d%% faster by hand. Click the next sparkling %s in time to keep it going.",
-    TCF.Commas(combo), floor(min(3, 1 + 0.25 * combo) * 100 - 100 + 0.5), pct, toolNoun:lower())
+    TCF.Commas(combo), rare, pct, toolNoun:lower())
 end
 function TCF.UI.GlintComboStat(combo, pct, best)
+  if combo > 0 and pct <= 0 then return string.format("Glint combo %s. Best %s", TCF.Commas(combo), TCF.Commas(best)) end
   if combo > 0 then return string.format("Glint combo %s: clicks %d%% faster. Best %s", TCF.Commas(combo), pct, TCF.Commas(best)) end
   return string.format("Best glint combo %s", TCF.Commas(best))
 end
@@ -2389,7 +2396,7 @@ TCF.UI.Builders.professions = function(page, win)
     if TCF.UI.QuartermasterGuildRefresh then TCF.UI.QuartermasterGuildRefresh(gHead, orderRows, #orders) end
     -- rare finds
     local parts = {}
-    for _, rf in ipairs(TCF.RARE_FINDS[fam] or {}) do parts[#parts + 1] = string.format("%s |cffa335ee%d|r", rf.name, s.mats[rf.key] or 0) end
+    for _, rf in ipairs(TCF.RARE_FINDS[fam] or {}) do parts[#parts + 1] = string.format("%s |cffa335ee%s|r", rf.name, TCF.Commas(s.mats[rf.key] or 0)) end
     local ws = TCF:WorkshopState()
     gRare:SetText(string.format("Rare finds (clicks by hand only):  %s   |cff999999%s|r", table.concat(parts, "   "), TCF.UI.GlintComboStat(TCF:WorkshopCombo(), TCF:GlintSpeedPct(fam), ws.best or 0)))
   end
