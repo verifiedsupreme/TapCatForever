@@ -196,8 +196,11 @@ local function buildSide(v, side)
   pop:Hide()
   s.pop = pop
   s.name = TCF.UI.Text(scene, "GameFontNormal"); s.name:SetPoint("TOP", holder, "BOTTOM", 0, -2)
-  s.bet = TCF.UI.Text(scene, "GameFontHighlightSmall"); s.bet:SetPoint("TOP", s.name, "BOTTOM", 0, -1)
-  s.name:SetShadowOffset(1, -1); s.bet:SetShadowOffset(1, -1)
+  -- (1.9.2) the cat's title in grey under its name (none for the house), the bet under that
+  s.title = TCF.UI.Text(scene, "GameFontHighlightSmall"); s.title:SetPoint("TOP", s.name, "BOTTOM", 0, -1)
+  s.title:SetTextColor(0.73, 0.73, 0.73); s.title:SetHeight(11)   -- (its line keeps its height when empty: both bets level)
+  s.bet = TCF.UI.Text(scene, "GameFontHighlightSmall"); s.bet:SetPoint("TOP", s.title, "BOTTOM", 0, -1)
+  s.name:SetShadowOffset(1, -1); s.title:SetShadowOffset(1, -1); s.bet:SetShadowOffset(1, -1)
   -- (1.9.1) the name under the cat and the rolled number over it keep clear of what it wears (a long
   -- cape, a tall hat: Cat:Overflow); the arena's edges are far off
   s.popUp = 0
@@ -425,9 +428,10 @@ function TCF.UI.CasinoDeathRoll(container, win)
   v.action = U.Button(scene, "Start", 170, 28, function() v:Action(); end)
   v.action:SetPoint("BOTTOM", scene, "BOTTOM", 0, 10)
   v.note = U.Text(scene, "GameFontHighlightSmall", nil, "LEFT"); v.note:SetPoint("BOTTOMLEFT", scene, "BOTTOMLEFT", 10, 6)
-  v.note:SetWidth(max(160, cw * 0.27)); v.note:SetShadowOffset(1, -1); v.note:SetAlpha(0.85)
+  -- (1.9.2) a little wider than the cats' offset (34%, was 27%): two lines, clear of the bet under a cat's title
+  v.note:SetWidth(max(160, cw * 0.34)); v.note:SetShadowOffset(1, -1); v.note:SetAlpha(0.85)
   v.note2 = U.Text(scene, "GameFontHighlightSmall", nil, "RIGHT"); v.note2:SetPoint("BOTTOMRIGHT", scene, "BOTTOMRIGHT", -10, 6)
-  v.note2:SetWidth(max(160, cw * 0.27)); v.note2:SetShadowOffset(1, -1); v.note2:SetAlpha(0.85)
+  v.note2:SetWidth(max(160, cw * 0.34)); v.note2:SetShadowOffset(1, -1); v.note2:SetAlpha(0.85)
 
   -- saved choices
   local st = TCF.db.deathRoll
@@ -621,22 +625,24 @@ function Scene:Refresh(full)
   end
   local me = TCF.SelfName and TCF.SelfName()
   L.name:SetText((type(me) == "string" and not TCF.IsSecret(me)) and shortName(me) or "You")
-  local rightName, rightLook, rightKey
+  L.title:SetText(safeName(TCF:GetTitle()))
+  local rightName, rightLook, rightKey, rightTitle
   if kind == "solo" then
     rightName, rightLook = g.house.name, DR.HouseLook(g.house)
     rightKey = "house:" .. g.house.name .. (g.house.skin or "") .. (g.house.fur or "") .. (g.house.head or "")
   elseif kind == "duel" then
     rightName = g.opp
     fm = fm or DR.Member(g.opp)
-    if fm then rightLook, rightKey = fm.look, "m:" .. tostring(fm.text) end
+    if fm then rightLook, rightKey, rightTitle = fm.look, "m:" .. tostring(fm.text), TCF.PartyTitle(fm) end
   elseif friendMode then
-    if fm then rightName, rightLook, rightKey = fm.name, fm.look, "m:" .. tostring(fm.text) end
+    if fm then rightName, rightLook, rightKey, rightTitle = fm.name, fm.look, "m:" .. tostring(fm.text), TCF.PartyTitle(fm) end
   else
     self.idleHouse = self.idleHouse or { name = "Lucky Paws", skin = TCF.ITEMS and TCF.ITEMS.skin_tuxedo and "skin_tuxedo" or nil }
     rightName, rightLook, rightKey = self.idleHouse.name, DR.HouseLook(self.idleHouse), "house:idle"
   end
   if rightLook then setLook(R, rightLook, rightKey); R.holder:Show() else R.holder:Hide() end
   R.name:SetText(rightName and shortName(rightName) or "")
+  R.title:SetText(rightTitle and safeName(rightTitle) or "")
   local stake = g and g.bet
   L.bet:SetText(stake and ("Bet " .. coins(stake)) or "")
   R.bet:SetText((stake and rightName) and ("Bet " .. coins(stake)) or "")
