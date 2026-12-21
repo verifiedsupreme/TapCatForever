@@ -93,6 +93,8 @@ MOCK = r'''
         if not self.id or _mf.measure == "none" or (type(self.IsLoaded) == "function" and not self:IsLoaded()) then return nil end
         local d = T.MODEL_BOUNDS[self.id]
         local m = _mf.measure == "raw" and 1 / d[5] or 1
+        -- (_mf.bbScaled: a game whose measured box follows the actor's scale, so it must be measured at scale 1)
+        if _mf.bbScaled then m = m * self.s end
         return -d[2] / 2 * m, -d[3] / 2 * m, d[4] * m, d[2] / 2 * m, d[3] / 2 * m, (d[4] + d[1]) * m
       end
       sc.actor = a
@@ -325,7 +327,7 @@ def _slow(seed, load_addon):
     lua = _load(load_addon, seed)
     _run(lua, r'''
   M.lab.clear()
-  _mf.loadAfter, _mf.measure, _mf.drawRaw = 8, "raw", true
+  _mf.loadAfter, _mf.measure, _mf.drawRaw, _mf.bbScaled = 8, "raw", true, true
   local parent = CreateFrame("Frame", nil, UIParent)
   local b = M.NewBox(parent, { w = 86, h = 48, margin = 2, facing = -0.6 })
   local id = 5239   -- the devilsaur
@@ -336,6 +338,7 @@ def _slow(seed, load_addon):
   run(1)
   ck(b.placed and b.info and b.info:find("before it loaded", 1, true) and b.actor.alpha == 1 and b.clip:IsShown(),
     "fitted from its size row after 6 s and shown (it appears when it arrives): " .. tostring(b.info))
+  ck(b.info and b.info:find("projected camera", 1, true), "the camera was measured while it loaded (the estimate can halve it in a wide box): " .. tostring(b.info))
   local s1 = b.actor.s
   local bb = _mf.bb
   run(1)
@@ -343,19 +346,30 @@ def _slow(seed, load_addon):
   run(1.5)
   ck(b.placed and b.info:find("measured", 1, true) and not b.watch and not b.clip.scripts.OnUpdate,
     "fitted again once when it arrives: " .. tostring(b.info))
+  ck(not b.info:find("off", 1, true) and b.info:find("projected camera", 1, true), "measured at scale 1 with the measured camera when it arrives: " .. b.info)
   ck(math.abs(b.actor.s - s1) / s1 < 0.02, "the size row's fit was the same size: " .. s1 .. " " .. b.actor.s)
   local u1, u2, v1, v2 = _mfDrawn(b.scene, b.actor, b.actor.yaw)
   ck(u1 >= 1.5 and v1 >= 1.5 and u2 <= 86 - 1.5 and v2 <= 48 - 1.5, string.format("inside: %.1f..%.1f x %.1f..%.1f", u1, u2, v1, v2))
   bb = _mf.bb
   run(3)
   ck(_mf.bb == bb, "and none after")
-  _mf.loadAfter = 0
+  _mf.loadAfter, _mf.bbScaled = 0, nil
   -- a client with no IsLoaded: measured after the model-file check
   M.lab.clear()
   b.actor.IsLoaded = false   -- (not a function: the client can't say)
   b:SetDisplay(9953, true)
   run(1.5)
   ck(b.placed and b.id == 9953, "fitted without IsLoaded: " .. tostring(b.info))
+  -- ... and a display with no model file there: not fitted as an empty box while it looks again, then gone
+  local told
+  b.onMissing = function(_, id) told = id end
+  _mf.noFile[960] = true
+  b:SetDisplay(960, true)
+  run(1.5)
+  ck(not b.placed and b.actor.alpha == 0, "no IsLoaded, no model file: not fitted while it looks again: " .. tostring(b.info))
+  run(2)
+  ck(told == 960 and not b.id and not b.clip:IsShown(), "no IsLoaded, no model file: the caller is told: " .. tostring(told))
+  _mf.noFile = {}
 ''', "a slow model")
 
 

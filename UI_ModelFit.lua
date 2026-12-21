@@ -367,7 +367,7 @@ end
 local function missing(b, quiet)
   local id = b.id
   if id then BAD[id] = true end
-  b.id, b.placed, b.loading, b.watch = nil, false, nil, nil
+  b.id, b.placed, b.loading, b.watch, b.measuring = nil, false, nil, nil, nil
   running(b, false)
   call(b.actor, "ClearModel")
   b.clip:Hide()
@@ -428,7 +428,7 @@ function Box:SetDisplay(id, force)
   if id == self.id and not force and (self.placed or self.loading) then self.clip:Show(); return true end
   local a, sc = self.actor, self.scene
   -- (loading is set first: showing the frame runs its OnShow, which must not start this again)
-  self.id, self.placed, self.pose, self.info, self.watch, self.yaw = id, false, nil, nil, nil, nil
+  self.id, self.placed, self.pose, self.info, self.watch, self.yaw, self.measuring = id, false, nil, nil, nil, nil, nil
   self.loading = { t = 0 }
   self.clip:Show(); sc:Show()
   self.key = fitKey(self)
@@ -443,7 +443,7 @@ function Box:SetDisplay(id, force)
 end
 
 function Box:Clear()
-  self.id, self.placed, self.loading, self.watch, self.pose = nil, false, nil, nil, nil
+  self.id, self.placed, self.loading, self.watch, self.pose, self.measuring = nil, false, nil, nil, nil, nil
   running(self, false)
   call(self.actor, "ClearModel")
   self.clip:Hide()
@@ -473,17 +473,28 @@ function Box:Step(e)
   if self.watch then
     -- fitted from its size row before it loaded: when it arrives, measure it once and fit it again
     self.watch = self.watch + e
-    local okL, loaded = call(a, "IsLoaded")
-    if okL and loaded then
-      self.watch = nil
-      local mb = measuredBox(a)
+    if self.measuring then
+      -- a frame after it arrived, unturned at scale 1 (as every box is measured): measure it and fit it
+      -- again, or put it back as it was fitted from its size row
+      self.watch, self.measuring = nil, nil
+      local mb = MEASURED[self.id] or measuredBox(a)
       if mb then
         MEASURED[self.id] = mb
         local box, src, ratio = chooseBox(self.id, mb)
         self.key = fitKey(self)
         fitFrom(self, box, src, ratio, true)
+      else
+        place(self, self.pose, self.info)
       end
       running(self, false)
+      return
+    end
+    local okL, loaded = call(a, "IsLoaded")
+    if okL and loaded then
+      -- it arrived (it drew nothing until now, so a frame hidden doesn't show): measure it the way every
+      -- box measures, unturned at scale 1, a frame from now
+      self.measuring, self.placed = true, false
+      call(a, "SetAlpha", 0); call(a, "SetScale", 1); call(a, "SetPosition", 0, 0, 0); call(a, "SetYaw", 0)
     elseif self.watch > M.WATCH then
       self.watch = nil; running(self, false)
     end
@@ -495,6 +506,10 @@ function Box:Step(e)
   local okL, loaded = call(a, "IsLoaded")
   if okL then loaded = loaded and true or false else loaded = nil end -- nil: the client can't tell us
   if loaded ~= true then
+    -- measure the camera while the model loads (the model is hidden and isn't needed for it), so a model
+    -- fitted from its size row after GIVEUP gets the measured camera, not the estimate (which in a wide
+    -- box could make it about half the size it should be, and keep it so when it arrived)
+    calibrate(self.scene, false)
     if st.t < M.CHECK then return end
     if st.recheck == nil or st.t >= st.recheck then
       local okF, file = call(a, "GetModelFileID")
@@ -508,6 +523,9 @@ function Box:Step(e)
       end
       st.recheck = math.huge
     end
+    -- (no model file at the first look: wait for the second look, even where the client can't say
+    -- whether a model loaded, so a display with no model isn't fitted as an empty box)
+    if st.recheck ~= math.huge then return end
     if loaded == false then
       if st.t < M.GIVEUP then return end
       -- still loading (a slow disk, a busy moment): fit it from its size row now; it shows when it arrives
