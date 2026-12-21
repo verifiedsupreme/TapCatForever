@@ -408,17 +408,21 @@ local function send(kind)
   if not api then return true end
   local text = kind .. ";" .. payload
   rememberSent(text)
-  local ok, res = pcall(api, PREFIX, text, chatType())
   -- 12.x returns a result code (0 = sent); older clients return nothing or a boolean
-  local sent = ok and (res == nil or res == true or res == 0 or
-    (Enum and Enum.SendAddonMessageResult and res == Enum.SendAddonMessageResult.Success))
+  local function went(ok, res)
+    return ok and (res == nil or res == true or res == 0 or
+      (Enum and Enum.SendAddonMessageResult and res == Enum.SendAddonMessageResult.Success)) and true or false
+  end
+  local sent = went(pcall(api, PREFIX, text, chatType()))
   if sent then
     lastSent, lastPayload, lastLook, lastStats = now(), payload, lookPart, stats
     -- (1.9.2) the title had no room in it: a small K1 with the title and the session tag, at once
     if stats and stats.titleLeftOut and stats.wireTitle then
       local k1 = "K1;k=" .. stats.wireTitle .. ",z=" .. tag()
       rememberSent(k1)
-      pcall(api, PREFIX, k1, chatType())
+      -- a K1 the game held back (throttled): the title counts as not sent, so the next look check
+      -- sends the update again within SEND_GAP
+      if not went(pcall(api, PREFIX, k1, chatType())) then stats.title = nil end
     end
     return true
   end
@@ -729,13 +733,14 @@ function TCF:ShowPartyProfile(m)
     f.title = U.Text(names, "GameFontNormalLarge"); f.title:SetPoint("TOP", f, "TOP", 0, -16)
     f.sub = U.Text(names, "GameFontHighlight"); f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -4)
     f.titleLine = U.Text(names, "GameFontNormal"); f.titleLine:SetPoint("TOP", f.sub, "BOTTOM", 0, -2)   -- (1.8.0) their title
-    -- (1.9.2) the cat sits 6 px lower than in 1.9.1, so a tall hat stays under the title line (always shown now)
+    -- (1.9.2) the cat sits 6 px lower than in 1.9.1, so a tall hat stays under the title line (always shown now);
+    -- what hangs under it keeps 6 px clear of the gear row as before (bottom 34, was 40)
     local holder = CreateFrame("Frame", nil, f); holder:SetSize(150, 150); holder:SetPoint("TOPLEFT", 16, -76)
     f.cat = TCF.CreateCat(holder, 150, { preview = true })
     f.cat.frame:SetPoint("BOTTOM", holder, "BOTTOM", 0, 0)
     -- (1.9.1) a look that reaches past the cat's square is drawn smaller: under the name lines, inside the
     -- box and clear of the text beside it
-    f.cat.onLook = function(c) c:FitIn("Party profile", 150, { top = 6, left = 4, right = 10, bottom = 40 }, "BOTTOM", false) end
+    f.cat.onLook = function(c) c:FitIn("Party profile", 150, { top = 6, left = 4, right = 10, bottom = 34 }, "BOTTOM", false) end
     f.cells = {}
     for i, key in ipairs(PROFILE_SLOTS) do
       local b = U.GearButton(f, 30)

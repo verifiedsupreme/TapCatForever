@@ -351,6 +351,27 @@ def check_party(seed, load_addon):
     s0 = len(net.log)
     net.pump(30)
     ck(sent("Alice", s0) == [] and sent("Bob", s0) == [], "nothing sent while nothing changed: %r" % (sent("Alice", s0) + sent("Bob", s0)))
+    # --- a K1 the game holds back (throttled) goes again with the next update, and then nothing more
+    A.execute(r'''
+      local real = C_ChatInfo.SendAddonMessage
+      _dropK1 = 1
+      C_ChatInfo.SendAddonMessage = function(p, msg, ...)
+        if _dropK1 > 0 and type(msg) == "string" and msg:sub(1, 3) == "K1;" then _dropK1 = _dropK1 - 1; return false end
+        return real(p, msg, ...)
+      end
+      _title = "Cat 3000"
+    ''')
+    waited = 0
+    while waited < 25 and _member(B, "Alice").title != "Cat 3000":
+        net.pump(1); waited += 1
+    ck(A.eval("_dropK1") == 0 and _member(B, "Alice").title == "Cat 3000",
+       "a held back K1 is sent again: %r after %d s" % (_member(B, "Alice").title, waited))
+    A.execute('_title = "Keeper of Beasts"')
+    net.pump(15)
+    ck(_member(B, "Alice").title == "Keeper of Beasts", "and back: %r" % _member(B, "Alice").title)
+    s0 = len(net.log)
+    net.pump(30)
+    ck(sent("Alice", s0) == [], "then nothing more: %r" % sent("Alice", s0))
 
     # --- the views: the party row's tooltip, the profile (live), an old version's cat
     # (which frame each text is made on: the mock keeps no parents)
