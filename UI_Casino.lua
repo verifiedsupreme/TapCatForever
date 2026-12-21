@@ -1004,9 +1004,13 @@ TCF.UI.Builders.casino = function(page, win)
     b:SetPoint("TOPLEFT", 9 + (i - 1) * 108, -5)
     vbtns[v[1]] = b
   end
-  local limits = U.Text(cv, "GameFontHighlightSmall", "", "LEFT"); limits:SetPoint("TOPLEFT", 346, -5); limits:SetWidth(534)
-  local stats = U.Text(cv, "GameFontDisableSmall", "", "LEFT"); stats:SetPoint("TOPLEFT", 346, -19); stats:SetWidth(534)
-  cv.limits, cv.stats = limits, stats
+  -- (1.9.3) two lines of 534 px that never wrap (a wrapped line ran on under the game): the bets and how much
+  -- lucky play is left, then the game's numbers. Each shows a shorter text when its longer one doesn't fit.
+  local BAR_W = 534
+  local limits = U.Text(cv, "GameFontHighlightSmall", "", "LEFT"); limits:SetPoint("TOPLEFT", 346, -5); limits:SetWidth(BAR_W)
+  local stats = U.Text(cv, "GameFontDisableSmall", "", "LEFT"); stats:SetPoint("TOPLEFT", 346, -19); stats:SetWidth(BAR_W)
+  for _, fs in ipairs({ limits, stats }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
+  cv.limits, cv.stats, cv.barW = limits, stats, BAR_W
   local statsHit = CreateFrame("Frame", nil, cv); statsHit:SetSize(534, 28); statsHit:SetPoint("TOPLEFT", 346, -3); statsHit:EnableMouse(true)
   U.Tip(statsHit, function(tt)
     tt:AddLine("Casino stats", 1, 0.82, 0)
@@ -1092,15 +1096,23 @@ TCF.UI.Builders.casino = function(page, win)
   function cv:Refresh(light)
     veilRunning()
     local lo, hi = TCF:CasinoShownLimits()
+    local luck = "   " .. TCF:CasinoLuckyBarText()
     if hi >= lo then
-      limits:SetText(string.format("Bets: %s to %s TapCoins |cff999999(at most half your TapCoins)|r", lo, TCF.Commas(hi)))
+      local range = string.format("Bets: %s to %s TapCoins", lo, TCF.Commas(hi))
+      fitText(limits, BAR_W, {
+        range .. " |cff999999(at most half your TapCoins)|r" .. luck,
+        range .. luck,
+        string.format("Bets: %s to %s", lo, TCF.CasinoShortBet(hi)) .. luck,
+      })
     else
-      limits:SetText("|cffff8080You need at least " .. TCF.CASINO_MIN_COINS .. " TapCoins to play: a bet is at most half your TapCoins.|r")
+      local need = "|cffff8080You need at least " .. TCF.CASINO_MIN_COINS .. " TapCoins to play: a bet is at most half your TapCoins.|r"
+      fitText(limits, BAR_W, { need .. luck, need })
     end
-    -- the Death roll view also plays rock paper scissors: the stats of the game on screen
+    -- the Death roll view also plays rock paper scissors: the stats of the game on screen (lucky play is
+    -- on the line above; the stats' tooltip has everything)
     local key = self.view
     if key == "deathroll" and TCF.DR and TCF.DR.ViewGame then key = TCF.DR.ViewGame() end
-    stats:SetText(TCF:CasinoStatsLine(key))
+    fitText(stats, BAR_W, { TCF:CasinoStatsLine(key, 1), TCF:CasinoStatsLine(key, 2), TCF:CasinoStatsLine(key, 3) })
     if self.view == "slots" then self.slots:Refresh(light)
     elseif self.view == "blackjack" then self.bj:Refresh(light)
     elseif drRefresh then drRefresh(light) end
