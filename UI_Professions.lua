@@ -284,7 +284,15 @@ TCF.UI.Builders.professions = function(page, win)
   local spotView = View()
   local rows = {}
   local BOX_W, BOX_H = 92, 54
+  local BOX_INSET = 3   -- the box's border: the creature stays inside it
   local SPOT_ROWS = 6
+  -- the picture is the material's own (veins, and a creature this client has no model for)
+  local function spotMaterial(r)
+    r.modelId = nil
+    if r.fit then r.fit:Clear() end
+    vis(r.mat, false)
+    r.icon:SetTexture(r.matIcon or TCF.Icon("INV_Misc_QuestionMark")); r.icon:Show()
+  end
   for i = 1, SPOT_ROWS do
     local r = Panel(spotView, 532, 58, 0.85); r:SetPoint("TOP", 0, -(i - 1) * 61)
     r.spot = i
@@ -299,12 +307,11 @@ TCF.UI.Builders.professions = function(page, win)
       TCF:RunOp(FAM(), r.spot); TCF:PlaySound("click"); win:Refresh()
     end)
     r.icon = r.box:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(44, 44); r.icon:SetPoint("CENTER")
-    -- the model fills the box (inside its border) and is pulled back so the whole creature fits:
-    -- WoW cuts a model off at its frame's edges
-    r.model = CreateFrame("PlayerModel", nil, r.box)
-    r.model:SetPoint("TOPLEFT", 3, -3); r.model:SetPoint("BOTTOMRIGHT", -3, 3)
-    if r.model.EnableMouse then r.model:EnableMouse(false) end
-    r.model:Hide()
+    -- (1.9.2) the creature fills the box inside its border, fitted so all of it shows with a small margin
+    -- (UI_ModelFit.lua; a PlayerModel with one fixed camera let a devilsaur fill the box and cut a
+    -- strider's head off). A display with no model shows the material instead, like a vein.
+    r.fit = TCF.ModelFit and TCF.ModelFit.NewBox(r.box, { w = BOX_W - 2 * BOX_INSET, h = BOX_H - 2 * BOX_INSET, margin = 2,
+      facing = -0.6, label = "spot row " .. i, onMissing = function(_, id) if r.modelId == id then spotMaterial(r) end end })
     -- material icon, count and the "click me" glow sit above the model
     r.cover = CreateFrame("Frame", nil, r.box); r.cover:SetAllPoints(r.box)
     if r.cover.SetFrameLevel and r.box.GetFrameLevel then pcall(r.cover.SetFrameLevel, r.cover, (r.box:GetFrameLevel() or 1) + 5) end
@@ -483,46 +490,20 @@ TCF.UI.Builders.professions = function(page, win)
     end
   end)
 
-  -- 3D creature models for Hunting Grounds and Cloth Spots (set when the view or family changes)
+  -- 3D creature models for Hunting Grounds and Cloth Spots (set when the view or family changes; a box
+  -- keeps a creature it already shows, and sets it again itself if it comes back empty after being hidden)
   local function setSpotPicture(r, o)
     local id = o[5]
-    if id and id > 0 then
-      r.icon:Hide()
-      r.mat:SetTexture(TCF.Icon(o[4])); r.mat:Show()
-      -- set again every time the view opens: a model can come back empty after its frame was hidden
+    r.matIcon = TCF.Icon(o[4])
+    if id and id > 0 and r.fit and r.fit:SetDisplay(id) then
       r.modelId = id
-      if r.model.ClearModel then pcall(r.model.ClearModel, r.model) end
-      vis(r.model, true)
-      local ok = pcall(r.model.SetDisplayInfo, r.model, id)
-      pcall(r.model.SetPortraitZoom, r.model, 0)
-      pcall(r.model.SetCamDistanceScale, r.model, 1.9)
-      pcall(r.model.SetFacing, r.model, -0.6)
-      pcall(r.model.SetAnimation, r.model, 0)
-      r.modelCheck = ok and 0.6 or 0
+      r.icon:Hide()
+      r.mat:SetTexture(r.matIcon); r.mat:Show()
     else
-      -- veins: the ore itself
-      r.modelId = nil; r.modelCheck = nil
-      if r.model.ClearModel then pcall(r.model.ClearModel, r.model) end
-      vis(r.model, false); vis(r.mat, false)
-      r.icon:SetTexture(TCF.Icon(o[4])); r.icon:Show()
+      -- veins: the ore itself (and a creature with no model: its material)
+      spotMaterial(r)
     end
   end
-  -- a display ID that loads no model falls back to the material's picture
-  spotView:SetScript("OnUpdate", function(_, e)
-    for _, r in ipairs(rows) do
-      if r.modelCheck then
-        r.modelCheck = r.modelCheck - e
-        if r.modelCheck <= 0 then
-          r.modelCheck = nil
-          local okFile, file = pcall(r.model.GetModelFileID, r.model)
-          if not okFile or not file then
-            r.model:Hide(); r.mat:Hide()
-            r.icon:SetTexture(r.mat:GetTexture() or TCF.Icon("INV_Misc_QuestionMark")); r.icon:Show()
-          end
-        end
-      end
-    end
-  end)
   -- which spots the rows show: rows start at spot win.spotScroll + 1
   local function spotTotal() return TCF:SpotCount() end
   local function placeRows(fam, force)
@@ -543,6 +524,7 @@ TCF.UI.Builders.professions = function(page, win)
       end
     end
   end
+  win.profSpotRows = rows   -- (for the tests: tools/tests/test_model_fit.py)
   local spotPage = Text(spotView, "GameFontHighlightSmall", nil, "CENTER")
   local spotUp = Button(spotView, "<", 26, 22, function() win.spotScroll = (win.spotScroll or 0) - SPOT_ROWS; TCF:PlaySound("click"); win:Refresh() end)
   local spotDown = Button(spotView, ">", 26, 22, function() win.spotScroll = (win.spotScroll or 0) + SPOT_ROWS; TCF:PlaySound("click"); win:Refresh() end)
@@ -637,7 +619,7 @@ TCF.UI.Builders.professions = function(page, win)
       if top == 0 then top = 1 end
       local glitched = glitch and glitch.fam == fam and glitch.i == i
       if r.icon:IsShown() then r.icon:SetDesaturated(st.n == 0) end
-      if r.model:IsShown() and r.model.SetAlpha then r.model:SetAlpha(st.n == 0 and 0.5 or 1) end
+      if r.modelId and r.fit then r.fit:SetAlpha(st.n == 0 and 0.5 or 1) end
       r.count:SetText(st.n > 0 and st.n or "")
       if glitched then
         -- the patch secret: the row's name flickers while the spot is glitched

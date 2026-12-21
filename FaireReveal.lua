@@ -503,16 +503,28 @@ local function flipStep(f, c, e, dur, loud)
 end
 
 ---------------------------------------------------------------- the big card's extras
+-- a companion on the big card turns gently: facing FACE_MID, plus or minus FACE_SWAY (radians)
+local FACE_MID, FACE_SWAY = 0.5, 0.6
+
 -- under the big card: the deck bar ("Beasts Deck: 6 of 8") and the result's line; on it, a companion
 -- turning in a PlayerModel or a cosmetic's picture in the emblem window
 local function heroLook(f, c)
   local it = c.item
   f.model:Hide(); f.pic:Hide()
+  if f.modelBox then f.modelBox:Hide() end
   if c.style ~= "big" or c ~= f.hero then return end   -- (the model and the picture live on the big card)
   local p = it.prize
   local comp = p and p.kind == "companion" and TCF.COMPANION_BY_KEY and TCF.COMPANION_BY_KEY[p.companion]
   local look = (p and p.item and TCF.ITEMS and TCF.ITEMS[p.item]) or (it.thing and not it.isGear and it.thing.slot and it.thing)
-  if comp and TCF.CompanionSetModel and comp.display then
+  if comp and comp.display and f.modelBox then
+    -- (1.9.2) fitted inside the emblem window at every turn of its sway (UI_ModelFit.lua); the card is at
+    -- its full width here (after the flip). A companion with no model keeps the emblem.
+    local b = f.modelBox
+    b:SetSize(max(8, c.w - 2 * c.ix), max(8, c.h - c.iy1 - c.iy2))
+    b:SetPoint("TOPLEFT", c, "TOPLEFT", c.ix, -c.iy1)
+    f.modelCard = c
+    if b:SetDisplay(comp.display) then c.icon:Hide() else b:Hide() end
+  elseif comp and TCF.CompanionSetModel and comp.display then
     f.model:ClearAllPoints(); f.model:SetAllPoints(c.icon)
     if pcall(TCF.CompanionSetModel, f.model, comp, 0.5) then c.icon:Hide() else f.model:Hide() end
   elseif look and f.pic.SetItem then
@@ -543,6 +555,7 @@ end
 
 local function hideExtras(f)
   f.line:Hide(); f.bar:Hide(); f.model:Hide(); f.pic:Hide()
+  if f.modelBox then f.modelBox:Hide() end
 end
 
 ---------------------------------------------------------------- the big moment (one card's full reveal)
@@ -848,6 +861,10 @@ create = function()
   pcall(f.hero.SetFrameLevel, f.hero, base + 14)
   pcall(f.hero.nameHold.SetFrameLevel, f.hero.nameHold, base + 15)
   f.model = CreateFrame("PlayerModel", nil, f.hero); f.model:Hide()
+  -- (1.9.2) a companion prize on the big card: fitted for its turning (0.5 +- 0.6, see Animate); the
+  -- PlayerModel above is only for a client with no 3D scene
+  f.modelBox = TCF.ModelFit and TCF.ModelFit.NewBox(f.hero, { w = 76, h = 76, margin = 2, facing = FACE_MID, sway = FACE_SWAY,
+    label = "Faire big card", onMissing = function() if f.modelCard then f.modelCard.icon:Show() end end })
   f.pic = U.ItemPicture and U.ItemPicture(f.hero, 76) or CreateFrame("Frame", nil, f.hero)
   f.pic:Hide()
   f.burst = TCF.FaireBurst(f.stage, 30)
@@ -908,6 +925,7 @@ create = function()
     if not s.printed then s:PrintSummary() end
     setDim(s, 0)
     s.model:Hide()
+    if s.modelBox then s.modelBox:Hide() end
   end)
   f:SetScript("OnUpdate", function(s, e)
     if e > 0.1 then e = 0.1 end   -- a hitch never skips a moment
@@ -947,7 +965,8 @@ create = function()
       self:AnimCard(c, e)
     end
     if self.hero.item and self.hero:IsShown() then self:AnimCard(self.hero, e) end
-    if self.model:IsShown() and self.model.SetFacing then self.model:SetFacing(0.5 + 0.6 * sin(self.t * 0.9)) end
+    if self.model:IsShown() and self.model.SetFacing then self.model:SetFacing(FACE_MID + FACE_SWAY * sin(self.t * 0.9)) end
+    if self.modelBox and self.modelBox:IsShown() then self.modelBox:SetFacing(FACE_MID + FACE_SWAY * sin(self.t * 0.9)) end
     local b = self.bar
     if b.t then
       b.t = b.t + e
