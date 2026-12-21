@@ -35,26 +35,22 @@ local FIT = {
   ANIM_WIDE = 1.2,               -- ... or x its half-width, whichever is more
   CAT_EDGE = 170,                -- models stay right of this x in the fight panel (the cat and its bar)
   TURN = 0.7,                    -- turned toward the cat, like the old SetFacing(-0.7)
-  CAM_DIST = 50, FOV = 0.2,      -- far camera, narrow view: level feet, little perspective
-  TYPICAL_H = 2.46,              -- median trash height in yards (reference for the size nudge)
+  CAM_DIST = TCF.ModelFit.CAM_DIST, FOV = TCF.ModelFit.FOV, -- far camera, narrow view: level feet, little perspective
+  TYPICAL_H = TCF.ModelFit.TYPICAL_H, -- median trash height in yards (reference for the size nudge)
   CHECK = 0.6,                   -- seconds until the model-file check (only if the client can't say whether a model loaded)
   SETTLE = 0.5,                  -- seconds to wait for bounds after the model loads
   GIVEUP = 6,                    -- seconds to wait for a model to load before trying the zone's next model
-  TRUST_LO = 0.7, TRUST_HI = 1.4, -- a measured box this far off the size table (after the display-scale check) isn't used
+  TRUST_LO = TCF.ModelFit.TRUST_LO, TRUST_HI = TCF.ModelFit.TRUST_HI, -- a measured box this far off the size table (after the display-scale check) isn't used
   -- The size table includes each creature's display scale (CreatureDisplayInfo.CreatureModelScale),
   -- and the game draws a creature with it. If the game's measured box leaves that scale out (the
   -- debug print shows "no display scale"), the box is multiplied by it. Set this to false only if
   -- the game turns out to draw creatures without their display scale.
   DRAWN_WITH_DISPLAY_SCALE = true,
 }
--- known offenders, used when neither the measured bounds nor ModelBoundsData.lua are available:
--- { height, length, width, bottom, display scale } in yards; cam tunes the old PlayerModel fallback
-local MODEL_OVERRIDE = {
-  [548] = { 4.40, 2.34, 3.82, -0.01, 1.30, cam = 2.6 }, -- Foe Reaper 4000: tall harvest golem
-  [383] = { 2.02, 1.74, 1.68, 0.00, 1.15, cam = 2.1 },  -- Sergeant Brashclaw (gnoll)
-  [384] = { 2.02, 1.74, 1.68, 0.00, 1.15, cam = 2.1 },  -- Hogger (the same gnoll model)
-  [540] = { 1.71, 1.35, 1.32, -0.04, 1.30, cam = 2.1 }, -- Slark (murloc)
-}
+-- known offenders (used when neither the measured bounds nor ModelBoundsData.lua are available) and the
+-- measuring parts are shared with the other model boxes since 1.9.2 (UI_ModelFit.lua)
+local MF = TCF.ModelFit
+local MODEL_OVERRIDE = MF.MODEL_OVERRIDE
 -- models that measure small but draw much bigger (a worm measured while burrowed rears up out of
 -- the ground): their fitted size is multiplied by this
 local FIT_SHRINK = {
@@ -93,178 +89,21 @@ local function animEnvelope(fitH, halfW)
   return side, fitH * (1 + FIT.ANIM_TOP)
 end
 
-local DEFAULT_BOX = { x1 = -0.75, x2 = 0.75, y1 = -0.6, y2 = 0.6, z1 = 0, z2 = FIT.TYPICAL_H }
 local FIT_CACHE = {} -- layout key -> finished fit, so reopening the page doesn't re-measure
 local BAD_MODEL = {} -- display IDs this client has no model for (skipped from then on)
 
-local function call(o, method, ...)
-  local fn = o and o[method]
-  if type(fn) ~= "function" then return false end
-  return pcall(fn, o, ...)
-end
+local call, boundsRow, displayScale, measuredBox, project, calibrate =
+  MF.call, MF.boundsRow, MF.displayScale, MF.measuredBox, MF.project, MF.calibrate
 
-local function boundsRow(id)
-  return (TCF.MODEL_BOUNDS and TCF.MODEL_BOUNDS[id]) or MODEL_OVERRIDE[id]
-end
-
-local function displayScale(id)
-  local d = boundsRow(id)
-  local ds = d and tonumber(d[5])
-  return ds and ds > 0 and ds or 1
-end
-
-local function tableBox(id)
-  local d = boundsRow(id)
-  if d and d[1] and d[1] > 0 then
-    return { x1 = -d[2] / 2, x2 = d[2] / 2, y1 = -d[3] / 2, y2 = d[3] / 2, z1 = d[4], z2 = d[4] + d[1] },
-      (TCF.MODEL_BOUNDS and TCF.MODEL_BOUNDS[id]) and "table" or "override"
-  end
-end
-
-local function scaleBox(b, m)
-  if m == 1 then return b end
-  return { x1 = b.x1 * m, x2 = b.x2 * m, y1 = b.y1 * m, y2 = b.y2 * m, z1 = b.z1 * m, z2 = b.z2 * m }
-end
-
--- the actor's bounding box at scale 1; both return shapes (6 numbers, or two vectors) are handled
-local function measuredBox(a)
-  for _, getter in ipairs({ "GetActiveBoundingBox", "GetMaxBoundingBox" }) do
-    local r = { call(a, getter) }
-    if r[1] then
-      local p = { r[2], r[3], r[4], r[5], r[6], r[7] }
-      if type(r[2]) == "table" and type(r[3]) == "table" then
-        local lo, hi = r[2], r[3]
-        if lo.GetXYZ and hi.GetXYZ then
-          local ok1, ax, ay, az = pcall(lo.GetXYZ, lo)
-          local ok2, bx, by, bz = pcall(hi.GetXYZ, hi)
-          if ok1 and ok2 then p = { ax, ay, az, bx, by, bz } end
-        else
-          p = { lo.x, lo.y, lo.z, hi.x, hi.y, hi.z }
-        end
-      end
-      local good = true
-      for i = 1, 6 do if type(p[i]) ~= "number" or p[i] ~= p[i] or math.abs(p[i]) > 1e4 then good = false end end
-      if good and p[6] - p[3] > 0.05 and p[4] >= p[1] and p[5] >= p[2] then
-        return { x1 = p[1], y1 = p[2], z1 = p[3], x2 = p[4], y2 = p[5], z2 = p[6] }
-      end
-    end
-  end
-end
-
--- The box to fit: how big the model is drawn at actor scale 1. mb is the game's measured box (or nil).
--- Returns the box, where it came from, and the measured/table height ratio (for the debug print).
+-- The box to fit: how big the model is drawn at actor scale 1 (UI_ModelFit.lua), with this page's own
+-- display-scale setting (FIT.DRAWN_WITH_DISPLAY_SCALE)
 local function chooseBox(id, mb)
-  local tb, tsrc = tableBox(id)
-  if not tb then
-    if mb then return mb, "measured (no table entry)" end
-    return DEFAULT_BOX, "default"
-  end
-  local ds = displayScale(id)
-  local drawn = FIT.DRAWN_WITH_DISPLAY_SCALE ~= false
-  -- what a box without the display scale is multiplied by to match what is drawn
-  local rawMul = drawn and ds or 1
-  if mb then
-    local r = (mb.z2 - mb.z1) / (tb.z2 - tb.z1)
-    -- nearer the table divided by the display scale than the table itself: measured without it
-    local raw = ds ~= 1 and math.abs(math.log(r * ds)) < math.abs(math.log(r))
-    local rr = raw and r * ds or r
-    if rr >= FIT.TRUST_LO and rr <= FIT.TRUST_HI then
-      if raw then return scaleBox(mb, rawMul), "measured, no display scale", r end
-      return mb, "measured", r
-    end
-    -- far off the creature's data (spell effects, odd bounds): use the data
-    if not raw then return tb, tsrc .. " (measured box off)", r end
-    return scaleBox(tb, rawMul / ds), tsrc .. " (measured box off, no display scale)", r
-  end
-  -- nothing measured: the table (without the display scale if the game draws without it)
-  return scaleBox(tb, drawn and 1 or 1 / ds), tsrc
-end
-
-local function project(sc, x, y, z)
-  local ok, u, v = call(sc, "Project3DPointTo2D", x, y, z)
-  if ok and type(u) == "number" and type(v) == "number" then return u, v end
-end
-
--- pixels per yard at the camera's focus, where the scene's centre is, and which way is screen-right.
--- Measured by projecting test points a frame after the test camera is set (the projection may use
--- the last drawn frame's camera). Returns nil while that is pending; with final, it doesn't wait and
--- works it out from the field of view instead.
-local function calibrate(sc, final)
-  local W, H = sc:GetWidth() or 0, sc:GetHeight() or 0
-  local es = sc.GetEffectiveScale and sc:GetEffectiveScale() or 1
-  local key = string.format("%.1f:%.1f:%.4f", W, H, es or 1)
-  if sc.cal and sc.cal.key == key and (sc.cal.how == "projected" or final) then return sc.cal end
-  local D = FIT.CAM_DIST
-  local u0, v0, v1, u1, _
-  if sc.calArmed == key then
-    u0, v0 = project(sc, 0, 0, 0)
-    _, v1 = project(sc, 0, 0, 1)
-    u1 = project(sc, 0, 1, 0)
-  end
-  local cal
-  if u0 and v0 and v1 and u1 then
-    -- Blizzard's code divides by the effective scale (physical pixels); accept plain UI units too.
-    -- The test point (0,0,0) is on the camera's axis, so it must land on the scene's centre
-    -- (if the projection still uses the last drawn frame's camera it won't, and we try again).
-    local bestErr = 0.05
-    for _, div in ipairs({ es, 1 }) do
-      if type(div) == "number" and div > 0 then
-        local cu, cv, k, ku = u0 / div, v0 / div, (v1 - v0) / div, (u1 - u0) / div
-        local flip = k < 0
-        if flip then cv, k = H - cv, -k end -- y measured from the top
-        local err = max(math.abs(cu / W - 0.5), math.abs(cv / H - 0.5))
-        if k > 0.5 and err < bestErr and math.abs(math.abs(ku) - k) <= k * 0.25 then
-          bestErr = err
-          cal = { k = k, u0 = cu, v0 = cv, side = ku < 0 and -1 or 1, div = div, flip = flip, how = "projected" }
-        end
-      end
-    end
-  end
-  if not cal and not final then
-    call(sc, "SetCameraPosition", -D, 0, 0)
-    call(sc, "SetCameraOrientationByYawPitchRoll", 0, 0, 0)
-    sc.calArmed = key
-    return nil
-  end
-  if not cal then
-    -- camera looks along +X with Z up, so screen-right is -Y. Whether the field of view spans the
-    -- height or the width isn't known: assume the one that gives more pixels per yard, so models
-    -- come out a little small rather than too big.
-    cal = { k = max(W, H) / (2 * D * math.tan(FIT.FOV / 2)), u0 = W / 2, v0 = H / 2, side = -1, how = "estimated" }
-  end
-  cal.key, cal.W, cal.H = key, W, H
-  -- light from the camera, a little from above and from the cat's side
-  call(sc, "SetLightDirection", 0.75, 0.35 * cal.side, -0.55)
-  sc.cal = cal
-  return cal
+  return MF.chooseBox(id, mb, FIT.DRAWN_WITH_DISPLAY_SCALE ~= false)
 end
 
 local function newScene(f)
   if type(TapCatForeverDB) == "table" and rawget(TapCatForeverDB, "classicEnemyModels") then return nil, nil, "classicEnemyModels is on" end
-  local ok, sc = pcall(CreateFrame, "ModelScene", nil, f)
-  if not ok or type(sc) ~= "table" then return nil, nil, "no ModelScene" end
-  for _, n in ipairs({ "CreateActor", "SetCameraPosition", "SetCameraOrientationByYawPitchRoll" }) do
-    if type(sc[n]) ~= "function" then sc:Hide(); return nil, nil, "ModelScene has no " .. n end
-  end
-  local okA, a = pcall(sc.CreateActor, sc)
-  if not okA or type(a) ~= "table" then sc:Hide(); return nil, nil, "CreateActor failed" end
-  for _, n in ipairs({ "SetModelByCreatureDisplayID", "SetScale", "SetYaw", "SetAnimation" }) do
-    if type(a[n]) ~= "function" then sc:Hide(); return nil, nil, "actor has no " .. n end
-  end
-  call(sc, "SetCameraFieldOfView", FIT.FOV)
-  call(sc, "SetCameraNearClip", 1)
-  call(sc, "SetCameraFarClip", 400)
-  call(sc, "SetLightVisible", true)
-  call(sc, "SetLightType", Enum and Enum.ModelLightType and Enum.ModelLightType.Directional or 0)
-  call(sc, "SetLightAmbientColor", 0.7, 0.7, 0.7)
-  call(sc, "SetLightDiffuseColor", 0.8, 0.8, 0.8)
-  call(sc, "SetLightDirection", 0.75, -0.35, -0.55)
-  -- the model's transparency is driven only through the actor (see modelAlpha), so the death fade
-  -- isn't applied twice and "hidden until placed" works whatever the scene does with frame alpha
-  sc.ownAlpha = (call(sc, "SetIgnoreParentAlpha", true))
-  -- it covers the whole fight panel: clicks go through to what is under it
-  call(sc, "EnableMouse", false)
-  return sc, a
+  return MF.newScene(f)
 end
 
 -- how see-through the fitted model should be: the death fade, times the window's own transparency
@@ -563,7 +402,8 @@ function TCF.UI.AdvLogFit(list, fs, h)
   return text
 end
 
--- (1.7.6) the measured 3D fit, shared with the Companion Stroll (UI_Companions.lua)
+-- (1.7.6) the measured 3D fit, shared with the Companion Stroll (UI_Companions.lua) with this page's
+-- settings (1.9.2: the parts themselves are in UI_ModelFit.lua, TCF.ModelFit)
 TCF.UI.ModelFit = {
   FIT = FIT, call = call, newScene = newScene, calibrate = calibrate, measuredBox = measuredBox,
   chooseBox = chooseBox, project = project,
