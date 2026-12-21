@@ -93,11 +93,12 @@ def check(seed, load_addon):
         local n1 = db.stats.chests
         for _ = 1, 10 do T:OpenChest(key); noReel() end
         ck(db.stats.chests == n1 + 10 and spentSum() == 10 * ch.cost, ch.name .. ": ten for " .. T.Commas(10 * ch.cost) .. " (spent " .. T.Commas(spentSum()) .. ")")
-        local left = db.coins
-        if left < ch.cost then
-          T:OpenChest(key); noReel()
-          ck(db.stats.chests == n1 + 10 and db.coins == left, ch.name .. ": the eleventh is refused")
-        end
+        -- (a salvaged duplicate can hand back a few TapCoins, so what is left is held under one price)
+        local left = math.min(db.coins, ch.cost - 1)
+        db.coins = left
+        spent = {}
+        T:OpenChest(key); noReel()
+        ck(db.stats.chests == n1 + 10 and db.coins == left and #spent == 0, ch.name .. ": the eleventh is refused")
         -- a chest from the Treasure Bag is free, whatever the price
         db.coins = 0
         T:AddChests(key, 1)
