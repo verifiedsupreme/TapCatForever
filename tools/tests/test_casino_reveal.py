@@ -46,7 +46,7 @@ def check(seed, load_addon):
     ck(ev("cv ~= nil") and ev("T.CasinoWatching ~= nil"), "the Casino page is built")
 
     # ---------------------------------------------------------------- slots: a win and a loss
-    for name, stops in (("three cats", "{ 1, 5, 4 }"), ("no win", "{ 2, 2, 1 }")):
+    for name, stops in (("three cats", "{ 13, 10, 1 }"), ("no win", "{ 1, 2, 3 }")):
         r = ex('''
           _fresh(5000); C.bet = 100
           cv:SetView("slots"); for i = 1, 3 do _update(0.05) end
@@ -83,7 +83,7 @@ def check(seed, load_addon):
 
     # closing the window mid-spin: up to date at once, nothing veiled
     r = ex('''
-      _fresh(5000); C.bet = 100; _spinStops = { 1, 5, 4 }
+      _fresh(5000); C.bet = 100; _spinStops = { 13, 10, 1 }
       cv.slots:Spin(); _spinStops = nil
       local w = C.slotsLast.win
       _update(0.1)
@@ -97,7 +97,7 @@ def check(seed, load_addon):
     ck(not r.veiled and r.coins == r.want and r.shown == r.want, "slots: closing mid-spin pays and shows it (%r)" % dict(r))
     # changing game mid-spin: the spin lands and the page is up to date
     r = ex('''
-      _fresh(5000); C.bet = 100; _spinStops = { 1, 5, 4 }
+      _fresh(5000); C.bet = 100; _spinStops = { 13, 10, 1 }
       cv:SetView("slots"); cv.slots:Spin(); _spinStops = nil
       _update(0.1)
       cv:SetView("blackjack")
@@ -106,7 +106,7 @@ def check(seed, load_addon):
     # a round played while the Casino isn't on screen is never veiled
     r = ex('''
       _fresh(5000); T.window:SelectTab(1)
-      local res = T:SlotsSpin(100, { 1, 5, 4 })
+      local res = T:SlotsSpin(100, { 13, 10, 1 })
       local out = { veiled = T:CasinoVeiled("slots") }
       T:CasinoCollect("slots")
       T.window:SelectTab(T.window.TAB_CASINO); cv:SetView("slots")
@@ -116,7 +116,7 @@ def check(seed, load_addon):
     # a /reload mid-spin: the win is paid once, at login
     r = ex('''
       _fresh(5000); C.bet = 100; cv:SetView("slots")
-      _spinStops = { 1, 5, 4 }; cv.slots:Spin(); _spinStops = nil
+      _spinStops = { 13, 10, 1 }; cv.slots:Spin(); _spinStops = nil
       _update(0.2)
       return { win = C.slotsLast.win, coins = T.db.coins, won = C.slots.won }''')
     win, won0 = r.win, r.won

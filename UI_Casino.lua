@@ -235,7 +235,7 @@ local function SlotsView(box, cv)
   card:SetColorTexture(0.07, 0.05, 0.11, 0.72)
   local title = U.Text(box, "GameFontNormalHuge", "Lucky Paws slots", "LEFT"); at(title, box, RX, 16, "TOPLEFT")
   local how = U.Text(box, "GameFontHighlightSmall", "|cffffd100How it works:|r pick a bet and pull the lever. Three of a kind on the middle line wins, " ..
-    "and every cat on it pays. Hover here for the odds.", "LEFT")
+    "and any two alike on it pay 2x. Hover here for the odds.", "LEFT")
   at(how, box, RX, 44, "TOPLEFT"); how:SetWidth(380); if how.SetSpacing then how:SetSpacing(2) end
   local howHit = CreateFrame("Frame", nil, box); howHit:SetSize(380, 30); at(howHit, box, RX, 42, "TOPLEFT")
   local hh = how.GetStringHeight and how:GetStringHeight()
@@ -252,7 +252,7 @@ local function SlotsView(box, cv)
       tt:AddDoubleLine("Three " .. SYM_PLURAL[s], string.format("%dx   (1 in %s)", TCF.SLOT_PAY3[s], TCF.Commas(floor(n / max(1, c) + 0.5))), 1, 1, 1, 1, 0.82, 0)
     end
     tt:AddDoubleLine("Two cats", string.format("%dx   (1 in %d)", TCF.SLOT_PAY_TWO_CATS, floor(n / max(1, count.twocats or 1) + 0.5)), 1, 1, 1, 1, 0.82, 0)
-    tt:AddDoubleLine("One cat", string.format("%dx   (1 in %d)", TCF.SLOT_PAY_ONE_CAT, floor(n / max(1, count.onecat or 1) + 0.5)), 1, 1, 1, 1, 0.82, 0)
+    tt:AddDoubleLine("Two alike", string.format("%dx   (1 in %d)", TCF.SLOT_PAY_PAIR, floor(n / max(1, count.pair or 1) + 0.5)), 1, 1, 1, 1, 0.82, 0)
     tt:AddLine(" ")
     tt:AddLine(string.format("On the house's usual odds the machine pays back about %.1f%% of what is bet.", rtp * 100), 0.8, 0.8, 0.8, true)
     tt:AddLine("On lucky odds a win pays 10% more on the part of the bet that plays at lucky odds.", 0.4, 1, 0.4, true)
@@ -263,23 +263,25 @@ local function SlotsView(box, cv)
   end)
   -- the pay table
   local rows = {}
-  -- (the three-of-a-kind rows by pay, then, 4 px apart from them, the cat rows that pay anywhere on the line)
-  local function payRow(i, syms, mult)
+  -- (the three-of-a-kind rows by pay, then, 4 px apart from them, the rows that pay anywhere on the line:
+  -- two cats, and (1.9.3) any two alike, shown as two gold marks)
+  local function payRow(i, syms, mult, what)
     local y = 86 + (i - 1) * 25 + (i > #TCF.SLOT_ORDER and 4 or 0)
     for k = 1, 3 do
       local t
-      if syms[k] then t = tex(box, TCF.SLOT_SYMBOLS[syms[k]].art, 22, 22)
+      if syms[k] == "any" then t = tex(box, "bulb", 14, 14); t:SetVertexColor(1, 0.82, 0.2)
+      elseif syms[k] then t = tex(box, TCF.SLOT_SYMBOLS[syms[k]].art, 22, 22)
       else t = tex(box, "bulb", 10, 10); t:SetVertexColor(0.6, 0.55, 0.7) end
       at(t, box, RX + 12 + (k - 1) * 24, y + 11)
     end
-    local txt = U.Text(box, "GameFontHighlight", string.format("|cffffd100%dx|r  your bet", mult), "LEFT")
+    local txt = U.Text(box, "GameFontHighlight", string.format("|cffffd100%dx|r  %s", mult, what or "your bet"), "LEFT")
     at(txt, box, RX + 82, y + 11, "LEFT")
     rows[i] = txt
   end
   for i, s in ipairs(TCF.SLOT_ORDER) do payRow(i, { s, s, s }, TCF.SLOT_PAY3[s]) end
   payRow(8, { "cat", "cat" }, TCF.SLOT_PAY_TWO_CATS)
-  payRow(9, { "cat" }, TCF.SLOT_PAY_ONE_CAT)
-  local anyNote = U.Text(box, "GameFontHighlightSmall", "Cats pay anywhere on the line.", "LEFT"); at(anyNote, box, RX + 12, 314, "TOPLEFT")
+  payRow(9, { "any", "any" }, TCF.SLOT_PAY_PAIR, "any pair")
+  local anyNote = U.Text(box, "GameFontHighlightSmall", "Pairs pay anywhere on the line.", "LEFT"); at(anyNote, box, RX + 12, 314, "TOPLEFT")
   anyNote:SetTextColor(0.75, 0.72, 0.85)
 
   -- the cat (your own look) cheers you on

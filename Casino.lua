@@ -5,9 +5,11 @@
 --   (1.9.1) A bit better for the player: each house game pays back about 97% (death roll and rock paper
 --   scissors 1.94x a win, the slots 97.0% exact; blackjack already paid back about 99.4% with good play and
 --   is unchanged), and lucky play is 2,500 TapCoins a day. notes/1.9.1/casino_odds.md has the numbers.
+--   (1.9.3) The slots win more often: any two alike on the line pay, 98.5% back exact
+--   (notes/1.9.3/slots_odds.md).
 --   Winnings and stakes are kept out of "TapCoins earned" and "TapCoins spent" (achievements and
 --   the leaderboard), so playing can't farm those.
---   Slots: three reel strips and a pay table (RTP worked out exactly by TCF:SlotsExactRTP(): 97.0% since 1.9.1).
+--   Slots: three reel strips and a pay table (RTP worked out exactly by TCF:SlotsExactRTP(): 98.5% since 1.9.3).
 --   Blackjack: a 6-deck shoe, dealer stands on soft 17, blackjack pays 3 to 2, double on any two
 --   cards, split once, no insurance. The hand lives in TCF.db.casino.bj, so it survives closing the
 --   window or a reload.
@@ -429,36 +431,68 @@ end
 
 ---------------------------------------------------------------- slots
 -- Three reel strips of 20 stops, each with its own mix, so the rarer a line the more it pays:
--- three cats 1 in 1,000, gems 1 in 667, bells 1 in 444, coins 1 in 333, fish 1 in 296,
--- yarn balls 1 in 222, paws 1 in 178. Two cats on each reel. One line: the middle row.
+-- three cats 1 in 2,000, gems 1 in 1,333, bells 1 in 667, coins 1 in 533, fish 1 in 296,
+-- yarn balls 1 in 267, paws 1 in 222; two cats 1 in 54, any other two alike 1 in 2.9. One line: the
+-- middle row. 98.5% back exactly, and a line comes up on 38.0% of spins.
 -- (1.6.2: a coin and a bell swapped places between reels 2 and 3: about 95.5% back instead of 94.2%.
--- 1.9.1: three paws pay 4x (was 3x) and three yarn balls 7x (was 5x): 97.0% back exactly, the same reels,
--- so a line comes up as often as before. The "How it works" tooltip works the odds and payback out from
--- the reels and this table, so it stays exact.)
+-- 1.9.1: three paws pay 4x (was 3x) and three yarn balls 7x (was 5x): 97.0% back exactly, the same reels.
+-- 1.9.3: pairs pay. Any two alike on the line pay 2x and two cats 6x (was 5x), and one cat alone no longer
+-- pays (it paid 2x). New reels, each leaning on its own symbols (reel 2 on yarn and bells, reel 3 on paws
+-- and coins), so pairs come up on about a third of spins: a line on 38.0% of spins (was 29.1%), every one
+-- paying more than the bet, and 98.5% back (was 97.0%), so the house still keeps an edge. notes/1.9.3/
+-- slots_odds.md has the numbers. The "How it works" tooltip works the odds and payback out from the reels
+-- and this table, so it stays exact.)
 TCF.SLOT_SYMBOLS = {
   cat = { name = "Cat", art = "sym_cat" }, gem = { name = "Gem", art = "sym_gem" },
   bell = { name = "Bell", art = "sym_bell" }, coin = { name = "Coin", art = "sym_coin" },
   fish = { name = "Fish", art = "sym_fish" }, yarn = { name = "Yarn ball", art = "sym_yarn" },
   paw = { name = "Paw", art = "sym_paw" },
 }
+-- (1.9.3) for a line's name: "Two yarn balls"
+TCF.SLOT_PLURAL = { cat = "cats", gem = "gems", bell = "bells", coin = "coins", fish = "fish", yarn = "yarn balls", paw = "paws" }
 TCF.SLOT_REELS = {
-  { "cat", "paw", "yarn", "fish", "paw", "bell", "yarn", "coin", "paw", "gem", "fish", "yarn", "paw", "cat", "fish", "paw", "yarn", "bell", "coin", "gem" },
-  { "paw", "gem", "bell", "fish", "cat", "coin", "yarn", "bell", "coin", "paw", "fish", "gem", "coin", "yarn", "cat", "fish", "paw", "bell", "yarn", "coin" },
-  { "yarn", "coin", "paw", "cat", "fish", "gem", "bell", "yarn", "coin", "paw", "bell", "fish", "gem", "cat", "yarn", "bell", "paw", "fish", "gem", "coin" },
+  { "fish", "yarn", "bell", "gem", "coin", "yarn", "paw", "fish", "bell", "yarn", "paw", "coin", "cat", "yarn", "bell", "fish", "cat", "yarn", "coin", "paw" },
+  { "bell", "yarn", "fish", "gem", "yarn", "bell", "paw", "yarn", "fish", "cat", "bell", "yarn", "gem", "paw", "yarn", "bell", "fish", "yarn", "cat", "coin" },
+  { "cat", "coin", "paw", "gem", "yarn", "paw", "coin", "fish", "paw", "coin", "gem", "bell", "paw", "coin", "gem", "paw", "fish", "coin", "paw", "fish" },
 }
 -- what a line pays, as times your bet (your bet included)
-TCF.SLOT_PAY3 = { cat = 100, gem = 40, bell = 25, coin = 15, fish = 10, yarn = 7, paw = 4 }
-TCF.SLOT_PAY_TWO_CATS, TCF.SLOT_PAY_ONE_CAT = 5, 2
+TCF.SLOT_PAY3 = { cat = 100, gem = 30, bell = 15, coin = 12, fish = 10, yarn = 5, paw = 3 }
+TCF.SLOT_PAY_TWO_CATS, TCF.SLOT_PAY_PAIR = 6, 2   -- two cats anywhere on the line; any other two alike
 TCF.SLOT_ORDER = { "cat", "gem", "bell", "coin", "fish", "yarn", "paw" }
 TCF.SLOT_BIG_WIN = 10  -- this many times the bet or more: the big celebration
 
--- multiplier and the kind of line ("three", "twocats", "onecat" or nil)
+-- multiplier and the kind of line ("three", "twocats", "pair" or nil); only the best line pays.
+-- (1.9.3) Two alike anywhere on the line pay ("pair", with the paired symbol as a third value: two paws
+-- and a cat are a pair of paws), two cats more; one cat alone no longer pays.
 function TCF.SlotsPay(a, b, c)
   if a == b and b == c and TCF.SLOT_PAY3[a] then return TCF.SLOT_PAY3[a], "three" end
   local cats = (a == "cat" and 1 or 0) + (b == "cat" and 1 or 0) + (c == "cat" and 1 or 0)
   if cats == 2 then return TCF.SLOT_PAY_TWO_CATS, "twocats" end
-  if cats == 1 then return TCF.SLOT_PAY_ONE_CAT, "onecat" end
+  local two = (a == b or a == c) and a or (b == c) and b or nil
+  if two and TCF.SLOT_PAY3[two] then return TCF.SLOT_PAY_PAIR, "pair", two end
   return 0, nil
+end
+
+-- (1.9.3) a spin's line for the result: "Three gems", "Two cats", "Two yarn balls" (nil: no line)
+function TCF.SlotsLineName(res)
+  if type(res) ~= "table" or type(res.symbols) ~= "table" then return nil end
+  local _, kind, two = TCF.SlotsPay(res.symbols[1], res.symbols[2], res.symbols[3])
+  local P = TCF.SLOT_PLURAL
+  if kind == "three" then return "Three " .. (P[res.symbols[1]] or "of a kind") end
+  if kind == "twocats" then return "Two cats" end
+  if kind == "pair" then return "Two " .. (P[two] or "alike") end
+  return nil
+end
+
+-- (1.9.3) whether reel r shows a symbol of the spin's winning line (its reel bounces when it lands)
+function TCF.SlotsLineReel(res, r)
+  if type(res) ~= "table" or type(res.symbols) ~= "table" then return false end
+  local s = res.symbols
+  local _, kind, two = TCF.SlotsPay(s[1], s[2], s[3])
+  if kind == "three" then return true end
+  if kind == "twocats" then return s[r] == "cat" end
+  if kind == "pair" then return s[r] == two end
+  return false
 end
 
 -- the symbol at a stop (wraps around the strip)
