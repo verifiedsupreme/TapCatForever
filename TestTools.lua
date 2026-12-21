@@ -486,6 +486,25 @@ R("Casino", "respin", "Own Lucky Respin", function(self)
   if not self.CasinoData then return false end
   self:CasinoData().respin = time()
 end, { all = true })
+R("Casino", "norespin", "No Lucky Respin", function(self)
+  if not self.CasinoData then return false end
+  self:CasinoData().respin = nil
+end)
+-- (1.9.3) the slots' longest result lines, to check they fit in the client's font (no TapCoins move): each
+-- click shows the next one
+local wideAt = 0
+local WIDE = {
+  { win = 281750, bet = 40000, mult = 7, kind = "three", symbols = { "yarn", "yarn", "yarn" } },
+  { win = 4025000, bet = 40000, mult = 100, kind = "three", symbols = { "cat", "cat", "cat" } },
+  { win = 20000, bet = 10000, mult = 2, kind = "onecat", symbols = { "cat", "paw", "fish" } },
+}
+R("Casino", "slotswide", "Slots: widest result", function(self)
+  local cv = TCF.casinoView
+  if not (cv and cv.slots and cv.slots.ShowResult) then return false end
+  wideAt = wideAt % #WIDE + 1
+  cv:SetView("slots")
+  cv.slots:ShowResult(WIDE[wideAt])
+end)
 
 TCF.RegisterTestDayReset("casino", function(self) if self.CasinoLuck then local l = self:CasinoLuck(); l.net, l.used = 0, 0 end end)
 -- (1.9.0) the login treat comes again on New day, and the streak goes on
