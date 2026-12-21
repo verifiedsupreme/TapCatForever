@@ -10,7 +10,7 @@
 #     Professions boards
 #   - a save from the 1.8.0 test build that played them (tools/tests/fixtures/save_180test.lua, made by
 #     tools/tests/make_save_180test.py): it loads, every page draws, its games' data stay as they were,
-#     their titles, cosmetics and companion aren't listed, their quests give their places to new ones,
+#     their titles, cosmetics and companion aren't listed (1.9.2: the cosmetics' ids stay in the save), their quests give their places to new ones,
 #     and Leaderboard entries with their numbers still read
 import os, sys
 
@@ -304,7 +304,13 @@ def _save(seed, load_addon):
   ck(not T.RETIRED_TITLES[T:GetTitle()], "cycling skips them: " .. T:GetTitle())
   T.db.titleSel = "Royal Tailor"
   -- their cosmetics aren't listed or worn, the companion isn't drawn
-  for id in pairs(T:Owned("MAGE")) do ck(T.ITEMS[id], "an unknown cosmetic listed: " .. id) end
+  -- (1.9.2) the ids stay in the save (an id this version doesn't know is no longer removed at login, so
+  -- playing an older version can't take a cat's things away), but the collection count leaves them out
+  local unknown, known = 0, 0
+  for id in pairs(T:Owned("MAGE")) do if T.ITEMS[id] then known = known + 1 else unknown = unknown + 1 end end
+  ck(unknown > 0 and T:Owned("MAGE").kitchen_ladle and T:Owned("MAGE").set_ddreg_cart, "their cosmetics stay in the save: " .. unknown)
+  local nOwned = T:CountOwned("MAGE")
+  ck(nOwned <= known, "the collection count leaves them out: " .. nOwned .. " of " .. known)
   for slot, it in pairs(T:GetAppearance("MAGE")) do
     ck(type(it) ~= "table" or T.ITEMS[it.id] or tostring(it.id):find("^gear:"), "an unknown cosmetic worn: " .. slot)
   end

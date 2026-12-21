@@ -318,12 +318,20 @@ function TCF:GrantRealDungeonReward(run, how)
   if raidSet and how ~= "boss" then r.set = nil end
   if raidSet and r.set then reason = "In WoW: " .. (TCF.DungeonFinishText(t.key) or t.name) end
   if r.set then
+    -- (1.9.2) the cat's kept set pieces (Core.lua TCF:InitOwned): an older version can't take them away
+    local owner = self.db.classData and self.db.classData[self:OwnerClass()]
+    local keep
+    if type(owner) == "table" then
+      if type(owner.setKeep) ~= "table" then owner.setKeep = {} end
+      keep = owner.setKeep
+    end
     for _, it in ipairs(r.set.items) do
       if not self.db.owned[it.id] then
         self.db.owned[it.id] = 1
         if self.NoteItemSource then self:NoteItemSource(it.id, reason) end
         got[#got + 1] = it
       end
+      if keep then keep[it.id] = true end
     end
   end
   local comps = (self.CompanionEarnFromClear and not t.raid and not t.forever) and self:CompanionEarnFromClear(t.key, true, true) or {}
@@ -573,9 +581,13 @@ if TCF.RegisterTestBoost then
   TCF.RegisterTestBoost("Real dungeons", "onyxiaclear", "Onyxia's Brood: take the set away", function(self)
     local def = TCF.COSMETIC_SET_BY_KEY and TCF.COSMETIC_SET_BY_KEY.onyxia
     if not def then return false end
+    -- (1.9.2) and from the cat's kept set pieces, or the next login would give it back (Core.lua)
+    local cd = self.db.classData[self:OwnerClass()]
+    local keep = type(cd) == "table" and type(cd.setKeep) == "table" and cd.setKeep
     for _, it in ipairs(def.items) do
       if self.IsEquipped and self:IsEquipped(it) and self.Unequip then self:Unequip(it.slot) end
       self.db.owned[it.id] = nil
+      if keep then keep[it.id] = nil end
     end
   end)
 end

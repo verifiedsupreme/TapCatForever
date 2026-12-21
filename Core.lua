@@ -441,7 +441,21 @@ function TCF:InitOwned(char)
         if type(id) == "string" then o[id] = max(tonumber(o[id]) or 0, tonumber(n) or 1) end
       end
     end
-    for id in pairs(o) do if not TCF.ITEMS[id] then o[id] = nil end end
+    -- (1.9.2) an id this version doesn't know stays in the save: every reader looks it up in
+    -- TCF.ITEMS. Removing it here meant that opening the save in an older version (or a test copy)
+    -- without a dungeon set wiped that set, and the next clear gave it again with the whole reward box.
+    -- Older versions still remove unknown ids, so each cat also keeps the ids of the real dungeon set
+    -- pieces it owns in setKeep (and GrantRealDungeonReward adds to it); a kept piece that went
+    -- missing comes back quietly here.
+    if type(cd.setKeep) ~= "table" then cd.setKeep = {} end
+    local keep = cd.setKeep
+    for id in pairs(o) do
+      local it = TCF.ITEMS[id]
+      if it and it.realDungeon then keep[id] = true end
+    end
+    for id in pairs(keep) do
+      if type(id) == "string" and not o[id] then o[id] = 1 end
+    end
   end
   if char then char.owned = nil end
   -- (ItemSources.lua: a cosmetic given here for the first time records where it came from)
