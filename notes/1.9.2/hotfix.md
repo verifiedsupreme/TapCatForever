@@ -2,6 +2,7 @@
 
 ## Fixes
 - Professions: the creatures in the Hunting Grounds and Cloth Spots now fit inside their boxes, with nothing cut off at the edges.
+- Professions: the Skinning button that opens the Hunting Grounds now says Beasts, so it fits inside its button.
 - Darkmoon Faire: a companion prize on the big card stays whole inside its window as it turns.
 
 ## For the developer

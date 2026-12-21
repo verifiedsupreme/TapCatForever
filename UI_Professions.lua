@@ -230,6 +230,7 @@ TCF.UI.Builders.professions = function(page, win)
     vbtns[i] = b
   end
   vbtns[2]:SetText("Upgrades"); vbtns[4]:SetText("Guild"); vbtns[5]:SetText("Renown")
+  win.profViewBtns = vbtns   -- (for the tests: tools/tests/test_prof_view_labels.py)
   local buyMode = Button(page, "Buy x1", 76, 22, function()
     local s = TCF:ProfState()
     local modes = { 1, 10, 100, "max" }
@@ -2609,7 +2610,7 @@ TCF.UI.Builders.professions = function(page, win)
     if page.monumentRefresh then page.monumentRefresh() end
     if page.mineRefresh then page.mineRefresh() end
     vis(buyMode, fam and view == "main" and unlocked)
-    vbtns[1]:SetText(fam and fam.spotsTitle or MAIN[prof][3])
+    vbtns[1]:SetText(fam and (fam.spotsTab or fam.spotsTitle) or MAIN[prof][3])   -- (1.9.2) a short label where the title is too long
     vbtns[3]:SetText(fam and fam.craftName or "Crafting")
     vbtns[2]:SetText(fam and "Upgrades" or "Gardener")
     vis(vbtns[2], hasSecond)
