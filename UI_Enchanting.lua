@@ -210,10 +210,16 @@ function TCF:CreateForge()
   lv.prev = Button(f, "<", 24, 22, function() f.list = f.list - 1; f:Refresh() end); lv.prev:SetPoint("RIGHT", lv.pageText, "LEFT", -6, 0)
   lv.next = Button(f, ">", 24, 22, function() f.list = f.list + 1; f:Refresh() end); lv.next:SetPoint("LEFT", lv.pageText, "RIGHT", 6, 0)
   lv.junk = Button(f, "Disenchant junk", 130, 22, function()
-    local _, n = TCF:DisenchantableJunk()
+    local _, n, info = TCF:DisenchantableJunk()
     if n == 0 then TCF:Print("No junk to disenchant right now.", true); return end
     if not armed(lv.junk) then
-      arm(lv.junk, f, string.format("This disenchants %d %s of junk. Click Disenchant junk again to go ahead.", n, n == 1 and "item" or "items"))
+      local what = TCF.Commas(n) .. (n == 1 and " item" or " items")
+      if info.all then
+        arm(lv.junk, f, string.format("This disenchants %s your cat isn't wearing%s. Click Disenchant junk again to go ahead.", what,
+          info.later > 0 and string.format(", including %s for later levels", TCF.Commas(info.later) .. (info.later == 1 and " item" or " items")) or ""))
+      else
+        arm(lv.junk, f, string.format("This disenchants %s of junk. Click Disenchant junk again to go ahead.", what))
+      end
       return
     end
     lv.junk.armedAt = nil
@@ -222,10 +228,15 @@ function TCF:CreateForge()
   end)
   lv.junk:SetPoint("BOTTOMLEFT", 16, 36)
   Tip(lv.junk, function(tt)
-    local _, n = TCF:DisenchantableJunk()
+    local _, n, info = TCF:DisenchantableJunk()
     tt:AddLine("Disenchant junk", 1, 0.82, 0)
-    tt:AddLine("Disenchants every Uncommon, Rare and Epic item that Sell junk on the Gear page would sell: gear that would lower your cat's Power, extra copies and gear your class can't use. Worn gear and upgrades are kept.", 1, 1, 1, true)
-    tt:AddLine(string.format("Right now: %d %s.", n, n == 1 and "item" or "items"), 0.7, 0.7, 0.7)
+    if info.all then
+      tt:AddLine("Disenchants every Uncommon, Rare and Epic item that Sell junk on the Gear page would sell. Your cat is wearing its best gear, so that is everything in your bag it isn't wearing, gear for later levels included. Worn gear is kept.", 1, 1, 1, true)
+    else
+      tt:AddLine("Disenchants every Uncommon, Rare and Epic item that Sell junk on the Gear page would sell: gear that would lower your cat's Power, extra copies and gear your class can't use. Worn gear and upgrades are kept.", 1, 1, 1, true)
+      tt:AddLine("Equip best first to disenchant everything your cat isn't wearing.", 0.25, 1, 0.25, true)
+    end
+    tt:AddLine(string.format("Right now: %s.", TCF.Commas(n) .. (n == 1 and " item" or " items")), 0.7, 0.7, 0.7)
   end)
   if f.EnableMouseWheel then f:EnableMouseWheel(true) end
   f:SetScript("OnMouseWheel", function(s, d) if s.page ~= "enchant" then s.list = s.list - (d > 0 and 1 or -1); s:Refresh() end end)
