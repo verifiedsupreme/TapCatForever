@@ -7,7 +7,8 @@
 #   and a level title any cat has reached can be chosen; an unearned or hidden title can't.
 # - It shows everywhere a title shows: the window's level line, the compact strip, the class buttons' tooltips and the
 #   party message (its spelling restored on the other side: "the Fortune-Teller" travels as letters and spaces).
-# - The window has a Change button after the title (and the title itself) that opens the picker; earned titles have a
+# - The window has a small pencil after the title (1.9.2; 1.9.1 had a Change button) and the title itself, both open the
+#   picker (tools/tests/test_title_ui.py checks the pencil's size and place); earned titles have a
 #   round button, locked ones are grey with how to earn them; it fits the compact window; texts are plain.
 import os
 
@@ -153,7 +154,7 @@ def check(seed, load_addon):
       T.Print = function(_, m) said = m end
       T:EarnTitle("Stormcaller")
       T.Print = realPrint
-      ck(said and said:find("Change", 1, true), "a new title says where to choose it: " .. tostring(said))
+      ck(said and said:find("clicking your cat's title", 1, true), "a new title says where to choose it: " .. tostring(said))
       clean(said, "new title line")
     ''')
 
@@ -204,7 +205,7 @@ def check(seed, load_addon):
       db.titleSel = nil
       T:ToggleWindow()
       local win = T.window
-      ck(win.titleChange and win.titleChange.text == "Change", "a Change button by the title")
+      ck(win.titleChange and win.titleChange.text == nil and win.titleChange.icon and win.titleChange.icon.tex:find("ui_edit$"), "a pencil by the title, no Change button")
       ck(win.titleButton and win.titleButton.scripts.OnClick, "the title itself opens it too")
       local lines = {}
       local addLine = GameTooltip.AddLine
@@ -214,7 +215,7 @@ def check(seed, load_addon):
       ck(table.concat(lines, " "):find("choose the title", 1, true), "its tooltip: " .. table.concat(lines, " "))
       win.titleChange.scripts.OnClick(win.titleChange)
       local p = win.titlePicker
-      ck(p and p:IsShown(), "Change opens the picker")
+      ck(p and p:IsShown(), "the pencil opens the picker")
       if p then
         clean(p.sub.text, "picker text")
         ck(p.sub.text:find("Whisker Knight", 1, true) or p.sub.text:find("Kitten", 1, true), "it says what your cats show: " .. p.sub.text)
@@ -310,4 +311,4 @@ def check(seed, load_addon):
         raise AssertionError("title picker:\n  " + "\n  ".join(fails))
     print("title picker section (every title grouped with how to earn it; the account's choice, the level title by default, "
           "level titles any cat reached; shown in the window, the compact strip, the class buttons and the party message with its "
-          "spelling; Change opens the picker, radio for earned, grey for locked, scroll, opens at the chosen title, compact; boosts): all checks passed")
+          "spelling; the pencil opens the picker, radio for earned, grey for locked, scroll, opens at the chosen title, compact; boosts): all checks passed")

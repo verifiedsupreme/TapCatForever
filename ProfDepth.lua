@@ -494,7 +494,7 @@ function TCF:EarnTitle(title, quiet)
   if db.titles[title] then return end
   db.titles[title] = true
   if quiet then return end
-  self:Print(string.format("New title: |cffffd100%s|r. Choose it with Change by your cat's title.", title), true)
+  self:Print(string.format("New title: |cffffd100%s|r. Choose it by clicking your cat's title in the main window.", title), true)
 end
 -- Titles only the 1.8.0 test build gave (its profession mini-games and the first Deepdelve, both taken
 -- out before the release): a test player's save keeps them, but they are never listed or shown.
