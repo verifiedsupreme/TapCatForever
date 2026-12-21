@@ -336,7 +336,8 @@ function TCF:GrantRealDungeonReward(run, how)
   end
   local comps = (self.CompanionEarnFromClear and not t.raid and not t.forever) and self:CompanionEarnFromClear(t.key, true, true) or {}
   if #got == 0 and #comps == 0 then
-    if r.set then self:Print(string.format("You completed %s. This cat already has the whole %s set.", t.name, (r.set.name:gsub("^The ", ""))), true) end
+    -- (1.9.2) only in the log (and chat with that setting): on screen it read like the set unlocking again
+    if r.set then self:Print(string.format("Nothing new from %s. This cat already has the whole %s set.", t.name, (r.set.name:gsub("^The ", "")))) end
     return false
   end
   local names = {}
@@ -410,11 +411,17 @@ function TCF:ShowDungeonReward(t, set, items, comps)
     f.ok:SetPoint("BOTTOMRIGHT", -24, 18)
     self.dungeonRewardWin = f
   end
-  -- wear and preview the whole set the cat owns now (not only the pieces just given)
+  -- wear and preview the whole set the cat owns now (not only the pieces just given). (1.9.2) Only when
+  -- this clear gave set pieces: a clear that gave only the companion shows the cat as it is.
   local wear = {}
-  if set then for _, it in ipairs(set.items) do if self.db.owned[it.id] and self:CanEquip(it) then wear[#wear + 1] = it end end end
+  if set and #(items or {}) > 0 then
+    for _, it in ipairs(set.items) do if self.db.owned[it.id] and self:CanEquip(it) then wear[#wear + 1] = it end end
+  end
   f.items = wear
   f.title:SetText("You completed " .. t.name)
+  -- (1.9.2) which cat got the set
+  local cl = #(items or {}) > 0 and TCF.CLASS_BY_KEY and TCF.CLASS_BY_KEY[self:OwnerClass()]
+  f.sub:SetText(cl and string.format("Here's your reward for your %s cat", cl.name) or "Here's your reward")
   local list = {}
   for _, it in ipairs(items or {}) do
     local col = TCF.RARITY[it.rarity] and TCF.RARITY[it.rarity].hex or "ffffffff"
@@ -432,11 +439,48 @@ function TCF:ShowDungeonReward(t, set, items, comps)
   for _, it in ipairs(wear) do look[it.slot] = it end
   f.cat:ApplyAppearance(look)
   f.wear:SetShown(#wear > 0)
-  f.note:SetText(set and string.format("The %s set is cosmetic only. Defeat %s with another cat to give that cat the set too.", (set.name:gsub("^The ", "")),
-      TCF.DungeonFinishText(t.key, true) or ("the last boss of " .. t.name))
-    or "Companion cats are shared by all your cats. Choose one in the Companion Cats window.")
+  f.note:SetText(self:DungeonRewardNote(t, set, items, comps))
   f:Show()
   return f
+end
+
+-- (1.9.2) the reward box's note. Each cat earns a dungeon's set with its own clear, so the box says
+-- which of your other cats already have the whole set (a clear on a new cat isn't the same set
+-- unlocking again), and a clear that gave only the companion says this cat already has the set.
+function TCF:DungeonRewardNote(t, set, items, comps)
+  local setName = set and (set.name:gsub("^The ", ""))
+  local finish = TCF.DungeonFinishText(t.key, true) or ("the last boss of " .. t.name)
+  if set and #(items or {}) > 0 then
+    local mine, others = self:OwnerClass(), {}
+    for _, cl in ipairs(TCF.CLASSES) do
+      local cd = cl.key ~= mine and self.db.classData[cl.key]
+      local o = type(cd) == "table" and type(cd.owned) == "table" and cd.owned
+      local all = o and true or false
+      if o then for _, it in ipairs(set.items) do if not o[it.id] then all = false end end end
+      if all then others[#others + 1] = cl.name end
+    end
+    if #others == 1 then
+      return string.format("Your %s cat has this set too: each cat earns its own by defeating %s.", others[1], finish)
+    elseif #others == 2 then
+      return string.format("Your %s and %s cats have this set too: each cat earns its own by defeating %s.", others[1], others[2], finish)
+    elseif #others > 2 then
+      return string.format("%d of your other cats have this set too: each cat earns its own by defeating %s.", #others, finish)
+    end
+    return string.format("The %s set is cosmetic only. Defeat %s with another cat to give that cat the set too.", setName, finish)
+  end
+  if comps and #comps > 0 then
+    local names = {}
+    for i, c in ipairs(comps) do names[i] = c.name end
+    local who = table.concat(names, " and ")
+    local line = string.format("%s %s all your cats: choose %s in the Companion Cats window.", who, #names > 1 and "join" or "joins", #names > 1 and "them" or "it")
+    local have = 0
+    if set then for _, it in ipairs(set.items) do if self.db.owned[it.id] then have = have + 1 end end end
+    if set and have == #set.items then
+      line = line .. string.format(" This cat already has the %s set.", setName)
+    end
+    return line
+  end
+  return "Companion cats are shared by all your cats. Choose one in the Companion Cats window."
 end
 
 ---------------------------------------------------------------- the Compendium's Real Dungeons page

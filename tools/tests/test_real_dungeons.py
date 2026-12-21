@@ -26,7 +26,7 @@ def check(seed, load_addon):
       ck(T:CompanionOwned("crusaderlion"), "the Crusader Lion companion")
       ck(T:ChestCount() == chests0, "no Dungeon Chest any more (" .. chests0 .. " -> " .. T:ChestCount() .. ")")
       local box = T.dungeonRewardWin
-      ck(box and box:IsShown() and box.title:GetText() == "You completed Scarlet Monastery" and box.sub:GetText() == "Here's your reward",
+      ck(box and box:IsShown() and box.title:GetText() == "You completed Scarlet Monastery" and box.sub:GetText() == "Here's your reward for your " .. T.CLASS_BY_KEY[db.class].name .. " cat",
         "the reward box: " .. tostring(box and box.title:GetText()))
       local rows = 0
       for _, rw in ipairs(box.rows) do if rw:IsShown() then rows = rows + 1 end end
