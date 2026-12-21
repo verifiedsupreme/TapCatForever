@@ -358,7 +358,7 @@ function TCF.UI.CasinoDeathRoll(container, win)
   if how.SetBackdropBorderColor then how:SetBackdropBorderColor(0.95, 0.75, 0.35, 1) end
   how:EnableMouse(true)
   how.title = U.Text(how, "GameFontNormalSmall", "How to play", "LEFT"); how.title:SetPoint("TOPLEFT", 10, -7)
-  how.body = U.Text(how, "GameFontHighlightSmall", "", "LEFT"); how.body:SetPoint("TOPLEFT", how.title, "BOTTOMLEFT", 0, -3)
+  how.body = U.Text(how, "GameFontHighlightSmall", "", "LEFT"); how.body:SetPoint("TOPLEFT", how.title, "BOTTOMLEFT", 0, -5)   -- ((1.9.3) clear of Got it)
   how.body:SetWidth(HOW_W - 20)
   if how.body.SetJustifyV then how.body:SetJustifyV("TOP") end
   how.ok = U.Button(how, "Got it", 64, 18, function() v:SetHowOpen(false); TCF:PlaySound("click") end)
@@ -833,7 +833,7 @@ function Scene:RefreshHowTo()
     for _, l in ipairs(lines) do n = n + math.ceil(#l * 5.8 / (HOW_W - 20)) end
     th = n * 12
   end
-  local h = floor(th + 0.5) + 30
+  local h = floor(th + 0.5) + 32
   how:SetHeight(min(150, max(52, h)))
 end
 

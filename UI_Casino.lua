@@ -618,6 +618,16 @@ local function BlackjackView(box, cv)
   local dealerLabel = U.Text(box, "GameFontHighlight", "Dealer"); at(dealerLabel, box, 396, 22)
   local resultFrame = CreateFrame("Frame", nil, box); resultFrame:SetAllPoints(); level(resultFrame, box, 30)
   local result = U.Text(resultFrame, "GameFontNormalHuge", ""); at(result, box, CW / 2, 206)
+  -- (1.9.3) inside the table: in the big font, or the large one when it doesn't fit (two split hands and a
+  -- tie that goes to you on lucky odds make the longest)
+  local RESULT_W = CW - 40
+  result:SetWidth(RESULT_W); if result.SetWordWrap then result:SetWordWrap(false) end
+  local function setResult(t)
+    if result.SetFontObject then result:SetFontObject("GameFontNormalHuge") end
+    result:SetText(t or "")
+    local w = textWidth(result)
+    if w and w > RESULT_W and result.SetFontObject then result:SetFontObject("GameFontNormalLarge") end
+  end
   B.result = result
   local labels, marks = {}, {}
   for h = 1, 2 do
@@ -646,8 +656,9 @@ local function BlackjackView(box, cv)
   U.Tip(btns.split, function(tt) tt:AddLine("Split", 1, 0.82, 0); tt:AddLine("Split the pair into two hands, each with its own bet (once per hand). Split aces get one card each.", 1, 1, 1, true) end)
   B.deal, B.btns = deal, btns
   local how = U.Text(box, "GameFontHighlightSmall", "|cffffd100How it works:|r get closer to 21 than the dealer without going over. Hover here for the rules.", "LEFT")
-  at(how, box, 300, 428, "TOPLEFT"); how:SetWidth(470)
-  local howHit = CreateFrame("Frame", nil, box); howHit:SetSize(470, 18); at(howHit, box, 300, 424, "TOPLEFT"); howHit:EnableMouse(true)
+  -- (1.9.3) one line to the table's right edge (470 px wrapped it in a wider font, close to the bottom)
+  at(how, box, 300, 428, "TOPLEFT"); how:SetWidth(556)
+  local howHit = CreateFrame("Frame", nil, box); howHit:SetSize(556, 18); at(howHit, box, 300, 424, "TOPLEFT"); howHit:EnableMouse(true)
   U.Tip(howHit, function(tt)
     tt:AddLine("Blackjack", 1, 0.82, 0)
     for _, l in ipairs({
@@ -696,7 +707,7 @@ local function BlackjackView(box, cv)
     self.planned, self.queue, self.cur = {}, {}, nil
     self.split, self.holeUp, self.resultShown, self.shownId = false, false, false, nil
     self.plannedSplit, self.plannedHole, self.plannedResult = false, false, false
-    result:SetText("")
+    setResult("")
   end
 
   local function push(step) table.insert(B.queue, step) end
@@ -799,7 +810,7 @@ local function BlackjackView(box, cv)
     TCF:CasinoUnveil("blackjack")   -- the stats line shows the hand now, with its result
     self.resultShown = true
     local net = (st.pay or 0) - (st.staked or 0)
-    result:SetText(st.text or "")
+    setResult(st.text or "")
     result:Show(); rules:Show()
     if net > 0 then result:SetTextColor(1, 0.85, 0.2) elseif net < 0 then result:SetTextColor(1, 0.55, 0.5) else result:SetTextColor(0.9, 0.9, 0.9) end
     if quiet or net <= 0 then return end
@@ -855,14 +866,14 @@ local function BlackjackView(box, cv)
     if self:Busy() or TCF:BJInPlay() then return end
     local c = TCF:CasinoData()
     local lo, hi = TCF:CasinoLimits()
-    if hi < lo then result:SetText("You need at least " .. TCF.CASINO_MIN_COINS .. " TapCoins to play."); result:SetTextColor(1, 0.55, 0.5); return end
+    if hi < lo then setResult("You need at least " .. TCF.CASINO_MIN_COINS .. " TapCoins to play."); result:SetTextColor(1, 0.55, 0.5); return end
     -- the last hand's win is paid before the next deal
     TCF:CasinoCollect("blackjack")
     banner:Hide(); result:Show(); rules:Show()
     local st = TCF:BJDeal(TCF:CasinoClampBet(c.bet or lo))
-    if not st then result:SetText("That bet can't be taken right now."); result:SetTextColor(1, 0.55, 0.5); return end
+    if not st then setResult("That bet can't be taken right now."); result:SetTextColor(1, 0.55, 0.5); return end
     self:Sync(true)
-    if st.shuffled then result:SetText("A fresh shoe."); result:SetTextColor(0.8, 0.95, 0.85) end
+    if st.shuffled then setResult("A fresh shoe."); result:SetTextColor(0.8, 0.95, 0.85) end
     cv:Refresh(true)
   end
 
@@ -929,7 +940,7 @@ local function BlackjackView(box, cv)
         local old = st and st.phase == "done" and st.collected
         self:Sync(false)
         -- a hand that ended (and was paid) long ago shows its cards without the old result
-        if old then result:SetText("") end
+        if old then setResult("") end
       elseif st and st.phase == "done" and not self.resultShown and not self.plannedResult then
         self:Sync(false)
       end
