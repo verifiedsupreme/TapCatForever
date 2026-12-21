@@ -85,7 +85,7 @@ def check(seed, load_addon):
       end
       -- prices as designed (marks never come cheaper than designed; TapCoins only on the tabard and companion)
       local G = T.QM_GOOD_BY_KEY
-      ck(G.gm_crate.marks == 2000 and G.gm_crate.rank == 1 and G.gm_crate.limit == "repeat", "crate 2,000, any rank, repeatable")
+      ck(G.gm_crate.marks == 2500 and G.gm_crate.rank == 1 and G.gm_crate.limit == "repeat", "crate 2,500 (1.9.3; was 2,000), any rank, repeatable")
       ck(G.gm_heroic.marks == 600 and G.gm_heroic.limit == "weekly", "Heroic Cache 600 a week")
       ck(G.gm_tabard_tl.marks == 3000 and G.gm_tabard_tl.coins == 2500 and G.gm_tabard_tl.rank == 2, "tabard 3,000 + 2,500 at Apprentice")
       ck(G.gm_banner_tl.marks == 8000 and G.gm_banner_tl.rank == 4, "banner 8,000 at Expert")
@@ -345,15 +345,16 @@ def check(seed, load_addon):
 
     # an older save (1.7.16) with guild reputation and no marks loads and is seeded
     L = load_addon(login=False)
-    L.execute('TapCatForeverDB = { cats = { classData = { MAGE = { level = 30, trade = { depth = { rep = { tailoring = 8000 }, spec = {}, cds = {}, orders = {}, perks = {} } } } } } }')
+    L.execute('TapCatForeverDB = { cats = { classData = { MAGE = { level = 30, trade = { depth = { rep = { tailoring = 10000 }, spec = {}, cds = {}, orders = {}, perks = {} } } } } } }')
     L.execute('_fire("ADDON_LOADED", "TapCatForever"); _fire("PLAYER_LOGIN")')
     r = L.execute(r'''
       local T = TapCatForever
       local fails = {}
       local function ck(c, m) if not c then fails[#fails + 1] = m end end
       T:SetClass("MAGE")
-      ck(T:GuildRep("tailoring") == 8000, "reputation kept: " .. T:GuildRep("tailoring"))
-      ck(T:GuildMarks("tailoring") == 2000, "a quarter of it as marks: " .. T:GuildMarks("tailoring"))
+      -- (1.9.3: 10,000 reputation, so its quarter is one 2,500 mark crate; was 8,000 and 2,000)
+      ck(T:GuildRep("tailoring") == 10000, "reputation kept: " .. T:GuildRep("tailoring"))
+      ck(T:GuildMarks("tailoring") == 2500, "a quarter of it as marks: " .. T:GuildMarks("tailoring"))
       ck(T:QuartermasterBought("gm_crate") == 0 and T:QuartermasterProblem("gm_crate") == nil, "can buy a crate right away")
       ck(T:BuyQuartermasterGood("gm_crate") and T:GuildMarks("tailoring") == 0, "bought one")
       return table.concat(fails, "\n")

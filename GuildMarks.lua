@@ -336,8 +336,9 @@ function TCF:GuildCosmeticSync()
 end
 
 local RANK_TABARD, RANK_HEROIC, RANK_SLOT, RANK_BANNER, RANK_FX, RANK_COMPANION = 2, 2, 3, 4, 5, 7
+-- (1.9.3) the Guild Supply Crate is 2,500 Guild Marks (was 2,000; notes/1.9.3/crate_prices.md)
 TCF.QM_PRICES = {
-  crate = 2000, heroic = 600, slot = 5000, tabard = 3000, tabardCoins = 2500,
+  crate = 2500, heroic = 600, slot = 5000, tabard = 3000, tabardCoins = 2500,
   banner = 8000, fx = 12000, companion = 40000, companionCoins = 150000,
 }
 local PR = TCF.QM_PRICES
