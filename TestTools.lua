@@ -438,6 +438,18 @@ R("Cat", "lvl60", "Cat level 60", function(self) return self:TestSet("level60") 
 R("Cat", "chests10", "+10 of each chest", function(self)
   for _, ch in ipairs(TCF.CHESTS or {}) do self.db.keys[ch.key] = (self.db.keys[ch.key] or 0) + 10 end
 end, { all = true })
+-- (1.9.3) TapCoins one short of the Shop's Adventurer's Strongbox, and exactly one Heroic Cache's price, to see
+-- the chest cards' Open buttons off and on at the prices (Data.lua TCF.CHESTS cost)
+R("Cat", "chestshort", "TapCoins 1 short of a Strongbox", function(self)
+  local ch = TCF.CHEST_BY_KEY and TCF.CHEST_BY_KEY.strong
+  if not (ch and ch.cost) then return false end
+  self.db.coins = ch.cost - 1
+end)
+R("Cat", "chestheroic", "TapCoins for 1 Heroic Cache", function(self)
+  local ch = TCF.CHEST_BY_KEY and TCF.CHEST_BY_KEY.heroic
+  if not (ch and ch.cost) then return false end
+  self.db.coins = ch.cost
+end)
 R("Cat", "comps", "All companions", function(self) self:TestCheat("companions") end, { all = true })
 R("Cat", "advall", "Adventure: all", function(self) return self:TestSet("advall") end)
 

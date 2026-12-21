@@ -525,6 +525,19 @@ if TCF.RegisterTestBoost then
     if self.CheckGuildTitle then self:CheckGuildTitle(self:CraftProf()) end
     if (self.db.coins or 0) < coins then self.db.coins = coins end
   end, { all = true })
+  -- (1.9.3) this cat's guild marks set to one Guild Supply Crate's price, or one mark short of it
+  R("Guild Marks", "gmcrate", "Marks for 1 supply crate", function(self)
+    local craft = self:CraftProf()
+    if not TCF.GUILDS[craft] then return false end
+    self:GuildMarks(craft)
+    TCF.DepthState(self).marks[craft] = PR.crate
+  end)
+  R("Guild Marks", "gmcrateshort", "Marks 1 short of a supply crate", function(self)
+    local craft = self:CraftProf()
+    if not TCF.GUILDS[craft] then return false end
+    self:GuildMarks(craft)
+    TCF.DepthState(self).marks[craft] = PR.crate - 1
+  end)
   R("Guild Marks", "gmweek", "Weekly goods back", function(self)
     local a = self.db.guildQM
     if type(a) ~= "table" then return false end
