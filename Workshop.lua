@@ -5,8 +5,8 @@
 --     Pristine Hide of the Beast, Essence of Undeath / Demonic Rune / Righteous Orb. They go into the
 --     long-chase profession sets (ProfSets.lua) and the guild's work orders (ProfDepth.lua).
 --   * Glints: while the spots page is open, a spot sometimes sparkles for a moment. A click by hand
---     on it in time pays 5 times as much and adds to a combo; the combo makes rare finds likelier.
---     Missing a glint ends the combo.
+--     on it in time pays 5 times as much and adds to a combo; the combo makes rare finds likelier
+--     and (1.9.3) clicks by hand a bit faster. Missing a glint ends the combo.
 --   * Spot events, every few minutes while the page is open: a stash to grab (click the spot fast),
 --     a rich spot (clicks by hand there pay 3 times as much for 30 seconds) or a patrol to hide from
 --     (no clicks for a few seconds: helpers work twice as fast for a minute).
@@ -325,6 +325,21 @@ function TCF:HelperGoodsMult(f, i)
   return m * (1 + 0.1 * perk(self, "helpers"))
 end
 
+-- (1.9.3) each glint combo point also makes clicks by hand a bit faster, the way Hand speed did: the
+-- click cooldown is divided by 1 + 3% a point, up to 8 points (24% more clicks a second), the same
+-- point where rare finds stop getting likelier. It ends with the combo. Only the click by hand of the
+-- family you play changes: helpers, offline work, spot cycles and Renown never see it.
+-- (notes/1.9.3/glint_speed.md: casual players click about 5% more, steady clickers 12 to 20%)
+TCF.GLINT_SPEED, TCF.GLINT_SPEED_POINTS = 0.03, 8
+-- the combo's points that count for speed, and how many times as fast clicks by hand are (1 to 1.24)
+function TCF:GlintSpeedPoints(f)
+  if f and not live(self, f) then return 0 end
+  return min(TCF.GLINT_SPEED_POINTS, max(0, W(self).combo or 0))
+end
+function TCF:GlintSpeedMult(f) return 1 + TCF.GLINT_SPEED * self:GlintSpeedPoints(f) end
+-- the percent shown in the text: 3% a point, 24% at most
+function TCF:GlintSpeedPct(f) return floor(TCF.GLINT_SPEED * 100 * self:GlintSpeedPoints(f) + 0.5) end
+
 -- speed of a spot: twice as fast for a minute after hiding from a patrol
 local function buffKey(self, f) return f .. ":" .. ((self.tradeClass or (self.db and self.db.class)) or "") end
 function TCF:WorkshopSpeedMult(f, i)
@@ -371,4 +386,24 @@ function TCF:RareDropText(prof)
     return nil
   end
   return table.concat(lines, "\n")
+end
+
+---------------------------------------------------------------- test boosts (1.9.3)
+-- a full glint combo (the speed's cap) to see clicks by hand at their fastest, a glint to click now,
+-- and the combo ended, as if a glint was missed
+if TCF.RegisterTestBoost then
+  TCF.RegisterTestBoost("Professions", "glintcombo", "Glint combo 8", function(self)
+    local ws = W(self)
+    ws.combo = TCF.GLINT_SPEED_POINTS
+    ws.best = max(ws.best or 0, ws.combo)
+  end)
+  TCF.RegisterTestBoost("Professions", "glintnow", "A glint on the first spot", function(self)
+    local f = self:MainProf()
+    if not f then return false end
+    glint = { fam = f, i = 1, ends = now() + TCF.GLINT_TIME * 4 }
+  end)
+  TCF.RegisterTestBoost("Professions", "glintend", "End the glint combo", function(self)
+    W(self).combo = 0
+    glint = nil
+  end)
 end
