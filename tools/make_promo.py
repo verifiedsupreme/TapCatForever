@@ -18,7 +18,7 @@ GREY = (176, 168, 156)
 LIGHT = (232, 226, 216)
 
 CARDS = [
-    ("promo_1_cat", "feat_cat", "Your companion", "A cat for every key",
+    ("promo_1_cat", "feat_cat", "Your companion", "It taps when you tap",
      "A little cartoon cat sits on your screen and taps its paws along with everything you do.",
      ["Taps along with every key and spell", "A cat for each class, level 1 to 60",
       "Pet it 100 times in a row: Happy Purrs", "27 pet effects to unlock"]),
