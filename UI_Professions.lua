@@ -84,6 +84,16 @@ function TCF.UI.GuardedRefresh(draw)
   end
 end
 
+-- (1.9.3) the spots page's line while a glint combo runs, and the guild page's combo stat (the tests read them)
+function TCF.UI.GlintComboHint(combo, pct, toolNoun)
+  return string.format("|cffffd100Glint combo %s|r: rare finds are %d%% likelier and you click %d%% faster by hand. Click the next sparkling %s in time to keep it going.",
+    TCF.Commas(combo), floor(min(3, 1 + 0.25 * combo) * 100 - 100 + 0.5), pct, toolNoun:lower())
+end
+function TCF.UI.GlintComboStat(combo, pct, best)
+  if combo > 0 then return string.format("Glint combo %s: clicks %d%% faster. Best %s", TCF.Commas(combo), pct, TCF.Commas(best)) end
+  return string.format("Best glint combo %s", TCF.Commas(best))
+end
+
 -- a share of a full cycle as a percent: a late spot's share can be under 1%, never "0%"
 local function sharePct(share)
   local p = floor(share * 100 + 0.5)
@@ -103,9 +113,11 @@ local function handFacts(fam, i)
     click = string.format("Click to %s %s by hand: %s per click (%s of a full cycle of all your %s here, at most %d seconds of their output) and a %d%% chance of %s%s.",
       f.verb:lower(), f.ops[i][1], TCF.GoldStr(gold), sharePct(share), f.spotNounPlural, TCF.PICK_MAX_SECONDS, TCF.PICK_ORE_CHANCE * 100,
       f.matNoun, rolls > 1 and (" (x" .. rolls .. " rolls)") or ""),
-    cooldown = string.format("One click every %.2fs.", TCF:ToolCooldown(fam)),
+    -- (1.9.3) the real cooldown: a glint combo makes it a bit shorter
+    cooldown = string.format("One click every %.2fs.", TCF:HandCooldown(fam)) ..
+      (TCF:GlintSpeedPct(fam) > 0 and string.format(" Your glint combo makes it %d%% faster.", TCF:GlintSpeedPct(fam)) or ""),
     upgrade = string.format("Upgrade your %s with the button below the %s.", f.toolNoun:lower(), f.spotNounPlural),
-    spot = f.ops[i][1], gold = gold, share = share, rolls = rolls, cd = TCF:ToolCooldown(fam),
+    spot = f.ops[i][1], gold = gold, share = share, rolls = rolls, cd = TCF:HandCooldown(fam),
   }
 end
 
@@ -368,7 +380,9 @@ TCF.UI.Builders.professions = function(page, win)
       if TCF.WorkshopRowClick then TCF:WorkshopRowClick(fam, i) end
       if TCF:GatherClick(fam, i) then
         -- one tool per family: every spot's button shows the same cooldown
-        for _, row in ipairs(rows) do if row.pick.cd.SetCooldown then row.pick.cd:SetCooldown(GetTime(), TCF:ToolCooldown(fam)) end end
+        -- (1.9.3) the cooldown the click really set: a glint combo makes it a bit shorter
+        local cdLen = TCF:ToolReadyIn(fam)
+        for _, row in ipairs(rows) do if row.pick.cd.SetCooldown then row.pick.cd:SetCooldown(GetTime(), cdLen) end end
         local mf = TCF.FAMILIES[TCF.lastMineFamily or fam] or TCF.FAMILIES[fam]
         local got = TCF.lastMineOre or 0
         r.pop:SetText(string.format("|cffffd100+%s|r%s", TCF.GoldStr(TCF.lastMineGold or 0, 10),
@@ -450,6 +464,7 @@ TCF.UI.Builders.professions = function(page, win)
   end)
   local spotHint = Text(spotView, "GameFontDisableSmall", nil, "LEFT")
   spotHint:SetPoint("TOPLEFT", toolBtn, "BOTTOMLEFT", 2, -4); spotHint:SetWidth(520)
+  win.profToolBtn, win.profSpotHint = toolBtn, spotHint   -- (1.9.3, for the tests: the glint combo's speed)
   Tip(toolBtn, function(tt)
     local fam, f = FAM(), FT()
     tt:AddLine("Upgrade your " .. f.toolNoun:lower(), 1, 0.82, 0)
@@ -480,6 +495,13 @@ TCF.UI.Builders.professions = function(page, win)
         cd), 0.7, 0.7, 0.7, true)
     else
       tt:AddLine(string.format("Every 15 levels also adds another roll for %s. Click cooldown: %.2fs, as short as a tool makes it.", f.matNoun, cd), 0.7, 0.7, 0.7, true)
+    end
+    -- (1.9.3) while a glint combo runs, the click is shorter than the tool's: say so beside the tool's
+    -- cooldown (only then: the upgrade itself promises nothing faster at the floor)
+    local pct = TCF:GlintSpeedPct(fam)
+    if pct > 0 then
+      tt:AddLine(string.format("Your glint combo makes clicks by hand %d%% faster for now: one click every %.2fs. It ends when you miss a glint.",
+        pct, TCF:HandCooldown(fam)), 1, 0.82, 0, true)
     end
   end)
 
@@ -588,9 +610,9 @@ TCF.UI.Builders.professions = function(page, win)
     if not owned then spotHint:SetText(spotView.clickHint or "")
     else
       if TCF:ToolCooldown(fam) > 0.75 then
-        spotHint:SetText(string.format("By hand: %.1f clicks a second, faster with a better %s. Hold Shift for details.", TCF:ClicksPerSecond(fam), f.toolNoun:lower()))
+        spotHint:SetText(string.format("By hand: %.1f clicks a second, faster with a better %s. Hold Shift for details.", TCF:HandClicksPerSecond(fam), f.toolNoun:lower()))
       else
-        spotHint:SetText(string.format("By hand: %.1f clicks a second, as fast as a %s makes them. Hold Shift for details.", TCF:ClicksPerSecond(fam), f.toolNoun:lower()))
+        spotHint:SetText(string.format("By hand: %.1f clicks a second, as fast as a %s makes them. Hold Shift for details.", TCF:HandClicksPerSecond(fam), f.toolNoun:lower()))
       end
     end
     local lvl = TCF:ToolLevel(fam)
@@ -614,8 +636,8 @@ TCF.UI.Builders.professions = function(page, win)
       local extra = ev.kind == "stash" and string.format("  |cffffffff%d / %d|r", ev.clicks, TCF.STASH_CLICKS) or ""
       spotHint:SetText(string.format("|cffffd100%s|r%s  |cff999999(%ds)|r", ev.text, extra, left))
     elseif combo > 0 then
-      spotHint:SetText(string.format("|cffffd100Glint combo %d|r: rare finds are %d%% likelier. Click the next sparkling %s by hand in time to keep it going.",
-        combo, floor(min(3, 1 + 0.25 * combo) * 100 - 100 + 0.5), f.toolNoun:lower()))
+      -- (1.9.3) and clicks by hand a bit faster (3% a point, 24% at most)
+      spotHint:SetText(TCF.UI.GlintComboHint(combo, TCF:GlintSpeedPct(fam), f.toolNoun))
     end
     for _, r in ipairs(live) do
       local i = r.spot
@@ -2274,9 +2296,13 @@ TCF.UI.Builders.professions = function(page, win)
   local gRareHover = CreateFrame("Frame", nil, guildView)
   gRareHover:SetPoint("TOPLEFT", gRare, "TOPLEFT", 0, 2); gRareHover:SetSize(520, 16)
   gRareHover:EnableMouse(true)
+  win.profRareLine, win.profRareHover = gRare, gRareHover   -- (1.9.3, for the tests)
   Tip(gRareHover, function(tt)
     tt:AddLine("Where rare finds come from", 1, 0.82, 0)
     tt:AddLine(TCF:RareDropText(TCF:MainProf()) or "", 1, 1, 1, true)
+    -- (1.9.3) the combo's other half
+    tt:AddLine(string.format("Each glint in a row also makes clicks by hand %d%% faster, up to %d%% at a combo of %d. Missing a glint ends the combo.",
+      floor(TCF.GLINT_SPEED * 100 + 0.5), floor(TCF.GLINT_SPEED * TCF.GLINT_SPEED_POINTS * 100 + 0.5), TCF.GLINT_SPEED_POINTS), 0.7, 0.7, 0.7, true)
   end)
   local function refreshGuild()
     local craft = TCF:CraftProf()
@@ -2365,7 +2391,7 @@ TCF.UI.Builders.professions = function(page, win)
     local parts = {}
     for _, rf in ipairs(TCF.RARE_FINDS[fam] or {}) do parts[#parts + 1] = string.format("%s |cffa335ee%d|r", rf.name, s.mats[rf.key] or 0) end
     local ws = TCF:WorkshopState()
-    gRare:SetText(string.format("Rare finds (clicks by hand only):  %s   |cff999999Best glint combo %d|r", table.concat(parts, "   "), ws.best or 0))
+    gRare:SetText(string.format("Rare finds (clicks by hand only):  %s   |cff999999%s|r", table.concat(parts, "   "), TCF.UI.GlintComboStat(TCF:WorkshopCombo(), TCF:GlintSpeedPct(fam), ws.best or 0)))
   end
 
   ------------------------------------------------ refresh
