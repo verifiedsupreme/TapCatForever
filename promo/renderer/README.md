@@ -10,7 +10,8 @@ What it draws:
 
 - anchors, sizes, scales, strata, frame levels, draw layers, alpha, clipping, scroll frames, status
   bars, lines, masks, vertex colours, desaturation, ADD blending, rotation, tex coords and tiling;
-- backdrops (the tooltip and dialog borders), WoW's classic red panel buttons (UIPanelButtonTemplate,
+- backdrops (the tooltip and dialog borders; the edge in the BORDER layer and the centre in BACKGROUND, as
+  Blizzard's NineSliceUtil does, so a frame's own BACKGROUND texture covers the centre but not the edge), WoW's classic red panel buttons (UIPanelButtonTemplate,
   with their disabled, pushed and locked-highlight looks), close buttons, check buttons, input boxes;
 - text with WoW's markup (`|c` colours, `|T` and `|A` inline pictures, `|n`), word wrap, `SetMaxLines`,
   `SetWordWrap(false)` cut with "...", justification, shadows and outlines. `GetStringWidth`,
@@ -68,7 +69,10 @@ into the Monument and selling whenever a sale doubles its Renown. Making it agai
 `scenes.py` (ENRICH) then fills in what the trade simulation doesn't play: a level 57 cat with gear from
 its chests, a few months of cosmetics with the Thane's set worn over the Gilded Tycoon Cat (its
 10,000 Renown milestone) and the Merchant Baron title, Blacksmithing 262 as an Armorsmith, Artisan of
-the Thorium Brotherhood with work orders on the board, a daily streak and TapCoins. The Monument gets
+the Thorium Brotherhood with work orders on the board, a daily streak and TapCoins, two dungeon trinkets,
+a few dozen rare finds (the simulation never spends them; a player turns most in), and in the Hall of
+Renown a few cheap ranks of the other Legacy perks and the Crest's first two ranks (the simulation puts
+every point into Prosperity). The Monument gets
 the Trade Gold of a player who pours about a fifth of it rather than a twelfth, so it stands at tier 15
 (Gold statue). The companion is put away (it is a 3D model).
 The clock is the simulation's own (`_SIM_T0 + _SIM_CLOCK`), so no offline time passes at login.

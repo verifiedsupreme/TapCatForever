@@ -632,8 +632,12 @@ class Renderer:
         clip = self.clip_px(e.clip)
         a = float(e.alpha)
         scale = float(self.lua.eval("_ui.effScale")(f)) * K
+        if e.edge:
+            # the backdrop's edge (BORDER layer), drawn apart from its centre
+            self.draw_backdrop(f, X0, Y0, X1, Y1, scale, a, clip, part="edge")
+            return
         if f.backdrop is not None:
-            self.draw_backdrop(f, X0, Y0, X1, Y1, scale, a, clip)
+            self.draw_backdrop(f, X0, Y0, X1, Y1, scale, a, clip, part="bg")
         if f.panelButton:
             state = "Disabled" if f.disabled else ("Down" if f.pushed else "Up")
             arr = self.assets.load("Interface\\Buttons\\UI-Panel-Button-" + state)
@@ -670,7 +674,7 @@ class Renderer:
                 img = self.sample(arr, tc, ww, h); img[..., 3] *= a
                 self.composite(img, x, y, clip)
 
-    def draw_backdrop(self, f, X0, Y0, X1, Y1, scale, a, clip):
+    def draw_backdrop(self, f, X0, Y0, X1, Y1, scale, a, clip, part="both"):
         bd = f.backdrop
         w, h = X1 - X0, Y1 - Y0
         bgc = f.bdColor or [None, 1, 1, 1, 1]
@@ -680,7 +684,7 @@ class Renderer:
         il = it = ir = ib = 0
         if ins is not None:
             il, ir, it, ib = (float(ins[k] or 0) * scale for k in ("left", "right", "top", "bottom"))
-        if bd.bgFile:
+        if bd.bgFile and part != "edge":
             arr = self.assets.load(bd.bgFile)
             bx0, by0, bx1, by1 = int(round(X0 + il)), int(round(Y0 + it)), int(round(X1 - ir)), int(round(Y1 - ib))
             if arr is not None and bx1 > bx0 and by1 > by0:
@@ -694,7 +698,7 @@ class Renderer:
                     img = self.sample(arr, None, bw, bh)
                 img[..., :3] *= np.array(bgc[:3], np.float32); img[..., 3] *= bgc[3] * a
                 self.composite(img, bx0, by0, clip)
-        if bd.edgeFile:
+        if bd.edgeFile and part != "bg":
             arr = self.assets.load(bd.edgeFile)
             if arr is None: return
             es = max(1, int(round(float(bd.edgeSize or 16) * scale)))

@@ -903,6 +903,14 @@ function U.export(root)
         local e = { o = f, kind = "FrameArt", strata = strataOf(f), level = levelOf(f), fidx = f.fidx or 0, layer = 0, sub = -9,
           idx = f.idx, alpha = alphaOf(f), clip = clipOf(f.parent or f), l = l, b = b, r = r, t = t }
         out[#out + 1] = e
+        -- a backdrop's edge pieces are BORDER textures (NineSliceUtil's default layer), its Center a
+        -- BACKGROUND one: a frame's own BACKGROUND texture covers the centre, never the edge
+        if f.backdrop and f.backdrop.edgeFile then
+          local e2 = {}
+          for k2, v2 in pairs(e) do e2[k2] = v2 end
+          e2.layer = 1; e2.edge = true
+          out[#out + 1] = e2
+        end
       end
     end
   end

@@ -33,6 +33,17 @@ for i = 1, 60 do db.coins = db.coins + 100000; T:OpenChest("heroic") end
 for i = 1, 40 do db.coins = db.coins + 100000; T:OpenChest("strong") end
 db.coins = 412650
 if T.EquipBestGear then T:EquipBestGear(cls) end
+-- two trinkets (they have no stats, so EquipBestGear leaves the slots empty): two a level 57 Warrior
+-- picks up in the dungeons of its level
+do
+  local bag, eq = T:Bag(cls), T:GearEquipped(cls)
+  local want = { TRINKET1 = "Vigilance Charm", TRINKET2 = "Second Wind" }
+  for id, it in pairs(T.GEAR) do
+    for slot, name in pairs(want) do
+      if it.name == name and it.slot == "TRINKET" and not eq[slot] then bag[id] = math.max(bag[id] or 0, 1); T:EquipGear(id, slot, cls) end
+    end
+  end
+end
 -- a few months of cosmetics (every fourth one of the chest and set looks), the Thane's set worn
 local mine = T:Owned(cls)
 local k = 0
@@ -58,6 +69,9 @@ if dep then
   -- Guild Marks earned with the reputation, most of them spent at the Quartermaster
   if T.GuildMarks then T:GuildMarks(craft); dep.marks[craft] = 2135; dep.marksEver[craft] = math.max(dep.marksEver[craft] or 0, 9840) end
 end
+-- rare finds: the simulation never spends them, a player turns most of them in (work orders, the
+-- Quartermaster, a legendary set), so the guild page shows a few dozen
+s.mats.blackdiamond, s.mats.starruby, s.mats.bloodmountain = 86, 41, 9
 -- the board: orders posted over the last day (they last 24 hours). A board without a Black Diamond
 -- order (its icon, INV_Misc_Gem_06, isn't in the game: the addon shows its fallback icon there)
 if T.WorkOrders then
@@ -91,6 +105,13 @@ if T.SetTitle then T:SetTitle("Merchant Baron") end
 -- no companion out: a companion is a real 3D model (in the corner of the cat's picture), which the
 -- renderer can't draw
 if T.SetCompanion then T:SetCompanion(nil, cls) end
+-- the Hall of Renown: the simulated player put every Renown point into Prosperity; a person also
+-- takes a few of the cheap ranks of the other perks and a rank or two of the Crest, and saves the rest
+-- toward the Golden Paws
+if T.BuyHallLegacy then
+  for _, k in ipairs({ "veins", "luckypaw", "swift", "veins", "luckypaw", "veins", "swift", "veins", "luckypaw", "veins" }) do T:BuyHallLegacy(k) end
+end
+if T.BuyHallCrest then T:BuyHallCrest(); T:BuyHallCrest() end
 -- the Monument: this player poured about a fifth of its Trade Gold (the simulation a twelfth), so the
 -- statue is gold (tier 15); the Trade Gold in hand stays as it was
 local g0 = s.gold
