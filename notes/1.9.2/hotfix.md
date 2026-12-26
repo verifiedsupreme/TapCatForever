@@ -19,6 +19,7 @@
 - The Guild page's rare find counts have commas in big numbers.
 - The Compendium no longer opens over your cat. It sits beside the cat in the main window (or beside the small try-on cat when the gear column is folded away or the window is compact), and moves along when you move, resize or change the main window, so you can see every item you try on. On a small screen it gets smaller to fit. If you drag it somewhere yourself it stays there, and only moves aside when you try something on while it covers your cat.
 - Opening all your chests at once: the Collect button no longer sits on a line of text under the Haul. That line is gone, and the summary above it still lists everything you got.
+- The walking companion stands level with your cat right after you log in. Before, it could stand too low until you reloaded. It stays level when you change Cat size, in combat and after the loading screen into a dungeon, with every companion.
 
 ## Changes
 - Lucky Paws slots win more often: any two alike on the line now pay 2x your bet, and two cats pay 6x (was 5x). About 4 spins in 10 pay something (was 3 in 10), and every win pays back more than you bet. The machine pays back 98.5% (was 97.0%). One cat on its own no longer pays, and three of a kind now pay 100x for cats, 30x for gems, 15x for bells, 12x for coins, 10x for fish, 5x for yarn balls and 3x for paws.

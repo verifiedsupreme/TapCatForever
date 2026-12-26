@@ -90,6 +90,10 @@ local function setModel(m, c, facing, anim)
   m.settingModel = true
   m:Show()
   m.settingModel = nil
+  -- (1.9.2) its pose and turn before the model is asked for: a model in memory loads inside
+  -- SetDisplayInfo, and the game fits its camera to the pose the model is in as it loads
+  pcall(m.SetFacing, m, m.camFacing)
+  pcall(m.SetAnimation, m, anim or ANIM_STAND)
   pcall(m.SetDisplayInfo, m, c.display)
   applyCam(m)
   pcall(m.SetAnimation, m, anim or ANIM_STAND)
@@ -352,8 +356,12 @@ local function face(dir)
   elseif walker.model then
     local f = dir * TCF.COMPANION_FACE_RIGHT
     for _, m in ipairs(walker.models) do
-      m.camFacing = f                -- kept when the model reloads
-      pcall(m.SetFacing, m, f)
+      -- (1.9.2) a frame whose model is still loading stays facing you: it turns once loaded
+      if m.held then m.wantFacing = f
+      else
+        m.camFacing = f              -- kept when the model reloads
+        pcall(m.SetFacing, m, f)
+      end
     end
   end
 end
@@ -363,7 +371,8 @@ local function anim(id)
   if walker.mode == "scene" and walker.fit then return end   -- measured standing: its pose once it's placed
   if walker.mode == "scene" then pcall(walker.actor.SetAnimation, walker.actor, id)
   elseif walker.model then
-    for _, m in ipairs(walker.models) do if m:IsShown() then pcall(m.SetAnimation, m, id) end end
+    -- (1.9.2) a frame whose model is still loading stays standing: it takes the pose once loaded
+    for _, m in ipairs(walker.models) do if m:IsShown() and not m.held then pcall(m.SetAnimation, m, id) end end
   end
 end
 
@@ -497,11 +506,114 @@ local function setBase(snap)
   walker.driftHeld, walker.driftSeen = nil, nil
 end
 
+---------------------------------------------------------------- (1.9.2) the camera it was fitted with
+-- When a model finishes loading, the game fits the frame's camera to it as things are at that moment:
+-- the frame's size on screen (its effective scale, the screen's size) and the model's pose and turn. A
+-- camera fitted to something that has changed since stays wrong until the frame is given its model
+-- again (Blizzard's own model frames refresh their camera on UI_SCALE_CHANGED and DISPLAY_SIZE_CHANGED).
+-- At login both changed after the walker's model had loaded:
+--  * the walker asks for its model at PLAYER_LOGIN. Nothing is in memory yet, so it loads during the
+--    loading screen, and the screen's size and the UI scale can still change after that (the UI scale
+--    from the saved settings, as the world comes up). The drift check (above) compares with readings noted
+--    half a second after the load counted in frames, and no frames are drawn in a loading screen, so
+--    its first readings were taken already at the new scale: nothing ever looked moved, and the camera
+--    fitted for the old scale stayed, the companion standing lower than your cat until a reload (at a
+--    reload the model is in memory and loads at once, with the scale already set).
+--  * startIdle, right after the model is asked for, sits it down, curls it up or turns it toward your
+--    cat. A loaded model takes that at once (a reload), but at login the load came after it, and a
+--    camera fitted to a sitting cat (a smaller box, a lower middle) is closer and aimed lower.
+-- So what the frame looked like on screen when its model loaded is noted (fitAt); if it differs now,
+-- and has stopped changing (a Cat size wheel turn), the companion moves to a fresh frame, as a reload
+-- would. A walker frame stays standing and facing you until its model has loaded (held), and takes the
+-- companion's pose and turn only then. A model the game loads again unasked (a loading screen into an
+-- instance) was fitted to whatever the companion was doing: a fresh frame too.
+local RELOAD_GAP = 5         -- a second load word this soon after the last one is the same load, not a new one
+local RELOAD_EVERY = 30      -- a fresh frame for a model the game loaded again by itself at most this often
+local STALE_SETTLE = 0.3     -- a changed size must rest this long (frame time) before the fresh frame
+local STALE_EVERY = 0.1      -- how often (frame time) its size on screen is compared with its fit
+local FIT_KEYS = { "scale", "w", "h", "screenW", "screenH", "pixelsW", "pixelsH" }
+TCF.COMPANION_STALE = { gap = RELOAD_GAP, reloadEvery = RELOAD_EVERY, settle = STALE_SETTLE, every = STALE_EVERY, keys = FIT_KEYS }
+
+-- a number a guarded call gave (nil: none, or not a number)
+local function num(ok, v)
+  if ok and type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge then return v end
+end
+local function read(obj, fn)
+  local f = obj and obj[fn]
+  if type(f) ~= "function" then return nil end
+  return num(pcall(f, obj))
+end
+
+-- the frame's size on screen: its effective scale and size, the screen's size (UI units and pixels).
+-- Filled into out (a new table if none): read every few frames, so nothing new is made each time
+local function fitReadings(m, out)
+  out = out or {}
+  out.scale, out.w, out.h = read(m, "GetEffectiveScale"), read(m, "GetWidth"), read(m, "GetHeight")
+  out.screenW, out.screenH = read(UIParent, "GetWidth"), read(UIParent, "GetHeight")
+  out.pixelsW, out.pixelsH = nil, nil
+  if type(GetPhysicalScreenSize) == "function" then
+    local ok, pw, ph = pcall(GetPhysicalScreenSize)
+    if ok then out.pixelsW, out.pixelsH = num(true, pw), num(true, ph) end
+  end
+  return out
+end
+TCF.CompanionFitReadings = fitReadings
+
+local function near(a, b) return math.abs(a - b) <= TOL_ABS + TOL_REL * math.abs(b) end
+
+-- what changed since its camera was fitted (nil: nothing); the readings now are left in nowR
+local nowR = {}
+local function staleOf(m)
+  local at = m.fitAt
+  if not at then return nil end
+  fitReadings(m, nowR)
+  local moved
+  for _, k in ipairs(FIT_KEYS) do
+    local b, v = at[k], nowR[k]
+    if b and v and not near(v, b) then moved = (moved and (moved .. ", ") or "") .. k end
+  end
+  return moved
+end
+
+-- the readings now are the same as the ones kept in t (copy: and t takes the readings now)
+local function sameAs(t, copy)
+  local same = true
+  for _, k in ipairs(FIT_KEYS) do
+    local a, b = t[k], nowR[k]
+    if a ~= b and not (a and b and math.abs(a - b) <= 1e-6) then same = false end
+    if copy then t[k] = b end
+  end
+  return same
+end
+
+-- the companion's pose and turn on a frame whose model has loaded
+local function release(m)
+  m.held, m.heldT = nil, nil
+  m.camFacing = m.wantFacing or m.camFacing or 0
+  m.wantFacing = nil
+  pcall(m.SetFacing, m, m.camFacing)
+  if m:IsShown() then pcall(m.SetAnimation, m, walker.anim or ANIM_STAND) end
+  m.fitAt = m.fitAt or fitReadings(m)     -- (no word that it loaded: as it is now)
+end
+
 -- a model frame's camera has just been set after its model loaded (OnModelLoaded): the first time
 -- after the addon set its model, that's where it should stay. It's read a moment later, once drawn.
 -- (A load that comes late, after the camera was noted without it, notes it again.)
 local function camSet(m)
-  if not m.wantBase or not walker then return end
+  if not walker then return end
+  local asked = m.held or m.wantBase
+  m.fitAt = fitReadings(m)               -- (1.9.2) what its camera was fitted to
+  if m.held then release(m) end
+  local now = GetTime and GetTime() or 0
+  local last = m.loadedAt
+  m.loadedAt = now
+  if not m.wantBase then
+    -- (1.9.2) loaded again without being asked: its camera was fitted to whatever it was doing then
+    if not asked and walker.model == m and m.comp and m:IsShown() and (not last or now - last > RELOAD_GAP or now < last) then
+      walker.reloaded = true
+    end
+    return
+  end
   m.wantBase = nil
   local sw = walker.swap
   if sw and sw.m == m then sw.loaded = true
@@ -517,10 +629,15 @@ local function newModel()
   return m
 end
 
--- set a walker model frame's companion; its camera is noted once its model has loaded
-local function walkerSetModel(m, c, facing, id)
+-- set a walker model frame's companion; its camera is noted once its model has loaded. (1.9.2) It is
+-- asked for standing and facing you, and takes the companion's pose and turn facing once loaded (at
+-- once when the model was in memory and loaded inside SetDisplayInfo).
+local function walkerSetModel(m, c, facing)
   m.wantBase = true
-  setModel(m, c, facing, id)
+  m.held, m.heldT, m.wantFacing, m.fitAt, m.staleDone = true, 0, facing or 0, nil, nil
+  m.camFacing = 0
+  setModel(m, c, 0, ANIM_STAND)
+  if not m.held then release(m) end      -- loaded already: setModel stood it up again after the load
 end
 
 -- stop a change to a fresh frame half way: only the current frame stays
@@ -537,7 +654,7 @@ end
 local function walkerFresh(c)
   cancelSwap()
   walker.base, walker.baseWait, walker.freshT = nil, DRIFT_SETTLE, 0
-  walkerSetModel(walker.model, c, walker.model.camFacing)
+  walkerSetModel(walker.model, c, walker.model.wantFacing or walker.model.camFacing)
 end
 
 -- move the companion to a fresh model frame (what a reload does), unseen until its model has loaded
@@ -560,7 +677,7 @@ local function refreshModel(why, drifted)
   if drifted then w.driftRefreshes = (w.driftRefreshes or 0) + 1 end
   w.lastWhy, w.freshT = why, 0
   placeBody(w.lift)      -- in its spot before its model is asked for (a model in memory loads at once)
-  walkerSetModel(m, w.comp, old.camFacing, w.anim or ANIM_STAND)
+  walkerSetModel(m, w.comp, old.wantFacing or old.camFacing)
   m.check = nil          -- this companion's model loaded already: no missing-model check on the fresh frame
   return true
 end
@@ -587,6 +704,7 @@ local function keepFresh(e)
       end
       if ready then
         -- its model is in and its camera set: drawn over the old one, which fades out under it
+        if m.held then release(m) end      -- (no word that it loaded: its pose and turn now)
         sw.shown, sw.t = true, 0
         pcall(m.SetAlpha, m, 1)
         w.model = m
@@ -609,6 +727,52 @@ local function keepFresh(e)
   end
   local m = w.model
   if not m or not m:IsShown() then return end
+  if m.held then
+    -- (1.9.2) no word from the game that its model loaded: its pose and turn after a while anyway
+    m.heldT = (m.heldT or 0) + min(e, 0.1)
+    if m.heldT >= SWAP_GIVEUP then release(m) end
+  end
+  if w.reloaded then
+    -- (1.9.2) the game loaded its model again by itself: a fresh frame, asked for standing (as a reload
+    -- does). Not again and again, should the game ever send that word for something else.
+    w.reloaded = nil
+    local now = GetTime and GetTime() or 0
+    if not w.reloadAt or now - w.reloadAt >= RELOAD_EVERY or now < w.reloadAt then
+      w.reloadAt = now
+      if refreshModel("its model loaded again") then return end
+    end
+  end
+  if not m.held then
+    -- (1.9.2) its size on screen changed since its camera was fitted (the UI scale set after a login's
+    -- loading screen, the screen's size, Cat size): a fresh frame once it has stopped changing. Compared
+    -- every STALE_EVERY of frame time (a long frame, such as a loading screen's, counts as one step).
+    w.staleEvery = (w.staleEvery or 0) + min(e, STALE_EVERY)
+    if w.staleEvery >= STALE_EVERY then
+      local dt = w.staleEvery
+      w.staleEvery = 0
+      local moved = staleOf(m)
+      w.staleLast = w.staleLast or {}
+      if not sameAs(w.staleLast, true) then w.staleT = 0 end     -- still changing: it waits for it to rest
+      if moved and m.staleDone and sameAs(m.staleDone) then
+        -- a fresh frame for this very size, and its fit still disagrees: the game's readings when a model
+        -- loads aren't the ones it gives later. Left as it is: no fresh frame after fresh frame.
+        w.staleT = nil
+      elseif moved then
+        w.staleT = (w.staleT or 0) + dt
+        if w.staleT >= STALE_SETTLE then
+          w.staleT, w.lastStale = nil, moved
+          if refreshModel("its size on screen changed (" .. moved .. ")") then
+            -- the fresh frame is for this size (if its fit disagrees at this very size, it's left as it is)
+            local nm = w.swap and w.swap.m
+            if nm then nm.staleDone = {}; sameAs(nm.staleDone, true) end
+            return
+          end
+        end
+      else
+        w.staleT, m.staleDone = nil, nil
+      end
+    end
+  end
   w.freshT = (w.freshT or 0) + e
   if not w.base then
     -- its camera is noted a moment after its model loaded (or, with no word that it did, a moment after it was set)
