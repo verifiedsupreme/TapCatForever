@@ -19,7 +19,7 @@
 
 ## Compact window
 - A new layout button (a little phone, between the cat button and the Compendium button) switches the main window to a compact layout: narrow and tall, about the shape of a phone screen. Click it again (it shows a wide window then) to go back.
-- The tabs become big round buttons in two rows of five, each with its name under it and a tooltip. Quests shows how many are ready to hand in, as before. Achievements and Settings stay as the round icons by the title.
+- The tabs become big round buttons in two rows of five, each with its name under it and a tooltip. Quests shows how many are ready to hand in, as before. Achievements and Settings stay as the round icons by the title. (1.9.2: eight, four over four like the text tabs; Abilities and Expeditions are views of the Adventure tab, notes/1.9.2/hotfix.md.)
 - Every page is shown smaller to fit the narrow window and works the same as before. The Casino is shown smaller still so the whole table fits.
 - The character column has its own view: click the cat button, or the level line at the bottom, to see your cat, gear slots, class and stats. Click the cat button again, or any tab, to go back.
 - A line at the bottom shows your class, level, title, Power and XP.

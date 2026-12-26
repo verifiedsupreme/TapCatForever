@@ -79,7 +79,7 @@ TCF.UI.Builders.adventure = function(page, win)
   local Text, Tip = U.Text, U.Tip
 
   local strip = CreateFrame("Frame", nil, page)
-  strip:SetSize(150, POCKET_SIZE); strip:SetPoint("TOPLEFT", 216, -360)
+  strip:SetSize(150, POCKET_SIZE); strip:SetPoint("TOPLEFT", 216, -350)   -- (1.9.2: with the row of buttons, 10 higher under the switch row)
   local label = Text(strip, "GameFontHighlightSmall", "Satchel", "LEFT"); label:SetPoint("LEFT", 0, 0)
   local pockets = {}
   for i, p in ipairs(TCF.SATCHEL_POCKETS) do

@@ -168,7 +168,7 @@ end
 -- Three layouts:
 --   full     920 x 620: the character pane on the left, two rows of text tabs over the pages
 --   narrow   592 x 620: the pane folded away (db.ui.winPaneHidden), the tabs and pages slide left
---   compact  420 x 604: phone-like (db.ui.winCompact): round tab buttons in two rows of five,
+--   compact  420 x 604: phone-like (db.ui.winCompact): round tab buttons in two rows (1.9.2: four over four),
 --            the pages scaled down to the narrow width, a level and XP line at the bottom, and
 --            the character pane as its own view (the cat button or that line opens it)
 -- The Casino covers the whole window, so in the narrow layout its tab is full width (the window
@@ -197,9 +197,7 @@ CompactGeom(false)
 TCF.WIN_COMPACT, TCF.WinCompactGeom = C, CompactGeom
 local TAB_ICONS = {
   Gear = { "INV_Helmet_03", "Your cat's gear for this class." },
-  Adventure = { "INV_Sword_04", "Your cat fights through zones and dungeons." },
-  Abilities = { "Spell_Nature_Lightning", "Your cat's class abilities." },
-  Expeditions = { "INV_Misc_Map_01", "Send your cats out on expeditions." },
+  Adventure = { "INV_Sword_04", "Your cat fights through zones and dungeons. Its abilities and expeditions are here too." },
   Professions = { "Trade_BlackSmithing", "Gathering and crafting." },
   Appearance = { "INV_Misc_Cape_02", "The cosmetics you collected. Cosmetic only." },
   Quests = { "INV_Misc_Note_01", "Quests and their rewards." },
@@ -312,18 +310,30 @@ local function SetupLayout(win)
   local round = {}
   win.roundTabs, win.compactTabs = round, rtabs
   local slots = {}
-  -- in the text tabs' order (UI.lua win.tabOrder: the Casino sits where Achievements was)
-  for _, i in ipairs(win.tabOrder or {}) do if not iconTabs[i] then slots[#slots + 1] = i end end
-  if #slots == 0 then for i in ipairs(win.tabNames or {}) do if not iconTabs[i] then slots[#slots + 1] = i end end end
-  local questsTab
-  for i, n in ipairs(win.tabNames or {}) do if n == "Quests" then questsTab = i end end
-  local perRow = math.ceil(#slots / 2)
-  local step = C.CW / perRow
+  -- in the text tabs' order (UI.lua win.tabOrder: the Casino sits where Achievements was); (1.9.2) a
+  -- folded tab (Abilities and Expeditions, views of the Adventure tab) has no round button of its own
+  local folded = win.foldedTabs or {}
+  for _, i in ipairs(win.tabOrder or {}) do if not iconTabs[i] and not folded[i] then slots[#slots + 1] = i end end
+  if #slots == 0 then for i in ipairs(win.tabNames or {}) do if not iconTabs[i] and not folded[i] then slots[#slots + 1] = i end end end
+  local questsTab, advTab
+  for i, n in ipairs(win.tabNames or {}) do if n == "Quests" then questsTab = i elseif n == "Adventure" then advTab = i end end
+  -- the rows as the text tabs have them (UI.lua win.tabRows: four and four), each row spread
+  -- evenly over the width; without them, two rows of half each
+  local rowsOf = {}
+  local cnt = 0
+  for _, n in ipairs(win.tabRows or {}) do cnt = cnt + n end
+  if cnt == #slots then for _, n in ipairs(win.tabRows) do rowsOf[#rowsOf + 1] = n end
+  else rowsOf = { math.ceil(#slots / 2), #slots - math.ceil(#slots / 2) } end
+  local function roundPlace(k)
+    local row = 0
+    while rowsOf[row + 2] and k > rowsOf[row + 1] do k = k - rowsOf[row + 1]; row = row + 1 end
+    return k - 1, row, C.CW / rowsOf[row + 1]
+  end
   for k, i in ipairs(slots) do
     local name = win.tabNames[i]
     local info = TAB_ICONS[name] or { "INV_Misc_QuestionMark", nil }
     local b = RoundButton(rtabs, C.TAB, info[1])
-    local col, row = (k - 1) % perRow, floor((k - 1) / perRow)
+    local col, row, step = roundPlace(k)
     b:SetPoint("TOP", rtabs, "TOPLEFT", step * (col + 0.5), -row * C.TAB_ROW)
     b.label = U.Text(rtabs, "GameFontHighlightSmall", name); b.label:SetPoint("TOP", b, "BOTTOM", 0, -1)
     b.tab, b.name = i, name
@@ -362,6 +372,8 @@ local function SetupLayout(win)
     local i = self.tab
     local name = i and self.tabNames and self.tabNames[i] or ""
     local info = TAB_ICONS[name]
+    -- (1.9.2) a view of the Adventure tab: "Adventure: Abilities", "Adventure: Expeditions"
+    if self.subTab and self.tabNames and self.tabNames[self.subTab] then name = name .. ": " .. self.tabNames[self.subTab] end
     if self.compactChar then name, info = "Character", { "Ability_Druid_CatForm" } end
     if i == self.TAB_ACH then info = { "Achievement_General" } elseif i == self.TAB_SETTINGS then info = { "INV_Misc_Gear_01" } end
     menuBtn.icon:SetTexture(TCF.Icon(info and info[1] or "INV_Misc_QuestionMark"))
@@ -573,11 +585,14 @@ local function SetupLayout(win)
     -- the page under a takeover is hidden, so its OnUpdate stops while the takeover is up, and comes
     -- back when it closes
     local pages = self.parts and self.parts.pages
-    local page = pages and self.tab and pages[self.tab]
+    local pi = self.PageIndex and self:PageIndex() or self.tab   -- (1.9.2: the Adventure tab's view shown)
+    local page = pages and pi and pages[pi]
     if page then
       local want = top == nil
       if (page:IsShown() and true or false) ~= want then page:SetShown(want) end
     end
+    -- (1.9.2) and the Adventure tab's switch row with it
+    if self.SyncViewBar then self.SyncViewBar() end
   end
   -- (1.9.1) the takeover's home tab clicked again while it is open goes back to that tab's page, as its
   -- Back button does (the Quests tab's Faire side works the same way, UI_Faire.lua). In compact, a click
@@ -706,7 +721,7 @@ local function SetupLayout(win)
     right:SetShown(not charView)
     placeCasino(mode)
     -- the tabs: text tabs, or the round buttons
-    for i, b in ipairs(self.tabButtons or {}) do if not iconTabs[i] then b:SetShown(not compact) end end
+    for i, b in ipairs(self.tabButtons or {}) do if not iconTabs[i] and not folded[i] then b:SetShown(not compact) end end
     rtabs:ClearAllPoints()
     if menu then
       -- the menu open: the round buttons drop down over the page, above everything on it
@@ -818,6 +833,13 @@ local function SetupLayout(win)
     if q then
       local ready = TCF.QuestsReady and TCF:QuestsReady() or 0
       q.label:SetText(ready > 0 and ("Quests |cff20ff20(" .. ready .. ")|r") or "Quests")
+    end
+    -- (1.9.2) and Adventure its two counts added up, as on its text tab: ranks and abilities ready to train,
+    -- and expeditions to claim or answer
+    local a = advTab and round[advTab]
+    if a then
+      local abil, exp = TCF:AdventureCounts()
+      a.label:SetText(TCF.AdventureTabLabel(abil + exp))
     end
   end
   -- keep the bottom line current with the rest of the window

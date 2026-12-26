@@ -344,6 +344,26 @@ function TCF:AbilitySteps(class)
   return out
 end
 
+-- (1.9.2) how many steps are ready now (Train all's count): the count on the Adventure tab's Abilities
+-- button, and in the Adventure tab's own count
+function TCF:AbilityReadyCount(class)
+  class = class or (self.db and self.db.class)
+  if not (class and TCF.ABILITIES and TCF.ABILITIES[class]) then return 0 end
+  return #self:AbilitySteps(class)
+end
+
+-- (1.9.2) the abilities page is inside the Adventure tab: every way in opens the window there
+function TCF:OpenAbilities()
+  if not self.window and self.CreateWindow then self:CreateWindow() end
+  local win = self.window
+  if not win then return end
+  if not win:IsShown() then win:Show() end
+  win.menuOpen = nil
+  if win.compactChar then win.compactChar = nil end
+  win:SelectTab(win.TAB_ABILITIES or 3)
+  return win
+end
+
 -- what Train all buys with coins: the cheapest next step each time (an ability's ranks in order),
 -- until none is affordable. Returns the steps, the TapCoins, abilities learned and ranks trained.
 function TCF:AbilityTrainPlan(class, coins)
@@ -537,14 +557,15 @@ function TCF:AbilityLevelText(class, level)
   else what = "learn " .. joinAnd(learns) end
   local them = (#trains + #learns) == 1 and "it" or "them"
   local verb = (#trains > 0 and #learns > 0) and "train and learn" or (#trains > 0 and "train" or "learn")
-  local open = class == self.db.class and "Open the Abilities page"
-    or string.format("Switch to your %s cat and open the Abilities page", cl)
+  -- (1.9.2) the abilities page is inside the Adventure tab now
+  local open = class == self.db.class and "Click Abilities at the top of the Adventure tab"
+    or string.format("Switch to your %s cat and click Abilities at the top of the Adventure tab", cl)
   return string.format("Your %s cat can now %s. %s to %s %s.", cl, what, open, verb, them)
 end
 function TCF:AbilityLevelNotice(class, level)
   local text = self:AbilityLevelText(class, level)
   -- (1.9.1) a quiet notice: in /tcf log, and in chat with "Notices in chat" on (it was a chat line only
-  -- with chat messages on); the Abilities page shows "Rank N ready" (notes/1.9.1/qol.md)
+  -- with chat messages on); the Abilities page (in the Adventure tab, 1.9.2) shows "Rank N ready" (notes/1.9.1/qol.md)
   if text then self:Notice(text, "quiet") end
   return text
 end

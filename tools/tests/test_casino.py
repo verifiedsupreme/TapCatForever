@@ -405,7 +405,11 @@ def check(seed, load_addon):
     ck(ev("T.window.TAB_CASINO") == 11 and ev("T.window.TAB_SETTINGS") == 12 and ev("T.window.TAB_LEADERBOARD") == 10, "tab numbers")
     for i in range(1, 13):
         ex("T.window:SelectTab(%d); for k = 1, 5 do _update(0.1) end" % i)
-        ck(ev("T.window.tab") == i, "tab %d opens" % i)
+        if i in (ev("T.window.TAB_ABILITIES"), ev("T.window.TAB_EXPEDITIONS")):
+            # (1.9.2) Abilities and Expeditions are views of the Adventure tab
+            ck(ev("T.window.tab") == ev("T.window.TAB_ADVENTURE") and ev("T.window.subTab") == i, "tab %d opens the Adventure tab's view" % i)
+        else:
+            ck(ev("T.window.tab") == i, "tab %d opens" % i)
     ex("T:OpenTab('gear')"); ck(ev("T.window.tab") == 1, "loot toast opens Gear")
     ex("T:OpenTab('appearance')"); ck(ev("T.window.tab") == 6, "loot toast opens Appearance")
     # the casino page: sub-views, bet chooser, spin, deal and buttons
@@ -446,7 +450,7 @@ def check(seed, load_addon):
         ''')
         ck(ui[0] and ui[1], "pay table: two cats 6x, then any pair 2x")
         ck(ui[2], "the pay table's note: pairs pay anywhere")
-        ck(ui[3] and "any two alike on it pay 2x" in ui[3] and "every cat" not in ui[3], "How it works: %r" % (ui[3],))
+        ck(ui[3] and "wins, any two alike pay 2x, two cats 6x." in ui[3] and "every cat" not in ui[3], "How it works: %r" % (ui[3],))
         tip = ui[4] or ""
         ck("Two alike | 2x   (1 in 3)" in tip and "Two cats | 6x   (1 in 54)" in tip and ("Three cats | 100x   (1 in %s)" % ev("T.Commas(2000)")) in tip
            and "about 98.5%" in tip and "One cat" not in tip, "the odds on hover: %r" % tip)

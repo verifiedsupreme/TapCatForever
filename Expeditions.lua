@@ -221,6 +221,41 @@ function TCF:ExpeditionsReady()
   return n
 end
 
+-- (1.9.2) the Expeditions count on the Adventure tab and its Expeditions button: solo trips home to claim,
+-- and the party slot when its trip is home or an invite waits for an answer (the Party button's (1)).
+-- Returns the count, the solo trips home, and the party's 1 or 0.
+function TCF:ExpeditionsWaiting()
+  if not self.db then return 0, 0, 0 end
+  local solo = self:ExpeditionsReady()
+  local inv = self.GX and self.GX.inv
+  local party = ((inv and inv.state == "invited") or (self.GroupExpReady and self:GroupExpReady())) and 1 or 0
+  return solo + party, solo, party
+end
+-- what that count is, in a line each (tooltips)
+function TCF:ExpeditionsWaitingLines()
+  local _, solo, party = self:ExpeditionsWaiting()
+  local out = {}
+  if solo > 0 then out[#out + 1] = solo == 1 and "Expeditions: 1 trip is home to claim." or string.format("Expeditions: %d trips are home to claim.", solo) end
+  if party > 0 then
+    local inv = self.GX and self.GX.inv
+    out[#out + 1] = (inv and inv.state == "invited") and "Expeditions: a party invite is waiting." or "Expeditions: your party trip is home to claim."
+  end
+  return out
+end
+-- (1.9.2) Expeditions is a view inside the Adventure tab: every way in opens the window there. view:
+-- "solo" or "party" (the Solo / Party switch), or nil for the one shown last
+function TCF:OpenExpeditions(view)
+  if not self.window and self.CreateWindow then self:CreateWindow() end
+  local win = self.window
+  if not win then return end
+  if not win:IsShown() then win:Show() end
+  win.menuOpen = nil
+  if win.compactChar then win.compactChar = nil end
+  if view == "solo" or view == "party" then win.expView = view end
+  win:SelectTab(win.TAB_EXPEDITIONS or 4)
+  return win
+end
+
 ---------------------------------------------------------------- send again (1.9.1)
 -- After a trip is claimed its cats can go again with one click (the free row's Send again, or Again on a
 -- row that is home: claim and send in one). Repeat (a box on a row under way) does that by itself when the
@@ -354,7 +389,7 @@ function TCF:ExpeditionsTick(atLogin)
         else
           -- while you play: a notice now, and a line on the card if the window stays closed a long while
           card(self, row, string.format("%s is home.", name), "home")
-          self:Print(string.format("Your party is back from |cffffd100%s|r. Open the Expeditions tab to claim the rewards.", name), true)
+          self:Print(string.format("Your party is back from |cffffd100%s|r. Open Expeditions on the Adventure tab to claim the rewards.", name), true)
         end
       end
       self:MarkDirty()

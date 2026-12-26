@@ -264,7 +264,7 @@ local function SlotsView(box, cv)
   card:SetColorTexture(0.07, 0.05, 0.11, 0.72)
   local title = U.Text(box, "GameFontNormalHuge", "Lucky Paws slots", "LEFT"); at(title, box, RX, 16, "TOPLEFT")
   local how = U.Text(box, "GameFontHighlightSmall", "|cffffd100How it works:|r pick a bet and pull the lever. Three of a kind on the middle line wins, " ..
-    "and any two alike on it pay 2x. Hover here for the odds.", "LEFT")
+    "any two alike pay 2x, two cats 6x. Hover here for the odds.", "LEFT")
   at(how, box, RX, 44, "TOPLEFT"); how:SetWidth(380); if how.SetSpacing then how:SetSpacing(2) end
   local howHit = CreateFrame("Frame", nil, box); howHit:SetSize(380, 30); at(howHit, box, RX, 42, "TOPLEFT")
   local hh = how.GetStringHeight and how:GetStringHeight()

@@ -417,12 +417,36 @@ TCF.UI.AdvFitLab = {
   clearCache = function() for k in pairs(FIT_CACHE) do FIT_CACHE[k] = nil end end,
 }
 
+-- (1.9.2) the Adventure tab holds three views (the fight, Abilities and Expeditions), and its count adds up
+-- the two that wait for the player: ranks and abilities ready to train, and expeditions to claim or answer
+-- (UI.lua shows each on its switch row button, and the sum on the tab and its compact round tab)
+function TCF:AdventureCounts()
+  local abil = self.AbilityReadyCount and self:AbilityReadyCount() or 0
+  local exp = self.ExpeditionsWaiting and self:ExpeditionsWaiting() or 0
+  return abil, exp
+end
+function TCF.AdventureTabLabel(n)
+  n = tonumber(n) or 0
+  return n > 0 and ("Adventure |cff20ff20(" .. TCF.Commas(n) .. ")|r") or "Adventure"
+end
+-- the tab's tooltip: what the count is made of, a line each
+function TCF:AdventureCountLines()
+  local abil = self:AdventureCounts()
+  local out = {}
+  if abil > 0 then out[#out + 1] = string.format("Abilities: %s ready to train or learn.", TCF.Commas(abil)) end
+  for _, l in ipairs(self.ExpeditionsWaitingLines and self:ExpeditionsWaitingLines() or {}) do out[#out + 1] = l end
+  return out
+end
+
 TCF.UI.Builders.adventure = function(page, win)
   local U = TCF.UI
   local Text, Button, Tip, Panel = U.Text, U.Button, U.Tip, U.Panel
 
-  local zoneText = Text(page, "GameFontNormalLarge", nil, "LEFT"); zoneText:SetPoint("TOPLEFT", 16, -12)
-  local zoneSub = Text(page, "GameFontHighlightSmall", nil, "LEFT"); zoneSub:SetPoint("TOPLEFT", 16, -32)
+  -- (1.9.2) the page sits under the Adventure tab's switch row (Fight, Abilities, Expeditions; UI.lua), 19
+  -- lower than the other pages: the header and fight panel sit 6 higher and the rows under the ability bar
+  -- 4 closer, so the fight log keeps its four lines
+  local zoneText = Text(page, "GameFontNormalLarge", nil, "LEFT"); zoneText:SetPoint("TOPLEFT", 16, -6)
+  local zoneSub = Text(page, "GameFontHighlightSmall", nil, "LEFT"); zoneSub:SetPoint("TOPLEFT", 16, -26)
   local prevTier = Button(page, "<", 26, 22, function()
     local adv = TCF:CD().adv
     for t = adv.tier - 1, 1, -1 do if TCF:AdvGoTo(t, 1) then break end end
@@ -434,12 +458,12 @@ TCF.UI.Builders.adventure = function(page, win)
     if nextT then TCF:AdvGoTo(nextT, 1) end
     win:Refresh()
   end)
-  nextTier:SetPoint("TOPRIGHT", -12, -12); prevTier:SetPoint("RIGHT", nextTier, "LEFT", -4, 0)
+  nextTier:SetPoint("TOPRIGHT", -12, -6); prevTier:SetPoint("RIGHT", nextTier, "LEFT", -4, 0)
   local tierLabel = Text(page, "GameFontDisableSmall", "Zone", "RIGHT"); tierLabel:SetPoint("RIGHT", prevTier, "LEFT", -6, 0)
   Tip(nextTier, function(tt) tt:AddLine("Next zone", 1, 0.82, 0); tt:AddLine("Unlocks when you've beaten every stage of this zone, including its final boss. You can go even if your cat is under-levelled. With Auto-advance on, your cat moves on by itself 2 levels before the zone's level (raids: at level 60).", 1, 1, 1, true) end)
 
   -- scene
-  local scene = Panel(page, PANEL_W, PANEL_H, 1); scene:SetPoint("TOP", 0, -50)
+  local scene = Panel(page, PANEL_W, PANEL_H, 1); scene:SetPoint("TOP", 0, -44)
   -- the panel's own (visible) edge is the only place an enemy model can be cut: each enemy's
   -- invisible scene reaches past it, and the fit keeps the model and its animations inside it
   scene:SetClipsChildren(true)
@@ -550,9 +574,9 @@ TCF.UI.Builders.adventure = function(page, win)
   local startBtn = Button(startPanel, "Start Adventure", 170, 30, function() TCF:AdvStart(); win:Refresh() end)
   startBtn:SetPoint("TOP", startText, "BOTTOM", 0, -12)
 
-  local stats = Text(page, "GameFontHighlight", nil, "LEFT"); stats:SetPoint("TOPLEFT", 18, -342); stats:SetWidth(520)
+  local stats = Text(page, "GameFontHighlight", nil, "LEFT"); stats:SetPoint("TOPLEFT", 18, -332); stats:SetWidth(520)
   local autoCB = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
-  autoCB:SetSize(24, 24); autoCB:SetPoint("TOPLEFT", 14, -360)
+  autoCB:SetSize(24, 24); autoCB:SetPoint("TOPLEFT", 14, -350)
   local autoText = Text(page, "GameFontHighlightSmall", "Auto-advance"); autoText:SetPoint("LEFT", autoCB, "RIGHT", 0, 1)
   autoCB:SetScript("OnClick", function(s) TCF:CD().adv.auto = s:GetChecked() and true or false end)
   Tip(autoCB, function(tt)
@@ -560,23 +584,26 @@ TCF.UI.Builders.adventure = function(page, win)
     tt:AddLine("On: move on after each win and into the next zone when your level allows. Off: keep farming this stage (after 3 losses in a row your cat drops back to an easier pack).", 1, 1, 1, true)
   end)
   local retreat = Button(page, "Retreat", 76, 22, function() TCF:AdvRetreat(); win:Refresh() end)
-  retreat:SetPoint("TOPLEFT", 130, -361)
+  retreat:SetPoint("TOPLEFT", 130, -351)
   Tip(retreat, function(tt) tt:AddLine("Retreat", 1, 0.82, 0); tt:AddLine("Stop fighting. Your cat rests until you press Start again.", 1, 1, 1, true) end)
   local nextStage = Button(page, "Stage >", 76, 22, function() TCF:AdvStep(1); win:Refresh() end)
-  nextStage:SetPoint("TOPRIGHT", -14, -361)
+  nextStage:SetPoint("TOPRIGHT", -14, -351)
   local prevStage = Button(page, "< Stage", 76, 22, function() TCF:AdvStep(-1); win:Refresh() end)
   prevStage:SetPoint("RIGHT", nextStage, "LEFT", -6, 0)
   -- (1.6.0) the fight log and the status line under it each have their own rows and never overlap:
   -- the status line (UI_AdventureInfo.lua) owns the bottom STATUS_H pixels, the log the space
   -- between the buttons and it, and shows as many of its newest lines as fit there
-  local LOG_TOP, STATUS_BOTTOM, STATUS_H = 390, 8, 28
-  local LOG_H = 494 - LOG_TOP - STATUS_BOTTOM - STATUS_H - 6   -- 494: the page's height
+  -- (1.9.2) the page is 475 high under the switch row: the log from 380, the status row 6 from the bottom
+  local PAGE_H = 494 - (win.viewTop or 0)
+  local LOG_TOP, STATUS_BOTTOM, STATUS_H = 380, 6, 28
+  local LOG_H = PAGE_H - LOG_TOP - STATUS_BOTTOM - STATUS_H - 4
   local logText = Text(page, "GameFontHighlightSmall", nil, "LEFT"); logText:SetPoint("TOPLEFT", 18, -LOG_TOP)
   logText:SetWidth(524); logText:SetSpacing(3); logText:SetJustifyV("TOP")
   logText:SetHeight(LOG_H)
   if logText.SetMaxLines then logText:SetMaxLines(4) end
   page.advLogText, page.advLogH, page.advStatusRow = logText, LOG_H, { STATUS_BOTTOM, STATUS_H }
-  local help = Text(page, "GameFontDisableSmall", nil, "LEFT"); help:SetPoint("BOTTOMLEFT", 16, 10); help:SetWidth(524)
+  page.advLogTop, page.advPageH = LOG_TOP, PAGE_H
+  local help = Text(page, "GameFontDisableSmall", nil, "LEFT"); help:SetPoint("BOTTOMLEFT", 16, 8); help:SetWidth(524)
   help:SetText("Your cat fights with this class's gear, level and learned abilities. Every key you press lands a bonus paw strike. Bosses and zone clears drop chests that can hold the zone's real loot.")
   page.advHelp = help  -- UI_AdventureInfo.lua turns this into the status line
 

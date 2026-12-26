@@ -14,6 +14,8 @@ local GUIDE = {
     "|cffffd100Auto-advance on|r: after each win your cat moves to the next stage. After the final boss it goes on to the next zone once it is within 2 levels of that zone's level (raids wait for level 60). Until then it runs the cleared zone again from the start and farms it. If it loses, it drops back to the last trash pack and works its way up again.\n\n" ..
     "|cffffd100Auto-advance off|r: your cat stays on its stage and farms it. After 3 losses in a row it drops back to an easier pack.\n\n" ..
     "|cffffd100Going back or ahead|r: use < and > by the zone name to visit an earlier zone or go on to the next one (no level limit), and < Stage and Stage > to pick a stage. Like in WoW, enemies more than 3 levels above your cat are harder: it hits less, misses more and takes more damage for every level. Raids count as level 60.\n\n" ..
+    -- (1.9.2) the Adventure tab's switch row
+    "|cffffd100Abilities and Expeditions|r: the buttons at the top of this tab switch between the fight, your cat's abilities (learn them and train their ranks) and expeditions. Your cat keeps fighting while you look at the other two.\n\n" ..
     "The line under the fight always says what your cat is doing and what it waits for. Hover the zone name to see what is left to earn there." },
   { title = "How Adventure works: rewards", body =
     "|cffffd100First kills|r: the first time your cat beats each boss it gets a reward that grows with the zone:\n" ..
@@ -62,7 +64,7 @@ TCF.UI.Builders.adventure = function(page, win)
 
   ------------------------------------------------ the zone name's tooltip: what's left to earn
   local zoneHover = CreateFrame("Frame", nil, page)
-  zoneHover:SetPoint("TOPLEFT", 12, -8); zoneHover:SetSize(330, 38)
+  zoneHover:SetPoint("TOPLEFT", 12, -2); zoneHover:SetSize(330, 38)
   zoneHover:EnableMouse(true)
   Tip(zoneHover, function(tt)
     local adv = TCF:CD().adv
@@ -74,7 +76,7 @@ TCF.UI.Builders.adventure = function(page, win)
 
   ------------------------------------------------ the guide
   local guide = CreateFrame("Frame", nil, page, U.BT)
-  guide:SetPoint("TOPLEFT", 10, -50); guide:SetPoint("BOTTOMRIGHT", -10, 10)
+  guide:SetPoint("TOPLEFT", 10, -44); guide:SetPoint("BOTTOMRIGHT", -10, 10)
   raise(guide, 50)
   if guide.SetBackdrop then guide:SetBackdrop(U.BACKDROP_DIALOG) end
   guide:EnableMouse(true)
@@ -97,7 +99,7 @@ TCF.UI.Builders.adventure = function(page, win)
 
   ------------------------------------------------ Bosses and loot (with Farm)
   local loot = CreateFrame("Frame", nil, page, U.BT)
-  loot:SetPoint("TOPLEFT", 10, -50); loot:SetPoint("BOTTOMRIGHT", -10, 10)
+  loot:SetPoint("TOPLEFT", 10, -44); loot:SetPoint("BOTTOMRIGHT", -10, 10)
   raise(loot, 50)
   if loot.SetBackdrop then loot:SetBackdrop(U.BACKDROP_DIALOG) end
   loot:EnableMouse(true)
@@ -230,11 +232,11 @@ TCF.UI.Builders.adventure = function(page, win)
   TCF.ShowAdventureLoot = function() showLoot() end
 
   ------------------------------------------------ the two buttons on the right of the zone line
-  -- (under the zone arrows, above the fight panel at -50)
+  -- (under the zone arrows, above the fight panel at -44)
   local lootBtn = Button(page, "Bosses and loot", 112, 17, function()
     if loot:IsShown() then loot:Hide() else showLoot() end
   end)
-  lootBtn:SetPoint("TOPRIGHT", -12, -34)
+  lootBtn:SetPoint("TOPRIGHT", -12, -28)
   Tip(lootBtn, function(tt)
     tt:AddLine("Bosses and loot", 1, 0.82, 0)
     tt:AddLine("Each boss in this zone, its first-kill reward and the loot it can drop for your cat. Pick a piece and press Farm to stay on that boss until it drops.", 1, 1, 1, true)
