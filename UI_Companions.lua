@@ -528,43 +528,62 @@ end
 -- companion's pose and turn only then. A model the game loads again unasked (a loading screen into an
 -- instance) was fitted to whatever the companion was doing: a fresh frame too.
 local RELOAD_GAP = 5         -- a second load word this soon after the last one is the same load, not a new one
+local RELOAD_EVERY = 30      -- a fresh frame for a model the game loaded again by itself at most this often
 local STALE_SETTLE = 0.3     -- a changed size must rest this long (frame time) before the fresh frame
-TCF.COMPANION_STALE = { gap = RELOAD_GAP, settle = STALE_SETTLE }
+local STALE_EVERY = 0.1      -- how often (frame time) its size on screen is compared with its fit
+local FIT_KEYS = { "scale", "w", "h", "screenW", "screenH", "pixelsW", "pixelsH" }
+TCF.COMPANION_STALE = { gap = RELOAD_GAP, reloadEvery = RELOAD_EVERY, settle = STALE_SETTLE, every = STALE_EVERY, keys = FIT_KEYS }
 
--- the frame's size on screen: its effective scale and size, the screen's size (UI units and pixels)
-local function fitReadings(m)
-  local out = {}
-  local function keep(name, obj, fn, i)
-    if not obj or type(obj[fn]) ~= "function" then return end
-    local r = { pcall(obj[fn], obj) }
-    local v = r[(i or 1) + 1]
-    if r[1] and type(v) == "number" and v == v then out[name] = v end
-  end
-  keep("scale", m, "GetEffectiveScale"); keep("w", m, "GetWidth"); keep("h", m, "GetHeight")
-  keep("screenW", UIParent, "GetWidth"); keep("screenH", UIParent, "GetHeight")
+-- a number a guarded call gave (nil: none, or not a number)
+local function num(ok, v)
+  if ok and type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge then return v end
+end
+local function read(obj, fn)
+  local f = obj and obj[fn]
+  if type(f) ~= "function" then return nil end
+  return num(pcall(f, obj))
+end
+
+-- the frame's size on screen: its effective scale and size, the screen's size (UI units and pixels).
+-- Filled into out (a new table if none): read every few frames, so nothing new is made each time
+local function fitReadings(m, out)
+  out = out or {}
+  out.scale, out.w, out.h = read(m, "GetEffectiveScale"), read(m, "GetWidth"), read(m, "GetHeight")
+  out.screenW, out.screenH = read(UIParent, "GetWidth"), read(UIParent, "GetHeight")
+  out.pixelsW, out.pixelsH = nil, nil
   if type(GetPhysicalScreenSize) == "function" then
     local ok, pw, ph = pcall(GetPhysicalScreenSize)
-    if ok and type(pw) == "number" and type(ph) == "number" then out.pixelsW, out.pixelsH = pw, ph end
+    if ok then out.pixelsW, out.pixelsH = num(true, pw), num(true, ph) end
   end
   return out
 end
 TCF.CompanionFitReadings = fitReadings
 
--- what changed since its camera was fitted (nil: nothing), and a key for the readings now
+local function near(a, b) return math.abs(a - b) <= TOL_ABS + TOL_REL * math.abs(b) end
+
+-- what changed since its camera was fitted (nil: nothing); the readings now are left in nowR
+local nowR = {}
 local function staleOf(m)
   local at = m.fitAt
   if not at then return nil end
-  local now = fitReadings(m)
-  local moved, key = nil, {}
-  for k, b in pairs(at) do
-    local v = now[k]
-    if v then
-      key[#key + 1] = k .. "=" .. string.format("%.4f", v)
-      if math.abs(v - b) > TOL_ABS + TOL_REL * math.abs(b) then moved = moved or {}; moved[#moved + 1] = k end
-    end
+  fitReadings(m, nowR)
+  local moved
+  for _, k in ipairs(FIT_KEYS) do
+    local b, v = at[k], nowR[k]
+    if b and v and not near(v, b) then moved = (moved and (moved .. ", ") or "") .. k end
   end
-  if moved then table.sort(moved); table.sort(key) end
-  return moved and table.concat(moved, ", "), table.concat(key, " ")
+  return moved
+end
+
+-- the readings now are the same as the ones kept in t (copy: and t takes the readings now)
+local function sameAs(t, copy)
+  local same = true
+  for _, k in ipairs(FIT_KEYS) do
+    local a, b = t[k], nowR[k]
+    if a ~= b and not (a and b and math.abs(a - b) <= 1e-6) then same = false end
+    if copy then t[k] = b end
+  end
+  return same
 end
 
 -- the companion's pose and turn on a frame whose model has loaded
@@ -615,7 +634,7 @@ end
 -- once when the model was in memory and loaded inside SetDisplayInfo).
 local function walkerSetModel(m, c, facing)
   m.wantBase = true
-  m.held, m.heldT, m.wantFacing, m.fitAt = true, 0, facing or 0, nil
+  m.held, m.heldT, m.wantFacing, m.fitAt, m.staleDone = true, 0, facing or 0, nil, nil
   m.camFacing = 0
   setModel(m, c, 0, ANIM_STAND)
   if not m.held then release(m) end      -- loaded already: setModel stood it up again after the load
@@ -714,24 +733,44 @@ local function keepFresh(e)
     if m.heldT >= SWAP_GIVEUP then release(m) end
   end
   if w.reloaded then
-    -- (1.9.2) the game loaded its model again by itself: a fresh frame, asked for standing (as a reload does)
+    -- (1.9.2) the game loaded its model again by itself: a fresh frame, asked for standing (as a reload
+    -- does). Not again and again, should the game ever send that word for something else.
     w.reloaded = nil
-    if refreshModel("its model loaded again") then return end
+    local now = GetTime and GetTime() or 0
+    if not w.reloadAt or now - w.reloadAt >= RELOAD_EVERY or now < w.reloadAt then
+      w.reloadAt = now
+      if refreshModel("its model loaded again") then return end
+    end
   end
   if not m.held then
     -- (1.9.2) its size on screen changed since its camera was fitted (the UI scale set after a login's
-    -- loading screen, the screen's size, Cat size): a fresh frame once it has stopped changing
-    local moved, key = staleOf(m)
-    if moved then
-      if key ~= w.staleKey then w.staleKey, w.staleT = key, 0 end
-      w.staleT = (w.staleT or 0) + min(e, 0.1)
-      if w.staleT >= STALE_SETTLE then
-        w.staleKey, w.staleT = nil, nil
-        w.lastStale = moved
-        if refreshModel("its size on screen changed (" .. moved .. ")") then return end
+    -- loading screen, the screen's size, Cat size): a fresh frame once it has stopped changing. Compared
+    -- every STALE_EVERY of frame time (a long frame, such as a loading screen's, counts as one step).
+    w.staleEvery = (w.staleEvery or 0) + min(e, STALE_EVERY)
+    if w.staleEvery >= STALE_EVERY then
+      local dt = w.staleEvery
+      w.staleEvery = 0
+      local moved = staleOf(m)
+      w.staleLast = w.staleLast or {}
+      if not sameAs(w.staleLast, true) then w.staleT = 0 end     -- still changing: it waits for it to rest
+      if moved and m.staleDone and sameAs(m.staleDone) then
+        -- a fresh frame for this very size, and its fit still disagrees: the game's readings when a model
+        -- loads aren't the ones it gives later. Left as it is: no fresh frame after fresh frame.
+        w.staleT = nil
+      elseif moved then
+        w.staleT = (w.staleT or 0) + dt
+        if w.staleT >= STALE_SETTLE then
+          w.staleT, w.lastStale = nil, moved
+          if refreshModel("its size on screen changed (" .. moved .. ")") then
+            -- the fresh frame is for this size (if its fit disagrees at this very size, it's left as it is)
+            local nm = w.swap and w.swap.m
+            if nm then nm.staleDone = {}; sameAs(nm.staleDone, true) end
+            return
+          end
+        end
+      else
+        w.staleT, m.staleDone = nil, nil
       end
-    else
-      w.staleKey, w.staleT = nil, nil
     end
   end
   w.freshT = (w.freshT or 0) + e

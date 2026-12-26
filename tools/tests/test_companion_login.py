@@ -189,6 +189,52 @@ def check(seed, load_addon):
     ck(p[0] != "nil" and abs(float(p[0])) <= 1, "reload: level with your cat (%s)" % r)
     ck(p[2] == "0", "reload: no fresh frame needed (%s)" % r)
 
+    # (e) what it costs and what can't loop: its size on screen is read a few times a second, not every
+    # frame; a game whose readings as a model loads disagree with the ones it gives later gets one fresh
+    # frame, not one after another; a model the game keeps loading again by itself gets a fresh frame
+    # at most every half minute
+    L = session(load_addon, seed, "97")
+    r = L.execute(r'''
+      local T = TapCatForever
+      local fails = {}
+      local function ck(c, m) if not c and #fails < 20 then fails[#fails + 1] = m end end
+      local w = T.CompanionWalkerFrame()
+      _loadPending(); _uiScale = 1; _fire("PLAYER_ENTERING_WORLD"); _run(3, 15)
+      local m = w.model
+      local reads, real = 0, m.GetEffectiveScale
+      m.GetEffectiveScale = function(self) reads = reads + 1; return real(self) end
+      for _ = 1, 60 do _update(1 / 60) end
+      m.GetEffectiveScale = real
+      ck(reads <= 12, "its size on screen read a few times a second, not every frame: " .. reads .. " reads in 60 frames")
+      -- readings as a model loads that never match the later ones
+      local n = w.refreshes or 0
+      local lie = true
+      for _, f in ipairs(_models) do
+        local g = f.GetEffectiveScale
+        f.GetEffectiveScale = function(self) if self._inLoad and lie then return g(self) * 1.3 end return g(self) end
+        local ld = f._load
+        f._load = function(self) self._inLoad = true; ld(self); self._inLoad = nil end
+      end
+      T.db.ui.scale = 1.2; T.hud:ApplySettings(); _run(20)
+      ck((w.refreshes or 0) - n <= 2, "no fresh frame after fresh frame when the game's readings disagree: " .. ((w.refreshes or 0) - n))
+      ck(w.model:IsShown() and not w.swap, "a companion still showing")
+      lie = false
+      T.db.ui.scale = 1; T.hud:ApplySettings(); _run(3)
+      local n2 = w.refreshes or 0
+      _run(10)
+      ck((w.refreshes or 0) == n2, "settled again once the readings agree: " .. ((w.refreshes or 0) - n2))
+      -- the game loading its model again by itself every few seconds
+      n = w.refreshes or 0
+      for _ = 1, 10 do
+        w.model:_load()
+        _run(6)
+      end
+      local more = (w.refreshes or 0) - n
+      ck(more >= 1 and more <= 3, "a model loaded again by itself: a fresh frame at most every half minute: " .. more .. " in 60 s")
+      return table.concat(fails, "; ")
+    ''')
+    ck(not r, "costs and loops: " + str(r))
+
     # (d) the login session goes on: Cat size, a size still changing, combat and a loading screen into an
     # instance, every companion, CompanionRoom
     L = session(load_addon, seed, "97")
@@ -270,4 +316,4 @@ def check(seed, load_addon):
     assert not fails, "companion at login: " + "; ".join(fails)
     print("companion at login section (a login in every pose with the UI scale set after the loading screen, "
           "the 1.9.1 order reproduced, a reload, Cat size and a size still changing, combat and a loading screen "
-          "into an instance, all %s companions, CompanionRoom): all checks passed" % done)
+          "into an instance, all %s companions, CompanionRoom, its size read a few times a second, no refresh loop when the game's readings disagree or it keeps loading its model again): all checks passed" % done)
