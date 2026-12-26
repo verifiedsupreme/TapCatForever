@@ -1,5 +1,5 @@
 # (1.9.3) The Casino's text has room in a wider font. A player's screenshot showed the slots' result line
-# ("One cat. You win 10,0...") cut off by the Lucky Respin button beside it, the Spin button close to the
+# ("One cat. You win 10,0..." in 1.9.1) cut off by the Lucky Respin button beside it, the Spin button close to the
 # card's edge, and the stats line at the top running out of its 534 px (its last words wrapped under the game).
 # Their font is wider than the default: here every text is measured at about 1.25x the default widths
 # (0.575 x the font size a letter, every letter as wide as the widest; the screenshot's font measured about
@@ -7,12 +7,12 @@
 # as a bet can be half your TapCoins), in the full, narrow and compact windows:
 #   - slots: the result line and the line under it fit the column (384 px) and never touch the Lucky Respin
 #     button or its note, Spin, the bet row or the pay table; Spin and the bet row stay 12 px or more inside
-#     the dark card; "One cat" on a 10,000 bet says what comes back (20,000 for the 10,000 bet)
+#     the dark card; a pair ("Two yarn balls") on a 10,000 bet says what comes back (20,000 for the 10,000 bet)
 #   - the top bar: the bets line and the stats line fit their 534 px on one line each, the screenshot's numbers
 #     whole, the biggest numbers in a shorter form
 #   - blackjack, death roll and rock paper scissors: no text runs under a button or another text, nothing runs
 #     out of the game's area, the longest blackjack result fits the table
-#   - the pays and odds are the same as before
+#   - the pays and odds are 1.9.2's (any pair pays 2x, 98.5% back on the house's odds)
 # Placements come from tools/tests/test_cat_clip.py's recorder (GEOM): the mock frames don't keep them.
 import os, sys
 
@@ -121,11 +121,11 @@ def check(seed, load_addon):
     def n(x):   # a number as the addon writes it: 40,000
         return ev("TapCatForever.Commas(%d)" % x)
 
-    # the pays and odds stay as they were (1.9.1: 97.0% back on the house's odds)
-    ck(abs(ev("(TapCatForever:SlotsExactRTP())") - 0.970) < 0.0005, "slots payback %.4f" % ev("(TapCatForever:SlotsExactRTP())"))
+    # the pays and odds are 1.9.2's (98.5% back on the house's odds; 1.9.1 paid back 97.0%)
+    ck(abs(ev("(TapCatForever:SlotsExactRTP())") - 0.985) < 0.0005, "slots payback %.4f" % ev("(TapCatForever:SlotsExactRTP())"))
     pays = ev("(function(T) local o = {} for _, s in ipairs(T.SLOT_ORDER) do o[#o + 1] = T.SLOT_PAY3[s] end "
-              "return table.concat(o, ',') .. '/' .. T.SLOT_PAY_TWO_CATS .. '/' .. T.SLOT_PAY_ONE_CAT .. '/' .. T.CASINO_LUCKY.slots_pay end)(TapCatForever)")
-    ck(pays == "100,40,25,15,10,7,4/5/2/1.1", "slots pays: %s" % pays)
+              "return table.concat(o, ',') .. '/' .. T.SLOT_PAY_TWO_CATS .. '/' .. T.SLOT_PAY_PAIR .. '/' .. T.CASINO_LUCKY.slots_pay end)(TapCatForever)")
+    ck(pays == "100,30,15,12,10,5,3/6/2/1.1", "slots pays: %s" % pays)
 
     ex("""
       T = TapCatForever; C = T:CasinoData()
@@ -136,20 +136,20 @@ def check(seed, load_addon):
     """)
     ck(ev("S.resultSub ~= nil and type(S.ShowResult) == 'function'"), "the slots' result has its line under it")
 
-    # what each spin says (win on a 10,000 bet, one cat: 20,000 back)
+    # what each spin says (win on a 10,000 bet, two yarn balls: 20,000 back)
     ex("""
       _say = {}
       local function say(res) S:ShowResult(res); return T.UI and (S.result.text or "") .. " | " .. (S.resultSub.text or "") end
-      _say.one = say({ win = 20000, bet = 10000, mult = 2, kind = "onecat", symbols = { "cat", "paw", "fish" } })
-      _say.lucky = say({ win = 20250, bet = 10000, mult = 2, kind = "onecat", symbols = { "fish", "cat", "fish" } })
+      _say.one = say({ win = 20000, bet = 10000, mult = 2, kind = "pair", symbols = { "yarn", "paw", "yarn" } })
+      _say.lucky = say({ win = 20250, bet = 10000, mult = 2, kind = "pair", symbols = { "fish", "cat", "fish" } })
       _say.none = say({ win = 0, bet = 10000, mult = 0, symbols = { "fish", "paw", "gem" } })
       _say.cats = say({ win = 4000000, bet = 40000, mult = 100, kind = "three", symbols = { "cat", "cat", "cat" } })
     """)
     say = ev("_say")
-    ck(say["one"] == "|cffffd100One cat. You win %s TapCoins|r | Pays 2x: %s back for your %s bet" % (n(10000), n(20000), n(10000)),
-       "one cat on a 10,000 bet: %r" % say["one"])
-    ck(say["lucky"] == "|cffffd100One cat. You win %s TapCoins|r | Pays 2x, more on lucky odds: %s back for your %s bet" % (n(10250), n(20250), n(10000)),
-       "one cat on lucky odds: %r" % say["lucky"])
+    ck(say["one"] == "|cffffd100Two yarn balls. You win %s TapCoins|r | Pays 2x: %s back for your %s bet" % (n(10000), n(20000), n(10000)),
+       "two yarn balls on a 10,000 bet: %r" % say["one"])
+    ck(say["lucky"] == "|cffffd100Two fish. You win %s TapCoins|r | Pays 2x, more on lucky odds: %s back for your %s bet" % (n(10250), n(20250), n(10000)),
+       "two fish on lucky odds: %r" % say["lucky"])
     ck("No win this time." in say["none"] and say["none"].endswith(" | "), "no win: %r" % say["none"])
     ck("Three cats. You win %s TapCoins" % n(3960000) in say["cats"] and "Pays 100x: %s back for your %s bet" % (n(4000000), n(40000)) in say["cats"],
        "three cats on a 40,000 bet: %r" % say["cats"])
@@ -157,13 +157,13 @@ def check(seed, load_addon):
     # the slots in every window layout, with and without Lucky Respin, at the widest results
     ex(r"""
       local WIDEST = {
-        { win = 281750, bet = 40000, mult = 7, kind = "three", symbols = { "yarn", "yarn", "yarn" } },      -- the longest result line
+        { win = 201250, bet = 40000, mult = 5, kind = "three", symbols = { "yarn", "yarn", "yarn" } },      -- the longest result line
         { win = 4025000, bet = 40000, mult = 100, kind = "three", symbols = { "cat", "cat", "cat" } },     -- the longest line under it
         { win = 4000000, bet = 40000, mult = 100, kind = "three", symbols = { "cat", "cat", "cat" } },
-        { win = 20000, bet = 10000, mult = 2, kind = "onecat", symbols = { "cat", "paw", "fish" } },
+        { win = 20000, bet = 10000, mult = 2, kind = "pair", symbols = { "yarn", "paw", "yarn" } },
         { win = 0, bet = 40000, mult = 0, symbols = { "fish", "paw", "gem" } },
         -- a bet can be half your TapCoins: bets in the billions
-        { win = 14000001750, bet = 2000000000, mult = 7, kind = "three", symbols = { "yarn", "yarn", "yarn" } },
+        { win = 10000001250, bet = 2000000000, mult = 5, kind = "three", symbols = { "yarn", "yarn", "yarn" } },
         { win = 200000250000, bet = 2000000000, mult = 100, kind = "three", symbols = { "cat", "cat", "cat" } },
       }
       _slotsRuns = 0
@@ -325,7 +325,7 @@ def check(seed, load_addon):
       _boost.respin = S.respinBtn:IsShown() and not S.respinNote:IsShown()
     """)
     boost = ev("_boost")
-    ck("Three yarn balls" in boost[1] and "Three cats" in boost[2] and "One cat" in boost[3] and "Pays 2x: %s back" % n(20000) in boost[3],
+    ck("Three yarn balls" in boost[1] and "Three cats" in boost[2] and "Two yarn balls" in boost[3] and "Pays 2x: %s back" % n(20000) in boost[3],
        "the widest results boost: %r" % [boost[1], boost[2], boost[3]])
     ck(boost["respin"], "No Lucky Respin brings the button back")
 

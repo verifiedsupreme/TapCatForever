@@ -494,9 +494,9 @@ end)
 -- click shows the next one
 local wideAt = 0
 local WIDE = {
-  { win = 281750, bet = 40000, mult = 7, kind = "three", symbols = { "yarn", "yarn", "yarn" } },
+  { win = 201250, bet = 40000, mult = 5, kind = "three", symbols = { "yarn", "yarn", "yarn" } },
   { win = 4025000, bet = 40000, mult = 100, kind = "three", symbols = { "cat", "cat", "cat" } },
-  { win = 20000, bet = 10000, mult = 2, kind = "onecat", symbols = { "cat", "paw", "fish" } },
+  { win = 20000, bet = 10000, mult = 2, kind = "pair", symbols = { "yarn", "paw", "yarn" } },
 }
 R("Casino", "slotswide", "Slots: widest result", function(self)
   local cv = TCF.casinoView
