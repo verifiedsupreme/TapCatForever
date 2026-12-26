@@ -16,7 +16,8 @@ already in the billions by the time we get there."
 - Seeds cost and harvests pay seconds of your cat's income, so the garden pays about the same share of your gold all
   game long. A seed always costs less than one herb from it pays.
 - Herbs sell in the Bag for a quarter of what their harvest paid, set when they were picked (like fish). Potions take
-  1.2 times their herbs' price with them, dyes half. Herbs, potions and dyes from before 1.9.3 sell at their old price.
+  1.2 times their herbs' price with them, dyes half. Rare herbs are priced when found too (Black Lotus is worth 1.33
+  Icecaps, as before). Herbs, potions and dyes from before 1.9.3 sell at their old price.
 
 ## The problem (measured on 1.9.1, scratchpad garden/sim, the trade_sim --renown --fish model, seed 12345)
 
@@ -122,8 +123,24 @@ a sale, so a sale never makes a price cheap (Fishing's rule for Pip).
   the same ratios as their fixed values (Alchemy.lua, Dyes.lua), so a brew from old herbs is worth what it was.
   A Crystal Vial's extra potion still never sells.
 - The fixed values (TCF.AddMat) stay, since Alchemy, Dyes, Satchel, Gear and CompanionTreats price from them at load.
-  Rare herbs keep their fixed values. Cloth and spices stay fixed (supplies with no Trade Gold of their own;
+  Cloth and spices stay fixed (supplies with no Trade Gold of their own;
   bandages and dishes sell below their inputs, so nothing loops).
+
+- Rare herbs (review): priced when found, TCF:RareHerbSalePrice = fixed value / the top seed's fixed value x the top
+  seed's Bag price now (Black Lotus 1.33 Icecaps = 0.65 s of gathering income, Wildvine 0.065 s, Swiftthistle
+  0.0026 s). Kept at the fixed 50M, a Black Lotus was worth more than the whole garden's harvests in the first days:
+  a full Sungrass garden at 300K a second (about day 1 to 2) picked 92 in 22 hours, worth 19% of income against 6%
+  for the harvests, and Sungrass beat Icecap. Priced, the same Black Lotus are worth 0.08% of income. Black Lotus
+  from before 1.9.3 sell at the fixed value.
+- Seeds cost whole Trade Gold (rounded up), like the other prices.
+- Goods packed for a party invite (review): Provisions.lua takes their Bag prices with them and gives them back if
+  the party doesn't set out. Before, the goods came back with no price, which was harmless for fish and dishes (they
+  have the fixed floor) but would have turned cheap potions back into their fixed value. A hold saved before 1.9.3
+  comes back as before.
+- Picking by hand with Bramble (review): Bramble picks a ripe crop at the next tick (a quarter of a second), and he
+  now stays through every sale, so a cat with Bramble could hardly pick a plot by hand again (Green Paws, the Trade
+  Quest, counts only hand picking; before 1.9.3 each run started without him). With Bramble hired, the watering
+  click that ripens a crop now picks it by hand. The plot's tooltip says so.
 
 ## Texts
 
@@ -133,6 +150,8 @@ a sale, so a sale never makes a price cheap (Fishing's rule for Pip).
   the seed's "A harvest pays X per herb" (with Renown) and "Seeds and harvests follow your cat's income."
 - The Renown page: the garden is no longer in what a sale resets; "the garden, Pip, the medic and the sous-chef" are
   in what you keep. The Herbalism guide says the prices follow the income and the garden stays.
+- The Bag tooltip of herbs, rare herbs, potions and dyes says what one sells for now (the priced ones first, with
+  Renown) and that herbs are priced when they are picked; it used to show the fixed value.
 
 ## Test boosts (TestTools, group Garden)
 
@@ -152,3 +171,7 @@ garden; digging up pays the seed's price now).
    30; the good player is about 20% behind 1.9.1. One knob softens it: TCF.HERB_TOP_SHARE (0.10 / 450 makes a full
    garden 10% of gathering income).
 2. First Aid and Cooking are kept through a sale too; if they should keep resetting, halve their seconds.
+3. Key presses water the garden (TCF:GardenTap, 0.3 x speed x 3 with the Rain Barrel a press, capped at 20 presses
+   a second). The sims count none. At one press a second the garden grows about 1.9 times as fast, so a full garden
+   pays about 15% of gathering income while you play; at 3 a second about 30%. Like Pip's hand fishing, playing pays
+   more than being away. Left as it is.

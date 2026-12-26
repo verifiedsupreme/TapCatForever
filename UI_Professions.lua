@@ -835,7 +835,7 @@ TCF.UI.Builders.professions = function(page, win)
         tt:AddLine(string.format("Grows %s next%s.", want[2], TCF:GardenerLevel() >= 1 and " (Bramble plants it)" or ""), 0.4, 1, 0.4, true)
       end
       local sel = TCF.SEED_BY_KEY[win.seedSel]
-      tt:AddLine(sd and "Click: water it, or harvest it when it's ripe." or ("Click: plant " .. (sel and sel[2] or "the seed you picked") .. "."), 1, 1, 1, true)
+      tt:AddLine(sd and (TCF:GardenerLevel() >= 1 and "Click: water it. The click that ripens it picks it by hand." or "Click: water it, or harvest it when it's ripe.") or ("Click: plant " .. (sel and sel[2] or "the seed you picked") .. "."), 1, 1, 1, true)
       if sel then
         tt:AddLine("Right-click: grow " .. sel[2] .. " here from the next harvest on.", 0.8, 0.8, 0.8, true)
         if sd then tt:AddLine("Shift-right-click: dig it up and plant " .. sel[2] .. " now (what grows is lost).", 0.8, 0.8, 0.8, true) end
@@ -2530,6 +2530,10 @@ TCF.UI.Builders.professions = function(page, win)
       if m and m.prof == "fishing" and TCF.FISH_PAY[key] then
         tt:AddLine(string.format("Sells for about %s each, a share of what it pays when you reel it in (that grows with your income). Shift-click to sell the whole stack.",
           TCF.GoldStr(TCF:MatSaleValue(key, 1) * TCF:FishGoldMult())), 0.8, 0.8, 0.8, true)
+      elseif m and m.prof == "herbalism" and TCF.ProfGoldMult then
+        -- (1.9.3) herbs (and the potions and dyes made from them) are priced when they are picked (Herbalism.lua)
+        tt:AddLine(string.format("Sells for about %s each. Herbs are priced when they are picked, so the price grows with your income. Shift-click to sell the whole stack.",
+          TCF.GoldStr(TCF:MatSaleValue(key, 1) * TCF:ProfGoldMult())), 0.8, 0.8, 0.8, true)
       elseif (m and m.value or 0) > 0 then tt:AddLine(string.format("Sells for %s each. Shift-click to sell the whole stack.", TCF.GoldStr(m.value)), 0.8, 0.8, 0.8, true) end
     end)
     cells[k] = c

@@ -183,12 +183,23 @@ end
 function TCF:GardenUpgradeCost(u) return self:KeptPrice(G(self), u.cost, TCF.GARDEN_UP_SECS[u.key]) end
 -- a seed costs seconds of the cat's full income now (as it pays: TCF:HerbPay), at least the floor income
 function TCF:SeedCost(sd)
-  return TCF.SeedSecs(sd) * max(TCF.HERB_INCOME_FLOOR, self:ProfRawIncome()) * self:ProfGoldMult()
+  local c = TCF.SeedSecs(sd) * max(TCF.HERB_INCOME_FLOOR, self:ProfRawIncome()) * self:ProfGoldMult()
+  if c < 1e15 then c = math.ceil(c) end   -- (whole Trade Gold, as the other prices: "4", not "3.97")
+  return c
 end
 -- what one herb of a harvest pays now, before Renown (EarnGold adds it)
 function TCF:HerbPay(sd) return TCF.HerbPaySecs(sd) * max(TCF.HERB_INCOME_FLOOR, self:ProfRawIncome()) end
 -- what one herb harvested now sells for in the Bag, before Renown (its price is set at the harvest, like a fish)
 function TCF:HerbSalePrice(sd) return TCF.HERB_SALE_SHARE * self:HerbPay(sd) end
+-- what a rare herb found now sells for in the Bag, before Renown: its fixed value's share of the top seed's, times
+-- what a herb of the top seed sells for now (Black Lotus is 1.33 Icecaps, as in 1.9.1). A fixed price here made a
+-- Sungrass garden's Black Lotus worth about three times its harvests in the first days (notes/1.9.3/garden_prices.md).
+function TCF:RareHerbSalePrice(key)
+  local rh, top = TCF.RARE_BY_KEY[key], TCF.SEEDS[#TCF.SEEDS]
+  local tm = TCF.MAT_BY_KEY[top[1]]
+  if not (rh and tm and tm.value > 0) then return 0 end
+  return rh.value / tm.value * self:HerbSalePrice(top)
+end
 
 function TCF:GardenerLevel()
   local g = G(self)
@@ -347,6 +358,7 @@ local function harvest(self, g, s, i)
     if rare[1] == "lotus" then chance = (rare[2] + self:ProfSkill("herbalism") / 30000) * self:RareMult() end
     if random() < chance then
       s.mats[rare[1]] = (s.mats[rare[1]] or 0) + 1
+      if self.MatBankAdd then self:MatBankAdd(rare[1], self:RareHerbSalePrice(rare[1]), 1, s) end   -- (1.9.3) priced now too
       g.rares = (g.rares or 0) + 1
       if rare[1] == "lotus" and not self.tradeQuiet then self.gardenMutation = true end
     end
@@ -370,6 +382,13 @@ function TCF:PlotClick(i, seedKey)
     self:MarkDirty(); return true
   end
   p.grown = min(sd[4], p.grown + self:WaterSeconds())  -- watering
+  -- (1.9.3) Bramble now stays through a sale and picks a ripe crop at the next tick (a quarter of a second), so with
+  -- Bramble hired the watering that ripens a crop picks it by hand: a plot can still be picked by hand (Green Paws)
+  if (g.gl or 0) >= 1 and p.grown >= sd[4] then
+    harvest(self, g, s, i)
+    self.db.stats.herbsHarvested = (self.db.stats.herbsHarvested or 0) + 1
+    self:MarkDirty()
+  end
   return true
 end
 -- how many seconds of growing one watering click gives a plot (the Help guide says it)

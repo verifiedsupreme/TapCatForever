@@ -116,7 +116,7 @@ PAY = r'''
   -- herbs pay seconds of gathering income (EarnGold adds Renown); a seed never costs as much as one herb pays
   for _, sd in ipairs(T.SEEDS) do
     ck(near(T:HerbPay(sd), T.HerbPaySecs(sd) * INC), sd[1] .. " pays its seconds of income")
-    ck(near(T:SeedCost(sd), T.SeedSecs(sd) * INC * MULT), sd[1] .. " seed costs its seconds of the full income")
+    ck(T:SeedCost(sd) == math.ceil(T.SeedSecs(sd) * INC * MULT), sd[1] .. " seed costs its seconds of the full income, in whole Trade Gold")
     ck(T:SeedCost(sd) < T:HerbPay(sd) * MULT, sd[1] .. ": one herb pays more than its seed")
     if sd.index > 1 then ck(T.HerbPaySecs(sd) > T.HerbPaySecs(T.SEEDS[sd.index - 1]), sd[1] .. " pays more than the seed before") end
   end
@@ -172,6 +172,42 @@ PAY = r'''
   ck(T:MatSaleValue(fk, 1) >= T.MAT_BY_KEY[fk].value, "a fish keeps its fixed floor")
   ps.mats[fk] = 0
 
+  -- rare herbs are priced when found, against the top seed (Black Lotus is 1.33 Icecaps, as in 1.9.1's fixed values)
+  do
+    local top = T.SEEDS[#T.SEEDS]
+    for _, r in ipairs(T.RARE_HERBS) do
+      ck(near(T:RareHerbSalePrice(r.key), r.value / T.MAT_BY_KEY[top[1]].value * T:HerbSalePrice(top)), r.key .. ": priced against the top seed")
+    end
+    INC = 3e5
+    ps.mats.lotus = 0; if ps.matBank then ps.matBank.lotus = nil end
+    local rm = T.RareMult
+    T.RareMult = function() return 1e6 end   -- the rare herb always comes
+    g.plots = { { seed = "sungrass", grown = 1e9 } }
+    T:PlotClick(1)
+    T.RareMult = rm
+    ck(ps.mats.lotus == 1, "a Black Lotus came with the Sungrass")
+    ck(near(T:MatSaleValue("lotus", 1), T:RareHerbSalePrice("lotus")) and T:MatSaleValue("lotus", 1) < T.MAT_BY_KEY.lotus.value / 100,
+      "an early Black Lotus sells for its price now, far below the fixed 50M: " .. T:MatSaleValue("lotus", 1))
+    -- a whole day of a full Sungrass garden: its Black Lotus is worth far less than its harvests (1.9.1's fixed price: about 3 times)
+    local s0 = { n = g.n, gl = g.gl, up = g.up, plots = g.plots, want = g.want }
+    g.n, g.gl, g.up = 12, 5, { gardener = true }
+    for _, u in ipairs(T.GARDEN_UPGRADES) do g.up[u.key] = true end
+    g.plots, g.want = {}, {}
+    for i = 1, 12 do g.plots[i] = { seed = "sungrass", grown = 0 }; g.want[i] = "sungrass" end
+    ps.gold = 1e14; ps.mats.lotus = 0; ps.matBank.lotus = nil
+    local g0 = ps.gold
+    math.randomseed(3)
+    for _ = 1, 24 * 60 do herbMod("herbalism").advance(T, 60, true) end
+    local pay, lotus = ps.gold - g0, ps.mats.lotus
+    local lv = T:MatSaleValue("lotus", lotus)
+    ck(lotus > 20 and lv < pay * 0.05, string.format("a day of Sungrass: %d Black Lotus worth %.3g, harvests %.3g", lotus, lv, pay))
+    g.n, g.gl, g.up, g.plots, g.want = s0.n, s0.gl, s0.up, s0.plots, s0.want
+    ps.mats.lotus = 2; ps.matBank.lotus = nil
+    ck(T:MatSaleValue("lotus", 2) == 2 * T.MAT_BY_KEY.lotus.value, "a Black Lotus from before 1.9.3: its fixed value")
+    ps.mats.lotus = 0
+    INC = 2e9
+  end
+
   -- potions carry 1.2 times their herbs' price, dyes half: never more than the harvest paid
   INC = 1e5
   local rec
@@ -188,6 +224,22 @@ PAY = r'''
   ck(near(pv, 1.2 * herbs), "the potion sells for 1.2 times its herbs: " .. pv .. " / " .. herbs)
   ck(pv < paid, "and for less than the harvest paid for its herbs")
   ck(pv < T.MAT_BY_KEY.p_lion.value, "below the potion's fixed value")
+  -- goods packed for a party invite take their Bag price with them, and bring it back if the party doesn't set out
+  -- (Provisions.lua): no way to turn a priced potion into one at the fixed value
+  do
+    local cls = T.db.class
+    T.db.expeditions = T.db.expeditions or { active = {} }
+    ps.mats.p_lion = 3; ps.matBank.p_lion = { n = 3, v = 3 * pv }
+    T:ProvisionPack({ takes = { { cls, "p_lion", 2 } } })
+    ck(ps.mats.p_lion == 1 and near(T:MatSaleValue("p_lion", 1), pv), "packing takes the priced potions, one is left at its price")
+    T.db.expeditions.provHold = { id = "x", kind = "picnic", place = "brd", len = 5, takes = { { cls, "p_lion", 2, 2 * pv, 2 } } }
+    T:ProvisionsPartyRelease(false)
+    ck(ps.mats.p_lion == 3 and near(T:MatSaleValue("p_lion", 3), 3 * pv), "the potions came back with their price: " .. T:MatSaleValue("p_lion", 3))
+    T.db.expeditions.provHold = { id = "y", kind = "picnic", place = "brd", len = 5, takes = { { cls, "p_lion", 1 } } }
+    T:ProvisionsPartyRelease(false)
+    ck(ps.mats.p_lion == 4, "a hold from before 1.9.3 (no price) still comes back")
+    ps.mats.p_lion = 0; ps.matBank.p_lion = nil
+  end
   -- a potion from old herbs (no Bag price) is worth what it was before
   ps.mats.earthroot, ps.mats.silverleaf = 2, 2
   ps.mats.p_lion = 0; if ps.matBank then ps.matBank.p_lion = nil end
@@ -258,6 +310,15 @@ KEEP = r'''
   ck(T:ProfUnlocked("herbalism"), "1B earned: open again")
   T:ProfAdvance(60, true)
   ck(g.plots[1].grown > grown, "and it grows again")
+  -- Bramble stays, and picks a ripe crop at the next tick: the watering that ripens a crop picks it by hand (Green Paws)
+  ps.gold = 1e30
+  local sd = T.SEED_BY_KEY.peacebloom
+  g.plots[2] = { seed = "peacebloom", grown = sd[4] - 1 }
+  local h0, n0 = T.db.stats.herbsHarvested or 0, ps.mats.peacebloom or 0
+  ck(T:PlotClick(2) and (T.db.stats.herbsHarvested or 0) == h0 + 1 and (ps.mats.peacebloom or 0) > n0, "with Bramble, the watering that ripens a crop picks it by hand")
+  g.plots[2] = { seed = "peacebloom", grown = 0 }
+  h0 = T.db.stats.herbsHarvested or 0
+  ck(T:PlotClick(2) and g.plots[2].grown > 0 and (T.db.stats.herbsHarvested or 0) == h0, "a watering that doesn't ripen it only waters")
   -- nothing is bought twice
   ck(not T:TrainGardener() and not T:BuyPlot(), "nothing more to buy")
   for _, u in ipairs(T.GARDEN_UPGRADES) do ck(not T:BuyGardenUpgrade(u.key), u.key .. " can't be bought twice") end
