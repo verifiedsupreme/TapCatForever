@@ -15,7 +15,7 @@ with their animations are other chunks).
 | Adventure zones | 10, appended to `TCF.TIERS` after Naxxramas (tiers 29 to 38): Karazhan and Black Temple are cut into two wings (Karazhan: Lower Halls, 6 bosses; Karazhan: Upper Tower, 6; Black Temple: Outer Halls, 5; Black Temple: Summit, 4) |
 | Bosses | 45: the live journal's 44 (its two "Chess Event" rows are one boss) plus Nightbane, whom the journal moved to Return to Karazhan (his Burning Crusade loot is listed by hand in the tool). Three journal encounters are named for the boss they show: Servant's Quarters is Rokad the Ravager, Opera Hall The Big Bad Wolf, Chess Event Echo of Medivh |
 | Loot | 440 pieces (at most 11 a boss, a spread over armour types and weapons), real names, icons, slots, types and stat types; 54 tier tokens; 198 tier set pieces in 33 sets |
-| Files | `RaidData.lua` (109 KB, generated), `Raids.lua` (the rules), `tools/make_raid_gear.py` (the generator), `tools/raid_walls.py` (the walls), `tools/make_raid_backgrounds.py` (the 8 raid scenes), `tools/add_vector_items.py` (the 15 new shoulder drawings) |
+| Files | `RaidData.lua` (98 KB, generated; short item rows, see section 2), `Raids.lua` (the rules), `tools/make_raid_gear.py` (the generator), `tools/raid_walls.py` (the walls), `tools/make_raid_backgrounds.py` (the 8 raid scenes), `tools/add_vector_items.py` (the 15 new shoulder drawings) |
 
 Boss and zone keys for the other chunks: zone keys `kara1`, `kara2`, `gruul`, `mag`, `ssc`, `tk`, `hyjal`, `bt1`,
 `bt2`, `swp`; raid keys `kara`, `gruul`, `mag`, `ssc`, `tk`, `hyjal`, `bt`, `swp` (`TCF.RAIDS`); boss names as in
@@ -59,7 +59,32 @@ resilience and armour penetration turn into attack or spell power by the piece's
 real data matter: "damage and healing done by spells" is one spell power (healing only for what is above the
 damage), and "attack power" (both of its auras) counts once. A trinket whose real power was an effect the cat
 doesn't have (on use, on a hit) puts its budget into its main stat. A tier's pieces come out at x1.26 a tier over
-Naxxramas's (the data test checks the medians, casters and fighters apart).
+the top tenth of Naxxramas's loot (the data test checks the medians against that, casters and fighters apart).
+
+**The budget's base (review fix).** The first build grew Tier 4 from Naxxramas's *median* piece. A cat that cleared
+Naxxramas wears its best pieces, not its median ones, and each percent stat on a piece takes a tenth of its
+budget, so Tier 4 came out about level with Naxxramas's best: Power +1 to +5% for the four physical classes
+(Rogue and Hunter even lost health), +6 to +13% for the rest, and x1.7 to x1.9 from Naxxramas to Tier 6.5. The
+budget now grows from the top tenth of Naxxramas's loot (`NAXX_Q = 0.9`: casters 122 points a slot worth 1,
+fighters 87; two-hander 333, caster staff 230; weapon DPS 73 one-hand, 92 two-hand). Power with the best of
+everything before, then with each tier added (the review's `power.py`):
+
+| Class | Tier 4 | Tier 5 | Tier 6 | Tier 6.5 |
+|---|---|---|---|---|
+| Warrior | x1.20 | x1.45 | x1.82 | x2.27 |
+| Paladin | x1.17 | x1.37 | x1.73 | x2.05 |
+| Hunter | x1.17 | x1.49 | x1.95 | x2.34 |
+| Rogue | x1.22 | x1.58 | x2.00 | x2.46 |
+| Priest | x1.30 | x1.57 | x2.02 | x2.27 |
+| Shaman | x1.24 | x1.38 | x1.87 | x2.23 |
+| Mage | x1.30 | x1.57 | x2.04 | x2.32 |
+| Warlock | x1.33 | x1.59 | x2.05 | x2.36 |
+| Druid | x1.24 | x1.48 | x1.97 | x2.27 |
+
+About x1.2 to x1.3 a tier, x2.05 to x2.46 in all (the plan's x1.235 a tier is about x2.3).
+
+**File size.** Every piece is Epic, of its zone's item level, for level 60, so the item rows leave those out (and
+"inv_" from the icon): a small wrapper in `RaidData.lua` puts them back. 98 KB instead of 109.
 
 **Tier tokens and sets.** A token (`Helm of the Fallen Champion`) becomes the cat's class's real set piece of that
 slot and tier. The token groups are hand written like WoW's: Tier 4 and 5, Hero = Hunter, Mage, Warlock; Champion
@@ -93,11 +118,11 @@ developer to check in game (Test tools, Boosts, "Raids: open Tier N", then the A
 | | Nightbane | 8574 a black dragon (Hemathion) |
 | | Prince Malchezaar | 116167 an eredar brute |
 | Gruul's Lair | High King Maulgar | 11583 King Gordok (an ogre lord) |
-| | Gruul the Dragonkiller | 1918 Fozruk (a mountain giant) |
+| | Gruul the Dragonkiller | 142346 a crystal-grown mountain giant (Gruul's lair grows his crystals) |
 | Magtheridon's Lair | Magtheridon | 123516 a pit lord |
 | Serpentshrine Cavern | Hydross the Unstable | 5489 Hydrospawn (a water elemental) |
 | | The Lurker Below | 995 Deep Sea Threshadon |
-| | Leotheras the Blind | 7570 a demon hunter |
+| | Leotheras the Blind | 467 Aligar the Tormentor (a satyr: Leotheras's demon side) |
 | | Fathom-Lord Karathress | 6763 Prince Nazjak (a naga lord) |
 | | Morogrim Tidewalker | 170 Lord Arkkoroc (a sea giant) |
 | | Lady Vashj | 4979 Lady Sarevess (a naga sea witch) |
@@ -113,7 +138,7 @@ developer to check in game (Test tools, Boosts, "Raids: open Tier N", then the A
 | Black Temple: Outer Halls | High Warlord Naj'entus | 141192 a naga lord |
 | | Supremus | 14520 Giant Infernal |
 | | Shade of Akama | 17576 a broken draenei |
-| | Teron Gorefiend | 10729 Baron Rivendare (a mounted death knight) |
+| | Teron Gorefiend | 10771 Avenging Spirit (a ghost: Teron is a shade in the Black Temple) |
 | | Gurtogg Bloodboil | 16981 a fel orc |
 | Black Temple: Summit | Reliquary of Souls | 10703 Aspect of Corruption (a tormented spirit) |
 | | Mother Shahraz | 148895 a shivarra |
@@ -124,10 +149,16 @@ developer to check in game (Test tools, Boosts, "Raids: open Tier N", then the A
 | | Felmyst | 139378 a frost wyrm |
 | | The Eredar Twins | 10927 Sister of Torment (a succubus) |
 | | M'uru | 145226 a void god |
-| | Kil'jaeden | 122332 a doom lord, huge |
+| | Kil'jaeden | 20939 Archimonde's eredar model, huge (Kil'jaeden is his master) |
+
+(Review, 2.0: Kil'jaeden no longer shares Kaz'rogal's Kazzak model, Teron no longer the mounted death knight of
+Attumen and the Hand of Gorefiend trash, Leotheras no longer Illidan's demon hunter, Gruul is the crystal giant
+rather than a plain rock one, and Mount Hyjal's Gargoyle trash is a gargoyle (7533) instead of a wind serpent.
+Kael'thas and the Illidari Council stay blood elf NPCs: the client has no closer model.)
 
 The ones most worth a look: the modern displays with no Classic creature on them (130116, 116167, 123516,
-123512, 124018, 141192, 148895, 139378, 145226, 122332, 17576, 16981, 126717); if one shows nothing, the safe
+123512, 124018, 141192, 148895, 139378, 145226, 142346, 17576, 16981, 126717), and the new picks (20939 at
+Kil'jaeden's size, 10771, 467, 142346); if one shows nothing, the safe
 swaps are a named Classic display of the same family (a pit lord: Lord Kazzak's family 12449; a void god: Mad
 Voidwalker 14428; a frost wyrm: Sapphiron 16033). A boss swaps to its real display the day the client has it
 (the tool uses a boss's own display whenever the client lists it).
@@ -142,27 +173,43 @@ Voidwalker 14428; a frost wyrm: Sapphiron 16033). A boss swaps to its real displ
 - **First kills, every raid (Classic's too), from 2.0 on.** Only a raid's last boss gives gear on its first kill:
   one piece of smart loot; clearing the raid gives its Raider's Hoard. Every other boss: a 20% chance of a
   Raider's Hoard, else 5 Prize Tickets. A wing's last boss is not the raid's last: Karazhan's first wing pays its
-  TapCoins and no Hoard, the second wing the Hoard. First kills taken before 2.0 stay taken.
+  TapCoins and no Hoard, the second wing the Hoard. First kills taken before 2.0 stay taken. A wing's last boss
+  isn't the raid's last for health either (review fix): only the raid's own last boss has the final boss's x1.3
+  health, so the Curator and Gurtogg Bloodboil are ordinary raid bosses.
 - **Weekly loot, every raid.** Each boss's first kill of the realm week (`TCF.QuestWeekKey`) rolls 25%, plus 15% for
   each miss in a row (a sure piece after 5 misses), for a piece of its loot. A hit resets the misses; the misses
   carry over the reset (it is bad luck protection, not a weekly counter). A boss with nothing left for the class
-  doesn't roll and counts as no miss. Saved per class in `cd.raidWeek = { week, rolled = { [stage code] = true },
+  doesn't roll, counts as no miss and isn't marked rolled (the Raids view says Onyxia has nothing for the cat
+  rather than "rolled"). A piece made for another class (still one the cat can wear) doesn't end the misses in a
+  row (review fix). Saved per class in `cd.raidWeek = { week, rolled = { [stage code] = true },
   misses }`. The Adventure log says each roll's result; the zone tooltip says the chance and how many bosses have
   rolled this week.
 - **Smart loot.** Raid loot for a class: usable, its own armour type (cloaks for everyone), never a piece it has.
   A token becomes the class's set piece. Used by first kills, weekly rolls, repeat kills and Raider's Hoards in
-  the new tiers.
+  the new tiers. (Review fixes.) A token boss's tokens together weigh as much as all its other pieces, so its set
+  piece is half of what it gives the class (it was 13 to 36%, about 10 weeks a slot): in the Burning Crusade such
+  a boss dropped two or three tokens a kill. A token gives the set piece of the way the cat fights now; a hybrid
+  that has its caster helm isn't handed the melee one (the roll goes to the boss's other loot).
 - **Raider's Hoard.** The clock in the new tiers is 8 hours of raid fighting, then a growing chance over 2 more
-  (Classic raids keep 3 + 1). A Hoard holds an epic of the cat's current tier (once Tier 4 is open; before that
-  the Classic raids it has reached, as before).
+  (Classic raids keep 3 + 1). A Hoard holds an epic of the tier it came from (review fix: it used to be the cat's
+  current tier whatever the source, so a cat with Tier 5 open parked in Molten Core got item level 108 pieces at
+  2.5 times the new raids' Hoard rate, and unopened pre-2.0 Hoards opened as tier gear). `TCF:AwardRaidHoard`
+  counts a Hoard from a zone past Naxxramas in `classData[class].raidHoards = { [ladder step] = n }` (new, empty
+  on old saves); opening a Hoard (`TCF:OpenChest`) uses one recorded step if there is one, else it is a Classic
+  Hoard (the Classic raids the cat has reached, as before 2.0). Achievements, commissions, expeditions and real
+  WoW raids give Classic Hoards. The record never holds more than the Hoards in the bag.
 - **Heroic Cache and Strongbox at 60.** Their epics (and a Legendary roll's raid epic) come from the tier before the
   cat's current one: Classic raids while it is in Tier 4, Tier 4 in Tier 5, and so on.
-- **Repeat kills** in the new tiers: each piece 1 in 5,000 (Classic bosses keep their table).
+- **Repeat kills** in the new tiers: a kill drops a piece 1 time in 5,000, shared by the boss's pieces by their
+  loot weight (review fix: each piece was 1 in 5,000, so a kill gave something 1 in 870 to 1 in 1,066, about five
+  times the plan). Classic bosses keep their table and its 1 in 5,000 floor a piece.
 - **TapCoins.** A new raid zone's first clear pays a flat 1,000 TapCoins (another class 250; `db.raidsCleared`),
   not the growing zone bonus. New raid gear sells as if it were item level 92 (184 TapCoins an epic, Naxxramas's
   price); honing will use it later. Budget: 10 zones, 10,000 TapCoins for the account's first cat over the whole
   2.0 ladder (casual about 12 weeks: about 1.5% of a casual week each week), and weekly pieces and Hoards sold at
   184 (about 4 to 6 a week: about 1.5 to 2%), so about 3 to 3.5% of a casual week, inside the 5%.
+- **Raid sets.** Each raid's last zone has `raidSet = "<raid key>"` (written by the generator), so a cat's first
+  clear of it gives that raid's cosmetic set (section 13).
 - **Class achievements.** "Clear every Adventure raid" keeps the Classic raids (earned ones stay earned; new raid
   achievements come with the raid view).
 
@@ -219,44 +266,86 @@ best caster set and the best melee set, each grown piece by piece with that way 
 `bestRoleSet`), starts from whichever gives more Power, then goes on piece by piece as before. "Sell junk" waits
 for it too (`TCF:EquipBestWaiting`).
 
+Speed (review fix): with 400 to 575 raid epics in the bag Equip best took 1.6 to 2.2 seconds in the harness's
+Lua, and the check Sell junk uses about 1 second for a Druid, because every step tried every piece in the bag
+(and every pair when a one-hander could replace a two-hander). Now one whole-bag try is followed by tries of only
+each slot's best four of it; when none of those helps, one more whole-bag try makes sure, so the end is the same
+(nothing in the bag raises Power). Shaman (497 epics) 0.95 to 0.15 seconds, Druid (388) 1.38 to 0.28, Paladin
+(575) 1.54 to 0.24; Sell junk's check for a Druid 0.93 to 0.21. Same Power as before for all three.
+
 ## 6. Tier walls (`tools/raid_walls.py tiers`)
 
 A level 60 cat with the best of the gear of the raids before the tier (Tier 4: every Classic raid's epics up to
 Naxxramas; Tier 5: those and Tier 4's; ...; smart loot's armour types for the new tiers; Uncommon and Rare gear
 50 to 60; the tier set pieces of the tokens of those raids), every ability at its level 60 rank, runs each zone of
-the tier by hand. Minutes to clear the whole tier (each zone's first clear added up), medians of seeds 1 to 3,
-how many seeds cleared, then each seed:
+the tier by hand. Minutes to clear the whole tier (each zone's first clear added up). Options: `--frac 0.5` keeps
+a random half of the pool (an unlucky cat), `--steps 1,2` only those tiers, `--behind 1` leaves out the gear of
+the tier just before.
 
-| Class | Tier 4 | Tier 5 | Tier 6 | Tier 6.5 |
-|---|---|---|---|---|
-| Warrior | 7.8 (3/3) 8/7/8 | 11.3 (3/3) 18/11/10 | 10.6 (3/3) 16/11/8 | 3.9 (3/3) 4/4/4 |
-| Paladin | 6.8 (3/3) 7/7/7 | 12.1 (3/3) 12/12/9 | 8.5 (3/3) 9/10/8 | 3.3 (3/3) 3/3/3 |
-| Hunter | 5.1 (3/3) 6/5/5 | 9.5 (3/3) 9/7/14 | 18.5 (3/3) 14/19/18 | 3.3 (3/3) 3/3/4 |
-| Rogue | 5.2 (3/3) 5/6/5 | 11.8 (3/3) 12/6/12 | 8.0 (3/3) 8/7/10 | 4.6 (3/3) 5/5/4 |
-| Priest | 7.6 (3/3) 8/7/8 | 4.4 (3/3) 4/4/4 | 6.1 (3/3) 6/6/6 | 3.0 (3/3) 3/3/3 |
-| Shaman | 4.6 (3/3) 5/5/6 | 3.6 (3/3) 4/4/4 | 5.7 (3/3) 5/6/6 | 14.2 (2/3) 14/11/x |
-| Mage | 11.1 (3/3) 11/11/13 | 8.6 (3/3) 9/7/9 | 6.8 (3/3) 6/7/7 | 5.2 (3/3) 5/7/5 |
-| Warlock | 8.0 (3/3) 7/10/8 | 4.8 (3/3) 5/5/5 | 6.7 (3/3) 7/6/7 | 3.1 (3/3) 4/3/3 |
-| Druid | 13.5 (3/3) 13/11/16 | 8.3 (3/3) 8/15/7 | 8.0 (3/3) 7/8/8 | 20.6 (3/3) 21/32/11 |
+**After the review fixes** (the stronger budget, section 2, and wing finals without the final boss's health,
+section 3). Full pool, best of seeds 1 and 2 (`test_raid_walls`), then half the pool, seed 1:
 
-Every class clears every tier with the gear before it, mostly in 3 to 20 minutes (the Tier 4 column is four zones
-and 15 bosses). Spread of the medians: Tier 4 2.9x, Tier 5 3.4x, Tier 6 3.2x, Tier 6.5 6.9x. Watch items: Sunwell
-with Tier 6 gear is hardest for the two hybrids (Kil'jaeden, the ladder's last boss, at level 90 with the final
-boss's extra health; one Shaman seed doesn't clear in 45 minutes), which is fine for the end of the ladder (the
-first five Sunwell bosses give weekly loot first). Before the Hunter, Rogue and Shaman additions to CP5, Hunter
-and Rogue didn't clear Tier 5 and 6 (100 to 160 defeats a zone), and Shaman not Tier 6.5.
+| Class | Tier 4 | Tier 5 | Tier 6 | Tier 6.5 | Half: Tier 4 | Tier 5 | Tier 6 | Tier 6.5 |
+|---|---|---|---|---|---|---|---|---|
+| Warrior | 6.1 | 3.3 | 4.5 | 2.0 | 21.2 | 4.4 | 5.9 | 2.1 |
+| Paladin | 6.5 | 5.2 | 6.4 | 2.7 | 8.3 | 4.8 | 6.7 | 2.9 |
+| Hunter | 5.0 | 3.4 | 4.8 | 1.9 | 6.4 | 4.5 | 5.5 | 2.2 |
+| Rogue | 4.7 | 3.2 | 4.4 | 1.9 | 6.8 | 3.6 | 4.8 | 2.0 |
+| Priest | 6.8 | 3.9 | 5.1 | 2.0 | 7.5 | 4.2 | 5.7 | 2.3 |
+| Shaman | 4.5 | 3.2 | 4.8 | 1.9 | 7.9 | 3.9 | 5.6 | 2.3 |
+| Mage | 7.7 | 3.8 | 4.9 | 2.5 | 15.7 | 4.5 | 6.0 | 2.7 |
+| Warlock | 7.3 | 4.0 | 5.7 | 2.3 | 8.5 | 4.4 | 5.7 | 2.4 |
+| Druid | 14.2 | 4.5 | 6.4 | 2.7 | 8.9 | 6.5 | 7.1 | 3.3 |
+
+- Spread with the full pool: Tier 5 1.4x, Tier 6 1.5x, Tier 6.5 1.4x (the critique's exit rule is 2.5x or less;
+  before: 3.4x, 3.2x, 6.9x). Tier 4 is 3.2x: the Druid is the slowest class into Karazhan with Naxxramas gear
+  (12 to 14 minutes, the lowest Power of the nine at Naxxramas, 5,841), Shaman the fastest (4.5). It clears every
+  time; closing it needs a Druid change in the class pass, which is the developer's call (section 4).
+- Half the pool: with seeds 1 and 2 (the review's check) 16 of 72 runs didn't clear; now Tiers 5 to 6.5 clear for
+  every class on both seeds, in 2 to 7 minutes a tier. Tier 4 with half of the Naxxramas pool, seeds 1 to 3: 24
+  of 27 clear (5 to 33 minutes). Seed 2 is a bad draw for casters (Priest Power 4,805 against 6,457 with the full
+  pool, Shaman 4,996 against 6,900): Priest, Shaman and Warlock stop at Prince Malchezaar. That is a gear wall the
+  weekly loot gets them over: the same cats with half of the Lower Halls' loot added (a couple of weeks of rolls on
+  the bosses they can kill) clear all of Tier 4 in 6 to 7 minutes with no defeat (Priest 404 DPS, Shaman 354,
+  Warlock 416).
+- `test_raid_walls` now also runs half the pool (seed 1): every class clears every tier, each zone within 45
+  minutes and the tier within 45.
+- Watch item for the developer, not changed (enemy scaling is the plan's): with the stronger gear the cat's
+  health and armour grow faster than enemy damage, so the later tiers are survival walls only at first.
+  Without the tier just before's gear (`--behind 1`), Tier 5 with Naxxramas gear doesn't clear for 5 of 9
+  classes (the rest in 13 to 65 minutes), but Tier 6 with Tier 4 gear clears in 5 to 19 minutes and Sunwell with
+  Tier 5 gear in 2 to 5. The plan's B1 rule ("two tiers before must not clear") holds for Tier 5 only.
+  Day one a cat that clears Tier 4 can reach Sunwell quickly once it has a few Tier 5 pieces; the weekly loot then
+  sets the pace for the gear itself. If that is too fast, the lever is enemy damage a tier (x1.17 now).
+
+**Before the review fixes**, for the record (medians of seeds 1 to 3, full pool): Tier 4 4.6 to 13.5 minutes, Tier
+5 3.6 to 12.1, Tier 6 5.7 to 18.5, Tier 6.5 3.0 to 20.6 (spreads 2.9x, 3.4x, 3.2x, 6.9x). Before the Hunter,
+Rogue and Shaman additions to CP5, Hunter and Rogue didn't clear Tier 5 and 6 (100 to 160 defeats a zone), and
+Shaman not Tier 6.5.
 
 How the walls changed the design: casters' and fighters' budgets apart (one budget made Tier 4 caster gear weaker
 than Naxxramas's); "damage and healing" counted once (it split caster budgets in two); Stamina read at full cost
 (at two thirds, the low-armour fighters lost health with every tier); trinkets with effects only get their budget
-as a main stat. `tools/tests/test_raid_walls.py` runs the best of seeds 1 and 2 (each tier within 30 minutes, each
-zone within 45) and the class pass at Naxxramas (all clear, boss kills within 3x).
+as a main stat; the budget from the top of Naxxramas's loot, not its median (review). `tools/tests/test_raid_walls.py`
+runs the best of seeds 1 and 2 (each tier within 30 minutes, each zone within 45), half the pool (seed 1, each
+tier within 45) and the class pass at Naxxramas (all clear, boss kills within 3x).
+
+## 6b. For the developer to decide (from the review, not changed)
+
+- The three class changes beyond CP5 (Hunter, Rogue, Shaman, section 4) need your OK.
+- Some class pass values apply at every rank, so levelling changes too: Feign Death 35%, the Voidwalker 30%, the
+  Rogue's always-on 10% less damage, and the Paladin and Shaman heal cuts.
+- Physical classes get 25 to 45% more Power at 60 (`TCF.CLASS_DAMAGE`), which also moves expeditions and the
+  leaderboard.
+- Tier 4's spread is 3.2x because the Druid is the slowest into Karazhan (section 6): a Druid change would close it.
+- The later tiers fall quickly once a cat has the tier before's gear (section 6); enemy damage a tier is the lever.
 
 ## 7. Saves
 
 - New tiers are tiers 29 to 38, after Naxxramas (28): stage codes and saves keep their meaning.
 - New fields, empty on old saves: `cd.raidWeek` (made on the first raid boss kill), `db.raidsCleared` (on the first
-  new raid zone's clear).
+  new raid zone's clear), `cd.raidHoards` (on the first Hoard from a new raid; every Hoard already in a bag is a
+  Classic one and holds Classic gear), `cd.raidSets` (the raid sets a cat has earned).
 - A cat that has cleared Naxxramas walks into Karazhan the day 2.0 lands; Auto-advance takes it there.
 - First kills taken before 2.0 stay taken.
 
@@ -277,7 +366,12 @@ the existing tests updated for the new first-kill rule and the class pass number
 No new page, but the existing ones had to take the new zones:
 - Adventure page: each raid has its cartoon scene (the 2.0 plan's samples, `tools/make_raid_backgrounds.py`;
   a raid's wings share it, the zone row's `bg` field); the "Next: ..." line says less when it would run into a
-  long zone name. Looked at in Karazhan, Magtheridon's Lair, Black Temple and Sunwell.
+  long zone name. Looked at in Karazhan, Magtheridon's Lair, Black Temple and Sunwell. Review fixes, redrawn:
+  Gruul's Lair (a firelit cave with the dragon bones of Gruul's kills, torches, spikes and chains, warmer and
+  lighter), The Eye (the naaru keep adrift in the twisting nether: violet spires with blue crystals, floating
+  stones, Kael's window), Sunwell Plateau (the shining well in a white and gold elven court with red-roofed
+  spires and Eversong's golden trees; it read as the Ruins of Ahn'Qiraj before) and Black Temple (lighter fel
+  green, so its thumbnail isn't black in the raid list).
 - Zone tooltip: the first-kill rule, the raid's last boss, the weekly roll's chance and count, the tier's gear
   guide, and a first wing's clear without a Hoard.
 - Compendium: each boss's tier set pieces are a list of their own ("Prince Malchezaar tokens"), and the zone
@@ -287,8 +381,7 @@ No new page, but the existing ones had to take the new zones:
 
 ## 11. Not in this chunk
 
-The new raid sets with their animations (feat/raid-sets: the Raids view already shows them once merged, section
-12), Wrath of the Lich King, Stars, honing, Endless Assault, the armour formula's fix (before 2.1), What's new and
+Wrath of the Lich King, Stars, honing, Endless Assault, the armour formula's fix (before 2.1), What's new and
 patch notes. (The plan's "14 backgrounds" were for TBC and Wrath together; the Burning Crusade's 8 are in, above.)
 
 ## 12. The Raids view (UI chunk, `UI_Raids.lua`)
@@ -301,7 +394,8 @@ the expansion the cat fights in (the Burning Crusade once it is past Naxxramas);
 The compact window scales the same 560 x 475 page, as the other views.
 
 **The overview** (the mockup `mock_overview.png`, built as drawn):
-- Down the left, the 12 expansions. Classic and The Burning Crusade can be picked, with "Raids cleared 4/8" (or
+- Down the left, the 12 expansions (the one shown in gold with a glow and an arrow, the other open one in white:
+  review fix, both were gold). Classic and The Burning Crusade can be picked, with "Raids cleared 4/8" (or
   "Opens after Naxxramas" before Tier 4); Wrath of the Lich King says "Comes in 2.1", the rest "Comes later" (the
   plan leaves the later drops open; `TCF.RAID_EXPANSIONS` has a `drop` field to fill in).
 - Each raid a row: its background as a thumbnail (grey while locked), name, tier and item level at the top right,
@@ -311,19 +405,20 @@ The compact window scales the same 560 x 475 page, as the other views.
 - The gate is the clear of the zone before (Raids.lua), so a locked row says "Opens after <raid>", not an item
   level; the item level is the row's guide. The line under the title: "Your cat: item level 103. Next to open:
   Battle for Mount Hyjal, after The Eye."
-- At the bottom: "Weekly loot: every boss's first kill each week rolls for a piece of its loot. New week in 2 days
+- At the bottom: "Weekly loot: every boss's first kill each week rolls for a piece of gear. New week in 2 days
   7 hours." (the realm week, `TCF.QuestWeekKey`).
-- Classic's rows: Molten Core (Tier 1), Onyxia (Tier 2), Ruins of Ahn'Qiraj (no tier), Blackwing Lair (Tier 2),
-  Temple of Ahn'Qiraj (Tier 2.5), Naxxramas (Tier 3); item level is the median of each raid's epics (Onyxia has no
-  gear in our data, so her row shows her enemies' level). Zul'Gurub stays hidden.
+- Classic's rows: Molten Core (Tier 1), Onyxia (Tier 2), Ruins of Ahn'Qiraj (Tier 2.5, review fix: it had none),
+  Blackwing Lair (Tier 2), Temple of Ahn'Qiraj (Tier 2.5), Naxxramas (Tier 3); item level is the median of each
+  raid's epics (Onyxia has no gear in our data, so her row shows her enemies' level and "No weekly loot for your
+  cat here", and her kill isn't marked rolled: review fix, it said "0 of 1 left"). Zul'Gurub stays hidden.
 
 **A raid** (click its row; the mockup `mock_detail.png`):
 - Title, "Fight here" (the next boss's stage, or a cleared raid's start; the cat starts fighting and the fight shows)
   and "Back to raids". The line under it: tier, item level, bosses and wings, enemy level, the cat's item level.
 - The raid's scene with this week's loot over it: "This week: 3 of 4 bosses still have a loot roll", a bar of rolls
   used, the next roll's chance ("Next roll: 55%, up from 25% after 2 rolls with no piece." or "Each roll is 25%,
-  and 15% more after each roll with no piece."), and the first-kill rule ("First kill: Kael'thas gives a piece of its
-  loot and a Raider's Hoard.") or, once cleared, the Hoard clock (8 to 10 hours; Classic 3 to 4).
+  and 15% more after each roll with no piece."), and the first-kill rule ("First kill of Kael'thas: a piece of gear
+  and a Raider's Hoard."; review fix: it said "its loot" of named bosses) or, once cleared, the Hoard clock (8 to 10 hours; Classic 3 to 4).
 - The bosses in order: a mark (rolled, roll ready, nothing left for the class, on its way, not beaten, locked), the
   name, this week's state ("Rolled this week: Phoenix-Ring of Rebirth", the piece named), and its loot for the class:
   smart loot first (what the weekly roll can give, tokens shown as the class's own set piece), then pieces the cat has
@@ -335,11 +430,11 @@ The compact window scales the same 560 x 475 page, as the other views.
 - To show which piece a weekly roll gave, `TCF:RaidWeeklyRoll` now keeps it in `cd.raidWeek.got` (stage code to item
   id, emptied with the week; an old save gets an empty table).
 
-**The raid set hook.** When the raid has a cosmetic set (`TCF:RaidSetFor(raidKey)`, from feat/raid-sets), a box at
-the scene's right shows its name, how many pieces the cat has, the six pieces, and "Try on" (the whole set on the
-cat in the character column, moving as it does: `TCF:CompendiumPreviewSet`). Without it (this branch alone) there is
-no box and the lines use the full width. Checked with feat/raid-sets applied to a scratch copy: The Betrayer's Wings
-on Black Temple and Sun King's Phoenix on The Eye show.
+**The raid set panel.** Every Burning Crusade raid has its cosmetic set (`TCF:RaidSetFor(raidKey)`, merged from
+feat/raid-sets): a box at the scene's right shows its name, how many pieces you have, the pieces, and "Try on" (the
+whole set on the cat in the character column, moving as it does: `TCF:CompendiumPreviewSet`); its tooltip says
+whether this cat has earned it ("This cat has earned it." or "This cat earns it with its first clear."). A Classic
+raid has no box and the lines use the full width.
 
 **Also changed:** the Adventure guide (Help) names the four views and has the 2.0 first-kill rule for raids (it
 still said "two pieces"); `/tcf` help lines name raids; the round Adventure button's tooltip says raids.
@@ -392,7 +487,7 @@ sets, each with a big animated showpiece the way Onyxia's Brood has its flying w
 |---|---|---|---|
 | Karazhan (`kara`) | Medivh's Haunt | Crown of the King's Gambit (chess-piece crown), Rook Tower Pauldrons, Opera Hall Curtains, Staff of the Last Guardian, Medivh's Floating Library | four spellbooks flap round the cat (front and behind), two tower ghosts drift the other way, ghostly wisps rise; the crown's gems breathe, the curtains' tassels sway, wisps curl round the staff's orb |
 | Gruul's Lair (`gruul`) | Dragonkiller's Might | Crown of the Dragonkiller (ogre bone crown, tusks, a dragon skull), Maulgar's Spiked Spaulders, Gronn-Hide Mantle, Fist of the Dragonkiller, Ground Slam | a huge stone fist on a bone haft swings over the right paw (speed lines on the big swing); the floor cracks with an ember glow, stone and crystal spikes burst up in turn, pebbles fall from the roof, dust drifts |
-| Magtheridon's Lair (`mag`) | Pit Lord's Shackles | Horns of the Pit Lord, Shackled Pauldrons, Chains of Hellfire, Manticron Cube, Manticron Circle | five Manticron cubes circle the cat turning over and trailing fel sparks, over a ring of green fel fire; fel fire licks up the chains, fel lightning crackles over the held cube |
+| Magtheridon's Lair (`mag`) | Pit Lord's Shackles | Horns of the Pit Lord, Shackled Pauldrons, Chains of Hellfire, Manticron Cube, Manticron Circle | four Manticron cubes circle the cat low (in front of its paws, behind its body) turning over and trailing fel sparks, over a ring of green fel fire; fel fire licks up the chains, fel lightning crackles over the held cube |
 | Serpentshrine Cavern (`ssc`) | Vashj's Tide | Crown of the Naga Queen, Coilfang Scale Spaulders, Coils of the Serpent Queen, Trident of the Tidal Queen, The Lurker Below | a little Lurker swims round the cat, tail swishing, now and then blowing a water spout; water rings ripple out from the feet, bubbles rise; the naga coils sway, sea water spins round the trident |
 | Tempest Keep (`tk`) | Sun King's Phoenix | Crown of the Sun King, Mantle of the Sunstrider, Wings of Al'ar, Blade of the Sun King, Al'ar's Flight | Al'ar circles the cat trailing embers and bursting into flame now and then, in a sun-gold halo; Kael'thas' three verdant spheres circle the crown; the phoenix-fire wings beat; the blade burns |
 | Mount Hyjal (`hyjal`) | Nordrassil's Vigil | Crown of Nordrassil, Ancient Bark Pauldrons, Cloak of the World Tree, Doomfire Brand, Embrace of the World Tree | six World Tree leaves whirl round the cat, tumbling (gold on one side, green on the other), wisps rise, Archimonde's green doomfire flickers at the feet; leaves drift down from the cloak |
@@ -424,6 +519,24 @@ never a drop, chest or shop roll, the grant once per cat (box, chat, notice, kep
 the Adventure hook on a zone marked `raidSet`, kept pieces coming back after an older version, and the test boosts
 ("Raid sets" group: every one, the next one with the box, take them all away). `test_art.py`, `test_art_sets.py`
 and `test_art_review.py` know the new kind of set.
+
+### Review fixes (art)
+- The fliers (the Lurker, Al'ar, Kalecgos, Magtheridon's cubes) crossed the cat's belly or cheek in several frames.
+  They now fly low round the cat: in front of its paws and feet on the near half, behind its body on the far
+  half (orbit centres 372 to 404 of the 512 canvas, inside it on 300 px and 64 px cats: `test_raid_sets` flies a
+  lap). Al'ar is drawn a little smaller (0.62) so it fits that low.
+- Magtheridon's cubes were small and dark: four bigger ones (21 instead of 16), in lighter, fel-lit iron with a
+  stronger glow.
+- Black Temple's wing beat was barely visible: it beats deeper (down past the rest pose, then fully up) and a
+  little faster (5 frames a second).
+- At 64 px every set read as a blob of glow: a raid set's additive glows show at 30% (the glow behind the whole
+  cat) or 45% (the rest) on cats under 90 px (`CatAnim.lua` `smallA`, set by `tools/setlib.py` for every advRaid
+  set), and its aura's base glow at half (`Cat.lua`).
+- Not changed: the art's size. The sets add 3.3 MB on disk (the test checks 185 textures; 144 of them are the drawings
+  and frames), about 250 to 675 KB a set against Molten Core's 293 KB; only the worn set's textures are
+  loaded, and its animated layers mostly reuse a few small shared sprites (embers, sparks, glows). Magtheridon's
+  circle went from five cubes to four.
+- Looked at: every set's contact sheet (`tools/raidset_sheet.py`), the laps of the four flier sets frame by frame.
 
 ### For the developer to check in game
 - The reward box and the notice the first time a zone marked `raidSet` is cleared (after the engine merges).
