@@ -6,7 +6,7 @@
 -- stock, the waste and the four foundations on top at y 12, the columns from y 126), and a side board on the
 -- right (x 628): the mode, Easy / Classic / Hard, the clock and moves, New game / Undo / Hint / Finish, the
 -- Daily Deal, the Solitaire level and the card back with the Collection button.
--- Compact layout (the window's compact Casino is 888 x 770 for Solitaire, so the box is 870 x 672): the same
+-- Compact layout (the window's compact Casino is 888 x 778 for Solitaire, so the box is 870 x 680): the same
 -- cards in a card layer at 1.5 times their size, no side board, a status line and a row of big buttons at the
 -- bottom; New game opens a small chooser (Easy, Classic, Hard, Daily Deal).
 --
@@ -23,16 +23,19 @@ local floor, min, max, abs, sin, cos, pi, random = math.floor, math.min, math.ma
 local S = TCF.Sol
 
 local CART = TCF.ART_PATH .. "casino\\"
-local CW, FULL_H, COMPACT_H = 870, 456, 672
+local CW, FULL_H, COMPACT_H = 870, 456, 680
+local BAR_H = 98                  -- the compact button row (and the status line over it)
 TCF.SOL_BOX_H = { full = FULL_H, compact = COMPACT_H }
 local CARD_W, CARD_H = 72, 101
 local STOCK, WASTE = S.STOCK, S.WASTE
 
 -- the card layer's layout, in its own units (compact: the layer is scaled 1.5, so 13, 34 and 26 Casino units
--- are 26/3, 34/1.5 and 26/1.5 here)
+-- are 26/3, 34/1.5 and 26/1.5 here; it ends at the button row, 582 Casino units down). A column keeps its
+-- face-up step at minUp or more up to 10 cards; a longer one squeezes, never under 12, and always ends above
+-- the bottom (tools/tests/test_solitaire_ui.py tries every column a game can make)
 local LAYOUTS = {
   full = { scale = 1, w = 620, h = FULL_H, x0 = 24, step = 84, topY = 12, tabY = 126, bottom = 450, down = 9, up = 24, minUp = 17, fan = 18 },
-  compact = { scale = 1.5, w = 580, h = 448, x0 = 8, step = 82, topY = 4, tabY = 113, bottom = 372, down = 26 / 3, up = 34 / 1.5, minUp = 26 / 1.5, fan = 16 },
+  compact = { scale = 1.5, w = 580, h = 388, x0 = 8, step = 82, topY = 2, tabY = 108, bottom = 386, down = 26 / 3, up = 34 / 1.5, minUp = 26 / 1.5, fan = 16 },
 }
 TCF.SOL_LAYOUTS = LAYOUTS
 local DOUBLE_CLICK, DRAG_PX = 0.35, 5
@@ -314,17 +317,17 @@ function TCF.UI.CasinoSolitaire(box, win)
   end)
 
   ---------------------------------------------------------------- the compact controls
-  local bottom = CreateFrame("Frame", nil, box); bottom:SetSize(CW, 112); at(bottom, box, 0, COMPACT_H - 112); level(bottom, box, 20)
+  local bottom = CreateFrame("Frame", nil, box); bottom:SetSize(CW, BAR_H); at(bottom, box, 0, COMPACT_H - BAR_H); level(bottom, box, 20)
   local bottomBg = bottom:CreateTexture(nil, "BACKGROUND"); bottomBg:SetAllPoints(); bottomBg:SetColorTexture(0.03, 0.09, 0.06, 0.62)
-  local status = U.Text(bottom, "GameFontHighlightLarge", "", "CENTER"); at(status, bottom, CW / 2, 10, "TOP"); bigFont(status, 26)
+  local status = U.Text(bottom, "GameFontHighlightLarge", "", "CENTER"); at(status, bottom, CW / 2, 7, "TOP"); bigFont(status, 26)
   status:SetWidth(CW - 20)
   if status.SetWordWrap then status:SetWordWrap(false) end
   local cbtns = {}
   for i, a in ipairs({ { "new", "New game" }, { "undo", "Undo" }, { "hint", "Hint" }, { "finish", "Finish" }, { "daily", "Daily" }, { "coll", "Collection" } }) do
-    local b = U.Button(bottom, a[2], 136, 50, function()
+    local b = U.Button(bottom, a[2], 136, 48, function()
       if a[1] == "daily" then V:PlayDaily() elseif a[1] == "coll" then V:ShowCollection(true) else V:Action(a[1]) end
     end)
-    at(b, bottom, 6 + (i - 1) * 143, 54)
+    at(b, bottom, 6 + (i - 1) * 143, 44)
     bigButton(b, 22)
     cbtns[a[1]] = b
   end
@@ -917,7 +920,7 @@ function TCF.UI.CasinoSolitaire(box, win)
     if not l then V:StopBounce(); return end
     l.vy = l.vy + 1100 * e
     l.x, l.y = l.x + l.vx * e, l.y + l.vy * e
-    local floorY = lay.h - CARD_H - (V.mode == "compact" and 74 or 4)
+    local floorY = lay.h - CARD_H - 4
     if l.y > floorY then l.y = floorY; l.vy = -l.vy * 0.74 end
     setPos(l.c, l.x, l.y)
     b.trail = b.trail + 1
@@ -1391,7 +1394,7 @@ function TCF.UI.CasinoSolitaire(box, win)
     self.side:SetShown(mode == "full")
     self.bottom:SetShown(mode == "compact")
     self.cover:ClearAllPoints(); self.cover:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
-    if mode == "full" then self.cover:SetSize(624, FULL_H) else self.cover:SetSize(CW, COMPACT_H - 112) end
+    if mode == "full" then self.cover:SetSize(624, FULL_H) else self.cover:SetSize(CW, COMPACT_H - BAR_H) end
     self.coll:SetSize(CW - 16, h - 16)
     self.banner:ClearAllPoints(); self.banner:SetPoint("CENTER", box, "TOPLEFT", mode == "full" and 312 or CW / 2, -(mode == "full" and 196 or 270))
     if mode ~= "compact" then self.chooser:Hide() end

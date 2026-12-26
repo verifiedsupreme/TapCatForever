@@ -1050,11 +1050,11 @@ TCF.UI.Builders.casino = function(page, win)
       local err = U.Text(solBox, "GameFontRedSmall", "The Solitaire table could not be set up: " .. tostring(fn)); err:SetPoint("CENTER"); err:SetWidth(700)
     end
   end
-  -- the Casino's height: 554 with its sign, or (compact) 770 for Solitaire, which uses the room the compact page
+  -- the Casino's height: 554 with its sign, or (compact) 778 for Solitaire, which uses the room the compact page
   -- has under the other games (UI_Window.lua places it)
   function cv:Height(mode)
     mode = mode or self.placedMode
-    return (mode == "compact" and self.view == "solitaire") and 770 or 554
+    return (mode == "compact" and self.view == "solitaire") and 778 or 554
   end
   function cv:OnPlaced(mode)
     self.placedMode = mode

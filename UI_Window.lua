@@ -579,7 +579,7 @@ local function SetupLayout(win)
     cv:ClearAllPoints(); if sign then sign:ClearAllPoints() end
     if mode == "compact" then
       -- scaled to fit the width, in the middle of the page area. (2.0) A view can be taller than CASINO_H in
-      -- compact (cv:Height: the Casino's Solitaire is 770, using the room the page has under the others)
+      -- compact (cv:Height: the Casino's Solitaire is 778, using the room the page has under the others)
       local k = C.CW / CASINO_W
       local H = cv.Height and cv:Height(mode) or CASINO_H
       local top = -C.PAGE_Y + max(2, (PAGE_H * C.S - H * k) / 2)
