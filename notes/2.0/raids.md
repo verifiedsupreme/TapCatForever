@@ -409,8 +409,8 @@ The compact window scales the same 560 x 475 page, as the other views.
   7 hours." (the realm week, `TCF.QuestWeekKey`).
 - Classic's rows: Molten Core (Tier 1), Onyxia (Tier 2), Ruins of Ahn'Qiraj (Tier 2.5, review fix: it had none),
   Blackwing Lair (Tier 2), Temple of Ahn'Qiraj (Tier 2.5), Naxxramas (Tier 3); item level is the median of each
-  raid's epics (Onyxia has no gear in our data, so her row shows her enemies' level and "No weekly loot for your
-  cat here", and her kill isn't marked rolled: review fix, it said "0 of 1 left"). Zul'Gurub stays hidden.
+  raid's epics (Onyxia has no gear in our data, so her row shows her enemies' level and "No weekly loot here",
+  and her kill isn't marked rolled: review fix, it said "0 of 1 left"). Zul'Gurub stays hidden.
 
 **A raid** (click its row; the mockup `mock_detail.png`):
 - Title, "Fight here" (the next boss's stage, or a cleared raid's start; the cat starts fighting and the fight shows)

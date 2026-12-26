@@ -122,7 +122,7 @@ ck(byKey.kara.meta == "Tier 4, item level 100" and byKey.kara.barLabel == "12 / 
 local oc = U.RaidsOverview("PALADIN", "classic")
 ck(oc.rows[2].meta == "Tier 2, enemies level 67" and oc.rows[3].meta == "Tier 2.5, item level 72", "Classic's meta lines: " .. oc.rows[2].meta .. " / " .. oc.rows[3].meta)
 -- Onyxia has no gear: no weekly loot to promise, and her kill isn't counted as a roll
-ck(oc.rows[2].key == "ony" and oc.rows[2].status == "Cleared. No weekly loot for your cat here", "Onyxia: " .. oc.rows[2].status)
+ck(oc.rows[2].key == "ony" and oc.rows[2].status == "Cleared. No weekly loot here", "Onyxia: " .. oc.rows[2].status)
 local ok_ = T:RaidWeeklyRoll(T.TierByKey and select(2, T.TierByKey("ony")) or 0, { boss = 1, name = "Onyxia" })
 ck(not ok_ and not T:RaidWeeklyRolled(select(2, T.TierByKey("ony")), 1), "Onyxia's kill isn't marked rolled")
 local od = U.RaidDetail("PALADIN", "ony")

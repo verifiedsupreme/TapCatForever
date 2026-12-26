@@ -234,7 +234,7 @@ TCF.UI.RaidState = function(r, class) return raidState(TCF, r, class or TCF.db.c
 -- the row's status line and its look: text, kind ("done", "here", "open", "lock")
 local function rowStatus(s)
   if not s.open then return "Opens after " .. (s.gate or "the raid before it"), "lock" end
-  local weekly = s.lootTotal > 0 and string.format("Weekly loot: %d of %d left", s.left, s.lootTotal) or "No weekly loot for your cat here"
+  local weekly = s.lootTotal > 0 and string.format("Weekly loot: %d of %d left", s.left, s.lootTotal) or "No weekly loot here"
   if s.done then return "Cleared. " .. weekly, s.here and "here" or "done" end
   local nextName = s.next and TCF.UI.RaidBossShort(s.next.name) or ""
   if s.here then return "Your cat is here. Next: " .. nextName, "here" end
@@ -524,6 +524,7 @@ TCF.UI.Builders.raids = function(page, win)
     b.sel = b:CreateTexture(nil, "OVERLAY")
     b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); b.sel:SetBlendMode("ADD")
     b.sel:SetPoint("TOPLEFT", 2, -2); b.sel:SetPoint("BOTTOMRIGHT", -2, 2)
+    b.sel:SetAlpha(0.45)   -- (a softer glow keeps its gold name readable)
     b.sel:Hide()
     b.mark = b:CreateTexture(nil, "OVERLAY")
     b.mark:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
