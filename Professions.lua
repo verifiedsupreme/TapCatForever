@@ -54,6 +54,7 @@
 --   Hand tool (Pickaxe / Skinning Knife / Shears), one per family
 --     TCF:GatherClick(prof, i)     one hand click; sets TCF.lastMineGold, TCF.lastMineOre, TCF.lastMineMat
 --     TCF:ToolLevel(prof)  TCF:ToolMult(prof, lvl)  TCF:ToolCost(prof, lvl)  TCF:ToolCooldown(prof, lvl)
+--     TCF:HandCooldown(prof)  the real click cooldown (1.9.3: the tool's, shorter with a glint combo)
 --     TCF:ToolReadyIn(prof)  TCF:ToolCycleShare(prof, i)  TCF:ToolGold(prof, i)  TCF:ToolRolls(prof, lvl)
 --     TCF:ToolName(prof, lvl)  ("Iron Skinning Knife (Lv 23)")   TCF:UpgradeTool(prof)
 --     TCF:ToolUpgrade(prof) -> level, cost: the next upgrade, up to the next level that adds something
@@ -981,6 +982,13 @@ function TCF:UpgradeSpeed(prof)
   return true
 end
 function TCF:ClicksPerSecond(prof, lvl, speedLvl) return 1 / self:ToolCooldown(prof, lvl, speedLvl) end
+-- (1.9.3) the cooldown a click by hand really has now: the tool's, shortened by a glint combo
+-- (Workshop.lua TCF:GlintSpeedMult, 3% a point up to 8 points). Only GatherClick uses it.
+function TCF:HandCooldown(prof)
+  local f = famOf(self, prof)
+  return self:ToolCooldown(f) / (self.GlintSpeedMult and self:GlintSpeedMult(f) or 1)
+end
+function TCF:HandClicksPerSecond(prof) return 1 / self:HandCooldown(prof) end
 function TCF:ToolReadyIn(prof)
   self.toolNext = self.toolNext or {}
   return max(0, (self.toolNext[famOf(self, prof)] or 0) - GetTime())
@@ -1062,7 +1070,7 @@ function TCF:GatherClick(prof, i)
   if not op then return false end
   if i > 1 and s.ops[f][i].n < 1 then return false end
   if self:ToolReadyIn(f) > 0 then return false end
-  self.toolNext[f] = GetTime() + self:ToolCooldown(f)
+  self.toolNext[f] = GetTime() + self:HandCooldown(f)   -- (1.9.3) a glint combo makes it a bit shorter
   -- (1.7.13) base: the click's gold before Renown. The extras below are worked out from it, so Renown
   -- counts once (it counted twice on boosted clicks before: income grew with Renown squared)
   local base = self:ToolGold(f, i)
