@@ -374,7 +374,7 @@ function TCF:ExpeditionsTick(atLogin)
         local result = won and "a success" or "it failed"
         -- on the card (at login, or after a long while with the window closed); a notice while you play
         if sent then
-          -- (nothing to claim: its button opens the page)
+          -- (nothing to claim: no Claim, so Collect and the card's grey line leave it alone)
           card(self, { title = row.title, icon = row.icon, open = row.open, button = "Open" },
             string.format("%s came home (%s) and set out again.", name, result), "again")
         else

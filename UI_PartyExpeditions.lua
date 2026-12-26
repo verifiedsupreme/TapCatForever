@@ -261,7 +261,7 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
       local busyG = g and TCF:GroupExpBusy(b.class)
       b.tex:SetDesaturated((away or busyG) and true or false)
       b.sel:SetShown(chosen[b.class] and true or false)
-      b.power:SetText(away and "|cffff9933away|r" or busyG and "|cff66bbffparty|r" or tostring(TCF:CombatStats(b.class).power))
+      b.power:SetText(away and "|cffff9933away|r" or busyG and "|cff66bbffparty|r" or TCF.Commas(TCF:CombatStats(b.class).power))
     end
     -- place, length, difficulty
     local p = places[ch.place]

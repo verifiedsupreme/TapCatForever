@@ -11,7 +11,7 @@ local function short(n)
   n = floor(n + 0.5)
   if n >= 1e6 then return string.format("%.1fM", n / 1e6) end
   if n >= 1e4 then return string.format("%.1fK", n / 1e3) end
-  return tostring(n)
+  return TCF.Commas(n)   -- (1.9.2 review: 2,458, not 2458)
 end
 
 ------------------------------------------------ enemy models: measure each one and fit it on screen

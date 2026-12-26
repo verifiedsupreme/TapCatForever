@@ -281,7 +281,7 @@ TCF.UI.Builders.expeditions = function(page, win)
       local away = TCF:IsOnExpedition(b.class)
       b.tex:SetDesaturated(away and true or false)
       b.sel:SetShown(win.party[b.class] and true or false)
-      b.power:SetText(away and "|cffff9933away|r" or tostring(TCF:CombatStats(b.class).power))
+      b.power:SetText(away and "|cffff9933away|r" or TCF.Commas(TCF:CombatStats(b.class).power))
       if win.party[b.class] then n = n + 1; members[#members + 1] = b.class end
     end
     local power = n > 0 and TCF:PartyPower(members) or 0
@@ -290,7 +290,7 @@ TCF.UI.Builders.expeditions = function(page, win)
     prov:Refresh()
     for _, r in ipairs(rows) do
       local e = r.exp
-      r.info:SetText(string.format("|cffaaaaaa%s   rec. power %d|r", TCF.FormatDuration(e.dur), e.rec))
+      r.info:SetText(string.format("|cffaaaaaa%s   rec. power %s|r", TCF.FormatDuration(e.dur), TCF.Commas(e.rec)))   -- (1.9.2 review: with commas)
       if n == 3 then
         local c, kit = TCF:ProvisionSoloChance(e, members, TCF:ExpeditionChance(power, e.rec))
         local col = c >= 0.8 and "|cff20ff20" or c >= 0.5 and "|cffffd100" or "|cffff5050"
