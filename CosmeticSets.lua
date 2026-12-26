@@ -38,6 +38,7 @@ TCF.COSMETIC_SETS = TCF.COSMETIC_SETS or {}
 TCF.COSMETIC_SET_BY_KEY = TCF.COSMETIC_SET_BY_KEY or {}
 TCF.BOSS_COSMETICS = TCF.BOSS_COSMETICS or {}   -- Adventure boss name -> { item id, ... }
 TCF.VEC_ANIM = TCF.VEC_ANIM or {}
+TCF.RAID_SET_BY_RAID = TCF.RAID_SET_BY_RAID or {}   -- (2.0) raid key ("kara") -> its raid set
 
 -- what the Compendium calls each slot in a set line
 local PIECE_WORD = { head = "helm", shoulder = "shoulders", chest = "chest", back = "cape", main = "weapon", off = "off hand", effect = "aura" }
@@ -70,6 +71,10 @@ function TCF.AddCosmeticSet(def)
   -- Adventure zone, so its pieces never drop in Adventure; it is given whole only for killing that raid's
   -- last boss in WoW (RealDungeons.lua, the same last-boss check as the dungeons)
   if def.realRaid then def.zone = nil; def.realDungeon = def.realRaid end
+  -- (2.0) a raid set (the Burning Crusade raids): advRaid is the raid's key ("kara"); no Adventure zone of
+  -- its own (a big raid is several wings), no drops: each cat gets the whole set once, on its first clear of
+  -- the raid's last boss in Adventure (TCF:GrantRaidSet below)
+  if def.advRaid then def.zone = nil; def.realDungeon = nil; TCF.RAID_SET_BY_RAID[def.advRaid] = def end
   def.items = {}
   for _, p in ipairs(def.pieces) do
     assert(not TCF.ITEMS[p.id], "duplicate item " .. p.id)
@@ -79,7 +84,8 @@ function TCF.AddCosmeticSet(def)
       chestSet = def.chest,   -- (1.7.12) a chest set's piece: chests drop it (Core.lua TCF:RollItem)
       faireSet = def.faire,   -- (1.8.0) a Faire set's piece: Sayge's Darkmoon Deck gives it (FaireContent.lua)
       arts = p.arts,          -- (1.8.0) a tap effect with more than one sprite (CatVector.lua picks one per burst)
-      realDungeon = def.realDungeon }   -- (1.7.12) given for finishing that real dungeon
+      realDungeon = def.realDungeon,   -- (1.7.12) given for finishing that real dungeon
+      raidSet = def.advRaid }          -- (2.0) given whole for clearing that raid in Adventure
     -- bossName, not boss: gear items use it.boss as a number (an index into a tier's bosses)
     it.price = TCF.RARITY[it.rarity].price
     if p.slot == "effect" then
@@ -89,7 +95,7 @@ function TCF.AddCosmeticSet(def)
     TCF.ITEMS[it.id] = it
     TCF.ITEM_LIST[#TCF.ITEM_LIST + 1] = it
     if p.anim then TCF.VEC_ANIM[p.art] = p.anim end
-    if p.boss and not def.realDungeon then
+    if p.boss and not def.realDungeon and not def.advRaid then
       local list = TCF.BOSS_COSMETICS[p.boss] or {}
       TCF.BOSS_COSMETICS[p.boss] = list
       list[#list + 1] = it.id
@@ -122,6 +128,16 @@ function TCF:CosmeticSetProgress(key)
   return n, #def.items
 end
 
+-- the set's pieces by name, the ones this cat owns in green
+local function setWords(self, def)
+  local words = {}
+  for _, p in ipairs(def.items) do
+    local got = self.db and self.db.owned[p.id]
+    words[#words + 1] = (got and "|cff40ff40" or "") .. p.word .. (got and "|r" or "")
+  end
+  return table.concat(words, ", ")
+end
+
 -- how-to-get lines for a set piece (Compendium and tooltips):
 --   Adventure: Ragnaros in Molten Core always drops it until you own it
 --   Molten Core set (2/6), cosmetic only: helm from Ragnaros, shoulders from Golemagg the Incinerator, ...
@@ -148,6 +164,13 @@ function TCF:CosmeticSetLines(it)
       words[#words + 1] = (self.db and self.db.owned[p.id] and "|cff40ff40" or "") .. p.word .. (self.db and self.db.owned[p.id] and "|r" or "")
     end
     out[2] = string.format("%s set (%d/%d), cosmetic only: %s", def.name, have, total, table.concat(words, ", "))
+    return out
+  end
+  if def.advRaid then
+    -- (2.0) a raid set: the whole set at once, for each cat's first clear of the raid in Adventure
+    local have, total = self:CosmeticSetProgress(def.key)
+    out[1] = string.format("Clear %s in Adventure: each cat gets the whole set on its first clear", def.raidName or def.name)
+    out[2] = string.format("%s set (%d/%d), cosmetic only: %s", def.name, have, total, setWords(self, def))
     return out
   end
   if def.chest then
@@ -183,4 +206,99 @@ function TCF:CosmeticSetLines(it)
   end
   out[#out + 1] = string.format("%s set (%d/%d), cosmetic only: %s", def.name, have, total, table.concat(parts, ", "))
   return out
+end
+
+---------------------------------------------------------------- raid sets (2.0)
+-- TCF:GrantRaidSet(key): the raid's cosmetic set for the cat you're playing, given whole the first time this
+-- cat clears that raid's last boss in Adventure. key is the raid's key ("kara", def.advRaid) or the set's own
+-- key. The raid data calls it (Adventure.lua: a zone with raidSet = the raid's key, the one holding its last
+-- boss). Once per cat: each class cat keeps a note in classData[class].raidSets, so a later clear, or a piece
+-- the cat no longer wears, never gives it again; its pieces also go in the cat's kept set pieces (setKeep,
+-- Core.lua TCF:InitOwned) so an older version can't take them away. Returns the pieces given (a list) or false.
+-- opts.quiet: no reward box (a test or a batch of grants), the chat line and notice still show.
+function TCF:RaidSetFor(key)
+  local def = TCF.RAID_SET_BY_RAID[key]
+  if not def then
+    local d = TCF.COSMETIC_SET_BY_KEY[key]
+    if d and d.advRaid then def = d end
+  end
+  return def
+end
+
+function TCF:GrantRaidSet(key, opts)
+  local def = self:RaidSetFor(key)
+  if not (def and self.db) then return false end
+  local cd = self.db.classData and self.db.classData[self:OwnerClass()]
+  if type(cd) ~= "table" then return false end
+  if type(cd.raidSets) ~= "table" then cd.raidSets = {} end
+  if cd.raidSets[def.advRaid] then return false end
+  cd.raidSets[def.advRaid] = time and time() or 1
+  if type(cd.setKeep) ~= "table" then cd.setKeep = {} end
+  local reason = "Cleared " .. (def.raidName or def.name) .. " in Adventure"
+  local got = {}
+  for _, it in ipairs(def.items) do
+    if not self.db.owned[it.id] then
+      self.db.owned[it.id] = 1
+      if self.NoteItemSource then self:NoteItemSource(it.id, reason) end
+      got[#got + 1] = it
+    end
+    cd.setKeep[it.id] = true
+  end
+  if #got == 0 then return false end
+  local names = {}
+  for _, it in ipairs(got) do names[#names + 1] = TCF.ItemLink and TCF.ItemLink(it) or it.name end
+  self:Print(string.format("You cleared %s: %s", def.raidName or def.name, table.concat(names, ", ")), true)
+  -- the big-moment notice over the cat (BossEffects.lua), the set's showpiece behind it
+  local show
+  for _, it in ipairs(def.items) do if it.slot == "effect" then show = it end end
+  if self.ShowEffectNotice and show then
+    self:ShowEffectNotice({ name = "the " .. def.name .. " set", art = show.art, c1 = { 1, 1, 1 }, fxAnim = show.fxAnim })
+  end
+  if self.PlaySound then self:PlaySound("ach") end
+  if self.cat and self.cat.SetFaceFor then self.cat:SetFaceFor("sparkle", 3) end
+  if self.MarkDirty then self:MarkDirty() end
+  if self.RefreshAll then self:RefreshAll() end
+  if not (opts and opts.quiet) and self.ShowDungeonReward then
+    local raid = def.raidName or def.name
+    local f = self:ShowDungeonReward({ key = def.advRaid, name = raid, raid = true }, def, got, {})
+    if f then
+      f.title:SetText("You cleared " .. raid)
+      f.note:SetText(string.format("The %s set is cosmetic only. Clear %s in Adventure with another cat to give that cat the set too.", def.name, raid))
+    end
+  end
+  return got
+end
+
+-- test mode (TestTools.lua): each raid set as if this cat had just cleared its raid, and taking them away again
+if TCF.RegisterTestBoost then
+  TCF.RegisterTestBoost("Raid sets", "raidsetall", "Raid sets: every one, as if this cat cleared each raid", function(self)
+    local n = 0
+    for _, def in ipairs(TCF.COSMETIC_SETS) do
+      if def.advRaid and self:GrantRaidSet(def.advRaid, { quiet = true }) then n = n + 1 end
+    end
+    return n > 0
+  end, { all = true })
+  TCF.RegisterTestBoost("Raid sets", "raidsetone", "Raid sets: the next one this cat doesn't have, with the reward box", function(self)
+    for _, def in ipairs(TCF.COSMETIC_SETS) do
+      if def.advRaid and self:GrantRaidSet(def.advRaid) then return true end
+    end
+    return false
+  end)
+  TCF.RegisterTestBoost("Raid sets", "raidsetclear", "Raid sets: take them all away from this cat", function(self)
+    local cd = self.db.classData[self:OwnerClass()]
+    if type(cd) ~= "table" then return false end
+    local keep = type(cd.setKeep) == "table" and cd.setKeep
+    local src = type(cd.itemSources) == "table" and cd.itemSources
+    for _, def in ipairs(TCF.COSMETIC_SETS) do
+      if def.advRaid then
+        for _, it in ipairs(def.items) do
+          if self.IsEquipped and self:IsEquipped(it) and self.Unequip then self:Unequip(it.slot) end
+          self.db.owned[it.id] = nil
+          if keep then keep[it.id] = nil end
+          if src then src[it.id] = nil end
+        end
+      end
+    end
+    cd.raidSets = {}
+  end)
 end

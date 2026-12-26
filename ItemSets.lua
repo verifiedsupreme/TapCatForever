@@ -257,6 +257,7 @@ function TCF.CosmeticSetTag(def)
   end
   if def.chest then return "Chests" end   -- (1.7.12)
   if def.faire then return "Faire" end   -- (1.8.0) the Darkmoon Carnival set (FaireContent.lua)
+  if def.advRaid then return def.short or def.raidName or "" end   -- (2.0) a raid set: the raid, cleared in Adventure
   local z = TCF.TIER_SHORT and TCF.TIER_SHORT[def.zone] or def.zone or ""
   -- (1.8.x) a WoW: Forever dungeon's set (RealDungeons.lua)
   local fd = def.foreverDungeon and TCF.FOREVER_DUNGEON_BY_KEY and TCF.FOREVER_DUNGEON_BY_KEY[def.foreverDungeon]
@@ -286,6 +287,10 @@ function TCF:CosmeticSetTooltip(tt, def)
     -- (1.8.0) the Darkmoon Carnival set: Sayge's Darkmoon Deck and Lhara's Curios (FaireContent.lua)
     for _, l in ipairs(self.FaireSetSourceLines and self:FaireSetSourceLines(def) or {}) do tt:AddLine(l .. ".", 0.6, 0.8, 1, true) end
     if def.title then tt:AddLine("The whole set gives the title " .. def.title .. ".", 0.6, 0.8, 1, true) end
+  elseif def.advRaid then
+    -- (2.0) a raid set (CosmeticSets.lua TCF:GrantRaidSet)
+    tt:AddLine(string.format("Clear %s in Adventure and the whole set is yours at once. Each cat earns its own with its first clear.",
+      def.raidName or def.name), 0.6, 0.8, 1, true)
   elseif def.realDungeon then
     local zone
     for _, t in ipairs(TCF.TIERS or {}) do if t.key == def.zone then zone = t.name end end
@@ -525,7 +530,7 @@ function TCF:RefreshCompendiumSets(f, ctx)
       local def, q = e.set, 1
       for _, it in ipairs(def.items) do q = max(q, it.rarity or 1) end
       r.set, r.cos = def, true
-      r.name:SetText(string.format("|c%s%s|r  |cff999999%s|r", TCF.RARITY[q].hex, def.name, def.prof and "Crafted" or def.realRaid and "Real raid" or def.realDungeon and "Real dungeon" or "Cosmetic"))
+      r.name:SetText(string.format("|c%s%s|r  |cff999999%s|r", TCF.RARITY[q].hex, def.name, def.prof and "Crafted" or def.advRaid and "Raid" or def.realRaid and "Real raid" or def.realDungeon and "Real dungeon" or "Cosmetic"))
       r.tag:SetText(TCF.CosmeticSetTag(def))
       r.num:SetText(string.format("%s%d / %d|r", e.have >= e.total and "|cff20ff20" or "|cffffffff", e.have, e.total))
       r:Show()

@@ -73,6 +73,14 @@ Sets\AlcazMasquerade.lua
 Sets\BlackmawHold.lua
 Sets\ShapersTerrace.lua
 Sets\OnyxiasBrood.lua
+Sets\Karazhan.lua
+Sets\GruulsLair.lua
+Sets\MagtheridonsLair.lua
+Sets\SerpentshrineCavern.lua
+Sets\TempestKeep.lua
+Sets\MountHyjal.lua
+Sets\BlackTemple.lua
+Sets\SunwellPlateau.lua
 Abilities.lua
 SpellKitData.lua
 CustomGear.lua

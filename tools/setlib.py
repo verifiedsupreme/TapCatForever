@@ -84,6 +84,8 @@ def build(SET, out=None, work=None):
     out=DIR writes DIR/v/*.tga, DIR/<art>.tga and DIR/<Lua>.lua instead. Returns the Lua file path."""
     assert not (SET.get("zone") and SET.get("foreverDungeon")), "a set has a zone (Adventure) or a foreverDungeon, not both"
     assert not (SET.get("realRaid") and (SET.get("zone") or SET.get("foreverDungeon"))), "a realRaid set has no zone or foreverDungeon"
+    assert not (SET.get("advRaid") and (SET.get("zone") or SET.get("foreverDungeon") or SET.get("realRaid"))), "an advRaid set has no zone, foreverDungeon or realRaid"
+    assert not SET.get("advRaid") or SET.get("raidName"), "an advRaid set names its raid (raidName)"
     art_dir = os.path.join(out, "v") if out else os.path.join(ROOT, "Art", "v")
     pix_dir = out if out else os.path.join(ROOT, "Art")
     lua_dir = out if out else os.path.join(ROOT, "Sets")
@@ -152,7 +154,10 @@ def build(SET, out=None, work=None):
         # RealDungeons.lua) instead of zone; given whole for finishing that dungeon, pieces name its real bosses
         # (1.9.0) a real raid boss's set: realRaid (an Adventure raid tier key, "ony") instead of zone; given
         # whole only for killing that raid's last boss in WoW, never from Adventure (CosmeticSets.lua)
-        for k in ("prof", "spec", "title", "chest", "faire", "foreverDungeon", "realRaid"):
+        # (2.0) a raid set: advRaid (the raid's key, "kara"), raidName ("Karazhan"), short (the Item Sets tag) and
+        # raidBosses (the raid's bosses, as the Dungeon Journal names them: each piece names one, flavour only)
+        # instead of zone; given whole on each cat's first clear of that raid in Adventure (TCF:GrantRaidSet)
+        for k in ("prof", "spec", "title", "chest", "faire", "foreverDungeon", "realRaid", "advRaid", "raidName", "short", "raidBosses"):
             if SET.get(k): body[k] = SET[k]
         f.write("TCF.AddCosmeticSet(%s)\n" % lua(body))
     print("set %s: %d pieces, %d textures -> %s" % (SET["key"], len(pieces), len(vec), path))

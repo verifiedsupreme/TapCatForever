@@ -35,6 +35,8 @@ def check(seed, load_addon):
           elseif it.realDungeon and T.FOREVER_DUNGEON_BY_KEY[it.realDungeon] then nForever = nForever + 1; ck(type(it.bossName) == "string", it.id .. ": bossName")
           -- (1.9.0) a real raid boss's set (Onyxia's Brood) names that boss, counted on its own too
           elseif T.COSMETIC_SET_BY_KEY[it.set] and T.COSMETIC_SET_BY_KEY[it.set].realRaid then nRaid = nRaid + 1; ck(type(it.bossName) == "string", it.id .. ": bossName")
+          -- (2.0) a Burning Crusade raid set (advRaid) names its raid's bosses as flavour, counted on its own (test_raid_sets.py)
+          elseif it.raidSet then ck(type(it.bossName) == "string", it.id .. ": bossName")
           else nSet = nSet + 1; ck(type(it.bossName) == "string", it.id .. ": bossName") end
           local ok = pcall(function() return it.boss and it.boss > 0 end)
           ck(ok, it.id .. ": comparing it.boss does not error")

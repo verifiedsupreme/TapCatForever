@@ -710,6 +710,7 @@ function TCF:CreateCompendium()
     c:Hide()
     cells[i] = c
   end
+  f.cells = cells   -- (2.0) the item grid's cells, for the tests (tools/tests/test_raid_sets.py)
 
   -- gear view: zone list, section list (bosses or level bands), gear grid
   local gearView = CreateFrame("Frame", nil, f)

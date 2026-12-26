@@ -514,6 +514,9 @@ function TCF:AdvMobKilled(m)
     if self.AdvBossCosmetics then self:AdvBossCosmetics(m) end
     -- back effects some late final bosses unlock (BossEffects.lua: a short notice over the cat)
     if self.AdvBossEffect then self:AdvBossEffect(m) end
+    -- (2.0) a raid's cosmetic set: this cat's first clear of the raid's last boss (CosmeticSets.lua). The raid
+    -- data marks the zone holding that boss with raidSet = the raid's key ("kara")
+    if m.final and first and t.raidSet and self.GrantRaidSet then self:GrantRaidSet(t.raidSet) end
     if m.final and first then
       local coins = self:AdvClearCoins(adv.tier)
       self.db.zonesCleared = self.db.zonesCleared or {}   -- account-wide: the first cat to clear it gets the full bonus

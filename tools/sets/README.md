@@ -190,3 +190,19 @@ with a chat line ("You defeated Onyxia: ...") and the notice over the cat. Playe
 Onyxia in Onyxia's Lair with TapCatForever on to get the whole set at once"; the Item Sets list tags it
 "WoW: Onyxia". Test mode's Boosts page has "Onyxia's Brood: a real Onyxia kill" and "... take the set
 away". `tools/tests/test_onyxia_set.py` checks it (it is not in `test_art_sets.py`'s `SETS` table).
+
+## A raid set (2.0, the Burning Crusade raids)
+`karazhan.py`, `gruuls_lair.py`, `magtheridons_lair.py`, `serpentshrine_cavern.py`, `tempest_keep.py`,
+`mount_hyjal.py`, `black_temple.py` and `sunwell_plateau.py`: one set per raid, given whole the first time each
+cat clears that raid's last boss in Adventure (`CosmeticSets.lua TCF:GrantRaidSet`; a zone marked
+`raidSet = "<raid key>"` in `TCF.TIERS` calls it from `Adventure.lua`). What changes in `SET`:
+- No `zone`. Put `"advRaid": "<raid key>"`, `"raidName"` (the raid as players read it: "Clear Karazhan in
+  Adventure"), `"short"` (the Item Sets tag) and `"raidBosses"` (the raid's bosses, Dungeon Journal names).
+  `tools/setlib.py` refuses `advRaid` with a `zone`, `foreverDungeon` or `realRaid`.
+- 5 or 6 pieces (a helm and an aura at least), each naming one of `raidBosses` (flavour only), the helm the last
+  boss. At least one big animated showpiece: an `orbit` of fliers (books, cubes, a phoenix, a dragon) or a
+  flipbook of 3 or 4 frames (wings, a swinging fist).
+- Shared drawing helpers are in `tools/raidsetlib.py` (outside this folder: every file here is one set).
+- `python3 tools/raidset_sheet.py tools/sets/<set>.py <out>` draws a contact sheet: the showpiece's lap frame by
+  frame, every class's fur, small cats, animations off, each piece alone.
+- `tools/tests/test_raid_sets.py` checks them (not `test_art_sets.py`'s `SETS` table).
