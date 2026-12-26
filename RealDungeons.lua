@@ -625,13 +625,15 @@ if TCF.RegisterTestBoost then
   TCF.RegisterTestBoost("Real dungeons", "onyxiaclear", "Onyxia's Brood: take the set away", function(self)
     local def = TCF.COSMETIC_SET_BY_KEY and TCF.COSMETIC_SET_BY_KEY.onyxia
     if not def then return false end
-    -- (1.9.2) and from the cat's kept set pieces, or the next login would give it back (Core.lua)
+    -- (1.9.2) and from the cat's kept set pieces and its records of them, or the next login would give it back (Core.lua)
     local cd = self.db.classData[self:OwnerClass()]
     local keep = type(cd) == "table" and type(cd.setKeep) == "table" and cd.setKeep
+    local src = type(cd) == "table" and type(cd.itemSources) == "table" and cd.itemSources
     for _, it in ipairs(def.items) do
       if self.IsEquipped and self:IsEquipped(it) and self.Unequip then self:Unequip(it.slot) end
       self.db.owned[it.id] = nil
       if keep then keep[it.id] = nil end
+      if src then src[it.id] = nil end
     end
   end)
 end

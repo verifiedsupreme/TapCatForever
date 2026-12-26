@@ -10,7 +10,8 @@
 #     another wing's last boss give nothing
 #   - every set's place is matched by map ID and by name, one set per place
 #   - old saves: one from before setKeep, ids this version doesn't know stay, a save an older version
-#     stripped of its sets gets them back quietly at login
+#     stripped of its sets gets them back quietly at login (from setKeep, or from the cat's itemSources
+#     records when the sets were lost before setKeep existed)
 #   - a clear that gives only the companion shows only the companion: no set preview, no Wear the set
 #   - the onyxiaclear test boost takes the set away for good
 import os, sys
@@ -361,6 +362,32 @@ def check(seed, load_addon):
       end
       ck(not box(), "no reward box at login")
     ''', "a save an older version opened")
+
+    # a save an older version stripped before setKeep existed (1.9.1 and older): the cat's own records of
+    # where its cosmetics came from (itemSources, never removed) bring the sets back; a cat with no record
+    # of a set doesn't get it
+    strip2 = boot(load_addon, seed, "Ann", "MAGE", save(P))
+    strip2.execute(r'''
+      for cl, cd in pairs(TapCatForeverDB.cats.classData) do
+        if type(cd) == "table" and type(cd.owned) == "table" then
+          cd.setKeep = nil
+          for id in pairs(cd.owned) do if T.ITEMS[id] and T.ITEMS[id].realDungeon then cd.owned[id] = nil end end
+        end
+      end
+      -- the Warrior never had a record of the Deadmines set (as if it never got it)
+      local w = TapCatForeverDB.cats.classData.WARRIOR
+      for _, x in ipairs(_P) do if x.key == "dm" then for _, it in ipairs(x.set.items) do w.itemSources[it.id] = nil end end end
+    ''')
+    Q2 = boot(load_addon, seed, "Ann", "MAGE", save(strip2))
+    run(Q2, r'''
+      for _, s in ipairs(_shown) do ck(not s:find(" set", 1, true), "nothing on screen at login: " .. s) end
+      ck(not box(), "no reward box at login")
+      for _, p in ipairs(_P) do
+        ck(owns(p, "MAGE"), "back at login from the records: " .. p.key)
+        ck(owns(p, "WARRIOR") == (p.key ~= "dm"), "the Warrior's sets from its records: " .. p.key)
+        ck(not clearBoss(p) and _gave == 0, "no box after an older version: " .. p.key)
+      end
+    ''', "a save an older version stripped before setKeep")
 
     # 8. the onyxiaclear test boost takes the set away for good (not back at the next login)
     run(Q, r'''

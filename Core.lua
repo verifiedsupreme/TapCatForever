@@ -453,6 +453,14 @@ function TCF:InitOwned(char)
       local it = TCF.ITEMS[id]
       if it and it.realDungeon then keep[id] = true end
     end
+    -- the cat's own records of where its cosmetics came from (ItemSources.lua) are never removed, not
+    -- even by an older version, so a set piece it was given and then lost before setKeep existed comes back too
+    if type(cd.itemSources) == "table" then
+      for id, rec in pairs(cd.itemSources) do
+        local it = type(id) == "string" and type(rec) == "table" and TCF.ITEMS[id]
+        if it and it.realDungeon then keep[id] = true end
+      end
+    end
     for id in pairs(keep) do
       if type(id) == "string" and not o[id] then o[id] = 1 end
     end
