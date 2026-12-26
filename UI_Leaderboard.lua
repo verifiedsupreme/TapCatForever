@@ -52,7 +52,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
   local shared = Para(intro, "What is shared", "Your character's name and realm, your cat's class and cat level, the level of each of your " ..
     "class cats, your total taps, achievements earned, Adventure zones cleared, Trade Gold earned, your best profession " ..
     "skills, your Monument tier, best Renown, Masterworks crafted, best guild rank, profession sets finished, the deepest row " ..
-    "in your mine, blocks dug in your mine, your Darkmoon Faire Collector Level and the addon version. Nothing else.")
+    "in your mine, blocks dug in your mine, your Darkmoon Faire Collector Level, your Solitaire level, wins and Daily Deal time, and the addon version. Nothing else.")
   local who = Para(shared, "Who sees it", "Only TapCatForever players on your realm who joined too. Your cat is shared with them when " ..
       "you are in a party, raid or guild together, through the addon (the same way party cats work): no internet, and " ..
       "nothing shows in your chat. They pass on the players they know, so the board grows as you group up. " ..
@@ -160,8 +160,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
           ("The best " .. pb[2] .. " skill of any of a player's cats."), 1, 1, 1, true)
       end)
     b.board = pb[1]
-    -- (1.9.0) twelve boards, (1.9.1) thirteen: a little closer together, so the heading beside them still fits
-    b:SetSize(24, 24); b:ClearAllPoints(); b:SetPoint("TOPLEFT", 16 + (i - 1) * 26, -71)
+    -- (1.9.0) twelve boards, (1.9.1) thirteen, (2.0) fifteen: a little closer together, so the heading beside them still fits
+    b:SetSize(22, 22); b:ClearAllPoints(); b:SetPoint("TOPLEFT", 16 + (i - 1) * 24, -72)
     page.profBtns[i] = b
   end
 
@@ -231,7 +231,9 @@ TCF.UI.Builders.leaderboard = function(page, win)
   local function cellText(e, field, sec, sub, st)
     if field == "rank" then return e.rank
     elseif field == "name" then return (TCF.LeaderboardDisplayName(e.n):gsub("|", "||")) .. (e.self and " (you)" or "")
-    elseif field == "t" then return TCF.Commas(e.t)
+    elseif field == "t" then
+      if sec == "prof" and sub == "soldaily" then return TCF.Commas(e.moves or 0) end   -- (2.0) the Daily Deal: moves
+      return TCF.Commas(e.t)
     elseif field == "val" then
       if sec == "prof" and sub == "gold" then return TCF.FormatBig(e.val) end
       if sec == "prof" and sub == "renown" then return TCF.Commas(e.val) end
@@ -239,6 +241,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
       if sec == "prof" and sub == "minedeep" then return "Row " .. TCF.Commas(e.val) end   -- (1.9.0) the mine
       if sec == "prof" and sub == "mineblocks" then return TCF.Commas(e.val) end
       if sec == "prof" and sub == "collector" then return TCF.Commas(e.val) end   -- (1.9.1) the Faire
+      if sec == "prof" and sub == "soldaily" then return TCF.SolClock(e.val) end   -- (2.0) Solitaire
+      if sec == "prof" and sub == "sollevel" then return "Level " .. e.val end
       return e.val
     elseif field == "playing" then
       local cl = TCF.CLASS_BY_KEY[e.c]
@@ -258,6 +262,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
     tycoon = " Tycoons ranks the Monument every player's cats build together. Players on an older version of the addon don't show here.",
     mine = " The mine boards count all of a player's cats in their own mine. Players on an older version of the addon don't show here.",
     collector = " Collector Level is the levels of a player's four Darkmoon decks added up. Players on an older version of the addon don't show here.",
+    sol = " Solitaire comes from the Casino. The Daily Deal board shows today's deal: each player's first try, fastest first. Players on an older version of the addon don't show here.",
   }
 
   -- 1.5.3.3: any error while drawing shows on the page (and once in chat) instead of an empty board
@@ -314,7 +319,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
       subLabel:SetPoint("TOPLEFT", 16 + #page.classBtns * 30 + 6, -76)
       subLabel:SetText(hex(cl.color) .. cl.name .. "|r cats by cat level")
     elseif sec == "prof" then
-      subLabel:SetPoint("TOPLEFT", 16 + #page.profBtns * 26 + 6, -76)
+      subLabel:SetPoint("TOPLEFT", 16 + #page.profBtns * 24 + 6, -76)
       subLabel:SetText(pbHead or "")
     else
       subLabel:SetPoint("TOPLEFT", 16, -76)
@@ -331,7 +336,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
       h.sortKey = c and sec == "taps" and c[4] or nil
       if c then
         local title = c[1]
-        if c[5] == "val" and sec == "prof" then title = win.lbProf == "gold" and "Trade Gold" or win.lbProf == "tycoon" and "Monument" or (pbName or "Skill") end
+        if c[5] == "val" and sec == "prof" then title = win.lbProf == "gold" and "Trade Gold" or win.lbProf == "tycoon" and "Monument" or win.lbProf == "soldaily" and "Time" or (pbName or "Skill") end
+        if c[5] == "t" and sec == "prof" and win.lbProf == "soldaily" then title = "Moves" end
         h.label:SetText(title)
         if h.sortKey and h.sortKey == win.lbSort then h.label:SetTextColor(1, 1, 1)
         else h.label:SetTextColor(1, 0.82, 0) end
@@ -370,6 +376,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
           win.lbProf == "tycoon" and "No other players have raised a Monument yet." or
           (win.lbProf == "minedeep" or win.lbProf == "mineblocks") and "No other players have dug in their mine yet." or
           win.lbProf == "collector" and "No other players have a Collector Level yet." or
+          win.lbProf == "sollevel" and "No other players have a Solitaire level yet." or
+          win.lbProf == "soldaily" and "No other players have won today's Daily Deal on their first try yet." or
           ("No other players with " .. (pbName or "this") .. " skill yet."))
       else
         page.empty:SetText("No other players yet. Group up or be in a guild with friends who joined, " ..
@@ -379,7 +387,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
     page.empty:SetShown(others <= 0)
     page.note:SetText(NOTE .. ((sec == "prof" and win.lbProf == "tycoon" and SECTION_NOTE.tycoon) or
       (sec == "prof" and (win.lbProf == "minedeep" or win.lbProf == "mineblocks") and SECTION_NOTE.mine) or
-      (sec == "prof" and win.lbProf == "collector" and SECTION_NOTE.collector) or SECTION_NOTE[sec] or ""))
+      (sec == "prof" and win.lbProf == "collector" and SECTION_NOTE.collector) or
+      (sec == "prof" and (win.lbProf == "sollevel" or win.lbProf == "soldaily") and SECTION_NOTE.sol) or SECTION_NOTE[sec] or ""))
   end
 
   local acc = 0
