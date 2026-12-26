@@ -554,6 +554,10 @@ local function gearSections(zone)
   if TCF.TIER_POOL[zone] and #TCF.TIER_POOL[zone] > 0 then
     out[#out + 1] = { label = "Other loot in this zone", list = TCF.TIER_POOL[zone] }
   end
+  -- (2.0) the tier set pieces this zone's tier tokens become (Raids.lua)
+  if TCF.RaidTokenSections then
+    for _, sec in ipairs(TCF:RaidTokenSections(zone)) do out[#out + 1] = sec end
+  end
   return out
 end
 
@@ -727,6 +731,17 @@ function TCF:CreateCompendium()
     return r
   end
   local zoneRows, subRows = {}, {}
+  -- (2.0) more zones than rows (the raids past Naxxramas): the zone list scrolls with the mouse wheel
+  local zoneWheel = CreateFrame("Frame", nil, gearView)
+  zoneWheel:SetPoint("TOPLEFT", 0, 0); zoneWheel:SetSize(LIST_W, LIST_ROWS * LIST_H)
+  if zoneWheel.EnableMouseWheel then zoneWheel:EnableMouseWheel(true) end
+  zoneWheel:SetScript("OnMouseWheel", function(_, d)
+    f.zoneOff = max(0, (f.zoneOff or 0) - d * 3); f.zoneOffSet = true; f:Refresh()
+  end)
+  local zoneMore = Text(gearView, "GameFontDisableSmall", nil, "LEFT")
+  zoneMore:SetPoint("TOPLEFT", 4, -LIST_ROWS * LIST_H - 2)
+  zoneMore:Hide()
+  f.zoneMore = zoneMore
   for i = 1, LIST_ROWS do
     zoneRows[i] = ListRow(gearView, 0, i, function(idx)
       f.gearZone = idx; f.gearSub = 1; f.page = 1
@@ -873,8 +888,20 @@ function TCF:CreateCompendium()
     if self.gearZone ~= 0 and self.gearZone ~= LEGENDS and not (self.gearZone == CRAFTED and hasCrafted) and not tiers[self.gearZone] then
       self.gearZone = tiers[1] and 1 or 0
     end
+    -- (2.0) scrolled: the first time (and after a zone is picked elsewhere) the picked zone is in view
+    local maxOff = max(0, #zones - LIST_ROWS)
+    if not self.zoneOffSet then
+      local at = 1
+      for i, z in ipairs(zones) do if z == self.gearZone then at = i end end
+      self.zoneOff = min(maxOff, max(0, at - LIST_ROWS))
+      self.zoneOffSet = true
+    end
+    self.zoneOff = min(maxOff, max(0, self.zoneOff or 0))
+    local off = self.zoneOff
+    zoneMore:SetShown(maxOff > 0)
+    zoneMore:SetText(off < maxOff and "Scroll for more zones" or "Scroll up for more zones")
     for i, r in ipairs(zoneRows) do
-      local z = zones[i]
+      local z = zones[i + off]
       if z then
         local secs = gearSections(z)
         local n, tot = 0, 0

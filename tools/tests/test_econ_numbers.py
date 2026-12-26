@@ -101,7 +101,7 @@ def check(seed, load_addon):
       -- found gear sells for twice what it did
       local n = 0
       for _, it in pairs(T.GEAR) do
-        if not it.crafted and n < 200 then
+        if not it.crafted and not it.raidStep and n < 200 then   -- ((2.0) raid gear past Naxxramas: capped, test_raids_data.py)
           n = n + 1
           local f = it.q <= 1 and 0.05 or it.q == 2 and 0.15 or it.q == 3 and 0.35 or it.q == 4 and 1.0 or 3
           local v, cur = T:GearSellValue(it)

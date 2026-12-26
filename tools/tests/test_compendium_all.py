@@ -32,6 +32,8 @@ def check(seed, load_addon):
       for _, l in pairs(T.TIER_POOL) do add(l) end
       for _, bl in pairs(T.BOSS_LOOT) do for _, l in pairs(bl) do add(l) end end
       for _, it in ipairs(T.GEAR_LIST) do if it.crafted then listed[it] = true end end
+      -- (2.0) tier set pieces are listed under the zones whose tokens become them (Raids.lua)
+      for ti = 1, #T.TIERS do for _, sec in ipairs(T.RaidTokenSections and T:RaidTokenSections(ti) or {}) do add(sec.list) end end
       local n = 0
       for _, it in ipairs(T.GEAR_LIST) do
         if not it.retired then n = n + 1; ck(listed[it], "gear in a Compendium list: " .. it.name) end

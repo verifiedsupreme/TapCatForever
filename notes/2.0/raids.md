@@ -12,7 +12,7 @@ with their animations are other chunks).
 | | |
 |---|---|
 | Raids | Karazhan, Gruul's Lair, Magtheridon's Lair (Tier 4), Serpentshrine Cavern, Tempest Keep: The Eye (Tier 5), The Battle for Mount Hyjal, Black Temple (Tier 6), Sunwell Plateau (Tier 6.5) |
-| Adventure zones | 10, appended to `TCF.TIERS` after Naxxramas (tiers 29 to 38): Karazhan and Black Temple are cut into two wings (Karazhan: Lower Halls, 6 bosses; Karazhan: Upper Tower, 6; Black Temple: Outer Halls, 5; Black Temple: Inner Sanctum, 4) |
+| Adventure zones | 10, appended to `TCF.TIERS` after Naxxramas (tiers 29 to 38): Karazhan and Black Temple are cut into two wings (Karazhan: Lower Halls, 6 bosses; Karazhan: Upper Tower, 6; Black Temple: Outer Halls, 5; Black Temple: Summit, 4) |
 | Bosses | 45: the live journal's 44 (its two "Chess Event" rows are one boss) plus Nightbane, whom the journal moved to Return to Karazhan (his Burning Crusade loot is listed by hand in the tool). Three journal encounters are named for the boss they show: Servant's Quarters is Rokad the Ravager, Opera Hall The Big Bad Wolf, Chess Event Echo of Medivh |
 | Loot | 440 pieces (at most 11 a boss, a spread over armour types and weapons), real names, icons, slots, types and stat types; 54 tier tokens; 198 tier set pieces in 33 sets |
 | Files | `RaidData.lua` (108 KB, generated), `Raids.lua` (the rules), `tools/make_raid_gear.py` (the generator), `tools/raid_walls.py` (the walls) |
@@ -115,7 +115,7 @@ developer to check in game (Test tools, Boosts, "Raids: open Tier N", then the A
 | | Shade of Akama | 17576 a broken draenei |
 | | Teron Gorefiend | 10729 Baron Rivendare (a mounted death knight) |
 | | Gurtogg Bloodboil | 16981 a fel orc |
-| Black Temple: Inner Sanctum | Reliquary of Souls | 10703 Aspect of Corruption (a tormented spirit) |
+| Black Temple: Summit | Reliquary of Souls | 10703 Aspect of Corruption (a tormented spirit) |
 | | Mother Shahraz | 148895 a shivarra |
 | | The Illidari Council | 28156 Archmage Tenaj (a blood elf) |
 | | Illidan Stormrage | 16164 a demon hunter, big |

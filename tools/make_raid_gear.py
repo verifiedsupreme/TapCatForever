@@ -63,7 +63,7 @@ RAIDS = {
     "tk": ("The Eye", "Tempest Keep: The Eye", 608179, 608257, None),
     "hyjal": ("The Battle for Mount Hyjal", "The Battle for Mount Hyjal", 608159, 608237, None),
     "bt": ("Black Temple", "Black Temple", 1396453, 1396498,
-           [("1", "Black Temple: Outer Halls", 5), ("2", "Black Temple: Inner Sanctum", 4)]),
+           [("1", "Black Temple: Outer Halls", 5), ("2", "Black Temple: Summit", 4)]),
     "swp": ("Sunwell Plateau", "Sunwell Plateau", 1396466, 1396511, None),
 }
 # journal encounter names that aren't a boss's name: the boss the encounter shows
@@ -657,6 +657,16 @@ def main():
                                                    for g, cl in sorted(by_step[step][slot].items()))))
         w("  },")
     w("}")
+    w("")
+    w("-- the raid wands' damage schools (Raids.lua adds them to TCF.WAND_SCHOOL)")
+    SCHOOL = {1: "holy", 2: "fire", 3: "nature", 4: "frost", 5: "shadow", 6: "arcane"}
+    wands = []
+    for row in sorted(gear_out + piece_rows):
+        if row[6] == "wand":
+            dt = int(sp[str(row[0])].get("DamageType") or 0)
+            school = SCHOOL.get(dt) or ("holy" if re.search(r"Naaru|Light|Holy", row[1]) else "arcane")
+            wands.append("[%d]=%s" % (row[0], lua_str(school)))
+    w("TCF.RAID_WAND_SCHOOL = { %s }" % ", ".join(wands))
     w("")
     w("-- Items: id, name, icon, quality, itemLevel, reqLevel, slot, type, stats, tier, boss (-1: a tier set piece, only")
     w("-- from its token; its tier is the first zone of its ladder step), dropChance (none in the journal), classes")

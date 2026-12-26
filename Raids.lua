@@ -295,6 +295,37 @@ function TCF:RaidSetPieceLines(it)
   return out
 end
 
+-- the Compendium's lists of a zone's tier set pieces: one for each boss that drops tokens, every piece its tokens
+-- can become (every class's), { { label, list }, ... }
+function TCF:RaidTokenSections(zone)
+  local out = {}
+  local t = TCF.TIERS[zone]
+  local bosses = TCF.RAID_BOSS_TOKENS and TCF.RAID_BOSS_TOKENS[zone]
+  if not (t and bosses) then return out end
+  for bi = 1, #t.bosses do
+    local list, seen = {}, {}
+    for _, tid in ipairs(bosses[bi] or {}) do
+      local tok = TCF.RAID_TOKENS[tid]
+      local bySlot = TCF.RAID_TOKEN_PIECES[tok[5]] and TCF.RAID_TOKEN_PIECES[tok[5]][tok[2]]
+      for _, ids in pairs(bySlot and bySlot[tok[3]] or {}) do
+        for _, id in ipairs(ids) do
+          if TCF.GEAR[id] and not seen[id] then seen[id] = true; list[#list + 1] = TCF.GEAR[id] end
+        end
+      end
+    end
+    if #list > 0 then
+      table.sort(list, function(a, b) return a.name < b.name end)
+      out[#out + 1] = { label = t.bosses[bi][1] .. " tokens", list = list }
+    end
+  end
+  return out
+end
+
+-- (2.0) the raid wands' damage schools (RaidData.lua TCF.RAID_WAND_SCHOOL), for the wand bolt's colour
+-- (SpellKitData.lua makes TCF.WAND_SCHOOL after RaidData.lua loads)
+TCF.WAND_SCHOOL = TCF.WAND_SCHOOL or {}
+for id, school in pairs(TCF.RAID_WAND_SCHOOL or {}) do TCF.WAND_SCHOOL[id] = TCF.WAND_SCHOOL[id] or school end
+
 ---------------------------------------------------------------- test tools
 local R = TCF.RegisterTestBoost
 if R then

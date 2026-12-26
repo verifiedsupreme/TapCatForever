@@ -51,7 +51,7 @@ T[35] = { key = "hyjal", name = "The Battle for Mount Hyjal", min = 60, max = 60
 T[36] = { key = "bt1", name = "Black Temple: Outer Halls", min = 60, max = 60, diff = 85, raid = true, art = 1396453, lore = 1396498, bg = "bg_bt", step = 3, raidKey = "bt", wing = 1, wings = 2, ilvl = 116,
   bosses = { {"High Warlord Naj'entus", 141192}, {"Supremus", 14520}, {"Shade of Akama", 17576}, {"Teron Gorefiend", 10729}, {"Gurtogg Bloodboil", 16981} },
   mobs = { {"Ashtongue Mystic", 17576}, {"Coilskar General", 6748}, {"Bonechewer Taskmaster", 9617}, {"Shadowmoon Deathshaper", 9670}, {"Dragonmaw Wyrmcaller", 9664}, {"Illidari Fearbringer", 7950}, {"Aqueous Spawn", 5492}, {"Mutant War Hound", 12189} } }
-T[37] = { key = "bt2", name = "Black Temple: Inner Sanctum", min = 60, max = 60, diff = 85, raid = true, art = 1396453, lore = 1396498, bg = "bg_bt", step = 3, raidKey = "bt", wing = 2, wings = 2, ilvl = 116,
+T[37] = { key = "bt2", name = "Black Temple: Summit", min = 60, max = 60, diff = 85, raid = true, art = 1396453, lore = 1396498, bg = "bg_bt", step = 3, raidKey = "bt", wing = 2, wings = 2, ilvl = 116,
   bosses = { {"Reliquary of Souls", 10703}, {"Mother Shahraz", 148895}, {"The Illidari Council", 28156}, {"Illidan Stormrage", 16164} },
   mobs = { {"Shadowmoon Reaver", 9734}, {"Hand of Gorefiend", 6380}, {"Enslaved Soul", 10771}, {"Angered Soul Fragment", 1126}, {"Illidari Archon", 28174}, {"Priestess of Dementia", 10925}, {"Temple Concubine", 10924}, {"Illidari Blood Lord", 6686} } }
 T[38] = { key = "swp", name = "Sunwell Plateau", min = 60, max = 60, diff = 88, raid = true, art = 1396466, lore = 1396511, bg = "bg_sunwell", step = 4, raidKey = "swp", wing = 1, wings = 1, ilvl = 124,
@@ -157,6 +157,9 @@ TCF.RAID_TOKEN_PIECES = {
     WRIST = { conqueror = { PALADIN = { 34431 }, PRIEST = { 34434 }, WARLOCK = { 34436 } }, protector = { HUNTER = { 34443 }, SHAMAN = { 34437, 34439 }, WARRIOR = { 34441 } }, vanquisher = { DRUID = { 34444, 34446 }, MAGE = { 34447 }, ROGUE = { 34448 } } },
   },
 }
+
+-- the raid wands' damage schools (Raids.lua adds them to TCF.WAND_SCHOOL)
+TCF.RAID_WAND_SCHOOL = { [28673]="shadow", [28783]="shadow", [30080]="shadow", [32343]="shadow", [32363]="shadow" }
 
 -- Items: id, name, icon, quality, itemLevel, reqLevel, slot, type, stats, tier, boss (-1: a tier set piece, only
 -- from its token; its tier is the first zone of its ladder step), dropChance (none in the journal), classes

@@ -1890,8 +1890,11 @@ TEST = r'''
       check(TCF.db.keys.raid == 0 and (TCF.db.stats.hoards or 0) == hoards0 + 150, "hoards counted")
       TCF:CheckAchievements()
       check(TCF.db.achievements.hoard1, "opening a Raider's Hoard earns Spoils of the Raid")
-      -- a cat deep in the raids gets loot from every raid it has reached
-      cd.adv.tier, cd.adv.best = #TCF.TIERS, #TCF.TIERS * 100 + 1
+      -- a cat deep in the raids gets loot from every raid it has reached ((2.0) the Classic raids up to
+      -- Naxxramas, not cleared yet: past it a Hoard is an epic of the cat's current tier, tools/tests/test_raids_loot.py)
+      local naxx
+      for ti, t in ipairs(TCF.TIERS) do if t.key == "naxx" then naxx = ti end end
+      cd.adv.tier, cd.adv.best = naxx, naxx * 100 + 1
       local seenTier = {}
       for k = 1, 300 do
         local g = TCF:ChestGear(hoard, 4)
