@@ -21,6 +21,10 @@
 # - the Adventure guide (Help) names the switch row
 # - player text: no exclamation marks, no em dashes
 # - an old (1.9.1) save opens on the Adventure fight with eight round tabs, and tab 4 lands on Expeditions
+# - (review) with a friend, end to end: the invite counts on Bob's Adventure tab at once, he gets to it by the tab
+#   and the switch row, accepts in the Party view and stays there, the trip comes home (the notice, the count),
+#   the card's row lands on Party and Claim keeps the view and clears the count; OpenExpeditions from the Casino,
+#   over the Fargodeep Claim's takeover and in the narrow window; the free party slot's text clear of its icon
 import os, importlib.util
 _here = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("test_winpane", os.path.join(_here, "test_winpane.py"))
@@ -29,6 +33,8 @@ RECORDER = _pane.RECORDER
 _spec2 = importlib.util.spec_from_file_location("test_abil_adventure", os.path.join(_here, "test_abil_adventure.py"))
 _abil = importlib.util.module_from_spec(_spec2); _spec2.loader.exec_module(_abil)
 est_width = _abil.est_width
+_spec3 = importlib.util.spec_from_file_location("test_party_expeditions", os.path.join(_here, "test_party_expeditions.py"))
+_party = importlib.util.module_from_spec(_spec3); _spec3.loader.exec_module(_party)
 
 
 SETUP = r'''
@@ -485,6 +491,95 @@ OLDSAVE = r'''
 '''
 
 
+
+MORE = r"""
+  local T = TapCatForever
+  -- font strings remember their points too (the slot's text below)
+  local cf = CreateFrame
+  CreateFrame = function(...)
+    local f = cf(...)
+    local cfs = f.CreateFontString
+    f.CreateFontString = function(s, ...)
+      local fs = cfs(s, ...)
+      fs.ClearAllPoints = function(x) x._pts = {} end
+      fs.SetPoint = function(x, p, rel, rp, px, py)
+        x._pts = x._pts or {}
+        if type(rel) == "number" then rel, rp, px, py = nil, p, rel, rp end
+        x._pts[#x._pts + 1] = { p, rel, rp or p, px or 0, py or 0 }
+      end
+      return fs
+    end
+    return f
+  end
+  T:CreateWindow(); local w = T.window; w:Show()
+  local out = {}
+  w:SelectTab(w.TAB_CASINO)
+  T:OpenExpeditions()
+  if not (w.subTab == w.TAB_EXPEDITIONS and w.viewBar:IsShown() and w.parts.pages[w.TAB_EXPEDITIONS]:IsShown()) or w:IsWideView() then out[#out + 1] = "from the Casino" end
+  T:OpenMine()
+  local tk = w:Takeover()
+  if not tk then out[#out + 1] = "the Claim's takeover opens" end
+  T:OpenExpeditions()
+  if not (w.subTab == w.TAB_EXPEDITIONS and w.viewBar:IsShown() and w.parts.pages[w.TAB_EXPEDITIONS]:IsShown() and not w:Takeover()) then out[#out + 1] = "over the Claim's takeover" end
+  w:SelectTab(w.TAB_PROFESSIONS)
+  if w:Takeover() ~= tk or w.viewBar:IsShown() then out[#out + 1] = "the Claim waits on Professions, no switch row there" end
+  T:OpenAbilities()
+  if not (w.subTab == w.TAB_ABILITIES and w.viewBar:IsShown() and not w:Takeover()) then out[#out + 1] = "Abilities over the Claim" end
+  w:SetPaneShown(false); T:OpenExpeditions("party")
+  if w.layoutMode ~= "narrow" or not w.viewBar:IsShown() or w.expView ~= "party" then out[#out + 1] = "narrow" end
+  w:SetPaneShown(true)
+  -- the free party slot: its text right of the (greyed) icon
+  local s = w.expPartySlot
+  local p = s and s.empty and s.empty._pts and s.empty._pts[1]
+  if not (s.empty:IsShown() and p and p[2] == s.icon and p[3] == "RIGHT") then out[#out + 1] = "the free party slot's text clear of its icon" end
+  return table.concat(out, "; ")
+"""
+
+
+def friend(seed, load_addon):
+    # two clients in a group (test_party_expeditions.py's Net): Alice invites, Bob answers through the view
+    ck = _party.ck
+    net = _party.Net(load_addon, seed + 11)
+    net.add("Alice", cls="MAGE", level=25); net.add("Bob", cls="WARRIOR", level=25)
+    net.group(["Alice", "Bob"])
+    for n in ("Alice", "Bob"):
+        net.ex(n, "local T = TapCatForever; T:CreateWindow(); T.window:Show(); T.window:SelectTab(T.window.TAB_GEAR); T.db.coins = 50000000; "
+                  "for _, ab in ipairs(T.ABILITIES[T.db.class]) do if ab.level <= T:CD().level then T:LearnAbility(T.db.class, ab.key) end end; "
+                  "T:TrainAllAbilities(T.db.class); T.awayReady = true; T.window:Refresh()")
+    W = "TapCatForever.window"
+    adv = W + ".tabButtons[" + W + ".TAB_ADVENTURE]:GetText()"
+    ui = W + ".partyExpUI"
+    view = lambda n: (net.ev(n, W + ".tab"), net.ev(n, W + ".subTab"), net.ev(n, W + ".expView"))
+    ck(net.ev("Bob", adv) == "Adventure", "with a friend: nothing waiting for Bob: %s" % net.ev("Bob", adv))
+    net.ex("Alice", "TapCatForever:OpenExpeditions('party')")
+    net.ex("Alice", "%s.go.scripts.OnClick(%s.go)" % (ui, ui))
+    net.pump(1)
+    ck(net.ev("Bob", "_inv('state')") == "invited", "with a friend: Bob is invited")
+    ck(net.ev("Bob", adv) == "Adventure |cff20ff20(1)|r" and net.ev("Bob", W + ".tab") == 1, "with a friend: the invite counts on Bob's Adventure tab, he stays on Gear: %s" % net.ev("Bob", adv))
+    net.ex("Bob", "local w = %s; local b = w.tabButtons[w.TAB_ADVENTURE]; b.scripts.OnClick(b); local e = w.viewButtons[w.TAB_EXPEDITIONS]; e.scripts.OnClick(e); "
+                  "local p = w.expSwitch.party; p.scripts.OnClick(p)" % W)
+    ck(view("Bob") == (2, 4, "party") and net.ev("Bob", ui + ".inv:IsShown()"), "with a friend: the tab, Expeditions, Party: the invite: %s" % (view("Bob"),))
+    net.ex("Bob", "local y = %s.inv.yes; y.scripts.OnClick(y)" % ui)
+    net.pump(70)
+    ck(net.ev("Bob", "_g('id')") is not None and view("Bob") == (2, 4, "party"), "with a friend: accepted, still on the Party view")
+    ck(net.ev("Bob", adv) == "Adventure", "with a friend: no count while the party is away: %s" % net.ev("Bob", adv))
+    net.ex("Bob", "TapCatForever.window:SelectTab(1); _said = {}; local p0 = TapCatForever.Print; TapCatForever.Print = function(s, m, ...) _said[#_said + 1] = m; return p0(s, m, ...) end")
+    net.pump(5 * 3600, dt=60)
+    said = net.ev("Bob", "table.concat(_said, ' || ')")
+    ck("Open Expeditions on the Adventure tab to claim the rewards." in said and "!" not in said, "with a friend: the coming home notice: %s" % said)
+    net.ex("Bob", W + ":Refresh()")
+    ck(net.ev("Bob", adv) == "Adventure |cff20ff20(1)|r", "with a friend: home, one to claim: %s" % net.ev("Bob", adv))
+    net.ex("Bob", "TapCatForever:AwayOpen('partyexp')")
+    ck(view("Bob") == (2, 4, "party") and net.ev("Bob", ui + ".slot.claim:IsShown()"), "with a friend: the card's row lands on Party with Claim")
+    net.ex("Bob", "local c = %s.slot.claim; c.scripts.OnClick(c)" % ui)
+    ck(view("Bob") == (2, 4, "party") and net.ev("Bob", adv) == "Adventure" and net.ev("Bob", W + ".expSwitch.party:GetText()") == "Party",
+       "with a friend: claimed on the view, the counts gone: %s" % net.ev("Bob", adv))
+    lua = load_addon()
+    lua.execute(RECORDER)
+    r = lua.execute(MORE)
+    assert not r, "expeditions in Adventure (more ways in): " + r
+
+
 def check(seed, load_addon):
     lua = load_addon()
     run(lua, "rows", ROWS)
@@ -505,4 +600,5 @@ def check(seed, load_addon):
     f = lua.eval("fails")
     lines = [f[i] for i in range(1, len(f) + 1)]
     assert not lines, "expeditions in Adventure (old save): %d failed: %s" % (len(lines), " || ".join(lines[:12]))
-    print("expeditions in Adventure section (eight tabs in two even rows, compact four over four, the switch row and the views under it, every way in, the notices, the fight running behind, the two counts, an old save): all checks passed")
+    friend(seed, load_addon)
+    print("expeditions in Adventure section (eight tabs in two even rows, compact four over four, the switch row and the views under it, every way in, the notices, the fight running behind, the two counts, an old save, a party with a friend end to end): all checks passed")

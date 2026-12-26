@@ -54,7 +54,8 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
       tt:AddLine("Your cats come home now with half the XP for the time they were away, but no TapCoins or chests. The rest of the party keeps going.", 1, 1, 1, true)
     end
   end)
-  slot.empty = Text(slot, "GameFontDisable", "Free party expedition slot", "LEFT"); slot.empty:SetPoint("LEFT", 16, 0)
+  -- (1.9.3 review) right of the slot's icon, which stays (greyed) while the slot is free
+  slot.empty = Text(slot, "GameFontDisable", "Free party expedition slot", "LEFT"); slot.empty:SetPoint("LEFT", slot.icon, "RIGHT", 8, 0)
   win.expPartySlot = slot
   Tip(slot, function(tt)
     local g = TCF:GroupExp()
