@@ -56,6 +56,25 @@ local function now() return GetTime and GetTime() or 0 end
 local function bigFont(fs, size)
   if fs and fs.SetFont and fs.GetFont then local f = fs:GetFont(); if f then fs:SetFont(f, size, "") end end
 end
+-- a button's text at a bigger size in every state (a button puts its normal, highlight or disabled font back on
+-- its text when its state changes, so the size goes into font objects made once)
+local bigFonts = {}
+local function bigButton(b, size)
+  if not (CreateFont and b.SetNormalFontObject and b.SetDisabledFontObject) then bigFont(b.GetFontString and b:GetFontString(), size); return end
+  local set = bigFonts[size]
+  if not set then
+    set = {}
+    for i, base in ipairs({ "GameFontNormal", "GameFontHighlight", "GameFontDisable" }) do
+      local f = CreateFont("TapCatForeverSolFont" .. size .. "_" .. i)
+      if _G[base] and f.CopyFontObject then f:CopyFontObject(_G[base]) end
+      local path = f.GetFont and f:GetFont()
+      if path then f:SetFont(path, size, "") end
+      set[i] = f
+    end
+    bigFonts[size] = set
+  end
+  b:SetNormalFontObject(set[1]); b:SetHighlightFontObject(set[2]); b:SetDisabledFontObject(set[3])
+end
 
 ---------------------------------------------------------------- where piles and cards go
 local function pileXY(lay, p)
@@ -138,7 +157,8 @@ function TCF.UI.CasinoSolitaire(box, win)
   local stockFx = tex(fxOver, nil, CARD_W, CARD_H, "OVERLAY", 3); stockFx:SetBlendMode("ADD"); stockFx:Hide()
   V.stockFx = stockFx
   -- how many cards the stock has left, on its top card
-  local stockCount = fxOver:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); V.stockCount = stockCount
+  local stockBadge = fxOver:CreateTexture(nil, "ARTWORK"); stockBadge:SetColorTexture(0.05, 0.04, 0.08, 0.78); stockBadge:SetSize(26, 15)
+  local stockCount = fxOver:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); V.stockCount, V.stockBadge = stockCount, stockBadge
   stockCount:SetShadowOffset(1, -1)
 
   -- rings: the picked cards (gold), where they can go (green), a hint (cyan)
@@ -177,6 +197,8 @@ function TCF.UI.CasinoSolitaire(box, win)
   V.trails = trails
   local banner = CreateFrame("Frame", nil, box); banner:SetSize(440, 80); level(banner, box, 280)
   local bglow = tex(banner, "glow", 500, 130, "BACKGROUND"); bglow:SetPoint("CENTER"); bglow:SetBlendMode("ADD"); bglow:SetVertexColor(1, 0.75, 0.2)
+  local bplate = banner:CreateTexture(nil, "BORDER"); bplate:SetPoint("TOPLEFT", 10, 4); bplate:SetPoint("BOTTOMRIGHT", -10, -6)
+  bplate:SetColorTexture(0.05, 0.04, 0.08, 0.82)
   banner.text = U.Text(banner, "GameFontNormalHuge"); banner.text:SetPoint("CENTER", 0, 10)
   banner.sub = U.Text(banner, "GameFontHighlight"); banner.sub:SetPoint("TOP", banner.text, "BOTTOM", 0, -6)
   banner:Hide()
@@ -303,13 +325,15 @@ function TCF.UI.CasinoSolitaire(box, win)
       if a[1] == "daily" then V:PlayDaily() elseif a[1] == "coll" then V:ShowCollection(true) else V:Action(a[1]) end
     end)
     at(b, bottom, 6 + (i - 1) * 143, 54)
-    bigFont(b.GetFontString and b:GetFontString(), 22)
+    bigButton(b, 22)
     cbtns[a[1]] = b
   end
   bottom:Hide()
   V.bottom, V.status, V.cbtns = bottom, status, cbtns
   -- New game's chooser (compact)
   local chooser = U.Panel(box, 420, 300, 0.97); level(chooser, box, 300)
+  local chBg = chooser:CreateTexture(nil, "BACKGROUND", nil, -1); chBg:SetPoint("TOPLEFT", 4, -4); chBg:SetPoint("BOTTOMRIGHT", -4, 4)
+  chBg:SetColorTexture(0.06, 0.05, 0.09, 1)
   chooser:SetPoint("CENTER", box, "CENTER", 0, 0)
   chooser:EnableMouse(true)
   local chTitle = U.Text(chooser, "GameFontNormalLarge", "New game"); chTitle:SetPoint("TOP", 0, -14); bigFont(chTitle, 26)
@@ -321,10 +345,11 @@ function TCF.UI.CasinoSolitaire(box, win)
       if key == "daily" then V:PlayDaily() elseif key == V.key then V:NewGame(key) else V:SetMode(key) end
     end)
     b:SetPoint("TOP", 0, -50 - (i - 1) * 52)
-    bigFont(b.GetFontString and b:GetFontString(), 22)
+    bigButton(b, 22)
     chBtns[key] = b
   end
-  local chClose = U.Button(chooser, "Close", 120, 30, function() chooser:Hide() end); chClose:SetPoint("BOTTOM", 0, 12)
+  local chClose = U.Button(chooser, "Close", 160, 34, function() chooser:Hide() end); chClose:SetPoint("BOTTOM", 0, 12)
+  bigButton(chClose, 18)
   chooser:Hide()
   V.chooser, V.chBtns = chooser, chBtns
 
@@ -405,6 +430,8 @@ function TCF.UI.CasinoSolitaire(box, win)
     stockCount:SetShown(n > 0)
     stockCount:SetText(n > 0 and tostring(n) or "")
     stockCount:ClearAllPoints(); stockCount:SetPoint("BOTTOM", layer, "TOPLEFT", sx + CARD_W / 2, -(sy + CARD_H - 5))
+    stockBadge:SetShown(n > 0)
+    stockBadge:ClearAllPoints(); stockBadge:SetPoint("BOTTOM", layer, "TOPLEFT", sx + CARD_W / 2, -(sy + CARD_H - 3))
     -- the waste: the top card (Draw 3: the top three fanned out)
     local wx, wy = pileXY(lay, WASTE)
     local nw = #st.waste
@@ -759,7 +786,7 @@ function TCF.UI.CasinoSolitaire(box, win)
         self:SetMessage(nil)
       else
         self.hint = nil
-        self:SetMessage("No moves left that help. Try Undo, or start a new game.")
+        self:SetMessage("No moves that help. Try Undo or a new game.")
       end
       self:Rings(); self:RefreshInfo(); self:Wake()
     elseif a == "finish" then
@@ -1159,6 +1186,9 @@ function TCF.UI.CasinoSolitaire(box, win)
 
   ---------------------------------------------------------------- the Collection
   local coll = U.Panel(box, CW - 16, FULL_H - 16, 0.97); level(coll, box, 320)
+  -- (solid: the table and the side board must not show through)
+  local collBg = coll:CreateTexture(nil, "BACKGROUND", nil, -1); collBg:SetPoint("TOPLEFT", 4, -4); collBg:SetPoint("BOTTOMRIGHT", -4, 4)
+  collBg:SetColorTexture(0.06, 0.05, 0.09, 1)
   coll:SetPoint("TOPLEFT", box, "TOPLEFT", 8, -8)
   coll:EnableMouse(true)
   coll:Hide()
@@ -1298,7 +1328,7 @@ function TCF.UI.CasinoSolitaire(box, win)
       cHint:SetText("Felts come with Solitaire levels and goals. Card fronts are free to change.")
       for _, b in ipairs(felts) do
         local owned = s.felts[b.entry.key] and true or false
-        b.pic:SetDesaturated(not owned); b.pic:SetAlpha(owned and 1 or 0.5)
+        b.pic:SetAlpha(owned and 1 or 0.4)
         b.lock:SetShown(not owned); b.sel:SetShown(s.felt == b.entry.key)
       end
       for _, b in ipairs(fronts) do if b.key == s.front then b:LockHighlight() else b:UnlockHighlight() end end
@@ -1329,33 +1359,13 @@ function TCF.UI.CasinoSolitaire(box, win)
     end
   end
 
-  local function progressLine(tt, e)
-    if e.stat then
-      if e.have then tt:AddLine(string.format(e.have, TCF.Commas(TCF:SolCount(e.haveStat or e.stat))), 0.6, 0.9, 1) end
-    elseif e.level then
-      tt:AddLine(string.format("Your Solitaire level: %d", TCF:SolData().level), 0.6, 0.9, 1)
-    elseif e.all then
-      local n, total = TCF:SolOwnedCount()
-      tt:AddLine(string.format("Card backs so far: %d of %d", n, total), 0.6, 0.9, 1)
-    end
-  end
-  function V:BackTip(tt, e)
-    local s = TCF:SolData()
-    local owned = s.backs[e.key]
-    tt:AddLine(e.name, 1, 0.82, 0)
-    tt:AddLine(e.how or "", 1, 1, 1, true)
-    if not owned then progressLine(tt, e) end
-    if e.anim then tt:AddLine("A showpiece: it shimmers on the table.", 0.8, 0.7, 1, true) end
-    if s.back == e.key then tt:AddLine("Your card back.", 0.4, 1, 0.4)
-    elseif owned then tt:AddLine("Click to use it.", 0, 1, 0)
-    else tt:AddLine("Not earned yet.", 0.7, 0.7, 0.7) end
-  end
+  function V:BackTip(tt, e) TCF:SolBackTooltip(tt, e) end
   function V:FeltTip(tt, e)
     local s = TCF:SolData()
     local owned = s.felts[e.key]
     tt:AddLine(e.name, 1, 0.82, 0)
     tt:AddLine(e.how or "", 1, 1, 1, true)
-    if not owned then progressLine(tt, e) end
+    if not owned then TCF:SolProgressLine(tt, e) end
     if s.felt == e.key then tt:AddLine("Your table felt.", 0.4, 1, 0.4)
     elseif owned then tt:AddLine("Click to use it.", 0, 1, 0)
     else tt:AddLine("Not earned yet.", 0.7, 0.7, 0.7) end
@@ -1445,4 +1455,99 @@ function TCF.UI.CasinoSolitaire(box, win)
   if g and #g.mv == 0 and not g.started then V:Deal() else V:Render(0) end
   V:RefreshInfo()
   return function(light) V:Refresh(light) end, V
+end
+
+---------------------------------------------------------------- shared with the Compendium
+-- how far along an entry (a back or felt) is, as a tooltip line
+function TCF:SolProgressLine(tt, e)
+  if e.stat then
+    if e.have then tt:AddLine(string.format(e.have, TCF.Commas(self:SolCount(e.haveStat or e.stat))), 0.6, 0.9, 1) end
+  elseif e.level then
+    tt:AddLine(string.format("Your Solitaire level: %d", self:SolData().level), 0.6, 0.9, 1)
+  elseif e.all then
+    local n, total = self:SolOwnedCount()
+    tt:AddLine(string.format("Card backs so far: %d of %d", n, total), 0.6, 0.9, 1)
+  end
+end
+
+-- a card back's tooltip: how to get it, how far along you are, and what a click does
+function TCF:SolBackTooltip(tt, e)
+  local s = self:SolData()
+  local owned = s.backs[e.key]
+  tt:AddLine(e.name, 1, 0.82, 0)
+  tt:AddLine(e.how or "", 1, 1, 1, true)
+  if not owned then self:SolProgressLine(tt, e) end
+  if e.anim then tt:AddLine("A showpiece: it shimmers on the table.", 0.8, 0.7, 1, true) end
+  if s.back == e.key then tt:AddLine("Your card back.", 0.4, 1, 0.4)
+  elseif owned then tt:AddLine("Click to use it.", 0, 1, 0)
+  else tt:AddLine("Not earned yet.", 0.7, 0.7, 0.7) end
+end
+
+-- open the main window on the Casino's Solitaire
+function TCF:SolOpen()
+  if not self.window and self.CreateWindow then self:CreateWindow() end
+  local win = self.window
+  if not win then return end
+  win:Show()
+  if win.TAB_CASINO and win.SelectTab then win:SelectTab(win.TAB_CASINO) end
+  local cv = self.casinoView
+  if cv and cv.SetView then cv:SetView("solitaire") end
+end
+
+-- The Compendium's Cards category, Card backs: every back, packed to the left and honouring All / Owned /
+-- Missing (ctx.passes). Returns how many show. (Compendium.lua calls it; the page is made on its first use.)
+local CB_COLS, CB_W, CB_GAP = 13, 52, 6
+local CB_H = math.floor(CB_W * 180 / 128 + 0.5)
+function TCF:RefreshCompendiumSolBacks(cf, ctx)
+  local U = TCF.UI
+  local pg = cf.solBacksView
+  if not pg then
+    pg = CreateFrame("Frame", nil, cf)
+    pg:SetPoint("TOPLEFT", 18, ctx.top); pg:SetSize(ctx.width, 452)
+    pg.cells = {}
+    for i, b in ipairs(TCF.SOL_BACKS) do
+      local cell = CreateFrame("Button", nil, pg)
+      cell:SetSize(CB_W, CB_H)
+      cell.pic = cell:CreateTexture(nil, "ARTWORK"); cell.pic:SetAllPoints(); cell.pic:SetTexture(b.art); cell.pic:SetTexCoord(0, 1, 0, 180 / 256)
+      cell.sel = cell:CreateTexture(nil, "OVERLAY"); cell.sel:SetTexture(CART .. "sol_ring"); cell.sel:SetTexCoord(0, 1, 0, 180 / 256)
+      cell.sel:SetPoint("TOPLEFT", -4, 4); cell.sel:SetPoint("BOTTOMRIGHT", 4, -4); cell.sel:SetVertexColor(1, 0.82, 0.25)
+      cell.lock = cell:CreateTexture(nil, "OVERLAY", nil, 2); cell.lock:SetTexture(CART .. "sol_lock"); cell.lock:SetSize(20, 20); cell.lock:SetPoint("BOTTOMRIGHT", -1, 1)
+      cell.name = U.Text(pg, "GameFontHighlightSmall", b.name, "CENTER"); cell.name:SetPoint("TOP", cell, "BOTTOM", 0, -2); cell.name:SetWidth(CB_W + CB_GAP)
+      if cell.name.SetWordWrap then cell.name:SetWordWrap(false) end
+      cell.entry = b
+      cell:SetScript("OnClick", function(sf)
+        if TCF:SolChoose("back", sf.entry.key) then TCF:PlaySound("click"); TCF:RefreshCompendiumSolBacks(cf, ctx) end
+      end)
+      U.Tip(cell, function(tt, sf) TCF:SolBackTooltip(tt, sf.entry) end)
+      pg.cells[i] = cell
+    end
+    pg.open = U.Button(pg, "Play Solitaire", 130, 22, function() cf:Hide(); TCF:SolOpen(); TCF:PlaySound("click") end)
+    pg.open:SetPoint("BOTTOMRIGHT", -4, 4)
+    U.Tip(pg.open, function(tt)
+      tt:AddLine("Solitaire", 1, 0.82, 0)
+      tt:AddLine("In the Casino. Wins and Solitaire levels earn card backs.", 1, 1, 1, true)
+    end)
+    cf.solBacksView = pg
+  end
+  pg:Show()
+  local s = self:SolData()
+  local have, k = 0, 0
+  for _, cell in ipairs(pg.cells) do
+    local owned = s.backs[cell.entry.key] and true or false
+    if owned then have = have + 1 end
+    if not ctx.passes or ctx.passes(owned) then
+      local col, row = k % CB_COLS, math.floor(k / CB_COLS)
+      cell:ClearAllPoints(); cell:SetPoint("TOPLEFT", col * (CB_W + CB_GAP), -(4 + row * (CB_H + 22)))
+      cell.pic:SetDesaturated(not owned); cell.pic:SetAlpha(owned and 1 or 0.6)
+      cell.lock:SetShown(not owned)
+      cell.sel:SetShown(s.back == cell.entry.key)
+      cell:Show(); cell.name:Show()
+      k = k + 1
+    else
+      cell:Hide(); cell.name:Hide()
+    end
+  end
+  if ctx.collected then ctx.collected(have, #TCF.SOL_BACKS) end
+  if ctx.setPages then ctx.setPages(1, 1) end
+  return k
 end

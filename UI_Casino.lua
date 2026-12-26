@@ -545,7 +545,9 @@ local function Card(parent, opts)
   c.big = tex(c, nil, 40, 40, "ARTWORK"); c.big:SetPoint("CENTER", 0, -2)
   c.sol, c.front = sol, "classic"
   function c:SetBack(path)
-    if path and self.backPath ~= path then self.backPath = path; self.back:SetTexture(path) end
+    if path and self.backPath ~= path then
+      self.backPath = path; self.back:SetTexture(path); self.back:SetTexCoord(0, 1, 0, 180 / 256)
+    end
   end
   -- (Solitaire) "classic", "big" (bigger ranks) or "four" (a colour for each suit)
   function c:SetFront(front)
