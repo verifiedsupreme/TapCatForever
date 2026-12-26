@@ -1,5 +1,5 @@
-# 1.9.3 crate prices (notes/1.9.3/crate_prices.md): the Shop's Adventurer's Strongbox 1,000 and Heroic Cache
-# 3,000 TapCoins (were 800 and 2,500) and the Quartermaster's Guild Supply Crate 2,500 Guild Marks (was 2,000).
+# 1.9.3 crate prices (notes/1.9.3/crate_prices.md): the Shop's Adventurer's Strongbox 900 and Heroic Cache
+# 2,750 TapCoins (were 800 and 2,500) and the Quartermaster's Guild Supply Crate 2,500 Guild Marks (was 2,000).
 # The prices, buying one with exactly enough, refusing one short (nothing spent, nothing given), ten in a row
 # charging exactly ten prices, the Shop's chest cards and banner and the Quartermaster's row showing the new
 # prices and turning off when short, the test boosts, what stays the same (the Quartermaster's weekly Heroic
@@ -50,13 +50,13 @@ def check(seed, load_addon):
     lua.execute("TapCatForever:SetClass('MAGE')")
     run(lua, r'''
       local S, H = T.CHEST_BY_KEY.strong, T.CHEST_BY_KEY.heroic
-      ck(S.cost == 1000, "Adventurer's Strongbox 1,000 TapCoins: " .. tostring(S.cost))
-      ck(H.cost == 3000, "Heroic Cache 3,000 TapCoins: " .. tostring(H.cost))
+      ck(S.cost == 900, "Adventurer's Strongbox 900 TapCoins: " .. tostring(S.cost))
+      ck(H.cost == 2750, "Heroic Cache 2,750 TapCoins: " .. tostring(H.cost))
       ck(T.QM_PRICES.crate == 2500 and T.QM_GOOD_BY_KEY.gm_crate.marks == 2500, "Guild Supply Crate 2,500 Guild Marks: " .. tostring(T.QM_GOOD_BY_KEY.gm_crate.marks))
       ck(T.QM_GOOD_BY_KEY.gm_crate.coins == 0 and T.QM_GOOD_BY_KEY.gm_crate.limit == "repeat" and T.QM_GOOD_BY_KEY.gm_crate.rank == 1, "the crate: no TapCoins, any rank, as many as you like")
-      -- a fair rise, not a shock: a quarter more at most, and the Heroic Cache still three Strongboxes
+      -- a fair rise, not a shock: a quarter more at most, and the Heroic Cache still about three Strongboxes (2,750 against 2,700)
       ck(S.cost / 800 <= 1.25 and H.cost / 2500 <= 1.25 and T.QM_PRICES.crate / 2000 <= 1.25, "no price rises by more than a quarter")
-      ck(H.cost == 3 * S.cost, "a Heroic Cache is three Strongboxes")
+      ck(H.cost >= 3 * S.cost and H.cost <= 3.1 * S.cost, "a Heroic Cache is about three Strongboxes")
       -- the same as before: the Quartermaster's weekly Heroic Cache and Deck Box, the chests that are never sold
       ck(T.QM_GOOD_BY_KEY.gm_heroic.marks == 600 and T.QM_GOOD_BY_KEY.gm_heroic.limit == "weekly", "the Quartermaster's Heroic Cache stays 600 marks a week")
       ck(not T.QM_GOOD_BY_KEY.gm_deckbox or T.QM_GOOD_BY_KEY.gm_deckbox.marks == 800, "the Darkmoon Deck Box stays 800 marks")
@@ -125,46 +125,46 @@ def check(seed, load_addon):
       ck(#S.chests == 2 and S.chests[1].chest.key == "strong" and S.chests[2].chest.key == "heroic", "two chest cards")
       local strong, heroic = S.chests[1], S.chests[2]
       watchEn(strong.open); watchEn(heroic.open); watchEn(S.banner.open)
-      db.coins = 999
+      db.coins = 899
       win:Refresh()
-      ck(strong.open:GetText():find(" " .. C(1000), 1, true), "the Strongbox card shows 1,000: " .. strong.open:GetText())
-      ck(heroic.open:GetText():find(" " .. C(3000), 1, true), "the Heroic Cache card shows 3,000: " .. heroic.open:GetText())
-      ck(not strong.open:IsEnabled() and not heroic.open:IsEnabled(), "999 TapCoins: both Open buttons off")
-      db.coins = 1000
+      ck(strong.open:GetText():find(" " .. C(900), 1, true), "the Strongbox card shows 900: " .. strong.open:GetText())
+      ck(heroic.open:GetText():find(" " .. C(2750), 1, true), "the Heroic Cache card shows 2,750: " .. heroic.open:GetText())
+      ck(not strong.open:IsEnabled() and not heroic.open:IsEnabled(), "899 TapCoins: both Open buttons off")
+      db.coins = 900
       win:Refresh()
-      ck(strong.open:IsEnabled() and not heroic.open:IsEnabled(), "1,000 TapCoins: the Strongbox on, the Heroic Cache off")
-      db.coins = 2999
+      ck(strong.open:IsEnabled() and not heroic.open:IsEnabled(), "900 TapCoins: the Strongbox on, the Heroic Cache off")
+      db.coins = 2749
       win:Refresh()
-      ck(strong.open:IsEnabled() and not heroic.open:IsEnabled(), "2,999 TapCoins: the Heroic Cache still off")
-      db.coins = 3000
+      ck(strong.open:IsEnabled() and not heroic.open:IsEnabled(), "2,749 TapCoins: the Heroic Cache still off")
+      db.coins = 2750
       win:Refresh()
-      ck(strong.open:IsEnabled() and heroic.open:IsEnabled(), "3,000 TapCoins: both on")
+      ck(strong.open:IsEnabled() and heroic.open:IsEnabled(), "2,750 TapCoins: both on")
       -- the Open button buys it at the new price
-      db.coins = 1000
+      db.coins = 900
       win:Refresh()
       spent = {}
       local n0 = db.stats.chests
       strong.open:GetScript("OnClick")(strong.open)
       noReel()
-      ck(db.stats.chests == n0 + 1 and spent[1] == 1000, "Open on the Strongbox card spends 1,000")
+      ck(db.stats.chests == n0 + 1 and spent[1] == 900, "Open on the Strongbox card spends 900")
       -- the Featured view's Heroic Cache banner
       win:SetShopView("featured")
-      db.coins = 2999
+      db.coins = 2749
       win:Refresh()
-      ck(S.banner.open:GetText():find(" " .. C(3000), 1, true) and not S.banner.open:IsEnabled(), "the banner: 3,000, off at 2,999: " .. S.banner.open:GetText())
-      db.coins = 3000
+      ck(S.banner.open:GetText():find(" " .. C(2750), 1, true) and not S.banner.open:IsEnabled(), "the banner: 2,750, off at 2,749: " .. S.banner.open:GetText())
+      db.coins = 2750
       win:Refresh()
-      ck(S.banner.open:IsEnabled(), "the banner: on at 3,000")
+      ck(S.banner.open:IsEnabled(), "the banner: on at 2,750")
       spent = {}
       S.banner.open:GetScript("OnClick")(S.banner.open)
       noReel()
-      ck(spent[1] == 3000, "the banner's Open spends 3,000")
+      ck(spent[1] == 2750, "the banner's Open spends 2,750")
       -- the test boosts
       db.ui.testMode = true
-      ck(T:TestBoost("chestshort") and db.coins == 999, "boost: 1 short of a Strongbox: " .. db.coins)
+      ck(T:TestBoost("chestshort") and db.coins == 899, "boost: 1 short of a Strongbox: " .. db.coins)
       win:SetShopView("chests"); win:Refresh()
       ck(not strong.open:IsEnabled(), "after the boost the Strongbox is off")
-      ck(T:TestBoost("chestheroic") and db.coins == 3000, "boost: TapCoins for 1 Heroic Cache: " .. db.coins)
+      ck(T:TestBoost("chestheroic") and db.coins == 2750, "boost: TapCoins for 1 Heroic Cache: " .. db.coins)
       win:Refresh()
       ck(heroic.open:IsEnabled(), "after the boost the Heroic Cache is on")
       for _, b in ipairs(T.TEST_BOOSTS) do
@@ -247,7 +247,7 @@ def check(seed, load_addon):
 
     # ---------------------------------------------------------------- a new account still gets its first chest soon
     # tapping alone, 5 taps a second through the real T:Tap (its TapCoins, level-ups and tap achievements) and the
-    # login treat: the free Strongbox at level 5 comes first, and the Shop's 1,000 is there within half an hour
+    # login treat: the free Strongbox at level 5 comes first, and the Shop's 900 is there within half an hour
     # (measured: 800 at 14.4 minutes, 1,000 at 22.4; daily quests and Adventure make it sooner)
     lua = load_addon()
     lua.execute("math.randomseed(%d)" % (seed % 2147483647))
@@ -261,12 +261,12 @@ def check(seed, load_addon):
         if strongAt and freeAt then break end
       end
       ck(freeAt, "a free Strongbox (level 5) in the first half hour")
-      ck(strongAt, "a new account taps its way to the Shop's Strongbox (1,000) within half an hour: " .. tostring(db.coins))
+      ck(strongAt, "a new account taps its way to the Shop's Strongbox (900) within half an hour: " .. tostring(db.coins))
       ck(not (freeAt and strongAt) or freeAt <= strongAt, "the free one comes first")
     ''')
 
     if fails:
         raise AssertionError("crate prices:\n  " + "\n  ".join(fails))
-    print("crate prices section (Strongbox 1,000, Heroic Cache 3,000, Guild Supply Crate 2,500 marks; one short buys nothing, "
+    print("crate prices section (Strongbox 900, Heroic Cache 2,750, Guild Supply Crate 2,500 marks; one short buys nothing, "
           "exactly enough buys one, ten cost ten prices; Shop cards, banner and Quartermaster row; boosts; the weekly Heroic Cache "
           "and unsold chests unchanged; a new account's first Strongbox within half an hour): all checks passed")

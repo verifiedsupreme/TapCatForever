@@ -1,5 +1,7 @@
 # 1.9.3 crate prices
 
+**Final (the developer's choice): the gentler step, Strongbox 900 and Heroic Cache 2,750 TapCoins; the Guild Supply Crate stays 2,500 Guild Marks.** The measurements below were made for 1,000 and 3,000; at 900 and 2,750 every "fewer chests a week" figure is about half as large (a casual week buys about a sixth fewer than 1.9.0, a regular one about a tenth fewer than 1.9.1).
+
 The developer: "we should prob make crates a bit more expensive now that the quests are giving more". Asked which,
 both: the Shop's chests and the Quartermaster's Guild Supply Crate. "A bit": a fair rise, not a shock.
 
@@ -7,8 +9,8 @@ both: the Shop's chests and the Quartermaster's Guild Supply Crate. "A bit": a f
 
 | What | Where | 1.8.0 | 1.9.0 to 1.9.2 | 1.9.3 | Rise |
 |---|---|---|---|---|---|
-| Adventurer's Strongbox | Shop, Chests and the Featured banner | 450 TapCoins | 800 | **1,000** | +25% |
-| Heroic Cache | Shop, Chests and the Featured banner | 1,600 TapCoins | 2,500 | **3,000** | +20% |
+| Adventurer's Strongbox | Shop, Chests and the Featured banner | 450 TapCoins | 800 | **900** | +12.5% |
+| Heroic Cache | Shop, Chests and the Featured banner | 1,600 TapCoins | 2,500 | **2,750** | +10% |
 | Guild Supply Crate | Guild Quartermaster, any rank | 2,000 Guild Marks | 2,000 | **2,500** | +25% |
 
 Unchanged: the Quartermaster's weekly Heroic Cache (600 Guild Marks, one a week for the account) and Darkmoon Deck
@@ -17,7 +19,7 @@ Box (800), every chest you earn (still free), what each chest and crate holds, a
 
 Why these numbers:
 - A quarter more at most, the same step as the Strongbox, so it reads as "a bit", not 1.9.0's +78% / +56%.
-- Round prices. The Heroic Cache stays three Strongboxes' worth (3,000 = 3 x 1,000; it was 3.1).
+- Round prices. The Heroic Cache stays about three Strongboxes' worth (2,750 against 3 x 900 = 2,700; it was 3.1).
 - For the heavy player, whose week grew most, a week's TapCoins buys about as many chests as in 1.9.0 again
   (below). That is the one profile the weekly tiers made richer.
 - A new player still gets a chest in minutes and buys one in under half an hour of tapping (below).
