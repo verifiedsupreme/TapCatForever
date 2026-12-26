@@ -1,7 +1,14 @@
--- TapCatForever: the welcome back card (1.9.1). One card that gathers what happened while you were away:
+-- TapCatForever: the welcome back card (1.9.1; one small card since 1.9.3). What happened while you were away:
 -- the daily treat, what every cat's professions earned, the garden, what your cat and Pip caught, expeditions that
--- came home, a companion's present, the Ticket Jar, chests, and anything another part adds (auto fishing,
+-- came home, a companion's present, the Prize Tickets, chests, and anything another part adds (auto fishing,
 -- the mine's diggers) with one call, TCF:AwayAdd.
+--
+-- (1.9.3) The card is a short title ("Welcome back", how long you were away), a few plain lines that merge the
+-- rows (TCF.AwaySummary: "Your cats earned 1.32Qi Trade Gold and 340 goods.", "2 expeditions came home.") and
+-- ONE button, Collect: it claims what is safe to claim at once (expeditions home, the party expedition, the
+-- diggers' cart, a companion's present, ripe garden plots) and closes the card. Nothing that needs a choice is
+-- claimed: a row that says so (row.wait, or a Claim row no collector knows) gets one grey line instead.
+-- The X closes it and claims nothing.
 --
 -- When it shows: the first time you open the TapCatForever window after logging in (5 minutes or more
 -- after the game last ran), or after the window has been closed for 2 hours or more while you play.
@@ -11,12 +18,12 @@
 -- A stretch (db.away, account-wide, so a card not seen yet survives a logout and adds up):
 --   from   when the stretch began (the window closed, or the game last ran)
 --   due    a login of 5 minutes or more happened in it, so the next opening shows the card
---   rows   [key] = { key, title, icon, order, open, button, parts = { {n, one, many, gold, color}... },
---            lines = { "a plain sentence", ... } }
+--   rows   [key] = { key, title, icon, order, open, button, wait, parts = { {n, one, many, gold, color, kind}... },
+--            lines = { "a plain sentence", ... }, counts = { [what] = n } }
 -- Notices that come up during the login catch-up (a weekly quest, a care package) wait: they join the card
--- when it is due (but a chest's or Prize Tickets' notice is left out: the Chests and Ticket Jar rows count
--- those), or show on screen as usual once the catch-up is over when it isn't.
--- Nothing is counted twice: the Professions, Goods, Chests and Ticket Jar rows come from a before-and-after
+-- when it is due (but a chest's or Prize Tickets' notice is left out: the card counts those itself), or show
+-- on screen as usual once the catch-up is over when it isn't.
+-- Nothing is counted twice: the Professions, Goods, Chests and Prize Tickets rows come from a before-and-after
 -- snapshot, and what another row already says (the Fishing row's chests, the diggers' ore) is taken out
 -- of them with TCF:AwayTake (a part's key in TCF:AwayAdd does it for you).
 local ADDON, TCF = ...
@@ -25,7 +32,7 @@ local floor, max, min = math.floor, math.max, math.min
 TCF.AWAY_MIN = 5 * 60          -- a login after this long away makes the card due
 TCF.AWAY_LONG = 2 * 3600       -- the window closed this long while playing does too
 TCF.AWAY_HEARTBEAT = 15        -- seconds between notes of "the game is running" (db.awaySeen)
-TCF.AWAY_MAX_ROWS = { full = 8, compact = 6 }
+TCF.AWAY_CARD_LINES = { full = 6, compact = 5 }   -- (1.9.3) the most summary lines on the card
 
 -- where the parts this file adds sit (lower first); other parts pick their own number in between
 -- ((1.9.1 merge) "mine", a place kept for the mine, had no row: the mine's only away row is its diggers', and the mine's
@@ -61,13 +68,17 @@ end
 --   row    { title = "Auto fishing", icon = "Trade_Fishing" (an icon name or a full path), order = 32,
 --            open = "professions" (what its button opens: a tab, "bag", "mine" or "companions"),
 --            button = "Open" (its label, "Open" by default), lead = "Your diggers brought up " (words before
---            the amounts) }; the first call's fields stay
+--            the amounts), wait = "Claim Foreman's crates wait at Gilly's." (1.9.3: something there needs your
+--            choice, so Collect leaves it: the card says this sentence in its grey line) }; the first call's
+--            fields stay (a later wait sentence replaces the earlier one)
 --   what   a list of parts, each { n = 12, one = "Heroic Cache", many = "Heroic Caches", gold = true (an amount
 --          of Trade Gold, written short), color = "ffa335ee", key = ... (what the part is, so the snapshot rows
 --          leave it out: see TCF:AwayTake), cat = "MAGE" (with key = "gold": whose gold, default the cat you
---          play) }, or a plain sentence (a string), or a list of both
+--          play), kind = ... (what the part is, for the card's merged lines, without taking it from the snapshot
+--          rows; key sets it too) }, or a plain sentence (a string), or a list of both
 -- A row whose button says "Claim" keeps it: a later call for the same key with button = "Claim" changes an
--- "Open" into a "Claim" (something is waiting there now).
+-- "Open" into a "Claim" (something is waiting there now). (1.9.3) The card has no buttons per row any more:
+-- "Claim" on a row Collect can't claim (TCF.AWAY_COLLECT) puts it in the grey "waits for you" line.
 -- Returns true when it went on the card, false while the window is open (show a notice instead).
 function TCF:AwayAdd(key, row, what)
   if not (self.db and key) then return false end
@@ -77,10 +88,11 @@ function TCF:AwayAdd(key, row, what)
   if not r then
     row = row or {}
     r = { key = key, title = row.title or key, icon = row.icon, order = row.order or TCF.AWAY_ORDER[key] or 80,
-          open = row.open, button = row.button, lead = row.lead, parts = {}, lines = {} }
+          open = row.open, button = row.button, lead = row.lead, wait = row.wait, parts = {}, lines = {} }
     a.rows[key] = r
-  elseif row and row.button == "Claim" then
-    r.button = "Claim"
+  else
+    if row and row.button == "Claim" then r.button = "Claim" end
+    if row and row.wait then r.wait = row.wait end
   end
   if type(what) == "string" or (type(what) == "table" and (what.n or what.one)) then what = { what } end
   for _, p in ipairs(type(what) == "table" and what or {}) do
@@ -94,9 +106,20 @@ function TCF:AwayAdd(key, row, what)
       local got
       for _, q in ipairs(r.parts) do if q.one == id then got = q end end
       if got then got.n = got.n + p.n
-      else r.parts[#r.parts + 1] = { n = p.n, one = id, many = p.many, gold = p.gold, color = p.color } end
+      else r.parts[#r.parts + 1] = { n = p.n, one = id, many = p.many, gold = p.gold, color = p.color, kind = p.kind or p.key } end
     end
   end
+  return true
+end
+
+-- (1.9.3) TCF:AwayCount(key, what, n): counts something on a row that is on the card (the card's merged lines
+-- read them: the expeditions row counts "home", "again" and "stuck" trips). False when there is no such row.
+function TCF:AwayCount(key, what, n)
+  local a = self.db and store(self)
+  local r = a and a.rows[key]
+  if not (r and what) then return false end
+  r.counts = type(r.counts) == "table" and r.counts or {}
+  r.counts[what] = (r.counts[what] or 0) + (tonumber(n) or 1)
   return true
 end
 
@@ -242,6 +265,10 @@ local function addSince(self, snap)
     local r = self.db.away.rows.goods
     r.lead = "Your helpers gathered and made "
     r.more = (r.more or 0) + max(0, #list - 4)
+    -- (1.9.3) every good, for the card's "and 340 goods"
+    local all = 0
+    for _, g in ipairs(list) do all = all + g.n end
+    r.total = (tonumber(r.total) or 0) + all
   end
   -- chests, every cat (but not the ones another row names: the Fishing row's)
   local chests = {}
@@ -257,7 +284,7 @@ local function addSince(self, snap)
     local n = chests[ch.key] and take("chest:" .. ch.key, chests[ch.key]) or 0
     if n > 0 then
       local col = TCF.RARITY[TCF.ChestQuality(ch)]
-      parts[#parts + 1] = { n = n, one = ch.name, many = ch.plural or ch.name, color = ch.color or (col and col.hex) }
+      parts[#parts + 1] = { n = n, one = ch.name, many = ch.plural or ch.name, color = ch.color or (col and col.hex), kind = "chest:" .. ch.key }
     end
   end
   if #parts > 0 then
@@ -271,8 +298,8 @@ local function addSince(self, snap)
     local coins = take("jarcoins", (tonumber(f.stats and f.stats.jarCoins) or 0) - (snap.jarCoins or 0))
     if got > 0 or coins > 0 then
       local p = {}
-      if got > 0 then p[#p + 1] = { n = got, one = "Prize Ticket", many = "Prize Tickets" } end
-      if coins > 0 then p[#p + 1] = { n = coins, one = "TapCoin from your full Ticket Jar", many = "TapCoins from your full Ticket Jar" } end
+      if got > 0 then p[#p + 1] = { n = got, one = "Prize Ticket", many = "Prize Tickets", kind = "tickets" } end
+      if coins > 0 then p[#p + 1] = { n = coins, one = "TapCoin from your full Ticket Jar", many = "TapCoins from your full Ticket Jar", kind = "jarcoins" } end
       -- (1.9.1 review) "Prize Tickets", not "Ticket Jar": these are every ticket from anywhere (quests, expeditions,
       -- bottles), far more than the Jar's 30 a day, so the Ticket Booth's Jar would not match
       self:AwayAdd("tickets", { title = "Prize Tickets", icon = "INV_Misc_Ticket_Darkmoon_01", open = "quests" }, p)
@@ -469,7 +496,8 @@ function TCF:AwayWindowOpened()
     self.awayFilling = nil
     if not ok then self.db.away = nil; error(err, 0) end
     a = store(self)
-    if a and next(a.rows) then
+    -- (1.9.3) only when the card has something worth saying
+    if a and next(a.rows) and #(self:AwaySummary(a)) > 0 then
       if self:AwayPopupUp() then shown = waitForPopups(self, a)
       else shown = self:ShowWelcomeBack(a) end
     end
@@ -480,26 +508,8 @@ function TCF:AwayWindowOpened()
 end
 
 ---------------------------------------------------------------- the card
-local CARD_W, ROW_H, TOP_H, BOTTOM_H = 430, 44, 64, 46
-
--- the rows in order, at most n; the last one says how many more there were. (1.9.1 review) When rows are left off,
--- a row with something to claim (its button says Claim) stays and a row that only tells is left off instead
-local function byOrder(x, y) if x.order ~= y.order then return x.order < y.order end return tostring(x.key) < tostring(y.key) end
-function TCF.AwayDropRow(list)
-  for i = #list, 1, -1 do
-    if list[i].button ~= "Claim" then return table.remove(list, i), i end
-  end
-  return table.remove(list), #list + 1
-end
-function TCF.AwayRows(a, n)
-  local list = {}
-  for _, r in pairs(a.rows or {}) do list[#list + 1] = r end
-  table.sort(list, byOrder)
-  local out = {}
-  for i = 1, #list do out[i] = list[i] end
-  while n and #out > n do TCF.AwayDropRow(out) end
-  return out, #list - #out
-end
+-- (1.9.3) One small card: a title, a few plain lines and one button (Collect). The rows are merged into the
+-- lines here (TCF.AwaySummary); what Collect claims is in TCF.AWAY_COLLECT.
 
 -- "8 hours", "25 minutes", "3 days"
 function TCF.AwayDuration(s)
@@ -511,28 +521,26 @@ function TCF.AwayDuration(s)
   return "a moment"
 end
 
--- what one row's detail line says (the split by cat and the goods left out are added here)
+-- what one row says in full, with the split by cat and the goods left out (the log at a login with no card,
+-- and the tests, still read rows this way)
 function TCF.AwayRowDetail(r)
   local list = {}
   for cl, n in pairs(type(r.byCat) == "table" and r.byCat or {}) do list[#list + 1] = { cl = cl, n = n } end
   if r.byCat then r.lead = #list == 1 and string.format("Your %s cat earned ", className(list[1].cl)) or "Your cats earned " end
   local text = TCF.AwayRowText(r)
-  if r.byCat then
-    if #list > 1 then
-      table.sort(list, function(x, y) if x.n ~= y.n then return x.n > y.n end return x.cl < y.cl end)
-      local bits = {}
-      for i = 1, min(3, #list) do bits[#bits + 1] = string.format("%s %s", className(list[i].cl), TCF.FormatBig(list[i].n)) end
-      if #list > 3 then bits[#bits + 1] = string.format("%d more", #list - 3) end
-      text = text .. " |cffaaaaaa" .. andList(bits) .. ".|r"
-    end
+  if r.byCat and #list > 1 then
+    table.sort(list, function(x, y) if x.n ~= y.n then return x.n > y.n end return x.cl < y.cl end)
+    local bits = {}
+    for i = 1, min(3, #list) do bits[#bits + 1] = string.format("%s %s", className(list[i].cl), TCF.FormatBig(list[i].n)) end
+    if #list > 3 then bits[#bits + 1] = string.format("%d more", #list - 3) end
+    text = text .. " |cffaaaaaa" .. andList(bits) .. ".|r"
   end
   if (r.more or 0) > 0 then text = text:gsub("%.$", "") .. string.format(", and %d more kinds.", r.more) end
   return text
 end
 
--- about how many lines a row's detail takes (the game wraps it at the row's width; this sizes the row).
--- At most AWAY_MAX_LINES: a full Fishing row (fish, gold, Mr. Pinchy, bottles, chests, tickets and the
--- TapCoins of a full Jar) needs five, and its last part is said nowhere else.
+-- about how many lines a row's full text takes at the old card's width (the Fishing and diggers' tests keep
+-- their rows short with it)
 TCF.AWAY_LINE_CHARS = 44
 TCF.AWAY_MAX_LINES = 5
 function TCF.AwayDetailLines(text)
@@ -540,21 +548,306 @@ function TCF.AwayDetailLines(text)
   return max(1, min(TCF.AWAY_MAX_LINES, math.ceil(#plain / TCF.AWAY_LINE_CHARS)))
 end
 
-local TAB = { gear = 1, adventure = 2, abilities = 3, expeditions = 4, professions = 5, appearance = 6, quests = 7 }
-function TCF:AwayOpen(what)
-  local f = self.welcomeBack
-  if f then f:Hide() end
-  if what == "bag" then if self.ToggleBag and not (self.bag and self.bag:IsShown()) then self:ToggleBag() end
-  elseif what == "mine" then if self.OpenMine then self:OpenMine() end
-  elseif what == "companions" then if self.ToggleCompanions and not (self.companionWin and self.companionWin:IsShown()) then self:ToggleCompanions() end
-  elseif what == "partyexp" and self.window and self.window.SelectTab then
-    self.window.expView = "party"
-    self.window:SelectTab(TAB.expeditions)
-  elseif TAB[what] and self.window and self.window.SelectTab then
-    if what == "expeditions" then self.window.expView = "solo" end
-    self.window:SelectTab(TAB[what])
+local function plural(n, one, many)
+  if n == 1 then return one end
+  return TCF.Commas(n) .. " " .. many
+end
+
+-- the cart's goods (MineDiggers.lua keeps them in sv.dig.haul until you take them)
+local function cartGoods(self)
+  local sv = self.db and self.db.mine
+  local d = type(sv) == "table" and type(sv.dig) == "table" and sv.dig
+  if not d or type(d.haul) ~= "table" then return 0 end
+  local n = 0
+  for _, v in pairs(d.haul) do n = n + (tonumber(v) or 0) end
+  return floor(n + 0.5)
+end
+
+local function ripePlots(self)
+  local G = TCF.GardenState
+  if not (G and self.ProfUnlocked and self:ProfUnlocked("herbalism")) then return {} end
+  local g = G(self)
+  local out = {}
+  for i = 1, g.n or 0 do
+    local p = g.plots and g.plots[i]
+    local sd = p and p.seed and TCF.SEED_BY_KEY[p.seed]
+    if sd and (p.grown or 0) >= sd[4] then out[#out + 1] = i end
   end
-  self:PlaySound("click")
+  return out
+end
+
+local function giftReady(self)
+  local c = self.Companion and self:Companion()
+  if c and self.CompanionGiftProblem and not self:CompanionGiftProblem(c.key) then return c end
+  return nil
+end
+
+local function chestsNow(self)
+  local n = 0
+  for _, cd in ipairs(TCF.CLASSES or {}) do
+    for _, ch in ipairs(TCF.CHESTS or {}) do n = n + (self:ChestsOf(ch.key, cd.key) or 0) end
+  end
+  return n
+end
+
+-- What Collect claims, in this order: only for a row that is on the card, and only what can be claimed now.
+-- Each is safe: nothing to choose, nothing lost by claiming it now. take returns a few words for the notice
+-- ("2 expeditions"), or nil. Another part can add its own: TCF.AWAY_COLLECT[#TCF.AWAY_COLLECT + 1] = {...}.
+TCF.AWAY_COLLECT = {
+  { key = "expeditions",
+    can = function(self) return (self.ExpeditionsReady and self:ExpeditionsReady() or 0) > 0 end,
+    take = function(self)
+      local st = self.db.expeditions
+      local n, failed, guard = 0, 0, 0
+      while guard < 50 do
+        guard = guard + 1
+        local idx
+        for i, ex in ipairs(st and st.active or {}) do if time() >= ex.finish then idx = i; break end end
+        if not idx then break end
+        local ex = st.active[idx]
+        -- (a Repeat trip home before its timer saw it: claimed and sent again, as the timer would)
+        local won
+        if ex.rep and self.ClaimAndSendAgain then won = select(3, self:ClaimAndSendAgain(idx)) else won = self:ClaimExpedition(idx) end
+        if st.active[idx] == ex then break end   -- (it wasn't claimed: no endless loop)
+        n = n + 1
+        if won == false then failed = failed + 1 end
+      end
+      if n == 0 then return nil end
+      local words = n == 1 and "an expedition" or string.format("%d expeditions", n)
+      -- (1.9.3 review) each claim's own line goes to the log, so the notice says when one failed
+      if failed > 0 then words = words .. (n == 1 and " (it failed)" or string.format(" (%d failed)", failed)) end
+      return words
+    end },
+  { key = "party",
+    can = function(self) return self.GroupExpReady and self:GroupExpReady() or false end,
+    take = function(self)
+      -- (1.9.3 review) every one home: two characters' parties merged wait in a queue for the slot (AccountCats.lua)
+      local n, failed = 0, 0
+      while n < 10 and self:GroupExpReady() do
+        local won = self:GroupExpClaim()
+        if won == nil then break end
+        n = n + 1
+        if won == false then failed = failed + 1 end
+      end
+      if n == 0 then return nil end
+      local words = n == 1 and "your party expedition" or string.format("%d party expeditions", n)
+      if failed > 0 then words = words .. (n == 1 and " (it failed)" or string.format(" (%d failed)", failed)) end
+      return words
+    end },
+  { key = "minediggers",
+    can = function(self) return self.MineDigTake and cartGoods(self) > 0 end,
+    take = function(self)
+      local n = self:MineDigTake()
+      return (n or 0) > 0 and string.format("%s from the diggers' cart", plural(floor(n + 0.5), "1 good", "goods")) or nil
+    end },
+  { key = "companion",
+    can = function(self) return giftReady(self) ~= nil end,
+    take = function(self)
+      local c = giftReady(self)
+      local ok, what = self:ClaimCompanionGift(c.key)
+      if not ok then return nil end
+      local words = string.format(tostring(c.name):find("s$") and "%s' present" or "%s's present", c.name)
+      -- (1.9.3 review) what it was (a rare find, herbs): its own line goes to the log
+      if type(what) == "string" and what ~= "" then words = words .. " (" .. what .. ")" end
+      return words
+    end },
+  { key = "garden",
+    can = function(self) return #ripePlots(self) > 0 end,
+    take = function(self)
+      local n = 0
+      for _, i in ipairs(ripePlots(self)) do if self:PlotClick(i) then n = n + 1 end end
+      return n > 0 and (n == 1 and "a garden plot" or string.format("%d garden plots", n)) or nil
+    end },
+}
+local function collectorOf(key)
+  for _, c in ipairs(TCF.AWAY_COLLECT) do if c.key == key then return c end end
+  return nil
+end
+
+-- the collectors with something to claim now, for the rows of stretch a
+function TCF:AwayCollectable(a)
+  local out = {}
+  for _, c in ipairs(TCF.AWAY_COLLECT) do
+    if a and a.rows and a.rows[c.key] then
+      local ok, yes = pcall(c.can, self, a.rows[c.key])
+      if ok and yes then out[#out + 1] = c end
+    end
+  end
+  return out
+end
+
+-- the card's lines for stretch a: { { key, icon, text }... } (at most maxLines; the lines about something
+-- Collect claims are kept first), and the grey line of what waits for a choice (or nil)
+function TCF:AwaySummary(a, maxLines)
+  local rows = a and a.rows or {}
+  local lines, used = {}, {}
+  local function add(key, icon, text, keep)
+    if text and text ~= "" then lines[#lines + 1] = { key = key, icon = icon, text = text, keep = keep } end
+  end
+  -- what every part of the card says about one kind of thing (chests, tickets) or gold
+  local gold, chests, chestKinds, tickets, jar = 0, 0, {}, 0, 0
+  for k, r in pairs(rows) do
+    for _, p in ipairs(r.parts or {}) do
+      local kind = tostring(p.kind or "")
+      if p.gold then gold = gold + p.n
+      elseif kind:find("^chest:") then
+        chests = chests + p.n
+        if not chestKinds[kind] then chestKinds[kind] = p; chestKinds[#chestKinds + 1] = kind end
+      elseif kind == "tickets" then tickets = tickets + p.n
+      elseif kind == "jarcoins" then jar = jar + p.n end
+    end
+  end
+  -- 1. Trade Gold and goods, every cat (the fishing catch's gold too)
+  local pr, gd = rows.professions, rows.goods
+  local goods = 0
+  if gd then
+    goods = tonumber(gd.total) or 0
+    if goods <= 0 then for _, p in ipairs(gd.parts or {}) do goods = goods + p.n end end
+  end
+  if gold >= 1 or goods > 0 then
+    local cats = 0
+    local one
+    for cl in pairs(pr and type(pr.byCat) == "table" and pr.byCat or {}) do cats = cats + 1; one = cl end
+    local who = cats > 1 and "Your cats" or (cats == 1 and string.format("Your %s cat", className(one))) or "Your cat"
+    local bits = {}
+    if gold >= 1 then bits[#bits + 1] = TCF.GoldStr(gold) .. " Trade Gold" end
+    if goods > 0 then bits[#bits + 1] = plural(floor(goods), "1 good", "goods") end
+    add("earned", "INV_Misc_Coin_02", string.format("%s earned %s.", who, andList(bits)))
+  end
+  -- 2. expeditions home (and Repeat ones that set out again), solo and the party's
+  local ex, party = rows.expeditions, rows.party
+  if ex or party then
+    local c = ex and type(ex.counts) == "table" and ex.counts or {}
+    local again = c.again or 0
+    local came = (c.home or 0) + again + (c.stuck or 0)
+    local ready = self.ExpeditionsReady and self:ExpeditionsReady() or 0
+    local n = max(came, ready + again) + (party and 1 or 0)
+    local text
+    if n > 0 then
+      text = n == 1 and "An expedition came home" or string.format("%d expeditions came home", n)
+      if again >= n then text = text .. " and set out again."
+      elseif again > 0 then text = text .. string.format(", and %d set out again.", again)
+      else text = text .. "." end
+    elseif ex then
+      text = TCF.AwayRowText(ex)
+    end
+    add("expeditions", "INV_Misc_Map_01", text, true)
+    used.expeditions, used.party = true, true
+  end
+  -- 3. the diggers' cart
+  local dig = rows.minediggers
+  if dig then
+    local n = 0
+    for _, p in ipairs(dig.parts or {}) do n = n + p.n end
+    add("minediggers", "Trade_Mining", string.format("Your diggers hauled %s to their cart.", plural(n, "1 good", "goods")), true)
+  end
+  -- 4. chests and Prize Tickets, from everywhere (and the TapCoins a full Ticket Jar paid instead)
+  if chests > 0 or tickets > 0 or jar > 0 then
+    local bits = {}
+    if chests > 0 then
+      if #chestKinds == 1 then
+        local p = chestKinds[chestKinds[1]]
+        local word = (chests == 1 or not p.many) and p.one or p.many
+        if p.color then word = "|c" .. p.color .. word .. "|r" end
+        bits[#bits + 1] = chests == 1 and ((tostring(p.one):find("^[AEIOU]") and "an " or "a ") .. word) or (TCF.Commas(chests) .. " " .. word)
+      else
+        bits[#bits + 1] = string.format("%s new chests", TCF.Commas(chests))
+      end
+    end
+    if tickets > 0 then bits[#bits + 1] = plural(tickets, "a Prize Ticket", "Prize Tickets") end
+    if jar > 0 then bits[#bits + 1] = plural(jar, "a TapCoin", "TapCoins") .. " from your full Ticket Jar" end
+    add("new", chests > 0 and "INV_Box_02" or "INV_Misc_Ticket_Darkmoon_01", "You got " .. andList(bits) .. ".")
+  end
+  -- 5. a companion's present, the garden
+  for _, k in ipairs({ "companion", "garden" }) do
+    if rows[k] then add(k, rows[k].icon, TCF.AwayRowText(rows[k]), true) end
+  end
+  -- 6. the daily treat
+  local daily = rows.daily
+  if daily then
+    local coins = 0
+    for _, p in ipairs(daily.parts or {}) do coins = coins + p.n end
+    local streak = self.db.daily and tonumber(self.db.daily.streak) or 0
+    local text = string.format("Daily treat: +%s TapCoins", TCF.Commas(coins))
+    if streak > 0 then text = text .. string.format(" (streak: %d day%s)", streak, streak == 1 and "" or "s") end
+    add("daily", daily.icon or "INV_Misc_Food_15", text .. ".")
+  end
+  -- 7. the fishing catch (its gold, chests and tickets are said above)
+  local fish = rows.autofish
+  if fish then
+    local bits = {}
+    for _, p in ipairs(fish.parts or {}) do
+      local kind = tostring(p.kind or "")
+      if not (p.gold or kind:find("^chest:") or kind == "tickets" or kind == "jarcoins") then
+        local word = (p.n == 1 or not p.many) and p.one or p.many
+        bits[#bits + 1] = TCF.Commas(p.n) .. " " .. word
+      end
+    end
+    if #bits > 0 then add("autofish", "Trade_Fishing", (fish.lead or "Your cat caught ") .. andList(bits) .. ".") end
+  end
+  -- 8. anything else another part put on the card, in its order, and last the notices from the login
+  local known = { professions = true, goods = true, chests = true, tickets = true, expeditions = true, party = true,
+    minediggers = true, companion = true, garden = true, autofish = true, daily = true, news = true }
+  local rest = {}
+  for k, r in pairs(rows) do if not known[k] then rest[#rest + 1] = r end end
+  table.sort(rest, function(x, y) if x.order ~= y.order then return (x.order or 80) < (y.order or 80) end return tostring(x.key) < tostring(y.key) end)
+  for _, r in ipairs(rest) do add(r.key, r.icon, TCF.AwayRowText(r), collectorOf(r.key) ~= nil) end
+  if rows.news then for _, l in ipairs(rows.news.lines or {}) do add("news", rows.news.icon or "INV_Scroll_03", l) end end
+  -- at most maxLines: the last ones go first, but a line about something Collect claims stays
+  local dropped = {}
+  while maxLines and #lines > maxLines do
+    local drop
+    for i = #lines, 1, -1 do if not lines[i].keep then drop = i; break end end
+    table.insert(dropped, 1, table.remove(lines, drop or #lines))
+  end
+  -- what waits for a choice: a row's own sentence, or a Claim row no collector takes
+  local waits = {}
+  local wl = {}
+  for k, r in pairs(rows) do wl[#wl + 1] = r end
+  table.sort(wl, function(x, y) if x.order ~= y.order then return (x.order or 80) < (y.order or 80) end return tostring(x.key) < tostring(y.key) end)
+  for _, r in ipairs(wl) do
+    if r.wait then waits[#waits + 1] = r.wait
+    elseif r.button == "Claim" and not collectorOf(r.key) and not used[r.key] then
+      waits[#waits + 1] = string.format("%s waits for you.", r.title or r.key)
+    end
+  end
+  return lines, #waits > 0 and table.concat(waits, " ") or nil, dropped
+end
+
+-- Collect: claims what is safe to claim now for the card's rows, once, says it in one notice and closes the card
+function TCF:AwayCollect()
+  local f = self.welcomeBack
+  if not (f and f:IsShown()) or f.collected then return false end
+  f.collected = true
+  local a = f.stretch
+  local list = self:AwayCollectable(a)
+  local function ticketsNow() local fs = self.FaireState and self:FaireState(); return fs and tonumber(fs.tickets) or 0 end
+  local coins0, chests0, tickets0 = tonumber(self.db.coins) or 0, chestsNow(self), ticketsNow()
+  local got = {}
+  local quiet = self.awaySilent
+  self.awaySilent = true   -- (each claim's own notices go to the log: one notice says it all)
+  for _, c in ipairs(list) do
+    local ok, what = pcall(c.take, self, a.rows[c.key])
+    if ok and what then got[#got + 1] = what
+    elseif not ok and geterrorhandler then self.awaySilent = quiet; geterrorhandler()(what); self.awaySilent = true end
+  end
+  self.awaySilent = quiet
+  f:Hide()
+  if #got > 0 then
+    local gain = {}
+    local coins = (tonumber(self.db.coins) or 0) - coins0
+    local chests = chestsNow(self) - chests0
+    if coins >= 1 then gain[#gain + 1] = string.format("+%s TapCoin%s", TCF.Commas(floor(coins)), floor(coins) == 1 and "" or "s") end
+    if chests > 0 then gain[#gain + 1] = chests == 1 and "a new chest" or string.format("%d new chests", chests) end
+    local tickets = ticketsNow() - tickets0
+    if tickets > 0 then gain[#gain + 1] = string.format("+%s Prize Ticket%s", TCF.Commas(tickets), tickets == 1 and "" or "s") end
+    self:Print("Collected " .. andList(got) .. (#gain > 0 and (": " .. andList(gain)) or "") .. ".", true)
+    self:PlaySound("loot")
+  else
+    self:PlaySound("click")
+  end
+  if self.RefreshAll then self:RefreshAll() end
+  return #got > 0, got
 end
 
 local function iconPath(icon)
@@ -563,10 +856,13 @@ local function iconPath(icon)
   return TCF.Icon(icon)
 end
 
+local CARD_W, TOP_H, BOTTOM_H, LINE_GAP, ICON = 380, 70, 52, 7, 18
+TCF.AWAY_CARD_W = CARD_W
+
 local function createCard(win)
   local U = TCF.UI
   local f = CreateFrame("Frame", "TapCatForeverWelcomeBack", win, U.BT)
-  f:SetSize(CARD_W, 300)
+  f:SetSize(CARD_W, 200)
   if f.SetBackdrop then f:SetBackdrop(U.BACKDROP_DIALOG) end
   if f.SetBackdropBorderColor then f:SetBackdropBorderColor(1, 0.82, 0.2, 1) end
   f:EnableMouse(true)
@@ -582,128 +878,124 @@ local function createCard(win)
   f.veil = veil
   f:SetScript("OnShow", function() veil:Show() end)
   f:SetScript("OnHide", function() veil:Hide() end)
-  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", -4, -4)
-  close:SetScript("OnClick", function() f:Hide() end)
+  -- the X closes it and claims nothing
+  f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); f.close:SetPoint("TOPRIGHT", -4, -4)
+  f.close:SetScript("OnClick", function() f:Hide() end)
   f.title = U.Text(f, "GameFontNormalHuge", "Welcome back"); f.title:SetPoint("TOP", 0, -20)
   f.sub = U.Text(f, "GameFontDisableSmall", ""); f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -4)
-  f.rows = {}
-  f.done = U.Button(f, "Close", 100, 24, function() f:Hide() end)
-  f.done:SetPoint("BOTTOMRIGHT", -22, 16)
-  f.more = U.Text(f, "GameFontDisableSmall", "", "LEFT"); f.more:SetPoint("BOTTOMLEFT", 24, 22)
-  f.more:SetWidth(CARD_W - 24 - 22 - 100 - 10)
+  f.lines = {}
+  f.wait = U.Text(f, "GameFontDisableSmall", "", "CENTER"); f.wait:SetWidth(CARD_W - 48)
+  if f.wait.SetWordWrap then f.wait:SetWordWrap(true) end
+  if f.wait.SetMaxLines then f.wait:SetMaxLines(2) end
+  -- the one button
+  f.collect = U.Button(f, "Collect", 120, 24, function() TCF:AwayCollect() end)
+  f.collect:SetPoint("BOTTOM", 0, 18)
+  f.done = f.collect   -- (the old name)
   f:Hide()
   return f
 end
 
-local function rowFrame(f, i)
-  local r = f.rows[i]
-  if r then return r end
+local function lineFrame(f, i)
+  local l = f.lines[i]
+  if l then return l end
   local U = TCF.UI
-  r = CreateFrame("Frame", nil, f)
-  r:SetSize(CARD_W - 40, ROW_H - 4)
-  r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints(); r.bg:SetColorTexture(1, 1, 1, 0.04)
-  -- (1.9.1 review) the icon and the name at the row's top, so a tall row has no empty band over its name
-  r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(30, 30); r.icon:SetPoint("TOPLEFT", 5, -5)
-  r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  r.btn = U.Button(r, "Open", 58, 20, function() TCF:AwayOpen(r.open) end)
-  r.btn:SetPoint("RIGHT", -5, 0)
-  r.name = U.Text(r, "GameFontNormal", "", "LEFT"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 1)
-  r.text = U.Text(r, "GameFontHighlightSmall", "", "LEFT"); r.text:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2)
-  r.text:SetWidth(CARD_W - 40 - 5 - 30 - 8 - 70)
-  if r.text.SetMaxLines then r.text:SetMaxLines(TCF.AWAY_MAX_LINES) end
-  if r.text.SetWordWrap then r.text:SetWordWrap(true) end
-  f.rows[i] = r
-  return r
+  l = CreateFrame("Frame", nil, f)
+  l:SetSize(CARD_W - 48, ICON)
+  l.icon = l:CreateTexture(nil, "ARTWORK"); l.icon:SetSize(ICON, ICON); l.icon:SetPoint("TOPLEFT", 0, 0)
+  l.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  l.text = U.Text(l, "GameFontHighlight", "", "LEFT"); l.text:SetPoint("TOPLEFT", l.icon, "TOPRIGHT", 8, -2)
+  l.text:SetWidth(CARD_W - 48 - ICON - 8)
+  if l.text.SetWordWrap then l.text:SetWordWrap(true) end
+  if l.text.SetMaxLines then l.text:SetMaxLines(2) end
+  f.lines[i] = l
+  return l
 end
 
--- the window's own height (the drag-to-resize changes its scale, not this) and the card's room in it
+-- the window's own size (the drag-to-resize changes its scale, not this) and the card's room in it
 local function windowHeight(win)
   if win.IsCompact and win:IsCompact() and TCF.WIN_COMPACT and TCF.WIN_COMPACT.H then return TCF.WIN_COMPACT.H end
   return win.layoutH or 620
 end
-TCF.AWAY_CARD_MARGIN = 24        -- kept free above and below the card, in the window's units
-TCF.AWAY_CARD_SCALE = { full = 1.15, compact = 1, least = 0.9 }
+local function windowWidth(win)
+  if win.IsCompact and win:IsCompact() and TCF.WIN_COMPACT and TCF.WIN_COMPACT.W then return TCF.WIN_COMPACT.W end
+  return win.layoutW or 920
+end
+TCF.AWAY_CARD_MARGIN = 24        -- kept free around the card, in the window's units
+TCF.AWAY_CARD_SCALE = { full = 1.15, compact = 1, least = 0.8 }
 
 -- the card's scale: a little bigger in the wide window, smaller when that would not fit (never under least)
-function TCF.AwayCardScale(win, h)
+function TCF.AwayCardScale(win, h, w)
   local compact = win.IsCompact and win:IsCompact()
   local S = TCF.AWAY_CARD_SCALE
   local want = compact and S.compact or S.full
-  local room = windowHeight(win) - 2 * TCF.AWAY_CARD_MARGIN
-  if h * want <= room then return want end
-  return max(S.least, room / h)
+  local room = (windowHeight(win) - 2 * TCF.AWAY_CARD_MARGIN) / h
+  local roomW = (windowWidth(win) - 2 * TCF.AWAY_CARD_MARGIN) / (w or CARD_W)
+  return max(S.least, min(want, room, roomW))
 end
 
 function TCF:FitWelcomeBack()
   local f, win = self.welcomeBack, self.window
   if not f or not win then return end
   f:ClearAllPoints(); f:SetPoint("CENTER", win, "CENTER", 0, 0)
-  f.cardScale = TCF.AwayCardScale(win, f.cardH or 300)
+  f.cardScale = TCF.AwayCardScale(win, f.cardH or 200, CARD_W)
   if f.SetScale then f:SetScale(f.cardScale) end
   if f.SetFrameLevel and win.GetFrameLevel then pcall(f.SetFrameLevel, f, (win:GetFrameLevel() or 1) + 120) end
   if f.veil and f.veil.SetFrameLevel and win.GetFrameLevel then pcall(f.veil.SetFrameLevel, f.veil, (win:GetFrameLevel() or 1) + 119) end
 end
 
--- how tall a row is for its words: the name, then one to five lines of detail. (1.9.1 review) Measured on the row's own
--- text where the game can (fs:GetStringHeight), else worked out from its length (TCF.AwayDetailLines)
-local function rowHeight(detail, fs)
+-- how tall a line of words is (the game measures it; else about 46 letters a line)
+local function textHeight(fs, text, lineH)
   local h = fs and fs.GetStringHeight and fs:GetStringHeight()
-  if type(h) == "number" and h > 0 then return max(ROW_H, 24 + min(h, TCF.AWAY_MAX_LINES * 12) + 8) end
-  return max(ROW_H, 24 + TCF.AwayDetailLines(detail) * 12 + 8)
+  if type(h) == "number" and h > 0 then return min(h, 2 * lineH + 2) end
+  local plain = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "  ")
+  return lineH * max(1, min(2, math.ceil(#plain / 46)))
 end
 
--- puts a stretch on the card (a = db.away); true when it showed
+-- puts a stretch on the card (a = db.away); true when it showed (false: nothing worth saying)
 function TCF:ShowWelcomeBack(a)
   if not (a and self.window) then return false end
-  local f = self.welcomeBack or createCard(self.window)
-  self.welcomeBack = f
   local win = self.window
   local compact = win.IsCompact and win:IsCompact()
-  local list = TCF.AwayRows(a, compact and TCF.AWAY_MAX_ROWS.compact or TCF.AWAY_MAX_ROWS.full)
+  local list, wait, dropped = self:AwaySummary(a, compact and TCF.AWAY_CARD_LINES.compact or TCF.AWAY_CARD_LINES.full)
   if #list == 0 then return false end
-  local all = TCF.AwayRows(a)
-  -- rows off the end while the card is too tall for the window even at its smallest scale
-  local details, heights, y = {}, {}, TOP_H + BOTTOM_H
-  for i, r in ipairs(list) do
-    details[i] = TCF.AwayRowDetail(r)
-    local rf = rowFrame(f, i)
-    rf.text:SetText(details[i])
-    heights[i] = rowHeight(details[i], rf.text)
-    y = y + heights[i]
+  -- (1.9.3 review) a line with no room on the card goes in the log (/tcf log), so it isn't lost (the daily treat
+  -- and the login's notices are there already)
+  local f0 = self.welcomeBack
+  if not (f0 and f0.stretch == a) then   -- (not again when it comes back after What's new)
+    for _, l in ipairs(dropped or {}) do
+      if l.key ~= "daily" and l.key ~= "news" and self.Print then self:Print(l.text) end
+    end
   end
-  local room = (windowHeight(win) - 2 * TCF.AWAY_CARD_MARGIN) / TCF.AWAY_CARD_SCALE.least
-  while #list > 1 and y > room do
-    local _, i = TCF.AwayDropRow(list)
-    y = y - heights[i]
-    table.remove(details, i); table.remove(heights, i)
-  end
+  local f = self.welcomeBack or createCard(win)
+  self.welcomeBack = f
   local away = now() - (tonumber(a.from) or now())
-  f.sub:SetText(away >= 60 and string.format("You were away for %s. Here is what your cats did.", TCF.AwayDuration(away))
-    or "Here is what your cats did.")
-  y = TOP_H
-  for i, r in ipairs(list) do
-    local rf = rowFrame(f, i)
-    rf.icon:SetTexture(iconPath(r.icon))
-    rf.name:SetText(r.title)
-    rf.text:SetText(details[i])
-    rf.open = r.open
-    rf.btn:SetText(r.button or "Open")
-    rf.btn:SetShown(r.open ~= nil)
-    rf:SetHeight(heights[i] - 4)
-    rf:ClearAllPoints(); rf:SetPoint("TOPLEFT", 20, -y)
-    y = y + heights[i]
-    rf:Show()
+  f.sub:SetText(away >= 60 and string.format("You were away for %s.", TCF.AwayDuration(away)) or "Here is what your cats did.")
+  local y = TOP_H
+  for i, l in ipairs(list) do
+    local lf = lineFrame(f, i)
+    lf.icon:SetTexture(iconPath(l.icon))
+    lf.text:SetText(l.text)
+    local h = max(ICON, textHeight(lf.text, l.text, 14) + 2)
+    lf:SetHeight(h)
+    lf:ClearAllPoints(); lf:SetPoint("TOPLEFT", 24, -y)
+    lf:Show()
+    lf.key = l.key
+    y = y + h + LINE_GAP
   end
-  for i = #list + 1, #f.rows do f.rows[i]:Hide() end
-  -- the rows that didn't fit, by name (each has its own place in the window)
-  local rest, on = {}, {}
-  for _, r in ipairs(list) do on[r] = true end
-  for _, r in ipairs(all) do if not on[r] then rest[#rest + 1] = r.title end end
-  if #rest > 3 then rest = { rest[1], rest[2], string.format("%d more", #rest - 2) } end
-  f.more:SetText(#rest > 0 and ("More: " .. andList(rest) .. ".") or "")
+  for i = #list + 1, #f.lines do f.lines[i]:Hide() end
+  f.wait:SetText(wait or "")
+  f.wait:ClearAllPoints(); f.wait:SetPoint("TOP", f, "TOP", 0, -(y + 2))
+  if wait then y = y + textHeight(f.wait, wait, 12) + 8 end
+  -- one button: Collect when there is something to claim now, else OK (both close the card)
+  local can = self:AwayCollectable(a)
+  f.canCollect = #can
+  f.collect:SetText(#can > 0 and "Collect" or "OK")
+  f.collected = nil
   f.cardH = y + BOTTOM_H
   f:SetHeight(f.cardH)
-  f.shownRows = list
+  f.shownLines = list
+  f.shownRows = {}
+  for _, r in pairs(a.rows or {}) do f.shownRows[#f.shownRows + 1] = r end
   f.stretch = a
   self:FitWelcomeBack()
   f:Show()

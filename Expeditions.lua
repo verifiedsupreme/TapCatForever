@@ -302,7 +302,12 @@ function TCF:SetExpeditionRepeat(ex, on)
 end
 
 -- a line for the welcome back card (WelcomeBack.lua): false when it can't take it (the window is open)
-local function card(self, row, line) return self.AwayAdd and self:AwayAdd("expeditions", row, line) or false end
+-- (1.9.3) what: "home", "again" or "stuck" (claimed, couldn't go again), counted for the card's merged line
+local function card(self, row, line, what)
+  local ok = self.AwayAdd and self:AwayAdd("expeditions", row, line) or false
+  if ok and what and self.AwayCount then self:AwayCount("expeditions", what) end
+  return ok
+end
 
 -- Tell the player once when a party is back (also for parties that came home while they were offline),
 -- and keep the window's countdown and Claim button current. A party home with Repeat on is claimed and
@@ -336,19 +341,19 @@ function TCF:ExpeditionsTick(atLogin)
         if sent then
           -- (nothing to claim: its button opens the page)
           card(self, { title = row.title, icon = row.icon, open = row.open, button = "Open" },
-            string.format("%s came home (%s) and set out again.", name, result))
+            string.format("%s came home (%s) and set out again.", name, result), "again")
         else
           local line = string.format("%s came home (%s). It couldn't go again: %s", name, result, why or "")
-          local carded = card(self, row, line)
+          local carded = card(self, row, line, "stuck")
           if not (atLogin and carded) then self:Print(line, true) end
         end
         nextI = i   -- the row was claimed (and maybe sent again at the end of the list)
       else
         if atLogin then
-          card(self, row, string.format("%s is home.", name))
+          card(self, row, string.format("%s is home.", name), "home")
         else
           -- while you play: a notice now, and a line on the card if the window stays closed a long while
-          card(self, row, string.format("%s is home.", name))
+          card(self, row, string.format("%s is home.", name), "home")
           self:Print(string.format("Your party is back from |cffffd100%s|r. Open the Expeditions tab to claim the rewards.", name), true)
         end
       end
