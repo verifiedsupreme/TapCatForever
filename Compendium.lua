@@ -999,12 +999,13 @@ end
 --   right of the whole window, right of the cat's column (over the pages), left of the window, left
 --   of the column, right of the stage itself, left of it, under it, over it, then anywhere along the
 --   screen (at the window's height, at the screen's top, at its bottom).
--- If none is clear, the same sides again, each made as small as it must be to fit (not under 70%), the
--- biggest of them. If the screen is too small even then, at 70% where it covers the least of the cat,
--- above all its Clear preview button and its picture.
+-- If none is clear, the same sides again, each made as small as it must be to fit (not under 65%), the
+-- biggest of them. If the screen is too small even then: the biggest size down to half that keeps the
+-- cat's picture and its Clear preview button in sight (covering as little of the rest of the stage as it
+-- can), else at 65% where it covers the least of the cat, above all that button and the picture.
 -- Dragged by the player, it stays put for the session, except that a try-on that starts while it
 -- covers the cat moves it off (ShowTryOn, a shift-click: UI_Gear.lua).
-local PLACE_GAP, PLACE_MIN = 4, 0.7
+local PLACE_GAP, PLACE_MIN, PLACE_FLOOR = 4, 0.65, 0.5
 local function overlap(a, b)
   if not a or not b then return 0 end
   local w = min(a.r, b.r) - max(a.l, b.l)
@@ -1059,15 +1060,17 @@ function TCF.CompendiumSpot(spot, sw, sh, cw, ch)
     if r and overlap(r, st) == 0 then return p[1], p[2], 1 end
   end
   -- smaller: each side at the size that fits its room, the biggest
-  local bx, bt, bsc
-  for _, sd in ipairs(SIDES) do
+  local function roomScale(sd)
     local room
     if sd[1] == "right" then room = (sw - sd[2] - G) / cw
     elseif sd[1] == "left" then room = (sd[2] - G) / cw
     elseif sd[1] == "under" then room = (st.b - G) / ch
     else room = (sh - st.t - G) / ch end
-    local sc = min(1, room, sw / cw, sh / ch)
-    sc = floor(sc * 1000) / 1000
+    return floor(min(1, room, sw / cw, sh / ch) * 1000) / 1000
+  end
+  local bx, bt, bsc
+  for _, sd in ipairs(SIDES) do
+    local sc = roomScale(sd)
     if sc >= PLACE_MIN and (not bsc or sc > bsc) then
       local x, t = side(sd, sc)
       local r = fits(x, t, sc)
@@ -1075,6 +1078,28 @@ function TCF.CompendiumSpot(spot, sw, sh, cw, ch)
     end
   end
   if bsc then return bx, bt, bsc end
+  -- a small screen: the biggest size down to half that keeps the cat's picture and its Clear preview
+  -- button in sight, covering as little of the rest of its stage as it can (the strips over and under
+  -- the picture)
+  local sizes, seen = {}, {}
+  local function size(sc) if sc >= PLACE_FLOOR and sc <= PLACE_MIN and not seen[sc] then seen[sc] = true; sizes[#sizes + 1] = sc end end
+  for _, sd in ipairs(SIDES) do size(roomScale(sd)) end
+  for k = 0, 3 do size(floor((PLACE_MIN - 0.05 * k) * 1000 + 0.5) / 1000) end
+  table.sort(sizes, function(a, b) return a > b end)
+  for _, sc in ipairs(sizes) do
+    local cands = {}
+    for _, sd in ipairs(SIDES) do local x, t = side(sd, sc); cands[#cands + 1] = { x, t } end
+    along(sc, cands)
+    local best, bestCover
+    for _, p in ipairs(cands) do
+      local r = fits(p[1], p[2], sc)
+      if r and overlap(r, spot.pic) == 0 and overlap(r, spot.clear) == 0 then
+        local cover = overlap(r, st)
+        if not bestCover or cover < bestCover then best, bestCover = p, cover end
+      end
+    end
+    if best then return best[1], best[2], sc end
+  end
   -- too small: the smallest, along the screen, clear of the cat or covering the least of it
   local best, bestScore
   for _, p in ipairs(along(PLACE_MIN, {})) do

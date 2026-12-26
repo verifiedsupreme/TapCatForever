@@ -3,7 +3,8 @@
 # full, narrow and compact windows, small and big window sizes, small and big screens (UI scales),
 # the window anywhere on the screen. It stays on the screen. Dragged by the player it stays put for the
 # session, except that a try-on that starts while it covers the cat moves it off. On a screen too small
-# to miss the cat it keeps the Clear preview button and most of the picture clear.
+# to miss the cat at 65% it gets smaller (down to half) to keep the picture and the Clear preview button
+# clear, or else keeps the Clear preview button and most of the picture clear.
 GEOMETRY = r'''
   -- frames remember their parent, size, points and scale (the mock forgets them); the main window's and
   -- the Compendium's GetLeft / GetTop come from their points, like the game's
@@ -129,12 +130,16 @@ def check(seed, load_addon):
         win:PlaceTopLeft(x, y)
         win.scripts.OnDragStop(win)
       end
-      local screens = { { 1365, 768 }, { 1024, 768 }, { 1920, 1080 }, { 2560, 1440 }, { 1187, 668 }, { 1600, 900 }, { 1280, 1024 } }
+      local screens = { { 1365, 768 }, { 1024, 768 }, { 1920, 1080 }, { 2560, 1440 }, { 1187, 668 }, { 1600, 900 }, { 1280, 1024 },
+                       { 1229, 768 }, { 960, 768 } }
       local n, shrunk, tight, seen, byScreen = 0, 0, 0, {}, {}
-      -- room beside a box, on one side or another, for the Compendium at its smallest (70%: 560 x 420)
-      local function room(b)
-        return b.l >= 560 or _sw - b.r >= 560 or b.b >= 420 or _sh - b.t >= 420
+      -- room beside a box, on one side or another, for the Compendium at 65% (520 x 390), or at k
+      local function room(b, k)
+        k = k or 0.65
+        return b.l >= 800 * k + 4 or _sw - b.r >= 800 * k + 4 or b.b >= 600 * k + 4 or _sh - b.t >= 600 * k + 4
       end
+      -- the cat's picture and its Clear preview button together
+      local function picBox(sp) return { l = sp.pic.l, r = sp.pic.r, t = sp.pic.t, b = sp.clear.b } end
       for _, scr in ipairs(screens) do
         _sw, _sh = scr[1], scr[2]
         for _, m in ipairs(modes) do
@@ -151,8 +156,13 @@ def check(seed, load_addon):
               if room(sp.stage) then
                 ck(over(cr, sp.stage) == 0, tag .. ": covers the cat " .. fmt(cr) .. " / " .. fmt(sp.stage))
               else
-                -- no room on any side of the cat, even at the smallest: keep its Clear button clear if that can be
+                -- no room on any side of the cat at 65%: half size beside its picture and Clear button if that
+                -- can be, else keep its Clear button clear if that can be
                 tight = tight + 1
+                if room(picBox(sp), 0.5) then
+                  ck(over(cr, sp.pic) == 0 and over(cr, sp.clear) == 0 and (comp._s or 1) >= 0.5,
+                    tag .. ": covers the picture or the Clear button " .. fmt(cr) .. " / " .. fmt(sp.pic))
+                end
                 ck(not room(sp.clear) or over(cr, sp.clear) == 0, tag .. ": covers the Clear button " .. fmt(cr) .. " / " .. fmt(sp.clear))
                 ck(over(cr, sp.pic) < (sp.pic.r - sp.pic.l) * (sp.pic.t - sp.pic.b), tag .. ": covers all the picture")
               end
@@ -232,13 +242,20 @@ def check(seed, load_addon):
       ck(over(_rect(comp), win:CatSpot().stage) == 0, "narrow: a try-on moves it off the small cat")
       U.HideTryOn(win)
 
-      -- a screen too small to miss the cat: the Clear preview button and most of the picture stay clear
+      -- a screen too small to miss the cat at 65%: smaller, down to half, clear of its picture and Clear button
       local box = function(l, b, w, h) return { l = l, r = l + w, b = b, t = b + h } end
       local sp = { win = box(300, 40, 340, 400), col = box(300, 40, 340, 400), stage = box(380, 100, 220, 252),
                    pic = box(380, 124, 220, 200), clear = box(438, 106, 104, 20) }
       local x, t, sc = T.CompendiumSpot(sp, 1000, 700, 800, 600)
       local cr = { l = x, r = x + 800 * sc, t = t, b = t - 600 * sc }
-      ck(sc == 0.7 and cr.l >= 0 and cr.r <= 1000 and cr.b >= 0 and cr.t <= 700, "too small: smallest, on the screen " .. fmt(cr))
+      ck(sc >= 0.5 and sc < 0.65 and cr.l >= 0 and cr.r <= 1000 and cr.b >= 0 and cr.t <= 700, "small: smaller, on the screen " .. fmt(cr) .. " " .. sc)
+      ck(over(cr, sp.pic) == 0 and over(cr, sp.clear) == 0, "small: clear of the picture and the Clear button " .. fmt(cr))
+      -- too small even at half: at 65%, the Clear preview button and most of the picture stay clear
+      sp = { win = box(300, 140, 340, 400), col = box(300, 140, 340, 400), stage = box(380, 200, 220, 252),
+             pic = box(380, 224, 220, 200), clear = box(438, 206, 104, 20) }
+      x, t, sc = T.CompendiumSpot(sp, 960, 700, 800, 600)
+      cr = { l = x, r = x + 800 * sc, t = t, b = t - 600 * sc }
+      ck(sc == 0.65 and cr.l >= 0 and cr.r <= 960 and cr.b >= 0 and cr.t <= 700, "too small: 65%, on the screen " .. fmt(cr) .. " " .. sc)
       ck(over(cr, sp.clear) == 0, "too small: the Clear preview button stays clear " .. fmt(cr))
       ck(over(cr, sp.pic) <= 0.5 * 220 * 200, "too small: most of the picture stays clear " .. fmt(cr))
       -- a screen smaller than the Compendium: on the screen from its top-left
