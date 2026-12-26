@@ -197,7 +197,7 @@ CompactGeom(false)
 TCF.WIN_COMPACT, TCF.WinCompactGeom = C, CompactGeom
 local TAB_ICONS = {
   Gear = { "INV_Helmet_03", "Your cat's gear for this class." },
-  Adventure = { "INV_Sword_04", "Your cat fights through zones and dungeons. Its abilities and expeditions are here too." },
+  Adventure = { "INV_Sword_04", "Your cat fights through zones, dungeons and raids. Its abilities and expeditions are here too." },
   Professions = { "Trade_BlackSmithing", "Gathering and crafting." },
   Appearance = { "INV_Misc_Cape_02", "The cosmetics you collected. Cosmetic only." },
   Quests = { "INV_Misc_Note_01", "Quests and their rewards." },

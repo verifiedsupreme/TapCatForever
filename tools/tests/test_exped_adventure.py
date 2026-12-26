@@ -161,8 +161,9 @@ ROWS = r'''
   local vp = _pt(vb, "TOPLEFT")
   ck(vp and vp[2] == nil and vp[4] == 14 and vp[5] == -3 and vb._w == 532 and vb._h == 18, "the switch row over the top of the page, as wide as the fight panel")
   local views = win.adventureViews
-  ck(#views == 3 and views[1] == win.TAB_ADVENTURE and views[2] == win.TAB_ABILITIES and views[3] == win.TAB_EXPEDITIONS, "three views: fight, Abilities, Expeditions")
-  local names = { "Fight", "Abilities", "Expeditions" }
+  -- (2.0) four views: Raids after the fight (UI_Raids.lua)
+  ck(#views == 4 and views[1] == win.TAB_ADVENTURE and views[2] == win.TAB_RAIDS and views[3] == win.TAB_ABILITIES and views[4] == win.TAB_EXPEDITIONS, "four views: fight, Raids, Abilities, Expeditions")
+  local names = { "Fight", "Raids", "Abilities", "Expeditions" }
   local x0, w0
   for k, i in ipairs(views) do
     local b = win.viewButtons[i]
@@ -233,7 +234,7 @@ ROWS = r'''
   win:SelectTab(win.TAB_ADVENTURE)
   T:ShowAdventureGuide(1)
   local gb = P.pages[win.TAB_ADVENTURE].advGuide.body:GetText() or ""
-  ck(gb:find("Abilities and Expeditions", 1, true) and gb:find("keeps fighting while you look at the other two", 1, true) and plain(gb), "the guide names the switch row")
+  ck(gb:find("Raids, Abilities and Expeditions", 1, true) and gb:find("keeps fighting while you look at the others", 1, true) and plain(gb), "the guide names the switch row")
   P.pages[win.TAB_ADVENTURE].advGuide:Hide()
   local l = tip(win.tabButtons[win.TAB_ADVENTURE])
   ck(l[1] == "Adventure" and #l == 2 and plain(table.concat(l, " ")), "the Adventure tab's tooltip, nothing waiting: " .. table.concat(l, " / "))

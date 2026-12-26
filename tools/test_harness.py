@@ -4492,8 +4492,9 @@ def check_leaderboard(seed=1):
     # and /tcf leaderboard open it; the three sections with ranks, sorting, your row in each, scrolling
     B.ex("if not TapCatForever.window then TapCatForever:CreateWindow() end; TapCatForever.window:Show()")
     names = [B.ev("TapCatForever.window.tabNames[%d]" % i) for i in range(1, B.ev("#TapCatForever.window.tabNames") + 1)]
-    ck(len(names) == 12 and B.ev("#TapCatForever.window.tabButtons") == 12 and names[B.ev("TapCatForever.window.TAB_LEADERBOARD") - 1] == "Leaderboard"
-       and names[-1] == "Settings", "12 tabs, Leaderboard among them: %r" % names)
+    # (2.0) a 13th, Raids, a view of the Adventure tab (UI_Raids.lua), after Settings so the old numbers stay
+    ck(len(names) == 13 and B.ev("#TapCatForever.window.tabButtons") == 13 and names[B.ev("TapCatForever.window.TAB_LEADERBOARD") - 1] == "Leaderboard"
+       and names[11] == "Settings" and names[12] == "Raids", "13 tabs, Leaderboard among them: %r" % names)
     tw, ts = B.ev("TapCatForever.window.tabWidth"), B.ev("TapCatForever.window.tabStep")
     # 1.6.0: ten tabs in two rows of 5 (Casino and Settings are icon buttons next to the title); (1.9.2) eight:
     # Abilities and Expeditions are views of the Adventure tab, two rows of four (tools/tests/test_exped_adventure.py)

@@ -15,7 +15,7 @@ local GUIDE = {
     "|cffffd100Auto-advance off|r: your cat stays on its stage and farms it. After 3 losses in a row it drops back to an easier pack.\n\n" ..
     "|cffffd100Going back or ahead|r: use < and > by the zone name to visit an earlier zone or go on to the next one (no level limit), and < Stage and Stage > to pick a stage. Like in WoW, enemies more than 3 levels above your cat are harder: it hits less, misses more and takes more damage for every level. Raids count as level 60.\n\n" ..
     -- (1.9.2) the Adventure tab's switch row
-    "|cffffd100Abilities and Expeditions|r: the buttons at the top of this tab switch between the fight, your cat's abilities (learn them and train their ranks) and expeditions. Your cat keeps fighting while you look at the other two.\n\n" ..
+    "|cffffd100Raids, Abilities and Expeditions|r: the buttons at the top of this tab switch between the fight, the raids (every raid, its bosses and loot, and this week's loot rolls), your cat's abilities (learn them and train their ranks) and expeditions. Your cat keeps fighting while you look at the others.\n\n" ..
     "The line under the fight always says what your cat is doing and what it waits for. Hover the zone name to see what is left to earn there." },
   { title = "How Adventure works: rewards", body =
     "|cffffd100First kills|r: the first time your cat beats each boss it gets a reward that grows with the zone:\n" ..
@@ -23,7 +23,7 @@ local GUIDE = {
     "- Early dungeons: a piece of the boss's loot, sometimes with 5 Prize Tickets\n" ..
     "- Dungeons from level 30: a Rare or better piece, with a chance of an Adventurer's Strongbox\n" ..
     "- Dungeons from level 45: two pieces, or a piece and a Dungeon Chest\n" ..
-    "- Raids: two pieces with a chance of a Raider's Hoard. Final bosses: two or three pieces and a Hoard\n\n" ..
+    "- Raids: a 20% chance of a Raider's Hoard, or else 5 Prize Tickets. A raid's last boss gives a piece of its loot, and clearing the raid adds a Hoard. Raid gear also comes from each boss's weekly loot roll (see Raids at the top of this tab)\n\n" ..
     "|cffffd100Zone clears|r: TapCoins and a chest the first time each cat clears a zone (a quarter of the TapCoins if another of your cats cleared it first).\n\n" ..
     "|cffffd100Rewards for fighting time|r: boss kills can drop 3 Prize Tickets for your Ticket Jar, and every 5th drop for a cat is an Adventurer's Strongbox (raids: a Raider's Hoard). The chance a kill starts at 0% and grows the longer your cat fights, then starts again after a drop. Finishing a dungeon again can give a Dungeon Chest the same way. Hover the zone name to see each chance right now.\n\n" ..
     "|cffffd100The Ticket Jar|r: idle rewards (fighting, expeditions, auto fishing, companion presents) share a Jar of 30 Prize Tickets a day for your whole account. Once it is full they pay " .. TCF.FAIRE.JAR_OVERFLOW_COINS .. " TapCoins each instead. 10 tickets buy a draw from Sayge's Darkmoon Deck.\n\n" ..

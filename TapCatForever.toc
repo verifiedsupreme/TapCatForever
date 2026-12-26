@@ -180,6 +180,7 @@ UI_DungeonBanner.lua
 UI_Abilities.lua
 UI_Provisions.lua
 UI_Expeditions.lua
+UI_Raids.lua
 UI_PartyExpeditions.lua
 UI_Professions.lua
 UI_Commissions.lua

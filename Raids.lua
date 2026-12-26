@@ -145,14 +145,16 @@ function TCF:RaidRollPiece(tier, boss, class)
 end
 
 ---------------------------------------------------------------- weekly loot
--- this class's weekly loot state: { week = realm week key, rolled = { [stage code] = true }, misses = n }
--- (new in 2.0, empty on old saves; the misses in a row carry over the reset)
+-- this class's weekly loot state: { week = realm week key, rolled = { [stage code] = true }, misses = n,
+-- got = { [stage code] = item id } } (new in 2.0, empty on old saves; the misses in a row carry over the reset;
+-- got: the piece a roll gave this week, for the Raids view, UI_Raids.lua)
 function TCF:RaidWeek(class)
   local cd = self:CD(class)
   if type(cd.raidWeek) ~= "table" then cd.raidWeek = {} end
   local rw = cd.raidWeek
   local wk = TCF.QuestWeekKey and TCF.QuestWeekKey() or 0
-  if rw.week ~= wk or type(rw.rolled) ~= "table" then rw.week, rw.rolled = wk, {} end
+  if rw.week ~= wk or type(rw.rolled) ~= "table" then rw.week, rw.rolled, rw.got = wk, {}, {} end
+  if type(rw.got) ~= "table" then rw.got = {} end
   rw.misses = max(0, floor(tonumber(rw.misses) or 0))
   return rw
 end
@@ -185,6 +187,7 @@ function TCF:RaidWeeklyRoll(tier, m)
   if random() < chance then
     local it, tid = weighted(loot)
     rw.misses = 0
+    rw.got[key] = it.id
     local tok = tid and TCF.RAID_TOKENS[tid]
     self:GrantGear(it, m.name .. " (weekly loot" .. (tok and (", " .. tok[1]) or "") .. ")")
     self:AdvLog(string.format("|cff20ff20Weekly loot:|r %s from %s.", TCF.GearLink(it), m.name))
@@ -359,7 +362,7 @@ if R then
     end
     self:EquipBestGear(class)
   end)
-  R("Raids", "raidsweek", "Raids: weekly rolls again", function(self) self:RaidWeek().rolled = {} end)
+  R("Raids", "raidsweek", "Raids: weekly rolls again", function(self) local rw = self:RaidWeek(); rw.rolled, rw.got = {}, {} end)
   R("Raids", "raidsluck", "Raids: next weekly roll 100%", function(self) self:RaidWeek().misses = 5 end)
   R("Raids", "raidshoard", "Raids: Raider's Hoard clock full", function(self)
     self:CD().adv.chestClock = RAID.HOARD_MIN + RAID.HOARD_RAMP
@@ -367,7 +370,7 @@ if R then
   -- the weekly reset: every class's weekly rolls start over (their misses in a row stay)
   TCF.RegisterTestWeekReset("raids", function(self)
     for _, cd in pairs(self.db.classData or {}) do
-      if type(cd.raidWeek) == "table" then cd.raidWeek.rolled = {}; cd.raidWeek.week = nil end
+      if type(cd.raidWeek) == "table" then cd.raidWeek.rolled = {}; cd.raidWeek.got = {}; cd.raidWeek.week = nil end
     end
   end)
 end

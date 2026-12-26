@@ -287,5 +287,69 @@ No new page, but the existing ones had to take the new zones:
 
 ## 11. Not in this chunk
 
-The raid view (Adventure > Raids), the 14 backgrounds, the new raid sets with their animations, Wrath of the Lich
-King, Stars, honing, Endless Assault, the armour formula's fix (before 2.1), What's new and patch notes.
+The new raid sets with their animations (feat/raid-sets: the Raids view already shows them once merged, section
+12), Wrath of the Lich King, Stars, honing, Endless Assault, the armour formula's fix (before 2.1), What's new and
+patch notes. (The plan's "14 backgrounds" were for TBC and Wrath together; the Burning Crusade's 8 are in, above.)
+
+## 12. The Raids view (UI chunk, `UI_Raids.lua`)
+
+A fourth view on the Adventure tab's switch row, after the fight: **Fight, Raids, Abilities, Expeditions** (UI.lua;
+the four buttons share the 532 px row, 128.5 each, and the longest label with a count still fits). It is tab 13
+(`win.TAB_RAIDS`), folded into the Adventure tab like Abilities and Expeditions, so tab numbers and saves keep their
+meaning. Ways in: the switch row, `/tcf raids` (and `/tcf raid`), `TCF:OpenRaids(key)` (a raid's page). It opens on
+the expansion the cat fights in (the Burning Crusade once it is past Naxxramas); another class starts on its own.
+The compact window scales the same 560 x 475 page, as the other views.
+
+**The overview** (the mockup `mock_overview.png`, built as drawn):
+- Down the left, the 12 expansions. Classic and The Burning Crusade can be picked, with "Raids cleared 4/8" (or
+  "Opens after Naxxramas" before Tier 4); Wrath of the Lich King says "Comes in 2.1", the rest "Comes later" (the
+  plan leaves the later drops open; `TCF.RAID_EXPANSIONS` has a `drop` field to fill in).
+- Each raid a row: its background as a thumbnail (grey while locked), name, tier and item level at the top right,
+  a status line, and a bar of bosses beaten with "3 / 4 bosses" on it. Status: "Cleared. Weekly loot: 4 of 12 left",
+  "Your cat is here. Next: Kael'thas" (a gold border), "Next: Malchezaar. Weekly loot: 10 left", "Open. First boss:
+  Hydross", "Opens after The Eye". Karazhan and Black Temple are one row each (their wings together).
+- The gate is the clear of the zone before (Raids.lua), so a locked row says "Opens after <raid>", not an item
+  level; the item level is the row's guide. The line under the title: "Your cat: item level 103. Next to open:
+  Battle for Mount Hyjal, after The Eye."
+- At the bottom: "Weekly loot: every boss's first kill each week rolls for a piece of its loot. New week in 2 days
+  7 hours." (the realm week, `TCF.QuestWeekKey`).
+- Classic's rows: Molten Core (Tier 1), Onyxia (Tier 2), Ruins of Ahn'Qiraj (no tier), Blackwing Lair (Tier 2),
+  Temple of Ahn'Qiraj (Tier 2.5), Naxxramas (Tier 3); item level is the median of each raid's epics (Onyxia has no
+  gear in our data, so her row shows her enemies' level). Zul'Gurub stays hidden.
+
+**A raid** (click its row; the mockup `mock_detail.png`):
+- Title, "Fight here" (the next boss's stage, or a cleared raid's start; the cat starts fighting and the fight shows)
+  and "Back to raids". The line under it: tier, item level, bosses and wings, enemy level, the cat's item level.
+- The raid's scene with this week's loot over it: "This week: 3 of 4 bosses still have a loot roll", a bar of rolls
+  used, the next roll's chance ("Next roll: 55%, up from 25% after 2 rolls with no piece." or "Each roll is 25%,
+  and 15% more after each roll with no piece."), and the first-kill rule ("First kill: Kael'thas gives a piece of its
+  loot and a Raider's Hoard.") or, once cleared, the Hoard clock (8 to 10 hours; Classic 3 to 4).
+- The bosses in order: a mark (rolled, roll ready, nothing left for the class, on its way, not beaten, locked), the
+  name, this week's state ("Rolled this week: Phoenix-Ring of Rebirth", the piece named), and its loot for the class:
+  smart loot first (what the weekly roll can give, tokens shown as the class's own set piece), then pieces the cat has
+  (ticked, dimmed). Up to 7 pieces a boss when the list has 6 bosses or fewer, else 5. A boss row sends the cat to
+  that boss. Tooltips: the boss's first-kill reward and weekly chance; each piece's full tooltip, its token, and
+  shift-click to try it on.
+- More than 9 bosses (Karazhan's 12): one wing at a time, with a button for each wing ("Lower Halls 6/6"), opening on
+  the wing of the next boss. Black Temple's 9 fit in one list, its wings marked by a gold line.
+- To show which piece a weekly roll gave, `TCF:RaidWeeklyRoll` now keeps it in `cd.raidWeek.got` (stage code to item
+  id, emptied with the week; an old save gets an empty table).
+
+**The raid set hook.** When the raid has a cosmetic set (`TCF:RaidSetFor(raidKey)`, from feat/raid-sets), a box at
+the scene's right shows its name, how many pieces the cat has, the six pieces, and "Try on" (the whole set on the
+cat in the character column, moving as it does: `TCF:CompendiumPreviewSet`). Without it (this branch alone) there is
+no box and the lines use the full width. Checked with feat/raid-sets applied to a scratch copy: The Betrayer's Wings
+on Black Temple and Sun King's Phoenix on The Eye show.
+
+**Also changed:** the Adventure guide (Help) names the four views and has the 2.0 first-kill rule for raids (it
+still said "two pieces"); `/tcf` help lines name raids; the round Adventure button's tooltip says raids.
+
+**Looked at** (rendered with promo/renderer, full and compact): the Burning Crusade overview with a cat in The Eye,
+Classic part way and before Molten Core, The Eye, Karazhan (both wings), Black Temple locked with and without the raid
+set, Karazhan compact, the overview compact, the fight page's four buttons.
+
+**Tests:** `tools/tests/test_raids_view.py` (the data for a fresh cat and one in The Eye, weekly rolls and the named
+piece, wings, a locked raid, Fight here and boss rows, tooltips, the set hook, every raid's page inside the page,
+486 texts inside their boxes, `/tcf raids`, compact, a class switch, an old save); `test_exped_adventure.py` now
+expects four views, and the harness's leaderboard section and `test_casino.py` 13 tab names (Raids is tab 13, after
+Settings). The full harness exits 0 with seed 7 (185 sections, no missing textures).

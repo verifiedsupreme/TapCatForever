@@ -13,6 +13,13 @@ written from this list at release. Each part's design and numbers are in its own
 - Tier tokens are back. A Helm of the Fallen Champion (and the rest) turns into your cat's own class's real tier set piece, Tier 4 to Tier 6.
 - Enemies get tougher with each tier, about a fifth more health and a sixth more damage, so each tier's gear is what carries you into the next.
 
+## The Raids view
+
+- Adventure has a new Raids button next to Fight. It lists every raid by expansion, Classic and The Burning Crusade, with each raid's tier, item level, how many bosses your cat has beaten, and how many still have their loot roll this week.
+- Click a raid to see its bosses in order, what each one dropped for you this week, and the pieces of its loot your cat can still get. Pieces you already have are ticked.
+- It tells you what opens next and when the week starts over. Fight here sends your cat straight to the raid's next boss, and clicking a boss sends it to that boss.
+- Type /tcf raids to open it.
+
 ## Raid loot
 
 - Weekly loot: the first time your cat beats each raid boss in a week, it has a 25% chance to drop a piece of its loot for your cat. Every miss in a row adds 15%, so a piece never takes long. This works in the Classic raids too.

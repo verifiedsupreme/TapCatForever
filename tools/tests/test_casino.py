@@ -401,12 +401,13 @@ def check(seed, load_addon):
 
     # ---- the Casino tab: the 12 tabs still work, Settings is last, Casino right before it
     names = [ev("T.window.tabNames[%d]" % i) for i in range(1, ev("#T.window.tabNames") + 1)]
-    ck(len(names) == 12 and names[-1] == "Settings" and names[-2] == "Casino" and names[9] == "Leaderboard", "tabs: %r" % names)
-    ck(ev("T.window.TAB_CASINO") == 11 and ev("T.window.TAB_SETTINGS") == 12 and ev("T.window.TAB_LEADERBOARD") == 10, "tab numbers")
-    for i in range(1, 13):
+    # (2.0) Raids is tab 13, after Settings (a view of the Adventure tab), so the old numbers stay
+    ck(len(names) == 13 and names[11] == "Settings" and names[10] == "Casino" and names[9] == "Leaderboard" and names[12] == "Raids", "tabs: %r" % names)
+    ck(ev("T.window.TAB_CASINO") == 11 and ev("T.window.TAB_SETTINGS") == 12 and ev("T.window.TAB_LEADERBOARD") == 10 and ev("T.window.TAB_RAIDS") == 13, "tab numbers")
+    for i in range(1, 14):
         ex("T.window:SelectTab(%d); for k = 1, 5 do _update(0.1) end" % i)
-        if i in (ev("T.window.TAB_ABILITIES"), ev("T.window.TAB_EXPEDITIONS")):
-            # (1.9.2) Abilities and Expeditions are views of the Adventure tab
+        if i in (ev("T.window.TAB_ABILITIES"), ev("T.window.TAB_EXPEDITIONS"), ev("T.window.TAB_RAIDS")):
+            # (1.9.2) Abilities and Expeditions are views of the Adventure tab; (2.0) Raids too
             ck(ev("T.window.tab") == ev("T.window.TAB_ADVENTURE") and ev("T.window.subTab") == i, "tab %d opens the Adventure tab's view" % i)
         else:
             ck(ev("T.window.tab") == i, "tab %d opens" % i)
@@ -548,7 +549,7 @@ def check(seed, load_addon):
     if fails:
         raise AssertionError("casino: " + "; ".join(fails))
     print("casino section (limits, bets and pays, slots pay table and exact RTP %.2f%%, blackjack rules: soft 17, 3 to 2, "
-          "double, split, push, busts, the shoe, a hand that survives a reload, 12 tabs, the Casino page): all checks passed" % (mean * 100))
+          "double, split, push, busts, the shoe, a hand that survives a reload, 13 tabs, the Casino page): all checks passed" % (mean * 100))
 
 
 def simulate():

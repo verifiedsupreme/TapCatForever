@@ -808,27 +808,31 @@ function TCF:CreateWindow()
   local tabs, pages = {}, {}
   local TAB_GEAR, TAB_ADVENTURE, TAB_ABILITIES, TAB_EXPEDITIONS, TAB_PROFESSIONS, TAB_WARDROBE = 1, 2, 3, 4, 5, 6
   local TAB_QUESTS, TAB_SHOP, TAB_ACH, TAB_LEADERBOARD, TAB_CASINO, TAB_SETTINGS = 7, 8, 9, 10, 11, 12
+  local TAB_RAIDS = 13   -- (2.0) the Raids view of the Adventure tab (UI_Raids.lua), after the old numbers
   local tabNames = { "Gear", "Adventure", "Abilities", "Expeditions", "Professions", "Appearance",
-                     "Quests", "Shop", "Achievements", "Leaderboard", "Casino", "Settings" }
+                     "Quests", "Shop", "Achievements", "Leaderboard", "Casino", "Settings", "Raids" }
   local builderKeys = { [TAB_GEAR] = "gear", [TAB_ADVENTURE] = "adventure", [TAB_ABILITIES] = "abilities",
                         [TAB_EXPEDITIONS] = "expeditions", [TAB_PROFESSIONS] = "professions",
-                        [TAB_LEADERBOARD] = "leaderboard", [TAB_CASINO] = "casino", [TAB_SHOP] = "shop" }
+                        [TAB_LEADERBOARD] = "leaderboard", [TAB_CASINO] = "casino", [TAB_SHOP] = "shop",
+                        [TAB_RAIDS] = "raids" }
   local pageRefresh = {}
   win.TAB_GEAR, win.TAB_LEADERBOARD, win.TAB_CASINO, win.TAB_SETTINGS = TAB_GEAR, TAB_LEADERBOARD, TAB_CASINO, TAB_SETTINGS
   win.TAB_ACH, win.TAB_PROFESSIONS, win.TAB_QUESTS = TAB_ACH, TAB_PROFESSIONS, TAB_QUESTS
   win.TAB_ADVENTURE, win.TAB_ABILITIES, win.TAB_EXPEDITIONS = TAB_ADVENTURE, TAB_ABILITIES, TAB_EXPEDITIONS
+  win.TAB_RAIDS = TAB_RAIDS
   win.tabNames = tabNames
   -- (1.9.2) Abilities and Expeditions are views inside the Adventure tab, not tabs of their own: the
   -- Adventure tab holds three views (the fight, Abilities and Expeditions), picked by a switch row at the
   -- top of its page. SelectTab(TAB_ABILITIES) or SelectTab(TAB_EXPEDITIONS) opens the Adventure tab on
   -- that view (win.tab is TAB_ADVENTURE, win.subTab the view's number; win:PageIndex() the page shown).
   -- The tab numbers stay as they were and their "tab buttons" are the switch row's buttons, so nothing
-  -- that opened the old tabs by number or name needs to change.
-  local FOLDED = { [TAB_ABILITIES] = TAB_ADVENTURE, [TAB_EXPEDITIONS] = TAB_ADVENTURE }
+  -- that opened the old tabs by number or name needs to change. (2.0) A fourth view, Raids (TAB_RAIDS, tab 13,
+  -- UI_Raids.lua), sits after the fight: Fight, Raids, Abilities, Expeditions.
+  local FOLDED = { [TAB_ABILITIES] = TAB_ADVENTURE, [TAB_EXPEDITIONS] = TAB_ADVENTURE, [TAB_RAIDS] = TAB_ADVENTURE }
   win.foldedTabs = FOLDED
   -- the switch row's views, in order, and their labels (the fight is the Adventure tab's own page)
-  local VIEWS = { TAB_ADVENTURE, TAB_ABILITIES, TAB_EXPEDITIONS }
-  local VIEW_NAMES = { [TAB_ADVENTURE] = "Fight", [TAB_ABILITIES] = "Abilities", [TAB_EXPEDITIONS] = "Expeditions" }
+  local VIEWS = { TAB_ADVENTURE, TAB_RAIDS, TAB_ABILITIES, TAB_EXPEDITIONS }
+  local VIEW_NAMES = { [TAB_ADVENTURE] = "Fight", [TAB_RAIDS] = "Raids", [TAB_ABILITIES] = "Abilities", [TAB_EXPEDITIONS] = "Expeditions" }
   win.adventureViews, win.viewNames = VIEWS, VIEW_NAMES
   -- 1.6.0: where each text tab sits in the two rows (the tab numbers stay as they were): the Casino
   -- takes Achievements' place, Achievements is a round icon by the title. (1.9.2) Eight tabs in two even
@@ -1119,10 +1123,10 @@ function TCF:CreateWindow()
                       [TAB_SETTINGS] = { icon = "INV_Misc_Gear_01", title = "Settings", tip = "Cat, display, chat and sound options, help and info." } }
   win.tabButtons, win.tabWidth, win.tabStep = tabs, TAB_W, TAB_STEP
   -- (1.9.2) the Adventure tab's switch row: Fight, Abilities and Expeditions, side by side over the top of
-  -- the page, as wide as the fight panel (532). The three views' pages sit under it (VIEW_TOP lower than
-  -- the other pages), and it shows only while the Adventure tab does.
+  -- the page, as wide as the fight panel (532). The views' pages sit under it (VIEW_TOP lower than the
+  -- other pages), and it shows only while the Adventure tab does. (2.0) Four views: Raids after Fight.
   local VIEW_TOP, VIEW_H, VIEW_GAP = 19, 18, 6
-  local VIEW_W = (532 - 2 * VIEW_GAP) / 3
+  local VIEW_W = (532 - (#VIEWS - 1) * VIEW_GAP) / #VIEWS
   local viewBar = CreateFrame("Frame", nil, right)
   viewBar:SetPoint("TOPLEFT", 14, -3); viewBar:SetSize(532, VIEW_H); viewBar:Hide()
   local viewBtns = {}
@@ -1214,12 +1218,18 @@ function TCF:CreateWindow()
   -- the Adventure tab's tooltip says what its count is made of
   Tip(tabs[TAB_ADVENTURE], function(tt)
     tt:AddLine("Adventure", 1, 0.82, 0)
-    tt:AddLine("The fight, your cat's abilities and expeditions: pick one at the top of the page.", 1, 1, 1, true)
+    tt:AddLine("The fight, raids, your cat's abilities and expeditions: pick one at the top of the page.", 1, 1, 1, true)
     for _, l in ipairs(TCF:AdventureCountLines()) do tt:AddLine(l, 0.4, 1, 0.4) end
   end)
   Tip(viewBtns[TAB_ADVENTURE], function(tt)
     tt:AddLine("Fight", 1, 0.82, 0)
-    tt:AddLine("Your cat fights through zones and dungeons. It keeps fighting while you look at Abilities or Expeditions.", 1, 1, 1, true)
+    tt:AddLine("Your cat fights through zones and dungeons. It keeps fighting while you look at the other views.", 1, 1, 1, true)
+  end)
+  Tip(viewBtns[TAB_RAIDS], function(tt)
+    tt:AddLine("Raids", 1, 0.82, 0)
+    tt:AddLine("Every raid your cat can fight in, from Molten Core to the Sunwell: bosses, their loot, and this week's loot rolls.", 1, 1, 1, true)
+    local s = TCF.UI.RaidsTipLine and TCF.UI.RaidsTipLine()
+    if s then tt:AddLine(s, 0.4, 1, 0.4, true) end
   end)
   Tip(viewBtns[TAB_ABILITIES], function(tt)
     tt:AddLine("Abilities", 1, 0.82, 0)
