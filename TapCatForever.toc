@@ -159,6 +159,9 @@ MineGoals.lua
 Casino.lua
 DeathRoll.lua
 RPS.lua
+SolitaireDeals.lua
+SolitaireBacks.lua
+Solitaire.lua
 UI_DeathRoll.lua
 UI_RPS.lua
 Welcome.lua

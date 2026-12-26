@@ -1719,6 +1719,8 @@ local function seededRandom(seed)
     return n and (s % n) + 1 or s / 2147483647
   end
 end
+-- (2.0) Solitaire deals its cards with this very generator (Solitaire.lua, tools/solitaire_deals.py)
+TCF.SeededRandom = seededRandom
 
 function TCF:SecondsUntilReset()
   local t = date("*t")
