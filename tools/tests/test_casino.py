@@ -82,17 +82,21 @@ def exact_rtp(lua):
     """The slots' return to player, worked out in Python from the reel strips and pay table."""
     reels = [list(lua.eval("TapCatForever.SLOT_REELS[%d]" % i).values()) for i in (1, 2, 3)]
     pay3 = dict(lua.eval("TapCatForever.SLOT_PAY3").items())
-    two, one = lua.eval("TapCatForever.SLOT_PAY_TWO_CATS"), lua.eval("TapCatForever.SLOT_PAY_ONE_CAT")
+    two, pair = lua.eval("TapCatForever.SLOT_PAY_TWO_CATS"), lua.eval("TapCatForever.SLOT_PAY_PAIR")
     total = ret = hits = 0
     var = 0
     for a in reels[0]:
         for b in reels[1]:
             for c in reels[2]:
+                # (1.9.3) three alike, the table; two cats; any other two alike; one cat alone pays nothing
                 if a == b == c:
                     m = pay3[a]
+                elif (a, b, c).count("cat") == 2:
+                    m = two
+                elif a == b or a == c or b == c:
+                    m = pair
                 else:
-                    k = (a, b, c).count("cat")
-                    m = two if k == 2 else one if k == 1 else 0
+                    m = 0
                 total += 1; ret += m; var += m * m; hits += m > 0
     mean = ret / total
     return mean, hits / total, (var / total - mean * mean) ** 0.5, reels
@@ -189,17 +193,32 @@ def check(seed, load_addon):
     ck("Net |cff40ff40+0" in ev("T:CasinoStatsLine('deathroll')"), "duel net 0: " + ev("T:CasinoStatsLine('deathroll')"))
 
     # ---- slots: every line pays what the table says
-    pays = {"cat": 100, "gem": 40, "bell": 25, "coin": 15, "fish": 10, "yarn": 7, "paw": 4}   # 1.9.1: yarn 7 (was 5), paw 4 (was 3)
+    # 1.9.3 (notes/1.9.3/slots_odds.md): gems 30 (was 40), bells 15 (25), coins 12 (15), yarn 5 (7), paws 3 (4)
+    pays = {"cat": 100, "gem": 30, "bell": 15, "coin": 12, "fish": 10, "yarn": 5, "paw": 3}
     for s, m in pays.items():
         ck(ex("return T.SlotsPay('%s', '%s', '%s')" % (s, s, s)) == (m, "three"), "three %s pays %d" % (s, m))
-    ck(ex("return T.SlotsPay('cat', 'cat', 'paw')") == (5, "twocats"), "two cats pay 5")
-    ck(ex("return T.SlotsPay('gem', 'cat', 'cat')") == (5, "twocats"), "two cats anywhere")
-    ck(ex("return T.SlotsPay('paw', 'cat', 'gem')") == (2, "onecat"), "one cat pays 2")
-    ck(ex("return T.SlotsPay('paw', 'gem', 'gem')")[0] == 0, "no line pays nothing")
-    ck(ex("return T.SlotsPay('gem', 'gem', 'bell')")[0] == 0, "two gems pay nothing")
-    # a spin with chosen stops: three cats on the middle row (reel 1 stop 1, reel 2 stop 5, reel 3 stop 4)
+    ck(ex("return T.SlotsPay('cat', 'cat', 'paw')") == (6, "twocats"), "two cats pay 6")
+    ck(ex("return T.SlotsPay('gem', 'cat', 'cat')") == (6, "twocats"), "two cats anywhere")
+    ck(ex("return T.SlotsPay('cat', 'paw', 'cat')") == (6, "twocats"), "two cats apart")
+    # (1.9.3) any two alike pay 2x, anywhere on the line, with the paired symbol; one cat alone pays nothing
+    ck(ex("return T.SlotsPay('paw', 'gem', 'gem')") == (2, "pair", "gem"), "two gems pay 2")
+    ck(ex("return T.SlotsPay('gem', 'gem', 'bell')") == (2, "pair", "gem"), "two gems first pay 2")
+    ck(ex("return T.SlotsPay('yarn', 'fish', 'yarn')") == (2, "pair", "yarn"), "two yarn balls apart pay 2")
+    ck(ex("return T.SlotsPay('paw', 'paw', 'cat')") == (2, "pair", "paw"), "two paws and a cat: a pair of paws")
+    ck(ex("return T.SlotsPay('paw', 'cat', 'gem')")[0] == 0, "one cat alone pays nothing")
+    ck(ex("return T.SlotsPay('fish', 'yarn', 'bell')")[0] == 0, "no two alike pays nothing")
+    ck(ev("T.SLOT_PAY_ONE_CAT") is None, "no one cat pay any more")
+    # the line's name and the reels that show it (for the result line and the reels that bounce)
+    for stops, name, reels_on in (("{ 13, 10, 1 }", "Three cats", "111"), ("{ 13, 10, 2 }", "Two cats", "110"),
+                                  ("{ 4, 4, 4 }", "Three gems", "111"), ("{ 2, 2, 5 }", "Three yarn balls", "111"),
+                                  ("{ 2, 1, 5 }", "Two yarn balls", "101"), ("{ 1, 2, 3 }", None, "000")):
+        got = ex("local s = %s; local res = { symbols = { T.SlotSymbol(1, s[1]), T.SlotSymbol(2, s[2]), T.SlotSymbol(3, s[3]) } } "
+                 "local on = ''; for r = 1, 3 do on = on .. (T.SlotsLineReel(res, r) and '1' or '0') end "
+                 "return T.SlotsLineName(res), on" % stops)
+        ck(tuple(got) == (name, reels_on), "stops %s: %r on reels %s (%r)" % (stops, name, reels_on, got))
+    # a spin with chosen stops: three cats on the middle row (reel 1 stop 13, reel 2 stop 10, reel 3 stop 1)
     ex("T.db.coins = 1000; _a0 = T.db.achievements.casino_cats")
-    r = ev("T:SlotsSpin(20, { 1, 5, 4 })")
+    r = ev("T:SlotsSpin(20, { 13, 10, 1 })")
     ck(r is not None and r.win == 2000 and r.kind == "three", "three cats on 20 wins 2000")
     ck(ev("T.db.coins") == 980, "the win waits for the reels")
     ck(ev("T:CasinoCollect('slots')") == 2000 and ev("T.db.coins") == 2980, "reels landed: paid")
@@ -212,10 +231,22 @@ def check(seed, load_addon):
     mean, hit, sd, reels = exact_rtp(lua)
     lmean, lhit = ex("return T:SlotsExactRTP()")
     ck(abs(mean - lmean) < 1e-12 and abs(hit - lhit) < 1e-12, "RTP agrees: %s %s" % (mean, lmean))
-    # 1.9.1: 97.0% exactly (7,760 of 8,000 stop combinations' worth), still under 100% so the house keeps 3%
-    ck(abs(mean - 0.97) < 1e-12, "slots RTP 97.0%% exactly (1.9.1, was 95.5%%): %.6f" % mean)
-    ck(abs(hit - 0.29125) < 1e-12, "a line pays on 29.1%% of spins, as before 1.9.1 (the same reels): %.5f" % hit)
+    # 1.9.3: 98.5% exactly (7,880 of 8,000 stop combinations' worth), still under 100% so the house keeps 1.5%;
+    # a line on 38.0% of spins (3,040 of 8,000; was 29.1%), every one paying 2x or more
+    ck(abs(mean - 0.985) < 1e-12 and abs(lmean - 0.985) < 1e-12, "slots RTP 98.5%% exactly (1.9.3, was 97.0%%): %.6f" % mean)
+    ck(abs(hit - 0.38) < 1e-12 and abs(lhit - 0.38) < 1e-12, "a line pays on 38.0%% of spins (1.9.3, was 29.1%%): %.5f" % hit)
+    ck(mean < 1, "the house keeps an edge")
     ck(all(len(r) == 20 for r in reels), "20 stops per reel")
+    ck(all(r[i] != r[i - 1] for r in reels for i in range(20)), "no symbol next to itself on a reel (the ends included)")
+    # every kind of line, as notes/1.9.3/slots_odds.md has it: stop combinations of the 8,000
+    kinds = ex("local k = {} "
+               "for _, a in ipairs(T.SLOT_REELS[1]) do for _, b in ipairs(T.SLOT_REELS[2]) do for _, c in ipairs(T.SLOT_REELS[3]) do "
+               "  local m, kind = T.SlotsPay(a, b, c); local key = kind == 'three' and a or kind or 'none'; k[key] = (k[key] or 0) + 1 "
+               "end end end "
+               "local o = {}; for _, key in ipairs({ 'cat', 'gem', 'bell', 'coin', 'fish', 'yarn', 'paw', 'twocats', 'pair', 'none' }) do "
+               "  o[#o + 1] = key .. '=' .. (k[key] or 0) end "
+               "return table.concat(o, ' ')")
+    ck(kinds == "cat=4 gem=6 bell=12 coin=15 fish=27 yarn=30 paw=36 twocats=148 pair=2762 none=4960", "the lines: %s" % kinds)
     # the rarer a line, the more it pays
     odds = {s: reels[0].count(s) * reels[1].count(s) * reels[2].count(s) for s in pays}
     order = sorted(pays, key=lambda s: -pays[s])
@@ -386,6 +417,39 @@ def check(seed, load_addon):
         for view in ("slots", "blackjack", "deathroll", "slots"):
             ex("T.casinoView:SetView('%s')" % view)
             ck(ev("T.casinoView.view") == view, "sub-view " + view)
+        # (1.9.3) the pay table's last row is any pair, its note and How it works say pairs pay, and the odds
+        # on hover have the pair line (1 in 3) and 98.5% back
+        ui = ex(r'''
+          local texts, how, howAt, tip = {}, nil, nil, nil
+          for i, f in ipairs(_frames) do
+            if f.kind == "FontString" and type(f.text) == "string" then
+              texts[f.text] = true
+              if f.text:find("How it works:|r pick a bet", 1, true) then how, howAt = f.text, i end
+            end
+          end
+          -- the odds: the first frame with a tooltip after the How it works line (its hover area)
+          for i = (howAt or #_frames) + 1, #_frames do
+            local f = _frames[i]
+            if f.scripts and f.scripts.OnEnter then
+              local lines, add, add2 = {}, GameTooltip.AddLine, GameTooltip.AddDoubleLine
+              GameTooltip.AddLine = function(_, t) lines[#lines + 1] = tostring(t) end
+              GameTooltip.AddDoubleLine = function(_, a, b) lines[#lines + 1] = tostring(a) .. " | " .. tostring(b) end
+              pcall(f.scripts.OnEnter, f)
+              GameTooltip.AddLine, GameTooltip.AddDoubleLine = add, add2
+              if f.scripts.OnLeave then pcall(f.scripts.OnLeave, f) end
+              tip = table.concat(lines, "\n")
+              break
+            end
+          end
+          return texts["|cffffd1002x|r  any pair"] or false, texts["|cffffd1006x|r  your bet"] or false,
+            texts["Pairs pay anywhere on the line."] or false, how, tip
+        ''')
+        ck(ui[0] and ui[1], "pay table: two cats 6x, then any pair 2x")
+        ck(ui[2], "the pay table's note: pairs pay anywhere")
+        ck(ui[3] and "any two alike on it pay 2x" in ui[3] and "every cat" not in ui[3], "How it works: %r" % (ui[3],))
+        tip = ui[4] or ""
+        ck("Two alike | 2x   (1 in 3)" in tip and "Two cats | 6x   (1 in 54)" in tip and ("Three cats | 100x   (1 in %s)" % ev("T.Commas(2000)")) in tip
+           and "about 98.5%" in tip and "One cat" not in tip, "the odds on hover: %r" % tip)
         ex("T.casinoView:SetBet(9999)"); ck(ev("C.bet") == 1000, "bet chooser clamps to the max (half of 2000)")
         ex("T.casinoView:SetBet(3)"); ck(ev("C.bet") == 10, "bet chooser clamps to the min")
         ex("T.casinoView:StepBet(1)"); ck(ev("C.bet") > 10, "plus button")

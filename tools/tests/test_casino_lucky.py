@@ -69,7 +69,8 @@ def check(seed, load_addon):
     ck(ev("C.rps.won") == rw * 210, "rock paper scissors: a win pays 2.1x (%s)" % ev("C.rps.won"))
     # slots: lucky odds pay 10% more; Lucky Respin (bought) spins a losing spin again 15% of the time
     rtp0, hit0 = ev("{_slots(40000, 10)}").values()
-    ck(1.0 < rtp0 < 1.16 and 0.28 < hit0 < 0.30, "slots on lucky odds without the upgrade: wins pay 10%% more (%.4f, hits %.4f)" % (rtp0, hit0))
+    # (1.9.3) 108.35% back exactly, a line on 38.0% of spins (was 106.7% and 29.1%)
+    ck(1.0 < rtp0 < 1.16 and 0.37 < hit0 < 0.39, "slots on lucky odds without the upgrade: wins pay 10%% more (%.4f, hits %.4f)" % (rtp0, hit0))
     ex("T.db.coins = 99999")
     ck(not ev("(T:BuySlotsRespin())") and not ev("T:HasSlotsRespin()"), "Lucky Respin needs 100,000 TapCoins")
     ex("T.db.coins = 100000")
@@ -77,7 +78,8 @@ def check(seed, load_addon):
     ck(not ev("(T:BuySlotsRespin())"), "bought once")
     rtp, hit = ev("{_slots(40000, 10)}").values()
     ck(1.08 < rtp < 1.25, "slots with Lucky Respin: about 118%% back (%.4f)" % rtp)
-    ck(0.31 < hit < 0.335, "slots with Lucky Respin: a line pays more often (%.4f, 29%% without)" % hit)
+    # (1.9.3) 38.0% + 62.0% x 15% x 38.0% = 41.5% of spins pay
+    ck(0.405 < hit < 0.425, "slots with Lucky Respin: a line pays more often (%.4f, 38%% without)" % hit)
     # blackjack: cards are (suit - 1) * 13 + rank; deal order: player, dealer, player, dealer
     def deal(cards, bet=100):
         ex("T:CasinoCollect(); T.db.coins = 10000; C.bj = nil; C.shoe = nil")
@@ -158,10 +160,10 @@ def check(seed, load_addon):
     ex("T:BJDouble()")
     ck(ev("C.bj.hands[1].luck") == 800 and ev("C.bj.hands[1].bet") == 800, "doubled: 800, all of it lucky")
 
-    # slots: a 1,000 spin with 500 left: two cats pay 5x on the house half and 5.5x on the lucky half
+    # slots: a 1,000 spin with 500 left: two cats pay 6x on the house half and 6.6x on the lucky half (1.9.3: 6x, was 5x)
     ex("T:CasinoCollect(); T.db.coins = 100000; C.luck = nil; T:CasinoLuck().used = T.CASINO_LUCKY_CAP - 500")
-    r = ev("T:SlotsSpin(1000, { 1, 5, 1 })")
-    ck(r.mult == 5 and r.win == 2500 + 2750 and r.luckyPart == 500, "slots: 5x on the house 500 and 5.5x on the lucky 500 (%s)" % r.win)
+    r = ev("T:SlotsSpin(1000, { 13, 10, 2 })")
+    ck(r.mult == 6 and r.kind == "twocats" and r.win == 3000 + 3300 and r.luckyPart == 500, "slots: 6x on the house 500 and 6.6x on the lucky 500 (%s)" % r.win)
     ex("T:CasinoCollect()")
     ck(ev("T:CasinoLuckyLeft()") == 0, "the lucky 500 is used up")
     # Lucky Respin only within lucky play: none on house odds, about half the chance on a half-lucky bet

@@ -228,9 +228,21 @@ def check(seed, load_addon):
       ck(T.CASINO_LUCKY.pay_num == 210 and T.CASINO_LUCKY.slots_pay == 1.1 and T.CASINO_LUCKY.slots_respin == 0.15
          and T.CASINO_LUCKY.dr_roll == 0.27 and T.CASINO_LUCKY.rps_win == 0.55 and T.CASINO_LUCKY.bj_pay_num == 2, "lucky odds as before")
       ck(T.CASINO_LUCKY_CAP == 2500, "lucky play 2,500 a day: " .. tostring(T.CASINO_LUCKY_CAP))
-      local rtp = T:SlotsExactRTP()
-      ck(math.abs(rtp - 0.97) < 1e-9, "slots 97.0% back: " .. rtp)
-      ck(T.SLOT_PAY3.paw == 4 and T.SLOT_PAY3.yarn == 7 and T.SLOT_PAY3.cat == 100, "slots: paws 4x, yarn 7x, cats 100x")
+      -- (1.9.3, notes/1.9.3/slots_odds.md) the slots: any two alike pay 2x, 98.5% back, still under 100%
+      local rtp, hit = T:SlotsExactRTP()
+      ck(math.abs(rtp - 0.985) < 1e-9 and rtp < 1, "slots 98.5% back: " .. rtp)
+      ck(math.abs(hit - 0.38) < 1e-9, "slots: a line on 38.0% of spins: " .. hit)
+      ck(T.SLOT_PAY3.paw == 3 and T.SLOT_PAY3.yarn == 5 and T.SLOT_PAY3.cat == 100 and T.SLOT_PAY_TWO_CATS == 6 and T.SLOT_PAY_PAIR == 2,
+         "slots: paws 3x, yarn 5x, cats 100x, two cats 6x, two alike 2x")
+      -- a day of slots, its lucky play first, then house odds (notes/1.9.3/slots_odds.md, The economy): lucky play
+      -- 108.35% back, with Lucky Respin 118.43%; past it 15 of every 1,000 bet stay with the house (was 30)
+      local lucky = rtp * T.CASINO_LUCKY.slots_pay
+      local respin = lucky * (1 + T.CASINO_LUCKY.slots_respin * (1 - hit))
+      local function day(bet, r) return math.floor(T.CASINO_LUCKY_CAP * (r - 1) - (bet - T.CASINO_LUCKY_CAP) * (1 - rtp) + 0.5) end
+      ck(math.abs(lucky - 1.0835) < 1e-9 and math.abs(respin - 1.1842655) < 1e-9, "slots lucky odds: " .. lucky .. " " .. respin)
+      ck(day(2500, lucky) == 209 and day(10000, lucky) == 96 and day(50000, lucky) == -504, "a day of slots: +209 / +96 / -504")
+      ck(day(2500, respin) == 461 and day(10000, respin) == 348 and day(50000, respin) == -252, "a day of slots with Lucky Respin: +461 / +348 / -252")
+      ck(lucky < 1.25 and respin < 1.25, "slots: lucky play stays under 125%")
       ck(T:CasinoHousePayText() == "1.94", "the pay the death roll and rock paper scissors show: " .. T:CasinoHousePayText())
     """)
 
@@ -240,4 +252,4 @@ def check(seed, load_addon):
           "party 15 an hour, Commissions 450/1,050/2,250, real bosses 15/30, work orders 50/40/20, chest coins and gear sales doubled, "
           "Jar overflow 20, Faire prizes 60 to 120 / 10 tickets / first copies 150 and 400 / turn-in 2,000 / re-deal 750, level-ups 25 + 5 x level; Daily Wares 1,000/3,000/12,500, skins x2 and x2.5 with Skin of the Day 20%% off, "
           "Strongbox 800, Heroic Cache 2,500, New Stock 200 to 3,200, bounty rerolls free/100/250/500, Dye Vats 40,000 and 150,000, "
-          "couriers 1,125/1,875/3,000, Satchel refill 200, starter prices kept, owned stays owned; 1.9.1 Casino: 1.94x, slots 97.0%%, lucky play 2,500 a day): all checks passed".replace("%%", "%"))
+          "couriers 1,125/1,875/3,000, Satchel refill 200, starter prices kept, owned stays owned; 1.9.1 Casino: 1.94x, lucky play 2,500 a day; 1.9.3 slots 98.5%%, a line on 38%% of spins): all checks passed".replace("%%", "%"))
