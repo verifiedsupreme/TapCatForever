@@ -608,7 +608,7 @@ function TCF:JunkGear(class)
       end
     end
   end
-  return junk, count, coins, gold, { all = all, later = later }
+  return junk, count, coins, gold, { all = all, later = later, class = class }
 end
 
 -- Copies of an item this class could sell (everything it isn't wearing)
@@ -651,7 +651,7 @@ end
 -- "Sell junk": one chat line and one refresh for the whole bag. (1.9.3) list and info, when given,
 -- are what the confirm showed (TCF:JunkGear when the button was clicked): only that is sold, so
 -- clicking Equip best or looting while the confirm is open never sells more than it said. Worn
--- copies and Legendaries are still never sold.
+-- copies and Legendaries are still never sold, and a list made for another class sells nothing.
 function TCF:SellJunk(list, info)
   local junk = list
   if not junk then
@@ -659,6 +659,8 @@ function TCF:SellJunk(list, info)
     junk, info = j, ji
   end
   info = info or {}
+  -- a list made for another class's bag (the class was switched while the confirm was open) sells nothing
+  if info.class and info.class ~= self.db.class then return 0, 0 end
   local bag = self:Bag()
   local count, total, gold = 0, 0, 0
   for id, want in pairs(junk) do

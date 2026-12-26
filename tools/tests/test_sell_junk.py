@@ -194,6 +194,17 @@ def _modes(seed, load_addon):
         ck(not bag[same.id] and bag[head.id] == 1 and bag[legend.id] == 1, "only the chest the confirm listed was sold, the helm for later levels stays")
         ck((said[#said] or ""):find("Sold 1 item of junk for", 1, true), "the chat line says what was sold: " .. tostring(said[#said]))
       end
+      -- a list made for this class sells nothing once another class is picked
+      do
+        bag[same.id] = 1
+        local j, jn, _, _, ji = T:JunkGear()
+        ck(jn >= 1 and ji.class == c, "the list knows its class")
+        T.db.class = "MAGE"
+        ck(T:SellJunk(j, ji) == 0 and mbag[cant.id] == m0, "a Warrior list sells nothing from the Mage's bag")
+        T.db.class = c
+        ck(bag[same.id] == 1, "and nothing from the Warrior's")
+        bag[same.id] = nil
+      end
 
       ---------------------------------------------------------------- 3. odd cases
       -- a usable Legendary at the cat's level is never sold either, in both modes

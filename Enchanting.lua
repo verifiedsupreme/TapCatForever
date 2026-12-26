@@ -636,7 +636,7 @@ function TCF:DisenchantableJunk()
       if (it.req or 0) > level and self:GearUsable(it, self.db.class) and not self:IsStarterWeapon(it, self.db.class) then later = later + c end
     end
   end
-  return out, n, { all = info and info.all or false, later = later }
+  return out, n, { all = info and info.all or false, later = later, class = self.db.class }
 end
 
 -- disenchants every piece of junk that can be: returns copies and the materials (key -> n).
@@ -649,6 +649,7 @@ function TCF:DisenchantJunk(list, info)
     junk, info = j, ji
   end
   info = info or {}
+  if info.class and info.class ~= self.db.class then return 0, {} end   -- made for another class's bag
   local total, n = {}, 0
   for id, want in pairs(junk) do
     for _ = 1, want do

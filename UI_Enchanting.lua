@@ -234,9 +234,9 @@ function TCF:CreateForge()
     local _, n, info = TCF:DisenchantableJunk()
     tt:AddLine("Disenchant junk", 1, 0.82, 0)
     if info.all then
-      tt:AddLine("Disenchants every Uncommon, Rare and Epic item that Sell junk on the Gear page would sell. Your cat is wearing its best gear, so that is everything in your bag it isn't wearing, gear for later levels included. Worn gear is kept.", 1, 1, 1, true)
+      tt:AddLine("Disenchants every Uncommon, Rare and Epic item that Sell junk on the Gear page would sell. Your cat is wearing its best gear, so that is everything in your bag it isn't wearing, gear for later levels included. Worn gear is kept, and crafted and reforged gear can't be disenchanted.", 1, 1, 1, true)
     else
-      tt:AddLine("Disenchants every Uncommon, Rare and Epic item that Sell junk on the Gear page would sell: gear that would lower your cat's Power, extra copies and gear your class can't use. Worn gear and upgrades are kept.", 1, 1, 1, true)
+      tt:AddLine("Disenchants every Uncommon, Rare and Epic item that Sell junk on the Gear page would sell: gear that would lower your cat's Power, extra copies and gear your class can't use. Worn gear and upgrades are kept, and crafted and reforged gear can't be disenchanted.", 1, 1, 1, true)
       tt:AddLine("Equip best first to disenchant everything your cat isn't wearing.", 0.25, 1, 0.25, true)
     end
     tt:AddLine(string.format("Right now: %s.", TCF.Commas(n) .. (n == 1 and " item" or " items")), 0.7, 0.7, 0.7)
