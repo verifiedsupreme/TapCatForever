@@ -790,14 +790,23 @@ function TCF:CreateWindow()
   local pageRefresh = {}
   win.TAB_GEAR, win.TAB_LEADERBOARD, win.TAB_CASINO, win.TAB_SETTINGS = TAB_GEAR, TAB_LEADERBOARD, TAB_CASINO, TAB_SETTINGS
   win.TAB_ACH, win.TAB_PROFESSIONS, win.TAB_QUESTS = TAB_ACH, TAB_PROFESSIONS, TAB_QUESTS
+  win.TAB_ADVENTURE, win.TAB_ABILITIES = TAB_ADVENTURE, TAB_ABILITIES
   win.tabNames = tabNames
-  -- 1.6.0: where each text tab sits in the two rows of five (the tab numbers stay as they were):
-  -- the Casino takes Achievements' place, Achievements is a round icon by the title
-  local TAB_ORDER = { TAB_GEAR, TAB_ADVENTURE, TAB_ABILITIES, TAB_EXPEDITIONS, TAB_PROFESSIONS,
+  -- (1.9.3) Abilities is a view inside the Adventure tab, not a tab of its own: SelectTab(TAB_ABILITIES)
+  -- opens the Adventure tab on its abilities page (win.tab is TAB_ADVENTURE, win.subTab TAB_ABILITIES).
+  -- The tab numbers stay as they were; its "tab button" is the Abilities button on the Adventure page
+  -- (UI_Adventure.lua), so nothing that opened the old tab by number needs to change.
+  local FOLDED = { [TAB_ABILITIES] = TAB_ADVENTURE }
+  win.foldedTabs = FOLDED
+  -- 1.6.0: where each text tab sits in the two rows (the tab numbers stay as they were): the Casino
+  -- takes Achievements' place, Achievements is a round icon by the title. (1.9.3) Nine tabs: four
+  -- wider ones on top (what your cat does) and five below, each row as wide as the page.
+  local TAB_ORDER = { TAB_GEAR, TAB_ADVENTURE, TAB_EXPEDITIONS, TAB_PROFESSIONS,
                       TAB_WARDROBE, TAB_QUESTS, TAB_SHOP, TAB_CASINO, TAB_LEADERBOARD }
+  local TAB_ROWS = { 4, 5 }
   local TAB_SLOT = {}
   for k, i in ipairs(TAB_ORDER) do TAB_SLOT[i] = k end
-  win.tabOrder = TAB_ORDER
+  win.tabOrder, win.tabRows = TAB_ORDER, TAB_ROWS
   local SelectTab -- defined below
   function win:SelectTab(i) SelectTab(i) end
 
@@ -1046,21 +1055,42 @@ function TCF:CreateWindow()
   local statLines = Text(left, "GameFontHighlightSmall", nil, "LEFT")
   statLines:SetPoint("TOPLEFT", 12, -402); statLines:SetWidth(292); statLines:SetSpacing(3)
 
-  ------------------------------------------------ right column: two rows of six tabs over the 560 wide panel
+  ------------------------------------------------ right column: two rows of tabs over the 560 wide panel
   local right = Panel(win, W - 360, H - 126); right:SetPoint("TOPLEFT", left, "TOPRIGHT", 12, -60)
-  -- 1.6.0: ten tabs in two rows of five (4 * 112.5 + 110 = 560); Achievements and Settings are
-  -- the two round icon buttons next to the title instead, so every label has room
-  local TAB_W, TAB_STEP, TAB_ROW = 110, 112.5, 5
+  -- 1.6.0: the text tabs in two rows; Achievements and Settings are the two round icon buttons next
+  -- to the title instead, so every label has room. (1.9.3) Each row fills the panel's 560 with 2.5
+  -- between tabs: the five below are 110 wide (4 * 112.5 + 110 = 560), the four on top 138.125.
+  local PANEL_W, TAB_GAP = 560, 2.5
+  local function rowGeom(n) local w = (PANEL_W - (n - 1) * TAB_GAP) / n; return w, w + TAB_GAP end
+  local TAB_W, TAB_STEP = rowGeom(TAB_ROWS[2])   -- the narrowest tabs (the label check below uses them)
+  -- where text tab i sits: its row (1 the top one), column, width and step
+  local function tabPlace(i)
+    local k = TAB_SLOT[i] or i
+    local row = 1
+    while TAB_ROWS[row + 1] and k > TAB_ROWS[row] do k = k - TAB_ROWS[row]; row = row + 1 end
+    local w, step = rowGeom(TAB_ROWS[row])
+    return row, k - 1, w, step
+  end
   local ICON_TABS = { [TAB_ACH] = { icon = "Achievement_General", fallback = "INV_Jewelry_Talisman_07", title = "Achievements", tip = "Achievements you earned and the ones still to get." },
                       [TAB_SETTINGS] = { icon = "INV_Misc_Gear_01", title = "Settings", tip = "Cat, display, chat and sound options, help and info." } }
   win.tabButtons, win.tabWidth, win.tabStep = tabs, TAB_W, TAB_STEP
   SelectTab = function(i)
-    win.tab = i
-    for j, p in ipairs(pages) do p:SetShown(j == i) end
-    for j, t in ipairs(tabs) do if j == i then t:LockHighlight() else t:UnlockHighlight() end end
+    -- (1.9.3) a folded tab (Abilities) opens its home tab (Adventure) on its own page
+    local view
+    if FOLDED[i] then view, i = i, FOLDED[i] end
+    win.tab, win.subTab = i, view
+    local shown = view or i
+    for j = 1, #tabNames do
+      local p = pages[j]
+      if p then p:SetShown(j == shown) end
+      local t = tabs[j]
+      if t and not FOLDED[j] then if j == i then t:LockHighlight() else t:UnlockHighlight() end end
+    end
     if win.OnTabSelected then win:OnTabSelected(i) end
     win:Refresh()
   end
+  -- the page shown for the open tab: its own, or a folded tab's (the Adventure tab's abilities page)
+  function win:PageIndex() return self.subTab or self.tab end
   -- (1.9.1) a tab clicked by the player (text tab, round button, compact menu): what covers a tab's page
   -- (the Darkmoon Faire side of Quests, a takeover such as the Fargodeep Claim) can go back to the page
   -- first. again: the tab was already the one shown.
@@ -1086,11 +1116,14 @@ function TCF:CreateWindow()
       b:SetScript("OnClick", function() win:ClickTab(i); TCF:PlaySound("click") end)
       Tip(b, function(tt) tt:AddLine(it.title, 1, 0.82, 0); tt:AddLine(it.tip, 1, 1, 1, true) end)
       iconPrev = b
+    elseif FOLDED[i] then
+      -- (1.9.3) the Abilities button on the Adventure page (UI_Adventure.lua places and labels it)
+      b = Button(pages[FOLDED[i]], n, 110, 24, function() win:ClickTab(i); TCF:PlaySound("click") end)
+      b.folded = FOLDED[i]
     else
-      b = Button(win, n, TAB_W, 24, function() win:ClickTab(i); TCF:PlaySound("click") end)
-      local k = TAB_SLOT[i] or i
-      local col, row = (k - 1) % TAB_ROW, k <= TAB_ROW and 1 or 0
-      b:SetPoint("BOTTOMLEFT", right, "TOPLEFT", col * TAB_STEP, 4 + row * 27)
+      local row, col, w, step = tabPlace(i)
+      b = Button(win, n, w, 24, function() win:ClickTab(i); TCF:PlaySound("click") end)
+      b:SetPoint("BOTTOMLEFT", right, "TOPLEFT", col * step, 4 + (row == 1 and 27 or 0))
     end
     tabs[i] = b
     local p = CreateFrame("Frame", nil, right); p:SetAllPoints(); p:Hide()
@@ -1102,12 +1135,12 @@ function TCF:CreateWindow()
   do
     local tooWide = false
     for i, b in ipairs(tabs) do
-      local fs = not ICON_TABS[i] and b.GetFontString and b:GetFontString()
+      local fs = not ICON_TABS[i] and not FOLDED[i] and b.GetFontString and b:GetFontString()
       local w = fs and fs.GetStringWidth and fs:GetStringWidth()
-      if type(w) == "number" and w > TAB_W - 10 then tooWide = true end
+      if type(w) == "number" and w > select(3, tabPlace(i)) - 10 then tooWide = true end
     end
     if tooWide then
-      for i, b in ipairs(tabs) do if not ICON_TABS[i] then
+      for i, b in ipairs(tabs) do if not ICON_TABS[i] and not FOLDED[i] then
         b:SetNormalFontObject("GameFontNormalSmall"); b:SetHighlightFontObject("GameFontHighlightSmall")
         b:SetDisabledFontObject("GameFontDisableSmall")
       end end
@@ -1728,9 +1761,13 @@ function TCF:CreateWindow()
       TCF.Commas(db.taps), TCF.Commas(db.coinsEarned), C(db.daily.streak), C(db.daily.best)))
     if self.tab == TAB_ACH then self:RefreshAchievements()
     elseif self.tab == TAB_QUESTS then self:RefreshQuests()
-    elseif pageRefresh[self.tab] and not (self.Takeover and self:Takeover()) then pageRefresh[self.tab](true) end   -- (a takeover covers the page)
+    elseif pageRefresh[self:PageIndex()] and not (self.Takeover and self:Takeover()) then pageRefresh[self:PageIndex()](true) end   -- (a takeover covers the page)
     local ready = TCF:QuestsReady()
     tabs[TAB_QUESTS]:SetText(ready > 0 and ("Quests |cff20ff20(" .. ready .. ")|r") or "Quests")
+    -- (1.9.3) ranks and abilities ready to train (the Abilities page's Train all count) show on the Adventure tab
+    local abil = TCF.AbilityReadyCount and TCF:AbilityReadyCount() or 0
+    tabs[TAB_ADVENTURE]:SetText(abil > 0 and ("Adventure |cff20ff20(" .. abil .. ")|r") or "Adventure")
+    if tabs[TAB_ABILITIES].SetReady then tabs[TAB_ABILITIES]:SetReady(abil) end
   end
 
   function win:Refresh()
@@ -1745,7 +1782,7 @@ function TCF:CreateWindow()
     for i, b in ipairs(classBtns) do b.away:SetShown(TCF:IsOnExpedition(TCF.CLASSES[i].key) and true or false) end
     if self.tab == TAB_WARDROBE then self:RefreshWardrobe()
     elseif self.tab == TAB_SETTINGS then self:RefreshSettings()
-    elseif pageRefresh[self.tab] and not (self.Takeover and self:Takeover()) then pageRefresh[self.tab](false) end   -- (a takeover covers the page)
+    elseif pageRefresh[self:PageIndex()] and not (self.Takeover and self:Takeover()) then pageRefresh[self:PageIndex()](false) end   -- (a takeover covers the page)
     self:RefreshLight()
   end
 

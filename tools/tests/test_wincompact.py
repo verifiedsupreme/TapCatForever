@@ -45,9 +45,11 @@ def check(seed, load_addon):
         local p = _pt(b, "TOP")
         ck(p and p[4] - b._w / 2 >= 0 and p[4] + b._w / 2 <= C.CW, "round tab " .. win.tabNames[i] .. " inside the width")
       end
-      ck(n == 10, "ten round tabs: " .. n)
+      -- (1.9.3) nine: Abilities is a page of the Adventure tab (its button is on the Adventure page)
+      ck(n == 9 and not win.roundTabs[win.TAB_ABILITIES], "nine round tabs, none for Abilities: " .. n)
       for i, b in ipairs(win.tabButtons) do
         if i == win.TAB_ACH or i == win.TAB_SETTINGS then ck(b:IsShown(), "the Achievements and Settings icons stay in the header")
+        elseif i == win.TAB_ABILITIES then ck(b:IsShown() and b.folded == win.TAB_ADVENTURE, "the Abilities button stays on the Adventure page")
         else ck(not b:IsShown(), "text tab " .. i .. " hidden") end
       end
       ck(_pt(win.roundTabs[win.TAB_GEAR], "TOP")[5] == 0, "first row on top")
@@ -262,7 +264,8 @@ def check(seed, load_addon):
       local fails = {}
       local function ck(c, m) if not c then fails[#fails + 1] = m end end
       ck(win._w == T.WIN_COMPACT.W and win.layoutMode == "compact" and win.roundTabs[2].selected, "compact is remembered, Adventure open")
-      for i = 1, #win.tabButtons do win:SelectTab(i); win:Refresh(); ck(win.tab == i and win.parts.right:IsShown(), "tab " .. i .. " in compact") end
+      -- (1.9.3: the old Abilities tab number opens the Adventure tab's abilities page)
+      for i = 1, #win.tabButtons do win:SelectTab(i); win:Refresh(); ck(win.tab == (win.foldedTabs[i] or i) and win:PageIndex() == i and win.parts.right:IsShown(), "tab " .. i .. " in compact") end
       for _, cl in ipairs(T.CLASSES) do T:SetClass(cl.key) end
       ck(win.compactStrip.lvl:GetText():find(T.CLASS_BY_KEY[T.db.class].name, 1, true), "the bottom line names the class")
       -- the What's new strip takes the compact window's width, and the full width again after

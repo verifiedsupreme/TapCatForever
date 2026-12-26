@@ -540,6 +540,7 @@ function TCF.AwayDetailLines(text)
   return max(1, min(TCF.AWAY_MAX_LINES, math.ceil(#plain / TCF.AWAY_LINE_CHARS)))
 end
 
+-- (1.9.3) abilities: the Adventure tab's abilities page (UI.lua opens tab 3 there)
 local TAB = { gear = 1, adventure = 2, abilities = 3, expeditions = 4, professions = 5, appearance = 6, quests = 7 }
 function TCF:AwayOpen(what)
   local f = self.welcomeBack

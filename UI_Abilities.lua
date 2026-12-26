@@ -1,4 +1,7 @@
 -- TapCatForever: Abilities page (learn class abilities with TapCoins, and (1.9.1) train their ranks)
+-- (1.9.3) It is a page of the Adventure tab now, not a tab of its own: the Abilities button on the
+-- Adventure page opens it, and Back to the fight (left of Train all) or the Adventure tab goes back.
+-- UI.lua still numbers it (win.TAB_ABILITIES): SelectTab(win.TAB_ABILITIES) opens it, and TCF:OpenAbilities.
 --
 -- Each row: the ability's name and rank, the numbers of the rank the cat has, the kind and cooldown at
 -- the top right, what the next rank needs at the bottom right, and one button: the price to learn or
@@ -129,6 +132,15 @@ TCF.UI.Builders.abilities = function(page, win)
     tt:AddLine("Train all", 1, 0.82, 0)
     tt:AddLine(st.tip, 1, 1, 1, true)
   end)
+  -- (1.9.3) back to the Adventure tab's fight, left of Train all
+  local back = Button(page, "Back to the fight", 130, 22, function()
+    win:SelectTab(win.TAB_ADVENTURE or 2); TCF:PlaySound("click")
+  end)
+  back:SetPoint("RIGHT", trainAll, "LEFT", -6, 0)
+  U.Tip(back, function(tt)
+    tt:AddLine("Back to the fight", 1, 0.82, 0)
+    tt:AddLine("Back to Adventure, where your cat fights with these abilities.", 1, 1, 1, true)
+  end)
   local rows = {}
   for i = 1, 10 do
     local r = Panel(page, 528, 40, 0.85); r:SetPoint("TOP", 0, -56 - (i - 1) * 43)
@@ -156,7 +168,7 @@ TCF.UI.Builders.abilities = function(page, win)
     end)
     rows[i] = r
   end
-  page.abil = { title = title, sub = sub, trainAll = trainAll, rows = rows }
+  page.abil = { title = title, sub = sub, trainAll = trainAll, back = back, rows = rows }
   TCF.UI.abilitiesPage = page   -- (tests)
   return function(full)
     local class = TCF.db.class

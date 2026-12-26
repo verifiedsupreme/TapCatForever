@@ -745,6 +745,32 @@ TCF.UI.Builders.adventure = function(page, win)
   local abar, abtns = CreateFrame("Frame", nil, page), {}
   TCF.UI.advAbilityButtons = abtns   -- (tests)
   abar:SetSize(532, 32); abar:SetPoint("TOP", scene, "BOTTOM", 0, -2)
+  -- (1.9.3) the Abilities button at the bar's left end: it opens this tab's abilities page (learn and train
+  -- them, UI_Abilities.lua), which was a tab of its own. UI.lua makes it (it stands in for the old tab's
+  -- button, win.tabButtons[win.TAB_ABILITIES]); a green count shows the ranks and abilities ready to train.
+  -- The icons are centred in the rest of the bar.
+  local ABTN_W = 120
+  local abilBtn = win.tabButtons and win.TAB_ABILITIES and win.tabButtons[win.TAB_ABILITIES]
+  if abilBtn then
+    abilBtn:SetSize(ABTN_W, 24)
+    abilBtn:ClearAllPoints(); abilBtn:SetPoint("LEFT", abar, "LEFT", 0, 0)
+    abilBtn:Show()
+    function abilBtn:SetReady(n)
+      n = tonumber(n) or 0
+      if self.ready == n then return end
+      self.ready = n
+      self:SetText(n > 0 and ("Abilities |cff20ff20(" .. n .. ")|r") or "Abilities")
+    end
+    abilBtn:SetReady(0)
+    Tip(abilBtn, function(tt)
+      tt:AddLine("Abilities", 1, 0.82, 0)
+      tt:AddLine("Learn your cat's abilities and train their ranks with TapCoins. Your cat fights with them here, at the highest rank you trained.", 1, 1, 1, true)
+      local n = TCF.AbilityReadyCount and TCF:AbilityReadyCount() or 0
+      if n > 0 then tt:AddLine(string.format("%d ready to train or learn.", n), 0.4, 1, 0.4) end
+    end)
+    page.advAbilitiesBtn = abilBtn
+  end
+  local ICON_MID = abilBtn and (ABTN_W + 6) / 2 or 0   -- the icons' centre, right of the button
   local function abilityButton(i)
     local b = CreateFrame("Frame", nil, abar); b:SetSize(30, 30)
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -782,7 +808,7 @@ TCF.UI.Builders.adventure = function(page, win)
     for i, a in ipairs(list) do
       local b = abtns[i] or abilityButton(i)
       b.a = a; b.icon:SetTexture(TCF.Icon(a.icon))
-      b:ClearAllPoints(); b:SetPoint("LEFT", abar, "CENTER", -w / 2 + (i - 1) * 34, 0)
+      b:ClearAllPoints(); b:SetPoint("LEFT", abar, "CENTER", ICON_MID - w / 2 + (i - 1) * 34, 0)
       b:Show()
     end
     abar.class, abar.count = class, #list
