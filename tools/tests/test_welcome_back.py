@@ -230,7 +230,7 @@ def check(seed, load_addon):
     ck(r.fishRow.startswith("Your cat reeled in 1,500 fish and "), "amounts add up: %s" % r.fishRow)
     ck(r.digRow == "Your diggers brought up 1 Copper Ore and 3 Rough Stone.", "the diggers' row: %s" % r.digRow)
     ck(r.fish == "Your cat reeled in 1,500 fish." and r.earned.startswith("Your cat earned 2.5"), "the card merges the catch's gold into one line: %s | %s" % (r.fish, r.earned))
-    ck(r.dig == "Your diggers filled their cart with 4 goods.", "the diggers' line: %s" % r.dig)
+    ck(r.dig == "Your diggers hauled 4 goods to their cart.", "the diggers' line: %s" % r.dig)
     ck(r.label == "OK" and r.closed, "nothing to claim: the one button says OK and closes the card (%s)" % r.label)
     ck(not r.emptyShown, "nothing worth saying: no card")
     # 7. the compact window: fewer rows, its own size; notices from the login catch-up join the card
@@ -253,7 +253,11 @@ def check(seed, load_addon):
       local n, claimShown = 0, false
       for _, lf in ipairs(f.lines) do if lf:IsShown() then n = n + 1; if lf.key == "extraclaim" then claimShown = true end end end
       local C = T.WIN_COMPACT
-      local out = { n = n, scale = f.cardScale, claimShown = claimShown, wait = f.wait:GetText(), label = f.collect:GetText(),
+      -- (1.9.3 review) the lines with no room on the card go in the log
+      local logged, inLog = 0, {}
+      for _, m in ipairs(T.noticeLog) do inLog[m] = true end
+      for i = 1, 9 do if inLog["Line " .. i .. "."] then logged = logged + 1 end end
+      local out = { n = n, logged = logged, scale = f.cardScale, claimShown = claimShown, wait = f.wait:GetText(), label = f.collect:GetText(),
                     h = f.cardH * f.cardScale, room = C.H - 2 * T.AWAY_CARD_MARGIN, w = T.AWAY_CARD_W * f.cardScale, roomW = C.W - 2 * T.AWAY_CARD_MARGIN }
       -- Collect: the safe thing once, the card closes, a second Collect does nothing
       f.collect.scripts.OnClick(f.collect)
@@ -287,12 +291,26 @@ def check(seed, load_addon):
       return out
     ''')
     ck(r.n == 5, "compact: 5 lines at most (%d)" % r.n)
+    ck(r.logged >= 6, "the lines with no room go in the log (%d of the 9 extras)" % r.logged)
     ck(r.scale == 1 and r.h <= r.room and r.w <= r.roomW, "compact: its own size, and it fits (%.0f of %.0f high, %.0f of %.0f wide)" % (r.h, r.room, r.w, r.roomW))
     ck(r.claimShown and r.label == "Collect", "compact: the line Collect claims stays on the card (%s)" % r.label)
     ck(r.wait == "Claim Foreman's crates wait at Gilly's. The test's choice waits for you.", "what needs a choice: one grey line: %s" % r.wait)
     ck(r.took1 == 1 and r.closed and not r.again and r.took2 == 1, "Collect claims it once and closes the card")
     ck(r.heldShown == 0 and r.news == "A weekly quest line for the test.", "a login notice waits for the card (%d, %s)" % (r.heldShown, r.news))
     ck(not r.goodsHasMat, "goods a row counts itself stay out of the Goods row (%s)" % r.matName)
+    # 7b. (1.9.3 review) the TapCoins a full Ticket Jar paid instead are said too (alone, they are worth a card)
+    r = lua.execute(r'''
+      local T = TapCatForever
+      local a = { from = time() - 3 * 3600, rows = {} }
+      a.rows.tickets = { key = "tickets", title = "Prize Tickets", order = 60, lead = "You got ", lines = {},
+        parts = { { n = 1500, one = "TapCoin from your full Ticket Jar", many = "TapCoins from your full Ticket Jar", kind = "jarcoins" } } }
+      local l1 = T:AwaySummary(a)
+      table.insert(a.rows.tickets.parts, 1, { n = 1, one = "Prize Ticket", many = "Prize Tickets", kind = "tickets" })
+      local l2 = T:AwaySummary(a)
+      return { one = l1[1] and l1[1].text, two = l2[1] and l2[1].text, n = #l1 }
+    ''')
+    ck(r.n == 1 and r.one == "You got 1,500 TapCoins from your full Ticket Jar.", "the Jar's TapCoins: %s" % r.one)
+    ck(r.two == "You got a Prize Ticket and 1,500 TapCoins from your full Ticket Jar.", "tickets and the Jar's TapCoins: %s" % r.two)
     # 8. a brand-new player: no card; the test boosts are there
     lua2 = load_addon(login=False)
     r = lua2.execute(r'''
@@ -408,7 +426,7 @@ def check(seed, load_addon):
       return out
     """)
     ck(r.shown and r.label == "Collect", "the card, with Collect (%s)" % r.label)
-    for want in ("expeditions: 3 expeditions came home, and 1 set out again.", "minediggers: Your diggers filled their cart with 7 goods.",
+    for want in ("expeditions: 3 expeditions came home, and 1 set out again.", "minediggers: Your diggers hauled 7 goods to their cart.",
                  "companion: Whiskers has a present for you.", "garden: 2 garden plots are ready to pick."):
         ck(want in r.lines, "the card says %r: %s" % (want, r.lines))
     ck(r.closed, "Collect closes the card")
@@ -416,7 +434,9 @@ def check(seed, load_addon):
        % (r.ready0, r.ready1, r.active0, r.active1))
     ck(r.partyN == 1 and r.giftN == 1 and r.digN == 1 and r.plots and r.herbs > 0, "the party expedition, the present, the cart and the 2 ripe plots, once each (%d %d %d, %s, %d herbs)"
        % (r.partyN, r.giftN, r.digN, r.plots, r.herbs))
-    ck(r.notices == 1 and r.notice.startswith("Collected an expedition, your party expedition, 7 goods from the diggers' cart, Whiskers' present and 2 garden plots"),
+    # (1.9.3 review) the notice says when the trip failed and what the present was (their own lines go to the log)
+    ck(r.notices == 1 and re.match(r"Collected an expedition( \(it failed\))?, your party expedition, 7 goods from the diggers' cart, "
+                                   r"Whiskers' present \(3 Prize Tickets\) and 2 garden plots", r.notice or ""),
        "one notice says it: %s (%d)" % (r.notice, r.notices))
     ck("!" not in r.notice and "\u2014" not in r.notice, "plain words: %s" % r.notice)
     ck(not r.again and r.partyN2 == 1 and r.giftN2 == 1 and r.digN2 == 1, "a second Collect claims nothing")

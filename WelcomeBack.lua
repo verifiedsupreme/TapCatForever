@@ -598,7 +598,7 @@ TCF.AWAY_COLLECT = {
     can = function(self) return (self.ExpeditionsReady and self:ExpeditionsReady() or 0) > 0 end,
     take = function(self)
       local st = self.db.expeditions
-      local n, guard = 0, 0
+      local n, failed, guard = 0, 0, 0
       while guard < 50 do
         guard = guard + 1
         local idx
@@ -606,15 +606,34 @@ TCF.AWAY_COLLECT = {
         if not idx then break end
         local ex = st.active[idx]
         -- (a Repeat trip home before its timer saw it: claimed and sent again, as the timer would)
-        if ex.rep and self.ClaimAndSendAgain then self:ClaimAndSendAgain(idx) else self:ClaimExpedition(idx) end
+        local won
+        if ex.rep and self.ClaimAndSendAgain then won = select(3, self:ClaimAndSendAgain(idx)) else won = self:ClaimExpedition(idx) end
         if st.active[idx] == ex then break end   -- (it wasn't claimed: no endless loop)
         n = n + 1
+        if won == false then failed = failed + 1 end
       end
-      return n > 0 and (n == 1 and "an expedition" or string.format("%d expeditions", n)) or nil
+      if n == 0 then return nil end
+      local words = n == 1 and "an expedition" or string.format("%d expeditions", n)
+      -- (1.9.3 review) each claim's own line goes to the log, so the notice says when one failed
+      if failed > 0 then words = words .. (n == 1 and " (it failed)" or string.format(" (%d failed)", failed)) end
+      return words
     end },
   { key = "party",
     can = function(self) return self.GroupExpReady and self:GroupExpReady() or false end,
-    take = function(self) self:GroupExpClaim(); return "your party expedition" end },
+    take = function(self)
+      -- (1.9.3 review) every one home: two characters' parties merged wait in a queue for the slot (AccountCats.lua)
+      local n, failed = 0, 0
+      while n < 10 and self:GroupExpReady() do
+        local won = self:GroupExpClaim()
+        if won == nil then break end
+        n = n + 1
+        if won == false then failed = failed + 1 end
+      end
+      if n == 0 then return nil end
+      local words = n == 1 and "your party expedition" or string.format("%d party expeditions", n)
+      if failed > 0 then words = words .. (n == 1 and " (it failed)" or string.format(" (%d failed)", failed)) end
+      return words
+    end },
   { key = "minediggers",
     can = function(self) return self.MineDigTake and cartGoods(self) > 0 end,
     take = function(self)
@@ -625,8 +644,12 @@ TCF.AWAY_COLLECT = {
     can = function(self) return giftReady(self) ~= nil end,
     take = function(self)
       local c = giftReady(self)
-      local ok = self:ClaimCompanionGift(c.key)
-      return ok and string.format(tostring(c.name):find("s$") and "%s' present" or "%s's present", c.name) or nil
+      local ok, what = self:ClaimCompanionGift(c.key)
+      if not ok then return nil end
+      local words = string.format(tostring(c.name):find("s$") and "%s' present" or "%s's present", c.name)
+      -- (1.9.3 review) what it was (a rare find, herbs): its own line goes to the log
+      if type(what) == "string" and what ~= "" then words = words .. " (" .. what .. ")" end
+      return words
     end },
   { key = "garden",
     can = function(self) return #ripePlots(self) > 0 end,
@@ -662,7 +685,7 @@ function TCF:AwaySummary(a, maxLines)
     if text and text ~= "" then lines[#lines + 1] = { key = key, icon = icon, text = text, keep = keep } end
   end
   -- what every part of the card says about one kind of thing (chests, tickets) or gold
-  local gold, chests, chestKinds, tickets = 0, 0, {}, 0
+  local gold, chests, chestKinds, tickets, jar = 0, 0, {}, 0, 0
   for k, r in pairs(rows) do
     for _, p in ipairs(r.parts or {}) do
       local kind = tostring(p.kind or "")
@@ -670,7 +693,8 @@ function TCF:AwaySummary(a, maxLines)
       elseif kind:find("^chest:") then
         chests = chests + p.n
         if not chestKinds[kind] then chestKinds[kind] = p; chestKinds[#chestKinds + 1] = kind end
-      elseif kind == "tickets" then tickets = tickets + p.n end
+      elseif kind == "tickets" then tickets = tickets + p.n
+      elseif kind == "jarcoins" then jar = jar + p.n end
     end
   end
   -- 1. Trade Gold and goods, every cat (the fishing catch's gold too)
@@ -715,10 +739,10 @@ function TCF:AwaySummary(a, maxLines)
   if dig then
     local n = 0
     for _, p in ipairs(dig.parts or {}) do n = n + p.n end
-    add("minediggers", "Trade_Mining", string.format("Your diggers filled their cart with %s.", plural(n, "1 good", "goods")), true)
+    add("minediggers", "Trade_Mining", string.format("Your diggers hauled %s to their cart.", plural(n, "1 good", "goods")), true)
   end
-  -- 4. chests and Prize Tickets, from everywhere
-  if chests > 0 or tickets > 0 then
+  -- 4. chests and Prize Tickets, from everywhere (and the TapCoins a full Ticket Jar paid instead)
+  if chests > 0 or tickets > 0 or jar > 0 then
     local bits = {}
     if chests > 0 then
       if #chestKinds == 1 then
@@ -731,6 +755,7 @@ function TCF:AwaySummary(a, maxLines)
       end
     end
     if tickets > 0 then bits[#bits + 1] = plural(tickets, "a Prize Ticket", "Prize Tickets") end
+    if jar > 0 then bits[#bits + 1] = plural(jar, "a TapCoin", "TapCoins") .. " from your full Ticket Jar" end
     add("new", chests > 0 and "INV_Box_02" or "INV_Misc_Ticket_Darkmoon_01", "You got " .. andList(bits) .. ".")
   end
   -- 5. a companion's present, the garden
@@ -769,10 +794,11 @@ function TCF:AwaySummary(a, maxLines)
   for _, r in ipairs(rest) do add(r.key, r.icon, TCF.AwayRowText(r), collectorOf(r.key) ~= nil) end
   if rows.news then for _, l in ipairs(rows.news.lines or {}) do add("news", rows.news.icon or "INV_Scroll_03", l) end end
   -- at most maxLines: the last ones go first, but a line about something Collect claims stays
+  local dropped = {}
   while maxLines and #lines > maxLines do
     local drop
     for i = #lines, 1, -1 do if not lines[i].keep then drop = i; break end end
-    table.remove(lines, drop or #lines)
+    table.insert(dropped, 1, table.remove(lines, drop or #lines))
   end
   -- what waits for a choice: a row's own sentence, or a Claim row no collector takes
   local waits = {}
@@ -785,7 +811,7 @@ function TCF:AwaySummary(a, maxLines)
       waits[#waits + 1] = string.format("%s waits for you.", r.title or r.key)
     end
   end
-  return lines, #waits > 0 and table.concat(waits, " ") or nil
+  return lines, #waits > 0 and table.concat(waits, " ") or nil, dropped
 end
 
 -- Collect: claims what is safe to claim now for the card's rows, once, says it in one notice and closes the card
@@ -795,7 +821,8 @@ function TCF:AwayCollect()
   f.collected = true
   local a = f.stretch
   local list = self:AwayCollectable(a)
-  local coins0, chests0 = tonumber(self.db.coins) or 0, chestsNow(self)
+  local function ticketsNow() local fs = self.FaireState and self:FaireState(); return fs and tonumber(fs.tickets) or 0 end
+  local coins0, chests0, tickets0 = tonumber(self.db.coins) or 0, chestsNow(self), ticketsNow()
   local got = {}
   local quiet = self.awaySilent
   self.awaySilent = true   -- (each claim's own notices go to the log: one notice says it all)
@@ -810,8 +837,10 @@ function TCF:AwayCollect()
     local gain = {}
     local coins = (tonumber(self.db.coins) or 0) - coins0
     local chests = chestsNow(self) - chests0
-    if coins >= 1 then gain[#gain + 1] = string.format("+%s TapCoins", TCF.Commas(floor(coins))) end
+    if coins >= 1 then gain[#gain + 1] = string.format("+%s TapCoin%s", TCF.Commas(floor(coins)), floor(coins) == 1 and "" or "s") end
     if chests > 0 then gain[#gain + 1] = chests == 1 and "a new chest" or string.format("%d new chests", chests) end
+    local tickets = ticketsNow() - tickets0
+    if tickets > 0 then gain[#gain + 1] = string.format("+%s Prize Ticket%s", TCF.Commas(tickets), tickets == 1 and "" or "s") end
     self:Print("Collected " .. andList(got) .. (#gain > 0 and (": " .. andList(gain)) or "") .. ".", true)
     self:PlaySound("loot")
   else
@@ -927,8 +956,16 @@ function TCF:ShowWelcomeBack(a)
   if not (a and self.window) then return false end
   local win = self.window
   local compact = win.IsCompact and win:IsCompact()
-  local list, wait = self:AwaySummary(a, compact and TCF.AWAY_CARD_LINES.compact or TCF.AWAY_CARD_LINES.full)
+  local list, wait, dropped = self:AwaySummary(a, compact and TCF.AWAY_CARD_LINES.compact or TCF.AWAY_CARD_LINES.full)
   if #list == 0 then return false end
+  -- (1.9.3 review) a line with no room on the card goes in the log (/tcf log), so it isn't lost (the daily treat
+  -- and the login's notices are there already)
+  local f0 = self.welcomeBack
+  if not (f0 and f0.stretch == a) then   -- (not again when it comes back after What's new)
+    for _, l in ipairs(dropped or {}) do
+      if l.key ~= "daily" and l.key ~= "news" and self.Print then self:Print(l.text) end
+    end
+  end
   local f = self.welcomeBack or createCard(win)
   self.welcomeBack = f
   local away = now() - (tonumber(a.from) or now())
