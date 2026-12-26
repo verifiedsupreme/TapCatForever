@@ -180,11 +180,12 @@ def check(seed, load_addon):
       db.coins = 50000
       ck(not T:BuySkin("skin_lion") and db.owned.skin_lion and db.coins == 50000, "an owned skin stays owned, nothing charged")
       -- chests
-      ck(T.CHEST_BY_KEY.strong.cost == 800 and T.CHEST_BY_KEY.heroic.cost == 2500, "Strongbox 800, Heroic Cache 2,500")
-      db.coins = 800
+      -- (1.9.3) Strongbox 900 and Heroic Cache 2,750 (1.9.0: 800 and 2,500; tools/tests/test_crate_prices.py)
+      ck(T.CHEST_BY_KEY.strong.cost == 900 and T.CHEST_BY_KEY.heroic.cost == 2750, "Strongbox 900, Heroic Cache 2,750")
+      db.coins = 900
       local n0 = db.stats.chests
       T:OpenChest("strong")
-      ck(db.stats.chests == n0 + 1 and db.coins < 800, "a Strongbox for 800")
+      ck(db.stats.chests == n0 + 1 and db.coins < 900, "a Strongbox for 900")
       if T.reel then T.reel:Hide(); T.reel.queue = {}; T.reel.pending = {} end
       -- the Daily Wares' New Stock: 200, 400, 800, 1,600, then 3,200
       shop.rerolls = 0
@@ -251,5 +252,5 @@ def check(seed, load_addon):
     print("econ numbers section (taps 1 per 25, login treat 60-150, bounties x3, Purse 150, coffer 75/100/100, solo expeditions 75%/15%, "
           "party 15 an hour, Commissions 450/1,050/2,250, real bosses 15/30, work orders 50/40/20, chest coins and gear sales doubled, "
           "Jar overflow 20, Faire prizes 60 to 120 / 10 tickets / first copies 150 and 400 / turn-in 2,000 / re-deal 750, level-ups 25 + 5 x level; Daily Wares 1,000/3,000/12,500, skins x2 and x2.5 with Skin of the Day 20%% off, "
-          "Strongbox 800, Heroic Cache 2,500, New Stock 200 to 3,200, bounty rerolls free/100/250/500, Dye Vats 40,000 and 150,000, "
-          "couriers 1,125/1,875/3,000, Satchel refill 200, starter prices kept, owned stays owned; 1.9.1 Casino: 1.94x, lucky play 2,500 a day; 1.9.3 slots 98.5%%, a line on 38%% of spins): all checks passed".replace("%%", "%"))
+          "Strongbox 900, Heroic Cache 2,750 (1.9.2), New Stock 200 to 3,200, bounty rerolls free/100/250/500, Dye Vats 40,000 and 150,000, "
+          "couriers 1,125/1,875/3,000, Satchel refill 200, starter prices kept, owned stays owned; 1.9.1 Casino: 1.94x, lucky play 2,500 a day; 1.9.2 slots 98.5%%, a line on 38%% of spins): all checks passed".replace("%%", "%"))

@@ -153,11 +153,12 @@ def check(seed, load_addon):
       -- open a Heroic Cache from the banner
       T.db.coins = 5000
       win:Refresh()
-      ck(S.banner.open:GetText():find("2,500", 1, true) or S.banner.open:GetText():find("2500", 1, true), "Open shows the price: " .. S.banner.open:GetText())
+      -- (1.9.3) 2,750 (was 2,500)
+      ck(S.banner.open:GetText():find(" " .. T.Commas(2750), 1, true), "Open shows the price: " .. S.banner.open:GetText())
       local n0 = T.db.stats.chests
       S.banner.open:GetScript("OnClick")(S.banner.open)
       -- (a chest can hold a few TapCoins on top)
-      ck(T.db.stats.chests == n0 + 1 and T.db.coins >= 5000 - 2500 and T.db.coins <= 5000 - 2500 + 600, "the banner opens a Heroic Cache: " .. T.db.coins)
+      ck(T.db.stats.chests == n0 + 1 and T.db.coins >= 5000 - 2750 and T.db.coins <= 5000 - 2750 + 600, "the banner opens a Heroic Cache: " .. T.db.coins)
       if T.reel then T.reel:Hide(); T.reel.queue = {}; T.reel.pending = {} end
       -- the Daily Wares buy
       T.db.coins = 1e6

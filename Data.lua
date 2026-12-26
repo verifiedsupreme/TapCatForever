@@ -733,10 +733,11 @@ TCF.CHESTS = {
   { key = "pouch",  name = "Cat Treat Pouch",        plural = "Cat Treat Pouches",        legacy = true, icon = "INV_Misc_Bag_10",
     weights = { 62, 28, 9, 1, 0 },  coins = { tiny = { 4, 10 }, big = { 80, 160 } },
     desc = "An old pouch from before the Darkmoon Faire. Mostly Uncommon. Sometimes Rare, rarely Epic." },
-  -- (1.9.0) Strongbox 800 and Heroic Cache 2,500 (was 450 / 1,600)
-  { key = "strong", name = "Adventurer's Strongbox", plural = "Adventurer's Strongboxes", cost = 800,  icon = "INV_Box_02",
+  -- (1.9.3) Strongbox 900 and Heroic Cache 2,750 (1.9.0 to 1.9.2: 800 / 2,500; before 1.9.0: 450 / 1,600),
+  -- after 1.9.1's bigger weekly quests (notes/1.9.3/crate_prices.md)
+  { key = "strong", name = "Adventurer's Strongbox", plural = "Adventurer's Strongboxes", cost = 900, icon = "INV_Box_02",
     weights = { 0, 55, 33, 10, 2 }, coins = { tiny = { 6, 16 }, big = { 160, 300 } }, desc = "Uncommon or better, with some Epics." },
-  { key = "heroic", name = "Heroic Cache",           plural = "Heroic Caches",            cost = 2500, icon = "INV_Box_04",
+  { key = "heroic", name = "Heroic Cache",           plural = "Heroic Caches",            cost = 2750, icon = "INV_Box_04",
     weights = { 0, 0, 54, 38, 8 },  legendary = 0.002, coins = { tiny = { 10, 30 }, big = { 300, 600 } },
     desc = "Rare or Epic gear for your level. At level 60, a tiny chance of a real Legendary.",
     -- what its opening reel shows besides the prize (ChestReel.lua): big prizes (chase, locked
