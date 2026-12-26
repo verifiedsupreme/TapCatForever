@@ -200,7 +200,7 @@ Tests on this branch:
 - **Bigger top end.** Gems drop from 40x to 30x and get rarer, and three cats go from 1 in 1,000 to 1 in 2,000, to fund the pairs. If the jackpot should stay 1 in 1,000, three cats at 100x 1 in 1,000 costs 5 points of payback, taken from the pairs; the best such machine found (cats on 2 stops of every reel) has a 20-spin median of 3 bets down, 30.5% ahead, and 100 spins 11 bets down, 30.0% ahead.
 
 ### Crate prices (feat/crate-prices)
-**Final (the developer's choice): the gentler step, Strongbox 900 and Heroic Cache 2,750 TapCoins; the Guild Supply Crate stays 2,500 Guild Marks.** The measurements below were made for 1,000 and 3,000; at 900 and 2,750 every "fewer chests a week" figure is about half as large (a casual week buys about a sixth fewer than 1.9.0, a regular one about a tenth fewer than 1.9.1).
+**Final (the developer's choice): the gentler step, Strongbox 900 and Heroic Cache 2,750 TapCoins; the Guild Supply Crate goes to 2,500 Guild Marks as first planned (was 2,000).** The measurements below were made for 1,000 and 3,000; at 900 and 2,750 every "fewer chests a week" figure is about half as large (a casual week buys about a sixth fewer than 1.9.0, a regular one about a tenth fewer than 1.9.1).
 
 The developer: "we should prob make crates a bit more expensive now that the quests are giving more". Asked which,
 both: the Shop's chests and the Quartermaster's Guild Supply Crate. "A bit": a fair rise, not a shock.
@@ -218,10 +218,10 @@ Box (800), every chest you earn (still free), what each chest and crate holds, a
 (Dungeon Chest, Raider's Hoard, the old Cat Treat Pouch).
 
 Why these numbers:
-- A quarter more at most, the same step as the Strongbox, so it reads as "a bit", not 1.9.0's +78% / +56%.
+- About a tenth more for the Shop's chests (+12.5% and +10%) and a quarter for the Guild Supply Crate, so it reads as "a bit", not 1.9.0's +78% / +56%. (The first plan, 1,000 and 3,000, was a quarter for all three.)
 - Round prices. The Heroic Cache stays about three Strongboxes' worth (2,750 against 3 x 900 = 2,700; it was 3.1).
-- For the heavy player, whose week grew most, a week's TapCoins buys about as many chests as in 1.9.0 again
-  (below). That is the one profile the weekly tiers made richer.
+- For the heavy player, whose week grew most, a week's TapCoins still buys about 15% more chests than in 1.9.0
+  (the first plan would have brought it back to 1.9.0's; below). That is the one profile the weekly tiers made richer.
 - A new player still gets a chest in minutes and buys one in under half an hour of tapping (below).
 
 #### Measured: TapCoins a week, then and now

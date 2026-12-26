@@ -676,6 +676,17 @@ function TCF:AwayCollectable(a)
   return out
 end
 
+-- what a part is (p.kind). A card from 1.9.1 that was due but not seen yet has parts with no kind: they are
+-- known by their words, so its chests and Prize Tickets still show on the 1.9.2 card
+local function partKind(p)
+  if p.kind then return tostring(p.kind) end
+  local one = tostring(p.one or "")
+  for _, ch in ipairs(TCF.CHESTS or {}) do if ch.name == one then return "chest:" .. ch.key end end
+  if one:find("^Prize Ticket") then return "tickets" end
+  if one:find("^TapCoin from your full Ticket Jar") then return "jarcoins" end
+  return ""
+end
+
 -- the card's lines for stretch a: { { key, icon, text }... } (at most maxLines; the lines about something
 -- Collect claims are kept first), and the grey line of what waits for a choice (or nil)
 function TCF:AwaySummary(a, maxLines)
@@ -688,7 +699,7 @@ function TCF:AwaySummary(a, maxLines)
   local gold, chests, chestKinds, tickets, jar = 0, 0, {}, 0, 0
   for k, r in pairs(rows) do
     for _, p in ipairs(r.parts or {}) do
-      local kind = tostring(p.kind or "")
+      local kind = partKind(p)
       if p.gold then gold = gold + p.n
       elseif kind:find("^chest:") then
         chests = chests + p.n
@@ -777,7 +788,7 @@ function TCF:AwaySummary(a, maxLines)
   if fish then
     local bits = {}
     for _, p in ipairs(fish.parts or {}) do
-      local kind = tostring(p.kind or "")
+      local kind = partKind(p)
       if not (p.gold or kind:find("^chest:") or kind == "tickets" or kind == "jarcoins") then
         local word = (p.n == 1 or not p.many) and p.one or p.many
         bits[#bits + 1] = TCF.Commas(p.n) .. " " .. word

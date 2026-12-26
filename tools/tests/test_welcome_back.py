@@ -311,6 +311,24 @@ def check(seed, load_addon):
     ''')
     ck(r.n == 1 and r.one == "You got 1,500 TapCoins from your full Ticket Jar.", "the Jar's TapCoins: %s" % r.one)
     ck(r.two == "You got a Prize Ticket and 1,500 TapCoins from your full Ticket Jar.", "tickets and the Jar's TapCoins: %s" % r.two)
+    # 7c. (1.9.2 merge review) a card from 1.9.1 that was due but not seen yet: its parts have no kind, and its
+    #     chests, tickets and the fishing catch's chests still show (once each), not as fish
+    r = lua.execute(r'''
+      local T = TapCatForever
+      local a = { from = time() - 3 * 3600, due = true, rows = {} }
+      a.rows.chests = { key = "chests", title = "Chests", order = 50, lines = {}, button = "Bag", open = "bag",
+        parts = { { n = 2, one = "Adventurer's Strongbox", many = "Adventurer's Strongboxes" } } }
+      a.rows.tickets = { key = "tickets", title = "Prize Tickets", order = 60, lines = {},
+        parts = { { n = 3, one = "Prize Ticket", many = "Prize Tickets" } } }
+      a.rows.autofish = { key = "autofish", title = "Fishing", order = 32, lines = {}, lead = "Your cat caught ",
+        parts = { { n = 40, one = "fish", many = "fish" }, { n = 1, one = "Heroic Cache", many = "Heroic Caches" } } }
+      local lines = T:AwaySummary(a)
+      local out = {}
+      for _, l in ipairs(lines) do out[#out + 1] = (l.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+      return { all = table.concat(out, " / ") }
+    ''')
+    ck("You got 3 new chests and 3 Prize Tickets." in r.all and "Your cat caught 40 fish." in r.all,
+       "a 1.9.1 card's chests and tickets: %s" % r.all)
     # 8. a brand-new player: no card; the test boosts are there
     lua2 = load_addon(login=False)
     r = lua2.execute(r'''
