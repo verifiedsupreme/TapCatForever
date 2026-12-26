@@ -12,7 +12,7 @@ import os, re
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
 HIGHLIGHTS = {
-    "1.9.2": "Fixes: dungeon sets no longer pop up again after a repeat clear, creatures fit their boxes on the Professions page, and your friends see your cat's title.",
+    "1.9.2": "Solitaire in the Casino with a Daily Deal and 39 card backs, Abilities and Expeditions inside Adventure, slots that win more, a one-button Welcome back card and lots of fixes.",
     "1.9.1": "A deeper Fargodeep Claim with Gilly and hired diggers, a cozy night at the Darkmoon Faire, three-tier weekly quests, auto fishing with Pip and ability ranks.",
     "1.9.0": "The Fargodeep Claim: an endless mine of your own, with a camp that grows into a town. Plus a weekly quest worth 50,000 TapCoins and the Onyxia's Brood set.",
     "1.8.0": "The Darkmoon Faire, 18 new dungeon sets and the Tycoon's Monument, plus Trade Quests, the Hall of Renown, enchanting, dyes, companion treats and more.",

@@ -74,32 +74,23 @@ CARDS = [
 ]
 
 # the newest update: its version and a few highlights
-LATEST = ("1.9.1 and 1.9.2", [
-    "The Fargodeep Claim, clearer and deeper: meet Gilly, the Claim Trader, hire diggers who work while you are away, follow a goal card down to the ore, and watch your town give every cat more Trade Gold.",
-    "A cozy night at the Darkmoon Faire with one big Deal button, decks that level up to 100, and weekly quests with three tiers worth up to 70,000 TapCoins. Pick any title you have earned for your cats.",
-    "Auto fishing with Pip, ability ranks to train, a Raider's Hoard from every real raid boss, better Casino odds, a Welcome back card and a much quieter chat.",
-    "1.9.2 fixes dungeon sets that popped up again after a repeat clear and creatures that spilled out of their boxes on the Professions page, and your friends now see your cat's title.",
+LATEST = ("1.9.2", [
+    "Solitaire in the Casino: Easy, Classic and Hard, a Daily Deal that is the same for everyone with a realm board for the fastest time, Solitaire levels and 39 card backs to collect.",
+    "Abilities and Expeditions now live inside the Adventure tab, so the window has eight tabs. A one-button Welcome back card collects what your cats brought home.",
+    "The slots win far more often, Sell junk can clear your bag after Equip best, garden prices follow your income, the Compendium opens beside your cat, and lots of fixes.",
 ])
 
 # pictures for the newest update (from its patch notes), each with a line under it
 PATCH_MEDIA = "https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/"
 LATEST_PICS = [
-    ("1.9.1_mine_gilly.png", "Meet Gilly, the Claim Trader",
-     "Her stall stands by the mine mouth. Sell your goods with a Keep for what you still need, make picks in one click and hire up to 8 diggers."),
-    ("1.9.1_mine_goal.png", "A goal card, always on",
-     "Your next build or pick, step by step down to the ore, with where each good is found. Show me marks the way."),
-    ("1.9.1_mine_caves.png", "A cave behind every layer",
-     "A sunken ship in the Flooded Deadmines, titan ruins in Uldaman, lavafalls deep down, and a look of its own for each Deep."),
-    ("1.9.1_night_fair.png", "A cozy night at the Darkmoon Faire",
-     "Sayge's tent, one big Deal button, a row of lanterns for Sayge's Promise, and decks you raise a level at a time."),
-    ("1.9.1_weekly_titles.png", "Weekly quests with three tiers",
-     "Every weekly quest pays at three goals, up to 70,000 TapCoins and 100 Prize Tickets a week. Choose the title all your cats show."),
-    ("1.9.1_fishing.png", "Auto fishing and Pip",
-     "A catch every minute, also while you are away, with Pip on his own line. Fishing by hand pays far more."),
-    ("1.9.1_ability_ranks.png", "Train your abilities",
-     "New ranks as your cat levels up, like at a class trainer. Train all buys everything your TapCoins allow."),
-    ("1.9.1_welcome_back.png", "Welcome back",
-     "Everything your cats did while you were away on one card, each with a button to go there, and a much quieter chat."),
+    ("1.9.2_solitaire.png", "Solitaire in the Casino",
+     "Three modes, a Daily Deal that is the same for everyone, Solitaire levels and 39 card backs to collect."),
+    ("1.9.2_adventure_tab.png", "Abilities and Expeditions inside Adventure",
+     "One switch at the top of the Adventure tab: Fight, Abilities and Expeditions. Your fight keeps running."),
+    ("1.9.2_welcome_back.png", "A simpler Welcome back card",
+     "A few short lines and one Collect button for everything your cats brought home."),
+    ("1.9.2_slots.png", "Slots that win more often",
+     "About 4 spins in 10 pay something, pairs pay 2x and two cats 6x."),
 ]
 
 # big moments from earlier updates, one line each

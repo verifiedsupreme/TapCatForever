@@ -6,9 +6,30 @@
     {
       "version": "1.9.2",
       "file": "1.9.2.md",
-      "headline": "Fixes: dungeon sets no longer pop up again after a repeat clear, creatures fit their boxes on the Professions page, and your friends see your cat's title.",
-      "messages": 2,
-      "images": []
+      "headline": "Solitaire in the Casino with a Daily Deal and 39 card backs, Abilities and Expeditions inside Adventure, slots that win more, a one-button Welcome back card and lots of fixes.",
+      "messages": 6,
+      "images": [
+        {
+          "file": "media/1.9.2_solitaire.png",
+          "caption": "Solitaire in the Casino",
+          "message": 2
+        },
+        {
+          "file": "media/1.9.2_adventure_tab.png",
+          "caption": "Abilities and Expeditions inside the Adventure tab",
+          "message": 3
+        },
+        {
+          "file": "media/1.9.2_welcome_back.png",
+          "caption": "A simpler Welcome back card",
+          "message": 3
+        },
+        {
+          "file": "media/1.9.2_slots.png",
+          "caption": "Slots that win more often",
+          "message": 4
+        }
+      ]
     },
     {
       "version": "1.9.1",
