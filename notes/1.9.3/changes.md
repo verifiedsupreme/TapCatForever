@@ -19,3 +19,4 @@ this folder: garden_prices.md.
 - Blackjack: a long result, like two split hands, stays inside the table, and the "How it works" line fits on one line.
 - The Guild page's rare find counts have commas in big numbers.
 - The Compendium no longer opens over your cat. It sits beside the cat in the main window (or beside the small try-on cat when the gear column is folded away or the window is compact), and moves along when you move, resize or change the main window, so you can see every item you try on. On a small screen it gets smaller to fit. If you drag it somewhere yourself it stays there, and only moves aside when you try something on while it covers your cat.
+- Opening all your chests at once: the Collect button no longer sits on a line of text under the Haul. That line is gone, and the summary above it still lists everything you got.
