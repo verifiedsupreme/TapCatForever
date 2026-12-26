@@ -286,6 +286,33 @@ def _rows(seed, load_addon):
   rows[2].fit.actor.id = nil
   rows[2].fit.clip:Hide(); rows[2].fit.clip:Show(); run(2)
   ck(rows[2].fit.actor.id == ops[2][5] and rows[2].fit.placed, "an emptied model is set again when shown")
+  -- ... and one the game still calls loaded but whose model file is gone
+  do
+    local a3, sets3 = rows[3].fit.actor, _mf.sets
+    local own = a3.GetModelFileID
+    a3.GetModelFileID = function() return 0 end
+    rows[3].fit.clip:Hide(); rows[3].fit.clip:Show()
+    a3.GetModelFileID = own
+    run(2)
+    ck(_mf.sets > sets3 and rows[3].fit.placed and rows[3].fit.id == ops[3][5], "a model whose file is gone is set again when shown")
+  end
+  -- the developer's display-scale switch: shown boxes are fitted again at once (the size follows the
+  -- display scale), a hidden one when it is next shown, and back
+  do
+    local r2, r4 = rows[2].fit, rows[4].fit
+    local s2 = r2.actor.s
+    r4.clip:Hide()
+    T:ModelFitDisplayScale(true)
+    run(2)
+    local ds = T.MODEL_BOUNDS[ops[2][5]][5]
+    ck(r2.placed and math.abs(r2.actor.s * ds / s2 - 1) < 0.03, string.format("the switch refits a shown box: %.3f -> %.3f (display scale %.2f)", s2, r2.actor.s, ds))
+    ck(not r4.placed and not r4.clip.scripts.OnUpdate, "a hidden box waits until it is shown")
+    r4.clip:Show(); run(2)
+    ck(r4.placed and r4.id == ops[4][5] and r4.info and r4.info:find("projected", 1, true), "and is fitted when shown: " .. tostring(r4.info))
+    T:ModelFitDisplayScale(false)
+    run(2)
+    ck(r2.placed and math.abs(r2.actor.s / s2 - 1) < 0.01, "and back: " .. r2.actor.s)
+  end
   -- the second page: spots 7-9 (bats, hounds, silithid)
   win.spotScroll = 6; win:Refresh(); run(2)
   for k = 1, 3 do

@@ -398,10 +398,13 @@ function M.NewBox(parent, opts)
   local b = setmetatable({ clip = clip, scene = sc, actor = a, w = opts.w or 80, h = opts.h or 48, margin = opts.margin or 2, facing = opts.facing or -0.6,
     sway = opts.sway or 0, onMissing = opts.onMissing, label = opts.label or "box", alpha = 1 }, Box)
   -- shown again: a model can come back empty after its frame was hidden; set it again unless it's placed
+  -- and still there (loaded, with its model file)
   clip:SetScript("OnShow", function()
     if b.id and not b.loading then
       local okI, loaded = call(b.actor, "IsLoaded")
-      if not b.placed or (okI and not loaded and not b.watch) then b:SetDisplay(b.id, true) end
+      local okF, file = call(b.actor, "GetModelFileID")
+      local gone = (okI and not loaded) or (okF and (not file or file == 0))
+      if not b.placed or (gone and not b.watch) then b:SetDisplay(b.id, true) end
     end
   end)
   clip:Hide()
@@ -580,10 +583,11 @@ function TCF:ModelFitDisplayScale(on)
   M.DRAWN_WITH_DISPLAY_SCALE = on and true or false
   for k in pairs(FIT_CACHE) do FIT_CACHE[k] = nil end
   for b in pairs(M.boxes) do
-    if b.id and b.placed then
-      local box, src, ratio = chooseBox(b.id, MEASURED[b.id])
-      b.key = fitKey(b)
-      fitFrom(b, box, src, ratio, true)
+    -- fitted again the usual way (its measured box is kept, the camera is measured again if the window
+    -- changed size since); a hidden box is fitted again when it is next shown
+    if b.id and (b.placed or b.watch) then
+      if b.clip:IsShown() then b:SetDisplay(b.id, true)
+      else b.placed, b.watch, b.measuring = false, nil, nil; running(b, false) end
     end
   end
   self:Chat("TapCat model boxes now fitted as drawn " .. (M.DRAWN_WITH_DISPLAY_SCALE and "with" or "without") .. " the display scale.")
