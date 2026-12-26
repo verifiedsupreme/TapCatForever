@@ -33,6 +33,9 @@ def check(seed, load_addon):
       end
       local N = 120
       local stats = {}
+      -- (2.0) the weekly loot roll (Raids.lua) is its own test: first kills only here
+      local weekly = T.RaidWeeklyRoll
+      T.RaidWeeklyRoll = function() end
       for _, c in ipairs({ { "elwynn", 2, "world" }, { "dm", 3, "early" }, { "sm", 2, "mid" }, { "brd", 3, "late" }, { "mc", 2, "raid" }, { "mc", 6, "raidfinal", true } }) do
         local s = { n = 0, pieces = 0, chests = {}, minQ = 9, maxQ = 0, both = 0, none = 0, maxPieces = 0, minPieces = 9 }
         for i = 1, N do
@@ -59,10 +62,13 @@ def check(seed, load_addon):
         string.format("mid dungeon: Rare or better, a Strongbox chance (%d strongboxes, min q %d)", m.chests.strong or 0, m.minQ))
       ck(l.minPieces >= 1 and l.maxPieces == 2 and (l.chests.dungeon or 0) > N * 0.25 and (l.chests.dungeon or 0) < N * 0.75,
         string.format("late dungeon: two pieces, or one and a Dungeon Chest (%d chests)", l.chests.dungeon or 0))
-      ck(r.minPieces == 2 and r.maxPieces == 2 and (r.chests.raid or 0) > N * 0.07 and (r.chests.raid or 0) < N * 0.4,
-        string.format("raid: two pieces and a Hoard chance (%d hoards)", r.chests.raid or 0))
-      ck(rf.minPieces == 2 and rf.maxPieces == 3 and (rf.chests.raid or 0) == N,
-        string.format("raid final: 2-3 pieces and a Hoard (%d-%d pieces, %d hoards)", rf.minPieces, rf.maxPieces, rf.chests.raid or 0))
+      -- (2.0) raids: only the raid's last boss gives gear on its first kill (one piece, the clear adds a Hoard);
+      -- every other boss a 20% chance of a Hoard, else 5 Prize Tickets (tools/tests/test_raids_loot.py)
+      ck(r.maxPieces == 0 and (r.chests.raid or 0) > N * 0.07 and (r.chests.raid or 0) < N * 0.4 and (r.chests.raid or 0) + (r.chests.tickets or 0) == N,
+        string.format("raid: no gear, a Hoard chance, else Prize Tickets (%d hoards, %d tickets, %d pieces)", r.chests.raid or 0, r.chests.tickets or 0, r.maxPieces))
+      ck(rf.minPieces == 1 and rf.maxPieces == 1 and (rf.chests.raid or 0) == N,
+        string.format("raid final: a piece and the clear's Hoard (%d-%d pieces, %d hoards)", rf.minPieces, rf.maxPieces, rf.chests.raid or 0))
+      T.RaidWeeklyRoll = weekly
       _advFirst = string.format("first kills x%d: world %d tickets, early %d tickets, mid %d strongboxes, late %d dungeon chests, raid %d hoards",
         N, w.chests.tickets or 0, e.chests.tickets or 0, m.chests.strong or 0, l.chests.dungeon or 0, r.chests.raid or 0)
       -- the final boss of a dungeon: its pieces, then the zone clear's Dungeon Chest (one chest only)

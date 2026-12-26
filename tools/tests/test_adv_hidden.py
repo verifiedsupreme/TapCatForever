@@ -74,7 +74,9 @@ PATH = r'''
   -- Zul'Gurub run still names Hakkar as its last boss
   ck(T.TIERS[ZG].unreleased == nil and (T.DungeonFinishText("zg") or ""):find("Hakkar", 1, true) and T.DungeonFinishShort("zg") == "Hakkar", "a real Zul'Gurub run names Hakkar: " .. tostring(T.DungeonFinishText("zg")))
   ck(T.AdvNextTier(STRAT) == MC and T.AdvPrevTier(MC) == STRAT and T.AdvNextTier(ZG) == MC and T.AdvPrevTier(ZG) == STRAT, "Stratholme and Molten Core are neighbours")
-  ck(T.AdvNextTier(NAXX) == nil and T.AdvPrevTier(1) == nil, "the path's ends")
+  -- (2.0) the path goes on past Naxxramas into the raids past it (RaidData.lua); its end is the last of those
+  ck(T.AdvNextTier(#T.TIERS) == nil and T.AdvPrevTier(1) == nil, "the path's ends")
+  ck(T.AdvNextTier(NAXX) == NAXX + 1 and T.TIERS[NAXX + 1].step == 1, "Naxxramas leads on to Tier 4")
   ck(T.AdvTierNumber(STRAT) == 21 and T.AdvTierNumber(MC) == 22 and T.AdvTierNumber(NAXX) == 27, "zone numbers skip it: " .. T.AdvTierNumber(MC) .. " " .. T.AdvTierNumber(NAXX))
   -- clear TapCoins go by tier, as in 1.8.0: hiding a zone doesn't change what the others pay
   ck(T:AdvClearCoins(STRAT) == 1200 and T:AdvClearCoins(MC) == 1300 and T:AdvClearCoins(NAXX) == 1550, "clear TapCoins as before: " .. T:AdvClearCoins(MC) .. " " .. T:AdvClearCoins(NAXX))

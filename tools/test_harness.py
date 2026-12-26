@@ -1548,7 +1548,11 @@ TEST = r'''
     do
       local saved = TCF.db.zonesCleared
       TCF.db.zonesCleared = nil
-      check(TCF:AdvClearCoins(1) == 200 and TCF:AdvClearCoins(2) == 250 and TCF:AdvClearCoins(#TCF.TIERS) == 200 + 50 * (#TCF.TIERS - 1), "zone clear coins scale by zone")
+      -- (2.0) the raids past Naxxramas pay a flat 1,000 instead (Raids.lua, tools/tests/test_raids_loot.py)
+      local naxx
+      for i, t in ipairs(TCF.TIERS) do if t.key == "naxx" then naxx = i end end
+      check(TCF:AdvClearCoins(1) == 200 and TCF:AdvClearCoins(2) == 250 and TCF:AdvClearCoins(naxx) == 200 + 50 * (naxx - 1)
+        and TCF:AdvClearCoins(#TCF.TIERS) == 1000, "zone clear coins scale by zone")
       TCF.db.zonesCleared = { [TCF.TIERS[2].key] = true }
       check(TCF:AdvClearCoins(2) == 62, "another class clearing Westfall gets a quarter")
       TCF.db.zonesCleared = saved

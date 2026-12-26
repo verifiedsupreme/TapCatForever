@@ -164,6 +164,12 @@ local n = 0
 for _, f in ipairs(_FROZEN) do
   local cls, key, lv, kind, value, cd, dur, cost = unpack(f)
   local ab = T.AbilityByKey(cls, key)
+  -- (2.0) the class pass changed some numbers on purpose (Abilities.lua TCF.CLASS_PASS, tools/tests/test_class_pass.py)
+  local cp = T.CLASS_PASS and T.CLASS_PASS[cls] and T.CLASS_PASS[cls][key]
+  if cp then
+    value = cp.value or value * (cp.vmul or 1)
+    cd, dur, kind = cp.cd or cd, cp.dur or dur, cp.kind or kind
+  end
   n = n + 1
   ok(ab, "ability " .. cls .. " " .. key)
   if ab then
@@ -208,7 +214,7 @@ end
 local function R(c, k, r) local ab = T.AbilityByKey(c, k); return ab and ab.ranks[r] or {} end
 ok(R("WARRIOR", "hs", 8).level == 56 and near(R("WARRIOR", "hs", 8).value, 2.2) and #T.AbilityByKey("WARRIOR", "hs").ranks == 8, "Heroic Strike rank 8: level 56, 220%")
 ok(R("MAGE", "fb", 11).level == 60 and near(R("MAGE", "fb", 11).value, 2.4) and #T.AbilityByKey("MAGE", "fb").ranks == 11, "Fireball rank 11: level 60, 240%")
-ok(near(R("PALADIN", "hl", 7).value, 0.41) and R("PALADIN", "hl", 7).level == 54, "Holy Light rank 7: 41%")
+ok(near(R("PALADIN", "hl", 7).value, 0.41 * 0.65) and R("PALADIN", "hl", 7).level == 54, "Holy Light rank 7: 41% (x0.65 since the 2.0 class pass)")
 ok(near(R("PALADIN", "hoj", 4).dur, 4.5) and R("PALADIN", "hoj", 4).level == 54, "Hammer of Justice rank 4: 4.5 sec")
 ok(#T.AbilityByKey("PALADIN", "judge").ranks == 8 and R("PALADIN", "judge", 8).level == 58, "Judgement: 8 ranks, like Seal of Righteousness")
 ok(near(R("ROGUE", "snd", 2).dur, 24) and near(R("ROGUE", "snd", 2).value, 0.2), "Slice and Dice rank 2 lasts 24 sec")
@@ -250,7 +256,7 @@ ok(P("WARRIOR", "hs", 2) == 100 and P("WARRIOR", "exe", 3) == 2150 and P("ROGUE"
 
 -- drains
 local dl, coil = T.AbilityByKey("WARLOCK", "dl"), T.AbilityByKey("WARLOCK", "coil")
-ok(near(dl.heal, 0.15) and near(coil.heal, 0.10), "drain heals: Drain Life 15%, Death Coil 10%")
+ok(near(dl.heal, 0.25) and near(coil.heal, 0.15), "drain heals: Drain Life 25%, Death Coil 15% (the 2.0 class pass; 15% and 10% before)")
 for _, ab in ipairs({ dl, coil }) do for _, row in ipairs(ab.ranks) do ok(near(row.heal, ab.heal), "the same heal at every rank: " .. ab.key) end end
 
 -- plain text: names, descs, every rank's numbers line, flavour and cooldown
@@ -270,10 +276,10 @@ ok(T.AbilityText(T.AbilityByKey("WARRIOR", "hs"), R("WARRIOR", "hs", 3)) == "Dea
 ok(T.AbilityText(T.AbilityByKey("WARRIOR", "tc"), R("WARRIOR", "tc", 1)) == "Deals 90% of your DPS to every enemy.", "aoe text")
 ok(T.AbilityText(T.AbilityByKey("WARRIOR", "rend"), R("WARRIOR", "rend", 1)) == "Deals 150% of your DPS over 9 sec.", "dot text")
 ok(T.AbilityText(T.AbilityByKey("WARRIOR", "exe"), R("WARRIOR", "exe", 1)) == "Deals 350% of your DPS to an enemy below 20% health.", "execute text")
-ok(T.AbilityText(dl, dl.ranks[1]) == "Deals 100% of your DPS and heals 15% of max health.", "drain text: " .. T.AbilityText(dl, dl.ranks[1]))
+ok(T.AbilityText(dl, dl.ranks[1]) == "Deals 100% of your DPS and heals 25% of max health.", "drain text: " .. T.AbilityText(dl, dl.ranks[1]))
 ok(T.AbilityText(T.AbilityByKey("WARRIOR", "bs"), R("WARRIOR", "bs", 6)) == "+20% damage for 20 sec.", "buff template")
 ok(T.AbilityText(T.AbilityByKey("PALADIN", "hoj"), R("PALADIN", "hoj", 2)) == "Stuns enemies for 3.5 sec.", "stun template")
-ok(T.AbilityText(T.AbilityByKey("HUNTER", "pet"), R("HUNTER", "pet", 1)) == "Your pet fights too: +25% damage.", "passive template")
+ok(T.AbilityText(T.AbilityByKey("HUNTER", "pet"), R("HUNTER", "pet", 1)) == "Your pet fights too: +25% damage, takes 35% of hits.", "passive template")
 ok(T.AbilityCooldownText(T.AbilityByKey("WARRIOR", "hs")) == "6 sec cooldown" and T.AbilityCooldownText(T.AbilityByKey("PALADIN", "sor")) == nil, "cooldown text")
 return string.format("%d abilities, %d ranks to buy, %s TapCoins for all nine classes", n, 280, T.Commas(grand))
 '''
@@ -524,12 +530,13 @@ ok(near(hit(1), 390), "Execute rank 3: 390%: " .. tostring(hit(1)))
 run = setup("PALADIN", { "hl" }, { hl = 7 })
 run.catHP = 300
 T:AdvUseAbility(run)
-ok(near(run.catHP, 710) and hits[1] and hits[1][1] == "heal" and near(hits[1][2], 410), "Holy Light rank 7 heals 41%")
+-- (2.0: the class pass's 65%, tools/tests/test_class_pass.py)
+ok(near(run.catHP, 300 + 410 * 0.65) and hits[1] and hits[1][1] == "heal" and near(hits[1][2], 410 * 0.65), "Holy Light rank 7 heals 41% x0.65")
 -- shield
 run = setup("PRIEST", { "pws" }, { pws = 6 })
 run.catHP = 500
 T:AdvUseAbility(run)
-ok(near(run.shield, 350), "Power Word: Shield rank 6 absorbs 35%: " .. tostring(run.shield))
+ok(near(run.shield, 350 * 1.3), "Power Word: Shield rank 6 absorbs 35% x1.3: " .. tostring(run.shield))
 -- buffs: value and length
 run = setup("WARRIOR", { "bs" }, { bs = 6 }, { mob(), mob() })
 T:AdvUseAbility(run)
@@ -553,7 +560,8 @@ run = setup("PALADIN", { "sor", "judge" }, { sor = 4, judge = 8 })
 T:AdvUseAbility(run)
 ok(near(hit(1), 100 * 1.13 * 2.45), "and on Judgement rank 8: " .. tostring(hit(1)))
 -- drains: the heal stays at every rank, the damage grows
-for _, c in ipairs({ { "dl", 1, 100, 150 }, { "dl", 6, 125, 150 }, { "coil", 1, 200, 100 }, { "coil", 3, 220, 100 } }) do
+-- (2.0: Drain Life heals 25%, Death Coil 15%)
+for _, c in ipairs({ { "dl", 1, 100, 250 }, { "dl", 6, 125, 250 }, { "coil", 1, 200, 150 }, { "coil", 3, 220, 150 } }) do
   run = setup("WARLOCK", { c[1] }, { [c[1]] = c[2] })
   run.catHP = 300
   T:AdvUseAbility(run)
@@ -580,7 +588,8 @@ local function hurtWith(rank)
   return got
 end
 local h1, h3 = hurtWith(nil), hurtWith(3)
-ok(h1 and h3 and near(h3 / h1, 0.88 / 0.90), "Frost Armor rank 3: 12% less damage taken than rank 1's 10%: " .. tostring(h1) .. " " .. tostring(h3))
+-- (2.0: Frost Armor x1.5, so 18% and 15%)
+ok(h1 and h3 and near(h3 / h1, 0.82 / 0.85), "Frost Armor rank 3: 18% less damage taken than rank 1's 15%: " .. tostring(h1) .. " " .. tostring(h3))
 -- a rank written straight into the save is used at once
 local live = T:AbilityLive("WARRIOR")
 local hs
@@ -1011,6 +1020,39 @@ def load_190(seed):
     lua.execute('_fire("ADDON_LOADED", "TapCatForever"); _fire("PLAYER_LOGIN")')
     return lua
 
+UNDO_CLASS_PASS = r'''
+local T = TapCatForever
+local ORIG = { WARLOCK = { vw = { value = 0.15 }, dl = { heal = 0.15 }, coil = { heal = 0.10 } },
+  HUNTER = { fd = { value = 0.25, cd = 60 }, pet = { ward = false } }, ROGUE = { evas = { cd = 60, dur = 10, ward = false } },
+  MAGE = { barrier = { cd = 30 } }, WARRIOR = { ms = { kind = "nuke", heal = false } } }
+for class, list in pairs(T.CLASS_PASS or {}) do
+  for key, ch in pairs(list) do
+    local ab = T.AbilityByKey(class, key)
+    local o = ORIG[class] and ORIG[class][key] or {}
+    for _, row in ipairs(ab.ranks) do
+      if ch.vmul then row.value = row.value / ch.vmul end
+      if o.value then row.value = o.value end
+      if o.heal ~= nil then row.heal = o.heal or nil end
+      if o.cd then row.cd = o.cd end
+      if o.dur then row.dur = o.dur end
+    end
+    local r1 = ab.ranks[1]
+    ab.value, ab.heal, ab.cd, ab.dur = r1.value, r1.heal, r1.cd, r1.dur
+    if o.kind then ab.kind = o.kind end
+    if o.ward == false then ab.ward = nil end
+  end
+end
+T.CLASS_DAMAGE = {}
+if T.RAID then T.RAID.ARMOR_THROUGH = 0 end
+T.RaidWeeklyRoll = nil   -- (2.0's weekly loot roll on a raid boss kill draws a random number of its own)
+'''
+
+
+def undo_class_pass(lua):
+    lua.execute(UNDO_CLASS_PASS)
+    return lua
+
+
 def check(seed, load_addon):
     sys.path.insert(0, HERE)
     import test_deathroll as TD
@@ -1040,7 +1082,9 @@ def check(seed, load_addon):
     events = casts = 0
     for cls, lvl, tier in fights:
         logs = []
-        for loader in (lambda: load_addon(), lambda: load_190(seed)):
+        # (2.0) the class pass changed level 60 fights on purpose (tools/tests/test_class_pass.py): it is taken
+        # back out here, so this still shows that the ranks themselves change nothing for an untrained cat
+        for loader in (lambda: undo_class_pass(load_addon()), lambda: undo_class_pass(load_190(seed))):
             l = loader()
             f = l.execute("return function(...) local f = assert(loadstring([==[" + FIGHT + "]==])); return f(...) end")
             text, n = f(cls, lvl, tier, 150, seed)
