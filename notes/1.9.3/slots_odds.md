@@ -13,7 +13,7 @@ The developer: "my slots stats are fucking horrendous....we need to increase the
 
 ## Why this design
 
-The developer's 18 spins were not bad luck. With 1.9.1's machine, half of all 18-spin sessions pay back 76% or less, as theirs did (50.9%, worked out exactly), even though the machine pays back 97% over many spins. The reason is where the payback sits: 35% of it was in three of a kinds that come up on 2% of spins, so most sessions lose and a few win big. Making more spins win means moving payback from rare lines to common ones.
+The developer's 18 spins were not bad luck. With 1.9.1's machine, half of all 18-spin sessions pay back 76% or less, as theirs did (50.9%, worked out exactly), even though the machine pays back 97% over many spins. The reason is where the payback sits: 36% of it was in three of a kinds that come up on 2% of spins, so most sessions lose and a few win big. Making more spins win means moving payback from rare lines to common ones.
 
 There is a hard limit on how often a spin can win. At 98.5% back, if half of the spins paid something, the average win would be about 2x, so either nearly every win is 2x and there are no bigger ones, or some "wins" pay less than 2x (1x is the bet back, which isn't a win in TapCoins). The three ways compared:
 
@@ -31,7 +31,7 @@ There is a hard limit on how often a spin can win. At 98.5% back, if half of the
 | 100 spins: median net, ahead | -14 bets, 32.6% | **-7 bets, 34.1%** | -7 bets, 31.5% | -12 to -22 bets, 30% to 38% |
 | Pay table rows | 9 | 9 | 10 (or the 1x in a note) | 9 |
 
-- **A (chosen).** Every line that comes up pays more than the bet, on 38% of spins, a third more often than today, and the bad sessions are much rarer: a 20-spin session's median is 2 bets down (was 5), 41% end even or ahead (was 30%), and only 5.5% lose half their bets or more (was 17.3%). It keeps a nice win every few dozen spins (two cats 6x, 1 in 54; 5x or more 1 in 33) and the jackpot (three cats 100x, 1 in 2,000). It needs no new idea on the screen beyond "two alike pay" and fits today's nine pay table rows.
+- **A (chosen).** Every line that comes up pays more than the bet, on 38% of spins, a third more often than today, and the bad sessions are much rarer: a 20-spin session's median is 2 bets down (was 5), 41% end even or ahead (was 30%), and only 5.5% lose more than half their bets (was 17.3%). It keeps a nice win every few dozen spins (two cats 6x, 1 in 54; 5x or more 1 in 33) and the jackpot (three cats 100x, 1 in 2,000). It needs no new idea on the screen beyond "two alike pay" and fits today's nine pay table rows.
 - **B** reaches the 45% to 55% hit rate only by counting "your bet back" as a hit: fewer spins pay more than the bet (32.7%) than in A, nice wins are rare (5x or more 1 in 108), two cats drop to 3x, and its sessions are no better than A's (100 spins: ahead 31.5% against 34.1%). It also needs a tenth pay table row or a note, and a result line for a spin that wins nothing ("One cat. You win 0 TapCoins"). Not worth it.
 - **C** keeps today's rules: to get near half the spins paying, one cat has to drop to 1x and cats go on more stops, so almost all the new "wins" are the bet back and only 6% to 7% of spins pay more than the bet (a search over reels and pays). It feels worse than today.
 
@@ -92,7 +92,7 @@ At one bet a spin; net in bets. Exact (the whole distribution of a session's pay
 | Middle half of sessions | -10 to +1 | -6 to +2 | -29 to +9 | -18 to +6 |
 | Ahead | 26.9% | **32.5%** | 32.6% | **34.1%** |
 | Even or ahead | 29.9% | **40.9%** | 33.6% | **36.1%** |
-| Lose half the bets or more | 17.3% | **5.5%** | 2.0% | 0.0% |
+| Lose more than half the bets | 17.3% | **5.5%** | 2.0% | 0.0% |
 
 The developer's session (18 spins, about 4,500 a spin, 75.8% back): 50.9% of 18-spin sessions did that badly or worse before, 31.9% after. A typical 20-spin session at 4,500 a spin goes from about 22,500 down to about 9,000 down.
 
@@ -126,6 +126,7 @@ UI_Casino.lua (only the pay table and its texts, so it merges with fix/slots-tex
 - The odds on hover: "Two alike 2x (1 in 3)" in place of "One cat".
 
 After merging fix/slots-text (left out here on purpose, because that branch moved these lines into its new `S:ShowResult` and a change here would conflict):
+- notes/1.9.3/changes.md: both branches add it, so the merge stops there (add/add). Keep both branches' lines under "## Changes" and fix/slots-text's "## Fixes".
 - In `S:ShowResult`, the line's name: `local what = TCF.SlotsLineName(res) or "A win"` in place of the `res.kind == "three" and ... or "One cat"` expression, so a pair reads "Two yarn balls. You win 5,000 TapCoins". Until then, a pair's result line on this branch alone says "One cat".
 - In `S:Land`, the reels that bounce: `if TCF.SlotsLineReel(res, r) then` in place of `if res.kind == "three" or res.symbols[r] == "cat" then`.
 - tools/tests/test_casino_layout.py: it pins the 1.9.1 pays (`100,40,25,15,10,7,4/5/2/1.1`, reading `SLOT_PAY_ONE_CAT`) and 97.0%, and its results use a "One cat" win. With these pays: `100,30,15,12,10,5,3/6/2/1.1` (reading `SLOT_PAY_PAIR`), 98.5%, and a pair (for example two yarn balls) in place of one cat.
