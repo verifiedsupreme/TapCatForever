@@ -1,5 +1,5 @@
 # TapCatForever 1.9.2
-Solitaire in the Casino with a Daily Deal and 39 card backs, Abilities and Expeditions inside Adventure, slots that win more, a one-button Welcome back card and lots of fixes.
+Solitaire in the Casino with a Daily Deal and 39 card backs, Abilities and Expeditions inside Adventure, slots that win more and a one-button Welcome back card.
 
 <!-- message break -->
 
