@@ -91,7 +91,8 @@ def _gone(seed, load_addon):
   for _, b in ipairs(T.TEST_BOOSTS) do ck(not badText(b.label), "a test boost: " .. tostring(b.label)) end
   -- their Leaderboard boards: the 10 Professions boards (Trade Gold, Renown, Tycoons and 7 skills), and (1.9.0)
   -- the new mine's two (deepest row and blocks dug)
-  ck(#T.LB_PROF_BOARDS == 13 and T.LB_PROF_BOARDS[11][1] == "minedeep" and T.LB_PROF_BOARDS[12][1] == "mineblocks" and T.LB_PROF_BOARDS[13][1] == "collector", "13 Professions boards (1.9.1: the Faire's Collector Level): " .. #T.LB_PROF_BOARDS)
+  ck(#T.LB_PROF_BOARDS == 15 and T.LB_PROF_BOARDS[11][1] == "minedeep" and T.LB_PROF_BOARDS[12][1] == "mineblocks" and T.LB_PROF_BOARDS[13][1] == "collector"
+    and T.LB_PROF_BOARDS[14][1] == "sollevel" and T.LB_PROF_BOARDS[15][1] == "soldaily", "15 Professions boards (1.9.1: the Faire's Collector Level; 1.9.2: Solitaire's two): " .. #T.LB_PROF_BOARDS)
   for _, pb in ipairs(T.LB_PROF_BOARDS) do ck(pb[1] ~= "delve" and not pb.stat, "a game board: " .. tostring(pb[1])) end
   -- the slash command
   local was = #printed
@@ -156,7 +157,7 @@ GEOM = r'''
     o.SetWidth = function(self, w) self._w = w end
     o.SetHeight = function(self, h) self._h = h end
     local cfs, ctx = o.CreateFontString, o.CreateTexture
-    o.CreateFontString = function(self, ...) local fs = cfs(self, ...); track(fs); return fs end
+    o.CreateFontString = function(self, ...) local fs = cfs(self, ...); fs._parent = self; track(fs); return fs end
     o.CreateTexture = function(self, ...) local t = ctx(self, ...); track(t); return t end
   end
   CreateFrame = function(...) local f = origCreate(...); track(f); return f end
@@ -214,7 +215,8 @@ def _views(seed, load_addon):
   -- the garden: the potion line 520 wide at 344
   local pot = 0
   for _, f in ipairs(_frames) do
-    if f.kind == "FontString" and at(f, 12, -344) then ck(f._w == 520, "the potion line's width: " .. tostring(f._w)); pot = pot + 1 end
+    -- ((1.9.2) the Casino's Solitaire side board has its level line at 12, -344 too)
+    if f.kind == "FontString" and at(f, 12, -344) and not (T.solView and f._parent == T.solView.side) then ck(f._w == 520, "the potion line's width: " .. tostring(f._w)); pot = pot + 1 end
   end
   ck(pot == 1, "one potion line: " .. pot)
   -- Tailoring: 7 recipes a page

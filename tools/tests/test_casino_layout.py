@@ -13,6 +13,8 @@
 #   - blackjack, death roll and rock paper scissors: no text runs under a button or another text, nothing runs
 #     out of the game's area, the longest blackjack result fits the table
 #   - the pays and odds are 1.9.2's (any pair pays 2x, 98.5% back on the house's odds)
+#   - (1.9.2) Solitaire's two header lines fit the same 534 px (whole at everyday numbers, shorter at the
+#     biggest), and the four game buttons keep their names inside them and end before the bar
 # Placements come from tools/tests/test_cat_clip.py's recorder (GEOM): the mock frames don't keep them.
 import os, sys
 
@@ -240,6 +242,77 @@ def check(seed, load_addon):
       end
       T.db.ui.winCompact = nil; T.window:ApplyLayout(); cv:SetView("slots")
     """)
+    # (1.9.2) Solitaire's two header lines (not a bet: its level, streak and Daily Deal, then the mode's numbers) fit
+    # the same 534 px, whole at everyday numbers and shorter at the biggest; the four game buttons keep their
+    # names inside them and end before the bar
+    ex(r"""
+      _sol = {}
+      local s = T:SolData()
+      local realInfo = T.SolDailyInfo
+      local CASES = {
+        { "a new player", "easy", 1, { played = 0, won = 0, best = 0, bestT = 0, bestM = 0, streak = 0 }, nil },
+        { "everyday numbers", "classic", 23, { played = 412, won = 187, best = 9, bestT = 245, bestM = 98, streak = 4 },
+          { tier = "medium", played = false, won = false, streak = 12 } },
+        { "the Daily Deal, playing", "daily", 50, { played = 365, won = 300, best = 99, bestT = 3725, bestM = 104, streak = 0 },
+          { tier = "expert", played = true, won = false, streak = 365 } },
+        { "the biggest numbers", "hard", 50, { played = 99999, won = 99999, best = 9999, bestT = 35999, bestM = 999, streak = 9999 },
+          { tier = "expert", played = false, won = false, streak = 9999 } },
+      }
+      for _, layout in ipairs({ "full", "compact" }) do
+        T.db.ui.winCompact = layout == "compact" or nil; T.window:ApplyLayout()
+        cv:SetView("solitaire")
+        for _, cs in ipairs(CASES) do
+          s.mode, s.level = cs[2], cs[3]
+          local key = cs[2]
+          for k, v in pairs(cs[4]) do s.stats[key][k] = v end
+          local over = cs[5]
+          T.SolDailyInfo = function(self)
+            local i = realInfo(self)
+            if over then i.seed = i.seed or 1; for k, v in pairs(over) do i[k] = v end end
+            return i
+          end
+          cv:Refresh(true)
+          local tag = string.format("Solitaire header (%s, %s)", layout, cs[1])
+          _fits(tag, cv.limits, cv.barW); _fits(tag, cv.stats, cv.barW)
+          if not cv.limits.gNoWrap or not cv.stats.gNoWrap then _bad(tag .. ": the lines can wrap") end
+          local l, t, r, b = _rel(cv.stats, cv)
+          if not l or r > 888 - 8 then _bad(string.format("%s: the stats line ends at %s", tag, tostring(r))) end
+          local f1, f2 = T:SolHeader(1)
+          if layout == "full" then _sol[cs[1]] = { cv.limits.text, cv.stats.text, f1, f2 } end
+        end
+        -- the game buttons: four, each name inside its button, side by side, before the bar starts
+        local prev
+        for _, k in ipairs({ "slots", "blackjack", "deathroll", "solitaire" }) do
+          local btn = cv.viewBtns[k]
+          local l, t, r, b = _rel(btn, cv)
+          if not l then _bad("game button " .. k .. " isn't placed")
+          else
+            local fs = { gFont = "GameFontNormal", text = btn.text }
+            if _geomTextW(fs) > (r - l) - 8 then _bad(string.format("the %s button's name (%.0f px) is wider than the button (%.0f)", k, _geomTextW(fs), r - l)) end
+            local bl = _rel(cv.limits, cv)
+            if bl and r > bl - 4 then _bad(string.format("the %s button (ends at %.0f) runs into the bar (from %.0f)", k, r, bl)) end
+            if prev and l < prev + 2 then _bad(string.format("the %s button runs into the one before it", k)) end
+            prev = r
+          end
+        end
+      end
+      T.SolDailyInfo = realInfo
+      T.db.ui.winCompact = nil; T.window:ApplyLayout(); cv:SetView("slots")
+    """)
+    sol = ev("_sol")
+    # (whole: every word, at most closer together)
+    for k in ("a new player", "everyday numbers", "the Daily Deal, playing"):
+        ck(" ".join(sol[k][1].split()) == " ".join(sol[k][3].split()) and " ".join(sol[k][2].split()) == " ".join(sol[k][4].split()),
+           "Solitaire's header whole at %s: %r" % (k, [sol[k][1], sol[k][2]]))
+    ck(sol["everyday numbers"][1] == "Solitaire level 23   Win streak 4   |cff40ff40Today's Daily Deal: Medium, not played yet|r"
+       and sol["everyday numbers"][2] == "Classic: Played 412   Won 187 (45%)   Best streak 9   Best time 4:05   Fewest moves 98",
+       "Solitaire's header: %r" % [sol["everyday numbers"][1], sol["everyday numbers"][2]])
+    ck("Daily streak 365" in sol["the Daily Deal, playing"][1] and sol["the Daily Deal, playing"][2].startswith("Daily Deal: Played 365"),
+       "the Daily Deal's header: %r" % [sol["the Daily Deal, playing"][1], sol["the Daily Deal, playing"][2]])
+    big = sol["the biggest numbers"]
+    ck(big[2] != big[4] and "Played %s" % n(99999) in big[2] and "Best streak %s" % n(9999) in big[2] and "Fewest moves 999" in big[2], "Solitaire's biggest numbers, shorter: %r" % big[2])
+    ck(not any("!" in x or "\u2014" in x for v in sol.values() for x in v.values()), "Solitaire's header is plain text")
+
     bar = ev("_bar")
     shot = bar["the screenshot"]
     ck(shot[2] == "Played 18   Total bet %s   Paid back %s   Net |cffff6060-%s|r   Biggest win %s" % (n(81640), n(61880), n(19760), n(10000)),
@@ -333,7 +406,7 @@ def check(seed, load_addon):
     for m in bad[:25]: fails.append(m)
     if len(bad) > 25: fails.append("... and %d more" % (len(bad) - 25))
     assert not fails, "casino layout: " + "; ".join(fails)
-    print("casino layout section: all checks passed (slots %d layouts x results, the top bar, blackjack, death roll, rock paper scissors at %.2f of the font size a letter)"
+    print("casino layout section: all checks passed (slots %d layouts x results, the top bar, Solitaire's header and the four game buttons, blackjack, death roll, rock paper scissors at %.2f of the font size a letter)"
           % (ev("_slotsRuns"), WIDE))
 
 

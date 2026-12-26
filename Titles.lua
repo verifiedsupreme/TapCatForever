@@ -127,6 +127,9 @@ function TCF:TitleCatalog()
   for _, r in ipairs(fc and fc.rewards or {}) do
     if r.title then add(g, r.title, string.format("Win %s %d times.", fc.name or "the fishing contest", r.wins or 1)) end
   end
+  -- (1.9.2) the Casino's Solitaire (SolitaireBacks.lua): Solitaire levels and the Daily Deal
+  g = group("solitaire", "Solitaire")
+  for _, t in ipairs(TCF.SOL_TITLES or {}) do add(g, t.title, t.how) end
   -- the Hall of Renown, the Monument and the Commission Seal shop
   g = group("renown", "Hall of Renown")
   for _, m in ipairs(TCF.HALL_MILESTONES or {}) do

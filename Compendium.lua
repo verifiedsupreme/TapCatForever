@@ -394,7 +394,8 @@ local CATS = {
   { key = "mats", name = "Materials", w = 74 },
   { key = "comp", name = "Companions" },  -- (1.7.10) every companion cat (UI_Companions.lua)   -- (1.7.3) MatLibrary.lua: every material and where it comes from
   { key = "real", name = "Real Dungeons", w = 104 },  -- (1.7.12) what each real WoW dungeon gives (RealDungeons.lua)
-  { key = "faire", name = "Darkmoon", w = 76 },  -- (1.8.0) Sayge's Darkmoon cards and their odds (UI_Faire.lua)
+  { key = "faire", name = "Cards", w = 76 },  -- (1.8.0) Sayge's Darkmoon cards and their odds (UI_Faire.lua); (1.9.2) and
+  -- Solitaire's card backs (UI_Solitaire.lua), a switch on the filter row
 }
 local COS_SLOTS = { "head", "shoulder", "chest", "back", "main", "off", "acc", "race", "pattern", "pet" }   -- (1.7.4) furs are skins
 local FILTERS = { { "all", "All" }, { "owned", "Owned" }, { "missing", "Missing" } }
@@ -649,6 +650,18 @@ function TCF:CreateCompendium()
 
   -- a line of help where the slot icons would be (skins, tap effects, gear)
   local hint = Text(f, "GameFontHighlightSmall", nil, "LEFT"); hint:SetPoint("TOPLEFT", 22, -82)
+
+  -- (1.9.2) Cards: Sayge's Darkmoon cards or Solitaire's card backs (x 20-266, before the help line)
+  f.cardSub = "darkmoon"
+  local subBtns = {}
+  for i, sb in ipairs({ { "darkmoon", "Darkmoon cards" }, { "backs", "Card backs" } }) do
+    local b = Button(f, sb[2], 120, 22, function() f.cardSub = sb[1]; f.page = 1; f:Refresh(); TCF:PlaySound("click") end)
+    b:SetPoint("TOPLEFT", 20 + (i - 1) * 124, -76)
+    b.key = sb[1]
+    b:Hide()
+    subBtns[i] = b
+  end
+  f.cardSubBtns = subBtns
 
   -- item grid, built once
   local grid = CreateFrame("Frame", nil, f)
@@ -923,13 +936,20 @@ function TCF:CreateCompendium()
     local isCos, isGear, isSets, isMats = cat == "cos", cat == "gear", cat == "sets", cat == "mats"
     local isComp = cat == "comp"
     local isReal = cat == "real"
-    local isFaire = cat == "faire" and TCF.RefreshCompendiumFaire ~= nil
+    local isCards = cat == "faire"
+    local isBacks = isCards and f.cardSub == "backs" and TCF.RefreshCompendiumSolBacks ~= nil
+    local isFaire = isCards and not isBacks and TCF.RefreshCompendiumFaire ~= nil
+    for _, b in ipairs(subBtns) do
+      b:SetShown(isCards and TCF.RefreshCompendiumSolBacks ~= nil)
+      if b.key == (isBacks and "backs" or "darkmoon") then b:LockHighlight() else b:UnlockHighlight() end
+    end
+    hint:ClearAllPoints(); hint:SetPoint("TOPLEFT", (isCards and TCF.RefreshCompendiumSolBacks) and 272 or 22, -82)
     for _, b in ipairs(slotBtns) do b:SetShown(isCos); b.sel:SetShown(b.key == self.slot) end
     slotName:SetShown(isCos); slotName:SetText(TCF.SLOT_BY_KEY[self.slot].name)
     local useClass = isCos or cat == "effect" or isSets
     classBtn:SetShown(useClass); classBtn:SetText(CLASS_CHOICES[self.classIdx][2])
     hint:SetShown(not isCos)
-    hint:SetWidth(useClass and 320 or 520)
+    hint:SetWidth(useClass and 320 or (isCards and TCF.RefreshCompendiumSolBacks) and 272 or 520)
     hint:SetText(cat == "skin" and "Click a skin you own to wear it. Hover any skin to see how to get it."
       or cat == "tap" and "Click a tap effect you own to use it."
       or cat == "effect" and "Click an effect you own to wear it."
@@ -938,17 +958,24 @@ function TCF:CreateCompendium()
       or isComp and "Every companion cat. Hover for how to get one, click one you own to choose it."
       or isReal and "Each real boss has its own drops: last bosses a set and companion, raid bosses a Raider's Hoard."
       or isFaire and "Sayge's Darkmoon cards. Each shows its chance on your next draw, Sayge's Promise (pity) included."
+      or isBacks and "Card backs from the Casino's Solitaire. Hover one for how to get it, click one you own to use it."
       or "All gear is earned inside TapCat: farm the bosses in Adventure. Pick a zone, then a boss.")
     -- overall progress on cosmetics and skins
     local n, total = TCF:CountOwned()  -- the same numbers as the main window
     overall:SetText(string.format("All cosmetics and skins: %s / %s", commas(n), commas(total)))
-    grid:SetShown(not isGear and not isSets and not isMats and not isComp and not isReal and not isFaire); gearView:SetShown(isGear)
+    grid:SetShown(not isGear and not isSets and not isMats and not isComp and not isReal and not isFaire and not isBacks); gearView:SetShown(isGear)
     if self.faireView then self.faireView:SetShown(isFaire) end
+    if self.solBacksView then self.solBacksView:SetShown(isBacks) end
     if self.compView then self.compView:SetShown(isComp) end
     if self.realView then self.realView:SetShown(isReal) end
     if self.setsView then self.setsView:SetShown(isSets) end
     if self.matsView then self.matsView:SetShown(isMats) end
-    if isFaire then
+    if isBacks then
+      local n = TCF:RefreshCompendiumSolBacks(self, { top = TOP, width = W - 36, passes = passes, collected = collectedText, setPages = setPages })
+      empty:SetText(f.filter == "owned" and "|cff888888No card backs here.|r" or "|cff20ff20You have every card back.|r")
+      empty:ClearAllPoints(); empty:SetPoint("CENTER", self.solBacksView, "CENTER")
+      empty:SetShown(n == 0)
+    elseif isFaire then
       local n = TCF:RefreshCompendiumFaire(self, { top = TOP, width = W - 36, passes = passes, collected = collectedText, setPages = setPages })
       empty:SetText(f.filter == "owned" and "|cff888888No Darkmoon cards yet. Sayge deals them at the Darkmoon Faire.|r"
         or "|cff20ff20You have every Darkmoon card.|r")

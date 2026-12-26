@@ -33,6 +33,20 @@
 - Abilities and Expeditions are inside the Adventure tab now, so there are two tabs fewer. Three buttons at the top of the Adventure tab switch between the fight, Abilities and Expeditions, and your cat keeps fighting while you look at the other two. Everything on those pages works as before, Train all and Solo and Party included. The notices and party invites say where to find Expeditions.
 - The Adventure tab shows how many things are waiting for you: ranks and abilities ready to train, and expeditions home to claim or a party invite to answer. The Abilities and Expeditions buttons show their own count, and the tab's tooltip says which is which. The other tabs sit in two even rows of four: Gear, Adventure, Professions and Appearance on top, Quests, Shop, Casino and Leaderboard below.
 - New chat commands: /tcf abilities and /tcf expeditions open those pages.
+- The Casino has a fourth game: Solitaire (Klondike). Build the four foundations from ace to king, one suit each, by moving cards between seven columns.
+- Click a card to pick it up with the cards on it, then click where it goes, or drag it there. Double-click or right-click a card to send it home. Right-click the felt to send every safe card home. Click the stock to turn cards over.
+- Three modes, each with its own game, so you can switch and come back: Easy (Draw 1, a deal you can always win), Classic (Draw 1, any deal) and Hard (Draw 3, any deal). Undo as often as you like.
+- Hint shows a move that helps. Finish plays every card home for you once all of them are face up.
+- The clock only runs while the table is open. After 90 seconds without a click the table pauses behind a cover until you click. On your first try of the Daily Deal the clock keeps going from your first move until you win.
+- The Daily Deal: one deal a day, the same for everyone, and every one of them can be won. Monday and Tuesday are Easy, Wednesday and Thursday Medium, Friday and Saturday Tricky, and Sunday is Expert (Draw 3). The first win of each day's deal pays 25 TapCoins, and your 5th Daily Deal win in a week (Monday to Sunday) pays 50 more.
+- Solitaire levels: wins give Solitaire XP (Easy 10, Classic 25, Hard 40, and 60 to 110 for the day's Daily Deal). A game you leave with 10 or more cards home still gives 3 XP, up to 10 games a day. Level 50 is the top.
+- 39 card backs to collect: 2 to start with, 14 from Solitaire levels and 23 from goals, like winning in under 90 seconds, 9 wins in a row, or the Daily Deal 7 days in a row. Four showpiece backs shimmer on the table.
+- Table felts in 8 colours and three card fronts (Classic, Big Print and Four Colour, free for everyone). Choose them in the Collection on the Solitaire table, which also has your stats.
+- Your card back shows on Blackjack's cards too. Turn that off in the Collection's Table page.
+- 10 Solitaire achievements (650 TapCoins in all) and four titles: Card Shark, Deck Whisperer, Solitaire Grandmaster and Daily Dealer.
+- Two new realm leaderboard boards: Solitaire level, and today's Daily Deal, fastest first. Only your first try of the day counts there, and a Hint adds 15 seconds and an Undo 5.
+- The Compendium's Darkmoon category is now Cards: Sayge's Darkmoon cards, and every Solitaire card back with how to get it.
+- In the compact window the Solitaire table uses the whole page, with bigger cards and a row of big buttons.
 
 ## For the developer
 - Core.lua, TCF:InitOwned: a cosmetic id that isn't in TCF.ITEMS is no longer removed at login (every reader already looks it up in TCF.ITEMS, and the collection count goes by TCF.ITEM_LIST). Older versions still drop unknown ids, so each cat keeps the ids of the real dungeon set pieces it owns in classData[class].setKeep (filled in at login and when GrantRealDungeonReward gives a piece); a kept id missing from owned is given back quietly at login. The onyxiaclear test boost clears its pieces from setKeep too. "Reset your cats" removes classData, setKeep with it. A set an older version took before setKeep existed comes back from the cat's itemSources records (ItemSources.lua), which no version removes: any real dungeon set piece the cat has a record of goes into setKeep at login. The onyxiaclear boost clears those records for its pieces too.
@@ -57,10 +71,11 @@
 - The merge with feat/welcome-simple: the abilities branch routed the Welcome back card's per-row buttons through `TCF:AwayOpen` (expeditions and party rows to `OpenExpeditions`, abilities to `OpenAbilities`). The 1.9.2 card has one Collect button and no rows to open, so `TCF:AwayOpen` stays gone; the expedition notice keeps the one-button card's `card(..., "home")` count with the abilities branch's "Open Expeditions on the Adventure tab" wording. test_abil_adventure and test_exped_adventure check /tcf abilities and `OpenExpeditions("solo")` / `("party")` where they called `AwayOpen`, and the two-client party check reaches the Party view again by the Adventure tab and the Expeditions button.
 - Adventure merge review: numbers with commas where the merge moved the pages, the fight's stat line (UI_Adventure.lua `short`: 2,458 under 10,000), the expedition list's "rec. power 12,500" and the cats' Power under their icons in the Solo and Party views.
 - Slots wording: the "How it works" line now says "Three of a kind on the middle line wins, any two alike pay 2x, two cats 6x." (it said pairs pay 2x while two cats pay 6x). Still three lines at the layout test's wide font; test_casino pins it.
-- Tests these branches added: test_casino_layout, test_crate_prices, test_glint_speed, test_compendium_place, test_garden_prices, test_sell_junk, test_abil_adventure, test_exped_adventure. Changed: test_casino, test_casino_lucky, test_casino_reveal, test_econ_numbers, test_guildmarks, test_heroic_cache, test_shop, test_herbalism, test_faire_reveal, test_welcome_back, test_adv_layout, test_wincompact, test_winpane, test_ability_ranks, the harness's tab check.
-- Left for a later version: feat/solitaire (still being built).
+- Tests these branches added: test_casino_layout, test_crate_prices, test_glint_speed, test_compendium_place, test_garden_prices, test_sell_junk, test_abil_adventure, test_exped_adventure, test_solitaire, test_solitaire_ui. Changed: test_casino, test_casino_lucky, test_casino_reveal, test_econ_numbers, test_guildmarks, test_heroic_cache, test_shop, test_herbalism, test_faire_reveal, test_welcome_back, test_adv_layout, test_wincompact, test_winpane, test_ability_ranks, test_merge180_review (15 Professions boards, the Solitaire side board's line), test_title_picker (the Solitaire group), the harness's tab and Leaderboard checks.
+- Solitaire (feat/solitaire, merged into hotfix/1.9.2): the Casino's fourth game, Klondike, full and compact (Solitaire.lua, SolitaireDeals.lua, SolitaireBacks.lua, UI_Solitaire.lua, Art/casino/backs and Art/casino/sol_*, tools/make_solitaire_art.py, tools/solitaire_deals.py). Not a bet: it is not in TCF.CASINO_GAMES (no bet limits, veil or bet stats). It adds the Leaderboard's optional ninth L2 field and two Professions boards (Solitaire level, Daily Deal; 15 boards now), the Solitaire title group (after Fishing contest), 10 achievements, the Compendium's Cards category (Darkmoon cards and card backs), TCF.SeededRandom in Core.lua and TestTools boosts in the group "Solitaire". The full notes are below.
+- The merge with fix/slots-text: the Casino's header keeps fix/slots-text's two lines of 534 px from x 346 (lucky play at the end of the bets line, fitText falling back to the shorter texts). The four game buttons (Slots, Blackjack, Death roll, Solitaire) are 80 px wide on an 83 px step (they end at x 338) in the room the three 104 px buttons had; the Solitaire branch had made them 96 on a 100 step and moved the lines to x 414 at 466 px, where the developer's screenshot line no longer fit whole. TCF:CasinoStatsLine(game, bar) is fix/slots-text's (1 to 3, the shortest with big numbers short); Solitaire's own `short` line is gone. On Solitaire the two lines are TCF:SolHeader(fit), fitted the same way: 1 the whole lines, 2 closer together, 3 "Daily Deal: ..." in place of "Today's Daily Deal: ..." and the stats without the mode's name; the streaks and the best streak have commas. The stats tooltip shows Solitaire's whole lines. The compact takeover height (cv:Height 778 for Solitaire, win:PlaceCasino) merged as it was. test_casino_layout covers Solitaire's header (a new player, everyday numbers, the Daily Deal at a streak of 365, the biggest numbers; full and compact) and the four buttons (each name inside its button at the wide font, side by side, before the bar).
 
-The full notes of the four bigger changes follow.
+The full notes of the five bigger changes follow.
 
 ### Lucky Paws slots: more spins win (feat/slots-odds)
 Branch feat/slots-odds (from main 83df507, 1.9.1), merged into hotfix/1.9.2.
@@ -638,3 +653,187 @@ garden; digging up pays the seed's price now).
    a second). The sims count none. At one press a second the garden grows about 1.9 times as fast, so a full garden
    pays about 15% of gathering income while you play; at 3 a second about 30%. Like Pip's hand fishing, playing pays
    more than being away. Left as it is.
+
+### Solitaire in the Casino (feat/solitaire)
+Branch feat/solitaire (from main 83df507, 1.9.1), merged into hotfix/1.9.2.
+
+The Casino's fourth game. A skill game, not a bet: nothing is staked, it pays only small capped amounts, and it
+is not in TCF.CASINO_GAMES (no bet limits, no veil, no bet stats). Its progression is Solitaire levels and a
+collection of card backs, felts and titles. The look is the Casino's own: the cartoon felt and wood, the card
+faces with the cat court cards, card_back.tga (Lucky Paw, also used by the Darkmoon Faire, never repainted).
+
+#### Files
+
+- Solitaire.lua: the rules (TCF.Sol), saved games and replay, Undo, Hint, Finish, levels and XP, stats, the
+  Daily Deal, rewards, unlocks, achievements (added to TCF.ACHIEVEMENTS, counted through TCF:GetStat "sol:..."),
+  TestTools boosts, the Casino's two header lines (TCF:SolHeader(fit), 1 to 3, the longest first).
+- SolitaireDeals.lua: the Daily Deal lists, generated by tools/solitaire_deals.py (build, check, deal).
+- SolitaireBacks.lua: the catalog of backs, felts, fronts and titles, and how each is earned.
+- UI_Solitaire.lua: TCF.UI.CasinoSolitaire(box, win), the Collection panel, the Compendium's card backs page.
+- UI_Casino.lua: the fourth game button (buttons 80 wide on an 83 px step; the two lines stay 534 px from x 346 and
+  are fitted to it, see the merge note above), the shared
+  card TCF.UI.CasinoCard(parent, { sol = true }) with c:SetBack and c:SetFront, the chosen back on blackjack,
+  cv:Height (554, or 778 for Solitaire in the compact window).
+- UI_Window.lua: places the Casino by cv:Height; win:PlaceCasino when the game changes in compact.
+- Leaderboard.lua, UI_Leaderboard.lua: field 9 and the two boards. Titles.lua: the Solitaire title group.
+- Compendium.lua: the Darkmoon category is now Cards, with Darkmoon cards and Card backs.
+- Core.lua: TCF.SeededRandom (the existing Park-Miller generator, exported).
+- Art: Art/casino/backs/*.tga (38 backs and 4 glow layers, 128 x 256, the card is the top 128 x 180),
+  sol_felt, sol_cloth, sol_slot, sol_ring, sol_lock, sol_recycle, sol_suit_* (tools/make_solitaire_art.py).
+- Tests: tools/tests/test_solitaire.py, tools/tests/test_solitaire_ui.py.
+
+#### Rules
+
+- Cards are the blackjack codes 1-52 (TCF.BJCard). A deal: TCF.SeededRandom(seed), a Fisher-Yates shuffle,
+  dealt row by row (column 1 gets 1 card, column 7 gets 7, the last of each face up), 24 in the stock.
+- A move is 3 characters: from, to, count ("S" stock, "W" waste, "1".."7" columns, "A".."D" foundations,
+  "a".."m" 1 to 13). A face-down card left on top of a column turns over by itself.
+- Modes: Easy (Draw 1, a practice seed from 2^30 up that the plain player wins, found at New game in a few
+  tries), Classic (Draw 1, any deal), Hard (Draw 3, any deal). Unlimited passes, free Undo. One saved game
+  per mode plus the Daily Deal's.
+- New game after at least one move is a loss: it ends the win streak (otherwise restarting bad deals would make
+  any streak free).
+- "Games" in goals means Classic or Hard. Easy wins count for First Win and Patience Pays only.
+
+#### Daily Deal
+
+- D = floor(GetServerTime() / 86400), the UTC day. Weekday = (D + 3) % 7 (0 Monday). Everything about the Daily
+  (paid, tries, streak, history) is keyed by D, never by the computer's clock or TCF.FaireNewDay, so the reward
+  and "New deal in 5h 12m" reset together.
+- Tiers: Monday and Tuesday Easy, Wednesday and Thursday Medium, Friday and Saturday Tricky (Draw 1), Sunday
+  Expert (Draw 3). Index = weeks since S.EPOCH (20794, Monday 7 December 2026) times the tier's days a week, plus
+  the slot in the week, % #list. The lists hold a year (105, 105, 105, 53) and then start over. They only ever
+  grow and are never reordered, so every version deals the same deal on the same day.
+- Grading (tools/solitaire_deals.py, solver step limit 60,000): Easy, the plain player wins; Medium, the solver
+  needs fewer than 8,000 steps; Tricky, more; Expert, Draw 3, solvable, and the plain player fails. Daily seeds
+  are below 2^30, practice seeds from 2^30, so no practice game is ever a Daily Deal.
+- The Daily does not deal until Play is pressed. Only try 1 of a day can go on the realm board; Restart is
+  practice. The reward goes to the first win of that D on any try. A Daily started on D and won the next day
+  still counts for D. Each Hint adds 15 seconds and each Undo 5.
+
+#### Progression and rewards
+
+- XP for a win: Easy 10, Classic 25, Hard 40. The Daily's first win: 60, plus 15 (Medium), 30 (Tricky) or 50
+  (Expert), in place of the mode's XP. A Daily won again: 10. A lost game with 10 or more cards home: 3, at most
+  10 a day.
+- Level L to L + 1 costs 40 + 15 x L. Level 50 is the top, 20,335 XP in all. A daily player (about 128 XP a day)
+  reaches level 10 in about a week and 50 in about five months.
+- TapCoins: 25 for the first Daily win of each D, and 50 the first time a deal week (Monday to Sunday by D)
+  reaches 5 Daily wins. At most 225 a week, about 32 a day. Against notes/1.9.0/economy.md's day: a casual
+  player (about 1,490 a playing day) gets about 2.3% from it, a heavy one about 0.9%. A small slice of the
+  roughly 10% kept for everything new.
+- Achievements, once, 650 TapCoins in all: Patience Pays (win any game) 25, Deal of the Day (win a Daily) 25,
+  Nine in a Row (9 game wins in a row) 50, Quick Paws (a game in under 3 minutes) 50, No Take-Backs (Classic or
+  Hard with no Undo or Hint) 50, Three Card Tabby (win Hard) 50, Mrglglgl (Hard going through the stock at most 3
+  times) 100, Card Sharp (100 game wins) 100, Regular at the Table (30 Daily wins) 100, Sunday Best (an Expert
+  Daily) 100.
+- Titles through EarnTitle: Card Shark (level 10), Deck Whisperer (25), Solitaire Grandmaster (50), Daily Dealer
+  (100 Daily wins).
+- No Prize Tickets (the Casino never calls AddTickets).
+
+#### Collection
+
+- 39 card backs: Lucky Paw and Green Baize to start; levels 2, 4, 6, 8, 10, 14, 18, 20, 22, 26, 30, 35, 40 and
+  50; 23 goals (SolitaireBacks.lua has each one's goal and the counter it reads). Golden Tabby, Cosmic Cat,
+  Light of Elune and Emerald Dream are showpieces: a glow layer drifts or pulses over the stock's top card and
+  the preview, through the table's one OnUpdate.
+- Felts (tints of sol_cloth): Casino Green (free), Midnight Blue (5), Darkmoon Purple (15), Orgrimmar Red (25),
+  Moonglade Teal (32), Winterspring Frost (45), Gold Rush (50 Daily wins), Emerald (every Solitaire achievement).
+- Fronts, free: Classic, Big Print, Four Colour.
+- The chosen back shows on blackjack's cards ("Show my card back on Blackjack", on by default).
+- Unlock notice: "New card back: Calico. Choose it in the Casino's Solitaire, under Collection."
+
+#### The realm board
+
+- An optional ninth L2 field, <level>.<wins>.<D>.<secs>.<moves> (wins: Classic and Hard; D, secs and moves 0
+  without a first-try Daily win), always after field 8 (0 when there is no Collector Level), with the existing
+  #fc <= 250 check. Older clients skip it.
+- Boards: "Solitaire level" (ties to more wins) and "Daily Deal" (today's deal, fastest first, then fewer moves,
+  then the earlier record). The side board's "Realm best 2:14 by Mistytail" reads the Daily board.
+- Daily times are kept apart from the player's row, in board.sol[D][key] = { n, s, m, ts, d }, today and yesterday
+  only, pruned on load. The first own record sticks; a relayed one is kept until the player's own comes, so a
+  forged relay can't pin a time on someone for good.
+- The sender and every reader check the same bounds (TCF.Sol.BoardOK): at least 76 moves on Draw 1 or 60 on
+  Draw 3, at least 30 seconds, at least a quarter second a move past the 52 Finish can play, D today or yesterday
+  within SKEW, level at most 50.
+- A saved game is its seed and its moves, played again through the rules on load and after Undo, so a board
+  can't be edited into a win: a move that isn't legal cuts the game back and keeps it off the board. A game a
+  TestTools boost touched never posts.
+- The Daily's first try is timed by the realm's clock from the first move (g.t0): its time is never less than the
+  seconds since then plus 15 a Hint and 5 an Undo, window open or closed, paused or not (Solitaire.lua catchUp).
+  So closing the window to think doesn't help the board. Practice games and the three modes keep the table's
+  clock, which waits while the table is hidden, paused or the Collection is open.
+- Quick Paws and Lightning Paws (and the two goals under them) need both the clock and the seconds since the
+  first move under 3 minutes (or 90 seconds), so the same trick doesn't earn them.
+- One character per account on the board: db.solitaire is the account's, but L2 is sent per character. Only the
+  character that last won a game sends field 9 (s.who), and only the one that won the Daily's first try sends its
+  time (daily.board.who). On the others your numbers stay on your own row (x.solHome: not sent), and the
+  Solitaire boards leave out the account's other characters (db.ui.lbShared), so an alt never shows a second row
+  for your main. Limit: when s.who moves to another character, the old one's row stays in others' boards until
+  it next logs in (its L2 then has no field 9) or ages out.
+- A Daily record whose seed or draw isn't its day's deal (an edited save) plays on but never goes on the board.
+- Honest limits: the seeds ship in the addon, so a solver can pre-solve the Daily, and a changed addon or edited
+  SavedVariables can still lie, as with the rest of the board (g.t and g.t0 can be edited). Killing the WoW
+  process before it saves brings the Daily's first try back, as with all SavedVariables data. The board gives no
+  reward, so a lie only buys a line on it. No reward depends on rank.
+
+#### The table
+
+- Full (the box is 870 x 456): cards 72 x 101, columns 84 apart from x 24, the top row at y 12 (stock, waste,
+  Draw 3 fanned, 4 foundations with faint suits), columns from y 126, face-down 9 and face-up 24 apart, squeezing
+  to 17. The side board at x 628: mode and "?", Easy / Classic / Hard, time and moves, New game / Undo / Hint /
+  Finish, the Daily Deal box, the level bar, the card back and Collection.
+- Compact: the Casino grows to 888 x 778 for Solitaire (inside the compact page with its 2 px margin), the same
+  cards in a layer at 1.5 times, a status line and six big buttons; New game opens a chooser (Easy, Classic,
+  Hard, Daily Deal). A column keeps a readable step up to 10 cards and squeezes, never under 12 units, after.
+- Input: one hit frame over the table hit-tests the piles' rectangles for click, double click (0.35 s), right
+  click and drag (after 5 px). The 52 cards are made once and take no clicks; frame levels follow the board and a
+  dragged run goes on top.
+- One OnUpdate on the table, only while something animates, a drag is held or the clock runs. The clock text is
+  rebuilt only when the whole second changes; a clock frame makes no garbage (tested).
+- The clock starts when the deal animation ends, runs only while the table shows, and stops behind the pause
+  cover after 90 seconds without a click (those seconds still count) and while the Collection is open. The
+  Daily's first try is the exception (above): its pause cover says the clock keeps going.
+- A loss is any game left after a move was ever made (g.moved), so Undo back to the start and New game still
+  counts. Mrglglgl counts every redeal made (g.rd), Undo or not.
+- New game, a mode or the Daily Deal pressed while Finish plays: Finish ends at once and the win shows (it never
+  becomes a loss). A drag cut short by the window closing or the pause cover puts the cards back.
+- Compact: the chooser names the current mode's button "New Classic game" and the Daily's "Restart the Daily
+  Deal" when it is on the table, and shows the Daily Deal box's lines (day and tier, the reward or "Won today",
+  the streak, the realm best and "New deal in"). The button row has a "?" with the rules, and the Daily button
+  the Daily Deal's tooltip. The Collection's tabs and Close are big there too.
+- In the Draw 3 waste fan, a covered card shows its suit under its rank (only its left edge shows).
+  db.solitaire is updated in memory on every move; WoW writes it at logout or reload.
+
+#### TestTools (group "Solitaire")
+
+- "Solitaire: win this game now" (marks the game, which never posts), "one level up", "every card back and
+  felt", "a Daily Deal streak of 6 days". Day reset "solitaire_daily" clears today's paid, won and tries, takes
+  today's win back from the Daily counts (wins, the week, the streak, Tricky or Expert wins, days played, the
+  history and the board record) and starts the day caps over (loss XP, wins of the day). Week reset
+  "solitaire_week" clears this week's Daily wins and lets the weekly 5 pay again.
+
+#### Decisions to confirm with the developer
+
+Still open: 9, 10 and 11. The others are what was built; say if any should change.
+
+1. 25 TapCoins per Daily win plus 50 for 5 Daily wins in a week (the first design had 30 plus 75 every 7th day in
+   a row, at most 285 a week, which punished a missed day).
+2. Plain mode names Easy, Classic and Hard ("Kitten" is already the level 1 title); Daily tiers Easy, Medium,
+   Tricky and Expert.
+3. Vegas scoring cut: a fake-money mode inside a real-money casino, and a bank that goes negative for
+   nearly everyone. Its flavour stays as the Mrglglgl goal.
+4. Only the Daily's first try counts for the board.
+5. Card backs show on blackjack by default, with a toggle.
+6. No reward depends on board rank (no "top time" back or title).
+7. No new Compendium category (the row has no room); the Darkmoon category became Cards with a switch.
+8. No Score: nothing used it. Time and moves only, "Fewest moves" in place of "Best score".
+9. The Daily's first try keeps time from the first move whatever the window does (the review found that closing
+   the window stopped the clock, which made "fastest first" easy to game). The other choice is to keep the
+   table's clock and accept the gap.
+10. Only one character per account shows on the Solitaire boards (the one that last won a game). The other
+   boards still show every character that shares, as before.
+11. Pressing only Hint wins about a third of Easy games, a quarter of Classic and one in twenty Hard ones, so
+   clicking alone can grind XP and, slowly, Card Sharp (100 TapCoins once). Left as is: Hint is part of the
+   game, it costs time, and every TapCoin reward is once or capped per day. A stricter option is to give no XP
+   for a win where most moves came from Hint.

@@ -45,6 +45,15 @@
 --   (1.9.1) an optional eighth field, the Darkmoon Faire's Collector Level: <collector level> (the four deck
 --   levels added up, FaireLevels.lua TCF:FaireCollectorLevel; x.fc). It always comes after a seventh field (zeros
 --   when there are no mine numbers), so a client that reads only seven fields never takes it for the mine.
+--   (1.9.2) an optional ninth field, Solitaire (Solitaire.lua TCF:SolLeaderStats; x.sol):
+--   <level>.<wins>.<D>.<secs>.<moves>: the Solitaire level, Classic and Hard wins, and the first try of a Daily Deal
+--   that was won: its day D (floor(GetServerTime() / 86400)), seconds and moves (0.0.0 without one). It always
+--   comes after an eighth field (0 when there is no Collector Level), so a client that reads only eight fields
+--   never takes it for anything else. Daily Deal times are kept apart from the rest of the player's row: the board
+--   keeps the first time heard from the player for each D, today's and yesterday's only (b.sol, solRecord), so a
+--   later L2 can't better a time. Every reader checks the same bounds as the sender (TCF.Sol.BoardOK). Solitaire
+--   is the account's: only one character sends it (TCF:SolLeaderStats levelHere, dailyHere), and the Solitaire
+--   boards leave out the account's other characters (ownAccount).
 -- A later version may add more numbers to a list or more fields at the end; they are skipped.
 local ADDON, TCF = ...
 local floor, min, max, random = math.floor, math.min, math.max, math.random
@@ -228,12 +237,19 @@ local MINE_N = 2
 -- (1.9.1) x.fc = { Collector Level } (optional): at most the four decks at Level 100 (FaireData.lua)
 local FC_N = 1
 local FC_MAX = (TCF.FAIRE and TCF.FAIRE.DECKS and TCF.FAIRE.LEVEL_MAX) and #TCF.FAIRE.DECKS * TCF.FAIRE.LEVEL_MAX or 400
+-- (1.9.2) x.sol = { Solitaire level, wins, D, seconds, moves } (optional)
+local SOL_N = 5
+local function validSol(l)
+  if not validList(l, SOL_N, TYCOON_MAX) then return false end
+  return l[1] >= 1 and l[1] <= 50
+end
 local function validExtra(x)
   return type(x) == "table" and validList(x.lv, #LB_CLASSES, 200) and validList(x.sk, #LB_SKILLS, 999)
     and type(x.g) == "number" and x.g >= 0 and x.g < MAX_GOLD and x.g == x.g
     and (x.y == nil or validList(x.y, TYCOON_N, TYCOON_MAX))
     and (x.dig == nil or validList(x.dig, MINE_N, TYCOON_MAX))
     and (x.fc == nil or validList(x.fc, FC_N, FC_MAX))
+    and (x.sol == nil or validSol(x.sol))
 end
 TCF.LeaderboardValidExtra = validExtra
 
@@ -265,6 +281,18 @@ local function prune(b, t)
     for i = MAX_REMOVED + 1, rn do b.rm[rlist[i]] = nil end
   end
   if type(b.rmn) ~= "table" then b.rmn = {} end
+  -- (1.9.2) the Daily Deal times: today's and yesterday's days only, every record checked again
+  if type(b.sol) ~= "table" then b.sol = {} end
+  local today = floor(t / 86400)
+  for D, byD in pairs(b.sol) do
+    if type(D) ~= "number" or type(byD) ~= "table" or (t > 0 and (D < today - 1 or D > today + 1)) then b.sol[D] = nil
+    else
+      for k, r in pairs(byD) do
+        if type(k) ~= "string" or type(r) ~= "table" or not validName(r.n) or type(r.s) ~= "number" or type(r.m) ~= "number"
+           or not (TCF.Sol and TCF.Sol.BoardOK(D, r.s, r.m, t > 0 and floor((t + SKEW) / 86400) or D)) then byD[k] = nil end
+      end
+    end
+  end
   for k, nm in pairs(b.rmn) do
     if type(k) ~= "string" or not b.rm[k] or not validName(nm) or keyOf(nm) ~= k then b.rmn[k] = nil end
   end
@@ -289,6 +317,7 @@ local function board(create)
   if type(b.e) ~= "table" then b.e = {} end
   if type(b.rm) ~= "table" then b.rm = {} end
   if type(b.rmn) ~= "table" then b.rmn = {} end
+  if type(b.sol) ~= "table" then b.sol = {} end
   if not pruned[rk] then pruned[rk] = true; prune(b, serverNow()) end
   return b
 end
@@ -342,17 +371,25 @@ local function extraText(e)
   for i = 1, #LB_CLASSES do lv[i] = numStr(x.lv[i]) end
   for i = 1, #LB_SKILLS do sk[i] = numStr(x.sk[i]) end
   local text = "L2;" .. e.n .. ";" .. numStr(e.xts) .. ";" .. table.concat(lv, ".") .. ";" .. bigText(x.g) .. ";" .. table.concat(sk, ".")
-  if x.y or x.dig or x.fc then
+  local sol = x.sol and not x.solHome
+  if x.y or x.dig or x.fc or sol then
     local y = {}
     for i = 1, TYCOON_N do y[i] = x.y and numStr(x.y[i]) or "0" end
     local more = text .. ";" .. table.concat(y, ".")
     -- (1.9.0) the mine's two numbers after the Tycoon ones
-    if x.dig or x.fc then
+    if x.dig or x.fc or sol then
       local mm = more .. ";" .. (x.dig and (numStr(x.dig[1]) .. "." .. numStr(x.dig[2])) or "0.0")
       -- (1.9.1) the Collector Level after the mine's
-      if x.fc then
-        local fc = mm .. ";" .. numStr(x.fc[1])
-        if #fc <= 250 then return fc end
+      if x.fc or sol then
+        local fc = mm .. ";" .. (x.fc and numStr(x.fc[1]) or "0")
+        -- (1.9.2) Solitaire after the Collector Level (not when another character on the account sends it: solHome)
+        if sol then
+          local so = {}
+          for i = 1, SOL_N do so[i] = numStr(x.sol[i]) end
+          local sol = fc .. ";" .. table.concat(so, ".")
+          if #sol <= 250 then return sol end
+        end
+        if x.fc and #fc <= 250 then return fc end
       end
       if x.dig and #mm <= 250 then return mm end
     end
@@ -415,6 +452,23 @@ local function parseExtra(text)
         if ft and #ft <= 120 then
           local v = ft:match("^(%d+)")
           if v and #v <= 9 and tonumber(v) <= FC_MAX then x.fc = { tonumber(v) } end   -- (no one can be past 400)
+        end
+        -- (1.9.2) Solitaire, when the ninth field is ours (after an eighth we could read)
+        if x.fc then
+          local stt, after2 = rest:match("^;[%d%.]+;[%d%.]+;[%d%.]+;([%d%.]+)(.*)$")
+          if after2 and after2 ~= "" and after2:sub(1, 1) ~= ";" then stt = nil end
+          if stt and #stt <= 120 then
+            local so = {}
+            for part in (stt .. "."):gmatch("([^%.]*)%.") do
+              if #so >= SOL_N then break end
+              if not part:find("^%d+$") or #part > 9 then so = nil; break end
+              so[#so + 1] = tonumber(part)
+            end
+            if so and #so == SOL_N and validSol(so) then
+              x.sol = so
+              if x.fc[1] == 0 then x.fc = nil end   -- (a 0 there only holds the place)
+            end
+          end
         end
       end
     end
@@ -508,6 +562,34 @@ local function mergeExtra(b, k, x, xts, t, mine)
   return "updated"
 end
 TCF.LeaderboardMergeExtra = mergeExtra
+
+-- (1.9.2) A Daily Deal time for key k (name: the player's name on the board), from field 9 of an L2: kept for its
+-- day D, today's or yesterday's (by our clock and SKEW). The first time heard from the player sticks: a later L2
+-- (theirs or passed on) can't better it. One passed on by someone else is kept until the player's own comes, so a
+-- made-up relay can't pin a time on a player for good. Every record passes the sender's bounds (TCF.Sol.BoardOK).
+local function solRecord(b, k, name, sol, direct, t)
+  if type(sol) ~= "table" or not TCF.Sol then return nil, "none" end
+  local D, secs, moves = sol[3], sol[4], sol[5]
+  if not D or D == 0 then return nil, "none" end
+  local okNow = TCF.Sol.BoardOK(D, secs, moves, floor((t + SKEW) / 86400)) or TCF.Sol.BoardOK(D, secs, moves, floor((t - SKEW) / 86400))
+  if not okNow then return nil, "bounds" end
+  if type(b.sol) ~= "table" then b.sol = {} end
+  local byD = b.sol[D]
+  if not byD then
+    byD = {}; b.sol[D] = byD
+    for d in pairs(b.sol) do if d < D - 1 then b.sol[d] = nil end end
+  end
+  local cur = byD[k]
+  if cur and (cur.d or not direct) then return nil, "first" end
+  if not cur then
+    local n = 0
+    for _ in pairs(byD) do n = n + 1 end
+    if n >= MAX_ENTRIES then return nil, "full" end
+  end
+  byD[k] = { n = name, s = secs, m = moves, ts = t, d = direct and true or nil }
+  return "added"
+end
+TCF.LeaderboardSolRecord = solRecord
 
 -- a "take me off" for key k at time ts: from the player (R1) or passed on (X1). `name` is kept so
 -- the note can be passed on. Returns true when it changed the board.
@@ -605,7 +687,19 @@ function TCF:LeaderboardOwnExtra()
     local ok, cl = pcall(self.FaireCollectorLevel, self)
     if ok and type(cl) == "number" and cl == cl and cl >= 1 then fc = { max(0, min(TYCOON_MAX, floor(cl))) } end
   end
-  return { lv = lv, g = min(g, MAX_GOLD * 0.99), sk = sk, y = y, dig = m, fc = fc }
+  -- (1.9.2) Solitaire (Solitaire.lua), once a game has been won. The numbers are the account's: only the character
+  -- that last won a game sends them (and only the one that won it sends a Daily Deal time), so the account shows
+  -- once on the realm board. On the others they stay on your own row (solHome: not sent).
+  local sol, solHome
+  if self.SolLeaderStats then
+    local ok, lvl, wins, D, secs, moves, levelHere, dailyHere = pcall(self.SolLeaderStats, self)
+    if ok and type(lvl) == "number" and (lvl > 1 or (tonumber(wins) or 0) > 0 or (tonumber(D) or 0) > 0) then
+      sol = { max(1, min(50, floor(lvl))), max(0, min(TYCOON_MAX, floor(wins or 0))), max(0, floor(D or 0)), max(0, min(TYCOON_MAX, floor(secs or 0))), max(0, min(TYCOON_MAX, floor(moves or 0))) }
+      if sol[3] == 0 or dailyHere == false then sol[3], sol[4], sol[5] = 0, 0, 0 end
+      if levelHere == false then solHome = true end
+    end
+  end
+  return { lv = lv, g = min(g, MAX_GOLD * 0.99), sk = sk, y = y, dig = m, fc = fc, sol = sol, solHome = solHome }
 end
 
 ---------------------------------------------------------------- sending
@@ -656,6 +750,14 @@ local function accountTable(name)
   if type(ui[name]) ~= "table" then ui[name] = {} end
   return ui[name]
 end
+
+-- (1.9.2) the account's other characters (they shared from this account): the Solitaire boards leave them out, as
+-- Solitaire is the account's and your own row already shows it
+local function ownAccount(k)
+  local ui = TCF.db and TCF.db.ui
+  return ui and type(ui.lbShared) == "table" and ui.lbShared[k] and true or false
+end
+TCF.LeaderboardOwnAccount = ownAccount
 
 -- this character's "take me off" still to send (its time), or nil; old ones are dropped
 local function pendingRemoval()
@@ -1091,6 +1193,8 @@ function onAddonInner(prefix, text, chan, sender, chanName)
     if alias and k == alias then k = sk end
     if k ~= sk and b.rm[k] then return end   -- like L1: only the player's own brings them back
     if mergeExtra(b, k, x, ts, st, mine) then dirty = true end
+    -- (1.9.2) a Daily Deal time, for a player on the board (never our own)
+    if x.sol and b.e[k] and k ~= mine and not shadowed(b, k) and solRecord(b, k, b.e[k].n, x.sol, k == sk, st) then dirty = true end
   elseif kind == "R1;" then
     -- the player's own "take me off"
     local ts = parseRemove(text)
@@ -1182,6 +1286,9 @@ local PROF_BOARDS = {
   { "mineblocks", "Blocks dug", "Blocks dug in the mine", "INV_Stone_04", "How many blocks a player's cats have dug in their mine, all cats together." },
   -- (1.9.1) the Darkmoon Faire (FaireLevels.lua): the four deck levels added up
   { "collector", "Collector Level", "Darkmoon Collector Level", "inv_misc_ticket_tarot_maelstrom_01", "A player's Darkmoon Faire Collector Level: the levels of their four Darkmoon decks added up. Professor Paleo raises a deck a level for one Spare of each of its cards." },
+  -- (1.9.2) the Casino's Solitaire (Solitaire.lua): the level (ties to more wins), and today's Daily Deal, fastest first
+  { "sollevel", "Solitaire level", "Solitaire level", "INV_Misc_Ticket_Tarot_Portal", "A player's Solitaire level, from the Casino's Solitaire. Ties go to the player with more Classic and Hard wins." },
+  { "soldaily", "Daily Deal", "Today's Daily Deal", "INV_Misc_Note_01", "Today's Solitaire Daily Deal: each player's first try, fastest first, then fewer moves. A Hint adds 15 seconds and an Undo 5.", asc = true },
 }
 TCF.LB_PROF_BOARDS = PROF_BOARDS
 
@@ -1203,6 +1310,7 @@ local function sectionValue(e, section, sub)
     elseif sub == "minedeep" then v = e.x and e.x.dig and e.x.dig[1]   -- (1.9.0) the mine
     elseif sub == "mineblocks" then v = e.x and e.x.dig and e.x.dig[2]
     elseif sub == "collector" then v = e.x and e.x.fc and e.x.fc[1]   -- (1.9.1) the Faire's Collector Level
+    elseif sub == "sollevel" then v = e.x and e.x.sol and e.x.sol[1]   -- (1.9.2) Solitaire
     else local i = SKILL_INDEX[sub]; v = i and e.x and e.x.sk[i] end
     local low = (sub == "gold" or sub == "renown" or sub == "tycoon" or sub == "minedeep" or sub == "mineblocks" or sub == "collector") and 0 or 1
     if v and (v > low or e.self) then return v end
@@ -1223,19 +1331,23 @@ function TCF:LeaderboardSection(section, sub)
   if section ~= "class" and section ~= "prof" then section = "taps" end
   if section == "taps" and not SORTS[sub] then sub = "taps" end
   if section == "class" and not CLASS_INDEX[sub] then sub = self.db.class end
-  if section == "prof" and sub ~= "gold" and sub ~= "renown" and sub ~= "tycoon" and sub ~= "minedeep" and sub ~= "mineblocks" and sub ~= "collector" and not SKILL_INDEX[sub] then sub = "gold" end
+  if section == "prof" and sub ~= "gold" and sub ~= "renown" and sub ~= "tycoon" and sub ~= "minedeep" and sub ~= "mineblocks" and sub ~= "collector"
+     and sub ~= "sollevel" and sub ~= "soldaily" and not SKILL_INDEX[sub] then sub = "gold" end
   local mine, st = myKey(), serverNow()
+  if section == "prof" and sub == "soldaily" then return self:LeaderboardSolDaily(floor(st / 86400)) end
   local function add(e, isSelf)
     local r = { n = e.n, c = e.c, l = e.l, t = e.t, a = e.a, z = e.z, v = e.v, ts = e.ts, x = e.x, self = isSelf }
     r.val = sectionValue(r, section, sub)
     -- (1.7.17) Tycoons with the same tier: the best Renown first
     if sub == "tycoon" and r.val then r.tie = e.x and e.x.y and e.x.y[2] or 0 end
+    if sub == "sollevel" and r.val then r.tie = e.x and e.x.sol and e.x.sol[2] or 0 end   -- (1.9.2) more wins first
     if r.val then list[#list + 1] = r end
   end
   local b = board(false)
   if b then
     for k, e in pairs(b.e) do
-      if k ~= mine and fresh(e.ts, st) and not shadowed(b, k) then add(e) end   -- 30 days old during a long session: gone at once
+      -- (30 days old during a long session: gone at once. The Solitaire level: not the account's other characters)
+      if k ~= mine and fresh(e.ts, st) and not shadowed(b, k) and not (sub == "sollevel" and ownAccount(k)) then add(e) end
     end
   end
   local own = self:LeaderboardOwnEntry()
@@ -1249,6 +1361,48 @@ function TCF:LeaderboardSection(section, sub)
   end)
   for i, r in ipairs(list) do r.rank = i end
   return list
+end
+
+-- (1.9.2) The Daily Deal board for day D: each player's first-try time (b.sol) and yours, fastest first, then fewer
+-- moves, then whoever was first. Rows: n, c, val (seconds), moves, ts, rank, self.
+function TCF:LeaderboardSolDaily(D)
+  local list = {}
+  if not optedIn() then return list end
+  local mine, st = myKey(), serverNow()
+  local b = board(false)
+  local byD = b and type(b.sol) == "table" and b.sol[D]
+  if byD then
+    for k, r in pairs(byD) do
+      local e = b.e[k]
+      if k ~= mine and e and fresh(e.ts, st) and not shadowed(b, k) and not ownAccount(k) then
+        list[#list + 1] = { n = e.n, c = e.c, l = e.l, t = e.t, v = e.v, ts = r.ts, seen = e.ts, val = r.s, moves = r.m }
+      end
+    end
+  end
+  if self.SolLeaderStats then
+    local ok, _, _, myD, secs, moves = pcall(self.SolLeaderStats, self)
+    local own = self:LeaderboardOwnEntry()
+    if ok and myD == D and secs > 0 and own then
+      list[#list + 1] = { n = own.n, c = own.c, l = own.l, t = own.t, v = own.v, ts = 0, seen = st, val = secs, moves = moves, self = true }
+    end
+  end
+  table.sort(list, function(x, y)
+    if x.val ~= y.val then return x.val < y.val end
+    if x.moves ~= y.moves then return x.moves < y.moves end
+    if x.ts ~= y.ts then return x.ts < y.ts end
+    return x.n < y.n
+  end)
+  for i, r in ipairs(list) do r.rank = i end
+  return list
+end
+
+-- the best Daily Deal time on the realm board for day D ({ s, m, n, short, self }), or nil (or not joined)
+function TCF:SolRealmBest(D)
+  if not optedIn() then return nil end
+  local r = self:LeaderboardSolDaily(D)[1]
+  if not r then return nil end
+  local short = TCF.LeaderboardDisplayName and TCF.LeaderboardDisplayName(r.n) or r.n
+  return { s = r.val, m = r.moves, n = r.n, short = r.self and "you" or short, self = r.self }
 end
 
 -- the Total taps board, ranked by sortKey ("taps", "level", "ach" or "zones")

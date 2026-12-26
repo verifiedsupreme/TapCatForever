@@ -642,9 +642,11 @@ local function SetupLayout(win)
     local sign = cv.sign
     cv:ClearAllPoints(); if sign then sign:ClearAllPoints() end
     if mode == "compact" then
-      -- scaled to fit the width, in the middle of the page area
+      -- scaled to fit the width, in the middle of the page area. (1.9.2) A view can be taller than CASINO_H in
+      -- compact (cv:Height: the Casino's Solitaire is 778, using the room the page has under the others)
       local k = C.CW / CASINO_W
-      local top = -C.PAGE_Y + (PAGE_H * C.S - CASINO_H * k) / 2
+      local H = cv.Height and cv:Height(mode) or CASINO_H
+      local top = -C.PAGE_Y + max(2, (PAGE_H * C.S - H * k) / 2)
       -- (the Casino sits on its page, scaled by C.S already; a takeover is the window's own child)
       cv:SetScale(cv.inWindow and k or k / C.S)
       cv:SetPoint("TOPLEFT", win, "TOPLEFT", C.X / k, -(top + 60 * k) / k)
@@ -660,6 +662,8 @@ local function SetupLayout(win)
     placeTakeover(TCF.casinoView, mode)
     for _, v in ipairs(TCF.TAKEOVERS or {}) do placeTakeover(v, mode) end
   end
+  -- (1.9.2) the Casino again, after its game changed (Solitaire is taller in compact)
+  function win:PlaceCasino() placeTakeover(TCF.casinoView, self.layoutMode or self:LayoutMode()) end
 
   function win:ApplyLayout(keepRight)
     local mode = self:LayoutMode()
