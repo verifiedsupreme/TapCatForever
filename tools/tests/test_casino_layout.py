@@ -3,8 +3,8 @@
 # card's edge, and the stats line at the top running out of its 534 px (its last words wrapped under the game).
 # Their font is wider than the default: here every text is measured at about 1.25x the default widths
 # (0.575 x the font size a letter, every letter as wide as the widest; the screenshot's font measured about
-# 0.51), with the widest numbers (bets up to 40,000 and wins up to 100x on lucky odds), in the full, narrow
-# and compact windows:
+# 0.51), with the widest numbers (bets up to 40,000 and wins up to 100x on lucky odds, and bets in the billions,
+# as a bet can be half your TapCoins), in the full, narrow and compact windows:
 #   - slots: the result line and the line under it fit the column (384 px) and never touch the Lucky Respin
 #     button or its note, Spin, the bet row or the pay table; Spin and the bet row stay 12 px or more inside
 #     the dark card; "One cat" on a 10,000 bet says what comes back (20,000 for the 10,000 bet)
@@ -162,6 +162,9 @@ def check(seed, load_addon):
         { win = 4000000, bet = 40000, mult = 100, kind = "three", symbols = { "cat", "cat", "cat" } },
         { win = 20000, bet = 10000, mult = 2, kind = "onecat", symbols = { "cat", "paw", "fish" } },
         { win = 0, bet = 40000, mult = 0, symbols = { "fish", "paw", "gem" } },
+        -- a bet can be half your TapCoins: bets in the billions
+        { win = 14000001750, bet = 2000000000, mult = 7, kind = "three", symbols = { "yarn", "yarn", "yarn" } },
+        { win = 200000250000, bet = 2000000000, mult = 100, kind = "three", symbols = { "cat", "cat", "cat" } },
       }
       _slotsRuns = 0
       local box = cv.slotsBox
@@ -202,7 +205,7 @@ def check(seed, load_addon):
       T.db.ui.winCompact, T.db.ui.winPaneHidden = nil, nil; T.window:ApplyLayout()
       C.respin = nil; T.db.coins = 80000; C.bet = 40000; cv:Refresh(true)
     """)
-    ck(ev("_slotsRuns") == 45, "slots layouts checked: %d" % ev("_slotsRuns"))
+    ck(ev("_slotsRuns") == 63, "slots layouts checked: %d" % ev("_slotsRuns"))
 
     # the top bar: the screenshot's numbers, then the biggest
     ex(r"""
@@ -288,9 +291,28 @@ def check(seed, load_addon):
           _scan(game .. " (" .. mode .. ")", cv.deathroll)
         end
       end
+      -- games played to the end at a 40,000 bet: the win and loss lines wrap between the cats, clear of the buttons
+      T.db.coins = 2000000; C.bet = 40000
+      T.db.deathRoll.howSeen = { dr = true, rps = true }
+      v:SetGame("dr"); v:SetMode("house"); v:Refresh(true)
+      _drEnds = 0
+      for g = 1, 4 do
+        for step = 1, 40 do
+          v:Action(); for k = 1, 30 do _update(0.1) end; v:Refresh(true)
+          _scan("death roll game " .. g .. ", " .. tostring(v.status.text):sub(1, 60), cv.deathroll)
+          if tostring(v.action.text) == "Play again" then _drEnds = _drEnds + 1; break end
+        end
+      end
+      v:SetGame("rps"); v:Refresh(true)
+      for i = 1, 9 do
+        v:Pick(({ "rock", "paper", "scissors" })[i % 3 + 1]); for k = 1, 40 do _update(0.1) end; v:Refresh(true)
+        _scan("rock paper scissors round " .. i .. ", " .. tostring(v.status.text):sub(1, 60), cv.deathroll)
+      end
       v:SetGame("dr"); v:SetMode("house"); v:Refresh(true)
       cv:SetView("slots")
     """)
+
+    ck(ev("_drEnds") >= 3, "death roll games played to the end: %d" % ev("_drEnds"))
 
     # the Boosts page: the widest results one after another, and Lucky Respin taken away again
     ex(r"""
