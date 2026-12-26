@@ -198,7 +198,11 @@ function TCF.UI.CasinoSolitaire(box, win)
   V.fxFrame = fx
   local trails = {}
   V.trails = trails
+  -- (the banner grows and pulses with SetScale, so it hangs on a 1 px anchor with no offset: it stays centred)
+  local bannerAt = CreateFrame("Frame", nil, box); bannerAt:SetSize(1, 1)
   local banner = CreateFrame("Frame", nil, box); banner:SetSize(440, 80); level(banner, box, 280)
+  banner:SetPoint("CENTER", bannerAt, "CENTER", 0, 0)
+  V.bannerAt = bannerAt
   local bglow = tex(banner, "glow", 500, 130, "BACKGROUND"); bglow:SetPoint("CENTER"); bglow:SetBlendMode("ADD"); bglow:SetVertexColor(1, 0.75, 0.2)
   local bplate = banner:CreateTexture(nil, "BORDER"); bplate:SetPoint("TOPLEFT", 10, 4); bplate:SetPoint("BOTTOMRIGHT", -10, -6)
   bplate:SetColorTexture(0.05, 0.04, 0.08, 0.82)
@@ -1000,7 +1004,7 @@ function TCF.UI.CasinoSolitaire(box, win)
       bn.t = bn.t + e
       local t = bn.t
       local s = t < 0.25 and (0.3 + 0.95 * t / 0.25) or t < 0.4 and (1.25 - (t - 0.25) / 0.15 * 0.25) or (1 + 0.04 * sin(t * 6))
-      if bn.SetScale then bn:SetScale(max(0.05, s)) end
+      if bn.SetScale then bn:SetScale(max(0.05, s) * (bn.base or 1)) end
       if t > 3.6 then bn:SetAlpha(max(0, 1 - (t - 3.6) / 0.5)) end
       if t > 4.1 then bn:Hide(); bn.t = nil end
     end
@@ -1396,7 +1400,8 @@ function TCF.UI.CasinoSolitaire(box, win)
     self.cover:ClearAllPoints(); self.cover:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
     if mode == "full" then self.cover:SetSize(624, FULL_H) else self.cover:SetSize(CW, COMPACT_H - BAR_H) end
     self.coll:SetSize(CW - 16, h - 16)
-    self.banner:ClearAllPoints(); self.banner:SetPoint("CENTER", box, "TOPLEFT", mode == "full" and 312 or CW / 2, -(mode == "full" and 196 or 270))
+    self.bannerAt:ClearAllPoints(); self.bannerAt:SetPoint("CENTER", box, "TOPLEFT", mode == "full" and 312 or CW / 2, -(mode == "full" and 196 or 260))
+    self.banner.base = mode == "compact" and 1.6 or 1
     if mode ~= "compact" then self.chooser:Hide() end
     for _, b in pairs(self.chBtns) do b:SetShown(true) end
     if self.st then self:SkipAnims(); self:Render(0) end
