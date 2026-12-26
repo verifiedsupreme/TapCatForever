@@ -305,7 +305,11 @@ def check(seed, load_addon):
       ck(swirl and near(swirl, 0.75 / 1.24), "the swirl: " .. tostring(swirl))
       -- the guild page's line and its hover
       w.profView = "guild"
+      local hoverH
+      w.profRareHover.SetHeight = function(_, h) hoverH = h end
       refresh()
+      -- the hover covers both lines: the combo's speed it explains sits on the second one
+      ck(hoverH and hoverH >= 28, "the guild hover covers two lines: " .. tostring(hoverH))
       local gl = w.profRareLine and plain(w.profRareLine:GetText()) or ""
       ck(gl:find("Glint combo 20: clicks 24% faster. Best " .. T.Commas(ws.best), 1, true), "the guild line: " .. gl)
       tt = tip(w.profRareHover)

@@ -2399,6 +2399,10 @@ TCF.UI.Builders.professions = function(page, win)
     for _, rf in ipairs(TCF.RARE_FINDS[fam] or {}) do parts[#parts + 1] = string.format("%s |cffa335ee%s|r", rf.name, TCF.Commas(s.mats[rf.key] or 0)) end
     local ws = TCF:WorkshopState()
     gRare:SetText(string.format("Rare finds (clicks by hand only):  %s   |cff999999%s|r", table.concat(parts, "   "), TCF.UI.GlintComboStat(TCF:WorkshopCombo(), TCF:GlintSpeedPct(fam), ws.best or 0)))
+    -- (1.9.3) the hover covers every line: the combo's speed, which the hover explains, sits at the end,
+    -- most often on the second line (two lines where the game can't measure the text)
+    local rh = gRare.GetStringHeight and gRare:GetStringHeight()
+    gRareHover:SetHeight(max(16, (type(rh) == "number" and rh > 0 and rh or 24) + 4))
   end
 
   ------------------------------------------------ refresh
