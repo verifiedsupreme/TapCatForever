@@ -150,6 +150,7 @@ TCF.FAMILIES = {
     craft = "leatherworking", craftName = "Leatherworking", craftIcon = "Trade_LeatherWorking",
     classes = { "ROGUE", "DRUID", "HUNTER", "SHAMAN" },
     spotNoun = "hunting ground", spotNounPlural = "hunting grounds", spotsTitle = "Hunting Grounds",
+    spotsTab = "Beasts",   -- (1.9.2) the view button's label: "Hunting Grounds" ran out of its 86 px button
     verb = "Skin", verbing = "skinning", matNoun = "leather",
     toolNoun = "Skinning Knife", tool = toolTiers("Skinning Knife"),
     hire = "Trapper", hirePlural = "Trappers",
