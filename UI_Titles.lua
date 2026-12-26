@@ -1,4 +1,4 @@
--- TapCatForever: the title picker (1.9.1). The "Change" button by your cat's title in the window (and the title
+-- TapCatForever: the title picker (1.9.1). The pencil (1.9.2; 1.9.1 had a "Change" button) after your cat's title in the window (and the title
 -- itself) opens it: every title, grouped by where it comes from (Titles.lua TCF:TitleCatalog), the earned ones
 -- with a round button to choose, the others greyed with how to earn them. The level title is the first choice
 -- and the default. The choice is the account's (db.titleSel), so every cat shows it.

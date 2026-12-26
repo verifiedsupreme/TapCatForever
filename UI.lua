@@ -41,6 +41,29 @@ local function Button(parent, txt, w, h, onClick)
   return b
 end
 
+-- (1.9.2) the title line in the character column: the pencil's size and its gap after the title,
+-- and the room the title has (the 292 px column, less the pencil and its gap)
+local TITLE_EDIT, TITLE_EDIT_GAP, TITLE_COL = 14, 5, 292
+TCF.UI = TCF.UI or {}
+TCF.UI.TITLE_EDIT, TCF.UI.TITLE_EDIT_GAP, TCF.UI.TITLE_COL = TITLE_EDIT, TITLE_EDIT_GAP, TITLE_COL
+TCF.UI.TITLE_ROOM = TITLE_COL - TITLE_EDIT - TITLE_EDIT_GAP
+-- a long title steps down to the small font only when it would not fit at the normal size: the width
+-- measured in the game (outside it, about 6.5 a letter at the normal size, 5.5 at the small one); in the
+-- small font it goes back up once it would fit at the normal size again (12 to 10: 5/6 of the width)
+function TCF.UI.FitTitleLine(fs, plain)
+  local room = TCF.UI.TITLE_ROOM
+  local w = fs.GetStringWidth and fs:GetStringWidth()
+  w = tonumber(w)
+  if not w or w <= 0 then w = #plain * (fs.small and 5.5 or 6.5) end
+  local small
+  if fs.small then small = w > room * 10 / 12 else small = w > room end
+  if small ~= (fs.small or false) and fs.SetFontObject then
+    fs.small = small
+    fs:SetFontObject(small and "GameFontHighlightSmall" or "GameFontHighlight")
+  end
+  return small
+end
+
 local function Tip(owner, fn)
   owner:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); fn(GameTooltip, self); GameTooltip:Show()
@@ -1022,7 +1045,7 @@ function TCF:CreateWindow()
   end
 
   local lvl = Text(left, "GameFontHighlight", nil, "LEFT"); lvl:SetPoint("TOPLEFT", 12, -362)
-  -- (1.9.1) the title picker (UI_Titles.lua): the Change button after the title, and the title itself, open it
+  -- (1.9.1) the title picker (UI_Titles.lua): the pencil after the title, and the title itself, open it
   -- (1.7.0's click on the title cycled the earned titles, and few players found it)
   local function openTitles() if TCF.OpenTitlePicker then TCF:OpenTitlePicker(); TCF:PlaySound("click") end end
   local function titleTip(tt)
@@ -1034,9 +1057,21 @@ function TCF:CreateWindow()
   titleBtn:SetScript("OnClick", openTitles)
   Tip(titleBtn, titleTip)
   win.titleButton = titleBtn
-  local titleChange = Button(left, "Change", 60, 18, openTitles)
-  titleChange:SetPoint("LEFT", lvl, "RIGHT", 8, 0)
+  -- (1.9.2) a small gold pencil (Art/ui_edit, tools/make_title_edit_art.py) 5 px after the title, in place
+  -- of 1.9.1's 60 px Change button: a little dimmed until the mouse is over it, its click area 3 px
+  -- larger all round, the same tooltip and click
+  local titleChange = CreateFrame("Button", nil, left)
+  titleChange:SetSize(TITLE_EDIT, TITLE_EDIT)
+  titleChange:SetPoint("LEFT", lvl, "RIGHT", TITLE_EDIT_GAP, 0)
+  if titleChange.SetHitRectInsets then titleChange:SetHitRectInsets(-3, -3, -3, -3) end
+  titleChange.icon = titleChange:CreateTexture(nil, "ARTWORK"); titleChange.icon:SetAllPoints()
+  titleChange.icon:SetTexture(ART .. "ui_edit")
+  titleChange.icon:SetAlpha(0.75)
+  titleChange:SetScript("OnClick", openTitles)
   Tip(titleChange, titleTip)
+  local tipIn, tipOut = titleChange:GetScript("OnEnter"), titleChange:GetScript("OnLeave")
+  titleChange:SetScript("OnEnter", function(self) self.icon:SetAlpha(1); tipIn(self) end)
+  titleChange:SetScript("OnLeave", function(self) self.icon:SetAlpha(0.75); tipOut(self) end)
   win.titleChange = titleChange
   local xp = CreateFrame("StatusBar", nil, left)
   xp:SetSize(292, 14); xp:SetPoint("TOPLEFT", 12, -380)
@@ -1702,16 +1737,9 @@ function TCF:CreateWindow()
     bagGlow:SetShown(db.chestGlow and true or false)
     local cd = TCF:CD()
     lvl:SetText(string.format("Level %d  |cffbbbbbb%s|r", cd.level, TCF:GetTitle()))
-    -- (1.9.1) a long title steps down a font size, so the Change button after it stays in the column
-    local plain = string.format("Level %d  %s", cd.level, TCF:GetTitle())
-    local wlv = lvl.GetStringWidth and lvl:GetStringWidth()
-    wlv = tonumber(wlv)
-    if not wlv or wlv <= 0 then wlv = #plain * 6.5 end   -- (no measurement outside the game: about 6.5 a letter)
-    local small = wlv > 222 or (lvl.small and wlv > 185)
-    if small ~= lvl.small and lvl.SetFontObject then
-      lvl.small = small
-      lvl:SetFontObject(small and "GameFontHighlightSmall" or "GameFontHighlight")
-    end
+    -- (1.9.1) a long title steps down a font size, so the pencil after it stays in the column; (1.9.2)
+    -- only when it would not fit at the normal size (the pencil is far smaller than the old button)
+    TCF.UI.FitTitleLine(lvl, string.format("Level %d  %s", cd.level, TCF:GetTitle()))
     local need = TCF.XPForLevel(cd.level)
     xp:SetMinMaxValues(0, need); xp:SetValue(cd.xp)
     if TCF:IsMaxLevel() then xpText:SetText("Max level")   -- the cap: a full bar, no more XP

@@ -17,6 +17,10 @@
 -- first MAX_SLOTS entries and skips codes it doesn't know, still sees all the gear. When a long look
 -- leaves no room, u=, d= and v= are left out of the message (t=, l= and the tag always go).
 -- (1.7.17) q=<Monument tier> (Monument.lua), only when it is above 0 and only while it fits.
+-- (1.8.0) k=<title> (letters and digits, spaces as _), only while it fits. (1.9.2) A dressed cat's look
+-- fills the message and leaves no room for it, so an H1 or U1 that goes out without k= is followed at
+-- once by a small K1;k=<title>,z=<tag> (older versions read only H1 and U1 and skip it); a U1 without
+-- k= keeps the title last heard, and a new title is sent like a new look.
 local ADDON, TCF = ...
 local floor, min, max = math.floor, math.min, math.max
 
@@ -252,7 +256,7 @@ local function statsPart()
   -- (1.8.0) the title your cat shows, letters and digits only (spaces travel as _); older versions skip k=
   local okT, title = pcall(function() return TCF.GetTitle and TCF:GetTitle() end)
   title = okT and type(title) == "string" and title:gsub("[^%w]+", "_"):gsub("^_+", ""):gsub("_+$", ""):sub(1, 40) or ""
-  if title ~= "" then s.title = title:gsub("_", " "); entries = entries .. ",k=" .. title end
+  if title ~= "" then s.title = title:gsub("_", " "); s.wireTitle = title; entries = entries .. ",k=" .. title end
   -- (1.7.17) the Monument tier, after the version (an older reader skips a code it doesn't know)
   local okM, tier = pcall(function() return TCF.MonumentTier and TCF:MonumentTier() or 0 end)
   tier = okM and tonumber(tier) or 0
@@ -300,10 +304,22 @@ function TCF:PartyPayloadParts(class)
   local dye = self.DyePartyCode and self:DyePartyCode(class, MAX_MSG - len - 3)
   if dye then parts[#parts + 1] = "y=" .. dye; len = len + #dye + 3 end
   local lookPart = head .. ";" .. table.concat(parts, ",")
+  -- (1.9.2) the title had no room: it follows in a K1 of its own (send below)
+  local titleIn = false
+  for _, e in ipairs(tail) do if e:find("^k=") then titleIn = true end end
+  stats.titleLeftOut = stats.wireTitle ~= nil and not titleIn or nil
   return lookPart .. (#parts > 0 and "," or "") .. table.concat(tail, ","), lookPart, stats
 end
 -- the message alone (one value, as before 1.6.1)
 function TCF:PartyPayload(class) return (self:PartyPayloadParts(class)) end
+
+-- (1.8.0) a title as it travels (k=, letters and digits with _ for spaces) back to its own spelling when
+-- it is one of ours ("the_Fortune_Teller": "the Fortune-Teller", 1.9.1); nil when it is odd
+local function titleFromWire(v)
+  if type(v) ~= "string" or #v > 40 or not v:find("^[%w_]+$") then return nil end
+  local t = v:gsub("_", " ")
+  return TCF.TitleFromWire and TCF.TitleFromWire(t) or t
+end
 
 -- a look table (as TCF:GetAppearance returns) from a friend's message; nil if malformed
 local function parse(text)
@@ -334,11 +350,7 @@ local function parse(text)
       elseif code == "l" then
         if v == "0" or v == "1" then stats.joined = v == "1" end
       elseif code == "k" then
-        -- (1.9.1) back to its own spelling when it is one of ours ("the Fortune Teller": "the Fortune-Teller")
-        if #v <= 40 and v:find("^[%w_]+$") then
-          local t = v:gsub("_", " ")
-          stats.title = TCF.TitleFromWire and TCF.TitleFromWire(t) or t
-        end
+        stats.title = titleFromWire(v)
       elseif v:find("^%d+$") and #v <= (code == "t" and 15 or 4) then
         stats[STAT_CODES[code]] = tonumber(v)
       end
@@ -384,6 +396,7 @@ TCF.PartyParse = parse
 local function statsChanged(old, new)
   if type(old) ~= "table" or type(new) ~= "table" then return false end
   if new.ach ~= old.ach or new.zones ~= old.zones or new.joined ~= old.joined or new.version ~= old.version or new.monument ~= old.monument then return true end
+  if new.title ~= old.title then return true end
   return math.abs((new.taps or 0) - (old.taps or 0)) >= TAPS_STEP
 end
 
@@ -395,12 +408,22 @@ local function send(kind)
   if not api then return true end
   local text = kind .. ";" .. payload
   rememberSent(text)
-  local ok, res = pcall(api, PREFIX, text, chatType())
   -- 12.x returns a result code (0 = sent); older clients return nothing or a boolean
-  local sent = ok and (res == nil or res == true or res == 0 or
-    (Enum and Enum.SendAddonMessageResult and res == Enum.SendAddonMessageResult.Success))
+  local function went(ok, res)
+    return ok and (res == nil or res == true or res == 0 or
+      (Enum and Enum.SendAddonMessageResult and res == Enum.SendAddonMessageResult.Success)) and true or false
+  end
+  local sent = went(pcall(api, PREFIX, text, chatType()))
   if sent then
     lastSent, lastPayload, lastLook, lastStats = now(), payload, lookPart, stats
+    -- (1.9.2) the title had no room in it: a small K1 with the title and the session tag, at once
+    if stats and stats.titleLeftOut and stats.wireTitle then
+      local k1 = "K1;k=" .. stats.wireTitle .. ",z=" .. tag()
+      rememberSent(k1)
+      -- a K1 the game held back (throttled): the title counts as not sent, so the next look check
+      -- sends the update again within SEND_GAP
+      if not went(pcall(api, PREFIX, k1, chatType())) then stats.title = nil end
+    end
     return true
   end
   -- blocked (combat inside an instance) or throttled: try again later; known cats stay shown
@@ -431,6 +454,16 @@ local function memberList()
 end
 
 function TCF:PartyMembers() return memberList() end
+
+-- (1.9.2) the title a friend's cat shows: the one their message carried, else the level title of their
+-- cat's level (a version before 1.8.0 sends none)
+function TCF.PartyTitle(m)
+  local t = type(m) == "table" and m.title
+  if type(t) == "string" and t ~= "" and not isSecret(t) then return t end
+  local level = type(m) == "table" and tonumber(m.level) or 1
+  local ok, lt = pcall(TCF.GetTitle, TCF, math.max(1, floor(level or 1)))
+  return ok and type(lt) == "string" and lt or ""
+end
 
 function TCF:PartyCount()
   local n = 0
@@ -467,6 +500,18 @@ local function onMessage(prefix, text, channel, sender)
   if isOwnEcho(text) then TCF.LearnSelf(sender); return end
   local name = nameKey(sender)
   if not name or name == myKey() or isMe(sender) then return end   -- never your own cat
+  -- (1.9.2) the title that had no room in their H1 or U1; only for a cat we know
+  if text:sub(1, 3) == "K1;" then
+    local m = known[name]
+    local v = #text <= 80 and text:match("^K1;k=([%w_]+),z=%x+$")
+    local t = v and titleFromWire(v)
+    if m and t then
+      m.title = t
+      refreshRow()
+      if TCF.PartyProfileUpdate then TCF.PartyProfileUpdate(m) end
+    end
+    return
+  end
   local kind, class, level, look, eq, stats = parse(text)
   if not kind then return end
   local m = known[name]
@@ -487,7 +532,9 @@ local function onMessage(prefix, text, channel, sender)
   m.heardAt = now()   -- a duel keeps them present a while after their last message (DeathRoll.lua)
   if stats then
     -- (1.6.1) the friend's stats, for the profile window; a friend on the leaderboard goes on ours
-    m.taps, m.ach, m.zones, m.joined, m.version, m.title = stats.taps, stats.ach, stats.zones, stats.joined, stats.version, stats.title
+    m.taps, m.ach, m.zones, m.joined, m.version = stats.taps, stats.ach, stats.zones, stats.joined, stats.version
+    -- (1.9.2) a message whose title had no room keeps the title we know (its K1 follows)
+    if stats.title then m.title = stats.title end
     m.monument = stats.monument
     if m.joined == true and TCF.LeaderboardFromParty then pcall(TCF.LeaderboardFromParty, m)
     elseif m.joined == false and TCF.LeaderboardLeftFromParty then pcall(TCF.LeaderboardLeftFromParty, m) end
@@ -495,6 +542,7 @@ local function onMessage(prefix, text, channel, sender)
   -- answer a hello, or anyone we hadn't met; request() merges replies to one per SEND_GAP
   if kind == "H1" or isNew then request("U1") end
   refreshRow()
+  if TCF.PartyProfileUpdate then TCF.PartyProfileUpdate(m) end
   if TCF.MarkDirty then TCF:MarkDirty() end
 end
 
@@ -535,6 +583,7 @@ local function tooltip(btn)
   tt:SetOwner(btn, "ANCHOR_TOP")
   local name = (m.name or "?"):gsub("|", "||")
   tt:AddLine(name, 1, 0.82, 0)
+  tt:AddLine((TCF.PartyTitle(m):gsub("|", "||")), 0.73, 0.73, 0.73)   -- (1.9.2) their title
   local cl = TCF.CLASS_BY_KEY[m.class]
   if cl then tt:AddLine(string.format("Level %d %s cat", m.level or 1, cl.name), cl.color[1], cl.color[2], cl.color[3]) end
   if m.fake then tt:AddLine("Test party cat (test mode only)", 0.7, 0.7, 0.7) end
@@ -677,15 +726,21 @@ function TCF:ShowPartyProfile(m)
     if f.SetBackdrop and U then f:SetBackdrop(U.BACKDROP_DIALOG) end
     tinsert(UISpecialFrames, "TapCatForeverPartyProfile")
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", -6, -6)
-    f.title = U.Text(f, "GameFontNormalLarge"); f.title:SetPoint("TOP", 0, -16)
-    f.sub = U.Text(f, "GameFontHighlight"); f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -4)
-    f.titleLine = U.Text(f, "GameFontNormal"); f.titleLine:SetPoint("TOP", f.sub, "BOTTOM", 0, -2)   -- (1.8.0) their title
-    local holder = CreateFrame("Frame", nil, f); holder:SetSize(150, 150); holder:SetPoint("TOPLEFT", 16, -70)
+    -- (1.9.2) the name lines are on a layer above the cat's, so nothing it wears can cover them
+    local names = CreateFrame("Frame", nil, f); names:SetAllPoints(f)
+    if names.SetFrameLevel and f.GetFrameLevel then pcall(names.SetFrameLevel, names, (f:GetFrameLevel() or 1) + 20) end
+    f.names = names
+    f.title = U.Text(names, "GameFontNormalLarge"); f.title:SetPoint("TOP", f, "TOP", 0, -16)
+    f.sub = U.Text(names, "GameFontHighlight"); f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -4)
+    f.titleLine = U.Text(names, "GameFontNormal"); f.titleLine:SetPoint("TOP", f.sub, "BOTTOM", 0, -2)   -- (1.8.0) their title
+    -- (1.9.2) the cat sits 6 px lower than in 1.9.1, so a tall hat stays under the title line (always shown now);
+    -- what hangs under it keeps 6 px clear of the gear row as before (bottom 34, was 40)
+    local holder = CreateFrame("Frame", nil, f); holder:SetSize(150, 150); holder:SetPoint("TOPLEFT", 16, -76)
     f.cat = TCF.CreateCat(holder, 150, { preview = true })
     f.cat.frame:SetPoint("BOTTOM", holder, "BOTTOM", 0, 0)
     -- (1.9.1) a look that reaches past the cat's square is drawn smaller: under the name lines, inside the
     -- box and clear of the text beside it
-    f.cat.onLook = function(c) c:FitIn("Party profile", 150, { top = 6, left = 4, right = 10, bottom = 40 }, "BOTTOM", false) end
+    f.cat.onLook = function(c) c:FitIn("Party profile", 150, { top = 6, left = 4, right = 10, bottom = 34 }, "BOTTOM", false) end
     f.cells = {}
     for i, key in ipairs(PROFILE_SLOTS) do
       local b = U.GearButton(f, 30)
@@ -712,12 +767,17 @@ function TCF:ShowPartyProfile(m)
   end
   local f = profile
   local cl = TCF.CLASS_BY_KEY[m.class]
+  local same = f.member == m
+  f.member = m
   f.class = m.class
   f.title:SetText((m.name or "?"):gsub("|", "||"))
   f.sub:SetText(cl and string.format("|cff%02x%02x%02xLevel %d %s cat|r", cl.color[1] * 255, cl.color[2] * 255, cl.color[3] * 255, m.level or 1, cl.name) or "")
-  -- (1.8.0) the title they show, under their name
-  f.titleLine:SetText(type(m.title) == "string" and ("|cffffd100" .. m.title:gsub("|", "||") .. "|r") or "")
-  if m.look then f.cat:ApplyAppearance(m.look) end
+  -- (1.8.0) the title they show, under their name; (1.9.2) their level title when none came
+  local title = TCF.PartyTitle(m)
+  f.titleLine:SetText(title ~= "" and ("|cffffd100" .. title:gsub("|", "||") .. "|r") or "")
+  -- (1.9.2) an update to the cat shown redraws it only when its look changed
+  if m.look and not (same and f.lookText == m.text and f:IsShown()) then f.cat:ApplyAppearance(m.look) end
+  f.lookText = m.text
   local eq, power, n = m.eq or {}, 0, 0
   for i, key in ipairs(PROFILE_SLOTS) do
     local id = eq[key]
@@ -746,6 +806,10 @@ function TCF:ShowPartyProfile(m)
   if m.fake then lines[#lines + 1] = "|cffaaaaaaTest party cat|r" end
   f.info:SetText(table.concat(lines, "\n"))
   f:Show()
+end
+-- (1.9.2) an open profile follows the cat it shows: a new title, look or stats show at once
+function TCF.PartyProfileUpdate(m)
+  if profile and m and profile.member == m and profile:IsShown() then TCF:ShowPartyProfile(m) end
 end
 
 ---------------------------------------------------------------- test mode
@@ -826,7 +890,8 @@ ev:SetScript("OnUpdate", function(_, elapsed)
     lookAcc = 0
     if lastPayload and inGroup() and not pendingAt then
       local p, lookPart, stats = TCF:PartyPayloadParts()
-      if p and lookPart ~= lastLook then request("U1")
+      -- (1.9.2) a new title goes out like a new look, within SEND_GAP
+      if p and (lookPart ~= lastLook or (lastStats and stats.title ~= lastStats.title)) then request("U1")
       elseif p and statsChanged(lastStats, stats) and now() - lastSent >= STATS_GAP then request("U1") end
     end
     if not row and TCF.hud and (next(known) or #fakes > 0) then refreshRow() end  -- heard before the HUD existed
