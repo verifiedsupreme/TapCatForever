@@ -94,6 +94,32 @@ function TCF.AddGear(id, name, icon, q, ilvl, req, slot, sub, stats, tier, boss,
   end
 end
 
+-- (2.0) RaidData.lua: the raid gear past Naxxramas (tools/make_raid_gear.py). Like TCF.AddGear, but the
+-- items are never "not Classic" (their item levels are past Classic's on purpose), each knows its ladder
+-- step (it.raidStep, Raids.lua), and boss -1 is a tier set piece: it is only ever given by its tier token
+-- (Raids.lua TCF:RaidTokenPiece), so it goes in no loot list.
+function TCF.AddRaidGear(id, name, icon, q, ilvl, req, slot, sub, stats, tier, boss, dc, cls)
+  local it = { id = id, name = name, icon = icon, q = q, ilvl = ilvl, req = req, slot = slot, sub = sub,
+    statStr = stats, tier = tier, boss = boss, dc = dc, cls = cls, raidGear = true }
+  local t = tier > 0 and TCF.TIERS and TCF.TIERS[tier]
+  it.raidStep = t and t.step or nil
+  TCF.GEAR[id] = it
+  TCF.GEAR_LIST[#TCF.GEAR_LIST + 1] = it
+  if boss < 0 then it.tier, it.boss, it.setPiece = 0, 0, true; return it end
+  if tier > 0 and boss > 0 then
+    TCF.BOSS_LOOT[tier] = TCF.BOSS_LOOT[tier] or {}
+    TCF.BOSS_LOOT[tier][boss] = TCF.BOSS_LOOT[tier][boss] or {}
+    table.insert(TCF.BOSS_LOOT[tier][boss], it)
+  end
+  return it
+end
+-- (2.0) a tier set of RaidData.lua, after SetData.lua's (ItemSets.lua indexes them all when it loads)
+function TCF.AddRaidSet(set)
+  TCF.ITEM_SETS = TCF.ITEM_SETS or {}
+  set.raid = true
+  TCF.ITEM_SETS[#TCF.ITEM_SETS + 1] = set
+end
+
 -- CraftData.lua: an item GearData.lua already has becomes crafted gear. It leaves every loot
 -- pool (boss loot, zone loot, world drops) so the only way to get it is to make it.
 local function dropFrom(list, it)

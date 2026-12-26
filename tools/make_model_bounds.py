@@ -37,6 +37,10 @@ def main():
     gear = open(os.path.join(ROOT, "GearData.lua"), encoding="utf-8").read()
     tiers = gear[gear.index("TCF.TIERS"):]
     ids = set(int(d) for d in re.findall(r'\{"[^"]+", (\d+)\}', tiers))
+    # (2.0) the raids past Naxxramas (RaidData.lua, tools/make_raid_gear.py): their bosses and trash
+    raid = os.path.join(ROOT, "RaidData.lua")
+    if os.path.exists(raid):
+        ids |= set(int(d) for d in re.findall(r'\{"[^"]+", (\d+)\}', open(raid, encoding="utf-8").read()))
     # the companion cats: { "key", "name", display id, ... }
     comps = open(os.path.join(ROOT, "Companions.lua"), encoding="utf-8").read()
     ids |= set(int(d) for d in re.findall(r'^  \{ "\w+",\s*"[^"]+",\s*(\d+),', comps, re.M))

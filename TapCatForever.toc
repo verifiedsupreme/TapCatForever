@@ -21,6 +21,7 @@ WorldGearData.lua
 ModelBoundsData.lua
 CraftData.lua
 SetData.lua
+RaidData.lua
 Cat.lua
 VectorData.lua
 CatVector.lua

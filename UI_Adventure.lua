@@ -779,7 +779,8 @@ TCF.UI.Builders.adventure = function(page, win)
       adv.stage % 2 == 0 and ("|cffff8000Boss: " .. t.bosses[adv.stage / 2][1] .. "|r") or "|cffaaaaaaTrash pack|r"))
     if t.key then
       -- hand-drawn cartoon scene for every zone
-      art:SetTexture(TCF.ART_PATH .. "v\\bg_" .. t.key); art:SetTexCoord(0, 1, 0, 1); art:Show()
+      -- ((2.0) a raid's wings share one scene: RaidData.lua names it in the zone's bg field)
+      art:SetTexture(TCF.ART_PATH .. "v\\" .. (t.bg or ("bg_" .. t.key))); art:SetTexCoord(0, 1, 0, 1); art:Show()
     elseif type(t.art) == "string" then
       art:SetTexture("Interface\\AddOns\\TapCatForever\\Art\\" .. t.art, nil, nil, "NEAREST")
       art:SetTexCoord(0, 1, 0, 1); art:Show()
@@ -815,6 +816,17 @@ TCF.UI.Builders.adventure = function(page, win)
         tierLabel:SetText("|cffaaaaaaNext: " .. nt.name .. " (clear this zone's final boss first)|r")
       else
         tierLabel:SetText(string.format("|cffffd100Next: %s (made for level %d, you're %d) >|r", nt.name, nt.min, lvl))
+      end
+    end
+    -- (2.0) the raids past Naxxramas have long names ("Black Temple: Outer Halls"): when the next zone's line
+    -- would run into this zone's name, it says less ("Next: <zone>", then just "Next zone")
+    if nt then
+      local ok, room = pcall(function()
+        return prevTier:GetLeft() - zoneText:GetLeft() - zoneText:GetStringWidth() - 16
+      end)
+      if ok and type(room) == "number" and tierLabel:GetStringWidth() > room then
+        tierLabel:SetText("|cffaaaaaaNext: " .. nt.name .. "|r")
+        if tierLabel:GetStringWidth() > room then tierLabel:SetText("|cffaaaaaaNext zone|r") end
       end
     end
     prevTier:SetEnabled(prevT ~= nil)
