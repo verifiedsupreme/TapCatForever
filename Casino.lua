@@ -412,8 +412,17 @@ function TCF:CasinoShownLuckyLeft()
   return self:CasinoLuckyLeft()
 end
 
--- One line for the stats bar: a game's numbers, or the account totals (game = nil), as the player has seen them
-function TCF:CasinoStatsLine(game)
+-- how much lucky play is left today, as the player has seen it (the end of the stats line; (1.9.3) the Casino's
+-- bar shows it after the bets)
+function TCF:CasinoLuckyBarText()
+  local left = self:CasinoShownLuckyLeft()
+  return left > 0 and string.format("|cff40ff40Lucky play left today: %s|r", TCF.Commas(left)) or "|cffaaaaaaLucky play: back tomorrow|r"
+end
+-- One line for the stats bar: a game's numbers, or the account totals (game = nil), as the player has seen them.
+-- (1.9.3) bar: for the Casino's stats bar, where lucky play is on the line above: 1 the same numbers without
+-- it, 2 closer together, 3 also the big numbers short (125.5K, 4.25M), each for a narrower room (the bar's
+-- tooltip has the whole line)
+function TCF:CasinoStatsLine(game, bar)
   local c = self:CasinoData()
   local s = (game and c[game]) or c.total
   local first = firstVeil()
@@ -421,10 +430,17 @@ function TCF:CasinoStatsLine(game)
   elseif not game and first then s = first.total end
   local C = TCF.Commas
   local net = s.won - s.wagered
-  local left = self:CasinoShownLuckyLeft()
-  local luck = left > 0 and string.format("   |cff40ff40Lucky play left today: %s|r", C(left)) or "   |cffaaaaaaLucky play: back tomorrow|r"
-  return string.format("Played %s   Total bet %s   Paid back %s   Net %s%s|r   Biggest win %s%s",
-    C(s.played), C(s.wagered), C(s.won), net >= 0 and "|cff40ff40+" or "|cffff6060-", C(math.abs(net)), C(s.biggest), luck)
+  local sign = net >= 0 and "|cff40ff40+" or "|cffff6060-"
+  if bar == 3 then
+    C = TCF.CasinoShortBet or C
+    return string.format("Played %s  Total bet %s  Paid back %s  Net %s%s|r  Biggest win %s", TCF.Commas(s.played), C(s.wagered), C(s.won),
+      sign, C(math.abs(net)), C(s.biggest))
+  end
+  local gap = bar == 2 and "  " or "   "
+  local line = string.format("Played %s" .. gap .. "Total bet %s" .. gap .. "Paid back %s" .. gap .. "Net %s%s|r" .. gap .. "Biggest win %s",
+    C(s.played), C(s.wagered), C(s.won), sign, C(math.abs(net)), C(s.biggest))
+  if bar then return line end
+  return line .. "   " .. self:CasinoLuckyBarText()
 end
 
 ---------------------------------------------------------------- slots

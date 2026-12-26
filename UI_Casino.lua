@@ -28,6 +28,25 @@ local function at(r, parent, x, y, point)
   r:ClearAllPoints(); r:SetPoint(point or "CENTER", parent, "TOPLEFT", x, -y)
 end
 local function easeOut(p) return 1 - (1 - p) ^ 3 end
+-- (1.9.3) a line's full width on one line, in the client's own font (GetUnboundedStringWidth where the
+-- client has it); nil where it can't be measured
+local function textWidth(fs)
+  local w = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()
+  if type(w) ~= "number" then w = fs.GetStringWidth and fs:GetStringWidth() end
+  return type(w) == "number" and w or nil
+end
+-- (1.9.3) shows the first of texts (longest first) that fits on one line in room px; the last one when none
+-- does. Each line laid out this way leaves room for a font about a quarter wider than the default
+-- (tools/tests/test_casino_layout.py), and a wider one still gets a shorter text rather than a cut one.
+-- Returns which text it showed.
+local function fitText(fs, room, texts)
+  for i, t in ipairs(texts) do
+    fs:SetText(t)
+    local w = textWidth(fs)
+    if not w or w <= room or i == #texts then return i end
+  end
+end
+TCF.CasinoFitText = fitText
 local function level(f, parent, plus)
   if f.SetFrameLevel and parent.GetFrameLevel then pcall(f.SetFrameLevel, f, (parent:GetFrameLevel() or 1) + plus) end
 end
@@ -129,6 +148,10 @@ local SYM_PLURAL = { cat = "cats", gem = "gems", bell = "bells", coin = "coins",
 local MACHINE_X, MACHINE_Y, MACHINE = 14, 18, 420    -- the machine art (viewBox 420, tools/make_casino_art.py)
 local WIN_X, WIN_Y, WIN_W, WIN_H = 60, 118, 300, 216 -- the reel window inside it
 local ROW = 72                                       -- a reel row
+-- (1.9.3) the bottom of the right column (box coordinates, the dark card ends at x 866 and y 450): the result
+-- line and the line under it take the column's whole width, the Lucky Respin button sits under the cat
+TCF.CASINO_SLOTS_LAYOUT = { resultY = 332, subY = 353, textW = 384, betY = 372, spinX = 712, spinY = 382, spinW = 128,
+  respinX = 670, respinY = 286, respinW = 180 }
 -- reel motion: full speed (rows per second), then a cubic ease-out to the stop, then a small
 -- fixed bounce. Each reel stops at least REEL_GAP after the one to its left; the first one no
 -- sooner than FIRST_STOP. 28 rows a second is about half a row per frame at 60 fps.
@@ -229,7 +252,13 @@ local function SlotsView(box, cv)
   S.burst, S.banner = burst, banner
 
   ------------------------------------------------ right side: title, how it works, pay table, cat, bet, spin
+  -- (1.9.3) the bottom of the column, top to bottom: the pay table's note, the result line and the line
+  -- under it (each the column's whole width), then the bet and Spin. The Lucky Respin button (or its
+  -- note once bought) sits under the cat, beside the pay table's last rows, so a long result never runs
+  -- under it; everything stays 12 px or more inside the dark card. Laid out for a font up to about a
+  -- quarter wider than the default (tools/tests/test_casino_layout.py).
   local RX = 470
+  local L = TCF.CASINO_SLOTS_LAYOUT
   -- a dark card behind the right column, so its text never sits on the busy room art
   local card = tex(box, nil, 408, 444, "BACKGROUND", 2); at(card, box, RX - 12, 6, "TOPLEFT")
   card:SetColorTexture(0.07, 0.05, 0.11, 0.72)
@@ -288,29 +317,35 @@ local function SlotsView(box, cv)
   at(cat.frame, box, 790, 190)
   -- (1.9.1) 16 px from the area's right edge, which cuts: a look reaching further right (an aura, a wide
   -- cape) moves the cat that much to the left, still clear of the pay table (it ends by x 650)
+  -- (1.9.3) the Lucky Respin button (or its note) under it
   cat.onLook = function(c)
     local _, _, cR = c:Overflow(true, true)
     local x = 790 - math.max(0, math.ceil(cR) + 2 - 16)
     at(c.frame, box, x, 190)
-    c:SetRoom("Casino slots", { left = x - 64 - 650 }, { top = 190 - 64, right = CW - x - 64, bottom = CH - 190 - 64 })
+    c:SetRoom("Casino slots", { left = x - 64 - 650, bottom = L.respinY - (190 + 64) }, { top = 190 - 64, right = CW - x - 64, bottom = CH - 190 - 64 })
   end
   S.cat = cat
 
-  local result = U.Text(box, "GameFontNormalLarge", "", "LEFT"); at(result, box, RX, 334, "TOPLEFT"); result:SetWidth(390)
-  S.result = result
-  local bet = TCF.UI.CasinoBetChooser(box, function() cv:Refresh(true) end); at(bet, box, RX, 368, "TOPLEFT")
+  -- the result, and under it what the spin paid back (the pays include the bet)
+  local result = U.Text(box, "GameFontNormalLarge", "", "LEFT"); at(result, box, RX, L.resultY, "TOPLEFT"); result:SetWidth(L.textW)
+  if result.SetWordWrap then result:SetWordWrap(false) end
+  local resultSub = U.Text(box, "GameFontHighlightSmall", "", "LEFT"); at(resultSub, box, RX, L.subY, "TOPLEFT"); resultSub:SetWidth(L.textW)
+  if resultSub.SetWordWrap then resultSub:SetWordWrap(false) end
+  resultSub:SetTextColor(0.85, 0.82, 0.72)
+  S.result, S.resultSub = result, resultSub
+  local bet = TCF.UI.CasinoBetChooser(box, function() cv:Refresh(true) end); at(bet, box, RX, L.betY, "TOPLEFT")
   S.bet = bet
-  local spin = U.Button(box, "Spin", 140, 34, function() S:Spin() end); at(spin, box, RX + 248, 378, "TOPLEFT")
+  local spin = U.Button(box, "Spin", L.spinW, 34, function() S:Spin() end); at(spin, box, L.spinX, L.spinY, "TOPLEFT")
   S.spinBtn = spin
   -- (1.7.12) the Lucky Respin upgrade: a button until it's bought, then a small note
-  local respin = U.Button(box, "", 180, 22, function()
+  local respin = U.Button(box, "", L.respinW, 22, function()
     local ok, why = TCF:BuySlotsRespin()
     if not ok and why then TCF:Notice(why, "why") end
     cv:Refresh(true)
   end)
-  at(respin, box, 640, 330, "TOPLEFT")
+  at(respin, box, L.respinX, L.respinY, "TOPLEFT")
   S.respinBtn = respin
-  local respinNote = U.Text(box, "GameFontHighlightSmall", "", "LEFT"); at(respinNote, box, 640, 334, "TOPLEFT"); respinNote:SetWidth(200)
+  local respinNote = U.Text(box, "GameFontHighlightSmall", "", "LEFT"); at(respinNote, box, L.respinX, L.respinY + 2, "TOPLEFT"); respinNote:SetWidth(L.respinW)
   S.respinNote = respinNote
   U.Tip(respin, function(tt)
     tt:AddLine("Lucky Respin", 1, 0.82, 0)
@@ -365,10 +400,10 @@ local function SlotsView(box, cv)
     local c = TCF:CasinoData()
     local lo, hi = TCF:CasinoLimits()
     if hi < lo then
-      result:SetText("|cffff7070You need at least " .. TCF.CASINO_MIN_COINS .. " TapCoins to play.|r"); return
+      self:ShowResult(nil, "|cffff7070You need at least " .. TCF.CASINO_MIN_COINS .. " TapCoins to play.|r"); return
     end
     local res = TCF:SlotsSpin(TCF:CasinoClampBet(c.bet or lo))
-    if not res then result:SetText("|cffff7070That bet can't be taken right now.|r"); return end
+    if not res then self:ShowResult(nil, "|cffff7070That bet can't be taken right now.|r"); return end
     self.res, self.spinning, self.t, self.stopped = res, true, 0, {}
     self.from, self.to, self.t1, self.stopAt = {}, {}, {}, {}
     -- each reel runs at full speed, eases into its stop and bounces a little; the travel is the
@@ -389,7 +424,7 @@ local function SlotsView(box, cv)
     end
     self.endAt = self.stopAt[3] + REEL_BOUNCE
     glow:Hide()
-    result:SetText("")
+    self:ShowResult(nil, "")
     self.leverT = 0
     if cat.Tap then cat:Tap("R") end
     TCF:PlaySound("click")
@@ -404,10 +439,8 @@ local function SlotsView(box, cv)
     local paid = TCF:CasinoCollect("slots")
     TCF:CasinoUnveil("slots")   -- the stats line and the TapCoins show the spin now, with its result
     local win = res.win
+    self:ShowResult(res)
     if win > 0 then
-      local s1 = res.symbols[1]
-      local what = res.kind == "three" and ("Three " .. SYM_PLURAL[s1]) or res.kind == "twocats" and "Two cats" or "One cat"
-      result:SetText(string.format("|cffffd100%s. You win %s TapCoins|r", what, TCF.Commas(win - res.bet)))
       for r = 1, 3 do if res.kind == "three" or res.symbols[r] == "cat" then self.reels[r].cells[0].bounce = 0 end end
       self.glowT = 0; glow:Show()
       if not quiet then
@@ -426,11 +459,35 @@ local function SlotsView(box, cv)
           TCF:PlaySound("loot")
         end
       end
-    else
-      result:SetText("|cffbbbbbbNo win this time.|r")
     end
     cv:Refresh(true)
     return paid
+  end
+
+  -- (1.9.3) the result line, and under it what a win paid back: "One cat. You win 10,000 TapCoins", then
+  -- "Pays 2x: 20,000 back for your 10,000 bet" (the pays include the bet, so a 2x win on 10,000 hands back
+  -- 20,000). Each takes the shorter of its texts when the longer one doesn't fit (textW). res = nil: text
+  -- alone on the result line (a bet that can't be taken), nothing under it.
+  function S:ShowResult(res, text)
+    local C = TCF.Commas
+    if not res then fitText(result, L.textW, { text or "" }); fitText(resultSub, L.textW, { "" }); return end
+    local win = tonumber(res.win) or 0
+    if win <= 0 then
+      fitText(result, L.textW, { "|cffbbbbbbNo win this time.|r" }); fitText(resultSub, L.textW, { "" })
+      return
+    end
+    local s1 = res.symbols and res.symbols[1]
+    local what = res.kind == "three" and ("Three " .. (SYM_PLURAL[s1] or "of a kind")) or res.kind == "twocats" and "Two cats" or "One cat"
+    fitText(result, L.textW, {
+      string.format("|cffffd100%s. You win %s TapCoins|r", what, C(win - res.bet)),
+      string.format("|cffffd100%s. You win %s|r", what, C(win - res.bet)),
+    })
+    -- on lucky odds the lucky part of the bet pays 10% more than the table
+    local pays = string.format("Pays %dx", res.mult or 0) .. (win > (res.mult or 0) * res.bet and ", more on lucky odds" or "")
+    fitText(resultSub, L.textW, {
+      string.format("%s: %s back for your %s bet", pays, C(win), C(res.bet)),
+      string.format("%s: %s back", pays, C(win)),
+    })
   end
 
   -- Stop (or a click on the reels): every reel lands now, with one click
@@ -561,6 +618,16 @@ local function BlackjackView(box, cv)
   local dealerLabel = U.Text(box, "GameFontHighlight", "Dealer"); at(dealerLabel, box, 396, 22)
   local resultFrame = CreateFrame("Frame", nil, box); resultFrame:SetAllPoints(); level(resultFrame, box, 30)
   local result = U.Text(resultFrame, "GameFontNormalHuge", ""); at(result, box, CW / 2, 206)
+  -- (1.9.3) inside the table: in the big font, or the large one when it doesn't fit (two split hands and a
+  -- tie that goes to you on lucky odds make the longest)
+  local RESULT_W = CW - 40
+  result:SetWidth(RESULT_W); if result.SetWordWrap then result:SetWordWrap(false) end
+  local function setResult(t)
+    if result.SetFontObject then result:SetFontObject("GameFontNormalHuge") end
+    result:SetText(t or "")
+    local w = textWidth(result)
+    if w and w > RESULT_W and result.SetFontObject then result:SetFontObject("GameFontNormalLarge") end
+  end
   B.result = result
   local labels, marks = {}, {}
   for h = 1, 2 do
@@ -589,8 +656,9 @@ local function BlackjackView(box, cv)
   U.Tip(btns.split, function(tt) tt:AddLine("Split", 1, 0.82, 0); tt:AddLine("Split the pair into two hands, each with its own bet (once per hand). Split aces get one card each.", 1, 1, 1, true) end)
   B.deal, B.btns = deal, btns
   local how = U.Text(box, "GameFontHighlightSmall", "|cffffd100How it works:|r get closer to 21 than the dealer without going over. Hover here for the rules.", "LEFT")
-  at(how, box, 300, 428, "TOPLEFT"); how:SetWidth(470)
-  local howHit = CreateFrame("Frame", nil, box); howHit:SetSize(470, 18); at(howHit, box, 300, 424, "TOPLEFT"); howHit:EnableMouse(true)
+  -- (1.9.3) one line to the table's right edge (470 px wrapped it in a wider font, close to the bottom)
+  at(how, box, 300, 428, "TOPLEFT"); how:SetWidth(556)
+  local howHit = CreateFrame("Frame", nil, box); howHit:SetSize(556, 18); at(howHit, box, 300, 424, "TOPLEFT"); howHit:EnableMouse(true)
   U.Tip(howHit, function(tt)
     tt:AddLine("Blackjack", 1, 0.82, 0)
     for _, l in ipairs({
@@ -639,7 +707,7 @@ local function BlackjackView(box, cv)
     self.planned, self.queue, self.cur = {}, {}, nil
     self.split, self.holeUp, self.resultShown, self.shownId = false, false, false, nil
     self.plannedSplit, self.plannedHole, self.plannedResult = false, false, false
-    result:SetText("")
+    setResult("")
   end
 
   local function push(step) table.insert(B.queue, step) end
@@ -742,7 +810,7 @@ local function BlackjackView(box, cv)
     TCF:CasinoUnveil("blackjack")   -- the stats line shows the hand now, with its result
     self.resultShown = true
     local net = (st.pay or 0) - (st.staked or 0)
-    result:SetText(st.text or "")
+    setResult(st.text or "")
     result:Show(); rules:Show()
     if net > 0 then result:SetTextColor(1, 0.85, 0.2) elseif net < 0 then result:SetTextColor(1, 0.55, 0.5) else result:SetTextColor(0.9, 0.9, 0.9) end
     if quiet or net <= 0 then return end
@@ -798,14 +866,14 @@ local function BlackjackView(box, cv)
     if self:Busy() or TCF:BJInPlay() then return end
     local c = TCF:CasinoData()
     local lo, hi = TCF:CasinoLimits()
-    if hi < lo then result:SetText("You need at least " .. TCF.CASINO_MIN_COINS .. " TapCoins to play."); result:SetTextColor(1, 0.55, 0.5); return end
+    if hi < lo then setResult("You need at least " .. TCF.CASINO_MIN_COINS .. " TapCoins to play."); result:SetTextColor(1, 0.55, 0.5); return end
     -- the last hand's win is paid before the next deal
     TCF:CasinoCollect("blackjack")
     banner:Hide(); result:Show(); rules:Show()
     local st = TCF:BJDeal(TCF:CasinoClampBet(c.bet or lo))
-    if not st then result:SetText("That bet can't be taken right now."); result:SetTextColor(1, 0.55, 0.5); return end
+    if not st then setResult("That bet can't be taken right now."); result:SetTextColor(1, 0.55, 0.5); return end
     self:Sync(true)
-    if st.shuffled then result:SetText("A fresh shoe."); result:SetTextColor(0.8, 0.95, 0.85) end
+    if st.shuffled then setResult("A fresh shoe."); result:SetTextColor(0.8, 0.95, 0.85) end
     cv:Refresh(true)
   end
 
@@ -872,7 +940,7 @@ local function BlackjackView(box, cv)
         local old = st and st.phase == "done" and st.collected
         self:Sync(false)
         -- a hand that ended (and was paid) long ago shows its cards without the old result
-        if old then result:SetText("") end
+        if old then setResult("") end
       elseif st and st.phase == "done" and not self.resultShown and not self.plannedResult then
         self:Sync(false)
       end
@@ -947,9 +1015,13 @@ TCF.UI.Builders.casino = function(page, win)
     b:SetPoint("TOPLEFT", 9 + (i - 1) * 108, -5)
     vbtns[v[1]] = b
   end
-  local limits = U.Text(cv, "GameFontHighlightSmall", "", "LEFT"); limits:SetPoint("TOPLEFT", 346, -5); limits:SetWidth(534)
-  local stats = U.Text(cv, "GameFontDisableSmall", "", "LEFT"); stats:SetPoint("TOPLEFT", 346, -19); stats:SetWidth(534)
-  cv.limits, cv.stats = limits, stats
+  -- (1.9.3) two lines of 534 px that never wrap (a wrapped line ran on under the game): the bets and how much
+  -- lucky play is left, then the game's numbers. Each shows a shorter text when its longer one doesn't fit.
+  local BAR_W = 534
+  local limits = U.Text(cv, "GameFontHighlightSmall", "", "LEFT"); limits:SetPoint("TOPLEFT", 346, -5); limits:SetWidth(BAR_W)
+  local stats = U.Text(cv, "GameFontDisableSmall", "", "LEFT"); stats:SetPoint("TOPLEFT", 346, -19); stats:SetWidth(BAR_W)
+  for _, fs in ipairs({ limits, stats }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
+  cv.limits, cv.stats, cv.barW = limits, stats, BAR_W
   local statsHit = CreateFrame("Frame", nil, cv); statsHit:SetSize(534, 28); statsHit:SetPoint("TOPLEFT", 346, -3); statsHit:EnableMouse(true)
   U.Tip(statsHit, function(tt)
     tt:AddLine("Casino stats", 1, 0.82, 0)
@@ -1035,15 +1107,23 @@ TCF.UI.Builders.casino = function(page, win)
   function cv:Refresh(light)
     veilRunning()
     local lo, hi = TCF:CasinoShownLimits()
+    local luck = "   " .. TCF:CasinoLuckyBarText()
     if hi >= lo then
-      limits:SetText(string.format("Bets: %s to %s TapCoins |cff999999(at most half your TapCoins)|r", lo, TCF.Commas(hi)))
+      local range = string.format("Bets: %s to %s TapCoins", lo, TCF.Commas(hi))
+      fitText(limits, BAR_W, {
+        range .. " |cff999999(at most half your TapCoins)|r" .. luck,
+        range .. luck,
+        string.format("Bets: %s to %s", lo, TCF.CasinoShortBet(hi)) .. luck,
+      })
     else
-      limits:SetText("|cffff8080You need at least " .. TCF.CASINO_MIN_COINS .. " TapCoins to play: a bet is at most half your TapCoins.|r")
+      local need = "|cffff8080You need at least " .. TCF.CASINO_MIN_COINS .. " TapCoins to play: a bet is at most half your TapCoins.|r"
+      fitText(limits, BAR_W, { need .. luck, need })
     end
-    -- the Death roll view also plays rock paper scissors: the stats of the game on screen
+    -- the Death roll view also plays rock paper scissors: the stats of the game on screen (lucky play is
+    -- on the line above; the stats' tooltip has everything)
     local key = self.view
     if key == "deathroll" and TCF.DR and TCF.DR.ViewGame then key = TCF.DR.ViewGame() end
-    stats:SetText(TCF:CasinoStatsLine(key))
+    fitText(stats, BAR_W, { TCF:CasinoStatsLine(key, 1), TCF:CasinoStatsLine(key, 2), TCF:CasinoStatsLine(key, 3) })
     if self.view == "slots" then self.slots:Refresh(light)
     elseif self.view == "blackjack" then self.bj:Refresh(light)
     elseif drRefresh then drRefresh(light) end
