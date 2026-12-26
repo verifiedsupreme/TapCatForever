@@ -4,7 +4,8 @@
 # tools/make_gifts.py turns it into GiftsData.lua (hashes only), Gifts.lua gives each prize once at login.
 # Checks:
 #   - the tool: Core.lua's keyHash (the developer's two name hashes), names and realms normalized like the addon
-#     (only A-Z lowered, so an accented name hashes the same in Python and Lua), every kind of bad file refused with
+#     (A-Z and Latin-1's accented capitals lowered byte for byte, NFC, so an accented name hashes the same in Python
+#     and Lua), every kind of bad file refused with
 #     its reason (unknown prize or key, duplicate id, empty name or realm, bad amount, unknown field, a name in the
 #     note, an exclamation mark), the example renders without a name in it, the real file starts empty and
 #     GiftsData.lua is what it makes (the release check), and the example winners are only in the test fixture
@@ -48,7 +49,10 @@ def check_tool():
     ck(M.key_hash("ziggutrip") == 1306739114 and M.key_hash("ziggu") == 282723659, "keyHash matches Core.lua")
     ck(M.char_key("Ziggu Trip", "Moonfang's Rest") == "ziggutrip-moonfangsrest", "name-realm key")
     ck(M.char_key("SIR WHISKERS", "whisker-vale") == "sirwhiskers-whiskervale", "capitals, spaces and hyphens")
-    ck(M.lower_az("\u00c9lodie") == "\u00c9lodie", "only A-Z are lowered (an accent stays)")
+    ck(M.lower_az("\u00c9LODIE \u00d7") == "\u00e9lodie \u00d7", "A-Z and Latin-1's accented capitals are lowered (not the times sign)")
+    ck(M.char_key("\u00e9lodie", "Whisker Vale") == M.char_key("\u00c9lodie", "Whisker Vale") == M.char_key("E\u0301lodie", "whisker vale"),
+       "an accented capital, a small one and a decomposed accent are one name")
+    ck(M.norm_realm("Kel\u2019Thuzad") == M.norm_realm("Kel'Thuzad") == "kelthuzad", "a typographic apostrophe in a realm")
     good = json.load(open(FIXTURE, encoding="utf-8"))
     ck(len(M.validate(good)) == 4, "the example is valid")
     one = dict(good[0])
@@ -64,6 +68,7 @@ def check_tool():
     t = {k: v for k, v in good[1].items()}
     refused([dict(t, key="title_kingofcats")], "unknown title key")
     refused([dict(t, prize="set")], "unknown set key")
+    refused([t, dict(t, id="2027-02-01-again", character="PAWSLEY", realm="whisker-vale")], "already won title_luckypaw")
     refused([dict(one, amount=0)], "coins are a whole number from 1 to 100,000")
     refused([dict(one, amount=100001)], "coins are a whole number from 1 to 100,000")
     refused([dict(one, amount="25000")], "coins are a whole number")
@@ -74,7 +79,17 @@ def check_tool():
     refused([dict(one, note="Paw giveaway \u2014 week 1")], "long dash")
     refused([dict(one, note="Pawsley wins")], "the winner's name is in the id or note")
     refused([dict(one, id="2026-12-27-pawsley")], "the winner's name is in the id or note")
-    refused([dict(one, character="Paws-ley")], "a name has no digits")
+    refused([dict(one, character="Paws-ley")], "a name is only letters")
+    refused([dict(one, character="Pawsley2")], "a name is only letters")
+    refused([dict(one, character="Paws\u200bley")], "a name is only letters")
+    refused([dict(one, date="20261227")], "is not YYYY-MM-DD")
+    refused([dict(one, note="Weekly paw giveaway \U0001f43e")], "emoji")
+    refused([dict(one, note="Weekly paw giveaway.")], "ends with punctuation")
+    refused([dict(one, note="Weekly  paw giveaway")], "two in a row")
+    refused([dict(one, character="Sir Whiskers", note="Sir whiskers wins")], "the winner's name is in the id or note")
+    refused([dict(one, character="Sir Whiskers", note="Go sirwhiskers")], "the winner's name is in the id or note")
+    # a short name inside another word is not the name ("Al" in "Annual raffle")
+    ck(len(M.validate([dict(one, character="Al", note="Annual raffle")])) == 1, "a short name inside a word is fine")
     refused({"winners": []}, "must be a JSON list")
     msg = refused([dict(one, prize="mount"), dict(one, id="x2", character="")], "2 problems")
     ck("winner 1" in msg and "winner 2" in msg, "every problem is listed: " + msg)
@@ -136,6 +151,7 @@ local db = function() return T.db end
 ck(T.GiftHash("ziggutrip") == 1306739114, "Lua keyHash")
 ck(T.GiftHash(T.GiftNormName("\195\137lodie") .. "-" .. T.GiftNormRealm("Whisker Vale")) == _pyAccent, "an accented name hashes the same in Lua and Python")
 ck(T.GiftNormRealm("Moonfang's Rest") == "moonfangsrest" and T.GiftNormName("Sir Whiskers") == "sirwhiskers", "normalized like the tool")
+ck(T.GiftNormName("\195\137LODIE") == "\195\169lodie" and T.GiftNormName("A\195\151B") == "a\195\151b", "Latin-1 accented capitals lowered in Lua too, not the times sign")
 
 -- 1. Pawsley on Whisker Vale: the coins and the Lucky Paw, once, with one notice
 _login("Nobody")   -- (the day's treat and the rest of a first login, so only the gift changes the TapCoins below)
@@ -225,6 +241,11 @@ for _, cl in ipairs(T.CLASSES) do
   ck(have == #def.items and #def.items == 6, "every cat has the six pieces: " .. cl.key .. " " .. have)
 end
 ck(T:GiftNameLine():find("this character is Sir Whiskers on Whisker Vale.", 1, true), "giftname, a two-word name: " .. T:GiftNameLine())
+-- one name only: Sir Whiskers never claims a gift won by a character called Sir
+local idn = T:GiftIdentity()
+ck(#idn == 1 and idn[1] == "sirwhiskers", "one name for a two-word name: " .. table.concat(idn, ","))
+local sirs = { { id = "sir-1", k = T.GiftHash("sir-whiskervale"), n = T.GiftHash("sir"), prize = "coins", amount = 5 } }
+ck(#T:GiftsForMe(sirs) == 0, "Sir Whiskers doesn't get Sir's gift")
 local rec = T:ItemSourceRecord("set_discord_hat", "WARRIOR")
 ck(rec and rec.first and tostring(rec.first[1]):find("TapCat Discord", 1, true), "where the hat came from: " .. tostring(rec and rec.first and rec.first[1]))
 local n2, line2 = _discordNotes()
@@ -244,6 +265,8 @@ _login("Pawsley")
 ck(not next(T.db.giftsGiven or {}), "no gift while the name is hidden")
 T.LearnSelf("Pawsley-WhiskerVale")
 ck(T.db.giftsGiven["2026-12-27-weekly"] and T.db.giftCoins == 25000, "given once the name came back on our own messages")
+local idl = T:GiftIdentity()
+ck(#idl == 1 and idl[1] == "pawsley", "the name on our own messages is the one name: " .. table.concat(idl, ","))
 UnitName = realUnitName
 T.SelfSender, T.SelfBase = nil, nil
 TapCatForeverDB = acct2
@@ -267,6 +290,15 @@ local saved = T.db.classData.DRUID.owned
 T.db.classData.DRUID.owned = {}
 T:SetClass("DRUID")
 ck(plainText(T:HowToGet(hat)[2] or ""):find("(0/6)", 1, true), "a cat without the set: " .. plainText(T:HowToGet(hat)[2] or ""))
+-- Completionist stays in reach: a giveaway piece counts toward a cat's collection only when it has it
+local nD, totD = T:CountOwned("DRUID")
+T.db.classData.DRUID.owned.set_discord_hat = 1
+local nD1, totD1 = T:CountOwned("DRUID")
+ck(totD1 == totD + 1 and nD1 == nD + 1, "giveaway pieces count toward the collection only when owned: " .. totD .. " -> " .. totD1)
+T.db.classData.DRUID.owned.set_discord_hat = nil
+local wantAll = 0
+for _, it in ipairs(T.ITEM_LIST) do if it.giftSet then wantAll = wantAll + 1 end end
+ck(wantAll == 6, "six giveaway pieces")
 T.db.classData.DRUID.owned = saved
 T:SetClass("MAGE")
 -- no chest, shop or Faire ever holds a piece

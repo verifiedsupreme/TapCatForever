@@ -810,6 +810,7 @@ function TCF:CreateCompendium()
       if cat == "cos" then slotOk = it.slot == self.slot else slotOk = it.slot == cat end
       if slotOk and (it.source ~= "retired" or owned[it.id])
         and (owned[it.id] or not (TCF.ItemFromHiddenTier and TCF.ItemFromHiddenTier(it)))   -- (1.9.0) like retired
+        and (owned[it.id] or not it.giftSet)   -- (2.0) a TapCat Discord giveaway piece, as CountOwned
         and (it.source ~= "race" or owned[it.id] or (myRace and myRace.id == it.id))
         and (not useClass or not classKey or (classKey == "ANY" and not it.class) or it.class == classKey) then
         all = all + 1

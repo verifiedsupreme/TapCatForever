@@ -52,13 +52,13 @@ shipped in a release: the addon keeps what it gave by `id`.
 | Field | What to write |
 |---|---|
 | `id` | Unique for every winner, forever: the date and the giveaway, like `2026-12-27-weekly`. Letters, digits, `.`, `_` and `-` only, at most 64. Two winners of one giveaway get two ids (`2026-12-27-weekly-1`, `-2`). Never put the winner's name in it. |
-| `date` | The day the giveaway was drawn, `YYYY-MM-DD`. |
-| `character` | The winner's character name exactly as it shows in game, spaces included for a two-word name (`Sir Whiskers`). Capitals don't matter. No realm here. |
+| `date` | The day the giveaway was drawn, written `YYYY-MM-DD` (`2026-12-27`). |
+| `character` | The winner's character name exactly as it shows in game, accents and the space of a two-word name included (`Sir Whiskers`, `Élodie`). Letters and that one space only. Capitals don't matter. No realm here. |
 | `realm` | The realm exactly as it shows in game (`Whisker Vale`). Spaces, hyphens and apostrophes don't matter. |
 | `prize` | `coins`, `title` or `set`. |
 | `amount` | For `coins` only: a whole number of TapCoins from 1 to 100,000. |
-| `key` | For `title` and `set` only: one of the prize keys below. |
-| `note` | The giveaway's name as players see it on the card: `Weekly paw giveaway`. At most 48 letters, plain and friendly, no exclamation marks, no long dashes, no `|`, `\` or `"`, and not the winner's name. |
+| `key` | For `title` and `set` only: one of the prize keys below. A character gets each title and the set once: don't give the same one to the same character again. |
+| `note` | The giveaway's name as players see it on the card: `Weekly paw giveaway`. At most 48 letters, plain and friendly, no exclamation marks, no long dashes, no emoji, no `|`, `\` or `"`, no full stop or other punctuation at the end (the addon adds one), and not the winner's name. |
 
 Prize keys:
 
@@ -69,8 +69,9 @@ Prize keys:
 | `title` | `title_discordchampion` | The title "Discord Champion" |
 | `set` | `set_discord` | The TapCat Discord Party set (6 animated cosmetic pieces) for all of the winner's cats |
 
-Nothing else is accepted: an unknown field, prize or key, a duplicate id, an empty name or realm, or a
-bad amount stops `tools/make_gifts.py` with a list of every problem, so the release can't ship a broken file.
+Nothing else is accepted: an unknown field, prize or key, a duplicate id, an empty name or realm, a name
+with a digit or symbol, a bad date or a bad amount stops `tools/make_gifts.py` with a list of every problem,
+so the release can't ship a broken file.
 Check your change before you push it:
 
     python3 tools/make_gifts.py --winners giveaways/winners.json --out /tmp/GiftsData.lua

@@ -5,12 +5,13 @@ giveaways/winners.json, which the TapCat Discord bot keeps (giveaways/README.md 
 Every winner is written as two 32-bit hashes, never as a name: k, the hash of "name-realm" (the name in
 lower case without spaces, "-", the realm in lower case without spaces, hyphens or apostrophes) and n, the
 hash of the name alone (the addon uses it only while the game won't tell it the character's realm).
-The hash is Core.lua's keyHash (djb2: x = x * 33 + byte, mod 2^32, from 5381) over the UTF-8 bytes, and
-only the letters A-Z are lowered, as the addon does (Gifts.lua).
+The hash is Core.lua's keyHash (djb2: x = x * 33 + byte, mod 2^32, from 5381) over the UTF-8 bytes (NFC),
+and only A-Z and Latin-1's accented capitals are lowered, as the addon does (Gifts.lua).
 
 The file is checked first and the tool stops with every problem it found: a missing or unknown field, an
-empty name or realm, a duplicate id, an unknown prize or prize key, TapCoins outside 1 to 100,000, a note
-with an exclamation mark or a name in it.
+empty name or realm, a name with anything but letters and one space, a duplicate id, a date not written
+YYYY-MM-DD, an unknown prize or prize key, TapCoins outside 1 to 100,000, a note with an exclamation mark, a
+long dash, an emoji, punctuation at its end or the winner's name in it.
 
 usage:
   python3 tools/make_gifts.py                 check giveaways/winners.json, write GiftsData.lua
@@ -18,7 +19,7 @@ usage:
   python3 tools/make_gifts.py --winners F --out G   another winners file and output (the tests use these)
 Run with every release, next to tools/make_news.py and tools/make_patch_notes.py.
 """
-import argparse, datetime, json, os, re, sys
+import argparse, datetime, json, os, re, sys, unicodedata
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 WINNERS = os.path.join(ROOT, "giveaways", "winners.json")
@@ -47,16 +48,32 @@ def key_hash(s):
 
 
 def lower_az(s):
-    """only A-Z lowered, as Lua's %u does in the game (a name with an accent hashes the same in both)"""
-    return "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in s)
+    """lower case as the addon does it (Gifts.lua lowerAZ), whatever the locale: A-Z, and Latin-1's accented
+    capitals (U+00C0 to U+00DE, not the times sign U+00D7), so "\u00c9lodie" and "\u00e9lodie" hash the same"""
+    out = []
+    for c in s:
+        o = ord(c)
+        if 65 <= o <= 90 or (0xC0 <= o <= 0xDE and o != 0xD7):
+            c = chr(o + 32)
+        out.append(c)
+    return "".join(out)
+
+
+def nfc(s):
+    """the game writes names composed (NFC): a name typed or pasted decomposed hashes the same"""
+    return unicodedata.normalize("NFC", s)
+
+
+# typographic apostrophes a realm can be pasted with ("Kel\u2019Thuzad"); the game only uses "'"
+REALM_DROP = re.compile("[\\s\\-'\u2018\u2019\u02bc`\u00b4]")
 
 
 def norm_name(name):
-    return lower_az(re.sub(r"\s", "", name))
+    return lower_az(re.sub(r"\s", "", nfc(name)))
 
 
 def norm_realm(realm):
-    return lower_az(re.sub(r"[\s\-']", "", realm))
+    return lower_az(REALM_DROP.sub("", nfc(realm)))
 
 
 def char_key(name, realm):
@@ -68,7 +85,26 @@ def plain_text_problem(s):
     if "\u2014" in s or "\u2013" in s: return "has a long dash"
     if "|" in s or "\\" in s or '"' in s: return 'has a |, \\ or " in it'
     if any(ord(c) < 32 for c in s): return "has a line break or control character"
+    # the game's font has no emoji or symbols: they would show as boxes
+    if any(ord(c) > 0xFFFF or unicodedata.category(c) in ("So", "Sk", "Cf", "Co", "Cs", "Cn") for c in s):
+        return "has an emoji, symbol or invisible character (the game can't show it)"
+    if s.rstrip()[-1:] in (".", ",", ":", ";", "?"): return "ends with punctuation (the addon puts a full stop after it)"
+    if s != s.strip() or "  " in s: return "has spaces at its ends or two in a row"
     return None
+
+
+def letter_runs(s):
+    return [lower_az(t) for t in re.findall(r"[^\W\d_]+", nfc(s))]
+
+
+def name_in(name, text):
+    """the winner's name (or a two-word name's words in a row) as whole words in text"""
+    want = letter_runs(name)
+    if not want: return False
+    toks = letter_runs(text)
+    joined = "".join(want)
+    if joined in toks: return True
+    return any(toks[i:i + len(want)] == want for i in range(len(toks)))
 
 
 def validate(entries):
@@ -76,7 +112,7 @@ def validate(entries):
     probs = []
     if not isinstance(entries, list):
         raise WinnersError("winners.json must be a JSON list of winners (got %s)" % type(entries).__name__)
-    seen = {}
+    seen, won = {}, {}
     out = []
     for i, e in enumerate(entries):
         where = "winner %d" % (i + 1)
@@ -99,22 +135,22 @@ def validate(entries):
             bad.append("duplicate id %r (also winner %d)" % (gid, seen[gid]))
         seen.setdefault(gid, i + 1)
         try:
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", e["date"]): raise ValueError
             datetime.date.fromisoformat(e["date"])
         except ValueError:
             bad.append("date %r is not YYYY-MM-DD" % e["date"])
         if name != name.strip() or "  " in name:
             bad.append("character %r has spaces at its ends or two in a row" % name)
-        if re.search(r"[-\d|\\\"]", name) or any(ord(c) < 32 for c in name):
-            bad.append("character %r: a name has no digits, '-' or symbols (write the realm in realm)" % name)
+        if any(not (c == " " or unicodedata.category(c).startswith("L")) for c in nfc(name)):
+            bad.append("character %r: a name is only letters (and one space in a two-word name); write the realm in realm" % name)
         if len(name) > 40:
             bad.append("character %r is too long" % name)
-        if not norm_realm(realm) or len(realm) > 64 or any(ord(c) < 32 for c in realm):
+        if not norm_realm(realm) or len(realm) > 64 or any(ord(c) < 32 or unicodedata.category(c) in ("Cf", "Co", "Cs", "Cn") for c in realm):
             bad.append("realm %r is not a realm name" % realm)
         p = plain_text_problem(note)
         if p: bad.append("note %r %s" % (note, p))
         if len(note) > 48: bad.append("note %r is longer than 48 letters" % note)
-        nk = norm_name(name)
-        if nk and (nk in norm_name(note) or nk in norm_name(gid)):
+        if name_in(name, note) or name_in(name, gid):
             bad.append("the winner's name is in the id or note (they are shown in the addon)")
         prize = e["prize"]
         if prize == "coins":
@@ -129,6 +165,12 @@ def validate(entries):
                 bad.append("unknown %s key %r (use %s)" % (prize, k, ", ".join(sorted(PRIZE_KEYS[prize]))))
         else:
             bad.append("unknown prize %r (use coins, title or set)" % prize)
+        if prize in PRIZE_KEYS and not bad:
+            # a title or set is given once: the same character winning it again would get nothing
+            pk = (char_key(name, realm), e["key"])
+            if pk in won:
+                bad.append("this character already won %s (winner %d): give another prize" % (e["key"], won[pk]))
+            won.setdefault(pk, i + 1)
         if bad:
             probs.append("%s: %s" % (where, "; ".join(bad))); continue
         out.append(e)

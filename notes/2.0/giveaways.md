@@ -10,8 +10,9 @@ Yes. The addon has no internet, so a prize is honored in the next patch, automat
    character name and realm and whether they may be listed publicly, and adds one line to
    `giveaways/winners.json` on a branch it pushes (format and rules: `giveaways/README.md`).
 2. **The release** merges that branch and runs `python3 tools/make_gifts.py`. It checks the file and fails loudly
-   on anything wrong (an unknown prize or key, a duplicate id, an empty name or realm, TapCoins outside 1 to
-   100,000, an unknown field, a note with an exclamation mark or the winner's name in it), then writes
+   on anything wrong (an unknown prize or key, a duplicate id, an empty name or realm, a name with anything but
+   letters and one space, a date not written YYYY-MM-DD, TapCoins outside 1 to 100,000, an unknown field, a note
+   with an exclamation mark, a long dash, an emoji, punctuation at its end or the winner's name in it), then writes
    `GiftsData.lua` with hashes only. The release workflow runs `make_gifts.py --check` and stops if
    `GiftsData.lua` is out of date, and `tools/tests/test_gifts.py` checks the same.
 3. **The addon** (`Gifts.lua`) gives each prize once, the first time that character logs in with the new version.
@@ -40,6 +41,9 @@ Yes. The addon has no internet, so a prize is honored in the next patch, automat
   inside the animation budget (32 power-of-two TGAs: 26 drawings and 6 small fallbacks for the old pixel cat). It is only ever given by a giveaway: no Adventure boss, chest, shop or Faire
   holds it. The Compendium says "Win a TapCat Discord giveaway" (`CosmeticSets.lua`), the Item Sets list tags it
   "Giveaway" / "Discord" (`ItemSets.lua`), and setlib passes `gift = true` through.
+  Like a hidden tier's skins, its pieces count toward a cat's collection only once that cat has them (Core.lua
+  `CountOwned`, the Compendium's item list), so Completionist ("Own every cosmetic on one cat") stays in reach
+  for players who never win a giveaway.
 
 ## What the player sees
 
@@ -58,12 +62,16 @@ Yes. The addon has no internet, so a prize is honored in the next patch, automat
 
 - `GiftsData.lua` holds, per winner, `k` = keyHash("name-realm") and `n` = keyHash("name"): the name in lower case
   with its spaces removed, the realm in lower case without spaces, hyphens or apostrophes. keyHash is Core.lua's
-  32-bit djb2 (the developer check uses the same). Only A-Z are lowered on both sides, so a name with an accent
-  hashes the same in Python and in the game. No name is written into the addon.
-- The addon reads the realm from GetNormalizedRealmName, GetRealmName and the realm on our own messages, and the
-  name from UnitName, UnitFullName (WoW: Forever gives the first word of a two-word name in UnitName and the
-  second where the realm goes) and the name the game puts on our own messages (Party.lua `TCF.LearnSelf`; it
-  checks again when that comes in, and 20 and 90 seconds after login).
+  32-bit djb2 (the developer check uses the same). Both sides lower A-Z and Latin-1's accented capitals byte for
+  byte (not with the locale's own rules), so "Élodie", "élodie" and "ÉLODIE" are one name in Python and in the
+  game; the tool also composes a decomposed accent (NFC) and drops typographic apostrophes from a
+  realm ("Kel’Thuzad"). No name is written into the addon.
+- The addon reads the realm from GetNormalizedRealmName, GetRealmName and the realm on our own messages. It
+  matches by exactly one name: the name the game puts on our own messages when it has come in (Party.lua
+  `TCF.LearnSelf`; it checks again then, and 20 and 90 seconds after login), else UnitName, joined with the second
+  part UnitFullName gives when that isn't a realm (WoW: Forever gives the first word of a two-word name in
+  UnitName and the second where the realm goes). One name, so "Sir Whiskers" can never also take the gift of a
+  character called Sir.
 - With a realm, only `k` counts: the same name on another realm gets nothing. **When the game won't tell the
   addon any realm** (WoW: Forever can answer ""), it falls back to `n`, the name alone; then a character with
   the same name on another realm could get that gift too. That is the price of working at all on such a client.

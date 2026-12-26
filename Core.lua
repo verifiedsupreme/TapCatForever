@@ -1950,7 +1950,9 @@ function TCF:CountOwned(class)
   local myRace = self:RaceItemForPlayer()
   for _, it in ipairs(TCF.ITEM_LIST) do
     -- (1.9.0) one only a hidden Adventure tier gives counts only when this cat has it (TCF.ItemFromHiddenTier)
-    if it.source ~= "retired" and not (TCF.ItemFromHiddenTier and TCF.ItemFromHiddenTier(it) and not mine[it.id]) then
+    -- (2.0) and so does a TapCat Discord giveaway piece (Gifts.lua), so Completionist stays in reach for everyone
+    if it.source ~= "retired" and not (TCF.ItemFromHiddenTier and TCF.ItemFromHiddenTier(it) and not mine[it.id])
+      and not (it.giftSet and not mine[it.id]) then
       local owned = mine[it.id]
       if it.source ~= "race" or owned or (myRace and myRace.id == it.id) then
         total = total + 1

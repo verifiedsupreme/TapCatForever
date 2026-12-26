@@ -6,8 +6,8 @@
 -- TCF.GIFTS = { { id, k, n, prize, amount or key, note }, ... }
 --   id      the giveaway's own id ("2026-12-27-weekly"), unique: what "given" is kept by
 --   k       keyHash of the winner's "name-realm": the name in lower case without spaces, "-", the realm in
---           lower case without spaces, hyphens or apostrophes (only the letters A-Z are lowered, so a name
---           with an accent hashes the same here and in the tool)
+--           lower case without spaces, hyphens or apostrophes (A-Z and Latin-1's accented capitals are
+--           lowered, byte for byte the same here and in the tool)
 --   n       keyHash of the name alone, used only while the game won't tell this character's realm
 --   prize   "coins" (amount, at most TCF.GIFT_MAX_COINS), "title" (key, TCF.GIFT_TITLES) or "set" (key, TCF.GIFT_SETS)
 --   note    the giveaway's name, shown to the player ("Weekly paw giveaway")
@@ -45,10 +45,19 @@ TCF.GiftHash = keyHash
 
 local function isSecret(v) return TCF.IsSecret and TCF.IsSecret(v) end
 local function plain(v) return type(v) == "string" and v ~= "" and not isSecret(v) end
--- only A-Z lowered (string.lower can depend on the locale; make_gifts.py does the same)
-local function lowerAZ(s) return (s:gsub("%u", function(c) return string.char(c:byte() + 32) end)) end
-local function normName(n) return lowerAZ((n:gsub("%s", ""))) end
-local function normRealm(r) return lowerAZ((r:gsub("[%s%-']", ""))) end
+-- lower case the same way as make_gifts.py, whatever the client's locale: A-Z, and the accented capitals of
+-- Latin-1 (UTF-8 C3 80 to C3 9E, not the times sign C3 97), so "\195\137lodie" and "\195\169lodie" match.
+-- Explicit byte classes, not %u or %s: those follow the C locale, which could take a byte out of a UTF-8 letter.
+local function lowerAZ(s)
+  s = s:gsub("[A-Z]", function(c) return string.char(c:byte() + 32) end)
+  return (s:gsub("\195([\128-\158])", function(c)
+    local b = c:byte()
+    if b == 151 then return nil end
+    return "\195" .. string.char(b + 32)
+  end))
+end
+local function normName(n) return lowerAZ((n:gsub("[ \t\r\n]", ""))) end
+local function normRealm(r) return lowerAZ((r:gsub("[ \t\r\n%-']", ""))) end
 TCF.GiftNormName, TCF.GiftNormRealm = normName, normRealm
 
 local function commas(n) return TCF.Commas and TCF.Commas(n) or tostring(n) end
@@ -73,22 +82,21 @@ function TCF:GiftIdentity()
 
   local names, nseen = {}, {}
   local function addName(n)
-    if not plain(n) or #n > 64 or n:find("[%-%c|]") then return end
+    if not plain(n) or #n > 64 or n:find("[%-|\1-\31\127]") then return end
     local k = normName(n)
     if k ~= "" and not nseen[k] then nseen[k] = true; names[#names + 1] = k end
   end
-  local own = TCF.SelfName and TCF.SelfName()
-  if plain(own) and own:find("%s") then
-    -- the whole two-word name, as the game puts it on our messages
-    addName(own)
+  -- One name only, so a two-word name can never also claim the gift of a character called by its first word
+  -- ("Sir Whiskers" never gets Sir's). The name the game puts on our own messages is certain: it wins.
+  if plain(ss) then
+    addName(TCF.SelfName and TCF.SelfName())
   else
     local u = UnitName and UnitName("player")
     -- WoW: Forever gives UnitName the first word of a two-word name, and UnitFullName the second word where
     -- the realm goes: a second part that isn't a realm the game told us is the rest of the name
     local ok, a, b = pcall(function() if UnitFullName then return UnitFullName("player") end end)
-    if ok and plain(a) and plain(b) and plain(u) and a == u and not rseen[normRealm(b)] then addName(a .. b)
+    if ok and plain(a) and plain(b) and plain(u) and a == u and not u:find(" ", 1, true) and not rseen[normRealm(b)] then addName(a .. b)
     else addName(u) end
-    addName(own)
   end
   return names, realms
 end
@@ -506,8 +514,10 @@ function TCF:GiftCardWait()
       t = t + e
       if t < 0.25 then return end
       t = 0
+      local win = TCF.window
+      -- the window is closed: stop until it opens again (its watcher starts this again)
+      if not (win and win:IsShown()) then if win and win.giftWatch then w:Hide() end; return end
       if #cardGifts(TCF) == 0 then w:Hide(); return end
-      if not (TCF.window and TCF.window:IsShown()) then return end
       if TCF:ShowGiftCard() then w:Hide() end
     end)
     TCF.giftWaiter = waiter   -- (the test harness drives it)
@@ -592,13 +602,18 @@ function TCF:GiftNameLine()
   end
   local ss = TCF.SelfSender
   if not realm and plain(ss) then realm = ss:match("^[^%-]+%-(.+)$") end
-  local own = TCF.SelfName and TCF.SelfName()
-  local name = plain(own) and own:find("%s") and own or nil
-  if not name then
+  -- (the same one name GiftIdentity matches by)
+  local name
+  if plain(ss) then
+    local own = TCF.SelfName and TCF.SelfName()
+    if plain(own) then name = own end
+  else
     local u = UnitName and UnitName("player")
     local ok, a, b = pcall(function() if UnitFullName then return UnitFullName("player") end end)
-    if ok and plain(a) and plain(b) and plain(u) and a == u and not (realm and normRealm(b) == normRealm(realm)) then name = a .. " " .. b
-    elseif plain(own) then name = own
+    local _, realms = self:GiftIdentity()
+    local isRealm = false
+    for _, r in ipairs(realms) do if plain(b) and normRealm(b) == r then isRealm = true end end
+    if ok and plain(a) and plain(b) and plain(u) and a == u and not u:find(" ", 1, true) and not isRealm then name = a .. " " .. b
     elseif plain(u) then name = u end
   end
   if not name then return "Your character's name can't be read yet. Try again in a moment." end
