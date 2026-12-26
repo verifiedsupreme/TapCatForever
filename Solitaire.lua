@@ -504,6 +504,7 @@ end
 -- where a double-click (or right-click) sends the cards from pile a (n of them): home, else the best column
 -- (one that has cards, then an empty one for a king). nil when they can go nowhere.
 function S.SendTo(st, a, n)
+  if a >= 11 and a <= 14 then return nil end   -- (a card at home stays there)
   local card = moving(st, a, n)
   if not card then return nil end
   if n == 1 and (a <= 7 or a == WASTE) then
@@ -614,6 +615,11 @@ local function validRecord(g)
   g.t = num(g.t, 0, 1e7)
   g.undo, g.hint, g.fin = int(g.undo, 0, 1e6), int(g.hint, 0, 1e6), int(g.fin, 0, S.MAX_MOVES)
   g.boardTry = g.boardTry == true or nil
+  -- moved: a move was ever made (Undo back to none still leaves a loss behind); t0: the server time the clock
+  -- counts from since the first move; rd: times the waste went back to the stock, Undo or not
+  g.moved = (g.moved == true or #g.mv > 0) or nil
+  if g.t0 ~= nil then g.t0 = tonumber(g.t0) and num(g.t0, 0, 4e9) or nil end
+  g.rd = int(g.rd, 0, 1e6)
   g.boost, g.void, g.won, g.started = g.boost == true or nil, g.void == true or nil, g.won == true or nil, g.started == true or nil
   if g.D ~= nil then g.D = int(g.D, 0, 1e7) end
   return g
@@ -637,6 +643,12 @@ function TCF:SolData()
   s.games = tbl(s.games)
   for k, g in pairs(s.games) do
     if not (S.MODES[k] or k == "daily") then s.games[k] = nil else s.games[k] = validRecord(g) end
+    -- a Daily Deal that isn't its day's deal (an edited save) plays on, but never for the realm board
+    local r = s.games[k]
+    if r and k == "daily" then
+      local seed, _, _, draw = S.DailyDeal(r.D or -1)
+      if not r.D or seed ~= r.seed or draw ~= r.draw then r.void, r.boardTry = true, nil end
+    end
   end
   s.stats = tbl(s.stats)
   for _, k in ipairs({ "easy", "classic", "hard", "daily" }) do
@@ -654,7 +666,9 @@ function TCF:SolData()
     if type(h) ~= "table" or not tonumber(h.D) then table.remove(d.hist, i) end
   end
   while #d.hist > S.HIST do table.remove(d.hist, 1) end
-  if type(d.board) ~= "table" or not tonumber(d.board.D) then d.board = nil end
+  if type(d.board) ~= "table" or not tonumber(d.board.D) then d.board = nil
+  elseif type(d.board.who) ~= "string" then d.board.who = nil end
+  if type(s.who) ~= "string" or s.who == "" then s.who = nil end
   s.backs, s.felts = tbl(s.backs), tbl(s.felts)
   for _, b in ipairs(TCF.SOL_BACKS) do if b.start and not s.backs[b.key] then s.backs[b.key] = 1 end end
   for _, f in ipairs(TCF.SOL_FELTS) do if f.start and not s.felts[f.key] then s.felts[f.key] = 1 end end
@@ -721,6 +735,7 @@ function TCF:SolState(key)
     g.fin = min(g.fin, #st.mv)
   end
   if g.won and not S.Won(st) and not g.boost then g.won = nil end
+  if st.passes > (g.rd or 0) then g.rd = st.passes end
   st.rec = g
   S.live[key] = st
   return st, g
@@ -740,7 +755,7 @@ end
 local function abandon(self, key)
   local s = self:SolData()
   local g = s.games[key]
-  if not g or g.won or #g.mv == 0 then return false end
+  if not g or g.won or not (g.moved or #g.mv > 0) then return false end
   local st = self:SolState(key)
   local home = st and S.Home(st) or 0
   local ss = s.stats[key]
@@ -776,7 +791,7 @@ function TCF:SolNewGame(key)
     abandon(self, "daily")
     local d = s.daily
     if d.triesD == g.D then d.tries = d.tries + 1 end
-    s.games.daily = { seed = g.seed, D = g.D, draw = g.draw, mv = "", t = 0, undo = 0, hint = 0, fin = 0 }
+    s.games.daily = { seed = g.seed, D = g.D, draw = g.draw, mv = "", t = 0, undo = 0, hint = 0, fin = 0, rd = 0 }
     s.mode = "daily"
     S.live.daily = nil
     self:MarkDirty()
@@ -785,7 +800,7 @@ function TCF:SolNewGame(key)
   if not S.MODES[key] then return nil end
   abandon(self, key)
   local seed = key == "easy" and S.EasySeed() or practiceSeed()
-  s.games[key] = { seed = seed, draw = S.MODES[key].draw, mv = "", t = 0, undo = 0, hint = 0, fin = 0 }
+  s.games[key] = { seed = seed, draw = S.MODES[key].draw, mv = "", t = 0, undo = 0, hint = 0, fin = 0, rd = 0 }
   s.mode = key
   S.live[key] = nil
   self:MarkDirty()
@@ -832,7 +847,7 @@ function TCF:SolPlayDaily()
   if d.triesD ~= D then d.triesD, d.tries = D, 0 end
   d.tries = d.tries + 1
   if d.lastPlayedD ~= D then d.lastPlayedD = D; d.days = d.days + 1 end
-  s.games.daily = { seed = seed, D = D, draw = draw, mv = "", t = 0, undo = 0, hint = 0, fin = 0, boardTry = d.tries == 1 or nil }
+  s.games.daily = { seed = seed, D = D, draw = draw, mv = "", t = 0, undo = 0, hint = 0, fin = 0, rd = 0, boardTry = d.tries == 1 or nil }
   -- the history keeps the day even if it is never won
   local h = d.hist
   if not (h[#h] and h[#h].D == D) then
@@ -852,12 +867,43 @@ function TCF:SolStarted(key)
   if g and not g.started then g.started = true end
 end
 
+-- The first try of a Daily Deal (the realm board's) is timed by the realm's clock from the first move, window
+-- open or not, paused or not: its time is never less than the seconds since then (plus what Hint and Undo add).
+-- Other games only count while the table shows (SolTick), but Quick Paws and Lightning Paws need the seconds
+-- since the first move to be short too (SolWin).
+local function sinceFirst(g)
+  return g.t0 and max(0, serverNow() - g.t0) or nil
+end
+local function catchUp(g)
+  if not g or g.won or not g.boardTry or not g.t0 then return end
+  local w = sinceFirst(g) + g.hint * S.HINT_SECS + g.undo * S.UNDO_SECS
+  if w > g.t then g.t = min(1e7, w) end
+end
+S.SinceFirst = sinceFirst
+
 -- the clock (UI_Solitaire.lua, while the table shows and isn't paused)
 function TCF:SolTick(key, dt)
   local s = self:SolData()
   local g = s.games[key]
   if not g or g.won or not g.started then return end
   g.t = min(1e7, g.t + max(0, min(1, dt)))
+  catchUp(g)
+end
+
+-- the time a game shows now (the Daily Deal's first try catches up with the realm's clock)
+function TCF:SolClockNow(key)
+  local s = self:SolData()
+  local g = s.games[key]
+  if not g then return 0 end
+  catchUp(g)
+  return g.t
+end
+
+-- the first try of today's Daily Deal is on (its clock runs whatever the window does)
+function TCF:SolBoardClock(key)
+  local s = self:SolData()
+  local g = s.games[key]
+  return (g and g.boardTry and not g.won and g.t0) and true or false
 end
 
 -- a move by the player (or by Finish: fin = true). Returns true, and the win's result when it won the game.
@@ -868,7 +914,12 @@ function TCF:SolMove(key, c, fin)
   if not S.Play(st, c) then return false end
   g.mv = g.mv .. c
   if fin then g.fin = g.fin + 1 end
+  if c == REDEAL then g.rd = (g.rd or 0) + 1 end
+  if not g.t0 then g.t0 = serverNow() - floor(g.t) end
+  g.moved = true
   g.started = true
+  local s = self:SolData()
+  if not s.who and TCF.charKey then s.who = TCF.charKey end
   self:MarkDirty()
   if S.Won(st) then return true, self:SolWin(key) end
   return true
@@ -941,8 +992,12 @@ function TCF:SolWin(key)
   local s = self:SolData()
   local st, g = self:SolState(key)
   if not g or g.won then return nil end
+  catchUp(g)
   g.won = true
   local secs, moves = floor(g.t), #g.mv / 3
+  -- (Quick Paws: the clock and the seconds since the first move, so closing the window to think doesn't help)
+  local fast = max(secs, floor(sinceFirst(g) or secs))
+  if TCF.charKey then s.who = TCF.charKey end
   local hand = moves - g.fin
   local out = { xp = 0, coins = 0, secs = secs, moves = moves, key = key }
   local c = s.cnt
@@ -988,7 +1043,7 @@ function TCF:SolWin(key)
       end
       -- the realm board: the day's first try, never a game a test boost touched or that didn't replay
       if g.boardTry and not g.void and S.BoardOK(D, secs, moves, today) and secs >= S.SECS_PER_MOVE * hand then
-        d.board = { D = D, s = secs, m = moves }
+        d.board = { D = D, s = secs, m = moves, who = TCF.charKey }
         out.board = true
       end
       -- (old days drop out of the won list and the weeks)
@@ -1022,12 +1077,13 @@ function TCF:SolWin(key)
         c.hardWins = c.hardWins + 1
         c.hardRun = c.hardRun + 1
         c.hardBestRun = max(c.hardBestRun, c.hardRun)
-        if st.passes <= 2 then c.fewPasses = c.fewPasses + 1 end   -- through the stock at most 3 times
+        -- through the stock at most 3 times: every redeal counts, even one taken back with Undo
+        if max(g.rd or 0, st.passes) <= 2 then c.fewPasses = c.fewPasses + 1 end
       end
       if g.undo == 0 then c.noUndo = c.noUndo + 1 end
       if g.undo == 0 and g.hint == 0 then c.clean = c.clean + 1 end
-      if secs < 180 then c.under180 = c.under180 + 1 end
-      if secs < 90 then c.under90 = c.under90 + 1 end
+      if fast < 180 then c.under180 = c.under180 + 1 end
+      if fast < 90 then c.under90 = c.under90 + 1 end
     end
   end
   local before = s.level
@@ -1142,12 +1198,18 @@ end
 
 ---------------------------------------------------------------- the realm board (Leaderboard.lua field 9)
 -- level, Classic and Hard wins, and today's (or yesterday's) first-try Daily Deal: D, seconds, moves (zeros without)
+-- The save is the account's, the board's rows are characters': levelHere and dailyHere say whether this character
+-- sends them (the one that last won a game, and the one that won the Daily Deal's first try), so the other
+-- characters on the account don't show the same numbers again. Your own rows show on every character.
 function TCF:SolLeaderStats()
   local s = self:SolData()
   local D, secs, moves = 0, 0, 0
   local b = s.daily.board
   if b and S.BoardOK(b.D, b.s, b.m) then D, secs, moves = b.D, b.s, b.m end
-  return s.level, s.cnt.gameWins, D, secs, moves
+  local me = TCF.charKey
+  local levelHere = not s.who or not me or s.who == me
+  local dailyHere = not (b and b.who) or not me or b.who == me
+  return s.level, s.cnt.gameWins, D, secs, moves, levelHere, dailyHere
 end
 
 ---------------------------------------------------------------- achievements (TCF.ACHIEVEMENTS, account-wide)
@@ -1218,17 +1280,45 @@ if TCF.RegisterTestBoost then
   end)
 end
 if TCF.RegisterTestDayReset then
-  -- today's Daily Deal can be paid and tried again
+  -- today's Daily Deal can be played, won and paid again as if it were new, and the day's caps start over
   TCF.RegisterTestDayReset("solitaire_daily", function(self)
     local s = self:SolData()
     local d = s.daily
     local today = S.Day()
     if d.paidD >= today then d.paidD = today - 1 end
-    d.won[today] = nil
+    if d.won[today] then
+      -- the win is taken back from the counts it went into (best ones stay)
+      d.won[today] = nil
+      d.wins = max(0, d.wins - 1)
+      local wk = tostring(S.Week(today))
+      if d.weekWins[wk] then d.weekWins[wk] = max(0, d.weekWins[wk] - 1) end
+      local tier = S.DailyTier(today)
+      if tier == "expert" then d.expertWins = max(0, d.expertWins - 1) elseif tier == "tricky" then d.trickyWins = max(0, d.trickyWins - 1) end
+      if d.lastWonD == today then
+        d.streak = max(0, d.streak - 1)
+        d.lastWonD = d.streak > 0 and today - 1 or 0
+      end
+    end
+    if d.board and d.board.D == today then d.board = nil end
     d.triesD, d.tries = 0, 0
-    if d.lastPlayedD == today then d.lastPlayedD = today - 1 end
+    if d.lastPlayedD == today then d.lastPlayedD = today - 1; d.days = max(0, d.days - 1) end
+    local h = d.hist
+    if h[#h] and h[#h].D == today then table.remove(h) end
     if s.games.daily and s.games.daily.D == today then s.games.daily = nil; S.live.daily = nil end
     if s.mode == "daily" then s.mode = "easy" end
+    -- the day's caps: XP for lost games, and the wins of the day
+    local c = s.cnt
+    c.lossD, c.lossN = 0, 0
+    c.dayD, c.dayN = 0, 0
+  end)
+end
+if TCF.RegisterTestWeekReset then
+  -- this week's Daily Deal wins start over, and the weekly 5 can pay again
+  TCF.RegisterTestWeekReset("solitaire_week", function(self)
+    local d = self:SolData().daily
+    local w = S.Week(S.Day())
+    d.weekWins[tostring(w)] = nil
+    if d.weekPaid >= w + 100000 then d.weekPaid = w - 1 + 100000 end
   end)
 end
 

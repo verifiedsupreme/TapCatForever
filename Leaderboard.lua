@@ -51,7 +51,9 @@
 --   comes after an eighth field (0 when there is no Collector Level), so a client that reads only eight fields
 --   never takes it for anything else. Daily Deal times are kept apart from the rest of the player's row: the board
 --   keeps the first time heard from the player for each D, today's and yesterday's only (b.sol, solRecord), so a
---   later L2 can't better a time. Every reader checks the same bounds as the sender (TCF.Sol.BoardOK).
+--   later L2 can't better a time. Every reader checks the same bounds as the sender (TCF.Sol.BoardOK). Solitaire
+--   is the account's: only one character sends it (TCF:SolLeaderStats levelHere, dailyHere), and the Solitaire
+--   boards leave out the account's other characters (ownAccount).
 -- A later version may add more numbers to a list or more fields at the end; they are skipped.
 local ADDON, TCF = ...
 local floor, min, max, random = math.floor, math.min, math.max, math.random
@@ -369,18 +371,19 @@ local function extraText(e)
   for i = 1, #LB_CLASSES do lv[i] = numStr(x.lv[i]) end
   for i = 1, #LB_SKILLS do sk[i] = numStr(x.sk[i]) end
   local text = "L2;" .. e.n .. ";" .. numStr(e.xts) .. ";" .. table.concat(lv, ".") .. ";" .. bigText(x.g) .. ";" .. table.concat(sk, ".")
-  if x.y or x.dig or x.fc or x.sol then
+  local sol = x.sol and not x.solHome
+  if x.y or x.dig or x.fc or sol then
     local y = {}
     for i = 1, TYCOON_N do y[i] = x.y and numStr(x.y[i]) or "0" end
     local more = text .. ";" .. table.concat(y, ".")
     -- (1.9.0) the mine's two numbers after the Tycoon ones
-    if x.dig or x.fc or x.sol then
+    if x.dig or x.fc or sol then
       local mm = more .. ";" .. (x.dig and (numStr(x.dig[1]) .. "." .. numStr(x.dig[2])) or "0.0")
       -- (1.9.1) the Collector Level after the mine's
-      if x.fc or x.sol then
+      if x.fc or sol then
         local fc = mm .. ";" .. (x.fc and numStr(x.fc[1]) or "0")
-        -- (2.0) Solitaire after the Collector Level
-        if x.sol then
+        -- (2.0) Solitaire after the Collector Level (not when another character on the account sends it: solHome)
+        if sol then
           local so = {}
           for i = 1, SOL_N do so[i] = numStr(x.sol[i]) end
           local sol = fc .. ";" .. table.concat(so, ".")
@@ -684,16 +687,19 @@ function TCF:LeaderboardOwnExtra()
     local ok, cl = pcall(self.FaireCollectorLevel, self)
     if ok and type(cl) == "number" and cl == cl and cl >= 1 then fc = { max(0, min(TYCOON_MAX, floor(cl))) } end
   end
-  -- (2.0) Solitaire (Solitaire.lua), once a game has been won
-  local sol
+  -- (2.0) Solitaire (Solitaire.lua), once a game has been won. The numbers are the account's: only the character
+  -- that last won a game sends them (and only the one that won it sends a Daily Deal time), so the account shows
+  -- once on the realm board. On the others they stay on your own row (solHome: not sent).
+  local sol, solHome
   if self.SolLeaderStats then
-    local ok, lvl, wins, D, secs, moves = pcall(self.SolLeaderStats, self)
+    local ok, lvl, wins, D, secs, moves, levelHere, dailyHere = pcall(self.SolLeaderStats, self)
     if ok and type(lvl) == "number" and (lvl > 1 or (tonumber(wins) or 0) > 0 or (tonumber(D) or 0) > 0) then
       sol = { max(1, min(50, floor(lvl))), max(0, min(TYCOON_MAX, floor(wins or 0))), max(0, floor(D or 0)), max(0, min(TYCOON_MAX, floor(secs or 0))), max(0, min(TYCOON_MAX, floor(moves or 0))) }
-      if sol[3] == 0 then sol[4], sol[5] = 0, 0 end
+      if sol[3] == 0 or dailyHere == false then sol[3], sol[4], sol[5] = 0, 0, 0 end
+      if levelHere == false then solHome = true end
     end
   end
-  return { lv = lv, g = min(g, MAX_GOLD * 0.99), sk = sk, y = y, dig = m, fc = fc, sol = sol }
+  return { lv = lv, g = min(g, MAX_GOLD * 0.99), sk = sk, y = y, dig = m, fc = fc, sol = sol, solHome = solHome }
 end
 
 ---------------------------------------------------------------- sending
@@ -744,6 +750,14 @@ local function accountTable(name)
   if type(ui[name]) ~= "table" then ui[name] = {} end
   return ui[name]
 end
+
+-- (2.0) the account's other characters (they shared from this account): the Solitaire boards leave them out, as
+-- Solitaire is the account's and your own row already shows it
+local function ownAccount(k)
+  local ui = TCF.db and TCF.db.ui
+  return ui and type(ui.lbShared) == "table" and ui.lbShared[k] and true or false
+end
+TCF.LeaderboardOwnAccount = ownAccount
 
 -- this character's "take me off" still to send (its time), or nil; old ones are dropped
 local function pendingRemoval()
@@ -1332,7 +1346,8 @@ function TCF:LeaderboardSection(section, sub)
   local b = board(false)
   if b then
     for k, e in pairs(b.e) do
-      if k ~= mine and fresh(e.ts, st) and not shadowed(b, k) then add(e) end   -- 30 days old during a long session: gone at once
+      -- (30 days old during a long session: gone at once. The Solitaire level: not the account's other characters)
+      if k ~= mine and fresh(e.ts, st) and not shadowed(b, k) and not (sub == "sollevel" and ownAccount(k)) then add(e) end
     end
   end
   local own = self:LeaderboardOwnEntry()
@@ -1359,7 +1374,7 @@ function TCF:LeaderboardSolDaily(D)
   if byD then
     for k, r in pairs(byD) do
       local e = b.e[k]
-      if k ~= mine and e and fresh(e.ts, st) and not shadowed(b, k) then
+      if k ~= mine and e and fresh(e.ts, st) and not shadowed(b, k) and not ownAccount(k) then
         list[#list + 1] = { n = e.n, c = e.c, l = e.l, t = e.t, v = e.v, ts = r.ts, seen = e.ts, val = r.s, moves = r.m }
       end
     end

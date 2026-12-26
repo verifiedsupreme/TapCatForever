@@ -48,6 +48,7 @@ def check(seed, load_addon):
     _daily(load_addon)
     _progress(load_addon)
     _board(load_addon)
+    _fairness(load_addon)
     print("solitaire section (the Lua deal and plain player match tools/solitaire_deals.py for 50 seeds, stored Daily Deals re-solve, "
           "moves, Undo by replay, an edited save cut back and kept off the board, save repair, the Daily Deal's day and weekday math, "
           "paid once a day whatever the computer's clock, the weekly 5, first try only on the board, XP curve 20,335 to level 50, "
@@ -482,4 +483,163 @@ def _board(load_addon):
       b.e["bravo-forever"].x = { lv = { 1, 1, 1, 1, 1, 1, 1, 1, 1 }, g = 1, sk = { 1, 1, 1, 1, 1, 1, 1 }, sol = { 9, 40, 0, 0, 0 } }
       local lv = T:LeaderboardSection("prof", "sollevel")
       ck(lv[1] and lv[1].n == "Bravo-Forever" and lv[2].n == "Alpha-Forever", "Solitaire level: ties to more wins")
+      -- the account's numbers are sent by one character: the one that last won a game (and the Daily time by the
+      -- one that won it); the account's other characters leave the Solitaire boards, your own row shows on each
+      s.who, s.daily.board.who = T.charKey, T.charKey
+      own = T:LeaderboardOwnExtra()
+      ck(own.sol and not own.solHome and own.sol[3] == D, "the character that won sends field 9")
+      local realKey = T.charKey
+      T.charKey = "Altcat-Forever"
+      own = T:LeaderboardOwnExtra()
+      ck(own.sol and own.solHome and own.sol[3] == 0 and own.sol[1] == 3, "another character keeps them on its own row only")
+      local e2 = { n = "Altcat-Forever", xts = _srv, x = own }
+      local t2 = T.LeaderboardExtraText(e2)
+      ck(not (t2 or ""):find("3%.%d+%.0%.0%.0$"), "and sends no field 9: " .. tostring(t2))
+      local myList = T:LeaderboardSolDaily(D)
+      local mine = 0
+      for _, r in ipairs(myList) do if r.self then mine = mine + 1 end end
+      ck(mine == 1, "your own Daily time still shows on the other character")
+      T.charKey = realKey
+      T.db.ui.lbShared = { ["bravo-forever"] = true }
+      local lv2 = T:LeaderboardSection("prof", "sollevel")
+      local seenBravo = false
+      for _, r in ipairs(lv2) do if r.n == "Bravo-Forever" then seenBravo = true end end
+      ck(not seenBravo, "a character of this account is left off the Solitaire level board")
+      b.sol[D] = { ["bravo-forever"] = { n = "Bravo-Forever", s = 140, m = 130, ts = _srv, d = true } }
+      local dl = T:LeaderboardSolDaily(D)
+      for _, r in ipairs(dl) do ck(r.n ~= "Bravo-Forever", "and off the Daily Deal board") end
+      T.db.ui.lbShared = nil
     ''')
+
+
+# ---------------------------------------------------------------- fair play (the 2.0 review)
+# Undo back to no moves still leaves a loss; the Daily Deal's first try keeps time by the realm's clock from the
+# first move (window closed or not), and Quick Paws needs the seconds since the first move to be short too; every
+# redeal counts for Mrglglgl, Undo or not; a Daily Deal that isn't its day's deal can't go on the board; a card at
+# home isn't sent back by a double click; the test day and week resets take today's win back.
+def _fairness(load_addon):
+    lua = load_addon()
+    run(lua, r"""
+      local now = 20813 * 86400 + 3600
+      GetServerTime = function() return now end
+      local s = T:SolData()
+      -- 1. moves, then Undo back to none, then a new game: a loss all the same
+      local st, g = T:SolNewGame("classic")
+      s.cnt.run, s.stats.classic.streak = 4, 4
+      local played = s.stats.classic.played
+      local mv = S.Moves(st)
+      ck(T:SolMove("classic", S.DRAW), "a draw")
+      ck(T:SolMove("classic", S.DRAW), "another draw")
+      T:SolUndo("classic"); T:SolUndo("classic")
+      local _, g2 = T:SolState("classic")
+      ck(g2.mv == "" and g2.moved, "back to no moves, but it was played")
+      T:SolNewGame("classic")
+      ck(s.stats.classic.played == played + 1 and s.cnt.run == 0 and s.stats.classic.streak == 0, "Undo to the start and a new game: a loss")
+      -- a game never moved in is not a loss
+      played = s.stats.classic.played
+      T:SolNewGame("classic")
+      ck(s.stats.classic.played == played, "a game never played is no loss")
+      -- the flag survives a reload (the save repair)
+      local _, g3 = T:SolNewGame("hard")
+      T:SolMove("hard", S.DRAW); T:SolUndo("hard")
+      S.Recheck()
+      local _, g4 = T:SolState("hard")
+      ck(g4.moved == true, "moved is kept in the save")
+
+      -- 2. the Daily Deal's first try: the time keeps going with the window closed
+      local st5, g5 = T:SolPlayDaily()
+      ck(g5.boardTry, "the first try is the board's")
+      T:SolStarted("daily")
+      T:SolTick("daily", 1); T:SolTick("daily", 1)
+      ck(T:SolMove("daily", S.DRAW), "a move on the Daily Deal")
+      ck(g5.t0 == now - 2, "the clock counts from the first move, and the seconds before it: " .. tostring(g5.t0))
+      ck(T:SolBoardClock("daily"), "its clock runs whatever the window does")
+      now = now + 600   -- ten minutes with the window closed
+      ck(math.floor(T:SolClockNow("daily")) >= 602, "the time caught up: " .. T:SolClockNow("daily"))
+      T:SolHint("daily")
+      ck(math.floor(T:SolClockNow("daily")) >= 617, "a Hint still adds 15 seconds")
+      -- won: the board time is the real one
+      local g6 = s.games.daily
+      g6.mv = g6.mv .. string.rep("SWa", 79)
+      S.live.daily = nil
+      local st6 = T:SolState("daily")
+      for i = 1, 7 do st6.tab[i] = { down = {}, up = {} } end
+      st6.stock, st6.waste, st6.f = {}, {}, { 13, 13, 13, 12 }
+      st6.tab[1].up = { 52 }
+      local res = T:SolWin("daily")
+      ck(res and res.secs >= 617 and (not s.daily.board or s.daily.board.s >= 617), "the board gets the real time: " .. tostring(res and res.secs))
+      ck(not T:SolBoardClock("daily"), "a won game's clock stops")
+      -- a practice game (not the first try) still stops with the window
+      local st7, g7 = T:SolNewGame("daily")
+      ck(not g7.boardTry, "a restart is practice")
+      T:SolStarted("daily"); T:SolMove("daily", S.DRAW)
+      now = now + 600
+      ck(T:SolClockNow("daily") < 5, "a practice clock waits for you")
+
+      -- 3. Quick Paws: the clock says 100 seconds, but the first move was 10 minutes ago
+      local st8, g8 = T:SolNewGame("classic")
+      T:SolStarted("classic"); T:SolMove("classic", S.DRAW)
+      now = now + 600
+      g8.t = 100
+      local u180 = s.cnt.under180
+      local st9 = T:SolState("classic")
+      for i = 1, 7 do st9.tab[i] = { down = {}, up = {} } end
+      st9.stock, st9.waste, st9.f = {}, {}, { 13, 13, 13, 13 }
+      T:SolWin("classic")
+      ck(s.cnt.under180 == u180, "no Quick Paws for a game spread over 10 minutes")
+      local stA, gA = T:SolNewGame("classic")
+      T:SolStarted("classic"); T:SolMove("classic", S.DRAW)
+      now = now + 100
+      gA.t = 100
+      local stB = T:SolState("classic")
+      for i = 1, 7 do stB.tab[i] = { down = {}, up = {} } end
+      stB.stock, stB.waste, stB.f = {}, {}, { 13, 13, 13, 13 }
+      T:SolWin("classic")
+      ck(s.cnt.under180 == u180 + 1, "Quick Paws for a quick game")
+
+      -- 4. Mrglglgl: a redeal taken back with Undo still counts
+      local stC, gC = T:SolNewGame("hard")
+      for _ = 1, 8 do T:SolMove("hard", S.DRAW) end
+      ck(T:SolMove("hard", S.REDEAL), "a redeal")
+      T:SolUndo("hard")
+      local stD, gD = T:SolState("hard")
+      ck(stD.passes == 0 and gD.rd == 1, "the redeal still counts: " .. tostring(gD.rd))
+      S.Recheck()
+      local _, gE = T:SolState("hard")
+      ck(gE.rd == 1, "and is kept in the save")
+
+      -- 5. a Daily Deal record with another seed: never on the board
+      s.games.daily = { seed = 12345, D = 20813, draw = 1, mv = "", t = 0, undo = 0, hint = 0, fin = 0, boardTry = true }
+      S.Recheck()
+      local _, gF = T:SolState("daily")
+      ck(gF.void and not gF.boardTry, "an edited Daily Deal seed is kept off the board")
+      local seed, _, _, draw = S.DailyDeal(20813)
+      s.games.daily = { seed = seed, D = 20813, draw = draw, mv = "", t = 0, undo = 0, hint = 0, fin = 0, boardTry = true }
+      S.Recheck()
+      local _, gG = T:SolState("daily")
+      ck(gG.boardTry and not gG.void, "the right seed keeps its try")
+
+      -- 6. a card at home stays there
+      local stH = S.New(5, 1)
+      stH.f[1] = 1
+      ck(S.SendTo(stH, 11, 1) == nil, "a double click on a foundation does nothing")
+    """)
+    # the test resets: today's win is taken back from every count; the new week lets the weekly 5 pay again
+    run(lua, r"""
+      local now = 20813 * 86400 + 3600
+      GetServerTime = function() return now end
+      local s = T:SolData()
+      local d = s.daily
+      local today = S.Day()
+      local wk = tostring(S.Week(today))
+      d.won[today] = true; d.wins = 7; d.weekWins[wk] = 5; d.lastWonD = today; d.streak = 3; d.days = 9; d.lastPlayedD = today
+      d.paidD = today; d.weekPaid = S.Week(today) + 100000
+      s.cnt.lossD, s.cnt.lossN = today, 10
+      for k, fn in pairs(T.TEST_DAY_RESETS) do if k == "solitaire_daily" then fn(T) end end
+      ck(not d.won[today] and d.wins == 6 and d.weekWins[wk] == 4 and d.streak == 2 and d.lastWonD == today - 1 and d.days == 8,
+        "the day reset takes today's win back")
+      ck(s.cnt.lossN == 0 and d.paidD < today, "and the day's caps start over")
+      ck(T.TEST_WEEK_RESETS.solitaire_week, "a week reset is registered")
+      T.TEST_WEEK_RESETS.solitaire_week(T)
+      ck(d.weekWins[wk] == nil and d.weekPaid < S.Week(today) + 100000, "the week reset lets the weekly 5 pay again")
+    """)
