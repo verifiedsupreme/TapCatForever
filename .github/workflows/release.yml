@@ -26,6 +26,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The TapCat Discord giveaway prizes: GiftsData.lua must be what giveaways/winners.json makes
+      # (python3 tools/make_gifts.py). Stops the release when it isn't, or when winners.json has a problem.
+      - name: Check the giveaway gifts are up to date
+        run: python3 tools/make_gifts.py --check
+
       - name: Tag the version from the TOC
         id: tag
         if: github.ref_type == 'branch'

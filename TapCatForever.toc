@@ -82,6 +82,7 @@ Sets\TempestKeep.lua
 Sets\MountHyjal.lua
 Sets\BlackTemple.lua
 Sets\SunwellPlateau.lua
+Sets\TapCatDiscord.lua
 Abilities.lua
 SpellKitData.lua
 CustomGear.lua
@@ -218,3 +219,5 @@ NewsData.lua
 News.lua
 Discord.lua
 WelcomeBack.lua
+GiftsData.lua
+Gifts.lua

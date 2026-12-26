@@ -164,7 +164,8 @@ def build(SET, out=None, work=None):
         # (2.0) a raid set: advRaid (the raid's key, "kara"), raidName ("Karazhan"), short (the Item Sets tag) and
         # raidBosses (the raid's bosses, as the Dungeon Journal names them: each piece names one, flavour only)
         # instead of zone; given whole on each cat's first clear of that raid in Adventure (TCF:GrantRaidSet)
-        for k in ("prof", "spec", "title", "chest", "faire", "foreverDungeon", "realRaid", "advRaid", "raidName", "short", "raidBosses"):
+        # (2.0) a giveaway set: gift = true; only a TapCat Discord giveaway gives it (Gifts.lua)
+        for k in ("prof", "spec", "title", "chest", "faire", "foreverDungeon", "realRaid", "advRaid", "raidName", "short", "raidBosses", "gift"):
             if SET.get(k): body[k] = SET[k]
         f.write("TCF.AddCosmeticSet(%s)\n" % lua(body))
     print("set %s: %d pieces, %d textures -> %s" % (SET["key"], len(pieces), len(vec), path))

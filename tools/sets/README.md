@@ -206,3 +206,14 @@ cat clears that raid's last boss in Adventure (`CosmeticSets.lua TCF:GrantRaidSe
 - `python3 tools/raidset_sheet.py tools/sets/<set>.py <out>` draws a contact sheet: the showpiece's lap frame by
   frame, every class's fur, small cats, animations off, each piece alone.
 - `tools/tests/test_raid_sets.py` checks them (not `test_art_sets.py`'s `SETS` table).
+
+## A giveaway set (2.0, the TapCat Discord Party set)
+`tapcat_discord.py` is the one: a set only a TapCat Discord giveaway gives (Gifts.lua, giveaways/winners.json,
+`tools/make_gifts.py`), never Adventure, chests, the shop or the Faire. What changes in `SET`:
+- No `zone`, `foreverDungeon` or `realRaid`. Put `"gift": True` instead. Pieces have no `boss`.
+- The prize key the bot writes (`set_discord`) points at the set's key in `Gifts.lua` (`TCF.GIFT_SETS`).
+The whole set goes to every cat of the winner's account at once. Players read "Win a TapCat Discord giveaway"
+in the Compendium and the tooltips, and the Item Sets list tags it "Giveaway" / "Discord". Test mode's Boosts
+page has "Gift: the TapCat Discord Party set" and "Gift: take the titles and set away". `tools/tests/test_gifts.py`
+checks it (it is not in `test_art_sets.py`'s `SETS` table).
+

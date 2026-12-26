@@ -141,6 +141,9 @@ function TCF:TitleCatalog()
   for _, e in ipairs(TCF.COMMISSION_SHOP or {}) do
     if e.kind == "title" then add(g, e.title, string.format("Buy it for %d Commission Seals in the Seal shop.", e.seals or 0)) end
   end
+  -- (2.0) the TapCat Discord's giveaway titles (Gifts.lua): only a giveaway win gives them
+  g = group("discord", "TapCat Discord")
+  for _, t in ipairs(TCF.GIFT_TITLE_LIST or {}) do add(g, t, (TCF.GIFT_HOW or "Win a TapCat Discord giveaway") .. ".") end
   -- anything else the account has earned (a title from an older version, or one added without a place here)
   g = group("other", "Other titles")
   local extra = {}

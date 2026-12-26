@@ -152,7 +152,7 @@ def check(seed, load_addon):
 
       -- every set (tools/sets/*.py): pieces from different bosses of its own zone, drawings and animations present
       for _, def in ipairs(T.COSMETIC_SETS) do
-       if def.prof or def.chest or def.faire then
+       if def.prof or def.chest or def.faire or def.gift then
         -- (1.7.0) a crafted set: every piece has a recipe in its profession, a drawing and a cheap animation.
         -- (1.7.12) a chest set: no zone, bosses or recipes; every piece is the set's rarity and chests can drop it
         -- (1.8.0) the Darkmoon Carnival set: Sayge's Darkmoon Deck only, never chests or bosses; its tap
@@ -160,6 +160,8 @@ def check(seed, load_addon):
         for _, it in ipairs(def.items) do
           if def.chest then ck(it.rarity == def.chest and it.chestSet == def.chest and not it.bossName, def.key .. ": chest set piece " .. it.id) end
           if def.faire then ck(it.faireSet and not it.chestSet and not it.bossName, def.key .. ": a Faire set piece " .. it.id) end
+          -- (2.0) the TapCat Discord giveaway set: only a giveaway gives it (Gifts.lua, tools/tests/test_gifts.py)
+          if def.gift then ck(it.giftSet and not it.chestSet and not it.faireSet and not it.bossName and not it.realDungeon, def.key .. ": a giveaway set piece " .. it.id) end
           ck(it.id:find("^set_" .. def.key .. "_"), def.key .. ": item ids start with set_" .. def.key .. "_")
           ck(it.slot == "effect" or (def.faire and it.slot == "tap") or T.VEC["cos:" .. it.art .. ":f"], def.key .. ": drawing for " .. it.id)
           ck(not it.name:find("!", 1, true), def.key .. ": plain name " .. it.name)

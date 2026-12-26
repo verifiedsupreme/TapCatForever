@@ -30,7 +30,8 @@ def check(seed, load_addon):
           ck(it.boss == nil, it.id .. ": no it.boss on a set piece")
           -- (1.7.0) the crafted profession sets (it.craftSet) come from a profession, not a boss
           -- (1.8.0) and the Darkmoon Carnival set (it.faireSet) comes from Sayge's Darkmoon Deck
-          if it.craftSet or it.chestSet or it.faireSet then ck(it.bossName == nil, it.id .. ": a crafted, chest or Faire set piece has no boss")
+          -- (2.0) and the TapCat Discord set (it.giftSet) comes only from a giveaway (Gifts.lua)
+          if it.craftSet or it.chestSet or it.faireSet or it.giftSet then ck(it.bossName == nil, it.id .. ": a crafted, chest, Faire or giveaway set piece has no boss")
           -- (1.8.x) a WoW: Forever dungeon's set names that dungeon's bosses too, but is counted on its own
           elseif it.realDungeon and T.FOREVER_DUNGEON_BY_KEY[it.realDungeon] then nForever = nForever + 1; ck(type(it.bossName) == "string", it.id .. ": bossName")
           -- (1.9.0) a real raid boss's set (Onyxia's Brood) names that boss, counted on its own too

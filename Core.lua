@@ -230,9 +230,11 @@ function TCF:ResetProgress(scope)
   local sv = TapCatForeverDB
   if scope == "all" then
     local ui = rawget(sv, "ui")
+    -- (2.0) the TapCat Discord gifts already given stay given (Gifts.lua), so a reset can't claim them again
+    local gifts = rawget(sv, "giftsGiven")
     setmetatable(sv, nil)
     for k in pairs(sv) do sv[k] = nil end
-    sv.ui, sv.charsMigrated = ui, true
+    sv.ui, sv.charsMigrated, sv.giftsGiven = ui, true, gifts
   else
     rawset(sv, "cats", nil)
     local chars = rawget(sv, "chars")
@@ -1976,7 +1978,9 @@ function TCF:CountOwned(class)
   local myRace = self:RaceItemForPlayer()
   for _, it in ipairs(TCF.ITEM_LIST) do
     -- (1.9.0) one only a hidden Adventure tier gives counts only when this cat has it (TCF.ItemFromHiddenTier)
-    if it.source ~= "retired" and not (TCF.ItemFromHiddenTier and TCF.ItemFromHiddenTier(it) and not mine[it.id]) then
+    -- (2.0) and so does a TapCat Discord giveaway piece (Gifts.lua), so Completionist stays in reach for everyone
+    if it.source ~= "retired" and not (TCF.ItemFromHiddenTier and TCF.ItemFromHiddenTier(it) and not mine[it.id])
+      and not (it.giftSet and not mine[it.id]) then
       local owned = mine[it.id]
       if it.source ~= "race" or owned or (myRace and myRace.id == it.id) then
         total = total + 1
