@@ -139,6 +139,12 @@ The Daily Wares (Rare 1,000, Epic 3,000, Legendary 12,500), Shop cat skins (3,60
 (200 up to 3,200), bounty rerolls, the Quartermaster's TapCoin goods and the Casino. None of these change. A dearer
 chest only makes chests a smaller share of a week; it doesn't crowd anything else out.
 
+Next to the Daily Wares: the Strongbox now costs what a Rare item there does (1,000) and the Heroic Cache what an
+Epic does (3,000); in 1.9.0 each chest was cheaper than its Ware. The Ware gives that rarity for certain but comes
+once a server day (New Stock aside); the chest is the one you can keep buying, Rare or better 45% of the time
+(Strongbox) or Epic or better 46% (Heroic Cache), and still holds gear for your level 90% of the time, which the
+Wares don't.
+
 ## Checked
 
 - Quests and achievements give chests, never a chest's TapCoin price, so the weekly tiers, daily quests, class
