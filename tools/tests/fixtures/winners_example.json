@@ -1,0 +1,38 @@
+[
+  {
+    "id": "2026-12-27-weekly",
+    "date": "2026-12-27",
+    "character": "Pawsley",
+    "realm": "Whisker Vale",
+    "prize": "coins",
+    "amount": 25000,
+    "note": "Weekly paw giveaway"
+  },
+  {
+    "id": "2027-01-01-newyear",
+    "date": "2027-01-01",
+    "character": "Pawsley",
+    "realm": "Whisker Vale",
+    "prize": "title",
+    "key": "title_luckypaw",
+    "note": "New year raffle"
+  },
+  {
+    "id": "2027-01-03-birthday",
+    "date": "2027-01-03",
+    "character": "Sir Whiskers",
+    "realm": "Whisker Vale",
+    "prize": "set",
+    "key": "set_discord",
+    "note": "Server birthday giveaway"
+  },
+  {
+    "id": "2027-01-10-champ",
+    "date": "2027-01-10",
+    "character": "Pawsley",
+    "realm": "Moonfang's Rest",
+    "prize": "title",
+    "key": "title_discordchampion",
+    "note": "Screenshot contest"
+  }
+]

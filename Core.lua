@@ -230,9 +230,11 @@ function TCF:ResetProgress(scope)
   local sv = TapCatForeverDB
   if scope == "all" then
     local ui = rawget(sv, "ui")
+    -- (2.0) the TapCat Discord gifts already given stay given (Gifts.lua), so a reset can't claim them again
+    local gifts = rawget(sv, "giftsGiven")
     setmetatable(sv, nil)
     for k in pairs(sv) do sv[k] = nil end
-    sv.ui, sv.charsMigrated = ui, true
+    sv.ui, sv.charsMigrated, sv.giftsGiven = ui, true, gifts
   else
     rawset(sv, "cats", nil)
     local chars = rawget(sv, "chars")

@@ -43,4 +43,4 @@ Data sources (regenerate `GearData.lua` with `python3 tools/make_gear.py <data-d
 - `python3 tools/make_art.py` regenerates every texture in `Art/` and `ArtData.lua`.
 - `python3 tools/preview.py out.png` renders a sheet of outfits.
 - `python3 tools/test_harness.py` runs the addon against a mocked WoW API (needs `pip install lupa`).
-- Releases: bump `## Version:` in `TapCatForever.toc`, add a CHANGELOG entry, then push to the `release` branch (or push a tag like `v1.1.1`). `.github/workflows/release.yml` tags the version, packages the addon and uploads it to CurseForge.
+- Releases: bump `## Version:` in `TapCatForever.toc`, add a CHANGELOG entry, run `python3 tools/make_news.py`, `python3 tools/make_patch_notes.py` and `python3 tools/make_gifts.py` (TapCat Discord giveaway winners from `giveaways/winners.json` into `GiftsData.lua`, see `giveaways/README.md`), then push to the `release` branch (or push a tag like `v1.1.1`). `.github/workflows/release.yml` tags the version, packages the addon and uploads it to CurseForge.

@@ -208,3 +208,5 @@ NewsData.lua
 News.lua
 Discord.lua
 WelcomeBack.lua
+GiftsData.lua
+Gifts.lua
