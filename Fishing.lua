@@ -243,6 +243,9 @@ function TCF:MatBankTake(key, n, s)
 end
 -- what n of a material sell for, before Renown: the priced ones of the pile first (never under the fixed
 -- value), the rest at the fixed value. Read only: TCF:MatSaleTake sells.
+-- (1.9.3) Herbalism's goods (herbs, potions, dyes) sell at their own price, with no fixed floor: a herb's harvest
+-- pay follows the cat's income now (Herbalism.lua TCF:HerbPay), so early herbs are worth far less than the fixed
+-- value, and the floor would have made the Bag pay more than the harvest did.
 function TCF:MatSaleValue(key, n, s)
   n = n or 1
   local m = TCF.MAT_BY_KEY[key]
@@ -251,7 +254,9 @@ function TCF:MatSaleValue(key, n, s)
   local e = s and bank(s, key)
   if not e then return fixed * n end
   local t = min(n, e.n)
-  return max(e.v / e.n, fixed) * t + fixed * (n - t)
+  local each = e.v / e.n
+  if not (m and m.prof == "herbalism") then each = max(each, fixed) end
+  return each * t + fixed * (n - t)
 end
 -- sells n of a pile (call it before taking them off s.mats): what they pay, before Renown (Bag.lua
 -- TCF:SellMatStack and TCF:MatBagTrim, Professions.lua TCF:SellMat; the dock's sell buttons use SellMat)

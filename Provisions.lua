@@ -186,7 +186,13 @@ local function takeGoods(self, plan)
     local s = self:ProfState(t[1])
     local have = floor(tonumber(s.mats[t[2]]) or 0)
     local n = min(have, t[3])
-    if n > 0 then s.mats[t[2]] = have - n; total = total + n; took[#took + 1] = { t[1], t[2], n } end
+    if n > 0 then
+      -- (1.9.3) the Bag prices go with the goods (Fishing.lua TCF:MatBankTake), so goods held for a party invite
+      -- that come back keep them: herbs and potions have no fixed floor now, and would come back at the fixed value
+      local v, pn = 0, 0
+      if self.MatBankTake then v, pn = self:MatBankTake(t[2], n, s) end
+      s.mats[t[2]] = have - n; total = total + n; took[#took + 1] = { t[1], t[2], n, v, pn }
+    end
   end
   return total, took
 end
@@ -485,6 +491,8 @@ function TCF:ProvisionsPartyRelease(say)
     if TCF.CLASS_BY_KEY[t[1]] and TCF.MAT_BY_KEY[t[2]] and (tonumber(t[3]) or 0) > 0 then
       local s = self:ProfState(t[1])
       s.mats[t[2]] = (s.mats[t[2]] or 0) + floor(t[3])
+      local pn = min(floor(tonumber(t[5]) or 0), floor(t[3]))
+      if pn > 0 and self.MatBankAdd then self:MatBankAdd(t[2], tonumber(t[4]) or 0, pn, s) end   -- (1.9.3) with their Bag prices
     end
   end
   local p = TCF.PROVISION_BY_KEY[h.kind]

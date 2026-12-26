@@ -34,18 +34,27 @@ local function IconButton(parent, size)
   return b
 end
 
-local function UpgradeButton(parent, w, getUp, buy, owned)
+-- (1.9.3) cost(u): the upgrade's price now (it follows the cat's income); kept(): the state table its price is
+-- counted in (Herbalism.lua TCF:KeptPrice), for "about 20 minutes of your cat's income"
+local function UpgradeButton(parent, w, getUp, buy, owned, cost, kept)
   local U = TCF.UI
+  local function price(u) return cost and cost(u) or u.cost end
   local b = U.Button(parent, "", w, 22, function() buy() end)
   U.Tip(b, function(tt)
     local u = getUp()
     tt:AddLine(u.name, 1, 0.82, 0); tt:AddLine(u.desc, 1, 1, 1, true)
-    tt:AddLine("Cost: " .. TCF.GoldStr(u.cost), 1, 1, 1)
+    if owned() then tt:AddLine("Bought. It stays when you sell your business.", 0.4, 1, 0.4, true); return end
+    local p = price(u)
+    local about = kept and TCF:IncomeCostText(kept(), p)
+    tt:AddLine("Cost: " .. TCF.GoldStr(p) .. (about and (" (" .. about .. ")") or ""), 1, 1, 1, true)
   end)
   function b:Update()
     local u = getUp()
     if owned() then self:SetText("|cff20ff20" .. u.name .. "|r"); self:SetEnabled(false)
-    else self:SetText(u.name .. "  " .. TCF.GoldStr(u.cost, 10)); self:SetEnabled(TCF:ProfState().gold >= u.cost) end
+    else
+      local p = price(u)
+      self:SetText(u.name .. "  " .. TCF.GoldStr(p, 10)); self:SetEnabled(TCF:ProfState().gold >= p)
+    end
   end
   return b
 end
@@ -771,7 +780,9 @@ TCF.UI.Builders.professions = function(page, win)
       local sd = b.seed
       if not sd then return end
       tt:AddLine(sd[2] .. " seeds", 1, 0.82, 0)
-      tt:AddLine(string.format("Grows in %s. Seed: %s. Sells for %s per herb.", TCF.FormatDuration(sd[4]), TCF.GoldStr(sd[5]), TCF.GoldStr(sd[6])), 1, 1, 1, true)
+      tt:AddLine(string.format("Grows in %s. Seed: %s. A harvest pays %s per herb.", TCF.FormatDuration(sd[4]), TCF.GoldStr(TCF:SeedCost(sd)),
+        TCF.GoldStr(TCF:HerbPay(sd) * TCF:ProfGoldMult())), 1, 1, 1, true)
+      tt:AddLine("Seeds and harvests follow your cat's income.", 0.8, 0.8, 0.8, true)
       if sd.rare then
         local rh = TCF.RARE_BY_KEY[sd.rare[1]]
         tt:AddLine("Sometimes brings " .. (rh and rh.name or sd.rare[1]) .. " too.", 0.64, 0.4, 1, true)
@@ -821,7 +832,11 @@ TCF.UI.Builders.professions = function(page, win)
       local g = TCF:GardenState()
       if i > g.n then
         tt:AddLine(i == g.n + 1 and "Buy this plot" or "Locked plot", 1, 0.82, 0)
-        tt:AddLine(i == g.n + 1 and ("Costs " .. TCF.GoldStr(TCF:PlotCost(i)) .. ".") or ("Buy plot " .. (g.n + 1) .. " first."), 1, 1, 1, true)
+        if i == g.n + 1 then
+          local cost = TCF:PlotCost(i)
+          local about = TCF:IncomeCostText(g, cost)
+          tt:AddLine("Costs " .. TCF.GoldStr(cost) .. (about and (" (" .. about .. ")") or "") .. ". It stays when you sell your business.", 1, 1, 1, true)
+        else tt:AddLine("Buy plot " .. (g.n + 1) .. " first.", 1, 1, 1, true) end
         return
       end
       local plot = g.plots[i]
@@ -832,7 +847,7 @@ TCF.UI.Builders.professions = function(page, win)
         tt:AddLine(string.format("Grows %s next%s.", want[2], TCF:GardenerLevel() >= 1 and " (Bramble plants it)" or ""), 0.4, 1, 0.4, true)
       end
       local sel = TCF.SEED_BY_KEY[win.seedSel]
-      tt:AddLine(sd and "Click: water it, or harvest it when it's ripe." or ("Click: plant " .. (sel and sel[2] or "the seed you picked") .. "."), 1, 1, 1, true)
+      tt:AddLine(sd and (TCF:GardenerLevel() >= 1 and "Click: water it. The click that ripens it picks it by hand." or "Click: water it, or harvest it when it's ripe.") or ("Click: plant " .. (sel and sel[2] or "the seed you picked") .. "."), 1, 1, 1, true)
       if sel then
         tt:AddLine("Right-click: grow " .. sel[2] .. " here from the next harvest on.", 0.8, 0.8, 0.8, true)
         if sd then tt:AddLine("Shift-right-click: dig it up and plant " .. sel[2] .. " now (what grows is lost).", 0.8, 0.8, 0.8, true) end
@@ -872,8 +887,9 @@ TCF.UI.Builders.professions = function(page, win)
         b.tex:SetTexture(TCF.Icon(sd[3]))
         b.sel:SetShown(win.seedSel == sd[1]); b.tex:SetDesaturated(skill < sd[7])
         b.count:SetText((s.mats[sd[1]] or 0) > 0 and TCF.FormatBig(s.mats[sd[1]]) or "")
+        local cost = TCF:SeedCost(sd)
         b.price:SetText(skill < sd[7] and ("|cff888888Skill " .. sd[7] .. "|r")
-          or ((s.gold >= sd[5] and "|cffffd100" or "|cffff5050") .. TCF.FormatBig(sd[5]) .. "|r"))
+          or ((s.gold >= cost and "|cffffd100" or "|cffff5050") .. TCF.FormatBig(cost) .. "|r"))
       end
     end
     -- what clicking an empty plot will do (or why the last click didn't work)
@@ -881,8 +897,8 @@ TCF.UI.Builders.professions = function(page, win)
     if win.gardenMsg and GetTime() < win.gardenMsg[2] then
       seedHint:SetText(win.gardenMsg[1])
     elseif sel then
-      seedHint:SetText(string.format("Planting |cffffd100%s|r: seeds cost %s, grows in %s, sells for %s. Click a plot to plant or water it, right-click to grow it there next. Hold Shift over a plot for details.",
-        sel[2], TCF.GoldStr(sel[5]), TCF.FormatDuration(sel[4]), TCF.GoldStr(sel[6])))
+      seedHint:SetText(string.format("Planting |cffffd100%s|r: seeds cost %s, grows in %s, pays %s a herb. Click a plot to plant or water it, right-click to grow it there next. Hold Shift over a plot for details.",
+        sel[2], TCF.GoldStr(TCF:SeedCost(sel)), TCF.FormatDuration(sel[4]), TCF.GoldStr(TCF:HerbPay(sel) * TCF:ProfGoldMult())))
     end
     plantAll:SetText(sel and ("Grow " .. sel[2] .. " in every plot") or "Grow it in every plot")
     fitText(plantAll)
@@ -943,13 +959,16 @@ TCF.UI.Builders.professions = function(page, win)
     if not nxt then tt:AddLine("Bramble is a Master Gardener", 1, 0.82, 0); return end
     tt:AddLine(gl == 0 and "Hire Bramble" or ("Train Bramble to " .. nxt.rank), 1, 0.82, 0)
     tt:AddLine(nxt.perk, 1, 1, 1, true)
-    tt:AddLine("Cost: " .. TCF.GoldStr(nxt.cost), 1, 1, 1)
+    local cost = TCF:GardenerCost(gl + 1)
+    local about = TCF:IncomeCostText(TCF:GardenState(), cost)
+    tt:AddLine("Cost: " .. TCF.GoldStr(cost) .. (about and (" (" .. about .. ")") or ""), 1, 1, 1, true)
+    tt:AddLine("Bramble's ranks stay when you sell your business.", 0.8, 0.8, 0.8, true)
   end)
   local upHead = Text(gardenerView, "GameFontNormal", nil, "LEFT"); upHead:SetPoint("TOPLEFT", 14, -162); upHead:SetText("Garden upgrades")
   local gUps = {}
   for i, u in ipairs(TCF.GARDEN_UPGRADES) do
     local b = UpgradeButton(gardenerView, 258, function() return u end, function() TCF:BuyGardenUpgrade(u.key); win:Refresh() end,
-      function() return TCF:GardenState().up[u.key] end)
+      function() return TCF:GardenState().up[u.key] end, function(x) return TCF:GardenUpgradeCost(x) end, function() return (TCF:GardenState()) end)
     b:SetPoint("TOPLEFT", 12 + ((i - 1) % 2) * 264, -182 - floor((i - 1) / 2) * 26)
     gUps[i] = b
   end
@@ -973,8 +992,9 @@ TCF.UI.Builders.professions = function(page, win)
     end
     local nxt = TCF.GARDENER[gl + 1]
     if nxt then
-      trainBtn:SetText((gl == 0 and "Hire  " or ("Train: " .. nxt.rank .. "  ")) .. TCF.GoldStr(nxt.cost, 10))
-      trainBtn:SetEnabled(s.gold >= nxt.cost)
+      local cost = TCF:GardenerCost(gl + 1)
+      trainBtn:SetText((gl == 0 and "Hire  " or ("Train: " .. nxt.rank .. "  ")) .. TCF.GoldStr(cost, 10))
+      trainBtn:SetEnabled(s.gold >= cost)
     else
       trainBtn:SetText("|cff20ff20Master Gardener|r"); trainBtn:SetEnabled(false)
     end
@@ -1020,7 +1040,7 @@ TCF.UI.Builders.professions = function(page, win)
   local aUps = {}
   for i, u in ipairs(TCF.AID_UPGRADES) do
     local b = UpgradeButton(aidView, 172, function() return u end, function() TCF:BuyAidUpgrade(u.key); win:Refresh() end,
-      function() return TCF:AidState().up[u.key] end)
+      function() return TCF:AidState().up[u.key] end, function(x) return TCF:AidUpgradeCost(x) end, function() return (TCF:AidState()) end)
     b:SetPoint("TOPLEFT", 12 + (i - 1) * 176, -320)
     aUps[i] = b
   end
@@ -1684,7 +1704,7 @@ TCF.UI.Builders.professions = function(page, win)
   local cUps = {}
   for i, u in ipairs(TCF.COOK_UPGRADES) do
     local b = UpgradeButton(cookView, 258, function() return u end, function() TCF:BuyCookUpgrade(u.key); win:Refresh() end,
-      function() return TCF:CookState().up[u.key] end)
+      function() return TCF:CookState().up[u.key] end, function(x) return TCF:CookUpgradeCost(x) end, function() return (TCF:CookState()) end)
     b:SetPoint("TOPLEFT", 12 + (i - 1) * 264, -384)
     cUps[i] = b
   end
@@ -2137,8 +2157,8 @@ TCF.UI.Builders.professions = function(page, win)
       "Sell now: |cff20ff20+%s Renown|r (and %s TapCoins), and you'd earn |cff20ff20+%s%%|r: |cff20ff20%s%% more money|r than today.\n" ..
       "Trade Gold earned since your last sale: |cffffffff%s|r. The next Renown takes |cffffffff%s|r more.\n\n" ..
       "Professions open as this run's Trade Gold grows: %s. Selling closes them again until you earn it back, which goes faster with more Renown.\n\n" ..
-      "Selling resets this cat's Trade Gold, %s, %s, gathering skill, garden plots, %s, helpers and upgrades. " ..
-      "You keep crafting skills, recipes, materials, crafted gear, potions, bandages, dishes, perks and guild ranks.",
+      "Selling resets this cat's Trade Gold, %s, %s, gathering skill, %s, helpers and upgrades. " ..
+      "You keep crafting skills, recipes, materials, crafted gear, potions, bandages, dishes, perks, guild ranks, the garden, Pip, the medic and the sous-chef.",
       PER_CLASS, className(), TCF.BigInt(s.renown), TCF.BigInt(nowPct), TCF.BigInt(gain), TCF.BigInt(min(1000, gain * 3)), TCF.BigInt(afterPct), TCF.BigInt(more), TCF.GoldStr(s.runEarned or s.lifetime, 12), TCF.GoldStr(TCF:RenownNextNeed(), 12), table.concat(unlocks, ", "),
       FT().spotsTitle:lower(), FT().toolNoun:lower(), FT().hirePlural:lower()))
     renBtn:SetEnabled(gain >= 5)
@@ -2413,7 +2433,7 @@ TCF.UI.Builders.professions = function(page, win)
 
   ------------------------------------------------ "How it works" guide (opens by itself the first time)
   local GUIDE_OTHER = {
-    herbalism = "|cffffd100Grow|r: pick a seed and plant it in your garden plots. Herbs grow in real time, even while you're offline, and each plot can grow something different.\n\n|cffffd100Gardener|r: hire Bramble to harvest and replant for you, then train it from Apprentice to Master for faster growth, free seeds, more herbs and more rare herbs.\n\n|cffffd100Use|r: every harvest pays Trade Gold. Brew herbs into potions in Crafting and drink them for buffs, cook with them, or craft herbal cosmetics (cosmetic only, no stats).",
+    herbalism = "|cffffd100Grow|r: pick a seed and plant it in your garden plots. Herbs grow in real time, even while you're offline, and each plot can grow something different.\n\n|cffffd100Gardener|r: hire Bramble to harvest and replant for you, then train it from Apprentice to Master for faster growth, free seeds, more herbs and more rare herbs. Plots, Bramble and the garden upgrades cost a stretch of your cat's income, and they stay when you sell your business.\n\n|cffffd100Use|r: every harvest pays seconds of your cat's income. Brew herbs into potions in Crafting and drink them for buffs, cook with them, or craft herbal cosmetics (cosmetic only, no stats).",
     firstaid = "|cffffd100Make bandages|r: turn cloth into bandages. Cloth drops from enemies in Adventure and can be bought from the cloth merchant.\n\n|cffffd100Use|r: in Adventure your cat uses its best bandage when it gets hurt. Crafting has First Aid cosmetics (cosmetic only, no stats).",
     fishing = "|cffffd100Auto fishing|r: your cat catches a fish every minute by itself, on any tab and while you're away. Hire Pip the Fishing Buddy to fish beside it on his own line, and upgrade him with Trade Gold and fish. He keeps his level when you sell your business.\n\n" ..
       "|cffffd100Fish by hand|r: click Cast, then Reel in as the bobber splashes. Every catch pays seconds of your income, far more than auto fishing. A quick reel (the gold ring) is Perfect: more pay, more skill and better rare odds. Catches in a row build a streak, and now and then a big one bites: click Reel in 3 times. Deviate Fish, Winter Squid, Old Ironjaw and Old Crafty only come by hand.\n\n" ..
@@ -2530,6 +2550,10 @@ TCF.UI.Builders.professions = function(page, win)
       if m and m.prof == "fishing" and TCF.FISH_PAY[key] then
         tt:AddLine(string.format("Sells for about %s each, a share of what it pays when you reel it in (that grows with your income). Shift-click to sell the whole stack.",
           TCF.GoldStr(TCF:MatSaleValue(key, 1) * TCF:FishGoldMult())), 0.8, 0.8, 0.8, true)
+      elseif m and m.prof == "herbalism" and TCF.ProfGoldMult then
+        -- (1.9.3) herbs (and the potions and dyes made from them) are priced when they are picked (Herbalism.lua)
+        tt:AddLine(string.format("Sells for about %s each. Herbs are priced when they are picked, so the price grows with your income. Shift-click to sell the whole stack.",
+          TCF.GoldStr(TCF:MatSaleValue(key, 1) * TCF:ProfGoldMult())), 0.8, 0.8, 0.8, true)
       elseif (m and m.value or 0) > 0 then tt:AddLine(string.format("Sells for %s each. Shift-click to sell the whole stack.", TCF.GoldStr(m.value)), 0.8, 0.8, 0.8, true) end
     end)
     cells[k] = c

@@ -62,6 +62,10 @@ TCF.COOK_UPGRADES = {
   { key = "spices", name = "Spice Rack",        desc = "The sous-chef buys missing spices automatically (costs Trade Gold).",                       cost = 1e7 },
 }
 
+-- (1.9.3) the upgrades cost seconds of the cat's income (Herbalism.lua TCF:KeptPrice), never less than the cost above,
+-- and are kept through a sale: Cooking opens at 5e16 Trade Gold, where the fixed prices were nothing
+TCF.COOK_UP_SECS = { chef = 600, spices = 1200 }
+
 local function C(self)
   local s = TCF:ProfState()
   s.cook = s.cook or { known = {}, pot = {}, up = {}, chefRecipe = nil, cp = 0 }
@@ -69,10 +73,12 @@ local function C(self)
 end
 TCF.CookState = C
 
+function TCF:CookUpgradeCost(u) return self:KeptPrice(C(self), u.cost, TCF.COOK_UP_SECS[u.key]) end
+
 function TCF:BuyCookUpgrade(key)
   local c = C(self)
   for _, u in ipairs(TCF.COOK_UPGRADES) do
-    if u.key == key and not c.up[key] and self:SpendGold(u.cost) then c.up[key] = true; self:MarkDirty(); return true end
+    if u.key == key and not c.up[key] and self:SpendGold(self:CookUpgradeCost(u)) then c.up[key] = true; self:MarkDirty(); return true end
   end
   return false
 end
@@ -238,6 +244,7 @@ end
 
 local function advance(self, dt, offline)
   local c = C(self)
+  self:NoteBestIncome(c)   -- (1.9.3) the upgrades' prices never fall below half the best income since Cooking opened
   if c.up.chef and c.chefRecipe then
     c.cp = (c.cp or 0) + dt
     local guard = 0
@@ -250,4 +257,5 @@ local function advance(self, dt, offline)
 end
 
 table.insert(TCF.PROF_MODULES, { key = "cooking", advance = advance,
-  reset = function(self, s) if s.cook then s.cook.up = {}; s.cook.cp = 0 end end })
+  -- (1.9.3) a sale keeps the sous-chef and the Spice Rack; only the sous-chef's next dish starts over
+  reset = function(self, s) if s.cook then s.cook.cp = 0 end end })

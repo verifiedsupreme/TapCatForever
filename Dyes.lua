@@ -73,18 +73,20 @@ TCF.DYES = {
   { key = "dye_prism", code = 22, name = "Prismatic Dye", icon = "INV_Misc_Gem_Variety_02", color = c(1.00, 0.70, 0.95), kind = "prism", makes = 5, skill = 275, special = "rainbow" },
 }
 TCF.DYE_BY_KEY, TCF.DYE_BY_CODE = {}, {}
+TCF.DYE_HERB_SHARE = 0.5
 local KIND_TEXT = { herb = "Herb dye", gem = "Gem dye", tier = "Rare dye", prism = "Prismatic dye", mineral = "Mineral dye" }
 for _, d in ipairs(TCF.DYES) do
   d.id, d.rarity, d.dye = d.key, (d.kind == "prism" and 5) or (d.kind == "tier" and 4) or (d.kind == "gem" and 3) or 2, true
   d.kindText = KIND_TEXT[d.kind]
   TCF.DYE_BY_KEY[d.key], TCF.DYE_BY_CODE[d.code] = d, d
-  -- what a dye sells for: half of what its materials are worth, so brewing never makes gold
+  -- what a dye sells for: half of what its materials are worth, so brewing never makes gold (1.9.3: a batch brewed
+  -- from herbs with a Bag price takes half their price with it, Professions.lua TCF:Craft)
   local worth = 0
   for k, n in pairs(d.mats or {}) do
     local m = TCF.MAT_BY_KEY and TCF.MAT_BY_KEY[k]
     worth = worth + (m and m.value or 0) * n
   end
-  TCF.AddMat(d.key, d.name, d.icon, floor(worth * 0.5 / d.makes), "herbalism")
+  TCF.AddMat(d.key, d.name, d.icon, floor(worth * TCF.DYE_HERB_SHARE / d.makes), "herbalism")
 end
 
 -- the cosmetic slots a dye can colour, in the Dye Vat's order, and their party message letters

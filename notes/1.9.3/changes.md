@@ -1,5 +1,8 @@
 # 1.9.3
 
+The running list of what 1.9.3 brings, written for players. Each part's design and numbers are in its own notes in
+this folder: garden_prices.md.
+
 ## Changes
 - Lucky Paws slots win more often: any two alike on the line now pay 2x your bet, and two cats pay 6x (was 5x). About 4 spins in 10 pay something (was 3 in 10), and every win pays back more than you bet. The machine pays back 98.5% (was 97.0%). One cat on its own no longer pays, and three of a kind now pay 100x for cats, 30x for gems, 15x for bells, 12x for coins, 10x for fish, 5x for yarn balls and 3x for paws.
 - Lucky Paws slots: under each win, a line now says what the spin paid back with your bet included, for example "Pays 2x: 20,000 back for your 10,000 bet".
@@ -7,6 +10,7 @@
 - The Shop's chests cost a little more now that weekly quests pay up to 70,000 TapCoins: the Adventurer's Strongbox is 900 TapCoins (was 800) and the Heroic Cache 2,750 (was 2,500). Chests you earn are still free, and what they hold is the same.
 - The Guild Supply Crate at your guild's Quartermaster costs 2,500 Guild Marks (was 2,000). It holds the same materials, and the Quartermaster's weekly Heroic Cache stays 600 Guild Marks.
 - Glint combos make you faster by hand too: every glint you click in a row makes your clicks by hand 3% faster, up to 24% at a combo of 8 (where rare finds stop getting likelier). It lasts as long as the combo, so missing a glint ends it. The spots page, the tool's box and the Guild page show how much faster you are. Helpers and offline work are the same as before.
+- The garden now costs what your cat earns: plots, Bramble's ranks and the garden upgrades cost a few minutes to a few hours of your cat's income (never less than before), and so do the field medic, the cloth contract, Steady Hands, the sous-chef and the Spice Rack. All of them now stay when you sell your business, so you buy each one once, and anything you already have stays yours. Seeds cost and harvests pay seconds of your cat's income, so the garden keeps paying its share as your business grows, and herbs, rare herbs, potions and dyes sell in the Bag for a price set when the herbs were picked.
 
 ## Fixes
 - Lucky Paws slots: the win line is no longer cut off by the Lucky Respin button. The button now sits under your cat, and the win line has the whole width.

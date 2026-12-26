@@ -49,6 +49,10 @@ TCF.AID_UPGRADES = {
   { key = "fast",     name = "Steady Hands",        desc = "Bandages are made twice as fast.",                                       cost = 2e7 },
 }
 
+-- (1.9.3) the upgrades cost seconds of the cat's income (Herbalism.lua TCF:KeptPrice), never less than the cost above,
+-- and are kept through a sale: First Aid opens at 5e13 Trade Gold, where the fixed prices were a fraction of a second
+TCF.AID_UP_SECS = { medic = 300, contract = 600, fast = 1200 }
+
 local function A(self)
   local s = TCF:ProfState()
   s.aid = s.aid or { queue = nil, up = {} }
@@ -56,10 +60,12 @@ local function A(self)
 end
 TCF.AidState = A
 
+function TCF:AidUpgradeCost(u) return self:KeptPrice(A(self), u.cost, TCF.AID_UP_SECS[u.key]) end
+
 function TCF:BuyAidUpgrade(key)
   local a = A(self)
   for _, u in ipairs(TCF.AID_UPGRADES) do
-    if u.key == key and not a.up[key] and self:SpendGold(u.cost) then a.up[key] = true; self:MarkDirty(); return true end
+    if u.key == key and not a.up[key] and self:SpendGold(self:AidUpgradeCost(u)) then a.up[key] = true; self:MarkDirty(); return true end
   end
   return false
 end
@@ -127,6 +133,7 @@ end
 
 local function advance(self, dt, offline)
   local a, s = A(self)
+  self:NoteBestIncome(a)   -- (1.9.3) the upgrades' prices never fall below half the best income since First Aid opened
   local guard = 0
   local remaining = dt
   while remaining > 0 and guard < 3000 do
@@ -188,4 +195,5 @@ function TCF:DropCloth(level)
 end
 
 table.insert(TCF.PROF_MODULES, { key = "firstaid", advance = advance,
-  reset = function(self, s) if s.aid then s.aid.up = {}; s.aid.queue = nil end end })
+  -- (1.9.3) a sale keeps the field medic, the contract and Steady Hands; only a queue of bandages stops
+  reset = function(self, s) if s.aid then s.aid.queue = nil end end })

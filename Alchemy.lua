@@ -28,18 +28,20 @@ TCF.POTIONS = {
   { "p_wisdom2",   "Flask of Distilled Wisdom",   "INV_Potion_97",  "xp",      0.30, 120, 300, { dreamfoil = 7, icecap = 3, lotus = 1 }, 4 },
 }
 TCF.POTION_BY_KEY = {}
+TCF.POTION_HERB_SHARE = 1.2
 -- a potion as the Crafting list shows it (an item-like table: id, name, icon, rarity)
 for _, p in ipairs(TCF.POTIONS) do
   local it = { id = p[1], name = p[2], icon = p[3], kind = p[4], value = p[5], minutes = p[6], skill = p[7], mats = p[8],
                rarity = p[9], potion = true }
   TCF.POTION_BY_KEY[p[1]] = it
-  -- what a potion sells for: about what its herbs are worth, and a bit more
+  -- what a potion sells for: about what its herbs are worth, and a bit more (1.9.3: a potion brewed from herbs with a
+  -- Bag price takes 1.2 times their price with it, Professions.lua TCF:Craft)
   local worth = 0
   for k, n in pairs(p[8]) do
     local m = TCF.MAT_BY_KEY and TCF.MAT_BY_KEY[k]
     worth = worth + (m and m.value or 0) * n
   end
-  TCF.AddMat(p[1], p[2], p[3], floor(worth * 1.2), "herbalism")
+  TCF.AddMat(p[1], p[2], p[3], floor(worth * TCF.POTION_HERB_SHARE), "herbalism")
 end
 
 -- the recipes: after the herbal cosmetics in Herbalism's Crafting list
