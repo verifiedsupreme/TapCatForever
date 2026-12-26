@@ -413,7 +413,8 @@ function TCF:CasinoShownLuckyLeft()
 end
 
 -- One line for the stats bar: a game's numbers, or the account totals (game = nil), as the player has seen them
-function TCF:CasinoStatsLine(game)
+-- (2.0) short: the shorter line the Casino's header falls back to when the full one doesn't fit (big numbers)
+function TCF:CasinoStatsLine(game, short)
   local c = self:CasinoData()
   local s = (game and c[game]) or c.total
   local first = firstVeil()
@@ -422,6 +423,11 @@ function TCF:CasinoStatsLine(game)
   local C = TCF.Commas
   local net = s.won - s.wagered
   local left = self:CasinoShownLuckyLeft()
+  if short then
+    local luck = left > 0 and string.format("   |cff40ff40Lucky play left %s|r", C(left)) or "   |cffaaaaaaLucky play: back tomorrow|r"
+    return string.format("Played %s   Bet %s   Net %s%s|r   Biggest win %s%s",
+      C(s.played), C(s.wagered), net >= 0 and "|cff40ff40+" or "|cffff6060-", C(math.abs(net)), C(s.biggest), luck)
+  end
   local luck = left > 0 and string.format("   |cff40ff40Lucky play left today: %s|r", C(left)) or "   |cffaaaaaaLucky play: back tomorrow|r"
   return string.format("Played %s   Total bet %s   Paid back %s   Net %s%s|r   Biggest win %s%s",
     C(s.played), C(s.wagered), C(s.won), net >= 0 and "|cff40ff40+" or "|cffff6060-", C(math.abs(net)), C(s.biggest), luck)

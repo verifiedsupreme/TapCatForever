@@ -544,6 +544,19 @@ local function Card(parent, opts)
   end
   c.big = tex(c, nil, 40, 40, "ARTWORK"); c.big:SetPoint("CENTER", 0, -2)
   c.sol, c.front = sol, "classic"
+  -- (Solitaire) the small suit under the rank instead of top right: a card covered in the Draw 3 waste fan shows
+  -- only its left edge
+  local function placeSmall(self)
+    self.small:ClearAllPoints()
+    if self.suitLeft then self.small:SetPoint("TOPLEFT", 5, self.front == "big" and -24 or -20)
+    else self.small:SetPoint("TOPRIGHT", -6, -5) end
+  end
+  function c:SuitLeft(on)
+    on = (on and self.sol) and true or false
+    if (self.suitLeft or false) == on then return end
+    self.suitLeft = on
+    placeSmall(self)
+  end
   function c:SetBack(path)
     if path and self.backPath ~= path then
       self.backPath = path; self.back:SetTexture(path); self.back:SetTexCoord(0, 1, 0, 180 / 256)
@@ -557,6 +570,7 @@ local function Card(parent, opts)
       local size = front == "big" and 19 or 15
       self.rank:SetFont(self.fontPath, size, ""); self.rank2:SetFont(self.fontPath, size, "")
     end
+    if self.suitLeft then placeSmall(self) end
     if self.code then self:Set(self.code, self.up) end
   end
   if sol and c.fontPath and c.rank.SetFont then c.rank:SetFont(c.fontPath, 15, ""); c.rank2:SetFont(c.fontPath, 15, "") end
@@ -994,8 +1008,9 @@ TCF.UI.Builders.casino = function(page, win)
     vbtns[v[1]] = b
   end
   cv.viewBtns = vbtns
-  local limits = U.Text(cv, "GameFontHighlightSmall", "", "LEFT"); limits:SetPoint("TOPLEFT", 414, -5); limits:SetWidth(466)
-  local stats = U.Text(cv, "GameFontDisableSmall", "", "LEFT"); stats:SetPoint("TOPLEFT", 414, -19); stats:SetWidth(466)
+  local STATS_W = 466
+  local limits = U.Text(cv, "GameFontHighlightSmall", "", "LEFT"); limits:SetPoint("TOPLEFT", 414, -5); limits:SetWidth(STATS_W)
+  local stats = U.Text(cv, "GameFontDisableSmall", "", "LEFT"); stats:SetPoint("TOPLEFT", 414, -19); stats:SetWidth(STATS_W)
   for _, fs in ipairs({ limits, stats }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
   cv.limits, cv.stats = limits, stats
   local statsHit = CreateFrame("Frame", nil, cv); statsHit:SetSize(466, 28); statsHit:SetPoint("TOPLEFT", 414, -3); statsHit:EnableMouse(true)
@@ -1133,6 +1148,9 @@ TCF.UI.Builders.casino = function(page, win)
     local key = self.view
     if key == "deathroll" and TCF.DR and TCF.DR.ViewGame then key = TCF.DR.ViewGame() end
     stats:SetText(TCF:CasinoStatsLine(key))
+    -- (2.0) four game buttons leave the line 466 wide: big numbers get the short line (the tooltip has them all)
+    local w = (stats.GetUnboundedStringWidth and stats:GetUnboundedStringWidth()) or (stats.GetStringWidth and stats:GetStringWidth())
+    if type(w) == "number" and w > STATS_W then stats:SetText(TCF:CasinoStatsLine(key, true)) end
     if self.view == "slots" then self.slots:Refresh(light)
     elseif self.view == "blackjack" then self.bj:Refresh(light)
     elseif drRefresh then drRefresh(light) end

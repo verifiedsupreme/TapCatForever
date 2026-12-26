@@ -56,10 +56,13 @@ def check(seed, load_addon):
     _clock(load_addon)
     _compact(load_addon)
     _others(load_addon)
+    _review(load_addon)
     print("solitaire table section (columns fit both tables at their longest, the compact Casino fits its page, click and place with "
           "rings, the stock, double click, right click, drag and a miss that slides back, the clock after the deal and only while "
           "shown, the pause cover after 90 seconds and with the Collection open, the compact chooser, no garbage on a clock frame, "
-          "the win banner and bounce, blackjack wears the chosen back, the Compendium's card backs): all checks passed")
+          "the win banner and bounce, blackjack wears the chosen back, the Compendium's card backs, the compact chooser restarts the Daily "
+          "Deal, a drag cut short by the window goes back, New game during Finish wins first, Play again on a won Daily Deal, the "
+          "Draw 3 fan's suits, the first try's clock with the window closed): all checks passed")
 
 
 def _fits(load_addon):
@@ -308,4 +311,90 @@ def _others(load_addon):
       ck(s.back == "baize", "a click on an owned back uses it")
       cf.cardSub = "darkmoon"; cf:Refresh()
       ck(not pg:IsShown() and cf.faireView and cf.faireView:IsShown(), "Darkmoon cards again")
+    ''')
+
+
+# the 2.0 review: the compact chooser restarts the Daily Deal and shows its lines; a drag cut short by the window
+# closing puts the cards back; New game while Finish plays finishes and wins first (no loss); the Daily Deal box
+# offers Play again once today's is won; a covered card of the Draw 3 fan shows its suit under the rank; the first
+# try's clock catches up after the window was closed; the Casino's stats line falls back to a short one
+def _review(load_addon):
+    lua = load_addon()
+    run(lua, r'''
+      local win, cv, V = open(true)
+      V:PlayDaily(); V:SkipAnims()
+      for _ = 1, 3 do V:DoMove(S.DRAW) end
+      local tries = T:SolDailyInfo().tries
+      V:Action("new")
+      ck(V.chooser:IsShown() and V.chBtns.daily.text == "Restart the Daily Deal", "the chooser offers a restart: " .. tostring(V.chBtns.daily.text))
+      ck((V.chInfo[1].text or ""):find("Daily Deal") and (V.chInfo[3].text or ""):find("New deal in"), "and the Daily Deal's lines: " .. tostring(V.chInfo[1].text) .. " / " .. tostring(V.chInfo[3].text))
+      ck(not table.concat({ V.chInfo[1].text or "", V.chInfo[2].text or "", V.chInfo[3].text or "" }):find("!"), "plain text")
+      V.chBtns.daily.scripts.OnClick(V.chBtns.daily)
+      ck(V.key == "daily" and V:Rec().mv == "" and T:SolDailyInfo().tries == tries + 1, "Restart deals the Daily Deal again")
+      ck(V.chelp and V.chelp:IsShown(), "a how to play button in the compact row")
+      T.db.ui.winCompact = false
+      win:ApplyLayout()
+    ''')
+    lua = load_addon()
+    run(lua, r'''
+      local win, cv, V = open(false)
+      V:NewGame("classic"); V:SkipAnims()
+      local g = V:Rec()
+      -- a drag cut short by the window closing: the cards go back to their pile
+      local fp, fn, to = findMove(V)
+      local tries = 0
+      while not fp and tries < 40 do clickCard(V, S.STOCK, 0); V:SkipAnims(); fp, fn, to = findMove(V); tries = tries + 1 end
+      if fp then
+        local r = rect(V, fp, fn)
+        V:Press(r.x + 8, r.y + 4, "LeftButton")
+        V:Move(r.x + 200, 400)
+        ck(V.drag, "a drag")
+        local c = V.drag.cards[1]
+        V:Hidden(); V:Refresh(false)   -- (what the window closing and opening again does: the box's OnHide and OnShow)
+        V:SkipAnims()
+        ck(not V.drag and math.abs(c.x - c.tx) < 1 and math.abs(c.y - c.ty) < 1 and math.abs(c.x - r.x) < 1, "the dragged card is back: " .. c.x .. "," .. c.y .. " vs " .. r.x .. "," .. r.y)
+      end
+      -- New game while Finish plays: the game is won, not lost
+      V:NewGame("classic"); V:SkipAnims()
+      local st = V.st
+      for i = 1, 7 do st.tab[i] = { down = {}, up = {} } end
+      st.stock, st.waste, st.f = {}, {}, { 10, 10, 10, 10 }
+      st.tab[1].up = { 13, 25 }; st.tab[2].up = { 26, 12 }; st.tab[3].up = { 39, 51 }; st.tab[4].up = { 52, 38 }
+      st.tab[5].up = { 11 }; st.tab[6].up = { 24 }; st.tab[7].up = { 37, 50 }
+      local s = T:SolData()
+      local played, won = s.stats.classic.played, s.stats.classic.won
+      V:Action("finish")
+      ck(V.finishing, "Finish plays")
+      frames(3, 0.09)
+      V:Action("new")
+      ck(not V.finishing and s.stats.classic.won == won + 1 and s.stats.classic.played == played + 1, "New game during Finish: the game is won first")
+      ck(V.banner:IsShown(), "and the win shows")
+      -- the Daily Deal box after today's is won: Play again
+      V:PlayDaily(); V:SkipAnims()
+      local d = s.daily
+      d.won[T:SolDailyInfo().D] = true
+      V:RefreshInfo()
+      local b = V.dailyBox.play
+      ck(b.text == "Play again", "Play again once today's is won: " .. tostring(b.text))
+      b.scripts.OnClick(b)
+      ck(V.key == "daily" and V:Rec().mv == "", "and it deals it again")
+      -- the Draw 3 fan: covered cards show their suit under the rank
+      V:NewGame("hard"); V:SkipAnims()
+      V:DoMove(S.DRAW); V:SkipAnims()
+      local w = V.st.waste
+      ck(#w == 3, "three cards in the fan")
+      ck(V.cards[w[1]].suitLeft and V.cards[w[2]].suitLeft and not V.cards[w[3]].suitLeft, "suits under the rank on the covered cards")
+      -- the Daily Deal's first try: the clock catches up after the window was closed
+      T.db.solitaire.games.daily = nil
+      for k, fn in pairs(T.TEST_DAY_RESETS) do if k == "solitaire_daily" then fn(T) end end
+      V:PlayDaily(); frames(40, 0.05)
+      V:DoMove(S.DRAW)
+      local now = GetServerTime()
+      cv:SetView("slots")
+      GetServerTime = function() return now + 300 end
+      cv:SetView("solitaire")
+      frames(2, 0.05)
+      ck(V:Rec().t >= 300, "the first try's clock kept going: " .. V:Rec().t)
+      V:Pause()
+      ck((V.coverSub.text or ""):find("keeps going"), "the pause cover says so")
     ''')

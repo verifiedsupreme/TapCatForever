@@ -13,7 +13,8 @@
 -- Everything is clicked with the mouse: click a card to pick it up (and the cards over it), click where it goes.
 -- A double click or a right click sends a card home (or to the best column); a right click on the felt sends
 -- every safe card home. Cards can be dragged too. The clock only runs while the table shows, and after 90
--- seconds without a click the table pauses behind a cover until the next click.
+-- seconds without a click the table pauses behind a cover until the next click. (The Daily Deal's first try is
+-- timed from its first move whatever the window does: Solitaire.lua catchUp.)
 --
 -- The 52 cards are made once and moved around; the cards take no mouse clicks themselves: one hit frame over the
 -- table works out which pile and card is under the cursor (V:HitTest, from the rectangles V:Render keeps). One
@@ -77,6 +78,13 @@ local function bigButton(b, size)
     bigFonts[size] = set
   end
   b:SetNormalFontObject(set[1]); b:SetHighlightFontObject(set[2]); b:SetDisabledFontObject(set[3])
+end
+
+-- a button back at the template's own text (the full layout, after the compact one made it big)
+local function plainButton(b)
+  if b.SetNormalFontObject and _G.GameFontNormal and _G.GameFontHighlight and _G.GameFontDisable then
+    b:SetNormalFontObject(_G.GameFontNormal); b:SetHighlightFontObject(_G.GameFontHighlight); b:SetDisabledFontObject(_G.GameFontDisable)
+  end
 end
 
 ---------------------------------------------------------------- where piles and cards go
@@ -287,7 +295,11 @@ function TCF.UI.CasinoSolitaire(box, win)
   local dLine1 = U.Text(daily, "GameFontHighlightSmall", "Same deal for everyone today.", "LEFT"); at(dLine1, daily, 8, 26)
   local dLine2 = U.Text(daily, "GameFontHighlightSmall", "", "LEFT"); at(dLine2, daily, 8, 41); dLine2:SetWidth(204)
   local dLine3 = U.Text(daily, "GameFontHighlightSmall", "", "LEFT"); at(dLine3, daily, 8, 56); dLine3:SetWidth(204)
-  local dPlay = U.Button(daily, "Play", 74, 22, function() V:PlayDaily() end); at(dPlay, daily, 8, 74)
+  local dPlay = U.Button(daily, "Play", 74, 22, function()
+    local info = TCF:SolDailyInfo()
+    if info.played and info.won and V.key == "daily" then V:NewGame("daily") else V:PlayDaily() end
+  end)
+  at(dPlay, daily, 8, 74)
   local dStreak = U.Text(daily, "GameFontHighlightSmall", "", "LEFT"); at(dStreak, daily, 90, 79); dStreak:SetWidth(120)
   local dLeft = U.Text(daily, "GameFontDisableSmall", "", "LEFT"); at(dLeft, daily, 8, 102); dLeft:SetWidth(204)
   if dStreak.SetWordWrap then dStreak:SetWordWrap(false) end
@@ -323,8 +335,8 @@ function TCF.UI.CasinoSolitaire(box, win)
   ---------------------------------------------------------------- the compact controls
   local bottom = CreateFrame("Frame", nil, box); bottom:SetSize(CW, BAR_H); at(bottom, box, 0, COMPACT_H - BAR_H); level(bottom, box, 20)
   local bottomBg = bottom:CreateTexture(nil, "BACKGROUND"); bottomBg:SetAllPoints(); bottomBg:SetColorTexture(0.03, 0.09, 0.06, 0.62)
-  local status = U.Text(bottom, "GameFontHighlightLarge", "", "CENTER"); at(status, bottom, CW / 2, 7, "TOP"); bigFont(status, 26)
-  status:SetWidth(CW - 20)
+  local status = U.Text(bottom, "GameFontHighlightLarge", "", "CENTER"); at(status, bottom, CW / 2 - 22, 7, "TOP"); bigFont(status, 26)
+  status:SetWidth(CW - 64)
   if status.SetWordWrap then status:SetWordWrap(false) end
   local cbtns = {}
   for i, a in ipairs({ { "new", "New game" }, { "undo", "Undo" }, { "hint", "Hint" }, { "finish", "Finish" }, { "daily", "Daily" }, { "coll", "Collection" } }) do
@@ -335,10 +347,16 @@ function TCF.UI.CasinoSolitaire(box, win)
     bigButton(b, 22)
     cbtns[a[1]] = b
   end
+  -- how to play (the full layout's "?")
+  local chelp = U.Button(bottom, "?", 36, 32, nil); at(chelp, bottom, CW - 42, 4)
+  bigButton(chelp, 20)
+  U.Tip(chelp, function(tt) V:HowToPlay(tt) end)
+  U.Tip(cbtns.daily, function(tt) V:DailyTip(tt) end)
   bottom:Hide()
-  V.bottom, V.status, V.cbtns = bottom, status, cbtns
-  -- New game's chooser (compact)
-  local chooser = U.Panel(box, 420, 300, 0.97); level(chooser, box, 300)
+  V.bottom, V.status, V.cbtns, V.chelp = bottom, status, cbtns, chelp
+  -- New game's chooser (compact): the three modes, the Daily Deal (Restart when it is the game on the table) and
+  -- what the full layout's Daily Deal box says
+  local chooser = U.Panel(box, 460, 390, 0.97); level(chooser, box, 300)
   local chBg = chooser:CreateTexture(nil, "BACKGROUND", nil, -1); chBg:SetPoint("TOPLEFT", 4, -4); chBg:SetPoint("BOTTOMRIGHT", -4, 4)
   chBg:SetColorTexture(0.06, 0.05, 0.09, 1)
   chooser:SetPoint("CENTER", box, "CENTER", 0, 0)
@@ -347,18 +365,36 @@ function TCF.UI.CasinoSolitaire(box, win)
   local chBtns = {}
   for i, key in ipairs({ "easy", "classic", "hard", "daily" }) do
     local label = key == "daily" and "Daily Deal" or S.MODES[key].name
-    local b = U.Button(chooser, label, 380, 46, function()
+    local b = U.Button(chooser, label, 400, 46, function()
       chooser:Hide()
-      if key == "daily" then V:PlayDaily() elseif key == V.key then V:NewGame(key) else V:SetMode(key) end
+      if key == V.key then V:NewGame(key)   -- (the Daily Deal on the table: a restart, for practice)
+      elseif key == "daily" then V:PlayDaily() else V:SetMode(key) end
     end)
     b:SetPoint("TOP", 0, -50 - (i - 1) * 52)
     bigButton(b, 22)
+    if key == "daily" then U.Tip(b, function(tt) V:DailyTip(tt) end)
+    else
+      U.Tip(b, function(tt)
+        local m = S.MODES[key]
+        tt:AddLine(m.name, 1, 0.82, 0)
+        tt:AddLine(m.desc .. ". Undo as much as you like.", 1, 1, 1, true)
+        tt:AddLine(string.format("A win is worth %d XP.", m.xp), 0.4, 1, 0.4)
+        tt:AddLine("Leaving a game you've played counts as a loss.", 0.8, 0.8, 0.8, true)
+      end)
+    end
     chBtns[key] = b
   end
-  local chClose = U.Button(chooser, "Close", 160, 34, function() chooser:Hide() end); chClose:SetPoint("BOTTOM", 0, 12)
-  bigButton(chClose, 18)
+  local chInfo = {}
+  for i = 1, 3 do
+    local fs = U.Text(chooser, "GameFontHighlight", "", "CENTER"); fs:SetPoint("TOP", 0, -260 - (i - 1) * 24); fs:SetWidth(420)
+    bigFont(fs, 17)
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    chInfo[i] = fs
+  end
+  local chClose = U.Button(chooser, "Close", 160, 38, function() chooser:Hide() end); chClose:SetPoint("BOTTOM", 0, 14)
+  bigButton(chClose, 20)
   chooser:Hide()
-  V.chooser, V.chBtns = chooser, chBtns
+  V.chooser, V.chBtns, V.chInfo = chooser, chBtns, chInfo
 
   ---------------------------------------------------------------- state
   function V:Lay() return LAYOUTS[self.mode] end
@@ -415,10 +451,11 @@ function TCF.UI.CasinoSolitaire(box, win)
     local shown = {}
     local rects = {}
     self.rects = rects
-    local function card(code, x, y, up, lv, delay)
+    local function card(code, x, y, up, lv, delay, suitLeft)
       local c = self.cards[code]
       if c.backPath ~= backArt then c:SetBack(backArt) end
       if c.front ~= front then c:SetFront(front) end
+      if (c.suitLeft or false) ~= (suitLeft or false) then c:SuitLeft(suitLeft) end
       shown[code] = true
       place(c, x, y, up, lv, dur, delay)
     end
@@ -446,7 +483,7 @@ function TCF.UI.CasinoSolitaire(box, win)
     for i = max(1, nw - fanN), nw do
       local k = i - (nw - fanN)   -- 0 for the card under the fan, then 1..fanN
       local x = wx + max(0, k - 1) * lay.fan
-      card(st.waste[i], x, wy, true, 60 + (i % 40))
+      card(st.waste[i], x, wy, true, 60 + (i % 40), nil, i < nw and k >= 1)   -- (a covered card of the fan: its suit under the rank)
       if i == nw then rects[#rects + 1] = { p = WASTE, x = x, y = wy, w = CARD_W, h = CARD_H, n = 1, top = true } end
     end
     if nw == 0 then rects[#rects + 1] = { p = WASTE, x = wx, y = wy, w = CARD_W, h = CARD_H, n = 0, base = true } end
@@ -758,7 +795,10 @@ function TCF.UI.CasinoSolitaire(box, win)
   -- a move; true when it was made
   function V:DoMove(c, fin)
     local ok, res = TCF:SolMove(self.key, c, fin)
-    if not ok then return false end
+    if not ok then
+      if self.st and #self.st.mv >= S.MAX_MOVES then self:SetMessage("This game can't take any more moves. Try a new game.") end
+      return false
+    end
     self.sel, self.hint = nil, nil
     if not fin then TCF:PlaySound("click") end
     self:Input()
@@ -774,7 +814,8 @@ function TCF.UI.CasinoSolitaire(box, win)
     self:Input()
     if self.paused then self:Resume() end
     if a == "new" then
-      if self.mode == "compact" then self.chooser:Show(); return end
+      if self:FinishFirst() then return end
+      if self.mode == "compact" then self:ShowChooser(); return end
       self:NewGame(self.key)
     elseif a == "undo" then
       if self:Busy() then return end
@@ -809,6 +850,7 @@ function TCF.UI.CasinoSolitaire(box, win)
   end
 
   function V:NewGame(key)
+    if self:FinishFirst() then return end
     self:StopBounce()
     TCF:SolNewGame(key)
     self:Load()
@@ -818,6 +860,7 @@ function TCF.UI.CasinoSolitaire(box, win)
 
   function V:SetMode(key)
     if key == self.key then return end
+    if self:FinishFirst() then return end
     self:StopBounce()
     TCF:SolSetMode(key)
     self:Load()
@@ -830,6 +873,7 @@ function TCF.UI.CasinoSolitaire(box, win)
   function V:PlayDaily()
     self:Input()
     if self.paused then self:Resume() end
+    if self:FinishFirst() then return end
     self:StopBounce()
     local info = TCF:SolDailyInfo()
     if not info.seed then return end
@@ -839,6 +883,32 @@ function TCF.UI.CasinoSolitaire(box, win)
     if g and #g.mv == 0 and not g.started then self:Deal() else self:SkipAnims(); self:Render(0) end
     self:RefreshAll()
     TCF:PlaySound("click")
+  end
+
+  -- (compact) New game's chooser, with the Daily Deal box's lines
+  function V:ShowChooser()
+    local info = TCF:SolDailyInfo()
+    for k, b in pairs(self.chBtns) do
+      if k == "daily" then
+        b:SetText(self.key == "daily" and "Restart the Daily Deal" or info.played and "Back to the Daily Deal" or "Daily Deal")
+        b:SetEnabled(info.seed and true or false)
+      else
+        b:SetText(k == self.key and ("New " .. S.MODES[k].name .. " game") or S.MODES[k].name)
+      end
+    end
+    local l = self.chInfo
+    if info.seed then
+      local tier = S.TIERS[info.tier]
+      l[1]:SetText(string.format("|cffffd100Daily Deal:|r %s, %s, Draw %d", info.weekday, tier.name, tier.draw))
+      local pay = info.won and "|cff9be09bWon today|r" or info.paid and "|cff9be09bPaid today|r" or string.format("|cff40ff40Win it for %d TapCoins|r", S.DAILY_COINS)
+      l[2]:SetText(string.format("%s   Streak %d %s", pay, info.streak, info.streak == 1 and "day" or "days"))
+      local best = TCF.SolRealmBest and TCF:SolRealmBest(info.D)
+      local left = "New deal in " .. TCF.SolUntil(info.left)
+      l[3]:SetText(best and string.format("Realm best %s by %s   %s", TCF.SolClock(best.s), best.short or best.n, left) or left)
+    else
+      for i = 1, 3 do l[i]:SetText("") end
+    end
+    self.chooser:Show()
   end
 
   function V:SetMessage(text)
@@ -852,7 +922,10 @@ function TCF.UI.CasinoSolitaire(box, win)
   function V:Pause()
     if self.paused then return end
     self.paused = true
+    local hadDrag = self.drag
     self.press, self.drag, self.sel = nil, nil, nil
+    if hadDrag and self.st then self:Render(0) end   -- (cards being dragged go back)
+    self.coverSub:SetText(TCF:SolBoardClock(self.key) and "On your first try of the Daily Deal the clock keeps going." or "The clock waits for you.")
     self.cover:Show()
   end
   function V:Resume()
@@ -1035,12 +1108,19 @@ function TCF.UI.CasinoSolitaire(box, win)
         end
       end
     end
-    -- the clock: only while the game is on, the table shows and it isn't paused (the Collection pauses it too)
+    -- the clock: only while the game is on, the table shows and it isn't paused (the Collection pauses it too).
+    -- The first try of the Daily Deal keeps time by the realm's clock whatever happens (Solitaire.lua catchUp)
     local g = V.key and V:Rec()
-    if g and not g.won and g.started and not V.paused and not V.collOpen then
-      busy = true
-      TCF:SolTick(V.key, e)
-      if now() - (V.lastInput or now()) > S.IDLE then V:Pause() end
+    if g and not g.won and g.started then
+      local stopped = V.paused or V.collOpen
+      if not stopped then
+        busy = true
+        TCF:SolTick(V.key, e)
+        if now() - (V.lastInput or now()) > S.IDLE then V:Pause() end
+      elseif TCF:SolBoardClock(V.key) then
+        busy = true
+        TCF:SolClockNow(V.key)
+      end
       local sec = floor(g.t)
       if sec ~= lastSec then lastSec = sec; V:RefreshClock() end
     end
@@ -1074,7 +1154,7 @@ function TCF.UI.CasinoSolitaire(box, win)
   ---------------------------------------------------------------- text
   function V:RefreshClock()
     local g = self:Rec()
-    local secs = g and floor(g.t) or 0
+    local secs = g and floor(TCF:SolClockNow(self.key)) or 0
     local moves = g and floor(#g.mv / 3) or 0
     self.tValue:SetText(TCF.SolClock(secs))
     self.mValue:SetText(TCF.Commas(moves))
@@ -1125,9 +1205,10 @@ function TCF.UI.CasinoSolitaire(box, win)
       if info.won then db.line3:SetText("|cff9be09bWon today|r")
       elseif info.paid then db.line3:SetText("|cff9be09bPaid today|r")
       else db.line3:SetText(string.format("|cff40ff40Win it for %d TapCoins|r", S.DAILY_COINS)) end
+      -- (here and won: Play again restarts it, for practice)
       local here = info.played and key == "daily"
-      db.play:SetText(here and "Playing" or info.played and "Go back" or "Play")
-      db.play:SetEnabled(not here)
+      db.play:SetText(here and (info.won and "Play again" or "Playing") or info.played and "Go back" or "Play")
+      db.play:SetEnabled(not here or info.won)
       db.streak:SetText(string.format("Streak %d %s", info.streak, info.streak == 1 and "day" or "days"))
       db.left:SetText("New deal in " .. TCF.SolUntil(info.left))
     else
@@ -1138,7 +1219,7 @@ function TCF.UI.CasinoSolitaire(box, win)
     self.bar:SetMinMaxValues(0, max(1, need)); self.bar:SetValue(need > 0 and into or 1)
     local nextR = TCF:SolNextReward()
     self.lvlText:SetText(need > 0 and string.format("%s / %s XP%s", TCF.Commas(into), TCF.Commas(need), nextR and ("   Next: " .. nextR) or "") or "The top level. Well played.")
-    self.backPic:SetTexture(TCF.SolBackArt(s.back))
+    self.backPic:SetTexture(TCF.SolBackArt(s.back)); self.backPic:SetTexCoord(0, 1, 0, 180 / 256)   -- (a new texture resets its coordinates)
     local n, total = TCF:SolOwnedCount()
     self.collText:SetText(string.format("%d of %d card backs", n, total))
     local f = TCF.SOL_FELT_BY_KEY[s.felt] or TCF.SOL_FELTS[1]
@@ -1166,6 +1247,7 @@ function TCF.UI.CasinoSolitaire(box, win)
     tt:AddLine("Easy deals can always be won. Classic and Hard can be any deal, and not every deal can be won.", 0.8, 0.8, 0.8, true)
     tt:AddLine("Wins give Solitaire XP. Levels and goals unlock card backs, felts and titles.", 0.4, 1, 0.4, true)
     tt:AddLine("The clock runs only while the table is open, and stops after 90 seconds without a click.", 0.8, 0.8, 0.8, true)
+    tt:AddLine("On your first try of the Daily Deal it keeps going from your first move until you win.", 0.8, 0.8, 0.8, true)
   end
 
   function V:DailyTip(tt)
@@ -1176,6 +1258,7 @@ function TCF.UI.CasinoSolitaire(box, win)
     tt:AddLine(string.format("The first win each day pays %d TapCoins and %d XP or more. Win 5 in a week (Monday to Sunday) for %d TapCoins more.",
       S.DAILY_COINS, S.DAILY_XP, S.WEEK_COINS), 0.4, 1, 0.4, true)
     tt:AddLine("Only your first try counts for the realm leaderboard. A Hint adds 15 seconds and an Undo 5.", 0.85, 0.85, 0.85, true)
+    tt:AddLine("On your first try the clock keeps going from your first move, even with the window closed.", 0.85, 0.85, 0.85, true)
     if info.seed and info.par then tt:AddLine(string.format("It can be won in about %s moves.", TCF.Commas(info.par)), 0.7, 0.7, 0.7) end
   end
 
@@ -1208,7 +1291,7 @@ function TCF.UI.CasinoSolitaire(box, win)
     b:SetPoint("TOPLEFT", 150 + (i - 1) * 104, -10)
     tabs[tb[1]] = b
   end
-  V.collTabs = tabs
+  V.collTabs, V.collClose = tabs, cClose
   local cHint = U.Text(coll, "GameFontHighlightSmall", "", "LEFT"); cHint:SetPoint("BOTTOMLEFT", 14, 12)
   local cCount = U.Text(coll, "GameFontNormal", "", "RIGHT"); cCount:SetPoint("BOTTOMRIGHT", -14, 11)
   V.collHint, V.collCount = cHint, cCount
@@ -1217,7 +1300,7 @@ function TCF.UI.CasinoSolitaire(box, win)
   local cells = {}
   for i, b in ipairs(TCF.SOL_BACKS) do
     local cell = CreateFrame("Button", nil, backsView)
-    cell.pic = cell:CreateTexture(nil, "ARTWORK"); cell.pic:SetAllPoints(); cell.pic:SetTexCoord(0, 1, 0, 180 / 256); cell.pic:SetTexture(b.art)
+    cell.pic = cell:CreateTexture(nil, "ARTWORK"); cell.pic:SetAllPoints(); cell.pic:SetTexture(b.art); cell.pic:SetTexCoord(0, 1, 0, 180 / 256)
     cell.sel = cell:CreateTexture(nil, "OVERLAY"); cell.sel:SetTexture(CART .. "sol_ring"); cell.sel:SetTexCoord(0, 1, 0, 180 / 256)
     cell.sel:SetPoint("TOPLEFT", -5, 5); cell.sel:SetPoint("BOTTOMRIGHT", 5, -5); cell.sel:SetVertexColor(1, 0.82, 0.25)
     cell.lock = cell:CreateTexture(nil, "OVERLAY", nil, 2); cell.lock:SetTexture(CART .. "sol_lock"); cell.lock:SetSize(22, 22); cell.lock:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -1400,6 +1483,16 @@ function TCF.UI.CasinoSolitaire(box, win)
     self.cover:ClearAllPoints(); self.cover:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
     if mode == "full" then self.cover:SetSize(624, FULL_H) else self.cover:SetSize(CW, COMPACT_H - BAR_H) end
     self.coll:SetSize(CW - 16, h - 16)
+    -- the Collection's tabs and Close: big in compact, like the rest of its buttons
+    local big = mode == "compact"
+    for i, k in ipairs({ "backs", "table", "stats" }) do
+      local b = self.collTabs[k]
+      b:SetSize(big and 150 or 100, big and 34 or 22)
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", self.coll, "TOPLEFT", big and 190 + (i - 1) * 158 or 150 + (i - 1) * 104, big and -8 or -10)
+      if big then bigButton(b, 20) else plainButton(b) end
+    end
+    self.collClose:SetSize(big and 110 or 80, big and 34 or 22)
+    if big then bigButton(self.collClose, 20) else plainButton(self.collClose) end
     self.bannerAt:ClearAllPoints(); self.bannerAt:SetPoint("CENTER", box, "TOPLEFT", mode == "full" and 312 or CW / 2, -(mode == "full" and 196 or 260))
     self.banner.base = mode == "compact" and 1.6 or 1
     if mode ~= "compact" then self.chooser:Hide() end
@@ -1424,19 +1517,36 @@ function TCF.UI.CasinoSolitaire(box, win)
   box:HookScript("OnShow", function() V:Input(); V:Refresh(false) end)
   box:HookScript("OnHide", function() V:Hidden() end)
   function V:Hidden()
+    local hadDrag = self.drag
     self.press, self.drag = nil, nil
     self:StopBounce()
-    if self.finishing then
-      -- the window closed during Finish: the rest of the cards go home now
-      local fin = self.finishing; self.finishing = nil
-      for i = fin.i, #fin.plan do
-        local ok, res = TCF:SolMove(self.key, fin.plan[i], true)
-        if not ok or res then break end
-      end
-      self:Load()
-    end
+    -- (the window closed during Finish: the rest of the cards go home now)
+    if self:CompleteFinish() then self:Load()
+    elseif hadDrag and self.st then self:Render(0) end   -- cards being dragged go back to their pile
     if self.queue then self.queue = nil end
     if self.dealing then self:SkipAnims() end
+  end
+
+  -- Finish still playing: every card it has left goes home now. Returns true, and the win's result
+  function V:CompleteFinish()
+    local fin = self.finishing
+    if not fin then return false end
+    self.finishing = nil
+    local res
+    for i = fin.i, #fin.plan do
+      local ok, r = TCF:SolMove(self.key, fin.plan[i], true)
+      if not ok then break end
+      if r then res = r; break end
+    end
+    return true, res
+  end
+  -- a button that would leave the game while Finish plays: Finish ends at once and the win shows instead
+  function V:FinishFirst()
+    if not self.finishing then return false end
+    local _, res = self:CompleteFinish()
+    self:Load(); self:SkipAnims(); self:Render(0)
+    if res then self:Won(res) else self:RefreshAll() end
+    return true
   end
 
   function V:Refresh(light)
@@ -1520,8 +1630,10 @@ function TCF:RefreshCompendiumSolBacks(cf, ctx)
       cell.sel = cell:CreateTexture(nil, "OVERLAY"); cell.sel:SetTexture(CART .. "sol_ring"); cell.sel:SetTexCoord(0, 1, 0, 180 / 256)
       cell.sel:SetPoint("TOPLEFT", -4, 4); cell.sel:SetPoint("BOTTOMRIGHT", 4, -4); cell.sel:SetVertexColor(1, 0.82, 0.25)
       cell.lock = cell:CreateTexture(nil, "OVERLAY", nil, 2); cell.lock:SetTexture(CART .. "sol_lock"); cell.lock:SetSize(20, 20); cell.lock:SetPoint("BOTTOMRIGHT", -1, 1)
-      cell.name = U.Text(pg, "GameFontHighlightSmall", b.name, "CENTER"); cell.name:SetPoint("TOP", cell, "BOTTOM", 0, -2); cell.name:SetWidth(CB_W + CB_GAP)
-      if cell.name.SetWordWrap then cell.name:SetWordWrap(false) end
+      -- (two lines, so the longer names show whole)
+      cell.name = U.Text(pg, "GameFontHighlightSmall", b.name, "CENTER"); cell.name:SetPoint("TOP", cell, "BOTTOM", 0, -2); cell.name:SetWidth(CB_W + 4)
+      if cell.name.SetWordWrap then cell.name:SetWordWrap(true) end
+      if cell.name.SetMaxLines then cell.name:SetMaxLines(2) end
       cell.entry = b
       cell:SetScript("OnClick", function(sf)
         if TCF:SolChoose("back", sf.entry.key) then TCF:PlaySound("click"); TCF:RefreshCompendiumSolBacks(cf, ctx) end
@@ -1545,7 +1657,7 @@ function TCF:RefreshCompendiumSolBacks(cf, ctx)
     if owned then have = have + 1 end
     if not ctx.passes or ctx.passes(owned) then
       local col, row = k % CB_COLS, math.floor(k / CB_COLS)
-      cell:ClearAllPoints(); cell:SetPoint("TOPLEFT", col * (CB_W + CB_GAP), -(4 + row * (CB_H + 22)))
+      cell:ClearAllPoints(); cell:SetPoint("TOPLEFT", col * (CB_W + CB_GAP), -(4 + row * (CB_H + 32)))
       cell.pic:SetDesaturated(not owned); cell.pic:SetAlpha(owned and 1 or 0.6)
       cell.lock:SetShown(not owned)
       cell.sel:SetShown(s.back == cell.entry.key)
