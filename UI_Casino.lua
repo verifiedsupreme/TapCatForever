@@ -511,32 +511,71 @@ local CARD_W, CARD_H = 72, 101
 local SHOE_X, SHOE_Y = 790, 64
 local RED, BLACK = { 0.86, 0.2, 0.28 }, { 0.18, 0.15, 0.26 }
 
-local function Card(parent)
+-- (2.0) the Casino's playing card, shared with Solitaire (UI_Solitaire.lua): TCF.UI.CasinoCard(parent, opts).
+-- opts.sol: Solitaire's corners (the rank top left and a small suit top right, so the 17 to 24 px of a card
+-- that a column shows have both), a smaller rank, and the card fronts (c:SetFront). c:SetBack(path) changes
+-- the back (blackjack shows the back chosen in Solitaire). Set and Face build no tables.
+local SUIT_TEX, WHITE_SUIT_TEX, COURT_TEX = {}, {}, { [11] = CART .. "court_j", [12] = CART .. "court_q", [13] = CART .. "court_k" }
+for s, name in ipairs({ "spades", "hearts", "clubs", "diamonds" }) do
+  SUIT_TEX[s] = CART .. "suit_" .. name
+  WHITE_SUIT_TEX[s] = CART .. "sol_suit_" .. name
+end
+local FOUR = { { 0.16, 0.14, 0.24 }, { 0.86, 0.2, 0.28 }, { 0.13, 0.55, 0.24 }, { 0.16, 0.38, 0.86 } }
+local function Card(parent, opts)
+  local sol = opts and opts.sol
   local c = CreateFrame("Frame", nil, parent)
   c:SetSize(CARD_W, CARD_H)
   local sh = tex(c, "card_face", nil, nil, "BACKGROUND"); sh:SetPoint("TOPLEFT", 3, -4); sh:SetPoint("BOTTOMRIGHT", 3, -4)
   sh:SetTexCoord(0, 1, 0, 180 / 256); sh:SetVertexColor(0, 0, 0); sh:SetAlpha(0.3)
+  c.shadow = sh
   c.face = tex(c, "card_face", nil, nil, "BORDER"); c.face:SetAllPoints(); c.face:SetTexCoord(0, 1, 0, 180 / 256)
   c.back = tex(c, "card_back", nil, nil, "BORDER", 1); c.back:SetAllPoints(); c.back:SetTexCoord(0, 1, 0, 180 / 256)
-  c.rank = c:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); c.rank:SetPoint("TOPLEFT", 8, -7)
-  c.rank2 = c:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); c.rank2:SetPoint("BOTTOMRIGHT", -8, 7)
+  c.backPath = CART .. "card_back"
+  c.rank = c:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  c.rank2 = c:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   for _, fs in ipairs({ c.rank, c.rank2 }) do if fs.SetShadowOffset then fs:SetShadowOffset(0, 0) end end
-  c.small = tex(c, nil, 13, 13, "OVERLAY"); c.small:SetPoint("TOPLEFT", 7, -26)
+  if sol then
+    c.rank:SetPoint("TOPLEFT", 6, -3); c.rank2:SetPoint("BOTTOMRIGHT", -7, 5)
+    c.small = tex(c, nil, 13, 13, "OVERLAY"); c.small:SetPoint("TOPRIGHT", -6, -5)
+    c.fontPath = c.rank.GetFont and c.rank:GetFont() or nil
+  else
+    c.rank:SetPoint("TOPLEFT", 8, -7); c.rank2:SetPoint("BOTTOMRIGHT", -8, 7)
+    c.small = tex(c, nil, 13, 13, "OVERLAY"); c.small:SetPoint("TOPLEFT", 7, -26)
+  end
   c.big = tex(c, nil, 40, 40, "ARTWORK"); c.big:SetPoint("CENTER", 0, -2)
+  c.sol, c.front = sol, "classic"
+  function c:SetBack(path)
+    if path and self.backPath ~= path then self.backPath = path; self.back:SetTexture(path) end
+  end
+  -- (Solitaire) "classic", "big" (bigger ranks) or "four" (a colour for each suit)
+  function c:SetFront(front)
+    if self.front == front then return end
+    self.front = front
+    if self.sol and self.fontPath and self.rank.SetFont then
+      local size = front == "big" and 19 or 15
+      self.rank:SetFont(self.fontPath, size, ""); self.rank2:SetFont(self.fontPath, size, "")
+    end
+    if self.code then self:Set(self.code, self.up) end
+  end
+  if sol and c.fontPath and c.rank.SetFont then c.rank:SetFont(c.fontPath, 15, ""); c.rank2:SetFont(c.fontPath, 15, "") end
   function c:Set(code, up)
     self.code = code
     local r, s = TCF.BJCard(code)
-    local col = (s == 2 or s == 4) and RED or BLACK
+    local four = self.front == "four"
+    local col = four and FOUR[s] or ((s == 2 or s == 4) and RED or BLACK)
     local rk = TCF.BJ_RANKS[r]
-    for _, fs in ipairs({ self.rank, self.rank2 }) do fs:SetText(rk); fs:SetTextColor(col[1], col[2], col[3]) end
-    local suit = "suit_" .. TCF.BJ_SUITS[s]
-    self.small:SetTexture(CART .. suit)
+    self.rank:SetText(rk); self.rank:SetTextColor(col[1], col[2], col[3])
+    self.rank2:SetText(rk); self.rank2:SetTextColor(col[1], col[2], col[3])
+    local suitTex = four and WHITE_SUIT_TEX[s] or SUIT_TEX[s]
+    self.small:SetTexture(suitTex)
+    if four then self.small:SetVertexColor(col[1], col[2], col[3]) else self.small:SetVertexColor(1, 1, 1) end
     if r >= 11 then
       -- the court cat sits a little low and right, clear of the corner rank and suit
-      self.big:SetTexture(CART .. (r == 11 and "court_j" or r == 12 and "court_q" or "court_k")); self.big:SetSize(54, 54)
+      self.big:SetTexture(COURT_TEX[r]); self.big:SetSize(54, 54); self.big:SetVertexColor(1, 1, 1)
       self.big:ClearAllPoints(); self.big:SetPoint("CENTER", 4, -8)
     else
-      self.big:SetTexture(CART .. suit); local sz = r == 1 and 46 or 36; self.big:SetSize(sz, sz)
+      self.big:SetTexture(suitTex); local sz = r == 1 and 46 or 36; self.big:SetSize(sz, sz)
+      if four then self.big:SetVertexColor(col[1], col[2], col[3]) else self.big:SetVertexColor(1, 1, 1) end
       self.big:ClearAllPoints(); self.big:SetPoint("CENTER", 0, -2)
     end
     self:Face(up)
@@ -544,10 +583,12 @@ local function Card(parent)
   function c:Face(up)
     self.up = up
     self.back:SetShown(not up); self.face:SetShown(up)
-    for _, r in ipairs({ self.rank, self.rank2, self.small, self.big }) do r:SetShown(up) end
+    self.rank:SetShown(up); self.rank2:SetShown(up); self.small:SetShown(up); self.big:SetShown(up)
   end
   return c
 end
+TCF.UI.CasinoCard = Card
+TCF.CASINO_CARD = { CARD_W, CARD_H }
 
 local function BlackjackView(box, cv)
   local U = TCF.UI
@@ -623,6 +664,8 @@ local function BlackjackView(box, cv)
   local function newCard()
     local c = table.remove(B.pool) or Card(table_)
     c:Show(); c:SetWidth(CARD_W)
+    -- (2.0) the back chosen in Solitaire, unless that is turned off there
+    if TCF.SolBlackjackBack then c:SetBack(TCF:SolBlackjackBack()) end
     return c
   end
   local z = 0
@@ -939,19 +982,31 @@ TCF.UI.Builders.casino = function(page, win)
 
   local c = TCF:CasinoData()
   cv.view = c.view or "slots"
-  -- sub-view buttons, the limits and the stats
-  local VIEWS = { { "slots", "Slots" }, { "blackjack", "Blackjack" }, { "deathroll", "Death roll" } }
+  -- sub-view buttons, the limits and the stats. (2.0) Four games: the buttons are 96 wide, 100 apart, and the two
+  -- lines start at x 414
+  local VIEWS = { { "slots", "Slots" }, { "blackjack", "Blackjack" }, { "deathroll", "Death roll" }, { "solitaire", "Solitaire" } }
   local vbtns = {}
   for i, v in ipairs(VIEWS) do
-    local b = U.Button(cv, v[2], 104, 24, function() cv:SetView(v[1]); TCF:PlaySound("click") end)
-    b:SetPoint("TOPLEFT", 9 + (i - 1) * 108, -5)
+    local b = U.Button(cv, v[2], 96, 24, function() cv:SetView(v[1]); TCF:PlaySound("click") end)
+    b:SetPoint("TOPLEFT", 9 + (i - 1) * 100, -5)
     vbtns[v[1]] = b
   end
-  local limits = U.Text(cv, "GameFontHighlightSmall", "", "LEFT"); limits:SetPoint("TOPLEFT", 346, -5); limits:SetWidth(534)
-  local stats = U.Text(cv, "GameFontDisableSmall", "", "LEFT"); stats:SetPoint("TOPLEFT", 346, -19); stats:SetWidth(534)
+  cv.viewBtns = vbtns
+  local limits = U.Text(cv, "GameFontHighlightSmall", "", "LEFT"); limits:SetPoint("TOPLEFT", 414, -5); limits:SetWidth(466)
+  local stats = U.Text(cv, "GameFontDisableSmall", "", "LEFT"); stats:SetPoint("TOPLEFT", 414, -19); stats:SetWidth(466)
+  for _, fs in ipairs({ limits, stats }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
   cv.limits, cv.stats = limits, stats
-  local statsHit = CreateFrame("Frame", nil, cv); statsHit:SetSize(534, 28); statsHit:SetPoint("TOPLEFT", 346, -3); statsHit:EnableMouse(true)
+  local statsHit = CreateFrame("Frame", nil, cv); statsHit:SetSize(466, 28); statsHit:SetPoint("TOPLEFT", 414, -3); statsHit:EnableMouse(true)
   U.Tip(statsHit, function(tt)
+    if cv.view == "solitaire" then
+      -- (Solitaire isn't a bet: its own numbers)
+      local l1, l2 = TCF:SolHeader()
+      tt:AddLine("Solitaire", 1, 0.82, 0)
+      tt:AddLine(l1, 1, 1, 1, true)
+      tt:AddLine(l2, 0.8, 0.8, 0.8, true)
+      tt:AddLine("Solitaire is a game of skill, not a bet: nothing is staked. The Collection has every stat.", 0.7, 0.7, 0.7, true)
+      return
+    end
     tt:AddLine("Casino stats", 1, 0.82, 0)
     for _, g in ipairs(TCF.CASINO_GAMES) do
       tt:AddLine(g.name, 1, 1, 1)
@@ -968,8 +1023,8 @@ TCF.UI.Builders.casino = function(page, win)
     f:Hide()
     return f
   end
-  local slotsBox, bjBox, drBox = Area(), Area(), Area()
-  cv.slotsBox, cv.bjBox, cv.deathroll = slotsBox, bjBox, drBox
+  local slotsBox, bjBox, drBox, solBox = Area(), Area(), Area(), Area()
+  cv.slotsBox, cv.bjBox, cv.deathroll, cv.solBox = slotsBox, bjBox, drBox, solBox
   cv.slots = SlotsView(slotsBox, cv)
   cv.bj = BlackjackView(bjBox, cv)
   -- the Death roll view (DeathRoll.lua / UI_DeathRoll.lua)
@@ -984,9 +1039,32 @@ TCF.UI.Builders.casino = function(page, win)
     local soon = U.Text(drBox, "GameFontNormalLarge", "The death roll table is being built."); soon:SetPoint("CENTER")
   end
 
-  local boxes = { slots = slotsBox, blackjack = bjBox, deathroll = drBox }
+  -- (2.0) the Solitaire table (Solitaire.lua / UI_Solitaire.lua)
+  local solRefresh
+  if TCF.UI.CasinoSolitaire then
+    local ok, fn, view = pcall(TCF.UI.CasinoSolitaire, solBox, win)
+    if ok and type(fn) == "function" then solRefresh, cv.sol = fn, view
+    elseif not ok then
+      local err = U.Text(solBox, "GameFontRedSmall", "The Solitaire table could not be set up: " .. tostring(fn)); err:SetPoint("CENTER"); err:SetWidth(700)
+    end
+  end
+  -- the Casino's height: 554 with its sign, or (compact) 770 for Solitaire, which uses the room the compact page
+  -- has under the other games (UI_Window.lua places it)
+  function cv:Height(mode)
+    mode = mode or self.placedMode
+    return (mode == "compact" and self.view == "solitaire") and 770 or 554
+  end
+  function cv:OnPlaced(mode)
+    self.placedMode = mode
+    self:SetHeight(self:Height(mode) - 60)
+    solBox:SetHeight((mode == "compact" and self.view == "solitaire") and TCF.SOL_BOX_H.compact or CH)
+    if self.sol and self.sol.SetLayout and self.sol.mode ~= (mode == "compact" and "compact" or "full") then self.sol:SetLayout(mode) end
+  end
+
+  local boxes = { slots = slotsBox, blackjack = bjBox, deathroll = drBox, solitaire = solBox }
   function cv:SetView(v)
     if not boxes[v] then v = "slots" end
+    local was = self.view
     -- leaving a game mid-animation finishes it (and pays)
     if self.view ~= v then
       if self.view == "slots" then self.slots:Finish() elseif self.view == "blackjack" then self.bj:Finish()
@@ -995,6 +1073,8 @@ TCF.UI.Builders.casino = function(page, win)
     end
     self.view = v
     TCF:CasinoData().view = v
+    -- (compact) Solitaire is taller: the Casino is placed again when it comes or goes
+    if (was == "solitaire") ~= (v == "solitaire") and self.placedMode == "compact" and win.PlaceCasino then win:PlaceCasino() end
     for k, b in pairs(boxes) do b:SetShown(k == v) end
     for k, b in pairs(vbtns) do if k == v then b:LockHighlight() else b:UnlockHighlight() end end
     self:Refresh(false)
@@ -1033,6 +1113,13 @@ TCF.UI.Builders.casino = function(page, win)
     return stake ~= nil and TCF:CasinoVeilRunning(key, stake, luck)
   end
   function cv:Refresh(light)
+    if self.view == "solitaire" then
+      -- (not a bet: the two lines are Solitaire's)
+      local l1, l2 = TCF:SolHeader()
+      limits:SetText(l1); stats:SetText(l2)
+      if solRefresh then solRefresh(light) end
+      return
+    end
     veilRunning()
     local lo, hi = TCF:CasinoShownLimits()
     if hi >= lo then
