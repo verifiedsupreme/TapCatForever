@@ -1,19 +1,20 @@
-# 1.9.3: the abilities page is inside the Adventure tab (UI.lua, UI_Adventure.lua, UI_Abilities.lua, UI_Window.lua).
-# The Abilities tab is gone from the tab rows: an Abilities button at the left end of the Adventure page's ability
-# bar opens the abilities page in the same tab (win.tab is the Adventure tab, win.subTab TAB_ABILITIES), and Back to
-# the fight (left of Train all) or the Adventure tab goes back. Checked here:
-# - the tab rows: nine text tabs, no Abilities, four on top and five below, each row as wide as the 560 page with
-#   equal tabs, every label (with a count) inside its tab; the same in the narrow window (the rows move with the
-#   pages); the compact round tabs: nine, four and five, each row spread evenly over the width, none for Abilities
+# 1.9.3: the abilities page is inside the Adventure tab (UI.lua, UI_Abilities.lua, UI_Window.lua). The Abilities tab is
+# gone from the tab rows: the Adventure tab's switch row (Fight, Abilities, Expeditions; test_exped_adventure.py checks
+# the row itself and Expeditions) opens the abilities page in the same tab (win.tab is the Adventure tab, win.subTab
+# TAB_ABILITIES), and its Fight button or the Adventure tab goes back. Checked here:
+# - the tab rows: eight text tabs, no Abilities, two rows of four, each row as wide as the 560 page with equal tabs,
+#   every label (with a count) inside its tab; the same in the narrow window (the rows move with the pages); the
+#   compact round tabs: eight, four and four, each row spread evenly over the width, none for Abilities
+# - the Abilities button is the old tab's button, on the switch row; the ability icons are centred in their bar
 # - every way in lands on the abilities page: SelectTab(TAB_ABILITIES) (the old tab's number, which WelcomeBack
 #   and older code use), TCF:OpenAbilities() with the window closed, the Welcome back card's
 #   "abilities", the Abilities button itself, compact (the round tabs, the menu open, the character view)
 # - the fight runs on behind the abilities page, and a rank trained there is the one the cat fights with
-# - the way back: Back to the fight, the Adventure tab (text tab, round tab), and another tab and back
+# - the way back: the Fight button, the Adventure tab (text tab, round tab), and another tab and back
 # - the pages: only the abilities page shows (the Adventure page hides under it, also after a takeover sync), the
 #   Adventure tab is the lit one, the page refreshes (Train all's count follows a train)
 # - the badge: ranks and abilities ready to train (Train all's count) on the Adventure tab, its round tab and the
-#   Abilities button, gone at 0; the button sits left of the ability icons, inside the bar
+#   Abilities button, gone at 0 (no expeditions waiting here, so the tab's count is the abilities count)
 # - the level-up notice says where the page is now; the compact menu says "Adventure: Abilities"
 # - player text on the new buttons: no exclamation marks, no em dashes
 # - an old (1.9.1) save: no last tab was ever saved, so the window opens on the Adventure tab's fight, in the
@@ -90,9 +91,9 @@ ROWS = r'''
   win:Show(); win:SelectTab(win.TAB_GEAR)
   -- the order and the rows
   local order = win.tabOrder
-  ck(#order == 9, "nine text tabs in the rows: " .. #order)
+  ck(#order == 8, "eight text tabs in the rows: " .. #order)
   for _, i in ipairs(order) do ck(i ~= win.TAB_ABILITIES, "no Abilities in the rows") end
-  ck(win.tabRows and win.tabRows[1] == 4 and win.tabRows[2] == 5 and #win.tabRows == 2, "four on top, five below")
+  ck(win.tabRows and win.tabRows[1] == 4 and win.tabRows[2] == 4 and #win.tabRows == 2, "two rows of four")
   ck(win.foldedTabs[win.TAB_ABILITIES] == win.TAB_ADVENTURE, "Abilities folded into Adventure")
   local function rowsCheck(mode)
     local k = 0
@@ -122,24 +123,27 @@ ROWS = r'''
   ck(win.layoutMode == "narrow", "the narrow window")
   rowsCheck("narrow")
   win:SetPaneShown(true)
-  -- the Abilities button is no text tab: it is on the Adventure page's ability bar
+  -- the Abilities button is no text tab: it is on the Adventure tab's switch row
   local ab = win.tabButtons[win.TAB_ABILITIES]
-  ck(ab.folded == win.TAB_ADVENTURE and ab == P.pages[win.TAB_ADVENTURE].advAbilitiesBtn, "the old tab's button is the Abilities button")
-  local bp = _pt(ab, "LEFT")
-  ck(bp and bp[3] == "LEFT" and bp[4] == 0 and ab._w == 120 and ab._h == 24, "at the ability bar's left end, 120 x 24")
-  -- the ability icons right of it, inside the bar (532 wide: its centre is 266 from its left)
+  ck(ab.folded == win.TAB_ADVENTURE and ab == win.viewButtons[win.TAB_ABILITIES], "the old tab's button is the switch row's Abilities button")
+  local bp = _pt(ab, "TOPLEFT")
+  ck(bp and bp[2] == win.viewBar and bp[5] == 0, "on the switch row")
+  -- the ability icons centred in their bar (532 wide: its centre is 266 from its left), nothing else on it
   win:SelectTab(win.TAB_ADVENTURE); win:Refresh()
   local icons = T.UI.advAbilityButtons
-  local shown = 0
+  local shown, lo, hi = 0, 999, -999
   for _, b in ipairs(icons) do
     if b:IsShown() then
       shown = shown + 1
       local p = _pt(b, "LEFT")
-      ck(p and p[3] == "CENTER" and p[4] >= -266 + 120 + 4 and p[4] + 30 <= 266, "an icon right of the button, inside the bar: " .. tostring(p and p[4]))
+      ck(p and p[3] == "CENTER" and p[4] >= -266 and p[4] + 30 <= 266, "an icon inside the bar: " .. tostring(p and p[4]))
+      if p then lo = math.min(lo, p[4]); hi = math.max(hi, p[4] + 30) end
     end
   end
   ck(shown >= 5, "the icons show: " .. shown)
-  -- compact: nine round tabs, four and five, spread evenly
+  ck(math.abs(lo + hi) <= 4, "the icons centred: " .. lo .. " " .. hi)
+  ck(P.pages[win.TAB_ADVENTURE].advAbilitiesBtn == nil, "no Abilities button on the ability bar")
+  -- compact: eight round tabs, four and four, spread evenly
   win:SetCompact(true)
   local n, rows = 0, {}
   for i, b in pairs(win.roundTabs) do
@@ -149,14 +153,14 @@ ROWS = r'''
     rows[r] = rows[r] or {}
     table.insert(rows[r], p[4])
   end
-  ck(n == 9 and not win.roundTabs[win.TAB_ABILITIES], "nine round tabs: " .. n)
-  ck(rows[0] and rows[1] and #rows[0] == 4 and #rows[1] == 5, "round rows of four and five")
+  ck(n == 8 and not win.roundTabs[win.TAB_ABILITIES], "eight round tabs: " .. n)
+  ck(rows[0] and rows[1] and #rows[0] == 4 and #rows[1] == 4, "round rows of four and four")
   for r, xs in pairs(rows) do
     table.sort(xs)
     local step = C.CW / #xs
     for c, x in ipairs(xs) do ck(near(x, step * (c - 0.5)), "round row " .. r .. " evenly spread: " .. x) end
   end
-  ck(ab:IsShown(), "the Abilities button stays on its page in compact")
+  ck(ab:IsShown(), "the Abilities button stays on the switch row in compact")
   win:SetCompact(false)
 '''
 
@@ -178,18 +182,17 @@ WAYS = r'''
   win:SelectTab(win.TAB_GEAR)
   T:AwayOpen("abilities")
   onAbilities("the Welcome back card")
-  -- 3. the Abilities button on the Adventure page
+  -- 3. the Abilities button on the Adventure tab's switch row
   win:SelectTab(win.TAB_ADVENTURE)
   onFight("the Adventure tab")
   click(win.tabButtons[win.TAB_ABILITIES])
   onAbilities("the Abilities button")
-  -- the way back: Back to the fight, the Adventure tab
-  local back = T.UI.abilitiesPage.abil.back
-  ck(back and back:IsShown() and back:GetText() == "Back to the fight", "Back to the fight on the abilities page")
-  local bp = _pt(back, "RIGHT")
-  ck(bp and bp[2] == T.UI.abilitiesPage.abil.trainAll and bp[3] == "LEFT", "left of Train all")
-  click(back)
-  onFight("Back to the fight")
+  -- the way back: the Fight button, the Adventure tab
+  ck(T.UI.abilitiesPage.abil.back == nil, "no Back to the fight button: the switch row has Fight")
+  local fightBtn = win.viewButtons[win.TAB_ADVENTURE]
+  ck(fightBtn and fightBtn:IsShown() and fightBtn:GetText() == "Fight", "the Fight button")
+  click(fightBtn)
+  onFight("the Fight button")
   click(win.tabButtons[win.TAB_ABILITIES])
   click(win.tabButtons[win.TAB_ADVENTURE])
   onFight("the Adventure tab clicked again")
@@ -227,9 +230,9 @@ WAYS = r'''
   local live
   for _, a in ipairs(T:AbilityLive(T.db.class)) do if a.key == hs.key then live = a end end
   ck(live and live.rank == 2, "a rank trained mid-fight is the one the cat fights with: " .. tostring(live and live.rank))
-  click(T.UI.abilitiesPage.abil.back)
+  click(win.viewButtons[win.TAB_ADVENTURE])
   onFight("back to the running fight")
-  ck(T:CD().adv.active, "still fighting after Back to the fight")
+  ck(T:CD().adv.active, "still fighting after the Fight button")
   T:AdvRetreat()
   -- 4. compact: round tabs, the menu, the character view
   win:SetCompact(true)
@@ -264,7 +267,7 @@ BADGE = r'''
   local want = "Adventure |cff20ff20(" .. n .. ")|r"
   ck(win.tabButtons[win.TAB_ADVENTURE]:GetText() == want, "the Adventure tab's badge: " .. tostring(win.tabButtons[win.TAB_ADVENTURE]:GetText()))
   ck(win.tabButtons[win.TAB_ABILITIES]:GetText() == "Abilities |cff20ff20(" .. n .. ")|r", "the Abilities button's count: " .. tostring(win.tabButtons[win.TAB_ABILITIES]:GetText()))
-  _labels = { { win.tabButtons[win.TAB_ADVENTURE]:GetText(), win.tabButtons[win.TAB_ADVENTURE]._w }, { win.tabButtons[win.TAB_ABILITIES]:GetText(), 120 } }
+  _labels = { { win.tabButtons[win.TAB_ADVENTURE]:GetText(), win.tabButtons[win.TAB_ADVENTURE]._w }, { win.tabButtons[win.TAB_ABILITIES]:GetText(), win.tabButtons[win.TAB_ABILITIES]._w } }
   win:SetCompact(true); win:RefreshLight()
   ck(win.roundTabs[win.TAB_ADVENTURE].label:GetText() == want, "the round Adventure tab's badge: " .. tostring(win.roundTabs[win.TAB_ADVENTURE].label:GetText()))
   win:SetCompact(false)
@@ -291,7 +294,7 @@ BADGE = r'''
   T:CD().level = 57
   T:CD().abilityRanks = {}
   local txt = T:AbilityLevelText(T.db.class, 56) or T:AbilityLevelText(T.db.class, 52) or ""
-  ck(txt:find("Click Abilities on the Adventure tab to ", 1, true) and not txt:find("Abilities page", 1, true), "the level-up notice: " .. txt)
+  ck(txt:find("Click Abilities at the top of the Adventure tab to ", 1, true) and not txt:find("Abilities page", 1, true), "the level-up notice: " .. txt)
   -- tooltips: plain text
   local function tip(b)
     local lines = {}
@@ -301,7 +304,7 @@ BADGE = r'''
     GameTooltip.AddLine = add
     return table.concat(lines, " ")
   end
-  for _, b in ipairs({ win.tabButtons[win.TAB_ABILITIES], T.UI.abilitiesPage.abil.back }) do
+  for _, b in ipairs({ win.tabButtons[win.TAB_ABILITIES], win.viewButtons[win.TAB_ADVENTURE] }) do
     local t = tip(b)
     ck(#t > 20 and not t:find("!", 1, true) and not t:find("\226\128\148", 1, true), "plain tooltip: " .. t)
   end
@@ -322,7 +325,7 @@ OLDSAVE = r'''
   ck(win.parts.pages[win.TAB_ADVENTURE]:IsShown() and not win.parts.pages[win.TAB_ABILITIES]:IsShown(), "an old save: the fight shows")
   local n = 0
   for _ in pairs(win.roundTabs) do n = n + 1 end
-  ck(win:IsCompact() and n == 9 and not win.roundTabs[win.TAB_ABILITIES], "an old compact save: nine round tabs, none for Abilities: " .. n)
+  ck(win:IsCompact() and n == 8 and not win.roundTabs[win.TAB_ABILITIES], "an old compact save: eight round tabs, none for Abilities: " .. n)
   ck(win.compactMenuButton.text:GetText() == "Adventure", "an old save's menu: " .. tostring(win.compactMenuButton.text:GetText()))
   win:SelectTab(3)
   ck(win.tab == win.TAB_ADVENTURE and win.subTab == win.TAB_ABILITIES and win.parts.pages[3]:IsShown(), "an old save: tab 3 is the abilities page")
@@ -350,4 +353,4 @@ def check(seed, load_addon):
     f = lua.eval("fails")
     lines = [f[i] for i in range(1, len(f) + 1)]
     assert not lines, "abilities in Adventure (old save): %d failed: %s" % (len(lines), " || ".join(lines[:12]))
-    print("abilities in Adventure section (nine tabs in rows of four and five, compact rows, every way in, the way back, the badge, the notice, plain text, an old save): all checks passed")
+    print("abilities in Adventure section (eight tabs in rows of four, compact rows, the Abilities button on the switch row, every way in, the way back, the badge, the notice, plain text, an old save): all checks passed")

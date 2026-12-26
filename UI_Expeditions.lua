@@ -1,11 +1,15 @@
 -- TapCatForever: Expeditions page (send 3 cats away for real time)
+-- (1.9.3) a view of the Adventure tab now, not a tab of its own: the switch row at the top of the Adventure
+-- tab (Fight, Abilities, Expeditions; UI.lua) opens it, and SelectTab(4) (win.TAB_EXPEDITIONS) or
+-- TCF:OpenExpeditions(view) still lands here. Its page sits under that row (19 lower than the other pages),
+-- so everything here sits 6 higher than before and the trips are 26 apart.
 local ADDON, TCF = ...
 local floor, max, min = math.floor, math.max, math.min
 
 TCF.UI.Builders.expeditions = function(page, win)
   local U = TCF.UI
   local Text, Button, Tip, Panel = U.Text, U.Button, U.Tip, U.Panel
-  local title = Text(page, "GameFontNormalLarge", "Expeditions", "LEFT"); title:SetPoint("TOPLEFT", 16, -12)
+  local title = Text(page, "GameFontNormalLarge", "Expeditions", "LEFT"); title:SetPoint("TOPLEFT", 16, -6)
   -- two views: Solo (three of your own cats, two slots) and Party (with group members, its own slot;
   -- built by TCF.UI.BuildPartyExpeditions below)
   local soloPage = CreateFrame("Frame", nil, page); soloPage:SetAllPoints()
@@ -15,12 +19,12 @@ TCF.UI.Builders.expeditions = function(page, win)
   -- the two rows show the ones back first, this says how many more there are
   local more = Text(page, "GameFontDisableSmall", nil, "LEFT"); more:SetPoint("LEFT", title, "RIGHT", 12, -1)
   local sub = Text(page, "GameFontDisableSmall", "Send three cats away: they bring back TapCoins, XP, chests and materials, even offline.", "LEFT")
-  sub:SetPoint("TOPLEFT", 16, -30); sub:SetWidth(530)
+  sub:SetPoint("TOPLEFT", 16, -24); sub:SetWidth(530)
 
   -- active expeditions
   local act = {}
   for i = 1, TCF.MAX_EXPEDITIONS do
-    local r = Panel(page, 528, 50, 0.9); r:SetPoint("TOP", 0, -50 - (i - 1) * 54)
+    local r = Panel(page, 528, 50, 0.9); r:SetPoint("TOP", 0, -44 - (i - 1) * 54)
     r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(36, 36); r.icon:SetPoint("LEFT", 7, 0)
     r.name = Text(r, "GameFontNormal", nil, "LEFT"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, -1)
     r.party = {}
@@ -118,8 +122,8 @@ TCF.UI.Builders.expeditions = function(page, win)
 
   -- party picker
   win.party = win.party or {}
-  local pickLabel = Text(page, "GameFontNormal", "Choose 3 cats:", "LEFT"); pickLabel:SetPoint("TOPLEFT", 16, -162)
-  local partyPower = Text(page, "GameFontHighlight", nil, "RIGHT"); partyPower:SetPoint("TOPRIGHT", -16, -162)
+  local pickLabel = Text(page, "GameFontNormal", "Choose 3 cats:", "LEFT"); pickLabel:SetPoint("TOPLEFT", 16, -156)
+  local partyPower = Text(page, "GameFontHighlight", nil, "RIGHT"); partyPower:SetPoint("TOPRIGHT", -16, -156)
   -- (1.7.17) the supply crate for the next trip (UI_Provisions.lua)
   local function chosen()
     local m = {}
@@ -127,12 +131,12 @@ TCF.UI.Builders.expeditions = function(page, win)
     return m
   end
   local prov = TCF.UI.ProvisionPicker(page, win, "solo", function() return chosen() end)
-  prov:SetPoint("TOPLEFT", 150, -159)
+  prov:SetPoint("TOPLEFT", 150, -153)
   win.expProvisions = prov
   local picks = {}
   for i, cl in ipairs(TCF.CLASSES) do
     local b = CreateFrame("Button", nil, page)
-    b:SetSize(40, 40); b:SetPoint("TOPLEFT", 16 + (i - 1) * 58, -182)
+    b:SetSize(40, 40); b:SetPoint("TOPLEFT", 16 + (i - 1) * 58, -176)
     local t = b:CreateTexture(nil, "ARTWORK"); t:SetAllPoints(); TCF.SetClassIcon(t, cl.key)
     b.tex = t
     b.sel = b:CreateTexture(nil, "OVERLAY"); b.sel:SetPoint("TOPLEFT", -6, 6); b.sel:SetPoint("BOTTOMRIGHT", 6, -6)
@@ -163,7 +167,8 @@ TCF.UI.Builders.expeditions = function(page, win)
   -- expedition list
   local rows = {}
   for i, e in ipairs(TCF.EXPEDITIONS) do
-    local r = Panel(page, 528, 26, 0.8); r:SetPoint("TOP", 0, -240 - (i - 1) * 27)
+    -- (1.9.3: 26 apart, 25 high, so the nine fit under the Adventure tab's switch row)
+    local r = Panel(page, 528, 25, 0.8); r:SetPoint("TOP", 0, -233 - (i - 1) * 26)
     local ic = r:CreateTexture(nil, "ARTWORK"); ic:SetSize(20, 20); ic:SetPoint("LEFT", 4, 0); ic:SetTexture(TCF.Icon(e.icon))
     r.name = Text(r, "GameFontNormalSmall", e.name, "LEFT"); r.name:SetPoint("LEFT", ic, "RIGHT", 6, 0)
     r.info = Text(r, "GameFontHighlightSmall", nil, "LEFT"); r.info:SetPoint("LEFT", 200, 0)
@@ -319,12 +324,15 @@ TCF.UI.Builders.expeditions = function(page, win)
     local inv = TCF.GX and TCF.GX.inv
     local waiting = (inv and inv.state == "invited") or (TCF.GroupExpReady and TCF:GroupExpReady())
     bParty:SetText(waiting and "Party |cff20ff20(1)|r" or "Party")
+    -- (1.9.3) and Solo the trips home to claim: the two add up to the Expeditions button's count
+    local home = TCF:ExpeditionsReady()
+    bSolo:SetText(home > 0 and ("Solo |cff20ff20(" .. home .. ")|r") or "Solo")
     if party then partyRefresh() else refresh() end
   end
   local function setView(v) win.expView = v; TCF:PlaySound("click"); refreshAll() end
   bParty = Button(root, "Party", 74, 20, function() setView("party") end)
-  bParty:SetPoint("TOPRIGHT", -16, -10)
-  bSolo = Button(root, "Solo", 64, 20, function() setView("solo") end)
+  bParty:SetPoint("TOPRIGHT", -16, -4)
+  bSolo = Button(root, "Solo", 74, 20, function() setView("solo") end)
   bSolo:SetPoint("RIGHT", bParty, "LEFT", -4, 0)
   Tip(bSolo, function(tt) tt:AddLine("Solo expeditions", 1, 0.82, 0); tt:AddLine("Send three of your own cats. Two at a time.", 1, 1, 1, true) end)
   Tip(bParty, function(tt)
@@ -332,9 +340,11 @@ TCF.UI.Builders.expeditions = function(page, win)
     tt:AddLine("Send cats out together with group members who have TapCatForever. They have their own slot, so your solo slots stay free.", 1, 1, 1, true)
   end)
   win.expSwitch = { solo = bSolo, party = bParty, soloPage = soloPage, partyPage = partyPage }
-  -- an invite or a party back home refreshes the page (PartyExpeditions.lua calls this)
+  -- an invite or a party back home refreshes the page (PartyExpeditions.lua calls this), and (1.9.3) the
+  -- counts on the Adventure tab and its Expeditions button
   TCF.GX.OnChange = function()
     if root:IsVisible() then refreshAll() end
+    if win:IsShown() and win.RefreshLight then win:RefreshLight() end
   end
   return refreshAll
 end

@@ -1,7 +1,8 @@
 -- TapCatForever: Abilities page (learn class abilities with TapCoins, and (1.9.1) train their ranks)
--- (1.9.3) It is a page of the Adventure tab now, not a tab of its own: the Abilities button on the
--- Adventure page opens it, and Back to the fight (left of Train all) or the Adventure tab goes back.
--- UI.lua still numbers it (win.TAB_ABILITIES): SelectTab(win.TAB_ABILITIES) opens it, and TCF:OpenAbilities.
+-- (1.9.3) It is a view of the Adventure tab now, not a tab of its own: the switch row at the top of the
+-- Adventure tab (Fight, Abilities, Expeditions; UI.lua) opens it and goes back. UI.lua still numbers it
+-- (win.TAB_ABILITIES): SelectTab(win.TAB_ABILITIES) opens it, and TCF:OpenAbilities. Its page sits under
+-- that row (19 lower than the other pages), so the header and rows sit a little higher than before.
 --
 -- Each row: the ability's name and rank, the numbers of the rank the cat has, the kind and cooldown at
 -- the top right, what the next rank needs at the bottom right, and one button: the price to learn or
@@ -114,10 +115,10 @@ end
 TCF.UI.Builders.abilities = function(page, win)
   local U = TCF.UI
   local Text, Button, Panel = U.Text, U.Button, U.Panel
-  local title = Text(page, "GameFontNormalLarge", nil, "LEFT"); title:SetPoint("TOPLEFT", 16, -14)
+  local title = Text(page, "GameFontNormalLarge", nil, "LEFT"); title:SetPoint("TOPLEFT", 16, -8)
   -- (1.9.1 review) short enough for one line beside Train all
   local sub = Text(page, "GameFontDisableSmall", "Your cat uses these in Adventure, at the highest rank you trained.", "LEFT")
-  sub:SetPoint("TOPLEFT", 16, -34); sub:SetWidth(400)
+  sub:SetPoint("TOPLEFT", 16, -28); sub:SetWidth(400)
   local trainAll = Button(page, "Train all", 120, 22, function()
     local class = TCF.db.class
     local st = U.AbilityTrainAllState(class)
@@ -126,24 +127,16 @@ TCF.UI.Builders.abilities = function(page, win)
     local total = st.total
     U.FaireConfirm(st.question, function() TCF:TrainAllAbilities(class, total) end)
   end)
-  trainAll:SetPoint("TOPRIGHT", -16, -12)
+  trainAll:SetPoint("TOPRIGHT", -16, -6)
   U.Tip(trainAll, function(tt)
     local st = U.AbilityTrainAllState(TCF.db.class)
     tt:AddLine("Train all", 1, 0.82, 0)
     tt:AddLine(st.tip, 1, 1, 1, true)
   end)
-  -- (1.9.3) back to the Adventure tab's fight, left of Train all
-  local back = Button(page, "Back to the fight", 130, 22, function()
-    win:SelectTab(win.TAB_ADVENTURE or 2); TCF:PlaySound("click")
-  end)
-  back:SetPoint("RIGHT", trainAll, "LEFT", -6, 0)
-  U.Tip(back, function(tt)
-    tt:AddLine("Back to the fight", 1, 0.82, 0)
-    tt:AddLine("Back to Adventure, where your cat fights with these abilities.", 1, 1, 1, true)
-  end)
   local rows = {}
   for i = 1, 10 do
-    local r = Panel(page, 528, 40, 0.85); r:SetPoint("TOP", 0, -56 - (i - 1) * 43)
+    -- (1.9.3: from 50 down, 42 apart, so ten rows (the Mage's) fit under the switch row)
+    local r = Panel(page, 528, 40, 0.85); r:SetPoint("TOP", 0, -50 - (i - 1) * 42)
     r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(32, 32); r.icon:SetPoint("LEFT", 6, 0)
     r.name = Text(r, "GameFontNormal", nil, "LEFT"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, -1)
     if r.name.SetWordWrap then r.name:SetWordWrap(false) end   -- one line, kept clear of the kind (see below)
@@ -168,7 +161,7 @@ TCF.UI.Builders.abilities = function(page, win)
     end)
     rows[i] = r
   end
-  page.abil = { title = title, sub = sub, trainAll = trainAll, back = back, rows = rows }
+  page.abil = { title = title, sub = sub, trainAll = trainAll, rows = rows }
   TCF.UI.abilitiesPage = page   -- (tests)
   return function(full)
     local class = TCF.db.class

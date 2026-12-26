@@ -540,7 +540,7 @@ function TCF.AwayDetailLines(text)
   return max(1, min(TCF.AWAY_MAX_LINES, math.ceil(#plain / TCF.AWAY_LINE_CHARS)))
 end
 
--- (1.9.3) abilities: the Adventure tab's abilities page (UI.lua opens tab 3 there)
+-- (1.9.3) abilities (3) and expeditions (4): views of the Adventure tab (UI.lua opens those numbers there)
 local TAB = { gear = 1, adventure = 2, abilities = 3, expeditions = 4, professions = 5, appearance = 6, quests = 7 }
 function TCF:AwayOpen(what)
   local f = self.welcomeBack
@@ -548,11 +548,11 @@ function TCF:AwayOpen(what)
   if what == "bag" then if self.ToggleBag and not (self.bag and self.bag:IsShown()) then self:ToggleBag() end
   elseif what == "mine" then if self.OpenMine then self:OpenMine() end
   elseif what == "companions" then if self.ToggleCompanions and not (self.companionWin and self.companionWin:IsShown()) then self:ToggleCompanions() end
-  elseif what == "partyexp" and self.window and self.window.SelectTab then
-    self.window.expView = "party"
-    self.window:SelectTab(TAB.expeditions)
+  -- (1.9.3) abilities and expeditions are views of the Adventure tab: their Open helpers open the window there
+  elseif what == "partyexp" and self.OpenExpeditions then self:OpenExpeditions("party")
+  elseif what == "expeditions" and self.OpenExpeditions then self:OpenExpeditions("solo")
+  elseif what == "abilities" and self.OpenAbilities then self:OpenAbilities()
   elseif TAB[what] and self.window and self.window.SelectTab then
-    if what == "expeditions" then self.window.expView = "solo" end
     self.window:SelectTab(TAB[what])
   end
   self:PlaySound("click")

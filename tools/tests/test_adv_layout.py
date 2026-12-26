@@ -59,8 +59,10 @@ def check(seed, load_addon):
       out.page = page ~= nil
       if page then
         local row = page.advStatusRow
-        out.logBottom = 390 + page.advLogH
-        out.statusTop = 494 - (row[1] + row[2])
+        -- (1.9.3) the page sits under the Adventure tab's switch row: its own top and height
+        out.logBottom = page.advLogTop + page.advLogH
+        out.statusTop = page.advPageH - (row[1] + row[2])
+        out.logRows = T.UI.AdvLogFit({ "a", "b", "c", "d", "e", "f" }, nil, page.advLogH)
         out.statusSet = page.advStatus ~= nil
       end
       return out
@@ -72,6 +74,7 @@ def check(seed, load_addon):
     ck(r.fitOne == "a", "a short log shows whole")
     ck(r.page and r.statusSet, "the Adventure page has its log and status line")
     ck(r.logBottom <= r.statusTop - 4, "the log ends above the status row (%d, %d)" % (r.logBottom, r.statusTop))
+    ck(r.logRows.count("\n") == 3, "the log keeps its four rows under the switch row: %r" % r.logRows)
     print("adventure layout section (log above its own status row, %d px apart, newest lines that fit, short cleared status, the wait line once per change): all checks passed"
           % (r.statusTop - r.logBottom))
 

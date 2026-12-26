@@ -344,8 +344,8 @@ function TCF:AbilitySteps(class)
   return out
 end
 
--- (1.9.3) how many steps are ready now (Train all's count): the badge on the Adventure tab and its
--- Abilities button
+-- (1.9.3) how many steps are ready now (Train all's count): the count on the Adventure tab's Abilities
+-- button, and in the Adventure tab's own count
 function TCF:AbilityReadyCount(class)
   class = class or (self.db and self.db.class)
   if not (class and TCF.ABILITIES and TCF.ABILITIES[class]) then return 0 end
@@ -558,8 +558,8 @@ function TCF:AbilityLevelText(class, level)
   local them = (#trains + #learns) == 1 and "it" or "them"
   local verb = (#trains > 0 and #learns > 0) and "train and learn" or (#trains > 0 and "train" or "learn")
   -- (1.9.3) the abilities page is inside the Adventure tab now
-  local open = class == self.db.class and "Click Abilities on the Adventure tab"
-    or string.format("Switch to your %s cat and click Abilities on the Adventure tab", cl)
+  local open = class == self.db.class and "Click Abilities at the top of the Adventure tab"
+    or string.format("Switch to your %s cat and click Abilities at the top of the Adventure tab", cl)
   return string.format("Your %s cat can now %s. %s to %s %s.", cl, what, open, verb, them)
 end
 function TCF:AbilityLevelNotice(class, level)

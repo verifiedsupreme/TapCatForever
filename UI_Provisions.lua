@@ -1,4 +1,4 @@
--- TapCatForever: the supply crate picker and the field haul lines on the Expeditions tab (both the
+-- TapCatForever: the supply crate picker and the field haul lines on the Expeditions page (both the
 -- Solo and the Party view). The rules are in Provisions.lua.
 local ADDON, TCF = ...
 local floor = math.floor

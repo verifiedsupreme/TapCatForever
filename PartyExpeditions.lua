@@ -1,8 +1,8 @@
 -- TapCatForever: party expeditions. Group members who have TapCatForever send their cats into a
 -- dungeon or raid together. The one who starts it picks the place, the length (15 min to 4 h) and
 -- the difficulty (Normal, Hard, Heroic); the others get a small Accept / Decline invite just above
--- their cat (and in the Expeditions tab) that runs out after 60 seconds. Accepting sends your current
--- cat, or the cats you picked in the Expeditions tab (up to 3).
+-- their cat (and in Expeditions, on the Adventure tab) that runs out after 60 seconds. Accepting sends your
+-- current cat, or the cats you picked in Expeditions (up to 3).
 --
 -- Success uses every cat's Power added up against what the place needs at that difficulty (more
 -- players need a little more, but bring a lot more Power). Everybody sees the same result: it is
@@ -216,7 +216,7 @@ local function validCats(self, cats)
   return list
 end
 
--- the cats you'd send by default: the ones picked in the Expeditions tab, else your current cat
+-- the cats you'd send by default: the ones picked in Expeditions (Adventure tab), else your current cat
 function TCF:GroupExpDefaultCats()
   local picked = {}
   for _, cl in ipairs(TCF.CLASSES) do
@@ -502,7 +502,7 @@ function TCF:GroupExpRepick()
   if inv and inv.state == "accepted" then GX.repickAt = now() + 1.5 end
 end
 
--- the pending invite, for the prompt and the Expeditions tab
+-- the pending invite, for the prompt and the Expeditions page
 function TCF:GroupExpInviteInfo() return GX.inv, GX.out end
 
 ---------------------------------------------------------------- incoming messages
@@ -803,7 +803,7 @@ end
 ---------------------------------------------------------------- the invite above your cat
 -- the one allowed pop-up for this: a small Accept / Decline box just above the screen cat. It never
 -- takes the keyboard, shrinks to a smaller box during combat (so the 60 seconds never run out
--- unseen; the invite is in the Expeditions tab too) and sits next to a casino invite when both are
+-- unseen; the invite is in Expeditions, on the Adventure tab, too) and sits next to a casino invite when both are
 -- open (above it, or below it when the casino invite sits below the cat).
 local prompt
 local SIZE = { full = { 260, 72, 20 }, small = { 196, 56, 18 } }   -- width, button width, button height
@@ -894,7 +894,7 @@ local function updatePrompt()
     local cats = TCF:GroupExpDefaultCats()
     local catText = #cats == 1 and string.format("Sends your %s cat", TCF.CLASS_BY_KEY[cats[1]].name)
       or string.format("Sends %d of your cats", #cats)
-    prompt.text:SetText(string.format("%s invites your cat: %s\n|cffaaaaaa%s. More cats: Expeditions tab.|r",
+    prompt.text:SetText(string.format("%s invites your cat: %s\n|cffaaaaaa%s. More cats: Expeditions on the Adventure tab.|r",
       inv.from, describe(inv.place, inv.len, inv.diff), catText))
   end
   prompt.left:SetText(string.format("%d s", max(0, floor(inv.expires - now()))))
@@ -917,7 +917,7 @@ function TCF:GroupExpBackCheck(atLogin)
   self:AwayAdd("party", { title = "Party expedition", icon = "INV_Misc_GroupNeedMore", open = "partyexp", button = "Claim" },
     string.format("Your party expedition is back from %s. Claim what it brought back.", name))
   if not atLogin then
-    self:Print(string.format("Your party expedition is back from |cffffd100%s|r. Open the Expeditions tab to claim the rewards.", name), true)
+    self:Print(string.format("Your party expedition is back from |cffffd100%s|r. Open Expeditions on the Adventure tab to claim the rewards.", name), true)
   end
   notify()
   return true

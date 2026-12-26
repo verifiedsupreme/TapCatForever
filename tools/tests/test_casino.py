@@ -374,9 +374,9 @@ def check(seed, load_addon):
     ck(ev("T.window.TAB_CASINO") == 11 and ev("T.window.TAB_SETTINGS") == 12 and ev("T.window.TAB_LEADERBOARD") == 10, "tab numbers")
     for i in range(1, 13):
         ex("T.window:SelectTab(%d); for k = 1, 5 do _update(0.1) end" % i)
-        if i == ev("T.window.TAB_ABILITIES"):
-            # (1.9.3) Abilities is a page of the Adventure tab
-            ck(ev("T.window.tab") == ev("T.window.TAB_ADVENTURE") and ev("T.window.subTab") == i, "tab %d opens the Adventure tab's abilities page" % i)
+        if i in (ev("T.window.TAB_ABILITIES"), ev("T.window.TAB_EXPEDITIONS")):
+            # (1.9.3) Abilities and Expeditions are views of the Adventure tab
+            ck(ev("T.window.tab") == ev("T.window.TAB_ADVENTURE") and ev("T.window.subTab") == i, "tab %d opens the Adventure tab's view" % i)
         else:
             ck(ev("T.window.tab") == i, "tab %d opens" % i)
     ex("T:OpenTab('gear')"); ck(ev("T.window.tab") == 1, "loot toast opens Gear")

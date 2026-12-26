@@ -45,11 +45,11 @@ def check(seed, load_addon):
         local p = _pt(b, "TOP")
         ck(p and p[4] - b._w / 2 >= 0 and p[4] + b._w / 2 <= C.CW, "round tab " .. win.tabNames[i] .. " inside the width")
       end
-      -- (1.9.3) nine: Abilities is a page of the Adventure tab (its button is on the Adventure page)
-      ck(n == 9 and not win.roundTabs[win.TAB_ABILITIES], "nine round tabs, none for Abilities: " .. n)
+      -- (1.9.3) eight: Abilities and Expeditions are views of the Adventure tab (their buttons are on its switch row)
+      ck(n == 8 and not win.roundTabs[win.TAB_ABILITIES] and not win.roundTabs[win.TAB_EXPEDITIONS], "eight round tabs, none for Abilities or Expeditions: " .. n)
       for i, b in ipairs(win.tabButtons) do
         if i == win.TAB_ACH or i == win.TAB_SETTINGS then ck(b:IsShown(), "the Achievements and Settings icons stay in the header")
-        elseif i == win.TAB_ABILITIES then ck(b:IsShown() and b.folded == win.TAB_ADVENTURE, "the Abilities button stays on the Adventure page")
+        elseif win.foldedTabs[i] then ck(b:IsShown() and b.folded == win.TAB_ADVENTURE and _pt(b, "TOPLEFT")[2] == win.viewBar, "the " .. win.tabNames[i] .. " button stays on the Adventure tab's switch row")
         else ck(not b:IsShown(), "text tab " .. i .. " hidden") end
       end
       ck(_pt(win.roundTabs[win.TAB_GEAR], "TOP")[5] == 0, "first row on top")

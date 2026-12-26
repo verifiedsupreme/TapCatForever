@@ -854,7 +854,7 @@ cd.abilityRanks.hs = 2
 local n0 = #_notes
 T:LevelUp("WARRIOR")
 local l = notices(n0)
-ok(cd.level == 16 and #l == 1 and l[1]:find("Your Warrior cat can now train Heroic Strike (Rank 3). Click Abilities on the Adventure tab to train it.", 1, true), "level 16: " .. tostring(l[1]))
+ok(cd.level == 16 and #l == 1 and l[1]:find("Your Warrior cat can now train Heroic Strike (Rank 3). Click Abilities at the top of the Adventure tab to train it.", 1, true), "level 16: " .. tostring(l[1]))
 n0 = #_notes
 T:LevelUp("WARRIOR")
 ok(cd.level == 17 and #notices(n0) == 0, "level 17: nothing new, no line")
@@ -865,7 +865,7 @@ cd.abilityRanks.hs, cd.abilityRanks.rend, cd.abilityRanks.exe = 5, 4, 2
 n0 = #_notes
 T:LevelUp("WARRIOR")
 l = notices(n0)
-ok(#l == 1 and l[1]:find("Your Warrior cat can now train Heroic Strike (Rank 6), Rend (Rank 5) and Execute (Rank 3), and learn Mortal Strike. Click Abilities on the Adventure tab to train and learn them.", 1, true), "level 40: " .. tostring(l[1]))
+ok(#l == 1 and l[1]:find("Your Warrior cat can now train Heroic Strike (Rank 6), Rend (Rank 5) and Execute (Rank 3), and learn Mortal Strike. Click Abilities at the top of the Adventure tab to train and learn them.", 1, true), "level 40: " .. tostring(l[1]))
 plain(l[1], "level-up line")
 -- earlier ranks never trained: the page offers Rank 2 first, so the line says "up to"
 cd = freshCat("WARRIOR", 55)
@@ -873,18 +873,18 @@ cd.abilities.hs, cd.abilities.exe = true, true
 n0 = #_notes
 T:LevelUp("WARRIOR")
 l = notices(n0)
-ok(#l == 1 and l[1]:find("Your Warrior cat can now train Heroic Strike (up to Rank 8) and Execute (up to Rank 5). Click Abilities on the Adventure tab to train them.", 1, true), "level 56, untrained: " .. tostring(l[1]))
+ok(#l == 1 and l[1]:find("Your Warrior cat can now train Heroic Strike (up to Rank 8) and Execute (up to Rank 5). Click Abilities at the top of the Adventure tab to train them.", 1, true), "level 56, untrained: " .. tostring(l[1]))
 plain(l[1], "level-up line")
 -- learning only
 freshCat("WARRIOR", 23)
-ok(T:AbilityLevelText("WARRIOR", 24) == "Your Warrior cat can now learn Execute. Click Abilities on the Adventure tab to learn it.", "learning only: " .. tostring(T:AbilityLevelText("WARRIOR", 24)))
+ok(T:AbilityLevelText("WARRIOR", 24) == "Your Warrior cat can now learn Execute. Click Abilities at the top of the Adventure tab to learn it.", "learning only: " .. tostring(T:AbilityLevelText("WARRIOR", 24)))
 -- a cat an expedition levels (not the one you play)
 local p = freshCat("PALADIN", 9)
 p.abilities.sor, p.abilities.hl, p.abilities.judge, p.abilities.hoj = true, true, true, true
 n0 = #_notes
 T:AddClassXP("PALADIN", T.XPForLevel(9))
 l = notices(n0)
-ok(p.level == 10 and #l == 1 and l[1]:find("Your Paladin cat can now train Judgement (Rank 2) and learn Devotion Aura. Switch to your Paladin cat and click Abilities on the Adventure tab to train and learn them.", 1, true), "an expedition's level: " .. tostring(l[1]))
+ok(p.level == 10 and #l == 1 and l[1]:find("Your Paladin cat can now train Judgement (Rank 2) and learn Devotion Aura. Switch to your Paladin cat and click Abilities at the top of the Adventure tab to train and learn them.", 1, true), "an expedition's level: " .. tostring(l[1]))
 -- (1.9.1) a quiet notice: in /tcf log, in chat only with "Notices in chat" on, never on screen
 local s1, k1 = #_shown, #_chat
 n0 = #_notes

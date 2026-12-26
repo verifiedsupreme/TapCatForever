@@ -1,4 +1,4 @@
--- TapCatForever: the Party view of the Expeditions tab (the rules and messages are in
+-- TapCatForever: the Party view of the Expeditions page (the rules and messages are in
 -- PartyExpeditions.lua). From top to bottom: the party expedition slot (its players, a countdown and
 -- Claim), the invite you got or sent (Accept / Decline, or Start now / Call off), your cats for it,
 -- the place, length and difficulty, what it needs and gives, and the Invite button.
@@ -14,10 +14,10 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
   local ch = GX.choice
 
   local sub = Text(page, "GameFontDisableSmall", "Send cats out together with group members who have TapCatForever. Once it starts it keeps going for everyone, even if the group breaks up.", "LEFT")
-  sub:SetPoint("TOPLEFT", 16, -30); sub:SetWidth(530)
+  sub:SetPoint("TOPLEFT", 16, -24); sub:SetWidth(530)
 
   ------------------------------------------------ the party slot
-  local slot = Panel(page, 528, 56, 0.9); slot:SetPoint("TOP", 0, -52)
+  local slot = Panel(page, 528, 56, 0.9); slot:SetPoint("TOP", 0, -46)
   slot.icon = slot:CreateTexture(nil, "ARTWORK"); slot.icon:SetSize(38, 38); slot.icon:SetPoint("LEFT", 8, 0)
   slot.icon:SetTexture(TCF.Icon("INV_Misc_GroupNeedMore", "INV_Misc_Map_01"))
   slot.name = Text(slot, "GameFontNormal", nil, "LEFT"); slot.name:SetPoint("TOPLEFT", slot.icon, "TOPRIGHT", 8, -1)
@@ -76,7 +76,7 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
   end)
 
   ------------------------------------------------ the invite (in or out)
-  local inv = Panel(page, 528, 44, 0.9); inv:SetPoint("TOP", 0, -112)
+  local inv = Panel(page, 528, 44, 0.9); inv:SetPoint("TOP", 0, -106)
   inv.text = Text(inv, "GameFontHighlightSmall", nil, "LEFT"); inv.text:SetPoint("LEFT", 12, 0); inv.text:SetWidth(300)
   -- Accept / Decline for an invite you got; Start now / Call off for the one you sent
   inv.yes = Button(inv, "Accept", 80, 22, function()
@@ -94,8 +94,8 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
   inv.left = Text(inv, "GameFontDisableSmall", nil, "RIGHT"); inv.left:SetPoint("RIGHT", inv.yes, "LEFT", -8, 0)
 
   ------------------------------------------------ your cats
-  local pickLabel = Text(page, "GameFontNormal", "Your cats (up to 3):", "LEFT"); pickLabel:SetPoint("TOPLEFT", 16, -164)
-  local myPower = Text(page, "GameFontHighlight", nil, "RIGHT"); myPower:SetPoint("TOPRIGHT", -16, -164)
+  local pickLabel = Text(page, "GameFontNormal", "Your cats (up to 3):", "LEFT"); pickLabel:SetPoint("TOPLEFT", 16, -158)
+  local myPower = Text(page, "GameFontHighlight", nil, "RIGHT"); myPower:SetPoint("TOPRIGHT", -16, -158)
   -- (1.7.17) the supply crate for the next party expedition (UI_Provisions.lua)
   local function provCtx()
     local pl = TCF:GroupExpPlaces()[ch.place]
@@ -103,12 +103,12 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
     return TCF:GroupExpDefaultCats(), L and L[1], pl and pl.rec
   end
   local prov = TCF.UI.ProvisionPicker(page, win, "party", provCtx)
-  prov:SetPoint("TOPLEFT", 176, -161)
+  prov:SetPoint("TOPLEFT", 176, -155)
   win.expPartyProvisions = prov
   local picks = {}
   for i, cl in ipairs(TCF.CLASSES) do
     local b = CreateFrame("Button", nil, page)
-    b:SetSize(36, 36); b:SetPoint("TOPLEFT", 16 + (i - 1) * 58, -182)
+    b:SetSize(36, 36); b:SetPoint("TOPLEFT", 16 + (i - 1) * 58, -176)
     local t = b:CreateTexture(nil, "ARTWORK"); t:SetAllPoints(); TCF.SetClassIcon(t, cl.key)
     b.tex = t
     b.sel = b:CreateTexture(nil, "OVERLAY"); b.sel:SetPoint("TOPLEFT", -6, 6); b.sel:SetPoint("BOTTOMRIGHT", 6, -6)
@@ -141,9 +141,9 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
   ------------------------------------------------ place, length, difficulty
   local places = TCF:GroupExpPlaces()
   ch.place = max(1, min(#places, ch.place))
-  local placeLabel = Text(page, "GameFontNormal", "Place:", "LEFT"); placeLabel:SetPoint("TOPLEFT", 16, -244)
+  local placeLabel = Text(page, "GameFontNormal", "Place:", "LEFT"); placeLabel:SetPoint("TOPLEFT", 16, -238)
   local prev = Button(page, "<", 24, 20, function() ch.place = ch.place > 1 and ch.place - 1 or #places; TCF:PlaySound("click"); win:Refresh() end)
-  prev:SetPoint("TOPLEFT", 110, -241)
+  prev:SetPoint("TOPLEFT", 110, -235)
   local placeName = Text(page, "GameFontHighlight"); placeName:SetPoint("LEFT", prev, "RIGHT", 6, 0); placeName:SetWidth(200)
   local nextB = Button(page, ">", 24, 20, function() ch.place = ch.place < #places and ch.place + 1 or 1; TCF:PlaySound("click"); win:Refresh() end)
   nextB:SetPoint("LEFT", placeName, "RIGHT", 6, 0)
@@ -151,18 +151,18 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
   -- (1.7.17) hover the place for its field haul
   TCF.UI.FieldHaulHover(page, placeName, function() local pl = places[ch.place]; return pl and pl.key end, function() return TCF:GroupExpDefaultCats() end)
 
-  local lenLabel = Text(page, "GameFontNormal", "Length:", "LEFT"); lenLabel:SetPoint("TOPLEFT", 16, -272)
+  local lenLabel = Text(page, "GameFontNormal", "Length:", "LEFT"); lenLabel:SetPoint("TOPLEFT", 16, -266)
   local lenBtns = {}
   for i, L in ipairs(GX.LENGTHS) do
     local b = Button(page, L[2], 64, 20, function() ch.len = i; TCF:PlaySound("click"); win:Refresh() end)
-    b:SetPoint("TOPLEFT", 110 + (i - 1) * 68, -269)
+    b:SetPoint("TOPLEFT", 110 + (i - 1) * 68, -263)
     lenBtns[i] = b
   end
-  local diffLabel = Text(page, "GameFontNormal", "Difficulty:", "LEFT"); diffLabel:SetPoint("TOPLEFT", 16, -300)
+  local diffLabel = Text(page, "GameFontNormal", "Difficulty:", "LEFT"); diffLabel:SetPoint("TOPLEFT", 16, -294)
   local diffBtns = {}
   for i, D in ipairs(GX.DIFFS) do
     local b = Button(page, D.name, 80, 20, function() ch.diff = i; TCF:PlaySound("click"); win:Refresh() end)
-    b:SetPoint("TOPLEFT", 110 + (i - 1) * 84, -297)
+    b:SetPoint("TOPLEFT", 110 + (i - 1) * 84, -291)
     Tip(b, function(tt)
       tt:AddLine(D.name, 1, 0.82, 0)
       if i == 1 then
@@ -176,7 +176,7 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
     diffBtns[i] = b
   end
 
-  local info = Text(page, "GameFontHighlightSmall", nil, "LEFT"); info:SetPoint("TOPLEFT", 16, -330); info:SetWidth(528)
+  local info = Text(page, "GameFontHighlightSmall", nil, "LEFT"); info:SetPoint("TOPLEFT", 16, -324); info:SetWidth(528)
   if info.SetJustifyV then info:SetJustifyV("TOP") end
 
   local go = Button(page, "Invite my group", 150, 24, function()
@@ -185,7 +185,7 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
     if not ok and err then TCF:Notice(err, "why") end
     TCF:PlaySound("click"); win:Refresh()
   end)
-  go:SetPoint("TOPLEFT", 16, -418)
+  go:SetPoint("TOPLEFT", 16, -412)
   Tip(go, function(tt)
     tt:AddLine("Invite my group", 1, 0.82, 0)
     tt:AddLine("Group members with TapCatForever get a small invite above their cat for 60 seconds. It sets off when everyone has answered, or after 60 seconds with at least one player.", 1, 1, 1, true)

@@ -387,7 +387,7 @@ TCF.UI = TCF.UI or {}
 TCF.UI.Panel, TCF.UI.Text, TCF.UI.Button, TCF.UI.Tip = Panel, Text, Button, Tip
 TCF.UI.QuietTip = QuietTip
 
--- (1.7.11) Call back a party before it's home (Expeditions tab, Solo and Party): asks first.
+-- (1.7.11) Call back a party before it's home (Expeditions, Solo and Party): asks first.
 -- name: where they went; xp: what each cat brings home; onAccept: does it
 function TCF.UI.ConfirmRecall(name, xp, party, onAccept)
   local text = string.format("Call your cats back from %s?\n\nThey come home now%s, but bring no TapCoins or chests.%s", name,
@@ -790,20 +790,26 @@ function TCF:CreateWindow()
   local pageRefresh = {}
   win.TAB_GEAR, win.TAB_LEADERBOARD, win.TAB_CASINO, win.TAB_SETTINGS = TAB_GEAR, TAB_LEADERBOARD, TAB_CASINO, TAB_SETTINGS
   win.TAB_ACH, win.TAB_PROFESSIONS, win.TAB_QUESTS = TAB_ACH, TAB_PROFESSIONS, TAB_QUESTS
-  win.TAB_ADVENTURE, win.TAB_ABILITIES = TAB_ADVENTURE, TAB_ABILITIES
+  win.TAB_ADVENTURE, win.TAB_ABILITIES, win.TAB_EXPEDITIONS = TAB_ADVENTURE, TAB_ABILITIES, TAB_EXPEDITIONS
   win.tabNames = tabNames
-  -- (1.9.3) Abilities is a view inside the Adventure tab, not a tab of its own: SelectTab(TAB_ABILITIES)
-  -- opens the Adventure tab on its abilities page (win.tab is TAB_ADVENTURE, win.subTab TAB_ABILITIES).
-  -- The tab numbers stay as they were; its "tab button" is the Abilities button on the Adventure page
-  -- (UI_Adventure.lua), so nothing that opened the old tab by number needs to change.
-  local FOLDED = { [TAB_ABILITIES] = TAB_ADVENTURE }
+  -- (1.9.3) Abilities and Expeditions are views inside the Adventure tab, not tabs of their own: the
+  -- Adventure tab holds three views (the fight, Abilities and Expeditions), picked by a switch row at the
+  -- top of its page. SelectTab(TAB_ABILITIES) or SelectTab(TAB_EXPEDITIONS) opens the Adventure tab on
+  -- that view (win.tab is TAB_ADVENTURE, win.subTab the view's number; win:PageIndex() the page shown).
+  -- The tab numbers stay as they were and their "tab buttons" are the switch row's buttons, so nothing
+  -- that opened the old tabs by number or name needs to change.
+  local FOLDED = { [TAB_ABILITIES] = TAB_ADVENTURE, [TAB_EXPEDITIONS] = TAB_ADVENTURE }
   win.foldedTabs = FOLDED
+  -- the switch row's views, in order, and their labels (the fight is the Adventure tab's own page)
+  local VIEWS = { TAB_ADVENTURE, TAB_ABILITIES, TAB_EXPEDITIONS }
+  local VIEW_NAMES = { [TAB_ADVENTURE] = "Fight", [TAB_ABILITIES] = "Abilities", [TAB_EXPEDITIONS] = "Expeditions" }
+  win.adventureViews, win.viewNames = VIEWS, VIEW_NAMES
   -- 1.6.0: where each text tab sits in the two rows (the tab numbers stay as they were): the Casino
-  -- takes Achievements' place, Achievements is a round icon by the title. (1.9.3) Nine tabs: four
-  -- wider ones on top (what your cat does) and five below, each row as wide as the page.
-  local TAB_ORDER = { TAB_GEAR, TAB_ADVENTURE, TAB_EXPEDITIONS, TAB_PROFESSIONS,
-                      TAB_WARDROBE, TAB_QUESTS, TAB_SHOP, TAB_CASINO, TAB_LEADERBOARD }
-  local TAB_ROWS = { 4, 5 }
+  -- takes Achievements' place, Achievements is a round icon by the title. (1.9.3) Eight tabs in two even
+  -- rows of four, each row as wide as the page: what your cat does on top, the rest below.
+  local TAB_ORDER = { TAB_GEAR, TAB_ADVENTURE, TAB_PROFESSIONS, TAB_WARDROBE,
+                      TAB_QUESTS, TAB_SHOP, TAB_CASINO, TAB_LEADERBOARD }
+  local TAB_ROWS = { 4, 4 }
   local TAB_SLOT = {}
   for k, i in ipairs(TAB_ORDER) do TAB_SLOT[i] = k end
   win.tabOrder, win.tabRows = TAB_ORDER, TAB_ROWS
@@ -1059,10 +1065,10 @@ function TCF:CreateWindow()
   local right = Panel(win, W - 360, H - 126); right:SetPoint("TOPLEFT", left, "TOPRIGHT", 12, -60)
   -- 1.6.0: the text tabs in two rows; Achievements and Settings are the two round icon buttons next
   -- to the title instead, so every label has room. (1.9.3) Each row fills the panel's 560 with 2.5
-  -- between tabs: the five below are 110 wide (4 * 112.5 + 110 = 560), the four on top 138.125.
+  -- between tabs: four in a row are 138.125 wide (3 * 140.625 + 138.125 = 560).
   local PANEL_W, TAB_GAP = 560, 2.5
   local function rowGeom(n) local w = (PANEL_W - (n - 1) * TAB_GAP) / n; return w, w + TAB_GAP end
-  local TAB_W, TAB_STEP = rowGeom(TAB_ROWS[2])   -- the narrowest tabs (the label check below uses them)
+  local TAB_W, TAB_STEP = rowGeom(math.max(unpack(TAB_ROWS)))   -- the narrowest tabs (the label check below uses them)
   -- where text tab i sits: its row (1 the top one), column, width and step
   local function tabPlace(i)
     local k = TAB_SLOT[i] or i
@@ -1074,8 +1080,22 @@ function TCF:CreateWindow()
   local ICON_TABS = { [TAB_ACH] = { icon = "Achievement_General", fallback = "INV_Jewelry_Talisman_07", title = "Achievements", tip = "Achievements you earned and the ones still to get." },
                       [TAB_SETTINGS] = { icon = "INV_Misc_Gear_01", title = "Settings", tip = "Cat, display, chat and sound options, help and info." } }
   win.tabButtons, win.tabWidth, win.tabStep = tabs, TAB_W, TAB_STEP
+  -- (1.9.3) the Adventure tab's switch row: Fight, Abilities and Expeditions, side by side over the top of
+  -- the page, as wide as the fight panel (532). The three views' pages sit under it (VIEW_TOP lower than
+  -- the other pages), and it shows only while the Adventure tab does.
+  local VIEW_TOP, VIEW_H, VIEW_GAP = 19, 18, 6
+  local VIEW_W = (532 - 2 * VIEW_GAP) / 3
+  local viewBar = CreateFrame("Frame", nil, right)
+  viewBar:SetPoint("TOPLEFT", 14, -3); viewBar:SetSize(532, VIEW_H); viewBar:Hide()
+  local viewBtns = {}
+  win.viewBar, win.viewButtons, win.viewTop = viewBar, viewBtns, VIEW_TOP
+  local function syncViewBar()
+    local on = win.tab == TAB_ADVENTURE and not (win.Takeover and win:Takeover())
+    if (viewBar:IsShown() and true or false) ~= on then viewBar:SetShown(on) end
+  end
+  win.SyncViewBar = syncViewBar
   SelectTab = function(i)
-    -- (1.9.3) a folded tab (Abilities) opens its home tab (Adventure) on its own page
+    -- (1.9.3) a folded tab (Abilities, Expeditions) opens its home tab (Adventure) on its own page
     local view
     if FOLDED[i] then view, i = i, FOLDED[i] end
     win.tab, win.subTab = i, view
@@ -1086,6 +1106,9 @@ function TCF:CreateWindow()
       local t = tabs[j]
       if t and not FOLDED[j] then if j == i then t:LockHighlight() else t:UnlockHighlight() end end
     end
+    -- the switch row: the view shown is the lit one
+    for j, b in pairs(viewBtns) do if j == shown then b:LockHighlight() else b:UnlockHighlight() end end
+    syncViewBar()
     if win.OnTabSelected then win:OnTabSelected(i) end
     win:Refresh()
   end
@@ -1117,8 +1140,8 @@ function TCF:CreateWindow()
       Tip(b, function(tt) tt:AddLine(it.title, 1, 0.82, 0); tt:AddLine(it.tip, 1, 1, 1, true) end)
       iconPrev = b
     elseif FOLDED[i] then
-      -- (1.9.3) the Abilities button on the Adventure page (UI_Adventure.lua places and labels it)
-      b = Button(pages[FOLDED[i]], n, 110, 24, function() win:ClickTab(i); TCF:PlaySound("click") end)
+      -- (1.9.3) a view's button on the Adventure tab's switch row (placed below with the Fight button)
+      b = Button(viewBar, n, VIEW_W, VIEW_H, function() win:ClickTab(i); TCF:PlaySound("click") end)
       b.folded = FOLDED[i]
     else
       local row, col, w, step = tabPlace(i)
@@ -1129,6 +1152,48 @@ function TCF:CreateWindow()
     local p = CreateFrame("Frame", nil, right); p:SetAllPoints(); p:Hide()
     pages[i] = p
   end
+  -- the switch row: the Fight button opens the Adventure tab's own page (the fight); each view's page sits
+  -- under the row
+  viewBtns[TAB_ADVENTURE] = Button(viewBar, VIEW_NAMES[TAB_ADVENTURE], VIEW_W, VIEW_H, function()
+    win:ClickTab(TAB_ADVENTURE); TCF:PlaySound("click")
+  end)
+  for k, i in ipairs(VIEWS) do
+    local b = viewBtns[i] or tabs[i]
+    viewBtns[i] = b
+    b.view, b.label = i, VIEW_NAMES[i]
+    b:SetText(VIEW_NAMES[i])
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", viewBar, "TOPLEFT", (k - 1) * (VIEW_W + VIEW_GAP), 0)
+    -- the green count after the label (ranks to train, expeditions to claim or answer); none at 0
+    function b:SetCount(n)
+      n = tonumber(n) or 0
+      if self.count == n then return end
+      self.count = n
+      self:SetText(n > 0 and (self.label .. " |cff20ff20(" .. TCF.Commas(n) .. ")|r") or self.label)
+    end
+    local p = pages[i]
+    p:ClearAllPoints(); p:SetPoint("TOPLEFT", right, "TOPLEFT", 0, -VIEW_TOP); p:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", 0, 0)
+  end
+  -- the Adventure tab's tooltip says what its count is made of
+  Tip(tabs[TAB_ADVENTURE], function(tt)
+    tt:AddLine("Adventure", 1, 0.82, 0)
+    tt:AddLine("The fight, your cat's abilities and expeditions: pick one at the top of the page.", 1, 1, 1, true)
+    for _, l in ipairs(TCF:AdventureCountLines()) do tt:AddLine(l, 0.4, 1, 0.4) end
+  end)
+  Tip(viewBtns[TAB_ADVENTURE], function(tt)
+    tt:AddLine("Fight", 1, 0.82, 0)
+    tt:AddLine("Your cat fights through zones and dungeons. It keeps fighting while you look at Abilities or Expeditions.", 1, 1, 1, true)
+  end)
+  Tip(viewBtns[TAB_ABILITIES], function(tt)
+    tt:AddLine("Abilities", 1, 0.82, 0)
+    tt:AddLine("Learn your cat's abilities and train their ranks with TapCoins. Your cat fights with them at the highest rank you trained.", 1, 1, 1, true)
+    local n = TCF.AbilityReadyCount and TCF:AbilityReadyCount() or 0
+    if n > 0 then tt:AddLine(string.format("%s ready to train or learn.", TCF.Commas(n)), 0.4, 1, 0.4) end
+  end)
+  Tip(viewBtns[TAB_EXPEDITIONS], function(tt)
+    tt:AddLine("Expeditions", 1, 0.82, 0)
+    tt:AddLine("Send your cats away for real time, on their own or with your party. They bring back TapCoins, XP, chests and materials, even offline.", 1, 1, 1, true)
+    for _, l in ipairs(TCF.ExpeditionsWaitingLines and TCF:ExpeditionsWaitingLines() or {}) do tt:AddLine(l, 0.4, 1, 0.4) end
+  end)
   -- every label has to fit its tab ("Achievements" is the longest), clear of the button's rounded
   -- ends (5 px each side): if one doesn't in this client's font, all the tabs use the small font
   -- so they still match
@@ -1764,10 +1829,14 @@ function TCF:CreateWindow()
     elseif pageRefresh[self:PageIndex()] and not (self.Takeover and self:Takeover()) then pageRefresh[self:PageIndex()](true) end   -- (a takeover covers the page)
     local ready = TCF:QuestsReady()
     tabs[TAB_QUESTS]:SetText(ready > 0 and ("Quests |cff20ff20(" .. ready .. ")|r") or "Quests")
-    -- (1.9.3) ranks and abilities ready to train (the Abilities page's Train all count) show on the Adventure tab
-    local abil = TCF.AbilityReadyCount and TCF:AbilityReadyCount() or 0
-    tabs[TAB_ADVENTURE]:SetText(abil > 0 and ("Adventure |cff20ff20(" .. abil .. ")|r") or "Adventure")
-    if tabs[TAB_ABILITIES].SetReady then tabs[TAB_ABILITIES]:SetReady(abil) end
+    -- (1.9.3) the Adventure tab's two counts: ranks and abilities ready to train (Train all's count) on
+    -- the Abilities button, expeditions home to claim or a party invite waiting on the Expeditions button,
+    -- and both added up on the Adventure tab (its tooltip says which is which)
+    local abil, exp = TCF:AdventureCounts()
+    tabs[TAB_ADVENTURE]:SetText(TCF.AdventureTabLabel(abil + exp))
+    viewBtns[TAB_ABILITIES]:SetCount(abil)
+    viewBtns[TAB_EXPEDITIONS]:SetCount(exp)
+    syncViewBar()
   end
 
   function win:Refresh()
