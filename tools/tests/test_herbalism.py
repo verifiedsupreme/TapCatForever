@@ -55,7 +55,7 @@ def check(seed, load_addon):
       -- dig up now
       local gold0 = ps.gold
       ck(T:PlotDig(1, "silverleaf") and g.plots[1].seed == "silverleaf" and g.plots[1].grown == 0, "shift-right-click: dug up, silverleaf planted now")
-      ck(ps.gold == gold0 - T.SEED_BY_KEY.silverleaf[5], "digging up pays for the new seed only")
+      ck(math.abs(ps.gold - (gold0 - T:SeedCost(T.SEED_BY_KEY.silverleaf))) < 1e-6, "digging up pays for the new seed only")
       -- every plot at once
       T:BuyPlot()
       local ok, planted = T:GardenPlantAll("earthroot")
@@ -143,9 +143,10 @@ def check(seed, load_addon):
       -- a potion belongs to the cat that drank it
       ck(T:PotionBuff("xp", "WARRIOR") == 1, "the Warrior's cat didn't drink it")
 
-      -- selling the business resets the garden, gardener included
+      -- (1.9.3) selling the business keeps the garden, Bramble included (test_garden_prices.py has the rest)
+      local n0 = T:GardenState().n
       for _, m in ipairs(T.PROF_MODULES) do if m.key == "herbalism" then m.reset(T, ps) end end
-      ck(T:GardenerLevel() == 0 and next(T:GardenState().want) == nil, "a sale resets Bramble and the plots' seeds")
+      ck(T:GardenerLevel() == 5 and next(T:GardenState().want) ~= nil and T:GardenState().n == n0, "a sale keeps Bramble, the plots and their seeds")
 
       -- the screens: Gardener view, right-click a plot, Drink button
       T:ToggleWindow()
@@ -159,4 +160,4 @@ def check(seed, load_addon):
     if r:
         raise AssertionError("herbalism: " + r)
     print("herbalism section (26 herbs, a seed per plot, Bramble plants and replants with each plot's seed, ranks Apprentice to Master, rare herbs, "
-          "Rain Barrel, Moonwell, potions brewed and drunk, one at a time, on top of Well Fed, Alchemy Lab, reset on sale): all checks passed")
+          "Rain Barrel, Moonwell, potions brewed and drunk, one at a time, on top of Well Fed, Alchemy Lab, kept through a sale): all checks passed")

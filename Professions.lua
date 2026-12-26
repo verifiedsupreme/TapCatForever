@@ -1766,6 +1766,16 @@ end
 function TCF:Craft(r)
   if not self:CanCraft(r) then return false end
   local s = S(self)
+  -- (1.9.3) a potion or a dye takes its herbs' Bag prices with it (Fishing.lua TCF:MatBankTake), as a dish takes its
+  -- fish's: herbs are priced at their harvest now (Herbalism.lua), so brewing never turns cheap herbs into fixed prices
+  local carried
+  if (r.potion or r.dye) and self.MatBankTake then
+    carried = 0
+    for m, n in pairs(r.mats) do
+      if TCF.MAT_BY_KEY[m] then carried = carried + self:MatSaleValue(m, n, s) end   -- (as the fixed price counts them)
+      self:MatBankTake(m, n, s)
+    end
+  end
   for m, n in pairs(r.mats) do s.mats[m] = s.mats[m] - n end
   self.db.stats.crafted = (self.db.stats.crafted or 0) + 1
   -- crafting skills (Blacksmithing, Leatherworking, Tailoring) improve WoW style; (1.7.17) satchel
@@ -1781,6 +1791,7 @@ function TCF:Craft(r)
     -- (M5 review) the vial's potion doesn't sell: it would turn the herbs into twice their Trade Gold
     local vial = self.MineVialBrew and self:MineVialBrew(s) or 0
     s.mats[r.potion] = (s.mats[r.potion] or 0) + 1 + vial
+    if carried then self:MatBankAdd(r.potion, TCF.POTION_HERB_SHARE * carried, 1, s) end   -- (the vial's one never sells)
     if vial > 0 and self.MineMadeAdd then self:MineMadeAdd(r.potion, s, vial) end
     self:ProfSkillUp("herbalism", r.teach or r.skill or 1)
     local it = self:RecipeItem(r)
@@ -1788,7 +1799,8 @@ function TCF:Craft(r)
   elseif r.supply then
     if self.SupplyCrafted then self:SupplyCrafted(r, s) end   -- (1.7.17) a satchel supply (Satchel.lua)
   elseif r.dye then
-    self:DyeBrewed(r, s)   -- (1.7.17) a batch of dyes (Dyes.lua)
+    local d = TCF.DYE_BY_KEY and TCF.DYE_BY_KEY[r.dye]
+    if self:DyeBrewed(r, s) and carried and d then self:MatBankAdd(d.key, TCF.DYE_HERB_SHARE * carried, d.makes or 1, s) end   -- (1.7.17) a batch of dyes (Dyes.lua)
   elseif r.mineUse then
     self:MineUseCrafted(r, s)   -- (1.9.0) a use for mine goods (MineUses.lua)
   elseif r.gear then

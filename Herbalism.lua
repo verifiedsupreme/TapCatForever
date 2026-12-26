@@ -6,6 +6,8 @@
 -- seed you picked there from its next harvest on, shift-right-click to dig it up and plant it now,
 -- or set every plot at once. Rare herbs turn up in some harvests: Swiftthistle, Wildvine and
 -- Black Lotus. Herbs brew into potions in Crafting (Alchemy.lua).
+-- (1.9.3) Plots, Bramble and the upgrades cost seconds of the cat's income and are kept through a sale; seeds
+-- cost and herbs pay seconds of income (notes/1.9.3/garden_prices.md).
 local ADDON, TCF = ...
 
 local floor, min, max, random = math.floor, math.min, math.max, math.random
@@ -88,6 +90,79 @@ TCF.GARDENER = {
   { rank = "Master",     cost = 5e9, perk = "Has a nose for rare herbs: they turn up twice as often." },
 }
 
+---------------------------------------------------------------- (1.9.3) prices and pay that follow the cat's income
+-- Herbalism opens when a run has earned 1B Trade Gold, and a cat's income keeps growing far past that, so fixed
+-- prices were pocket change a week later (notes/1.9.3/garden_prices.md). Like Pip and the mine (1.9.1) every price
+-- is now a stretch of the cat's income, and never cheaper than the fixed price above (cost fields stay the floor):
+--   price = max(fixed, seconds x price income)
+-- The price income is the cat's full income (gathering spots x Renown, Monument, Hall and town, what Pip's prices
+-- use), never under half the best since the part was bought from (t.bestInc), so a sale never makes it cheap.
+-- The garden, Bramble and the upgrades are kept through a sale, like Pip (a sale only closes Herbalism until 1B is
+-- earned again), so each one is bought once.
+TCF.GARDEN_PLOT_SECS = { [4] = 60, [5] = 120, [6] = 240, [7] = 420, [8] = 600, [9] = 900, [10] = 1200, [11] = 1800, [12] = 2700 }
+TCF.GARDENER_SECS = { 300, 1200, 3600, 7200, 14400 }
+TCF.GARDEN_UP_SECS = { rainbarrel = 120, compost = 900, alchemylab = 1800, greenhouse = 3600, moonwell = 5400, soil = 7200 }
+TCF.PRICE_BEST_SHARE = 0.5     -- prices never count the income as less than this share of the best (as Pip)
+-- A herb pays seconds of the cat's gathering income (before Renown; EarnGold adds it). The top seed: this share of
+-- the income for one plot at one herb a harvest and normal speed (a full garden, skill 300, Artisan, Greenhouse and
+-- the speed upgrades: about 8% of gathering income). The first seed pays HERB_LOW of the top seed's rate.
+TCF.HERB_TOP_SHARE = 0.08 / 450
+TCF.HERB_LOW = 0.5
+TCF.HERB_INCOME_FLOOR = 1000   -- a herb is counted at this income a second at least (a cat with few spots)
+TCF.HERB_SALE_SHARE = 0.25     -- a harvested herb sells in the Bag for this share of its harvest pay (as sd[6] / 4)
+
+local function num(v)
+  v = tonumber(v)
+  if not v or v ~= v or v == math.huge or v == -math.huge or v < 0 then return 0 end
+  return v
+end
+-- seconds of income one herb of this seed pays
+function TCF.HerbPaySecs(sd)
+  local f = TCF.HERB_LOW + (1 - TCF.HERB_LOW) * (sd.index - 1) / (#TCF.SEEDS - 1)
+  return TCF.HERB_TOP_SHARE * f * sd[4]
+end
+-- seconds of income a seed costs: its pay's share of today's fixed seed price, so a seed never costs more than one herb pays
+function TCF.SeedSecs(sd) return TCF.HerbPaySecs(sd) * sd[5] / sd[6] end
+-- what EarnGold multiplies Trade Gold by (Renown, Monument, Hall, town: Fishing.lua TCF:FishGoldMult)
+function TCF:ProfGoldMult() return self.FishGoldMult and max(1, num(self:FishGoldMult())) or 1 end
+-- Trade Gold a second from this cat's gathering spots, before Renown
+function TCF:ProfRawIncome() return num(self:GatherIncome()) end
+-- the cat's income as it really comes in (with Renown): what the prices are counted in
+function TCF:ProfFullIncome() return self:ProfRawIncome() * self:ProfGoldMult() end
+-- t (a kept state table: the garden, First Aid's, Cooking's) remembers the best full income since it was learned
+function TCF:NoteBestIncome(t)
+  if type(t) ~= "table" then return end
+  local inc = self:ProfFullIncome()
+  if inc > num(t.bestInc) then t.bestInc = inc end
+end
+-- what t's prices are counted in: the income now, never under half the best t has seen
+function TCF:KeptPriceIncome(t)
+  return max(self:ProfFullIncome(), TCF.PRICE_BEST_SHARE * num(type(t) == "table" and t.bestInc))
+end
+-- a price: max(fixed, secs x t's price income), in whole Trade Gold
+function TCF:KeptPrice(t, fixed, secs)
+  local p = max(fixed or 0, (secs or 0) * self:KeptPriceIncome(t))
+  if p < 1e15 then p = math.ceil(p) end
+  return p
+end
+-- "45 seconds", "20 minutes", "1 hour", "2.5 hours"
+function TCF.IncomeDurText(s)
+  s = num(s)
+  if s < 90 then local n = floor(s + 0.5); return n == 1 and "1 second" or (n .. " seconds") end
+  if s < 3570 then local n = floor(s / 60 + 0.5); return n == 1 and "1 minute" or (n .. " minutes") end
+  local h = floor(s / 360 + 0.5) / 10
+  if h >= 100 then return TCF.Commas(floor(h + 0.5)) .. " hours" end
+  if h == floor(h) then return h == 1 and "1 hour" or string.format("%d hours", h) end
+  return string.format("%.1f hours", h)
+end
+-- "about 20 minutes of your cat's income" for a price counted in t's price income, or nil for a cat that earns
+-- next to nothing (a fixed price is then all it pays, and a time would mean nothing)
+function TCF:IncomeCostText(t, cost)
+  local inc = self:KeptPriceIncome(t)
+  if inc < TCF.HERB_INCOME_FLOOR then return nil end
+  return "about " .. TCF.IncomeDurText(num(cost) / inc) .. " of your cat's income"
+end
+
 local function G(self)
   local s = TCF:ProfState()
   s.garden = s.garden or { plots = {}, n = 3, up = {} }
@@ -98,6 +173,22 @@ local function G(self)
   return g, s
 end
 TCF.GardenState = G
+
+-- the prices: the next plot, Bramble's rank k, a garden upgrade (an entry of TCF.GARDEN_UPGRADES), a seed
+function TCF:PlotCost(n) return self:KeptPrice(G(self), 2e4 * 3 ^ (n - 3), TCF.GARDEN_PLOT_SECS[n]) end
+function TCF:GardenerCost(k)
+  local e = TCF.GARDENER[k]
+  return e and self:KeptPrice(G(self), e.cost, TCF.GARDENER_SECS[k])
+end
+function TCF:GardenUpgradeCost(u) return self:KeptPrice(G(self), u.cost, TCF.GARDEN_UP_SECS[u.key]) end
+-- a seed costs seconds of the cat's full income now (as it pays: TCF:HerbPay), at least the floor income
+function TCF:SeedCost(sd)
+  return TCF.SeedSecs(sd) * max(TCF.HERB_INCOME_FLOOR, self:ProfRawIncome()) * self:ProfGoldMult()
+end
+-- what one herb of a harvest pays now, before Renown (EarnGold adds it)
+function TCF:HerbPay(sd) return TCF.HerbPaySecs(sd) * max(TCF.HERB_INCOME_FLOOR, self:ProfRawIncome()) end
+-- what one herb harvested now sells for in the Bag, before Renown (its price is set at the harvest, like a fish)
+function TCF:HerbSalePrice(sd) return TCF.HERB_SALE_SHARE * self:HerbPay(sd) end
 
 function TCF:GardenerLevel()
   local g = G(self)
@@ -136,8 +227,6 @@ function TCF:RareMult()
 end
 local function waterMult(g) return g.up.rainbarrel and 3 or 1 end
 
-function TCF:PlotCost(n) return 2e4 * 3 ^ (n - 3) end
-
 function TCF:BuyPlot()
   local g = G(self)
   if g.n >= TCF.GARDEN_MAX_PLOTS then return false end
@@ -152,7 +241,8 @@ function TCF:TrainGardener()
   local g = G(self)
   local nxt = TCF.GARDENER[(g.gl or 0) + 1]
   if not nxt then return false, "Bramble is already a Master Gardener." end
-  if not self:SpendGold(nxt.cost) then return false, "Not enough Trade Gold: " .. TCF.GoldStr(nxt.cost) .. "." end
+  local cost = self:GardenerCost((g.gl or 0) + 1)
+  if not self:SpendGold(cost) then return false, "Not enough Trade Gold: " .. TCF.GoldStr(cost) .. "." end
   g.gl = (g.gl or 0) + 1
   g.up.gardener = true
   self:MarkDirty()
@@ -166,7 +256,7 @@ function TCF:BuyGardenUpgrade(key)
     return self:TrainGardener()
   end
   for _, u in ipairs(TCF.GARDEN_UPGRADES) do
-    if u.key == key and not g.up[key] and self:SpendGold(u.cost) then g.up[key] = true; self:MarkDirty(); return true end
+    if u.key == key and not g.up[key] and self:SpendGold(self:GardenUpgradeCost(u)) then g.up[key] = true; self:MarkDirty(); return true end
   end
   return false
 end
@@ -180,7 +270,8 @@ function TCF:Plant(i, seedKey)
   local sd = TCF.SEED_BY_KEY[seedKey]
   if not sd or i > g.n or (g.plots[i] and g.plots[i].seed) then return false end
   if not canGrow(self, sd) then return false, "Needs Herbalism skill " .. sd[7] .. " to plant " .. sd[2] .. "." end
-  if not self:SpendGold(sd[5]) then return false, "Not enough Trade Gold: " .. sd[2] .. " seeds cost " .. TCF.GoldStr(sd[5]) .. "." end
+  local cost = self:SeedCost(sd)
+  if not self:SpendGold(cost) then return false, "Not enough Trade Gold: " .. sd[2] .. " seeds cost " .. TCF.GoldStr(cost) .. "." end
   g.plots[i] = { seed = seedKey, grown = 0 }
   g.want[i] = seedKey
   return true
@@ -210,7 +301,8 @@ function TCF:PlotDig(i, seedKey)
   local sd = TCF.SEED_BY_KEY[seedKey]
   if not sd or i < 1 or i > g.n then return false end
   if not canGrow(self, sd) then return false, "Needs Herbalism skill " .. sd[7] .. " to plant " .. sd[2] .. "." end
-  if (self:ProfState().gold or 0) < sd[5] then return false, "Not enough Trade Gold: " .. sd[2] .. " seeds cost " .. TCF.GoldStr(sd[5]) .. "." end
+  local cost = self:SeedCost(sd)
+  if (self:ProfState().gold or 0) < cost then return false, "Not enough Trade Gold: " .. sd[2] .. " seeds cost " .. TCF.GoldStr(cost) .. "." end
   g.plots[i] = nil
   local ok, why = self:Plant(i, seedKey)
   self:MarkDirty()
@@ -245,7 +337,10 @@ local function harvest(self, g, s, i)
     g.soil[i] = soil > 1 and floor(soil) - 1 or nil
   end
   s.mats[sd[1]] = (s.mats[sd[1]] or 0) + n
-  self:EarnGold(sd[6] * n)
+  -- (1.9.3) the pay is seconds of the cat's income now, and the herbs' Bag price is set now too (Fishing.lua TCF:MatBankAdd)
+  local pay = self:HerbPay(sd)
+  if self.MatBankAdd then self:MatBankAdd(sd[1], TCF.HERB_SALE_SHARE * pay * n, n, s) end
+  self:EarnGold(pay * n)
   local rare = sd.rare
   if rare then
     local chance = rare[2] * self:RareMult()
@@ -295,11 +390,12 @@ end
 -- the gardener pays for a seed (rank 3: one in three is free)
 local function gardenerSeed(self, g, sd)
   if (g.gl or 0) >= 3 and random() < 1 / 3 then g.saved = (g.saved or 0) + 1; return true end
-  return self:SpendGold(sd[5])
+  return self:SpendGold(self:SeedCost(sd))
 end
 
 local function advance(self, dt, offline)
   local g, s = G(self)
+  self:NoteBestIncome(g)   -- (1.9.3) prices never fall below half the best income since Herbalism opened
   local sp = self:GardenSpeed()
   local gardener = (g.gl or 0) >= 1
   for i = 1, g.n do
@@ -338,7 +434,33 @@ local function advance(self, dt, offline)
   end
 end
 
-table.insert(TCF.PROF_MODULES, { key = "herbalism", advance = advance,
-  reset = function(self, s)
-    if s.garden then s.garden.plots = {}; s.garden.n = 3; s.garden.up = {}; s.garden.gl = nil; s.garden.want = {} end
-  end })
+-- (1.9.3) Selling the business keeps the garden: plots, what grows in them, each plot's seed, the upgrades and
+-- Bramble's ranks (they cost hours of income now). The sale closes Herbalism until 1B is earned again, and the
+-- garden waits until then. Before 1.9.3 a sale took it all, and every run bought it again.
+table.insert(TCF.PROF_MODULES, { key = "herbalism", advance = advance, reset = function(self, s) end })
+
+---------------------------------------------------------------- test boosts
+if TCF.RegisterTestBoost then
+  local R = TCF.RegisterTestBoost
+  R("Garden", "gardenbramble", "Garden: Bramble to the next rank", function(self)
+    local g = G(self)
+    if (g.gl or 0) >= #TCF.GARDENER then return false end
+    g.gl = (g.gl or 0) + 1; g.up.gardener = true
+  end)
+  R("Garden", "gardenall", "Garden: every plot and upgrade", function(self)
+    local g = G(self)
+    g.n = TCF.GARDEN_MAX_PLOTS
+    for _, u in ipairs(TCF.GARDEN_UPGRADES) do g.up[u.key] = true end
+  end, { all = true })
+  R("Garden", "gardenprice1t", "Garden: prices at an income of 1T a second", function(self)
+    -- the best income seen is set so the price income is at least 1T a second (garden, First Aid, Cooking)
+    for _, t in ipairs({ G(self), self.AidState and (self:AidState()), self.CookState and (self:CookState()) }) do
+      if type(t) == "table" then t.bestInc = max(num(t.bestInc), 1e12 / TCF.PRICE_BEST_SHARE) end
+    end
+  end)
+  R("Garden", "gardenreset", "Garden: no plots past 3, no upgrades, no Bramble, best income cleared", function(self)
+    local g = G(self)
+    g.n, g.up, g.gl, g.bestInc = 3, {}, nil, nil
+    for i = 4, TCF.GARDEN_MAX_PLOTS do g.plots[i] = nil; g.want[i] = nil end
+  end)
+end
