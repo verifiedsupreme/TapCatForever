@@ -73,6 +73,7 @@ local function SetupSize(win)
       if math.abs(v - 1) < 0.001 then ui[scaleKey()] = nil else ui[scaleKey()] = v end   -- nil: normal size
     end
     if self.OnWindowScale then self:OnWindowScale(v) end
+    if TCF.PlaceCompendium then TCF:PlaceCompendium("window") end   -- (1.9.3) off the cat
   end
   -- the saved size of the current layout, kept on the screen
   function win:GetWindowScale()
@@ -458,16 +459,21 @@ local function SetupLayout(win)
   end
   -- beside the window where there is room on the screen (left first, where the column was), else
   -- inside its top-right corner
-  local function placeTryOn()
-    tryOn:ClearAllPoints()
+  -- (its point, the window's point and the offsets; win:CatSpot works out the same box)
+  local function tryOnSpot()
     local s = win:GetScale() or 1
     local x = win:ScreenTopLeft()
     local sw = screenSize()
     local top = (win:IsCompact() and C.PAGE_Y or RIGHT_Y)
     local tw = (tryOn:GetWidth() or 150) + 4
-    if not x or x >= tw * s then tryOn:SetPoint("TOPRIGHT", win, "TOPLEFT", -4, top)
-    elseif sw and x + ((win.layoutW or 920) + tw) * s <= sw then tryOn:SetPoint("TOPLEFT", win, "TOPRIGHT", 4, top)
-    else tryOn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -16, top) end
+    if not x or x >= tw * s then return "TOPRIGHT", "TOPLEFT", -4, top
+    elseif sw and x + ((win.layoutW or 920) + tw) * s <= sw then return "TOPLEFT", "TOPRIGHT", 4, top
+    else return "TOPRIGHT", "TOPRIGHT", -16, top end
+  end
+  local function placeTryOn()
+    tryOn:ClearAllPoints()
+    local p, rp, dx, dy = tryOnSpot()
+    tryOn:SetPoint(p, win, rp, dx, dy)
   end
   function win:MirrorPreview(look)
     if left:IsShown() or not self:IsShown() then tryOn:Hide(); return end
@@ -492,6 +498,49 @@ local function SetupLayout(win)
     tryOn.cat:ApplyAppearance(look)
     placeTryOn()
   end
+  ------------------------------------------------ (1.9.3) where the cat is on the screen
+  -- For the Compendium (Compendium.lua, TCF:PlaceCompendium), which must not cover the cat. In UIParent
+  -- units, each a { l, r, b, t } box: stage (the cat's whole box: the character column's stage, or the
+  -- small try-on cat beside the window when that column is folded away or in compact), pic (the cat's
+  -- picture in it), clear (its Clear preview button), col (the column the stage is in) and win (the
+  -- window). Worked out from the window's corner and the layout, so it is known before the try-on box shows.
+  local STAGE_W, STAGE_H, STAGE_Y = 212, 252, -10   -- UI.lua's stage: centred at the top of the column
+  local CLEAR_W, CLEAR_H, CLEAR_Y = 104, 20, 6       -- its Clear preview button, at the stage's foot
+  win.catStageSize = { STAGE_W, STAGE_H, STAGE_Y, CLEAR_W, CLEAR_H, CLEAR_Y }   -- (the tests check them)
+  function win:CatSpot()
+    if not self:IsShown() then return nil end
+    local s = self:GetScale() or 1
+    local lw, lh = self.layoutW or 920, self.layoutH or 620
+    local sw, sh = screenSize()
+    local x, y = self:ScreenTopLeft()
+    if not x then   -- not placed yet: in the middle of the screen
+      x = ((sw or lw * s) - lw * s) / 2
+      y = ((sh or lh * s) + lh * s) / 2
+    end
+    -- l, t: from the window's top-left corner (t negative, down), in the window's own units
+    local function box(l, t, w, h) return { l = x + l * s, r = x + (l + w) * s, t = y + t * s, b = y + (t - h) * s } end
+    local spot = { win = box(0, 0, lw, lh), sw = sw, sh = sh }
+    if left:IsShown() then
+      local k, cx, cy = 1, 16, -46
+      if self:IsCompact() then k, cx, cy = C.S, C.X + (C.CW - LEFT_W * C.S) / 2, C.PAGE_Y end
+      spot.col = box(cx, cy, LEFT_W * k, LEFT_H * k)
+      local sx, sy = cx + (LEFT_W - STAGE_W) / 2 * k, cy + STAGE_Y * k
+      spot.stage = box(sx, sy, STAGE_W * k, STAGE_H * k)
+      -- the cat's square is 28 px under the stage's top and 24 px over its foot (UI.lua)
+      spot.pic = box(sx, sy - 28 * k, STAGE_W * k, (STAGE_H - 52) * k)
+      spot.clear = box(sx + (STAGE_W - CLEAR_W) / 2 * k, sy - (STAGE_H - CLEAR_Y - CLEAR_H) * k, CLEAR_W * k, CLEAR_H * k)
+    else
+      local p, rp, dx, dy = tryOnSpot()
+      local w, h = tryOn:GetWidth() or 150, tryOn:GetHeight() or 166
+      local l = (rp == "TOPLEFT" and 0 or lw) + dx - (p == "TOPRIGHT" and w or 0)
+      spot.stage = box(l, dy, w, h)
+      spot.col = spot.stage
+      spot.pic = box(l, dy - 22, w, h - 22)            -- under its label
+      spot.clear = box(l + (w - 60) / 2, dy - 9, 60, 18)
+    end
+    return spot
+  end
+
   local pv = win.preview
   if pv and pv.ApplyAppearance then
     local apply = pv.ApplyAppearance
@@ -749,6 +798,7 @@ local function SetupLayout(win)
     if left:IsShown() then tryOn:Hide() end
     TCF:FitNewsStrip()
     if self.OnLayout then self:OnLayout(mode) end
+    if TCF.PlaceCompendium then TCF:PlaceCompendium("window") end   -- (1.9.3) off the cat
   end
 
   function win:RefreshCompact()

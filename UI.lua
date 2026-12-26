@@ -767,7 +767,10 @@ function TCF:CreateWindow()
   win:SetMovable(true); win:EnableMouse(true); win:SetClampedToScreen(true)
   win:RegisterForDrag("LeftButton")
   win:SetScript("OnDragStart", win.StartMoving)
-  win:SetScript("OnDragStop", win.StopMovingOrSizing)
+  win:SetScript("OnDragStop", function(s)
+    s:StopMovingOrSizing()
+    if TCF.PlaceCompendium then TCF:PlaceCompendium("window") end   -- (1.9.3) the Compendium stays off the cat
+  end)
   if win.SetBackdrop then win:SetBackdrop(BACKDROP_DIALOG) end
   win:Hide()
   tinsert(UISpecialFrames, "TapCatForeverWindow")
@@ -1779,9 +1782,13 @@ function TCF:CreateWindow()
 
   -- window size, character pane and compact layout (UI_Window.lua)
   win.parts = { W = W, H = H, title = title, ver = ver, close = close, coins = coins, bagBtn = bagBtn, bagLabel = bagLabel,
-                compBtn = compBtn, left = left, right = right, pages = pages, iconTabs = ICON_TABS }
+                compBtn = compBtn, left = left, right = right, pages = pages, iconTabs = ICON_TABS,
+                stage = stage, previewClear = clearPv }   -- (1.9.3) where the cat is (win:CatSpot, UI_Window.lua)
   if TCF.UI.SetupWindowLayout then TCF.UI.SetupWindowLayout(win) end
-  win:SetScript("OnShow", function(s) s:Refresh(); if s.ShowPurrHint then s:ShowPurrHint() end end)
+  win:SetScript("OnShow", function(s)
+    s:Refresh(); if s.ShowPurrHint then s:ShowPurrHint() end
+    if TCF.PlaceCompendium then TCF:PlaceCompendium("window") end
+  end)
   SelectTab(TAB_ADVENTURE)
 end
 

@@ -576,7 +576,10 @@ function TCF:CreateCompendium()
   f:SetFrameStrata("DIALOG"); f:SetToplevel(true)
   f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
   f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  f:SetScript("OnDragStart", f.StartMoving)
+  -- (1.9.3) moved by the player: it stays where they put it for the rest of the session
+  -- (TCF:PlaceCompendium only moves it off the cat when a try-on starts under it)
+  f:SetScript("OnDragStop", function(s) s:StopMovingOrSizing(); s.playerMoved = true; s.placedRect = nil end)
   if f.SetBackdrop then f:SetBackdrop(UI.BACKDROP_DIALOG) end
   f:Hide()
   tinsert(UISpecialFrames, "TapCatForeverCompendium")
@@ -982,9 +985,170 @@ function TCF:CreateCompendium()
     wait = wait - e
     if s.dirty and wait <= 0 then wait = 0.3; s:Refresh() end
   end)
-  f:SetScript("OnShow", function(s) s:Refresh() end)
+  f:SetScript("OnShow", function(s) s:Refresh(); TCF:PlaceCompendium("open") end)
   f:SetScript("OnHide", function() GameTooltip:Hide() end)
   return f
+end
+
+---------------------------------------------------------------- (1.9.3) never over the cat
+-- Items in the Compendium are tried on the cat in the main window, so the Compendium sits beside the
+-- cat, not on it: when it opens, and whenever the main window shows, moves, changes size or layout.
+-- The cat's box comes from win:CatSpot (UI_Window.lua): the stage in the character column, or the
+-- small try-on cat beside the window when that column is folded away (narrow, compact).
+-- Where it goes, the first that is on the screen and clear of the cat's box, at full size:
+--   right of the whole window, right of the cat's column (over the pages), left of the window, left
+--   of the column, right of the stage itself, left of it, under it, over it, then anywhere along the
+--   screen (at the window's height, at the screen's top, at its bottom).
+-- If none is clear, the same sides again, each made as small as it must be to fit (not under 65%), the
+-- biggest of them. If the screen is too small even then: the biggest size down to half that keeps the
+-- cat's picture and its Clear preview button in sight (covering as little of the rest of the stage as it
+-- can), else at 65% where it covers the least of the cat, above all that button and the picture.
+-- Dragged by the player, it stays put for the session, except that a try-on that starts while it
+-- covers the cat moves it off (ShowTryOn, a shift-click: UI_Gear.lua).
+local PLACE_GAP, PLACE_MIN, PLACE_FLOOR = 4, 0.65, 0.5
+local function overlap(a, b)
+  if not a or not b then return 0 end
+  local w = min(a.r, b.r) - max(a.l, b.l)
+  local h = min(a.t, b.t) - max(a.b, b.b)
+  if w <= 0 or h <= 0 then return 0 end
+  return w * h
+end
+TCF.CompendiumOverlap = overlap
+
+-- spot: win:CatSpot(); sw, sh: the screen (UIParent units); cw, ch: the Compendium's size.
+-- Returns its left edge, its top and its scale.
+function TCF.CompendiumSpot(spot, sw, sh, cw, ch)
+  cw, ch = cw or W, ch or H
+  local st = spot.stage
+  local col, wn = spot.col or st, spot.win or spot.col or st
+  sw = sw or (wn.r + cw + 2 * PLACE_GAP)   -- (no screen size: outside the game)
+  sh = sh or max(wn.t, ch)
+  local G = PLACE_GAP
+  local function fits(x, t, sc)
+    local w, h = cw * sc, ch * sc
+    if x < -0.01 or x + w > sw + 0.01 or t - h < -0.01 or t > sh + 0.01 then return nil end
+    return { l = x, r = x + w, t = t, b = t - h }
+  end
+  local function top(sc) return min(sh, max(ch * sc, wn.t)) end   -- level with the window's top, on the screen
+  local function cx(x, sc) return max(0, min(x, sw - cw * sc)) end
+  -- the sides: { "right" of an edge or "left" of it, the edge } or { "under" / "over" the stage }
+  local SIDES = {
+    { "right", wn.r }, { "right", col.r }, { "left", wn.l }, { "left", col.l },
+    { "right", st.r }, { "left", st.l }, { "under" }, { "over" },
+  }
+  local function side(sd, sc)
+    if sd[1] == "right" then return sd[2] + G, top(sc)
+    elseif sd[1] == "left" then return sd[2] - G - cw * sc, top(sc)
+    elseif sd[1] == "under" then return cx(wn.l, sc), st.b - G
+    else return cx(wn.l, sc), st.t + G + ch * sc end
+  end
+  -- full size: the sides, then along the screen
+  local list = {}
+  for _, sd in ipairs(SIDES) do local x, t = side(sd, 1); list[#list + 1] = { x, t } end
+  local function along(sc, into)
+    local w = cw * sc
+    for _, t in ipairs({ top(sc), sh, ch * sc }) do
+      local x = 0
+      while x < sw - w do into[#into + 1] = { x, t }; x = x + 16 end
+      into[#into + 1] = { sw - w, t }
+    end
+    return into
+  end
+  along(1, list)
+  for _, p in ipairs(list) do
+    local r = fits(p[1], p[2], 1)
+    if r and overlap(r, st) == 0 then return p[1], p[2], 1 end
+  end
+  -- smaller: each side at the size that fits its room, the biggest
+  local function roomScale(sd)
+    local room
+    if sd[1] == "right" then room = (sw - sd[2] - G) / cw
+    elseif sd[1] == "left" then room = (sd[2] - G) / cw
+    elseif sd[1] == "under" then room = (st.b - G) / ch
+    else room = (sh - st.t - G) / ch end
+    return floor(min(1, room, sw / cw, sh / ch) * 1000) / 1000
+  end
+  local bx, bt, bsc
+  for _, sd in ipairs(SIDES) do
+    local sc = roomScale(sd)
+    if sc >= PLACE_MIN and (not bsc or sc > bsc) then
+      local x, t = side(sd, sc)
+      local r = fits(x, t, sc)
+      if r and overlap(r, st) == 0 then bx, bt, bsc = x, t, sc end
+    end
+  end
+  if bsc then return bx, bt, bsc end
+  -- a small screen: the biggest size down to half that keeps the cat's picture and its Clear preview
+  -- button in sight, covering as little of the rest of its stage as it can (the strips over and under
+  -- the picture)
+  local sizes, seen = {}, {}
+  local function size(sc) if sc >= PLACE_FLOOR and sc <= PLACE_MIN and not seen[sc] then seen[sc] = true; sizes[#sizes + 1] = sc end end
+  for _, sd in ipairs(SIDES) do size(roomScale(sd)) end
+  for k = 0, 3 do size(floor((PLACE_MIN - 0.05 * k) * 1000 + 0.5) / 1000) end
+  table.sort(sizes, function(a, b) return a > b end)
+  for _, sc in ipairs(sizes) do
+    local cands = {}
+    for _, sd in ipairs(SIDES) do local x, t = side(sd, sc); cands[#cands + 1] = { x, t } end
+    along(sc, cands)
+    local best, bestCover
+    for _, p in ipairs(cands) do
+      local r = fits(p[1], p[2], sc)
+      if r and overlap(r, spot.pic) == 0 and overlap(r, spot.clear) == 0 then
+        local cover = overlap(r, st)
+        if not bestCover or cover < bestCover then best, bestCover = p, cover end
+      end
+    end
+    if best then return best[1], best[2], sc end
+  end
+  -- too small: the smallest, along the screen, clear of the cat or covering the least of it
+  local best, bestScore
+  for _, p in ipairs(along(PLACE_MIN, {})) do
+    local r = fits(p[1], p[2], PLACE_MIN)
+    if r then
+      local score = overlap(r, st) + 3 * overlap(r, spot.pic) + 20 * overlap(r, spot.clear)
+      if not bestScore or score < bestScore then best, bestScore = p, score end
+    end
+  end
+  if best then return best[1], best[2], PLACE_MIN end
+  -- (bigger than the screen) its top-left corner on the screen
+  return max(0, min(wn.l, sw - cw * PLACE_MIN)), min(sh, max(ch * PLACE_MIN, wn.t)), PLACE_MIN
+end
+
+-- where the Compendium is on the screen, or nil
+local function compendiumBox(f)
+  local sc = f:GetScale() or 1
+  local l, t = f:GetLeft(), f:GetTop()
+  if type(l) == "number" and type(t) == "number" then
+    return { l = l * sc, t = t * sc, r = (l + W) * sc, b = (t - H) * sc }
+  end
+  return f.placedRect
+end
+TCF.CompendiumBox = compendiumBox
+
+-- why: "open" (it opens), "window" (the main window showed, moved, changed size or layout),
+-- "tryon" (an item goes on the cat)
+function TCF:PlaceCompendium(why)
+  local f = self.compendium
+  if not f or not f:IsShown() then return end
+  if f.playerMoved and why ~= "tryon" then return end
+  local win = self.window
+  local spot = win and win.CatSpot and win:IsShown() and win:CatSpot()
+  if not spot or not spot.stage then
+    -- no cat on the screen: in the middle, as before (it moves aside when the window opens)
+    if why == "open" then
+      f:SetScale(1); f:ClearAllPoints(); f:SetPoint("CENTER", 0, 20); f.placedRect = nil
+    end
+    return
+  end
+  if why == "tryon" then
+    local now = compendiumBox(f)
+    if now and overlap(now, spot.stage) == 0 then return end
+  end
+  local x, t, sc = TCF.CompendiumSpot(spot, spot.sw, spot.sh, W, H)
+  f:SetScale(sc)
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / sc, t / sc)
+  f.placedRect = { l = x, r = x + W * sc, t = t, b = t - H * sc }
 end
 
 function TCF:ToggleCompendium()

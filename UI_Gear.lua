@@ -156,6 +156,7 @@ function TCF.UI.ShowTryOn(win, it)
   if not win or not win.preview then return end
   pinsFor(win)
   win.preview:ApplyAppearance(TCF.UI.PreviewLook(win, it))
+  if TCF.PlaceCompendium then TCF:PlaceCompendium("tryon") end   -- (1.9.3) a Compendium over the cat moves off it
 end
 
 function TCF.UI.HideTryOn(win)
@@ -185,6 +186,7 @@ function TCF.UI.TogglePreview(win, it)
   if on then pins[k] = it; order[#order + 1] = it end
   if TCF.PlaySound then TCF:PlaySound("click") end
   TCF.UI.HideTryOn(win)
+  if on and TCF.PlaceCompendium then TCF:PlaceCompendium("tryon") end   -- (1.9.3) as ShowTryOn
   return on
 end
 
