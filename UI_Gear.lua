@@ -14,6 +14,24 @@ function TCF.GearSummary(it)
   return table.concat(parts, "  ")
 end
 
+-- (1.9.3) Sell junk's words. The line shown while Equip best still has something to put on:
+TCF.SELL_JUNK_EQUIP_FIRST = "Equip best first to sell everything your cat isn't wearing."
+
+-- The Sell junk confirm: n items for `paid` ("12 TapCoins"), info from TCF:JunkGear
+function TCF.SellJunkConfirmText(n, paid, info)
+  local what = TCF.Commas(n) .. (n == 1 and " item" or " items")
+  if info and info.all then
+    local later
+    if info.later > 0 then
+      later = string.format("This includes gear for later levels: %s.", TCF.Commas(info.later) .. (info.later == 1 and " item" or " items"))
+    else
+      later = "Gear for later levels would go too, but none of it is in your bag right now."
+    end
+    return string.format("Sell %s for %s?\n\nYour cat is already wearing its best gear, so this sells everything in your bag that your cat isn't wearing. %s\n\nWorn gear and Legendaries are kept.", what, paid, later)
+  end
+  return string.format("Sell %s of junk for %s?\n\nJunk is gear that would lower your Power, extra copies you can't wear, and gear your class can't use. Better items and Legendaries are kept, even ones you're not high enough level for yet.\n\n%s", what, paid, TCF.SELL_JUNK_EQUIP_FIRST)
+end
+
 -- Power change if this item were equipped with the Equip button (same slot choice)
 function TCF:GearUpgrade(it, class)
   class = class or self.db.class
@@ -304,15 +322,16 @@ TCF.UI.Builders.gear = function(page, win)
     return table.concat(parts, " and ")
   end
   local sellAll = Button(page, "Sell junk", 100, 22, function()
-    local _, n, coins, gold = TCF:JunkGear()
+    local junk, n, coins, gold, info = TCF:JunkGear()
     if n == 0 then TCF:Print("No junk to sell right now.", true); return end
     StaticPopupDialogs.TAPCATFOREVER_SELL_JUNK = {
-      text = "Sell %s of junk for %s?\n\nJunk is gear that would lower your Power, extra copies you can't wear, and gear your class can't use. Better items are kept, even ones you're not high enough level for yet.",
+      text = "%s",
       button1 = "Sell", button2 = CANCEL or "Cancel",
-      OnAccept = function() TCF:SellJunk() end,
+      -- (1.9.3) sells what this confirm lists, even if Equip best is clicked while it is open
+      OnAccept = function() TCF:SellJunk(junk, info) end,
       timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true, preferredIndex = 3,
     }
-    StaticPopup_Show("TAPCATFOREVER_SELL_JUNK", n == 1 and "1 item" or (n .. " items"), junkValue(coins, gold or 0))
+    StaticPopup_Show("TAPCATFOREVER_SELL_JUNK", TCF.SellJunkConfirmText(n, junkValue(coins, gold or 0), info))
   end)
   sellAll:SetPoint("BOTTOMLEFT", 12, 10)
   local bestBtn = Button(page, "Equip best", 100, 22, function() TCF:EquipBestGear(); TCF:PlaySound("click") end)
@@ -322,11 +341,19 @@ TCF.UI.Builders.gear = function(page, win)
     tt:AddLine("Puts on the gear in your bag that gives your cat the most Power, slot by slot. Only gear your cat can wear at its level.", 1, 1, 1, true)
   end)
   Tip(sellAll, function(tt)
-    local _, n, coins, gold = TCF:JunkGear()
+    local _, n, coins, gold, info = TCF:JunkGear()
     tt:AddLine("Sell junk", 1, 0.82, 0)
-    tt:AddLine("Sells gear that would lower your cat's Power, extra copies beyond what your cat can wear at once, and gear your class can't use. Worn gear and upgrades (even ones you need a higher level for) are kept. You'll be asked to confirm.", 1, 1, 1, true)
+    if info.all then
+      tt:AddLine("Your cat is wearing its best gear, so this sells everything in your bag that your cat isn't wearing, gear for later levels included. Legendaries are kept. You'll be asked to confirm.", 1, 1, 1, true)
+    else
+      tt:AddLine("Sells gear that would lower your cat's Power, extra copies beyond what your cat can wear at once, and gear your class can't use. Worn gear, Legendaries and upgrades (even ones you need a higher level for) are kept. You'll be asked to confirm.", 1, 1, 1, true)
+      tt:AddLine(TCF.SELL_JUNK_EQUIP_FIRST, 0.25, 1, 0.25, true)
+    end
     tt:AddLine("Crafted gear sells for Trade Gold instead of TapCoins.", 1, 1, 1, true)
-    tt:AddLine(string.format("Right now: %d items for %s.", n, junkValue(coins, gold or 0)), 0.7, 0.7, 0.7)
+    tt:AddLine(string.format("Right now: %s for %s.", TCF.Commas(n) .. (n == 1 and " item" or " items"), junkValue(coins, gold or 0)), 0.7, 0.7, 0.7, true)
+    if info.all and info.later > 0 then
+      tt:AddLine(string.format("Gear for later levels in that: %s.", TCF.Commas(info.later) .. (info.later == 1 and " item" or " items")), 0.7, 0.7, 0.7, true)
+    end
   end)
   page:EnableMouseWheel(true)
   page:SetScript("OnMouseWheel", function(_, d) win.gearPage = max(1, (win.gearPage or 1) - d); win:Refresh() end)

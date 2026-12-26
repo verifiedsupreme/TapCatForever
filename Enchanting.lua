@@ -621,31 +621,53 @@ function TCF:Disenchant(id)
   return true, got
 end
 
--- the junk (Gear.lua TCF:JunkGear) that can be disenchanted: { [id] = copies }, count
+-- the junk (Gear.lua TCF:JunkGear) that can be disenchanted: { [id] = copies }, count and
+-- { all = Sell junk's everything-not-worn mode, later = copies of gear for later levels in it }.
+-- (1.9.3) It follows Sell junk's list in both modes: once Equip best has nothing left to put on,
+-- that is everything the cat isn't wearing (Legendaries can't be disenchanted anyway).
 function TCF:DisenchantableJunk()
-  local junk = self:JunkGear()
-  local out, n = {}, 0
+  local junk, _, _, _, info = self:JunkGear()
+  local out, n, later = {}, 0, 0
+  local level = self:CD().level or 1
   for id, c in pairs(junk) do
     local it = TCF.GEAR[id]
-    if it and not it.crafted and not it.reforged and (it.q or 0) >= 2 and (it.q or 0) <= 4 then out[id] = c; n = n + c end
-  end
-  return out, n
-end
-
--- disenchants every piece of junk that can be: returns copies and the materials (key -> n)
-function TCF:DisenchantJunk()
-  local junk, n = self:DisenchantableJunk()
-  if n == 0 then return 0, {} end
-  local total = {}
-  for id, c in pairs(junk) do
-    for _ = 1, c do
-      for _, g in ipairs(disenchantOne(self, id)) do total[g[1]] = (total[g[1]] or 0) + g[2] end
+    if it and not it.crafted and not it.reforged and (it.q or 0) >= 2 and (it.q or 0) <= 4 then
+      out[id] = c; n = n + c
+      if (it.req or 0) > level and self:GearUsable(it, self.db.class) and not self:IsStarterWeapon(it, self.db.class) then later = later + c end
     end
   end
-  local list = {}
-  for k, v in pairs(total) do list[#list + 1] = { k, v } end
-  table.sort(list, function(a, b) return a[1] < b[1] end)
-  self:Print(string.format("Disenchanted %d %s of junk: %s.", n, n == 1 and "item" or "items", gotText(list)), true)
+  return out, n, { all = info and info.all or false, later = later, class = self.db.class }
+end
+
+-- disenchants every piece of junk that can be: returns copies and the materials (key -> n).
+-- (1.9.3) list and info, when given, are what the Forge's first click said (TCF:DisenchantableJunk):
+-- only that goes, and never a worn copy or an item that can't be disenchanted.
+function TCF:DisenchantJunk(list, info)
+  local junk = list
+  if not junk then
+    local j, _, ji = self:DisenchantableJunk()
+    junk, info = j, ji
+  end
+  info = info or {}
+  if info.class and info.class ~= self.db.class then return 0, {} end   -- made for another class's bag
+  local total, n = {}, 0
+  for id, want in pairs(junk) do
+    for _ = 1, want do
+      if self:DisenchantProblem(id) then break end
+      for _, g in ipairs(disenchantOne(self, id)) do total[g[1]] = (total[g[1]] or 0) + g[2] end
+      n = n + 1
+    end
+  end
+  if n == 0 then return 0, {} end
+  local got = {}
+  for k, v in pairs(total) do got[#got + 1] = { k, v } end
+  table.sort(got, function(a, b) return a[1] < b[1] end)
+  local what = TCF.Commas(n) .. (n == 1 and " item" or " items")
+  if info.all then
+    self:Print(string.format("Disenchanted %s your cat wasn't wearing: %s.", what, gotText(got)), true)
+  else
+    self:Print(string.format("Disenchanted %s of junk: %s.", what, gotText(got)), true)
+  end
   if self.PlaySound then self:PlaySound("loot") end
   if self.MatBagTrim then self:MatBagTrim() end
   self:MarkDirty()

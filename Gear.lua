@@ -427,70 +427,90 @@ function TCF:UnequipGear(slotKey, class)
   self:RefreshAll()
 end
 
--- "Equip best": put on the gear from the bag that gives the most Power, slot by slot, until
--- nothing in the bag would raise it. Handles rings/trinkets in both slots, a second copy of an
--- item, and two-hander versus one-hander plus off-hand. Returns pieces changed and Power gained.
-function TCF:EquipBestGear(class)
-  class = class or self.db.class
+-- puts an item on, taking off what it can't sit next to (a two-hander empties the off hand)
+local function putGear(eq, id, slot)
+  local it = TCF.GEAR[id]
+  eq[slot] = id
+  if it.slot == "2H" then eq.OFFHAND = nil end
+  if slot == "OFFHAND" and eq.MAINHAND and TCF.GEAR[eq.MAINHAND] and TCF.GEAR[eq.MAINHAND].slot == "2H" then eq.MAINHAND = nil end
+end
+
+-- One step of "Equip best": the change from the bag (one piece, or a one-hander with an off-hand
+-- in place of a two-hander) that raises Power the most, as { { id, slot }, ... }, or nil when
+-- nothing in the bag would raise it. Each change is tried on the worn gear and taken back off.
+local function bestGearStep(self, class)
   local eq, bag = self:GearEquipped(class), self:Bag(class)
   local level = self:CD(class).level
   local function power() return self:CombatStats(class).power end
-  local start = power()
-  local changed = {}
   local function snapshot() local t = {}; for k, v in pairs(eq) do t[k] = v end; return t end
   local function restore(t) for k in pairs(eq) do eq[k] = nil end; for k, v in pairs(t) do eq[k] = v end end
   local function canWear(it, slot)
-    if not it or it.req > level or not self:GearUsable(it, class) then return false end
+    -- (1.9.3) a cat can always wear its own starter weapon (CanEquipGear), whatever its level: so a
+    -- starter in the bag next to an empty main hand is waiting, and Sell junk never sells it then
+    if not it or (it.req > level and not self:IsStarterWeapon(it, class)) or not self:GearUsable(it, class) then return false end
     local ok = self:CanEquipGear(it, class, slot)
     return ok and true or false
-  end
-  local function put(id, slot)
-    local it = TCF.GEAR[id]
-    eq[slot] = id
-    if it.slot == "2H" then eq.OFFHAND = nil end
-    if slot == "OFFHAND" and eq.MAINHAND and TCF.GEAR[eq.MAINHAND] and TCF.GEAR[eq.MAINHAND].slot == "2H" then eq.MAINHAND = nil end
   end
   local function hasCopy(id, slot)
     return equippedCount(eq, id) < (bag[id] or 0) or eq[slot] == id
   end
-  for _ = 1, 40 do
-    local base, best, bestP = power(), nil, nil
-    local before = snapshot()
-    for id, n in pairs(bag) do
-      local it = TCF.GEAR[id]
-      if n and n > 0 and it then
-        for _, slot in ipairs(self:GearTargetSlots(it, class)) do
-          if eq[slot] ~= id and canWear(it, slot) and hasCopy(id, slot) then
-            put(id, slot)
-            local p = power()
-            if p > base and (not bestP or p > bestP) then best, bestP = { { id, slot } }, p end
-            restore(before)
-            -- a one-hander replacing a two-hander also wants an off-hand: try the best pair
-            local mh = before.MAINHAND and TCF.GEAR[before.MAINHAND]
-            if slot == "MAINHAND" and mh and mh.slot == "2H" and it.slot ~= "2H" then
-              for oid, on in pairs(bag) do
-                local o = TCF.GEAR[oid]
-                if on and on > 0 and o and oid ~= id and canWear(o, "OFFHAND") then
-                  put(id, "MAINHAND")
-                  if hasCopy(oid, "OFFHAND") then
-                    put(oid, "OFFHAND")
-                    local p2 = power()
-                    if p2 > base and (not bestP or p2 > bestP) then best, bestP = { { id, "MAINHAND" }, { oid, "OFFHAND" } }, p2 end
-                  end
-                  restore(before)
+  local base, best, bestP = power(), nil, nil
+  local before = snapshot()
+  for id, n in pairs(bag) do
+    local it = TCF.GEAR[id]
+    if n and n > 0 and it then
+      for _, slot in ipairs(self:GearTargetSlots(it, class)) do
+        if eq[slot] ~= id and canWear(it, slot) and hasCopy(id, slot) then
+          putGear(eq, id, slot)
+          local p = power()
+          if p > base and (not bestP or p > bestP) then best, bestP = { { id, slot } }, p end
+          restore(before)
+          -- a one-hander replacing a two-hander also wants an off-hand: try the best pair
+          local mh = before.MAINHAND and TCF.GEAR[before.MAINHAND]
+          if slot == "MAINHAND" and mh and mh.slot == "2H" and it.slot ~= "2H" then
+            for oid, on in pairs(bag) do
+              local o = TCF.GEAR[oid]
+              if on and on > 0 and o and oid ~= id and canWear(o, "OFFHAND") then
+                putGear(eq, id, "MAINHAND")
+                if hasCopy(oid, "OFFHAND") then
+                  putGear(eq, oid, "OFFHAND")
+                  local p2 = power()
+                  if p2 > base and (not bestP or p2 > bestP) then best, bestP = { { id, "MAINHAND" }, { oid, "OFFHAND" } }, p2 end
                 end
+                restore(before)
               end
             end
           end
         end
       end
     end
+  end
+  return best
+end
+
+-- (1.9.3) Would "Equip best" change anything right now? True when this class's bag holds gear
+-- the cat can wear at its level that raises its Power (the same choice Equip best makes).
+-- Sell junk only sells everything the cat isn't wearing once this is false.
+function TCF:EquipBestWaiting(class)
+  return bestGearStep(self, class or self.db.class) ~= nil
+end
+
+-- "Equip best": put on the gear from the bag that gives the most Power, slot by slot, until
+-- nothing in the bag would raise it. Handles rings/trinkets in both slots, a second copy of an
+-- item, and two-hander versus one-hander plus off-hand. Returns pieces changed and Power gained.
+function TCF:EquipBestGear(class)
+  class = class or self.db.class
+  local eq = self:GearEquipped(class)
+  local start = self:CombatStats(class).power
+  local changed = {}
+  for _ = 1, 40 do
+    local best = bestGearStep(self, class)
     if not best then break end
-    for _, pick in ipairs(best) do put(pick[1], pick[2]); changed[pick[1]] = true end
+    for _, pick in ipairs(best) do putGear(eq, pick[1], pick[2]); changed[pick[1]] = true end
   end
   local count = 0
   for _ in pairs(changed) do count = count + 1 end
-  local gained = power() - start
+  local gained = self:CombatStats(class).power - start
   if count > 0 then
     self:Print(string.format("Equipped your best gear: %d %s changed, +%d Power.", count, count == 1 and "piece" or "pieces", gained), true)
     self:MarkDirty(); self:RefreshAll()
@@ -542,14 +562,21 @@ local function payFor(self, it, n)
   return v * n, 0
 end
 
--- "Junk" for the current class: copies of an item beyond what the cat can wear at once, and
--- every unworn copy of an item that would lower the cat's Power. Better items (including ones
--- the cat isn't high enough level for yet) and items this class can't use are never junk.
--- Returns { [id] = copies } plus the item count, TapCoins and Trade Gold (crafted gear).
+-- "Junk" for the current class (only its own bag), in one of two modes:
+-- * Equip best would still change something (TCF:EquipBestWaiting): copies of an item beyond what
+--   the cat can wear at once, and every unworn copy of an item that would lower the cat's Power.
+--   Better items (including ones the cat isn't high enough level for yet) are kept.
+-- * (1.9.3) Equip best would change nothing: everything the cat isn't wearing, gear for later
+--   levels included.
+-- Gear this class can't use is junk in both, and Legendaries (quality 5) are never junk.
+-- Returns { [id] = copies } plus the item count, TapCoins, Trade Gold (crafted gear) and
+-- { all = true in the second mode, later = copies of gear for later levels in the list }.
 function TCF:JunkGear(class)
   class = class or self.db.class
   local eq = self:GearEquipped(class)
-  local junk, count, coins, gold = {}, 0, 0, 0
+  local level = self:CD(class).level or 1
+  local all = not self:EquipBestWaiting(class)
+  local junk, count, coins, gold, later = {}, 0, 0, 0, 0
   -- with a two-hander worn, a one-hander or off-hand item on its own always looks worse (it
   -- replaces half of the pair), so hand items are only sold as extra copies then
   local twoHand = isTwoHand(eq.MAINHAND)
@@ -558,9 +585,12 @@ function TCF:JunkGear(class)
     local it = TCF.GEAR[id]
     if it and have > 0 then
       local worn = equippedCount(eq, id)
+      local usable = self:GearUsable(it, class)
       local keep
-      if not self:GearUsable(it, class) then
-        keep = worn   -- this class can never wear it (each class has its own bag)
+      if (it.q or 0) >= 5 then
+        keep = have   -- Legendaries are never sold by Sell junk
+      elseif all or not usable then
+        keep = worn   -- everything not worn (or gear this class can never wear)
       else
         keep = math.max(worn, #self:GearTargetSlots(it, class))
         if worn == 0 and not (twoHand and HAND[it.slot]) then
@@ -574,10 +604,11 @@ function TCF:JunkGear(class)
         local v, cur = self:GearSellValue(it)
         if cur == "gold" then gold = gold + v * n else coins = coins + v * n end
         count = count + n
+        if usable and (it.req or 0) > level and not self:IsStarterWeapon(it, class) then later = later + n end
       end
     end
   end
-  return junk, count, coins, gold
+  return junk, count, coins, gold, { all = all, later = later, class = class }
 end
 
 -- Copies of an item this class could sell (everything it isn't wearing)
@@ -617,20 +648,38 @@ function TCF:SellGear(id, all)
   return coins, gold
 end
 
--- "Sell junk": one chat line and one refresh for the whole bag
-function TCF:SellJunk()
-  local junk = self:JunkGear()
+-- "Sell junk": one chat line and one refresh for the whole bag. (1.9.3) list and info, when given,
+-- are what the confirm showed (TCF:JunkGear when the button was clicked): only that is sold, so
+-- clicking Equip best or looting while the confirm is open never sells more than it said. Worn
+-- copies and Legendaries are still never sold, and a list made for another class sells nothing.
+function TCF:SellJunk(list, info)
+  local junk = list
+  if not junk then
+    local j, _, _, _, ji = self:JunkGear()
+    junk, info = j, ji
+  end
+  info = info or {}
+  -- a list made for another class's bag (the class was switched while the confirm was open) sells nothing
+  if info.class and info.class ~= self.db.class then return 0, 0 end
   local bag = self:Bag()
   local count, total, gold = 0, 0, 0
-  for id, n in pairs(junk) do
+  for id, want in pairs(junk) do
     local it = TCF.GEAR[id]
-    bag[id] = bag[id] - n
-    if bag[id] <= 0 then bag[id] = nil end
-    local c, g = payFor(self, it, n)
-    count, total, gold = count + n, total + c, gold + g
+    local n = it and (it.q or 0) < 5 and math.min(want, self:GearSpare(id)) or 0
+    if n > 0 then
+      bag[id] = bag[id] - n
+      if bag[id] <= 0 then bag[id] = nil end
+      local c, g = payFor(self, it, n)
+      count, total, gold = count + n, total + c, gold + g
+    end
   end
   if count == 0 then return 0, 0 end
-  self:Print(string.format("Sold %d %s of junk for %s.", count, count == 1 and "item" or "items", paidText(total, gold)), true)
+  local what = TCF.Commas(count) .. (count == 1 and " item" or " items")
+  if info.all then
+    self:Print(string.format("Sold %s your cat wasn't wearing for %s.", what, paidText(total, gold)), true)
+  else
+    self:Print(string.format("Sold %s of junk for %s.", what, paidText(total, gold)), true)
+  end
   self:MarkDirty(); self:RefreshAll()
   return total, gold
 end
