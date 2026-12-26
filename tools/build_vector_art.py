@@ -131,6 +131,8 @@ with open(os.path.join(ROOT, "VectorData.lua"), "w") as f:
 subprocess.check_call([sys.executable, os.path.join(HERE, "make_tapfx.py"), os.path.join(WORK, "tapfx")])
 subprocess.check_call([sys.executable, os.path.join(HERE, "make_spellfx.py"), os.path.join(WORK, "spellfx")])
 subprocess.check_call([sys.executable, os.path.join(HERE, "make_backgrounds.py"), os.path.join(WORK, "bg")])
+# (2.0) the scenes of the raids past Naxxramas
+subprocess.check_call([sys.executable, os.path.join(HERE, "make_raid_backgrounds.py"), os.path.join(WORK, "raidbg")])
 # animation sprites (CatAnim.lua) and the cosmetic sets, each built by its own file (tools/sets/README.md)
 subprocess.check_call([sys.executable, os.path.join(HERE, "make_animfx.py")])
 for setfile in sorted(glob.glob(os.path.join(HERE, "sets", "*.py"))):

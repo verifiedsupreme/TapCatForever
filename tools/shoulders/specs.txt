@@ -88,3 +88,35 @@ inv_shoulder_78: shoulder:ornate m=#6a5040 t=#b08a60 k=#4a4038 fur g=#9a7a56
 inv_shoulder_80: shoulder:spiked m=copper t=#7a4a2a g=steel
 # Acherus: dark bronze plate with icy blue spikes
 inv_shoulder_92: shoulder:spiked m=#6a4a2e t=bronze g=#5a8ae8 glow=frost
+
+# (2.0) the Burning Crusade raids' shoulders (RaidData.lua), written from the real icon images
+# silver mask-like pauldron with glowing blue eyes and lightning over red cloth
+inv_shoulder_58: shoulder:plate m=#c0bdb0 t=#7a2418 skull glow=#60d0ff bolts
+# red-orange hide with a staring eye and a red fur roll
+inv_shoulder_59: shoulder:mantle m=#c0482a t=#e07a3a g=#a03020 fur gem e=#ffd0a0
+# gold stacked plates with ridges
+inv_shoulder_60: shoulder:lames m=#e8b830 t=#a87a10 g=#f0d060
+# blue crystal shards with a glowing orb and lightning
+inv_shoulder_61: shoulder:crystal m=#3a6aa0 t=#9ad8ff gem e=#bfefff glow=#7fd4ff bolts
+# dark olive leather with gold trim and spikes
+inv_shoulder_62: shoulder:spiked m=#4a4a2a t=#c8a040 g=#8a8a5a
+# grey padded cloth with a pale blue glow
+inv_shoulder_63: shoulder:cloth m=#a8a8b0 t=#7a8aa0 glow=#9ad0ff
+# purple dome with white bands
+inv_shoulder_64: shoulder:banded m=#8a5ab0 t=#e8e0f0 g=#c0b0d8
+# cyan mantle with gold trim, a red scroll and a bright gem
+inv_shoulder_65: shoulder:swirl m=#4ac0d8 t=#e0b040 g=#c0503a gem e=#a0f0ff
+# dark red leather with brown spikes and rivets
+inv_shoulder_67: shoulder:spiked m=#6a2a1e t=#8a5a3a g=#b08060 rivets
+# crimson plate with gold scrollwork
+inv_shoulder_68: shoulder:ornate m=#a02a3a t=#e8a030 g=#6a1a2a
+# bronze dome over mail with fel green orbs
+inv_shoulder_88: shoulder:domemail m=#5a4a2a t=#a08040 k=#6a6a5a gem e=#b0ff6a glow=#8aff4a
+# rust-red dome with a grey rim, rivets and a fel glow
+inv_shoulder_89: shoulder:plate m=#7a3a1e t=#8a8a7a rivets glow=#7aff4a
+# bronze fin with a dark rim and a fel glow
+inv_shoulder_90: shoulder:ridge m=#8a5a2a t=#c0a060 g=#5a3a1e glow=#7aff4a
+# brown feathered blades with green
+inv_shoulder_96: shoulder:flare m=#8a5a3a t=#c8a060 g=#4a8a2a glow=#6aff4a
+# black angular plate with gold spikes and swirls (Mother Shahraz's)
+inv_shoulder_haremmatron_d_01: shoulder:wedge m=#2a2a30 t=#c8a040 g=#d0b050 spikes
