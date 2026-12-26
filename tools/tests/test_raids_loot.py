@@ -9,12 +9,13 @@
 #     5 misses); a hit gives a piece and resets the misses; a boss rolls once a week; the misses carry over
 #     the reset; a boss with nothing left for the class doesn't roll; Classic raids roll too
 #   - smart loot: only the class's own armour type (cloaks for all), never a piece the cat has; a tier token
-#     becomes the class's set piece
-#   - the Raider's Hoard clock: 8 hours then 2 more past Naxxramas, Classic raids keep 3 + 1; a Hoard is an
-#     epic of the cat's current tier
+#     becomes the class's set piece (half of a token boss's loot; a hybrid's for the way it fights now); a piece
+#     made for another class doesn't end the misses in a row
+#   - the Raider's Hoard clock: 8 hours then 2 more past Naxxramas, Classic raids keep 3 + 1; a Hoard holds gear
+#     of the tier it came from (Classic raids' and old saves' Hoards: Classic gear)
 #   - Heroic Caches and Strongboxes at 60: raid epics from the tier before the cat's current one (Classic's
 #     while it is in Tier 4), a Legendary roll's raid epic the same
-#   - repeat kills in the new tiers: each piece 1 in 5,000
+#   - repeat kills in the new tiers: a piece 1 kill in 5,000 (shared by the boss's pieces)
 #   - gear sale: raid gear sells as if item level 92 at most
 #   - test tools: the raid boosts and the weekly reset
 LUA = r'''
@@ -133,7 +134,8 @@ local function rate(misses, n)
     local got = T:RaidWeeklyRoll(KARA1, pack[1])
     if got then
       hits = hits + 1
-      ck(rw.misses == 0, "a hit resets the misses")
+      if T:GearSuits(got, "WARRIOR") then ck(rw.misses == 0, "a hit resets the misses")
+      else ck(rw.misses == misses, "a piece made for another class doesn't end the misses in a row") end
     else
       ck(rw.misses == misses + 1, "a miss adds one")
     end
@@ -173,6 +175,23 @@ local list = T:RaidBossLoot(KARA2, 6, "WARRIOR")
 local tokenPiece
 for _, e in ipairs(list) do if e[3] then tokenPiece = e[1] end end
 ck(tokenPiece and tokenPiece.setPiece and tokenPiece.cls == "WARRIOR" and tokenPiece.slot == "HEAD", "Prince Malchezaar's token becomes a Warrior helm")
+local tokW, allW = 0, 0
+for _, e in ipairs(list) do allW = allW + e[2]; if e[3] then tokW = tokW + e[2] end end
+ck(math.abs(tokW / allW - 0.5) < 1e-6, "a token boss's set piece is half of its loot for the class: " .. tokW / allW)
+-- a hybrid gets the set piece of the way it fights now, not the other one once it has that
+T:SetClass("DRUID"); T:CD("DRUID").level = 60
+local dl = T:RaidBossLoot(KARA2, 6, "DRUID")
+local dPiece
+for _, e in ipairs(dl) do if e[3] then dPiece = e[1] end end
+ck(dPiece and dPiece.setPiece and dPiece.cls == "DRUID", "Prince's token becomes a Druid helm")
+if dPiece then
+  T:Bag("DRUID")[dPiece.id] = 1
+  local again
+  for _, e in ipairs(T:RaidBossLoot(KARA2, 6, "DRUID")) do if e[3] then again = e[1] end end
+  ck(not again, "the Druid that has its helm isn't handed the other role's: " .. tostring(again and again.name))
+  T:Bag("DRUID")[dPiece.id] = nil
+end
+T:SetClass("WARRIOR")
 if tokenPiece then
   T:Bag("WARRIOR")[tokenPiece.id] = 1
   for _, e in ipairs(T:RaidBossLoot(KARA2, 6, "WARRIOR")) do ck(e[1].id ~= tokenPiece.id, "a piece the cat has isn't offered again") end
@@ -202,14 +221,44 @@ local c = T:AdvChestChances(KARA1)
 ck(math.abs(c - 0.5) < 1e-6, "an hour into the ramp: 50% (" .. c .. ")")
 adv.best = last(MAG)   -- Tier 5 open
 cd.bag = {}
-local tiers = T:RaidTiers("WARRIOR")
-local inStep = {}
-for _, ti in ipairs(tiers) do inStep[ti] = true end
-ck(inStep[SSC] and inStep[TK] and not inStep[KARA1] and not inStep[NAXX], "a Hoard rolls from the current tier (Tier 5)")
-for i = 1, 30 do
-  local e = T:RollRaidEpic("WARRIOR")
-  ck(e and (e.tier == SSC or e.tier == TK), "Hoard epic from Tier 5: " .. tostring(e and e.name))
+-- a Hoard holds gear of the tier it came from: one from Molten Core (or any Hoard not from the new tiers, such as
+-- one already in the bag before 2.0) holds Classic gear even with Tier 5 open; Magtheridon's holds Tier 4's
+T.AwardChest = realAward
+T.Print, T.RefreshAll, T.PlayChestReel, T.ShowLootReveal = function() end, function() end, nil, nil
+local function inSet(list) local o = {}; for _, ti in ipairs(list) do o[ti] = true end; return o end
+cd.raidHoards = nil
+T.openHoardStep, T.lastHoardStep = nil, nil
+local classic = inSet(T:RaidTiers("WARRIOR"))
+ck(classic[MC] and classic[NAXX] and not classic[KARA1] and not classic[SSC], "a Classic Hoard (or an old save's) rolls from the Classic raids, Tier 5 open")
+T:AwardRaidHoard(MC, "Molten Core cleared")
+ck(not cd.raidHoards or not next(cd.raidHoards), "a Hoard from Molten Core isn't a new tier's")
+T:AwardRaidHoard(MAG, "Magtheridon's Lair cleared")
+T:AwardRaidHoard(SSC, "Serpentshrine Cavern cleared")
+ck(cd.raidHoards[1] == 1 and cd.raidHoards[2] == 1, "Magtheridon's and Serpentshrine's Hoards keep their tiers")
+local inStep = inSet(T:RaidTiers("WARRIOR"))
+ck(inStep[SSC] and inStep[TK] and not inStep[KARA1] and not inStep[NAXX], "the next Hoard opened is Serpentshrine's (Tier 5)")
+local seen = {}
+T.db.keys = T.db.keys
+local function openOne()
+  local before = {}
+  for id, c in pairs(T:Bag("WARRIOR")) do before[id] = c end
+  T:OpenChest("raid", true)
+  for id, c in pairs(T:Bag("WARRIOR")) do if c > (before[id] or 0) then return T.GEAR[id] end end
 end
+local hoards = T:ChestsOf("raid", "WARRIOR")
+ck(hoards >= 3, "three Hoards in the bag: " .. hoards)
+-- (the Hoards left after these three are Classic ones too)
+for i = 1, hoards - 3 do T:TakeChest("raid", "WARRIOR") end
+local e1, e2, e3 = openOne(), openOne(), openOne()
+ck(e1 and T.TIERS[e1.tier].step == 2, "Serpentshrine's Hoard holds Tier 5 gear: " .. tostring(e1 and e1.name))
+ck(e2 and T.TIERS[e2.tier].step == 1, "Magtheridon's Hoard holds Tier 4 gear: " .. tostring(e2 and e2.name))
+ck(e3 and not T.TIERS[e3.tier].step and T.TIERS[e3.tier].raid, "Molten Core's Hoard holds Classic raid gear: " .. tostring(e3 and e3.name))
+ck(not next(cd.raidHoards), "no recorded Hoards left")
+-- a recorded Hoard that left the bag some other way is forgotten
+T:AwardRaidHoard(SSC, "x"); T:TakeChest("raid", "WARRIOR")
+T.lastHoardStep = nil
+ck(T:RaidHoardTake("WARRIOR") == 0 and not next(cd.raidHoards), "a recorded Hoard no longer in the bag is forgotten")
+T.lastHoardStep = nil
 
 -- Heroic Caches and Strongboxes at 60: the tier before the current one
 local function poolSteps()
@@ -231,11 +280,14 @@ local okAll = true
 for _, ti in ipairs(allT) do if T.TIERS[ti].step ~= 2 then okAll = false end end
 ck(#allT > 0 and okAll, "a Legendary roll's raid epic in Tier 6: Tier 5")
 
--- repeat kills: 1 in 5,000 a piece
+-- repeat kills: 1 in 5,000 a kill, shared by the pieces
 cd.bag = {}
 local ft, total = T:AdvFarmTable(KARA2, 6, "WARRIOR")
 ck(#ft > 0, "Prince has repeat loot")
-for _, e in ipairs(ft) do ck(math.abs(e[2] - 1 / 5000) < 1e-9, "repeat chance 1 in 5,000") end
+ck(math.abs(total - 1 / 5000) < 1e-9, "a repeat kill drops a piece 1 time in 5,000: " .. total)
+local sum = 0
+for _, e in ipairs(ft) do sum = sum + e[2]; ck(e[2] > 0 and e[2] < 1 / 5000, "each piece a share of it") end
+ck(math.abs(sum - 1 / 5000) < 1e-9, "the shares add up")
 local cft = T:AdvFarmTable(NAXX, 6, "WARRIOR")
 ck(#cft > 0, "Classic farm table unchanged")
 

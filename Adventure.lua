@@ -205,6 +205,9 @@ function TCF:AdvPack(tier, stage)
     local mult = t.raid and ADV.RAIDBOSS or ADV.BOSS
     local final = bi == #t.bosses
     local finalHp = (t.min or 1) < ADV.STARTER_BELOW and ADV.STARTER_FINAL_HP or ADV.FINAL_HP
+    -- (2.0) a raid cut into wings: only the raid's own last boss is that much bigger, not each wing's last one
+    -- (Karazhan's Curator and Black Temple's Gurtogg Bloodboil end a wing, not the raid; Raids.lua TCF.IsRaidLastZone)
+    if t.wings and TCF.IsRaidLastZone and not TCF.IsRaidLastZone(t) then finalHp = 1 end
     pack[1] = { name = b[1], display = b[2], boss = bi, final = final, level = D + (t.raid and 3 or 1),
       max = floor(hp * mult.hp * (final and finalHp or 1)), dmg = dps * mult.dps * ADV.MOB_SWING }
   else
@@ -538,7 +541,9 @@ function TCF:AdvMobKilled(m)
       if t.raid and TCF.IsRaidLastZone and not TCF.IsRaidLastZone(t) then
         self:AdvLog(string.format("|cff20ff20%s cleared for the first time.|r +%s TapCoins", t.name, TCF.Commas(coins)))
       else
-        self:AwardChest(t.raid and "raid" or dungeon and "dungeon" or "strong", t.name .. " cleared")
+        -- (2.0) a Raider's Hoard remembers its tier (Raids.lua TCF:AwardRaidHoard)
+        if t.raid and self.AwardRaidHoard then self:AwardRaidHoard(adv.tier, t.name .. " cleared")
+        else self:AwardChest(t.raid and "raid" or dungeon and "dungeon" or "strong", t.name .. " cleared") end
         self:AdvLog(string.format("|cff20ff20%s cleared for the first time.|r +%s TapCoins and a chest", t.name, TCF.Commas(coins)))
       end
     elseif m.final and TCF.IsDungeonTier(t) and random() < min(1, max(0, ((adv.dungeonClock or 0) - ADV.DUNGEON_CHEST_MIN) / ADV.DUNGEON_CHEST_RAMP)) then
@@ -553,7 +558,7 @@ function TCF:AdvMobKilled(m)
       if random() < min(1, max(0, ((adv.chestClock or 0) - lo) / ramp)) then
         adv.chestClock = 0
         if t.raid then
-          self:AwardChest("raid", m.name)
+          if self.AwardRaidHoard then self:AwardRaidHoard(adv.tier, m.name) else self:AwardChest("raid", m.name) end
           self:AdvLog("Loot: a " .. TCF.CHEST_BY_KEY.raid.name .. " from " .. m.name)
         else
           -- (1.8.0) Prize Tickets for the Ticket Jar; every 5th drop an Adventurer's Strongbox (FairePouches.lua)

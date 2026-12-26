@@ -1,6 +1,6 @@
 # 2.0: the raids past Naxxramas, the data (RaidData.lua from tools/make_raid_gear.py). Checks:
 #   - the ladder: Tier 4 to Tier 6.5, enemy levels 80, 83, 85, 88 (+2 and +3 in turn from Naxxramas's 78), item
-#     levels 100, 108, 116, 124, stat budget x1.26 a tier
+#     levels 100, 108, 116, 124, stat budget x1.26 a tier over the top of Naxxramas's loot
 #   - the zones: appended after Naxxramas (tier 29 on, so stage codes keep their meaning), 10 zones for the 8
 #     raids (Karazhan and Black Temple in two wings), 45 bosses, at most 6 a zone, every boss and trash display
 #     in ModelBoundsData.lua (the fitter's fallback sizes), art and lore pictures, level 60
@@ -148,12 +148,19 @@ return table.concat(bad, "; ")
 W = dict(str=1, agi=1, sta=1, int=1, spi=1, ap=0.5, rap=0.4, sp=0.86, heal=0.45, mp5=2.5)
 SH = dict(HEAD=1, CHEST=1, LEGS=1, SHOULDER=.75, HANDS=.75, WAIST=.75, FEET=.75, WRIST=.56, NECK=.56, BACK=.56, FINGER=.56, TRINKET=.56)
 ROW = re.compile(r'^G\((\d+),"[^"]*","[^"]*",4,(\d+),\d+,"(\w+)","(\w+)","([^"]*)",(\d+),(-?\d+),', re.M)
+# RaidData.lua's own short rows: id, name, icon, slot, type, stats, tier, boss[, classes] (item level from the zone)
+RAID_ROW = re.compile(r'^G\((\d+),"(?:[^"\\]|\\.)*","[^"]*","(\w+)","(\w+)","([^"]*)",(\d+),(-?\d+)', re.M)
 
 
-def budgets(text, tiers):
+def raid_rows(text):
+    return [(i, "0", slot, sub, st, tier, boss) for i, slot, sub, st, tier, boss in RAID_ROW.findall(text)]
+
+
+def budgets(text, tiers, q=0.5):
+    """each role's budget a slot worth 1: the median of the pieces (q: another quantile instead)"""
     import statistics
     out = {"caster": [], "phys": []}
-    for iid, il, slot, sub, st, tier, boss in ROW.findall(text):
+    for iid, il, slot, sub, st, tier, boss in (ROW.findall(text) or raid_rows(text)):
         if int(tier) not in tiers or slot not in SH:
             continue
         s = {k: float(v) for k, v in re.findall(r"(\w+)=([\d.]+)", st)}
@@ -164,7 +171,12 @@ def budgets(text, tiers):
         caster = s.get("int", 0) + s.get("sp", 0) + s.get("heal", 0) + s.get("spi", 0) + 2 * s.get("mp5", 0) > s.get("str", 0) + s.get("agi", 0) + s.get("ap", 0) * 0.5
         if pts > 0:
             out["caster" if caster else "phys"].append(pts / max(0.6, 1 - 0.1 * npct))
-    return {k: statistics.median(v) for k, v in out.items() if v}
+    def quant(v):
+        v = sorted(v)
+        x = q * (len(v) - 1)
+        i = int(x)
+        return v[i] + (v[min(i + 1, len(v) - 1)] - v[i]) * (x - i)
+    return {k: (statistics.median(v) if q == 0.5 else quant(v)) for k, v in out.items() if v}
 
 
 def check(seed, load_addon):
@@ -179,12 +191,14 @@ def check(seed, load_addon):
     assert "LADDER" in gen and "BOSS_STAND_IN" in gen and "TBC_BUILD" in gen, "the raid data generator is in tools/"
     data = open(os.path.join(root, "RaidData.lua"), encoding="utf-8").read()
     gear = open(os.path.join(root, "GearData.lua"), encoding="utf-8").read()
-    assert len(data) < 140 * 1024, "RaidData.lua is %d KB" % (len(data) // 1024)
+    assert len(data) < 105 * 1024, "RaidData.lua is %d KB (about 95 wanted)" % (len(data) // 1024)
+    assert len(raid_rows(data)) > 600, "RaidData.lua's item rows: %d" % len(raid_rows(data))
     ids = set(re.findall(r'^G\((\d+),', gear, re.M))
     shared = [i for i in re.findall(r'^G\((\d+),', data, re.M) if i in ids]
     assert not shared, "raid items share ids with GearData.lua: %s" % shared[:5]
-    # budgets: each tier's pieces about 1.26^k over Naxxramas's, casters and fighters apart
-    base = budgets(gear, {28})
+    # budgets: each tier's pieces about 1.26^k over the top of Naxxramas's (its best tenth, the generator's
+    # NAXX_Q: what a cat that cleared it wears), casters and fighters apart
+    base = budgets(gear, {28}, 0.9)
     for step, tiers in ((1, {29, 30, 31, 32}), (2, {33, 34}), (3, {35, 36, 37}), (4, {38})):
         b = budgets(data, tiers)
         for role in ("caster", "phys"):

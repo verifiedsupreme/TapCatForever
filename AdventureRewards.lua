@@ -194,7 +194,13 @@ function TCF:AdvRaidFirstKill(tier, m, class, reason)
     end
   else
     local chest = random() < (R.chance or 0) and R.chest or R.orChest
-    got[1] = self:AwardChestOrTickets(chest, reason, "firstkill")
+    if chest == "raid" and self.AwardRaidHoard then
+      -- (a Raider's Hoard remembers its tier, Raids.lua)
+      self:AwardRaidHoard(tier, reason)
+      got[1] = TCF.WithArticle(TCF.CHEST_BY_KEY.raid.name)
+    else
+      got[1] = self:AwardChestOrTickets(chest, reason, "firstkill")
+    end
   end
   if self.CD and self:CD().adv.farm then self:AdvFarmKill(tier, m, nil, items) end
   return table.concat(got, " and ")

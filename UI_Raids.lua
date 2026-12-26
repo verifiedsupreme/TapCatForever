@@ -32,8 +32,8 @@ TCF.RAID_EXPANSIONS = {
   { key = "tww", name = "The War Within" },
   { key = "midnight", name = "Midnight" },
 }
--- Classic's raids by their tier key: the tier players know them by (Ruins of Ahn'Qiraj has none)
-local CLASSIC_TIER = { mc = "Tier 1", ony = "Tier 2", bwl = "Tier 2", aq40 = "Tier 2.5", naxx = "Tier 3" }
+-- Classic's raids by their tier key: the tier players know them by (both Ahn'Qiraj raids came with Tier 2.5)
+local CLASSIC_TIER = { mc = "Tier 1", ony = "Tier 2", bwl = "Tier 2", aq20 = "Tier 2.5", aq40 = "Tier 2.5", naxx = "Tier 3" }
 -- a shorter name for a row and a "Next:" line, where the full one runs long
 local SHORT = { tk = "The Eye", hyjal = "Battle for Mount Hyjal" }
 -- the name an "Opens after" line uses, where even the short one runs long
@@ -202,18 +202,20 @@ local function bossState(self, b, adv, rw, class)
 end
 
 -- a raid's state for this cat: the raid record's fields and { open, done, here, beaten, total, left (weekly
--- rolls left: bosses not rolled this week with loot for the class), next (the first boss not beaten), gate
+-- rolls left: bosses not rolled this week with loot for the class), lootTotal (bosses with a weekly roll for the
+-- class this week: rolled, or with loot left; Onyxia has no gear, so none), next (the first boss not beaten), gate
 -- (the name of what opens it), bosses = { boss states } }
 local function raidState(self, r, class)
   local cd = self:CD(class)
   local adv = cd.adv
   local rw = self:RaidWeek(class)
-  local s = { raid = r, key = r.key, name = r.name, short = r.short or r.name, total = #r.bosses, beaten = 0, left = 0, bosses = {} }
+  local s = { raid = r, key = r.key, name = r.name, short = r.short or r.name, total = #r.bosses, beaten = 0, left = 0, lootTotal = 0, bosses = {} }
   for _, b in ipairs(r.bosses) do
     local bs = bossState(self, b, adv, rw, class)
     s.bosses[#s.bosses + 1] = bs
     if bs.beaten then s.beaten = s.beaten + 1 elseif not s.next then s.next = bs end
     if not bs.rolled and bs.loot then s.left = s.left + 1 end
+    if bs.rolled or bs.loot then s.lootTotal = s.lootTotal + 1 end
   end
   s.done = s.beaten == s.total and s.total > 0
   local first = r.zones[1]
@@ -232,11 +234,12 @@ TCF.UI.RaidState = function(r, class) return raidState(TCF, r, class or TCF.db.c
 -- the row's status line and its look: text, kind ("done", "here", "open", "lock")
 local function rowStatus(s)
   if not s.open then return "Opens after " .. (s.gate or "the raid before it"), "lock" end
-  local weekly = string.format("Weekly loot: %d of %d left", s.left, s.total)
+  local weekly = s.lootTotal > 0 and string.format("Weekly loot: %d of %d left", s.left, s.lootTotal) or "No weekly loot for your cat here"
   if s.done then return "Cleared. " .. weekly, s.here and "here" or "done" end
   local nextName = s.next and TCF.UI.RaidBossShort(s.next.name) or ""
   if s.here then return "Your cat is here. Next: " .. nextName, "here" end
   if s.beaten == 0 then return "Open. First boss: " .. nextName, "open" end
+  if s.lootTotal == 0 then return string.format("Next: %s", nextName), "open" end
   return string.format("Next: %s. Weekly loot: %d left", nextName, s.left), "open"
 end
 
@@ -289,7 +292,7 @@ function TCF.UI.RaidsOverview(class, expKey)
   else
     o.sub = you .. " Every raid here is open."
   end
-  o.foot = "Weekly loot: every boss's first kill each week rolls for a piece of its loot. New week in "
+  o.foot = "Weekly loot: every boss's first kill each week rolls for a piece of gear. New week in "
     .. TCF.UI.RaidWeekLeftText(TCF.UI.RaidWeekLeft()) .. "."
   return o
 end
@@ -371,7 +374,8 @@ function TCF.UI.RaidDetail(class, key, wing)
     d.luck = r.ilvl and string.format("Its gear is item level %d (your cat: %d).", r.ilvl, cs.ilvl or 0)
       or string.format("Clear %s to open it.", s.gate or "the raid before it")
   else
-    d.week = s.left > 0 and string.format("This week: %d of %d %s still %s a loot roll", s.left, s.total, plural(s.total, "boss", "bosses"), plural(s.left, "has", "have"))
+    d.week = s.lootTotal == 0 and "No weekly loot here: nothing for your cat"
+      or s.left > 0 and string.format("This week: %d of %d %s still %s a loot roll", s.left, s.lootTotal, plural(s.lootTotal, "boss", "bosses"), plural(s.left, "has", "have"))
       or "This week: every loot roll here is used"
     if rw.misses > 0 then
       d.luck = string.format("Next roll: %s, up from %s after %s with no piece.", pct, base,
@@ -381,7 +385,7 @@ function TCF.UI.RaidDetail(class, key, wing)
     end
   end
   if last and not last.beaten then
-    d.first = string.format("First kill: %s gives a piece of its loot and a Raider's Hoard.", TCF.UI.RaidBossShort(last.name))
+    d.first = string.format("First kill of %s: a piece of gear and a Raider's Hoard.", TCF.UI.RaidBossShort(last.name))
   else
     local lo, ramp = TCF.RaidHoardClock(TCF.TIERS[r.zones[#r.zones]])
     d.first = string.format("Cleared. Raider's Hoards come after %d to %d hours of raid fighting.", floor(lo / 3600 + 0.5), floor((lo + ramp) / 3600 + 0.5))
@@ -514,6 +518,15 @@ TCF.UI.Builders.raids = function(page, win)
     if b.name.SetWordWrap then b.name:SetWordWrap(false) end
     b.line = Text(b, "GameFontHighlightSmall", nil, "LEFT"); b.line:SetPoint("BOTTOMLEFT", 8, 4); b.line:SetWidth(122)
     if b.line.SetWordWrap then b.line:SetWordWrap(false) end
+    -- the expansion shown: a gold glow over the button and a marker at its right edge
+    b.sel = b:CreateTexture(nil, "OVERLAY")
+    b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); b.sel:SetBlendMode("ADD")
+    b.sel:SetPoint("TOPLEFT", 2, -2); b.sel:SetPoint("BOTTOMRIGHT", -2, 2)
+    b.sel:Hide()
+    b.mark = b:CreateTexture(nil, "OVERLAY")
+    b.mark:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+    b.mark:SetSize(12, 12); b.mark:SetPoint("RIGHT", -4, 0)
+    b.mark:Hide()
     b:SetScript("OnClick", function(s)
       if not s.exp then return end
       view.exp = s.exp; view.raid, view.wing = nil, nil
@@ -561,7 +574,8 @@ TCF.UI.Builders.raids = function(page, win)
       tt:AddLine(st.name, 1, 0.82, 0)
       tt:AddLine(x.meta, 1, 1, 1)
       tt:AddLine(string.format("Bosses beaten: %d of %d.", st.beaten, st.total), 1, 1, 1)
-      if st.open then tt:AddLine(string.format("Weekly loot: %d of %d bosses still have this week's roll.", st.left, st.total), 0.4, 1, 0.4, true)
+      if st.open and st.lootTotal == 0 then tt:AddLine("No weekly loot here: nothing for your cat.", 0.7, 0.7, 0.7, true)
+      elseif st.open then tt:AddLine(string.format("Weekly loot: %d of %d bosses still have this week's roll.", st.left, st.lootTotal), 0.4, 1, 0.4, true)
       else tt:AddLine(x.status .. ".", 0.7, 0.7, 0.7, true) end
       if #st.raid.wings > 1 then tt:AddLine("Wings: " .. table.concat(st.raid.wings, ", ") .. ".", 0.8, 0.8, 0.8, true) end
       tt:AddLine("Click to see its bosses and loot.", 0.5, 0.8, 1)
@@ -730,11 +744,11 @@ TCF.UI.Builders.raids = function(page, win)
       else
         local d = view.detailData
         local lastBoss = d and d.rows[#d.rows] and d.rows[#d.rows].boss
-        if lastBoss == b then tt:AddLine("First kill: a piece of its loot and a Raider's Hoard.", 1, 1, 1, true)
+        if lastBoss == b then tt:AddLine("First kill: a piece of gear and a Raider's Hoard.", 1, 1, 1, true)
         else tt:AddLine("First kill: a 20% chance of a Raider's Hoard, or else 5 Prize Tickets.", 1, 1, 1, true) end
       end
       if not b.rolled and b.loot and row.mark ~= "lock" then
-        tt:AddLine(string.format("Its first kill this week rolls %s for a piece of its loot.", TCF.AdvPct(TCF:RaidWeeklyChance())), 0.4, 1, 0.4, true)
+        tt:AddLine(string.format("The first kill this week rolls %s for a piece of gear.", TCF.AdvPct(TCF:RaidWeeklyChance())), 0.4, 1, 0.4, true)
       end
       if row.goStage then tt:AddLine("Click to send your cat to fight here.", 0.5, 0.8, 1) end
     end)
@@ -756,9 +770,11 @@ TCF.UI.Builders.raids = function(page, win)
         b.name:SetText(x.name); b.line:SetText(x.line)
         b:SetEnabled(x.enabled)
         if x.picked then b:LockHighlight() else b:UnlockHighlight() end
+        b.sel:SetShown(x.picked and true or false); b.mark:SetShown(x.picked and true or false)
+        -- the expansion shown in gold, the other open ones in white, the ones still to come in grey
         if not x.enabled then b.name:SetTextColor(0.5, 0.5, 0.5); b.line:SetTextColor(0.5, 0.5, 0.5)
-        elseif not x.open then b.name:SetTextColor(0.85, 0.85, 0.85); b.line:SetTextColor(0.85, 0.85, 0.85)
-        else b.name:SetTextColor(1, 0.82, 0); b.line:SetTextColor(1, 1, 1) end
+        elseif x.picked then b.name:SetTextColor(1, 0.82, 0); b.line:SetTextColor(1, 1, 1)
+        else b.name:SetTextColor(0.9, 0.9, 0.9); b.line:SetTextColor(0.75, 0.75, 0.75) end
       else
         b:Hide()
       end

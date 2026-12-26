@@ -228,7 +228,10 @@ def check(seed, load_addon):
         for bi2 = 1, #T.TIERS[ti2].bosses do
           local l2, tot2 = T:AdvFarmTable(ti2, bi2, cls)
           ck(tot2 <= F.TOTAL_MAX + 1e-9, "total capped with the floor: " .. T.TIERS[ti2].name .. " " .. bi2)
-          for _, e2 in ipairs(l2) do lowest = math.min(lowest, e2[2]); ck(T.AdvPct(e2[2]) ~= "0.00%", "no 0.00%: " .. e2[1].name) end
+          -- (2.0) past Naxxramas a repeat kill drops a piece 1 time in 5,000 in all, shared by the pieces (Raids.lua):
+          -- the floor is for Classic's farm tables
+          local classic = not (T.TierStep and T.TierStep(ti2) > 0)
+          for _, e2 in ipairs(l2) do if classic then lowest = math.min(lowest, e2[2]) end; ck(T.AdvPct(e2[2]) ~= "0.00%", "no 0.00%: " .. e2[1].name) end
         end
       end
       ck(lowest >= F.ITEM_MIN - 1e-12, "the rarest farmable piece is at least 1 in 5,000 kills: " .. lowest)

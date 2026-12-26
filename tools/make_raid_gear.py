@@ -41,6 +41,7 @@ CLIENT_BUILD = "1.60.1.71139"
 
 # ------------------------------------------------------------------ the ladder
 NAXX_DIFF, ILVL0, ILVL_STEP, BUDGET_STEP = 78, 100, 8, 1.26
+NAXX_Q = 0.9   # the quantile of Naxxramas's loot the budget grows from (its best tenth: what a cat that cleared it wears)
 DIFF_STEPS = (2, 3)            # enemy levels a tier: +2, +3, +2, ... (2.5 on average)
 # (key, label, expansion, drop, [raid keys])
 LADDER = [
@@ -96,12 +97,12 @@ BOSS_STAND_IN = {
     "Prince Malchezaar": (116167, "an eredar brute"),
     # Gruul's Lair, Magtheridon's Lair
     "High King Maulgar": (11583, "King Gordok (an ogre lord)"),
-    "Gruul the Dragonkiller": (1918, "Fozruk (a mountain giant)"),
+    "Gruul the Dragonkiller": (142346, "a crystal-grown mountain giant (Gruul's lair grows his crystals)"),
     "Magtheridon": (123516, "a pit lord"),
     # Serpentshrine Cavern
     "Hydross the Unstable": (5489, "Hydrospawn (a water elemental)"),
     "The Lurker Below": (995, "Deep Sea Threshadon"),
-    "Leotheras the Blind": (7570, "a demon hunter"),
+    "Leotheras the Blind": (467, "Aligar the Tormentor (a satyr: Leotheras's demon side)"),
     "Fathom-Lord Karathress": (6763, "Prince Nazjak (a naga lord)"),
     "Morogrim Tidewalker": (170, "Lord Arkkoroc (a sea giant)"),
     "Lady Vashj": (4979, "Lady Sarevess (a naga sea witch)"),
@@ -119,7 +120,7 @@ BOSS_STAND_IN = {
     "High Warlord Naj'entus": (141192, "a naga lord"),
     "Supremus": (14520, "Giant Infernal"),
     "Shade of Akama": (17576, "a broken draenei"),
-    "Teron Gorefiend": (10729, "Baron Rivendare (a mounted death knight)"),
+    "Teron Gorefiend": (10771, "Avenging Spirit (a ghost: Teron is a shade in the Black Temple)"),
     "Gurtogg Bloodboil": (16981, "a fel orc"),
     "Reliquary of Souls": (10703, "Aspect of Corruption (a tormented spirit)"),
     "Mother Shahraz": (148895, "a shivarra"),
@@ -131,7 +132,7 @@ BOSS_STAND_IN = {
     "Felmyst": (139378, "a frost wyrm"),
     "The Eredar Twins": (10927, "Sister of Torment (a succubus)"),
     "M'uru": (145226, "a void god"),
-    "Kil'jaeden": (122332, "a doom lord, huge"),
+    "Kil'jaeden": (20939, "Archimonde's eredar model, huge (Kil'jaeden is his master)"),
 }
 # trash for each zone: (name, client display) - real Burning Crusade trash names; the displays are ones
 # WoW: Forever's client has (the real ones mostly aren't in it)
@@ -147,7 +148,7 @@ TRASH = {
             ("Vashj'ir Honor Guard", 4910), ("Tidewalker Warrior", 791), ("Coilfang Hate-Screamer", 4979), ("Serpentshrine Sporebat", 12346)],
     "tk": [("Crimson Hand Centurion", 25604), ("Tempest-Smith", 6915), ("Bloodwarder Legionnaire", 27772), ("Phoenix-Hawk", 7348),
            ("Crystalcore Devastator", 15343), ("Star Scryer", 11157), ("Novice Astromancer", 11164), ("Apprentice Star Scryer", 11161)],
-    "hyjal": [("Ghoul", 519), ("Crypt Fiend", 15937), ("Abomination", 9760), ("Banshee", 10255), ("Gargoyle", 7569),
+    "hyjal": [("Ghoul", 519), ("Crypt Fiend", 15937), ("Abomination", 9760), ("Banshee", 10255), ("Gargoyle", 7533),
               ("Frost Wyrm", 16033), ("Fel Stalker", 12168), ("Giant Infernal", 14520)],
     "bt1": [("Ashtongue Mystic", 17576), ("Coilskar General", 6748), ("Bonechewer Taskmaster", 9617), ("Shadowmoon Deathshaper", 9670),
             ("Dragonmaw Wyrmcaller", 9664), ("Illidari Fearbringer", 7950), ("Aqueous Spawn", 5492), ("Mutant War Hound", 12189)],
@@ -250,14 +251,23 @@ def naxx_budget():
             if sub == "shield" and "arm" in s:
                 arm_val["shield"].append(s["arm"])
     med = lambda v, d: statistics.median(v) if v else d
+    # the budget a tier grows from: the top of Naxxramas's loot (NAXX_Q, a quantile), not its median, so Tier 4
+    # beats the Naxxramas pieces a cat actually wears (its best) and not only an average one
+    def top(v, d):
+        if not v:
+            return d
+        v = sorted(v)
+        x = NAXX_Q * (len(v) - 1)
+        i = int(x)
+        return v[i] + (v[min(i + 1, len(v) - 1)] - v[i]) * (x - i)
     # armour slots: Naxxramas's median for a slot worth 1 (head, chest, legs), casters' and fighters' apart
     # (tanking pieces left out: the cat doesn't tank)
-    B = {"armor_c": med(arm_pts["caster"], 85), "armor_p": med(arm_pts["phys"], 62)}
+    B = {"armor_c": top(arm_pts["caster"], 85), "armor_p": top(arm_pts["phys"], 62)}
     for kind, d in (("1h", 50), ("1h_c", 110), ("2h", 90), ("2h_c", 200), ("ranged", 24), ("wand", 25), ("hold", 49), ("shield", 35)):
-        B[kind] = med(wpn_pts.get(kind, []), d)
+        B[kind] = top(wpn_pts.get(kind, []), d)
     DPS = {}
     for kind, d in (("1h", 65), ("1h_c", 42), ("2h", 82), ("2h_c", 61), ("ranged", 60), ("wand", 114)):
-        DPS[kind] = med(wpn_dps.get(kind, []), d)
+        DPS[kind] = top(wpn_dps.get(kind, []), d)
     ARM = {k: med(arm_val.get(k, []), d) for k, d in (("cloth", 120), ("leather", 230), ("mail", 500), ("plate", 900), ("shield", 3600))}
     return naxx, B, DPS, ARM
 
@@ -623,6 +633,10 @@ def main():
         w('T[%d] = { key = %s, name = %s, min = 60, max = 60, diff = %d, raid = true, art = %d, lore = %d, bg = %s, step = %d, raidKey = %s, wing = %d, wings = %d, ilvl = %d,' % (
             t["index"], lua_str(t["key"]), lua_str(t["name"]), t["diff"], t["art"], t["lore"], lua_str(RAID_BG[t["raidKey"]]), t["step"],
             lua_str(t["raidKey"]), t["wing"], t["wings"], t["ilvl"]))
+        if t["wing"] == t["wings"]:
+            # the zone holding the raid's last boss: its first clear gives each cat the raid's cosmetic set
+            # (Adventure.lua calls TCF:GrantRaidSet(t.raidSet), CosmeticSets.lua)
+            w("  raidSet = %s," % lua_str(t["raidKey"]))
         w("  bosses = { %s }," % ", ".join("{%s, %d}" % (lua_str(n), d) for n, d in t["bosses"]))
         w("  mobs = { %s } }" % ", ".join("{%s, %d}" % (lua_str(n), d) for n, d in t["mobs"]))
     w("")
@@ -668,13 +682,21 @@ def main():
             wands.append("[%d]=%s" % (row[0], lua_str(school)))
     w("TCF.RAID_WAND_SCHOOL = { %s }" % ", ".join(wands))
     w("")
-    w("-- Items: id, name, icon, quality, itemLevel, reqLevel, slot, type, stats, tier, boss (-1: a tier set piece, only")
-    w("-- from its token; its tier is the first zone of its ladder step), dropChance (none in the journal), classes")
-    w("local G = TCF.AddRaidGear")
+    w("-- Items: id, name, icon (\"inv_\" left out; \"!\" first: the whole name), slot, type, stats, tier, boss (-1: a tier set")
+    w("-- piece, only from its token; its tier is the first zone of its ladder step), classes. Every piece is Epic, of its")
+    w("-- zone's item level, for level 60 (written once here to keep the file small)")
+    w("local A = TCF.AddRaidGear")
+    w("local function G(id, name, icon, slot, sub, stats, tier, boss, cls)")
+    w("  if icon:sub(1, 1) == \"!\" then icon = icon:sub(2) else icon = \"inv_\" .. icon end")
+    w("  return A(id, name, icon, 4, TCF.TIERS[tier].ilvl, 60, slot, sub, stats, tier, boss, 0, cls)")
+    w("end")
+    zone_ilvl = {t["index"]: t["ilvl"] for t in tiers_out}
     for row in sorted(gear_out + piece_rows):
         iid, nm, icon, q, ilvl, slot, sub, st, ti, bi, cls = row
-        w("G(%d,%s,%s,%d,%d,60,%s,%s,%s,%d,%d,0,%s)" % (iid, lua_str(nm), lua_str(icon), q, ilvl, lua_str(slot), lua_str(sub), lua_str(st),
-                                                     ti, bi, lua_str(",".join(cls)) if cls else "nil"))
+        assert q == 4 and ilvl == zone_ilvl[ti], (iid, q, ilvl, ti)
+        icon = icon[4:] if icon.startswith("inv_") else "!" + icon
+        w("G(%d,%s,%s,%s,%s,%s,%d,%d%s)" % (iid, lua_str(nm), lua_str(icon), lua_str(slot), lua_str(sub), lua_str(st),
+                                          ti, bi, ("," + lua_str(",".join(cls))) if cls else ""))
     w("")
     w("-- tier sets: name, pieces in the set, member ids, bonuses { pieces, text, stat, amount } (no stat: no effect on the cat)")
     w("local S = TCF.AddRaidSet")

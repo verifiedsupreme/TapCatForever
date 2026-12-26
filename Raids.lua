@@ -11,10 +11,12 @@
 --    Prize Tickets. (AdventureRewards.lua TCF.ADV_FIRST.raid.)
 --  * Weekly loot (every raid): each boss's first kill each realm week (TCF.QuestWeekKey) rolls 25%, plus 15%
 --    for each miss in a row, for a piece of its real loot. Smart loot: only pieces the cat's class wears (its
---    own armour type) and doesn't have yet; a tier token gives the class's own tier set piece.
+--    own armour type) and doesn't have yet; a tier token gives the class's own tier set piece (half of a token
+--    boss's loot); a piece made for another class doesn't end the misses in a row.
 --  * Raider's Hoard clock past Naxxramas: 8 hours of raid fighting, then a growing chance over 2 more (Classic
---    raids keep 3 + 1). A Hoard is an epic from the cat's current tier.
---  * Repeat kills in the new tiers: each piece 1 in 5,000.
+--    raids keep 3 + 1). A Hoard holds an epic of the tier it came from (TCF:AwardRaidHoard); every other Hoard
+--    one of the Classic raids the cat has reached.
+--  * Repeat kills in the new tiers: a piece 1 kill in 5,000 (shared by the boss's pieces).
 --  * Heroic Caches and Strongboxes at 60 give epics from the tier before the cat's current one.
 --  * New raid gear sells as if it were item level 92 at most (Gear.lua), so TapCoins stay in budget.
 local ADDON, TCF = ...
@@ -23,7 +25,7 @@ local floor, min, max, random = math.floor, math.min, math.max, math.random
 TCF.RAID = {
   WEEKLY_BASE = 0.25, WEEKLY_STEP = 0.15,       -- the weekly roll: 25%, +15% for each miss in a row
   HOARD_MIN = 8 * 3600, HOARD_RAMP = 2 * 3600,  -- the Raider's Hoard clock in the new tiers
-  REPEAT = 1 / 5000,                            -- a piece's chance on a repeat kill in the new tiers
+  REPEAT = 1 / 5000,                            -- a repeat kill's chance of a piece in the new tiers (all of them)
   FIRST_HOARD = 0.20,                           -- a raid boss's first kill (not the last boss): Hoard chance
   ARMOR_THROUGH = 0.30,                         -- raid enemies hit through this much of a cat's armour (class pass)
   CLEAR_COINS = 1000, CLEAR_COINS_REPEAT = 250, -- a new raid zone's first clear (another class: 250)
@@ -86,8 +88,9 @@ function TCF:RaidLootEligible(it, class)
 end
 
 -- the tier set piece a token gives this class: of its class's sets (RaidData.lua keeps each class's fighting
--- set, and both of a hybrid's), the one that gives the cat the most Power in that slot, of the pieces it
--- doesn't have yet. nil when the token isn't for this class or it has them all.
+-- set, and both of a hybrid's), the one that gives the cat the most Power in that slot, the way it fights now.
+-- nil when the token isn't for this class or the cat already has that piece (a hybrid that has its caster piece
+-- isn't handed the melee one it wouldn't wear: the roll goes to the boss's other loot instead).
 function TCF:RaidTokenPiece(tokenId, class)
   class = class or self.db.class
   local tok = TCF.RAID_TOKENS and TCF.RAID_TOKENS[tokenId]
@@ -100,16 +103,19 @@ function TCF:RaidTokenPiece(tokenId, class)
   local best, bestP
   for _, id in ipairs(ids or {}) do
     local it = TCF.GEAR[id]
-    if it and not self:GearOwned(id, class) and self:GearUsable(it, class) then
+    if it and self:GearUsable(it, class) then
       local p = self:CombatStats(class, it, self:GearTargetSlots(it, class)[1]).power
       if not bestP or p > bestP then best, bestP = it, p end
     end
   end
+  if best and self:GearOwned(best.id, class) then return nil end
   return best
 end
 
 -- the pieces a raid boss can give this class now: { { item, weight }, ... } (smart loot, tokens resolved to
--- the class's set piece). Weight: 4 for gear made for the class (TCF:GearSuits), else 1.
+-- the class's set piece). Weight: 4 for gear made for the class (TCF:GearSuits), else 1; a boss's tier tokens
+-- together weigh as much as all its other pieces (at least 4 each), so its set piece is half of its loot for
+-- the class (in the Burning Crusade a token boss dropped two or three tokens a kill).
 function TCF:RaidBossLoot(tier, boss, class)
   class = class or self.db.class
   local out, seen = {}, {}
@@ -119,10 +125,13 @@ function TCF:RaidBossLoot(tier, boss, class)
       out[#out + 1] = { it, self:GearSuits(it, class) and 4 or 1 }
     end
   end
+  local others, toks = 0, {}
+  for _, e in ipairs(out) do others = others + e[2] end
   for _, tid in ipairs(TCF.RAID_BOSS_TOKENS and TCF.RAID_BOSS_TOKENS[tier] and TCF.RAID_BOSS_TOKENS[tier][boss] or {}) do
     local it = self:RaidTokenPiece(tid, class)
-    if it and not seen[it.id] then seen[it.id] = true; out[#out + 1] = { it, 4, tid } end
+    if it and not seen[it.id] then seen[it.id] = true; toks[#toks + 1] = { it, 4, tid } end
   end
+  for _, e in ipairs(toks) do e[2] = max(4, others / #toks); out[#out + 1] = e end
   return out
 end
 
@@ -180,13 +189,14 @@ function TCF:RaidWeeklyRoll(tier, m)
   local rw = self:RaidWeek(class)
   local key = TCF.AdvStageCode(tier, m.boss * 2)
   if rw.rolled[key] then return nil end
-  rw.rolled[key] = true
   local loot = self:RaidBossLoot(tier, m.boss, class)
-  if #loot == 0 then return nil end
+  if #loot == 0 then return nil end   -- (not marked rolled: the Raids view says it has nothing for the cat)
+  rw.rolled[key] = true
   local chance = min(1, RAID.WEEKLY_BASE + RAID.WEEKLY_STEP * rw.misses)
   if random() < chance then
     local it, tid = weighted(loot)
-    rw.misses = 0
+    -- a piece made for another class (still one the cat can wear) doesn't end the run of misses
+    if tid or self:GearSuits(it, class) then rw.misses = 0 end
     rw.got[key] = it.id
     local tok = tid and TCF.RAID_TOKENS[tid]
     self:GrantGear(it, m.name .. " (weekly loot" .. (tok and (", " .. tok[1]) or "") .. ")")
@@ -205,10 +215,56 @@ function TCF.RaidHoardClock(t)
   return TCF.ADV.RAID_CHEST_MIN, TCF.ADV.RAID_CHEST_RAMP
 end
 
--- the raids (tier numbers) a Raider's Hoard rolls from for a class: its current ladder tier once Tier 4 is
--- open; before that the Classic raids it has reached (Core.lua TCF:RaidTiers)
+-- A Raider's Hoard remembers the tier it came from. A Hoard from a zone past Naxxramas (its clear, a boss's first
+-- kill, the Hoard clock) counts in classData[class].raidHoards = { [ladder step] = n } (new in 2.0, empty on old
+-- saves); every other Hoard (Classic raids, achievements, commissions, expeditions, real WoW raids, and every
+-- Hoard already in a bag before 2.0) is a Classic one. Opening a Hoard takes one recorded step if there is one
+-- (TCF:RaidHoardTake), so a Hoard from Molten Core never holds Tier 5 gear and Magtheridon's Hoard holds Tier 4's.
+function TCF:AwardRaidHoard(tier, source, force)
+  local step = TCF.TierStep(tier)
+  if step > 0 then
+    local cd = self.db.classData[self:ChestOwner()]
+    if cd then
+      if type(cd.raidHoards) ~= "table" then cd.raidHoards = {} end
+      cd.raidHoards[step] = (tonumber(cd.raidHoards[step]) or 0) + 1
+    end
+  end
+  self:AwardChest("raid", source, force)
+end
+
+-- the recorded Hoards of a class, never more than the Hoards in its bag (plus extra, the one being opened)
+local function hoardSteps(self, class, extra)
+  local cd = self.db.classData[class or self.db.class]
+  local rh = cd and cd.raidHoards
+  if type(rh) ~= "table" then return nil end
+  local total, left = 0, (self:ChestsOf("raid", class) or 0) + (extra or 0)
+  for step, n in pairs(rh) do
+    n = max(0, floor(tonumber(n) or 0)); rh[step] = n > 0 and n or nil; total = total + n
+  end
+  for step = 1, #(TCF.RAID_LADDER or {}) do   -- (a Hoard gone some other way: forget the lowest first)
+    while total > left and (rh[step] or 0) > 0 do rh[step] = rh[step] - 1; total = total - 1; if rh[step] == 0 then rh[step] = nil end end
+  end
+  return rh
+end
+
+-- the ladder step of the next Hoard this class opens (0: a Classic one); take = use it up (TCF:OpenChest)
+function TCF:RaidHoardTake(class, take)
+  local rh = hoardSteps(self, class, take and 1 or 0)
+  if not rh then return 0 end
+  for step = #(TCF.RAID_LADDER or {}), 1, -1 do
+    if (rh[step] or 0) > 0 then
+      if take then rh[step] = rh[step] - 1; if rh[step] == 0 then rh[step] = nil end end
+      return step
+    end
+  end
+  return 0
+end
+
+-- the raids (tier numbers) a Raider's Hoard rolls from for a class: a Hoard from a tier past Naxxramas gives that
+-- tier's gear; any other Hoard the Classic raids the cat has reached (Core.lua TCF:RaidTiers). While a Hoard is
+-- being opened (TCF.openHoardStep) its own step; just after (the chest reel) the last one opened's.
 function TCF:RaidHoardTiers(class)
-  local step = self:RaidStepOpen(class)
+  local step = self.openHoardStep or self.lastHoardStep or self:RaidHoardTake(class)
   if step >= 1 then return TCF.RaidStepZones(step) end
   return nil
 end
@@ -249,17 +305,21 @@ function TCF:RaidMarkCleared(tier)
 end
 
 ---------------------------------------------------------------- repeat kills
--- the farm table of a boss in the new tiers: every piece of its smart loot at 1 in 5,000 (tokens as the class's
--- set piece), sorted by name. Classic bosses keep AdventureRewards.lua's table.
+-- the farm table of a boss in the new tiers: a kill drops one piece of its smart loot 1 time in 5,000 (tokens as
+-- the class's set piece; each piece's share by its loot weight, made for the class 4 to 1), sorted by name. Classic
+-- bosses keep AdventureRewards.lua's table.
 do
   local base = TCF.AdvFarmTable
   function TCF:AdvFarmTable(tier, boss, class)
     if TCF.TierStep(tier) == 0 then return base(self, tier, boss, class) end
     class = class or self.db.class
-    local out, total = {}, 0
-    for _, e in ipairs(self:RaidBossLoot(tier, boss, class)) do
-      out[#out + 1] = { e[1], RAID.REPEAT }
-      total = total + RAID.REPEAT
+    local out, total, weight = {}, 0, 0
+    local loot = self:RaidBossLoot(tier, boss, class)
+    for _, e in ipairs(loot) do weight = weight + e[2] end
+    for _, e in ipairs(loot) do
+      local c = RAID.REPEAT * e[2] / weight
+      out[#out + 1] = { e[1], c }
+      total = total + c
     end
     table.sort(out, function(a, b) return a[1].name < b[1].name end)
     return out, total

@@ -464,7 +464,9 @@ end
 -- One step of "Equip best": the change from the bag (one piece, or a one-hander with an off-hand
 -- in place of a two-hander) that raises Power the most, as { { id, slot }, ... }, or nil when
 -- nothing in the bag would raise it. Each change is tried on the worn gear and taken back off.
-local function bestGearStep(self, class)
+-- only: try just these item ids (nil: the whole bag); top: when given, gets every try's Power by slot
+-- ({ [slot] = { { id, power }, ... } }, for growSteps below)
+local function bestGearStep(self, class, only, top)
   local eq, bag = self:GearEquipped(class), self:Bag(class)
   local level = self:CD(class).level
   local function power() return self:CombatStats(class).power end
@@ -484,11 +486,12 @@ local function bestGearStep(self, class)
   local before = snapshot()
   for id, n in pairs(bag) do
     local it = TCF.GEAR[id]
-    if n and n > 0 and it then
+    if n and n > 0 and it and (not only or only[id]) then
       for _, slot in ipairs(self:GearTargetSlots(it, class)) do
         if eq[slot] ~= id and canWear(it, slot) and hasCopy(id, slot) then
           putGear(eq, id, slot)
           local p = power()
+          if top then local l = top[slot] or {}; top[slot] = l; l[#l + 1] = { id, p } end
           if p > base and (not bestP or p > bestP) then best, bestP = { { id, slot } }, p end
           restore(before)
           -- a one-hander replacing a two-hander also wants an off-hand: try the best pair
@@ -496,7 +499,7 @@ local function bestGearStep(self, class)
           if slot == "MAINHAND" and mh and mh.slot == "2H" and it.slot ~= "2H" then
             for oid, on in pairs(bag) do
               local o = TCF.GEAR[oid]
-              if on and on > 0 and o and oid ~= id and canWear(o, "OFFHAND") then
+              if on and on > 0 and o and oid ~= id and (not only or only[oid]) and canWear(o, "OFFHAND") then
                 putGear(eq, id, "MAINHAND")
                 if hasCopy(oid, "OFFHAND") then
                   putGear(eq, oid, "OFFHAND")
@@ -514,6 +517,32 @@ local function bestGearStep(self, class)
   return best
 end
 
+-- (2.0) Equip best's loop: one change at a time until nothing in the bag raises Power. A whole-bag try costs a
+-- Power reckoning for every piece in the bag (and every pair when a one-hander could replace a two-hander), so
+-- with hundreds of raid epics it got slow. After one whole-bag try only the best few of each slot are tried
+-- again; when none of them helps any more, one more whole-bag try makes sure (so the end is the same: nothing in
+-- the bag raises Power).
+local GROW_TOP = 4
+local function growSteps(self, class, steps)
+  local eq = self:GearEquipped(class)
+  local only
+  for _ = 1, steps or 40 do
+    local step = only and bestGearStep(self, class, only)
+    if not step then
+      local top = {}
+      step = bestGearStep(self, class, nil, top)
+      if not step then break end
+      only = {}
+      for _, l in pairs(top) do
+        table.sort(l, function(a, b) return a[2] > b[2] end)
+        for i = 1, min(GROW_TOP, #l) do only[l[i][1]] = true end
+      end
+      for _, pick in ipairs(step) do only[pick[1]] = true end
+    end
+    for _, pick in ipairs(step) do putGear(eq, pick[1], pick[2]) end
+  end
+end
+
 -- (2.0) A hybrid (Shaman, Druid) fights with spells or in melee, whichever its gear makes stronger. Equip best
 -- changes one piece at a time, and one melee piece among caster gear raises nothing (the cat still casts), so a
 -- hybrid stayed in the way it started as the numbers grew. For a hybrid this builds both whole sets from the bag
@@ -529,13 +558,7 @@ local function bestRoleSet(self, class, steps)
   local best, bestP
   for _, role in ipairs({ "caster", "melee" }) do
     TCF.gearRoleOverride = role
-    local ok = pcall(function()
-      for _ = 1, steps or 40 do
-        local step = bestGearStep(self, class)
-        if not step then break end
-        for _, pick in ipairs(step) do putGear(eq, pick[1], pick[2]) end
-      end
-    end)
+    local ok = pcall(growSteps, self, class, steps)
     TCF.gearRoleOverride = nil
     local p = self:CombatStats(class).power
     if ok and p > base and (not bestP or p > bestP) then best, bestP = snapshot(), p end
@@ -568,11 +591,7 @@ function TCF:EquipBestGear(class)
     for k in pairs(eq) do eq[k] = nil end
     for k, v in pairs(roleSet) do eq[k] = v end
   end
-  for _ = 1, 40 do
-    local best = bestGearStep(self, class)
-    if not best then break end
-    for _, pick in ipairs(best) do putGear(eq, pick[1], pick[2]) end
-  end
+  growSteps(self, class, 40)
   local changed = {}
   for _, s in ipairs(TCF.GEAR_SLOTS) do
     if eq[s.key] and eq[s.key] ~= was[s.key] then changed[eq[s.key]] = true end

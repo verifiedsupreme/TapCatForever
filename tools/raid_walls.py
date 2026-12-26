@@ -3,9 +3,10 @@
 hand, Auto-advance off, stage by stage (the way tools/balance.py's walls did for Classic). Used by
 tools/tests/test_raid_walls.py and for notes/2.0/raids.md.
 
-  python3 tools/raid_walls.py tiers [--frac 1.0] [--seeds 1,2] [--max 2700] [CLASS ...]
+  python3 tools/raid_walls.py tiers [--frac 1.0] [--seeds 1,2] [--max 2700] [--steps 1,2] [--behind 1] [CLASS ...]
       every Burning Crusade tier with the gear of the raids before it (Tier 4 with Classic's up to Naxxramas,
       Tier 5 with that and Tier 4's...): each zone's first clear in minutes, deaths on the way, the tier's total
+      (--behind 1: without the tier just before's gear, Tier 5 with Classic's only: that should not clear)
   python3 tools/raid_walls.py naxx [--frac 1.0] [--seeds 1,2,3] [--farm 1200] [--root DIR] [CLASS ...]
       Naxxramas with Temple of Ahn'Qiraj gear: first clear, then boss kills and defeats in --farm seconds
       (--root another checkout, such as a copy of the code before the class pass, to compare)
@@ -105,7 +106,7 @@ T.IsOnExpedition = function() return false end
 T.cat = nil
 local ilvl, n = 0, 0
 for _, id in pairs(eq) do local it = T.GEAR[id]; if it then ilvl = ilvl + it.ilvl; n = n + 1 end end
-local out = { dps = st.dps, hp = st.hp, armor = st.armor, ilvl = n > 0 and ilvl / n or 0, power = st.power }
+local out = { dps = st.dps, hp = st.hp, armor = st.armor, ilvl = n > 0 and ilvl / n or 0, power = st.power, crit = st.crit, hit = st.hit }
 local adv = cd.adv
 for zi = 1, #zones do
   local ti = zones[zi]
@@ -165,13 +166,14 @@ def run(load, cls, raids, zones, frac, seed, first_max, farm):
     lua.execute("_clock = _clock or 1000")
     f = lua.execute("return function(...) local f = assert(loadstring([==[" + WALL + "]==])); return f(...) end")
     r = f(cls, lua.table_from(raids), frac, seed, lua.table_from(zones), first_max, farm)
-    out = {k: r[k] for k in ("dps", "hp", "armor", "ilvl", "power")}
+    out = {k: r[k] for k in ("dps", "hp", "armor", "ilvl", "power", "crit", "hit")}
     out["zones"] = [{k: r[i + 1][k] for k in ("first", "deaths", "stage", "stages", "boss", "farmDeaths")} for i in range(len(zones))]
     return out
 
 
-def tier_plan(lua):
-    """[(step, label, [zone tier numbers], [gear raid tier numbers])] for each ladder step"""
+def tier_plan(lua, behind=0):
+    """[(step, label, [zone tier numbers], [gear raid tier numbers])] for each ladder step (behind: leave out the
+    gear of that many tiers just before, to check a tier can't be cleared with older gear)"""
     keys, T = tier_keys(lua)
     L = lua.eval("TapCatForever.RAID_LADDER")
     steps = []
@@ -181,10 +183,11 @@ def tier_plan(lua):
     # the gear a cat brings: every Classic raid's epics and every tier's before this one (a player keeps the best
     # of what it found; the tier just before gives most of it)
     classic = [keys[k] for k in ("mc", "ony", "aq20", "bwl", "aq40", "naxx")]
-    plan, before = [], list(classic)
+    plan, before = [], [list(classic)]
     for s, name, zones in steps:
-        plan.append((s, name, zones, list(before)))
-        before += zones
+        gear = [ti for part in before[:max(1, len(before) - behind)] for ti in part] if behind else [ti for part in before for ti in part]
+        plan.append((s, name, zones, gear))
+        before.append(zones)
     return plan
 
 
@@ -192,10 +195,13 @@ def tiers_main(args, root):
     H = harness(root)
     frac, seeds, first_max, classes = float(args.get("frac", 1.0)), args["seeds"], float(args.get("max", 2700)), args["classes"]
     lua = H.load_addon()
-    plan = tier_plan(lua)
+    plan = tier_plan(lua, int(args.get("behind", 0)))
     res = []
+    only = [int(x) for x in str(args.get("steps", "")).split(",") if x]
     for cls in classes:
         for s, name, zones, gear in plan:
+            if only and s not in only:
+                continue
             for seed in seeds:
                 r = run(H.load_addon, cls, gear, zones, frac, seed, first_max, 0)
                 tot = sum(z["first"] for z in r["zones"]) if all(z["first"] >= 0 for z in r["zones"]) else -1

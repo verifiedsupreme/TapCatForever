@@ -1275,6 +1275,12 @@ function TCF:OpenChest(key, useKey, level)
   self.lastStamp = self.lastStamp or {}
   self.lastStamp[key] = stamp
   self.openStamp = stamp   -- the chest's gear is for its level stamp (TCF:ChestLevel)
+  -- (2.0) a Raider's Hoard holds gear of the tier it came from (Raids.lua TCF:RaidHoardTake)
+  self.openHoardStep = nil
+  if ch.raidLoot and self.RaidHoardTake then
+    self.openHoardStep = useKey and self:RaidHoardTake(self.db.class, true) or 0
+    self.lastHoardStep = self.openHoardStep
+  end
   self.db.stats.chests = self.db.stats.chests + 1
   if ch.raidLoot then self.db.stats.hoards = (self.db.stats.hoards or 0) + 1 end
   if ch.dungeonLoot then self.db.stats.dungeonChests = (self.db.stats.dungeonChests or 0) + 1 end
@@ -1298,7 +1304,7 @@ function TCF:OpenChest(key, useKey, level)
     end
     return a, b, c
   end)
-  self.skinChestKey, self.chestCoins, self.openStamp = nil, nil, nil   -- always cleared, even if something above failed
+  self.skinChestKey, self.chestCoins, self.openStamp, self.openHoardStep = nil, nil, nil, nil   -- always cleared, even if something above failed
   if not ok then error(a, 0) end
   if self.lastChest then self.lastChest.stamp = stamp end
   return a, b, c
@@ -1348,8 +1354,8 @@ end
 
 -- Adventure tier numbers of the raids a class's cat has reached (its current zone or any zone
 -- up to its best stage). all = every raid. A cat that hasn't reached one gets the first raid.
--- (2.0) The raids past Naxxramas (Raids.lua) follow their own rules: a Raider's Hoard (all false) is an epic of the
--- cat's current ladder tier once Tier 4 is open; "every raid" (all, a Legendary roll's raid epic) is the Classic
+-- (2.0) The raids past Naxxramas (Raids.lua) follow their own rules: a Raider's Hoard (all false) from a tier past
+-- Naxxramas is an epic of that tier (TCF:RaidHoardTiers), any other Hoard one of the Classic raids; "every raid" (all, a Legendary roll's raid epic) is the Classic
 -- raids, or the tier before the cat's current one from Tier 5 on (TCF:ChestRaidTierRule).
 function TCF:RaidTiers(class, all)
   class = class or self.db.class

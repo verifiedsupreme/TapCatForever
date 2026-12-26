@@ -101,7 +101,7 @@ ck(o.sub:find("Next to open: Molten Core, after Stratholme.", 1, true), "the nex
 ck(o.expansions[1].line == "Opens after Stratholme" and o.expansions[2].line == "Opens after Naxxramas" and o.expansions[2].enabled,
   "the expansion lines: " .. o.expansions[1].line .. " / " .. o.expansions[2].line)
 ck(o.expansions[3].line == "Comes in 2.1" and not o.expansions[3].enabled and o.expansions[12].line == "Comes later", "later expansions say when")
-ck(o.foot:find("^Weekly loot: every boss's first kill each week rolls for a piece of its loot. New week in ") and o.foot:sub(-1) == ".", "the reset line: " .. o.foot)
+ck(o.foot:find("^Weekly loot: every boss's first kill each week rolls for a piece of gear. New week in ") and o.foot:sub(-1) == ".", "the reset line: " .. o.foot)
 
 ---------------------------------------------------------------- a cat in The Eye
 progress("tk", 3)
@@ -119,7 +119,13 @@ ck(byKey.bt.status == "Opens after Mount Hyjal" and byKey.swp.status == "Opens a
 ck(byKey.kara.meta == "Tier 4, item level 100" and byKey.kara.barLabel == "12 / 12 bosses" and byKey.mag.barLabel == "1 / 1 boss" and byKey.tk.barLabel == "3 / 4 bosses",
   "the meta line and the bar: " .. byKey.kara.meta .. " / " .. byKey.mag.barLabel)
 local oc = U.RaidsOverview("PALADIN", "classic")
-ck(oc.rows[2].meta == "Tier 2, enemies level 67" and oc.rows[3].meta == "item level 72", "Classic's meta lines: " .. oc.rows[2].meta .. " / " .. oc.rows[3].meta)
+ck(oc.rows[2].meta == "Tier 2, enemies level 67" and oc.rows[3].meta == "Tier 2.5, item level 72", "Classic's meta lines: " .. oc.rows[2].meta .. " / " .. oc.rows[3].meta)
+-- Onyxia has no gear: no weekly loot to promise, and her kill isn't counted as a roll
+ck(oc.rows[2].key == "ony" and oc.rows[2].status == "Cleared. No weekly loot for your cat here", "Onyxia: " .. oc.rows[2].status)
+local ok_ = T:RaidWeeklyRoll(T.TierByKey and select(2, T.TierByKey("ony")) or 0, { boss = 1, name = "Onyxia" })
+ck(not ok_ and not T:RaidWeeklyRolled(select(2, T.TierByKey("ony")), 1), "Onyxia's kill isn't marked rolled")
+local od = U.RaidDetail("PALADIN", "ony")
+ck(od.week == "No weekly loot here: nothing for your cat" and od.rows[1].mark == "empty", "Onyxia's page: " .. tostring(od.week))
 ck(o.sub == string.format("Your cat: item level %d. Next to open: Battle for Mount Hyjal, after The Eye.", T:CombatStats().ilvl), "the sub line: " .. o.sub)
 ck(o.expansions[1].line == "Raids cleared 6/6" and o.expansions[2].line == "Raids cleared 4/8" and o.expansions[2].picked, "raids cleared")
 -- weekly loot: a roll counts down
@@ -140,7 +146,10 @@ rw = T:RaidWeek()
 rw.misses = 5   -- 100%
 local m = { boss = 1, name = "Al'ar", final = false }
 local before = T:RaidWeeklyRoll(TK, m)
-ck(before and rw.got[TK * 100 + 2] == before.id and rw.rolled[TK * 100 + 2] and rw.misses == 0, "a weekly roll's piece is kept for the view")
+ck(before and rw.got[TK * 100 + 2] == before.id and rw.rolled[TK * 100 + 2], "a weekly roll's piece is kept for the view")
+-- (a piece made for another class leaves the misses in a row as they were: Raids.lua)
+ck(rw.misses == ((T:GearSuits(before, "PALADIN") and 0) or 5), "the misses after the roll: " .. rw.misses)
+rw.misses = 0
 local d = U.RaidDetail("PALADIN", "tk")
 ck(d.rows[1].mark == "rolled" and d.rows[1].status == "Rolled this week: " .. before.name and d.rows[1].color == "epic", "the rolled boss names its piece: " .. d.rows[1].status)
 ck(d.rows[2].mark == "ready" and d.rows[2].status == "Beaten. Loot roll ready this week", "a beaten boss with its roll waiting")
@@ -150,7 +159,7 @@ ck(d.luck == "Each roll is 25%, and 15% more after each roll with no piece.", "t
 rw.misses = 2
 d = U.RaidDetail("PALADIN", "tk")
 ck(d.luck == "Next roll: 55%, up from 25% after 2 rolls with no piece.", "the luck line after misses: " .. d.luck)
-ck(d.first == "First kill: Kael'thas gives a piece of its loot and a Raider's Hoard.", "the first-kill line: " .. d.first)
+ck(d.first == "First kill of Kael'thas: a piece of gear and a Raider's Hoard.", "the first-kill line: " .. d.first)
 ck(d.sub == string.format("Tier 5, item level 108, 4 bosses, enemies level 83. Your cat: item level %d.", T:CombatStats().ilvl), "the sub line: " .. d.sub)
 ck(d.fightable and d.goTier == TK and d.goStage == 7, "Fight here goes to Kael'thas's stage")
 ck(d.iconCount == 7 and #d.rows[4].icons > 0 and #d.rows[4].icons <= 7, "short lists show up to 7 pieces")
@@ -307,7 +316,7 @@ local tl = tip(win.viewButtons[win.TAB_RAIDS])
 ck(tl[1] == "Raids" and tl[3] and tl[3]:find("^This week: %d+ boss") and plain(table.concat(tl, " ")), "the Raids button's tooltip: " .. table.concat(tl, " / "))
 V.raid = "tk"; V.wing = nil; V.refresh(true)
 tl = tip(dt.rows[4])
-ck(tl[1] == "Kael'thas Sunstrider" and table.concat(tl, " "):find("a piece of its loot and a Raider's Hoard", 1, true)
+ck(tl[1] == "Kael'thas Sunstrider" and table.concat(tl, " "):find("a piece of gear and a Raider's Hoard", 1, true)
   and table.concat(tl, " "):find("Click to send your cat to fight here.", 1, true), "a boss row's tooltip: " .. table.concat(tl, " / "))
 tl = tip(dt.rows[2])
 ck(table.concat(tl, " "):find("First kill: done.", 1, true), "a beaten boss's first-kill line: " .. table.concat(tl, " / "))
