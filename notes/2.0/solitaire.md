@@ -101,9 +101,23 @@ faces with the cat court cards, card_back.tga (Lucky Paw, also used by the Darkm
 - A saved game is its seed and its moves, played again through the rules on load and after Undo, so a board
   can't be edited into a win: a move that isn't legal cuts the game back and keeps it off the board. A game a
   TestTools boost touched never posts.
+- The Daily's first try is timed by the realm's clock from the first move (g.t0): its time is never less than the
+  seconds since then plus 15 a Hint and 5 an Undo, window open or closed, paused or not (Solitaire.lua catchUp).
+  So closing the window to think doesn't help the board. Practice games and the three modes keep the table's
+  clock, which waits while the table is hidden, paused or the Collection is open.
+- Quick Paws and Lightning Paws (and the two goals under them) need both the clock and the seconds since the
+  first move under 3 minutes (or 90 seconds), so the same trick doesn't earn them.
+- One character per account on the board: db.solitaire is the account's, but L2 is sent per character. Only the
+  character that last won a game sends field 9 (s.who), and only the one that won the Daily's first try sends its
+  time (daily.board.who). On the others your numbers stay on your own row (x.solHome: not sent), and the
+  Solitaire boards leave out the account's other characters (db.ui.lbShared), so an alt never shows a second row
+  for your main. Limit: when s.who moves to another character, the old one's row stays in others' boards until
+  it next logs in (its L2 then has no field 9) or ages out.
+- A Daily record whose seed or draw isn't its day's deal (an edited save) plays on but never goes on the board.
 - Honest limits: the seeds ship in the addon, so a solver can pre-solve the Daily, and a changed addon or edited
-  SavedVariables can still lie, as with the rest of the board. The board gives no reward, so a lie only buys a
-  line on it. No reward depends on rank.
+  SavedVariables can still lie, as with the rest of the board (g.t and g.t0 can be edited). Killing the WoW
+  process before it saves brings the Daily's first try back, as with all SavedVariables data. The board gives no
+  reward, so a lie only buys a line on it. No reward depends on rank.
 
 ## The table
 
@@ -120,13 +134,26 @@ faces with the cat court cards, card_back.tga (Lucky Paw, also used by the Darkm
 - One OnUpdate on the table, only while something animates, a drag is held or the clock runs. The clock text is
   rebuilt only when the whole second changes; a clock frame makes no garbage (tested).
 - The clock starts when the deal animation ends, runs only while the table shows, and stops behind the pause
-  cover after 90 seconds without a click (those seconds still count) and while the Collection is open.
+  cover after 90 seconds without a click (those seconds still count) and while the Collection is open. The
+  Daily's first try is the exception (above): its pause cover says the clock keeps going.
+- A loss is any game left after a move was ever made (g.moved), so Undo back to the start and New game still
+  counts. Mrglglgl counts every redeal made (g.rd), Undo or not.
+- New game, a mode or the Daily Deal pressed while Finish plays: Finish ends at once and the win shows (it never
+  becomes a loss). A drag cut short by the window closing or the pause cover puts the cards back.
+- Compact: the chooser names the current mode's button "New Classic game" and the Daily's "Restart the Daily
+  Deal" when it is on the table, and shows the Daily Deal box's lines (day and tier, the reward or "Won today",
+  the streak, the realm best and "New deal in"). The button row has a "?" with the rules, and the Daily button
+  the Daily Deal's tooltip. The Collection's tabs and Close are big there too.
+- In the Draw 3 waste fan, a covered card shows its suit under its rank (only its left edge shows).
   db.solitaire is updated in memory on every move; WoW writes it at logout or reload.
 
 ## TestTools (group "Solitaire")
 
 - "Solitaire: win this game now" (marks the game, which never posts), "one level up", "every card back and
-  felt", "a Daily Deal streak of 6 days". Day reset "solitaire_daily" clears today's paid, won and tries.
+  felt", "a Daily Deal streak of 6 days". Day reset "solitaire_daily" clears today's paid, won and tries, takes
+  today's win back from the Daily counts (wins, the week, the streak, Tricky or Expert wins, days played, the
+  history and the board record) and starts the day caps over (loss XP, wins of the day). Week reset
+  "solitaire_week" clears this week's Daily wins and lets the weekly 5 pay again.
 
 ## Decisions to confirm with the developer
 
@@ -141,3 +168,12 @@ faces with the cat court cards, card_back.tga (Lucky Paw, also used by the Darkm
 6. No reward depends on board rank (no "top time" back or title).
 7. No new Compendium category (the row has no room); the Darkmoon category became Cards with a switch.
 8. No Score: nothing used it. Time and moves only, "Fewest moves" in place of "Best score".
+9. The Daily's first try keeps time from the first move whatever the window does (the review found that closing
+   the window stopped the clock, which made "fastest first" easy to game). The other choice is to keep the
+   table's clock and accept the gap.
+10. Only one character per account shows on the Solitaire boards (the one that last won a game). The other
+   boards still show every character that shares, as before.
+11. Pressing only Hint wins about a third of Easy games, a quarter of Classic and one in twenty Hard ones, so
+   clicking alone can grind XP and, slowly, Card Sharp (100 TapCoins once). Left as is: Hint is part of the
+   game, it costs time, and every TapCoin reward is once or capped per day. A stricter option is to give no XP
+   for a win where most moves came from Hint.
