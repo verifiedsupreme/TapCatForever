@@ -29,11 +29,12 @@ Every keystroke you already make in World of Warcraft earns your cat XP and TapC
 
 ---
 
-## What's new in 1.9.1
+## What's new in 1.9.1 and 1.9.2
 
 - The Fargodeep Claim, clearer and deeper: meet Gilly, the Claim Trader, hire diggers who work while you are away, follow a goal card down to the ore, and watch your town give every cat more Trade Gold.
 - A cozy night at the Darkmoon Faire with one big Deal button, decks that level up to 100, and weekly quests with three tiers worth up to 70,000 TapCoins. Pick any title you have earned for your cats.
 - Auto fishing with Pip, ability ranks to train, a Raider's Hoard from every real raid boss, better Casino odds, a Welcome back card and a much quieter chat.
+- 1.9.2 fixes dungeon sets that popped up again after a repeat clear and creatures that spilled out of their boxes on the Professions page, and your friends now see your cat's title.
 
 **Meet Gilly, the Claim Trader**
 

@@ -1,8 +1,15 @@
 {
-  "latest": "1.9.1",
+  "latest": "1.9.2",
   "message_break": "<!-- message break -->",
   "image_line": "<!-- image: <file> -->",
   "versions": [
+    {
+      "version": "1.9.2",
+      "file": "1.9.2.md",
+      "headline": "Fixes: dungeon sets no longer pop up again after a repeat clear, creatures fit their boxes on the Professions page, and your friends see your cat's title.",
+      "messages": 2,
+      "images": []
+    },
     {
       "version": "1.9.1",
       "file": "1.9.1.md",
