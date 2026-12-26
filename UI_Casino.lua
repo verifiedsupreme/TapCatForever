@@ -28,14 +28,14 @@ local function at(r, parent, x, y, point)
   r:ClearAllPoints(); r:SetPoint(point or "CENTER", parent, "TOPLEFT", x, -y)
 end
 local function easeOut(p) return 1 - (1 - p) ^ 3 end
--- (1.9.3) a line's full width on one line, in the client's own font (GetUnboundedStringWidth where the
+-- (1.9.2) a line's full width on one line, in the client's own font (GetUnboundedStringWidth where the
 -- client has it); nil where it can't be measured
 local function textWidth(fs)
   local w = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()
   if type(w) ~= "number" then w = fs.GetStringWidth and fs:GetStringWidth() end
   return type(w) == "number" and w or nil
 end
--- (1.9.3) shows the first of texts (longest first) that fits on one line in room px; the last one when none
+-- (1.9.2) shows the first of texts (longest first) that fits on one line in room px; the last one when none
 -- does. Each line laid out this way leaves room for a font about a quarter wider than the default
 -- (tools/tests/test_casino_layout.py), and a wider one still gets a shorter text rather than a cut one.
 -- Returns which text it showed.
@@ -148,7 +148,7 @@ local SYM_PLURAL = { cat = "cats", gem = "gems", bell = "bells", coin = "coins",
 local MACHINE_X, MACHINE_Y, MACHINE = 14, 18, 420    -- the machine art (viewBox 420, tools/make_casino_art.py)
 local WIN_X, WIN_Y, WIN_W, WIN_H = 60, 118, 300, 216 -- the reel window inside it
 local ROW = 72                                       -- a reel row
--- (1.9.3) the bottom of the right column (box coordinates, the dark card ends at x 866 and y 450): the result
+-- (1.9.2) the bottom of the right column (box coordinates, the dark card ends at x 866 and y 450): the result
 -- line and the line under it take the column's whole width, the Lucky Respin button sits under the cat
 TCF.CASINO_SLOTS_LAYOUT = { resultY = 332, subY = 353, textW = 384, betY = 372, spinX = 712, spinY = 382, spinW = 128,
   respinX = 670, respinY = 286, respinW = 180 }
@@ -252,7 +252,7 @@ local function SlotsView(box, cv)
   S.burst, S.banner = burst, banner
 
   ------------------------------------------------ right side: title, how it works, pay table, cat, bet, spin
-  -- (1.9.3) the bottom of the column, top to bottom: the pay table's note, the result line and the line
+  -- (1.9.2) the bottom of the column, top to bottom: the pay table's note, the result line and the line
   -- under it (each the column's whole width), then the bet and Spin. The Lucky Respin button (or its
   -- note once bought) sits under the cat, beside the pay table's last rows, so a long result never runs
   -- under it; everything stays 12 px or more inside the dark card. Laid out for a font up to about a
@@ -293,7 +293,7 @@ local function SlotsView(box, cv)
   -- the pay table
   local rows = {}
   -- (the three-of-a-kind rows by pay, then, 4 px apart from them, the rows that pay anywhere on the line:
-  -- two cats, and (1.9.3) any two alike, shown as two gold marks)
+  -- two cats, and (1.9.2) any two alike, shown as two gold marks)
   local function payRow(i, syms, mult, what)
     local y = 86 + (i - 1) * 25 + (i > #TCF.SLOT_ORDER and 4 or 0)
     for k = 1, 3 do
@@ -319,7 +319,7 @@ local function SlotsView(box, cv)
   at(cat.frame, box, 790, 190)
   -- (1.9.1) 16 px from the area's right edge, which cuts: a look reaching further right (an aura, a wide
   -- cape) moves the cat that much to the left, still clear of the pay table (it ends by x 650)
-  -- (1.9.3) the Lucky Respin button (or its note) under it
+  -- (1.9.2) the Lucky Respin button (or its note) under it
   cat.onLook = function(c)
     local _, _, cR = c:Overflow(true, true)
     local x = 790 - math.max(0, math.ceil(cR) + 2 - 16)
@@ -619,7 +619,7 @@ local function BlackjackView(box, cv)
   local dealerLabel = U.Text(box, "GameFontHighlight", "Dealer"); at(dealerLabel, box, 396, 22)
   local resultFrame = CreateFrame("Frame", nil, box); resultFrame:SetAllPoints(); level(resultFrame, box, 30)
   local result = U.Text(resultFrame, "GameFontNormalHuge", ""); at(result, box, CW / 2, 206)
-  -- (1.9.3) inside the table: in the big font, or the large one when it doesn't fit (two split hands and a
+  -- (1.9.2) inside the table: in the big font, or the large one when it doesn't fit (two split hands and a
   -- tie that goes to you on lucky odds make the longest)
   local RESULT_W = CW - 40
   result:SetWidth(RESULT_W); if result.SetWordWrap then result:SetWordWrap(false) end
@@ -657,7 +657,7 @@ local function BlackjackView(box, cv)
   U.Tip(btns.split, function(tt) tt:AddLine("Split", 1, 0.82, 0); tt:AddLine("Split the pair into two hands, each with its own bet (once per hand). Split aces get one card each.", 1, 1, 1, true) end)
   B.deal, B.btns = deal, btns
   local how = U.Text(box, "GameFontHighlightSmall", "|cffffd100How it works:|r get closer to 21 than the dealer without going over. Hover here for the rules.", "LEFT")
-  -- (1.9.3) one line to the table's right edge (470 px wrapped it in a wider font, close to the bottom)
+  -- (1.9.2) one line to the table's right edge (470 px wrapped it in a wider font, close to the bottom)
   at(how, box, 300, 428, "TOPLEFT"); how:SetWidth(556)
   local howHit = CreateFrame("Frame", nil, box); howHit:SetSize(556, 18); at(howHit, box, 300, 424, "TOPLEFT"); howHit:EnableMouse(true)
   U.Tip(howHit, function(tt)
@@ -1016,7 +1016,7 @@ TCF.UI.Builders.casino = function(page, win)
     b:SetPoint("TOPLEFT", 9 + (i - 1) * 108, -5)
     vbtns[v[1]] = b
   end
-  -- (1.9.3) two lines of 534 px that never wrap (a wrapped line ran on under the game): the bets and how much
+  -- (1.9.2) two lines of 534 px that never wrap (a wrapped line ran on under the game): the bets and how much
   -- lucky play is left, then the game's numbers. Each shows a shorter text when its longer one doesn't fit.
   local BAR_W = 534
   local limits = U.Text(cv, "GameFontHighlightSmall", "", "LEFT"); limits:SetPoint("TOPLEFT", 346, -5); limits:SetWidth(BAR_W)

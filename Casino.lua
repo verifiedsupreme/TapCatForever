@@ -5,11 +5,11 @@
 --   (1.9.1) A bit better for the player: each house game pays back about 97% (death roll and rock paper
 --   scissors 1.94x a win, the slots 97.0% exact; blackjack already paid back about 99.4% with good play and
 --   is unchanged), and lucky play is 2,500 TapCoins a day. notes/1.9.1/casino_odds.md has the numbers.
---   (1.9.3) The slots win more often: any two alike on the line pay, 98.5% back exact
---   (notes/1.9.3/slots_odds.md).
+--   (1.9.2) The slots win more often: any two alike on the line pay, 98.5% back exact
+--   (notes/1.9.2/hotfix.md).
 --   Winnings and stakes are kept out of "TapCoins earned" and "TapCoins spent" (achievements and
 --   the leaderboard), so playing can't farm those.
---   Slots: three reel strips and a pay table (RTP worked out exactly by TCF:SlotsExactRTP(): 98.5% since 1.9.3).
+--   Slots: three reel strips and a pay table (RTP worked out exactly by TCF:SlotsExactRTP(): 98.5% since 1.9.2).
 --   Blackjack: a 6-deck shoe, dealer stands on soft 17, blackjack pays 3 to 2, double on any two
 --   cards, split once, no insurance. The hand lives in TCF.db.casino.bj, so it survives closing the
 --   window or a reload.
@@ -414,14 +414,14 @@ function TCF:CasinoShownLuckyLeft()
   return self:CasinoLuckyLeft()
 end
 
--- how much lucky play is left today, as the player has seen it (the end of the stats line; (1.9.3) the Casino's
+-- how much lucky play is left today, as the player has seen it (the end of the stats line; (1.9.2) the Casino's
 -- bar shows it after the bets)
 function TCF:CasinoLuckyBarText()
   local left = self:CasinoShownLuckyLeft()
   return left > 0 and string.format("|cff40ff40Lucky play left today: %s|r", TCF.Commas(left)) or "|cffaaaaaaLucky play: back tomorrow|r"
 end
 -- One line for the stats bar: a game's numbers, or the account totals (game = nil), as the player has seen them.
--- (1.9.3) bar: for the Casino's stats bar, where lucky play is on the line above: 1 the same numbers without
+-- (1.9.2) bar: for the Casino's stats bar, where lucky play is on the line above: 1 the same numbers without
 -- it, 2 closer together, 3 also the big numbers short (125.5K, 4.25M), each for a narrower room (the bar's
 -- tooltip has the whole line)
 function TCF:CasinoStatsLine(game, bar)
@@ -452,11 +452,11 @@ end
 -- middle row. 98.5% back exactly, and a line comes up on 38.0% of spins.
 -- (1.6.2: a coin and a bell swapped places between reels 2 and 3: about 95.5% back instead of 94.2%.
 -- 1.9.1: three paws pay 4x (was 3x) and three yarn balls 7x (was 5x): 97.0% back exactly, the same reels.
--- 1.9.3: pairs pay. Any two alike on the line pay 2x and two cats 6x (was 5x), and one cat alone no longer
+-- 1.9.2: pairs pay. Any two alike on the line pay 2x and two cats 6x (was 5x), and one cat alone no longer
 -- pays (it paid 2x). New reels, each leaning on its own symbols (reel 2 on yarn and bells, reel 3 on paws
 -- and coins), so pairs come up on about a third of spins: a line on 38.0% of spins (was 29.1%), every one
--- paying more than the bet, and 98.5% back (was 97.0%), so the house still keeps an edge. notes/1.9.3/
--- slots_odds.md has the numbers. The "How it works" tooltip works the odds and payback out from the reels
+-- paying more than the bet, and 98.5% back (was 97.0%), so the house still keeps an edge. notes/1.9.2/
+-- hotfix.md has the numbers. The "How it works" tooltip works the odds and payback out from the reels
 -- and this table, so it stays exact.)
 TCF.SLOT_SYMBOLS = {
   cat = { name = "Cat", art = "sym_cat" }, gem = { name = "Gem", art = "sym_gem" },
@@ -464,7 +464,7 @@ TCF.SLOT_SYMBOLS = {
   fish = { name = "Fish", art = "sym_fish" }, yarn = { name = "Yarn ball", art = "sym_yarn" },
   paw = { name = "Paw", art = "sym_paw" },
 }
--- (1.9.3) for a line's name: "Two yarn balls"
+-- (1.9.2) for a line's name: "Two yarn balls"
 TCF.SLOT_PLURAL = { cat = "cats", gem = "gems", bell = "bells", coin = "coins", fish = "fish", yarn = "yarn balls", paw = "paws" }
 TCF.SLOT_REELS = {
   { "fish", "yarn", "bell", "gem", "coin", "yarn", "paw", "fish", "bell", "yarn", "paw", "coin", "cat", "yarn", "bell", "fish", "cat", "yarn", "coin", "paw" },
@@ -478,7 +478,7 @@ TCF.SLOT_ORDER = { "cat", "gem", "bell", "coin", "fish", "yarn", "paw" }
 TCF.SLOT_BIG_WIN = 10  -- this many times the bet or more: the big celebration
 
 -- multiplier and the kind of line ("three", "twocats", "pair" or nil); only the best line pays.
--- (1.9.3) Two alike anywhere on the line pay ("pair", with the paired symbol as a third value: two paws
+-- (1.9.2) Two alike anywhere on the line pay ("pair", with the paired symbol as a third value: two paws
 -- and a cat are a pair of paws), two cats more; one cat alone no longer pays.
 function TCF.SlotsPay(a, b, c)
   if a == b and b == c and TCF.SLOT_PAY3[a] then return TCF.SLOT_PAY3[a], "three" end
@@ -489,7 +489,7 @@ function TCF.SlotsPay(a, b, c)
   return 0, nil
 end
 
--- (1.9.3) a spin's line for the result: "Three gems", "Two cats", "Two yarn balls" (nil: no line)
+-- (1.9.2) a spin's line for the result: "Three gems", "Two cats", "Two yarn balls" (nil: no line)
 function TCF.SlotsLineName(res)
   if type(res) ~= "table" or type(res.symbols) ~= "table" then return nil end
   local _, kind, two = TCF.SlotsPay(res.symbols[1], res.symbols[2], res.symbols[3])
@@ -500,7 +500,7 @@ function TCF.SlotsLineName(res)
   return nil
 end
 
--- (1.9.3) whether reel r shows a symbol of the spin's winning line (its reel bounces when it lands)
+-- (1.9.2) whether reel r shows a symbol of the spin's winning line (its reel bounces when it lands)
 function TCF.SlotsLineReel(res, r)
   if type(res) ~= "table" or type(res.symbols) ~= "table" then return false end
   local s = res.symbols

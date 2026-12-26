@@ -445,7 +445,7 @@ local function bestGearStep(self, class)
   local function snapshot() local t = {}; for k, v in pairs(eq) do t[k] = v end; return t end
   local function restore(t) for k in pairs(eq) do eq[k] = nil end; for k, v in pairs(t) do eq[k] = v end end
   local function canWear(it, slot)
-    -- (1.9.3) a cat can always wear its own starter weapon (CanEquipGear), whatever its level: so a
+    -- (1.9.2) a cat can always wear its own starter weapon (CanEquipGear), whatever its level: so a
     -- starter in the bag next to an empty main hand is waiting, and Sell junk never sells it then
     if not it or (it.req > level and not self:IsStarterWeapon(it, class)) or not self:GearUsable(it, class) then return false end
     local ok = self:CanEquipGear(it, class, slot)
@@ -488,7 +488,7 @@ local function bestGearStep(self, class)
   return best
 end
 
--- (1.9.3) Would "Equip best" change anything right now? True when this class's bag holds gear
+-- (1.9.2) Would "Equip best" change anything right now? True when this class's bag holds gear
 -- the cat can wear at its level that raises its Power (the same choice Equip best makes).
 -- Sell junk only sells everything the cat isn't wearing once this is false.
 function TCF:EquipBestWaiting(class)
@@ -566,7 +566,7 @@ end
 -- * Equip best would still change something (TCF:EquipBestWaiting): copies of an item beyond what
 --   the cat can wear at once, and every unworn copy of an item that would lower the cat's Power.
 --   Better items (including ones the cat isn't high enough level for yet) are kept.
--- * (1.9.3) Equip best would change nothing: everything the cat isn't wearing, gear for later
+-- * (1.9.2) Equip best would change nothing: everything the cat isn't wearing, gear for later
 --   levels included.
 -- Gear this class can't use is junk in both, and Legendaries (quality 5) are never junk.
 -- Returns { [id] = copies } plus the item count, TapCoins, Trade Gold (crafted gear) and
@@ -648,7 +648,7 @@ function TCF:SellGear(id, all)
   return coins, gold
 end
 
--- "Sell junk": one chat line and one refresh for the whole bag. (1.9.3) list and info, when given,
+-- "Sell junk": one chat line and one refresh for the whole bag. (1.9.2) list and info, when given,
 -- are what the confirm showed (TCF:JunkGear when the button was clicked): only that is sold, so
 -- clicking Equip best or looting while the confirm is open never sells more than it said. Worn
 -- copies and Legendaries are still never sold, and a list made for another class sells nothing.

@@ -336,7 +336,7 @@ function TCF:GuildCosmeticSync()
 end
 
 local RANK_TABARD, RANK_HEROIC, RANK_SLOT, RANK_BANNER, RANK_FX, RANK_COMPANION = 2, 2, 3, 4, 5, 7
--- (1.9.3) the Guild Supply Crate is 2,500 Guild Marks (was 2,000; notes/1.9.3/crate_prices.md)
+-- (1.9.2) the Guild Supply Crate is 2,500 Guild Marks (was 2,000; notes/1.9.2/hotfix.md)
 TCF.QM_PRICES = {
   crate = 2500, heroic = 600, slot = 5000, tabard = 3000, tabardCoins = 2500,
   banner = 8000, fx = 12000, companion = 40000, companionCoins = 150000,
@@ -525,7 +525,7 @@ if TCF.RegisterTestBoost then
     if self.CheckGuildTitle then self:CheckGuildTitle(self:CraftProf()) end
     if (self.db.coins or 0) < coins then self.db.coins = coins end
   end, { all = true })
-  -- (1.9.3) this cat's guild marks set to one Guild Supply Crate's price, or one mark short of it
+  -- (1.9.2) this cat's guild marks set to one Guild Supply Crate's price, or one mark short of it
   R("Guild Marks", "gmcrate", "Marks for 1 supply crate", function(self)
     local craft = self:CraftProf()
     if not TCF.GUILDS[craft] then return false end

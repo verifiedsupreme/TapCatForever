@@ -1,4 +1,4 @@
-# 1.9.3: the Compendium never covers the cat. Items in it are tried on the main window's cat, so it
+# 1.9.2: the Compendium never covers the cat. Items in it are tried on the main window's cat, so it
 # opens beside the cat (and moves along when the main window shows, moves, changes size or layout):
 # full, narrow and compact windows, small and big window sizes, small and big screens (UI scales),
 # the window anywhere on the screen. It stays on the screen. Dragged by the player it stays put for the

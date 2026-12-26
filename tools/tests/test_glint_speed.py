@@ -1,4 +1,4 @@
-# 1.9.3 Glint combo speed: each glint combo point makes clicks by hand 3% faster (the click cooldown is
+# 1.9.2 Glint combo speed: each glint combo point makes clicks by hand 3% faster (the click cooldown is
 # divided by 1 + 3% a point), up to 8 points (24%), and it ends with the combo. Only the click by hand of
 # the family you play changes: another family, another cat's catch-up and tradeQuiet stay at the tool's
 # speed; helpers, spot cycles, offline work and the other cats earn exactly the same; a click still pays

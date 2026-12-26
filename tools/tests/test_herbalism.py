@@ -143,7 +143,7 @@ def check(seed, load_addon):
       -- a potion belongs to the cat that drank it
       ck(T:PotionBuff("xp", "WARRIOR") == 1, "the Warrior's cat didn't drink it")
 
-      -- (1.9.3) selling the business keeps the garden, Bramble included (test_garden_prices.py has the rest)
+      -- (1.9.2) selling the business keeps the garden, Bramble included (test_garden_prices.py has the rest)
       local n0 = T:GardenState().n
       for _, m in ipairs(T.PROF_MODULES) do if m.key == "herbalism" then m.reset(T, ps) end end
       ck(T:GardenerLevel() == 5 and next(T:GardenState().want) ~= nil and T:GardenState().n == n0, "a sale keeps Bramble, the plots and their seeds")

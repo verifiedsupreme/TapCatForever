@@ -1,4 +1,4 @@
-# 1.9.3 Sell junk (Gear.lua TCF:JunkGear, TCF:EquipBestWaiting, TCF:SellJunk; UI_Gear.lua's button,
+# 1.9.2 Sell junk (Gear.lua TCF:JunkGear, TCF:EquipBestWaiting, TCF:SellJunk; UI_Gear.lua's button,
 # tooltip and confirm; Enchanting.lua TCF:DisenchantableJunk and the Forge's Disenchant junk button).
 # While Equip best still has something to put on, Sell junk keeps the old rule (only gear that lowers
 # Power, extra copies and gear the class can't use) and says "Equip best first ...". Once Equip best

@@ -14,7 +14,7 @@ function TCF.GearSummary(it)
   return table.concat(parts, "  ")
 end
 
--- (1.9.3) Sell junk's words. The line shown while Equip best still has something to put on:
+-- (1.9.2) Sell junk's words. The line shown while Equip best still has something to put on:
 TCF.SELL_JUNK_EQUIP_FIRST = "Equip best first to sell everything your cat isn't wearing."
 
 -- The Sell junk confirm: n items for `paid` ("12 TapCoins"), info from TCF:JunkGear
@@ -174,7 +174,7 @@ function TCF.UI.ShowTryOn(win, it)
   if not win or not win.preview then return end
   pinsFor(win)
   win.preview:ApplyAppearance(TCF.UI.PreviewLook(win, it))
-  if TCF.PlaceCompendium then TCF:PlaceCompendium("tryon") end   -- (1.9.3) a Compendium over the cat moves off it
+  if TCF.PlaceCompendium then TCF:PlaceCompendium("tryon") end   -- (1.9.2) a Compendium over the cat moves off it
 end
 
 function TCF.UI.HideTryOn(win)
@@ -204,7 +204,7 @@ function TCF.UI.TogglePreview(win, it)
   if on then pins[k] = it; order[#order + 1] = it end
   if TCF.PlaySound then TCF:PlaySound("click") end
   TCF.UI.HideTryOn(win)
-  if on and TCF.PlaceCompendium then TCF:PlaceCompendium("tryon") end   -- (1.9.3) as ShowTryOn
+  if on and TCF.PlaceCompendium then TCF:PlaceCompendium("tryon") end   -- (1.9.2) as ShowTryOn
   return on
 end
 
@@ -327,7 +327,7 @@ TCF.UI.Builders.gear = function(page, win)
     StaticPopupDialogs.TAPCATFOREVER_SELL_JUNK = {
       text = "%s",
       button1 = "Sell", button2 = CANCEL or "Cancel",
-      -- (1.9.3) sells what this confirm lists, even if Equip best is clicked while it is open
+      -- (1.9.2) sells what this confirm lists, even if Equip best is clicked while it is open
       OnAccept = function() TCF:SellJunk(junk, info) end,
       timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true, preferredIndex = 3,
     }

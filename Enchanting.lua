@@ -623,7 +623,7 @@ end
 
 -- the junk (Gear.lua TCF:JunkGear) that can be disenchanted: { [id] = copies }, count and
 -- { all = Sell junk's everything-not-worn mode, later = copies of gear for later levels in it }.
--- (1.9.3) It follows Sell junk's list in both modes: once Equip best has nothing left to put on,
+-- (1.9.2) It follows Sell junk's list in both modes: once Equip best has nothing left to put on,
 -- that is everything the cat isn't wearing (Legendaries can't be disenchanted anyway).
 function TCF:DisenchantableJunk()
   local junk, _, _, _, info = self:JunkGear()
@@ -640,7 +640,7 @@ function TCF:DisenchantableJunk()
 end
 
 -- disenchants every piece of junk that can be: returns copies and the materials (key -> n).
--- (1.9.3) list and info, when given, are what the Forge's first click said (TCF:DisenchantableJunk):
+-- (1.9.2) list and info, when given, are what the Forge's first click said (TCF:DisenchantableJunk):
 -- only that goes, and never a worn copy or an item that can't be disenchanted.
 function TCF:DisenchantJunk(list, info)
   local junk = list

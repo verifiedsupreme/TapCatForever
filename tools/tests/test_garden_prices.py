@@ -1,8 +1,8 @@
-# 1.9.3 Garden prices (Herbalism.lua, FirstAid.lua, Cooking.lua): plots, Bramble's ranks and the garden upgrades,
+# 1.9.2 Garden prices (Herbalism.lua, FirstAid.lua, Cooking.lua): plots, Bramble's ranks and the garden upgrades,
 # the field medic's and the sous-chef's upgrades cost seconds of the cat's income, never less than the fixed prices
 # of 1.9.1, never under half the best income since the part opened; they are kept through a sale; seeds cost and
 # herbs pay seconds of income; a herb's Bag price is set at the harvest (no fixed floor for Herbalism's goods),
-# potions and dyes carry it; offline catch-up; the texts; the test boosts. notes/1.9.3/garden_prices.md has the numbers.
+# potions and dyes carry it; offline catch-up; the texts; the test boosts. notes/1.9.2/hotfix.md has the numbers.
 
 SETUP = r'''
   T = TapCatForever
@@ -156,7 +156,7 @@ PAY = r'''
   INC = 2e12
   ck(near(T:MatSaleValue("icecap", n), sale), "a pile keeps the price it had")
   INC = 2e9
-  -- herbs from before 1.9.3 (no Bag price) still sell at the fixed value
+  -- herbs from before 1.9.2 (no Bag price) still sell at the fixed value
   ps.mats.icecap = n + 3
   ck(near(T:MatSaleValue("icecap", n + 3), sale + 3 * T.MAT_BY_KEY.icecap.value), "old herbs: the fixed value")
   -- selling: the priced ones go first
@@ -203,7 +203,7 @@ PAY = r'''
     ck(lotus > 20 and lv < pay * 0.05, string.format("a day of Sungrass: %d Black Lotus worth %.3g, harvests %.3g", lotus, lv, pay))
     g.n, g.gl, g.up, g.plots, g.want = s0.n, s0.gl, s0.up, s0.plots, s0.want
     ps.mats.lotus = 2; ps.matBank.lotus = nil
-    ck(T:MatSaleValue("lotus", 2) == 2 * T.MAT_BY_KEY.lotus.value, "a Black Lotus from before 1.9.3: its fixed value")
+    ck(T:MatSaleValue("lotus", 2) == 2 * T.MAT_BY_KEY.lotus.value, "a Black Lotus from before 1.9.2: its fixed value")
     ps.mats.lotus = 0
     INC = 2e9
   end
@@ -237,7 +237,7 @@ PAY = r'''
     ck(ps.mats.p_lion == 3 and near(T:MatSaleValue("p_lion", 3), 3 * pv), "the potions came back with their price: " .. T:MatSaleValue("p_lion", 3))
     T.db.expeditions.provHold = { id = "y", kind = "picnic", place = "brd", len = 5, takes = { { cls, "p_lion", 1 } } }
     T:ProvisionsPartyRelease(false)
-    ck(ps.mats.p_lion == 4, "a hold from before 1.9.3 (no price) still comes back")
+    ck(ps.mats.p_lion == 4, "a hold from before 1.9.2 (no price) still comes back")
     ps.mats.p_lion = 0; ps.matBank.p_lion = nil
   end
   -- a potion from old herbs (no Bag price) is worth what it was before
@@ -455,7 +455,7 @@ def check(seed, load_addon):
         lua = load_addon()
         lua.execute("math.randomseed(%d)" % seed)
         r = lua.execute(SETUP + part + '\n  return table.concat(fails, "; ")')
-        assert r == "", "garden prices 1.9.3 (%s): %s" % (name, r)
-    print("garden prices 1.9.3 section (plots, Bramble, the garden upgrades, the field medic and the sous-chef cost seconds of income, never under "
+        assert r == "", "garden prices 1.9.2 (%s): %s" % (name, r)
+    print("garden prices 1.9.2 section (plots, Bramble, the garden upgrades, the field medic and the sous-chef cost seconds of income, never under "
           "the old fixed prices or half the best income; kept through a sale; seeds and herbs in seconds of income, a seed under one herb's pay; "
           "Bag prices set at the harvest, carried into potions and dyes; offline; the texts; the test boosts): all checks passed")

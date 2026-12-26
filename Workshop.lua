@@ -6,7 +6,7 @@
 --     long-chase profession sets (ProfSets.lua) and the guild's work orders (ProfDepth.lua).
 --   * Glints: while the spots page is open, a spot sometimes sparkles for a moment. A click by hand
 --     on it in time pays 5 times as much and adds to a combo; the combo makes rare finds likelier
---     and (1.9.3) clicks by hand a bit faster. Missing a glint ends the combo.
+--     and (1.9.2) clicks by hand a bit faster. Missing a glint ends the combo.
 --   * Spot events, every few minutes while the page is open: a stash to grab (click the spot fast),
 --     a rich spot (clicks by hand there pay 3 times as much for 30 seconds) or a patrol to hide from
 --     (no clicks for a few seconds: helpers work twice as fast for a minute).
@@ -325,11 +325,11 @@ function TCF:HelperGoodsMult(f, i)
   return m * (1 + 0.1 * perk(self, "helpers"))
 end
 
--- (1.9.3) each glint combo point also makes clicks by hand a bit faster, the way Hand speed did: the
+-- (1.9.2) each glint combo point also makes clicks by hand a bit faster, the way Hand speed did: the
 -- click cooldown is divided by 1 + 3% a point, up to 8 points (24% more clicks a second), the same
 -- point where rare finds stop getting likelier. It ends with the combo. Only the click by hand of the
 -- family you play changes: helpers, offline work, spot cycles and Renown never see it.
--- (notes/1.9.3/glint_speed.md: casual players click about 5% more, steady clickers 12 to 20%)
+-- (notes/1.9.2/hotfix.md: casual players click about 5% more, steady clickers 12 to 20%)
 TCF.GLINT_SPEED, TCF.GLINT_SPEED_POINTS = 0.03, 8
 -- the combo's points that count for speed, and how many times as fast clicks by hand are (1 to 1.24)
 function TCF:GlintSpeedPoints(f)
@@ -388,7 +388,7 @@ function TCF:RareDropText(prof)
   return table.concat(lines, "\n")
 end
 
----------------------------------------------------------------- test boosts (1.9.3)
+---------------------------------------------------------------- test boosts (1.9.2)
 -- a full glint combo (the speed's cap) to see clicks by hand at their fastest, a glint to click now,
 -- and the combo ended, as if a glint was missed
 if TCF.RegisterTestBoost then

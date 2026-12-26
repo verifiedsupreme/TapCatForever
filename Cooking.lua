@@ -62,7 +62,7 @@ TCF.COOK_UPGRADES = {
   { key = "spices", name = "Spice Rack",        desc = "The sous-chef buys missing spices automatically (costs Trade Gold).",                       cost = 1e7 },
 }
 
--- (1.9.3) the upgrades cost seconds of the cat's income (Herbalism.lua TCF:KeptPrice), never less than the cost above,
+-- (1.9.2) the upgrades cost seconds of the cat's income (Herbalism.lua TCF:KeptPrice), never less than the cost above,
 -- and are kept through a sale: Cooking opens at 5e16 Trade Gold, where the fixed prices were nothing
 TCF.COOK_UP_SECS = { chef = 600, spices = 1200 }
 
@@ -244,7 +244,7 @@ end
 
 local function advance(self, dt, offline)
   local c = C(self)
-  self:NoteBestIncome(c)   -- (1.9.3) the upgrades' prices never fall below half the best income since Cooking opened
+  self:NoteBestIncome(c)   -- (1.9.2) the upgrades' prices never fall below half the best income since Cooking opened
   if c.up.chef and c.chefRecipe then
     c.cp = (c.cp or 0) + dt
     local guard = 0
@@ -257,5 +257,5 @@ local function advance(self, dt, offline)
 end
 
 table.insert(TCF.PROF_MODULES, { key = "cooking", advance = advance,
-  -- (1.9.3) a sale keeps the sous-chef and the Spice Rack; only the sous-chef's next dish starts over
+  -- (1.9.2) a sale keeps the sous-chef and the Spice Rack; only the sous-chef's next dish starts over
   reset = function(self, s) if s.cook then s.cook.cp = 0 end end })

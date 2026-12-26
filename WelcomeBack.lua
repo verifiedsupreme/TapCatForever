@@ -1,9 +1,9 @@
--- TapCatForever: the welcome back card (1.9.1; one small card since 1.9.3). What happened while you were away:
+-- TapCatForever: the welcome back card (1.9.1; one small card since 1.9.2). What happened while you were away:
 -- the daily treat, what every cat's professions earned, the garden, what your cat and Pip caught, expeditions that
 -- came home, a companion's present, the Prize Tickets, chests, and anything another part adds (auto fishing,
 -- the mine's diggers) with one call, TCF:AwayAdd.
 --
--- (1.9.3) The card is a short title ("Welcome back", how long you were away), a few plain lines that merge the
+-- (1.9.2) The card is a short title ("Welcome back", how long you were away), a few plain lines that merge the
 -- rows (TCF.AwaySummary: "Your cats earned 1.32Qi Trade Gold and 340 goods.", "2 expeditions came home.") and
 -- ONE button, Collect: it claims what is safe to claim at once (expeditions home, the party expedition, the
 -- diggers' cart, a companion's present, ripe garden plots) and closes the card. Nothing that needs a choice is
@@ -32,7 +32,7 @@ local floor, max, min = math.floor, math.max, math.min
 TCF.AWAY_MIN = 5 * 60          -- a login after this long away makes the card due
 TCF.AWAY_LONG = 2 * 3600       -- the window closed this long while playing does too
 TCF.AWAY_HEARTBEAT = 15        -- seconds between notes of "the game is running" (db.awaySeen)
-TCF.AWAY_CARD_LINES = { full = 6, compact = 5 }   -- (1.9.3) the most summary lines on the card
+TCF.AWAY_CARD_LINES = { full = 6, compact = 5 }   -- (1.9.2) the most summary lines on the card
 
 -- where the parts this file adds sit (lower first); other parts pick their own number in between
 -- ((1.9.1 merge) "mine", a place kept for the mine, had no row: the mine's only away row is its diggers', and the mine's
@@ -68,7 +68,7 @@ end
 --   row    { title = "Auto fishing", icon = "Trade_Fishing" (an icon name or a full path), order = 32,
 --            open = "professions" (what its button opens: a tab, "bag", "mine" or "companions"),
 --            button = "Open" (its label, "Open" by default), lead = "Your diggers brought up " (words before
---            the amounts), wait = "Claim Foreman's crates wait at Gilly's." (1.9.3: something there needs your
+--            the amounts), wait = "Claim Foreman's crates wait at Gilly's." (1.9.2: something there needs your
 --            choice, so Collect leaves it: the card says this sentence in its grey line) }; the first call's
 --            fields stay (a later wait sentence replaces the earlier one)
 --   what   a list of parts, each { n = 12, one = "Heroic Cache", many = "Heroic Caches", gold = true (an amount
@@ -77,7 +77,7 @@ end
 --          play), kind = ... (what the part is, for the card's merged lines, without taking it from the snapshot
 --          rows; key sets it too) }, or a plain sentence (a string), or a list of both
 -- A row whose button says "Claim" keeps it: a later call for the same key with button = "Claim" changes an
--- "Open" into a "Claim" (something is waiting there now). (1.9.3) The card has no buttons per row any more:
+-- "Open" into a "Claim" (something is waiting there now). (1.9.2) The card has no buttons per row any more:
 -- "Claim" on a row Collect can't claim (TCF.AWAY_COLLECT) puts it in the grey "waits for you" line.
 -- Returns true when it went on the card, false while the window is open (show a notice instead).
 function TCF:AwayAdd(key, row, what)
@@ -112,7 +112,7 @@ function TCF:AwayAdd(key, row, what)
   return true
 end
 
--- (1.9.3) TCF:AwayCount(key, what, n): counts something on a row that is on the card (the card's merged lines
+-- (1.9.2) TCF:AwayCount(key, what, n): counts something on a row that is on the card (the card's merged lines
 -- read them: the expeditions row counts "home", "again" and "stuck" trips). False when there is no such row.
 function TCF:AwayCount(key, what, n)
   local a = self.db and store(self)
@@ -265,7 +265,7 @@ local function addSince(self, snap)
     local r = self.db.away.rows.goods
     r.lead = "Your helpers gathered and made "
     r.more = (r.more or 0) + max(0, #list - 4)
-    -- (1.9.3) every good, for the card's "and 340 goods"
+    -- (1.9.2) every good, for the card's "and 340 goods"
     local all = 0
     for _, g in ipairs(list) do all = all + g.n end
     r.total = (tonumber(r.total) or 0) + all
@@ -496,7 +496,7 @@ function TCF:AwayWindowOpened()
     self.awayFilling = nil
     if not ok then self.db.away = nil; error(err, 0) end
     a = store(self)
-    -- (1.9.3) only when the card has something worth saying
+    -- (1.9.2) only when the card has something worth saying
     if a and next(a.rows) and #(self:AwaySummary(a)) > 0 then
       if self:AwayPopupUp() then shown = waitForPopups(self, a)
       else shown = self:ShowWelcomeBack(a) end
@@ -508,7 +508,7 @@ function TCF:AwayWindowOpened()
 end
 
 ---------------------------------------------------------------- the card
--- (1.9.3) One small card: a title, a few plain lines and one button (Collect). The rows are merged into the
+-- (1.9.2) One small card: a title, a few plain lines and one button (Collect). The rows are merged into the
 -- lines here (TCF.AwaySummary); what Collect claims is in TCF.AWAY_COLLECT.
 
 -- "8 hours", "25 minutes", "3 days"
@@ -614,14 +614,14 @@ TCF.AWAY_COLLECT = {
       end
       if n == 0 then return nil end
       local words = n == 1 and "an expedition" or string.format("%d expeditions", n)
-      -- (1.9.3 review) each claim's own line goes to the log, so the notice says when one failed
+      -- (1.9.2 review) each claim's own line goes to the log, so the notice says when one failed
       if failed > 0 then words = words .. (n == 1 and " (it failed)" or string.format(" (%d failed)", failed)) end
       return words
     end },
   { key = "party",
     can = function(self) return self.GroupExpReady and self:GroupExpReady() or false end,
     take = function(self)
-      -- (1.9.3 review) every one home: two characters' parties merged wait in a queue for the slot (AccountCats.lua)
+      -- (1.9.2 review) every one home: two characters' parties merged wait in a queue for the slot (AccountCats.lua)
       local n, failed = 0, 0
       while n < 10 and self:GroupExpReady() do
         local won = self:GroupExpClaim()
@@ -647,7 +647,7 @@ TCF.AWAY_COLLECT = {
       local ok, what = self:ClaimCompanionGift(c.key)
       if not ok then return nil end
       local words = string.format(tostring(c.name):find("s$") and "%s' present" or "%s's present", c.name)
-      -- (1.9.3 review) what it was (a rare find, herbs): its own line goes to the log
+      -- (1.9.2 review) what it was (a rare find, herbs): its own line goes to the log
       if type(what) == "string" and what ~= "" then words = words .. " (" .. what .. ")" end
       return words
     end },
@@ -958,7 +958,7 @@ function TCF:ShowWelcomeBack(a)
   local compact = win.IsCompact and win:IsCompact()
   local list, wait, dropped = self:AwaySummary(a, compact and TCF.AWAY_CARD_LINES.compact or TCF.AWAY_CARD_LINES.full)
   if #list == 0 then return false end
-  -- (1.9.3 review) a line with no room on the card goes in the log (/tcf log), so it isn't lost (the daily treat
+  -- (1.9.2 review) a line with no room on the card goes in the log (/tcf log), so it isn't lost (the daily treat
   -- and the login's notices are there already)
   local f0 = self.welcomeBack
   if not (f0 and f0.stretch == a) then   -- (not again when it comes back after What's new)

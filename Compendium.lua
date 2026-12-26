@@ -577,7 +577,7 @@ function TCF:CreateCompendium()
   f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
-  -- (1.9.3) moved by the player: it stays where they put it for the rest of the session
+  -- (1.9.2) moved by the player: it stays where they put it for the rest of the session
   -- (TCF:PlaceCompendium only moves it off the cat when a try-on starts under it)
   f:SetScript("OnDragStop", function(s) s:StopMovingOrSizing(); s.playerMoved = true; s.placedRect = nil end)
   if f.SetBackdrop then f:SetBackdrop(UI.BACKDROP_DIALOG) end
@@ -990,7 +990,7 @@ function TCF:CreateCompendium()
   return f
 end
 
----------------------------------------------------------------- (1.9.3) never over the cat
+---------------------------------------------------------------- (1.9.2) never over the cat
 -- Items in the Compendium are tried on the cat in the main window, so the Compendium sits beside the
 -- cat, not on it: when it opens, and whenever the main window shows, moves, changes size or layout.
 -- The cat's box comes from win:CatSpot (UI_Window.lua): the stage in the character column, or the

@@ -302,7 +302,7 @@ function TCF:SetExpeditionRepeat(ex, on)
 end
 
 -- a line for the welcome back card (WelcomeBack.lua): false when it can't take it (the window is open)
--- (1.9.3) what: "home", "again" or "stuck" (claimed, couldn't go again), counted for the card's merged line
+-- (1.9.2) what: "home", "again" or "stuck" (claimed, couldn't go again), counted for the card's merged line
 local function card(self, row, line, what)
   local ok = self.AwayAdd and self:AwayAdd("expeditions", row, line) or false
   if ok and what and self.AwayCount then self:AwayCount("expeditions", what) end

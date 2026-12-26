@@ -13,7 +13,7 @@ def check(seed, load_addon):
       local heroic = T.CHEST_BY_KEY.heroic
 
       -- price, real odds and the chest's colour
-      ck(heroic.cost == 2750, "Heroic Cache costs 2,750 (1.9.3; 2,500 in 1.9.0): " .. tostring(heroic.cost))
+      ck(heroic.cost == 2750, "Heroic Cache costs 2,750 (1.9.2; 2,500 in 1.9.0): " .. tostring(heroic.cost))
       ck(heroic.weights[3] == 54 and heroic.weights[4] == 38 and heroic.weights[5] == 8, "weights 54/38/8")
       ck(heroic.legendary == 0.002, "legendary still 1 in 500")
       ck(T.ChestQuality(heroic) == 3, "Heroic Cache is still a blue chest")

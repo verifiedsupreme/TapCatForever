@@ -1,4 +1,4 @@
-# (1.9.3) The Casino's text has room in a wider font. A player's screenshot showed the slots' result line
+# (1.9.2) The Casino's text has room in a wider font. A player's screenshot showed the slots' result line
 # ("One cat. You win 10,0..." in 1.9.1) cut off by the Lucky Respin button beside it, the Spin button close to the
 # card's edge, and the stats line at the top running out of its 534 px (its last words wrapped under the game).
 # Their font is wider than the default: here every text is measured at about 1.25x the default widths

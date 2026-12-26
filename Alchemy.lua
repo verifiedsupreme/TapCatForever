@@ -34,7 +34,7 @@ for _, p in ipairs(TCF.POTIONS) do
   local it = { id = p[1], name = p[2], icon = p[3], kind = p[4], value = p[5], minutes = p[6], skill = p[7], mats = p[8],
                rarity = p[9], potion = true }
   TCF.POTION_BY_KEY[p[1]] = it
-  -- what a potion sells for: about what its herbs are worth, and a bit more (1.9.3: a potion brewed from herbs with a
+  -- what a potion sells for: about what its herbs are worth, and a bit more (1.9.2: a potion brewed from herbs with a
   -- Bag price takes 1.2 times their price with it, Professions.lua TCF:Craft)
   local worth = 0
   for k, n in pairs(p[8]) do

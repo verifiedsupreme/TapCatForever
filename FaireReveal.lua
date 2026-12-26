@@ -1805,7 +1805,7 @@ MODES.grid = {
 MODES.haul = {
   start = gridStart, step = gridStep, finish = gridFinish,
   summary = function(f)
-    -- (1.9.3) no hint line under the summary: the Collect button sat on it, and the summary says it all
+    -- (1.9.2) no hint line under the summary: the Collect button sat on it, and the summary says it all
     -- (the jars' note joins the summary when there are jars)
     f.summary:SetText(haulText(f) .. (#f.items > POOL and " The jars count what didn't fit on the table." or ""))
     f.odds:SetText("")

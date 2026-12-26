@@ -79,7 +79,7 @@ for _, d in ipairs(TCF.DYES) do
   d.id, d.rarity, d.dye = d.key, (d.kind == "prism" and 5) or (d.kind == "tier" and 4) or (d.kind == "gem" and 3) or 2, true
   d.kindText = KIND_TEXT[d.kind]
   TCF.DYE_BY_KEY[d.key], TCF.DYE_BY_CODE[d.code] = d, d
-  -- what a dye sells for: half of what its materials are worth, so brewing never makes gold (1.9.3: a batch brewed
+  -- what a dye sells for: half of what its materials are worth, so brewing never makes gold (1.9.2: a batch brewed
   -- from herbs with a Bag price takes half their price with it, Professions.lua TCF:Craft)
   local worth = 0
   for k, n in pairs(d.mats or {}) do

@@ -180,7 +180,7 @@ def check(seed, load_addon):
       db.coins = 50000
       ck(not T:BuySkin("skin_lion") and db.owned.skin_lion and db.coins == 50000, "an owned skin stays owned, nothing charged")
       -- chests
-      -- (1.9.3) Strongbox 900 and Heroic Cache 2,750 (1.9.0: 800 and 2,500; tools/tests/test_crate_prices.py)
+      -- (1.9.2) Strongbox 900 and Heroic Cache 2,750 (1.9.0: 800 and 2,500; tools/tests/test_crate_prices.py)
       ck(T.CHEST_BY_KEY.strong.cost == 900 and T.CHEST_BY_KEY.heroic.cost == 2750, "Strongbox 900, Heroic Cache 2,750")
       db.coins = 900
       local n0 = db.stats.chests
@@ -229,13 +229,13 @@ def check(seed, load_addon):
       ck(T.CASINO_LUCKY.pay_num == 210 and T.CASINO_LUCKY.slots_pay == 1.1 and T.CASINO_LUCKY.slots_respin == 0.15
          and T.CASINO_LUCKY.dr_roll == 0.27 and T.CASINO_LUCKY.rps_win == 0.55 and T.CASINO_LUCKY.bj_pay_num == 2, "lucky odds as before")
       ck(T.CASINO_LUCKY_CAP == 2500, "lucky play 2,500 a day: " .. tostring(T.CASINO_LUCKY_CAP))
-      -- (1.9.3, notes/1.9.3/slots_odds.md) the slots: any two alike pay 2x, 98.5% back, still under 100%
+      -- (1.9.2, notes/1.9.2/hotfix.md) the slots: any two alike pay 2x, 98.5% back, still under 100%
       local rtp, hit = T:SlotsExactRTP()
       ck(math.abs(rtp - 0.985) < 1e-9 and rtp < 1, "slots 98.5% back: " .. rtp)
       ck(math.abs(hit - 0.38) < 1e-9, "slots: a line on 38.0% of spins: " .. hit)
       ck(T.SLOT_PAY3.paw == 3 and T.SLOT_PAY3.yarn == 5 and T.SLOT_PAY3.cat == 100 and T.SLOT_PAY_TWO_CATS == 6 and T.SLOT_PAY_PAIR == 2,
          "slots: paws 3x, yarn 5x, cats 100x, two cats 6x, two alike 2x")
-      -- a day of slots, its lucky play first, then house odds (notes/1.9.3/slots_odds.md, The economy): lucky play
+      -- a day of slots, its lucky play first, then house odds (notes/1.9.2/hotfix.md, The economy): lucky play
       -- 108.35% back, with Lucky Respin 118.43%; past it 15 of every 1,000 bet stay with the house (was 30)
       local lucky = rtp * T.CASINO_LUCKY.slots_pay
       local respin = lucky * (1 + T.CASINO_LUCKY.slots_respin * (1 - hit))

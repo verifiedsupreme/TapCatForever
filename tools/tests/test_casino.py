@@ -88,7 +88,7 @@ def exact_rtp(lua):
     for a in reels[0]:
         for b in reels[1]:
             for c in reels[2]:
-                # (1.9.3) three alike, the table; two cats; any other two alike; one cat alone pays nothing
+                # (1.9.2) three alike, the table; two cats; any other two alike; one cat alone pays nothing
                 if a == b == c:
                     m = pay3[a]
                 elif (a, b, c).count("cat") == 2:
@@ -193,14 +193,14 @@ def check(seed, load_addon):
     ck("Net |cff40ff40+0" in ev("T:CasinoStatsLine('deathroll')"), "duel net 0: " + ev("T:CasinoStatsLine('deathroll')"))
 
     # ---- slots: every line pays what the table says
-    # 1.9.3 (notes/1.9.3/slots_odds.md): gems 30 (was 40), bells 15 (25), coins 12 (15), yarn 5 (7), paws 3 (4)
+    # 1.9.2 (notes/1.9.2/hotfix.md): gems 30 (was 40), bells 15 (25), coins 12 (15), yarn 5 (7), paws 3 (4)
     pays = {"cat": 100, "gem": 30, "bell": 15, "coin": 12, "fish": 10, "yarn": 5, "paw": 3}
     for s, m in pays.items():
         ck(ex("return T.SlotsPay('%s', '%s', '%s')" % (s, s, s)) == (m, "three"), "three %s pays %d" % (s, m))
     ck(ex("return T.SlotsPay('cat', 'cat', 'paw')") == (6, "twocats"), "two cats pay 6")
     ck(ex("return T.SlotsPay('gem', 'cat', 'cat')") == (6, "twocats"), "two cats anywhere")
     ck(ex("return T.SlotsPay('cat', 'paw', 'cat')") == (6, "twocats"), "two cats apart")
-    # (1.9.3) any two alike pay 2x, anywhere on the line, with the paired symbol; one cat alone pays nothing
+    # (1.9.2) any two alike pay 2x, anywhere on the line, with the paired symbol; one cat alone pays nothing
     ck(ex("return T.SlotsPay('paw', 'gem', 'gem')") == (2, "pair", "gem"), "two gems pay 2")
     ck(ex("return T.SlotsPay('gem', 'gem', 'bell')") == (2, "pair", "gem"), "two gems first pay 2")
     ck(ex("return T.SlotsPay('yarn', 'fish', 'yarn')") == (2, "pair", "yarn"), "two yarn balls apart pay 2")
@@ -231,14 +231,14 @@ def check(seed, load_addon):
     mean, hit, sd, reels = exact_rtp(lua)
     lmean, lhit = ex("return T:SlotsExactRTP()")
     ck(abs(mean - lmean) < 1e-12 and abs(hit - lhit) < 1e-12, "RTP agrees: %s %s" % (mean, lmean))
-    # 1.9.3: 98.5% exactly (7,880 of 8,000 stop combinations' worth), still under 100% so the house keeps 1.5%;
+    # 1.9.2: 98.5% exactly (7,880 of 8,000 stop combinations' worth), still under 100% so the house keeps 1.5%;
     # a line on 38.0% of spins (3,040 of 8,000; was 29.1%), every one paying 2x or more
-    ck(abs(mean - 0.985) < 1e-12 and abs(lmean - 0.985) < 1e-12, "slots RTP 98.5%% exactly (1.9.3, was 97.0%%): %.6f" % mean)
-    ck(abs(hit - 0.38) < 1e-12 and abs(lhit - 0.38) < 1e-12, "a line pays on 38.0%% of spins (1.9.3, was 29.1%%): %.5f" % hit)
+    ck(abs(mean - 0.985) < 1e-12 and abs(lmean - 0.985) < 1e-12, "slots RTP 98.5%% exactly (1.9.2, was 97.0%%): %.6f" % mean)
+    ck(abs(hit - 0.38) < 1e-12 and abs(lhit - 0.38) < 1e-12, "a line pays on 38.0%% of spins (1.9.2, was 29.1%%): %.5f" % hit)
     ck(mean < 1, "the house keeps an edge")
     ck(all(len(r) == 20 for r in reels), "20 stops per reel")
     ck(all(r[i] != r[i - 1] for r in reels for i in range(20)), "no symbol next to itself on a reel (the ends included)")
-    # every kind of line, as notes/1.9.3/slots_odds.md has it: stop combinations of the 8,000
+    # every kind of line, as notes/1.9.2/hotfix.md has it: stop combinations of the 8,000
     kinds = ex("local k = {} "
                "for _, a in ipairs(T.SLOT_REELS[1]) do for _, b in ipairs(T.SLOT_REELS[2]) do for _, c in ipairs(T.SLOT_REELS[3]) do "
                "  local m, kind = T.SlotsPay(a, b, c); local key = kind == 'three' and a or kind or 'none'; k[key] = (k[key] or 0) + 1 "
@@ -417,7 +417,7 @@ def check(seed, load_addon):
         for view in ("slots", "blackjack", "deathroll", "slots"):
             ex("T.casinoView:SetView('%s')" % view)
             ck(ev("T.casinoView.view") == view, "sub-view " + view)
-        # (1.9.3) the pay table's last row is any pair, its note and How it works say pairs pay, and the odds
+        # (1.9.2) the pay table's last row is any pair, its note and How it works say pairs pay, and the odds
         # on hover have the pair line (1 in 3) and 98.5% back
         ui = ex(r'''
           local texts, how, howAt, tip = {}, nil, nil, nil

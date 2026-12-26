@@ -153,7 +153,7 @@ def check(seed, load_addon):
       -- open a Heroic Cache from the banner
       T.db.coins = 5000
       win:Refresh()
-      -- (1.9.3) 2,750 (was 2,500)
+      -- (1.9.2) 2,750 (was 2,500)
       ck(S.banner.open:GetText():find(" " .. T.Commas(2750), 1, true), "Open shows the price: " .. S.banner.open:GetText())
       local n0 = T.db.stats.chests
       S.banner.open:GetScript("OnClick")(S.banner.open)

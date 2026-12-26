@@ -6,8 +6,8 @@
 -- seed you picked there from its next harvest on, shift-right-click to dig it up and plant it now,
 -- or set every plot at once. Rare herbs turn up in some harvests: Swiftthistle, Wildvine and
 -- Black Lotus. Herbs brew into potions in Crafting (Alchemy.lua).
--- (1.9.3) Plots, Bramble and the upgrades cost seconds of the cat's income and are kept through a sale; seeds
--- cost and herbs pay seconds of income (notes/1.9.3/garden_prices.md).
+-- (1.9.2) Plots, Bramble and the upgrades cost seconds of the cat's income and are kept through a sale; seeds
+-- cost and herbs pay seconds of income (notes/1.9.2/hotfix.md).
 local ADDON, TCF = ...
 
 local floor, min, max, random = math.floor, math.min, math.max, math.random
@@ -90,9 +90,9 @@ TCF.GARDENER = {
   { rank = "Master",     cost = 5e9, perk = "Has a nose for rare herbs: they turn up twice as often." },
 }
 
----------------------------------------------------------------- (1.9.3) prices and pay that follow the cat's income
+---------------------------------------------------------------- (1.9.2) prices and pay that follow the cat's income
 -- Herbalism opens when a run has earned 1B Trade Gold, and a cat's income keeps growing far past that, so fixed
--- prices were pocket change a week later (notes/1.9.3/garden_prices.md). Like Pip and the mine (1.9.1) every price
+-- prices were pocket change a week later (notes/1.9.2/hotfix.md). Like Pip and the mine (1.9.1) every price
 -- is now a stretch of the cat's income, and never cheaper than the fixed price above (cost fields stay the floor):
 --   price = max(fixed, seconds x price income)
 -- The price income is the cat's full income (gathering spots x Renown, Monument, Hall and town, what Pip's prices
@@ -193,7 +193,7 @@ function TCF:HerbPay(sd) return TCF.HerbPaySecs(sd) * max(TCF.HERB_INCOME_FLOOR,
 function TCF:HerbSalePrice(sd) return TCF.HERB_SALE_SHARE * self:HerbPay(sd) end
 -- what a rare herb found now sells for in the Bag, before Renown: its fixed value's share of the top seed's, times
 -- what a herb of the top seed sells for now (Black Lotus is 1.33 Icecaps, as in 1.9.1). A fixed price here made a
--- Sungrass garden's Black Lotus worth about three times its harvests in the first days (notes/1.9.3/garden_prices.md).
+-- Sungrass garden's Black Lotus worth about three times its harvests in the first days (notes/1.9.2/hotfix.md).
 function TCF:RareHerbSalePrice(key)
   local rh, top = TCF.RARE_BY_KEY[key], TCF.SEEDS[#TCF.SEEDS]
   local tm = TCF.MAT_BY_KEY[top[1]]
@@ -348,7 +348,7 @@ local function harvest(self, g, s, i)
     g.soil[i] = soil > 1 and floor(soil) - 1 or nil
   end
   s.mats[sd[1]] = (s.mats[sd[1]] or 0) + n
-  -- (1.9.3) the pay is seconds of the cat's income now, and the herbs' Bag price is set now too (Fishing.lua TCF:MatBankAdd)
+  -- (1.9.2) the pay is seconds of the cat's income now, and the herbs' Bag price is set now too (Fishing.lua TCF:MatBankAdd)
   local pay = self:HerbPay(sd)
   if self.MatBankAdd then self:MatBankAdd(sd[1], TCF.HERB_SALE_SHARE * pay * n, n, s) end
   self:EarnGold(pay * n)
@@ -358,7 +358,7 @@ local function harvest(self, g, s, i)
     if rare[1] == "lotus" then chance = (rare[2] + self:ProfSkill("herbalism") / 30000) * self:RareMult() end
     if random() < chance then
       s.mats[rare[1]] = (s.mats[rare[1]] or 0) + 1
-      if self.MatBankAdd then self:MatBankAdd(rare[1], self:RareHerbSalePrice(rare[1]), 1, s) end   -- (1.9.3) priced now too
+      if self.MatBankAdd then self:MatBankAdd(rare[1], self:RareHerbSalePrice(rare[1]), 1, s) end   -- (1.9.2) priced now too
       g.rares = (g.rares or 0) + 1
       if rare[1] == "lotus" and not self.tradeQuiet then self.gardenMutation = true end
     end
@@ -382,7 +382,7 @@ function TCF:PlotClick(i, seedKey)
     self:MarkDirty(); return true
   end
   p.grown = min(sd[4], p.grown + self:WaterSeconds())  -- watering
-  -- (1.9.3) Bramble now stays through a sale and picks a ripe crop at the next tick (a quarter of a second), so with
+  -- (1.9.2) Bramble now stays through a sale and picks a ripe crop at the next tick (a quarter of a second), so with
   -- Bramble hired the watering that ripens a crop picks it by hand: a plot can still be picked by hand (Green Paws)
   if (g.gl or 0) >= 1 and p.grown >= sd[4] then
     harvest(self, g, s, i)
@@ -414,7 +414,7 @@ end
 
 local function advance(self, dt, offline)
   local g, s = G(self)
-  self:NoteBestIncome(g)   -- (1.9.3) prices never fall below half the best income since Herbalism opened
+  self:NoteBestIncome(g)   -- (1.9.2) prices never fall below half the best income since Herbalism opened
   local sp = self:GardenSpeed()
   local gardener = (g.gl or 0) >= 1
   for i = 1, g.n do
@@ -453,9 +453,9 @@ local function advance(self, dt, offline)
   end
 end
 
--- (1.9.3) Selling the business keeps the garden: plots, what grows in them, each plot's seed, the upgrades and
+-- (1.9.2) Selling the business keeps the garden: plots, what grows in them, each plot's seed, the upgrades and
 -- Bramble's ranks (they cost hours of income now). The sale closes Herbalism until 1B is earned again, and the
--- garden waits until then. Before 1.9.3 a sale took it all, and every run bought it again.
+-- garden waits until then. Before 1.9.2 a sale took it all, and every run bought it again.
 table.insert(TCF.PROF_MODULES, { key = "herbalism", advance = advance, reset = function(self, s) end })
 
 ---------------------------------------------------------------- test boosts

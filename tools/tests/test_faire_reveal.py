@@ -310,7 +310,7 @@ def check(seed, load_addon):
       ck(f.done and d < 12, "the Haul ends: " .. d)
       ck(_sounds[#_sounds] == "legendary", "a Haul with a Legendary ends on its sound: " .. table.concat(_sounds, ","))
       ck(f.summary:GetText():find("Opened 3 chests", 1, true), "the Haul's summary: " .. tostring(f.summary:GetText()))
-      -- (1.9.3) no hint line under the summary: the Collect button sat on it
+      -- (1.9.2) no hint line under the summary: the Collect button sat on it
       ck((f.odds:GetText() or "") == "", "no hint line under the Haul's summary: " .. tostring(f.odds:GetText()))
       f:Hide(); f.scripts.OnHide(f)
       local lr = TapCatForeverLootReveal

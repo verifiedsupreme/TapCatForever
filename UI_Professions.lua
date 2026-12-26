@@ -34,7 +34,7 @@ local function IconButton(parent, size)
   return b
 end
 
--- (1.9.3) cost(u): the upgrade's price now (it follows the cat's income); kept(): the state table its price is
+-- (1.9.2) cost(u): the upgrade's price now (it follows the cat's income); kept(): the state table its price is
 -- counted in (Herbalism.lua TCF:KeptPrice), for "about 20 minutes of your cat's income"
 local function UpgradeButton(parent, w, getUp, buy, owned, cost, kept)
   local U = TCF.UI
@@ -93,7 +93,7 @@ function TCF.UI.GuardedRefresh(draw)
   end
 end
 
--- (1.9.3) the spots page's line while a glint combo runs, and the guild page's combo stat (the tests read them)
+-- (1.9.2) the spots page's line while a glint combo runs, and the guild page's combo stat (the tests read them)
 -- (a combo with no speed, e.g. another cat's page, says only what it does: never "0% faster")
 function TCF.UI.GlintComboHint(combo, pct, toolNoun)
   local rare = floor(min(3, 1 + 0.25 * combo) * 100 - 100 + 0.5)
@@ -129,7 +129,7 @@ local function handFacts(fam, i)
     click = string.format("Click to %s %s by hand: %s per click (%s of a full cycle of all your %s here, at most %d seconds of their output) and a %d%% chance of %s%s.",
       f.verb:lower(), f.ops[i][1], TCF.GoldStr(gold), sharePct(share), f.spotNounPlural, TCF.PICK_MAX_SECONDS, TCF.PICK_ORE_CHANCE * 100,
       f.matNoun, rolls > 1 and (" (x" .. rolls .. " rolls)") or ""),
-    -- (1.9.3) the real cooldown: a glint combo makes it a bit shorter
+    -- (1.9.2) the real cooldown: a glint combo makes it a bit shorter
     cooldown = string.format("One click every %.2fs.", TCF:HandCooldown(fam)) ..
       (TCF:GlintSpeedPct(fam) > 0 and string.format(" Your glint combo makes it %d%% faster.", TCF:GlintSpeedPct(fam)) or ""),
     upgrade = string.format("Upgrade your %s with the button below the %s.", f.toolNoun:lower(), f.spotNounPlural),
@@ -404,7 +404,7 @@ TCF.UI.Builders.professions = function(page, win)
       if TCF.WorkshopRowClick then TCF:WorkshopRowClick(fam, i) end
       if TCF:GatherClick(fam, i) then
         -- one tool per family: every spot's button shows the same cooldown
-        -- (1.9.3) the cooldown the click really set: a glint combo makes it a bit shorter
+        -- (1.9.2) the cooldown the click really set: a glint combo makes it a bit shorter
         local cdLen = TCF:ToolReadyIn(fam)
         for _, row in ipairs(rows) do if row.pick.cd.SetCooldown then row.pick.cd:SetCooldown(GetTime(), cdLen) end end
         local mf = TCF.FAMILIES[TCF.lastMineFamily or fam] or TCF.FAMILIES[fam]
@@ -488,7 +488,7 @@ TCF.UI.Builders.professions = function(page, win)
   end)
   local spotHint = Text(spotView, "GameFontDisableSmall", nil, "LEFT")
   spotHint:SetPoint("TOPLEFT", toolBtn, "BOTTOMLEFT", 2, -4); spotHint:SetWidth(520)
-  win.profToolBtn, win.profSpotHint = toolBtn, spotHint   -- (1.9.3, for the tests: the glint combo's speed)
+  win.profToolBtn, win.profSpotHint = toolBtn, spotHint   -- (1.9.2, for the tests: the glint combo's speed)
   Tip(toolBtn, function(tt)
     local fam, f = FAM(), FT()
     tt:AddLine("Upgrade your " .. f.toolNoun:lower(), 1, 0.82, 0)
@@ -520,7 +520,7 @@ TCF.UI.Builders.professions = function(page, win)
     else
       tt:AddLine(string.format("Every 15 levels also adds another roll for %s. Click cooldown: %.2fs, as short as a tool makes it.", f.matNoun, cd), 0.7, 0.7, 0.7, true)
     end
-    -- (1.9.3) while a glint combo runs, the click is shorter than the tool's: say so beside the tool's
+    -- (1.9.2) while a glint combo runs, the click is shorter than the tool's: say so beside the tool's
     -- cooldown (only then: the upgrade itself promises nothing faster at the floor)
     local pct = TCF:GlintSpeedPct(fam)
     if pct > 0 then
@@ -635,7 +635,7 @@ TCF.UI.Builders.professions = function(page, win)
       local extra = ev.kind == "stash" and string.format("  |cffffffff%d / %d|r", ev.clicks, TCF.STASH_CLICKS) or ""
       spotHint:SetText(string.format("|cffffd100%s|r%s  |cff999999(%ds)|r", ev.text, extra, left))
     elseif combo > 0 then
-      -- (1.9.3) and clicks by hand a bit faster (3% a point, 24% at most)
+      -- (1.9.2) and clicks by hand a bit faster (3% a point, 24% at most)
       spotHint:SetText(TCF.UI.GlintComboHint(combo, TCF:GlintSpeedPct(fam), f.toolNoun))
     end
     for _, r in ipairs(live) do
@@ -2306,11 +2306,11 @@ TCF.UI.Builders.professions = function(page, win)
   local gRareHover = CreateFrame("Frame", nil, guildView)
   gRareHover:SetPoint("TOPLEFT", gRare, "TOPLEFT", 0, 2); gRareHover:SetSize(520, 16)
   gRareHover:EnableMouse(true)
-  win.profRareLine, win.profRareHover = gRare, gRareHover   -- (1.9.3, for the tests)
+  win.profRareLine, win.profRareHover = gRare, gRareHover   -- (1.9.2, for the tests)
   Tip(gRareHover, function(tt)
     tt:AddLine("Where rare finds come from", 1, 0.82, 0)
     tt:AddLine(TCF:RareDropText(TCF:MainProf()) or "", 1, 1, 1, true)
-    -- (1.9.3) the combo's other half
+    -- (1.9.2) the combo's other half
     tt:AddLine(string.format("Each glint in a row also makes clicks by hand %d%% faster, up to %d%% at a combo of %d. Missing a glint ends the combo.",
       floor(TCF.GLINT_SPEED * 100 + 0.5), floor(TCF.GLINT_SPEED * TCF.GLINT_SPEED_POINTS * 100 + 0.5), TCF.GLINT_SPEED_POINTS), 0.7, 0.7, 0.7, true)
   end)
@@ -2402,7 +2402,7 @@ TCF.UI.Builders.professions = function(page, win)
     for _, rf in ipairs(TCF.RARE_FINDS[fam] or {}) do parts[#parts + 1] = string.format("%s |cffa335ee%s|r", rf.name, TCF.Commas(s.mats[rf.key] or 0)) end
     local ws = TCF:WorkshopState()
     gRare:SetText(string.format("Rare finds (clicks by hand only):  %s   |cff999999%s|r", table.concat(parts, "   "), TCF.UI.GlintComboStat(TCF:WorkshopCombo(), TCF:GlintSpeedPct(fam), ws.best or 0)))
-    -- (1.9.3) the hover covers every line: the combo's speed, which the hover explains, sits at the end,
+    -- (1.9.2) the hover covers every line: the combo's speed, which the hover explains, sits at the end,
     -- most often on the second line (two lines where the game can't measure the text)
     local rh = gRare.GetStringHeight and gRare:GetStringHeight()
     gRareHover:SetHeight(max(16, (type(rh) == "number" and rh > 0 and rh or 24) + 4))
@@ -2551,7 +2551,7 @@ TCF.UI.Builders.professions = function(page, win)
         tt:AddLine(string.format("Sells for about %s each, a share of what it pays when you reel it in (that grows with your income). Shift-click to sell the whole stack.",
           TCF.GoldStr(TCF:MatSaleValue(key, 1) * TCF:FishGoldMult())), 0.8, 0.8, 0.8, true)
       elseif m and m.prof == "herbalism" and TCF.ProfGoldMult then
-        -- (1.9.3) herbs (and the potions and dyes made from them) are priced when they are picked (Herbalism.lua)
+        -- (1.9.2) herbs (and the potions and dyes made from them) are priced when they are picked (Herbalism.lua)
         tt:AddLine(string.format("Sells for about %s each. Herbs are priced when they are picked, so the price grows with your income. Shift-click to sell the whole stack.",
           TCF.GoldStr(TCF:MatSaleValue(key, 1) * TCF:ProfGoldMult())), 0.8, 0.8, 0.8, true)
       elseif (m and m.value or 0) > 0 then tt:AddLine(string.format("Sells for %s each. Shift-click to sell the whole stack.", TCF.GoldStr(m.value)), 0.8, 0.8, 0.8, true) end

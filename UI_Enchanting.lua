@@ -213,7 +213,7 @@ function TCF:CreateForge()
     local list, n, info = TCF:DisenchantableJunk()
     if n == 0 then TCF:Print("No junk to disenchant right now.", true); return end
     if not armed(lv.junk) then
-      -- (1.9.3) the second click disenchants what this first click said, nothing more
+      -- (1.9.2) the second click disenchants what this first click said, nothing more
       lv.junk.armedList, lv.junk.armedInfo = list, info
       local what = TCF.Commas(n) .. (n == 1 and " item" or " items")
       if info.all then

@@ -438,7 +438,7 @@ R("Cat", "lvl60", "Cat level 60", function(self) return self:TestSet("level60") 
 R("Cat", "chests10", "+10 of each chest", function(self)
   for _, ch in ipairs(TCF.CHESTS or {}) do self.db.keys[ch.key] = (self.db.keys[ch.key] or 0) + 10 end
 end, { all = true })
--- (1.9.3) TapCoins one short of the Shop's Adventurer's Strongbox, and exactly one Heroic Cache's price, to see
+-- (1.9.2) TapCoins one short of the Shop's Adventurer's Strongbox, and exactly one Heroic Cache's price, to see
 -- the chest cards' Open buttons off and on at the prices (Data.lua TCF.CHESTS cost)
 R("Cat", "chestshort", "TapCoins 1 short of a Strongbox", function(self)
   local ch = TCF.CHEST_BY_KEY and TCF.CHEST_BY_KEY.strong
@@ -502,7 +502,7 @@ R("Casino", "norespin", "No Lucky Respin", function(self)
   if not self.CasinoData then return false end
   self:CasinoData().respin = nil
 end)
--- (1.9.3) the slots' longest result lines, to check they fit in the client's font (no TapCoins move): each
+-- (1.9.2) the slots' longest result lines, to check they fit in the client's font (no TapCoins move): each
 -- click shows the next one
 local wideAt = 0
 local WIDE = {

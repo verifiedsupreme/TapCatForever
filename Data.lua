@@ -733,8 +733,8 @@ TCF.CHESTS = {
   { key = "pouch",  name = "Cat Treat Pouch",        plural = "Cat Treat Pouches",        legacy = true, icon = "INV_Misc_Bag_10",
     weights = { 62, 28, 9, 1, 0 },  coins = { tiny = { 4, 10 }, big = { 80, 160 } },
     desc = "An old pouch from before the Darkmoon Faire. Mostly Uncommon. Sometimes Rare, rarely Epic." },
-  -- (1.9.3) Strongbox 900 and Heroic Cache 2,750 (1.9.0 to 1.9.2: 800 / 2,500; before 1.9.0: 450 / 1,600),
-  -- after 1.9.1's bigger weekly quests (notes/1.9.3/crate_prices.md)
+  -- (1.9.2) Strongbox 900 and Heroic Cache 2,750 (1.9.0 to 1.9.1: 800 / 2,500; before 1.9.0: 450 / 1,600),
+  -- after 1.9.1's bigger weekly quests (notes/1.9.2/hotfix.md)
   { key = "strong", name = "Adventurer's Strongbox", plural = "Adventurer's Strongboxes", cost = 900, icon = "INV_Box_02",
     weights = { 0, 55, 33, 10, 2 }, coins = { tiny = { 6, 16 }, big = { 160, 300 } }, desc = "Uncommon or better, with some Epics." },
   { key = "heroic", name = "Heroic Cache",           plural = "Heroic Caches",            cost = 2750, icon = "INV_Box_04",

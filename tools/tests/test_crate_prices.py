@@ -1,4 +1,4 @@
-# 1.9.3 crate prices (notes/1.9.3/crate_prices.md): the Shop's Adventurer's Strongbox 900 and Heroic Cache
+# 1.9.2 crate prices (notes/1.9.2/hotfix.md): the Shop's Adventurer's Strongbox 900 and Heroic Cache
 # 2,750 TapCoins (were 800 and 2,500) and the Quartermaster's Guild Supply Crate 2,500 Guild Marks (was 2,000).
 # The prices, buying one with exactly enough, refusing one short (nothing spent, nothing given), ten in a row
 # charging exactly ten prices, the Shop's chest cards and banner and the Quartermaster's row showing the new

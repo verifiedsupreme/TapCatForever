@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""(1.9.3) How long glint combos get, and what the combo's hand speed adds, on the real addon code (the
-test harness's mocked WoW API). notes/1.9.3/glint_speed.md has the numbers.
+"""(1.9.2) How long glint combos get, and what the combo's hand speed adds, on the real addon code (the
+test harness's mocked WoW API). notes/1.9.2/hotfix.md has the numbers.
 
   python3 tools/glint_sim.py [sessions] [minutes] [per_point] [points]
       Four players watch their spots page for `sessions` sessions of `minutes` minutes (default 20 of 30)
@@ -8,7 +8,7 @@ test harness's mocked WoW API). notes/1.9.3/glint_speed.md has the numbers.
       game (TCF:WorkshopTick every 0.05 s). A player notices a glint with some chance, clicks it after a
       reaction time when the tool is ready, and otherwise clicks the best spot whenever the tool is ready
       while clicking. per_point and points override TCF.GLINT_SPEED and TCF.GLINT_SPEED_POINTS (0 for the
-      game before 1.9.3). Prints clicks a minute, glints hit, combo lengths, the best combo a session and
+      game before 1.9.2). Prints clicks a minute, glints hit, combo lengths, the best combo a session and
       the share of clicks made at each combo size. About 25 seconds for the defaults.
 """
 import sys, os, importlib.util

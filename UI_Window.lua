@@ -73,7 +73,7 @@ local function SetupSize(win)
       if math.abs(v - 1) < 0.001 then ui[scaleKey()] = nil else ui[scaleKey()] = v end   -- nil: normal size
     end
     if self.OnWindowScale then self:OnWindowScale(v) end
-    if TCF.PlaceCompendium then TCF:PlaceCompendium("window") end   -- (1.9.3) off the cat
+    if TCF.PlaceCompendium then TCF:PlaceCompendium("window") end   -- (1.9.2) off the cat
   end
   -- the saved size of the current layout, kept on the screen
   function win:GetWindowScale()
@@ -498,7 +498,7 @@ local function SetupLayout(win)
     tryOn.cat:ApplyAppearance(look)
     placeTryOn()
   end
-  ------------------------------------------------ (1.9.3) where the cat is on the screen
+  ------------------------------------------------ (1.9.2) where the cat is on the screen
   -- For the Compendium (Compendium.lua, TCF:PlaceCompendium), which must not cover the cat. In UIParent
   -- units, each a { l, r, b, t } box: stage (the cat's whole box: the character column's stage, or the
   -- small try-on cat beside the window when that column is folded away or in compact), pic (the cat's
@@ -798,7 +798,7 @@ local function SetupLayout(win)
     if left:IsShown() then tryOn:Hide() end
     TCF:FitNewsStrip()
     if self.OnLayout then self:OnLayout(mode) end
-    if TCF.PlaceCompendium then TCF:PlaceCompendium("window") end   -- (1.9.3) off the cat
+    if TCF.PlaceCompendium then TCF:PlaceCompendium("window") end   -- (1.9.2) off the cat
   end
 
   function win:RefreshCompact()

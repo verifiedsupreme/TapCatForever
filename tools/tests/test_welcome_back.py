@@ -4,7 +4,7 @@
 # TCF:AwayAdd (auto fishing, the mine's diggers). It shows the first time the window opens after a login
 # of 5 minutes or more away (or after the window was closed 2 hours while playing), never on its own at
 # login, never twice for the same stretch. The old "While you were away" chat lines are gone.
-# (1.9.3) One small card: "Welcome back", how long you were away, a few merged lines (TCF:AwaySummary) and
+# (1.9.2) One small card: "Welcome back", how long you were away, a few merged lines (TCF:AwaySummary) and
 # one button, Collect, that claims what is safe to claim (expeditions home, the party's, the diggers' cart, a
 # companion's present, ripe garden plots) once and closes the card. The X claims nothing. A row that needs a
 # choice gets one grey line. No card when there is nothing worth saying.
@@ -244,7 +244,7 @@ def check(seed, load_addon):
       T.AWAY_COLLECT[#T.AWAY_COLLECT + 1] = { key = "extraclaim", can = function() return took == 0 end,
         take = function() took = took + 1; return "the test's crate" end }
       T:AwayAdd("extraclaim", { title = "Claim me", order = 99, open = "expeditions", button = "Claim" }, "A crate is ready.")
-      -- (1.9.3) what needs a choice is never claimed: one grey line says so
+      -- (1.9.2) what needs a choice is never claimed: one grey line says so
       T:AwayAdd("crates", { title = "Crates", order = 70, wait = "Claim Foreman's crates wait at Gilly's." }, "Two crates came in.")
       T:AwayAdd("choose", { title = "The test's choice", order = 71, button = "Claim" }, "Pick one.")
       T.db.away.due = true
@@ -253,7 +253,7 @@ def check(seed, load_addon):
       local n, claimShown = 0, false
       for _, lf in ipairs(f.lines) do if lf:IsShown() then n = n + 1; if lf.key == "extraclaim" then claimShown = true end end end
       local C = T.WIN_COMPACT
-      -- (1.9.3 review) the lines with no room on the card go in the log
+      -- (1.9.2 review) the lines with no room on the card go in the log
       local logged, inLog = 0, {}
       for _, m in ipairs(T.noticeLog) do inLog[m] = true end
       for i = 1, 9 do if inLog["Line " .. i .. "."] then logged = logged + 1 end end
@@ -298,7 +298,7 @@ def check(seed, load_addon):
     ck(r.took1 == 1 and r.closed and not r.again and r.took2 == 1, "Collect claims it once and closes the card")
     ck(r.heldShown == 0 and r.news == "A weekly quest line for the test.", "a login notice waits for the card (%d, %s)" % (r.heldShown, r.news))
     ck(not r.goodsHasMat, "goods a row counts itself stay out of the Goods row (%s)" % r.matName)
-    # 7b. (1.9.3 review) the TapCoins a full Ticket Jar paid instead are said too (alone, they are worth a card)
+    # 7b. (1.9.2 review) the TapCoins a full Ticket Jar paid instead are said too (alone, they are worth a card)
     r = lua.execute(r'''
       local T = TapCatForever
       local a = { from = time() - 3 * 3600, rows = {} }
@@ -434,7 +434,7 @@ def check(seed, load_addon):
        % (r.ready0, r.ready1, r.active0, r.active1))
     ck(r.partyN == 1 and r.giftN == 1 and r.digN == 1 and r.plots and r.herbs > 0, "the party expedition, the present, the cart and the 2 ripe plots, once each (%d %d %d, %s, %d herbs)"
        % (r.partyN, r.giftN, r.digN, r.plots, r.herbs))
-    # (1.9.3 review) the notice says when the trip failed and what the present was (their own lines go to the log)
+    # (1.9.2 review) the notice says when the trip failed and what the present was (their own lines go to the log)
     ck(r.notices == 1 and re.match(r"Collected an expedition( \(it failed\))?, your party expedition, 7 goods from the diggers' cart, "
                                    r"Whiskers' present \(3 Prize Tickets\) and 2 garden plots", r.notice or ""),
        "one notice says it: %s (%d)" % (r.notice, r.notices))
@@ -544,7 +544,7 @@ def check(seed, load_addon):
     print("welcome back section (a login 8 hours later: nothing in chat or on screen, the card when the window opens with the daily treat, "
           "every cat's Trade Gold, the fishing buddy, expeditions home and a Repeat one sent again, the Ticket Jar; never twice; no card for a "
           "short stretch or a /reload; a long while with the window closed; AwayAdd for other parts; compact; login notices wait; nothing counted "
-          "twice; a full card fits; it waits for other popups; the heartbeat waits for the login; 1.9.3: a few merged lines and one "
+          "twice; a full card fits; it waits for other popups; the heartbeat waits for the login; 1.9.2: a few merged lines and one "
           "button, Collect claims the safe things once, the X claims nothing, a grey line for what needs a choice, no card with "
           "nothing to say): all checks passed")
 
