@@ -73,6 +73,7 @@ Sets\AlcazMasquerade.lua
 Sets\BlackmawHold.lua
 Sets\ShapersTerrace.lua
 Sets\OnyxiasBrood.lua
+Sets\TapCatDiscord.lua
 Abilities.lua
 SpellKitData.lua
 CustomGear.lua

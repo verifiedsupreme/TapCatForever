@@ -190,3 +190,14 @@ with a chat line ("You defeated Onyxia: ...") and the notice over the cat. Playe
 Onyxia in Onyxia's Lair with TapCatForever on to get the whole set at once"; the Item Sets list tags it
 "WoW: Onyxia". Test mode's Boosts page has "Onyxia's Brood: a real Onyxia kill" and "... take the set
 away". `tools/tests/test_onyxia_set.py` checks it (it is not in `test_art_sets.py`'s `SETS` table).
+
+## A giveaway set (2.0, the TapCat Discord Party set)
+`tapcat_discord.py` is the one: a set only a TapCat Discord giveaway gives (Gifts.lua, giveaways/winners.json,
+`tools/make_gifts.py`), never Adventure, chests, the shop or the Faire. What changes in `SET`:
+- No `zone`, `foreverDungeon` or `realRaid`. Put `"gift": True` instead. Pieces have no `boss`.
+- The prize key the bot writes (`set_discord`) points at the set's key in `Gifts.lua` (`TCF.GIFT_SETS`).
+The whole set goes to every cat of the winner's account at once. Players read "Win a TapCat Discord giveaway"
+in the Compendium and the tooltips, and the Item Sets list tags it "Giveaway" / "Discord". Test mode's Boosts
+page has "Gift: the TapCat Discord Party set" and "Gift: take the titles and set away". `tools/tests/test_gifts.py`
+checks it (it is not in `test_art_sets.py`'s `SETS` table).
+

@@ -121,7 +121,7 @@ def check(seed, load_addon):
         end
       end
       local nDungeon = 0
-      for _, d in ipairs(T.COSMETIC_SETS) do if not d.prof and not d.chest and not d.faire and not d.foreverDungeon and not d.realRaid then nDungeon = nDungeon + 1 end end   -- (1.8.0) the Darkmoon Carnival set is the Faire's; (1.8.x) the Forever dungeons' sets below
+      for _, d in ipairs(T.COSMETIC_SETS) do if not d.prof and not d.chest and not d.faire and not d.foreverDungeon and not d.realRaid and not d.gift then nDungeon = nDungeon + 1 end end   -- (1.8.0) the Darkmoon Carnival set is the Faire's; (1.8.x) the Forever dungeons' sets below; (2.0) the TapCat Discord giveaway set (test_gifts.py)
       ck(nSets == ''' + str(len(SETS)) + r''' and nDungeon == ''' + str(len(SETS)) + r''', "every dungeon set: " .. nSets .. " / " .. nDungeon)
 
       -- 1b. (1.8.x) WoW: Forever's own dungeons' sets (foreverDungeon instead of zone): 6 pieces in 6 slots,

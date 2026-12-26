@@ -78,6 +78,7 @@ function TCF.AddCosmeticSet(def)
       craftSet = def.prof,    -- (1.7.0) a crafted set's piece: made by that profession (ProfSets.lua)
       chestSet = def.chest,   -- (1.7.12) a chest set's piece: chests drop it (Core.lua TCF:RollItem)
       faireSet = def.faire,   -- (1.8.0) a Faire set's piece: Sayge's Darkmoon Deck gives it (FaireContent.lua)
+      giftSet = def.gift,     -- (2.0) a giveaway set's piece: only a TapCat Discord giveaway gives it (Gifts.lua)
       arts = p.arts,          -- (1.8.0) a tap effect with more than one sprite (CatVector.lua picks one per burst)
       realDungeon = def.realDungeon }   -- (1.7.12) given for finishing that real dungeon
     -- bossName, not boss: gear items use it.boss as a number (an index into a tier's bosses)
@@ -137,6 +138,17 @@ function TCF:CosmeticSetLines(it)
   local out = {}
   -- (1.8.0) the Darkmoon Carnival set: featured Epics from Sayge's Darkmoon Deck (FaireContent.lua)
   if def.faire and self.FaireSetLines then return self:FaireSetLines(it, def) end
+  -- (2.0) the TapCat Discord Party set: only for winners of a TapCat Discord giveaway (Gifts.lua)
+  if def.gift then
+    local have, total = self:CosmeticSetProgress(def.key)
+    out[1] = TCF.GIFT_HOW or "Win a TapCat Discord giveaway"
+    local words = {}
+    for _, p in ipairs(def.items) do
+      words[#words + 1] = (self.db and self.db.owned[p.id] and "|cff40ff40" or "") .. p.word .. (self.db and self.db.owned[p.id] and "|r" or "")
+    end
+    out[2] = string.format("%s set (%d/%d), cosmetic only: %s. The whole set comes at once, for all your cats", def.name, have, total, table.concat(words, ", "))
+    return out
+  end
   if def.realDungeon then
     -- (1.7.12) the whole set at once, for finishing the real dungeon (RealDungeons.lua)
     local have, total = self:CosmeticSetProgress(def.key)

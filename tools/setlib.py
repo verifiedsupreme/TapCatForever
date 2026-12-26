@@ -152,7 +152,8 @@ def build(SET, out=None, work=None):
         # RealDungeons.lua) instead of zone; given whole for finishing that dungeon, pieces name its real bosses
         # (1.9.0) a real raid boss's set: realRaid (an Adventure raid tier key, "ony") instead of zone; given
         # whole only for killing that raid's last boss in WoW, never from Adventure (CosmeticSets.lua)
-        for k in ("prof", "spec", "title", "chest", "faire", "foreverDungeon", "realRaid"):
+        # (2.0) a giveaway set: gift = true; only a TapCat Discord giveaway gives it (Gifts.lua)
+        for k in ("prof", "spec", "title", "chest", "faire", "foreverDungeon", "realRaid", "gift"):
             if SET.get(k): body[k] = SET[k]
         f.write("TCF.AddCosmeticSet(%s)\n" % lua(body))
     print("set %s: %d pieces, %d textures -> %s" % (SET["key"], len(pieces), len(vec), path))
