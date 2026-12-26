@@ -95,8 +95,10 @@ def check(seed, load_addon):
       ck(m2 and m2 ~= m1 and #models == 2, "the second model frame")
       if m2 then
         ck(m2.display == T.COMPANION_BY_KEY.orange.display and m2.comp == w.comp, "the same companion")
-        ck(m2.camFacing == m1.camFacing and m2.facingNow == m1.camFacing, "the same facing: " .. tostring(m2.camFacing) .. " " .. tostring(m1.camFacing))
-        ck(m2.animNow == (w.anim or 0) and m1.animNow == m2.animNow, "the same animation: " .. tostring(m2.animNow) .. " " .. tostring(w.anim))
+        -- (1.9.2) asked for standing and facing you: the game fits its camera to the pose a model loads in
+        ck(m2.held and m2.facingNow == 0 and m2.wantFacing == m1.camFacing, "facing you while it loads, then the same facing: "
+          .. tostring(m2.facingNow) .. " " .. tostring(m2.wantFacing) .. " " .. tostring(m1.camFacing))
+        ck(m2.animNow == 0, "standing while it loads: " .. tostring(m2.animNow) .. " " .. tostring(w.anim))
         ck(m2:IsShown() and m2.alpha == 0, "unseen until its model has loaded")
         ck(m1:IsShown() and m1.alpha == 1 and w.model == m1, "the old one still showing")
         ck(m2.pt == m1.pt and m2.pt ~= nil, "in the same spot: " .. tostring(m2.pt) .. " / " .. tostring(m1.pt))
@@ -106,6 +108,9 @@ def check(seed, load_addon):
         run(0.5)
         ck(m1:IsShown() and w.model == m1 and m2.alpha == 0, "still loading: the old one stays")
         loadAll()
+        ck(not m2.held and m2.camFacing == m1.camFacing and m2.facingNow == m1.camFacing, "loaded: the same facing: "
+          .. tostring(m2.facingNow) .. " " .. tostring(m1.camFacing))
+        ck(m2.animNow == (w.anim or 0) and m1.animNow == m2.animNow, "loaded: the same animation: " .. tostring(m2.animNow) .. " " .. tostring(w.anim))
         run(0.05, 0.05)
         ck(w.model == m2 and m2.alpha == 1 and m1:IsShown() and m1.alpha == 1, "loaded: the fresh one shows, over the old one for a moment")
         run(0.05, 0.05)
