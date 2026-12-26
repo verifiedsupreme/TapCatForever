@@ -472,6 +472,8 @@ end
 TCF.ADV_CLEAR_BASE, TCF.ADV_CLEAR_STEP, TCF.ADV_CLEAR_REPEAT = 200, 50, 0.25
 function TCF:AdvClearCoins(tier)
   local t = self:AdvTier(tier)
+  -- (2.0) the raids past Naxxramas: a flat 1,000 a zone, 250 for another class (Raids.lua)
+  if t and t.step and self.RaidClearCoins then return self:RaidClearCoins(tier) end
   local full = TCF.ADV_CLEAR_BASE + TCF.ADV_CLEAR_STEP * (tier - 1)
   local done = t and self.db.zonesCleared and self.db.zonesCleared[t.key]
   return done and math.floor(full * TCF.ADV_CLEAR_REPEAT) or full
@@ -510,6 +512,8 @@ function TCF:AdvMobKilled(m)
       if drop then self:AdvLog("Loot: " .. (TCF.GearLink and TCF.GearLink(drop) or drop.name) .. " from " .. m.name) end
       if self.AdvFarmKill then self:AdvFarmKill(adv.tier, m, drop) end
     end
+    -- (2.0) a raid boss's first kill this week rolls for a piece of its loot (Raids.lua)
+    if t.raid and self.RaidWeeklyRoll then self:RaidWeeklyRoll(adv.tier, m) end
     -- cosmetics this boss gives on every kill until you have them (TCF.BOSS_COSMETICS)
     if self.AdvBossCosmetics then self:AdvBossCosmetics(m) end
     -- back effects some late final bosses unlock (BossEffects.lua: a short notice over the cat)
@@ -518,14 +522,20 @@ function TCF:AdvMobKilled(m)
       local coins = self:AdvClearCoins(adv.tier)
       self.db.zonesCleared = self.db.zonesCleared or {}   -- account-wide: the first cat to clear it gets the full bonus
       self.db.zonesCleared[t.key] = true
+      if t.step and self.RaidMarkCleared then self:RaidMarkCleared(adv.tier) end   -- (2.0) db.raidsCleared (Raids.lua)
       self:AddCoins(coins)
       -- clearing a raid zone in Adventure counts for the raid achievements (WoW: Forever has no raids yet)
       if t.raid then self.db.stats.raids = (self.db.stats.raids or 0) + 1 end
-      -- raids give a Raider's Hoard, dungeons a Dungeon Chest, open-world zones a Strongbox
+      -- raids give a Raider's Hoard, dungeons a Dungeon Chest, open-world zones a Strongbox. (2.0) A raid cut
+      -- into wings gives its Hoard for the last wing only (Raids.lua TCF.IsRaidLastZone)
       local dungeon = TCF.IsDungeonTier(t)
       if dungeon then adv.dungeonClock = 0 end
-      self:AwardChest(t.raid and "raid" or dungeon and "dungeon" or "strong", t.name .. " cleared")
-      self:AdvLog(string.format("|cff20ff20%s cleared for the first time.|r +%s TapCoins and a chest", t.name, TCF.Commas(coins)))
+      if t.raid and TCF.IsRaidLastZone and not TCF.IsRaidLastZone(t) then
+        self:AdvLog(string.format("|cff20ff20%s cleared for the first time.|r +%s TapCoins", t.name, TCF.Commas(coins)))
+      else
+        self:AwardChest(t.raid and "raid" or dungeon and "dungeon" or "strong", t.name .. " cleared")
+        self:AdvLog(string.format("|cff20ff20%s cleared for the first time.|r +%s TapCoins and a chest", t.name, TCF.Commas(coins)))
+      end
     elseif m.final and TCF.IsDungeonTier(t) and random() < min(1, max(0, ((adv.dungeonClock or 0) - ADV.DUNGEON_CHEST_MIN) / ADV.DUNGEON_CHEST_RAMP)) then
       -- finishing a dungeon again: a Dungeon Chest on the dungeon chest clock (instead of a Pouch roll)
       adv.dungeonClock = 0
@@ -534,6 +544,7 @@ function TCF:AdvMobKilled(m)
     else
       local lo, ramp = ADV.CHEST_MIN, ADV.CHEST_RAMP
       if t.raid then lo, ramp = ADV.RAID_CHEST_MIN, ADV.RAID_CHEST_RAMP end
+      if t.raid and TCF.RaidHoardClock then lo, ramp = TCF.RaidHoardClock(t) end   -- (2.0) 8 + 2 hours past Naxxramas
       if random() < min(1, max(0, ((adv.chestClock or 0) - lo) / ramp)) then
         adv.chestClock = 0
         if t.raid then

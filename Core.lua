@@ -1348,15 +1348,29 @@ end
 
 -- Adventure tier numbers of the raids a class's cat has reached (its current zone or any zone
 -- up to its best stage). all = every raid. A cat that hasn't reached one gets the first raid.
+-- (2.0) The raids past Naxxramas (Raids.lua) follow their own rules: a Raider's Hoard (all false) is an epic of the
+-- cat's current ladder tier once Tier 4 is open; "every raid" (all, a Legendary roll's raid epic) is the Classic
+-- raids, or the tier before the cat's current one from Tier 5 on (TCF:ChestRaidTierRule).
 function TCF:RaidTiers(class, all)
-  local cd = self.db.classData[class or self.db.class]
+  class = class or self.db.class
+  if not all and self.RaidHoardTiers then
+    local hoard = self:RaidHoardTiers(class)
+    if hoard and #hoard > 0 then return hoard end
+  end
+  local allowed, classic = {}, true
+  if all and self.ChestRaidTierRule then allowed, classic = self:ChestRaidTierRule(class) end
+  local cd = self.db.classData[class]
   local adv = cd and cd.adv
   local upTo = adv and max(floor((adv.best or 0) / 100), adv.tier or 0) or 0
   local list, first = {}, nil
   for ti, t in ipairs(TCF.TIERS or {}) do
     if t.raid and not t.advHidden then   -- (1.9.0) not a raid that isn't out yet (TCF.TierHidden)
-      first = first or ti
-      if all or ti <= upTo then list[#list + 1] = ti end
+      if t.step then
+        if all and allowed[ti] then list[#list + 1] = ti end
+      elseif classic or not all then
+        first = first or ti
+        if all or ti <= upTo then list[#list + 1] = ti end
+      end
     end
   end
   if #list == 0 and first then list[1] = first end
@@ -1439,7 +1453,9 @@ end
 function TCF:ChestGearPool(class, level, q)
   class = class or self.db.class
   level = min(60, max(1, floor(level or 1)))
-  local key = class .. ":" .. level
+  -- (2.0) at 60 the raid epics come from the tier before the cat's current one (Raids.lua TCF:ChestTierAllowed)
+  local step = self.RaidStepOpen and self:RaidStepOpen(class) or 0
+  local key = class .. ":" .. level .. ":" .. step
   if chestPoolsKey ~= key then chestPools, chestPoolsKey = {}, key end
   if chestPools[q] then return chestPools[q] end
   local out, seen = {}, {}
@@ -1458,7 +1474,8 @@ function TCF:ChestGearPool(class, level, q)
     local hi = level + CHEST_UP
     for b = floor(max(0, lo) / 5), floor(hi / 5) do scan(TCF.WORLD_POOL[b], lo, hi) end
     for ti, t in ipairs(TCF.TIERS or {}) do
-      if (not t.raid or level >= 55) and not t.advHidden then   -- (1.9.0) nothing from a tier that isn't out yet
+      if (not t.raid or level >= 55) and not t.advHidden   -- (1.9.0) nothing from a tier that isn't out yet
+        and (not t.raid or not self.ChestTierAllowed or self:ChestTierAllowed(ti, class)) then
         scan(TCF.TIER_POOL[ti], lo, hi)
         for _, list in pairs(TCF.BOSS_LOOT[ti] or {}) do scan(list, lo, hi) end
       end
@@ -1512,9 +1529,13 @@ end
 -- Epic boss loot from one raid that the class can use. own = only gear made for the class.
 local function raidEpics(self, ti, class, own)
   local out = {}
+  -- (2.0) past Naxxramas, smart loot (Raids.lua): the class's own armour type, and pieces it doesn't have yet
+  -- while any are left
+  local smart = TCF.TIERS[ti] and TCF.TIERS[ti].step and self.RaidLootEligible
   for _, list in pairs(TCF.BOSS_LOOT[ti] or {}) do
     for _, it in ipairs(list) do
-      if it.q == 4 and not it.crafted and (own and self:GearSuits(it, class) or not own and self:GearUsable(it, class)) then
+      if it.q == 4 and not it.crafted and (own and self:GearSuits(it, class) or not own and self:GearUsable(it, class))
+        and (not smart or self:RaidLootEligible(it, class)) then
         out[#out + 1] = it
       end
     end
@@ -1616,7 +1637,8 @@ function TCF:ChestGear(ch, rarity)
     for _ = 1, 6 do
       local ti = random(max(1, bestTier - 3), bestTier)
       local t = TCF.TIERS[ti]
-      local it = t and (not t.raid or level >= 55) and not t.advHidden and self:RollBossLoot(ti, random(#t.bosses))
+      local it = t and (not t.raid or level >= 55) and not t.advHidden and (not t.raid or self:ChestTierAllowed(ti, class))
+        and self:RollBossLoot(ti, random(#t.bosses))
       if it and it.q == q and (it.req or 0) <= level + CHEST_UP and (it.req or 0) >= level - CHEST_DOWN then gear = it; break end
     end
   end

@@ -1,0 +1,342 @@
+-- TapCatForever: the raids past Naxxramas (2.0), the rules. RaidData.lua (tools/make_raid_gear.py) has the
+-- data: the ladder (TCF.RAID_LADDER, Tier 4 to Tier 6.5), its zones (TCF.TIERS rows after Naxxramas, with
+-- .step, .raidKey, .wing), each boss's real loot, tier tokens and tier sets. notes/2.0/raids.md has the design.
+--
+--  * The gate: a tier's first zone opens when the tier before is cleared (Naxxramas for Tier 4), the same
+--    path rule as every Adventure zone. The item level of a tier is shown as a guide only.
+--  * Enemies: each tier's zones fight at its difficulty (Tier 4 80, +2 and +3 in turn); TCF.AdvMobBase grows
+--    raid enemies by 1.085 health and 1.065 damage a level past 60, so a tier is about x1.23 and x1.17.
+--  * First kills (every raid, Classic's too, from 2.0 on): only a raid's last boss gives a piece of gear, and
+--    clearing the raid gives a Raider's Hoard. Every other boss: a 20% chance of a Raider's Hoard, else 5
+--    Prize Tickets. (AdventureRewards.lua TCF.ADV_FIRST.raid.)
+--  * Weekly loot (every raid): each boss's first kill each realm week (TCF.QuestWeekKey) rolls 25%, plus 15%
+--    for each miss in a row, for a piece of its real loot. Smart loot: only pieces the cat's class wears (its
+--    own armour type) and doesn't have yet; a tier token gives the class's own tier set piece.
+--  * Raider's Hoard clock past Naxxramas: 8 hours of raid fighting, then a growing chance over 2 more (Classic
+--    raids keep 3 + 1). A Hoard is an epic from the cat's current tier.
+--  * Repeat kills in the new tiers: each piece 1 in 5,000.
+--  * Heroic Caches and Strongboxes at 60 give epics from the tier before the cat's current one.
+--  * New raid gear sells as if it were item level 92 at most (Gear.lua), so TapCoins stay in budget.
+local ADDON, TCF = ...
+local floor, min, max, random = math.floor, math.min, math.max, math.random
+
+TCF.RAID = {
+  WEEKLY_BASE = 0.25, WEEKLY_STEP = 0.15,       -- the weekly roll: 25%, +15% for each miss in a row
+  HOARD_MIN = 8 * 3600, HOARD_RAMP = 2 * 3600,  -- the Raider's Hoard clock in the new tiers
+  REPEAT = 1 / 5000,                            -- a piece's chance on a repeat kill in the new tiers
+  FIRST_HOARD = 0.20,                           -- a raid boss's first kill (not the last boss): Hoard chance
+  ARMOR_THROUGH = 0.30,                         -- raid enemies hit through this much of a cat's armour (class pass)
+  CLEAR_COINS = 1000, CLEAR_COINS_REPEAT = 250, -- a new raid zone's first clear (another class: 250)
+}
+local RAID = TCF.RAID
+local ARMOR_RANK = { cloth = 1, leather = 2, mail = 3, plate = 4 }
+
+---------------------------------------------------------------- the ladder
+-- a tier's ladder step: 0 for Classic zones (and nil tiers), 1 for Tier 4, ...
+function TCF.TierStep(t)
+  if type(t) == "number" then t = TCF.TIERS and TCF.TIERS[t] end
+  return type(t) == "table" and tonumber(t.step) or 0
+end
+
+-- the zones (tier numbers) of a ladder step, in order
+local stepZones
+function TCF.RaidStepZones(step)
+  if not stepZones then
+    stepZones = {}
+    for ti, t in ipairs(TCF.TIERS or {}) do
+      if t.step then stepZones[t.step] = stepZones[t.step] or {}; table.insert(stepZones[t.step], ti) end
+    end
+  end
+  return stepZones[step] or {}
+end
+
+-- a zone is its raid's last one (a raid cut into wings: the last wing)
+function TCF.IsRaidLastZone(t)
+  if type(t) == "number" then t = TCF.TIERS and TCF.TIERS[t] end
+  return type(t) == "table" and t.raid and (not t.wings or (t.wing or 1) >= t.wings) or false
+end
+
+-- the ladder step a class's cat has opened: 0 before Tier 4 (Naxxramas not cleared yet), else the highest
+-- step whose first zone it may enter (the zone before it on the path is cleared)
+function TCF:RaidStepOpen(class)
+  local cd = self.db and self.db.classData and self.db.classData[class or self.db.class]
+  local best = cd and cd.adv and tonumber(cd.adv.best) or 0
+  for step = #(TCF.RAID_LADDER or {}), 1, -1 do
+    local first = TCF.RaidStepZones(step)[1]
+    local prev = first and TCF.AdvPrevTier(first)
+    if prev and best >= TCF.AdvStageCode(prev, #TCF.TIERS[prev].bosses * 2) then return step end
+  end
+  return 0
+end
+
+-- the ladder row of a step
+function TCF.RaidLadderRow(step) return TCF.RAID_LADDER and TCF.RAID_LADDER[step] end
+
+---------------------------------------------------------------- smart loot
+-- A piece a raid can give this class: usable, Rare or Epic, not crafted or retired, armour of the class's own
+-- type (a cloak counts as no armour type), and not one the cat already has.
+function TCF:RaidLootEligible(it, class)
+  class = class or self.db.class
+  if type(it) ~= "table" or it.retired or it.crafted or it.placeholder or (it.q or 0) > 4 or (it.q or 0) < 3 then return false end
+  if not self:GearUsable(it, class) then return false end
+  local rule = TCF.CLASS_RULES[class]
+  if ARMOR_RANK[it.sub] and it.slot ~= "BACK" and ARMOR_RANK[it.sub] ~= rule.armor then return false end
+  if self:GearOwned(it.id, class) then return false end
+  return true
+end
+
+-- the tier set piece a token gives this class: of its class's sets (RaidData.lua keeps each class's fighting
+-- set, and both of a hybrid's), the one that gives the cat the most Power in that slot, of the pieces it
+-- doesn't have yet. nil when the token isn't for this class or it has them all.
+function TCF:RaidTokenPiece(tokenId, class)
+  class = class or self.db.class
+  local tok = TCF.RAID_TOKENS and TCF.RAID_TOKENS[tokenId]
+  if not tok then return nil end
+  local slot, group, step = tok[2], tok[3], tok[5]
+  local groups = TCF.RAID_TOKEN_GROUPS and TCF.RAID_TOKEN_GROUPS[group]
+  if not groups or not ("," .. groups .. ","):find("," .. class .. ",", 1, true) then return nil end
+  local bySlot = TCF.RAID_TOKEN_PIECES and TCF.RAID_TOKEN_PIECES[step] and TCF.RAID_TOKEN_PIECES[step][slot]
+  local ids = bySlot and bySlot[group] and bySlot[group][class]
+  local best, bestP
+  for _, id in ipairs(ids or {}) do
+    local it = TCF.GEAR[id]
+    if it and not self:GearOwned(id, class) and self:GearUsable(it, class) then
+      local p = self:CombatStats(class, it, self:GearTargetSlots(it, class)[1]).power
+      if not bestP or p > bestP then best, bestP = it, p end
+    end
+  end
+  return best
+end
+
+-- the pieces a raid boss can give this class now: { { item, weight }, ... } (smart loot, tokens resolved to
+-- the class's set piece). Weight: 4 for gear made for the class (TCF:GearSuits), else 1.
+function TCF:RaidBossLoot(tier, boss, class)
+  class = class or self.db.class
+  local out, seen = {}, {}
+  for _, it in ipairs(TCF.BOSS_LOOT[tier] and TCF.BOSS_LOOT[tier][boss] or {}) do
+    if not seen[it.id] and self:RaidLootEligible(it, class) then
+      seen[it.id] = true
+      out[#out + 1] = { it, self:GearSuits(it, class) and 4 or 1 }
+    end
+  end
+  for _, tid in ipairs(TCF.RAID_BOSS_TOKENS and TCF.RAID_BOSS_TOKENS[tier] and TCF.RAID_BOSS_TOKENS[tier][boss] or {}) do
+    local it = self:RaidTokenPiece(tid, class)
+    if it and not seen[it.id] then seen[it.id] = true; out[#out + 1] = { it, 4, tid } end
+  end
+  return out
+end
+
+local function weighted(list)
+  local total = 0
+  for _, e in ipairs(list) do total = total + e[2] end
+  if total <= 0 then return nil end
+  local r = random() * total
+  for _, e in ipairs(list) do
+    r = r - e[2]
+    if r <= 0 then return e[1], e[3] end
+  end
+  return list[#list][1], list[#list][3]
+end
+
+-- a piece for a first kill or the weekly roll: from the boss's smart loot (nil when nothing is left for the
+-- class). Returns the item and, when it came from a token, the token id.
+function TCF:RaidRollPiece(tier, boss, class)
+  return weighted(self:RaidBossLoot(tier, boss, class))
+end
+
+---------------------------------------------------------------- weekly loot
+-- this class's weekly loot state: { week = realm week key, rolled = { [stage code] = true }, misses = n }
+-- (new in 2.0, empty on old saves; the misses in a row carry over the reset)
+function TCF:RaidWeek(class)
+  local cd = self:CD(class)
+  if type(cd.raidWeek) ~= "table" then cd.raidWeek = {} end
+  local rw = cd.raidWeek
+  local wk = TCF.QuestWeekKey and TCF.QuestWeekKey() or 0
+  if rw.week ~= wk or type(rw.rolled) ~= "table" then rw.week, rw.rolled = wk, {} end
+  rw.misses = max(0, floor(tonumber(rw.misses) or 0))
+  return rw
+end
+
+-- the chance of the next weekly roll for this class
+function TCF:RaidWeeklyChance(class)
+  local rw = self:RaidWeek(class)
+  return min(1, RAID.WEEKLY_BASE + RAID.WEEKLY_STEP * rw.misses)
+end
+
+-- has this boss had its weekly roll this week?
+function TCF:RaidWeeklyRolled(tier, boss, class)
+  return self:RaidWeek(class).rolled[TCF.AdvStageCode(tier, boss * 2)] == true
+end
+
+-- Called on every raid boss kill (Adventure.lua TCF:AdvMobKilled). The boss's first kill this week rolls for a
+-- piece of its loot; a boss with nothing left for the class doesn't roll (and counts as no miss).
+-- Returns the item given, or nil.
+function TCF:RaidWeeklyRoll(tier, m)
+  local t = TCF.TIERS[tier]
+  if not (t and t.raid and m and m.boss) or t.advHidden then return nil end
+  local class = self.db.class
+  local rw = self:RaidWeek(class)
+  local key = TCF.AdvStageCode(tier, m.boss * 2)
+  if rw.rolled[key] then return nil end
+  rw.rolled[key] = true
+  local loot = self:RaidBossLoot(tier, m.boss, class)
+  if #loot == 0 then return nil end
+  local chance = min(1, RAID.WEEKLY_BASE + RAID.WEEKLY_STEP * rw.misses)
+  if random() < chance then
+    local it, tid = weighted(loot)
+    rw.misses = 0
+    local tok = tid and TCF.RAID_TOKENS[tid]
+    self:GrantGear(it, m.name .. " (weekly loot" .. (tok and (", " .. tok[1]) or "") .. ")")
+    self:AdvLog(string.format("|cff20ff20Weekly loot:|r %s from %s.", TCF.GearLink(it), m.name))
+    return it
+  end
+  rw.misses = rw.misses + 1
+  self:AdvLog(string.format("|cffaaaaaaNo weekly loot from %s this week. Next roll: %s.|r", m.name, TCF.AdvPct(min(1, RAID.WEEKLY_BASE + RAID.WEEKLY_STEP * rw.misses))))
+  return nil
+end
+
+---------------------------------------------------------------- Raider's Hoard and chests
+-- the chest clock for a raid zone: { minimum seconds, ramp seconds }
+function TCF.RaidHoardClock(t)
+  if TCF.TierStep(t) > 0 then return RAID.HOARD_MIN, RAID.HOARD_RAMP end
+  return TCF.ADV.RAID_CHEST_MIN, TCF.ADV.RAID_CHEST_RAMP
+end
+
+-- the raids (tier numbers) a Raider's Hoard rolls from for a class: its current ladder tier once Tier 4 is
+-- open; before that the Classic raids it has reached (Core.lua TCF:RaidTiers)
+function TCF:RaidHoardTiers(class)
+  local step = self:RaidStepOpen(class)
+  if step >= 1 then return TCF.RaidStepZones(step) end
+  return nil
+end
+
+-- the raids a Heroic Cache or Strongbox epic (and a Legendary roll's raid epic) may come from at 60: the tier
+-- before the cat's current one; Classic raids while the cat is in Tier 4 or before it. A set: { [tier] = true }
+-- for the new tiers allowed (Classic raids are always allowed when allowClassic is true).
+function TCF:ChestRaidTierRule(class)
+  local step = self:RaidStepOpen(class)
+  if step <= 1 then return {}, true end
+  local ok = {}
+  for _, ti in ipairs(TCF.RaidStepZones(step - 1)) do ok[ti] = true end
+  return ok, false
+end
+-- may a chest at 60 give loot from this tier?
+function TCF:ChestTierAllowed(ti, class)
+  local t = TCF.TIERS[ti]
+  if not t then return false end
+  local ok, classic = self:ChestRaidTierRule(class)
+  if t.step then return ok[ti] == true end
+  if t.raid then return classic end
+  return true
+end
+
+---------------------------------------------------------------- zone clear coins
+-- a new raid zone's first clear: 1,000 TapCoins for the account's first, 250 for another class (flat, not the
+-- growing zone bonus); db.raidsCleared (new in 2.0) records the zones the account has cleared
+function TCF:RaidClearCoins(tier)
+  local t = TCF.TIERS[tier]
+  local done = t and type(self.db.raidsCleared) == "table" and self.db.raidsCleared[t.key]
+  return done and RAID.CLEAR_COINS_REPEAT or RAID.CLEAR_COINS
+end
+function TCF:RaidMarkCleared(tier)
+  local t = TCF.TIERS[tier]
+  if not t then return end
+  if type(self.db.raidsCleared) ~= "table" then self.db.raidsCleared = {} end
+  self.db.raidsCleared[t.key] = true
+end
+
+---------------------------------------------------------------- repeat kills
+-- the farm table of a boss in the new tiers: every piece of its smart loot at 1 in 5,000 (tokens as the class's
+-- set piece), sorted by name. Classic bosses keep AdventureRewards.lua's table.
+do
+  local base = TCF.AdvFarmTable
+  function TCF:AdvFarmTable(tier, boss, class)
+    if TCF.TierStep(tier) == 0 then return base(self, tier, boss, class) end
+    class = class or self.db.class
+    local out, total = {}, 0
+    for _, e in ipairs(self:RaidBossLoot(tier, boss, class)) do
+      out[#out + 1] = { e[1], RAID.REPEAT }
+      total = total + RAID.REPEAT
+    end
+    table.sort(out, function(a, b) return a[1].name < b[1].name end)
+    return out, total
+  end
+end
+
+---------------------------------------------------------------- old saves
+-- (2.0) nothing to move: the new tiers come after Naxxramas, so stage codes keep their meaning; cd.raidWeek and
+-- db.raidsCleared start empty (TCF:RaidWeek, TCF:RaidClearCoins make them on first use)
+
+---------------------------------------------------------------- "how to get it" for tier set pieces
+-- the source lines of a tier set piece (AdventureSources.lua adds them to TCF:HowToGet): the bosses whose
+-- token becomes it
+function TCF:RaidSetPieceLines(it)
+  local out = {}
+  if type(it) ~= "table" or not it.setPiece then return out end
+  for tid, tok in pairs(TCF.RAID_TOKENS or {}) do
+    local bySlot = TCF.RAID_TOKEN_PIECES[tok[5]] and TCF.RAID_TOKEN_PIECES[tok[5]][tok[2]]
+    local found = false
+    for _, ids in pairs(bySlot and bySlot[tok[3]] or {}) do for _, id in ipairs(ids) do if id == it.id then found = true end end end
+    if found then
+      for ti, bosses in pairs(TCF.RAID_BOSS_TOKENS or {}) do
+        for bi, toks in pairs(bosses) do
+          for _, x in ipairs(toks) do
+            if x == tid then
+              local t = TCF.TIERS[ti]
+              out[#out + 1] = string.format("Adventure: %s in %s drops %s, which becomes this piece for your cat's class",
+                t.bosses[bi][1], t.name, tok[1])
+            end
+          end
+        end
+      end
+    end
+  end
+  table.sort(out)
+  return out
+end
+
+---------------------------------------------------------------- test tools
+local R = TCF.RegisterTestBoost
+if R then
+  -- the cat has cleared every zone before a step's first zone (step 1: Naxxramas), and stands at its start
+  local function openStep(self, step)
+    local first = TCF.RaidStepZones(step)[1]
+    local prev = first and TCF.AdvPrevTier(first)
+    if not prev then return false end
+    local adv = self:CD().adv
+    local code = TCF.AdvStageCode(prev, #TCF.TIERS[prev].bosses * 2)
+    if (adv.best or 0) < code then adv.best = code end
+    adv.tier, adv.stage = first, 1
+    if self.CD and self:CD().level < 60 then self:CD().level = 60 end
+    self.advRun = nil
+    return true
+  end
+  R("Raids", "raidst4", "Raids: open Tier 4", function(self) return openStep(self, 1) end)
+  R("Raids", "raidst5", "Raids: open Tier 5", function(self) return openStep(self, 2) end)
+  R("Raids", "raidst6", "Raids: open Tier 6", function(self) return openStep(self, 3) end)
+  R("Raids", "raidst65", "Raids: open Tier 6.5", function(self) return openStep(self, 4) end)
+  -- the best of the tier before the cat's current one, in the bag, then Equip best (to try a tier's wall)
+  R("Raids", "raidsgear", "Raids: gear of the tier before", function(self)
+    local class, step = self.db.class, self:RaidStepOpen()
+    local tiers = step >= 2 and TCF.RaidStepZones(step - 1) or {}
+    if step <= 1 then for ti, t in ipairs(TCF.TIERS) do if t.key == "naxx" then tiers = { ti } end end end
+    local bag = self:Bag(class)
+    for _, ti in ipairs(tiers) do
+      for _, list in pairs(TCF.BOSS_LOOT[ti] or {}) do
+        for _, it in ipairs(list) do if self:GearUsable(it, class) and it.q == 4 then bag[it.id] = max(bag[it.id] or 0, 2) end end
+      end
+    end
+    self:EquipBestGear(class)
+  end)
+  R("Raids", "raidsweek", "Raids: weekly rolls again", function(self) self:RaidWeek().rolled = {} end)
+  R("Raids", "raidsluck", "Raids: next weekly roll 100%", function(self) self:RaidWeek().misses = 5 end)
+  R("Raids", "raidshoard", "Raids: Raider's Hoard clock full", function(self)
+    self:CD().adv.chestClock = RAID.HOARD_MIN + RAID.HOARD_RAMP
+  end)
+  -- the weekly reset: every class's weekly rolls start over (their misses in a row stay)
+  TCF.RegisterTestWeekReset("raids", function(self)
+    for _, cd in pairs(self.db.classData or {}) do
+      if type(cd.raidWeek) == "table" then cd.raidWeek.rolled = {}; cd.raidWeek.week = nil end
+    end
+  end)
+end

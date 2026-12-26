@@ -80,6 +80,7 @@ CustomGear.lua
 CustomGearArt.lua
 Adventure.lua
 AdventureRewards.lua
+Raids.lua
 Expeditions.lua
 ClassAchievements.lua
 Professions.lua

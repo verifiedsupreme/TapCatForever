@@ -8,6 +8,7 @@ local ADDON, TCF = ...
 local function extraLines(self, it)
   local out = {}
   if not it then return out end
+  if it.setPiece and self.RaidSetPieceLines then return self:RaidSetPieceLines(it) end   -- (2.0) a tier set piece (Raids.lua)
   if it.q and not it.rarity then
     -- real gear: farming it from its Adventure boss
     local t = it.tier and it.tier > 0 and TCF.TIERS[it.tier]

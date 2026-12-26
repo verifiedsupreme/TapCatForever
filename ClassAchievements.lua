@@ -94,7 +94,8 @@ local function tierCounts()
   if counts then return counts end
   counts = { world = 0, dungeons = 0, raids = 0 }
   for _, t in ipairs(TCF.TIERS or {}) do
-    if t.advHidden then   -- (1.9.0) a tier that isn't out yet (TCF.TierHidden) isn't one to clear
+    if t.advHidden or t.step then   -- (1.9.0) a tier that isn't out yet (TCF.TierHidden) isn't one to clear; (2.0) nor
+      -- a raid past Naxxramas (Raids.lua): "every Adventure raid" stays the Classic ones, as earned before 2.0
     elseif t.raid then counts.raids = counts.raids + 1
     elseif TCF.IsDungeonTier and TCF.IsDungeonTier(t) then counts.dungeons = counts.dungeons + 1
     else counts.world = counts.world + 1 end
@@ -165,7 +166,7 @@ end
 local function clearedCounts(cd)
   local c = { world = 0, dungeons = 0, raids = 0 }
   for ti, t in ipairs(TCF.TIERS or {}) do
-    if not t.advHidden and cleared(cd, ti, t) then
+    if not t.advHidden and not t.step and cleared(cd, ti, t) then
       local kind = t.raid and "raids" or ((TCF.IsDungeonTier and TCF.IsDungeonTier(t)) and "dungeons" or "world")
       c[kind] = c[kind] + 1
     end

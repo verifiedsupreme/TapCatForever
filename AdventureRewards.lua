@@ -49,10 +49,13 @@ TCF.ADV_FIRST = {
             text = "a Rare or better piece of its loot, with a chance of an Adventurer's Strongbox" },
   late  = { pieces = 1, extraPiece = 0.5, chest = "dungeon", finalPieces = 2,
             text = "two pieces of its loot, or one piece and a Dungeon Chest" },
-  raid  = { pieces = 2, chest = "raid", chance = 0.2, finalPieces = 2, finalExtra = 0.5,
-            text = "two pieces of its loot, with a chance of a Raider's Hoard" },
+  -- (2.0) raids, Classic's too: only the raid's last boss gives gear on its first kill (one piece, and clearing
+  -- the raid adds a Raider's Hoard); every other boss a 20% chance of a Raider's Hoard, else 5 Prize Tickets.
+  -- The gear comes from each boss's weekly loot roll instead (Raids.lua). First kills taken before 2.0 stay taken.
+  raid  = { pieces = 0, chest = "raid", chance = 0.2, orChest = "pouch", finalPieces = 1,
+            text = "a 20% chance of a Raider's Hoard, or else 5 Prize Tickets" },
 }
-TCF.ADV_FIRST_FINAL_RAID_TEXT = "two or three pieces of its loot and a Raider's Hoard"
+TCF.ADV_FIRST_FINAL_RAID_TEXT = "a piece of its loot (clearing the raid adds a Raider's Hoard)"
 
 -- Repeat kills: chance per piece = min(ITEM_MAX, real drop chance x SCALE), at least ITEM_MIN;
 -- all pieces together at most TOTAL_MAX (the pieces above ITEM_MIN are scaled down evenly when a
@@ -120,6 +123,8 @@ function TCF:AdvFirstKillText(tier, final)
   local band = TCF.AdvBand(t)
   local R = TCF.ADV_FIRST[band]
   if final then
+    -- (2.0) a raid cut into wings: only its last wing's last boss is the raid's last boss
+    if band == "raid" and TCF.IsRaidLastZone and not TCF.IsRaidLastZone(t) then return R.text end
     if band == "raid" then return TCF.ADV_FIRST_FINAL_RAID_TEXT end
     if band == "late" then return "two pieces of its loot (the zone clear adds a Dungeon Chest)" end
     if band == "world" then return "a green piece of gear (the zone clear adds an Adventurer's Strongbox)" end
@@ -138,6 +143,7 @@ function TCF:AdvFirstKillReward(tier, m)
   local R = TCF.ADV_FIRST[band]
   local final = m.final
   local reason = m.name .. " (first kill)"
+  if band == "raid" then return self:AdvRaidFirstKill(tier, m, class, reason) end   -- (2.0)
   local nPieces, chest = R.pieces, nil
   if final then
     nPieces = R.finalPieces or 1
@@ -168,6 +174,29 @@ function TCF:AdvFirstKillReward(tier, m)
     -- (1.8.0) a "pouch" is 5 Prize Tickets now (FairePouches.lua)
     got[#got + 1] = self:AwardChestOrTickets(chest, reason, "firstkill")
   end
+  return table.concat(got, " and ")
+end
+
+-- (2.0) a raid boss's first kill (TCF.ADV_FIRST.raid): the raid's last boss gives one piece (smart loot, Raids.lua:
+-- what the class wears and doesn't have yet; a token becomes the class's tier set piece), every other boss a 20%
+-- chance of a Raider's Hoard, else 5 Prize Tickets. The raid clear's Hoard comes from TCF:AdvMobKilled.
+function TCF:AdvRaidFirstKill(tier, m, class, reason)
+  local t = self:AdvTier(tier)
+  local R = TCF.ADV_FIRST.raid
+  local got, items = {}, {}
+  if m.final and (not TCF.IsRaidLastZone or TCF.IsRaidLastZone(t)) then
+    local it = self.RaidRollPiece and self:RaidRollPiece(tier, m.boss, class)
+    if not it then it = rollPiece(self, tier, m, class) end
+    if it then
+      self:GrantGear(it, reason)
+      items[1] = it
+      got[1] = TCF.GearLink and TCF.GearLink(it) or it.name
+    end
+  else
+    local chest = random() < (R.chance or 0) and R.chest or R.orChest
+    got[1] = self:AwardChestOrTickets(chest, reason, "firstkill")
+  end
+  if self.CD and self:CD().adv.farm then self:AdvFarmKill(tier, m, nil, items) end
   return table.concat(got, " and ")
 end
 
@@ -391,8 +420,22 @@ function TCF:AdvZoneSummary(tier)
   if #left > 0 then
     lines[#lines + 1] = string.format("First kills left (%d of %d): %s.", #left, #t.bosses, table.concat(left, ", "))
     lines[#lines + 1] = "Each first kill gives " .. self:AdvFirstKillText(tier) .. "."
+    if t.raid and TCF.IsRaidLastZone and TCF.IsRaidLastZone(t) then
+      lines[#lines + 1] = string.format("%s, the last boss, gives %s.", t.bosses[#t.bosses][1], TCF.ADV_FIRST_FINAL_RAID_TEXT)
+    end
   else
     lines[#lines + 1] = "Every boss here is beaten: first-kill rewards are done."
+  end
+  -- (2.0) the weekly loot roll (Raids.lua) and, past Naxxramas, the tier's gear guide
+  if t.raid and self.RaidWeek then
+    local n = 0
+    for bi = 1, #t.bosses do if self:RaidWeeklyRolled(tier, bi) then n = n + 1 end end
+    lines[#lines + 1] = string.format("Weekly loot: each boss's first kill this week has a %s chance of a piece of its loot for your cat (%d of %d rolled this week).",
+      TCF.AdvPct(self:RaidWeeklyChance()), n, #t.bosses)
+  end
+  if t.step and t.ilvl then
+    local L = TCF.RaidLadderRow and TCF.RaidLadderRow(t.step)
+    lines[#lines + 1] = string.format("%s gear guide: item level %d (your cat: %d).", L and L.name or "Tier", t.ilvl, self:CombatStats().ilvl or 0)
   end
   local finalCode = TCF.AdvStageCode(tier, self:AdvStages(tier))
   local chestName = t.raid and "Raider's Hoard" or TCF.IsDungeonTier(t) and "Dungeon Chest" or "Adventurer's Strongbox"
@@ -433,6 +476,7 @@ function TCF:AdvChestChances(tier)
   local A = TCF.ADV
   local lo, ramp = A.CHEST_MIN, A.CHEST_RAMP
   if t.raid then lo, ramp = A.RAID_CHEST_MIN, A.RAID_CHEST_RAMP end
+  if t.raid and TCF.RaidHoardClock then lo, ramp = TCF.RaidHoardClock(t) end   -- (2.0) Raids.lua
   local c = min(1, max(0, ((adv.chestClock or 0) - lo) / ramp))
   local d
   if TCF.IsDungeonTier(t) then d = min(1, max(0, ((adv.dungeonClock or 0) - A.DUNGEON_CHEST_MIN) / A.DUNGEON_CHEST_RAMP)) end

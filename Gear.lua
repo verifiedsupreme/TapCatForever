@@ -567,10 +567,13 @@ end
 
 -- What one copy sells for, and in what: "coins" (TapCoins, found gear) or "gold" (Trade Gold,
 -- crafted gear: half its material value, so TapCoins stay scarce and crafting is no exploit)
+TCF.RAID_SALE_ILVL = 92
 function TCF:GearSellValue(it)
   if it.crafted then return max(1, floor(craftMatValue(it) * 0.5)), "gold" end
-  -- vendor-style value in TapCoins; deliberately small (1.9.0: doubled)
-  return 2 * max(1, floor(it.ilvl * (it.q <= 1 and 0.05 or it.q == 2 and 0.15 or it.q == 3 and 0.35 or it.q == 4 and 1.0 or 3) )), "coins"
+  -- vendor-style value in TapCoins; deliberately small (1.9.0: doubled). (2.0) Raid gear past Naxxramas sells as if
+  -- it were item level 92 at most (Naxxramas's price), so its higher item levels don't raise TapCoin income
+  local ilvl = it.raidStep and min(it.ilvl, TCF.RAID_SALE_ILVL) or it.ilvl
+  return 2 * max(1, floor(ilvl * (it.q <= 1 and 0.05 or it.q == 2 and 0.15 or it.q == 3 and 0.35 or it.q == 4 and 1.0 or 3) )), "coins"
 end
 
 -- "1,234 TapCoins" / "1,234 Trade Gold"
