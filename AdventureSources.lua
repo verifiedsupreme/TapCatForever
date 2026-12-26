@@ -45,6 +45,13 @@ local function firstKillLine(self, it)
   local t = it.tier and it.tier > 0 and TCF.TIERS[it.tier]
   local b = t and it.boss and it.boss > 0 and t.bosses[it.boss]
   if not b or not self.AdvFirstKillText or t.advHidden then return nil end
+  -- (2.0) a raid boss: its first kill gives gear only when it is the raid's last boss; every raid boss's first
+  -- kill of the week has a chance at its loot (Raids.lua)
+  if t.raid then
+    local final = it.boss == #t.bosses and (not TCF.IsRaidLastZone or TCF.IsRaidLastZone(t))
+    return string.format("The first time your cat beats %s it gives %s. After that, its first kill each week has a chance to drop this for your cat",
+      b[1], final and "a piece of its loot, picked from what your cat's class wears" or self:AdvFirstKillText(it.tier, it.boss == #t.bosses))
+  end
   return string.format("The first time your cat beats %s it gives %s, picked from what your cat's class can use",
     b[1], self:AdvFirstKillText(it.tier, it.boss == #t.bosses))
 end
@@ -53,6 +60,11 @@ do
   local how = TCF.HowToGet
   if how then
     function TCF:HowToGet(it)
+      -- (2.0) a tier set piece comes only from its token (Raids.lua), not from chests or the world
+      if type(it) == "table" and it.setPiece and self.RaidSetPieceLines then
+        local lines = self:RaidSetPieceLines(it)
+        if #lines > 0 then return lines end
+      end
       local out = how(self, it)
       if it and it.q and not it.rarity then
         for i, l in ipairs(out) do

@@ -439,7 +439,10 @@ function TCF:AdvZoneSummary(tier)
   end
   local finalCode = TCF.AdvStageCode(tier, self:AdvStages(tier))
   local chestName = t.raid and "Raider's Hoard" or TCF.IsDungeonTier(t) and "Dungeon Chest" or "Adventurer's Strongbox"
-  if not adv.cleared[finalCode] then
+  if not adv.cleared[finalCode] and t.raid and TCF.IsRaidLastZone and not TCF.IsRaidLastZone(t) then
+    -- (2.0) a raid's first wing: TapCoins only, the raid's Hoard comes with its last wing
+    lines[#lines + 1] = string.format("Zone clear (first time for this cat): %s TapCoins. The Raider's Hoard comes with the raid's last part.", TCF.Commas(self:AdvClearCoins(tier)))
+  elseif not adv.cleared[finalCode] then
     lines[#lines + 1] = string.format("Zone clear (first time for this cat): %s TapCoins and %s.", TCF.Commas(self:AdvClearCoins(tier)), TCF.WithArticle(chestName))
   else
     lines[#lines + 1] = "Zone cleared."
