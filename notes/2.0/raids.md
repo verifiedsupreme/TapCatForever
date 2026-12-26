@@ -15,7 +15,7 @@ with their animations are other chunks).
 | Adventure zones | 10, appended to `TCF.TIERS` after Naxxramas (tiers 29 to 38): Karazhan and Black Temple are cut into two wings (Karazhan: Lower Halls, 6 bosses; Karazhan: Upper Tower, 6; Black Temple: Outer Halls, 5; Black Temple: Summit, 4) |
 | Bosses | 45: the live journal's 44 (its two "Chess Event" rows are one boss) plus Nightbane, whom the journal moved to Return to Karazhan (his Burning Crusade loot is listed by hand in the tool). Three journal encounters are named for the boss they show: Servant's Quarters is Rokad the Ravager, Opera Hall The Big Bad Wolf, Chess Event Echo of Medivh |
 | Loot | 440 pieces (at most 11 a boss, a spread over armour types and weapons), real names, icons, slots, types and stat types; 54 tier tokens; 198 tier set pieces in 33 sets |
-| Files | `RaidData.lua` (108 KB, generated), `Raids.lua` (the rules), `tools/make_raid_gear.py` (the generator), `tools/raid_walls.py` (the walls) |
+| Files | `RaidData.lua` (109 KB, generated), `Raids.lua` (the rules), `tools/make_raid_gear.py` (the generator), `tools/raid_walls.py` (the walls), `tools/make_raid_backgrounds.py` (the 8 raid scenes), `tools/add_vector_items.py` (the 15 new shoulder drawings) |
 
 Boss and zone keys for the other chunks: zone keys `kara1`, `kara2`, `gruul`, `mag`, `ssc`, `tk`, `hyjal`, `bt1`,
 `bt2`, `swp`; raid keys `kara`, `gruul`, `mag`, `ssc`, `tk`, `hyjal`, `bt`, `swp` (`TCF.RAIDS`); boss names as in
@@ -272,7 +272,20 @@ cleared), gear of the tier before (its epics in the bag, then Equip best), weekl
 `test_class_pass.py` (the class pass, raid armour, Equip best for hybrids), `test_raid_walls.py` (the walls), plus
 the existing tests updated for the new first-kill rule and the class pass numbers.
 
-## 10. Not in this chunk
+## 10. What the existing pages show
+
+No new page, but the existing ones had to take the new zones:
+- Adventure page: each raid has its cartoon scene (the 2.0 plan's samples, `tools/make_raid_backgrounds.py`;
+  a raid's wings share it, the zone row's `bg` field); the "Next: ..." line says less when it would run into a
+  long zone name. Looked at in Karazhan, Magtheridon's Lair, Black Temple and Sunwell.
+- Zone tooltip: the first-kill rule, the raid's last boss, the weekly roll's chance and count, the tier's gear
+  guide, and a first wing's clear without a Hoard.
+- Compendium: each boss's tier set pieces are a list of their own ("Prince Malchezaar tokens"), and the zone
+  list scrolls with the mouse wheel ("Scroll for more zones"): 40 rows no longer fit in its 31.
+- The cat: 15 new shoulder icons have cartoon drawings (for the "icon armour" look; the outfit look is as
+  before). Raid wands have their real damage schools for the bolt's colour.
+
+## 11. Not in this chunk
 
 The raid view (Adventure > Raids), the 14 backgrounds, the new raid sets with their animations, Wrath of the Lich
 King, Stars, honing, Endless Assault, the armour formula's fix (before 2.1), What's new and patch notes.
