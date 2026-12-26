@@ -4,6 +4,10 @@
 # TCF:AwayAdd (auto fishing, the mine's diggers). It shows the first time the window opens after a login
 # of 5 minutes or more away (or after the window was closed 2 hours while playing), never on its own at
 # login, never twice for the same stretch. The old "While you were away" chat lines are gone.
+# (1.9.3) One small card: "Welcome back", how long you were away, a few merged lines (TCF:AwaySummary) and
+# one button, Collect, that claims what is safe to claim (expeditions home, the party's, the diggers' cart, a
+# companion's present, ripe garden plots) once and closes the card. The X claims nothing. A row that needs a
+# choice gets one grey line. No card when there is nothing worth saying.
 # Run on its own:  python3 tools/tests/test_welcome_back.py [seed]
 import os, sys
 
@@ -80,68 +84,82 @@ def check(seed, load_addon):
     ck(r.warrior, "the Warrior's helpers worked while away too")
     dTickets, dCoins = r.dTickets, r.dCoins
     ck(r.active == 2 and r.repSent == "westfall", "the Repeat trip went again at login, the other waits to be claimed (%d, %s)" % (r.active, r.repSent))
-    # 2. the window opens: the card, with its rows in order, plain words and numbers with commas
-    r = lua.execute(r'''
+    # 2. the window opens: the small card, a few merged lines in plain words with commas, one button
+    r = lua.execute(r"""
       local T = TapCatForever
       T:ToggleWindow()
-      T.window.awayWatch.scripts.OnShow(T.window.awayWatch)
+      -- the buttons the card makes: only the X and Collect, none on a line
+      local cf, btns = CreateFrame, 0
+      CreateFrame = function(kind, ...) if kind == "Button" then btns = btns + 1 end; return cf(kind, ...) end
+      local okShow, errShow = pcall(T.window.awayWatch.scripts.OnShow, T.window.awayWatch)
+      CreateFrame = cf
+      assert(okShow, errShow)
       local f = TapCatForeverWelcomeBack
-      local out = { shown = f and f:IsShown(), title = f and f.title:GetText(), sub = f and f.sub:GetText(), rows = {}, texts = {}, btns = {} }
-      for i, rf in ipairs(f and f.rows or {}) do
-        if rf:IsShown() then
-          out.rows[#out.rows + 1] = rf.name:GetText()
-          out.texts[#out.texts + 1] = rf.text:GetText()
-          out.btns[#out.btns + 1] = rf.btn:IsShown() and rf.btn:GetText() or "-"
-        end
+      local out = { shown = f and f:IsShown(), title = f and f.title:GetText(), sub = f and f.sub:GetText(), keys = {}, texts = {} }
+      for i, lf in ipairs(f and f.lines or {}) do
+        if lf:IsShown() then out.keys[#out.keys + 1] = lf.key; out.texts[#out.texts + 1] = lf.text:GetText() end
+        if lf.btn then btns = btns + 1 end
       end
+      out.btns = btns
+      out.rows = f.rows == nil
+      out.label = f.collect:GetText()
       out.veil = f and f.veil:IsShown()
       out.scale = f and f.cardScale
       out.away = T.db.away == nil
+      local a = f.stretch
+      out.fishRow = a.rows.autofish and T.AwayRowText(a.rows.autofish)
+      out.ticketRow = a.rows.tickets and T.AwayRowText(a.rows.tickets)
+      out.ready = T:ExpeditionsReady()
+      out.coins = T.db.coins
       return out
-    ''')
+    """)
     lst = lambda t: [t[k] for k in range(1, len(t) + 1)]
-    rows, texts, btns = lst(r.rows), lst(r.texts), lst(r.btns)
+    keys, texts = lst(r["keys"]), lst(r["texts"])
     ck(r.shown and r.title == "Welcome back" and r.veil, "the card shows over a dimmed window")
-    ck("8 hours" in r.sub, "says how long: %s" % r.sub)
-    ck(rows[0] == "Daily treat" and rows.index("Professions") < rows.index("Fishing") < rows.index("Expeditions"),
-       "rows in order: %r" % rows)
-    by = dict(zip(rows, texts))
-    ck("Trade Gold" in by["Professions"] and "Mage" in by["Professions"] and "Warrior" in by["Professions"], "every cat's Trade Gold: %s" % by["Professions"])
-    # (1.9.1, with auto fishing) one Fishing row for your cat's auto fishing and Pip
-    ck(by["Fishing"].startswith(("Your cat and Pip caught", "Pip caught", "Your cat caught")) and "fish" in by["Fishing"] and "Prize Tickets" in by["Fishing"], "fishing: %s" % by["Fishing"])
-    ck("Scout Elwynn Forest is home" in by["Expeditions"] and "Westfall Bounty Hunt came home" in by["Expeditions"] and "set out again" in by["Expeditions"],
-       "expeditions: %s" % by["Expeditions"])
-    ck(by.get("Ticket Jar", "New in your Ticket Jar: ").startswith("New in your Ticket Jar: "), "the Ticket Jar: %s" % by.get("Prize Tickets"))
-    # nothing counted twice: the fishing buddy's tickets and the Jar's TapCoins are in its own row only,
-    # and the two rows add up to what really went into the Jar
+    ck(r.sub == "You were away for 8 hours.", "says how long, short: %s" % r.sub)
+    ck(3 <= len(texts) <= 6, "a few lines: %r" % texts)
+    ck(keys[0] == "earned" and keys.index("expeditions") < keys.index("new"), "the most important first: %r" % keys)
+    by = dict(zip(keys, texts))
+    import re
+    plainLen = lambda t: len(re.sub(r"\|T.*?\|t|\|c[0-9a-fA-F]{8}|\|r", "", t))
+    ck(by["earned"].startswith("Your cats earned ") and "Trade Gold" in by["earned"] and " goods." in by["earned"] and plainLen(by["earned"]) < 70,
+       "every cat's Trade Gold and goods, merged: %s" % by["earned"])
+    ck(by["expeditions"] == "2 expeditions came home, and 1 set out again.", "expeditions in one line: %s" % by["expeditions"])
+    ck(by["autofish"].startswith(("Your cat and Pip caught", "Pip caught", "Your cat caught")) and "fish" in by["autofish"]
+       and "Trade Gold" not in by["autofish"] and "Prize Ticket" not in by["autofish"], "fishing, its gold and tickets said elsewhere: %s" % by["autofish"])
+    ck(by["daily"].startswith("Daily treat: +") and "TapCoins" in by["daily"] and "streak" in by["daily"], "the daily treat: %s" % by["daily"])
+    ck(r.btns == 2 and r.rows and r.label == "Collect", "one button, Collect (and the X): %d buttons, %s" % (r.btns, r.label))
+    # nothing counted twice: the rows add up to what really went into the Jar, and the card's one line says it all
+    import re
     def amount(text, word):
-        import re
         m = re.search(r"([\d,]+) " + word, re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", text or ""))
         return int(m.group(1).replace(",", "")) if m else 0
-    tk = amount(by["Fishing"], "Prize Ticket") + amount(by.get("Prize Tickets"), "Prize Ticket")
-    co = amount(by["Fishing"], "TapCoin") + amount(by.get("Prize Tickets"), "TapCoin")
+    tk = amount(r.fishRow, "Prize Ticket") + amount(r.ticketRow, "Prize Ticket")
+    co = amount(r.fishRow, "TapCoin") + amount(r.ticketRow, "TapCoin")
     ck(tk == dTickets and co == dCoins, "the Ticket Jar counted once: %d of %d tickets, %d of %d TapCoins (%s | %s)"
-       % (tk, dTickets, co, dCoins, by["Fishing"], by.get("Prize Tickets")))
-    ck(by["Daily treat"].startswith("+") and "TapCoins" in by["Daily treat"] and "streak" in by["Daily treat"], "the daily treat: %s" % by["Daily treat"])
-    ck(dict(zip(rows, btns))["Expeditions"] == "Claim", "Expeditions has a Claim button")
+       % (tk, dTickets, co, dCoins, r.fishRow, r.ticketRow))
+    ck(dTickets == 0 or amount(by.get("new"), "Prize Ticket") == dTickets, "the card's line says every ticket once: %s (%d)" % (by.get("new"), dTickets))
     for t in texts + [r.sub]:
-        ck("!" not in t and "—" not in t, "plain words: %s" % t)
-        import re
+        ck("!" not in t and "\u2014" not in t, "plain words: %s" % t)
         for num in re.findall(r"(?<![\d.])\d{4,}(?![\d.])", re.sub(r"\|c[0-9a-fA-F]{8}", "", t)):
             raise AssertionError("welcome back: a number without commas: %s in %s" % (num, t))
     ck(r.away, "the stretch is over once the window opened")
     ck(r.scale > 1, "a little bigger in the wide window")
-    # 3. never twice: close and open again
-    r = lua.execute(r'''
+    ck(r.ready == 1, "a party home to claim (%d)" % r.ready)
+    # 3. the X closes it and claims nothing; never twice: close and open again
+    r = lua.execute(r"""
       local T = TapCatForever
       local f = TapCatForeverWelcomeBack
-      f.done.scripts.OnClick(f.done)
+      local c0, r0 = T.db.coins, T:ExpeditionsReady()
+      f.close.scripts.OnClick(f.close)
       local closed = not f:IsShown()
+      local nothing = T.db.coins == c0 and T:ExpeditionsReady() == r0 and not T:AwayCollect()
       T.window:Hide(); T.window.awayWatch.scripts.OnHide(T.window.awayWatch)
       T.window:Show(); local again = T:AwayWindowOpened()
-      return { closed = closed, again = again, shown = f:IsShown() }
-    ''')
-    ck(r.closed and not r.again and not r.shown, "Close closes it, and it doesn't come back for the same stretch")
+      return { closed = closed, nothing = nothing, again = again, shown = f:IsShown() }
+    """)
+    ck(r.closed and r.nothing, "the X closes the card and claims nothing")
+    ck(not r.again and not r.shown, "it doesn't come back for the same stretch")
     # 4. a short stretch (a few minutes with the window closed) shows nothing and is forgotten;
     #    a /reload (a login seconds later) isn't due either
     r = lua.execute(r'''
@@ -167,16 +185,17 @@ def check(seed, load_addon):
       T.window:Show(); local shown = T:AwayWindowOpened()
       local f = TapCatForeverWelcomeBack
       local chests
-      for _, rf in ipairs(f.rows) do if rf:IsShown() and rf.name:GetText() == "Chests" then chests = rf.text:GetText() end end
+      for _, lf in ipairs(f.lines) do if lf:IsShown() and lf.key == "new" then chests = lf.text:GetText() end end
       if f:IsShown() then f:Hide() end
       return { shown = shown, chests = chests }
     ''')
     import re
     plain = re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", r.chests or "")
-    ck(r.shown and "2 Heroic Caches" in plain, "a long stretch in play shows its chests: %s" % plain)
-    # 6. one call feeds the card (auto fishing, the mine's diggers): rows add up, the window open says no,
-    #    the order sits between the built-in rows, the button opens its place
-    r = lua.execute(r'''
+    ck(r.shown and plain == "You got 2 Heroic Caches.", "a long stretch in play shows its chests: %s" % plain)
+    # 6. one call feeds the card (auto fishing, the mine's diggers): rows add up, the window open says no;
+    #    the card merges them into its lines; with nothing to claim its one button says OK; an empty row is
+    #    nothing worth saying, so no card
+    r = lua.execute(r"""
       local T = TapCatForever
       local refused = T:AwayAdd("autofish", { title = "Auto fishing" }, "Nothing.")
       T.window:Hide(); T.window.awayWatch.scripts.OnHide(T.window.awayWatch)
@@ -185,41 +204,65 @@ def check(seed, load_addon):
       local a2 = T:AwayAdd("autofish", nil, { { n = 300, one = "fish", many = "fish" } })
       T:AwayAdd("minediggers", { title = "Your diggers", icon = "Trade_Mining", open = "mine", lead = "Your diggers brought up " },
         { { n = 1, one = "Copper Ore", many = "Copper Ore" }, { n = 3, one = "Rough Stone", many = "Rough Stone" } })
+      local fishRow, digRow = T.AwayRowText(T.db.away.rows.autofish), T.AwayRowText(T.db.away.rows.minediggers)
       T.db.away.due = true
+      local cart, exs = T.db.mine, T.db.expeditions.active
+      T.db.mine = nil   -- (no goods in the cart and no party home: nothing for Collect)
+      T.db.expeditions.active = {}
       T.window:Show(); T:AwayWindowOpened()
       local f = TapCatForeverWelcomeBack
       local out = {}
-      for _, rf in ipairs(f.rows) do if rf:IsShown() then out[rf.name:GetText()] = rf.text:GetText() end end
-      local order = {}
-      for _, rf in ipairs(f.rows) do if rf:IsShown() then order[#order + 1] = rf.name:GetText() end end
-      -- the diggers' button opens the mine
-      local opened
-      local om = T.OpenMine
-      T.OpenMine = function() opened = true end
-      for _, rf in ipairs(f.rows) do if rf:IsShown() and rf.name:GetText() == "Your diggers" then rf.btn.scripts.OnClick(rf.btn) end end
-      T.OpenMine = om
-      return { refused = refused, a1 = a1, a2 = a2, fish = out["Auto fishing"], dig = out["Your diggers"], order = table.concat(order, "|"),
-               opened = opened, closed = not f:IsShown() }
-    ''')
+      for _, lf in ipairs(f.lines) do if lf:IsShown() then out[lf.key] = lf.text:GetText() end end
+      local label = f.collect:GetText()
+      f.collect.scripts.OnClick(f.collect)
+      local closed = not f:IsShown()
+      -- a row with nothing in it: no card
+      T.window:Hide(); T.window.awayWatch.scripts.OnHide(T.window.awayWatch)
+      T:AwayAdd("empty", { title = "Empty" }, {})
+      T.db.away.due = true
+      T.window:Show()
+      local emptyShown = T:AwayWindowOpened() or f:IsShown()
+      T.db.mine, T.db.expeditions.active = cart, exs
+      return { refused = refused, a1 = a1, a2 = a2, fishRow = fishRow, digRow = digRow, fish = out.autofish, earned = out.earned,
+               dig = out.minediggers, label = label, closed = closed, emptyShown = emptyShown }
+    """)
     ck(r.refused is False and r.a1 and r.a2, "AwayAdd: refused while the window is open, taken while it is closed")
-    ck(r.fish == "Your cat reeled in 1,500 fish and 2.5M Trade Gold." or r.fish.startswith("Your cat reeled in 1,500 fish and "), "amounts add up: %s" % r.fish)
-    ck(r.dig == "Your diggers brought up 1 Copper Ore and 3 Rough Stone.", "the diggers' row: %s" % r.dig)
-    ck(r.opened and r.closed, "a row's button closes the card and opens its place")
+    ck(r.fishRow.startswith("Your cat reeled in 1,500 fish and "), "amounts add up: %s" % r.fishRow)
+    ck(r.digRow == "Your diggers brought up 1 Copper Ore and 3 Rough Stone.", "the diggers' row: %s" % r.digRow)
+    ck(r.fish == "Your cat reeled in 1,500 fish." and r.earned.startswith("Your cat earned 2.5"), "the card merges the catch's gold into one line: %s | %s" % (r.fish, r.earned))
+    ck(r.dig == "Your diggers filled their cart with 4 goods.", "the diggers' line: %s" % r.dig)
+    ck(r.label == "OK" and r.closed, "nothing to claim: the one button says OK and closes the card (%s)" % r.label)
+    ck(not r.emptyShown, "nothing worth saying: no card")
     # 7. the compact window: fewer rows, its own size; notices from the login catch-up join the card
     r = lua.execute(r'''
       local T = TapCatForever
       T.window:Hide(); T.window.awayWatch.scripts.OnHide(T.window.awayWatch)
       T.window:SetCompact(true)
       for i = 1, 9 do T:AwayAdd("extra" .. i, { title = "Extra " .. i, order = 80 + i }, "Line " .. i .. ".") end
-      -- (1.9.1 review) a row with something to claim, last in order: it stays and a row that only tells goes instead
-      T:AwayAdd("extraclaim", { title = "Claim me", order = 99, open = "expeditions", button = "Claim" }, "A party is home.")
+      -- (1.9.1 review) a line about something Collect claims, last in order: it stays and a line that only tells goes instead
+      local took = 0
+      T.AWAY_COLLECT[#T.AWAY_COLLECT + 1] = { key = "extraclaim", can = function() return took == 0 end,
+        take = function() took = took + 1; return "the test's crate" end }
+      T:AwayAdd("extraclaim", { title = "Claim me", order = 99, open = "expeditions", button = "Claim" }, "A crate is ready.")
+      -- (1.9.3) what needs a choice is never claimed: one grey line says so
+      T:AwayAdd("crates", { title = "Crates", order = 70, wait = "Claim Foreman's crates wait at Gilly's." }, "Two crates came in.")
+      T:AwayAdd("choose", { title = "The test's choice", order = 71, button = "Claim" }, "Pick one.")
       T.db.away.due = true
       T.window:Show(); T:AwayWindowOpened()
       local f = TapCatForeverWelcomeBack
       local n, claimShown = 0, false
-      for _, rf in ipairs(f.rows) do if rf:IsShown() then n = n + 1; if rf.name:GetText() == "Claim me" then claimShown = true end end end
-      local out = { n = n, more = f.more:GetText(), scale = f.cardScale, claimShown = claimShown }
-      f:Hide(); T.window:SetCompact(false)
+      for _, lf in ipairs(f.lines) do if lf:IsShown() then n = n + 1; if lf.key == "extraclaim" then claimShown = true end end end
+      local C = T.WIN_COMPACT
+      local out = { n = n, scale = f.cardScale, claimShown = claimShown, wait = f.wait:GetText(), label = f.collect:GetText(),
+                    h = f.cardH * f.cardScale, room = C.H - 2 * T.AWAY_CARD_MARGIN, w = T.AWAY_CARD_W * f.cardScale, roomW = C.W - 2 * T.AWAY_CARD_MARGIN }
+      -- Collect: the safe thing once, the card closes, a second Collect does nothing
+      f.collect.scripts.OnClick(f.collect)
+      out.took1, out.closed = took, not f:IsShown()
+      out.again = T:AwayCollect()
+      f.collect.scripts.OnClick(f.collect)
+      out.took2 = took
+      table.remove(T.AWAY_COLLECT)
+      T.window:SetCompact(false)
       -- a notice during the login catch-up waits for the card when it is due
       T.window:Hide(); T.window.awayWatch.scripts.OnHide(T.window.awayWatch)
       T.db.awaySeen = time() - 3600
@@ -243,9 +286,11 @@ def check(seed, load_addon):
       out.matName = matName
       return out
     ''')
-    ck(r.n == 6 and r.more.startswith("More: ") and "/tcf log" not in r.more, "compact: 6 rows and a line for the rest (%d, %s)" % (r.n, r.more))
-    ck(r.scale == 1, "compact: its own size")
-    ck(r.claimShown and "Claim me" not in r.more, "compact: the row to claim stays on the card (%s)" % r.more)
+    ck(r.n == 5, "compact: 5 lines at most (%d)" % r.n)
+    ck(r.scale == 1 and r.h <= r.room and r.w <= r.roomW, "compact: its own size, and it fits (%.0f of %.0f high, %.0f of %.0f wide)" % (r.h, r.room, r.w, r.roomW))
+    ck(r.claimShown and r.label == "Collect", "compact: the line Collect claims stays on the card (%s)" % r.label)
+    ck(r.wait == "Claim Foreman's crates wait at Gilly's. The test's choice waits for you.", "what needs a choice: one grey line: %s" % r.wait)
+    ck(r.took1 == 1 and r.closed and not r.again and r.took2 == 1, "Collect claims it once and closes the card")
     ck(r.heldShown == 0 and r.news == "A weekly quest line for the test.", "a login notice waits for the card (%d, %s)" % (r.heldShown, r.news))
     ck(not r.goodsHasMat, "goods a row counts itself stay out of the Goods row (%s)" % r.matName)
     # 8. a brand-new player: no card; the test boosts are there
@@ -308,7 +353,74 @@ def check(seed, load_addon):
     ck("Weekly quest" not in r.news, "a chest's notice from the catch-up is left to the Chests row: %s" % r.news)
     ck(r.g > 0 and r.rowGold >= r.g and abs((r.mageRow + r.rowGold) - r.mageReal) <= max(1, r.mageReal * 1e-9),
        "Trade Gold another row reports stays out of Professions (%s + %s (%s of it the test's) vs %s)" % (r.mageRow, r.rowGold, r.g, r.mageReal))
-    # 10. a full card (8 tall rows) fits the window; the rows it can't show are named; a popup over the window
+    # 9b. Collect claims exactly what is safe, once: the party home, the party expedition, the diggers' cart, a
+    #     companion's present, ripe garden plots; one notice says it; a Repeat trip under way and a growing
+    #     plot are left; a second Collect does nothing
+    r = lua3.execute(r"""
+      local T = TapCatForever
+      local partyN, giftN, digN = 0, 0, 0
+      local keep = { T.GroupExpReady, T.GroupExpClaim, T.Companion, T.CompanionGiftProblem, T.ClaimCompanionGift, T.MineDigTake, T.ProfUnlocked, T.db.mine }
+      -- (stand-ins: a party expedition needs other players, a present a companion with hearts, the cart a mine)
+      T:AwayAdd("party", { title = "Party expedition", icon = "INV_Misc_GroupNeedMore", open = "partyexp", button = "Claim" }, "Your party expedition is back from Somewhere.")
+      T.GroupExpReady = function() return partyN == 0 end
+      T.GroupExpClaim = function() partyN = partyN + 1; return true end
+      T.Companion = function() return { key = "testcat", name = "Whiskers" } end
+      T.CompanionGiftProblem = function() if giftN > 0 then return "Whiskers already brought you a present today." end end
+      T.ClaimCompanionGift = function() giftN = giftN + 1; return true, "3 Prize Tickets" end
+      T:AwayAdd("minediggers", { title = "Your diggers", icon = "Trade_Mining", open = "mine", lead = "Your diggers brought up " }, { { n = 7, one = "Copper Ore", many = "Copper Ore" } })
+      T.db.mine = { dig = { haul = { copper = 7 } } }
+      T.MineDigTake = function(self)
+        digN = digN + 1
+        local n = 0
+        for k, v in pairs(self.db.mine.dig.haul) do n = n + v; self.db.mine.dig.haul[k] = nil end
+        return n, 1
+      end
+      local pu = T.ProfUnlocked
+      T.ProfUnlocked = function(self, p) if p == "herbalism" then return true end return pu(self, p) end
+      local g = T.GardenState(T)
+      local sd = T.SEEDS[1]
+      g.gl = 0; g.n = 3; g.plots = { { seed = sd[1], grown = sd[4] }, { seed = sd[1], grown = sd[4] }, { seed = sd[1], grown = 0 } }
+      local herbs0 = T:ProfState().mats[sd[1]] or 0
+      local st = T.db.expeditions
+      local out = { ready0 = T:ExpeditionsReady(), active0 = #st.active }
+      T:ToggleWindow(); T.window.awayWatch.scripts.OnShow(T.window.awayWatch)
+      local f = TapCatForeverWelcomeBack
+      out.shown = f:IsShown()
+      out.label = f.collect:GetText()
+      local lines = {}
+      for _, lf in ipairs(f.lines) do if lf:IsShown() then lines[#lines + 1] = lf.key .. ": " .. lf.text:GetText() end end
+      out.lines = table.concat(lines, " | ")
+      local s0 = #_shown
+      f.collect.scripts.OnClick(f.collect)
+      out.closed = not f:IsShown()
+      out.notices = #_shown - s0
+      out.notice = _shown[#_shown]
+      out.ready1, out.active1 = T:ExpeditionsReady(), #st.active
+      out.rep = st.active[1] and st.active[1].rep and st.active[1].finish > time()
+      out.partyN, out.giftN, out.digN = partyN, giftN, digN
+      out.plots = (g.plots[1] == nil and g.plots[2] == nil and g.plots[3] ~= nil) and true or false
+      out.herbs = (T:ProfState().mats[sd[1]] or 0) - herbs0
+      -- again: nothing more
+      out.again = T:AwayCollect()
+      out.partyN2, out.giftN2, out.digN2 = partyN, giftN, digN
+      T.GroupExpReady, T.GroupExpClaim, T.Companion, T.CompanionGiftProblem, T.ClaimCompanionGift, T.MineDigTake, T.ProfUnlocked, T.db.mine = unpack(keep, 1, 8)
+      T.window:Hide(); T.window.awayWatch.scripts.OnHide(T.window.awayWatch)
+      return out
+    """)
+    ck(r.shown and r.label == "Collect", "the card, with Collect (%s)" % r.label)
+    for want in ("expeditions: 3 expeditions came home, and 1 set out again.", "minediggers: Your diggers filled their cart with 7 goods.",
+                 "companion: Whiskers has a present for you.", "garden: 2 garden plots are ready to pick."):
+        ck(want in r.lines, "the card says %r: %s" % (want, r.lines))
+    ck(r.closed, "Collect closes the card")
+    ck(r.ready0 == 1 and r.ready1 == 0 and r.active0 == 2 and r.active1 == 1 and r.rep, "the party home is claimed, the Repeat trip under way stays (%d/%d, %d/%d)"
+       % (r.ready0, r.ready1, r.active0, r.active1))
+    ck(r.partyN == 1 and r.giftN == 1 and r.digN == 1 and r.plots and r.herbs > 0, "the party expedition, the present, the cart and the 2 ripe plots, once each (%d %d %d, %s, %d herbs)"
+       % (r.partyN, r.giftN, r.digN, r.plots, r.herbs))
+    ck(r.notices == 1 and r.notice.startswith("Collected an expedition, your party expedition, 7 goods from the diggers' cart, Whiskers' present and 2 garden plots"),
+       "one notice says it: %s (%d)" % (r.notice, r.notices))
+    ck("!" not in r.notice and "\u2014" not in r.notice, "plain words: %s" % r.notice)
+    ck(not r.again and r.partyN2 == 1 and r.giftN2 == 1 and r.digN2 == 1, "a second Collect claims nothing")
+    # 10. a full card (10 tall rows) fits the window with 6 lines at most; a popup over the window
     #     makes the card wait, and a What's new popup after it makes it step aside and come back
     r = lua3.execute(r"""
       local T = TapCatForever
@@ -322,9 +434,8 @@ def check(seed, load_addon):
       T.window:Show(); T:AwayWindowOpened()
       local f = TapCatForeverWelcomeBack
       local n = 0
-      for _, rf in ipairs(f.rows) do if rf:IsShown() then n = n + 1 end end
-      local out = { n = n, h = f.cardH * f.cardScale, room = (T.window.layoutH or 620) - 2 * T.AWAY_CARD_MARGIN, more = f.more:GetText(),
-                    scale = f.cardScale }
+      for _, lf in ipairs(f.lines) do if lf:IsShown() then n = n + 1 end end
+      local out = { n = n, h = f.cardH * f.cardScale, room = (T.window.layoutH or 620) - 2 * T.AWAY_CARD_MARGIN, scale = f.cardScale }
       f:Hide()
       -- the Discord invite is up: the card waits, then shows
       T.window:Hide(); T.window.awayWatch.scripts.OnHide(T.window.awayWatch)
@@ -356,8 +467,7 @@ def check(seed, load_addon):
       f:Hide()
       return out
     """)
-    ck(r.h <= r.room + 0.5, "a full card fits the window: %.0f of %.0f (scale %.2f, %d rows)" % (r.h, r.room, r.scale, r.n))
-    ck(r.more.startswith("More: ") and "Tall" in r.more, "the rows left off are named: %s" % r.more)
+    ck(r.n == 6 and r.h <= r.room + 0.5 and r.scale > 1, "a full card fits the window: %.0f of %.0f (scale %.2f, %d lines)" % (r.h, r.room, r.scale, r.n))
     ck(r.waited and r.stillWaits and r.after, "the card waits for the Discord invite")
     ck(r.aside and r.back, "the card steps aside for What's new and comes back")
     ck(r.kept and r.later, "a card that never showed is kept for the next opening")
@@ -414,7 +524,9 @@ def check(seed, load_addon):
     print("welcome back section (a login 8 hours later: nothing in chat or on screen, the card when the window opens with the daily treat, "
           "every cat's Trade Gold, the fishing buddy, expeditions home and a Repeat one sent again, the Ticket Jar; never twice; no card for a "
           "short stretch or a /reload; a long while with the window closed; AwayAdd for other parts; compact; login notices wait; nothing counted "
-          "twice; a full card fits; it waits for other popups; the heartbeat waits for the login): all checks passed")
+          "twice; a full card fits; it waits for other popups; the heartbeat waits for the login; 1.9.3: a few merged lines and one "
+          "button, Collect claims the safe things once, the X claims nothing, a grey line for what needs a choice, no card with "
+          "nothing to say): all checks passed")
 
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
