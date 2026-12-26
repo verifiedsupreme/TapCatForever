@@ -7,7 +7,7 @@ Magtheridon's Lair in Adventure (CosmeticSets.lua TCF:GrantRaidSet). Five pieces
             up their links
   cube      Manticron Cube: the cat holds up one of the cubes that bound him, its runes glowing, fel lightning
             crackling over it
-  aura      Manticron Circle (the showpiece): five Manticron cubes circle the cat, turning over as they fly and
+  aura      Manticron Circle (the showpiece): four Manticron cubes circle the cat, turning over as they fly and
             trailing fel sparks, in front of it on the near side and behind it on the far side, over a ring of
             green fel fire and rising embers
   python3 tools/sets/magtheridons_lair.py        -> Art/v/k_mag_*.tga, Art/mag_*.tga, Sets/MagtheridonsLair.lua
@@ -115,8 +115,10 @@ def chain_fire(rnd, k):
     return side + mirror(side, 128)
 
 # ================================================================ manticron cube (right paw)
-def cube(size, turn, glow=False):
-    """a Manticron cube seen from above and in front, turned by turn (0..1 of a quarter turn), drawn round (0, 0)"""
+def cube(size, turn, glow=False, pal=None):
+    """a Manticron cube seen from above and in front, turned by turn (0..1 of a quarter turn), drawn round (0, 0)
+    (pal: its three iron shades, darkest first; the flying cubes use lighter, fel-lit ones)"""
+    i1, i2, i3 = pal or (IRON, IRON2, IRON3)
     a = math.radians(turn * 90)
     r = size * 0.72
     top = []
@@ -131,10 +133,10 @@ def cube(size, turn, glow=False):
     for nb in ((front + 1) % 4, (front + 3) % 4):
         face = [top[front], top[nb], bot[nb], bot[front]]
         light = top[nb][0] < top[front][0]
-        s += P(pts_d(face, True), IRON2 if light else IRON, 2.6)
+        s += P(pts_d(face, True), i2 if light else i1, 2.6)
         cxf = sum(p[0] for p in face) / 4; cyf = sum(p[1] for p in face) / 4
         s += rune(cxf, cyf, size * 0.18, F2, max(1.0, size * 0.05))
-    s += P(pts_d(top, True), IRON3, 2.6)
+    s += P(pts_d(top, True), i3, 2.6)
     s += CI(sum(p[0] for p in top) / 4, sum(p[1] for p in top) / 4, size * 0.12, F3, 1.4)
     return s
 
@@ -162,7 +164,7 @@ def lightning(rnd, k):
 FC, FS = (128, 112), 3.0
 def flier(k):
     """an orbiting cube, turned to pose k of three, with its fel glow"""
-    s = blur(ids, CI(0, 0, 13, F2), 2.4, 0.7) + cube(16, k / 3.0)
+    s = blur(ids, CI(0, 0, 19, F2), 3.0, 0.95) + cube(21, k / 3.0, pal=("#5e6b52", "#7f8f6c", "#a8bc8a"))
     return at(s, FC[0], FC[1], FS)
 
 def fire_ring(rnd, k):
@@ -175,7 +177,8 @@ def fire_ring(rnd, k):
         s += fel_flame(x, y, h, 6, lean=rnd.uniform(-4, 4), ink=2.2)
     return s
 
-CUBE_ORBIT = dict(center=[256, 300], radius=[212, 44], period=10.0, dip=-6, depth=[0.6, 1.0], dim=0.5)
+# (review) four bigger, fel-lit cubes circle low round the cat (in front of its feet, behind its body)
+CUBE_ORBIT = dict(center=[256, 372], radius=[190, 36], period=10.0, dip=4, depth=[0.6, 1.0], dim=0.5)
 
 # ================================================================ data
 EMB = {"kind": "particles", "sprite": "a_ember", "blend": "ADD", "color": [0.6, 1.0, 0.3], "color2": [0.15, 0.6, 0.05]}
@@ -213,7 +216,7 @@ SET = {
              {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [0.3, 1.0, 0.2], "a": [0.25, 0.6], "speed": 1.4,
               "blend": "ADD", "flicker": True, "at": "behind"},
              {"kind": "flip", "keys": [K(A("aura"), "fr%d" % i) for i in (1, 2, 3)], "fps": 8, "at": "behind"},
-             dict({"kind": "orbit", "keys": [K(A("aura"), "cb1"), K(A("aura"), "cb2"), K(A("aura"), "cb3")], "fps": 6, "n": 5,
+             dict({"kind": "orbit", "keys": [K(A("aura"), "cb1"), K(A("aura"), "cb2"), K(A("aura"), "cb3")], "fps": 6, "n": 4,
                    "anchor": [256, 256], "scale": 0.62, "smallScale": 1.2, "bob": 5, "front": "front", "back": "behind",
                    "trail": {"sprite": "a_ember", "n": 3, "size": 18, "gap": 0.1, "lead": 1.6, "scatter": 4, "color": [0.45, 1.0, 0.25], "alpha": 1}},
                   **CUBE_ORBIT),

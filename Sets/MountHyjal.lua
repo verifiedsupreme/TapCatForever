@@ -31,7 +31,7 @@ TCF.AddCosmeticSet({
       boss = "Archimonde",
       word = "crown",
       anim = {
-        { kind = "pulse", key = "cos:hyjal_crown:wisp", a = { 0.1, 1 }, speed = 1.1, blend = "ADD" },
+        { kind = "pulse", key = "cos:hyjal_crown:wisp", a = { 0.1, 1 }, speed = 1.1, blend = "ADD", smallA = 0.45 },
         {
           kind = "glint",
           sprite = "a_spark",
@@ -126,6 +126,7 @@ TCF.AddCosmeticSet({
           speed = 0.8,
           blend = "ADD",
           at = "behind",
+          smallA = 0.3,
         },
         {
           kind = "flip",

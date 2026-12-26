@@ -37,7 +37,7 @@ TCF.AddCosmeticSet({
       boss = "Prince Malchezaar",
       word = "crown",
       anim = {
-        { kind = "pulse", key = "cos:kara_crown:glow", a = { 0.2, 1 }, speed = 1.6, blend = "ADD" },
+        { kind = "pulse", key = "cos:kara_crown:glow", a = { 0.2, 1 }, speed = 1.6, blend = "ADD", smallA = 0.45 },
         {
           kind = "glint",
           sprite = "a_spark",
@@ -60,7 +60,16 @@ TCF.AddCosmeticSet({
       icon = "INV_Shoulder_22",
       boss = "Chess Event",
       word = "shoulders",
-      anim = { { kind = "pulse", key = "cos:kara_shoulders:glow", a = { 0.25, 1 }, speed = 1.3, blend = "ADD" } },
+      anim = {
+        {
+          kind = "pulse",
+          key = "cos:kara_shoulders:glow",
+          a = { 0.25, 1 },
+          speed = 1.3,
+          blend = "ADD",
+          smallA = 0.45,
+        },
+      },
     },
     {
       id = "set_kara_cape",
@@ -101,7 +110,7 @@ TCF.AddCosmeticSet({
       boss = "Shade of Aran",
       word = "staff",
       anim = {
-        { kind = "pulse", key = "cos:kara_staff:glow", a = { 0.3, 1 }, speed = 1.9, blend = "ADD" },
+        { kind = "pulse", key = "cos:kara_staff:glow", a = { 0.3, 1 }, speed = 1.9, blend = "ADD", smallA = 0.45 },
         {
           kind = "flip",
           keys = { "cos:kara_staff:ws1", "cos:kara_staff:ws2", "cos:kara_staff:ws3" },
@@ -130,6 +139,7 @@ TCF.AddCosmeticSet({
           speed = 0.9,
           blend = "ADD",
           at = "behind",
+          smallA = 0.3,
         },
         {
           kind = "orbit",

@@ -30,7 +30,7 @@ TCF.AddCosmeticSet({
       boss = "Kil'jaeden",
       word = "crown",
       anim = {
-        { kind = "pulse", key = "cos:swp_crown:glow", a = { 0.3, 1 }, speed = 1.3, blend = "ADD" },
+        { kind = "pulse", key = "cos:swp_crown:glow", a = { 0.3, 1 }, speed = 1.3, blend = "ADD", smallA = 0.45 },
         {
           kind = "glint",
           sprite = "a_spark",
@@ -53,7 +53,16 @@ TCF.AddCosmeticSet({
       icon = "INV_Shoulder_22",
       boss = "M'uru",
       word = "shoulders",
-      anim = { { kind = "pulse", key = "cos:swp_shoulders:glow", a = { 0.2, 0.9 }, speed = 1.5, blend = "ADD" } },
+      anim = {
+        {
+          kind = "pulse",
+          key = "cos:swp_shoulders:glow",
+          a = { 0.2, 0.9 },
+          speed = 1.5,
+          blend = "ADD",
+          smallA = 0.45,
+        },
+      },
     },
     {
       id = "set_swp_halo",
@@ -65,7 +74,7 @@ TCF.AddCosmeticSet({
       boss = "M'uru",
       word = "halo",
       anim = {
-        { kind = "pulse", key = "cos:swp_halo:glow", a = { 0.15, 0.85 }, speed = 0.9, blend = "ADD" },
+        { kind = "pulse", key = "cos:swp_halo:glow", a = { 0.15, 0.85 }, speed = 0.9, blend = "ADD", smallA = 0.45 },
         {
           kind = "glint",
           sprite = "a_spark",
@@ -88,7 +97,7 @@ TCF.AddCosmeticSet({
       icon = "INV_Weapon_Shortblade_25",
       boss = "Brutallus",
       word = "bow",
-      anim = { { kind = "pulse", key = "cos:swp_bow:glow", a = { 0.3, 1 }, speed = 2, blend = "ADD" } },
+      anim = { { kind = "pulse", key = "cos:swp_bow:glow", a = { 0.3, 1 }, speed = 2, blend = "ADD", smallA = 0.45 } },
     },
     {
       id = "set_swp_aura",
@@ -110,8 +119,17 @@ TCF.AddCosmeticSet({
           speed = 1,
           blend = "ADD",
           at = "behind",
+          smallA = 0.3,
         },
-        { kind = "pulse", key = "cos:swp_aura:pool", a = { 0.5, 1 }, speed = 1.3, blend = "ADD", at = "behind" },
+        {
+          kind = "pulse",
+          key = "cos:swp_aura:pool",
+          a = { 0.5, 1 },
+          speed = 1.3,
+          blend = "ADD",
+          at = "behind",
+          smallA = 0.45,
+        },
         {
           kind = "orbit",
           keys = { "cos:swp_aura:dr1", "cos:swp_aura:dr2", "cos:swp_aura:dr3", "cos:swp_aura:dr2" },
@@ -135,10 +153,10 @@ TCF.AddCosmeticSet({
             color = { 0.6, 0.85, 1 },
             alpha = 1,
           },
-          center = { 256, 296 },
-          radius = { 146, 50 },
+          center = { 256, 384 },
+          radius = { 168, 34 },
           period = 7.5,
-          dip = 10,
+          dip = 6,
           depth = { 0.6, 1 },
           dim = 0.55,
         },

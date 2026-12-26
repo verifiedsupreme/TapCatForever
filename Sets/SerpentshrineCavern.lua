@@ -38,7 +38,7 @@ TCF.AddCosmeticSet({
       boss = "Lady Vashj",
       word = "crown",
       anim = {
-        { kind = "pulse", key = "cos:ssc_crown:glow", a = { 0.2, 0.9 }, speed = 1.2, blend = "ADD" },
+        { kind = "pulse", key = "cos:ssc_crown:glow", a = { 0.2, 0.9 }, speed = 1.2, blend = "ADD", smallA = 0.45 },
         {
           kind = "glint",
           sprite = "a_spark",
@@ -61,7 +61,9 @@ TCF.AddCosmeticSet({
       icon = "INV_Shoulder_29",
       boss = "Fathom-Lord Karathress",
       word = "shoulders",
-      anim = { { kind = "pulse", key = "cos:ssc_shoulders:glow", a = { 0.1, 0.6 }, speed = 1, blend = "ADD" } },
+      anim = {
+        { kind = "pulse", key = "cos:ssc_shoulders:glow", a = { 0.1, 0.6 }, speed = 1, blend = "ADD", smallA = 0.45 },
+      },
     },
     {
       id = "set_ssc_coils",
@@ -135,10 +137,10 @@ TCF.AddCosmeticSet({
             color = { 0.5, 0.8, 1 },
             alpha = 0.7,
           },
-          center = { 256, 300 },
-          radius = { 166, 50 },
+          center = { 256, 404 },
+          radius = { 170, 34 },
           period = 8,
-          dip = -8,
+          dip = 6,
           depth = { 0.62, 1 },
           dim = 0.55,
         },

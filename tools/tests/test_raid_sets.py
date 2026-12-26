@@ -10,7 +10,8 @@
 #   - the Compendium lists them with the source text ("Clear Karazhan in Adventure"), the Appearance tooltip too,
 #     the Item Sets tag and tooltip; never an Adventure drop, a chest, the shop or a real WoW reward
 #   - the grant: once per cat, the chat line, the notice and the reward box; another cat gets its own; the
-#     Adventure hook on a zone marked raidSet; kept set pieces survive an older version; test boosts
+#     Adventure hook on a zone marked raidSet; on the real raid data (when loaded) every raid's last wing names its
+#     set and a Warrior's first Karazhan clear gives it; kept set pieces survive an older version; test boosts
 import glob, os, struct
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
@@ -291,6 +292,45 @@ def check(seed, load_addon):
       T:InitOwned(nil)
       ck(T.db.owned[bt.items[1].id], "a kept raid set piece comes back")
       T:SetClass(mine)
+
+      -- 6b. on the real raid data (RaidData.lua, when it is loaded): each Burning Crusade raid's last zone names its
+      -- set, and a cat's first clear of it gives the set for real (the review found the hook never fired)
+      local marked = {}
+      for ti, t in ipairs(T.TIERS) do if t.raidSet then marked[t.raidSet] = ti end end
+      if next(marked) then
+        for _, def in ipairs(T.COSMETIC_SETS) do
+          if def.advRaid then
+            local ti = marked[def.advRaid]
+            ck(ti, "the raid data marks " .. def.advRaid .. "'s last zone")
+            if ti then ck(T.TIERS[ti].raidKey == def.advRaid and (T.TIERS[ti].wing or 1) == (T.TIERS[ti].wings or 1), def.advRaid .. ": the mark is on its last wing") end
+          end
+        end
+        for key, ti in pairs(marked) do ck(T:RaidSetFor(key), "the zone " .. T.TIERS[ti].key .. " names a set: " .. key) end
+        -- a Warrior clears Karazhan's Upper Tower for the first time
+        T:SetClass("WARRIOR")
+        local wcd = T:CD("WARRIOR"); wcd.level = 60; wcd.raidSets = nil
+        local kara2 = marked.kara
+        if kara2 then
+          local nst = T:AdvStages(kara2)
+          local wadv = wcd.adv
+          wadv.best = T.AdvStageCode(kara2, nst - 1)
+          wadv.tier, wadv.stage = kara2, nst
+          if wadv.cleared then wadv.cleared[T.AdvStageCode(kara2, nst)] = nil end
+          local realAward = T.AwardChest
+          T.AwardChest = function() end
+          local pack = T:AdvPack(kara2, nst)
+          local boss
+          for _, m in ipairs(pack) do if m.boss then boss = m end end
+          if T.dungeonRewardWin then T.dungeonRewardWin:Hide() end
+          local okk, e = pcall(T.AdvMobKilled, T, boss)
+          T.AwardChest = realAward
+          ck(okk, "Karazhan's last boss kill runs: " .. tostring(e))
+          ck(type(wcd.raidSets) == "table" and wcd.raidSets.kara, "a Warrior's first Karazhan clear gives the Karazhan set (classData.raidSets)")
+          ck(owned(kara) == #kara.items, "every Karazhan piece is owned: " .. owned(kara))
+          if T.dungeonRewardWin then T.dungeonRewardWin:Hide() end
+        end
+        T:SetClass(mine)
+      end
 
       -- 7. test boosts
       local was = T.db.ui.testMode

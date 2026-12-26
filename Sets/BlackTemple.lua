@@ -11,8 +11,8 @@ TCF.AddCosmeticSet({
     ["cos:bt_shoulders:glow"] = { "k_bt_shoulders_glow", 84, 266, 344, 56, 0.6719, 0.875, "anim" },
     ["cos:bt_wings:f"] = { "k_bt_wings_f", -48, -12, 608, 374, 0.5938, 0.7305, "back" },
     ["cos:bt_wings:veins"] = { "k_bt_wings_veins", -44, -8, 600, 274, 0.5859, 0.5352, "anim" },
-    ["cos:bt_wings:wb1"] = { "k_bt_wings_wb1", -44, 26, 600, 336, 0.5859, 0.6562, "anim" },
-    ["cos:bt_wings:wb2"] = { "k_bt_wings_wb2", -48, -12, 608, 374, 0.5938, 0.7305, "anim" },
+    ["cos:bt_wings:wb1"] = { "k_bt_wings_wb1", -46, 66, 604, 296, 0.5898, 0.5781, "anim" },
+    ["cos:bt_wings:wb2"] = { "k_bt_wings_wb2", -46, -2, 604, 364, 0.5898, 0.7109, "anim" },
     ["cos:bt_wings:wb3"] = { "k_bt_wings_wb3", -50, -48, 612, 410, 0.5977, 0.8008, "anim" },
     ["cos:bt_glaive:f"] = { "k_bt_glaive_f", 282, 188, 184, 340, 0.7188, 0.6641, "weapon" },
     ["cos:bt_glaive:fl1"] = { "k_bt_glaive_fl1", 328, 192, 112, 174, 0.875, 0.6797, "anim" },
@@ -37,7 +37,7 @@ TCF.AddCosmeticSet({
       icon = "Ability_Rogue_ShadowDance",
       boss = "Illidan Stormrage",
       word = "horns",
-      anim = { { kind = "pulse", key = "cos:bt_horns:glow", a = { 0.2, 1 }, speed = 1.3, blend = "ADD" } },
+      anim = { { kind = "pulse", key = "cos:bt_horns:glow", a = { 0.2, 1 }, speed = 1.3, blend = "ADD", smallA = 0.45 } },
     },
     {
       id = "set_bt_shoulders",
@@ -48,7 +48,9 @@ TCF.AddCosmeticSet({
       icon = "INV_Shoulder_29",
       boss = "The Illidari Council",
       word = "shoulders",
-      anim = { { kind = "pulse", key = "cos:bt_shoulders:glow", a = { 0.25, 1 }, speed = 1.9, blend = "ADD" } },
+      anim = {
+        { kind = "pulse", key = "cos:bt_shoulders:glow", a = { 0.25, 1 }, speed = 1.9, blend = "ADD", smallA = 0.45 },
+      },
     },
     {
       id = "set_bt_wings",
@@ -64,7 +66,7 @@ TCF.AddCosmeticSet({
         {
           kind = "flip",
           keys = { "cos:bt_wings:wb1", "cos:bt_wings:wb2", "cos:bt_wings:wb3", "cos:bt_wings:wb2" },
-          fps = 4,
+          fps = 5,
         },
         {
           kind = "particles",
@@ -128,8 +130,17 @@ TCF.AddCosmeticSet({
           blend = "ADD",
           flicker = true,
           at = "behind",
+          smallA = 0.3,
         },
-        { kind = "pulse", key = "cos:bt_aura:floor", a = { 0.5, 1 }, speed = 1.2, blend = "ADD", at = "behind" },
+        {
+          kind = "pulse",
+          key = "cos:bt_aura:floor",
+          a = { 0.5, 1 },
+          speed = 1.2,
+          blend = "ADD",
+          at = "behind",
+          smallA = 0.45,
+        },
         { kind = "flip", keys = { "cos:bt_aura:fr1", "cos:bt_aura:fr2", "cos:bt_aura:fr3" }, fps = 9, at = "front" },
         {
           kind = "particles",

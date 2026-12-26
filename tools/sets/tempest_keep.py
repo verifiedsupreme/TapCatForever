@@ -169,7 +169,8 @@ def burst():
     s += CI(0, 0, 6, F4, 0)
     return at(s, 128, 112, 3.0)
 
-PHX_ORBIT = dict(center=[244, 268], radius=[144, 54], period=7.0, dip=10, depth=[0.6, 1.0], dim=0.55)
+# (review) Al'ar flies low round the cat, in front of its feet and behind its body, never across its face or belly
+PHX_ORBIT = dict(center=[256, 380], radius=[164, 34], period=7.0, dip=6, depth=[0.6, 1.0], dim=0.55)
 SPHERE_ORBIT = dict(center=[256, 70], radius=[150, 22], period=4.5, depth=[0.65, 1.0], dim=0.6)
 
 # ================================================================ data
@@ -215,7 +216,7 @@ SET = {
              {"kind": "pulse", "sprite": "a_catglow", "rect": [0, 0, 512, 512], "color": [1.0, 0.72, 0.2], "a": [0.4, 0.8], "speed": 1.2,
               "blend": "ADD", "at": "behind"},
              dict({"kind": "orbit", "keys": [K(A("aura"), "px1"), K(A("aura"), "px2"), K(A("aura"), "px3"), K(A("aura"), "px2")], "fps": 8, "n": 1,
-                   "anchor": [256, 256], "scale": 0.74, "smallScale": 1.0, "bob": 8, "front": "front", "back": "behind",
+                   "anchor": [256, 256], "scale": 0.62, "smallScale": 1.0, "bob": 8, "front": "front", "back": "behind",
                    "puff": K(A("aura"), "burst"), "puffGap": [2.5, 5.0],
                    "trail": {"sprite": "a_ember", "n": 7, "size": 26, "gap": 0.07, "lead": 2.5, "scatter": 6, "color": [1.0, 0.65, 0.2], "alpha": 1}},
                   **PHX_ORBIT),

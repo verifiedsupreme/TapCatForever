@@ -36,7 +36,7 @@ TCF.AddCosmeticSet({
       boss = "Kael'thas Sunstrider",
       word = "crown",
       anim = {
-        { kind = "pulse", key = "cos:tk_crown:glow", a = { 0.25, 1 }, speed = 1.4, blend = "ADD" },
+        { kind = "pulse", key = "cos:tk_crown:glow", a = { 0.25, 1 }, speed = 1.4, blend = "ADD", smallA = 0.45 },
         {
           kind = "orbit",
           keys = { "cos:tk_crown:vs1", "cos:tk_crown:vs2", "cos:tk_crown:vs3" },
@@ -75,7 +75,16 @@ TCF.AddCosmeticSet({
       icon = "INV_Shoulder_22",
       boss = "High Astromancer Solarian",
       word = "shoulders",
-      anim = { { kind = "pulse", key = "cos:tk_shoulders:glow", a = { 0.15, 0.85 }, speed = 1.6, blend = "ADD" } },
+      anim = {
+        {
+          kind = "pulse",
+          key = "cos:tk_shoulders:glow",
+          a = { 0.15, 0.85 },
+          speed = 1.6,
+          blend = "ADD",
+          smallA = 0.45,
+        },
+      },
     },
     {
       id = "set_tk_wings",
@@ -141,6 +150,7 @@ TCF.AddCosmeticSet({
           speed = 1.2,
           blend = "ADD",
           at = "behind",
+          smallA = 0.3,
         },
         {
           kind = "orbit",
@@ -148,7 +158,7 @@ TCF.AddCosmeticSet({
           fps = 8,
           n = 1,
           anchor = { 256, 256 },
-          scale = 0.74,
+          scale = 0.62,
           smallScale = 1,
           bob = 8,
           front = "front",
@@ -165,10 +175,10 @@ TCF.AddCosmeticSet({
             color = { 1, 0.65, 0.2 },
             alpha = 1,
           },
-          center = { 244, 268 },
-          radius = { 144, 54 },
+          center = { 256, 380 },
+          radius = { 164, 34 },
           period = 7,
-          dip = 10,
+          dip = 6,
           depth = { 0.6, 1 },
           dim = 0.55,
         },

@@ -164,7 +164,8 @@ def sunwell_pool():
     s += '<ellipse cx="128" cy="214" rx="92" ry="11" fill="none" stroke="%s" stroke-width="2.4" opacity=".9"/>' % H3
     return s
 
-DRG_ORBIT = dict(center=[256, 296], radius=[146, 50], period=7.5, dip=10, depth=[0.6, 1.0], dim=0.55)
+# (review) Kalecgos flies low round the cat, in front of its feet and behind its body, never across its face or belly
+DRG_ORBIT = dict(center=[256, 384], radius=[168, 34], period=7.5, dip=6, depth=[0.6, 1.0], dim=0.55)
 
 # ================================================================ data
 SET = {

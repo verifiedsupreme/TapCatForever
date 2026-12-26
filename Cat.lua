@@ -338,9 +338,11 @@ function Cat:ApplyAppearance(look)
     t:SetVertexColor(fx.c1[1], fx.c1[2], fx.c1[3])
     t:SetRotation(0)
     -- start centred and opaque: a previous 'float' effect may have left it offset or faded
-    t:ClearAllPoints(); t:SetPoint("CENTER", self.frame, "CENTER", 0, 0); t:SetAlpha(1)
+    -- (2.0) a raid set's aura glows at half strength on a small cat (under 90 px), so it isn't a blob of glow
+    local dim = (fx.raidSet and (self.size or 90) < 90) and 0.5 or 1
+    t:ClearAllPoints(); t:SetPoint("CENTER", self.frame, "CENTER", 0, 0); t:SetAlpha(dim)
     t:Show()
-    self.fx = { tex = t, anim = fx.fxAnim, item = fx }
+    self.fx = { tex = t, anim = fx.fxAnim, item = fx, dim = dim }
   end
   -- (1.9.1) the place showing this cat makes room for what the look draws (Cat:DrawnBox, CatVector.lua)
   if self.onLook then self:onLook() end
@@ -447,16 +449,16 @@ function Cat:OnUpdate(elapsed)
   -- effects
   local fx = self.fx
   if fx then
-    local tex, a = fx.tex, fx.anim
-    if a == "pulse" then tex:SetAlpha(0.55 + 0.3 * sin(t * 2.2))
-    elseif a == "spin" then tex:SetRotation(t * 0.35); tex:SetAlpha(0.85)
-    elseif a == "spinslow" then tex:SetRotation(t * 0.15); tex:SetAlpha(0.8 + 0.15 * sin(t * 1.3))
-    elseif a == "flicker" then tex:SetAlpha(0.6 + 0.25 * sin(t * 9) * sin(t * 3.7))
-    elseif a == "twinkle" then tex:SetAlpha(0.55 + 0.4 * sin(t * 3.1)); tex:SetRotation(sin(t * 0.5) * 0.15)
+    local tex, a, d = fx.tex, fx.anim, fx.dim or 1
+    if a == "pulse" then tex:SetAlpha(d * (0.55 + 0.3 * sin(t * 2.2)))
+    elseif a == "spin" then tex:SetRotation(t * 0.35); tex:SetAlpha(d * 0.85)
+    elseif a == "spinslow" then tex:SetRotation(t * 0.15); tex:SetAlpha(d * (0.8 + 0.15 * sin(t * 1.3)))
+    elseif a == "flicker" then tex:SetAlpha(d * (0.6 + 0.25 * sin(t * 9) * sin(t * 3.7)))
+    elseif a == "twinkle" then tex:SetAlpha(d * (0.55 + 0.4 * sin(t * 3.1))); tex:SetRotation(sin(t * 0.5) * 0.15)
     elseif a == "float" then
       -- gentle bob, scaled to the cat (a sawtooth here used to snap back every 2s)
       tex:ClearAllPoints(); tex:SetPoint("CENTER", self.frame, "CENTER", 0, sin(t * 1.6) * self.size * 0.03)
-      tex:SetAlpha(0.75 + 0.2 * sin(t * 2))
+      tex:SetAlpha(d * (0.75 + 0.2 * sin(t * 2)))
     end
     if fx.item.rainbow then tex:SetVertexColor(hsv((t * 0.12) % 1)) end
   end

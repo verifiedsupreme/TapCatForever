@@ -33,7 +33,9 @@ TCF.AddCosmeticSet({
       icon = "INV_Helmet_58",
       boss = "Gruul the Dragonkiller",
       word = "crown",
-      anim = { { kind = "pulse", key = "cos:gruul_crown:eyes", a = { 0.15, 1 }, speed = 1.4, blend = "ADD" } },
+      anim = {
+        { kind = "pulse", key = "cos:gruul_crown:eyes", a = { 0.15, 1 }, speed = 1.4, blend = "ADD", smallA = 0.45 },
+      },
     },
     {
       id = "set_gruul_shoulders",
@@ -44,7 +46,16 @@ TCF.AddCosmeticSet({
       icon = "INV_Shoulder_29",
       boss = "High King Maulgar",
       word = "shoulders",
-      anim = { { kind = "pulse", key = "cos:gruul_shoulders:glow", a = { 0.2, 1 }, speed = 1.7, blend = "ADD" } },
+      anim = {
+        {
+          kind = "pulse",
+          key = "cos:gruul_shoulders:glow",
+          a = { 0.2, 1 },
+          speed = 1.7,
+          blend = "ADD",
+          smallA = 0.45,
+        },
+      },
     },
     {
       id = "set_gruul_cape",
@@ -55,7 +66,9 @@ TCF.AddCosmeticSet({
       icon = "INV_Misc_Cape_18",
       boss = "High King Maulgar",
       word = "mantle",
-      anim = { { kind = "pulse", key = "cos:gruul_cape:glow", a = { 0.1, 0.7 }, speed = 1.1, blend = "ADD" } },
+      anim = {
+        { kind = "pulse", key = "cos:gruul_cape:glow", a = { 0.1, 0.7 }, speed = 1.1, blend = "ADD", smallA = 0.45 },
+      },
     },
     {
       id = "set_gruul_fist",
@@ -87,7 +100,15 @@ TCF.AddCosmeticSet({
       fx = { layer = "back", anim = "pulse" },
       anim = {
         { kind = "pulse", key = "cos:gruul_aura:ground", a = { 1, 1 }, speed = 1, at = "behind" },
-        { kind = "pulse", key = "cos:gruul_aura:hot", a = { 0.1, 0.9 }, speed = 1.8, blend = "ADD", at = "behind" },
+        {
+          kind = "pulse",
+          key = "cos:gruul_aura:hot",
+          a = { 0.1, 0.9 },
+          speed = 1.8,
+          blend = "ADD",
+          at = "behind",
+          smallA = 0.45,
+        },
         {
           kind = "flip",
           keys = { "cos:gruul_aura:sp1", "cos:gruul_aura:sp2", "cos:gruul_aura:sp3" },

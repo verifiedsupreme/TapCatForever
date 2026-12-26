@@ -136,7 +136,8 @@ def wings(lift):
     w = wing(lift)
     return w + mirror(w, 128)
 
-def wing_frame(rnd, k): return wings((0.0, 0.5, 1.0)[k])
+# (review) a deeper beat (down past the rest pose, then fully up) so it reads at a glance
+def wing_frame(rnd, k): return wings((-0.5, 0.35, 1.0)[k])
 
 def wing_veins(lift=0.5):
     W, tips = wing_pts(lift)
@@ -213,7 +214,7 @@ SET = {
          "svg": wings(0.5), "layers": dict(veins=wing_veins(), **frames(3, wing_frame, seed=2701, name="wb")),
          "anim": [
              {"kind": "swap", "key": K(A("wings"), "wb2")},
-             {"kind": "flip", "keys": [K(A("wings"), "wb1"), K(A("wings"), "wb2"), K(A("wings"), "wb3"), K(A("wings"), "wb2")], "fps": 4},
+             {"kind": "flip", "keys": [K(A("wings"), "wb1"), K(A("wings"), "wb2"), K(A("wings"), "wb3"), K(A("wings"), "wb2")], "fps": 5},
              dict(EMB, n=5, box=cbox(8, 20, 248, 150), vx=[-10, 10], vy=[-50, -25], life=[1.0, 1.8], size=[8, 14], sway=6, at="behind"),
          ]},
         {"id": "set_bt_glaive", "slot": "main", "kind": "weapon", "art": A("glaive"), "name": "Warglaive of Azzinoth", "rarity": 5,

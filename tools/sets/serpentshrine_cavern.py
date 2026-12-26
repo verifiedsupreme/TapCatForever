@@ -212,7 +212,8 @@ def ripples(rnd, k):
 def pool():
     return blur(ids, '<ellipse cx="128" cy="212" rx="102" ry="13" fill="%s"/>' % SEA, 3.5, 0.55)
 
-LURK_ORBIT = dict(center=[256, 300], radius=[166, 50], period=8.0, dip=-8, depth=[0.62, 1.0], dim=0.55)
+# (review) the Lurker swims round the pool at the cat's feet: its near half passes in front of the feet, not the belly
+LURK_ORBIT = dict(center=[256, 404], radius=[170, 34], period=8.0, dip=6, depth=[0.62, 1.0], dim=0.55)
 
 # ================================================================ data
 SET = {

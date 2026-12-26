@@ -86,6 +86,13 @@ def build(SET, out=None, work=None):
     assert not (SET.get("realRaid") and (SET.get("zone") or SET.get("foreverDungeon"))), "a realRaid set has no zone or foreverDungeon"
     assert not (SET.get("advRaid") and (SET.get("zone") or SET.get("foreverDungeon") or SET.get("realRaid"))), "an advRaid set has no zone, foreverDungeon or realRaid"
     assert not SET.get("advRaid") or SET.get("raidName"), "an advRaid set names its raid (raidName)"
+    # (2.0 review) a raid set's glows (additive pulses) show at smallA of their strength on small cats (under 90 px,
+    # CatAnim.lua), so a compact window's cat isn't a blob of glow
+    if SET.get("advRaid"):
+        for p in SET["pieces"]:
+            for L in p.get("anim", []):
+                if L.get("kind") == "pulse" and L.get("blend") == "ADD":
+                    L.setdefault("smallA", 0.3 if L.get("sprite") == "a_catglow" else 0.45)
     art_dir = os.path.join(out, "v") if out else os.path.join(ROOT, "Art", "v")
     pix_dir = out if out else os.path.join(ROOT, "Art")
     lua_dir = out if out else os.path.join(ROOT, "Sets")
