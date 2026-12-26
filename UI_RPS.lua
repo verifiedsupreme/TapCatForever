@@ -108,6 +108,12 @@ end
 function Scene:ShowRPSParts(on)
   if not self.picks then return end
   self.rpsInfo:SetShown(on); self.rpsInfo2:SetShown(on)
+  -- (1.9.2) the corner notes are 34% of the arena wide (two lines under the bet), but here they stop short of
+  -- the three picks (108 px each, 8 apart, centred), so no line runs under Rock or Scissors
+  local cw = self.cw or 870
+  local full = max(160, cw * 0.34)
+  local w = on and min(full, max(120, floor(cw / 2 - 1.5 * 108 - 8 - 18))) or full
+  self.note:SetWidth(w); self.note2:SetWidth(w)
   if not on then
     self.bestBtn:Hide()
     for _, b in pairs(self.picks) do b:Hide() end
