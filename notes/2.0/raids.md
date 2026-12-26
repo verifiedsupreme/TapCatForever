@@ -298,8 +298,8 @@ section 3). Full pool, best of seeds 1 and 2 (`test_raid_walls`), then half the 
 | Druid | 14.2 | 4.5 | 6.4 | 2.7 | 8.9 | 6.5 | 7.1 | 3.3 |
 
 - Spread with the full pool: Tier 5 1.4x, Tier 6 1.5x, Tier 6.5 1.4x (the critique's exit rule is 2.5x or less;
-  before: 3.4x, 3.2x, 6.9x). Tier 4 is 3.2x: the Druid is the slowest class into Karazhan with Naxxramas gear
-  (12 to 14 minutes, the lowest Power of the nine at Naxxramas, 5,841), Shaman the fastest (4.5). It clears every
+  before: 3.4x, 3.2x, 6.9x). Tier 4 is 2.4x to 3.2x (seed 3517: Druid 10.9 minutes, seed 11 above: 14.2): the
+  Druid is the slowest class into Karazhan with Naxxramas gear (11 to 14 minutes, the lowest Power of the nine at Naxxramas, 5,841), Shaman the fastest (4.5). It clears every
   time; closing it needs a Druid change in the class pass, which is the developer's call (section 4).
 - Half the pool: with seeds 1 and 2 (the review's check) 16 of 72 runs didn't clear; now Tiers 5 to 6.5 clear for
   every class on both seeds, in 2 to 7 minutes a tier. Tier 4 with half of the Naxxramas pool, seeds 1 to 3: 24
@@ -337,7 +337,8 @@ tier within 45) and the class pass at Naxxramas (all clear, boss kills within 3x
   Rogue's always-on 10% less damage, and the Paladin and Shaman heal cuts.
 - Physical classes get 25 to 45% more Power at 60 (`TCF.CLASS_DAMAGE`), which also moves expeditions and the
   leaderboard.
-- Tier 4's spread is 3.2x because the Druid is the slowest into Karazhan (section 6): a Druid change would close it.
+- Tier 4's spread is 2.4x to 3.2x because the Druid is the slowest into Karazhan (section 6): a Druid change would
+  close it.
 - The later tiers fall quickly once a cat has the tier before's gear (section 6); enemy damage a tier is the lever.
 
 ## 7. Saves
