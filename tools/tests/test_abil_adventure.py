@@ -5,9 +5,10 @@
 # - the tab rows: nine text tabs, no Abilities, four on top and five below, each row as wide as the 560 page with
 #   equal tabs, every label (with a count) inside its tab; the same in the narrow window (the rows move with the
 #   pages); the compact round tabs: nine, four and five, each row spread evenly over the width, none for Abilities
-# - every way in lands on the abilities page: SelectTab(TAB_ABILITIES) (the old tab's number, which TestTools,
-#   saves, WelcomeBack and older code use), TCF:OpenAbilities() with the window closed, the Welcome back card's
+# - every way in lands on the abilities page: SelectTab(TAB_ABILITIES) (the old tab's number, which WelcomeBack
+#   and older code use), TCF:OpenAbilities() with the window closed, the Welcome back card's
 #   "abilities", the Abilities button itself, compact (the round tabs, the menu open, the character view)
+# - the fight runs on behind the abilities page, and a rank trained there is the one the cat fights with
 # - the way back: Back to the fight, the Adventure tab (text tab, round tab), and another tab and back
 # - the pages: only the abilities page shows (the Adventure page hides under it, also after a takeover sync), the
 #   Adventure tab is the lit one, the page refreshes (Train all's count follows a train)
@@ -15,6 +16,8 @@
 #   Abilities button, gone at 0; the button sits left of the ability icons, inside the bar
 # - the level-up notice says where the page is now; the compact menu says "Adventure: Abilities"
 # - player text on the new buttons: no exclamation marks, no em dashes
+# - an old (1.9.1) save: no last tab was ever saved, so the window opens on the Adventure tab's fight, in the
+#   compact layout and menu it remembered too, and the old Abilities tab's number still lands on the abilities page
 import os, importlib.util
 _here = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("test_winpane", os.path.join(_here, "test_winpane.py"))
@@ -209,6 +212,25 @@ WAYS = r'''
   T:TrainAllAbilities(T.db.class)
   win:Refresh()
   ck(T:AbilityReadyCount() == 0 and ta:GetText() == "Train all (0)", "after Train all: " .. tostring(ta:GetText()))
+  -- the fight keeps running while the abilities page shows (Core's ticker drives it, not the page), and a rank
+  -- trained mid-fight is the one the cat uses
+  T:CD().abilityRanks = {}
+  win:SelectTab(win.TAB_ADVENTURE)
+  T:AdvStart()
+  T:OpenAbilities()
+  onAbilities("the abilities page during a fight")
+  local t0
+  for _ = 1, 400 do T:AdvTick(0.25); if T.advRun and T.advRun.t then t0 = t0 or T.advRun.t end end
+  ck(T:CD().adv.active and T.advRun and T.advRun.t and t0 and T.advRun.t > t0, "the fight runs on behind the abilities page")
+  local hs = T.ABILITIES[T.db.class][1]
+  T:TrainAbility(T.db.class, hs.key)
+  local live
+  for _, a in ipairs(T:AbilityLive(T.db.class)) do if a.key == hs.key then live = a end end
+  ck(live and live.rank == 2, "a rank trained mid-fight is the one the cat fights with: " .. tostring(live and live.rank))
+  click(T.UI.abilitiesPage.abil.back)
+  onFight("back to the running fight")
+  ck(T:CD().adv.active, "still fighting after Back to the fight")
+  T:AdvRetreat()
   -- 4. compact: round tabs, the menu, the character view
   win:SetCompact(true)
   win:SelectTab(win.TAB_GEAR)
@@ -286,6 +308,28 @@ BADGE = r'''
 '''
 
 
+OLDSAVE = r'''
+  local T = TapCatForever
+  fails = {}
+  function ck(c, m) if not c then fails[#fails + 1] = m end end
+  -- a 1.9.1 save: compact, the menu folded, the pane hidden; no tab saved anywhere
+  T.db.ui.winCompact = true; T.db.ui.compactMenu = true; T.db.ui.winPaneHidden = true
+  T.window = nil
+  T:CreateWindow()
+  local win = T.window
+  win:Show(); win:Refresh()
+  ck(win.tab == win.TAB_ADVENTURE and win.subTab == nil, "an old save opens on the Adventure tab's fight: " .. tostring(win.tab) .. " " .. tostring(win.subTab))
+  ck(win.parts.pages[win.TAB_ADVENTURE]:IsShown() and not win.parts.pages[win.TAB_ABILITIES]:IsShown(), "an old save: the fight shows")
+  local n = 0
+  for _ in pairs(win.roundTabs) do n = n + 1 end
+  ck(win:IsCompact() and n == 9 and not win.roundTabs[win.TAB_ABILITIES], "an old compact save: nine round tabs, none for Abilities: " .. n)
+  ck(win.compactMenuButton.text:GetText() == "Adventure", "an old save's menu: " .. tostring(win.compactMenuButton.text:GetText()))
+  win:SelectTab(3)
+  ck(win.tab == win.TAB_ADVENTURE and win.subTab == win.TAB_ABILITIES and win.parts.pages[3]:IsShown(), "an old save: tab 3 is the abilities page")
+  ck(win.compactMenuButton.text:GetText() == "Adventure: Abilities", "an old save's menu on the abilities page: " .. tostring(win.compactMenuButton.text:GetText()))
+'''
+
+
 def check(seed, load_addon):
     lua = load_addon()
     run(lua, "rows", ROWS)
@@ -301,4 +345,9 @@ def check(seed, load_addon):
     for i in range(1, len(labels) + 1):
         text, w = labels[i][1], labels[i][2]
         assert est_width(text) <= w - 10, "abilities in Adventure: label with its count %r (about %.1f) fits %s" % (text, est_width(text), w)
-    print("abilities in Adventure section (nine tabs in rows of four and five, compact rows, every way in, the way back, the badge, the notice, plain text): all checks passed")
+    lua = load_addon()
+    lua.execute(RECORDER + OLDSAVE)
+    f = lua.eval("fails")
+    lines = [f[i] for i in range(1, len(f) + 1)]
+    assert not lines, "abilities in Adventure (old save): %d failed: %s" % (len(lines), " || ".join(lines[:12]))
+    print("abilities in Adventure section (nine tabs in rows of four and five, compact rows, every way in, the way back, the badge, the notice, plain text, an old save): all checks passed")

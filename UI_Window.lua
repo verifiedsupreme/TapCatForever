@@ -167,7 +167,7 @@ end
 -- Three layouts:
 --   full     920 x 620: the character pane on the left, two rows of text tabs over the pages
 --   narrow   592 x 620: the pane folded away (db.ui.winPaneHidden), the tabs and pages slide left
---   compact  420 x 604: phone-like (db.ui.winCompact): round tab buttons in two rows of five,
+--   compact  420 x 604: phone-like (db.ui.winCompact): round tab buttons in two rows (1.9.3: four over five),
 --            the pages scaled down to the narrow width, a level and XP line at the bottom, and
 --            the character pane as its own view (the cat button or that line opens it)
 -- The Casino covers the whole window, so in the narrow layout its tab is full width (the window
