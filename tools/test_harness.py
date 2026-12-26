@@ -4596,7 +4596,7 @@ def check_leaderboard(seed=1):
     ck(w.classShown == 9 and w.profHidden and w.classHead == "Level" and w.classSorted and w.classTop == 23 and "Mage" in w.classLabel,
        "Per class: 9 class buttons, the Mage board by level (%s, top %s)" % (w.classLabel, w.classTop))
     ck(w.classYouHl, "Per class: your own row highlighted")
-    ck(w.profShown == 13 and w.goldHead == "Trade Gold" and w.goldTop and w.goldSorted, "Professions: the Trade Gold board (8 boards, the 1.7.17 Renown and Tycoons, the 1.9.0 mine's two, the 1.9.1 Collector Level)")
+    ck(w.profShown == 15 and w.goldHead == "Trade Gold" and w.goldTop and w.goldSorted, "Professions: the Trade Gold board (8 boards, the 1.7.17 Renown and Tycoons, the 1.9.0 mine's two, the 1.9.1 Collector Level, the 2.0 Solitaire level and Daily Deal)")
     ck(w.profCol4 == "Taps" and w.profTaps, "Professions: a Taps column, not the level of the cat being played (%s)" % w.profCol4)
     ck(w.cookHead == "Cooking" and w.cookSorted and "Cooking" in w.cookLabel and w.profYouHl, "Professions: the Cooking board, your row highlighted")
     ck("!" not in w.profNote and "older version" in w.profNote, "the section notes: " + w.profNote)
