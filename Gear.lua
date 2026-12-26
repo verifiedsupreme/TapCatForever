@@ -445,7 +445,9 @@ local function bestGearStep(self, class)
   local function snapshot() local t = {}; for k, v in pairs(eq) do t[k] = v end; return t end
   local function restore(t) for k in pairs(eq) do eq[k] = nil end; for k, v in pairs(t) do eq[k] = v end end
   local function canWear(it, slot)
-    if not it or it.req > level or not self:GearUsable(it, class) then return false end
+    -- (1.9.3) a cat can always wear its own starter weapon (CanEquipGear), whatever its level: so a
+    -- starter in the bag next to an empty main hand is waiting, and Sell junk never sells it then
+    if not it or (it.req > level and not self:IsStarterWeapon(it, class)) or not self:GearUsable(it, class) then return false end
     local ok = self:CanEquipGear(it, class, slot)
     return ok and true or false
   end
@@ -646,17 +648,28 @@ function TCF:SellGear(id, all)
   return coins, gold
 end
 
--- "Sell junk": one chat line and one refresh for the whole bag
-function TCF:SellJunk()
-  local junk, _, _, _, info = self:JunkGear()
+-- "Sell junk": one chat line and one refresh for the whole bag. (1.9.3) list and info, when given,
+-- are what the confirm showed (TCF:JunkGear when the button was clicked): only that is sold, so
+-- clicking Equip best or looting while the confirm is open never sells more than it said. Worn
+-- copies and Legendaries are still never sold.
+function TCF:SellJunk(list, info)
+  local junk = list
+  if not junk then
+    local j, _, _, _, ji = self:JunkGear()
+    junk, info = j, ji
+  end
+  info = info or {}
   local bag = self:Bag()
   local count, total, gold = 0, 0, 0
-  for id, n in pairs(junk) do
+  for id, want in pairs(junk) do
     local it = TCF.GEAR[id]
-    bag[id] = bag[id] - n
-    if bag[id] <= 0 then bag[id] = nil end
-    local c, g = payFor(self, it, n)
-    count, total, gold = count + n, total + c, gold + g
+    local n = it and (it.q or 0) < 5 and math.min(want, self:GearSpare(id)) or 0
+    if n > 0 then
+      bag[id] = bag[id] - n
+      if bag[id] <= 0 then bag[id] = nil end
+      local c, g = payFor(self, it, n)
+      count, total, gold = count + n, total + c, gold + g
+    end
   end
   if count == 0 then return 0, 0 end
   local what = TCF.Commas(count) .. (count == 1 and " item" or " items")

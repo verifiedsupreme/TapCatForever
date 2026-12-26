@@ -210,9 +210,11 @@ function TCF:CreateForge()
   lv.prev = Button(f, "<", 24, 22, function() f.list = f.list - 1; f:Refresh() end); lv.prev:SetPoint("RIGHT", lv.pageText, "LEFT", -6, 0)
   lv.next = Button(f, ">", 24, 22, function() f.list = f.list + 1; f:Refresh() end); lv.next:SetPoint("LEFT", lv.pageText, "RIGHT", 6, 0)
   lv.junk = Button(f, "Disenchant junk", 130, 22, function()
-    local _, n, info = TCF:DisenchantableJunk()
+    local list, n, info = TCF:DisenchantableJunk()
     if n == 0 then TCF:Print("No junk to disenchant right now.", true); return end
     if not armed(lv.junk) then
+      -- (1.9.3) the second click disenchants what this first click said, nothing more
+      lv.junk.armedList, lv.junk.armedInfo = list, info
       local what = TCF.Commas(n) .. (n == 1 and " item" or " items")
       if info.all then
         arm(lv.junk, f, string.format("This disenchants %s your cat isn't wearing%s. Click Disenchant junk again to go ahead.", what,
@@ -223,7 +225,8 @@ function TCF:CreateForge()
       return
     end
     lv.junk.armedAt = nil
-    TCF:DisenchantJunk()
+    TCF:DisenchantJunk(lv.junk.armedList, lv.junk.armedInfo)
+    lv.junk.armedList, lv.junk.armedInfo = nil, nil
     f:Refresh()
   end)
   lv.junk:SetPoint("BOTTOMLEFT", 16, 36)

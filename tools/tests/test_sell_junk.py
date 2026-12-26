@@ -175,6 +175,25 @@ def _modes(seed, load_addon):
       ck(eq.LEGS == legs.id and not T:EquipBestWaiting(c), "Equip best wore the legs")
       junk, n, coins, gold, info = T:JunkGear()
       ck(info.all and junk[head.id] == 1 and n == 1 and info.later == 1, "then the helm for later levels goes: " .. n)
+      -- the confirm sells only what it listed, even if Equip best is clicked while it is open
+      local boots = find(function(it) return mine(it) and it.slot == "FEET" and it.req >= 20 and it.req <= 30 and it.q == 2 and statted(it) end)
+      ck(boots, "found: boots")
+      if btn and boots then
+        bag[boots.id] = 1                               -- the feet slot is empty: the boots are waiting
+        bag[same.id] = 1                                -- a worse chest: junk by the old rule
+        ck(T:EquipBestWaiting(c), "the boots are waiting")
+        local asked
+        StaticPopupDialogs = {}
+        StaticPopup_Show = function(name, a) asked = { name = name, a = a }; return asked end
+        btn.scripts.OnClick(btn)
+        ck(asked and asked.a:find("Sell 1 item of junk", 1, true), "the old-rule confirm lists one item: " .. tostring(asked and asked.a))
+        T:EquipBestGear(c)                              -- clicked while the confirm is open
+        ck(eq.FEET == boots.id and not T:EquipBestWaiting(c), "Equip best wore the boots")
+        StaticPopupDialogs.TAPCATFOREVER_SELL_JUNK.OnAccept()
+        StaticPopupDialogs, StaticPopup_Show = nil, nil
+        ck(not bag[same.id] and bag[head.id] == 1 and bag[legend.id] == 1, "only the chest the confirm listed was sold, the helm for later levels stays")
+        ck((said[#said] or ""):find("Sold 1 item of junk for", 1, true), "the chat line says what was sold: " .. tostring(said[#said]))
+      end
 
       ---------------------------------------------------------------- 3. odd cases
       -- a usable Legendary at the cat's level is never sold either, in both modes
@@ -201,6 +220,42 @@ def _modes(seed, load_addon):
         eq.TRINKET1, eq.TRINKET2 = trink.id, trink.id
         local j, jn, _, _, ji = T:JunkGear()
         ck(ji.all and j[trink.id] == 1 and jn == 1, "two worn trinkets kept, the third goes: " .. jn)
+      end
+      -- two copies of a one-hander worn by a dual-wielder: both kept, the third goes
+      local r = "ROGUE"
+      T:CD(r).level = 60
+      local rbag, req = T:Bag(r), T:GearEquipped(r)
+      local blade = find(function(it) return it.slot == "1H" and T:GearUsable(it, r) and it.req <= 60 and (it.q or 0) < 5 end)
+      ck(blade, "found: blade")
+      if blade then
+        for k in pairs(rbag) do rbag[k] = nil end
+        for k in pairs(req) do req[k] = nil end
+        rbag[blade.id] = 3
+        req.MAINHAND, req.OFFHAND = blade.id, blade.id
+        local j, jn, _, _, ji = T:JunkGear(r)
+        ck(ji.all and j[blade.id] == 1 and jn == 1, "two worn one-handers kept, the third goes: " .. jn)
+      end
+      -- a starter weapon next to an empty main hand is waiting (a cat can wear its starter at any
+      -- level), so Sell junk never sells it then
+      local sc, sw
+      for _, cl in ipairs(T.CLASSES) do
+        local w = T:StarterWeapon(cl.key)
+        if w and (not sw or w.req > sw.req) then sc, sw = cl.key, w end
+      end
+      ck(sw, "found: a starter weapon")
+      if sw then
+        local sbag, seq = T:Bag(sc), T:GearEquipped(sc)
+        local lv0 = T:CD(sc).level
+        T:CD(sc).level = 1
+        for k in pairs(sbag) do sbag[k] = nil end
+        for k in pairs(seq) do seq[k] = nil end
+        sbag[sw.id] = 1
+        ck(T:EquipBestWaiting(sc), "the starter weapon is waiting (class level " .. sw.req .. ")")
+        local j, _, _, _, ji = T:JunkGear(sc)
+        ck(not ji.all and not j[sw.id], "the starter weapon is kept")
+        T:EquipBestGear(sc)
+        ck(seq.MAINHAND == sw.id, "Equip best wears the starter weapon")
+        T:CD(sc).level = lv0
       end
       -- an empty bag: nothing to sell, and the button says so without asking
       for k in pairs(bag) do bag[k] = nil end
@@ -253,6 +308,7 @@ def _forge(seed, load_addon):
       ck(bag[later.id] == 1, "nothing disenchanted yet")
       b.scripts.OnClick(b)
       ck(not bag[later.id] and bag[now.id] == 1 and bag[legend.id] == 1, "disenchanted all but the worn bracers and the Legendary")
+      ck((said[#said] or ""):find("Disenchanted 2 items your cat wasn't wearing:", 1, true), "the result line: " .. tostring(said[#said]))
       -- with something waiting the tooltip says to Equip best first
       local legs = find(function(it) return mine(it) and it.slot == "LEGS" and it.req <= 30 and it.q == 2 end)
       bag[legs.id] = 1
@@ -260,4 +316,16 @@ def _forge(seed, load_addon):
       tip = tipText(b)
       clean(tip, "old-rule Disenchant junk tooltip")
       ck(tip:find("Equip best first to disenchant everything your cat isn't wearing.", 1, true), "the old-rule tooltip: " .. tip)
+      -- the second click disenchants what the first said, even if Equip best is clicked in between
+      bag[now.id], bag[later.id] = 2, 1                -- a spare copy of the worn bracers, bracers for later levels
+      j, n, info = T:DisenchantableJunk()
+      ck(not info.all and n == 1 and j[now.id] == 1 and not j[later.id], "the old rule: only the spare bracers: " .. n)
+      chat0 = #said
+      b.scripts.OnClick(b)
+      ck(#said > chat0 and (said[#said] or ""):find("This disenchants 1 item of junk.", 1, true), "asks about one item: " .. tostring(said[#said]))
+      T:EquipBestGear(c)
+      ck(eq.LEGS == legs.id and not T:EquipBestWaiting(c), "Equip best wore the legs")
+      b.scripts.OnClick(b)
+      ck(bag[now.id] == 1 and bag[later.id] == 1 and bag[legend.id] == 1, "only the spare bracers went, the bracers for later levels stay")
+      ck((said[#said] or ""):find("Disenchanted 1 item of junk:", 1, true), "the result line: " .. tostring(said[#said]))
     ''', "forge")

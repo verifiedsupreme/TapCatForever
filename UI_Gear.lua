@@ -320,12 +320,13 @@ TCF.UI.Builders.gear = function(page, win)
     return table.concat(parts, " and ")
   end
   local sellAll = Button(page, "Sell junk", 100, 22, function()
-    local _, n, coins, gold, info = TCF:JunkGear()
+    local junk, n, coins, gold, info = TCF:JunkGear()
     if n == 0 then TCF:Print("No junk to sell right now.", true); return end
     StaticPopupDialogs.TAPCATFOREVER_SELL_JUNK = {
       text = "%s",
       button1 = "Sell", button2 = CANCEL or "Cancel",
-      OnAccept = function() TCF:SellJunk() end,
+      -- (1.9.3) sells what this confirm lists, even if Equip best is clicked while it is open
+      OnAccept = function() TCF:SellJunk(junk, info) end,
       timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true, preferredIndex = 3,
     }
     StaticPopup_Show("TAPCATFOREVER_SELL_JUNK", TCF.SellJunkConfirmText(n, junkValue(coins, gold or 0), info))

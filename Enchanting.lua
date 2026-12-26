@@ -639,20 +639,34 @@ function TCF:DisenchantableJunk()
   return out, n, { all = info and info.all or false, later = later }
 end
 
--- disenchants every piece of junk that can be: returns copies and the materials (key -> n)
-function TCF:DisenchantJunk()
-  local junk, n = self:DisenchantableJunk()
-  if n == 0 then return 0, {} end
-  local total = {}
-  for id, c in pairs(junk) do
-    for _ = 1, c do
+-- disenchants every piece of junk that can be: returns copies and the materials (key -> n).
+-- (1.9.3) list and info, when given, are what the Forge's first click said (TCF:DisenchantableJunk):
+-- only that goes, and never a worn copy or an item that can't be disenchanted.
+function TCF:DisenchantJunk(list, info)
+  local junk = list
+  if not junk then
+    local j, _, ji = self:DisenchantableJunk()
+    junk, info = j, ji
+  end
+  info = info or {}
+  local total, n = {}, 0
+  for id, want in pairs(junk) do
+    for _ = 1, want do
+      if self:DisenchantProblem(id) then break end
       for _, g in ipairs(disenchantOne(self, id)) do total[g[1]] = (total[g[1]] or 0) + g[2] end
+      n = n + 1
     end
   end
-  local list = {}
-  for k, v in pairs(total) do list[#list + 1] = { k, v } end
-  table.sort(list, function(a, b) return a[1] < b[1] end)
-  self:Print(string.format("Disenchanted %d %s of junk: %s.", n, n == 1 and "item" or "items", gotText(list)), true)
+  if n == 0 then return 0, {} end
+  local got = {}
+  for k, v in pairs(total) do got[#got + 1] = { k, v } end
+  table.sort(got, function(a, b) return a[1] < b[1] end)
+  local what = TCF.Commas(n) .. (n == 1 and " item" or " items")
+  if info.all then
+    self:Print(string.format("Disenchanted %s your cat wasn't wearing: %s.", what, gotText(got)), true)
+  else
+    self:Print(string.format("Disenchanted %s of junk: %s.", what, gotText(got)), true)
+  end
   if self.PlaySound then self:PlaySound("loot") end
   if self.MatBagTrim then self:MatBagTrim() end
   self:MarkDirty()
