@@ -678,6 +678,13 @@ function TCF.UI.CasinoSolitaire(box, win)
   ---------------------------------------------------------------- input
   function V:Input() self.lastInput = now() end
   function V:Busy() return (self.finishing or self.bouncing or self.queue) and true or false end
+  -- (1.9.2) a card over the whole window (Welcome back, What's new, the title picker): the table can't be played
+  -- under it, so its clock waits as it does behind the Collection
+  function V:Covered()
+    local w = self.win
+    local f1, f2, f3 = TCF.welcomeBack, TCF.newsPopup, w and w.titlePicker
+    return (f1 and f1:IsShown() or f2 and f2:IsShown() or f3 and f3:IsShown()) and true or false
+  end
 
   -- a press on the table (left: pick up or drag; right: send home)
   function V:Press(x, y, button)
@@ -901,7 +908,7 @@ function TCF.UI.CasinoSolitaire(box, win)
       local tier = S.TIERS[info.tier]
       l[1]:SetText(string.format("|cffffd100Daily Deal:|r %s, %s, Draw %d", info.weekday, tier.name, tier.draw))
       local pay = info.won and "|cff9be09bWon today|r" or info.paid and "|cff9be09bPaid today|r" or string.format("|cff40ff40Win it for %d TapCoins|r", S.DAILY_COINS)
-      l[2]:SetText(string.format("%s   Streak %d %s", pay, info.streak, info.streak == 1 and "day" or "days"))
+      l[2]:SetText(string.format("%s   Streak %s %s", pay, TCF.Commas(info.streak), info.streak == 1 and "day" or "days"))
       local best = TCF.SolRealmBest and TCF:SolRealmBest(info.D)
       local left = "New deal in " .. TCF.SolUntil(info.left)
       l[3]:SetText(best and string.format("Realm best %s by %s   %s", TCF.SolClock(best.s), best.short or best.n, left) or left)
@@ -1108,11 +1115,14 @@ function TCF.UI.CasinoSolitaire(box, win)
         end
       end
     end
-    -- the clock: only while the game is on, the table shows and it isn't paused (the Collection pauses it too).
-    -- The first try of the Daily Deal keeps time by the realm's clock whatever happens (Solitaire.lua catchUp)
+    -- the clock: only while the game is on, the table shows and it isn't paused (the Collection pauses it too, and
+    -- a card over the window: its time doesn't count as idle either). The first try of the Daily Deal keeps time
+    -- by the realm's clock whatever happens (Solitaire.lua catchUp)
     local g = V.key and V:Rec()
     if g and not g.won and g.started then
-      local stopped = V.paused or V.collOpen
+      local covered = V:Covered()
+      if covered then busy = true; V:Input() end   -- (awake, so the clock goes on as the card closes)
+      local stopped = V.paused or V.collOpen or covered
       if not stopped then
         busy = true
         TCF:SolTick(V.key, e)
@@ -1209,7 +1219,7 @@ function TCF.UI.CasinoSolitaire(box, win)
       local here = info.played and key == "daily"
       db.play:SetText(here and (info.won and "Play again" or "Playing") or info.played and "Go back" or "Play")
       db.play:SetEnabled(not here or info.won)
-      db.streak:SetText(string.format("Streak %d %s", info.streak, info.streak == 1 and "day" or "days"))
+      db.streak:SetText(string.format("Streak %s %s", TCF.Commas(info.streak), info.streak == 1 and "day" or "days"))
       db.left:SetText("New deal in " .. TCF.SolUntil(info.left))
     else
       db.day:SetText(""); db.line2:SetText(""); db.line3:SetText(""); db.play:Disable(); db.streak:SetText(""); db.left:SetText("")
@@ -1432,13 +1442,13 @@ function TCF.UI.CasinoSolitaire(box, win)
         local st = s.stats[key]
         local name = key == "daily" and "Daily Deal" or S.MODES[key].name
         local vals = { TCF.Commas(st.played), TCF.Commas(st.won), (st.played > 0 and floor(st.won / st.played * 100 + 0.5) or 0) .. "%",
-          tostring(st.best), st.bestT > 0 and TCF.SolClock(st.bestT) or "-", st.bestM > 0 and TCF.Commas(st.bestM) or "-",
+          TCF.Commas(st.best), st.bestT > 0 and TCF.SolClock(st.bestT) or "-", st.bestM > 0 and TCF.Commas(st.bestM) or "-",
           TCF.SolClock(st.totalT), TCF.Commas(st.home), TCF.Commas(st.undos), TCF.Commas(st.hints), TCF.Commas(st.finishes) }
         statCols[i + 1]:SetText("|cffffd100" .. name .. "|r\n" .. table.concat(vals, "\n"))
       end
       local d = s.daily
       local lines = { "|cffffd100Daily Deal|r", "Days played: " .. TCF.Commas(d.days), "Days won: " .. TCF.Commas(d.wins),
-        string.format("Streak: %d (best %d)", TCF:SolDailyInfo().streak, d.bestStreak), " ", "|cffffd100Recent days|r" }
+        string.format("Streak: %s (best %s)", TCF.Commas(TCF:SolDailyInfo().streak), TCF.Commas(d.bestStreak)), " ", "|cffffd100Recent days|r" }
       for i = #d.hist, max(1, #d.hist - 9), -1 do
         local e = d.hist[i]
         local wd = S.WEEKDAYS[S.Weekday(e.D) + 1]

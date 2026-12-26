@@ -5,7 +5,10 @@
 # starts after the deal, runs only while the table shows, stops behind the pause cover after 90 seconds without
 # a click and while the Collection is open; the compact chooser; a frame of the clock makes no garbage; a win
 # shows the banner and the bounce, and a click ends it; blackjack's cards wear the chosen back; the Compendium's
-# card backs honour All, Owned and Missing; the Casino's other games still have their two lines.
+# card backs honour All, Owned and Missing; the Casino's other games still have their two lines. (1.9.2 merge
+# review) The window's cards (Welcome back, What's new, the title picker) and the compact menu sit over every layer
+# of the table (its hit frame took their clicks, its pause cover and Collection drew over them), and the clock waits
+# while one of those cards covers the table.
 # Run on its own:  python3 tools/tests/test_solitaire_ui.py [seed]
 import os, sys
 
@@ -57,12 +60,14 @@ def check(seed, load_addon):
     _compact(load_addon)
     _others(load_addon)
     _review(load_addon)
+    _cover(load_addon)
     print("solitaire table section (columns fit both tables at their longest, the compact Casino fits its page, click and place with "
           "rings, the stock, double click, right click, drag and a miss that slides back, the clock after the deal and only while "
           "shown, the pause cover after 90 seconds and with the Collection open, the compact chooser, no garbage on a clock frame, "
           "the win banner and bounce, blackjack wears the chosen back, the Compendium's card backs, the compact chooser restarts the Daily "
           "Deal, a drag cut short by the window goes back, New game during Finish wins first, Play again on a won Daily Deal, the "
-          "Draw 3 fan's suits, the first try's clock with the window closed): all checks passed")
+          "Draw 3 fan's suits, the first try's clock with the window closed, the window's cards and the compact menu over the table and "
+          "its clock waiting under them): all checks passed")
 
 
 def _fits(load_addon):
@@ -398,3 +403,89 @@ def _review(load_addon):
       V:Pause()
       ck((V.coverSub.text or ""):find("keeps going"), "the pause cover says so")
     ''')
+
+
+def _cover(load_addon):
+    # (1.9.2 merge review) frame levels: the mock keeps none, so frames made from here on keep theirs (a new frame
+    # one over its parent, as the game does) and remember their parent
+    lua = load_addon()
+    run(lua, r"""
+      local made = {}
+      local origCF = CreateFrame
+      CreateFrame = function(kind, name, parent, ...)
+        local f = origCF(kind, name, parent, ...)
+        f._parent = parent
+        f._lvl = ((parent and parent._lvl) or 0) + 1
+        f.SetFrameLevel = function(self, l) self._lvl = l end
+        f.GetFrameLevel = function(self) return self._lvl end
+        made[#made + 1] = f
+        return f
+      end
+      local function under(f, top)
+        local p = f
+        for _ = 1, 40 do if not p then return false end; if p == top then return true end; p = p._parent end
+        return false
+      end
+      local function tableTop(cv)
+        local m = 0
+        for _, f in ipairs(made) do if f ~= cv and under(f, cv) and f._lvl > m then m = f._lvl end end
+        return m
+      end
+      for _, compact in ipairs({ false, true }) do
+        local win, cv, V = open(compact)
+        V:NewGame("classic"); frames(40, 0.05)
+        -- every layer made: the Collection, the compact chooser, the pause cover, the banner
+        V:ShowCollection(true); V:ShowCollection(false)
+        if compact then V:Action("new"); V.chooser:Hide() end
+        local top = tableTop(cv)
+        local tag = compact and "compact" or "full"
+        ck(top > win._lvl + 60, tag .. ": the table's layers are over the Casino: " .. top)
+        -- the Welcome back card and its veil
+        local a = { from = time() - 8 * 3600, due = true, rows = {} }
+        T.awayFilling = true
+        T:AwayAdd("daily", { title = "Daily treat", icon = "INV_Misc_Food_15" }, { { n = 50, one = "TapCoin", many = "TapCoins" } })
+        T.awayFilling = nil
+        ck(T:ShowWelcomeBack(T.db.away), tag .. ": the Welcome back card shows")
+        local wb = T.welcomeBack
+        ck(wb and wb._lvl and wb.veil._lvl and wb.veil._lvl > top and wb._lvl > wb.veil._lvl,
+          string.format("%s: the Welcome back card (%s, its veil %s) over the table (%s)", tag, tostring(wb and wb._lvl), tostring(wb and wb.veil._lvl), top))
+        -- its clock waits under the card, and goes on when it closes (no pause cover for the time it was up)
+        local g = V:Rec()
+        local t0 = g.t
+        frames(20, 0.5)
+        ck(g.t == t0, tag .. ": the clock waits under the Welcome back card: " .. t0 .. " -> " .. g.t)
+        V.lastInput = GetTime() - 200
+        frames(2, 0.05)
+        ck(not V.paused, tag .. ": no pause cover while the card is up")
+        wb:Hide()
+        frames(10, 0.1)
+        ck(g.t > t0 and not V.paused, tag .. ": the clock goes on after the card: " .. g.t)
+        -- What's new
+        if T.NEWS_POPUPS and next(T.NEWS_POPUPS) then
+          local ver = next(T.NEWS_POPUPS)
+          T:ShowNewsPopup({ version = ver })
+          local np = T.newsPopup
+          if np then
+            if T.FitNewsPopup then T:FitNewsPopup() end
+            ck(np._lvl and np._lvl > top and np.veil and np.veil._lvl > top, tag .. ": What's new over the table: " .. tostring(np._lvl))
+            np:Hide()
+          end
+        end
+        -- the title picker
+        if T.OpenTitlePicker then
+          T:OpenTitlePicker()
+          local tp = win.titlePicker
+          ck(tp and tp._lvl > top and tp.veil._lvl > top and tp._lvl > (wb._lvl or 0), tag .. ": the title picker over the table and the cards: " .. tostring(tp and tp._lvl))
+          if tp then tp:Hide() end
+        end
+        -- the compact menu
+        if compact then
+          win.menuOpen = true; win:ApplyLayout()
+          ck(win.compactTabs._lvl > top and win.compactTabs._lvl < wb._lvl, "compact: the open menu over the table (" .. tostring(win.compactTabs._lvl) .. ", the table " .. top .. ") and under the cards")
+          win.menuOpen = nil; win:ApplyLayout()
+        end
+        T:ToggleWindow()
+        T.db.ui.winCompact = nil; T.db.ui.compactMenu = nil
+      end
+      CreateFrame = origCF
+    """)

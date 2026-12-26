@@ -728,9 +728,12 @@ local function SetupLayout(win)
     for i, b in ipairs(self.tabButtons or {}) do if not iconTabs[i] and not folded[i] then b:SetShown(not compact) end end
     rtabs:ClearAllPoints()
     if menu then
-      -- the menu open: the round buttons drop down over the page, above everything on it
+      -- the menu open: the round buttons drop down over the page, above everything on it. (1.9.2) That is the
+      -- Casino too (the window + 60) and its Solitaire table, whose cards, hit frame, pause cover and Collection
+      -- reach about the window + 400 (they drew over the menu and took its clicks); under the Welcome back card
+      -- and What's new (+ 520) and the title picker (+ 700)
       rtabs:SetPoint("TOPLEFT", self, "TOPLEFT", C.X, C.MENU_Y - C.MENU_H - 14)
-      rtabs:SetFrameLevel((self:GetFrameLevel() or 1) + 60)
+      rtabs:SetFrameLevel((self:GetFrameLevel() or 1) + 460)
       rtabs.bg:Show()
       rtabs:SetShown(self.menuOpen and true or false)
     else

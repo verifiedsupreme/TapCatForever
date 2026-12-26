@@ -950,8 +950,9 @@ function TCF:FitWelcomeBack()
   f:ClearAllPoints(); f:SetPoint("CENTER", win, "CENTER", 0, 0)
   f.cardScale = TCF.AwayCardScale(win, f.cardH or 200, CARD_W)
   if f.SetScale then f:SetScale(f.cardScale) end
-  if f.SetFrameLevel and win.GetFrameLevel then pcall(f.SetFrameLevel, f, (win:GetFrameLevel() or 1) + 120) end
-  if f.veil and f.veil.SetFrameLevel and win.GetFrameLevel then pcall(f.veil.SetFrameLevel, f.veil, (win:GetFrameLevel() or 1) + 119) end
+  -- ((1.9.2) over the Casino's Solitaire table too, whose layers reach about the window's level + 400)
+  if f.SetFrameLevel and win.GetFrameLevel then pcall(f.SetFrameLevel, f, (win:GetFrameLevel() or 1) + 520) end
+  if f.veil and f.veil.SetFrameLevel and win.GetFrameLevel then pcall(f.veil.SetFrameLevel, f.veil, (win:GetFrameLevel() or 1) + 519) end
 end
 
 -- how tall a line of words is (the game measures it; else about 46 letters a line)

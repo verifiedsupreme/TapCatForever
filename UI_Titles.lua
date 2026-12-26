@@ -17,7 +17,9 @@ function TCF.UI.TitlePicker(win)
   local f = CreateFrame("Frame", "TapCatForeverTitles", win, U.BT)
   f:SetSize(W, 470)
   f:SetPoint("CENTER", win, "CENTER", 0, -10)
-  if f.SetFrameLevel and win.GetFrameLevel then f:SetFrameLevel((win:GetFrameLevel() or 1) + 300) end
+  -- ((1.9.2) over the Casino's Solitaire table too, whose layers reach about the window's level + 400, and over
+  -- the Welcome back card and What's new at + 520)
+  if f.SetFrameLevel and win.GetFrameLevel then f:SetFrameLevel((win:GetFrameLevel() or 1) + 700) end
   if f.SetBackdrop then
     f:SetBackdrop(U.BACKDROP_DIALOG)
     if f.SetBackdropBorderColor then f:SetBackdropBorderColor(1, 0.8, 0.25, 1) end
@@ -32,7 +34,7 @@ function TCF.UI.TitlePicker(win)
   -- peek out round its edges read as behind it
   local veil = CreateFrame("Frame", nil, f)   -- (its child, so it shows and hides with it)
   veil:SetPoint("TOPLEFT", win, "TOPLEFT", 4, -4); veil:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -4, 4)
-  if veil.SetFrameLevel and win.GetFrameLevel then veil:SetFrameLevel((win:GetFrameLevel() or 1) + 299) end
+  if veil.SetFrameLevel and win.GetFrameLevel then veil:SetFrameLevel((win:GetFrameLevel() or 1) + 699) end
   veil.tex = veil:CreateTexture(nil, "BACKGROUND"); veil.tex:SetAllPoints(); veil.tex:SetColorTexture(0, 0, 0, 0.55)
   veil:EnableMouse(true)
   veil:SetScript("OnMouseDown", function() f:Hide() end)

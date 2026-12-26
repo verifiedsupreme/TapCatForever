@@ -135,8 +135,9 @@ function TCF:FitNewsPopup()
   f:ClearAllPoints(); f:SetPoint("CENTER", win, "CENTER", 0, 0)
   local compact = win.IsCompact and win:IsCompact()
   if f.SetScale then f:SetScale(compact and 1 or 1.2) end
-  if f.SetFrameLevel and win.GetFrameLevel then pcall(f.SetFrameLevel, f, (win:GetFrameLevel() or 1) + 120) end
-  if f.veil and f.veil.SetFrameLevel and win.GetFrameLevel then pcall(f.veil.SetFrameLevel, f.veil, (win:GetFrameLevel() or 1) + 119) end
+  -- ((1.9.2) over the Casino's Solitaire table too, whose layers reach about the window's level + 400)
+  if f.SetFrameLevel and win.GetFrameLevel then pcall(f.SetFrameLevel, f, (win:GetFrameLevel() or 1) + 520) end
+  if f.veil and f.veil.SetFrameLevel and win.GetFrameLevel then pcall(f.veil.SetFrameLevel, f.veil, (win:GetFrameLevel() or 1) + 519) end
 end
 
 function TCF:ShowNewsPopup(n)
