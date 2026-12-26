@@ -233,6 +233,45 @@ for class, list in pairs(TCF.ABILITIES) do
   end
 end
 
+-- (2.0) The class pass (notes/2.0/raids.md "Class pass"): measured with the raid walls so every class clears
+-- Naxxramas in a similar time and the low-armour classes keep up past it. Rank 1 and every rank change alike:
+-- vmul multiplies the value, value/heal/cd replace it, kind changes the ability's kind, ward adds damage
+-- taken off while it is learned (Adventure.lua takenMult). The physical classes' extra damage at 60 is
+-- Gear.lua TCF.CLASS_DAMAGE, and raid enemies hitting through 30% of armour is Raids.lua TCF.RAID.ARMOR_THROUGH.
+TCF.CLASS_PASS = {
+  WARRIOR = { ms = { kind = "drain", heal = 0.10, desc = "A vicious strike that heals you." } },
+  PALADIN = { hl = { vmul = 0.65 }, dev = { vmul = 0.5 } },
+  -- (Hunter and Rogue: CP5's numbers were pet 20%, Feign Death every 45 sec and Evasion every 45 sec; the tier
+  -- walls past Naxxramas showed these two lowest on health, so 2.0 gives them more, notes/2.0/raids.md)
+  HUNTER = { fd = { value = 0.35, cd = 30 },
+             pet = { ward = 0.35, desc = "Your pet fights too: +{pct}% damage, takes 35% of hits." } },
+  ROGUE = { evas = { cd = 30, dur = 15, ward = 0.10, desc = "-{pct}% damage taken for {dur} sec, 10% less always." } },
+  PRIEST = { ["if"] = { vmul = 1.35 }, pws = { vmul = 1.3 }, renew = { vmul = 1.25 } },
+  -- (Shaman: CP5's Lightning Shield was two thirds; Sunwell's walls with Tier 6 gear asked for a little more)
+  SHAMAN = { hw = { vmul = 0.8 }, ls = { vmul = 0.85 } },
+  MAGE = { barrier = { vmul = 1.3, cd = 25 }, fa = { vmul = 1.5 } },
+  WARLOCK = { vw = { value = 0.30 }, dl = { heal = 0.25 }, coil = { heal = 0.15 } },
+}
+for class, list in pairs(TCF.CLASS_PASS) do
+  for key, ch in pairs(list) do
+    local ab = BY_KEY[class] and BY_KEY[class][key]
+    if ab then
+      for _, row in ipairs(ab.ranks) do
+        if ch.vmul then row.value = row.value * ch.vmul end
+        if ch.value then row.value = ch.value end
+        if ch.heal then row.heal = ch.heal end
+        if ch.cd then row.cd = ch.cd end
+        if ch.dur then row.dur = ch.dur end
+      end
+      local r1 = ab.ranks[1]
+      ab.value, ab.heal, ab.cd, ab.dur = r1.value, r1.heal, r1.cd, r1.dur
+      if ch.kind then ab.kind = ch.kind end
+      if ch.ward then ab.ward = ch.ward end
+      if ch.desc then ab.desc = ch.desc end
+    end
+  end
+end
+
 function TCF.AbilityByKey(class, key)
   local c = BY_KEY[class]
   return c and c[key]

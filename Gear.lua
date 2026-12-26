@@ -514,11 +514,43 @@ local function bestGearStep(self, class)
   return best
 end
 
+-- (2.0) A hybrid (Shaman, Druid) fights with spells or in melee, whichever its gear makes stronger. Equip best
+-- changes one piece at a time, and one melee piece among caster gear raises nothing (the cat still casts), so a
+-- hybrid stayed in the way it started as the numbers grew. For a hybrid this builds both whole sets from the bag
+-- (the best caster set and the best melee set, each grown piece by piece with that way of fighting forced) and
+-- returns the stronger one when it beats what the cat wears: { [slot] = id } and its Power, or nil.
+local function bestRoleSet(self, class, steps)
+  if CLASS_RULES[class].role ~= "hybrid" then return nil end
+  local eq = self:GearEquipped(class)
+  local function snapshot() local t = {}; for k, v in pairs(eq) do t[k] = v end; return t end
+  local function restore(t) for k in pairs(eq) do eq[k] = nil end; for k, v in pairs(t) do eq[k] = v end end
+  local before = snapshot()
+  local base = self:CombatStats(class).power
+  local best, bestP
+  for _, role in ipairs({ "caster", "melee" }) do
+    TCF.gearRoleOverride = role
+    local ok = pcall(function()
+      for _ = 1, steps or 40 do
+        local step = bestGearStep(self, class)
+        if not step then break end
+        for _, pick in ipairs(step) do putGear(eq, pick[1], pick[2]) end
+      end
+    end)
+    TCF.gearRoleOverride = nil
+    local p = self:CombatStats(class).power
+    if ok and p > base and (not bestP or p > bestP) then best, bestP = snapshot(), p end
+    restore(before)
+  end
+  return best, bestP
+end
+TCF.GearBestRoleSet = bestRoleSet
+
 -- (1.9.2) Would "Equip best" change anything right now? True when this class's bag holds gear
 -- the cat can wear at its level that raises its Power (the same choice Equip best makes).
 -- Sell junk only sells everything the cat isn't wearing once this is false.
 function TCF:EquipBestWaiting(class)
-  return bestGearStep(self, class or self.db.class) ~= nil
+  class = class or self.db.class
+  return bestGearStep(self, class) ~= nil or bestRoleSet(self, class, 16) ~= nil
 end
 
 -- "Equip best": put on the gear from the bag that gives the most Power, slot by slot, until
@@ -528,11 +560,22 @@ function TCF:EquipBestGear(class)
   class = class or self.db.class
   local eq = self:GearEquipped(class)
   local start = self:CombatStats(class).power
-  local changed = {}
+  local was = {}
+  for k, v in pairs(eq) do was[k] = v end
+  -- (2.0) a hybrid first takes whichever whole set is stronger, caster or melee (bestRoleSet)
+  local roleSet = bestRoleSet(self, class)
+  if roleSet then
+    for k in pairs(eq) do eq[k] = nil end
+    for k, v in pairs(roleSet) do eq[k] = v end
+  end
   for _ = 1, 40 do
     local best = bestGearStep(self, class)
     if not best then break end
-    for _, pick in ipairs(best) do putGear(eq, pick[1], pick[2]); changed[pick[1]] = true end
+    for _, pick in ipairs(best) do putGear(eq, pick[1], pick[2]) end
+  end
+  local changed = {}
+  for _, s in ipairs(TCF.GEAR_SLOTS) do
+    if eq[s.key] and eq[s.key] ~= was[s.key] then changed[eq[s.key]] = true end
   end
   local count = 0
   for _ in pairs(changed) do count = count + 1 end
@@ -1060,6 +1103,10 @@ local function attackStyle(rule, eq, overrideItem, overrideSlot, wRanged, ranged
   return "melee"
 end
 
+-- (2.0, the class pass) damage at level 60 for the physical classes (x this, ramping in from level 40):
+-- measured with the raid walls (notes/2.0/raids.md), so every class clears Naxxramas in a similar time
+TCF.CLASS_DAMAGE = { WARRIOR = 1.30, ROGUE = 1.45, HUNTER = 1.45, PALADIN = 1.25 }
+
 -- (1.6.5) the stat values of the WoW-like model (tools: scratch eqbest.py measured them)
 local SPELL_INT, SPELL_SPI, SPELL_MP5 = 0.13, 0.1, 0.3
 -- Power keeps about the size it had before 1.6.5 at every level (expeditions compare it with fixed numbers)
@@ -1132,10 +1179,19 @@ function TCF:CombatStats(class, overrideItem, overrideSlot)
   elseif rule.role == "ranged" then
     dps = max(ranged, melee * 0.8); crit = 5 + t.agi / 20
   elseif rule.role == "hybrid" then
-    if spell > melee then dps = spell; crit = 5 + t.int / 60 else dps = melee; crit = 5 + t.agi / 20 end
+    -- (2.0) Equip best can ask for one way of fighting (TCF.gearRoleOverride: "caster" or "melee") to build
+    -- each side's best set and compare the two (bestRoleSet below)
+    local want = TCF.gearRoleOverride
+    local useSpell = spell > melee
+    if want == "caster" then useSpell = true elseif want == "melee" then useSpell = false end
+    if useSpell then dps = spell; crit = 5 + t.int / 60 else dps = melee; crit = 5 + t.agi / 20 end
   else
     dps = melee; crit = 5 + t.agi / 20
   end
+  -- (2.0, the class pass) the physical classes deal more damage at 60, ramping in from level 40 so levelling
+  -- barely changes (TCF.CLASS_DAMAGE: Warrior +30%, Rogue and Hunter +45%, Paladin +25%)
+  local cdm = TCF.CLASS_DAMAGE[class]
+  if cdm then dps = dps * (1 + (cdm - 1) * max(0, min(1, (L - 40) / 20))) end
   crit = min(50, crit + t.crit + t.critr / 14)
   -- Well Fed buffs from Cooking
   if self.FoodBuff then dps = dps * self:FoodBuff("dmg", class); hp = hp * self:FoodBuff("hp", class) end

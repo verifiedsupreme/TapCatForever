@@ -345,10 +345,15 @@ end
 
 local function takenMult(self, run, D)
   local armor = run.stats.armor
+  -- (2.0, the class pass) raid enemies hit through 30% of a cat's armour (Raids.lua TCF.RAID.ARMOR_THROUGH)
+  local cd = self:CD(run.class)
+  local zone = cd and cd.adv and TCF.TIERS[cd.adv.tier or 0]
+  if zone and zone.raid and TCF.RAID then armor = armor * (1 - TCF.RAID.ARMOR_THROUGH) end
   local dr = armor / (armor + 400 + 85 * D)
   local m = 1 - min(0.75, dr)
   for _, a in ipairs(self:AbilityLive(run.class)) do
     if a.kind == "ward" and a.rank > 0 then m = m * (1 - a.value) end
+    if a.ward and a.rank > 0 then m = m * (1 - a.ward) end   -- (2.0) a passive that also takes hits (Call Pet)
   end
   for _, b in pairs(run.buffs) do if b.kind == "defense" and b["until"] > run.t then m = m * (1 - b.value) end end
   if run.supplyTaken then m = m * (1 - run.supplyTaken) end   -- (1.7.17) the satchel's supply (Satchel.lua)
