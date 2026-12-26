@@ -11,7 +11,8 @@
 #   - a raid: Karazhan lists one wing at a time (the wing of the next boss, then the other), 7 pieces of loot a
 #     boss in short lists, smart loot first and pieces the cat has ticked; a locked raid can't be fought
 #   - Fight here and a boss row send the cat there and show the fight; /tcf raids and TCF:OpenRaids("bt")
-#   - the raid set hook: no box without TCF:RaidSetFor, a box with its pieces and count when there is one
+#   - the raid sets: every Burning Crusade raid's page shows its set (pieces, count, earned after the cat's first
+#     clear), a Classic raid none
 #   - layout: the Raids button second on the row, its page under it; every row, button and list inside the 560 x 475
 #     page for every raid; every text inside its box (estimated widths); compact shows the same page
 #   - player text: no exclamation marks, no em dashes; an old save (no cd.raidWeek.got) works
@@ -169,7 +170,8 @@ for _, row in ipairs(d.rows) do
     ck(e.owned == (T:GearOwned(e.item.id, "PALADIN") and true or false), "ticked only when owned: " .. e.item.name)
   end
 end
-ck(d.set == nil, "no set box without the raid sets")
+-- (the raid sets are merged: every Burning Crusade raid has one, CosmeticSets.lua)
+ck(d.set and d.set.name == "Sun King's Phoenix" and d.set.total == 5 and not d.set.earned, "The Eye's set: " .. tostring(d.set and d.set.name))
 -- a token piece shows as the class's set piece
 local tokFound = false
 for _, row in ipairs(U.RaidDetail("PALADIN", "kara").rows) do for _, e in ipairs(row.icons) do if e.token then tokFound = e.item.setPiece ~= nil end end end
@@ -335,19 +337,28 @@ for _, x in ipairs({ dt.fight, dt.back, ov.rows[1], ov.expButtons[1], ov.expButt
 end
 
 ---------------------------------------------------------------- the raid set hook
-T.RaidSetFor = function(self, key)
-  if key ~= "tk" then return nil end
-  return { name = "Sun King's Phoenix", items = { T.ITEM_LIST[1], T.ITEM_LIST[2], T.ITEM_LIST[3] } }
+-- every Burning Crusade raid shows its set (the raid sets, CosmeticSets.lua TCF:RaidSetFor)
+for _, r in ipairs(U.RaidsOf("tbc")) do
+  local dd = U.RaidDetail("PALADIN", r.key)
+  ck(dd.set and dd.set.def.advRaid == r.key and dd.set.total >= 5, "a set for " .. r.key)
 end
 d = U.RaidDetail("PALADIN", "tk")
-ck(d.set and d.set.name == "Sun King's Phoenix" and d.set.total == 3, "the set from TCF:RaidSetFor")
+ck(d.set and d.set.name == "Sun King's Phoenix" and d.set.total == 5, "the set from TCF:RaidSetFor")
 V.raid = "tk"; V.refresh(true)
-ck(dt.setBox:IsShown() and dt.setBox.cells[3]:IsShown() and not dt.setBox.cells[4]:IsShown() and dt.setBox.name:GetText():find("Sun King's Phoenix", 1, true), "the set box")
+ck(dt.setBox:IsShown() and dt.setBox.cells[5]:IsShown() and not dt.setBox.cells[6]:IsShown() and dt.setBox.name:GetText():find("Sun King's Phoenix", 1, true), "the set box")
 fit(dt.setBox.name:GetText(), 144, true)
 fit(dt.scene.luck:GetText(), 310, true); fit(dt.scene.first:GetText(), 310, true)
-V.raid = "ssc"; V.refresh(true)
-ck(not dt.setBox:IsShown(), "no box for a raid without one")
-T.RaidSetFor = nil
+-- the cat's first clear of the raid gives it the set: the box counts the pieces and says this cat has earned it
+T:GrantRaidSet("tk", { quiet = true })
+if T.dungeonRewardWin then T.dungeonRewardWin:Hide() end
+d = U.RaidDetail("PALADIN", "tk")
+ck(d.set.have == 5 and d.set.earned, "after the grant: 5 of 5, earned")
+V.refresh(true)
+ck(dt.setBox.name:GetText():find("5/5", 1, true), "the box counts them: " .. dt.setBox.name:GetText())
+local stl = tip(dt.setBox)
+ck(table.concat(stl, " "):find("This cat has earned it.", 1, true), "the set box tooltip: " .. table.concat(stl, " / "))
+V.raid = "naxx"; V.refresh(true)
+ck(not dt.setBox:IsShown(), "no box for a raid without one (Naxxramas)")
 
 ---------------------------------------------------------------- ways in, compact
 win:SelectTab(win.TAB_GEAR)

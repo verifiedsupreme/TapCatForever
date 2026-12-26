@@ -2,7 +2,8 @@
 -- cosmetics, effects). Data-driven: an art name in TCF.VEC_ANIM (set pieces, Sets/*.lua) or an
 -- item id in TCF.ITEM_ANIM (skins and cosmetics, CosmeticFX.lua) lists the layers to add:
 --   flip       { kind = "flip", keys = { VEC keys }, fps }                       flipbook (flickering flames)
---   pulse      { kind = "pulse", key = VEC key | sprite = "a_glow", rect = { x, y, w, h }, a = { lo, hi }, speed, flicker }
+--   pulse      { kind = "pulse", key = VEC key | sprite = "a_glow", rect = { x, y, w, h }, a = { lo, hi }, speed, flicker,
+--                smallA (the glow's strength on cats under 90 px) }
 --   scroll     { kind = "scroll", sprite = "a_stars", mask = VEC key | regions = { "body", "head", "paws" },
 --                scale, vx, vy }                                               a tile drifting inside a shape
 --   particles  { kind = "particles", sprite, n, box = { x0, y0, x1, y1 }, vx = { lo, hi }, vy = { lo, hi },
@@ -200,10 +201,12 @@ KIND.pulse = function(self, L, ctx)
   end
   colour(t, L)
   local lo, hi = (L.a or { 0.4, 1 })[1], (L.a or { 0.4, 1 })[2]
+  -- (2.0) smallA: a glow's strength on small cats (under SMALL), so a compact window's cat isn't all glow
+  local base = (L.alpha or 1) * ((self.size or SMALL) < SMALL and (L.smallA or 1) or 1)
   return { t = t, update = function(st, now)
     local k = 0.5 + 0.5 * sin(now * (L.speed or 2) + (L.phase or 0))
     if L.flicker then k = k * (0.8 + 0.2 * sin(now * 13.1) * sin(now * 7.7)) end
-    st.t:SetAlpha((L.alpha or 1) * (lo + (hi - lo) * k))
+    st.t:SetAlpha(base * (lo + (hi - lo) * k))
     if L.rainbow then st.t:SetVertexColor(hsv((now * 0.1) % 1)) end
   end }
 end

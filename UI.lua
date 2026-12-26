@@ -2246,6 +2246,8 @@ function TCF:ChestOddsTooltip(tt, ch, shop, level)
     local first
     for _, t in ipairs(TCF.TIERS or {}) do if t.raid and not t.advHidden then first = t.name; break end end
     tt:AddLine("Epic loot from the bosses of the raids your cat has reached in Adventure" .. (first and (" (" .. first .. " until it reaches one)") or "") .. ".", 0.8, 0.8, 0.8, true)
+    -- (2.0) a Hoard from a raid past Naxxramas holds gear of that raid's tier (Raids.lua TCF:AwardRaidHoard)
+    if TCF.RAID_LADDER then tt:AddLine("A Hoard from a Burning Crusade raid holds gear of that raid's tier.", 0.8, 0.8, 0.8, true) end
   elseif ch.dungeonLoot then
     local first
     for _, t in ipairs(TCF.TIERS or {}) do if TCF.IsDungeonTier(t) and not t.advHidden then first = t.name; break end end

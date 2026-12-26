@@ -405,7 +405,9 @@ function TCF.UI.RaidDetail(class, key, wing)
   if def and def.items then
     local have, total = 0, #def.items
     for _, it in ipairs(def.items) do if self.db.owned[it.id] then have = have + 1 end end
-    d.set = { def = def, name = def.name, have = have, total = total, items = def.items }
+    local rs = self:CD(class).raidSets
+    d.set = { def = def, name = def.name, have = have, total = total, items = def.items,
+              earned = type(rs) == "table" and rs[def.advRaid or key] ~= nil }
   end
   if #r.wings > 1 and s.total > TCF.UI.RAID_ROWS_MAX then
     d.wingTabs = {}
@@ -660,6 +662,8 @@ TCF.UI.Builders.raids = function(page, win)
     tt:AddLine(d.set.name, 1, 0.82, 0)
     tt:AddLine(string.format("Clear %s in Adventure: each cat gets the whole set on its first clear. Cosmetic only.", d.title), 1, 1, 1, true)
     tt:AddLine(string.format("You have %d of %d pieces.", d.set.have, d.set.total), 0.4, 1, 0.4)
+    if d.set.earned then tt:AddLine("This cat has earned it.", 0.4, 1, 0.4)
+    else tt:AddLine("This cat earns it with its first clear.", 0.8, 0.8, 0.8) end
   end)
   setBox:Hide()
   dt.setBox = setBox

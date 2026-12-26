@@ -193,6 +193,11 @@ def check(seed, load_addon):
           local rr = T.DUNGEON_FINAL_BOSSES[def.realRaid]
           ck(rr and not def.zone and def.realDungeon == def.realRaid, def.key .. ": realRaid " .. tostring(def.realRaid) .. " is a raid with a last boss, with no zone")
           for _, b in ipairs(rr or {}) do zoneBosses[b.name] = true end
+        elseif def.advRaid then
+          -- (2.0) a Burning Crusade raid set: no Adventure zone of its own; each piece names one of the raid's bosses
+          -- (flavour only), the helm its last boss (tools/tests/test_raid_sets.py checks the rest)
+          ck(not def.zone and type(def.raidBosses) == "table" and #def.raidBosses >= 1, def.key .. ": advRaid " .. tostring(def.advRaid) .. " lists its bosses, with no zone")
+          for _, n in ipairs(def.raidBosses or {}) do zoneBosses[n] = true end
         else
           ck(next(zoneBosses), def.key .. ": zone " .. tostring(def.zone) .. " is an Adventure zone")
         end
@@ -202,7 +207,7 @@ def check(seed, load_addon):
         for _, it in ipairs(def.items) do
           ck(it.bossName and zoneBosses[it.bossName], def.key .. ": " .. it.id .. " comes from a boss of the " .. (fd and "dungeon" or "zone") .. " (" .. tostring(it.bossName) .. ")")
           -- one piece per boss; a zone with fewer than 6 Adventure bosses (The Stockade has 3) shares them out evenly
-          if not fd and not def.realRaid then ck((seen[it.bossName or "?"] or 0) < share, def.key .. ": one piece per boss") end
+          if not fd and not def.realRaid and not def.advRaid then ck((seen[it.bossName or "?"] or 0) < share, def.key .. ": one piece per boss") end
           if not seen[it.bossName or "?"] then nSeen = nSeen + 1 end
           seen[it.bossName or "?"] = (seen[it.bossName or "?"] or 0) + 1
           ck(it.id:find("^set_" .. def.key .. "_"), def.key .. ": item ids start with set_" .. def.key .. "_")
