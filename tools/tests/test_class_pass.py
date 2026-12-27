@@ -5,9 +5,12 @@
 #   - the ability numbers, every rank: Holy Light 65%, Devotion Aura half, Healing Wave 80%, Lightning Shield 85%,
 #     Voidwalker 30%, Drain Life heals 25%, Death Coil 15%, Feign Death 35% every 30 sec, Call Pet takes 35% of
 #     the hits, Ice Barrier 30% bigger every 25 sec, Frost Armor x1.5, Inner Fire x1.35, Power Word: Shield x1.3,
-#     Renew x1.25, Evasion every 30 sec for 15 sec and 10% less damage all the time, Mortal Strike heals 10%
+#     Renew x1.25, Evasion every 30 sec for 15 sec and 10% less damage all the time, Mortal Strike heals 10%,
+#     Barkskin (Druid) 30% every 30 sec for 15 sec and 10% less damage all the time
 #   - their words: the ability text reads the new numbers (no exclamation marks)
 #   - raid enemies hit through 30% of armour, only in raids (Adventure.lua takenMult)
+#   - (2.0) enemy damage a tier from Tier 5 on (Raids.lua TCF.RAID.STEP_DMG 1, 1.25, 1.55, 1.6): a boss of each
+#     tier hits that much harder than without it, its health is the same, and Naxxramas and Tier 4 are untouched
 #   - Equip best for a hybrid: a Shaman in caster gear with a stronger melee set in its bag changes to it (one
 #     melee piece alone raises nothing, so the old piece-by-piece step stayed a caster), and back again
 import os
@@ -62,17 +65,22 @@ ck(ab("HUNTER", "pet").ward == 0.35 and ab("HUNTER", "pet").kind == "passive", "
 for _, r in ipairs(ab("MAGE", "barrier").ranks) do ck(r.cd == 25, "Ice Barrier every 25 sec") end
 local ev = ab("ROGUE", "evas")
 ck(ev.ranks[1].cd == 30 and ev.ranks[1].dur == 15 and ev.ward == 0.10, "Evasion every 30 sec for 15 sec, 10% less all the time")
+local bk = ab("DRUID", "bark")
+for _, r in ipairs(bk.ranks) do ck(r.cd == 30 and r.dur == 15 and near(r.value, 0.3), "Barkskin 30% every 30 sec for 15 sec") end
+ck(bk.ward == 0.10 and bk.kind == "defense", "Barkskin: 10% less damage all the time")
 local ms = ab("WARRIOR", "ms")
 ck(ms.kind == "drain", "Mortal Strike drains")
 for _, r in ipairs(ms.ranks) do ck(r.heal == 0.10, "Mortal Strike heals 10%") end
 -- the words
 local texts = {
   T.AbilityText(ms, ms.ranks[#ms.ranks]), T.AbilityText(ab("HUNTER", "pet")), T.AbilityText(ev), T.AbilityText(ab("WARLOCK", "vw")),
+  T.AbilityText(bk),
 }
 ck(texts[1]:find("heals 10%% of max health"), "Mortal Strike's text: " .. texts[1])
 ck(texts[2]:find("takes 35%% of hits"), "Call Pet's text: " .. texts[2])
 ck(texts[3]:find("15 sec") and texts[3]:find("10%% less always"), "Evasion's text: " .. texts[3])
 ck(texts[4]:find("30%%"), "Voidwalker's text: " .. texts[4])
+ck(texts[5]:find("30%% damage taken for 15 sec") and texts[5]:find("10%% less always"), "Barkskin's text: " .. texts[5])
 for _, t in ipairs(texts) do ck(not t:find("!"), "no exclamation marks: " .. t) end
 -- the live copies see the changes
 T:SetClass("HUNTER"); local hcd = T:CD("HUNTER"); hcd.level = 60
@@ -80,7 +88,28 @@ T:AbilityTrainForLevel("HUNTER")
 local found
 for _, a in ipairs(T:AbilityLive("HUNTER")) do if a.key == "pet" then found = a end end
 ck(found and found.ward == 0.35 and found.rank > 0, "the live Call Pet has its ward")
+T:SetClass("DRUID"); T:CD("DRUID").level = 60
+T:CD("DRUID").abilities.bark = true
+T:AbilityTrainForLevel("DRUID")
+found = nil
+for _, a in ipairs(T:AbilityLive("DRUID")) do if a.key == "bark" then found = a end end
+ck(found and found.ward == 0.10 and found.rank > 0 and found.cd == 30, "the live Barkskin has its ward and cooldown")
 ck(T.RAID and T.RAID.ARMOR_THROUGH == 0.30, "raid enemies hit through 30% of armour")
+-- enemy damage a tier: a boss stage (no random pick) with and without the step factors
+local want = { 1, 1.25, 1.55, 1.6 }
+ck(T.RAID.STEP_DMG and #T.RAID.STEP_DMG == 4, "four step factors")
+for i, w in ipairs(want) do ck(near(T.RAID.STEP_DMG[i], w), "step " .. i .. " enemy damage x" .. w) end
+local saved = T.RAID.STEP_DMG
+for ti, t in ipairs(T.TIERS) do
+  if t.raid then
+    local with = T:AdvPack(ti, 2)[1]
+    T.RAID.STEP_DMG = nil
+    local without = T:AdvPack(ti, 2)[1]
+    T.RAID.STEP_DMG = saved
+    local f = t.step and want[t.step] or 1
+    ck(math.abs(with.dmg / without.dmg - f) < 1e-9 and with.max == without.max, t.key .. ": boss damage x" .. f .. " (got x" .. with.dmg / without.dmg .. "), same health")
+  end
+end
 return table.concat(bad, "; ")
 '''
 

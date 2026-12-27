@@ -251,6 +251,10 @@ TCF.CLASS_PASS = {
   SHAMAN = { hw = { vmul = 0.8 }, ls = { vmul = 0.85 } },
   MAGE = { barrier = { vmul = 1.3, cd = 25 }, fa = { vmul = 1.5 } },
   WARLOCK = { vw = { value = 0.30 }, dl = { heal = 0.25 }, coil = { heal = 0.15 } },
+  -- (Druid, 2.0: the slowest class into Tier 4 with Naxxramas gear, 11 to 14 minutes against 4.5 to 7: a caster in
+  -- leather with no ward, it died to the big bosses, Prince Malchezaar, Magtheridon, Gruul and the Curator. Barkskin
+  -- now works like the Rogue's Evasion; learned at 44, so levelling sees it from there, notes/2.0/raids.md)
+  DRUID = { bark = { cd = 30, dur = 15, ward = 0.10, desc = "-{pct}% damage taken for {dur} sec, 10% less always." } },
 }
 for class, list in pairs(TCF.CLASS_PASS) do
   for key, ch in pairs(list) do

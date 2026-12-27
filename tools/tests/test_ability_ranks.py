@@ -1024,7 +1024,8 @@ UNDO_CLASS_PASS = r'''
 local T = TapCatForever
 local ORIG = { WARLOCK = { vw = { value = 0.15 }, dl = { heal = 0.15 }, coil = { heal = 0.10 } },
   HUNTER = { fd = { value = 0.25, cd = 60 }, pet = { ward = false } }, ROGUE = { evas = { cd = 60, dur = 10, ward = false } },
-  MAGE = { barrier = { cd = 30 } }, WARRIOR = { ms = { kind = "nuke", heal = false } } }
+  MAGE = { barrier = { cd = 30 } }, WARRIOR = { ms = { kind = "nuke", heal = false } },
+  DRUID = { bark = { cd = 60, dur = 12, ward = false } } }
 for class, list in pairs(T.CLASS_PASS or {}) do
   for key, ch in pairs(list) do
     local ab = T.AbilityByKey(class, key)

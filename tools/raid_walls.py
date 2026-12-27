@@ -18,7 +18,7 @@ the highest rank level 60 allows.
 import os, sys, json, importlib.util
 
 WALL = r'''
-local class, raids, frac, seed, zones, firstMax, farmSecs = ...
+local class, raids, frac, seed, zones, firstMax, farmSecs, stopOnFail = ...
 math.randomseed(seed)
 local T = TapCatForever
 T.RefreshAll = function() end
@@ -111,35 +111,47 @@ local adv = cd.adv
 for zi = 1, #zones do
   local ti = zones[zi]
   local nst = T:AdvStages(ti)
-  adv.tier, adv.stage, adv.auto, adv.active = ti, 1, false, true
-  adv.best = math.max(adv.best or 0, ti * 100 + nst)
-  adv.cleared = {}
-  adv.farm = nil
-  T.advRun = nil
-  local deaths, bossKills, firstAt, maxStage, t = 0, 0, nil, 0, 0
-  local od, opc, okill = T.AdvDefeat, T.AdvPackCleared, T.AdvMobKilled
-  T.AdvDefeat = function(self) deaths = deaths + 1; return od(self) end
-  T.AdvMobKilled = function(self, m)
-    if m.boss then bossKills = bossKills + 1 end
-    return okill(self, m)
+  -- (stopOnFail) a zone before this one wasn't cleared: the tier isn't, so the rest isn't run
+  if stopOnFail and zi > 1 and out[zi - 1].first < 0 then
+    out[zi] = { first = -1, deaths = 0, stage = 0, stages = nst, boss = 0, farmDeaths = 0 }
+  else
+    adv.tier, adv.stage, adv.auto, adv.active = ti, 1, false, true
+    adv.best = math.max(adv.best or 0, ti * 100 + nst)
+    adv.cleared = {}
+    adv.farm = nil
+    T.advRun = nil
+    local deaths, bossKills, firstAt, maxStage, t = 0, 0, nil, 0, 0
+    local od, opc, okill = T.AdvDefeat, T.AdvPackCleared, T.AdvMobKilled
+    -- (a cat that loses 3 times in a row on a zone's first stage drops back to the zone before; here it stays in
+    -- this zone and starts it again, so a wall reads as not cleared instead of leaving the zone)
+    T.AdvDefeat = function(self)
+      deaths = deaths + 1
+      local r = od(self)
+      if adv.tier ~= ti then adv.tier, adv.stage = ti, 1 end
+      return r
+    end
+    T.AdvMobKilled = function(self, m)
+      if m.boss then bossKills = bossKills + 1 end
+      return okill(self, m)
+    end
+    T.AdvPackCleared = function(self)
+      local s = adv.stage
+      if s > maxStage then maxStage = s end
+      opc(self)
+      if s >= nst and not firstAt then firstAt = t end
+      adv.stage = s % nst + 1
+    end
+    while t < firstMax and not firstAt do t = t + 0.25; _clock = _clock + 0.25; T:AdvTick(0.25) end
+    local deathsFirst = deaths
+    local b0, d0 = bossKills, deaths
+    if farmSecs > 0 then
+      adv.stage = 1; T.advRun = nil
+      local t1 = t
+      while t < t1 + farmSecs do t = t + 0.25; _clock = _clock + 0.25; T:AdvTick(0.25) end
+    end
+    T.AdvDefeat, T.AdvPackCleared, T.AdvMobKilled = od, opc, okill
+    out[zi] = { first = firstAt or -1, deaths = deathsFirst, stage = maxStage, stages = nst, boss = bossKills - b0, farmDeaths = deaths - d0 }
   end
-  T.AdvPackCleared = function(self)
-    local s = adv.stage
-    if s > maxStage then maxStage = s end
-    opc(self)
-    if s >= nst and not firstAt then firstAt = t end
-    adv.stage = s % nst + 1
-  end
-  while t < firstMax and not firstAt do t = t + 0.25; _clock = _clock + 0.25; T:AdvTick(0.25) end
-  local deathsFirst = deaths
-  local b0, d0 = bossKills, deaths
-  if farmSecs > 0 then
-    adv.stage = 1; T.advRun = nil
-    local t1 = t
-    while t < t1 + farmSecs do t = t + 0.25; _clock = _clock + 0.25; T:AdvTick(0.25) end
-  end
-  T.AdvDefeat, T.AdvPackCleared, T.AdvMobKilled = od, opc, okill
-  out[zi] = { first = firstAt or -1, deaths = deathsFirst, stage = maxStage, stages = nst, boss = bossKills - b0, farmDeaths = deaths - d0 }
 end
 return out
 '''
@@ -161,11 +173,13 @@ def tier_keys(lua):
     return {T[i].key: i for i in range(1, len(T) + 1)}, T
 
 
-def run(load, cls, raids, zones, frac, seed, first_max, farm):
+def run(load, cls, raids, zones, frac, seed, first_max, farm, stop_on_fail=False):
+    """one cat through the zones (stop_on_fail: once a zone isn't cleared within first_max, the zones after it
+    aren't run and read as not cleared)"""
     lua = load()
     lua.execute("_clock = _clock or 1000")
     f = lua.execute("return function(...) local f = assert(loadstring([==[" + WALL + "]==])); return f(...) end")
-    r = f(cls, lua.table_from(raids), frac, seed, lua.table_from(zones), first_max, farm)
+    r = f(cls, lua.table_from(raids), frac, seed, lua.table_from(zones), first_max, farm, stop_on_fail)
     out = {k: r[k] for k in ("dps", "hp", "armor", "ilvl", "power", "crit", "hit")}
     out["zones"] = [{k: r[i + 1][k] for k in ("first", "deaths", "stage", "stages", "boss", "farmDeaths")} for i in range(len(zones))]
     return out

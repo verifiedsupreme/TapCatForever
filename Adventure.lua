@@ -198,6 +198,8 @@ function TCF:AdvPack(tier, stage)
   local t = self:AdvTier(tier)
   local D = self:AdvLevel(tier, stage)
   local hp, dps = TCF.AdvMobBase(D)
+  -- (2.0) the raids past Tier 4 hit harder still (Raids.lua TCF.RAID.STEP_DMG), so a tier needs the tier before's gear
+  if t.step and TCF.RAID and TCF.RAID.STEP_DMG then dps = dps * (TCF.RAID.STEP_DMG[t.step] or 1) end
   local pack = {}
   if stage % 2 == 0 then
     local bi = stage / 2

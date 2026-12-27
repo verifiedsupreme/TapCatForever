@@ -11,7 +11,7 @@ written from this list at release. Each part's design and numbers are in its own
 - Tier 4 opens the moment your cat has cleared Naxxramas. Each tier after it opens when you clear the tier before.
 - Every boss drops its real loot: real names, icons and kinds of gear, with stats that grow with each tier. Each tier's item level is shown as a guide.
 - Tier tokens are back. A Helm of the Fallen Champion (and the rest) turns into your cat's own class's real tier set piece, Tier 4 to Tier 6.
-- Enemies get tougher with each tier, about a fifth more health and a sixth more damage, so each tier's gear is what carries you into the next. Each tier's gear makes your cat about a fifth to a third stronger than the best of the tier before.
+- Enemies get tougher with each tier: about a fifth more health, and from Tier 5 on a quarter to a half more damage, so each tier's gear is what carries you into the next. A cat that skips a tier's gear won't get far. Each tier's gear makes your cat about a fifth to a third stronger than the best of the tier before.
 
 ## The Raids view
 
@@ -36,6 +36,7 @@ written from this list at release. Each part's design and numbers are in its own
 - Warriors, Rogues, Hunters and Paladins hit harder at level 60, so every class clears Naxxramas in a similar time. The extra damage grows in from level 40, so levelling feels the same.
 - Warrior: Mortal Strike also heals you for 10% of your health.
 - Rogue: Evasion comes back every 30 seconds, lasts 15 seconds, and you take 10% less damage all the time.
+- Druid: Barkskin comes back every 30 seconds, lasts 15 seconds, and you take 10% less damage all the time.
 - Hunter: your pet takes 35% of the hits, and Feign Death recovers 35% of your health every 30 seconds.
 - Warlock: the Voidwalker takes 30% of the damage, Drain Life heals 25% and Death Coil 15%.
 - Mage: Ice Barrier is 30% bigger and comes every 25 seconds, and Frost Armor is stronger.

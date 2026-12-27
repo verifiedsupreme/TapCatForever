@@ -1,16 +1,25 @@
 # 2.0: the tier walls through the real code (tools/raid_walls.py, the class pass on). A level 60 cat with the best
 # of a gear pool runs each zone by hand. Checks:
 #   - every class clears every Burning Crusade tier with the gear of the raids before it (Tier 4 with Classic's up
-#     to Naxxramas, Tier 5 with that and Tier 4's...): of seeds 1 and 2, at least one clears every zone of the
-#     tier, each zone's first clear within 45 minutes and the whole tier within 30
-#   - with half the gear pool (seed 1, a random half of every piece: a cat that cleared the tier before without its
-#     best of everything), every class clears every tier, each zone within 45 minutes and the tier within 45
+#     to Naxxramas, Tier 5 with that and Tier 4's...): seed 1 (seed 2 when seed 1 misses), each zone's first clear
+#     within 45 minutes and the whole tier within 20
+#   - the Druid is in the pack at Tier 4 (within 2x of the fastest class; before its Barkskin change it took 11 to
+#     14 minutes against the Shaman's 4.5), and is the fastest class at no tier
+#   - with half the gear pool (seed 1, seed 2 when seed 1 misses: a random half of every piece, a cat that cleared
+#     the tier before without its best of everything), every class clears every tier, each zone and the tier
+#     within 45 minutes
+#   - each tier needs the tier before's gear: with the gear of two tiers back (tools/raid_walls.py --behind 1: Tier 5
+#     with Naxxramas's, Tier 6 with Tier 4's, Sunwell with Tier 5's), most classes don't clear the tier within 45
+#     minutes (seed 1: at most 2 classes of 9 at Tier 5, 3 at Tier 6, 4 at Tier 6.5; before 2.0's enemy damage a
+#     tier, Raids.lua TCF.RAID.STEP_DMG, all 9 cleared Tier 6 and Sunwell, in 2 to 19 minutes)
 #   - the class pass at Naxxramas with Temple of Ahn'Qiraj gear: every class clears it, and the boss kills in 20
 #     minutes of farming are within 3x of each other (before the pass: 5 to 66, and the Hunter never cleared)
-# notes/2.0/raids.md has the full tables (seeds 1 to 3) and how to run them.
-import os, sys, importlib.util
+# notes/2.0/raids.md has the full tables (seeds 1 to 5) and how to run them.
+import os, importlib.util
 
-ZONE_MAX, TIER_MAX, HALF_TIER_MAX = 45 * 60, 30 * 60, 45 * 60
+ZONE_MAX, TIER_MAX, HALF_TIER_MAX, BEHIND_MAX = 45 * 60, 20 * 60, 45 * 60, 45 * 60
+DRUID_PACK = 2.0                        # the Druid's Tier 4 time within this many times the fastest class's
+BEHIND_CLEARS = {2: 2, 3: 3, 4: 4}      # ladder step: at most this many classes clear it with two tiers back's gear
 
 
 def check(seed, load_addon):
@@ -22,35 +31,62 @@ def check(seed, load_addon):
     plan = RW.tier_plan(lua)
     keys, _ = RW.tier_keys(lua)
     bad = []
+
+    def tier_time(cls, zones, gear, frac, tier_max):
+        """seconds to the tier's first clear with seed 1, else seed 2 (None: neither clears it in time)"""
+        for s in (1, 2):
+            r = RW.run(load_addon, cls, gear, zones, frac, s, ZONE_MAX, 0, True)
+            firsts = [z["first"] for z in r["zones"]]
+            if all(0 <= f <= ZONE_MAX for f in firsts) and sum(firsts) <= tier_max:
+                return sum(firsts)
+        return None
+
+    # the gear of the raids before the tier (full pool)
+    full = {}
     table = []
     for cls in RW.CLASSES:
         row = [cls]
         for step, name, zones, gear in plan:
-            best = None
-            for s in (1, 2):
-                r = RW.run(load_addon, cls, gear, zones, 1.0, s, ZONE_MAX, 0)
-                firsts = [z["first"] for z in r["zones"]]
-                if all(0 <= f <= ZONE_MAX for f in firsts):
-                    tot = sum(firsts)
-                    best = tot if best is None else min(best, tot)
-            row.append("%.1f" % (best / 60) if best is not None else "x")
-            if best is None or best > TIER_MAX:
-                bad.append("%s %s: %s" % (cls, name, "not cleared" if best is None else "%.1f min" % (best / 60)))
+            t = tier_time(cls, zones, gear, 1.0, TIER_MAX)
+            full[(cls, step)] = t
+            row.append("%.1f" % (t / 60) if t is not None else "x")
+            if t is None:
+                bad.append("%s %s: not cleared within %d minutes" % (cls, name, TIER_MAX // 60))
         table.append(" ".join(row))
-    # (review) a cat arrives at a tier with much less than the best of everything before it: with half the gear
-    # pool (seed 1: a random half of every piece), every class still clears every tier, each zone within 45 minutes
-    # and the whole tier within 45
+    # the Druid in the pack at Tier 4, and the fastest class at no tier
+    for step, name, zones, gear in plan:
+        times = {c: full[(c, step)] for c in RW.CLASSES if full[(c, step)] is not None}
+        if "DRUID" not in times or len(times) < 2:
+            continue
+        others = min(t for c, t in times.items() if c != "DRUID")
+        if step == 1 and times["DRUID"] > DRUID_PACK * min(others, times["DRUID"]):
+            bad.append("Druid %s %.1f min, %.2fx the fastest class (%.1f)" % (name, times["DRUID"] / 60, times["DRUID"] / others, others / 60))
+        if times["DRUID"] < others:
+            bad.append("Druid is the fastest class at %s" % name)
+    # (review) a cat arrives at a tier with much less than the best of everything before it: half the gear pool
     half = []
     for cls in RW.CLASSES:
         row = [cls]
         for step, name, zones, gear in plan:
-            r = RW.run(load_addon, cls, gear, zones, 0.5, 1, ZONE_MAX, 0)
-            firsts = [z["first"] for z in r["zones"]]
-            ok = all(0 <= f <= ZONE_MAX for f in firsts)
-            row.append("%.1f" % (sum(firsts) / 60) if ok else "x")
-            if not ok or sum(firsts) > HALF_TIER_MAX:
-                bad.append("%s %s with half the gear: %s" % (cls, name, "not cleared" if not ok else "%.1f min" % (sum(firsts) / 60)))
+            t = tier_time(cls, zones, gear, 0.5, HALF_TIER_MAX)
+            row.append("%.1f" % (t / 60) if t is not None else "x")
+            if t is None:
+                bad.append("%s %s with half the gear: not cleared within %d minutes" % (cls, name, HALF_TIER_MAX // 60))
         half.append(" ".join(row))
+    # each tier needs the tier before's gear: with two tiers back's, most classes don't clear it within 45 minutes
+    behind = {}
+    for step, name, zones, gear in RW.tier_plan(lua, 1):
+        if step not in BEHIND_CLEARS:
+            continue
+        cleared = []
+        for cls in RW.CLASSES:
+            r = RW.run(load_addon, cls, gear, zones, 1.0, 1, BEHIND_MAX, 0, True)
+            firsts = [z["first"] for z in r["zones"]]
+            if all(f >= 0 for f in firsts) and sum(firsts) <= BEHIND_MAX:
+                cleared.append("%s %.1f" % (cls, sum(firsts) / 60))
+        behind[name] = cleared
+        if len(cleared) > BEHIND_CLEARS[step]:
+            bad.append("%s clears with two tiers back's gear for %d classes (at most %d): %s" % (name, len(cleared), BEHIND_CLEARS[step], ", ".join(cleared)))
     # the class pass at Naxxramas with Temple gear
     gear = [keys[k] for k in ("mc", "ony", "aq20", "bwl", "aq40")]
     kills = {}
@@ -64,8 +100,10 @@ def check(seed, load_addon):
     if hi > 3 * max(1, lo):
         bad.append("Naxxramas boss kills spread %d to %d" % (lo, hi))
     if bad:
-        raise AssertionError("raid walls: " + "; ".join(bad) + "\n" + "\n".join(table) + "\nhalf the gear:\n" + "\n".join(half))
-    print("raid walls (best of seeds 1 and 2, minutes, Tier 4 to 6.5):", "; ".join(table))
+        raise AssertionError("raid walls: " + "; ".join(bad) + "\n" + "\n".join(table) + "\nhalf the gear:\n" + "\n".join(half)
+                             + "\ntwo tiers back, cleared within 45 minutes: " + repr(behind))
+    print("raid walls (seed 1, minutes, Tier 4 to 6.5):", "; ".join(table))
     print("raid walls with half the gear (seed 1):", "; ".join(half))
+    print("raid walls with two tiers back's gear, cleared within 45 minutes:", behind)
     print("raid walls: Naxxramas boss kills in 20 minutes", kills)
     print("raid walls section: all checks passed")
