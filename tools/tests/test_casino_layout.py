@@ -13,8 +13,10 @@
 #   - blackjack, death roll and rock paper scissors: no text runs under a button or another text, nothing runs
 #     out of the game's area, the longest blackjack result fits the table
 #   - the pays and odds are 1.9.2's (any pair pays 2x, 98.5% back on the house's odds)
+#   - (1.9.3) Party Games: the invite banner's strip between the header lines and the arena, the arena inside the
+#     page; the Casino / Party Games switch on the sign (full) or beside it (compact), each name inside its button
 #   - (1.9.2) Solitaire's two header lines fit the same 534 px (whole at everyday numbers, shorter at the
-#     biggest), and the four game buttons keep their names inside them and end before the bar
+#     biggest), and the game buttons (1.9.3: each section's) keep their names inside them and end before the bar
 # Placements come from tools/tests/test_cat_clip.py's recorder (GEOM): the mock frames don't keep them.
 import os, sys
 
@@ -243,7 +245,7 @@ def check(seed, load_addon):
       T.db.ui.winCompact = nil; T.window:ApplyLayout(); cv:SetView("slots")
     """)
     # (1.9.2) Solitaire's two header lines (not a bet: its level, streak and Daily Deal, then the mode's numbers) fit
-    # the same 534 px, whole at everyday numbers and shorter at the biggest; the four game buttons keep their
+    # the same 534 px, whole at everyday numbers and shorter at the biggest; each section's game buttons keep their
     # names inside them and end before the bar
     ex(r"""
       _sol = {}
@@ -280,9 +282,11 @@ def check(seed, load_addon):
           local f1, f2 = T:SolHeader(1)
           if layout == "full" then _sol[cs[1]] = { cv.limits.text, cv.stats.text, f1, f2 } end
         end
-        -- the game buttons: four, each name inside its button, side by side, before the bar starts
+        -- (1.9.3) the game buttons of each section (Casino: three, Party Games: two), each name inside its button,
+        -- side by side, before the bar starts
+        for _, list in ipairs({ { "slots", "blackjack", "solitaire" }, { "deathroll", "rps" } }) do
         local prev
-        for _, k in ipairs({ "slots", "blackjack", "deathroll", "solitaire" }) do
+        for _, k in ipairs(list) do
           local btn = cv.viewBtns[k]
           local l, t, r, b = _rel(btn, cv)
           if not l then _bad("game button " .. k .. " isn't placed")
@@ -294,6 +298,7 @@ def check(seed, load_addon):
             if prev and l < prev + 2 then _bad(string.format("the %s button runs into the one before it", k)) end
             prev = r
           end
+        end
         end
       end
       T.SolDailyInfo = realInfo
@@ -387,6 +392,52 @@ def check(seed, load_addon):
 
     ck(ev("_drEnds") >= 3, "death roll games played to the end: %d" % ev("_drEnds"))
 
+    # (1.9.3) the Party Games section: the banner's strip (22 high, the games' width) between the header lines and the
+    # arena, the arena under it and inside the page; the Casino / Party Games switch under the sign's title on the
+    # sign (full), or beside the sign as two bigger buttons (compact), the two never touching
+    ex(r"""
+      _party = 0
+      for _, layout in ipairs({ "full", "narrow", "compact" }) do
+        local u = T.db.ui
+        u.winCompact = layout == "compact" or nil
+        u.winPaneHidden = layout == "narrow" or nil
+        T.window:ApplyLayout(); cv:SetView("party")
+        local tag = "Party Games (" .. layout .. ")"
+        local sl, st, sr, sb = _rel(cv.bannerSlot, cv)
+        local dl, dt, dr, db = _rel(cv.deathroll, cv)
+        local _, _, _, lb = _rel(cv.stats, cv)
+        if not (sl and dl and lb) then _bad(tag .. ": the strip, the arena or the stats line isn't placed")
+        else
+          if math.abs((sb - st) - 22) > 0.5 or math.abs((sr - sl) - 870) > 0.5 then _bad(string.format("%s: the banner strip is %.0f x %.0f", tag, sr - sl, sb - st)) end
+          if st < lb - 0.5 then _bad(string.format("%s: the banner strip (from %.0f) runs into the stats line (to %.0f)", tag, st, lb)) end
+          if dt < sb + 1.5 then _bad(string.format("%s: the arena (from %.0f) runs into the banner strip (to %.0f)", tag, dt, sb)) end
+          if db > 494 - 4 or math.abs(dl - sl) > 0.5 or math.abs(dr - sr) > 0.5 then _bad(string.format("%s: the arena (%.0f..%.0f, %.0f..%.0f) isn't under the strip, inside the page", tag, dl, dr, dt, db)) end
+        end
+        if not cv.bannerSlot:IsShown() then _bad(tag .. ": the banner strip is hidden") end
+        local gl, gt, gr, gb = _rel(cv.sign, cv)
+        local al, at, ar, ab = _rel(cv.sectionBtns.casino, cv)
+        local pl, pt, pr, pb = _rel(cv.sectionBtns.party, cv)
+        if not (gl and al and pl) then _bad(tag .. ": the sign or the switch isn't placed")
+        else
+          if ar > pl - 2 then _bad(string.format("%s: the switch's buttons touch (%.0f, %.0f)", tag, ar, pl)) end
+          if layout == "compact" then
+            if al < gr + 4 or pr > 888 - 4 or at < gt or pb > gb then _bad(string.format("%s: the switch (%.0f..%.0f, %.0f..%.0f) isn't beside the sign (%.0f..%.0f, %.0f..%.0f)", tag, al, pr, at, pb, gl, gr, gt, gb)) end
+          else
+            if al < gl + 8 or pr > gr - 8 or at < gt + 20 or pb > gb - 8 then _bad(string.format("%s: the switch (%.0f..%.0f, %.0f..%.0f) isn't on the sign (%.0f..%.0f, %.0f..%.0f)", tag, al, pr, at, pb, gl, gr, gt, gb)) end
+          end
+          for _, b in ipairs({ cv.sectionBtns.casino, cv.sectionBtns.party }) do
+            local fs = { gFont = layout == "compact" and "GameFontNormalHuge" or "GameFontNormal", text = b.text }
+            local l, t, r = _rel(b, cv)
+            if _geomTextW(fs) > (r - l) - 8 then _bad(string.format("%s: the %s button's name (%.0f px) is wider than the button (%.0f)", tag, tostring(b.text), _geomTextW(fs), r - l)) end
+          end
+        end
+        _scan(tag .. ", the arena", cv.deathroll)
+        _party = _party + 1
+      end
+      T.db.ui.winCompact, T.db.ui.winPaneHidden = nil, nil; T.window:ApplyLayout(); cv:SetView("slots")
+    """)
+    ck(ev("_party") == 3, "Party Games layouts checked: %d" % ev("_party"))
+
     # the Boosts page: the widest results one after another, and Lucky Respin taken away again
     ex(r"""
       local keys = {}
@@ -406,7 +457,7 @@ def check(seed, load_addon):
     for m in bad[:25]: fails.append(m)
     if len(bad) > 25: fails.append("... and %d more" % (len(bad) - 25))
     assert not fails, "casino layout: " + "; ".join(fails)
-    print("casino layout section: all checks passed (slots %d layouts x results, the top bar, Solitaire's header and the four game buttons, blackjack, death roll, rock paper scissors at %.2f of the font size a letter)"
+    print("casino layout section: all checks passed (slots %d layouts x results, the top bar, Solitaire's header and each section's game buttons, blackjack, death roll, rock paper scissors, the Party Games strip and switch at %.2f of the font size a letter)"
           % (ev("_slotsRuns"), WIDE))
 
 

@@ -202,7 +202,7 @@ local TAB_ICONS = {
   Appearance = { "INV_Misc_Cape_02", "The cosmetics you collected. Cosmetic only." },
   Quests = { "INV_Misc_Note_01", "Quests and their rewards." },
   Shop = { "INV_Box_01", "Cat skins, chests and cosmetics for TapCoins." },   -- a chest: the Treasure Bag next to it is a bag
-  Casino = { "INV_Misc_Coin_02", "Slots, blackjack, death roll and rock paper scissors." },
+  Casino = { "INV_Misc_Coin_02", "Slots, Blackjack and Solitaire, and Party Games: death roll and rock paper scissors." },
   Leaderboard = { "INV_Crown_02", "Cats of players on your realm." },
 }
 TCF.WIN_TAB_ICONS = TAB_ICONS
@@ -374,6 +374,9 @@ local function SetupLayout(win)
     local info = TAB_ICONS[name]
     -- (1.9.2) a view of the Adventure tab: "Adventure: Abilities", "Adventure: Expeditions"
     if self.subTab and self.tabNames and self.tabNames[self.subTab] then name = name .. ": " .. self.tabNames[self.subTab] end
+    -- (1.9.3) the Casino's Party Games section: "Casino: Party Games"
+    local cv = TCF.casinoView
+    if i == self.TAB_CASINO and cv and cv.Section and cv:Section() == "party" then name = name .. ": Party Games" end
     if self.compactChar then name, info = "Character", { "Ability_Druid_CatForm" } end
     if i == self.TAB_ACH then info = { "Achievement_General" } elseif i == self.TAB_SETTINGS then info = { "INV_Misc_Gear_01" } end
     menuBtn.icon:SetTexture(TCF.Icon(info and info[1] or "INV_Misc_QuestionMark"))
