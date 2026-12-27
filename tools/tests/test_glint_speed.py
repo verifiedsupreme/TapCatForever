@@ -188,7 +188,8 @@ def check(seed, load_addon):
             local base = T:ToolGold(fam, 1)
             local before = s.lifetime
             ck(T:GatherClick(fam, 1), "the click works")
-            local want = base * (1 + 0.02 * R) * (glintOn and T.GLINT_MULT or 1)
+            -- (1.9.3) the combo multiplies what the click gathers too, counting the glint just hit
+            local want = base * (1 + 0.02 * R) * (glintOn and T.GLINT_MULT or 1) * T.GlintComboMult(glintOn and k + 1 or k)
             ck(math.abs((s.lifetime - before) / want - 1) < 1e-6, string.format("Renown %d, combo %d, glint %s: pays %.6f times what it should", R, k, tostring(glintOn), (s.lifetime - before) / want))
           end
         end
@@ -204,11 +205,49 @@ def check(seed, load_addon):
           _clock = _clock + 0.01
         end
         ck(n >= 98 and n <= 100, "a minute at the cap: about 80 x 1.24 clicks: " .. n)
-        ck(math.abs((s.lifetime - before) / (n * base * (1 + 0.02 * R)) - 1) < 1e-6, "Renown " .. R .. ": every click counts Renown once")
+        ck(math.abs((s.lifetime - before) / (n * base * (1 + 0.02 * R) * T.GlintComboMult(8)) - 1) < 1e-6, "Renown " .. R .. ": every click counts Renown once (and the combo's x3)")
       end
       s.renown = 0
       ws.combo = 0
     ''', "renown")
+
+    # ------------------------------------------------------------ (1.9.3) the combo multiplies what clicks gather
+    lua = load_addon()
+    lua.execute("math.randomseed(%d)" % seed)
+    run(lua, r'''
+      ck(T.GlintComboMult(0) == 1 and T.GlintComboMult(1) == 1.25 and T.GlintComboMult(4) == 2 and T.GlintComboMult(8) == 3 and T.GlintComboMult(50) == 3,
+        "x1 at no combo, 25% a point, x3 from 8 points")
+      ck(T.UI.GlintComboX(0) == "x1" and T.UI.GlintComboX(1) == "x1.25" and T.UI.GlintComboX(2) == "x1.5" and T.UI.GlintComboX(8) == "x3", "the x text")
+      s.ops[fam][1].n = 10
+      s.tools[fam] = 46
+      s.renown = 0
+      local perks = T.DepthState and T.DepthState(T).perks
+      if perks then perks.sharptools = 0 end
+      local op = T.FAMILIES[fam].ops[1]
+      local m0base
+      for _, k in ipairs({ 0, 2, 8 }) do
+        ws.combo = k
+        local gold = 0
+        local m0 = s.mats[op[2]] or 0
+        for n = 1, 400 do
+          T.WorkshopTest.reset(); T.toolNext = {}
+          local before = s.lifetime
+          T:GatherClick(fam, 1)
+          gold = gold + (s.lifetime - before)
+        end
+        local mats = (s.mats[op[2]] or 0) - m0
+        local base = T:ToolGold(fam, 1)
+        ck(math.abs(gold / (400 * base * T.GlintComboMult(k)) - 1) < 1e-6, "combo " .. k .. ": gold x" .. T.GlintComboMult(k) .. ", got " .. gold / (400 * base))
+        if k == 0 then m0base = mats
+        else
+          local m = T.GlintComboMult(k)
+          ck(mats > m0base * m * 0.8 and mats < m0base * m * 1.2, "combo " .. k .. ": goods about x" .. m .. ": " .. mats .. " vs " .. m0base)
+        end
+      end
+      ck(T:GlintGatherMult(fam) == 3, "the family you play")
+      for f in pairs(T.FAMILIES) do if f ~= fam then ck(T:GlintGatherMult(f) == 1, "another family: x1") end end
+      ws.combo = 0
+    ''', "gather")
 
     # ------------------------------------------------------------ the text
     lua = load_addon()
@@ -230,11 +269,11 @@ def check(seed, load_addon):
         return n
       end
       local H = T.UI.GlintComboHint
-      ck(plain(H(1, 3, "Pickaxe")) == "Glint combo 1: rare finds are 25% likelier and you click 3% faster by hand. Click the next sparkling pickaxe in time to keep it going.",
+      ck(plain(H(1, 3, "Pickaxe")) == "Glint combo 1: x1.25 gathered by hand, rare finds 25% likelier, clicks 3% faster. Click the next sparkling pickaxe in time to keep it going.",
         "combo 1: " .. plain(H(1, 3, "Pickaxe")))
-      ck(plain(H(3, 9, "Shears")):find("Glint combo 3: rare finds are 75% likelier and you click 9% faster by hand.", 1, true), "combo 3")
-      ck(plain(H(8, 24, "Skinning Knife")):find("200% likelier and you click 24% faster by hand. Click the next sparkling skinning knife", 1, true), "combo 8")
-      ck(plain(H(1234, 24, "Skinning Knife")):find("Glint combo 1,234: rare finds are 200% likelier and you click 24% faster", 1, true), "commas: " .. plain(H(1234, 24, "Skinning Knife")))
+      ck(plain(H(3, 9, "Shears")):find("Glint combo 3: x1.75 gathered by hand, rare finds 75% likelier, clicks 9% faster.", 1, true), "combo 3")
+      ck(plain(H(8, 24, "Skinning Knife")):find("x3 gathered by hand, rare finds 200% likelier, clicks 24% faster. Click the next sparkling skinning knife", 1, true), "combo 8")
+      ck(plain(H(1234, 24, "Skinning Knife")):find("Glint combo 1,234: x3 gathered by hand, rare finds 200% likelier, clicks 24% faster", 1, true), "commas: " .. plain(H(1234, 24, "Skinning Knife")))
       for _, f in pairs(T.FAMILIES) do
         if f.toolNoun then
           local t = H(1234, 24, f.toolNoun)
@@ -245,11 +284,11 @@ def check(seed, load_addon):
       end
       local S = T.UI.GlintComboStat
       ck(S(0, 0, 0) == "Best glint combo 0" and S(0, 0, 1234) == "Best glint combo 1,234", "no combo: the best one")
-      ck(S(5, 15, 12) == "Glint combo 5: clicks 15% faster. Best 12", "a combo: " .. S(5, 15, 12))
-      ck(S(1234, 24, 5678) == "Glint combo 1,234: clicks 24% faster. Best 5,678", "commas: " .. S(1234, 24, 5678))
+      ck(S(5, 15, 12) == "Glint combo 5: gather x2.25, clicks 15% faster. Best 12", "a combo: " .. S(5, 15, 12))
+      ck(S(1234, 24, 5678) == "Glint combo 1,234: gather x3, clicks 24% faster. Best 5,678", "commas: " .. S(1234, 24, 5678))
       -- a combo with no speed (another cat's page, tradeQuiet) never says "0% faster"
-      ck(S(5, 0, 12) == "Glint combo 5. Best 12", "a combo with no speed: " .. S(5, 0, 12))
-      ck(plain(H(5, 0, "Pickaxe")) == "Glint combo 5: rare finds are 125% likelier. Click the next sparkling pickaxe by hand in time to keep it going.",
+      ck(S(5, 0, 12) == "Glint combo 5: gather x2.25. Best 12", "a combo with no speed: " .. S(5, 0, 12))
+      ck(plain(H(5, 0, "Pickaxe")) == "Glint combo 5: x2.25 gathered by hand, rare finds 125% likelier. Click the next sparkling pickaxe by hand in time to keep it going.",
         "a combo with no speed, the hint: " .. plain(H(5, 0, "Pickaxe")))
       for _, list in pairs(T.RARE_FINDS) do
         local parts = {}
@@ -285,7 +324,7 @@ def check(seed, load_addon):
       ws.combo = 5
       refresh()
       local want = plain(T.UI.GlintComboHint(5, 15, F.toolNoun))
-      ck(plain(hint:GetText()) == want and want:find("125% likelier and you click 15% faster by hand", 1, true), "combo 5 on the page: " .. tostring(hint:GetText()))
+      ck(plain(hint:GetText()) == want and want:find("x2.25 gathered by hand, rare finds 125% likelier, clicks 15% faster", 1, true), "combo 5 on the page: " .. tostring(hint:GetText()))
       tt = tip(w.profToolBtn)
       ck(tt:find("Your glint combo makes clicks by hand 15% faster for now: one click every 0.65s. It ends when you miss a glint.", 1, true), "the tool's box during a combo: " .. tt)
       clean(tt, "the tool's box")
@@ -296,7 +335,7 @@ def check(seed, load_addon):
       shift = false
       ws.combo = 20
       refresh()
-      ck(plain(hint:GetText()):find("Glint combo 20: rare finds are 200% likelier and you click 24% faster by hand", 1, true), "past the cap: " .. tostring(hint:GetText()))
+      ck(plain(hint:GetText()):find("Glint combo 20: x3 gathered by hand, rare finds 200% likelier, clicks 24% faster", 1, true), "past the cap: " .. tostring(hint:GetText()))
       -- the swirl on the By hand buttons shows the cooldown the click set
       local swirl
       rows_[2].pick.cd.SetCooldown = function(_, start, len) swirl = len end
@@ -311,9 +350,10 @@ def check(seed, load_addon):
       -- the hover covers both lines: the combo's speed it explains sits on the second one
       ck(hoverH and hoverH >= 28, "the guild hover covers two lines: " .. tostring(hoverH))
       local gl = w.profRareLine and plain(w.profRareLine:GetText()) or ""
-      ck(gl:find("Glint combo 20: clicks 24% faster. Best " .. T.Commas(ws.best), 1, true), "the guild line: " .. gl)
+      ck(gl:find("Glint combo 20: gather x3, clicks 24% faster. Best " .. T.Commas(ws.best), 1, true), "the guild line: " .. gl)
       tt = tip(w.profRareHover)
       ck(tt:find("Each glint in a row also makes clicks by hand 3% faster, up to 24% at a combo of 8. Missing a glint ends the combo.", 1, true), "the guild hover: " .. tt)
+      ck(tt:find("It multiplies what each click by hand gathers the same way: 25% more a glint, up to 3 times as much.", 1, true), "the guild hover, gathering: " .. tt)
       clean(tt, "the guild hover")
       ws.combo = 0
       refresh()

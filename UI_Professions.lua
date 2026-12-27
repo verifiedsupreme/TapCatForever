@@ -95,18 +95,25 @@ end
 
 -- (1.9.2) the spots page's line while a glint combo runs, and the guild page's combo stat (the tests read them)
 -- (a combo with no speed, e.g. another cat's page, says only what it does: never "0% faster")
+-- (1.9.3) the combo also multiplies what clicks by hand gather: "x1.75" (two decimals at most, no trailing zeros)
+local function comboX(combo)
+  local m = TCF.GlintComboMult(combo)
+  local t = string.format("%.2f", m):gsub("0+$", ""):gsub("%.$", "")
+  return "x" .. t
+end
+TCF.UI.GlintComboX = comboX
 function TCF.UI.GlintComboHint(combo, pct, toolNoun)
-  local rare = floor(min(3, 1 + 0.25 * combo) * 100 - 100 + 0.5)
+  local rare = floor(TCF.GlintComboMult(combo) * 100 - 100 + 0.5)
   if pct <= 0 then
-    return string.format("|cffffd100Glint combo %s|r: rare finds are %d%% likelier. Click the next sparkling %s by hand in time to keep it going.",
-      TCF.Commas(combo), rare, toolNoun:lower())
+    return string.format("|cffffd100Glint combo %s|r: %s gathered by hand, rare finds %d%% likelier. Click the next sparkling %s by hand in time to keep it going.",
+      TCF.Commas(combo), comboX(combo), rare, toolNoun:lower())
   end
-  return string.format("|cffffd100Glint combo %s|r: rare finds are %d%% likelier and you click %d%% faster by hand. Click the next sparkling %s in time to keep it going.",
-    TCF.Commas(combo), rare, pct, toolNoun:lower())
+  return string.format("|cffffd100Glint combo %s|r: %s gathered by hand, rare finds %d%% likelier, clicks %d%% faster. Click the next sparkling %s in time to keep it going.",
+    TCF.Commas(combo), comboX(combo), rare, pct, toolNoun:lower())
 end
 function TCF.UI.GlintComboStat(combo, pct, best)
-  if combo > 0 and pct <= 0 then return string.format("Glint combo %s. Best %s", TCF.Commas(combo), TCF.Commas(best)) end
-  if combo > 0 then return string.format("Glint combo %s: clicks %d%% faster. Best %s", TCF.Commas(combo), pct, TCF.Commas(best)) end
+  if combo > 0 and pct <= 0 then return string.format("Glint combo %s: gather %s. Best %s", TCF.Commas(combo), comboX(combo), TCF.Commas(best)) end
+  if combo > 0 then return string.format("Glint combo %s: gather %s, clicks %d%% faster. Best %s", TCF.Commas(combo), comboX(combo), pct, TCF.Commas(best)) end
   return string.format("Best glint combo %s", TCF.Commas(best))
 end
 
@@ -131,7 +138,9 @@ local function handFacts(fam, i)
       f.matNoun, rolls > 1 and (" (x" .. rolls .. " rolls)") or ""),
     -- (1.9.2) the real cooldown: a glint combo makes it a bit shorter
     cooldown = string.format("One click every %.2fs.", TCF:HandCooldown(fam)) ..
-      (TCF:GlintSpeedPct(fam) > 0 and string.format(" Your glint combo makes it %d%% faster.", TCF:GlintSpeedPct(fam)) or ""),
+      (TCF:GlintSpeedPct(fam) > 0 and string.format(" Your glint combo makes it %d%% faster.", TCF:GlintSpeedPct(fam)) or "") ..
+      -- (1.9.3) and multiplies what each click gathers
+      (TCF:GlintGatherMult(fam) > 1 and string.format(" For now each click gathers %s.", TCF.UI.GlintComboX(TCF:WorkshopCombo())) or ""),
     upgrade = string.format("Upgrade your %s with the button below the %s.", f.toolNoun:lower(), f.spotNounPlural),
     spot = f.ops[i][1], gold = gold, share = share, rolls = rolls, cd = TCF:HandCooldown(fam),
   }
@@ -526,6 +535,10 @@ TCF.UI.Builders.professions = function(page, win)
     if pct > 0 then
       tt:AddLine(string.format("Your glint combo makes clicks by hand %d%% faster for now: one click every %.2fs. It ends when you miss a glint.",
         pct, TCF:HandCooldown(fam)), 1, 0.82, 0, true)
+    end
+    -- (1.9.3) and multiplies what each click by hand gathers
+    if TCF:GlintGatherMult(fam) > 1 then
+      tt:AddLine(string.format("It also multiplies what each click by hand gathers: %s for now.", TCF.UI.GlintComboX(TCF:WorkshopCombo())), 1, 0.82, 0, true)
     end
   end)
 
@@ -2315,6 +2328,9 @@ TCF.UI.Builders.professions = function(page, win)
     -- (1.9.2) the combo's other half
     tt:AddLine(string.format("Each glint in a row also makes clicks by hand %d%% faster, up to %d%% at a combo of %d. Missing a glint ends the combo.",
       floor(TCF.GLINT_SPEED * 100 + 0.5), floor(TCF.GLINT_SPEED * TCF.GLINT_SPEED_POINTS * 100 + 0.5), TCF.GLINT_SPEED_POINTS), 0.7, 0.7, 0.7, true)
+    -- (1.9.3) and what they gather
+    tt:AddLine(string.format("It multiplies what each click by hand gathers the same way: %d%% more a glint, up to %d times as much.",
+      floor(TCF.GLINT_COMBO_STEP * 100 + 0.5), TCF.GLINT_COMBO_MAX), 0.7, 0.7, 0.7, true)
   end)
   local function refreshGuild()
     local craft = TCF:CraftProf()
