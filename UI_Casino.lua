@@ -1,8 +1,9 @@
 -- TapCatForever: the Casino tab. The money and the rules are in Casino.lua; this file draws them.
 --   The page covers the whole window under the tabs (the profile column too), with a sign where
---   the profile cat sits. Sub-views: Slots, Blackjack and Death roll (DeathRoll.lua and
---   UI_DeathRoll.lua fill that one through TCF.UI.CasinoDeathRoll(container, win); it also plays
---   rock paper scissors, RPS.lua and UI_RPS.lua).
+--   the profile cat sits. (1.9.3) Two sections, picked by a switch on the sign: Casino (Slots, Blackjack and
+--   Solitaire) and Party Games (Death roll and Rock paper scissors). Both party games play in one arena
+--   (DeathRoll.lua and UI_DeathRoll.lua fill it through TCF.UI.CasinoDeathRoll(container, win); rock paper
+--   scissors is RPS.lua and UI_RPS.lua): its view is "deathroll", and the arena shows the game picked.
 --   Slots: a cartoon cat slot machine; the reels scroll, slow down and stop left to right, the
 --   lever pulls, the bulbs chase, and a win glows on the line and bursts coins (a big win does a
 --   bigger show, inside the window only). Blackjack: cards slide from the shoe, the hole card flips.
@@ -1060,9 +1061,50 @@ TCF.UI.Builders.casino = function(page, win)
   sign:EnableMouse(true)
   cv.sign = sign   -- the window's compact layout moves and scales the sign with the table (UI_Window.lua)
   local plate = tex(sign, "sign", 300, 56, "ARTWORK"); plate:SetPoint("CENTER", 0, -1); plate:SetTexCoord(0, 1, 0.1, 1)
-  local sTitle = U.Text(sign, "GameFontNormalLarge", "TapCat Casino"); sTitle:SetPoint("CENTER", 0, 5); sTitle:SetTextColor(1, 0.85, 0.3)
-  local sSub = U.Text(sign, "GameFontHighlightSmall", "Just for fun"); sSub:SetPoint("TOP", sTitle, "BOTTOM", 0, -2)
-  sSub:SetTextColor(0.85, 0.8, 0.95)
+  -- (1.9.3) the title a little higher, and under it the switch between the two sections (in place of "Just for
+  -- fun"), like the Adventure tab's switch row: two buttons 18 high, the lit one is the section shown
+  local sTitle = U.Text(sign, "GameFontNormalLarge", "TapCat Casino"); sTitle:SetTextColor(1, 0.85, 0.3)
+  local secBtns = {}
+  for _, sec in ipairs({ { "casino", "Casino" }, { "party", "Party Games" } }) do
+    secBtns[sec[1]] = U.Button(sign, sec[2], 118, 18, function() cv:SetSection(sec[1]); TCF:PlaySound("click") end)
+  end
+  cv.sectionBtns = secBtns
+  -- where the switch sits: on the sign under its title, or (compact, where the Casino is drawn at half size) as two
+  -- bigger buttons in the empty strip right of the sign, the title alone on the sign, so they stay easy to read
+  -- and click
+  local function placeSwitch(compact)
+    local a, b = secBtns.casino, secBtns.party
+    a:ClearAllPoints(); b:ClearAllPoints()
+    sTitle:ClearAllPoints()
+    local font = compact and "GameFontNormalHuge" or "GameFontNormal"
+    if a.fontNow ~= font then
+      for _, x in ipairs({ a, b }) do
+        x.fontNow = font
+        if x.SetNormalFontObject then
+          -- (GameFontNormalHuge for both: the huge highlight font isn't in every client)
+          x:SetNormalFontObject(font); x:SetHighlightFontObject(compact and font or "GameFontHighlight")
+        end
+      end
+    end
+    if compact then
+      sTitle:SetPoint("CENTER", sign, "TOP", 0, -30)
+      a:SetSize(240, 40); b:SetSize(240, 40)
+      a:SetPoint("TOPLEFT", sign, "TOPRIGHT", 16, -10); b:SetPoint("TOPLEFT", a, "TOPRIGHT", 12, 0)
+    else
+      sTitle:SetPoint("CENTER", sign, "TOP", 0, -20)
+      a:SetSize(118, 18); b:SetSize(118, 18)
+      a:SetPoint("TOPRIGHT", sign, "TOP", -3, -28); b:SetPoint("TOPLEFT", sign, "TOP", 3, -28)
+    end
+  end
+  placeSwitch(false)
+  U.Tip(secBtns.casino, function(tt)
+    tt:AddLine("Casino", 1, 0.82, 0)
+    tt:AddLine("Slots, Blackjack and Solitaire.", 1, 1, 1, true)
+  end)
+  U.Tip(secBtns.party, function(tt)
+    tt:AddLine("Party Games", 1, 0.82, 0)
+    tt:AddLine("Death roll and rock paper scissors, against the house cat or a friend in your party or raid.", 1, 1, 1, true)
+  end)
   local signBulbs = {}
   for i = 0, 9 do
     local b = tex(sign, "bulb", 9, 9, "OVERLAY"); b:SetPoint("CENTER", sign, "TOPLEFT", 30 + i * 28.5, -8)
@@ -1071,17 +1113,35 @@ TCF.UI.Builders.casino = function(page, win)
 
   local c = TCF:CasinoData()
   cv.view = c.view or "slots"
-  -- sub-view buttons, the limits and the stats. (1.9.2) Four games: the buttons are 80 wide on an 83 px step, in
-  -- the room the three had (they end at x 338), so the two lines keep their 534 px from x 346
-  local VIEWS = { { "slots", "Slots" }, { "blackjack", "Blackjack" }, { "deathroll", "Death roll" }, { "solitaire", "Solitaire" } }
-  local VIEW_W, VIEW_STEP = 80, 83
+  -- the game buttons, the limits and the stats. (1.9.3) Each section has its own game buttons, spread over the
+  -- room the four had (x 9 to 338, 3 apart), so the two lines keep their 534 px from x 346. Rock paper scissors
+  -- has its own button: it opens the arena on that game (cv:OpenGame).
+  local SECTION_GAMES = {
+    casino = { { "slots", "Slots" }, { "blackjack", "Blackjack" }, { "solitaire", "Solitaire" } },
+    party = { { "deathroll", "Death roll" }, { "rps", "Rock paper scissors" } },
+  }
+  local ROW_X, ROW_W, ROW_GAP = 9, 329, 3
   local vbtns = {}
-  for i, v in ipairs(VIEWS) do
-    local b = U.Button(cv, v[2], VIEW_W, 24, function() cv:SetView(v[1]); TCF:PlaySound("click") end)
-    b:SetPoint("TOPLEFT", 9 + (i - 1) * VIEW_STEP, -5)
-    vbtns[v[1]] = b
+  for sec, list in pairs(SECTION_GAMES) do
+    local w = floor((ROW_W - (#list - 1) * ROW_GAP) / #list)
+    for i, v in ipairs(list) do
+      local b = U.Button(cv, v[2], w, 24, function() cv:OpenGame(v[1]); TCF:PlaySound("click") end)
+      b:SetPoint("TOPLEFT", ROW_X + (i - 1) * (w + ROW_GAP), -5)
+      b.section = sec
+      vbtns[v[1]] = b
+    end
   end
   cv.viewBtns = vbtns
+  U.Tip(vbtns.deathroll, function(tt)
+    tt:AddLine("Death roll", 1, 0.82, 0)
+    tt:AddLine("Take turns rolling, each roll 1 to the last number. Whoever rolls a 1 loses.", 1, 1, 1, true)
+    if not vbtns.deathroll:IsEnabled() then tt:AddLine("Finish your rock paper scissors game first.", 1, 0.5, 0.5, true) end
+  end)
+  U.Tip(vbtns.rps, function(tt)
+    tt:AddLine("Rock paper scissors", 1, 0.82, 0)
+    tt:AddLine("Pick rock, paper or scissors. Rock beats scissors, scissors beat paper, paper beats rock. A tie plays again.", 1, 1, 1, true)
+    if not vbtns.rps:IsEnabled() then tt:AddLine("Finish your death roll first.", 1, 0.5, 0.5, true) end
+  end)
   -- (1.9.2) two lines of 534 px that never wrap (a wrapped line ran on under the game): the bets and how much
   -- lucky play is left, then the game's numbers. Each shows a shorter text when its longer one doesn't fit.
   local BAR_W = 534
@@ -1110,13 +1170,28 @@ TCF.UI.Builders.casino = function(page, win)
     tt:AddLine("Bets are at least 10 TapCoins and at most half your TapCoins.", 0.7, 0.7, 0.7, true)
   end)
 
-  local function Area()
-    local f = CreateFrame("Frame", nil, cv); f:SetSize(CW, CH); f:SetPoint("TOPLEFT", 9, -32)
+  local function Area(top, h)
+    local f = CreateFrame("Frame", nil, cv); f:SetSize(CW, h or CH); f:SetPoint("TOPLEFT", 9, -(top or 32))
     if f.SetClipsChildren then f:SetClipsChildren(true) end
     f:Hide()
     return f
   end
-  local slotsBox, bjBox, drBox, solBox = Area(), Area(), Area(), Area()
+  -- (1.9.3) the top of the Party Games section keeps a strip for a small banner (TCF.UI.InviteBanner(parent),
+  -- 22 high, the games' full width), and the arena sits under it, as much shorter. Without the banner the strip
+  -- stays empty.
+  local BANNER_H, BANNER_GAP = 22, 2
+  local bannerSlot = CreateFrame("Frame", nil, cv); bannerSlot:SetSize(CW, BANNER_H); bannerSlot:SetPoint("TOPLEFT", 9, -32)
+  bannerSlot:Hide()
+  cv.bannerSlot = bannerSlot
+  if TCF.UI.InviteBanner then
+    local ok, banner = pcall(TCF.UI.InviteBanner, bannerSlot)
+    if ok and type(banner) == "table" then
+      cv.banner = banner
+      if banner.GetNumPoints and banner.SetAllPoints and banner:GetNumPoints() == 0 then banner:SetAllPoints(bannerSlot) end
+    end
+  end
+  local slotsBox, bjBox, solBox = Area(), Area(), Area()
+  local drBox = Area(32 + BANNER_H + BANNER_GAP, CH - BANNER_H - BANNER_GAP)
   cv.slotsBox, cv.bjBox, cv.deathroll, cv.solBox = slotsBox, bjBox, drBox, solBox
   cv.slots = SlotsView(slotsBox, cv)
   cv.bj = BlackjackView(bjBox, cv)
@@ -1149,13 +1224,60 @@ TCF.UI.Builders.casino = function(page, win)
   end
   function cv:OnPlaced(mode)
     self.placedMode = mode
+    placeSwitch(mode == "compact")
     self:SetHeight(self:Height(mode) - 60)
     solBox:SetHeight((mode == "compact" and self.view == "solitaire") and TCF.SOL_BOX_H.compact or CH)
     if self.sol and self.sol.SetLayout and self.sol.mode ~= (mode == "compact" and "compact" or "full") then self.sol:SetLayout(mode) end
   end
 
   local boxes = { slots = slotsBox, blackjack = bjBox, deathroll = drBox, solitaire = solBox }
+  -- (1.9.3) the section a view is in: the arena ("deathroll") is Party Games, the rest the Casino
+  local function sectionOf(v) return v == "deathroll" and "party" or "casino" end
+  function cv:Section() return sectionOf(self.view) end
+  -- the Casino section's last game (an old save without one: its last view, if that was a Casino game)
+  local function casinoGame()
+    local g = c.casinoGame
+    if boxes[g] and sectionOf(g) == "casino" then return g end
+    return (boxes[c.view] and sectionOf(c.view) == "casino") and c.view or "slots"
+  end
+  -- the game buttons, the switch and the banner's strip as the view on screen has them: the section's own game
+  -- buttons, its game lit (in Party Games the game the arena shows); a party game the arena can't show now (the
+  -- other one is being played) can't be picked
+  local function syncButtons()
+    local sec = sectionOf(cv.view)
+    local lit = cv.view
+    local DR = TCF.DR
+    if sec == "party" then lit = DR and DR.ViewGame and DR.ViewGame() or "deathroll" end
+    for k, b in pairs(vbtns) do
+      local mine = b.section == sec
+      if (b:IsShown() and true or false) ~= mine then b:SetShown(mine) end
+      if k == lit then b:LockHighlight() else b:UnlockHighlight() end
+      if b.section == "party" then b:SetEnabled(not (DR and DR.CanShowGame) or DR.CanShowGame(k)) end
+    end
+    for k, b in pairs(secBtns) do if k == sec then b:LockHighlight() else b:UnlockHighlight() end end
+    if (bannerSlot:IsShown() and true or false) ~= (sec == "party") then bannerSlot:SetShown(sec == "party") end
+  end
+  cv.SyncButtons = syncButtons
+  -- a section: its last game (Party Games: the arena, on the game it showed last)
+  function cv:SetSection(sec)
+    if sec == "party" then self:SetView("deathroll") else self:SetView(casinoGame()) end
+  end
+  -- a game button: a Casino game, or a party game (the arena, on that game: refused while the other one is
+  -- being played, as the arena's own switch was)
+  function cv:OpenGame(key)
+    if key == "deathroll" or key == "rps" then
+      self:SetView("deathroll")
+      if TCF.DR and TCF.DR.ShowGame then TCF.DR.ShowGame(key) end
+      syncButtons()
+      self:Refresh(false)
+    else
+      self:SetView(key)
+    end
+  end
   function cv:SetView(v)
+    -- (1.9.3) "rps": the arena on rock paper scissors; "casino" and "party": a section's last game
+    if v == "rps" then return self:OpenGame("rps") end
+    if v == "casino" or v == "party" then return self:SetSection(v) end
     if not boxes[v] then v = "slots" end
     local was = self.view
     -- leaving a game mid-animation finishes it (and pays)
@@ -1166,10 +1288,13 @@ TCF.UI.Builders.casino = function(page, win)
     end
     self.view = v
     TCF:CasinoData().view = v
+    if sectionOf(v) == "casino" then TCF:CasinoData().casinoGame = v end
     -- (compact) Solitaire is taller: the Casino is placed again when it comes or goes
     if (was == "solitaire") ~= (v == "solitaire") and self.placedMode == "compact" and win.PlaceCasino then win:PlaceCasino() end
     for k, b in pairs(boxes) do b:SetShown(k == v) end
-    for k, b in pairs(vbtns) do if k == v then b:LockHighlight() else b:UnlockHighlight() end end
+    syncButtons()
+    -- (the compact menu button names the section: "Casino: Party Games")
+    if win.RefreshMenuButton then win:RefreshMenuButton() end
     self:Refresh(false)
   end
   function cv:SetBet(n)
@@ -1206,6 +1331,7 @@ TCF.UI.Builders.casino = function(page, win)
     return stake ~= nil and TCF:CasinoVeilRunning(key, stake, luck)
   end
   function cv:Refresh(light)
+    syncButtons()
     if self.view == "solitaire" then
       -- (not a bet: the two lines are Solitaire's, each the shorter one when the longer doesn't fit)
       local a1, a2 = TCF:SolHeader(1)
@@ -1255,6 +1381,9 @@ TCF.UI.Builders.casino = function(page, win)
   end
   cv:SetScript("OnUpdate", function(_, e)
     cv.clock = (cv.clock or 0) + e
+    -- (1.9.3) the arena can change its game by itself (a challenge comes in): the game buttons follow
+    cv.syncAt = (cv.syncAt or 0) + e
+    if cv.syncAt >= 0.25 then cv.syncAt = 0; syncButtons() end
     -- a veil whose game isn't on screen or isn't showing a round any more comes off (the games lift their
     -- own when the reveal ends; this catches the rest)
     for game in pairs(TCF.casinoVeils) do

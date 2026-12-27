@@ -8,9 +8,10 @@
 --
 -- Also here: the one allowed pop-up during play, a tiny Accept/Decline prompt just above the screen
 -- cat when a party member challenges you (it goes away after 60 seconds), for a death roll or a game
--- of rock paper scissors. The same scene plays rock paper scissors (RPS.lua) on a mountaintop: the
--- "Death roll / Rock paper scissors" switch under the top bar picks the game, and UI_RPS.lua adds
--- that game's parts (paw signs, pick buttons, its texts) to the scene.
+-- of rock paper scissors. The same scene plays rock paper scissors (RPS.lua) on a mountaintop, and
+-- UI_RPS.lua adds that game's parts (paw signs, pick buttons, its texts) to the scene. (1.9.3) The
+-- Casino's Party Games section has a button for each game (DR.ShowGame picks it); the scene's own
+-- "Death roll / Rock paper scissors" switch under the top bar is kept, hidden, for its state.
 local ADDON, TCF = ...
 local floor, min, max, sin, cos, random, pi, abs = math.floor, math.min, math.max, math.sin, math.cos, math.random, math.pi, math.abs
 local ART = TCF.ART_PATH .. "casino\\"
@@ -404,6 +405,8 @@ function TCF.UI.CasinoDeathRoll(container, win)
     tt:AddLine("Rock paper scissors", 1, 0.82, 0)
     tt:AddLine("Pick rock, paper or scissors. Rock beats scissors, scissors beat paper, paper beats rock. A tie plays again.", 1, 1, 1, true)
   end)
+  -- (1.9.3) the Casino's Party Games buttons pick the game now
+  v.gameDR:Hide(); v.gameRPS:Hide()
 
   -- invite (when a friend challenges you)
   local inv = U.Panel(scene, 330, 78, 0.92)
@@ -1067,4 +1070,19 @@ end
 function DR.ViewGame()
   local v = views[1]
   return (v and v.game == "rps") and "rps" or "deathroll"
+end
+-- (1.9.3) the Casino's Party Games buttons: the arena on game ("deathroll" or "rps"), as the scene's own switch
+-- did it (not while the other game is being played: the arena keeps showing that one). Returns the game shown.
+function DR.ShowGame(game)
+  local v = views[1]
+  if v then v:SetGame(game == "rps" and "rps" or "dr") end
+  return DR.ViewGame()
+end
+-- can the arena show game now (it shows it already, or no game is being played)
+function DR.CanShowGame(game)
+  local v = views[1]
+  if not v then return false end
+  local want = game == "rps" and "rps" or "dr"
+  if want == "rps" and not v.BuildRPS then return false end
+  return v.game == want or not v:Locked()
 end
