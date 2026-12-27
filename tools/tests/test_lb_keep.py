@@ -97,8 +97,11 @@ def check(seed, load_addon):
       LT.reset(); _fire("PLAYER_LOGIN"); TapCatForever.LearnSelf("Kara")
       _r = { kept = _entry("ancient-forever") ~= nil, shown = false, relay = false, queued = false }
       for _, r in ipairs(TapCatForever:LeaderboardRows("taps")) do if r.n == "Ancient-Forever" then _r.shown = true end end
-      for _, k in ipairs(LT.pickRelays(GetTime(), 1e12, true)) do if k == "ancient-forever" then _r.relay = true end end
-      LT.relay(GetTime(), 1e12, true)
+      -- (not in the hourly batches, which pick from the last 30 days as before; a newcomer's batch can pick it)
+      _r.hourly = false
+      for _, k in ipairs(LT.pickRelays(GetTime(), 1e12, true)) do if k == "ancient-forever" then _r.hourly = true end end
+      for _, k in ipairs(LT.pickRelays(GetTime(), 1e12, false)) do if k == "ancient-forever" then _r.relay = true end end
+      LT.relay(GetTime(), 1e12, false)
       for _, it in ipairs(LT.state().queue) do
         if it.text:find("^L1;Ancient%-Forever;") and it.text:find(";" .. (_srv - 400 * 86400) .. "$") then _r.queued = true end
       end
@@ -106,7 +109,8 @@ def check(seed, load_addon):
     r = lua.eval("_r")
     ck(r.kept, "a summary 400 days old passed on by someone else is taken and kept")
     ck(r.shown, "it shows on the board")
-    ck(r.relay and r.queued, "it is passed on, with its own time (the random older place of a regular relay)")
+    ck(r.relay and r.queued, "it is passed on to a newcomer, with its own time (the random older place)")
+    ck(not r.hourly, "but not in the hourly batches, which still pick from the last 30 days (older clients refuse older)")
 
     # 3. a take-me-off 400 days old still keeps an old copy out, a newcomer still gets it, and only the player's own
     # summary brings them back
@@ -242,5 +246,43 @@ def check(seed, load_addon):
     lua2 = client('TapCatForeverDB = { ui = { shareDev = false, lbRemove = { ["kara-forever"] = %d } } }' % (srv - 400 * DAY))
     ck(lua2.eval("TapCatForever.db.ui.lbRemove ~= nil and TapCatForever.db.ui.lbRemove['kara-forever'] ~= nil"), "a take-me-off 400 days old still waits to be sent")
     ck(lua2.eval("TapCatForever.LeaderboardRemovePending()") == True, "and the addon still means to send it")
+    # 8. (1.9.3) a saved take-me-off for a character never played again keeps no other character on the channel:
+    # only one that may be this character's (its name starting with the name the game gives us) does
+    def optedOut(rm, name="Kara"):
+        l = load_addon(login=False)
+        l.execute(LB_CLIENT)
+        l.execute('_charName = "%s"; _srv = %d; IsInGuild = function() return true end' % (name, srv))
+        l.execute('TapCatForeverDB = { ui = { shareDev = false, lbRemove = { %s } } }' % rm)
+        l.execute('_fire("ADDON_LOADED", "TapCatForever"); _fire("PLAYER_LOGIN")')
+        return l
+    l3 = optedOut('["oldalt-forever"] = %d' % (srv - 400 * DAY))
+    ck(l3.eval("TapCatForever.LeaderboardRemovePending()") is False, "an old take-me-off of another character doesn't keep the channel")
+    l4 = optedOut('["kara-forever"] = %d, ["oldalt-forever"] = %d' % (srv - 400 * DAY, srv - 400 * DAY))
+    ck(l4.eval("TapCatForever.LeaderboardRemovePending()") is True, "one that may be ours does, until the name is known")
+    l4.execute('TapCatForever.LearnSelf("Kara")')
+    ck(l4.eval("TapCatForever.LeaderboardRemovePending()") is True, "and it is ours: it waits to be sent")
+    l5 = optedOut('["ziggutrip-forever"] = %d' % (srv - 400 * DAY), name="Ziggu")
+    ck(l5.eval("TapCatForever.LeaderboardRemovePending()") is True, "a two-word name: the first word the game gives is enough")
+    l5.execute('TapCatForever.LearnSelf("Ziggu Other")')
+    ck(l5.eval("TapCatForever.LeaderboardRemovePending()") is False, "once the name is known and it isn't ours, the channel can go")
+
+    # 9. scrolling a full board moves the rows without ranking all of them again
+    lua.execute(r'''
+      local TCF = TapCatForever
+      local calls, orig = 0, TCF.LeaderboardSection
+      TCF.LeaderboardSection = function(...) calls = calls + 1; return orig(...) end
+      local v = TCF.leaderboardView
+      TCF.window.lbScroll = 0
+      v:Refresh()
+      _r = { first = calls }
+      v.scripts.OnMouseWheel(v, -1)
+      v.scripts.OnMouseWheel(v, -1)
+      _r.wheel, _r.scroll = calls - _r.first, TCF.window.lbScroll
+      _r.row1 = v.rows[1].entry and v.rows[1].entry.rank
+      TCF.LeaderboardSection = orig
+    ''')
+    r = lua.eval("_r")
+    ck(r.first >= 1 and r.wheel == 0 and r.scroll == 2 and r.row1 == 3,
+       "the mouse wheel moves the rows of the ranked list without ranking again (%s, %s more, scroll %s, top row %s)" % (r.first, r.wheel, r.scroll, r.row1))
     print("leaderboard keeps everyone (no 30 days; %d players: %.0f bytes a full row, %.2f MB; tab %.0f ms, section %.0f ms, Solitaire %.0f ms, load tidy %.0f ms, new player %.1f ms): all checks passed"
           % (MAXN, per, size / 1e6, draw, rows, sol, prune, merge))

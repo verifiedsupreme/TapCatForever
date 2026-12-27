@@ -74,12 +74,12 @@ local PREFIX = "TapCatFvr"           -- shared with Party.lua and DevView.lua
 local CHANNEL = "TapCatFvrShare"     -- DevView.lua's hidden channel
 -- (1.9.3) Nobody drops off with time: a full board drops the player seen longest ago. 3,000 players: a row with
 -- every field is about 1 KB in the saved file (about 3 MB for a full realm, most rows are smaller), and a full
--- board draws in 20 to 40 ms (the tab redraws every 5 seconds), sorts at login in about 50 ms and takes a new
--- player in under a millisecond (tools/tests/test_lb_keep.py measures them). 5,000 would be 5 MB a realm and a
--- 60 ms redraw; 500 leaves little room once nobody drops off with time.
+-- board draws in 15 to 30 ms (the tab redraws every 5 seconds; scrolling reuses the ranked list), sorts at login in
+-- about 50 ms and takes a new player in under a millisecond (tools/tests/test_lb_keep.py measures them). 5,000 would
+-- be 5 MB a realm and a 60 ms redraw; 500 leaves little room once nobody drops off with time.
 local MAX_ENTRIES = 3000             -- players kept per realm
 local MAX_REMOVED = 3000             -- "take me off" notes kept per realm (their own cap: a note never makes a player go)
-local NOTE_RECENT = 30 * 86400       -- a note older than this is passed on to newcomers only, not in the regular relays
+local RELAY_RECENT = 30 * 86400      -- a player or note last heard of longer ago is passed on to newcomers only, not hourly
 local SKEW = 600                     -- a summary may be this far ahead of our clock (clocks differ a little)
 local FIRST_DELAY = 45               -- seconds after login or opting in before our first summary (the channel joins at 20)
 local OWN_GAP, OWN_JITTER = 12 * 60, 3 * 60   -- then every 12 to 15 minutes
@@ -184,13 +184,18 @@ local function myKey() local f = myFull(); return f and keyOf(f) end
 -- and the two such rows players reported by name, wherever they turn up
 local KNOWN_SHADOWS = { ["itscaffeinated-trip"] = true, ["ziggutrip-caffeinated"] = true,
   ["ziggu-trip"] = true, ["its-caffeinated"] = true }
-local function shadowed(b, k)
+-- your realm as it is in a key ("forever"), or false while it isn't known
+local function realmKey()
+  local mr = myRealm()
+  return mr and (mr:gsub("[%s%-']", "")):lower() or false
+end
+-- (1.9.3) mrk: realmKey(), worked out once by a caller that checks every row of a full board
+local function shadowed(b, k, mrk)
   if type(k) ~= "string" then return false end
   if KNOWN_SHADOWS[k] then return true end
   local n, r = k:match("^([^%-]+)%-(.+)$")
-  local mr = myRealm()
-  if not n or not mr then return false end
-  local mrk = (mr:gsub("[%s%-']", "")):lower()
+  if mrk == nil then mrk = realmKey() end
+  if not n or not mrk then return false end
   if r == mrk then return false end
   local function real(key) return (b and b.e and b.e[key] ~= nil) or key == myKey() end
   -- the same player under the second word of someone's name ("Its Caffeinated-Trip")
@@ -311,10 +316,10 @@ end
 
 -- drop anything odd or too far ahead, and keep MAX_ENTRIES (1.9.3: however old; a full board keeps keepFirst's)
 local function prune(b, t)
-  local n, list = 0, {}
+  local n, list, mrk = 0, {}, realmKey()
   for k, e in pairs(b.e) do
     if type(k) ~= "string" or not validEntry(e) or keyOf(e.n) ~= k or standIn(e.n) or e.ts > t + SKEW
-       or shadowed(b, k) then
+       or shadowed(b, k, mrk) then
       b.e[k] = nil
     else
       cleanSolB(e.x)   -- (1.9.3) a bad field 10 goes on its own
@@ -686,7 +691,8 @@ local function remove(b, k, ts, t, name)
   local n, oldK, oldTs = 0, nil, nil
   for kk, v in pairs(b.rm) do
     n = n + 1
-    if not oldTs or v < oldTs then oldK, oldTs = kk, v end
+    -- (the same note prune would drop: the oldest, and of two as old the later key)
+    if not oldTs or v < oldTs or (v == oldTs and kk > oldK) then oldK, oldTs = kk, v end
   end
   if n > MAX_REMOVED then b.rm[oldK] = nil; b.rmn[oldK] = nil end
   return true
@@ -853,10 +859,23 @@ end
 
 -- DevView.lua keeps the hidden channel joined while this is true (opted out, removal not sent yet)
 -- (1.6.1.2) while the own name isn't known yet, a saved "take me off" may be ours: the channel stays
+-- (1.9.3) A saved "take me off" no longer runs out of time, so one for a character that is never played again would
+-- keep every character of an opted-out account on the channel for good: only one that may be this character's counts,
+-- its name starting with the first word of the name the game gives us (the whole name when it has one word).
 local function removalMaybe()
   local ui = TCF.db and TCF.db.ui
-  return ui ~= nil and type(ui.lbRemove) == "table" and next(ui.lbRemove) ~= nil and myKey() == nil
+  if not ui or type(ui.lbRemove) ~= "table" or next(ui.lbRemove) == nil or myKey() ~= nil then return false end
+  local n = UnitName and UnitName("player")
+  local first = plain(n) and n:match("^%s*(%S+)")
+  if not first then return true end   -- (no name at all: any of them may be ours)
+  first = first:lower()
+  for k in pairs(ui.lbRemove) do
+    local kn = type(k) == "string" and k:match("^([^%-]+)")
+    if kn and kn:sub(1, #first) == first then return true end
+  end
+  return false
 end
+local nameWait = false   -- (1.9.3) the channel was kept for a "take me off" that may have been ours
 function TCF.LeaderboardRemovePending()
   if optedIn() then return false end
   return pendingRemoval() ~= nil or removalMaybe()
@@ -941,9 +960,11 @@ end
 -- What is worth passing on: entries and "take me off" notes not heard on the channel since `since`
 -- (and, hourly, not passed on by us in the last hour). At most one note, the freshest, goes first;
 -- then the freshest entries, plus one older one picked at random so older players keep spreading too.
--- (1.9.3) Nothing is too old to pass on, and the cost is the same RELAY_BATCH: the hourly batches only take a note
--- from the last NOTE_RECENT (the notes now pile up for good, and would otherwise take a place in every batch), while
--- a newcomer, who may still have the player, can get any note. Old players spread through the random place only.
+-- (1.9.3) Nothing is too old to pass on, and the cost is the same RELAY_BATCH. The hourly batches pick as before,
+-- among players and notes from the last RELAY_RECENT: the others online kept what they heard (a player no longer
+-- drops off), and clients before 1.9.3 refuse anything older, so a long-gone player there would waste a place in
+-- every batch. A newcomer's batch can pick any age: a newcomer is the one likely to be missing them, so long-gone
+-- players spread through its random place, and a newcomer may still hold a player whose note is old.
 local function pickRelays(t, since, hourly)
   local b = board(false)
   if not b then return {} end
@@ -957,12 +978,12 @@ local function pickRelays(t, since, hourly)
   local out = {}
   local rk, rts
   for k, ts in pairs(b.rm) do
-    if b.rmn[k] and (not hourly or st == 0 or ts >= st - NOTE_RECENT) and wanted(k) and (not rts or ts > rts or (ts == rts and k < rk)) then rk, rts = k, ts end
+    if b.rmn[k] and (not hourly or st == 0 or ts >= st - RELAY_RECENT) and wanted(k) and (not rts or ts > rts or (ts == rts and k < rk)) then rk, rts = k, ts end
   end
   if rk then out[1] = rk end
   local list = {}
   for k, e in pairs(b.e) do
-    if wanted(k) then list[#list + 1] = k end
+    if wanted(k) and (not hourly or st == 0 or e.ts >= st - RELAY_RECENT) then list[#list + 1] = k end
   end
   table.sort(list, function(x, y)
     if b.e[x].ts ~= b.e[y].ts then return b.e[x].ts > b.e[y].ts end
@@ -1433,9 +1454,10 @@ function TCF:LeaderboardSection(section, sub)
   end
   local b = board(false)
   if b then
+    local mrk = realmKey()
     for k, e in pairs(b.e) do
       -- (1.9.3: however long ago they were seen. The Solitaire level: not the account's other characters)
-      if k ~= mine and not shadowed(b, k) and not (sub == "sollevel" and ownAccount(k)) then add(e) end
+      if k ~= mine and not shadowed(b, k, mrk) and not (sub == "sollevel" and ownAccount(k)) then add(e) end
     end
   end
   local own = self:LeaderboardOwnEntry()
@@ -1460,9 +1482,10 @@ function TCF:LeaderboardSolDaily(D)
   local b = board(false)
   local byD = b and type(b.sol) == "table" and b.sol[D]
   if byD then
+    local mrk = realmKey()
     for k, r in pairs(byD) do
       local e = b.e[k]
-      if k ~= mine and e and not shadowed(b, k) and not ownAccount(k) then
+      if k ~= mine and e and not shadowed(b, k, mrk) and not ownAccount(k) then
         list[#list + 1] = { n = e.n, c = e.c, l = e.l, t = e.t, v = e.v, ts = r.ts, seen = e.ts, val = r.s, moves = r.m }
       end
     end
@@ -1522,7 +1545,14 @@ function TCF:LeaderboardSolBoard(kind)
   local list, heard = {}, 0
   local mine, st = myKey(), serverNow()
   local today = floor(st / 86400)
-  local function short(n) return TCF.LeaderboardDisplayName(n) end
+  -- (as TCF.LeaderboardDisplayName, with your realm read once for a full board)
+  local mrl = myRealm()
+  mrl = mrl and mrl:lower()
+  local function short(n)
+    local nm, r = n:match("^([^%-]+)%-(.+)$")
+    if nm and mrl and r:lower() == mrl then return nm end
+    return n
+  end
   -- one player's value on this board from their field 9 and 10 (x), or nil
   local function value(x)
     if type(x) ~= "table" then return nil end
@@ -1539,8 +1569,9 @@ function TCF:LeaderboardSolBoard(kind)
   local b = joined and board(false)
   if b then
     local byD = kind == "daily" and type(b.sol) == "table" and b.sol[today] or nil
+    local mrk = realmKey()
     for k, e in pairs(b.e) do
-      if k ~= mine and not shadowed(b, k) and not ownAccount(k) then
+      if k ~= mine and not shadowed(b, k, mrk) and not ownAccount(k) then
         heard = heard + 1
         local v, sub
         if kind == "daily" then
@@ -1737,7 +1768,12 @@ ev:SetScript("OnUpdate", function(_, e)
     if #queue > 0 then wipe(queue) end
     signupPending = false
     -- this character's "take me off", once DevView.lua has joined the channel for it; then it leaves
-    if removalMaybe() then probeSelf(t) end   -- the note is sent under the name the game uses for us
+    if removalMaybe() then nameWait = true; probeSelf(t)   -- the note is sent under the name the game uses for us
+    elseif nameWait and not pendingRemoval() then
+      -- (1.9.3) the name is known now and none of them is ours: the channel goes, unless something else needs it
+      nameWait = false
+      if TCF.DevLeaveIfUnwanted then TCF.DevLeaveIfUnwanted() end
+    end
     if pendingRemoval() and sendRemove(t) and TCF.DevLeaveIfUnwanted then TCF.DevLeaveIfUnwanted() end
     return
   end
@@ -1776,12 +1812,13 @@ TCF.LeaderboardTest = {
     helloAt, helloSince, lastHello, lastRemoveAt, lastOwnSentAt, lastSweep = nil, nil, -1e9, -1e9, -1e9, -1e9
     lastRelayAt = -1e9
     signupPending = false
-    probeAt, probes = -1e9, 0
+    probeAt, probes, nameWait = -1e9, 0, false
     TCF.SelfSender, TCF.SelfBase = nil, nil   -- the tests' stand-in for a relog: the own name is learned again
   end,
   setOwnAt = function(t) ownAt = t end,
   event = function(...) onEvent(ev, ...) end,
   prune = prune,
+  removalMaybe = removalMaybe,
   serverNow = serverNow,
   pickRelays = pickRelays,
   relay = relay,

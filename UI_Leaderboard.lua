@@ -205,6 +205,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
   page:SetScript("OnMouseWheel", function(_, d)
     if not TCF.LeaderboardOptedIn() then return end
     win.lbScroll = max(0, (win.lbScroll or 0) - d)
+    page.keepList = true   -- (1.9.3) a full board is 3,000 players: scrolling moves the rows, it doesn't rank them again
     page:Refresh()
   end)
 
@@ -277,6 +278,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
     end
   end
   function drawPage(page)
+    local keep = page.keepList and not TCF.LeaderboardDirty()
+    page.keepList = nil
     TCF.LeaderboardDirty(true)
     local on = TCF.LeaderboardOptedIn()
     join:SetShown(not on)
@@ -293,7 +296,9 @@ TCF.UI.Builders.leaderboard = function(page, win)
     if sec ~= "class" and sec ~= "prof" then sec = "taps"; win.lbSection = sec end
     win.lbClass = TCF.CLASS_BY_KEY[win.lbClass or ""] and win.lbClass or TCF.db.class
     local sub = sec == "taps" and win.lbSort or sec == "class" and win.lbClass or win.lbProf
-    local list = TCF:LeaderboardSection(sec, sub)
+    local listKey = sec .. ":" .. tostring(sub)
+    local list = (keep and page.list and page.listKey == listKey) and page.list or TCF:LeaderboardSection(sec, sub)
+    page.listKey = listKey
     win.lbScroll = max(0, min(win.lbScroll or 0, #list - ROWS))
     page.list = list
     local realm = TCF.LeaderboardRealm()
