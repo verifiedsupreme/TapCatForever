@@ -60,8 +60,10 @@
 --   fair win (0.0 without one) and the most Classic and Hard games won in a row. It only ever comes after a ninth
 --   field (the same character sends both, never solHome), so a 1.9.2 client, which reads nine fields, skips it, and
 --   a message from a 1.9.2 client simply has no bests. Every reader checks each time with the sender's bounds
---   (TCF.Sol.ModeBoardOK); a field 10 with any number out of bounds is dropped whole. The Casino's Solitaire view
---   shows these boards (UI_Solitaire.lua, TCF:LeaderboardSolBoard).
+--   (TCF.Sol.ModeBoardOK) and against field 9's wins (the streak can't pass them; a Classic or Hard record is a win);
+--   a field 10 with any number out of bounds is dropped whole, and only it. A 1.9.2 client passes on such an L2
+--   without field 10 under the same time, so the full copy is taken over a cut one (fuller). The Casino's Solitaire
+--   view shows these boards to players who share (UI_Solitaire.lua, TCF:LeaderboardSolBoard).
 -- A later version may add more numbers to a list or more fields at the end; they are skipped.
 local ADDON, TCF = ...
 local floor, min, max, random = math.floor, math.min, math.max, math.random
@@ -251,17 +253,28 @@ local function validSol(l)
   if not validList(l, SOL_N, TYCOON_MAX) then return false end
   return l[1] >= 1 and l[1] <= 50
 end
--- (1.9.3) x.solb = { easy secs, moves, classic secs, moves, hard secs, moves, win streak } (optional)
+-- (1.9.3) x.solb = { easy secs, moves, classic secs, moves, hard secs, moves, win streak } (optional). wins: field 9's
+-- Classic and Hard wins (x.sol[2]), which the streak can't pass, and which a Classic or a Hard record needs (each is
+-- a win of its own; Easy's wins aren't in field 9). Without wins the list alone is checked.
 local SOLB_N, SOLB_DRAW, SOLB_RUN = 7, { 1, 1, 3 }, 100000
-local function validSolB(l)
+local function validSolB(l, wins)
   if not validList(l, SOLB_N, TYCOON_MAX) or l[7] > SOLB_RUN or not TCF.Sol then return false end
   for i = 1, 3 do
     local secs, moves = l[i * 2 - 1], l[i * 2]
     if not ((secs == 0 and moves == 0) or TCF.Sol.ModeBoardOK(SOLB_DRAW[i], secs, moves)) then return false end
   end
+  if wins ~= nil then
+    if type(wins) ~= "number" then return false end
+    local need = (l[3] > 0 and 1 or 0) + (l[5] > 0 and 1 or 0)
+    if l[7] > wins or need > wins then return false end
+  end
   return true
 end
 TCF.LeaderboardValidSolB = validSolB
+-- drops x.solb when it doesn't hold (only it: the rest of x stays), and when there is no field 9 to go with it
+local function cleanSolB(x)
+  if type(x) == "table" and x.solb ~= nil and not (type(x.sol) == "table" and validSolB(x.solb, x.sol[2])) then x.solb = nil end
+end
 local function validExtra(x)
   return type(x) == "table" and validList(x.lv, #LB_CLASSES, 200) and validList(x.sk, #LB_SKILLS, 999)
     and type(x.g) == "number" and x.g >= 0 and x.g < MAX_GOLD and x.g == x.g
@@ -269,7 +282,6 @@ local function validExtra(x)
     and (x.dig == nil or validList(x.dig, MINE_N, TYCOON_MAX))
     and (x.fc == nil or validList(x.fc, FC_N, FC_MAX))
     and (x.sol == nil or validSol(x.sol))
-    and (x.solb == nil or (x.sol ~= nil and validSolB(x.solb)))
 end
 TCF.LeaderboardValidExtra = validExtra
 
@@ -283,6 +295,7 @@ local function prune(b, t)
        or shadowed(b, k) then
       b.e[k] = nil
     else
+      cleanSolB(e.x)   -- (1.9.3) a bad field 10 goes on its own
       if e.x ~= nil and not (validExtra(e.x) and type(e.xts) == "number" and e.xts > 0 and e.xts <= t + SKEW) then e.x, e.xts = nil, nil end
       n = n + 1; list[n] = k
     end
@@ -408,7 +421,7 @@ local function extraText(e)
           for i = 1, SOL_N do so[i] = numStr(x.sol[i]) end
           local sol = fc .. ";" .. table.concat(so, ".")
           -- (1.9.3) Solitaire's bests after it (dropped when the message would be too long)
-          if x.solb then
+          if x.solb and validSolB(x.solb, x.sol[2]) then
             local sb = {}
             for i = 1, SOLB_N do sb[i] = numStr(x.solb[i]) end
             local best = sol .. ";" .. table.concat(sb, ".")
@@ -504,7 +517,7 @@ local function parseExtra(text)
                   if not part:find("^%d+$") or #part > 9 then sb = nil; break end
                   sb[#sb + 1] = tonumber(part)
                 end
-                if sb and #sb == SOLB_N and validSolB(sb) then x.solb = sb end
+                if sb and #sb == SOLB_N and validSolB(sb, so[2]) then x.solb = sb end
               end
             end
           end
@@ -542,6 +555,12 @@ local function removalText(n, ts)
   return #text <= 250 and text or nil
 end
 
+-- (1.9.3) the same L2 (same time) again, now with field 10 where the copy we have has none: a 1.9.2 client passes
+-- on what it read, so its copy of a newer player's L2 comes without the bests; the full one may follow
+local function fuller(x, xts, curX, curXts)
+  return xts == curXts and type(x) == "table" and x.solb ~= nil and not (type(curX) == "table" and curX.solb ~= nil)
+end
+
 -- Puts one summary on the board. The newest summary of a player wins; one older than what we have,
 -- or older than that player's "take me off", never replaces it; your own entry only ever comes from
 -- you. `direct`: heard from that player (kept ahead of second-hand entries when the board is full).
@@ -560,7 +579,7 @@ local function merge(b, e, t, mine, direct)
     d = (direct or (cur and cur.d)) and true or nil }
   -- the extra fields: the newest of what we had and what came with e (an L2 follows its L1)
   if cur and cur.x then copy.x, copy.xts = cur.x, cur.xts end
-  if validExtra(e.x) and type(e.xts) == "number" and e.xts <= t + SKEW and (not copy.xts or e.xts > copy.xts) then
+  if validExtra(e.x) and type(e.xts) == "number" and e.xts <= t + SKEW and (not copy.xts or e.xts > copy.xts or fuller(e.x, e.xts, copy.x, copy.xts)) then
     copy.x, copy.xts = e.x, e.xts
   end
   if cur then
@@ -586,7 +605,8 @@ local function merge(b, e, t, mine, direct)
 end
 TCF.LeaderboardMerge = merge
 
--- An L2 for key k: only for a player already on the board, newest wins, never older than the
+-- An L2 for key k: only for a player already on the board, newest wins (or the same one with Solitaire's bests that a
+-- 1.9.2 client passed on without them, fuller), never older than the
 -- player's "take me off", never about yourself. Returns "updated", or nil and why not.
 local function mergeExtra(b, k, x, xts, t, mine)
   if mine and k == mine then return nil, "self" end
@@ -596,7 +616,7 @@ local function mergeExtra(b, k, x, xts, t, mine)
   if rm and rm >= xts then return nil, "removed" end
   local cur = b.e[k]
   if not cur then return nil, "unknown" end
-  if cur.xts and cur.xts >= xts then return nil, "older" end
+  if cur.xts and cur.xts >= xts and not fuller(x, xts, cur.x, cur.xts) then return nil, "older" end
   cur.x, cur.xts = x, xts
   return "updated"
 end
@@ -741,6 +761,7 @@ function TCF:LeaderboardOwnExtra()
       sol = { max(1, min(50, floor(lvl))), max(0, min(TYCOON_MAX, floor(wins or 0))), max(0, floor(D or 0)), max(0, min(TYCOON_MAX, floor(secs or 0))), max(0, min(TYCOON_MAX, floor(moves or 0))) }
       if sol[3] == 0 or dailyHere == false then sol[3], sol[4], sol[5] = 0, 0, 0 end
       if levelHere == false then solHome = true end
+      if solb and not validSolB(solb, sol[2]) then solb = nil end
     end
   end
   return { lv = lv, g = min(g, MAX_GOLD * 0.99), sk = sk, y = y, dig = m, fc = fc, sol = sol, solHome = solHome, solb = sol and solb or nil }
@@ -969,9 +990,15 @@ local function sendRemove(t)
 end
 
 local function sum(l) local n = 0; for _, v in ipairs(l) do n = n + v end; return n end
+-- (1.9.3) so: Solitaire's Daily Deal time and bests (fields 9 and 10, not the wins), so a new record goes out soon
 local function snapshot(e)
-  return { c = e.c, l = e.l, a = e.a, z = e.z, t = e.t, lv = e.x and table.concat(e.x.lv, "."), sk = e.x and sum(e.x.sk) or 0,
-    g = e.x and e.x.g or 0 }
+  local x = e.x
+  local so = ""
+  if x and x.sol and not x.solHome then
+    so = x.sol[3] .. "." .. x.sol[4] .. "." .. x.sol[5] .. (x.solb and ("/" .. table.concat(x.solb, ".")) or "")
+  end
+  return { c = e.c, l = e.l, a = e.a, z = e.z, t = e.t, lv = x and table.concat(x.lv, "."), sk = x and sum(x.sk) or 0,
+    g = x and x.g or 0, so = so }
 end
 
 -- our own summary, then (unless noRelay) a few entries the others online haven't heard lately
@@ -1002,8 +1029,8 @@ local function sendOwn(t, noRelay)
   return true
 end
 
--- a level (of any class cat), an achievement, a zone, a quarter more taps, 10 more skill points or
--- twice the Trade Gold since our last summary
+-- a level (of any class cat), an achievement, a zone, a quarter more taps, 10 more skill points,
+-- twice the Trade Gold or (1.9.3) a new Solitaire record or Daily Deal time since our last summary
 local function bigChange()
   if not lastOwn then return false end
   local e = TCF:LeaderboardOwnEntry()
@@ -1011,7 +1038,7 @@ local function bigChange()
   local now_ = snapshot(e)
   return e.c ~= lastOwn.c or e.l ~= lastOwn.l or e.a ~= lastOwn.a or e.z ~= lastOwn.z
     or e.t >= lastOwn.t * 1.25 + 500 or now_.lv ~= lastOwn.lv or now_.sk >= lastOwn.sk + 10
-    or now_.g >= lastOwn.g * 2 + 1e6
+    or now_.g >= lastOwn.g * 2 + 1e6 or (now_.so ~= "" and now_.so ~= lastOwn.so)
 end
 
 ---------------------------------------------------------------- receiving
@@ -1467,10 +1494,11 @@ TCF.LB_SOL_KINDS = SOL_KINDS
 
 -- (1.9.3) A board of the Casino's Solitaire view (UI_Solitaire.lua): kind "daily" (today's Daily Deal, each player's
 -- first try), "easy", "classic" or "hard" (fastest win, field 10), "streak" (best win streak, field 10) or "level"
--- (field 9, ties to more wins). It reads the saved board whether or not you share, so a player who hasn't joined
--- still sees what this account heard; your own row is only ever on your screen (nothing is sent without sharing).
--- The account's other characters are left out, as on the other Solitaire boards. Returns the rows (n, short, c, val,
--- sub (moves, or wins on the level board), rank, self) best first, and how many players the board has heard from.
+-- (field 9, ties to more wins). Like the other boards it shows the realm only to a player who shares: one who hasn't
+-- joined (or left) sees just their own row, from their own save, and heard is 0. The account's other characters are
+-- left out, as on the other Solitaire boards. Returns the rows (n, short, c, val, sub (moves, or wins on the level
+-- board), rank, self) best first, and how many players the board has heard from. Players with the same value (and
+-- the same moves, or wins on the level board) share a rank, and are listed by name among themselves.
 function TCF:LeaderboardSolBoard(kind)
   if not SOL_KINDS[kind] then kind = "daily" end
   local K = SOL_KINDS[kind]
@@ -1490,7 +1518,8 @@ function TCF:LeaderboardSolBoard(kind)
       if secs and secs > 0 then return secs, x.solb[K.i * 2] end
     end
   end
-  local b = board(false)
+  local joined = optedIn()
+  local b = joined and board(false)
   if b then
     local byD = kind == "daily" and type(b.sol) == "table" and b.sol[today] or nil
     for k, e in pairs(b.e) do
@@ -1505,7 +1534,7 @@ function TCF:LeaderboardSolBoard(kind)
       end
     end
   end
-  for _, f in ipairs(solFakes or {}) do
+  for _, f in ipairs(joined and solFakes or {}) do
     heard = heard + 1
     local v, sub
     if kind == "daily" then
@@ -1523,22 +1552,29 @@ function TCF:LeaderboardSolBoard(kind)
         if ok and myD == today and (secs or 0) > 0 then v, sub = secs, moves end
       end
     elseif kind == "level" then
+      -- (as field 9: once you have won a game or gone past level 1)
       local s = self.SolData and self:SolData()
-      if s then v, sub = s.level, s.cnt.gameWins end
+      if s and (s.level > 1 or s.cnt.gameWins > 0) then v, sub = s.level, s.cnt.gameWins end
     elseif self.SolBests then
       local ok, sb = pcall(self.SolBests, self)
       if ok and sb then v, sub = value({ solb = sb }) end
     end
-    if v then list[#list + 1] = { n = own.n, c = own.c, val = v, sub = sub, ts = 0, self = true } end
+    if v then list[#list + 1] = { n = own.n, c = own.c, val = v, sub = sub, self = true } end
   end
+  -- (the streak board has no second number: a tie there is the same streak)
+  local function subOf(r) return kind == "streak" and 0 or (r.sub or 0) end
+  for _, r in ipairs(list) do r.short = short(r.n) end
   table.sort(list, function(x, y)
     if x.val ~= y.val then if K.asc then return x.val < y.val end; return x.val > y.val end
-    local xs, ys = x.sub or 0, y.sub or 0
+    local xs, ys = subOf(x), subOf(y)
     if xs ~= ys then if K.asc then return xs < ys end; return xs > ys end   -- (times: fewer moves; level: more wins)
-    if x.ts ~= y.ts then return x.ts < y.ts end
+    if x.short ~= y.short then return x.short < y.short end   -- (a tie: by name, whoever's row it is)
     return x.n < y.n
   end)
-  for i, r in ipairs(list) do r.rank = i; r.short = short(r.n) end
+  for i, r in ipairs(list) do
+    local p = list[i - 1]
+    r.rank = (p and p.val == r.val and subOf(p) == subOf(r)) and p.rank or i
+  end
   return list, heard
 end
 

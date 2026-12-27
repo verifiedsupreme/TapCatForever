@@ -4,12 +4,15 @@
 # and Hard, best win streak, Solitaire level) each in order and formatted (m:ss, plain numbers with commas), the top
 # 10, your own row, your place under the list when you are further down (or how to get on the board), how many
 # players the board heard from, the rows made once and reused, everything fitting the panel in both sizes, plain
-# text. Not sharing: the boards from others still show, one line says how to join, and nothing is sent. The data:
-# field 10 round trip, a 1.9.2 client (its real Leaderboard.lua from b599ffb) reads a new message and skips field 10,
-# a 1.9.2 message read by this version has no bests, every bound refused (sender and reader), an edited save's
-# impossible record dropped, only fair wins write records (a test boost or a game that didn't replay never does),
-# the clean win streak, the account's other characters don't send it, and the test boost's sample players are
-# never saved, sent or passed on.
+# text. Ties share a place and go by name (your own row gets no edge). Not sharing: only your own row (no place), the
+# realm's players stay hidden as on the Leaderboard tab, one line says how to join, and nothing is sent; a new record
+# goes out soon after joining. The data: field 10 round trip, a 1.9.2 client (its real Leaderboard.lua from b599ffb)
+# reads a new message and skips field 10, a 1.9.2 message read by this version has no bests, every bound refused
+# (sender and reader, the streak and the Classic and Hard records against field 9's wins), the full copy of an L2 a
+# 1.9.2 client passed on without field 10 taken, a bad saved field 10 dropped on its own, an edited save's impossible
+# record dropped, only fair wins write records (a test boost, a game that didn't replay or a game seen in an earlier
+# session never does), Hint and Undo add their seconds, the clean win streak, the account's other characters don't
+# send it, and the test boost's sample players are never saved, sent or passed on.
 # Run on its own:  python3 /tmp/.../run_one.py <repo> <seed> solitaire_board
 import importlib.util, os, subprocess, sys
 
@@ -55,10 +58,11 @@ local function pump(n, srv)
 end
 local function txt(fs) return fs and fs.text or fs and fs.GetText and fs:GetText() or "" end
 -- a fair won game of a mode, as SolWin sees it: the moves and clock of a real game
-local function fairWin(key, secs, moves)
+local function fairWin(key, secs, moves, more)
   local s = T:SolData()
   local g = { seed = 1073741999, draw = S.MODES[key].draw, mv = string.rep("SWa", moves), t = secs, undo = 0, hint = 0, fin = 0, rd = 0,
     started = true, moved = true, t0 = GetServerTime() - secs }
+  for k, v in pairs(more or {}) do g[k] = v end
   s.games[key] = g
   S.live[key] = S.Solved(g.seed, g.draw)
   S.live[key].rec = g
@@ -111,7 +115,7 @@ def _view(load_addon, H):
       local rowRefs = {}
       for i, r in ipairs(V.boardRows) do rowRefs[i] = r end
       local want = { daily = "Today's Daily Deal", easy = "Fastest win: Easy", classic = "Fastest win: Classic", hard = "Fastest win: Hard",
-        streak = "Best win streak", level = "Solitaire level" }
+        streak = "Best win streak: Classic and Hard", level = "Solitaire level" }
       ck(#V.boardBtns == 6, "six board buttons")
       for _, b in ipairs(V.boardBtns) do
         b.scripts.OnClick(b)
@@ -124,13 +128,14 @@ def _view(load_addon, H):
           local okOrder = asc and (a.val < c.val or (a.val == c.val and (a.sub or 0) <= (c.sub or 0)))
             or (not asc and (a.val > c.val or (a.val == c.val and (a.sub or 0) >= (c.sub or 0))))
           ck(okOrder, kind .. ": in order at " .. i .. " (" .. a.val .. ", " .. c.val .. ")")
-          ck(c.rank == i, kind .. ": ranks count up")
+          local tie = a.val == c.val and (kind == "streak" or (a.sub or 0) == (c.sub or 0))
+          ck(c.rank == (tie and a.rank or i), kind .. ": places count up, a tie shares one (" .. i .. ": " .. c.rank .. ")")
         end
         local shown = 0
         for i, row in ipairs(V.boardRows) do
           if row:IsShown() and list[i] then
             shown = shown + 1
-            ck(txt(row.rank) == tostring(i), kind .. ": rank " .. txt(row.rank))
+            ck(txt(row.rank) == tostring(list[i].rank), kind .. ": rank " .. txt(row.rank))
             local v = txt(row.val)
             if asc then ck(v:match("^%d+:%d%d$") and v == T.SolClock(list[i].val), kind .. ": a time as m:ss: " .. v)
             else ck(v == T.Commas(list[i].val), kind .. ": a plain number: " .. v) end
@@ -149,16 +154,23 @@ def _view(load_addon, H):
       ck(me and me.val == 171 and me.sub == 112, "my Classic row")
       ck(me and me.rank <= 10 and txt(V.boardRows[me.rank].name) == me.short, "my row in the top 10 shows my name")
       ck(txt(V.boardYou) == "", "nothing under the list when I am in the top 10: " .. txt(V.boardYou))
-      -- further down: the win streak board puts me 11th of 25 (sample streaks reach 16)
+      -- further down: the win streak board puts me 11th (sample streaks reach 16; Marmalade ties my 9, and I am Kittyhawk, so I go first by name)
       V.boardKind = "streak"; V:RefreshBoard()
       me = nil
       for _, r in ipairs(V.boardList) do if r.self then me = r end end
-      ck(me and me.rank > 10, "my streak is below the top 10: " .. tostring(me and me.rank))
+      ck(me and me.rank == 11, "my streak is below the top 10: " .. tostring(me and me.rank))
+      local nib
+      for _, r in ipairs(V.boardList) do if r.short == "Marmalade" then nib = r end end
+      local dump = {}
+      for _, r in ipairs(V.boardList) do dump[#dump + 1] = r.rank .. ":" .. r.short .. "=" .. r.val end
+      ck(nib and nib.val == 9 and nib.rank == 11, "a tie shares the place: " .. table.concat(dump, " "))
+      ck(me.short == "Kittyhawk" and V.boardList[11] == me and V.boardList[12] == nib, "and goes by name, mine no different")
       ck(me and txt(V.boardYou) == string.format("Your place: %d of %d, 9 wins in a row", me.rank, #V.boardList), "my place under the list: " .. txt(V.boardYou))
       for i = 1, 10 do ck(not V.boardList[i].self, "not in the top 10 rows") end
       -- no value on a board: how to get on it
       V.boardKind = "hard"; V:RefreshBoard()
       ck(txt(V.boardYou) == "Win a game of Hard to get on this board.", "how to get on Hard: " .. txt(V.boardYou))
+      ck(txt(V.boardDesc):find("A Hint adds 15 seconds and an Undo 5"), "the fastest wins say what Hint and Undo cost: " .. txt(V.boardDesc))
       V.boardKind = "daily"; V:RefreshBoard()
       ck(txt(V.boardYou) == "Win today's Daily Deal on your first try to get on this board.", "and on the Daily Deal: " .. txt(V.boardYou))
       -- the level board: mine is always there, ties to more wins
@@ -166,6 +178,15 @@ def _view(load_addon, H):
       me = nil
       for _, r in ipairs(V.boardList) do if r.self then me = r end end
       ck(me and me.val == 17 and me.sub == 640, "my level row")
+      -- a level 1 player who never won isn't on the level board (as field 9), and is told how to get on it
+      local lv, gw = s.level, s.cnt.gameWins
+      s.level, s.cnt.gameWins = 1, 0
+      V:RefreshBoard()
+      me = nil
+      for _, r in ipairs(V.boardList) do if r.self then me = r end end
+      ck(not me and txt(V.boardYou) == "Win a game of Classic or Hard to get on this board.", "no level row before a win: " .. txt(V.boardYou))
+      s.level, s.cnt.gameWins = lv, gw
+      V:RefreshBoard()
       -- rows were made once: the same frames after every board
       ck(V.boardRows == rowsBefore and #V.boardRows == 10, "the same row list")
       for i, r in ipairs(V.boardRows) do ck(rowRefs[i] == r, "row " .. i .. " reused") end
@@ -238,22 +259,36 @@ def _optout(load_addon, H):
     lua.execute('_charName = "Ziggu"; _srv = 20813 * 86400 + 7200; _fire("ADDON_LOADED", "TapCatForever"); _fire("PLAYER_LOGIN")')
     lua.execute('TapCatForever.db.class = "MAGE"')
     run(lua, r'''
-      -- what this account heard while it shared before stays saved: shown, with how to join
+      -- what this account heard while it shared before stays saved, but isn't shown while not sharing: only my own
+      -- row (no place), and how to join
       local b = T.LeaderboardBoard(true)
       local x = { lv = { 1, 1, 1, 1, 1, 1, 1, 1, 1 }, g = 1, sk = { 1, 1, 1, 1, 1, 1, 1 }, sol = { 9, 40, 0, 0, 0 }, solb = { 0, 0, 200, 120, 0, 0, 4 } }
       b.e["alpha-forever"] = { n = "Alpha-Forever", c = "MAGE", l = 20, t = 10, a = 1, z = 1, v = "2.0.0", ts = _srv, d = true, x = x, xts = _srv }
       _optIn(false)
       local s = T:SolData()
-      s.bests.classic = { s = 150, m = 100 }
+      s.bests.classic = { s = 150, m = 100 }; s.cnt.gameWins = 5
       local win, cv, V = open(false)
       V:ShowCollection(true, "board")
       V.boardKind = "classic"; V:RefreshBoard()
       local names = {}
       for _, r in ipairs(V.boardList) do names[#names + 1] = r.self and "me" or r.n end
-      ck(#V.boardList == 2 and V.boardList[1].self and V.boardList[2].n == "Alpha-Forever", "others still show, and my row: " .. table.concat(names, ","))
+      ck(#V.boardList == 1 and V.boardList[1].self, "only my row: " .. table.concat(names, ","))
+      ck(select(2, T:LeaderboardSolBoard("classic")) == 0, "heard from no one while not sharing")
       ck(txt(V.boardRows[1].name) == "You (not shared)", "my row says it isn't shared: " .. txt(V.boardRows[1].name))
-      ck(txt(V.boardJoin):find("Share my cat's progress in Settings > Help and info") and txt(V.boardJoin):find("Leaderboard tab"), "how to join: " .. txt(V.boardJoin))
+      ck(txt(V.boardRows[1].rank) == "" and not V.boardRows[2]:IsShown(), "no place for it, no other rows")
+      ck(txt(V.boardYou) == "" and txt(V.boardHeard) == "", "no place line, no heard line: " .. txt(V.boardYou) .. "|" .. txt(V.boardHeard))
+      ck(txt(V.boardJoin):find("^Join to see your realm's players here") and txt(V.boardJoin):find("Share my cat's progress in Settings > Help and info")
+        and txt(V.boardJoin):find("Leaderboard tab"), "how to join: " .. txt(V.boardJoin))
       ck(plainText(txt(V.boardJoin)), "plain text")
+      -- nothing of mine on a board: one line that the realm shows once I join
+      V.boardKind = "hard"; V:RefreshBoard()
+      ck(#V.boardList == 0 and txt(V.boardRows[1].name) == "Your realm's players show here once you join.", "an empty board while not sharing: " .. txt(V.boardRows[1].name))
+      -- the sample players are the realm's too: hidden while not sharing
+      T.db.ui.testMode = true
+      T:TestBoost("solboard")
+      ck(#T:LeaderboardSolBoard("classic") == 1, "no sample players while not sharing")
+      T.LeaderboardSolFakes(false)
+      T.db.ui.testMode = false
       -- nothing goes out: not my summary, not field 10, even after a fair win and a long while
       _takeOut()
       fairWin("hard", 300, 90)
@@ -265,6 +300,14 @@ def _optout(load_addon, H):
       local all = pump(300, _srv + 1800)
       for _, m in ipairs(all) do if m:find("^L2;Ziggu%-Forever;") then sent = m end end
       ck(sent and sent:find(";0%.0%.150%.100%.300%.90%.1$"), "after joining my bests go out as field 10: " .. tostring(sent))
+      -- the realm's players show again
+      V:ShowCollection(true, "board"); V.boardKind = "classic"; V:RefreshBoard()
+      ck(#V.boardList == 2 and txt(V.boardRows[1].rank) == "1" and txt(V.boardHeard):find("^Heard from 1 player "), "joined: the realm again: " .. txt(V.boardHeard))
+      -- a new record goes out soon (a big change), not only with the regular summary 12 to 15 minutes on
+      fairWin("hard", 250, 90)
+      sent = nil
+      for _, m in ipairs(pump(420, _srv + 2100)) do if m:find("^L2;Ziggu%-Forever;") then sent = m end end
+      ck(sent and sent:find(";0%.0%.150%.100%.250%.90%.2$"), "a new record goes out within a few minutes: " .. tostring(sent))
     ''')
 
 
@@ -337,6 +380,15 @@ def _data(load_addon, H):
         ck(not T.LeaderboardValidSolB(c[2]), "and by the store's check: " .. c[1])
       end
       ck(T.LeaderboardValidSolB({ 0, 0, 0, 0, 60, 60, 0 }), "60 moves on Draw 3 is fine")
+      -- against field 9's wins (Classic and Hard): the streak can't pass them, and each Classic or Hard record is a win
+      local head = "L2;Bravo-Forever;" .. _srv .. ";1.1.1.1.1.1.1.1.1;1000;1.1.1.1.1.1.1;0.0.0.0.0;0.0;0;"
+      local function solbOf(t) local _, _, xx = T.LeaderboardParseExtra(t); return xx and xx.sol and xx.solb end
+      ck(not solbOf(head .. "7.1.0.0.0;0.0.0.0.0.0.99999"), "a streak past the wins is refused")
+      ck(not solbOf(head .. "7.0.0.0.0;0.0.31.76.31.60.0"), "Classic and Hard records with no wins are refused")
+      ck(not solbOf(head .. "7.1.0.0.0;0.0.200.90.400.70.0"), "a Classic and a Hard record need two wins")
+      ck(solbOf(head .. "7.2.0.0.0;0.0.200.90.400.70.2"), "two wins: both records and a streak of 2")
+      ck(solbOf(head .. "7.0.0.0.0;133.90.0.0.0.0.0"), "an Easy record needs no Classic or Hard win")
+      ck(not T.LeaderboardValidSolB({ 0, 0, 0, 0, 0, 0, 5 }, 4) and T.LeaderboardValidSolB({ 0, 0, 0, 0, 0, 0, 4 }, 4), "the store's check too")
       ck(select(3, T.LeaderboardParseExtra(plain .. ";1.2.x")) and select(3, T.LeaderboardParseExtra(plain .. ";1.2.x")).solb == nil, "letters: no bests")
       -- field 10 never travels without field 9: the reader takes it only after a ninth it could read
       local noSol = T.LeaderboardExtraText({ n = "Ziggu-Forever", xts = _srv, x = { lv = base.lv, g = 1, sk = base.sk, solb = { 133, 90, 0, 0, 0, 0, 0 } } })
@@ -356,10 +408,39 @@ def _data(load_addon, H):
       ck(#T:LeaderboardSolBoard("hard") == 0, "not on Hard (0.0 is none)")
       _deliver(_prefix, "L2;Bravo-Forever;" .. (_srv + 1) .. ";1.1.1.1.1.1.1.1.1;1000;1.1.1.1.1.1.1;0.0.0.0.0;0.0;0;7.20.0.0.0;0.0.10.101.0.0.5", "Bravo-Forever")
       ck(b.e["bravo-forever"].x.sol and b.e["bravo-forever"].x.solb == nil, "an impossible field 10 in a newer L2: no bests, field 9 kept")
-      -- the saved board is checked again at load: an edited field 10 goes
+      -- the saved board is checked again at load: an edited field 10 goes, on its own (field 9 and the rest stay)
       b.e["bravo-forever"].x.solb = { 0, 0, 5, 300, 0, 0, 1 }
       T.LeaderboardTest.prune(b, _srv)
-      ck(b.e["bravo-forever"].x == nil or b.e["bravo-forever"].x.solb == nil, "an edited saved field 10 is dropped")
+      local bx = b.e["bravo-forever"].x
+      ck(bx and bx.solb == nil and bx.sol and bx.sol[1] == 7 and bx.g == 1000, "an edited saved field 10 is dropped, and only it")
+      bx.solb = { 0, 0, 200, 120, 0, 0, 21 }
+      T.LeaderboardTest.prune(b, _srv)
+      ck(bx.solb == nil and bx.sol, "a saved streak past the wins too")
+      -- a 1.9.2 client passes on a newer player's L2 without field 10 (same time): the full copy still gets in
+      b.e["echo-forever"] = { n = "Echo-Forever", c = "MAGE", l = 20, t = 10, a = 1, z = 1, v = "2.0.0", ts = _srv, d = true }
+      local eh = "L2;Echo-Forever;" .. (_srv + 2) .. ";1.1.1.1.1.1.1.1.1;1000;1.1.1.1.1.1.1;0.0.0.0.0;0.0;0;7.20.0.0.0"
+      _deliver(_prefix, eh, "Charlie-Forever")
+      ck(b.e["echo-forever"].xts == _srv + 2 and b.e["echo-forever"].x.solb == nil, "the cut copy first")
+      _deliver(_prefix, eh .. ";0.0.163.101.0.0.5", "Echo-Forever")
+      ck(b.e["echo-forever"].x.solb and b.e["echo-forever"].x.solb[3] == 163, "then the full one with the same time")
+      _deliver(_prefix, eh, "Charlie-Forever")
+      ck(b.e["echo-forever"].x.solb, "and a cut copy again doesn't take the bests away")
+      -- ties share a place and go by name; my own row gets no edge (and whoever was heard from first gets none)
+      local s0 = T:SolData()
+      s0.cnt.gameWins = math.max(s0.cnt.gameWins, 10); s0.bests.run = 5; s0.bests.classic = { s = 163, m = 101 }
+      b.e["alpha-forever"] = { n = "Alpha-Forever", c = "MAGE", l = 20, t = 10, a = 1, z = 1, v = "2.0.0", ts = _srv - 5000, d = true,
+        x = { lv = base.lv, g = 1, sk = base.sk, sol = { 7, 20, 0, 0, 0 }, solb = { 0, 0, 163, 101, 0, 0, 5 } }, xts = _srv - 5000 }
+      for _, k in ipairs({ "streak", "classic" }) do
+        local l = T:LeaderboardSolBoard(k)
+        local got = {}
+        for _, r in ipairs(l) do got[#got + 1] = r.rank .. ":" .. r.short .. (r.self and "(me)" or "") end
+        got = table.concat(got, " ")
+        ck(got == "1:Alpha 1:Echo 1:Ziggu(me)", k .. ": three tied share 1st, by name: " .. got)
+      end
+      b.e["alpha-forever"].x.solb = { 0, 0, 163, 120, 0, 0, 5 }
+      local l = T:LeaderboardSolBoard("classic")
+      ck(l[3] and l[3].short == "Alpha" and l[3].rank == 3, "the same time with more moves: a place further down")
+      b.e["alpha-forever"], b.e["echo-forever"] = nil, nil
       -- the account's other characters: field 10 only with field 9, from the one that sends it
       local s = T:SolData()
       s.level = 5; s.bests.classic = { s = 171, m = 112 }; s.cnt.gameWins = 10; s.bests.run = 3
@@ -443,6 +524,24 @@ def _records(load_addon):
       -- an impossible move count for a time: no record
       fairWin("easy", 40, 400)
       ck(s.bests.easy.s == 120, "faster than a quarter second a move: no record")
+      -- Hint and Undo add their seconds, as on the Daily Deal: 60 s with 2 hints and 3 undos is 105 s
+      out = fairWin("easy", 60, 85, { hint = 2, undo = 3 })
+      ck(out.rec == 105 and s.bests.easy.s == 105, "Hint and Undo add to the record: " .. tostring(out.rec) .. ", " .. s.bests.easy.s)
+      out = fairWin("easy", 100, 85, { hint = 1 })
+      ck(s.bests.easy.s == 105, "a slower time once a hint is added isn't a record: " .. s.bests.easy.s)
+      -- a game seen in an earlier session (saved with no move yet: it may have been played through and closed
+      -- without saving) never sets a fastest win; its first move marks it
+      T:SolNewGame("classic")
+      local gc = s.games.classic
+      S.dealtHere.classic = nil   -- (a reload: the deal is from the session before)
+      T:SolMove("classic", "SWa")
+      ck(gc.late == true, "the first move of a game dealt before marks it")
+      local runBefore = s.bests.runNow
+      fairWin("classic", 100, 120, { late = true })
+      ck(s.bests.classic.s == 180 and s.bests.runNow == runBefore + 1, "a late game: no record, but the streak counts")
+      T:SolNewGame("classic")
+      T:SolMove("classic", "SWa")
+      ck(not s.games.classic.late, "a game dealt in this session isn't late")
       -- an edited save: impossible records go at the next load, the streak can't pass the wins
       s.bests.classic = { s = 12, m = 80 }
       s.bests.hard = { s = 300, m = 40 }
@@ -450,5 +549,13 @@ def _records(load_addon):
       S.Recheck(); s = T:SolData()
       ck(s.bests.classic == nil and s.bests.hard == nil, "impossible records are dropped")
       ck(s.bests.run <= s.cnt.gameWins, "the streak is at most the wins: " .. s.bests.run .. " of " .. s.cnt.gameWins)
-      ck(T:SolBests()[1] == 120 and T:SolBests()[3] == 0, "what is sent: Easy kept, Classic gone")
+      ck(T:SolBests()[1] == 105 and T:SolBests()[3] == 0, "what is sent: Easy kept, Classic gone")
+      -- records with no Classic or Hard win to stand on go too
+      s.bests.classic = { s = 200, m = 120 }; s.bests.hard = { s = 400, m = 80 }
+      s.cnt.gameWins = 1
+      S.Recheck(); s = T:SolData()
+      ck(s.bests.classic and s.bests.hard == nil, "one win: one record kept")
+      s.cnt.gameWins = 0
+      S.Recheck(); s = T:SolData()
+      ck(s.bests.classic == nil and s.bests.run == 0, "no win: no Classic or Hard record, no streak")
     ''')

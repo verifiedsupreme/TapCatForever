@@ -623,6 +623,8 @@ local function validRecord(g)
   if g.t0 ~= nil then g.t0 = tonumber(g.t0) and num(g.t0, 0, 4e9) or nil end
   g.rd = int(g.rd, 0, 1e6)
   g.boost, g.void, g.won, g.started = g.boost == true or nil, g.void == true or nil, g.won == true or nil, g.started == true or nil
+  -- (1.9.3) late: its first move came in a later session than its deal (SolMove), so it never sets a fastest win
+  g.late = g.late == true or nil
   if g.D ~= nil then g.D = int(g.D, 0, 1e7) end
   return g
 end
@@ -680,6 +682,9 @@ function TCF:SolData()
   end
   bb.run, bb.runNow = int(bb.run, 0, S.MAX_RUN), int(bb.runNow, 0, S.MAX_RUN)
   if bb.run > s.cnt.gameWins then bb.run = s.cnt.gameWins end
+  -- (a Classic or a Hard record is a win of its own, so it needs as many Classic and Hard wins)
+  if s.cnt.gameWins < (bb.classic and 1 or 0) + (bb.hard and 1 or 0) then bb.hard = nil end
+  if s.cnt.gameWins < (bb.classic and 1 or 0) then bb.classic = nil end
   if bb.runNow > bb.run then bb.runNow = bb.run end
   s.backs, s.felts = tbl(s.backs), tbl(s.felts)
   for _, b in ipairs(TCF.SOL_BACKS) do if b.start and not s.backs[b.key] then s.backs[b.key] = 1 end end
@@ -718,6 +723,12 @@ end
 S.live = {}
 
 local function practiceSeed() return S.PRACTICE_BASE + random(0, S.PRACTICE_BASE - 2) end
+
+-- (1.9.3) the seed of each mode's game dealt in this session (never saved). A game that loads from the save with no
+-- move yet could have been played through and closed without saving, so it was seen before: its first move marks it
+-- late (SolMove) and it can't set a fastest win. A game saved after its first move keeps its clock from then (t0).
+local dealtHere = {}
+S.dealtHere = dealtHere
 
 -- an Easy deal: a practice seed the plain player wins (tried in turn from a random one)
 function S.EasySeed(start)
@@ -814,6 +825,7 @@ function TCF:SolNewGame(key)
   abandon(self, key)
   local seed = key == "easy" and S.EasySeed() or practiceSeed()
   s.games[key] = { seed = seed, draw = S.MODES[key].draw, mv = "", t = 0, undo = 0, hint = 0, fin = 0, rd = 0 }
+  dealtHere[key] = seed
   s.mode = key
   S.live[key] = nil
   self:MarkDirty()
@@ -928,7 +940,10 @@ function TCF:SolMove(key, c, fin)
   g.mv = g.mv .. c
   if fin then g.fin = g.fin + 1 end
   if c == REDEAL then g.rd = (g.rd or 0) + 1 end
-  if not g.t0 then g.t0 = serverNow() - floor(g.t) end
+  if not g.t0 then
+    g.t0 = serverNow() - floor(g.t)
+    if S.MODES[key] and dealtHere[key] ~= g.seed then g.late = true end
+  end
   g.moved = true
   g.started = true
   local s = self:SolData()
@@ -1091,12 +1106,15 @@ function TCF:SolWin(key)
     local mode = S.MODES[key]
     out.xp = g.boost and 0 or mode.xp
     -- (1.9.3) the realm board's fastest win (timed like Quick Paws: the clock or the seconds since the first move,
-    -- whichever is longer) and clean win streak: never a game a test boost touched or that didn't replay
+    -- whichever is longer, and Hint and Undo add their seconds as on the Daily Deal) and clean win streak: never a
+    -- game a test boost touched or that didn't replay, and no fastest win from a game seen in an earlier session
     local bb = s.bests
     local fair = not g.boost and not g.void
-    if fair and S.ModeBoardOK(mode.draw, fast, moves) and fast >= S.SECS_PER_MOVE * hand then
+    local rec = min(1e7, fast + g.hint * S.HINT_SECS + g.undo * S.UNDO_SECS)
+    out.rec = rec
+    if fair and not g.late and S.ModeBoardOK(mode.draw, rec, moves) and rec >= S.SECS_PER_MOVE * hand then
       local r = bb[key]
-      if not r or fast < r.s or (fast == r.s and moves < r.m) then bb[key] = { s = fast, m = moves }; out.best = true end
+      if not r or rec < r.s or (rec == r.s and moves < r.m) then bb[key] = { s = rec, m = moves }; out.best = true end
     end
     if key ~= "easy" then
       if fair then bb.runNow = min(S.MAX_RUN, bb.runNow + 1); bb.run = max(bb.run, bb.runNow) else bb.runNow = 0 end
@@ -1131,7 +1149,7 @@ function TCF:SolWin(key)
   if self.CheckAchievements then self:CheckAchievements() end
   out.backs = out.backs or {}
   for _, n in ipairs(self:SolCheckUnlocks() or {}) do out.backs[#out.backs + 1] = n end   -- (Emerald, after an achievement)
-  if out.board and self.LeaderboardOwnChanged then pcall(self.LeaderboardOwnChanged, self) end
+  -- (a new board time or record goes out with the next summary soon: Leaderboard.lua bigChange)
   self:MarkDirty()
   return out
 end

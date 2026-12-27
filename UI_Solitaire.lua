@@ -1410,13 +1410,19 @@ function TCF.UI.CasinoSolitaire(box, win)
   -- The realm's Solitaire boards (Leaderboard.lua TCF:LeaderboardSolBoard): a row of board buttons, the board's
   -- heading, the top 10 (your own row highlighted), your place when you are further down, how many players the
   -- board has heard from, and how to join when you don't share. Every row is made here once and filled on refresh.
+  -- { key, button, heading, description (one line), value column, second column, more for the button's tooltip }
+  local FAST = "Each player's fastest win. A Hint adds 15 seconds and an Undo 5. Ties go to fewer moves."
+  local FAST_TIP = "Closing the window doesn't stop the clock. A game dealt before you logged in only counts if you had already made a move in it. Players with the same time and moves share a place."
   local BOARDS = {
-    { "daily", "Daily Deal", "Today's Daily Deal", "Each player's first try at today's deal, fastest first. A Hint adds 15 seconds and an Undo 5.", "Time", "Moves" },
-    { "easy", "Easy", "Fastest win: Easy", "Each player's fastest win. Closing the window doesn't stop the clock. Ties go to fewer moves.", "Time", "Moves" },
-    { "classic", "Classic", "Fastest win: Classic", "Each player's fastest win. Closing the window doesn't stop the clock. Ties go to fewer moves.", "Time", "Moves" },
-    { "hard", "Hard", "Fastest win: Hard", "Each player's fastest win. Closing the window doesn't stop the clock. Ties go to fewer moves.", "Time", "Moves" },
-    { "streak", "Win streak", "Best win streak", "The most games of Classic and Hard won in a row, without a game left unfinished.", "Wins in a row", "" },
-    { "level", "Level", "Solitaire level", "Ties go to the player with more Classic and Hard wins.", "Level", "Wins" },
+    { "daily", "Daily Deal", "Today's Daily Deal", "Each player's first try at today's deal, fastest first. A Hint adds 15 seconds and an Undo 5.", "Time", "Moves",
+      "The board starts again each day." },
+    { "easy", "Easy", "Fastest win: Easy", FAST, "Time", "Moves", FAST_TIP },
+    { "classic", "Classic", "Fastest win: Classic", FAST, "Time", "Moves", FAST_TIP },
+    { "hard", "Hard", "Fastest win: Hard", FAST, "Time", "Moves", FAST_TIP },
+    { "streak", "Win streak", "Best win streak: Classic and Hard", "Games of Classic and Hard won in a row, counted from this update. An unfinished game ends it.", "Wins in a row", "",
+      "Easy games don't count, and this streak started at 0 with this update, so it can be lower than the streaks in your stats." },
+    { "level", "Level", "Solitaire level", "Ties go to the player with more Classic and Hard wins.", "Level", "Wins",
+      "Players with the same level and wins share a place." },
   }
   TCF.SOL_BOARDS = BOARDS
   local BOARD_ROWS = 10
@@ -1425,7 +1431,10 @@ function TCF.UI.CasinoSolitaire(box, win)
   for i, bd in ipairs(BOARDS) do
     local b = U.Button(boardView, bd[2], 104, 22, function() V.boardKind = bd[1]; V:RefreshBoard(); TCF:PlaySound("click") end)
     b.key = bd[1]
-    U.Tip(b, function(tt) tt:AddLine(bd[3], 1, 0.82, 0); tt:AddLine(bd[4], 1, 1, 1, true) end)
+    U.Tip(b, function(tt)
+      tt:AddLine(bd[3], 1, 0.82, 0); tt:AddLine(bd[4], 1, 1, 1, true)
+      if bd[7] then tt:AddLine(bd[7], 0.8, 0.8, 0.8, true) end
+    end)
     bBtns[i] = b
   end
   local bHead = U.Text(boardView, "GameFontNormalLarge", "", "LEFT")
@@ -1475,6 +1484,7 @@ function TCF.UI.CasinoSolitaire(box, win)
     bHead:ClearAllPoints(); bHead:SetPoint("TOPLEFT", coll, "TOPLEFT", x0, -L.headY); bigFont(bHead, L.head)
     bDesc:ClearAllPoints(); bDesc:SetPoint("TOPLEFT", coll, "TOPLEFT", x0, -L.descY); bDesc:SetWidth(PW - x0 - 20); bigFont(bDesc, L.desc)
     local spots = { { 0, L.rank }, { L.nameX, L.valR - 130 - L.nameX }, { L.valR - 150, 150 }, { L.subR - 100, 100 } }
+    self.boardNameW, self.boardWideW = spots[2][2], L.subR - L.nameX   -- (a name; the one line of an empty board)
     for i, fs in ipairs(cols) do
       fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", coll, "TOPLEFT", x0 + spots[i][1], -L.colY); fs:SetWidth(spots[i][2]); bigFont(fs, L.col)
     end
@@ -1489,15 +1499,23 @@ function TCF.UI.CasinoSolitaire(box, win)
     for _, it in ipairs({ { bYou, L.youY, L.you }, { bHeard, L.heardY, L.heard } }) do   -- (bYou: placed again on refresh)
       it[1]:ClearAllPoints(); it[1]:SetPoint("TOP", coll, "TOPLEFT", PW / 2, -it[2]); it[1]:SetWidth(PW - 40); bigFont(it[1], it[3])
     end
-    bJoin:ClearAllPoints(); bJoin:SetPoint("TOP", bHeard, "BOTTOM", 0, -6); bJoin:SetWidth(PW - 40); bigFont(bJoin, L.heard)
+    bJoin:SetWidth(PW - 40); bigFont(bJoin, L.heard)
+    self:PlaceJoin()
   end
 
   local function boardValue(kind, v)
     if kind == "streak" or kind == "level" then return TCF.Commas(v) end
     return TCF.SolClock(v)
   end
-  local RANK_COL = { { 1, 0.84, 0.2 }, { 0.85, 0.87, 0.92 }, { 0.86, 0.55, 0.3 } }   -- gold, silver, bronze
+  local RANK_COL = { { 1, 0.84, 0.2 }, { 0.62, 0.76, 1 }, { 0.86, 0.55, 0.3 } }   -- gold, silver (a cool blue, apart from white rows), bronze
   local SELF_COL, ROW_COL = { 0.45, 1, 0.45 }, { 1, 1, 1 }
+  -- the join line: under the heard line, or (not sharing: no heard line, and your own row at most) right under your
+  -- row and the line under it
+  function V:PlaceJoin()
+    bJoin:ClearAllPoints()
+    if self.boardJoined == false then bJoin:SetPoint("TOP", bYou, "BOTTOM", 0, self.mode == "compact" and -16 or -12)
+    else bJoin:SetPoint("TOP", bHeard, "BOTTOM", 0, -6) end
+  end
   function V:RefreshBoard()
     local kind = self.boardKind or "daily"
     local bd
@@ -1510,13 +1528,15 @@ function TCF.UI.CasinoSolitaire(box, win)
     local list, heard = {}, 0
     if TCF.LeaderboardSolBoard then list, heard = TCF:LeaderboardSolBoard(kind) end
     local joined = TCF.LeaderboardOptedIn and TCF.LeaderboardOptedIn() or false
-    local me
-    for _, r in ipairs(list) do if r.self then me = r end end
+    -- (not sharing: the board holds only your own row, so it gets no place)
+    local me, meAt
+    for i, r in ipairs(list) do if r.self then me, meAt = r, i end end
     self.boardList = list
     for i, row in ipairs(bRows) do
       local r = list[i]
+      row.name:SetWidth(r and self.boardNameW or self.boardWideW)
       if r then
-        row.rank:SetText(TCF.Commas(r.rank))
+        row.rank:SetText(joined and TCF.Commas(r.rank) or "")
         row.name:SetText(r.self and (joined and r.short or "You (not shared)") or r.short)
         row.val:SetText(boardValue(kind, r.val))
         row.sub:SetText((bd[6] ~= "" and r.sub) and TCF.Commas(r.sub) or "")
@@ -1529,30 +1549,40 @@ function TCF.UI.CasinoSolitaire(box, win)
         row:Show()
       elseif i == 1 then
         row.rank:SetText(""); row.val:SetText(""); row.sub:SetText("")
-        row.name:SetText("No one on this board yet."); row.name:SetTextColor(0.7, 0.7, 0.7)
+        row.name:SetText(joined and "No one on this board yet." or "Your realm's players show here once you join.")
+        row.name:SetTextColor(0.7, 0.7, 0.7)
         row.bg:SetColorTexture(0, 0, 0, 0.28)
         row:Show()
       else
         row:Hide()
       end
     end
-    -- your place: under the list when you are further down, or how to get on the board (right under the last row)
+    -- your place: under the list when your row is further down (a shared place can be 10 or better there), or how
+    -- to get on the board (right under the last row)
     local last = bRows[max(1, min(#list, BOARD_ROWS))]
     bYou:ClearAllPoints(); bYou:SetPoint("TOP", last, "BOTTOM", 0, self.mode == "compact" and -8 or -6)
-    if me and me.rank > BOARD_ROWS then
+    if me and meAt > BOARD_ROWS then
       local v = boardValue(kind, me.val)
-      if kind == "level" then v = "level " .. v elseif kind == "streak" then v = v .. (me.val == 1 and " win" or " wins in a row") end
+      if kind == "level" then v = "level " .. v elseif kind == "streak" then v = v .. (me.val == 1 and " win in a row" or " wins in a row") end
       bYou:SetText(string.format("Your place: %s of %s, %s", TCF.Commas(me.rank), TCF.Commas(#list), v))
     elseif me then
       bYou:SetText("")
     else
       bYou:SetText(kind == "daily" and "Win today's Daily Deal on your first try to get on this board." or
-        kind == "streak" and "Win a game of Classic or Hard to get on this board." or
+        (kind == "streak" or kind == "level") and "Win a game of Classic or Hard to get on this board." or
         ("Win a game of " .. bd[2] .. " to get on this board."))
     end
-    bHeard:SetText(string.format("Heard from %s %s on your realm so far. The boards fill as players with TapCatForever meet you in a party, raid or guild.",
-      heard == 0 and "no" or TCF.Commas(heard), heard == 1 and "player" or "players"))
-    bJoin:SetText(joined and "" or "You are not on these boards yet. To join, turn on Share my cat's progress in Settings > Help and info, or join from the Leaderboard tab.")
+    -- not sharing: the realm's boards stay hidden (as on the Leaderboard tab), and one line says how to join
+    self.boardJoined = joined
+    self:PlaceJoin()
+    if joined then
+      bHeard:SetText(string.format("Heard from %s %s on your realm so far. The boards fill as players with TapCatForever meet you in a party, raid or guild.",
+        heard == 0 and "no" or TCF.Commas(heard), heard == 1 and "player" or "players"))
+      bJoin:SetText("")
+    else
+      bHeard:SetText("")
+      bJoin:SetText("Join to see your realm's players here and to be on these boards. Turn on Share my cat's progress in Settings > Help and info, or join from the Leaderboard tab.")
+    end
   end
 
   -- tab: open on that tab ("board": the leaderboard, from its own button)
