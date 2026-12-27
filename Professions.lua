@@ -57,8 +57,8 @@
 --     TCF:HandCooldown(prof)  the real click cooldown (1.9.2: the tool's, shorter with a glint combo)
 --     TCF:ToolReadyIn(prof)  TCF:ToolCycleShare(prof, i)  TCF:ToolGold(prof, i)  TCF:ToolRolls(prof, lvl)
 --     TCF:ToolName(prof, lvl)  ("Iron Skinning Knife (Lv 23)")   TCF:UpgradeTool(prof)
---     TCF:ToolUpgrade(prof) -> level, cost: the next upgrade, up to the next level that adds something
---     (1.8.0; levels 47-59, 61-74, ... add nothing and are never sold one by one)   TCF:ToolUpgradeCost(prof)
+--     TCF:ToolUpgrade(prof) -> level, cost: the next upgrade, always one level (1.9.3: every level makes
+--     clicks faster, so none is skipped; 1.8.0 to 1.9.2 jumped over levels that added nothing)   TCF:ToolUpgradeCost(prof)
 --     TCF:ToolLevelAdds(prof, lvl) -> any, pay, faster, roll   TCF:ToolUpgradeAdds(prof) (tooltip words)
 --   Hand speed (1.6), one per family, kept when the business is sold: shortens the click cooldown
 --     TCF:SpeedLevel(prof)  TCF:SpeedCost(prof, lvl)  TCF:SpeedMult(lvl)  TCF:UpgradeSpeed(prof)
@@ -304,8 +304,17 @@ TCF.PICK_SECONDS, TCF.PICK_ORE_CHANCE = 0.5, 0.25
 -- Before 1.8.0 the +15% a level had no ceiling but a whole cycle, so from about level 60 a click paid
 -- a full cycle of the slowest spot every 0.75s (spot 9: 4096 times what its helpers earn) and Renown
 -- ran into the millions. Level 22 is the first at the ceiling; higher levels still shorten the
--- cooldown (down to 0.75s) and add a roll for a material every 15 levels.
+-- cooldown and add a roll for a material every 15 levels.
 TCF.PICK_MAX_SECONDS = 10
+-- (1.9.3) the click cooldown (TCF:ToolCooldown): 1.5s x 0.985^level up to level TCF.TOOL_CD_KNEE (46,
+-- 0.75s, where 1.8.0 to 1.9.2 stopped), then on toward TCF.TOOL_CD_TOP, every level a little faster
+-- than the last, forever: TOP + (0.75 - TOP) x TCF.TOOL_CD_FADE^(level - 46). The first step past 46
+-- (0.0096s) is a hair under the last one before it (0.0098s) and each later step is 2.75% smaller, so
+-- the curve goes on smoothly. 0.40s is 2.5 clicks a second (3.1 with a full glint combo, 0.32s).
+-- Levels 60 to 95, where long-time players' tools sit (notes/1.9.3/shears.md), go from 0.64s to 0.49s.
+TCF.TOOL_CD_BASE, TCF.TOOL_CD_SHRINK = 1.5, 0.985
+TCF.TOOL_CD_KNEE, TCF.TOOL_CD_KNEE_SECONDS = 46, 0.75
+TCF.TOOL_CD_TOP, TCF.TOOL_CD_FADE = 0.4, 0.9725
 
 ---------------------------------------------------------------- state
 -- Every class's cat has its own trade: Trade Gold, Renown, gathering spots, tools, upgrades,
@@ -948,11 +957,16 @@ end
 function TCF:ToolLevel(prof) return S(self).tools[famOf(self, prof)] or 0 end
 function TCF:ToolMult(prof, lvl) return TCF.PICK_BOOST ^ (lvl or self:ToolLevel(prof)) end
 function TCF:ToolCost(prof, lvl) lvl = lvl or self:ToolLevel(prof); return floor(TCF.PICK_COST * TCF.PICK_COST_GROWTH ^ lvl) end
--- one click per cooldown (shared by every spot of the family); tool upgrades shorten it a little,
--- down to 0.75s. (A separate Hand speed upgrade was tried during 1.6 testing and taken out: the
--- user wants the click to speed up only slowly with the tool. Its functions stay, unused.)
+-- one click per cooldown (shared by every spot of the family); every tool level shortens it a little,
+-- forever (1.9.3; it stopped at 0.75s at level 46 before), toward TCF.TOOL_CD_TOP (see the constants).
+-- (A separate Hand speed upgrade was tried during 1.6 testing and taken out: the user wants the click
+-- to speed up only slowly with the tool. Its functions stay, unused.)
 function TCF:ToolCooldown(prof, lvl)
-  return max(0.75, 1.5 * 0.985 ^ (lvl or self:ToolLevel(prof)))
+  lvl = max(0, lvl or self:ToolLevel(prof))
+  local knee = TCF.TOOL_CD_KNEE
+  if lvl < knee then return max(TCF.TOOL_CD_KNEE_SECONDS, TCF.TOOL_CD_BASE * TCF.TOOL_CD_SHRINK ^ lvl) end
+  local top = TCF.TOOL_CD_TOP
+  return top + (TCF.TOOL_CD_KNEE_SECONDS - top) * TCF.TOOL_CD_FADE ^ (lvl - knee)
 end
 
 -- Hand speed (1.6): a separate upgrade per family, bought with Trade Gold and kept when you sell
@@ -1017,7 +1031,8 @@ function TCF:ToolName(prof, lvl)
   return string.format("%s (Lv %d)", n, lvl)
 end
 -- (1.8.0) what tool level lvl adds over the level before it: more of a spot's output per click
--- (up to level 21), a faster click (up to level 46) or another roll for a material (every 15 levels).
+-- (up to level 21), a faster click (every level since 1.9.3; up to level 46 before) and another roll
+-- for a material (every 15 levels).
 -- -> adds anything, pay, faster, roll
 function TCF:ToolLevelAdds(prof, lvl)
   local pay = self:ToolSeconds(prof, lvl) > self:ToolSeconds(prof, lvl - 1)
@@ -1025,22 +1040,17 @@ function TCF:ToolLevelAdds(prof, lvl)
   local roll = self:ToolRolls(prof, lvl) > self:ToolRolls(prof, lvl - 1)
   return pay or faster or roll, pay, faster, roll
 end
--- (1.8.0) the next tool upgrade never stops on a level that adds nothing: it goes from the tool's
--- level up to the next level that adds something, for the sum of the levels' prices. Below level 46
--- that is always one level; from there it is the next roll (60, 75, 90 and so on). A cat already on
--- a level in between (bought before 1.8.0) goes on to the next roll the same way.
+-- the next tool upgrade: one level, for its price. (1.8.0 to 1.9.2 went straight to the next level that
+-- added something, which past level 46 meant jumping to the next roll; since 1.9.3 every level makes
+-- clicks faster, so every level is sold one by one. A cat sitting on a level those jumps skipped just
+-- goes on to the next level.)
 -- -> the level it upgrades to, the Trade Gold it costs
 function TCF:ToolUpgrade(prof, lvl)
   lvl = lvl or self:ToolLevel(prof)
-  local t, cost = lvl, 0
-  repeat
-    cost = cost + self:ToolCost(prof, t)
-    t = t + 1
-  until t >= lvl + 15 or self:ToolLevelAdds(prof, t)
-  return t, cost
+  return lvl + 1, self:ToolCost(prof, lvl)
 end
 function TCF:ToolUpgradeCost(prof) local _, cost = self:ToolUpgrade(prof); return cost end
--- buys the next tool upgrade (TCF:ToolUpgrade): one level, or all the levels up to the next one that adds something
+-- buys the next tool upgrade (TCF:ToolUpgrade): one level
 function TCF:UpgradeTool(prof)
   local f = famOf(self, prof)
   local to, cost = self:ToolUpgrade(f)
@@ -1050,16 +1060,27 @@ function TCF:UpgradeTool(prof)
   self:MarkDirty()
   return true
 end
--- (1.8.0) what the next tool upgrade adds, for its tooltip: "adds a roll for cloth", "makes clicks a little faster"
-function TCF:ToolUpgradeAdds(prof)
+-- (1.8.0) what the next tool upgrade adds, for its tooltip: "makes clicks a little faster and adds a roll for cloth"
+-- noPay: leave out the pay (the tooltip says it in its own words)
+function TCF:ToolUpgradeAdds(prof, noPay)
   local to = self:ToolUpgrade(prof)
   local _, pay, faster, roll = self:ToolLevelAdds(prof, to)
   local mat = TCF.FAMILIES[famOf(self, prof)].matNoun
   local parts = {}
-  if pay then parts[#parts + 1] = "makes each click worth more" end
+  if pay and not noPay then parts[#parts + 1] = "makes each click worth more" end
   if faster then parts[#parts + 1] = "makes clicks a little faster" end
   if roll then parts[#parts + 1] = "adds a roll for " .. mat end
-  return table.concat(parts, " and ")
+  if #parts <= 2 then return table.concat(parts, " and ") end
+  return table.concat(parts, ", ", 1, #parts - 1) .. " and " .. parts[#parts]
+end
+
+-- (1.9.3) how much faster a click every cdTo seconds is than one every cd seconds, as text ("1.3%"):
+-- the steps get small at high levels, so small ones keep enough digits to show
+function TCF.ToolFasterPct(cd, cdTo)
+  local p = (cd / cdTo - 1) * 100
+  if p >= 0.095 then return string.format("%.1f%%", p) end
+  if p >= 0.01 then return string.format("%.2f%%", p) end
+  return "under 0.01%"
 end
 
 -- Work spot i by hand with the family's tool (works on the first spot from the start)

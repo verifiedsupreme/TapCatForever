@@ -142,10 +142,11 @@ T:SetClass("MAGE")
 local ps = T:ProfState()
 local fam = T:MainProf()
 check(math.abs(T:ToolCooldown(fam, 0) - 1.5) < 1e-9, "a new tool: 1.5s a click")
-check(math.abs(T:ToolCooldown(fam, 60) - 0.75) < 1e-9, "the tool stops at 0.75s")
+check(math.abs(T:ToolCooldown(fam, 46) - 0.75) < 1e-9, "level 46: 0.75s")
+check(T:ToolCooldown(fam, 60) < 0.75 and T:ToolCooldown(fam, 60) > T.TOOL_CD_TOP, "(1.9.3) past 46 still faster, never past the top speed")
 check(T:ToolCooldown(fam, 20) < T:ToolCooldown(fam, 10), "every tool level a little faster")
 -- an old save that bought Hand speed levels clicks like everyone else
-ps.tools[fam] = 60
+ps.tools[fam] = 46
 ps.speed[fam] = T.SPEED_MAX
 T.toolNext = {}
 local clicks = 0
@@ -156,8 +157,7 @@ ps.speed[fam] = 3
 ps.ops[fam][1].n = 1
 T:CreateWindow(); T.window:Show(); T.window:SelectTab(5)
 T.window.profView = "main"; T.window:Refresh()
--- (1.8.0) the line says a better tool clicks faster, or at the 0.75 s floor (level 60 here)
--- that the click is as fast as the tool makes it
+-- (1.8.0) the line says a better tool clicks faster; (1.9.3) at every level, as there is no fastest tool now
 local function page(want)
   local btn, line = false, false
   for _, f in ipairs(_frames) do
@@ -167,8 +167,11 @@ local function page(want)
   end
   return btn, line
 end
-local btn, line = page("as fast as a")
-check(not btn and line, "spots page: no Hand speed, clicks a second with the tool at its fastest")
+local btn, line = page("faster with a better")
+check(not btn and line, "spots page: no Hand speed, clicks a second with the tool at level 46")
+ps.tools[fam] = 150; T.window:Refresh()
+btn, line = page("faster with a better")
+check(not btn and line, "spots page: still faster with a better tool at level 150")
 ps.tools[fam] = 10; T.window:Refresh()
 btn, line = page("faster with a better")
 check(not btn and line, "spots page: no Hand speed, clicks a second with the tool")
@@ -413,7 +416,7 @@ def run(lua, code, name):
 SECTIONS = [
     (CURVE, "professions skill-up curve", "orange 100%, yellow 50%, green 20%/5%, grey 0, every list reaches 300, colours"),
     (STARTER, "professions starter sets", "a white piece for every armour slot per craft, cheap, wearable, progress, shown first"),
-    (SPEED, "professions click speed", "Hand speed taken out: 1.5s to 0.75s with the tool only, old saves too, page"),
+    (SPEED, "professions click speed", "Hand speed taken out: 1.5s down with the tool only, old saves too, page"),
     (COSMETIC, "professions cosmetic costs", "Cosmetic only recipes cost 3x-40x by rarity, rare inputs and gear recipes unchanged"),
     (SPOTS, "professions later spots", "spots 7-9 open with Renown, skill and Trade Gold earned, buy, helpers, scroll, reset on sale, header button"),
     (GLITCH, "professions patch secret", "a glitched spot: only in 1.6, by hand, once a day, sixteen past the hour, quiet lines"),
