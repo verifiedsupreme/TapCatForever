@@ -92,9 +92,9 @@ each). Every sale, with the tool level the cat had reached when it sold:
 - In that range (75 to 95) a purchase comes every time the run's Trade Gold grows by 55%, from hours
   apart early in a run to days apart late in a long one, and each makes clicks 0.5% to 0.8% faster
   (0.56 s to 0.49 s a click, 1.80 to 2.04 a second; 2.23 to 2.53 with a full glint combo).
-- The after run was a few days ahead from day 13 (the doubling sales fell earlier), mostly the timing
-  of when a sale first doubles Renown: the sim lets a click happen only on a quarter second, so the
-  faster cooldowns below 0.75 s barely count in it (see Income below).
+- The after run was a few days ahead from day 13 (the doubling sales fell earlier). The sim at this
+  step lets a click happen only on a quarter second, so the faster cooldowns below 0.75 s barely count
+  in it; the finer run in Income below shows the real lead is bigger.
 
 ## Why 0.40 s (2.5 clicks a second) at the top
 
@@ -112,22 +112,73 @@ each). Every sale, with the tool level the cat had reached when it sold:
 ## Income
 
 Clicks by hand were 52% to 62% of the good player's Trade Gold in 1.9.2 runs. With the cooldown bound
-the click rate rises by 0.75 / cooldown: about 18% at level 60, 32% at 75 and 49% at 90, so the good
-player's income rises by about 10%, 18% and 27% there (a casual player who clicks 30% of the time:
-about a third of that). Renown grows with the square root of Trade Gold earned below 25,000 and the
-fourth root past it, so a sale gives about 4% to 9% more Renown at the same time. Helpers, spot cycles,
-offline work and what a click pays are untouched.
+the click rate rises by 0.75 / cooldown: about 18% at level 60, 35% at 75 and 49% at 90 (87% at most,
+at the top, which nobody reaches). What a click pays is untouched: at most 10 seconds of the clicked
+spot's own output (`TCF.PICK_MAX_SECONDS`), so a click is always a share of what the spots earn idle and
+pays nothing without them. Helpers, spot cycles and offline work are untouched too.
 
-Note on the sim: `--step 0.25` lets a click happen only on a quarter second, so in the sim a cooldown of
-0.51 to 0.75 s still clicks every 0.75 s and 0.26 to 0.50 s every 0.5 s. The 1.9.3 sim's levels therefore
-come from the one-level buying and understate the speed's own help (they are the low end).
+### Second look (review): the sim with a 0.05 s step
+
+`--step 0.25` lets a click happen only on a quarter second, so a cooldown of 0.51 to 0.75 s still
+clicks every 0.75 s there and the first estimate above (+10% to +27% income) was too low. The review
+reran both versions with a 0.05 s step, which counts every cooldown to a twentieth of a second:
+`python3 tools/trade_sim.py --renown --good --days 60 --step 0.05 --trace` and the same with
+`--casual --days 30`, once on 1.9.2 (b916d80, before) and once on this branch (after). The runs were
+stopped after day 27 (good) and day 28 (casual).
+
+While the hand tool is clicked, what it earns a second against all idle income (the real code, every
+upgrade bought, the best spot, no glint or rich spot; `ToolGold / HandCooldown / GatherIncome`):
+
+| Spots owned (1 to 9) | Level 46 (both) | Level 60 | Level 75 | Level 90 | Level 400 (the top) |
+|---|---|---|---|---|---|
+| 166/83/75/71/62/47/19/0/0 (day 7) | 5.5x | 6.5x | 7.5x | 8.3x | 10.4x |
+| 288/141/133/125/114/104/74/47/0 (day 10) | 6.0x | 7.1x | 8.1x | 9.0x | 11.3x |
+| 400/250/230/.../90 (late, all nine) | 3.8x | 4.5x | 5.1x | 5.7x | 7.1x |
+
+Before, every level from 46 on stayed at the level 46 figure.
+
+Good player (3 h a day, clicking all of it):
+
+| | Before | After |
+|---|---|---|
+| Sale to about 25,000 Renown | day 16.05 (27,063), tool 60 | day 14.03 (23,579), tool 71 |
+| Sale to about 50,000 Renown | day 27.00 (54,357), a 263 h run, tool 75 | day 20.09 (47,166), a 146 h run, tool 77 |
+| Next sale | | day 27.01 (94,360), a 166 h run, tool 84 |
+| Clicks' share of all Trade Gold, day 21 / 25 | 56% / 55% | 64% / 68% |
+| Clicks' share of that last run | 54% | 71% |
+
+Casual player (2 h a day, clicking 30% of it):
+
+| | Before | After |
+|---|---|---|
+| Renown, day 21 / 24 / 28 | 5,557 / 11,693 / 25,250 | 5,829 / 12,585 / 26,356 |
+| Tool at the day 24 sale | 60 | 71 |
+| Clicks' share of all Trade Gold, day 25 | 25% | 30% |
+
+- The levels: with the finer step the good player's tool is 71 at the day 14 sale, 77 at day 20 and
+  84 at day 27, in line with the step 0.25 run's 70, 77 and 83 above, so the level range of the
+  earlier section (75 to 90 in the first two months, the low 90s after a year) stands. Before, it sat
+  at 75 from day 21 on.
+- No runaway: the click's extra pay is a bounded factor (1.35 at level 75, 1.49 at level 90, never more
+  than 1.87), it grows only as the spots' idle output grows, and offline time still pays only idle.
+  Renown still needs 16 times the Trade Gold for each doubling past 25,000.
+- But it is a real speed-up for the heaviest clicker, bigger than the first estimate: about a week
+  ahead at 50,000 Renown (day 20 instead of day 27), a whole doubling ahead by day 27, and clicks go
+  from a bit over half to about two thirds of its Trade Gold. A casual player gains about 4% to 8%
+  Renown at the same day.
+- If that is more than wanted, the lever is the step at level 46, not the top: keeping the curve
+  smooth there fixes the first steps at about 1.3% a level, so the top changes little where players
+  are (top 0.50 s: x1.29 at level 75 instead of x1.35, x1.37 at 90 instead of x1.49, but steps of 0.3%
+  and less past 90). A smaller step from 46 on (a bend in the curve) would cut it further.
 
 ## Where the speed shows
 
 - The tool's box on the spots page (UI_Professions.lua): what the next level adds ("This level makes
   clicks a little faster", "It also makes clicks a little faster" under the pay line below level 22),
   then "Clicks now: one every 0.54s (1.87 a second). At level 81: one every 0.53s (1.88 a second), 0.7%
-  faster." (more decimals where two look the same; `TCF.ToolFasterPct` keeps small percents readable),
+  faster." (more decimals where two look the same, for the seconds and, since the review, for the clicks
+  a second too: from about level 108 two decimals of clicks a second look the same; `TCF.ToolFasterPct`
+  keeps small percents readable),
   then "Every level makes clicks a little faster, a little less each time, and every 15 levels adds
   another roll for cloth." The 1.8.0 "Upgrade to Lv 60" label, "levels 51 to 59 add nothing" and "as
   short as a tool makes it" are gone. The glint combo line is as before.
@@ -150,7 +201,8 @@ level costs at most a fifth of the Trade Gold in hand, which now buys one level 
   46; smooth at 46 and 2.75% smaller steps after it; the top speed (2.5 a second, level 200 within 2%);
   visible steps in levels 47 to 110; all three families; one level per upgrade; an old save on level 52;
   the glint combo on top (never under 0.32 s, about 31 clicks in 10 s at the top with a full combo); the
-  tool's box at levels 10, 14, 80, 89 and 160 and the step shown at twelve levels; the spots page line.
+  tool's box at levels 10, 14, 80, 89 and 160 and the step shown at twelve levels (the seconds and,
+  since the review, the clicks a second); the spots page line.
 - tools/tests/test_tool_levels.py rewritten for one level per upgrade (what each level adds, the price,
   a buyer, the button at eight levels, too poor).
 - Changed: test_renown_curve (the tooltip from level 50 is level 51), test_glint_speed (level 46's page

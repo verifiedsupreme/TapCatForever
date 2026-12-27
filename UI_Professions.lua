@@ -506,10 +506,11 @@ TCF.UI.Builders.professions = function(page, win)
     end
     local cd, cdTo = TCF:ToolCooldown(fam), TCF:ToolCooldown(fam, to)
     -- two decimals, or as many more (up to four) as it takes to show the step
-    local digits = "%.2f"
+    local digits, rateDigits = "%.2f", "%.2f"
     for d = 3, 4 do if string.format(digits, cd) == string.format(digits, cdTo) then digits = "%." .. d .. "f" end end
-    tt:AddLine(string.format("Clicks now: one every " .. digits .. "s (%.2f a second). At level %d: one every " .. digits .. "s (%.2f a second), %s faster.",
-      cd, 1 / cd, to, cdTo, 1 / cdTo, TCF.ToolFasterPct(cd, cdTo)), 0.2, 1, 0.2, true)
+    for d = 3, 4 do if string.format(rateDigits, 1 / cd) == string.format(rateDigits, 1 / cdTo) then rateDigits = "%." .. d .. "f" end end
+    tt:AddLine(string.format("Clicks now: one every " .. digits .. "s (" .. rateDigits .. " a second). At level %d: one every " .. digits .. "s (" ..
+      rateDigits .. " a second), %s faster.", cd, 1 / cd, to, cdTo, 1 / cdTo, TCF.ToolFasterPct(cd, cdTo)), 0.2, 1, 0.2, true)
     tt:AddLine(string.format("Every level makes clicks a little faster, a little less each time, and every 15 levels adds another roll for %s.",
       f.matNoun), 0.7, 0.7, 0.7, true)
     -- (1.9.2) while a glint combo runs, the click is shorter than the tool's: say so beside the tool's

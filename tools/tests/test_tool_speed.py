@@ -165,13 +165,14 @@ def check(seed, load_addon):
       ck(tx:find("It also makes clicks a little faster and adds a roll for cloth.", 1, true), "level 15: pays more, faster and a roll: " .. tx)
       ck(T:ToolUpgradeAdds(fam) == "makes each click worth more, makes clicks a little faster and adds a roll for cloth", "all three: " .. T:ToolUpgradeAdds(fam))
       tx = tip(160)
-      ck(tx:find("Clicks now: one every 0.415s (2.41 a second). At level 161: one every 0.414s (2.41 a second), 0.1% faster.", 1, true),
-        "where two decimals look the same, the box shows three: " .. tx)
+      ck(tx:find("Clicks now: one every 0.415s (2.412 a second). At level 161: one every 0.414s (2.414 a second), 0.1% faster.", 1, true),
+        "where two decimals look the same, the box shows three (for the clicks a second too): " .. tx)
       -- in the levels long-time players buy, the box always shows the next level as faster
       for _, lv in ipairs({ 46, 47, 60, 75, 80, 95, 100, 105, 110, 120, 150, 200 }) do
         tx = tip(lv)
-        local a, b = tx:match("Clicks now: one every ([%d%.]+)s .- At level %d+: one every ([%d%.]+)s")
+        local a, ra, b, rb = tx:match("Clicks now: one every ([%d%.]+)s %(([%d%.]+) a second%)%. At level %d+: one every ([%d%.]+)s %(([%d%.]+) a second%)")
         ck(a and b and tonumber(b) < tonumber(a), "level " .. lv .. ": the box shows the step: " .. tostring(a) .. " " .. tostring(b))
+        ck(ra and rb and tonumber(rb) > tonumber(ra), "level " .. lv .. ": and more clicks a second: " .. tostring(ra) .. " " .. tostring(rb))
       end
       -- the spots page's line
       s.tools[fam] = 150
