@@ -11,7 +11,7 @@ written from this list at release. Each part's design and numbers are in its own
 - Tier 4 opens the moment your cat has cleared Naxxramas. Each tier after it opens when you clear the tier before.
 - Every boss drops its real loot: real names, icons and kinds of gear, with stats that grow with each tier. Each tier's item level is shown as a guide.
 - Tier tokens are back. A Helm of the Fallen Champion (and the rest) turns into your cat's own class's real tier set piece, Tier 4 to Tier 6.
-- Enemies get tougher with each tier: about a fifth more health, and from Tier 5 on a quarter to a half more damage, so each tier's gear is what carries you into the next. A cat that skips a tier's gear won't get far. Each tier's gear makes your cat about a fifth to a third stronger than the best of the tier before.
+- Enemies get tougher with each tier: about a fifth more health and up to a third more damage, so each tier's gear is what carries you into the next. Each tier's gear makes your cat about a fifth to a third stronger than the best of the tier before.
 
 ## The Raids view
 

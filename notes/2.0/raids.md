@@ -44,9 +44,10 @@ display has its fallback size row (73 rows added, none changed).
 
 Enemy levels go +2 and +3 in turn from Naxxramas's 78 (2.5 a tier). `TCF.AdvMobBase` grows raid enemies by
 1.085 health and 1.065 damage a level past 60, so a tier is about x1.23 health and x1.17 damage. From Tier 5 on
-enemies also hit harder by tier (`Raids.lua` `TCF.RAID.STEP_DMG` = 1, 1.25, 1.55, 1.6 for Tier 4, 5, 6, 6.5, applied
-in `Adventure.lua` `TCF:AdvPack`), so each tier needs the tier before's gear (section 6): the damage step from tier
-to tier is x1.51, x1.41 and x1.25 (Tier 4 against Naxxramas x1.13, unchanged). The armour formula is unchanged for
+enemies also hit harder by tier (`Raids.lua` `TCF.RAID.STEP_DMG` = 1, 1.10, 1.25, 1.25 for Tier 4, 5, 6, 6.5,
+applied in `Adventure.lua` `TCF:AdvPack`), so each tier needs the tier before's gear (section 6): a boss's damage
+from tier to tier is x1.33, x1.29 and x1.21 (Karazhan 608.9, Serpentshrine 809.1, Hyjal 1,042.8, Sunwell 1,259.6 at
+stage 2; Tier 4 against Naxxramas x1.13, unchanged). The armour formula is unchanged for
 2.0 (the walls below stay well under its 75% cap; it needs its fix before 2.1).
 
 **Item stats.** Each piece keeps its real name, icon, slot, armour or weapon type and stat types. Amounts come from
@@ -274,7 +275,7 @@ seconds for 15 (was every 60 for 12), and 10% less damage all the time. A ward d
 best, expeditions and the leaderboard are unchanged.
 
 Druid, medians of seeds 1 to 5 (full pool; half pool in brackets): Tier 4 10.9 (11.3) to 6.8 (7.1) minutes, with
-0 or 1 defeats a zone instead of up to 26; Tier 5 4.7, Tier 6 7.1, Tier 6.5 5.0 (it is the fastest class nowhere;
+0 or 1 defeats a zone instead of up to 26; Tier 5 4.7, Tier 6 6.6, Tier 6.5 2.7 (seeds 1 to 12; it is the fastest class nowhere;
 Tier 5 to 6.5 also have 2.0's enemy damage a tier, section 6). Naxxramas with Temple gear 46 to 49 boss kills
 (Shaman 71). Barkskin is learned at 44, so levelling sees it from there: a Druid at each zone's Auto-advance level
 from 40 to 56 with typical gear (`tools/balance.py`'s fixed check, every rank, seeds 1 to 3) has no defeats before
@@ -306,79 +307,103 @@ the tier by hand. Minutes to clear the whole tier (each zone's first clear added
 a random half of the pool (an unlucky cat), `--steps 1,2` only those tiers, `--behind 1` leaves out the gear of
 the tier just before.
 
-**2.0 tuning: the Druid, and each tier needing the tier before** (approved after the review). Before: the code
-after the review fixes (below); after: the Druid's Barkskin (section 4) and enemy damage a tier from Tier 5 on
-(`TCF.RAID.STEP_DMG` 1.25, 1.55, 1.6, section 2). Medians of seeds 1 to 5, minutes to clear the whole tier; "(n/5)"
-when not every seed clears (each zone within 45 minutes). Tier 4 and everything before it are unchanged but for
-the Druid.
+**2.0 tuning: the Druid, and each tier needing the tier before** (approved after the review; enemy damage retuned
+after an independent check). Before: the code after the review fixes (below); after: the Druid's Barkskin
+(section 4) and enemy damage a tier from Tier 5 on (`TCF.RAID.STEP_DMG` 1.10, 1.25, 1.25, section 2). Medians of
+seeds 1 to 12 (`raid_walls.py tiers --seeds 1,...,12`), minutes to clear the whole tier, the worst seed in
+brackets; "(n/12)" when not every seed clears (each zone within 45 minutes). Tier 4 and everything before it are
+unchanged but for the Druid.
 
 Full pool (the best of the raids before the tier):
 
 | Class | Tier 4 | Tier 5 | Tier 6 | Tier 6.5 |
 |---|---|---|---|---|
-| Warrior | 6.7 | 3.4 to 5.2 | 4.5 to 6.1 | 2.0 to 3.8 |
-| Paladin | 6.4 | 5.4 to 8.0 | 6.5 to 6.7 | 2.8 |
-| Hunter | 5.0 | 3.5 to 4.2 | 4.9 to 11.4 | 1.9 to 2.8 |
-| Rogue | 5.0 | 3.5 to 4.6 | 4.4 to 5.6 | 1.9 to 2.2 |
-| Priest | 6.8 | 3.9 to 3.8 | 5.1 to 5.4 | 2.2 to 3.8 |
-| Shaman | 4.6 | 3.2 to 3.3 | 4.8 | 1.9 to 2.0 |
-| Mage | 6.9 | 3.8 to 4.6 | 5.0 to 6.4 | 2.5 to 5.2 |
-| Warlock | 9.8 | 4.0 to 4.1 | 5.6 | 2.3 to 6.5 |
-| Druid | 10.9 to 6.8 | 4.7 | 6.5 to 7.1 | 2.7 to 5.0 |
-| **Spread** | 2.4x to 2.1x | 1.7x to 2.4x | 1.5x to 2.4x | 1.4x to 3.3x |
+| Warrior | 6.6 [7.9] | 3.9 [4.6] | 5.0 [6.2] | 2.0 [2.5] |
+| Paladin | 6.4 [7.2] | 6.1 [8.4] | 6.5 [6.8] | 2.8 [2.9] |
+| Hunter | 5.0 [5.4] | 3.7 [4.1] | 5.6 [6.1] | 2.2 [2.5] |
+| Rogue | 5.0 [5.7] | 3.9 [4.7] | 4.5 [5.1] | 1.9 [2.4] |
+| Priest | 7.1 [9.0] | 3.9 [3.9] | 5.2 [5.3] | 2.4 [2.5] |
+| Shaman | 4.8 [5.1] | 3.3 [3.4] | 4.8 [4.9] | 2.0 [2.0] |
+| Mage | 8.7 [10.0] | 4.3 [4.5] | 5.7 [6.2] | 3.0 [5.2] |
+| Warlock | 8.4 [10.5] | 4.1 [4.4] | 5.6 [5.8] | 2.3 [3.1] |
+| Druid | 6.8 [8.4] | 4.7 [4.8] | 6.6 [6.7] | 2.7 [3.1] |
+| **Spread of the medians** | 1.82x | 1.87x | 1.44x | 1.57x |
+
+Every class clears every tier on all 12 seeds, in 1.9 to 10.5 minutes.
 
 Half the pool (a random half of every piece):
 
 | Class | Tier 4 | Tier 5 | Tier 6 | Tier 6.5 |
 |---|---|---|---|---|
-| Warrior | 9.1 | 4.6 to 5.7 (4/5) | 5.2 to 18.8 | 2.1 to 7.5 |
-| Paladin | 7.4 | 5.2 to 7.3 | 6.7 to 7.5 | 3.0 |
-| Hunter | 5.4 | 3.9 to 4.9 | 5.8 to 20.4 (4/5) | 2.2 to 2.8 |
-| Rogue | 5.9 | 3.8 to 4.3 | 5.1 to 6.8 | 2.2 to 2.7 |
-| Priest | 9.0 (4/5) | 4.1 to 4.7 | 5.7 to 7.5 | 2.3 to 40.4 (4/5) |
-| Shaman | 6.7 (4/5) | 3.8 | 5.4 to 19.2 (4/5) | 2.3 to 41.9 (3/5) |
-| Mage | 13.1 | 4.4 to 5.8 | 6.1 to 14.1 (4/5) | 2.8 to 5.4 |
-| Warlock | 8.2 (4/5) | 4.2 to 4.3 | 5.8 to 7.0 (4/5) | 2.4 to 20.7 (4/5) |
-| Druid | 11.3 to 7.1 | 5.4 | 7.1 to 8.5 | 3.1 to 28.0 (3/5) |
+| Warrior | 8.3 [15.6] | 6.1 [11.0] | 6.8 [15.2] | 2.6 [6.3] |
+| Paladin | 7.8 [15.4] | 6.1 [12.0] | 7.5 [10.6] | 3.0 [3.4] |
+| Hunter | 5.7 [7.5] | 5.4 [9.6] | 7.0 [15.2] | 2.5 [3.2] |
+| Rogue | 6.0 [8.9] | 4.3 [8.4] | 5.4 [8.8] | 2.1 [3.3] |
+| Priest | 9.0 (10/12) | 4.2 [4.8] | 5.9 [6.4] | 2.5 [4.0] |
+| Shaman | 6.6 (11/12) | 3.8 [7.9] | 5.8 [22.2] | 2.4 [2.9] |
+| Mage | 12.6 [32.5] | 5.2 [7.5] | 8.2 [15.0] | 4.2 [7.6] |
+| Warlock | 8.8 (11/12) | 4.5 [7.3] | 6.0 [21.6] | 2.6 [3.5] |
+| Druid | 7.0 [13.5] | 5.3 [6.1] | 7.3 [14.5] | 3.3 [4.5] |
+| **Spread of the medians** | 2.20x | 1.60x | 1.51x | 1.96x |
+
+Tier 5 to 6.5: all 324 runs clear, the slowest in 22.2 minutes. Tier 4 (no step factor, unchanged): 4 of 108 miss,
+all at Prince Malchezaar, the seed 2 casters' bad draw below and the Priest on seed 11.
 
 Two tiers back (`--behind 1`: Tier 5 with Naxxramas's gear, Tier 6 with Tier 4's, Sunwell with Tier 5's; "x" is
 no clear on most seeds):
 
 | Class | Tier 5 | Tier 6 | Tier 6.5 |
 |---|---|---|---|
-| Warrior | x (1/5) to x (0/5) | 9.3 to x (0/5) | 3.7 to x (0/5) |
-| Paladin | 14.3 to x (0/5) | 16.8 to x (0/5) | 3.5 to 31.9 (3/5) |
-| Hunter | 11.5 to x (1/5) | 6.5 to x (0/5) | 4.8 to x (0/5) |
-| Rogue | 7.4 to 61.0 (3/5) | 9.0 to 53.5 (3/5) | 2.5 to 9.8 |
-| Priest | x (0/5) | 6.2 to x (2/5) | 2.8 to x (0/5) |
-| Shaman | x (0/5) | 5.2 to x (1/5) | 2.5 to x (0/5) |
-| Mage | 50.8 (4/5) to x (0/5) | 7.1 to 19.9 | 2.7 to 14.7 (4/5) |
-| Warlock | x (0/5) | 6.5 to x (0/5) | 3.0 to x (0/5) |
-| Druid | x (0/5) | 8.2 to x (1/5) | 3.4 to 44.0 (3/5) |
-| **Classes clearing within 45 minutes** | 3 to 0 | 9 to 1 (Mage) | 9 to 4 (Paladin, Rogue, Mage, Druid) |
+| Warrior | x (2/12) | x (4/12) | 19.6 |
+| Paladin | x (4/12) | x (1/12) | 5.0 |
+| Hunter | 20.3 (11/12) | 21.4 (11/12) | x (6/12) |
+| Rogue | 16.4 | 15.3 | 4.4 |
+| Priest | x (0/12) | 7.1 | 3.1 |
+| Shaman | x (0/12) | 6.3 | 2.9 |
+| Mage | x (0/12) | 11.2 | 6.3 |
+| Warlock | x (0/12) | 7.5 | 3.4 |
+| Druid | x (0/12) | 8.2 | 3.5 |
+| **Classes clearing within 45 minutes, per seed** | 2 or 3 | 6 to 8 | 8 or 9 |
 
-- The Druid: Tier 4 10.9 to 6.8 minutes, in the pack (the Shaman 4.6, the Warlock 9.8). Tier 4's spread is now
-  2.1x, set by the Warlock (6.8 to 10.5 minutes over the seeds, its defeats at Magtheridon and Gruul), not changed.
-- Each tier needs the tier before: with gear from two tiers back Tier 5 and Tier 6 don't clear within 45 minutes
-  for 9 and 8 of 9 classes (before: 6 and 0), Sunwell for 5 of 9 (before: 0). With the tier before's gear every
-  class clears every tier in 2 to 11.4 minutes (full pool), and half the pool clears for every class on most
-  seeds; a bad draw is a gear wall the weekly loot gets over.
-- How it was tuned: one damage factor a tier, scanned from x1.2 to x1.8 (and health x1.1 to x1.8) on seeds 1 to 3,
-  then 5 seeds near the edge. The wall is survival, so it is sharp and it lands on each class at a different
-  place: a little more damage and the weakest class with the tier before's gear stops clearing. Health was no
-  help: the cat's heals scale with its own health, so a longer fight mostly makes every class slower, and Sunwell
-  with more health stopped the casters with full Tier 6 gear first.
-- Sunwell is the narrow one. Casters' Tier 6 pieces trade Stamina for spell power (Equip best follows Power): a
-  Mage with Tier 6 gear has 5,910 health, with Tier 5 gear 6,890 (Priest 6,300 and 6,950), so for them a tier's
-  gear adds damage but no survival, and a damage wall barely tells the two apart. The Paladin (7,490 health with
-  Tier 5 gear), the Rogue (Evasion) and the Mage (Ice Barrier) still clear Sunwell with Tier 5 gear in 10 to 32
-  minutes; at x1.7 only the Paladin and Rogue do, but the Druid and Shaman with half of Tier 6's pool stop
-  clearing. Every Sunwell wall is Kil'jaeden (the final boss's x1.3 health). It is also the one zone of its tier,
-  so its clear is short: 2 to 6.5 minutes with the tier before's gear (spread 3.3x, all deaths at Kil'jaeden for
-  the casters).
-- Tier 5 and 6 are slower for the classes on the edge of the wall: the Paladin 8.0 at Tier 5, the Hunter 11.4 at
-  Tier 6 with the full pool (3.5 on its best seed, 17.5 on its worst), the Warrior, Hunter and Shaman about 19 to
-  20 with half the pool.
+On seeds 1 to 6, against the first tuning (1.25, 1.55, 1.6) and no step factor at all:
+
+| | No factor | First tuning | Now |
+|---|---|---|---|
+| Full pool, spread of the medians (Tier 5 / 6 / 6.5) | 1.61x / 1.49x / 1.45x | 2.76x / 2.17x / 3.64x | 1.68x / 1.40x / 1.58x |
+| Half pool, runs not cleared (Tier 5 / 6 / 6.5, of 54 each) | 0 / 0 / 0 | 1 / 7 / 6 | 0 / 0 / 0 |
+| Two tiers back, classes clearing per seed (Tier 5 / 6 / 6.5) | 3-4 / 9 / 9 | 0-1 / 1-3 / 2-4 | 2-3 / 7-8 / 8-9 |
+
+- The Druid: Tier 4 10.9 to 6.8 minutes, in the pack (the Shaman 4.8, the Mage 8.7 and the Warlock 8.4 the
+  slowest). Tier 4's spread is 1.8x with the full pool and 2.2x with half, not changed by the step factors.
+- Why the first tuning was too much: an independent check on new seeds (4 to 6) found the half pool failing 9 of
+  108 runs (Druid, Shaman and Warlock at Sunwell, Shaman, Hunter and Druid at Tier 6, Warrior at Tier 5, 100 to 200
+  defeats each) and the full pool's spread at 3.7x, 2.2x and 4.0x: with the tier before's best gear, several
+  classes sat right on the wall, so combat luck alone moved a clear from 5 to 15 minutes. The numbers in the first
+  notes held on seeds 1 to 5 only.
+- How it was retuned: each step factor touches only its own tier's zones, so each was scanned alone (Tier 5 x1.0
+  to 1.25, Tier 6 x1.0 to 1.55, Sunwell x1.0 to 1.6, seeds 1 to 6, then the candidates on seeds 7 to 12). The rule
+  taken: half the pool clears on every seed with room to spare, and the full pool's spread stays under 2.5x; then
+  as much wall as that leaves. Tier 5 x1.15 already let a half-pool Shaman need 40.9 minutes (seed 8), Tier 6 x1.3
+  a Warlock 29.9 and x1.4 a miss, Sunwell x1.4 a miss.
+- Tier 5 is walled: with Naxxramas gear only the Hunter and Rogue (and on some seeds the Warrior or Paladin) clear
+  it, in 16 to 30 minutes against 3 to 6 with Tier 4's gear.
+- Tier 6 and Sunwell can't be walled for most classes without stopping the unlucky cats, because for several
+  classes half the tier before's pool is no stronger than the whole pool of two tiers back. Equip best's Power
+  and health, seed 1 to 6 half pools against the whole older pool: Tier 6, the Shaman 7,573 to 8,678 Power
+  against 8,532 with all of Tier 4 (health 5,480 to 6,410 against 5,510), a Warlock on seed 2 7,606 against 8,553.
+  Sunwell, half of Tier 6 has more Power than all of Tier 5 (Shaman 10,495 to 11,949 against 9,501) but less
+  health (casters' Tier 6 pieces trade Stamina for spell power: Mage 5,490 to 6,370 against 6,890), and a damage
+  wall is a survival wall. A wall that stops the older gear stops these draws first. So Tier 6 and Sunwell take a
+  smaller step: with two tiers back's gear the Warrior and Paladin don't clear Tier 6 and the Hunter not Sunwell,
+  and every class is slower (Tier 6 casters 6 to 11 minutes against 5 to 6, Sunwell 3 to 20 against 2 to 3).
+  Walling them properly needs a bigger gear step a tier for casters (health in their Tier 6 pieces, section 2's
+  budget), not more enemy damage.
+- Health was no help (the first tuning tried x1.1 to 1.8): the cat's heals scale with its own health, so a longer
+  fight mostly makes every class slower, and Sunwell with more health stopped the casters with full Tier 6 gear
+  first.
+- Sunwell is the one zone of its tier, so its clear is short: 1.9 to 3.0 minutes with the tier before's gear (the
+  Mage up to 5.2 on a bad seed), under the 3-minute aim for all but the Mage. Every Sunwell wall is Kil'jaeden (the
+  final boss's x1.3 health).
 - The walls tool now keeps a cat that loses three times on a zone's first stage in that zone (in the game it
   drops back to the zone before); two tiers back, that used to end the run with an error.
 
@@ -423,11 +448,14 @@ How the walls changed the design: casters' and fighters' budgets apart (one budg
 than Naxxramas's); "damage and healing" counted once (it split caster budgets in two); Stamina read at full cost
 (at two thirds, the low-armour fighters lost health with every tier); trinkets with effects only get their budget
 as a main stat; the budget from the top of Naxxramas's loot, not its median (review). `tools/tests/test_raid_walls.py`
-(about 50 seconds) runs seed 1, seed 2 when seed 1 misses: the full pool (each tier within 20 minutes, each zone
-within 45), the Druid within 2x of the fastest class at Tier 4 and the fastest class at no tier, half the pool
-(each tier within 45), two tiers back's gear (seed 1: at most 2 classes clear Tier 5 within 45 minutes, 3 Tier 6,
-4 Sunwell; the code before this tuning fails it: 3, 9 and 9, and the Druid at 2.4x) and the class pass at
-Naxxramas (all clear, boss kills within 3x).
+(about a minute alone) runs fixed seeds, seed 1 and seed 2 when seed 1 misses, so it reads the same every run: the
+full pool (each tier within 20 minutes, each zone within 45), the Druid within 2x of the fastest class at Tier 4
+and the fastest class at no tier, half the pool (each tier within 45), Tier 5 with Naxxramas's gear (seed 1: at
+most 4 classes clear it within 45 minutes; seeds 1 to 12 give 2 or 3, no step factor 3 or 4) and the class pass at
+Naxxramas (all clear, boss kills within 3x). Every limit has room against seeds 1 to 12 (the first tuning's test
+sat exactly on seed 1's results in two places). Tier 6 and Sunwell with two tiers back's gear are printed, not
+checked (above); `test_class_pass` checks the four step factors, that a boss of each Burning Crusade tier hits that
+much harder with the same health, and that Classic raids are untouched.
 
 ## 6b. For the developer to decide (from the review)
 
@@ -438,12 +466,16 @@ Naxxramas (all clear, boss kills within 3x).
 - Physical classes get 25 to 45% more Power at 60 (`TCF.CLASS_DAMAGE`), which also moves expeditions and the
   leaderboard. (The Druid's Barkskin ward doesn't change Power.)
 - Done after the review (approved): the Druid at Tier 4 (Barkskin, section 4: 10.9 to 6.8 minutes) and enemy
-  damage a tier from Tier 5 on (section 6: a tier with two tiers back's gear doesn't clear for most classes).
-- Left open from that tuning (section 6): Tier 4's spread is 2.1x, set by the Warlock now (9.8 minutes, the
-  Shaman 4.6); Sunwell with Tier 5 gear still clears for the Paladin, Rogue and Mage (and the Druid on some seeds),
-  because casters' Tier 6 gear adds damage but no health; more Sunwell damage would stop the Druid and Shaman
-  with half of Tier 6's pool first. Sunwell's clear with full Tier 6 gear is 2 to 6.5 minutes (spread 3.3x, over the critique's 2.5x exit rule;
-  Tier 5 and 6 are 2.4x).
+  damage a tier from Tier 5 on (section 6), retuned after an independent check to 1.10, 1.25, 1.25: a cat with
+  half the tier before's gear clears every tier on every seed, and with Naxxramas gear Tier 5 doesn't clear for 6
+  or 7 of 9 classes.
+- For you to decide: Tier 6 with Tier 4's gear and Sunwell with Tier 5's still clear for most classes (6 to 8 and 8
+  or 9 of 9), only slower. More enemy damage there stops the cats with half the tier before's pool first (section
+  6: for the Shaman and some Warlock draws half of Tier 5's pool is no stronger than all of Tier 4's, and casters'
+  Tier 6 pieces lose health). A real wall there needs casters' Tier 6 gear to keep its Stamina (a RaidData.lua
+  regeneration), or a weaker half-pool rule (most seeds, not every seed). Tier 4's spread is 1.8x (the Shaman 4.8,
+  the Mage 8.7 and the Warlock 8.4), with half the pool 2.2x, and seed 2's casters still stop at Prince Malchezaar
+  with half the pool (weekly loot gets them over).
 
 ## 7. Saves
 

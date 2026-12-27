@@ -235,6 +235,9 @@ def main():
         for ti in range(1, n + 1):
             t = tiers[ti]
             raid = t.raid
+            if t.step:
+                # (2.0) the Burning Crusade raids have their own walls: tools/raid_walls.py tiers
+                continue
             if not raid:
                 level = min(60, (t.min + t.max) // 2 + 1)
                 q = 2 if level < 30 else 3

@@ -7,7 +7,7 @@
 --  * Enemies: each tier's zones fight at its difficulty (Tier 4 80, +2 and +3 in turn); TCF.AdvMobBase grows
 --    raid enemies by 1.085 health and 1.065 damage a level past 60, so a tier is about x1.23 and x1.17. From Tier 5
 --    on they also hit harder (RAID.STEP_DMG, Adventure.lua TCF:AdvPack), so each tier needs the tier before's gear:
---    with gear from two tiers back a tier doesn't clear (tools/raid_walls.py --behind 1).
+--    with Naxxramas gear Tier 5 doesn't clear for most classes (tools/raid_walls.py --behind 1).
 --  * First kills (every raid, Classic's too, from 2.0 on): only a raid's last boss gives a piece of gear, and
 --    clearing the raid gives a Raider's Hoard. Every other boss: a 20% chance of a Raider's Hoard, else 5
 --    Prize Tickets. (AdventureRewards.lua TCF.ADV_FIRST.raid.)
@@ -31,8 +31,10 @@ TCF.RAID = {
   FIRST_HOARD = 0.20,                           -- a raid boss's first kill (not the last boss): Hoard chance
   ARMOR_THROUGH = 0.30,                         -- raid enemies hit through this much of a cat's armour (class pass)
   -- (2.0) enemy damage by ladder step on top of the levels (Tier 4, 5, 6, 6.5): the cat's gear grows faster than
-  -- the levels' x1.17 a tier, so without this Tier 6 cleared with Tier 4 gear and Sunwell with Tier 5 gear
-  STEP_DMG = { 1, 1.25, 1.55, 1.6 },
+  -- the levels' x1.17 a tier. Set so a cat with half the tier before's gear still clears (tools/raid_walls.py
+  -- --frac 0.5, seeds 1 to 12) while Tier 5 doesn't clear with Naxxramas gear for most classes; more than this at
+  -- Tier 6 and Sunwell stops the unlucky cats first (notes/2.0/raids.md section 6)
+  STEP_DMG = { 1, 1.10, 1.25, 1.25 },
   CLEAR_COINS = 1000, CLEAR_COINS_REPEAT = 250, -- a new raid zone's first clear (another class: 250)
 }
 local RAID = TCF.RAID

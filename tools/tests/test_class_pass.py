@@ -9,7 +9,7 @@
 #     Barkskin (Druid) 30% every 30 sec for 15 sec and 10% less damage all the time
 #   - their words: the ability text reads the new numbers (no exclamation marks)
 #   - raid enemies hit through 30% of armour, only in raids (Adventure.lua takenMult)
-#   - (2.0) enemy damage a tier from Tier 5 on (Raids.lua TCF.RAID.STEP_DMG 1, 1.25, 1.55, 1.6): a boss of each
+#   - (2.0) enemy damage a tier from Tier 5 on (Raids.lua TCF.RAID.STEP_DMG 1, 1.10, 1.25, 1.25): a boss of each
 #     tier hits that much harder than without it, its health is the same, and Naxxramas and Tier 4 are untouched
 #   - Equip best for a hybrid: a Shaman in caster gear with a stronger melee set in its bag changes to it (one
 #     melee piece alone raises nothing, so the old piece-by-piece step stayed a caster), and back again
@@ -96,7 +96,7 @@ for _, a in ipairs(T:AbilityLive("DRUID")) do if a.key == "bark" then found = a 
 ck(found and found.ward == 0.10 and found.rank > 0 and found.cd == 30, "the live Barkskin has its ward and cooldown")
 ck(T.RAID and T.RAID.ARMOR_THROUGH == 0.30, "raid enemies hit through 30% of armour")
 -- enemy damage a tier: a boss stage (no random pick) with and without the step factors
-local want = { 1, 1.25, 1.55, 1.6 }
+local want = { 1, 1.10, 1.25, 1.25 }
 ck(T.RAID.STEP_DMG and #T.RAID.STEP_DMG == 4, "four step factors")
 for i, w in ipairs(want) do ck(near(T.RAID.STEP_DMG[i], w), "step " .. i .. " enemy damage x" .. w) end
 local saved = T.RAID.STEP_DMG
