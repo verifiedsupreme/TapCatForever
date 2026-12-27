@@ -10,7 +10,8 @@
 -- cat when a party member challenges you (it goes away after 60 seconds), for a death roll or a game
 -- of rock paper scissors. The same scene plays rock paper scissors (RPS.lua) on a mountaintop: the
 -- "Death roll / Rock paper scissors" switch under the top bar picks the game, and UI_RPS.lua adds
--- that game's parts (paw signs, pick buttons, its texts) to the scene.
+-- that game's parts (paw signs, pick buttons, its texts) to the scene. (Cat family) The invite banner
+-- (TCF.UI.InviteBanner, UI_Referrals.lua) sits at the top of the table in How to play's place, between games.
 local ADDON, TCF = ...
 local floor, min, max, sin, cos, random, pi, abs = math.floor, math.min, math.max, math.sin, math.cos, math.random, math.pi, math.abs
 local ART = TCF.ART_PATH .. "casino\\"
@@ -372,6 +373,14 @@ function TCF.UI.CasinoDeathRoll(container, win)
   end)
   how:Hide()
   v.how = how
+  -- (Cat family) the invite banner at the top of the table, in How to play's place: it shows between games while
+  -- the rules box is closed (Scene:RefreshHowTo), so neither moves anything over the cats (UI_Referrals.lua; put
+  -- away for the day with its x)
+  if TCF.UI.InviteBanner then
+    local banner = TCF.UI.InviteBanner(scene, 360)
+    banner:SetPoint("TOP", scene, "TOP", 0, -68)
+    v.banner = banner
+  end
   -- the "?" badge: a little gold cat head in the top right corner, under the bar
   local help = CreateFrame("Button", nil, scene)
   help:SetSize(HELP, HELP)
@@ -815,6 +824,11 @@ function Scene:RefreshHowTo()
   if self.howGame ~= self.game then self.howGame, self.howOpen = self.game, nil end
   local show = not self:HowBlocked() and (self.howOpen == true or (self.howOpen == nil and self:HowFirstTime()))
   how:SetShown(show)
+  -- (Cat family) the invite banner takes the rules box's place between games
+  if self.banner then
+    local b = not show and not self:HowBlocked()
+    if (self.banner:IsShown() and true or false) ~= b then self.banner:SetShown(b) end
+  end
   -- (1.9.1 review) the rules are made again only when what they say can change (the game, the opponent, lucky play left)
   local key = tostring(self.game) .. ":" .. tostring(self.mode) .. ":" .. tostring(TCF.CasinoShownLuckyLeft and TCF:CasinoShownLuckyLeft())
   if how.key == key and how.text then return end

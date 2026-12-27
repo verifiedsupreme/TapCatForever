@@ -857,7 +857,8 @@ function TCF:Tap(side, src)
   db.taps = db.taps + credit
   local cd = self:CD()
   if cd.level < TCF.MAX_LEVEL then
-    cd.xp = cd.xp + (self.FoodBuff and self:FoodBuff("xp") or 1) * mult * (self.PurrMult and self:PurrMult() or 1)
+    -- (Referrals.lua) +10% cat XP while grouped with your Cat family
+    cd.xp = cd.xp + (self.FoodBuff and self:FoodBuff("xp") or 1) * mult * (self.PurrMult and self:PurrMult() or 1) * (self.RefXPMult and self:RefXPMult() or 1)
     self:SettleXP()
   end
   local cap = TCF.TAP_COIN_CAP
@@ -868,7 +869,8 @@ function TCF:Tap(side, src)
   local nextSlot = paidHead % cap + 1   -- the oldest of the last `cap` paid taps
   if now - paid[nextSlot] >= 0.999 then   -- (a hair under 1: steady 10 a second all earn despite timer rounding)
     paidHead = nextSlot; paid[nextSlot] = now
-    db.coinFrac = db.coinFrac + COINS_PER_TAP * mult
+    -- (Referrals.lua) the Cat family bonus: a little more of your own TapCoins from tapping
+    db.coinFrac = db.coinFrac + COINS_PER_TAP * mult * (self.RefCoinMult and self:RefCoinMult() or 1)
     if db.coinFrac >= 1 then
       local whole = floor(db.coinFrac)
       db.coinFrac = db.coinFrac - whole
