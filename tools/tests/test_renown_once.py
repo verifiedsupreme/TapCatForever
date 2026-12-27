@@ -24,7 +24,7 @@ def check(seed, load_addon):
         ck(T:GatherClick(f, 1), "the click works")
         -- (1.9.3) the glint combo multiplies what the click gathers too, counting a glint just hit (the combo
         -- carries on from one glint click here to the next)
-        local mult = (1 + 0.25 * sharp) * (glintOn and T.GLINT_MULT or 1) * T.GlintComboMult(T:WorkshopCombo())
+        local mult = (1 + 0.25 * sharp) * (glintOn and T.GLINT_MULT or 1) * T.GlintGatherComboMult(T:WorkshopCombo())   -- (the gathering step and cap)
         local want = base * (1 + 0.02 * R) * mult
         local got = s.lifetime - before
         return got / want

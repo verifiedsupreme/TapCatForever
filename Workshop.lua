@@ -66,13 +66,22 @@ local function live(self, f)
   return self.db and not self.tradeQuiet and not (self.tradeClass and self.tradeClass ~= self.db.class) and f == self:MainProf()
 end
 
--- (1.9.3) the glint combo's multiplier: 1 + 25% a point, at most 3 times (8 points). Rare finds use it, and
--- since 1.9.3 so does what each click by hand gathers (gold and goods, TCF:WorkshopClick)
+-- (1.9.3) the glint combo's multiplier for rare finds: 1 + 25% a point, at most 3 times (8 points)
 TCF.GLINT_COMBO_STEP, TCF.GLINT_COMBO_MAX = 0.25, 3
 function TCF.GlintComboMult(combo) return min(TCF.GLINT_COMBO_MAX, 1 + TCF.GLINT_COMBO_STEP * max(0, combo or 0)) end
+-- (1.9.3) what each click by hand gathers (gold and goods, TCF:WorkshopClick) has its own step and cap, so the
+-- developer can tune it apart from rare finds: these two numbers are the whole change (every text reads them)
+TCF.GLINT_GATHER_STEP, TCF.GLINT_GATHER_MAX = 0.25, 3
+function TCF.GlintGatherComboMult(combo) return min(TCF.GLINT_GATHER_MAX, 1 + TCF.GLINT_GATHER_STEP * max(0, combo or 0)) end
+-- the combo at which the gathering multiplier reaches its cap (8 at 0.25 and 3, and at 0.05 and 1.4)
+function TCF.GlintGatherCapCombo()
+  local step = TCF.GLINT_GATHER_STEP
+  if step <= 0 then return 0 end
+  return math.ceil((TCF.GLINT_GATHER_MAX - 1) / step - 1e-6)
+end
 function TCF:GlintGatherMult(f)
   if f and f ~= self:MainProf() then return 1 end
-  return TCF.GlintComboMult(W(self).combo)
+  return TCF.GlintGatherComboMult(W(self).combo)
 end
 -- the chance a click by hand on spot i finds something rare (combo and Keen Eye count)
 function TCF:RareFindChance(f, i)
@@ -261,7 +270,7 @@ function TCF:WorkshopClick(f, i, gold, got)
   end
   if event and event.kind == "rich" and event.i == i and t < event.ends then mult = mult * TCF.RICH_MULT end
   -- (1.9.3) the glint combo multiplies what every click by hand gathers too (the glint just hit counts)
-  mult = mult * TCF.GlintComboMult(ws.combo)
+  mult = mult * TCF.GlintGatherComboMult(ws.combo)
   local g2, m2 = 0, 0
   if mult > 1 then
     g2 = self:EarnGold(gold * (mult - 1))

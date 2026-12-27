@@ -95,12 +95,14 @@ end
 
 -- (1.9.2) the spots page's line while a glint combo runs, and the guild page's combo stat (the tests read them)
 -- (a combo with no speed, e.g. another cat's page, says only what it does: never "0% faster")
--- (1.9.3) the combo also multiplies what clicks by hand gather: "x1.75" (two decimals at most, no trailing zeros)
-local function comboX(combo)
-  local m = TCF.GlintComboMult(combo)
+-- (1.9.3) the combo also multiplies what clicks by hand gather: "x1.75" (two decimals at most, no trailing zeros),
+-- from the gathering step and cap (TCF.GLINT_GATHER_STEP and TCF.GLINT_GATHER_MAX, Workshop.lua)
+local function multText(m)
   local t = string.format("%.2f", m):gsub("0+$", ""):gsub("%.$", "")
-  return "x" .. t
+  return t
 end
+TCF.UI.GlintMultText = multText
+local function comboX(combo) return "x" .. multText(TCF.GlintGatherComboMult(combo)) end
 TCF.UI.GlintComboX = comboX
 function TCF.UI.GlintComboHint(combo, pct, toolNoun)
   local rare = floor(TCF.GlintComboMult(combo) * 100 - 100 + 0.5)
@@ -2318,8 +2320,9 @@ TCF.UI.Builders.professions = function(page, win)
     tt:AddLine(string.format("Each glint in a row also makes clicks by hand %d%% faster, up to %d%% at a combo of %d. Missing a glint ends the combo.",
       floor(TCF.GLINT_SPEED * 100 + 0.5), floor(TCF.GLINT_SPEED * TCF.GLINT_SPEED_POINTS * 100 + 0.5), TCF.GLINT_SPEED_POINTS), 0.7, 0.7, 0.7, true)
     -- (1.9.3) and what they gather
-    tt:AddLine(string.format("It multiplies what each click by hand gathers the same way: %d%% more a glint, up to %d times as much.",
-      floor(TCF.GLINT_COMBO_STEP * 100 + 0.5), TCF.GLINT_COMBO_MAX), 0.7, 0.7, 0.7, true)
+    -- (TCF.GLINT_GATHER_STEP and TCF.GLINT_GATHER_MAX: "25% more a glint, up to 3 times as much at a combo of 8")
+    tt:AddLine(string.format("It also multiplies what each click by hand gathers: %d%% more a glint, up to %s times as much at a combo of %d.",
+      floor(TCF.GLINT_GATHER_STEP * 100 + 0.5), multText(TCF.GLINT_GATHER_MAX), TCF.GlintGatherCapCombo()), 0.7, 0.7, 0.7, true)
   end)
   local function refreshGuild()
     local craft = TCF:CraftProf()
