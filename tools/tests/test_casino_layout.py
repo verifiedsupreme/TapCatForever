@@ -14,7 +14,7 @@
 #     out of the game's area, the longest blackjack result fits the table
 #   - the pays and odds are 1.9.2's (any pair pays 2x, 98.5% back on the house's odds)
 #   - (1.9.2) Solitaire's two header lines fit the same 534 px (whole at everyday numbers, shorter at the
-#     biggest), and the four game buttons keep their names inside them and end before the bar
+#     biggest), and the five game buttons keep their names inside them and end before the bar
 # Placements come from tools/tests/test_cat_clip.py's recorder (GEOM): the mock frames don't keep them.
 import os, sys
 
@@ -243,7 +243,7 @@ def check(seed, load_addon):
       T.db.ui.winCompact = nil; T.window:ApplyLayout(); cv:SetView("slots")
     """)
     # (1.9.2) Solitaire's two header lines (not a bet: its level, streak and Daily Deal, then the mode's numbers) fit
-    # the same 534 px, whole at everyday numbers and shorter at the biggest; the four game buttons keep their
+    # the same 534 px, whole at everyday numbers and shorter at the biggest; the five game buttons keep their
     # names inside them and end before the bar
     ex(r"""
       _sol = {}
@@ -280,9 +280,9 @@ def check(seed, load_addon):
           local f1, f2 = T:SolHeader(1)
           if layout == "full" then _sol[cs[1]] = { cv.limits.text, cv.stats.text, f1, f2 } end
         end
-        -- the game buttons: four, each name inside its button, side by side, before the bar starts
+        -- the game buttons: five (1.10.0 chess), each name inside its button, side by side, before the bar starts
         local prev
-        for _, k in ipairs({ "slots", "blackjack", "deathroll", "solitaire" }) do
+        for _, k in ipairs({ "slots", "blackjack", "deathroll", "solitaire", "chess" }) do
           local btn = cv.viewBtns[k]
           local l, t, r, b = _rel(btn, cv)
           if not l then _bad("game button " .. k .. " isn't placed")
@@ -406,7 +406,7 @@ def check(seed, load_addon):
     for m in bad[:25]: fails.append(m)
     if len(bad) > 25: fails.append("... and %d more" % (len(bad) - 25))
     assert not fails, "casino layout: " + "; ".join(fails)
-    print("casino layout section: all checks passed (slots %d layouts x results, the top bar, Solitaire's header and the four game buttons, blackjack, death roll, rock paper scissors at %.2f of the font size a letter)"
+    print("casino layout section: all checks passed (slots %d layouts x results, the top bar, Solitaire's header and the five game buttons, blackjack, death roll, rock paper scissors at %.2f of the font size a letter)"
           % (ev("_slotsRuns"), WIDE))
 
 

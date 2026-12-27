@@ -165,9 +165,11 @@ SolitaireBacks.lua
 Solitaire.lua
 Chess.lua
 ChessAI.lua
+ChessPlay.lua
 UI_DeathRoll.lua
 UI_RPS.lua
 UI_Solitaire.lua
+UI_Chess.lua
 Welcome.lua
 UI_Gear.lua
 UI_Enchanting.lua

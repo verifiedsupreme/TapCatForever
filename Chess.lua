@@ -854,13 +854,21 @@ end
 
 -- material taken so far, by the side that took it: { w = { "p", "n", ... }, b = { ... } }, by
 -- comparing the board with a full set (promotions can make it look odd; it is only for show)
+-- (the pieces missing against the game's start position, so a game from a test position starts with none)
 function Game:Captured()
-  local full = { 8, 2, 2, 2, 1 }
+  local start = self.startCnt
+  if not start then
+    start = {}
+    local g0 = Chess.NewGame(self:StartFEN())
+    local c0 = g0 and g0.E.cnt
+    for t = 1, 5 do start[t + 7] = c0 and c0[t + 7] or ({ 8, 2, 2, 2, 1 })[t]; start[-t + 7] = c0 and c0[-t + 7] or ({ 8, 2, 2, 2, 1 })[t] end
+    self.startCnt = start
+  end
   local cnt = self.E.cnt
   local out = { w = {}, b = {} }
   for t = 5, 1, -1 do
-    for _ = 1, full[t] - cnt[-t + 7] do out.w[#out.w + 1] = slower(LETTER[t]) end
-    for _ = 1, full[t] - cnt[t + 7] do out.b[#out.b + 1] = LETTER[t] end
+    for _ = 1, start[-t + 7] - cnt[-t + 7] do out.w[#out.w + 1] = slower(LETTER[t]) end
+    for _ = 1, start[t + 7] - cnt[t + 7] do out.b[#out.b + 1] = LETTER[t] end
   end
   return out
 end

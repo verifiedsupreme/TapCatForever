@@ -2273,7 +2273,7 @@ function TCF:TestCheat(kind)
 end
 
 ---------------------------------------------------------------- slash commands
-TCF.SLASH_HELP = "/tapcat - open window | abilities | expeditions | bag | mine | companions | welcome | news | log | show | hide | toggle | lock | unlock | reset | scale <0.3-3> | stats"
+TCF.SLASH_HELP = "/tapcat - open window | abilities | expeditions | bag | mine | chess | companions | welcome | news | log | show | hide | toggle | lock | unlock | reset | scale <0.3-3> | stats"
 -- /tcf log: the last notices in chat (a reply to the command, so always shown)
 function TCF:ChatNoticeLog()
   local log = TCF.noticeLog or {}
@@ -2302,6 +2302,7 @@ SlashCmdList.TAPCATFOREVER = function(msg)
   elseif cmd == "expeditions" or cmd == "exp" or cmd == "expedition" then TCF:OpenExpeditions()
   elseif cmd == "bag" then TCF:ToggleBag()
   elseif cmd == "mine" then TCF:OpenMine()   -- (1.9.0) the Fargodeep Claim
+  elseif cmd == "chess" then TCF:OpenChess()   -- (1.10.0) the chess board (ChessPlay.lua)
   elseif cmd == "companions" or cmd == "companion" or cmd == "pets" then TCF:ToggleCompanions()
   elseif cmd == "compcam" then TCF:CompanionCamReport()   -- (1.7.17) the walking companion's camera numbers
   elseif cmd == "tools" and TCF:TestModeOn() then TCF:ToggleTestTools()
