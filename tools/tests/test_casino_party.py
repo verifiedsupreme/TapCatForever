@@ -326,6 +326,7 @@ def check(seed, load_addon):
     ex("cv:SetView('slots'); SlashCmdList.TAPCATFOREVER('chess')")
     ck(ev("cv.view") == "chess" and ev("cv:Section()") == "party", "/tcf chess opens Party Games on chess")
     ck("Play the computer" in ev("_tip(cv.viewBtns.chess)") and "chess" in ev("_tip(cv.sectionBtns.party)"), "the tooltips name chess")
+    ck("chess" in ev("T.WIN_TAB_ICONS.Casino[2]"), "the compact menu's Casino line names chess: %r" % ev("T.WIN_TAB_ICONS.Casino[2]"))
     # the box under the strip, in both window sizes: the strip ends at 54, the box starts at 56 and ends inside the page
     for compact in (False, True):
         ex("T.window:Hide(); _open(%s, %s); cv:SetView('chess'); for i = 1, 3 do _update(0.1) end" % (("true", "true") if compact else ("nil", "nil")))

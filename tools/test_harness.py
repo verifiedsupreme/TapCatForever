@@ -4174,7 +4174,7 @@ def check_leaderboard(seed=1):
     ck(budget == 40, "send budget %s" % budget)
     def send_limits():
         for c in clients.values():
-            ts = [t for (t, m) in c.sent if m[:3] in ("L1;", "L2;", "X1;")]
+            ts = [t for (t, m) in c.sent if m[:3] in ("L1;", "L2;", "L3;", "X1;")]   # (1.10.0: an L3 is on the main budget too)
             for i in range(1, len(ts)):
                 ck(ts[i] - ts[i - 1] >= 2, c.name + " sent two messages less than 2 seconds apart")
             ts = [t for (t, m) in c.sent if m[:3] in LB_KINDS]
