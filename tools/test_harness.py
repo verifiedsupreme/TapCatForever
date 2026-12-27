@@ -4181,7 +4181,7 @@ def check_leaderboard(seed=1):
                 ck(len([t for t in ts if ts[i] <= t < ts[i] + 600]) <= budget, c.name + " sent more than %d messages in 10 minutes" % budget)
     send_limits()
 
-    # 9. merge rules, caps and expiry (Delta's board)
+    # 9. merge rules and caps (Delta's board); 1.9.3: nothing runs out of time
     D.ex(r"""
       local TCF = TapCatForever
       local b, t = TCF.LeaderboardBoard(true), _srv
@@ -4195,19 +4195,20 @@ def check_leaderboard(seed=1):
       _r.same = select(2, merge(b, E("Zara-Forever", t - 100, 9), t))
       _r.newer = merge(b, E("Zara-Forever", t - 50, 9), t)
       _r.future = select(2, merge(b, E("Yuri-Forever", t + 3600), t))
-      _r.ancient = select(2, merge(b, E("Yuri-Forever", t - 31 * 86400), t))
+      _r.ancient = merge(b, E("Yuri-Forever", t - 31 * 86400), t)
       _r.self = select(2, merge(b, E("Delta-Forever", t), t, "delta-forever"))
-      -- the cap: 600 players, the newest 500 kept
+      -- the cap: 100 players more than it holds, the most recently seen kept
+      local MAXN = TCF.LB_MAX_ENTRIES
       local letters = "abcdefghijklmnopqrstuvwxyz"
-      local function nm(i) local a, c = (i % 26) + 1, (math.floor(i / 26) % 26) + 1
-        return "Cap" .. letters:sub(c, c) .. letters:sub(a, a) .. "-Forever" end
+      local function nm(i) local a, c, d = (i % 26) + 1, (math.floor(i / 26) % 26) + 1, (math.floor(i / 676) % 26) + 1
+        return "Cap" .. letters:sub(d, d) .. letters:sub(c, c) .. letters:sub(a, a) .. "-Forever" end
       for k in pairs(b.e) do b.e[k] = nil end
-      for i = 1, 600 do merge(b, E(nm(i), t - 100000 + i), t) end
+      for i = 1, MAXN + 100 do merge(b, E(nm(i), t - 100000 + i), t) end
       local n, oldest = 0, nil
       for _, e in pairs(b.e) do n = n + 1; if not oldest or e.ts < oldest then oldest = e.ts end end
       _r.capN, _r.capOldest = n, oldest - (t - 100000)
       _r.full = select(2, merge(b, E("Late-Forever", t - 200000), t))
-      -- expiry: 31 days old drops off at the next login
+      -- (1.9.3) no expiry: 31 days old and a note 40 days old are still there after the next login
       local any
       for k, e in pairs(b.e) do any = k; e.ts = t - 31 * 86400; break end
       b.rm["gone-forever"] = t - 40 * 86400
@@ -4217,6 +4218,7 @@ def check_leaderboard(seed=1):
       _r.expired = b.e[any] == nil
       _r.left = 0; for _ in pairs(b.e) do _r.left = _r.left + 1 end
       _r.rmGone, _r.rmKept = b.rm["gone-forever"] == nil, b.rm["kept-forever"] ~= nil
+      _r.maxn = MAXN
       -- a saved board edited by hand: bad entries go
       b.e["junk-forever"] = { n = "Junk-Forever", c = "DRAGON", l = 5, t = 1, a = 0, z = 0, v = "1", ts = t }
       b.e["other-forever"] = { n = "Bob-Forever", c = "MAGE", l = 5, t = 1, a = 0, z = 0, v = "1", ts = t }
@@ -4226,9 +4228,11 @@ def check_leaderboard(seed=1):
     """)
     r = D.lua.globals()._r
     ck(r.add == "added" and r.older == "older" and r.same == "older" and r.newer == "updated", "newest summary wins: %s %s %s %s" % (r.add, r.older, r.same, r.newer))
-    ck(r.future == "future" and r.ancient == "old" and r.self == "self", "too far ahead, too old, and yourself are refused")
-    ck(r.capN == 500 and r.capOldest == 101 and r.full == "full", "cap: the newest 500 kept (%s, oldest %s, %s)" % (r.capN, r.capOldest, r.full))
-    ck(r.expired and r.left == 499 and r.rmGone and r.rmKept, "players not seen for 30 days drop off")
+    ck(r.future == "future" and r.self == "self", "too far ahead and yourself are refused")
+    ck(r.ancient == "added", "a summary 31 days old is taken (1.9.3: nothing is too old): %s" % r.ancient)
+    ck(r.maxn == 3000 and r.capN == r.maxn and r.capOldest == 101 and r.full == "full",
+       "cap: the %s seen most recently kept (%s, oldest %s, %s)" % (r.maxn, r.capN, r.capOldest, r.full))
+    ck(not r.expired and r.left == r.maxn and not r.rmGone and r.rmKept, "players and notes not seen for 30 days stay (1.9.3)")
     ck(r.junk, "odd saved entries are dropped")
 
     # 10. odd and secret messages: ignored without errors
@@ -4267,7 +4271,9 @@ def check_leaderboard(seed=1):
     # (1.6.1.1) a single space inside a name is allowed: WoW: Forever has two-word character names
     D.ex('_deliver("TapCatFvr", "%s", "Two Words-Forever", "CHANNEL")' % good.replace("Good-Forever", "Two Words-Forever"))
     ck(D.ev('_entry("twowords-forever") ~= nil'), "a two-word name is a player")
-    ck(D.ev("_boardCount()") == n0 + 1, "the two-word name added one row (%d -> %d)" % (n0, D.ev("_boardCount()")))
+    # (1.9.3: the board is full from the cap check above, so the player seen longest ago made room for it)
+    _full = D.ev("TapCatForever.LB_MAX_ENTRIES")
+    ck(D.ev("_boardCount()") == min(n0 + 1, _full), "the two-word name added one row (%d -> %d)" % (n0, D.ev("_boardCount()")))
     D.lua.globals()._deliver("TapCatFvr", good, "Good-Forever")
     ck(D.ev('_entry("good-forever")') is not None, "the good one is read")
 
@@ -4436,13 +4442,13 @@ def check_leaderboard(seed=1):
         H.lua.globals()._deliver("TapCatFvr", bad, "Mike-Forever")
     ck(H.ev('_entry("zulu-forever")') is not None, "odd take-me-off messages are ignored")
 
-    # 11f. entries that turn 30 days old during a long session are neither passed on nor shown
+    # 11f. (1.9.3) entries however old are still passed on and shown (before, 30 days old dropped them)
     H.ex(r"""
       local b = TapCatForever.LeaderboardBoard(false)
       local saved = {}
       for k, v in pairs(b.e) do saved[k] = v; b.e[k] = nil end
-      b.e["stale-forever"] = { n = "Stale-Forever", c = "MAGE", l = 5, t = 1, a = 0, z = 0, v = "1.5.3", ts = _srv - TapCatForever.LB_EXPIRE - 1 }
-      b.e["okay-forever"] = { n = "Okay-Forever", c = "MAGE", l = 5, t = 1, a = 0, z = 0, v = "1.5.3", ts = _srv - TapCatForever.LB_EXPIRE + 60 }
+      b.e["stale-forever"] = { n = "Stale-Forever", c = "MAGE", l = 5, t = 1, a = 0, z = 0, v = "1.5.3", ts = _srv - 400 * 86400 }
+      b.e["okay-forever"] = { n = "Okay-Forever", c = "MAGE", l = 5, t = 1, a = 0, z = 0, v = "1.5.3", ts = _srv - 29 * 86400 }
       _r = { relay = false, row = false, okRelay = false, okRow = false }
       for _, k in ipairs(TapCatForever.LeaderboardTest.pickRelays(GetTime(), 1e12, false)) do
         if k == "stale-forever" then _r.relay = true elseif k == "okay-forever" then _r.okRelay = true end
@@ -4453,8 +4459,8 @@ def check_leaderboard(seed=1):
       b.e["stale-forever"], b.e["okay-forever"] = nil, nil
       for k, v in pairs(saved) do b.e[k] = v end
     """)
-    ck(not H.ev("_r.relay") and not H.ev("_r.row"), "an entry past 30 days is not passed on or shown")
-    ck(H.ev("_r.okRelay") and H.ev("_r.okRow"), "one just inside 30 days still is")
+    ck(H.ev("_r.relay") and H.ev("_r.row"), "an entry 400 days old is still passed on and shown")
+    ck(H.ev("_r.okRelay") and H.ev("_r.okRow"), "and one 29 days old too")
 
     # 11g. relays count as passed on only once they went out
     H.ex(r"""
@@ -4593,7 +4599,9 @@ def check_leaderboard(seed=1):
     ck(w.tapsLabel.startswith("Everyone by total taps.") and w.levelLabel.startswith("Everyone by cat level.") and "!" not in w.levelLabel,
        "the line under the sections follows the sort: %r / %r" % (w.tapsLabel, w.levelLabel))
     ck(w.scroll == 1 and not w.empty, "the list scrolls with the mouse wheel")
-    ck("30 days" in w.note and "your realm" in w.note and "!" not in w.note, "the limits are explained at the bottom: " + w.note)
+    # (the mock's BreakUpLargeNumbers adds no commas; the game's, and the addon's own TCF.Commas without it, do: 3,000)
+    ck(("Up to %s players are kept, however long ago they played." % B.ev("TapCatForever.Commas(3000)")) in w.note and "30 days" not in w.note and "your realm" in w.note
+       and "!" not in w.note, "the limits are explained at the bottom: " + w.note)
     ck(w.classShown == 9 and w.profHidden and w.classHead == "Level" and w.classSorted and w.classTop == 23 and "Mage" in w.classLabel,
        "Per class: 9 class buttons, the Mage board by level (%s, top %s)" % (w.classLabel, w.classTop))
     ck(w.classYouHl, "Per class: your own row highlighted")
@@ -4614,7 +4622,7 @@ def check_leaderboard(seed=1):
         for i in range(1, c.ev("#_chat") + 1):
             line = c.ev("_chat[%d]" % i)
             ck("!" not in line and "TapCatFvr" not in line, "chat line: " + line)
-    print("leaderboard section (%d clients, %d channel messages, gossip, extra fields, L1-only client, merge, caps, expiry, opt-out, sign-up chest, odd input, limits, tab, opt-in panel, sections): all checks passed"
+    print("leaderboard section (%d clients, %d channel messages, gossip, extra fields, L1-only client, merge, caps, nothing expires, opt-out, sign-up chest, odd input, limits, tab, opt-in panel, sections): all checks passed"
           % (len(clients), len([1 for l in log if l[2][:3] in LB_KINDS])))
 
 def load_addon(login=True):

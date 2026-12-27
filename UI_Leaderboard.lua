@@ -253,8 +253,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
   end
 
   local NOTE = "Only players on your realm who joined are listed. You share with them when you are in a party, raid or " ..
-    "guild together, and they pass on the players they know. Players not seen for 30 days drop off, and at most " ..
-    TCF.LB_MAX_ENTRIES .. " are kept. Scroll with the mouse wheel."
+    "guild together, and they pass on the players they know. Up to " .. TCF.Commas(TCF.LB_MAX_ENTRIES) ..
+    " players are kept, however long ago they played. Scroll with the mouse wheel."
   local SECTION_NOTE = {
     taps = " Taps count all of a player's characters. Click a heading to sort.",
     class = " Ties go to the player with more taps. Players on an older version of the addon only show under the class they play.",

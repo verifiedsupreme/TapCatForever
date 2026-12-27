@@ -11,12 +11,14 @@
 --     when someone new turns up on the channel. So the board spreads to everyone opted in on the
 --     realm, even to players who are never online at the same time.
 --   * Each client keeps the board in SavedVariables, account-wide, per realm: at most MAX_ENTRIES
---     players, newest summary wins, nobody seen for 30 days.
+--     players, newest summary wins. (1.9.3) Nobody drops off for not being seen: a player stays however long
+--     ago they were heard from, and only a full board makes room, by dropping the player seen longest ago.
 --   * Turning sharing off sends a "take me off" message for every character on the account that
 --     shared (each sends its own, the next time it logs in, as clients only take R1 from the player
 --     it is about). It is saved until it has gone out. Other clients keep a note, pass it on like
 --     the board (X1), so players who were offline get it too, and older copies passed on later
 --     don't bring the player back. Only the player's own summary, heard from them, clears the note.
+--     (1.9.3) The notes never run out of time either (their own MAX_REMOVED cap aside).
 --   * Limits per sender: a few messages a minute and a few new players an hour each, so one
 --     character can't flood the board. Nothing is signed, so a summary can still be made up.
 --   * The board is the Leaderboard tab of the main window (UI_Leaderboard.lua): Total taps, Per class
@@ -70,9 +72,14 @@ local floor, min, max, random = math.floor, math.min, math.max, math.random
 
 local PREFIX = "TapCatFvr"           -- shared with Party.lua and DevView.lua
 local CHANNEL = "TapCatFvrShare"     -- DevView.lua's hidden channel
-local MAX_ENTRIES = 500              -- players kept per realm
-local MAX_REMOVED = 500              -- "take me off" notes kept per realm
-local EXPIRE = 30 * 86400            -- players not seen for 30 days drop off
+-- (1.9.3) Nobody drops off with time: a full board drops the player seen longest ago. 3,000 players: a row with
+-- every field is about 1 KB in the saved file (about 3 MB for a full realm, most rows are smaller), and a full
+-- board draws in 20 to 40 ms (the tab redraws every 5 seconds), sorts at login in about 50 ms and takes a new
+-- player in under a millisecond (tools/tests/test_lb_keep.py measures them). 5,000 would be 5 MB a realm and a
+-- 60 ms redraw; 500 leaves little room once nobody drops off with time.
+local MAX_ENTRIES = 3000             -- players kept per realm
+local MAX_REMOVED = 3000             -- "take me off" notes kept per realm (their own cap: a note never makes a player go)
+local NOTE_RECENT = 30 * 86400       -- a note older than this is passed on to newcomers only, not in the regular relays
 local SKEW = 600                     -- a summary may be this far ahead of our clock (clocks differ a little)
 local FIRST_DELAY = 45               -- seconds after login or opting in before our first summary (the channel joins at 20)
 local OWN_GAP, OWN_JITTER = 12 * 60, 3 * 60   -- then every 12 to 15 minutes
@@ -92,7 +99,7 @@ local SENDER_ADDS, SENDER_ADD_WINDOW = 40, 3600   -- and at most 40 players adde
 local REMOVE_GAP = 10                -- seconds between two of our "take me off" (unless we shared in between)
 local MAX_QUEUE, QUEUE_TTL = 12, 120
 
-TCF.LB_MAX_ENTRIES, TCF.LB_EXPIRE, TCF.LB_SEND_BUDGET, TCF.LB_READ_BUDGET = MAX_ENTRIES, EXPIRE, SEND_BUDGET, READ_BUDGET
+TCF.LB_MAX_ENTRIES, TCF.LB_MAX_REMOVED, TCF.LB_SEND_BUDGET, TCF.LB_READ_BUDGET = MAX_ENTRIES, MAX_REMOVED, SEND_BUDGET, READ_BUDGET
 TCF.LB_SENDER_MSGS, TCF.LB_SENDER_ADDS = SENDER_MSGS, SENDER_ADDS
 
 -- the order of the numbers in an L2 message: never reorder, only add at the end
@@ -117,9 +124,6 @@ local function serverNow()
 end
 
 local function optedIn() return TCF.db and TCF.db.ui and TCF.db.ui.shareDev and true or false end
-
--- not seen for 30 days (by the realm clock `st`; an unknown clock keeps everything)
-local function fresh(ts, st) return st == 0 or ts >= st - EXPIRE end
 
 ---------------------------------------------------------------- names
 -- "Name-Realm" as it travels: a name of letters (1.6.1.1: WoW: Forever allows a single space inside
@@ -287,11 +291,29 @@ TCF.LeaderboardValidExtra = validExtra
 
 local pruned = {}   -- realm -> true once tidied this session
 
--- drop anything odd, too old or too far ahead, and keep the newest MAX_ENTRIES
+-- (1.9.2) the account's other characters (they shared from this account, db.ui.lbShared): the Solitaire boards leave
+-- them out, as Solitaire is the account's and your own row already shows it. (1.9.3) A full board never drops them.
+local function ownAccount(k)
+  local ui = TCF.db and TCF.db.ui
+  return ui and type(ui.lbShared) == "table" and ui.lbShared[k] and true or false
+end
+TCF.LeaderboardOwnAccount = ownAccount
+
+-- which of two entries a full board keeps: the account's own characters first, then the one seen most recently,
+-- then one heard from the player over one passed on, then by key (so every client drops the same one)
+local function keepFirst(ka, a, kb, b)
+  local oa, ob = ownAccount(ka), ownAccount(kb)
+  if oa ~= ob then return oa end
+  if a.ts ~= b.ts then return a.ts > b.ts end
+  if (a.d and true or false) ~= (b.d and true or false) then return a.d and true or false end
+  return ka < kb
+end
+
+-- drop anything odd or too far ahead, and keep MAX_ENTRIES (1.9.3: however old; a full board keeps keepFirst's)
 local function prune(b, t)
   local n, list = 0, {}
   for k, e in pairs(b.e) do
-    if type(k) ~= "string" or not validEntry(e) or keyOf(e.n) ~= k or standIn(e.n) or e.ts < t - EXPIRE or e.ts > t + SKEW
+    if type(k) ~= "string" or not validEntry(e) or keyOf(e.n) ~= k or standIn(e.n) or e.ts > t + SKEW
        or shadowed(b, k) then
       b.e[k] = nil
     else
@@ -301,16 +323,17 @@ local function prune(b, t)
     end
   end
   if n > MAX_ENTRIES then
-    table.sort(list, function(x, y) return b.e[x].ts > b.e[y].ts end)
+    table.sort(list, function(x, y) return keepFirst(x, b.e[x], y, b.e[y]) end)
     for i = MAX_ENTRIES + 1, n do b.e[list[i]] = nil end
   end
+  -- the "take me off" notes: never too old (1.9.3), only odd or too far ahead ones go, and the newest MAX_REMOVED stay
   local rn, rlist = 0, {}
   for k, ts in pairs(b.rm) do
-    if type(k) ~= "string" or type(ts) ~= "number" or ts < t - EXPIRE or ts > t + SKEW then b.rm[k] = nil
+    if type(k) ~= "string" or type(ts) ~= "number" or ts > t + SKEW then b.rm[k] = nil
     else rn = rn + 1; rlist[rn] = k end
   end
   if rn > MAX_REMOVED then
-    table.sort(rlist, function(x, y) return b.rm[x] > b.rm[y] end)
+    table.sort(rlist, function(x, y) if b.rm[x] ~= b.rm[y] then return b.rm[x] > b.rm[y] end; return x < y end)
     for i = MAX_REMOVED + 1, rn do b.rm[rlist[i]] = nil end
   end
   if type(b.rmn) ~= "table" then b.rmn = {} end
@@ -563,15 +586,16 @@ end
 
 -- Puts one summary on the board. The newest summary of a player wins; one older than what we have,
 -- or older than that player's "take me off", never replaces it; your own entry only ever comes from
--- you. `direct`: heard from that player (kept ahead of second-hand entries when the board is full).
--- Returns "added" or "updated", or nil and why not.
+-- you. `direct`: heard from that player (kept ahead of a second-hand entry seen at the same time when the board is
+-- full). (1.9.3) However old a summary is, it is taken: only a full board makes room, by dropping the player seen
+-- longest ago (keepFirst), never one of the account's own characters, and a summary older than all of them is
+-- not taken. Returns "added" or "updated", or nil and why not.
 local function merge(b, e, t, mine, direct)
   local k = keyOf(e.n)
   if not k or standIn(e.n) then return nil, "name" end
   if mine and k == mine then return nil, "self" end
   if shadowed(b, k) then return nil, "shadow" end
   if e.ts > t + SKEW then return nil, "future" end
-  if e.ts < t - EXPIRE then return nil, "old" end
   local rm = b.rm[k]
   if rm and rm >= e.ts then return nil, "removed" end
   local cur = b.e[k]
@@ -587,17 +611,15 @@ local function merge(b, e, t, mine, direct)
     b.e[k] = copy; b.rm[k] = nil; b.rmn[k] = nil
     return "updated"
   end
-  local n, oldK, oldTs, sideK, sideTs = 0, nil, nil, nil, nil
+  local n, oldK, old = 0, nil, nil
   for kk, v in pairs(b.e) do
     n = n + 1
-    if not oldTs or v.ts < oldTs then oldK, oldTs = kk, v.ts end
-    if not v.d and (not sideTs or v.ts < sideTs) then sideK, sideTs = kk, v.ts end
+    -- (the cheap time check first: keepFirst only on a tie, ownAccount only for a new candidate)
+    if (not old or v.ts < old.ts or (v.ts == old.ts and keepFirst(oldK, old, kk, v))) and not ownAccount(kk) then oldK, old = kk, v end
   end
   if n >= MAX_ENTRIES then
-    -- full: the second-hand entry seen longest ago makes room, or the oldest of all when every
-    -- entry was heard from its player
-    if sideK then oldK, oldTs = sideK, sideTs end
-    if e.ts <= oldTs then return nil, "full" end
+    -- full: the player seen longest ago makes room (never the account's own characters), unless this one is older
+    if not old or not keepFirst(k, copy, oldK, old) then return nil, "full" end
     b.e[oldK] = nil
   end
   b.e[k] = copy; b.rm[k] = nil; b.rmn[k] = nil
@@ -611,7 +633,6 @@ TCF.LeaderboardMerge = merge
 local function mergeExtra(b, k, x, xts, t, mine)
   if mine and k == mine then return nil, "self" end
   if xts > t + SKEW then return nil, "future" end
-  if xts < t - EXPIRE then return nil, "old" end
   local rm = b.rm[k]
   if rm and rm >= xts then return nil, "removed" end
   local cur = b.e[k]
@@ -651,9 +672,10 @@ end
 TCF.LeaderboardSolRecord = solRecord
 
 -- a "take me off" for key k at time ts: from the player (R1) or passed on (X1). `name` is kept so
--- the note can be passed on. Returns true when it changed the board.
+-- the note can be passed on. Returns true when it changed the board. (1.9.3) However old: the note stays for good
+-- (b.rm has its own cap, MAX_REMOVED, the oldest note going first, so notes and players never push each other out).
 local function remove(b, k, ts, t, name)
-  if ts > t + SKEW or ts < t - EXPIRE then return false end
+  if ts > t + SKEW then return false end
   local cur = b.e[k]
   if cur and cur.ts > ts then return false end   -- they shared again after this
   name = name and validName(name) and keyOf(name) == k and name or nil
@@ -816,15 +838,8 @@ local function accountTable(name)
   return ui[name]
 end
 
--- (1.9.2) the account's other characters (they shared from this account): the Solitaire boards leave them out, as
--- Solitaire is the account's and your own row already shows it
-local function ownAccount(k)
-  local ui = TCF.db and TCF.db.ui
-  return ui and type(ui.lbShared) == "table" and ui.lbShared[k] and true or false
-end
-TCF.LeaderboardOwnAccount = ownAccount
-
--- this character's "take me off" still to send (its time), or nil; old ones are dropped
+-- this character's "take me off" still to send (its time), or nil. (1.9.3) However long ago: players no longer drop
+-- off other boards with time, so it waits until this character logs in and sends it
 local function pendingRemoval()
   local ui = TCF.db and TCF.db.ui
   if not ui or type(ui.lbRemove) ~= "table" then return nil end
@@ -832,8 +847,7 @@ local function pendingRemoval()
   if not mk then return nil end
   local ts = ui.lbRemove[mk]
   if ts == nil then return nil end
-  local st = serverNow()
-  if type(ts) ~= "number" or (st > 0 and ts < st - EXPIRE) then ui.lbRemove[mk] = nil; return nil end
+  if type(ts) ~= "number" then ui.lbRemove[mk] = nil; return nil end
   return ts
 end
 
@@ -927,6 +941,9 @@ end
 -- What is worth passing on: entries and "take me off" notes not heard on the channel since `since`
 -- (and, hourly, not passed on by us in the last hour). At most one note, the freshest, goes first;
 -- then the freshest entries, plus one older one picked at random so older players keep spreading too.
+-- (1.9.3) Nothing is too old to pass on, and the cost is the same RELAY_BATCH: the hourly batches only take a note
+-- from the last NOTE_RECENT (the notes now pile up for good, and would otherwise take a place in every batch), while
+-- a newcomer, who may still have the player, can get any note. Old players spread through the random place only.
 local function pickRelays(t, since, hourly)
   local b = board(false)
   if not b then return {} end
@@ -940,12 +957,12 @@ local function pickRelays(t, since, hourly)
   local out = {}
   local rk, rts
   for k, ts in pairs(b.rm) do
-    if b.rmn[k] and fresh(ts, st) and wanted(k) and (not rts or ts > rts or (ts == rts and k < rk)) then rk, rts = k, ts end
+    if b.rmn[k] and (not hourly or st == 0 or ts >= st - NOTE_RECENT) and wanted(k) and (not rts or ts > rts or (ts == rts and k < rk)) then rk, rts = k, ts end
   end
   if rk then out[1] = rk end
   local list = {}
   for k, e in pairs(b.e) do
-    if fresh(e.ts, st) and wanted(k) then list[#list + 1] = k end
+    if wanted(k) then list[#list + 1] = k end
   end
   table.sort(list, function(x, y)
     if b.e[x].ts ~= b.e[y].ts then return b.e[x].ts > b.e[y].ts end
@@ -1417,8 +1434,8 @@ function TCF:LeaderboardSection(section, sub)
   local b = board(false)
   if b then
     for k, e in pairs(b.e) do
-      -- (30 days old during a long session: gone at once. The Solitaire level: not the account's other characters)
-      if k ~= mine and fresh(e.ts, st) and not shadowed(b, k) and not (sub == "sollevel" and ownAccount(k)) then add(e) end
+      -- (1.9.3: however long ago they were seen. The Solitaire level: not the account's other characters)
+      if k ~= mine and not shadowed(b, k) and not (sub == "sollevel" and ownAccount(k)) then add(e) end
     end
   end
   local own = self:LeaderboardOwnEntry()
@@ -1445,7 +1462,7 @@ function TCF:LeaderboardSolDaily(D)
   if byD then
     for k, r in pairs(byD) do
       local e = b.e[k]
-      if k ~= mine and e and fresh(e.ts, st) and not shadowed(b, k) and not ownAccount(k) then
+      if k ~= mine and e and not shadowed(b, k) and not ownAccount(k) then
         list[#list + 1] = { n = e.n, c = e.c, l = e.l, t = e.t, v = e.v, ts = r.ts, seen = e.ts, val = r.s, moves = r.m }
       end
     end
@@ -1523,7 +1540,7 @@ function TCF:LeaderboardSolBoard(kind)
   if b then
     local byD = kind == "daily" and type(b.sol) == "table" and b.sol[today] or nil
     for k, e in pairs(b.e) do
-      if k ~= mine and fresh(e.ts, st) and not shadowed(b, k) and not ownAccount(k) then
+      if k ~= mine and not shadowed(b, k) and not ownAccount(k) then
         heard = heard + 1
         local v, sub
         if kind == "daily" then
@@ -1588,7 +1605,10 @@ local function ago(ts, t)
   if d < 120 then return "just now" end
   if d < 3600 then return floor(d / 60) .. " min ago" end
   if d < 2 * 86400 then return floor(d / 3600) .. " h ago" end
-  return floor(d / 86400) .. " days ago"
+  -- (1.9.3) players stay for good: a long time ago reads in months, then years
+  if d < 60 * 86400 then return floor(d / 86400) .. " days ago" end
+  if d < 730 * 86400 then return floor(d / (30 * 86400)) .. " months ago" end
+  return floor(d / (365 * 86400)) .. " years ago"
 end
 TCF.LeaderboardAgo = ago
 
@@ -1666,13 +1686,13 @@ local function onEvent(_, event, a1, a2, a3, a4, _, _, _, a8)
   if event == "PLAYER_LOGIN" then
     wrapSlash()
     if not TCF.db then return end
-    board(false)   -- tidies the saved board (old players drop off)
+    board(false)   -- tidies the saved board (odd rows go; 1.9.3: old players stay)
     if myKey() then TCF.LeaderboardForgetSelf() end   -- (1.6.1.1) rows saved under a wrong key for your own name
-    -- "take me off" still to send for characters on this account: old ones are no longer needed
-    local rmList, st = TCF.db.ui.lbRemove, serverNow()
+    -- "take me off" still to send for characters on this account: odd ones go (1.9.3: old ones wait, however old)
+    local rmList = TCF.db.ui.lbRemove
     if type(rmList) == "table" then
       for k, ts in pairs(rmList) do
-        if type(k) ~= "string" or type(ts) ~= "number" or (st > 0 and ts < st - EXPIRE) then rmList[k] = nil end
+        if type(k) ~= "string" or type(ts) ~= "number" then rmList[k] = nil end
       end
       if next(rmList) == nil then TCF.db.ui.lbRemove = nil end
     elseif rmList ~= nil then
