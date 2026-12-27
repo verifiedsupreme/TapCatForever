@@ -40,6 +40,15 @@ function _open(compact, menu)
   cv:Refresh(true)
 end
 function _click(b) b.scripts.OnClick(b) end
+-- a button's tooltip, as one text
+function _tip(b)
+  local lines = {}
+  local add = GameTooltip.AddLine
+  GameTooltip.AddLine = function(_, l) lines[#lines + 1] = tostring(l) end
+  if b.scripts.OnEnter then b.scripts.OnEnter(b) end
+  GameTooltip.AddLine = add
+  return table.concat(lines, "\n")
+end
 -- what is on screen: the section, the view, the arena's game, the lit buttons, the shown game buttons
 function _state()
   local o = { section = cv:Section(), view = cv.view, game = T.DR.ViewGame(), lit = {}, shown = {}, secLit = {} }
@@ -55,6 +64,53 @@ function _state()
   return o
 end
 '''
+
+
+def _invites(seed, load_addon, ck):
+    """Bob has the window open; Alice (in his party) challenges him. The arena and the Party Games buttons follow
+    the challenge, and accepting from the prompt above the screen cat opens Party Games on that game."""
+    import random
+    import test_rps as TR
+    net = TR.RNet(load_addon, seed, random.Random(seed))
+    net.add("Alice", 5000); B = net.add("Bob", 5000)
+    net.group(["Alice", "Bob"])
+    B.execute(HOOKS)
+    B.execute("""
+      T.db.deathRoll = T.db.deathRoll or {}; T.db.deathRoll.howSeen = { dr = true, rps = true }
+      local c = T:CasinoData(); c.rps.played = 7; c.deathroll.played = 3
+      _open(); cv:OpenGame("deathroll"); for i = 1, 4 do _update(0.25) end
+    """)
+    ex, ev = B.execute, B.eval
+    # a rock paper scissors challenge while Bob watches the death roll
+    net.ex("Alice", 'TapCatForever:RPSChallenge("Bob", 100)'); net.pump(1)
+    ex("for i = 1, 4 do _update(0.25) end")
+    s = ev("_state()")
+    ck(s.section == "party" and s.game == "rps" and s.lit == "rps", "a challenge brings up rock paper scissors in the arena, its button lit: %s %s" % (s.game, s.lit))
+    ck(s.stats == ev("T:CasinoStatsLine('rps', 1)"), "the stats line follows: %r" % s.stats)
+    ck(ev("cv.viewBtns.deathroll._on") is False, "Death roll can't be picked while the challenge waits")
+    tip = ev("_tip(cv.viewBtns.deathroll)")
+    ck("Answer the rock paper scissors challenge first." in tip, "its tooltip says why: %r" % tip)
+    # Bob looks at the slots, then accepts from the prompt above the screen cat
+    ex('_click(cv.sectionBtns.casino); for i = 1, 2 do _update(0.25) end')
+    ck(ev("cv:Section()") == "casino", "Bob goes to the Casino section")
+    ck(ev("TapCatForeverDeathRollPrompt:IsShown()"), "the prompt is above the screen cat")
+    ex("_click(TapCatForeverDeathRollPrompt.yes)"); net.pump(1)
+    ex("for i = 1, 4 do _update(0.25) end")
+    s = ev("_state()")
+    ck(s.section == "party" and s.view == "deathroll" and s.game == "rps" and s.lit == "rps" and s.banner,
+       "accepting opens Party Games on rock paper scissors: %s %s %s %s" % (s.section, s.view, s.game, s.lit))
+    ck(ev("TapCatForever.RPS.duel.state") == "picking", "and the game is on: %s" % ev("TapCatForever.RPS.duel.state"))
+    # they play it out (paper beats rock), then a death roll challenge while the arena is on rock paper scissors
+    net.ex("Alice", 'TapCatForever:RPSPick("rock")'); ex('T:RPSPick("paper")'); net.pump(3)
+    ex("for i = 1, 60 do _update(0.25) end")
+    ck(ev("T.RPS.duel.state") == "over" and ev("cv.viewBtns.deathroll._on") is True,
+       "after the game Death roll can be picked again: %s" % ev("T.RPS.duel.state"))
+    net.ex("Alice", 'TapCatForever:DeathRollChallenge("Bob", 100, 1000)'); net.pump(1)
+    ex("for i = 1, 4 do _update(0.25) end")
+    s = ev("_state()")
+    ck(s.game == "deathroll" and s.lit == "deathroll", "a death roll challenge brings up the death roll: %s %s" % (s.game, s.lit))
+    tip = ev("_tip(cv.viewBtns.rps)")
+    ck("Answer the death roll challenge first." in tip, "Rock paper scissors' tooltip says why: %r" % tip)
 
 
 def check(seed, load_addon):
@@ -148,6 +204,9 @@ def check(seed, load_addon):
     ck(ev("_ok"), "a death roll against the house starts")
     ck(ev("cv.viewBtns.rps._on") is False and ev("cv.viewBtns.deathroll._on") is True,
        "while it runs, Rock paper scissors can't be picked: %r %r" % (ev("cv.viewBtns.rps._on"), ev("cv.viewBtns.deathroll._on")))
+    tip = ev("_tip(cv.viewBtns.rps)")
+    ck("Finish your death roll first." in tip, "its tooltip says why: %r" % tip)
+    ck("Finish" not in ev("_tip(cv.viewBtns.deathroll)"), "the death roll's own button has no such line")
     ex("_click(cv.viewBtns.rps)")
     ck(ev("T.DR.ViewGame()") == "deathroll", "a click on it still shows the death roll being played")
     # from the Casino section too: Party Games comes back on the game being played
@@ -201,8 +260,8 @@ def check(seed, load_addon):
     # ---------------------------------------------------------------- the invite banner's strip
     lua = fresh("""
       _calls = {}
-      TapCatForever.UI.InviteBanner = function(parent)
-        _calls[#_calls + 1] = parent
+      TapCatForever.UI.InviteBanner = function(parent, width)
+        _calls[#_calls + 1] = parent; _width = width
         local f = CreateFrame("Frame", nil, parent); f.GetNumPoints = function() return 0 end
         f.SetAllPoints = function(s, p) s._fill = p end
         return f
@@ -211,6 +270,7 @@ def check(seed, load_addon):
     ex, ev = lua.execute, lua.eval
     ex("_open()")
     ck(ev("#_calls") == 1 and ev("_calls[1] == cv.bannerSlot"), "TCF.UI.InviteBanner is called once with the strip")
+    ck(ev("_width") == 870, "and the strip's width (870): %r" % ev("_width"))
     ck(ev("cv.banner ~= nil and cv.banner._fill == cv.bannerSlot"), "a banner placed nowhere fills the strip")
     ck(not ev("cv.bannerSlot:IsShown()"), "the strip is hidden in the Casino section")
     ex("cv:SetView('party')")
@@ -220,18 +280,17 @@ def check(seed, load_addon):
     ex("_open(); cv:SetView('party'); _click(cv.viewBtns.rps)")
     ck(ev("T.DR.ViewGame()") == "rps" and ev("cv.banner") is None, "a banner that fails breaks nothing")
 
+    # ---------------------------------------------------------------- challenges from another player
+    _invites(seed, load_addon, ck)
+
     # ---------------------------------------------------------------- plain texts
     texts = ev("""(function()
       local o = {}
       for _, b in pairs(cv.viewBtns) do o[#o + 1] = tostring(b.text) end
       for _, b in pairs(cv.sectionBtns) do o[#o + 1] = tostring(b.text) end
-      for _, b in pairs(cv.sectionBtns) do
-        local lines = {}
-        local tt = { AddLine = function(_, l) lines[#lines + 1] = l end }
-        GameTooltip.AddLine = tt.AddLine
-        if b.scripts.OnEnter then b.scripts.OnEnter(b) end
-        for _, l in ipairs(lines) do o[#o + 1] = l end
-      end
+      for _, b in pairs(cv.sectionBtns) do o[#o + 1] = _tip(b) end
+      for _, b in pairs(cv.viewBtns) do o[#o + 1] = _tip(b) end
+      for _, g in ipairs({ "deathroll", "rps" }) do o[#o + 1] = T.DR.ShowGameWhy and tostring(T.DR.ShowGameWhy(g)) or "" end
       return table.concat(o, "\\n")
     end)()""")
     ck("Party Games" in texts and "Rock paper scissors" in texts and "Death roll" in texts, "the labels: %r" % texts)

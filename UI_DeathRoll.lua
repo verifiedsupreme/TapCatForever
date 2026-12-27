@@ -1086,3 +1086,14 @@ function DR.CanShowGame(game)
   if want == "rps" and not v.BuildRPS then return false end
   return v.game == want or not v:Locked()
 end
+-- why the arena can't show game now, for the Casino's greyed-out game button (nil when it can): the other game
+-- is being played, or its challenge is still waiting for an answer
+function DR.ShowGameWhy(game)
+  if DR.CanShowGame(game) then return nil end
+  local R = TCF.RPS
+  local d = game == "rps" and DR.duel or (R and R.duel)
+  local other = game == "rps" and "death roll" or "rock paper scissors"
+  if d and d.state == "invited" then return "Answer the " .. other .. " challenge first." end
+  if d and d.state == "asking" then return "Your " .. other .. " challenge is still waiting for an answer." end
+  return game == "rps" and "Finish your death roll first." or "Finish your rock paper scissors game first."
+end

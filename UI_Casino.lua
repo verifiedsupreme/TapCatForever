@@ -1135,12 +1135,14 @@ TCF.UI.Builders.casino = function(page, win)
   U.Tip(vbtns.deathroll, function(tt)
     tt:AddLine("Death roll", 1, 0.82, 0)
     tt:AddLine("Take turns rolling, each roll 1 to the last number. Whoever rolls a 1 loses.", 1, 1, 1, true)
-    if not vbtns.deathroll:IsEnabled() then tt:AddLine("Finish your rock paper scissors game first.", 1, 0.5, 0.5, true) end
+    local why = not vbtns.deathroll:IsEnabled() and TCF.DR and TCF.DR.ShowGameWhy and TCF.DR.ShowGameWhy("deathroll")
+    if why then tt:AddLine(why, 1, 0.5, 0.5, true) end
   end)
   U.Tip(vbtns.rps, function(tt)
     tt:AddLine("Rock paper scissors", 1, 0.82, 0)
     tt:AddLine("Pick rock, paper or scissors. Rock beats scissors, scissors beat paper, paper beats rock. A tie plays again.", 1, 1, 1, true)
-    if not vbtns.rps:IsEnabled() then tt:AddLine("Finish your death roll first.", 1, 0.5, 0.5, true) end
+    local why = not vbtns.rps:IsEnabled() and TCF.DR and TCF.DR.ShowGameWhy and TCF.DR.ShowGameWhy("rps")
+    if why then tt:AddLine(why, 1, 0.5, 0.5, true) end
   end)
   -- (1.9.2) two lines of 534 px that never wrap (a wrapped line ran on under the game): the bets and how much
   -- lucky play is left, then the game's numbers. Each shows a shorter text when its longer one doesn't fit.
@@ -1176,7 +1178,7 @@ TCF.UI.Builders.casino = function(page, win)
     f:Hide()
     return f
   end
-  -- (1.9.3) the top of the Party Games section keeps a strip for a small banner (TCF.UI.InviteBanner(parent),
+  -- (1.9.3) the top of the Party Games section keeps a strip for a small banner (TCF.UI.InviteBanner(parent, width),
   -- 22 high, the games' full width), and the arena sits under it, as much shorter. Without the banner the strip
   -- stays empty.
   local BANNER_H, BANNER_GAP = 22, 2
@@ -1184,7 +1186,7 @@ TCF.UI.Builders.casino = function(page, win)
   bannerSlot:Hide()
   cv.bannerSlot = bannerSlot
   if TCF.UI.InviteBanner then
-    local ok, banner = pcall(TCF.UI.InviteBanner, bannerSlot)
+    local ok, banner = pcall(TCF.UI.InviteBanner, bannerSlot, CW)
     if ok and type(banner) == "table" then
       cv.banner = banner
       if banner.GetNumPoints and banner.SetAllPoints and banner:GetNumPoints() == 0 then banner:SetAllPoints(bannerSlot) end
