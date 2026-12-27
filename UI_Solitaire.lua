@@ -5,10 +5,12 @@
 -- Full layout (the box is 870 x 456): the table on the left (cards 72 x 101, columns 84 apart from x 24, the
 -- stock, the waste and the four foundations on top at y 12, the columns from y 126), and a side board on the
 -- right (x 628): the mode, Easy / Classic / Hard, the clock and moves, New game / Undo / Hint / Finish, the
--- Daily Deal, the Solitaire level and the card back with the Collection button.
+-- Daily Deal, the Solitaire level (with the Leaderboard button, 1.9.3) and the card back with the Collection button.
+-- The Collection's tabs: Card backs, Table, Stats and (1.9.3) Leaderboard, the realm's Solitaire boards.
 -- Compact layout (the window's compact Casino is 888 x 778 for Solitaire, so the box is 870 x 680): the same
 -- cards in a card layer at 1.5 times their size, no side board, a status line and a row of big buttons at the
--- bottom; New game opens a small chooser (Easy, Classic, Hard, Daily Deal).
+-- bottom (New game, Undo, Hint, Finish, Daily, Collection, Leaderboard); New game opens a small chooser (Easy,
+-- Classic, Hard, Daily Deal).
 --
 -- Everything is clicked with the mouse: click a card to pick it up (and the cards over it), click where it goes.
 -- A double click or a right click sends a card home (or to the best column); a right click on the felt sends
@@ -320,6 +322,11 @@ function TCF.UI.CasinoSolitaire(box, win)
   V.lvlTitle, V.bar, V.lvlText = lvlTitle, bar, lvlText
   local lvlHit = CreateFrame("Frame", nil, side); lvlHit:SetSize(212, 46); at(lvlHit, side, SX, 342); lvlHit:EnableMouse(true)
   U.Tip(lvlHit, function(tt) V:LevelTip(tt) end)
+  -- (1.9.3) the realm's Solitaire boards, on the level's row (the Collection's Leaderboard tab)
+  local lbBtn = U.Button(side, "Leaderboard", 92, 20, function() V:ShowCollection(true, "board") end); at(lbBtn, side, SX + 116, 340)
+  level(lbBtn, side, 5)
+  U.Tip(lbBtn, function(tt) V:BoardTip(tt) end)
+  V.lbBtn = lbBtn
 
   -- the card back in use, and the Collection
   local backPic = tex(side, nil, 32, 45, "ARTWORK"); at(backPic, side, SX, 392); backPic:SetTexCoord(0, 1, 0, 180 / 256)
@@ -329,7 +336,7 @@ function TCF.UI.CasinoSolitaire(box, win)
   V.backPic, V.backFx, V.collBtn, V.collText = backPic, backFx, coll, collText
   U.Tip(coll, function(tt)
     tt:AddLine("Collection", 1, 0.82, 0)
-    tt:AddLine("Card backs, table felts, card fronts and your Solitaire stats.", 1, 1, 1, true)
+    tt:AddLine("Card backs, table felts, card fronts, your Solitaire stats and the realm leaderboard.", 1, 1, 1, true)
   end)
 
   ---------------------------------------------------------------- the compact controls
@@ -339,14 +346,23 @@ function TCF.UI.CasinoSolitaire(box, win)
   status:SetWidth(CW - 64)
   if status.SetWordWrap then status:SetWordWrap(false) end
   local cbtns = {}
-  for i, a in ipairs({ { "new", "New game" }, { "undo", "Undo" }, { "hint", "Hint" }, { "finish", "Finish" }, { "daily", "Daily" }, { "coll", "Collection" } }) do
-    local b = U.Button(bottom, a[2], 136, 48, function()
-      if a[1] == "daily" then V:PlayDaily() elseif a[1] == "coll" then V:ShowCollection(true) else V:Action(a[1]) end
+  -- (1.9.3) seven buttons: the leaderboard joined the row, so each is as wide as its word needs (836 px in all,
+  -- centred) and the text a little smaller
+  local bx = 17
+  local ROW = { { "new", "New game", 120 }, { "undo", "Undo", 104 }, { "hint", "Hint", 104 }, { "finish", "Finish", 104 },
+                { "daily", "Daily", 104 }, { "coll", "Collection", 126 }, { "board", "Leaderboard", 138 } }
+  TCF.SOL_COMPACT_ROW = ROW
+  for _, a in ipairs(ROW) do
+    local b = U.Button(bottom, a[2], a[3], 48, function()
+      if a[1] == "daily" then V:PlayDaily() elseif a[1] == "coll" then V:ShowCollection(true)
+      elseif a[1] == "board" then V:ShowCollection(true, "board") else V:Action(a[1]) end
     end)
-    at(b, bottom, 6 + (i - 1) * 143, 44)
-    bigButton(b, 22)
+    at(b, bottom, bx, 44)
+    bx = bx + a[3] + 6
+    bigButton(b, 20)
     cbtns[a[1]] = b
   end
+  U.Tip(cbtns.board, function(tt) V:BoardTip(tt) end)
   -- how to play (the full layout's "?")
   local chelp = U.Button(bottom, "?", 36, 32, nil); at(chelp, bottom, CW - 42, 4)
   bigButton(chelp, 20)
@@ -1273,6 +1289,10 @@ function TCF.UI.CasinoSolitaire(box, win)
     if info.seed and info.par then tt:AddLine(string.format("It can be won in about %s moves.", TCF.Commas(info.par)), 0.7, 0.7, 0.7) end
   end
 
+  function V:BoardTip(tt)
+    tt:AddLine("Leaderboard", 1, 0.82, 0)
+    tt:AddLine("Your realm's Solitaire boards: today's Daily Deal, the fastest wins of Easy, Classic and Hard, the best win streaks and Solitaire levels.", 1, 1, 1, true)
+  end
   function V:LevelTip(tt)
     local s = TCF:SolData()
     local L = S.LevelFor(s.xp)
@@ -1297,12 +1317,12 @@ function TCF.UI.CasinoSolitaire(box, win)
   local cTitle = U.Text(coll, "GameFontNormalLarge", "Collection", "LEFT"); cTitle:SetPoint("TOPLEFT", 14, -13)
   local cClose = U.Button(coll, "Close", 80, 22, function() V:ShowCollection(false) end); cClose:SetPoint("TOPRIGHT", -10, -10)
   local tabs = {}
-  for i, tb in ipairs({ { "backs", "Card backs" }, { "table", "Table" }, { "stats", "Stats" } }) do
+  for i, tb in ipairs({ { "backs", "Card backs" }, { "table", "Table" }, { "stats", "Stats" }, { "board", "Leaderboard" } }) do
     local b = U.Button(coll, tb[2], 100, 22, function() V.collTab = tb[1]; V:RefreshCollection(); TCF:PlaySound("click") end)
     b:SetPoint("TOPLEFT", 150 + (i - 1) * 104, -10)
     tabs[tb[1]] = b
   end
-  V.collTabs, V.collClose = tabs, cClose
+  V.collTabs, V.collClose, V.collTitle = tabs, cClose, cTitle
   local cHint = U.Text(coll, "GameFontHighlightSmall", "", "LEFT"); cHint:SetPoint("BOTTOMLEFT", 14, 12)
   local cCount = U.Text(coll, "GameFontNormal", "", "RIGHT"); cCount:SetPoint("BOTTOMRIGHT", -14, 11)
   V.collHint, V.collCount = cHint, cCount
@@ -1386,10 +1406,160 @@ function TCF.UI.CasinoSolitaire(box, win)
   if histText.SetSpacing then histText:SetSpacing(3) end
   V.statCols, V.histText, V.statsView = statCols, histText, statsView
 
-  function V:ShowCollection(on)
+  ---------------------------------------------------------------- the leaderboard tab (1.9.3)
+  -- The realm's Solitaire boards (Leaderboard.lua TCF:LeaderboardSolBoard): a row of board buttons, the board's
+  -- heading, the top 10 (your own row highlighted), your place when you are further down, how many players the
+  -- board has heard from, and how to join when you don't share. Every row is made here once and filled on refresh.
+  local BOARDS = {
+    { "daily", "Daily Deal", "Today's Daily Deal", "Each player's first try at today's deal, fastest first. A Hint adds 15 seconds and an Undo 5.", "Time", "Moves" },
+    { "easy", "Easy", "Fastest win: Easy", "Each player's fastest win. Closing the window doesn't stop the clock. Ties go to fewer moves.", "Time", "Moves" },
+    { "classic", "Classic", "Fastest win: Classic", "Each player's fastest win. Closing the window doesn't stop the clock. Ties go to fewer moves.", "Time", "Moves" },
+    { "hard", "Hard", "Fastest win: Hard", "Each player's fastest win. Closing the window doesn't stop the clock. Ties go to fewer moves.", "Time", "Moves" },
+    { "streak", "Win streak", "Best win streak", "The most games of Classic and Hard won in a row, without a game left unfinished.", "Wins in a row", "" },
+    { "level", "Level", "Solitaire level", "Ties go to the player with more Classic and Hard wins.", "Level", "Wins" },
+  }
+  TCF.SOL_BOARDS = BOARDS
+  local BOARD_ROWS = 10
+  local boardView = CreateFrame("Frame", nil, coll); boardView:SetAllPoints(coll)
+  local bBtns = {}
+  for i, bd in ipairs(BOARDS) do
+    local b = U.Button(boardView, bd[2], 104, 22, function() V.boardKind = bd[1]; V:RefreshBoard(); TCF:PlaySound("click") end)
+    b.key = bd[1]
+    U.Tip(b, function(tt) tt:AddLine(bd[3], 1, 0.82, 0); tt:AddLine(bd[4], 1, 1, 1, true) end)
+    bBtns[i] = b
+  end
+  local bHead = U.Text(boardView, "GameFontNormalLarge", "", "LEFT")
+  local bDesc = U.Text(boardView, "GameFontHighlightSmall", "", "LEFT"); bDesc:SetTextColor(0.8, 0.85, 0.8)
+  if bDesc.SetWordWrap then bDesc:SetWordWrap(false) end
+  local cols = {}
+  for i, h in ipairs({ { "#", "RIGHT" }, { "Name", "LEFT" }, { "", "RIGHT" }, { "", "RIGHT" } }) do
+    cols[i] = U.Text(boardView, "GameFontNormalSmall", h[1], h[2])
+  end
+  local bRows = {}
+  for i = 1, BOARD_ROWS do
+    local r = CreateFrame("Frame", nil, boardView)
+    r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
+    r.rank = U.Text(r, "GameFontHighlight", "", "RIGHT")
+    r.name = U.Text(r, "GameFontHighlight", "", "LEFT")
+    r.val = U.Text(r, "GameFontHighlight", "", "RIGHT")
+    r.sub = U.Text(r, "GameFontHighlight", "", "RIGHT")
+    for _, fs in ipairs({ r.rank, r.name, r.val, r.sub }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
+    bRows[i] = r
+  end
+  local bYou = U.Text(boardView, "GameFontNormal", "", "CENTER")
+  local bHeard = U.Text(boardView, "GameFontHighlightSmall", "", "CENTER")
+  local bJoin = U.Text(boardView, "GameFontHighlightSmall", "", "CENTER"); bJoin:SetTextColor(1, 0.82, 0.4)
+  if bYou.SetWordWrap then bYou:SetWordWrap(false) end   -- (the two notes under it may take two lines in compact)
+  V.boardView, V.boardBtns, V.boardHead, V.boardDesc, V.boardCols, V.boardRows = boardView, bBtns, bHead, bDesc, cols, bRows
+  V.boardYou, V.boardHeard, V.boardJoin = bYou, bHeard, bJoin
+
+  -- where everything goes: full (the 854 x 440 panel) or compact (854 x 664, everything bigger)
+  local BOARD_LAY = {
+    full = { btnW = 104, btnH = 22, btnY = 44, btnFont = nil, w = 540, headY = 78, head = 16, descY = 100, desc = 11,
+      colY = 122, col = 11, rowY = 138, rowH = 22, row = 13, youY = 366, you = 13, heardY = 390, heard = 11, rank = 40, nameX = 52, valR = 420, subR = 534 },
+    compact = { btnW = 132, btnH = 38, btnY = 52, btnFont = 20, w = 720, headY = 102, head = 24, descY = 134, desc = 16,
+      colY = 164, col = 16, rowY = 188, rowH = 34, row = 21, youY = 534, you = 20, heardY = 564, heard = 16, rank = 54, nameX = 70, valR = 560, subR = 712 },
+  }
+  TCF.SOL_BOARD_LAY = BOARD_LAY
+  function V:LayoutBoard()
+    local L = BOARD_LAY[self.mode == "compact" and "compact" or "full"]
+    local PW = CW - 16
+    local x0 = floor((PW - L.w) / 2)
+    local step = L.btnW + 6
+    local bx = floor((PW - (#bBtns * step - 6)) / 2)
+    for i, b in ipairs(bBtns) do
+      b:SetSize(L.btnW, L.btnH)
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", coll, "TOPLEFT", bx + (i - 1) * step, -L.btnY)
+      if L.btnFont then bigButton(b, L.btnFont) else plainButton(b) end
+    end
+    bHead:ClearAllPoints(); bHead:SetPoint("TOPLEFT", coll, "TOPLEFT", x0, -L.headY); bigFont(bHead, L.head)
+    bDesc:ClearAllPoints(); bDesc:SetPoint("TOPLEFT", coll, "TOPLEFT", x0, -L.descY); bDesc:SetWidth(PW - x0 - 20); bigFont(bDesc, L.desc)
+    local spots = { { 0, L.rank }, { L.nameX, L.valR - 130 - L.nameX }, { L.valR - 150, 150 }, { L.subR - 100, 100 } }
+    for i, fs in ipairs(cols) do
+      fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", coll, "TOPLEFT", x0 + spots[i][1], -L.colY); fs:SetWidth(spots[i][2]); bigFont(fs, L.col)
+    end
+    for i, r in ipairs(bRows) do
+      r:ClearAllPoints(); r:SetPoint("TOPLEFT", coll, "TOPLEFT", x0 - 8, -(L.rowY + (i - 1) * L.rowH)); r:SetSize(L.w + 16, L.rowH - 2)
+      local fy = -floor((L.rowH - 2 - L.row) / 2)
+      local fss = { r.rank, r.name, r.val, r.sub }
+      for j, fs in ipairs(fss) do
+        fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", r, "TOPLEFT", 8 + spots[j][1], fy); fs:SetWidth(spots[j][2]); bigFont(fs, L.row)
+      end
+    end
+    for _, it in ipairs({ { bYou, L.youY, L.you }, { bHeard, L.heardY, L.heard } }) do   -- (bYou: placed again on refresh)
+      it[1]:ClearAllPoints(); it[1]:SetPoint("TOP", coll, "TOPLEFT", PW / 2, -it[2]); it[1]:SetWidth(PW - 40); bigFont(it[1], it[3])
+    end
+    bJoin:ClearAllPoints(); bJoin:SetPoint("TOP", bHeard, "BOTTOM", 0, -6); bJoin:SetWidth(PW - 40); bigFont(bJoin, L.heard)
+  end
+
+  local function boardValue(kind, v)
+    if kind == "streak" or kind == "level" then return TCF.Commas(v) end
+    return TCF.SolClock(v)
+  end
+  local RANK_COL = { { 1, 0.84, 0.2 }, { 0.85, 0.87, 0.92 }, { 0.86, 0.55, 0.3 } }   -- gold, silver, bronze
+  local SELF_COL, ROW_COL = { 0.45, 1, 0.45 }, { 1, 1, 1 }
+  function V:RefreshBoard()
+    local kind = self.boardKind or "daily"
+    local bd
+    for _, x in ipairs(BOARDS) do if x[1] == kind then bd = x end end
+    if not bd then bd = BOARDS[1]; kind = bd[1] end
+    self.boardKind = kind
+    for _, b in ipairs(bBtns) do if b.key == kind then b:LockHighlight() else b:UnlockHighlight() end end
+    bHead:SetText(bd[3]); bDesc:SetText(bd[4])
+    cols[3]:SetText(bd[5]); cols[4]:SetText(bd[6])
+    local list, heard = {}, 0
+    if TCF.LeaderboardSolBoard then list, heard = TCF:LeaderboardSolBoard(kind) end
+    local joined = TCF.LeaderboardOptedIn and TCF.LeaderboardOptedIn() or false
+    local me
+    for _, r in ipairs(list) do if r.self then me = r end end
+    self.boardList = list
+    for i, row in ipairs(bRows) do
+      local r = list[i]
+      if r then
+        row.rank:SetText(TCF.Commas(r.rank))
+        row.name:SetText(r.self and (joined and r.short or "You (not shared)") or r.short)
+        row.val:SetText(boardValue(kind, r.val))
+        row.sub:SetText((bd[6] ~= "" and r.sub) and TCF.Commas(r.sub) or "")
+        local c = r.self and SELF_COL or ROW_COL
+        for _, fs in ipairs({ row.name, row.val, row.sub }) do fs:SetTextColor(c[1], c[2], c[3]) end
+        local rc = RANK_COL[r.rank] or c
+        row.rank:SetTextColor(rc[1], rc[2], rc[3])
+        if r.self then row.bg:SetColorTexture(1, 0.82, 0.25, 0.22)
+        else row.bg:SetColorTexture(0, 0, 0, i % 2 == 1 and 0.28 or 0.12) end
+        row:Show()
+      elseif i == 1 then
+        row.rank:SetText(""); row.val:SetText(""); row.sub:SetText("")
+        row.name:SetText("No one on this board yet."); row.name:SetTextColor(0.7, 0.7, 0.7)
+        row.bg:SetColorTexture(0, 0, 0, 0.28)
+        row:Show()
+      else
+        row:Hide()
+      end
+    end
+    -- your place: under the list when you are further down, or how to get on the board (right under the last row)
+    local last = bRows[max(1, min(#list, BOARD_ROWS))]
+    bYou:ClearAllPoints(); bYou:SetPoint("TOP", last, "BOTTOM", 0, self.mode == "compact" and -8 or -6)
+    if me and me.rank > BOARD_ROWS then
+      local v = boardValue(kind, me.val)
+      if kind == "level" then v = "level " .. v elseif kind == "streak" then v = v .. (me.val == 1 and " win" or " wins in a row") end
+      bYou:SetText(string.format("Your place: %s of %s, %s", TCF.Commas(me.rank), TCF.Commas(#list), v))
+    elseif me then
+      bYou:SetText("")
+    else
+      bYou:SetText(kind == "daily" and "Win today's Daily Deal on your first try to get on this board." or
+        kind == "streak" and "Win a game of Classic or Hard to get on this board." or
+        ("Win a game of " .. bd[2] .. " to get on this board."))
+    end
+    bHeard:SetText(string.format("Heard from %s %s on your realm so far. The boards fill as players with TapCatForever meet you in a party, raid or guild.",
+      heard == 0 and "no" or TCF.Commas(heard), heard == 1 and "player" or "players"))
+    bJoin:SetText(joined and "" or "You are not on these boards yet. To join, turn on Share my cat's progress in Settings > Help and info, or join from the Leaderboard tab.")
+  end
+
+  -- tab: open on that tab ("board": the leaderboard, from its own button)
+  function V:ShowCollection(on, tab)
     self.collOpen = on and true or false
     self.coll:SetShown(self.collOpen)
-    if on then self.collTab = self.collTab or "backs"; self:RefreshCollection(); TCF:PlaySound("click") end
+    if on then self.collTab = tab or self.collTab or "backs"; self:RefreshCollection(); TCF:PlaySound("click") end
     self:Input()
     self:Wake()
   end
@@ -1398,12 +1568,16 @@ function TCF.UI.CasinoSolitaire(box, win)
     local s = TCF:SolData()
     local tab = self.collTab or "backs"
     for k, b in pairs(tabs) do if k == tab then b:LockHighlight() else b:UnlockHighlight() end end
-    backsView:SetShown(tab == "backs"); tableView:SetShown(tab == "table"); statsView:SetShown(tab == "stats")
+    backsView:SetShown(tab == "backs"); tableView:SetShown(tab == "table"); statsView:SetShown(tab == "stats"); boardView:SetShown(tab == "board")
+    cTitle:SetText(tab == "board" and "Solitaire" or "Collection")
     local compact = self.mode == "compact"
     local n, total = TCF:SolOwnedCount()
-    cCount:SetText(string.format("%d of %d card backs", n, total))
+    cCount:SetText(tab == "board" and "" or string.format("%d of %d card backs", n, total))
     collFx:Hide()
-    if tab == "backs" then
+    if tab == "board" then
+      cHint:SetText("")
+      self:RefreshBoard()
+    elseif tab == "backs" then
       cHint:SetText("Click a back you own to use it. Hover any back to see how to get it.")
       local cols = compact and 8 or 13
       local w = compact and 74 or 56
@@ -1496,12 +1670,13 @@ function TCF.UI.CasinoSolitaire(box, win)
     self.coll:SetSize(CW - 16, h - 16)
     -- the Collection's tabs and Close: big in compact, like the rest of its buttons
     local big = mode == "compact"
-    for i, k in ipairs({ "backs", "table", "stats" }) do
+    for i, k in ipairs({ "backs", "table", "stats", "board" }) do
       local b = self.collTabs[k]
-      b:SetSize(big and 150 or 100, big and 34 or 22)
-      b:ClearAllPoints(); b:SetPoint("TOPLEFT", self.coll, "TOPLEFT", big and 190 + (i - 1) * 158 or 150 + (i - 1) * 104, big and -8 or -10)
+      b:SetSize(big and 140 or 100, big and 34 or 22)
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", self.coll, "TOPLEFT", big and 140 + (i - 1) * 146 or 150 + (i - 1) * 104, big and -8 or -10)
       if big then bigButton(b, 20) else plainButton(b) end
     end
+    self:LayoutBoard()
     self.collClose:SetSize(big and 110 or 80, big and 34 or 22)
     if big then bigButton(self.collClose, 20) else plainButton(self.collClose) end
     self.bannerAt:ClearAllPoints(); self.bannerAt:SetPoint("CENTER", box, "TOPLEFT", mode == "full" and 312 or CW / 2, -(mode == "full" and 196 or 260))

@@ -1,0 +1,20 @@
+# 1.9.3 Solitaire
+
+## Player line for the patch notes
+- Solitaire has its own leaderboard: open it with the Leaderboard button on the table to see your realm's fastest wins in Easy, Classic and Hard, the best win streaks, Solitaire levels and today's Daily Deal.
+
+## For the patch notes
+- Solitaire's realm leaderboard is on the Solitaire table now. Click Leaderboard next to your Solitaire level (or Leaderboard in the button row of the compact window), or the Leaderboard tab of the Collection. Six boards: today's Daily Deal (each player's first try), the fastest win in Easy, Classic and Hard, the best win streak in Classic and Hard, and the Solitaire level. Each shows the top 10, your own row highlighted, and your place under the list when you are further down.
+- The boards fill as players with TapCatForever meet you in a party, raid or guild, just like the Leaderboard tab. If you haven't joined the realm leaderboard, you still see what your account has heard, and one line says how to join. Nothing about your games is shared until you join.
+- Fastest wins are timed like Quick Paws: closing the window doesn't stop the clock. A win streak ends with a lost or unfinished game. Wins from before 1.9.3 don't count toward these two boards, so everyone starts even.
+- Card ranks (A, 2 to 10, J, Q and K) on Solitaire and Blackjack cards are drawn sharp and even, so they are easier to read in the corner of a card.
+- Only Easy shows where a picked card can go (the green rings). Classic and Hard show the gold ring around the card you picked, and How to play says so.
+
+## How it works (for the developer)
+- The view: the Collection panel's fourth tab, "board" (UI_Solitaire.lua, V:RefreshBoard). The side board's Leaderboard button sits on the level row (x 128, y 340, 92 x 20); the compact row has seven buttons sized to their words (836 px, centred). Six board buttons, a heading and one line, the top 10 rows (made once, filled on refresh), your place or how to get on the board right under the last row, how many players the board heard from, and the join line when not sharing. Full and compact sizes are in TCF.SOL_BOARD_LAY. Nothing runs per frame: the board fills when the tab opens, a board button is clicked, or the Solitaire view refreshes.
+- The data: TCF:LeaderboardSolBoard(kind) in Leaderboard.lua reads the saved realm board whether or not you share (the saved board stays when you leave), adds your own row from your own save, and leaves out the account's other characters (ownAccount). Today's Daily Deal reads b.sol as before.
+- The message: an optional tenth field in L2, after field 9 and from the same character (never solHome): <easy secs>.<easy moves>.<classic secs>.<classic moves>.<hard secs>.<hard moves>.<win streak>, 0.0 for a mode without a win. A 1.9.2 client reads nine fields and skips it (tested against the real 1.9.2 Leaderboard.lua); a 1.9.2 message has no bests. When the message would pass 250 letters, field 10 is left off.
+- Bounds: Sol.ModeBoardOK(draw, secs, moves): 30 seconds to a day, 76 moves on Draw 1 (60 on Draw 3) to 2,500, and no faster than a quarter second a move past the 52 Finish can play; a streak at most 100,000 and never more than the Classic and Hard wins. The sender, every reader and the saved board check the same; any number out of bounds drops the whole field.
+- The records: s.bests in the Solitaire save, written only by SolWin for a fair game (no test boost, a game that replays), the time the longer of the clock and the seconds since the first move. The clean win streak counts Classic and Hard wins in a row; a lost or unfinished game, a boosted or edited win sets it back to 0. An edited save with an impossible record loses it at load. Stats' Best time and Best streak are unchanged (they count every game, as before).
+- Test tools: "Solitaire: sample players on the realm boards" adds 24 sample players for this session only (Leaderboard.lua TCF.LeaderboardSolFakes). They are never saved, sent or passed on; the boost again clears them.
+- Tests: tools/tests/test_solitaire_board.py.

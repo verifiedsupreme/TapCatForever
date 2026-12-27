@@ -20,7 +20,8 @@
 --   * Limits per sender: a few messages a minute and a few new players an hour each, so one
 --     character can't flood the board. Nothing is signed, so a summary can still be made up.
 --   * The board is the Leaderboard tab of the main window (UI_Leaderboard.lua): Total taps, Per class
---     and Professions sections, or the opt-in panel for players who haven't joined.
+--     and Professions sections, or the opt-in panel for players who haven't joined. (1.9.3) Solitaire's boards are
+--     also in the Casino's Solitaire view, its Collection's Leaderboard tab (TCF:LeaderboardSolBoard).
 --   * (1.6.1) Party members' stats also come in the party message (Party.lua), which gets through where
 --     these messages don't: a member who joined goes on the board from it (TCF.LeaderboardFromParty),
 --     one who says they are not on it comes off (TCF.LeaderboardLeftFromParty).
@@ -54,6 +55,13 @@
 --   later L2 can't better a time. Every reader checks the same bounds as the sender (TCF.Sol.BoardOK). Solitaire
 --   is the account's: only one character sends it (TCF:SolLeaderStats levelHere, dailyHere), and the Solitaire
 --   boards leave out the account's other characters (ownAccount).
+--   (1.9.3) an optional tenth field, Solitaire's bests (Solitaire.lua TCF:SolBests; x.solb):
+--   <easy secs>.<easy moves>.<classic secs>.<classic moves>.<hard secs>.<hard moves>.<win streak>: each mode's fastest
+--   fair win (0.0 without one) and the most Classic and Hard games won in a row. It only ever comes after a ninth
+--   field (the same character sends both, never solHome), so a 1.9.2 client, which reads nine fields, skips it, and
+--   a message from a 1.9.2 client simply has no bests. Every reader checks each time with the sender's bounds
+--   (TCF.Sol.ModeBoardOK); a field 10 with any number out of bounds is dropped whole. The Casino's Solitaire view
+--   shows these boards (UI_Solitaire.lua, TCF:LeaderboardSolBoard).
 -- A later version may add more numbers to a list or more fields at the end; they are skipped.
 local ADDON, TCF = ...
 local floor, min, max, random = math.floor, math.min, math.max, math.random
@@ -243,6 +251,17 @@ local function validSol(l)
   if not validList(l, SOL_N, TYCOON_MAX) then return false end
   return l[1] >= 1 and l[1] <= 50
 end
+-- (1.9.3) x.solb = { easy secs, moves, classic secs, moves, hard secs, moves, win streak } (optional)
+local SOLB_N, SOLB_DRAW, SOLB_RUN = 7, { 1, 1, 3 }, 100000
+local function validSolB(l)
+  if not validList(l, SOLB_N, TYCOON_MAX) or l[7] > SOLB_RUN or not TCF.Sol then return false end
+  for i = 1, 3 do
+    local secs, moves = l[i * 2 - 1], l[i * 2]
+    if not ((secs == 0 and moves == 0) or TCF.Sol.ModeBoardOK(SOLB_DRAW[i], secs, moves)) then return false end
+  end
+  return true
+end
+TCF.LeaderboardValidSolB = validSolB
 local function validExtra(x)
   return type(x) == "table" and validList(x.lv, #LB_CLASSES, 200) and validList(x.sk, #LB_SKILLS, 999)
     and type(x.g) == "number" and x.g >= 0 and x.g < MAX_GOLD and x.g == x.g
@@ -250,6 +269,7 @@ local function validExtra(x)
     and (x.dig == nil or validList(x.dig, MINE_N, TYCOON_MAX))
     and (x.fc == nil or validList(x.fc, FC_N, FC_MAX))
     and (x.sol == nil or validSol(x.sol))
+    and (x.solb == nil or (x.sol ~= nil and validSolB(x.solb)))
 end
 TCF.LeaderboardValidExtra = validExtra
 
@@ -387,6 +407,13 @@ local function extraText(e)
           local so = {}
           for i = 1, SOL_N do so[i] = numStr(x.sol[i]) end
           local sol = fc .. ";" .. table.concat(so, ".")
+          -- (1.9.3) Solitaire's bests after it (dropped when the message would be too long)
+          if x.solb then
+            local sb = {}
+            for i = 1, SOLB_N do sb[i] = numStr(x.solb[i]) end
+            local best = sol .. ";" .. table.concat(sb, ".")
+            if #best <= 250 then return best end
+          end
           if #sol <= 250 then return sol end
         end
         if x.fc and #fc <= 250 then return fc end
@@ -467,6 +494,18 @@ local function parseExtra(text)
             if so and #so == SOL_N and validSol(so) then
               x.sol = so
               if x.fc[1] == 0 then x.fc = nil end   -- (a 0 there only holds the place)
+              -- (1.9.3) Solitaire's bests, when the tenth field is ours (after a ninth we could read)
+              local bt, after3 = rest:match("^;[%d%.]+;[%d%.]+;[%d%.]+;[%d%.]+;([%d%.]+)(.*)$")
+              if after3 and after3 ~= "" and after3:sub(1, 1) ~= ";" then bt = nil end
+              if bt and #bt <= 120 then
+                local sb = {}
+                for part in (bt .. "."):gmatch("([^%.]*)%.") do
+                  if #sb >= SOLB_N then break end
+                  if not part:find("^%d+$") or #part > 9 then sb = nil; break end
+                  sb[#sb + 1] = tonumber(part)
+                end
+                if sb and #sb == SOLB_N and validSolB(sb) then x.solb = sb end
+              end
             end
           end
         end
@@ -690,16 +729,21 @@ function TCF:LeaderboardOwnExtra()
   -- (1.9.2) Solitaire (Solitaire.lua), once a game has been won. The numbers are the account's: only the character
   -- that last won a game sends them (and only the one that won it sends a Daily Deal time), so the account shows
   -- once on the realm board. On the others they stay on your own row (solHome: not sent).
-  local sol, solHome
+  local sol, solHome, solb
+  if self.SolBests then
+    -- (1.9.3) the fastest fair wins and the best win streak (field 10, with field 9)
+    local ok, b = pcall(self.SolBests, self)
+    if ok and type(b) == "table" and validSolB(b) then solb = b end
+  end
   if self.SolLeaderStats then
     local ok, lvl, wins, D, secs, moves, levelHere, dailyHere = pcall(self.SolLeaderStats, self)
-    if ok and type(lvl) == "number" and (lvl > 1 or (tonumber(wins) or 0) > 0 or (tonumber(D) or 0) > 0) then
+    if ok and type(lvl) == "number" and (lvl > 1 or (tonumber(wins) or 0) > 0 or (tonumber(D) or 0) > 0 or solb) then
       sol = { max(1, min(50, floor(lvl))), max(0, min(TYCOON_MAX, floor(wins or 0))), max(0, floor(D or 0)), max(0, min(TYCOON_MAX, floor(secs or 0))), max(0, min(TYCOON_MAX, floor(moves or 0))) }
       if sol[3] == 0 or dailyHere == false then sol[3], sol[4], sol[5] = 0, 0, 0 end
       if levelHere == false then solHome = true end
     end
   end
-  return { lv = lv, g = min(g, MAX_GOLD * 0.99), sk = sk, y = y, dig = m, fc = fc, sol = sol, solHome = solHome }
+  return { lv = lv, g = min(g, MAX_GOLD * 0.99), sk = sk, y = y, dig = m, fc = fc, sol = sol, solHome = solHome, solb = sol and solb or nil }
 end
 
 ---------------------------------------------------------------- sending
@@ -1403,6 +1447,99 @@ function TCF:SolRealmBest(D)
   if not r then return nil end
   local short = TCF.LeaderboardDisplayName and TCF.LeaderboardDisplayName(r.n) or r.n
   return { s = r.val, m = r.moves, n = r.n, short = r.self and "you" or short, self = r.self }
+end
+
+-- (1.9.3) Sample players for the Solitaire view's boards (the "solboard" test boost in Solitaire.lua): kept in this
+-- session only, never in the saved board, so they are never sent or passed on. With no argument: the list (or nil);
+-- false clears it; a list sets it. Each: { n = "Name-Realm", c, level, wins, daily = { s, m, D }, bests = field 10 }
+local solFakes
+function TCF.LeaderboardSolFakes(list)
+  if list == nil then return solFakes end
+  solFakes = type(list) == "table" and #list > 0 and list or nil
+  dirty = true
+  return solFakes
+end
+
+-- the Solitaire view's boards: { key, values asc (lower is better) }
+local SOL_KINDS = { daily = { asc = true }, easy = { asc = true, i = 1 }, classic = { asc = true, i = 2 }, hard = { asc = true, i = 3 },
+  streak = {}, level = {} }
+TCF.LB_SOL_KINDS = SOL_KINDS
+
+-- (1.9.3) A board of the Casino's Solitaire view (UI_Solitaire.lua): kind "daily" (today's Daily Deal, each player's
+-- first try), "easy", "classic" or "hard" (fastest win, field 10), "streak" (best win streak, field 10) or "level"
+-- (field 9, ties to more wins). It reads the saved board whether or not you share, so a player who hasn't joined
+-- still sees what this account heard; your own row is only ever on your screen (nothing is sent without sharing).
+-- The account's other characters are left out, as on the other Solitaire boards. Returns the rows (n, short, c, val,
+-- sub (moves, or wins on the level board), rank, self) best first, and how many players the board has heard from.
+function TCF:LeaderboardSolBoard(kind)
+  if not SOL_KINDS[kind] then kind = "daily" end
+  local K = SOL_KINDS[kind]
+  local list, heard = {}, 0
+  local mine, st = myKey(), serverNow()
+  local today = floor(st / 86400)
+  local function short(n) return TCF.LeaderboardDisplayName(n) end
+  -- one player's value on this board from their field 9 and 10 (x), or nil
+  local function value(x)
+    if type(x) ~= "table" then return nil end
+    if kind == "level" then
+      if x.sol then return x.sol[1], x.sol[2] end
+    elseif kind == "streak" then
+      if x.solb and x.solb[7] > 0 then return x.solb[7] end
+    elseif K.i then
+      local secs = x.solb and x.solb[K.i * 2 - 1]
+      if secs and secs > 0 then return secs, x.solb[K.i * 2] end
+    end
+  end
+  local b = board(false)
+  if b then
+    local byD = kind == "daily" and type(b.sol) == "table" and b.sol[today] or nil
+    for k, e in pairs(b.e) do
+      if k ~= mine and fresh(e.ts, st) and not shadowed(b, k) and not ownAccount(k) then
+        heard = heard + 1
+        local v, sub
+        if kind == "daily" then
+          local r = byD and byD[k]
+          if r then v, sub = r.s, r.m end
+        else v, sub = value(e.x) end
+        if v then list[#list + 1] = { n = e.n, c = e.c, val = v, sub = sub, ts = kind == "daily" and byD[k].ts or e.ts } end
+      end
+    end
+  end
+  for _, f in ipairs(solFakes or {}) do
+    heard = heard + 1
+    local v, sub
+    if kind == "daily" then
+      if f.daily and f.daily.D == today then v, sub = f.daily.s, f.daily.m end
+    else v, sub = value({ sol = { f.level, f.wins, 0, 0, 0 }, solb = f.bests }) end
+    if v then list[#list + 1] = { n = f.n, c = f.c, val = v, sub = sub, ts = 0, fake = true } end
+  end
+  -- your own row, from your own save (shown on every character of the account)
+  local own = self:LeaderboardOwnEntry()
+  if own then
+    local v, sub
+    if kind == "daily" then
+      if self.SolLeaderStats then
+        local ok, _, _, myD, secs, moves = pcall(self.SolLeaderStats, self)
+        if ok and myD == today and (secs or 0) > 0 then v, sub = secs, moves end
+      end
+    elseif kind == "level" then
+      local s = self.SolData and self:SolData()
+      if s then v, sub = s.level, s.cnt.gameWins end
+    elseif self.SolBests then
+      local ok, sb = pcall(self.SolBests, self)
+      if ok and sb then v, sub = value({ solb = sb }) end
+    end
+    if v then list[#list + 1] = { n = own.n, c = own.c, val = v, sub = sub, ts = 0, self = true } end
+  end
+  table.sort(list, function(x, y)
+    if x.val ~= y.val then if K.asc then return x.val < y.val end; return x.val > y.val end
+    local xs, ys = x.sub or 0, y.sub or 0
+    if xs ~= ys then if K.asc then return xs < ys end; return xs > ys end   -- (times: fewer moves; level: more wins)
+    if x.ts ~= y.ts then return x.ts < y.ts end
+    return x.n < y.n
+  end)
+  for i, r in ipairs(list) do r.rank = i; r.short = short(r.n) end
+  return list, heard
 end
 
 -- the Total taps board, ranked by sortKey ("taps", "level", "ach" or "zones")

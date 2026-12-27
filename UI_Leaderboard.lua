@@ -52,7 +52,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
   local shared = Para(intro, "What is shared", "Your character's name and realm, your cat's class and cat level, the level of each of your " ..
     "class cats, your total taps, achievements earned, Adventure zones cleared, Trade Gold earned, your best profession " ..
     "skills, your Monument tier, best Renown, Masterworks crafted, best guild rank, profession sets finished, the deepest row " ..
-    "in your mine, blocks dug in your mine, your Darkmoon Faire Collector Level, your Solitaire level, wins and Daily Deal time, and the addon version. Nothing else.")
+    "in your mine, blocks dug in your mine, your Darkmoon Faire Collector Level, your Solitaire level, wins, Daily Deal time, fastest wins and best win streak, and the addon version. Nothing else.")
   local who = Para(shared, "Who sees it", "Only TapCatForever players on your realm who joined too. Your cat is shared with them when " ..
       "you are in a party, raid or guild together, through the addon (the same way party cats work): no internet, and " ..
       "nothing shows in your chat. They pass on the players they know, so the board grows as you group up. " ..
@@ -262,7 +262,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
     tycoon = " Tycoons ranks the Monument every player's cats build together. Players on an older version of the addon don't show here.",
     mine = " The mine boards count all of a player's cats in their own mine. Players on an older version of the addon don't show here.",
     collector = " Collector Level is the levels of a player's four Darkmoon decks added up. Players on an older version of the addon don't show here.",
-    sol = " Solitaire comes from the Casino. The Daily Deal board shows today's deal: each player's first try, fastest first. Players on an older version of the addon don't show here.",
+    sol = " Solitaire comes from the Casino. The Daily Deal board shows today's deal: each player's first try, fastest first. The fastest wins and win streaks are on the Solitaire table, under Leaderboard. Players on an older version of the addon don't show here.",
   }
 
   -- 1.5.3.3: any error while drawing shows on the page (and once in chat) instead of an empty board

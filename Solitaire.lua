@@ -64,6 +64,8 @@ S.EASY_TRIES = 30
 S.GREEDY_STEPS = 4000
 S.MAX_MOVES = 2500            -- moves kept in a saved game (more than any real game needs)
 S.HIST = 30                   -- Daily Deals kept in the history
+S.MAX_BOARD_SECS = 86400      -- (1.9.3) a fastest win slower than a day stays off the realm board
+S.MAX_RUN = 100000            -- (1.9.3) the most wins in a row the realm board takes
 
 local function serverNow()
   if GetServerTime then
@@ -669,6 +671,16 @@ function TCF:SolData()
   if type(d.board) ~= "table" or not tonumber(d.board.D) then d.board = nil
   elseif type(d.board.who) ~= "string" then d.board.who = nil end
   if type(s.who) ~= "string" or s.who == "" then s.who = nil end
+  -- (1.9.3) the realm board's own records (Leaderboard.lua field 10): only fair wins write them (SolWin), and an
+  -- edited save that holds an impossible one loses it here
+  local bb = tbl(s.bests); s.bests = bb
+  for _, k in ipairs(S.MODE_ORDER) do
+    local r = bb[k]
+    if type(r) ~= "table" or not S.ModeBoardOK(S.MODES[k].draw, r.s, r.m) then bb[k] = nil else bb[k] = { s = floor(r.s), m = floor(r.m) } end
+  end
+  bb.run, bb.runNow = int(bb.run, 0, S.MAX_RUN), int(bb.runNow, 0, S.MAX_RUN)
+  if bb.run > s.cnt.gameWins then bb.run = s.cnt.gameWins end
+  if bb.runNow > bb.run then bb.runNow = bb.run end
   s.backs, s.felts = tbl(s.backs), tbl(s.felts)
   for _, b in ipairs(TCF.SOL_BACKS) do if b.start and not s.backs[b.key] then s.backs[b.key] = 1 end end
   for _, f in ipairs(TCF.SOL_FELTS) do if f.start and not s.felts[f.key] then s.felts[f.key] = 1 end end
@@ -767,6 +779,7 @@ local function abandon(self, key)
   if key == "classic" or key == "hard" then
     c.run = 0
     if key == "hard" then c.hardRun = 0 end
+    s.bests.runNow = 0
   end
   -- a few XP for a game that got somewhere
   if home >= S.LOSS_MIN_HOME and not g.boost then
@@ -977,6 +990,19 @@ function S.BoardOK(D, secs, moves, today)
   return true
 end
 
+-- (1.9.3) the same for a fastest win of a mode (Draw 1 or Draw 3), any day: a won game draws the whole stock at
+-- least once and plays 52 cards home, so it has at least S.MIN_MOVES moves
+function S.ModeBoardOK(draw, secs, moves)
+  secs, moves = tonumber(secs), tonumber(moves)
+  local least = S.MIN_MOVES[draw]
+  if not (least and secs and moves) then return false end
+  if moves ~= floor(moves) or secs ~= floor(secs) then return false end
+  if moves < least or moves > S.MAX_MOVES then return false end
+  if secs < S.MIN_SECS or secs > S.MAX_BOARD_SECS then return false end
+  if secs < S.SECS_PER_MOVE * (moves - 52) then return false end
+  return true
+end
+
 local function hourNow()
   if GetGameTime then
     local ok, h = pcall(GetGameTime)
@@ -1064,6 +1090,17 @@ function TCF:SolWin(key)
   else
     local mode = S.MODES[key]
     out.xp = g.boost and 0 or mode.xp
+    -- (1.9.3) the realm board's fastest win (timed like Quick Paws: the clock or the seconds since the first move,
+    -- whichever is longer) and clean win streak: never a game a test boost touched or that didn't replay
+    local bb = s.bests
+    local fair = not g.boost and not g.void
+    if fair and S.ModeBoardOK(mode.draw, fast, moves) and fast >= S.SECS_PER_MOVE * hand then
+      local r = bb[key]
+      if not r or fast < r.s or (fast == r.s and moves < r.m) then bb[key] = { s = fast, m = moves }; out.best = true end
+    end
+    if key ~= "easy" then
+      if fair then bb.runNow = min(S.MAX_RUN, bb.runNow + 1); bb.run = max(bb.run, bb.runNow) else bb.runNow = 0 end
+    end
     if key == "easy" then c.easyWins = c.easyWins + 1
     else
       c.gameWins = c.gameWins + 1
@@ -1212,6 +1249,23 @@ function TCF:SolLeaderStats()
   return s.level, s.cnt.gameWins, D, secs, moves, levelHere, dailyHere
 end
 
+-- (1.9.3) field 10: the fastest fair win of Easy, Classic and Hard (seconds and moves each, 0 and 0 without one) and
+-- the best clean win streak of Classic and Hard: { eS, eM, cS, cM, hS, hM, run }, or nil when there is none yet
+function TCF:SolBests()
+  local s = self:SolData()
+  local bb = s.bests
+  local out, any = {}, false
+  for i, k in ipairs(S.MODE_ORDER) do
+    local r = bb[k]
+    local ok = r and S.ModeBoardOK(S.MODES[k].draw, r.s, r.m)
+    out[i * 2 - 1], out[i * 2] = ok and r.s or 0, ok and r.m or 0
+    if ok then any = true end
+  end
+  out[7] = min(bb.run, s.cnt.gameWins, S.MAX_RUN)
+  if out[7] > 0 then any = true end
+  return any and out or nil
+end
+
 ---------------------------------------------------------------- achievements (TCF.ACHIEVEMENTS, account-wide)
 S.ACHIEVEMENTS = {
   { id = "sol_win", name = "Patience Pays", stat = "sol:wins", goal = 1, coins = 25, icon = "INV_Misc_Ticket_Tarot_Portal", desc = "Win a game of Solitaire." },
@@ -1272,6 +1326,32 @@ if TCF.RegisterTestBoost then
     for _, b in ipairs(TCF.SOL_BACKS) do s.backs[b.key] = s.backs[b.key] or time() end
     for _, f in ipairs(TCF.SOL_FELTS) do s.felts[f.key] = s.felts[f.key] or time() end
   end, { all = true })
+  -- (1.9.3) sample players on the Solitaire view's realm boards: kept for this session only, never saved, never sent
+  -- or passed on (Leaderboard.lua TCF.LeaderboardSolFakes). Again: they go.
+  R("Solitaire", "solboard", "Solitaire: sample players on the realm boards (again to clear)", function(self)
+    if not TCF.LeaderboardSolFakes then return false end
+    if TCF.LeaderboardSolFakes() then TCF.LeaderboardSolFakes(false)
+    else
+      local names = { "Whiskerton", "Mittensa", "Pawsley", "Tabbytha", "Purrcival", "Felixia", "Gingersnap", "Mouser",
+        "Clawdia", "Sootfoot", "Nibbles", "Marmalade", "Biscuit", "Pumpkinpaw", "Shadowtail", "Velvetine", "Ziggu Trip",
+        "Bramblepaw", "Cinderwhisk", "Duskmane", "Embercat", "Frostwhisker", "Goldtail", "Hazelnook" }
+      local realm = TCF.LeaderboardRealm and TCF.LeaderboardRealm() or "Forever"
+      if not realm or realm == "" then realm = "Forever" end
+      local D = S.Day()
+      local list = {}
+      for i, n in ipairs(names) do
+        local f = { n = n .. "-" .. realm:gsub("[%s%-]", ""), c = TCF.LB_CLASSES[(i - 1) % #TCF.LB_CLASSES + 1] }
+        f.level = 4 + (i * 7) % 37
+        f.wins = 20 + (i * 53) % 900
+        if i % 3 ~= 0 then f.daily = { s = 96 + (i * 37) % 420, m = 84 + (i * 11) % 90, D = D } end
+        f.bests = { 70 + (i * 29) % 230, 80 + (i * 7) % 40, 150 + (i * 41) % 520, 90 + (i * 13) % 80,
+          i % 4 == 0 and 0 or 210 + (i * 67) % 700, i % 4 == 0 and 0 or 70 + (i * 5) % 90, (i * 5) % 17 }
+        list[i] = f
+      end
+      TCF.LeaderboardSolFakes(list)
+    end
+    if TCF.solView and TCF.solView.collOpen then pcall(TCF.solView.RefreshCollection, TCF.solView) end
+  end)
   R("Solitaire", "solstreak", "Solitaire: a Daily Deal streak of 6 days", function(self)
     local d = self:SolData().daily
     local today = S.Day()
