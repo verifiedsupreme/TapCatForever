@@ -3,7 +3,8 @@
 --     with a Cat family button and an x that puts it away until tomorrow (the account's). It shows and hides
 --     itself. One line adds it to a game's view:
 --         TCF.UI.InviteBanner(view):SetPoint("TOP", view, "TOP", 0, -4)
---     (the Casino's Death roll and Rock paper scissors are the first: UI_DeathRoll.lua). holder.onSync(shown) is
+--     (the Casino's Party Games strip shows it once for Death roll and Rock paper scissors, UI_Casino.lua
+--     cv.bannerSlot; Party expeditions has one too, UI_PartyExpeditions.lua). holder.onSync(shown) is
 --     called when it comes or goes, so a view can move what sits under it.
 --   * TCF.UI.CatFamilyView(page, win): the Cat family view, over the Leaderboard tab's page (UI_Leaderboard.lua,
 --     its Cat family button), opened from anywhere with TCF:ShowCatFamily(). Who invited you (a box to type the

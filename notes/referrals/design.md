@@ -166,5 +166,5 @@ Cat family: invite your friends. Have a friend install TapCat, open Cat family a
 once. You both get TapCoins, you get 10% more cat XP while you play together, and every invite adds a little to
 your own TapCoins from tapping (up to 10%). See everyone you invited, and who invited you, on the Leaderboard tab.
 
-Leaderboard: (1.9.3, from fix/sol-ranks, which this branch's own no-expiry change gave way to in the merge) players no
-longer drop off after 30 days. Up to 3,000 players are kept, however long ago they played.
+(The leaderboard's own line, players kept with no 30-day limit and up to 3,000 a realm, is fix/sol-ranks' and is in
+notes/1.9.3/leaderboard.md. This branch's own no-expiry change, with a cap of 1,000, was left out when 1.9.3 was merged.)

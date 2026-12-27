@@ -78,6 +78,10 @@ Casual player (`--casual`):
 TCF:WorkshopClick changed; A was run for the heavy clicker only. The 1.9.2 and faster-tools heavy runs match the
 shears review's own runs sale for sale.)
 
+Renown only moves at a sale, so the "Renown on day 30" row is lumpy and says little about pace: Proposal A's last
+sale was on day 21 (32,446 to 65,673) and the faster tools' on day 30 (47,166 to 94,360), so A shows less on day 30
+although it reaches every amount above sooner. Read the pace from the rows above it.
+
 What it shows:
 
 - The heavy clicker catches every glint, so its combo sits at 8 or more for nearly all of its 3 hours and every
@@ -97,7 +101,9 @@ clicks about 77% of its Trade Gold. B (5% a glint, up to 1.4 times) measured 1.2
 to 1.1 times for the casual player. Both stay under 1.6x through 50,000 Renown, though the lead grows slowly with
 the tool levels a long run reaches. In code: two constants (for example TCF.GLINT_GATHER_STEP 0.03 and
 TCF.GLINT_GATHER_MAX 1.24) used by TCF:GlintGatherMult and TCF:WorkshopClick, TCF.GlintComboMult left for rare
-finds, and the texts and test_glint_speed.py, test_renown_once.py expectations updated to match.
+finds, and the texts and test_glint_speed.py, test_renown_once.py expectations updated to match. Watch the guild box's
+line in UI_Professions.lua ("up to %d times as much"): it prints the cap with %d, so a cap of 1.24 would read "1
+times"; it needs the step and cap from the new constants and a wording like "up to 24% more".
 
 ## Open items
 
