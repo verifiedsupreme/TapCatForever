@@ -16,7 +16,8 @@
 #   - (1.9.3) Party Games: the invite banner's strip between the header lines and the arena, the arena inside the
 #     page; the Casino / Party Games switch on the sign (full) or beside it (compact), each name inside its button
 #   - (1.9.2) Solitaire's two header lines fit the same 534 px (whole at everyday numbers, shorter at the
-#     biggest), and the game buttons (1.9.3: each section's) keep their names inside them and end before the bar
+#     biggest), and the game buttons (1.9.3: each section's, three each with Chess in Party Games) keep their names
+#     inside them and end before the bar
 # Placements come from tools/tests/test_cat_clip.py's recorder (GEOM): the mock frames don't keep them.
 import os, sys
 
@@ -282,9 +283,9 @@ def check(seed, load_addon):
           local f1, f2 = T:SolHeader(1)
           if layout == "full" then _sol[cs[1]] = { cv.limits.text, cv.stats.text, f1, f2 } end
         end
-        -- (1.9.3) the game buttons of each section (Casino: three, Party Games: two), each name inside its button,
-        -- side by side, before the bar starts
-        for _, list in ipairs({ { "slots", "blackjack", "solitaire" }, { "deathroll", "rps" } }) do
+        -- (1.9.3) the game buttons of each section (Casino: three, Party Games: three with Chess), each name inside
+        -- its button, side by side, before the bar starts
+        for _, list in ipairs({ { "slots", "blackjack", "solitaire" }, { "deathroll", "rps", "chess" } }) do
         local prev
         for _, k in ipairs(list) do
           local btn = cv.viewBtns[k]

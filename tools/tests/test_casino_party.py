@@ -1,5 +1,5 @@
 # (1.9.3) The Casino tab has two sections, picked by a switch on its sign: Casino (Slots, Blackjack, Solitaire)
-# and Party Games (Death roll, Rock paper scissors). Checked here:
+# and Party Games (Death roll, Rock paper scissors, Chess). Checked here:
 #   - the switch: each section shows only its own game buttons, the section shown is lit, the game shown is lit
 #   - rock paper scissors has its own button: it opens the shared arena on that game (and Death roll on the death
 #     roll); the header's stats line follows the game on screen
@@ -14,6 +14,10 @@
 #   - shortcuts land on the right game: Solitaire's own opener, the death roll's opener (an accepted challenge),
 #     SetView("rps"), SetView("party") and SetView("casino")
 #   - the in-arena game switch stays hidden, and the new texts are plain (no exclamation marks or em dashes)
+#   - chess (the merge of feat/chess): Party Games' third button opens the chess view under the banner strip
+#     (the arena hidden), Party Games comes back on it, the arena's buttons leave it, it can be picked while a death
+#     roll runs, TCF:OpenChess() and /tcf chess open Party Games on it, a save on chess (db.casino.view, or a
+#     db.casino.casinoGame of "chess") opens Party Games on it, and its box fits under the strip in both window sizes
 import os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -144,7 +148,7 @@ def check(seed, load_addon):
     ex("_click(cv.sectionBtns.party)")
     s = ev("_state()")
     ck(s.section == "party" and s.view == "deathroll" and s.game == "deathroll", "Party Games opens the arena on the death roll: %s %s %s" % (s.section, s.view, s.game))
-    ck(s.shown == "deathroll,rps", "Party Games shows its two games only: %s" % s.shown)
+    ck(s.shown == "chess,deathroll,rps", "Party Games shows its three games only: %s" % s.shown)
     ck(s.lit == "deathroll" and s.secLit == "party", "Death roll and the Party Games switch are lit: %s / %s" % (s.lit, s.secLit))
     ck(s.banner, "the banner strip shows in Party Games")
     ck(ev("cv.deathroll:IsShown()") and not ev("cv.slotsBox:IsShown()"), "the arena shows, the slots don't")
@@ -283,6 +287,71 @@ def check(seed, load_addon):
     ex("_open(); cv:SetView('party'); _click(cv.viewBtns.rps)")
     ck(ev("T.DR.ViewGame()") == "rps" and ev("cv.banner") is None, "a banner that fails breaks nothing")
 
+    # ---------------------------------------------------------------- chess, Party Games' third game
+    lua = fresh()
+    ex, ev = lua.execute, lua.eval
+    ex("_open(); _click(cv.sectionBtns.party); _click(cv.viewBtns.chess); for i = 1, 3 do _update(0.1) end")
+    s = ev("_state()")
+    ck(s.section == "party" and s.view == "chess" and s.lit == "chess" and s.secLit == "party" and s.banner,
+       "the Chess button opens chess in Party Games, lit, under the banner strip: %s %s %s %s %s" % (s.section, s.view, s.lit, s.secLit, s.banner))
+    ck(s.shown == "chess,deathroll,rps", "Party Games' three buttons stay: %s" % s.shown)
+    ck(ev("cv.chessBox:IsShown()") and not ev("cv.deathroll:IsShown()") and ev("T.chessView.root:IsVisible()"), "the chess view shows, the arena doesn't")
+    ck(s.stats.startswith("Against players:") and ev("cv.limits.text").startswith("Chess rating"), "the two lines are the ratings: %r" % ev("cv.limits.text"))
+    ck(ev("T.db.casino.view") == "chess" and ev("T.db.casino.partyGame") == "chess", "the save has chess open")
+    ex("_click(cv.sectionBtns.casino)")
+    ck(ev("cv.view") == "slots" and not ev("cv.bannerSlot:IsShown()"), "the Casino section: Slots, no strip")
+    ex("_click(cv.sectionBtns.party)")
+    ck(ev("cv.view") == "chess" and ev("_state()").lit == "chess", "Party Games comes back on chess")
+    ex("_click(cv.viewBtns.rps)")
+    s = ev("_state()")
+    ck(s.view == "deathroll" and s.game == "rps" and s.lit == "rps" and not ev("cv.chessBox:IsShown()"), "Rock paper scissors leaves chess for the arena: %s %s" % (s.view, s.lit))
+    ex("_click(cv.sectionBtns.casino); _click(cv.sectionBtns.party)")
+    ck(ev("cv.view") == "deathroll" and ev("_state()").lit == "rps", "and Party Games then comes back on the arena")
+    # a death roll being played: chess can still be picked, and the arena keeps the game
+    ex("""
+      cv:OpenGame("deathroll"); for i = 1, 3 do _update(0.25) end
+      _ok = T:DeathRollSoloStart(100, 100)
+      for i = 1, 3 do _update(0.25) end
+      cv:Refresh(true)
+    """)
+    ck(ev("_ok") and ev("cv.viewBtns.chess._on") is not False, "chess can be picked while a death roll runs")
+    ex("_click(cv.viewBtns.chess)")
+    ck(ev("cv.view") == "chess" and ev("select(2, T:DeathRollSolo())"), "chess opens, the death roll waits")
+    ex("_click(cv.viewBtns.deathroll)")
+    ck(ev("cv.view") == "deathroll" and ev("T.DR.ViewGame()") == "deathroll", "back to the death roll being played")
+    # the openers
+    ex("_click(cv.sectionBtns.casino); T.window:Hide(); T:OpenChess()")
+    s = ev("_state()")
+    ck(ev("T.window:IsShown()") and s.section == "party" and s.view == "chess" and s.lit == "chess" and s.banner, "TCF:OpenChess() opens Party Games on chess: %s %s" % (s.section, s.view))
+    ex("cv:SetView('slots'); SlashCmdList.TAPCATFOREVER('chess')")
+    ck(ev("cv.view") == "chess" and ev("cv:Section()") == "party", "/tcf chess opens Party Games on chess")
+    ck("Play the computer" in ev("_tip(cv.viewBtns.chess)") and "chess" in ev("_tip(cv.sectionBtns.party)"), "the tooltips name chess")
+    # the box under the strip, in both window sizes: the strip ends at 54, the box starts at 56 and ends inside the page
+    for compact in (False, True):
+        ex("T.window:Hide(); _open(%s, %s); cv:SetView('chess'); for i = 1, 3 do _update(0.1) end" % (("true", "true") if compact else ("nil", "nil")))
+        tag = "compact" if compact else "full"
+        want = 656 if compact else 432
+        ck(ev("T.chessView.room") == want, "%s: the chess box is %d high: %r" % (tag, want, ev("T.chessView.room")))
+        ck(ev("T.chessView.mode") == tag, "%s: the chess view's layout: %s" % (tag, ev("T.chessView.mode")))
+        fit = ev("T.chessView.fit")
+        H = 680 if compact else 456
+        ck(abs(fit * H - want) < 0.01, "%s: the chess view is drawn to fit the box (%.3f)" % (tag, fit))
+        ck(ev("cv:Height()") == (778 if compact else 554), "%s: the page's height %s" % (tag, ev("cv:Height()")))
+        ck(32 + 22 + 2 + want <= ev("cv:Height()") - 60, "%s: the box ends inside the page" % tag)
+    ex("T.db.ui.winCompact = nil; T.db.ui.compactMenu = nil; T.window:ApplyLayout()")
+    # saves on chess
+    for tag, pre in (("chess open", "T.db.casino.view = 'chess'; T.db.casino.casinoGame = nil"),
+                     ("a Casino game of chess", "T.db.casino.view = 'slots'; T.db.casino.casinoGame = 'chess'")):
+        lua = fresh("T:CasinoData(); " + pre)
+        ex, ev = lua.execute, lua.eval
+        ex("_open()")
+        s = ev("_state()")
+        ck(s.section == "party" and s.view == "chess" and s.lit == "chess" and s.banner, "a save with %s opens Party Games on chess: %s %s %s" % (tag, s.section, s.view, s.lit))
+        ex("_click(cv.sectionBtns.casino)")
+        ck(ev("cv.view") == "slots" and ev("T.db.casino.casinoGame") == "slots", "a save with %s: the Casino section on Slots: %s" % (tag, ev("cv.view")))
+        ex("_click(cv.sectionBtns.party)")
+        ck(ev("cv.view") == "chess", "a save with %s: Party Games comes back on chess" % tag)
+
     # ---------------------------------------------------------------- challenges from another player
     _invites(seed, load_addon, ck)
 
@@ -296,12 +365,12 @@ def check(seed, load_addon):
       for _, g in ipairs({ "deathroll", "rps" }) do o[#o + 1] = T.DR.ShowGameWhy and tostring(T.DR.ShowGameWhy(g)) or "" end
       return table.concat(o, "\\n")
     end)()""")
-    ck("Party Games" in texts and "Rock paper scissors" in texts and "Death roll" in texts, "the labels: %r" % texts)
+    ck("Party Games" in texts and "Rock paper scissors" in texts and "Death roll" in texts and "Chess" in texts, "the labels: %r" % texts)
     ck("!" not in texts and "\u2014" not in texts, "plain texts: %r" % texts)
 
     assert not fails, "casino party games: " + "; ".join(fails)
     print("casino party games section (the Casino / Party Games switch, each section's game buttons, the Rock paper scissors button, "
-          "each section's last game, old saves, a game being played, the invite banner's strip, compact and its menu, shortcuts): all checks passed")
+          "each section's last game, old saves, a game being played, the invite banner's strip, compact and its menu, shortcuts, chess): all checks passed")
 
 
 if __name__ == "__main__":

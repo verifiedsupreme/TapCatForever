@@ -1,9 +1,10 @@
 -- TapCatForever: the Casino tab. The money and the rules are in Casino.lua; this file draws them.
 --   The page covers the whole window under the tabs (the profile column too), with a sign where
 --   the profile cat sits. (1.9.3) Two sections, picked by a switch on the sign: Casino (Slots, Blackjack and
---   Solitaire) and Party Games (Death roll and Rock paper scissors). Both party games play in one arena
---   (DeathRoll.lua and UI_DeathRoll.lua fill it through TCF.UI.CasinoDeathRoll(container, win); rock paper
---   scissors is RPS.lua and UI_RPS.lua): its view is "deathroll", and the arena shows the game picked.
+--   Solitaire) and Party Games (Death roll, Rock paper scissors and Chess). Both party dice-and-hands games play in
+--   one arena (DeathRoll.lua and UI_DeathRoll.lua fill it through TCF.UI.CasinoDeathRoll(container, win); rock paper
+--   scissors is RPS.lua and UI_RPS.lua): its view is "deathroll", and the arena shows the game picked. Chess has its
+--   own view, "chess" (UI_Chess.lua, TCF.UI.ChessView; the games are ChessPlay.lua).
 --   Slots: a cartoon cat slot machine; the reels scroll, slow down and stop left to right, the
 --   lever pulls, the bulbs chase, and a win glows on the line and bursts coins (a big win does a
 --   bigger show, inside the window only). Blackjack: cards slide from the shoe, the hole card flips.
@@ -1103,7 +1104,7 @@ TCF.UI.Builders.casino = function(page, win)
   end)
   U.Tip(secBtns.party, function(tt)
     tt:AddLine("Party Games", 1, 0.82, 0)
-    tt:AddLine("Death roll and rock paper scissors, against the house cat or a friend in your party or raid.", 1, 1, 1, true)
+    tt:AddLine("Death roll and rock paper scissors, against the house cat or a friend in your party or raid, and chess, against the computer or another player.", 1, 1, 1, true)
   end)
   local signBulbs = {}
   for i = 0, 9 do
@@ -1115,18 +1116,22 @@ TCF.UI.Builders.casino = function(page, win)
   cv.view = c.view or "slots"
   -- the game buttons, the limits and the stats. (1.9.3) Each section has its own game buttons, spread over the
   -- room the four had (x 9 to 338, 3 apart), so the two lines keep their 534 px from x 346. Rock paper scissors
-  -- has its own button: it opens the arena on that game (cv:OpenGame).
+  -- has its own button: it opens the arena on that game (cv:OpenGame). Party Games' three buttons are as wide as
+  -- their names need (Death roll, Rock paper scissors, Chess); the Casino's three share the room evenly.
   local SECTION_GAMES = {
     casino = { { "slots", "Slots" }, { "blackjack", "Blackjack" }, { "solitaire", "Solitaire" } },
-    party = { { "deathroll", "Death roll" }, { "rps", "Rock paper scissors" } },
+    party = { { "deathroll", "Death roll", 98 }, { "rps", "Rock paper scissors", 152 }, { "chess", "Chess", 73 } },
   }
   local ROW_X, ROW_W, ROW_GAP = 9, 329, 3
   local vbtns = {}
   for sec, list in pairs(SECTION_GAMES) do
-    local w = floor((ROW_W - (#list - 1) * ROW_GAP) / #list)
-    for i, v in ipairs(list) do
+    local even = floor((ROW_W - (#list - 1) * ROW_GAP) / #list)
+    local x = ROW_X
+    for _, v in ipairs(list) do
+      local w = v[3] or even
       local b = U.Button(cv, v[2], w, 24, function() cv:OpenGame(v[1]); TCF:PlaySound("click") end)
-      b:SetPoint("TOPLEFT", ROW_X + (i - 1) * (w + ROW_GAP), -5)
+      b:SetPoint("TOPLEFT", x, -5)
+      x = x + w + ROW_GAP
       b.section = sec
       vbtns[v[1]] = b
     end
@@ -1144,6 +1149,10 @@ TCF.UI.Builders.casino = function(page, win)
     local why = not vbtns.rps:IsEnabled() and TCF.DR and TCF.DR.ShowGameWhy and TCF.DR.ShowGameWhy("rps")
     if why then tt:AddLine(why, 1, 0.5, 0.5, true) end
   end)
+  U.Tip(vbtns.chess, function(tt)
+    tt:AddLine("Chess", 1, 0.82, 0)
+    tt:AddLine("Play the computer at eight levels, or challenge a friend in your group or anyone by name.", 1, 1, 1, true)
+  end)
   -- (1.9.2) two lines of 534 px that never wrap (a wrapped line ran on under the game): the bets and how much
   -- lucky play is left, then the game's numbers. Each shows a shorter text when its longer one doesn't fit.
   local BAR_W = 534
@@ -1153,6 +1162,12 @@ TCF.UI.Builders.casino = function(page, win)
   cv.limits, cv.stats, cv.barW = limits, stats, BAR_W
   local statsHit = CreateFrame("Frame", nil, cv); statsHit:SetSize(534, 28); statsHit:SetPoint("TOPLEFT", 346, -3); statsHit:EnableMouse(true)
   U.Tip(statsHit, function(tt)
+    if cv.view == "chess" then
+      tt:AddLine("Chess", 1, 0.82, 0)
+      tt:AddLine("Chess is a game of skill, not a bet: nothing is staked. Rated games change your ratings.", 0.8, 0.8, 0.8, true)
+      tt:AddLine("A rating with a ? is new: it settles after 20 games.", 0.7, 0.7, 0.7, true)
+      return
+    end
     if cv.view == "solitaire" then
       -- (Solitaire isn't a bet: its own numbers)
       local l1, l2 = TCF:SolHeader()
@@ -1194,7 +1209,10 @@ TCF.UI.Builders.casino = function(page, win)
   end
   local slotsBox, bjBox, solBox = Area(), Area(), Area()
   local drBox = Area(32 + BANNER_H + BANNER_GAP, CH - BANNER_H - BANNER_GAP)
-  cv.slotsBox, cv.bjBox, cv.deathroll, cv.solBox = slotsBox, bjBox, drBox, solBox
+  -- (chess) under the strip too: 432 high (full) or 656 (compact), the chess view drawn to fit (V:SetLayout's room)
+  local chessBox = Area(32 + BANNER_H + BANNER_GAP, CH - BANNER_H - BANNER_GAP)
+  local CHESS_DROP = BANNER_H + BANNER_GAP
+  cv.slotsBox, cv.bjBox, cv.deathroll, cv.solBox, cv.chessBox = slotsBox, bjBox, drBox, solBox, chessBox
   cv.slots = SlotsView(slotsBox, cv)
   cv.bj = BlackjackView(bjBox, cv)
   -- the Death roll view (DeathRoll.lua / UI_DeathRoll.lua)
@@ -1218,11 +1236,21 @@ TCF.UI.Builders.casino = function(page, win)
       local err = U.Text(solBox, "GameFontRedSmall", "The Solitaire table could not be set up: " .. tostring(fn)); err:SetPoint("CENTER"); err:SetWidth(700)
     end
   end
-  -- the Casino's height: 554 with its sign, or (compact) 778 for Solitaire, which uses the room the compact page
-  -- has under the other games (UI_Window.lua places it)
+  -- (1.10.0) chess (ChessPlay.lua / UI_Chess.lua): the whole view is TCF.UI.ChessView, Party Games' third game
+  if TCF.UI.ChessView then
+    local ok, view = pcall(TCF.UI.ChessView, chessBox)
+    if ok then cv.chess = view
+    else
+      local err = U.Text(chessBox, "GameFontRedSmall", "The chess board could not be set up: " .. tostring(view)); err:SetPoint("CENTER"); err:SetWidth(700)
+    end
+  end
+  -- the games that use the compact page's whole height (Solitaire and chess)
+  local TALL = { solitaire = true, chess = true }
+  -- the Casino's height: 554 with its sign, or (compact) 778 for Solitaire and chess, which use the room the compact
+  -- page has under the other games (UI_Window.lua places it)
   function cv:Height(mode)
     mode = mode or self.placedMode
-    return (mode == "compact" and self.view == "solitaire") and 778 or 554
+    return (mode == "compact" and TALL[self.view]) and 778 or 554
   end
   function cv:OnPlaced(mode)
     self.placedMode = mode
@@ -1230,39 +1258,51 @@ TCF.UI.Builders.casino = function(page, win)
     self:SetHeight(self:Height(mode) - 60)
     solBox:SetHeight((mode == "compact" and self.view == "solitaire") and TCF.SOL_BOX_H.compact or CH)
     if self.sol and self.sol.SetLayout and self.sol.mode ~= (mode == "compact" and "compact" or "full") then self.sol:SetLayout(mode) end
+    -- (chess) under the Party Games strip: the box is CHESS_DROP shorter than the chess layout, which fits itself to it
+    local chessH = ((mode == "compact" and self.view == "chess") and TCF.CHESS_BOX_H.compact or CH) - CHESS_DROP
+    chessBox:SetHeight(chessH)
+    local cm = mode == "compact" and self.view == "chess" and "compact" or "full"
+    if self.chess and (self.chess.mode ~= cm or self.chess.room ~= chessH) then self.chess:SetLayout(cm, chessH) end
   end
 
-  local boxes = { slots = slotsBox, blackjack = bjBox, deathroll = drBox, solitaire = solBox }
-  -- (1.9.3) the section a view is in: the arena ("deathroll") is Party Games, the rest the Casino
-  local function sectionOf(v) return v == "deathroll" and "party" or "casino" end
+  local boxes = { slots = slotsBox, blackjack = bjBox, deathroll = drBox, solitaire = solBox, chess = chessBox }
+  -- (1.9.3) the section a view is in: the arena ("deathroll") and chess are Party Games, the rest the Casino
+  local function sectionOf(v) return (v == "deathroll" or v == "chess") and "party" or "casino" end
   function cv:Section() return sectionOf(self.view) end
+  -- (chess) a save whose Casino game says chess (chess was the Casino's fifth game while it was being made) opens
+  -- Party Games on chess
+  if c.casinoGame == "chess" then c.casinoGame, c.partyGame, c.view = nil, "chess", "chess"; cv.view = "chess" end
   -- the Casino section's last game (an old save without one: its last view, if that was a Casino game)
   local function casinoGame()
     local g = c.casinoGame
     if boxes[g] and sectionOf(g) == "casino" then return g end
     return (boxes[c.view] and sectionOf(c.view) == "casino") and c.view or "slots"
   end
+  -- Party Games' last game: the arena or chess
+  local function partyGame()
+    return (c.partyGame == "chess" and boxes.chess) and "chess" or "deathroll"
+  end
   -- the game buttons, the switch and the banner's strip as the view on screen has them: the section's own game
-  -- buttons, its game lit (in Party Games the game the arena shows); a party game the arena can't show now (the
-  -- other one is being played) can't be picked
+  -- buttons, its game lit (in Party Games the game the arena shows, or chess); a party game the arena can't show
+  -- now (the other one is being played) can't be picked (chess always can)
   local function syncButtons()
     local sec = sectionOf(cv.view)
     local lit = cv.view
     local DR = TCF.DR
-    if sec == "party" then lit = DR and DR.ViewGame and DR.ViewGame() or "deathroll" end
+    if cv.view == "deathroll" then lit = DR and DR.ViewGame and DR.ViewGame() or "deathroll" end
     for k, b in pairs(vbtns) do
       local mine = b.section == sec
       if (b:IsShown() and true or false) ~= mine then b:SetShown(mine) end
       if k == lit then b:LockHighlight() else b:UnlockHighlight() end
-      if b.section == "party" then b:SetEnabled(not (DR and DR.CanShowGame) or DR.CanShowGame(k)) end
+      if b.section == "party" and k ~= "chess" then b:SetEnabled(not (DR and DR.CanShowGame) or DR.CanShowGame(k)) end
     end
     for k, b in pairs(secBtns) do if k == sec then b:LockHighlight() else b:UnlockHighlight() end end
     if (bannerSlot:IsShown() and true or false) ~= (sec == "party") then bannerSlot:SetShown(sec == "party") end
   end
   cv.SyncButtons = syncButtons
-  -- a section: its last game (Party Games: the arena, on the game it showed last)
+  -- a section: its last game (Party Games: chess, or the arena on the game it showed last)
   function cv:SetSection(sec)
-    if sec == "party" then self:SetView("deathroll") else self:SetView(casinoGame()) end
+    if sec == "party" then self:SetView(partyGame()) else self:SetView(casinoGame()) end
   end
   -- a game button: a Casino game, or a party game (the arena, on that game: refused while the other one is
   -- being played, as the arena's own switch was)
@@ -1290,9 +1330,10 @@ TCF.UI.Builders.casino = function(page, win)
     end
     self.view = v
     TCF:CasinoData().view = v
-    if sectionOf(v) == "casino" then TCF:CasinoData().casinoGame = v end
+    if sectionOf(v) == "casino" then TCF:CasinoData().casinoGame = v else TCF:CasinoData().partyGame = v end
     -- (compact) Solitaire is taller: the Casino is placed again when it comes or goes
-    if (was == "solitaire") ~= (v == "solitaire") and self.placedMode == "compact" and win.PlaceCasino then win:PlaceCasino() end
+    if (TALL[was] or false) ~= (TALL[v] or false) and self.placedMode == "compact" and win.PlaceCasino then win:PlaceCasino()
+    elseif TALL[was] and TALL[v] and was ~= v and self.placedMode == "compact" then self:OnPlaced("compact") end
     for k, b in pairs(boxes) do b:SetShown(k == v) end
     syncButtons()
     -- (the compact menu button names the section: "Casino: Party Games")
@@ -1334,6 +1375,20 @@ TCF.UI.Builders.casino = function(page, win)
   end
   function cv:Refresh(light)
     syncButtons()
+    if self.view == "chess" then
+      -- (not a bet: the two lines are the ratings)
+      local CPl = TCF.ChessPlay
+      local c = TCF.ChessData and TCF:ChessData()
+      local N = TCF.Commas
+      if CPl and c then
+        fitText(limits, BAR_W, { string.format("Chess rating %s   Vs computer rating %s", CPl.RatingText(c.pvp.r, c.pvp.n), CPl.RatingText(c.cpu.r, c.cpu.n)) })
+        fitText(stats, BAR_W, {
+          string.format("Against players: won %s, lost %s, drawn %s   Against the computer: won %s, lost %s, drawn %s", N(c.pvp.w), N(c.pvp.l), N(c.pvp.d), N(c.cpu.w), N(c.cpu.l), N(c.cpu.d)),
+          string.format("Players: %s-%s-%s   Computer: %s-%s-%s", N(c.pvp.w), N(c.pvp.l), N(c.pvp.d), N(c.cpu.w), N(c.cpu.l), N(c.cpu.d)) })
+      end
+      if self.chess then self.chess:Refresh() end
+      return
+    end
     if self.view == "solitaire" then
       -- (not a bet: the two lines are Solitaire's, each the shorter one when the longer doesn't fit)
       local a1, a2 = TCF:SolHeader(1)
