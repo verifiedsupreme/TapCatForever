@@ -66,11 +66,19 @@ local function live(self, f)
   return self.db and not self.tradeQuiet and not (self.tradeClass and self.tradeClass ~= self.db.class) and f == self:MainProf()
 end
 
+-- (1.9.3) the glint combo's multiplier: 1 + 25% a point, at most 3 times (8 points). Rare finds use it, and
+-- since 1.9.3 so does what each click by hand gathers (gold and goods, TCF:WorkshopClick)
+TCF.GLINT_COMBO_STEP, TCF.GLINT_COMBO_MAX = 0.25, 3
+function TCF.GlintComboMult(combo) return min(TCF.GLINT_COMBO_MAX, 1 + TCF.GLINT_COMBO_STEP * max(0, combo or 0)) end
+function TCF:GlintGatherMult(f)
+  if f and f ~= self:MainProf() then return 1 end
+  return TCF.GlintComboMult(W(self).combo)
+end
 -- the chance a click by hand on spot i finds something rare (combo and Keen Eye count)
 function TCF:RareFindChance(f, i)
   if #TCF.RareFindsAt(f, i) == 0 then return 0 end
   local ws = W(self)
-  local combo = min(3, 1 + 0.25 * (ws.combo or 0))
+  local combo = TCF.GlintComboMult(ws.combo)
   return TCF.RARE_FIND_CHANCE * combo * (1 + 0.2 * perk(self, "keeneye"))
 end
 
@@ -252,6 +260,8 @@ function TCF:WorkshopClick(f, i, gold, got)
     self:PlaySound("loot")
   end
   if event and event.kind == "rich" and event.i == i and t < event.ends then mult = mult * TCF.RICH_MULT end
+  -- (1.9.3) the glint combo multiplies what every click by hand gathers too (the glint just hit counts)
+  mult = mult * TCF.GlintComboMult(ws.combo)
   local g2, m2 = 0, 0
   if mult > 1 then
     g2 = self:EarnGold(gold * (mult - 1))
