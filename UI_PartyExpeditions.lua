@@ -1,7 +1,7 @@
 -- TapCatForever: the Party view of the Expeditions page (the rules and messages are in
 -- PartyExpeditions.lua). From top to bottom: the party expedition slot (its players, a countdown and
 -- Claim), the invite you got or sent (Accept / Decline, or Start now / Call off), your cats for it,
--- the place, length and difficulty, what it needs and gives, and the Invite button.
+-- the place, length and difficulty, what it needs and gives, the Invite button, and (Cat family) the invite banner.
 local ADDON, TCF = ...
 local floor, max, min = math.floor, math.max, math.min
 
@@ -193,6 +193,15 @@ TCF.UI.BuildPartyExpeditions = function(page, win)
     tt:AddLine("Group members on an older TapCatForever can't join.", 0.7, 0.7, 0.7, true)
   end)
   local note = Text(page, "GameFontDisableSmall", nil, "LEFT"); note:SetPoint("LEFT", go, "RIGHT", 10, 0); note:SetWidth(360)
+  -- (Cat family, UI_Referrals.lua) the invite banner under the Invite button: shows and hides itself
+  -- (a banner that fails to build leaves the page as it was)
+  if TCF.UI.InviteBanner then
+    local ok, banner = pcall(TCF.UI.InviteBanner, page, 528)
+    if ok and type(banner) == "table" then
+      banner:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -446)
+      page.inviteBanner = banner
+    end
+  end
 
   local function chosenCats()
     local list = TCF:GroupExpDefaultCats()

@@ -130,6 +130,9 @@ function TCF:TitleCatalog()
   -- (1.9.2) the Casino's Solitaire (SolitaireBacks.lua): Solitaire levels and the Daily Deal
   g = group("solitaire", "Solitaire")
   for _, t in ipairs(TCF.SOL_TITLES or {}) do add(g, t.title, t.how) end
+  -- the Cat family (Referrals.lua): confirmed invites
+  g = group("family", "Cat family")
+  for _, t in ipairs(TCF.REF_TITLES or {}) do add(g, t.title, t.how) end
   -- the Hall of Renown, the Monument and the Commission Seal shop
   g = group("renown", "Hall of Renown")
   for _, m in ipairs(TCF.HALL_MILESTONES or {}) do

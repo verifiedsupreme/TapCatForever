@@ -589,6 +589,10 @@ local function tooltip(btn)
   if m.fake then tt:AddLine("Test party cat (test mode only)", 0.7, 0.7, 0.7) end
   tt:AddLine("Click to see this cat and its gear.", 0.6, 0.8, 1)
   tt:AddLine("Party bonus: your taps count 20% more with one friend who has TapCatForever, and 10% more for each friend after that, up to +50% with a full party.", 0.4, 1, 0.4, true)
+  -- (Cat family, Referrals.lua) more XP while grouped with family
+  if not m.fake and TCF.RefIsFamily and TCF.DevFullKey and TCF.RefIsFamily(TCF.DevFullKey(m.sender or m.name or "")) then
+    tt:AddLine(string.format("Cat family: +%d%% cat XP while you play together.", floor(TCF.REF.XP_BONUS * 100 + 0.5)), 1, 0.72, 0.3, true)
+  end
   tt:Show()
 end
 

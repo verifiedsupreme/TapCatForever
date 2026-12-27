@@ -4,6 +4,7 @@
 --   Heroic Cache) and a big Join button, which turns on the same option as the Settings checkbox.
 --   Joined: three sections (Total taps, Per class, Professions), your own row highlighted in each,
 --   last seen, the mouse wheel to scroll, the limits note, and a Leave button that asks first.
+--   Both: a Cat family button (top right) opens the Cat family view over the page (UI_Referrals.lua; win.lbFamily).
 local ADDON, TCF = ...
 local floor, max, min = math.floor, math.max, math.min
 
@@ -52,7 +53,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
   local shared = Para(intro, "What is shared", "Your character's name and realm, your cat's class and cat level, the level of each of your " ..
     "class cats, your total taps, achievements earned, Adventure zones cleared, Trade Gold earned, your best profession " ..
     "skills, your Monument tier, best Renown, Masterworks crafted, best guild rank, profession sets finished, the deepest row " ..
-    "in your mine, blocks dug in your mine, your Darkmoon Faire Collector Level, your Solitaire level, wins, Daily Deal time, fastest wins and best win streak, and the addon version. Nothing else.")
+    "in your mine, blocks dug in your mine, your Darkmoon Faire Collector Level, your Solitaire level, wins, Daily Deal time, fastest wins and best win streak, and the addon version. For the Cat family: who invited you, who you invited, and how many invites " ..
+    "they have. Nothing else.")
   local who = Para(shared, "Who sees it", "Only TapCatForever players on your realm who joined too. Your cat is shared with them when " ..
       "you are in a party, raid or guild together, through the addon (the same way party cats work): no internet, and " ..
       "nothing shows in your chat. They pass on the players they know, so the board grows as you group up. " ..
@@ -88,10 +90,22 @@ TCF.UI.Builders.leaderboard = function(page, win)
   page.board = board
   local function T(font, parent) return (parent or board):CreateFontString(nil, "OVERLAY", font) end
   page.title = Text(board, "GameFontNormalLarge", nil, "LEFT"); page.title:SetPoint("TOPLEFT", 16, -14)
-  page.count = Text(board, "GameFontDisableSmall", nil, "RIGHT"); page.count:SetPoint("TOPRIGHT", -96, -18)
+  page.count = Text(board, "GameFontDisableSmall", nil, "RIGHT"); page.count:SetPoint("TOPRIGHT", -188, -18)
   local leaveBtn = Button(board, "Leave", 70, 20, function() confirming = true; TCF:PlaySound("click"); page:Refresh() end)
   leaveBtn:SetPoint("TOPRIGHT", -16, -12)
   page.leaveBtn = leaveBtn
+  -- the Cat family (UI_Referrals.lua): invite friends, on the board and on the opt-in panel alike
+  local function FamilyButton(parent, anchor)
+    local b = Button(parent, "Cat family", 88, 20, function() win.lbFamily = true; TCF:PlaySound("click"); page:Refresh() end)
+    if anchor then b:SetPoint("RIGHT", anchor, "LEFT", -6, 0) else b:SetPoint("TOPRIGHT", -16, -12) end
+    Tip(b, function(tt)
+      tt:AddLine("Cat family", 1, 0.82, 0)
+      tt:AddLine("Invite your friends to TapCat and you both get a bonus. See who invited you and everyone you invited.", 1, 1, 1, true)
+    end)
+    return b
+  end
+  page.familyBtn = FamilyButton(board, leaveBtn)
+  page.familyBtnJoin = FamilyButton(join)
   Tip(leaveBtn, function(tt)
     tt:AddLine("Leave the leaderboard", 1, 0.82, 0)
     tt:AddLine("Stops sharing your cat's progress and asks other players to take you off their leaderboard. Asks first.", 1, 1, 1, true)
@@ -125,7 +139,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
   cNo:SetPoint("RIGHT", 0, 0)
   page.confirmYes, page.confirmNo = cYes, cNo
   -- leaving the tab (or closing the window) drops the question; it isn't waiting when you come back
-  page:HookScript("OnHide", function() confirming = false end)
+  page:HookScript("OnHide", function() confirming = false; win.lbFamily = nil end)
 
   -- the row under the sections: class icons, profession icons, or a hint
   local subLabel = Text(board, "GameFontNormal", nil, "LEFT")
@@ -201,8 +215,15 @@ TCF.UI.Builders.leaderboard = function(page, win)
   if page.empty.SetJustifyH then page.empty:SetJustifyH("CENTER") end
   page.note = T("GameFontDisableSmall"); page.note:SetPoint("BOTTOMLEFT", 16, 12); page.note:SetWidth(528); page.note:SetJustifyH("LEFT")
 
+  -- the Cat family view, over the page while win.lbFamily is set
+  if TCF.UI.CatFamilyView then
+    local ok, fv = pcall(TCF.UI.CatFamilyView, page, win)
+    if ok then page.family = fv end
+  end
+
   page:EnableMouseWheel(true)
   page:SetScript("OnMouseWheel", function(_, d)
+    if win.lbFamily and page.family then page.family:Scroll(d); return end
     if not TCF.LeaderboardOptedIn() then return end
     win.lbScroll = max(0, (win.lbScroll or 0) - d)
     page.keepList = true   -- (1.9.3) a full board is 3,000 players: scrolling moves the rows, it doesn't rank them again
@@ -282,6 +303,15 @@ TCF.UI.Builders.leaderboard = function(page, win)
     page.keepList = nil
     TCF.LeaderboardDirty(true)
     local on = TCF.LeaderboardOptedIn()
+    -- (Cat family) its own view over the page
+    local fam = win.lbFamily and page.family ~= nil
+    if page.family then page.family:SetShown(fam) end
+    if fam then
+      join:Hide(); board:Hide()
+      confirming = false
+      page.family:Refresh()
+      return
+    end
     join:SetShown(not on)
     board:SetShown(on)
     if not on then

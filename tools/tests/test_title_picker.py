@@ -62,12 +62,13 @@ def check(seed, load_addon):
           ck(not T.RETIRED_TITLES[e.title], "no retired title: " .. e.title)
         end
       end
-      ck(table.concat(keys, ",") == "level,faire,sets,guilds,fishing,solitaire,renown,monument,commissions", "the groups in order: " .. table.concat(keys, ","))
+      ck(table.concat(keys, ",") == "level,faire,sets,guilds,fishing,solitaire,family,renown,monument,commissions", "the groups in order: " .. table.concat(keys, ","))
       -- every title the game can give is there
       local want = {}
       for _, e in ipairs(T.TITLES) do want[#want + 1] = e[2] end
       for _, d in ipairs(F.DECKS) do want[#want + 1] = d.title; want[#want + 1] = F.GILDED_PREFIX .. d.title end
       want[#want + 1] = F.ALL_DECKS_TITLE; want[#want + 1] = F.CARNIVAL_TITLE
+      for _, t in ipairs(T.REF_TITLES) do want[#want + 1] = t.title end   -- (the Cat family, Referrals.lua)
       -- (Faire levels) the Eternal deck titles and the Collector Level titles; (fishing) Riggle's contest title
       for _, d in ipairs(F.DECKS) do want[#want + 1] = F.ETERNAL_PREFIX .. d.title end
       for _, t in ipairs(F.COLLECTOR_TITLES) do want[#want + 1] = t.title end

@@ -225,14 +225,19 @@ end
 -- Wipe saved progress and reload. scope "cats" (or the old "char"): the account's nine cats (gear,
 -- cosmetics, professions, levels, abilities, adventures and expeditions) for every character;
 -- TapCoins, quests and achievements are kept. scope "all": everything on the account (settings
--- and position are kept).
+-- and position are kept, and the Cat family: who invited you, your invites and the account id).
 function TCF:ResetProgress(scope)
   local sv = TapCatForeverDB
   if scope == "all" then
     local ui = rawget(sv, "ui")
+    -- (Cat family, Referrals.lua) who invited you, your invites and the account id stay: they are people, not
+    -- progress, and a reset must not make a new account for the Cat family (a second one-time bonus)
+    local old = rawget(sv, "ref")
+    local keep = type(old) == "table" and { acct = old.acct, up = old.up, down = old.down, own = old.own } or nil
+    local tree = rawget(sv, "catFamily")
     setmetatable(sv, nil)
     for k in pairs(sv) do sv[k] = nil end
-    sv.ui, sv.charsMigrated = ui, true
+    sv.ui, sv.charsMigrated, sv.ref, sv.catFamily = ui, true, keep, tree
   else
     rawset(sv, "cats", nil)
     local chars = rawget(sv, "chars")
@@ -857,7 +862,8 @@ function TCF:Tap(side, src)
   db.taps = db.taps + credit
   local cd = self:CD()
   if cd.level < TCF.MAX_LEVEL then
-    cd.xp = cd.xp + (self.FoodBuff and self:FoodBuff("xp") or 1) * mult * (self.PurrMult and self:PurrMult() or 1)
+    -- (Referrals.lua) +10% cat XP while grouped with your Cat family
+    cd.xp = cd.xp + (self.FoodBuff and self:FoodBuff("xp") or 1) * mult * (self.PurrMult and self:PurrMult() or 1) * (self.RefXPMult and self:RefXPMult() or 1)
     self:SettleXP()
   end
   local cap = TCF.TAP_COIN_CAP
@@ -868,7 +874,8 @@ function TCF:Tap(side, src)
   local nextSlot = paidHead % cap + 1   -- the oldest of the last `cap` paid taps
   if now - paid[nextSlot] >= 0.999 then   -- (a hair under 1: steady 10 a second all earn despite timer rounding)
     paidHead = nextSlot; paid[nextSlot] = now
-    db.coinFrac = db.coinFrac + COINS_PER_TAP * mult
+    -- (Referrals.lua) the Cat family bonus: a little more of your own TapCoins from tapping
+    db.coinFrac = db.coinFrac + COINS_PER_TAP * mult * (self.RefCoinMult and self:RefCoinMult() or 1)
     if db.coinFrac >= 1 then
       local whole = floor(db.coinFrac)
       db.coinFrac = db.coinFrac - whole

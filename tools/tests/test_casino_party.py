@@ -261,7 +261,9 @@ def check(seed, load_addon):
     lua = fresh("""
       _calls = {}
       TapCatForever.UI.InviteBanner = function(parent, width)
-        _calls[#_calls + 1] = parent; _width = width
+        _calls[#_calls + 1] = parent
+        -- (other pages have a banner of their own: Party expeditions, feat/referrals; only the Casino's is counted)
+        if parent == TapCatForever.casinoView.bannerSlot then _width = width end
         local f = CreateFrame("Frame", nil, parent); f.GetNumPoints = function() return 0 end
         f.SetAllPoints = function(s, p) s._fill = p end
         return f
@@ -269,7 +271,8 @@ def check(seed, load_addon):
     """)
     ex, ev = lua.execute, lua.eval
     ex("_open()")
-    ck(ev("#_calls") == 1 and ev("_calls[1] == cv.bannerSlot"), "TCF.UI.InviteBanner is called once with the strip")
+    ck(ev("(function() local n = 0; for _, p in ipairs(_calls) do if p == cv.bannerSlot then n = n + 1 end end; return n end)()") == 1,
+       "TCF.UI.InviteBanner is called once with the strip")
     ck(ev("_width") == 870, "and the strip's width (870): %r" % ev("_width"))
     ck(ev("cv.banner ~= nil and cv.banner._fill == cv.bannerSlot"), "a banner placed nowhere fills the strip")
     ck(not ev("cv.bannerSlot:IsShown()"), "the strip is hidden in the Casino section")

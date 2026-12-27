@@ -152,6 +152,7 @@ UI_FaireLevels.lua
 FaireTies.lua
 DevView.lua
 Leaderboard.lua
+Referrals.lua
 MineTrade.lua
 MineGilly.lua
 MineClimb.lua
@@ -197,6 +198,7 @@ UI_MineGoals.lua
 UI_MineClimb.lua
 UI_MineBag.lua
 UI_Leaderboard.lua
+UI_Referrals.lua
 UI_Casino.lua
 UI_Window.lua
 UI_Titles.lua

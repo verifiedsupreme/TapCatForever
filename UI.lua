@@ -634,6 +634,17 @@ function TCF:CreateHUD()
       tt:AddLine(string.format("Party bonus: your taps count +%d%%", floor((TCF:PartyTapMult() - 1) * 100 + 0.5)), 0.4, 1, 0.4)
       tt:AddLine(string.format(friends == 1 and "%d party member has TapCatForever" or "%d party members have TapCatForever", friends), 0.8, 0.8, 0.8)
     end
+    -- (Referrals.lua) the Cat family: more XP together, and the bonus on your own TapCoins
+    if TCF.RefXPMult and TCF:RefXPMult() > 1 then
+      tt:AddLine(string.format("Cat family: +%d%% cat XP while you play together", floor(TCF.REF.XP_BONUS * 100 + 0.5)), 1, 0.72, 0.3)
+    end
+    if TCF.RefCounts then
+      local c = TCF:RefCounts()
+      if c.bonus > 0 then
+        tt:AddLine(string.format("Cat family bonus: +%s TapCoins from tapping", TCF.RefPct and TCF.RefPct(c.bonus) or (floor(c.bonus * 1000 + 0.5) / 10 .. "%")), 1, 0.72, 0.3)
+        tt:AddLine(string.format("%d invites, %s of theirs, %s after that", c.d1, TCF.Commas(c.d2), TCF.Commas(c.d3)), 0.8, 0.8, 0.8)
+      end
+    end
     tt:AddLine(" ")
     tt:AddLine("Left-click: pet the cat", 0.8, 0.8, 0.8)
     tt:AddLine("Right-click: wardrobe, shop & settings", 0.8, 0.8, 0.8)
@@ -1802,7 +1813,7 @@ function TCF:CreateWindow()
       ConfirmReset("cats", "Reset all nine of your cats?\n\nYour cats are shared by all your characters, so this resets them for every character. Gear, cosmetics, professions, cat levels, abilities, adventures and expeditions go back to the start. TapCoins, quests and achievements are kept.\n\nLevel-up TapCoins and level chests are paid once per class for your account, so your cats get them again only above the highest level your account already reached with that class.\n\nYour UI will reload.")
     end, "Reset your cats", "Start all nine cats over, on every character. TapCoins, quests and achievements are kept. Level-up rewards come again only above the highest level your account reached with each class.")
     PageButton("|cffff5555Reset ALL progress|r", 398, gy, 146, function()
-      ConfirmReset("all", "Reset ALL TapCatForever progress on EVERY character?\n\nEverything goes back to level 1: TapCoins, gear, cosmetics, professions, renown, quests and achievements. Your settings are kept.\n\nThis cannot be undone. Your UI will reload.")
+      ConfirmReset("all", "Reset ALL TapCatForever progress on EVERY character?\n\nEverything goes back to level 1: TapCoins, gear, cosmetics, professions, renown, quests and achievements. Your settings and your Cat family are kept.\n\nThis cannot be undone. Your UI will reload.")
     end, "Reset ALL progress", "Start over on every character. Your settings are kept. This cannot be undone.")
 
     function win:RefreshSettings()

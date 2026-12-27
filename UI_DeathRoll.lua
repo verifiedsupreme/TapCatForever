@@ -12,6 +12,8 @@
 -- UI_RPS.lua adds that game's parts (paw signs, pick buttons, its texts) to the scene. (1.9.3) The
 -- Casino's Party Games section has a button for each game (DR.ShowGame picks it); the scene's own
 -- "Death roll / Rock paper scissors" switch under the top bar is kept, hidden, for its state.
+-- (Cat family) The invite banner (TCF.UI.InviteBanner, UI_Referrals.lua) is not in the scene: the Casino shows it
+-- once, in the Party Games strip above the arena (UI_Casino.lua, cv.bannerSlot).
 local ADDON, TCF = ...
 local floor, min, max, sin, cos, random, pi, abs = math.floor, math.min, math.max, math.sin, math.cos, math.random, math.pi, math.abs
 local ART = TCF.ART_PATH .. "casino\\"
