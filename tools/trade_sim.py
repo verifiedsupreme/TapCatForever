@@ -44,7 +44,7 @@
       (1.8.0) How fast Renown grows for one cat that plays the whole business: the hand tool clicked
       whenever it is ready on the spot that pays most per click (a glint or rich spot first, the
       stash when one turns up, never during a patrol), the next hand tool upgrade (TCF:ToolUpgrade:
-      all the levels up to the next one that adds something) bought whenever it costs at most a
+      one level since 1.9.3; 1.8.0 to 1.9.2 jumped to the next level that added something) bought whenever it costs at most a
       fifth of the Trade Gold in hand, upgrades, helpers and spots bought every 5 s, every Renown
       shop perk and Prosperity bought after each sale, and the business sold (checked every 5
       minutes) whenever the sale gives at least K times its Renown (default 1: it doubles). The

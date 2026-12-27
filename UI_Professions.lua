@@ -493,35 +493,27 @@ TCF.UI.Builders.professions = function(page, win)
     local fam, f = FAM(), FT()
     tt:AddLine("Upgrade your " .. f.toolNoun:lower(), 1, 0.82, 0)
     -- (1.8.0) a click pays at most TCF.PICK_MAX_SECONDS of a spot's output, however high the tool.
-    -- At the cap a level only shortens the click (until level 46) or adds a roll (every 15 levels), and the
-    -- upgrade goes straight to the next level that adds something (TCF:ToolUpgrade): say what it adds
-    -- and, when it buys several levels, that the ones in between add nothing by themselves
+    -- (1.9.3) every upgrade is one level, and every level makes clicks a little faster (TCF:ToolCooldown):
+    -- say what it adds, and the click speed now and after it, close enough to see the step
     local secs, maxSecs = TCF:ToolSeconds(fam), TCF.PICK_MAX_SECONDS
-    local lvl = TCF:ToolLevel(fam)
-    local to, cost = TCF:ToolUpgrade(fam)
+    local to = TCF:ToolUpgrade(fam)
     if TCF:ToolSeconds(fam, to) > secs then
-      tt:AddLine(string.format("%s -> Lv %d: each click is worth 15%% more of a %s's output, on every %s, up to %d seconds of its output (now %.1f seconds).",
-        TCF:ToolName(fam), to, f.spotNoun, f.spotNoun, maxSecs, secs), 1, 1, 1, true)
-    elseif to == lvl + 1 then
+      tt:AddLine(string.format("%s -> Lv %d: each click is worth 15%% more of a %s's output, on every %s, up to %d seconds of its output (now %.1f seconds). It also %s.",
+        TCF:ToolName(fam), to, f.spotNoun, f.spotNoun, maxSecs, secs, TCF:ToolUpgradeAdds(fam, true)), 1, 1, 1, true)
+    else
       tt:AddLine(string.format("%s -> Lv %d: each click already pays the most it can, %d seconds of a %s's output. This level %s.",
         TCF:ToolName(fam), to, maxSecs, f.spotNoun, TCF:ToolUpgradeAdds(fam)), 1, 1, 1, true)
-    else
-      tt:AddLine(string.format("Upgrade to level %d: %s.", to, TCF:ToolUpgradeAdds(fam)), 1, 1, 1, true)
-      local between = to - 1 > lvl + 1 and string.format("levels %d to %d add nothing by themselves", lvl + 1, to - 1)
-        or string.format("level %d adds nothing by itself", lvl + 1)
-      tt:AddLine(string.format("Each click already pays the most it can, %d seconds of a %s's output, and is as fast as a tool makes it, " ..
-        "so %s. This upgrade buys %s at once, for %s Trade Gold.",
-        maxSecs, f.spotNoun, between, to - lvl == 2 and "both levels" or string.format("all %d levels", to - lvl), TCF.FormatBig(cost)), 1, 1, 1, true)
     end
-    local cd = TCF:ToolCooldown(fam)
-    if cd > 0.75 then
-      tt:AddLine(string.format("Every 15 levels also adds another roll for %s. Click cooldown: %.2fs (shortens a little each level, down to 0.75s).", f.matNoun,
-        cd), 0.7, 0.7, 0.7, true)
-    else
-      tt:AddLine(string.format("Every 15 levels also adds another roll for %s. Click cooldown: %.2fs, as short as a tool makes it.", f.matNoun, cd), 0.7, 0.7, 0.7, true)
-    end
+    local cd, cdTo = TCF:ToolCooldown(fam), TCF:ToolCooldown(fam, to)
+    -- two decimals, or as many more (up to four) as it takes to show the step
+    local digits = "%.2f"
+    for d = 3, 4 do if string.format(digits, cd) == string.format(digits, cdTo) then digits = "%." .. d .. "f" end end
+    tt:AddLine(string.format("Clicks now: one every " .. digits .. "s (%.2f a second). At level %d: one every " .. digits .. "s (%.2f a second), %s faster.",
+      cd, 1 / cd, to, cdTo, 1 / cdTo, TCF.ToolFasterPct(cd, cdTo)), 0.2, 1, 0.2, true)
+    tt:AddLine(string.format("Every level makes clicks a little faster, a little less each time, and every 15 levels adds another roll for %s.",
+      f.matNoun), 0.7, 0.7, 0.7, true)
     -- (1.9.2) while a glint combo runs, the click is shorter than the tool's: say so beside the tool's
-    -- cooldown (only then: the upgrade itself promises nothing faster at the floor)
+    -- cooldown (only then)
     local pct = TCF:GlintSpeedPct(fam)
     if pct > 0 then
       tt:AddLine(string.format("Your glint combo makes clicks by hand %d%% faster for now: one click every %.2fs. It ends when you miss a glint.",
@@ -592,11 +584,10 @@ TCF.UI.Builders.professions = function(page, win)
   local function refreshSpots(fam)
     local f = TCF.FAMILIES[fam]
     local s = TCF:ProfState()
-    -- (1.8.0) the next upgrade: one level, or all of them up to the next level that adds something
-    local toolTo, cost = TCF:ToolUpgrade(fam)
+    -- the next upgrade: one level (1.9.3; 1.8.0 to 1.9.2 could jump to the next level that added something)
+    local _, cost = TCF:ToolUpgrade(fam)
     -- the last word of the tool ("Knife" for the Skinning Knife) keeps the label inside the button
-    if toolTo > TCF:ToolLevel(fam) + 1 then toolBtn:SetText(string.format("Upgrade to Lv %d  %s", toolTo, TCF.GoldStr(cost, 10)))
-    else toolBtn:SetText(string.format("Upgrade %s  %s", f.toolNoun:match("(%S+)$") or f.toolNoun, TCF.GoldStr(cost, 10))) end
+    toolBtn:SetText(string.format("Upgrade %s  %s", f.toolNoun:match("(%S+)$") or f.toolNoun, TCF.GoldStr(cost, 10)))
     fitText(toolBtn)
     toolBtn:SetEnabled(s.gold >= cost)
     local slvl, scost = TCF:SpeedLevel(fam), TCF:SpeedCost(fam)
@@ -608,11 +599,8 @@ TCF.UI.Builders.professions = function(page, win)
     for i = 1, #s.ops[fam] do if s.ops[fam][i].n > 0 then owned = true; break end end
     if not owned then spotHint:SetText(spotView.clickHint or "")
     else
-      if TCF:ToolCooldown(fam) > 0.75 then
-        spotHint:SetText(string.format("By hand: %.1f clicks a second, faster with a better %s. Hold Shift for details.", TCF:HandClicksPerSecond(fam), f.toolNoun:lower()))
-      else
-        spotHint:SetText(string.format("By hand: %.1f clicks a second, as fast as a %s makes them. Hold Shift for details.", TCF:HandClicksPerSecond(fam), f.toolNoun:lower()))
-      end
+      -- (1.9.3) every tool level clicks faster, so there is no fastest tool to mention any more
+      spotHint:SetText(string.format("By hand: %.1f clicks a second, faster with a better %s. Hold Shift for details.", TCF:HandClicksPerSecond(fam), f.toolNoun:lower()))
     end
     local lvl = TCF:ToolLevel(fam)
     local gskill = TCF:ProfSkill(fam)

@@ -278,10 +278,11 @@ def check(seed, load_addon):
       T.WorkshopTest.reset()
       refresh()
       local hint = w.profSpotHint
-      ck(hint and plain(hint:GetText()) == string.format("By hand: %.1f clicks a second, as fast as a %s makes them. Hold Shift for details.", 1 / 0.75, F.toolNoun:lower()),
+      -- (1.9.3) level 46 is no longer the fastest tool: the line says a better tool clicks faster
+      ck(hint and plain(hint:GetText()) == string.format("By hand: %.1f clicks a second, faster with a better %s. Hold Shift for details.", 1 / 0.75, F.toolNoun:lower()),
         "no combo: the tool's clicks a second: " .. tostring(hint and hint:GetText()))
       local tt = tip(w.profToolBtn)
-      ck(tt:find("Click cooldown: 0.75s", 1, true) and not tt:find("glint", 1, true), "no combo: the tool's box as before: " .. tt)
+      ck(tt:find("Clicks now: one every 0.75s (1.33 a second).", 1, true) and not tt:find("glint", 1, true), "no combo: the tool's box: " .. tt)
       ws.combo = 5
       refresh()
       local want = plain(T.UI.GlintComboHint(5, 15, F.toolNoun))
