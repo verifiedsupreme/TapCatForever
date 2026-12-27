@@ -163,6 +163,8 @@ RPS.lua
 SolitaireDeals.lua
 SolitaireBacks.lua
 Solitaire.lua
+Chess.lua
+ChessAI.lua
 UI_DeathRoll.lua
 UI_RPS.lua
 UI_Solitaire.lua
