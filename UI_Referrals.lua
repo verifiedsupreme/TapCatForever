@@ -104,7 +104,7 @@ end
 
 ---------------------------------------------------------------- the Cat family view
 local VIEW_X, VIEW_W = 16, 528
-local LIST_TOP, LIST_H = 132, 296     -- the scrolled part, from the page's top
+local LIST_TOP, LIST_H = 140, 288     -- the scrolled part, from the page's top
 local HEAD_H, LINE_H = 22, 17
 
 function TCF.UI.CatFamilyView(page, win)
@@ -123,7 +123,7 @@ function TCF.UI.CatFamilyView(page, win)
   f.intro = intro
 
   ------------------------------------------------ who invited you
-  local who = Panel(f, VIEW_W, 56, 0.8)
+  local who = Panel(f, VIEW_W, 64, 0.8)
   who:SetPoint("TOPLEFT", VIEW_X, -70)
   f.who = who
   local whoHead = Text(who, "GameFontNormal", "Who invited you", "LEFT"); whoHead:SetPoint("TOPLEFT", 10, -8)
@@ -151,14 +151,27 @@ function TCF.UI.CatFamilyView(page, win)
   local whoHint = Text(who, "GameFontDisableSmall", "", "LEFT"); whoHint:SetPoint("LEFT", saveBtn, "RIGHT", 10, 0); whoHint:SetWidth(VIEW_W - 312)
   if whoHint.SetWordWrap then whoHint:SetWordWrap(true) end
   f.whoHint = whoHint
-  local whoText = Text(who, "GameFontHighlight", "", "LEFT"); whoText:SetPoint("TOPLEFT", 16, -30); whoText:SetWidth(VIEW_W - 120)
+  local whoText = Text(who, "GameFontHighlight", "", "LEFT"); whoText:SetPoint("TOPLEFT", 16, -26); whoText:SetWidth(VIEW_W - 120)
   if whoText.SetWordWrap then whoText:SetWordWrap(false) end
   f.whoText = whoText
+  -- (waiting) why grouping hasn't worked yet, or a player of the name from another realm to pick
+  local whoNote = Text(who, "GameFontHighlightSmall", "", "LEFT"); whoNote:SetPoint("TOPLEFT", 16, -45); whoNote:SetWidth(VIEW_W - 120)
+  if whoNote.SetWordWrap then whoNote:SetWordWrap(false) end
+  f.whoNote = whoNote
   local change = Button(who, "Change", 80, 20, function()
     TCF:RefClearInviter(); TCF:PlaySound("click"); f:Refresh()
   end)
-  change:SetPoint("TOPRIGHT", -10, -28)
+  change:SetPoint("TOPRIGHT", -10, -24)
   f.change = change
+  local pick = Button(who, "That's them", 96, 20, function()
+    TCF:RefPickCandidate(); TCF:PlaySound("click"); f:Refresh()
+  end)
+  pick:SetPoint("RIGHT", change, "LEFT", -6, 0)
+  f.pick = pick
+  Tip(pick, function(tt)
+    tt:AddLine("That's them", 1, 0.82, 0)
+    tt:AddLine(string.format("You typed a name without a realm, and %s from another realm is in your group. Press this if that is the friend who invited you.", short(TCF.refCand)), 1, 1, 1, true)
+  end)
   Tip(change, function(tt)
     tt:AddLine("Change the name", 1, 0.82, 0)
     tt:AddLine("Until you have grouped up once, you can type a different name. After that it stays.", 1, 1, 1, true)
@@ -199,38 +212,46 @@ function TCF.UI.CatFamilyView(page, win)
     local function ago(ts) return (ts and ts > 0 and TCF.LeaderboardAgo) and TCF.LeaderboardAgo(ts, st) or "" end
     -- your bonus
     head("Your Cat family bonus")
-    if c.raw and c.raw > REF.BONUS_CAP then
-      line(string.format("+%s TapCoins from tapping. That's the most it goes.", pct(c.bonus)), { 0.4, 1, 0.4 })
+    if c.raw and c.raw >= REF.BONUS_CAP - 1e-12 then
+      line(string.format("+%s TapCoins from tapping, the most there is.", pct(c.bonus)), { 0.4, 1, 0.4 })
     else
       line(string.format("+%s TapCoins from tapping, at most +%s.", pct(c.bonus), pct(REF.BONUS_CAP)), { 0.4, 1, 0.4 })
     end
-    line(string.format("%s for each of your invites: %d, +%s", pct(REF.L1), c.d1, pct(c.b1)), { 0.85, 0.85, 0.85 })
+    line(string.format("%s for each of your invites: %d, +%s", pct(REF.L1), c.d1, pct(c.b1)), { 0.85, 0.85, 0.85 },
+      (c.soon or 0) > 0 and string.format("%d more soon", c.soon) or nil, { 0.7, 0.7, 0.7 })
     line(string.format("%s for each of their invites: %s, +%s", pct(REF.L2), TCF.Commas(c.d2), pct(c.b2)), { 0.85, 0.85, 0.85 })
     line(string.format("%s for each invite after that: %s, +%s", pct(REF.L3), TCF.Commas(c.d3), pct(c.b3)), { 0.85, 0.85, 0.85 })
+    line(string.format("Their invites and the ones after that add up to +%s together.", pct(REF.DEEP_CAP)),
+      c.deepCapped and { 1, 0.82, 0.4 } or { 0.6, 0.6, 0.6 }, c.deepCapped and ("+" .. pct(c.deep) .. " now") or nil, { 1, 0.82, 0.4 })
     local online = TCF:RefFamilyOnline()
     local xpOn = TCF:RefXPMult() > 1
     line(string.format("More XP together: +%s cat XP while you're grouped with family.", pct(REF.XP_BONUS)), { 0.85, 0.85, 0.85 },
       xpOn and (online[1] and ("Now, with " .. short(online[1].sender or online[1].name)) or "Now") or "", { 0.4, 1, 0.4 })
     -- above you
     local up = TCF:RefUpline()
+    local upr = TCF:RefInviter()
     head("Above you")
     if #up == 0 then
       line("Nobody yet. Type the name of the friend who invited you above.", { 0.7, 0.7, 0.7 })
     else
       for i, u in ipairs(up) do
         local what = i == 1 and "invited you" or ("invited " .. short(up[i - 1].n))
-        line(string.format("%d. %s", i, short(u.n)), { 1, 0.82, 0.4 }, i == 1 and not u.confirmed and "waiting: group up once" or what,
-          (i == 1 and not u.confirmed) and { 0.7, 0.7, 0.7 } or { 0.85, 0.85, 0.85 })
+        local wait = i == 1 and not u.confirmed
+        local cant = wait and upr and upr.why ~= nil
+        line(string.format("%d. %s", i, short(u.n)), { 1, 0.82, 0.4 }, cant and "can't be: press Change" or (wait and "waiting: group up once" or what),
+          cant and { 1, 0.45, 0.35 } or (wait and { 0.7, 0.7, 0.7 } or { 0.85, 0.85, 0.85 }))
       end
     end
     -- your invites
     local inv = TCF:RefInvites()
-    head(string.format("Your invites (%d confirmed)", c.d1))
+    head(string.format("Your invites (%d confirmed)", c.all or c.d1))
     if #inv == 0 then
       line("No invites yet. Ask a friend to name you in their Cat family.", { 0.7, 0.7, 0.7 })
     else
       for _, e in ipairs(inv) do
-        if e.confirmed then line(short(e.n), { 1, 1, 1 }, "confirmed " .. ago(e.ts), { 0.4, 1, 0.4 })
+        if e.confirmed and e.later then
+          line(short(e.n), { 1, 1, 1 }, e.later == 1 and "confirmed, counts tomorrow" or string.format("confirmed, counts in %d days", e.later), { 1, 0.82, 0.4 })
+        elseif e.confirmed then line(short(e.n), { 1, 1, 1 }, "confirmed " .. ago(e.ts), { 0.4, 1, 0.4 })
         else line(short(e.n), { 0.75, 0.75, 0.75 }, "named you: group up once", { 0.7, 0.7, 0.7 }) end
       end
     end
@@ -257,6 +278,11 @@ function TCF.UI.CatFamilyView(page, win)
     edit:SetShown(not hasUp); saveBtn:SetShown(not hasUp); whoHint:SetShown(not hasUp)
     whoText:SetShown(hasUp)
     change:SetShown(hasUp and not confirmed)
+    local cand = hasUp and not confirmed and TCF.refCand or nil
+    pick:SetShown(cand ~= nil)
+    whoText:SetWidth(VIEW_W - (cand and 236 or 120))
+    whoNote:SetShown(hasUp and not confirmed)
+    whoNote:SetText("")
     if not hasUp then
       whoHint:SetText(self.msg or "Their character name. Add -Realm for another realm.")
       if self.msg then whoHint:SetTextColor(1, 0.45, 0.35) else whoHint:SetTextColor(0.6, 0.6, 0.6) end
@@ -265,6 +291,20 @@ function TCF.UI.CatFamilyView(page, win)
       whoText:SetText(string.format("|cffffd166%s|r invited you. Confirmed %s.", short(upr.n), TCF.LeaderboardAgo(upr.ts, st)))
     else
       whoText:SetText(string.format("You named |cffffd166%s|r. Group up once, both with TapCat on.", short(upr.n)))
+      local note, col = nil, { 1, 0.82, 0.4 }
+      if cand then
+        whoText:SetText(string.format("Is |cffffd166%s|r your friend?", safe(cand)))
+        note = string.format("You named %s. A player of that name from another realm is in your group.", short(upr.n))
+      elseif upr.why == "loop" then
+        whoText:SetText(string.format("You named |cffffd166%s|r.", short(upr.n)))
+        note, col = "They can't be the one who invited you: they are below you. Press Change.", { 1, 0.45, 0.35 }
+      elseif upr.why == "full" then
+        whoText:SetText(string.format("You named |cffffd166%s|r.", short(upr.n)))
+        note, col = "They have as many invites as Cat family keeps. Press Change.", { 1, 0.45, 0.35 }
+      elseif TCF.refNoAnswer then
+        note = "No answer yet. They need the newest TapCat, then /reload."
+      end
+      if note then whoNote:SetText(note); whoNote:SetTextColor(col[1], col[2], col[3]) end
     end
     -- the scrolled part
     local all = lines()

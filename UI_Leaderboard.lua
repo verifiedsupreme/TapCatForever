@@ -53,7 +53,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
   local shared = Para(intro, "What is shared", "Your character's name and realm, your cat's class and cat level, the level of each of your " ..
     "class cats, your total taps, achievements earned, Adventure zones cleared, Trade Gold earned, your best profession " ..
     "skills, your Monument tier, best Renown, Masterworks crafted, best guild rank, profession sets finished, the deepest row " ..
-    "in your mine, blocks dug in your mine, your Darkmoon Faire Collector Level, your Solitaire level, wins and Daily Deal time, and the addon version. Nothing else.")
+    "in your mine, blocks dug in your mine, your Darkmoon Faire Collector Level, your Solitaire level, wins and Daily Deal time, and the addon version. For the Cat family: who invited you, who you invited, and how many invites " ..
+    "they have. Nothing else.")
   local who = Para(shared, "Who sees it", "Only TapCatForever players on your realm who joined too. Your cat is shared with them when " ..
       "you are in a party, raid or guild together, through the addon (the same way party cats work): no internet, and " ..
       "nothing shows in your chat. They pass on the players they know, so the board grows as you group up. " ..
@@ -273,8 +274,8 @@ TCF.UI.Builders.leaderboard = function(page, win)
   end
 
   local NOTE = "Only players on your realm who joined are listed. You share with them when you are in a party, raid or " ..
-    "guild together, and they pass on the players they know. Players not seen for 30 days drop off, and at most " ..
-    TCF.LB_MAX_ENTRIES .. " are kept. Scroll with the mouse wheel."
+    "guild together, and they pass on the players they know. Players stay on the board, up to " ..
+    TCF.Commas(TCF.LB_MAX_ENTRIES) .. ". When it is full, the player seen longest ago makes room. Scroll with the mouse wheel."
   local SECTION_NOTE = {
     taps = " Taps count all of a player's characters. Click a heading to sort.",
     class = " Ties go to the player with more taps. Players on an older version of the addon only show under the class they play.",

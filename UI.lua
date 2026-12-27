@@ -1813,7 +1813,7 @@ function TCF:CreateWindow()
       ConfirmReset("cats", "Reset all nine of your cats?\n\nYour cats are shared by all your characters, so this resets them for every character. Gear, cosmetics, professions, cat levels, abilities, adventures and expeditions go back to the start. TapCoins, quests and achievements are kept.\n\nLevel-up TapCoins and level chests are paid once per class for your account, so your cats get them again only above the highest level your account already reached with that class.\n\nYour UI will reload.")
     end, "Reset your cats", "Start all nine cats over, on every character. TapCoins, quests and achievements are kept. Level-up rewards come again only above the highest level your account reached with each class.")
     PageButton("|cffff5555Reset ALL progress|r", 398, gy, 146, function()
-      ConfirmReset("all", "Reset ALL TapCatForever progress on EVERY character?\n\nEverything goes back to level 1: TapCoins, gear, cosmetics, professions, renown, quests and achievements. Your settings are kept.\n\nThis cannot be undone. Your UI will reload.")
+      ConfirmReset("all", "Reset ALL TapCatForever progress on EVERY character?\n\nEverything goes back to level 1: TapCoins, gear, cosmetics, professions, renown, quests and achievements. Your settings and your Cat family are kept.\n\nThis cannot be undone. Your UI will reload.")
     end, "Reset ALL progress", "Start over on every character. Your settings are kept. This cannot be undone.")
 
     function win:RefreshSettings()
