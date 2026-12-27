@@ -42,14 +42,14 @@ local CHECK_EVERY = 32  -- nodes between clock checks
 -- noise: picks at random among moves at most this many centipawns worse than its best; blunder: the
 -- chance of a random move; minTime: the UI waits at least this long before playing the move.
 AI.LEVELS = {
-  { name = "Kitten",       rating = 400,  depth = 1,  time = 0.5, noise = 300, blunder = 0.20, minTime = 0.6, noQuiesce = true },
-  { name = "Curious cat",  rating = 750,  depth = 1,  time = 0.5, noise = 150, blunder = 0.08, minTime = 0.6 },
-  { name = "House cat",    rating = 1000, depth = 2,  time = 0.8, noise = 70,  blunder = 0.03, minTime = 0.7 },
-  { name = "Alley cat",    rating = 1200, depth = 3,  time = 1.0, noise = 35,  blunder = 0.01, minTime = 0.8 },
-  { name = "Barn cat",     rating = 1400, depth = 4,  time = 1.0, noise = 10,  blunder = 0,    minTime = 0.8 },
-  { name = "Lynx",         rating = 1550, depth = 6,  time = 1.0, noise = 0,   blunder = 0,    minTime = 0.8 },
-  { name = "Panther",      rating = 1700, depth = 64, time = 2.0, noise = 0,   blunder = 0,    minTime = 0.8 },
-  { name = "Sabertooth",   rating = 1800, depth = 64, time = 3.0, noise = 0,   blunder = 0,    minTime = 0.8 },
+  { name = "Kitten",       rating = 400,   depth = 1,  time = 0.5, noise = 300, blunder = 0.20, minTime = 0.6, noQuiesce = true },
+  { name = "Curious cat",  rating = 650,   depth = 1,  time = 0.5, noise = 150, blunder = 0.08, minTime = 0.6 },
+  { name = "House cat",    rating = 975,   depth = 2,  time = 0.8, noise = 70,  blunder = 0.03, minTime = 0.7 },
+  { name = "Alley cat",    rating = 1300,  depth = 3,  time = 1.0, noise = 35,  blunder = 0.01, minTime = 0.8 },
+  { name = "Barn cat",     rating = 1575,  depth = 4,  time = 1.0, noise = 10,  blunder = 0,    minTime = 0.8 },
+  { name = "Lynx",         rating = 1875,  depth = 6,  time = 1.0, noise = 0,   blunder = 0,    minTime = 0.8 },
+  { name = "Panther",      rating = 2025,  depth = 64, time = 2.0, noise = 0,   blunder = 0,    minTime = 0.8 },
+  { name = "Sabertooth",   rating = 2075,  depth = 64, time = 3.0, noise = 0,   blunder = 0,    minTime = 0.8 },
 }
 function AI.Level(n)
   n = tonumber(n) or 1
