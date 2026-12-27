@@ -1,7 +1,8 @@
 # The computer chess opponent (ChessAI.lua): it always plays a legal move (every level, odd positions, one
 # legal move, none), finds mate in 1 and mate in 2 at the middle levels, doesn't leave its queen to be
 # taken in simple positions, opening variety, the time slicing (the coroutine gives the frame back within
-# its budget, by debugprofilestop or by a node count, and stops at the level's think time), the frame
+# its budget, by debugprofilestop or by a node count, and stops at the level's think time counted in positions, so
+# it plays the same at any frame rate; a seeded think repeats its move), the frame
 # driver (AI.Think: one answer, not before the level's minimum time, Cancel), and the levels getting
 # stronger (a short match between low and high levels).
 # Run on its own:  python3 tools/tests/test_chess_ai.py [seed]
@@ -227,16 +228,44 @@ def check(seed, load_addon):
         _clock = _clock + 1 / 60
       end
       out.mostNodes, out.steps3 = most, steps3
+      debugprofilestop = function() return os.clock() * 1000 end
+      -- the same think at 10 and at 144 frames a second (a fresh searcher each): the same positions, depth and move
+      local function at(fps)
+        local j = _AI.Start({ fen = KIWI }, 8, { searcher = _AI.NewSearcher(), noBook = true })
+        local w0 = _clock
+        while not j.done do j:Step(); _clock = _clock + 1 / fps end
+        return j.info.nodes, j.info.depth, j.move, _clock - w0
+      end
+      out.n10, out.d10, out.m10, out.w10 = at(10)
+      out.n144, out.d144, out.m144, out.w144 = at(144)
+      -- a rated game's think: the same seeded random numbers and an empty hash table give the same move again
+      local function seeded(seed) local s = seed; return function(n) s = (s * 16807) % 2147483647; return math.floor(s / 2147483647 * n) + 1 end end
+      local g = _C.NewGame(); g:Move("e2e4"); g:Move("e7e5"); g:Move("g1f3")
+      local picks = {}
+      for i = 1, 3 do
+        local j = _AI.Start(g, 2, { random = seeded(12345), fresh = true })
+        while not j.done do j:Step(); _clock = _clock + 1 / 60 end
+        picks[i] = j.move
+      end
+      out.same = picks[1] == picks[2] and picks[2] == picks[3]
       return out''')
     r = dict(r)
     ck(r["suspended"] and r["steps"] >= 60, "the search gives the frame back many times: %r" % r)
     ck(r["p90"] <= 11 and r["max"] <= 30, "frames stay near the 8 ms budget: %r" % r)
     ck(r["p90b"] <= 5, "a 3 ms budget: %r" % r)
-    ck(r["wall"] <= 3.0 + 0.1, "level 8 stops at its 3 second think time: %r" % r)
+    limit = ev("math.floor(_AI.LEVELS[8].time * _AI.NODES_PER_SECOND)")
+    ck(abs(r["nodes"] - limit) <= 64, "level 8 stops at its think time in positions (%d): %r" % (limit, r))
+    ck(r["wall"] <= ev("_AI.LEVELS[8].time * _AI.WALL_CAP") + 0.1, "and never past its cap on the clock: %r" % r)
+    ck(r["n10"] == r["n144"] and r["d10"] == r["d144"] and r["m10"] == r["m144"],
+       "the same strength at 10 and 144 frames a second: %r" % {k: r[k] for k in ("n10", "d10", "m10", "w10", "n144", "d144", "m144", "w144")})
+    ck(r["w10"] <= ev("_AI.LEVELS[8].time * _AI.WALL_CAP") + 0.2, "a low frame rate gets bigger slices, inside the cap: %r" % r["w10"])
+    ck(r["same"], "a seeded think with an empty hash table picks the same move again (a rated game can't be rerolled)")
     ck(r["mostNodes"] <= ev("_AI.NODE_SLICE") + 130, "node-count slices: at most %d positions a frame (%r)" % (ev("_AI.NODE_SLICE"), r))
     ck(r["depth"] >= 3 and ev("function(m) return _isMate1 ~= nil and _C.NewGame('r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1'):Move(m) ~= nil end")(r["move"]), "a legal move from the sliced search: %r" % r)
     print("chess AI time slicing: level 8 on Kiwipete took %d frames over %.2f s, frame time 90%% under %.1f ms (max %.1f), depth %d, %s positions; "
-          "3 ms budget 90%% under %.1f ms; node slices at most %d positions" % (r["steps"], r["wall"], r["p90"], r["max"], r["depth"], "{:,}".format(int(r["nodes"])), r["p90b"], r["mostNodes"]))
+          "3 ms budget 90%% under %.1f ms; node slices at most %d positions; 10 fps: %.1f s, 144 fps: %.1f s, both %s positions, depth %d" % (
+          r["steps"], r["wall"], r["p90"], r["max"], r["depth"], "{:,}".format(int(r["nodes"])), r["p90b"], r["mostNodes"], r["w10"], r["w144"],
+          "{:,}".format(int(r["n10"])), r["d10"]))
 
     # ------------------------------------------------------------ the frame driver
     d = ex('''

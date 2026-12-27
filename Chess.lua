@@ -349,6 +349,15 @@ function Chess.NewEngine(evalTables)
     key, mg, eg = k, g, e
     posKey[h] = k
     if attacked(side == 1 and kB or kW, side) then unmake(); return false end
+    -- the en passant square only counts when the capture is legal (not when the taking pawn is pinned), so
+    -- the same position always has the same key (threefold repetition)
+    if newEp ~= 0 then
+      local okEp = false
+      for d = -1, 1, 2 do
+        if not okEp and b[to + d] == side and make((to + d) + 128 * newEp) then unmake(); okEp = true end
+      end
+      if not okEp then key = key - ZEP[newEp % 10]; posKey[h] = key; ep = 0 end
+    end
     return true
   end
   E.make = make
@@ -543,6 +552,14 @@ function Chess.NewEngine(evalTables)
     posKey[0] = key
     -- the side that just moved can't be in check
     if attacked(side == 1 and kB or kW, side) then clear(); return false, "the side not to move is in check" end
+    if ep ~= 0 then
+      -- (as after a move: only an en passant capture that is legal keeps the square)
+      local okEp, pawnSq = false, ep - 10 * side
+      for d = -1, 1, 2 do
+        if not okEp and b[pawnSq + d] == side and make((pawnSq + d) + 128 * ep) then unmake(); okEp = true end
+      end
+      if not okEp then key = key - ZEP[ep % 10]; ep = 0; posKey[0] = key end
+    end
     return true
   end
 
@@ -815,7 +832,35 @@ function Game:Moves() return self.moves end          -- UCI list (don't change i
 function Game:History() return self.sans end         -- SAN list (don't change it)
 function Game:LastMove() return self.last end
 function Game:Ply() return #self.moves end
-function Game:MoveNumber() return floor(#self.moves / 2) + 1 end
+function Game:MoveNumber() return floor(#self.moves / 2) + 1 end   -- the move being played now
+function Game:MovesPlayed() return floor((#self.moves + 1) / 2) end   -- full moves made (a win as Black in 2 moves: 2)
+
+-- can this side still checkmate by any series of legal moves? (Running out of time against a side that can't is
+-- a draw.) No with a lone king; no with one knight, or bishops all on one colour, when the other side has only
+-- its king (or only bishops on that same colour). Anything else can, if the other side helps.
+function Game:CanMate(color)
+  local E = self.E
+  local b, cnt = E.board, E.cnt
+  local s = color == "w" and 1 or -1
+  local P, N, B, R, Q = cnt[s + 7], cnt[2 * s + 7], cnt[3 * s + 7], cnt[4 * s + 7], cnt[5 * s + 7]
+  if P + R + Q > 0 then return true end
+  if N + B == 0 then return false end
+  if N >= 2 or (N >= 1 and B >= 1) then return true end
+  local oP, oN, oB, oR, oQ = cnt[-s + 7], cnt[-2 * s + 7], cnt[-3 * s + 7], cnt[-4 * s + 7], cnt[-5 * s + 7]
+  if oP + oN + oR + oQ > 0 then return true end
+  if N == 1 then return oB > 0 end
+  -- bishops only (any number, both sides): a dead position only when they all stand on one colour
+  local light, dark = false, false
+  for r = 0, 7 do
+    for f = 0, 7 do
+      local x = b[21 + f + 10 * r]
+      if x == 3 or x == -3 then
+        if (f + r) % 2 == 0 then dark = true else light = true end
+      end
+    end
+  end
+  return light and dark
+end
 
 -- the piece on a square: "wK", "bp"-style codes as color .. letter ("w" / "b" and P N B R Q K), or nil
 function Game:PieceAt(sqName)

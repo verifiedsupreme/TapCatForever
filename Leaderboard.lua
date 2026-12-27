@@ -79,12 +79,14 @@ local RELAY_GAP = 12 * 60            -- other players' entries are passed on at 
 local CHECK_GAP = 60                 -- how often we look for a big change
 local RELAY_BATCH = 3                -- entries passed on at a time
 local RELAY_FRESH = 15 * 60          -- an entry heard on the channel this recently is not passed on again
+local CHESS_REFRESH = 3600           -- (1.10.0) our own L3 goes out when the chess numbers change, else at most hourly
+local RELAY_CHESS_FRESH = 3 * 86400  -- (1.10.0) another player's L3 is passed on only while it is this fresh
 local RELAY_AGAIN = 60 * 60          -- and we pass on the same entry at most once an hour (newcomers aside)
 local HELLO_GAP = 2 * 60             -- at most one newcomer batch this often
 local SEND_GAP = 3                   -- seconds between our messages
-local SEND_BUDGET, SEND_WINDOW = 30, 600     -- at most 30 messages in 10 minutes (an L1 and its L2 are two)
+local SEND_BUDGET, SEND_WINDOW = 40, 600     -- at most 40 messages in 10 minutes (an L1, its L2 and its L3 are three)
 local READ_BUDGET, READ_WINDOW = 600, 60     -- at most 600 messages read a minute; the rest are ignored
-local SENDER_MSGS, SENDER_WINDOW = 40, 600   -- at most 40 messages read from one sender in 10 minutes
+local SENDER_MSGS, SENDER_WINDOW = 60, 600   -- at most 60 messages read from one sender in 10 minutes (L1, L2, L3)
 local SENDER_ADDS, SENDER_ADD_WINDOW = 40, 3600   -- and at most 40 players added or taken off by them an hour
 local REMOVE_GAP = 10                -- seconds between two of our "take me off" (unless we shared in between)
 local MAX_QUEUE, QUEUE_TTL = 12, 120
@@ -767,6 +769,7 @@ local queue = {}            -- { text, own, at, tries, key (a relay: the player 
 local sentAt = {}           -- GetTime of our recent messages (SEND_BUDGET)
 local lastSend = -1e9
 local ownAt, lastOwnAt, lastOwn = nil, -1e9, nil
+local lastChessKey, lastChessAt = nil, -1e9   -- (1.10.0) our last L3's numbers and when it went out
 local lastOwnSentAt = -1e9  -- GetTime our own summary last went out
 local lastRelayAt = -1e9    -- GetTime we last passed on other players' entries (RELAY_GAP)
 local checkAt = nil
@@ -964,7 +967,10 @@ local function relay(t, since, hourly)
   local n = 0
   for _, k in ipairs(pickRelays(t, since, hourly)) do
     local text, extra, chess
-    if b.e[k] then text, extra, chess = entryText(b.e[k]), extraText(b.e[k]), chessText(b.e[k].n, b.e[k].ch, b.e[k].chts)
+    if b.e[k] then
+      text, extra = entryText(b.e[k]), extraText(b.e[k])
+      local cts = b.e[k].chts
+      if type(cts) == "number" and serverNow() - cts <= RELAY_CHESS_FRESH then chess = chessText(b.e[k].n, b.e[k].ch, cts) end
     elseif b.rm[k] and b.rmn[k] then text = removalText(b.rmn[k], b.rm[k]) end
     if text and enqueue(text, nil, k, extra, chess) then n = n + 1 end
   end
@@ -1022,7 +1028,13 @@ local function sendOwn(t, noRelay)
     ownAt = t + 10
     return false
   end
-  enqueue(entryText(e), true, nil, extraText(e), TCF:LeaderboardOwnChess(e))
+  local chess = TCF:LeaderboardOwnChess(e)
+  if chess then
+    -- (only when the numbers changed, or an hour went by: an unchanged L3 is a message the budget can use better)
+    local key = chess:match("^L3;[^;]*;%d+;(.*)$")
+    if key == lastChessKey and t - lastChessAt < CHESS_REFRESH then chess = nil else lastChessKey, lastChessAt = key, t end
+  end
+  enqueue(entryText(e), true, nil, extraText(e), chess)
   lastOwnAt, lastOwn = t, snapshot(e)
   ownAt = t + OWN_GAP + random() * OWN_JITTER
   -- passing on others' entries stays on the slow schedule, however often our own taps go out
@@ -1719,6 +1731,7 @@ TCF.LeaderboardTest = {
     lastSend, ownAt, lastOwnAt, lastOwn, checkAt = -1e9, nil, -1e9, nil, nil
     helloAt, helloSince, lastHello, lastRemoveAt, lastOwnSentAt, lastSweep = nil, nil, -1e9, -1e9, -1e9, -1e9
     lastRelayAt = -1e9
+    lastChessKey, lastChessAt = nil, -1e9
     signupPending = false
     probeAt, probes = -1e9, 0
     TCF.SelfSender, TCF.SelfBase = nil, nil   -- the tests' stand-in for a relog: the own name is learned again

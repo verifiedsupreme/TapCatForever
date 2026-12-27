@@ -7,16 +7,21 @@
 -- Saves (account-wide, TapCatForeverDB.chess; one rating per account, see notes/chess/game.md):
 --   pvp, cpu    { r, n, w, l, d, best, streak, bestStreak, boost }   Chess rating (players) and Vs computer rating
 --   levels[1..8] { w, l, d, clean, fewest }                        each computer level (clean: a win without Undo or Hint)
---   opts        { level, color, rated, tc, pcolor, board }            the last choices
---   cpuGame     { fen, moves, color, level, rated, undos, hints }     the game against the computer on the board
+--   opts        { level, color, rated, tc, pcolor, board, invites }   the last choices (invites: who may challenge you,
+--                                                                     "all", "known" (group, friends, guild) or "off")
+--   cpuGame     { fen, moves, color, level, rated, undos, hints, seed } the game against the computer on the board
+--                                                                     (seed: its random numbers in a rated game)
 --   net         { id, char, opp, ... }                                a game against a player (resumed after a /reload,
---                                                                     only on the character that played it)
---   ended       { [id] = { k, ply, at } }                             the last games against players and how they ended
---                                                                     (to answer a late resync)
+--                                                                     only on the character that played it; while it
+--                                                                     runs, the account's other characters can't start
+--                                                                     one, but can resign it: one rating, one game)
+--   ended       { [id] = { k, why, ply, at, m } }                     the last games against players and how they ended
+--                                                                     (to answer a late resync; m: the moves, for a game
+--                                                                     the board ended)
 --   who         the character that last finished a rated game (the realm board's chess numbers go out from it)
 --
 -- Ratings: Elo from 1,200. K = 40 for the first 20 games, then 20. A change is rounded to a whole point
--- (floor(x + 0.5)). In a game against a player both addons exchange their ratings and game counts when the game
+-- (floor(x + 0.5)). As in FIDE's rules a rating gap counts as at most 400 points. In a game against a player both addons exchange their ratings and game counts when the game
 -- starts (in the challenge and the answer) and both work out both players' changes from those numbers, so the
 -- two screens show the same changes. Rated games against the computer change the Vs computer rating against the
 -- level's rating (ChessAI.lua AI.LEVELS[n].rating). Under 20 games a rating is provisional and shows a "?".
@@ -30,13 +35,20 @@
 --                                    of the position after it (CP.Hash of the FEN), clk = the mover's clock left in
 --                                    tenths of a second (0 when untimed)
 --   C4;v;id;kind;ply[;of]            r resign, d draw offer, n draw declined, a draw agreed, w win claimed (you were
---                                    away 5 minutes on your turn), x aborted, t I ran out of time, o no such game,
---                                    k got it (of: the kind it answers)
+--                                    away 5 minutes, or took 10 minutes for a move in an untimed game), x aborted,
+--                                    t I ran out of time, o no such game, k got it (of: the kind it answers)
 --   C5;v;id;ply;hash;cw;cb           where I am (an answer to every move, a check every minute, a resync)
 --   C6;v;id;part;of;ply;moves        my whole move list, in parts of up to 36 moves joined by "."
--- A move that isn't legal, a hash that doesn't match or a ply that skips ahead is never played: the addon says
--- where it is (C5) and the two lists are compared (C6). Where they differ, each player's own moves count (the
--- side that made the move at the first difference wins). A move or an ending that isn't answered is sent again.
+-- Every number is a whole number in its range (a clock 0 to 36,000 tenths). A move that isn't legal, a hash that
+-- doesn't match or a ply that skips ahead is never played: the addon says where it is (C5) and the two lists are
+-- compared (C6). A list is only taken when it is ours plus one move of theirs: a player's own moves are never
+-- changed by the other side, and a move both sides have played is never taken back. A move or an ending that
+-- isn't answered is sent again.
+-- What the other side says is checked against what this side knows: a claimed win only counts when it is our
+-- move and we have been away (or took too long), an abort only before move 2, "no such game" only aborts before
+-- move 2 (later it is a resync), a draw agreed only while our offer stands (an offer stands until the other
+-- player moves or says no, so a move and an answer that cross still agree), their clock never goes up by more
+-- than the time a message takes, and running out of time against a side that can't checkmate is a draw.
 local ADDON, TCF = ...
 local floor, min, max, random, abs = math.floor, math.min, math.max, math.random, math.abs
 local Chess, AI = TCF.Chess, TCF.ChessAI
@@ -53,7 +65,12 @@ CP.INVITE_TIME = 60          -- a challenge waits this long for an answer
 CP.GONE_TIME = 300           -- a player not heard from for this long on their turn can be claimed (5 minutes)
 CP.ABORT_PLIES = 2           -- a game with fewer moves than this is aborted instead (no rating change)
 CP.FLAG_GRACE = 15           -- a timed game: their clock this far past 0 with no word from them can be claimed
-CP.MAX_PLIES = 600
+CP.MAX_PLIES = 600            -- a game against a player that reaches this many moves is a draw (both lists fit the sync)
+CP.MOVE_LIMIT = 600           -- untimed: a player who takes this long over a move can be claimed (10 minutes)
+CP.CLAIM_SLACK = 60           -- a claim is accepted when our own count is this close (messages take time)
+CP.CLOCK_LAG = 3              -- their clock may stand this much above our count of it (the time a message takes)
+CP.MAX_CLOCK10 = 36000        -- a clock in a message: tenths of a second, at most an hour
+CP.INVITE_GAP = 60            -- a challenge from outside your group, friends and guild pops up at most this often
 CP.TIME_CONTROLS = { { key = 0, name = "Untimed" }, { key = 15, name = "15 minutes" }, { key = 5, name = "5 minutes" } }
 local RESEND = 8             -- a move or an ending not answered goes again after this long
 local RESEND_TRIES = 8
@@ -64,6 +81,8 @@ local RESUME_TRIES, RESUME_GAP = 3, 15
 local SYNC_GAP = 3           -- at most one resync message of each kind this often
 local CHALLENGE_GAP = 3
 local MUTE_AFTER_NO = 20
+local MUTE_AFTER_EXPIRED = 120
+local MUTE_AGAIN = 600       -- a second no (or a challenge left to run out) from the same player within this long
 local IN_WINDOW, IN_MAX = 10, 40
 local CHUNK = 36             -- moves per C6 part
 local MAX_ENDED = 12
@@ -82,6 +101,19 @@ local function clamp(v, lo, hi, def)
   v = tonumber(v)
   if not v or v ~= v then return def end
   return max(lo, min(hi, v))
+end
+-- a whole number from a message: digits only (never "nan", "inf" or "1e9"), inside lo..hi; nil otherwise
+local function int(s, lo, hi)
+  if type(s) ~= "string" or #s > 9 or not s:match("^%d+$") then return nil end
+  local v = tonumber(s)
+  if not v or v < lo or v > hi then return nil end
+  return v
+end
+CP.Int = int
+-- a finite number for the save (a broken value never reaches TapCatForeverDB)
+local function finite(v, def)
+  if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then return def end
+  return v
 end
 
 ---------------------------------------------------------------- the hash of a position (32-bit FNV-1a, as RPS.lua's)
@@ -108,7 +140,7 @@ CP.PosHash = posHash
 
 ---------------------------------------------------------------- ratings
 function CP.KFactor(games) return (tonumber(games) or 0) < CP.PROVISIONAL and CP.K_NEW or CP.K_SETTLED end
-function CP.Expected(ra, rb) return 1 / (1 + 10 ^ ((rb - ra) / 400)) end
+function CP.Expected(ra, rb) return 1 / (1 + 10 ^ (max(-400, min(400, rb - ra)) / 400)) end
 -- the change of a player rated ra with na games, against rb, for a score of 1 (win), 0.5 (draw) or 0 (loss)
 function CP.Change(ra, na, rb, score)
   return floor(CP.KFactor(na) * (score - CP.Expected(ra, rb)) + 0.5)
@@ -175,6 +207,7 @@ function TCF:ChessData()
   o.rated = o.rated and true or false
   if o.tc ~= 0 and o.tc ~= 5 and o.tc ~= 15 then o.tc = 0 end
   if o.board ~= "pvp" and o.board ~= "cpu" and not (type(o.board) == "number" and AI.LEVELS[o.board]) then o.board = "pvp" end
+  if o.invites ~= "all" and o.invites ~= "known" and o.invites ~= "off" then o.invites = "all" end
   if type(c.ended) ~= "table" then c.ended = {} end
   CP.checked = c
   return c
@@ -229,6 +262,8 @@ local REASON_TEXT = {
   checkmate = "by checkmate", resign = "by resignation", time = "on time", gone = "because the other player went away",
   stalemate = "by stalemate", repetition = "by threefold repetition", fifty = "by the fifty-move rule",
   material = "as nobody can checkmate", agreed = "by agreement", abort = "",
+  slow = "as a move took more than 10 minutes", timedraw = "on time, with no pieces left that could checkmate",
+  length = "as the game reached 300 moves", lost = "",
 }
 CP.REASON_TEXT = REASON_TEXT
 
@@ -239,7 +274,7 @@ local function cpuSave()
   if cur and cur.kind == "cpu" and not cur.over then
     local s = cur.g:Save()
     c.cpuGame = { fen = s.fen, moves = s.moves, color = cur.color, level = cur.level, rated = cur.rated or nil,
-                  undos = cur.undos, hints = cur.hints, at = serverNow() }
+                  undos = cur.undos, hints = cur.hints, seed = cur.seed, at = serverNow() }
   elseif not (cur and cur.kind == "cpu") then
     -- (another kind of game on screen: the computer game stays saved)
   else
@@ -278,7 +313,7 @@ local function endCpu(cur, result, reason)
       lr.w = lr.w + 1
       if (cur.undos or 0) == 0 and (cur.hints or 0) == 0 and not cur.boost and not cur.fromTest then
         lr.clean = lr.clean + 1
-        local mv = cur.g:MoveNumber()
+        local mv = cur.g:MovesPlayed()
         if not lr.fewest or mv < lr.fewest then lr.fewest = mv end
         if not cur.rated then c.who = c.who or TCF.charKey end
       end
@@ -298,6 +333,25 @@ local function cpuCheckEnd(cur)
   return true
 end
 
+-- the computer's random numbers in a rated game: from the game's seed and the move number, so a /reload while
+-- it thinks gives the same move (and an empty hash table for the levels that pick at random)
+local function seeded(seed)
+  local s = floor(seed) % 2147483647
+  if s <= 0 then s = s + 2147483646 end
+  return function(n)
+    s = (s * 16807) % 2147483647
+    return floor(s / 2147483647 * n) + 1
+  end
+end
+CP.Seeded = seeded
+local function thinkOpts(cur)
+  if not cur.rated then return nil end
+  cur.seed = cur.seed or random(1, 1073741823)
+  local lv = levelInfo(cur.level)
+  return { random = seeded(cur.seed + cur.g:Ply() * 7919), fresh = ((lv.noise or 0) > 0 or (lv.blunder or 0) > 0) or nil }
+end
+CP.ThinkOpts = thinkOpts
+
 thinkFor = function(cur)
   if not cur or cur.over or cur.kind ~= "cpu" or cur.g:Turn() == cur.color then return end
   cur.thinking = true
@@ -316,7 +370,7 @@ thinkFor = function(cur)
     cpuSave()
     notify("move", rec, "cpu")
     cpuCheckEnd(cur)
-  end)
+  end, thinkOpts(cur))
 end
 CP.ThinkFor = thinkFor
 
@@ -344,7 +398,8 @@ function TCF:ChessNewCpu(level, color, rated, opts)
   if not g then return false, err end
   AI.Cancel()
   CP.cur = { kind = "cpu", g = g, color = color, level = level, rated = (rated and not (opts and opts.fen)) and true or nil,
-             undos = 0, hints = 0, boost = opts and opts.boost or nil, fromTest = (opts and opts.fen) and true or nil }
+             undos = 0, hints = 0, boost = opts and opts.boost or nil, fromTest = (opts and opts.fen) and true or nil,
+             seed = random(1, 1073741823) }
   cpuSave()
   notify("start", "cpu")
   thinkFor(CP.cur)
@@ -359,14 +414,15 @@ local function cpuRestore()
   local g = Chess.LoadGame({ fen = s.fen, moves = s.moves })
   if not g or g:IsOver() then c.cpuGame = nil; return false end
   CP.cur = { kind = "cpu", g = g, color = (s.color == "b") and "b" or "w", level = levelNum(tonumber(s.level) or 3),
-             rated = s.rated and true or nil, undos = floor(clamp(s.undos, 0, 9999, 0)), hints = floor(clamp(s.hints, 0, 9999, 0)) }
+             rated = s.rated and true or nil, undos = floor(clamp(s.undos, 0, 9999, 0)), hints = floor(clamp(s.hints, 0, 9999, 0)),
+             seed = floor(clamp(s.seed, 1, 1073741823, random(1, 1073741823))) }
   return true
 end
 CP.CpuRestore = cpuRestore
 
 -- the saved game against the computer back on the board (after a game with a player)
 function TCF:ChessResumeCpu()
-  if CP.Busy and CP.Busy() and CP.net.state == "play" then return false, "Finish your game with " .. CP.ShortName(CP.net.opp) .. " first." end
+  if CP.net and CP.net.state == "play" then return false, "Finish your game with " .. CP.ShortName(CP.net.opp) .. " first." end
   local cur = CP.cur
   if cur and cur.kind == "cpu" and not cur.over then return true end
   if not cpuRestore() then return false end
@@ -526,32 +582,57 @@ end
 CP.Send = send
 
 local function newId() return string.format("%06x", random(0, 0xffffff)) end
-local function clk10(s) return floor(max(0, s or 0) * 10 + 0.5) end
+local function clk10(s) return floor(max(0, min(CP.MAX_CLOCK10 / 10, finite(s, 0))) * 10 + 0.5) end
+
+-- a move list (UCI) as C6 parts of up to CHUNK moves
+local function sendList(d, list)
+  local parts = max(1, math.ceil(#list / CHUNK))
+  for p = 1, parts do
+    local chunk = {}
+    for i = (p - 1) * CHUNK + 1, min(#list, p * CHUNK) do chunk[#chunk + 1] = list[i] end
+    send(d, "C6", p, parts, #list, table.concat(chunk, "."))
+  end
+end
+
+-- a new turn: its start (for the move limit and for a claim against us) and the longest silence in it
+local function newTurn(d, t)
+  d.turnStart = t
+  d.maxQuiet = 0
+end
 
 -- the net game's save (resumed after a /reload on the character that played it)
 local function netSave(d)
   local c = TCF:ChessData()
-  if not d or d.test or d.state ~= "play" then c.net = nil; return end
+  if not d or d.test or d.state ~= "play" then
+    -- (another character's saved game stays until it is finished there or resigned)
+    if not (type(c.net) == "table" and c.net.char and TCF.charKey and c.net.char ~= TCF.charKey) then c.net = nil end
+    return
+  end
   local s = d.g:Save()
   local t = now()
-  local cw, cb = d.clock and d.clock.w, d.clock and d.clock.b
+  local cw, cb = finite(d.clock and d.clock.w, 0), finite(d.clock and d.clock.b, 0)
   -- the clock of the side to move, as it is right now
   if d.tc > 0 and d.g:Ply() >= 2 and d.turnAt then
     local side = d.g:Turn()
     if side == "w" then cw = max(0, cw - (t - d.turnAt)) else cb = max(0, cb - (t - d.turnAt)) end
   end
+  local srv = serverNow()
   c.net = { id = d.id, char = TCF.charKey, opp = d.opp, role = d.role, color = d.color, tc = d.tc, fen = s.fen, moves = s.moves,
-            cw = cw, cb = cb, myR = d.myR, myN = d.myN, oppR = d.oppR, oppN = d.oppN, drawOffer = d.drawOffer, at = serverNow() }
+            cw = max(0, min(3600, cw)), cb = max(0, min(3600, cb)), myR = d.myR, myN = d.myN, oppR = d.oppR, oppN = d.oppN,
+            drawOffer = d.drawOffer, at = srv, ts = srv - floor(max(0, t - (d.turnStart or t))) }
 end
 CP.NetSave = netSave
 
-local function addEnded(id, k, ply)
+-- (a board ending: the moves are kept, so a player who missed the last move gets it later)
+local BOARD_END = { checkmate = true, stalemate = true, repetition = true, fifty = true, material = true, length = true }
+local function addEnded(id, k, ply, why, tell, moves)
   local c = TCF:ChessData()
-  c.ended[id] = { k = k, ply = ply or 0, at = serverNow() }
+  c.ended[id] = { k = k, why = why, ply = ply or 0, at = serverNow(), tell = tell, m = moves }
   local n, oldK, oldAt = 0, nil, nil
   for key, e in pairs(c.ended) do
     n = n + 1
-    if type(e) ~= "table" or not oldAt or (tonumber(e.at) or 0) < oldAt then oldK, oldAt = key, type(e) == "table" and tonumber(e.at) or -1 end
+    local at = type(e) == "table" and tonumber(e.at) or -1
+    if not oldAt or at < oldAt then oldK, oldAt = key, at end
   end
   if n > MAX_ENDED and oldK then c.ended[oldK] = nil end
 end
@@ -568,14 +649,24 @@ function CP.Clocks(d)
   return max(0, w), max(0, b), w, b
 end
 
+-- "flagged" ran out of time: a loss for that side, or a draw when the other side can't checkmate. Returns the
+-- result for you and the reason.
+local function flagResult(d, flagged)
+  local other = flagged == "w" and "b" or "w"
+  if d.g and not d.g:CanMate(other) then return "draw", "timedraw" end
+  return flagged == d.color and "loss" or "win", "time"
+end
+CP.FlagResult = flagResult
+
 -- the game ends: result "win" / "loss" / "draw" / "abort" for you; reason; tell: the C4 kind to send (and send
 -- again until it is answered)
 local function netFinish(d, result, reason, tell)
   if d.state == "over" or d.over then return end
   d.state, d.over, d.result, d.reason = "over", true, result, reason
   d.endedAt = now()
+  d.needAck = nil
   local c = TCF:ChessData()
-  c.net = nil
+  if not d.test then c.net = nil end
   local ply = d.g and d.g:Ply() or 0
   if tell then
     d.pending = { kind = tell, ply = ply, at = now(), tries = 1 }
@@ -595,7 +686,10 @@ local function netFinish(d, result, reason, tell)
   end
   if not d.test then
     local k = result == "win" and "W" or result == "loss" and "L" or result == "draw" and "D" or "X"
-    addEnded(d.id, k, ply)
+    local moves = (BOARD_END[reason] and d.g) and d.g:Save().moves or nil
+    -- (how a late player hears it: what we sent, else what fits the result)
+    local how = tell or (k == "W" and "w" or k == "L" and "r" or k == "D" and "a" or "x")
+    addEnded(d.id, k, ply, reason, how, moves)
   end
   if TCF.PlaySound then TCF:PlaySound(result == "win" and "level" or "click") end
   notify("end", "pvp", result, reason)
@@ -605,11 +699,29 @@ CP.NetFinish = netFinish
 -- the board's own ending after a move
 local function netCheckEnd(d)
   local st, winner = d.g:Status()
-  if st == "play" then return false end
+  if st == "play" then
+    if d.g:Ply() >= CP.MAX_PLIES then netFinish(d, "draw", "length"); return true end
+    return false
+  end
   if st == "checkmate" then netFinish(d, winner == d.color and "win" or "loss", "checkmate")
   else netFinish(d, "draw", st) end
   return true
 end
+
+local function syncSend(d, kind)
+  local t = now()
+  d.syncAt = d.syncAt or {}
+  if t - (d.syncAt[kind] or -1e9) < SYNC_GAP then return false end
+  d.syncAt[kind] = t
+  if kind == "C5" then
+    local w, b = CP.Clocks(d)
+    send(d, "C5", d.g:Ply(), posHash(d.g), clk10(w or 0), clk10(b or 0))
+  else
+    sendList(d, d.g:Moves())
+  end
+  return true
+end
+CP.SyncSend = syncSend
 
 local function startPlay(d, myColor)
   local cur = CP.cur
@@ -619,27 +731,69 @@ local function startPlay(d, myColor)
   d.state = "play"
   local secs = (d.tc or 0) * 60
   d.clock = { w = secs, b = secs }
-  d.turnAt = now()
-  d.heardAt = now()
-  d.keepAt = now()
+  local t = now()
+  d.turnAt, d.heardAt, d.keepAt = t, t, t
+  newTurn(d, t)
   CP.cur = d
   d.kind = d.test and "self" or "pvp"
   netSave(d)
+  if not d.test then
+    -- the challenger says it heard the yes (the other side sends its yes again until it hears from us)
+    if d.role == "out" then syncSend(d, "C5") else d.needAck = { at = t, tries = 1 } end
+  end
   if TCF.PlaySound then TCF:PlaySound("click") end
   notify("start", "pvp")
 end
 
+-- another character of this account has a game against a player going (saved on that character)
+local function elsewhere()
+  if not TCF.db then return nil end
+  local s = TCF:ChessData().net
+  if type(s) == "table" and s.char and TCF.charKey and s.char ~= TCF.charKey and not (CP.net and CP.net.state ~= "over") then return s end
+end
+CP.Elsewhere = elsewhere
+local function charName(key) return type(key) == "string" and (key:match("^([^%-]+)") or key) or "another character" end
+function CP.ElsewhereText()
+  local s = elsewhere()
+  if not s then return nil end
+  return string.format("Your game with %s is on %s. Finish it there, or resign it here.", CP.ShortName(s.opp), charName(s.char))
+end
+
 local function busy()
   local d = CP.net
-  return d ~= nil and d.state ~= "over"
+  return (d ~= nil and d.state ~= "over") or elsewhere() ~= nil
 end
 CP.Busy = busy
+
+-- resign the game another character of the account has going (one rating, one game at a time). The other
+-- player claims it when that character doesn't answer, and both screens show the same changes.
+function TCF:ChessResignElsewhere()
+  local s = elsewhere()
+  if not s then return false end
+  local c = self:ChessData()
+  local myR = floor(clamp(s.myR, CP.MIN_RATING, CP.MAX_RATING, CP.START_RATING))
+  local myN = floor(clamp(s.myN, 0, 999999, 0))
+  local oppR = floor(clamp(s.oppR, CP.MIN_RATING, CP.MAX_RATING, CP.START_RATING))
+  local change = CP.Change(myR, myN, oppR, 0)
+  local ply = 0
+  if type(s.moves) == "string" then for _ in s.moves:gmatch("%S+") do ply = ply + 1 end end
+  c.net = nil
+  if ply >= CP.ABORT_PLIES then
+    record(c.pvp, change, 0)
+    c.who = TCF.charKey
+    afterRating()
+  else change = nil end
+  if type(s.id) == "string" then addEnded(s.id, change and "L" or "X", ply, change and "resign" or "abort", change and "r" or "x") end
+  notify("state", "resigned")
+  return true, change
+end
 
 -- challenge a player by name (a group member's name as TCF:PartyMembers gives it, or a name typed in):
 -- tc 0, 5 or 15 (minutes each), col "w" / "b" / "r" (the colour you want)
 function TCF:ChessChallenge(name, tc, col)
   if not self.db then return false end
   local c = self:ChessData()
+  if elsewhere() then return false, CP.ElsewhereText() end
   if busy() then return false, "You already have a chess game with a player going." end
   tc = tonumber(tc) or 0
   if tc ~= 0 and tc ~= 5 and tc ~= 15 then return false, "Pick a time: untimed, 15 minutes or 5 minutes." end
@@ -656,8 +810,7 @@ function TCF:ChessChallenge(name, tc, col)
     full, target = clean, clean
   end
   if isMe(full) then return false, "That's you. Pick another player." end
-  local cur = CP.cur
-  if cur and cur.kind == "cpu" and not cur.over then AI.Cancel(); cur.thinking = false end
+  -- (a game against the computer on the board goes on while you wait; it pauses if the challenge is accepted)
   c.opts.tc, c.opts.pcolor = tc, col
   local d = { id = newId(), role = "out", opp = full, oppBase = base(full), state = "asking", tc = tc, want = col,
               expires = now() + CP.INVITE_TIME, myR = c.pvp.r, myN = c.pvp.n }
@@ -676,14 +829,23 @@ function TCF:ChessWithdraw()
   return true
 end
 
+-- a player who keeps asking: muted for a while (longer the second time)
+local muted, muteLog = {}, {}
+local function mute(b, secs)
+  b = b or ""
+  local t = now()
+  if muteLog[b] and t - muteLog[b] < MUTE_AGAIN then secs = MUTE_AGAIN end
+  muteLog[b] = t
+  muted[b] = t + secs
+end
+
 -- answer the challenge you were sent
-local muted = {}
 function TCF:ChessAnswer(accept)
   local d = CP.net
   if not d or d.state ~= "invited" then return false end
   if not accept then
     send(d, "C2", "n", "", "", "")
-    muted[d.oppBase or ""] = now() + MUTE_AFTER_NO
+    mute(d.oppBase, MUTE_AFTER_NO)
     d.state, d.over, d.result = "over", true, "declined"
     notify("state", "declined")
     return true
@@ -692,9 +854,8 @@ function TCF:ChessAnswer(accept)
   d.myR, d.myN = c.pvp.r, c.pvp.n
   local theirs = d.want
   if theirs == "r" then theirs = random(2) == 1 and "w" or "b" end
+  d.theirCol = theirs
   send(d, "C2", "y", theirs, d.myR, d.myN)
-  local cur = CP.cur
-  if cur and cur.kind == "cpu" and not cur.over then AI.Cancel(); cur.thinking = false end
   startPlay(d, theirs == "w" and "b" or "w")
   return true
 end
@@ -711,7 +872,8 @@ function CP.NetMove(uci)
   local side = rec.color
   if d.tc > 0 and plyBefore >= 2 then d.clock[side] = max(0, d.clock[side] - (t - d.turnAt)) end
   d.turnAt = t
-  d.drawOffer = nil
+  newTurn(d, t)
+  if d.drawOffer == "opp" then d.drawOffer = nil end   -- (a move says no to their offer; my own offer stands)
   local ply = g:Ply()
   d.unacked = { ply = ply, at = t, tries = 1 }
   send(d, "C3", ply, rec.uci, posHash(g), d.tc > 0 and clk10(d.clock[side]) or 0)
@@ -737,6 +899,7 @@ function TCF:ChessOfferDraw()
   if d.test then d.drawOffer = "opp"; notify("draw", "opp"); return true end
   d.drawOffer = "me"
   send(d, "C4", "d", d.g:Ply())
+  netSave(d)
   notify("draw", "me")
   return true
 end
@@ -749,19 +912,22 @@ function TCF:ChessAnswerDraw(yes)
   else
     d.drawOffer = nil
     send(d, "C4", "n", d.g:Ply())
+    netSave(d)
     notify("draw", nil)
   end
   return true
 end
 
--- the other player is gone (CP.GONE_TIME on their turn), or their clock ran out and they said nothing: claim the
--- win, or abort a game that has barely started
+-- the other player is gone (CP.GONE_TIME without a word on their turn), took CP.MOVE_LIMIT over a move in an
+-- untimed game, or their clock ran out and they said nothing: claim the win, or abort a game that has barely started
 function CP.CanClaim(d)
   d = d or CP.net
   if not d or d.state ~= "play" or d.test then return false end
   if d.g:Turn() == d.color then return false end
   local t = now()
-  if t - (d.heardAt or t) >= CP.GONE_TIME then return true, d.g:Ply() < CP.ABORT_PLIES and "abort" or "gone" end
+  local early = d.g:Ply() < CP.ABORT_PLIES
+  if t - (d.heardAt or t) >= CP.GONE_TIME then return true, early and "abort" or "gone" end
+  if d.tc == 0 and t - (d.turnStart or t) >= CP.MOVE_LIMIT then return true, early and "abort" or "slow" end
   if d.tc > 0 then
     local _, _, w, b = CP.Clocks(d)
     local left = d.color == "w" and b or w
@@ -769,13 +935,24 @@ function CP.CanClaim(d)
   end
   return false
 end
+-- seconds until a claim (for the screen), or nil
+function CP.ClaimIn(d)
+  d = d or CP.net
+  if not d or d.state ~= "play" or d.test or d.g:Turn() == d.color then return nil end
+  local t = now()
+  local left = CP.GONE_TIME - (t - (d.heardAt or t))
+  if d.tc == 0 then left = min(left, CP.MOVE_LIMIT - (t - (d.turnStart or t))) end
+  return max(0, left)
+end
 function TCF:ChessClaim()
   local d = CP.net
   local ok, how = CP.CanClaim(d)
   if not ok then return false end
   if how == "abort" then netFinish(d, "abort", "abort", "x")
-  elseif how == "time" then netFinish(d, "win", "time", "w")
-  else netFinish(d, "win", "gone", "w") end
+  elseif how == "time" then
+    local res, why = flagResult(d, d.color == "w" and "b" or "w")
+    netFinish(d, res, why, "w")
+  else netFinish(d, "win", how, "w") end
   return true
 end
 -- abort a game with fewer than 2 moves (either player)
@@ -792,7 +969,6 @@ function TCF:ChessSelfGame(tc)
   local d = { id = "000000", role = "out", opp = CP.TEST_OPP, oppBase = "mirrorcat", state = "asking", tc = tonumber(tc) or 5,
               test = true, myR = self:ChessData().pvp.r, myN = self:ChessData().pvp.n, oppR = 1500, oppN = 30 }
   CP.net = d
-  AI.Cancel()
   startPlay(d, "w")
   return true
 end
@@ -805,6 +981,7 @@ function CP.SelfMove(uci)
   local t = now()
   if d.tc > 0 and plyBefore >= 2 then d.clock[rec.color] = max(0, d.clock[rec.color] - (t - d.turnAt)) end
   d.turnAt = t
+  newTurn(d, t)
   d.drawOffer = nil
   notify("move", rec, "me")
   local st, winner = d.g:Status()
@@ -831,44 +1008,71 @@ local function oppOf(sender)
   if d and d.oppBase == base(sender) then return d end
 end
 
-local function syncSend(d, kind)
-  local t = now()
-  d.syncAt = d.syncAt or {}
-  if t - (d.syncAt[kind] or -1e9) < SYNC_GAP then return false end
-  d.syncAt[kind] = t
-  if kind == "C5" then
-    local w, b = CP.Clocks(d)
-    send(d, "C5", d.g:Ply(), posHash(d.g), clk10(w or 0), clk10(b or 0))
-  else
-    local list = d.g:Moves()
-    local parts = max(1, math.ceil(#list / CHUNK))
-    for p = 1, parts do
-      local chunk = {}
-      for i = (p - 1) * CHUNK + 1, min(#list, p * CHUNK) do chunk[#chunk + 1] = list[i] end
-      send(d, "C6", p, parts, #list, table.concat(chunk, "."))
+-- on your ignore list
+local function ignored(name)
+  local short = CP.ShortName(name)
+  for _, fn in ipairs({ C_FriendList and C_FriendList.IsIgnored, IsIgnored }) do
+    if type(fn) == "function" then
+      for _, n in ipairs({ name, short }) do
+        local ok, r = pcall(fn, n)
+        if ok and r then return true end
+      end
     end
   end
-  return true
+  return false
 end
-CP.SyncSend = syncSend
+-- in your group, a friend, or in your guild
+local function known(name)
+  if member(name) then return true end
+  local short = CP.ShortName(name)
+  local fi = C_FriendList and C_FriendList.GetFriendInfo
+  if type(fi) == "function" then
+    local ok, info = pcall(fi, short)
+    if ok and info then return true end
+  end
+  if IsInGuild and GetNumGuildMembers and GetGuildRosterInfo then
+    local ok, g = pcall(IsInGuild)
+    if ok and g then
+      local okN, n = pcall(GetNumGuildMembers)
+      local b = base(name)
+      for i = 1, min(1000, okN and tonumber(n) or 0) do
+        local okR, nm = pcall(GetGuildRosterInfo, i)
+        if okR and base(nm) == b then return true end
+      end
+    end
+  end
+  return false
+end
+CP.Known = known
 
+local strangerAt = -1e9
 local function onChallenge(sender, id, target, tc, col, r, n, s)
   if not isMe(target) then return end
-  tc, r, n = tonumber(tc), tonumber(r), tonumber(n)
+  tc, r, n = int(tc, 0, 15), int(r, CP.MIN_RATING, CP.MAX_RATING), int(n, 0, 999999)
   if tc ~= 0 and tc ~= 5 and tc ~= 15 then return end
   if col ~= "w" and col ~= "b" and col ~= "r" then return end
   if not CP.RatingOK(r, n) then return end
   local t = now()
   if s.lastC1 and t - s.lastC1 < CHALLENGE_GAP then return end
   s.lastC1 = t
+  if ignored(sender) then return end   -- (no answer and no popup for a player you ignore)
   local b = base(sender)
-  if muted[b] and t < muted[b] then return end
-  muted[b] = nil
-  local d = CP.net
   local tmp = { id = id, opp = sender, oppBase = b }
-  if (d and d.state ~= "over") or (InCombatLockdown and InCombatLockdown()) then
+  local d = CP.net
+  if busy() or (InCombatLockdown and InCombatLockdown()) then
     if not (d and d.id == id) then send(tmp, "C2", "b", "", "", "") end
     return
+  end
+  if muted[b] and t < muted[b] then return end
+  muted[b] = nil
+  -- your choice of who may challenge you (New game, Player: Everyone, Friends and guild, Nobody)
+  local who = TCF:ChessData().opts.invites
+  local friend = known(sender)
+  if who == "off" or (who == "known" and not friend) then send(tmp, "C2", "f", "", "", ""); return end
+  -- a stranger's challenge pops up at most once a minute (whoever sends it)
+  if not friend then
+    if t - strangerAt < CP.INVITE_GAP then send(tmp, "C2", "b", "", "", ""); return end
+    strangerAt = t
   end
   CP.net = { id = id, role = "in", opp = sender, oppBase = b, state = "invited", tc = tc, want = col,
              oppR = r, oppN = n, expires = t + CP.INVITE_TIME }
@@ -877,15 +1081,24 @@ local function onChallenge(sender, id, target, tc, col, r, n, s)
 end
 
 local function onAnswer(d, ans, col, r, n)
+  if d.state == "play" then
+    if ans == "y" and d.role == "out" then syncSend(d, "C5") end   -- (our first word was lost: again)
+    return
+  end
+  if d.state == "over" then
+    -- a yes after the challenge ran out or was withdrawn: called off, so the other side isn't left waiting
+    if ans == "y" and not d.g and d.role == "out" then send(d, "C4", "x", 0) end
+    return
+  end
   if d.state ~= "asking" then return end
   if ans == "y" then
-    r, n = tonumber(r), tonumber(n)
+    r, n = int(r, CP.MIN_RATING, CP.MAX_RATING), int(n, 0, 999999)
     if (col ~= "w" and col ~= "b") or not CP.RatingOK(r, n) then return end
     if d.want ~= "r" and col ~= d.want then return end
     d.oppR, d.oppN = r, n
     startPlay(d, col)
-  elseif ans == "n" or ans == "b" then
-    d.state, d.over, d.result = "over", true, ans == "n" and "declined" or "busy"
+  elseif ans == "n" or ans == "b" or ans == "f" then
+    d.state, d.over, d.result = "over", true, ans == "n" and "declined" or ans == "f" and "closed" or "busy"
     notify("state", d.result)
   end
 end
@@ -899,15 +1112,21 @@ local function onMove(d, ply, uci, hash, clk)
     return
   end
   if ply == mine + 1 and g:Turn() ~= d.color then
+    local t = now()
+    -- their clock as we count it: what they send can't be more than that (and the time a message takes)
+    local side = g:Turn()
+    local ours = d.clock[side]
+    if d.tc > 0 and mine >= 2 then ours = ours - (t - d.turnAt) end
     local rec = g:Move(uci)
     if not rec then syncSend(d, "C5"); return end
     if posHash(g) ~= hash then g:Undo(); syncSend(d, "C5"); return end
-    local side = rec.color
-    if d.tc > 0 then d.clock[side] = clk / 10 end
-    d.turnAt = now()
-    d.drawOffer = nil
+    if d.tc > 0 then d.clock[side] = max(0, min(clk / 10, max(0, ours) + CP.CLOCK_LAG)) end
+    d.turnAt = t
+    newTurn(d, t)
+    if d.drawOffer == "me" then d.drawOffer = nil end   -- (their move says no to my offer; theirs stands)
     d.unacked = nil
     d.syncAt = nil
+    d.syncFails = nil
     syncSend(d, "C5")
     netSave(d)
     if TCF.PlaySound then TCF:PlaySound("click") end
@@ -927,50 +1146,58 @@ local function onWhere(d, ply, hash, cw, cb)
   if ply == mine and hash == posHash(g) then
     if d.unacked and d.unacked.ply <= ply then d.unacked = nil end
     d.resumeTries = nil
-    -- their own clock is theirs to say
+    d.syncFails = nil
+    -- their own clock is theirs to say, but never more than we count
     if d.tc > 0 and d.state == "play" then
       local side = d.color == "w" and "b" or "w"
       local v = (side == "w" and cw or cb) / 10
       if g:Ply() >= 2 and g:Turn() == side then
-        -- the clock they sent is as it stood when they sent it: count from now
-        d.clock[side] = v; d.turnAt = now()
+        local t = now()
+        local ours = d.clock[side] - (t - d.turnAt)
+        d.clock[side] = min(v, ours); d.turnAt = t
       elseif g:Turn() ~= side then
-        d.clock[side] = v
+        d.clock[side] = min(v, d.clock[side])
       end
     end
     return
   end
-  if d.state ~= "play" then return end
+  if d.state ~= "play" then
+    if ply < mine then syncSend(d, "C6") end   -- (a player who missed our last move: it goes to them)
+    return
+  end
   if ply < mine then syncSend(d, "C6")
   elseif ply > mine then syncSend(d, "C5")
   else syncSend(d, "C6") end
 end
 
--- C6: their whole move list (in parts)
+-- which colour makes move k of this game
+local function moverOf(g, k)
+  local first = (g:StartFEN() or ""):match(" ([wb]) ") or "w"
+  if k % 2 == 1 then return first end
+  return first == "w" and "b" or "w"
+end
+-- C6: their whole move list. Only taken when it is ours plus one move of theirs (a move we missed): a move both
+-- sides have stays, and our own moves are ours alone.
 local function adoptList(d, list)
   local g = d.g
   local mineList = g:Moves()
   local k = 1
   while k <= #list and k <= #mineList and list[k] == mineList[k] do k = k + 1 end
   if k > #list and k > #mineList then return "same" end
-  if k > #list then return "behind" end           -- theirs is a start of mine: they are behind
-  local take
-  if k > #mineList then take = true               -- mine is a start of theirs: theirs is newer
-  else
-    -- they differ at move k: the side that made move k is right
-    local test = Chess.LoadGame({ fen = g:StartFEN(), moves = { unpack(mineList, 1, k - 1) } })
-    local mover = test and test:Turn()
-    take = mover ~= nil and mover ~= d.color
-  end
-  if not take then return "mine" end
-  local ng = Chess.LoadGame({ fen = g:StartFEN(), moves = list })
-  if not ng then return "bad" end
-  d.g = ng
+  if k > #list then return "behind" end            -- theirs is a start of ours: they are behind
+  if k <= #mineList then return "mine" end         -- the lists differ: ours stays
+  if #list ~= #mineList + 1 or moverOf(g, k) == d.color then return "mine" end
+  if not g:Move(list[k]) then return "bad" end
   return "took"
 end
+CP.AdoptList = adoptList
 local function onList(d, part, of, total, text)
-  if d.state ~= "play" then syncSend(d, "C5"); return end
-  if of < 1 or of > 20 or part < 1 or part > of or total > CP.MAX_PLIES then return end
+  if d.state ~= "play" then
+    -- (over: a player behind us gets our moves, so the board ending reaches them)
+    if total < d.g:Ply() then syncSend(d, "C6") else syncSend(d, "C5") end
+    return
+  end
+  if part > of then return end
   local moves = {}
   if text ~= "" then
     for u in (text .. "."):gmatch("([^%.]*)%.") do
@@ -991,69 +1218,105 @@ local function onList(d, part, of, total, text)
   local res = adoptList(d, list)
   d.resumeTries = nil
   if res == "took" then
-    d.turnAt = now()
+    local t = now()
+    d.turnAt = t
+    newTurn(d, t)
     d.unacked = nil
-    d.drawOffer = nil
+    if d.drawOffer == "me" then d.drawOffer = nil end
+    d.syncFails = nil
     netSave(d)
     notify("sync", "took")
     syncSend(d, "C5")
     netCheckEnd(d)
   elseif res == "same" then
+    d.syncFails = nil
     syncSend(d, "C5")
-  elseif res == "behind" or res == "mine" then
-    syncSend(d, "C6"); syncSend(d, "C5")
+  else
+    -- (they are behind, or their list would change ours: ours goes to them, a few times at most, so two lists
+    -- that can't agree don't talk forever)
+    d.syncFails = (d.syncFails or 0) + 1
+    if d.syncFails <= 4 then syncSend(d, "C6"); syncSend(d, "C5") end
   end
 end
 
--- C4: an ending, a draw offer or an answer
+-- C4: an ending, a draw offer or an answer. Endings that would cost us are only taken when our own side agrees.
 local function onKind(d, kind, ply, of)
   if kind == "k" then
     if d.pending and d.pending.kind == of then d.pending = nil end
     return
   end
-  if kind == "d" then
-    if d.state == "play" and ply == d.g:Ply() and d.drawOffer ~= "me" then d.drawOffer = "opp"; notify("draw", "opp") end
+  if d.state == "asking" or d.state == "invited" then
+    if kind == "x" then d.state, d.over, d.result = "over", true, "withdrawn"; notify("state", "withdrawn") end
     return
-  elseif kind == "n" then
-    if d.state == "play" and d.drawOffer == "me" then d.drawOffer = nil; notify("draw", "declined") end
-    return
-  end
-  if d.state == "asking" and kind == "x" then
-    d.state, d.over, d.result = "over", true, "withdrawn"; notify("state", "withdrawn"); return
-  end
-  if d.state == "invited" and kind == "x" then
-    d.state, d.over, d.result = "over", true, "withdrawn"; notify("state", "withdrawn"); return
   end
   if d.state ~= "play" then
     if d.over then send(d, "C4", "k", ply, kind) end   -- (they didn't hear our answer)
     return
   end
+  local g = d.g
+  local mine = g:Ply()
+  local myMove = g:Turn() == d.color
+  if kind == "d" then
+    -- an offer made at this position, or just before their own move (an offer stands through the offerer's move)
+    if d.drawOffer ~= "me" and (ply == mine or (ply == mine - 1 and myMove)) then d.drawOffer = "opp"; netSave(d); notify("draw", "opp") end
+    return
+  elseif kind == "n" then
+    if d.drawOffer == "me" then d.drawOffer = nil; netSave(d); notify("draw", "declined") end
+    return
+  end
   if kind == "r" then netFinish(d, "win", "resign")
-  elseif kind == "a" then if d.drawOffer == "me" then netFinish(d, "draw", "agreed") else return end
+  elseif kind == "a" then
+    if d.drawOffer ~= "me" then syncSend(d, "C5"); return end
+    netFinish(d, "draw", "agreed")
+  elseif kind == "t" then
+    local res, why = flagResult(d, d.color == "w" and "b" or "w")
+    netFinish(d, res, why)
+  elseif kind == "x" or kind == "o" then
+    if mine < CP.ABORT_PLIES then netFinish(d, "abort", kind == "o" and "lost" or "abort")
+    elseif kind == "o" then
+      -- they don't have this game any more (a lost save): our moves go to them; if they never answer with a
+      -- move, the game can be claimed like any other
+      d.oppLost = now()
+      syncSend(d, "C6"); syncSend(d, "C5")
+      return
+    else syncSend(d, "C5"); return end
   elseif kind == "w" then
-    local _, _, w, b = CP.Clocks(d)
-    local mine = d.color == "w" and w or b
-    netFinish(d, "loss", (d.tc > 0 and mine and mine <= 0) and "time" or "gone")
-  elseif kind == "t" then netFinish(d, "win", "time")
-  elseif kind == "x" then netFinish(d, "abort", "abort")
-  elseif kind == "o" then netFinish(d, "abort", "lost")
+    -- a claim against us: only when it is our move and our side agrees (our clock ran out, we were away or out
+    -- of touch for about 5 minutes on this move, or took about 10 minutes over it in an untimed game)
+    if not myMove then syncSend(d, "C5"); return end
+    local t = now()
+    local res, why
+    if d.tc > 0 then
+      local _, _, w, b = CP.Clocks(d)
+      if (d.color == "w" and w or b) <= 0 then res, why = flagResult(d, d.color) end
+    end
+    if not res then
+      local quiet = max(d.maxQuiet or 0, t - (d.prevHeard or t))
+      if quiet >= CP.GONE_TIME - CP.CLAIM_SLACK then res, why = "loss", "gone"
+      elseif d.tc == 0 and t - (d.turnStart or t) >= CP.MOVE_LIMIT - CP.CLAIM_SLACK then res, why = "loss", "slow" end
+    end
+    if not res then syncSend(d, "C5"); return end
+    netFinish(d, res, why)
   else return end
   send(d, "C4", "k", ply, kind)
 end
 
--- a message about a game we finished: say how it ended (a late resync from a player who was away)
-local ENDED_KIND = { W = "r", L = "w", D = "a", X = "x" }
+-- a message about a game we finished: say how it ended (a late resync from a player who was away). A game the
+-- board ended sends its moves (the late player's board finds the same ending); otherwise the ending we told.
 local function answerEnded(sender, id)
   local c = TCF:ChessData()
   local e = c.ended[id]
   local tmp = { id = id, opp = sender, oppBase = base(sender) }
-  if type(e) == "table" and ENDED_KIND[e.k] then
-    -- W (we won): they lost, as if they resigned ("w": we claimed it); L: we lost, "r" from us; D drawn; X aborted
-    local k = e.k == "W" and "w" or e.k == "L" and "r" or e.k == "D" and "a" or "x"
-    send(tmp, "C4", k, e.ply or 0)
-  else
-    send(tmp, "C4", "o", 0)
+  if type(e) ~= "table" then send(tmp, "C4", "o", 0); return end
+  if type(e.m) == "string" and e.m ~= "" then
+    local list = {}
+    for u in e.m:gmatch("%S+") do list[#list + 1] = u end
+    sendList(tmp, list)
+    return
   end
+  local k = type(e.tell) == "string" and e.tell:match("^[rawxt]$") and e.tell
+    or (e.k == "W" and "w" or e.k == "L" and "r" or e.k == "D" and "a" or "x")
+  send(tmp, "C4", k, floor(clamp(e.ply, 0, CP.MAX_PLIES, 0)))
 end
 
 local function onAddon(prefix, text, channel, sender)
@@ -1075,43 +1338,51 @@ local function onAddon(prefix, text, channel, sender)
   if not d or d.id ~= id then
     -- a game we no longer have (finished while they were away)
     if (kind == "C5" or kind == "C6" or kind == "C3") and TCF:ChessData().ended[id] then
-      s.endedAt = s.endedAt or 0
+      s.endedAt = s.endedAt or -1e9
       if now() - s.endedAt >= SYNC_GAP then s.endedAt = now(); answerEnded(sender, id) end
     elseif (kind == "C5" or kind == "C6") and channel == "WHISPER" then
       -- an id we never had: say so (once in a while), so their game doesn't wait for nothing
-      s.unknownAt = s.unknownAt or 0
+      s.unknownAt = s.unknownAt or -1e9
       if now() - s.unknownAt >= 30 and (not d or d.state == "over") then
         s.unknownAt = now(); send({ id = id, opp = sender }, "C4", "o", 0)
       end
     end
     return
   end
-  if d.state ~= "over" then d.heardAt = now() end
+  -- (heard from them: the silence before this counts toward a claim against us; "no such game" isn't a sign of life)
+  local isLost = kind == "C4" and f[1] == "o"
+  if d.state ~= "over" and not isLost then
+    local t = now()
+    d.prevHeard = d.heardAt
+    if d.state == "play" and d.heardAt and t - d.heardAt > (d.maxQuiet or 0) then d.maxQuiet = t - d.heardAt end
+    d.heardAt = t
+    if kind ~= "C2" then d.needAck = nil end
+  end
   if d.opp ~= sender and channel == "WHISPER" then d.opp = sender end   -- (the name as the game sends it)
   if kind == "C2" then
     if d.role == "out" and #f == 4 then onAnswer(d, f[1], f[2], f[3], f[4]) end
     return
   end
   if not d.g and kind ~= "C4" then return end
-  local ply = tonumber(f[1] or "")
   if kind == "C4" then
     local k = f[1]
-    local p = tonumber(f[2] or "")
-    if (#f == 2 or #f == 3) and k and k:match("^[rdnawxtok]$") and p and p >= 0 and p <= CP.MAX_PLIES then onKind(d, k, p, f[3]) end
+    local p = int(f[2], 0, CP.MAX_PLIES)
+    if (#f == 2 or #f == 3) and k and k:match("^[rdnawxtok]$") and p then onKind(d, k, p, f[3]) end
     return
   end
-  if not ply or ply ~= floor(ply) or ply < 0 or ply > CP.MAX_PLIES then return end
+  local ply = int(f[1], 0, CP.MAX_PLIES)
+  if not ply then return end
   if kind == "C3" then
-    local clk = tonumber(f[4] or "")
-    if #f == 4 and ply >= 1 and Chess.ValidUCI(f[2]) and f[3]:match("^%x%x%x%x%x%x%x%x$") and clk and #f[4] <= 7 then
+    local clk = int(f[4], 0, CP.MAX_CLOCK10)
+    if #f == 4 and ply >= 1 and Chess.ValidUCI(f[2]) and f[3]:match("^%x%x%x%x%x%x%x%x$") and clk then
       onMove(d, ply, f[2], f[3], clk)
     end
   elseif kind == "C5" then
-    local cw, cb = tonumber(f[3] or ""), tonumber(f[4] or "")
-    if #f == 4 and f[2]:match("^%x%x%x%x%x%x%x%x$") and cw and cb and #f[3] <= 7 and #f[4] <= 7 then onWhere(d, ply, f[2], cw, cb) end
+    local cw, cb = int(f[3], 0, CP.MAX_CLOCK10), int(f[4], 0, CP.MAX_CLOCK10)
+    if #f == 4 and f[2]:match("^%x%x%x%x%x%x%x%x$") and cw and cb then onWhere(d, ply, f[2], cw, cb) end
   elseif kind == "C6" then
-    local of, total = tonumber(f[2] or ""), tonumber(f[3] or "")
-    if #f == 4 and of and total and #f[4] <= 220 then onList(d, ply, of, total, f[4]) end
+    local of, total = int(f[2], 1, 20), int(f[3], 0, CP.MAX_PLIES)
+    if #f == 4 and of and total and ply >= 1 and #f[4] <= 220 then onList(d, ply, of, total, f[4]) end
   end
 end
 CP.OnAddon = onAddon
@@ -1127,7 +1398,7 @@ local function tick()
     return
   elseif d.state == "invited" and t >= d.expires then
     send(d, "C2", "n", "", "", "")
-    muted[d.oppBase or ""] = t + MUTE_AFTER_NO
+    mute(d.oppBase, MUTE_AFTER_EXPIRED)
     d.state, d.over, d.result = "over", true, "expired"
     notify("state", "expired")
     return
@@ -1135,15 +1406,28 @@ local function tick()
   if d.test then
     if d.state == "play" and d.tc > 0 then
       local w, b = CP.Clocks(d)
-      if (d.g:Turn() == "w" and w or b) <= 0 then netFinish(d, d.g:Turn() == "w" and "loss" or "win", "time") end
+      local side = d.g:Turn()
+      if (side == "w" and w or b) <= 0 then
+        local res, why = flagResult(d, side)   -- (the test game is played from White's side)
+        netFinish(d, res, why)
+      end
     end
     return
   end
   if d.state == "play" then
-    -- my clock ran out on my turn: I lose (my addon keeps my clock), and they hear it
+    -- my clock ran out on my turn: I lose (or draw, when they can't checkmate), and they hear it
     if d.tc > 0 and d.g:Turn() == d.color and d.g:Ply() >= 2 then
       local w, b = CP.Clocks(d)
-      if (d.color == "w" and w or b) <= 0 then netFinish(d, "loss", "time", "t"); return end
+      if (d.color == "w" and w or b) <= 0 then
+        local res, why = flagResult(d, d.color)
+        netFinish(d, res, why, "t"); return
+      end
+    end
+    -- my yes not heard yet (nothing from the challenger since): again
+    local a = d.needAck
+    if a and t - a.at >= RESEND then
+      if a.tries >= RESEND_TRIES or not d.theirCol then d.needAck = nil
+      else a.tries, a.at = a.tries + 1, t; send(d, "C2", "y", d.theirCol, d.myR, d.myN) end
     end
     -- my last move not answered: again
     local u = d.unacked
@@ -1165,10 +1449,13 @@ local function tick()
         syncSend(d, "C6"); syncSend(d, "C5")
       end
     end
-    -- where I am, now and then, while they are around (so a player who goes away shows)
+    -- where I am, now and then (so a player who goes away shows). The player to move keeps saying it (they are
+    -- thinking, not gone); the one waiting only while they hear the other.
     if t - (d.keepAt or 0) >= KEEPALIVE then
       d.keepAt = t
-      if t - (d.heardAt or 0) < KEEPALIVE_QUIET then d.syncAt = nil; syncSend(d, "C5") end
+      local quiet = t - (d.heardAt or 0)
+      local myMove = d.g:Turn() == d.color
+      if quiet < KEEPALIVE_QUIET or (myMove and quiet < CP.MOVE_LIMIT + KEEPALIVE) then d.syncAt = nil; syncSend(d, "C5") end
     end
   elseif d.state == "over" then
     local p = d.pending
@@ -1204,12 +1491,18 @@ local function netRestore()
               color = s.color == "b" and "b" or "w", g = g, kind = "pvp",
               myR = floor(clamp(s.myR, CP.MIN_RATING, CP.MAX_RATING, CP.START_RATING)), myN = floor(clamp(s.myN, 0, 999999, 0)),
               oppR = floor(clamp(s.oppR, CP.MIN_RATING, CP.MAX_RATING, CP.START_RATING)), oppN = floor(clamp(s.oppN, 0, 999999, 0)),
-              clock = { w = clamp(s.cw, 0, 3600, tc * 60), b = clamp(s.cb, 0, 3600, tc * 60) }, drawOffer = nil }
+              clock = { w = clamp(s.cw, 0, 3600, tc * 60), b = clamp(s.cb, 0, 3600, tc * 60) },
+              drawOffer = (s.drawOffer == "me" or s.drawOffer == "opp") and s.drawOffer or nil }
   -- the time away counts on the clock of whoever was to move (each addon keeps its own player's clock)
-  local away = max(0, serverNow() - (tonumber(s.at) or serverNow()))
+  local srv = serverNow()
+  local at = clamp(s.at, 0, srv, srv)
+  local away = max(0, srv - at)
   if tc > 0 and g:Ply() >= 2 and g:Turn() == d.color then d.clock[d.color] = max(0, d.clock[d.color] - away) end
   local t = now()
   d.turnAt, d.heardAt, d.keepAt = t, t, t
+  -- the move started this long ago (server time), and we were away this long (a claim against us then holds)
+  newTurn(d, t - max(0, srv - clamp(s.ts, 0, srv, srv)))
+  d.maxQuiet = away
   d.resumeTries, d.resumeAt = 0, t + 2
   CP.net, CP.cur = d, d
   return true
@@ -1234,9 +1527,14 @@ CP.Restore = restore
 
 local ev = CreateFrame("Frame")
 CP.frame = ev
-for _, e in ipairs({ "CHAT_MSG_ADDON", "PLAYER_LOGIN" }) do pcall(ev.RegisterEvent, ev, e) end
+for _, e in ipairs({ "CHAT_MSG_ADDON", "PLAYER_LOGIN", "PLAYER_LOGOUT" }) do pcall(ev.RegisterEvent, ev, e) end
 ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
   if not TCF.db then return end
+  if event == "PLAYER_LOGOUT" then
+    -- (the save's time is the time you left, so the time away counts right when you come back)
+    if restored and CP.net and CP.net.state == "play" then netSave(CP.net) end
+    return
+  end
   if not restored then restore() end
   if event == "CHAT_MSG_ADDON" then onAddon(a1, a2, a3, a4) end
 end)

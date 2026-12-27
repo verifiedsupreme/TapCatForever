@@ -4168,9 +4168,10 @@ def check_leaderboard(seed=1):
     step(2)
     ck(F.heroic() == 1, "and only once")
 
-    # 8. every client stayed inside the send limits: a gap of 2 seconds and at most 30 in 10 minutes
+    # 8. every client stayed inside the send limits: a gap of 2 seconds and at most 40 in 10 minutes
+    # (1.10.0: 40, an L1, its L2 and its L3 are three messages)
     budget = A.ev("TapCatForever.LB_SEND_BUDGET")
-    ck(budget == 30, "send budget %s" % budget)
+    ck(budget == 40, "send budget %s" % budget)
     def send_limits():
         for c in clients.values():
             ts = [t for (t, m) in c.sent if m[:3] in ("L1;", "L2;", "X1;")]
@@ -4284,7 +4285,7 @@ def check_leaderboard(seed=1):
     """)
     _lim = min(D.ev("TapCatForever.LB_READ_BUDGET"), D.ev("TapCatForever.LB_MAX_ENTRIES"))
     ck(D.ev("_boardCount()") == _lim, "at most %d kept from a minute's flood: %d" % (_lim, D.ev("_boardCount()")))
-    # the send limit: many newcomers in a row never push a client past 30 messages in 10 minutes
+    # the send limit: many newcomers in a row never push a client past the budget (40 messages in 10 minutes)
     s0 = len(D.sent)
     t0 = srv[0]
     for i in range(30):
@@ -4406,11 +4407,11 @@ def check_leaderboard(seed=1):
         _deliver("TapCatFvr", "L1;" .. n .. ";MAGE;5;1;1;0;1.5.3;" .. _srv, "Spammer-Forever")
       end
     """
-    # 30 messages that change nothing (an L2 about nobody), then 30 new players: only the first 10 are read
+    # 30 messages that change nothing (an L2 about nobody), then 30 new players: only the per-sender limit's worth are read
     H.ex('for i = 1, 30 do _deliver("TapCatFvr", "L2;Nobody-Forever;" .. _srv .. ";1.1.1.1.1.1.1.1.1;0;1.1.1.1.1.1.1", "Spammer-Forever") end')
     H.ex(flood % (1, 30))
     msgs, adds = H.ev("TapCatForever.LB_SENDER_MSGS"), H.ev("TapCatForever.LB_SENDER_ADDS")
-    ck(msgs == 40 and adds == 40, "per-sender limits %s %s" % (msgs, adds))
+    ck(msgs == 60 and adds == 40, "per-sender limits %s %s" % (msgs, adds))   # (1.10.0: 60 messages, L1 L2 L3)
     ck(H.ev("_boardCount()") == n0 + msgs - 30, "one sender: at most %d messages read in 10 minutes (%d)" % (msgs, H.ev("_boardCount()") - n0))
     H.ex("_clock = _clock + 601"); H.ex(flood % (31, 70))
     H.ex("_clock = _clock + 601"); H.ex(flood % (71, 90))

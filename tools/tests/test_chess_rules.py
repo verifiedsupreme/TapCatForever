@@ -261,6 +261,31 @@ def check(seed, load_addon):
         ck(ev("function(f) return (_C.NewGame(f)) end")(bad) is None, "bad FEN refused: %r" % bad)
     g = game("4k3/8/8/8/8/8/8/R3K3 w KQkq - 0 1")
     ck(g.FEN(g).split()[2] == "Q", "castling rights only where king and rook stand: %s" % g.FEN(g))
+
+    # ------------------------------------------------------------ (review) moves played, en passant under a pin, who can still mate
+    ck(ev('(function() local g = _C.NewGame(); for _, u in ipairs({"f2f3","e7e5","g2g4","d8h4"}) do g:Move(u) end; return g:MovesPlayed() end)()') == 2,
+       "Fool's mate is a win as Black in 2 moves")
+    ck(ev('(function() local g = _C.NewGame(); for _, u in ipairs({"e2e4","e7e5","f1c4","b8c6","d1h5","g8f6","h5f7"}) do g:Move(u) end; return g:MovesPlayed() end)()') == 4,
+       "Scholar's mate is a win as White in 4 moves")
+    # the black e4 pawn is pinned to its king by the rook on e1: after d2d4 it can't take, so no en passant square
+    fen = ev('(function() local g = _C.NewGame("4k3/8/8/8/4p3/8/3P4/4RK2 w - - 0 1"); g:Move("d2d4"); return g:FEN() end)()')
+    ck(fen.split()[3] == "-", "a pinned pawn can't take en passant: no square in the FEN (%s)" % fen)
+    fen = ev('(function() local g = _C.NewGame("4k3/8/8/8/4p3/8/3P4/5K2 w - - 0 1"); g:Move("d2d4"); return g:FEN() end)()')
+    ck(fen.split()[3] == "d3", "a free pawn can: d3 kept (%s)" % fen)
+    ck(ev('_C.NewGame("8/8/8/K1pP3r/8/8/8/7k w - c6 0 1"):FEN()').split()[3] == "-", "a FEN's en passant square under a horizontal pin is dropped")
+    # the same position with and without an en passant square nobody can use counts as the same (threefold repetition)
+    rep = ev('''(function()
+      local g = _C.NewGame("n3k3/8/8/8/4p3/8/3P4/4RK2 w - - 0 1")
+      for _, u in ipairs({ "d2d4", "a8b6", "e1e2", "b6a8", "e2e1", "a8b6", "e1e2", "b6a8", "e2e1" }) do assert(g:Move(u), u) end
+      return (g:Status())
+    end)()''')
+    ck(rep == "repetition", "a repetition isn't held back by an en passant square nobody can use: %s" % rep)
+    for fen, color, want in [("8/8/8/8/8/8/8/K1k5 w - - 0 1", "w", False), ("k7/8/8/8/8/8/8/KQ6 w - - 0 1", "w", True),
+                             ("8/8/8/8/8/8/8/KNk5 w - - 0 1", "w", False), ("8/8/8/8/8/8/p7/KNk5 w - - 0 1", "w", True),
+                             ("8/8/8/8/8/8/8/KBk5 w - - 0 1", "w", False), ("8/8/8/8/8/8/8/KBkb4 w - - 0 1", "w", False),
+                             ("8/8/8/8/8/8/8/KBk1b3 w - - 0 1", "w", True), ("8/8/8/8/8/8/8/KNNk4 w - - 0 1", "w", True),
+                             ("k7/8/8/8/8/8/8/KQ6 w - - 0 1", "b", False)]:
+        ck(ev('function(f, c) return _C.NewGame(f):CanMate(c) end')(fen, color) == want, "CanMate %s %s: %s" % (fen, color, want))
     print("chess rules section (perft, keys, mate, stalemate, repetition, fifty moves, material, castling, en passant, promotion, SAN, FEN, saves): all checks passed")
 
 if __name__ == "__main__":

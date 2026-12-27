@@ -2,9 +2,10 @@
 -- computer ChessAI.lua); this file draws them.
 --   TCF.UI.ChessView(parent) builds the whole chess view into any frame of 870 x 456 (the full layout) or 870 x 680
 --   (the compact window's layout, V:SetLayout("compact")) and returns the view (also TCF.chessView). For now the
---   Casino has it as its fifth game (UI_Casino.lua, the Chess button); Party Games takes it over at the merge:
---       TCF.UI.Builders.partygames: local chess = TCF.UI.ChessView(chessBox); chess:SetLayout(mode); chess:Refresh()
---   and TCF:OpenChess (ChessPlay.lua) selects that tab instead of the Casino's.
+--   Casino has it as its fifth game (UI_Casino.lua, the Chess button); Party Games takes it over at the merge
+--   (every step is in notes/chess/game.md, "Moving chess to Party Games"):
+--       local chess = TCF.UI.ChessView(chessBox); chess:SetLayout(mode); chess:Refresh()
+--   then TCF:OpenChess (ChessPlay.lua) selects that tab, and the Casino's Chess button, box and lines go.
 --
 -- Full layout: the board on the left (456 x 456: a wooden frame 12 wide and squares of 54), the players, the
 -- clocks, the move list and the buttons on the right (x 466, 402 wide). Compact layout: the board at 552 x 552
@@ -16,7 +17,8 @@
 -- pieces it can take); the last move and a king in check are lit; a pawn reaching the last rank asks which piece.
 -- You play from your side of the board (Flip turns it). One hit frame over the squares takes the clicks
 -- (V:Press, V:Move, V:Release in board units, from the board's top left); one OnUpdate runs only while a piece
--- slides, a piece is dragged or a clock runs.
+-- slides or a piece is dragged; a running clock redraws only the clocks (10 times a second), and the rest of the
+-- side redraws once a second while a game against a player runs or a challenge waits.
 local ADDON, TCF = ...
 local floor, min, max, abs = math.floor, math.min, math.max, math.abs
 local Chess, AI = TCF.Chess, TCF.ChessAI
@@ -328,6 +330,10 @@ function TCF.UI.ChessView(parent)
     mk("abort", "Abort", function() TCF:ChessAbort() end)
     mk("flip", "Flip board", function() V.flipOverride = not V.flipOverride; V:Deselect(); V:Render() end)
     mk("ratings", "Ratings", function() V:OpenSetup("ratings") end)
+    mk("elsewhere", "Resign it", function()
+      local ok = TCF:ChessResignElsewhere()
+      if ok then TCF:Notice("You resigned that game. It counts as a loss.", "why") end
+    end)
     mk("resume", "Back to game", function()
       local ok, err = TCF:ChessResumeCpu()
       if err then TCF:Notice(err, "why") end
@@ -340,6 +346,10 @@ function TCF.UI.ChessView(parent)
   V.barFull, V.barCompact = makeButtons(false), makeButtons(true)
 
   ---------------------------------------------------------------- the New game panel (computer, player, ratings)
+  local cover = CreateFrame("Frame", nil, root); cover:SetAllPoints(root); level(cover, root, 11)
+  cover.fill = cover:CreateTexture(nil, "BACKGROUND"); cover.fill:SetAllPoints(); cover.fill:SetColorTexture(0.03, 0.02, 0.05, 0.9)
+  cover:EnableMouse(true); cover:Hide()
+  V.cover = cover
   local setup = U.Panel(root, SIDE_W, FULL_H, 0.97); level(setup, root, 12)
   setup:EnableMouse(true)
   setup.fill = setup:CreateTexture(nil, "BACKGROUND", nil, -8)
@@ -361,11 +371,15 @@ function TCF.UI.ChessView(parent)
     pages[k] = p
   end
   setup.pages = pages
+  -- a row of buttons, one lit (w: one width for all, or e[3] each)
   local function choice(parent, x, y, list, get, set, w)
     local out = {}
-    for i, e in ipairs(list) do
-      local b = U.Button(parent, e[2], w or 84, 22, function() set(e[1]); TCF:PlaySound("click"); V:RefreshSetup() end)
-      at(b, parent, x + (i - 1) * ((w or 84) + 4), y)
+    local bx = x
+    for _, e in ipairs(list) do
+      local bw = e[3] or w or 84
+      local b = U.Button(parent, e[2], bw, 22, function() set(e[1]); TCF:PlaySound("click"); V:RefreshSetup() end)
+      at(b, parent, bx, y)
+      bx = bx + bw + 4
       out[#out + 1] = b
       b.val = e[1]
     end
@@ -471,6 +485,16 @@ function TCF.UI.ChessView(parent)
     end)
     p.decline = U.Button(p, "Decline", 90, 24, function() TCF:ChessAnswer(false); V:Refresh() end)
     at(p.accept, p, 12, y + 164); at(p.decline, p, 108, y + 164)
+    -- who may challenge you (your ignore list never can)
+    local il = U.Text(p, "GameFontNormal", "Challenges from", "LEFT"); at(il, p, 12, y + 202)
+    p.invites = choice(p, 122, y + 198, { { "all", "Everyone", 76 }, { "known", "Friends and guild", 118 }, { "off", "Nobody", 66 } },
+      function() return TCF:ChessData().opts.invites end, function(v) TCF:ChessData().opts.invites = v end)
+    if p.invites[2].HookScript then
+      p.invites[2]:HookScript("OnEnter", function(b)
+        if GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_TOP"); GameTooltip:SetText("Players in your group, your friends and your guild"); GameTooltip:Show() end
+      end)
+      p.invites[2]:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    end
     p.ratingLine = U.Text(p, "GameFontDisableSmall", "", "LEFT"); p.ratingLine:SetWidth(SIDE_W - 24); at(p.ratingLine, p, 12, FULL_H - 38 - 36)
   end
 
@@ -772,6 +796,10 @@ function TCF.UI.ChessView(parent)
     local side = cur.g:Turn()
     self.promoFrom, self.promoTo = from, to
     for _, b in ipairs(self.promo.btns) do b.pic:SetTexture(ART .. side .. b.kind) end
+    -- (black pieces on a light backing, white ones on the dark one, so both read clearly)
+    if self.promo.SetBackdropColor then
+      if side == "b" then self.promo:SetBackdropColor(0.86, 0.8, 0.68, 0.98) else self.promo:SetBackdropColor(0.1, 0.08, 0.12, 0.96) end
+    end
     local x, y = self:SqXY(to)
     local down = y < BOARD / 2
     self.promo:ClearAllPoints()
@@ -841,6 +869,8 @@ function TCF.UI.ChessView(parent)
     if cur.idle then
       local d = CP.net
       if d and d.state == "asking" then return string.format("Waiting for %s to answer.", short(d.opp)) end
+      local other = CP.ElsewhereText and CP.ElsewhereText()
+      if other then return other end
       return "Play the computer or challenge a player in your group."
     end
     local g = cur.g
@@ -848,6 +878,10 @@ function TCF.UI.ChessView(parent)
       local r = cur.result
       local how = CP.REASON_TEXT[cur.reason] or ""
       if r == "abort" then return cur.reason == "lost" and "The other player's addon no longer had this game, so it was called off." or "The game was aborted. No rating change." end
+      if cur.reason == "gone" or cur.reason == "slow" then
+        if r == "win" then return "You win " .. how .. "." end
+        return cur.reason == "slow" and "You lose, as your move took more than 10 minutes." or "You lose, as you were away for 5 minutes."
+      end
       if r == "draw" then return "Draw " .. how .. "." end
       if r == "win" then return "You win " .. how .. "." end
       return "You lose " .. how .. "."
@@ -865,10 +899,12 @@ function TCF.UI.ChessView(parent)
       if cur.drawOffer == "me" then who = who .. ". You offered a draw" end
       local ok, how = CP.CanClaim(cur)
       if ok then
-        if how == "abort" then return short(cur.opp) .. " has been away 5 minutes. You can abort the game." end
+        if how == "abort" then return short(cur.opp) .. " hasn't moved. You can abort the game." end
         if how == "time" then return short(cur.opp) .. "'s clock ran out. Claim the win." end
+        if how == "slow" then return short(cur.opp) .. " has taken 10 minutes over this move. You can claim the win." end
         return short(cur.opp) .. " has been away 5 minutes. You can claim the win."
       end
+      if cur.oppLost and not CP.MyTurn(cur) then return who .. ". Their addon lost this game, so they may not answer." end
       if cur.resumeTries and not CP.MyTurn(cur) then who = who .. ". Waiting to hear from them" end
     end
     return who .. "."
@@ -882,6 +918,9 @@ function TCF.UI.ChessView(parent)
     local sub = CP.REASON_TEXT[cur.reason] or ""
     if sub ~= "" then sub = sub:sub(1, 1):upper() .. sub:sub(2) end
     if r == "abort" then sub = "No rating change" end
+    if cur.reason == "gone" or cur.reason == "slow" then
+      if r == "loss" then sub = cur.reason == "slow" and "Your move took more than 10 minutes" or "You were away for 5 minutes" end
+    end
     if cur.change then
       local c = TCF:ChessData()
       local mine = cur.change.me or cur.change
@@ -896,14 +935,23 @@ function TCF.UI.ChessView(parent)
     return title, sub
   end
 
+  -- a card's clock (the text and colour change only when they need to)
+  local function setClock(c, clock, active)
+    if not clock then c.clock:Hide(); c.clockBg:Hide(); c.clockKey = nil; return end
+    local text = clockText(clock)
+    local tone = clock < 30 and 1 or active and 2 or 3
+    if c.clockKey ~= text .. tone then
+      c.clockKey = text .. tone
+      c.clock:SetText(text)
+      if tone == 1 then c.clock:SetTextColor(1, 0.4, 0.35) elseif tone == 2 then c.clock:SetTextColor(1, 0.95, 0.7) else c.clock:SetTextColor(0.75, 0.72, 0.66) end
+    end
+    c.clock:Show(); c.clockBg:Show()
+  end
   local function fillCard(c, info, active, clock, capt, captColor, diff)
     c.name:SetText(info.name or "")
     c.rating:SetText(info.rating or "")
     c.turn:SetShown(active and true or false)
-    if clock then
-      c.clock:SetText(clockText(clock)); c.clock:Show(); c.clockBg:Show()
-      if clock < 30 then c.clock:SetTextColor(1, 0.4, 0.35) elseif active then c.clock:SetTextColor(1, 0.95, 0.7) else c.clock:SetTextColor(0.75, 0.72, 0.66) end
-    else c.clock:Hide(); c.clockBg:Hide() end
+    setClock(c, clock, active)
     local n = setCaptured(c, capt, captColor)
     if diff and diff > 0 and n > 0 then
       c.plus:SetText("+" .. diff); c.plus:ClearAllPoints(); c.plus:SetPoint("TOPLEFT", c, "TOPLEFT", c.captX + n * (c.captS - 8) + 12, -(c.captY + floor(c.captS / 2) - 6)); c.plus:Show()
@@ -967,6 +1015,20 @@ function TCF.UI.ChessView(parent)
     end
   end
 
+  -- only the two clocks (ten times a second while a timed game runs)
+  function V:RefreshClocks()
+    local cur = self.cur
+    if not cur or not cur.clock or (cur.tc or 0) <= 0 then return end
+    local s = self.mode == "compact" and self.sideCompact or self.sideFull
+    local wc, bc = CP.Clocks(cur)
+    local mine = cur.color or "w"
+    local theirs = mine == "w" and "b" or "w"
+    local turn = cur.g:Turn()
+    local live = not cur.over and not cur.idle
+    setClock(s.me, mine == "w" and wc or bc, live and turn == mine)
+    setClock(s.opp, theirs == "w" and wc or bc, live and turn == theirs)
+  end
+
   -- which buttons show, in order
   function V:ButtonList()
     local cur = self.cur
@@ -984,6 +1046,7 @@ function TCF.UI.ChessView(parent)
     else
       out = { "new", "flip", "ratings" }
       if CP.SavedCpu and CP.SavedCpu() and not (CP.net and CP.net.state == "play") then table.insert(out, 2, "resume") end
+      if CP.Elsewhere and CP.Elsewhere() and cur.idle then table.insert(out, 2, "elsewhere") end
     end
     return out
   end
@@ -1061,13 +1124,13 @@ function TCF.UI.ChessView(parent)
         b.sel:SetShown(o.level == i)
         local l = c.levels[i]
         local parts = {}
-        if l.w + l.l + l.d > 0 then parts[#parts + 1] = string.format("Won %d  Lost %d", l.w, l.l) end
-        if l.d > 0 then parts[#parts + 1] = string.format("Drawn %d", l.d) end
+        if l.w + l.l + l.d > 0 then parts[#parts + 1] = string.format("Won %s  Lost %s", TCF.Commas(l.w), TCF.Commas(l.l)) end
+        if l.d > 0 then parts[#parts + 1] = string.format("Drawn %s", TCF.Commas(l.d)) end
         b.rec:SetText(table.concat(parts, "  "))
       end
       p.colors.Update()
       p.rated:SetChecked(o.rated)
-      p.ratingLine:SetText(string.format("Vs computer rating %s, %d rated %s", CP.RatingText(c.cpu.r, c.cpu.n), c.cpu.n, c.cpu.n == 1 and "game" or "games"))
+      p.ratingLine:SetText(string.format("Vs computer rating %s, %s rated %s", CP.RatingText(c.cpu.r, c.cpu.n), TCF.Commas(c.cpu.n), c.cpu.n == 1 and "game" or "games"))
       local saved = CP.SavedCpu and CP.SavedCpu()
       p.resume:SetShown(saved ~= nil)
       if saved then p.resume:SetText("Back to " .. (AI.Level(saved.level)).name) end
@@ -1085,7 +1148,7 @@ function TCF.UI.ChessView(parent)
         else b:Hide() end
       end
       p.none:SetShown(#list == 0)
-      p.tcs.Update(); p.colors.Update()
+      p.tcs.Update(); p.colors.Update(); p.invites.Update()
       local d = CP.net
       local asking = d and d.state == "asking"
       local invited = d and d.state == "invited"
@@ -1102,11 +1165,13 @@ function TCF.UI.ChessView(parent)
         local r = d.result
         st = r == "declined" and (short(d.opp) .. " said no this time.") or r == "busy" and (short(d.opp) .. " is in another game.")
           or r == "noanswer" and (short(d.opp) .. " didn't answer. They may be away or need the newest TapCatForever.")
-          or r == "expired" and "The challenge ran out." or r == "withdrawn" and "The challenge was called off." or ""
+          or r == "expired" and "The challenge ran out." or r == "withdrawn" and "The challenge was called off."
+          or r == "closed" and (short(d.opp) .. " isn't taking challenges right now.") or ""
+      elseif CP.ElsewhereText and CP.ElsewhereText() then st = CP.ElsewhereText()
       end
       p.state:SetText(st)
-      p.ratingLine:SetText(string.format("Chess rating %s. Won %d, lost %d, drawn %d. Best %s. Every game against a player is rated.",
-        CP.RatingText(c.pvp.r, c.pvp.n), c.pvp.w, c.pvp.l, c.pvp.d, TCF.Commas(c.pvp.best)))
+      p.ratingLine:SetText(string.format("Chess rating %s, won %s, lost %s, drawn %s. Best %s. Every game against a player is rated.",
+        CP.RatingText(c.pvp.r, c.pvp.n), TCF.Commas(c.pvp.w), TCF.Commas(c.pvp.l), TCF.Commas(c.pvp.d), TCF.Commas(c.pvp.best)))
     else
       local p = setup.pages.ratings
       p.kinds.Update()
@@ -1139,8 +1204,10 @@ function TCF.UI.ChessView(parent)
       if not joined then p.heard:SetText("Join the realm leaderboard (the Leaderboard tab) to see other players here.")
       else p.heard:SetText(string.format("Heard from %s %s with chess numbers.", TCF.Commas(heard), heard == 1 and "player" or "players")) end
       local function line(label, r)
-        return string.format("%s %s. Won %d, lost %d, drawn %d. Best %s. Streak %d (best %d).", label, CP.RatingText(r.r, r.n), r.w, r.l, r.d,
-          TCF.Commas(r.best), r.streak, r.bestStreak)
+        local N = TCF.Commas
+        -- (a comma after the rating: a new one ends in "?")
+        return string.format("%s %s, won %s, lost %s, drawn %s. Best %s. Streak %s (best %s).", label, CP.RatingText(r.r, r.n), N(r.w), N(r.l), N(r.d),
+          N(r.best), N(r.streak), N(r.bestStreak))
       end
       p.stats1:SetText(line("Chess rating", c.pvp))
       p.stats2:SetText(line("Vs computer rating", c.cpu))
@@ -1169,6 +1236,7 @@ function TCF.UI.ChessView(parent)
       self.banner:Show()
     else self.banner:Hide() end
     self.setup:SetShown(self.setupOpen and true or false)
+    self.cover:SetShown((self.setupOpen and self.mode == "compact") and true or false)
     -- (the panel covers the side, which would show through it)
     local side = self.mode == "compact" and self.sideCompact or self.sideFull
     side:SetShown(not self.setupOpen)
@@ -1177,11 +1245,16 @@ function TCF.UI.ChessView(parent)
     if self.setupOpen then self:RefreshSetup() end
     self:Ticking()
   end
+  -- what the OnUpdate redraws: the clocks of a running timed game (fast), and once a second the side, the
+  -- buttons and the challenge countdown (a game against a player: who is away, the claim)
   function V:Ticking()
     local cur = self.cur
-    local timed = cur and (cur.kind == "pvp" or cur.kind == "self") and (cur.tc or 0) > 0 and not cur.over
-    local asking = CP.net and (CP.net.state == "asking" or CP.net.state == "invited")
-    self.tick = (self.slide or self.drag or timed or asking or (cur and cur.kind == "pvp" and not cur.over)) and true or false
+    local running = cur and not cur.over and not cur.idle
+    local timed = running and (cur.kind == "pvp" or cur.kind == "self") and (cur.tc or 0) > 0
+    local d = CP.net
+    local waiting = d and (d.state == "asking" or d.state == "invited")
+    self.fast = timed and true or false
+    self.tick = (timed or waiting or (running and cur.kind == "pvp")) and true or false
   end
 
   function V:SetLayout(mode)
@@ -1207,18 +1280,22 @@ function TCF.UI.ChessView(parent)
   end
 
   -- one OnUpdate: slides, the dragged piece, clocks and the challenge countdown
-  local acc = 0
+  local acc, slow = 0, 0
   root:SetScript("OnUpdate", function(_, e)
     if V.slide then V:SlideStep(e) end
     if V.drag then local x, y = cursor(); if x then V:Move(x, y) end end
     if not V.tick then return end
-    acc = acc + e
-    if acc < 0.1 then return end
-    acc = 0
-    V:RefreshSide()
-    if V.setupOpen and V.tab == "player" then V:RefreshSetup() end
-    if V.cur and V.cur.kind == "pvp" then V:RefreshButtons() end
-    V:Ticking()
+    acc, slow = acc + e, slow + e
+    if slow >= 1 then
+      slow, acc = 0, 0
+      V:RefreshSide()
+      if V.setupOpen and V.tab == "player" then V:RefreshSetup() end
+      if V.cur and V.cur.kind == "pvp" then V:RefreshButtons() end
+      V:Ticking()
+    elseif V.fast and acc >= 0.1 then
+      acc = 0
+      V:RefreshClocks()
+    end
   end)
   root:SetScript("OnShow", function() V:Refresh() end)
   root:SetScript("OnHide", function() if V.drag then V.drag = nil; V.dragTex:Hide() end; V.press = nil end)
@@ -1237,7 +1314,7 @@ CP.OnChange = function(ev, a, b)
       if v.sel then v:Deselect() end
     end
     if ev == "start" then v.setupOpen = false; v.flipOverride = false; v.bannerClosed = nil; v.closedOnce = true; v:Deselect() end
-    if ev == "end" then v:Deselect() end
+    if ev == "end" or ev == "sync" then v:Deselect() end
     if ev == "invite" then v.inviteSeen = nil end
     v:Refresh()
   end

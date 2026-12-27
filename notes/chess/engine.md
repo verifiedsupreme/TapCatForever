@@ -118,12 +118,22 @@ The computer (ChessAI.lua, `TCF.ChessAI`):
 - The whole think runs in a coroutine. Every 32 positions the search checks the clock: after
   `AI.BUDGET_MS` (8 ms, `debugprofilestop`) it yields and the next frame's `Step` resumes it. Without
   `debugprofilestop` it yields every `AI.NODE_SLICE` (500) positions instead.
-- `GetTime()` only changes between frames in WoW, so the think time is checked after each resume.
+- The think time is counted in positions searched, `AI.NODES_PER_SECOND` (52,000) for each second of
+  a level's think time: what the calibration games gave (60 frames a second, 8 ms each, about 53,000
+  positions a second in the test Lua). The search checks it every 32 positions, so the same position
+  gets the same search at any frame rate and on any computer; a slow computer only waits longer.
+- Below 20 frames a second a frame gets a bigger slice (a quarter of the time between frames, at most
+  `AI.MAX_BUDGET_MS`, 20 ms), so the wait stays short. `AI.WALL_CAP` (6) times the think time on the
+  clock is a last stop for a very slow computer.
+- `opts.fresh` starts a think with an empty hash table; with the same random numbers (`opts.random`) the
+  same position then gives the same move. Rated games against the computer use it (ChessPlay.lua), so
+  a /reload while the computer thinks can't reroll its move.
 - Nothing in the search calls `pcall`, `table.sort` with a yield or other C functions that would stop a
   yield (Lua 5.1 can't yield across them). The root sorts its moves between depths, without yields.
 - An error inside the coroutine ends the job with the first legal move, so a game never gets stuck.
 - Measured in the tests (level 8, the Kiwipete position): 90% of frames under about 9 ms, none over 12 ms
-  of Lua time with the 8 ms budget; 3 seconds of think time is about 180 frames at 60 fps.
+  of Lua time with the 8 ms budget; 3 seconds of think time (156,000 positions) is about 190 frames at
+  60 fps, and the same positions, depth and move at 10 and at 144 fps.
 
 ## Levels
 
@@ -151,9 +161,9 @@ are close (a depth that stops part way only counts when it found a better move).
   Level 1 also skips the quiescence search, so it often doesn't see that a piece can be taken back.
 - Every level plays from the small opening book for the first moves after the normal start, so games
   differ (8 first moves weighted towards 1. e4 and 1. d4, and a few common replies).
-- The think time is time on the clock, not processor time: at 60 frames a second with 8 ms each, Lua gets
-  about half of it. On a slower computer or at a low frame rate the strong levels search a little less
-  deeply.
+- The think time is counted in positions (see above), so the levels play at their rating at any frame
+  rate and on any computer. (Before 1.10.0 it ran on the clock: at 10 frames a second level 8 searched
+  a tenth of the positions it does at 144.)
 
 ## How the ratings were measured
 
@@ -187,5 +197,5 @@ How far to trust them:
 - Each rating is good to about 70 to 140 points. Levels 7 and 8 are within their errors of each
   other (level 8 thinks 3 s, level 7 2 s; more time is worth something but not much at these depths);
   every other step is clear.
-- On a slow computer or at a low frame rate the strong levels search less deeply and play a little
-  weaker than their rating.
+- The ratings hold at any frame rate and on any computer: the think is counted in positions, the same
+  number the calibration games searched.

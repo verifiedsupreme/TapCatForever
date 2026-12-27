@@ -1233,11 +1233,12 @@ TCF.UI.Builders.casino = function(page, win)
       -- (not a bet: the two lines are the ratings)
       local CPl = TCF.ChessPlay
       local c = TCF.ChessData and TCF:ChessData()
+      local N = TCF.Commas
       if CPl and c then
         fitText(limits, BAR_W, { string.format("Chess rating %s   Vs computer rating %s", CPl.RatingText(c.pvp.r, c.pvp.n), CPl.RatingText(c.cpu.r, c.cpu.n)) })
         fitText(stats, BAR_W, {
-          string.format("Against players: won %d, lost %d, drawn %d   Against the computer: won %d, lost %d, drawn %d", c.pvp.w, c.pvp.l, c.pvp.d, c.cpu.w, c.cpu.l, c.cpu.d),
-          string.format("Players: %d-%d-%d   Computer: %d-%d-%d", c.pvp.w, c.pvp.l, c.pvp.d, c.cpu.w, c.cpu.l, c.cpu.d) })
+          string.format("Against players: won %s, lost %s, drawn %s   Against the computer: won %s, lost %s, drawn %s", N(c.pvp.w), N(c.pvp.l), N(c.pvp.d), N(c.cpu.w), N(c.cpu.l), N(c.cpu.d)),
+          string.format("Players: %s-%s-%s   Computer: %s-%s-%s", N(c.pvp.w), N(c.pvp.l), N(c.pvp.d), N(c.cpu.w), N(c.cpu.l), N(c.cpu.d)) })
       end
       if self.chess then self.chess:Refresh() end
       return

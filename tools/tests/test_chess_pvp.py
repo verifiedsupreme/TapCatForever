@@ -100,6 +100,7 @@ def check(seed, load_addon):
     rnd = random.Random(seed)
     _maths(load_addon)
     _games(seed, load_addon, rnd)
+    _review(seed, load_addon)
     _board(load_addon)
 
 # ---------------------------------------------------------------------------- the rating maths
@@ -113,6 +114,7 @@ def _maths(load_addon):
     ck(ev("%s.Change(1500, 30, 1300, 0)" % CP) == -15, "the favourite losing (1,500 vs 1,300) loses 15")
     ck(ev("%s.Change(1300, 30, 1500, 1)" % CP) == 15, "the underdog winning gains 15")
     ck(ev("%s.KFactor(19)" % CP) == 40 and ev("%s.KFactor(20)" % CP) == 20, "K 40 under 20 games, then 20")
+    ck(ev("%s.Change(1200, 30, 3500, 1)" % CP) == ev("%s.Change(1200, 30, 1600, 1)" % CP), "a rating gap counts as at most 400 points")
     c1234 = ev("TapCatForever.Commas(1234)")
     ck(ev("%s.RatingText(1234, 19)" % CP) == c1234 + "?" and ev("%s.RatingText(1234, 20)" % CP) == c1234, "a ? under 20 games")
     ck(ev("%s.RatingOK(1600, 10)" % CP) and not ev("%s.RatingOK(1700, 10)" % CP), "a rating at most 40 a game from 1,200")
@@ -360,6 +362,171 @@ def _games(seed, load_addon, rnd):
     alt = _client(load_addon, "Altalice", seed, db)
     ck(alt.eval('TapCatForever:ChessData().pvp.n') == st and alt.eval('TapCatForever:ChessData().pvp.r') == net.ev("Alice", '_pvp("r")'),
        "the chess rating is the account's")
+
+# ---------------------------------------------------------------------------- what the other side says is checked
+def _raw(net, to, frm, msg, ch="WHISPER"):
+    net.c[to].globals()._deliver("TapCatFvr", msg, frm + "-Forever", ch)
+
+def _pair(seed, load_addon, names=("Alice", "Bob")):
+    net = Net(load_addon, seed)
+    for n in names: net.add(n)
+    net.group(list(names))
+    return net
+
+def _review(seed, load_addon):
+    ev = lambda n, c: net.ev(n, c)
+    # a win claimed, an abort and "no such game" out of nowhere change nothing in a running game
+    net = _pair(seed + 11, load_addon)
+    _start(net, "Alice", "Bob", tc=0, col="w")
+    _play(net, "Alice", "Bob", ["e2e4", "e7e5", "g1f3", "b8c6"])
+    gid = ev("Bob", '_n("id")')
+    _raw(net, "Bob", "Alice", "C4;1;%s;w;4" % gid)                 # (on Alice's own move)
+    ck(ev("Bob", '_n("state")') == "play" and ev("Bob", "_pvp('l')") == 0, "a claim on the claimer's own move is refused")
+    _play(net, "Alice", "Bob", ["f1c4"])
+    _raw(net, "Bob", "Alice", "C4;1;%s;w;5" % gid)                 # (Bob's move, but he is right here)
+    ck(ev("Bob", '_n("state")') == "play", "a claim while we are here and moving is refused")
+    for k in ("x", "o"):
+        _raw(net, "Bob", "Alice", "C4;1;%s;%s;5" % (gid, k))
+        ck(ev("Bob", '_n("state")') == "play", "%s after move 2 doesn't end the game" % k)
+    # a move list that takes back an old move, or makes a move for us, is never taken
+    fen = ev("Bob", "_fen()")
+    net.pump(4)
+    _raw(net, "Bob", "Alice", "C6;1;%s;1;1;1;d2d4" % gid)
+    _raw(net, "Bob", "Alice", "C6;1;%s;1;1;7;e2e4.e7e5.g1f3.b8c6.f1c4.a7a6.c4f7" % gid)
+    ck(ev("Bob", "_fen()") == fen, "a list rewriting move 1, or making Bob's move for him, changes nothing")
+    # numbers that aren't whole numbers in their range never get in (nan, inf, 1e999, too big)
+    for clk in ("nan", "inf", "1e999", "-5", "36001", "0x10", "1.5"):
+        _raw(net, "Bob", "Alice", "C3;1;%s;6;g8f6;00000000;%s" % (gid, clk))
+        _raw(net, "Bob", "Alice", "C5;1;%s;5;00000000;%s;0" % (gid, clk))
+    ck(ev("Bob", "_fen()") == fen and ev("Bob", "_ply()") == 5, "bad numbers: no move")
+    net.pump(10)
+    ck(ev("Alice", "_fen()") == ev("Bob", "_fen()"), "still in step")
+    # a draw offer and a move that cross: the offer stands through the offerer's own move, both screens agree
+    net.ex("Bob", "TapCatForever:ChessMove('g8f6')"); net.pump(1)
+    net.ex("Alice", "TapCatForever:ChessOfferDraw()"); net.pump(0.5)
+    net.mute.add("Alice"); net.ex("Alice", "TapCatForever:ChessMove('d2d3')"); net.pump(0.25); net.mute.discard("Alice")
+    ck(ev("Alice", '_n("drawOffer")') == "me", "Alice's offer stands after her own move")
+    net.ex("Bob", "TapCatForever:ChessAnswerDraw(true)"); net.pump(20)
+    ck(ev("Alice", '_n("result")') == "draw" and ev("Bob", '_n("result")') == "draw", "a draw on both screens (the move and the yes crossed)")
+    _equal_changes(net, "Alice", "Bob", "crossed draw")
+
+    # the stalemating move lost: the other player gets the moves later and sees the same stalemate
+    net = _pair(seed + 12, load_addon)
+    _start(net, "Alice", "Bob", tc=0, col="w")
+    line = ["e2e3","a7a5","d1h5","a8a6","h5a5","h7h5","h2h4","a6h6","a5c7","f7f6","c7d7","e8f7","d7b7","d8d3","b7b8","d3h7","b8c8","f7g6","c8e6"]
+    _play(net, "Alice", "Bob", line[:-1])
+    net.mute.add("Alice"); net.deaf.add("Bob")
+    net.ex("Alice", "TapCatForever:ChessMove('c8e6')")
+    net.pump(80)
+    net.mute.discard("Alice"); net.deaf.discard("Bob")
+    db = net.ev("Bob", "_dbString()")
+    net.add("Bob", db); net.group(["Alice", "Bob"]); net.pump(30)
+    ck(ev("Bob", '_n("result")') == "draw" and ev("Bob", '_n("reason")') == "stalemate", "Bob caught up: a draw by stalemate (%s %s)" % (ev("Bob", '_n("result")'), ev("Bob", '_n("reason")')))
+    # and the same after Alice's own /reload (her finished game is only in her save's list of endings)
+    net = _pair(seed + 13, load_addon)
+    _start(net, "Alice", "Bob", tc=0, col="w")
+    _play(net, "Alice", "Bob", line[:-1])
+    net.mute.add("Alice"); net.deaf.add("Bob")
+    net.ex("Alice", "TapCatForever:ChessMove('c8e6')")
+    net.pump(80)
+    adb, bdb = net.ev("Alice", "_dbString()"), net.ev("Bob", "_dbString()")
+    net.mute.discard("Alice"); net.deaf.discard("Bob")
+    net.add("Alice", adb); net.add("Bob", bdb); net.group(["Alice", "Bob"]); net.pump(40)
+    ck(ev("Bob", '_n("result")') == "draw" and ev("Bob", '_n("reason")') == "stalemate", "from Alice's saved ending: stalemate (%s %s)" % (ev("Bob", '_n("result")'), ev("Bob", '_n("reason")')))
+
+    # an untimed game: a player who is there but doesn't move can be claimed after 10 minutes (not before), and a
+    # player thinking for 6 minutes with the other one around can't be claimed at all
+    net = _pair(seed + 14, load_addon)
+    _start(net, "Alice", "Bob", tc=0, col="w")
+    _play(net, "Alice", "Bob", ["e2e4", "e7e5", "g1f3"])
+    net.pump(6 * 60, dt=1)
+    ck(not net.ev("Alice", "TapCatForever.ChessPlay.CanClaim()"), "6 minutes of thinking with both around: nothing to claim")
+    net.pump(4 * 60 + 5, dt=1)
+    ok, how = net.ev("Alice", "TapCatForever.ChessPlay.CanClaim()")
+    ck(ok and how == "slow", "10 minutes over one move: a win to claim (%r)" % how)
+    net.ex("Alice", "TapCatForever:ChessClaim()"); net.pump(2)
+    ck(ev("Bob", '_n("result")') == "loss" and ev("Bob", '_n("reason")') == "slow", "Bob's side agrees (%s %s)" % (ev("Bob", '_n("result")'), ev("Bob", '_n("reason")')))
+    _equal_changes(net, "Alice", "Bob", "move limit")
+
+    # a lost yes is sent again; a timed game's clock can't go up by what the other side says
+    net = _pair(seed + 15, load_addon)
+    net.log = []
+    net.ex("Alice", 'TapCatForever:ChessChallenge("Bob", 5, "w")'); net.pump(1)
+    net.mute.add("Bob"); net.ex("Bob", "TapCatForever:ChessAnswer(true)"); net.pump(1); net.mute.discard("Bob")
+    ck(ev("Alice", '_n("state")') == "asking", "Alice didn't hear the yes")
+    net.pump(10)
+    ck(ev("Alice", '_n("state")') == "play" and ev("Bob", '_n("state")') == "play", "the yes came again: both play")
+    _play(net, "Alice", "Bob", ["e2e4", "e7e5", "g1f3"])
+    gid, h = ev("Bob", '_n("id")'), ev("Alice", "TapCatForever.ChessPlay.PosHash(TapCatForever.ChessPlay.net.g)")
+    before = ev("Alice", "TapCatForever.ChessPlay.net.clock.b")
+    net.pump(20)
+    _raw(net, "Alice", "Bob", "C5;1;%s;3;%s;3000;3000" % (gid, h))
+    after = ev("Alice", "(select(4, TapCatForever.ChessPlay.Clocks()))")
+    ck(after <= before - 19, "Bob's clock as Alice counts it didn't go up (%s -> %s)" % (before, after))
+
+    # running out of time against a lone king is a draw (the test game against yourself)
+    lua = load_addon()
+    lua.execute("""local T = TapCatForever; local CP = T.ChessPlay
+      T:ChessSelfGame(5)
+      local d = CP.net
+      d.g = T.Chess.NewGame("7Q/8/8/8/8/8/8/K1k5 w - - 0 1")
+      d.g:Move("h8h7"); d.g:Move("c1d2"); d.g:Move("h7h6")
+      d.clock.w = 0.1; d.g:Move("d2e2"); d.turnAt = GetTime() - 1""")
+    for _ in range(10): lua.execute("_update(0.25)")
+    ck(lua.eval("TapCatForever.ChessPlay.net.result") == "draw" and lua.eval("TapCatForever.ChessPlay.net.reason") == "timedraw",
+       "White (king and queen) ran out against a bare king: a draw")
+
+    # a challenge while the computer thinks doesn't stop it
+    lua = load_addon()
+    lua.execute("""local T = TapCatForever
+      assert(T:ChessNewCpu(3, "w", true)); T:ChessMove("e2e4")
+      T:ChessChallenge("Nobodyhere", 0, "r")""")
+    for _ in range(40): lua.execute("_update(0.25)")
+    ck(lua.eval("TapCatForever.ChessPlay.cur.g:Ply()") == 2, "the computer answered while the challenge waited")
+
+    # one rating, one game: another character of the account can't start one while it runs, but can resign it
+    net = _pair(seed + 16, load_addon, ("Alice", "Bob", "Cara"))
+    _start(net, "Alice", "Bob", tc=0, col="w")
+    _play(net, "Alice", "Bob", ["e2e4", "e7e5", "d1h5", "b8c6"])
+    db = net.ev("Bob", "_dbString()")
+    net.c.pop("Bob")
+    alt = _client(load_addon, "Bobalt", seed, db)
+    net.c["Bobalt"] = alt
+    net.group(["Alice", "Bobalt", "Cara"])
+    ck(alt.eval("TapCatForever.ChessPlay.Busy()"), "Bobalt: the account's game is on Bob")
+    ok, err = alt.eval('TapCatForever:ChessChallenge("Cara", 0, "w")')
+    ck(not ok and "Bob" in (err or ""), "Bobalt can't challenge: %r" % err)
+    net.ex("Cara", 'TapCatForever:ChessChallenge("Bobalt", 0, "w")'); net.pump(1)
+    ck(ev("Cara", '_n("result")') == "busy", "a challenge to Bobalt hears busy")
+    r0 = alt.eval("TapCatForever:ChessData().pvp.r")
+    ok, ch = alt.eval("TapCatForever:ChessResignElsewhere()")
+    ck(ok and ch < 0 and alt.eval("TapCatForever:ChessData().pvp.r") == r0 + ch and alt.eval("TapCatForeverDB.chess.net == nil"), "Bobalt resigned Bob's game: a loss")
+    ck(not alt.eval("TapCatForever.ChessPlay.Busy()"), "and is free to play")
+
+    # who may challenge you: nobody, or only your group, friends and guild; your ignore list never
+    net = _pair(seed + 17, load_addon)
+    net.ex("Bob", 'TapCatForever:ChessData().opts.invites = "off"')
+    net.ex("Alice", 'TapCatForever:ChessChallenge("Bob", 0, "w")'); net.pump(1)
+    ck(ev("Alice", '_n("result")') == "closed" and ev("Bob", "TapCatForever.ChessPlay.net == nil"), "Bob takes no challenges: Alice hears it")
+    net.ex("Bob", 'TapCatForever:ChessData().opts.invites = "known"')
+    net.pump(5)
+    net.ex("Alice", 'TapCatForever:ChessChallenge("Bob", 0, "w")'); net.pump(1)
+    ck(ev("Bob", '_n("state")') == "invited", "a group member may challenge with friends and guild only")
+    net.ex("Bob", "TapCatForever:ChessAnswer(false)"); net.pump(1)
+    net.ex("Bob", 'TapCatForever:ChessData().opts.invites = "all"; C_FriendList = C_FriendList or {}; C_FriendList.IsIgnored = function(n) return n:find("Alice") ~= nil end')
+    net.pump(30)
+    net.ex("Alice", 'TapCatForever:ChessChallenge("Bob", 0, "w")'); net.pump(1)
+    ck(ev("Bob", '_n("state")') != "invited", "an ignored player's challenge never shows")
+
+    # a game reaching the move limit is a draw on both screens
+    net = _pair(seed + 18, load_addon)
+    for n in ("Alice", "Bob"): net.ex(n, "TapCatForever.ChessPlay.MAX_PLIES = 6")
+    _start(net, "Alice", "Bob", tc=0, col="w")
+    _play(net, "Alice", "Bob", ["g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6"])
+    ck(ev("Alice", '_n("reason")') == "length" and ev("Bob", '_n("reason")') == "length", "the move limit: a draw on both")
+    print("chess review checks: claims, aborts and lists from the other side checked; bad numbers refused; crossed draw; late stalemate; "
+          "10-minute move limit; lost yes; clocks; flag against a bare king; challenge while the computer thinks; one game per account; "
+          "who may challenge; move limit draw")
 
 # ---------------------------------------------------------------------------- the realm board (L3)
 def _board(load_addon):

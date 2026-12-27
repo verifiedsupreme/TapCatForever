@@ -8,7 +8,10 @@
 -- It never freezes the game: the search runs in a coroutine and gives the frame back after about
 -- AI.BUDGET_MS milliseconds (debugprofilestop; without it, after AI.NODE_SLICE positions). The UI calls
 -- job:Step() once per frame (or uses AI.Think, which does that from its own OnUpdate). Each level has
--- a think time (seconds of play, not of CPU) and stops thinking there.
+-- a think time in seconds, but it is counted in positions searched (AI.NODES_PER_SECOND for each
+-- second), not on the clock: the computer plays at the same strength at any frame rate and on any
+-- computer (a slow one just waits a little longer). At a low frame rate a frame gets a bigger slice (up
+-- to AI.MAX_BUDGET_MS), and AI.WALL_CAP times the think time on the clock is a last stop.
 --
 -- API for the UI and the rating code:
 --   AI.LEVELS[1..8]                { name, rating, depth, time, noise, blunder, minTime }
@@ -23,7 +26,9 @@
 --   AI.Cancel()                    stops AI.Think's job (onDone is not called).
 --   AI.NewSearcher()               a separate searcher (its own hash table), for AI against AI.
 -- opts (all optional): searcher, budgetMs, nodeSlice, cpuClock (ms), wallClock (s), random(n),
---   time (override the level's think time), depth (override its depth), noBook.
+--   time (override the level's think time), nodes (override the positions it may search), depth
+--   (override its depth), noBook, fresh (start with an empty hash table: the same position, the same
+--   random numbers and the same think give the same move, so a rated game can't be replayed by a /reload).
 local ADDON, TCF = ...
 local Chess = TCF.Chess
 local floor, abs = math.floor, math.abs
@@ -34,7 +39,12 @@ local AI = {}
 TCF.ChessAI = AI
 
 AI.BUDGET_MS = 8        -- per frame
+AI.MAX_BUDGET_MS = 20   -- per frame at a low frame rate (a quarter of the frame, at most this)
 AI.NODE_SLICE = 500     -- per frame when there is no debugprofilestop
+-- positions searched for each second of think time: what the calibration games gave (60 frames a
+-- second, 8 ms each, in the test Lua: about 53,000 a second, notes/chess/engine.md)
+AI.NODES_PER_SECOND = 52000
+AI.WALL_CAP = 6         -- a think never takes longer than this many times its think time on the clock
 local CHECK_EVERY = 32  -- nodes between clock checks
 
 -- The levels. rating: the nominal rating the rating system uses for the computer at this level
@@ -176,11 +186,13 @@ function AI.NewSearcher(ttBits)
 
   local nodes, nextCheck, stopped = 0, CHECK_EVERY, false
   local cpuClock, wallClock, budget, nodeSlice, sliceStart, sliceNodes, deadline = nil, nil, 8, 500, 0, 0, 0
+  local nodeBase, nodeLimit, lastWall, baseBudget = 0, 1e12, nil, 8
   local noQuiesce = false
   local canStop = false   -- the first depth always finishes (it is quick), so there is always a move
 
   local function tick()
     nextCheck = nodes + CHECK_EVERY
+    if canStop and nodes - nodeBase >= nodeLimit then stopped = true; return end
     local over
     if cpuClock then over = cpuClock() - sliceStart >= budget
     else over = nodes - sliceNodes >= nodeSlice end
@@ -190,6 +202,18 @@ function AI.NewSearcher(ttBits)
       sliceNodes = nodes
       if canStop and wallClock() >= deadline then stopped = true end
     end
+  end
+  -- the frame's slice: AI.BUDGET_MS, more when frames come slowly (under 20 a second: a quarter of the time
+  -- between them, at most AI.MAX_BUDGET_MS)
+  local function sliceBudget()
+    local w = wallClock()
+    local b = baseBudget
+    if lastWall and w - lastWall > 0.05 then
+      local q = (w - lastWall) * 250
+      if q > b then b = math.min(q, math.max(AI.MAX_BUDGET_MS, baseBudget)) end
+    end
+    lastWall = w
+    return b
   end
 
   -- the pawn table: doubled, isolated and passed pawns, worked out once per pawn layout
@@ -452,6 +476,7 @@ function AI.NewSearcher(ttBits)
         if stopped then return end
       end
     end
+    nodeBase = nodes   -- (the moves replayed above don't count toward the think)
     local root = E.legal()
     if #root == 0 then return end
     job.move = Chess.ToUCI(root[1])
@@ -479,7 +504,6 @@ function AI.NewSearcher(ttBits)
     local scores = {}
     local best = root[1]
     local maxDepth = job.depth or lv.depth or 64
-    local started = wallClock()
     for depth = 1, maxDepth do
       local alpha = -INF
       local bestThis, completed = nil, 0
@@ -519,7 +543,7 @@ function AI.NewSearcher(ttBits)
       end)
       if alpha > MATE_NEAR or alpha < -MATE_NEAR then break end
       -- not worth starting a depth we can't finish
-      if wallClock() - started > job.time * 0.55 then break end
+      if nodes - nodeBase > nodeLimit * 0.55 then break end
     end
     if noise > 0 and job.info.depth then
       local top = scores[best] or -INF
@@ -538,17 +562,19 @@ function AI.NewSearcher(ttBits)
     if current and current ~= job then current.cancelled = true; current.done = true end
     current = job
     cpuClock, wallClock = job.cpuClock, job.wallClock
-    budget, nodeSlice = job.budgetMs, job.nodeSlice
-    if job.level ~= S.lastLevel then ttGen = ttGen + 1; S.lastLevel = job.level end
-    nodes, nextCheck, stopped, sliceNodes, canStop = 0, CHECK_EVERY, false, 0, false
-    deadline = wallClock() + job.time
+    budget, nodeSlice, baseBudget, lastWall = job.budgetMs, job.nodeSlice, job.budgetMs, nil
+    if job.level ~= S.lastLevel or job.fresh then ttGen = ttGen + 1; S.lastLevel = job.level end
+    nodes, nextCheck, stopped, sliceNodes, canStop, nodeBase = 0, CHECK_EVERY, false, 0, false, 0
+    nodeLimit = job.nodeLimit
+    deadline = wallClock() + job.time * AI.WALL_CAP
     job.co = cocreate(function() think(job) end)
   end
   function S.resume(job)
     if job ~= current then return false end
     if cpuClock then sliceStart = cpuClock() end
+    budget = sliceBudget()
     sliceNodes = nodes
-    if canStop and wallClock() >= deadline then stopped = true end
+    if canStop and (wallClock() >= deadline or nodes - nodeBase >= nodeLimit) then stopped = true end
     local ok, err = coresume(job.co)
     if not ok then job.error = err end
     job.info.nodes = nodes
@@ -602,7 +628,9 @@ function AI.Start(game, level, opts)
     cpuClock = opts.cpuClock or (opts.cpuClock == nil and profileClock()) or nil,
     wallClock = opts.wallClock or now, random = opts.random or defaultRandom,
     time = opts.time or lv.time or 1, depth = opts.depth, noBook = opts.noBook or lv.noBook,
+    fresh = opts.fresh and true or nil,
   }, Job)
+  job.nodeLimit = opts.nodes or floor(job.time * AI.NODES_PER_SECOND)
   if opts.cpuClock == false then job.cpuClock = nil end
   job.started = job.wallClock()
   job.searcher.start(job)
