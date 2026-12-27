@@ -124,7 +124,7 @@ def _play(load_addon):
           local before = #g.mv
           ck(clickCard(V, p, n), "the card to pick")
           ck(V.sel and V.sel.p == p and V.sel.n == n, "the card is picked: " .. p .. " " .. n)
-          ck(V.ringsShown >= 2, "a gold ring and a green one: " .. tostring(V.ringsShown))
+          ck(V.ringsShown == 1, "Classic: the gold ring only, no green ring where it can go: " .. tostring(V.ringsShown))
           clickPile(V, to)
           ck(#g.mv == before + 3 and not V.sel, "placed: " .. p .. " to " .. to)
           made = made + 1
@@ -138,6 +138,35 @@ def _play(load_addon):
         end
       end
       ck(made >= 1, "moves by hand: " .. made)
+      -- (1.9.3) only Easy rings where the picked cards can go; the corner ranks are drawn textures, tinted
+      V:NewGame("easy"); V:SkipAnims()
+      local eg = V:Rec()
+      local ringed = false
+      for _ = 1, 40 do
+        local p, n, to = findMove(V)
+        if p then
+          ck(clickCard(V, p, n), "Easy: the card to pick")
+          ck(V.ringsShown >= 2, "Easy: a gold ring and a green one: " .. tostring(V.ringsShown))
+          ringed = true
+          clickPile(V, to); V:SkipAnims()
+          break
+        else
+          clickCard(V, S.STOCK, 0); V:SkipAnims()
+        end
+      end
+      ck(ringed, "Easy: a move to ring")
+      local seen = 0
+      for code = 1, 52 do
+        local c = V.cards[code]
+        if c.up and c.code then
+          local r = T.BJCard(c.code)
+          local tx = c.rank.tex
+          ck(type(tx) == "string" and tx:find("rank_" .. T.BJ_RANKS[r], 1, true), "the rank is its texture: " .. tostring(tx))
+          seen = seen + 1
+        end
+      end
+      ck(seen >= 7, "face-up cards checked: " .. seen)
+      V:NewGame("classic"); V:SkipAnims(); g = V:Rec()   -- (back to Classic for the checks below)
       -- clicking the same card twice soon after sends it (home or to its best column); a slow second click puts it down
       local function sendable()
         for _, p in ipairs({ S.WASTE, 1, 2, 3, 4, 5, 6, 7 }) do

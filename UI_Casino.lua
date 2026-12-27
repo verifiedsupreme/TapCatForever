@@ -574,6 +574,13 @@ local RED, BLACK = { 0.86, 0.2, 0.28 }, { 0.18, 0.15, 0.26 }
 -- that a column shows have both), a smaller rank, and the card fronts (c:SetFront). c:SetBack(path) changes
 -- the back (blackjack shows the back chosen in Solitaire). Set and Face build no tables.
 local SUIT_TEX, WHITE_SUIT_TEX, COURT_TEX = {}, {}, { [11] = CART .. "court_j", [12] = CART .. "court_q", [13] = CART .. "court_k" }
+-- (1.9.3) the corner ranks are drawn textures (tools/make_card_ranks.py: white, tinted here), sharp and on the same
+-- spot at any UI scale; the game font came out thin and a little off in the corner
+local RANK_TEX = {}
+for r, name in ipairs({ "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K" }) do RANK_TEX[r] = CART .. "rank_" .. name end
+-- a rank texture's size (the glyph is 46 of its 64 px tall): Blackjack, Solitaire's classic and four-colour fronts,
+-- and Solitaire's big front
+local RANK_BJ, RANK_SOL, RANK_BIG = 22, 16, 20
 for s, name in ipairs({ "spades", "hearts", "clubs", "diamonds" }) do
   SUIT_TEX[s] = CART .. "suit_" .. name
   WHITE_SUIT_TEX[s] = CART .. "sol_suit_" .. name
@@ -589,16 +596,15 @@ local function Card(parent, opts)
   c.face = tex(c, "card_face", nil, nil, "BORDER"); c.face:SetAllPoints(); c.face:SetTexCoord(0, 1, 0, 180 / 256)
   c.back = tex(c, "card_back", nil, nil, "BORDER", 1); c.back:SetAllPoints(); c.back:SetTexCoord(0, 1, 0, 180 / 256)
   c.backPath = CART .. "card_back"
-  c.rank = c:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  c.rank2 = c:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  for _, fs in ipairs({ c.rank, c.rank2 }) do if fs.SetShadowOffset then fs:SetShadowOffset(0, 0) end end
+  c.rank = tex(c, nil, sol and RANK_SOL or RANK_BJ, sol and RANK_SOL or RANK_BJ, "OVERLAY")
+  c.rank2 = tex(c, nil, sol and RANK_SOL or RANK_BJ, sol and RANK_SOL or RANK_BJ, "OVERLAY")
   if sol then
-    c.rank:SetPoint("TOPLEFT", 6, -3); c.rank2:SetPoint("BOTTOMRIGHT", -7, 5)
+    -- (the top 17 px of a card a column shows, and the left 18 px of a card covered in the Draw 3 fan, hold it)
+    c.rank:SetPoint("TOPLEFT", 4, -3); c.rank2:SetPoint("BOTTOMRIGHT", -4, 4)
     c.small = tex(c, nil, 13, 13, "OVERLAY"); c.small:SetPoint("TOPRIGHT", -6, -5)
-    c.fontPath = c.rank.GetFont and c.rank:GetFont() or nil
   else
-    c.rank:SetPoint("TOPLEFT", 8, -7); c.rank2:SetPoint("BOTTOMRIGHT", -8, 7)
-    c.small = tex(c, nil, 13, 13, "OVERLAY"); c.small:SetPoint("TOPLEFT", 7, -26)
+    c.rank:SetPoint("TOPLEFT", 5, -4); c.rank2:SetPoint("BOTTOMRIGHT", -5, 5)
+    c.small = tex(c, nil, 13, 13, "OVERLAY"); c.small:SetPoint("TOPLEFT", 8, -26)
   end
   c.big = tex(c, nil, 40, 40, "ARTWORK"); c.big:SetPoint("CENTER", 0, -2)
   c.sol, c.front = sol, "classic"
@@ -624,22 +630,20 @@ local function Card(parent, opts)
   function c:SetFront(front)
     if self.front == front then return end
     self.front = front
-    if self.sol and self.fontPath and self.rank.SetFont then
-      local size = front == "big" and 19 or 15
-      self.rank:SetFont(self.fontPath, size, ""); self.rank2:SetFont(self.fontPath, size, "")
+    if self.sol then
+      local size = front == "big" and RANK_BIG or RANK_SOL
+      self.rank:SetSize(size, size); self.rank2:SetSize(size, size)
     end
     if self.suitLeft then placeSmall(self) end
     if self.code then self:Set(self.code, self.up) end
   end
-  if sol and c.fontPath and c.rank.SetFont then c.rank:SetFont(c.fontPath, 15, ""); c.rank2:SetFont(c.fontPath, 15, "") end
   function c:Set(code, up)
     self.code = code
     local r, s = TCF.BJCard(code)
     local four = self.front == "four"
     local col = four and FOUR[s] or ((s == 2 or s == 4) and RED or BLACK)
-    local rk = TCF.BJ_RANKS[r]
-    self.rank:SetText(rk); self.rank:SetTextColor(col[1], col[2], col[3])
-    self.rank2:SetText(rk); self.rank2:SetTextColor(col[1], col[2], col[3])
+    self.rank:SetTexture(RANK_TEX[r]); self.rank:SetVertexColor(col[1], col[2], col[3])
+    self.rank2:SetTexture(RANK_TEX[r]); self.rank2:SetVertexColor(col[1], col[2], col[3])
     local suitTex = four and WHITE_SUIT_TEX[s] or SUIT_TEX[s]
     self.small:SetTexture(suitTex)
     if four then self.small:SetVertexColor(col[1], col[2], col[3]) else self.small:SetVertexColor(1, 1, 1) end

@@ -597,7 +597,8 @@ function TCF.UI.CasinoSolitaire(box, win)
       local x, y, w, h = self:RunBox(self.sel.p, self.sel.n)
       if x then put(x, y - 3, w, h, GOLD_RING) end
     end
-    if sel then
+    -- (1.9.3) where the picked cards can go shows only in Easy; Classic, Hard and the Daily Deal leave it to you
+    if sel and self.key == "easy" then
       for _, p in ipairs(self:Targets(sel.p, sel.n)) do
         local x, y, w, h = self:PileBox(p)
         if x then put(x, y, w, h, GREEN_RING) end
@@ -1254,7 +1255,7 @@ function TCF.UI.CasinoSolitaire(box, win)
       "Finish plays the cards home for you once every card is face up.",
     }) do tt:AddLine(l, 1, 1, 1, true) end
     tt:AddLine(" ")
-    tt:AddLine("Easy deals can always be won. Classic and Hard can be any deal, and not every deal can be won.", 0.8, 0.8, 0.8, true)
+    tt:AddLine("Easy deals can always be won, and Easy shows where a picked card can go. Classic and Hard can be any deal, and not every deal can be won.", 0.8, 0.8, 0.8, true)
     tt:AddLine("Wins give Solitaire XP. Levels and goals unlock card backs, felts and titles.", 0.4, 1, 0.4, true)
     tt:AddLine("The clock runs only while the table is open, and stops after 90 seconds without a click.", 0.8, 0.8, 0.8, true)
     tt:AddLine("On your first try of the Daily Deal it keeps going from your first move until you win.", 0.8, 0.8, 0.8, true)
