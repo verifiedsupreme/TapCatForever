@@ -1912,11 +1912,13 @@ TCF.UI.Builders.professions = function(page, win)
     end)
     crafts[i] = r
   end
-  local craftPage = Text(craftView, "GameFontHighlightSmall"); craftPage:SetPoint("TOP", 0, -22 - CROWS * 50 - 6)
+  -- (1.9.3) the pages sit at the right end of the row, clear of the search box and the Sets button (centred, a
+  -- bigger UI scale pushed "<" under the Sets button)
+  local craftDown = Button(craftView, ">", 28, 20, function() win.craftScroll = (win.craftScroll or 0) + CROWS; win:Refresh() end)
+  craftDown:SetPoint("TOPRIGHT", -22, -22 - CROWS * 50 - 6)
+  local craftPage = Text(craftView, "GameFontHighlightSmall"); craftPage:SetPoint("RIGHT", craftDown, "LEFT", -10, 0)
   local craftUp = Button(craftView, "<", 28, 20, function() win.craftScroll = max(0, (win.craftScroll or 0) - CROWS); win:Refresh() end)
   craftUp:SetPoint("RIGHT", craftPage, "LEFT", -10, 0)
-  local craftDown = Button(craftView, ">", 28, 20, function() win.craftScroll = (win.craftScroll or 0) + CROWS; win:Refresh() end)
-  craftDown:SetPoint("LEFT", craftPage, "RIGHT", 10, 0)
   -- (1.7.4) search the recipes by name
   local search = CreateFrame("EditBox", nil, craftView, "InputBoxTemplate")
   search:SetSize(150, 20); search:SetPoint("TOPLEFT", 22, -22 - CROWS * 50 - 6)
