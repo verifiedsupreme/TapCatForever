@@ -5,8 +5,11 @@
 -- ratings, the stats, the achievements, the title and the test boosts.
 --
 -- Saves (account-wide, TapCatForeverDB.chess; one rating per account, see notes/chess/game.md):
---   pvp, cpu    { r, n, w, l, d, best, streak, bestStreak, boost }   Chess rating (players) and Vs computer rating
---   levels[1..8] { w, l, d, clean, fewest }                        each computer level (clean: a win without Undo or Hint)
+--   pvp, cpu    { r, n, w, l, d, rw, rl, rd, best, streak, bestStreak, boost }   Chess rating (players) and Vs
+--                                                                     computer rating (rw, rl, rd: the rated games' results)
+--   levels[1..8] { w, l, d, clean, fewest, rg, fw, bm, bs }        each computer level (clean: a win without Undo or Hint;
+--                                                                     rg rated games, fw fair wins, bm and bs the moves and
+--                                                                     seconds of the best fair win: the realm board's record)
 --   opts        { level, color, rated, tc, pcolor, board, invites }   the last choices (invites: who may challenge you,
 --                                                                     "all", "known" (group, friends, guild) or "off")
 --   cpuGame     { fen, moves, color, level, rated, undos, hints, seed } the game against the computer on the board
@@ -158,26 +161,83 @@ function CP.RatingOK(r, n)
   return abs(r - CP.START_RATING) <= CP.K_NEW * n
 end
 
--- (Leaderboard.lua) the chess numbers of a realm board row: { pr, pn, pb, cr, cn, w[1..8], f[1..8] }, every value
--- inside what a real game history can give (a rating at most 40 a game from 1,200, wins and move counts bounded)
+-- (Leaderboard.lua) the chess numbers of a realm board row, every value inside what a real game history can give:
+--   pr, pn, pb      Chess rating, rated games, best (a rating at most 40 a game from 1,200, a best no lower)
+--   cr, cn          Vs computer rating and rated games
+--   w[1..8], f[1..8] for each computer level: fair wins (rated, played start to finish in one sitting, no Undo or
+--                   Hint, never a test game) and the fewest moves of one (0 for none)
+--   (optional, L3 field 7) pw, pl, pd, cw, cl, cd: won, lost and drawn rated games of each rating; they add up to
+--                   its games, and the rating can't be further from 1,200 than its wins and draws allow (a win
+--                   moves it at most CP.WIN_MAX, a draw CP.DRAW_MAX, a loss takes off at most CP.WIN_MAX)
+--   (optional, L4) s[1..8], g[1..8]: the time of that fewest-moves win (your own thinking time, seconds) and the
+--                   rated games against the level; fair wins never above the games, the games never above cn
+-- A record: a win needs at least the moves of the shortest possible mate (2 as Black, 3 as White, so 2 when the
+-- colour isn't known) and between CP.REC_MIN_SECS and CP.REC_MAX_SECS a move on average (at most CP.REC_MAX_TOTAL).
+CP.MATE_MOVES = { w = 3, b = 2 }
+CP.MIN_MATE_MOVES = 2
+CP.REC_MIN_SECS, CP.REC_MAX_SECS, CP.REC_MAX_TOTAL = 1, 600, 86400
+CP.MAX_LEVEL_GAMES = 99999
+-- the most one game can move a rating (K 40, the gap counted as at most 400): +36 a win, 16 either way a draw
+CP.WIN_MAX = CP.Change(0, 0, 400, 1)
+CP.DRAW_MAX = CP.Change(0, 0, 400, 0.5)
+local function whole(v, hi) return type(v) == "number" and v == floor(v) and v >= 0 and v <= hi end
+CP.Whole = whole
+-- is this a possible fewest-moves win: moves (your own) and secs (your thinking time); color "w" / "b" or nil
+function CP.RecordOK(moves, secs, color)
+  if not whole(moves, CP.MAX_PLIES) or not whole(secs, CP.REC_MAX_TOTAL) then return false end
+  if moves < (CP.MATE_MOVES[color] or CP.MIN_MATE_MOVES) then return false end
+  return secs >= moves * CP.REC_MIN_SECS and secs <= moves * CP.REC_MAX_SECS
+end
+-- won, lost, drawn of a rating (r, n games, best b): they add up to n, and r and b are within reach of them
+local function resultsOK(r, n, b, w, l, d)
+  if not (whole(w, 999999) and whole(l, 999999) and whole(d, 999999)) or w + l + d ~= n then return false end
+  local top = CP.START_RATING + CP.WIN_MAX * w + CP.DRAW_MAX * d
+  local low = max(CP.MIN_RATING, CP.START_RATING - CP.WIN_MAX * l - CP.DRAW_MAX * d)
+  return r <= top and r >= low and (b == nil or b <= top)
+end
+CP.ResultsOK = resultsOK
 function CP.BoardOK(ch)
   if type(ch) ~= "table" or type(ch.w) ~= "table" or type(ch.f) ~= "table" then return false end
   if not (CP.RatingOK(ch.pr, ch.pn) and CP.RatingOK(ch.cr, ch.cn)) then return false end
   local pb = tonumber(ch.pb)
   if not pb or pb ~= floor(pb) or pb < ch.pr or pb > CP.MAX_RATING or abs(pb - CP.START_RATING) > CP.K_NEW * ch.pn then return false end
+  local fair = 0
   for i = 1, 8 do
     local w, f = ch.w[i], ch.f[i]
-    if type(w) ~= "number" or type(f) ~= "number" or w ~= floor(w) or f ~= floor(f) or w < 0 or w > 99999 or f < 0 or f > CP.MAX_PLIES then return false end
-    if w == 0 and f > 0 then return false end
+    if not whole(w, 99999) or not whole(f, CP.MAX_PLIES) then return false end
+    if (w == 0) ~= (f == 0) or (w > 0 and f < CP.MIN_MATE_MOVES) then return false end
+    fair = fair + w
+  end
+  -- won, lost and drawn (field 7 of the L3)
+  if ch.pw ~= nil or ch.cw ~= nil then
+    if not resultsOK(ch.pr, ch.pn, pb, ch.pw, ch.pl, ch.pd) or not resultsOK(ch.cr, ch.cn, nil, ch.cw, ch.cl, ch.cd) then return false end
+    if fair > ch.cw then return false end   -- (fair wins are rated wins)
+  end
+  -- the time of each record and the games against each level (the L4)
+  if ch.s ~= nil or ch.g ~= nil then
+    if type(ch.s) ~= "table" or type(ch.g) ~= "table" then return false end
+    local games = 0
+    for i = 1, 8 do
+      local w, f, s, g = ch.w[i], ch.f[i], ch.s[i], ch.g[i]
+      if not whole(g, CP.MAX_LEVEL_GAMES) or not whole(s, CP.REC_MAX_TOTAL) or w > g then return false end
+      if w == 0 then if s ~= 0 then return false end
+      elseif not CP.RecordOK(f, s) then return false end
+      games = games + g
+    end
+    if games > ch.cn then return false end
   end
   return true
 end
 
-local function newRec() return { r = CP.START_RATING, n = 0, w = 0, l = 0, d = 0, best = CP.START_RATING, streak = 0, bestStreak = 0 } end
+local function newRec() return { r = CP.START_RATING, n = 0, w = 0, l = 0, d = 0, rw = 0, rl = 0, rd = 0, best = CP.START_RATING, streak = 0, bestStreak = 0 } end
 local function fixRec(x)
   if type(x) ~= "table" then x = newRec() end
   x.r = floor(clamp(x.r, CP.MIN_RATING, CP.MAX_RATING, CP.START_RATING))
-  for _, k in ipairs({ "n", "w", "l", "d", "streak", "bestStreak" }) do x[k] = floor(clamp(x[k], 0, 999999, 0)) end
+  -- (rw, rl, rd: the rated games' results, which add up to n; a save from before them takes w, l, d when those do)
+  if x.rw == nil and x.rl == nil and x.rd == nil and (tonumber(x.w) or 0) + (tonumber(x.l) or 0) + (tonumber(x.d) or 0) == (tonumber(x.n) or 0) then
+    x.rw, x.rl, x.rd = x.w, x.l, x.d
+  end
+  for _, k in ipairs({ "n", "w", "l", "d", "rw", "rl", "rd", "streak", "bestStreak" }) do x[k] = floor(clamp(x[k], 0, 999999, 0)) end
   x.best = floor(clamp(x.best, CP.MIN_RATING, CP.MAX_RATING, x.r))
   if x.best < x.r then x.best = x.r end
   x.boost = x.boost and true or nil
@@ -195,9 +255,14 @@ function TCF:ChessData()
   for i = 1, #AI.LEVELS do
     local l = c.levels[i]
     if type(l) ~= "table" then l = {}; c.levels[i] = l end
-    for _, k in ipairs({ "w", "l", "d", "clean" }) do l[k] = floor(clamp(l[k], 0, 999999, 0)) end
+    for _, k in ipairs({ "w", "l", "d", "clean", "rg", "fw" }) do l[k] = floor(clamp(l[k], 0, 999999, 0)) end
     l.fewest = l.fewest and floor(clamp(l.fewest, 1, 9999, 0)) or nil
     if l.fewest == 0 then l.fewest = nil end
+    -- (the realm board's record against the level: fw fair wins, bm and bs the moves and seconds of the best)
+    l.bm = l.bm and floor(clamp(l.bm, 0, CP.MAX_PLIES, 0)) or nil
+    l.bs = l.bs and floor(clamp(l.bs, 0, CP.REC_MAX_TOTAL, 0)) or nil
+    if l.fw > l.rg then l.fw = l.rg end
+    if l.fw == 0 or not (l.bm and l.bs and CP.RecordOK(l.bm, l.bs)) then l.fw, l.bm, l.bs = 0, nil, nil end
   end
   if type(c.opts) ~= "table" then c.opts = {} end
   local o = c.opts
@@ -228,7 +293,10 @@ CP.Notify = notify
 
 -- a result into a rating record: change (or nil for an unrated game), score 1 / 0.5 / 0
 local function record(rec, change, score)
-  if change then rec.r = max(CP.MIN_RATING, min(CP.MAX_RATING, rec.r + change)); rec.n = rec.n + 1 end
+  if change then
+    rec.r = max(CP.MIN_RATING, min(CP.MAX_RATING, rec.r + change)); rec.n = rec.n + 1
+    if score == 1 then rec.rw = rec.rw + 1 elseif score == 0 then rec.rl = rec.rl + 1 else rec.rd = rec.rd + 1 end
+  end
   if score == 1 then
     rec.w = rec.w + 1; rec.streak = rec.streak + 1
     if rec.streak > rec.bestStreak then rec.bestStreak = rec.streak end
@@ -287,6 +355,22 @@ local function levelNum(n) local _, i = AI.Level(n); return i end
 CP.LevelNum = levelNum
 local function levelInfo(n) return (AI.Level(n)) end
 
+-- a level record (the realm board): only a rated checkmate of the computer in a game started and finished in this
+-- session's normal flow (cur.live: not brought back from a save), with the seeded think, no Undo or Hint, never a
+-- test game or position, and inside the bounds (CP.RecordOK). Returns your moves and your thinking time, or nil.
+local function fairRecord(cur, result, reason)
+  if result ~= "win" or reason ~= "checkmate" then return nil end
+  if not (cur.rated and cur.live and cur.seed) or cur.boost or cur.fromTest then return nil end
+  if (cur.undos or 0) ~= 0 or (cur.hints or 0) ~= 0 then return nil end
+  local st, winner = cur.g:Status()
+  if st ~= "checkmate" or winner ~= cur.color then return nil end
+  local mv = cur.g:MovesPlayed()
+  local secs = math.ceil(max(0, finite(cur.myTime, 0)))
+  if not CP.RecordOK(mv, secs, cur.color) then return nil end
+  return mv, secs
+end
+CP.FairRecord = fairRecord
+
 local thinkFor   -- forward
 local function endCpu(cur, result, reason)
   if cur.over then return end
@@ -309,7 +393,13 @@ local function endCpu(cur, result, reason)
     record(c.cpu, nil, score)   -- (unrated: the wins and losses count, the rating and its games stay)
   end
   if lr then
+    if cur.rated then lr.rg = lr.rg + 1 end
     if score == 1 then
+      local mv, secs = fairRecord(cur, result, reason)
+      if mv then
+        lr.fw = lr.fw + 1
+        if not lr.bm or mv < lr.bm or (mv == lr.bm and secs < lr.bs) then lr.bm, lr.bs = mv, secs; cur.best = { moves = mv, secs = secs } end
+      end
       lr.w = lr.w + 1
       if (cur.undos or 0) == 0 and (cur.hints or 0) == 0 and not cur.boost and not cur.fromTest then
         lr.clean = lr.clean + 1
@@ -367,6 +457,7 @@ thinkFor = function(cur)
       endCpu(cur, "draw", "material")
       return
     end
+    cur.myAt = now()   -- (your thinking time starts)
     cpuSave()
     notify("move", rec, "cpu")
     cpuCheckEnd(cur)
@@ -399,7 +490,8 @@ function TCF:ChessNewCpu(level, color, rated, opts)
   AI.Cancel()
   CP.cur = { kind = "cpu", g = g, color = color, level = level, rated = (rated and not (opts and opts.fen)) and true or nil,
              undos = 0, hints = 0, boost = opts and opts.boost or nil, fromTest = (opts and opts.fen) and true or nil,
-             seed = random(1, 1073741823) }
+             seed = random(1, 1073741823), live = true, myTime = 0 }
+  if g:Turn() == color then CP.cur.myAt = now() end
   cpuSave()
   notify("start", "cpu")
   thinkFor(CP.cur)
@@ -498,6 +590,7 @@ function TCF:ChessMove(uci)
   local rec, why = cur.g:Move(uci)
   if not rec then return nil, why end
   cur.hint = nil
+  if cur.myAt then cur.myTime = (cur.myTime or 0) + max(0, now() - cur.myAt); cur.myAt = nil end
   cpuSave()
   notify("move", rec, "me")
   if not cpuCheckEnd(cur) then thinkFor(cur) end
@@ -1549,25 +1642,88 @@ ev:SetScript("OnUpdate", function(_, elapsed)
 end)
 if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX) end
 
----------------------------------------------------------------- the realm board's chess numbers (Leaderboard.lua L3)
--- pvp rating, pvp games, best pvp rating, vs computer rating, its games, and the clean wins against each level.
--- nil when there is nothing to share, when a test boost touched the numbers, or when another character of the
--- account finished the last rated game (it shares them: the account shows once).
+---------------------------------------------------------------- the realm board's chess numbers (Leaderboard.lua L3 and L4)
+-- The chess numbers of the account (CP.BoardOK has the fields): both ratings with their won, lost and drawn rated
+-- games, and for each computer level the fair wins, the best record (fewest moves, then fastest) and the rated
+-- games. nil when there is nothing to share or a test boost touched the ratings; here is false when another
+-- character of the account finished the last rated game (it shares them: the account shows once). The numbers are
+-- checked before they go: a part that fails the bounds (an old save) is left out, and nothing goes when the rest fails.
 function TCF:ChessLeaderStats()
   if not self.db then return nil end
   local c = self:ChessData()
   if c.pvp.boost or c.cpu.boost then return nil end
   local any = c.pvp.n > 0 or c.cpu.n > 0
-  local wins = {}
-  local few = {}
+  local w, f, s, g = {}, {}, {}, {}
   for i = 1, #AI.LEVELS do
-    wins[i] = c.levels[i].clean
-    few[i] = wins[i] > 0 and min(CP.MAX_PLIES, c.levels[i].fewest or 0) or 0
-    if wins[i] > 0 then any = true end
+    local l = c.levels[i]
+    w[i] = l.fw
+    f[i] = l.fw > 0 and l.bm or 0
+    s[i] = l.fw > 0 and l.bs or 0
+    g[i] = l.rg
+    if w[i] > 0 then any = true end
   end
   if not any then return nil end
   local here = not c.who or not TCF.charKey or c.who == TCF.charKey
-  return { pr = c.pvp.r, pn = c.pvp.n, pb = max(c.pvp.best, c.pvp.r), cr = c.cpu.r, cn = c.cpu.n, w = wins, f = few }, here
+  local ch = { pr = c.pvp.r, pn = c.pvp.n, pb = max(c.pvp.best, c.pvp.r), cr = c.cpu.r, cn = c.cpu.n, w = w, f = f,
+    pw = c.pvp.rw, pl = c.pvp.rl, pd = c.pvp.rd, cw = c.cpu.rw, cl = c.cpu.rl, cd = c.cpu.rd, s = s, g = g }
+  if CP.BoardOK(ch) then return ch, here end
+  -- (a part that fails is left out: won, lost and drawn, then the level times and games, then both)
+  local function try(wld, l4)
+    ch.pw, ch.pl, ch.pd, ch.cw, ch.cl, ch.cd = nil, nil, nil, nil, nil, nil
+    if wld then ch.pw, ch.pl, ch.pd, ch.cw, ch.cl, ch.cd = c.pvp.rw, c.pvp.rl, c.pvp.rd, c.cpu.rw, c.cpu.rl, c.cpu.rd end
+    ch.s, ch.g = nil, nil
+    if l4 then ch.s, ch.g = s, g end
+    return CP.BoardOK(ch)
+  end
+  if try(false, true) or try(true, false) or try(false, false) then return ch, here end
+  for i = 1, #AI.LEVELS do w[i], f[i] = 0, 0 end
+  if CP.BoardOK(ch) then return ch, here end
+  return nil
+end
+
+-- (TestTools) sample players for the chess boards: this session only, kept here (never in the save, never sent)
+CP.samples = nil
+local SAMPLE_NAMES = { "Mewlissa", "Purrcival", "Tabitha", "Sir Pounce", "Clawdia", "Biscuit", "Shadowpaw", "Marmalade",
+  "Nibbles", "Juniper", "Socks", "Whiskerton", "Pip", "Cinderpaw" }
+function CP.MakeSamples(seed)
+  local rnd = seeded(seed or 4242)
+  local realm = (TCF.LeaderboardRealm and TCF.LeaderboardRealm()) or "Forever"
+  local out = {}
+  for k, nm in ipairs(SAMPLE_NAMES) do
+    local function rating(games, skill)
+      local w = floor(games * skill + 0.5)
+      local d = floor((games - w) * 0.15)
+      local l = games - w - d
+      local r = CP.START_RATING + floor((w - l) * 9 + rnd(60)) - 30
+      r = max(CP.START_RATING - CP.WIN_MAX * l - CP.DRAW_MAX * d, min(CP.START_RATING + CP.WIN_MAX * w + CP.DRAW_MAX * d, r))
+      r = max(CP.START_RATING - CP.K_NEW * games, min(CP.START_RATING + CP.K_NEW * games, r))
+      return max(CP.MIN_RATING, r), w, l, d
+    end
+    local skill = 0.25 + rnd(60) / 100
+    local pn = (k == 3 or k == 9) and 0 or rnd(140) + 2
+    local cn = 40 + rnd(80)
+    local pr, pw, pl, pd = rating(pn, skill)
+    local cr, cw, cl, cd = rating(cn, skill)
+    if k == 2 then pr, pw, pl, pd = rating(pn, 0.25 + 0.6) end
+    local ch = { pr = pr, pn = pn, pb = pr + rnd(40), cr = cr, cn = cn, pw = pw, pl = pl, pd = pd, cw = cw, cl = cl, cd = cd,
+      w = {}, f = {}, s = {}, g = {} }
+    if ch.pb > CP.START_RATING + CP.WIN_MAX * pw + CP.DRAW_MAX * pd or abs(ch.pb - CP.START_RATING) > CP.K_NEW * pn then ch.pb = pr end
+    local left, wleft = cn, cw
+    for i = 1, 8 do
+      local g = (i == 8) and left or min(left, floor(cn / 8) + rnd(4) - 2)
+      if g < 0 then g = 0 end
+      left = left - g
+      local w = (i <= 1 + floor(skill * 9) and g > 0) and min(g, wleft, rnd(3)) or 0   -- (the strong ones beat more levels)
+      wleft = wleft - w
+      local moves = w > 0 and (14 + i * 3 + rnd(20)) or 0
+      ch.g[i], ch.w[i], ch.f[i], ch.s[i] = g, w, moves, w > 0 and moves * (6 + rnd(14)) or 0
+    end
+    -- two players share a record against level 1 (they share the place)
+    if k == 5 or k == 6 then ch.w[1], ch.f[1], ch.s[1] = max(1, min(ch.g[1], ch.w[1])), 17, 191 end
+    if ch.g[1] == 0 then ch.w[1], ch.f[1], ch.s[1] = 0, 0, 0 end
+    if CP.BoardOK(ch) then out[#out + 1] = { n = nm .. "-" .. realm, ch = ch } end
+  end
+  return out
 end
 
 ---------------------------------------------------------------- achievements (account-wide)
@@ -1646,6 +1802,14 @@ if TCF.RegisterTestBoost then
     if cur.kind == "cpu" then cur.boost = true; endCpu(cur, "win", "resign")
     elseif cur.kind == "self" then netFinish(cur, "win", "resign")
     else return false end
+  end)
+  -- sample players on the chess boards, for this session only (never saved or sent)
+  R("Chess", "chesssamples", "Chess: sample players on the leaderboard (this session)", function(self)
+    CP.samples = CP.MakeSamples(floor(GetTime and GetTime() * 1000 or 4242) % 100000 + 1)
+    if TCF.LeaderboardOptedIn and not TCF.LeaderboardOptedIn() then
+      self:Print("Test: the sample players show once you join the realm leaderboard.", true)
+    end
+    notify("state", "samples")
   end)
   R("Chess", "chessreset", "Chess: ratings and stats back to new", function(self)
     local c = self:ChessData()

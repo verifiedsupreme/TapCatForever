@@ -534,13 +534,13 @@ def _board(load_addon):
     ev = lua.eval
     lua.execute('''local T = TapCatForever
       local c = T:ChessData()
-      c.pvp.r, c.pvp.n, c.pvp.best = 1380, 12, 1400
-      c.cpu.r, c.cpu.n = 1290, 5
-      c.levels[3].clean, c.levels[3].fewest = 2, 33''')
+      c.pvp.r, c.pvp.n, c.pvp.best, c.pvp.rw, c.pvp.rl, c.pvp.rd = 1380, 12, 1400, 8, 3, 1
+      c.cpu.r, c.cpu.n, c.cpu.rw, c.cpu.rl, c.cpu.rd = 1290, 5, 4, 1, 0
+      local l = c.levels[3]; l.rg, l.fw, l.bm, l.bs = 5, 2, 33, 400''')
     ch = 'TapCatForever:ChessLeaderStats()'
     ck(ev(ch + ".pr") == 1380 and ev(ch + ".pn") == 12 and ev(ch + ".w[3]") == 2 and ev(ch + ".f[3]") == 33, "the account's chess numbers")
     txt = ev('TapCatForever.LeaderboardChessText("Kittyhawk-Forever", %s, 1000)' % ch)
-    ck(txt == "L3;Kittyhawk-Forever;1000;1380.12.1400;1290.5;0.0.2.0.0.0.0.0;0.0.33.0.0.0.0.0", "the L3 text: %r" % txt)
+    ck(txt == "L3;Kittyhawk-Forever;1000;1380.12.1400;1290.5;0.0.2.0.0.0.0.0;0.0.33.0.0.0.0.0;8.3.1.4.1.0", "the L3 text: %r" % txt)
     n, ts, c = ev('TapCatForever.LeaderboardParseChess(%r)' % txt)
     ck(n == "Kittyhawk-Forever" and ts == 1000 and c.pr == 1380 and c.w[3] == 2, "it reads back")
     ck(ev('TapCatForever.LeaderboardParseChess(%r)' % (txt + ";9.9.9")) is not None, "a later field is skipped")
@@ -574,15 +574,13 @@ def _board(load_addon):
       T.LeaderboardMerge(b, { n = "Ann-Forever", c = "MAGE", l = 11, t = 200, a = 1, z = 1, v = "1.10.0", ts = st - 10 }, st, nil, true)
     ''')
     ck(ev('TapCatForever.LeaderboardBoard(false).e["ann-forever"].ch.pr') == 1500, "a newer L1 keeps the row's chess numbers")
-    rows, own, heard, joined = ev('TapCatForever:LeaderboardChess("pvp")')
+    rows, own, heard, joined, total = ev('TapCatForever:LeaderboardChess("pvp")')
     names = [rows[i].name for i in range(1, len(rows) + 1)]
     ck(names[0] == "Ann" and "Cid" not in names and "Ben" in names, "the Chess rating board: %r" % names)
-    ck(own and own.self and own.val == 1380 and own.rank == 2, "your own row and rank")
+    ck(own and own.self and own.r == 1380 and own.rank == 2, "your own row and rank")
     ck(heard == 2 and joined, "heard from 2 players (the account's other left out)")
-    rows, own, heard, joined = ev('TapCatForever:LeaderboardChess(3)')
-    names = [rows[i].name for i in range(1, len(rows) + 1)]
-    ck(names[0] == "Ann" and own.rank == 2 and "Ben" not in names, "level 3: most clean wins (%r)" % names)
-    rows, own, heard, joined = ev('TapCatForever:LeaderboardChess("cpu")')
+    # (the level boards, the L4 and the rest: test_chess_boards.py)
+    rows, own, heard, joined, total = ev('TapCatForever:LeaderboardChess("cpu")')
     ck(len(rows) == 1 and rows[1].self, "Vs computer: only players with rated computer games")
     # received as a message: an L3 after the player's L1
     lua.execute('''local T = TapCatForever

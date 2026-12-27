@@ -165,14 +165,14 @@ OTHER = r'''
 local win, cv, V = open(false)
 -- the panels
 V:OpenSetup("ratings")
-ck(V.setup:IsShown() and V.setup.pages.ratings:IsShown(), "the rating board")
+ck(V.setup:IsShown() and V.setup.pages.ratings:IsShown(), "the leaderboard")
 T.db.ui.shareDev = false
 V:RefreshSetup()
 ck(V.setup.pages.ratings.heard:GetText():find("Leaderboard"), "not shared: asks to join the leaderboard")
 T:ChessData().opts.board = 5; V:RefreshSetup()
 ck(V.setup.pages.ratings.title:GetText():find("Barn cat"), "level 5's board")
-press(V.setup.pages.ratings.next)
-ck(T:ChessData().opts.board == 6, "next level")
+press(V.setup.pages.ratings.levels[6])
+ck(T:ChessData().opts.board == 6, "level 6's button")
 V:OpenSetup("player")
 ck(V.setup.pages.player:IsShown() and V.setup.pages.player.none:IsShown(), "nobody in the group: type a name")
 ck(not (V.setup.pages.player.go.chessOn ~= false), "no name: no challenge")

@@ -10,7 +10,7 @@
 -- Full layout: the board on the left (456 x 456: a wooden frame 12 wide and squares of 54), the players, the
 -- clocks, the move list and the buttons on the right (x 466, 402 wide). Compact layout: the board at 552 x 552
 -- (the same board scaled), the players and the last moves in big text on the right, one row of big buttons at
--- the bottom. The New game panel (against the computer, against a player, the rating board) covers the right
+-- the bottom. The New game panel (against the computer, against a player, the leaderboard) covers the right
 -- side (full) or the whole view (compact, scaled up).
 --
 -- Click a piece and then a square, or drag the piece. The selected piece shows its legal moves (dots, rings on
@@ -329,7 +329,7 @@ function TCF.UI.ChessView(parent)
     end)
     mk("abort", "Abort", function() TCF:ChessAbort() end)
     mk("flip", "Flip board", function() V.flipOverride = not V.flipOverride; V:Deselect(); V:Render() end)
-    mk("ratings", "Ratings", function() V:OpenSetup("ratings") end)
+    mk("ratings", "Leaderboard", function() V:OpenSetup("ratings") end)
     mk("elsewhere", "Resign it", function()
       local ok = TCF:ChessResignElsewhere()
       if ok then TCF:Notice("You resigned that game. It counts as a loss.", "why") end
@@ -356,7 +356,7 @@ function TCF.UI.ChessView(parent)
   setup.fill:SetPoint("TOPLEFT", 3, -3); setup.fill:SetPoint("BOTTOMRIGHT", -3, 3); setup.fill:SetColorTexture(0.05, 0.04, 0.07, 1)
   V.setup = setup
   local tabs = {}
-  for i, t in ipairs({ { "cpu", "Computer" }, { "player", "Player" }, { "ratings", "Ratings" } }) do
+  for i, t in ipairs({ { "cpu", "Computer" }, { "player", "Player" }, { "ratings", "Leaderboard" } }) do
     local b = U.Button(setup, t[2], 100, 24, function() V.tab = t[1]; TCF:PlaySound("click"); V:RefreshSetup() end)
     at(b, setup, 8 + (i - 1) * 104, 8)
     tabs[t[1]] = b
@@ -498,44 +498,55 @@ function TCF.UI.ChessView(parent)
     p.ratingLine = U.Text(p, "GameFontDisableSmall", "", "LEFT"); p.ratingLine:SetWidth(SIDE_W - 24); at(p.ratingLine, p, 12, FULL_H - 38 - 36)
   end
 
-  -- the rating board
+  -- the leaderboard: the two rating boards and one for each computer level (rows made once, filled by RefreshSetup)
   do
     local p = pages.ratings
-    p.kinds = choice(p, 10, 2, { { "pvp", "Chess rating" }, { "cpu", "Vs computer" } },
-      function() return TCF:ChessData().opts.board end, function(v) TCF:ChessData().opts.board = v end, 110)
-    p.lvl = U.Button(p, "Levels", 70, 22, function()
-      local o = TCF:ChessData().opts
-      o.board = type(o.board) == "number" and o.board or 1
-      TCF:PlaySound("click"); V:RefreshSetup()
-    end)
-    at(p.lvl, p, 238, 2)
-    p.prev = U.Button(p, "<", 26, 22, function()
-      local o = TCF:ChessData().opts
-      o.board = type(o.board) == "number" and ((o.board - 2) % #AI.LEVELS + 1) or #AI.LEVELS
-      TCF:PlaySound("click"); V:RefreshSetup()
-    end)
-    p.next = U.Button(p, ">", 26, 22, function()
-      local o = TCF:ChessData().opts
-      o.board = type(o.board) == "number" and (o.board % #AI.LEVELS + 1) or 1
-      TCF:PlaySound("click"); V:RefreshSetup()
-    end)
-    at(p.prev, p, 312, 2); at(p.next, p, 342, 2)
-    p.title = U.Text(p, "GameFontNormal", "", "LEFT"); p.title:SetWidth(SIDE_W - 24); at(p.title, p, 12, 30)
-    p.head = {}
+    p.kinds = choice(p, 10, 2, { { "pvp", "Chess rating", 124 }, { "cpu", "Vs computer rating", 156 } },
+      function() return TCF:ChessData().opts.board end, function(v) TCF:ChessData().opts.board = v end)
+    local ll = U.Text(p, "GameFontNormal", "Level", "LEFT"); at(ll, p, 12, 32)
+    local lv = {}
+    for i = 1, #AI.LEVELS do lv[i] = { i, tostring(i), 38 } end
+    p.levels = choice(p, 58, 28, lv, function() return TCF:ChessData().opts.board end, function(v) TCF:ChessData().opts.board = v end)
+    for i, b in ipairs(p.levels) do
+      if b.HookScript then
+        b:HookScript("OnEnter", function(s)
+          if GameTooltip then GameTooltip:SetOwner(s, "ANCHOR_TOP"); GameTooltip:SetText(string.format("Level %d, %s", i, AI.LEVELS[i].name)); GameTooltip:Show() end
+        end)
+        b:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+      end
+    end
+    p.title = U.Text(p, "GameFontNormal", "", "LEFT"); p.title:SetWidth(SIDE_W - 24); at(p.title, p, 12, 58)
+    -- the columns: rank, name and four numbers (a rating board: rating, won, lost, drawn; a level: moves, time, wins)
+    local COLS = { { 196, 58 }, { 258, 44 }, { 304, 40 }, { 346, 40 } }
+    p.hd = { name = U.Text(p, "GameFontDisableSmall", "Player", "LEFT") }
+    at(p.hd.name, p, 46, 78)
+    for j, c in ipairs(COLS) do
+      local h = U.Text(p, "GameFontDisableSmall", "", "RIGHT"); h:SetWidth(c[2]); at(h, p, c[1], 78)
+      p.hd[j] = h
+    end
     p.rows = {}
+    local ROW_Y, ROW_H = 94, 19
     for i = 1, 11 do
       local r = {}
-      local y = 50 + (i - 1) * 20 + (i == 11 and 6 or 0)
-      r.bg = p:CreateTexture(nil, "BACKGROUND"); r.bg:SetSize(SIDE_W - 20, 19); at(r.bg, p, 10, y - 3); r.bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.04 or 0.08)
+      local y = ROW_Y + (i - 1) * ROW_H + (i == 11 and 18 or 0)
+      r.bg = p:CreateTexture(nil, "BACKGROUND"); r.bg:SetSize(SIDE_W - 20, ROW_H - 1); at(r.bg, p, 10, y - 3)
+      r.bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.04 or 0.08)
       r.rank = U.Text(p, "GameFontNormal", "", "RIGHT"); r.rank:SetWidth(26); at(r.rank, p, 12, y)
-      r.name = U.Text(p, "GameFontHighlight", "", "LEFT"); r.name:SetWidth(190); at(r.name, p, 46, y)
-      r.val = U.Text(p, "GameFontNormal", "", "RIGHT"); r.val:SetWidth(80); at(r.val, p, 230, y)
-      r.extra = U.Text(p, "GameFontDisableSmall", "", "RIGHT"); r.extra:SetWidth(70); at(r.extra, p, 316, y + 1)
+      r.name = U.Text(p, "GameFontHighlight", "", "LEFT"); r.name:SetWidth(148); at(r.name, p, 46, y)
+      if r.name.SetWordWrap then r.name:SetWordWrap(false) end
+      r.c = {}
+      for j, c in ipairs(COLS) do
+        local fs = U.Text(p, j == 1 and "GameFontNormal" or "GameFontHighlightSmall", "", "RIGHT"); fs:SetWidth(c[2]); at(fs, p, c[1], y + (j == 1 and 0 or 1))
+        r.c[j] = fs
+      end
       p.rows[i] = r
     end
-    p.heard = U.Text(p, "GameFontDisableSmall", "", "LEFT"); p.heard:SetWidth(SIDE_W - 24); at(p.heard, p, 12, 50 + 11 * 20 + 12)
-    p.stats1 = U.Text(p, "GameFontHighlightSmall", "", "LEFT"); p.stats1:SetWidth(SIDE_W - 24); at(p.stats1, p, 12, 50 + 11 * 20 + 34)
-    p.stats2 = U.Text(p, "GameFontHighlightSmall", "", "LEFT"); p.stats2:SetWidth(SIDE_W - 24); at(p.stats2, p, 12, 50 + 11 * 20 + 66)
+    p.empty = U.Text(p, "GameFontDisable", "", "LEFT"); p.empty:SetWidth(SIDE_W - 40); at(p.empty, p, 20, ROW_Y)
+    p.place = U.Text(p, "GameFontNormalSmall", "Your place", "LEFT"); at(p.place, p, 14, ROW_Y + 10 * ROW_H + 2)
+    local below = ROW_Y + 11 * ROW_H + 18
+    p.heard = U.Text(p, "GameFontDisableSmall", "", "LEFT"); p.heard:SetWidth(SIDE_W - 24); at(p.heard, p, 12, below + 6)
+    p.stats1 = U.Text(p, "GameFontHighlightSmall", "", "LEFT"); p.stats1:SetWidth(SIDE_W - 24); at(p.stats1, p, 12, below + 24)
+    p.stats2 = U.Text(p, "GameFontDisableSmall", "", "LEFT"); p.stats2:SetWidth(SIDE_W - 24); at(p.stats2, p, 12, below + 56)
     for _, fs in ipairs({ p.stats1, p.stats2 }) do if fs.SetWordWrap then fs:SetWordWrap(true) end end
   end
   setup:Hide()
@@ -932,6 +943,10 @@ function TCF.UI.ChessView(parent)
         sub = sub .. string.format("\n%s %s%d", short(cur.opp), cur.change.opp >= 0 and "+" or "", cur.change.opp)
       end
     end
+    if cur.best and cur.kind == "cpu" and TCF.ChessTimeText then
+      local lv = AI.LEVELS[cur.level]
+      sub = sub .. string.format("\nA new best against %s: %d moves in %s.", lv and lv.name or "the computer", cur.best.moves, TCF.ChessTimeText(cur.best.secs))
+    end
     return title, sub
   end
 
@@ -1173,44 +1188,78 @@ function TCF.UI.ChessView(parent)
       p.ratingLine:SetText(string.format("Chess rating %s, won %s, lost %s, drawn %s. Best %s. Every game against a player is rated.",
         CP.RatingText(c.pvp.r, c.pvp.n), TCF.Commas(c.pvp.w), TCF.Commas(c.pvp.l), TCF.Commas(c.pvp.d), TCF.Commas(c.pvp.best)))
     else
-      local p = setup.pages.ratings
-      p.kinds.Update()
-      local kind = o.board
-      if type(kind) == "number" then p.lvl:LockHighlight() else p.lvl:UnlockHighlight() end
-      p.prev:SetShown(type(kind) == "number"); p.next:SetShown(type(kind) == "number")
-      local rows, mine, heard, joined = {}, nil, 0, true
-      if TCF.LeaderboardChess then rows, mine, heard, joined = TCF:LeaderboardChess(kind) end
-      local title
-      if kind == "pvp" then title = "Chess rating: top players on your realm"
-      elseif kind == "cpu" then title = "Vs computer rating: top players on your realm"
-      else local lv = AI.LEVELS[kind]; title = string.format("Level %d, %s: most wins without Undo or Hint", kind, lv.name) end
-      p.title:SetText(title)
-      for i = 1, 11 do
-        local r = p.rows[i]
-        local e = i <= 10 and rows[i] or (i == 11 and mine and (mine.rank or 0) > 10 and mine) or nil
-        if e then
-          r.rank:SetText(e.rank and tostring(e.rank) or "")
-          r.name:SetText(e.name .. (e.self and " (you)" or ""))
-          r.val:SetText(e.text or TCF.Commas(e.val))
-          r.extra:SetText(e.extra or "")
-          if e.self then r.name:SetTextColor(1, 0.85, 0.3) else r.name:SetTextColor(1, 1, 1) end
-          r.bg:Show()
-        else
-          r.rank:SetText(""); r.name:SetText(i == 1 and "Nobody here yet." or ""); r.val:SetText(""); r.extra:SetText("")
-          r.name:SetTextColor(0.7, 0.7, 0.7)
-          r.bg:SetShown(i <= 10)
-        end
+      self:RefreshBoard()
+    end
+  end
+
+  -- "2:31", or "1:02:03" past an hour
+  local function timeText(secs)
+    secs = max(0, floor(secs or 0))
+    if secs >= 3600 then return string.format("%d:%02d:%02d", floor(secs / 3600), floor(secs / 60) % 60, secs % 60) end
+    return string.format("%d:%02d", floor(secs / 60), secs % 60)
+  end
+  TCF.ChessTimeText = timeText
+  local function plural(n, one, many) return TCF.Commas(n) .. " " .. (n == 1 and one or many) end
+  -- the leaderboard page: the board picked in opts.board
+  function V:RefreshBoard()
+    local c = TCF:ChessData()
+    local p = setup.pages.ratings
+    local kind = c.opts.board
+    p.kinds.Update(); p.levels.Update()
+    local rows, mine, heard, joined, total = {}, nil, 0, true, 0
+    if TCF.LeaderboardChess then rows, mine, heard, joined, total = TCF:LeaderboardChess(kind) end
+    local N = TCF.Commas
+    local level = type(kind) == "number" and AI.LEVELS[kind]
+    local cols
+    if kind == "pvp" then p.title:SetText("Chess rating: the best on your realm"); cols = { "Rating", "Won", "Lost", "Drawn" }
+    elseif kind == "cpu" then p.title:SetText("Vs computer rating: the best on your realm"); cols = { "Rating", "Won", "Lost", "Drawn" }
+    else p.title:SetText(string.format("Level %d, %s: fewest moves to win", kind, level.name)); cols = { "Moves", "Time", "Wins", "" } end
+    for j = 1, 4 do p.hd[j]:SetText(cols[j]) end
+    local function cells(e)
+      if level then return N(e.moves), timeText(e.secs), N(e.wins), "" end
+      local function n(v) return v and N(v) or "" end
+      return CP.RatingText(e.r, e.n), n(e.w), n(e.l), n(e.d)
+    end
+    local low = mine and (mine.rank or 0) > 10
+    for i = 1, 11 do
+      local r = p.rows[i]
+      local e = (i <= 10 and rows[i]) or (i == 11 and low and mine) or nil
+      if e then
+        r.rank:SetText(tostring(e.rank or ""))
+        r.name:SetText(e.name .. (e.self and " (you)" or ""))
+        if e.self then r.name:SetTextColor(1, 0.85, 0.3) else r.name:SetTextColor(1, 1, 1) end
+        local a, b2, c3, d4 = cells(e)
+        r.c[1]:SetText(a); r.c[2]:SetText(b2); r.c[3]:SetText(c3); r.c[4]:SetText(d4)
+        r.bg:Show()
+      else
+        r.rank:SetText(""); r.name:SetText("")
+        for j = 1, 4 do r.c[j]:SetText("") end
+        r.bg:SetShown(i <= 10)
       end
-      if not joined then p.heard:SetText("Join the realm leaderboard (the Leaderboard tab) to see other players here.")
-      else p.heard:SetText(string.format("Heard from %s %s with chess numbers.", TCF.Commas(heard), heard == 1 and "player" or "players")) end
-      local function line(label, r)
-        local N = TCF.Commas
-        -- (a comma after the rating: a new one ends in "?")
-        return string.format("%s %s, won %s, lost %s, drawn %s. Best %s. Streak %s (best %s).", label, CP.RatingText(r.r, r.n), N(r.w), N(r.l), N(r.d),
-          N(r.best), N(r.streak), N(r.bestStreak))
-      end
-      p.stats1:SetText(line("Chess rating", c.pvp))
-      p.stats2:SetText(line("Vs computer rating", c.cpu))
+    end
+    p.place:SetShown(low and true or false)
+    local empty = ""
+    if #rows == 0 then
+      if level then empty = string.format("Nobody has beaten %s in a rated game yet.", level.name)
+      else empty = kind == "pvp" and "Nobody here yet. Play a player to get a Chess rating." or "Nobody here yet. Play a rated game against the computer." end
+    end
+    p.empty:SetText(empty); p.empty:SetShown(empty ~= "")
+    if not joined then p.heard:SetText("Join the realm leaderboard (the Leaderboard tab) to see other players here.")
+    else p.heard:SetText(string.format("Heard from %s with chess numbers.", plural(heard, "player", "players"))) end
+    if level then
+      local l = c.levels[kind]
+      local line = string.format("Your games against %s: won %s, lost %s, drawn %s.", level.name, N(l.w), N(l.l), N(l.d))
+      if l.w + l.l + l.d == 0 then line = string.format("You haven't played %s yet.", level.name) end
+      if l.fw > 0 and l.bm and l.bs then line = line .. string.format(" Best rated win: %s in %s.", plural(l.bm, "move", "moves"), timeText(l.bs)) end
+      p.stats1:SetText(line)
+      p.stats2:SetText("Rated wins count here when played start to finish without a reload. The time is your own thinking time. Equal records share a place.")
+    else
+      local rec = kind == "cpu" and c.cpu or c.pvp
+      local label = kind == "cpu" and "Vs computer rating" or "Chess rating"
+      -- (a comma after the rating: a new one ends in "?")
+      p.stats1:SetText(string.format("%s %s, rated games won %s, lost %s, drawn %s. Best %s.", label, CP.RatingText(rec.r, rec.n),
+        N(rec.rw), N(rec.rl), N(rec.rd), N(rec.best)))
+      p.stats2:SetText("Equal ratings share a place. A ? means fewer than 20 rated games.")
     end
   end
 
