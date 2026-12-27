@@ -12,7 +12,8 @@
 --                                                                     seconds of the best fair win: the realm board's record)
 --   opts        { level, color, rated, tc, pcolor, board, invites }   the last choices (invites: who may challenge you,
 --                                                                     "all", "known" (group, friends, guild) or "off")
---   cpuGame     { fen, moves, color, level, rated, undos, hints, seed } the game against the computer on the board
+--   cpuGame     { fen, moves, color, level, rated, undos, hints, seed, at, sess, my, myAt } the game against the
+--                                                                     computer on the board (sess, my, myAt: see SESSION)
 --                                                                     (seed: its random numbers in a rated game)
 --   net         { id, char, opp, ... }                                a game against a player (resumed after a /reload,
 --                                                                     only on the character that played it; while it
@@ -336,13 +337,17 @@ local REASON_TEXT = {
 CP.REASON_TEXT = REASON_TEXT
 
 ---------------------------------------------------------------- against the computer
+-- this session (a new number after every /reload): a saved game with it was put aside in this session (a game with a
+-- player in between) and comes back as it was, still a possible record (cur.live) with your thinking time running on
+local SESSION = string.format("%d.%d", random(1, 1073741823), floor(((GetTime and GetTime()) or 0) * 1000) % 1000000007)
 local function cpuSave()
   local c = TCF:ChessData()
   local cur = CP.cur
   if cur and cur.kind == "cpu" and not cur.over then
     local s = cur.g:Save()
     c.cpuGame = { fen = s.fen, moves = s.moves, color = cur.color, level = cur.level, rated = cur.rated or nil,
-                  undos = cur.undos, hints = cur.hints, seed = cur.seed, at = serverNow() }
+                  undos = cur.undos, hints = cur.hints, seed = cur.seed, at = serverNow(),
+                  sess = cur.live and SESSION or nil, my = cur.live and cur.myTime or nil, myAt = cur.live and cur.myAt or nil }
   elseif not (cur and cur.kind == "cpu") then
     -- (another kind of game on screen: the computer game stays saved)
   else
@@ -356,7 +361,7 @@ CP.LevelNum = levelNum
 local function levelInfo(n) return (AI.Level(n)) end
 
 -- a level record (the realm board): only a rated checkmate of the computer in a game started and finished in this
--- session's normal flow (cur.live: not brought back from a save), with the seeded think, no Undo or Hint, never a
+-- session's normal flow (cur.live: not brought back from a save after a /reload), with the seeded think, no Undo or Hint, never a
 -- test game or position, and inside the bounds (CP.RecordOK). Returns your moves and your thinking time, or nil.
 local function fairRecord(cur, result, reason)
   if result ~= "win" or reason ~= "checkmate" then return nil end
@@ -508,6 +513,12 @@ local function cpuRestore()
   CP.cur = { kind = "cpu", g = g, color = (s.color == "b") and "b" or "w", level = levelNum(tonumber(s.level) or 3),
              rated = s.rated and true or nil, undos = floor(clamp(s.undos, 0, 9999, 0)), hints = floor(clamp(s.hints, 0, 9999, 0)),
              seed = floor(clamp(s.seed, 1, 1073741823, random(1, 1073741823))) }
+  if s.sess == SESSION and type(s.my) == "number" then
+    -- (put aside in this session: still live, and the time away counts as your thinking time when it was your move)
+    local cur = CP.cur
+    cur.live, cur.myTime = true, max(0, finite(s.my, 0))
+    if g:Turn() == cur.color then cur.myAt = finite(s.myAt, now()) end
+  end
   return true
 end
 CP.CpuRestore = cpuRestore

@@ -525,7 +525,7 @@ local function merge(b, e, t, mine, direct)
     d = (direct or (cur and cur.d)) and true or nil }
   -- the extra fields: the newest of what we had and what came with e (an L2 follows its L1)
   if cur and cur.x then copy.x, copy.xts = cur.x, cur.xts end
-  if cur and cur.ch then copy.ch, copy.chts = cur.ch, cur.chts end
+  if cur and cur.ch then LBC.carry(copy, cur) end   -- (1.10.0) the row's chess numbers
   if validExtra(e.x) and type(e.xts) == "number" and e.xts <= t + SKEW and (not copy.xts or e.xts > copy.xts) then
     copy.x, copy.xts = e.x, e.xts
   end
@@ -1636,14 +1636,22 @@ TCF.LeaderboardTest = {
 -- Old clients: before 1.10.0 neither is known (both skipped). A reader of the first L3 (no field 7, no L4) skips
 -- field 7 as a later field and drops an L4 unread before any limit; its own L3 shows here on the rating boards
 -- without won, lost and drawn, and on no level board (a level board needs the L4).
--- Like an L2: never adds a player, never about yourself, the newest wins, never older than a "take me off".
+-- Like an L2: never adds a player, never about yourself, the newest wins, never older than a "take me off". The
+-- player's own L3 or L4 (heard from them) takes the place of one passed on by someone else, whatever its time, so a
+-- made-up relay can't keep a player's real numbers out. Chess numbers more than CHESS_STALE older than
+-- the row's own L1 time go (and an L3 that old isn't taken): the player has been online since without sending them,
+-- so another character of the account plays chess now (the account shows once) or they were never the player's.
+-- That counts the player's own clock only (their L1 against their L3), never ours: a player who stops playing keeps
+-- their numbers on the boards for good.
 do
   local CHESS_REFRESH = 3600        -- our own L3 goes out when the chess numbers change, else at most hourly
+  local CHESS_STALE = 4 * 3600      -- (above: an own L3 goes at least hourly while its player is online)
   local L4_GAP, L4_BUDGET, L4_WINDOW = 3, 14, 600
   local L4_READ, L4_READ_WINDOW = 20, 600
   local L4_QUEUE = 6
   local q4, sent4, read4 = {}, {}, {}
-  local last4, sweep4, lastKey, lastAt = -1e9, -1e9, nil, -1e9
+  local last4, sweep4, lastKey, lastAt, lastCall = -1e9, -1e9, nil, -1e9, -1e9
+  local OWN_QUIET = 20 * 60         -- no own summary for this long (left the board, no route): the next has the L3 again
   TCF.LB_L4_BUDGET, TCF.LB_L4_READ = L4_BUDGET, L4_READ
 
   local function valid(ch) local CP = TCF.ChessPlay; return CP and CP.BoardOK and CP.BoardOK(ch) or false end
@@ -1711,30 +1719,38 @@ do
   end
   TCF.LeaderboardParseChess4 = parse4
 
-  -- an L3 for key k: only a player already on the board, newest wins, never older than their "take me off",
-  -- never yourself. Returns "updated", or nil and why not.
-  local function merge3(b, k, ch, ts, t, mine)
+  -- chess numbers at time chts still go with a row whose L1 has time ts (CHESS_STALE, above)
+  local function current(chts, ts) return type(ts) ~= "number" or chts >= ts - CHESS_STALE end
+  -- an L3 for key k: only a player already on the board, newest wins, never older than their "take me off" or
+  -- CHESS_STALE before their L1, never yourself; direct: heard from the player (theirs takes the place of one
+  -- passed on, whatever its time). ch.d marks numbers heard from the player. Returns "updated", or nil and why not.
+  local function merge3(b, k, ch, ts, t, mine, direct)
     if mine and k == mine then return nil, "self" end
     if ts > t + SKEW then return nil, "future" end
     local rm = b.rm[k]
     if rm and rm >= ts then return nil, "removed" end
     local cur = b.e[k]
     if not cur then return nil, "unknown" end
-    if cur.chts and cur.chts >= ts then return nil, "older" end
+    if not current(ts, cur.ts) then return nil, "stale" end
+    -- (the player's own always takes the place of one passed on; else the newest wins)
+    local overRelay = direct and not (type(cur.ch) == "table" and cur.ch.d)
+    if cur.chts and cur.chts >= ts and not overRelay then return nil, "older" end
+    ch.d = direct and true or nil
     cur.ch, cur.chts = ch, ts
     return "updated"
   end
   TCF.LeaderboardMergeChess = merge3
   -- an L4 for key k: joins the row's chess numbers of the same time, once, when the two pass the bounds together
-  local function merge4(b, k, s, g, ts, t, mine)
+  -- (direct: heard from the player, whose L4 takes the place of one passed on; ch.sd marks it)
+  local function merge4(b, k, s, g, ts, t, mine, direct)
     if mine and k == mine then return nil, "self" end
     local cur = b.e[k]
     if not cur or type(cur.ch) ~= "table" then return nil, "unknown" end
     if cur.chts ~= ts then return nil, "time" end
-    if cur.ch.s then return nil, "have" end
+    if cur.ch.s and (cur.ch.sd or not direct) then return nil, "have" end
     local ch = {}
     for key, v in pairs(cur.ch) do ch[key] = v end
-    ch.s, ch.g = s, g
+    ch.s, ch.g, ch.sd = s, g, direct and true or nil
     if not valid(ch) then return nil, "bounds" end
     cur.ch = ch
     return "updated"
@@ -1745,8 +1761,12 @@ do
   function LBC.prune(e, tmax)
     local ch = e.ch
     if ch == nil then return end
-    if type(ch) == "table" and (ch.s ~= nil or ch.g ~= nil) and not valid(ch) then ch.s, ch.g = nil, nil end
-    if not (valid(ch) and type(e.chts) == "number" and e.chts > 0 and e.chts <= tmax) then e.ch, e.chts = nil, nil end
+    if type(ch) == "table" and (ch.s ~= nil or ch.g ~= nil) and not valid(ch) then ch.s, ch.g, ch.sd = nil, nil, nil end
+    if not (valid(ch) and type(e.chts) == "number" and e.chts > 0 and e.chts <= tmax and current(e.chts, e.ts)) then e.ch, e.chts = nil, nil end
+  end
+  -- (merge) a newer L1 (copy) keeps the row's chess numbers, unless they are CHESS_STALE older than it
+  function LBC.carry(copy, cur)
+    if type(cur.chts) == "number" and current(cur.chts, copy.ts) then copy.ch, copy.chts = cur.ch, cur.chts end
   end
   -- (relay) the L3 and L4 of a row passed on with its L1 (whenever the L1 is)
   function LBC.relayTexts(e)
@@ -1754,7 +1774,8 @@ do
     return texts(e.n, e.ch, e.chts)
   end
   -- (our own summary) our L3 and L4: only from the character that finished the last rated game (the account's
-  -- numbers), never test ratings, and only when they changed or an hour went by
+  -- numbers), never test ratings, and only when they changed, an hour went by, or our own summaries stopped for a
+  -- while (OWN_QUIET: after leaving and joining again the others took our row off, chess numbers and all)
   local function own(e)
     if not TCF.ChessLeaderStats or not e then return nil end
     local ok, ch, here = pcall(TCF.ChessLeaderStats, TCF)
@@ -1766,7 +1787,9 @@ do
     local t3, t4 = own(e)
     if not t3 then return nil end
     local key = t3:match("^L3;[^;]*;%d+;(.*)$") .. "|" .. (t4 and t4:match("^L4;[^;]*;%d+;(.*)$") or "")
-    if key == lastKey and t - lastAt < CHESS_REFRESH then return nil end
+    local quiet = t - lastCall >= OWN_QUIET
+    lastCall = t
+    if key == lastKey and t - lastAt < CHESS_REFRESH and not quiet then return nil end
     lastKey, lastAt = key, t
     return t3, t4
   end
@@ -1808,14 +1831,14 @@ do
     if not k then return "name" end
     if alias and k == alias then k = sk end
     if k ~= sk and b.rm[k] then return nil end   -- like L1: only the player's own brings them back
-    if kind == "L3;" then return merge3(b, k, a, ts, st, mine) and true or nil end
-    return merge4(b, k, a, c, ts, st, mine) and true or nil
+    if kind == "L3;" then return merge3(b, k, a, ts, st, mine, k == sk) and true or nil end
+    return merge4(b, k, a, c, ts, st, mine, k == sk) and true or nil
   end
   function LBC.reset()
     wipe(q4); wipe(sent4); wipe(read4)
-    last4, sweep4, lastKey, lastAt = -1e9, -1e9, nil, -1e9
+    last4, sweep4, lastKey, lastAt, lastCall = -1e9, -1e9, nil, -1e9, -1e9
   end
-  TCF.LeaderboardChessTest = { q4 = q4, sent4 = sent4, read4 = read4 }
+  TCF.LeaderboardChessTest = { q4 = q4, sent4 = sent4, read4 = read4, ownTexts = LBC.ownTexts }
 
   -- A chess board: kind "pvp" (Chess rating), "cpu" (Vs computer rating) or a computer level 1..8 (players who beat
   -- it in a fair rated game: fewest moves, then fastest, then most wins against it). Returns the top 10 rows, your
@@ -1830,7 +1853,8 @@ do
     if kind ~= "pvp" and kind ~= "cpu" and not (lvl and lvl >= 1 and lvl <= 8 and lvl == floor(lvl)) then return {}, nil, 0, joined, 0 end
     local rating = not lvl
     local list, heard = {}, 0
-    local function row(name, ch, self_, sample)
+    -- (a row keeps its key for the order; the name to show is worked out for the rows shown only)
+    local function row(key, ch, self_, sample)
       local r
       if kind == "pvp" then
         if ch.pn <= 0 then return nil end
@@ -1842,33 +1866,36 @@ do
         if not (ch.s and ch.g) or ch.w[lvl] <= 0 then return nil end
         r = { moves = ch.f[lvl], secs = ch.s[lvl], wins = ch.w[lvl], games = ch.g[lvl] }
       end
-      r.name, r.self, r.sample = name, self_ or nil, sample or nil
+      r.key, r.self, r.sample = key, self_ or nil, sample or nil
       return r
     end
-    local function add(name, ch, self_, sample)
-      local r = row(name, ch, self_, sample)
-      if r then list[#list + 1] = r end
+    local full = {}   -- key -> the full name, for the rows shown
+    local function add(key, n, ch, self_, sample)
+      local r = row(key, ch, self_, sample)
+      if r then list[#list + 1] = r; full[r] = n end
       return r
     end
     if joined then
+      -- (every row's chess numbers passed the bounds on the way in: merge3, merge4, prune; not checked again here)
       local mine, b = myKey(), board(false)
       if b then
         for k, e in pairs(b.e) do
-          if k ~= mine and e.ch and not shadowed(b, k) and not ownAccount(k) and valid(e.ch) then
+          if k ~= mine and type(e.ch) == "table" and not ownAccount(k) and not shadowed(b, k) then
             heard = heard + 1
-            add(TCF.LeaderboardDisplayName(e.n), e.ch)
+            add(k, e.n, e.ch)
           end
         end
       end
       local CP = TCF.ChessPlay
       for _, sm in ipairs(CP and CP.samples or {}) do
-        if valid(sm.ch) then heard = heard + 1; add(TCF.LeaderboardDisplayName(sm.n), sm.ch, nil, true) end
+        if valid(sm.ch) then heard = heard + 1; add(sm.n:lower(), sm.n, sm.ch, nil, true) end
       end
     end
     local mineRow
     if self.ChessLeaderStats then
       local ok, ch = pcall(self.ChessLeaderStats, self)
-      if ok and ch then mineRow = add((self.SelfName and self.SelfName()) or "You", ch, true) end
+      if ok and ch then mineRow = add(myKey() or "", nil, ch, true) end
+      if mineRow then mineRow.name = (self.SelfName and self.SelfName()) or "You" end
     end
     local function ahead(x, y)
       if rating then return x.r > y.r end
@@ -1881,13 +1908,16 @@ do
       if ahead(y, x) then return false end
       if rating and x.n ~= y.n then return x.n > y.n end
       if (x.self and true or false) ~= (y.self and true or false) then return x.self and true or false end
-      return x.name < y.name
+      return x.key < y.key
     end)
     local top = {}
     for i, r in ipairs(list) do
       local prev = list[i - 1]
       r.rank = (prev and not ahead(prev, r)) and prev.rank or i
-      if i <= 10 then top[i] = r end
+      if i <= 10 then
+        top[i] = r
+        if not r.name then r.name = TCF.LeaderboardDisplayName(full[r]) end
+      end
     end
     return top, mineRow, heard, joined, #list
   end

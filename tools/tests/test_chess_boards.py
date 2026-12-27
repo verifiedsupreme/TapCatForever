@@ -5,12 +5,15 @@
 #             lost + drawn = games, ratings within reach of the results, fair wins never above games played), checked
 #             on send (TCF:ChessLeaderStats), on read (the L3 and L4 parsers and merges) and on load (ChessData, prune)
 #   records:  only a rated checkmate in a game started and finished in this session (no Undo or Hint, the seeded think,
-#             never a test boost or position, never a game brought back from a save, never too fast)
+#             never a test boost or position, never a game brought back from a save after a reload, never too fast;
+#             a game put aside for a game with a player comes back live)
 #   boards:   the order (rating; fewest moves, then fastest, then most wins), equal numbers share a place, your row
 #             and its place when it is below the top 10, no time-based dropping, privacy (not joined: only your row)
 #   messages: two clients in a party: the L3 (field 7) and its L4 go out and join on the other side; an old reader
 #             (the first L3 parser) still takes the new L3; an old L3 shows without won, lost and drawn and on no level
 #             board; an L4 joins only its own L3, once, inside the bounds, on its own read limit
+#             a player's own L3 and L4 take the place of ones passed on; chess numbers hours older than the player's
+#             L1 go; our own L3 goes again after our summaries stopped for a while
 #   UI:       the switcher (two rating buttons and eight level buttons), the columns, "Your place", both window sizes,
 #             the rows made once
 #   samples:  the TestTools boost adds sample players for the session only: never in the save, never in a message
@@ -213,8 +216,15 @@ c.cpu.boost = nil
 ck(T:ChessNewCpu(1, "b", true), "a rated game")
 T.ChessAI.Cancel(); CP.cur.thinking = false
 for i = 1, 3 do CP.cur.g:Move(FOOL[i]) end
+CP.cur.myTime, CP.cur.myAt = 4, GetTime() - 3
 CP.CpuSave()
 CP.cur = nil
+-- put aside in this session (a game with a player in between): it comes back live, the time away still counts
+ck(CP.CpuRestore() and CP.cur.rated and CP.cur.live and CP.cur.myTime == 4 and CP.cur.myAt and CP.cur.myAt <= GetTime() - 3,
+  "put aside in this session: back live, your time running on")
+CP.cur = nil
+-- after a /reload the save has an earlier session's mark
+T:ChessData().cpuGame.sess = "an earlier session"
 ck(CP.CpuRestore() and CP.cur.rated and not CP.cur.live, "the saved game comes back, not live")
 CP.cur.myTime = 10
 rw0 = c.cpu.rw
@@ -424,6 +434,41 @@ def _messages(seed, load_addon):
     ck(reads == B.eval("TapCatForever.LB_L4_READ"), "at most %d L4s read from one sender: %r" % (B.eval("TapCatForever.LB_L4_READ"), reads))
     deliver(B, "L3;Oldie-Forever;%d;1350.13.1350;1250.5;2.0.0.0.0.0.0.0;30.0.0.0.0.0.0.0" % (st + 1), "Oldie-Forever")
     ck(B.eval('_entry("oldie-forever").ch.pr') == 1350, "its L3 still read (the L1, L2, L3 limits are apart)")
+    # made-up relays: Mallo passes on numbers for Patty. The newest passed on is taken, but Patty's own always takes
+    # its place (L3 and L4), and a passed-on copy can't then push hers out with the same time
+    old = st - 6 * 3600
+    L3P = "L3;Patty-Forever;%d;%s;1250.5;1.0.0.0.0.0.0.0;10.0.0.0.0.0.0.0"
+    deliver(B, "L1;Patty-Forever;MAGE;12;500;2;3;1.10.0;%d" % old, "Patty-Forever")
+    deliver(B, L3P % (old, "1300.10.1300"), "Patty-Forever")
+    ck(B.eval('_entry("patty-forever").ch.pr') == 1300 and B.eval('_entry("patty-forever").ch.d'), "Patty's own L3")
+    deliver(B, L3P % (old + 300, "1500.10.1500"), "Mallo-Forever")
+    ck(B.eval('_entry("patty-forever").ch.pr') == 1500 and not B.eval('_entry("patty-forever").ch.d'), "a newer one passed on is taken")
+    deliver(B, L3P % (old + 60, "1310.11.1310"), "Patty-Forever")
+    ck(B.eval('_entry("patty-forever").ch.pr') == 1310, "Patty's own takes the place of the one passed on, whatever its time")
+    deliver(B, L3P % (old + 60, "1490.11.1490"), "Mallo-Forever")
+    ck(B.eval('_entry("patty-forever").ch.pr') == 1310, "a passed-on copy with the same time can't push hers out")
+    deliver(B, "L4;Patty-Forever;%d;6000.0.0.0.0.0.0.0;3.0.0.0.0.0.0.0" % (old + 60), "Mallo-Forever")
+    ck(B.eval('_entry("patty-forever").ch.s[1]') == 6000, "an L4 passed on joins")
+    deliver(B, "L4;Patty-Forever;%d;50.0.0.0.0.0.0.0;3.0.0.0.0.0.0.0" % (old + 60), "Patty-Forever")
+    ck(B.eval('_entry("patty-forever").ch.s[1]') == 50, "Patty's own L4 takes its place")
+    deliver(B, "L4;Patty-Forever;%d;6000.0.0.0.0.0.0.0;3.0.0.0.0.0.0.0" % (old + 60), "Mallo-Forever")
+    ck(B.eval('_entry("patty-forever").ch.s[1]') == 50, "and stays")
+    # Patty online again hours later without chess numbers (another character plays chess now, or the numbers were
+    # never hers): they go with her new L1, and an L3 that old isn't taken again
+    deliver(B, "L1;Patty-Forever;MAGE;12;600;2;3;1.10.0;%d" % st, "Patty-Forever")
+    ck(B.eval('_entry("patty-forever").ch') is None, "chess numbers hours older than the player's L1 go")
+    deliver(B, L3P % (old + 90, "1320.12.1320"), "Mallo-Forever")
+    ck(B.eval('_entry("patty-forever").ch') is None, "an L3 hours older than the player's L1 isn't taken")
+    deliver(B, L3P % (st - 3 * 3600, "1320.12.1320"), "Mallo-Forever")
+    ck(B.eval('_entry("patty-forever").ch.pr') == 1320, "one from within the last hours still is")
+    # our own L3 goes when the numbers change or an hour went by, and again after our summaries stopped for a while
+    # (left the board and joined again: the others took our row off, chess numbers and all)
+    r = A.eval(r'''(function()
+      local T = TapCatForever; local O = T.LeaderboardChessTest.ownTexts; local e = T:LeaderboardOwnEntry()
+      local t0 = GetTime() + 100000
+      return { O(e, t0) ~= nil, O(e, t0 + 600) == nil, O(e, t0 + 1200) == nil, O(e, t0 + 1200 + 1300) ~= nil }
+    end)()''')
+    ck(r[1] and r[2] and r[3] and r[4], "own L3: after a quiet spell, not again while unchanged, again after the next quiet spell: %r" % [r[i] for i in range(1, 5)])
     # nothing from the sample players in A's save
     db = A.eval("_ser(TapCatForeverDB)")
     for s in samples: ck(s not in db, "a sample player in the save: %s" % s)
@@ -485,7 +530,8 @@ ck(p.stats1:GetText():find("Best rated win: 22 moves in 5:05", 1, true), "your b
 -- not joined: your row and the join line; a level nobody beat
 T.db.ui.shareDev = false
 press(p.levels[8])
-ck(c.opts.board == 8 and p.empty:IsShown() and p.empty:GetText():find("Sabertooth"), "nobody beat Sabertooth yet")
+ck(c.opts.board == 8 and p.empty:IsShown() and p.empty:GetText() == "You haven't beaten Sabertooth in a rated game yet.",
+  "not joined, the board only knows you: " .. tostring(p.empty:GetText()))
 ck(p.stats1:GetText():find("haven't played Sabertooth"), "you haven't played it")
 press(p.kinds[1])
 ck(p.heard:GetText():find("Join the realm leaderboard"), "not joined: the join line")

@@ -178,7 +178,13 @@ frame.
 - Not joined (the Leaderboard tab's opt-in): only your own row and the join line. Joined: the realm
   rows (the account's other characters left out, as chess is the account's) and "Heard from N players".
 - Nothing about the boards depends on a player's age on the board: the boards show whoever
-  Leaderboard.lua keeps, and a row's chess numbers stay with it however old.
+  Leaderboard.lua keeps, and a row's chess numbers stay with it however old. The one exception is
+  measured on the player's own clock, never ours: chess numbers more than 4 hours older than the
+  row's own L1 go (and an L3 that old isn't taken). An own L3 goes out at least hourly while its
+  player is online, so that player has been online since without sending chess numbers: another
+  character of the account plays chess now (the account shows once, on the character that played
+  last) or the numbers were never theirs (a made-up relay). A player who stops playing keeps their
+  numbers for good.
 - Under the board: your own line (the rating and its rated results, or your games against the level
   and your best rated win), and how the board works.
 
@@ -189,7 +195,9 @@ A win goes on a level board only when it is all of these:
 - rated, against the computer, ended by your checkmate (`Game:Status()` agrees);
 - started with New game and finished in this session (`cur.live`): a game brought back from the save
   after a /reload still counts for the rating, but not as a record (its moves and time weren't all
-  seen);
+  seen). A game put aside in this session (a game with a player in between) comes back live: the save
+  carries this session's mark (`sess`, new after every /reload), your thinking time so far (`my`) and
+  when it started (`myAt`), so the time away counts as thinking time when it was your move;
 - with the seeded think (`cur.seed`), no Undo and no Hint;
 - never a test game (`boost`, the "win the game" boost) or a test position (`fromTest`);
 - inside the bounds below.
@@ -227,13 +235,20 @@ Checked on send (`TCF:ChessLeaderStats`: a part that fails is left out, the rest
   whose chess numbers have that exact time, once, and only when the two pass the bounds together.
 - Both stay within 250 characters (a longer one isn't sent; with the longest names the L3 drops
   field 7 first).
-- Our own go out after our L2 when the numbers changed (or an hour went by), from the character that
-  finished the last rated game. Another player's go out with their L1 whenever it is relayed.
+- Our own go out after our L2 when the numbers changed, an hour went by, or our own summaries stopped
+  for 20 minutes or more (we left the board and joined again, or had no route: the others may have
+  taken our row off, chess numbers and all), from the character that finished the last rated game.
+  Another player's go out with their L1 whenever it is relayed.
+- Newest wins, except that a player's own L3 or L4 (heard from them, not passed on) always takes the
+  place of one passed on by someone else (`ch.d` and `ch.sd` mark the player's own), so a made-up
+  relay with the same or a newer time can't keep their real numbers or times out. Chess numbers more
+  than 4 hours older than the row's L1 go (above).
 - The L3 is on the main budget (40 messages in 10 minutes sent, 60 read from one sender). The L4 has
   its own: it goes out 3 s or more after its L3, at most 14 in 10 minutes, and a reader takes at most
   20 L4s from one sender in 10 minutes, apart from the L1, L2 and L3 limits.
-- Old clients, both ways: before 1.10.0 neither is read. The first L3 reader takes the new L3 (field 7
-  is a later field it skips) and drops the L4 before any limit. A first-L3 sender's rows show here on
+- Old clients, both ways: before 1.10.0 neither is read (1.9.2 drops unknown kinds before any
+  limit). The first L3 never left this branch, so no released client has it; it is still covered: the
+  first L3 reader takes the new L3 (field 7 is a later field it skips) and drops the L4 before any limit. A first-L3 sender's rows show here on
   the rating boards without won, lost and drawn, and on no level board (a level board needs the L4).
 
 ### Which parts of Leaderboard.lua are chess (for the merge with fix/sol-ranks)
@@ -245,8 +260,8 @@ The rest of the file only calls it through the table `LBC`. These are the lines 
 1. The header comment: the one "(1.10.0) chess" paragraph pointing at the block.
 2. `local LBC = {}` right after `optedIn`.
 3. `prune`: the one line `LBC.prune(e, t + SKEW)`.
-4. `merge`: the line `if cur and cur.ch then copy.ch, copy.chts = cur.ch, cur.chts end` (a newer L1
-   keeps the row's chess numbers).
+4. `merge`: the line `if cur and cur.ch then LBC.carry(copy, cur) end` (a newer L1 keeps the row's
+   chess numbers unless they are 4 hours older than it).
 5. `enqueue`: the `chess, chess4` parameters and the two `chess` lines (`l4 = chess4`).
 6. `pump`: the line `if item.l4 then LBC.queue4(item.l4) end`.
 7. `relay`: `chess, chess4 = LBC.relayTexts(b.e[k])` and passing them to `enqueue`.
@@ -258,7 +273,10 @@ The rest of the file only calls it through the table `LBC`. These are the lines 
 12. The budgets raised for the L3 in 1.10.0: `SEND_BUDGET` 40 (was 30) and `SENDER_MSGS` 60 (was 40).
 
 The block uses no `EXPIRE`, `fresh` or `MAX_ENTRIES`, so the merge's keep-every-player board changes
-don't touch it.
+don't touch it. Its only age rule (`CHESS_STALE`, 4 hours) compares a row's chess time with the same
+row's L1 time, both from the player's own clock. `TCF:LeaderboardChess` doesn't check each row's
+bounds again (every row passed them in `merge3`, `merge4` or `LBC.prune`) and works out display names
+for the rows shown only: about 20 ms for 3,000 rows in the test runner.
 
 ## What is self-reported (by design)
 
@@ -269,7 +287,10 @@ against a friend or an alt on another account can still climb. Rows on the realm
 on for anyone, as with every other board. These are the same limits every board in the addon has.
 The level records are the same: the addon only records a fair game and every reader checks the
 bounds (no mate faster than the shortest one, no move faster than a second on average, wins within
-games), but a changed addon could still send a made-up record inside them.
+games), but a changed addon could still send a made-up record inside them. The bounds don't know how
+hard each level is to mate quickly (a 2-move win against level 8 passes them). A made-up relay can put
+numbers on another player's row until that player's own L3 comes (at least hourly while they are
+online), or, for a player who doesn't play chess, until they are online again four hours or more later.
 
 ## The computer's strength
 

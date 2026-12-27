@@ -1240,8 +1240,10 @@ function TCF.UI.ChessView(parent)
     p.place:SetShown(low and true or false)
     local empty = ""
     if #rows == 0 then
-      if level then empty = string.format("Nobody has beaten %s in a rated game yet.", level.name)
-      else empty = kind == "pvp" and "Nobody here yet. Play a player to get a Chess rating." or "Nobody here yet. Play a rated game against the computer." end
+      -- (not joined, the board only knows you)
+      if level then empty = string.format(joined and "Nobody has beaten %s in a rated game yet." or "You haven't beaten %s in a rated game yet.", level.name)
+      elseif kind == "pvp" then empty = (joined and "Nobody here yet. " or "") .. "Play a player to get a Chess rating."
+      else empty = (joined and "Nobody here yet. " or "") .. "Play a rated game against the computer." end
     end
     p.empty:SetText(empty); p.empty:SetShown(empty ~= "")
     if not joined then p.heard:SetText("Join the realm leaderboard (the Leaderboard tab) to see other players here.")
@@ -1250,7 +1252,7 @@ function TCF.UI.ChessView(parent)
       local l = c.levels[kind]
       local line = string.format("Your games against %s: won %s, lost %s, drawn %s.", level.name, N(l.w), N(l.l), N(l.d))
       if l.w + l.l + l.d == 0 then line = string.format("You haven't played %s yet.", level.name) end
-      if l.fw > 0 and l.bm and l.bs then line = line .. string.format(" Best rated win: %s in %s.", plural(l.bm, "move", "moves"), timeText(l.bs)) end
+      if l.fw > 0 and l.bm and l.bs then line = line .. string.format("\nBest rated win: %s in %s.", plural(l.bm, "move", "moves"), timeText(l.bs)) end
       p.stats1:SetText(line)
       p.stats2:SetText("Rated wins count here when played start to finish without a reload. The time is your own thinking time. Equal records share a place.")
     else
