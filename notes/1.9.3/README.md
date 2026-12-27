@@ -1,7 +1,7 @@
 # 1.9.3: what is in this patch (feat/1.9.3)
 
 Branch feat/1.9.3, made from fix/sol-ranks (e8a166f), with feat/party-games, feat/referrals,
-feat/shears-speed and fix/craft-sets merged in, in that order. The version number, the TOC bump, the
+feat/shears-speed, fix/craft-sets and feat/chess (715454d) merged in, in that order. The version number, the TOC bump, the
 CHANGELOG and the in-game What's new text are written at release, when the developer says so.
 
 ## Features and their player lines
@@ -16,7 +16,7 @@ style). The details are in the notes named after each.
 2. **Leaderboards keep everyone** (fix/sol-ranks, notes/1.9.3/leaderboard.md)
    - The leaderboards keep everyone now: players no longer drop off after 30 days, and each realm's board holds up to 3,000 players instead of 500.
 3. **Party Games** (feat/party-games, notes/1.9.3/party-games.md)
-   - The Casino tab now has two sides. Pick them on the sign at the top: Casino has Slots, Blackjack and Solitaire, and Party Games has Death roll and Rock paper scissors, each with its own button. Each side opens on the game you played there last.
+   - The Casino tab now has two sides. Pick them on the sign at the top: Casino has Slots, Blackjack and Solitaire, and Party Games has Death roll, Rock paper scissors and Chess, each with its own button. Each side opens on the game you played there last.
 4. **Cat family** (feat/referrals, notes/referrals/design.md)
    - Cat family: invite your friends. Have a friend install TapCat, open Cat family and type your name, then group up once. You both get TapCoins, you get 10% more cat XP while you play together, and every invite adds a little to your own TapCoins from tapping (up to 10%). See everyone you invited, and who invited you, on the Leaderboard tab.
    - Where it shows: the Cat family button on the Leaderboard tab (on the board and on the join panel), one invite banner in the Party Games strip above the death roll and rock paper scissors table, and one on Party expeditions. Each banner can be put away until tomorrow.
@@ -26,6 +26,12 @@ style). The details are in the notes named after each.
    - A glint combo now also multiplies what each click by hand gathers: 25% more Trade Gold and goods for every glint in a row, up to 3 times as much at a combo of 8. The combo line, the guild line and the tool's box say how much.
 7. **Crafting page arrows** (fix/craft-sets)
    - The arrows that turn the recipe pages sit at the right end of the crafting row, so they no longer slide under the Sets button.
+
+8. **Chess** (feat/chess, notes/chess/game.md and notes/chess/engine.md)
+   - Chess is here. Play the computer at eight levels, from Kitten to Sabertooth, or challenge a friend in your group (or anyone by name) to an untimed, 15-minute or 5-minute game. The chess Leaderboard ranks your realm by Chess rating and Vs computer rating, and has a board for each computer level where the fastest rated wins count: fewest moves first, then the quickest time. Open it from Party Games on the Casino tab, or with /tcf chess.
+   - Where it lives: the third Party Games button (Death roll, Rock paper scissors, Chess), under the same invite banner strip as the other party games. Party Games opens on the game you played there last, chess included. /tcf chess and TCF:OpenChess() open Party Games on chess.
+   - Leaderboards: the chess panel's Leaderboard page has the Chess rating and Vs computer rating boards and a board for each computer level (the L3 and L4 messages, the chess block at the end of Leaderboard.lua). They show whoever the realm board keeps, so with "Leaderboards keep everyone" a player's chess numbers stay for good; the only age rule is the chess one (chess numbers more than 4 hours older than the same row's own L1 go), and a player who takes themselves off gets no chess numbers back.
+   - Achievements and title: Your Move, Sabertooth Tamer, Rising Star, Grandmaster Cat (and the title "Grandmaster Cat", Titles group "Chess", after Solitaire). One Chess rating per account.
 
 ## How the merges were put together
 
@@ -40,6 +46,30 @@ style). The details are in the notes named after each.
 - One banner only: the death roll arena's own banner (UI_DeathRoll.lua, InviteBanner(scene, 360)) is gone, and the
   Party Games strip shows the banner once, for both party games. The Party expeditions banner is kept and is now
   built inside a pcall, like the Casino's, so a banner that fails can't break that page.
+- Chess (feat/chess) and this branch:
+  - Leaderboard.lua: this branch's board is the one kept (every player kept, 3,000 a realm, MAX_REMOVED,
+    RELAY_RECENT, keepFirst, the Cat family relay helpers), with chess's block at the end and its 12 hook lines
+    (notes/chess/game.md lists them): two needed a hand merge (the header paragraph next to the Solitaire field 10
+    note, and LBC.carry in merge before this branch's fuller() test), the rest merged by themselves, including the
+    budget raises SEND_BUDGET 40 and SENDER_MSGS 60 (test_harness.py's checks agree). The chess block uses no
+    EXPIRE, fresh or MAX_ENTRIES, so keep-everyone needs nothing from it; test_chess_boards.py now checks that a row
+    from 60 days ago keeps its chess numbers through prune, and that a relayed L3 or L4, or an own L3 older than the
+    "take me off" note, never brings a removed player back.
+  - UI_Casino.lua: the Casino / Party Games split is kept. Chess is the third Party Games button (98, 152 and 73 px
+    wide, each as wide as its name needs, in the room the row has); the temporary fifth Casino button is gone, so the
+    Casino has Slots, Blackjack and Solitaire. The chess box sits under the banner strip like the arena, 24 px
+    shorter than the chess layout (432 high, 656 in the compact window, where chess still uses the tall 778 page as
+    Solitaire does). Party Games remembers its last game in db.casino.partyGame (the arena or chess). A save on chess
+    from the chess branch (casino.view "chess", or a casinoGame of "chess") opens Party Games on chess.
+  - UI_Chess.lua: V:SetLayout(mode, room) draws the whole view smaller to fit a box shorter than its layout (0.947 in
+    the full window, 0.965 compact), from the box's top left so the board keeps the left edge (centred, the profile
+    column behind the page showed beside it); the compact New game panel is still centred across the box. Clicks
+    follow (they read the board's effective scale). The board, the side, the setup and leaderboard panels and the
+    promotion picker were rendered in both sizes and fit.
+  - Titles.lua: both groups, Chess after Solitaire, then the Cat family.
+  - /tcf chess: Compendium.lua's slash wrapper answered words it doesn't know with the usage line before Core.lua saw
+    them, and "chess" wasn't in its list, so /tcf chess never opened the board on feat/chess either (its test passed
+    because the view was already on chess). It is in the list and the usage line now.
 - Hand tools and the glint combo: the tool's box keeps the new click speed lines (now and at the next level) and
   adds the combo's gathering line under the combo's speed line. test_glint_speed.py checks both together, also with a
   level 80 tool; test_renown_once.py counts the combo's multiplier.
@@ -99,15 +129,21 @@ click speed ("Each glint in a row makes clicks by hand 3% faster and gather 3% m
 It measured 1.2 to 1.4 times the pace of 1.9.2 for the heavy clicker (the faster tools alone: 1.0 to 1.2), with
 clicks about 77% of its Trade Gold. B (5% a glint, up to 1.4 times) measured 1.2 to 1.5 times and 78%, and 1.0
 to 1.1 times for the casual player. Both stay under 1.6x through 50,000 Renown, though the lead grows slowly with
-the tool levels a long run reaches. In code: two constants (for example TCF.GLINT_GATHER_STEP 0.03 and
-TCF.GLINT_GATHER_MAX 1.24) used by TCF:GlintGatherMult and TCF:WorkshopClick, TCF.GlintComboMult left for rare
-finds, and the texts and test_glint_speed.py, test_renown_once.py expectations updated to match. Watch the guild box's
-line in UI_Professions.lua ("up to %d times as much"): it prints the cap with %d, so a cap of 1.24 would read "1
-times"; it needs the step and cap from the new constants and a wording like "up to 24% more".
+the tool levels a long run reaches.
+
+Ready for the decision (the numbers are not changed): gathering has its own two constants in Workshop.lua,
+TCF.GLINT_GATHER_STEP 0.25 and TCF.GLINT_GATHER_MAX 3, read by TCF.GlintGatherComboMult, TCF:GlintGatherMult and
+TCF:WorkshopClick; rare finds keep TCF.GLINT_COMBO_STEP and TCF.GLINT_COMBO_MAX (TCF.GlintComboMult). Every text reads
+the gather constants: the combo line (GlintComboHint), the guild line (GlintComboStat), the guild hover ("It also
+multiplies what each click by hand gathers: 25% more a glint, up to 3 times as much at a combo of 8", the cap printed
+with up to two decimals and its combo worked out by TCF.GlintGatherCapCombo), the Shift box and the tool's box.
+test_glint_speed.py and test_renown_once.py read the constants too. Proposal B is the two-number edit 0.05 and 1.4:
+tried once, the texts read x1.05, x1.25 and x1.4, "5% more a glint, up to 1.4 times as much at a combo of 8", a
+click at combo 8 paid 1.4 times, and both tests passed; then set back to 0.25 and 3. Proposal A is 0.03 and 1.24
+("up to 1.24 times as much at a combo of 8"). The player line of feature 6 above changes with them.
 
 ## Open items
 
-- Chess comes later (feat/chess), not in this patch.
 - The version number is decided at release; the TOC still says 1.9.2, and the CHANGELOG, the What's new strip and
   the patch notes page are written then.
 - The glint gathering step: the developer decides (see the balance check).

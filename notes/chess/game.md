@@ -5,7 +5,8 @@ The rules are Chess.lua and the computer is ChessAI.lua (see engine.md). This pa
 - ChessPlay.lua: games against the computer and against players, ratings, stats, achievements, the title,
   the realm board numbers and the test boosts.
 - UI_Chess.lua: the board, `TCF.UI.ChessView(parent)`.
-- The Casino's fifth game button, "Chess" (UI_Casino.lua).
+- The Casino's fifth game button, "Chess" (UI_Casino.lua). (Merged into feat/1.9.3: chess is now Party Games'
+  third button, under the banner strip; how, in notes/1.9.3/README.md, "How the merges were put together".)
 - `/tcf chess` and `TCF:OpenChess()`.
 - The L3 and L4 messages on the realm leaderboard and the chess boards (Leaderboard.lua, the chess block at the end).
 
@@ -15,7 +16,7 @@ Chess is here. Play the computer at eight levels, from Kitten to Sabertooth, or 
 in your group (or anyone by name) to an untimed, 15-minute or 5-minute game. The chess Leaderboard
 ranks your realm by Chess rating and Vs computer rating, and has a board for each computer level
 where the fastest rated wins count: fewest moves first, then the quickest time. Open it from the
-Casino or with /tcf chess.
+Casino or with /tcf chess. (With Party Games: "Open it from Party Games on the Casino tab, or with /tcf chess.")
 
 ## Where it lives: moving chess to Party Games
 
