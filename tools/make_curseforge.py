@@ -74,23 +74,23 @@ CARDS = [
 ]
 
 # the newest update: its version and a few highlights
-LATEST = ("1.9.2", [
-    "Solitaire in the Casino: Easy, Classic and Hard, a Daily Deal that is the same for everyone with a realm board for the fastest time, Solitaire levels and 39 card backs to collect.",
-    "Abilities and Expeditions now live inside the Adventure tab, so the window has eight tabs. A one-button Welcome back card collects what your cats brought home.",
-    "The slots win far more often, Sell junk can clear your bag after Equip best, garden prices follow your income, the Compendium opens beside your cat, and lots of fixes.",
+LATEST = ("1.9.3", [
+    "Chess in Party Games: play the computer at eight levels from Kitten to Sabertooth, or challenge a friend to an untimed, 15-minute or 5-minute game, with two ratings and a realm Leaderboard.",
+    "Cat family: invite your friends and you both get TapCoins. You get 10% more cat XP while you play together, and every invite adds a little to your TapCoins from tapping.",
+    "The Casino tab has two sides, Casino and Party Games, Solitaire has its own leaderboard, the leaderboards keep everyone, and hand tools get faster with every upgrade.",
 ])
 
 # pictures for the newest update (from its patch notes), each with a line under it
 PATCH_MEDIA = "https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/"
 LATEST_PICS = [
-    ("1.9.2_solitaire.png", "Solitaire in the Casino",
-     "Three modes, a Daily Deal that is the same for everyone, Solitaire levels and 39 card backs to collect."),
-    ("1.9.2_adventure_tab.png", "Abilities and Expeditions inside Adventure",
-     "One switch at the top of the Adventure tab: Fight, Abilities and Expeditions. Your fight keeps running."),
-    ("1.9.2_welcome_back.png", "A simpler Welcome back card",
-     "A few short lines and one Collect button for everything your cats brought home."),
-    ("1.9.2_slots.png", "Slots that win more often",
-     "About 4 spins in 10 pay something, pairs pay 2x and two cats 6x."),
+    ("1.9.3_chess.png", "Chess in Party Games",
+     "Eight computer levels, each with a measured rating, rated and unrated games, and games against your friends."),
+    ("1.9.3_chess_leaderboard.png", "The chess Leaderboard",
+     "Your realm's best Chess rating and Vs computer rating, and a board for each computer level: fewest moves to win."),
+    ("1.9.3_cat_family.png", "Cat family",
+     "Invite a friend and you both get TapCoins, plus more cat XP together and a bonus on your TapCoins from tapping."),
+    ("1.9.3_solitaire_board.png", "Solitaire's own leaderboard",
+     "Six boards on the Solitaire table: the Daily Deal, fastest wins in Easy, Classic and Hard, win streaks and levels."),
 ]
 
 # big moments from earlier updates, one line each

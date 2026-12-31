@@ -1,79 +1,47 @@
-# TapCatForever 1.9.2
-Solitaire in the Casino with a Daily Deal and 39 card backs, Abilities and Expeditions inside Adventure, slots that win more and a one-button Welcome back card.
+# TapCatForever 1.9.3
+Chess in Party Games: 8 computer levels, games with friends, ratings and leaderboards. Plus Cat family invites with a bonus for both, Solitaire boards and faster tools.
+
+**Chess**
+- Chess is here, in Party Games on the Casino tab, or type /tcf chess. Click a piece and then its square, or drag it. The piece you pick shows where it can go, you choose the piece when a pawn reaches the far side, and Flip board turns the board around.
+- Play the computer at eight levels, each with a rating measured in real games: Kitten 400, Curious cat 650, House cat 975, Alley cat 1,300, Barn cat 1,575, Lynx 1,875, Panther 2,025 and Sabertooth 2,075. The computer plays just as well on any computer.
+- Pick White, Black or Random, and a rated or an unrated game. Unrated games have Undo and Hint. Rated games have neither, and they move your Vs computer rating against the level's rating.
+- Challenge a friend in your group, or anyone with TapCatForever by name, to an untimed, 15-minute or 5-minute game. Offer a draw, resign, and pick up where you left off after a /reload. Under New game, "Challenges from" says who may challenge you: Everyone, Friends and guild, or Nobody.
+- Two ratings, Chess rating (against players) and Vs computer rating, both start at 1,200 and show a ? until you have played 20 rated games. They are your account's, the same on every character.
+- The chess Leaderboard ranks your realm by Chess rating and by Vs computer rating, and has a board for each computer level: fewest moves to a rated win first, then the quickest time, then the most wins. A win counts there when you play it start to finish without a /reload, and the time is your own thinking time.
+- 4 chess achievements (575 TapCoins in all): Your Move, Sabertooth Tamer, Rising Star and Grandmaster Cat, and the title Grandmaster Cat for a 1,800 Chess rating.
+<!-- image: media/1.9.3_chess.png -->
+<!-- image: media/1.9.3_chess_leaderboard.png -->
+
+<!-- message break -->
+
+**Casino and Party Games**
+- The Casino tab now has two sides. Pick one on the sign at the top: Casino has Slots, Blackjack and Solitaire, and Party Games has Death roll, Rock paper scissors and Chess, each with its own button. Each side opens on the game you played there last.
+- While a death roll or a rock paper scissors game is being played or waits for an answer, the other game's button is greyed out and says why.
+
+**Cat family: invite your friends**
+- Have a friend install TapCatForever, open Cat family and type your name, then group up once. You both get TapCoins: 30 minutes of your own TapCoin income, at least 500 and at most 10,000.
+- You get 10% more cat XP while you play together, and every invite adds to your own TapCoins from tapping: 1% for each of your invites, a little more for their invites and the ones after that, up to 10% in all.
+- Up to 3 new invites a day pay and start counting (more count on a later day), and your first 25 invites pay you TapCoins. Every invite after that still counts for the bonus and the XP.
+- Open Cat family from the Leaderboard tab to see everyone you invited, who invited you and your bonus. An invite banner sits at the top of Party Games and on Party expeditions, and its x puts it away until tomorrow. Your cat's tooltip shows the bonus too.
+- 2 achievements, First Invite and Five Invites (600 TapCoins in all), and the title Head of the Family for 10 invites.
+<!-- image: media/1.9.3_cat_family.png -->
 
 <!-- message break -->
 
 **Solitaire**
-- The Casino has a fourth game: Solitaire. Build the four foundations from ace to king, one suit each, by moving cards between seven columns. Click a card and then where it goes, or drag it. Double-click or right-click a card to send it home, and right-click the felt to send every safe card home.
-- Three modes, each with its own game so you can switch and come back: Easy (Draw 1, a deal you can always win), Classic (Draw 1, any deal) and Hard (Draw 3). Undo as often as you like, Hint shows a move that helps, and Finish plays every card home once they are all face up.
-- The Daily Deal: one deal a day, the same for everyone, and every one can be won. Monday and Tuesday are Easy, Wednesday and Thursday Medium, Friday and Saturday Tricky, and Sunday is Expert (Draw 3). The first win of the day's deal pays 25 TapCoins, and your 5th Daily Deal win in a week pays 50 more.
-- Solitaire levels up to 50: wins give Solitaire XP (Easy 10, Classic 25, Hard 40, and 60 to 110 for the Daily Deal), and a game you leave with 10 or more cards home still gives a little.
-- 39 card backs to collect, from Solitaire levels and goals like winning in under 90 seconds, 9 wins in a row or the Daily Deal 7 days in a row. Four showpiece backs shimmer on the table. Pick your back, 8 felt colours and three card fronts in the Collection, which also has your stats. Your card back shows on Blackjack's cards too.
-- 10 Solitaire achievements (650 TapCoins in all) and four titles: Card Shark, Deck Whisperer, Solitaire Grandmaster and Daily Dealer.
-- Two new realm leaderboard boards: Solitaire level, and today's Daily Deal, fastest first. Only your first try of the day counts there, its clock keeps going from your first move, and a Hint adds 15 seconds and an Undo 5.
-<!-- image: media/1.9.2_solitaire.png -->
+- Solitaire has its own leaderboard: click Leaderboard next to your Solitaire level, or open the Leaderboard tab of the Collection. Six boards: today's Daily Deal, the fastest win in Easy, Classic and Hard, the best win streak in Classic and Hard, and the Solitaire level.
+- Each board shows the top 10 with your own row highlighted, and your place under the list when you are further down. Players tied on a board share a place. Fastest wins add 15 seconds for a Hint and 5 for an Undo, as on the Daily Deal, and only wins from this update on count, so everyone starts even.
+- Card numbers and letters on Solitaire and Blackjack cards are drawn sharp and even, so they are easier to read in the corner of a card.
+- Only Easy shows where a picked card can go (the green rings). Classic and Hard show the gold ring around the card you picked, and How to play says so.
 
-<!-- message break -->
-
-- The Compendium's Darkmoon category is now Cards, with Sayge's cards and every card back and how to get it. In the compact window Solitaire uses the whole page with bigger cards.
-
-**The Adventure tab: Abilities and Expeditions inside it**
-- Abilities and Expeditions now live inside the Adventure tab. A row at the top of the Adventure page switches between Fight, Abilities and Expeditions, and your fight keeps running while you look at the other two.
-- The main window has eight tabs in two even rows: Gear, Adventure, Professions, Appearance, then Quests, Shop, Casino, Leaderboard.
-- The Adventure tab shows how many ability ranks are ready to train and how many expeditions are home, added up, and each button shows its own count. Everything that used to open Abilities or Expeditions opens the right view, and /tcf abilities and /tcf expeditions work too.
-
-**A simpler Welcome back card**
-- When you come back, a small card says how long you were away, with a few short lines about what your cats did and one Collect button.
-- Collect claims everything that is safe to claim at once: expeditions that came home, a party expedition, the diggers' cart, a companion's present and ripe garden plots. Then it closes the card and one line sums up what you got.
-- Anything that needs your choice stays where it is, and the card says so in one grey line. The X closes the card and claims nothing. Lines that don't fit on the card go to /tcf log.
-<!-- image: media/1.9.2_adventure_tab.png -->
-<!-- image: media/1.9.2_welcome_back.png -->
-
-<!-- message break -->
-
-**Casino**
-- The Lucky Paws slots win more often: about 4 spins in 10 pay something, and every win pays more than your bet. Any two alike on the line pay 2x and two cats pay 6x. Three of a kind pay 100x for cats, 30x gems, 15x bells, 12x coins, 10x fish, 5x yarn balls and 3x paws. The machine pays back 98.5% (was 97.0%). One cat alone no longer pays.
-- A slots win names its line ("Two yarn balls. You win ..."), only the reels in the line bounce, and a line under it says what came back ("Pays 2x: 20,000 back for your 10,000 bet").
-- The slots' win line is no longer cut off by Lucky Respin, which now sits under your cat, and Spin sits further inside the panel.
-- The Casino's top bar shows the lucky play left next to your bets and no longer runs past the window; very big numbers are shortened.
-- Blackjack: long results stay inside the table. Death roll and rock paper scissors: the how to play text no longer touches Got it, and in rock paper scissors the corner notes no longer run under the buttons.
-
-**Shop and guild**
-- The Adventurer's Strongbox is 900 TapCoins (was 800) and the Heroic Cache 2,750 (was 2,500). The Guild Supply Crate is 2,500 Guild Marks (was 2,000). Chests you earn are still free and hold the same.
-<!-- image: media/1.9.2_slots.png -->
+**Leaderboards keep everyone**
+- Players no longer drop off the leaderboards after 30 days, and each realm's board holds up to 3,000 players instead of 500. Last seen counts in days, then months, then years.
+- When a board is full, the player seen longest ago makes room. Your own row is always there, and a player who left the leaderboard stays off until they join again.
+<!-- image: media/1.9.3_solitaire_board.png -->
 
 <!-- message break -->
 
 **Professions**
-- The creatures on the Hunting Grounds and Cloth Spots now fit inside their boxes, and the Skinning button that opens them says Beasts.
-- Glint combos speed up gathering by hand: each glint in a row makes your clicks by hand 3% faster, up to 24% at a combo of 8, until you miss one. Helpers and offline work are unchanged.
-- The garden, First Aid and Cooking now follow your cat's income. Plots, Bramble's ranks, the garden upgrades and the First Aid and Cooking upgrades cost a few minutes to a few hours of your cat's income, never less than before, and they all stay when you sell your business (including what you already own). Seeds cost and harvests pay seconds of your income, so the garden stays worth it all game.
-- Herbs, rare herbs, potions and dyes sell in the Bag at a price set when the herbs were picked. With Bramble hired, the watering click that ripens a crop picks it for you.
-- The Guild page's rare find counts have commas.
-
-**Gear**
-- Sell junk can clear out your bag. Once Equip best has nothing left to put on, Sell junk sells everything that cat isn't wearing, gear for later levels included. Legendaries are always kept. The confirm says how many items go, what they pay and how many are for later levels, and it sells only what it listed.
-- While Equip best still has something to put on, Sell junk sells junk as before and reminds you to Equip best first. A new cat's starter weapon is never sold. Disenchant junk at the Forge follows the same list.
-
-**Compendium**
-- The Compendium opens beside your cat (or the small try-on cat), never over it, so you can see what you try on. It moves with the main window and gets smaller on small screens. If you drag it somewhere, it stays there, and only moves aside when you try something on under it.
-
-<!-- message break -->
-
-**Dungeon sets**
-- Finishing a dungeon again no longer pops up its set as if it had just unlocked. The reward box only comes up when your cat gets something new, and a repeat clear's line goes to /tcf log (and to chat if Notices in chat is on).
-- Dungeon sets your cats already earned stay theirs if you play an older version of TapCatForever and come back. Sets that went missing this way, even before this update, come back the next time you log in.
-- A clear that only gives the dungeon's companion cat shows just the companion, with no Wear the set.
-- Each of your cats earns its own dungeon set, and the reward box now says which cat got it and which of your other cats already have it.
-
-**Titles**
-- The big Change button next to your cat's title is now a small gold pencil. Click it, or the title itself, to choose your title.
-- Your party now sees your cat's title even when your cat wears lots of cosmetics, and a new title reaches them within a few seconds.
-- Your friends' titles show everywhere you see their cats: in the tooltip of their cat beside yours, at the top of their profile (which now updates while it is open), and under each cat's name at the death roll and rock paper scissors table (yours too). A friend who hasn't updated yet shows their cat's level title.
-
-**Companion cats**
-- The walking companion stands level with your cat right after you log in. Before, it could stand too low (and look a little too big) until you reloaded. It stays level when you change Cat size, in combat and after the loading screen into a dungeon.
-
-**Darkmoon Faire**
-- A companion prize on the big card stays whole inside its window as it turns.
-- Opening all your chests at once: the Collect button no longer sits on a line of text under the Haul.
+- Upgrading your Shears, Pickaxe or Skinning Knife now always makes your clicks by hand faster. Clicks used to stop getting faster at level 46; now every level is a little faster than the one before, a bit less each time, toward 2.5 clicks a second. The upgrade button buys one level at a time again, and its box shows how fast you click now and at the next level.
+- A glint combo now also multiplies what each click by hand gathers: 5% more Trade Gold and goods for every glint in a row, up to 1.4 times as much at a combo of 8. Rare finds keep their own curve, up to 3 times as likely. The combo line, the guild line and the tool's box say how much.
+- The arrows that turn the recipe pages sit at the right end of the crafting row, so they no longer slide under the Sets button.

@@ -1,8 +1,36 @@
 {
-  "latest": "1.9.2",
+  "latest": "1.9.3",
   "message_break": "<!-- message break -->",
   "image_line": "<!-- image: <file> -->",
   "versions": [
+    {
+      "version": "1.9.3",
+      "file": "1.9.3.md",
+      "headline": "Chess in Party Games: 8 computer levels, games with friends, ratings and leaderboards. Plus Cat family invites with a bonus for both, Solitaire boards and faster tools.",
+      "messages": 4,
+      "images": [
+        {
+          "file": "media/1.9.3_chess.png",
+          "caption": "Chess in Party Games",
+          "message": 1
+        },
+        {
+          "file": "media/1.9.3_chess_leaderboard.png",
+          "caption": "The chess Leaderboard: a board for each computer level",
+          "message": 1
+        },
+        {
+          "file": "media/1.9.3_cat_family.png",
+          "caption": "Cat family: invite your friends",
+          "message": 2
+        },
+        {
+          "file": "media/1.9.3_solitaire_board.png",
+          "caption": "Solitaire's own leaderboard",
+          "message": 3
+        }
+      ]
+    },
     {
       "version": "1.9.2",
       "file": "1.9.2.md",

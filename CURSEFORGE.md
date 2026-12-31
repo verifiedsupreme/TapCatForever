@@ -29,35 +29,35 @@ Every keystroke you already make in World of Warcraft earns your cat XP and TapC
 
 ---
 
-## What's new in 1.9.2
+## What's new in 1.9.3
 
-- Solitaire in the Casino: Easy, Classic and Hard, a Daily Deal that is the same for everyone with a realm board for the fastest time, Solitaire levels and 39 card backs to collect.
-- Abilities and Expeditions now live inside the Adventure tab, so the window has eight tabs. A one-button Welcome back card collects what your cats brought home.
-- The slots win far more often, Sell junk can clear your bag after Equip best, garden prices follow your income, the Compendium opens beside your cat, and lots of fixes.
+- Chess in Party Games: play the computer at eight levels from Kitten to Sabertooth, or challenge a friend to an untimed, 15-minute or 5-minute game, with two ratings and a realm Leaderboard.
+- Cat family: invite your friends and you both get TapCoins. You get 10% more cat XP while you play together, and every invite adds a little to your TapCoins from tapping.
+- The Casino tab has two sides, Casino and Party Games, Solitaire has its own leaderboard, the leaderboards keep everyone, and hand tools get faster with every upgrade.
 
-**Solitaire in the Casino**
+**Chess in Party Games**
 
-![Solitaire in the Casino](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.2_solitaire.png)
+![Chess in Party Games](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.3_chess.png)
 
-Three modes, a Daily Deal that is the same for everyone, Solitaire levels and 39 card backs to collect.
+Eight computer levels, each with a measured rating, rated and unrated games, and games against your friends.
 
-**Abilities and Expeditions inside Adventure**
+**The chess Leaderboard**
 
-![Abilities and Expeditions inside Adventure](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.2_adventure_tab.png)
+![The chess Leaderboard](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.3_chess_leaderboard.png)
 
-One switch at the top of the Adventure tab: Fight, Abilities and Expeditions. Your fight keeps running.
+Your realm's best Chess rating and Vs computer rating, and a board for each computer level: fewest moves to win.
 
-**A simpler Welcome back card**
+**Cat family**
 
-![A simpler Welcome back card](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.2_welcome_back.png)
+![Cat family](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.3_cat_family.png)
 
-A few short lines and one Collect button for everything your cats brought home.
+Invite a friend and you both get TapCoins, plus more cat XP together and a bonus on your TapCoins from tapping.
 
-**Slots that win more often**
+**Solitaire's own leaderboard**
 
-![Slots that win more often](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.2_slots.png)
+![Solitaire's own leaderboard](https://raw.githubusercontent.com/verifiedsupreme/TapCatForever/main/patch-notes/media/1.9.3_solitaire_board.png)
 
-About 4 spins in 10 pay something, pairs pay 2x and two cats 6x.
+Six boards on the Solitaire table: the Daily Deal, fastest wins in Easy, Classic and Hard, win streaks and levels.
 
 Full patch notes are in the game: Settings > Patch notes, or type `/tcf news`.
 

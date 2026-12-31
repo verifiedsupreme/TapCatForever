@@ -20,6 +20,12 @@ IMAGE_LINE = "<!-- image: %s -->"     # attach this picture (path from patch-not
 # patch-notes/, caption, and text of the section it goes with (a heading, or a bullet's first words for a long section
 # split over messages; None: the first message)
 IMAGES = {
+    "1.9.3": [
+        ("media/1.9.3_chess.png", "Chess in Party Games", "**Chess**"),
+        ("media/1.9.3_chess_leaderboard.png", "The chess Leaderboard: a board for each computer level", "- The chess Leaderboard ranks"),
+        ("media/1.9.3_cat_family.png", "Cat family: invite your friends", "**Cat family: invite your friends**"),
+        ("media/1.9.3_solitaire_board.png", "Solitaire's own leaderboard", "**Solitaire**"),
+    ],
     "1.9.2": [
         ("media/1.9.2_solitaire.png", "Solitaire in the Casino", "**Solitaire**"),
         ("media/1.9.2_adventure_tab.png", "Abilities and Expeditions inside the Adventure tab", "**The Adventure tab: Abilities and Expeditions inside it**"),
