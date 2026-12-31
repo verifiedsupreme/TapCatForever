@@ -23,7 +23,7 @@
 - 2 achievements, First Invite and Five Invites (600 TapCoins in all), and the title Head of the Family for 10 invites.
 
 **Solitaire**
-- Solitaire has its own leaderboard: click Leaderboard next to your Solitaire level, or open the Leaderboard tab of the Collection. Six boards: today's Daily Deal, the fastest win in Easy, Classic and Hard, the best win streak in Classic and Hard, and the Solitaire level.
+- Solitaire has its own leaderboard: click Leaderboard next to your Solitaire level, or open the Leaderboard tab of the Collection. Six boards: today's Daily Deal, the fastest win in Easy, Classic and Hard, the best win streak in Classic and Hard, and the Solitaire level. Join the realm leaderboard on the Leaderboard tab to see your realm's players there.
 - Each board shows the top 10 with your own row highlighted, and your place under the list when you are further down. Players tied on a board share a place. Fastest wins add 15 seconds for a Hint and 5 for an Undo, as on the Daily Deal, and only wins from this update on count, so everyone starts even.
 - Card numbers and letters on Solitaire and Blackjack cards are drawn sharp and even, so they are easier to read in the corner of a card.
 - Only Easy shows where a picked card can go (the green rings). Classic and Hard show the gold ring around the card you picked, and How to play says so.

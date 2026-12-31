@@ -53,7 +53,7 @@ TCF.UI.Builders.leaderboard = function(page, win)
   local shared = Para(intro, "What is shared", "Your character's name and realm, your cat's class and cat level, the level of each of your " ..
     "class cats, your total taps, achievements earned, Adventure zones cleared, Trade Gold earned, your best profession " ..
     "skills, your Monument tier, best Renown, Masterworks crafted, best guild rank, profession sets finished, the deepest row " ..
-    "in your mine, blocks dug in your mine, your Darkmoon Faire Collector Level, your Solitaire level, wins, Daily Deal time, fastest wins and best win streak, and the addon version. For the Cat family: who invited you, who you invited, and how many invites " ..
+    "in your mine, blocks dug in your mine, your Darkmoon Faire Collector Level, your Solitaire level, wins, Daily Deal time, fastest wins and best win streak, your chess ratings, results and best rated wins, and the addon version. For the Cat family: who invited you, who you invited, and how many invites " ..
     "they have. Nothing else.")
   local who = Para(shared, "Who sees it", "Only TapCatForever players on your realm who joined too. Your cat is shared with them when " ..
       "you are in a party, raid or guild together, through the addon (the same way party cats work): no internet, and " ..
