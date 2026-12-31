@@ -71,7 +71,7 @@ TCF.GLINT_COMBO_STEP, TCF.GLINT_COMBO_MAX = 0.25, 3
 function TCF.GlintComboMult(combo) return min(TCF.GLINT_COMBO_MAX, 1 + TCF.GLINT_COMBO_STEP * max(0, combo or 0)) end
 -- (1.9.3) what each click by hand gathers (gold and goods, TCF:WorkshopClick) has its own step and cap, so the
 -- developer can tune it apart from rare finds: these two numbers are the whole change (every text reads them)
-TCF.GLINT_GATHER_STEP, TCF.GLINT_GATHER_MAX = 0.25, 3
+TCF.GLINT_GATHER_STEP, TCF.GLINT_GATHER_MAX = 0.05, 1.4
 function TCF.GlintGatherComboMult(combo) return min(TCF.GLINT_GATHER_MAX, 1 + TCF.GLINT_GATHER_STEP * max(0, combo or 0)) end
 -- the combo at which the gathering multiplier reaches its cap (8 at 0.25 and 3, and at 0.05 and 1.4)
 function TCF.GlintGatherCapCombo()

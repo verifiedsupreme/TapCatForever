@@ -129,9 +129,12 @@ def check(seed, load_addon):
           local ex = db.expeditions.active[1]
           ex.chance = chance
           clock = ex.finish + 1
-          local c0 = db.coins
+          -- the expedition's own pay is the first AddCoins; the field haul and chests can add more after it
+          local first, realAdd = nil, T.AddCoins
+          T.AddCoins = function(self, n, ...) if first == nil then first = n end return realAdd(self, n, ...) end
           T:ClaimExpedition(1)
-          local got, e = db.coins - c0, T.EXPEDITION_BY_KEY.sm
+          T.AddCoins = realAdd
+          local got, e = first or 0, T.EXPEDITION_BY_KEY.sm
           if chance == 1 then
             ck(got >= math.floor(e.coins * 0.75 * 0.8) and got <= math.floor(e.coins * 0.75 * 1.2), "a success pays about 75%: " .. got)
           else

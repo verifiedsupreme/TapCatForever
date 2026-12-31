@@ -22,8 +22,8 @@ style). The details are in the notes named after each.
    - Where it shows: the Cat family button on the Leaderboard tab (on the board and on the join panel), one invite banner in the Party Games strip above the death roll and rock paper scissors table and the chess board, and one on Party expeditions. Each banner can be put away until tomorrow.
 5. **Hand tools always get faster** (feat/shears-speed, notes/1.9.3/shears.md)
    - Upgrading your Shears, Pickaxe or Skinning Knife now always makes your clicks by hand faster. Clicks used to stop getting faster at level 46; now every level is a little faster than the one before, a bit less each time, toward 2.5 clicks a second. The upgrade button buys one level at a time again, and its box shows how fast you click now and at the next level.
-6. **Glint combos multiply what you gather by hand** (fix/craft-sets, no notes file; see the balance check below before release)
-   - A glint combo now also multiplies what each click by hand gathers: 25% more Trade Gold and goods for every glint in a row, up to 3 times as much at a combo of 8. The combo line, the guild line and the tool's box say how much.
+6. **Glint combos multiply what you gather by hand** (fix/craft-sets, no notes file; step chosen from the balance check below)
+   - A glint combo now also multiplies what each click by hand gathers: 5% more Trade Gold and goods for every glint in a row, up to 1.4 times as much at a combo of 8. Rare finds keep their own curve, up to 3 times as likely. The combo line, the guild line and the tool's box say how much.
 7. **Crafting page arrows** (fix/craft-sets)
    - The arrows that turn the recipe pages sit at the right end of the crafting row, so they no longer slide under the Sets button.
 
@@ -123,7 +123,7 @@ What it shows:
 - Offline time still pays idle only, and a click is still at most 10 seconds of the clicked spot's output before
   the multipliers, so nothing runs away without limit, but x3 on every click is too big a lever.
 
-Proposal (not applied; the developer decides): keep rare finds on the x3 curve they always had, and give
+Decision: Proposal B was chosen (TCF.GLINT_GATHER_STEP 0.05, TCF.GLINT_GATHER_MAX 1.4). The proposal as written: keep rare finds on the x3 curve they always had, and give
 gathering its own, gentler step. A: 3% more a glint, up to 24% at a combo of 8, the same steps as the combo's
 click speed ("Each glint in a row makes clicks by hand 3% faster and gather 3% more, up to 24% at a combo of 8").
 It measured 1.2 to 1.4 times the pace of 1.9.2 for the heavy clicker (the faster tools alone: 1.0 to 1.2), with
@@ -146,4 +146,4 @@ click at combo 8 paid 1.4 times, and both tests passed; then set back to 0.25 an
 
 - The version number is decided at release; the TOC still says 1.9.2, and the CHANGELOG, the What's new strip and
   the patch notes page are written then.
-- The glint gathering step: the developer decides (see the balance check).
+- The glint gathering step: decided, Proposal B (5% a glint, up to 1.4 times).
