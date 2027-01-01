@@ -20,6 +20,9 @@ local function Bar(parent, w, h, r, g, b)
   bar:SetSize(w, h); bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); bar:SetStatusBarColor(r, g, b)
   local bg = bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.6)
   bar.text = TCF.UI.Text(bar, "GameFontHighlightSmall"); bar.text:SetPoint("CENTER")
+  -- a window look (Skin.lua) may draw progress bars its own way (a red or orange bar keeps its colour)
+  local S = TCF:Skin()
+  if S.Bar and g >= r then S.Bar(bar, "progress") end
   return bar
 end
 
@@ -29,7 +32,7 @@ local function IconButton(parent, size)
   b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetAllPoints()
   b.count = TCF.UI.Text(b, "NumberFontNormal", nil, "RIGHT"); b.count:SetPoint("BOTTOMRIGHT", 2, -2)
   b.sel = b:CreateTexture(nil, "OVERLAY"); b.sel:SetPoint("TOPLEFT", -4, 4); b.sel:SetPoint("BOTTOMRIGHT", 4, -4)
-  b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); b.sel:SetBlendMode("ADD"); b.sel:Hide()
+  b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); b.sel:SetBlendMode("ADD"); b.sel:Hide(); TCF.UI.SkinSel(b.sel)
   b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
   return b
 end
@@ -342,6 +345,7 @@ TCF.UI.Builders.professions = function(page, win)
       r.box:SetBackdrop(U.BACKDROP_PANEL); r.box:SetBackdropColor(0.10, 0.12, 0.16, 1); r.box:SetBackdropBorderColor(0.45, 0.40, 0.55, 1)
     end
     r.box:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    do local S = TCF:Skin(); if S.ModelBox then S.ModelBox(r.box) end end   -- (the window's look, Skin.lua)
     r.box:SetScript("OnClick", function()
       if TCF.WorkshopRowClick then TCF:WorkshopRowClick(FAM(), r.spot) end
       TCF:RunOp(FAM(), r.spot); TCF:PlaySound("click"); win:Refresh()
@@ -358,7 +362,7 @@ TCF.UI.Builders.professions = function(page, win)
     r.mat = r.cover:CreateTexture(nil, "OVERLAY"); r.mat:SetSize(18, 18); r.mat:SetPoint("BOTTOMLEFT", 4, 4); r.mat:Hide()
     r.count = Text(r.cover, "NumberFontNormal", nil, "RIGHT"); r.count:SetPoint("BOTTOMRIGHT", -4, 4)
     r.sel = r.cover:CreateTexture(nil, "OVERLAY"); r.sel:SetPoint("TOPLEFT", -4, 4); r.sel:SetPoint("BOTTOMRIGHT", 4, -4)
-    r.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); r.sel:SetBlendMode("ADD"); r.sel:Hide()
+    r.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); r.sel:SetBlendMode("ADD"); r.sel:Hide(); TCF.UI.SkinSel(r.sel)
     -- clicked over and over: the box shows with Shift, or by itself on a spot that's locked or not
     -- bought yet (nobody clicks those over and over)
     U.QuietTip(r.box, function(tt)

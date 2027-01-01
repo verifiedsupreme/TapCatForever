@@ -1111,6 +1111,7 @@ TCF.UI.Builders.casino = function(page, win)
     local b = tex(sign, "bulb", 9, 9, "OVERLAY"); b:SetPoint("CENTER", sign, "TOPLEFT", 30 + i * 28.5, -8)
     signBulbs[#signBulbs + 1] = b
   end
+  do local S = TCF:Skin(); if S.Sign then S.Sign(sign, plate, sTitle, signBulbs) end end   -- (the window's look, Skin.lua)
 
   local c = TCF:CasinoData()
   cv.view = c.view or "slots"

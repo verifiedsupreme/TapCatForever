@@ -18,7 +18,9 @@ local BACKDROP_DIALOG = {
 local function Panel(parent, w, h, alpha)
   local f = CreateFrame("Frame", nil, parent, BT)
   if w then f:SetSize(w, h) end
-  if f.SetBackdrop then
+  local S = TCF:Skin()   -- (the window's look, Skin.lua: the classic one has no PanelStyle)
+  if S.PanelStyle then S.PanelStyle(f, alpha)
+  elseif f.SetBackdrop then
     f:SetBackdrop(BACKDROP_PANEL)
     f:SetBackdropColor(0.06, 0.05, 0.09, alpha or 0.85)
     f:SetBackdropBorderColor(0.45, 0.40, 0.55, 1)
@@ -27,14 +29,15 @@ local function Panel(parent, w, h, alpha)
 end
 
 local function Text(parent, font, txt, justify)
-  local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlight")
+  local fs = parent:CreateFontString(nil, "OVERLAY", TCF.SkinFont(font or "GameFontHighlight"))
   if txt then fs:SetText(txt) end
   if justify then fs:SetJustifyH(justify) end
   return fs
 end
 
 local function Button(parent, txt, w, h, onClick)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  local S = TCF:Skin()
+  local b = S.MakeButton and S.MakeButton(parent, w, h) or CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   b:SetSize(w or 100, h or 22)
   b:SetText(txt)
   b:SetScript("OnClick", onClick)
@@ -59,7 +62,7 @@ function TCF.UI.FitTitleLine(fs, plain)
   if fs.small then small = w > room * 10 / 12 else small = w > room end
   if small ~= (fs.small or false) and fs.SetFontObject then
     fs.small = small
-    fs:SetFontObject(small and "GameFontHighlightSmall" or "GameFontHighlight")
+    fs:SetFontObject(TCF.SkinFont(small and "GameFontHighlightSmall" or "GameFontHighlight"))
   end
   return small
 end
@@ -427,6 +430,10 @@ end
 
 TCF.UI.ItemCell, TCF.UI.ItemPicture, TCF.UI.coinStr = ItemCell, ItemPicture, coinStr
 TCF.UI.BACKDROP_PANEL, TCF.UI.BACKDROP_DIALOG, TCF.UI.BT = BACKDROP_PANEL, BACKDROP_DIALOG, BT
+-- (the window's look may swap BACKDROP_PANEL / BACKDROP_DIALOG for its own, Skin.lua; these stay the classic ones)
+TCF.UI.CLASSIC_BACKDROP_PANEL, TCF.UI.CLASSIC_BACKDROP_DIALOG = BACKDROP_PANEL, BACKDROP_DIALOG
+-- (a selection ring in the look's style; the classic look keeps CheckButtonHilight)
+function TCF.UI.SkinSel(t) local S = TCF:Skin(); if S.SelTex and t then S.SelTex(t) end; return t end
 TCF.UI.Builders = TCF.UI.Builders or {}
 
 -- Buying a shop skin, from the Shop (where = "shop") or the Appearance tab: asks first, at today's
@@ -466,6 +473,7 @@ function TCF.UI.GearButton(parent, size)
   b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   b.count = Text(b, "NumberFontNormalSmall", nil, "RIGHT"); b.count:SetPoint("BOTTOMRIGHT", -3, 3)
   b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  local S = TCF:Skin(); if S.SlotStyle then S.SlotStyle(b) end
   function b:SetGear(it, emptyIcon)
     self.item = it
     if it then
@@ -772,6 +780,7 @@ end
 
 function TCF:CreateWindow()
   local W, H = 920, 620
+  local S = TCF:SetSkinFromDB()   -- the window's look (Skin.lua), read once as the window is built
   local win = CreateFrame("Frame", "TapCatForeverWindow", UIParent, BT)
   win:SetSize(W, H); win:SetPoint("CENTER")
   win:SetFrameStrata("HIGH"); win:SetToplevel(true)
@@ -920,7 +929,7 @@ function TCF:CreateWindow()
     local b = TCF.UI.GearButton(left, 34)
     b.key = key
     b.sel = b:CreateTexture(nil, "OVERLAY", nil, 2); b.sel:SetPoint("TOPLEFT", -4, 4); b.sel:SetPoint("BOTTOMRIGHT", 4, -4)
-    b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); b.sel:SetBlendMode("ADD")
+    b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); b.sel:SetBlendMode("ADD"); TCF.UI.SkinSel(b.sel)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:SetScript("OnClick", function(_, button)
       if TCF.ForgeSlotClick and TCF:ForgeSlotClick(key, button) then return end   -- (1.7.17) Ctrl-click: enchant (UI_Enchanting.lua)
@@ -1056,7 +1065,7 @@ function TCF:CreateWindow()
     local t = b:CreateTexture(nil, "ARTWORK"); t:SetAllPoints()
     TCF.SetClassIcon(t, cl.key)
     b.sel = b:CreateTexture(nil, "OVERLAY"); b.sel:SetPoint("TOPLEFT", -5, 5); b.sel:SetPoint("BOTTOMRIGHT", 5, -5)
-    b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); b.sel:SetBlendMode("ADD")
+    b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); b.sel:SetBlendMode("ADD"); TCF.UI.SkinSel(b.sel)
     b.away = b:CreateTexture(nil, "OVERLAY", nil, 2); b.away:SetSize(14, 14); b.away:SetPoint("BOTTOMRIGHT", 3, -3)
     b.away:SetTexture(TCF.Icon("INV_Misc_Map_01"))
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
@@ -1182,7 +1191,7 @@ function TCF:CreateWindow()
       local ic = b:CreateTexture(nil, "ARTWORK"); ic:SetAllPoints(); ic:SetTexture(TCF.Icon(it.icon, it.fallback)); ic:SetTexCoord(0.07, 0.93, 0.07, 0.93)
       b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
       b.sel = b:CreateTexture(nil, "OVERLAY"); b.sel:SetPoint("TOPLEFT", -3, 3); b.sel:SetPoint("BOTTOMRIGHT", 3, -3)
-      b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); b.sel:SetBlendMode("ADD"); b.sel:Hide()
+      b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); b.sel:SetBlendMode("ADD"); b.sel:Hide(); TCF.UI.SkinSel(b.sel)
       b.LockHighlight = function(self) self.sel:Show() end
       b.UnlockHighlight = function(self) self.sel:Hide() end
       b:SetScript("OnClick", function() win:ClickTab(i); TCF:PlaySound("click") end)
@@ -1609,6 +1618,32 @@ function TCF:CreateWindow()
       end)
       win.discordButton = db
     end
+    -- the main window's look (Skin.lua): the next one in the list; the window is built once, so the UI reloads
+    do
+      local function lookName(key) local sk = TCF.SKINS and TCF.SKINS[key]; return sk and sk.name or "Classic" end
+      local lb = Button(st, "Look: " .. lookName(ui.skin or "classic"), 126, 24, function()
+        local order, cur = TCF.SKIN_ORDER or { "classic" }, ui.skin or "classic"
+        local nextKey = order[1]
+        for k, key in ipairs(order) do if key == cur then nextKey = order[k % #order + 1] end end
+        if StaticPopup_Show then
+          StaticPopupDialogs.TAPCATFOREVER_LOOK = {
+            text = "Switch the window look to %s? This reloads your interface.", button1 = "Reload", button2 = CANCEL or "Cancel",
+            OnAccept = function(_, key) TCF:SetSkinKey(key); if ReloadUI then ReloadUI() end end,
+            timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+          }
+          StaticPopup_Show("TAPCATFOREVER_LOOK", lookName(nextKey), nil, nextKey)
+        else
+          TCF:SetSkinKey(nextKey)
+        end
+        TCF:PlaySound("click")
+      end)
+      Place(lb, 226, 8, 126, 24, "button", "Look")
+      Tip(lb, function(tt)
+        tt:AddLine("Window look", 1, 0.82, 0)
+        tt:AddLine("How this window looks. Only the look changes: every page and button works the same. Click to switch to the next look (the interface reloads). Also /tcf skin classic.", 1, 1, 1, true)
+      end)
+      win.lookButton = lb
+    end
 
     local checks = {}
     win.settingsChecks = checks
@@ -1901,7 +1936,11 @@ function TCF:CreateWindow()
   win.parts = { W = W, H = H, title = title, ver = ver, close = close, coins = coins, bagBtn = bagBtn, bagLabel = bagLabel,
                 compBtn = compBtn, left = left, right = right, pages = pages, iconTabs = ICON_TABS,
                 stage = stage, previewClear = clearPv }   -- (1.9.2) where the cat is (win:CatSpot, UI_Window.lua)
+  -- (the look's own parts of the character column: its stage, XP bar and stat lines; Skin.lua)
+  win.parts.stageBg, win.parts.xp, win.parts.xpText, win.parts.statLines = stageBg, xp, xpText, statLines
+  if S.WindowFrame then S.WindowFrame(win) end
   if TCF.UI.SetupWindowLayout then TCF.UI.SetupWindowLayout(win) end
+  if S.WindowReady then S.WindowReady(win) end
   win:SetScript("OnShow", function(s)
     s:Refresh(); if s.ShowPurrHint then s:ShowPurrHint() end
     if TCF.PlaceCompendium then TCF:PlaceCompendium("window") end

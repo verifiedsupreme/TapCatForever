@@ -1204,7 +1204,8 @@ do
       unlock = true, reset = true, scale = true, bag = true, welcome = true, testmode = true, stats = true,
       companions = true, companion = true, pets = true, tools = true, compcam = true, mine = true,
       log = true, notices = true, abilities = true, abil = true, expeditions = true, exp = true, expedition = true,
-      chess = true }   -- (1.10.0) /tcf chess (ChessPlay.lua TCF:OpenChess)
+      chess = true,   -- (1.10.0) /tcf chess (ChessPlay.lua TCF:OpenChess)
+      skin = true, look = true }   -- the main window's look (Skin.lua, Core.lua)
     SlashCmdList.TAPCATFOREVER = function(msg, ...)
       local cmd, arg = (msg or ""):lower():match("^(%S*)%s*(.-)$")
       if WORDS[cmd] then TCF:ToggleCompendium() return end

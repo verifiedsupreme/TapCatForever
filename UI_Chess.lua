@@ -157,6 +157,14 @@ function TCF.UI.ChessView(parent)
   V.lastA = bf:CreateTexture(nil, "BORDER"); V.lastA:SetColorTexture(1, 0.86, 0.25, 0.42); V.lastA:SetSize(SQ, SQ)
   V.lastB = bf:CreateTexture(nil, "BORDER"); V.lastB:SetColorTexture(1, 0.86, 0.25, 0.42); V.lastB:SetSize(SQ, SQ)
   V.selTex = bf:CreateTexture(nil, "BORDER", nil, 1); V.selTex:SetColorTexture(0.45, 0.85, 0.35, 0.55); V.selTex:SetSize(SQ, SQ)
+  -- (the window's look, Skin.lua: its own board and highlight colours)
+  local skinChess = TCF:Skin().chess
+  if skinChess then
+    boardTex:SetTexture(skinChess.board)
+    local l, c = skinChess.last, skinChess.sel
+    V.lastA:SetColorTexture(l[1], l[2], l[3], l[4]); V.lastB:SetColorTexture(l[1], l[2], l[3], l[4])
+    V.selTex:SetColorTexture(c[1], c[2], c[3], c[4])
+  end
   V.checkTex = tex(bf, "check", SQ, SQ, "ARTWORK")
   V.hintA = bf:CreateTexture(nil, "BORDER", nil, 2); V.hintA:SetColorTexture(0.25, 0.7, 1, 0.45); V.hintA:SetSize(SQ, SQ)
   V.hintB = tex(bf, "hintring", SQ, SQ, "ARTWORK", 1)

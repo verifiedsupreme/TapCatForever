@@ -535,6 +535,7 @@ TCF.UI.Builders.adventure = function(page, win)
     slots[i] = f
   end
   debugSlots = slots
+  do local S = TCF:Skin(); if S.Scene then S.Scene(scene, { catHolder = catHolder, slots = slots, art = art }) end end
 
   -- spell effects and floating numbers play above the models (child frames of the
   -- scene draw over the scene's own font strings, so they need their own raised layer)
@@ -542,6 +543,8 @@ TCF.UI.Builders.adventure = function(page, win)
   if fxLayer.SetFrameLevel then fxLayer:SetFrameLevel((scene:GetFrameLevel() or 1) + 20) end
 
   local floats = {}
+  -- (the window's look, Skin.lua, may give the numbers its own fonts, colours and a start a little higher)
+  local skinFloat = TCF:Skin().float
   local function FloatText(txt, x, y, r, g, b, big)
     local fs
     for _, f in ipairs(floats) do if not f.active then fs = f; break end end
@@ -549,7 +552,13 @@ TCF.UI.Builders.adventure = function(page, win)
       fs = fxLayer:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); fs:SetShadowOffset(1, -1)
       floats[#floats + 1] = fs
     end
-    fs:SetFontObject(big and "GameFontNormalHuge" or "GameFontNormalLarge")
+    if skinFloat then
+      fs:SetFontObject(big and skinFloat.big or skinFloat.normal)
+      if skinFloat.color then r, g, b = skinFloat.color(r, g, b, big) end
+      y = y + (skinFloat.dy or 0)
+    else
+      fs:SetFontObject(big and "GameFontNormalHuge" or "GameFontNormalLarge")
+    end
     fs:SetText(txt); fs:SetTextColor(r, g, b); fs:Show()
     fs.active, fs.age, fs.x, fs.y = true, 0, x + random(-12, 12), y
   end
@@ -612,6 +621,8 @@ TCF.UI.Builders.adventure = function(page, win)
   local abar, abtns = CreateFrame("Frame", nil, page), {}
   TCF.UI.advAbilityButtons = abtns   -- (tests)
   abar:SetSize(532, 32); abar:SetPoint("TOP", scene, "BOTTOM", 0, -2)
+  local skinAbil = TCF:Skin()
+  if skinAbil.AbilityBar then skinAbil.AbilityBar(abar) end
   local function abilityButton(i)
     local b = CreateFrame("Frame", nil, abar); b:SetSize(30, 30)
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -619,6 +630,7 @@ TCF.UI.Builders.adventure = function(page, win)
     b.cover = b:CreateTexture(nil, "OVERLAY", nil, 1); b.cover:SetPoint("BOTTOMLEFT"); b.cover:SetPoint("BOTTOMRIGHT"); b.cover:SetColorTexture(0, 0, 0, 0.7)
     b.cd = Text(b, "NumberFontNormal"); b.cd:SetPoint("CENTER", 0, 0)
     b.flash = b:CreateTexture(nil, "OVERLAY", nil, 2); b.flash:SetAllPoints(); b.flash:SetTexture("Interface\\Buttons\\ButtonHilight-Square"); b.flash:SetBlendMode("ADD"); b.flash:SetAlpha(0)
+    if skinAbil.AbilityButton then skinAbil.AbilityButton(b) end
     b:EnableMouse(true)
     b:SetScript("OnEnter", function(s)
       if not s.a then return end
