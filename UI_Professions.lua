@@ -342,6 +342,7 @@ TCF.UI.Builders.professions = function(page, win)
       r.box:SetBackdrop(U.BACKDROP_PANEL); r.box:SetBackdropColor(0.10, 0.12, 0.16, 1); r.box:SetBackdropBorderColor(0.45, 0.40, 0.55, 1)
     end
     r.box:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    if TCF.skinActive and TCF.skinActive.ShowcaseBox then TCF.skinActive.ShowcaseBox(r.box) end   -- (look test, Skin.lua)
     r.box:SetScript("OnClick", function()
       if TCF.WorkshopRowClick then TCF:WorkshopRowClick(FAM(), r.spot) end
       TCF:RunOp(FAM(), r.spot); TCF:PlaySound("click"); win:Refresh()

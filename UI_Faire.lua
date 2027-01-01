@@ -2097,6 +2097,7 @@ function TCF.UI.FaireSwitch(qp, win)
     self.faire.glowing = g
     self.faire.glow:SetShown(g)
   end
+  if TCF.skinActive and TCF.skinActive.FaireSwitch then TCF.skinActive.FaireSwitch(sw) end
   return sw
 end
 

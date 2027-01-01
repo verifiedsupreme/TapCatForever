@@ -18,6 +18,8 @@ local BACKDROP_DIALOG = {
 local function Panel(parent, w, h, alpha)
   local f = CreateFrame("Frame", nil, parent, BT)
   if w then f:SetSize(w, h) end
+  local S = TCF.skinActive   -- (look test) a window skin (Skin.lua) draws its own panels
+  if S and S.Panel then S.Panel(f, w, h, alpha); return f end
   if f.SetBackdrop then
     f:SetBackdrop(BACKDROP_PANEL)
     f:SetBackdropColor(0.06, 0.05, 0.09, alpha or 0.85)
@@ -27,13 +29,21 @@ local function Panel(parent, w, h, alpha)
 end
 
 local function Text(parent, font, txt, justify)
-  local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlight")
+  font = font or "GameFontHighlight"
+  if TCF.skinActive then font = TCF:SkinFont(font) end
+  local fs = parent:CreateFontString(nil, "OVERLAY", font)
   if txt then fs:SetText(txt) end
   if justify then fs:SetJustifyH(justify) end
   return fs
 end
 
 local function Button(parent, txt, w, h, onClick)
+  local S = TCF.skinActive
+  if S and S.Button then
+    local sb = S.Button(parent, txt, w or 100, h or 22)
+    sb:SetScript("OnClick", onClick)
+    return sb
+  end
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   b:SetSize(w or 100, h or 22)
   b:SetText(txt)
@@ -59,7 +69,9 @@ function TCF.UI.FitTitleLine(fs, plain)
   if fs.small then small = w > room * 10 / 12 else small = w > room end
   if small ~= (fs.small or false) and fs.SetFontObject then
     fs.small = small
-    fs:SetFontObject(small and "GameFontHighlightSmall" or "GameFontHighlight")
+    local fo = small and "GameFontHighlightSmall" or "GameFontHighlight"
+    if TCF.skinActive then fo = TCF:SkinFont(fo) end
+    fs:SetFontObject(fo)
   end
   return small
 end
@@ -388,6 +400,7 @@ local function ItemCell(parent, size)
     b.countBg:SetShown(t ~= nil and t ~= "")
   end
   b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  if TCF.skinActive and TCF.skinActive.ItemCell then TCF.skinActive.ItemCell(b) end
   function b:SetItem(it, owned, equipped)
     self.item = it
     local col = TCF.RARITY[it.rarity].color
@@ -466,6 +479,7 @@ function TCF.UI.GearButton(parent, size)
   b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   b.count = Text(b, "NumberFontNormalSmall", nil, "RIGHT"); b.count:SetPoint("BOTTOMRIGHT", -3, 3)
   b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  if TCF.skinActive and TCF.skinActive.GearButton then TCF.skinActive.GearButton(b) end
   function b:SetGear(it, emptyIcon)
     self.item = it
     if it then
@@ -771,6 +785,7 @@ function TCF:ToggleWindow()
 end
 
 function TCF:CreateWindow()
+  local SKIN = TCF.ActivateSkin and TCF:ActivateSkin() or {}   -- (look test) the window skin, fixed for this session (Skin.lua)
   local W, H = 920, 620
   local win = CreateFrame("Frame", "TapCatForeverWindow", UIParent, BT)
   win:SetSize(W, H); win:SetPoint("CENTER")
@@ -858,6 +873,7 @@ function TCF:CreateWindow()
   local stage = Panel(left, 212, 252, 0.95); stage:SetPoint("TOP", 0, -10)
   local stageBg = stage:CreateTexture(nil, "BACKGROUND", nil, 1); stageBg:SetPoint("TOPLEFT", 4, -4); stageBg:SetPoint("BOTTOMRIGHT", -4, 4)
   stageBg:SetColorTexture(0.12, 0.10, 0.18, 1)
+  stage.bg = stageBg
   -- the profile cat sits still (it only blinks); it taps on the Adventure tab
   local preview = TCF.CreateCat(stage, 200, { preview = true })
   preview.viewFrame = left   -- (1.9.1) the character column it is laid out in (Cat:SetRoom)
@@ -1159,6 +1175,7 @@ function TCF:CreateWindow()
     for j, b in pairs(viewBtns) do if j == shown then b:LockHighlight() else b:UnlockHighlight() end end
     syncViewBar()
     if win.OnTabSelected then win:OnTabSelected(i) end
+    if SKIN.OnTab then SKIN.OnTab(win, i, view) end
     win:Refresh()
   end
   -- the page shown for the open tab: its own, or a folded tab's (the Adventure tab's abilities page)
@@ -1609,6 +1626,27 @@ function TCF:CreateWindow()
       end)
       win.discordButton = db
     end
+    -- (look test) the window's look (Skin.lua): two small buttons between the title and Discord; the chosen one is lit
+    do
+      local keys = TCF.SKIN_ORDER or { "classic" }
+      local skinBtns = {}
+      local bw = math.floor((136 - (#keys - 1) * 4) / math.max(1, #keys))
+      for k, key in ipairs(keys) do
+        local sk = TCF.SKINS[key]
+        local b = Button(st, sk.name or key, bw, 20, function() TCF:PlaySound("click"); TCF:SetSkin(key) end)
+        Place(b, 222 + (k - 1) * (bw + 4), 10, bw, 20, "button", "Look: " .. (sk.name or key))
+        Tip(b, function(tt)
+          tt:AddLine("Window look: " .. (sk.name or key), 1, 0.82, 0)
+          tt:AddLine(key == "classic" and "The TapCatForever window as it has always looked." or
+            "A dark look with a sidebar, thin gold lines and new fonts. Everything in the window works the same.", 1, 1, 1, true)
+          tt:AddLine("Changing the look reloads your UI. Also /tcf skin " .. key .. ".", 0.8, 0.8, 0.8, true)
+        end)
+        skinBtns[key] = b
+      end
+      win.skinButtons = skinBtns
+      local cur = TCF:SkinKey()
+      for key, b in pairs(skinBtns) do if key == cur then b:LockHighlight() else b:UnlockHighlight() end end
+    end
 
     local checks = {}
     win.settingsChecks = checks
@@ -1895,18 +1933,21 @@ function TCF:CreateWindow()
     elseif self.tab == TAB_SETTINGS then self:RefreshSettings()
     elseif pageRefresh[self:PageIndex()] and not (self.Takeover and self:Takeover()) then pageRefresh[self:PageIndex()](false) end   -- (a takeover covers the page)
     self:RefreshLight()
+    if TCF.skinActive then TCF:SkinApplySoon(self) end
   end
 
   -- window size, character pane and compact layout (UI_Window.lua)
   win.parts = { W = W, H = H, title = title, ver = ver, close = close, coins = coins, bagBtn = bagBtn, bagLabel = bagLabel,
                 compBtn = compBtn, left = left, right = right, pages = pages, iconTabs = ICON_TABS,
                 stage = stage, previewClear = clearPv }   -- (1.9.2) where the cat is (win:CatSpot, UI_Window.lua)
+  if SKIN.WindowFrame then SKIN.WindowFrame(win) end
   if TCF.UI.SetupWindowLayout then TCF.UI.SetupWindowLayout(win) end
   win:SetScript("OnShow", function(s)
     s:Refresh(); if s.ShowPurrHint then s:ShowPurrHint() end
     if TCF.PlaceCompendium then TCF:PlaceCompendium("window") end
   end)
   SelectTab(TAB_ADVENTURE)
+  if TCF.skinActive then TCF:SkinApply(win) end
 end
 
 ---------------------------------------------------------------- class icons

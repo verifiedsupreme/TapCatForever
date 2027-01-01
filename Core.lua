@@ -137,6 +137,7 @@ local DEFAULTS = {
     partyCats = true,   -- (1.6.7) the row of party members' cats beside yours (Party.lua)
     partySide = "right", -- (1.7.5) which side of your cat the party cats stand on; the companion takes the other
     tapFaces = true,    -- (1.6.8) the cat's face changes as you tap faster
+    skin = "classic",   -- (look test) the main window's skin (Skin.lua): "classic", or "forged"
     minimap = { angle = 215, hide = false },
   },
 }
@@ -2308,6 +2309,10 @@ SlashCmdList.TAPCATFOREVER = function(msg)
   elseif cmd == "abilities" or cmd == "abil" then TCF:OpenAbilities()
   elseif cmd == "expeditions" or cmd == "exp" or cmd == "expedition" then TCF:OpenExpeditions()
   elseif cmd == "bag" then TCF:ToggleBag()
+  elseif cmd == "skin" then
+    -- (look test) the main window's look: /tcf skin forged, /tcf skin classic (reloads the UI)
+    local key = (arg ~= "" and TCF.SKINS and TCF.SKINS[arg]) and arg or "classic"
+    if TCF.SetSkin then TCF:SetSkin(key) end
   elseif cmd == "mine" then TCF:OpenMine()   -- (1.9.0) the Fargodeep Claim
   elseif cmd == "chess" then TCF:OpenChess()   -- (1.10.0) the chess board (ChessPlay.lua)
   elseif cmd == "companions" or cmd == "companion" or cmd == "pets" then TCF:ToggleCompanions()

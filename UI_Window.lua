@@ -243,6 +243,9 @@ end
 
 local function SetupLayout(win)
   local U, P = TCF.UI, win.parts
+  -- (look test) a skin with a sidebar (Skin.lua) puts it left of everything: the full and narrow windows grow by its width
+  local SKIN = TCF.skinActive or {}
+  local NAV = (SKIN.nav == "sidebar" and SKIN.navW) or 0
   local left, right = P.left, P.right
   local iconTabs = P.iconTabs or {}
 
@@ -337,6 +340,7 @@ local function SetupLayout(win)
     b:SetPoint("TOP", rtabs, "TOPLEFT", step * (col + 0.5), -row * C.TAB_ROW)
     b.label = U.Text(rtabs, "GameFontHighlightSmall", name); b.label:SetPoint("TOP", b, "BOTTOM", 0, -1)
     b.tab, b.name = i, name
+    if SKIN.RoundTab then SKIN.RoundTab(b, name) end
     b:SetScript("OnClick", function() win.menuOpen = nil; win:ClickTab(i); TCF:PlaySound("click"); win:ApplyLayout() end)
     b:SetScript("OnEnter", function(self)
       self.hover = true; self:ShowGlow()
@@ -642,6 +646,7 @@ local function SetupLayout(win)
   -- the Casino's placement, for any view that covers the window (the Casino, the takeovers)
   local function placeTakeover(cv, mode)
     if not cv then return end
+    local nx = (mode == "compact") and 0 or NAV
     local sign = cv.sign
     cv:ClearAllPoints(); if sign then sign:ClearAllPoints() end
     if mode == "compact" then
@@ -656,8 +661,8 @@ local function SetupLayout(win)
       if sign then sign:SetPoint("TOPLEFT", win, "TOPLEFT", C.X / k, -top / k) end
     else
       cv:SetScale(1)
-      cv:SetPoint("TOPLEFT", win, "TOPLEFT", 16, -106)
-      if sign then sign:SetPoint("TOPLEFT", win, "TOPLEFT", 16, -46) end
+      cv:SetPoint("TOPLEFT", win, "TOPLEFT", 16 + nx, -106)
+      if sign then sign:SetPoint("TOPLEFT", win, "TOPLEFT", 16 + nx, -46) end
     end
     if cv.OnPlaced then cv:OnPlaced(mode, mode == "compact" and C.CW / CASINO_W or 1) end
   end
@@ -677,7 +682,8 @@ local function SetupLayout(win)
     if compact then CompactGeom(menu) end
     if not menu then self.menuOpen = nil end
     local paneW = (mode == "full") and TCF.WIN_PANE_W or 0
-    local w, h = W - TCF.WIN_PANE_W + paneW, H
+    local nav = compact and 0 or NAV
+    local w, h = W - TCF.WIN_PANE_W + paneW + nav, H
     if compact then w, h = C.W, C.H end
     -- keep the top-left corner where it is, or with keepRight the right column (tabs and pages)
     local x, y = self:ScreenTopLeft()
@@ -713,7 +719,7 @@ local function SetupLayout(win)
       left:SetPoint("TOPLEFT", self, "TOPLEFT", (C.X + (C.CW - LEFT_W * C.S) / 2) / C.S, C.PAGE_Y / C.S)
     else
       left:SetScale(1)
-      left:SetPoint("TOPLEFT", self, "TOPLEFT", 16, -46)
+      left:SetPoint("TOPLEFT", self, "TOPLEFT", 16 + nav, -46)
     end
     left:SetShown((mode == "full" and self:PaneShown()) or charView and true or false)
     -- the pages
@@ -723,12 +729,12 @@ local function SetupLayout(win)
       right:SetPoint("TOPLEFT", self, "TOPLEFT", C.X / C.S, C.PAGE_Y / C.S)
     else
       right:SetScale(1)
-      right:SetPoint("TOPLEFT", self, "TOPLEFT", RIGHT_X + paneW, RIGHT_Y)
+      right:SetPoint("TOPLEFT", self, "TOPLEFT", RIGHT_X + paneW + nav, RIGHT_Y)
     end
     right:SetShown(not charView)
     placeCasino(mode)
     -- the tabs: text tabs, or the round buttons
-    for i, b in ipairs(self.tabButtons or {}) do if not iconTabs[i] and not folded[i] then b:SetShown(not compact) end end
+    for i, b in ipairs(self.tabButtons or {}) do if not iconTabs[i] and not folded[i] then b:SetShown(not compact and NAV == 0) end end
     rtabs:ClearAllPoints()
     if menu then
       -- the menu open: the round buttons drop down over the page, above everything on it. (1.9.2) That is the
@@ -824,6 +830,7 @@ local function SetupLayout(win)
     TCF:FitNewsStrip()
     if self.OnLayout then self:OnLayout(mode) end
     if TCF.PlaceCompendium then TCF:PlaceCompendium("window") end   -- (1.9.2) off the cat
+    if SKIN.OnLayout then SKIN.OnLayout(self, mode) end
   end
 
   function win:RefreshCompact()
@@ -869,6 +876,7 @@ local function SetupLayout(win)
     self:SyncTakeovers()
     if self.layoutMode and self:LayoutMode() ~= self.layoutMode then self:ApplyLayout(true)
     else self:ApplyLayout() end
+    if TCF.skinActive then TCF:SkinApply(self) end
   end
 end
 
