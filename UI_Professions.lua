@@ -20,6 +20,7 @@ local function Bar(parent, w, h, r, g, b)
   bar:SetSize(w, h); bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); bar:SetStatusBarColor(r, g, b)
   local bg = bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.6)
   bar.text = TCF.UI.Text(bar, "GameFontHighlightSmall"); bar.text:SetPoint("CENTER")
+  TCF.UI.SkinHook("Bar", bar)   -- (looks)
   return bar
 end
 
@@ -31,6 +32,7 @@ local function IconButton(parent, size)
   b.sel = b:CreateTexture(nil, "OVERLAY"); b.sel:SetPoint("TOPLEFT", -4, 4); b.sel:SetPoint("BOTTOMRIGHT", 4, -4)
   b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); b.sel:SetBlendMode("ADD"); b.sel:Hide()
   b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  TCF.UI.SkinHook("IconButton", b)   -- (looks)
   return b
 end
 
@@ -359,6 +361,7 @@ TCF.UI.Builders.professions = function(page, win)
     r.count = Text(r.cover, "NumberFontNormal", nil, "RIGHT"); r.count:SetPoint("BOTTOMRIGHT", -4, 4)
     r.sel = r.cover:CreateTexture(nil, "OVERLAY"); r.sel:SetPoint("TOPLEFT", -4, 4); r.sel:SetPoint("BOTTOMRIGHT", 4, -4)
     r.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight"); r.sel:SetBlendMode("ADD"); r.sel:Hide()
+    U.SkinHook("ModelBox", r.box, "spot")   -- (looks) the creature shown off
     -- clicked over and over: the box shows with Shift, or by itself on a spot that's locked or not
     -- bought yet (nobody clicks those over and over)
     U.QuietTip(r.box, function(tt)

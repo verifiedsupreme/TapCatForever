@@ -472,6 +472,7 @@ TCF.UI.Builders.adventure = function(page, win)
   local art = scene:CreateTexture(nil, "BACKGROUND", nil, 1); art:SetPoint("TOPLEFT", 4, -4); art:SetPoint("BOTTOMRIGHT", -4, 4)
   local shade = scene:CreateTexture(nil, "BACKGROUND", nil, 2); shade:SetPoint("BOTTOMLEFT", 4, 4); shade:SetPoint("BOTTOMRIGHT", -4, 4)
   shade:SetHeight(70); shade:SetColorTexture(0, 0, 0, 0.15)
+  U.SkinHook("Scene", scene)   -- (looks)
 
   local catHolder = CreateFrame("Frame", nil, scene)
   catHolder:SetSize(130, 130); catHolder:SetPoint("BOTTOMLEFT", 30, 10)
@@ -483,6 +484,7 @@ TCF.UI.Builders.adventure = function(page, win)
     bar:SetSize(w, 10); bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar"); bar:SetStatusBarColor(r, g, b)
     local bg = bar:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.7)
     bar.text = Text(bar, "GameFontHighlightSmall"); bar.text:SetPoint("CENTER", 0, 0)
+    U.SkinHook("Bar", bar)   -- (looks)
     return bar
   end
   local catBar = Bar(scene, 120, 0.2, 0.85, 0.25); catBar:SetPoint("BOTTOM", catHolder, "TOP", 0, 2)
@@ -531,6 +533,7 @@ TCF.UI.Builders.adventure = function(page, win)
     f.bar = Bar(top, 96, 0.85, 0.15, 0.15); f.bar:SetPoint("TOP", 0, 8)
     f.name = Text(top, "GameFontNormalSmall"); f.name:SetPoint("BOTTOM", f.bar, "TOP", 0, 2); f.name:SetWidth(130)
     f.shake, f.fade, f.anim = 0, 0, 0
+    U.SkinHook("EnemySlot", f)   -- (looks)
     f:Hide()
     slots[i] = f
   end
@@ -549,9 +552,12 @@ TCF.UI.Builders.adventure = function(page, win)
       fs = fxLayer:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); fs:SetShadowOffset(1, -1)
       floats[#floats + 1] = fs
     end
-    fs:SetFontObject(big and "GameFontNormalHuge" or "GameFontNormalLarge")
+    -- (looks) a skin's own font, colours and start height for the numbers (Skin.lua)
+    local SK = TCF:Skin()
+    fs:SetFontObject((SK.FloatFont and SK:FloatFont(big)) or (big and "GameFontNormalHuge" or "GameFontNormalLarge"))
+    if SK.FloatColor then r, g, b = SK:FloatColor(r, g, b) end
     fs:SetText(txt); fs:SetTextColor(r, g, b); fs:Show()
-    fs.active, fs.age, fs.x, fs.y = true, 0, x + random(-12, 12), y
+    fs.active, fs.age, fs.x, fs.y = true, 0, x + random(-12, 12), y + (SK.floatLift or 0)
   end
 
   -- (1.6.0) enemies 5 or more levels above the cat: one plain line in the fight's top-left corner,

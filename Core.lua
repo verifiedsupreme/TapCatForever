@@ -137,6 +137,7 @@ local DEFAULTS = {
     partyCats = true,   -- (1.6.7) the row of party members' cats beside yours (Party.lua)
     partySide = "right", -- (1.7.5) which side of your cat the party cats stand on; the companion takes the other
     tapFaces = true,    -- (1.6.8) the cat's face changes as you tap faster
+    skin = "classic",   -- (looks) the window's look (Skin.lua): "classic", or a look to try such as "arcane"
     minimap = { angle = 215, hide = false },
   },
 }
@@ -2315,6 +2316,8 @@ SlashCmdList.TAPCATFOREVER = function(msg)
   elseif cmd == "tools" and TCF:TestModeOn() then TCF:ToggleTestTools()
   elseif cmd == "boosts" and TCF:TestModeOn() then TCF:ToggleTestBoosts()
   elseif cmd == "welcome" then TCF:ShowWelcome()
+  elseif cmd == "skin" or cmd == "look" then   -- (looks) /tcf skin arcane | classic (reloads the interface)
+    TCF:SetSkin((arg ~= "" and TCF.SKINS and TCF.SKINS[arg]) and arg or "classic")
   elseif cmd == "testmode" then
     -- on any other character it can only be turned off (a save from before 1.7.0 may have it on)
     if not isDevCharacter() and not ui.testMode then
